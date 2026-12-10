@@ -238,3 +238,17 @@ fn rejects_more_threads_than_the_machine_runs() {
         })
     ));
 }
+
+#[test]
+fn linux_uses_proved_vm_assembly() {
+    #[cfg(all(
+        target_os = "linux",
+        any(target_arch = "x86_64", target_arch = "aarch64")
+    ))]
+    const {
+        assert!(
+            proved_vm::USING_PROVED_ASM,
+            "Linux x86_64/aarch64 bindings must execute the proved leanVM verifier assembly"
+        );
+    }
+}
