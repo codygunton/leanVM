@@ -64,7 +64,11 @@ clang --target="${arch}-unknown-linux-musl" $extra -c "$asm_dir/wrapper-${arch}.
     --set-symbol-visibility=__leanvm_proved_sphincs_verify_checked=hidden \
     "$tmp/ref_wrapper.o"
 clang --target="${arch}-unknown-linux-musl" $extra -c "$vm_asm_dir/vm-${arch}.s" -o "$tmp/ref_vm.o"
-"$llvm_bin/llvm-objcopy" --redefine-sym=leanvm_verify=__leanvm_proved_vm_verify "$tmp/ref_vm.o"
+"$llvm_bin/llvm-objcopy" \
+    --redefine-sym=leanvm_verify=__leanvm_proved_vm_verify \
+    --redefine-sym=memcpy=__leanvm_proved_vm_memcpy \
+    --redefine-sym=memset=__leanvm_proved_vm_memset \
+    "$tmp/ref_vm.o"
 "$llvm_bin/llvm-objcopy" \
     --keep-global-symbol=__leanvm_proved_vm_verify \
     --set-symbol-visibility=__leanvm_proved_vm_verify=hidden \

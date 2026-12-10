@@ -82,11 +82,15 @@ fn main() {
         "assemble proved leanVM verifier assembly",
     );
 
+    // Give the VM's local memory routines distinct ELF names so the checker does not pick the
+    // signature verifier's private `memcpy` and `memset` from the same binary.
     run(
         Command::new(&llvm_objcopy)
             .arg("--redefine-sym=leanvm_verify=__leanvm_proved_vm_verify")
+            .arg("--redefine-sym=memcpy=__leanvm_proved_vm_memcpy")
+            .arg("--redefine-sym=memset=__leanvm_proved_vm_memset")
             .arg(&obj_path),
-        "rename entry symbol in proved_vm_asm.o",
+        "rename verifier and memory symbols in proved_vm_asm.o",
     );
 
     // Every other symbol, the object's own `memcpy` and `memset` among them, becomes local.

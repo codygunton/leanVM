@@ -198,6 +198,10 @@ fn rejects_tampered_and_truncated_bytes() {
     // Mutation 1: flip the last bit, inside the proof.
     let mut tampered = bytes.clone();
     *tampered.last_mut().unwrap() ^= 1;
+    assert_eq!(
+        Aggregate::from_bytes(&tampered, &claims, &[]).unwrap_err(),
+        Error::AggregateRejected
+    );
 
     // Mutation 2: drop the last byte.
     let truncated = &bytes[..bytes.len() - 1];
@@ -207,7 +211,7 @@ fn rejects_tampered_and_truncated_bytes() {
     moved[8] ^= 1;
 
     // Each fails against the proof's own claims.
-    for mutated in [&tampered[..], truncated, &moved[..]] {
+    for mutated in [truncated, &moved[..]] {
         let error = Aggregate::from_bytes(mutated, &claims, &[]).unwrap_err();
         assert!(
             matches!(error, Error::MalformedAggregate | Error::AggregateRejected),
