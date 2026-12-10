@@ -1,0 +1,34 @@
+name: Matrix probe
+on:
+  push:
+    branches: [ci-matrix-probe]
+jobs:
+  inc:
+    name: inc ${{ matrix.os }} ${{ matrix.python }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest]
+        python: ${{ fromJSON(github.event_name == 'pull_request' && '["3.11"]' || '["3.11", "3.14"]') }}
+        include: ${{ fromJSON(github.event_name == 'push' && '[]' || '[{"os": "windows-latest", "python": "3.14"}]') }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo ok
+  exc:
+    name: exc ${{ matrix.platform.name }}
+    strategy:
+      matrix:
+        event: ["${{ github.event_name }}"]
+        platform:
+          - name: linux
+            pr: true
+            runner: ubuntu-latest
+          - name: mac
+            pr: false
+            runner: macos-15
+        exclude:
+          - event: push
+            platform:
+              pr: false
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo ok
