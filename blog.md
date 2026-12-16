@@ -153,27 +153,32 @@ theorem verify_confined [Host] {k : Nat} (hCode : Placed code k)
 
 Assuming the trusted code base, a reader could be convinced of the correctness of our rust program relative to the spec by simply understanding the two `verify_*` theorems. As for the compliance proof, Kraken supplies the instruction rules, but it does not take `verify_correct` and produce a proof on its own.
 
-**Turn a premise into a machine fact.** `ReadOnlyBuf` combines three facts: the bytes are present, the buffer does not wrap around, and it does not overlap the stack. In Lean, `hInputBBuf.1` selects the first fact, `BytesAt`: memory at the address in `%rsi` holds the eight bytes of `b`. We pass that fact to `loadWord`, a lemma that proves that Kraken’s load at that address returns `b`. The lemma does not run a load; it gives us an equality to use when we prove the instruction step. The `change` line rewrites the address in the form the instruction rule uses. The `_` lets Lean infer the unchanged right side.
+**Turn a premise into a machine fact.** The premise `hInput` says that memory at the address in `%rdi` holds the eight bytes of `x`. We pass it to `loadWord` to prove that Kraken’s load at that address returns `x`. The lemma gives us an equality, not an executed load. The `change` line writes the address in the form the instruction rule uses. The `_` lets Lean infer the unchanged right side.
 
 ```lean
-    have hLoadB := loadWord hInputBBuf.1
-    -- … normalize the other load hypotheses
-    change Mem.loadInt initState.dmem initState.regs.rsi.toBitVec 8 = _ at hLoadB
+  have hLoad := loadWord hInput
+  change Mem.loadInt initState.dmem initState.regs.rdi.toBitVec 8 = _ at hLoad
 ```
 
-**Take a step and use the machine fact.** After the entry label, the next instruction is `movq (%rsi), %rax`. We apply `stepThen`, a helper that uses Kraken’s step rule and leaves us to prove the rest of the execution. The `simp` call unfolds the instruction and load rules. With `hLoadB`, Lean reduces the load to `b`. The remaining goal starts at the next instruction, with `b` in `%rax`.
+**Take a step and use the machine fact.** After the entry label, the first instruction is `movq (%rdi), %rax`. We apply `stepThen` to use Kraken’s instruction rule. We tell `simp` which definitions to unfold and supply `hLoad` to resolve the memory read. The remaining goal starts at `imulq`, with `x` in `%rax`.
 
 ```lean
-    apply stepThen hCode.cons.2
-    simp [Directive.interp, Instr.interp, Operation.interp, Operand.interp, RegOrMem.interp,
-      AddrExpr.interp, ConstExpr.interp, BitVec.toAddressSize, Reg64s.get64, Width.bits,
-      BitVec.take, BitVec.signed, Effects.All, MachineData.load,
-      Effects.All_require_read_access, Width.bytes, hLoadB]
+  apply stepThen h.cons.2
+  simp [Directive.interp, Instr.interp, Operation.interp, Operand.interp, RegOrMem.interp,
+    AddrExpr.interp, ConstExpr.interp, BitVec.toAddressSize, Reg64s.get64, Width.bits,
+    BitVec.take, BitVec.signed, Effects.All, MachineData.load, Effects.All_require_read_access,
+    Width.bytes, hLoad]
 ```
 
-**Match the final state to the specification.** We use the same approach for `xorq` and `retq`. The instruction rules give `b ^^^ a` in `%rax`, but `xorSpec a b` gives `a ^^^ b`. We supply `BitVec.xor_comm` to `simp` to close that equality. The proof also checks the new program counter, the stack pointer, and the parts of the state that must stay unchanged.
+**Match the arithmetic and store to the specification.** We apply the rules for `imulq` and `incq` in order. This gives `x * x + 1` in `%rax`, which is exactly `squareSpec x`. For the store, we use `hOutput` to show that the destination bytes are mapped. We use `storeWord` to prove that the store writes the bytes of `squareSpec x` at the address in `%rsi` and leaves other bytes unchanged.
 
-The confinement proof uses `verify_correct` again. We show that restricting memory preserves the byte premises for both inputs and the return address. We do not repeat the instruction steps.
+```lean
+  have hStore := storeWord initState.dmem (reg initState .rsi) (squareSpec x)
+```
+
+**Show that the function still returns.** The output buffer does not overlap the return slot. The proof uses the unchanged bytes at `%rsp` to show that `retq` still reads `retAddr`. This connects the memory update to the return condition, rather than assuming that the store cannot affect it.
+
+The confinement proof uses `verify_correct` again. We show that restricting data memory keeps the input and return-address bytes and leaves the output mapped. We do not repeat the instruction steps.
 
 Both proofs concern the instructions in the quotation. Neither checks that a linked executable contains them. The [pipeline viewer](https://codygunton.github.io/unlisted/sphincs-pipeline/) shows where leanSPHINCS checks the linked file separately.
 
