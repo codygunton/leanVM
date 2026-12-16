@@ -44,8 +44,12 @@ fn run<P: isa::Prover>(cli: Cli) {
                 plan,
             );
         }
-        Command::NodeLoop { sphincs, intervals } => {
-            node_loop::run_node_loop::<P>(sphincs, intervals, cli.log_inv_rate, cli.repeat, cli.cooldown);
+        Command::NodeLoop {
+            sphincs,
+            intervals,
+            overlap,
+        } => {
+            node_loop::run_node_loop::<P>(sphincs, intervals, overlap, cli.log_inv_rate, cli.repeat, cli.cooldown);
         }
         Command::Fibonacci { n } => fibonacci::run_fibonacci::<P>(n, cli.log_inv_rate, plan),
         Command::Sign { xmss, sphincs, json } => signing::run_signing::<P>(xmss, sphincs, cli.threads, json, plan),
@@ -158,6 +162,9 @@ enum Command {
         /// Intervals in one pass.
         #[arg(long, default_value = "8")]
         intervals: usize,
+        /// Start each interval with `aggregate_after` once the interval before has its child.
+        #[arg(long)]
+        overlap: bool,
     },
     /// Prove and verify Fibonacci in the exponent (demo).
     Fibonacci {
