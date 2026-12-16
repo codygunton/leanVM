@@ -193,11 +193,31 @@ impl AddAssign for E {
     }
 }
 
+/// Measurement only: E x E products so far.
+#[cfg(feature = "count_products")]
+pub static PRODUCTS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Measurement only: E x E products the last stacked opening's basis took, `None` without `count_products`.
+pub fn basis_products() -> Option<u64> {
+    #[cfg(feature = "count_products")]
+    return Some(BASIS_PRODUCTS.load(std::sync::atomic::Ordering::Relaxed));
+    #[cfg(not(feature = "count_products"))]
+    None
+}
+
+/// Measurement only: the nanoseconds the last stacked opening's basis took.
+pub static BASIS_NANOS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+#[cfg(feature = "count_products")]
+pub static BASIS_PRODUCTS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
 impl Mul for E {
     type Output = Self;
     /// Karatsuba: six base products into the coefficients of y^0..y^4, then y^3 = y + 1 folds them back into three
     /// limbs.
     fn mul(self, rhs: Self) -> Self {
+        #[cfg(feature = "count_products")]
+        PRODUCTS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let (a, b) = (self, rhs);
         let (p0, p1, p2) = (clmul(a.c0, b.c0), clmul(a.c1, b.c1), clmul(a.c2, b.c2));
         let e1 = clmul(a.c0 ^ a.c1, b.c0 ^ b.c1) ^ p0 ^ p1;

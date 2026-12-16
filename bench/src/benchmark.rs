@@ -78,6 +78,38 @@ fn describe(n_lean_xmss: usize, n_lean_sphincs: usize) -> String {
     }
 }
 
+/// Measurement only: with `VERIFY_LOOP=n`, verify the proof `n` times more, one at a time, and print the fastest and
+/// the median verification, and the time and products of the stacked opening's basis (`verifier/count_products`).
+fn verify_loop(sig: &AggregateProof, claims: &AggregateClaims) {
+    let Some(n) = std::env::var("VERIFY_LOOP")
+        .ok()
+        .map(|n| n.parse::<usize>().expect("VERIFY_LOOP is a count"))
+    else {
+        return;
+    };
+    let (mut times, mut basis): (Vec<f64>, Vec<u64>) = (0..n)
+        .map(|_| {
+            let start = std::time::Instant::now();
+            assert!(sig.verify(claims), "the leaf aggregate verifies");
+            let elapsed = start.elapsed().as_secs_f64();
+            (
+                elapsed,
+                verifier::BASIS_NANOS.load(std::sync::atomic::Ordering::Relaxed),
+            )
+        })
+        .unzip();
+    times.sort_by(f64::total_cmp);
+    basis.sort_unstable();
+    println!(
+        "  verify loop ({n} runs)       : min {:.1} us, median {:.1} us; basis min {:.1} us, median {:.1} us; basis products {:?}",
+        times[0] * 1e6,
+        times[n / 2] * 1e6,
+        basis[0] as f64 / 1e3,
+        basis[n / 2] as f64 / 1e3,
+        verifier::basis_products()
+    );
+}
+
 /// Prove signatures and `n_blobs` blobs in one leaf, then verify it.
 ///
 /// Proving runs one discarded warmup pass followed by `plan.repeat` measured
@@ -117,6 +149,7 @@ pub fn run_aggregation<P: Prover>(
         assert!(sig.verify(&claims), "the leaf aggregate verifies");
     });
     drop(trace_span);
+    verify_loop(&sig, &claims);
 
     let mut inputs = Vec::new();
     if n_lean_xmss > 0 || n_lean_sphincs > 0 {

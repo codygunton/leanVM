@@ -9,3 +9,7 @@ description = "Portable single-threaded verifier for leanVM execution proofs: st
 workspace = true
 
 [dependencies]
+
+[features]
+# Measurement only: count E products in the stacked opening's basis.
+count_products = []

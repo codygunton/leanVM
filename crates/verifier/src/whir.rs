@@ -279,7 +279,17 @@ pub fn verify_whir(
             // Each glued claim is rebound at the terminal point: the folds drawn after it was made, then the tail.
             let point = [&folds[..], &tail].concat();
             let lane_folds = config.folds[0];
-            let mut weight = evaluate_basis(&[&point[lane_folds..], &point[..lane_folds]].concat());
+            let basis_point = [&point[lane_folds..], &point[..lane_folds]].concat();
+            #[cfg(feature = "count_products")]
+            let before = crate::field::PRODUCTS.load(std::sync::atomic::Ordering::Relaxed);
+            let start = std::time::Instant::now();
+            let mut weight = evaluate_basis(&basis_point);
+            crate::field::BASIS_NANOS.store(start.elapsed().as_nanos() as u64, std::sync::atomic::Ordering::Relaxed);
+            #[cfg(feature = "count_products")]
+            crate::field::BASIS_PRODUCTS.store(
+                crate::field::PRODUCTS.load(std::sync::atomic::Ordering::Relaxed) - before,
+                std::sync::atomic::Ordering::Relaxed,
+            );
             for glued_claim in &glued {
                 weight += glued_claim.scalar * (glued_claim.weight_at)(&point[glued_claim.fold_start..]);
             }
