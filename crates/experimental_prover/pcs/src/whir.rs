@@ -609,7 +609,7 @@ fn fold_rounds(
     level: usize,
 ) -> (Vec<F192>, F192) {
     let mut rs = Vec::with_capacity(k);
-    let mut msg = round_msg_lsb(p, w);
+    let mut msg = tracing::info_span!("First message", level).in_scope(|| round_msg_lsb(p, w));
     for j in 0..k {
         let _span = tracing::info_span!("Fold round", level, round = j).entered();
         send_msg(ps, msg);
@@ -824,6 +824,10 @@ pub(crate) mod tests {
     use rand::{Rng, SeedableRng, rngs::StdRng};
     use verifier::MIN_LOG_INV_RATE;
 
+    /// The prover's allocator, so `glue_stage_timing` frees its tables as the prover does.
+    #[global_allocator]
+    static ALLOCATOR: allocator::Jemalloc = allocator::Jemalloc;
+
     /// At log_n = 18 the production profile's L0 has log_msg_cols = 12 and
     /// enough queries to trip the sparse transposed-NTT dispatch; the smaller
     /// shape stays on the dense path (cols < 12).
@@ -1030,5 +1034,58 @@ pub(crate) mod tests {
             let want: Vec<F192> = acc.iter().zip(&v).map(|(&a, &v)| a + s * v).collect();
             assert_eq!(got, want, "n={n}");
         }
+    }
+
+    /// A level's glue of its two claims and the next round's message, as the prover runs them.
+    fn glue_then_msg(
+        p: &[F192],
+        w: &mut [F192],
+        claim: &mut F192,
+        pending: [(Vec<F192>, F192); 2],
+        lambda: F192,
+    ) -> SumcheckMessage {
+        glue(w, claim, pending, lambda);
+        round_msg_lsb(p, w)
+    }
+
+    /// Measurement only: times `glue_then_msg` on tables of `2^GLUE_LOG` elements (default 20, level 1 of the CI
+    /// bench), `GLUE_REPEAT` passes (default 200) on `GLUE_THREADS` workers (default the pool's), and prints the
+    /// median and the minimum.
+    #[test]
+    #[ignore]
+    fn glue_stage_timing() {
+        let var = |name, default| std::env::var(name).map_or(default, |v: String| v.parse().unwrap());
+        parallel::set_num_threads(var("GLUE_THREADS", 0));
+        let (n, repeat) = (1usize << var("GLUE_LOG", 20), var("GLUE_REPEAT", 200));
+        let mut rng = StdRng::seed_from_u64(0x61E);
+        let mut table = || -> Vec<F192> { (0..n).map(|_| rng.random()).collect() };
+        let (p, w, eq, basis) = (table(), table(), table(), table());
+        let (lambda, y, enforced) = (rng.random(), rng.random(), rng.random());
+        let mut times = Vec::with_capacity(repeat);
+        let mut first = None;
+        for pass in 0..repeat + 5 {
+            let (mut w, mut claim, pending) = (w.clone(), F192::ZERO, [(eq.clone(), y), (basis.clone(), enforced)]);
+            let t = std::time::Instant::now();
+            let msg = glue_then_msg(&p, &mut w, &mut claim, pending, lambda);
+            let dt = t.elapsed();
+            assert_eq!(
+                *first.get_or_insert((msg, claim)),
+                (msg, claim),
+                "every pass gives the same result"
+            );
+            if pass >= 5 {
+                times.push(dt);
+            }
+            std::hint::black_box(w);
+        }
+        times.sort();
+        println!(
+            "glue + next message, 2^{} elements, {} threads, {repeat} passes: median {:?}, min {:?}\n  result {:?}",
+            n.ilog2(),
+            parallel::num_threads(),
+            times[repeat / 2],
+            times[0],
+            first.unwrap()
+        );
     }
 }
