@@ -1,11 +1,10 @@
 //! The program a proof is about, prepared once so that verifying many proofs of it hashes its bytecode once.
 
 use crate::field::{E, K};
-use crate::hash::{Digest, keccak_hash};
+use crate::hash::{Digest, Keccak256};
 use crate::layout::*;
 use crate::multilinear::eq_kernel;
 use crate::{VerifierError, require};
-use std::collections::BTreeMap;
 
 /// The stacked bytecode multilinear, prepared to be evaluated, and the Fiat-Shamir IV it gives every transcript.
 ///
@@ -17,14 +16,18 @@ pub struct Bytecode {
     /// The values cut into blocks of `2^BLOCK_LOG` consecutive ones: a block's index is the high coordinates, a
     /// position within it the low ones.
     blocks: Vec<Block>,
+    /// Every block's listed values in turn: each distinct nonzero value but the block's complement, with where its
+    /// positions end in `positions`. Zeros are left out, unless the block has a complement and zeros, which are then
+    /// listed as the value 0.
+    values: Vec<(K, usize)>,
+    /// The positions of every listed value in turn.
+    positions: Vec<u16>,
 }
 
-/// One block's values, grouped.
-#[derive(Clone, Debug)]
+/// One block: where its values end in `values`, and its complement.
+#[derive(Clone, Copy, Debug)]
 struct Block {
-    /// Every distinct nonzero value but `complement`, with the positions where it occurs; zeros are left out, unless
-    /// the block has a complement and zeros, which are then listed as the value 0.
-    members: Vec<(K, Vec<u16>)>,
+    values_end: usize,
     /// The value whose positions are not listed, 0 if none. A block's eq weights sum to one, so its weight is one plus
     /// every listed value's: the field has characteristic two. A value takes it when it has more positions than the
     /// block has zeros.
@@ -34,6 +37,9 @@ struct Block {
 /// How many low coordinates one block of [`Bytecode::evaluate`] spans: their eq table stays in cache.
 const BLOCK_LOG: usize = 14;
 const _: () = assert!(BLOCK_LOG <= u16::BITS as usize, "a position within a block is a u16");
+
+/// How many words of the bytecode one piece of the IV preimage holds: the preimage is hashed without being held whole.
+const IV_CHUNK_WORDS: usize = 512;
 
 impl Bytecode {
     /// The Fiat-Shamir IV every transcript of this program starts from.
@@ -49,41 +55,56 @@ impl Bytecode {
             VerifierError::BytecodeShape,
         )?;
         let fiat_shamir_iv = {
-            let iv_preimage: Vec<u8> = TAG
-                .iter()
-                .copied()
-                .chain(stacked_bytecode.iter().flat_map(|word| word.to_le_bytes()))
-                .collect();
-            keccak_hash(&iv_preimage)
+            let mut hasher = Keccak256::default();
+            hasher.update(TAG);
+            let mut bytes = [0u8; 8 * IV_CHUNK_WORDS];
+            for words in stacked_bytecode.chunks(IV_CHUNK_WORDS) {
+                for (bytes, word) in bytes.as_chunks_mut().0.iter_mut().zip(words) {
+                    *bytes = word.to_le_bytes();
+                }
+                hasher.update(&bytes[..8 * words.len()]);
+            }
+            hasher.finalize()
         };
-        let blocks = stacked_bytecode
-            .chunks(1 << BLOCK_LOG)
-            .map(|block| {
-                let mut members = BTreeMap::<u64, Vec<u16>>::new();
-                for (position, &word) in block.iter().enumerate().filter(|&(_, &word)| word != 0) {
-                    members.entry(word).or_default().push(position as u16);
+        let mut blocks = Vec::with_capacity(stacked_bytecode.len().div_ceil(1 << BLOCK_LOG));
+        let (mut values, mut positions) = (Vec::new(), Vec::new());
+        // Reused by every block: its nonzero values with their positions, and its zeros' positions as the value 0.
+        let (mut members, mut zeros) = (Vec::with_capacity(1 << BLOCK_LOG), Vec::new());
+        for block in stacked_bytecode.chunks(1 << BLOCK_LOG) {
+            members.clear();
+            let nonzero = block.iter().enumerate().filter(|&(_, &word)| word != 0);
+            members.extend(nonzero.map(|(position, &word)| (word, position as u16)));
+            // A run per distinct value, values and positions ascending. Fewest positions first: the sum over a value's
+            // positions then runs one length many times over, so its loop exit is predicted.
+            members.sort_unstable();
+            let mut runs: Vec<&[(u64, u16)]> = members.chunk_by(|a, b| a.0 == b.0).collect();
+            runs.sort_by_key(|run| run.len());
+            let n_zeros = block.len() - members.len();
+            let mut complement = K(0);
+            if let Some(run) = runs.pop_if(|run| run.len() > n_zeros) {
+                complement = K(run[0].0);
+                if n_zeros > 0 {
+                    zeros.clear();
+                    let at = block.iter().enumerate().filter(|&(_, &word)| word == 0);
+                    zeros.extend(at.map(|(position, _)| (0, position as u16)));
+                    runs.insert(runs.partition_point(|run| run.len() < n_zeros), &zeros);
                 }
-                // Fewest positions first: the sum over a value's positions then runs one length many times over, so
-                // its loop exit is predicted.
-                let mut members: Vec<(K, Vec<u16>)> = members.into_iter().map(|(word, at)| (K(word), at)).collect();
-                members.sort_by_key(|(_, at)| at.len());
-                let zeros = block.len() - members.iter().map(|(_, at)| at.len()).sum::<usize>();
-                let mut complement = K(0);
-                if let Some((word, _)) = members.pop_if(|(_, at)| at.len() > zeros) {
-                    complement = word;
-                    if zeros > 0 {
-                        let at = block.iter().enumerate().filter(|&(_, &word)| word == 0);
-                        let at = at.map(|(position, _)| position as u16).collect();
-                        members.insert(members.partition_point(|(_, at)| at.len() < zeros), (K(0), at));
-                    }
-                }
-                Block { members, complement }
-            })
-            .collect();
+            }
+            for run in runs {
+                positions.extend(run.iter().map(|&(_, position)| position));
+                values.push((K(run[0].0), positions.len()));
+            }
+            blocks.push(Block {
+                values_end: values.len(),
+                complement,
+            });
+        }
         Ok(Self {
             len: stacked_bytecode.len(),
             fiat_shamir_iv,
             blocks,
+            values,
+            positions,
         })
     }
 
@@ -107,14 +128,18 @@ impl Bytecode {
         )?;
         let (low, high) = point.split_at(point.len().min(BLOCK_LOG));
         let (low_weights, high_weights) = (eq_kernel(low), eq_kernel(high));
+        let (mut values_start, mut positions_start) = (0, 0);
         let mut total = E::ZERO;
         for (block, &block_weight) in self.blocks.iter().zip(&high_weights) {
             let (mut listed, mut complement_weight) = (E::ZERO, E::ONE);
-            for (word, at) in &block.members {
+            for &(word, positions_end) in &self.values[values_start..block.values_end] {
+                let at = &self.positions[positions_start..positions_end];
                 let weight = at.iter().map(|&i| low_weights[i as usize]).sum::<E>();
-                listed += weight * *word;
+                listed += weight * word;
                 complement_weight += weight;
+                positions_start = positions_end;
             }
+            values_start = block.values_end;
             total += block_weight * (listed + complement_weight * block.complement);
         }
         Ok(total)
@@ -164,6 +189,7 @@ pub fn keccak_flags_are_valid(word: u64) -> bool {
 mod tests {
     use super::*;
     use crate::field::xorshift;
+    use crate::hash::keccak_hash;
     use crate::layout::OP_XOR;
     use crate::multilinear::multilinear_eval;
 
@@ -189,6 +215,13 @@ mod tests {
             let words: Vec<K> = stacked_bytecode.iter().map(|&word| K(word)).collect();
             let bytecode = Bytecode::new(&stacked_bytecode).expect("a program");
             assert_eq!(bytecode.evaluate(&point), multilinear_eval(&words, &point));
+            // The IV hashed in pieces, over one piece and over many, is the hash of the whole preimage.
+            let preimage: Vec<u8> = TAG
+                .iter()
+                .copied()
+                .chain(stacked_bytecode.iter().flat_map(|w| w.to_le_bytes()))
+                .collect();
+            assert_eq!(bytecode.fiat_shamir_iv, keccak_hash(&preimage));
         }
     }
 }
