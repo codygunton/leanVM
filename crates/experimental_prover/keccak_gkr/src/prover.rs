@@ -213,8 +213,8 @@ const ROW: usize = 3 * BITS;
 ///
 /// - A table this large is evicted from L3 before the next pass reads it, so an ordinary store only adds the line
 ///   fetch a streaming store skips.
-/// - A smaller one stays in L3 for the next pass, which a streaming store would give up. A 2^18-permutation batch's
-///   table is about 26 MB at depth 24 and 52 MB at depth 12.
+/// - A smaller one stays in L3 for the next pass, which a streaming store would give up. At depth 12 a
+///   2^16-permutation batch's table is about 20 MB and a 2^18-permutation batch's about 79 MB.
 /// - 32 MiB is the L3 of one Zen 4 or Zen 5 die.
 /// - Under a larger table the folded levels keep streaming stores even once they are small: with ordinary stores
 ///   there, a 2^20-permutation batch measured slower.
