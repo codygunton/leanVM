@@ -1,6 +1,6 @@
 //! Keccak-256 (Ethereum's), the permutation the VM's `KECCAK` applies, and digests.
 
-use crate::field::E;
+use crate::field::{E, K};
 
 pub const STATE_LANES: usize = 25;
 /// The sponge rate in bytes.
@@ -87,6 +87,32 @@ pub fn keccak_hash(data: &[u8]) -> Digest {
     block[tail.len()] ^= 0x01;
     block[RATE - 1] ^= 0x80;
     xor_block(&mut state, &block);
+    squeeze(state)
+}
+
+/// Keccak-256 of the words' little-endian bytes, which are never laid out: a word is a whole lane of its block, and
+/// [`RATE`] holds 17 of them.
+pub fn keccak_hash_words(words: &[K]) -> Digest {
+    const RATE_WORDS: usize = RATE / 8;
+    let mut state = [0u64; STATE_LANES];
+    let (blocks, tail) = words.as_chunks::<RATE_WORDS>();
+    for block in blocks {
+        for (lane, word) in state.iter_mut().zip(block) {
+            *lane ^= word.0;
+        }
+        keccak_f(&mut state);
+    }
+    for (lane, word) in state.iter_mut().zip(tail) {
+        *lane ^= word.0;
+    }
+    // The padding `0x01 ‖ 0^* ‖ 0x80`: the low byte of the lane after the words, the high byte of the block's last.
+    state[tail.len()] ^= 0x01;
+    state[RATE_WORDS - 1] ^= 0x80 << 56;
+    squeeze(state)
+}
+
+/// Permutes the absorbed state; the digest is its first four lanes.
+fn squeeze(mut state: [u64; STATE_LANES]) -> Digest {
     keccak_f(&mut state);
     let mut value = [0u8; 32];
     for (bytes, lane) in value.as_chunks_mut().0.iter_mut().zip(state) {
@@ -138,6 +164,15 @@ mod tests {
             let input: Vec<u8> = (0..n).map(|i| i as u8).collect();
             let got: String = keccak_hash(&input).0.iter().map(|byte| format!("{byte:02x}")).collect();
             assert_eq!(got, want, "{n} bytes");
+        }
+    }
+
+    #[test]
+    fn hashing_words_hashes_their_bytes() {
+        for n in 0..400u64 {
+            let words: Vec<K> = (0..n).map(|i| K(i.wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ n)).collect();
+            let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_bytes()).collect();
+            assert_eq!(keccak_hash_words(&words), keccak_hash(&bytes), "{n} words");
         }
     }
 }

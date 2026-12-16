@@ -1,7 +1,7 @@
 //! Merkle hashing, and a query's whole path.
 
 use crate::field::K;
-use crate::hash::{Digest, keccak_hash};
+use crate::hash::{Digest, keccak_hash, keccak_hash_words};
 
 pub fn hash_pair(left: &[u8], right: &[u8]) -> Digest {
     let mut pair = [0u8; 64];
@@ -11,7 +11,7 @@ pub fn hash_pair(left: &[u8], right: &[u8]) -> Digest {
 }
 
 pub(crate) fn hash_leaf(image: &[K]) -> Digest {
-    keccak_hash(&image.iter().flat_map(|word| word.to_bytes()).collect::<Vec<u8>>())
+    keccak_hash_words(image)
 }
 
 /// One query's whole path, as a walk of an opening rebuilds it ([`crate::Read`]).

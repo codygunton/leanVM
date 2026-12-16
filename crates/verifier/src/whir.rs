@@ -262,12 +262,13 @@ pub fn verify_whir(
             let residual = transcript.next_scalars(1 << mu)?;
             transcript.grind_check(QUERY_GRINDING_BITS)?;
             let queries = sample_queries(transcript, depth, config.queries[level]);
-            let words = transcript.merkle(current_root, depth, &queries, row_words, leaf_words)?;
-            if transcript.checked() {
+            let checked = transcript.checked();
+            let paths = transcript.merkle(current_root, depth, &queries, row_words, leaf_words)?;
+            if checked {
                 let subspace = Subspace::new(mu);
-                for (&query, row) in queries.iter().zip(words) {
+                for (&query, path) in queries.iter().zip(paths) {
                     require(
-                        fold_row(lanes_of(&row), &level_folds) == novel_eval(&residual, &subspace.at(K(query))),
+                        fold_row(lanes_of(&path.leaf), &level_folds) == novel_eval(&residual, &subspace.at(K(query))),
                         VerifierError::WhirFinalQuery,
                     )?;
                 }
@@ -295,11 +296,11 @@ pub fn verify_whir(
         let queries = sample_queries(transcript, depth, config.queries[level]);
         let lambda = transcript.sample();
         let query_weights = powers(lambda, queries.len());
-        let words = transcript.merkle(current_root, depth, &queries, row_words, leaf_words)?;
-        let batched: E = words
+        let paths = transcript.merkle(current_root, depth, &queries, row_words, leaf_words)?;
+        let batched: E = paths
             .iter()
             .zip(&query_weights)
-            .map(|(row, &query_weight)| query_weight * fold_row(lanes_of(row), &level_folds))
+            .map(|(path, &query_weight)| query_weight * fold_row(lanes_of(&path.leaf), &level_folds))
             .sum();
         // The OOD claim takes lambda, the query batch lambda^2 times its own powers of lambda.
         claim += lambda * ood_value;
