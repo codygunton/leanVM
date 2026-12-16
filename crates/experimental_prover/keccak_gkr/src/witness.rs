@@ -208,6 +208,53 @@ fn xor(a: Word, b: Word) -> Word {
     std::array::from_fn(|i| a[i] ^ b[i])
 }
 
+/// `chi` and `iota` of round `round` (from 1), from `u` into `state`.
+#[inline(always)]
+fn chi_iota(round: usize, u: &[Word], state: &mut [Word]) {
+    for lane in 0..STATE_LANES {
+        let (a, b, c) = (64 * lane, along(64 * lane, 1), along(64 * lane, 2));
+        // A lane's 64 positions are 512 consecutive words in each table: `chi` word by word
+        // over them, which vectorizes with plain loads (by position, it took gathers).
+        let flat = |at: usize| -> &[u64] { u[at..at + 64].as_flattened() };
+        let (ua, ub, uc) = (flat(a), flat(b), flat(c));
+        for (k, s) in state[a..a + 64].as_flattened_mut().iter_mut().enumerate() {
+            *s = ua[k] ^ (!ub[k] & uc[k]);
+        }
+    }
+    for z in (0..64).filter(|z| RC[round - 1] >> z & 1 == 1) {
+        state[z] = state[z].map(|w| !w);
+    }
+}
+
+/// Rounds `first..=last` (from 1) from `state`, `u` as scratch, writing the state each applies `chi` to into
+/// `slot` if there is one. `after(round, state)` sees the state after each round but the last, and after the last
+/// too if `last_state`: otherwise its `chi` is not run.
+///
+/// # Safety
+/// `slot`, if any, is a slot of a live [`Extent`] whose rounds `first..=last` no other call is writing.
+#[inline(always)]
+unsafe fn rounds(
+    state: &mut [Word],
+    u: &mut [Word],
+    (first, last): (usize, usize),
+    slot: Option<Slot>,
+    stream: &Stream,
+    last_state: bool,
+    mut after: impl FnMut(usize, &[Word]),
+) {
+    for round in first..=last {
+        linear(state, u, xor);
+        if let Some(slot) = slot {
+            // SAFETY: the caller's slot holds round `round` of the block, which no other call writes.
+            unsafe { stream.copy_uninit(slot.base.add(round * slot.stride), u.as_flattened()) };
+        }
+        if round < last || last_state {
+            chi_iota(round, u, state);
+            after(round, state);
+        }
+    }
+}
+
 /// Run one block of instances, padded with all-zero inputs, and write its input state and the
 /// state each round applies `chi` to, all sliced, into `slot` if there is one.
 ///
@@ -221,11 +268,30 @@ pub unsafe fn block(
     depth: usize,
     inputs: &[[u64; STATE_LANES]],
     slot: Option<Slot>,
+    commit: impl FnMut(usize, usize, &[u64; 64]),
+) {
+    let (mut state, mut u) = (vec![[0u64; BLOCK_WORDS]; BITS], vec![[0u64; BLOCK_WORDS]; BITS]);
+    // A round's state is next read by the layer that proves it, long after this pass.
+    // SAFETY: the region drops at the end of this scope, before anything else accesses what it copies.
+    let stream = unsafe { Stream::new() };
+    // SAFETY: forwarded to the caller.
+    unsafe { block_in(depth, inputs, slot, &mut state, &mut u, &stream, commit) };
+}
+
+/// [`block`] in the caller's tables `state` and `u`, of `BITS` words each, which it overwrites.
+///
+/// # Safety
+/// As [`block`].
+unsafe fn block_in(
+    depth: usize,
+    inputs: &[[u64; STATE_LANES]],
+    slot: Option<Slot>,
+    state: &mut [Word],
+    u: &mut [Word],
+    stream: &Stream,
     mut commit: impl FnMut(usize, usize, &[u64; 64]),
 ) {
     assert!(inputs.len() <= BLOCK);
-    let mut state = vec![[0u64; BLOCK_WORDS]; BITS];
-    let mut u = vec![[0u64; BLOCK_WORDS]; BITS];
     let mut rows = [0u64; 64];
     for lane in 0..STATE_LANES {
         for w in 0..BLOCK_WORDS {
@@ -250,37 +316,20 @@ pub unsafe fn block(
             }
         }
     };
-    // A round's state is next read by the layer that proves it, long after this pass.
-    // SAFETY: the region drops at the end of this scope, before anything else accesses what it copies.
-    let stream = unsafe { Stream::new() };
-    let store = |round: usize, words: &[Word]| {
-        if let Some(slot) = slot {
-            // SAFETY: the slot holds a block of every round.
-            unsafe { stream.copy_uninit(slot.base.add(round * slot.stride), words.as_flattened()) };
-        }
-    };
+    if let Some(slot) = slot {
+        // SAFETY: the slot holds a block of every round.
+        unsafe { stream.copy_uninit(slot.base.0, state.as_flattened()) };
+    }
+    lanes(0, state);
+    // The output is committed nowhere: with a slot, the last round's `chi` is not run.
     let last = if slot.is_some() { ROUNDS } else { ROUNDS - depth };
-    store(0, &state);
-    lanes(0, &state);
-    for round in 1..=last {
-        linear(&state, &mut u, xor);
-        store(round, &u);
-        for lane in 0..STATE_LANES {
-            let (a, b, c) = (64 * lane, along(64 * lane, 1), along(64 * lane, 2));
-            // A lane's 64 positions are 512 consecutive words in each table: `chi` word by word
-            // over them, which vectorizes with plain loads (by position, it took gathers).
-            let flat = |at: usize| -> &[u64] { u[at..at + 64].as_flattened() };
-            let (ua, ub, uc) = (flat(a), flat(b), flat(c));
-            for (k, s) in state[a..a + 64].as_flattened_mut().iter_mut().enumerate() {
-                *s = ua[k] ^ (!ub[k] & uc[k]);
+    // SAFETY: forwarded to the caller.
+    unsafe {
+        rounds(state, u, (1, last), slot, stream, slot.is_none(), |round, state| {
+            if round.is_multiple_of(depth) && round < ROUNDS {
+                lanes(round / depth, state);
             }
-        }
-        for z in (0..64).filter(|z| RC[round - 1] >> z & 1 == 1) {
-            state[z] = state[z].map(|w| !w);
-        }
-        if round.is_multiple_of(depth) && round < ROUNDS {
-            lanes(round / depth, &state);
-        }
+        });
     }
 }
 
@@ -380,18 +429,27 @@ impl Witness {
         let padding = padding(shape, written);
         let mut extent = Extent::new(0, written);
         let slots: Vec<Slot> = (0..written).map(|g| extent.slot(g)).collect();
-        parallel::for_each(shape.n_blocks(), |g| {
-            // SAFETY: block `g` owns its slot and its instances' words of every committed lane.
-            unsafe {
-                if g < written {
-                    // SAFETY: the region drops at the end of this block, before anything else accesses what it copies.
-                    let stream = Stream::new();
-                    let inputs = &inputs[g * BLOCK..((g + 1) * BLOCK).min(inputs.len())];
-                    block(shape.depth, inputs, Some(slots[g]), |slot, w, lanes| {
-                        column.write(&stream, slot, g, 64 * w, lanes)
-                    });
-                } else {
-                    column.write_block(g, &padding.as_ref().expect("a padding block").1);
+        parallel::for_each_chunk(shape.n_blocks(), |lo, hi| {
+            let (mut state, mut u) = (vec![[0u64; BLOCK_WORDS]; BITS], vec![[0u64; BLOCK_WORDS]; BITS]);
+            // SAFETY: the region drops at the end of this chunk, before anything else accesses what it copies.
+            let stream = unsafe { Stream::new() };
+            for g in lo..hi {
+                // SAFETY: block `g` owns its slot and its instances' words of every committed lane.
+                unsafe {
+                    if g < written {
+                        let inputs = &inputs[g * BLOCK..((g + 1) * BLOCK).min(inputs.len())];
+                        block_in(
+                            shape.depth,
+                            inputs,
+                            Some(slots[g]),
+                            &mut state,
+                            &mut u,
+                            &stream,
+                            |slot, w, lanes| column.write(&stream, slot, g, 64 * w, lanes),
+                        );
+                    } else {
+                        column.write_block(g, &padding.as_ref().expect("a padding block").1);
+                    }
                 }
             }
         });
@@ -413,30 +471,64 @@ impl Witness {
         });
     }
 
-    /// The witness of the first `instances` instances, rebuilt from their committed inputs.
+    /// The witness of the first `instances` instances, rebuilt from their committed states.
     ///
-    /// - `committed` is laid out as `generate` writes it.
+    /// - `committed` is laid out as `generate` writes it, every segment's starting state included: each
+    ///   segment of a block is rebuilt apart from the others, from its own.
     /// - The blocks past the last input are the padding block.
     pub fn from_committed(shape: Shape, instances: usize, committed: &[F64]) -> Self {
         let n = shape.n();
-        assert!(instances <= n && committed.len() >= STATE_LANES * n);
+        assert!(instances <= n && committed.len() >= shape.slots() * n);
         let written = instances.div_ceil(BLOCK);
         let mut extent = Extent::new(0, written);
         let slots: Vec<Slot> = (0..written).map(|g| extent.slot(g)).collect();
-        parallel::for_each(written, |g| {
-            // Slot `l` holds lane `l` of every input, a word per instance. A step past the last
-            // input reads the all-zero input the block pads with. Read a slot at a time: the slots are
-            // `n` words apart, so an instance at a time their 25 streams share cache sets.
-            let mut inputs = vec![[0u64; STATE_LANES]; BLOCK];
-            for (lane, column) in committed[..STATE_LANES * n].chunks_exact(n).enumerate() {
-                for (input, word) in inputs.iter_mut().zip(&column[g * BLOCK..][..BLOCK]) {
-                    input[lane] = word.0;
+        let depth = shape.depth;
+        parallel::for_each_chunk(shape.segments() * written, |lo, hi| {
+            let (mut state, mut u) = (vec![[0u64; BLOCK_WORDS]; BITS], vec![[0u64; BLOCK_WORDS]; BITS]);
+            let mut rows = [0u64; 64];
+            // SAFETY: the region drops at the end of this chunk, before anything else accesses what it copies.
+            let stream = unsafe { Stream::new() };
+            for task in lo..hi {
+                let (segment, g) = (task / written, task % written);
+                // Slot `25 segment + l` holds lane `l` of the segment's starting state, a word per instance. A step
+                // past the last input reads the all-zero input the block pads with, run as far.
+                for lane in 0..STATE_LANES {
+                    let column = &committed[(STATE_LANES * segment + lane) * n + g * BLOCK..][..BLOCK];
+                    for (w, words) in column.as_chunks::<64>().0.iter().enumerate() {
+                        for (row, word) in rows.iter_mut().zip(words) {
+                            *row = word.0;
+                        }
+                        transpose64(&mut rows);
+                        for z in 0..64 {
+                            state[64 * lane + z][w] = rows[z];
+                        }
+                    }
+                }
+                // SAFETY: segment `segment` of block `g` writes rounds `depth segment + 1 ..= depth (segment + 1)`
+                // of the block's slot, and the first segment its input state too: no other task writes them.
+                unsafe {
+                    if segment == 0 {
+                        stream.copy_uninit(slots[g].base.0, state.as_flattened());
+                    }
+                    let first = depth * segment + 1;
+                    rounds(
+                        &mut state,
+                        &mut u,
+                        (first, first + depth - 1),
+                        Some(slots[g]),
+                        &stream,
+                        false,
+                        |_, _| {},
+                    );
                 }
             }
-            // SAFETY: block `g` owns its slot.
-            unsafe { block(shape.depth, &inputs, Some(slots[g]), |_, _, _| {}) };
         });
-        let padding = padding(shape, written).map(|(extent, _)| extent);
+        let padding = (written < shape.n_blocks()).then(|| {
+            let mut extent = Extent::new(written, 1);
+            // SAFETY: the extent's one slot, written here alone.
+            unsafe { block(depth, &[], Some(extent.slot(written)), |_, _, _| {}) };
+            extent
+        });
         // SAFETY: the blocks below `written` were run into `extent` just above, and the padding
         // block into its own.
         unsafe { Self::from_extents(shape, vec![extent], written, padding) }
@@ -728,6 +820,29 @@ mod tests {
             }
         }
         assert!(committed[shape.slots() * n..].iter().all(|w| w.0 == 0));
+    }
+
+    /// Rebuilt segment by segment from the committed states, the witness is the one run from the inputs, the
+    /// padding block's included, at every depth.
+    #[test]
+    fn from_committed_matches_generate() {
+        let mut rng = StdRng::seed_from_u64(10);
+        let inputs: Vec<[u64; STATE_LANES]> = (0..1100).map(|_| rng.random()).collect();
+        for depth in [8, 12, 24] {
+            let shape = Shape::new(inputs.len(), depth);
+            let mut committed = vec![F64(0); 1 << shape.stack_log()];
+            let generated = Witness::generate_over(shape, &inputs, &mut committed);
+            let rebuilt = Witness::from_committed(shape, inputs.len(), &committed);
+            for round in 0..=ROUNDS {
+                for g in 0..shape.n_blocks() {
+                    assert_eq!(
+                        rebuilt.layer(round, g),
+                        generated.layer(round, g),
+                        "depth {depth}, round {round}, block {g}"
+                    );
+                }
+            }
+        }
     }
 
     /// A shape whose committed block would not fit a `usize` is refused, rather than wrapping
