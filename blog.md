@@ -159,15 +159,22 @@ Assuming the trusted code base, a reader could be convinced of the correctness o
   have hLoad := loadWord hInput
 ```
 
-**Take a step and use the machine fact.** After the entry label, the first instruction is `movq (%rdi), %rax`. We apply `stepThen` to use Kraken’s instruction rule. We tell `simp` which definitions to unfold and supply `hLoad` to resolve the memory read. The remaining goal starts at `imulq`, with `x` in `%rax`.
+**Take a step and use the machine fact.** Here `h` says where the function sits in the host program. `h.cons.2` gives the placement of the rest of the function after the entry label. We pass that to `stepThen`, a helper that reduces the proof to one instruction and the rest of the execution.
 
-```lean
-  apply stepThen h.cons.2
-  simp [Directive.interp, Instr.interp, Operation.interp, Operand.interp, RegOrMem.interp,
-    AddrExpr.interp, ConstExpr.interp, BitVec.toAddressSize, Reg64s.get64, Width.bits,
-    BitVec.take, BitVec.signed, Effects.All, MachineData.load, Effects.All_require_read_access,
-    Width.bytes, hLoad]
+Here are the relevant parts of the Lean goals. The common part, `Effects.All (Eventually …)`, asks us to prove that every outcome of this step leads to the desired return state.
+
+```text
+After `apply stepThen h.cons.2`:
+⊢ Effects.All (Eventually …)
+    (Directive.interp (⸨dir| movq (%rdi), %rax ⸩) initState …)
+
+After `simp […, hLoad]`:
+⊢ Effects.All (Eventually …)
+    (initState.set (↑(⸨reg| %rax ⸩)) x …
+      fun m' => Effects.done { data := m', pc := Host.addrOf (k + 1 + 1) })
 ```
+
+The omitted `simp` arguments tell Lean how to unfold the instruction and load rules. `hLoad` resolves the memory read to `x`. The second goal now shows the register update explicitly: set `%rax` to `x`, then continue at the address of `imulq`.
 
 **Match the arithmetic and store to the specification.** We apply the rules for `imulq` and `incq` in order. This gives `x * x + 1` in `%rax`, which is exactly `squareSpec x`. For the store, we use `hOutput` to show that the destination bytes are mapped. We use `storeWord` to prove that the store writes the bytes of `squareSpec x` at the address in `%rsi` and leaves other bytes unchanged.
 
