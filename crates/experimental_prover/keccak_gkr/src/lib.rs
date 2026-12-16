@@ -105,7 +105,10 @@ use protocol::first_claim;
 use verifier::keccak::BITS;
 
 mod basis;
-#[cfg(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "pclmulqdq"))]
+#[cfg(any(
+    all(target_arch = "x86_64", target_feature = "avx2", target_feature = "pclmulqdq"),
+    all(target_arch = "aarch64", target_feature = "aes")
+))]
 mod clmul;
 #[cfg(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "gfni"))]
 mod gf2p8;
@@ -117,11 +120,14 @@ mod products_gfni;
 mod protocol;
 mod prover;
 pub mod rmfe;
-#[cfg(all(
-    target_arch = "x86_64",
-    target_feature = "avx2",
-    target_feature = "pclmulqdq",
-    not(target_feature = "gfni")
+#[cfg(any(
+    all(
+        target_arch = "x86_64",
+        target_feature = "avx2",
+        target_feature = "pclmulqdq",
+        not(target_feature = "gfni")
+    ),
+    all(target_arch = "aarch64", target_feature = "aes")
 ))]
 mod skip_clmul;
 #[cfg(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "gfni"))]
