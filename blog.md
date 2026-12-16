@@ -34,20 +34,22 @@ We will prove correctness of the following function:
 
 ```rust
 #[no_mangle]
-pub unsafe extern "C" fn xor64(a: *const u8, b: *const u8) -> u64 {
-    // SAFETY: Both pointers have eight readable bytes. The loads do not require alignment.
-    let (a, b) = unsafe { (a.cast::<u64>().read_unaligned(), b.cast::<u64>().read_unaligned()) };
-    u64::from_le(a) ^ u64::from_le(b)
+pub unsafe extern "C" fn square_plus_one(input: *const u8, output: *mut u8) {
+    // SAFETY: The caller supplies readable input and writable output. Neither load nor store needs alignment.
+    unsafe {
+        let x = u64::from_le(input.cast::<u64>().read_unaligned());
+        let result = x.wrapping_mul(x).wrapping_add(1);
+        output.cast::<u64>().write_unaligned(result.to_le());
+    }
 }
 ```
 
-It receives two pointers and reads an eight-byte, little-endian word from each. The caller must supply initialized bytes that stay unchanged
-throughout the call. Note that the buffers can overlap and need not be aligned. We use pointers to show how the proof connects bytes in the caller’s memory to the specification’s inputs, as it does for leanSPHINCS <XMSS TOO? if so mention both>.
+It receives two pointers. It reads an eight-byte, little-endian word from `input` and writes the result to `output` in the same format. The caller must supply eight initialized bytes to read and eight writable bytes for the result. Note that the buffers can overlap and need not be aligned. We use pointers to show how the proof connects bytes in the caller’s memory to the specification’s input and result.
 
-The Lean specification is just about the content of the program: it takes two 64-bit words and returns their bitwise XOR:
+The Lean specification is just about the content of the program: it takes a 64-bit word and computes its square plus one, modulo `2^64`:
 
 ```lean
-def xorSpec (a b : BitVec 64) : BitVec 64 := a ^^^ b
+def squareSpec (x : BitVec 64) : BitVec 64 := x * x + 1
 ```
 
 By
@@ -58,97 +60,94 @@ layout. We compile the function for x86-64 Linux to an object file and emit asse
 ```sh
 mkdir -p build
 rustc +1.99.1 --target x86_64-unknown-linux-gnu --crate-type lib -O \
-  --emit=asm=build/xor.s,obj=build/xor.o xor.rs
+  --emit=asm=build/square.s,obj=build/square.o square.rs
 ```
 
-Here is the function in `build/xor.s`:
+Here is the function in `build/square.s`:
 
 ```asm
-xor64:
+square_plus_one:
 	.cfi_startproc
-	movq	(%rsi), %rax
-	xorq	(%rdi), %rax
+	movq	(%rdi), %rax
+	imulq	%rax, %rax
+	incq	%rax
+	movq	%rax, (%rsi)
 	retq
 .Lfunc_end0:
 ```
 
-Kraken represents the function as an x86-64 `Program`, an alias for `List (Kraken.Directive Instr ConstExpr)`, a linked list of "directives", each being a label, an instruction, raw bytes, or a data word. In this example, the list contains the `xor64` entry label and three instructions. We extract the label and the function from the assembly file. We omit `.cfi_startproc` because it supplies information for stack unwinding and the scope of this example does not involve the function being called externally. The handwritten helper `compiled_xor64` parses the text when Lean processes the definition below. The name `code` refers to the resulting list.
+Kraken represents the function as an x86-64 `Program`, an alias for `List (Kraken.Directive Instr ConstExpr)`, a linked list of "directives", each being a label, an instruction, raw bytes, or a data word. In this example, the list contains the `square_plus_one` entry label and five instructions. We extract the label and the function from the assembly file. We omit `.cfi_startproc` because it supplies information for stack unwinding, which this proof does not model.
 
-For a small example, you can skip the helper. Copy the label and instructions into Kraken’s `⸨prog| … ⸩` notation. Lean calls Kraken’s parser when it reads the definition. The result is the same `Program`, named `Xor64.code`.
+Copy the label and instructions into Kraken’s `⸨prog| … ⸩` notation. Lean calls Kraken’s parser when it reads the definition. The result is a `Program`, named `Square.code`.
 
 ```lean
 import Kraken.X64.Parser
 
 open Kraken.X64.Parser
 
-namespace Xor64
+namespace Square
 
-def entryLabel : Label := "xor64"
+def entryLabel : Label := "square_plus_one"
 
 def code : Program := ⸨prog|
-xor64:
-  movq (%rsi), %rax
-  xorq (%rdi), %rax
+square_plus_one:
+  movq (%rdi), %rax
+  imulq %rax, %rax
+  incq %rax
+  movq %rax, (%rsi)
   retq
 ⸩
 
-end Xor64
+end Square
 ```
 
-To state the premises of the theorem, we need to say where our function runs and what the caller supplies. Kraken’s `Host` abstraction gives the program layout. The leanVM predicate `Placed Xor64.code kXor` puts our function at position `kXor` in the host’s list and connects its entry label to that position. This lets the theorem apply without fixing a machine address. 
+To state the premises of the theorem, we need to say where our function runs and what the caller supplies. Kraken’s `Host` abstraction gives the program layout. The leanVM predicate `Placed Square.code k` puts our function at position `k` in the host’s list and connects its entry label to that position. This lets the theorem apply without fixing a machine address. 
 
 The claim of the theorem has the form `Eventually step post start`, a Kraken predicate says that every execution from state `start` under transition rule `step` reaches a state that satisfies `post`. The post-condition is as follows.
 
 ```lean
-def ReturnCorrect (a b : BitVec 64) (initState : MachineData) (retAddr : Int64)
+def ReturnCorrect (x : BitVec 64) (initState : MachineData) (retAddr : Int64)
     (finalState : MachineState) : Prop :=
   finalState.pc = retAddr ∧
   rspOf finalState.data = rspOf initState + 8#64 ∧
-  reg finalState.data .rax = Xor64.xorSpec a b ∧
-  SameOutside initState.dmem finalState.data.dmem
-    (InRange (stackBottom initState xorStackSize) xorStackSize) ∧
+  BytesAt finalState.data.dmem (reg initState .rsi) (wordBytes (squareSpec x)) ∧
+  SameOutside initState.dmem finalState.data.dmem (InRange (reg initState .rsi) 8) ∧
   Saved initState finalState.data ∧
   finalState.data.zmms = initState.zmms ∧
   finalState.data.df = initState.df
 ```
 
-Here is the statement of `verify_correct`. Kraken’s `step1` describes one execution step in the ISA specified (for us, x86-64 or AArch64). `Eventually (step1 Host.exe)` says that every execution from the given entry state reaches a state that meets `ReturnCorrect`. This condition gives the return address, restored stack pointer, XOR result, and state that the call preserves.
+Here is the statement of `verify_correct`. Kraken’s `step1` describes one execution step in the ISA specified (for us, x86-64 or AArch64). `Eventually (step1 Host.exe)` says that every execution from the given entry state reaches a state that meets `ReturnCorrect`. This condition gives the return address, restored stack pointer, result in the output buffer, and state that the call preserves.
 
 ```lean
-theorem verify_correct [Host] {kXor : Nat} (hXor : Placed Xor64.code kXor)
-    (a b : BitVec 64) (initState : MachineData) (retAddr : Int64)
-    (_hStackOk : StackOk initState xorStackSize)
-    (hRetAddr : BytesAt initState.dmem (rspOf initState) (wordBytes (UInt64.ofBitVec retAddr.toBitVec)))
-    (hInputABuf : ReadOnlyBuf initState.dmem (reg initState .rdi) (wordBytes (UInt64.ofBitVec a))
-      initState (xorStackSize + retAddrSize))
-    (hInputBBuf : ReadOnlyBuf initState.dmem (reg initState .rsi) (wordBytes (UInt64.ofBitVec b))
-      initState (xorStackSize + retAddrSize)) :
-    Eventually (step1 Host.exe) (ReturnCorrect a b initState retAddr)
-      ⟨initState, label Xor64.entryLabel⟩
+theorem verify_correct [Host] {k : Nat} (hCode : Placed code k)
+    (x : BitVec 64) (initState : MachineData) (retAddr : Int64)
+    (hStack : StackOk initState 0)
+    (hRetAddr : BytesAt initState.dmem (rspOf initState) (wordBytes retAddr.toBitVec))
+    (hInput : BytesAt initState.dmem (reg initState .rdi) (wordBytes x))
+    (hOutput : WritableBuf initState.dmem (reg initState .rsi) (rspOf initState)) :
+    Eventually (step1 Host.exe) (ReturnCorrect x initState retAddr)
+      ⟨initState, label entryLabel⟩
 ```
 
-Each `ReadOnlyBuf` premise connects one pointer to the eight bytes of its input word. It also requires that the buffer does not cross the end of the address space or overlap the stack region. The two input buffers can overlap each other.
+`BytesAt` connects the input pointer to the eight bytes of `x`. `WritableBuf` requires the output bytes to be mapped and not to wrap around or overlap the return slot. It does not require particular initial output bytes.
 
-The proof follows the instructions: `movq` loads `b`, `xorq` loads `a` and computes the result, and `retq` pops the return address. The function uses no stack space below `%rsp`, so `SameOutside` requires all data memory to stay unchanged.
+The proof follows the instructions: the first `movq` loads `x`, `imulq` squares it, and `incq` adds one. The second `movq` stores the result. `SameOutside` says that all data memory outside the output buffer stays unchanged.
 
-That last condition does not tell us which bytes the function reads. For that, `verify_confined` starts with a model in which only the two inputs and the return address are mapped as data memory. The theorem proves that the function still returns with the same guarantees. Kraken rejects loads from unmapped data memory, so the function cannot read outside these regions in that run.
+That last condition does not tell us which bytes the function reads. For that, `verify_confined` starts with a model in which only the input, output, and return address are mapped as data memory. The theorem proves that the function still returns with the same guarantees.
 
 ```lean
-theorem verify_confined [Host] {kXor : Nat} (hXor : Placed Xor64.code kXor)
-    (a b : BitVec 64) (initState : MachineData) (retAddr : Int64)
-    (hStackOk : StackOk initState xorStackSize)
-    (hRetAddr : BytesAt initState.dmem (rspOf initState) (wordBytes (UInt64.ofBitVec retAddr.toBitVec)))
-    (hInputABuf : ReadOnlyBuf initState.dmem (reg initState .rdi) (wordBytes (UInt64.ofBitVec a))
-      initState (xorStackSize + retAddrSize))
-    (hInputBBuf : ReadOnlyBuf initState.dmem (reg initState .rsi) (wordBytes (UInt64.ofBitVec b))
-      initState (xorStackSize + retAddrSize)) :
-    let allowedRegions := [
-      (rspOf initState, retAddrSize),
-      (reg initState .rdi, 8), (reg initState .rsi, 8)]
+theorem verify_confined [Host] {k : Nat} (hCode : Placed code k)
+    (x : BitVec 64) (initState : MachineData) (retAddr : Int64)
+    (hStack : StackOk initState 0)
+    (hRetAddr : BytesAt initState.dmem (rspOf initState) (wordBytes retAddr.toBitVec))
+    (hInput : BytesAt initState.dmem (reg initState .rdi) (wordBytes x))
+    (hOutput : WritableBuf initState.dmem (reg initState .rsi) (rspOf initState)) :
+    let allowedRegions := [(rspOf initState, 8), (reg initState .rdi, 8), (reg initState .rsi, 8)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     (∀ addr, ¬ ReadRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
-    Eventually (step1 Host.exe) (ReturnCorrect a b confinedState retAddr)
-      ⟨confinedState, label Xor64.entryLabel⟩
+    Eventually (step1 Host.exe) (ReturnCorrect x confinedState retAddr)
+      ⟨confinedState, label entryLabel⟩
 ```
 
 
