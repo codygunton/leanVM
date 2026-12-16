@@ -928,6 +928,12 @@ pub fn build_layout<'a>(
     let keccak = keccak_shape(&table_log_heights);
     let kappas = column_kappas(&tables, log_memory, log_bytecode, &table_log_heights);
     let (offsets, stack_log, stack_lanes) = stack(&kappas);
+    if std::env::var_os("LEANVM_DUMP_LAYOUT").is_some() {
+        let stacked: Vec<usize> = offsets.keys().copied().collect();
+        std::eprintln!(
+            "LAYOUT_DUMP {{\"log_memory\":{log_memory},\"log_bytecode\":{log_bytecode},\"table_rows\":{table_rows:?},\"heights\":{table_log_heights:?},\"bases\":{GLOBAL_COLUMN_BASES:?},\"kappas\":{kappas:?},\"stacked\":{stacked:?},\"stack_log\":{stack_log},\"stack_lanes\":{stack_lanes}}}"
+        );
+    }
     let placement = |(column, &kappa): (usize, &usize)| {
         let index = match qkeccak_slot(column) {
             Some(slot) => offsets[&QKECCAK] + ((slot as u64) << kappa),
