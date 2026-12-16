@@ -299,14 +299,14 @@ fn walk(bytecode: &Bytecode, public_input: &[u8; 32], proof: &[u8], checked: boo
     // 4] One batched (back-loaded) "table sumcheck" over every table, at the bus point, proving the target the
     // trees' leaf claims derive and that constraints vanish. Every table takes a disjoint range of xi powers for its
     // constraints, then one power per bus tree, shared by every table.
-    let n_constraints = xi_form_base(&layout.tables);
-    let n_powers = n_xi_powers(&layout.tables);
+    let n_constraints = xi_form_base(layout.tables);
+    let n_powers = n_xi_powers(layout.tables);
     let xi = transcript.sample();
     let xi_powers = powers(xi, n_powers);
     let (constraint_powers, form_powers) = xi_powers.split_at(n_constraints);
     let target = dot(form_powers, &bus.totals);
     let evaluations = table_sumcheck(
-        &layout.tables,
+        layout.tables,
         &layout.table_log_heights,
         &bus.forms,
         constraint_powers,

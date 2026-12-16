@@ -730,7 +730,7 @@ mod tests {
                 .zip([push, pull, &counts])
                 .zip(&blocks)
             {
-                let theirs: Vec<&Vec<_>> = theirs.iter().filter(|b| b.owner == t).map(|b| &b.coordinates).collect();
+                let theirs: Vec<&[_]> = theirs.iter().filter(|b| b.owner == t).map(|b| b.coordinates).collect();
                 assert_eq!(ours.len(), theirs.len(), "table {t}: {side} block count");
                 for (b, (ours, theirs)) in ours.iter().zip(theirs).enumerate() {
                     assert_eq!(ours.len(), theirs.len(), "table {t}: {side} block {b}'s arity");
@@ -758,7 +758,7 @@ mod tests {
         let theirs = verifier::layout::tables();
         assert_eq!(theirs.len(), N_TABLES, "the verifier's table count");
         let mut rng = StdRng::seed_from_u64(0x1de7_7171_e5a7_0000);
-        for (t, (ours, theirs)) in tables().iter().zip(&theirs).enumerate() {
+        for (t, (ours, theirs)) in tables().iter().zip(theirs).enumerate() {
             assert_eq!(theirs.opcode, t, "the verifier lists table {t} in opcode order");
             let padding: Vec<E> = ours.padding().into_iter().map(|v| E::from(verifier::K(v.0))).collect();
             assert_eq!(padding, theirs.padding, "table {t}: padding row");

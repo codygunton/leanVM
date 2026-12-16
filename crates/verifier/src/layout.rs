@@ -11,6 +11,7 @@ use crate::whir::INITIAL_FOLDING_FACTOR;
 use crate::{VerifierError, require};
 use std::collections::BTreeMap;
 use std::ops::Add;
+use std::sync::LazyLock;
 
 pub const BUS_BITS: usize = 4; // bus communicates tuples of 2^BUS_BITS field elements
 
@@ -62,10 +63,10 @@ impl Add for Form {
 /// One block of a bus side, always owned by a table. The three blocks no table owns are the framework, on `BusLayout`.
 #[derive(Clone, Debug)]
 pub struct BusBlock {
-    pub log_rows: usize,        // the owner's height: the block spans 2^log_rows rows
-    pub rows: u64,              // ...of which the first `rows` flush, the rest being padding rows, whose leaves are 1
-    pub coordinates: Vec<Form>, // the tuple flushed, over the owner's OWN local column indices; stays symbolic until its table sumcheck
-    pub owner: usize,           // whose block it is, by opcode
+    pub log_rows: usize,              // the owner's height: the block spans 2^log_rows rows
+    pub rows: u64, // ...of which the first `rows` flush, the rest being padding rows, whose leaves are 1
+    pub coordinates: &'static [Form], // the tuple flushed, over the owner's OWN local column indices; stays symbolic until its table sumcheck
+    pub owner: usize,                 // whose block it is, by opcode
 }
 
 /// The proof system's version, leading the Fiat-Shamir IV's preimage so that no two versions share a
@@ -105,7 +106,7 @@ pub struct Layout<'a> {
     pub log_memory: usize,
     pub log_bytecode: usize,
     pub bytecode: &'a Bytecode,
-    pub tables: Vec<Table>,
+    pub tables: &'static [Table], // shared by every layout
     pub push: Vec<BusBlock>,
     pub pull: Vec<BusBlock>,
     pub count: Vec<BusBlock>,
@@ -165,6 +166,7 @@ pub const SEP_BYTECODE: E = E::new(4, 0, 0);
 pub struct Flushes {
     push: Vec<Vec<Form>>,
     pull: Vec<Vec<Form>>,
+    count: Vec<Vec<Form>>, // each count column, flushed alone
 }
 
 impl Flushes {
@@ -232,19 +234,16 @@ pub struct Table {
     pub padding: Vec<E>, // the row a padding row holds
     pub flushes: Flushes,
     pub constraints: fn(&[E]) -> Vec<E>,
+    n_constraints: usize,
 }
 
 impl Table {
     pub fn n_constraints(&self) -> usize {
-        (self.constraints)(&vec![E::ZERO; self.width()]).len()
+        self.n_constraints
     }
 
     pub fn width(&self) -> usize {
         self.columns.len()
-    }
-
-    fn count_columns(&self) -> impl Iterator<Item = usize> {
-        (0..self.width()).filter(|&i| self.columns[i].starts_with("cnt"))
     }
 }
 
@@ -701,13 +700,24 @@ fn keccak_columns() -> Vec<String> {
         .collect()
 }
 
-pub fn tables() -> Vec<Table> {
-    let table = |opcode, columns: Vec<String>, flushes, constraints| Table {
-        opcode,
-        padding: vec![E::ZERO; columns.len()],
-        columns,
-        flushes,
-        constraints,
+/// The instruction tables, built once: nothing in them depends on a proof.
+pub fn tables() -> &'static [Table] {
+    static TABLES: LazyLock<Vec<Table>> = LazyLock::new(build_tables);
+    &TABLES
+}
+
+fn build_tables() -> Vec<Table> {
+    let table = |opcode, columns: Vec<String>, mut flushes: Flushes, constraints: fn(&[E]) -> Vec<E>| {
+        let counts = columns.iter().enumerate().filter(|(_, name)| name.starts_with("cnt"));
+        flushes.count = counts.map(|(local, _)| vec![col(local, 0)]).collect();
+        Table {
+            opcode,
+            padding: vec![E::ZERO; columns.len()],
+            n_constraints: constraints(&vec![E::ZERO; columns.len()]).len(),
+            columns,
+            flushes,
+            constraints,
+        }
     };
     let named = |columns: &[&str]| columns.iter().map(|name| name.to_string()).collect();
     let mut keccak = table(OP_KECCAK, keccak_columns(), flushes_keccak(), |_| vec![]);
@@ -770,20 +780,20 @@ pub fn table_log_heights(table_rows: &[u64]) -> Vec<usize> {
         .collect()
 }
 
-fn table_bus_blocks(tables: &[Table], table_log_heights: &[usize], table_rows: &[u64]) -> [Vec<BusBlock>; 3] {
+fn table_bus_blocks(tables: &'static [Table], table_log_heights: &[usize], table_rows: &[u64]) -> [Vec<BusBlock>; 3] {
     let mut push = Vec::new();
     let mut pull = Vec::new();
     let mut count = Vec::new();
     for ((table, &height), &rows) in tables.iter().zip(table_log_heights).zip(table_rows) {
-        let block = |coordinates: &Vec<Form>| BusBlock {
+        let block = |coordinates: &'static Vec<Form>| BusBlock {
             log_rows: height,
             rows,
-            coordinates: coordinates.clone(),
+            coordinates,
             owner: table.opcode,
         };
         push.extend(table.flushes.push.iter().map(block));
         pull.extend(table.flushes.pull.iter().map(block));
-        count.extend(table.count_columns().map(|local| block(&vec![col(local, 0)])));
+        count.extend(table.flushes.count.iter().map(block));
     }
     [push, pull, count]
 }
@@ -844,7 +854,7 @@ pub fn stacked_placements(
     log_bytecode: usize,
     table_log_heights: &[usize],
 ) -> (Vec<Option<Placement>>, usize, usize) {
-    let kappas = column_kappas(&tables(), log_memory, log_bytecode, table_log_heights);
+    let kappas = column_kappas(tables(), log_memory, log_bytecode, table_log_heights);
     let (offsets, stack_log, lanes) = stack(&kappas);
     let placements = (kappas.iter().enumerate())
         .map(|(column, &variables)| offsets.get(&column).map(|&index| Placement { variables, index }))
@@ -889,7 +899,7 @@ pub fn block_kappa_sources(log_bytecode: usize) -> Vec<(usize, usize)> {
         let source = (2 + table.opcode, 0);
         push.extend(std::iter::repeat_n(source, table.flushes.push.len()));
         pull.extend(std::iter::repeat_n(source, table.flushes.pull.len()));
-        count.extend(std::iter::repeat_n(source, table.count_columns().count()));
+        count.extend(std::iter::repeat_n(source, table.flushes.count.len()));
     }
     [push, pull, count].concat()
 }
@@ -898,7 +908,7 @@ pub fn block_kappa_sources(log_bytecode: usize) -> Vec<(usize, usize)> {
 /// its floor. A recursion guest, whose children are proofs of its own bytecode, need open no smaller one.
 pub fn min_execution_stacked_log(log_bytecode: usize) -> usize {
     stack(&column_kappas(
-        &tables(),
+        tables(),
         MIN_LOG_MEMORY,
         log_bytecode,
         &TABLE_LOG_FLOORS,
@@ -923,10 +933,10 @@ pub fn build_layout<'a>(
     let table_log_heights = table_log_heights(table_rows);
 
     let tables = tables();
-    let [push, pull, count] = table_bus_blocks(&tables, &table_log_heights, table_rows);
+    let [push, pull, count] = table_bus_blocks(tables, &table_log_heights, table_rows);
 
     let keccak = keccak_shape(&table_log_heights);
-    let kappas = column_kappas(&tables, log_memory, log_bytecode, &table_log_heights);
+    let kappas = column_kappas(tables, log_memory, log_bytecode, &table_log_heights);
     let (offsets, stack_log, stack_lanes) = stack(&kappas);
     let placement = |(column, &kappa): (usize, &usize)| {
         let index = match qkeccak_slot(column) {
@@ -1037,7 +1047,7 @@ mod tests {
         let heights = table_log_heights(&table_rows);
         let values = [&[0, log_memory], &heights[..]].concat();
         let framework = [0, log_memory, log_bytecode];
-        let [push, pull, count] = table_bus_blocks(&tables(), &heights, &table_rows);
+        let [push, pull, count] = table_bus_blocks(tables(), &heights, &table_rows);
         let expected: Vec<usize> = [&push, &pull]
             .into_iter()
             .flat_map(|side| framework.into_iter().chain(side.iter().map(|block| block.log_rows)))
@@ -1069,7 +1079,7 @@ mod tests {
         let tables = tables();
         let table_rows = [1u64 << MAX_TABLE_LOG; N_TABLES];
         let table_log_heights = table_log_heights(&table_rows);
-        let kappas = column_kappas(&tables, MAX_LOG_MEMORY, MAX_LOG_BYTECODE, &table_log_heights);
+        let kappas = column_kappas(tables, MAX_LOG_MEMORY, MAX_LOG_BYTECODE, &table_log_heights);
         check(
             "layout",
             stacked_blocks(kappas.len())
@@ -1079,7 +1089,7 @@ mod tests {
         );
 
         let framework_log_rows = framework_log_rows(MAX_LOG_MEMORY, MAX_LOG_BYTECODE);
-        let [push, pull, count] = table_bus_blocks(&tables, &table_log_heights, &table_rows);
+        let [push, pull, count] = table_bus_blocks(tables, &table_log_heights, &table_rows);
         check("bus push", bus_block_sizes(&framework_log_rows, &push));
         check("bus pull", bus_block_sizes(&framework_log_rows, &pull));
         check("bus count", bus_block_sizes(&[], &count));

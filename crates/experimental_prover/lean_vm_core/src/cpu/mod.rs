@@ -265,7 +265,7 @@ pub fn prove(
             let verifier_tables = verifier::layout::tables();
             let xi = ps.sample();
             constraints::prove(
-                &airs(&l.taus, &bus, &cols, &spans, &verifier_tables, xi),
+                &airs(&l.taus, &bus, &cols, &spans, verifier_tables, xi),
                 &bus.point,
                 &mut ps,
             )

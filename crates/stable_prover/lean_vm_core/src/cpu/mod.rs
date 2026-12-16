@@ -176,7 +176,7 @@ fn prove_execution(
         let table_claims = crate::stage!("Prove constraints", || {
             let verifier_tables = verifier::layout::tables();
             let xi = ps.sample();
-            constraints::prove(&airs(&l.taus, &bus, &cols, &verifier_tables, xi), &bus.point, &mut ps)
+            constraints::prove(&airs(&l.taus, &bus, &cols, verifier_tables, xi), &bus.point, &mut ps)
         });
         (bus, table_claims)
     };

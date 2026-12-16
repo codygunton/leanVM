@@ -244,9 +244,9 @@ fn constants(ph: &mut Placeholders) {
         ("N_TABLES", &N_TABLES),
         ("NO_TABLE", &N_TABLES),
         ("FLOORS", &TABLE_LOG_FLOORS),
-        ("ETA_OFFSET", &xi_offsets(&tables())),
-        ("ETA_FORM_BASE", &xi_form_base(&tables())),
-        ("N_ETA_POWS", &n_xi_powers(&tables())),
+        ("ETA_OFFSET", &xi_offsets(tables())),
+        ("ETA_FORM_BASE", &xi_form_base(tables())),
+        ("N_ETA_POWS", &n_xi_powers(tables())),
         // The column evaluations the prover sends: every column of every table.
         ("TABLE_WIDTHS", &TABLE_WIDTHS),
         (
