@@ -163,15 +163,17 @@ Assuming the trusted code base, a reader could be convinced of the correctness o
 
 Here are the relevant parts of the Lean goals. The common part, `Effects.All (Eventually …)`, asks us to prove that every outcome of this step leads to the desired return state.
 
-```text
-After `apply stepThen h.cons.2`:
-⊢ Effects.All (Eventually …)
-    (Directive.interp (⸨dir| movq (%rdi), %rax ⸩) initState …)
+```lean
+  apply stepThen h.cons.2
+  -- Goal: interpret the load instruction and prove the rest of the execution.
+  -- ⊢ Effects.All (Eventually …)
+  --     (Directive.interp (⸨dir| movq (%rdi), %rax ⸩) initState …)
 
-After `simp […, hLoad]`:
-⊢ Effects.All (Eventually …)
-    (initState.set (↑(⸨reg| %rax ⸩)) x …
-      fun m' => Effects.done { data := m', pc := Host.addrOf (k + 1 + 1) })
+  simp [hLoad] -- Other simp arguments omitted.
+  -- Goal: continue at the next instruction with x in %rax.
+  -- ⊢ Effects.All (Eventually …)
+  --     (initState.set (↑(⸨reg| %rax ⸩)) x …
+  --       fun m' => Effects.done { data := m', pc := Host.addrOf (k + 1 + 1) })
 ```
 
 The omitted `simp` arguments tell Lean how to unfold the instruction and load rules. `hLoad` resolves the memory read to `x`. The second goal now shows the register update explicitly: set `%rax` to `x`, then continue at the address of `imulq`.
