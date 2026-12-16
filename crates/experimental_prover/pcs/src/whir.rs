@@ -187,10 +187,11 @@ impl LigeroWitness {
 
     /// The rows at `queries`, in order and back to back, and their opening.
     fn open(&self, queries: &[usize]) -> (Vec<F192>, Vec<u8>) {
-        let group = self.tree.group_positions(queries);
-        let group_rows = self.opened_words(&group);
+        let groups = self.tree.groups(queries);
+        let group = groups.leaves();
+        let group_rows = self.opened_words(group);
         let row_words = 3 * self.num_interleaved;
-        let row = |q| fetched_row(&group, &group_rows, row_words, q);
+        let row = |q| fetched_row(group, &group_rows, row_words, q);
         let mut rows = Vec::with_capacity(queries.len() * self.num_interleaved);
         rows.extend(queries.iter().flat_map(|&q| {
             row(q)
@@ -199,7 +200,7 @@ impl LigeroWitness {
                 .iter()
                 .map(|w| F192::new(w[0].0, w[1].0, w[2].0))
         }));
-        let opening = self.tree.open(queries, row_words, row_words, &group_rows, row);
+        let opening = self.tree.open(queries, &groups, row_words, row_words, &group_rows, row);
         (rows, opening)
     }
 
@@ -762,9 +763,10 @@ pub(crate) fn recursive_prover_with_prepared_basis(
                 let l0_tree = &prover_data.merkle_tree;
                 // The tree keeps no leaves: the rows of whole leaf groups are read back and rehashed.
                 let row_words = prover_data.row_words;
-                let group = l0_tree.group_positions(&queries);
-                let group_rows = prover_data.ntt.rows(&prover_data.codeword, &stack, &group);
-                let image = |q| &fetched_row(&group, &group_rows, row_words, q)[row_words - n_lanes..];
+                let groups = l0_tree.groups(&queries);
+                let group = groups.leaves();
+                let group_rows = prover_data.ntt.rows(&prover_data.codeword, &stack, group);
+                let image = |q| &fetched_row(group, &group_rows, row_words, q)[row_words - n_lanes..];
                 // Lane `t` of the codeword is stack block `n_lanes-1-t`: reversing the image puts block `b` at index
                 // `b`, and the absent lanes' zeros at the end.
                 let mut rows = Vec::with_capacity(queries.len() * num_interleaved_0);
@@ -772,7 +774,14 @@ pub(crate) fn recursive_prover_with_prepared_basis(
                     let zeros = std::iter::repeat_n(F192::ZERO, num_interleaved_0 - n_lanes);
                     rows.extend(image(q).iter().rev().map(|&k| F192::from(k)).chain(zeros));
                 }
-                ps.add_merkle_opening(l0_tree.open(&queries, row_words, num_interleaved_0, &group_rows, image));
+                ps.add_merkle_opening(l0_tree.open(
+                    &queries,
+                    &groups,
+                    row_words,
+                    num_interleaved_0,
+                    &group_rows,
+                    image,
+                ));
                 // Nothing reads the L0 codeword, its stack or its tree again.
                 drop((prover_data, std::mem::take(&mut stack)));
                 rows
