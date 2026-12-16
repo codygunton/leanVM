@@ -153,11 +153,10 @@ theorem verify_confined [Host] {k : Nat} (hCode : Placed code k)
 
 Assuming the trusted code base, a reader could be convinced of the correctness of our rust program relative to the spec by simply understanding the two `verify_*` theorems. As for the compliance proof, Kraken supplies the instruction rules, but it does not take `verify_correct` and produce a proof on its own.
 
-**Turn a premise into a machine fact.** The premise `hInput` says that memory at the address in `%rdi` holds the eight bytes of `x`. We pass it to `loadWord` to prove that Kraken’s load at that address returns `x`. The lemma gives us an equality, not an executed load. The `change` line writes the address in the form the instruction rule uses. The `_` lets Lean infer the unchanged right side.
+**Show what the load returns.** The premise `hInput` says what the caller put in memory: the eight little-endian bytes of `x` at the address in `%rdi`. We apply `loadWord` to prove what the machine gets back: a 64-bit load from that address succeeds and returns `x`. The instruction proof uses this result to show what ends up in `%rax`.
 
 ```lean
   have hLoad := loadWord hInput
-  change Mem.loadInt initState.dmem initState.regs.rdi.toBitVec 8 = _ at hLoad
 ```
 
 **Take a step and use the machine fact.** After the entry label, the first instruction is `movq (%rdi), %rax`. We apply `stepThen` to use Kraken’s instruction rule. We tell `simp` which definitions to unfold and supply `hLoad` to resolve the memory read. The remaining goal starts at `imulq`, with `x` in `%rax`.
