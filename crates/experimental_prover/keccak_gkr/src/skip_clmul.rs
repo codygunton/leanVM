@@ -50,7 +50,7 @@ fn extend_group<const F: usize>(v: [&[V; GROUP]; F], mut output: impl FnMut(usiz
                     5 => q(2).xor(q(3)),
                     6 => q(0).xor(q(2)),
                     7 => q(1).xor(q(3)),
-                    _ => q(0).xor(q(1)).xor(q(2).xor(q(3))),
+                    _ => q(0).xor3(q(1), q(2).xor(q(3))),
                 }
             })
         });
@@ -59,11 +59,13 @@ fn extend_group<const F: usize>(v: [&[V; GROUP]; F], mut output: impl FnMut(usiz
                 output(4 * (k - 4) + l, w.map(|w| w[l]));
             }
         }
-        let low = w.map(|w| [w[0].xor(w[1]), w[2].xor(w[3]), w[0].xor(w[2]), w[1].xor(w[3])]);
-        for l in 0..4 {
-            output(20 + 4 * k + l, low.map(|low| low[l]));
-        }
-        output(56 + k, low.map(|low| low[0].xor(low[1])));
+        // Each low mixed point as it is made, the first two kept for the lane sum.
+        let (l0, l1) = (w.map(|w| w[0].xor(w[1])), w.map(|w| w[2].xor(w[3])));
+        output(20 + 4 * k, l0);
+        output(20 + 4 * k + 1, l1);
+        output(20 + 4 * k + 2, w.map(|w| w[0].xor(w[2])));
+        output(20 + 4 * k + 3, w.map(|w| w[1].xor(w[3])));
+        output(56 + k, std::array::from_fn(|f| l0[f].xor(l1[f])));
     }
 }
 
@@ -78,7 +80,7 @@ fn cofactor(a: V, wa: &[V; 3], b: V, wb: &[V; 3]) -> [V; WORDS] {
         ]
     });
     let low = |k: usize| parts[k][0].unpacklo(parts[k][1]);
-    let high = |k: usize| parts[k][0].high().unpacklo(parts[k][1].high());
+    let high = |k: usize| parts[k][0].unpackhi(parts[k][1]);
     [low(0), high(0).xor(low(1)), high(1).xor(low(2)), high(2)]
 }
 
@@ -87,8 +89,8 @@ fn cofactor(a: V, wa: &[V; 3], b: V, wb: &[V; 3]) -> [V; WORDS] {
 pub struct SkipBlock {
     /// Per slot and word offset, the sum of the products there.
     acc: [[V; WORDS]; 2 * MIXED],
-    /// Per position of a row, its packs on `L` slices.
-    packs: [[[u64; L]; PACKS]; 5],
+    /// Per position of a row and group, its packs on `L` slices, a register each.
+    packs: [[[V; GROUP]; 2]; 5],
     /// Per cofactor and word, its values on the group's packs.
     cofactors: [[[V; GROUP]; WORDS]; 2],
     /// Per output of the extension, the cofactors' factors `e[2]` and `e[4]`.
@@ -102,7 +104,7 @@ impl SkipBlock {
     pub fn new(weights: &[[u64; 3]]) -> Box<Self> {
         Box::new(Self {
             acc: [[V::zero(); WORDS]; 2 * MIXED],
-            packs: [[[0; L]; PACKS]; 5],
+            packs: [[[V::zero(); GROUP]; 2]; 5],
             cofactors: [[[V::zero(); GROUP]; WORDS]; 2],
             factors: [[V::zero(); 2]; MIXED],
             weights: [0, 1, 2].map(|k| weights[..BITS].iter().map(|w| w[k]).collect()),
@@ -117,9 +119,27 @@ impl SkipBlock {
                 let js = row_positions(r, z);
                 // `L` positions from each `j`, transposed: a pack's slices side by side.
                 for (packs, j) in self.packs.iter_mut().zip(js) {
-                    for s in 0..L {
-                        for (pack, e) in packs.iter_mut().zip(embed(words(block, j + s))) {
-                            pack[s] = e.into();
+                    if const { L == 2 } {
+                        // Two packs of each position to a register, interleaved into two registers of packs.
+                        let e = [0, 1].map(|s| embed(words(block, j + s)));
+                        for (half, packs) in packs.iter_mut().enumerate() {
+                            for q in (0..GROUP).step_by(2) {
+                                // SAFETY: two packs at `GROUP * half + q` of each, `2 * N` of them.
+                                let [a, b] = e.map(|e| unsafe { V::load_packs(e.as_ptr().add(GROUP * half + q)) });
+                                (packs[q], packs[q + 1]) = (a.unpacklo(b), a.unpackhi(b));
+                            }
+                        }
+                    } else {
+                        let mut slices = [[0u64; L]; PACKS];
+                        for s in 0..L {
+                            for (pack, e) in slices.iter_mut().zip(embed(words(block, j + s))) {
+                                pack[s] = e.into();
+                            }
+                        }
+                        for (half, packs) in packs.iter_mut().enumerate() {
+                            for (pack, slices) in packs.iter_mut().zip(&slices[GROUP * half..]) {
+                                *pack = load(slices);
+                            }
                         }
                     }
                 }
@@ -141,7 +161,7 @@ impl SkipBlock {
             factors,
             ..
         } = self;
-        let e: [[V; GROUP]; 5] = std::array::from_fn(|x| std::array::from_fn(|q| load(&packs[x][GROUP * half + q])));
+        let e: [&[V; GROUP]; 5] = std::array::from_fn(|x| &packs[x][half]);
         for q in 0..GROUP {
             let values = [
                 cofactor(e[1][q], &w[0], e[3][q], &w[1]),
@@ -153,12 +173,13 @@ impl SkipBlock {
                 }
             }
         }
-        // The values' walk keeps the cofactors' factors and sums the last term, of three words.
-        extend_group([&e[0], &e[1], &e[2], &e[4]], |i, [e0, e1, e2, e4]| {
-            factors[i] = [e2, e4];
+        // The values' walks keep the cofactors' factors, then sum the last term, of three words. Two groups at a
+        // time keep a walk within eight registers.
+        extend_group([e[2], e[4]], |i, [e2, e4]| factors[i] = [e2, e4]);
+        extend_group([e[0], e[1]], |i, [e0, e1]| {
             let products = e0.clmul::<0x00>(e1).unpacklo(e0.clmul::<0x11>(e1));
             for (acc, &w) in acc[slot(half, i)].iter_mut().zip(&w[4]) {
-                *acc = acc.xor(products.clmul::<0x00>(w)).xor(products.clmul::<0x11>(w));
+                *acc = acc.xor3(products.clmul::<0x00>(w), products.clmul::<0x11>(w));
             }
         });
         for k in 0..WORDS {
@@ -166,8 +187,8 @@ impl SkipBlock {
                 let [e2, e4] = factors[i];
                 let acc = &mut acc[slot(half, i)][k];
                 *acc = acc
-                    .xor(e2.clmul::<0x00>(a).xor(e2.clmul::<0x11>(a)))
-                    .xor(e4.clmul::<0x00>(b).xor(e4.clmul::<0x11>(b)));
+                    .xor3(e2.clmul::<0x00>(a), e2.clmul::<0x11>(a))
+                    .xor3(e4.clmul::<0x00>(b), e4.clmul::<0x11>(b));
             });
         }
     }

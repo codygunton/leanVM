@@ -35,12 +35,21 @@ pub trait Vector: Copy {
     fn zero() -> Self;
     fn splat(x: u64) -> Self;
     fn xor(self, other: Self) -> Self;
+    /// `self + b + c`.
+    #[cfg_attr(target_feature = "gfni", allow(dead_code))]
+    #[inline(always)]
+    fn xor3(self, b: Self, c: Self) -> Self {
+        self.xor(b).xor(c)
+    }
     /// In each lane, the product of the words `IMM` picks, as `_mm_clmulepi64_si128` does.
     fn clmul<const IMM: i32>(self, other: Self) -> Self;
     /// In each lane, the high word moved to the low one.
     fn high(self) -> Self;
     /// In each lane, the low word of each.
     fn unpacklo(self, other: Self) -> Self;
+    /// In each lane, the high word of each.
+    #[cfg_attr(target_feature = "gfni", allow(dead_code))]
+    fn unpackhi(self, other: Self) -> Self;
     /// The sum of the lanes.
     fn sum(self) -> u128;
 }
@@ -82,6 +91,10 @@ impl Vector for __m128i {
     #[inline(always)]
     fn unpacklo(self, other: Self) -> Self {
         unsafe { _mm_unpacklo_epi64(self, other) }
+    }
+    #[inline(always)]
+    fn unpackhi(self, other: Self) -> Self {
+        unsafe { _mm_unpackhi_epi64(self, other) }
     }
     #[inline(always)]
     fn sum(self) -> u128 {
@@ -130,6 +143,10 @@ impl Vector for __m256i {
         unsafe { _mm256_unpacklo_epi64(self, other) }
     }
     #[inline(always)]
+    fn unpackhi(self, other: Self) -> Self {
+        unsafe { _mm256_unpackhi_epi64(self, other) }
+    }
+    #[inline(always)]
     fn sum(self) -> u128 {
         unsafe { _mm256_castsi256_si128(self).sum() ^ _mm256_extracti128_si256::<1>(self).sum() }
     }
@@ -163,6 +180,10 @@ impl Vector for __m512i {
         unsafe { _mm512_xor_si512(self, other) }
     }
     #[inline(always)]
+    fn xor3(self, b: Self, c: Self) -> Self {
+        unsafe { _mm512_ternarylogic_epi64::<0x96>(self, b, c) }
+    }
+    #[inline(always)]
     fn clmul<const IMM: i32>(self, other: Self) -> Self {
         unsafe { _mm512_clmulepi64_epi128::<IMM>(self, other) }
     }
@@ -173,6 +194,10 @@ impl Vector for __m512i {
     #[inline(always)]
     fn unpacklo(self, other: Self) -> Self {
         unsafe { _mm512_unpacklo_epi64(self, other) }
+    }
+    #[inline(always)]
+    fn unpackhi(self, other: Self) -> Self {
+        unsafe { _mm512_unpackhi_epi64(self, other) }
     }
     #[inline(always)]
     fn sum(self) -> u128 {
