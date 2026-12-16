@@ -236,6 +236,144 @@ pub static NIBBLES: [[u8; 16]; 12] = {
     tables
 };
 
+/// The nibble lookups of the AVX2 forms without an affine byte map, on the 32 packs of a block position in pack
+/// order, a byte of each to a register. Compiled wherever AVX2 and PCLMULQDQ are, as the product pass's form
+/// (`prover`) is.
+#[cfg(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "pclmulqdq"))]
+pub(crate) mod lookup {
+    use core::arch::x86_64::*;
+
+    use super::*;
+
+    /// Byte tables, each in both 128-bit lanes, aligned for a 256-bit operand.
+    #[repr(C, align(32))]
+    pub(crate) struct Tables<const N: usize>([[u8; 32]; N]);
+
+    const fn both_lanes<const N: usize>(tables: [[u8; 16]; N]) -> Tables<N> {
+        let mut out = [[0u8; 32]; N];
+        let mut i = 0;
+        while i < N {
+            let mut v = 0;
+            while v < 16 {
+                out[i][v] = tables[i][v];
+                out[i][16 + v] = tables[i][v];
+                v += 1;
+            }
+            i += 1;
+        }
+        Tables(out)
+    }
+
+    /// [`NIBBLES`].
+    pub(crate) static EMBED: Tables<12> = both_lanes(NIBBLES);
+
+    /// Byte `k` of `ones` times the embedding of each nibble of a pack, laid out as [`NIBBLES`]: table `4 * k + n`
+    /// is nibble `n`.
+    pub(crate) static ONES: Tables<24> = {
+        let mut tables = [[0u8; 16]; 24];
+        let mut i = 0;
+        while i < 24 {
+            let (k, n) = (i / 4, i % 4);
+            let mut v = 0;
+            while v < 16 {
+                let mut product = 0u64;
+                let mut t = 0;
+                while t < 4 {
+                    if v >> t & 1 == 1 {
+                        let mut b = 0;
+                        while b < 32 {
+                            if RMFE.ones >> b & 1 == 1 {
+                                product ^= (RMFE.emb[4 * n + t] as u64) << b;
+                            }
+                            b += 1;
+                        }
+                    }
+                    t += 1;
+                }
+                tables[i][v] = (product >> (8 * k)) as u8;
+                v += 1;
+            }
+            i += 1;
+        }
+        both_lanes(tables)
+    };
+
+    /// Per lane, a pack's low bytes, then its high ones.
+    const SPLIT: [u8; 32] = {
+        let mut t = [0u8; 32];
+        let mut i = 0;
+        while i < 32 {
+            let j = i % 16;
+            t[i] = if j < 8 { 2 * j as u8 } else { 2 * (j - 8) as u8 + 1 };
+            i += 1;
+        }
+        t
+    };
+
+    /// Nibble `n` of each pack of a block position in register `n`, pack `q` at byte `q`: nibbles 0 and 1 are
+    /// its low byte's, 2 and 3 its high byte's.
+    #[inline(always)]
+    pub(crate) fn nibbles(words: &[u64; BLOCK_WORDS]) -> [__m256i; 4] {
+        // SAFETY: AVX2 is enabled at compile time; the loads are of the eight words and of `SPLIT`.
+        unsafe {
+            let split = _mm256_loadu_si256(SPLIT.as_ptr().cast());
+            let w0 = _mm256_shuffle_epi8(_mm256_loadu_si256(words.as_ptr().cast()), split);
+            let w1 = _mm256_shuffle_epi8(_mm256_loadu_si256(words.as_ptr().add(4).cast()), split);
+            // Quadwords of packs 0, 16, 8 and 24 onwards, put in pack order.
+            let low = _mm256_permute4x64_epi64::<0b11_01_10_00>(_mm256_unpacklo_epi64(w0, w1));
+            let high = _mm256_permute4x64_epi64::<0b11_01_10_00>(_mm256_unpackhi_epi64(w0, w1));
+            let mask = _mm256_set1_epi8(0x0f);
+            [
+                _mm256_and_si256(low, mask),
+                _mm256_and_si256(_mm256_srli_epi16::<4>(low), mask),
+                _mm256_and_si256(high, mask),
+                _mm256_and_si256(_mm256_srli_epi16::<4>(high), mask),
+            ]
+        }
+    }
+
+    /// Byte `k` of each pack's image under the linear map whose nibble images `tables` holds.
+    #[inline(always)]
+    pub(crate) fn byte<const N: usize>(tables: &Tables<N>, k: usize, nibbles: &[__m256i; 4]) -> __m256i {
+        // SAFETY: AVX2 is enabled at compile time; the loads are of aligned tables.
+        unsafe {
+            let look =
+                |n: usize| _mm256_shuffle_epi8(_mm256_load_si256(tables.0[4 * k + n].as_ptr().cast()), nibbles[n]);
+            _mm256_xor_si256(_mm256_xor_si256(look(0), look(1)), _mm256_xor_si256(look(2), look(3)))
+        }
+    }
+
+    /// The packs' embeddings, four to a register in pack order.
+    #[inline(always)]
+    pub(crate) fn embed(nibbles: &[__m256i; 4]) -> [__m128i; 8] {
+        let [b0, b1, b2] = [0, 1, 2].map(|k| byte(&EMBED, k, nibbles));
+        // SAFETY: AVX2 is enabled at compile time.
+        unsafe {
+            let zero = _mm256_setzero_si256();
+            // Per lane, the first eight packs' bytes, then the last eight's, interleaved into packs.
+            let (low, high) = (_mm256_unpacklo_epi8(b0, b1), _mm256_unpackhi_epi8(b0, b1));
+            let (top_low, top_high) = (_mm256_unpacklo_epi8(b2, zero), _mm256_unpackhi_epi8(b2, zero));
+            let u = [
+                _mm256_unpacklo_epi16(low, top_low),
+                _mm256_unpackhi_epi16(low, top_low),
+                _mm256_unpacklo_epi16(high, top_high),
+                _mm256_unpackhi_epi16(high, top_high),
+            ];
+            // Lane 0 holds packs 0 to 15, lane 1 packs 16 to 31.
+            [
+                _mm256_castsi256_si128(u[0]),
+                _mm256_castsi256_si128(u[1]),
+                _mm256_castsi256_si128(u[2]),
+                _mm256_castsi256_si128(u[3]),
+                _mm256_extracti128_si256::<1>(u[0]),
+                _mm256_extracti128_si256::<1>(u[1]),
+                _mm256_extracti128_si256::<1>(u[2]),
+                _mm256_extracti128_si256::<1>(u[3]),
+            ]
+        }
+    }
+}
+
 /// [`skip_row`] over every row and slice of a block, the position weights as polynomials: per
 /// [`slot`], the sum.
 #[cfg(test)]
@@ -441,53 +579,14 @@ mod avx2 {
         skip_row_portable as skip_row,
     };
 
-    /// The 32 packs of a block position, embedded, four to a register.
-    #[inline(always)]
-    fn embed_vectors(words: &[u64; BLOCK_WORDS]) -> [__m128i; 8] {
-        // SAFETY: the loads are of the tables and the eight words.
-        unsafe {
-            let t: [__m256i; 12] =
-                std::array::from_fn(|i| _mm256_broadcastsi128_si256(_mm_loadu_si128(NIBBLES[i].as_ptr().cast())));
-            let mask = _mm256_set1_epi8(0x0f);
-            let (low_byte, high_byte) = (_mm256_set1_epi16(0x00ff), _mm256_set1_epi16(0xff00u16 as i16));
-            let mut out = [_mm_setzero_si128(); 8];
-            for half in 0..2 {
-                let v = _mm256_loadu_si256(words.as_ptr().add(4 * half).cast());
-                // A pack's low byte holds its nibbles 0 and 1, its high byte nibbles 2 and 3.
-                let nibbles = [
-                    _mm256_and_si256(v, mask),
-                    _mm256_and_si256(_mm256_srli_epi16(v, 4), mask),
-                ];
-                // Byte `k` of the embedding of each byte, read as a pack's low byte or as its high one.
-                let look = |k: usize, high: usize| {
-                    _mm256_xor_si256(
-                        _mm256_shuffle_epi8(t[4 * k + 2 * high], nibbles[0]),
-                        _mm256_shuffle_epi8(t[4 * k + 2 * high + 1], nibbles[1]),
-                    )
-                };
-                let low = _mm256_or_si256(
-                    _mm256_and_si256(_mm256_xor_si256(look(0, 0), _mm256_srli_epi16(look(0, 1), 8)), low_byte),
-                    _mm256_and_si256(
-                        _mm256_xor_si256(_mm256_slli_epi16(look(1, 0), 8), look(1, 1)),
-                        high_byte,
-                    ),
-                );
-                let high = _mm256_and_si256(_mm256_xor_si256(look(2, 0), _mm256_srli_epi16(look(2, 1), 8)), low_byte);
-                // Per lane, its four low packs, then its four high ones.
-                let (first, second) = (_mm256_unpacklo_epi16(low, high), _mm256_unpackhi_epi16(low, high));
-                out[4 * half] = _mm256_castsi256_si128(first);
-                out[4 * half + 1] = _mm256_castsi256_si128(second);
-                out[4 * half + 2] = _mm256_extracti128_si256::<1>(first);
-                out[4 * half + 3] = _mm256_extracti128_si256::<1>(second);
-            }
-            out
-        }
-    }
-
+    /// A pack's bytes apart, a byte of every pack's embedding is four nibble lookups.
     #[inline(always)]
     pub fn embed(words: &[u64; BLOCK_WORDS]) -> [u32; PACKS] {
         let mut out = [0u32; PACKS];
-        for (i, v) in embed_vectors(words).into_iter().enumerate() {
+        for (i, v) in super::lookup::embed(&super::lookup::nibbles(words))
+            .into_iter()
+            .enumerate()
+        {
             // SAFETY: four packs at `4 * i`.
             unsafe { _mm_storeu_si128(out.as_mut_ptr().add(4 * i).cast(), v) };
         }

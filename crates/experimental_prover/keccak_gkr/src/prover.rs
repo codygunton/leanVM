@@ -17,7 +17,7 @@ use std::mem::MaybeUninit;
 use verifier::keccak::{BITS, LOCAL_BITS, along, layer_point, linear_transpose};
 
 use crate::basis::{PolyEval, add_mul};
-use crate::kernels::{GROUP, MIXED, PACKS, SKIP, SkipBlock, TERNARY, embed, mixed_points, products, slot};
+use crate::kernels::{GROUP, MIXED, PACKS, SKIP, SkipBlock, TERNARY, mixed_points, slot};
 use crate::power::{Element, PowerField, get, set};
 use crate::protocol::{Claim, chi_weights, mu_at};
 use crate::witness::{Shape, Witness, transpose64, words};
@@ -57,14 +57,19 @@ const _: () = assert!(PART_WORDS.is_multiple_of(2));
 /// The products of a part of a block position's packs, 48 bits each, grouped while every digit
 /// of the weights groups the block's positions.
 #[derive(Clone, Copy)]
-#[cfg_attr(all(target_arch = "x86_64", target_feature = "avx512f"), repr(C, align(64)))]
-#[cfg_attr(not(all(target_arch = "x86_64", target_feature = "avx512f")), repr(C, align(16)))]
+#[cfg_attr(all(target_arch = "x86_64", target_feature = "avx2"), repr(C, align(64)))]
+#[cfg_attr(not(all(target_arch = "x86_64", target_feature = "avx2")), repr(C, align(16)))]
 struct Part([u64; PART_WORDS]);
 
 impl Part {
     const ZERO: Self = Self([0; PART_WORDS]);
 
-    /// Product `q` at bits `48 * q ..`: four products to three words.
+    /// Product `q` at bits `48 * q ..`: four products to three words. With AVX2 and PCLMULQDQ the products are
+    /// packed in registers instead ([`avx2_payloads`]), against this in the tests.
+    #[cfg_attr(
+        all(target_arch = "x86_64", target_feature = "avx2", target_feature = "pclmulqdq"),
+        allow(dead_code)
+    )]
     #[inline(always)]
     fn pack(products: &[u64; PART]) -> Self {
         let mut out = [0u64; PART_WORDS];
@@ -93,13 +98,13 @@ impl Part {
             }
         }
         #[cfg(all(target_arch = "x86_64", target_feature = "avx2", not(target_feature = "avx512f")))]
-        // SAFETY: both parts are six registers, and AVX2 is enabled at compile time.
+        // SAFETY: both parts are six registers, aligned to 64, and AVX2 is enabled at compile time.
         unsafe {
             use core::arch::x86_64::*;
             let (dst, src) = (self.0.as_mut_ptr(), other.0.as_ptr());
             for i in (0..PART_WORDS).step_by(4) {
                 let (d, s) = (dst.add(i).cast::<__m256i>(), src.add(i).cast::<__m256i>());
-                _mm256_storeu_si256(d, _mm256_xor_si256(_mm256_loadu_si256(d), _mm256_loadu_si256(s)));
+                _mm256_store_si256(d, _mm256_xor_si256(_mm256_load_si256(d), _mm256_load_si256(s)));
             }
         }
         // Left to itself, the compiler XORs the words in general registers.
@@ -157,40 +162,163 @@ impl Groups {
     /// `sum over positions of weight[j] (x) payloads[j]` into `rows`: row `DIGIT_BITS * d + i`
     /// sums the payloads whose weight has that bit set. Each group is summed in registers, so
     /// the payloads are only read, then added into the sums of its value's low nibble and of its
-    /// high one, the latter kept in registers; those make the rows of the digit's low bits and of
-    /// its high bits.
+    /// high one. The latter go straight into the rows of the digit's high bits, the former make
+    /// the rows of its low bits. An empty group is skipped, and so are the sums of a zero nibble,
+    /// which no row takes.
     fn add_rows(&self, payloads: &[Part; BITS], rows: &mut [Part; 192]) {
+        // The sum of a group, `None` if it is empty.
+        let sum = |order: &[u16]| {
+            let (&first, rest) = order.split_first()?;
+            // SAFETY: `order` holds positions.
+            let mut acc = unsafe { *payloads.get_unchecked(first as usize) };
+            for &p in rest {
+                // SAFETY: as above.
+                acc.add(unsafe { payloads.get_unchecked(p as usize) });
+            }
+            Some(acc)
+        };
         for (rows, (order, starts)) in rows
             .as_chunks_mut::<DIGIT_BITS>()
             .0
             .iter_mut()
             .zip(self.order.iter().zip(&self.starts))
         {
+            let group = |v: usize| sum(&order[starts[v] as usize..starts[v + 1] as usize]);
             let mut low = [Part::ZERO; 16];
-            let mut high: [Part; 16] = std::array::from_fn(|h| {
-                let mut nibble = Part::ZERO;
-                for (l, low) in low.iter_mut().enumerate() {
-                    let v = 16 * h + l;
-                    let mut acc = Part::ZERO;
-                    for &p in &order[starts[v] as usize..starts[v + 1] as usize] {
-                        // SAFETY: `order` holds positions.
-                        acc.add(unsafe { payloads.get_unchecked(p as usize) });
-                    }
-                    nibble.add(&acc);
-                    low.add(&acc);
+            let mut high = [Part::ZERO; 4];
+            for (l, low) in low.iter_mut().enumerate().skip(1) {
+                if let Some(acc) = group(l) {
+                    *low = acc;
                 }
-                nibble
-            });
-            for (sums, rows) in [&mut low, &mut high].into_iter().zip(rows.as_chunks_mut::<4>().0) {
-                // Bit `i` of the nibble: the sums whose value has it, then fold it away.
-                for (i, row) in rows.iter_mut().enumerate().rev() {
-                    let (low, high) = sums[..2 << i].split_at_mut(1 << i);
-                    let mut acc = Part::ZERO;
-                    for (low, high) in low.iter_mut().zip(&*high) {
-                        acc.add(high);
-                        low.add(high);
+            }
+            for h in 1..16 {
+                let mut nibble = group(16 * h).unwrap_or(Part::ZERO);
+                for (l, low) in low.iter_mut().enumerate().skip(1) {
+                    if let Some(acc) = group(16 * h + l) {
+                        nibble.add(&acc);
+                        low.add(&acc);
                     }
-                    *row = acc;
+                }
+                for (b, row) in high.iter_mut().enumerate() {
+                    if h >> b & 1 == 1 {
+                        row.add(&nibble);
+                    }
+                }
+            }
+            // Bit `i` of the low nibble: the sums whose value has it, then fold it away. Bit 0 is then sum 1's.
+            for i in (1..4).rev() {
+                let (low, high) = low[..2 << i].split_at_mut(1 << i);
+                let mut acc = Part::ZERO;
+                for (low, high) in low.iter_mut().zip(&*high) {
+                    acc.add(high);
+                    low.add(high);
+                }
+                rows[i] = acc;
+            }
+            rows[0] = low[1];
+            rows[4..].copy_from_slice(&high);
+        }
+    }
+}
+
+/// [`Layer::pack_products_buckets`]'s payloads of a block with AVX2 and PCLMULQDQ. `chi`'s product
+/// `ones * (a + c) + b * c` is `ones * a + ones * c + b * c`, so per row each position's
+/// embeddings and their products with `ones` are looked up a nibble at a time, once, and a
+/// payload is one carry-less product a pack, packed in registers.
+#[cfg(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "pclmulqdq"))]
+fn avx2_payloads(block: &[u64], payloads: &mut [Part; BITS]) {
+    use crate::kernels::lookup;
+    use core::arch::x86_64::*;
+
+    /// Two 48-bit products, the low six bytes of each quadword, end to end in bytes 0 to 11.
+    const PACK12: [i8; 16] = [0, 1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13, -1, -1, -1, -1];
+    // SAFETY: AVX2 and PCLMULQDQ are enabled at compile time; every load and store is inside the
+    // array it names, a part being 192 bytes.
+    unsafe {
+        let pack12 = _mm_loadu_si128(PACK12.as_ptr().cast());
+        let pack12_256 = _mm256_broadcastsi128_si256(pack12);
+        let zero = _mm256_setzero_si256();
+        for r in 0..5 {
+            for z in 0..64 {
+                let js = row_positions(r, z);
+                // Per position of the row, its packs' embeddings, and their products with `ones` as payloads.
+                let mut e = [[0u32; PACKS]; 5];
+                let mut ones = [Part::ZERO; 5];
+                for x in 0..5 {
+                    let nibbles = lookup::nibbles(words(block, js[x]));
+                    for (i, v) in lookup::embed(&nibbles).into_iter().enumerate() {
+                        _mm_storeu_si128(e[x].as_mut_ptr().add(4 * i).cast(), v);
+                    }
+                    let o: [__m256i; 6] = std::array::from_fn(|k| lookup::byte(&lookup::ONES, k, &nibbles));
+                    // Bytes `2 m` and `2 m + 1` of each pack's product: per lane, its packs 0 to 7, then 8 to 15.
+                    let bytes = [0, 1, 2].map(|m| {
+                        [
+                            _mm256_unpacklo_epi8(o[2 * m], o[2 * m + 1]),
+                            _mm256_unpackhi_epi8(o[2 * m], o[2 * m + 1]),
+                        ]
+                    });
+                    let dst = ones[x].0.as_mut_ptr().cast::<u8>();
+                    for g in 0..4 {
+                        // Packs `4 g` to `4 g + 3` of each lane: their bytes 0 to 3, and 4 and 5.
+                        let h = g / 2;
+                        let (a, b) = if g % 2 == 0 {
+                            (
+                                _mm256_unpacklo_epi16(bytes[0][h], bytes[1][h]),
+                                _mm256_unpacklo_epi16(bytes[2][h], zero),
+                            )
+                        } else {
+                            (
+                                _mm256_unpackhi_epi16(bytes[0][h], bytes[1][h]),
+                                _mm256_unpackhi_epi16(bytes[2][h], zero),
+                            )
+                        };
+                        let s0 = _mm256_shuffle_epi8(_mm256_unpacklo_epi32(a, b), pack12_256);
+                        let s1 = _mm256_shuffle_epi8(_mm256_unpackhi_epi32(a, b), pack12_256);
+                        let (low, high) = (
+                            _mm256_or_si256(s0, _mm256_slli_si256::<12>(s1)),
+                            _mm256_srli_si256::<4>(s1),
+                        );
+                        // Lane 0 holds packs `4 g ..`, lane 1 packs `16 + 4 g ..`.
+                        _mm_storeu_si128(dst.add(24 * g).cast(), _mm256_castsi256_si128(low));
+                        _mm_storel_epi64(dst.add(24 * g + 16).cast(), _mm256_castsi256_si128(high));
+                        _mm_storeu_si128(dst.add(96 + 24 * g).cast(), _mm256_extracti128_si256::<1>(low));
+                        _mm_storel_epi64(dst.add(96 + 24 * g + 16).cast(), _mm256_extracti128_si256::<1>(high));
+                    }
+                }
+                for x in 0..5 {
+                    let (b, c) = (&e[(x + 1) % 5], &e[(x + 2) % 5]);
+                    let (ones_a, ones_c) = (
+                        ones[x].0.as_ptr().cast::<u8>(),
+                        ones[(x + 2) % 5].0.as_ptr().cast::<u8>(),
+                    );
+                    let dst = payloads[js[x]].0.as_mut_ptr().cast::<u8>();
+                    // Packs `q` and `q + 1`'s products `b * c`, a quadword each.
+                    let product = |q: usize| {
+                        let zb = _mm_cvtepu32_epi64(_mm_loadl_epi64(b.as_ptr().add(q).cast()));
+                        let zc = _mm_cvtepu32_epi64(_mm_loadl_epi64(c.as_ptr().add(q).cast()));
+                        let even = _mm_clmulepi64_si128::<0x00>(zb, zc);
+                        _mm_shuffle_epi8(_mm_unpacklo_epi64(even, _mm_clmulepi64_si128::<0x11>(zb, zc)), pack12)
+                    };
+                    for i in 0..8 {
+                        let (s0, s1) = (product(4 * i), product(4 * i + 2));
+                        let at = 24 * i;
+                        let low = _mm_xor_si128(
+                            _mm_or_si128(s0, _mm_slli_si128::<12>(s1)),
+                            _mm_xor_si128(
+                                _mm_loadu_si128(ones_a.add(at).cast()),
+                                _mm_loadu_si128(ones_c.add(at).cast()),
+                            ),
+                        );
+                        let high = _mm_xor_si128(
+                            _mm_srli_si128::<4>(s1),
+                            _mm_xor_si128(
+                                _mm_loadl_epi64(ones_a.add(at + 16).cast()),
+                                _mm_loadl_epi64(ones_c.add(at + 16).cast()),
+                            ),
+                        );
+                        _mm_storeu_si128(dst.add(at).cast(), low);
+                        _mm_storel_epi64(dst.add(at + 16).cast(), high);
+                    }
                 }
             }
         }
@@ -308,14 +436,22 @@ impl Layer<'_> {
             || vec![F192Unreduced::ZERO; PAYLOAD_BITS],
             |(payloads, rows), sums, task| {
                 let (_, _, block) = self.block(task);
-                for r in 0..5 {
-                    for z in 0..64 {
-                        let js = row_positions(r, z);
-                        let e: [[u32; PACKS]; 5] = std::array::from_fn(|x| embed(words(block, js[x])));
-                        for x in 0..5 {
-                            let p = products(&e[x], &e[(x + 1) % 5], &e[(x + 2) % 5]);
-                            for (q, part) in payloads.iter_mut().enumerate() {
-                                part[js[x]] = Part::pack(p[PART * q..][..PART].try_into().unwrap());
+                cfg_select! {
+                    all(target_arch = "x86_64", target_feature = "avx2", target_feature = "pclmulqdq") => {
+                        avx2_payloads(block, &mut payloads[0]);
+                    }
+                    _ => {
+                        use crate::kernels::{embed, products};
+                        for r in 0..5 {
+                            for z in 0..64 {
+                                let js = row_positions(r, z);
+                                let e: [[u32; PACKS]; 5] = std::array::from_fn(|x| embed(words(block, js[x])));
+                                for x in 0..5 {
+                                    let p = products(&e[x], &e[(x + 1) % 5], &e[(x + 2) % 5]);
+                                    for (q, part) in payloads.iter_mut().enumerate() {
+                                        part[js[x]] = Part::pack(p[PART * q..][..PART].try_into().unwrap());
+                                    }
+                                }
                             }
                         }
                     }
@@ -441,7 +577,7 @@ impl Layer<'_> {
                 _ => {
                     // Both groups' unreduced sums, four words each and laid out by word, then reduced.
                     for j in 0..BITS {
-                        let sums = crate::kernels::fold_groups(&embed(words(block, j)), &fold);
+                        let sums = crate::kernels::fold_groups(&crate::kernels::embed(words(block, j)), &fold);
                         for (wide, sum) in wide.as_chunks_mut::<{ 4 * BITS }>().0[..halves].iter_mut().zip(&sums) {
                             let sum: [u64; 4] = crate::basis::carry(sum);
                             for (k, &word) in sum.iter().enumerate() {
@@ -928,6 +1064,27 @@ mod tests {
                 }
             }
             assert_eq!(row.0, want.0, "row {r}");
+        }
+    }
+
+    /// The AVX2 payloads against the portable embeddings and products, packed.
+    #[cfg(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "pclmulqdq"))]
+    #[test]
+    fn avx2_payloads_are_the_portable_products() {
+        use crate::kernels::{embed_portable, products_portable};
+        let mut rng = StdRng::seed_from_u64(0x2C0DE);
+        let block: Vec<u64> = (0..crate::witness::BLOCK_LEN).map(|_| rng.random()).collect();
+        let mut payloads = Box::new([Part::ZERO; BITS]);
+        avx2_payloads(&block, &mut payloads);
+        for r in 0..5 {
+            for z in 0..64 {
+                let js = row_positions(r, z);
+                let e: [[u32; PACKS]; 5] = std::array::from_fn(|x| embed_portable(words(&block, js[x])));
+                for x in 0..5 {
+                    let want = Part::pack(&products_portable(&e[x], &e[(x + 1) % 5], &e[(x + 2) % 5]));
+                    assert_eq!(payloads[js[x]].0, want.0, "position {}", js[x]);
+                }
+            }
         }
     }
 }
