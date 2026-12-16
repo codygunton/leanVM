@@ -126,7 +126,7 @@ pub mod rmfe;
 mod skip_clmul;
 #[cfg(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "gfni"))]
 mod skip_gfni;
-#[cfg(all(target_arch = "x86_64", target_feature = "avx2"))]
+#[cfg(any(all(target_arch = "x86_64", target_feature = "avx2"), target_arch = "aarch64"))]
 mod table_maps;
 pub mod witness;
 

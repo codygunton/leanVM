@@ -1,4 +1,4 @@
-//! The table pass's rows by byte maps (x86-64 with AVX2): the same rows as embedding each
+//! The table pass's rows by byte maps (x86-64 with AVX2, and aarch64): the same rows as embedding each
 //! position's packs, weighting them by the folded challenges with carry-less products and reducing.
 //!
 //! A position's value in a group, `reduce(sum over packs q of embed(pack q) * fold[q])`, is
@@ -8,10 +8,11 @@
 //! A block is byte-transposed a register of positions at a time (register `b` = byte `b` of the
 //! register's positions), each group then costs `32 * 24` byte maps per register, and the 24
 //! output bytes are transposed back to the row's words. A byte map is one GFNI affine product, 512
-//! bits wide with AVX-512BW, or without GFNI two `vpshufb` nibble lookups.
+//! bits wide with AVX-512BW, or without GFNI two nibble lookups (`vpshufb`, or `vqtbl1q_u8` on NEON).
 //!
 //! The scheme is the table fill of hashmancer-keccak's GFNI kernels.
 
+#[cfg(target_arch = "x86_64")]
 use core::arch::x86_64::*;
 
 use primitives::field::gf2_64::mul_wide;
@@ -100,6 +101,18 @@ macro_rules! interleave_planes {
 }
 #[cfg(target_feature = "gfni")]
 pub(crate) use interleave_planes;
+
+/// A matrix as two nibble tables: its images of the low nibbles, then of the high ones.
+#[cfg(any(all(target_arch = "x86_64", not(target_feature = "gfni")), target_arch = "aarch64"))]
+fn nibble_tables(m: u64) -> [u8; 32] {
+    // Output bit `k` is the parity of the input against matrix byte `7 - k`.
+    let image = |x: u8| {
+        (0..8).fold(0u8, |r, k| {
+            r | (((m >> (8 * (7 - k))) as u8 & x).count_ones() as u8 & 1) << k
+        })
+    };
+    std::array::from_fn(|i| image(((i % 16) as u8) << (4 * (i / 16))))
+}
 
 cfg_select! {
     all(target_feature = "avx512f", target_feature = "avx512bw", target_feature = "gfni") => {
@@ -221,7 +234,7 @@ cfg_select! {
             [lo[0], hi[0], lo[1], hi[1], lo[2], hi[2], lo[3], hi[3]]
         }
     }
-    _ => {
+    target_arch = "x86_64" => {
         /// Positions per register.
         const REGISTER_POSITIONS: usize = 32;
 
@@ -250,13 +263,11 @@ cfg_select! {
                 }
             }
             _ => {
-                /// A matrix as two `vpshufb` tables: its images of the low nibbles, then of the high ones.
+                /// A matrix as two `vpshufb` tables ([`nibble_tables`]).
                 type Matrix = [u8; 32];
 
                 fn matrix(m: u64) -> Matrix {
-                    // Output bit `k` is the parity of the input against matrix byte `7 - k`.
-                    let image = |x: u8| (0..8).fold(0u8, |r, k| r | (((m >> (8 * (7 - k))) as u8 & x).count_ones() as u8 & 1) << k);
-                    std::array::from_fn(|i| image(((i % 16) as u8) << (4 * (i / 16))))
+                    nibble_tables(m)
                 }
 
                 /// An input register as [`product`] reads it: its low nibbles, then its high ones.
@@ -372,6 +383,110 @@ cfg_select! {
                     _mm256_permute2x128_si256::<0x31>(x, y)
                 }
             })
+        }
+    }
+    target_arch = "aarch64" => {
+        use core::arch::aarch64::*;
+
+        use primitives::field::neon::xor3_u64;
+
+        /// Positions per register.
+        const REGISTER_POSITIONS: usize = 16;
+
+        /// A matrix as two `vqtbl1q_u8` tables ([`nibble_tables`]).
+        type Matrix = [u8; 32];
+
+        fn matrix(m: u64) -> Matrix {
+            nibble_tables(m)
+        }
+
+        impl RowMaps {
+            /// The rows of a block's first `halves` groups: row `h`, word `k` of position `j` at
+            /// `rows[h * 3 BITS + k * BITS + j]`.
+            pub fn rows(&self, block: &[u64], rows: &mut [u64], halves: usize) {
+                assert!(block.len() >= BITS * BLOCK_WORDS && halves <= 2 && rows.len() >= halves * 3 * BITS);
+                // SAFETY: aarch64 always has NEON; every load reads positions inside `block` and every store
+                // writes words inside `rows` (asserted).
+                unsafe {
+                    let mut y = [vdupq_n_u8(0); GROUP_BYTES];
+                    for g in 0..BITS / REGISTER_POSITIONS {
+                        for h in 0..halves {
+                            let at = BLOCK_WORDS * REGISTER_POSITIONS * g + GROUP_BYTES / 8 * h;
+                            transpose_group_bytes(block.as_ptr().add(at), &mut y);
+                            for k in 0..3 {
+                                let words = byte_planes_to_words(&self.accumulate(&y, k));
+                                let dst = rows.as_mut_ptr().add(h * 3 * BITS + k * BITS + REGISTER_POSITIONS * g);
+                                for (r, w) in words.into_iter().enumerate() {
+                                    vst1q_u64(dst.add(2 * r), vreinterpretq_u64_u8(w));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            /// Output bytes `8 k .. 8 k + 8` of the 16 positions, word `k` of their values: the sums over
+            /// input bytes `t` of `matrices[t][o]` applied to `y[t]`, two table lookups each. Eight outputs at a
+            /// time keep the sums in registers.
+            #[inline(always)]
+            fn accumulate(&self, y: &[uint8x16_t; GROUP_BYTES], k: usize) -> [uint8x16_t; 8] {
+                // SAFETY: aarch64 always has NEON, and each load reads 16 of a matrix's 32 bytes.
+                unsafe {
+                    let nibble = vdupq_n_u8(0x0F);
+                    let mut acc = [vdupq_n_u8(0); 8];
+                    for (&x, m) in y.iter().zip(&self.matrices) {
+                        let (low, high) = (vandq_u8(x, nibble), vshrq_n_u8::<4>(x));
+                        for (a, m) in acc.iter_mut().zip(&m[8 * k..][..8]) {
+                            let look = |half: usize, x| vqtbl1q_u8(vld1q_u8(m.as_ptr().add(16 * half)), x);
+                            let r = vreinterpretq_u64_u8;
+                            *a = vreinterpretq_u8_u64(xor3_u64(r(*a), r(look(0, low)), r(look(1, high))));
+                        }
+                    }
+                    acc
+                }
+            }
+        }
+
+        /// The 32 bytes of a group of 16 consecutive positions (eight words apart, from `p`), transposed:
+        /// `y[t]` byte `n` is byte `t` of the group of position `n`.
+        ///
+        /// # Safety
+        /// `p` is valid for reading the 16 positions' groups.
+        #[inline(always)]
+        unsafe fn transpose_group_bytes(p: *const u64, y: &mut [uint8x16_t; GROUP_BYTES]) {
+            for (l, y) in y.as_chunks_mut::<16>().0.iter_mut().enumerate() {
+                // Register `n`: bytes `16 l ..` of position `n`.
+                *y = std::array::from_fn(|n| {
+                    // SAFETY: position `n` lies inside the caller's 16.
+                    unsafe { vld1q_u8(p.add(BLOCK_WORDS * n + 2 * l).cast()) }
+                });
+                primitives::bits::transpose_bytes16x16_neon(y);
+            }
+        }
+
+        /// The zips [`interleave_planes`] takes, on byte registers.
+        macro_rules! zips {
+            ($($name:ident: $zip:ident, $as:ident, $back:ident;)*) => {$(
+                #[inline(always)]
+                fn $name(a: uint8x16_t, b: uint8x16_t) -> uint8x16_t {
+                    // SAFETY: aarch64 always has NEON; registers only.
+                    unsafe { $back($zip($as(a), $as(b))) }
+                }
+            )*};
+        }
+        zips! {
+            zip1_16: vzip1q_u16, vreinterpretq_u16_u8, vreinterpretq_u8_u16;
+            zip2_16: vzip2q_u16, vreinterpretq_u16_u8, vreinterpretq_u8_u16;
+            zip1_32: vzip1q_u32, vreinterpretq_u32_u8, vreinterpretq_u8_u32;
+            zip2_32: vzip2q_u32, vreinterpretq_u32_u8, vreinterpretq_u8_u32;
+        }
+
+        /// Eight byte planes of 16 positions (plane `b` byte `n` = byte `b` of position `n`) as the
+        /// positions' words: register `r` holds positions `2 r` and `2 r + 1`.
+        #[inline(always)]
+        fn byte_planes_to_words(a: &[uint8x16_t; 8]) -> [uint8x16_t; 8] {
+            // SAFETY: aarch64 always has NEON; registers only.
+            unsafe { interleave_planes!(a, vzip1q_u8, vzip2q_u8, zip1_16, zip2_16, zip1_32, zip2_32) }
         }
     }
 }

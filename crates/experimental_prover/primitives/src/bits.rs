@@ -262,8 +262,38 @@ unsafe fn bit_transpose_64bytes_neon(input: &[u8; 64], output: &mut [u8; 64]) {
 }
 
 /// 4-bit bit reversal: the unpack network of the 16x16 in-lane transposes reads source rows in this order.
-#[cfg(all(target_arch = "x86_64", target_feature = "avx2"))]
+#[cfg(any(all(target_arch = "x86_64", target_feature = "avx2"), target_arch = "aarch64"))]
 const REV4: [usize; 16] = [0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15];
+
+/// The 16x16 byte transpose of 16 NEON registers: `out[k]` byte `p` is `in[p]` byte `k`. Four rounds of zips, as
+/// the x86 in-lane transposes take.
+#[cfg(target_arch = "aarch64")]
+#[inline(always)]
+pub fn transpose_bytes16x16_neon(r: &mut [core::arch::aarch64::uint8x16_t; 16]) {
+    use core::arch::aarch64::*;
+    #[inline(always)]
+    fn bytes(x: uint8x16_t) -> uint8x16_t {
+        x
+    }
+    // SAFETY: aarch64 always has NEON; registers only.
+    unsafe {
+        /// Registers `i` and `i + 8` zipped into `2 i` and `2 i + 1`, at a width the reinterprets give.
+        macro_rules! round {
+            ($as:ident, $back:ident, $lo:ident, $hi:ident) => {{
+                let t: [uint8x16_t; 16] = core::array::from_fn(|i| {
+                    let (a, b) = ($as(r[i / 2]), $as(r[i / 2 + 8]));
+                    $back(if i % 2 == 0 { $lo(a, b) } else { $hi(a, b) })
+                });
+                *r = t;
+            }};
+        }
+        *r = core::array::from_fn(|i| r[REV4[i]]);
+        round!(bytes, bytes, vzip1q_u8, vzip2q_u8);
+        round!(vreinterpretq_u16_u8, vreinterpretq_u8_u16, vzip1q_u16, vzip2q_u16);
+        round!(vreinterpretq_u32_u8, vreinterpretq_u8_u32, vzip1q_u32, vzip2q_u32);
+        round!(vreinterpretq_u64_u8, vreinterpretq_u8_u64, vzip1q_u64, vzip2q_u64);
+    }
+}
 
 /// A 16x16 byte transpose inside each 128-bit lane of 16 registers of one width: `out[k]` byte `p` of a lane is
 /// `in[p]` byte `k` of that lane. Four rounds of unpacks.

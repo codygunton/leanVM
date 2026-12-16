@@ -557,19 +557,22 @@ impl Layer<'_> {
         let field = round.field;
         let fold: Vec<Element> = eq_table(challenges).iter().map(|&e| field.to_poly(e)).collect();
         let fold: [[u64; GROUP]; 3] = std::array::from_fn(|k| std::array::from_fn(|q| fold[q][k]));
-        #[cfg(all(target_arch = "x86_64", target_feature = "avx2"))]
+        #[cfg(any(all(target_arch = "x86_64", target_feature = "avx2"), target_arch = "aarch64"))]
         let row_maps = crate::table_maps::RowMaps::new(field, &fold);
         // Rows of segments that do not exist are zero, and so is their product.
         table[self.rounds.len() * layout.live * ROW..layout.len() * ROW].fill(MaybeUninit::new(0));
         pads[self.rounds.len() * ROW..].fill(0);
         // The byte-map rows need no wide scratch.
-        let maps = cfg!(all(target_arch = "x86_64", target_feature = "avx2"));
+        let maps = cfg!(any(
+            all(target_arch = "x86_64", target_feature = "avx2"),
+            target_arch = "aarch64"
+        ));
         let scratch = || vec![0u64; if maps { 0 } else { 8 * BITS }];
         // A block's rows: both groups', or the padding block's one.
         let build = |wide: &mut Vec<u64>, block: &[u64], rows: &mut [u64]| {
             let halves = rows.len() / ROW;
             cfg_select! {
-                all(target_arch = "x86_64", target_feature = "avx2") => {
+                any(all(target_arch = "x86_64", target_feature = "avx2"), target_arch = "aarch64") => {
                     // Each group's value by byte maps (`table_maps`).
                     let _ = wide;
                     row_maps.rows(block, rows, halves);

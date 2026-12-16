@@ -5,8 +5,8 @@
 //! AVX2 one (PCLMULQDQ, and VPCLMULQDQ where it is) and a NEON one (PMULL), which agree bit for bit.
 //! The vector forms are compiled only where their features are. With AVX2 and GFNI a block's
 //! [`skip_row`]s are summed on residues instead (`skip_gfni`), and with AVX2 and PCLMULQDQ but no GFNI on a
-//! row's shared cofactors (`skip_clmul`). On x86 with AVX2 the table rows come from byte maps
-//! (`table_maps`), so [`fold_groups`] keeps only its portable and NEON forms.
+//! row's shared cofactors (`skip_clmul`). On x86 with AVX2 and on aarch64 the table rows come from byte maps
+//! (`table_maps`), so [`fold_groups`] keeps only its portable form.
 
 use primitives::field::gf2_64::mul_wide;
 
@@ -598,13 +598,13 @@ mod avx2 {
 #[cfg(all(target_arch = "aarch64", target_feature = "aes"))]
 mod neon {
     use core::arch::aarch64::*;
-    use core::mem::transmute;
 
     use primitives::field::gf2_64::aarch64::{
         pmull, pmull_hi as mul_hi_scheduled, pmull_hi_asm as mul_hi, pmull_lo_asm as mul_lo,
     };
     use primitives::field::neon::xor3_u64;
 
+    pub use super::fold_groups_portable as fold_groups;
     use super::*;
 
     /// A linear map is the sum of its nibbles' images, so each byte of sixteen embeddings is four
@@ -768,25 +768,6 @@ mod neon {
                     }
                 }
             }
-        }
-    }
-
-    #[inline(always)]
-    pub fn fold_groups(e: &[u32; PACKS], weights: &[[u64; GROUP]; 3]) -> [[u128; 3]; 2] {
-        unsafe {
-            std::array::from_fn(|half| {
-                std::array::from_fn(|k| {
-                    let mut acc = vdupq_n_u64(0);
-                    for q in (0..GROUP).step_by(2) {
-                        let (ze, zw) = (
-                            load(e.as_ptr().add(GROUP * half + q)),
-                            vld1q_u64(weights[k].as_ptr().add(q)),
-                        );
-                        acc = veorq_u64(acc, veorq_u64(mul_lo(ze, zw), mul_hi(ze, zw)));
-                    }
-                    transmute::<uint64x2_t, u128>(acc)
-                })
-            })
         }
     }
 }
