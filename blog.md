@@ -159,9 +159,9 @@ Assuming the trusted code base, a reader could be convinced of the correctness o
   have hLoad := loadWord hInput
 ```
 
-**Take a step and use the machine fact.** Here `h` says where the function sits in the host program. `h.cons.2` gives the placement of the rest of the function after the entry label. We pass that to `stepThen`, a helper that reduces the proof to one instruction and the rest of the execution.
+**Use the load fact to prove the first instruction.** We know what the memory read returns. Now we need to show what `movq (%rdi), %rax` does with that value. The proof uses `h`, the fact that the function’s directives occur in the host program. `h.cons.2` gives the same placement fact for the list after the entry label, starting at `movq`. With that fact, `stepThen` lets us prove the execution one instruction at a time.
 
-Here are the relevant parts of the Lean goals. The common part, `Effects.All (Eventually …)`, asks us to prove that every outcome of this step leads to the desired return state.
+The comments below show the two goals in shortened form. After `apply`, Lean asks us to reason about the effects of `movq`. After `simp`, those effects reduce to a register update and a move to the next instruction. In both goals, `Effects.All (Eventually …)` means that every outcome of this step must still lead to the required return state.
 
 ```lean
   apply stepThen h.cons.2
