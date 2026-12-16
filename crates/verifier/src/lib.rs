@@ -128,8 +128,19 @@ fn require(condition: bool, error: VerifierError) -> Result<(), VerifierError> {
 /// follows from the announced shape, so a replay checks it too, like the committed size.
 pub const MAX_STACKED_CLAIMS: usize = 512;
 
+/// A weight on the stack as a function of the whole stack point.
+type Weight<'a> = Box<dyn Fn(&[E]) -> E + 'a>;
+
+/// The weight a claim puts on the stack, as a function of a stack point `x`.
+enum StackWeight<'a> {
+    /// A column's claim at `point`: `eq(point, x_low)` on its placement's window, times the selector above it.
+    Placed(&'a [E], Placement),
+    /// Any other weight.
+    Other(Weight<'a>),
+}
+
 /// The weight a claim puts on the stack, and the value it claims for it.
-type StackClaim<'a> = (Box<dyn Fn(&[E]) -> E + 'a>, E);
+type StackClaim<'a> = (StackWeight<'a>, E);
 
 /// Discharge every claim on the committed stack in one opening: the same powers of one challenge
 /// batch the values into the target, and the weights into the basis WHIR evaluates at its terminal point.
@@ -144,9 +155,32 @@ fn verify_stacked_opening(
     let values: Vec<E> = claims.iter().map(|(_, value)| *value).collect();
     require(claims.len() <= MAX_STACKED_CLAIMS, VerifierError::StackedClaims)?;
     let scales = powers(transcript.sample(), claims.len());
-    let evaluate_basis = |point: &[E]| {
-        let weights: Vec<E> = claims.iter().map(|(weight, _)| weight(point)).collect();
-        dot(&scales, &weights)
+    // A table's columns are claimed at one point: its eq factor on the low coordinates multiplies, once, the sum of
+    // its columns' scaled selectors. Each column's claim keeps the index of its point, its scale and its placement.
+    let (mut points, mut columns, mut others) = (Vec::<&[E]>::new(), Vec::new(), Vec::new());
+    for ((weight, _), &scale) in claims.iter().zip(&scales) {
+        match weight {
+            StackWeight::Placed(point, placement) => {
+                let at = points.iter().position(|seen| seen == point).unwrap_or_else(|| {
+                    points.push(point);
+                    points.len() - 1
+                });
+                columns.push((at, scale, *placement));
+            }
+            StackWeight::Other(weight) => others.push((scale, weight)),
+        }
+    }
+    let evaluate_basis = |x: &[E]| {
+        let mut selectors = vec![E::ZERO; points.len()];
+        for &(at, scale, placement) in &columns {
+            selectors[at] += scale * placement.eq_above(x);
+        }
+        let placed = points
+            .iter()
+            .zip(selectors)
+            .map(|(point, selector)| eq_eval(point, &x[..point.len()]) * selector);
+        let others = others.iter().map(|&(scale, weight)| scale * weight(x));
+        placed.chain(others).sum()
     };
     let target = dot(&scales, &values);
     verify_whir(
@@ -166,7 +200,7 @@ fn verify_stacked_opening(
 fn read_ood(transcript: &mut Transcript, vars: usize) -> Result<StackClaim<'static>, VerifierError> {
     let z = transcript.samples(vars);
     let value = transcript.next_scalar()?;
-    Ok((Box::new(move |x| eq_eval(&z, x)), value))
+    Ok((StackWeight::Other(Box::new(move |x| eq_eval(&z, x))), value))
 }
 
 /// What a walk of the proof leaves behind, for a prover that proves this verification in turn.
@@ -239,7 +273,7 @@ pub fn verify_keccak_batch(
     let weights = output_weights(&lane_weights[..STATE_LANES]);
     let (point, slices) = verify_keccak(&mut transcript, shape, &instance, (&weights, output), (&[], E::ZERO))?;
     let (target, weight) = ring_switch(point, &slices, &mut transcript);
-    let claims: Vec<StackClaim> = vec![(Box::new(weight), target), ood];
+    let claims: Vec<StackClaim> = vec![(StackWeight::Other(Box::new(weight)), target), ood];
     // The commitment encodes the lanes the states fill, as an execution proof's does.
     let states = (STATE_LANES * shape.segments()) as u64;
     let lanes = layout::committed_lanes(states << log_steps, stack_log);
@@ -364,7 +398,7 @@ fn walk(bytecode: &Bytecode, public_input: &[u8; 32], proof: &[u8], checked: boo
     let qkeccak = layout.placements[QKECCAK].expect("q_keccak is committed");
     let (target, weight) = ring_switch(opening, &slices, &mut transcript);
     let mut stack_claims: Vec<StackClaim> = vec![(
-        Box::new(move |x| qkeccak.eq_above(x) * weight(&x[..qkeccak.variables])),
+        StackWeight::Other(Box::new(move |x| qkeccak.eq_above(x) * weight(&x[..qkeccak.variables]))),
         target,
     )];
     stack_claims.extend(claims.iter().filter_map(|claim| claim.on_stack(&layout)));

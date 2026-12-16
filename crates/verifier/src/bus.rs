@@ -6,10 +6,10 @@ use crate::layout::{
     MEMORY_FINAL_COUNTERS, SEP_BYTECODE, SEP_MEM, SEP_STATE, Table, constant, gpow,
 };
 use crate::multilinear::{
-    Placement, dot, eq_eval, eq_kernel, index_mle, multilinear_eval, padding_weight, poly_eval, stack_offsets,
+    Placement, dot, eq_kernel, index_mle, multilinear_eval, padding_weight, poly_eval, stack_offsets,
 };
 use crate::transcript::{Transcript, sumcheck};
-use crate::{StackClaim, VerifierError, require};
+use crate::{StackClaim, StackWeight, VerifierError, require};
 
 /// The trees the bus GKR batches, in its order: push, pull, then the count tree, weighing the count alone at `beta = 0`.
 pub const N_TREES: usize = 3;
@@ -101,9 +101,14 @@ pub struct ColumnClaim {
 
 impl ColumnClaim {
     /// `None` for a column nothing commits, whose claim never reaches the stack.
-    pub fn on_stack(&self, layout: &Layout) -> Option<StackClaim<'static>> {
-        let point = layout.placements[self.column]?.stack_point(&self.point, layout.stack_log);
-        Some((Box::new(move |x| eq_eval(&point, x)), self.value))
+    pub fn on_stack(&self, layout: &Layout) -> Option<StackClaim<'_>> {
+        let placement = layout.placements[self.column]?;
+        assert_eq!(
+            self.point.len(),
+            placement.variables,
+            "a claim's point fills its window"
+        );
+        Some((StackWeight::Placed(&self.point, placement), self.value))
     }
 }
 
