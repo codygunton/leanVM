@@ -356,21 +356,24 @@ fn round_msg_lsb(f: &[F192], b: &[F192]) -> SumcheckMessage {
         let at = c * ROUND_CHUNK..(c * ROUND_CHUNK + ROUND_CHUNK).min(n);
         adjacent_dots(&f[at.clone()], &b[at])
     };
-    let add = |(mut a0, mut a2): (Acc8, Acc8), (c0, c2): (Acc8, Acc8)| {
-        a0 ^= c0;
-        a2 ^= c2;
-        (a0, a2)
-    };
     let (n_tasks, zero) = (n.div_ceil(ROUND_CHUNK), (Acc8::ZERO, Acc8::ZERO));
     let (u_0, u_2) = if n / 2 < PAR_THRESHOLD {
-        (0..n_tasks).map(dots).fold(zero, add)
+        (0..n_tasks).map(dots).fold(zero, add_dots)
     } else {
-        parallel::map_reduce(n_tasks, || zero, dots, add)
+        parallel::map_reduce(n_tasks, || zero, dots, add_dots)
     };
     SumcheckMessage {
         u_0: u_0.reduce(),
         u_2: u_2.reduce(),
     }
+}
+
+/// Two tasks' unreduced `(u_0, u_2)` summed.
+#[inline]
+fn add_dots((mut a_0, mut a_2): (Acc8, Acc8), (c_0, c_2): (Acc8, Acc8)) -> (Acc8, Acc8) {
+    a_0 ^= c_0;
+    a_2 ^= c_2;
+    (a_0, a_2)
 }
 
 /// Outputs a fused fold writes before its message reads them, so the reads hit settled stores rather than stores
@@ -474,16 +477,8 @@ fn accumulate_msg_chunks(
             [chunk; 2],
             || (),
             || (Acc8::ZERO, Acc8::ZERO),
-            |(), acc, t, [fc, bc]| {
-                let (t0, t2) = task(t, fc, bc);
-                acc.0 ^= t0;
-                acc.1 ^= t2;
-            },
-            |(mut a0, mut a2), (c0, c2)| {
-                a0 ^= c0;
-                a2 ^= c2;
-                (a0, a2)
-            },
+            |(), acc, t, [fc, bc]| *acc = add_dots(*acc, task(t, fc, bc)),
+            add_dots,
         )
     }
 }
@@ -564,19 +559,58 @@ fn fetched_row<'a>(group: &[usize], rows: &'a [F64], row_words: usize, q: usize)
 
 /// One level's claims batched into the running one with powers of the level's challenge `lambda`, the running claim
 /// keeping `lambda^0 = 1`: claim `tau` (counting from 1) adds `lambda^tau` times its weight and its value.
-fn glue<const N: usize>(w: &mut [F192], claim: &mut F192, pending: [(Vec<F192>, F192); N], lambda: F192) {
+///
+/// Returns the next round's message of `p` against the glued weight, computed in the same pass while each chunk of
+/// `w` is still in cache.
+fn glue<const N: usize>(
+    p: &[F192],
+    w: &mut [F192],
+    claim: &mut F192,
+    pending: [(Vec<F192>, F192); N],
+    lambda: F192,
+) -> SumcheckMessage {
+    let n = w.len();
+    debug_assert!(n.is_power_of_two() && n >= 2);
+    assert_eq!(p.len(), n);
     let scalars = &powers(lambda, N + 1)[1..];
     for ((b_new, value), &scalar) in pending.iter().zip(scalars) {
-        assert_eq!(b_new.len(), w.len());
+        assert_eq!(b_new.len(), n);
         *claim += scalar * *value;
     }
-    let chunk = parallel::recommended_chunk_size(w.len());
-    parallel::chunks_mut(w, chunk, |i, acc| {
-        let at = i * chunk..i * chunk + acc.len();
-        for ((b_new, _), &scalar) in pending.iter().zip(scalars) {
-            add_scaled(acc, &b_new[at.clone()], scalar);
+    // `ROUND_CHUNK` and `FOLD_STAGE` are even, so no pair straddles two tasks or two stages. A stage's glued weight is
+    // still in L1 when its message reads it.
+    let task = |c: usize, acc: &mut [F192]| {
+        let base = c * ROUND_CHUNK;
+        let mut sum = (Acc8::ZERO, Acc8::ZERO);
+        for (s, stage) in acc.chunks_mut(FOLD_STAGE).enumerate() {
+            let at = base + s * FOLD_STAGE..base + s * FOLD_STAGE + stage.len();
+            for ((b_new, _), &scalar) in pending.iter().zip(scalars) {
+                add_scaled(stage, &b_new[at.clone()], scalar);
+            }
+            sum = add_dots(sum, adjacent_dots(&p[at], stage));
         }
-    });
+        sum
+    };
+    let zero = (Acc8::ZERO, Acc8::ZERO);
+    let (u_0, u_2) = if n / 2 < PAR_THRESHOLD {
+        w.chunks_mut(ROUND_CHUNK)
+            .enumerate()
+            .map(|(c, acc)| task(c, acc))
+            .fold(zero, add_dots)
+    } else {
+        parallel::map_reduce_chunks_mut(
+            [w],
+            [ROUND_CHUNK],
+            || (),
+            || zero,
+            |(), sum, c, [acc]| *sum = add_dots(*sum, task(c, acc)),
+            add_dots,
+        )
+    };
+    SumcheckMessage {
+        u_0: u_0.reduce(),
+        u_2: u_2.reduce(),
+    }
 }
 
 /// The tail sumcheck on `<w, f> = claim` over the low variables first, each round's message sent before its
@@ -598,18 +632,18 @@ fn tail_sumcheck(ps: &mut ProverState, mut f: Vec<F192>, mut w: Vec<F192>, mut c
     (claim, f[0], w[0])
 }
 
-/// Run one level's `k` fold rounds on `p` and `w` from `claim`: each sends its message, draws its challenge and folds
-/// the low variable. Returns the challenges and the claim they end on.
+/// Run one level's `k` fold rounds on `p` and `w` from `claim`, the first round's message `msg` already computed: each
+/// sends its message, draws its challenge and folds the low variable. Returns the challenges and the claim they end on.
 fn fold_rounds(
     ps: &mut ProverState,
     p: &mut Vec<F192>,
     w: &mut Vec<F192>,
     mut claim: F192,
+    mut msg: SumcheckMessage,
     k: usize,
     level: usize,
 ) -> (Vec<F192>, F192) {
     let mut rs = Vec::with_capacity(k);
-    let mut msg = tracing::info_span!("First message", level).in_scope(|| round_msg_lsb(p, w));
     for j in 0..k {
         let _span = tracing::info_span!("Fold round", level, round = j).entered();
         send_msg(ps, msg);
@@ -619,7 +653,7 @@ fn fold_rounds(
             let (nf, nb, next) = fold_and_msg_lsb(p, w, r);
             (*p, *w, msg) = (nf, nb, next);
         } else {
-            // The level glues its claims before the next message, so the last fold sends none.
+            // The next message is the glue's, so the last fold sends none.
             (*p, *w) = (fold_lsb(p, r), fold_lsb(w, r));
         }
         rs.push(r);
@@ -640,7 +674,8 @@ fn fold_rounds(
 /// Every level's fold rounds are degree-2 sumcheck rounds on the folded polynomial against the running weight, each
 /// folding one lane variable. A non-final level then commits the whole folded polynomial as the next level's message,
 /// binds it with one OOD point, then opens its own oracle at its queries, whose folded rows and column weights are
-/// glued into the running claim. The final level sends its folded polynomial and closes with a sumcheck over it.
+/// glued into the running claim in the same pass as the next level's first message. The final level sends its folded
+/// polynomial and closes with a sumcheck over it.
 ///
 /// Scalars enter the shared transcript as they are transmitted. The caller has already bound the initial commitment
 /// and target.
@@ -700,9 +735,6 @@ pub(crate) fn recursive_prover_with_prepared_basis(
     let mut wtns_prev: Option<LigeroWitness> = None;
 
     for level in 0..=r {
-        if level > 0 {
-            (rs, claim) = fold_rounds(ps, &mut p, &mut w, claim, config.folds[level], level);
-        }
         let mu = p.len().ilog2() as usize;
         assert_eq!(w.len(), p.len());
         let block_len = wtns_prev.as_ref().map_or(block_len_0, |wt| wt.block_len);
@@ -803,16 +835,22 @@ pub(crate) fn recursive_prover_with_prepared_basis(
         let basis = induce_basis_auto(mu, block_len.ilog2() as usize - mu, &queries, &weights);
         drop(span);
         let pending = [(eq, y), (basis, enforced)];
-        tracing::info_span!("Glue", level).in_scope(|| glue(&mut w, &mut claim, pending, lambda));
+        let msg = tracing::info_span!("Glue", level).in_scope(|| glue(&p, &mut w, &mut claim, pending, lambda));
         if cfg!(test) {
             assert_eq!(
                 claim,
                 p.iter().zip(&w).map(|(&a, &b)| a * b).sum(),
                 "level {level} keeps the claim"
             );
+            assert_eq!(
+                msg,
+                round_msg_lsb(&p, &w),
+                "level {level}'s glue sends the next round's message"
+            );
         }
 
         wtns_prev = Some(wtns_next);
+        (rs, claim) = fold_rounds(ps, &mut p, &mut w, claim, msg, config.folds[level + 1], level + 1);
     }
     unreachable!("the final level returns")
 }
@@ -1044,8 +1082,7 @@ pub(crate) mod tests {
         pending: [(Vec<F192>, F192); 2],
         lambda: F192,
     ) -> SumcheckMessage {
-        glue(w, claim, pending, lambda);
-        round_msg_lsb(p, w)
+        glue(p, w, claim, pending, lambda)
     }
 
     /// Measurement only: times `glue_then_msg` on tables of `2^GLUE_LOG` elements (default 20, level 1 of the CI
