@@ -5,10 +5,13 @@
 //!     value = sum over segments m, packs y, positions j, instances i of
 //!                 eq(point, (y, m)) * weights[j] * mu[i] * bit(y, j, i)
 //! ```
+//!
+//! The weights are the verifier's (`crates/verifier`'s `keccak.rs`), computed in its field.
 
-use primitives::field::{F192, powers};
+use primitives::field::F192;
 use primitives::multilinear::eq_table;
-use verifier::keccak::{BITS, EMBED_BITS, PACK, RMFE_EMBED, along, linear_transpose};
+use verifier::E;
+use verifier::keccak::{self, PACK};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Claim {
@@ -30,26 +33,16 @@ pub fn first_claim(instance: &[F192], segment: &[F192], weights: Vec<F192>) -> C
     }
 }
 
-/// The instance weights of a claim made at the polynomial point `s`: each unit vector's embedding at `s`.
+/// The instance weights of a claim made at the polynomial point `s`.
 pub fn instance_weights(s: F192) -> [F192; PACK] {
-    let powers = powers(s, EMBED_BITS);
-    std::array::from_fn(|i| {
-        (0..EMBED_BITS)
-            .filter(|b| RMFE_EMBED[i] >> b & 1 == 1)
-            .map(|b| powers[b])
-            .sum()
-    })
+    keccak::instance_weights(s.into()).map(F192::from)
 }
 
-/// The position weights of the claim a layer leaves, whose bit-position sumcheck ended at `local`: on the state
-/// before `chi`, `t[k] = sum_j eq(local, j) * u[j + k]` batched by `beta`, then moved through the linear map.
+/// The position weights of the claim a layer leaves, whose bit-position sumcheck ended at `local`.
 pub fn next_weights(local: &[F192], beta: F192) -> Vec<F192> {
-    let eq = eq_table(local);
-    let mut w = vec![F192::ZERO; BITS];
-    for j in 0..BITS {
-        w[j] += eq[j];
-        w[along(j, 1)] += beta * eq[j];
-        w[along(j, 2)] += beta.square() * eq[j];
-    }
-    linear_transpose(&w)
+    let local: Vec<E> = local.iter().copied().map(E::from).collect();
+    keccak::next_weights(&local, beta.into())
+        .into_iter()
+        .map(F192::from)
+        .collect()
 }
