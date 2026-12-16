@@ -262,25 +262,38 @@ fn round<S: Lane, const ROWS: usize>(a: &[S; STATE_LANES], out: &mut [S; STATE_L
 pub(crate) fn permute<S: Lane>(a: &mut [S; STATE_LANES]) {
     let mut c = parities(a);
     for &rc in &RC {
-        let d = theta(&c);
-        let rows = [
-            pi_row(a, &d, 0),
-            pi_row(a, &d, 1),
-            pi_row(a, &d, 2),
-            pi_row(a, &d, 3),
-            pi_row(a, &d, 4),
-        ];
-        for (y, &row) in rows.iter().enumerate() {
-            chi_row(a, &mut c, y, row, rc);
-        }
+        round(a, &mut c, rc);
     }
 }
 
-/// The whole [`permute`]: every lane comes out permuted, which covers the first row the callers read.
+/// [`permute`] where only the first row of the result is read, as a digest, a grind's lane or a challenge reads it:
+/// lanes `0..5` come out permuted, the others are left stale. The last round computes that row alone.
 #[cfg(not(target_arch = "x86_64"))]
 #[inline(always)]
 pub(crate) fn permute_first_row<S: Lane>(a: &mut [S; STATE_LANES]) {
-    permute(a);
+    let mut c = parities(a);
+    for &rc in &RC[..RC.len() - 1] {
+        round(a, &mut c, rc);
+    }
+    let row = pi_row(a, &theta(&c), 0);
+    chi_row(a, &mut c, 0, row, RC[RC.len() - 1]);
+}
+
+/// One round of `a` in place, `c` holding its column parities on entry and on exit.
+#[cfg(not(target_arch = "x86_64"))]
+#[inline(always)]
+fn round<S: Lane>(a: &mut [S; STATE_LANES], c: &mut [S; 5], rc: u64) {
+    let d = theta(c);
+    let rows = [
+        pi_row(a, &d, 0),
+        pi_row(a, &d, 1),
+        pi_row(a, &d, 2),
+        pi_row(a, &d, 3),
+        pi_row(a, &d, 4),
+    ];
+    for (y, &row) in rows.iter().enumerate() {
+        chi_row(a, c, y, row, rc);
+    }
 }
 
 /// One state: the scalar permutation, and the batched one where no vector backend applies.
@@ -597,7 +610,7 @@ fn finish<S: Lane>(
 /// `dispatch!` compiles with it, or out of line in tests.
 #[cfg(all(target_arch = "x86_64", target_feature = "sse2"))]
 mod x86 {
-    use super::Lane;
+    use super::{Lane, gather};
     use crate::{RATE_LANES, STATE_LANES};
     use core::arch::x86_64::*;
 
@@ -650,6 +663,62 @@ mod x86 {
         fn chi(a: Self, b: Self, c: Self) -> Self {
             // SAFETY: avx2 is on (see the module).
             Self(unsafe { _mm256_xor_si256(a.0, _mm256_andnot_si256(b.0, c.0)) })
+        }
+        /// `absorb` on four inputs: each input's words in rows of four, transposed into one register per word, and
+        /// the last `words % 4` words one at a time.
+        #[inline(always)]
+        fn absorb(st: &mut [Self; STATE_LANES], dst: usize, inputs: &[u8], stride: usize, at: usize, words: usize) {
+            assert!(dst + words <= RATE_LANES && at + 8 * words <= stride);
+            let rows: [&[u8]; 4] = core::array::from_fn(|l| &inputs[l * stride + at..][..8 * words]);
+            let st = &mut st[dst..dst + words];
+            for g in 0..words / 4 {
+                let r = [
+                    load4(rows[0], g),
+                    load4(rows[1], g),
+                    load4(rows[2], g),
+                    load4(rows[3], g),
+                ];
+                for (lane, col) in st[4 * g..4 * g + 4].iter_mut().zip(transpose4(r)) {
+                    *lane = lane.xor(Avx2(col));
+                }
+            }
+            for w in words / 4 * 4..words {
+                st[w] = st[w].xor(gather(|l| u64::from_le_bytes(*rows[l][8 * w..].first_chunk().unwrap())));
+            }
+        }
+
+        /// `digests` on four inputs: the four digest lanes transposed into one row per input.
+        #[inline(always)]
+        fn digests(st: &[Self; STATE_LANES], out: &mut [core::mem::MaybeUninit<u8>]) {
+            let rows = transpose4([st[0].0, st[1].0, st[2].0, st[3].0]);
+            for (row, bytes) in rows.into_iter().zip(out.as_chunks_mut::<32>().0) {
+                // SAFETY: avx2 is on (see the module), and `bytes` is 32 writable bytes.
+                unsafe { _mm256_storeu_si256(bytes.as_mut_ptr().cast(), row) }
+            }
+        }
+    }
+
+    /// Words `4 * g..4 * g + 4` of `row`.
+    #[inline(always)]
+    fn load4(row: &[u8], g: usize) -> __m256i {
+        let bytes: &[u8; 32] = row[32 * g..][..32].try_into().unwrap();
+        // SAFETY: avx2 is on (see the module), and `bytes` is 32 readable bytes.
+        unsafe { _mm256_loadu_si256(bytes.as_ptr().cast()) }
+    }
+
+    /// The 4x4 transpose of 64-bit words: word `j` of row `i` becomes word `i` of row `j`.
+    #[inline(always)]
+    fn transpose4(r: [__m256i; 4]) -> [__m256i; 4] {
+        // SAFETY: avx2 is on (see the module).
+        unsafe {
+            let (a0, a1) = (_mm256_unpacklo_epi64(r[0], r[1]), _mm256_unpackhi_epi64(r[0], r[1]));
+            let (a2, a3) = (_mm256_unpacklo_epi64(r[2], r[3]), _mm256_unpackhi_epi64(r[2], r[3]));
+            [
+                _mm256_permute2x128_si256::<0x20>(a0, a2),
+                _mm256_permute2x128_si256::<0x20>(a1, a3),
+                _mm256_permute2x128_si256::<0x31>(a0, a2),
+                _mm256_permute2x128_si256::<0x31>(a1, a3),
+            ]
         }
     }
 
