@@ -9,6 +9,7 @@ use stable_lean_vm_core::StableProver;
 
 mod benchmark;
 mod fibonacci;
+mod node_loop;
 mod report;
 mod signing;
 
@@ -42,6 +43,9 @@ fn run<P: isa::Prover>(cli: Cli) {
                 cli.tracing,
                 plan,
             );
+        }
+        Command::NodeLoop { sphincs, intervals } => {
+            node_loop::run_node_loop::<P>(sphincs, intervals, cli.log_inv_rate, cli.repeat, cli.cooldown);
         }
         Command::Fibonacci { n } => fibonacci::run_fibonacci::<P>(n, cli.log_inv_rate, plan),
         Command::Sign { xmss, sphincs, json } => signing::run_signing::<P>(xmss, sphincs, cli.threads, json, plan),
@@ -145,6 +149,15 @@ enum Command {
             value_parser = clap::builder::RangedU64ValueParser::<usize>::new().range(1..=4)
         )]
         leaf_log_inv_rate: Option<usize>,
+    },
+    /// A node's loop: each interval aggregates the same leanSPHINCS signatures and the previous interval's proof.
+    NodeLoop {
+        /// leanSPHINCS signatures each interval aggregates.
+        #[arg(long, default_value = "500")]
+        sphincs: usize,
+        /// Intervals in one pass.
+        #[arg(long, default_value = "8")]
+        intervals: usize,
     },
     /// Prove and verify Fibonacci in the exponent (demo).
     Fibonacci {
