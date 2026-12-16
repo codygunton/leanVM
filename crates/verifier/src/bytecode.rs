@@ -15,9 +15,20 @@ pub struct Bytecode {
     len: usize,
     pub(crate) fiat_shamir_iv: Digest,
     /// The values cut into blocks of `2^BLOCK_LOG` consecutive ones: a block's index is the high coordinates, a
-    /// position within it the low ones. For each block, every distinct nonzero value, with the positions where it
-    /// occurs; zeros are left out.
-    blocks: Vec<Vec<(K, Vec<u16>)>>,
+    /// position within it the low ones.
+    blocks: Vec<Block>,
+}
+
+/// One block's values, grouped.
+#[derive(Clone, Debug)]
+struct Block {
+    /// Every distinct nonzero value but `complement`, with the positions where it occurs; zeros are left out, unless
+    /// the block has a complement and zeros, which are then listed as the value 0.
+    members: Vec<(K, Vec<u16>)>,
+    /// The value whose positions are not listed, 0 if none. A block's eq weights sum to one, so its weight is one plus
+    /// every listed value's: the field has characteristic two. A value takes it when it has more positions than the
+    /// block has zeros.
+    complement: K,
 }
 
 /// How many low coordinates one block of [`Bytecode::evaluate`] spans: their eq table stays in cache.
@@ -56,7 +67,17 @@ impl Bytecode {
                 // its loop exit is predicted.
                 let mut members: Vec<(K, Vec<u16>)> = members.into_iter().map(|(word, at)| (K(word), at)).collect();
                 members.sort_by_key(|(_, at)| at.len());
-                members
+                let zeros = block.len() - members.iter().map(|(_, at)| at.len()).sum::<usize>();
+                let mut complement = K(0);
+                if let Some((word, _)) = members.pop_if(|(_, at)| at.len() > zeros) {
+                    complement = word;
+                    if zeros > 0 {
+                        let at = block.iter().enumerate().filter(|&(_, &word)| word == 0);
+                        let at = at.map(|(position, _)| position as u16).collect();
+                        members.insert(members.partition_point(|(_, at)| at.len() < zeros), (K(0), at));
+                    }
+                }
+                Block { members, complement }
             })
             .collect();
         Ok(Self {
@@ -77,7 +98,8 @@ impl Bytecode {
     /// The multilinear at an LSB-first `point`, equal to `multilinear_eval` of its values.
     ///
     /// The low coordinates' eq table weighs the values of a block, and the high coordinates' weighs the blocks. Within
-    /// a block, the weights of a value's positions are summed before it multiplies them, once per distinct value.
+    /// a block, the weights of a value's positions are summed before it multiplies them, once per distinct value, and
+    /// the complement's weight is one plus every listed sum.
     pub fn evaluate(&self, point: &[E]) -> Result<E, VerifierError> {
         require(
             point.len() < 64 && self.len == 1 << point.len(),
@@ -85,18 +107,17 @@ impl Bytecode {
         )?;
         let (low, high) = point.split_at(point.len().min(BLOCK_LOG));
         let (low_weights, high_weights) = (eq_kernel(low), eq_kernel(high));
-        let block_value = |block: &Vec<(K, Vec<u16>)>| {
-            block
-                .iter()
-                .map(|(word, at)| at.iter().map(|&i| low_weights[i as usize]).sum::<E>() * *word)
-                .sum::<E>()
-        };
-        Ok(self
-            .blocks
-            .iter()
-            .zip(&high_weights)
-            .map(|(block, &weight)| weight * block_value(block))
-            .sum())
+        let mut total = E::ZERO;
+        for (block, &block_weight) in self.blocks.iter().zip(&high_weights) {
+            let (mut listed, mut complement_weight) = (E::ZERO, E::ONE);
+            for (word, at) in &block.members {
+                let weight = at.iter().map(|&i| low_weights[i as usize]).sum::<E>();
+                listed += weight * *word;
+                complement_weight += weight;
+            }
+            total += block_weight * (listed + complement_weight * block.complement);
+        }
+        Ok(total)
     }
 }
 
@@ -148,14 +169,22 @@ mod tests {
 
     #[test]
     fn evaluate_matches_the_fold() {
-        // Programs of XORs with random operands: distinct words, a repeated one (the opcode), zero slots, at the
-        // largest size zero blocks (slots 7 to 15), and points on both sides of the block split.
+        // Programs of XORs, half their operands one word and the rest two others or random: distinct words, repeated
+        // ones, zero slots, zero blocks (slots 7 to 15), blocks whose most frequent word is complemented with zeros
+        // (slots 4 to 7 at `BLOCK_LOG + 2`) and without (one slot per block at `BLOCK_LOG + BUS_BITS`), and points on
+        // both sides of the block split.
         let mut next = xorshift(0x9E37_79B9_7F4A_7C15);
-        for variables in [BUS_BITS, BUS_BITS + 3, BLOCK_LOG, BLOCK_LOG + 2] {
+        let frequent = [next(), next(), next()];
+        for variables in [BUS_BITS, BUS_BITS + 3, BLOCK_LOG, BLOCK_LOG + 2, BLOCK_LOG + BUS_BITS] {
             let n = 1 << (variables - BUS_BITS);
             let mut stacked_bytecode = vec![0u64; 1 << variables];
             stacked_bytecode[3 * n..4 * n].fill(1 << OP_XOR);
-            stacked_bytecode[4 * n..7 * n].fill_with(&mut next);
+            stacked_bytecode[4 * n..7 * n].fill_with(|| match next() % 8 {
+                0..4 => frequent[0],
+                4..6 => frequent[1],
+                6 => frequent[2],
+                _ => next(),
+            });
             let point: Vec<E> = (0..variables).map(|_| E::new(next(), next(), next())).collect();
             let words: Vec<K> = stacked_bytecode.iter().map(|&word| K(word)).collect();
             let bytecode = Bytecode::new(&stacked_bytecode).expect("a program");
