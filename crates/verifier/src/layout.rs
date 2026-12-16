@@ -109,8 +109,11 @@ pub struct Layout<'a> {
     pub push: Vec<BusBlock>,
     pub pull: Vec<BusBlock>,
     pub count: Vec<BusBlock>,
-    /// Where each column sits, `None` for a column nothing commits: the `KECCAK` output and input words.
+    /// Where each column sits whole, `None` for a column stacked as runs ([`dyadic_runs`]) or committed nowhere (the
+    /// `KECCAK` output and input words).
     pub placements: Vec<Option<Placement>>,
+    /// A column stacked as runs of its rows: each run's first row and block.
+    pub runs: Vec<Option<Vec<(u64, Placement)>>>,
     pub stack_log: usize,
     /// The level-0 lanes the commitment encodes ([`committed_lanes`]).
     pub stack_lanes: usize,
@@ -831,6 +834,71 @@ fn stack(kappas: &[usize]) -> (BTreeMap<usize, u64>, usize, usize) {
     )
 }
 
+/// The least run of rows a table column commits as a block of its own, as a log.
+pub const MIN_RUN_LOG: usize = 6;
+
+/// The runs of rows a column of a table with `rows` rows and `2^log_height` height commits, `(first row, log length)`:
+/// at most three aligned dyadic runs, largest first, covering the rows. The rows past them are padding, zero, and
+/// committed nowhere. A full table, or a short one, is one run; an empty one none.
+pub fn dyadic_runs(rows: u64, log_height: usize) -> Vec<(u64, usize)> {
+    if log_height <= MIN_RUN_LOG || rows >= 1 << log_height {
+        return vec![(0, log_height)];
+    }
+    let mut runs = Vec::new();
+    let mut start = 0;
+    while start < rows {
+        let rest = rows - start;
+        let log = if runs.len() == 2 { log2_ceil(rest) } else { rest.ilog2() as usize };
+        let log = log.max(MIN_RUN_LOG);
+        runs.push((start, log));
+        start += 1 << log;
+    }
+    runs
+}
+
+/// The committed stack at the announced sizes: each stacked column's runs, `(first row, block)`, a table column as its
+/// [`dyadic_runs`] and any other whole, with the stack's log size and the lanes its commitment encodes.
+pub fn stacked_runs(kappas: &[usize], table_rows: &[u64]) -> (Vec<Vec<(u64, Placement)>>, usize, usize) {
+    let pieces: Vec<(usize, u64, usize)> = stacked_blocks(kappas.len())
+        .into_iter()
+        .flat_map(|column| {
+            let runs = match (0..N_TABLES).rev().find(|&t| column >= GLOBAL_COLUMN_BASES[t]) {
+                Some(t) => dyadic_runs(table_rows[t], kappas[column]),
+                None => vec![(0, kappas[column])],
+            };
+            runs.into_iter().map(move |(start, log)| (column, start, log))
+        })
+        .collect();
+    let sizes: Vec<usize> = pieces.iter().map(|piece| piece.2).collect();
+    let (offsets, total_log) = stack_offsets(&sizes);
+    let stack_log = MIN_STACKED_LOG.max(total_log);
+    let placed = sizes.iter().map(|&log| 1 << log).sum();
+    let mut runs = vec![Vec::new(); kappas.len()];
+    for ((column, start, variables), index) in pieces.into_iter().zip(offsets) {
+        runs[column].push((start, Placement { variables, index }));
+    }
+    (runs, stack_log, committed_lanes(placed, stack_log))
+}
+
+/// Each column's place in the committed stack at the announced sizes: `Some` for a column stacked whole, and the runs
+/// of a column stacked as runs, with the stack's log size and the lanes its commitment encodes. A column with no block
+/// of its own ([`keccak_column`]) has neither.
+pub type StackedColumns = (Vec<Option<Placement>>, Vec<Option<Vec<(u64, Placement)>>>, usize, usize);
+
+pub fn stacked_columns(log_memory: usize, log_bytecode: usize, table_rows: &[u64]) -> StackedColumns {
+    let kappas = column_kappas(&tables(), log_memory, log_bytecode, &table_log_heights(table_rows));
+    let (stacked, stack_log, stack_lanes) = stacked_runs(&kappas, table_rows);
+    let mut placements = vec![None; kappas.len()];
+    let mut runs = vec![None; kappas.len()];
+    for column in stacked_blocks(kappas.len()) {
+        match stacked[column].as_slice() {
+            &[(0, placement)] if placement.variables == kappas[column] => placements[column] = Some(placement),
+            blocks => runs[column] = Some(blocks.to_vec()),
+        }
+    }
+    (placements, runs, stack_log, stack_lanes)
+}
+
 /// The level-0 lanes a commitment to the first `placed` words of a `2^stack_log`-word stack encodes: lane `l` holds
 /// words `l 2^(stack_log - INITIAL_FOLDING_FACTOR)` on, and the lanes past the placed words are zero.
 pub fn committed_lanes(placed: u64, stack_log: usize) -> usize {
@@ -927,16 +995,14 @@ pub fn build_layout<'a>(
 
     let keccak = keccak_shape(&table_log_heights);
     let kappas = column_kappas(&tables, log_memory, log_bytecode, &table_log_heights);
-    let (offsets, stack_log, stack_lanes) = stack(&kappas);
-    let placement = |(column, &kappa): (usize, &usize)| {
-        let index = match qkeccak_slot(column) {
-            Some(slot) => offsets[&QKECCAK] + ((slot as u64) << kappa),
-            None => *offsets.get(&column)?,
-        };
-        Some(Placement {
+    // A column stacked whole has a placement; one stacked as runs has its runs instead.
+    let (whole, runs, stack_log, stack_lanes) = stacked_columns(log_memory, log_bytecode, table_rows);
+    let placement = |(column, &kappa): (usize, &usize)| match qkeccak_slot(column) {
+        Some(slot) => Some(Placement {
             variables: kappa,
-            index,
-        })
+            index: whole[QKECCAK]?.index + ((slot as u64) << kappa),
+        }),
+        None => whole[column],
     };
     let placements = kappas.iter().enumerate().map(placement).collect();
     Ok(Layout {
@@ -948,6 +1014,7 @@ pub fn build_layout<'a>(
         pull,
         count,
         placements,
+        runs,
         stack_log,
         stack_lanes,
         table_log_heights,

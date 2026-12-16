@@ -6,7 +6,7 @@ pub use crate::witness::StackShape;
 use std::mem::MaybeUninit;
 use verifier::Placement;
 use verifier::layout::{
-    GLOBAL_COLUMN_BASES, KeccakColumn, OP_KECCAK, keccak_column, spare_local, stacked_placements, table_log_heights,
+    GLOBAL_COLUMN_BASES, KeccakColumn, OP_KECCAK, keccak_column, spare_local, stacked_columns, table_log_heights,
 };
 
 // The program is public: it rides the bytecode blocks as `Coord::Public`, and only its execution counts are committed.
@@ -39,8 +39,14 @@ pub struct Layout {
     /// Count channel: read-count columns whose product must be nonzero (§sec:memchan).
     pub count: Vec<Block>,
     /// Each column's placement in the stacked witness, `None` for a column with no block of its own
-    /// ([`keccak_column`]); from the columns' log sizes alone, so reconstructable by the verifier.
+    /// ([`keccak_column`]) or stacked as runs; from the announced sizes alone, so reconstructable by the verifier.
     pub placements: Vec<Option<Placement>>,
+    /// A column stacked as runs of its rows (`verifier::layout::dyadic_runs`): each run's first row and block.
+    pub runs: Vec<Option<Vec<(u64, Placement)>>>,
+    /// Where a column stacked as runs lies whole, padding included, in [`Witness::arena`]: its first word.
+    pub arena: Vec<Option<usize>>,
+    /// The arena's length in words.
+    pub arena_len: usize,
     /// The stacked witness's shape: its announced `2^mu` size, plus how many lane
     /// blocks of it the prover actually commits (see [`StackShape`]).
     pub shape: StackShape,
@@ -58,6 +64,8 @@ pub struct Layout {
 /// announce it).
 pub(crate) struct Witness {
     pub(crate) q: Vec<F64>,
+    /// The columns stacked as runs, whole: what the bus, the constraints and the run evaluations read.
+    pub(crate) arena: Vec<F64>,
     /// The KECCAK table's virtual columns, which the bus reads but nothing commits: the output words, then the input
     /// words.
     pub(crate) virt: (Vec<Vec<F64>>, Vec<Vec<F64>>),
@@ -79,10 +87,11 @@ impl Witness {
             .placements
             .iter()
             .enumerate()
-            .map(|(i, p)| match (keccak_column(i), p) {
-                (Some(KeccakColumn::Slot(slot)), _) => &self.q[q_keccak + slot * steps..][..steps],
-                (_, None) => &[][..],
-                (_, Some(p)) => &self.q[p.index as usize..][..1 << p.variables],
+            .map(|(i, p)| match (keccak_column(i), p, self.layout.arena[i]) {
+                (Some(KeccakColumn::Slot(slot)), _, _) => &self.q[q_keccak + slot * steps..][..steps],
+                (_, Some(p), _) => &self.q[p.index as usize..][..1 << p.variables],
+                (_, None, Some(at)) => &self.arena[at..][..1 << self.layout.taus[table_of(i)]],
+                (_, None, None) => &[][..],
             })
             .collect();
         use tables::keccakt::{V_INW, V_OUT};
@@ -99,13 +108,19 @@ impl Witness {
 
     /// Committed data before the zero-pad to `2^m`: the real witness size.
     pub(crate) fn committed_size(&self) -> usize {
-        self.layout
-            .placements
-            .iter()
-            .flatten()
+        let runs = self.layout.runs.iter().flatten().flatten().map(|(_, p)| p);
+        (self.layout.placements.iter().flatten().chain(runs))
             .map(|p| 1usize << p.variables)
             .sum()
     }
+}
+
+/// The table a table column belongs to.
+pub(crate) fn table_of(column: usize) -> usize {
+    (0..tables::N_TABLES)
+        .rev()
+        .find(|&t| column >= GLOBAL_COLUMN_BASES[t])
+        .expect("a table column")
 }
 
 impl Layout {
@@ -200,13 +215,26 @@ pub(crate) fn layout_of(log_bytecode: usize, log_mem: usize, rows: [usize; table
         count_blocks.extend(table.count_columns().iter().map(|&c| table_block(vec![Col(c)])));
     }
 
-    let (placements, mu, n_lanes) = stacked_placements(log_mem, log_bytecode, &taus);
+    let (placements, runs, mu, n_lanes) = stacked_columns(log_mem, log_bytecode, &rows.map(|rows| rows as u64));
     let shape = StackShape { mu, n_lanes };
+    let mut arena_len = 0;
+    let arena = (runs.iter().enumerate())
+        .map(|(column, runs)| {
+            runs.as_ref().map(|_| {
+                let at = arena_len;
+                arena_len += 1 << taus[table_of(column)];
+                at
+            })
+        })
+        .collect();
     Layout {
         push,
         pull,
         count: count_blocks,
         placements,
+        runs,
+        arena,
+        arena_len,
         shape,
         pi,
         taus,
@@ -244,6 +272,8 @@ pub(crate) fn build(program: &Program, exec: &Execution, l: Layout, keccak_block
     // `fill_table` checks that each table wrote every window it was given, and the
     // shared columns below write theirs.
     let mut q = witness::alloc_stack(l.shape);
+    // The columns stacked as runs are filled whole into the arena, their runs copied into the stack below.
+    let mut arena = primitives::uninit_vec::<F64>(l.arena_len);
     // An output or input word is neither in the stack nor in `q_keccak`, so its values
     // need storage of their own: it carries data for the bus. Every other column
     // `q_keccak` carries is filled through the slot window handed out below.
@@ -253,7 +283,17 @@ pub(crate) fn build(program: &Program, exec: &Execution, l: Layout, keccak_block
     let mut inputs: Vec<Vec<MaybeUninit<F64>>> = (0..verifier::keccak::INPUT_WORDS)
         .map(|_| primitives::uninit_vec::<F64>(steps))
         .collect();
-    let mut windows = witness::split_stack(&mut q, &l.placements);
+    let (mut windows, run_windows) = witness::split_stack(&mut q, &l.placements, &l.runs);
+    {
+        let mut rest = &mut arena[..];
+        for (column, at) in l.arena.iter().enumerate() {
+            if at.is_some() {
+                let (window, tail) = rest.split_at_mut(1 << l.taus[table_of(column)]);
+                windows[column] = window;
+                rest = tail;
+            }
+        }
+    }
     for (w, word) in words.iter_mut().enumerate() {
         windows[GLOBAL_COLUMN_BASES[OP_KECCAK] + tables::keccakt::V_OUT + w] = &mut word[..];
     }
@@ -349,6 +389,12 @@ pub(crate) fn build(program: &Program, exec: &Execution, l: Layout, keccak_block
     // (`execute` already asserts the run halts at the sentinel (pc, fp) =
     // (g^{B-1}, 0), exactly the boundary the public layout derives.)
     drop(windows); // release the borrow of `q` and of the virtual columns' buffers
+    // SAFETY: every arena window was a table window, which its fill wrote whole (`fill_table` checks).
+    let arena = unsafe { primitives::assume_init_vec(arena) };
+    let runs = (run_windows.into_iter())
+        .map(|(column, start, window)| (l.arena[column].expect("a column stacked as runs") + start as usize, window))
+        .collect();
+    crate::stage!("Stack runs", || witness::copy_runs(&arena, runs));
     // SAFETY: the windows tile `q` past the zeroed tail, and the output and input words' buffers are windows too: each
     // table's fill wrote every window it was given (`fill_table` checks), the shared columns and `q_keccak` theirs
     // above.
@@ -363,6 +409,7 @@ pub(crate) fn build(program: &Program, exec: &Execution, l: Layout, keccak_block
     };
     Witness {
         q,
+        arena,
         virt,
         layout: l,
         log_mem,

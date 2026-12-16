@@ -280,12 +280,13 @@ pub fn prove(
     // is still a challenge, squeezed after the commitment so the memory cannot
     // be chosen to fit it.
     let r_pi = ps.sample();
-    let output = keccak_output_claim(&mut ps, &table_claims);
-    let l = &w.layout;
     // Memory binds every step's input and output words. Their value columns have no
     // placement: the input lanes route to q_keccak through `slot_claims`, the virtual
-    // columns' claims are the Keccak reduction's.
-    let slots = finish_claims(l, bus.claims, &table_claims, r_pi);
+    // columns' claims are the Keccak reduction's. A column stacked as runs sends its runs' values here.
+    let slots = finish_claims(&w.layout, bus.claims, &table_claims, r_pi, &w.columns(), &mut ps);
+    // The run values were the arena's last readers.
+    drop(std::mem::take(&mut w.arena));
+    let output = keccak_output_claim(&mut ps, &table_claims);
 
     // Run the Keccak reduction over the witness rebuilt from q_keccak's input
     // states; it ends on a ring-switched claim on the committed `q_keccak`,
@@ -319,6 +320,8 @@ fn finish_claims(
     bus_claims: Vec<ColumnClaim>,
     table_claims: &[constraints::Claims],
     r_pi: F192,
+    cols: &[&[F64]],
+    ps: &mut ProverState,
 ) -> Vec<pcs::StackClaim> {
     let mut claims = bus_claims;
     claims.reserve(N_COLUMNS - NUM_GLOBAL_COLUMNS);
@@ -336,7 +339,7 @@ fn finish_claims(
         }
     }
     claims.extend(bind_pi_claim(r_pi, l));
-    slot_claims(l, claims)
+    slot_claims(l, claims, cols, ps)
 }
 
 /// The public-input binding (§sec:e2e-pi): each committed `MEM` limb at
@@ -401,26 +404,44 @@ pub fn verify(
 /// `q_keccak` slot evaluation: an ordinary claim on the committed `QKECCAK` column at the
 /// point whose low coords are `r` and whose next `SLOT_LOG` are the slot's bits. No
 /// downstream special-casing: it folds into the one opening like every other point claim.
-fn slot_claims(l: &Layout, claims: Vec<ColumnClaim>) -> Vec<pcs::StackClaim> {
-    claims
-        .into_iter()
-        .map(|c| {
-            // A KECCAK value column (always virtual): its bus claim at instance point
-            // `c.point` is a claim on the slot's `2^n_log` words of QKECCAK.
-            if let Some(KeccakColumn::Slot(slot)) = keccak_column(c.col) {
-                return pcs::StackClaim::Point {
-                    offset: l.window(QKECCAK).0 + (slot << c.point.len()),
-                    low_point: c.point,
-                    value: c.value,
-                };
-            }
-            pcs::StackClaim::Point {
-                offset: l.window(c.col).0,
-                low_point: c.point,
-                value: c.value,
-            }
-        })
-        .collect()
+///
+/// A column stacked as runs of its rows (`verifier::layout::dyadic_runs`) sends each run's evaluation at the claim's
+/// low coordinates, and each becomes a claim on its run's block.
+fn slot_claims(l: &Layout, claims: Vec<ColumnClaim>, cols: &[&[F64]], ps: &mut ProverState) -> Vec<pcs::StackClaim> {
+    let mut out = Vec::with_capacity(claims.len());
+    for c in claims {
+        let Some(runs) = &l.runs[c.col] else {
+            out.push(slot_claim(l, c));
+            continue;
+        };
+        let values: Vec<F192> = (runs.iter())
+            .map(|&(start, p)| {
+                let low_point = &c.point[..p.variables];
+                primitives::multilinear::mle_eval_par(&cols[c.col][start as usize..][..1 << p.variables], low_point)
+            })
+            .collect();
+        ps.add_scalars(&values);
+        out.extend(runs.iter().zip(values).map(|(&(_, p), value)| pcs::StackClaim::Point {
+            offset: p.index as usize,
+            low_point: c.point[..p.variables].to_vec(),
+            value,
+        }));
+    }
+    out
+}
+
+fn slot_claim(l: &Layout, c: ColumnClaim) -> pcs::StackClaim {
+    // A KECCAK value column (always virtual): its bus claim at instance point
+    // `c.point` is a claim on the slot's `2^n_log` words of QKECCAK.
+    let offset = match keccak_column(c.col) {
+        Some(KeccakColumn::Slot(slot)) => l.window(QKECCAK).0 + (slot << c.point.len()),
+        _ => l.window(c.col).0,
+    };
+    pcs::StackClaim::Point {
+        offset,
+        low_point: c.point,
+        value: c.value,
+    }
 }
 
 #[cfg(test)]

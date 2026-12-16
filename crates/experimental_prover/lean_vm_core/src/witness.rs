@@ -55,29 +55,56 @@ pub(crate) fn alloc_stack(shape: StackShape) -> Vec<MaybeUninit<F64>> {
 /// The placements tile the columns from offset 0, checked here, so consecutive
 /// `split_at_mut` hands out disjoint windows covering `[0, placed)` and this zeroes
 /// the rest.
+///
+/// A column stacked as runs gets no window here: each of its runs' blocks is returned apart, as `(column, first row,
+/// window)`, for [`copy_runs`] to fill.
+#[allow(clippy::type_complexity)]
 pub(crate) fn split_stack<'a>(
     q: &'a mut [MaybeUninit<F64>],
     placements: &[Option<Placement>],
-) -> Vec<&'a mut [MaybeUninit<F64>]> {
-    let mut order: Vec<(usize, Placement)> = (placements.iter().enumerate())
-        .filter_map(|(i, p)| Some((i, (*p)?)))
+    runs: &[Option<Vec<(u64, Placement)>>],
+) -> (Vec<&'a mut [MaybeUninit<F64>]>, Vec<(usize, u64, &'a mut [MaybeUninit<F64>])>) {
+    // `None` for a whole column, the first row for a run.
+    let mut order: Vec<(usize, Option<u64>, Placement)> = (placements.iter().enumerate())
+        .filter_map(|(i, p)| Some((i, None, (*p)?)))
+        .chain((runs.iter().enumerate()).flat_map(|(i, r)| r.iter().flatten().map(move |&(start, p)| (i, Some(start), p))))
         .collect();
-    order.sort_unstable_by_key(|(_, p)| p.index);
+    order.sort_unstable_by_key(|(_, _, p)| p.index);
 
     let mut windows: Vec<&mut [MaybeUninit<F64>]> = Vec::with_capacity(placements.len());
     windows.resize_with(placements.len(), || &mut []);
+    let mut run_windows = Vec::new();
     let mut rest = q;
     let mut placed = 0usize;
-    for (i, p) in order {
+    for (i, start, p) in order {
         assert_eq!(
             p.index as usize, placed,
             "the stacked columns must tile from 0 with no gap"
         );
         let (window, tail) = rest.split_at_mut(1 << p.variables);
-        windows[i] = window;
+        match start {
+            None => windows[i] = window,
+            Some(start) => run_windows.push((i, start, window)),
+        }
         rest = tail;
         placed += 1 << p.variables;
     }
     parallel::chunks_mut(rest, FILL_CHUNK, |_, pad| pad.fill(MaybeUninit::new(F64::ZERO)));
-    windows
+    (windows, run_windows)
+}
+
+/// Fill each run's block of the stack, `(first word in the arena, window)`, from the arena.
+pub(crate) fn copy_runs(arena: &[F64], runs: Vec<(usize, &mut [MaybeUninit<F64>])>) {
+    // In pieces of at most a fill chunk, so the cores share the large runs.
+    let mut pieces: Vec<(usize, &mut [MaybeUninit<F64>])> = (runs.into_iter())
+        .flat_map(|(at, window)| {
+            (window.chunks_mut(FILL_CHUNK).enumerate()).map(move |(i, piece)| (at + i * FILL_CHUNK, piece))
+        })
+        .collect();
+    parallel::for_each_mut(&mut pieces, |_, (at, window)| {
+        let src = &arena[*at..][..window.len()];
+        for (dst, &value) in window.iter_mut().zip(src) {
+            *dst = MaybeUninit::new(value);
+        }
+    });
 }
