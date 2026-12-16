@@ -139,25 +139,28 @@ fn public_api_end_to_end() {
         lean_sphincs: claims.lean_sphincs[1..].to_vec(),
         da_commitment: Some(commitment),
     };
-    let narrowed = aggregate(
-        &[(claims, received)],
-        vec![],
-        vec![],
-        None,
-        OutputClaims::Only(&retained),
-        2,
-    )
-    .unwrap();
-    assert!(narrowed.1.verify(&narrowed.0));
-    assert_eq!(narrowed.0, retained);
-    assert_eq!(narrowed.0.num_signature_claims(), 11 - 4 - 1);
-
-    // And the blob claim.
+    // 6. And the blob claim, as a node loop does it: the next aggregate starts from the claims of one still being
+    //    proven on another thread, and asks for that proof only once its run needs it.
     let without_blobs = AggregateClaims {
         da_commitment: None,
-        ..retained
+        ..retained.clone()
     };
-    let dropped = aggregate(&[narrowed], vec![], vec![], None, OutputClaims::Only(&without_blobs), 2).unwrap();
+    let dropped = std::thread::scope(|scope| {
+        let narrowing = scope.spawn(|| {
+            let children = [(claims, received)];
+            aggregate(&children, vec![], vec![], None, OutputClaims::Only(&retained), 2)
+        });
+        let previous = || {
+            let narrowed = narrowing.join().expect("the narrowing thread returns")?;
+            assert!(narrowed.1.verify(&narrowed.0));
+            assert_eq!(narrowed.0, retained);
+            assert_eq!(narrowed.0.num_signature_claims(), 11 - 4 - 1);
+            Ok(narrowed)
+        };
+        let output = OutputClaims::Only(&without_blobs);
+        aggregate_after(&retained, previous, vec![], vec![], None, output, 2)
+    })
+    .unwrap();
     assert!(dropped.1.verify(&dropped.0));
     assert_eq!(dropped.0, without_blobs);
 }

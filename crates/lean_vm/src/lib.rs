@@ -72,6 +72,38 @@ pub fn aggregate(
         .map(|(claims, proof, _)| (claims, proof))
 }
 
+/// [`aggregate`] of one child that may still be proving, on another thread: `claims` are the child's, and `previous`
+/// returns it, as [`aggregate`] does. The node's run goes as far as `claims` take it (the raw signatures, the blobs,
+/// the child's claim lists) before it calls `previous`, so the node's run overlaps the child's proving, and the proof
+/// is the one [`aggregate`] makes of the child.
+///
+/// # Errors
+///
+/// [`aggregate`]'s, a raw signature's before the child's; [`AggregateError::InvalidInput`] for a child whose claims are
+/// not `claims`, and an error from `previous` as it is.
+///
+/// The work before `previous` returns may run beside the call proving the child; the rest waits as [`aggregate`] does.
+pub fn aggregate_after(
+    claims: &AggregateClaims,
+    previous: impl FnOnce() -> Result<(AggregateClaims, AggregateProof), AggregateError>,
+    raw_lean_xmss: Vec<(LeanXmssPublicKey, ::lean_xmss::Message, LeanXmssSignature)>,
+    raw_lean_sphincs: Vec<(LeanSphincsPublicKey, ::lean_sphincs::Message, LeanSphincsSignature)>,
+    blobs: Option<&lean_da::BlobMatrix>,
+    output: OutputClaims,
+    log_inv_rate: usize,
+) -> Result<(AggregateClaims, AggregateProof), AggregateError> {
+    let (claims, proof, _) = aggregation::aggregate_after::<P>(
+        claims,
+        previous,
+        raw_lean_xmss,
+        raw_lean_sphincs,
+        blobs,
+        output,
+        log_inv_rate,
+    )?;
+    Ok((claims, proof))
+}
+
 /// The leanXMSS signature scheme.
 pub mod lean_xmss {
     pub use lean_xmss::{

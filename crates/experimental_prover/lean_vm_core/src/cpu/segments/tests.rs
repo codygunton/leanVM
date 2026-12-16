@@ -3,8 +3,8 @@
 
 use std::collections::HashMap;
 
-use super::super::execute::{Execution, Lanes, execute_as};
-use super::super::{DerefMode, ExecError, Op, Program, to_scalar};
+use super::super::execute::{Execution, Input, Lanes, execute_as};
+use super::super::{DerefMode, ExecError, Fault, Op, Program, to_scalar};
 use super::{FIRST, LOOPS, LOW, may_be_loop};
 use isa::{KeccakFlags, RHint};
 use primitives::field::{F64, F192, g_pow};
@@ -24,7 +24,8 @@ const EXTRA: u32 = 40;
 /// Cells an iteration allocates, in two buffers.
 const HEAP: usize = 16;
 
-type Run = (Program, Vec<(String, Vec<Vec<F192>>)>);
+type Streams = Vec<(String, Vec<Vec<F192>>)>;
+type Run = (Program, Streams);
 
 fn address(i: usize) -> F192 {
     F192::from(g_pow(i))
@@ -194,7 +195,7 @@ fn execute((program, witness): &Run, segments: bool) -> (Result<Execution, ExecE
     let run = execute_as(
         program,
         witness,
-        [F192::ZERO; 2],
+        Input::Now([F192::ZERO; 2]),
         &mut |l: &Lanes| steps.push(*l),
         segments,
     );
@@ -256,6 +257,57 @@ fn plain_loop_runs_as_segments() {
                 "frame0 {frame0}, heap {heap}"
             );
         }
+    }
+}
+
+/// The loop's streams and the public input given late, when the loop first pops one: the run is the one with all of it
+/// from the start, its loop still runs as segments, and the late advice is asked for once. A run that wrote the public
+/// input's cells first is refused without asking, and so are advice that does not come, a stream given twice, and a
+/// run that never asks.
+#[test]
+fn late_streams_run_as_the_whole_witness() {
+    let iterations: Vec<_> = (0..ITERATIONS).map(benign).collect();
+    let public_input = [word(5), word(9)];
+    let run = |(program, early): &Run, late: Option<&Streams>, calls: &mut usize| {
+        let mut advice = || {
+            *calls += 1;
+            late.map(|late| (late.to_vec(), public_input))
+        };
+        execute_as(program, early, Input::Late(&mut advice), &mut |_: &Lanes| {}, true)
+    };
+    let witness_fault = |result: Result<Execution, ExecError>| match result.err().map(|e| e.fault) {
+        Some(Fault::Witness(problem)) => problem,
+        other => panic!("expected a witness fault, got {other:?}"),
+    };
+    for heap in [false, true] {
+        let (code, mut streams) = plain(FRAME0, &iterations, heap);
+        let whole = execute_as(&code, &streams, Input::Now(public_input), &mut |_: &Lanes| {}, true).unwrap();
+        let late = streams.drain(..3).collect::<Vec<_>>();
+        let split = (code, streams);
+        let mut calls = 0;
+        LOOPS.set((0, 0));
+        let e = run(&split, Some(&late), &mut calls).unwrap();
+        assert_eq!((calls, LOOPS.get()), (1, (merges(), merges())), "heap {heap}");
+        let cells = (0..whole.mem_used).all(|i| whole.mem.cell(i) == e.mem.cell(i));
+        let same = (
+            whole.cycles,
+            whole.mem_used,
+            whole.mem.len(),
+            &whole.unconstrained_reads,
+            &whole.trace,
+        ) == (e.cycles, e.mem_used, e.mem.len(), &e.unconstrained_reads, &e.trace);
+        assert!(cells && same, "heap {heap}: the run differs");
+
+        assert!(witness_fault(run(&split, None, &mut calls)).contains("no late advice"));
+        let twice = [late.clone(), split.1[..1].to_vec()].concat();
+        assert!(witness_fault(run(&split, Some(&twice), &mut calls)).contains("given twice"));
+        let mut never = 0;
+        let whole_witness = plain(FRAME0, &iterations, heap);
+        assert!(witness_fault(run(&whole_witness, Some(&late), &mut never)).contains("never needed"));
+        let (touching, mut streams) = program(FRAME0, &iterations, heap, false, [set(0, word(1)), set(312, word(7))]);
+        streams.drain(..3);
+        assert!(witness_fault(run(&(touching, streams), Some(&late), &mut never)).contains("written before"));
+        assert_eq!(never, 0);
     }
 }
 

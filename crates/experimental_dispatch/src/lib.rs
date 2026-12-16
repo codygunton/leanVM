@@ -1,7 +1,7 @@
 //! The experimental prover, compiled once more per CPU tier (`crates/experimental_tiers`), run in the fastest tier
 //! this CPU supports.
 
-use isa::{Program, Prover, Stats};
+use isa::{Late, Program, Prover, Stats};
 use std::io::Write;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock, PoisonError};
@@ -51,6 +51,19 @@ macro_rules! tiers {
                 match self {
                     $(#[$cfg] Tier::$tier => $tier::ExperimentalProver::prove(program, witness, public_input, log_inv_rate),)*
                     Tier::base => base::ExperimentalProver::prove(program, witness, public_input, log_inv_rate),
+                }
+            }
+
+            fn prove_late(
+                self,
+                program: &Program,
+                witness: Vec<(String, Vec<Vec<E>>)>,
+                late: impl FnOnce() -> Option<Late>,
+                log_inv_rate: usize,
+            ) -> Result<(Vec<u8>, Stats), String> {
+                match self {
+                    $(#[$cfg] Tier::$tier => $tier::ExperimentalProver::prove_late(program, witness, late, log_inv_rate),)*
+                    Tier::base => base::ExperimentalProver::prove_late(program, witness, late, log_inv_rate),
                 }
             }
 
@@ -188,6 +201,15 @@ impl Prover for ExperimentalProver {
         log_inv_rate: usize,
     ) -> Result<(Vec<u8>, Stats), String> {
         tier().prove(program, witness, public_input, log_inv_rate)
+    }
+
+    fn prove_late(
+        program: &Program,
+        witness: Vec<(String, Vec<Vec<E>>)>,
+        late: impl FnOnce() -> Option<Late>,
+        log_inv_rate: usize,
+    ) -> Result<(Vec<u8>, Stats), String> {
+        tier().prove_late(program, witness, late, log_inv_rate)
     }
 
     fn map_collect<T: Send>(n: usize, f: impl Fn(usize) -> T + Sync) -> Vec<T> {

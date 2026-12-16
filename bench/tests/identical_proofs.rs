@@ -2,10 +2,11 @@
 //! statement, byte for byte: three leaves (leanXMSS signatures and blobs, leanSPHINCS signatures, both schemes and
 //! blobs, with 22 signatures of each, the fewest iterations a loop needs to run as parallel segments, which
 //! `loops_of_22_iterations_may_run_as_segments` pins), a recursion node over them, at the four rates, and a
-//! second-level node over that node, a leaf and a raw signature; the same refusal of a node child with a flipped proof
-//! byte, which the replay walks and the guest refuses; every compiler test program, or the same refusal; a
-//! hand-assembled `DEREF` past the cells its run used; and the same proof or the same fault of hand-assembled `KECCAK`
-//! rows, every valid flag word's among them.
+//! second-level node over that node, a leaf and a raw signature, and a parent of the node alone with a raw signature,
+//! whose run (`aggregate_after`) starts while the second-level node proves; the same refusal of a node child with a
+//! flipped proof byte, which the replay walks and the guest refuses; every compiler test program, or the same refusal;
+//! a hand-assembled `DEREF` past the cells its run used; and the same proof or the same fault of hand-assembled
+//! `KECCAK` rows, every valid flag word's among them.
 //! Both trees' thread pools live in this one process, and libtest may run the tests at once: both pools can then be
 //! busy together, and either can take dispatches from several tests, which its dispatch lock serializes.
 
@@ -21,9 +22,9 @@ use verifier::E;
 mod keccak_model;
 use keccak_model::{Flags, Rng, cell_lanes, message_limb, slot_cells, writes};
 
-/// The proofs `P` gives, the three leaves', the node's and the second-level node's, then why it refuses a
-/// forged child.
-fn proofs<P: Prover>() -> ([Vec<u8>; 5], Option<AggregateError>) {
+/// The proofs `P` gives, the three leaves', the node's, the second-level node's and the node's parent, then why it
+/// refuses a forged child.
+fn proofs<P: Prover>() -> ([Vec<u8>; 6], Option<AggregateError>) {
     P::init();
     let aggregate = |children: &[(AggregateClaims, AggregateProof)], xmss, sphincs, blobs, rate| {
         aggregation::aggregate::<P>(children, xmss, sphincs, blobs, OutputClaims::All, rate).map(|(c, p, _)| (c, p))
@@ -43,7 +44,19 @@ fn proofs<P: Prover>() -> ([Vec<u8>; 5], Option<AggregateError>) {
     let node = aggregate(&children, vec![], vec![], None, 4).unwrap();
     // The node's carried deferred claim is at a non-zero point, unlike a leaf's.
     let children = [node.clone(), right.clone()];
-    let top = aggregate(&children, xmss[25..].to_vec(), vec![], None, 1).unwrap();
+    let mut top = None;
+    let after = std::thread::scope(|scope| {
+        let proving = scope.spawn(|| aggregate(&children, xmss[25..].to_vec(), vec![], None, 1).unwrap());
+        let previous = || {
+            top = Some(proving.join().expect("the second-level node proves"));
+            Ok(node.clone())
+        };
+        let raw = sphincs[..1].to_vec();
+        let (claims, proof, _) =
+            aggregation::aggregate_after::<P>(&node.0, previous, vec![], raw, None, OutputClaims::All, 2).unwrap();
+        (claims, proof)
+    });
+    let top = top.unwrap();
     // The node with a byte in the middle of its proof flipped: the replay walks it, the guest's run refuses it.
     let mut bytes = node.1.to_bytes();
     let at = bytes.len() / 2;
@@ -51,7 +64,7 @@ fn proofs<P: Prover>() -> ([Vec<u8>; 5], Option<AggregateError>) {
     let forged = (node.0.clone(), AggregateProof::from_bytes(&bytes).unwrap());
     let refusal = aggregate(&[forged, right.clone()], vec![], vec![], None, 1).err();
     (
-        [left, right, mixed, node, top].map(|(_, proof)| proof.to_bytes()),
+        [left, right, mixed, node, top, after].map(|(_, proof)| proof.to_bytes()),
         refusal,
     )
 }
@@ -62,10 +75,15 @@ fn stable_and_experimental_proofs_are_identical() {
     assert_eq!(stable_refusal, Some(AggregateError::ProvingFailed));
     for tier in __tiers_here() {
         let (experimental, experimental_refusal) = __with_tier(tier, proofs::<ExperimentalProver>);
-        for (name, (e, s)) in ["left leaf", "right leaf", "mixed leaf", "node", "second-level node"]
-            .iter()
-            .zip(experimental.iter().zip(&stable))
-        {
+        let names = [
+            "left leaf",
+            "right leaf",
+            "mixed leaf",
+            "node",
+            "second-level node",
+            "node's parent",
+        ];
+        for (name, (e, s)) in names.iter().zip(experimental.iter().zip(&stable)) {
             assert!(
                 e == s,
                 "{tier:?}: the {name}'s proofs differ ({} and {} bytes)",

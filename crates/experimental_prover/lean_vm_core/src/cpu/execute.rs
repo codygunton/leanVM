@@ -2,6 +2,7 @@
 //! the final memory image and the per-opcode [`Trace`]. Its Lean transcription is
 //! `formal/Spec/Prover/Execute.lean`: a change here lands there too.
 
+use std::cell::OnceCell;
 use std::collections::HashMap;
 use std::mem::take;
 
@@ -313,6 +314,17 @@ impl<'a> Stream<'a> {
     }
 }
 
+/// What a run gets late ([`super::prove_late`]): witness streams, and the public input.
+pub(crate) type Late = (Vec<(String, Vec<Vec<F192>>)>, [F192; 2]);
+
+/// Where a run's public input, and the streams its witness lacks, come from.
+pub(crate) enum Input<'r> {
+    /// The public input, before the run, with the whole witness.
+    Now([F192; 2]),
+    /// Both, from the late advice, when the run first pops a stream the witness lacks.
+    Late(&'r mut dyn FnMut() -> Option<Late>),
+}
+
 /// The program, and its hints as per-pc tables. `program.hints` is keyed by pc, so probing it each
 /// step costs a hash of the counter for what is almost always a miss; the program has one
 /// bytecode slot per pc, so flatten the map into a dense table: 0 = no hints, otherwise the
@@ -324,6 +336,8 @@ pub(super) struct Plan<'a> {
     at: Vec<u32>,
     lists: Vec<(&'a [RHint], usize, u32)>,
     streams: Vec<u32>,
+    /// The hints popping each stream.
+    pops: Vec<usize>,
     /// Whether a hint prints.
     printing: bool,
 }
@@ -369,7 +383,6 @@ impl<'a> Plan<'a> {
         });
         let mut streams: Vec<Stream> = Vec::new();
         let mut stream_of: FastMap<&str, u32> = FastMap::default();
-        // The hints popping each stream.
         let mut pops: Vec<usize> = Vec::new();
         let mut hint_streams: Vec<u32> = Vec::with_capacity(hints);
         let mut printing = false;
@@ -399,25 +412,32 @@ impl<'a> Plan<'a> {
                     .map(|s| if s == NO_MARK { s } else { global[s as usize] }),
             );
         }
-        // A stream one hint pops, with enough entries, may be a loop's, one entry an iteration.
-        for list in &mut lists {
-            let (hs, first, _) = *list;
-            list.2 = hint_streams[first..first + hs.len()]
-                .iter()
-                .copied()
-                .find(|&s| {
-                    s != NO_MARK && pops[s as usize] == 1 && super::segments::may_be_loop(streams[s as usize].len())
-                })
-                .unwrap_or(NO_MARK);
-        }
-        let plan = Self {
+        let mut plan = Self {
             program,
             at,
             lists,
             streams: hint_streams,
+            pops,
             printing,
         };
+        plan.mark_loops(&streams);
         (plan, streams)
+    }
+
+    /// Marks at each list the stream a loop may pop there: one hint pops it, with enough entries, one an iteration.
+    fn mark_loops(&mut self, streams: &[Stream<'_>]) {
+        for list in &mut self.lists {
+            let (hs, first, _) = *list;
+            list.2 = self.streams[first..first + hs.len()]
+                .iter()
+                .copied()
+                .find(|&s| {
+                    s != NO_MARK
+                        && self.pops[s as usize] == 1
+                        && super::segments::may_be_loop(streams[s as usize].len())
+                })
+                .unwrap_or(NO_MARK);
+        }
     }
 
     /// The stream marked at `pc`, which has hints.
@@ -440,6 +460,8 @@ pub(super) enum Stop {
         stream: u32,
         pops: usize,
     },
+    /// At a pc with a hint popping a stream the witness lacks.
+    Late,
 }
 
 /// The interpreter's registers, hint cursors and output, which a walk advances.
@@ -769,7 +791,7 @@ pub fn execute(
     witness: &[(String, Vec<Vec<F192>>)],
     public_input: [F192; 2],
 ) -> Result<Execution, ExecError> {
-    execute_with(program, witness, public_input, &mut |_: &Lanes| {})
+    execute_with(program, witness, Input::Now(public_input), &mut |_: &Lanes| {})
 }
 
 /// [`execute`], handing `keccak_step` the lanes each `KECCAK` row reads, in row order. A loop that pops a witness stream once per iteration may run as parallel
@@ -777,30 +799,40 @@ pub fn execute(
 pub(crate) fn execute_with(
     program: &Program,
     witness: &[(String, Vec<Vec<F192>>)],
-    public_input: [F192; 2],
+    input: Input<'_>,
     keccak_step: &mut dyn Steps,
 ) -> Result<Execution, ExecError> {
-    execute_as(program, witness, public_input, keccak_step, true)
+    execute_as(program, witness, input, keccak_step, true)
 }
 
 /// [`execute_with`], with segments or without: what a test compares.
 pub(super) fn execute_as(
     program: &Program,
     witness: &[(String, Vec<Vec<F192>>)],
-    public_input: [F192; 2],
+    input: Input<'_>,
     keccak_step: &mut dyn Steps,
     segments: bool,
 ) -> Result<Execution, ExecError> {
-    let handed = match execute_once(program, witness, public_input, keccak_step, segments)? {
+    let now = match &input {
+        Input::Now(public_input) => Some(*public_input),
+        Input::Late(_) => None,
+    };
+    let resolved = OnceCell::new();
+    let handed = match execute_once(program, witness, input, &resolved, keccak_step, segments)? {
         Ok(e) => return Ok(e),
         Err(handed) => handed,
     };
-    // A segment's check failed: run again serially, handing on only the steps the first run did not.
+    // A segment's check failed: run again serially, handing on only the steps the first run did not, with the late
+    // advice the first run took.
+    let mut late = resolved.into_inner();
+    let mut again = || late.take();
+    let input = now.map_or(Input::Late(&mut again), Input::Now);
     let mut seen = 0;
     let rerun = execute_once(
         program,
         witness,
-        public_input,
+        input,
+        &OnceCell::new(),
         &mut |lanes: &Lanes| {
             seen += 1;
             if seen > handed {
@@ -812,11 +844,12 @@ pub(super) fn execute_as(
     Ok(rerun.expect("a serial run has no segment to fail"))
 }
 
-/// One run, or the `KECCAK` steps it handed on before a segment's check failed.
-fn execute_once(
-    program: &Program,
-    witness: &[(String, Vec<Vec<F192>>)],
-    public_input: [F192; 2],
+/// One run, or the `KECCAK` steps it handed on before a segment's check failed. Late advice is kept in `resolved`.
+fn execute_once<'a>(
+    program: &'a Program,
+    witness: &'a [(String, Vec<Vec<F192>>)],
+    input: Input<'_>,
+    resolved: &'a OnceCell<Late>,
     keccak_step: &mut dyn Steps,
     segments: bool,
 ) -> Result<Result<Execution, usize>, ExecError> {
@@ -832,7 +865,7 @@ fn execute_once(
     // and g^j, covering the pcs and return targets and the main frame, then grown by each
     // reservation and each lookup past it, with its reverse index g^j ↦ j.
     let n0 = program.main_frame.max(2) as usize;
-    let (plan, streams) = Plan::new(program, witness);
+    let (mut plan, streams) = Plan::new(program, witness);
     let mut m = Mem {
         pages: Vec::new(),
         used: 0,
@@ -845,9 +878,6 @@ fn execute_once(
         g: GPow::new((program.prog.len() + 2).max(program.main_frame as usize)),
     };
     m.ensure(n0 - 1);
-    // Seed the public input into m[0], m[1] (addresses g^0, g^1, §sec:e2e-pi).
-    m.put(0, public_input[0])?;
-    m.put(1, public_input[1])?;
 
     let mut run = Run::new(0, 0, program.main_frame, streams, program.prog.len());
     // `DBG_PROF=1`: per-pc step counts, printed as a per-function cycle
@@ -855,6 +885,14 @@ fn execute_once(
     run.prof = std::env::var("DBG_PROF")
         .is_ok()
         .then(|| vec![0u64; program.prog.len()]);
+    // Seed the public input into m[0], m[1] (addresses g^0, g^1, §sec:e2e-pi), now or with the late advice.
+    match input {
+        Input::Now(public_input) => {
+            m.put(0, public_input[0])?;
+            m.put(1, public_input[1])?;
+        }
+        Input::Late(late) => resolve(&mut plan, &mut m, &mut run, keccak_step, witness, late, resolved)?,
+    }
     // A profile and a print see every step in serial order.
     if segments && run.prof.is_none() && !plan.printing {
         if !super::segments::run(&plan, &mut m, &mut run, keccak_step)? {
@@ -931,6 +969,47 @@ fn execute_once(
     }))
 }
 
+/// Run serially up to the first hint popping a stream the witness lacks, then take the late advice: its streams, then
+/// the public input. m[0] and m[1] may be linked by then (a range-check touch), which only defers their write; a run
+/// that wrote them would differ from one that had the public input from the start, so it fails before asking. A read
+/// of either is an unwritten read, which the prover refuses.
+fn resolve<'a>(
+    plan: &mut Plan<'a>,
+    m: &mut Mem<'_>,
+    run: &mut Run<'a>,
+    keccak_step: &mut dyn Steps,
+    witness: &[(String, Vec<Vec<F192>>)],
+    late: &mut dyn FnMut() -> Option<Late>,
+    resolved: &'a OnceCell<Late>,
+) -> Result<(), ExecError> {
+    let needed = walk(plan, m, run, keccak_step, Stop::Late)?;
+    let fail = |problem: String| ExecError::new(plan.program, run.pc, Fault::Witness(problem));
+    if !needed {
+        return Err(fail("the late advice was never needed".into()));
+    }
+    if m.written(0) || m.written(1) {
+        return Err(fail("the public input was written before the late advice".into()));
+    }
+    let Some(advice) = late() else {
+        return Err(fail("no late advice".into()));
+    };
+    let (streams, public_input) = resolved.get_or_init(|| advice);
+    for (i, (name, _)) in streams.iter().enumerate() {
+        if witness.iter().chain(&streams[..i]).any(|(other, _)| other == name) {
+            return Err(fail(format!("witness stream `{name}` given twice")));
+        }
+    }
+    for stream in run.streams.iter_mut().filter(|stream| stream.entries.is_none()) {
+        stream.entries = streams
+            .iter()
+            .find(|(name, _)| name == stream.name)
+            .map(|(_, entries)| entries.as_slice());
+    }
+    plan.mark_loops(&run.streams);
+    m.put(0, public_input[0])?;
+    m.put(1, public_input[1])
+}
+
 /// The interpreter loop: run from `r`'s registers until the program halts (`Ok(false)`) or
 /// reaches `stop` (`Ok(true)`). A segment's machine that gives up ends it with an error.
 pub(super) fn walk<M: Machine>(
@@ -971,6 +1050,11 @@ pub(super) fn walk<M: Machine>(
                 Stop::Never => false,
                 Stop::First => plan.mark(pc).is_some_and(|s| streams[s as usize].next == 0),
                 Stop::At { pc: at, stream, pops } => pc == at && streams[stream as usize].next == pops,
+                Stop::Late => {
+                    let (hs, first, _) = plan.lists[plan.at[pc as usize] as usize - 1];
+                    (plan.streams[first..first + hs.len()].iter())
+                        .any(|&s| s != NO_MARK && streams[s as usize].entries.is_none())
+                }
             };
             if reached {
                 break true;

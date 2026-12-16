@@ -11,6 +11,18 @@ pub struct ExperimentalProver;
 /// Rows [`ExperimentalProver::combine_rows`] adds into its accumulators between two reads of them.
 const GROUP: usize = 8;
 
+/// Witness streams of scalars as words.
+fn words(witness: &[(String, Vec<Vec<E>>)]) -> Vec<(String, Vec<Vec<F192>>)> {
+    let entries = |entries: &Vec<Vec<E>>| {
+        (entries.iter())
+            .map(|entry| entry.iter().copied().map(from_scalar).collect())
+            .collect()
+    };
+    (witness.iter())
+        .map(|(name, streams)| (name.clone(), entries(streams)))
+        .collect()
+}
+
 impl isa::Prover for ExperimentalProver {
     const NAME: &'static str = "experimental";
 
@@ -32,16 +44,23 @@ impl isa::Prover for ExperimentalProver {
         public_input: [E; 2],
         log_inv_rate: usize,
     ) -> Result<(Vec<u8>, isa::Stats), String> {
-        let witness: Vec<(String, Vec<Vec<F192>>)> = witness
-            .iter()
-            .map(|(name, entries)| {
-                let entries = entries
-                    .iter()
-                    .map(|entry| entry.iter().copied().map(from_scalar).collect());
-                (name.clone(), entries.collect())
-            })
-            .collect();
-        cpu::prove(program, &witness, public_input.map(from_scalar), log_inv_rate).map_err(|e| e.to_string())
+        cpu::prove(program, &words(witness), public_input.map(from_scalar), log_inv_rate).map_err(|e| e.to_string())
+    }
+
+    fn prove_late(
+        program: &isa::Program,
+        witness: Vec<(String, Vec<Vec<E>>)>,
+        late: impl FnOnce() -> Option<isa::Late>,
+        log_inv_rate: usize,
+    ) -> Result<(Vec<u8>, isa::Stats), String> {
+        let early = words(&witness);
+        drop(witness);
+        let mut late = Some(late);
+        let mut late = || {
+            let (streams, public_input) = late.take()?()?;
+            Some((words(&streams), public_input.map(from_scalar)))
+        };
+        cpu::prove_late(program, &early, &mut late, log_inv_rate).map_err(|e| e.to_string())
     }
 
     fn map_collect<T: Send>(n: usize, f: impl Fn(usize) -> T + Sync) -> Vec<T> {

@@ -1805,7 +1805,7 @@ fn aggregate_two_to_one() {
     let signers = get_signers::<StableProver>(SMALL_LEAF_SIZE + big);
     let left = prove(&[], &signers[..SMALL_LEAF_SIZE], &[]);
     let right = prove(&[], &signers[SMALL_LEAF_SIZE - 3..], &[]);
-    let cover = super::coverage::plan_coverage(&[], &[], &[left.clone(), right.clone()], None).unwrap();
+    let cover = super::coverage::plan_coverage(&[], &[], &[&left.0, &right.0], None).unwrap();
     assert!(
         !cover.lean_xmss.children[1].is_sorted_by(|a, b| a < b),
         "the right list takes the repeated-slot walk"
@@ -1860,6 +1860,30 @@ fn aggregate_two_to_one() {
     assert_refused_at(&refused, "open_stacked", "level_roots[GEN ** (2 * lvl)] = root_0");
     let node = prove(&[left, right], &[], &[]);
     assert_eq!(node.0.lean_xmss.len(), SMALL_LEAF_SIZE + big);
+}
+
+/// [`aggregate_after`](super::aggregate_after) proves the node [`aggregate`] proves over its one child, refuses a child
+/// whose claims are not the announced ones, and returns an error from `previous` as it is.
+#[test]
+fn aggregate_after_proves_aggregates_node() {
+    let signers = get_signers::<StableProver>(SMALL_LEAF_SIZE + 1);
+    let child = prove(&[], &signers[..SMALL_LEAF_SIZE], &[]);
+    let raw = signers[SMALL_LEAF_SIZE..].to_vec();
+    let after = |claims: &AggregateClaims, previous: Result<Node, AggregateError>| {
+        let rate = lean_vm_core::pcs::TEST_LOG_INV_RATE;
+        super::aggregate_after::<StableProver>(claims, || previous, raw.clone(), vec![], None, OutputClaims::All, rate)
+            .map(|(claims, proof, _)| (claims, proof.to_bytes()))
+    };
+    let want = prove(std::slice::from_ref(&child), &raw, &[]);
+    assert_eq!(after(&child.0, Ok(child.clone())), Ok((want.0, want.1.to_bytes())));
+    let mut fewer = child.0.clone();
+    fewer.lean_xmss.pop();
+    let refused = AggregateError::InvalidInput("the child's claims are not the announced ones");
+    assert_eq!(after(&fewer, Ok(child.clone())), Err(refused));
+    assert_eq!(
+        after(&child.0, Err(AggregateError::InvalidChild)),
+        Err(AggregateError::InvalidChild)
+    );
 }
 
 /// A LeanDA payload of the most blobs a node takes, proven without signatures and published in the statement. The

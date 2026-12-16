@@ -27,6 +27,7 @@ mod layout;
 mod segments;
 mod trace;
 pub(crate) use execute::Cell;
+pub(crate) use execute::Late;
 pub use execute::{ExecError, Execution, Fault, Memory, execute};
 use isa::Program;
 pub use isa::{DerefMode, Op, Stats};
@@ -181,20 +182,41 @@ fn keccak_output_claim(ps: &mut ProverState, table_claims: &[constraints::Claims
 /// run [`Stats`], or why no proof was made ([`ProveError`]). `log_inv_rate`
 /// selects the PCS rate and is announced in the Fiat-Shamir transcript before
 /// the commitment.
-#[tracing::instrument(name = "Prove", skip_all, fields(log_inv_rate))]
 pub fn prove(
     program: &Program,
     witness: &[(String, Vec<Vec<F192>>)],
     public_input: [F192; 2],
     log_inv_rate: usize,
 ) -> Result<(Vec<u8>, Stats), ProveError> {
+    prove_from(program, witness, execute::Input::Now(public_input), log_inv_rate)
+}
+
+/// [`prove`] with the public input and the streams `witness` lacks from `late`, which the run calls once, when it
+/// first pops one of them ([`isa::Prover::prove_late`]): the proof [`prove`] makes with all of it from the start.
+pub(crate) fn prove_late(
+    program: &Program,
+    witness: &[(String, Vec<Vec<F192>>)],
+    late: &mut dyn FnMut() -> Option<Late>,
+    log_inv_rate: usize,
+) -> Result<(Vec<u8>, Stats), ProveError> {
+    prove_from(program, witness, execute::Input::Late(late), log_inv_rate)
+}
+
+#[tracing::instrument(name = "Prove", skip_all, fields(log_inv_rate))]
+fn prove_from(
+    program: &Program,
+    witness: &[(String, Vec<Vec<F192>>)],
+    input: execute::Input<'_>,
+    log_inv_rate: usize,
+) -> Result<(Vec<u8>, Stats), ProveError> {
     if !(pcs::MIN_LOG_INV_RATE..=pcs::MAX_LOG_INV_RATE).contains(&log_inv_rate) {
         return Err(ProveError::InvalidRate { log_inv_rate });
     }
     let (exec, keccak_blocks) = crate::stage!("Execute program", || {
-        crate::keccak::while_executing(|step| execute::execute_with(program, witness, public_input, step))
+        crate::keccak::while_executing(|step| execute::execute_with(program, witness, input, step))
     });
     let exec = exec.map_err(ProveError::Execution)?;
+    let public_input = [exec.mem.word(0), exec.mem.word(1)];
     // A live value that came from outside the constraint system would make the proof
     // about a weaker statement than the program text, so it is refused here, on the one
     // path every proof takes, rather than left to whichever test happens to look.

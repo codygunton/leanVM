@@ -1,7 +1,6 @@
 //! The coverage table: which slot each raw signature and child claim writes.
 
 use super::error::AggregateError;
-use super::proof::AggregateProof;
 use super::{AggregateClaims, LeanSphincsClaim, LeanXmssClaim};
 use std::collections::BTreeSet;
 
@@ -110,18 +109,18 @@ fn take_slot<K: Ord + Clone>(claims: &[K], claimed: &mut [bool], duplicates: &mu
 pub(super) fn plan_coverage(
     raw_lean_xmss: &[LeanXmssClaim],
     raw_lean_sphincs: &[LeanSphincsClaim],
-    children: &[(AggregateClaims, AggregateProof)],
+    children: &[&AggregateClaims],
     declare: Option<&AggregateClaims>,
 ) -> Result<Coverage, AggregateError> {
     Ok(Coverage {
         lean_xmss: Region::plan(
             raw_lean_xmss,
-            children.iter().map(|(claims, _)| claims.lean_xmss.as_slice()),
+            children.iter().map(|claims| claims.lean_xmss.as_slice()),
             declare.map(|claims| claims.lean_xmss.as_slice()),
         )?,
         lean_sphincs: Region::plan(
             raw_lean_sphincs,
-            children.iter().map(|(claims, _)| claims.lean_sphincs.as_slice()),
+            children.iter().map(|claims| claims.lean_sphincs.as_slice()),
             declare.map(|claims| claims.lean_sphincs.as_slice()),
         )?,
     })

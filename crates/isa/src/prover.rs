@@ -28,6 +28,23 @@ pub trait Prover: 'static {
         log_inv_rate: usize,
     ) -> Result<(Vec<u8>, Stats), String>;
 
+    /// [`Self::prove`] with the public input and some of the streams given late: `late` returns them, and is called
+    /// once, when the run first pops a stream `witness` lacks, so the caller can compute them meanwhile. The proof is
+    /// the one [`Self::prove`] makes with all of it from the start. A run that wrote the public input's cells before
+    /// then fails without calling `late`; a hint that read them read zero, which the run cannot detect. Proving fails
+    /// if `late` returns `None` or a stream `witness` has, and, where `late` is called mid-run, if the run never
+    /// needs it. This default calls `late` before the run.
+    fn prove_late(
+        program: &Program,
+        mut witness: Vec<(String, Vec<Vec<E>>)>,
+        late: impl FnOnce() -> Option<Late>,
+        log_inv_rate: usize,
+    ) -> Result<(Vec<u8>, Stats), String> {
+        let (streams, public_input) = late().ok_or("no late advice")?;
+        witness.extend(streams);
+        Self::prove(program, &witness, public_input, log_inv_rate)
+    }
+
     /// `f(i)` for every `i < n`, on the thread pool. `f` must not dispatch to the pool itself.
     fn map_collect<T: Send>(n: usize, f: impl Fn(usize) -> T + Sync) -> Vec<T>;
 
@@ -42,6 +59,9 @@ pub trait Prover: 'static {
     /// A prover may require the row width to be a multiple of 8.
     fn dot_rows(rows: &[u64], weights: &[E]) -> Vec<E>;
 }
+
+/// What [`Prover::prove_late`] gets late: witness streams, and the public input.
+pub type Late = (Vec<(String, Vec<Vec<E>>)>, [E; 2]);
 
 /// Run statistics returned with a proof.
 #[derive(Clone, Debug, Default)]

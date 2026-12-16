@@ -16,7 +16,7 @@ pub use keccak::{
 };
 pub use pretty::{pretty_f64, pretty_integer};
 pub use program::{Program, g_pow};
-pub use prover::{Prover, Stats};
+pub use prover::{Late, Prover, Stats};
 use std::collections::HashMap;
 use verifier::{E, K};
 
