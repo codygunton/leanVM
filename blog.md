@@ -13,7 +13,7 @@ verification of the [leanSPHINCS](https://github.com/leanEthereum/leanVM/pull/94
 [leanXMSS](https://github.com/leanEthereum/leanVM/pull/990) verifiers exposed by leanVM’s for
 execution (x86-64 and AArch64 on Linux) in following languages: Python, JavaScript (Node.js), Java, .NET languages, Go, Zig, and Nim. This post precisely describes
 the assurances that are provided. The proofs are at the assembly level via the tool
-[Kraken](https://github.com/AeneasVerif/kraken/tree/e5edac08b92335b6a437a11a3d71f7982ae73602), a
+[Kraken](https://github.com/kevaundray/kraken/tree/6930e39c710ac5e5307612e985f97520858023ab), a
 joint project of the Lean FRO, Google, and Inria. 
 
 We first give an overview of the achievements and limitations of our work. We then demonstrate how to apply Kraken in an example. Finally, we close by showing the key correctness theorem and provide additional links for the interested reader to follow.
@@ -39,7 +39,22 @@ The assembly proofs cover the x86-64 and AArch64 Linux builds. This is not a lim
 
 To extend this guarantee, we would need to prove the code that the compiler emits for each target. We would need to model any instructions that Kraken does not yet cover. The proof’s assumptions about the calling convention, stack, input buffers, and return address must fit the target. We would also need to check the linked instructions, data, and call targets, including how the loader resolves their addresses. Our checker reads ELF, not the Mach-O files that macOS uses or the PE files that Windows uses. On macOS and Windows, the bindings currently use the Rust verifier without this assembly-level guarantee.
 
-## Our trusted computing base (TCB)
+## Our assumptions
+
+The trusted computing base (TCB) in a formal verification effort consists of the set of programs whose correctness is not verified, but which must be correct for us to know that the program will always (ignoring cosmic rays and suchlike...) execute as intended. Beyond the TCB, there is a broader set of assumptions to consider that relate to the execution environment, some of which are out of our control entirely, and some of which have to do with how the program executes. We given an exhaustive list:
+
+1. **Specifications and theorem statements.** The Lean specifications must describe the intended algorithms, byte encodings, and wrapper error codes. The theorem statements and their definitions must express the guarantees we intend to make.
+2. **Proof checking.** The Lean kernel must check the proofs correctly. The proofs rely on three standard Lean axioms: `propext`, `Classical.choice`, and `Quot.sound`. The Lean compiler and runtime must also execute our compiled checkers correctly.
+3. **Instruction semantics.** Kraken must model the effects of the instructions these calls execute on the target CPU. The CPU must support those instructions and run them in the expected mode.
+4. **Assembly ingestion.** The ingestion code and Kraken parser must translate the pinned assembly faithfully. The round-trip check relies on Kraken’s printer, the assembler, and the comparison script. We prove the compiler’s output, so the theorem does not assume that `rustc` preserves the Rust source’s behavior.
+5. **Linked code and data.** The assembler, `llvm-objcopy`, and linker must produce the proved verifier, callees, and selected wrappers, with the expected call targets and constant tables. We check the final binary. We rely on the ELF parser, instruction decoder, and comparison logic to catch differences. The layout theorem applies to a model built from the checked layout and the proved instructions. It does not connect raw ELF bytes to CPU execution.
+6. **Artifact selection.** The build and packaging steps must ship the library that passed the checks, and the binding must load that library. A downstream link can change the instructions, so a new binary needs its own check. The Java and .NET AArch64 release allows a specific linker rewrite that the proofs do not cover.
+7. **Loading and permissions.** Linux and its loader must apply the expected load offset, map the code and constant tables, and enforce the declared permissions. Relocations must not alter the proved instructions or tables. On x86-64, the indirect call slots must contain the right function addresses and remain read-only after loading. The call slots and constant tables must lie outside the stack region.
+8. **Binding and native callers.** The language binding and the native code outside the proved wrappers must call the intended wrapper, pass the intended inputs, and interpret its result correctly. Tests exercise these paths. Finding a call in the binary does not prove that the binding takes it.
+9. **Input buffers.** On the path that runs the verifier, the caller must supply readable buffers of the required lengths. The buffers must not wrap around the address space or overlap the verifier’s stack region. Their contents must remain stable during the call. The checked wrappers reject null pointers and wrong lengths, but do not check that a non-null pointer can be read.
+10. **Stack and return.** The caller must follow the platform’s calling convention and provide enough readable and writable stack space, with the required alignment. On x86-64 the stack must hold a valid return address that the CPU can use. On AArch64 `X30` must point to a valid return location outside the code the call runs. AArch64 callers must not rely on `X18` surviving the call.
+11. **Isolation during the call.** Other threads, signal handlers, and the OS must not interfere with the live stack, inputs, code, tables, or call targets. On x86-64, a signal handler must preserve the System V red zone below the stack pointer. On AArch64, the proof does not establish that live stack data stays above the current stack pointer. Linux can place a signal frame below that pointer.
+12. **Hardware and OS behavior outside the model.** The code and data accesses must succeed on the CPU under the actual memory permissions. The execution environment must allow the call to finish without an unmodeled fault or interruption that changes its behavior. For example, the AArch64 code has no landing pads for a platform that enforces Branch Target Identification on indirect calls.
 
 The trusted computing base (TCB) is what must be correct for us to rely on a binding’s result. For
 the assembly proof, this includes the Lean kernel, the specification, Kraken’s instruction
@@ -51,7 +66,7 @@ After linking, the executable ELF checker compares decoded instructions, address
 data with what the proof expects. It also checks that a call to the selected wrapper exists. It does
 not prove that a binding reaches that call, or that the Linux loader maps the file as modeled.
 Binding tests exercise actual wrapper calls. The
-[TCB reference](https://github.com/leanEthereum/leanVM/blob/f41369fe80181107bb76306d76f0ed43abc364c1/formal/lean_sig_asm/TCB.md)
+[TCB reference for `bindings-v0.24.0`](https://github.com/leanEthereum/leanVM/blob/8b49ee6b722003675d0eaeeb6ff005c05075c0e9/formal/lean_sig_asm/TCB.md)
 lists the checks and shows where each runs.
 
 We do not need to prove the entire linked binary. We need a byte-level machine model and a proof
@@ -83,7 +98,7 @@ def squareSpec (x : BitVec 64) : BitVec 64 := x * x + 1
 ```
 
 By
-[design](https://github.com/AeneasVerif/kraken/blob/e5edac08b92335b6a437a11a3d71f7982ae73602/README.md#design),
+[design](https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/README.md#design),
 Kraken works on assembly directives, not ELF bytes so that a proof can apply to more than one link
 layout. We compile the function for x86-64 Linux to an object file and emit assembly:
 
@@ -223,11 +238,11 @@ Assuming the trusted code base, a reader could be convinced of the correctness o
 
 We focus on the leanSPHINCS verifier in x86-64 here. The ARM verifer has similar correctness and confinement statements, as do the leanXMSS verifiers in both architecures.
 
-Here is the core leanSPHINCS x86-64 theorem [`verify_correct`](https://github.com/leanEthereum/leanVM/blob/f41369fe80181107bb76306d76f0ed43abc364c1/formal/lean_sig_asm/NativeRustcX64/Sphincs.lean) statement.
+Here is the core leanSPHINCS x86-64 theorem [`verify_correct`](https://github.com/leanEthereum/leanVM/blob/8b49ee6b722003675d0eaeeb6ff005c05075c0e9/formal/lean_sig_asm/NativeRustcX64/Sphincs.lean#L146) statement.
 
 ```lean
 theorem verify_correct
-    -- 1. Loaded program: a Kraken `Host` containing `sphincs_verify` and its five callees.
+    -- 1. Loaded program: a Kraken `Host` containing `sphincs_verify` and its eight callees.
     [Host]
     {kVerify : Nat} (hVerify : Placed Sphincs.SphincsVerify.code kVerify)
     {kMemcpy : Nat} (hMemcpy : Placed Common.Memcpy.code kMemcpy)
@@ -235,7 +250,10 @@ theorem verify_correct
     {kKeccakF : Nat} (hKeccakF : Placed Common.KeccakF.code kKeccakF)
     {kUpdate : Nat} (hUpdate : Placed Common.Update.code kUpdate)
     {kFinalize : Nat} (hFinalize : Placed Common.Finalize.code kFinalize)
-    -- 2. Canonical byte inputs (32 B pk, 32 B msg, 7740 B sig).
+    {kHash : Nat} (hHash : Placed Common.Hash.code kHash)
+    {kWots : Nat} (hWots : Placed Sphincs.WotsLeaf.code kWots)
+    {kTree : Nat} (hTree : Placed Sphincs.TreeFold.code kTree)
+    -- 2. Canonical byte inputs (40 B pk, 40 B msg, 6772 B sig).
     (pkBytes : Vector UInt8 pkSize)
     (msgBytes : Vector UInt8 msgSize)
     (sigBytes : Vector UInt8 sigSize)
@@ -248,8 +266,6 @@ theorem verify_correct
     -- 4. Read-only program data (.rodata) and caller input buffers (rdi, rsi, rdx),
     --    each present in memory, non-wrapping, and disjoint from the entry stack span.
     (hRoundConsts : ReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes
-      initState (sphincsStackSize + retAddrSize))
-    (hLayerHeights : ReadOnlyBuf initState.dmem layerHeightsAddr layerHeightsBytes
       initState (sphincsStackSize + retAddrSize))
     (hPkBuf : ReadOnlyBuf initState.dmem (reg initState .rdi) pkBytes.toList
       initState (sphincsStackSize + retAddrSize))
@@ -269,11 +285,9 @@ theorem verify_correct
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf initState + 8#64 ∧
         -- B. Functional correctness (return value in RAX):
-        --    RAX is 1 iff the mathematical leanSPHINCS verifier accepts the decoded raw bytes.
-        reg finalState.data .rax = (if Native.SphincsVerifier.verifyFieldsWithKeccak
-          (Native.SphincsVerifier.decodePk pkBytes.toList)
-          (Native.SphincsVerifier.decodeMsg msgBytes.toList)
-          (Native.SphincsVerifier.decodeSig sigBytes.toList) then 1 else 0) ∧
+        --    RAX is 1 iff the mathematical leanSPHINCS verifier accepts the raw bytes.
+        reg finalState.data .rax = (if _root_.Sphincs.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩
+          then 1 else 0) ∧
         -- C. Memory framing (write confinement):
         --    Every byte outside the `sphincsStackSize` bytes strictly below entry RSP is unchanged
         --    (including the return address at RSP, input buffers, .rodata, and GOT slots).
@@ -291,7 +305,7 @@ theorem verify_correct
 
 Unlike the square example, `verify_correct` has `Placed` premises for the functions that the verifier calls. Its `hPkBuf`, `hMsgBuf`, and `hSigBuf` premises connect the input bytes to registers that hold their addresses. `hGotSlots` describes the global offset table (GOT) slots that hold the addresses of `memcpy` and `memset`. The result is a verdict in `%rax`, not a write to an output buffer.
 
-There are a couple of refinements of this statement. The first is `verify_confined`, which proves the same result with only the listed data regions mapped. This shows that the verifier can run without access to any other data memory. Beyond that, we have the [end statements](https://github.com/leanEthereum/leanVM/blob/f41369fe80181107bb76306d76f0ed43abc364c1/formal/lean_sig_asm/SphincsAsm/Statement/X64.lean), which remove the need to mention decoded fields. They compare the verdict directly with `Sphincs.verifyWithKeccak` on the original input bytes.
+There are a couple of refinements of this statement. The first is `verify_confined`, which proves the same result with only the listed data regions mapped. This shows that the verifier can run without access to any other data memory. Beyond that, we have the end statements for [leanSPHINCS](https://github.com/leanEthereum/leanVM/blob/8b49ee6b722003675d0eaeeb6ff005c05075c0e9/formal/lean_sig_asm/SphincsAsm/Statement/X64.lean) and [leanXMSS](https://github.com/leanEthereum/leanVM/blob/8b49ee6b722003675d0eaeeb6ff005c05075c0e9/formal/lean_sig_asm/XmssAsm/Statement/X64.lean). They state the verifier and wrapper guarantees in separate files that do not import the proofs.
 
 
 
