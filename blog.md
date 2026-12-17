@@ -11,24 +11,54 @@ start.
 The Ethereum Foundation’s Research Engineering team has recently established ongoing formal
 verification of the [leanSPHINCS](https://github.com/leanEthereum/leanVM/pull/946) and
 [leanXMSS](https://github.com/leanEthereum/leanVM/pull/990) verifiers exposed by leanVM’s for
-execution (x86-64 and AArch64 on Linux) in following languages: <TODO: list>. This post precisely describes
-the assurances that are provided. The proofs are at the assmebly level via the tool
+execution (x86-64 and AArch64 on Linux) in following languages: Python, JavaScript (Node.js), Java, .NET languages, Go, Zig, and Nim. This post precisely describes
+the assurances that are provided. The proofs are at the assembly level via the tool
 [Kraken](https://github.com/AeneasVerif/kraken/tree/e5edac08b92335b6a437a11a3d71f7982ae73602), a
 joint project of the Lean FRO, Google, and Inria. 
 
+We first give an overview of the achievements and limitations of our work. We then demonstrate how to apply Kraken in an example. Finally, we close by showing the key correctness theorem and provide additional links for the interested reader to follow.
+
 Our verification effort used Lean4 and tooling build around that language, and for the rest of our post we will assume that context.
 
-# Details
+# Achievements and limitations
+We will publish and maintain a more detailed website describing precisely the coverage of our verification effort, its gaps, and the steps we take to provide additional assurances around those gaps.
 
+## The ISA model
 Verification at the assembly level requires a correct description of the target host platform in Lean4. Given this, the task breaks down into proving the effects of sequences of instructions on machine state, and connecting those proven states to the specification of the program (in our case, Lean4 specifications of the two signature schemes).
 
-The idea situation for us would be if Intel and ARM maintained canonical specifications of their ISAs in Lean4. Unfortunately, this is not the case; <description of Intel's spec>, and <description of ARM's spec>, so we have to choose a Lean4 implementation and treat that as a specification. This is a key factor motivating our choice of the Kraken framework. <Provide evidence that they have good specs and reiterate the high quality and diverse group of owners>.
+The idea situation for us would be if Intel and ARM maintained canonical specifications of their ISAs in Lean4. Unfortunately, this is not the case; Intel documents x86-64 instruction encodings and behavior in its [Software Developer’s Manual](https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html) and publishes a [machine-readable preview](https://intel.github.io/SDM/instruction/ADD.html); Arm describes AArch64 in its [Architecture Reference Manual](https://developer.arm.com/documentation/ddi0487/latest/) and specifies instruction behavior in [Architecture Specification Language](https://developer.arm.com/Architectures/Architecture%20Specification%20Language), and there is no canonical Lean4 implementation. This is a key factor motivating our choice of the Kraken framework -- we have a high degree of confidence in Kraken's ISA models, and we expect them to be maintained and to become hardened in time.
 
-We demonstrate how to apply Kraken in an example. Then we link the example to the actual leanSPHINCS and leanXMSS examples, and finally we describe the trusted code base (TCB) of our effort.
+## Linker trust
+Rather than prove a statement for every binding, we make the pragmatic choice of proving a statement about the verification function and then reinforcing with additional testing that the function's assembly doesn't change upon linking. Note that a user of the bindings will do additional linking anyway, so similar validation would should be done downstream of the bindings anyway.
 
-## Kraken: <place github link to repo>
+To preserve the proved instructions, we disable linker relaxation where the linker supports `--no-relax`. Relaxation can change the instructions without changing the result. For example, on AArch64 the linker can replace an `adrp` and `add` pair with `nop` and `adr`. Our proof covers the original sequence, not the replacement.
 
-### A simple example
+## Linux-only
+
+The assembly proofs cover the x86-64 and AArch64 Linux builds. This is not a limit of Kraken’s instruction models: Apple Silicon also uses AArch64. But a shared instruction set is not enough. For example, macOS reserves register `x18`, which our Linux AArch64 verifier writes to.
+
+To extend this guarantee, we would need to prove the code that the compiler emits for each target. We would need to model any instructions that Kraken does not yet cover. The proof’s assumptions about the calling convention, stack, input buffers, and return address must fit the target. We would also need to check the linked instructions, data, and call targets, including how the loader resolves their addresses. Our checker reads ELF, not the Mach-O files that macOS uses or the PE files that Windows uses. On macOS and Windows, the bindings currently use the Rust verifier without this assembly-level guarantee.
+
+## Our trusted computing base (TCB)
+
+The trusted computing base (TCB) is what must be correct for us to rely on a binding’s result. For
+the assembly proof, this includes the Lean kernel, the specification, Kraken’s instruction
+semantics, and the parser that turns assembly text into the instructions in the theorem. We check
+the parser by printing the parsed programs back to assembly and comparing the assembled objects.
+That comparison is a check, not a theorem.
+
+After linking, the executable ELF checker compares decoded instructions, addresses, and constant
+data with what the proof expects. It also checks that a call to the selected wrapper exists. It does
+not prove that a binding reaches that call, or that the Linux loader maps the file as modeled.
+Binding tests exercise actual wrapper calls. The
+[TCB reference](https://github.com/leanEthereum/leanVM/blob/f41369fe80181107bb76306d76f0ed43abc364c1/formal/lean_sig_asm/TCB.md)
+lists the checks and shows where each runs.
+
+We do not need to prove the entire linked binary. We need a byte-level machine model and a proof
+that the linked bytes execute as Kraken predicts. That proof would cover the functions we already
+verify. ELF loading and the caller would remain separate obligations.
+
+# A simple example of Kraken
 
 We will prove correctness of the following function:
 
@@ -150,6 +180,7 @@ theorem verify_confined [Host] {k : Nat} (hCode : Placed code k)
       ⟨confinedState, label entryLabel⟩
 ```
 
+## Indications of the proof
 
 Assuming the trusted code base, a reader could be convinced of the correctness of our rust program relative to the spec by simply understanding the two `verify_*` theorems. As for the compliance proof, Kraken supplies the instruction rules, but it does not take `verify_correct` and produce a proof on its own.
 
@@ -159,9 +190,7 @@ Assuming the trusted code base, a reader could be convinced of the correctness o
   have hLoad := loadWord hInput
 ```
 
-**Use the load fact to prove the first instruction.** We know what the memory read returns. Now we need to show what `movq (%rdi), %rax` does with that value. The proof uses `h`, the fact that the function’s directives occur in the host program. `h.cons.2` gives the same placement fact for the list after the entry label, starting at `movq`. With that fact, `stepThen` lets us prove the execution one instruction at a time.
-
-The comments below show the two goals in shortened form. After `apply`, Lean asks us to reason about the effects of `movq`. After `simp`, those effects reduce to a register update and a move to the next instruction. In both goals, `Effects.All (Eventually …)` means that every outcome of this step must still lead to the required return state.
+**Use the load fact to prove the first instruction.** We know that reading from the address in `%rdi` returns `x`. The proof uses a fact `h.cons.2` to establish that `movq` is the next instruction in `Host.prog`. Applying `stepThen` advances to the goal so that we are asked to prove that the rest of the function meets the specification after this instruction. The `simp` arguments unfold the instruction rules and use `hLoad` to resolve the memory read. The resulting goal starts at the second instruction `imulq`, with `x` in `%rax`.
 
 ```lean
   apply stepThen h.cons.2
@@ -169,7 +198,7 @@ The comments below show the two goals in shortened form. After `apply`, Lean ask
   -- ⊢ Effects.All (Eventually …)
   --     (Directive.interp (⸨dir| movq (%rdi), %rax ⸩) initState …)
 
-  simp [hLoad] -- Other simp arguments omitted.
+  simp [...hLoad] -- Other simp arguments omitted.
   -- Goal: continue at the next instruction with x in %rax.
   -- ⊢ Effects.All (Eventually …)
   --     (initState.set (↑(⸨reg| %rax ⸩)) x …
@@ -190,57 +219,80 @@ The comments below show the two goals in shortened form. After `apply`, Lean ask
   simp [...hOld] -- Other simp arguments omitted.
 ```
 
-**Show that the function still returns.** The premise `hOutput` requires the output buffer to be separate from the eight return-address bytes at the entry `%rsp`. The caller must meet this condition at run time. It is not a property of linking. The output buffer can be on the caller’s stack, as long as it does not overlap this return slot. Under that premise, the proof shows that the store leaves those bytes unchanged, so `retq` still reads `retAddr`.
+# Mapping the example onto our code
 
-The confinement proof uses `verify_correct` again. We show that restricting data memory keeps the input and return-address bytes and leaves the output mapped. We do not repeat the instruction steps.
+We focus on the leanSPHINCS verifier in x86-64 here. The ARM verifer has similar correctness and confinement statements, as do the leanXMSS verifiers in both architecures.
 
-Both proofs concern the instructions in the quotation. Neither checks that a linked executable contains them. The [pipeline viewer](https://codygunton.github.io/unlisted/sphincs-pipeline/) shows where leanSPHINCS checks the linked file separately.
+Here is the core leanSPHINCS x86-64 theorem [`verify_correct`](https://github.com/leanEthereum/leanVM/blob/f41369fe80181107bb76306d76f0ed43abc364c1/formal/lean_sig_asm/NativeRustcX64/Sphincs.lean) statement.
 
-### Our compliance statement
+```lean
+theorem verify_correct
+    -- 1. Loaded program: a Kraken `Host` containing `sphincs_verify` and its five callees.
+    [Host]
+    {kVerify : Nat} (hVerify : Placed Sphincs.SphincsVerify.code kVerify)
+    {kMemcpy : Nat} (hMemcpy : Placed Common.Memcpy.code kMemcpy)
+    {kMemset : Nat} (hMemset : Placed Common.Memset.code kMemset)
+    {kKeccakF : Nat} (hKeccakF : Placed Common.KeccakF.code kKeccakF)
+    {kUpdate : Nat} (hUpdate : Placed Common.Update.code kUpdate)
+    {kFinalize : Nat} (hFinalize : Placed Common.Finalize.code kFinalize)
+    -- 2. Canonical byte inputs (32 B pk, 32 B msg, 7740 B sig).
+    (pkBytes : Vector UInt8 pkSize)
+    (msgBytes : Vector UInt8 msgSize)
+    (sigBytes : Vector UInt8 sigSize)
+    -- 3. Initial CPU state, explicit return address at entry RSP, and ABI stack
+    --    (`sphincsStackSize` bytes below RSP plus `retAddrSize`-byte return address at RSP).
+    (initState : MachineData)
+    (retAddr : Int64)
+    (hStackOk : StackOk initState sphincsStackSize)
+    (hRetAddr : BytesAt initState.dmem (rspOf initState) (wordBytes (UInt64.ofBitVec retAddr.toBitVec)))
+    -- 4. Read-only program data (.rodata) and caller input buffers (rdi, rsi, rdx),
+    --    each present in memory, non-wrapping, and disjoint from the entry stack span.
+    (hRoundConsts : ReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes
+      initState (sphincsStackSize + retAddrSize))
+    (hLayerHeights : ReadOnlyBuf initState.dmem layerHeightsAddr layerHeightsBytes
+      initState (sphincsStackSize + retAddrSize))
+    (hPkBuf : ReadOnlyBuf initState.dmem (reg initState .rdi) pkBytes.toList
+      initState (sphincsStackSize + retAddrSize))
+    (hMsgBuf : ReadOnlyBuf initState.dmem (reg initState .rsi) msgBytes.toList
+      initState (sphincsStackSize + retAddrSize))
+    (hSigBuf : ReadOnlyBuf initState.dmem (reg initState .rdx) sigBytes.toList
+      initState (sphincsStackSize + retAddrSize))
+    -- 5. Loader-populated GOT slots for memcpy and memset, pairwise disjoint and apart from the stack.
+    (hGotSlots : GotSlotsOk initState sphincsStackSize ["memcpy", "memset"]) :
+    -- Statement: starting at `sphincs_verify`'s entry in `initState`, every execution under
+    -- `Host.exe` terminates in finitely many steps (`Eventually (step1 Host.exe)`) at a
+    -- `finalState` satisfying:
+    Eventually (step1 Host.exe)
+      (fun finalState ↦
+        -- A. Control-flow return and ABI stack cleanup:
+        --    PC reaches `retAddr` and `ret` pops the 8-byte return address from RSP.
+        finalState.pc = retAddr ∧
+        rspOf finalState.data = rspOf initState + 8#64 ∧
+        -- B. Functional correctness (return value in RAX):
+        --    RAX is 1 iff the mathematical leanSPHINCS verifier accepts the decoded raw bytes.
+        reg finalState.data .rax = (if Native.SphincsVerifier.verifyFieldsWithKeccak
+          (Native.SphincsVerifier.decodePk pkBytes.toList)
+          (Native.SphincsVerifier.decodeMsg msgBytes.toList)
+          (Native.SphincsVerifier.decodeSig sigBytes.toList) then 1 else 0) ∧
+        -- C. Memory framing (write confinement):
+        --    Every byte outside the `sphincsStackSize` bytes strictly below entry RSP is unchanged
+        --    (including the return address at RSP, input buffers, .rodata, and GOT slots).
+        SameOutside initState.dmem finalState.data.dmem
+          (InRange (stackBottomAddr initState sphincsStackSize) sphincsStackSize) ∧
+        -- D. Callee-saved ABI preservation and unmodeled register preservation:
+        --    System V callee-saved registers (rbx, rbp, r12..r15), vector registers (zmms),
+        --    and direction flag (df) are unchanged, and no mapped data-memory byte becomes unmapped.
+        CalleeSavedAndMemKept initState finalState.data ∧
+        finalState.data.zmms = initState.zmms ∧
+        finalState.data.df = initState.df)
+      -- Entry machine state: registers and data memory `initState`, PC at `sphincs_verify`.
+      ⟨initState, label NativeRustcX64.Sphincs.SphincsVerify.entryLabel⟩
+```
 
-The main theorem, `VerifyCorrect`, is about Linux x86-64 and AArch64 code in Kraken’s model. It
-assumes that the verifier and its five callees are in the modeled program. The caller supplies a
-mapped stack, a return address, and the key, message, and signature at the declared addresses. The
-model also requires the constant tables and, on x86-64, the global offset table slots for `memcpy`
-and `memset`. On AArch64 the return address must lie outside the code that the call runs.
+Unlike the square example, `verify_correct` has `Placed` premises for the functions that the verifier calls. Its `hPkBuf`, `hMsgBuf`, and `hSigBuf` premises connect the input bytes to registers that hold their addresses. `hGotSlots` describes the global offset table (GOT) slots that hold the addresses of `memcpy` and `memset`. The result is a verdict in `%rax`, not a write to an output buffer.
 
-Under those premises, every modeled execution reaches the return address. The result matches
-`Sphincs.verifyWithKeccak` on the input bytes. The final state preserves memory outside the stack
-frame and the registers named in the theorem. Separate theorems cover the bindings wrappers,
-including the checked wrapper’s error return without changing memory. See the
-[x86-64 statement](https://github.com/leanEthereum/leanVM/blob/f41369fe80181107bb76306d76f0ed43abc364c1/formal/lean_sig_asm/SphincsAsm/Statement/X64.lean)
-and the
-[AArch64 statement](https://github.com/leanEthereum/leanVM/blob/f41369fe80181107bb76306d76f0ed43abc364c1/formal/lean_sig_asm/SphincsAsm/Statement/Arm.lean).
+There are a couple of refinements of this statement. The first is `verify_confined`, which proves the same result with only the listed data regions mapped. This shows that the verifier can run without access to any other data memory. Beyond that, we have the [end statements](https://github.com/leanEthereum/leanVM/blob/f41369fe80181107bb76306d76f0ed43abc364c1/formal/lean_sig_asm/SphincsAsm/Statement/X64.lean), which remove the need to mention decoded fields. They compare the verdict directly with `Sphincs.verifyWithKeccak` on the original input bytes.
 
-This is a verifier correctness result. Strong unforgeability is a separate result in the
-random-permutation model. Neither result proves the security of a deployed binding on its own.
 
-## Our trusted code base (TCB)
-
-The trusted computing base (TCB) is what must be correct for us to rely on a binding’s result. For
-the assembly proof, this includes the Lean kernel, the specification, Kraken’s instruction
-semantics, and the parser that turns assembly text into the instructions in the theorem. We check
-the parser by printing the parsed programs back to assembly and comparing the assembled objects.
-That comparison is a check, not a theorem.
-
-After linking, the executable ELF checker compares decoded instructions, addresses, and constant
-data with what the proof expects. It also checks that a call to the selected wrapper exists. It does
-not prove that a binding reaches that call, or that the Linux loader maps the file as modeled.
-Binding tests exercise actual wrapper calls. The
-[TCB reference](https://github.com/leanEthereum/leanVM/blob/f41369fe80181107bb76306d76f0ed43abc364c1/formal/lean_sig_asm/TCB.md)
-lists the checks and shows where each runs.
-
-We do not need to prove the entire linked binary. We need a byte-level machine model and a proof
-that the linked bytes execute as Kraken predicts. That proof would cover the functions we already
-verify. ELF loading and the caller would remain separate obligations.
 
 # Conclusion
-
-Other known limitations
-
-- macOS, Windows, and other architectures do not use the proved Linux assembly.
-- The AArch64 instruction comparisons use Unicorn, an emulator, rather than an AArch64 processor.
-- The proof gives no timing bound and says nothing about timing leaks. The memory guarantee concerns
-  the state at return, not intermediate writes.
-- The AArch64 library for Java and .NET can contain linker rewrites that the proof does not cover.
-  An integrator who links an application must also check its own artifact.
