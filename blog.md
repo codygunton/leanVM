@@ -26,12 +26,13 @@ We will publish and maintain a more detailed website describing precisely the co
 
 ## The achievements
 
-1. On x86-64 and AArch64 deployments of linux, we provide leanSPHINCS and leanXMSS verifiers which, to the extent that we can guarantee this is possible on host environments out of our control, is extremely like to be a correct and crash-free implementation of the specifications. The assurances we provide go well beyond traditional testing and fuzzing, which are also in place.
-2. Because we work directly with assembly, we provide evidence that no compiler bug has intervened to change the verifier semantics in untested cases. 
-3. We have provided a thorough description of our assumptions, documenting the boundaries where Lean kernel trust stops and other forms of trust begin. 
-4. At the trust boundaries, we provide strong additional evidence of correctness with testing. 
-5. We have stress tested our Lean proofs to check that they catch injected bugs with a 100% success rate in <look this up? I think it's in a github issue which you shoould also link to?>.
-6. We have engineered our Lean proofs and our CI so that the Lean proofs are checked on every pull request merge.
+1. **Correctness on Linux.** On x86-64 and AArch64 deployments of linux, we provide leanSPHINCS and leanXMSS verifiers which, to the extent that we can guarantee this is possible on host environments out of our control, is extremely like to be a correct and crash-free implementation of the specifications. The assurances we provide go well beyond traditional testing and fuzzing, which are also in place.
+2. **Compiler output.** Because we work directly with assembly, we provide evidence that no compiler bug has intervened to change the verifier semantics in untested cases. 
+3. **Documented assumptions.** We have provided a thorough description of our assumptions, documenting the boundaries where Lean kernel trust stops and other forms of trust begin. 
+4. **Testing at trust boundaries.** At the trust boundaries, we provide strong additional evidence of correctness with testing. 
+5. **Proof stress tests.** We have stress tested our Lean proofs to check that they catch injected bugs with a 100% success rate in <look this up? I think it's in a github issue which you should also link to?>.
+6. **Maintainability.** Through the development process and since integrating, spec changes required several major changes to the verifier. The corresponding proof repair in all cases was one-shottable with a small token budget. The scheme should change very little from now on, but it's good to know that the guarantees are cheap to maintain if changes are required. <todo do we have stats on this anywhere?>
+7. **Continuous integration.** We have engineered our Lean proofs and our CI so that the Lean proofs are checked on every pull request merge.
 
 ## Our assumptions
 
@@ -297,3 +298,4 @@ Unlike the square example, `verify_correct` has `Placed` premises for the functi
 There are a couple of refinements of this statement. The first is `verify_confined`, which proves the same result with only the listed data regions mapped. This shows that the verifier can run without access to any other data memory. Beyond that, we have the end statements for [leanSPHINCS](https://github.com/leanEthereum/leanVM/blob/8b49ee6b722003675d0eaeeb6ff005c05075c0e9/formal/lean_sig_asm/SphincsAsm/Statement/X64.lean) and [leanXMSS](https://github.com/leanEthereum/leanVM/blob/8b49ee6b722003675d0eaeeb6ff005c05075c0e9/formal/lean_sig_asm/XmssAsm/Statement/X64.lean). They state the verifier and wrapper guarantees in separate files that do not import the proofs.
 
 # Conclusion
+Formal verification is very much part of the technological zeitgeist, and reasonable engineers might respond with skepticism in the face of so much hype. We have tried in this article to be explicit about the limitations, but our conviction is that these, overall, these limitations are rather minor while the plausible assurances provided are very strong. Formal verification has found dozens if not hundreds of bugs in Ethereum software in 2026, and it is our hope that it can be used to prevent bugs in 2027. On that note, keep your eyes out for assembly level verification of leanVM's verifier, and a broader program to formally verify the prover as well. 
