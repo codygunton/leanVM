@@ -176,15 +176,21 @@ The comments below show the two goals in shortened form. After `apply`, Lean ask
   --       fun m' => Effects.done { data := m', pc := Host.addrOf (k + 1 + 1) })
 ```
 
-The omitted `simp` arguments tell Lean how to unfold the instruction and load rules. `hLoad` resolves the memory read to `x`. The second goal now shows the register update explicitly: set `%rax` to `x`, then continue at the address of `imulq`.
-
-**Match the arithmetic and store to the specification.** We apply the rules for `imulq` and `incq` in order. This gives `x * x + 1` in `%rax`, which is exactly `squareSpec x`. For the store, we use `hOutput` to show that the destination bytes are mapped. We use `storeWord` to prove that the store writes the bytes of `squareSpec x` at the address in `%rsi` and leaves other bytes unchanged.
+**Match the arithmetic and store to the specification.** We do the same for `imulq` and `incq`. After `imulq`, `%rax` holds `x * x`. After `incq`, it holds `x * x + 1`. Kraken’s store rule requires all eight destination bytes to be present in the memory model before the store. From `hOutput` we derive `hOld`, which says that a lookup of the old bytes succeeds. We use `storeWord` to describe the expected update: the bytes of `squareSpec x` go to the output address, and all other bytes stay unchanged. To show that the final `movq` actually does this, we apply Kraken’s store rule with `%rax` holding `squareSpec x`. The resulting memory update matches the one that `storeWord` describes.
 
 ```lean
+  -- … derive hOld from hOutput
+  -- Describe the expected memory update for the final postcondition.
   have hStore := storeWord initState.dmem (reg initState .rsi) (squareSpec x)
+
+  -- … set up execution and step through the load, multiply, and increment
+
+  -- Apply the rule for movq %rax, (%rsi). Use hOld to resolve the store's check.
+  apply stepThen h.cons.2.cons.2.cons.2.cons.2
+  simp [...hOld] -- Other simp arguments omitted.
 ```
 
-**Show that the function still returns.** The output buffer does not overlap the return slot. The proof uses the unchanged bytes at `%rsp` to show that `retq` still reads `retAddr`. This connects the memory update to the return condition, rather than assuming that the store cannot affect it.
+**Show that the function still returns.** The premise `hOutput` requires the output buffer to be separate from the eight return-address bytes at the entry `%rsp`. The caller must meet this condition at run time. It is not a property of linking. The output buffer can be on the caller’s stack, as long as it does not overlap this return slot. Under that premise, the proof shows that the store leaves those bytes unchanged, so `retq` still reads `retAddr`.
 
 The confinement proof uses `verify_correct` again. We show that restricting data memory keeps the input and return-address bytes and leaves the output mapped. We do not repeat the instruction steps.
 
