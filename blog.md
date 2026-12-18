@@ -187,7 +187,7 @@ theorem verify_confined [Host] {k : Nat} (hCode : Placed code k)
 
 ## Indications of the proof
 
-Assuming the trusted computing base, a reader could be convinced of the correctness of our compiled function relative to the spec by simply understanding the two `verify_*` theorems. As for the compliance proof, Kraken supplies the instruction rules, but it does not take `verify_correct` and produce a proof on its own. Here are the main steps.
+Assuming the trusted computing base, a reader could be convinced of the correctness of our compiled function relative to the spec by simply understanding the two `verify_*` theorems. As for the compliance proof, Kraken supplies the instruction rules, but it does not take `verify_correct` and produce a proof on its own. Here are what the main steps of a proof could look like.
 
 **Show what the load returns.** The premise `hInput` says what the caller put in memory: the eight little-endian bytes of `x` at the address in `%rdi`. We apply `loadWord` to prove what the machine gets back: a 64-bit load from that address succeeds and returns `x`. The instruction proof uses this result to show what ends up in `%rax`.
 
@@ -195,7 +195,7 @@ Assuming the trusted computing base, a reader could be convinced of the correctn
   have hLoad := loadWord hInput
 ```
 
-**Use the load fact to prove the first instruction.** We know that reading from the address in `%rdi` returns `x`. The proof uses a fact `h.cons.2` to establish that `movq` is the next instruction in `Host.prog`. Applying `stepThen` advances the goal, so that we are asked to prove that the rest of the function meets the specification after this instruction. The `simp` arguments unfold the instruction rules and use `hLoad` to resolve the memory read. The resulting goal starts at the second instruction `imulq`, with `x` in `%rax`.
+**Use the load fact to prove the first instruction.** We know that reading from the address in `%rdi` returns `x`. The proof uses a fact `h.cons.2`, where `h` is the first part of `hCode`, to establish that `movq` is the next instruction in `Host.prog`. Applying `stepThen` advances the goal, so that we are asked to prove that the rest of the function meets the specification after this instruction. The `simp` arguments unfold the instruction rules and use `hLoad` to resolve the memory read. The resulting goal starts at the second instruction `imulq`, with `x` in `%rax`.
 
 ```lean
   apply stepThen h.cons.2
@@ -210,7 +210,7 @@ Assuming the trusted computing base, a reader could be convinced of the correctn
   --       fun m' => Effects.done { data := m', pc := Host.addrOf (k + 1 + 1) })
 ```
 
-**Match the arithmetic and store to the specification.** We do the same for `imulq` and `incq`. After `imulq`, `%rax` holds `x * x`. After `incq`, it holds `x * x + 1`. Kraken’s store rule requires all eight destination bytes to be present in the memory model before the store. From `hOutput` we derive `hOld`, which says that a lookup of the old bytes succeeds. We use `storeWord` to describe the expected update: the bytes of `squareSpec x` go to the output address, and all other bytes stay unchanged. To show that the final `movq` actually does this, we apply Kraken’s store rule with `%rax` holding `squareSpec x`. The resulting memory update matches the one that `storeWord` describes.
+**Match the arithmetic and store to the specification.** We do the same for `imulq` and `incq`. After `imulq`, `%rax` holds `x * x`. After `incq`, it holds `x * x + 1`. Kraken’s store rule requires all eight destination bytes to be present in the memory model before the store. From `hOutput` we derive `hOld`, which says that a lookup of the old bytes succeeds. We use `storeWord` to describe the expected update: the bytes of `squareSpec x` go to the output address, and all other bytes stay unchanged. To show that the final `movq` actually does this, we apply Kraken’s store rule with `%rax` holding `squareSpec x`. The resulting memory update matches the one that `storeWord` describes. The final `retq` then reads the return address from the stack, which is why `hOutput` keeps the output buffer apart from the return slot.
 
 ```lean
   -- … derive hOld from hOutput
