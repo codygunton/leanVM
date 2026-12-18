@@ -18,7 +18,7 @@ joint project of the Lean FRO, Google, and Inria.
 
 We first give an overview of the achievements and limitations of our work. We then demonstrate how to apply Kraken in an example. Finally, we close by showing the key correctness theorem and provide additional links for the interested reader to follow.
 
-Our verification effort used Lean4 and tooling build around that language, and for the rest of our post we will assume that context.
+Our verification effort used Lean 4 and tooling built around that language, and for the rest of this post we assume that context.
 
 # Achievements and limitations
 
@@ -26,7 +26,7 @@ We will publish and maintain a more detailed website describing precisely the co
 
 ## The achievements
 
-1. **Correctness on Linux.** On x86-64 and AArch64 deployments of linux, we provide leanSPHINCS and leanXMSS verifiers which, to the extent that we can guarantee this is possible on host environments out of our control, is extremely like to be a correct and crash-free implementation of the specifications. The assurances we provide go well beyond traditional testing and fuzzing, which are also in place.
+1. **Correctness on Linux.** On x86-64 and AArch64 deployments of Linux, we provide leanSPHINCS and leanXMSS verifiers which, to the extent that we can guarantee this on host environments outside our control, are extremely likely to be correct and crash-free implementations of the specifications. The assurances we provide go well beyond traditional testing and fuzzing, which are also in place.
 2. **Compiler output.** Because we work directly with assembly, we provide evidence that no compiler bug has intervened to change the verifier semantics in untested cases. 
 3. **Documented assumptions.** We have provided a thorough description of our assumptions, documenting the boundaries where Lean kernel trust stops and other forms of trust begin. 
 4. **Testing at trust boundaries.** At the trust boundaries, we provide strong additional evidence of correctness with testing. 
@@ -36,29 +36,29 @@ We will publish and maintain a more detailed website describing precisely the co
 
 ## Our assumptions
 
-The trusted computing base (TCB) in a formal verification effort consists of the set of programs whose correctness is not verified, but which must be correct for us to know that the program will always (ignoring cosmic rays and suchlike...) execute as intended. Beyond the TCB, there is a broader set of assumptions to consider that relate to the execution environment, some of which are out of our control entirely, and some of which have to do with how the program executes. We given an exhaustive list:
+The trusted computing base (TCB) in a formal verification effort consists of the set of programs whose correctness is not verified, but which must be correct for us to know that the program will always (ignoring cosmic rays and suchlike...) execute as intended. Beyond the TCB, there is a broader set of assumptions to consider that relate to the execution environment, some of which are out of our control entirely, and some of which have to do with how the program executes. We give an exhaustive list:
 
-1. **Specifications and theorem statements.** The protocol specifications and the cryptographic security proofs that they satisfy must be correct. The compliace theorems, including input and output semantics, must correctly express the guarantees that are needed for safe execution.
-2. **Lean.** At least one of the Lean kernels that we use must be correct, and the runtime that executes that kernel must be correct. The proofs rely on three standard Lean axioms, `propext`, `Classical.choice`, and `Quot.sound`, which must be correct and not entail any contradiction.
-3. **Instruction semantics.** The x86-64 and AArch64 models that Kraken provides must be correct, and they must match with the CPU on which the program executes.
+1. **Specifications and theorem statements.** The protocol specifications and their cryptographic security proofs must be correct. The Lean specification that our theorems refer to must match the protocol specification. The compliance theorems, including input and output semantics, must correctly express the guarantees that are needed for safe execution.
+2. **Lean.** The Lean kernel must be correct, and the runtime that executes it must be correct. The proofs rely on three standard Lean axioms, `propext`, `Classical.choice`, and `Quot.sound`, which must not entail any contradiction.
+3. **Instruction semantics.** The x86-64 and AArch64 models that Kraken provides must be correct, and they must match the CPU on which the program executes.
 4. **Assembly ingestion.** The ingestion code and Kraken parser must translate the pinned assembly faithfully.
 5. **Linked code and data.** The final binary must contain the proved instructions for the verifier, its callees, and the wrappers it uses. Calls must reach the intended functions, and references to constant tables must reach tables with the expected bytes. The verified assembly must also survive the final linking where the bindings are used.
 6. **Supply chain.** The code that passes the checks must be the same as the code that is actually integrated and executed by end users.
 7. **Loaded layout.** At entry, the addresses of the loaded code and data must satisfy the theorem’s layout assumptions.
-8. **Caller obligations.** A caller of the signature verification function must satisfy the caller assumptions in the correctness theorem for that function. For instance, when the Go binding calls the native code through cgo, the input buffers must have the required lengths, and they must not overlap the stack region that the program uses.
+8. **Caller obligations.** A caller of the signature verification function must satisfy the caller assumptions in the correctness theorem for that function. For instance, when the Go binding calls the native code through cgo, the input buffers must have the required lengths, and they must not overlap the stack region that the program uses. The binding code that sits between the user’s language and the native call is tested but not proved; it must pass the inputs and report the verdict faithfully.
 9. **Execution environment.** The CPU and operating system must allow the instruction fetches and memory accesses that the program needs. The proof does not model signals or concurrent changes to memory. It assumes that other threads, signal handlers, and the OS do not change state that the program still needs.
 
 ## Additional details on the limitations
 
-We took an incremental approach to verification. We track small improvements that could be made wit the [`signature-verification-gap` label](https://github.com/leanEthereum/leanVM/labels/signature-verification-gap) in the leanVM repository.
+We took an incremental approach to verification. We track small improvements that could be made under the [`signature-verification-gap` label](https://github.com/leanEthereum/leanVM/labels/signature-verification-gap) in the leanVM repository.
 
 1. **The ISA model.** Verification at the assembly level requires a correct description of the target host platform in Lean4. The idea situation for us would be if Intel and ARM maintained canonical specifications of their ISAs in Lean4. Unfortunately, this is not the case; Intel documents x86-64 instruction encodings and behavior in its [Software Developer’s Manual](https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html) and publishes a [machine-readable preview](https://intel.github.io/SDM/instruction/ADD.html); Arm describes AArch64 in its [Architecture Reference Manual](https://developer.arm.com/documentation/ddi0487/latest/) and specifies instruction behavior in [Architecture Specification Language](https://developer.arm.com/Architectures/Architecture%20Specification%20Language), and there is no canonical Lean4 implementation. This is a key factor motivating our choice of the Kraken framework -- we have a high degree of confidence in Kraken's ISA models, and we expect them to be maintained and to become hardened in time.
 
-2. **Linker trust.** Rather than prove a statement for every binding, we make the pragmatic choice of proving a statement about the verification function and then reinforcing with additional testing that the function's assembly doesn't change upon linking. Note that a user of the bindings will do additional linking anyway, so similar validation would should be done downstream of the bindings anyway.
+2. **Linker trust.** Rather than prove a statement for every binding, we make the pragmatic choice of proving a statement about the verification function and then reinforcing this with a checker, run on the binaries we build, which confirms that the function's assembly doesn't change upon linking. The checker itself is tested, not proved. Note that a user of the bindings will do additional linking, so similar validation should be done downstream of the bindings anyway.
 
    To preserve the proved instructions, we disable linker relaxation where the linker supports `--no-relax`. Relaxation can change the instructions without changing the result. For example, on AArch64 the linker can replace an `adrp` and `add` pair with `nop` and `adr`. Our proof covers the original sequence, not the replacement.
 
-3. **Linux-only.** The assembly proofs cover the x86-64 and AArch64 Linux builds. This is not a limit of Kraken’s instruction models: Apple Silicon also uses AArch64. But a shared instruction set is not enough. For example, macOS reserves register `x18`, which our Linux AArch64 verifier writes to.
+3. **Linux-only.** The assembly proofs cover the x86-64 and AArch64 Linux builds. This is not a limit of Kraken’s instruction models: Apple silicon also uses AArch64. But a shared instruction set is not enough. For example, macOS reserves register `x18`, which our Linux AArch64 verifier writes to.
 
    To extend this guarantee, we would need to prove the code that the compiler emits for each target. We would need to model any instructions that Kraken does not yet cover. The proof’s assumptions about the calling convention, stack, input buffers, and return address must fit the target. We would also need to check the linked instructions, data, and call targets, including how the loader resolves their addresses. Our checker reads ELF, not the Mach-O files that macOS uses or the PE files that Windows uses. On macOS and Windows, the bindings currently use the Rust verifier without this assembly-level guarantee.
 
@@ -89,7 +89,7 @@ def squareSpec (x : BitVec 64) : BitVec 64 := x * x + 1
 
 By
 [design](https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/README.md#design),
-Kraken works on assembly directives, not ELF bytes so that a proof can apply to more than one link
+Kraken works on assembly directives, not ELF bytes, so that a proof can apply to more than one link
 layout. We compile the function for x86-64 Linux to an object file and emit assembly:
 
 ```sh
@@ -113,7 +113,7 @@ square_plus_one:
 
 Kraken represents the function as an x86-64 `Program`, an alias for `List (Kraken.Directive Instr ConstExpr)`, a linked list of "directives", each being a label, an instruction, raw bytes, or a data word. In this example, the list contains the `square_plus_one` entry label and five instructions. We extract the label and the function from the assembly file. We omit `.cfi_startproc` because it supplies information for stack unwinding, which this proof does not model.
 
-Copy the label and instructions into Kraken’s `⸨prog| … ⸩` notation. Lean calls Kraken’s parser when it reads the definition. The result is a `Program`, named `Square.code`.
+We copy the label and instructions into Kraken’s `⸨prog| … ⸩` notation. Lean calls Kraken’s parser when it reads the definition. The result is a `Program`, named `Square.code`.
 
 ```lean
 import Kraken.X64.Parser
@@ -138,7 +138,7 @@ end Square
 
 To state the premises of the theorem, we need to say where our function runs and what the caller supplies. Kraken’s `Host` abstraction gives the program layout. The leanVM predicate `Placed Square.code k` puts our function at position `k` in the host’s list and connects its entry label to that position. This lets the theorem apply without fixing a machine address. 
 
-The claim of the theorem has the form `Eventually step post start`, a Kraken predicate says that every execution from state `start` under transition rule `step` reaches a state that satisfies `post`. The post-condition is as follows.
+The claim of the theorem has the form `Eventually step post start`, a Kraken predicate which says that every execution from state `start` under transition rule `step` reaches a state that satisfies `post`. The post-condition is as follows.
 
 ```lean
 def ReturnCorrect (x : BitVec 64) (initState : MachineData) (retAddr : Int64)
@@ -187,7 +187,7 @@ theorem verify_confined [Host] {k : Nat} (hCode : Placed code k)
 
 ## Indications of the proof
 
-Assuming the trusted code base, a reader could be convinced of the correctness of our rust program relative to the spec by simply understanding the two `verify_*` theorems. As for the compliance proof, Kraken supplies the instruction rules, but it does not take `verify_correct` and produce a proof on its own.
+Assuming the trusted computing base, a reader could be convinced of the correctness of our compiled function relative to the spec by simply understanding the two `verify_*` theorems. As for the compliance proof, Kraken supplies the instruction rules, but it does not take `verify_correct` and produce a proof on its own. Here are the main steps.
 
 **Show what the load returns.** The premise `hInput` says what the caller put in memory: the eight little-endian bytes of `x` at the address in `%rdi`. We apply `loadWord` to prove what the machine gets back: a 64-bit load from that address succeeds and returns `x`. The instruction proof uses this result to show what ends up in `%rax`.
 
@@ -195,7 +195,7 @@ Assuming the trusted code base, a reader could be convinced of the correctness o
   have hLoad := loadWord hInput
 ```
 
-**Use the load fact to prove the first instruction.** We know that reading from the address in `%rdi` returns `x`. The proof uses a fact `h.cons.2` to establish that `movq` is the next instruction in `Host.prog`. Applying `stepThen` advances to the goal so that we are asked to prove that the rest of the function meets the specification after this instruction. The `simp` arguments unfold the instruction rules and use `hLoad` to resolve the memory read. The resulting goal starts at the second instruction `imulq`, with `x` in `%rax`.
+**Use the load fact to prove the first instruction.** We know that reading from the address in `%rdi` returns `x`. The proof uses a fact `h.cons.2` to establish that `movq` is the next instruction in `Host.prog`. Applying `stepThen` advances the goal, so that we are asked to prove that the rest of the function meets the specification after this instruction. The `simp` arguments unfold the instruction rules and use `hLoad` to resolve the memory read. The resulting goal starts at the second instruction `imulq`, with `x` in `%rax`.
 
 ```lean
   apply stepThen h.cons.2
@@ -226,9 +226,9 @@ Assuming the trusted code base, a reader could be convinced of the correctness o
 
 # Mapping the example onto our code
 
-We focus on the leanSPHINCS verifier in x86-64 here. The ARM verifer has similar correctness and confinement statements, as do the leanXMSS verifiers in both architecures.
+We focus on the leanSPHINCS verifier on x86-64 here. The AArch64 verifier has similar correctness and confinement statements, as do the leanXMSS verifiers on both architectures.
 
-Here is the core leanSPHINCS x86-64 theorem [`verify_correct`](https://github.com/leanEthereum/leanVM/blob/8b49ee6b722003675d0eaeeb6ff005c05075c0e9/formal/lean_sig_asm/NativeRustcX64/Sphincs.lean#L146) statement.
+Here is the statement of the core leanSPHINCS x86-64 theorem, [`verify_correct`](https://github.com/leanEthereum/leanVM/blob/8b49ee6b722003675d0eaeeb6ff005c05075c0e9/formal/lean_sig_asm/NativeRustcX64/Sphincs.lean#L146).
 
 ```lean
 theorem verify_correct
@@ -298,4 +298,4 @@ Unlike the square example, `verify_correct` has `Placed` premises for the functi
 There are a couple of refinements of this statement. The first is `verify_confined`, which proves the same result with only the listed data regions mapped. This shows that the verifier can run without access to any other data memory. Beyond that, we have the end statements for [leanSPHINCS](https://github.com/leanEthereum/leanVM/blob/8b49ee6b722003675d0eaeeb6ff005c05075c0e9/formal/lean_sig_asm/SphincsAsm/Statement/X64.lean) and [leanXMSS](https://github.com/leanEthereum/leanVM/blob/8b49ee6b722003675d0eaeeb6ff005c05075c0e9/formal/lean_sig_asm/XmssAsm/Statement/X64.lean). They state the verifier and wrapper guarantees in separate files that do not import the proofs.
 
 # Conclusion
-Formal verification is very much part of the technological zeitgeist, and reasonable engineers might respond with skepticism in the face of so much hype. We have tried in this article to be explicit about the limitations, but our conviction is that these, overall, these limitations are rather minor while the plausible assurances provided are very strong. Formal verification has found dozens if not hundreds of bugs in Ethereum software in 2026, and it is our hope that it can be used to prevent bugs in 2027. On that note, keep your eyes out for assembly level verification of leanVM's verifier, and a broader program to formally verify the prover as well. 
+Formal verification is very much part of the technological zeitgeist, and reasonable engineers might respond with skepticism in the face of so much hype. We have tried in this article to be explicit about the limitations, but our conviction is that, overall, these limitations are rather minor while the assurances provided are very strong. Formal verification has found dozens if not hundreds of bugs in Ethereum software in 2026, and it is our hope that it can be used to prevent bugs in 2027. On that note, keep an eye out for assembly-level verification of leanVM's verifier, and a broader program to formally verify the prover as well. 
