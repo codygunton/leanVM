@@ -19,7 +19,7 @@ private theorem returnLayer (hp : Placed code k) (h : VerifyLayerPre a s c m)
     (hrun : runL s c m = some (newClaim ch pt lp t beta, s6))
     (live : TailOutputs m a ch pt lp t beta s6 d) (hok : OkAl d true)
     (hClaim : NativeRustcVm.KeccakGkr.ClaimAt d.dmem (cA m) (newClaim ch pt lp t beta)) :
-    Eventually (step1 Host.exe) (Goal a s c m) ⟨d, Host.addrOf (k + b77Offset)⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s c m) ⟨d, Host.addrOf (k + b77Offset)⟩ := by
   have g := geo_of h
   have wf := wf0 h.1 live.body (vars := fun _ ↦ 0) (ret := 0)
   refine Body.blk (o' := 8) g live.body wf (blk hp b77_in_code (by decide)) e77 nofun
@@ -48,15 +48,15 @@ private theorem returnLayer (hp : Placed code k) (h : VerifyLayerPre a s c m)
 
 /-- The placed transpose and claim writes return the complete result of the accepted model run. -/
 theorem tail (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (hlt : ∀ ws, Spec (Labels.label NativeRustcVmX64.Vm.LinearTranspose.entryLabel)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hlt : ∀ ws, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.LinearTranspose.entryLabel)
       (LinearTransposePre ws) (LinearTransposePost ws))
-    (hmemcpy : Spec (Labels.label NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
-    (hext : Spec (Labels.label NativeRustcVmX64.Vm.BufEW30Extend.entryLabel)
+    (hmemcpy : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hext : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BufEW30Extend.entryLabel)
       (BufEWExtendPre 30) (BufEWExtendPost 30))
     (hpt : pt.size ≤ 30) (hrun : runL s c m = some (newClaim ch pt lp t beta, s6))
     (h : TailInput m a c ch pt lp t beta s6 d) :
-    Eventually (step1 Host.exe) (Goal a s c m) ⟨d, Host.addrOf (k + b72Offset)⟩ :=
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s c m) ⟨d, Host.addrOf (k + b72Offset)⟩ :=
   transpose hp hpre hlt h fun _ live hk ↦
     claim_value hp hpre hmul h live hk fun _ live hv hk ↦
       claim_copy hp hpre hmemcpy h live hv hk fun _ live hbx hv hmu hk ↦

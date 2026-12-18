@@ -21,7 +21,7 @@ public section
 variable {ws : Array EW} {m0 : MachineData}
 
 /-- **A block without memory accesses** keeps the context but the registers it sets. -/
-theorem Ctx.of_regs [Labels] {d d' : MachineData} (hc : Ctx m0 d) (h : PreOk m0 ws) {S : SState}
+theorem Ctx.of_regs [Kraken.Labels] {d d' : MachineData} (hc : Ctx m0 d) (h : PreOk m0 ws) {S : SState}
     (hm : Match (Env.ofMachine d [] (fun _ ↦ 0) 0) S d') (hS : regOk S = true)
     (h12 : reg d' .r12 = reg d .r12) (h14 : reg d' .r14 = reg d .r14) : Ctx m0 d' := by
   have hd : d'.dmem = d.dmem := hm.dmem_eq (Env.wf_nil _) (regOk_mem hS)
@@ -34,7 +34,7 @@ variable [Host] {k : Nat}
 /-- `b4`: the next lane, or `g` complete. -/
 theorem lane_end (hp : Placed code k) (h : PreOk m0 ws) {l : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b4Offset)) (hI : LaneEnd m0 ws l st.data) :
-    Eventually (step1 Host.exe) (fun s' ↦ (l + 1 < 25 ∧ s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b1Offset) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s' ↦ (l + 1 < 25 ∧ s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b1Offset) ∧
       Head m0 ws (l + 1) s'.data) ∨ (s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b5Offset) ∧ GDone m0 ws s'.data)) st := by
   have hl := hI.l_lt
   refine exec_at (infix_of b4_in_code (by simp [b4]) hp) exit_b4 (Env.wf_nil _) nofun hpc
@@ -68,7 +68,7 @@ theorem lane_end (hp : Placed code k) (h : PreOk m0 ws) {l : Nat} {st : MachineS
 /-- **A lane's copy loop**. -/
 theorem copy_loop (hp : Placed code k) (h : PreOk m0 ws) {l : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b3Offset)) (hI : CopyHead m0 ws l 0 st.data) :
-    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b4Offset) ∧ LaneEnd m0 ws l s'.data)
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s' ↦ s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b4Offset) ∧ LaneEnd m0 ws l s'.data)
       st :=
   loop (fun n st ↦ ∃ t, n = 32 - t ∧ t < 32 ∧ st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b3Offset) ∧
       CopyHead m0 ws l t st.data)
@@ -80,9 +80,9 @@ theorem copy_loop (hp : Placed code k) (h : PreOk m0 ws) {l : Nat} {st : Machine
 
 /-- **The lane loop**: from lane `0`'s head, `g` complete. -/
 theorem lanes_loop (hp : Placed code k) (h : PreOk m0 ws)
-    (hpi : Spec (Labels.label NativeRustcVmX64.Vm.KeccakPi.entryLabel) KeccakPiPre KeccakPiPost) {st : MachineState}
+    (hpi : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.KeccakPi.entryLabel) KeccakPiPre KeccakPiPost) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b1Offset)) (hI : Head m0 ws 0 st.data) :
-    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b5Offset) ∧ GDone m0 ws s'.data) st :=
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s' ↦ s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b5Offset) ∧ GDone m0 ws s'.data) st :=
   loop (fun n st ↦ ∃ l, n = 25 - l ∧ l < 25 ∧ st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b1Offset) ∧ Head m0 ws l st.data)
     (fun _ st ⟨l, hn, hl, hpc, hI⟩ ↦ (lane_head hp h hpi hpc hI).bind fun s1 ⟨hpc1, hI1⟩ ↦
       (copy_loop hp h hpc1 hI1).bind fun s2 ⟨hpc2, hI2⟩ ↦

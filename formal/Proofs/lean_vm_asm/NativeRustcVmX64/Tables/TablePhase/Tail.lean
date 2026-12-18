@@ -33,7 +33,7 @@ theorem ewsOf_take {d : DataMem} {x : BitVec 64} {xs : List EW} (h : NativeRustc
   rwa [List.length_take, Nat.min_eq_left hj] at this
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {L : LayoutW} {bus : BusResultW} {m0 : MachineData}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {L : LayoutW} {bus : BusResultW} {m0 : MachineData}
 
 /-- The non-overlap of two local byte ranges. -/
 theorem local_apart (h : TablePhasePre a s L bus m0) {i j n k : Nat}
@@ -88,7 +88,7 @@ variable [Host] {a : NativeRustcVm.Region} {s : TState} {L : LayoutW} {bus : Bus
   {m0 : MachineData} {k : Nat}
 
 theorem tail3 (hp : Placed code k)
-    (hsum : ∀ a s heights bus, Spec (Labels.label NativeRustcVmX64.Vm.TableSumcheck.entryLabel)
+    (hsum : ∀ a s heights bus, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TableSumcheck.entryLabel)
       (TableSumcheckPre a s heights bus) (TableSumcheckPost a s heights bus))
     (h : TablePhasePre a s L bus m0) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b3Offset)) (fr : St m0 8 st.data)
@@ -102,7 +102,7 @@ theorem tail3 (hp : Placed code k)
     (htg : EWAt st.data.dmem (off (stackBelow m0 240) 168)
       (dot ((powers s.sponge.squeeze.1 5).extract 2 5) bus.totals))
     (hts : TStateAt st.data.dmem (reg m0 .rdi) a { s with sponge := s.sponge.squeeze.2 }) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       TablePhasePost a s L bus m0 st'.data) st := by
   have p := pre_parts h
   have c := ctx h N_ge

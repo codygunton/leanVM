@@ -274,13 +274,13 @@ theorem hb15 (hp : Placed code k) : b15.IsInfixAt Host.prog (k + NativeRustcVmAr
 theorem hb16 (hp : Placed code k) : b16.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.TableTerms.b16Offset) :=
   b16_in_code.trans hp.1 (List.cons_ne_nil _ _)
 
-theorem lbl_entry (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.TableTerms.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.TableTerms.b0Offset) :=
+theorem lbl_entry (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmArm.Vm.TableTerms.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.TableTerms.b0Offset) :=
   hp.label (j := NativeRustcVmArm.Vm.TableTerms.entryOffset) NativeRustcVmArm.Vm.TableTerms.entry_at
-theorem lbl_1 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.TableTerms.label_1 = Host.addrOf (k + NativeRustcVmArm.Vm.TableTerms.b1Offset) :=
+theorem lbl_1 (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmArm.Vm.TableTerms.label_1 = Host.addrOf (k + NativeRustcVmArm.Vm.TableTerms.b1Offset) :=
   hp.label (j := NativeRustcVmArm.Vm.TableTerms.b1Offset) NativeRustcVmArm.Vm.TableTerms.label_1_at
-theorem lbl_6 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.TableTerms.label_6 = Host.addrOf (k + NativeRustcVmArm.Vm.TableTerms.b15Offset) :=
+theorem lbl_6 (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmArm.Vm.TableTerms.label_6 = Host.addrOf (k + NativeRustcVmArm.Vm.TableTerms.b15Offset) :=
   hp.label (j := NativeRustcVmArm.Vm.TableTerms.b15Offset) NativeRustcVmArm.Vm.TableTerms.label_6_at
-theorem lbl_7 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.TableTerms.label_7 = Host.addrOf (k + NativeRustcVmArm.Vm.TableTerms.b16Offset) :=
+theorem lbl_7 (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmArm.Vm.TableTerms.label_7 = Host.addrOf (k + NativeRustcVmArm.Vm.TableTerms.b16Offset) :=
   hp.label (j := NativeRustcVmArm.Vm.TableTerms.b16Offset) NativeRustcVmArm.Vm.TableTerms.label_7_at
 
 end

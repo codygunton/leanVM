@@ -71,7 +71,7 @@ abbrev Out (m0 : MachineData) (q : BitVec 64) : Prop :=
 
 /-- **A call of `read_digest`** from the frame, its output at `fb + 40`. -/
 theorem call_read
-    (hrs : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateReadDigest.entryLabel) (ReadDigestPre a s) (ReadDigestPost a s))
+    (hrs : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateReadDigest.entryLabel) (ReadDigestPre a s) (ReadDigestPost a s))
     {a : NativeRustcVm.Region} {m0 : MachineData} (hst : StackOk m0 readCommitmentStack)
     (hrc : RcAt m0 readCommitmentStack) (htok : TStateOk m0 (reg m0 .rdi) a readCommitmentStack)
     (hgot : GotAt m0 readCommitmentStack [(reg m0 .rdi, tstateBytes),
@@ -85,8 +85,8 @@ theorem call_read
       OptDigestAt st'.data.dmem (off (stackBelow m0 112) 40) ((readDigest.run s').map (·.1)) →
       NextAt st'.data.dmem (reg m0 .rdi) a (readDigest.run s') →
       NativeRustcVm.SameOutside m0.dmem st'.data.dmem (Out m0) → Saved st.data st'.data →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (step1 Host.exe Host.gotSlot?) R st') :
+    Eventually (step1 Host.exe Host.gotSlot?) R st := by
   set t := reg m0 .rdi
   set fb := stackBelow m0 112
   have hn : readCommitmentStack ≤ (rspOf m0).toNat := hst.1
@@ -153,7 +153,7 @@ theorem call_read
 private theorem finish_fail (hp : Placed code k) {m0 : MachineData} (hst : StackOk m0 readCommitmentStack)
     {st : MachineState} (hf : Frame m0 112 slots 8 st.data)
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.TStateReadCommitment.b4Offset)) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       reg st'.data .rax = 0 ∧ st'.data.dmem = st.data.dmem ∧ Saved m0 st'.data) st := by
   have hwf := frame_wf (m0 := m0) (d := st.data) (F := 112) (rest := []) (vars := fun _ ↦ 0) (ret := 0)
     ⟨Mapped.keeps (frame_mapped hst (by decide)) hf.kept, frame_noWrap hst (by decide)⟩
@@ -226,7 +226,7 @@ theorem push_run (hp : Placed code k) {m0 : MachineData} (hst : StackOk m0 readC
     (h3 : reg st.data .rbx = reg m0 .rcx)
     (hel : NativeRustcVm.WordsAt st.data.dmem (off (stackBelow m0 112) 8) digest.toList)
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.TStateReadCommitment.b3Offset)) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st' ↦ st'.pc = retOf m0 ∧
       rspOf st'.data = rspOf m0 + 8#64 ∧ (reg st'.data .rax).toNat % 256 = 1 ∧
       TStateAt st'.data.dmem (reg m0 .rdi) a { s2 with roots := (s2.roots.push
         ⟨digest, (reg m0 .rsi).toNat, (reg m0 .rdx).toNat,
@@ -325,9 +325,9 @@ theorem push_run (hp : Placed code k) {m0 : MachineData} (hst : StackOk m0 readC
 
 /-- The native commitment reader registers precisely the digest observed by `read_digest`. -/
 theorem readCommitment_spec (hp : Placed code k)
-    (hrs : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateReadDigest.entryLabel)
+    (hrs : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateReadDigest.entryLabel)
       (ReadDigestPre a s) (ReadDigestPost a s)) (a : NativeRustcVm.Region) (s : TState) :
-    Spec (Labels.label NativeRustcVmX64.Vm.TStateReadCommitment.entryLabel)
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateReadCommitment.entryLabel)
       (ReadCommitmentPre a s) (ReadCommitmentPost a s) := by
   rintro m0 ⟨hst, hrc, hts, htok, hroots, hgot⟩
   set t := reg m0 .rdi

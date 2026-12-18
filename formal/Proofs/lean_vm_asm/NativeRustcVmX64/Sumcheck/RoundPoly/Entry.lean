@@ -23,7 +23,7 @@ private theorem some_entry {v : EW} (hp : Placed code k) (h : RoundPolyPre a s x
     (rbx : reg st.data .rbx = msgAt m0) (r13 : reg st.data .r13 = tAt m0)
     (r14 : reg st.data .r14 = reg m0 .rsi) (r15 : reg st.data .r15 = cAt m0)
     (rcx : reg st.data .rcx = eAt m0) (ht : TStateAt st.data.dmem (tAt m0) a s) :
-    Eventually (step1 Host.exe) (Goal m0 a s x (some v)) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal m0 a s x (some v)) st := by
   have c := ctx_of h
   have hlo := count_lo h
   have hhi := count_hi h
@@ -76,7 +76,7 @@ private theorem some_entry {v : EW} (hp : Placed code k) (h : RoundPolyPre a s x
 
 theorem entry (hp : Placed code k) (h : RoundPolyPre a s x e m0)
     (hrs : ReadFirstSpec) (hrt : ReadTailSpec) (hsum : SumSpec) (hmul : MulSpec) :
-    Eventually (step1 Host.exe) (Goal m0 a s x e) ⟨m0, Labels.label entryLabel⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal m0 a s x e) ⟨m0, Kraken.Labels.label! entryLabel⟩ := by
   let E := env m0 m0 [(eAt m0,8)] (Host.addrOf (k + b0Offset + b0.length)).toBitVec
   let tag : UInt64 := if e.isSome then 1 else 0
   have ht : WordAt m0.dmem (eAt m0) tag := by

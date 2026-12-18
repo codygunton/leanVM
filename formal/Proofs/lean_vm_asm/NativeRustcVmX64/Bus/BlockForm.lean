@@ -122,7 +122,7 @@ theorem finish (hp : Placed code k) {m0 : MachineData} (hpre : BlockFormPre m0)
         (reg st.data .r12).toNat = (tsp m0).start + (tsp m0).len ∧
           FormBufAt st.data.dmem (fo m0) (g m0 (tsp m0).len)
       else (reg st.data .r12).toNat < (tsp m0).start + (tsp m0).len) :
-    Eventually (step1 Host.exe) (Post m0) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Post m0) st := by
   have hst := hpre.1
   have hend := tsp_end hpre.2.2.1
   have hwf := wf0 (d := st.data) hst hF hfr.kept (vars := fun _ ↦ 0) (ret := 0)
@@ -186,7 +186,7 @@ private theorem finishTurn (hp : Placed code k) {m0 : MachineData} (hpre : Block
     (hres7 : if (g m0 (j + 1)).size ≤ formCap then
         boolRet st7.data = 1 ∧ FormBufAt st7.data.dmem (fo m0) (g m0 (j + 1))
       else boolRet st7.data = 0) :
-    Eventually (step1 Host.exe) (fun st' ↦ Post m0 st' ∨
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st' ↦ Post m0 st' ∨
       (st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BlockForm.b8Offset) ∧
         Inv m0 (j + 1) st'.data ∧ j < (tsp m0).len)) st7 := by
   have hend := tsp_end hpre.2.2.1
@@ -230,12 +230,12 @@ private theorem finishTurn (hp : Placed code k) {m0 : MachineData} (hpre : Block
 /-- **A turn of the loop**: slot `j`'s form added, back at the head; or out of the loop (the
 span's end, or a form outgrowing its `FormBuf`) and returned. -/
 theorem step (hp : Placed code k)
-    (hft : Spec (Labels.label NativeRustcVmX64.Vm.FormTerms.entryLabel) FormTermsPre FormTermsPost)
-    (hadd : ∀ f o, Spec (Labels.label NativeRustcVmX64.Vm.FormBufAddScaled.entryLabel) (FormBufAddScaledPre f o)
+    (hft : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.FormTerms.entryLabel) FormTermsPre FormTermsPost)
+    (hadd : ∀ f o, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.FormBufAddScaled.entryLabel) (FormBufAddScaledPre f o)
       (FormBufAddScaledPost f o))
     {m0 : MachineData} (hpre : BlockFormPre m0) {j : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BlockForm.b8Offset)) (hI : Inv m0 j st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ Post m0 st' ∨
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st' ↦ Post m0 st' ∨
       (st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BlockForm.b8Offset) ∧ Inv m0 (j + 1) st'.data ∧ j < (tsp m0).len)) st := by
   have hpre' := hpre
   obtain ⟨hst, hR, htu, hW, hBeta, hFo, hFA, hFW⟩ := hpre
@@ -330,7 +330,7 @@ theorem step (hp : Placed code k)
         reg st5.data r = reg st3.data r) →
       NativeRustcVm.EWAt st5.data.dmem (off (stackBelow m0 112) 16)
         ((slice m0 (reg m0 .rsi) (reg m0 .rdx)).getD j 0) →
-      Eventually (step1 Host.exe) (fun st' ↦ Post m0 st' ∨
+      Eventually (step1 Host.exe Host.gotSlot?) (fun st' ↦ Post m0 st' ∨
         (st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BlockForm.b8Offset) ∧ Inv m0 (j + 1) st'.data ∧ j < (tsp m0).len)) st5 := by
     intro st5 hpc5 hfr5 FW5 S5 F5 T5 K5 hw5
     have hwf5 := wf0 (d := st5.data) hst hF hfr5.kept (vars := fun _ ↦ 0)
@@ -437,7 +437,7 @@ theorem step (hp : Placed code k)
         reg st5.data r = reg st4.data r)
       (hweight : NativeRustcVm.EWAt st5.data.dmem (off (stackBelow m0 112) 16)
         ((slice m0 (reg m0 .rsi) (reg m0 .rdx )).getD j 0)) :
-      Eventually (step1 Host.exe) (fun st' ↦ Post m0 st' ∨
+      Eventually (step1 Host.exe Host.gotSlot?) (fun st' ↦ Post m0 st' ∨
         (st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BlockForm.b8Offset) ∧
           Inv m0 (j + 1) st'.data ∧ j < (tsp m0).len)) st5 := by
     obtain ⟨FW5, S5, F5⟩ := keep_block hpre' hwf hm (.inl hmid) hw (words_ok m0)
@@ -517,10 +517,10 @@ theorem add_toUInt64 {a b : Nat} (h : a + b < 2 ^ 64) :
 
 /-- **`block_form` meets its contract.** -/
 theorem blockForm_spec (hp : Placed code k)
-    (hft : Spec (Labels.label NativeRustcVmX64.Vm.FormTerms.entryLabel) FormTermsPre FormTermsPost)
-    (hadd : ∀ f o, Spec (Labels.label NativeRustcVmX64.Vm.FormBufAddScaled.entryLabel) (FormBufAddScaledPre f o)
+    (hft : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.FormTerms.entryLabel) FormTermsPre FormTermsPost)
+    (hadd : ∀ f o, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.FormBufAddScaled.entryLabel) (FormBufAddScaledPre f o)
       (FormBufAddScaledPost f o)) :
-    Spec (Labels.label NativeRustcVmX64.Vm.BlockForm.entryLabel) BlockFormPre BlockFormPost := by
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BlockForm.entryLabel) BlockFormPre BlockFormPost := by
   intro m0 hpre
   have hpre' := hpre
   obtain ⟨hst, hR, htu, hW, hBeta, hFo, hFA, hFW⟩ := hpre

@@ -67,10 +67,10 @@ variable [Host] {k : Nat}
 set_option linter.concreteInstances false in
 /-- Accumulate the first product in the saved registers and square λ. -/
 theorem second (hp : Placed code k)
-    (hsq : Spec (Labels.label NativeRustcVmX64.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost)
+    (hsq : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b2Offset))
     (c : Ctx s p qs m0) (h : H2 s p qs m0 st.data) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + b3Offset) ∧ H3 s p qs m0 st.data) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ st.pc = Host.addrOf (k + b3Offset) ∧ H3 s p qs m0 st.data) st := by
   let E := frameEnv m0 st.data 112 [] (fun _ ↦ 0) (Host.addrOf (k+b2Offset+b2.length)).toBitVec
   have wf : E.WF := c.frame h.frame.kept (by simp) (by simp)
   have hm : Match E t2 st.data := match_ofMachine ⟨rfl,trivial⟩ ⟨h.frame.rsp_eval,trivial⟩ trivial trivial trivial
@@ -113,10 +113,10 @@ theorem second (hp : Placed code k)
 set_option linter.concreteInstances false in
 /-- Compute λ² times the row batch. -/
 theorem third (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b3Offset))
     (c : Ctx s p qs m0) (h : H3 s p qs m0 st.data) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + b4Offset) ∧ H4 s p qs m0 st.data) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ st.pc = Host.addrOf (k + b4Offset) ∧ H4 s p qs m0 st.data) st := by
   let E := frameEnv m0 st.data 112 [] (fun _ ↦ 0) (Host.addrOf (k+b3Offset+b3.length)).toBitVec
   have wf : E.WF := c.frame h.frame.kept (by simp) (by simp)
   have hm : Match E t3 st.data := match_ofMachine ⟨rfl,trivial⟩ ⟨h.frame.rsp_eval,trivial⟩ trivial trivial trivial

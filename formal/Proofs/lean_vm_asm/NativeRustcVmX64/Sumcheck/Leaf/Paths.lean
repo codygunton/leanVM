@@ -18,9 +18,9 @@ public section
 
 variable {a : NativeRustcVm.Region} {rows : RowsW} {m0 d : MachineData} {P : BitVec 64}
 section
-variable [Labels]
+variable [Kraken.Labels]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 private theorem rowsS_some : ∀ r ∈ allRegs, (rowsS.reg r).isSome := by decide
 
 private theorem bounds (g : Geo a rows m0 P) :
@@ -68,7 +68,7 @@ variable [Host] {c0 : Nat}
 theorem shortPath (hp : Placed code c0) (g : Geo a rows m0 P) {st : MachineState}
     (hpc : st.pc = Host.addrOf (c0 + b2Offset)) (h : Dimensions rows m0 st.data)
     (hn : nbk rows = 0) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (c0 + b28Offset) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦ s.pc = Host.addrOf (c0 + b28Offset) ∧
       At28 rows m0 P s.data) st := by
   let env := frameEnv m0 st.data 336 [(reg m0 .rcx, 48)]
   have hwf := g.rowsWF (ret := 0) h.cm
@@ -174,7 +174,7 @@ private theorem rbpStart (p : BitVec 64) (k r L z : Nat)
 /-- Set up the first complete block, bypassing the paths for a missing row. -/
 theorem fullSetup (hp : Placed code c0) (g : Geo a rows m0 P) {st : MachineState}
     (hpc : st.pc = Host.addrOf (c0 + b4Offset)) (h : Dimensions rows m0 st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (c0 + b18Offset) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦ s.pc = Host.addrOf (c0 + b18Offset) ∧
       Whole rows m0 P 0 s.data) st := by
   let e := frameEnv m0 st.data 336 [(reg m0 .rcx, 48)]
   have hwf := g.rowsWF (ret := 0) h.cm

@@ -34,13 +34,13 @@ variable [Host] {k : Nat}
 
 /-- **The verifier**: from the header's test on. -/
 theorem tail (hp : Placed code k)
-    (hver : ∀ a bytes, Spec (Labels.label NativeRustcVmX64.Vm.Verify.entryLabel) (VerifyPre a bytes)
+    (hver : ∀ a bytes, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Verify.entryLabel) (VerifyPre a bytes)
       (VerifyPost bytes))
     {a : NativeVm.Entry.Areas} {bytes : List UInt8} {words : List UInt64} {pub : Vector UInt64 4}
     {m0 : MachineData} (hpre : LeanvmVerifyPre a bytes words pub m0)
     (hchk : Checks a bytes.length words.length) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b10Offset)) (hT : T10 a bytes words pub m0 st.data) :
-    Eventually (step1 Host.exe)
+    Eventually (step1 Host.exe Host.gotSlot?)
       (Fin a m0 (if Model.verify words pub bytes then 1 else 0)) st := by
   have hst := hpre.1
   have hin := hpre.2.2.1
@@ -197,15 +197,15 @@ theorem tail (hp : Placed code k)
 
 /-- **`leanvm_verify` meets its contract.** -/
 theorem leanvmVerify_spec (hp : Placed code k)
-    (hver : ∀ a bytes, Spec (Labels.label NativeRustcVmX64.Vm.Verify.entryLabel) (VerifyPre a bytes)
+    (hver : ∀ a bytes, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Verify.entryLabel) (VerifyPre a bytes)
       (VerifyPost bytes))
     (a : NativeVm.Entry.Areas) (bytes : List UInt8) (words : List UInt64) (pub : Vector UInt64 4) :
-    Spec (Labels.label NativeRustcVmX64.Vm.LeanvmVerify.entryLabel) (LeanvmVerifyPre a bytes words pub)
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.LeanvmVerify.entryLabel) (LeanvmVerifyPre a bytes words pub)
       (LeanvmVerifyPost a bytes words pub) := by
   intro m0 hpre
   unfold NativeRustcVmX64.Vm.LeanvmVerify.entryLabel
   rw [hp.label entry_at]
-  suffices h : Eventually (step1 Host.exe) (Fin a m0 (if Checks a bytes.length words.length then
+  suffices h : Eventually (step1 Host.exe Host.gotSlot?) (Fin a m0 (if Checks a bytes.length words.length then
       (if Model.verify words pub bytes then 1 else 0) else 0))
       ⟨m0, Host.addrOf (k + entryOffset)⟩ from
     Eventually.mono h fun st ⟨h1, h2, h3, h4, h5⟩ ↦ ⟨h1, h2, h3, h4, h5⟩
@@ -400,7 +400,7 @@ theorem leanvmVerify_spec (hp : Placed code k)
     · intro h; rw [h]; rfl
   have hfin : ∀ {st : MachineState}, st.pc = Host.addrOf (k + b10Offset) →
       Checks a bytes.length words.length → T10 a bytes words pub m0 st.data →
-      Eventually (step1 Host.exe) (Fin a m0 (if Checks a bytes.length words.length then
+      Eventually (step1 Host.exe Host.gotSlot?) (Fin a m0 (if Checks a bytes.length words.length then
         (if Model.verify words pub bytes then 1 else 0) else 0)) st := fun hpc hc hT ↦ by
     rw [ite_eq_left_iff.mpr (fun h ↦ absurd hc h)]
     exact tail hp hver hpre hc hpc hT

@@ -154,7 +154,7 @@ theorem hb6 (hp : Placed code k) : b6.IsInfixAt Host.prog (k + b6Offset) :=
 theorem tableChain_sound (hp : Placed code k) {env : Env} (hwf : env.WF) :
     ∀ (n : Nat) (S S' : SState) (st : MachineState), tableChain (n + 1) S = some S' →
       st.pc = Host.addrOf (k + b6Offset) → Match env S st.data →
-      Eventually (step1 Host.exe)
+      Eventually (step1 Host.exe Host.gotSlot?)
         (fun st' ↦ st'.pc = Host.addrOf (k + b7Offset) ∧ Match env S' st'.data) st := by
   intro n
   induction n with
@@ -235,7 +235,7 @@ theorem hb7 (hp : Placed code k) : b7.IsInfixAt Host.prog (k + b7Offset) :=
 theorem table_step (hp : Placed code k) {m0 : MachineData} (hpre : ScaledFillPre m0) {t kk : Nat}
     (hk : kk < 11) {st : MachineState} (hpc : st.pc = Host.addrOf (k + b5Offset))
     (hI : TInv m0 t kk st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st' ↦
       (kk + 1 < 11 ∧ st'.pc = Host.addrOf (k + b5Offset) ∧ TInv m0 t (kk + 1) st'.data) ∨
       (kk + 1 = 11 ∧ st'.pc = Host.addrOf (k + b8Offset) ∧ TInv m0 t 11 st'.data)) st := by
   have ht := hI.t3

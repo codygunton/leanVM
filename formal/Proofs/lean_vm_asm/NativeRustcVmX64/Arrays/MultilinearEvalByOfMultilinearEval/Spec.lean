@@ -14,14 +14,14 @@ public section
 
 /-- The placed verifier helper writes its result at RDI, using the proved cubic multiplier. -/
 theorem mleOfMultilinearEval_spec [Host] {p : Nat} (hp : Placed code p)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
-    Spec (Labels.label NativeRustcVmX64.Vm.MultilinearEvalByOfMultilinearEval.entryLabel)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.MultilinearEvalByOfMultilinearEval.entryLabel)
       MleOfMultilinearEvalPre MleOfMultilinearEvalPost := by
   intro m hpre
   rw [hp.label NativeRustcVmX64.Vm.MultilinearEvalByOfMultilinearEval.entry_at]
   refine Eventually.bind (entry_step hp hpre) fun s h ↦ ?_
   have conclude (t : MachineState) (ht : t.pc = Host.addrOf (p + b19Offset)) (he : AtEnd m t.data) :
-      Eventually (step1 Host.exe) (fun u ↦
+      Eventually (step1 Host.exe Host.gotSlot?) (fun u ↦
         u.pc = retOf m ∧ rspOf u.data = rspOf m + 8#64 ∧ MleOfMultilinearEvalPost m u.data) t := by
     obtain ⟨hS, _, _, _, _, ho, _, _⟩ := hpre
     refine Eventually.mono (finish hp hS ho ht he) fun _ ⟨hpc, hsp, hv, hc, hs⟩ ↦ ?_

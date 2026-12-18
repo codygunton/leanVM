@@ -27,9 +27,9 @@ theorem weights_next_lane (hp : Placed code k) (g : Geo m) (hS : StackOk m verif
     (h : WRun m before lp b (64 * (i + 1)) d) (hHd : SliceHead m d i 64 (laneFactor lp b i))
     {R : MachineState → Prop}
     (more : ∀ d', i + 1 < 25 → WRun m before lp b (64 * (i + 1)) d' →
-      LaneHead m d' (i + 1) → Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b66Offset)⟩)
-    (done : ∀ d', WRun m before lp b 1600 d' → Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b72Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b71Offset)⟩ := by
+      LaneHead m d' (i + 1) → Eventually (step1 Host.exe Host.gotSlot?) R ⟨d', Host.addrOf (k + b66Offset)⟩)
+    (done : ∀ d', WRun m before lp b 1600 d' → Eventually (step1 Host.exe Host.gotSlot?) R ⟨d', Host.addrOf (k + b72Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨d, Host.addrOf (k + b71Offset)⟩ := by
   have hm : Match (wEnv m d) bodyS d :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨h.body.rsp, trivial⟩ trivial trivial trivial
   refine weights_local_block g hS h.body (o := 8) (blk hp b71_in_code (by simp [b71])) e71 (by intro l h; cases h)
@@ -57,7 +57,7 @@ theorem weights_next_lane (hp : Placed code k) (g : Geo m) (hS : StackOk m verif
       rw [NativeRustcVm.addr_add_add, show 1536 * i + 1536 = 1536 * (i + 1) by omega] at h'
       exact h'
   change st.pc = (if !(18446744073709551552#64 + (wEnv m d).load 0 56 8 == 0#64)
-    then Labels.label label_34 else Host.addrOf (k + b72Offset)) at hpc
+    then Kraken.Labels.label! label_34 else Host.addrOf (k + b72Offset)) at hpc
   rw [hcmp] at hpc
   by_cases hn : i + 1 = 25
   · have hs : st.pc = Host.addrOf (k + b72Offset) := by simpa [hn] using hpc

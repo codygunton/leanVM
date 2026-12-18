@@ -47,7 +47,7 @@ private theorem onOut {st : MachineData} (hf : InBody m st) : OutBody m st :=
 
 private abbrev outEnv (m st : MachineData) := Env.ofMachine st [(fb m, 152), (out m, 48)]
 
-private theorem outMatch [Labels] {st : MachineData} (h : ConstraintsWPre m) (hf : OutBody m st)
+private theorem outMatch [Kraken.Labels] {st : MachineData} (h : ConstraintsWPre m) (hf : OutBody m st)
     (hr : reg st .rbx = out m) : (outEnv m st).WF ∧ Match (outEnv m st) outS st := by
   have hS := Arrays.stackOk_mono h.1 frame_le
   obtain ⟨hm, hn⟩ := h.2.2.1
@@ -111,7 +111,7 @@ private theorem storeSecond (hp : Placed code k) (h : ConstraintsWPre m) (hop : 
     (hf : OutBody m st.data) (hb : reg st.data .rbx = out m)
     (h₀ : EWAt st.data.dmem (out m) (value m 13 + value m 5 * value m 12))
     (h₁ : EWAt st.data.dmem (scratch m 80) (value m 5 * (value m 13 + 1))) :
-    Eventually (step1 Host.exe) (Post m) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Post m) st := by
   obtain ⟨hwf, hm⟩ := outMatch h hf hb
   have hin := b11_in_code.trans hp.1 (by simp [b11])
   rw [← List.take_append_drop 6 b11] at hin
@@ -145,7 +145,7 @@ private theorem storeSecond (hp : Placed code k) (h : ConstraintsWPre m) (hop : 
     exact ⟨h₀', h₁'⟩
 
 private theorem callSecond (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (h : ConstraintsWPre m) (hop : (reg m .rdi).toNat = 4)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b10Offset + firstStore.length))
     (hf : OutBody m st.data) (hb : reg st.data .rbx = out m)
@@ -153,7 +153,7 @@ private theorem callSecond (hp : Placed code k)
     (hcond : EWAt st.data.dmem (scratch m 56) (value m 5))
     (hcondReg : reg st.data .r14 = scratch m 56)
     (h₀ : EWAt st.data.dmem (out m) (value m 13 + value m 5 * value m 12)) :
-    Eventually (step1 Host.exe) (Post m) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Post m) st := by
   have hin := b10_in_code.trans hp.1 (by simp [b10])
   rw [← List.take_append_drop 9 b10] at hin
   have hparts := hin.append
@@ -206,14 +206,14 @@ private theorem callSecond (hp : Placed code k)
   exact storeSecond hp h hop hpc' hfd ho h₀'' h₁
 
 private theorem storeFirst (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (h : ConstraintsWPre m) (hop : (reg m .rdi).toNat = 4)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b10Offset))
     (hf : OutBody m st.data) (hb : reg st.data .rbx = out m)
     (hflag : flagRegs st.data = value m 13) (hcond : EWAt st.data.dmem (scratch m 56) (value m 5))
     (hcondReg : reg st.data .r14 = scratch m 56)
     (hprod : EWAt st.data.dmem (scratch m 8) (value m 5 * value m 12)) :
-    Eventually (step1 Host.exe) (Post m) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Post m) st := by
   obtain ⟨hwf, hm⟩ := outMatch h hf hb
   have hin := b10_in_code.trans hp.1 (by simp [b10])
   rw [← List.take_append_drop 9 b10] at hin
@@ -243,9 +243,9 @@ private theorem storeFirst (hp : Placed code k)
     hflag' hcond' ((Match.reg_eq (r := .r14) hm hm' rfl rfl).trans hcondReg) h₀
 
 private theorem callFirst (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (h : ConstraintsWPre m) (hop : (reg m .rdi).toNat = 4) {st : MachineState}
-    (hready : Ready m k st) : Eventually (step1 Host.exe) (Post m) st := by
+    (hready : Ready m k st) : Eventually (step1 Host.exe Host.gotSlot?) (Post m) st := by
   obtain ⟨hpc, hi⟩ := hready
   have hf := onOut hi.body
   let r := (Host.addrOf (k + b10Offset)).toBitVec
@@ -285,10 +285,10 @@ private theorem callFirst (hp : Placed code k)
 
 /-- The placed `constraints_w` returns exactly two cubic constraints for JUMP and none otherwise. -/
 theorem constraintsW_spec (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
-    Spec (Labels.label entryLabel) ConstraintsWPre ConstraintsWPost := by
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
+    Spec (Kraken.Labels.label! entryLabel) ConstraintsWPre ConstraintsWPost := by
   intro m h
-  rw [show Labels.label entryLabel = Host.addrOf (k + b0Offset) from hp.label entry_at]
+  rw [show Kraken.Labels.label! entryLabel = Host.addrOf (k + b0Offset) from hp.label entry_at]
   have hS := Arrays.stackOk_mono h.1 frame_le
   have hwf := frame_wf (m := m) (vars := fun _ ↦ 0) (ret := 0) hS fun _ hp ↦ hp
   refine exec_then (b0_in_code.trans hp.1 (by simp [b0])) run_b0 hwf (by intro l h; cases h) match_frame
@@ -306,7 +306,7 @@ theorem constraintsW_spec (hp : Placed code k)
     simp only [PcOk, Nat.add_assoc, b1_next] at hc1
     rw [eval_len_le _ (by decide), Env.ofMachine_regs] at hc1
     obtain ⟨ht, hf⟩ := Arrays.pc_cond hc1
-    have hready : Eventually (step1 Host.exe) (Ready m k) s1 := by
+    have hready : Eventually (step1 Host.exe Host.gotSlot?) (Ready m k) s1 := by
       by_cases hn : n m ≤ 5
       · exact defaultCond hp h ((ht (by simp [show (reg m .rdx).toNat ≤ 5 from hn])).trans
           (hp.label label_3_at)) hfb hr hn

@@ -47,7 +47,7 @@ structure Mid (v : Variant) (a : NativeRustcVm.Region) (s : TState) (x : EW) (pt
 
 private theorem present (hp : Pinned v k) (h : Input v a s x pt n m0)
     (hi : Inv v a s x pt n m0 i m) (hj : i < pt.size) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = pc v k 6 ∧ Inv v a s x pt n m0 i st.data ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ st.pc = pc v k 6 ∧ Inv v a s x pt n m0 i st.data ∧
       Equality v pt m0 i st.data) ⟨m, pc v k 3⟩ := by
   let pa := off (p v m0) (24 * i)
   have hew : EWAt m.dmem pa pt[i] := by
@@ -96,7 +96,7 @@ private theorem present (hp : Pinned v k) (h : Input v a s x pt n m0)
 
 /-- Choose `Some pt[i]` when the unsigned coordinate index is in range. -/
 theorem equality_spec (hp : Pinned v k) (h : Input v a s x pt n m0) (hi : Inv v a s x pt n m0 i m) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = pc v k 6 ∧ Inv v a s x pt n m0 i st.data ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ st.pc = pc v k 6 ∧ Inv v a s x pt n m0 i st.data ∧
       Equality v pt m0 i st.data) ⟨m, pc v k 2⟩ := by
   have hwf := wfB (ret := 0) h hi.fr.frame.kept
   refine exec_then (block_at hp 2) (exit_b2 v) hwf nofun (matchB hi.fr) fun st hm hpc ↦ ?_
@@ -137,10 +137,10 @@ abbrev Reject (v : Variant) (s : TState) (x : EW) (pt : Array EW)
 
 /-- The round polynomial either rejects or leaves `msg` and the transcript for the tail. -/
 theorem round_spec (hp : Pinned v k) (h : Input v a s x pt n m0)
-    (hrp : ∀ a s c e, Spec (Labels.label NativeRustcVmX64.Vm.TStateSumcheckRoundPoly.entryLabel)
+    (hrp : ∀ a s c e, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateSumcheckRoundPoly.entryLabel)
       (RoundPolyPre a s c e) (RoundPolyPost a s c e))
     (hi : Inv v a s x pt n m0 i m) (he : Equality v pt m0 i m) :
-    Eventually (step1 Host.exe) (fun st ↦ Reject v s x pt n m0 k st ∨
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ Reject v s x pt n m0 k st ∨
       st.pc = pc v k 8 ∧ ∃ xs msg s1, Mid v a s x pt n m0 i xs msg s1 st.data) ⟨m, pc v k 6⟩ := by
   have g := h.g
   obtain ⟨c, hc, xs, si, hrun, hsz, hxs, hts⟩ := hi.run

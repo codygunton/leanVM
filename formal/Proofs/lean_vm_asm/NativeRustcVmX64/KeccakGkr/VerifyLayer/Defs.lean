@@ -148,14 +148,14 @@ end
 
 public section
 
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem areas_ok {m : MachineData} {n : Nat} {ws rs : List NativeRustcVm.Region}
     (h : Areas m n ws rs) {r : NativeRustcVm.Region} (hr : r ∈ ws ∨ r ∈ rs) : r.Ok m.dmem :=
   h.1 r (List.mem_append.mpr hr)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem areas_ws {m : MachineData} {n : Nat} {ws rs : List NativeRustcVm.Region}
     (h : Areas m n ws rs) {i j : Nat} (hi : i < ws.length) (hj : j < ws.length) (hij : i ≠ j) :
     NativeRustcVm.Apart ws[i].addr ws[i].size ws[j].addr ws[j].size := by
@@ -164,7 +164,7 @@ theorem areas_ws {m : MachineData} {n : Nat} {ws rs : List NativeRustcVm.Region}
   simp only [List.getElem_cons_succ] at h2
   exact h2
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem areas_stack {m : MachineData} {n : Nat} {ws rs : List NativeRustcVm.Region}
     (h : Areas m n ws rs) {w : NativeRustcVm.Region} (hw : w ∈ ws) :
     NativeRustcVm.Apart w.addr w.size (stackBelow m n) (n + 8) := by
@@ -175,7 +175,7 @@ theorem areas_stack {m : MachineData} {n : Nat} {ws rs : List NativeRustcVm.Regi
   unfold NativeRustcVm.Apart at this ⊢
   omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem areas_rs {m : MachineData} {n : Nat} {ws rs : List NativeRustcVm.Region}
     (h : Areas m n ws rs) {w r : NativeRustcVm.Region} (hw : w ∈ stackRegion m n :: ws)
     (hr : r ∈ rs) : NativeRustcVm.Apart w.addr w.size r.addr r.size :=
@@ -228,7 +228,7 @@ theorem Frame.call_at {F oc : Nat} {sl : Slots} {d d' : MachineData} (hf : Frame
     exact hf.ret j hj
   · exact (hs.1 r hr).trans (hf.regs r hr hsl)
 
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- The frame's environment of a body, the regions `ex` beside. -/
 abbrev envB (m0 d : MachineData) (ex : List (BitVec 64 × Nat)) (vars : Nat → BitVec 64)
@@ -241,7 +241,7 @@ theorem Body.rsp {W : BitVec 64 → Prop} {o : Nat} {d : MachineData} (hb : Body
     d.regs.get64 .rsp = (Sym.ptr 0 (o : Int)).eval (envB m0 d ex vars ret) :=
   hb.fr.rsp_eval
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A block's writes in the frame or in the outputs are changes the body allows. -/
 theorem written_chg (g : Geo m0) {W : BitVec 64 → Prop} {d : MachineData} {ex : List (BitVec 64 × Nat)}
     {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
@@ -286,8 +286,8 @@ theorem Body.blk (g : Geo m0) {W : BitVec 64 → Prop} {o o' : Nat} {d : Machine
     (cont : ∀ st, Match (envB m0 d ex vars ret) S' st.data →
       PcOk (envB m0 d ex vars ret) x (Host.addrOf (k + ds.length)) st → Body m0 W o' st.data →
       SameOutside d.dmem st.data.dmem (Written (envB m0 d ex vars ret) S') →
-      Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf k⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) R st) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨d, Host.addrOf k⟩ := by
   refine exec_then hk hrun hwf hret hm fun st hm' hpc ↦ cont st hm' hpc ⟨?_, fun q hq ↦ ?_⟩
     fun q hq ↦ hm'.get?_mem0 hwf hq
   · exact Frame.of_block hb.fr hwf hm' hmid slots_le
@@ -301,9 +301,9 @@ end
 
 public section
 
-variable {m0 : MachineData} [Labels]
+variable {m0 : MachineData} [Kraken.Labels]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- No write outside region 0. -/
 theorem hex0 {W : BitVec 64 → Prop} {d : MachineData} {ex : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
     {ret : BitVec 64} {S : SState} (h : S.mem.all (fun w ↦ w.r == 0) = true) :
@@ -314,7 +314,7 @@ theorem hex0 {W : BitVec 64 → Prop} {d : MachineData} {ex : List (BitVec 64 ×
   simp only [beq_iff_eq] at this
   exact absurd this hr
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **A call** from the body at offset `oc`, the callee using `Sk` bytes of stack below RSP and
 writing `W` (outputs, or the frame's locals above its return address). -/
 theorem Body.call (g : Geo m0) {W : BitVec 64 → Prop} (hWo : ∀ q, W q → outs m0 q) {oc : Nat}

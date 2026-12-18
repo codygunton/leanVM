@@ -63,7 +63,7 @@ public section
 variable {m0 : MachineData} [Host] {k : Nat}
 
 omit [Host] in
-theorem envS_vars [Labels] {F : Nat} {rs : List (BitVec 64 × Nat)} {vals : Nat → BitVec 64}
+theorem envS_vars [Kraken.Labels] {F : Nat} {rs : List (BitVec 64 × Nat)} {vals : Nat → BitVec 64}
     {m : MachineData} {ret : BitVec 64} : (envS m0 m F rs vals ret).vars = vals := rfl
 
 /-- **A position** (`b9`, `b10`): its weight added, back at `b9` or out at `b11`. -/
@@ -71,7 +71,7 @@ theorem wordStep (hp : Placed code k) (h : ProgramBlockValuePre m0) {c : Cx}
     {a left n kk : Nat} {P : UInt64} {S : EW} {st : MachineState}
     (hA : At m0 144 NB k b9Offset (rs0 m0) wr t15 (vv m0 (s15 c a left S P n kk))
       (I15 m0 c a left n kk P S) st) :
-    Eventually (step1 Host.exe) (fun st' ↦ Goal m0 st' ∨
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st' ↦ Goal m0 st' ∨
       (∃ w, kk - 1 ≠ 0 ∧ At m0 144 NB k b9Offset (rs0 m0) wr t15
         (vv m0 (s15 c a left (S + w) (P >>> 16) n (kk - 1)))
         (I15 m0 c a left n (kk - 1) (P >>> 16) (S + w)) st') ∨
@@ -156,7 +156,7 @@ theorem wordLoop (hp : Placed code k) (h : ProgramBlockValuePre m0) {c : Cx} {a 
     ∀ (kk : Nat) (P : UInt64) (S : EW) {st : MachineState},
       At m0 144 NB k b9Offset (rs0 m0) wr t15 (vv m0 (s15 c a left S P n kk))
         (I15 m0 c a left n kk P S) st →
-      Eventually (step1 Host.exe) (fun st' ↦ Goal m0 st' ∨ ∃ S' P',
+      Eventually (step1 Host.exe Host.gotSlot?) (fun st' ↦ Goal m0 st' ∨ ∃ S' P',
         At m0 144 NB k b11Offset (rs0 m0) wr t11a (vv m0 (s15 c a left S' P' n 0))
           (I11a m0 c a left n S') st') st
   | 0, _, _, _, hA => absurd hA.2.2.2.2.2.2.1 (by omega)

@@ -197,13 +197,13 @@ private abbrev statePtr (m0 : MachineData) := reg m0 .rdx
 private abbrev stepN (m0 : MachineData) := (reg m0 .rsi).toNat
 private abbrev pointOff (m0 : MachineData) (i : Nat) : Nat := 80 + 24 * stepN m0 + 24 * i
 
-private theorem point_range [Labels] {a s0 g0 m0} (h : GkrStepPre a s0 g0 m0)
+private theorem point_range [Kraken.Labels] {a s0 g0 m0} (h : GkrStepPre a s0 g0 m0)
     {lo n : Nat} (hle : lo + n ≤ 1592) {q : BitVec 64}
     (hq : NativeRustcVm.InRange (off (statePtr m0) lo) n q) :
     NativeRustcVm.InRange (statePtr m0) gkrStateBytes q :=
   inRange_of_off (pre_gk h).2.1 hle hq
 
-private theorem keep_point [Labels] {a s0 g0 m0} (h : GkrStepPre a s0 g0 m0)
+private theorem keep_point [Kraken.Labels] {a s0 g0 m0} (h : GkrStepPre a s0 g0 m0)
     {d d' : Mem 64} {lo n : Nat} (hle : lo + n ≤ 1592) (hn : 0 < n)
     (hs : NativeRustcVm.SameOutside d d' (NativeRustcVm.InRange (off (statePtr m0) lo) n))
     {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ lo)
@@ -215,7 +215,7 @@ private theorem keep_point [Labels] {a s0 g0 m0} (h : GkrStepPre a s0 g0 m0)
     toNat_off (by omega), toNat_off (by omega)] at hq
   omega
 
-private theorem keep_source [Labels] {a s0 g0 m0} (h : GkrStepPre a s0 g0 m0)
+private theorem keep_source [Kraken.Labels] {a s0 g0 m0} (h : GkrStepPre a s0 g0 m0)
     {d d' : Mem 64} {lo n : Nat} (hle : lo + n ≤ 1592)
     (hs : NativeRustcVm.SameOutside d d' (NativeRustcVm.InRange (off (statePtr m0) lo) n))
     {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 2096)
@@ -226,7 +226,7 @@ private theorem keep_source [Labels] {a s0 g0 m0} (h : GkrStepPre a s0 g0 m0)
     exact fb_not_outs h (by omega) (.inr (point_range h hle hq))
 
 /-- Local writes to the GKR output do not touch the stack frame or its saved slots. -/
-private theorem point_frame [Labels] {a s0 g0 m0} (h : GkrStepPre a s0 g0 m0)
+private theorem point_frame [Kraken.Labels] {a s0 g0 m0} (h : GkrStepPre a s0 g0 m0)
     {d d' : MachineData} (fr : FR m0 24 d) (hsp : rspOf d' = rspOf d)
     (hk : ∀ r, calleeSaved r = true → reg d' r = reg d r) (hkp : Kept d.dmem d'.dmem)
     {lo n : Nat} (hle : lo + n ≤ 1592)
@@ -249,7 +249,7 @@ private theorem point_frame [Labels] {a s0 g0 m0} (h : GkrStepPre a s0 g0 m0)
 private abbrev copyRegions (m0 : MachineData) (lo src width : Nat) : List (BitVec 64 × Nat) :=
   [(off (statePtr m0) lo, width), (off (fb m0) src, width)]
 
-private theorem wf_copy [Labels] {a s0 g0 m0} (h : GkrStepPre a s0 g0 m0)
+private theorem wf_copy [Kraken.Labels] {a s0 g0 m0} (h : GkrStepPre a s0 g0 m0)
     {d : MachineData} (fr : FR m0 24 d) {lo src width : Nat} (hp : lo + width ≤ 1592)
     (hf : src + width ≤ 2096) (hw : 0 < width) :
     (Env.ofMachine d (copyRegions m0 lo src width)).WF := by
@@ -277,7 +277,7 @@ private theorem array_ew {d : Mem 64} {b : BitVec 64} {xs : Array EW} (h : Nativ
   rwa [Array.getElem_toList] at e
 
 /-- All three words are copied in their original order, independent of instruction order. -/
-private theorem copy_ew [Labels] {d : MachineData} {env : Env} {S : SState} (hm : Match env S d)
+private theorem copy_ew [Kraken.Labels] {d : MachineData} {env : Env} {S : SState} (hm : Match env S d)
     {r r' o o' n n' : Nat} {b b' : BitVec 64} {x : EW}
     (hb : env.regions[r]? = some (b, n)) (hb' : env.regions[r']? = some (b', n'))
     (hlo : o' + 24 ≤ n') (hv : NativeRustcVm.EWAt env.mem0 (off b o) x)
@@ -316,7 +316,7 @@ private structure CopyS (a : NativeRustcVm.Region) (m0 : MachineData) (xs y vs :
   copied : ∀ j (hj : j < xs.size), j < i →
     NativeRustcVm.EWAt d.dmem (off (statePtr m0) (pointOff m0 j)) xs[j]
 
-private theorem CopyS.block [Labels] {a m0 xs y vs s i d d'} (h : CopyS a m0 xs y vs s i d)
+private theorem CopyS.block [Kraken.Labels] {a m0 xs y vs s i d d'} (h : CopyS a m0 xs y vs s i d)
     (fr : FR m0 24 d') (hmem : d'.dmem = d.dmem) {env S}
     (hm : Match env S d') (hreg : ∀ r, env.regs r = reg d r)
     (hk : Keeps S keepCopy = true) : CopyS a m0 xs y vs s i d' := by
@@ -333,7 +333,7 @@ private theorem CopyS.block [Labels] {a m0 xs y vs s i d d'} (h : CopyS a m0 xs 
   · rw [hmem]; exact h.copied
 
 /-- A contiguous window of challenge slots was written, preserving the prefix and other regions. -/
-private theorem CopyS.advance [Labels] {a s0 g0 m0 xs y vs s i d d' width}
+private theorem CopyS.advance [Kraken.Labels] {a s0 g0 m0 xs y vs s i d d' width}
     (h : GkrStepPre a s0 g0 m0) (cs : CopyS a m0 xs y vs s i d)
     (hw : 0 < width) (hi : i + width ≤ xs.size)
     (hsp : rspOf d' = rspOf d) (hkp : Kept d.dmem d'.dmem)
@@ -389,7 +389,7 @@ variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {m0 : 
 private theorem copy_done (hp : Placed code k) (h : GkrStepPre a s0 g0 m0) {d : MachineData}
     (cs : CopyS a m0 xs y vs s xs.size d)
     (hrun : run0 s0 g0 m0 = some (⟨vs, y ++ xs⟩, s)) :
-    Eventually (step1 Host.exe) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + b34Offset)⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + b34Offset)⟩ := by
   have hwf := wf0 h cs.fr.frame.kept 0
   obtain ⟨hmid, hmem, hax⟩ := ok_b34
   refine exec_then (infix_of b34_in_code (by simp [b34]) hp) exit_b34 hwf nofun (match_head cs.fr 0)
@@ -419,7 +419,7 @@ private theorem copy_done (hp : Placed code k) (h : GkrStepPre a s0 g0 m0) {d : 
 
 private theorem copy_pair (hp : Placed code k) (h : GkrStepPre a s0 g0 m0) {d : MachineData} {i : Nat}
     (cs : CopyLoop a m0 xs y vs s i d) (hi : 2 * i + 2 ≤ 2 * (xs.size / 2)) :
-    Eventually (step1 Host.exe) (fun st ↦
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦
       (i + 1 = xs.size / 2 ∧ st.pc = Host.addrOf (k + b32Offset) ∧ CopyLoop a m0 xs y vs s (i+1) st.data) ∨
       (i + 1 < xs.size / 2 ∧ st.pc = Host.addrOf (k + b31Offset) ∧ CopyLoop a m0 xs y vs s (i+1) st.data))
         ⟨d, Host.addrOf (k + b31Offset)⟩ := by
@@ -494,7 +494,7 @@ private theorem copy_pair (hp : Placed code k) (h : GkrStepPre a s0 g0 m0) {d : 
 
 private theorem copy_loop (hp : Placed code k) (h : GkrStepPre a s0 g0 m0) {d : MachineData}
     (hs : 2 ≤ xs.size) (cs : CopyLoop a m0 xs y vs s 0 d) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + b32Offset) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ st.pc = Host.addrOf (k + b32Offset) ∧
       CopyLoop a m0 xs y vs s (xs.size / 2) st.data) ⟨d, Host.addrOf (k + b31Offset)⟩ := by
   refine loop (I := fun m st ↦ ∃ i, m = xs.size / 2 - i ∧ 2*i + 2 ≤ 2 * (xs.size / 2) ∧
     st.pc = Host.addrOf (k + b31Offset) ∧ CopyLoop a m0 xs y vs s i st.data)
@@ -508,7 +508,7 @@ private theorem copy_last (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
     {d : MachineData} {i : Nat} (cs : CopyS a m0 xs y vs s i d) (hi : i+1 = xs.size)
     (hax : reg d .rax = BitVec.ofNat 64 (3 * stepN m0)) (hcx : reg d .rcx = BitVec.ofNat 64 i)
     (hrun : run0 s0 g0 m0 = some (⟨vs, y ++ xs⟩, s)) :
-    Eventually (step1 Host.exe) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + b33Offset)⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + b33Offset)⟩ := by
   have hsize := cs.size
   have hs := pre_step h
   change stepN m0 = 1 ∨ stepN m0 = 2 at hs
@@ -566,7 +566,7 @@ private theorem keep_restrict {S : SState} {rs rs' : List Reg64} (hk : Keeps S r
 
 private theorem copy_body (hp : Placed code k) (h : GkrStepPre a s0 g0 m0) {d : MachineData}
     (cs : CopyS a m0 xs y vs s 0 d) (hrun : run0 s0 g0 m0 = some (⟨vs, y ++ xs⟩, s)) :
-    Eventually (step1 Host.exe) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + b25Offset)⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + b25Offset)⟩ := by
   have hsize := cs.size
   have hstep := pre_step h
   change stepN m0 = 1 ∨ stepN m0 = 2 at hstep
@@ -678,7 +678,7 @@ private theorem prefix_block {d d' : MachineData} {S : SState} {lo hi : Nat}
 /-- Write the exact new point, preserving the already evaluated values and transcript. -/
 theorem cp_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0) {d : MachineData}
     (atCp : AtCp a s0 g0 m0 xs y vs s d) :
-    Eventually (step1 Host.exe) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + b23Offset)⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + b23Offset)⟩ := by
   have hsize : xs.size + stepN m0 ≤ 63 := atCp.size
   have hys : y.size = stepN m0 := atCp.ysz
   have hv := atCp.vsz

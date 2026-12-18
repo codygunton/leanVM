@@ -51,7 +51,7 @@ private theorem row_zero {m : MachineData} {i : Nat} (h : m.regs.X2.toNat ≤ i)
   simp [slice, ewsOf]
   omega
 
-private theorem ptr0 [Labels] (env : Env) (r : Nat) : (Sym.ptr r 0).eval env = env.base r := by
+private theorem ptr0 [Kraken.Labels] (env : Env) (r : Nat) : (Sym.ptr r 0).eval env = env.base r := by
   simp [Sym.eval]
 
 private theorem frame_map {m0 st : MachineData} (h : ConstraintsWPre m0) (hf : Fr m0 st) :
@@ -59,13 +59,13 @@ private theorem frame_map {m0 st : MachineData} (h : ConstraintsWPre m0) (hf : F
   obtain ⟨hm, hn, _⟩ := Arrays.frame_ok h.1 hF
   exact ⟨fun i hi ↦ hf.kept _ (hm i hi), hn⟩
 
-private theorem frame_match [Labels] {m0 st : MachineData} (h : ConstraintsWPre m0) (hf : Fr m0 st) :
+private theorem frame_match [Kraken.Labels] {m0 st : MachineData} (h : ConstraintsWPre m0) (hf : Fr m0 st) :
     (Env.ofMachine st [(fb m0, 144)]).WF ∧ Match (Env.ofMachine st [(fb m0, 144)]) frameS st := by
   have hr := frame_map h hf
   exact ⟨wf_one hr.1 hr.2, match_ofMachine ⟨rfl, fun _ ↦ Arrays.frame_aligned h.1 hF rfl, trivial⟩
     (by rw [hf.sp, ptr0]; rfl) trivial trivial trivial trivial⟩
 
-private theorem out_match [Labels] {m0 st : MachineData} (h : ConstraintsWPre m0) (hf : Fr m0 st)
+private theorem out_match [Kraken.Labels] {m0 st : MachineData} (h : ConstraintsWPre m0) (hf : Fr m0 st)
     (hx : st.regs.X19 = m0.regs.X3) :
     (Env.ofMachine st [(fb m0, 144), (out m0, 48)]).WF ∧
       Match (Env.ofMachine st [(fb m0, 144), (out m0, 48)]) outS st := by
@@ -80,7 +80,7 @@ private theorem out_match [Labels] {m0 st : MachineData} (h : ConstraintsWPre m0
   rw [ptr0]
   exact congrArg UInt64.toBitVec hx
 
-private theorem region_writes [Labels] {env : Env} {T : SState} {st : MachineData}
+private theorem region_writes [Kraken.Labels] {env : Env} {T : SState} {st : MachineData}
     (hm : Match env T st) (hwf : env.WF) {r o n sz : Nat} {b : BitVec 64}
     (hb : env.regions[r]? = some (b, sz)) (hle : o + n ≤ sz)
     (hw : ∀ w ∈ T.mem, w.r = r ∧ o ≤ w.off ∧ w.off + w.n ≤ o + n) :
@@ -91,7 +91,7 @@ private theorem region_writes [Labels] {env : Env} {T : SState} {st : MachineDat
     obtain ⟨rfl, rfl⟩ := Option.some.inj hb'
     exact inRange_of_written (hwf.noWrap _ _ _ hb) hle hp hp' ho hn
 
-private theorem writeEW [Labels] {env : Env} {T : SState} {st : MachineData} {r o sz : Nat}
+private theorem writeEW [Kraken.Labels] {env : Env} {T : SState} {st : MachineData} {r o sz : Nat}
     {b : BitVec 64} {x : EW} {s0 s1 s2 : Sym}
     (hm : Match env T st) (hb : env.regions[r]? = some (b, sz)) (hle : o + 24 ≤ sz)
     (h0 : ∀ i < 8, findWrite r (o + i) T.mem = some (s0, i))
@@ -109,7 +109,7 @@ private theorem writeEW [Labels] {env : Env} {T : SState} {st : MachineData} {r 
   · rw [addr_add_add]; exact w1
   · rw [addr_add_add]; exact w2
 
-private theorem loadEW [Labels] {m : MachineData} {rs : List (BitVec 64 × Nat)} {r o n : Nat}
+private theorem loadEW [Kraken.Labels] {m : MachineData} {rs : List (BitVec 64 × Nat)} {r o n : Nat}
     {b : BitVec 64} (hr : rs[r]? = some (b,n)) {x : EW}
     (h : EWAt m.dmem (b + BitVec.ofNat 64 o) x) :
     let e := Env.ofMachine m rs
@@ -126,7 +126,7 @@ private structure Ctx (m0 m : MachineData) : Prop where
   x2 : m.regs.X2 = m0.regs.X2
   x19 : m.regs.X19 = m0.regs.X3
 
-private theorem Ctx.row_match [Labels] {m0 m : MachineData} (h : ConstraintsWPre m0) (hc : Ctx m0 m)
+private theorem Ctx.row_match [Kraken.Labels] {m0 m : MachineData} (h : ConstraintsWPre m0) (hc : Ctx m0 m)
     {n : Nat} (hn : n ≤ 24 * m0.regs.X2.toNat) :
     (Env.ofMachine m [(fb m0, 144), (rp m0, n)]).WF ∧ Match (Env.ofMachine m [(fb m0, 144), (rp m0, n)]) (rowS n) m := by
   let env := Env.ofMachine m [(fb m0, 144), (rp m0, n)]
@@ -155,7 +155,7 @@ private theorem Ctx.eltAt {m0 m : MachineData} (h : ConstraintsWPre m0) (hc : Ct
     ((NativeRustcVm.Layout.Same.of_sameOutside hc.same fun _ hj ↦
       Arrays.not_inRange_of_apart hap.symm hr.2 hn hj).sub (k := 24) (by omega)) le_rfl
 
-private theorem Ctx.step [Labels] {m0 m m' : MachineData} {rs : List (BitVec 64 × Nat)} {T S : SState}
+private theorem Ctx.step [Kraken.Labels] {m0 m m' : MachineData} {rs : List (BitVec 64 × Nat)} {T S : SState}
     (h : ConstraintsWPre m0) (hc : Ctx m0 m) (hm : Match (Env.ofMachine m rs) S m)
     (hm' : Match (Env.ofMachine m rs) T m') (hwf : (Env.ofMachine m rs).WF)
     (hr : rs[0]? = some (fb m0, 144)) (hk : SetupOk S T = true)
@@ -338,7 +338,7 @@ private theorem prologue (hp : Placed code k) {m0 : MachineData} (h : Constraint
 
 /-- The two products and the two cubic result stores. -/
 private theorem tail (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {m0 : MachineData} (h : ConstraintsWPre m0) (h4 : m0.regs.X0.toNat = 4) {st : MachineState}
     (hr : AtMul k m0 st) : Eventually (step1 Host.exe) (Post m0) st := by
   obtain ⟨hpc, ha⟩ := hr
@@ -494,8 +494,8 @@ private theorem tail (hp : Placed code k)
 
 /-- **`constraints_w` meets its contract.** -/
 theorem constraintsW_spec (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
-    Spec (Labels.label NativeRustcVmArm.Vm.ConstraintsW.entryLabel) ConstraintsWPre ConstraintsWPost := by
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.ConstraintsW.entryLabel) ConstraintsWPre ConstraintsWPost := by
   intro m0 hpre
   rw [hp.label (j := entryOffset) entry_at]
   obtain ⟨hwf, hm⟩ := entry_match (F := 144) hpre.1 (by decide) rfl

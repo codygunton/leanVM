@@ -13,7 +13,7 @@ open NativeRustcVmX64.Arrays (eval_load eval_xor eval_add eval_reg ewAt_of_write
 
 public section
 
-abbrev MulSpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost
+abbrev MulSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost
 
 private theorem mul_le : F + ewMulStack ≤ N := by decide
 
@@ -39,7 +39,7 @@ theorem accumulate (hp : Placed code k) (hmul : MulSpec) (p : Pre m) {st : Machi
     (hpc : st.pc = Host.addrOf (k + b6Offset)) (h : ProdBase m j q st.data)
     (hptr : reg st.data .rbp = loc m 152) (hval : EWAt st.data.dmem (loc m 40) (prod m j q (len m)))
     (cont : ∀ s : MachineState, s.pc = Host.addrOf (k + b8Offset) → Outer m (j + 1) s.data →
-      Eventually (step1 Host.exe) (Goal m) s) : Eventually (step1 Host.exe) (Goal m) st := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Goal m) s) : Eventually (step1 Host.exe Host.gotSlot?) (Goal m) st := by
   have hS := p.1.1
   have hLam := p.1.2.2.2.1
   have hf := h.fixed.fr

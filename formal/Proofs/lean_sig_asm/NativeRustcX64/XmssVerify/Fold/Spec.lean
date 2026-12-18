@@ -25,7 +25,7 @@ variable [Host] {r : Run}
 `b59`. -/
 theorem level (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {z : Nat} {cur : List UInt8}
     {m : MachineData} (h : AtLevel r z cur m) :
-    Eventually (step1 Host.exe) (fun st ↦
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦
       (z + 1 < 32 ∧ st.pc = r.pc b53Offset ∧ AtLevel r (z + 1) (r.foldStep cur z) st.data) ∨
         (z + 1 = 32 ∧ st.pc = r.pc b59Offset ∧ AtCmp r (r.foldStep cur z) st.data))
       ⟨m, r.pc b53Offset⟩ :=
@@ -36,7 +36,7 @@ theorem level (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {z : Nat} {cu
 the fold after all 32. -/
 theorem loop (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) (leaf : List UInt8) :
     ∀ n z, z + n = 32 → ∀ m, AtLevel r z (r.foldUpTo leaf z) m →
-      Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b59Offset ∧
+      Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ st.pc = r.pc b59Offset ∧
         AtCmp r (r.foldUpTo leaf 32) st.data) ⟨m, r.pc b53Offset⟩
   | 0, _, hn, _, h => absurd h.1 (by omega)
   | n + 1, z, hn, m, h =>

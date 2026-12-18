@@ -19,14 +19,14 @@ def summand (m0 : MachineData) (i : Nat) (fs : Array FormW) (xs : Array EW) : EW
   wt m0 i * (dotC m0 i xs + dotF m0 fs xs)
 
 /-- The frame's words the rest of the iteration reads. -/
-abbrev keepW [Labels] (m0 : MachineData) (i : Nat) (f : EW) : List (Nat × UInt64) :=
+abbrev keepW [Kraken.Labels] (m0 : MachineData) (i : Nat) (f : EW) : List (Nat × UInt64) :=
   loopW m0 i f ++ (saveCounts i ++ saveTab i)
 
 /-- With the forms' pointer the form dot saved at `48`. -/
-abbrev tailW [Labels] (m0 : MachineData) (i : Nat) (f : EW) : List (Nat × UInt64) :=
+abbrev tailW [Kraken.Labels] (m0 : MachineData) (i : Nat) (f : EW) : List (Nat × UInt64) :=
   keepW m0 i f ++ [(48, .ofBitVec (fR m0 i + 15832#64))]
 
-structure Weighted [Labels] (a : NativeRustcVm.Region) (m0 : MachineData) (i : Nat) (acc : Acc)
+structure Weighted [Kraken.Labels] (a : NativeRustcVm.Region) (m0 : MachineData) (i : Nat) (acc : Acc)
     (xs : Array EW) (s' : TState) (w : EW) (d : MachineData) : Prop where
   bd : Bd m0 384 N slots (outs m0) 8 d
   fw : FW m0 d (tailW m0 i acc.2.1)
@@ -66,16 +66,16 @@ private theorem weight_value (h : TableTermsPre a s heights forms m0) {i : Nat} 
 /-- The form evaluations are weighted by the form powers; the sum of both dots is multiplied
 by this table's weight. -/
 theorem weight_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
-    (hdot : Spec (Labels.label NativeRustcVmX64.Vm.Dot.entryLabel) DotPre DotPost)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hdot : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Dot.entryLabel) DotPre DotPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {i : Nat} (hi : i < 6) {acc : Acc} {xs : Array EW} {s' : TState} {d : MachineData}
     (H : FormsDone a m0 i acc xs s' (dotC m0 i xs)
       ((forms.getD i #[]).getD 0 #[] |>.evaluate xs)
       ((forms.getD i #[]).getD 1 #[] |>.evaluate xs)
       ((forms.getD i #[]).getD 2 #[] |>.evaluate xs) d)
     (cont : ∀ d', Weighted a m0 i acc xs s' (summand m0 i (forms.getD i #[]) xs) d' →
-      Eventually (step1 Host.exe) (Goal a s heights forms m0) ⟨d', Host.addrOf (k + b11Offset)⟩) :
-    Eventually (step1 Host.exe) (Goal a s heights forms m0) ⟨d, Host.addrOf (k + b9Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Goal a s heights forms m0) ⟨d', Host.addrOf (k + b11Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s heights forms m0) ⟨d, Host.addrOf (k + b9Offset)⟩ := by
   let ra9 := (Host.addrOf (k + b9Offset + b9.length)).toBitVec
   let e9 := E m0 d [] ra9
   have wf9 : e9.WF := wf_nil h H.bd.fr.kept

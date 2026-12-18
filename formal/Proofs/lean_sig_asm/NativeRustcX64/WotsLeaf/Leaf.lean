@@ -70,7 +70,7 @@ variable [Host]
 @[expose] def LeafSpec : Prop :=
   ∀ (x : List UInt8) (r : Run), Placed Sphincs.WotsLeaf.code r.k → Callees → r.Pre →
     x.length = 40 → ∀ m, r.AtEnds x m →
-      Eventually (step1 Host.exe) (r.Done (1 :: (x ++ r.leafOf x)))
+      Eventually (step1 Host.exe Host.gotSlot?) (r.Done (1 :: (x ++ r.leafOf x)))
         ⟨m, Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b42Offset)⟩
 
 /-- **The leaf region is proved.** -/

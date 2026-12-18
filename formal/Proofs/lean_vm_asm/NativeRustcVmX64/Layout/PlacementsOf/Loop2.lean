@@ -20,7 +20,7 @@ open NativeRustcVm (WordAt WordsAt wordOf)
 @[expose] public section
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- **The third loop** at `.L12`: the placements of the columns below `c` written. -/
 structure I3 (m0 : MachineData) (c : Nat) (d : MachineData) : Prop where
@@ -51,7 +51,7 @@ variable [Host] {k : Nat} {m0 : MachineData}
 /-- **A turn of the second loop**: the offset of stacked column `i` copied into `offsets`. -/
 theorem turn2 (hp : Placed code k) (hF : Facts m0) {i : Nat} (hi : i < 108) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b16Offset)) (hI : I2 m0 i st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ (i + 1 < 108 ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b16Offset) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦ (i + 1 < 108 ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b16Offset) ∧
       I2 m0 (i + 1) s.data) ∨ (i + 1 = 108 ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b18Offset) ∧ I2 m0 108 s.data)) st := by
   have hrsp := hF.rsp
   have hbl : i < blockList.length := by rw [blockList_length]; exact hi
@@ -196,7 +196,7 @@ theorem turn2 (hp : Placed code k) (hF : Facts m0) {i : Nat} (hi : i < 108) {st 
 /-- **The second loop**, to `.L13`'s predecessor `b18`. -/
 theorem loop2 (hp : Placed code k) (hF : Facts m0) {i : Nat} (hi : i < 108) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b16Offset)) (hI : I2 m0 i st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b18Offset) ∧ I2 m0 108 s.data) st :=
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b18Offset) ∧ I2 m0 108 s.data) st :=
   Sym.loop (fun n s ↦ ∃ i, i < 108 ∧ 108 - i = n ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b16Offset) ∧ I2 m0 i s.data)
     (fun n s ⟨i, hi, hn, hpc, hI⟩ ↦ Eventually.mono (turn2 hp hF hi hpc hI) fun s' h ↦ by
       rcases h with ⟨hlt, hpc', hI'⟩ | ⟨-, hpc', hI'⟩
@@ -207,7 +207,7 @@ theorem loop2 (hp : Placed code k) (hF : Facts m0) {i : Nat} (hi : i < 108) {st 
 /-- **`b18`, `b19`**: the `q_keccak` column's offset, the third loop's head. -/
 theorem to3 (hp : Placed code k) (hF : Facts m0) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b18Offset)) (hI : I2 m0 108 st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b22Offset) ∧ I3 m0 0 s.data) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b22Offset) ∧ I3 m0 0 s.data) st := by
   obtain ⟨hok18, hmem18, h3, hK18⟩ := ok_b18
   refine step0 hF (b18_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b18 nofun hpc hI.b hok18
     hmem18 fun st1 hm1 hpc1 hb1 hd1 ↦ ?_

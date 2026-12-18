@@ -27,12 +27,12 @@ variable {m : MachineData}
 theorem local_operand {o : Nat} (h₁ : 8 ≤ o) (h₂ : o + 24 ≤ 3920) :
     wOperand m (off (wBase m) o) := .inl ⟨o, h₁, h₂, rfl⟩
 
-variable [Labels] in
+variable [Kraken.Labels] in
 theorem wRead {d : MachineData} {ret : BitVec 64} {o : Nat} {w : UInt64}
     (h : WordAt d.dmem (off (wBase m) o) w) : (wLoad o).eval (wEnv m d ret) = w.toBitVec :=
   NativeRustcVmX64.Field.loadWord h
 
-variable [Labels] in
+variable [Kraken.Labels] in
 theorem wReadEW {d : MachineData} {ret : BitVec 64} {o : Nat} {x : EW}
     (h : EWAt d.dmem (off (wBase m) o) x) :
     (wLoad o).eval (wEnv m d ret) = x.c0.toBitVec ∧
@@ -44,7 +44,7 @@ theorem wReadEW {d : MachineData} {ret : BitVec 64} {o : Nat} {x : EW}
   rw [NativeRustcVm.addr_add_add] at h1 h2
   exact ⟨wRead h0, wRead h1, wRead h2⟩
 
-variable [Labels] in
+variable [Kraken.Labels] in
 theorem wStore {d d' : MachineData} {ret : BitVec 64} {S : SState} {o : Nat} {v : Sym} {w : UInt64}
     (hm : Match (wEnv m d ret) S d') (h : wWrite S 0 o v) (ho : o + 8 ≤ 3928)
     (hv : v.eval (wEnv m d ret) = w.toBitVec) : WordAt d'.dmem (off (wBase m) o) w :=
@@ -63,7 +63,7 @@ theorem weights_local_block (g : Geo m) (hS : StackOk m verifyLayerStack) {d : M
       PcOk (wEnv m d ret) x (Host.addrOf (k + ds.length)) st → Body m (wWeights m) o st.data →
       SameOutside d.dmem st.data.dmem (wLocal m) → Kept d.dmem st.data.dmem →
       (∀ a n, a + n ≤ 3928 → missB a n S = true → FrSame m d.dmem st.data.dmem a n) →
-      Eventually (step1 Host.exe) R st) : Eventually (step1 Host.exe) R ⟨d, Host.addrOf k⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) R st) : Eventually (step1 Host.exe Host.gotSlot?) R ⟨d, Host.addrOf k⟩ := by
   have hwf := wf0 hS hb (vars := fun _ ↦ 0) (ret := ret)
   have h0 : S.mem.all (fun w ↦ w.r == 0) = true := List.all_eq_true.mpr
     fun w hw' ↦ beq_iff_eq.mpr (hw w hw').1
@@ -86,7 +86,7 @@ theorem weights_local_block (g : Geo m) (hS : StackOk m verifyLayerStack) {d : M
 
 /-- Call the cubic multiplier into one of the two scratch triples used by the loops. -/
 theorem weights_call_mul (g : Geo m) (hS : StackOk m verifyLayerStack)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {st : MachineState} {E : Env} {next : Int64} {R : MachineState → Prop} {o : Nat}
     (hb : Body m (wWeights m) 0 st.data) (hpc : PcOk E (.call NativeRustcVmX64.Vm.EWMul.entryLabel) next st)
     (hd : reg st.data .rdi = off (wBase m) o) (ho : o = 16 ∨ o = 72)
@@ -96,7 +96,7 @@ theorem weights_call_mul (g : Geo m) (hS : StackOk m verifyLayerStack)
         ((ewOf st.data.dmem (reg st.data .rsi)).mul (ewOf st.data.dmem (reg st.data .rdx))) →
       Saved st.data st'.data → SameOutside st.data.dmem st'.data.dmem (wLocal m) →
       (∀ a n, 8 ≤ a → a + n ≤ 3928 → a + n ≤ o ∨ o + 24 ≤ a → FrSame m st.data.dmem st'.data.dmem a n) →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+      Eventually (step1 Host.exe Host.gotSlot?) R st') : Eventually (step1 Host.exe Host.gotSlot?) R st := by
   have hsp : rspOf st.data = wBase m := by rw [hb.fr.sp]; simp [off]
   have hstack : 3920 + ewMulStack ≤ verifyLayerStack := by decide
   have hc := callStackOk hS hstack (by decide) hsp hb.fr.kept

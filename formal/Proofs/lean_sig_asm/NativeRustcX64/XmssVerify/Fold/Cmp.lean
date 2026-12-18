@@ -60,9 +60,9 @@ theorem cmpStep (hp : Placed code r.k) (hpre : r.Pre) {ds : List Directive} {j j
     (hw : Run.frameWrites S' && Run.noWriteIn S' 160 40 && Run.noWriteIn S' 4336 2264 = true)
     {node : List UInt8} {m : MachineData} (h : CmpAt r node locs i m)
     (k : ∀ m', CmpAt r node cmpLocs (i + 1) m' →
-      Eventually (step1 Host.exe) (r.Done (node == r.pk.merkleRoot)) ⟨m', r.pc j'⟩)
+      Eventually (step1 Host.exe Host.gotSlot?) (r.Done (node == r.pk.merkleRoot)) ⟨m', r.pc j'⟩)
     (hrsp : S'.reg .rsp = some (.ptr 0 0) := by rfl) :
-    Eventually (step1 Host.exe) (r.Done (node == r.pk.merkleRoot)) ⟨m, r.pc j⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (r.Done (node == r.pk.merkleRoot)) ⟨m, r.pc j⟩ := by
   subst hj
   obtain ⟨hl, hF, hI, htake, hH⟩ := h
   simp only [Bool.and_eq_true] at hw
@@ -110,7 +110,7 @@ theorem cmpStep (hp : Placed code r.k) (hpre : r.Pre) {ds : List Directive} {j j
 /-- **`b79`**: all 20 bytes equal, RAX `1`, returned. -/
 theorem cmpLast (hp : Placed code r.k) (hpre : r.Pre) {node : List UInt8} {m : MachineData}
     (h : CmpAt r node cmpLocs 20 m) :
-    Eventually (step1 Host.exe) (r.Done (node == r.pk.merkleRoot)) ⟨m, r.pc b79Offset⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (r.Done (node == r.pk.merkleRoot)) ⟨m, r.pc b79Offset⟩ := by
   obtain ⟨hl, hF, -, htake, -⟩ := h
   have hv : (node == r.pk.merkleRoot) = true := by
     rw [List.take_of_length_le (by omega), List.take_of_length_le (by rw [length_root])] at htake
@@ -129,7 +129,7 @@ theorem cmpLast (hp : Placed code r.k) (hpre : r.Pre) {node : List UInt8} {m : M
 the key's root. -/
 theorem cmp (hp : Placed code r.k) (hpre : r.Pre) {node : List UInt8} {m : MachineData}
     (h : AtCmp r node m) :
-    Eventually (step1 Host.exe) (r.Done (node == r.pk.merkleRoot)) ⟨m, r.pc b59Offset⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (r.Done (node == r.pk.merkleRoot)) ⟨m, r.pc b59Offset⟩ := by
   obtain ⟨hl, hF, hI, hH⟩ := h
   exact cmpStep hp hpre b59_in_code b59_next (i := 0) (locs := nodeLocs) run_b59 (by decide) (by decide) (by decide)
     ⟨hl, hF, hI, rfl, hH⟩ fun _ h ↦

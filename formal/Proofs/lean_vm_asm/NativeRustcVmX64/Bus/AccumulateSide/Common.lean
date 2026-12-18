@@ -66,7 +66,7 @@ abbrev BA (L : LayoutW) (rows : Array Nat) (bl : List NativeRustcVm.Data.Block) 
   (bl.map (blockW L.tableLogHeights rows)).toArray
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- `AccumulateSidePre`'s conjuncts. -/
 structure Pre (L : LayoutW) (rows : Array Nat) (bl : List NativeRustcVm.Data.Block)
@@ -123,7 +123,7 @@ end
 
 public section
 
-theorem pre_of [Labels] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.Block}
+theorem pre_of [Kraken.Labels] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.Block}
     {Fm : Array (Array FormW)} {SL : BusLayoutW} {m0 : MachineData}
     (h : AccumulateSidePre L rows bl Fm SL m0) : Pre L rows bl Fm SL m0 := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19,
@@ -160,7 +160,7 @@ theorem all_isLoc {D : List (Sym × Nat)} (h : D.all (fun p ↦ loc0 p.1) = true
   List.all_eq_true.mpr fun p hp ↦ isLoc_of_loc0 (List.all_eq_true.mp h p hp)
 
 section
-variable [Labels] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.Block}
+variable [Kraken.Labels] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.Block}
   {Fm : Array (Array FormW)} {SL : BusLayoutW} {m0 : MachineData}
 
 theorem Pre.spN (h : Pre L rows bl Fm SL m0) : N ≤ (rspOf m0).toNat := h.stack.1
@@ -215,7 +215,7 @@ end
 
 
 section
-variable [Labels] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.Block}
+variable [Kraken.Labels] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.Block}
   {Fm : Array (Array FormW)} {SL : BusLayoutW} {m0 : MachineData}
 
 abbrev envRo (m0 m : MachineData) (rest : List (BitVec 64 × Nat)) (ret : BitVec 64)
@@ -248,7 +248,7 @@ theorem wfRo (h : Pre L rows bl Fm SL m0) {m : MachineData}
       have hr' := (List.getElem?_eq_some_iff.mp (show rest[r]? = _ from hb)).1
       exact (hro (List.mem_range'_1.mpr (by omega))).elim
 
-omit [Labels] in
+omit [Kraken.Labels] in
 private theorem frame_write_bounds {m : MachineData} {rest : List (BitVec 64 × Nat)}
     {vs : Nat → BitVec 64} {ret : BitVec 64} {S : SState} {q : BitVec 64}
     (hw : S.mem.all (fun w ↦ w.r == 0) = true) (hW : Written (envRo m0 m rest ret vs) S q) :
@@ -357,8 +357,8 @@ theorem St.run (h : Pre L rows bl Fm SL m0) {rest : List (BitVec 64 × Nat)} {sz
       St m0 O V D' o' st.data →
       (∀ s c, loc0 s = true → content sz S' s = some c →
         tval [(fb m0, F + 8)] st.data s = UInt64.ofBitVec (c.eval (envRo m0 m rest ret vs))) →
-      Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf k⟩ :=
+      Eventually (step1 Host.exe Host.gotSlot?) R st) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨m, Host.addrOf k⟩ :=
   exec_then_ro hk hrun hwf (fun l hl ↦ hret l hl) hm fun st hm' hpc ↦ cont st hm' hpc
     ⟨body_frame h hfr hwf hm' hmid hw,
       fun q hq ↦ (hm'.get?_mem0_ro hwf fun hW ↦ hq (.inr (written_stack h hw
@@ -375,7 +375,7 @@ theorem St.run (h : Pre L rows bl Fm SL m0) {rest : List (BitVec 64 × Nat)} {sz
 
 omit [Host] in
 /-- **Other outputs**: more outputs. -/
-theorem St.widen [Labels] {O O' : BitVec 64 → Prop} {V : Nat → UInt64} {D : List (Sym × Nat)}
+theorem St.widen [Kraken.Labels] {O O' : BitVec 64 → Prop} {V : Nat → UInt64} {D : List (Sym × Nat)}
     {o : Nat} {m : MachineData} (hst : St m0 O V D o m) (hO : ∀ q, O q → O' q) :
     St m0 O' V D o m :=
   ⟨hst.fr, NativeRustcVm.SameOutside.mono hst.same fun q hq ↦ hq.imp_left (hO q), hst.hd⟩
@@ -383,14 +383,14 @@ theorem St.widen [Labels] {O O' : BitVec 64 → Prop} {V : Nat → UInt64} {D : 
 omit [Host] in
 /-- **More values**: a description holding with a table `V` holds with a table `V'` agreeing on
 its indices, and more locations `E`. -/
-theorem St.add [Labels] {O : BitVec 64 → Prop} {V V' : Nat → UInt64} {D E : List (Sym × Nat)}
+theorem St.add [Kraken.Labels] {O : BitVec 64 → Prop} {V V' : Nat → UInt64} {D E : List (Sym × Nat)}
     {o : Nat} {m : MachineData} (hst : St m0 O V D o m) (hV : ∀ p ∈ D, V p.2 = V' p.2)
     (hE : Holds [(fb m0, F + 8)] V' E m) : St m0 O V' (D ++ E) o m :=
   ⟨hst.fr, hst.same, (hst.hd.congrV hV).append hE⟩
 
 omit [Host] in
 /-- **Fewer values.** -/
-theorem St.sub [Labels] {O : BitVec 64 → Prop} {V : Nat → UInt64} {D D' : List (Sym × Nat)}
+theorem St.sub [Kraken.Labels] {O : BitVec 64 → Prop} {V : Nat → UInt64} {D D' : List (Sym × Nat)}
     {o : Nat} {m : MachineData} (hst : St m0 O V D o m) (hD : ∀ p ∈ D', p ∈ D) :
     St m0 O V D' o m :=
   ⟨hst.fr, hst.same, hst.hd.mono hD⟩
@@ -401,14 +401,14 @@ theorem St.call (h : Pre L rows bl Fm SL m0) {l : Label} {P : MachineData → Pr
     {Q : MachineData → MachineData → Prop} {Nc lo n : Nat} {st : MachineState} {next : Int64}
     {R : MachineState → Prop} {O W : BitVec 64 → Prop} {V : Nat → UInt64} {D : List (Sym × Nat)}
     (hst : St m0 O V D 0 st.data) (hle : F + Nc ≤ N) (hlo : lo + n ≤ 240)
-    (hD : D.all (fun p ↦ callOk lo n p.1) = true) (hspec : Spec (Labels.label l) P Q)
-    (hpc : st.pc = Labels.label l ∧ retOf st.data = next) (hP : P st.data)
+    (hD : D.all (fun p ↦ callOk lo n p.1) = true) (hspec : Spec (Kraken.Labels.label! l) P Q)
+    (hpc : st.pc = Kraken.Labels.label! l ∧ retOf st.data = next) (hP : P st.data)
     (hW : ∀ q, W q → O q ∧ ¬ NativeRustcVm.InRange (fb m0) (F + 8) q)
     (hQ : ∀ m', Q st.data m' → NativeRustcVm.SameOutside st.data.dmem m'.dmem (fun q ↦
       NativeRustcVm.InRange (stackBelow st.data Nc) Nc q ∨
         NativeRustcVm.InRange (off (fb m0) lo) n q ∨ W q) ∧ Saved st.data m')
-    (cont : ∀ m2, St m0 O V D 8 m2 → Q st.data m2 → Eventually (step1 Host.exe) R ⟨m2, next⟩) :
-    Eventually (step1 Host.exe) R st := by
+    (cont : ∀ m2, St m0 O V D 8 m2 → Q st.data m2 → Eventually (step1 Host.exe Host.gotSlot?) R ⟨m2, next⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R st := by
   have hsp : rspOf st.data = fb m0 := by rw [hst.fr.sp, off_zero]
   have hF : F = 288 := rfl
   have hnotR : ∀ j, j < F + 8 → (j < lo ∨ lo + n ≤ j) → ¬ (NativeRustcVm.InRange

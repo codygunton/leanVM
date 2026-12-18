@@ -55,7 +55,7 @@ theorem terminal_tag (hp : Placed code k) (c : Ctx a s level ba b w rounds m)
     (hok : (after bl body).mem = [] ∧ (after bl body).regs = body.regs)
     {st : MachineState} (hf : Fr m 8 st.data) (hpc : st.pc = Host.addrOf (k + j))
     (htag : WordAt st.data.dmem (loc m 48) 1) :
-    Eventually (step1 Host.exe) (fun v ↦ (∀ r, reg v.data r = reg st.data r) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun v ↦ (∀ r, reg v.data r = reg st.data r) ∧
       v.data.dmem = st.data.dmem ∧ v.pc = Host.addrOf (k + j + 2)) st := by
   refine (cond_spec hp c hb (by intro h; rw [h] at hlen; cases hlen) hex hok hf hpc).bind
     fun v ⟨hr, hd, pc⟩ ↦ .done _ ⟨hr, hd, ?_⟩
@@ -77,13 +77,13 @@ private theorem basis_local_apart (c : Ctx a s level ba b w rounds m)
 
 /-- Run `BasisW::eval` on the rotated point, spilling the old claim and tail pointer first. -/
 theorem rotate (hp : Placed code k) (c : Ctx a s level ba b w rounds m)
-    (hbw : ∀ ba b, Spec (Labels.label NativeRustcVmX64.Vm.BasisWEval.entryLabel) (BasisWEvalPre ba b) (BasisWEvalPost b))
+    (hbw : ∀ ba b, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BasisWEval.entryLabel) (BasisWEvalPre ba b) (BasisWEvalPost b))
     {st : MachineState} {base : MachineData} {folded tail : Array EW} {claim : EW} {t : TState}
     (hpc : st.pc = Host.addrOf (k + b27Offset)) (I : PointAt a m base st.data folded tail w claim t)
     (hfold : folded.size ≤ 32) {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = Host.addrOf (k + b29Offset) →
       BasisAt a m base st'.data folded tail w claim (b.eval (rotated m (w.alphas ++ tail))) t →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+      Eventually (step1 Host.exe Host.gotSlot?) R st') : Eventually (step1 Host.exe Host.gotSlot?) R st := by
   let rot := rotated m (w.alphas ++ tail)
   have hrl : rot.toList.length ≤ 30 := I.buf.1
   let E := argEnv m st.data 2256 24 [] (fun _ ↦ 0) (Host.addrOf (k + b27Offset + b27.length)).toBitVec

@@ -18,12 +18,12 @@ variable [Host] {m : MachineData} {k : Nat} {lp : Array EW} {b : EW} {before : D
   {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW}
 
 private theorem slices_loop (hp : Placed code k) (hpre : VerifyLayerPre a s c m) (g : Geo m)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hIn : WInputs m lp b before) {i : Nat} (hi : i < 25) {R : MachineState → Prop}
     (done : ∀ d', WRun m before lp b (64 * (i + 1)) d' → SliceHead m d' i 64 (laneFactor lp b i) →
-      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b71Offset)⟩) :
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨d', Host.addrOf (k + b71Offset)⟩) :
     ∀ n z d, 64 - z = n → z < 64 → WRun m before lp b (64 * i + z) d →
-      SliceHead m d i z (laneFactor lp b i) → Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b69Offset)⟩ := by
+      SliceHead m d i z (laneFactor lp b i) → Eventually (step1 Host.exe Host.gotSlot?) R ⟨d, Host.addrOf (k + b69Offset)⟩ := by
   intro n
   induction n with
   | zero => intro z d hn hz; omega
@@ -34,11 +34,11 @@ private theorem slices_loop (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
     · exact done d' h' (hz' ▸ hd')
 
 private theorem lanes_loop (hp : Placed code k) (hpre : VerifyLayerPre a s c m) (g : Geo m)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hIn : WInputs m lp b before) {R : MachineState → Prop}
-    (done : ∀ d', WRun m before lp b 1600 d' → Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b72Offset)⟩) :
+    (done : ∀ d', WRun m before lp b 1600 d' → Eventually (step1 Host.exe Host.gotSlot?) R ⟨d', Host.addrOf (k + b72Offset)⟩) :
     ∀ n i d, 25 - i = n → i < 25 → WRun m before lp b (64 * i) d → LaneHead m d i →
-      Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b66Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨d, Host.addrOf (k + b66Offset)⟩ := by
   intro n
   induction n with
   | zero => intro i d hn hi; omega
@@ -53,7 +53,7 @@ private theorem lanes_loop (hp : Placed code k) (hpre : VerifyLayerPre a s c m) 
 those 1600 cubic values, and the transcript and every high frame byte except the result pointer
 are preserved. -/
 theorem weights_run (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {d : MachineData} (hb : Body m (wFront m) 8 d) (hlp : lp.size = 11)
     (hbeta : EWAt d.dmem (off (wBase m) 552) b)
     (hlanes : EWsAt d.dmem (off (wBase m) 576) (laneEq lp).toList)
@@ -66,8 +66,8 @@ theorem weights_run (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
       WordAt d'.dmem (off (wBase m) 136) (.ofBitVec (wScratch m)) →
       TStateAt d'.dmem (tA m) a s' →
       (∀ o n, 112 ≤ o → o + n ≤ 3928 → (o + n ≤ 136 ∨ 144 ≤ o) → FrSame m d.dmem d'.dmem o n) →
-      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b72Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b65Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨d', Host.addrOf (k + b72Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨d, Host.addrOf (k + b65Offset)⟩ := by
   have g := geo_of hpre
   have hIn : WInputs m lp b d.dmem := ⟨hlp, hbeta, hlanes, hslices, hzp⟩
   refine weights_entry hp g (pre_stack hpre) hb hIn hsc fun d₁ h₁ hd₁ ↦ ?_

@@ -21,7 +21,7 @@ open NativeVm.Transcript (sortD)
 @[expose] public section
 
 /-- **The check's invariant** at `.L26`: the first `i` top nodes match the root. -/
-structure DI [Labels] (a : NativeRustcVm.Region) (s : TState) (Q : Array UInt64) (m0 : MachineData)
+structure DI [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (Q : Array UInt64) (m0 : MachineData)
     (root : RootW) (top : List NodeW) (sh : TState) (i : Nat) (d : MachineData) : Prop where
   fr : QF m0 8 d
   loc : Loc m0 root d
@@ -92,7 +92,7 @@ theorem exit_ok (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0) {root : 
     (hpc : st.pc = Host.addrOf (k + b34Offset)) (hf : QF m0 8 st.data)
     (hrows : RowsAt st.data.dmem (off (fQ m0) 32) a (mwQ m0) (rowsQ s Q root))
     (hts : TStateAt st.data.dmem (tQ m0) a sh) (hrcx : reg st.data .rcx = outQ m0) :
-    Eventually (step1 Host.exe) (Goal a s Q m0) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s Q m0) st := by
   have L := lay hpre
   have hsp := L.sp
   have hsp8 := L.sp8
@@ -158,7 +158,7 @@ theorem cmp_step (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0) {b : Li
     (hal : (addR .rdx .rsi).eval (envQ m0 st.data [(base, 40)] 0) = base + BitVec.ofInt 64 32)
     {x y : UInt64} (hx1 : NativeRustcVm.WordAt st.data.dmem (off base o1) x)
     (hy : FW m0 st.data o0 y) :
-    Eventually (step1 Host.exe) (fun st' ↦ QF m0 8 st'.data ∧ st'.data.dmem = st.data.dmem ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st' ↦ QF m0 8 st'.data ∧ st'.data.dmem = st.data.dmem ∧
       (∀ r, r ≠ .rsp → r ≠ .rdi → reg st'.data r = reg st.data r) ∧
       (st'.pc = Host.addrOf (k + b25Offset) ∧ x ≠ y ∨
         st'.pc = Host.addrOf (k + j + b.length) ∧ x = y)) st := by
@@ -188,7 +188,7 @@ theorem check_step (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0) {root
     (hrun : (climbLevels root.height (lvQ s Q root)).run (s1Q s Q root) = some (top, sh))
     {i : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + b29Offset))
     (hI : DI a s Q m0 root top sh i st.data) (hi : i < top.length) :
-    Eventually (step1 Host.exe)
+    Eventually (step1 Host.exe Host.gotSlot?)
       (fun st' ↦ Goal a s Q m0 st' ∨ DI a s Q m0 root top sh (i + 1) st'.data ∧
         (st'.pc = Host.addrOf (k + b29Offset) ∧ i + 1 < top.length ∨
           st'.pc = Host.addrOf (k + b34Offset) ∧ i + 1 = top.length)) st := by
@@ -224,7 +224,7 @@ theorem check_step (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0) {root
   have fail : ∀ {stx : MachineState} (w : Nat) (hw : w < 4), QF m0 8 stx.data →
       reg stx.data .rcx = outQ m0 → stx.pc = Host.addrOf (k + b25Offset) →
       top[i].digest[w] ≠ root.digest[w] →
-      Eventually (step1 Host.exe) (fun st' ↦ Goal a s Q m0 st' ∨
+      Eventually (step1 Host.exe Host.gotSlot?) (fun st' ↦ Goal a s Q m0 st' ∨
         DI a s Q m0 root top sh (i + 1) st'.data ∧
           (st'.pc = Host.addrOf (k + b29Offset) ∧ i + 1 < top.length ∨
             st'.pc = Host.addrOf (k + b34Offset) ∧ i + 1 = top.length)) stx := by
@@ -314,7 +314,7 @@ theorem check_step (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0) {root
 /-- **The top's check**: from `.L24`, the postcondition. -/
 theorem check_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0) {root : RootW}
     (hok : RootOk s m0 root) {st : MachineState} (hpc : st.pc = Host.addrOf (k + b27Offset))
-    (h : TI a s Q m0 root st.data) : Eventually (step1 Host.exe) (Goal a s Q m0) st := by
+    (h : TI a s Q m0 root st.data) : Eventually (step1 Host.exe Host.gotSlot?) (Goal a s Q m0) st := by
   have L := lay hpre
   obtain ⟨top, sh, hrun, hts, hnodes, htl, hrdx⟩ := h.run
   have hPl : (PQ Q).length ≤ 226 := length_PQ_le (pre_cap hpre)
@@ -365,7 +365,7 @@ theorem check_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0) {root
   have hloop : ∀ {nn : Nat} {st' : MachineState},
       (st'.pc = Host.addrOf (k + b29Offset) ∧ ∃ i, top.length - i = nn ∧ i < top.length ∧
         DI a s Q m0 root top sh i st'.data) →
-      Eventually (step1 Host.exe) (fun st'' ↦ Goal a s Q m0 st'' ∨
+      Eventually (step1 Host.exe Host.gotSlot?) (fun st'' ↦ Goal a s Q m0 st'' ∨
         st''.pc = Host.addrOf (k + b34Offset) ∧ DI a s Q m0 root top sh top.length st''.data) st' :=
     Sym.loop (fun nn (st' : MachineState) ↦ st'.pc = Host.addrOf (k + b29Offset) ∧
         ∃ i, top.length - i = nn ∧ i < top.length ∧ DI a s Q m0 root top sh i st'.data)

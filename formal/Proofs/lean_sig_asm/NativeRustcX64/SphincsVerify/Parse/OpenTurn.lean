@@ -20,13 +20,13 @@ open NativeRustc NativeRustc.Sphincs NativeRustc.Sphincs.ParseMem NativeRustcX64
 @[expose] public section
 
 /-- After `b1` and its `memcpy`: RBX `memcpy`, RBP `1568`, the opening there. -/
-def OS1 (r : Run) [Labels] (c : Nat) (m : MachineData) : Prop :=
-  OS r c m ∧ Run.RegIs m .rbx (Labels.label "memcpy").toBitVec ∧ Run.RegIs m .rbp (r.off 1568) ∧
+def OS1 (r : Run) [Kraken.Labels] (c : Nat) (m : MachineData) : Prop :=
+  OS r c m ∧ Run.RegIs m .rbx (Kraken.Labels.label! "memcpy").toBitVec ∧ Run.RegIs m .rbp (r.off 1568) ∧
     BytesAt m.dmem (r.off 1568) (obytesB r.sigB c)
 
 /-- After `b2` and its `memcpy`: opening `c` at `8344`. -/
-def OS2 (r : Run) [Labels] (c : Nat) (m : MachineData) : Prop :=
-  OS r c m ∧ Run.RegIs m .rbx (Labels.label "memcpy").toBitVec ∧
+def OS2 (r : Run) [Kraken.Labels] (c : Nat) (m : MachineData) : Prop :=
+  OS r c m ∧ Run.RegIs m .rbx (Kraken.Labels.label! "memcpy").toBitVec ∧
     BytesAt m.dmem (r.off 8344) (obytesB r.sigB c)
 
 end
@@ -49,7 +49,7 @@ theorem os_regs {c : Nat} {m₁ m₂ : MachineData} (hS : Saved m₁ m₂)
 /-- **`b1` and its `memcpy`**. -/
 theorem open_b1 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {c : Nat} (hc16 : c < 17)
     {m : MachineData} (h : OS r c m) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc NativeRustcX64.Sphincs.SphincsVerify.b2Offset ∧ OS1 r c st.data)
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ st.pc = r.pc NativeRustcX64.Sphincs.SphincsVerify.b2Offset ∧ OS1 r c st.data)
       ⟨m, r.pc NativeRustcX64.Sphincs.SphincsVerify.b1Offset⟩ := by
   obtain ⟨hF, hfa, hop, h12, h15, h14, h13⟩ := h
   have hwf := wfOpen r hpre hF.2.2.2 hF.2.2.1 hc16 (fun _ ↦ 0) (r.pc b2Offset).toBitVec
@@ -132,7 +132,7 @@ theorem open_b1 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {c : Nat} (
 /-- **`b2` and its `memcpy`**: opening `c` from `1568` to `8344`. -/
 theorem open_b2 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {c : Nat} (hc16 : c < 17)
     {m : MachineData} (h : OS1 r c m) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc NativeRustcX64.Sphincs.SphincsVerify.b3Offset ∧ OS2 r c st.data)
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ st.pc = r.pc NativeRustcX64.Sphincs.SphincsVerify.b3Offset ∧ OS2 r c st.data)
       ⟨m, r.pc NativeRustcX64.Sphincs.SphincsVerify.b2Offset⟩ := by
   obtain ⟨⟨hF, hfa, hop, h12, h15, h14, h13⟩, hbx, hbp, hob⟩ := h
   refine memcpy_block r hp hpre hc b2_in_code (jn := b3Offset) rfl run_b2 (by decide) rfl hF
@@ -158,7 +158,7 @@ theorem open_b2 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {c : Nat} (
 /-- **`b3` and its `memcpy`, then `b4`**: opening `c` to `9944 + 220 c`, the count. -/
 theorem open_b3 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {c : Nat} (hc16 : c < 17)
     {m : MachineData} (h : OS2 r c m) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = r.pc NativeRustcX64.Sphincs.SphincsVerify.b5Offset ∧ OS r 17 st.data) ∨
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ (st.pc = r.pc NativeRustcX64.Sphincs.SphincsVerify.b5Offset ∧ OS r 17 st.data) ∨
       (c + 1 < 17 ∧ st.pc = r.pc NativeRustcX64.Sphincs.SphincsVerify.b1Offset ∧ OS r (c + 1) st.data))
       ⟨m, r.pc NativeRustcX64.Sphincs.SphincsVerify.b3Offset⟩ := by
   obtain ⟨⟨hF, hfa, hop, h12, h15, h14, h13⟩, hbx, hob⟩ := h
@@ -227,7 +227,7 @@ theorem open_b3 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {c : Nat} (
 /-- **The openings' loop**: from `OS 0` at `b1` to `OS 17` at `b5`. -/
 theorem open_loop (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}
     (h : OS r 0 m) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc NativeRustcX64.Sphincs.SphincsVerify.b5Offset ∧ OS r 17 st.data)
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ st.pc = r.pc NativeRustcX64.Sphincs.SphincsVerify.b5Offset ∧ OS r 17 st.data)
       ⟨m, r.pc NativeRustcX64.Sphincs.SphincsVerify.b1Offset⟩ :=
   count_loop (σ := MachineState) (P := fun c st ↦ st.pc = r.pc b1Offset ∧ OS r c st.data) 17
     (fun c st hc16 ⟨hpc, h⟩ ↦ by

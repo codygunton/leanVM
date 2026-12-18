@@ -21,7 +21,7 @@ open NativeRustcVm (WordAt WordsAt wordOf)
 public section
 
 section
-variable [Labels] {m0 : MachineData}
+variable [Kraken.Labels] {m0 : MachineData}
 
 /-- A byte compared, as the executor states it. -/
 theorem eq8s (env : Env) {a : Sym} {b v : Nat} (hx : (a.eval env).toNat = b) (hb : b < 256) :
@@ -60,7 +60,7 @@ variable [Host] {k : Nat} {m0 : MachineData}
 theorem append (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 210)
     (hblk : isBlockF c = true) {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b8Offset))
     (hI : I1 m0 c c st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b4Offset) ∧ I1 m0 (c + 1) c s.data)
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b4Offset) ∧ I1 m0 (c + 1) c s.data)
       st := by
   have hb := hI.b
   have hrsp := hF.rsp
@@ -184,7 +184,7 @@ theorem append (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 210)
 /-- **A turn** from `.L2`: column `c` tested, appended if stacked; at `.L1`. -/
 theorem turn1 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 210) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b5Offset)) (hI : I1 m0 c c st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b4Offset) ∧ I1 m0 (c + 1) c s.data)
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b4Offset) ∧ I1 m0 (c + 1) c s.data)
       st := by
   -- `b5`: the slot byte
   obtain ⟨hwf5, hm5, hv5⟩ := tab_run hF hI.b .keccakSlot length_slot hI.rbp hc hI.rcx
@@ -243,7 +243,7 @@ theorem addM8_eval {x : BitVec 64} (h : 8 ≤ x.toNat) :
 /-- **`.L1`** (`b4`): on to the next column, or out of the loop. -/
 theorem l1 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 210) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b4Offset)) (hI : I1 m0 (c + 1) c st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ (c + 1 < 210 ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b5Offset) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦ (c + 1 < 210 ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b5Offset) ∧
       I1 m0 (c + 1) (c + 1) s.data) ∨ (c + 1 = 210 ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b9Offset) ∧
       I1 m0 210 210 s.data)) st := by
   obtain ⟨hok, hmem, hax, h3, hK⟩ := ok_b4
@@ -278,7 +278,7 @@ theorem l1 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 210) {st : M
 /-- **The first loop**, from `.L2` at column `c` to `.L6` with every column seen. -/
 theorem loop1 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 210) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b5Offset)) (hI : I1 m0 c c st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b9Offset) ∧ I1 m0 210 210 s.data) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b9Offset) ∧ I1 m0 210 210 s.data) st := by
   refine Sym.loop (fun n s ↦ ∃ c, c < 210 ∧ 210 - c = n ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b5Offset) ∧
       I1 m0 c c s.data) (fun n s ⟨c, hc, hn, hpc, hI⟩ ↦ ?_) ⟨c, hc, rfl, hpc, hI⟩
   refine Eventually.bind (turn1 hp hF hc hpc hI) fun s ⟨hpc', hI'⟩ ↦ ?_

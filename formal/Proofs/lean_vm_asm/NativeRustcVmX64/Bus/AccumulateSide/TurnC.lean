@@ -18,13 +18,13 @@ abbrev tableFive8 : Sym := .bin .mul .W64 tableFive (.lit 8)
 theorem table_mul64 (x y : BitVec 64) : BinOp.apply .mul .W64 x y = x*y := by
   simp only [BinOp.apply, low_W64, ext_W64]
 
-private theorem five_eval [Labels] {e : Env} {o : Nat} (h : e.regs .r14 = BitVec.ofNat 64 o) :
+private theorem five_eval [Kraken.Labels] {e : Env} {o : Nat} (h : e.regs .r14 = BitVec.ofNat 64 o) :
     tableFive.eval e = BitVec.ofNat 64 (5*o) := by
   change BinOp.apply .add .W64 (e.regs .r14) (BinOp.apply .mul .W64 (e.regs .r14) 4#64) = _
   rw [table_add64, table_mul64, h, ← BitVec.ofNat_mul, ← BitVec.ofNat_add]
   congr 1; omega
 
-private theorem five8_eval [Labels] {e : Env} {o : Nat} (ho : o < 6)
+private theorem five8_eval [Kraken.Labels] {e : Env} {o : Nat} (ho : o < 6)
     (h : e.regs .r14 = BitVec.ofNat 64 o) : (tableFive8.eval e).toNat = 40*o := by
   change (BinOp.apply .mul .W64 (tableFive.eval e) 8#64).toNat = _
   rw [table_mul64, five_eval h, ← BitVec.ofNat_mul, table_u64 (by omega)]
@@ -56,7 +56,7 @@ theorem table_terms_ok (h : Pre L rows bl Fm SL m0) {m : MachineData} {V D} {Nc 
 
 /-- **`b17` and `b18`**: update the form for this owner and side. -/
 theorem turnC (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
-    (has : ∀ f g, Spec (Labels.label NativeRustcVmX64.Vm.FormBufAddScaled.entryLabel)
+    (has : ∀ f g, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.FormBufAddScaled.entryLabel)
       (FormBufAddScaledPre f g) (FormBufAddScaledPost f g))
     {j : Nat} (hj : j < bl.length) {m : MachineData}
     (hs : St m0 (outs m0) (TV h j) DOwner 8 m)
@@ -67,8 +67,8 @@ theorem turnC (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       NativeRustcVm.EWAt m'.dmem (localAt m0 208) (tsel SL (ptA m0) j) →
       FB m0 m'.dmem (fmA L rows bl m0 j) →
       FormsAt m'.dmem (reg m0 .rsi) (stA L rows bl Fm SL m0 (j+1)).1 →
-      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k+b19Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k+b17Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨m', Host.addrOf (k+b19Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨m, Host.addrOf (k+b17Offset)⟩ := by
   let o := (bkA L rows bl j).owner
   let s := (reg m0 .rcx).toNat
   let G := (stA L rows bl Fm SL m0 j).1

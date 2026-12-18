@@ -27,8 +27,8 @@ variable [Host]
 
 /-- A region's conclusion at a state with its pc. -/
 theorem at_pc {r : Run} {j : Nat} {P : MachineData → Prop} {Q : MachineState → Prop}
-    (h : ∀ m, P m → Eventually (step1 Host.exe) Q ⟨m, r.pc j⟩) :
-    ∀ st : MachineState, st.pc = r.pc j ∧ P st.data → Eventually (step1 Host.exe) Q st := by
+    (h : ∀ m, P m → Eventually (step1 Host.exe Host.gotSlot?) Q ⟨m, r.pc j⟩) :
+    ∀ st : MachineState, st.pc = r.pc j ∧ P st.data → Eventually (step1 Host.exe Host.gotSlot?) Q st := by
   rintro ⟨m, pc⟩ ⟨hpc, hm⟩
   cases hpc
   exact h m hm
@@ -38,7 +38,7 @@ theorem at_pc {r : Run} {j : Nat} {P : MachineData → Prop} {Q : MachineState �
 theorem run_correct (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees)
     (hl : LayerCallees) (hk : DfKept) (hpre : r.Pre) (h1 : ParseSpec) (h2 : DigestSpec)
     (h3 : ForsSpec) (h4 : LayersSpec) :
-    Eventually (step1 Host.exe) (r.Done (sphincsVerifyBytes r.pkB r.msgB r.sigB))
+    Eventually (step1 Host.exe Host.gotSlot?) (r.Done (sphincsVerifyBytes r.pkB r.msgB r.sigB))
       ⟨r.m0, Host.addrOf r.k⟩ := by
   have e1 := h1 r hp hc hk hpre r.m0 rfl
   rw [Sphincs.SphincsVerify.b0Offset, Nat.add_zero] at e1

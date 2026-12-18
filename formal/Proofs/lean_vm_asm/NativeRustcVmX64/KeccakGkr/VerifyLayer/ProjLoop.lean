@@ -94,12 +94,12 @@ theorem ProjData.keep {o o' : Nat} {d d' : MachineData} (h : ProjData m0 a c p s
 
 /-- `b6` multiplies one product term; `b7` adds it to the cubic prefix sum. -/
 theorem projStep (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hpre : VerifyLayerPre a s c m0) {d : MachineData} (h : Masked m0 a c p s1 j d)
     {R : MachineState → Prop}
-    (done : ∀ d', PEnd m0 a c p s1 d' → Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b14Offset)⟩)
-    (next : ∀ d', PHead m0 a c p s1 (j + 1) d' → Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b8Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b6Offset)⟩ := by
+    (done : ∀ d', PEnd m0 a c p s1 d' → Eventually (step1 Host.exe Host.gotSlot?) R ⟨d', Host.addrOf (k + b14Offset)⟩)
+    (next : ∀ d', PHead m0 a c p s1 (j + 1) d' → Eventually (step1 Host.exe Host.gotSlot?) R ⟨d', Host.addrOf (k + b8Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨d, Host.addrOf (k + b6Offset)⟩ := by
   let E := envB m0 d [] (fun _ ↦ 0) (Host.addrOf (k + b6Offset + b6.length)).toBitVec
   have hwf : E.WF := wf0 (pre_stack hpre) h.outer.core.body
   have hm : Match E bodyS d := match_ofMachine ⟨rfl, trivial⟩ ⟨h.outer.core.body.rsp, trivial⟩ trivial trivial trivial
@@ -174,7 +174,7 @@ theorem projStep (hp : Placed code k)
     (fun _ e ↦ nomatch e) hm₂ (by decide +kernel) (hex0 (by decide +kernel)) ?_
   intro st hm₃ hpc₃ hb₃ _
   change st.pc = (if CmpOp.apply .eq .W64 (reg d' .r15) 1128#64
-    then Labels.label ".LVerifyLayer_9" else Host.addrOf (k + b7Offset + b7.length)) at hpc₃
+    then Kraken.Labels.label! ".LVerifyLayer_9" else Host.addrOf (k + b7Offset + b7.length)) at hpc₃
   obtain ⟨hu₀, hu₁, hu₂⟩ := NativeRustcVm.ewAt_iff.mp hout
   have h0 := fload8 (ex := []) (vars := fun _ ↦ 0) (ret := 0) hu₀
   have h1 : E'.load 0 584 8 = (projTerm c.mu p j).c1.toBitVec := by
@@ -226,22 +226,22 @@ theorem projStep (hp : Placed code k)
 
 /-- The projection loop stops after the forty-seventh term. -/
 theorem projLoop (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hpre : VerifyLayerPre a s c m0) {j : Nat} {d : MachineData} (h : PHead m0 a c p s1 j d)
     {R : MachineState → Prop}
-    (done : ∀ d', PEnd m0 a c p s1 d' → Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b14Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b8Offset)⟩ :=
+    (done : ∀ d', PEnd m0 a c p s1 d' → Eventually (step1 Host.exe Host.gotSlot?) R ⟨d', Host.addrOf (k + b14Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨d, Host.addrOf (k + b8Offset)⟩ :=
   masked hp hpre h fun _ hm ↦ projStep hp hmul hpre hm done fun _ hn ↦ projLoop hp hmul hpre hn done
 termination_by productBits - j
 decreasing_by have := hn.lt; omega
 
 /-- From product read to the first-check segment kernel with the exact projection. -/
 theorem proj (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hpre : VerifyLayerPre a s c m0) {d : MachineData} (h : ProductRead m0 a p s1 d)
     (hsize : p.size = productBits) {R : MachineState → Prop}
-    (done : ∀ d', PEnd m0 a c p s1 d' → Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b14Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b3Offset)⟩ :=
+    (done : ∀ d', PEnd m0 a c p s1 d' → Eventually (step1 Host.exe Host.gotSlot?) R ⟨d', Host.addrOf (k + b14Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨d, Host.addrOf (k + b3Offset)⟩ :=
   projStart hp hpre h hsize fun _ hs ↦ projLoop hp hmul hpre hs done
 
 end

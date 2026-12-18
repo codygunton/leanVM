@@ -19,7 +19,7 @@ public section
 
 variable [Host] {k : Nat} {m0 : MachineData} {segment weights slots : Array EW}
 
-private abbrev MulSpec := Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost
+private abbrev MulSpec := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost
 
 private structure SegReady (m0 : MachineData) (segment weights slots : Array EW) (lane : Nat)
     (d : MachineData) : Prop extends LaneData m0 segment weights slots lane d where
@@ -31,7 +31,7 @@ private structure SegReady (m0 : MachineData) (segment weights slots : Array EW)
 private theorem segment_copy (hp : Placed code k) (h : PreOk m0 segment weights slots)
     {lane : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + b3Offset))
     (hI : LaneHead m0 segment weights slots lane st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + b6Offset) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦ s.pc = Host.addrOf (k + b6Offset) ∧
       SegReady m0 segment weights slots lane s.data) st := by
   have hwf := wf_frame h hI.ctx.frame.kept (ret := 0)
   have hm : Match (frameEnv m0 st.data frameBytes [] (fun _ ↦ 0) 0) eqS st.data :=
@@ -77,7 +77,7 @@ private theorem first_term (hp : Placed code k) (h : PreOk m0 segment weights sl
     (hmul : MulSpec) {lane : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b6Offset))
     (hI : SegReady m0 segment weights slots lane st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + b7Offset) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦ s.pc = Host.addrOf (k + b7Offset) ∧
       First m0 segment weights slots lane s.data) st := by
   let ret := (Host.addrOf (k + b6Offset + b6.length)).toBitVec
   have hwf := wf_frame h hI.ctx.frame.kept (ret := ret)
@@ -154,7 +154,7 @@ private theorem finish_factor (hp : Placed code k) (h : PreOk m0 segment weights
     (hlo : reg st.data .rcx = (factor segment slots lane).c0.toBitVec)
     (hmid : reg st.data .rdi = (factor segment slots lane).c1.toBitVec)
     (hhi : reg st.data .r8 = (factor segment slots lane).c2.toBitVec) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + b11Offset) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦ s.pc = Host.addrOf (k + b11Offset) ∧
       LaneFactor m0 segment weights slots lane s.data) st := by
   have hwf := wf_frame h hI.ctx.frame.kept (ret := 0)
   refine exec_at (infix_of b10_in_code (by simp [b10]) hp) exit10 hwf nofun hpc
@@ -178,7 +178,7 @@ private theorem second_term (hp : Placed code k) (h : PreOk m0 segment weights s
     (hlo : reg st.data .rcx = (term0 segment slots lane).c0.toBitVec)
     (hmid : reg st.data .rdi = (term0 segment slots lane).c1.toBitVec)
     (hhi : reg st.data .r8 = (term0 segment slots lane).c2.toBitVec) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + b11Offset) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦ s.pc = Host.addrOf (k + b11Offset) ∧
       LaneFactor m0 segment weights slots lane s.data) st := by
   let ret := (Host.addrOf (k + b8Offset + b8.length)).toBitVec
   have hwf := wf_frame h hI.ctx.frame.kept (ret := ret)
@@ -266,7 +266,7 @@ private theorem segment_finish (hp : Placed code k) (h : PreOk m0 segment weight
     (hmul : MulSpec) {lane : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b7Offset))
     (hI : First m0 segment weights slots lane st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + b11Offset) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦ s.pc = Host.addrOf (k + b11Offset) ∧
       LaneFactor m0 segment weights slots lane s.data) st := by
   have hwf := wf_frame h hI.ctx.frame.kept (ret := 0)
   refine exec_at (infix_of b7_in_code (by simp [b7]) hp) exit7 hwf nofun hpc
@@ -304,10 +304,10 @@ private theorem segment_finish (hp : Placed code k) (h : PreOk m0 segment weight
       hlo hmid hhi
 
 theorem lane_factor (hp : Placed code k) (h : PreOk m0 segment weights slots)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) {lane : Nat} {st : MachineState}
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) {lane : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b3Offset))
     (hI : LaneHead m0 segment weights slots lane st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + b11Offset) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦ s.pc = Host.addrOf (k + b11Offset) ∧
       LaneFactor m0 segment weights slots lane s.data) st :=
   (segment_copy hp h hpc hI).bind fun _ ⟨hc, hi⟩ ↦
     (first_term hp h hmul hc hi).bind fun _ ⟨hc, hi⟩ ↦ segment_finish hp h hmul hc hi

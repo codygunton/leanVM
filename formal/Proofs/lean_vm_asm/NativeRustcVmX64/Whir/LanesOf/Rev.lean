@@ -17,7 +17,7 @@ private theorem return_rev (hp : Placed code k) {m0 st : MachineData} (hpre : La
     (hdx : reg st .rdx = reg m0 .rdx) {b : List Directive} {j : Nat}
     (hi : b.IsInfixAt code j) (hn : b ≠ []) {S : SState} (hr : exec b bodyS = some (S, .ret (.load 0 8 8)))
     (he : Transcript.EpiOk 8 slots S = true ∧ S.mem = []) (ha : S.reg .rax = some (.reg .rdx)) :
-    Eventually (step1 Host.exe) (Post m0) ⟨st, Host.addrOf (k + j)⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Post m0) ⟨st, Host.addrOf (k + j)⟩ := by
   obtain ⟨hs, hl⟩ := lanes_rev h0
   exact done hp hpre hb hs hl hi hn hr he fun d hm ↦ congrArg BitVec.toNat ((hm.regs .rax _ ha).trans hdx)
 
@@ -66,7 +66,7 @@ private structure Quad (m0 : MachineData) (i : Nat) (st : MachineData) : Prop wh
 
 private theorem quad_step (hp : Placed code k) {m0 st : MachineData} (hpre : LanesOfPre m0)
     (h0 : (reg m0 .rdi).toNat = 0) {i : Nat} (hI : Quad m0 i st) :
-    Eventually (step1 Host.exe) (fun s ↦ Post m0 s ∨ Quad m0 (i + 4) s.data ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦ Post m0 s ∨ Quad m0 (i + 4) s.data ∧
       s.pc = Host.addrOf (k + b18Offset)) ⟨st, Host.addrOf (k + b18Offset)⟩ := by
   have hlen := pre_len hpre
   have hi := hI.left
@@ -134,7 +134,7 @@ private theorem quad_start (hp : Placed code k) {m0 st : MachineData} (hpre : La
     (hax : reg st .rax = rowOf m0 + BitVec.ofNat 64 (8 * (lenOf m0 - lenOf m0 % 4)))
     (hdi : reg st .rdi = outOf m0 + BitVec.ofNat 64 (24 * (lenOf m0 % 4)))
     (hcx : reg st .rcx = outOf m0) (hsi : reg st .rsi = rowOf m0) (hdx : reg st .rdx = reg m0 .rdx) :
-    Eventually (step1 Host.exe) (Post m0) ⟨st, Host.addrOf (k + b17Offset)⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Post m0) ⟨st, Host.addrOf (k + b17Offset)⟩ := by
   have hwf := wf1 (st := st) (vars := fun _ ↦ 0) (ret := 0) hpre hb.fr.kept
   refine exec_then (inf hp b17_in_code (by simp [b17])) run_b17 hwf (by intro l h; cases h) hb.match_body
     fun st1 hm1 hpc1 ↦ ?_
@@ -154,7 +154,7 @@ private theorem quad_start (hp : Placed code k) {m0 st : MachineData} (hpre : La
   have hI : Quad m0 (lenOf m0 % 4) st1.data :=
     ⟨hb1, by omega, Nat.mod_mod _ _, hax1, (hm1.regs .rdi _ rfl).trans hdi, hcx1,
       (hm1.regs .rsi _ rfl).trans hsi, (hm1.regs .rdx _ rfl).trans hdx⟩
-  exact continueAt hpc1 (Sym.loop (tr := step1 Host.exe) (Q := Post m0)
+  exact continueAt hpc1 (Sym.loop (tr := step1 Host.exe Host.gotSlot?) (Q := Post m0)
     (fun n s ↦ ∃ i, n = lenOf m0 - i ∧ s.pc = Host.addrOf (k + b18Offset) ∧ Quad m0 i s.data)
     (fun n s ⟨i, hn, hpc, hI⟩ ↦ by
       obtain ⟨d, pc⟩ := s
@@ -184,7 +184,7 @@ private theorem short_finish (hp : Placed code k) {m0 st : MachineData} (hpre : 
     (hdi : reg st .rdi = outOf m0 + BitVec.ofNat 64 (24 * (lenOf m0 % 4)))
     (h8 : reg st .r8 = BitVec.ofNat 64 (8 * (lenOf m0 - 1)))
     (hcx : reg st .rcx = outOf m0) (hsi : reg st .rsi = rowOf m0) (hdx : reg st .rdx = reg m0 .rdx) :
-    Eventually (step1 Host.exe) (Post m0) ⟨st, Host.addrOf (k + b8Offset)⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Post m0) ⟨st, Host.addrOf (k + b8Offset)⟩ := by
   have hlen := pre_len hpre
   have hwf := wf1 (st := st) (vars := fun _ ↦ 0) (ret := 0) hpre hb.fr.kept
   refine exec_then (inf hp b8_in_code (by simp [b8])) run_b8 hwf (by intro l h; cases h) hb.match_body
@@ -209,7 +209,7 @@ private theorem short_finish (hp : Placed code k) {m0 st : MachineData} (hpre : 
 
 private theorem short_step (hp : Placed code k) {m0 st : MachineData} (hpre : LanesOfPre m0)
     (h0 : (reg m0 .rdi).toNat = 0) {i : Nat} (hI : Short m0 i st) :
-    Eventually (step1 Host.exe) (fun s ↦ Post m0 s ∨ Short m0 (i + 1) s.data ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦ Post m0 s ∨ Short m0 (i + 1) s.data ∧
       s.pc = Host.addrOf (k + b7Offset)) ⟨st, Host.addrOf (k + b7Offset)⟩ := by
   have hlen := pre_len hpre
   have hi := hI.left
@@ -280,7 +280,7 @@ private theorem short_count : ∀ n < 4,
 theorem rev (hp : Placed code k) {m0 st : MachineData} (hpre : LanesOfPre m0)
     (h0 : (reg m0 .rdi).toNat = 0) (hb : Body m0 (revL m0) 0 st)
     (hsi : reg st .rsi = rowOf m0) (hcx : reg st .rcx = outOf m0) (hdx : reg st .rdx = reg m0 .rdx) :
-    Eventually (step1 Host.exe) (Post m0) ⟨st, Host.addrOf (k + b4Offset)⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Post m0) ⟨st, Host.addrOf (k + b4Offset)⟩ := by
   have hlen := pre_len hpre
   have hlenEq : (reg m0 .rdx).toNat = lenOf m0 := rfl
   have hwf := wf1 (st := st) (vars := fun _ ↦ 0) (ret := 0) hpre hb.fr.kept

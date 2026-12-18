@@ -21,9 +21,9 @@ variable [Host] {a : NativeRustcVm.Region} {s : TState} {L : LayoutW} {bus : Bus
   {m0 : MachineData} {k : Nat}
 
 theorem mid1 (hp : Placed code k)
-    (hpow : Spec (Labels.label NativeRustcVmX64.Vm.Powers.entryLabel) PowersPre PowersPost)
-    (hdot : Spec (Labels.label NativeRustcVmX64.Vm.Dot.entryLabel) DotPre DotPost)
-    (hsum : ∀ a s heights bus, Spec (Labels.label NativeRustcVmX64.Vm.TableSumcheck.entryLabel)
+    (hpow : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Powers.entryLabel) PowersPre PowersPost)
+    (hdot : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Dot.entryLabel) DotPre DotPost)
+    (hsum : ∀ a s heights bus, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TableSumcheck.entryLabel)
       (TableSumcheckPre a s heights bus) (TableSumcheckPost a s heights bus))
     (h : TablePhasePre a s L bus m0) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b1Offset)) (fr : St m0 8 st.data)
@@ -32,7 +32,7 @@ theorem mid1 (hp : Placed code k)
     (hev : WordAt st.data.dmem (off (stackBelow m0 240) 16) (UInt64.ofBitVec (reg m0 .rcx)))
     (hxi : EWAt st.data.dmem (off (stackBelow m0 240) 144) s.sponge.squeeze.1)
     (hts : TStateAt st.data.dmem (reg m0 .rdi) a { s with sponge := s.sponge.squeeze.2 }) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       TablePhasePost a s L bus m0 st'.data) st := by
   have p := pre_parts h
   have c := ctx h N_ge

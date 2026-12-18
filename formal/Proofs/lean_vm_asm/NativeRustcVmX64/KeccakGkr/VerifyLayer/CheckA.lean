@@ -66,7 +66,7 @@ private theorem claimWords (hpre : VerifyLayerPre a s c m) (hf : Body m (wFront 
 
 private theorem rejectAt40 (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
     (hf : Body m (wFront m) 8 d) (hb : reg d .rbx = 0#64) (hr : runL s c m = none) :
-    Eventually (step1 Host.exe) (Goal a s c m) ⟨d, Host.addrOf (k + b80Offset)⟩ :=
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s c m) ⟨d, Host.addrOf (k + b80Offset)⟩ :=
   exit40 hp hpre (wFront_outs (geo_of hpre)) hf (by rw [hb, hr]; rfl) (by rw [hr]; intro _ _ he; cases he)
 
 private theorem compareA (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
@@ -76,8 +76,8 @@ private theorem compareA (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
     (hproj : ewArg (reg d .rbp) (reg d .r14) w.toBitVec = projectedOf c.mu p)
     (hrun : runL s c m = rest1 (reg m .rsi).toNat (stepN m) c p t)
     (cont : ∀ d', AfterA m a c p t d' → runL s c m = rest2 c p t →
-      Eventually (step1 Host.exe) (Goal a s c m) ⟨d', Host.addrOf (k + b35Offset)⟩) :
-    Eventually (step1 Host.exe) (Goal a s c m) ⟨d, Host.addrOf (k + b32Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Goal a s c m) ⟨d', Host.addrOf (k + b35Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s c m) ⟨d, Host.addrOf (k + b32Offset)⟩ := by
   let v := iotaOf (reg m .rsi).toNat (stepN m) c * sumE c.mu
   let eq0 := (reg d .rbp ^^^ v.c0.toBitVec) == c.value.c0.toBitVec
   let eq1 := (reg d .r14 ^^^ v.c1.toBitVec) == c.value.c1.toBitVec
@@ -108,7 +108,7 @@ private theorem compareA (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
   have hf0 := hf.noWrites hb0 hd0 (hm0.regs .r13 (.reg .r13) rfl)
   have hax0 : reg st0.data .rax = cA m := (hm0.regs .rax _ rfl).trans hcp
   have h14 : reg st0.data .r14 = reg d .r14 := hm0.regs .r14 (.reg .r14) rfl
-  change st0.pc = (if (neqLimb (.reg .rbp) 1368 0).eval E then Labels.label label_39 else
+  change st0.pc = (if (neqLimb (.reg .rbp) 1368 0).eval E then Kraken.Labels.label! label_39 else
     Host.addrOf (k + b32Offset + b32.length)) at pc0
   rw [ct0] at pc0
   cases hc0 : eq0 with
@@ -133,7 +133,7 @@ private theorem compareA (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
     have hf1 := hf0.noWrites hb1 hd1 (hm1'.regs .r13 (.reg .r13) rfl)
     have hax1 : reg st1.data .rax = cA m := (hm1'.regs .rax (.reg .rax) rfl).trans hax0
     have hbx1 : reg st1.data .rbx = 0#64 := hm1'.regs .rbx (.lit 0) rfl
-    change st1.pc = (if (neqLimb (.reg .r14) 1376 1).eval E1 then Labels.label label_40 else
+    change st1.pc = (if (neqLimb (.reg .r14) 1376 1).eval E1 then Kraken.Labels.label! label_40 else
       Host.addrOf (k + b33Offset + b33.length)) at pc1
     rw [ct1] at pc1
     cases hc1' : eq1 with
@@ -159,7 +159,7 @@ private theorem compareA (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
       have hbx2 : reg st2.data .rbx = 0#64 := (hm2'.regs .rbx (.reg .rbx) rfl).trans hbx1
       have hcount : reg st2.data .r12 = BitVec.ofNat 64 c.point.size :=
         (hm2'.regs .r12 _ rfl).trans (fload8 hf1.pointCount)
-      change st2.pc = (if (neqLimb (.load 0 64 8) 1384 2).eval E2 then Labels.label label_40 else
+      change st2.pc = (if (neqLimb (.load 0 64 8) 1384 2).eval E2 then Kraken.Labels.label! label_40 else
         Host.addrOf (k + b34Offset + b34.length)) at pc2
       rw [ct2] at pc2
       cases hc2 : eq2 with
@@ -175,16 +175,16 @@ private theorem compareA (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
 
 /-- The arithmetic and the three short-circuiting limb comparisons of the first layer check. -/
 theorem checkAEnd (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (hsum : Spec (Labels.label NativeRustcVmX64.Vm.SumE.entryLabel) SumEPre SumEPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hsum : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SumE.entryLabel) SumEPre SumEPost)
     (hpre : VerifyLayerPre a s c m) (hLive : ALive m a c p t 8 d)
     (hCount : WordAt d.dmem (localAddr m 120) (UInt64.ofBitVec (BitVec.ofNat 64 c.point.size)))
     (hSecond : EWAt d.dmem (localAddr m 576) (segTerm true m c))
     (hFirst : ewArg (reg d .rbx) (reg d .r12) (reg d .r15) = segTerm false m c)
     (hRun : runL s c m = rest1 (reg m .rsi).toNat (stepN m) c p t)
     (cont : ∀ d', AfterA m a c p t d' → runL s c m = rest2 c p t →
-      Eventually (step1 Host.exe) (Goal a s c m) ⟨d', Host.addrOf (k + b35Offset)⟩) :
-    Eventually (step1 Host.exe) (Goal a s c m) ⟨d, Host.addrOf (k + b30Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Goal a s c m) ⟨d', Host.addrOf (k + b35Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s c m) ⟨d, Host.addrOf (k + b30Offset)⟩ := by
   have hf : CheckFrame m a c p t 8 d :=
     ⟨hLive.body,hLive.tape,hLive.prod,hLive.psize,hLive.args,hLive.pointPtr,hCount⟩
   obtain ⟨w, hw, hproj⟩ := hLive.accHi

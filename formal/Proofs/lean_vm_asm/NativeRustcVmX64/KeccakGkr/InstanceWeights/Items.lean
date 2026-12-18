@@ -14,7 +14,7 @@ open NativeRustcVm.Transcript (off off_add off_off off_zero toNat_off)
 
 public section
 
-theorem atoms_eq [Labels] {env : Env} {S : SState} {d : MachineData} {rs : List Reg64}
+theorem atoms_eq [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} {rs : List Reg64}
     (hm : Match env S d) (h : atoms S rs = true) {r : Reg64} (hr : r ∈ rs) :
     reg d r = env.regs r := by
   have he := List.all_eq_true.mp h r hr
@@ -64,7 +64,7 @@ private theorem read_power (hp : Placed code k) {st : MachineState} {b : BitVec 
     (hc : st.pc = Host.addrOf (k + b8Offset)) (hmap : NativeRustcVm.Mapped st.data.dmem b 24)
     (hnw : NativeRustcVm.NoWrap b 24) (hr9 : reg st.data .r9 = off b 16)
     (hv : NativeRustcVm.EWAt st.data.dmem b v) :
-    Eventually (step1 Host.exe) (fun u ↦ u.pc = Host.addrOf (k + b9Offset) ∧ Loaded st.data v u.data) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (fun u ↦ u.pc = Host.addrOf (k + b9Offset) ∧ Loaded st.data v u.data) st := by
   let env := Env.ofMachine st.data [(b, 24)] (fun _ ↦ 0) 0
   have wf : env.WF := Env.wf_of ⟨⟨hmap, hnw⟩, trivial⟩ (List.pairwise_singleton _ _)
   refine exec_at (infix_of b8_in_code (by simp [b8]) hp) exit_b8 wf nofun hc
@@ -86,7 +86,7 @@ private theorem read_power (hp : Placed code k) {st : MachineState} {b : BitVec 
 
 private theorem no_power (hp : Placed code k) {st : MachineState}
     (hc : st.pc = Host.addrOf (k + b11Offset)) :
-    Eventually (step1 Host.exe) (fun u ↦ u.pc = Host.addrOf (k + b9Offset) ∧ Loaded st.data 0 u.data) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (fun u ↦ u.pc = Host.addrOf (k + b9Offset) ∧ Loaded st.data 0 u.data) st := by
   refine exec_at (infix_of b11_in_code (by simp [b11]) hp) exit_b11 (Env.wf_nil _) nofun hc
     (match_nil _) fun u hm hc' ↦ ?_
   obtain ⟨hmem, hat, h11, h15, h13⟩ := ok_b11
@@ -99,7 +99,7 @@ private theorem bit_select (hp : Placed code k) {st : MachineState} {b : BitVec 
     (h10 : reg st.data .r10 = BitVec.ofNat 64 j)
     (hmap : NativeRustcVm.Mapped st.data.dmem b 24) (hnw : NativeRustcVm.NoWrap b 24)
     (hr9 : reg st.data .r9 = off b 16) (hv : NativeRustcVm.EWAt st.data.dmem b v) :
-    Eventually (step1 Host.exe) (fun u ↦ u.pc = Host.addrOf (k + b9Offset) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun u ↦ u.pc = Host.addrOf (k + b9Offset) ∧
       Loaded st.data (if (iwMask e).testBit j then v else 0) u.data) st := by
   refine exec_at (infix_of b10_in_code (by simp [b10]) hp) exit_b10 (Env.wf_nil _) nofun hc
     (match_nil _) fun t hm hpc ↦ ?_
@@ -111,8 +111,8 @@ private theorem bit_select (hp : Placed code k) {st : MachineState} {b : BitVec 
     change CmpOp.apply .bit .W64 (reg st.data .r8) (reg st.data .r10) = _
     rw [h8, h10, mask_bit hj]
   simp only [PcOk, heval] at hpc
-  have finish (x : EW) : Eventually (step1 Host.exe) (fun u ↦ u.pc = Host.addrOf (k + b9Offset) ∧
-      Loaded t.data x u.data) t → Eventually (step1 Host.exe)
+  have finish (x : EW) : Eventually (step1 Host.exe Host.gotSlot?) (fun u ↦ u.pc = Host.addrOf (k + b9Offset) ∧
+      Loaded t.data x u.data) t → Eventually (step1 Host.exe Host.gotSlot?)
       (fun u ↦ u.pc = Host.addrOf (k + b9Offset) ∧ Loaded st.data x u.data) t :=
     fun h ↦ h.mono fun _ ⟨hc, hi⟩ ↦ ⟨hc, hi.same.trans hd, fun r hr ↦ (hi.stable r hr).trans (hs r),
       hi.r11, hi.r15, hi.r13⟩
@@ -128,7 +128,7 @@ private theorem bit_step (hp : Placed code k) {d : MachineData} {p : BitVec 64} 
     (hI : BitHead d p s e j st.data) (h8 : reg d .r8 = (rmfeEmbedW.getD e 0).toBitVec)
     (hpow : NativeRustcVm.EWsAt d.dmem p (powers s 24).toList)
     (hmap : NativeRustcVm.Mapped d.dmem p 576) (hnw : NativeRustcVm.NoWrap p 576) :
-    Eventually (step1 Host.exe) (fun u ↦ ((j + 1 < 24 ∧ u.pc = Host.addrOf (k + b10Offset)) ∨
+    Eventually (step1 Host.exe Host.gotSlot?) (fun u ↦ ((j + 1 < 24 ∧ u.pc = Host.addrOf (k + b10Offset)) ∨
         (j + 1 = 24 ∧ u.pc = Host.addrOf (k + b5Offset))) ∧ BitHead d p s e (j + 1) u.data) st := by
   let b := off p (24 * j)
   have hv := ewsAt_getD hpow (i := j) (by rw [powers_size]; exact hj)
@@ -190,7 +190,7 @@ theorem bit_loop (hp : Placed code k) {p : BitVec 64} {s : EW} {e : Nat} {st : M
     (h8 : reg st.data .r8 = (rmfeEmbedW.getD e 0).toBitVec)
     (hpow : NativeRustcVm.EWsAt st.data.dmem p (powers s 24).toList)
     (hmap : NativeRustcVm.Mapped st.data.dmem p 576) (hnw : NativeRustcVm.NoWrap p 576) :
-    Eventually (step1 Host.exe) (fun u ↦ u.pc = Host.addrOf (k + b5Offset) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun u ↦ u.pc = Host.addrOf (k + b5Offset) ∧
       BitHead st.data p s e 24 u.data) st :=
   loop (fun n u ↦ ∃ j, n = 24 - j ∧ j < 24 ∧ u.pc = Host.addrOf (k + b10Offset) ∧
       BitHead st.data p s e j u.data)

@@ -19,7 +19,7 @@ open NativeRustc NativeRustc.Sphincs NativeRustcX64.Sym NativeRustcX64.Sphincs.S
 @[expose] public section
 
 /-- **After a layer's `tree_fold`**: the root `s` at `9944` and the registers `P`. -/
-def TreeOut (r : Run) [Labels] (s : List UInt8) (P : MachineData → Prop) (m : MachineData) : Prop :=
+def TreeOut (r : Run) [Kraken.Labels] (s : List UInt8) (P : MachineData → Prop) (m : MachineData) : Prop :=
   LI r m ∧ BytesAt m.dmem (r.off 9944) s ∧ s.length = 20 ∧ P m
 
 end
@@ -49,7 +49,7 @@ theorem tree_stage (hp : Placed code r.k) (hpre : r.Pre) (hlc : LayerCallees) {l
     (hkey : BytesAt m.dmem (r.off 768) (keyBytes (r.key l))) {P : MachineData → Prop}
     (hlay : ∀ m₁, Match (r.env m (fun _ ↦ 0) (r.pc jn).toBitVec) S' m₁ →
       ∀ m₂, Saved m₁ m₂ → P m₂) :
-    Eventually (step1 Host.exe)
+    Eventually (step1 Host.exe Host.gotSlot?)
       (fun st ↦ st.pc = r.pc jn ∧
         TreeOut r (treeFold r.seed (r.key l) leaf (r.sig.path l)) P st.data) ⟨m, r.pc jd⟩ := by
   obtain ⟨hF, hH⟩ := hLI

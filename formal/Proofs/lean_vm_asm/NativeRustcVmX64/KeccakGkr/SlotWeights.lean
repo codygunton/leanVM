@@ -20,10 +20,10 @@ public section
 variable [Host] {k : Nat} {m0 : MachineData} {segment weights slots : Array EW}
 
 private theorem slice_loop (hp : Placed code k) (h : PreOk m0 segment weights slots)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {lane : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + b12Offset))
     (hI : SliceHead m0 segment weights slots lane 0 st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + b14Offset) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦ s.pc = Host.addrOf (k + b14Offset) ∧
       LaneEnd m0 segment weights slots lane s.data) st :=
   loop (fun n st ↦ ∃ z, n = 64 - z ∧ z < 64 ∧ st.pc = Host.addrOf (k + b12Offset) ∧
       SliceHead m0 segment weights slots lane z st.data)
@@ -35,10 +35,10 @@ private theorem slice_loop (hp : Placed code k) (h : PreOk m0 segment weights sl
     ⟨0, rfl, by decide, hpc, hI⟩
 
 private theorem lane_loop (hp : Placed code k) (h : PreOk m0 segment weights slots)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b3Offset))
     (hI : LaneHead m0 segment weights slots 0 st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + b15Offset) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦ s.pc = Host.addrOf (k + b15Offset) ∧
       Done m0 segment weights slots s.data) st :=
   loop (fun n st ↦ ∃ lane, n = 25 - lane ∧ st.pc = Host.addrOf (k + b3Offset) ∧
       LaneHead m0 segment weights slots lane st.data)
@@ -53,10 +53,10 @@ private theorem lane_loop (hp : Placed code k) (h : PreOk m0 segment weights slo
 
 /-- `slot_weights` computes the factored model row and preserves the caller's frame. -/
 theorem slotWeights_spec (hp : Placed code k)
-    (heq : Spec (Labels.label NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (heq : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (segment weights slots : Array EW) :
-    Spec (Labels.label NativeRustcVmX64.Vm.SlotWeights.entryLabel) (SlotWeightsPre segment weights slots)
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SlotWeights.entryLabel) (SlotWeightsPre segment weights slots)
       (SlotWeightsPost segment weights slots) := by
   intro m0 hpre
   have h := preOk hpre

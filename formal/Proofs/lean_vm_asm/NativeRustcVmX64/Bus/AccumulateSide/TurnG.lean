@@ -37,7 +37,7 @@ theorem turnG (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     (hx : NativeRustcVm.EWAt m.dmem (localAt m0 24)
       (tsel SL (ptA m0) j * pwA L rows bl m0 j * (evA L rows bl m0 j + 1)))
     (hG : FormsAt m.dmem (reg m0 .rsi) (stA L rows bl Fm SL m0 (j+1)).1) :
-    Eventually (step1 Host.exe) (fun st ↦ TableAt h (j+1) st.data ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ TableAt h (j+1) st.data ∧
       ((st.pc = Host.addrOf (k+b13Offset) ∧ j+1 < bl.length) ∨
         (st.pc = Host.addrOf (k+b26Offset) ∧ j+1 = bl.length)))
       ⟨m, Host.addrOf (k+b23Offset)⟩ := by
@@ -105,7 +105,7 @@ theorem turnG (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
         rw [table_u64 (by omega),table_u64 (by omega)] at hx
         omega
       simp [he,hne]
-  change st.pc = (if tableMore.eval e then Labels.label label_12 else Host.addrOf (k+b24Offset)) at hpc
+  change st.pc = (if tableMore.eval e then Kraken.Labels.label! label_12 else Host.addrOf (k+b24Offset)) at hpc
   rw [hbr] at hpc
   by_cases he : j+1 = bl.length
   · simp only [he,ne_eq,not_true_eq_false,decide_false,Bool.false_eq_true,↓reduceIte] at hpc

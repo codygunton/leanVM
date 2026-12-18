@@ -137,7 +137,7 @@ theorem infix_of {b : List Directive} {j : Nat} (hb : b.IsInfixAt code j) (hne :
 
 /-- From `.LMemset_7`: `retq`. -/
 theorem finish {st : MachineState} (hp : Placed code k) (hpre : MemsetPre m) (hd : Done m k st) :
-    Eventually (step1 Host.exe) (Post m) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Post m) st := by
   obtain ⟨hstk, -, hnd, hsp⟩ := pre_parts hpre
   have hslot : ∀ i < 8, st.data.dmem.get? (rspOf m + BitVec.ofNat 64 i) =
       m.dmem.get? (rspOf m + BitVec.ofNat 64 i) := by
@@ -194,7 +194,7 @@ theorem toNat_add_lit' {x : BitVec 64} {i c : Nat} (hx : x.toNat = i) (h : i + c
 or done. -/
 theorem word_step (hp : Placed code k) (hpre : MemsetPre m) (h8 : len m % 8 = 0) {i : Nat}
     {st : MachineState} (hI : WInv m k i st) :
-    Eventually (step1 Host.exe) (fun st' => Post m st' ∨ WInv m k (i + 8) st') st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st' => Post m st' ∨ WInv m k (i + 8) st') st := by
   have hle : i + 8 ≤ len m := by have := hI.i8; have := hI.lt; omega
   obtain ⟨-, -, hnd, -⟩ := pre_parts hpre
   unfold NoWrap at hnd
@@ -262,7 +262,7 @@ theorem word_step (hp : Placed code k) (hpre : MemsetPre m) (h8 : len m % 8 = 0)
 or done. -/
 theorem byte_step (hp : Placed code k) (hpre : MemsetPre m) {i : Nat} {st : MachineState}
     (hI : BInv m k i st) :
-    Eventually (step1 Host.exe) (fun st' => Post m st' ∨ BInv m k (i + 1) st') st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st' => Post m st' ∨ BInv m k (i + 1) st') st := by
   have hle : i + 1 ≤ len m := hI.lt
   obtain ⟨-, -, hnd, -⟩ := pre_parts hpre
   unfold NoWrap at hnd
@@ -357,7 +357,7 @@ theorem byte_step (hp : Placed code k) (hpre : MemsetPre m) {i : Nat} {st : Mach
 
 /-- The word loop, from its head after `i` bytes. -/
 theorem word_loop (hp : Placed code k) (hpre : MemsetPre m) (h8 : len m % 8 = 0)
-    {i : Nat} {st : MachineState} (hI : WInv m k i st) : Eventually (step1 Host.exe) (Post m) st :=
+    {i : Nat} {st : MachineState} (hI : WInv m k i st) : Eventually (step1 Host.exe Host.gotSlot?) (Post m) st :=
   Sym.loop (fun μ st => ∃ i, μ = len m - i ∧ WInv m k i st)
     (fun _ _ ⟨i, hμ, hI⟩ => Eventually.mono (word_step hp hpre h8 hI) fun st' h =>
       h.imp_right fun h' => ⟨len m - (i + 8), by have := hI.lt; omega, i + 8, rfl, h'⟩)
@@ -365,14 +365,14 @@ theorem word_loop (hp : Placed code k) (hpre : MemsetPre m) (h8 : len m % 8 = 0)
 
 /-- The byte loop, from its head after `i` bytes. -/
 theorem byte_loop (hp : Placed code k) (hpre : MemsetPre m) {i : Nat} {st : MachineState}
-    (hI : BInv m k i st) : Eventually (step1 Host.exe) (Post m) st :=
+    (hI : BInv m k i st) : Eventually (step1 Host.exe Host.gotSlot?) (Post m) st :=
   Sym.loop (fun μ st => ∃ i, μ = len m - i ∧ BInv m k i st)
     (fun _ _ ⟨i, hμ, hI⟩ => Eventually.mono (byte_step hp hpre hI) fun st' h =>
       h.imp_right fun h' => ⟨len m - (i + 1), by have := hI.lt; omega, i + 1, rfl, h'⟩)
     ⟨i, rfl, hI⟩
 
 /-- **`memset` meets its contract.** -/
-theorem memset_spec (hp : Placed code k) : Spec (label NativeRustcX64.Common.Memset.entryLabel) MemsetPre MemsetPost := by
+theorem memset_spec (hp : Placed code k) : Spec (Kraken.label! NativeRustcX64.Common.Memset.entryLabel) MemsetPre MemsetPost := by
   intro m hpre
   rw [hp.label NativeRustcX64.Common.Memset.entry_at]
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) e0 (Env.wf_nil m)
@@ -402,8 +402,8 @@ theorem memset_spec (hp : Placed code k) : Spec (label NativeRustcX64.Common.Mem
         PcOk (Env.ofMachine st.data []) x (Host.addrOf (k + j + ds.length)) st' →
         st'.data.regs.get64 .rax = dst m ∧ st'.data.regs.get64 .rsi = m.regs.get64 .rsi ∧
         st'.data.regs.get64 .rdx = m.regs.get64 .rdx ∧ st'.data.regs.get64 .rsp = rspOf m ∧
-        Saved m st'.data ∧ st'.data.dmem = m.dmem → Eventually (step1 Host.exe) R st') :
-      Eventually (step1 Host.exe) R st := by
+        Saved m st'.data ∧ st'.data.dmem = m.dmem → Eventually (step1 Host.exe Host.gotSlot?) R st') :
+      Eventually (step1 Host.exe Host.gotSlot?) R st := by
     refine exec_at hj hx (Env.wf_nil _) (fun l h => absurd h (hxc l)) hpc (match_nil _)
       fun st' hm' hpc' => cont st' hm' hpc' ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
     · exact (keep (match_nil _) hm' .rax rfl hrax).trans hst.1
@@ -417,7 +417,7 @@ theorem memset_spec (hp : Placed code k) : Spec (label NativeRustcX64.Common.Mem
       (hst : st.data.regs.get64 .rax = dst m ∧ st.data.regs.get64 .rsi = m.regs.get64 .rsi ∧
         st.data.regs.get64 .rdx = m.regs.get64 .rdx ∧ st.data.regs.get64 .rsp = rspOf m ∧
         Saved m st.data ∧ st.data.dmem = m.dmem) :
-      Eventually (step1 Host.exe) (Post m) st := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Post m) st := by
     obtain ⟨h1, -, -, h4, h5, h6⟩ := hst
     refine finish hp hpre ⟨hpc, h1, h4, h5, ?_, sameOutside_of_eq h6 _⟩
     rw [hn]

@@ -74,14 +74,14 @@ abbrev sphincsStackSize : Nat := sphincsStack
 abbrev roundConstsBytes : List UInt8 := rcTable
 
 /-- Address of the Keccak round constants table in `.rodata`. -/
-abbrev roundConstsAddr [Labels] : BitVec 64 := rcAddr
+abbrev roundConstsAddr [Kraken.Labels] : BitVec 64 := rcAddr
 
 /-- Lowest address of the `stackSize`-byte stack frame below entry RSP. -/
 abbrev stackBottomAddr (m : MachineData) (stackSize : Nat) : BitVec 64 := stackBelow m stackSize
 
 /-- GOT slots for `symbols` hold their target addresses, do not wrap, are pairwise disjoint,
 and are disjoint from the entry stack span (no disjointness from read-only inputs or `.rodata` needed). -/
-abbrev GotSlotsOk [Labels] (m : MachineData) (stackSize : Nat)
+abbrev GotSlotsOk [Kraken.Labels] (m : MachineData) (stackSize : Nat)
     (symbols : List Label) : Prop :=
   GotAt m stackSize [] symbols
 
@@ -179,9 +179,9 @@ private theorem verify_correct_aux
     -- 5. Loader-populated GOT slots for memcpy and memset, pairwise disjoint and apart from the stack.
     (hGotSlots : GotSlotsOk initState sphincsStackSize ["memcpy", "memset"]) :
     -- Statement: starting at `sphincs_verify`'s entry in `initState`, every execution under
-    -- `Host.exe` terminates in finitely many steps (`Eventually (step1 Host.exe)`) at a
+    -- `Host.exe` terminates in finitely many steps (`Eventually (step1 Host.exe Host.gotSlot?)`) at a
     -- `finalState` satisfying:
-    Eventually (step1 Host.exe)
+    Eventually (step1 Host.exe Host.gotSlot?)
       (fun finalState ↦
         -- A. Control-flow return and ABI stack cleanup:
         --    PC reaches `retAddr` and `ret` pops the 8-byte return address from RSP.
@@ -203,7 +203,7 @@ private theorem verify_correct_aux
         finalState.data.zmms = initState.zmms ∧
         finalState.data.df = initState.df)
       -- Entry machine state: registers and data memory `initState`, PC at `sphincs_verify`.
-      ⟨initState, label NativeRustcX64.Sphincs.SphincsVerify.entryLabel⟩ := by
+      ⟨initState, Kraken.label! NativeRustcX64.Sphincs.SphincsVerify.entryLabel⟩ := by
   have hnoVerify : Sphincs.SphincsVerify.code.all noZmmsDf = true := by decide +kernel
   have hnoMemcpy : Common.Memcpy.code.all noZmmsDf = true := Common.Memcpy.code_noZmmsDf
   have hnoMemset : Common.Memset.code.all noZmmsDf = true := Common.Memset.code_noZmmsDf
@@ -309,7 +309,7 @@ private theorem verify_confined_aux
     (∀ addr, ¬ InRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
     -- 2. Execution under the restricted memory still terminates in finitely many steps and
     --    satisfies the full correctness, framing, and ABI postcondition:
-    Eventually (step1 Host.exe)
+    Eventually (step1 Host.exe Host.gotSlot?)
       (fun finalState ↦
         -- A. Control-flow return and ABI stack cleanup.
         finalState.pc = retAddr ∧
@@ -326,7 +326,7 @@ private theorem verify_confined_aux
         finalState.data.zmms = confinedState.zmms ∧
         finalState.data.df = confinedState.df)
       -- Entry machine state: restricted memory `confinedState`, PC at `sphincs_verify`.
-      ⟨confinedState, label NativeRustcX64.Sphincs.SphincsVerify.entryLabel⟩ := by
+      ⟨confinedState, Kraken.label! NativeRustcX64.Sphincs.SphincsVerify.entryLabel⟩ := by
   dsimp only
   let allowedRegions := [(stackBottomAddr initState sphincsStackSize, sphincsStackSize + retAddrSize),
       (reg initState .rdi, pkSize), (reg initState .rsi, msgSize), (reg initState .rdx, sigSize),

@@ -14,7 +14,7 @@ set_option linter.concreteInstances false
 public section
 
 section
-variable [Labels] {env : Env}
+variable [Kraken.Labels] {env : Env}
 
 theorem eval_cmp_ult (a b : Sym) :
     (SBool.cmp .ult .W64 a b).eval env = decide ((a.eval env).toNat < (b.eval env).toNat) := by
@@ -54,7 +54,7 @@ variable [Host] {k : Nat}
 theorem start (hp : Placed code k) {m0 : MachineData} (hpre : EqKernelPre m0)
     (hle : 2 ^ np m0 ≤ len m0) {i : Nat} {s : MachineState}
     (hpc : s.pc = Host.addrOf (k + b6Offset)) (hI : OInv m0 i s.data) :
-    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + b9Offset) ∧ IInv m0 i 0 s'.data) s := by
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s' ↦ s'.pc = Host.addrOf (k + b9Offset) ∧ IInv m0 i 0 s'.data) s := by
   obtain ⟨hpos, hpow⟩ := pow_facts hle hI.lt
   have hL : (NativeRustcX64.reg m0 .rcx).toNat = len m0 := rfl
   have hlen : len m0 < 2 ^ 64 := (reg m0 .rcx).isLt
@@ -124,10 +124,10 @@ theorem start (hp : Placed code k) {m0 : MachineData} (hpre : EqKernelPre m0)
 /-- One pair: multiply into the stack slot at offset 40, copy to the upper half, and XOR into
  the lower half. -/
 theorem pair (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {m0 : MachineData} (hpre : EqKernelPre m0) (hle : 2 ^ np m0 ≤ len m0) {i j : Nat}
     {s : MachineState} (hpc : s.pc = Host.addrOf (k + b9Offset)) (hI : IInv m0 i j s.data) :
-    Eventually (step1 Host.exe) (fun s' ↦
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s' ↦
       (s'.pc = Host.addrOf (k + b9Offset) ∧ IInv m0 i (j + 1) s'.data) ∨
       (s'.pc = Host.addrOf (k + b11Offset) ∧ RInv m0 i s'.data)) s := by
   have hpre' := hpre
@@ -336,10 +336,10 @@ theorem pair (hp : Placed code k)
 
 /-- Iterate over the pairs of one round. -/
 theorem inner (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {m0 : MachineData} (hpre : EqKernelPre m0) (hle : 2 ^ np m0 ≤ len m0) {i : Nat}
     {s : MachineState} (hpc : s.pc = Host.addrOf (k + b9Offset)) (hI : IInv m0 i 0 s.data) :
-    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + b11Offset) ∧ RInv m0 i s'.data) s :=
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s' ↦ s'.pc = Host.addrOf (k + b11Offset) ∧ RInv m0 i s'.data) s :=
   Sym.loop (fun n s ↦ s.pc = Host.addrOf (k + b9Offset) ∧ ∃ j, 2 ^ i - j = n ∧ IInv m0 i j s.data)
     (fun _ _ ⟨hpc, j, hn, hI⟩ ↦ Eventually.mono (pair hp hmul hpre hle hpc hI) fun s' h ↦ by
       rcases h with ⟨hpc', hI'⟩ | h
@@ -351,7 +351,7 @@ private theorem finish (hp : Placed code k) {m0 : MachineData} (hpre : EqKernelP
     (hle : 2 ^ np m0 ≤ len m0) {s : MachineState} (hpc : s.pc = Host.addrOf (k + b14Offset))
     (hb : B m0 s.data) (hl : Loc m0 s.data.dmem)
     (hker : EWsAt s.data.dmem (out m0) (K m0 (np m0))) :
-    Eventually (step1 Host.exe) (Post m0) s := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Post m0) s := by
   have hS := hpre.1
   have h64 : np m0 < 64 := hpre.2.1
   have h112 : 112 ≤ eqKernelStack := by decide
@@ -373,7 +373,7 @@ private theorem finish (hp : Placed code k) {m0 : MachineData} (hpre : EqKernelP
 theorem next (hp : Placed code k) {m0 : MachineData} (hpre : EqKernelPre m0)
     (hle : 2 ^ np m0 ≤ len m0) {i : Nat} {s : MachineState}
     (hpc : s.pc = Host.addrOf (k + b11Offset)) (hR : RInv m0 i s.data) :
-    Eventually (step1 Host.exe) (fun s' ↦ Post m0 s' ∨
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s' ↦ Post m0 s' ∨
       (s'.pc = Host.addrOf (k + b6Offset) ∧ OInv m0 (i + 1) s'.data)) s := by
   have hS := hpre.1
   have hnP : 24 * np m0 < 2 ^ 64 := lt_of_offStack hpre.2.2.1.1.2 hpre.2.2.1.2

@@ -43,7 +43,7 @@ private theorem Keep.quiet {m d e : MachineData} (h : e.dmem = d.dmem) : Keep m 
   ⟨fun _ _ ↦ by rw [h], fun _ _ ↦ by rw [h], fun _ hh ↦ by rw [h]; exact hh⟩
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {ba : BasisAddrs}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {ba : BasisAddrs}
   {b : BasisW} {w : WhirStateW} {alphas : Array EW} {m : MachineData}
 
 private theorem blockKeep (c : Ctx a s level ba b w alphas m)
@@ -209,12 +209,12 @@ private theorem gotFrameBounds {sp slot : Nat} (hsp : 5232 ≤ sp)
     · exact .inr hargs
 
 private theorem prepareTable (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
-    (htab : Spec (Labels.label NativeRustcVmX64.Vm.SubspaceTable.entryLabel)
+    (htab : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SubspaceTable.entryLabel)
       (fun d ↦ SubspaceTablePre d ∧ (reg d .rsi).toNat ≤ stackCap) SubspaceTablePost)
-    (hmemcpy : Spec (Labels.label "memcpy") MemcpyPre MemcpyPost)
+    (hmemcpy : Spec (Kraken.Labels.label! "memcpy") MemcpyPre MemcpyPost)
     {st : MachineState} {folded : Array EW} {qs : Array UInt64} {rows : RowsW} {t : TState}
     (hpc : st.pc = Host.addrOf (k + b12Offset)) (h : Opened a m st.data w folded qs rows t) :
-    Eventually (step1 Host.exe) (fun d ↦ d.pc = Host.addrOf (k + b15Offset) ∧ Ready (level := level) m st.data d.data) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (fun d ↦ d.pc = Host.addrOf (k + b15Offset) ∧ Ready (level := level) m st.data d.data) st := by
   let ret := (Host.addrOf (k + b12Offset + b12.length)).toBitVec
   let env := argEnv m st.data 2256 24 [] (fun _ ↦ 0) ret
   have wf : env.WF := c.wf0 h.fr.frame.kept
@@ -398,7 +398,7 @@ private theorem modelCheck (index mu lf : Nat) (b : BasisW) (w : WhirStateW)
     rw [C4, run_bind_some hrun, eachRowFinal, he, run_require_bind]
 
 private theorem checkRows (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
-    (hrow : ∀ a q rows mu, Spec (Labels.label NativeRustcVmX64.Vm.EachRowOfFinalLevel.entryLabel)
+    (hrow : ∀ a q rows mu, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EachRowOfFinalLevel.entryLabel)
       (EachRowFinalPre a q rows mu) (EachRowFinalPost rows mu))
     {st e : MachineState} {folded : Array EW} {qs : Array UInt64} {rows : RowsW} {t : TState}
     (hpc : e.pc = Host.addrOf (k + b15Offset)) (h : Opened a m st.data w folded qs rows t)
@@ -406,8 +406,8 @@ private theorem checkRows (hp : Placed code k) (c : Ctx a s level ba b w alphas 
     (hrun : runF level b w alphas m s = (C4 (reg m .rsi).toNat (mu m) (laneFolds m) b w alphas folded qs rows).run t)
     (cont : ∀ d, d.pc = Host.addrOf (k + b17Offset) → RowsChecked a m d.data w folded t →
       runF level b w alphas m s = (C5 (mu m) (laneFolds m) b w folded).run t →
-      Eventually (step1 Host.exe) (Goal a s level b w alphas m) d) :
-    Eventually (step1 Host.exe) (Goal a s level b w alphas m) e := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Goal a s level b w alphas m) d) :
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s level b w alphas m) e := by
   let e15 := argEnv m e.data 2256 24 [] (fun _ ↦ 0) (Host.addrOf (k + b15Offset + b15.length)).toBitVec
   have wf : e15.WF := c.wf0 hr.fr.frame.kept
   have w32 := hr.keep.word (o := 32) h.index (by intro i hi; unfold Safe; omega)
@@ -603,7 +603,7 @@ private theorem checkRows (hp : Placed code k) (c : Ctx a s level ba b w alphas 
     change (reg d1.data .rax).toNat % 256 = (okWord checkVal).toNat at hV
     rw [hV]
     cases checkVal <;> rfl
-  change d2.pc = (if cAl.eval (argEnv m d1.data 2256 24 []) then Labels.label label_25
+  change d2.pc = (if cAl.eval (argEnv m d1.data 2256 24 []) then Kraken.Labels.label! label_25
     else Host.addrOf (k + b16Offset + b16.length)) at pc2
   rw [hbb] at pc2
   by_cases hv : checkVal = true
@@ -627,27 +627,27 @@ private theorem checkRows (hp : Placed code k) (c : Ctx a s level ba b w alphas 
       have hv' : eachRowFinal (reg m .rsi).toNat (mu m) alphas folded qs rows = false := Bool.eq_false_of_not_eq_true hv
       rw [hv']; rfl
     have hfalse : checkVal = false := Bool.eq_false_of_not_eq_true hv
-    have hpcF : d2.pc = Labels.label label_25 := by
+    have hpcF : d2.pc = Kraken.Labels.label! label_25 := by
       simpa only [hfalse, Bool.not_false, ite_true] using pc2
     exact none41 hp c hf2 (hpcF.trans (l25 hp)) hh
 
 /-- Authenticate the sampled rows, compute the residual table, and check the rows using
 the precise closure, α suffix and folded scalar slice from the native call. -/
 public theorem openAndCheck (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
-    (hqo : ∀ a s qs, Spec (Labels.label NativeRustcVmX64.Vm.TStateQueryOpenings.entryLabel)
+    (hqo : ∀ a s qs, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateQueryOpenings.entryLabel)
       (QueryOpeningsPre a s qs) (QueryOpeningsPost a s qs))
-    (htab : Spec (Labels.label NativeRustcVmX64.Vm.SubspaceTable.entryLabel)
+    (htab : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SubspaceTable.entryLabel)
       (fun d ↦ SubspaceTablePre d ∧ (reg d .rsi).toNat ≤ stackCap) SubspaceTablePost)
-    (hmemcpy : Spec (Labels.label "memcpy") MemcpyPre MemcpyPost)
-    (hrow : ∀ a q rows mu, Spec (Labels.label NativeRustcVmX64.Vm.EachRowOfFinalLevel.entryLabel)
+    (hmemcpy : Spec (Kraken.Labels.label! "memcpy") MemcpyPre MemcpyPost)
+    (hrow : ∀ a q rows mu, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EachRowOfFinalLevel.entryLabel)
       (EachRowFinalPre a q rows mu) (EachRowFinalPost rows mu))
     {st : MachineState} {folded : Array EW} {qs : Array UInt64} {t : TState}
     (hpc : st.pc = Host.addrOf (k + b9Offset)) (hq : Queried a m st.data w folded qs t)
     (hrun : runF level b w alphas m s = (C3 (reg m .rsi).toNat (mu m) (laneFolds m) b w alphas folded qs).run t)
     (cont : ∀ d t', d.pc = Host.addrOf (k + b17Offset) → RowsChecked a m d.data w folded t' →
       runF level b w alphas m s = (C5 (mu m) (laneFolds m) b w folded).run t' →
-      Eventually (step1 Host.exe) (Goal a s level b w alphas m) d) :
-    Eventually (step1 Host.exe) (Goal a s level b w alphas m) st :=
+      Eventually (step1 Host.exe Host.gotSlot?) (Goal a s level b w alphas m) d) :
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s level b w alphas m) st :=
   openRows hp c hqo hpc hq hrun fun _ _ t' hp12 hd hr' ↦
     (prepareTable hp c htab hmemcpy hp12 hd).bind fun _ ⟨hp15, he⟩ ↦
       checkRows hp c hrow hp15 hd he hr' fun f hf hc hr' ↦ cont f t' hf hc hr'

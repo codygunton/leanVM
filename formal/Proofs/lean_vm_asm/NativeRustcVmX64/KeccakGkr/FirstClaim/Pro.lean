@@ -41,7 +41,7 @@ public section
 variable [Host] {inst segment outputWeights : Array EW} {m0 : MachineData} {k : Nat}
 
 private theorem prologue (hp : Placed code k) (h : PreOk inst segment outputWeights m0) :
-    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + b1Offset) ∧ ZeroInv m0 0 s'.data)
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s' ↦ s'.pc = Host.addrOf (k + b1Offset) ∧ ZeroInv m0 0 s'.data)
       ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
   let env := frameEnv m0 m0 1328 [(argA m0, 16)] (fun _ ↦ 0) 0
   have hwf : env.WF := wf_body h (fun _ h ↦ h)
@@ -71,7 +71,7 @@ private theorem prologue (hp : Placed code k) (h : PreOk inst segment outputWeig
 private theorem zero_step (hp : Placed code k) (h : PreOk inst segment outputWeights m0)
     {j : Nat} {st : MachineState} (hc : st.pc = Host.addrOf (k + b1Offset))
     (hi : ZeroInv m0 j st.data) :
-    Eventually (step1 Host.exe) (fun s' ↦
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s' ↦
       (s'.pc = Host.addrOf (k + b1Offset) ∧ ZeroInv m0 (j + 1) s'.data) ∨
       (s'.pc = Host.addrOf (k + b2Offset) ∧ j + 1 = 160 ∧ Body m0 s'.data ∧
         ArgLocals m0 s'.data.dmem ∧ ElemsAt s'.data.dmem (wA m0) (fun _ ↦ 0) 1600 ∧
@@ -177,11 +177,11 @@ private theorem zero_step (hp : Placed code k) (h : PreOk inst segment outputWei
 
 /-- From entry to the first word with its destination array fully zeroed. -/
 theorem initialize_weights (hp : Placed code k) (hpre : FirstClaimPre inst segment outputWeights m0) :
-    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + b5Offset) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s' ↦ s'.pc = Host.addrOf (k + b5Offset) ∧
       WordInv m0 outputWeights 0 s'.data) ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
   let h := preOk hpre
   refine (prologue hp h).bind fun st ⟨hc, hi⟩ ↦ ?_
-  have hzero : Eventually (step1 Host.exe) (fun s' ↦
+  have hzero : Eventually (step1 Host.exe Host.gotSlot?) (fun s' ↦
       s'.pc = Host.addrOf (k + b2Offset) ∧ Body m0 s'.data ∧ ArgLocals m0 s'.data.dmem ∧
       ElemsAt s'.data.dmem (wA m0) (fun _ ↦ 0) 1600 ∧ reg s'.data .rdi = wA m0) st :=
     loop (fun n (s : MachineState) ↦ ∃ j, n = 160 - j ∧
@@ -198,7 +198,7 @@ theorem initialize_weights (hp : Placed code k) (hpre : FirstClaimPre inst segme
     fun st' hm hc' ↦ ?_
   obtain ⟨hmid, hmem, hax, hdx⟩ := ok_b2
   have he : st'.data.dmem = st.data.dmem := hm.dmem_eq hwf hmem
-  exact .done _ ⟨(show st'.pc = Labels.label label_16 from hc').trans (label_of_infix hp b5_in_code rfl),
+  exact .done _ ⟨(show st'.pc = Kraken.Labels.label! label_16 from hc').trans (label_of_infix hp b5_in_code rfl),
     hb.of_mem (Frame.of_block hb.frame hwf hm hmid slots_le') he, he ▸ ha,
     (fun i hi ↦ by
       rw [he]

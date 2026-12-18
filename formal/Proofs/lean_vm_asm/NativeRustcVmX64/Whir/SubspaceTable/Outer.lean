@@ -40,7 +40,7 @@ theorem hb17 (hp : Placed code k) : b17.IsInfixAt Host.prog (k + NativeRustcVmX6
 /-- **The turns' head** (`b12`). -/
 theorem head (hp : Placed code k) {m0 : MachineData} (hpre : SubspaceTablePre m0) {t : Nat}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b12Offset)) (hI : OInv m0 t st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b13Offset) ∧ IInv m0 t 0 s.data) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b13Offset) ∧ IInv m0 t 0 s.data) st := by
   obtain ⟨hS, hout, _⟩ := hpre
   obtain ⟨hF, -, -, -⟩ := stack_le
   obtain ⟨hfmap, hfnw, hfe⟩ := frame_ok hS hF

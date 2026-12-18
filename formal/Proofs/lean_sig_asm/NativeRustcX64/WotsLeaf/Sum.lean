@@ -40,7 +40,7 @@ theorem zext8_toNat (x : BitVec 64) : (UnOp.apply (.zext .W8) .W32 x).toNat = x.
   omega
 
 /-- **A sum's value**: the sum of its loads, modulo `2⁶⁴`. -/
-theorem sumOf_eval [Labels] (env : Env) (e : Sym) :
+theorem sumOf_eval [Kraken.Labels] (env : Env) (e : Sym) :
     ∀ os, sumOf e = some os →
       (e.eval env).toNat = (os.map fun o ↦ (env.load 0 o 1).toNat).sum % 2 ^ 64 := by
   fun_induction sumOf e with

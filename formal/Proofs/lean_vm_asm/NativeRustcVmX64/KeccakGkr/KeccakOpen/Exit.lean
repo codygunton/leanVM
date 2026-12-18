@@ -27,7 +27,7 @@ public theorem mid_match {st : MachineData} (hb : Body m0 st) {ret : BitVec 64} 
 public theorem finish (hp : Placed code k) (hs : StackOk m0 N) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b36Offset)) (hb : Body m0 st.data) {b : Bool}
     (hv : OkAl st.data b) :
-    Eventually (step1 Host.exe) (fun u ↦ Returned m0 b u ∧ u.data.dmem = st.data.dmem) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (fun u ↦ Returned m0 b u ∧ u.data.dmem = st.data.dmem) st := by
   have hwf := frame_only_wf hs hb.fr.kept (vs := fun _ ↦ 0) (ret := 0)
   refine exec_at (infix_of b36_in_code (by simp [b36]) hp) run_b36 hwf nofun hpc (mid_match hb)
     fun u hu hpu ↦ .done _ ?_
@@ -47,7 +47,7 @@ public theorem finish (hp : Placed code k) (hs : StackOk m0 N) {st : MachineStat
 /-- The early-failure block clears the verdict and falls through to the epilogue. -/
 public theorem fail (hp : Placed code k) (hs : StackOk m0 N) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b35Offset)) (hb : Body m0 st.data) :
-    Eventually (step1 Host.exe) (Returned m0 false) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Returned m0 false) st := by
   have hwf := frame_only_wf hs hb.fr.kept (vs := fun _ ↦ 0) (ret := 0)
   refine exec_at (infix_of b35_in_code (by simp [b35]) hp) run_b35 hwf nofun hpc (mid_match hb)
     fun u hu hpu ↦ ?_

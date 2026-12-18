@@ -34,7 +34,7 @@ abbrev envL (m0 d : MachineData) (ret : BitVec 64) : Env :=
   frameEnv m0 d 1792 [(ll m0, 128)] (fun _ ↦ 0) ret
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- **Storing**: the first `n` words stored, the frame's words kept. -/
 structure SL (m0 d : MachineData) (n : Nat) : Prop where
@@ -85,7 +85,7 @@ theorem hgt_toNat {t : Nat} (ht : t < 6) :
     omega)
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 theorem Facts.lay0 (hF : Facts bc m0) :
     NativeRustcVm.Mapped m0.dmem (ll m0) 128 ∧ NativeRustcVm.NoWrap (ll m0) 128 :=
@@ -102,7 +102,7 @@ theorem matchL {d : MachineData} {ret : BitVec 64} (hb : B m0 8 d) (h13 : reg d 
     show reg d .r13 = ll m0 + BitVec.ofInt 64 0
     rw [ofInt_zero64, BitVec.add_zero, h13], trivial⟩ trivial trivial trivial
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem restL : ∀ x ∈ [(ll m0, 128)], ∀ q, NativeRustcVm.InRange x.1 x.2 q →
     R m0 q ∨ NativeRustcVm.InRange (stackBelow m0 7088) 7088 q := by
   intro x hx q hq
@@ -110,7 +110,7 @@ theorem restL : ∀ x ∈ [(ll m0, 128)], ∀ q, NativeRustcVm.InRange x.1 x.2 q
   subst hx
   exact .inl (inRange_mono' hq (show 128 ≤ layoutBytes by decide))
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem writesIn_of {Sy : SState} {o : Nat} (h : MidOk 1792 o slots Sy = true) : writesIn Sy = true := by
   simp only [MidOk, Bool.and_eq_true] at h
   exact h.1.1.2
@@ -120,7 +120,7 @@ theorem r13_of {d d' : MachineData} {ret : BitVec 64} {Sy : SState} (hm : Match 
     (h : Sy.reg .r13 = some (.ptr 1 0)) : reg d' .r13 = ll m0 :=
   (hm.regs .r13 _ h).trans (by show _ + BitVec.ofInt 64 0 = _; rw [ofInt_zero64, BitVec.add_zero]; rfl)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A frame word, loaded. -/
 theorem load_fr {d : MachineData} {ret : BitVec 64} {o : Nat} {v : UInt64}
     (h : WordAt d.dmem (off (fb m0) o) v) : (envL m0 d ret).load 0 o 8 = v.toBitVec := by
@@ -132,7 +132,7 @@ end
 variable [Host] {k : Nat}
 
 /-- **A store-and-height block** (`b10` to `b14`): two words stored, `bit_length` called. -/
-theorem stepL (hbl : Spec (Labels.label NativeRustcVmX64.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost) (hF : Facts bc m0)
+theorem stepL (hbl : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost) (hF : Facts bc m0)
     {ds : List Directive} {kk n o1 o2 : Nat} {Sy1 : SState} {v1 : Sym} {u1 u2 : UInt64}
     (hk : ds.IsInfixAt Host.prog kk) (hx : exec ds layS = some (Sy1, .call NativeRustcVmX64.Vm.BitLength.entryLabel))
     (hok : MidOk 1792 0 slots Sy1 = true) (h0 : ∀ w ∈ Sy1.mem, w.r = 0 → w.off + w.n ≤ 8)
@@ -148,8 +148,8 @@ theorem stepL (hbl : Spec (Labels.label NativeRustcVmX64.Vm.BitLength.entryLabel
       st'.pc = Host.addrOf (kk + ds.length) → SL m0 st'.data (n + 2) →
       (∀ r, calleeSaved r = true → reg st'.data r = reg st1.data r) →
       (reg st'.data .rax).toNat = bitLength (reg st1.data .rdi).toNat →
-      Eventually (step1 Host.exe) Q st') :
-    Eventually (step1 Host.exe) Q st := by
+      Eventually (step1 Host.exe Host.gotSlot?) Q st') :
+    Eventually (step1 Host.exe Host.gotSlot?) Q st := by
   have hb := hs.b
   have hwf := wfL (ret := (Host.addrOf (kk + ds.length)).toBitVec) hF hb
   refine exec_at hk hx hwf (fun _ _ ↦ rfl) hpc (matchL hb hs.r13) fun st1 hm1 hpc1 ↦ ?_
@@ -174,9 +174,9 @@ abbrev Ht (m0 d : MachineData) (n t : Nat) : Prop :=
   SL m0 d n ∧ (reg d .rax).toNat = bitLength ((rowW m0 t).toNat - 1)
 
 /-- **`b9`**: the log-sizes stored, rows `3` to `5` kept in the frame, `bit_length(r0 - 1)`. -/
-theorem s9 (hp : Placed code k) (hbl : Spec (Labels.label NativeRustcVmX64.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost)
+theorem s9 (hp : Placed code k) (hbl : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost)
     (hF : Facts bc m0) {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b9Offset)) (h9 : St9 m0 st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b10Offset) ∧ Ht m0 s.data 2 0 ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b10Offset) ∧ Ht m0 s.data 2 0 ∧
       reg s.data .r12 = (rowW m0 0).toBitVec ∧ reg s.data .rbp = (rowW m0 1).toBitVec ∧
       reg s.data .r15 = (rowW m0 2).toBitVec) st := by
   have hb := h9.b
@@ -216,11 +216,11 @@ theorem s9 (hp : Placed code k) (hbl : Spec (Labels.label NativeRustcVmX64.Vm.Bi
   · rw [hsv' .r15 rfl, k1 .r15 (by simp)]; exact h9.r15
 
 /-- **`b10`**: row `0` and its height stored, `bit_length(r1 - 1)`. -/
-theorem s10 (hp : Placed code k) (hbl : Spec (Labels.label NativeRustcVmX64.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost)
+theorem s10 (hp : Placed code k) (hbl : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost)
     (hF : Facts bc m0) {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b10Offset))
     (hs : Ht m0 st.data 2 0) (h12 : reg st.data .r12 = (rowW m0 0).toBitVec)
     (hbp : reg st.data .rbp = (rowW m0 1).toBitVec) (h15 : reg st.data .r15 = (rowW m0 2).toBitVec) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b11Offset) ∧ Ht m0 s.data 4 1 ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b11Offset) ∧ Ht m0 s.data 4 1 ∧
       reg s.data .rbp = (rowW m0 1).toBitVec ∧ reg s.data .r15 = (rowW m0 2).toBitVec) st := by
   obtain ⟨hok, h0, hmiss, w1, w2, hdi, h13, hK⟩ := ok_b10
   refine stepL hbl hF (n := 2) (b10_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b10 hok h0
@@ -238,11 +238,11 @@ theorem s10 (hp : Placed code k) (hbl : Spec (Labels.label NativeRustcVmX64.Vm.B
   · rw [hsv' .r15 rfl, k1 .r15 (by simp)]; exact h15
 
 /-- **`b11`**: row `1` and its height stored, `bit_length(r2 - 1)`. -/
-theorem s11 (hp : Placed code k) (hbl : Spec (Labels.label NativeRustcVmX64.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost)
+theorem s11 (hp : Placed code k) (hbl : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost)
     (hF : Facts bc m0) {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b11Offset))
     (hs : Ht m0 st.data 4 1) (hbp : reg st.data .rbp = (rowW m0 1).toBitVec)
     (h15 : reg st.data .r15 = (rowW m0 2).toBitVec) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b12Offset) ∧ Ht m0 s.data 6 2 ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b12Offset) ∧ Ht m0 s.data 6 2 ∧
       reg s.data .r15 = (rowW m0 2).toBitVec ∧ reg s.data .r12 = 0#64) st := by
   obtain ⟨hok, h0, hmiss, w1, w2, hdi, h12, h13, hK⟩ := ok_b11
   refine stepL hbl hF (n := 4) (b11_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b11 hok h0
@@ -261,7 +261,7 @@ theorem s11 (hp : Placed code k) (hbl : Spec (Labels.label NativeRustcVmX64.Vm.B
 
 /-- **`b12` to `b14`**: row `t - 1` (R15) and its height stored, row `t` loaded from the frame,
 `bit_length(r_t - 1)`. -/
-theorem sF (hbl : Spec (Labels.label NativeRustcVmX64.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost) (hF : Facts bc m0)
+theorem sF (hbl : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost) (hF : Facts bc m0)
     {ds : List Directive} {kk n o1 o2 fo t : Nat} {Sy1 : SState} {u1 u2 : UInt64}
     (hk : ds.IsInfixAt Host.prog kk) (hx : exec ds layS = some (Sy1, .call NativeRustcVmX64.Vm.BitLength.entryLabel))
     (hok : MidOk 1792 0 slots Sy1 = true) (h0 : ∀ w ∈ Sy1.mem, w.r = 0 → w.off + w.n ≤ 8)
@@ -275,7 +275,7 @@ theorem sF (hbl : Spec (Labels.label NativeRustcVmX64.Vm.BitLength.entryLabel) B
     {st : MachineState} (hpc : st.pc = Host.addrOf kk) (hs : SL m0 st.data n)
     (hv1 : (reg st.data .r15).toNat = u1.toNat) (hv2 : (reg st.data .rax).toNat = u2.toNat)
     (h12 : reg st.data .r12 = 0#64) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (kk + ds.length) ∧ Ht m0 s.data (n + 2) t ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦ s.pc = Host.addrOf (kk + ds.length) ∧ Ht m0 s.data (n + 2) t ∧
       reg s.data .r15 = (rowW m0 t).toBitVec ∧
       (∀ r, calleeSaved r = true → ∀ v, Sy1.reg r = some v →
         reg s.data r = v.eval (envL m0 st.data (Host.addrOf (kk + ds.length)).toBitVec))) st := by
@@ -293,11 +293,11 @@ theorem sF (hbl : Spec (Labels.label NativeRustcVmX64.Vm.BitLength.entryLabel) B
   · rw [hsv' r hr]; exact hm1.regs r _ h
 
 /-- **`b12`**. -/
-theorem s12 (hp : Placed code k) (hbl : Spec (Labels.label NativeRustcVmX64.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost)
+theorem s12 (hp : Placed code k) (hbl : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost)
     (hF : Facts bc m0) {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b12Offset))
     (hs : Ht m0 st.data 6 2) (h15 : reg st.data .r15 = (rowW m0 2).toBitVec)
     (h12 : reg st.data .r12 = 0#64) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b13Offset) ∧ Ht m0 s.data 8 3 ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b13Offset) ∧ Ht m0 s.data 8 3 ∧
       reg s.data .r15 = (rowW m0 3).toBitVec ∧ reg s.data .r12 = 0#64) st := by
   obtain ⟨hok, h0, hmiss, w1, w2, hdi, h15', h12', h13, hK⟩ := ok_b12
   refine (sF hbl hF (n := 6) (t := 3) (b12_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b12 hok
@@ -306,11 +306,11 @@ theorem s12 (hp : Placed code k) (hbl : Spec (Labels.label NativeRustcVmX64.Vm.B
     fun s ⟨h1, h2, h3, h4⟩ ↦ ⟨h1.trans rfl, h2, h3, (h4 .r12 rfl _ h12').trans rfl⟩
 
 /-- **`b13`**. -/
-theorem s13 (hp : Placed code k) (hbl : Spec (Labels.label NativeRustcVmX64.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost)
+theorem s13 (hp : Placed code k) (hbl : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost)
     (hF : Facts bc m0) {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b13Offset))
     (hs : Ht m0 st.data 8 3) (h15 : reg st.data .r15 = (rowW m0 3).toBitVec)
     (h12 : reg st.data .r12 = 0#64) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b14Offset) ∧ Ht m0 s.data 10 4 ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b14Offset) ∧ Ht m0 s.data 10 4 ∧
       reg s.data .r15 = (rowW m0 4).toBitVec ∧ reg s.data .r12 = 0#64) st := by
   obtain ⟨hok, h0, hmiss, w1, w2, hdi, h15', h13, hK⟩ := ok_b13
   refine (sF hbl hF (n := 8) (t := 4) (b13_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b13 hok
@@ -320,11 +320,11 @@ theorem s13 (hp : Placed code k) (hbl : Spec (Labels.label NativeRustcVmX64.Vm.B
       (h4 .r12 rfl _ (keeps_reg_some hK (by simp))).trans h12⟩
 
 /-- **`b14`**. -/
-theorem s14 (hp : Placed code k) (hbl : Spec (Labels.label NativeRustcVmX64.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost)
+theorem s14 (hp : Placed code k) (hbl : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost)
     (hF : Facts bc m0) {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b14Offset))
     (hs : Ht m0 st.data 10 4) (h15 : reg st.data .r15 = (rowW m0 4).toBitVec)
     (h12 : reg st.data .r12 = 0#64) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b15Offset) ∧ Ht m0 s.data 12 5 ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b15Offset) ∧ Ht m0 s.data 12 5 ∧
       reg s.data .r15 = (rowW m0 5).toBitVec) st := by
   obtain ⟨hok, h0, hmiss, w1, w2, hdi, h15', h13, hK⟩ := ok_b14
   refine (sF hbl hF (n := 10) (t := 5) (b14_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b14 hok
@@ -334,9 +334,9 @@ theorem s14 (hp : Placed code k) (hbl : Spec (Labels.label NativeRustcVmX64.Vm.B
 
 /-- **`b9` to `b14`**. -/
 theorem stores (hp : Placed code k)
-    (hbl : Spec (Labels.label NativeRustcVmX64.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost) (hF : Facts bc m0)
+    (hbl : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost) (hF : Facts bc m0)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b9Offset)) (h9 : St9 m0 st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b15Offset) ∧ Ht m0 s.data 12 5 ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b15Offset) ∧ Ht m0 s.data 12 5 ∧
       reg s.data .r15 = (rowW m0 5).toBitVec) st :=
   (s9 hp hbl hF hpc h9).bind fun _ ⟨h1, h2, h3, h4, h5⟩ ↦
     (s10 hp hbl hF h1 h2 h3 h4 h5).bind fun _ ⟨h1, h2, h3, h4⟩ ↦

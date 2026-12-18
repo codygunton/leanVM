@@ -101,9 +101,9 @@ private theorem root_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m
     (hc : NativeRustcVm.EWAt d.dmem (loc m0 280) cr)
     (onZero : cr = 0 → (verifyBusBalance L).run s0 = none)
     (cont : ∀ d', St m0 88 d' → d'.dmem = d.dmem → (∀ r ∈ cs, reg d' r = reg d r) → cr ≠ 0 →
-      Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d', Host.addrOf (k + b18Offset)⟩) :
-    Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b15Offset)⟩ := by
-  have hl7 : Labels.label label_7 = Host.addrOf (k + b18Offset) :=
+      Eventually (step1 Host.exe Host.gotSlot?) (Goal a s0 L m0) ⟨d', Host.addrOf (k + b18Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b15Offset)⟩ := by
+  have hl7 : Kraken.Labels.label! label_7 = Host.addrOf (k + b18Offset) :=
     hp.label (label_of_infix b18_in_code rfl)
   refine branch_spec h (infix_of b15_in_code (by simp [b15]) hp) exit_b15 ok_b15 fr
     fun d1 fr1 hd1 hr1 ↦ ?_
@@ -152,16 +152,16 @@ public section
 
 /-- **Challenge sampling and GKR** (`b9`–`b17`) before the scalar reads at `b18`. -/
 theorem challenges_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
-    (hmc : Spec (Labels.label NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
-    (hms : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (hsc : ∀ s, Spec (Labels.label NativeRustcVmX64.Vm.TStateSampleChallenges.entryLabel)
+    (hmc : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hms : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hsc : ∀ s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateSampleChallenges.entryLabel)
       (SampleChallengesPre a s) (SampleChallengesPost a s))
-    (hsq : ∀ sp, Spec (Labels.label NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
-    (hgkr : ∀ s, Spec (Labels.label NativeRustcVmX64.Vm.VerifyGkrGrandProducts.entryLabel) (VerifyGkrPre a s) (VerifyGkrPost a s))
+    (hsq : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
+    (hgkr : ∀ s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.VerifyGkrGrandProducts.entryLabel) (VerifyGkrPre a s) (VerifyGkrPost a s))
     (cont : ∀ w pt tv beta s d, AtScal a s0 L m0 w pt tv beta s d →
-      Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b18Offset)⟩)
+      Eventually (step1 Host.exe Host.gotSlot?) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b18Offset)⟩)
     {d : MachineData} (A : AtChallenges a s0 L m0 d) :
-    Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b9Offset)⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b9Offset)⟩ := by
   have hS := pre_stack h
   have hdep := depth_fits h
   have wp := vbb_run L s0

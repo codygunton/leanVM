@@ -64,13 +64,13 @@ private theorem count_guard (n : Nat) (hn : n ≤ rootCap) :
 
 set_option maxHeartbeats 1400000 in
 theorem eval_whats (h : EachRowFinalPre a q rows mu m0) (hp : Placed code k)
-    (hsat : Spec (label NativeRustcVmX64.Vm.SubspaceAtTable.entryLabel) SubspaceAtTablePre SubspaceAtTablePost)
+    (hsat : Spec (Kraken.label! NativeRustcVmX64.Vm.SubspaceAtTable.entryLabel) SubspaceAtTablePre SubspaceAtTablePost)
     (hf : FR m0 8 m) (low : Low m0 m.dmem) {v : EW} {x : UInt64} (hv : EWAt m.dmem (loc m0 88) v)
     (h13 : reg m .r13 = loc m0 1936) (hbx : reg m .rbx = x.toBitVec) (h14 : reg m .r14 = qBytes j)
     (cont : ∀ m', FR m0 8 m' → Low m0 m'.dmem → FoldRegs m0 m' v j →
       BufWordsAt m'.dmem (loc m0 1680) rootCap (whatFor mu x).toList →
-      Eventually (step1 Host.exe) (Done rows mu m0) ⟨m', Host.addrOf (k + b8Offset)⟩) :
-    Eventually (step1 Host.exe) (Done rows mu m0) ⟨m, Host.addrOf (k + b7Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Done rows mu m0) ⟨m', Host.addrOf (k + b8Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) (Done rows mu m0) ⟨m, Host.addrOf (k + b7Offset)⟩ := by
   have hl := lay h
   have hi := pre_table h
   let rt := (Host.addrOf (k + b7Offset + b7.length)).toBitVec
@@ -157,13 +157,13 @@ theorem eval_whats (h : EachRowFinalPre a q rows mu m0) (hp : Placed code k)
 
 set_option maxHeartbeats 600000 in
 theorem eval_residual (h : EachRowFinalPre a q rows mu m0) (hp : Placed code k)
-    (hnov : Spec (label NativeRustcVmX64.Vm.NovelEval.entryLabel) NovelEvalPre NovelEvalPost)
+    (hnov : Spec (Kraken.label! NativeRustcVmX64.Vm.NovelEval.entryLabel) NovelEvalPre NovelEvalPost)
     (hf : FR m0 8 m) (low : Low m0 m.dmem) {v : EW} {x : UInt64} (hv : FoldRegs m0 m v j)
     (hw : BufWordsAt m.dmem (loc m0 1680) rootCap (whatFor mu x).toList)
     (cont : ∀ m', FR m0 8 m' → Low m0 m'.dmem → FoldRegs m0 m' v j →
       OptEWAt m'.dmem (loc m0 112) (some (resFor m0 mu x)) →
-      Eventually (step1 Host.exe) (Done rows mu m0) ⟨m', Host.addrOf (k + b9Offset)⟩) :
-    Eventually (step1 Host.exe) (Done rows mu m0) ⟨m, Host.addrOf (k + b8Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Done rows mu m0) ⟨m', Host.addrOf (k + b9Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) (Done rows mu m0) ⟨m, Host.addrOf (k + b8Offset)⟩ := by
   have hl := lay h
   let rt := (Host.addrOf (k + b8Offset + b8.length)).toBitVec
   let env := EnvF m0 m [] rt

@@ -87,7 +87,7 @@ theorem size4 (x : BitVec 64) : ((x.toNat + 4).toUInt64).toBitVec = x + BitVec.o
 /-! ## Copies -/
 
 /-- **A word a block copied**: region `rd`'s eight bytes at `od` are region `rr`'s at `os`. -/
-theorem copied [Labels] {st st' : MachineData} {rs : List (BitVec 64 × Nat)}
+theorem copied [Kraken.Labels] {st st' : MachineData} {rs : List (BitVec 64 × Nat)}
     {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
     (hm : Match (Env.ofMachine st rs vars ret) S st') {rd rr od os : Nat} {bd bs : BitVec 64}
     {szd szs : Nat} (hbd : rs[rd]? = some (bd, szd)) (hbs : rs[rr]? = some (bs, szs))
@@ -104,7 +104,7 @@ theorem copied [Labels] {st st' : MachineData} {rs : List (BitVec 64 × Nat)}
   rw [← off_add, ← off_add, h1 i hi', h2 i hi']
 
 /-- **Words a block copied** (`CopyW`). -/
-theorem copied_words [Labels] {st st' : MachineData} {rs : List (BitVec 64 × Nat)}
+theorem copied_words [Kraken.Labels] {st st' : MachineData} {rs : List (BitVec 64 × Nat)}
     {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
     (hm : Match (Env.ofMachine st rs vars ret) S st') {rd rr od os nw : Nat} {bd bs : BitVec 64}
     {szd szs : Nat} (hbd : rs[rd]? = some (bd, szd)) (hbs : rs[rr]? = some (bs, szs))
@@ -194,7 +194,7 @@ structure Cp (m0 m : MachineData) (j : Nat) (st : MachineData) : Prop where
   kept : Kept m.dmem st.dmem
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {m0 m : MachineData}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s0 : TState} {m0 m : MachineData}
 
 theorem nB_le (h : BytecodeSharePre a s0 m0) : nB m0 ≤ 63 := (pre_parts h).2.2.2.2.2.1
 
@@ -337,7 +337,7 @@ structure PH (m0 m : MachineData) (j : Nat) (st : MachineData) : Prop where
 
 abbrev Fin' [Host] (a : NativeRustcVm.Region) (s0 : TState) (m0 m : MachineData) (k : Nat) : Prop :=
   ∀ st, Cp m0 m (nB m0) st →
-    Eventually (step1 Host.exe) (Goal a s0 m0) ⟨st, Host.addrOf (k + b23Offset)⟩
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s0 m0) ⟨st, Host.addrOf (k + b23Offset)⟩
 
 
 @[expose] def finishS : SState :=
@@ -366,7 +366,7 @@ theorem finish (hp : Placed code k) (h : BytecodeSharePre a s0 m0) {st : Machine
     (hsp : NativeRustcVm.EWsAt m.dmem (off (fa m0) 104) sp.toList) (hsz : sp.size = 4)
     (hts : TStateAt m.dmem (tAt m0) a s3)
     (hr : res s0 m0 = some ((sh, slice m0 (bAt m0) (reg m0 .r8) ++ sp, v), s3)) :
-    Eventually (step1 Host.exe) (Goal a s0 m0) ⟨st, Host.addrOf (k + b23Offset)⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s0 m0) ⟨st, Host.addrOf (k + b23Offset)⟩ := by
   let tail := off (pAt m0) (24 * nB m0)
   let env := frameEnv m0 st 656 [(oAt m0, 64), (tail, 96)] (fun _ ↦ 0) 0
   have c := ctx_of h

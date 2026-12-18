@@ -47,7 +47,7 @@ variable [Host] {k : Nat}
 /-- **Eight layer words** (`b5`). -/
 theorem vturn (hp : Placed code k) {m0 : MachineData} (hpre : SubspaceTablePre m0) {d : Nat}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b5Offset)) (hI : VInv m0 d st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b5Offset) ∧ VInv m0 (d + 8) s.data) ∨
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦ (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b5Offset) ∧ VInv m0 (d + 8) s.data) ∨
       (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b6Offset) ∧ Init m0 (muOf m0 / 8 * 8) s.data ∧
         reg s.data .r15 = fbOf m0 + BitVec.ofNat 64 (552 + 8 * (muOf m0 / 8 * 8)) ∧
         reg s.data .rdx = BitVec.ofNat 64 (muOf m0 / 8 * 8) ∧
@@ -138,7 +138,7 @@ theorem vturn (hp : Placed code k) {m0 : MachineData} (hpre : SubspaceTablePre m
 /-- **One layer word** (`b8`). -/
 theorem tturn (hp : Placed code k) {m0 : MachineData} (hpre : SubspaceTablePre m0) {s : Nat}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b8Offset)) (hI : TInv m0 s st.data) :
-    Eventually (step1 Host.exe) (fun s' ↦ (s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b8Offset) ∧ TInv m0 (s + 1) s'.data) ∨
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s' ↦ (s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b8Offset) ∧ TInv m0 (s + 1) s'.data) ∨
       (s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b9Offset) ∧ Init m0 (muOf m0) s'.data)) st := by
   obtain ⟨hS, hout, _⟩ := hpre
   obtain ⟨hF, -, -, -⟩ := stack_le

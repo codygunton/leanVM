@@ -47,7 +47,7 @@ variable [Host] {k : Nat}
 /-- **A turn of the copy loop**. -/
 theorem copy_step (hp : Placed code k) (h : PreOk m0 ws) {l t : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b3Offset)) (hI : CopyHead m0 ws l t st.data) :
-    Eventually (step1 Host.exe) (fun s' ↦ (t + 1 < 32 ∧ s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b3Offset) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s' ↦ (t + 1 < 32 ∧ s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b3Offset) ∧
       CopyHead m0 ws l (t + 1) s'.data) ∨ (t + 1 = 32 ∧ s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b4Offset) ∧
       LaneEnd m0 ws l s'.data)) st := by
   have hl := hI.l_lt

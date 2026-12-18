@@ -22,7 +22,7 @@ abbrev runL (s : TState) (c : KeccakClaimW) (m0 : MachineData) :
   (verifyKeccakLayer (reg m0 .rsi).toNat (reg m0 .rdx).toNat c).run s
 
 /-- **The goal**: back at the caller with the postcondition. -/
-def Goal [Labels] (a : NativeRustcVm.Region) (s : TState) (c : KeccakClaimW) (m0 : MachineData)
+def Goal [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (c : KeccakClaimW) (m0 : MachineData)
     (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ VerifyLayerPost a s c m0 st.data
 
@@ -53,7 +53,7 @@ theorem blk {b : List Directive} {o : Nat} (hp : Placed code k) (h : b.IsInfixAt
 /-- A label of the code at the start of a block placed at `o`. -/
 theorem lbl {b : List Directive} {o : Nat} {l : Label} (hp : Placed code k)
     (h : b.IsInfixAt code o) (hb : b[0]? = some (.label l)) :
-    Labels.label l = Host.addrOf (k + o) :=
+    Kraken.Labels.label! l = Host.addrOf (k + o) :=
   hp.label (j := o) (by
     have hl : 0 < b.length := by
       cases b with
@@ -70,7 +70,7 @@ theorem exit40 (hp : Placed code k) (hpre : VerifyLayerPre a s c m0) {W : BitVec
     (hWo : ∀ q, W q → outs m0 q) {d : MachineData} (hb : Body m0 W 8 d)
     (hbx : (reg d .rbx).toNat % 256 = (okWord (runL s c m0).isSome).toNat)
     (hdone : Done a m0 (runL s c m0) d.dmem) :
-    Eventually (step1 Host.exe) (Goal a s c m0) ⟨d, Host.addrOf (k + b80Offset)⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s c m0) ⟨d, Host.addrOf (k + b80Offset)⟩ := by
   have hS := pre_stack hpre
   have hwf := wf0 hS hb (vars := fun _ ↦ 0) (ret := 0)
   have hm : Match (envB m0 d [] (fun _ ↦ 0) 0) bodyS d :=
@@ -106,7 +106,7 @@ theorem exit40 (hp : Placed code k) (hpre : VerifyLayerPre a s c m0) {W : BitVec
 theorem exit39 (hp : Placed code k) (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop}
     (hWo : ∀ q, W q → outs m0 q) {d : MachineData} (hb : Body m0 W 8 d)
     (hr : runL s c m0 = none) :
-    Eventually (step1 Host.exe) (Goal a s c m0) ⟨d, Host.addrOf (k + b79Offset)⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s c m0) ⟨d, Host.addrOf (k + b79Offset)⟩ := by
   have g := geo_of hpre
   have hS := pre_stack hpre
   have hwf := wf0 hS hb (vars := fun _ ↦ 0) (ret := 0)

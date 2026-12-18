@@ -23,7 +23,7 @@ theorem stage2 (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre : r.
     {x E : List UInt8} (hEl : E.length = 800) {m : MachineData} (hF : r.Frame m)
     (hK : r.LeafK x m) (hbx : Run.RegIs m .rbx (r.off 528))
     (hE : BytesAt m.dmem (r.off 528) E) :
-    Eventually (step1 Host.exe) (fun st ↦
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦
       st.pc = Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b44Offset) ∧ r.Frame st.data ∧
         r.LeafK x st.data ∧ Run.RegIs st.data .rbx (r.off 528) ∧
         Run.RegIs st.data .r15 (r.off 1560) ∧ BytesAt st.data.dmem (r.off 528) E ∧

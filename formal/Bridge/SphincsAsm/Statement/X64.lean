@@ -61,7 +61,7 @@ abbrev gotSlotSize : Nat := 8
 abbrev sphincsStackSize : Nat := 20032
 
 /-- Address of the Keccak round constants table in `.rodata`. -/
-abbrev roundConstsAddr [Labels] : BitVec 64 := (label NativeRustcX64.roundConstantsLabel).toBitVec
+abbrev roundConstsAddr [Kraken.Labels] : BitVec 64 := (Kraken.label! NativeRustcX64.roundConstantsLabel).toBitVec
 
 /-- Lowest address of the `stackSize`-byte stack frame below entry RSP. -/
 abbrev stackBottom (m : MachineData) (stackSize : Nat) : BitVec 64 :=
@@ -101,7 +101,7 @@ def VerifyCorrect : Prop :=
     (_hSigBuf : ReadOnlyBuf initState.dmem (reg initState .rdx) sigBytes.toList
       initState (sphincsStackSize + retAddrSize))
     (_hGotSlots : GotAt initState sphincsStackSize [] ["memcpy", "memset"]),
-    Eventually (step1 Host.exe)
+    Eventually (step1 Host.exe Host.gotSlot?)
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf initState + 8#64 ∧
@@ -111,7 +111,7 @@ def VerifyCorrect : Prop :=
         Saved initState finalState.data ∧
         finalState.data.zmms = initState.zmms ∧
         finalState.data.df = initState.df)
-      ⟨initState, label NativeRustcX64.Sphincs.SphincsVerify.entryLabel⟩
+      ⟨initState, Kraken.label! NativeRustcX64.Sphincs.SphincsVerify.entryLabel⟩
 
 /-- Full correctness with every byte outside the declared stack, input, `.rodata`, and GOT regions unmapped. -/
 def VerifyConfined : Prop :=
@@ -148,7 +148,7 @@ def VerifyConfined : Prop :=
       (gotAddr "memcpy", gotSlotSize), (gotAddr "memset", gotSlotSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     (∀ addr, ¬ ReadRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
-    Eventually (step1 Host.exe)
+    Eventually (step1 Host.exe Host.gotSlot?)
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
@@ -158,7 +158,7 @@ def VerifyConfined : Prop :=
         Saved confinedState finalState.data ∧
         finalState.data.zmms = confinedState.zmms ∧
         finalState.data.df = confinedState.df)
-      ⟨confinedState, label NativeRustcX64.Sphincs.SphincsVerify.entryLabel⟩
+      ⟨confinedState, Kraken.label! NativeRustcX64.Sphincs.SphincsVerify.entryLabel⟩
 
 /-- Total stack bytes below entry RSP used by the x86-64 wrappers (`16 + sphincsStackSize`). -/
 abbrev wrapperStackSize : Nat := 16 + sphincsStackSize
@@ -199,7 +199,7 @@ def WrapperBoolConfined : Prop :=
       (gotAddr "sphincs_verify", gotSlotSize), (gotAddr "memcpy", gotSlotSize), (gotAddr "memset", gotSlotSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     (∀ addr, ¬ ReadRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
-    Eventually (step1 Host.exe)
+    Eventually (step1 Host.exe Host.gotSlot?)
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
@@ -209,7 +209,7 @@ def WrapperBoolConfined : Prop :=
         Saved confinedState finalState.data ∧
         finalState.data.zmms = confinedState.zmms ∧
         finalState.data.df = confinedState.df)
-      ⟨confinedState, label NativeRustcX64.Wrapper.Bool.entryLabel⟩
+      ⟨confinedState, Kraken.label! NativeRustcX64.Wrapper.Bool.entryLabel⟩
 
 /-- Invalid pointer/length rejection by x86-64 `sphincs_verify_checked`, confined to only the 8-byte return address at `RSP`. -/
 def WrapperCheckedInvalid : Prop :=
@@ -223,7 +223,7 @@ def WrapperCheckedInvalid : Prop :=
     let allowedRegions := [(rspOf initState, retAddrSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     (∀ addr, ¬ ReadRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
-    Eventually (step1 Host.exe)
+    Eventually (step1 Host.exe Host.gotSlot?)
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
@@ -232,7 +232,7 @@ def WrapperCheckedInvalid : Prop :=
         Saved confinedState finalState.data ∧
         finalState.data.zmms = confinedState.zmms ∧
         finalState.data.df = confinedState.df)
-      ⟨confinedState, label NativeRustcX64.Wrapper.Checked.entryLabel⟩
+      ⟨confinedState, Kraken.label! NativeRustcX64.Wrapper.Checked.entryLabel⟩
 
 /-- Valid pointer/length execution of x86-64 `sphincs_verify_checked`, composed with `VerifyConfined`. -/
 def WrapperCheckedValidConfined : Prop :=
@@ -266,7 +266,7 @@ def WrapperCheckedValidConfined : Prop :=
       (gotAddr "sphincs_verify", gotSlotSize), (gotAddr "memcpy", gotSlotSize), (gotAddr "memset", gotSlotSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     (∀ addr, ¬ ReadRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
-    Eventually (step1 Host.exe)
+    Eventually (step1 Host.exe Host.gotSlot?)
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
@@ -276,7 +276,7 @@ def WrapperCheckedValidConfined : Prop :=
         Saved confinedState finalState.data ∧
         finalState.data.zmms = confinedState.zmms ∧
         finalState.data.df = confinedState.df)
-      ⟨confinedState, label NativeRustcX64.Wrapper.Checked.entryLabel⟩
+      ⟨confinedState, Kraken.label! NativeRustcX64.Wrapper.Checked.entryLabel⟩
 
 /-- Full-memory correctness, write framing, ABI, `zmms`, and `df` preservation of x86-64 `sphincs_verify_bool`. -/
 def WrapperBoolCorrect : Prop :=
@@ -301,7 +301,7 @@ def WrapperBoolCorrect : Prop :=
     (_hMsgBuf : WrapperReadOnlyBuf initState.dmem (reg initState .rsi) msgBytes.toList initState)
     (_hSigBuf : WrapperReadOnlyBuf initState.dmem (reg initState .rdx) sigBytes.toList initState)
     (_hGotSlots : GotAt initState wrapperStackSize [] ["sphincs_verify", "memcpy", "memset"]),
-    Eventually (step1 Host.exe)
+    Eventually (step1 Host.exe Host.gotSlot?)
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf initState + 8#64 ∧
@@ -311,7 +311,7 @@ def WrapperBoolCorrect : Prop :=
         Saved initState finalState.data ∧
         finalState.data.zmms = initState.zmms ∧
         finalState.data.df = initState.df)
-      ⟨initState, label NativeRustcX64.Wrapper.Bool.entryLabel⟩
+      ⟨initState, Kraken.label! NativeRustcX64.Wrapper.Bool.entryLabel⟩
 
 /-- Full-memory invalid pointer/length rejection by x86-64 `sphincs_verify_checked`. -/
 def WrapperCheckedInvalidCorrect : Prop :=
@@ -322,7 +322,7 @@ def WrapperCheckedInvalidCorrect : Prop :=
     (_hRetAddr : BytesAt initState.dmem (rspOf initState) (wordBytes (UInt64.ofBitVec retAddr.toBitVec)))
     (_hErr : Native.SphincsVerifier.checkedErrorCode (reg initState .rdi) (reg initState .rsi)
       (reg initState .rdx) (reg initState .rcx) (reg initState .r8) (reg initState .r9) = some errCode),
-    Eventually (step1 Host.exe)
+    Eventually (step1 Host.exe Host.gotSlot?)
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf initState + 8#64 ∧
@@ -331,7 +331,7 @@ def WrapperCheckedInvalidCorrect : Prop :=
         Saved initState finalState.data ∧
         finalState.data.zmms = initState.zmms ∧
         finalState.data.df = initState.df)
-      ⟨initState, label NativeRustcX64.Wrapper.Checked.entryLabel⟩
+      ⟨initState, Kraken.label! NativeRustcX64.Wrapper.Checked.entryLabel⟩
 
 /-- Full-memory valid pointer/length execution of x86-64 `sphincs_verify_checked`. -/
 def WrapperCheckedValidCorrect : Prop :=
@@ -358,7 +358,7 @@ def WrapperCheckedValidCorrect : Prop :=
     (_hMsgBuf : WrapperReadOnlyBuf initState.dmem (reg initState .rdx) msgBytes.toList initState)
     (_hSigBuf : WrapperReadOnlyBuf initState.dmem (reg initState .r8) sigBytes.toList initState)
     (_hGotSlots : GotAt initState wrapperStackSize [] ["sphincs_verify", "memcpy", "memset"]),
-    Eventually (step1 Host.exe)
+    Eventually (step1 Host.exe Host.gotSlot?)
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf initState + 8#64 ∧
@@ -368,7 +368,7 @@ def WrapperCheckedValidCorrect : Prop :=
         Saved initState finalState.data ∧
         finalState.data.zmms = initState.zmms ∧
         finalState.data.df = initState.df)
-      ⟨initState, label NativeRustcX64.Wrapper.Checked.entryLabel⟩
+      ⟨initState, Kraken.label! NativeRustcX64.Wrapper.Checked.entryLabel⟩
 
 /-- **The end theorems of the x86-64 leanSPHINCS machine-code verifier and bindings wrappers.** -/
 structure Theorems : Prop where

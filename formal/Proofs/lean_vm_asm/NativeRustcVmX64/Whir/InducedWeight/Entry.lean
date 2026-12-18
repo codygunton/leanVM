@@ -16,9 +16,9 @@ open NativeRustcVmX64.Transcript (load4_of_tag)
 
 public section
 
-abbrev TableSpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.SubspaceTable.entryLabel)
+abbrev TableSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SubspaceTable.entryLabel)
   (fun d ↦ SubspaceTablePre d ∧ mu d ≤ stackCap) SubspaceTablePost
-abbrev MemSpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost
+abbrev MemSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost
 
 private theorem tab_le : F + subspaceTableStack ≤ N := by decide
 private theorem mem_le : F + 0 ≤ N := by decide
@@ -44,7 +44,7 @@ private theorem initLoop (hp : Placed code k) (p : Pre m) {st : MachineState}
     (hr14 : reg st.data .r14 = loc m 736) (hcnt : reg st.data .rbx = reg m .rcx)
     (hq : reg st.data .r15 = reg m .rdx)
     (cont : ∀ s : MachineState, s.pc = Host.addrOf (k + b8Offset) → Outer m 0 s.data →
-      Eventually (step1 Host.exe) (Goal m) s) : Eventually (step1 Host.exe) (Goal m) st := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Goal m) s) : Eventually (step1 Host.exe Host.gotSlot?) (Goal m) st := by
   have hS := p.1.1
   have hwf := hf.wf (vars := fun _ ↦ 0) (ret := 0) hS frame_le
   refine exec_at (b3_in_code.trans hp.1 (by simp [b3])) run_b3 hwf (by intro l h; cases h) hpc
@@ -196,7 +196,7 @@ private theorem copyTable (hp : Placed code k) (hmem : MemSpec) (p : Pre m) {st 
     (ht : BufPairsAt st.data.dmem (loc m 224) rootCap (tab m).toList)
     (ho : reg st.data .r14 = reg m .rdi) (hc : reg st.data .rbx = reg m .rcx) (hq : reg st.data .r15 = reg m .rdx)
     (cont : ∀ s : MachineState, s.pc = Host.addrOf (k + b8Offset) → Outer m 0 s.data →
-      Eventually (step1 Host.exe) (Goal m) s) : Eventually (step1 Host.exe) (Goal m) st := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Goal m) s) : Eventually (step1 Host.exe Host.gotSlot?) (Goal m) st := by
   have hS := p.1.1
   have hg := p.1.2.2.2.2.2.2.2
   have hg0 := hg.areas (areas' := []) (by simp)
@@ -273,8 +273,8 @@ private theorem copyTable (hp : Placed code k) (hmem : MemSpec) (p : Pre m) {st 
 /-- The prologue obtains the bounded subspace table and initializes the query loop. -/
 theorem entry (hp : Placed code k) (htab : TableSpec) (hmem : MemSpec) (p : Pre m)
     (cont : ∀ s : MachineState, s.pc = Host.addrOf (k + b8Offset) → Outer m 0 s.data →
-      Eventually (step1 Host.exe) (Goal m) s) :
-    Eventually (step1 Host.exe) (Goal m) ⟨m, Host.addrOf (k + b0Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Goal m) s) :
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal m) ⟨m, Host.addrOf (k + b0Offset)⟩ := by
   have hS := p.1.1
   have hg := p.1.2.2.2.2.2.2.2
   have hsplit : b0a.IsInfixAt Host.prog (k + b0Offset) ∧

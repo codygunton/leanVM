@@ -44,7 +44,7 @@ public section
 theorem ofInt64 : BitVec.ofInt 64 64 = BitVec.ofNat 64 64 := rfl
 
 /-- Registers a block keeps (`Keeps`), read after it. -/
-theorem kp [Labels] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
+theorem kp [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
     {rs : List Reg64} (h : Keeps Sy rs = true) {rs' : List Reg64} (hs : ∀ r ∈ rs', r ∈ rs) :
     ∀ r ∈ rs', reg m r = env.regs r := fun r hr ↦ keeps_reg hm h (hs r hr)
 
@@ -73,15 +73,15 @@ theorem step0 {ds : List Directive} {kk : Nat} {Sy1 : SState} {x : Exit} {st : M
     (hok : MidOk 928 8 slots Sy1 = true) (hmem : Sy1.mem = [])
     (cont : ∀ st', Match (frameEnv m0 st.data 928 [] (fun _ ↦ 0) 0) Sy1 st'.data →
       PcOk (frameEnv m0 st.data 928 [] (fun _ ↦ 0) 0) x (Host.addrOf (kk + ds.length)) st' →
-      B m0 8 st'.data → st'.data.dmem = st.data.dmem → Eventually (step1 Host.exe) Q st') :
-    Eventually (step1 Host.exe) Q st :=
+      B m0 8 st'.data → st'.data.dmem = st.data.dmem → Eventually (step1 Host.exe Host.gotSlot?) Q st') :
+    Eventually (step1 Host.exe Host.gotSlot?) Q st :=
   run0 hst hk hx hret hpc hb (match0 hb) hok fun st' hm' hpc' hb' ↦
     cont st' hm' hpc' hb' (hm'.dmem_eq (fr_wf0 hb hst (by decide)) hmem)
 
 /-- `b12`: the sort's arguments. -/
 theorem l12 (hp : Placed code k) (hst : StackOk m0 944) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b12Offset)) (hI : Init m0 (n m0) st.data) :
-    Eventually (step1 Host.exe) (At13 k m0) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (At13 k m0) st := by
   obtain ⟨hok, hmem, hx7, hx6, hx2, hx1, hK⟩ := ok_b12
   refine step0 hst (b12_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b12 nofun hpc hI.b hok
     hmem fun st' hm' hpc' hb' hd ↦ .done _ ⟨hpc', ?_⟩
@@ -98,7 +98,7 @@ theorem l12 (hp : Placed code k) (hst : StackOk m0 944) {st : MachineState}
 /-- **A turn of the one-word loop** `b11`: word `c + j` written. -/
 theorem step11 (hp : Placed code k) (hst : StackOk m0 944) (hn : n m0 ≤ 108) {c j : Nat}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b11Offset)) (hI : Inv11 m0 c j st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b12Offset) ∧ Init m0 (n m0) s.data) ∨
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦ (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b12Offset) ∧ Init m0 (n m0) s.data) ∨
       (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b11Offset) ∧ Inv11 m0 c (j + 1) s.data)) st := by
   have hlt := hI.lt
   have hok := ord_ok (o := 8 * (c + j)) (l := 8) hst hI.init.b (by omega)
@@ -152,7 +152,7 @@ theorem step11 (hp : Placed code k) (hst : StackOk m0 944) (hn : n m0 ≤ 108) {
 /-- **The one-word loop**, to `b12` and then `b13`. -/
 theorem loop11 (hp : Placed code k) (hst : StackOk m0 944) (hn : n m0 ≤ 108) {c j : Nat}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b11Offset)) (hI : Inv11 m0 c j st.data) :
-    Eventually (step1 Host.exe) (At13 k m0) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (At13 k m0) st := by
   refine Eventually.bind (Sym.loop (Q := fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b12Offset) ∧
       Init m0 (n m0) s.data)
     (fun r s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b11Offset) ∧ ∃ j, n m0 - c - j = r ∧ Inv11 m0 c j s.data)
@@ -166,7 +166,7 @@ theorem loop11 (hp : Placed code k) (hst : StackOk m0 944) (hn : n m0 ≤ 108) {
 /-- `b10`: the one-word loop's start. -/
 theorem l10 (hp : Placed code k) (hst : StackOk m0 944) (hn : n m0 ≤ 108) {c : Nat}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b10Offset)) (hP : Pre10 m0 c st.data) :
-    Eventually (step1 Host.exe) (At13 k m0) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (At13 k m0) st := by
   obtain ⟨hok, hmem, hrdx, hK⟩ := ok_b10
   refine step0 hst (b10_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b10 nofun hpc hP.init.b
     hok hmem fun st' hm' hpc' hb' hd ↦ loop11 (c := c) (j := 0) hp hst hn hpc' ⟨hP.init.step hb'
@@ -189,7 +189,7 @@ abbrev At9 (k : Nat) (m0 : MachineData) (s : MachineState) : Prop :=
 /-- **A turn of the eight-word loop** `b8`: words `8 q` to `8 q + 7` written. -/
 theorem step8 (hp : Placed code k) (hst : StackOk m0 944) (hn : n m0 ≤ 108) {q : Nat}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b8Offset)) (hI : Inv8 m0 q st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ At9 k m0 s ∨
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦ At9 k m0 s ∨
       (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b8Offset) ∧ Inv8 m0 (q + 1) s.data)) st := by
   have hlt := hI.lt
   have hN : n m0 / 8 * 8 ≤ n m0 := Nat.div_mul_le_self _ _
@@ -259,7 +259,7 @@ theorem step8 (hp : Placed code k) (hst : StackOk m0 944) (hn : n m0 ≤ 108) {q
 
 /-- `b10` from `b9`'s fall-through, or `b12`. -/
 theorem l9 (hp : Placed code k) (hst : StackOk m0 944) (hn : n m0 ≤ 108) {st : MachineState}
-    (h : At9 k m0 st) : Eventually (step1 Host.exe) (At13 k m0) st := by
+    (h : At9 k m0 st) : Eventually (step1 Host.exe Host.gotSlot?) (At13 k m0) st := by
   obtain ⟨hpc, hI, hrcx, hr13, hrax⟩ := h
   obtain ⟨hok, hmem, hK⟩ := ok_b9
   refine step0 hst (b9_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b9 nofun hpc hI.b hok hmem

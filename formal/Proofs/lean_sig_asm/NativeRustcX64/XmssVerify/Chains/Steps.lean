@@ -53,8 +53,8 @@ theorem step (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.Pre
     (hK : Keep r x E i m) (hR : Regs r m j) (hval : BytesAt m.dmem (r.off 240) v)
     (cont : ∀ m', Keep r x E i m' → Regs r m' (j + 1) →
       BytesAt m'.dmem (r.off 240) (th r.pp (adrs 0 r.e i.toUInt32 j.toUInt32) v) →
-      Eventually (step1 Host.exe) R ⟨m', if j + 1 = 3 then r.pc b11Offset else r.pc b14Offset⟩) :
-    Eventually (step1 Host.exe) R ⟨m, r.pc b14Offset⟩ :=
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨m', if j + 1 = 3 then r.pc b11Offset else r.pc b14Offset⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨m, r.pc b14Offset⟩ :=
   seg_b14 hp hc hpre hx hE hj hv hK hR hval fun m' h1 h2 h3 ↦ cont m' h1 h2 (by
     rw [th_short (by simp [length_pp, length_adrs, hv])]
     exact h3)
@@ -68,8 +68,8 @@ theorem steps (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.Pr
       Keep r x E i m → Regs r m j → BytesAt m.dmem (r.off 240) v →
       (∀ m', Keep r x E i m' → Regs r m' 3 →
         BytesAt m'.dmem (r.off 240) (chain r.pp r.e i j (k + 1) v) →
-        Eventually (step1 Host.exe) R ⟨m', r.pc b11Offset⟩) →
-      Eventually (step1 Host.exe) R ⟨m, r.pc b14Offset⟩
+        Eventually (step1 Host.exe Host.gotSlot?) R ⟨m', r.pc b11Offset⟩) →
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨m, r.pc b14Offset⟩
   | 0, j, v, m, hk, hv, hK, hR, hval, cont =>
     step hp hc hpre hx hE (by omega) hv hK hR hval fun m' h1 h2 h3 ↦ by
       simp only [show j + 1 = 3 by omega, ↓reduceIte] at h2 ⊢

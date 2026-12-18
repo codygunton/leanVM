@@ -30,7 +30,7 @@ theorem exit16 (hp : Placed code k) (h : TableTermsPre a s heights forms m0) {d 
       OptEWAt d'.dmem (oA m0) ((R heights forms m0 s).map (·.1.1)) ∧
       (∀ x s', R heights forms m0 s = some (x, s') → TableEvalsAt d'.dmem (ev m0) x.2) ∧
       NextAt d'.dmem (tA m0) a (R heights forms m0 s)) :
-    Eventually (step1 Host.exe) (Goal a s heights forms m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.TableTerms.b16Offset)⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s heights forms m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.TableTerms.b16Offset)⟩ := by
   have hepi : EpiOk 384 slots S16 = true := by decide +kernel
   have hmem : S16.mem = [] := by decide +kernel
   refine Bd.done (st := ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.TableTerms.b16Offset)⟩) hb (Pre.stack h) (by rw [N_eq]; omega)
@@ -90,7 +90,7 @@ theorem out_keep (h : TableTermsPre a s heights forms m0) {d d' : Mem 64}
 theorem exit_none (hp : Placed code k) (h : TableTermsPre a s heights forms m0) {d : MachineData}
     (hb : Bd m0 384 N slots (outs m0) 8 d) (hw : FW m0 d (cws m0))
     (hr : R heights forms m0 s = none) :
-    Eventually (step1 Host.exe) (Goal a s heights forms m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.TableTerms.b15Offset)⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s heights forms m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.TableTerms.b15Offset)⟩ := by
   obtain ⟨hwf, hm⟩ := out_env h hb hw
   refine exec_then (infix_of b15_in_code (by simp [b15]) hp) exit_b15 hwf nofun hm
     fun st hm1 hpc ↦ ?_
@@ -118,7 +118,7 @@ theorem exit_none (hp : Placed code k) (h : TableTermsPre a s heights forms m0) 
 theorem exit_some (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     (hh : heights.size = 6) (hf : forms.size = 6) {acc : Acc} {si : TState} {d : MachineData}
     (H : Head a s heights forms m0 6 acc si d) :
-    Eventually (step1 Host.exe) (Goal a s heights forms m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.TableTerms.b14Offset)⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s heights forms m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.TableTerms.b14Offset)⟩ := by
   obtain ⟨hwf, hm⟩ := out_env h H.bd (fun p hp ↦ H.fw p (List.mem_append_left _ hp))
   refine exec_then (infix_of b14_in_code (by simp [b14]) hp) exit_b14 hwf nofun hm
     fun st hm1 hpc ↦ ?_

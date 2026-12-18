@@ -16,7 +16,7 @@ variable [Host] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.B
 private theorem ones_select (hp : Placed code k) (h : Pre L rows bl Fm SL m0) (hee : EqSpec)
     {j : Nat} (hj : j < SL.framework.size) {m : MachineData}
     (hst : St m0 noWrites (frontV SL m0 (cA SL m0) j) onesHead 8 m) :
-    Eventually (step1 Host.exe) (fun d ↦ d.pc = Host.addrOf (k + b8Offset) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun d ↦ d.pc = Host.addrOf (k + b8Offset) ∧
       St m0 noWrites (frontV SL m0 (cA SL m0) j) OFollow 8 d.data ∧
       NativeRustcVm.EWAt d.data.dmem (off (fb m0) 32) (fsel SL (ptA m0) j))
       ⟨m, Host.addrOf (k + b7Offset)⟩ := by
@@ -67,7 +67,7 @@ private theorem ones_add (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     {j : Nat} (hj : j < SL.framework.size) {m : MachineData}
     (hst : St m0 noWrites (frontV SL m0 (cA SL m0) j) OFollow 8 m)
     (hsel : NativeRustcVm.EWAt m.dmem (off (fb m0) 32) (fsel SL (ptA m0) j)) :
-    Eventually (step1 Host.exe) (fun d ↦
+    Eventually (step1 Host.exe Host.gotSlot?) (fun d ↦
       (d.pc = Host.addrOf (k + b7Offset) ∧ j + 1 < SL.framework.size ∧
         St m0 noWrites (frontV SL m0 (cA SL m0) (j + 1)) onesHead 8 d.data) ∨
       (d.pc = Host.addrOf (k + b9Offset) ∧ j + 1 = SL.framework.size ∧
@@ -142,7 +142,7 @@ private theorem ones_add (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
 theorem ones_turn (hp : Placed code k) (h : Pre L rows bl Fm SL m0) (hee : EqSpec)
     {j : Nat} (hj : j < SL.framework.size) {m : MachineData}
     (hst : St m0 noWrites (frontV SL m0 (cA SL m0) j) onesHead 8 m) :
-    Eventually (step1 Host.exe) (fun d ↦
+    Eventually (step1 Host.exe Host.gotSlot?) (fun d ↦
       (d.pc = Host.addrOf (k + b7Offset) ∧ j + 1 < SL.framework.size ∧
         St m0 noWrites (frontV SL m0 (cA SL m0) (j + 1)) onesHead 8 d.data) ∨
       (d.pc = Host.addrOf (k + b9Offset) ∧ j + 1 = SL.framework.size ∧

@@ -24,7 +24,7 @@ theorem wots2 (hp : Placed code r.k) (hpre : r.Pre) (hlc : LayerCallees) {m : Ma
     {s : List UInt8} (hLI : LI r m) (hs : s.length = 20) (hroot : BytesAt m.dmem (r.off 9944) s)
     (hbx : Run.RegIs m .rbx (r.off 40)) (h14 : Run.RegIs m .r14 (r.off 768))
     (h15 : Run.RegIs m .r15 (r.off 9985)) (h12 : Run.RegIs m .r12 (r.idx >>> (5 : UInt64)).toBitVec) :
-    Eventually (step1 Host.exe)
+    Eventually (step1 Host.exe Host.gotSlot?)
       (WotsOut r 2 s b84Offset fun m ↦ Run.RegIs m .r15 (r.off 9985)) ⟨m, r.pc b82Offset⟩ := by
   refine wots_stage r hp hpre hlc (l := 2) (by decide) b82_in_code (jn := b83Offset) (jt := b84Offset)
     rfl run_b82 (by decide) rfl (by decide) rfl rfl rfl rfl rfl rfl b83_in_code rfl run_b83
@@ -48,7 +48,7 @@ theorem tree2 (hp : Placed code r.k) (hpre : r.Pre) (hlc : LayerCallees) {m : Ma
     (hLI : LI r m) (h15 : Run.RegIs m .r15 (r.off 9985)) {leaf : List UInt8}
     (hleaf : BytesAt m.dmem (r.off 9985) leaf) (hlen : leaf.length = 20)
     (hkey : BytesAt m.dmem (r.off 768) (keyBytes (r.key 2))) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b85Offset ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ st.pc = r.pc b85Offset ∧
       TreeOut r (treeFold r.seed (r.key 2) leaf (r.sig.path 2)) (fun _ ↦ True) st.data)
       ⟨m, r.pc b84Offset⟩ :=
   tree_stage r hp hpre hlc (l := 2) (n := 20) (by decide) rfl b84_in_code (jn := b85Offset) rfl

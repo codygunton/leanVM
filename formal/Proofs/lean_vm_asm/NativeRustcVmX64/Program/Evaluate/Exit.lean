@@ -37,7 +37,7 @@ public section
 variable {m0 : MachineData}
 
 /-- `out`'s word `0` and element at `8` kept by a block that writes none of `out`. -/
-theorem optEW_keep [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem optEW_keep [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     (hb : env.regions[1]? = some (oA m0, 32)) (hno : S.mem.all (fun w ↦ w.r != 1) = true)
     {x : Option EW} (h : OptEWAt env.mem0 (oA m0) x) : OptEWAt m.dmem (oA m0) x := by
   have k0 : ∀ {w : UInt64}, WordAt env.mem0 (oA m0) w → WordAt m.dmem (oA m0) w := fun hw ↦ by
@@ -57,7 +57,7 @@ variable [Host] {k : Nat}
 theorem exit14 (hp : Placed code k) (h : P m0) {s : Ev} {st : MachineState}
     (hA : At m0 224 NE k b14Offset (rsE m0) wr t14 (vv m0 s)
       (fun m ↦ OptEWAt m.dmem (oA m0) (resE m0)) st) :
-    Eventually (step1 Host.exe) (Goal m0) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal m0) st := by
   obtain ⟨d, pc⟩ := st
   obtain ⟨hpc, hB, hI⟩ := hA
   simp only at hpc hB hI
@@ -83,7 +83,7 @@ theorem exit14 (hp : Placed code k) (h : P m0) {s : Ev} {st : MachineState}
 
 omit [Host] in
 /-- `out`'s tag `0` stored. -/
-theorem none_of_write [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem none_of_write [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     (hb : env.regions[1]? = some (oA m0, 32)) (hw : ∀ i < 8, findWrite 1 i S.mem = some (.lit 0, i)) :
     OptEWAt m.dmem (oA m0) none := by
   have := wordAt_write hm (o := 0) hb (by decide) fun i hi ↦ by rw [Nat.zero_add]; exact hw i hi
@@ -92,7 +92,7 @@ theorem none_of_write [Labels] {env : Env} {S : SState} {m : MachineData} (hm : 
 /-- **`b12`**: `none` stored, to the epilogue. -/
 theorem fail12 (hp : Placed code k) (h : P m0) {s : Ev} {st : MachineState}
     (hA : At m0 224 NE k b12Offset (rsE m0) wr t12 (vv m0 s) (fun _ ↦ resE m0 = none) st) :
-    Eventually (step1 Host.exe) (Goal m0) st :=
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal m0) st :=
   (jjump hp (lay h) b12_in_code (by simp [b12])
     (by exact hp.label NativeRustcVmX64.Vm.ProgramEvaluate.label_2_at) f_b12
     (vals' := vv m0 s) (I' := fun m ↦ OptEWAt m.dmem (oA m0) (resE m0))
@@ -103,7 +103,7 @@ theorem fail12 (hp : Placed code k) (h : P m0) {s : Ev} {st : MachineState}
 /-- **`b13`**: `none` stored through the spilled `out`, to the epilogue. -/
 theorem fail13 (hp : Placed code k) (h : P m0) {s : Ev} {st : MachineState}
     (hA : At m0 224 NE k b13Offset (rsE m0) wr t13 (vv m0 s) (fun _ ↦ resE m0 = none) st) :
-    Eventually (step1 Host.exe) (Goal m0) st :=
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal m0) st :=
   (jfall hp (lay h) b13_in_code (by simp [b13]) b13_next f_b13
     (vals' := vv m0 s) (I' := fun m ↦ OptEWAt m.dmem (oA m0) (resE m0))
     (fun _ _ _ _ ↦ by wl) rfl rfl rfl (fun _ _ ↦ al_ok) rfl
@@ -114,7 +114,7 @@ theorem fail13 (hp : Placed code k) (h : P m0) {s : Ev} {st : MachineState}
 theorem done11 (hp : Placed code k) (h : P m0) {s : Ev} {st : MachineState}
     (hA : At m0 224 NE k b11Offset (rsE m0) wr t10 (vv m0 s)
       (fun _ ↦ resE m0 = some (ewArg s.t0 s.t1 s.t2)) st) :
-    Eventually (step1 Host.exe) (Goal m0) st :=
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal m0) st :=
   (jjump hp (lay h) b11_in_code (by simp [b11])
     (by exact hp.label NativeRustcVmX64.Vm.ProgramEvaluate.label_2_at) f_b11
     (vals' := vv m0 s) (I' := fun m ↦ OptEWAt m.dmem (oA m0) (resE m0))

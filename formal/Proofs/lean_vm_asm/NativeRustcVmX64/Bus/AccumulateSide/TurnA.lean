@@ -46,15 +46,15 @@ private theorem evalPtr {e : Env} {n a : BitVec 64} {v : Nat}
 
 /-- **`b13`**: read placement `j`, pass its suffix to `eq_eval_fn`, and save the selector. -/
 theorem turnA (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
-    (hee : Spec (Labels.label NativeRustcVmX64.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
+    (hee : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
       EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost)
     {j : Nat} (hj : j < bl.length) {m : MachineData} (ht : TableAt h j m)
     {R : MachineState → Prop}
     (cont : ∀ m', St m0 (outs m0) (TV h j) DSelector 8 m' →
       NativeRustcVm.EWAt m'.dmem (localAt m0 208) (tsel SL (ptA m0) j) →
       FormsAt m'.dmem (reg m0 .rsi) (stA L rows bl Fm SL m0 j).1 →
-      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + b14Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b13Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨m', Host.addrOf (k + b14Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨m, Host.addrOf (k + b13Offset)⟩ := by
   have hst := ht.st
   have hsz := h.sl_size
   have hcap := h.sl.tables.1

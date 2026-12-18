@@ -20,7 +20,7 @@ variable [Host] {a : NativeRustcVm.Region} {s s6 : TState} {c : KeccakClaimW}
 
 /-- b75 writes the complete cubic result and copies the new fixed-capacity RMFE buffer. -/
 theorem claim_copy (hp : Placed code k) (h : VerifyLayerPre a s c m)
-    (hmemcpy : Spec (Labels.label NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hmemcpy : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     {d₀ : MachineData} (hi : TailInput m a c ch pt lp t beta s6 d₀)
     (live : TailOutputs m a ch pt lp t beta s6 d)
     (hv : EWAt d.dmem (localAddr m 16) (beta * (t.getD 1 0 + beta * t.getD 2 0)))
@@ -29,8 +29,8 @@ theorem claim_copy (hp : Placed code k) (h : VerifyLayerPre a s c m)
       EWAt d'.dmem (cA m) (newClaim ch pt lp t beta).value →
       BufEWAt d'.dmem (off (cA m) 24) 16 (keccakInstanceWeights ch).toList →
       FrSame m d₀.dmem d'.dmem 112 3808 →
-      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b76Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b75Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨d', Host.addrOf (k + b76Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨d, Host.addrOf (k + b75Offset)⟩ := by
   have g := geo_of h
   let E := envB m d [(cA m, 1144), (gotAddr "memcpy", 8)] (fun _ ↦ 0)
     (Host.addrOf (k + b75Offset + b75.length)).toBitVec

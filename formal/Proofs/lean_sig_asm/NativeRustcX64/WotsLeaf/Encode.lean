@@ -44,7 +44,7 @@ theorem noWriteIn_mono {S : SState} {o n o' n' : Nat} (h : Run.noWriteIn S o n =
 
 namespace Run
 
-variable (r : Run) [Labels]
+variable (r : Run) [Kraken.Labels]
 
 /-- The key's bytes `k .. k + n`, in a state of the frame, are the entry's. -/
 theorem key_at (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) (k n : Nat) (hk : k + n ≤ 24) (hn : 0 < n) :
@@ -83,7 +83,7 @@ entry's spills: the machine returns 0 where the digits' sum is not 375, else rea
 theorem tail_spec (r : Run) (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre)
     {E : List UInt8} {m : MachineData} (hF : r.Frame m) (hSp : r.Spills m)
     (hd : ∀ t < 40, m.dmem.get? (r.off (1560 + t)) = some (digitAt E t)) :
-    Eventually (step1 Host.exe) (fun st ↦ (codeword E = none ∧ r.Done [0] st) ∨
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ (codeword E = none ∧ r.Done [0] st) ∨
       ∃ x, codeword E = some x ∧ st.pc = r.pc b7Offset ∧ r.AtChains x st.data)
       ⟨m, r.pc b3Offset⟩ := by
   obtain ⟨e, S3, hx3, hek, hsp3, hfw3, hnw216, hb4⟩ := b3_facts

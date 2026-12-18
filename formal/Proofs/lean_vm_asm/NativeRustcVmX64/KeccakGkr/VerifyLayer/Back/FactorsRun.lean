@@ -14,8 +14,8 @@ variable [Host] {m : MachineData} {a : NativeRustcVm.Region} {s : TState} {c : K
 
 /-- The memset call affects the lane buffer, not the retained verifier state. -/
 private theorem clear_lanes (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
-    (hms : Spec (Labels.label "memset") MemsetPre MemsetPost)
-    (heq : Spec (Labels.label NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
+    (hms : Spec (Kraken.Labels.label! "memset") MemsetPre MemsetPost)
+    (heq : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
     (h : C4 m a c ch pt lp t v ss d) {st : MachineState} {env : Env}
     (hpc : PcOk env (.call "memset") (Host.addrOf (k + b50Offset)) st)
     (hb : Body m (wFront m) 0 st.data) (hdi : reg st.data .rdi = backLoc m 576)
@@ -24,8 +24,8 @@ private theorem clear_lanes (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
     (hlo : FrSame m d.dmem st.data.dmem 48 264) (hhi : FrSame m d.dmem st.data.dmem 1368 1376)
     (hreg : ∀ r ∈ [Reg64.r12, .r15, .r14], reg st.data r = reg d r)
     (cont : ∀ d', Factors m a c ch pt lp t v ss d' →
-      Eventually (step1 Host.exe) (Goal a s c m) ⟨d', Host.addrOf (k + b54Offset)⟩) :
-    Eventually (step1 Host.exe) (Goal a s c m) st := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Goal a s c m) ⟨d', Host.addrOf (k + b54Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s c m) st := by
   have g := geo_of hpre
   refine back_memset hpre (front_outs hpre) hms hpc hb (by decide) (by decide) hdi hdx fun d1 hb1 hs hz ↦ ?_
   have h1 := h.keep hb1 (back_tape_local hpre (by decide) hs.2 hz ht)
@@ -46,12 +46,12 @@ private theorem slice_pointer (x : BitVec 64) :
 
 /-- Clear the lane buffer, then run the two actual `eq_kernel` calls and their success tests. -/
 theorem factors (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
-    (hms : Spec (Labels.label "memset") MemsetPre MemsetPost)
-    (heq : Spec (Labels.label NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
+    (hms : Spec (Kraken.Labels.label! "memset") MemsetPre MemsetPost)
+    (heq : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
     (h : C4 m a c ch pt lp t v ss d)
     (cont : ∀ d', Factors m a c ch pt lp t v ss d' →
-      Eventually (step1 Host.exe) (Goal a s c m) ⟨d', Host.addrOf (k + b54Offset)⟩) :
-    Eventually (step1 Host.exe) (Goal a s c m) ⟨d, Host.addrOf (k + b49Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Goal a s c m) ⟨d', Host.addrOf (k + b54Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s c m) ⟨d, Host.addrOf (k + b49Offset)⟩ := by
   have g := geo_of hpre
   have hW := front_outs hpre
   obtain ⟨hwf, hm0⟩ := back_got_env hpre hW h.body (l := "memset") (by simp)

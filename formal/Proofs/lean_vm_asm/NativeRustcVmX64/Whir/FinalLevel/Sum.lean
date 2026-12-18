@@ -111,7 +111,7 @@ private theorem setArgs (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
     {st : MachineState} {folded : Array EW} {t : TState} (h : RowsChecked a m st.data w folded t)
     (hpc : st.pc = Host.addrOf (k + b17Offset)) {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = Host.addrOf (k + b19Offset) → SumArgs a m st'.data st.data w folded t →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+      Eventually (step1 Host.exe Host.gotSlot?) R st') : Eventually (step1 Host.exe Host.gotSlot?) R st := by
   let E := argEnv m st.data 2256 24 [(pA m, whirBytes)]
   have hwf : E.WF := wfWork c h.fr
   refine exec_at (infix_of b17_in_code (by simp [b17]) hp) exec17 hwf nofun hpc
@@ -262,7 +262,7 @@ private theorem tailBounds (c : Ctx a s level ba b w alphas m) :
   omega
 
 omit [Host] in
-private theorem evalTail [Labels] (E : Env) {x p : BitVec 64} {n : Nat}
+private theorem evalTail [Kraken.Labels] (E : Env) {x p : BitVec 64} {n : Nat}
     (hx : E.regs .rax = x) (hp : E.regs .rsi = p) (hn : x.toNat = n) :
     tailExpr.eval E = off p (32 + 24 * n) := by
   simp only [tailExpr, Sym.eval, BinOp.apply, low_W64, ext_W64, hx, hp]
@@ -327,7 +327,7 @@ private theorem preservePoint (c : Ctx a s level ba b w alphas m)
 /-- Sumcheck receives the old cubic claim by mutable pointer, writes challenges in the resized
 alpha suffix, and returns a distinct `Option<EW>` verdict slot. -/
 theorem sum (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
-    (hsc : ∀ a s x, Spec (Labels.label NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.entryLabel)
+    (hsc : ∀ a s x, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.entryLabel)
       (SumcheckPlainPre a s x) (SumcheckPlainPost a s x))
     {st : MachineState} {folded : Array EW} {t : TState}
     (hpc : st.pc = Host.addrOf (k + b17Offset)) (h : RowsChecked a m st.data w folded t)
@@ -335,8 +335,8 @@ theorem sum (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
     (cont : ∀ st' tail claim t', st'.pc = Host.addrOf (k + b21Offset) →
       TailDone a m st'.data w folded tail claim t' →
       runF level b w alphas m s = (C6 (laneFolds m) b w folded (tail, claim)).run t' →
-      Eventually (step1 Host.exe) (Goal a s level b w alphas m) st') :
-    Eventually (step1 Host.exe) (Goal a s level b w alphas m) st := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Goal a s level b w alphas m) st') :
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s level b w alphas m) st := by
   refine setArgs hp c h hpc fun st0 pc0 h0 ↦ ?_
   let E := argEnv m st0.data 2256 24 [] (fun _ ↦ 0) (Host.addrOf (k + b19Offset + b19.length)).toBitVec
   have hwf : E.WF := c.wf0 h0.frame.frame.kept

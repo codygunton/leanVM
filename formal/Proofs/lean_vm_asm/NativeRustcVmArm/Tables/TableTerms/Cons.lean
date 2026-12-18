@@ -41,8 +41,8 @@ variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {heights : Arr
 
 /-- **Table `i`'s constraints and their sum** (`b4`, `constraints_w`, `b5`, `dot`). -/
 theorem cons_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
-    (hcw : Spec (Labels.label NativeRustcVmArm.Vm.ConstraintsW.entryLabel) ConstraintsWPre ConstraintsWPost)
-    (hdot : Spec (Labels.label NativeRustcVmArm.Vm.Dot.entryLabel) DotPre DotPost) {R : MachineState → Prop}
+    (hcw : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.ConstraintsW.entryLabel) ConstraintsWPre ConstraintsWPost)
+    (hdot : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Dot.entryLabel) DotPre DotPost) {R : MachineState → Prop}
     {i : Nat} (hi : i < 6) {o : Array (Array EW × Array EW)} {xs : Array EW} {s' : TState}
     {m : MachineData} (H : It a m0 i o xs s' m) (hl : FW m0 m (lws m0 i))
     (x19 : rg m .X19 = T + BitVec.ofNat 64 (8 + 40 * i))
@@ -126,7 +126,7 @@ theorem cons_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     have := It4.vals.2.2
     rwa [show evi m0 i + BitVec.ofNat 64 728 + 8#64 = evi m0 i + BitVec.ofNat 64 736 from
       NativeRustcVm.addr_add_add _ 728 8] at this
-  have hpc4' : st4.pc = Labels.label NativeRustcVmArm.Vm.ConstraintsW.entryLabel ∧ retOf st4.data = Host.addrOf (k + NativeRustcVmArm.Vm.TableTerms.b5Offset) :=
+  have hpc4' : st4.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.ConstraintsW.entryLabel ∧ retOf st4.data = Host.addrOf (k + NativeRustcVmArm.Vm.TableTerms.b5Offset) :=
     ⟨hpc4.1, hpc4.2.trans (addr_eq (by rw [Nat.add_assoc, NativeRustcVmArm.Vm.TableTerms.b4_next]))⟩
   refine Bus.Gkr.Fr.callLocal (X := fun q ↦ InRange (base m0 384 + BitVec.ofNat 64 96) 48 q)
     (o := 96) (n := 48) hfr4 hN hle (fun _ h ↦ nomatch h) (by decide) (by omega) (outs_frame h)
@@ -205,7 +205,7 @@ theorem cons_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     · rw [SliceOk, e3, e4]
       exact Bus.local_ok hS hdl (by omega) hfr6.kept hfr6.sp
     · rw [e0]; exact Bus.local_ok hS hdl (by decide) hfr6.kept hfr6.sp
-  have hpc6' : st6.pc = Labels.label NativeRustcVmArm.Vm.Dot.entryLabel ∧ retOf st6.data = Host.addrOf (k + NativeRustcVmArm.Vm.TableTerms.b6Offset) :=
+  have hpc6' : st6.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.Dot.entryLabel ∧ retOf st6.data = Host.addrOf (k + NativeRustcVmArm.Vm.TableTerms.b6Offset) :=
     ⟨hpc6.1, hpc6.2.trans (addr_eq (by rw [Nat.add_assoc, NativeRustcVmArm.Vm.TableTerms.b5_next]))⟩
   refine Bus.Gkr.Fr.callLocal (X := fun q ↦ InRange (base m0 384 + BitVec.ofNat 64 144) 24 q)
     (o := 144) (n := 24) hfr6 hN hdl (fun _ h ↦ nomatch h) (by decide) (by decide) (outs_frame h)

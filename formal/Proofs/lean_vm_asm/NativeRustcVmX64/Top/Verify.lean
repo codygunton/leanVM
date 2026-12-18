@@ -109,7 +109,7 @@ theorem raxSym_ok (x y : BitVec 64) (b e : Bool) (hx : x.toNat % 256 = (okWord b
 
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- The walk's run from the first state. -/
 @[expose] def run (m0 : MachineData) (bytes : List UInt8) : Option (Unit × TState) :=
@@ -143,7 +143,7 @@ end
 
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- Before `verify_execution`: the frame, RSP at offset `0`, the memory changed only in the stack,
 its arguments in place, the `TState` representing the first state. -/
@@ -207,10 +207,10 @@ theorem tstateAt_start {m0 d st : MachineData} {ret : BitVec 64}
 
 /-- **`verify` up to `seed`.** -/
 theorem stageA (hp : Placed code k)
-    (hseed : Spec (Labels.label NativeRustcVmX64.Vm.Seed.entryLabel) SeedPre SeedPost)
+    (hseed : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Seed.entryLabel) SeedPre SeedPost)
     {a : NativeRustcVm.Region} {bytes : List UInt8} {m0 : MachineData}
     (hpre : VerifyPre a bytes m0) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.Verify.b1Offset) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.Verify.b1Offset) ∧
       SA m0 st.data (seedOf m0)) ⟨m0, Host.addrOf (k + NativeRustcVmX64.Vm.Verify.b0Offset)⟩ := by
   obtain ⟨hst, hrod, hhdr, hn32, hq0, hlen, hbytes, hinA, hend, ⟨haM, haN⟩, ⟨hpM, hpN⟩,
     ⟨hpubM, hpubN⟩, ⟨hwM, hwN⟩, hdis, hdis', hapR, hgot⟩ := hpre
@@ -395,11 +395,11 @@ theorem stageA (hp : Placed code k)
 
 /-- The compiler copies the first 224 bytes of the sponge initialization from a temporary. -/
 private theorem stageCopy (hp : Placed code k)
-    (hmemcpy : Spec (Labels.label NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hmemcpy : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     {a : NativeRustcVm.Region} {bytes : List UInt8} {m0 : MachineData}
     (hpre : VerifyPre a bytes m0) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b1Offset)) (h : SA m0 st.data (seedOf m0)) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st' ↦
       st'.pc = Host.addrOf (k + b2Offset) ∧ SA m0 st'.data (tOf m0)) st := by
   have hst := hpre.1
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hgot⟩ := hpre
@@ -526,7 +526,7 @@ theorem stageB1 (hp : Placed code k)
     {a : NativeRustcVm.Region} {bytes : List UInt8} {m0 : MachineData}
     (hpre : VerifyPre a bytes m0) {st2 : MachineState}
     (hpc2 : st2.pc = Host.addrOf (k + NativeRustcVmX64.Vm.Verify.b2Offset)) (hSA : SA m0 st2.data (tOf m0)) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Labels.label NativeRustcVmX64.Vm.VerifyExecution.entryLabel ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ (st.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.VerifyExecution.entryLabel ∧
       retOf st.data = Host.addrOf (k + NativeRustcVmX64.Vm.Verify.b2Offset + b2.length)) ∧
       SB0 a bytes m0 st.data) st2 := by
   obtain ⟨hst, hrod, hhdr, hn32, hq0, hlen, hbytes, hinA, hend, ⟨haM, haN⟩, ⟨hpM, hpN⟩,
@@ -778,14 +778,14 @@ theorem pre3 {a : NativeRustcVm.Region} {bytes : List UInt8} {m0 d : MachineData
 
 /-- **The walk**: `verify_execution`'s call. -/
 theorem stageB2
-    (hve : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.VerifyExecution.entryLabel)
+    (hve : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.VerifyExecution.entryLabel)
       (VerifyExecutionPre a s) (VerifyExecutionPost a s))
     {a : NativeRustcVm.Region} {bytes : List UInt8} {m0 : MachineData}
     (hpre : VerifyPre a bytes m0) {st3 : MachineState}
-    (hpc3 : st3.pc = Labels.label NativeRustcVmX64.Vm.VerifyExecution.entryLabel ∧
+    (hpc3 : st3.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.VerifyExecution.entryLabel ∧
       retOf st3.data = Host.addrOf (k + NativeRustcVmX64.Vm.Verify.b2Offset + b2.length))
     (h0 : SB0 a bytes m0 st3.data) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.Verify.b3Offset) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.Verify.b3Offset) ∧
       SB a bytes m0 st.data) st3 := by
   have hpre3 := pre3 hpre h0
   obtain ⟨hst, hrod, hhdr, hn32, hq0, hlen, hbytes, hinA, hend, ⟨haM, haN⟩, ⟨hpM, hpN⟩,
@@ -892,12 +892,12 @@ theorem stageB2
 
 /-- **`verify` meets its contract.** -/
 theorem verify_spec (hp : Placed code k)
-    (hseed : Spec (Labels.label NativeRustcVmX64.Vm.Seed.entryLabel) SeedPre SeedPost)
-    (hmemcpy : Spec (Labels.label NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
-    (hve : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.VerifyExecution.entryLabel)
+    (hseed : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Seed.entryLabel) SeedPre SeedPost)
+    (hmemcpy : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hve : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.VerifyExecution.entryLabel)
       (VerifyExecutionPre a s) (VerifyExecutionPost a s))
     (a : NativeRustcVm.Region) (bytes : List UInt8) :
-    Spec (Labels.label NativeRustcVmX64.Vm.Verify.entryLabel) (VerifyPre a bytes)
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Verify.entryLabel) (VerifyPre a bytes)
       (VerifyPost bytes) := by
   intro m0 hpre
   unfold NativeRustcVmX64.Vm.Verify.entryLabel

@@ -27,10 +27,10 @@ variable [Host] {k : Nat}
 /-- The placed stacked opening returns failure or continues with the bytecode claim. -/
 theorem callVso (hp : Placed code k)
     (hvso : ∀ a s layout target coefficients point slices cs z value,
-      Spec (Labels.label NativeRustcVmX64.Vm.VerifyStackedOpening.entryLabel)
+      Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.VerifyStackedOpening.entryLabel)
         (VerifyStackedOpeningPre a s layout target coefficients point slices cs z value)
         (VerifyStackedOpeningPost a s layout target coefficients point cs z value))
-    (hpe : Spec (Labels.label NativeRustcVmX64.Vm.ProgramEvaluate.entryLabel) ProgramEvaluatePre
+    (hpe : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.ProgramEvaluate.entryLabel) ProgramEvaluatePre
       ProgramEvaluatePost)
     {a : Region} {m0 : MachineData} (g : Geo a m0) {st : MachineState} (h : At m0 st.data)
     (hpc : st.pc = Host.addrOf (k + b17Offset)) {s : TState}
@@ -45,7 +45,7 @@ theorem callVso (hp : Placed code k)
     (hko : KeccakOutAt st.data.dmem (off (reg m0 .r8) workKeccakOff) kp ks)
     {cs : Array ColumnClaimW} (hcs : ClaimsWAt st.data.dmem (off (reg m0 .r8) workClaimsOff) cs)
     {z : Array EW} {v : EW} (hood : EqClaimAt st.data.dmem (off (reg m0 .r8) workOodOff) z v) :
-    Eventually (step1 Host.exe) (Done a m0
+    Eventually (step1 Host.exe Host.gotSlot?) (Done a m0
       ((do
         verifyStackedOpening L.stackLog rate (stackClaims L target kp coeffs cs z v)
         walkBytecode (progOf m0 (reg m0 .rsi) (reg m0 .rdx)) bus).run s)) st := by

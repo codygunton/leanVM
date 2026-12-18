@@ -48,7 +48,7 @@ theorem bytesAt_bytesOf {d : DataMem} {a : BitVec 64} {n : Nat} (h : Mapped d a 
   rfl
 
 section
-variable [Labels] {r : Run}
+variable [Kraken.Labels] {r : Run}
 
 /-- **A call changing scratch** (`.. 152` or `200 .. 4336`) keeps the frame, what the fold
 keeps and the level's registers. -/
@@ -84,17 +84,17 @@ theorem hashCall (hp : Placed code r.k) (hpre : r.Pre) {ds : List Directive} {j 
     (hx : exec ds hashS = some (S', .call l)) (hmem : S'.mem = [⟨1, 8, 8, .retAddr⟩])
     {z : Nat} {m : MachineData} (hF : r.Frame m) (hK : Kept r m) (g : Regs r z m)
     {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
-    (hspec : Spec (Labels.label l) P Q) {R : MachineState → Prop}
+    (hspec : Spec (Kraken.Labels.label! l) P Q) {R : MachineState → Prop}
     (h : ∀ m₁, Match (r.env m (fun _ ↦ 0) (r.pc j').toBitVec) S' m₁ → r.AtCall m₁ →
       Kept r m₁ → Regs r z m₁ →
       (∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 6648 → BytesAt m.dmem (r.off o) bs →
         BytesAt m₁.dmem (r.off o) bs) →
       P m₁ ∧ ∀ m₂, rspOf m₂ = rspOf m₁ + 8#64 → Q m₁ m₂ →
-        Eventually (step1 Host.exe) R ⟨m₂, r.pc j'⟩)
+        Eventually (step1 Host.exe Host.gotSlot?) R ⟨m₂, r.pc j'⟩)
     (hrsp : S'.reg .rsp = some (.ptr 0 (-8)) := by rfl)
     (h1 : S'.reg .rbx = some (.ptr 0 2736) := by rfl) (h2 : S'.reg .r12 = some (.reg .r12) := by rfl)
     (h3 : S'.reg .r13 = some (.reg .r13) := by rfl) :
-    Eventually (step1 Host.exe) R ⟨m, r.pc j⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨m, r.pc j⟩ := by
   subst hj
   have hwf := r.frame_wf hpre hF.2.2.2 (fun _ ↦ 0) (r.pc (j + ds.length)).toBitVec
   have hm₀ : Match (r.env m (fun _ ↦ 0) (r.pc (j + ds.length)).toBitVec) hashS m :=
@@ -113,7 +113,7 @@ theorem hashCall (hp : Placed code r.k) (hpre : r.Pre) {ds : List Directive} {j 
 /-- **`b54` to `b57`**: the node's hash, from `b54` to the loop's end `b58`. -/
 theorem hash (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {z : Nat} {cur : List UInt8}
     {m : MachineData} (h : AtHead r z cur m) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b58Offset ∧ AtTest r z cur st.data)
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ st.pc = r.pc b58Offset ∧ AtTest r z cur st.data)
       ⟨m, r.pc b54Offset⟩ := by
   obtain ⟨hz, hcl, hF, hK, g, hA0, hadr, hch⟩ := h
   have hlA := length_nodeAdrs r z
@@ -181,7 +181,7 @@ theorem hash (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {z : Nat} {cur
 
 omit [Host] in
 /-- `b58`'s test: another level unless `z + 1 = 32`. -/
-theorem eval_loop [Labels] {m : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64} {z : Nat}
+theorem eval_loop [Kraken.Labels] {m : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64} {z : Nat}
     (hz : z < 32) (h : Run.RegIs m .r12 (BitVec.ofNat 64 (z + 1))) :
     (SBool.not (.cmp .eq .W64 (.reg .r12) (.lit 32))).eval (r.env m vars ret) =
       !decide (z + 1 = 32) := by
@@ -196,7 +196,7 @@ theorem eval_loop [Labels] {m : MachineData} {vars : Nat → BitVec 64} {ret : B
 level, or on to `b59` after the last. -/
 theorem tail (hp : Placed code r.k) (hpre : r.Pre) {z : Nat} {cur : List UInt8} {m : MachineData}
     (h : AtTest r z cur m) :
-    Eventually (step1 Host.exe) (fun st ↦
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦
       (z + 1 < 32 ∧ st.pc = r.pc b53Offset ∧ AtLevel r (z + 1) (r.foldStep cur z) st.data) ∨
         (z + 1 = 32 ∧ st.pc = r.pc b59Offset ∧ AtCmp r (r.foldStep cur z) st.data))
       ⟨m, r.pc b58Offset⟩ := by

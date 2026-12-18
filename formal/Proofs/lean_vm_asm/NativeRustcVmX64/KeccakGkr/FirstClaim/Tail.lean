@@ -68,14 +68,14 @@ private theorem extend (h : PreOk inst segment outputWeights m0) {st : MachineSt
     (hsep : b.toNat + 24 * ys.length ≤ (rspOf m0).toNat - 1624 ∨ (rspOf m0).toNat + 8 ≤ b.toNat)
     (hdi : reg st.data .rdi = off (fbA m0) 552) (hsi : reg st.data .rsi = b)
     (hdx : (reg st.data .rdx).toNat = ys.length)
-    (hext : Spec (Labels.label NativeRustcVmX64.Vm.BufEW30Extend.entryLabel) (BufEWExtendPre 30) (BufEWExtendPost 30))
-    {next : Int64} (hpc : st.pc = Labels.label NativeRustcVmX64.Vm.BufEW30Extend.entryLabel ∧ retOf st.data = next)
+    (hext : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BufEW30Extend.entryLabel) (BufEWExtendPre 30) (BufEWExtendPost 30))
+    {next : Int64} (hpc : st.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.BufEW30Extend.entryLabel ∧ retOf st.data = next)
     {R : MachineState → Prop}
     (cont : ∀ st' : MachineState, st'.pc = next → Body m0 st'.data → boolRet st'.data = 1 →
       BufEWAt st'.data.dmem (off (fbA m0) 552) 30 (xs ++ ys) →
       NativeRustcVm.SameOutside st.data.dmem st'.data.dmem
         (fun q ↦ NativeRustcVm.InRange (off (fbA m0) 552) 728 q ∨ Low m0 q) →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+      Eventually (step1 Host.exe Host.gotSlot?) R st') : Eventually (step1 Host.exe Host.gotSlot?) R st := by
   have hsp : rspOf st.data = fbA m0 := by rw [hf.sp, off_zero]
   have hn := nums h
   have := hn.r1; have := hn.r2
@@ -110,10 +110,10 @@ private theorem extend (h : PreOk inst segment outputWeights m0) {st : MachineSt
 
 /-- Store the kernel's length, clear the point buffer, then append instance suffix and segment. -/
 theorem tail (hp : Placed code k) (hpre : FirstClaimPre inst segment outputWeights m0)
-    (hext : Spec (Labels.label NativeRustcVmX64.Vm.BufEW30Extend.entryLabel) (BufEWExtendPre 30) (BufEWExtendPost 30))
-    (hset : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hext : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BufEW30Extend.entryLabel) (BufEWExtendPre 30) (BufEWExtendPost 30))
+    (hset : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b25Offset)) (hI : MDone m0 inst outputWeights st.data) :
-    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + b30Offset) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s' ↦ s'.pc = Host.addrOf (k + b30Offset) ∧
       PDone m0 inst segment outputWeights s'.data) st := by
   have h := preOk hpre
   have hn := nums h

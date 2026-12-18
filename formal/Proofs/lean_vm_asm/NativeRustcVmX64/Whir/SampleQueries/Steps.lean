@@ -103,9 +103,9 @@ theorem setupChunk (hp : Placed code k) (h : SampleQueriesPre a s0 m)
     (ht : reg st.data .r13 = transcript m) (hl : reg st.data .r14 = u qs.length)
     (hrem : r ≠ 0) (htot : qs.length + r = count m)
     (hpc : st.pc = Host.addrOf (k + b7Offset)) :
-    Eventually (step1 Host.exe) (fun st' ↦
-      if per m = 0 then st'.pc = Labels.label label_10 ∧ EmptyChunk m a j r s qs st'.data
-      else st'.pc = Labels.label label_7 ∧ Inner m a j r s qs 0 st'.data) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st' ↦
+      if per m = 0 then st'.pc = Kraken.Labels.label! label_10 ∧ EmptyChunk m a j r s qs st'.data
+      else st'.pc = Kraken.Labels.label! label_7 ∧ Inner m a j r s qs 0 st'.data) st := by
   have hcap : count m ≤ 226 := count_le h
   have hper : per m ≤ 192 := Nat.div_le_self ..
   have hrl : r ≤ 226 := by omega
@@ -128,7 +128,7 @@ theorem setupChunk (hp : Placed code k) (h : SampleQueriesPre a s0 m)
   refine exec_at (Transcript.infix_of b7_in_code (by decide) hp) run_b7 hwf (fun _ hl ↦ nomatch hl)
     hpc hc.body.mid fun st1 hm pc1 ↦ ?_
   have hm1 : Match (input m st.data) S7 st1.data := by unfold S7; rwa [after_eq run_b7]
-  have hpc1 : st1.pc = (if per m = 0 then Labels.label label_10 else Host.addrOf (k + b8Offset)) := by
+  have hpc1 : st1.pc = (if per m = 0 then Kraken.Labels.label! label_10 else Host.addrOf (k + b8Offset)) := by
     have hnext : k + b7Offset + b7.length = k + b8Offset := by rw [Nat.add_assoc, b7_next]
     simp only [PcOk, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64] at pc1
     have hx : (input m st.data).regs .rbp = u (per m) := hpv

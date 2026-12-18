@@ -51,8 +51,8 @@ theorem wots_block (hp : Placed code r.k) (hpre : r.Pre) (hl : LayerCallees)
             (bytesOf m₁.dmem (r.off g) 20) (UInt32.ofNat (reg m₁ .r8).toNat)
             (digestsOfMem m₁.dmem (r.off sg) 40) = some (x, leaf) →
           BytesAt m₂.dmem (r.off o) (1 :: (x ++ leaf))) →
-        Eventually (step1 Host.exe) R ⟨m₂, r.pc jn⟩) :
-    Eventually (step1 Host.exe) R ⟨m, r.pc jd⟩ := by
+        Eventually (step1 Host.exe Host.gotSlot?) R ⟨m₂, r.pc jn⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨m, r.pc jd⟩ := by
   have hwf := r.frame_wf hpre hF.2.2.2 (fun _ ↦ 0) (r.pc jn).toBitVec
   have hk' : ds.IsInfixAt (Host.prog) (r.k + jd) := hb.trans hp.1 (by rintro rfl; cases hx)
   refine exec_then hk' hx hwf (fun _ _ ↦ by rw [← hjn, Nat.add_assoc]; rfl)
@@ -123,8 +123,8 @@ theorem tree_block (hp : Placed code r.k) (hpre : r.Pre) (hl : LayerCallees)
         BytesAt m₂.dmem (r.off o) (Sphincs.treeFold (bytesOf m₁.dmem (r.off sd) 20)
           (keyOfMem m₁.dmem (r.off kk)) (bytesOf m₁.dmem (r.off l) 20)
           (digestsOfMem m₁.dmem (r.off p) n)) →
-        Eventually (step1 Host.exe) R ⟨m₂, r.pc jn⟩) :
-    Eventually (step1 Host.exe) R ⟨m, r.pc jd⟩ := by
+        Eventually (step1 Host.exe Host.gotSlot?) R ⟨m₂, r.pc jn⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨m, r.pc jd⟩ := by
   have hwf := r.frame_wf hpre hF.2.2.2 (fun _ ↦ 0) (r.pc jn).toBitVec
   have hk' : ds.IsInfixAt (Host.prog) (r.k + jd) := hb.trans hp.1 (by rintro rfl; cases hx)
   refine exec_then hk' hx hwf (fun _ _ ↦ by rw [← hjn, Nat.add_assoc]; rfl)

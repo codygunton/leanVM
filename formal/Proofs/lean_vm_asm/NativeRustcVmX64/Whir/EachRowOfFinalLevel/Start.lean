@@ -71,7 +71,7 @@ theorem finish (h : EachRowFinalPre a q rows mu m0) (hp : Placed code k) (hf : F
     (low : Low m0 m.dmem) (hj : j ≤ (qsOf m0).size) (h14 : reg m .r14 = qBytes j)
     (hv : eachRowFinal (reg m0 .rdi).toNat mu (alphasOf m0) (foldedOf m0) (qsOf m0) rows =
       decide (j = (qsOf m0).size)) :
-    Eventually (step1 Host.exe) (Done rows mu m0) ⟨m, Host.addrOf (k + b13Offset)⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Done rows mu m0) ⟨m, Host.addrOf (k + b13Offset)⟩ := by
   have hl := lay h
   obtain ⟨hwf, hm⟩ := frame_env (ret := 0) hl hf
   refine exec_at (infix_of b13_in_code (by simp [b13]) hp) run_b13 hwf nofun rfl hm fun st hm' hpc ↦ ?_
@@ -94,7 +94,7 @@ theorem finish (h : EachRowFinalPre a q rows mu m0) (hp : Placed code k) (hf : F
 theorem finish_bad (h : EachRowFinalPre a q rows mu m0) (hp : Placed code k) (hf : FR m0 8 m)
     (low : Low m0 m.dmem) (hj : j < (qsOf m0).size) (h14 : reg m .r14 = qBytes j)
     (he : okOf rows mu m0 (qsOf m0)[j] = false) :
-    Eventually (step1 Host.exe) (Done rows mu m0) ⟨m, Host.addrOf (k + b13Offset)⟩ :=
+    Eventually (step1 Host.exe Host.gotSlot?) (Done rows mu m0) ⟨m, Host.addrOf (k + b13Offset)⟩ :=
   finish h hp hf low (Nat.le_of_lt hj) h14 (by rw [rejected hj he]; simp [Nat.ne_of_lt hj])
 
 /-- A no-write branch preserves the frame, leaving the choice of edge to the caller. -/
@@ -103,8 +103,8 @@ theorem branch {ds : List Directive} {i : Nat} {T : SState} {c : SBool} {l : Lab
     (hx : exec ds frameS = some (T, .cond c l)) (hmem : T.mem = [])
     (hsp : T.reg .rsp = some (.ptr 0 8))
     (cont : ∀ (st : MachineState), FR m0 8 st.data → st.data.dmem = m.dmem → Match (EnvF m0 m [] 0) T st.data →
-      st.pc = (if c.eval (EnvF m0 m [] 0) then Labels.label l else Host.addrOf (i + ds.length)) →
-      Eventually (step1 Host.exe) R st) : Eventually (step1 Host.exe) R ⟨m, Host.addrOf i⟩ := by
+      st.pc = (if c.eval (EnvF m0 m [] 0) then Kraken.Labels.label! l else Host.addrOf (i + ds.length)) →
+      Eventually (step1 Host.exe Host.gotSlot?) R st) : Eventually (step1 Host.exe Host.gotSlot?) R ⟨m, Host.addrOf i⟩ := by
   obtain ⟨hwf, hm⟩ := frame_env (ret := 0) hl hf
   refine exec_at hcode hx hwf nofun rfl hm fun st hm' hpc ↦ ?_
   exact cont st (hf.ofBlock hwf hm' hmem hsp) (hm'.dmem_eq hwf hmem) hm' hpc
@@ -112,8 +112,8 @@ theorem branch {ds : List Directive} {i : Nat} {T : SState} {c : SBool} {l : Lab
 /-- At the loop head, a live query has its byte offset in R14; exhaustion returns success. -/
 theorem start (h : EachRowFinalPre a q rows mu m0) (hp : Placed code k) (hi : Iter rows mu m0 j m)
     (cont : ∀ m', FR m0 8 m' → Low m0 m'.dmem → reg m' .r14 = qBytes j → reg m' .r15 = loc m0 1936 →
-      j < (qsOf m0).size → Eventually (step1 Host.exe) (Done rows mu m0) ⟨m', Host.addrOf (k + b3Offset)⟩) :
-    Eventually (step1 Host.exe) (Done rows mu m0) ⟨m, Host.addrOf (k + b2Offset)⟩ := by
+      j < (qsOf m0).size → Eventually (step1 Host.exe Host.gotSlot?) (Done rows mu m0) ⟨m', Host.addrOf (k + b3Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) (Done rows mu m0) ⟨m, Host.addrOf (k + b2Offset)⟩ := by
   have hex : exec b2 frameS = some (after b2 frameS,
       .cond (.cmp .eq .W64 (.load 0 8 8) (.reg .rax)) label_7) := after_eq run_b2 ▸ run_b2
   refine branch (lay h) hi.fr (infix_of b2_in_code (by simp [b2]) hp) hex

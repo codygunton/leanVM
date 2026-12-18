@@ -17,7 +17,7 @@ set_option linter.concreteInstances false
 
 public section
 
-abbrev MulSpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost
+abbrev MulSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost
 
 private abbrev MulArg (m : MachineData) (a : BitVec 64) : Prop :=
   (∃ o, 8 ≤ o ∧ o + 24 ≤ 1760 ∧ a = atOff (fb m) o) ∨
@@ -54,7 +54,7 @@ private theorem mul_local (hmul : MulSpec) {m : MachineData} {s : MachineState}
       (∀ l, 8 ≤ l → l < 1768 → (l < o ∨ o + 24 ≤ l) →
         t.data.dmem.get? (atOff (fb m) l) = s.data.dmem.get? (atOff (fb m) l)) →
       ewOf t.data.dmem (out m) = ewOf s.data.dmem (out m) →
-      Eventually (step1 Host.exe) Q t) : Eventually (step1 Host.exe) Q s := by
+      Eventually (step1 Host.exe Host.gotSlot?) Q t) : Eventually (step1 Host.exe Host.gotSlot?) Q s := by
   let env := frameEnv m s.data 1760 (fun _ ↦ 0) (Host.addrOf (j + ds.length)).toBitVec
   have hwf : env.WF := hb.wf hS frame_le
   have hm : Match env mid s.data := hb.mid_match
@@ -164,7 +164,7 @@ theorem pair_step (hp : Placed code p) (hmul : MulSpec) {m : MachineData} {i k :
     (hP : SliceOk m (reg m .r8) (reg m .r9) mleStack) (hAP : EWResultApart m (reg m .r8) (reg m .r9))
     (hpc : s.pc = Host.addrOf (p + b9Offset)) (hI : Inner m i k s.data)
     (hsome : pendOf s.data.dmem m k = some (ewOf s.data.dmem (pending m k))) :
-    Eventually (step1 Host.exe) (fun t ↦
+    Eventually (step1 Host.exe Host.gotSlot?) (fun t ↦
       (t.pc = Host.addrOf (p + b8Offset) ∧ Inner m i (k + 1) t.data) ∨
       (t.pc = Host.addrOf (p + b19Offset) ∧ AtEnd m t.data)) s := by
   let env := prepEnv m s.data k

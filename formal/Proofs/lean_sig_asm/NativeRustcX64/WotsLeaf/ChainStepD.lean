@@ -19,11 +19,11 @@ open LeanVM.Protocol.KeccakHash
 
 namespace Run
 
-variable (r : Run) [Labels]
+variable (r : Run) [Kraken.Labels]
 
 /-- The call targets and the hasher's buffer the step keeps in registers. -/
 def Funcs (m : MachineData) : Prop :=
-  RegIs m .rbx (Labels.label "memset").toBitVec ∧ RegIs m .r12 (Labels.label "memcpy").toBitVec ∧
+  RegIs m .rbx (Kraken.Labels.label! "memset").toBitVec ∧ RegIs m .r12 (Kraken.Labels.label! "memcpy").toBitVec ∧
     RegIs m .r14 (r.off 728)
 
 /-- **A step's head** (`b9`): chain `i`'s value `v` (20 bytes) at `112`, the position `pos` in R13,
@@ -39,7 +39,7 @@ def RegsS (m : MachineData) : Prop :=
 
 variable {r}
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem toBitVec_seed (r : Run) : r.seedPtr.toNat.toUInt64.toBitVec = r.seedPtr := by
   show BitVec.ofNat 64 r.seedPtr.toNat = r.seedPtr
   simp
@@ -50,7 +50,7 @@ theorem seedEval {m : MachineData} {x : List UInt8} (hS : r.ChainKeep x m) {vars
     (Sym.load 0 192 8).eval (r.envS m vars ret) = r.seedPtr := by
   rw [loadWordS hS.2.2.2.1, toBitVec_seed]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem length_seedR (r : Run) : r.seed.length = 20 := by
   simp [Run.seed, bytesOf]
 
@@ -142,8 +142,8 @@ theorem seg_b37 (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre) {x : List
     (h1384 : r.WordAt m 864 62) (h120 : r.WordAt m 88 (pos + 1).toUInt64)
     (hY8 : BytesAt m.dmem (r.off 1328) Y)
     (cont : ∀ m', r.StepIn x i E (Y.take 20) (pos + 1) m' →
-      Eventually (step1 Host.exe) R ⟨m', if pos + 1 = 15 then r.pcAt b6Offset else r.pcAt b9Offset⟩) :
-    Eventually (step1 Host.exe) R ⟨m, r.pcAt b37Offset⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨m', if pos + 1 = 15 then r.pcAt b6Offset else r.pcAt b9Offset⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨m, r.pcAt b37Offset⟩ := by
   have hwf := r.frame_wfS hpre hF.2.2.2 (fun _ ↦ 0) 0
   have hm := r.match_s36 hpre hF hS.1 hR h1384 (ret := 0)
   refine blk_c r hp b37_in_code (List.cons_ne_nil _ _) run_b37 hwf (fun _ h ↦ nomatch h) hm

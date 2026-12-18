@@ -55,7 +55,7 @@ variable [Host] {k : Nat}
 set_option linter.concreteInstances false in
 /-- The prologue loads the count and enters the installation branch. -/
 theorem head (hp : Placed code k) (c : Ctx s p qs m0) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + b1Offset) ∧ H1 s m0 st.data)
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ st.pc = Host.addrOf (k + b1Offset) ∧ H1 s m0 st.data)
       ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
   let E := frameEnv m0 m0 112 [(pOf m0, 760)]
   have wf : E.WF := c.frame (fun _ h ↦ h) (by

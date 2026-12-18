@@ -66,7 +66,7 @@ variable [Host] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.B
 /-- Read the tree before writing any result bytes, so it may alias the return slot. -/
 theorem finish (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : MachineData}
     (hDone : TableDone h m) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m0 ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ st.pc = retOf m0 ∧
       rspOf st.data = rspOf m0 + 8#64 ∧ AccumulateSidePost L rows bl Fm SL m0 st.data)
       ⟨m, Host.addrOf (k + b26Offset)⟩ := by
   let args := rspOf m0 + 8#64

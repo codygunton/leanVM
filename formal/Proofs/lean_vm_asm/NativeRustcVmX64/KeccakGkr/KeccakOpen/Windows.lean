@@ -20,7 +20,7 @@ variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {inst rho : Ar
 theorem windows_run (hp : Placed code k) (hmul : MulSpec) (hkmul : KmulSpec) (h : PreOk a s inst first claim rho m0)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b18Offset))
     (h0 : WindowInput a inst first claim x m0 st.data) :
-    Eventually (step1 Host.exe) (fun u ↦ u.pc = Host.addrOf (k + b37Offset) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun u ↦ u.pc = Host.addrOf (k + b37Offset) ∧
       CheckInput a inst first claim rho x m0 u.data) st := by
   let xs := x.slotWeights inst
   let initRow := x.committedRow inst first
@@ -33,7 +33,7 @@ theorem windows_run (hp : Placed code k) (hmul : MulSpec) (hkmul : KmulSpec) (h 
       (hpU : u.pc = Host.addrOf (k + b18Offset)) (hb : Body m0 u.data) (hr : EntryRegs m0 u.data v)
       (hso : NativeRustcVm.SameOutside st.data.dmem u.data.dmem (Changed m0 temporaries))
       (hk : Kept st.data.dmem u.data.dmem) (hrow : EWsAt u.data.dmem (committedA m0) (rows v).toList) :
-      Eventually (step1 Host.exe) (fun t ↦ t.pc = Host.addrOf (k + b37Offset) ∧ CheckInput a inst first claim rho x m0 t.data) u := by
+      Eventually (step1 Host.exe Host.gotSlot?) (fun t ↦ t.pc = Host.addrOf (k + b37Offset) ∧ CheckInput a inst first claim rho x m0 t.data) u := by
     let w := firstWindow v
     let row1 := advance x.gamma rho xs (rows v) v w
     refine (run_first hp hmul hkmul h hv hpU hb hr h0 hso (hsize v) hrow).bind fun u1 ⟨hp1, hb1, ht1, hr1, hs1, hk1⟩ ↦ ?_

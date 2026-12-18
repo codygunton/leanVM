@@ -20,7 +20,7 @@ variable [Host] {a : NativeRustcVm.Region} {q : BitVec 64} {rows : RowsW} {m0 : 
 theorem exit_worker (hp : Placed code k) (c : Ctx a q rows m0) {d : MachineData}
     (fr : FR m0 8 d) (hal : OkAl d (remaining rows m0 0 (0, 1)).isSome)
     (hok : ∀ acc, remaining rows m0 0 (0, 1) = some acc → Acc m0 d acc) :
-    Eventually (step1 Host.exe) (Done rows m0) ⟨d, Host.addrOf (k + b12Offset)⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Done rows m0) ⟨d, Host.addrOf (k + b12Offset)⟩ := by
   have wf := read_frame c fr 0
   refine exec_then (infix_of b12_in_code (by simp [b12]) hp) exit_b12 wf nofun
     (match_body fr 0) fun st hm pc ↦ ?_
@@ -50,7 +50,7 @@ theorem exit_worker (hp : Placed code k) (c : Ctx a q rows m0) {d : MachineData}
 theorem pass_worker (hp : Placed code k) (c : Ctx a q rows m0) {d : MachineData}
     (fr : FR m0 8 d) {acc : EW × EW} (h : remaining rows m0 0 (0, 1) = some acc)
     (vals : Acc m0 d acc) :
-    Eventually (step1 Host.exe) (Done rows m0) ⟨d, Host.addrOf (k + b10Offset)⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Done rows m0) ⟨d, Host.addrOf (k + b10Offset)⟩ := by
   have wf := read_frame c fr 0
   refine exec_then (infix_of b10_in_code (by simp [b10]) hp) exit_b10 wf nofun
     (match_body fr 0) fun st hm pc ↦ ?_
@@ -68,7 +68,7 @@ theorem pass_worker (hp : Placed code k) (c : Ctx a q rows m0) {d : MachineData}
 
 theorem fail_worker (hp : Placed code k) (c : Ctx a q rows m0) {d : MachineData}
     (fr : FR m0 8 d) (h : remaining rows m0 0 (0, 1) = none) :
-    Eventually (step1 Host.exe) (Done rows m0) ⟨d, Host.addrOf (k + b11Offset)⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Done rows m0) ⟨d, Host.addrOf (k + b11Offset)⟩ := by
   have wf := read_frame c fr 0
   refine exec_then (infix_of b11_in_code (by simp [b11]) hp) exit_b11 wf nofun
     (match_body fr 0) fun st hm pc ↦ ?_
@@ -149,8 +149,8 @@ private theorem prologue (c : Ctx a q rows m0) {d : MachineData} {ret : BitVec 6
 private theorem inlineInit (hp : Placed code k) (c : Ctx a q rows m0) {d : MachineData}
     (fr : FR m0 8 d) (ls : Locals m0 d) (r15 : reg d .r15 = reg m0 .rdx) (vals : Acc m0 d (0, 1))
     (cont : ∀ d', FR m0 8 d' → Locals m0 d' → reg d' .r15 = reg m0 .rdx → 0 < count m0 → Acc m0 d' (0, 1) →
-      Eventually (step1 Host.exe) (Done rows m0) ⟨d', Host.addrOf (k + b2Offset)⟩) :
-    Eventually (step1 Host.exe) (Done rows m0) ⟨d, Host.addrOf (k + b1Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Done rows m0) ⟨d', Host.addrOf (k + b2Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) (Done rows m0) ⟨d, Host.addrOf (k + b1Offset)⟩ := by
   have wf := read_frame c fr 0
   refine exec_then (infix_of b1_in_code (by simp [b1]) hp) exit_b1 wf nofun
     (match_body fr 0) fun st hm pc ↦ ?_
@@ -184,10 +184,10 @@ private theorem inlineInit (hp : Placed code k) (c : Ctx a q rows m0) {d : Machi
 
 /-- The prologue's `memset`, next the inline lane initialization and the zero-query branch. -/
 theorem enter (hp : Placed code k) (c : Ctx a q rows m0)
-    (hset : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hset : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     (cont : ∀ d, FR m0 8 d → Locals m0 d → reg d .r15 = reg m0 .rdx → 0 < count m0 → Acc m0 d (0, 1) →
-      Eventually (step1 Host.exe) (Done rows m0) ⟨d, Host.addrOf (k + b2Offset)⟩) :
-    Eventually (step1 Host.exe) (Done rows m0) ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Done rows m0) ⟨d, Host.addrOf (k + b2Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) (Done rows m0) ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
   let ret := (Host.addrOf (k + b0Offset + b0.length)).toBitVec
   obtain ⟨wf, hm0⟩ := gotEntry c ret
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) exit_b0 wf (fun _ _ ↦ rfl) hm0

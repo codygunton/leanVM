@@ -24,7 +24,7 @@ open NativeRustcVm (WordAt WordsAt wordOf)
 def psum (κ : Nat → Nat) (j : Nat) : Nat := ((blockList.take j).map fun c ↦ 2 ^ κ c).sum
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- **The fourth loop** at `.L19`: the sizes of the first `j` stacked columns summed. -/
 structure I4 (m0 : MachineData) (j : Nat) (d : MachineData) : Prop where
@@ -103,7 +103,7 @@ theorem log2Ceil_le_44 (κ : Nat → Nat) (hk : ∀ c < 210, κ c ≤ 36) :
   exact bitLength_le (by omega)
 
 section
-variable [Labels] {m0 : MachineData}
+variable [Kraken.Labels] {m0 : MachineData}
 
 theorem Facts.L_le (hF : Facts m0) : log2Ceil (sumF (κ m0) 0) ≤ 44 :=
   log2Ceil_le_44 _ fun _ hc ↦ hF.κ_le hc
@@ -122,8 +122,8 @@ theorem stepS (hF : Facts m0) {ds : List Directive} {kk : Nat} {Sy0 Sy1 : SState
     (hok : MidOk 4352 8 slots Sy1 = true) (hmem : Sy1.mem = [])
     (cont : ∀ st', Match (frameEnv m0 st.data 4352 [] (fun _ ↦ 0) 0) Sy1 st'.data →
       PcOk (frameEnv m0 st.data 4352 [] (fun _ ↦ 0) 0) x (Host.addrOf (kk + ds.length)) st' →
-      B m0 8 st'.data → st'.data.dmem = st.data.dmem → Eventually (step1 Host.exe) Q st') :
-    Eventually (step1 Host.exe) Q st := by
+      B m0 8 st'.data → st'.data.dmem = st.data.dmem → Eventually (step1 Host.exe Host.gotSlot?) Q st') :
+    Eventually (step1 Host.exe Host.gotSlot?) Q st := by
   have hwf := fr_wf0 (vars := fun _ ↦ 0) (ret := 0) hb hF.stack (by decide)
   exact exec_at hk hx hwf hret hpc hm fun st' hm' hpc' ↦
     cont st' hm' hpc' (hb.of_block0 hF.stack (by decide) hm' hok slots_le) (hm'.dmem_eq hwf hmem)
@@ -131,7 +131,7 @@ theorem stepS (hF : Facts m0) {ds : List Directive} {kk : Nat} {Sy0 Sy1 : SState
 /-- **`b29`**: the stack's log-size, `8 n`, the sum's start. -/
 theorem to4 (hp : Placed code k) (hF : Facts m0) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b29Offset)) (hI : I3 m0 210 st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b30Offset) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b30Offset) ∧
       I4 m0 0 s.data) st := by
   set L := log2Ceil (sumF (κ m0) 0) with hL
   have hL44 : L ≤ 44 := hF.L_le
@@ -166,7 +166,7 @@ theorem to4 (hp : Placed code k) (hF : Facts m0) {st : MachineState}
 /-- **A turn of the fourth loop**: the `j`th stacked column's size added, or out at `.L22`. -/
 theorem turn4 (hp : Placed code k) (hF : Facts m0) {j : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b30Offset)) (hI : I4 m0 j st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ (j < 108 ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b30Offset) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦ (j < 108 ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b30Offset) ∧
       I4 m0 (j + 1) s.data) ∨ (j = 108 ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b34Offset) ∧
         I4 m0 108 s.data)) st := by
   -- `b30`: the end?
@@ -257,7 +257,7 @@ theorem turn4 (hp : Placed code k) (hF : Facts m0) {j : Nat} {st : MachineState}
 /-- **The fourth loop**, from `.L19` to `.L22` with every stacked column's size summed. -/
 theorem loop4 (hp : Placed code k) (hF : Facts m0) {j : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b30Offset)) (hI : I4 m0 j st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b34Offset) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b34Offset) ∧
       I4 m0 108 s.data) st :=
   Sym.loop (fun n s ↦ ∃ j, j ≤ 108 ∧ 109 - j = n ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b30Offset) ∧
       I4 m0 j s.data)

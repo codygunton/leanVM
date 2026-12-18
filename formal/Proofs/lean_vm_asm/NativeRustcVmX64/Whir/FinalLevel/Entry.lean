@@ -71,7 +71,7 @@ private theorem gotSet_apart (c : Ctx a s level ba b w alphas m) :
     · exact .inr (by simpa only [Nat.add_assoc] using ha)
 
 private theorem prologue (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
-    (hset : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hset : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     {R : MachineState → Prop}
     (cont : ∀ st, st.pc = Host.addrOf (k + b1Offset) → Fr m 8 st.data →
       NativeRustcVm.WordAt st.data.dmem (loc m 32) (UInt64.ofBitVec (reg m .rsi)) →
@@ -79,8 +79,8 @@ private theorem prologue (hp : Placed code k) (c : Ctx a s level ba b w alphas m
       reg st.data .r14 = reg m .rcx → reg st.data .rbp = reg m .r8 →
       reg st.data .rbx = reg m .r9 → TStateAt st.data.dmem (tA m) a s →
       WhirAt st.data.dmem (pA m) w →
-      Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b0Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) R st) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨m, Host.addrOf (k + b0Offset)⟩ := by
   let E := argEnv m m 2256 24 [(gotAddr "memset", 8)] (fun _ ↦ 0)
     (Host.addrOf (k + b0Offset + b0.length)).toBitVec
   have hg := c.got.1 "memset" (by simp)
@@ -142,7 +142,7 @@ private def above (n : Nat) : SBool :=
   .and (.not (.cmp .ult .W64 (.reg .rbx) (.lit n))) (.not (.cmp .eq .W64 (.reg .rbx) (.lit n)))
 
 omit [Host] in
-private theorem above_false [Labels] (E : Env) {n : Nat} (hn : n < 2 ^ 64)
+private theorem above_false [Kraken.Labels] (E : Env) {n : Nat} (hn : n < 2 ^ 64)
     (h : (E.regs .rbx).toNat ≤ n) : (above n).eval E = false := by
   have hl : (BitVec.ofNat 64 n).toNat = n := by
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn]
@@ -157,7 +157,7 @@ omit [Host] in
 private def residualPower : Sym := .bin .shl .W64 (.lit 1) (.un .trunc .W32 (.reg .rbx))
 
 omit [Host] in
-private theorem residualPower_eval [Labels] (E : Env) (hx : (E.regs .rbx).toNat ≤ 5) :
+private theorem residualPower_eval [Kraken.Labels] (E : Env) (hx : (E.regs .rbx).toNat ≤ 5) :
     ((residualPower.eval E).toNat) = 2 ^ (E.regs .rbx).toNat := by
   have h64 : (E.regs .rbx).toNat < 64 := by omega
   have hs : shiftCount .W64 (UnOp.apply .trunc .W32 (E.regs .rbx)) = (E.regs .rbx).toNat := by
@@ -197,8 +197,8 @@ private theorem guards (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
     (cont : ∀ st', st'.pc = Host.addrOf (k + b3Offset) → Fr m 8 st'.data →
       st'.data.dmem = st.data.dmem →
       (∀ r ∈ savedInput, reg st'.data r = reg st.data r) →
-      (reg st'.data .r15).toNat = 2 ^ mu m → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      (reg st'.data .r15).toNat = 2 ^ mu m → Eventually (step1 Host.exe Host.gotSlot?) R st') :
+    Eventually (step1 Host.exe Host.gotSlot?) R st := by
   refine Eventually.bind (cond_spec hp c b1_in_code (by simp [b1]) guard1
     (by decide +kernel) hf hpc) fun st1 ⟨hr, hd, hc⟩ ↦ ?_
   have hg1 : (above 63).eval (argEnv m st.data 2256 24 []) = false :=
@@ -243,16 +243,16 @@ private theorem readTest : exec b4 body = some (after b4 body, .cond cAl label_2
 
 /-- Read exactly `2^μ` residual values, without consuming the query-grind nonce yet. -/
 theorem entry (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
-    (hset : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (hrs : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateReadScalars.entryLabel)
+    (hset : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hrs : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateReadScalars.entryLabel)
       (ReadScalarsPre a s) (ReadScalarsPost a s))
     (cont : ∀ st folded t, st.pc = Host.addrOf (k + b5Offset) → Reading m st.data →
       WhirAt st.data.dmem (pA m) w → TStateAt st.data.dmem (tA m) a t → OpenOk a t →
       folded.size = 2 ^ mu m → NativeRustcVm.EWsAt st.data.dmem (loc m 936) folded.toList →
       runF level b w alphas m s =
         (C1 (reg m .rsi).toNat level (mu m) (laneFolds m) b w alphas folded).run t →
-      Eventually (step1 Host.exe) (Goal a s level b w alphas m) st) :
-    Eventually (step1 Host.exe) (Goal a s level b w alphas m) ⟨m, Host.addrOf (k + b0Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Goal a s level b w alphas m) st) :
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s level b w alphas m) ⟨m, Host.addrOf (k + b0Offset)⟩ := by
   refine prologue hp c hset fun st hpc hf hi ht hrate hcnt hstart hmu hts hw ↦ ?_
   refine guards hp c hpc hf hmu fun st0 hpc0 hf0 hd0 hrg hlen ↦ ?_
   let E := argEnv m st0.data 2256 24 [] (fun _ ↦ 0) (Host.addrOf (k + b3Offset + b3.length)).toBitVec

@@ -20,7 +20,7 @@ variable [Host] {c0 : Nat}
 
 private theorem lanesA (hp : Placed code c0) (g : Geo a rows m0 P) {b : Nat} :
     ∀ c {st : MachineState}, st.pc = Host.addrOf (c0 + b22Offset) → c < 17 → LA rows m0 P b c st.data →
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (c0 + b16Offset) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦ s.pc = Host.addrOf (c0 + b16Offset) ∧
       LA rows m0 P b 17 s.data) st := by
   intro c st hpc hc h
   refine Sym.loop (fun n st ↦ st.pc = Host.addrOf (c0 + b22Offset) ∧
@@ -49,10 +49,10 @@ private theorem advance (p x : BitVec 64) (b s : Nat) :
 
 /-- Advance one complete block, exiting the loop when exactly `nbk rows` blocks have been hashed. -/
 private theorem stepWhole (hp : Placed code c0) (g : Geo a rows m0 P)
-    (hkf : Spec (Labels.label NativeRustcVmX64.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost)
+    (hkf : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost)
     {st : MachineState} {b : Nat} (hpc : st.pc = Host.addrOf (c0 + b18Offset))
     (h : Whole rows m0 P b st.data) (hb : b < nbk rows) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦ s.pc = Host.addrOf
       (c0 + if b + 1 = nbk rows then b25Offset else b18Offset) ∧ Whole rows m0 P (b + 1) s.data) st := by
   refine exec_at (infix_of b18_in_code (by simp [b18]) hp) exit_b18 (h.cm.wf0 g) nofun hpc
     h.cm.match0 fun s0 hm0 hpc0 ↦ ?_
@@ -131,10 +131,10 @@ private theorem stepWhole (hp : Placed code c0) (g : Geo a rows m0 P)
 
 /-- Execute all complete blocks and reach the slot reloads. -/
 private theorem wholeLoop (hp : Placed code c0) (g : Geo a rows m0 P)
-    (hkf : Spec (Labels.label NativeRustcVmX64.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost)
+    (hkf : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost)
     {st : MachineState} (hpc : st.pc = Host.addrOf (c0 + b18Offset))
     (h : Whole rows m0 P 0 st.data) (hn : nbk rows ≠ 0) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (c0 + b25Offset) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦ s.pc = Host.addrOf (c0 + b25Offset) ∧
       Whole rows m0 P (nbk rows) s.data) st := by
   refine Sym.loop (fun n s ↦ s.pc = Host.addrOf (c0 + b18Offset) ∧
     ∃ b, nbk rows - b = n ∧ b < nbk rows ∧ Whole rows m0 P b s.data)
@@ -150,7 +150,7 @@ private theorem wholeLoop (hp : Placed code c0) (g : Geo a rows m0 P)
 private theorem reload (hp : Placed code c0) (g : Geo a rows m0 P)
     {st : MachineState} (hpc : st.pc = Host.addrOf (c0 + b25Offset))
     (h : Whole rows m0 P (nbk rows) st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (c0 + b28Offset) ∧ At28 rows m0 P s.data) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦ s.pc = Host.addrOf (c0 + b28Offset) ∧ At28 rows m0 P s.data) st := by
   refine exec_at (infix_of b25_in_code (by simp [b25]) hp) exit_b25 (h.cm.wf0 g) nofun hpc
     h.cm.match0 fun s1 hm1 hpc1 ↦ ?_
   obtain ⟨hok1, hout1, hlen1⟩ := ok_b25
@@ -206,10 +206,10 @@ private theorem reload (hp : Placed code c0) (g : Geo a rows m0 P)
 
 /-- The nonempty whole-block path, ending at the same tail as the short path. -/
 theorem fullPath (hp : Placed code c0) (g : Geo a rows m0 P)
-    (hkf : Spec (Labels.label NativeRustcVmX64.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost)
+    (hkf : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost)
     {st : MachineState} (hpc : st.pc = Host.addrOf (c0 + b4Offset))
     (h : Dimensions rows m0 st.data) (hn : nbk rows ≠ 0) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (c0 + b28Offset) ∧ At28 rows m0 P s.data) st :=
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦ s.pc = Host.addrOf (c0 + b28Offset) ∧ At28 rows m0 P s.data) st :=
   (fullSetup hp g hpc h).bind fun _ ⟨hp', h'⟩ ↦
     (wholeLoop hp g hkf hp' h' hn).bind fun _ ⟨hp'', h''⟩ ↦ reload hp g hp'' h''
 

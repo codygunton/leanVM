@@ -19,7 +19,7 @@ open LeanVM.Protocol.KeccakHash NativeRustc.Keccak Native.Keccak
 
 namespace Run
 
-variable (r : Run) [Labels]
+variable (r : Run) [Kraken.Labels]
 
 /-- The registers at `b10`: after the `memset` of the hasher. -/
 def RegsC (pos : Nat) (m : MachineData) : Prop :=
@@ -53,8 +53,8 @@ theorem seg_b10 (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre : r
     (cont : ∀ m', r.StepIn x i E
       ((keccakF (xorBlock (List.replicate 200 0) (finalBlock (r.seed ++ A ++ V)))).take 20)
       (pos + 1) m' →
-      Eventually (step1 Host.exe) R ⟨m', if pos + 1 = 15 then r.pcAt b6Offset else r.pcAt b9Offset⟩) :
-    Eventually (step1 Host.exe) R ⟨m, r.pcAt b10Offset⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨m', if pos + 1 = 15 then r.pcAt b6Offset else r.pcAt b9Offset⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨m, r.pcAt b10Offset⟩ := by
   have hwf := r.frame_wfS hpre hF.2.2.2 (fun _ ↦ 0) (r.pcAt b19Offset).toBitVec
   have hm := r.match_s10 hpre hF hS.1 hR.1 h1384 (ret := (r.pcAt b19Offset).toBitVec)
   have hseed := Run.seed_at hpre hF

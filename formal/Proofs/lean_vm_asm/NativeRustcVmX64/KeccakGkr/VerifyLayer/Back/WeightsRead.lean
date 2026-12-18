@@ -42,12 +42,12 @@ public section
 variable [Host] {m : MachineData} {k : Nat} {lp : Array EW} {b : EW} {before : DataMem}
 
 private theorem lane66 (hp : Placed code k) (g : Geo m) (hS : StackOk m verifyLayerStack)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hIn : WInputs m lp b before) (i : Fin 25) {d : MachineData}
     (h : WRun m before lp b (64 * i.val) d) (hhd : LaneHead m d i.val) {R : MachineState → Prop}
     (cont : ∀ d', WRun m before lp b (64 * i.val) d' → LaneFirst m lp b i d' →
-      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b67Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b66Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨d', Host.addrOf (k + b67Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨d, Host.addrOf (k + b66Offset)⟩ := by
   obtain ⟨he, hmid, hw, hr, hW, hmiss64⟩ := lane_cert i
   let ret := (Host.addrOf (k + b66Offset + b66.length)).toBitVec
   have hm : Match (wEnv m d ret) (laneS i) d :=
@@ -107,13 +107,13 @@ private theorem lane66 (hp : Placed code k) (g : Geo m) (hS : StackOk m verifyLa
   simpa only [← hpos] using hh
 
 private theorem lane67 (hp : Placed code k) (g : Geo m) (hS : StackOk m verifyLayerStack)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hIn : WInputs m lp b before) {i : Nat} (hi : i < 25) {d : MachineData}
     (h : WRun m before lp b (64 * i) d) (hF : LaneFirst m lp b i d) {R : MachineState → Prop}
     (cont : ∀ d', WRun m before lp b (64 * i) d' → LaneCarry m lp i d' →
       EWAt d'.dmem (off (wBase m) 16) (laneTerm lp b i) →
-      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b68Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b67Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨d', Host.addrOf (k + b68Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨d, Host.addrOf (k + b67Offset)⟩ := by
   let ret := (Host.addrOf (k + b67Offset + b67.length)).toBitVec
   have hm : Match (wEnv m d ret) bodyS d :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨h.body.rsp, trivial⟩ trivial trivial trivial
@@ -167,12 +167,12 @@ private theorem lane67 (hp : Placed code k) (g : Geo m) (hS : StackOk m verifyLa
   simpa only [← hpos] using hh
 
 theorem weights_lane (hp : Placed code k) (g : Geo m) (hS : StackOk m verifyLayerStack)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hIn : WInputs m lp b before) (i : Fin 25) {d : MachineData}
     (h : WRun m before lp b (64 * i.val) d) (hHd : LaneHead m d i.val) {R : MachineState → Prop}
     (cont : ∀ d', WRun m before lp b (64 * i.val) d' → SliceHead m d' i.val 0 (laneFactor lp b i.val) →
-      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b69Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b66Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨d', Host.addrOf (k + b69Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨d, Host.addrOf (k + b66Offset)⟩ := by
   refine lane66 hp g hS hmul hIn i h hHd fun d₁ h₁ hA ↦ ?_
   refine lane67 hp g hS hmul hIn i.isLt h₁ hA fun d₂ h₂ hB ht ↦ ?_
   have hm : Match (wEnv m d₂) bodyS d₂ :=

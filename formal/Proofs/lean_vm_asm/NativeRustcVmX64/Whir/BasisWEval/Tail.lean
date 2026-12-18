@@ -31,8 +31,8 @@ structure Ood (m0 : MachineData) (ba : BasisAddrs) (b : BasisW) (v : Vals) (d : 
 theorem ood_scale (hp : Placed code k) (h : In m0 ba b v) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b22Offset)) (he : End m0 ba b v st.data) {R : MachineState → Prop}
     (cont : ∀ st' : MachineState, st'.pc = Host.addrOf (k + b25Offset) → Ood m0 ba b v st'.data →
-      FE m0 st'.data 152 (sAt b.scales (ws v (xpt m0) v.cs.size).size) → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      FE m0 st'.data 152 (sAt b.scales (ws v (xpt m0) v.cs.size).size) → Eventually (step1 Host.exe Host.gotSlot?) R st') :
+    Eventually (step1 Host.exe Host.gotSlot?) R st := by
   let j := (ws v (xpt m0) v.cs.size).size
   have hf := he.outer.base.fr
   obtain ⟨hm, hmem, hkeep⟩ := ok_b22
@@ -82,11 +82,11 @@ theorem ood_scale (hp : Placed code k) (h : In m0 ba b v) {st : MachineState}
 
 /-- The OOD equality weight and the product pushed onto the column sum. -/
 theorem finish (hp : Placed code k) (h : In m0 ba b v)
-    (heq : Spec (Labels.label NativeRustcVmX64.Vm.EqEval.entryLabel) EqEvalPre EqEvalPost)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (heq : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EqEval.entryLabel) EqEvalPre EqEvalPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b25Offset)) (ha : Ood m0 ba b v st.data)
     (scale : FE m0 st.data 152 (sAt b.scales (ws v (xpt m0) v.cs.size).size)) :
-    Eventually (step1 Host.exe) (Goal m0 b) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal m0 b) st := by
   have hf := ha.outer.base.fr
   let W := ws v (xpt m0) v.cs.size
   let env := envB m0 st.data [(reg m0 .rsi, 56), (ba.ood, 8)] (Host.addrOf (k + b25Offset + b25.length)).toBitVec

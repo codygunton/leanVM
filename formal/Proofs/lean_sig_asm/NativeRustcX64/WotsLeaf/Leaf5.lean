@@ -22,7 +22,7 @@ variable [Host] {r : Run}
 theorem stage6 (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre : r.Pre)
     {x E A : List UInt8} {m : MachineData} (hF : r.Frame m) (hR : r.LeafR x E m)
     (hH : Keccak.HasherHolds (bytesOf m.dmem (r.off 1560) 344) A) :
-    Eventually (step1 Host.exe) (fun st ↦
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦
       st.pc = Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b48Offset) ∧ r.Frame st.data ∧
         r.LeafK x st.data ∧ BytesAt st.data.dmem (r.off 1528) (hashBytes A))
       ⟨m, Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b47Offset)⟩ := by

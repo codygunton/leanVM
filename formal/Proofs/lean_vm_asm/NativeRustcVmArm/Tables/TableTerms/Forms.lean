@@ -83,7 +83,7 @@ variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {heights : Arr
 
 /-- The three evaluations; the last is in scratch, the other two in their array. -/
 theorem forms_eval (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
-    (hev : ∀ f, Spec (Labels.label NativeRustcVmArm.Vm.Evaluate.entryLabel) (EvaluatePre f) (EvaluatePost f))
+    (hev : ∀ f, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Evaluate.entryLabel) (EvaluatePre f) (EvaluatePost f))
     {R : MachineState → Prop} {i : Nat} (hi : i < 6) {o : Array (Array EW × Array EW)}
     {xs : Array EW} {s' : TState} {m : MachineData} (H : It a m0 i o xs s' m) {f sm : EW}
     (hw : FW m0 m (Lb m0 i f sm))
@@ -129,8 +129,8 @@ theorem forms_eval (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
 
 /-- Dot the three evaluations with the powers and load the saved constraint sum. -/
 theorem forms_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
-    (hev : ∀ f, Spec (Labels.label NativeRustcVmArm.Vm.Evaluate.entryLabel) (EvaluatePre f) (EvaluatePost f))
-    (hdot : Spec (Labels.label NativeRustcVmArm.Vm.Dot.entryLabel) DotPre DotPost) {R : MachineState → Prop}
+    (hev : ∀ f, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Evaluate.entryLabel) (EvaluatePre f) (EvaluatePost f))
+    (hdot : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Dot.entryLabel) DotPre DotPost) {R : MachineState → Prop}
     {i : Nat} (hi : i < 6) {o : Array (Array EW × Array EW)} {xs : Array EW} {s' : TState}
     {m : MachineData} (H : It a m0 i o xs s' m) {f sm : EW}
     (hw : FW m0 m (Lb m0 i f sm))
@@ -200,7 +200,7 @@ theorem forms_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
       exact ⟨Bus.Fr.readable fr9 (Pre.fp h).1, Bus.Fr.offStack fr9 hS (Pre.fp h).2.1 dot_le⟩
     · rw [SliceOk, e3, e4]; exact Bus.local_ok hS dot_le (by decide) fr9.kept fr9.sp
     · rw [e0]; exact Bus.local_ok hS dot_le (by decide) fr9.kept fr9.sp
-  have hpc' : st.pc = Labels.label NativeRustcVmArm.Vm.Dot.entryLabel ∧
+  have hpc' : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.Dot.entryLabel ∧
       retOf st.data = Host.addrOf (k + b10Offset) :=
     ⟨hpc.1, hpc.2.trans (addr_eq (by rw [Nat.add_assoc, b9_next]))⟩
   refine Bus.Gkr.Fr.callLocal (X := fun q ↦ InRange (base m0 384 + BitVec.ofNat 64 264) 24 q)

@@ -71,7 +71,7 @@ private theorem spillResult {st d : MachineData} {S₀ S₁ : SState} {rs : List
 private theorem epilogue (hp : Placed code k) (h : Inputs m) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b14Offset)) (hf : Fr m st.data)
     (hv : EWAt st.data.dmem (o m) (foldRow (ewSlice m (a m) (n m)) (alphas m))) :
-    Eventually (step1 Host.exe) (Post m) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Post m) st := by
   refine exec_at (b14_in_code.trans hp.1 (by simp [b14])) run_b14
     (hf.wf (vars := fun _ ↦ 0) (ret := 0) h.stk frame_le) (by intro l h; cases h) hpc hf.mid_match
     fun s hm hr ↦ .done _ ?_
@@ -82,7 +82,7 @@ private theorem epilogue (hp : Placed code k) (h : Inputs m) {st : MachineState}
 /-- Write zero if the fold exhausted the vector, otherwise copy the first full lane. -/
 private theorem finish (hp : Placed code k) (h : Inputs m) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b11Offset)) (hd : Done m st.data) :
-    Eventually (step1 Host.exe) (Post m) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Post m) st := by
   have hwf := hd.fr.wf (vars := fun _ ↦ 0) (ret := 0) h.stk frame_le
   refine exec_at (b11_in_code.trans hp.1 (by simp [b11])) run_b11 hwf
     (by intro l h; cases h) hpc hd.fr.mid_match fun s hm hpc' ↦ ?_
@@ -158,11 +158,11 @@ private theorem finish (hp : Placed code k) (h : Inputs m) {st : MachineState}
 
 /-- The placed cubic row fold satisfies its buffer and frame contracts. -/
 theorem foldRow_spec (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
-    Spec (Labels.label entryLabel) FoldRowPre FoldRowPost := by
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
+    Spec (Kraken.Labels.label! entryLabel) FoldRowPre FoldRowPost := by
   intro m hm0
   have h := inputs hm0
-  rw [show Labels.label entryLabel = Host.addrOf (k + b0Offset) from hp.label entry_at]
+  rw [show Kraken.Labels.label! entryLabel = Host.addrOf (k + b0Offset) from hp.label entry_at]
   have hcode := b0_in_code.trans hp.1 (by simp [b0])
   rw [← List.take_append_drop 8 b0] at hcode
   have hparts := hcode.append

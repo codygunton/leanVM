@@ -19,7 +19,7 @@ open NativeRustcVmX64.Tables.ColumnClaims (RegsAre)
 public section
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {L : LayoutW} {bus : BusResultW} {m0 : MachineData}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {L : LayoutW} {bus : BusResultW} {m0 : MachineData}
 
 /-- The frame's environment of a state of the frame is well formed. -/
 theorem wfF (h : TablePhasePre a s L bus m0) {o : Nat} {d : MachineData} (fr : St m0 o d)
@@ -56,8 +56,8 @@ theorem blk (h : TablePhasePre a s L bus m0) {o o' : Nat} {st : MachineState} (f
         (NativeRustcVm.InRange (stackBelow m0 240) 240) →
       PcOk (frameEnv m0 st.data 240 [] (fun _ ↦ 0) (Host.addrOf (kk + ds.length)).toBitVec) x
         (Host.addrOf (kk + ds.length)) st' →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (step1 Host.exe Host.gotSlot?) R st') :
+    Eventually (step1 Host.exe Host.gotSlot?) R st := by
   have hwf := wfF h fr (vars := fun _ ↦ 0) (ret := (Host.addrOf (kk + ds.length)).toBitVec)
   refine exec_at hk hx hwf (fun _ _ ↦ rfl) hpc (matchF fr) fun st' hm hpc' ↦ ?_
   obtain ⟨fr', hs⟩ := fr.block0 (pre_parts h).1 N_ge hwf hm hmid slots_le h0
@@ -70,7 +70,7 @@ theorem exit4 {k : Nat} (hp : Placed code k) (h : TablePhasePre a s L bus m0) {s
     (hev : ∀ x s', (tablePhase L bus).run s = some (x, s') →
       TableEvalsAt st.data.dmem (reg m0 .rcx) x)
     (hnx : NextAt st.data.dmem (reg m0 .rdi) a ((tablePhase L bus).run s)) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       TablePhasePost a s L bus m0 st'.data) st := by
   have hwf := wfF h fr (vars := fun _ ↦ 0) (ret := 0)
   obtain ⟨hepi, hmem, hrax⟩ := after_eq run_b4 ▸ ok_b4

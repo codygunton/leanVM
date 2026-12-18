@@ -19,7 +19,7 @@ private abbrev OnesPrep :=
 
 private theorem to_ones (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : MachineData}
     (hs : St m0 noWrites (frontV SL m0 (cA SL m0) 0) knownAfter 8 m) :
-    Eventually (step1 Host.exe) (fun d ↦
+    Eventually (step1 Host.exe Host.gotSlot?) (fun d ↦
       (d.pc = Host.addrOf (k + b6Offset) ∧ 0 < SL.framework.size ∨
         d.pc = Host.addrOf (k + b10Offset) ∧ SL.framework.size = 0) ∧
       St m0 noWrites (frontV SL m0 (cA SL m0) 0) OnesPrep 8 d.data)
@@ -44,7 +44,7 @@ private theorem to_ones (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : M
 
 private theorem ones_init (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : MachineData}
     (hs : St m0 noWrites (frontV SL m0 (cA SL m0) 0) OnesPrep 8 m) :
-    Eventually (step1 Host.exe) (fun d ↦ d.pc = Host.addrOf (k + b7Offset) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun d ↦ d.pc = Host.addrOf (k + b7Offset) ∧
       St m0 noWrites (frontV SL m0 (cA SL m0) 0) onesHead 8 d.data)
       ⟨m, Host.addrOf (k + b6Offset)⟩ := by
   let e := envRo m0 m [] 0
@@ -81,7 +81,7 @@ private theorem ones_init (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m :
 
 private theorem empty_ones (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : MachineData}
     (hn : SL.framework.size = 0) (hs : St m0 noWrites (frontV SL m0 (cA SL m0) 0) OnesPrep 8 m) :
-    Eventually (step1 Host.exe) (fun d ↦ d.pc = Host.addrOf (k + b11Offset) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun d ↦ d.pc = Host.addrOf (k + b11Offset) ∧
       St m0 noWrites (frontV SL m0 (cA SL m0) SL.framework.size) frontDone 8 d.data)
       ⟨m, Host.addrOf (k + b10Offset)⟩ := by
   let D := frontCore ++ knownSpill ++ [(Rg .r11, 8)]
@@ -102,7 +102,7 @@ private theorem empty_ones (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m 
 
 private theorem jump_ones (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : MachineData}
     (hs : St m0 noWrites (frontV SL m0 (cA SL m0) SL.framework.size) frontDone 8 m) :
-    Eventually (step1 Host.exe) (fun d ↦ d.pc = Host.addrOf (k + b11Offset) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun d ↦ d.pc = Host.addrOf (k + b11Offset) ∧
       St m0 noWrites (frontV SL m0 (cA SL m0) SL.framework.size) frontDone 8 d.data)
       ⟨m, Host.addrOf (k + b9Offset)⟩ := by
   have hr : exec b9 fS = some (jumpFramework.out, .jump label_7) := jumpFramework.run
@@ -113,7 +113,7 @@ private theorem jump_ones (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m :
 
 private theorem known_loop (hp : Placed code k) (h : Pre L rows bl Fm SL m0) (hee : EqSpec) (hmul : MulSpec)
     {i : Nat} (hi : i < cA SL m0) {m : MachineData} (hs : St m0 noWrites (frontV SL m0 i 0) knownHead 8 m) :
-    Eventually (step1 Host.exe) (fun d ↦ d.pc = Host.addrOf (k + b5Offset) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun d ↦ d.pc = Host.addrOf (k + b5Offset) ∧
       St m0 noWrites (frontV SL m0 (cA SL m0) 0) knownAfter 8 d.data) ⟨m, Host.addrOf (k + b2Offset)⟩ := by
   refine Eventually.bind (known_turn hp h hee hmul hi hs) fun ⟨d, pc⟩ hc ↦ ?_
   rcases hc with ⟨hpc, hi', hd⟩ | ⟨hpc, hi', hd⟩
@@ -126,7 +126,7 @@ termination_by cA SL m0 - i
 private theorem ones_loop (hp : Placed code k) (h : Pre L rows bl Fm SL m0) (hee : EqSpec)
     {j : Nat} (hj : j < SL.framework.size) {m : MachineData}
     (hs : St m0 noWrites (frontV SL m0 (cA SL m0) j) onesHead 8 m) :
-    Eventually (step1 Host.exe) (fun d ↦ d.pc = Host.addrOf (k + b11Offset) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun d ↦ d.pc = Host.addrOf (k + b11Offset) ∧
       St m0 noWrites (frontV SL m0 (cA SL m0) SL.framework.size) frontDone 8 d.data)
       ⟨m, Host.addrOf (k + b7Offset)⟩ := by
   refine Eventually.bind (ones_turn hp h hee hj hs) fun ⟨d, pc⟩ hc ↦ ?_
@@ -140,11 +140,11 @@ termination_by SL.framework.size - j
 
 /-- The prologue and the two framework loops precede any caller-buffer write. -/
 theorem front (hp : Placed code k) (h : Pre L rows bl Fm SL m0) (hee : EqSpec) (hmul : MulSpec) :
-    Eventually (step1 Host.exe) (fun d ↦ d.pc = Host.addrOf (k + b11Offset) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun d ↦ d.pc = Host.addrOf (k + b11Offset) ∧
       St m0 noWrites (frontV SL m0 (cA SL m0) SL.framework.size) frontDone 8 d.data)
-      ⟨m0, Labels.label entryLabel⟩ := by
-  have hknown : Eventually (step1 Host.exe) (fun d ↦ d.pc = Host.addrOf (k + b5Offset) ∧
-      St m0 noWrites (frontV SL m0 (cA SL m0) 0) knownAfter 8 d.data) ⟨m0, Labels.label entryLabel⟩ := by
+      ⟨m0, Kraken.Labels.label! entryLabel⟩ := by
+  have hknown : Eventually (step1 Host.exe Host.gotSlot?) (fun d ↦ d.pc = Host.addrOf (k + b5Offset) ∧
+      St m0 noWrites (frontV SL m0 (cA SL m0) 0) knownAfter 8 d.data) ⟨m0, Kraken.Labels.label! entryLabel⟩ := by
     refine Eventually.bind (entry hp h) fun ⟨d, pc⟩ ⟨hbranch, hs⟩ ↦ ?_
     rcases hbranch with ⟨hpc, hi⟩ | ⟨hpc, hi⟩
     · simp only at hpc hs; subst pc

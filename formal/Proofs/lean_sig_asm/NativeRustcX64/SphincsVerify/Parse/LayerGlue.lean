@@ -49,8 +49,8 @@ theorem memcpy_pure (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {ds : L
     (h : ∀ m₁, Match (r.env m (fun _ ↦ 0) (r.pc jn).toBitVec) S' m₁ →
       Run.RegIs m₁ .rdi (r.off a) ∧ Run.RegIs m₁ .rsi (r.off s) ∧ (reg m₁ .rdx).toNat = n ∧
       ∀ m₂, r.Frame m₂ → Saved m₁ m₂ → Facts r m₂.dmem L → BytesAt m₂.dmem (r.off a) bs →
-        Eventually (step1 Host.exe) R ⟨m₂, r.pc jn⟩) :
-    Eventually (step1 Host.exe) R ⟨m, r.pc jd⟩ := by
+        Eventually (step1 Host.exe Host.gotSlot?) R ⟨m₂, r.pc jn⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨m, r.pc jd⟩ := by
   refine memcpy_block r hp hpre hc hb hjn hx hfw hrsp hF hk trivial ha hs hd fun m₁ hm₁ ↦ ?_
   obtain ⟨h0, h1, h2, hcont⟩ := h m₁ hm₁
   refine ⟨h0, h1, h2, fun m₂ hF₂ hS hB hout hc₁ ↦ hcont m₂ hF₂ hS ?_ ?_⟩

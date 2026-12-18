@@ -37,8 +37,8 @@ private theorem limb_branch {ds : List Directive} {i o : Nat} {T : SState} {r : 
     (hr : reg m r = x.toBitVec) (hw : WordAt m.dmem (loc m0 o) y)
     (hbad : x ≠ y → okOf rows mu m0 (qsOf m0)[j] = false)
     (cont : ∀ m', FR m0 8 m' → m'.dmem = m.dmem → FoldRegs m0 m' v j → x = y →
-      Eventually (step1 Host.exe) (Done rows mu m0) ⟨m', Host.addrOf (k + (i + ds.length))⟩) :
-    Eventually (step1 Host.exe) (Done rows mu m0) ⟨m, Host.addrOf (k + i)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Done rows mu m0) ⟨m', Host.addrOf (k + (i + ds.length))⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) (Done rows mu m0) ⟨m, Host.addrOf (k + i)⟩ := by
   refine branch (lay h) hf hk hx hmem hsp fun st hfr hd hs hpc ↦ ?_
   have he : (EnvF m0 m [] 0).load 0 o 8 = y.toBitVec := NativeRustcVmX64.Arrays.load_word hw
   have er : (EnvF m0 m [] 0).regs r = x.toBitVec := hr
@@ -60,8 +60,8 @@ private theorem limb_branch {ds : List Directive} {i o : Nat} {T : SState} {r : 
 private theorem tag_branch (h : EachRowFinalPre a q rows mu m0) (hp : Placed code k) (hf : FR m0 8 m)
     {v : EW} (hr : FoldRegs m0 m v j) (ht : WordAt m.dmem (loc m0 112) 1)
     (cont : ∀ m', FR m0 8 m' → m'.dmem = m.dmem → FoldRegs m0 m' v j →
-      Eventually (step1 Host.exe) (Done rows mu m0) ⟨m', Host.addrOf (k + b10Offset)⟩) :
-    Eventually (step1 Host.exe) (Done rows mu m0) ⟨m, Host.addrOf (k + b9Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Done rows mu m0) ⟨m', Host.addrOf (k + b10Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) (Done rows mu m0) ⟨m, Host.addrOf (k + b9Offset)⟩ := by
   refine branch (lay h) hf (infix_of b9_in_code (by simp [b9]) hp) (after_eq run_b9 ▸ run_b9)
     rfl rfl fun st hfr hd hs hpc ↦ ?_
   have he : (EnvF m0 m [] 0).load 0 112 4 = 1#64 := load4_of_tag (.inr rfl) ht
@@ -86,8 +86,8 @@ theorem compare_residual (h : EachRowFinalPre a q rows mu m0) (hp : Placed code 
     (hf : FR m0 8 d) (low : Low m0 d.dmem) (hfold : FoldRegs m0 d (foldFor m0 ws) j)
     (hres : OptEWAt d.dmem (loc m0 112) (some (resFor m0 mu (qsOf m0)[j])))
     (cont : ∀ m', Iter rows mu m0 (j + 1) m' →
-      Eventually (step1 Host.exe) (Done rows mu m0) ⟨m', Host.addrOf (k + b2Offset)⟩) :
-    Eventually (step1 Host.exe) (Done rows mu m0) ⟨d, Host.addrOf (k + b9Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Done rows mu m0) ⟨m', Host.addrOf (k + b2Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) (Done rows mu m0) ⟨d, Host.addrOf (k + b9Offset)⟩ := by
   let x := foldFor m0 ws
   let y := resFor m0 mu (qsOf m0)[j]
   have hok : okOf rows mu m0 (qsOf m0)[j] = (x == y) := by simp only [okOf, EachRow.leafOk, hleaf, Option.elim_some]; rfl

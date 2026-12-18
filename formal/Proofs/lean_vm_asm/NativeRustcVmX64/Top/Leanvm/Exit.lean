@@ -51,7 +51,7 @@ variable [Host] {k : Nat}
 theorem exit8 (hp : Placed code k) {m0 : MachineData} (hst : StackOk m0 leanvmVerifyStack)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b8Offset))
     (hf : Frame m0 48 [] 48 st.data) (hd : st.data.dmem = m0.dmem) (hz : reg st.data .rax = 0#64)
-    (a : NativeVm.Entry.Areas) : Eventually (step1 Host.exe) (Fin a m0 0) st := by
+    (a : NativeVm.Entry.Areas) : Eventually (step1 Host.exe Host.gotSlot?) (Fin a m0 0) st := by
   have hfnw := frame_noWrap (F := 48) hst (by decide)
   have hwf := frame_wf (m0 := m0) (d := st.data) (F := 48) (rest := []) (vars := fun _ ↦ 0)
     (ret := 0) ⟨Mapped.keeps (frame_mapped hst (by decide)) hf.kept, hfnw⟩ (by simp)
@@ -73,7 +73,7 @@ theorem exit8 (hp : Placed code k) {m0 : MachineData} (hst : StackOk m0 leanvmVe
 theorem exit7 (hp : Placed code k) {m0 : MachineData} (hst : StackOk m0 leanvmVerifyStack)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b7Offset))
     (hf : Frame m0 48 [] 48 st.data) (hd : st.data.dmem = m0.dmem)
-    (a : NativeVm.Entry.Areas) : Eventually (step1 Host.exe) (Fin a m0 0) st := by
+    (a : NativeVm.Entry.Areas) : Eventually (step1 Host.exe Host.gotSlot?) (Fin a m0 0) st := by
   have hfnw := frame_noWrap (F := 48) hst (by decide)
   have hwf := frame_wf (m0 := m0) (d := st.data) (F := 48) (rest := []) (vars := fun _ ↦ 0)
     (ret := 0) ⟨Mapped.keeps (frame_mapped hst (by decide)) hf.kept, hfnw⟩ (by simp)
@@ -94,7 +94,7 @@ theorem exitBody {ds : List Directive} {kk : Nat} (hk : ds.IsInfixAt Host.prog k
     {m0 : MachineData} (hst : StackOk m0 leanvmVerifyStack) {st : MachineState}
     (hpc : st.pc = Host.addrOf kk) (hf : Frame m0 48 slots 8 st.data)
     (hs : NativeRustcVm.SameOutside m0.dmem st.data.dmem (NativeRustcVm.InRange (fb m0) 48))
-    (a : NativeVm.Entry.Areas) : Eventually (step1 Host.exe) (Fin a m0 0) st := by
+    (a : NativeVm.Entry.Areas) : Eventually (step1 Host.exe Host.gotSlot?) (Fin a m0 0) st := by
   have hfnw := frame_noWrap (F := 48) hst (by decide)
   have hwf := frame_wf (m0 := m0) (d := st.data) (F := 48) (rest := []) (vars := fun _ ↦ 0)
     (ret := 0) ⟨Mapped.keeps (frame_mapped hst (by decide)) hf.kept, hfnw⟩ (by simp)

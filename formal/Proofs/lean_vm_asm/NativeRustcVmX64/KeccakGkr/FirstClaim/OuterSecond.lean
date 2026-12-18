@@ -15,7 +15,7 @@ open NativeVm.Model NativeVm.Math.Keccak
 abbrev prefix1 (words : Array EW) (j : Nat) : Array EW :=
   addWin (weightPrefix words j) (words.getD j 0) (win1 j)
 
-structure AfterFirst [Labels] (m0 : MachineData) (words : Array EW) (j : Nat) (d : MachineData) : Prop where
+structure AfterFirst [Kraken.Labels] (m0 : MachineData) (words : Array EW) (j : Nat) (d : MachineData) : Prop where
   body : Body m0 d
   spills : WordSpills m0 j d.dmem
   w : ElemsAt d.dmem (wA m0) ((prefix1 words j).getD · 0) 1600
@@ -25,7 +25,7 @@ structure AfterFirst [Labels] (m0 : MachineData) (words : Array EW) (j : Nat) (d
   spill0 : NativeRustcVm.WordAt d.dmem (off (fbA m0) 88) (words.getD j 0).c0
   spill1 : NativeRustcVm.WordAt d.dmem (off (fbA m0) 80) (words.getD j 0).c1
 
-structure SecondStart [Labels] (m0 : MachineData) (words : Array EW) (j : Nat) (d : MachineData) : Prop where
+structure SecondStart [Kraken.Labels] (m0 : MachineData) (words : Array EW) (j : Nat) (d : MachineData) : Prop where
   spills : WordSpills m0 j d.dmem
   two : twoWin j = true
   inner : InnerInv .second m0 (prefix1 words j) (winBase (win2 j)) (win2 j).toBit (win2 j).len 0 (words.getD j 0) d
@@ -48,7 +48,7 @@ private theorem transport {d d' : MachineData} {j : Nat} (hi : AfterFirst m0 wor
   ⟨hb, hm ▸ hi.spills, hm ▸ hi.w, h0.trans hi.scale0, h1.trans hi.scale1, h2.trans hi.scale2,
     hm ▸ hi.spill0, hm ▸ hi.spill1⟩
 
-private structure Desc [Labels] (m0 : MachineData) (words : Array EW) (j : Nat) (d : MachineData) : Prop where
+private structure Desc [Kraken.Labels] (m0 : MachineData) (words : Array EW) (j : Nat) (d : MachineData) : Prop where
   old : AfterFirst m0 words j d
   table : reg d .r9 = tableA j
   dst : reg d .rsi = wA m0
@@ -58,7 +58,7 @@ private structure Desc [Labels] (m0 : MachineData) (words : Array EW) (j : Nat) 
 private theorem second_desc (hp : Placed code k) (h : PreOk inst segment words m0)
     {j : Nat} (hj : j < 36) {s : MachineState} (hc : s.pc = Host.addrOf (k + b13Offset))
     (hi : AfterFirst m0 words j s.data) :
-    Eventually (step1 Host.exe) (fun u ↦ u.pc = Host.addrOf (k + b15Offset) ∧ Desc m0 words j u.data) s := by
+    Eventually (step1 Host.exe Host.gotSlot?) (fun u ↦ u.pc = Host.addrOf (k + b15Offset) ∧ Desc m0 words j u.data) s := by
   let env := windowEnv m0 s.data [(tableA j, 64)]
   have htable : env.load 0 112 8 = tableA j := load_local hi.spills.table
   have ha : (Sym.load 0 112 8).eval env = tableA j + BitVec.ofInt 64 0 := by
@@ -125,7 +125,7 @@ private theorem second_desc (hp : Placed code k) (h : PreOk inst segment words m
 private theorem enter_second (hp : Placed code k) (h : PreOk inst segment words m0)
     {j : Nat} (hj : j < 36) (hj' : twoWin j = true) {s : MachineState} (hc : s.pc = Host.addrOf (k + b13Offset))
     (hi : AfterFirst m0 words j s.data) :
-    Eventually (step1 Host.exe) (fun u ↦ u.pc = Host.addrOf (k + b16Offset) ∧ SecondStart m0 words j u.data) s := by
+    Eventually (step1 Host.exe Host.gotSlot?) (fun u ↦ u.pc = Host.addrOf (k + b16Offset) ∧ SecondStart m0 words j u.data) s := by
   refine (second_desc hp h hj hc hi).bind fun u ⟨hpu, hi⟩ ↦ ?_
   let e := windowEnv m0 u.data [(tableA j,64)]
   have hm : Match e rowSecondS u.data :=
@@ -181,7 +181,7 @@ private theorem enter_second (hp : Placed code k) (h : PreOk inst segment words 
 theorem setup_second (hp : Placed code k) (h : PreOk inst segment words m0)
     {j : Nat} (hj : j < 36) {s : MachineState} (hc : s.pc = Host.addrOf (k + b12Offset))
     (hi : AfterFirst m0 words j s.data) :
-    Eventually (step1 Host.exe) (fun u ↦
+    Eventually (step1 Host.exe Host.gotSlot?) (fun u ↦
       (u.pc = Host.addrOf (k + b4Offset) ∧ Restart m0 words j u.data) ∨
       (u.pc = Host.addrOf (k + b16Offset) ∧ SecondStart m0 words j u.data)) s := by
   let e := frameEnv m0 s.data 1328 [(argA m0,16)] (fun _ ↦ 0) 0
@@ -197,7 +197,7 @@ theorem setup_second (hp : Placed code k) (h : PreOk inst segment words m0)
     rw [load_wordslot hi.spills.index]
     exact one_window j hj
   cases hh : twoWin j
-  · have hpc : u.pc = Labels.label label_15 := by
+  · have hpc : u.pc = Kraken.Labels.label! label_15 := by
       simpa only [PcOk, ht, hh, Bool.not_false, ite_true] using hpu
     refine .done _ (.inl ⟨hpc.trans (label_of_infix hp b4_in_code rfl), hb, hi'.spills.args, hi'.spills.next, ?_⟩)
     rw [weightPrefix_succ words hj, hh]

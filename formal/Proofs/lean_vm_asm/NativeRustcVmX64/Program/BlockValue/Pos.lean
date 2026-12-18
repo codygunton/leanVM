@@ -40,7 +40,7 @@ private theorem wordDone (hp : Placed code k) (h : ProgramBlockValuePre m0) {c :
     (h5 : At m0 144 NB k b11Offset (rs0 m0) wr t11a
       (vv m0 (s15 c (a + 1) left S P (min left 4) 0))
       (I11a m0 c (a + 1) left (min left 4) S) st) :
-    Eventually (step1 Host.exe) (fun st' ↦ Goal m0 st' ∨
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st' ↦ Goal m0 st' ∨
       (∃ a' left' S', left' < left ∧ At m0 144 NB k b7Offset (rs0 m0) wr t13
         (vv m0 (s13 c a' left' S')) (I13 m0 c a' left' S') st') ∨
       (∃ a' S', At m0 144 NB k b14Offset (rs0 m0) wr t11 (vv m0 (s13 c a' 0 S'))
@@ -81,7 +81,7 @@ positions left, or on at `b14`. -/
 theorem posStep (hp : Placed code k) (h : ProgramBlockValuePre m0) {c : Cx} {a left : Nat}
     {S : EW} {st : MachineState}
     (hA : At m0 144 NB k b7Offset (rs0 m0) wr t13 (vv m0 (s13 c a left S)) (I13 m0 c a left S) st) :
-    Eventually (step1 Host.exe) (fun st' ↦ Goal m0 st' ∨
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st' ↦ Goal m0 st' ∨
       (∃ a' left' S', left' < left ∧ At m0 144 NB k b7Offset (rs0 m0) wr t13
         (vv m0 (s13 c a' left' S')) (I13 m0 c a' left' S') st') ∨
       (∃ a' S', At m0 144 NB k b14Offset (rs0 m0) wr t11 (vv m0 (s13 c a' 0 S'))
@@ -132,7 +132,7 @@ theorem posStep (hp : Placed code k) (h : ProgramBlockValuePre m0) {c : Cx} {a l
 theorem posLoop (hp : Placed code k) (h : ProgramBlockValuePre m0) {c : Cx} :
     ∀ (left a : Nat) (S : EW) {st : MachineState},
       At m0 144 NB k b7Offset (rs0 m0) wr t13 (vv m0 (s13 c a left S)) (I13 m0 c a left S) st →
-      Eventually (step1 Host.exe) (fun st' ↦ Goal m0 st' ∨ ∃ a' S',
+      Eventually (step1 Host.exe Host.gotSlot?) (fun st' ↦ Goal m0 st' ∨ ∃ a' S',
         At m0 144 NB k b14Offset (rs0 m0) wr t11 (vv m0 (s13 c a' 0 S')) (I11 m0 c a' S') st') st
   | left, a, S, _, hA => (posStep hp h hA).bind fun st' h' ↦ by
     rcases h' with hg | ⟨a', left', S', hlt, hA'⟩ | hA'

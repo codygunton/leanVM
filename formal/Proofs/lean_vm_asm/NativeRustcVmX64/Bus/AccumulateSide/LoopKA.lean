@@ -15,15 +15,15 @@ abbrev choiceV (V : Nat → UInt64) (x : EW) (i : Nat) : UInt64 :=
 
 abbrev fpsBeta (m0 : MachineData) (i : Nat) : EW := betaA m0 + (fpsA m0).getD i 0
 
-abbrev EqSpec [Host] := Spec (Labels.label eqLabel) EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost
-abbrev MulSpec [Host] := Spec (Labels.label mulLabel) EWMulPre EWMulPost
+abbrev EqSpec [Host] := Spec (Kraken.Labels.label! eqLabel) EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost
+abbrev MulSpec [Host] := Spec (Kraken.Labels.label! mulLabel) EWMulPre EWMulPost
 
 variable [Host] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.Block}
   {Fm : Array (Array FormW)} {SL : BusLayoutW} {m0 : MachineData} {k : Nat}
 
 theorem known_init (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : MachineData}
     (hst : St m0 noWrites (frontV SL m0 0 0) entrySpill 8 m) :
-    Eventually (step1 Host.exe) (fun d ↦ d.pc = Host.addrOf (k + b2Offset) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun d ↦ d.pc = Host.addrOf (k + b2Offset) ∧
       St m0 noWrites (frontV SL m0 0 0) knownHead 8 d.data) ⟨m, Host.addrOf (k + b1Offset)⟩ := by
   let rs := [(rspOf m0 + 8#64, 80), (stackArg m0 6, 24)]
   let env := envRo m0 m rs 0
@@ -80,7 +80,7 @@ theorem known_init (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : Machin
 theorem call_selector (h : Pre L rows bl Fm SL m0) (hee : EqSpec)
     {V : Nat → UInt64} {D : List (Sym × Nat)} {st : MachineState} {next : Int64} {j : Nat}
     {p : LeanVM.Protocol.Verifier.Placement} (hs : St m0 noWrites V D 0 st.data)
-    (hpc : st.pc = Labels.label eqLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! eqLabel ∧ retOf st.data = next)
     (hj : 8 ≤ j) (hj' : j + 24 ≤ 240) (hD : D.all (fun d ↦ callOk j 24 d.1) = true)
     (hdi : reg st.data .rdi = off (fb m0) j)
     (hsi : (reg st.data .rsi).toNat = (stackArg m0 8).toNat - p.variableCount)
@@ -90,8 +90,8 @@ theorem call_selector (h : Pre L rows bl Fm SL m0) (hee : EqSpec)
     (hr8 : (reg st.data .r8).toNat = (stackArg m0 8).toNat - p.variableCount)
     {R : MachineState → Prop}
     (cont : ∀ d, St m0 noWrites V D 8 d → NativeRustcVm.EWAt d.dmem (off (fb m0) j)
-      (eqAbove p (ptA m0)) → Eventually (step1 Host.exe) R ⟨d, next⟩) :
-    Eventually (step1 Host.exe) R st := by
+      (eqAbove p (ptA m0)) → Eventually (step1 Host.exe Host.gotSlot?) R ⟨d, next⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R st := by
   have hF : F = 288 := rfl
   have hout : EWResultOk st.data eqEvalFnStack := by
     have hl := hs.slotArg h le_ee hj (by omega : j + 24 ≤ F)

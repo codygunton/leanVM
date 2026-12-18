@@ -19,7 +19,7 @@ open NativeRustc NativeRustcX64.Sym NativeRustcX64.Hasher NativeRustcX64.KeccakF
 @[expose] public section
 
 /-- The state during a level, the hasher holding `a`. -/
-structure Mid [Labels] (m0 : MachineData) (z : Nat) (cur a : List UInt8) (m : MachineData) : Prop where
+structure Mid [Kraken.Labels] (m0 : MachineData) (z : Nat) (cur a : List UInt8) (m : MachineData) : Prop where
   inv : Inv m0 z (z + 1) cur m
   adr : BytesAt m.dmem (fr m0 + 42#64) (levelAdrs (keyOf m0) z)
   ch : BytesAt m.dmem (fr m0 + 88#64) (childrenOf (keyOf m0) cur (sibOf m0 z) z)
@@ -33,7 +33,7 @@ variable [Host] {k : Nat}
 
 /-- **An `update` call during a level** keeps the address and the children, and the hasher holds
 `a ++ D`. -/
-theorem mid_update {lbl : Label} (hupdate : Spec (Labels.label lbl) UpdatePre UpdatePost)
+theorem mid_update {lbl : Label} (hupdate : Spec (Kraken.Labels.label! lbl) UpdatePre UpdatePost)
     {m0 m : MachineData} (hpre : TreeFoldPre m0) {z : Nat} {cur a D : List UInt8}
     (hmid : Mid m0 z cur a m)
     {b : List Directive} {off off' : Nat} (hb : b.IsInfixAt Host.prog (k + off))
@@ -51,7 +51,7 @@ theorem mid_update {lbl : Label} (hupdate : Spec (Labels.label lbl) UpdatePre Up
     (hdz : (d.toNat + len + 1264 ≤ (rspOf m0).toNat ∨ (rspOf m0).toNat + 8 ≤ d.toNat) ∨
       ((fr m0).toNat + 8 ≤ d.toNat ∧ d.toNat + len ≤ (fr m0).toNat + 200))
     (hdata : bytesOf m.dmem d len = D) :
-    Eventually (step1 Host.exe)
+    Eventually (step1 Host.exe Host.gotSlot?)
       (fun st => st.pc = Host.addrOf (k + off') ∧ Mid m0 z cur (a ++ D) st.data)
       ⟨m, Host.addrOf (k + off)⟩ := by
   have g := geo_of hpre
@@ -73,10 +73,10 @@ theorem mid_update {lbl : Label} (hupdate : Spec (Labels.label lbl) UpdatePre Up
 
 /-- **`b2`**: `update(hasher, PK.seed, 20)`. -/
 theorem u2_spec (hp : Placed code k)
-    (hupdate : Spec (Labels.label NativeRustcX64.Common.Update.entryLabel) UpdatePre UpdatePost)
+    (hupdate : Spec (Kraken.Labels.label! NativeRustcX64.Common.Update.entryLabel) UpdatePre UpdatePost)
     {m0 m : MachineData} (hpre : TreeFoldPre m0) {z : Nat} {cur a : List UInt8}
     (hmid : Mid m0 z cur a m) :
-    Eventually (step1 Host.exe)
+    Eventually (step1 Host.exe Host.gotSlot?)
       (fun st => st.pc = Host.addrOf (k + b3Offset) ∧ Mid m0 z cur (a ++ seedOf m0) st.data)
       ⟨m, Host.addrOf (k + b2Offset)⟩ := by
   have g := geo_of hpre
@@ -95,10 +95,10 @@ theorem u2_spec (hp : Placed code k)
 
 /-- **`b3`**: `update(hasher, address, 22)`. -/
 theorem u3_spec (hp : Placed code k)
-    (hupdate : Spec (Labels.label NativeRustcX64.Common.Update.entryLabel) UpdatePre UpdatePost)
+    (hupdate : Spec (Kraken.Labels.label! NativeRustcX64.Common.Update.entryLabel) UpdatePre UpdatePost)
     {m0 m : MachineData} (hpre : TreeFoldPre m0) {z : Nat} {cur a : List UInt8}
     (hmid : Mid m0 z cur a m) :
-    Eventually (step1 Host.exe)
+    Eventually (step1 Host.exe Host.gotSlot?)
       (fun st => st.pc = Host.addrOf (k + b4Offset) ∧
         Mid m0 z cur (a ++ levelAdrs (keyOf m0) z) st.data)
       ⟨m, Host.addrOf (k + b3Offset)⟩ := by
@@ -119,10 +119,10 @@ theorem u3_spec (hp : Placed code k)
 
 /-- **`b4`**: `update(hasher, children, 40)`. -/
 theorem u4_spec (hp : Placed code k)
-    (hupdate : Spec (Labels.label NativeRustcX64.Common.Update.entryLabel) UpdatePre UpdatePost)
+    (hupdate : Spec (Kraken.Labels.label! NativeRustcX64.Common.Update.entryLabel) UpdatePre UpdatePost)
     {m0 m : MachineData} (hpre : TreeFoldPre m0) {z : Nat} {cur a : List UInt8}
     (hmid : Mid m0 z cur a m) :
-    Eventually (step1 Host.exe)
+    Eventually (step1 Host.exe Host.gotSlot?)
       (fun st => st.pc = Host.addrOf (k + b5Offset) ∧
         Mid m0 z cur (a ++ childrenOf (keyOf m0) cur (sibOf m0 z) z) st.data)
       ⟨m, Host.addrOf (k + b4Offset)⟩ := by

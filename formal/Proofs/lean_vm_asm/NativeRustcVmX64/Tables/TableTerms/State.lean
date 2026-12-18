@@ -108,7 +108,7 @@ def R (heights : Array Nat) (forms : Array (Array FormW)) (m0 : MachineData) (s 
   (tableTerms (cpw m0) (fpw m0) (ptw m0) (tableRows heights forms (wts m0))).run s
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- `TABLES`' address. -/
 def T : BitVec 64 := rodataAddr .tables
@@ -137,7 +137,7 @@ structure Head (a : NativeRustcVm.Region) (s : TState) (heights : Array Nat) (fo
   bd : Bd m0 384 N slots (outs m0) 8 d
   fw : FW m0 d (cws m0 ++ walks m0 i)
   r14 : reg d .r14 = BitVec.ofNat 64 (16 + 40 * i)
-  r15 : reg d .r15 = (Labels.label tablesL).toBitVec
+  r15 : reg d .r15 = (Kraken.Labels.label! tablesL).toBitVec
   rbp : reg d .rbp = fR m0 i + 15832#64
   rbx : reg d .rbx = BitVec.ofNat 64 (cursorAt i)
   rsi : reg d .rsi = acc.2.1.c0.toBitVec
@@ -159,7 +159,7 @@ namespace Pre
 
 public section
 
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
   {m0 : MachineData} (h : TableTermsPre a s heights forms m0)
 include h
 

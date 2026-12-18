@@ -23,12 +23,12 @@ open NativeRustcVmX64.Layout.Stack (WritesW wordAt_writesW)
 @[expose] public section
 
 /-- `QUERY_LEVELS`' entry `(r - 1, μ - 16)`. -/
-def lvBase [Labels] (m : MachineData) : BitVec 64 :=
+def lvBase [Kraken.Labels] (m : MachineData) : BitVec 64 :=
   rodataAddr .queryLevels +
     BitVec.ofNat 64 (120 * ((reg m .rdx).toNat - 1) + 8 * ((reg m .rsi).toNat - 16))
 
 /-- The environment from the entry, inside the window. -/
-abbrev envA [Labels] (m : MachineData) : Env :=
+abbrev envA [Kraken.Labels] (m : MachineData) : Env :=
   frameEnv m m 72 [(lvBase m, 8)] (fun _ ↦ 0) 0
 
 /-- **At `b9`**, for the entry `m` (`μ` in RSI, `r` in RDX): the frame, memory changed only in it,
@@ -91,7 +91,7 @@ theorem merge_test (x : BitVec 64) (b : Bool) :
   cases b <;> rfl
 
 /-- The window's test, as `b0` computes it. -/
-theorem window_eval [Labels] {env : Env} {μ r : Nat} (h1 : (env.regs .rsi).toNat = μ)
+theorem window_eval [Kraken.Labels] {env : Env} {μ r : Nat} (h1 : (env.regs .rsi).toNat = μ)
     (h2 : (env.regs .rdx).toNat = r) : winSym.eval env = !decide (Whir.Admissible μ r) := by
   have k1 := add_neg_ult (env.regs .rsi) 18446744073709551600 16 15 (by decide) (by decide)
     (by decide) (by decide)
@@ -114,7 +114,7 @@ theorem ge_table : ∀ μ < 31, ∀ c ∈ [20, 24, 28],
   decide +kernel
 
 /-- `μ ≥ c`, signed, as `b1`, `b3`, `b5` compute it. -/
-theorem ge_eval [Labels] {env : Env} {μ : Nat} (hμ : μ < 31) (h1 : (env.regs .rsi).toNat = μ)
+theorem ge_eval [Kraken.Labels] {env : Env} {μ : Nat} (hμ : μ < 31) (h1 : (env.regs .rsi).toNat = μ)
     {c : Nat} (hc : c ∈ [20, 24, 28]) : (geSym c).eval env = decide (c ≤ μ) := by
   have e : env.regs .rsi = BitVec.ofNat 64 μ := by
     apply BitVec.eq_of_toNat_eq; rw [h1, toNat_lit (by omega)]
@@ -140,7 +140,7 @@ end
 
 public section
 
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- The row of `QUERY_LEVELS`' entry the executor's alias names. -/
 theorem lvSym_eval {m : MachineData} (hadm : Whir.Admissible (reg m .rsi).toNat (reg m .rdx).toNat)
@@ -220,7 +220,7 @@ variable [Host] {k : Nat}
 /-- **Outside the window**: `b0`, `b11`, `b16`, the `None` tag. -/
 theorem outside (hp : Placed code k) {m : MachineData} (hpre : LadderPre m)
     (hadm : ¬Whir.Admissible (reg m .rsi).toNat (reg m .rdx).toNat) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       LadderPost m st.data) ⟨m, Host.addrOf (k + NativeRustcVmX64.Vm.Ladder.b0Offset)⟩ := by
   obtain ⟨hst, -, ⟨hOm, hOn⟩, hOS, -⟩ := hpre
   set o := reg m .rdi with hodef
@@ -273,8 +273,8 @@ theorem outside (hp : Placed code k) {m : MachineData} (hpre : LadderPre m)
 /-- **`b0` to `b8`**: inside the window, from the entry to `b9`. -/
 theorem head (hp : Placed code k) {m : MachineData} (hpre : LadderPre m)
     (hadm : Whir.Admissible (reg m .rsi).toNat (reg m .rdx).toNat) {R : MachineState → Prop}
-    (cont : ∀ st, st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.Ladder.b9Offset) → R9 m st.data → Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + NativeRustcVmX64.Vm.Ladder.b0Offset)⟩ := by
+    (cont : ∀ st, st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.Ladder.b9Offset) → R9 m st.data → Eventually (step1 Host.exe Host.gotSlot?) R st) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨m, Host.addrOf (k + NativeRustcVmX64.Vm.Ladder.b0Offset)⟩ := by
   obtain ⟨hst, hR, -, -, -⟩ := hpre
   have hb := admissible_iff.mp hadm
   set μ := (reg m .rsi).toNat with hμ
@@ -318,7 +318,7 @@ theorem head (hp : Placed code k) {m : MachineData} (hpre : LadderPre m)
   have at8 : ∀ {S₀ S : SState} {n : Nat} {st : MachineState},
       exec b8 S₀ = some (S, .cond (cntSym n) NativeRustcVmX64.Vm.Ladder.label_11) → HeadOk S n → n = nOf μ →
       st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.Ladder.b8Offset) → Match (envA m) S₀ st.data →
-      Eventually (step1 Host.exe) R st := by
+      Eventually (step1 Host.exe Host.gotSlot?) R st := by
     intro S₀ S n st hx hS hn hpc hmS
     refine exec_at (infix_of b8_in_code (by simp [b8]) hp) hx hwf nofun hpc hmS
       fun s8 hm8 hpc8 ↦ ?_

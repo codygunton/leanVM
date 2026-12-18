@@ -31,7 +31,7 @@ theorem plF_out {κ : Nat → Nat} {c : Nat} (h : slotF c = none) (ho : virtualF
   unfold plF; rw [h]; simp [ho]
 
 section
-variable [Labels] {m0 : MachineData}
+variable [Kraken.Labels] {m0 : MachineData}
 
 /-- **At `.L27`**: the third loop at column `c`, the placement's words in RSI, RCX, RDX. -/
 structure Ready3 (m0 : MachineData) (c : Nat) (d : MachineData) : Prop where
@@ -56,7 +56,7 @@ variable [Host] {k : Nat} {m0 : MachineData}
 /-- **`b21`**: column `c`'s placement stored. -/
 theorem store (hp : Placed code k) (hF : Facts m0) {c : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b21Offset)) (hR : Ready3 m0 c st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ (c + 1 < 210 ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b22Offset) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦ (c + 1 < 210 ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b22Offset) ∧
       I3 m0 (c + 1) s.data) ∨ (c + 1 = 210 ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b29Offset) ∧ I3 m0 210 s.data))
       st := by
   have hI := hR.i3

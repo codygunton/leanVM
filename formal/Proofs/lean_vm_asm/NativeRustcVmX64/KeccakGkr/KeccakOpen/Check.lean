@@ -14,7 +14,7 @@ open NativeRustcVm.KeccakGkr (KeccakOutAt)
 
 set_option linter.concreteInstances false
 
-private theorem keepReg [Labels] {d d' : MachineData} {env : Env} {T : SState}
+private theorem keepReg [Kraken.Labels] {d d' : MachineData} {env : Env} {T : SState}
     (hm : Match env T d) (hsv : Saved d d') {r : Reg64} {v : Sym}
     (hr : T.reg r = some v) (hc : calleeSaved r = true) : reg d' r = v.eval env :=
   (hsv.1 r hc).trans (hm.regs _ _ hr)
@@ -66,7 +66,7 @@ private theorem compare_check [Host] {m0 : MachineData} {k : Nat} {st : MachineS
     (hu : SlotAt m0 st.data 296 u) (hv : SlotAt m0 st.data 320 v)
     (hx : reg st.data .rbp = x.c0.toBitVec ∧ reg st.data .r13 = x.c1.toBitVec)
     (hx2 : frameWord m0 st.data 176 x.c2.toBitVec) :
-    Eventually (step1 Host.exe) (fun d ↦ d.pc = Host.addrOf (k + b36Offset) ∧ Body m0 d.data ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun d ↦ d.pc = Host.addrOf (k + b36Offset) ∧ Body m0 d.data ∧
       OkAl d.data (u + v == x) ∧ d.data.dmem = st.data.dmem) st := by
   have hwf := frame_only_wf hst hb.fr.kept (ret := 0) (vs := fun _ ↦ 0)
   refine exec_at (infix_of b46_in_code (by simp [b46]) hp) check_run46 hwf nofun hpc
@@ -93,7 +93,7 @@ private theorem local_call [Host] {m0 : MachineData} {k j o : Nat} {st : Machine
     (hst : StackOk m0 N) (hb : Body m0 st.data) (hS : F + S ≤ N)
     (hplace : ds.IsInfixAt Host.prog (k + j)) (hpc : st.pc = Host.addrOf (k + j))
     (hexec : exec ds checkS = some (T, .call l)) (hshape : CheckMiddle T ((.rdi, loc o) :: rs))
-    (hspec : Spec (Labels.label l) P (ArithmeticPost S v)) (ho : o + 32 ≤ 400)
+    (hspec : Spec (Kraken.Labels.label! l) P (ArithmeticPost S v)) (ho : o + 32 ≤ 400)
     (hx : reg st.data .rbp = x.c0.toBitVec ∧ reg st.data .r13 = x.c1.toBitVec)
     (hpre : ∀ mc, Match (checkEnv m0 st.data [] (Host.addrOf (k + j + ds.length)).toBitVec) T mc →
       BodyAt m0 0 mc → CheckKeep m0 [] st.data mc → P mc)
@@ -101,7 +101,7 @@ private theorem local_call [Host] {m0 : MachineData} {k j o : Nat} {st : Machine
       Match (checkEnv m0 st.data [] (Host.addrOf (k + j + ds.length)).toBitVec) T mc →
       CheckKeep m0 [o] st.data st'.data → Saved mc st'.data → SlotAt m0 st'.data o v →
       (reg st'.data .rbp = x.c0.toBitVec ∧ reg st'.data .r13 = x.c1.toBitVec) →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+      Eventually (step1 Host.exe Host.gotSlot?) R st') : Eventually (step1 Host.exe Host.gotSlot?) R st := by
   obtain ⟨hm, hw, hr⟩ := hshape
   refine check_call hst hb hS hplace hpc hexec hm hw (frame_only_wf hst hb.fr.kept) (check_match hb)
     hspec ho (fun _ hm ↦ arg_loc hm (hr (.rdi, loc o) (by simp))) hpre
@@ -116,14 +116,14 @@ variable [Host] {m0 : MachineData} {a : Region} {s : TState} {inst iw : Array EW
 
 /-- The arithmetic tail passes the exact three-limb comparison to the real epilogue. -/
 theorem check_run (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
-    (hmle : Spec (Labels.label NativeRustcVmX64.Vm.MultilinearEvalByOfMultilinearEval.entryLabel)
+    (hmle : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.MultilinearEvalByOfMultilinearEval.entryLabel)
       MleOfMultilinearEvalPre MleOfMultilinearEvalPost)
-    (heq : Spec (Labels.label NativeRustcVmX64.Vm.EqEval.entryLabel) EqEvalPre EqEvalPost)
-    (hdot : Spec (Labels.label NativeRustcVmX64.Vm.Dot.entryLabel) DotPre DotPost)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (heq : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EqEval.entryLabel) EqEvalPre EqEvalPost)
+    (hdot : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Dot.entryLabel) DotPre DotPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b37Offset))
     (hI : CheckInput a inst first claim iw x m0 st.data) :
-    Eventually (step1 Host.exe) (fun d ↦ d.pc = Host.addrOf (k + b36Offset) ∧ Body m0 d.data ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun d ↦ d.pc = Host.addrOf (k + b36Offset) ∧ Body m0 d.data ∧
       OkAl d.data (x.check inst first claim iw == x.value) ∧
       TStateAt d.data.dmem (tA m0) a x.state ∧ KeccakOutAt d.data.dmem (oA m0) x.pt x.sl) st := by
   let m := mleInst x inst claim

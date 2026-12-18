@@ -25,7 +25,7 @@ abbrev scalesOf (s : TState) (layout : LayoutW) (cs : Array ColumnClaimW) : Arra
 
 /-- **The outputs** from the scales on: the `TState` after the squeeze, the scales' count and the
 scales. -/
-structure Outs [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (cs : Array ColumnClaimW)
+structure Outs [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (cs : Array ColumnClaimW)
     (m0 : MachineData) (d : Mem 64) : Prop where
   ts : TStateAt d (tA m0) a (sq s).2
   scw : NativeRustcVm.WordAt d (scA m0) (cntOf layout cs).toUInt64
@@ -36,7 +36,7 @@ def outW (i n : Nat) (S : SState) : Bool :=
   S.mem.all fun w ↦ (w.r == 0 && decide (w.off + w.n ≤ 560)) || (w.r == i && decide (w.off + w.n ≤ n))
 
 /-- **The function's goal**: back at the return address, RSP above it, the postcondition. -/
-def Goal [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
+def Goal [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
     (coefficients point : Array EW) (cs : Array ColumnClaimW) (z : Array EW) (value : EW)
     (m0 : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
@@ -84,7 +84,7 @@ theorem outW_spec {i n : Nat} {S : SState} (h : outW i n S = true) :
   exact this
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData}
 
@@ -225,7 +225,7 @@ theorem exit_b52 {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustc
     (hok : Ok m0 st.data 8)
     (hal : OkAl st.data (runOf s layout target coefficients point cs z value m0).isSome)
     (hnext : NextAt st.data.dmem (tA m0) a (runOf s layout target coefficients point cs z value m0)) :
-    Eventually (step1 Host.exe) (Goal a s layout target coefficients point cs z value m0) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s layout target coefficients point cs z value m0) st := by
   have hwf : (frameEnv m0 st.data 560 [] (fun _ ↦ 0)
       (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyStackedOpening.b52Offset + b52.length)).toBitVec).WF := hok.wf0 h
   refine exec_at (infix_of b52_in_code (List.cons_ne_nil _ _) hp) run_b52 hwf nofun hpc hok.m_reg
@@ -251,7 +251,7 @@ theorem exit_b52 {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustc
 /-- **The failure path** `b51`: AL `0`, the model's `none`. -/
 theorem fail_b51 {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.VerifyStackedOpening.b51Offset))
     (hok : Ok m0 st.data 8) (hr : runOf s layout target coefficients point cs z value m0 = none) :
-    Eventually (step1 Host.exe) (Goal a s layout target coefficients point cs z value m0) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s layout target coefficients point cs z value m0) st := by
   refine h.run hp b51_in_code (List.cons_ne_nil _ _) hpc hok (vars := fun _ ↦ 0) (hok.wf0 h)
     hok.m_reg run_b51 (o := 8) (by decide +kernel) (by decide) fun st1 hok1 _ hm1 hpc1 ↦ ?_
   simp only [PcOk] at hpc1

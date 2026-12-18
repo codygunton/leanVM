@@ -217,7 +217,7 @@ theorem PlacedStep.run [Host] {s x P pc next} (h : PlacedStep s x P pc next)
     (hwf : env.WF) (hret : ∀ l, x = .call l → env.ret = next.toBitVec)
     (hm : Match env s st.data) (hpc : st.pc = pc)
     (cont : ∀ st' S, Match env S st'.data → P S → PcOk env x next st' →
-      Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
+      Eventually (step1 Host.exe Host.gotSlot?) Q st') : Eventually (step1 Host.exe Host.gotSlot?) Q st := by
   obtain ⟨d, k, hk, rfl, rfl, hok⟩ := h
   obtain ⟨S, hx, hp⟩ := hok.run
   exact exec_at hk hx hwf hret hpc hm fun st' hm' hc ↦ cont st' S hm' hp hc
@@ -226,7 +226,7 @@ theorem slots_ok : ∀ p ∈ slots, 32 ≤ p.1 ∧ p.1 + 8 ≤ F := by decide
 
 theorem freeRegs_slots : freeRegs slots = [] := by decide
 
-theorem KeptBut.reg_eq [Labels] {st st' : MachineData} {rs : List Reg64} {S : SState}
+theorem KeptBut.reg_eq [Kraken.Labels] {st st' : MachineData} {rs : List Reg64} {S : SState}
     {regions : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64}
     (hk : KeptBut S rs) (hm : Match (Env.ofMachine st regions vars ret) S st')
     {r : Reg64} (hr : r ∉ rs) : reg st' r = reg st r := by

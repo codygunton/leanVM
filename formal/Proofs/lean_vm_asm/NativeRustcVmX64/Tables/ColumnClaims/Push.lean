@@ -22,7 +22,7 @@ private theorem app_push (cs : Array ColumnClaimW) (l : List ColumnClaimW) (x : 
 /-- The nonvirtual path pushes the value by reference, or proves the complete claim list cannot fit. -/
 theorem push_step {R : Regs} {t j : Nat} {pc next : Int64}
     (code : PlacedStep (midS F) (.call Vm.PushClaim.entryLabel) (PushOk R (base t)) pc next)
-    (hpush : ∀ xs, Spec (Labels.label Vm.PushClaim.entryLabel) (PushClaimPre xs) (PushClaimPost xs))
+    (hpush : ∀ xs, Spec (Kraken.Labels.label! Vm.PushClaim.entryLabel) (PushClaimPre xs) (PushClaimPost xs))
     (hpre : TableColumnClaimsPre ev cs m0) (ht : t < 6) (hj : j < cnt ev t)
     (hn : isVirtualColumn (base t + j) = false) {st : MachineState} (hpc : st.pc = pc)
     (hL : LoopAt ev cs m0 R t j st.data)
@@ -30,7 +30,7 @@ theorem push_step {R : Regs} {t j : Nat} {pc next : Int64}
     (cont : ∀ st', st'.pc = next → Cursor ev m0 R t j st'.data →
       (if (reg st'.data .rax).toNat % 256 = 0 then ¬Fits ev cs else
         ClaimsWAt st'.data.dmem (reg m0 .rsi) (cs ++ (pre ev t (j + 1)).toArray)) →
-      Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
+      Eventually (step1 Host.exe Host.gotSlot?) Q st') : Eventually (step1 Host.exe Host.gotSlot?) Q st := by
   obtain ⟨hS, -, -, hCR, hCO, -⟩ := pre_parts hpre
   have hplen := plen_le hpre ht
   have hcnt := cnt_le hpre ht

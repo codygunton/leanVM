@@ -23,7 +23,7 @@ private structure Ready (m s : MachineData) : Prop where
   regs : ∀ r ∈ argRegs, reg s r = reg m r
   flags : ∀ k < 64, s.dmem.get? (flag m k) = some 0
 
-private theorem Ready.keep [Labels] {m s t : MachineData} {S : SState} (h : Ready m s)
+private theorem Ready.keep [Kraken.Labels] {m s t : MachineData} {S : SState} (h : Ready m s)
     (hS : StackOk m mleStack) (ho : EWResultOk m mleStack)
     (hm : Match (Env.ofMachine s []) S t)
     (hmem : S.mem = []) (hregs : keepsRegs regsS S (.rsp :: .rbx :: argRegs) = true) : Ready m t := by
@@ -43,7 +43,7 @@ private theorem setup (hp : Placed code p) {m : MachineData} {s : MachineState}
     (hS : StackOk m mleStack) (ho : EWResultOk m mleStack) (hs : Ready m s.data)
     (hn : 0 < nn m) (hm : 0 < mm m) (hk : mm m < 64)
     (hpc : s.pc = Host.addrOf (p + b2Offset)) :
-    Eventually (step1 Host.exe) (fun t ↦ t.pc = Host.addrOf (p + b3Offset) ∧ Outer m 0 t.data) s := by
+    Eventually (step1 Host.exe Host.gotSlot?) (fun t ↦ t.pc = Host.addrOf (p + b3Offset) ∧ Outer m 0 t.data) s := by
   let env := frameEnv m s.data 1760
   have hwf : env.WF := hs.body.wf hS frame_le
   have hm₀ : Match env mid s.data := hs.body.mid_match
@@ -95,7 +95,7 @@ private theorem zero_point (hp : Placed code p) {m : MachineData} {s : MachineSt
     (hS : StackOk m mleStack) (ho : EWResultOk m mleStack) (hs : Ready m s.data)
     (hM : SliceOk m (reg m .rdx) (reg m .rcx) mleStack) (hA : EWResultApart m (reg m .rdx) (reg m .rcx))
     (hn : 0 < (reg m .rcx).toNat) (hz : mm m = 0) (hpc : s.pc = Host.addrOf (p + b16Offset)) :
-    Eventually (step1 Host.exe) (fun t ↦ t.pc = Host.addrOf (p + b19Offset) ∧ AtEnd m t.data) s := by
+    Eventually (step1 Host.exe Host.gotSlot?) (fun t ↦ t.pc = Host.addrOf (p + b19Offset) ∧ AtEnd m t.data) s := by
   refine exec_at (place hp b16_in_code) run_zeroPointTest (Env.wf_nil _) (by intro l h; cases h)
     hpc (match_nil _) fun t ht hpt ↦ ?_
   have hs' := hs.keep hS ho ht rfl (by decide)
@@ -132,7 +132,7 @@ set_option maxRecDepth 8192 in
 set_option maxHeartbeats 1500000 in
 /-- The prologue zeros flags and pending entries and dispatches to the appropriate path. -/
 theorem entry_step (hp : Placed code p) {m : MachineData} (hpre : MleOfMultilinearEvalPre m) :
-    Eventually (step1 Host.exe) (fun t ↦
+    Eventually (step1 Host.exe Host.gotSlot?) (fun t ↦
       (t.pc = Host.addrOf (p + b3Offset) ∧ Outer m 0 t.data) ∨
       (t.pc = Host.addrOf (p + b19Offset) ∧ AtEnd m t.data))
       ⟨m, Host.addrOf (p + b0Offset)⟩ := by

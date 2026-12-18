@@ -43,8 +43,8 @@ theorem seg_b36 (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre : r
     (hA : BytesAt m.dmem (r.off 1328) (List.replicate 200 0))
     (cont : ∀ m', r.StepIn x i E ((keccakF (xorBlock (List.replicate 200 0) (finalBlock T))).take 20)
       (pos + 1) m' →
-      Eventually (step1 Host.exe) R ⟨m', if pos + 1 = 15 then r.pcAt b6Offset else r.pcAt b9Offset⟩) :
-    Eventually (step1 Host.exe) R ⟨m, r.pcAt b36Offset⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨m', if pos + 1 = 15 then r.pcAt b6Offset else r.pcAt b9Offset⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨m, r.pcAt b36Offset⟩ := by
   have hwf := r.frame_wfS hpre hF.2.2.2 (fun _ ↦ 0) (r.pcAt b37Offset).toBitVec
   have hm := r.match_s36 hpre hF hS.1 hR h1384 (ret := (r.pcAt b37Offset).toBitVec)
   refine blk_c r hp b36_in_code (List.cons_ne_nil _ _) run_b36 hwf (fun _ _ ↦ rfl) hm
@@ -104,8 +104,8 @@ theorem seg_b35 (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre : r
     (hA : BytesAt m.dmem (r.off 1328) (List.replicate 200 0))
     (cont : ∀ m', r.StepIn x i E ((keccakF (xorBlock (List.replicate 200 0) (finalBlock T))).take 20)
       (pos + 1) m' →
-      Eventually (step1 Host.exe) R ⟨m', if pos + 1 = 15 then r.pcAt b6Offset else r.pcAt b9Offset⟩) :
-    Eventually (step1 Host.exe) R ⟨m, r.pcAt b35Offset⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨m', if pos + 1 = 15 then r.pcAt b6Offset else r.pcAt b9Offset⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨m, r.pcAt b35Offset⟩ := by
   have hwf := r.frame_wfS hpre hF.2.2.2 (fun _ ↦ 0) (r.pcAt b36Offset).toBitVec
   have hm := r.match_s36 hpre hF hS.1 hR h1384 (ret := (r.pcAt b36Offset).toBitVec)
   refine blk_c r hp b35_in_code (List.cons_ne_nil _ _) run_b35 hwf (fun _ _ ↦ rfl) hm

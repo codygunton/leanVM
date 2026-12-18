@@ -17,7 +17,7 @@ abbrev weightsOff : Nat := 24
 abbrev weightsN : Nat := 384
 
 /-- The two loop inputs and the frame at the start of the outer loop. -/
-structure LoopInput [Labels] (d : MachineData) (f : BitVec 64) (s : EW) : Prop where
+structure LoopInput [Kraken.Labels] (d : MachineData) (f : BitVec 64) (s : EW) : Prop where
   frameMap : NativeRustcVm.Mapped d.dmem f 1032
   frameNw : NativeRustcVm.NoWrap f 1032
   embedMap : NativeRustcVm.Mapped d.dmem embedRegion.addr 128
@@ -48,7 +48,7 @@ variable [Host] {k : Nat} {d : MachineData} {f : BitVec 64} {s : EW}
 
 private theorem mask_start (hp : Placed code k) (hc : LoopInput d f s) {e : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b6Offset)) (he : e < 16) (hI : LoopHead d f s e st.data) :
-    Eventually (step1 Host.exe) (fun t ↦ t.pc = Host.addrOf (k + b10Offset) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun t ↦ t.pc = Host.addrOf (k + b10Offset) ∧
       t.data.dmem = st.data.dmem ∧ (∀ r ∈ outerRegs ++ [.r12], reg t.data r = reg st.data r) ∧
       reg t.data .r8 = (rmfeEmbedW.getD e 0).toBitVec ∧ BitHead t.data (off f powOff) s e 0 t.data) st := by
   let a := embedRegion.addr
@@ -103,7 +103,7 @@ private theorem store_weight (hp : Placed code k) (hc : LoopInput d f s) {e : Na
     (hdx : reg st.data .rdx = ((keccakInstanceWeights s).getD e 0).c0.toBitVec)
     (hsi : reg st.data .rsi = ((keccakInstanceWeights s).getD e 0).c1.toBitVec)
     (hdi : reg st.data .rdi = ((keccakInstanceWeights s).getD e 0).c2.toBitVec) :
-    Eventually (step1 Host.exe) (fun u ↦ ((e + 1 < 16 ∧ u.pc = Host.addrOf (k + b6Offset)) ∨
+    Eventually (step1 Host.exe Host.gotSlot?) (fun u ↦ ((e + 1 < 16 ∧ u.pc = Host.addrOf (k + b6Offset)) ∨
         (e + 1 = 16 ∧ u.pc = Host.addrOf (k + b12Offset))) ∧ LoopHead d f s (e + 1) u.data) st := by
   let b := off (off f weightsOff) (24 * e)
   let env := Env.ofMachine st.data [(b, 24)] (fun _ ↦ 0) 0
@@ -162,7 +162,7 @@ private theorem store_weight (hp : Placed code k) (hc : LoopInput d f s) {e : Na
 
 private theorem item_step (hp : Placed code k) (hc : LoopInput d f s) {e : Nat} {st : MachineState}
     (he : e < 16) (hpc : st.pc = Host.addrOf (k + b6Offset)) (hI : LoopHead d f s e st.data) :
-    Eventually (step1 Host.exe) (fun u ↦ ((e + 1 < 16 ∧ u.pc = Host.addrOf (k + b6Offset)) ∨
+    Eventually (step1 Host.exe Host.gotSlot?) (fun u ↦ ((e + 1 < 16 ∧ u.pc = Host.addrOf (k + b6Offset)) ∨
         (e + 1 = 16 ∧ u.pc = Host.addrOf (k + b12Offset))) ∧ LoopHead d f s (e + 1) u.data) st := by
   have hpow : NativeRustcVm.EWsAt st.data.dmem (off f powOff) (powers s 24).toList := by
     refine bytesAt_congr hc.powers fun i hi ↦ hI.same _ fun hq ↦ ?_
@@ -197,7 +197,7 @@ private theorem item_step (hp : Placed code k) (hc : LoopInput d f s) {e : Nat} 
 /-- Fill the sixteen weights; no byte outside the weights is modified in this loop. -/
 theorem items_loop (hp : Placed code k) (hc : LoopInput d f s) {st : MachineState} (hd : st.data = d)
     (hpc : st.pc = Host.addrOf (k + b6Offset)) (hzero : reg st.data .r12 = 0#64) :
-    Eventually (step1 Host.exe) (fun t ↦ t.pc = Host.addrOf (k + b12Offset) ∧ LoopHead d f s 16 t.data) st :=
+    Eventually (step1 Host.exe Host.gotSlot?) (fun t ↦ t.pc = Host.addrOf (k + b12Offset) ∧ LoopHead d f s 16 t.data) st :=
   loop (fun n t ↦ ∃ e, n = 16 - e ∧ e < 16 ∧ t.pc = Host.addrOf (k + b6Offset) ∧ LoopHead d f s e t.data)
     (fun _ _ ⟨e, hn, he, hpc, hI⟩ ↦ (item_step hp hc he hpc hI).mono fun _ ⟨h, hI⟩ ↦ by
       rcases h with ⟨hlt, hpc⟩ | ⟨heq, hpc⟩

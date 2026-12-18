@@ -153,7 +153,7 @@ structure AtFp (a : NativeRustcVm.Region) (s0 : TState) (L : LayoutW) (m0 : Mach
 
 abbrev FpCont [Host] (a : NativeRustcVm.Region) (s0 : TState) (L : LayoutW) (m0 : MachineData) (k : Nat) :=
   ∀ {w pt tv mem beta mf bf share bp bv s4 d}, AtFp a s0 L m0 w pt tv mem beta mf bf share bp bv s4 d →
-    Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b39Offset)⟩
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b39Offset)⟩
 
 theorem toNat_u64 {n : Nat} (h : n < 2 ^ 64) : n.toUInt64.toBitVec.toNat = n := by
   rw [UInt64.toNat_toBitVec]
@@ -170,7 +170,7 @@ theorem localSlice {m : MachineData} {a : BitVec 64} {pt : Array EW} (h : EWsAt 
   apply Array.ext'
   simp
 
-theorem clCopyEW [Labels] {m0 st st' : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
+theorem clCopyEW [Kraken.Labels] {m0 st st' : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
     {S : SState} (hm : Match (frameEnv m0 st 7120 rest (fun _ ↦ 0) ret) S st')
     {dst src : Nat} (hcap : dst + 24 ≤ 7128) {x : EW} (hx : EWAt st.dmem (loc m0 src) x)
     (h₀ : ∀ j < 8, findWrite 0 (dst + j) S.mem = some (.load 0 src 8, j))
@@ -199,8 +199,8 @@ theorem claimBlock (h : VerifyBusBalancePre a s0 L m0) {b : List Directive} {j o
       Match (frameEnv m0 d 7120 [] (fun _ ↦ 0) (Host.addrOf (j + b.length)).toBitVec) S t.data →
       NativeRustcVm.SameOutside d.dmem t.data.dmem (InRange (fb m0) 7120) →
       PcOk (frameEnv m0 d 7120 [] (fun _ ↦ 0) (Host.addrOf (j + b.length)).toBitVec) x
-        (Host.addrOf (j + b.length)) t → Eventually (step1 Host.exe) R t) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf j⟩ := by
+        (Host.addrOf (j + b.length)) t → Eventually (step1 Host.exe Host.gotSlot?) R t) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨d, Host.addrOf j⟩ := by
   have hwf := wf0 h hf.frame.kept (vars := fun _ ↦ 0) (ret := (Host.addrOf (j + b.length)).toBitVec)
   refine exec_then hin hr hwf (fun _ _ ↦ rfl) (match_fS hf) fun t ht hpt ↦ ?_
   exact cont t (hf.blk (pre_stack h) hwf ht hm (fun _ ↦ wr0 (pre_stack h) hw hhi))
@@ -239,8 +239,8 @@ theorem phaseTest (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     (hfail : c.eval (frameEnv m0 d 7120 [] (fun _ ↦ 0) 0) = true → (verifyBusBalance L).run s0 = none)
     (next : ∀ d', St m0 88 d' → d'.dmem = d.dmem → (∀ r ∈ nsp, reg d' r = reg d r) →
       c.eval (frameEnv m0 d 7120 [] (fun _ ↦ 0) 0) = false →
-      Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d', Host.addrOf (k + j')⟩) :
-    Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d, Host.addrOf (k + j)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Goal a s0 L m0) ⟨d', Host.addrOf (k + j')⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s0 L m0) ⟨d, Host.addrOf (k + j)⟩ := by
   refine test_spec hp h (infix_of hi hne hp) rfl (hr.trans (by rw [after_eq hr])) ?_ hfr hfail
     fun d' hf hm hk hc ↦ ?_
   · rwa [after_eq hr]
@@ -252,8 +252,8 @@ theorem testAlPhase (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     (hn : j + b.length = j') (hr : exec b (fS 88) = some (S, .cond alZ lF)) (hok : TestOk S)
     {d : MachineData} (hfr : St m0 88 d) (hal : boolRet d = 1)
     (next : ∀ d', St m0 88 d' → d'.dmem = d.dmem → (∀ r ∈ nsp, reg d' r = reg d r) →
-      Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d', Host.addrOf (k + j')⟩) :
-    Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d, Host.addrOf (k + j)⟩ :=
+      Eventually (step1 Host.exe Host.gotSlot?) (Goal a s0 L m0) ⟨d', Host.addrOf (k + j')⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s0 L m0) ⟨d, Host.addrOf (k + j)⟩ :=
   phaseTest hp h hi hne hn hr hok hfr (fun hf ↦ by rw [alZ_false hal] at hf; cases hf)
     fun d' hf hm hk _ ↦ next d' hf hm hk
 
@@ -263,11 +263,11 @@ abbrev ShareRun (aState : TState) (L : LayoutW) (w pt tv mem : Array EW)
     ((bytecodeShare w (pt.extract 0 L.logBytecode)).run s).bind fun y ↦
       some (resultOf L w beta pt tv mem mf bf y.1.1 y.1.2.1 y.1.2.2, y.2)
 
-abbrev ByteExtend [Labels] := Spec (Labels.label NativeRustcVmX64.Vm.BufEW67Extend.entryLabel)
+abbrev ByteExtend [Kraken.Labels] := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BufEW67Extend.entryLabel)
   (BufEWExtendPre 67) (BufEWExtendPost 67)
 
-abbrev ByteShareSpec [Labels] (a : NativeRustcVm.Region) :=
-  ∀ s, Spec (Labels.label NativeRustcVmX64.Vm.BytecodeShare.entryLabel)
+abbrev ByteShareSpec [Kraken.Labels] (a : NativeRustcVm.Region) :=
+  ∀ s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BytecodeShare.entryLabel)
     (BytecodeSharePre a s) (BytecodeSharePost a s)
 
 

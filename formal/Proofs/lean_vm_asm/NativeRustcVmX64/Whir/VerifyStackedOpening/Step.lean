@@ -23,7 +23,7 @@ open NativeRustcVmX64.Transcript NativeRustcVm.Whir
 public section
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData}
 
@@ -149,7 +149,7 @@ theorem Ok.stackOk {st : MachineData} (hok : Ok m0 st 0) {n' : Nat}
     (hn' : 560 + n' ≤ verifyStackedOpeningStack) : StackOk st n' :=
   stackOk_callee h.wt.1 hok.fr.kept (by rw [hok.fr.sp, off_zero]) hn'
 
-omit [Labels] h in
+omit [Kraken.Labels] h in
 theorem Ok.sp {st : MachineData} (hok : Ok m0 st 0) : rspOf st = stackBelow m0 560 := by
   rw [hok.fr.sp, off_zero]
 
@@ -290,7 +290,7 @@ theorem Ok.call_local (h : Parts a s layout target coefficients point slices cs 
 
 /-- `EW::mul` writes its three limbs into a local temporary. -/
 theorem Parts.mul (h : Parts a s layout target coefficients point slices cs z value m0)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {env : Env} {st : MachineState} (hok : Ok m0 st.data 0) {next : Int64}
     (hpc : PcOk env (.call NativeRustcVmX64.Vm.EWMul.entryLabel) next st) {R : MachineState → Prop}
     {o : Nat} (hlo : 8 ≤ o) (hhi : o + 24 ≤ 512)
@@ -307,8 +307,8 @@ theorem Parts.mul (h : Parts a s layout target coefficients point slices cs z va
       (∀ q, NativeRustcVm.InRange (fb m0) 568 q →
         ¬ NativeRustcVm.InRange (off (fb m0) o) 24 q →
         st2.data.dmem.get? q = st.data.dmem.get? q) →
-      Eventually (step1 Host.exe) R st2) :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (step1 Host.exe Host.gotSlot?) R st2) :
+    Eventually (step1 Host.exe Host.gotSlot?) R st := by
   have hN : 560 + ewMulStack ≤ verifyStackedOpeningStack := by decide
   refine call_then hpc hmul ⟨hok.stackOk h hN, hout ▸ h.ew_arg_local hok hlo hhi hN, hl, hr⟩
     fun st2 hpc2 hrsp2 ⟨hm, hso, hsv⟩ ↦ ?_
@@ -343,8 +343,8 @@ theorem Parts.run (h : Parts a s layout target coefficients point slices cs z va
         st'.data →
       PcOk (frameEnv m0 st.data 560 rest vars (Host.addrOf (k + j + b.length)).toBitVec) x
         (Host.addrOf (k + j + b.length)) st' →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st :=
+      Eventually (step1 Host.exe Host.gotSlot?) R st') :
+    Eventually (step1 Host.exe Host.gotSlot?) R st :=
   exec_at (infix_of hb hne hp) hrun hwf (fun _ _ ↦ rfl) hpc hm fun st' hm' hpc' ↦
     have hb' := hok.block h hwf hm' hS hw
     cont st' hb'.1 hb'.2 hm' hpc'

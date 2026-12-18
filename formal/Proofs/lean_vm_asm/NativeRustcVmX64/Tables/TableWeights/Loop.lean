@@ -40,7 +40,7 @@ private theorem after_load {E : Env} {A B : SState} {s t : MachineData} {c : Nat
 /-- Read the challenge and, on the in-bounds branch only, its equality-point coordinate. -/
 theorem head_step (hp : Placed code k) (hpre : TableWeightsPre m) {c : Nat} {s : MachineState}
     (hpc : s.pc = Host.addrOf (k + b10Offset)) (hI : It m c s.data) :
-    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + b3Offset) ∧ Ready m c s'.data) s := by
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s' ↦ s'.pc = Host.addrOf (k + b3Offset) ∧ Ready m c s'.data) s := by
   obtain ⟨hS, _, _, _, hE, hPt, _⟩ := hpre
   let e := elemEnv m s.data F (reg m .r8) c
   obtain ⟨hwf, hm, hv⟩ := hI.body.elem hS hF (SliceIn.of_ok hPt) hI.lt
@@ -64,7 +64,7 @@ theorem head_step (hp : Placed code k) (hpre : TableWeightsPre m) {c : Nat} {s :
     rw [eval_ult, eval_reg]
     change decide ((reg s.data .r10).toNat < (e.load 0 168 8).toNat) = _
     rw [hI.coord, hLen, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hc]
-  change s₁.pc = (if (!(SBool.cmp .ult .W64 (.reg .r10) (L 168)).eval e) then Labels.label label_4
+  change s₁.pc = (if (!(SBool.cmp .ult .W64 (.reg .r10) (L 168)).eval e) then Kraken.Labels.label! label_4
     else Host.addrOf (k + b11Offset)) at hpc₁
   rw [hcmp] at hpc₁
   by_cases he : c < (reg m .rcx).toNat
@@ -100,7 +100,7 @@ theorem head_step (hp : Placed code k) (hpre : TableWeightsPre m) {c : Nat} {s :
 /-- Commit the sixth product, and compare the incremented input pointer to the one-past end. -/
 theorem finish_turn (hp : Placed code k) (hpre : TableWeightsPre m) {c : Nat} {s : MachineState}
     (hpc : s.pc = Host.addrOf (k + b9Offset)) (hI : Round m c 6 s.data) :
-    Eventually (step1 Host.exe) (fun s' ↦
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s' ↦
       (s'.pc = Host.addrOf (k + b10Offset) ∧ It m (c + 1) s'.data) ∨
       (s'.pc = Host.addrOf (k + b12Offset) ∧ Fin m s'.data)) s := by
   obtain ⟨hS, _, _, _, _, hPt, _⟩ := hpre
@@ -155,7 +155,7 @@ theorem finish_turn (hp : Placed code k) (hpre : TableWeightsPre m) {c : Nat} {s
       decide_eq_true_eq, decide_eq_true_eq]
     omega
   change s'.pc = (if (24#64 + (localEnv m s.data).load 0 200 8 == (localEnv m s.data).load 0 152 8)
-    then Labels.label label_5 else Host.addrOf (k + b10Offset)) at hc
+    then Kraken.Labels.label! label_5 else Host.addrOf (k + b10Offset)) at hc
   rw [hcmp] at hc
   by_cases hn : c + 1 = n m
   · exact .done _ (Or.inr ⟨by simpa [hn, hp.label label_5_at, show label_5Offset = b12Offset from rfl] using hc, hb,

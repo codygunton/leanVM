@@ -28,7 +28,7 @@ def L1p (r : Run) : List (Nat × Nat × List UInt8) := L1c r ++ [(268, 100, slic
 def L2 (r : Run) : List (Nat × Nat × List UInt8) := L1p r ++ [(13688, 800, slice r.sigB 4668 800)]
 
 /-- **At `b18`**: the second layer parsed; R14 `768`, R15 `14488`, RBX `9144`. -/
-def LS2 (r : Run) [Labels] (m : MachineData) : Prop :=
+def LS2 (r : Run) [Kraken.Labels] (m : MachineData) : Prop :=
   r.Frame m ∧ Facts r m.dmem (L2 r) ∧ RB r m ∧ Run.RegIs m .r14 (r.off 768) ∧
     Run.RegIs m .r15 (r.off 14488) ∧ Run.RegIs m .rbx (r.off 9144)
 
@@ -48,7 +48,7 @@ variable (r : Run) [Host]
 theorem layer1_b12 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}
     (h : r.Frame m ∧ Facts r m.dmem (L1 r) ∧ RB r m ∧ Run.RegIs m .r14 (r.off 768) ∧
       Run.RegIs m .r15 (r.off 16088)) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b13Offset ∧ r.Frame st.data ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ st.pc = r.pc b13Offset ∧ r.Frame st.data ∧
       Facts r st.data.dmem (L1c r) ∧ BytesAt st.data.dmem (r.off 8344) (slice r.sigB 4668 800) ∧
       RB r st.data ∧ Run.RegIs st.data .r14 (r.off 768) ∧ Run.RegIs st.data .r15 (r.off 16088) ∧
       Run.RegIs st.data .rbx (r.off 8344)) ⟨m, r.pc b12Offset⟩ := by
@@ -87,7 +87,7 @@ theorem layer1_b13 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : Mac
     (h : r.Frame m ∧ Facts r m.dmem (L1c r) ∧ BytesAt m.dmem (r.off 8344) (slice r.sigB 4668 800) ∧
       RB r m ∧ Run.RegIs m .r14 (r.off 768) ∧ Run.RegIs m .r15 (r.off 16088) ∧
       Run.RegIs m .rbx (r.off 8344)) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b14Offset ∧ r.Frame st.data ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ st.pc = r.pc b14Offset ∧ r.Frame st.data ∧
       Facts r st.data.dmem (L1p r) ∧ BytesAt st.data.dmem (r.off 16088) (slice r.sigB 4668 800) ∧
       RB r st.data ∧ Run.RegIs st.data .r14 (r.off 768) ∧ Run.RegIs st.data .r15 (r.off 16088) ∧
       Run.RegIs st.data .rbx (r.off 8344)) ⟨m, r.pc b13Offset⟩ := by
@@ -118,7 +118,7 @@ theorem layer1_b13 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : Mac
 /-- **`b14`**: `memcpy(9144, 16088, 800)`. -/
 theorem layer1_b14 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}
     (h : r.Frame m ∧ Facts r m.dmem (L1p r) ∧ BytesAt m.dmem (r.off 16088) (slice r.sigB 4668 800) ∧ RB r m ∧ Run.RegIs m .r15 (r.off 16088) ∧ Run.RegIs m .r14 (r.off 768)) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b15Offset ∧ r.Frame st.data ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ st.pc = r.pc b15Offset ∧ r.Frame st.data ∧
       Facts r st.data.dmem (L1p r) ∧ BytesAt st.data.dmem (r.off 9144) (slice r.sigB 4668 800) ∧ RB r st.data ∧ Run.RegIs st.data .r15 (r.off 16088) ∧ Run.RegIs st.data .r14 (r.off 768) ∧ Run.RegIs st.data .rbx (r.off 9144))
       ⟨m, r.pc b14Offset⟩ := by
   obtain ⟨hF, hL, hcv, ⟨hbp, h12, h15⟩, hr13, hrbx⟩ := h
@@ -133,7 +133,7 @@ theorem layer1_b14 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : Mac
 /-- **`b15`**: `memcpy(14488, 9144, 800)`. -/
 theorem layer1_b15 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}
     (h : r.Frame m ∧ Facts r m.dmem (L1p r) ∧ BytesAt m.dmem (r.off 9144) (slice r.sigB 4668 800) ∧ RB r m ∧ Run.RegIs m .rbx (r.off 9144) ∧ Run.RegIs m .r14 (r.off 768)) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b16Offset ∧ r.Frame st.data ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ st.pc = r.pc b16Offset ∧ r.Frame st.data ∧
       Facts r st.data.dmem (L1p r) ∧ BytesAt st.data.dmem (r.off 14488) (slice r.sigB 4668 800) ∧ RB r st.data ∧ Run.RegIs st.data .rbx (r.off 9144) ∧ Run.RegIs st.data .r14 (r.off 768) ∧ Run.RegIs st.data .r15 (r.off 14488))
       ⟨m, r.pc b15Offset⟩ := by
   obtain ⟨hF, hL, hcv, ⟨hbp, h12, h15⟩, hr14, hrbx⟩ := h
@@ -148,7 +148,7 @@ theorem layer1_b15 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : Mac
 /-- **`b16`**: `memcpy(768, 14488, 800)`. -/
 theorem layer1_b16 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}
     (h : r.Frame m ∧ Facts r m.dmem (L1p r) ∧ BytesAt m.dmem (r.off 14488) (slice r.sigB 4668 800) ∧ RB r m ∧ Run.RegIs m .r14 (r.off 768) ∧ Run.RegIs m .r15 (r.off 14488) ∧ Run.RegIs m .rbx (r.off 9144)) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b17Offset ∧ r.Frame st.data ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ st.pc = r.pc b17Offset ∧ r.Frame st.data ∧
       Facts r st.data.dmem (L1p r) ∧ BytesAt st.data.dmem (r.off 768) (slice r.sigB 4668 800) ∧ RB r st.data ∧ Run.RegIs st.data .r14 (r.off 768) ∧ Run.RegIs st.data .r15 (r.off 14488) ∧ Run.RegIs st.data .rbx (r.off 9144))
       ⟨m, r.pc b16Offset⟩ := by
   obtain ⟨hF, hL, hcv, ⟨hbp, h12, h15⟩, hrbx, hr13, hr14⟩ := h
@@ -163,7 +163,7 @@ theorem layer1_b16 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : Mac
 /-- **`b17`**: `memcpy(13688, 768, 800)`. -/
 theorem layer1_b17 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}
     (h : r.Frame m ∧ Facts r m.dmem (L1p r) ∧ BytesAt m.dmem (r.off 768) (slice r.sigB 4668 800) ∧ RB r m ∧ Run.RegIs m .r14 (r.off 768) ∧ Run.RegIs m .r15 (r.off 14488) ∧ Run.RegIs m .rbx (r.off 9144)) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b18Offset ∧ r.Frame st.data ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ st.pc = r.pc b18Offset ∧ r.Frame st.data ∧
       Facts r st.data.dmem (L1p r) ∧ BytesAt st.data.dmem (r.off 13688) (slice r.sigB 4668 800) ∧ RB r st.data ∧ Run.RegIs st.data .r14 (r.off 768) ∧ Run.RegIs st.data .r15 (r.off 14488) ∧ Run.RegIs st.data .rbx (r.off 9144))
       ⟨m, r.pc b17Offset⟩ := by
   obtain ⟨hF, hL, hcv, ⟨hbp, h12, h15⟩, hrbx, hr13, hr14⟩ := h
@@ -178,7 +178,7 @@ theorem layer1_b17 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : Mac
 /-- **The second layer**: from `LS1` at `b12` to `LS2` at `b18`. -/
 theorem layer1_spec (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}
     (h : LS1 r m) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b18Offset ∧ LS2 r st.data) ⟨m, r.pc b12Offset⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ st.pc = r.pc b18Offset ∧ LS2 r st.data) ⟨m, r.pc b12Offset⟩ := by
   obtain ⟨hF, hL, hbp, h12, h15, hbx, h13, -⟩ := h
   refine Eventually.bind (layer1_b12 r hp hpre hc ⟨hF, hL, ⟨hbp, h12, h15⟩, hbx, h13⟩)
     fun ⟨m, pc⟩ ⟨hpc, hF, hL, hcv, hrb, hbx, h13, h14⟩ ↦ ?_

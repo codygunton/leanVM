@@ -69,13 +69,13 @@ theorem valuesReadable (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : 
 
 /-- The single fixed-array lookup, then the dot of the full constraint slice. -/
 theorem cons_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
-    (hcw : Spec (Labels.label NativeRustcVmX64.Vm.ConstraintsW.entryLabel) ConstraintsWPre ConstraintsWPost)
-    (hdot : Spec (Labels.label NativeRustcVmX64.Vm.Dot.entryLabel) DotPre DotPost)
+    (hcw : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.ConstraintsW.entryLabel) ConstraintsWPre ConstraintsWPost)
+    (hdot : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Dot.entryLabel) DotPre DotPost)
     {i : Nat} (hi : i < 6) {acc : Acc} {si s' : TState} {xs : Array EW} {d : MachineData}
     (H : Rd a s heights forms m0 i acc si xs s' d)
     (cont : ∀ d', Cm a m0 i acc xs s' d' →
-      Eventually (step1 Host.exe) (Goal a s heights forms m0) ⟨d', Host.addrOf (k + b6Offset)⟩) :
-    Eventually (step1 Host.exe) (Goal a s heights forms m0) ⟨d, Host.addrOf (k + b4Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Goal a s heights forms m0) ⟨d', Host.addrOf (k + b6Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s heights forms m0) ⟨d, Host.addrOf (k + b4Offset)⟩ := by
   have hS := Pre.stack h
   have hcl := cursor_le hi
   have hwl := width_le hi

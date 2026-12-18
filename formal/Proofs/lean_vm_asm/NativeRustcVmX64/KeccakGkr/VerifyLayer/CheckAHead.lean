@@ -39,14 +39,14 @@ variable [Host] {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW} {m0 :
 /-- From successful product read through the first check, to direct cubic sampling on the
 same transcript state, or to the native rejection path. -/
 theorem checkAFromProduct (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (hek : Spec (Labels.label NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
-    (hsum : Spec (Labels.label NativeRustcVmX64.Vm.SumE.entryLabel) SumEPre SumEPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hek : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
+    (hsum : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SumE.entryLabel) SumEPre SumEPost)
     (hpre : VerifyLayerPre a s c m0) {p : Array EW} {s1 : TState} {d : MachineData}
     (hr : (readScalars productBits).run s = some (p, s1)) (hProduct : ProductRead m0 a p s1 d)
     (cont : ∀ d', AfterA m0 a c p s1 d' → runL s c m0 = rest2 c p s1 →
-      Eventually (step1 Host.exe) (Goal a s c m0) ⟨d', Host.addrOf (k + b35Offset)⟩) :
-    Eventually (step1 Host.exe) (Goal a s c m0) ⟨d, Host.addrOf (k + b3Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Goal a s c m0) ⟨d', Host.addrOf (k + b35Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s c m0) ⟨d, Host.addrOf (k + b3Offset)⟩ := by
   have hsize : p.size = productBits := by
     simpa using readFoldSize (List.range productBits) #[] s hr
   have hRun : runL s c m0 = rest1 (reg m0 .rsi).toNat (stepN m0) c p s1 := by

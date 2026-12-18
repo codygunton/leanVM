@@ -93,15 +93,15 @@ theorem pureBodyMatch {ret : BitVec 64} (hb : Body m W 8 d) :
   match_ofMachine ⟨rfl, trivial⟩ ⟨hb.rsp, trivial⟩ trivial trivial trivial
 
 theorem startAt {st : MachineState} {pc : Int64} {R : MachineState → Prop}
-    (e : st.pc = pc) (h : Eventually (step1 Host.exe) R ⟨st.data, pc⟩) :
-    Eventually (step1 Host.exe) R st := by
+    (e : st.pc = pc) (h : Eventually (step1 Host.exe Host.gotSlot?) R ⟨st.data, pc⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R st := by
   obtain ⟨d, p⟩ := st
   cases e
   exact h
 
 /-- The exact cubic-point conversion at `b37`, including the pinned `Y_INV` operand. -/
 theorem cubicPoint (hp : Placed code k) (h : VerifyLayerPre a s c m)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hW : ∀ q, W q → outs m q) (hb : Body m W 8 d) (x : EW) (t : TState)
     (ht : TStateAt d.dmem (tA m) a t)
     (hx : EWAt d.dmem (localAddr m 432) x) (hxx : EWAt d.dmem (localAddr m 576) x.square)
@@ -111,8 +111,8 @@ theorem cubicPoint (hp : Placed code k) (h : VerifyLayerPre a s c m)
       reg d' .rbx = localAddr m 1344 →
       (∀ r ∈ [.rbp, .r12, .r13, .r14, .r15], reg d' r = reg d r) →
       FrSame m d.dmem d'.dmem 8 568 → FrSame m d.dmem d'.dmem 1368 2552 →
-      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b38Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b37Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨d', Host.addrOf (k + b38Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨d, Host.addrOf (k + b37Offset)⟩ := by
   let E := envB m d [] (fun _ ↦ 0) (Host.addrOf (k + b37Offset + b37.length)).toBitVec
   have g := geo_of h
   have hwf : E.WF := wf0 h.1 hb
@@ -120,7 +120,7 @@ theorem cubicPoint (hp : Placed code k) (h : VerifyLayerPre a s c m)
     (pureBodyMatch hb) (by decide +kernel) (hex0 (by decide +kernel)) fun st hm hpc hf hw ↦ ?_
   have hd : reg st.data .rdi = localAddr m 1344 := (hm.regs .rdi _ rfl).trans (eval_ptr0 1344)
   have hs : reg st.data .rsi = localAddr m 576 := (hm.regs .rsi _ rfl).trans (eval_ptr0 576)
-  have hy : reg st.data .rdx = (Labels.label yInvL).toBitVec := hm.regs .rdx _ rfl
+  have hy : reg st.data .rdx = (Kraken.Labels.label! yInvL).toBitVec := hm.regs .rdx _ rfl
   have hcarry : ∀ r ∈ [Reg64.rbp, .r12, .r13, .r14, .r15], reg st.data r = reg d r := by
     intro r hr
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
@@ -308,10 +308,10 @@ theorem blockTape {ex : List (BitVec 64 × Nat)} {ret : BitVec 64} {S : SState}
 
 /-- Squeeze and convert the next challenge, starting immediately after the first check. -/
 theorem samplePoint (hp : Placed code k) (h : VerifyLayerPre a s c m)
-    (hsq : ∀ sp, Spec (Labels.label NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel)
+    (hsq : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel)
       (SqueezePre sp) (SqueezePost sp))
-    (hsquare : Spec (Labels.label NativeRustcVmX64.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hsquare : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hb : Body m (wFront m) 8 d) (t : TState) (ht : TStateAt d.dmem (tA m) a t)
     (hargs : BackArgs m d.dmem)
     {R : MachineState → Prop}
@@ -320,8 +320,8 @@ theorem samplePoint (hp : Placed code k) (h : VerifyLayerPre a s c m)
       reg d' .rbx = localAddr m 1344 → reg d' .rbp = tA m →
       reg d' .r12 = reg d .r12 → reg d' .r13 = reg d .r13 →
       FrSame m d.dmem d'.dmem 8 208 → FrSame m d.dmem d'.dmem 2744 1128 →
-      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b38Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b35Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨d', Host.addrOf (k + b38Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨d, Host.addrOf (k + b35Offset)⟩ := by
   have g := geo_of h
   have hW := wFront_outs g
   let E := envB m d [] (fun _ ↦ 0) (Host.addrOf (k + b35Offset + b35.length)).toBitVec
@@ -460,9 +460,9 @@ private theorem callInstPre (h : VerifyLayerPre a s c m) (hW : ∀ q, W q → ou
 
 /-- Generate all 16 instance weights from the converted point and sum them to `κ`. -/
 theorem instanceKappa (hp : Placed code k) (h : VerifyLayerPre a s c m)
-    (hiw : Spec (Labels.label NativeRustcVmX64.Vm.InstanceWeights.entryLabel)
+    (hiw : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.InstanceWeights.entryLabel)
       InstanceWeightsPre InstanceWeightsPost)
-    (hsum : Spec (Labels.label NativeRustcVmX64.Vm.SumE.entryLabel) SumEPre SumEPost)
+    (hsum : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SumE.entryLabel) SumEPre SumEPost)
     (hb : Body m (wFront m) 8 d) (t : TState) (ch : EW) (ht : TStateAt d.dmem (tA m) a t)
     (hx : EWAt d.dmem (localAddr m 1344) ch) (hrbx : reg d .rbx = localAddr m 1344)
     {R : MachineState → Prop}
@@ -472,8 +472,8 @@ theorem instanceKappa (hp : Placed code k) (h : VerifyLayerPre a s c m)
       EWAt d'.dmem (localAddr m 1344) ch →
       (∀ r, calleeSaved r = true → reg d' r = reg d r) →
       FrSame m d.dmem d'.dmem 8 208 → FrSame m d.dmem d'.dmem 2744 1128 →
-      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b40Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b38Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨d', Host.addrOf (k + b40Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨d, Host.addrOf (k + b38Offset)⟩ := by
   have g := geo_of h
   have hW := wFront_outs g
   let E := envB m d [] (fun _ ↦ 0) (Host.addrOf (k + b38Offset + b38.length)).toBitVec
@@ -558,8 +558,8 @@ theorem instanceKappa (hp : Placed code k) (h : VerifyLayerPre a s c m)
 
 /-- Clear the equality-mode sumcheck's output slots and evaluate the product at the cubic point. -/
 theorem evaluateProduct (hp : Placed code k) (h : VerifyLayerPre a s c m)
-    (hms : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (hpe : Spec (Labels.label NativeRustcVmX64.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
+    (hms : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hpe : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
     (hb : Body m (wFront m) 8 d) (t : TState) (p : Array EW) (ch : EW)
     (ht : TStateAt d.dmem (tA m) a t) (hargs : BackArgs m d.dmem)
     (hprod : NativeRustcVm.EWsAt d.dmem (localAddr m 2744) p.toList)
@@ -572,8 +572,8 @@ theorem evaluateProduct (hp : Placed code k) (h : VerifyLayerPre a s c m)
     (hcount : NativeRustcVm.WordAt d.dmem (localAddr m 120) (UInt64.ofBitVec (BitVec.ofNat 64 c.point.size)))
     {R : MachineState → Prop}
     (cont : ∀ d', BeforeLayer m a c p ch t d' →
-      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b42Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b40Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨d', Host.addrOf (k + b42Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨d, Host.addrOf (k + b40Offset)⟩ := by
   have g := geo_of h
   have hW := wFront_outs g
   let E := envB m d [(gotAddr "memset", 8)] (fun _ ↦ 0)

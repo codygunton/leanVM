@@ -18,7 +18,7 @@ variable [Host] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.B
 
 /-- The two multiplies use three pointers to cubic elements in the frame. -/
 theorem table_mul_call (h : Pre L rows bl Fm SL m0)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {env : Env} {st : MachineState} {next : Int64} (hpc : PcOk env (.call NativeRustcVmX64.Vm.EWMul.entryLabel) next st)
     {V D} (hs : St m0 (outs m0) V D 0 st.data) {o a b : Nat}
     (ho : o+8+24 ≤ 240) (ha : a+8+24 ≤ F) (hb : b+8+24 ≤ F)
@@ -31,8 +31,8 @@ theorem table_mul_call (h : Pre L rows bl Fm SL m0)
       NativeRustcVm.SameOutside st.data.dmem d.dmem (fun q ↦
         NativeRustcVm.InRange (stackBelow st.data ewMulStack) ewMulStack q ∨
         NativeRustcVm.InRange (localAt m0 o) 24 q ∨ False) →
-      Eventually (step1 Host.exe) R ⟨d,next⟩) :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨d,next⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R st := by
   have hpre : EWMulPre st.data := by
     refine ⟨hs.stackOk h le_mul, ?_, ?_, ?_⟩
     · rw [edi]; exact local_arg h hs le_mul (o := o) (by have hF : F = 288 := rfl; omega)
@@ -49,8 +49,8 @@ theorem table_mul_call (h : Pre L rows bl Fm SL m0)
 
 /-- **`b20` and `b21`**: compute `selector * paddingWeight` and the form's padding evaluation. -/
 theorem turnE (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (hev : ∀ f, Spec (Labels.label NativeRustcVmX64.Vm.Evaluate.entryLabel) (EvaluatePre f) (EvaluatePost f))
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hev : ∀ f, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Evaluate.entryLabel) (EvaluatePre f) (EvaluatePost f))
     {j : Nat} (hj : j < bl.length) {m : MachineData}
     (hs : St m0 (outs m0) (TV h j) DPadded 8 m)
     (hx : NativeRustcVm.EWAt m.dmem (localAt m0 208) (tsel SL (ptA m0) j))
@@ -61,8 +61,8 @@ theorem turnE (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       NativeRustcVm.EWAt m'.dmem (localAt m0 160) (tsel SL (ptA m0) j * pwA L rows bl m0 j) →
       NativeRustcVm.EWAt m'.dmem (localAt m0 24) (evA L rows bl m0 j) →
       FormsAt m'.dmem (reg m0 .rsi) (stA L rows bl Fm SL m0 (j+1)).1 →
-      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k+b22Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k+b20Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨m', Host.addrOf (k+b22Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨m, Host.addrOf (k+b20Offset)⟩ := by
   let ret := (Host.addrOf (k+b20Offset+b20.length)).toBitVec
   let e := envRo m0 m [] ret
   have hwf : e.WFRo := wfRo h hs.fr.kept (by simp)

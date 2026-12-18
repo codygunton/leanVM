@@ -146,7 +146,7 @@ private theorem blockLow {d d' : MachineData} {rest : List (BitVec 64 × Nat)} {
         (by omega)).own q (by simpa only [off_zero] using hq'))
 
 private theorem runMulCall (h : RingPsiPre m)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {env : Env} {st : MachineState} {next : Int64} {R : MachineState → Prop}
     (hp : PcOk env (.call NativeRustcVmX64.Vm.EWMul.entryLabel) next st) (hc : Ctx m 0 st.data)
     {j : Nat} (hj : j < 8) (hdi : reg st.data .rdi = tmp m) (hsi : reg st.data .rsi = gp m j)
@@ -156,8 +156,8 @@ private theorem runMulCall (h : RingPsiPre m)
       EWAt fin.data.dmem (x m) (partialPsi m j).2 →
       SameOutside st.data.dmem fin.data.dmem
         (fun q ↦ InRange (tmp m) 24 q ∨ StackWrites st.data ewMulStack q) →
-      Saved st.data fin.data → Eventually (step1 Host.exe) R fin) :
-    Eventually (step1 Host.exe) R st := by
+      Saved st.data fin.data → Eventually (step1 Host.exe Host.gotSlot?) R fin) :
+    Eventually (step1 Host.exe Host.gotSlot?) R st := by
   have sp := hc.frame.sp.trans (off_zero _)
   have hpre : EWMulPre st.data := by
     unfold EWMulPre
@@ -200,7 +200,7 @@ private theorem evalSum {E : Env} {r : Reg64} {o : Nat} {first : Bool} {a b : UI
     exact hb
 
 private theorem runSq (h : RingPsiPre m) (hp : Placed code k)
-    (hsq : Spec (Labels.label NativeRustcVmX64.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost)
+    (hsq : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost)
     (j : Fin 8) {st : MachineState} {R : MachineState → Prop}
     (hpc : st.pc = Host.addrOf (k + sqOff j)) (hc : Ctx m 8 st.data)
     (hl : Live m j (partialPsi m j).1 (j.val != 0) st.data)
@@ -208,7 +208,7 @@ private theorem runSq (h : RingPsiPre m) (hp : Placed code k)
     (cont : ∀ fin, fin.pc = Host.addrOf (k + afterSq j) → Ctx m 8 fin.data →
       Live m j (partialPsi m (j.val + 1)).1 true fin.data →
       EWAt fin.data.dmem (x m) (partialPsi m (j.val + 1)).2 →
-      Eventually (step1 Host.exe) R fin) : Eventually (step1 Host.exe) R st := by
+      Eventually (step1 Host.exe Host.gotSlot?) R fin) : Eventually (step1 Host.exe Host.gotSlot?) R st := by
   let c := squareBlocks j
   let ret := (Host.addrOf (k + sqOff j + (sqB j).length)).toBitVec
   have hwf : (frameEnv m st.data 96 [(x m, 24)] (fun _ ↦ 0) ret).WF :=
@@ -298,7 +298,7 @@ private theorem runSq (h : RingPsiPre m) (hp : Placed code k)
     · exact load_ofMachine (o := 32) rfl ht2
 
 private theorem runMul (h : RingPsiPre m) (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (j : Fin 7) {st : MachineState} {R : MachineState → Prop}
     (hpc : st.pc = Host.addrOf (k + mulOff j)) (hc : Ctx m 8 st.data)
     (hl : Live m j (partialPsi m (j.val + 1)).1 true st.data)
@@ -307,7 +307,7 @@ private theorem runMul (h : RingPsiPre m) (hp : Placed code k)
       Live m (j.val + 1) (partialPsi m (j.val + 1)).1 true fin.data →
       EWAt fin.data.dmem (x m) (partialPsi m (j.val + 1)).2 →
       EWAt fin.data.dmem (tmp m) (term m (j.val + 1)) →
-      Eventually (step1 Host.exe) R fin) : Eventually (step1 Host.exe) R st := by
+      Eventually (step1 Host.exe Host.gotSlot?) R fin) : Eventually (step1 Host.exe Host.gotSlot?) R st := by
   let c := multiplyBlocks j
   let ret := (Host.addrOf (k + mulOff j + (mulB j).length)).toBitVec
   have hwf := bareWF (ret := ret) h hc.frame.kept
@@ -355,7 +355,7 @@ private theorem runMul (h : RingPsiPre m) (hp : Placed code k)
 private theorem finish (h : RingPsiPre m) (hp : Placed code k) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b16Offset)) (hc : Ctx m 8 st.data)
     (hl : Live m 7 (partialPsi m 8).1 true st.data) (hx : EWAt st.data.dmem (x m) (partialPsi m 8).2) :
-    Eventually (step1 Host.exe) (fun fin ↦ fin.pc = retOf m ∧ rspOf fin.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun fin ↦ fin.pc = retOf m ∧ rspOf fin.data = rspOf m + 8#64 ∧
       RingPsiPost m fin.data) st := by
   have hwf : (frameEnv m st.data 96 [(out m, 24)] (fun _ ↦ 0) 0).WF :=
     wf h hc.frame.kept (fun p hp ↦ by rw [List.mem_singleton] at hp; subst p; exact h.2.2.2.1.1)
@@ -381,9 +381,9 @@ private theorem finish (h : RingPsiPre m) (hp : Placed code k) {st : MachineStat
     exact (hso p (fun h' ↦ hq (.inl h'))).trans (hc.same p (fun h' ↦ hq (.inr h')))
 
 public theorem ringPsi_spec (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (hsq : Spec (Labels.label NativeRustcVmX64.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost) :
-    Spec (Labels.label NativeRustcVmX64.Vm.RingPsi.entryLabel) RingPsiPre RingPsiPost := by
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hsq : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost) :
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.RingPsi.entryLabel) RingPsiPre RingPsiPost := by
   intro m h
   let ret := (Host.addrOf (k + b0Offset + b0.length)).toBitVec
   have hwf := bareWF (ret := ret) h (fun _ hp ↦ hp)

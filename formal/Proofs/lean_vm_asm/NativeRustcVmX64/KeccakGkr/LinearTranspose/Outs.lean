@@ -65,7 +65,7 @@ theorem cb_lt (l : Nat) : cb l < 5 := Nat.mod_lt _ (by decide)
 theorem ca_ne_cb (l : Nat) : ca l ≠ cb l := by unfold ca cb; omega
 
 /-- **A block without memory accesses** keeps the output phase's context. -/
-theorem OCtx.of_regs [Labels] {d d' : MachineData} (hc : OCtx m0 d) (h : PreOk m0 ws) {S : SState}
+theorem OCtx.of_regs [Kraken.Labels] {d d' : MachineData} (hc : OCtx m0 d) (h : PreOk m0 ws) {S : SState}
     (hm : Match (Env.ofMachine d [] (fun _ ↦ 0) 0) S d') (hS : regOk S = true)
     (h14 : reg d' .r14 = reg d .r14) : OCtx m0 d' := by
   have hd : d'.dmem = d.dmem := hm.dmem_eq (Env.wf_nil _) (regOk_mem hS)
@@ -84,7 +84,7 @@ variable [Host] {k : Nat}
 /-- `b15`: lane `0`'s output head. -/
 theorem out_start (hp : Placed code k) (h : PreOk m0 ws) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b15Offset)) (hI : CDone m0 ws st.data) :
-    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b16Offset) ∧ OutLane m0 ws 0 s'.data)
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s' ↦ s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b16Offset) ∧ OutLane m0 ws 0 s'.data)
       st := by
   refine exec_at (infix_of b15_in_code (by simp [b15]) hp) exit_b15 (Env.wf_nil _) nofun hpc
     (match_nil _) fun st' hm' hpc' ↦ ?_
@@ -118,7 +118,7 @@ theorem b16_exec {l : Nat} (hl : l < 25) : ∃ S, exec b16 (s16 l) = some (S, .f
 /-- **A lane's columns** (`b16`). -/
 theorem lane_cols (hp : Placed code k) (h : PreOk m0 ws) {l : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b16Offset)) (hI : OutLane m0 ws l st.data) :
-    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b17Offset) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s' ↦ s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b17Offset) ∧
       OutHead m0 ws l 0 s'.data) st := by
   have hl := hI.regs.l_lt
   obtain ⟨S, hS, hok⟩ := b16_exec hl

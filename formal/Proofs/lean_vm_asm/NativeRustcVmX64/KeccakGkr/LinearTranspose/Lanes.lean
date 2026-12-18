@@ -71,7 +71,7 @@ theorem frame_out {q : BitVec 64}
     (hq : NativeRustcVm.InRange (stackBelow m0 64) 64 q) : Out m0 q :=
   Or.inr (Or.inr (Or.inr (by rw [stack_eq]; exact hq)))
 
-theorem frame_nw [Labels] (h : PreOk m0 ws) : NativeRustcVm.NoWrap (stackBelow m0 64) (64 + 8) :=
+theorem frame_nw [Kraken.Labels] (h : PreOk m0 ws) : NativeRustcVm.NoWrap (stackBelow m0 64) (64 + 8) :=
   frame_noWrap h.st (by rw [stack_eq])
 
 /-- A range apart from the stack misses the frame and the return address. -/
@@ -92,7 +92,7 @@ variable [Host] {k : Nat}
 
 /-- **The prologue** (`b0`): lane `0`'s head. -/
 theorem entry (hp : Placed code k) (h : PreOk m0 ws) :
-    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b1Offset) ∧ Head m0 ws 0 s'.data)
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s' ↦ s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b1Offset) ∧ Head m0 ws 0 s'.data)
       ⟨m0, Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b0Offset)⟩ := by
   have hwf0 := frame_wf (m0 := m0) (d := m0) (F := 64) (rest := []) (vars := fun _ ↦ 0)
     (ret := 0) ⟨frame_mapped h.st (by rw [stack_eq]), frame_nw h⟩ (by simp)
@@ -114,9 +114,9 @@ theorem entry (hp : Placed code k) (h : PreOk m0 ws) :
 
 /-- **A lane's start**: `keccak_pi`, `ρ`, the copy loop's head. -/
 theorem lane_head (hp : Placed code k) (h : PreOk m0 ws)
-    (hpi : Spec (Labels.label NativeRustcVmX64.Vm.KeccakPi.entryLabel) KeccakPiPre KeccakPiPost) {l : Nat}
+    (hpi : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.KeccakPi.entryLabel) KeccakPiPre KeccakPiPost) {l : Nat}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b1Offset)) (hI : Head m0 ws l st.data) :
-    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b3Offset) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s' ↦ s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b3Offset) ∧
       CopyHead m0 ws l 0 s'.data) st := by
   have hl := hI.l_lt
   have hnw := frame_nw h

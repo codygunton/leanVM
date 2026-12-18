@@ -38,7 +38,7 @@ theorem fin9 (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0) {st : Machi
     (hpc : st.pc = Host.addrOf (k + b9Offset)) (hf : QF m0 8 st.data)
     (ho : OptRowsAt st.data.dmem (outQ m0) a (mwQ m0) ((run0 s Q m0).map (·.1)))
     (hn : NextAt st.data.dmem (tQ m0) a (run0 s Q m0)) :
-    Eventually (step1 Host.exe) (Goal a s Q m0) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s Q m0) st := by
   have hwf := wfR hpre hf 0
   refine exec_at (infix_of b9_in_code (by simp [b9]) hp) exit_b9 hwf nofun hpc (match_regS hf 0)
     fun st' hm' hpc' ↦ .done _ ?_
@@ -56,7 +56,7 @@ theorem fin9 (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0) {st : Machi
 theorem exit_b8' (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b8Offset)) (hf : QF m0 8 st.data)
     (hrdi : reg st.data .rdi = outQ m0) (hr : run0 s Q m0 = none) :
-    Eventually (step1 Host.exe) (Goal a s Q m0) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s Q m0) st := by
   have L := lay hpre
   have hwf := wf1 hpre hf (n := 48) (pre_out hpre).1 L.nwO L.sO 0
   have hm : Match (envQ m0 st.data [(outQ m0, 48)] 0) out8S st.data :=
@@ -75,7 +75,7 @@ theorem exit_b8' (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0) {st : M
 theorem exit_b25' (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b25Offset)) (hf : QF m0 8 st.data)
     (hrcx : reg st.data .rcx = outQ m0) (hr : run0 s Q m0 = none) :
-    Eventually (step1 Host.exe) (Goal a s Q m0) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s Q m0) st := by
   have L := lay hpre
   have hwf := wf1 hpre hf (n := 48) (pre_out hpre).1 L.nwO L.sO 0
   have hm : Match (envQ m0 st.data [(outQ m0, 48)] 0) outS st.data :=

@@ -196,7 +196,7 @@ theorem finish (hp : Placed code k) {f other : FormW} {m0 : MachineData} (hF : F
     (hres : if (f.addScaled other (ww m0)).size ≤ formCap then
         boolRet st.data = 1 ∧ FormBufAt st.data.dmem (bb m0) (f.addScaled other (ww m0))
       else boolRet st.data = 0) :
-    Eventually (step1 Host.exe) (Post f other m0) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Post f other m0) st := by
   have hS := hF.stack
   have h80 : 80 ≤ SS := by decide
   refine exec_at (infix_of b6_in_code (by simp [b6]) hp) run_b6
@@ -220,7 +220,7 @@ theorem step_tail (hp : Placed code k) {f other : FormW} {m0 : MachineData}
     (hres : if (acc f other (ww m0) (i + 1)).size ≤ formCap then
         boolRet st4.data = 1 ∧ FormBufAt st4.data.dmem (bb m0) (acc f other (ww m0) (i + 1))
       else boolRet st4.data = 0) :
-    Eventually (step1 Host.exe) (fun st' ↦ Post f other m0 st' ∨
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st' ↦ Post f other m0 st' ∨
       (st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.FormBufAddScaled.b2Offset) ∧ Inv f other m0 (i + 1) st'.data)) st4 := by
   have hlt := hI.lt
   -- `b4`: `add_term`'s AL
@@ -295,12 +295,12 @@ theorem step_tail (hp : Placed code k) {f other : FormW} {m0 : MachineData}
 
 /-- **A turn of the loop**: term `i` scaled and added; back at the head, or out with the
 result. -/
-theorem step (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (hadd : ∀ f t, Spec (Labels.label NativeRustcVmX64.Vm.FormBufAddTerm.entryLabel) (FormBufAddTermPre f t)
+theorem step (hp : Placed code k) (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hadd : ∀ f t, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.FormBufAddTerm.entryLabel) (FormBufAddTermPre f t)
       (FormBufAddTermPost f t))
     {f other : FormW} {m0 : MachineData} (hF : Facts f other m0) {i : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.FormBufAddScaled.b2Offset)) (hI : Inv f other m0 i st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ Post f other m0 st' ∨
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st' ↦ Post f other m0 st' ∨
       (st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.FormBufAddScaled.b2Offset) ∧ Inv f other m0 (i + 1) st'.data)) st := by
   have hS := hF.stack
   have h80 : 80 ≤ SS := by decide
@@ -500,10 +500,10 @@ theorem step (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmX64.Vm
 
 /-- **`FormBuf::add_scaled`'s contract.** -/
 theorem formBufAddScaled_spec (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (hadd : ∀ f t, Spec (Labels.label NativeRustcVmX64.Vm.FormBufAddTerm.entryLabel) (FormBufAddTermPre f t)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hadd : ∀ f t, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.FormBufAddTerm.entryLabel) (FormBufAddTermPre f t)
       (FormBufAddTermPost f t)) {f other : FormW} :
-    Spec (Labels.label NativeRustcVmX64.Vm.FormBufAddScaled.entryLabel) (FormBufAddScaledPre f other)
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.FormBufAddScaled.entryLabel) (FormBufAddScaledPre f other)
       (FormBufAddScaledPost f other) := by
   intro m0 hpre
   have hF := Facts.of_pre hpre
@@ -513,7 +513,7 @@ theorem formBufAddScaled_spec (hp : Placed code k)
   have hS80 := stackOk_mono hS h80
   have hwf := frame_wf (m0 := m0) (m := m0) (vars := fun _ ↦ 0) (ret := 0) hS80 fun _ h ↦ h
   have hm : Match (frameEnv m0 m0 80) entryS m0 := match_frame
-  rw [show Labels.label NativeRustcVmX64.Vm.FormBufAddScaled.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.FormBufAddScaled.b0Offset) from hp.label NativeRustcVmX64.Vm.FormBufAddScaled.entry_at]
+  rw [show Kraken.Labels.label! NativeRustcVmX64.Vm.FormBufAddScaled.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.FormBufAddScaled.b0Offset) from hp.label NativeRustcVmX64.Vm.FormBufAddScaled.entry_at]
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) run_b0 hwf nofun hm
     fun st0 hm0 hpc0 ↦ ?_
   simp only [PcOk, NativeRustcVmX64.Vm.FormBufAddScaled.b0_length] at hpc0

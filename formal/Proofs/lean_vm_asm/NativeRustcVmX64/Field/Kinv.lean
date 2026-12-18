@@ -93,7 +93,7 @@ theorem geo {m0 : MachineData} (hpre : KinvPre m0) : Geo m0 32 kinvStack :=
   ⟨hpre, by decide, by decide⟩
 
 /-- **A block calling `kmul`**: RAX times the register `r1` the block moves to RSI. -/
-theorem kmul_blk (hkmul : Spec (Labels.label NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost) {m0 m1 : MachineData}
+theorem kmul_blk (hkmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost) {m0 m1 : MachineData}
     (hpre : KinvPre m0) {ds : List Directive} {j : Nat} {S' : SState} {r1 : Reg64}
     (hk : ds.IsInfixAt Host.prog (k + j)) (hrun : exec ds (midS 32) = some (S', .call NativeRustcVmX64.Vm.Kmul.entryLabel))
     (hsp : S'.reg .rsp = some (.ptr 0 ((0 : Nat) : Int)))
@@ -104,7 +104,7 @@ theorem kmul_blk (hkmul : Spec (Labels.label NativeRustcVmX64.Vm.Kmul.entryLabel
     (hb : ∀ d : MachineData, reg d .rbx = abx.toBitVec → reg d .r14 = a14.toBitVec →
       reg d .r15 = a15.toBitVec → reg d r1 = b.toBitVec) {st : MachineState}
     (hA : At m0 m1 k j a0 abx a14 a15 st) :
-    Eventually (step1 Host.exe) (At m0 m1 k (j + ds.length) (kmul a0 b) abx a14 a15) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (At m0 m1 k (j + ds.length) (kmul a0 b) abx a14 a15) st := by
   have g := geo hpre
   obtain ⟨d, pc⟩ := st
   obtain ⟨hpc, hF, hx0, hxbx, hx14, hx15⟩ := hA
@@ -125,7 +125,7 @@ theorem kmul_blk (hkmul : Spec (Labels.label NativeRustcVmX64.Vm.Kmul.entryLabel
 
 /-- **A block calling `kinv::sq`** with the count `c` in ESI, after moving RAX or nothing to each
 of RBX, R14, R15. -/
-theorem sq_blk (hsq : Spec (Labels.label NativeRustcVmX64.Vm.KinvSq.entryLabel) KinvSqPre KinvSqPost) {m0 m1 : MachineData}
+theorem sq_blk (hsq : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.KinvSq.entryLabel) KinvSqPre KinvSqPost) {m0 m1 : MachineData}
     (hpre : KinvPre m0) {ds : List Directive} {j : Nat} {S' : SState} {c : Nat}
     {rbx' r14' r15' : Reg64} (hk : ds.IsInfixAt Host.prog (k + j))
     (hrun : exec ds (midS 32) = some (S', .call NativeRustcVmX64.Vm.KinvSq.entryLabel))
@@ -138,7 +138,7 @@ theorem sq_blk (hsq : Spec (Labels.label NativeRustcVmX64.Vm.KinvSq.entryLabel) 
       reg d .r14 = a14.toBitVec → reg d .r15 = a15.toBitVec →
       reg d rbx' = abx'.toBitVec ∧ reg d r14' = a14'.toBitVec ∧ reg d r15' = a15'.toBitVec)
     {st : MachineState} (hA : At m0 m1 k j a0 abx a14 a15 st) :
-    Eventually (step1 Host.exe) (At m0 m1 k (j + ds.length) (ksqIter c a0) abx' a14' a15') st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (At m0 m1 k (j + ds.length) (ksqIter c a0) abx' a14' a15') st := by
   have g := geo hpre
   obtain ⟨d, pc⟩ := st
   obtain ⟨hpc, hF, hx0, hxbx, hx14, hx15⟩ := hA
@@ -164,12 +164,12 @@ theorem sq_blk (hsq : Spec (Labels.label NativeRustcVmX64.Vm.KinvSq.entryLabel) 
   · exact (hq.2.2.1 .r15 rfl).trans e15
 
 /-- **`kinv` computes the inverse.** -/
-theorem kinv_spec (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
-    (hsq : Spec (Labels.label NativeRustcVmX64.Vm.KinvSq.entryLabel) KinvSqPre KinvSqPost) :
-    Spec (Labels.label NativeRustcVmX64.Vm.Kinv.entryLabel) KinvPre KinvPost := by
+theorem kinv_spec (hp : Placed code k) (hkmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hsq : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.KinvSq.entryLabel) KinvSqPre KinvSqPost) :
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Kinv.entryLabel) KinvPre KinvPost := by
   intro m0 hpre
   have g := geo hpre
-  rw [show Labels.label NativeRustcVmX64.Vm.Kinv.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.Kinv.b0Offset) from hp.label NativeRustcVmX64.Vm.Kinv.entry_at]
+  rw [show Kraken.Labels.label! NativeRustcVmX64.Vm.Kinv.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.Kinv.b0Offset) from hp.label NativeRustcVmX64.Vm.Kinv.entry_at]
   refine prologue (used := used) (slots := slots) (vars := fun _ ↦ 0) g
     (hb hp b0_in_code (List.cons_ne_nil _ _)) run_b0 (o := 0) rfl (by decide +kernel)
     (by decide +kernel) (by decide +kernel) fun st1 hm1 hpc1 hF1 hsl ↦ ?_

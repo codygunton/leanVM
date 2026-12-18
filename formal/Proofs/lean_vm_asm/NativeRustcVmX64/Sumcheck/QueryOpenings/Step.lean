@@ -22,7 +22,7 @@ public section
 theorem slots_hi : ∀ p ∈ slots, 160 ≤ p.1 ∧ p.1 + 8 ≤ 208 := by decide
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {Q : Array UInt64} {m0 d d' : MachineData}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {Q : Array UInt64} {m0 d d' : MachineData}
   {o : Nat}
 
 theorem fQ_nat (L : Lay m0 a) : (fQ m0).toNat = (rspOf m0).toNat - 208 :=
@@ -165,8 +165,8 @@ theorem stepR (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0) {b : List 
       (S'.mem = [] → st'.data.dmem = st.data.dmem) →
       Match (envQ m0 st.data [] ret) S' st'.data →
       PcOk (envQ m0 st.data [] ret) x (Host.addrOf (k + j + b.length)) st' →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (step1 Host.exe Host.gotSlot?) R st') :
+    Eventually (step1 Host.exe Host.gotSlot?) R st := by
   have hwf := wfR hpre hf ret
   refine exec_at (infix_of hb hne hp) hx hwf (fun l hl ↦ hret l hl)
     (by rw [hpc]) (match_regS hf ret) fun st' hm' hpc' ↦ ?_
@@ -212,8 +212,8 @@ theorem stepM (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0) {b : List 
         NativeRustcVm.SameOutside st.data.dmem st'.data.dmem (NativeRustcVm.InRange (fQ m0) 208)) →
       Match (envQ m0 st.data [(y, n)] ret) S' st'.data →
       PcOk (envQ m0 st.data [(y, n)] ret) x (Host.addrOf (k + j + b.length)) st' →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (step1 Host.exe Host.gotSlot?) R st') :
+    Eventually (step1 Host.exe Host.gotSlot?) R st := by
   have L := lay hpre
   refine exec_at (infix_of hb hne hp) hx hwf (fun l hl ↦ hret l hl)
     (by rw [hpc]) hm fun st' hm' hpc' ↦ ?_

@@ -25,11 +25,11 @@ variable [Host] {k : Nat}
 
 /-- **The tables**, from `b8`: the sumcheck's evaluations feed the table-column claims. -/
 theorem callTables (hp : Placed code k)
-    (htp : ∀ a s layout bus, Spec (Labels.label NativeRustcVmX64.Vm.TablePhase.entryLabel)
+    (htp : ∀ a s layout bus, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TablePhase.entryLabel)
       (TablePhasePre a s layout bus) (TablePhasePost a s layout bus))
-    (htc : ∀ evals cs, Spec (Labels.label NativeRustcVmX64.Vm.TableColumnClaims.entryLabel)
+    (htc : ∀ evals cs, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TableColumnClaims.entryLabel)
       (TableColumnClaimsPre evals cs) (TableColumnClaimsPost evals cs))
-    (hpi : ∀ a s layout pub cs, Spec (Labels.label NativeRustcVmX64.Vm.PublicInputPhase.entryLabel)
+    (hpi : ∀ a s layout pub cs, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.PublicInputPhase.entryLabel)
       (PublicInputPhasePre a s layout pub cs) (PublicInputPhasePost a s layout pub cs))
     {a : Region} {m0 : MachineData} (g : Geo a m0) {st : MachineState} (h : At m0 st.data)
     (hpc : st.pc = Host.addrOf (k + b8Offset)) {rate : Nat} (hrate : (reg st.data .r13).toNat = rate)
@@ -43,7 +43,7 @@ theorem callTables (hp : Placed code k)
     (hcl : ClaimsWAt st.data.dmem (off (reg m0 .r8) workClaimsOff) bus.claims) (hcs : bus.claims.size = 5)
     {ood : StackClaimW} (hood : OodAt st.data.dmem (off (reg m0 .r8) workOodOff) ood)
     (cont : KeccakCont k a m0 bus L rate ood) :
-    Eventually (step1 Host.exe)
+    Eventually (step1 Host.exe Host.gotSlot?)
       (Done a m0 ((walkTables (progOf m0 (reg m0 .rsi) (reg m0 .rdx)) P L rate ood bus).run s)) st := by
   have hN : tablePhaseStack ≤ 17568 := by decide
   refine callBlock hp g h b8_in_code (by simp [b8]) exit_b8 ok_b8.1 (by decide) (by decide) hpc

@@ -27,7 +27,7 @@ variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {heights : Arr
 /-- On success, the cubic challenges are at `32`, the claim at `760`, and the transcript
 contains the sumcheck's next state. -/
 theorem sum (hp : Placed code k)
-    (hsc : ∀ a s c, Spec (Labels.label NativeRustcVmArm.Vm.SumcheckOfSumcheckPlain.entryLabel)
+    (hsc : ∀ a s c, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SumcheckOfSumcheckPlain.entryLabel)
       (SumcheckPlainPre a s c) (SumcheckPlainPost a s c))
     (hpre : TableSumcheckPre a s heights bus m0) {n : Nat} (hn : heights.foldl max 0 = n)
     (hn30 : n ≤ 30) {m : MachineData}
@@ -86,7 +86,7 @@ theorem sum (hp : Placed code k)
       omega
     · exact (cx.apart_of_stack (by decide : 752 + 32 ≤ 1024) hc.2.2.2.2.1).symm
     · exact (cx.apart_of_stack (show 32 + 24 * n ≤ 1024 by omega) hc.2.2.2.2.1).symm
-  have hpc1' : st.pc = Labels.label NativeRustcVmArm.Vm.SumcheckOfSumcheckPlain.entryLabel ∧
+  have hpc1' : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.SumcheckOfSumcheckPlain.entryLabel ∧
       retOf st.data = Host.addrOf (k + NativeRustcVmArm.Vm.TableSumcheck.b3Offset) := hpc1
   refine Bus.Gkr.Fr.callLocal (o := 32) (n := 752)
     (X := fun q ↦ InRange (fb m0 + BitVec.ofNat 64 752) 32 q ∨

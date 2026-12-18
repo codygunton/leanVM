@@ -21,14 +21,14 @@ variable [Host] {a : Region} {q : BitVec 64} {rows : RowsW} {mu k j : Nat} {m0 m
 set_option maxHeartbeats 600000 in
 /-- On success, the live leaf has the exact length and word contents returned by `Rows::leaf`. -/
 theorem authenticate (h : EachRowFinalPre a q rows mu m0) (hp : Placed code k)
-    (hleaf : Spec (label NativeRustcVmX64.Vm.RowsLeaf.entryLabel) (RowsLeafPre a q rows) (RowsLeafPost rows))
+    (hleaf : Spec (Kraken.label! NativeRustcVmX64.Vm.RowsLeaf.entryLabel) (RowsLeafPre a q rows) (RowsLeafPost rows))
     (hf : FR m0 8 m) (low : Low m0 m.dmem) (h14 : reg m .r14 = qBytes j) (h15 : reg m .r15 = loc m0 1936)
     (hj : j < (qsOf m0).size)
     (cont : ∀ m' ws, FR m0 8 m' → Low m0 m'.dmem → rows.leaf (qsOf m0)[j] = some ws →
       WordsAt m'.dmem (loc m0 1936) ws.toList → reg m' .rdx = BitVec.ofNat 64 ws.size →
       reg m' .r15 = loc m0 1936 → reg m' .rbx = ((qsOf m0)[j]).toBitVec → reg m' .r14 = qBytes j →
-      Eventually (step1 Host.exe) (Done rows mu m0) ⟨m', Host.addrOf (k + b5Offset)⟩) :
-    Eventually (step1 Host.exe) (Done rows mu m0) ⟨m, Host.addrOf (k + b3Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Done rows mu m0) ⟨m', Host.addrOf (k + b5Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) (Done rows mu m0) ⟨m, Host.addrOf (k + b3Offset)⟩ := by
   have hl := lay h
   obtain ⟨hwf, hm, hquery⟩ := query_env (ret := (Host.addrOf (k + b3Offset + b3.length)).toBitVec) h hf low h14 hj
   let env := EnvF m0 m [(off (reg m0 .rsi) (8 * j), 8)] (Host.addrOf (k + b3Offset + b3.length)).toBitVec

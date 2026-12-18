@@ -35,7 +35,7 @@ private theorem enter (hp : Placed code p) {m : MachineData} {i : Nat} {s : Mach
     (hS : StackOk m mleStack) (ho : EWResultOk m mleStack)
     (hpc : s.pc = Host.addrOf (p + b7Offset)) (h : Entered m i s.data)
     (hlen : i < (ents m).length) (hv : EWAt s.data.dmem (out m) (ents m)[i]) :
-    Eventually (step1 Host.exe) (fun t ↦ t.pc = Host.addrOf (p + b8Offset) ∧ Inner m i 0 t.data) s := by
+    Eventually (step1 Host.exe Host.gotSlot?) (fun t ↦ t.pc = Host.addrOf (p + b8Offset) ∧ Inner m i 0 t.data) s := by
   let env := frameEnv m s.data 1760
   have hwf : env.WF := h.fr.body.wf hS frame_le
   have hm : Match env mid s.data := h.fr.body.mid_match
@@ -95,7 +95,7 @@ private theorem outer (hp : Placed code p) {m : MachineData} {i : Nat} {s : Mach
     (hS : StackOk m mleStack) (ho : EWResultOk m mleStack) (he : reg m .rsi = reg m .rcx)
     (hM : SliceOk m (reg m .rdx) (reg m .rcx) mleStack) (hA : EWResultApart m (reg m .rdx) (reg m .rcx))
     (hpc : s.pc = Host.addrOf (p + b3Offset)) (hO : Outer m i s.data) :
-    Eventually (step1 Host.exe) (fun t ↦ t.pc = Host.addrOf (p + b8Offset) ∧ Inner m i 0 t.data) s := by
+    Eventually (step1 Host.exe Host.gotSlot?) (fun t ↦ t.pc = Host.addrOf (p + b8Offset) ∧ Inner m i 0 t.data) s := by
   have hi : i < (reg m .rcx).toNat := by rw [← he]; exact hO.hi
   have hin : i < 2 ^ 64 := Nat.lt_trans hi (reg m .rcx).isLt
   have hl : i < (ents m).length := by simpa only [NativeRustcVm.length_ewsOf] using hi
@@ -156,7 +156,7 @@ private theorem outer (hp : Placed code p) {m : MachineData} {i : Nat} {s : Mach
 /-- The nested loops terminate by the remaining entries and, within each entry, remaining levels. -/
 theorem loops (hp : Placed code p) (hmul : MulSpec) {m : MachineData} {s : MachineState}
     (hpre : MleOfMultilinearEvalPre m) (hpc : s.pc = Host.addrOf (p + b3Offset)) (hO : Outer m 0 s.data) :
-    Eventually (step1 Host.exe) (fun t ↦ t.pc = Host.addrOf (p + b19Offset) ∧ AtEnd m t.data) s := by
+    Eventually (step1 Host.exe Host.gotSlot?) (fun t ↦ t.pc = Host.addrOf (p + b19Offset) ∧ AtEnd m t.data) s := by
   obtain ⟨hS, he, _, hM, hP, ho, hA, hAP⟩ := hpre
   have hn : (ents m).length = nn m := by rw [NativeRustcVm.length_ewsOf, ← he]
   refine Sym.loop (fun n t ↦ t.pc = Host.addrOf (p + b3Offset) ∧ ∃ i, nn m - i = n ∧ Outer m i t.data)

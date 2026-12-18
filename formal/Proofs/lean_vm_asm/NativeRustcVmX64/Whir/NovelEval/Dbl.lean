@@ -87,12 +87,12 @@ theorem wordLinks {j : Nat} {env : Env} {T U : SState} {call : Bool}
 
 /-- The compiler unrolled each doubling into scalar calls. This checker links each spill and
 saved register to the next template, and checks both scalar operands. -/
-theorem oneCall (hp : Placed code k) (hkmul : Spec (Labels.label scalarLabel) KmulPre KmulPost)
+theorem oneCall (hp : Placed code k) (hkmul : Spec (Kraken.Labels.label! scalarLabel) KmulPre KmulPost)
     (hpre : NovelEvalPre m0) {j i o : Nat} (hj : j < wn m0)
     (hs : (basisOf m0 j).size = 2 ^ j) (hlt : 2 ^ j < cnt m0) (hi : i < 2 ^ j)
     (hb : 2 ^ j + i < 32) {T : SState} {s : Site} (hc : callOk j i o T s = true)
     {st : MachineState} (h : AtN m0 k o (whatWin m0 j) T st) :
-    Eventually (step1 Host.exe) (AtN m0 k (o + s.block.length) (whatWin m0 j) (afterCall j i T s)) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (AtN m0 k (o + s.block.length) (whatWin m0 j) (afterCall j i T s)) st := by
   simp only [callOk, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hc
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨hc, _⟩, hne⟩, hok⟩, hlinks⟩, hdi⟩, hsi⟩, hax⟩, hdx⟩ := hc
   have hin : s.block.IsInfixAt code o := by
@@ -124,12 +124,12 @@ theorem oneCall (hp : Placed code k) (hkmul : Spec (Labels.label scalarLabel) Km
     cases hv
 
 /-- Execute all consecutive scalar calls of one doubling at their checked code locations. -/
-theorem chain (hp : Placed code k) (hkmul : Spec (Labels.label scalarLabel) KmulPre KmulPost)
+theorem chain (hp : Placed code k) (hkmul : Spec (Kraken.Labels.label! scalarLabel) KmulPre KmulPost)
     (hpre : NovelEvalPre m0) {j : Nat} (hj : j < wn m0)
     (hs : (basisOf m0 j).size = 2 ^ j) (hlt : 2 ^ j < cnt m0) (hb : 2 ^ j ≤ 16) :
     ∀ (ss : List Site) {i o : Nat} {T : SState} {st : MachineState}, i + ss.length ≤ 2 ^ j →
       chainOk j i o T ss = true → AtN m0 k o (whatWin m0 j) T st →
-      Eventually (step1 Host.exe) (AtN m0 k (o + stepsLen ss) (whatWin m0 j) (chainTpl j i T ss)) st
+      Eventually (step1 Host.exe Host.gotSlot?) (AtN m0 k (o + stepsLen ss) (whatWin m0 j) (chainTpl j i T ss)) st
   | [], i, o, T, st, _, _, h => .done _ (by simpa [stepsLen, chainTpl] using h)
   | s :: ss, i, o, T, st, hlen, hok, h => by
     simp only [chainOk, Bool.and_eq_true] at hok

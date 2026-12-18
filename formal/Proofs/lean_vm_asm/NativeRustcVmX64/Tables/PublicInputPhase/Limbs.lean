@@ -19,9 +19,9 @@ abbrev PhaseReturn [Host] (a : NativeRustcVm.Region) (s : TState) (L : LayoutW) 
     (cs : Array ColumnClaimW) (m0 : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ PublicInputPhasePost a s L pub cs m0 st.data
 
-abbrev MleSpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.MultilinearEvalByOfMultilinearEval.entryLabel)
+abbrev MleSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.MultilinearEvalByOfMultilinearEval.entryLabel)
   MleOfMultilinearEvalPre MleOfMultilinearEvalPost
-abbrev PushSpec [Host] := ∀ cs, Spec (Labels.label NativeRustcVmX64.Vm.PushClaim.entryLabel)
+abbrev PushSpec [Host] := ∀ cs, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.PushClaim.entryLabel)
   (PushClaimPre cs) (PushClaimPost cs)
 
 abbrev claim0 (s : TState) (L : LayoutW) (pub : Vector UInt64 4) : ColumnClaimW :=
@@ -51,7 +51,7 @@ private theorem failed (hp : Placed code k) (h : PublicInputPhasePre a s L pub c
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b13Offset)) (fr : St m0 8 st.data)
     (hzero : reg st.data .r12 = 0#64) (hn : ¬cs.size + 3 ≤ claimCap)
     (hts : TStateAt st.data.dmem (reg m0 .rdi) a { s with sponge := s.sponge.squeeze.2 }) :
-    Eventually (step1 Host.exe) (PhaseReturn a s L pub cs m0) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (PhaseReturn a s L pub cs m0) st := by
   refine exitPhase hp h hpc fr ?_ (fun _ _ _ hf ↦ absurd hf hn) hts
   rw [hzero, decide_eq_false hn]
   rfl
@@ -67,7 +67,7 @@ private theorem third (hp : Placed code k) (h : PublicInputPhasePre a s L pub cs
     (hpt : PtW m0 st.data.dmem (chOf s) 0)
     (hcl : ClaimsWAt st.data.dmem (reg m0 .rcx) ((cs.push (claim0 s L pub)).push (claim1 s L pub)))
     (hts : TStateAt st.data.dmem (reg m0 .rdi) a { s with sponge := s.sponge.squeeze.2 }) :
-    Eventually (step1 Host.exe) (PhaseReturn a s L pub cs m0) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (PhaseReturn a s L pub cs m0) st := by
   obtain ⟨hm, _, hr⟩ := after_eq run_b10 ▸ ok_b10
   have hw := after_eq run_b10 ▸ retSlotCalls.2.2.2.2
   refine pushStep h fr hcl hpt (zero_claimArg h fr) hbx h14 (col := 2) (by decide)
@@ -100,7 +100,7 @@ private theorem third (hp : Placed code k) (h : PublicInputPhasePre a s L pub cs
 private theorem second (hp : Placed code k) (h : PublicInputPhasePre a s L pub cs m0)
     (hmle : MleSpec) (hpush : PushSpec) {st : MachineState} (hpc : st.pc = Host.addrOf (k + b7Offset))
     (hi : LimbAt a s L (cs.push (claim0 s L pub)) 0 m0 st.data) :
-    Eventually (step1 Host.exe) (PhaseReturn a s L pub cs m0) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (PhaseReturn a s L pub cs m0) st := by
   obtain ⟨hm, h0, hr, hw, hsmall⟩ := after_eq run_b7 ▸ ok_b7
   refine mleStep h hi.fr hi.r15 hi.ch (i := 1) (by decide) (b7_in_code.trans hp.1 (by simp [b7]))
     run_b7 hm h0 hr hw (fun w hp ↦ .inl (hsmall w hp)) hmle hpc
@@ -148,7 +148,7 @@ private theorem second (hp : Placed code k) (h : PublicInputPhasePre a s L pub c
 /-- The first evaluation copies the squeezed challenge into the point before appending claims. -/
 theorem first (hp : Placed code k) (h : PublicInputPhasePre a s L pub cs m0) (hmle : MleSpec) (hpush : PushSpec)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b4Offset))
-    (hi : LimbAt a s L cs 3 m0 st.data) : Eventually (step1 Host.exe) (PhaseReturn a s L pub cs m0) st := by
+    (hi : LimbAt a s L cs 3 m0 st.data) : Eventually (step1 Host.exe Host.gotSlot?) (PhaseReturn a s L pub cs m0) st := by
   obtain ⟨hm, h0, hr, hw, hsizes⟩ := after_eq run_b4 ▸ ok_b4
   have hw' : WrW _ (mleWords 0) := fun p hp ↦ hw p (List.mem_append_left _ hp)
   refine mleStep h hi.fr hi.r15 hi.ch (i := 0) (by decide) (b4_in_code.trans hp.1 (by simp [b4]))

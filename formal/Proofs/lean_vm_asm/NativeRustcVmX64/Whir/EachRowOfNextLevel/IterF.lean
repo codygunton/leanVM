@@ -29,16 +29,16 @@ private theorem ew_arg {d : MachineData} {p : BitVec 64} {s : Nat}
 
 /-- Both multiplies use the same local destination and preserve the fixed locals and accumulators. -/
 private theorem mul_local (c : Ctx a q rows m0)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    {st : MachineState} {ret : Int64} (hpc : st.pc = Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    {st : MachineState} {ret : Int64} (hpc : st.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel)
     (hr : retOf st.data = ret) (fr : FR m0 0 st.data) (fx : Fixed m0 st.data)
     {acc : EW × EW} (vals : Acc m0 st.data acc)
     (hd : reg st.data .rdi = loc m0 16) (hx : reg st.data .rsi = pow m0)
     {p : BitVec 64} {x : EW} (hy : reg st.data .rdx = p) (hyIn : WhirIn st.data p 24 ewMulStack)
     (hyAt : EWAt st.data.dmem p x) {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = ret → FR m0 8 st'.data → Fixed m0 st'.data → Acc m0 st'.data acc →
-      EWAt st'.data.dmem (loc m0 16) (acc.2 * x) → Saved st.data st'.data → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      EWAt st'.data.dmem (loc m0 16) (acc.2 * x) → Saved st.data st'.data → Eventually (step1 Host.exe Host.gotSlot?) R st') :
+    Eventually (step1 Host.exe Host.gotSlot?) R st := by
   have hf : F + ewMulStack ≤ N := by decide
   have pre : EWMulPre st.data := by
     refine ⟨fr.stackOk c.geo hf, ?_, ?_, ?_⟩
@@ -146,8 +146,8 @@ private theorem b9_latch (hp : Placed code k) (c : Ctx a q rows m0) {j : Nat} {d
     (hw : EWAt d.dmem (loc m0 16) acc.2) (pos : j < (qsOf m0).size)
     (run : remaining rows m0 0 (0, 1) = remaining rows m0 (j + 1) acc)
     (cont : ∀ d', Inv rows m0 (j + 1) d' acc →
-      Eventually (step1 Host.exe) (Done rows m0) ⟨d', Host.addrOf (k + b3Offset)⟩) :
-    Eventually (step1 Host.exe) (Done rows m0) ⟨d, Host.addrOf (k + b9Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Done rows m0) ⟨d', Host.addrOf (k + b3Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) (Done rows m0) ⟨d, Host.addrOf (k + b9Offset)⟩ := by
   have wf := outputWF c fr 0 (pow m0) (.inr rfl)
   have hm : Match (envAt m0 d [(pow m0, 24)]) powerS d :=
     match_ofMachine ⟨rfl, rfl, trivial⟩
@@ -179,7 +179,7 @@ private theorem b9_latch (hp : Placed code k) (c : Ctx a q rows m0) {j : Nat} {d
     simp only [CmpOp.apply, low_W64]
     rw [NativeRustcX64.Sym.ofNat_beq hbound (by omega)]
     simp only [show (8 * count m0 = 8 * (j + 1)) ↔ count m0 = j + 1 by omega]
-  change st.pc = (if againC.eval (envAt m0 d [(pow m0, 24)]) then Labels.label label_2 else
+  change st.pc = (if againC.eval (envAt m0 d [(pow m0, 24)]) then Kraken.Labels.label! label_2 else
     Host.addrOf (k + b9Offset + b9.length)) at pc
   rw [hcond] at pc
   by_cases he : count m0 = j + 1
@@ -200,15 +200,15 @@ private theorem b9_latch (hp : Placed code k) (c : Ctx a q rows m0) {j : Nat} {d
     exact at_pc pc' (cont _ ⟨fr', fx', hl, vals, by omega, run⟩)
 
 private theorem b8_power (hp : Placed code k) (c : Ctx a q rows m0)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {j : Nat} {d : MachineData} {acc : EW × EW} {ws : Array UInt64}
     (fr : FR m0 8 d) (fx : Fixed m0 d) (regs : Stable m0 j d) (vals : Acc m0 d acc)
     (r0 : reg d .rbx = acc.1.c0.toBitVec) (r1 : reg d .r15 = acc.1.c1.toBitVec)
     (r2 : reg d .r12 = acc.1.c2.toBitVec) (hterm : EWAt d.dmem (loc m0 16) (acc.2 * folded m0 ws))
     (pos : j < (qsOf m0).size) (run : remaining rows m0 0 (0, 1) = remaining rows m0 (j + 1) (rowStep m0 acc ws))
     (cont : ∀ d', Inv rows m0 (j + 1) d' (rowStep m0 acc ws) →
-      Eventually (step1 Host.exe) (Done rows m0) ⟨d', Host.addrOf (k + b3Offset)⟩) :
-    Eventually (step1 Host.exe) (Done rows m0) ⟨d, Host.addrOf (k + b8Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Done rows m0) ⟨d', Host.addrOf (k + b3Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) (Done rows m0) ⟨d, Host.addrOf (k + b8Offset)⟩ := by
   let ret := Host.addrOf (k + b8Offset + b8.length)
   have wf := outputWF c fr ret.toBitVec (bat m0) (.inl rfl)
   have hm : Match (envAt m0 d [(bat m0, 24)] ret.toBitVec) batchS d :=
@@ -252,12 +252,12 @@ private theorem b8_power (hp : Placed code k) (c : Ctx a q rows m0)
 /-- Execute the two pinned cubic multiplies and the batch/power stores for one row, then either
 restart at the next query or take the successful exit. -/
 theorem accumulate (hp : Placed code k) (c : Ctx a q rows m0)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {j : Nat} {d : MachineData} {acc : EW × EW} {ws : Array UInt64}
     (h : AtFold rows m0 j d acc ws)
     (cont : ∀ d', Inv rows m0 (j + 1) d' (rowStep m0 acc ws) →
-      Eventually (step1 Host.exe) (Done rows m0) ⟨d', Host.addrOf (k + b3Offset)⟩) :
-    Eventually (step1 Host.exe) (Done rows m0) ⟨d, Host.addrOf (k + b7Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Done rows m0) ⟨d', Host.addrOf (k + b3Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) (Done rows m0) ⟨d, Host.addrOf (k + b7Offset)⟩ := by
   let ret := Host.addrOf (k + b7Offset + b7.length)
   have wf := outputWF c h.fr ret.toBitVec (bat m0) (.inl rfl)
   have hm : Match (envAt m0 d [(bat m0, 24)] ret.toBitVec) batchS d :=

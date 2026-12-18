@@ -27,7 +27,7 @@ theorem stackArg_fb {m0 d : MachineData} (hsp : rspOf d = off (fb m0) 0) (i : Na
   unfold stackArg
   rw [hsp, off_add, Nat.zero_add, NativeRustcVm.wordOf_of_wordAt hw]
 
-variable [Labels] {a : NativeRustcVm.Region} {s s1 : TState} {heights : Array Nat} {bus : BusResultW}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s s1 : TState} {heights : Array Nat} {bus : BusResultW}
   {m0 : MachineData}
 
 /-- **The read-only data** for a callee at offset `o`. -/
@@ -52,7 +52,7 @@ theorem tablesAt_bd (h : TableSumcheckPre a s heights bus m0) {d : MachineData} 
 abbrev wsT (m0 d : MachineData) : List NativeRustcVm.Region :=
   [⟨off (fb m0) 64, 32⟩, ⟨tA m0, tstateBytes⟩, ⟨ev m0, tableEvalsBytes⟩, ⟨rspOf d + 8#64, 32⟩]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem rsp8 {d : MachineData} (hsp : rspOf d = off (fb m0) 0) :
     rspOf d + 8#64 = off (fb m0) 8 := by
   rw [hsp, show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, off_add]
@@ -129,14 +129,14 @@ private theorem comparison (old : BitVec 64) (c f : EW) :
 
 /-- Call the table terms and compare its final scalar with the plain sumcheck claim. -/
 theorem terms (hp : Placed code k) (h : TableSumcheckPre a s heights bus m0)
-    (htt : ∀ a s heights forms, Spec (Labels.label NativeRustcVmX64.Vm.TableTerms.entryLabel)
+    (htt : ∀ a s heights forms, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TableTerms.entryLabel)
       (TableTermsPre a s heights forms) (TableTermsPost a s heights forms))
     (hsz : xs.size = nR heights)
     (hres : res s heights bus m0 = ((tableTerms (arrE m0 (cpA m0) 2) (arrE m0 (fpA m0) 3)
         xs.reverse (tableRows heights bus.forms (tableWeights heights bus.point xs.reverse))).run
           s1).bind fun q ↦ if q.1.1 == c then some (q.1.2, q.2) else none)
     {d : MachineData} (W : Wt a s1 heights bus m0 xs c d) :
-    Eventually (step1 Host.exe) (Goal a s heights bus m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.TableSumcheck.b8Offset)⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s heights bus m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.TableSumcheck.b8Offset)⟩ := by
   have hS := Pre.stack h
   have hH := Pre.hts h
   have hn30 : nR heights ≤ 30 := foldl_max_le heights (hH.1.trans NativeVm.Math.Tables.tablesW_size) hH.2.1

@@ -40,7 +40,7 @@ variable (r : Run) [Host]
 turn on to `b2`. -/
 theorem copy_turn (hp : Placed code r.k) (hpre : r.Pre) {j : Nat} (hj : j < 20)
     {m : MachineData} (h : LS r j m) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = r.pc b2Offset ∧ LS2 r st.data) ∨
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ (st.pc = r.pc b2Offset ∧ LS2 r st.data) ∨
       (j + 1 < 20 ∧ st.pc = r.pc b1Offset ∧ LS r (j + 1) st.data)) ⟨m, r.pc b1Offset⟩ := by
   obtain ⟨hF, ⟨h160, h12e, h16⟩, hdst, hcx, hdx, h13, h12, hbx, h15⟩ := h
   have hk : b1.IsInfixAt Host.prog (r.k + b1Offset) := b1_in_code.trans hp.1 (List.cons_ne_nil _ _)
@@ -101,7 +101,7 @@ theorem copy_turn (hp : Placed code r.k) (hpre : r.Pre) {j : Nat} (hj : j < 20)
 
 /-- **The copy loop** (`b1`): from `LS r 0`, the 20 turns, `LS2` at `b2`. -/
 theorem copy_loop (hp : Placed code r.k) (hpre : r.Pre) {m : MachineData} (h : LS r 0 m) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b2Offset ∧ LS2 r st.data)
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ st.pc = r.pc b2Offset ∧ LS2 r st.data)
       ⟨m, r.pc b1Offset⟩ :=
   count_loop (σ := MachineState) (P := fun j st ↦ st.pc = r.pc b1Offset ∧ LS r j st.data) 20
     (fun j st hj ⟨hpc, h⟩ ↦ by

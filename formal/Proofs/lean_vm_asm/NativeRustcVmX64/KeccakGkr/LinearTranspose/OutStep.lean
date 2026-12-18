@@ -24,7 +24,7 @@ variable {ws : Array EW} {m0 : MachineData} [Host] {k : Nat}
 /-- **A turn of the output loop**. -/
 theorem out_step (hp : Placed code k) (h : PreOk m0 ws) {l z : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b17Offset)) (hI : OutHead m0 ws l z st.data) :
-    Eventually (step1 Host.exe) (fun s' ↦ (z + 1 < 64 ∧ s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b17Offset) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s' ↦ (z + 1 < 64 ∧ s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b17Offset) ∧
       OutHead m0 ws l (z + 1) s'.data) ∨ (z + 1 = 64 ∧ s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b18Offset) ∧
       OutLane m0 ws l s'.data ∧ ElemsAt s'.data.dmem (oA m0) (oF ws) (64 * l + 64))) st := by
   have hl := hI.lane.regs.l_lt

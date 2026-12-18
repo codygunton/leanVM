@@ -54,7 +54,7 @@ sym_block run_rows10 := exec b10 (argsS [] [])
 sym_block run_rows11 := exec b11 midS
 
 section
-variable [Labels] {a : Region} {s : TState} {inst iw : Array EW} {first claim : KeccakClaimW}
+variable [Kraken.Labels] {a : Region} {s : TState} {inst iw : Array EW} {first claim : KeccakClaimW}
   {m0 d d' : MachineData}
 
 private theorem claim_wf (h : PreOk a s inst first claim iw m0) (hb : Body m0 d)
@@ -87,14 +87,14 @@ private theorem claim_length (h : PreOk a s inst first claim iw m0) (hb : Body m
   exact NativeRustcVmX64.Arrays.load_word
     (NativeRustcVm.Layout.WordAt.of_same hw (same.sub (o := 416) (k := 8) (by decide)) (by decide))
 
-omit [Labels] in
+omit [Kraken.Labels] in
 private theorem pack_eq {n : Nat} (h : 4 ≤ n) :
     BitVec.ofNat 64 n + 18446744073709551612#64 = BitVec.ofNat 64 (n - 4) := by
   rw [show n = n - 4 + 4 by omega, BitVec.ofNat_add, BitVec.add_assoc,
     show (4#64 : BitVec 64) + 18446744073709551612#64 = 0 by decide, Nat.add_sub_cancel]
   exact BitVec.add_zero _
 
-omit [Labels] in
+omit [Kraken.Labels] in
 private theorem seg_eq (n : Nat) :
     BitVec.ofNat 64 (n - 4 + 1) - BitVec.ofNat 64 (n - 4) = 1#64 := by
   rw [BitVec.ofNat_add, BitVec.add_comm, BitVec.add_sub_cancel]
@@ -133,7 +133,7 @@ private theorem block_same (h : PreOk a s inst first claim iw m0) {w : Region}
       (Areas.ok h.areas (List.mem_append.mpr hw)).2 (frame_noWrap h.stack (by decide))
       hq (inRange_mono (written_frame wf hf hW) (by decide))
 
-omit [Labels] in
+omit [Kraken.Labels] in
 private theorem keptTs {x : OpenData} (ht : TStateAt d.dmem (tA m0) a x.state)
     (hk : Keeps d.dmem d'.dmem)
     (hs : NativeRustcVm.Layout.Same d.dmem d'.dmem (tA m0) tstateBytes)
@@ -177,7 +177,7 @@ private theorem get64_reg {d : MachineData} {r : Reg64} : d.regs.get64 r = reg d
 private theorem rows_return (hp : Placed code k) (hs : StackOk m0 N)
     {x : OpenData} {v : MachineState} (pv : v.pc = Host.addrOf (k + b11Offset))
     (hvax : reg v.data .rax = 1#64) (hv : SlotsInput a inst x m0 v.data) :
-    Eventually (step1 Host.exe) (fun u ↦ u.pc = Host.addrOf (k + b12Offset) ∧ SlotsInput a inst x m0 u.data) v := by
+    Eventually (step1 Host.exe Host.gotSlot?) (fun u ↦ u.pc = Host.addrOf (k + b12Offset) ∧ SlotsInput a inst x m0 u.data) v := by
   have wf := frame_only_wf hs hv.body.fr.kept (vs := fun _ ↦ 0) (ret := 0)
   refine exec_at (infix_of b11_in_code (by simp [b11]) hp) run_rows11 wf nofun pv
     (mid_match hv.body) fun z mz pz ↦ ?_
@@ -223,12 +223,12 @@ private structure KernelInput (a : Region) (inst : Array EW) (x : OpenData) (m0 
 
 set_option maxRecDepth 8192 in
 private theorem call_kernel (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
-    (heq : Spec (Labels.label NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
+    (heq : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
     {x : OpenData} {u : MachineState}
-    (hpc : u.pc = Labels.label NativeRustcVmX64.Vm.EqKernel.entryLabel)
+    (hpc : u.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.EqKernel.entryLabel)
     (hret : retOf u.data = Host.addrOf (k + b11Offset))
     (hi : KernelInput a inst x m0 u.data) :
-    Eventually (step1 Host.exe) (fun z ↦ z.pc = Host.addrOf (k + b12Offset) ∧ SlotsInput a inst x m0 z.data) u := by
+    Eventually (step1 Host.exe Host.gotSlot?) (fun z ↦ z.pc = Host.addrOf (k + b12Offset) ∧ SlotsInput a inst x m0 z.data) u := by
   have hslot : ewsRegion (slotsA m0) 64 ∈ openWrites m0 := .tail _ (.tail _ (.head _))
   have ho := Areas.ok h.areas (List.mem_append_left _ (o_mem (m0 := m0)))
   have hs := Areas.ok h.areas (List.mem_append_left _ hslot)
@@ -322,10 +322,10 @@ set_option maxRecDepth 16384 in
 set_option maxHeartbeats 600000 in
 /-- Check both claim point lengths and expand the slot equality weights. -/
 public theorem rows_prepare (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
-    (heq : Spec (Labels.label NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
+    (heq : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
     {x : OpenData} {st : MachineState} (hpc : st.pc = Host.addrOf (k + b7Offset))
     (hi : RowsInput a inst x m0 st.data) :
-    Eventually (step1 Host.exe) (fun u ↦ u.pc = Host.addrOf (k + b12Offset) ∧ SlotsInput a inst x m0 u.data) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (fun u ↦ u.pc = Host.addrOf (k + b12Offset) ∧ SlotsInput a inst x m0 u.data) st := by
   have hqRead : (⟨reg m0 .r8, claimBytes⟩ : Region) ∈ reads a inst m0 := by simp [reads]
   have hfRead : (⟨reg m0 .rcx, claimBytes⟩ : Region) ∈ reads a inst m0 := by simp [reads]
   have hW7 := claim_wf h hi.body hqRead

@@ -30,7 +30,7 @@ abbrev nP (m0 : MachineData) : Nat := (reg m0 .r9).toNat
 abbrev cntP (m0 : MachineData) : Nat := (reg m0 .rcx).toNat
 
 /-- The loop's frame. -/
-abbrev FrP [Labels] (m0 : MachineData) (o : Nat) (m : MachineData) : Prop :=
+abbrev FrP [Kraken.Labels] (m0 : MachineData) (o : Nat) (m : MachineData) : Prop :=
   SF m0 (tP m0) (slP m0) (nP m0) sumcheckPlainStack 240 slots o m
 
 /-- The four pointer and length spills the loop preserves. -/
@@ -54,7 +54,7 @@ def RoundsP (a : NativeRustcVm.Region) (s : TState) (x : EW) (m0 : MachineData) 
   ∃ c, NativeRustcVm.EWAt d (cp m0) c ∧ Rounds d (tP m0) a (slP m0) x (cntP m0) (fun _ ↦ none) s i c
 
 /-- **The loop's invariant** at `.L2`, `i < n` rounds done. -/
-structure Inv [Labels] (a : NativeRustcVm.Region) (s : TState) (x : EW) (m0 : MachineData)
+structure Inv [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (x : EW) (m0 : MachineData)
     (i : Nat) (m : MachineData) : Prop where
   fr : FrP m0 8 m
   lt : i < nP m0
@@ -63,7 +63,7 @@ structure Inv [Labels] (a : NativeRustcVm.Region) (s : TState) (x : EW) (m0 : Ma
   run : RoundsP a s x m0 m.dmem i
 
 /-- At `.L5`: every round done. -/
-structure Done [Labels] (a : NativeRustcVm.Region) (s : TState) (x : EW) (m0 m : MachineData) : Prop where
+structure Done [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (x : EW) (m0 m : MachineData) : Prop where
   fr : FrP m0 8 m
   out : NativeRustcVm.WordAt m.dmem (off (fP m0) 8) (UInt64.ofBitVec (outP m0))
   rbp : reg m .rbp = cp m0
@@ -103,7 +103,7 @@ theorem Regs.keep {m0 m m' : MachineData} {i : Nat} (h : Regs m0 i m)
     (hk .r12 (by simp)).trans h.r12, (hk .r13 (by simp)).trans h.r13, (hk .r15 (by simp)).trans h.r15⟩
 
 /-- `3 * (n <<< 3)` forms the byte length even before the machine's bounds are used. -/
-private theorem eval_endBytes [Labels] {env : Env} :
+private theorem eval_endBytes [Kraken.Labels] {env : Env} :
     endBytes.eval env = BitVec.ofNat 64 (24 * (env.regs .r9).toNat) := by
   simp only [endBytes, Sym.eval, BinOp.apply, low_W64, ext_W64,
     show shiftCount .W64 (BitVec.ofNat 64 3) = 3 from rfl]
@@ -113,7 +113,7 @@ private theorem eval_endBytes [Labels] {env : Env} :
   omega
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {x : EW} {m0 : MachineData}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {x : EW} {m0 : MachineData}
 
 theorem geo (h : SumcheckPlainPre a s x m0) :
     Geo a s x m0 (tP m0) (outP m0) (slP m0) (cntP m0) (nP m0) sumcheckPlainStack 240 slots 192 :=
@@ -210,7 +210,7 @@ theorem exit_post (hpre : SumcheckPlainPre a s x m0) {m : MachineData} (hf : FrP
 /-- **`b7`, `b9`**: every round done, the claim into the output, the exit. -/
 theorem exit_done (hp : Placed code k) (hpre : SumcheckPlainPre a s x m0) {m : MachineData}
     (hd : Done a s x m0 m) :
-    Eventually (step1 Host.exe)
+    Eventually (step1 Host.exe Host.gotSlot?)
       (fun st ↦ st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
         SumcheckPlainPost a s x m0 st.data)
       ⟨m, Host.addrOf (k + NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.b7Offset)⟩ := by
@@ -242,7 +242,7 @@ theorem exit_fail (hp : Placed code k) (hpre : SumcheckPlainPre a s x m0) {m : M
     (hf : FrP m0 8 m)
     (hout : NativeRustcVm.WordAt m.dmem (off (fP m0) 8) (UInt64.ofBitVec (outP m0)))
     (hnone : (sumcheckFn x (cntP m0) (fun _ ↦ none) (nP m0)).run s = none) :
-    Eventually (step1 Host.exe)
+    Eventually (step1 Host.exe Host.gotSlot?)
       (fun st ↦ st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
         SumcheckPlainPost a s x m0 st.data)
       ⟨m, Host.addrOf (k + NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.b8Offset)⟩ := by
@@ -262,7 +262,7 @@ theorem exit_fail (hp : Placed code k) (hpre : SumcheckPlainPre a s x m0) {m : M
 
 /-- The prologue enters the loop unless the round count is zero. -/
 theorem entry_spec (hp : Placed code k) (hpre : SumcheckPlainPre a s x m0) :
-    Eventually (step1 Host.exe)
+    Eventually (step1 Host.exe Host.gotSlot?)
       (fun st ↦ (st.pc = Host.addrOf (k + b7Offset) ∧ Done a s x m0 st.data) ∨
         (st.pc = Host.addrOf (k + b2Offset) ∧ Inv a s x m0 0 st.data))
       ⟨m0, Host.addrOf (k + b0Offset)⟩ := by

@@ -33,8 +33,8 @@ theorem rev (hp : Placed code k) (h : TableSumcheckPre a s heights bus m0) {xs :
     {d : MachineData} (H : Sc a s heights m0 xs c s1 d) (hsz : xs.size = nR heights)
     (cont : ∀ d', Kp a s1 heights m0 c d' →
       NativeRustcVm.EWsAt d'.dmem (off (fb m0) 240) xs.toList.reverse →
-      Eventually (step1 Host.exe) (Goal a s heights bus m0) ⟨d', Host.addrOf (k + b7Offset)⟩) :
-    Eventually (step1 Host.exe) (Goal a s heights bus m0) ⟨d, Host.addrOf (k + b4Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Goal a s heights bus m0) ⟨d', Host.addrOf (k + b7Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s heights bus m0) ⟨d, Host.addrOf (k + b4Offset)⟩ := by
   have hH := Pre.hts h
   have hn30 : nR heights ≤ 30 := foldl_max_le heights
     (hH.1.trans NativeVm.Math.Tables.tablesW_size) hH.2.1

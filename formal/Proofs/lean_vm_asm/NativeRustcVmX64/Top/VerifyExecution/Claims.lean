@@ -24,9 +24,9 @@ variable [Host] {k : Nat}
 
 /-- **The tables' column claims**, from `b10`: they fit, so verification continues. -/
 theorem callClaims (hp : Placed code k)
-    (htc : ∀ evals cs, Spec (Labels.label NativeRustcVmX64.Vm.TableColumnClaims.entryLabel)
+    (htc : ∀ evals cs, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TableColumnClaims.entryLabel)
       (TableColumnClaimsPre evals cs) (TableColumnClaimsPost evals cs))
-    (hpi : ∀ a s layout pub cs, Spec (Labels.label NativeRustcVmX64.Vm.PublicInputPhase.entryLabel)
+    (hpi : ∀ a s layout pub cs, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.PublicInputPhase.entryLabel)
       (PublicInputPhasePre a s layout pub cs) (PublicInputPhasePost a s layout pub cs))
     {a : Region} {m0 : MachineData} (g : Geo a m0) {st : MachineState} (h : At m0 st.data)
     (hpc : st.pc = Host.addrOf (k + b10Offset)) {rate : Nat} (hrate : (reg st.data .r13).toNat = rate)
@@ -43,7 +43,7 @@ theorem callClaims (hp : Placed code k)
     {cs : Array ColumnClaimW} (hcl : ClaimsWAt st.data.dmem (off (reg m0 .r8) workClaimsOff) cs) (hcs : cs.size = 5)
     {ood : StackClaimW} (hood : OodAt st.data.dmem (off (reg m0 .r8) workOodOff) ood)
     (cont : KeccakCont k a m0 bus L rate ood) :
-    Eventually (step1 Host.exe) (Done a m0
+    Eventually (step1 Host.exe Host.gotSlot?) (Done a m0
       ((walkPublic (progOf m0 (reg m0 .rsi) (reg m0 .rdx)) P bus L rate ood (cs ++ tableColumnClaims ev) ev).run s)) st := by
   have hN : tableColumnClaimsStack ≤ 17568 := by decide
   have hsz := NativeRustcVm.Top.tableColumnClaims_size hsh.1 fun t ht ↦ (hsh.2 t ht).1

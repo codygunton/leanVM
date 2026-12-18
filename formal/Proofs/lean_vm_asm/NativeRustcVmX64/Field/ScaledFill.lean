@@ -26,7 +26,7 @@ private structure Head (m0 : MachineData) (t : Nat) (m : MachineData) : Prop whe
   sizes : ∀ j < 11 * t, ((done m0 t 0).getD j #[]).size = 64
   tabs : ∀ j < 11 * t, EWsAt m.dmem (tab m0 j) ((done m0 t 0).getD j #[]).toList
 
-private theorem keep_frame [Labels] {m0 st m : MachineData} {S : SState} {L : Nat}
+private theorem keep_frame [Kraken.Labels] {m0 st m : MachineData} {S : SState} {L : Nat}
     (hm : Match (frameEnv m0 st 280) S m) (hwf : (frameEnv m0 st 280).WF)
     (hw : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ L) {p : BitVec 64}
     (hp : ¬((fb m0).toNat ≤ p.toNat ∧ p.toNat < (fb m0).toNat + L)) :
@@ -38,7 +38,7 @@ private theorem keep_frame [Labels] {m0 st m : MachineData} {S : SState} {L : Na
     cases hb
     exact hp ⟨by omega, by omega⟩
 
-private theorem keep_word [Labels] {m0 st m : MachineData} {S : SState} {L : Nat}
+private theorem keep_word [Kraken.Labels] {m0 st m : MachineData} {S : SState} {L : Nat}
     (hpre : ScaledFillPre m0) (hm : Match (frameEnv m0 st 280) S m)
     (hwf : (frameEnv m0 st 280).WF) (hw : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ L)
     {o : Nat} (ho : L ≤ o ∧ o + 8 ≤ 288) {w : UInt64}
@@ -47,7 +47,7 @@ private theorem keep_word [Labels] {m0 st m : MachineData} {S : SState} {L : Nat
   wordAt_congr h fun i hi ↦ keep_frame hm hwf hw
     (by rw [addr_add, fbo_toNat hpre (by omega)]; omega)
 
-private theorem move_body [Labels] {m0 st m : MachineData} {S : SState} {L : Nat}
+private theorem move_body [Kraken.Labels] {m0 st m : MachineData} {S : SState} {L : Nat}
     (hpre : ScaledFillPre m0) (hb : B m0 st) (hm : Match (frameEnv m0 st 280) S m)
     (hwf : (frameEnv m0 st 280).WF) (hw : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ L)
     (hL : L ≤ 232) (hr : S.reg .rsp = some (.ptr 0 8)) : B m0 m := by
@@ -66,7 +66,7 @@ private theorem move_body [Labels] {m0 st m : MachineData} {S : SState} {L : Nat
       omega
     exact hh
 
-private theorem keep_table [Labels] {m0 st m : MachineData} {S : SState} {L : Nat}
+private theorem keep_table [Kraken.Labels] {m0 st m : MachineData} {S : SState} {L : Nat}
     (hpre : ScaledFillPre m0) (hm : Match (frameEnv m0 st 280) S m)
     (hwf : (frameEnv m0 st 280).WF) (hw : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ L)
     (hl : L ≤ 288) {j : Nat} (hj : j < 33) {xs : List EW} (hx : xs.length = 64)
@@ -78,7 +78,7 @@ private theorem keep_table [Labels] {m0 st m : MachineData} {S : SState} {L : Na
   rw [toNat_add_ofNat _ _ (by omega), ht]
   omega
 
-private theorem keep_descs [Labels] {m0 st m : MachineData} {S : SState} {L : Nat}
+private theorem keep_descs [Kraken.Labels] {m0 st m : MachineData} {S : SState} {L : Nat}
     (hpre : ScaledFillPre m0) (hm : Match (frameEnv m0 st 280) S m)
     (hwf : (frameEnv m0 st 280).WF) (hw : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ L)
     (hL : L ≤ 184) (hd : Descs m0 st.dmem) : Descs m0 m.dmem :=
@@ -104,7 +104,7 @@ variable [Host] {k : Nat}
 
 set_option maxRecDepth 2000 in
 private theorem entry (hp : Placed code k) {m0 : MachineData} (hpre : ScaledFillPre m0) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + b3Offset) ∧ Head m0 0 st.data)
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ st.pc = Host.addrOf (k + b3Offset) ∧ Head m0 0 st.data)
       ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
   let E := Env.ofMachine m0 [(fb m0, 288), (reg m0 .rsi, 24)]
   have he : E.WF := wf_two hpre.1 (fun _ h ↦ h) hpre.2.2.2.1 (apart_symm hpre.2.2.2.2)
@@ -154,7 +154,7 @@ private theorem entry (hp : Placed code k) {m0 : MachineData} (hpre : ScaledFill
 
 private theorem start_group (hp : Placed code k) {m0 : MachineData} (hpre : ScaledFillPre m0)
     {t : Nat} (ht : t < 3) {st : MachineState} (hpc : st.pc = Host.addrOf (k + b3Offset))
-    (hi : Head m0 t st.data) : Eventually (step1 Host.exe)
+    (hi : Head m0 t st.data) : Eventually (step1 Host.exe Host.gotSlot?)
       (fun st' ↦ st'.pc = Host.addrOf (k + b5Offset) ∧ TInv m0 t 0 st'.data) st := by
   let E := frameEnv m0 st.data 280
   have he : E.WF := hi.body.wf hpre.1 le_rfl
@@ -216,7 +216,7 @@ private theorem start_group (hp : Placed code k) {m0 : MachineData} (hpre : Scal
 
 private theorem next_group (hp : Placed code k) {m0 : MachineData} (hpre : ScaledFillPre m0)
     {t : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + b8Offset)) (hi : TInv m0 t 11 st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st' ↦
       st'.pc = Host.addrOf (k + if t + 1 = 3 then b9Offset else b3Offset) ∧ Head m0 (t + 1) st'.data) st := by
   let E := frameEnv m0 st.data 280
   have he : E.WF := hi.body.wf hpre.1 le_rfl
@@ -269,7 +269,7 @@ private theorem next_group (hp : Placed code k) {m0 : MachineData} (hpre : Scale
 private theorem run_tables (hp : Placed code k) {m0 : MachineData} (hpre : ScaledFillPre m0)
     {t : Nat} (n j : Nat) (hlen : j + n = 11) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + if j = 11 then b8Offset else b5Offset)) (hi : TInv m0 t j st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + b8Offset) ∧ TInv m0 t 11 s.data) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦ s.pc = Host.addrOf (k + b8Offset) ∧ TInv m0 t 11 s.data) st := by
   induction n generalizing j st with
   | zero =>
     have hj : j = 11 := by omega
@@ -284,7 +284,7 @@ private theorem run_tables (hp : Placed code k) {m0 : MachineData} (hpre : Scale
 
 private theorem finish (hp : Placed code k) {m0 : MachineData} (hpre : ScaledFillPre m0)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b9Offset)) (hi : Head m0 3 st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st' ↦ st'.pc = retOf m0 ∧
       rspOf st'.data = rspOf m0 + 8#64 ∧ ScaledFillPost m0 st'.data) st := by
   have hb := b9_in_code.trans hp.1 (List.cons_ne_nil _ _)
   obtain ⟨hres, hmem, hx⟩ := epi_cert
@@ -303,7 +303,7 @@ private theorem finish (hp : Placed code k) {m0 : MachineData} (hpre : ScaledFil
 private theorem run_groups (hp : Placed code k) {m0 : MachineData} (hpre : ScaledFillPre m0)
     (n t : Nat) (hlen : t + n = 3) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + if t = 3 then b9Offset else b3Offset)) (hi : Head m0 t st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st' ↦ st'.pc = retOf m0 ∧
       rspOf st'.data = rspOf m0 + 8#64 ∧ ScaledFillPost m0 st'.data) st := by
   induction n generalizing t st with
   | zero =>
@@ -319,7 +319,7 @@ private theorem run_groups (hp : Placed code k) {m0 : MachineData} (hpre : Scale
 
 /-- **`Scaled::fill` writes the model's three groups of tables.** -/
 theorem scaledFill_spec (hp : Placed code k) :
-    Spec (Labels.label NativeRustcVmX64.Vm.ScaledFill.entryLabel) ScaledFillPre ScaledFillPost := by
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.ScaledFill.entryLabel) ScaledFillPre ScaledFillPost := by
   intro m h
   rw [hp.label NativeRustcVmX64.Vm.ScaledFill.entry_at]
   exact Eventually.bind (entry hp h) fun st ⟨hpc, hi⟩ ↦ run_groups hp h 3 0 rfl hpc hi

@@ -89,7 +89,7 @@ def VerifyConfinedOn [Host] : Prop :=
       (gotAddr "memcpy", gotSlotSize), (gotAddr "memset", gotSlotSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     (∀ addr, ¬ ReadRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
-    Eventually (step1 Host.exe)
+    Eventually (step1 Host.exe Host.gotSlot?)
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
@@ -99,7 +99,7 @@ def VerifyConfinedOn [Host] : Prop :=
         Saved confinedState finalState.data ∧
         finalState.data.zmms = confinedState.zmms ∧
         finalState.data.df = confinedState.df)
-      ⟨confinedState, label NativeRustcX64.Sphincs.SphincsVerify.entryLabel⟩
+      ⟨confinedState, Kraken.label! NativeRustcX64.Sphincs.SphincsVerify.entryLabel⟩
 
 /-- The conclusion of `WrapperBoolConfined` on the host `Host`, without its `Placed` hypotheses: the
 confined correctness, write framing and System V ABI preservation of `sphincs_verify_bool`. -/
@@ -120,7 +120,7 @@ def WrapperBoolConfinedOn [Host] : Prop :=
       (gotAddr "sphincs_verify", gotSlotSize), (gotAddr "memcpy", gotSlotSize), (gotAddr "memset", gotSlotSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     (∀ addr, ¬ ReadRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
-    Eventually (step1 Host.exe)
+    Eventually (step1 Host.exe Host.gotSlot?)
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
@@ -130,7 +130,7 @@ def WrapperBoolConfinedOn [Host] : Prop :=
         Saved confinedState finalState.data ∧
         finalState.data.zmms = confinedState.zmms ∧
         finalState.data.df = confinedState.df)
-      ⟨confinedState, label NativeRustcX64.Wrapper.Bool.entryLabel⟩
+      ⟨confinedState, Kraken.label! NativeRustcX64.Wrapper.Bool.entryLabel⟩
 
 /-- The conclusion of `WrapperCheckedInvalid` on the host `Host`, without its `Placed` hypothesis:
 `sphincs_verify_checked` returns the error code of invalid arguments and changes no memory. -/
@@ -143,7 +143,7 @@ def WrapperCheckedInvalidOn [Host] : Prop :=
     let allowedRegions := [(rspOf initState, retAddrSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     (∀ addr, ¬ ReadRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
-    Eventually (step1 Host.exe)
+    Eventually (step1 Host.exe Host.gotSlot?)
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
@@ -152,7 +152,7 @@ def WrapperCheckedInvalidOn [Host] : Prop :=
         Saved confinedState finalState.data ∧
         finalState.data.zmms = confinedState.zmms ∧
         finalState.data.df = confinedState.df)
-      ⟨confinedState, label NativeRustcX64.Wrapper.Checked.entryLabel⟩
+      ⟨confinedState, Kraken.label! NativeRustcX64.Wrapper.Checked.entryLabel⟩
 
 /-- The conclusion of `WrapperCheckedValidConfined` on the host `Host`, without its `Placed`
 hypotheses: the confined correctness, write framing and System V ABI preservation of
@@ -176,7 +176,7 @@ def WrapperCheckedValidConfinedOn [Host] : Prop :=
       (gotAddr "sphincs_verify", gotSlotSize), (gotAddr "memcpy", gotSlotSize), (gotAddr "memset", gotSlotSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     (∀ addr, ¬ ReadRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
-    Eventually (step1 Host.exe)
+    Eventually (step1 Host.exe Host.gotSlot?)
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
@@ -186,7 +186,7 @@ def WrapperCheckedValidConfinedOn [Host] : Prop :=
         Saved confinedState finalState.data ∧
         finalState.data.zmms = confinedState.zmms ∧
         finalState.data.df = confinedState.df)
-      ⟨confinedState, label NativeRustcX64.Wrapper.Checked.entryLabel⟩
+      ⟨confinedState, Kraken.label! NativeRustcX64.Wrapper.Checked.entryLabel⟩
 
 /-- The wrapper theorems that a linked ELF of `mode` concludes on the host `Host`: for each wrapper
 that `mode` includes, the conclusions of its confined theorems (`WrapperBoolConfinedOn` for

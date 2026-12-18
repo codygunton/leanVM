@@ -159,7 +159,7 @@ theorem fin47 (hp : Placed code c) (g : Geo a q rows m0) {st : MachineState}
     (hws : ∀ ws, rows.leaf (UInt64.ofBitVec (reg m0 .rsi)) = some ws →
       (reg st.data .rcx).toNat = ws.size ∧
         NativeRustcVm.WordsAt st.data.dmem (reg m0 .rdx) ws.toList) :
-    Eventually (step1 Host.exe) (Goal rows m0) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal rows m0) st := by
   have hwf := wf0 g hc.frame
   refine exec_at (infix_of b47_in_code (by simp [b47]) hp) exit_b47 hwf nofun hpc
     (match_reg hc.frame) fun st' hm' hpc' => ?_
@@ -179,7 +179,7 @@ theorem fin47 (hp : Placed code c) (g : Geo a q rows m0) {st : MachineState}
 /-- A conditional exit's target, its condition evaluated. -/
 theorem pc_cond {env : Env} {cnd : SBool} {l : Label} {next : Int64} {st : MachineState}
     (h : PcOk env (.cond cnd l) next st) {b : Bool} (hb : cnd.eval env = b) :
-    st.pc = if b then Labels.label l else next := by
+    st.pc = if b then Kraken.Labels.label! l else next := by
   simp only [PcOk] at h
   rw [h, hb]
 
@@ -194,7 +194,7 @@ theorem done47 (hp : Placed code c) (fd : Fd a q rows m0 P k) {st : MachineState
     (hpc : st.pc = Host.addrOf (c + b47Offset)) (hc : Cm m0 st.data)
     (hrax : reg st.data .rax = BitVec.ofNat 64 1)
     (hrcx : reg st.data .rcx = BitVec.ofNat 64 ((rows.zeros + rows.row))) (hO : Out rows m0 k ((rows.zeros + rows.row)) st.data) :
-    Eventually (step1 Host.exe) (Goal rows m0) st :=
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal rows m0) st :=
   fin47 hp fd.g hpc hc (by rw [fd.hleaf, hrax]; rfl) fun ws hws ↦ by
     rw [fd.hleaf, Option.some.injEq] at hws
     subst hws
@@ -211,7 +211,7 @@ theorem at46 (hp : Placed code c) (fd : Fd a q rows m0 P k) {st : MachineState} 
     (hrcx : reg st.data .rcx = BitVec.ofNat 64 ((rows.zeros + rows.row))) (ht : t + 1 = (rows.zeros + rows.row))
     (hr12 : reg st.data .r12 = off (reg m0 .rdx) (8 * t))
     (hrdx : reg st.data .rdx = (rows.leafWord k t).toBitVec) (hO : Out rows m0 k t st.data) :
-    Eventually (step1 Host.exe) (Goal rows m0) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal rows m0) st := by
   have hW : rows.zeros + rows.row ≤ 64 := fd.hW
   obtain ⟨hmo, hnw, hap⟩ := outW fd.g hc (o := 8 * t) (sz := 8) (by omega) (by omega)
   have hwf := wf1 fd.g hc.frame hmo hnw hap
@@ -258,7 +258,7 @@ theorem tail42 (hp : Placed code c) (fd : Fd a q rows m0 P k) {st : MachineState
     (hpc : st.pc = Host.addrOf (c + b42Offset)) (hb : Bd rows m0 P k st.data)
     (ht : t + 1 = rows.zeros + rows.row) (hrdi : reg st.data .rdi = BitVec.ofNat 64 t)
     (hr12 : reg st.data .r12 = off (reg m0 .rdx) (8 * t)) (hO : Out rows m0 k t st.data) :
-    Eventually (step1 Host.exe) (Goal rows m0) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal rows m0) st := by
   have hW : rows.zeros + rows.row ≤ 64 := fd.hW
   have g := fd.g
   refine exec_at (infix_of b42_in_code (by simp [b42]) hp) exit_b42 (wf0 g hb.cm.frame) nofun hpc

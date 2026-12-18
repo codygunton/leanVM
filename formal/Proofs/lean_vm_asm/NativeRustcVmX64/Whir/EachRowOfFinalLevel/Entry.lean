@@ -57,8 +57,8 @@ private theorem start_locals (h : EachRowFinalPre a q rows mu m0) (hp : Placed c
     {m : MachineData} (hf : FR m0 8 m) (hs : FrameWords m0 m.dmem (entryWords m0))
     (hbx : reg m .rbx = stackArg m0 0) (h14 : reg m .r14 = reg m0 .rdx) (h15 : reg m .r15 = loc m0 1936)
     {R : MachineState → Prop}
-    (cont : ∀ m', Iter rows mu m0 0 m' → Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + b2Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b1Offset)⟩ := by
+    (cont : ∀ m', Iter rows mu m0 0 m' → Eventually (step1 Host.exe Host.gotSlot?) R ⟨m', Host.addrOf (k + b2Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨m, Host.addrOf (k + b1Offset)⟩ := by
   have hl := lay h
   have hC := pre_closure h
   let rest : List (BitVec 64 × Nat) := [(stackArg m0 0, 24)]
@@ -134,9 +134,9 @@ set_option maxHeartbeats 1400000 in
 
 /-- The prologue's only callee clears the leaf array once, before the row loop. -/
 theorem entry (hp : Placed code k) (h : EachRowFinalPre a q rows mu m0)
-    (hms : Spec (label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost) {R : MachineState → Prop}
-    (cont : ∀ m, Iter rows mu m0 0 m → Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b2Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
+    (hms : Spec (Kraken.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost) {R : MachineState → Prop}
+    (cont : ∀ m, Iter rows mu m0 0 m → Eventually (step1 Host.exe Host.gotSlot?) R ⟨m, Host.addrOf (k + b2Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
   have hl := lay h
   obtain ⟨hwf, hm⟩ := entry_env (ret := (Host.addrOf (k + b0Offset + b0.length)).toBitVec) h
   refine exec_at (infix_of b0_in_code (by simp [b0]) hp) run_b0 hwf (fun _ _ ↦ rfl) rfl hm fun st hm' hpc ↦ ?_

@@ -25,7 +25,7 @@ variable {ws : Array EW} {m0 : MachineData} [Host] {k : Nat}
 /-- **A lane's output**. -/
 theorem out_loop (hp : Placed code k) (h : PreOk m0 ws) {l : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b17Offset)) (hI : OutHead m0 ws l 0 st.data) :
-    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b18Offset) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s' ↦ s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b18Offset) ∧
       OutLane m0 ws l s'.data ∧ ElemsAt s'.data.dmem (oA m0) (oF ws) (64 * l + 64)) st :=
   loop (fun n st ↦ ∃ z, n = 64 - z ∧ z < 64 ∧ st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b17Offset) ∧
       OutHead m0 ws l z st.data)
@@ -39,7 +39,7 @@ theorem out_loop (hp : Placed code k) (h : PreOk m0 ws) {l : Nat} {st : MachineS
 theorem out_lane_end (hp : Placed code k) (h : PreOk m0 ws) {l : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b18Offset)) (hI : OutLane m0 ws l st.data)
     (ho : ElemsAt st.data.dmem (oA m0) (oF ws) (64 * l + 64)) :
-    Eventually (step1 Host.exe) (fun s' ↦ (l + 1 < 25 ∧ s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b16Offset) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s' ↦ (l + 1 < 25 ∧ s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b16Offset) ∧
       OutLane m0 ws (l + 1) s'.data) ∨ (s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b19Offset) ∧ OCtx m0 s'.data ∧
       ElemsAt s'.data.dmem (oA m0) (oF ws) 1600)) st := by
   have hl := hI.regs.l_lt
@@ -79,7 +79,7 @@ theorem out_lane_end (hp : Placed code k) (h : PreOk m0 ws) {l : Nat} {st : Mach
 /-- **The output**: from the columns complete to the epilogue. -/
 theorem output (hp : Placed code k) (h : PreOk m0 ws) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b15Offset)) (hI : CDone m0 ws st.data) :
-    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b19Offset) ∧ OCtx m0 s'.data ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s' ↦ s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b19Offset) ∧ OCtx m0 s'.data ∧
       ElemsAt s'.data.dmem (oA m0) (oF ws) 1600) st :=
   (out_start hp h hpc hI).bind fun s1 ⟨hpc1, hI1⟩ ↦
     loop (fun n st ↦ ∃ l, n = 25 - l ∧ l < 25 ∧ st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b16Offset) ∧
@@ -94,8 +94,8 @@ theorem output (hp : Placed code k) (h : PreOk m0 ws) {st : MachineState}
 
 /-- **`linear_transpose` meets its contract**, given `keccak_pi`'s. -/
 theorem linearTranspose_spec (hp : Placed code k)
-    (hpi : Spec (Labels.label NativeRustcVmX64.Vm.KeccakPi.entryLabel) KeccakPiPre KeccakPiPost) (ws : Array EW) :
-    Spec (Labels.label NativeRustcVmX64.Vm.LinearTranspose.entryLabel) (LinearTransposePre ws) (LinearTransposePost ws) := by
+    (hpi : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.KeccakPi.entryLabel) KeccakPiPre KeccakPiPost) (ws : Array EW) :
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.LinearTranspose.entryLabel) (LinearTransposePre ws) (LinearTransposePost ws) := by
   intro m0 hpre
   have h := preOk hpre
   unfold NativeRustcVmX64.Vm.LinearTranspose.entryLabel

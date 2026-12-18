@@ -22,7 +22,7 @@ open NativeRustcVmX64.Sumcheck.InsD (add64 mul64 keep_reg)
 
 @[expose] public section
 
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- **At `b28`**: the whole blocks permuted. -/
 structure At28 (rows : RowsW) (m0 : MachineData) (P : BitVec 64) (d : MachineData) : Prop where
@@ -48,7 +48,7 @@ public section
 
 variable {a : NativeRustcVm.Region} {rows : RowsW} {m0 : MachineData} {P : BitVec 64}
 
-theorem Geo.stk_in [Labels] (g : Geo a rows m0 P) {q : BitVec 64}
+theorem Geo.stk_in [Kraken.Labels] (g : Geo a rows m0 P) {q : BitVec 64}
     (h : NativeRustcVm.InRange (fb m0) 336 q) : Stk m0 q := by
   have h1 := g.fb_toNat
   have h2 := g.sb_toNat
@@ -67,7 +67,7 @@ variable [Host] {c0 : Nat}
 theorem loopB (hp : Placed code c0) (g : Geo a rows m0 P) :
     ∀ (c : Nat) {st : MachineState}, st.pc = Host.addrOf (c0 + b35Offset) → c < 17 →
       LB rows m0 P c st.data →
-      Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (c0 + b29Offset) ∧
+      Eventually (step1 Host.exe Host.gotSlot?) (fun st' ↦ st'.pc = Host.addrOf (c0 + b29Offset) ∧
         LB rows m0 P 17 st'.data) st := by
   intro c st hpc hc h
   refine Sym.loop (fun n st ↦ st.pc = Host.addrOf (c0 + b35Offset) ∧

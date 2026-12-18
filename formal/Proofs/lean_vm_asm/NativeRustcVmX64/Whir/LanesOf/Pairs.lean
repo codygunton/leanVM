@@ -16,7 +16,7 @@ variable [Host] {k : Nat}
 private theorem return_triple (hp : Placed code k) {m0 st : MachineData} (hpre : LanesOfPre m0)
     (h0 : (reg m0 .rdi).toNat ≠ 0) (hb : Body m0 (tripleL m0) (nOf m0) st)
     (hax : reg st .rax = BitVec.ofNat 64 (nOf m0)) :
-    Eventually (step1 Host.exe) (Post m0) ⟨st, Host.addrOf (k + b14Offset)⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Post m0) ⟨st, Host.addrOf (k + b14Offset)⟩ := by
   obtain ⟨hs, hl⟩ := lanes_triple h0
   refine done hp hpre hb hs hl b14_in_code (by simp [b14]) run_b14 (after_eq run_b14 ▸ epi_b14) ?_
   intro d hm
@@ -36,7 +36,7 @@ private theorem tail (hp : Placed code k) {m0 st : MachineData} (hpre : LanesOfP
     (hb : Body m0 (tripleL m0) n st) (hax : reg st .rax = BitVec.ofNat 64 (nOf m0))
     (hdx : reg st .rdx = BitVec.ofNat 64 n) (hsi : reg st .rsi = rowOf m0)
     (hcx : reg st .rcx = outOf m0) :
-    Eventually (step1 Host.exe) (Post m0) ⟨st, Host.addrOf (k + b13Offset)⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Post m0) ⟨st, Host.addrOf (k + b13Offset)⟩ := by
   have hlen := pre_len hpre
   have hnDef : nOf m0 = lenOf m0 / 3 := rfl
   have ho : BinOp.apply .add .W64 (BinOp.apply .shl .W64 (reg st .rdx) 3#64)
@@ -90,7 +90,7 @@ private theorem packed_finish (hp : Placed code k) {m0 st : MachineData} (hpre :
     (hax : reg st .rax = BitVec.ofNat 64 (nOf m0)) (hdi : reg st .rdi = BitVec.ofNat 64 (nOf m0))
     (hdx : reg st .rdx = BitVec.ofNat 64 (evenCount m0)) (hsi : reg st .rsi = rowOf m0)
     (hcx : reg st .rcx = outOf m0) :
-    Eventually (step1 Host.exe) (Post m0) ⟨st, Host.addrOf (k + b12Offset)⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Post m0) ⟨st, Host.addrOf (k + b12Offset)⟩ := by
   have hwf := wf1 (st := st) (vars := fun _ ↦ 0) (ret := 0) hpre hb.fr.kept
   refine exec_then (inf hp b12_in_code (by simp [b12])) run_b12 hwf (by intro l h; cases h) hb.match_body
     fun st1 hm hpc ↦ ?_
@@ -114,7 +114,7 @@ private theorem packed_finish (hp : Placed code k) {m0 st : MachineData} (hpre :
 
 private theorem packed_step (hp : Placed code k) {m0 st : MachineData} (hpre : LanesOfPre m0)
     (h0 : (reg m0 .rdi).toNat ≠ 0) {j : Nat} (hI : Packed m0 j st) :
-    Eventually (step1 Host.exe) (fun s ↦ Post m0 s ∨ Packed m0 (j + 1) s.data ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦ Post m0 s ∨ Packed m0 (j + 1) s.data ∧
       s.pc = Host.addrOf (k + b11Offset)) ⟨st, Host.addrOf (k + b11Offset)⟩ := by
   have hlen := pre_len hpre
   have hnDef : nOf m0 = lenOf m0 / 3 := rfl
@@ -186,7 +186,7 @@ private theorem triple_zero_eq : ∀ n < 65, triple_zero (BitVec.ofNat 64 n) = d
 theorem pairs (hp : Placed code k) {m0 st : MachineData} (hpre : LanesOfPre m0)
     (h0 : (reg m0 .rdi).toNat ≠ 0) (hb : Body m0 (tripleL m0) 0 st)
     (hsi : reg st .rsi = rowOf m0) (hcx : reg st .rcx = outOf m0) (hdx : reg st .rdx = reg m0 .rdx) :
-    Eventually (step1 Host.exe) (Post m0) ⟨st, Host.addrOf (k + b1Offset)⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Post m0) ⟨st, Host.addrOf (k + b1Offset)⟩ := by
   have hlen := pre_len hpre
   have hnDef : nOf m0 = lenOf m0 / 3 := rfl
   have hdxv : reg st .rdx = BitVec.ofNat 64 (lenOf m0) := hdx.trans (reg_nat m0 .rdx)

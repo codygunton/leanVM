@@ -39,7 +39,7 @@ def outs (m0 : MachineData) (q : BitVec 64) : Prop :=
 abbrev Bod (m0 : MachineData) (o : Nat) (d : MachineData) : Prop := Bd m0 288 NS slots (outs m0) o d
 
 /-- The contract's postcondition, reached. -/
-abbrev Goal [Labels] (bc : Nat) (a : NativeRustcVm.Region) (s : TState) (m0 : MachineData)
+abbrev Goal [Kraken.Labels] (bc : Nat) (a : NativeRustcVm.Region) (s : TState) (m0 : MachineData)
     (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ReadAnnouncedSizesPost bc a s m0 st.data
 
@@ -74,7 +74,7 @@ theorem pc_false {pc x y : Int64} {b : Bool} (h : pc = if b = true then x else y
     (hb : b = false) : pc = y := by subst hb; simpa using h
 
 section
-variable [Labels] {bc : Nat} {a : NativeRustcVm.Region} {s : TState} {m0 : MachineData}
+variable [Kraken.Labels] {bc : Nat} {a : NativeRustcVm.Region} {s : TState} {m0 : MachineData}
 
 theorem pre_parts (h : ReadAnnouncedSizesPre bc a s m0) :
     StackOk m0 NS ∧ RcAt m0 NS ∧ RodataAt m0 NS ∧ TStateAt m0.dmem (tA m0) a s ∧
@@ -197,7 +197,7 @@ theorem wf0 (h : ReadAnnouncedSizesPre bc a s m0) {d : MachineData} (hk : Kept m
     (ret : BitVec 64) : (frameEnv m0 d 288 [] (fun _ ↦ 0) ret).WF :=
   frame_wf' (ctx h).stack F_le hk (by simp) (List.pairwise_singleton _ _)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem ld0 {d : MachineData} {ret : BitVec 64} {rest : List (BitVec 64 × Nat)} {o : Nat}
     {w : UInt64} (hw : NativeRustcVm.WordAt d.dmem (off (fb m0) o) w) :
     (frameEnv m0 d 288 rest (fun _ ↦ 0) ret).load 0 o 8 = w.toBitVec :=
@@ -218,7 +218,7 @@ theorem step0 (h : ReadAnnouncedSizesPre bc a s m0) {d d' : MachineData} {o o' :
   ⟨hb.step (ctx h).stack F_le hwf hm hmid slots_le (outs := []) (by rw [WrOk, hmem]; rfl) nofun,
     hm.dmem_eq hwf hmem⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- Limb words of scalar `i`. -/
 theorem Mid.word {s1 : TState} {xs : Array EW} {d : MachineData} (hM : Mid a m0 xs s1 d) {i : Nat}
     (hi : i < 8) :
@@ -242,15 +242,15 @@ end
 variable [Host] {k : Nat} {bc : Nat} {a : NativeRustcVm.Region} {s : TState} {m0 : MachineData}
 
 theorem lbl_entry (hp : Placed code k) :
-    Labels.label NativeRustcVmX64.Vm.ReadAnnouncedSizes.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.ReadAnnouncedSizes.b0Offset) := hp.label NativeRustcVmX64.Vm.ReadAnnouncedSizes.entry_at
+    Kraken.Labels.label! NativeRustcVmX64.Vm.ReadAnnouncedSizes.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.ReadAnnouncedSizes.b0Offset) := hp.label NativeRustcVmX64.Vm.ReadAnnouncedSizes.entry_at
 theorem lbl_13 (hp : Placed code k) :
-    Labels.label label_13 = Host.addrOf (k + b15Offset) := hp.label label_13_at
+    Kraken.Labels.label! label_13 = Host.addrOf (k + b15Offset) := hp.label label_13_at
 theorem lbl_14 (hp : Placed code k) :
-    Labels.label label_14 = Host.addrOf (k + b16Offset) := hp.label label_14_at
+    Kraken.Labels.label! label_14 = Host.addrOf (k + b16Offset) := hp.label label_14_at
 theorem lbl_15 (hp : Placed code k) :
-    Labels.label label_15 = Host.addrOf (k + label_15Offset) := hp.label label_15_at
+    Kraken.Labels.label! label_15 = Host.addrOf (k + label_15Offset) := hp.label label_15_at
 theorem lbl_17 (hp : Placed code k) :
-    Labels.label label_17 = Host.addrOf (k + b17Offset) := hp.label label_17_at
+    Kraken.Labels.label! label_17 = Host.addrOf (k + b17Offset) := hp.label label_17_at
 
 theorem addr_eq {i j : Nat} (h : i = j) : Host.addrOf i = Host.addrOf j := by rw [h]
 
@@ -266,7 +266,7 @@ theorem fin {ds : List Directive} {kk : Nat} (hk : ds.IsInfixAt Host.prog kk)
     (hsome : ∀ L rate s', (readAnnouncedSizes bc).run s = some ((L, rate), s') →
       (reg st.data .r12).toNat = rate ∧ LayoutWAt st.data.dmem (lA m0) L ∧
         TStateAt st.data.dmem (tA m0) a s') :
-    Eventually (step1 Host.exe) (Goal bc a s m0) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal bc a s m0) st := by
   have c := ctx h
   refine Bd.done' hb c.stack F_le hk hx hpc (match_mid hb 0) hE hmem
     fun st' hm' hpc' hrsp' hsv' hd' ↦ ?_
@@ -283,7 +283,7 @@ theorem fin {ds : List Directive} {kk : Nat} (hk : ds.IsInfixAt Host.prog kk)
 theorem fail_read (hp : Placed code k) (h : ReadAnnouncedSizesPre bc a s m0) {st : MachineState}
     (hb : Bod m0 8 st.data) (hpc : st.pc = Host.addrOf (k + b16Offset)) (htag : reg st.data .r14 = 0)
     (hr : (readAnnouncedSizes bc).run s = none) :
-    Eventually (step1 Host.exe) (Goal bc a s m0) st :=
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal bc a s m0) st :=
   fin (infix_of b16_in_code (by simp [b16]) hp) exit_b16 ok_b16.1 ok_b16.2.1 ok_b16.2.2.1
     ok_b16.2.2.2 h hb hpc (by rw [htag, hr]; rfl) fun _ _ _ h' ↦ by rw [hr] at h'; cases h'
 
@@ -291,7 +291,7 @@ theorem fail_read (hp : Placed code k) (h : ReadAnnouncedSizesPre bc a s m0) {st
 theorem fail_high (hp : Placed code k) (h : ReadAnnouncedSizesPre bc a s m0) {st : MachineState}
     (hb : Bod m0 8 st.data) (hpc : st.pc = Host.addrOf (k + b15Offset))
     (hr : (readAnnouncedSizes bc).run s = none) :
-    Eventually (step1 Host.exe) (Goal bc a s m0) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal bc a s m0) st := by
   have hwf := wf0 h hb.fr.kept 0
   refine exec_at (infix_of b15_in_code (by simp [b15]) hp) exit_b15 hwf nofun hpc (match_mid hb 0)
     fun st' hm' hpc' ↦ ?_
@@ -303,7 +303,7 @@ theorem fail_high (hp : Placed code k) (h : ReadAnnouncedSizesPre bc a s m0) {st
 theorem fail_late (hp : Placed code k) (h : ReadAnnouncedSizesPre bc a s m0) {st : MachineState}
     (hb : Bod m0 8 st.data) (hpc : st.pc = Host.addrOf (k + b17Offset))
     (hr : (readAnnouncedSizes bc).run s = none) :
-    Eventually (step1 Host.exe) (Goal bc a s m0) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal bc a s m0) st := by
   have hwf := wf0 h hb.fr.kept 0
   refine exec_at (infix_of b17_in_code (by simp [b17]) hp) exit_b17 hwf nofun hpc (match_mid hb 0)
     fun st' hm' hpc' ↦ ?_
@@ -320,11 +320,11 @@ theorem check (h : ReadAnnouncedSizesPre bc a s m0) {ds : List Directive} {kk o 
     (hpc : st.pc = Host.addrOf kk) (hM : Mid a m0 xs s1 st.data) {u v : UInt64}
     (hu : NativeRustcVm.WordAt st.data.dmem (off (fb m0) o) u)
     (hv : NativeRustcVm.WordAt st.data.dmem (off (fb m0) (o + 8)) v) {R : MachineState → Prop}
-    (hne : ∀ st', st'.pc = Labels.label l → Mid a m0 xs s1 st'.data → ¬ (u = 0 ∧ v = 0) →
-      Eventually (step1 Host.exe) R st')
+    (hne : ∀ st', st'.pc = Kraken.Labels.label! l → Mid a m0 xs s1 st'.data → ¬ (u = 0 ∧ v = 0) →
+      Eventually (step1 Host.exe Host.gotSlot?) R st')
     (heq : ∀ st', st'.pc = Host.addrOf (kk + ds.length) → Mid a m0 xs s1 st'.data → u = 0 ∧ v = 0 →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (step1 Host.exe Host.gotSlot?) R st') :
+    Eventually (step1 Host.exe Host.gotSlot?) R st := by
   have hwf := wf0 h hM.bd.fr.kept 0
   refine exec_at hk hx hwf nofun hpc (match_mid hM.bd 0) fun st' hm' hpc' ↦ ?_
   obtain ⟨hmid, hmem, hkp⟩ := hok

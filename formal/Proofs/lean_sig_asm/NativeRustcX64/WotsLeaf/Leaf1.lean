@@ -18,7 +18,7 @@ open NativeRustc NativeRustc.Keccak LeanVM.Protocol.KeccakHash NativeRustcX64.Sy
 public section
 
 section
-variable (r : Run) [Labels]
+variable (r : Run) [Kraken.Labels]
 
 /-- What the leaf reads after the chains, besides the frame. -/
 structure Run.LeafK (x : List UInt8) (m : MachineData) : Prop where
@@ -46,7 +46,7 @@ theorem noWriteIn_of_keepW {S : SState} (h : keepW S = true) {o n : Nat} (ho : o
   · exact Or.inr h1
 
 section
-variable {r : Run} [Labels]
+variable {r : Run} [Kraken.Labels]
 
 theorem Run.LeafK.of_block (hpre : r.Pre) {x : List UInt8} {m m' : MachineData}
     {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState} (h : r.LeafK x m)
@@ -96,7 +96,7 @@ variable [Host] {r : Run}
 theorem stage1 (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre : r.Pre)
     {x E : List UInt8} (hEl : E.length = 800) {m : MachineData} (hF : r.Frame m)
     (hK : r.LeafK x m) (hE : BytesAt m.dmem (r.off 1560) E) :
-    Eventually (step1 Host.exe) (fun st ↦
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦
       st.pc = Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b43Offset) ∧ r.Frame st.data ∧
         r.LeafK x st.data ∧ Run.RegIs st.data .rbx (r.off 528) ∧
         BytesAt st.data.dmem (r.off 528) E)

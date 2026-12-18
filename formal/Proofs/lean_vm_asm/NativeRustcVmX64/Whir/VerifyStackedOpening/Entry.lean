@@ -36,8 +36,8 @@ theorem Parts.cbRun (h : Parts a s layout target coefficients point slices cs z 
         st'.data →
       PcOk (frameEnv m0 st.data 560 [] (fun _ ↦ 0) (Host.addrOf (k + j + b.length)).toBitVec) x
         (Host.addrOf (k + j + b.length)) st' →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st :=
+      Eventually (step1 Host.exe Host.gotSlot?) R st') :
+    Eventually (step1 Host.exe Host.gotSlot?) R st :=
   h.run hp hb hne hpc hc.ok (hc.ok.wf0 h) hc.ok.m_reg hrun hS
     (fun w hw ↦ by rw [hmem] at hw; cases hw) fun st' hok' _ hm' hpc' ↦
     have hd := hm'.dmem_eq (hc.ok.wf0 h) hmem
@@ -47,11 +47,11 @@ theorem Parts.cbRun (h : Parts a s layout target coefficients point slices cs z 
 theorem entry_b0 (h : Parts a s layout target coefficients point slices cs z value m0)
     (hp : Placed code k) {R : MachineState → Prop}
     (cont0 : ∀ st, st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.VerifyStackedOpening.b3Offset) → CB a s cs m0 st.data → cs.size = 0 →
-      Eventually (step1 Host.exe) R st)
+      Eventually (step1 Host.exe Host.gotSlot?) R st)
     (cont1 : ∀ st, st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.VerifyStackedOpening.b1Offset) →
       CB a s cs m0 st.data → reg st.data .rsi = layA m0 → 0 < cs.size →
-      Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R ⟨m0, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyStackedOpening.b0Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) R st) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨m0, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyStackedOpening.b0Offset)⟩ := by
   have hn := h.n_le
   have hcin := (h.ins _ mem_cl).1
   have hcb : NativeRustcVm.Layout.claimsBytes = 144648 := rfl
@@ -118,10 +118,10 @@ theorem entry_step (h : Parts a s layout target coefficients point slices cs z v
     (hc : CB a s cs m0 st.data) (hsi : reg st.data .rsi = layA m0) (hpos : 0 < cs.size)
     {R : MachineState → Prop}
     (contT : ∀ st', st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.VerifyStackedOpening.b16Offset) → AtB15 a s layout cs m0 st'.data →
-      cs.size % 2 = 1 → Eventually (step1 Host.exe) R st')
+      cs.size % 2 = 1 → Eventually (step1 Host.exe Host.gotSlot?) R st')
     (contH : ∀ st', st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.VerifyStackedOpening.b9Offset) → Head a s layout cs m0 0 st'.data →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (step1 Host.exe Host.gotSlot?) R st') :
+    Eventually (step1 Host.exe Host.gotSlot?) R st := by
   have hn := h.n_le
   refine h.cbRun hp b1_in_code (List.cons_ne_nil _ _) hpc hc run_b1 (by decide +kernel) rfl
     (by decide +kernel) fun st1 hc1 _ hm1 hpc1 ↦ ?_

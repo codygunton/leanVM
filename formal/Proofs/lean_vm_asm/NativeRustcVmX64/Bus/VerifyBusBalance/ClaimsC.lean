@@ -72,7 +72,7 @@ private theorem extendByte (hp : Placed code k) (h : VerifyBusBalancePre a s0 L 
     (len : reg d .rdx = bp.size.toUInt64.toBitVec)
     (hts : TStateAt d.dmem (reg m0 .rdi) a s4) (hcl : ClaimsWAt d.dmem (reg m0 .rcx) (claimsOf L pt mem mf bf))
     (hregs : ShareRegs m0 L pt d) :
-    Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b37Offset)⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b37Offset)⟩ := by
   have hS := pre_stack h
   let env := frameEnv m0 d 7120 [(reg m0 .rdx, busBytes)] (fun _ ↦ 0)
     (Host.addrOf (k + b37Offset + b37.length)).toBitVec
@@ -194,7 +194,7 @@ private theorem shareResult (hp : Placed code k) (h : VerifyBusBalancePre a s0 L
     (hout : OptShareAt d.dmem (loc m0 112) (((bytecodeShare w (pt.extract 0 L.logBytecode)).run s).map (·.1)))
     (hpout : ∀ x s', (bytecodeShare w (pt.extract 0 L.logBytecode)).run s = some (x, s') →
       EWsAt d.dmem (loc m0 272) x.2.1.toList ∧ TStateAt d.dmem (reg m0 .rdi) a s') :
-    Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b35Offset)⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b35Offset)⟩ := by
   have hS := pre_stack h
   cases he : (bytecodeShare w (pt.extract 0 L.logBytecode)).run s with
   | none =>
@@ -272,7 +272,7 @@ private theorem shareResult (hp : Placed code k) (h : VerifyBusBalancePre a s0 L
       unfold PcOk at hpc
       change (z.pc = if !CmpOp.apply .ult .W64
         ((frameEnv m0 u 7120 [] (fun _ ↦ 0) (Host.addrOf (k + b36Offset + b36.length)).toBitVec).load 0 144 8)
-        68#64 then Labels.label lF else Host.addrOf (k + b36Offset + b36.length)) at hpc
+        68#64 then Kraken.Labels.label! lF else Host.addrOf (k + b36Offset + b36.length)) at hpc
       rwa [load_loc hlen', cl_ult, decide_eq_true hlt] at hpc
     exact at_pc (nextBlock zpc b36_next) (extendByte hp h hext next fz hr F hbp' bpCap zlen zt zcl zregs)
 
@@ -281,7 +281,7 @@ private theorem share_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L 
     {d : MachineData} {w pt tv mem : Array EW} {beta mf bf : EW} {s : TState}
     (A : ClSt a L m0 w pt tv mem beta mf bf s (claimsOf L pt mem mf bf) d)
     (hRun : ShareRun s0 L w pt tv mem beta mf bf s) :
-    Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b34Offset)⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b34Offset)⟩ := by
   have hS := pre_stack h
   have psz := A.sm.psz
   have hw : W0 80 1880 shareBegin.out := by decide +kernel
@@ -404,7 +404,7 @@ theorem claims_rest (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     {d : MachineData} {w pt tv mem : Array EW} {beta mf bf : EW} {s : TState}
     (A : ClSt a L m0 w pt tv mem beta mf bf s #[⟨0, pt.extract 0 L.logMemory, mem.getD 0 0⟩] d)
     (hal : boolRet d = 1) (hr : ShareRun s0 L w pt tv mem beta mf bf s) :
-    Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b25Offset)⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b25Offset)⟩ := by
   have lm := (pre_lay h).log_memory_le
   have lb := (pre_lay h).log_bytecode_le
   refine pushTest hp h b25_in_code (by simp [b25]) b25_next run_b25 (by decide) A hal fun _ A₁ ↦ ?_

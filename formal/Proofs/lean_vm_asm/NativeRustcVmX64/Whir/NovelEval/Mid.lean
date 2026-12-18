@@ -34,25 +34,25 @@ theorem plainLinks {ds : List Directive} {T U : SState} {x : Exit}
 
 theorem branch (hp : Placed code k) (hpre : NovelEvalPre m0) {ds : List Directive} {off next dest : Nat}
     (hin : ds.IsInfixAt code off) (hne : ds ≠ []) (hn : off + ds.length = next)
-    {l : Label} (hl : Labels.label l = Host.addrOf (k + dest)) {T U : SState} {b : Bool}
+    {l : Label} (hl : Kraken.Labels.label! l = Host.addrOf (k + dest)) {T U : SState} {b : Bool}
     (hc : ∀ d : MachineData, (condOf ds T).eval (envS m0 d F [] (vals m0) 0) = b)
     (hok : plainOk ds T U (.cond (condOf ds T) l) = true)
     (hU : U.regions = [F + 8] ∧ U.flags = atomFlags ∧ U.labels = [] ∧ U.aliases = [] ∧ U.bounds = [] ∧
       U.known = [] ∧ U.roRegions = [])
     {st : MachineState} (h : At0 m0 k off T st) :
-    Eventually (step1 Host.exe) (At0 m0 k (if b then dest else next) U) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (At0 m0 k (if b then dest else next) U) st := by
   obtain ⟨hsz, hfl, hlab, hal, hbd, hkw, hro⟩ := hU
   exact jcond (hknown := hkw) (hro := hro) hp (lay0 hpre) hin hne hn hl (Bool.and_eq_true_iff.mp hok).1
     (fun d _ _ ↦ hc d) (fun _ _ _ _ ↦ plainLinks hok) hsz hfl hlab (fun _ _ ↦ noAl hal) hbd
     (fun _ _ _ _ _ ↦ trivial) h
 
 theorem jump (hp : Placed code k) (hpre : NovelEvalPre m0) {ds : List Directive} {off dest : Nat}
-    (hin : ds.IsInfixAt code off) (hne : ds ≠ []) {l : Label} (hl : Labels.label l = Host.addrOf (k + dest))
+    (hin : ds.IsInfixAt code off) (hne : ds ≠ []) {l : Label} (hl : Kraken.Labels.label! l = Host.addrOf (k + dest))
     {T U : SState} (hok : plainOk ds T U (.jump l) = true)
     (hU : U.regions = [F + 8] ∧ U.flags = atomFlags ∧ U.labels = [] ∧ U.aliases = [] ∧ U.bounds = [] ∧
       U.known = [] ∧ U.roRegions = [])
     {st : MachineState} (h : At0 m0 k off T st) :
-    Eventually (step1 Host.exe) (At0 m0 k dest U) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (At0 m0 k dest U) st := by
   obtain ⟨hsz, hfl, hlab, hal, hbd, hkw, hro⟩ := hU
   exact jjump (hknown := hkw) (hro := hro) hp (lay0 hpre) hin hne hl (Bool.and_eq_true_iff.mp hok).1
     (fun _ _ _ _ ↦ plainLinks hok) hsz hfl hlab (fun _ _ ↦ noAl hal) hbd (fun _ _ _ _ _ ↦ trivial) h
@@ -63,7 +63,7 @@ theorem fall (hp : Placed code k) (hpre : NovelEvalPre m0) {ds : List Directive}
     (hU : U.regions = [F + 8] ∧ U.flags = atomFlags ∧ U.labels = [] ∧ U.aliases = [] ∧ U.bounds = [] ∧
       U.known = [] ∧ U.roRegions = [])
     {st : MachineState} (h : At0 m0 k off T st) :
-    Eventually (step1 Host.exe) (At0 m0 k next U) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (At0 m0 k next U) st := by
   obtain ⟨hsz, hfl, hlab, hal, hbd, hkw, hro⟩ := hU
   exact jfall (hknown := hkw) (hro := hro) hp (lay0 hpre) hin hne hn (Bool.and_eq_true_iff.mp hok).1
     (fun _ _ _ _ ↦ plainLinks hok) hsz hfl hlab (fun _ _ ↦ noAl hal) hbd (fun _ _ _ _ _ ↦ trivial) h
@@ -203,218 +203,218 @@ theorem cond28_eval (d : MachineData) :
 
 theorem run1_true (hp : Placed code k) (hpre : NovelEvalPre m0) {st : MachineState}
     (hc : decide (32 < cnt m0) = true)
-    (h : At0 m0 k b1Offset t1 st) : Eventually (step1 Host.exe) (At0 m0 k b53Offset t1) st :=
+    (h : At0 m0 k b1Offset t1 st) : Eventually (step1 Host.exe Host.gotSlot?) (At0 m0 k b53Offset t1) st :=
   branch (T := t1) (U := t1) (l := label_19) (dest := b53Offset) (next := b2Offset) hp hpre b1_in_code (by decide +kernel) (by decide +kernel)
     (hp.label label_19_at) (fun d ↦ (cond1_eval d).trans hc) (by decide +kernel)
     ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ h
 
 theorem run1_false (hp : Placed code k) (hpre : NovelEvalPre m0) {st : MachineState}
     (hc : decide (32 < cnt m0) = false)
-    (h : At0 m0 k b1Offset t1 st) : Eventually (step1 Host.exe) (At0 m0 k b2Offset t1) st :=
+    (h : At0 m0 k b1Offset t1 st) : Eventually (step1 Host.exe Host.gotSlot?) (At0 m0 k b2Offset t1) st :=
   branch (T := t1) (U := t1) (l := label_19) (dest := b53Offset) (next := b2Offset) hp hpre b1_in_code (by decide +kernel) (by decide +kernel)
     (hp.label label_19_at) (fun d ↦ (cond1_eval d).trans hc) (by decide +kernel)
     ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ h
 
 theorem run2_true (hp : Placed code k) (hpre : NovelEvalPre m0) {st : MachineState}
     (hc : decide (wn m0 = 0) = true)
-    (h : At0 m0 k b2Offset t1 st) : Eventually (step1 Host.exe) (At0 m0 k b11Offset t11) st :=
+    (h : At0 m0 k b2Offset t1 st) : Eventually (step1 Host.exe Host.gotSlot?) (At0 m0 k b11Offset t11) st :=
   branch (T := t1) (U := t11) (l := label_7) (dest := b11Offset) (next := b3Offset) hp hpre b2_in_code (by decide +kernel) (by decide +kernel)
     (hp.label label_7_at) (fun d ↦ (cond2_eval d).trans hc) (by decide +kernel)
     ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ h
 
 theorem run2_false (hp : Placed code k) (hpre : NovelEvalPre m0) {st : MachineState}
     (hc : decide (wn m0 = 0) = false)
-    (h : At0 m0 k b2Offset t1 st) : Eventually (step1 Host.exe) (At0 m0 k b3Offset t3) st :=
+    (h : At0 m0 k b2Offset t1 st) : Eventually (step1 Host.exe Host.gotSlot?) (At0 m0 k b3Offset t3) st :=
   branch (T := t1) (U := t3) (l := label_7) (dest := b11Offset) (next := b3Offset) hp hpre b2_in_code (by decide +kernel) (by decide +kernel)
     (hp.label label_7_at) (fun d ↦ (cond2_eval d).trans hc) (by decide +kernel)
     ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ h
 
 theorem run3_true (hp : Placed code k) (hpre : NovelEvalPre m0) {st : MachineState}
     (hc : decide (cnt m0 < 2) = true)
-    (h : At0 m0 k b3Offset t3 st) : Eventually (step1 Host.exe) (At0 m0 k b11Offset t11) st :=
+    (h : At0 m0 k b3Offset t3 st) : Eventually (step1 Host.exe Host.gotSlot?) (At0 m0 k b11Offset t11) st :=
   branch (T := t3) (U := t11) (l := label_7) (dest := b11Offset) (next := b4Offset) hp hpre b3_in_code (by decide +kernel) (by decide +kernel)
     (hp.label label_7_at) (fun d ↦ (cond3_eval d).trans hc) (by decide +kernel)
     ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ h
 
 theorem run3_false (hp : Placed code k) (hpre : NovelEvalPre m0) {st : MachineState}
     (hc : decide (cnt m0 < 2) = false)
-    (h : At0 m0 k b3Offset t3 st) : Eventually (step1 Host.exe) (At0 m0 k b4Offset t3) st :=
+    (h : At0 m0 k b3Offset t3 st) : Eventually (step1 Host.exe Host.gotSlot?) (At0 m0 k b4Offset t3) st :=
   branch (T := t3) (U := t3) (l := label_7) (dest := b11Offset) (next := b4Offset) hp hpre b3_in_code (by decide +kernel) (by decide +kernel)
     (hp.label label_7_at) (fun d ↦ (cond3_eval d).trans hc) (by decide +kernel)
     ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ h
 
 theorem run5_true (hp : Placed code k) (hpre : NovelEvalPre m0) {st : MachineState}
     (hc : decide (wn m0 = 1) = true)
-    (h : At0 m0 k b5Offset t5 st) : Eventually (step1 Host.exe) (At0 m0 k b46Offset (tMin 2)) st :=
+    (h : At0 m0 k b5Offset t5 st) : Eventually (step1 Host.exe Host.gotSlot?) (At0 m0 k b46Offset (tMin 2)) st :=
   branch (T := t5) (U := (tMin 2)) (l := label_15) (dest := b46Offset) (next := b6Offset) hp hpre b5_in_code (by decide +kernel) (by decide +kernel)
     (hp.label label_15_at) (fun d ↦ (cond5_eval d).trans hc) (by decide +kernel)
     ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ h
 
 theorem run5_false (hp : Placed code k) (hpre : NovelEvalPre m0) {st : MachineState}
     (hc : decide (wn m0 = 1) = false)
-    (h : At0 m0 k b5Offset t5 st) : Eventually (step1 Host.exe) (At0 m0 k b6Offset t6) st :=
+    (h : At0 m0 k b5Offset t5 st) : Eventually (step1 Host.exe Host.gotSlot?) (At0 m0 k b6Offset t6) st :=
   branch (T := t5) (U := t6) (l := label_15) (dest := b46Offset) (next := b6Offset) hp hpre b5_in_code (by decide +kernel) (by decide +kernel)
     (hp.label label_15_at) (fun d ↦ (cond5_eval d).trans hc) (by decide +kernel)
     ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ h
 
 theorem run6_true (hp : Placed code k) (hpre : NovelEvalPre m0) {st : MachineState}
     (hc : decide (cnt m0 = 2) = true)
-    (h : At0 m0 k b6Offset t6 st) : Eventually (step1 Host.exe) (At0 m0 k b46Offset (tMin 2)) st :=
+    (h : At0 m0 k b6Offset t6 st) : Eventually (step1 Host.exe Host.gotSlot?) (At0 m0 k b46Offset (tMin 2)) st :=
   branch (T := t6) (U := (tMin 2)) (l := label_15) (dest := b46Offset) (next := b7Offset) hp hpre b6_in_code (by decide +kernel) (by decide +kernel)
     (hp.label label_15_at) (fun d ↦ (cond6_eval d).trans hc) (by decide +kernel)
     ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ h
 
 theorem run6_false (hp : Placed code k) (hpre : NovelEvalPre m0) {st : MachineState}
     (hc : decide (cnt m0 = 2) = false)
-    (h : At0 m0 k b6Offset t6 st) : Eventually (step1 Host.exe) (At0 m0 k b7Offset (noWindow t7)) st :=
+    (h : At0 m0 k b6Offset t6 st) : Eventually (step1 Host.exe Host.gotSlot?) (At0 m0 k b7Offset (noWindow t7)) st :=
   branch (T := t6) (U := (noWindow t7)) (l := label_15) (dest := b46Offset) (next := b7Offset) hp hpre b6_in_code (by decide +kernel) (by decide +kernel)
     (hp.label label_15_at) (fun d ↦ (cond6_eval d).trans hc) (by decide +kernel)
     ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ h
 
 theorem run9_true (hp : Placed code k) (hpre : NovelEvalPre m0) {st : MachineState}
     (hc : decide (wn m0 ≠ 2) = true)
-    (h : At0 m0 k b9Offset t9 st) : Eventually (step1 Host.exe) (At0 m0 k b13Offset t10a) st :=
+    (h : At0 m0 k b9Offset t9 st) : Eventually (step1 Host.exe Host.gotSlot?) (At0 m0 k b13Offset t10a) st :=
   branch (T := t9) (U := t10a) (l := label_9) (dest := b13Offset) (next := b10Offset) hp hpre b9_in_code (by decide +kernel) (by decide +kernel)
     (hp.label label_9_at) (fun d ↦ (cond9_eval d).trans hc) (by decide +kernel)
     ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ h
 
 theorem run9_false (hp : Placed code k) (hpre : NovelEvalPre m0) {st : MachineState}
     (hc : decide (wn m0 ≠ 2) = false)
-    (h : At0 m0 k b9Offset t9 st) : Eventually (step1 Host.exe) (At0 m0 k b10Offset t10a) st :=
+    (h : At0 m0 k b9Offset t9 st) : Eventually (step1 Host.exe Host.gotSlot?) (At0 m0 k b10Offset t10a) st :=
   branch (T := t9) (U := t10a) (l := label_9) (dest := b13Offset) (next := b10Offset) hp hpre b9_in_code (by decide +kernel) (by decide +kernel)
     (hp.label label_9_at) (fun d ↦ (cond9_eval d).trans hc) (by decide +kernel)
     ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ h
 
 theorem run11_true (hp : Placed code k) (hpre : NovelEvalPre m0) {st : MachineState}
     (hc : decide (cnt m0 ≠ 0) = true)
-    (h : At0 m0 k b11Offset t11 st) : Eventually (step1 Host.exe) (At0 m0 k b47Offset (tSmall (.lit 1))) st :=
+    (h : At0 m0 k b11Offset t11 st) : Eventually (step1 Host.exe Host.gotSlot?) (At0 m0 k b47Offset (tSmall (.lit 1))) st :=
   branch (T := t11) (U := (tSmall (.lit 1))) (l := label_16) (dest := b47Offset) (next := b12Offset) hp hpre b11_in_code (by decide +kernel) (by decide +kernel)
     (hp.label label_16_at) (fun d ↦ (cond11_eval d).trans hc) (by decide +kernel)
     ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ h
 
 theorem run11_false (hp : Placed code k) (hpre : NovelEvalPre m0) {st : MachineState}
     (hc : decide (cnt m0 ≠ 0) = false)
-    (h : At0 m0 k b11Offset t11 st) : Eventually (step1 Host.exe) (At0 m0 k b12Offset (tSmall (.lit 1))) st :=
+    (h : At0 m0 k b11Offset t11 st) : Eventually (step1 Host.exe Host.gotSlot?) (At0 m0 k b12Offset (tSmall (.lit 1))) st :=
   branch (T := t11) (U := (tSmall (.lit 1))) (l := label_16) (dest := b47Offset) (next := b12Offset) hp hpre b11_in_code (by decide +kernel) (by decide +kernel)
     (hp.label label_16_at) (fun d ↦ (cond11_eval d).trans hc) (by decide +kernel)
     ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ h
 
 theorem run13_true (hp : Placed code k) (hpre : NovelEvalPre m0) {st : MachineState}
     (hc : decide (cnt m0 < 5) = true)
-    (h : At0 m0 k b13Offset t10a st) : Eventually (step1 Host.exe) (At0 m0 k b46Offset (tMin 4)) st :=
+    (h : At0 m0 k b13Offset t10a st) : Eventually (step1 Host.exe Host.gotSlot?) (At0 m0 k b46Offset (tMin 4)) st :=
   branch (T := t10a) (U := (tMin 4)) (l := label_15) (dest := b46Offset) (next := b14Offset) hp hpre b13_in_code (by decide +kernel) (by decide +kernel)
     (hp.label label_15_at) (fun d ↦ (cond13_eval d).trans hc) (by decide +kernel)
     ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ h
 
 theorem run13_false (hp : Placed code k) (hpre : NovelEvalPre m0) {st : MachineState}
     (hc : decide (cnt m0 < 5) = false)
-    (h : At0 m0 k b13Offset t10a st) : Eventually (step1 Host.exe) (At0 m0 k b14Offset (noWindow t14)) st :=
+    (h : At0 m0 k b13Offset t10a st) : Eventually (step1 Host.exe Host.gotSlot?) (At0 m0 k b14Offset (noWindow t14)) st :=
   branch (T := t10a) (U := (noWindow t14)) (l := label_15) (dest := b46Offset) (next := b14Offset) hp hpre b13_in_code (by decide +kernel) (by decide +kernel)
     (hp.label label_15_at) (fun d ↦ (cond13_eval d).trans hc) (by decide +kernel)
     ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ h
 
 theorem run18_true (hp : Placed code k) (hpre : NovelEvalPre m0) {st : MachineState}
     (hc : decide (wn m0 = 3) = true)
-    (h : At0 m0 k b18Offset t18 st) : Eventually (step1 Host.exe) (At0 m0 k b10Offset t10b) st :=
+    (h : At0 m0 k b18Offset t18 st) : Eventually (step1 Host.exe Host.gotSlot?) (At0 m0 k b10Offset t10b) st :=
   branch (T := t18) (U := t10b) (l := label_6) (dest := b10Offset) (next := b19Offset) hp hpre b18_in_code (by decide +kernel) (by decide +kernel)
     (hp.label label_6_at) (fun d ↦ (cond18_eval d).trans hc) (by decide +kernel)
     ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ h
 
 theorem run18_false (hp : Placed code k) (hpre : NovelEvalPre m0) {st : MachineState}
     (hc : decide (wn m0 = 3) = false)
-    (h : At0 m0 k b18Offset t18 st) : Eventually (step1 Host.exe) (At0 m0 k b19Offset t10b) st :=
+    (h : At0 m0 k b18Offset t18 st) : Eventually (step1 Host.exe Host.gotSlot?) (At0 m0 k b19Offset t10b) st :=
   branch (T := t18) (U := t10b) (l := label_6) (dest := b10Offset) (next := b19Offset) hp hpre b18_in_code (by decide +kernel) (by decide +kernel)
     (hp.label label_6_at) (fun d ↦ (cond18_eval d).trans hc) (by decide +kernel)
     ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ h
 
 theorem run19_true (hp : Placed code k) (hpre : NovelEvalPre m0) {st : MachineState}
     (hc : decide (cnt m0 < 9) = true)
-    (h : At0 m0 k b19Offset t10b st) : Eventually (step1 Host.exe) (At0 m0 k b46Offset (tMin 8)) st :=
+    (h : At0 m0 k b19Offset t10b st) : Eventually (step1 Host.exe Host.gotSlot?) (At0 m0 k b46Offset (tMin 8)) st :=
   branch (T := t10b) (U := (tMin 8)) (l := label_15) (dest := b46Offset) (next := b20Offset) hp hpre b19_in_code (by decide +kernel) (by decide +kernel)
     (hp.label label_15_at) (fun d ↦ (cond19_eval d).trans hc) (by decide +kernel)
     ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ h
 
 theorem run19_false (hp : Placed code k) (hpre : NovelEvalPre m0) {st : MachineState}
     (hc : decide (cnt m0 < 9) = false)
-    (h : At0 m0 k b19Offset t10b st) : Eventually (step1 Host.exe) (At0 m0 k b20Offset (noWindow t20)) st :=
+    (h : At0 m0 k b19Offset t10b st) : Eventually (step1 Host.exe Host.gotSlot?) (At0 m0 k b20Offset (noWindow t20)) st :=
   branch (T := t10b) (U := (noWindow t20)) (l := label_15) (dest := b46Offset) (next := b20Offset) hp hpre b19_in_code (by decide +kernel) (by decide +kernel)
     (hp.label label_15_at) (fun d ↦ (cond19_eval d).trans hc) (by decide +kernel)
     ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ h
 
 theorem run28_true (hp : Placed code k) (hpre : NovelEvalPre m0) {st : MachineState}
     (hc : decide (wn m0 = 4 ∨ cnt m0 < 17) = true)
-    (h : At0 m0 k b28Offset t28 st) : Eventually (step1 Host.exe) (At0 m0 k b46Offset (tMin 16)) st :=
+    (h : At0 m0 k b28Offset t28 st) : Eventually (step1 Host.exe Host.gotSlot?) (At0 m0 k b46Offset (tMin 16)) st :=
   branch (T := t28) (U := (tMin 16)) (l := label_15) (dest := b46Offset) (next := b29Offset) hp hpre b28_in_code (by decide +kernel) (by decide +kernel)
     (hp.label label_15_at) (fun d ↦ (cond28_eval d).trans hc) (by decide +kernel)
     ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ h
 
 theorem run28_false (hp : Placed code k) (hpre : NovelEvalPre m0) {st : MachineState}
     (hc : decide (wn m0 = 4 ∨ cnt m0 < 17) = false)
-    (h : At0 m0 k b28Offset t28 st) : Eventually (step1 Host.exe) (At0 m0 k b29Offset (noWindow t29)) st :=
+    (h : At0 m0 k b28Offset t28 st) : Eventually (step1 Host.exe Host.gotSlot?) (At0 m0 k b29Offset (noWindow t29)) st :=
   branch (T := t28) (U := (noWindow t29)) (l := label_15) (dest := b46Offset) (next := b29Offset) hp hpre b28_in_code (by decide +kernel) (by decide +kernel)
     (hp.label label_15_at) (fun d ↦ (cond28_eval d).trans hc) (by decide +kernel)
     ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ h
 
 theorem run10_t10a (hp : Placed code k) (hpre : NovelEvalPre m0) {st : MachineState}
-    (h : At0 m0 k b10Offset t10a st) : Eventually (step1 Host.exe) (At0 m0 k b46Offset (tMin 4)) st :=
+    (h : At0 m0 k b10Offset t10a st) : Eventually (step1 Host.exe Host.gotSlot?) (At0 m0 k b46Offset (tMin 4)) st :=
   jump hp hpre b10_in_code (by decide +kernel) (hp.label label_15_at)
     (by decide +kernel) ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ h
 
 theorem run10_t10b (hp : Placed code k) (hpre : NovelEvalPre m0) {st : MachineState}
-    (h : At0 m0 k b10Offset t10b st) : Eventually (step1 Host.exe) (At0 m0 k b46Offset (tMin 8)) st :=
+    (h : At0 m0 k b10Offset t10b st) : Eventually (step1 Host.exe Host.gotSlot?) (At0 m0 k b46Offset (tMin 8)) st :=
   jump hp hpre b10_in_code (by decide +kernel) (hp.label label_15_at)
     (by decide +kernel) ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ h
 
 theorem run45_t45 (hp : Placed code k) (hpre : NovelEvalPre m0) {st : MachineState}
-    (h : At0 m0 k b45Offset t45 st) : Eventually (step1 Host.exe) (At0 m0 k b46Offset (tMin 32)) st :=
+    (h : At0 m0 k b45Offset t45 st) : Eventually (step1 Host.exe Host.gotSlot?) (At0 m0 k b46Offset (tMin 32)) st :=
   fall hp hpre b45_in_code (by decide +kernel) (by decide +kernel)
     (by decide +kernel) ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ h
 
-theorem double0 (hp : Placed code k) (hkmul : Spec (Labels.label scalarLabel) KmulPre KmulPost)
+theorem double0 (hp : Placed code k) (hkmul : Spec (Kraken.Labels.label! scalarLabel) KmulPre KmulPost)
     (hpre : NovelEvalPre m0) (hj : 0 < wn m0) (hs : (basisOf m0 0).size = 1) (hc : 1 < cnt m0)
     {st : MachineState} (h : At0 m0 k b4Offset t3 st) :
-    Eventually (step1 Host.exe) (At0 m0 k b5Offset t5) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (At0 m0 k b5Offset t5) st := by
   have hw : AtN m0 k b4Offset (whatWin m0 0) t4 st := window h (by decide +kernel) rfl rfl
   have hC := chain hp hkmul hpre hj hs hc (by decide) group0 (by decide) group0_ok hw
   exact hC.mono fun _ h' ↦ unwindow h' (by decide +kernel) rfl rfl
 
-theorem double1 (hp : Placed code k) (hkmul : Spec (Labels.label scalarLabel) KmulPre KmulPost)
+theorem double1 (hp : Placed code k) (hkmul : Spec (Kraken.Labels.label! scalarLabel) KmulPre KmulPost)
     (hpre : NovelEvalPre m0) (hj : 1 < wn m0) (hs : (basisOf m0 1).size = 2) (hc : 2 < cnt m0)
     {st : MachineState} (h : At0 m0 k b7Offset (noWindow t7) st) :
-    Eventually (step1 Host.exe) (At0 m0 k b9Offset t9) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (At0 m0 k b9Offset t9) st := by
   have hw : AtN m0 k b7Offset (whatWin m0 1) t7 st := window h (by decide +kernel) rfl rfl
   have hC := chain hp hkmul hpre hj hs hc (by decide) group1 (by decide) group1_ok hw
   exact hC.mono fun _ h' ↦ unwindow h' (by decide +kernel) rfl rfl
 
-theorem double2 (hp : Placed code k) (hkmul : Spec (Labels.label scalarLabel) KmulPre KmulPost)
+theorem double2 (hp : Placed code k) (hkmul : Spec (Kraken.Labels.label! scalarLabel) KmulPre KmulPost)
     (hpre : NovelEvalPre m0) (hj : 2 < wn m0) (hs : (basisOf m0 2).size = 4) (hc : 4 < cnt m0)
     {st : MachineState} (h : At0 m0 k b14Offset (noWindow t14) st) :
-    Eventually (step1 Host.exe) (At0 m0 k b18Offset t18) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (At0 m0 k b18Offset t18) st := by
   have hw : AtN m0 k b14Offset (whatWin m0 2) t14 st := window h (by decide +kernel) rfl rfl
   have hC := chain hp hkmul hpre hj hs hc (by decide) group2 (by decide) group2_ok hw
   exact hC.mono fun _ h' ↦ unwindow h' (by decide +kernel) rfl rfl
 
-theorem double3 (hp : Placed code k) (hkmul : Spec (Labels.label scalarLabel) KmulPre KmulPost)
+theorem double3 (hp : Placed code k) (hkmul : Spec (Kraken.Labels.label! scalarLabel) KmulPre KmulPost)
     (hpre : NovelEvalPre m0) (hj : 3 < wn m0) (hs : (basisOf m0 3).size = 8) (hc : 8 < cnt m0)
     {st : MachineState} (h : At0 m0 k b20Offset (noWindow t20) st) :
-    Eventually (step1 Host.exe) (At0 m0 k b28Offset t28) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (At0 m0 k b28Offset t28) st := by
   have hw : AtN m0 k b20Offset (whatWin m0 3) t20 st := window h (by decide +kernel) rfl rfl
   have hC := chain hp hkmul hpre hj hs hc (by decide) group3 (by decide) group3_ok hw
   exact hC.mono fun _ h' ↦ unwindow h' (by decide +kernel) rfl rfl
 
-theorem double4 (hp : Placed code k) (hkmul : Spec (Labels.label scalarLabel) KmulPre KmulPost)
+theorem double4 (hp : Placed code k) (hkmul : Spec (Kraken.Labels.label! scalarLabel) KmulPre KmulPost)
     (hpre : NovelEvalPre m0) (hj : 4 < wn m0) (hs : (basisOf m0 4).size = 16) (hc : 16 < cnt m0)
     {st : MachineState} (h : At0 m0 k b29Offset (noWindow t29) st) :
-    Eventually (step1 Host.exe) (At0 m0 k b45Offset t45) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (At0 m0 k b45Offset t45) st := by
   have hw : AtN m0 k b29Offset (whatWin m0 4) t29 st := window h (by decide +kernel) rfl rfl
   have hC := chain hp hkmul hpre hj hs hc (by decide) group4 (by decide) group4_ok hw
   exact hC.mono fun _ h' ↦ unwindow h' (by decide +kernel) rfl rfl
 
 
 /-- The guarded straight-line `What` blocks finish with the same stopped basis as the model. -/
-theorem basis (hp : Placed code k) (hkmul : Spec (Labels.label scalarLabel) KmulPre KmulPost)
+theorem basis (hp : Placed code k) (hkmul : Spec (Kraken.Labels.label! scalarLabel) KmulPre KmulPost)
     (hpre : NovelEvalPre m0) (hc : cnt m0 ≤ 32) {st : MachineState} (h : At0 m0 k b2Offset t1 st) :
-    Eventually (step1 Host.exe) (Ready m0 k) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Ready m0 k) st := by
   have h0 : (basisOf m0 0).size = 1 := by simp [basisOf, NativeRustcVm.Whir.novelPre_zero]
   by_cases hw0 : wn m0 = 0
   · exact (run2_true hp hpre (by simp [hw0]) h).mono fun _ h' ↦ .inr ⟨by rwa [hw0], h'⟩

@@ -23,7 +23,7 @@ variable [Host] {r : Run}
 
 /-- A state at a known pc, then on. -/
 theorem ev_at {R : MachineState → Prop} {st : MachineState} {a : Int64} (h : st.pc = a)
-    (k : Eventually (step1 Host.exe) R ⟨st.data, a⟩) : Eventually (step1 Host.exe) R st := by
+    (k : Eventually (step1 Host.exe Host.gotSlot?) R ⟨st.data, a⟩) : Eventually (step1 Host.exe Host.gotSlot?) R st := by
   obtain ⟨d, pc⟩ := st
   subst h
   exact k
@@ -31,7 +31,7 @@ theorem ev_at {R : MachineState → Prop} {st : MachineState} {a : Int64} (h : s
 /-- **The trees** from tree `c`'s head: the end of the loop, `AtRoots` at `b70`. -/
 theorem trees_spec (ht : TreeSpec) (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) :
     ∀ n c, c + n = 17 → ∀ m, r.AtTree c m →
-      Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b70Offset ∧ r.AtRoots st.data)
+      Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ st.pc = r.pc b70Offset ∧ r.AtRoots st.data)
         ⟨m, r.pc b34Offset⟩ := by
   intro n
   induction n with

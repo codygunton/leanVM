@@ -20,7 +20,7 @@ set_option linter.concreteInstances false in
 /-- Store the final claim and return success, restoring every saved register. -/
 theorem finish (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + b4Offset))
     (c : Ctx s p qs m0) (h : H4 s p qs m0 st.data) :
-    Eventually (step1 Host.exe) (fun d ↦ d.pc = retOf m0 ∧ rspOf d.data = rspOf m0 + 8#64 ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun d ↦ d.pc = retOf m0 ∧ rspOf d.data = rspOf m0 + 8#64 ∧
       GlueLevelPost s p qs m0 d.data) st := by
   let E := frameEnv m0 st.data 112 [(pOf m0,24)]
   have wf : E.WF := c.frame h.frame.kept (by

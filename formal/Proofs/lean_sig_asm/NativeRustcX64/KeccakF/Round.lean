@@ -30,7 +30,7 @@ theorem length_rcBytes : rcBytes.length = 192 := by
   rfl
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- The round constants are outside every write made by either half. -/
 theorem rcAt_of_same {m0 m : MachineData} (hpre : KeccakFPre m0)
@@ -97,7 +97,7 @@ theorem second_next : Common.KeccakF.b1Offset + firstHalf.length + secondHalf.le
 /-- The first unrolled round ends at the intermediate lane layout. -/
 theorem first_step {k : Nat} (hp : Placed Common.KeccakF.code k) {m0 : MachineData}
     (hpre : KeccakFPre m0) {i : Nat} (hi : i + 1 < 24) {m : MachineData} (hA : At m0 i m) :
-    Eventually (step1 Host.exe) (fun st => MidAt m0 (i + 1) st.data ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st => MidAt m0 (i + 1) st.data ∧
       st.pc = Host.addrOf (k + (Common.KeccakF.b1Offset + firstHalf.length)))
       ⟨m, Host.addrOf (k + Common.KeccakF.b1Offset)⟩ := by
   let env := roundEnv m0 m i
@@ -156,7 +156,7 @@ theorem first_step {k : Nat} (hp : Placed Common.KeccakF.code k) {m0 : MachineDa
 theorem second_step {k : Nat} (hp : Placed Common.KeccakF.code k) {m0 : MachineData}
     (hpre : KeccakFPre m0) {i : Nat} (hi : i + 1 < 24) {m : MachineData}
     (hA : MidAt m0 (i + 1) m) :
-    Eventually (step1 Host.exe) (fun st => At m0 (i + 2) st.data ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st => At m0 (i + 2) st.data ∧
       st.pc = if i + 2 = 24 then Host.addrOf (k + Common.KeccakF.b2Offset)
         else Host.addrOf (k + Common.KeccakF.b1Offset))
       ⟨m, Host.addrOf (k + (Common.KeccakF.b1Offset + firstHalf.length))⟩ := by
@@ -217,7 +217,7 @@ theorem second_step {k : Nat} (hp : Placed Common.KeccakF.code k) {m0 : MachineD
     · exact allOf_imp (fun p hp h => by
         rw [show i + 2 = (i + 1) + 1 by omega, stAfter_succ m0 hi, par_round _ _ (hc p hp)]
         exact h) hpar
-  · have hlab : Labels.label Common.KeccakF.label_1 = Host.addrOf (k + Common.KeccakF.b1Offset) :=
+  · have hlab : Kraken.Labels.label! Common.KeccakF.label_1 = Host.addrOf (k + Common.KeccakF.b1Offset) :=
       hp.label Common.KeccakF.label_1_at
     simp only [PcOk] at hpc
     rw [hpc, hlab]
@@ -237,7 +237,7 @@ theorem second_step {k : Nat} (hp : Placed Common.KeccakF.code k) {m0 : MachineD
 /-- **One pair of rounds of the loop.** -/
 theorem round_step {k : Nat} (hp : Placed Common.KeccakF.code k) {m0 : MachineData}
     (hpre : KeccakFPre m0) {i : Nat} (hi : i + 1 < 24) {m : MachineData} (hA : At m0 i m) :
-    Eventually (step1 Host.exe) (fun st => At m0 (i + 2) st.data ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st => At m0 (i + 2) st.data ∧
       st.pc = if i + 2 = 24 then Host.addrOf (k + Common.KeccakF.b2Offset)
         else Host.addrOf (k + Common.KeccakF.b1Offset))
       ⟨m, Host.addrOf (k + Common.KeccakF.b1Offset)⟩ := by

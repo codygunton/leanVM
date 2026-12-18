@@ -15,7 +15,7 @@ set_option linter.concreteInstances false
 
 public section
 
-abbrev PushClaimSpec [Host] := ∀ xs, Spec (Labels.label NativeRustcVmX64.Vm.PushClaim.entryLabel)
+abbrev PushClaimSpec [Host] := ∀ xs, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.PushClaim.entryLabel)
   (PushClaimPre xs) (PushClaimPost xs)
 
 variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData} {k : Nat}
@@ -24,7 +24,7 @@ variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : Mac
 theorem claimCall (h : VerifyBusBalancePre a s0 L m0) (hclaim : PushClaimSpec)
     {s : TState} {t : MachineState} {next : Int64} {xs : Array ColumnClaimW} {pt : Array EW}
     {j id o : Nat} {v : EW} (hfr : St m0 80 t.data)
-    (hc : t.pc = Labels.label NativeRustcVmX64.Vm.PushClaim.entryLabel ∧ retOf t.data = next)
+    (hc : t.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.PushClaim.entryLabel ∧ retOf t.data = next)
     (hts : TStateAt t.data.dmem (reg m0 .rdi) a s) (hxs : ClaimsWAt t.data.dmem (reg m0 .rcx) xs)
     (hcap : xs.size < claimCap) (hpt : EWsAt t.data.dmem (loc m0 2320) pt.toList) (hp : pt.size ≤ 63)
     (hj : j ≤ 30) (ho₁ : 88 ≤ o) (ho₂ : o + 24 ≤ 7120) (hv : EWAt t.data.dmem (loc m0 o) v)
@@ -35,8 +35,8 @@ theorem claimCall (h : VerifyBusBalancePre a s0 L m0) (hclaim : PushClaimSpec)
       ClaimsWAt u.dmem (reg m0 .rcx) (xs.push ⟨id, pt.extract 0 j, v⟩) →
       TStateAt u.dmem (reg m0 .rdi) a s →
       (∀ r, calleeSaved r = true → reg u r = reg t.data r) →
-      KeepIv claimIv m0 t.data.dmem u.dmem → Eventually (step1 Host.exe) R ⟨u, next⟩) :
-    Eventually (step1 Host.exe) R t := by
+      KeepIv claimIv m0 t.data.dmem u.dmem → Eventually (step1 Host.exe Host.gotSlot?) R ⟨u, next⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R t := by
   have hS := pre_stack h
   have hle : 7120 - 80 + pushClaimStack ≤ NN := le_pc
   have en : (reg t.data .rcx).toNat = min j pt.size := by rw [ecx, toNat_u64 (by omega)]
@@ -88,8 +88,8 @@ theorem pushBlock (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0) (hcla
     (hlen : len.eval (frameEnv m0 d 7120 [] (fun _ ↦ 0) (Host.addrOf (k + i + b.length)).toBitVec) =
       (min j pt.size).toUInt64.toBitVec)
     (next : ∀ d', ClSt a L m0 w pt tv mem beta mf bf s (xs.push ⟨id, pt.extract 0 j, v⟩) d' →
-      boolRet d' = 1 → Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d', Host.addrOf (k + i')⟩) :
-    Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d, Host.addrOf (k + i)⟩ := by
+      boolRet d' = 1 → Eventually (step1 Host.exe Host.gotSlot?) (Goal a s0 L m0) ⟨d', Host.addrOf (k + i')⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s0 L m0) ⟨d, Host.addrOf (k + i)⟩ := by
   refine claimBlock h (infix_of hi hne hp) hr hm hw (by decide) A.fr fun t hf ht he hpc ↦ ?_
   have hwf := wf0 h A.fr.frame.kept (vars := fun _ ↦ 0) (ret := (Host.addrOf (k + i + b.length)).toBitVec)
   have hmem := A.sm.keep (keepIv_block hwf ht (writesIn_of_mid hm) (W0.reg0 hw) (by decide) (by decide))
@@ -118,8 +118,8 @@ theorem pushTest (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     {w pt tv mem : Array EW} {beta mf bf : EW} {s : TState} {xs : Array ColumnClaimW} {d : MachineData}
     (A : ClSt a L m0 w pt tv mem beta mf bf s xs d) (hal : boolRet d = 1)
     (next : ∀ u, ClSt a L m0 w pt tv mem beta mf bf s xs u →
-      Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨u, Host.addrOf (k + i')⟩) :
-    Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d, Host.addrOf (k + i)⟩ :=
+      Eventually (step1 Host.exe Host.gotSlot?) (Goal a s0 L m0) ⟨u, Host.addrOf (k + i')⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s0 L m0) ⟨d, Host.addrOf (k + i)⟩ :=
   testAlPhase hp h hi hne hn hr hok A.fr hal fun u hf hd hk ↦
     next u ⟨hf, hd ▸ A.sm, A.regs.keep (fun r hr ↦ hk r (claimRegs_saved r hr).2.2), hd ▸ A.ts, hd ▸ A.cl⟩
 

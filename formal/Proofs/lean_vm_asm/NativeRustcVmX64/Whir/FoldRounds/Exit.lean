@@ -101,7 +101,7 @@ theorem exit (hp : Placed code k) (h : FoldRoundsPre a s w m) {st : MachineState
     (hpc : st.pc = Host.addrOf (k + b4Offset)) (hf : Frame m 96 slots 8 st.data)
     (hrbx : reg st.data .rbx = pA m) (x : Option EW)
     (hx : OptEWAt st.data.dmem (outA m) x) :
-    Eventually (step1 Host.exe) (Returned m st.data x) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Returned m st.data x) st := by
   have hwf := wf h hf
   have hret := hf.load_ret (rest := [(pA m, 24)]) (ret := 0) (vars := fun _ ↦ 0)
     h.1.1 (Nat.le_add_right 96 sumcheckPlainStack)
@@ -113,7 +113,7 @@ theorem exit (hp : Placed code k) (h : FoldRoundsPre a s w m) {st : MachineState
   cases x with
   | none =>
     simp only [tag32 0 (.inl rfl) hx] at pc4
-    change st4.pc = Labels.label label_6 at pc4
+    change st4.pc = Kraken.Labels.label! label_6 at pc4
     rw [hp.label label_6_at] at pc4
     refine exec_at (Transcript.infix_of b6_in_code (by decide) hp) (exec_after run_b4 run_b6)
       hwf (by intro l hh; cases hh) pc4 hm4 fun st6 hm6 pc6 ↦ .done _ ?_

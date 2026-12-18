@@ -11,7 +11,7 @@ open NativeRustcVm (ewOf)
 
 public section
 
-variable [Labels] in
+variable [Kraken.Labels] in
 def eval3 (env : Env) (x : Sym × Sym × Sym) : EW :=
   ewArg (x.1.eval env) (x.2.1.eval env) (x.2.2.eval env)
 
@@ -31,7 +31,7 @@ structure Round (m : MachineData) (c j : Nat) (st : MachineData) : Prop where
     fw m st 80 = BitVec.ofNat 64 (24 * c) ∧ fw m st 200 = reg m .r8 + BitVec.ofNat 64 (24 * c)
   ptr : 2 ≤ j → reg st .rbx = fb m + BitVec.ofNat 64 (woff (j - 1))
 
-variable [Labels] in
+variable [Kraken.Labels] in
 structure Parts (m : MachineData) (c j : Nat) (st : MachineData) : Prop where
   tall : eval3 (localEnv m st) (tallSrc j) = fac m c
   short : eval3 (localEnv m st) (shortSrc j) = ch m c
@@ -63,7 +63,7 @@ private theorem chosen_eval (env : Env) (j : Nat) (a b : Sym) :
 
 /-- Execute one checked call and retain the useful provenance of its surviving locals/registers. -/
 private theorem mul_step (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hS : StackOk m tableWeightsStack) {c j : Nat} (hj : j < 6)
     {s : MachineState} (hpc : s.pc = Host.addrOf (k + mulOffset j)) (hI : Round m c j s.data)
     {rs : List (BitVec 64 × Nat)}
@@ -79,7 +79,7 @@ private theorem mul_step (hp : Placed code k)
       (∀ dst src, Rebind (after (mulBlock j) (mulStart j)) dst src →
         dst.eval (localEnv m s'.data) = src.eval (Env.ofMachine s.data
           ((fb m, F + 8) :: rs) (fun _ ↦ 0) (Host.addrOf (k + advanceOffset j)).toBitVec)) →
-      Eventually (step1 Host.exe) R s') : Eventually (step1 Host.exe) R s := by
+      Eventually (step1 Host.exe Host.gotSlot?) R s') : Eventually (step1 Host.exe Host.gotSlot?) R s := by
   let env := Env.ofMachine s.data ((fb m, F + 8) :: rs) (fun _ ↦ 0)
     (Host.addrOf (k + advanceOffset j)).toBitVec
   have hnext : k + mulOffset j + (mulBlock j).length = k + advanceOffset j := by
@@ -280,11 +280,11 @@ private theorem transport_parts {s : MachineData} {t : MachineData} {c j : Nat}
     exact eval_L.symm.trans ((he _ _ spill_low).trans (arg_c0 hp))
 
 theorem next_mul (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hS : StackOk m tableWeightsStack) {c j : Nat} (hj : 0 < j) (hj' : j < 6)
     {s : MachineState} (hpc : s.pc = Host.addrOf (k + mulOffset j))
     (hI : Round m c j s.data) (hP : Parts m c j s.data) :
-    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + advanceOffset j) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s' ↦ s'.pc = Host.addrOf (k + advanceOffset j) ∧
       Round m c (j + 1) s'.data ∧ (j < 5 → Parts m c (j + 1) s'.data)) s := by
   refine mul_step hp hmul hS hj' hpc hI (rs := []) (hI.body.wf hS hF) (mid_match hj hI) ?_
     fun s' hc hI' he ↦ .done _ ⟨hc, hI', fun h ↦ transport_parts hj h hP he⟩
@@ -292,7 +292,7 @@ theorem next_mul (hp : Placed code k)
 
 /-- First multiplication, with coordinate limbs split between the element region and registers. -/
 theorem first_mul (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hS : StackOk m tableWeightsStack) (hPt : SliceOk m (reg m .r8) (reg m .r9) tableWeightsStack)
     {c : Nat} {s : MachineState} (hpc : s.pc = Host.addrOf (k + b3Offset))
     (hI : It m c s.data)
@@ -300,7 +300,7 @@ theorem first_mul (hp : Placed code k)
     (h2 : reg s.data .r9 = (ch m c).c2.toBitVec)
     (hT : ∀ x : BitVec 64, x = (ch m c).c0.toBitVec →
       ewArg (reg s.data .rbp ^^^ x) (reg s.data .r14) (reg s.data .rsi) = fac m c) :
-    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + b4Offset) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s' ↦ s'.pc = Host.addrOf (k + b4Offset) ∧
       Round m c 1 s'.data ∧ Parts m c 1 s'.data) s := by
   let e := elemEnv m s.data F (reg m .r8) c (Host.addrOf (k + advanceOffset 0)).toBitVec
   have hlt : c < (reg m .r9).toNat := hI.lt

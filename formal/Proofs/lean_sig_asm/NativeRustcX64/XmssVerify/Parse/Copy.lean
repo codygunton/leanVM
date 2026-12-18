@@ -27,23 +27,23 @@ def Keep2 (r : Run) (d : DataMem) : Prop :=
 
 /-- **At `b3`**: the chain values at `4976`, the path at `1136`; the registers `Regs`, RBP
 `be32(e)`, R14 `memcpy`. -/
-def LS3 (r : Run) [Labels] (m : MachineData) : Prop :=
+def LS3 (r : Run) [Kraken.Labels] (m : MachineData) : Prop :=
   r.Frame m ∧ Keep2 r m.dmem ∧ BytesAt m.dmem (r.off 4976) (slice r.sigB 24 1600) ∧
     BytesAt m.dmem (r.off 1136) (slice r.sigB 1624 640) ∧ Regs r m ∧ Run.RegIs m .rbp r.beReg ∧
-    Run.RegIs m .r14 (Labels.label "memcpy").toBitVec
+    Run.RegIs m .r14 (Kraken.Labels.label! "memcpy").toBitVec
 
 /-- **At `b4`**: the chain values at `4976`, the path at `4336`; the registers of `LS3`. -/
-def LS4 (r : Run) [Labels] (m : MachineData) : Prop :=
+def LS4 (r : Run) [Kraken.Labels] (m : MachineData) : Prop :=
   r.Frame m ∧ Keep2 r m.dmem ∧ BytesAt m.dmem (r.off 4976) (slice r.sigB 24 1600) ∧
     BytesAt m.dmem (r.off 4336) (slice r.sigB 1624 640) ∧ Regs r m ∧ Run.RegIs m .rbp r.beReg ∧
-    Run.RegIs m .r14 (Labels.label "memcpy").toBitVec
+    Run.RegIs m .r14 (Kraken.Labels.label! "memcpy").toBitVec
 
 end
 
 public section
 
 /-- **`be32(e)` in RBP**: `movl 12(%rsp), %ebp` loads `r.beReg`. -/
-theorem load_beReg (r : Run) [Labels] {m : MachineData}
+theorem load_beReg (r : Run) [Kraken.Labels] {m : MachineData}
     (h : BytesAt m.dmem (r.off 12) (be32 r.e)) {vars : Nat → BitVec 64} {ret : BitVec 64} :
     (Sym.load 0 12 4).eval (envIn r m vars ret) = r.beReg := by
   show Env.load _ 0 12 4 = _
@@ -60,7 +60,7 @@ variable (r : Run) [Host]
 `memcpy(4976, 2736, 1600)`: `LS3` at `b3`. -/
 theorem assemble_chains (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}
     (h : LS2 r m) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b3Offset ∧ LS3 r st.data)
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ st.pc = r.pc b3Offset ∧ LS3 r st.data)
       ⟨m, r.pc b2Offset⟩ := by
   obtain ⟨hF, ⟨h160, h12e, h16⟩, hch, hax, hdx, h13, h12, hbx, h15⟩ := h
   have hl : ∀ {o n : Nat}, o + n ≤ 2264 → (slice r.sigB o n).length = n :=
@@ -152,7 +152,7 @@ theorem assemble_chains (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m 
 /-- **`b3`**: `memcpy(4336, 1136, 640)`: `LS4` at `b4`. -/
 theorem assemble_path (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}
     (h : LS3 r m) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b4Offset ∧ LS4 r st.data)
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ st.pc = r.pc b4Offset ∧ LS4 r st.data)
       ⟨m, r.pc b3Offset⟩ := by
   obtain ⟨hF, ⟨⟨h160, h12e, h16⟩, he, hrand, h276⟩, hch, hpath, ⟨h13, h12, hbx, h15⟩, hbp, h14⟩ := h
   have hl : ∀ {o n : Nat}, o + n ≤ 2264 → (slice r.sigB o n).length = n :=

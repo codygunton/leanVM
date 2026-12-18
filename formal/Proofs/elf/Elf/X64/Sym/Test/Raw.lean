@@ -102,10 +102,10 @@ example : (stepOp (.call (.mem ⟨some (.reg .rsp), none, .int64 (-8)⟩) : Oper
     (fun x => (x.2, x.1.loadOne (.ptr 0 24) 8)) =
     some (.call "f", some .retAddr) := by decide +kernel
 
-example [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+example [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {r off : Nat} {l : Label}
     (h : ∀ i < 8, env.mem0.get? (env.base r + BitVec.ofNat 64 (off + i)) =
-      some (byteOf (Labels.label l).toBitVec i)) :
+      some (byteOf (Kraken.Labels.label! l).toBitVec i)) :
     Match env (S.withKnownBytes r off 8 (.label l)) m := hm.withKnownBytes h
 
 end NativeRustcX64.Sym.Test.Raw

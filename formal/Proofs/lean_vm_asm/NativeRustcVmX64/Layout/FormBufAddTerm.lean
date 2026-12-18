@@ -182,7 +182,7 @@ structure Srch (f : FormW) (t : TermW) (m0 st : MachineData) : Prop extends Ctx 
   rbx : reg st .rbx = BitVec.ofNat 64 t.cols.size
 
 /-- A quiet block keeps the context. -/
-theorem Ctx.quiet [Labels] {f : FormW} {t : TermW} {m0 st st' : MachineData}
+theorem Ctx.quiet [Kraken.Labels] {f : FormW} {t : TermW} {m0 st st' : MachineData}
     {rest : List (BitVec 64 × Nat)} {S₀ S : SState} (hc : Ctx f t m0 st)
     (hwf : (frameEnv m0 st 58 rest).WF) (hm₀ : Match (frameEnv m0 st 58 rest) S₀ st)
     (hm : Match (frameEnv m0 st 58 rest) S st') (hq : Quiet S)
@@ -196,7 +196,7 @@ theorem Ctx.quiet [Labels] {f : FormW} {t : TermW} {m0 st st' : MachineData}
     (e .r8 (by simp [keepS])).trans hc.r8⟩
 
 /-- A quiet block keeps the search's registers. -/
-theorem Srch.quiet [Labels] {f : FormW} {t : TermW} {m0 st st' : MachineData}
+theorem Srch.quiet [Kraken.Labels] {f : FormW} {t : TermW} {m0 st st' : MachineData}
     {rest : List (BitVec 64 × Nat)} {S₀ S : SState} (hc : Srch f t m0 st)
     (hwf : (frameEnv m0 st 58 rest).WF) (hm₀ : Match (frameEnv m0 st 58 rest) S₀ st)
     (hm : Match (frameEnv m0 st 58 rest) S st') (hq : Quiet S)
@@ -344,7 +344,7 @@ abbrev Post (f : FormW) (t : TermW) (m0 : MachineData) (st : MachineState) : Pro
 /-- **The epilogue** `b16`. -/
 theorem finish (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineData}
     (hF : Facts f t m0) {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.FormBufAddTerm.b16Offset))
-    (hD : Done f t m0 st.data) : Eventually (step1 Host.exe) (Post f t m0) st := by
+    (hD : Done f t m0 st.data) : Eventually (step1 Host.exe Host.gotSlot?) (Post f t m0) st := by
   have hwf := hF.wf0 hD.frame.kept (st := st.data)
   refine exec_at (infix_of b16_in_code (by simp [b16]) hp) run_b16 hwf nofun hpc
     (match_ofMachine ⟨rfl, trivial⟩ ⟨hD.frame.rsp_eval, trivial⟩ trivial trivial trivial)
@@ -368,7 +368,7 @@ theorem ok (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineData} (hF :
     (hle : (f.addTerm t.cols (cc m0)).size ≤ formCap)
     (hg : FormBufAt st.data.dmem (bb m0) (f.addTerm t.cols (cc m0)))
     (hs : Changes m0 st.data formBufAddTermStack (bb m0) formBufBytes) :
-    Eventually (step1 Host.exe) (Post f t m0) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Post f t m0) st := by
   have hwf := hF.wf0 hf.kept (st := st.data)
   have hm : Match (frameEnv m0 st.data 58 []) regsS st.data :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨hf.rsp_eval, trivial⟩ trivial trivial trivial
@@ -387,7 +387,7 @@ theorem ok (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineData} (hF :
 
 omit [Host] in
 /-- A region pointer's value. -/
-theorem ptr_eval [Labels] {rs : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64}
+theorem ptr_eval [Kraken.Labels] {rs : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64}
     {m : MachineData} {i o : Nat} {b : BitVec 64} {n : Nat} (hb : rs[i]? = some (b, n)) :
     (Sym.ptr i (o : Int)).eval (Env.ofMachine m rs vars ret) = b + BitVec.ofNat 64 o := by
   rw [Sym.eval, Env.base_ofMachine m rs vars ret hb, BitVec.ofInt_natCast]
@@ -402,7 +402,7 @@ private theorem byte_trunc16 (x : BitVec 64) {i : Nat} (hi : i < 2) :
 omit [Host] in
 /-- The four overlapping-width stores copy the 24 source bytes, not the two unspecified
 padding bytes preceding them in the temporary stack slot. -/
-private theorem push_coeff_bytes [Labels] {env : Env} {d : MachineData} {u p b : BitVec 64}
+private theorem push_coeff_bytes [Kraken.Labels] {env : Env} {d : MachineData} {u p b : BitVec 64}
     (hm : Match env (after b14b pushS) d) (hwf : env.WF)
     (hu : env.regions[1]? = some (u, 32)) (hp : env.base 2 = p) (hb : env.regions[0]? = some (b, 66))
     (i : Nat) (hi : i < 24) :
@@ -435,7 +435,7 @@ private theorem push_coeff_bytes [Labels] {env : Env} {d : MachineData} {u p b :
 theorem full (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineData} (hF : Facts f t m0)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.FormBufAddTerm.b13Offset)) (hc : Ctx f t m0 st.data)
     (hn : f.size = 247) (hne : ∀ j (hj : j < f.size), f[j].cols ≠ t.cols) :
-    Eventually (step1 Host.exe) (Post f t m0) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Post f t m0) st := by
   have hwf := hF.wf0 hc.frame.kept (st := st.data)
   have hm : Match (frameEnv m0 st.data 58 []) regsS st.data :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨hc.frame.rsp_eval, trivial⟩ trivial trivial trivial
@@ -460,7 +460,7 @@ theorem full (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineData} (hF
 theorem push (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineData} (hF : Facts f t m0)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.FormBufAddTerm.b14Offset)) (hc : Ctx f t m0 st.data)
     (hlt : f.size < 247) (hne : ∀ j (hj : j < f.size), f[j].cols ≠ t.cols) :
-    Eventually (step1 Host.exe) (Post f t m0) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Post f t m0) st := by
   have hb := hF.bnat
   set n := f.size with hn
   set u := bb m0 + BitVec.ofNat 64 (8 + 32 * n) with hu
@@ -642,7 +642,7 @@ theorem found (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineData} (h
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.FormBufAddTerm.b11Offset)) (hc : Ctx f t m0 st.data) {j : Nat}
     (hj : j < f.size) (heq : f[j].cols = t.cols) (hne : ∀ j' (hj : j' < j), f[j'].cols ≠ t.cols)
     (h10 : reg st.data .r9 = bb m0 + BitVec.ofNat 64 (8 + 32 * j)) :
-    Eventually (step1 Host.exe) (Post f t m0) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Post f t m0) st := by
   have hb := hF.bnat
   have hn := hF.size_le
   set u := bb m0 + BitVec.ofNat 64 (8 + 32 * j) with hu
@@ -704,14 +704,14 @@ abbrev Turn (f : FormW) (t : TermW) (m0 : MachineData) (j : Nat) (st : MachineSt
 
 omit [Host] in
 /-- The frame-only state of a body. -/
-theorem match_regs [Labels] {f : FormW} {t : TermW} {m0 st : MachineData} (hc : Ctx f t m0 st) :
+theorem match_regs [Kraken.Labels] {f : FormW} {t : TermW} {m0 st : MachineData} (hc : Ctx f t m0 st) :
     Match (frameEnv m0 st 58 []) regsS st :=
   match_ofMachine ⟨rfl, trivial⟩ ⟨hc.frame.rsp_eval, trivial⟩ trivial trivial trivial
 
 /-- **`.L9`** (`b4`): past the last term, `b12` appends or fails; else the head at the next term. -/
 theorem next (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineData} (hF : Facts f t m0)
     {j : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.FormBufAddTerm.b4Offset))
-    (hN : Next f t m0 j st.data) : Eventually (step1 Host.exe) (Turn (k := k) f t m0 j) st := by
+    (hN : Next f t m0 j st.data) : Eventually (step1 Host.exe Host.gotSlot?) (Turn (k := k) f t m0 j) st := by
   have hb := hF.bnat
   have hn := hF.size_le
   have hlt := hN.lt
@@ -777,7 +777,7 @@ or the next column. -/
 theorem inner_step (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineData}
     (hF : Facts f t m0) {j c : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.FormBufAddTerm.b7Offset))
     (hI : Inner f t m0 j c st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ Turn (k := k) f t m0 j s ∨
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦ Turn (k := k) f t m0 j s ∨
       (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.FormBufAddTerm.b7Offset) ∧ Inner f t m0 j (c + 1) s.data)) st := by
   have hb := hF.bnat
   have hn := hF.size_le
@@ -886,7 +886,7 @@ comparison. -/
 theorem head_step (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineData}
     (hF : Facts f t m0) {j : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.FormBufAddTerm.b5Offset))
     (hH : Head f t m0 j st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ Turn (k := k) f t m0 j s ∨
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦ Turn (k := k) f t m0 j s ∨
       (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.FormBufAddTerm.b7Offset) ∧ Inner f t m0 j 0 s.data)) st := by
   have hb := hF.bnat
   have hn := hF.size_le
@@ -949,7 +949,7 @@ theorem head_step (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineData
 /-- **A turn of the search**: from the head at term `j`, the end or the head at `j + 1`. -/
 theorem turn (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineData} (hF : Facts f t m0)
     {j : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.FormBufAddTerm.b5Offset))
-    (hH : Head f t m0 j st.data) : Eventually (step1 Host.exe) (Turn (k := k) f t m0 j) st := by
+    (hH : Head f t m0 j st.data) : Eventually (step1 Host.exe Host.gotSlot?) (Turn (k := k) f t m0 j) st := by
   refine Eventually.bind (head_step hp hF hpc hH) fun s h ↦ ?_
   rcases h with h | ⟨hpc', hI⟩
   · exact .done _ h
@@ -962,13 +962,13 @@ theorem turn (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineData} (hF
 
 /-- **`FormBuf::add_term`'s contract.** -/
 theorem formBufAddTerm_spec (hp : Placed code k) (f : FormW) (t : TermW) :
-    Spec (Labels.label NativeRustcVmX64.Vm.FormBufAddTerm.entryLabel) (FormBufAddTermPre f t) (FormBufAddTermPost f t) := by
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.FormBufAddTerm.entryLabel) (FormBufAddTermPre f t) (FormBufAddTermPost f t) := by
   intro m0 hpre
   have hF := Facts.of_pre hpre
   have hb := hF.bnat
   have hn := hF.size_le
   have hd2 := hF.deg_le
-  rw [show Labels.label NativeRustcVmX64.Vm.FormBufAddTerm.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.FormBufAddTerm.b0Offset) from hp.label NativeRustcVmX64.Vm.FormBufAddTerm.entry_at]
+  rw [show Kraken.Labels.label! NativeRustcVmX64.Vm.FormBufAddTerm.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.FormBufAddTerm.b0Offset) from hp.label NativeRustcVmX64.Vm.FormBufAddTerm.entry_at]
   let rest : List (BitVec 64 × Nat) := [(bb m0, 8), (pp m0, 32)]
   have b0' : NativeRustcVm.Apart (fb m0) (58 + 8) (bb m0) 8 := by
     have := hF.bfr (o := 0) (n := 8) (by omega) (by omega)

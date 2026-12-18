@@ -30,7 +30,7 @@ calls a function whose contract (`P`, `Q`) changes memory only in the body's out
 bytes of stack and keeps the callee-saved registers; it returns to a body, the callee-saved
 registers and the frame the block's. -/
 theorem Body.call [Host] {l : Label} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
-    (hspec : Spec (Labels.label l) P Q)
+    (hspec : Spec (Kraken.Labels.label! l) P Q)
     {m0 st : MachineData} {F S L Nc : Nat} {slots : List (Nat × Reg64)} {oa : BitVec 64} {on : Nat}
     {rs : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64}
     {S₀ S₁ : SState} {st1 : MachineState} {next : Int64} {R : MachineState → Prop}
@@ -51,8 +51,8 @@ theorem Body.call [Host] {l : Label} {P : MachineData → Prop} {Q : MachineData
       (∀ r, calleeSaved r = true → reg st2.data r = reg st1.data r) →
       (∀ j < F + 8, st2.data.dmem.get? (stackBelow m0 F + BitVec.ofNat 64 j) =
         st1.data.dmem.get? (stackBelow m0 F + BitVec.ofNat 64 j)) →
-      Eventually (step1 Host.exe) R st2) :
-    Eventually (step1 Host.exe) R st1 := by
+      Eventually (step1 Host.exe Host.gotSlot?) R st2) :
+    Eventually (step1 Host.exe Host.gotSlot?) R st1 := by
   have hS1 := hS.1
   have hS2 := hS.2.1
   have hr0 := (rspOf m0).isLt
@@ -151,7 +151,7 @@ theorem not_frame {m0 : MachineData} {N F : Nat} (hS : StackOk m0 N) (hF : F ≤
   · unfold NativeRustcVm.NoWrap; rw [stackBelow_toNat (by omega)]; omega
 
 /-- Every register its atom but those of `rs`: the others kept. -/
-theorem keptBut_reg [Labels] {st st' : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64}
+theorem keptBut_reg [Kraken.Labels] {st st' : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64}
     {S : SState} {rs : List Reg64} (hm : Match (Env.ofMachine st [] vars ret) S st')
     (h : (allRegs.all fun r ↦ rs.any (· == r) || S.reg r == some (.reg r)) = true) {r : Reg64}
     (hr : r ∉ rs) : reg st' r = reg st r := by

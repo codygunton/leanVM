@@ -35,11 +35,11 @@ variable [Host] {k : Nat}
     BusWAt st.data.dmem (off (reg m0 .r8) workBusOff) bus →
     ClaimsWAt st.data.dmem (off (reg m0 .r8) workClaimsOff) bus.claims → bus.claims.size = 5 →
     OodAt st.data.dmem (off (reg m0 .r8) workOodOff) ood →
-    Eventually (step1 Host.exe) (Done a m0 ((walkTables program P L rate ood bus).run s)) st
+    Eventually (step1 Host.exe Host.gotSlot?) (Done a m0 ((walkTables program P L rate ood bus).run s)) st
 
 /-- The bus call and test implement phase 3 of the verifier walk. -/
 theorem callBus (hp : Placed code k)
-    (hbb : ∀ a s L, Spec (Labels.label NativeRustcVmX64.Vm.VerifyBusBalance.entryLabel)
+    (hbb : ∀ a s L, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.VerifyBusBalance.entryLabel)
       (VerifyBusBalancePre a s L) (VerifyBusBalancePost a s L))
     {a : Region} {m0 : MachineData} (g : Geo a m0) {st : MachineState} (h : At m0 st.data)
     (hpc : st.pc = Host.addrOf (k + b6Offset)) {rate : Nat} (h13 : (reg st.data .r13).toNat = rate)
@@ -49,7 +49,7 @@ theorem callBus (hp : Placed code k)
     (hop : OpenOk a s) {L : LayoutW} (hL : LayoutWAt st.data.dmem (off (reg m0 .r8) workLayoutOff) L)
     {ood : StackClaimW} (hood : OodAt st.data.dmem (off (reg m0 .r8) workOodOff) ood)
     {program : NativeVm.Model.Program} {P : Vector UInt64 4} (cont : TablesCont k a m0 program P L rate) :
-    Eventually (step1 Host.exe) (Done a m0 ((walkBus program P L rate ood).run s)) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Done a m0 ((walkBus program P L rate ood).run s)) st := by
   refine callBlock hp g h b6_in_code (by simp [b6]) exit_b6 ok_b6.1 (by decide) (by decide) hpc
     fun st1 hm1 hC hk1 hs1 hpc1 ↦ ?_
   obtain ⟨-, hrdi, hrsi, hrdx, hrcx, hr14, hk⟩ := ok_b6

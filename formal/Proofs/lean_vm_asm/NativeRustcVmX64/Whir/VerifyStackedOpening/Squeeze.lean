@@ -22,7 +22,7 @@ variable [Host] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {targ
 
 /-- **`squeeze`** on the `TState`'s sponge from a state of the frame at its call. -/
 theorem Parts.squeeze (h : Parts a s layout target coefficients point slices cs z value m0)
-    (hsq : ∀ sp, Spec (Labels.label NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
+    (hsq : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
     {env : Env} {st : MachineState} (hok : Ok m0 st.data 0) {s' : TState}
     (hts : TStateAt st.data.dmem (tA m0) a s') (hsi : reg st.data .rsi = tA m0)
     (hdi : reg st.data .rdi = off (fb m0) 344) {next : Int64}
@@ -34,8 +34,8 @@ theorem Parts.squeeze (h : Parts a s layout target coefficients point slices cs 
       (∀ q, NativeRustcVm.InRange (fb m0) 568 q →
         ¬ NativeRustcVm.InRange (off (fb m0) 344) 24 q →
         st2.data.dmem.get? q = st.data.dmem.get? q) →
-      Eventually (step1 Host.exe) R st2) :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (step1 Host.exe Host.gotSlot?) R st2) :
+    Eventually (step1 Host.exe Host.gotSlot?) R st := by
   have hN : 560 + squeezeStack ≤ verifyStackedOpeningStack := by decide
   have hsp := hok.sp
   have htok := h.wt.2.2.2.1

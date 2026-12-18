@@ -20,11 +20,11 @@ open NativeRustc NativeRustcX64.Sym
 @[expose] public section
 
 /-- The frame's regions and the input buffers: the public key, the raw signature. -/
-abbrev regsIn (r : Run) [Labels] : List (BitVec 64 × Nat) :=
+abbrev regsIn (r : Run) [Kraken.Labels] : List (BitVec 64 × Nat) :=
   r.frameRegs ++ [(r.pkPtr, 40), (r.sigPtr, 2264)]
 
 /-- The environment of the frame and the input buffers, regions 2 to 5 read-only. -/
-abbrev envIn (r : Run) [Labels] (m : MachineData) (vars : Nat → BitVec 64 := fun _ ↦ 0)
+abbrev envIn (r : Run) [Kraken.Labels] (m : MachineData) (vars : Nat → BitVec 64 := fun _ ↦ 0)
     (ret : BitVec 64 := 0) : Env :=
   { Env.ofMachine m (regsIn r) vars ret with roRegions := [2, 3, 4, 5] }
 
@@ -36,7 +36,7 @@ end
 
 public section
 
-variable (r : Run) [Labels]
+variable (r : Run) [Kraken.Labels]
 
 /-- An input buffer apart from the stack is apart from the frame and from the slots below it. -/
 theorem apart_in (hpre : r.Pre) {p : BitVec 64} {len : Nat}

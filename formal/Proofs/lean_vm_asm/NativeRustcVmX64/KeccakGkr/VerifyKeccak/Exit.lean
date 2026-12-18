@@ -42,7 +42,7 @@ theorem finish (hp : Placed code k) (hS : StackOk m verifyKeccakStack) (hb : Fro
     (hok : (reg d .r12).toNat % 256 = (okWord (run s inst values m).isSome).toNat)
     (hout : ∀ pt sl s', run s inst values m = some ((pt, sl), s') →
       TStateAt d.dmem (reg m .rdi) a s' ∧ NativeRustcVm.KeccakGkr.KeccakOutAt d.dmem (keccakOutArg m) pt sl) :
-    Eventually (step1 Host.exe) (Goal a s inst values m) ⟨d, Host.addrOf (k + b44Offset)⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s inst values m) ⟨d, Host.addrOf (k + b44Offset)⟩ := by
   let E := frameEnv m d frameSize [] (fun _ ↦ 0) 0
   have hwf : E.WF := fr_wf0 hb hS front_frame_le
   have hm : Match E bodyS d := match_ofMachine ⟨rfl, trivial⟩ ⟨hb.fr.rsp_eval, trivial⟩ trivial trivial trivial
@@ -67,13 +67,13 @@ theorem finish (hp : Placed code k) (hS : StackOk m verifyKeccakStack) (hb : Fro
 /-- A direct rejecting branch already put zero in R12. -/
 theorem failDirect (hp : Placed code k) (hS : StackOk m verifyKeccakStack) (hb : FrontBody m bodyOff d)
     (hzero : reg d .r12 = 0#64) (hnone : run s inst values m = none) :
-    Eventually (step1 Host.exe) (Goal a s inst values m) ⟨d, Host.addrOf (k + b44Offset)⟩ :=
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s inst values m) ⟨d, Host.addrOf (k + b44Offset)⟩ :=
   finish hp hS hb (by rw [hzero, hnone]; rfl) (by simp [hnone])
 
 /-- The common rejecting branch zeroes R12 before the epilogue. -/
 theorem fail (hp : Placed code k) (hS : StackOk m verifyKeccakStack) (hb : FrontBody m bodyOff d)
     (hnone : run s inst values m = none) :
-    Eventually (step1 Host.exe) (Goal a s inst values m) ⟨d, Host.addrOf (k + b43Offset)⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s inst values m) ⟨d, Host.addrOf (k + b43Offset)⟩ := by
   let E := frameEnv m d frameSize [] (fun _ ↦ 0) 0
   have hwf : E.WF := fr_wf0 hb hS front_frame_le
   have hm : Match E bodyS d := match_ofMachine ⟨rfl, trivial⟩ ⟨hb.fr.rsp_eval, trivial⟩ trivial trivial trivial

@@ -37,8 +37,8 @@ theorem weights_entry (hp : Placed code k) (g : Geo m) (hS : StackOk m verifyLay
     (hIn : WInputs m lp b d.dmem)
     (hsc : WordAt d.dmem (off (wBase m) 112) (.ofBitVec (sA m))) {R : MachineState → Prop}
     (cont : ∀ d', WRun m d.dmem lp b 0 d' → LaneHead m d' 0 →
-      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b66Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b65Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨d', Host.addrOf (k + b66Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨d, Host.addrOf (k + b65Offset)⟩ := by
   have hwf := wf0 hS hb (vars := fun _ ↦ 0) (ret := 0)
   have hm : Match (wEnv m d) bodyS d :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨hb.rsp, trivial⟩ trivial trivial trivial

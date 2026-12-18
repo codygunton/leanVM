@@ -16,12 +16,12 @@ variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Lev
 /-- The non-final dispatch passes the current rate/count and next fold/rate by register,
 and passes the old challenge length, residual domain and work address by value on the stack. -/
 theorem next_step (hp : Placed code k0)
-    (hnl : ∀ a s level w alphas, Spec (Labels.label NativeRustcVmX64.Vm.NextLevel.entryLabel)
+    (hnl : ∀ a s level w alphas, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.NextLevel.entryLabel)
       (NextLevelPre a s level w alphas) (NextLevelPost a s level w alphas))
     (c : Ctx a s0 levels ba b claim m0 rate) {k : Nat} {s : TState} {w : WhirStateW}
     {rs : Array EW} {st : MachineState} (hpc : st.pc = Host.addrOf (k0 + b5Offset))
     (hmu : MidMu a s0 levels b claim m0 rate k s w rs st.data) (hk : k + 1 < levels.length) :
-    Eventually (step1 Host.exe) (fun st' ↦ Goal a s0 levels b claim m0 st' ∨
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st' ↦ Goal a s0 levels b claim m0 st' ∨
       (st'.pc = Host.addrOf (k0 + b1Offset) ∧
         ∃ s' w', Head a s0 levels b claim m0 (k + 1) s' w' st'.data)) st := by
   have hm := hmu.mid

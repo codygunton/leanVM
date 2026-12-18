@@ -84,7 +84,7 @@ theorem TermClaim.call {m d d' : MachineData} {w : WhirStateW} {claim : EW} {lo 
   ⟨hk.word (by decide) (by decide) (by omega) I.c0, hk.word (by decide) (by decide) (by omega) I.c1,
     hk.word (by decide) (by decide) (by omega) I.c2, hk.word (by decide) (by decide) (by omega) I.tailPtr⟩
 
-theorem TermClaim.block [Labels] {m d d' : MachineData} {w : WhirStateW} {claim : EW}
+theorem TermClaim.block [Kraken.Labels] {m d d' : MachineData} {w : WhirStateW} {claim : EW}
     (I : TermClaim m d w claim) {S : SState} {ret : BitVec 64} {rs : List (BitVec 64 × Nat)}
     (wf : (argEnv m d 2256 24 rs (fun _ ↦ 0) ret).WF)
     (hm : Match (argEnv m d 2256 24 rs (fun _ ↦ 0) ret) S d')
@@ -115,14 +115,14 @@ private theorem gotWork (c : Ctx a s level ba b w rounds m) {j n : Nat} (hs : j 
 
 /-- The fused glued evaluator consumes the corresponding suffix of the unrotated point. -/
 private theorem glueCall (hp : Placed code k) (c : Ctx a s level ba b w rounds m)
-    (hge : ∀ g, Spec (Labels.label NativeRustcVmX64.Vm.GluedEval.entryLabel) (GluedEvalPre g) (GluedEvalPost g))
+    (hge : ∀ g, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.GluedEval.entryLabel) (GluedEvalPre g) (GluedEvalPost g))
     {base : MachineData} {st : MachineState} {folded tail : Array EW} {claim weight : EW} {t : TState}
     (T : TailDone a m base w folded tail claim t) {i : Nat} (hi : i < w.glued.size)
     (pc31 : st.pc = Host.addrOf (k + b31Offset)) (I : GluedInv a m base st.data w folded tail claim weight t i)
     {R : MachineState → Prop}
     (cont : ∀ v, v.pc = Host.addrOf (k + b34Offset) → GluedInv a m base v.data w folded tail claim weight t i →
-      EWAt v.data.dmem (loc m 56) (glueValue w tail w.glued[i]) → Eventually (step1 Host.exe) R v) :
-    Eventually (step1 Host.exe) R st := by
+      EWAt v.data.dmem (loc m 56) (glueValue w tail w.glued[i]) → Eventually (step1 Host.exe Host.gotSlot?) R v) :
+    Eventually (step1 Host.exe Host.gotSlot?) R st := by
   let g := w.glued[i]
   let P := termPoint w tail
   let z := P.extract g.foldStart P.size
@@ -268,17 +268,17 @@ private theorem count_nonzero {n i : Nat} (hs : n ≤ 5) (hi : i + 1 < n)
 
 /-- Add the returned cubic weight and walk to the next record, or finish the scan. -/
 theorem gstep (hp : Placed code k) (c : Ctx a s level ba b w rounds m)
-    (hge : ∀ g, Spec (Labels.label NativeRustcVmX64.Vm.GluedEval.entryLabel) (GluedEvalPre g) (GluedEvalPost g))
+    (hge : ∀ g, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.GluedEval.entryLabel) (GluedEvalPre g) (GluedEvalPost g))
     {base : MachineData} {st : MachineState} {folded tail : Array EW} {claim weight : EW} {t : TState}
     (T : TailDone a m base w folded tail claim t) {i : Nat} (hi : i < w.glued.size)
     (pc31 : st.pc = Host.addrOf (k + b31Offset)) (I : GluedInv a m base st.data w folded tail claim weight t i)
     {R : MachineState → Prop}
     (next : ∀ v, v.pc = Host.addrOf (k + b31Offset) → i + 1 < w.glued.size →
       GluedInv a m base v.data w folded tail claim (weight + glueValue w tail w.glued[i]) t (i + 1) →
-      Eventually (step1 Host.exe) R v)
+      Eventually (step1 Host.exe Host.gotSlot?) R v)
     (done : ∀ v, v.pc = Host.addrOf (k + b35Offset) → i + 1 = w.glued.size →
       GluedInv a m base v.data w folded tail claim (weight + glueValue w tail w.glued[i]) t (i + 1) →
-      Eventually (step1 Host.exe) R v) : Eventually (step1 Host.exe) R st := by
+      Eventually (step1 Host.exe Host.gotSlot?) R v) : Eventually (step1 Host.exe Host.gotSlot?) R st := by
   refine glueCall hp c hge T hi pc31 I fun u pc34 J valueAt ↦ ?_
   let value := glueValue w tail w.glued[i]
   let E := argEnv m u.data 2256 24 [] (fun _ ↦ 0) 0

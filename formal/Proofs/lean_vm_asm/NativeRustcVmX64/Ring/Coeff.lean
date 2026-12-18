@@ -16,7 +16,7 @@ variable [Host] {m : MachineData} {k : Nat}
 
 private theorem finish (h : RingCoefficientsPre m) (hp : Placed code k) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b19Offset)) (hc : Ctx m 8 st.data) (hr : Rows m 8 0 st.data) :
-    Eventually (step1 Host.exe) (fun fin ↦ fin.pc = retOf m ∧ rspOf fin.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun fin ↦ fin.pc = retOf m ∧ rspOf fin.data = rspOf m + 8#64 ∧
       RingCoefficientsPost m fin.data) st := by
   have hwf := bareWF (ret := 0) h hc.frame.kept
   have hin : Match (frameEnv m st.data 304 []) plain st.data :=
@@ -40,7 +40,7 @@ private theorem finish (h : RingCoefficientsPre m) (hp : Placed code k) {st : Ma
 private theorem turns (h : RingCoefficientsPre m) (hp : Placed code k) (hmul : MulSpec) (hsq : SqSpec) :
     ∀ n p, p + n = 7 → ∀ {st : MachineState}, st.pc = Host.addrOf (k + b2Offset) → Ctx m 8 st.data →
       Bases m p st.data → WorkG m p 0 st.data → Rows m p 0 st.data →
-      Eventually (step1 Host.exe) (fun fin ↦ fin.pc = retOf m ∧ rspOf fin.data = rspOf m + 8#64 ∧
+      Eventually (step1 Host.exe Host.gotSlot?) (fun fin ↦ fin.pc = retOf m ∧ rspOf fin.data = rspOf m + 8#64 ∧
         RingCoefficientsPost m fin.data) st := by
   intro n
   induction n with
@@ -58,7 +58,7 @@ private theorem turns (h : RingCoefficientsPre m) (hp : Placed code k) (hmul : M
 
 /-- `ring_coefficients` writes the exact 64 cubic-field coefficients. -/
 public theorem ringCoefficients_spec (hp : Placed code k) (hmul : MulSpec) (hsq : SqSpec) (hmcpy : CopySpec) :
-    Spec (Labels.label NativeRustcVmX64.Vm.RingCoefficients.entryLabel) RingCoefficientsPre RingCoefficientsPost := by
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.RingCoefficients.entryLabel) RingCoefficientsPre RingCoefficientsPost := by
   intro m h
   exact enter h hp hmcpy fun fin hpc hc hb hg hr ↦ turns h hp hmul hsq 7 0 rfl hpc hc hb hg hr
 

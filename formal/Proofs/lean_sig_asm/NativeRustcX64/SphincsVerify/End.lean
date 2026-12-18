@@ -28,13 +28,13 @@ theorem verify_correct_of {k : Nat} (hp : Placed Sphincs.SphincsVerify.code k) (
     {pk msg sig : List UInt8} (hpk : pk.length = 40) (hmsg : msg.length = 40)
     (hsig : sig.length = 6772)
     {m : MachineData} (hpre : (Run.mk m pk msg sig hpk hmsg hsig k).Pre) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ st.pc = retOf m ∧
       rspOf st.data = rspOf m + 8#64 ∧
       reg st.data .rax = (if Sphincs.sphincsVerifyBytes pk msg sig then 1 else 0) ∧
       SameOutside m.dmem st.data.dmem (InRange (stackBelow m sphincsStack) sphincsStack) ∧
-      Saved m st.data) ⟨m, label NativeRustcX64.Sphincs.SphincsVerify.entryLabel⟩ := by
+      Saved m st.data) ⟨m, Kraken.label! NativeRustcX64.Sphincs.SphincsVerify.entryLabel⟩ := by
   have h0 := NativeRustcX64.Sphincs.SphincsVerify.entry_at
-  have hl' : label NativeRustcX64.Sphincs.SphincsVerify.entryLabel =
+  have hl' : Kraken.label! NativeRustcX64.Sphincs.SphincsVerify.entryLabel =
       Host.addrOf (k + NativeRustcX64.Sphincs.SphincsVerify.b0Offset) := hp.label h0
   rw [hl', NativeRustcX64.Sphincs.SphincsVerify.b0Offset, Nat.add_zero]
   exact run_correct ⟨m, pk, msg, sig, hpk, hmsg, hsig, k⟩ hp hc hl hk hpre h1 h2 h3 h4

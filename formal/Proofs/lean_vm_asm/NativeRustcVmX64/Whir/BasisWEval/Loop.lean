@@ -19,9 +19,9 @@ private theorem b10_step (hp : Placed code k) (h : In m0 ba b v) {i : Nat} {st :
     (hpc : st.pc = Host.addrOf (k + b10Offset)) (ha : Mid m0 ba b v i (i + 1) st.data)
     {R : MachineState → Prop}
     (hloop : ∀ st' : MachineState, st'.pc = Host.addrOf (k + b11Offset) → Mid m0 ba b v (i + 1) (i + 1) st'.data →
-      Eventually (step1 Host.exe) R st')
+      Eventually (step1 Host.exe Host.gotSlot?) R st')
     (hend : ∀ st' : MachineState, st'.pc = Host.addrOf (k + b22Offset) → End m0 ba b v st'.data →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+      Eventually (step1 Host.exe Host.gotSlot?) R st') : Eventually (step1 Host.exe Host.gotSlot?) R st := by
   have hf := ha.outer.base.fr
   have hle : v.cs.size ≤ 160 := h.claims.len_le
   have hi := ha.ilt
@@ -68,19 +68,19 @@ private theorem b10_step (hp : Placed code k) (h : In m0 ba b v) {i : Nat} {st :
 
 /-- The termination measure is the number of packed claims left to process. -/
 theorem loop_run (hp : Placed code k) (h : In m0 ba b v)
-    (hcw : Spec (Labels.label NativeRustcVmX64.Vm.ColumnWeight.entryLabel) ColumnWeightPre ColumnWeightPost)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) {R : MachineState → Prop}
+    (hcw : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.ColumnWeight.entryLabel) ColumnWeightPre ColumnWeightPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) {R : MachineState → Prop}
     (hend : ∀ st' : MachineState, st'.pc = Host.addrOf (k + b22Offset) → End m0 ba b v st'.data →
-      Eventually (step1 Host.exe) R st') :
+      Eventually (step1 Host.exe Host.gotSlot?) R st') :
     ∀ {n i : Nat} {st : MachineState}, n = v.cs.size - i → st.pc = Host.addrOf (k + b11Offset) →
-      Mid m0 ba b v i i st.data → Eventually (step1 Host.exe) R st := by
+      Mid m0 ba b v i i st.data → Eventually (step1 Host.exe Host.gotSlot?) R st := by
   intro n
   induction n using Nat.strongRecOn with
   | ind n ih =>
     intro i st hn hpc hm
     have hi := hm.ilt
     have next : ∀ st' : MachineState, st'.pc = Host.addrOf (k + b10Offset) →
-        Mid m0 ba b v i (i + 1) st'.data → Eventually (step1 Host.exe) R st' := fun st' hpc' hm' ↦
+        Mid m0 ba b v i (i + 1) st'.data → Eventually (step1 Host.exe Host.gotSlot?) R st' := fun st' hpc' hm' ↦
       b10_step hp h hpc' hm'
         (fun st'' hpc'' hm'' ↦ ih (v.cs.size - (i + 1)) (by omega) rfl hpc'' hm'') hend
     exact col_head hp h hpc hm next fun st' _ hpc' ha ↦ col_weight hp h hcw hmul hpc' ha next

@@ -19,7 +19,7 @@ open NativeRustcVm.Layout (ClaimsWAt claimsBytes claimCap)
 public section
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {L : LayoutW} {pub : Vector UInt64 4}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {L : LayoutW} {pub : Vector UInt64 4}
   {cs : Array ColumnClaimW} {m0 : MachineData}
 
 /-- The public input region's environment is well formed. -/
@@ -54,8 +54,8 @@ theorem blk (h : PublicInputPhasePre a s L pub cs m0) {o o' : Nat} {st : Machine
       NativeRustcVm.SameOutside st.data.dmem st'.data.dmem (NativeRustcVm.InRange (fb m0) F) →
       PcOk (frameEnv m0 st.data F [] (fun _ ↦ 0) (Host.addrOf (kk + ds.length)).toBitVec) x
         (Host.addrOf (kk + ds.length)) st' →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (step1 Host.exe Host.gotSlot?) R st') :
+    Eventually (step1 Host.exe Host.gotSlot?) R st := by
   have hwf := wfF h fr (vars := fun _ ↦ 0) (ret := (Host.addrOf (kk + ds.length)).toBitVec)
   refine exec_at hk hx hwf (fun _ _ ↦ rfl) hpc (matchF fr) fun st' hm hpc' ↦ ?_
   obtain ⟨fr', hs⟩ := fr.block0 (pre_parts h).1 N_ge hwf hm hmid slots_le h0
@@ -74,8 +74,8 @@ theorem blkPub (h : PublicInputPhasePre a s L pub cs m0) {o' : Nat} {st : Machin
       NativeRustcVm.SameOutside st.data.dmem st'.data.dmem (NativeRustcVm.InRange (fb m0) F) →
       PcOk (frameEnv m0 st.data F [(reg m0 .rdx, 32)] (fun _ ↦ 0) (Host.addrOf (kk + ds.length)).toBitVec) x
         (Host.addrOf (kk + ds.length)) st' →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (step1 Host.exe Host.gotSlot?) R st') :
+    Eventually (step1 Host.exe Host.gotSlot?) R st := by
   have hwf := wfPub h fr (vars := fun _ ↦ 0) (ret := (Host.addrOf (kk + ds.length)).toBitVec)
   have hm : Match (frameEnv m0 st.data F [(reg m0 .rdx, 32)] (fun _ ↦ 0)
       (Host.addrOf (kk + ds.length)).toBitVec) pubS st.data :=
@@ -92,7 +92,7 @@ theorem exitPhase {k : Nat} (hp : Placed code k) (h : PublicInputPhasePre a s L 
     (hcl : ∀ x s', (publicInputPhase L pub).run s = some (x, s') → cs.size + 3 ≤ claimCap →
       ClaimsWAt st.data.dmem (reg m0 .rcx) (cs ++ x))
     (hts : TStateAt st.data.dmem (reg m0 .rdi) a { s with sponge := s.sponge.squeeze.2 }) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       PublicInputPhasePost a s L pub cs m0 st'.data) st := by
   have hS := (pre_parts h).1
   have hwf := wfF h fr (vars := fun _ ↦ 0) (ret := 0)

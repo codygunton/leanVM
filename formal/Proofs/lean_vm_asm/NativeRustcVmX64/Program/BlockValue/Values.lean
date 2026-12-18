@@ -60,10 +60,10 @@ theorem add_scale (B S : EW) (v : UInt64) :
 variable [Host] {k : Nat}
 
 private theorem prodPair (hp : Placed code k) (h : ProgramBlockValuePre m0)
-    (hkmul : Spec (Labels.label NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hkmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
     {c : Cx} {a : Nat} {S : EW} {st : MachineState}
     (hA : At m0 144 NB k b14Offset (rs0 m0) wr t11 (vv m0 (s13 c a 0 S)) (I11 m0 c a S) st) :
-    Eventually (step1 Host.exe) (At m0 144 NB k b16Offset (rs0 m0) wr t16
+    Eventually (step1 Host.exe Host.gotSlot?) (At m0 144 NB k b16Offset (rs0 m0) wr t16
       (vv m0 (s14 c a S (kmul c.v S.c0).toBitVec (kmul c.v S.c1).toBitVec 0))
       (I11 m0 c a S)) st := by
   obtain ⟨hdi14, hsi14, hdi15, hsi15, _, _, hdx15, hdx16, _, hax15, hax16, _⟩ := f_kmulArgs
@@ -99,10 +99,10 @@ private theorem prodPair (hp : Placed code k) (h : ProgramBlockValuePre m0)
 
 /-- **A value's product** (`b14`–`b17`): back at `b3` with the next value, or to `b22`. -/
 theorem prodStep (hp : Placed code k) (h : ProgramBlockValuePre m0)
-    (hkmul : Spec (Labels.label NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hkmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
     {c : Cx} (hic : c.i < c.cnt) (hc64 : c.cnt < 2 ^ 64) {a : Nat} {S : EW} {st : MachineState}
     (hA : At m0 144 NB k b14Offset (rs0 m0) wr t11 (vv m0 (s13 c a 0 S)) (I11 m0 c a S) st) :
-    Eventually (step1 Host.exe) (fun st' ↦ Goal m0 st' ∨
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st' ↦ Goal m0 st' ∨
       (c.i + 1 < c.cnt ∧ At m0 144 NB k b3Offset (rs0 m0) wr t5
         (vv m0 (s5 c.cnt (c.i + 1) a (c.B + EW.scale c.v S)))
         (I5 m0 c.cnt (c.i + 1) a (c.B + EW.scale c.v S)) st')) st := by
@@ -163,7 +163,7 @@ private theorem finishPositions (hp : Placed code k) (h : ProgramBlockValuePre m
       (rs0 m0) wr t6' (vv m0 (s13 c a lw.toNat 0))
       (fun m ↦ WordAt m.dmem (cA m0) a.toUInt64 ∧
         res m0 = ((prog m0).positionsSum (lowOf m0) lw.toNat a 0).bind (cont m0 c)) st) :
-    Eventually (step1 Host.exe) (fun st' ↦ Goal m0 st' ∨ ∃ a' S,
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st' ↦ Goal m0 st' ∨ ∃ a' S,
       At m0 144 NB k b14Offset (rs0 m0) wr t11 (vv m0 (s13 c a' 0 S)) (I11 m0 c a' S) st') st := by
   have hlw64 := lw.toNat_lt
   by_cases hl0 : lw.toNat = 0
@@ -193,7 +193,7 @@ private theorem finishPositions (hp : Placed code k) (h : ProgramBlockValuePre m
 theorem valStep (hp : Placed code k) (h : ProgramBlockValuePre m0) {cnt i a : Nat} {B : EW}
     {st : MachineState}
     (hA : At m0 144 NB k b3Offset (rs0 m0) wr t5 (vv m0 (s5 cnt i a B)) (I5 m0 cnt i a B) st) :
-    Eventually (step1 Host.exe) (fun st' ↦ Goal m0 st' ∨ ∃ v a' S,
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st' ↦ Goal m0 st' ∨ ∃ v a' S,
       At m0 144 NB k b14Offset (rs0 m0) wr t11 (vv m0 (s13 ⟨i, cnt, B, v⟩ a' 0 S))
         (I11 m0 ⟨i, cnt, B, v⟩ a' S) st') st := by
   have hwN := wN_le h

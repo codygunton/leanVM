@@ -15,13 +15,13 @@ set_option linter.unusedSectionVars false
 public section
 
 abbrev ReadSpec [Host] (a : NativeRustcVm.Region) := ∀ s,
-  Spec (Labels.label NativeRustcVmX64.Vm.TStateReadScalar.entryLabel) (ReadScalarPre a s) (ReadScalarPost a s)
+  Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateReadScalar.entryLabel) (ReadScalarPre a s) (ReadScalarPost a s)
 abbrev ScSpec [Host] (a : NativeRustcVm.Region) := ∀ s x,
-  Spec (Labels.label NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.entryLabel) (SumcheckPlainPre a s x) (SumcheckPlainPost a s x)
-abbrev EqSpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost
-abbrev DotSpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.Dot.entryLabel) DotPre DotPost
-abbrev MulSpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost
-abbrev SetSpec [Host] := Spec (Labels.label "memset") MemsetPre MemsetPost
+  Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.entryLabel) (SumcheckPlainPre a s x) (SumcheckPlainPost a s x)
+abbrev EqSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost
+abbrev DotSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Dot.entryLabel) DotPre DotPost
+abbrev MulSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost
+abbrev SetSpec [Host] := Spec (Kraken.Labels.label! "memset") MemsetPre MemsetPost
 
 variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {m0 d d' : MachineData} {k : Nat}
 
@@ -82,8 +82,8 @@ theorem rs_call (h : BytecodeSharePre a s0 m0) (hrs : ReadSpec a) {s : TState}
     (cont : ∀ st', st'.pc = next → BF m0 (OT m0) 8 st'.data →
       OptEWAt st'.data.dmem (off (fa m0) 224) ((readScalar.run s).map (·.1)) →
       NextAt st'.data.dmem (tAt m0) a (readScalar.run s) → Keep m0 st.data st'.data 8 224 →
-      reg st'.data .rbp = reg st.data .rbp → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      reg st'.data .rbp = reg st.data .rbp → Eventually (step1 Host.exe Host.gotSlot?) R st') :
+    Eventually (step1 Host.exe Host.gotSlot?) R st := by
   have c := ctx_of h
   have hat := hf.at h OT_OA
   have hpre : ReadScalarPre a s st.data := by
@@ -130,10 +130,10 @@ theorem tag_test {test : List Directive} {j next : Nat} {cond : SBool}
       KeepsB (after test bodyS) six = true)
     (hc : cond.eval (envB m0 d 0) = !x.isSome)
     (none : x = Option.none → ∀ d', BF m0 (OT m0) 8 d' →
-      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b17Offset)⟩)
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨d', Host.addrOf (k + b17Offset)⟩)
     (some : ∀ z, x = Option.some z → ∀ d', BF m0 (OT m0) 8 d' → d'.dmem = d.dmem →
-      reg d' .rbp = reg d .rbp → Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + next)⟩) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + j)⟩ := by
+      reg d' .rbp = reg d .rbp → Eventually (step1 Host.exe Host.gotSlot?) R ⟨d', Host.addrOf (k + next)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨d, Host.addrOf (k + j)⟩ := by
   have wf := wf_envB h hf.frame.kept 0
   refine exec_then (infix_of hi hne hp) hex wf nofun (match_bodyS hf 0) fun st hm hpc ↦ ?_
   obtain ⟨hf', -⟩ := hf.block h hm hs.1 (KeepsB.mono hs.2.2 (by simp [six]))

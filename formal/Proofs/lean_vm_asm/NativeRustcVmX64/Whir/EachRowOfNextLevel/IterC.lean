@@ -47,8 +47,8 @@ theorem Stable.call {d d' : MachineData} {j : Nat} (st : Stable m0 j d) (hs : Sa
   ⟨(hs.1 .rbp rfl).trans st.rbp, (hs.1 .r14 rfl).trans st.r14, (hs.1 .r13 rfl).trans st.r13⟩
 
 theorem fold_leaf (hp : Placed code k) (c : Ctx a q rows m0)
-    (hlanes : Spec (Labels.label NativeRustcVmX64.Vm.LanesOf.entryLabel) LanesOfPre LanesOfPost)
-    (hfold : Spec (Labels.label NativeRustcVmX64.Vm.FoldRow.entryLabel) FoldRowPre FoldRowPost)
+    (hlanes : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.LanesOf.entryLabel) LanesOfPre LanesOfPost)
+    (hfold : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.FoldRow.entryLabel) FoldRowPre FoldRowPost)
     {j : Nat} {d : MachineData} {acc : EW × EW} {ws : Array UInt64}
     (fr : FR m0 8 d) (fx : Fixed m0 d) (regs : Stable m0 j d) (vals : Acc m0 d acc)
     (r12 : reg d .r12 = loc m0 1664) (hlen : (reg d .rdx).toNat = ws.size)
@@ -56,8 +56,8 @@ theorem fold_leaf (hp : Placed code k) (c : Ctx a q rows m0)
     (pos : j < (qsOf m0).size)
     (run : remaining rows m0 0 (0, 1) = remaining rows m0 (j + 1) (rowStep m0 acc ws))
     (cont : ∀ d', AtFold rows m0 j d' acc ws →
-      Eventually (step1 Host.exe) (Done rows m0) ⟨d', Host.addrOf (k + b7Offset)⟩) :
-    Eventually (step1 Host.exe) (Done rows m0) ⟨d, Host.addrOf (k + b5Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Done rows m0) ⟨d', Host.addrOf (k + b7Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) (Done rows m0) ⟨d, Host.addrOf (k + b5Offset)⟩ := by
   have wf := read_frame c fr (Host.addrOf (k + b5Offset + b5.length)).toBitVec
   refine exec_then (infix_of b5_in_code (by simp [b5]) hp) exit_b5 wf (fun _ _ ↦ rfl)
     (match_body fr _) fun st hm pc ↦ ?_

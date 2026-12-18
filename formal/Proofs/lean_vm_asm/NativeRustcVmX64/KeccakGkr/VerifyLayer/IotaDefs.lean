@@ -64,11 +64,11 @@ theorem rcBit : ∀ r < 24, ∀ j < 64,
 
 /-- `b14` passes the claim point's segment coordinates to `eq_kernel`; the length is one or two. -/
 theorem segmentStart (hp : Placed code k)
-    (hek : Spec (Labels.label NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
+    (hek : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
     (hpre : VerifyLayerPre a s c m0) {d : MachineData} (h : PEnd m0 a c p s1 d)
     {R : MachineState → Prop}
-    (cont : ∀ d', IotaStart m0 a c p s1 d' → Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b16Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b14Offset)⟩ := by
+    (cont : ∀ d', IotaStart m0 a c p s1 d' → Eventually (step1 Host.exe Host.gotSlot?) R ⟨d', Host.addrOf (k + b16Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨d, Host.addrOf (k + b14Offset)⟩ := by
   let E := envB m0 d [(cA m0, 1144)] (fun _ ↦ 0) (Host.addrOf (k + b14Offset + b14.length)).toBitVec
   have hwf : E.WF := wfSub hpre h.core.body (Nat.le_refl _) (Nat.le_refl _)
   have hcp : E.load 0 128 8 = cA m0 := fload8 h.core.claim
@@ -184,7 +184,7 @@ theorem segmentStart (hp : Placed code k)
   intro st hm₃ hpc₃ hb₃ _
   have hmEq := hm₃.dmem_eq hwf' rfl
   change st.pc = (if CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (reg d' .rax) 1#64) 0#64
-    then Labels.label ".LVerifyLayer_40" else Host.addrOf (k + b15Offset + b15.length)) at hpc₃
+    then Kraken.Labels.label! ".LVerifyLayer_40" else Host.addrOf (k + b15Offset + b15.length)) at hpc₃
   rw [show reg d' .rax = 1#64 from hr.1] at hpc₃
   have e : st.pc = Host.addrOf (k + b16Offset) := hpc₃.trans (by rw [Nat.add_assoc]; rfl)
   obtain ⟨d'', pc⟩ := st

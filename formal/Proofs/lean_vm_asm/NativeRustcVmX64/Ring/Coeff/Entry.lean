@@ -14,7 +14,7 @@ set_option Elab.async false
 
 public section
 
-abbrev CopySpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost
+abbrev CopySpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost
 
 variable [Host] {m : MachineData} {k : Nat}
 
@@ -39,8 +39,8 @@ private theorem setupLoop (h : RingCoefficientsPre m) (hp : Placed code k) {st :
     (hb : reg st.data .rbx = out m) (hf : WordAt st.data.dmem (loc m 56) (UInt64.ofBitVec (f m)))
     (hg : WorkG m 0 0 st.data)
     (cont : ∀ fin, fin.pc = Host.addrOf (k + b2Offset) → Ctx m 8 fin.data → Bases m 0 fin.data →
-      WorkG m 0 0 fin.data → Rows m 0 0 fin.data → Eventually (step1 Host.exe) R fin) :
-    Eventually (step1 Host.exe) R st := by
+      WorkG m 0 0 fin.data → Rows m 0 0 fin.data → Eventually (step1 Host.exe Host.gotSlot?) R fin) :
+    Eventually (step1 Host.exe Host.gotSlot?) R st := by
   have hwf := bareWF (ret := 0) h hc.frame.kept
   have hin : Match (frameEnv m st.data 304 []) plain st.data :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨hc.frame.rsp_eval, trivial⟩ trivial trivial trivial
@@ -58,8 +58,8 @@ private theorem setupLoop (h : RingCoefficientsPre m) (hp : Placed code k) {st :
 theorem enter (h : RingCoefficientsPre m) (hp : Placed code k) (hmcpy : CopySpec)
     {R : MachineState → Prop}
     (cont : ∀ fin, fin.pc = Host.addrOf (k + b2Offset) → Ctx m 8 fin.data → Bases m 0 fin.data →
-      WorkG m 0 0 fin.data → Rows m 0 0 fin.data → Eventually (step1 Host.exe) R fin) :
-    Eventually (step1 Host.exe) R ⟨m, Labels.label NativeRustcVmX64.Vm.RingCoefficients.entryLabel⟩ := by
+      WorkG m 0 0 fin.data → Rows m 0 0 fin.data → Eventually (step1 Host.exe Host.gotSlot?) R fin) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨m, Kraken.Labels.label! NativeRustcVmX64.Vm.RingCoefficients.entryLabel⟩ := by
   let ret := (Host.addrOf (k + b0Offset + b0.length)).toBitVec
   let E := frameEnv m m 304 [(gotAddr "memcpy", 8)] (fun _ ↦ 0) ret
   have hgot := h.2.2.2.2.2.2

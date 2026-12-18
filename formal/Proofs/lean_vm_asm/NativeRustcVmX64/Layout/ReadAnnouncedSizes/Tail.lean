@@ -48,7 +48,7 @@ theorem from13 (hp : Placed code k) (h : ReadAnnouncedSizesPre bc a s m0) {xs : 
     (hok : OkAl st.data (buildLayout bc (lmA xs) (rowsA xs)).isSome)
     (hL : ∀ L, buildLayout bc (lmA xs) (rowsA xs) = some L → LayoutWAt st.data.dmem (lA m0) L)
     (hts : TStateAt st.data.dmem (tA m0) a s1) :
-    Eventually (step1 Host.exe) (Goal bc a s m0) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal bc a s m0) st := by
   have hrun := run_tail bc hrs
   rw [tailP_of bc hall, ite_true_of hrate] at hrun
   have hwf := wf0 h hb.fr.kept 0

@@ -19,13 +19,13 @@ open NativeRustcVmX64.Top NativeRustcVm.Transcript NativeVm.Model
 open NativeRustcVm (Region)
 
 /-- The environment of the blocks reading the working area. -/
-public abbrev wenv [Labels] (m0 d : MachineData) (ret : BitVec 64) : Env :=
+public abbrev wenv [Kraken.Labels] (m0 d : MachineData) (ret : BitVec 64) : Env :=
   frameEnv m0 d 128 [(reg m0 .r8, 801568)] (fun _ ↦ 0) ret
 
 public section
 
 section
-variable [Labels] {a : Region} {m0 d : MachineData}
+variable [Kraken.Labels] {a : Region} {m0 d : MachineData}
 
 /-- **The blocks' start** between the calls. -/
 theorem At.env {o : Nat} (h : At m0 d o) (g : Geo a m0) {ret : BitVec 64} :
@@ -47,8 +47,8 @@ theorem At.envW (h : At m0 d) (g : Geo a m0) {ret : BitVec 64} :
   exact match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨h.frame.rsp_eval, known_ptr rfl h.rbx, trivial⟩ trivial
     trivial trivial
 
-omit [Labels] in
-theorem wptr [Labels] {d : MachineData} {ret : BitVec 64} (c : Nat) :
+omit [Kraken.Labels] in
+theorem wptr [Kraken.Labels] {d : MachineData} {ret : BitVec 64} (c : Nat) :
     (Sym.ptr 1 (OfNat.ofNat c)).eval (wenv m0 d ret) = off (reg m0 .r8) c := by
   show (wenv m0 d ret).base 1 + BitVec.ofInt 64 ((c : Nat) : Int) = _
   rw [BitVec.ofInt_natCast]; rfl
@@ -59,7 +59,7 @@ theorem wload {d : MachineData} {ret : BitVec 64} {o : Nat} {v : UInt64}
     (wenv m0 d ret).load 1 o 8 = v.toBitVec :=
   load_ofMachine (r := 1) (b := reg m0 .r8) (n := 801568) rfl h
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A word of the frame loaded. -/
 theorem fload {d : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64} {o : Nat}
     {v : UInt64} (h : NativeRustcVm.WordAt d.dmem (off (fb m0) o) v) :
@@ -106,11 +106,11 @@ end
 variable [Host] {k : Nat}
 
 theorem lbl_entry (hp : Placed code k) :
-    Labels.label NativeRustcVmX64.Vm.VerifyExecution.entryLabel = Host.addrOf (k + b0Offset) :=
+    Kraken.Labels.label! NativeRustcVmX64.Vm.VerifyExecution.entryLabel = Host.addrOf (k + b0Offset) :=
   hp.label entry_at
-theorem lbl_13 (hp : Placed code k) : Labels.label label_13 = Host.addrOf (k + b24Offset) :=
+theorem lbl_13 (hp : Placed code k) : Kraken.Labels.label! label_13 = Host.addrOf (k + b24Offset) :=
   hp.label label_13_at
-theorem lbl_14 (hp : Placed code k) : Labels.label label_14 = Host.addrOf (k + b25Offset) :=
+theorem lbl_14 (hp : Placed code k) : Kraken.Labels.label! label_14 = Host.addrOf (k + b25Offset) :=
   hp.label label_14_at
 
 /-- **A block ending in a call** (`CallOk`): the callee reached with `AtCall`, the block's writes
@@ -126,8 +126,8 @@ theorem callBlock (hp : Placed code k) {a : Region} {m0 : MachineData} (g : Geo 
       NativeRustcVm.SameOutside st.data.dmem st1.data.dmem (ChgS m0 hi 0 0) →
       PcOk (wenv m0 st.data (Host.addrOf (k + j + b.length)).toBitVec) (.call l)
         (Host.addrOf (k + j + b.length)) st1 →
-      Eventually (step1 Host.exe) R st1) :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (step1 Host.exe Host.gotSlot?) R st1) :
+    Eventually (step1 Host.exe Host.gotSlot?) R st := by
   obtain ⟨hwf, hm⟩ := h.envW g (ret := (Host.addrOf (k + j + b.length)).toBitVec)
   refine exec_at (infix_of hin hne hp) hx hwf (fun _ _ ↦ rfl) hpc hm fun st1 hm1 hpc1 ↦ ?_
   simp only [CallOk, Bool.and_eq_true, beq_iff_eq, List.all_eq_true, decide_eq_true_eq] at hok
@@ -149,7 +149,7 @@ theorem callBlock (hp : Placed code k) {a : Region} {m0 : MachineData} (g : Geo 
 theorem exit25 (hp : Placed code k) {a : Region} {m0 : MachineData} (g : Geo a m0)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b25Offset))
     (hf : Frame m0 128 slots 40 st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st' ↦ st'.pc = retOf m0 ∧
       rspOf st'.data = rspOf m0 + 8#64 ∧ reg st'.data .rax = reg st.data .rax ∧
       st'.data.dmem = st.data.dmem ∧ Saved m0 st'.data) st := by
   have hwf := frame_wf (m0 := m0) (d := st.data) (F := 128) (rest := []) (vars := fun _ ↦ 0)
@@ -166,7 +166,7 @@ theorem exit25 (hp : Placed code k) {a : Region} {m0 : MachineData} (g : Geo a m
 /-- **The failure path** at `label_13`: `0`, returned. -/
 theorem fail (hp : Placed code k) {a : Region} {m0 : MachineData} (g : Geo a m0)
     {st : MachineState} (h : At m0 st.data) (hpc : st.pc = Host.addrOf (k + b24Offset)) :
-    Eventually (step1 Host.exe) (Done a m0 none) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Done a m0 none) st := by
   obtain ⟨hwf, hm⟩ := h.env g (ret := 0)
   refine exec_at (infix_of b24_in_code (by simp [b24]) hp) exit_b24 hwf nofun hpc hm
     fun st' hm' hpc' ↦ ?_
@@ -190,8 +190,8 @@ theorem branchAt (hp : Placed code k) {a : Region} {m0 : MachineData} (g : Geo a
     (hok : OkAl st.data ok) {R : Option (Unit × TState)} (hnone : ok = false → R = none)
     (cont : ∀ st', ok = true → At m0 st'.data → st'.data.dmem = st.data.dmem →
       (∀ r ∈ [Reg64.rbx, .r12, .r13, .r14, .r15, .rbp], reg st'.data r = reg st.data r) →
-      st'.pc = Host.addrOf (k + j + b.length) → Eventually (step1 Host.exe) (Done a m0 R) st') :
-    Eventually (step1 Host.exe) (Done a m0 R) st := by
+      st'.pc = Host.addrOf (k + j + b.length) → Eventually (step1 Host.exe Host.gotSlot?) (Done a m0 R) st') :
+    Eventually (step1 Host.exe Host.gotSlot?) (Done a m0 R) st := by
   obtain ⟨hwf, hm⟩ := h.env g (ret := 0)
   refine exec_at (infix_of hin hne hp) hx hwf nofun hpc hm fun st' hm' hpc' ↦ ?_
   obtain ⟨h', hd, hkr⟩ := h.block g hm' hk
@@ -218,8 +218,8 @@ theorem branch (hp : Placed code k) {a : Region} {m0 : MachineData} (g : Geo a m
     (hok : OkAl st.data ok) {R : Option (Unit × TState)} (hnone : ok = false → R = none)
     (cont : ∀ st', ok = true → At m0 st'.data → st'.data.dmem = st.data.dmem →
       (∀ r ∈ [Reg64.rbx, .r12, .r13, .r14, .r15, .rbp], reg st'.data r = reg st.data r) →
-      st'.pc = Host.addrOf (k + j + b.length) → Eventually (step1 Host.exe) (Done a m0 R) st') :
-    Eventually (step1 Host.exe) (Done a m0 R) st :=
+      st'.pc = Host.addrOf (k + j + b.length) → Eventually (step1 Host.exe Host.gotSlot?) (Done a m0 R) st') :
+    Eventually (step1 Host.exe Host.gotSlot?) (Done a m0 R) st :=
   branchAt hp g hin hne (exit_test b hb).1 (exit_test b hb).2 h hpc hok hnone cont
 
 end

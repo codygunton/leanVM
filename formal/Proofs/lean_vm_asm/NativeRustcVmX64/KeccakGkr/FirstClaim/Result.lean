@@ -68,10 +68,10 @@ private structure VDone (m0 : MachineData) (inst segment outputWeights : Array E
 
 /-- Read the commitment through its stack-passed pointer, then compute the product through sret. -/
 private theorem value (hp : Placed code k) (hpre : FirstClaimPre inst segment outputWeights m0)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b30Offset))
     (hI : PDone m0 inst segment outputWeights st.data) :
-    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + b31Offset) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s' ↦ s'.pc = Host.addrOf (k + b31Offset) ∧
       VDone m0 inst segment outputWeights s'.data) st := by
   have h := preOk hpre
   have hn := nums h
@@ -200,14 +200,14 @@ private theorem copyBuffer (h : PreOk inst segment outputWeights m0) {st : Machi
     (hsrc : BufEWAt st.data.dmem (off (fbA m0) src) cap xs)
     (hdi : reg st.data .rdi = off (outA m0) dst) (hsi : reg st.data .rsi = off (fbA m0) src)
     (hdx : (reg st.data .rdx).toNat = 8 + 24 * cap)
-    (hcpy : Spec (Labels.label NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
-    {next : Int64} (hpc : st.pc = Labels.label NativeRustcVmX64.Vm.Memcpy.entryLabel ∧ retOf st.data = next)
+    (hcpy : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    {next : Int64} (hpc : st.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.Memcpy.entryLabel ∧ retOf st.data = next)
     {R : MachineState → Prop}
     (cont : ∀ st' : MachineState, st'.pc = next → Body m0 st'.data →
       BufEWAt st'.data.dmem (off (outA m0) dst) cap xs →
       NativeRustcVm.SameOutside st.data.dmem st'.data.dmem (NativeRustcVm.InRange (off (outA m0) dst) (8 + 24 * cap)) →
       (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+      Eventually (step1 Host.exe Host.gotSlot?) R st') : Eventually (step1 Host.exe Host.gotSlot?) R st := by
   have hsp : rspOf st.data = fbA m0 := by rw [hf.sp, off_zero]
   have hn := nums h
   have := hn.r1; have := hn.r2; have := hn.o; have := hn.os
@@ -254,7 +254,7 @@ private theorem return_claim (hp : Placed code k) (h : PreOk inst segment output
     (hmu : BufEWAt st.data.dmem (off (outA m0) 32) 16 (muOf inst))
     (hpt : BufEWAt st.data.dmem (off (outA m0) 424) 30 (pointOf inst segment).toList)
     (hw : ElemsAt st.data.dmem (wA m0) ((keccakOutputWeights outputWeights).getD · 0) 1600) :
-    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = retOf m0 ∧ rspOf s'.data = rspOf m0 + 8#64 ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s' ↦ s'.pc = retOf m0 ∧ rspOf s'.data = rspOf m0 + 8#64 ∧
       FirstClaimPost inst segment outputWeights m0 s'.data) st := by
   have wf := wf_body h hb.frame.kept (d := st.data) (vars := fun _ ↦ 0) (ret := 0)
   refine exec_at (infix_of b35_in_code (by simp [b35]) hp) t35 wf nofun hpc (match_callS hb.frame)
@@ -286,9 +286,9 @@ private theorem return_claim (hp : Placed code k) (h : PreOk inst segment output
   exact ⟨hpc'.trans (hb.frame.load_ret h.st (by rw [stack_eq]; decide)), hrsp, hd ▸ htag, hclaim, hweights, hwrites, hsv⟩
 
 private theorem finish (hp : Placed code k) (hpre : FirstClaimPre inst segment outputWeights m0)
-    (hcpy : Spec (Labels.label NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hcpy : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b31Offset)) (hI : VDone m0 inst segment outputWeights st.data) :
-    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = retOf m0 ∧ rspOf s'.data = rspOf m0 + 8#64 ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s' ↦ s'.pc = retOf m0 ∧ rspOf s'.data = rspOf m0 + 8#64 ∧
       FirstClaimPost inst segment outputWeights m0 s'.data) st := by
   have h := preOk hpre
   have hn := nums h
@@ -417,13 +417,13 @@ private theorem finish (hp : Placed code k) (hpre : FirstClaimPre inst segment o
 
 /-- Complete the claim after the output bit weights have been tabulated. -/
 theorem finish_chain (hp : Placed code k) (hpre : FirstClaimPre inst segment outputWeights m0)
-    (heq : Spec (Labels.label NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (hext : Spec (Labels.label NativeRustcVmX64.Vm.BufEW30Extend.entryLabel) (BufEWExtendPre 30) (BufEWExtendPost 30))
-    (hcpy : Spec (Labels.label NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
-    (hset : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (heq : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hext : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BufEW30Extend.entryLabel) (BufEWExtendPre 30) (BufEWExtendPost 30))
+    (hcpy : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hset : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b21Offset)) (hI : WDone m0 outputWeights st.data) :
-    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = retOf m0 ∧ rspOf s'.data = rspOf m0 + 8#64 ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s' ↦ s'.pc = retOf m0 ∧ rspOf s'.data = rspOf m0 + 8#64 ∧
       FirstClaimPost inst segment outputWeights m0 s'.data) st := by
   refine (mu hp hpre heq hset hpc hI).bind fun s1 ⟨hp1, h1⟩ ↦ ?_
   refine (tail hp hpre hext hset hp1 h1).bind fun s2 ⟨hp2, h2⟩ ↦ ?_

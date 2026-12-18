@@ -16,15 +16,15 @@ namespace NativeRustcX64
 @[expose] public section
 
 /-- The address of a symbol's ordinary-memory GOT slot. -/
-def gotAddr [Labels] (l : Label) : BitVec 64 := (Labels.gotSlot l).toBitVec
+def gotAddr [Kraken.Labels] (l : Label) : BitVec 64 := (Kraken.Labels.gotSlot! l).toBitVec
 
 /-- The loader's GOT entries. Each slot does not wrap (`NoWrap`) and is `Apart` from the stack and
 from each area. `Apart` compares `toNat` intervals, so it means disjoint only for ranges that do
 not wrap: `GotAt.unchanged` takes `NoWrap` for each area, and `StackOk` gives it for the stack. -/
-def GotAt [Labels] (m : MachineData) (n : Nat) (areas : List (BitVec 64 × Nat))
+def GotAt [Kraken.Labels] (m : MachineData) (n : Nat) (areas : List (BitVec 64 × Nat))
     (symbols : List Label) : Prop :=
   (∀ l ∈ symbols,
-    BytesAt m.dmem (gotAddr l) (Int.toBytes 8 (Labels.label l).toBitVec.toInt) ∧
+    BytesAt m.dmem (gotAddr l) (Int.toBytes 8 (Kraken.Labels.label! l).toBitVec.toInt) ∧
     NoWrap (gotAddr l) 8 ∧
     Apart (gotAddr l) 8 (rspOf m - BitVec.ofNat 64 n) (n + 8) ∧
     ∀ a ∈ areas, Apart (gotAddr l) 8 a.1 a.2) ∧
@@ -35,14 +35,14 @@ end
 public section
 
 /-- A subset of the symbols needs only the corresponding loader assumptions. -/
-theorem GotAt.symbols [Labels] {m : MachineData} {n : Nat}
+theorem GotAt.symbols [Kraken.Labels] {m : MachineData} {n : Nat}
     {areas : List (BitVec 64 × Nat)} {symbols symbols' : List Label}
     (h : GotAt m n areas symbols) (hs : symbols'.Sublist symbols) :
     GotAt m n areas symbols' :=
   ⟨fun l hl => h.1 l (hs.subset hl), h.2.sublist hs⟩
 
 /-- Forgetting protected areas does not change the slot contents or stack separation. -/
-theorem GotAt.areas [Labels] {m : MachineData} {n : Nat}
+theorem GotAt.areas [Kraken.Labels] {m : MachineData} {n : Nat}
     {areas areas' : List (BitVec 64 × Nat)} {symbols : List Label}
     (h : GotAt m n areas symbols) (ha : ∀ a ∈ areas', a ∈ areas) :
     GotAt m n areas' symbols := by
@@ -52,18 +52,18 @@ theorem GotAt.areas [Labels] {m : MachineData} {n : Nat}
   exact ⟨hb, hn, hs, fun a hmem => harea a (ha a hmem)⟩
 
 /-- A callee's frame preserves all GOT bytes when none of its writes can reach a slot. -/
-theorem GotAt.bytes_sameOutside [Labels] {m m' : MachineData} {n : Nat}
+theorem GotAt.bytes_sameOutside [Kraken.Labels] {m m' : MachineData} {n : Nat}
     {areas : List (BitVec 64 × Nat)} {symbols : List Label} {writes : BitVec 64 → Prop}
     (h : GotAt m n areas symbols) (hsame : SameOutside m.dmem m'.dmem writes)
     (hapart : ∀ l ∈ symbols, ∀ i < 8, ¬writes (gotAddr l + BitVec.ofNat 64 i)) :
     ∀ l ∈ symbols,
-      BytesAt m'.dmem (gotAddr l) (Int.toBytes 8 (Labels.label l).toBitVec.toInt) := by
+      BytesAt m'.dmem (gotAddr l) (Int.toBytes 8 (Kraken.Labels.label! l).toBitVec.toInt) := by
   intro l hl i hi
   rw [hsame _ (hapart l hl i (by simpa only [Int.toBytes_length] using hi))]
   exact (h.1 l hl).1 i hi
 
 /-- Moving to another state preserves the GOT when its bytes and protected geometry agree. -/
-theorem GotAt.transport [Labels] {m m' : MachineData} {n n' : Nat}
+theorem GotAt.transport [Kraken.Labels] {m m' : MachineData} {n n' : Nat}
     {areas areas' : List (BitVec 64 × Nat)} {symbols : List Label}
     (h : GotAt m n areas symbols)
     (hbytes : ∀ l ∈ symbols, ∀ i < 8,

@@ -38,14 +38,14 @@ path = "../fast"
 
 [[require]]
 name = "Kraken"
-git = "https://github.com/kevaundray/kraken"
-rev = "6930e39c710ac5e5307612e985f97520858023ab"
+git = "https://github.com/codygunton/kraken"
+rev = "64f12ba392d962b2eb5a90e1d2894c22df7644ae"
 
 [[require]]
 name = "mathlib"
 scope = "leanprover-community"
 git = "https://github.com/leanprover-community/mathlib4"
-rev = "v4.36.0"
+rev = "v4.37.0"
 
 # Root theorem witnesses pinning `SphincsAsm.Statement.{X64,Arm}.Theorems` (`Bridge/`) to Lean's three axioms.
 [[lean_lib]]

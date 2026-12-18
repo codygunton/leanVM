@@ -21,7 +21,7 @@ open NativeRustcVmX64.Transcript NativeRustcVm.Whir NativeRustcVmX64.Vm.VerifySt
 
 /-- The accumulated claim before column claim `i`: the three limbs are both
 in the frame and in the registers used by the next addition. -/
-structure Acc [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
+structure Acc [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
     (cs : Array ColumnClaimW) (value : EW) (m0 : MachineData) (i : Nat) (st : MachineData) :
     Prop where
   ok : Ok m0 st 8
@@ -35,7 +35,7 @@ structure Acc [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW
   r15 : reg st .r15 = off (scA m0) (8 + 24 * (1 + placedOf layout cs i))
 
 /-- The column-claim loop has a value pointer and a remaining byte count. -/
-structure Tgt [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
+structure Tgt [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
     (cs : Array ColumnClaimW) (value : EW) (m0 : MachineData) (i : Nat) (st : MachineData) :
     Prop where
   acc : Acc a s layout target cs value m0 i st
@@ -60,7 +60,7 @@ theorem accOf_one (s : TState) (layout : LayoutW) (target : EW) (cs : Array Colu
   simp [valsOf]
 
 /-- `x · 904` for a legal column-claim count. -/
-theorem eval_mul904 [Labels] {env : Env} (X : Sym) (h : (X.eval env).toNat ≤ 160) :
+theorem eval_mul904 [Kraken.Labels] {env : Env} (X : Sym) (h : (X.eval env).toNat ≤ 160) :
     ((Sym.bin .mul .W64 X (.lit 904)).eval env).toNat = 904 * (X.eval env).toNat := by
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, BitVec.toNat_mul, BitVec.toNat_ofNat]
   omega
@@ -79,8 +79,8 @@ private theorem scales_head (h : Parts a s layout target coefficients point slic
         ((scalesOf s layout cs).toList[0]'(by rw [length_scalesOf]; unfold cntOf; omega)) →
       reg st'.data .rsi = off (scA m0) 8 → (reg st'.data .rax).toNat = 3 * cntOf layout cs →
       reg st'.data .r15 = off (scA m0) 32 → reg st'.data .r14 = off (clA m0) 8 →
-      (reg st'.data .rbp).toNat = cs.size → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      (reg st'.data .rbp).toNat = cs.size → Eventually (step1 Host.exe Host.gotSlot?) R st') :
+    Eventually (step1 Host.exe Host.gotSlot?) R st := by
   have hn := h.n_le
   have hp' := placedOf_le_self (layout := layout) (cs := cs) cs.size
   have hc : 2 ≤ cntOf layout cs ∧ cntOf layout cs ≤ 162 := by unfold cntOf; omega
@@ -166,14 +166,14 @@ private theorem scales_head (h : Parts a s layout target coefficients point slic
 
 /-- The first batch term multiplies the ring target by the first scale. -/
 theorem first_b24 (h : Parts a s layout target coefficients point slices cs z value m0)
-    (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hp : Placed code k) (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b24Offset))
     (hA : AtB24 a s layout cs m0 st.data) {R : MachineState → Prop}
     (cont1 : ∀ st', st'.pc = Host.addrOf (k + b34Offset) →
-      Tgt a s layout target cs value m0 0 st'.data → Eventually (step1 Host.exe) R st')
+      Tgt a s layout target cs value m0 0 st'.data → Eventually (step1 Host.exe Host.gotSlot?) R st')
     (cont2 : ∀ st', st'.pc = Host.addrOf (k + b39Offset) →
-      Acc a s layout target cs value m0 cs.size st'.data → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Acc a s layout target cs value m0 cs.size st'.data → Eventually (step1 Host.exe Host.gotSlot?) R st') :
+    Eventually (step1 Host.exe Host.gotSlot?) R st := by
   refine scales_head h hp hpc hA fun st1 hpc1 hok1 hout1 hf1 hw1 e_si e_ax e_15 e_14 e_bp ↦ ?_
   have hn := h.n_le
   have hp' := placedOf_le_self (layout := layout) (cs := cs) cs.size

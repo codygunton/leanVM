@@ -31,7 +31,7 @@ set_option maxHeartbeats 1000000 in
 /-- The count guard is not taken, and the first table turn starts with the original forms. -/
 theorem toTables (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : MachineData}
     (hf : St m0 noWrites (frontV SL m0 (cA SL m0) SL.framework.size) frontDone 8 m) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + b13Offset) ∧ TableAt h 0 st.data)
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ st.pc = Host.addrOf (k + b13Offset) ∧ TableAt h 0 st.data)
       ⟨m, Host.addrOf (k + b11Offset)⟩ := by
   let args := (rspOf m0 + 8#64, 80)
   let side := (stackArg m0 1, 952)

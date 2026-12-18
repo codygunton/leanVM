@@ -43,7 +43,7 @@ theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
 theorem slots_call : ∀ p ∈ slots, 0 ≤ p.1 ∧ 64 + 32 ≤ p.1 ∧ p.1 + 8 ≤ 128 := by decide
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {m0 : MachineData}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s0 : TState} {m0 : MachineData}
 
 theorem pre_out (h : VerifyGkrPre a s0 m0) :
     OutOk m0 (reg m0 .rsi) a (reg m0 .rdi) 32 verifyGkrStack := h.2.2.2.2.2.1
@@ -158,7 +158,7 @@ structure Regs (m0 d : MachineData) : Prop where
   r14 : reg d .r14 = reg m0 .rcx
   r15 : reg d .r15 = reg m0 .rdx
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem Regs.call {d d' : MachineData} (hr : Regs m0 d)
     (h : ∀ r, calleeSaved r = true → d'.regs.get64 r = d.regs.get64 r) : Regs m0 d' :=
   ⟨(h .rbx rfl).trans hr.rbx, (h .r12 rfl).trans hr.r12, (h .r14 rfl).trans hr.r14,
@@ -186,7 +186,7 @@ abbrev Goal (a : NativeRustcVm.Region) (s0 : TState) (m0 : MachineData) (st : Ma
 theorem fail_spec (hp : Placed code k) (h : VerifyGkrPre a s0 m0) {d : MachineData}
     (fr : Fr m0 128 verifyGkrStack slots (outs m0) 8 d) (hr : Regs m0 d)
     (hrun : (verifyGkrGrandProducts (reg m0 .rdx).toNat).run s0 = none) :
-    Eventually (step1 Host.exe) (Goal a s0 m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyGkrGrandProducts.b7Offset)⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s0 m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyGkrGrandProducts.b7Offset)⟩ := by
   have hwf := wf_o h fr.frame.kept 0
   have hm : Match (frameEnv m0 d 128 [(reg m0 .rdi, 32)] (fun _ ↦ 0) 0) oS d :=
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨fr.frame.rsp_eval, known_ptr rfl hr.rbx, trivial⟩
@@ -236,7 +236,7 @@ theorem tail_spec (hp : Placed code k) (h : VerifyGkrPre a s0 m0) {d : MachineDa
       GkrStateWAt d.dmem (reg m0 .rcx) g')
     (hrun : (verifyGkrGrandProducts (reg m0 .rdx).toNat).run s0 =
       rL.bind fun z ↦ some ((y, z.1.point, z.1.values), z.2)) :
-    Eventually (step1 Host.exe) (Goal a s0 m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyGkrGrandProducts.b5Offset)⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s0 m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyGkrGrandProducts.b5Offset)⟩ := by
   have hwf := wf_0 h fr.frame.kept 0
   refine exec_then (infix_of b5_in_code (by simp [b5]) hp) exit_b5 hwf nofun
     (match_head fr rfl 0) fun st5 hm5 hpc5 ↦ ?_
@@ -331,10 +331,10 @@ theorem rs_pre (h : VerifyGkrPre a s0 m0) {d : MachineData} (hat : At m0 128 d)
 
 /-- Read one scalar into the reusable slot, preserving the rest of the caller's frame. -/
 theorem rs_call (h : VerifyGkrPre a s0 m0)
-    (hrs : ∀ s, Spec (Labels.label NativeRustcVmX64.Vm.TStateReadScalar.entryLabel) (ReadScalarPre a s) (ReadScalarPost a s))
+    (hrs : ∀ s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateReadScalar.entryLabel) (ReadScalarPre a s) (ReadScalarPost a s))
     {st : MachineState} {next : Int64} {R : MachineState → Prop}
     (fr : Fr m0 128 verifyGkrStack slots (outs m0) 0 st.data)
-    (hpc : st.pc = Labels.label NativeRustcVmX64.Vm.TStateReadScalar.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.TStateReadScalar.entryLabel ∧ retOf st.data = next)
     (hsi : reg st.data .rsi = reg m0 .rsi) (hdi : reg st.data .rdi = off (stackBelow m0 128) 64)
     {s : TState} (hts : TStateAt st.data.dmem (reg m0 .rsi) a s)
     (cont : ∀ m2 : MachineData, Fr m0 128 verifyGkrStack slots (outs m0) 8 m2 →
@@ -345,8 +345,8 @@ theorem rs_call (h : VerifyGkrPre a s0 m0)
         NativeRustcVm.InRange (stackBelow st.data readScalarStack) readScalarStack q ∨
         NativeRustcVm.InRange (off (stackBelow m0 128) 64) 32 q ∨
         NativeRustcVm.InRange (reg m0 .rsi) tstateBytes q) →
-      Eventually (step1 Host.exe) R ⟨m2, next⟩) :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨m2, next⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R st := by
   have c := ctx h
   have hat : At m0 128 st.data := fr.at_ c (by omega) (outs_not_rc h)
   refine fr.call (c := 0) (Nc := readScalarStack) (lo := 64) (len := 32)
@@ -409,7 +409,7 @@ private theorem keep_local (h : VerifyGkrPre a s0 m0) {d d' : MachineData}
 
 /-- Initialize the GKR walk, preserving the count in this caller's frame. -/
 private theorem layer_spec (hp : Placed code k) (h : VerifyGkrPre a s0 m0)
-    (hgl : ∀ s g, Spec (Labels.label NativeRustcVmX64.Vm.GkrLayers.entryLabel) (GkrLayersPre a s g)
+    (hgl : ∀ s g, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.GkrLayers.entryLabel) (GkrLayersPre a s g)
       (GkrLayersPost a s g))
     {d : MachineData} {sh cnt : EW} {s2 : TState}
     (fr6 : Fr m0 128 verifyGkrStack slots (outs m0) 8 d) (hreg6 : Regs m0 d)
@@ -419,7 +419,7 @@ private theorem layer_spec (hp : Placed code k) (h : VerifyGkrPre a s0 m0)
     (hrun : (verifyGkrGrandProducts (reg m0 .rdx).toNat).run s0 =
       ((gkrLayers (reg m0 .rdx).toNat ⟨#[sh, sh, cnt], #[]⟩).run s2).bind
         fun z ↦ some ((cnt, z.1.point, z.1.values), z.2)) :
-    Eventually (step1 Host.exe) (Goal a s0 m0) ⟨d, Host.addrOf (k + b4Offset)⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s0 m0) ⟨d, Host.addrOf (k + b4Offset)⟩ := by
   have c := ctx h
   have hS := h.1
   set fb := stackBelow m0 128 with hfb
@@ -531,10 +531,10 @@ private theorem layer_spec (hp : Placed code k) (h : VerifyGkrPre a s0 m0)
 
 /-- **`verify_gkr_grand_products`'s contract.** -/
 theorem verifyGkr_spec (hp : Placed code k)
-    (hrs : ∀ s, Spec (Labels.label NativeRustcVmX64.Vm.TStateReadScalar.entryLabel) (ReadScalarPre a s) (ReadScalarPost a s))
-    (hgl : ∀ s g, Spec (Labels.label NativeRustcVmX64.Vm.GkrLayers.entryLabel) (GkrLayersPre a s g)
+    (hrs : ∀ s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateReadScalar.entryLabel) (ReadScalarPre a s) (ReadScalarPost a s))
+    (hgl : ∀ s g, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.GkrLayers.entryLabel) (GkrLayersPre a s g)
       (GkrLayersPost a s g)) :
-    Spec (Labels.label NativeRustcVmX64.Vm.VerifyGkrGrandProducts.entryLabel) (VerifyGkrPre a s0) (VerifyGkrPost a s0) := by
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.VerifyGkrGrandProducts.entryLabel) (VerifyGkrPre a s0) (VerifyGkrPost a s0) := by
   intro m0 h
   have c := ctx h
   have hS := h.1

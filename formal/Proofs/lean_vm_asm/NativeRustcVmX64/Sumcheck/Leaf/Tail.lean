@@ -81,7 +81,7 @@ theorem fin30 (hp : Placed code c0) (g : Geo a rows m0 P) {st : MachineState}
     (hr12 : reg st.data .r12 = reg m0 .rdi)
     (hl : LanesAt st.data.dmem (fb m0)
       (Keccak.lane (finalState (wv rows (kk m0)) (8 * wid rows)))) :
-    Eventually (step1 Host.exe) (Goal rows m0) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal rows m0) st := by
   have hwf : (frameEnv m0 st.data 336 [(reg m0 .rdi, 32)]).WF :=
     frame_wf ⟨Mapped.keeps (frame_mapped g.stk (by decide)) hc.fr.kept, g.fnw⟩
       (fun y hy ↦ by
@@ -134,10 +134,10 @@ theorem b29_parts (hp : Placed code c0) :
 
 /-- **`b29`**: the padding, the last permutation, then `b30`. -/
 theorem fin29 (hp : Placed code c0) (g : Geo a rows m0 P)
-    (hkf : Spec (Labels.label NativeRustcVmX64.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost)
+    (hkf : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost)
     {st : MachineState} (hpc : st.pc = Host.addrOf (c0 + b29Offset))
     (h : LB rows m0 P 17 st.data) :
-    Eventually (step1 Host.exe) (Goal rows m0) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal rows m0) st := by
   have hW : wid rows ≤ 64 := g.hW
   have hnw := g.fnw
   have hhb := b29_parts hp
@@ -232,10 +232,10 @@ theorem fin29 (hp : Placed code c0) (g : Geo a rows m0 P)
 
 /-- **From `b28`**: the row whole, the last block's lane loop, the padding, the output. -/
 theorem tail28 (hp : Placed code c0) (g : Geo a rows m0 P)
-    (hkf : Spec (Labels.label NativeRustcVmX64.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost)
+    (hkf : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost)
     {st : MachineState} (hpc : st.pc = Host.addrOf (c0 + b28Offset))
     (h : At28 rows m0 P st.data) :
-    Eventually (step1 Host.exe) (Goal rows m0) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal rows m0) st := by
   have hW : wid rows ≤ 64 := g.hW
   have hkk := g.rowEnd
   have hll := g.len_le

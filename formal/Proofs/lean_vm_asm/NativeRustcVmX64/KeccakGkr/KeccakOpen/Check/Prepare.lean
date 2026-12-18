@@ -120,7 +120,7 @@ private theorem claimEnv_match {ret : BitVec 64} (hb : Body m0 d)
 
 /-- The guarded `mu` slice and the opening's first four point coordinates feed the MLE. -/
 theorem check_mle_step (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
-    (hmle : Spec (Labels.label NativeRustcVmX64.Vm.MultilinearEvalByOfMultilinearEval.entryLabel)
+    (hmle : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.MultilinearEvalByOfMultilinearEval.entryLabel)
       MleOfMultilinearEvalPre MleOfMultilinearEvalPost)
     {st : MachineState} {R : MachineState → Prop}
     (hpc : st.pc = Host.addrOf (k + b37Offset))
@@ -130,7 +130,7 @@ theorem check_mle_step (hp : Placed code k) (h : PreOk a s inst first claim iw m
       reg st'.data .rbx = slotA m0 144 → reg st'.data .r12 = off (oA m0) 8 →
       reg st'.data .r15 = off (oA m0) 104 →
       reg st'.data .rbp = x.value.c0.toBitVec → reg st'.data .r13 = x.value.c1.toBitVec →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+      Eventually (step1 Host.exe Host.gotSlot?) R st') : Eventually (step1 Host.exe Host.gotSlot?) R st := by
   obtain ⟨hmid, hw, hr⟩ := check_ok37
   let rest : List (BitVec 64 × Nat) := [(reg m0 .r8, 1144)]
   have hsize := args.muSize

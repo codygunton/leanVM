@@ -19,7 +19,7 @@ variable [Host] {a : NativeRustcVm.Region} {s s6 : TState} {c : KeccakClaimW}
 
 /-- b76 resets the point buffer's count, then appends the sumcheck's replacement point. -/
 theorem claim_extend (hp : Placed code k) (h : VerifyLayerPre a s c m)
-    (hext : Spec (Labels.label NativeRustcVmX64.Vm.BufEW30Extend.entryLabel)
+    (hext : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BufEW30Extend.entryLabel)
       (BufEWExtendPre 30) (BufEWExtendPost 30))
     (hpt : pt.size ≤ 30) {d₀ : MachineData} (hi : TailInput m a c ch pt lp t beta s6 d₀)
     (live : TailOutputs m a ch pt lp t beta s6 d) (hbx : reg d .rbx = cA m)
@@ -28,8 +28,8 @@ theorem claim_extend (hp : Placed code k) (h : VerifyLayerPre a s c m)
     (hkeep : FrSame m d₀.dmem d.dmem 112 3808) {R : MachineState → Prop}
     (cont : ∀ d', TailOutputs m a ch pt lp t beta s6 d' → OkAl d' true →
       NativeRustcVm.KeccakGkr.ClaimAt d'.dmem (cA m) (newClaim ch pt lp t beta) →
-      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b77Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b76Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨d', Host.addrOf (k + b77Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨d, Host.addrOf (k + b76Offset)⟩ := by
   have g := geo_of h
   let E := envB m d [(cA m, 1144)] (fun _ ↦ 0) (Host.addrOf (k + b76Offset + b76.length)).toBitVec
   have hok := areas_ok (pre_areas h) (r := ⟨cA m, NativeRustcVm.KeccakGkr.claimBytes⟩) (.inl (by simp))

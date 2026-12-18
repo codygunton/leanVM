@@ -60,7 +60,7 @@ private theorem ValueRegs.saved {d d' : MachineData} (h : ValueRegs t d) (hs : S
 private abbrev keepsValues (S : SState) :=
   valueRegs.all fun r ↦ S.reg r == some (.reg r)
 
-private theorem ValueRegs.block [Labels] {d d' : MachineData} {S : SState} {ret : BitVec 64}
+private theorem ValueRegs.block [Kraken.Labels] {d d' : MachineData} {S : SState} {ret : BitVec 64}
     (h : ValueRegs t d) (hm : Match (envB m d [] (fun _ ↦ 0) ret) S d')
     (hk : keepsValues S = true) : ValueRegs t d' :=
   h.keep fun r hr ↦ hm.regs r (.reg r) (beq_iff_eq.mp (List.all_eq_true.mp hk r hr))
@@ -96,7 +96,7 @@ private theorem CheckLive.stable {d d' : DataMem} (h : CheckLive m c ch pt lp t 
     (hk.1.sub (n' := 8) (by decide) (by decide)).word h.v0 (by decide), hk.1.word h.v1 (by decide),
     hw (by decide) (by decide) h.v2⟩
 
-private theorem keep_block [Labels] (hpre : VerifyLayerPre a s c m) {d d' : MachineData}
+private theorem keep_block [Kraken.Labels] (hpre : VerifyLayerPre a s c m) {d d' : MachineData}
     {envRet : BitVec 64} {S : SState} (hm : Match (envB m d [] (fun _ ↦ 0) envRet) S d')
     (hwf : (envB m d [] (fun _ ↦ 0) envRet).WF) (hin : writesIn S = true)
     (hb : belowRet frameBytes S = true) (h0 : S.mem.all (fun w ↦ w.r == 0) = true)
@@ -110,7 +110,7 @@ private theorem keep_block [Labels] (hpre : VerifyLayerPre a s c m) {d d' : Mach
     back_tape_blk hpre hwf hm hb h0 ht⟩
 
 private theorem check_mul [Host] (hpre : VerifyLayerPre a s c m)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {st : MachineState} {env : Env} {next : Int64}
     (hpc : PcOk env (.call NativeRustcVmX64.Vm.EWMul.entryLabel) next st) (hb : Body m (wFront m) 0 st.data)
     {o l r : Nat} (hlo : 8 ≤ o) (hhi : o + 24 ≤ 3872)
@@ -122,8 +122,8 @@ private theorem check_mul [Host] (hpre : VerifyLayerPre a s c m)
       (∀ t, TStateAt st.data.dmem (tA m) a t → TStateAt d'.dmem (tA m) a t) →
       (∀ j n, 8 ≤ j → j + n ≤ 3920 → (j + n ≤ o ∨ o + 24 ≤ j) → FrSame m st.data.dmem d'.dmem j n) →
       (∀ p : Array EW, EWsAt st.data.dmem (sliceAddr m) p.toList → 161280 + 24 * p.size ≤ 168960 →
-        EWsAt d'.dmem (sliceAddr m) p.toList) → Eventually (step1 Host.exe) (Goal a s c m) ⟨d', next⟩) :
-    Eventually (step1 Host.exe) (Goal a s c m) st := by
+        EWsAt d'.dmem (sliceAddr m) p.toList) → Eventually (step1 Host.exe Host.gotSlot?) (Goal a s c m) ⟨d', next⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s c m) st := by
   have hn : 3920 + ewMulStack ≤ verifyLayerStack := by decide
   have hW := front_outs hpre
   have hpre' : EWMulPre st.data := by
@@ -159,7 +159,7 @@ private theorem values {d : DataMem} (h : EWsAt d (backLoc m 216) t.toList) (hs 
 private theorem beq_cubic (x y : EW) : (x == y) = ((x.c0 == y.c0) && (x.c1 == y.c1) && (x.c2 == y.c2)) := by
   cases x; cases y; simp [BEq.beq, instBEqEW.beq, Bool.and_assoc]
 
-private theorem cmp_word [Labels] {env : Env} {x y : UInt64} {l r : Nat}
+private theorem cmp_word [Kraken.Labels] {env : Env} {x y : UInt64} {l r : Nat}
     (hl : env.load 0 l 8 = x.toBitVec) (hr : env.load 0 r 8 = y.toBitVec) :
     (SBool.not (.cmp .eq .W64 (.load 0 l 8) (.load 0 r 8))).eval env = !(x == y) := by
   simp only [SBool.eval, Sym.eval, hl, hr, CmpOp.apply, low_W64]
@@ -174,7 +174,7 @@ private abbrev ModelCheck (s : TState) (c : KeccakClaimW) (m : MachineData) (ch 
 private abbrev CheckCont (k : Nat) (m : MachineData) (a : NativeRustcVm.Region) (s ss : TState)
     (c : KeccakClaimW) (ch : EW) (pt lp t : Array EW) :=
   ∀ d', C5 m a c ch pt lp t ss d' → runL s c m = rest6 ch pt lp t ss →
-    Eventually (step1 Host.exe) (Goal a s c m) ⟨d', Host.addrOf (k + b64Offset)⟩
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s c m) ⟨d', Host.addrOf (k + b64Offset)⟩
 
 private theorem compare_limb (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
     {d : MachineData} {b : List Directive} {i j : Nat} (hb : Body m (wFront m) 8 d) (hv : ValueRegs t d)
@@ -186,8 +186,8 @@ private theorem compare_limb (hp : Placed code k) (hpre : VerifyLayerPre a s c m
     (hl : WordAt d.dmem (backLoc m l) x) (hr : WordAt d.dmem (backLoc m r) y)
     (bad : (x == y) = false → runL s c m = none)
     (good : ∀ d', Body m (wFront m) 8 d' → ValueRegs t d' → d'.dmem = d.dmem → (x == y) = true →
-      Eventually (step1 Host.exe) (Goal a s c m) ⟨d', Host.addrOf (k + j)⟩) :
-    Eventually (step1 Host.exe) (Goal a s c m) ⟨d, Host.addrOf (k + i)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Goal a s c m) ⟨d', Host.addrOf (k + j)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s c m) ⟨d, Host.addrOf (k + i)⟩ := by
   have hs := pre_stack hpre
   refine back_block (geo_of hpre) hs hb (blk hp hi hne) he hmid (by rw [hem]; rfl)
     fun st hm hpc hb' ↦ ?_
@@ -210,7 +210,7 @@ private theorem compare_final (hp : Placed code k) (hpre : VerifyLayerPre a s c 
       (sumE (keccakInstanceWeights ch) * t.getD 0 0 +
         (sumE (keccakInstanceWeights ch) + t.getD 1 0) * t.getD 2 0)))
     (hrun : ModelCheck s c m ch v pt lp t ss) (cont : CheckCont k m a s ss c ch pt lp t) :
-    Eventually (step1 Host.exe) (Goal a s c m) ⟨d, Host.addrOf (k + b61Offset)⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s c m) ⟨d, Host.addrOf (k + b61Offset)⟩ := by
   let z := keccakLocalDot (laneEq lp) (sliceEq lp) c.weights *
     (sumE (keccakInstanceWeights ch) * t.getD 0 0 + (sumE (keccakInstanceWeights ch) + t.getD 1 0) * t.getD 2 0)
   have he := words (show EWAt d.dmem (backLoc m 384) z from hout)
@@ -232,14 +232,14 @@ private theorem compare_final (hp : Placed code k) (hpre : VerifyLayerPre a s c 
     (by rw [hrun, hfin, h0, h1, h2]; rfl)
 
 private theorem last_product (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {d : MachineData} (hb : Body m (wFront m) 8 d) (ht : TStateAt d.dmem (tA m) a ss)
     (h : CheckLive m c ch pt lp t v d.dmem) (hlsz : lp.size = 11) (hv : ValueRegs t d)
     (dotAt : EWAt d.dmem (backLoc m 360) (keccakLocalDot (laneEq lp) (sliceEq lp) c.weights))
     (one : EWAt d.dmem (backLoc m 408) (sumE (keccakInstanceWeights ch) * t.getD 0 0))
     (two : EWAt d.dmem (backLoc m 72) ((sumE (keccakInstanceWeights ch) + t.getD 1 0) * t.getD 2 0))
     (hrun : ModelCheck s c m ch v pt lp t ss) (cont : CheckCont k m a s ss c ch pt lp t) :
-    Eventually (step1 Host.exe) (Goal a s c m) ⟨d, Host.addrOf (k + b60Offset)⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s c m) ⟨d, Host.addrOf (k + b60Offset)⟩ := by
   have ho := words one
   have ht' := words two
   have hS := pre_stack hpre
@@ -276,13 +276,13 @@ private theorem last_product (hp : Placed code k) (hpre : VerifyLayerPre a s c m
     (compare_final hp hpre hb'' (ht'' _ tape) hm' hlsz (hv'.saved hsv) hres hrun cont)
 
 private theorem second_product (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {d : MachineData} (hb : Body m (wFront m) 8 d) (ht : TStateAt d.dmem (tA m) a ss)
     (h : CheckLive m c ch pt lp t v d.dmem) (hlsz : lp.size = 11) (hv : ValueRegs t d)
     (dotAt : EWAt d.dmem (backLoc m 360) (keccakLocalDot (laneEq lp) (sliceEq lp) c.weights))
     (one : EWAt d.dmem (backLoc m 408) (sumE (keccakInstanceWeights ch) * t.getD 0 0))
     (hrun : ModelCheck s c m ch v pt lp t ss) (cont : CheckCont k m a s ss c ch pt lp t) :
-    Eventually (step1 Host.exe) (Goal a s c m) ⟨d, Host.addrOf (k + b59Offset)⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s c m) ⟨d, Host.addrOf (k + b59Offset)⟩ := by
   have hk := words h.back.kappa
   have hS := pre_stack hpre
   refine back_block (o := 0) (geo_of hpre) hS hb (blk hp b59_in_code (by simp [b59])) e59
@@ -316,12 +316,12 @@ private theorem second_product (hp : Placed code k) (hpre : VerifyLayerPre a s c
 
 /-- Multiply the factored dot by the sumcheck's two-term expression, then compare every limb. -/
 theorem check (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {d : MachineData} (h : DotDone m a c ch pt lp t v ss d)
     (hrun : runL s c m = (if checkB c (sumE (keccakInstanceWeights ch)) lp t v then rest6 ch pt lp t ss else none))
     (cont : ∀ d', C5 m a c ch pt lp t ss d' → runL s c m = rest6 ch pt lp t ss →
-      Eventually (step1 Host.exe) (Goal a s c m) ⟨d', Host.addrOf (k + b64Offset)⟩) :
-    Eventually (step1 Host.exe) (Goal a s c m) ⟨d, Host.addrOf (k + b58Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Goal a s c m) ⟨d', Host.addrOf (k + b64Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s c m) ⟨d, Host.addrOf (k + b58Offset)⟩ := by
   have he := values h.live.values h.live.tsz
   have h0 := words he.1
   have h1 := words he.2.1

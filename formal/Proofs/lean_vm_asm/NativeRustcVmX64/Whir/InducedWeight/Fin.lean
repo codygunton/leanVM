@@ -22,7 +22,7 @@ theorem finish (hp : Placed code k) (hm : Pre m) {st : MachineState}
     (hr13 : reg st.data .r13 = (acc m (qs m).size).1.c0.toBitVec)
     (hr12 : reg st.data .r12 = (acc m (qs m).size).1.c1.toBitVec)
     (hrbx : reg st.data .rbx = (acc m (qs m).size).1.c2.toBitVec) :
-    Eventually (step1 Host.exe) (Goal m) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal m) st := by
   obtain ⟨⟨hS, _, _, _, _, hout, _, _⟩, hmu⟩ := hm
   let env := Env.ofMachine st.data [(fb m, F + 8), (reg m .rdi, 32)]
   have hwf : env.WF := wf_two (stackOk_mono hS frame_le) hf.kept (hf.readable hout.1)

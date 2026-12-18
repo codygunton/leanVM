@@ -71,7 +71,7 @@ theorem KeepF.buf {m0 : MachineData} {d d' : Mem 64} {lo n : Nat} (h : KeepF m0 
   exact h.ews (by omega) (by omega) (by omega) this
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {ba : BasisAddrs} {b : BasisW}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {ba : BasisAddrs} {b : BasisW}
   {w : WhirStateW} {rounds : Array EW} {m0 : MachineData}
 
 namespace Ctx
@@ -136,8 +136,8 @@ variable [Host] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {ba
 
 /-- **An `extend` call and its test.** -/
 theorem ext_call (hp : Placed code k) (c : Ctx a s level ba b w rounds m0)
-    (hext : Spec (Labels.label NativeRustcVmX64.Vm.BufEW30Extend.entryLabel) (BufEWExtendPre 30) (BufEWExtendPost 30))
-    {st : MachineState} {jt : Nat} (hpc : st.pc = Labels.label NativeRustcVmX64.Vm.BufEW30Extend.entryLabel)
+    (hext : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BufEW30Extend.entryLabel) (BufEWExtendPre 30) (BufEWExtendPost 30))
+    {st : MachineState} {jt : Nat} (hpc : st.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.BufEW30Extend.entryLabel)
     (hret : retOf st.data = Host.addrOf (k + jt)) {bt : List Directive}
     (hbt : bt.IsInfixAt code jt) (hlen : bt.length = 2)
     (hex : exec bt body = some (after bt body, .cond cAl label_25))
@@ -157,8 +157,8 @@ theorem ext_call (hp : Placed code k) (c : Ctx a s level ba b w rounds m0)
       NativeRustcVm.Layout.Same st.data.dmem st'.data.dmem (pA m0) whirBytes →
       (∀ {s' : TState}, TStateAt st.data.dmem (tA m0) a s' →
         TStateAt st'.data.dmem (tA m0) a s') →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (step1 Host.exe Host.gotSlot?) R st') :
+    Eventually (step1 Host.exe Host.gotSlot?) R st := by
   have hat := c.at_call (o := 0) (by omega) hf
   have hle : 2256 + bufEWExtendStack ≤ finalLevelStack := by decide
   have hbin := c.inLoc (o := 0) (by omega) hf hle (j := j) (n := 728) (by omega) (by omega)

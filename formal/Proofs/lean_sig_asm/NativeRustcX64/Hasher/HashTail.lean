@@ -50,7 +50,7 @@ theorem findWrite_padW (j : Nat) : findWrite 0 j [padW] =
     rw [ite_neg' (by omega)]
 
 /-- A write's footprint in the frame, as numbers. -/
-theorem written_frame [Labels] {m0 : MachineData} {env : Env} {S : SState} {p : BitVec 64}
+theorem written_frame [Kraken.Labels] {m0 : MachineData} {env : Env} {S : SState} {p : BitVec 64}
     {lo hi : Nat} (h0 : env.regions[0]? = some (frAt m0, 376))
     (hS : ∀ w ∈ S.mem, w.r = 0 ∧ lo ≤ w.off ∧ w.off + w.n ≤ hi) (hw : Written env S p) :
     (frAt m0).toNat + lo ≤ p.toNat ∧ p.toNat < (frAt m0).toNat + hi := by
@@ -62,7 +62,7 @@ theorem written_frame [Labels] {m0 : MachineData} {env : Env} {S : SState} {p : 
   omega
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- **A byte of the state after `b2b`**, from the frame's bytes before it. -/
 theorem b2b_byte {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) (hwf : env.WF)
@@ -114,10 +114,10 @@ variable [Host] {k : Nat}
 
 /-- **The prologue and the copies**: the block holds the input then zeros. -/
 theorem block_spec (hp : Placed code k)
-    (hmemcpy : Spec (Labels.label NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
-    (hmemset : Spec (Labels.label NativeRustcX64.Common.Memset.entryLabel) MemsetPre MemsetPost)
+    (hmemcpy : Spec (Kraken.Labels.label! NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hmemset : Spec (Kraken.Labels.label! NativeRustcX64.Common.Memset.entryLabel) MemsetPre MemsetPost)
     {m0 : MachineData} (hpre : HashPre m0) :
-    Eventually (step1 Host.exe)
+    Eventually (step1 Host.exe Host.gotSlot?)
       (fun st => st.pc = Host.addrOf (k + b2Offset) ∧ ∃ m1, Pro m0 m1 ∧ Fr m0 m1 st.data ∧
         Stage m0 st.data false)
       ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
@@ -335,10 +335,10 @@ theorem block_spec (hp : Placed code k)
 
 /-- **The final block absorbed**: `PAD_FIRST`, `PAD_LAST`, the lanes copied, `keccak_f`. -/
 theorem final_spec (hp : Placed code k)
-    (hkf : Spec (Labels.label NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost)
+    (hkf : Spec (Kraken.Labels.label! NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost)
     {m0 m1 m : MachineData} (hpre : HashPre m0) (hpro : Pro m0 m1) (hfr : Fr m0 m1 m)
     (hst : Stage m0 m false) :
-    Eventually (step1 Host.exe)
+    Eventually (step1 Host.exe Host.gotSlot?)
       (fun st => st.pc = Host.addrOf (k + b3Offset) ∧ Fr m0 m1 st.data ∧
         stateIn m0 st.data = keccakF (xorBlock (List.replicate 200 0) (finalBlock (input m0))))
       ⟨m, Host.addrOf (k + b2Offset)⟩ := by

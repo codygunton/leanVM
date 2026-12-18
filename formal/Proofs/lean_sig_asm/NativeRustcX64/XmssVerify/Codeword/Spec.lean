@@ -25,7 +25,7 @@ namespace Codeword
 public section
 
 /-- **A byte of a run of bytes**, loaded: its number. -/
-theorem load_byte [Labels] (r : Run) {m : MachineData} (vars : Nat → BitVec 64)
+theorem load_byte [Kraken.Labels] (r : Run) {m : MachineData} (vars : Nat → BitVec 64)
     (ret : BitVec 64) {o : Nat} {L : List UInt8} (hL : BytesAt m.dmem (r.off o) L) {i : Nat}
     (hi : i < L.length) :
     (r.env m vars ret).load 0 (o + i) 1 = BitVec.ofNat 64 (L.getD i 0).toNat := by
@@ -48,7 +48,7 @@ variable [Host]
 else the digits copied to `72`, the chains' registers, and the jump to `b12`. -/
 theorem sum_spec (r : Run) (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) {m : MachineData}
     (hA : AtDigits r 40 m) :
-    Eventually (step1 Host.exe) (fun st ↦
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦
       (codeword r.digest = none ∧ r.Done false st) ∨
         ∃ x, codeword r.digest = some x ∧ st.pc = r.pc b12Offset ∧ r.AtChains x st.data)
       ⟨m, r.pc b8Offset⟩ := by

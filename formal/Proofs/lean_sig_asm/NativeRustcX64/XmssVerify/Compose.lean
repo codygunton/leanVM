@@ -53,8 +53,8 @@ variable [Host]
 
 /-- A region's conclusion at a state with its pc. -/
 theorem at_pc {r : Run} {j : Nat} {P : MachineData → Prop} {Q : MachineState → Prop}
-    (h : ∀ m, P m → Eventually (step1 Host.exe) Q ⟨m, r.pc j⟩) :
-    ∀ st : MachineState, st.pc = r.pc j ∧ P st.data → Eventually (step1 Host.exe) Q st := by
+    (h : ∀ m, P m → Eventually (step1 Host.exe Host.gotSlot?) Q ⟨m, r.pc j⟩) :
+    ∀ st : MachineState, st.pc = r.pc j ∧ P st.data → Eventually (step1 Host.exe Host.gotSlot?) Q st := by
   rintro ⟨m, pc⟩ ⟨hpc, hm⟩
   cases hpc
   exact h m hm
@@ -64,7 +64,7 @@ theorem at_pc {r : Run} {j : Nat} {P : MachineData → Prop} {Q : MachineState �
 theorem run_correct (r : Run) (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.Pre)
     (h1 : ParseSpec) (h2 : DigestSpec) (h3 : CodewordSpec) (h4 : ChainsSpec) (h5 : LeafSpec)
     (h6 : FoldSpec) :
-    Eventually (step1 Host.exe) (r.Done (xmssVerifyBytes r.pkB r.msgB r.sigB)) ⟨r.m0, Host.addrOf r.k⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (r.Done (xmssVerifyBytes r.pkB r.msgB r.sigB)) ⟨r.m0, Host.addrOf r.k⟩ := by
   have e1 := h1 r hp hc hpre r.m0 rfl
   rw [b0Offset, Nat.add_zero] at e1
   refine Eventually.bind e1 (at_pc fun m hm ↦ ?_)

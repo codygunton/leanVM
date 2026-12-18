@@ -58,7 +58,7 @@ theorem Regs.of_saved {r : Run} {z : Nat} {m m' : MachineData} (hS : Saved m m')
   ⟨RegIs.of_saved hS rfl h.1, RegIs.of_saved hS rfl h.2.1, RegIs.of_saved hS rfl h.2.2⟩
 
 section
-variable [Labels] {r : Run}
+variable [Kraken.Labels] {r : Run}
 
 /-- **The inputs** after a block that writes none of their bytes. -/
 theorem inputs_block (hpre : r.Pre) {m m' : MachineData} {vars : Nat → BitVec 64}
@@ -96,7 +96,7 @@ theorem kept_call (hpre : r.Pre) {m m' : MachineData} (hc : r.AtCall m) (hK : Ke
     r.bytesAt_of_call hpre hc (by omega) hN hout (by simp [length_wordBytes])
       (by simp [length_wordBytes]; omega) hK.2⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The path's node `z` in the frame. -/
 theorem sibling_at {m : MachineData} (hI : r.Inputs m) {z : Nat} (hz : z < 32) :
     BytesAt m.dmem (r.off (4336 + 20 * z)) (r.sibling z) := by
@@ -113,7 +113,7 @@ theorem eval_r13Sym {m : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 6
   simp [BitVec.toNat_add, BitVec.toNat_mul]
   omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The node's address as `b53` stores it, piece by piece. -/
 theorem nodeAdrs_eq (z : Nat) :
     r.nodeAdrs z = [0] ++ (List.replicate 8 0 ++ ([2] ++ (be32 0 ++
@@ -130,7 +130,7 @@ variable [Host] {r : Run}
 word at `152`, level `0`. -/
 theorem start (hp : Placed code r.k) (hpre : r.Pre) {leaf : List UInt8} {m : MachineData}
     (h : r.AtFold leaf m) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b53Offset ∧ AtLevel r 0 leaf st.data)
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ st.pc = r.pc b53Offset ∧ AtLevel r 0 leaf st.data)
       ⟨m, r.pc b51Offset⟩ := by
   obtain ⟨hl, hF, hI, hC, hleaf⟩ := h
   have hwf := r.frame_wf hpre hF.2.2.2 (fun _ ↦ 0) 0
@@ -174,7 +174,7 @@ theorem start (hp : Placed code r.k) (hpre : r.Pre) {leaf : List UInt8} {m : Mac
 /-- **`b53` and `memset`**: from the loop head at level `z` to `b54`. -/
 theorem head (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {z : Nat} {cur : List UInt8}
     {m : MachineData} (h : AtLevel r z cur m) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b54Offset ∧ AtHead r z cur st.data)
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ st.pc = r.pc b54Offset ∧ AtHead r z cur st.data)
       ⟨m, r.pc b53Offset⟩ := by
   obtain ⟨hz, hcl, hF, hK, hr12, hr13, hH⟩ := h
   have hwf := r.frame_wf hpre hF.2.2.2 (fun _ ↦ 0) (r.pc (b53Offset + b53.length)).toBitVec

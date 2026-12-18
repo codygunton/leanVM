@@ -19,11 +19,11 @@ variable [Host] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.B
 
 /-- The prologue records the side's arguments and either skips or initializes the known loop. -/
 theorem entry (hp : Placed code k) (h : Pre L rows bl Fm SL m0) :
-    Eventually (step1 Host.exe) (fun st ↦
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦
       (st.pc = Host.addrOf (k + b1Offset) ∧ 0 < cA SL m0 ∨
         st.pc = Host.addrOf (k + b5Offset) ∧ cA SL m0 = 0) ∧
       St m0 noWrites (frontV SL m0 0 0) entrySpill 8 st.data)
-      ⟨m0, Labels.label entryLabel⟩ := by
+      ⟨m0, Kraken.Labels.label! entryLabel⟩ := by
   let rs := [(rspOf m0 + 8#64, 80), (stackArg m0 1, 952)]
   let env := envRo m0 m0 rs 0
   let V := frontV SL m0 0 0

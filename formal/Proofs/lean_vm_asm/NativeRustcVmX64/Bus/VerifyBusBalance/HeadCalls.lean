@@ -148,9 +148,9 @@ variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : Mac
 /-- **`bus_layout(272, fw, n, blocks, len, layout)`** from the frame: the side's layout, of the
 framework sizes `fw`. -/
 theorem bl_call (h : VerifyBusBalancePre a s0 L m0)
-    (hbl : ∀ L bl, Spec (Labels.label NativeRustcVmX64.Vm.BusLayout.entryLabel) (BusLayoutPre L bl) (BusLayoutPost L bl))
+    (hbl : ∀ L bl, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BusLayout.entryLabel) (BusLayoutPre L bl) (BusLayoutPost L bl))
     {st : MachineState} {next : Int64} {R : MachineState → Prop} (fr : St m0 80 st.data)
-    (hpc : st.pc = Labels.label NativeRustcVmX64.Vm.BusLayout.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.BusLayout.entryLabel ∧ retOf st.data = next)
     {side : Nat} {it : NativeRustcVm.Data.Item}
     (hit : it.bytes = (sideBlocks side).flatMap NativeRustcVm.Data.Block.bytes)
     (hitgot : it ∈ [.pushBlocks, .pullBlocks, .countBlocks])
@@ -174,8 +174,8 @@ theorem bl_call (h : VerifyBusBalancePre a s0 L m0)
       NativeRustcVm.SameOutside st.data.dmem m2.dmem (fun q ↦
         NativeRustcVm.InRange (stackBelow st.data busLayoutStack) busLayoutStack q ∨
           NativeRustcVm.InRange (loc m0 272) optBusLayoutBytes q) →
-      Eventually (step1 Host.exe) R ⟨m2, next⟩) :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨m2, next⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R st := by
   have hS := pre_stack h
   have hob : optBusLayoutBytes = 960 := rfl
   have hle : 7120 - 80 + busLayoutStack ≤ NN := le_bl
@@ -222,9 +222,9 @@ theorem bl_call (h : VerifyBusBalancePre a s0 L m0)
 
 /-- **`memcpy(dst, src, n)`** within the frame. -/
 theorem mc_call (h : VerifyBusBalancePre a s0 L m0)
-    (hmc : Spec (Labels.label NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hmc : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     {st : MachineState} {next : Int64} {R : MachineState → Prop} (fr : St m0 80 st.data)
-    (hpc : st.pc = Labels.label NativeRustcVmX64.Vm.Memcpy.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.Memcpy.entryLabel ∧ retOf st.data = next)
     {dst src n : Nat} (hd1 : 88 ≤ dst) (hd : dst + n ≤ 7072) (hs1 : 88 ≤ src)
     (hs : src + n ≤ 7072) (hap : dst + n ≤ src ∨ src + n ≤ dst)
     (xdi : reg st.data .rdi = loc m0 dst) (xsi : reg st.data .rsi = loc m0 src)
@@ -235,8 +235,8 @@ theorem mc_call (h : VerifyBusBalancePre a s0 L m0)
       (∀ r, calleeSaved r = true → m2.regs.get64 r = st.data.regs.get64 r) →
       NativeRustcVm.SameOutside st.data.dmem m2.dmem (fun q ↦
         NativeRustcVm.InRange (stackBelow st.data 0) 0 q ∨ NativeRustcVm.InRange (loc m0 dst) n q) →
-      Eventually (step1 Host.exe) R ⟨m2, next⟩) :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨m2, next⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R st := by
   have hS := pre_stack h
   have hle : 7120 - 80 + 0 ≤ NN := le_mem
   refine callF h (c := 80) (Nc := 0) (lo := dst) (len := n)

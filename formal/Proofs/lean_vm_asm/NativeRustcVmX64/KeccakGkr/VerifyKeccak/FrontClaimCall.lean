@@ -20,7 +20,7 @@ set_option maxRecDepth 1024
 
 @[expose] public section
 
-abbrev FirstSpec [Host] := ∀ inst seg ow, Spec (Labels.label NativeRustcVmX64.Vm.FirstClaim.entryLabel)
+abbrev FirstSpec [Host] := ∀ inst seg ow, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.FirstClaim.entryLabel)
   (FirstClaimPre inst seg ow) (FirstClaimPost inst seg ow)
 
 /-- Values live across the three payload copies. The initial weights already reside in scratch. -/
@@ -117,8 +117,8 @@ theorem first_call (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values 
     (hc : EWAt d.dmem (off (frontBase m) (runningOff + 8)) committed)
     (cont : ∀ d', let c := keccakFirstClaim inst seg (keccakOutputWeights ow, ov) committed
       CopyCore m a tr c committed inputs d' → ClaimAt d'.dmem (off (frontBase m) (runningOff + 8)) c →
-      reg d' .r15 = off (frontBase m) inputValueOff → Eventually (step1 Host.exe) Q ⟨d', Host.addrOf (k + b14Offset)⟩) :
-    Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + b12Offset)⟩ := by
+      reg d' .r15 = off (frontBase m) inputValueOff → Eventually (step1 Host.exe Host.gotSlot?) Q ⟨d', Host.addrOf (k + b14Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) Q ⟨d, Host.addrOf (k + b12Offset)⟩ := by
   let E := frontEnv m d [] (Host.addrOf (k + b13Offset)).toBitVec
   have hwf : E.WF := fr_wf0 h.frame hpre.1 frame_le
   obtain ⟨hmid, hmem⟩ := front_frames.2.2.2.2.2.2.2.1
@@ -240,7 +240,7 @@ theorem first_call (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values 
     simpa only [PcOk, hTest, Bool.false_eq_true, ite_false, Nat.add_assoc, b13_next] using hpc''
   have hr (r : Reg64) (cr : calleeSaved r = true) (hr : r ∈ [.rbx, .r15]) : reg fin'.data r = reg d r :=
     (keeps_reg mfin (by decide +kernel) hr).trans ((hsv.1 r cr).trans (keeps_reg hm (by decide +kernel) hr))
-  show Eventually (step1 Host.exe) Q ⟨fin'.data, fin'.pc⟩
+  show Eventually (step1 Host.exe Host.gotSlot?) Q ⟨fin'.data, fin'.pc⟩
   rw [he]
   refine cont _ ⟨hf', hD ▸ ht', ⟨hD ▸ hspills.log, hD ▸ hspills.instAddr⟩,
     hD ▸ hcomm', hD ▸ hinput, hD ▸ hIw, h.inLen, hD ▸ hweights,

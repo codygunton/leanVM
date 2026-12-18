@@ -34,9 +34,9 @@ def KC (r : Run) (m₁ m₂ : MachineData) (a n : Nat) : Prop :=
 abbrev After (r : Run) (m₁ : MachineData) (a n : Nat) (jn : Nat) (Res : MachineData → Prop)
     (R : MachineState → Prop) [Host] : Prop :=
   ∀ m₂, r.Frame m₂ → Saved m₁ m₂ → KC r m₁ m₂ a n → Res m₂ →
-    Eventually (step1 Host.exe) R ⟨m₂, r.pc jn⟩
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨m₂, r.pc jn⟩
 
-theorem kc_of_call {r : Run} [Labels] (hpre : r.Pre) {m₁ m₂ : MachineData} (hc : r.AtCall m₁)
+theorem kc_of_call {r : Run} [Kraken.Labels] (hpre : r.Pre) {m₁ m₂ : MachineData} (hc : r.AtCall m₁)
     {a n N : Nat} (ha : a + n ≤ 16936) (hN : N ≤ wotsLeafStack)
     (hout : SameOutside m₁.dmem m₂.dmem (r.CallOut m₁ a n N)) : KC r m₁ m₂ a n :=
   fun _ _ ho hd h ↦ r.bytesAt_of_call hpre hc ha hN hout ho hd h
@@ -55,8 +55,8 @@ theorem call_block (hp : Placed code r.k) (hpre : r.Pre) {ds : List Directive} {
     {R : MachineState → Prop}
     (cont : ∀ st : MachineState, Match (r.env m (fun _ ↦ 0) (r.pc jn).toBitVec) S' st.data →
       PcOk (r.env m (fun _ ↦ 0) (r.pc jn).toBitVec) (.call l) (r.pc jn) st →
-      r.AtCall st.data → KB r S' m st.data → Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R ⟨m, r.pc jd⟩ := by
+      r.AtCall st.data → KB r S' m st.data → Eventually (step1 Host.exe Host.gotSlot?) R st) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨m, r.pc jd⟩ := by
   have hwf := r.frame_wf hpre hF.2.2.2 (fun _ ↦ 0) (r.pc jn).toBitVec
   have hk' : ds.IsInfixAt (Host.prog) (r.k + jd) := hb.trans hp.1 (by rintro rfl; cases hx)
   refine exec_then hk' hx hwf (fun _ _ ↦ by rw [← hjn, Nat.add_assoc]; rfl)
@@ -78,7 +78,7 @@ theorem memsetCall (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {ds : Li
     (h2 : S'.reg .rdx = some (.lit n)) (ha : a + n ≤ 16888) {R : MachineState → Prop}
     (h : ∀ m₁, Match (r.env m (fun _ ↦ 0) (r.pc jn).toBitVec) S' m₁ → KB r S' m m₁ →
       After r m₁ a n jn (fun m₂ ↦ BytesAt m₂.dmem (r.off a) (List.replicate n 0)) R) :
-    Eventually (step1 Host.exe) R ⟨m, r.pc jd⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨m, r.pc jd⟩ := by
   refine call_block r hp hpre hb hjn hx hfw hrsp hF hk trivial fun st hm₁ hpc hc₁ hkb ↦ ?_
   have r0 := regIs_ptr hm₁ h0
   have r2 := rdx_lit hm₁ h2 (by omega)
@@ -106,7 +106,7 @@ theorem memcpyCall (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {ds : Li
     (h : ∀ m₁, Match (r.env m (fun _ ↦ 0) (r.pc jn).toBitVec) S' m₁ → KB r S' m m₁ →
       BytesAt m₁.dmem (r.off b) bs ∧
         After r m₁ a n jn (fun m₂ ↦ BytesAt m₂.dmem (r.off a) bs) R) :
-    Eventually (step1 Host.exe) R ⟨m, r.pc jd⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨m, r.pc jd⟩ := by
   refine call_block r hp hpre hb hjn hx hfw hrsp hF hk trivial fun st hm₁ hpc hc₁ hkb ↦ ?_
   have r0 := regIs_ptr hm₁ h0
   have r1 := regIs_ptr hm₁ h1
@@ -137,7 +137,7 @@ theorem updateCall (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {ds : Li
     (h : ∀ m₁, Match (r.env m (fun _ ↦ 0) (r.pc jn).toBitVec) S' m₁ → KB r S' m m₁ →
       HasherAt r m₁ a x ∧ BytesAt m₁.dmem (r.off b) bs ∧
         After r m₁ a 344 jn (fun m₂ ↦ HasherAt r m₂ a (x ++ bs)) R) :
-    Eventually (step1 Host.exe) R ⟨m, r.pc jd⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨m, r.pc jd⟩ := by
   refine call_block r hp hpre hb hjn hx hfw hrsp hF hk trivial fun st hm₁ hpc hc₁ hkb ↦ ?_
   have r0 := regIs_ptr hm₁ h0
   have r1 := regIs_ptr hm₁ h1
@@ -169,7 +169,7 @@ theorem finalizeCall (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {ds : 
     (h : ∀ m₁, Match (r.env m (fun _ ↦ 0) (r.pc jn).toBitVec) S' m₁ → KB r S' m m₁ →
       HasherAt r m₁ a x ∧
         After r m₁ o 32 jn (fun m₂ ↦ BytesAt m₂.dmem (r.off o) (Keccak.hashBytes x)) R) :
-    Eventually (step1 Host.exe) R ⟨m, r.pc jd⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨m, r.pc jd⟩ := by
   refine call_block r hp hpre hb hjn hx hfw hrsp hF hk trivial fun st hm₁ hpc hc₁ hkb ↦ ?_
   have r0 := regIs_ptr hm₁ h0
   have r1 := regIs_ptr hm₁ h1

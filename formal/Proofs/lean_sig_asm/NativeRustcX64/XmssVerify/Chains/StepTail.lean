@@ -29,7 +29,7 @@ def StepCont (r : Run) (x E : List UInt8) (i j : Nat) (T : List UInt8)
   ∀ m', Keep r x E i m' → Regs r m' (j + 1) →
     BytesAt m'.dmem (r.off 240)
       ((Keccak.keccakF (Keccak.xorBlock (List.replicate 200 0) (Keccak.finalBlock T))).take 20) →
-    Eventually (step1 Host.exe) R ⟨m', if j + 1 = 3 then r.pc b11Offset else r.pc b14Offset⟩
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨m', if j + 1 = 3 then r.pc b11Offset else r.pc b14Offset⟩
 
 end
 
@@ -48,12 +48,12 @@ theorem seg_b42 (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) {x E : Lis
     {A : List UInt8} (hA20 : 20 ≤ A.length) {R : MachineState → Prop} {m : MachineData}
     (hK : Keep r x E i m) (h56 : r.WordAt m 56 (j + 1).toUInt64)
     (hA : BytesAt m.dmem (r.off 440) A)
-    (hbp : Run.RegIs m .rbp (Labels.label "memset").toBitVec)
-    (h12 : Run.RegIs m .r12 (Labels.label "memcpy").toBitVec)
+    (hbp : Run.RegIs m .rbp (Kraken.Labels.label! "memset").toBitVec)
+    (h12 : Run.RegIs m .r12 (Kraken.Labels.label! "memcpy").toBitVec)
     (h13 : Run.RegIs m .r13 (r.off 1336))
     (cont : ∀ m', Keep r x E i m' → Regs r m' (j + 1) → BytesAt m'.dmem (r.off 240) (A.take 20) →
-      Eventually (step1 Host.exe) R ⟨m', if j + 1 = 3 then r.pc b11Offset else r.pc b14Offset⟩) :
-    Eventually (step1 Host.exe) R ⟨m, r.pc b42Offset⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨m', if j + 1 = 3 then r.pc b11Offset else r.pc b14Offset⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨m, r.pc b42Offset⟩ := by
   have hwf := r.frame_wf hpre hK.1.2.2.2 (fun _ ↦ 0) 0
   have hm := match_frameS hpre hK.1 (ret := 0) (k := []) trivial
   refine blk r hp b42_in_code (List.cons_ne_nil _ _) run_b42 hwf (fun _ h ↦ nomatch h) hm
@@ -108,13 +108,13 @@ theorem seg_b41 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
     {T : List UInt8} (hT : T.length = 62) {R : MachineState → Prop} {m : MachineData}
     (hK : Keep r x E i m) (h56 : r.WordAt m 56 (j + 1).toUInt64)
     (h14 : Run.RegIs m .r14 (BitVec.ofNat 64 62)) (hbx : Run.RegIs m .rbx (r.off 440))
-    (hbp : Run.RegIs m .rbp (Labels.label "memset").toBitVec)
-    (h12 : Run.RegIs m .r12 (Labels.label "memcpy").toBitVec)
+    (hbp : Run.RegIs m .rbp (Kraken.Labels.label! "memset").toBitVec)
+    (h12 : Run.RegIs m .r12 (Kraken.Labels.label! "memcpy").toBitVec)
     (h13 : Run.RegIs m .r13 (r.off 1336))
     (hZ : BytesAt m.dmem (r.off 440) (List.replicate 200 0))
     (hblk : BytesAt m.dmem (r.off 304) (T ++ List.replicate 74 0))
     (cont : StepCont r x E i j T R) :
-    Eventually (step1 Host.exe) R ⟨m, r.pc b41Offset⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨m, r.pc b41Offset⟩ := by
   have hwf := r.frame_wf hpre hK.1.2.2.2 (fun _ ↦ 0) (r.pc b42Offset).toBitVec
   have hm := match_frameS hpre hK.1 (ret := (r.pc b42Offset).toBitVec)
     (k := [(.r14, .lit 62), (.rbx, .ptr 0 440)]) ⟨known_lit h14, known_ptr hbx, trivial⟩

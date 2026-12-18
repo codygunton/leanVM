@@ -20,7 +20,7 @@ abbrev Post (m : MachineData) (s : MachineState) :=
   s.pc = retOf m ∧ rspOf s.data = rspOf m + 8#64 ∧ IndexMleFromPost m s.data
 
 private theorem finish (hp : Placed code k) (g : Geo m) {st : MachineState} (h : Done m k st) :
-    Eventually (step1 Host.exe) (Post m) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Post m) st := by
   obtain ⟨hpc, fr, ha⟩ := h
   have hwf := g.wf fr.frame.kept (rs := []) (ret := 0) (by simp) (by simp) (by simp)
   refine exec_at (infix_of b6_in_code (by simp [b6]) hp) run_b6 hwf nofun hpc (matchMid fr)
@@ -48,7 +48,7 @@ private theorem emptyReturn (hp : Placed code k) (g : Geo m) {st : MachineState}
     (hwf : (frameEnv m m F [(out m, 24)] (fun _ ↦ 0) 0).WF)
     (hm : Match (frameEnv m m F [(out m, 24)] (fun _ ↦ 0) 0) (after b0 entryS) st.data)
     (hpc : st.pc = Host.addrOf (k + b7Offset)) (hlen : len m = 0) :
-    Eventually (step1 Host.exe) (Post m) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Post m) st := by
   refine exec_at (infix_of b7_in_code (by simp [b7]) hp) exit_empty hwf nofun hpc hm fun st' mm hc ↦ .done _ ?_
   obtain ⟨hsp, hmem, hregs⟩ := ok_empty
   have hrsp : rspOf st'.data = rspOf m + 8#64 := by
@@ -79,7 +79,7 @@ private theorem count_init (g : Geo m) :
 
 /-- The placed x64 `index_mle_from` meets the precise two-output contract. -/
 theorem indexMleFrom_spec (hp : Placed code k) (hmul : MulSpec) (hsq : SquareSpec) :
-    Spec (Labels.label entryLabel) IndexMleFromPre IndexMleFromPost := by
+    Spec (Kraken.Labels.label! entryLabel) IndexMleFromPre IndexMleFromPost := by
   intro m hpre
   rw [hp.label entry_at]
   have g := geo hpre

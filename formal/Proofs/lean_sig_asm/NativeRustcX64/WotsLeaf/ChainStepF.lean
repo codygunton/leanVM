@@ -18,16 +18,16 @@ open LeanVM.Protocol.KeccakHash NativeRustc.Keccak Native.Keccak
 
 namespace Run
 
-variable (r : Run) [Labels]
+variable (r : Run) [Kraken.Labels]
 
 /-- The registers at `b33`: after the state's copy. -/
 def RegsM (m : MachineData) : Prop :=
-  RegIs m .rbx (BitVec.ofNat 64 20) ∧ RegIs m .r12 (Labels.label "memcpy").toBitVec ∧
+  RegIs m .rbx (BitVec.ofNat 64 20) ∧ RegIs m .r12 (Kraken.Labels.label! "memcpy").toBitVec ∧
     RegIs m .r14 (r.off 728) ∧ RegIs m .r13 (r.off 1328) ∧ RegIs m .r15 (BitVec.ofNat 64 62)
 
 /-- The registers at `b28`: after the value's copy. -/
 def RegsA (m : MachineData) : Prop :=
-  RegIs m .rbx (BitVec.ofNat 64 20) ∧ RegIs m .r12 (Labels.label "memcpy").toBitVec ∧
+  RegIs m .rbx (BitVec.ofNat 64 20) ∧ RegIs m .r12 (Kraken.Labels.label! "memcpy").toBitVec ∧
     RegIs m .r14 (r.off 728) ∧ RegIs m .r13 (BitVec.ofNat 64 20) ∧ RegIs m .rbp (r.off 496)
 
 variable {r}
@@ -66,8 +66,8 @@ theorem seg_b33 (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre : r
     (hA : BytesAt m.dmem (r.off 1328) (List.replicate 200 0))
     (cont : ∀ m', r.StepIn x i E ((keccakF (xorBlock (List.replicate 200 0) (finalBlock T))).take 20)
       (pos + 1) m' →
-      Eventually (step1 Host.exe) R ⟨m', if pos + 1 = 15 then r.pcAt b6Offset else r.pcAt b9Offset⟩) :
-    Eventually (step1 Host.exe) R ⟨m, r.pcAt b33Offset⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨m', if pos + 1 = 15 then r.pcAt b6Offset else r.pcAt b9Offset⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨m, r.pcAt b33Offset⟩ := by
   have hwf := r.frame_wfS hpre hF.2.2.2 (fun _ ↦ 0) (r.pcAt b35Offset).toBitVec
   have hm := r.match_s34 hpre hF hS.1 hR h1384 (ret := (r.pcAt b35Offset).toBitVec)
   refine blk_c r hp b33_in_code (List.cons_ne_nil _ _) run_b33 hwf (fun _ h ↦ nomatch h) hm

@@ -52,7 +52,7 @@ private theorem finish (hp : Placed code k) {m : MachineData} {st : MachineState
     (hpre : DotPre m) (hpc : st.pc = Host.addrOf (k + b6Offset))
     (hb : Body m 96 dotStack slots (out m) 24 st.data)
     (ho : WordAt st.data.dmem (fb m + 16#64) (UInt64.ofBitVec (out m)))
-    (hacc : sumRegs st.data = acc m (cnt m)) : Eventually (step1 Host.exe) (Post m) st := by
+    (hacc : sumRegs st.data = acc m (cnt m)) : Eventually (step1 Host.exe Host.gotSlot?) (Post m) st := by
   have hS := hpre.1
   have hO := hpre.2.2.2.1
   have hF : 96 ≤ dotStack := by decide
@@ -90,10 +90,10 @@ private theorem finish (hp : Placed code k) {m : MachineData} {st : MachineState
   exact hout
 
 private theorem step (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {m : MachineData} {i : Nat} {st : MachineState} (hpre : DotPre m)
     (hpc : st.pc = Host.addrOf (k + b2Offset)) (hI : Inv m i st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ Post m s ∨
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦ Post m s ∨
       (s.pc = Host.addrOf (k + b2Offset) ∧ Inv m (i + 1) s.data)) st := by
   obtain ⟨hS, hL, hR, hO, hLA, hRA⟩ := hpre
   have hF : 96 + ewMulStack ≤ dotStack := Nat.le_refl _
@@ -222,8 +222,8 @@ private theorem step (hp : Placed code k)
 
 /-- `dot` computes the dot product of the common prefix of the two cubic slices. -/
 public theorem dot_spec (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
-    Spec (Labels.label NativeRustcVmX64.Vm.Dot.entryLabel) DotPre DotPost := by
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Dot.entryLabel) DotPre DotPost := by
   intro m hpre
   rw [hp.label entry_at]
   have hS := hpre.1
@@ -236,7 +236,7 @@ public theorem dot_spec (hp : Placed code k)
   rw [eval_test, eval_min] at hpc1
   have hc : cnt m < 2 ^ 64 := lt_of_le_of_lt (Nat.min_le_left _ _) (reg m .rdx).isLt
   change st1.pc = (if (BitVec.ofNat 64 (cnt m) == BitVec.ofNat 64 0) = true then
-    Labels.label label_1 else Host.addrOf (k + b1Offset)) at hpc1
+    Kraken.Labels.label! label_1 else Host.addrOf (k + b1Offset)) at hpc1
   rw [ofNat_beq hc (by decide)] at hpc1
   obtain ⟨hT, hNo⟩ := pc_cond hpc1
   by_cases hz : cnt m = 0

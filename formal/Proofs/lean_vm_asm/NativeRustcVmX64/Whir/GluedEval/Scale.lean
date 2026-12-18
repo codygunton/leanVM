@@ -17,8 +17,8 @@ open NativeRustcVmX64.Transcript (load4_of_tag)
 
 public section
 
-abbrev MulSpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost
-abbrev SqSpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost
+abbrev MulSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost
+abbrev SqSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost
 
 private theorem mul_le : F + ewMulStack ≤ N := by decide
 private theorem sq_le : F + ewSquareStack ≤ N := by decide
@@ -31,7 +31,7 @@ private theorem final_mul (hp : Placed code k) (hmul : MulSpec) (hS : StackOk m 
     (ho : WordAt s.data.dmem (loc m 24) (.ofBitVec (reg m .rdi)))
     (hr : reg s.data .r15 = loc m 32) {x y z : EW}
     (hx : EWAt s.data.dmem (loc m 32) x) (hy : EWAt s.data.dmem (loc m 64) y)
-    (hz : EWAt s.data.dmem (loc m 88) z) : Eventually (step1 Host.exe) (Goal m (z + x * y)) s := by
+    (hz : EWAt s.data.dmem (loc m 88) z) : Eventually (step1 Host.exe Host.gotSlot?) (Goal m (z + x * y)) s := by
   have hwf := hf.wf (vars := fun _ ↦ 0) (ret := (Host.addrOf (k + b6Offset)).toBitVec) hS frame_le
   refine exec_at (b5_in_code.trans hp.1 (by simp [b5])) run_b5 hwf
     (by intro _ _; rw [Env.ofMachine_ret, Nat.add_assoc, b5_next]) hpc hf.mid_match
@@ -68,7 +68,7 @@ private theorem square_call (hp : Placed code k) (hmul : MulSpec) (hsq : SqSpec)
     (ho : WordAt s.data.dmem (loc m 24) (.ofBitVec (reg m .rdi)))
     (hr : reg s.data .r14 = reg m .rsi) {a b l : EW} (hl : EWAt m.dmem (reg m .rsi) l)
     (ha : EWAt s.data.dmem (loc m 88) a) (hb : EWAt s.data.dmem (loc m 64) b) :
-    Eventually (step1 Host.exe) (Goal m (a + l.square * b)) s := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal m (a + l.square * b)) s := by
   have hwf := hf.wf (vars := fun _ ↦ 0) (ret := (Host.addrOf (k + b5Offset)).toBitVec) hS frame_le
   refine exec_at (b4_in_code.trans hp.1 (by simp [b4])) run_b4 hwf
     (by intro _ _; rw [Env.ofMachine_ret, Nat.add_assoc, b4_next]) hpc hf.mid_match
@@ -112,7 +112,7 @@ theorem scale (hp : Placed code k) (hmul : MulSpec) (hsq : SqSpec) (hS : StackOk
     (ho : WordAt s.data.dmem (loc m 24) (.ofBitVec (reg m .rdi)))
     (hr : reg s.data .r14 = reg m .rsi) {x y l : EW} (hl : EWAt m.dmem (reg m .rsi) l)
     (hx : EWAt s.data.dmem (loc m 136) x) (hy : OptEWAt s.data.dmem (loc m 32) (some y)) :
-    Eventually (step1 Host.exe) (Goal m (l * x + l.square * y)) s := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal m (l * x + l.square * y)) s := by
   let e := frameEnv m s.data F
   have hwf := hf.wf (vars := fun _ ↦ 0) (ret := 0) hS frame_le
   refine exec_at (b2_in_code.trans hp.1 (by simp [b2])) run_b2 hwf (by intro l h; cases h)

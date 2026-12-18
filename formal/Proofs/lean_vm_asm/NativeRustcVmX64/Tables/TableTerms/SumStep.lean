@@ -32,11 +32,11 @@ theorem sum_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     (hrs : (readScalars (tb i).width).run si = some (xs, s'))
     (H : PointDone a heights m0 i acc xs s' (summand m0 i (forms.getD i #[]) xs) d)
     (cont : ∀ acc' d', Head a s heights forms m0 (i + 1) acc' s' d' →
-      (i + 1 < 6 → Eventually (step1 Host.exe) (Goal a s heights forms m0)
+      (i + 1 < 6 → Eventually (step1 Host.exe Host.gotSlot?) (Goal a s heights forms m0)
         ⟨d', Host.addrOf (k + b1Offset)⟩) ∧
-      (i + 1 = 6 → Eventually (step1 Host.exe) (Goal a s heights forms m0)
+      (i + 1 = 6 → Eventually (step1 Host.exe Host.gotSlot?) (Goal a s heights forms m0)
         ⟨d', Host.addrOf (k + b14Offset)⟩)) :
-    Eventually (step1 Host.exe) (Goal a s heights forms m0) ⟨d, Host.addrOf (k + b13Offset)⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s heights forms m0) ⟨d, Host.addrOf (k + b13Offset)⟩ := by
   let env := E m0 d [] 0
   have hwf : env.WF := wf_nil h H.bd.fr.kept
   have hm : Match env sF d := match_body H.bd ⟨rfl, trivial⟩ trivial
@@ -131,7 +131,7 @@ theorem sum_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
         exact ⟨pt', it'.vals⟩
   change st.pc = if !(SBool.cmp .eq .W64
     (.bin .add .W64 (.lit 40) (.load 0 120 8)) (.lit 256)).eval env then
-      Labels.label label_1 else Host.addrOf (k + b13Offset + b13.length) at hpc
+      Kraken.Labels.label! label_1 else Host.addrOf (k + b13Offset + b13.length) at hpc
   have test : (SBool.cmp .eq .W64 (.bin .add .W64 (.lit 40) (.load 0 120 8)) (.lit 256)).eval env =
       decide (i + 1 = 6) := by
     change (40#64 + (Sym.load 0 120 8).eval env == 256#64) = _

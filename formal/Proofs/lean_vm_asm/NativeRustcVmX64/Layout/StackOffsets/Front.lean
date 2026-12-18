@@ -22,7 +22,7 @@ variable [Host] {k : Nat} {m0 : MachineData}
 /-- **The eight-word loop**, to `b9` and on to `b13`. -/
 theorem loop8 (hp : Placed code k) (hst : StackOk m0 944) (hn : n m0 ≤ 108) {q : Nat}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b8Offset)) (hI : Inv8 m0 q st.data) :
-    Eventually (step1 Host.exe) (At13 k m0) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (At13 k m0) st := by
   refine Eventually.bind (Sym.loop (Q := At9 k m0)
     (fun r s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b8Offset) ∧ ∃ q, n m0 / 8 - q = r ∧ Inv8 m0 q s.data)
     (fun r s ⟨hpc, q, hr, hI⟩ ↦ ?_) ⟨hpc, q, rfl, hI⟩) fun s h ↦ l9 hp hst hn h
@@ -36,7 +36,7 @@ theorem loop8 (hp : Placed code k) (hst : StackOk m0 944) (hn : n m0 ≤ 108) {q
 theorem l7 (hp : Placed code k) (hst : StackOk m0 944) (hn : n m0 ≤ 108) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b7Offset)) (hI : Init m0 0 st.data) (h8 : 8 ≤ n m0)
     (hrdx : (reg st.data .rdx).toNat = n m0) (hrax : (reg st.data .rax).toNat = n m0 % 8) :
-    Eventually (step1 Host.exe) (At13 k m0) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (At13 k m0) st := by
   obtain ⟨hok, hmem, hdx, h13, hcx, hK⟩ := ok_b7
   refine step0 hst (b7_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b7 nofun hpc hI.b hok hmem
     fun st' hm' hpc' hb' hd ↦ loop8 (q := 0) hp hst hn hpc' ⟨hI.step hb' (kp hm' hK (by simp))
@@ -52,7 +52,7 @@ theorem l7 (hp : Placed code k) (hst : StackOk m0 944) (hn : n m0 ≤ 108) {st :
 
 /-- **The order array written and the sort's arguments set**: from `b3` to `b13`. -/
 theorem fill (hp : Placed code k) (hst : StackOk m0 944) (hn : n m0 ≤ 108) {st : MachineState}
-    (h : Start k m0 st) : Eventually (step1 Host.exe) (At13 k m0) st := by
+    (h : Start k m0 st) : Eventually (step1 Host.exe Host.gotSlot?) (At13 k m0) st := by
   obtain ⟨hpc, -, hb, hR, h13⟩ := h
   obtain ⟨hok, hmem, hbp, hK⟩ := ok_b3
   refine step0 hst (b3_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b3 nofun hpc hb hok hmem

@@ -262,7 +262,7 @@ def decodeX64Instr (bs : ByteArray) (off pc : Nat) : Except String (Instr × Nat
 
   -- Canonical NOP forms first (including 0x66/0x2E-prefixed multi-byte NOPs)
   if let some nopLen := tryDecodeNop bs off then
-    return (.regular .W64 .W64 (.nop nopLen), nopLen)
+    return (.regular .W64 .W64 .nop, nopLen)
 
   -- The operand-size-prefixed forms rustc emits for 16-bit stores and compares.
   if firstByte.toNat == 0x66 then
@@ -348,9 +348,9 @@ def decodeX64Instr (bs : ByteArray) (off pc : Nat) : Except String (Instr × Nat
       match m.rm with
       | .reg baseReg =>
         if op2 == 0xA3 then
-          return (.regular .W64 opW (.bt baseReg (.reg bitReg)), m.nextOff - off)
+          return (.regular .W64 opW (.bt (.reg baseReg) (.regOrMem (.reg bitReg))), m.nextOff - off)
         else
-          return (.regular .W64 opW (.bts baseReg (.reg bitReg)), m.nextOff - off)
+          return (.regular .W64 opW (.bts (.reg baseReg) (.regOrMem (.reg bitReg))), m.nextOff - off)
       | .mem _ => err "memory operand in bt/bts unsupported"
 
     -- SHLD / SHRD (0x0F 0xA4 imm8, 0xA5 %cl, 0xAC imm8, 0xAD %cl)
@@ -612,7 +612,6 @@ def evalX64Const (pc nextPc : Nat) (lookupLabel lookupGot : Label → Option Nat
   | .label l => (lookupLabel l).map Int64.ofNat
   | .gotSlot l => (lookupGot l).map Int64.ofNat
   | .int64 i => some i
-  | .before_current_instruction => some (Int64.ofNat pc)
   | .after_current_instruction => some (Int64.ofNat nextPc)
   | .add a b => do pure ((← evalX64Const pc nextPc lookupLabel lookupGot a) + (← evalX64Const pc nextPc lookupLabel lookupGot b))
   | .sub a b => do pure ((← evalX64Const pc nextPc lookupLabel lookupGot a) - (← evalX64Const pc nextPc lookupLabel lookupGot b))
@@ -621,7 +620,7 @@ def evalX64Const (pc nextPc : Nat) (lookupLabel lookupGot : Label → Option Nat
 def x64ConstIsExternal (allowExt : Label → Bool) : ConstExpr → Bool
   | .label l => allowExt l
   | .gotSlot _ => false
-  | .int64 _ | .before_current_instruction | .after_current_instruction => true
+  | .int64 _ | .after_current_instruction => true
   | .add a b | .sub a b => x64ConstIsExternal allowExt a && x64ConstIsExternal allowExt b
 
 /-- Compare two `ConstExpr`s for width-`w` value equality under concrete `pc`/`nextPc` and tables. -/
@@ -739,14 +738,14 @@ def x64InstrMatches (expected decoded : Instr) (pc nextPc : Nat)
         | .shld d1 s1 c1, .shld d2 s2 c2 => rmMatches pc nextPc lookupLabel lookupGot allowExt d1 d2 && s1 == s2 && shiftMatches pc nextPc lookupLabel lookupGot allowExt c1 c2
         | .shrd d1 s1 c1, .shrd d2 s2 c2 => rmMatches pc nextPc lookupLabel lookupGot allowExt d1 d2 && s1 == s2 && shiftMatches pc nextPc lookupLabel lookupGot allowExt c1 c2
         | .bswap d1, .bswap d2 => d1 == d2
-        | .bt b1 o1, .bt b2 o2 =>
+        | .bt (.reg b1) o1, .bt (.reg b2) o2 =>
           b1 == b2 && match o1, o2 with
-            | .reg r1, .reg r2 => r1 == r2
+            | .regOrMem (.reg r1), .regOrMem (.reg r2) => r1 == r2
             | .imm e1, .imm e2 => constMatches .W8 pc nextPc lookupLabel lookupGot allowExt e1 e2
             | _, _ => false
-        | .bts b1 o1, .bts b2 o2 =>
+        | .bts (.reg b1) o1, .bts (.reg b2) o2 =>
           b1 == b2 && match o1, o2 with
-            | .reg r1, .reg r2 => r1 == r2
+            | .regOrMem (.reg r1), .regOrMem (.reg r2) => r1 == r2
             | .imm e1, .imm e2 => constMatches .W8 pc nextPc lookupLabel lookupGot allowExt e1 e2
             | _, _ => false
         | .jcc c1 lbl1, .jcc c2 targetHex2 =>
@@ -756,7 +755,7 @@ def x64InstrMatches (expected decoded : Instr) (pc nextPc : Nat)
         | .jmp t1, .jmp t2 => targetMatches pc nextPc lookupLabel lookupGot allowExt t1 t2
         | .call t1, .call t2 => targetMatches pc nextPc lookupLabel lookupGot allowExt t1 t2
         | .ret, .ret => true
-        | .nop n1, .nop n2 => n1 == n2
+        | .nop, .nop => true
         | _, _ => false
       else false
     | _, _ => false
@@ -773,14 +772,14 @@ def scanX64Layout (bytes : ByteArray) (vaddr : Nat) (prog : Program) :
       if off == bytes.size then pure (sizesRev.reverse, labelsRev.reverse)
       else throw s!"x86-64 trailing bytes at {hexNat (vaddr + off)} ({bytes.size - off} remaining)"
     | .label l :: ds => go off sizesRev ((l, vaddr + off) :: labelsRev) ds
-    | .instr (.regular _ _ (.nopalign align _)) :: ds => do
-      if align == 0 then throw "zero nopalign alignment"
+    | .align align (some 0x90) :: ds => do
+      if align == 0 then throw "zero alignment"
       let curPc := vaddr + off
       let padLen := (align - (curPc % align)) % align
-      -- `SectionLayout.instrSize_pos` requires every `.instr` directive to have size >= 1;
-      -- rejecting `padLen == 0` prevents silent address desynchronization in `x64CodeSectionLayout`.
+      -- The ingestion drops the alignments that pad zero bytes; one that pads zero bytes here is a
+      -- stale ingestion.
       if padLen == 0 then
-        throw s!"zero-length nopalign at {hexNat curPc} (align {align}); SectionLayout requires size > 0"
+        throw s!"zero-length alignment at {hexNat curPc} (align {align})"
       if !checkNopPadding bytes off padLen then
         throw s!"invalid NOP padding for .align {align} at {hexNat curPc} ({padLen} bytes)"
       go (off + padLen) (padLen :: sizesRev) labelsRev ds
@@ -802,8 +801,8 @@ def matchX64Program (bytes : ByteArray) (vaddr : Nat) (prog : Program)
       if off == bytes.size then pure sizesRev.reverse
       else throw s!"x86-64 trailing bytes at {hexNat (vaddr + off)}"
     | .label _ :: ds => go off (idx + 1) sizesRev ds
-    | .instr (.regular _ _ (.nopalign align _)) :: ds => do
-      if align == 0 then throw "zero nopalign alignment"
+    | .align align (some 0x90) :: ds => do
+      if align == 0 then throw "zero alignment"
       let curPc := vaddr + off
       let padLen := (align - (curPc % align)) % align
       if padLen == 0 || !checkNopPadding bytes off padLen then

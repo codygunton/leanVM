@@ -31,7 +31,7 @@ def counted (m0 : MachineData) (c : Nat) (Hc : List UInt8) : List UInt8 :=
   writeAt (copied m0 c Hc) 336 (wordBytes (bufLen Hc + takeN m0 c Hc).toUInt64)
 
 /-- At the absorption (`b7`): the buffer is full. -/
-structure Full [Labels] (m0 : MachineData) (c : Nat) (Hc : List UInt8) (m : MachineData) : Prop where
+structure Full [Kraken.Labels] (m0 : MachineData) (c : Nat) (Hc : List UInt8) (m : MachineData) : Prop where
   frame : Frame m0 m
   le : c ≤ nOf m0
   rbx : reg m .rbx = BitVec.ofNat 64 (nOf m0 - c)
@@ -71,7 +71,7 @@ variable [Host] {k : Nat}
 /-- **Counting the copied bytes**: to `.LUpdate_5` after the turn, or to the absorption. -/
 theorem count_spec (hp : Placed code k) {m0 m : MachineData} (hpre : UpdatePre m0) {c : Nat}
     {Hc : List UInt8} (hcp : Copied m0 c Hc m) :
-    Eventually (step1 Host.exe)
+    Eventually (step1 Host.exe Host.gotSlot?)
       (fun st => (st.pc = Host.addrOf (k + NativeRustcX64.Common.Update.b2Offset) ∧ Mid m0 c (takeN m0 c Hc) st.data) ∨
         (st.pc = Host.addrOf (k + NativeRustcX64.Common.Update.b7Offset) ∧ Full m0 c Hc st.data))
       ⟨m, Host.addrOf (k + NativeRustcX64.Common.Update.b6Offset)⟩ := by

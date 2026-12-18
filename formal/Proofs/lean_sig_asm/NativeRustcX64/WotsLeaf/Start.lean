@@ -43,7 +43,7 @@ theorem layer_byte {l : List UInt8} (h : l.length = 1) : [(leNat l).toUInt8] = l
   | [b], _ => simp [leNat]
 
 /-- **20 bytes copied** by two 8-byte loads and a 4-byte one. -/
-theorem copy20 [Labels] {env : Env} {S : SState} {m' : MachineData} (hm : Match env S m')
+theorem copy20 [Kraken.Labels] {env : Env} {S : SState} {m' : MachineData} (hm : Match env S m')
     {b : BitVec 64} {sz : Nat} (hb : env.regions[0]? = some (b, sz)) {o o' k : Nat}
     (ho : o + 20 ≤ sz) (w1 : covers S.mem 0 o 8 (.load k o' 8) = true)
     (w2 : covers S.mem 0 (o + 8) 8 (.load k (o' + 8) 8) = true)
@@ -64,7 +64,7 @@ theorem copy20 [Labels] {env : Env} {S : SState} {m' : MachineData} (hm : Match 
 
 namespace Run
 
-variable (r : Run) [Labels]
+variable (r : Run) [Kraken.Labels]
 
 /-- The spills of the entry block. -/
 @[expose] def Spills (m : MachineData) : Prop :=
@@ -141,7 +141,7 @@ encoding's address. -/
   r.Frame m ∧ BytesAt m.dmem (r.off 528) (encoding r.seed r.key r.msg r.counter) ∧ r.Spills m ∧
     RegIs m .r15 (r.off 528)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem length_encodeInput : (encodeInput r.seed r.key r.msg r.counter).length = 66 := by
   simp [encodeInput, OtsKey.adrs, adrs, be32, be64, Run.seed, Run.msg, Hasher.length_bytesOf]
 
@@ -155,7 +155,7 @@ variable [Host]
 `keccak256::hash`, the frame's invariant holding, `encoding` at `528`, the spills in place and R15 its address. -/
 theorem entry_spec (r : Run) (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees)
     (hpre : r.Pre) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b1Offset ∧ r.AfterHash st.data)
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ st.pc = r.pc b1Offset ∧ r.AfterHash st.data)
       ⟨r.m0, r.pc b0Offset⟩ := by
   have hk0 : Kept r.m0.dmem r.m0.dmem := fun _ h ↦ h
   have hwf := r.enc_wf hpre hk0 (fun _ ↦ 0) (r.pc (b0Offset + b0.length)).toBitVec

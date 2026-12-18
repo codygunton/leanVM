@@ -43,7 +43,7 @@ theorem segAtA (hpre : VerifyLayerPre a s c m0) {o : Nat} {d : MachineData}
 /-- Both ABI-identical cubic multiplies preserve the live spills. The first call saves the count;
 its successor requires that exact spill, which the second call leaves unchanged. -/
 theorem iotaScale (q : Bool) (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hpre : VerifyLayerPre a s c m0) {d : MachineData} (h : ALive m0 a c p s1 8 d)
     (hcount : if q then WordAt d.dmem (localAddr m0 120) (UInt64.ofBitVec (BitVec.ofNat 64 c.point.size))
       else reg d .r12 = BitVec.ofNat 64 c.point.size)
@@ -53,8 +53,8 @@ theorem iotaScale (q : Bool) (hp : Placed code k)
       WordAt d'.dmem (localAddr m0 120) (UInt64.ofBitVec (BitVec.ofNat 64 c.point.size)) →
       EWAt d'.dmem (localAddr m0 576) (segTerm q m0 c) →
       (∀ r ∈ outerRegs, reg d' r = reg d r) →
-      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + scaleNext q)⟩) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + scaleOff q)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨d', Host.addrOf (k + scaleNext q)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨d, Host.addrOf (k + scaleOff q)⟩ := by
   let E := envB m0 d [] (fun _ ↦ 0) (Host.addrOf (k + scaleOff q + (scaleB q).length)).toBitVec
   let g := geo_of hpre
   have hW := wFront_outs g
@@ -128,7 +128,7 @@ theorem iotaScale (q : Bool) (hp : Placed code k)
 
 /-- Save the first segment product in nonvolatiles, scan the second constant, and scale it. -/
 theorem secondIota (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hpre : VerifyLayerPre a s c m0) {d : MachineData} (h : ALive m0 a c p s1 8 d)
     (hcount : WordAt d.dmem (localAddr m0 120) (UInt64.ofBitVec (BitVec.ofNat 64 c.point.size)))
     (hfirst : EWAt d.dmem (localAddr m0 576) (segTerm false m0 c)) {R : MachineState → Prop}
@@ -136,8 +136,8 @@ theorem secondIota (hp : Placed code k)
       WordAt d'.dmem (localAddr m0 120) (UInt64.ofBitVec (BitVec.ofNat 64 c.point.size)) →
       EWAt d'.dmem (localAddr m0 576) (segTerm true m0 c) →
       ewArg (reg d' .rbx) (reg d' .r12) (reg d' .r15) = segTerm false m0 c →
-      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b30Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b23Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨d', Host.addrOf (k + b30Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨d, Host.addrOf (k + b23Offset)⟩ := by
   let E := envB m0 d [(rcAddr, 192)] (fun _ ↦ 0) 0
   let g := geo_of hpre
   have hS := pre_step hpre
@@ -198,16 +198,16 @@ theorem secondIota (hp : Placed code k)
 /-- Execute the projection, segment kernel, and both ι sums without consuming a message.
 At `b30` the two segment products are live in nonvolatiles and in the result slot. -/
 theorem firstCheckPrefix (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (hek : Spec (Labels.label NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hek : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
     (hpre : VerifyLayerPre a s c m0) {d : MachineData} (h : ProductRead m0 a p s1 d)
     (hsize : p.size = LeanVM.Protocol.Verifier.productBits) {R : MachineState → Prop}
     (cont : ∀ d', ALive m0 a c p s1 8 d' →
       WordAt d'.dmem (localAddr m0 120) (UInt64.ofBitVec (BitVec.ofNat 64 c.point.size)) →
       EWAt d'.dmem (localAddr m0 576) (segTerm true m0 c) →
       ewArg (reg d' .rbx) (reg d' .r12) (reg d' .r15) = segTerm false m0 c →
-      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b30Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b3Offset)⟩ :=
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨d', Host.addrOf (k + b30Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨d, Host.addrOf (k + b3Offset)⟩ :=
   proj hp hmul hpre h hsize fun _ hpEnd ↦ segmentStart hp hek hpre hpEnd fun _ hseg ↦
     firstIota hp hpre hseg fun _ hLive hLen hIota ↦ iotaScale false hp hmul hpre hLive hLen hIota
       fun _ hLive hCount hFirst _ ↦ secondIota hp hmul hpre hLive hCount hFirst cont

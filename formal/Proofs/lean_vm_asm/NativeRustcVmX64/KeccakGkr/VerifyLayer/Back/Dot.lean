@@ -64,7 +64,7 @@ private theorem laneAcc_all (lp : Array EW) (c : KeccakClaimW)
 
 public section
 
-variable [Labels] {m : MachineData} {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW}
+variable [Kraken.Labels] {m : MachineData} {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW}
 
 /-- The selected old-weight lane is always a slice of the unchanged scratch input. -/
 theorem old_lane (hpre : VerifyLayerPre a s c m) {d : MachineData} (hb : Body m (wFront m) 0 d)
@@ -111,13 +111,13 @@ variable [Host] {m : MachineData} {a : NativeRustcVm.Region} {s : TState} {c : K
 
 /-- The lane loop, with an explicit decreasing number of actual block iterations. -/
 theorem dot_loop (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
-    (hdot : Spec (Labels.label NativeRustcVmX64.Vm.Dot.entryLabel) DotPre DotPost)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hdot : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Dot.entryLabel) DotPre DotPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hlsz : lp.size = 11) (hl : (laneEq lp).size = 32) (hz : (sliceEq lp).size = 64)
     (cont : ∀ d', DotDone m a c ch pt lp t v ss d' →
-      Eventually (step1 Host.exe) (Goal a s c m) ⟨d', Host.addrOf (k + b58Offset)⟩) :
+      Eventually (step1 Host.exe Host.gotSlot?) (Goal a s c m) ⟨d', Host.addrOf (k + b58Offset)⟩) :
     ∀ r j d, j + r = 25 → 0 < r → DotHead m a c ch pt lp t v ss j d →
-      Eventually (step1 Host.exe) (Goal a s c m) ⟨d, Host.addrOf (k + b55Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Goal a s c m) ⟨d, Host.addrOf (k + b55Offset)⟩ := by
   intro r
   induction r with
   | zero => intro j d _ hr; omega
@@ -269,12 +269,12 @@ theorem dot_loop (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
 
 /-- Spill the old comparison value and initialize the lane traversal without changing a factor. -/
 theorem dot_run (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
-    (hdot : Spec (Labels.label NativeRustcVmX64.Vm.Dot.entryLabel) DotPre DotPost)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hdot : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Dot.entryLabel) DotPre DotPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {d : MachineData} (h : Factors m a c ch pt lp t v ss d)
     (cont : ∀ d', DotDone m a c ch pt lp t v ss d' →
-      Eventually (step1 Host.exe) (Goal a s c m) ⟨d', Host.addrOf (k + b58Offset)⟩) :
-    Eventually (step1 Host.exe) (Goal a s c m) ⟨d, Host.addrOf (k + b54Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Goal a s c m) ⟨d', Host.addrOf (k + b58Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s c m) ⟨d, Host.addrOf (k + b54Offset)⟩ := by
   have g := geo_of hpre
   have hS := pre_stack hpre
   have hs : (sliceEq lp).size = 64 := by simp [sliceEq, NativeRustcVm.size_eqKernel, h.plain.lsz]

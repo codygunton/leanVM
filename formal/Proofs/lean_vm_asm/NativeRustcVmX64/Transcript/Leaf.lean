@@ -41,7 +41,7 @@ theorem Same.trans {m m' m'' : MachineData} (h : Same m m') (h' : Same m' m'') :
     h'.rsi.trans h.rsi⟩
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- A block without writes that keeps RSP, RDI, RSI and the callee-saved registers. -/
 theorem Same.of_block {regions : List (BitVec 64 × Nat)} {S S' : SState} {m m' : MachineData}
@@ -70,7 +70,7 @@ theorem ret_done (hp : Placed code k) {m0 : MachineData} {st : MachineState}
     (hret : ∀ j < 8, st.data.dmem.get? (rspOf m0 + BitVec.ofNat 64 j) =
       m0.dmem.get? (rspOf m0 + BitVec.ofNat 64 j))
     (hQ : ∀ d : MachineData, d.dmem = st.data.dmem → Saved m0 d → Q d) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st' ↦ st'.pc = retOf m0 ∧
       rspOf st'.data = rspOf m0 + 8#64 ∧ Q st'.data) st := by
   have hfnw := frame_noWrap hst le_rfl
   have hf : Frame m0 0 [] 0 st.data := Frame.of_saved hsv hrsp hret

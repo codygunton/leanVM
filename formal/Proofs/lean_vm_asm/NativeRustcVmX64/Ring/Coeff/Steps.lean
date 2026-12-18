@@ -13,8 +13,8 @@ set_option Elab.async false
 
 @[expose] public section
 
-abbrev MulSpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost
-abbrev SqSpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.EWSqIter.entryLabel) EWSqIterPre EWSqIterPost
+abbrev MulSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost
+abbrev SqSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWSqIter.entryLabel) EWSqIterPre EWSqIterPost
 
 structure Product (m : MachineData) (p j : Nat) (d : MachineData) : Prop where
   ctx : Ctx m 8 d
@@ -49,8 +49,8 @@ theorem runMulCall (h : RingCoefficientsPre m) (hmul : MulSpec)
     (hr : Rows m p j st.data) (hdi : reg st.data .rdi = loc m 8) (hsi : reg st.data .rsi = fp m p)
     (hdx : reg st.data .rdx = slotG m j) (h14 : reg st.data .r14 = fp m p)
     (h13 : 0 < j → reg st.data .r13 = loc m 88) (h15 : 1 < j → reg st.data .r15 = loc m 112)
-    (cont : ∀ fin, fin.pc = next → Product m p j fin.data → Eventually (step1 Host.exe) R fin) :
-    Eventually (step1 Host.exe) R st := by
+    (cont : ∀ fin, fin.pc = next → Product m p j fin.data → Eventually (step1 Host.exe Host.gotSlot?) R fin) :
+    Eventually (step1 Host.exe Host.gotSlot?) R st := by
   have sp := hc.frame.sp.trans (off_zero _)
   have hpre : EWMulPre st.data := by
     unfold EWMulPre
@@ -89,8 +89,8 @@ theorem runSqCall (h : RingCoefficientsPre m) (hsq : SqSpec)
     (hdi : reg st.data .rdi = loc m 32) (hsi : reg st.data .rsi = 8#64)
     (hdx : reg st.data .rdx = loc m 8) (h14 : reg st.data .r14 = loc m 32)
     (h13 : reg st.data .r13 = loc m 88) (h15 : reg st.data .r15 = slotG m (max 2 j))
-    (cont : ∀ fin, fin.pc = next → Frob m p j fin.data → Eventually (step1 Host.exe) R fin) :
-    Eventually (step1 Host.exe) R st := by
+    (cont : ∀ fin, fin.pc = next → Frob m p j fin.data → Eventually (step1 Host.exe Host.gotSlot?) R fin) :
+    Eventually (step1 Host.exe Host.gotSlot?) R st := by
   have sp := hc.frame.sp.trans (off_zero _)
   have hpre : EWSqIterPre st.data := by
     unfold EWSqIterPre
@@ -127,7 +127,7 @@ theorem runProd (h : RingCoefficientsPre m) (hp : Placed code k) (hmul : MulSpec
     {p : Nat} (hp' : p < 8) (j : Fin 7) {st : MachineState} {R : MachineState → Prop}
     (hpc : st.pc = Host.addrOf (k + prodOff j)) (hs : Product m p j st.data)
     (cont : ∀ fin, fin.pc = Host.addrOf (k + prodNext j) → Product m p (j.val + 1) fin.data →
-      Eventually (step1 Host.exe) R fin) : Eventually (step1 Host.exe) R st := by
+      Eventually (step1 Host.exe Host.gotSlot?) R fin) : Eventually (step1 Host.exe Host.gotSlot?) R st := by
   let c := productBlocks j
   let ret := (Host.addrOf (k + prodOff j + (prodB j).length)).toBitVec
   have hwf := rowWF (ret := ret) h hp' hs.ctx.frame.kept

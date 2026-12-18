@@ -28,7 +28,7 @@ sym_block run_b1 := exec b1 (Run.frameState [])
 /-- **The encoding's region**: from the entry to a return of 0 or to `b7`. -/
 @[expose] def EncodeSpec [Host] : Prop :=
   ∀ r : Run, Placed Sphincs.WotsLeaf.code r.k → Callees → r.Pre →
-    Eventually (step1 Host.exe) (fun st ↦
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦
       (encode r.seed r.key r.msg r.counter = none ∧ r.Done [0] st) ∨
       ∃ x, encode r.seed r.key r.msg r.counter = some x ∧ st.pc = r.pc b7Offset ∧
         x.length = 40 ∧ r.AtChains x st.data)
@@ -41,7 +41,7 @@ theorem length_encoding (r : Run) : (encoding r.seed r.key r.msg r.counter).leng
   rfl
 
 /-- **The spills survive a change of `1560 .. 1599`.** -/
-theorem Run.Spills.of_sameOutside [Labels] {r : Run} (hpre : r.Pre) {m m' : MachineData}
+theorem Run.Spills.of_sameOutside [Kraken.Labels] {r : Run} (hpre : r.Pre) {m m' : MachineData}
     (h : r.Spills m) (hs : SameOutside m.dmem m'.dmem (InRange (r.off 1560) 40)) :
     r.Spills m' := by
   have hk : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 1560 → BytesAt m.dmem (r.off o) bs →
@@ -56,7 +56,7 @@ theorem Run.Spills.of_sameOutside [Labels] {r : Run} (hpre : r.Pre) {m m' : Mach
     hk (by simp [length_be64]) k6, hk (by simp [length_be32]) k7⟩
 
 /-- **The spills depend on the memory only.** -/
-theorem Run.Spills.of_dmem [Labels] {r : Run} {m m' : MachineData} (h : r.Spills m)
+theorem Run.Spills.of_dmem [Kraken.Labels] {r : Run} {m m' : MachineData} (h : r.Spills m)
     (hd : m'.dmem = m.dmem) : r.Spills m' := by
   unfold Run.Spills Run.WordAt at h ⊢
   rw [hd]
@@ -67,7 +67,7 @@ variable [Host]
 /-- **`b1`** sets RAX to 1 and keeps the memory and R15. -/
 theorem b1_step (r : Run) (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre) {m : MachineData}
     (hF : r.Frame m) (h15 : Run.RegIs m .r15 (r.off 528)) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b2Offset ∧ r.Frame st.data ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ st.pc = r.pc b2Offset ∧ r.Frame st.data ∧
       st.data.dmem = m.dmem ∧ Run.RegIs st.data .rax (BitVec.ofNat 64 (2 * 0 + 1)) ∧
       Run.RegIs st.data .r15 (r.off (528 + 0))) ⟨m, r.pc b1Offset⟩ := by
   have hwf := r.frame_wf hpre hF.2.2.2 (fun _ ↦ 0) 0

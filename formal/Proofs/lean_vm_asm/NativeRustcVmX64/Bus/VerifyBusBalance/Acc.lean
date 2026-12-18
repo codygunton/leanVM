@@ -58,7 +58,7 @@ theorem formsBytes_le : formsBytes ≤ busBytes := by
 end
 
 public section
-variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData}
 
 /-- The bus's first `n` bytes for a callee. -/
 theorem bus_inOk (h : VerifyBusBalancePre a s0 L m0) {d : MachineData} {c Nc n : Nat}
@@ -109,7 +109,7 @@ structure FpArgs (m0 d : MachineData) : Prop where
 end
 
 public section
-variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData}
 
 theorem accLocalIn (h : VerifyBusBalancePre a s0 L m0) {d : MachineData} (fr : St m0 0 d)
     {j n : Nat} (hj : 8 ≤ j) (hn : j + n ≤ 7072) : AccRead m0 d (loc m0 j) n :=
@@ -123,7 +123,7 @@ theorem accRodataIn (h : VerifyBusBalancePre a s0 L m0) {d : MachineData} (fr : 
       hr.2.2.mono (Nat.le_refl _) (by omega) (Nat.le_refl _) (Nat.le_refl _)⟩,
     ((pre_busR h) it).symm.mono (Nat.le_refl _) (by omega) (Nat.le_refl _) (Nat.le_refl _)⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The machine word in a stack-argument slot is the corresponding local of the frame. -/
 theorem stackArg_at {d : MachineData} {c i : Nat} {x : UInt64}
     (hsp : rspOf d = loc m0 c) (hw : NativeRustcVm.WordAt d.dmem (loc m0 (c + (8 + 8 * i))) x) :
@@ -157,9 +157,9 @@ variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : Mac
 
 /-- Invoke either fingerprint call with its actual local pointers. -/
 theorem fpCall (h : VerifyBusBalancePre a s0 L m0)
-    (hfp : Spec (Labels.label NativeRustcVmX64.Vm.Fingerprints.entryLabel) FingerprintsPre FingerprintsPost)
+    (hfp : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Fingerprints.entryLabel) FingerprintsPre FingerprintsPost)
     {st : MachineState} {next : Int64} {R : MachineState → Prop} (fr : St m0 48 st.data)
-    (hpc : st.pc = Labels.label NativeRustcVmX64.Vm.Fingerprints.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.Fingerprints.entryLabel ∧ retOf st.data = next)
     (ha : FpArgs m0 st.data)
     (cont : ∀ m2, St m0 56 m2 → FingerprintsPost st.data m2 →
       NativeRustcVm.SameOutside st.data.dmem m2.dmem (fun q ↦
@@ -167,8 +167,8 @@ theorem fpCall (h : VerifyBusBalancePre a s0 L m0)
         NativeRustcVm.InRange (loc m0 2168) 72 q) →
       Kept st.data.dmem m2.dmem →
       (∀ r, calleeSaved r = true → m2.regs.get64 r = st.data.regs.get64 r) →
-      Eventually (step1 Host.exe) R ⟨m2, next⟩) :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨m2, next⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R st := by
   have hS := pre_stack h
   have hle : 7120 - 48 + fingerprintsStack ≤ NN := by decide
   have io {j n : Nat} (h1 : 56 ≤ j) (h2 : j + n ≤ 7120) : InOk st.data (loc m0 j) n fingerprintsStack :=
@@ -217,10 +217,10 @@ theorem fpCall (h : VerifyBusBalancePre a s0 L m0)
 
 /-- `accumulate_side` uses the caller's disjoint forms and scratch, and returns a cubic total. -/
 theorem accCall (h : VerifyBusBalancePre a s0 L m0)
-    (hacc : ∀ L rows bl F SL, Spec (Labels.label NativeRustcVmX64.Vm.AccumulateSide.entryLabel)
+    (hacc : ∀ L rows bl F SL, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.AccumulateSide.entryLabel)
       (AccumulateSidePre L rows bl F SL) (AccumulateSidePost L rows bl F SL))
     {st : MachineState} {next : Int64} {R : MachineState → Prop} (fr : St m0 0 st.data)
-    (hpc : st.pc = Labels.label NativeRustcVmX64.Vm.AccumulateSide.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.AccumulateSide.entryLabel ∧ retOf st.data = next)
     {side : Nat} (hside : side < 3) {it : NativeRustcVm.Data.Item}
     (hit : it.bytes = (sideBlocks side).flatMap NativeRustcVm.Data.Block.bytes)
     {o ol : Nat} (ho8 : 88 ≤ o) (ho : o + 32 ≤ 7072) (hol8 : 88 ≤ ol) (hol : ol + 952 ≤ 7072)
@@ -255,8 +255,8 @@ theorem accCall (h : VerifyBusBalancePre a s0 L m0)
         NativeRustcVm.InRange (stackBelow st.data accumulateSideStack) accumulateSideStack q ∨ AccWrites m0 o q) →
       Kept st.data.dmem m2.dmem →
       (∀ r, calleeSaved r = true → m2.regs.get64 r = st.data.regs.get64 r) →
-      Eventually (step1 Host.exe) R ⟨m2, next⟩) :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨m2, next⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R st := by
   have hS := pre_stack h
   have hen : 7120 - 0 + accumulateSideStack ≤ NN := le_acc
   have hbus := pre_bus h

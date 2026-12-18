@@ -23,8 +23,8 @@ variable [Host] {a : NativeRustcVm.Region} {q : BitVec 64} {rows : RowsW} {m0 : 
 theorem closure (hp : Placed code k) (c : Ctx a q rows m0) {d : MachineData}
     (fr : FR m0 8 d) (ls : Locals m0 d) (r15 : reg d .r15 = reg m0 .rdx) (hn : 0 < count m0)
     (vals : Acc m0 d (0, 1)) (cont : ∀ d', Inv rows m0 0 d' (0, 1) →
-      Eventually (step1 Host.exe) (Done rows m0) ⟨d', Host.addrOf (k + b3Offset)⟩) :
-    Eventually (step1 Host.exe) (Done rows m0) ⟨d, Host.addrOf (k + b2Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Done rows m0) ⟨d', Host.addrOf (k + b3Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) (Done rows m0) ⟨d, Host.addrOf (k + b2Offset)⟩ := by
   have hArg : b2Arg.IsInfixAt code b2Offset :=
     (show b2Arg.IsInfixAt b2 0 from ⟨b2Rest, (List.take_append_drop 1 b2).symm⟩).trans b2_in_code (by decide)
   have hRest : b2Rest.IsInfixAt code (b2Offset + 1) :=

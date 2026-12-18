@@ -40,11 +40,11 @@ private structure Squeezed (m0 : MachineData) (i : Nat) (xs msg : Array EW) (s1 
   ts : TStateAt m.dmem (tP m0) a { s1 with sponge := s1.sponge.squeeze.2 }
 
 private theorem squeezeRound (hp : Placed code k)
-    (hsq : ∀ sp, Spec (Labels.label NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel)
+    (hsq : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel)
       (SqueezePre sp) (SqueezePost sp))
     (hpre : SumcheckPlainPre a s x m0) {i : Nat} {xs msg : Array EW} {s1 : TState}
     {m : MachineData} (hi : Mid a s x m0 i xs msg s1 m) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + b5Offset) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ st.pc = Host.addrOf (k + b5Offset) ∧
       Squeezed m0 i xs msg s1 a st.data) ⟨m, Host.addrOf (k + b4Offset)⟩ := by
   have g := geo hpre
   have hlt := hi.lt
@@ -94,10 +94,10 @@ private theorem squeezeRound (hp : Placed code k)
     hw6, xs6, msg6, ts6⟩
 
 private theorem evaluateRound (hp : Placed code k)
-    (hpe : Spec (Labels.label NativeRustcVmX64.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
+    (hpe : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
     (hpre : SumcheckPlainPre a s x m0) {i : Nat} {xs msg : Array EW} {s1 : TState} {m m' : MachineData}
     (hi : Mid a s x m0 i xs msg s1 m) (hs : Squeezed m0 i xs msg s1 a m') :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + b6Offset) ∧ FrP m0 8 st.data ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ st.pc = Host.addrOf (k + b6Offset) ∧ FrP m0 8 st.data ∧
       Spills m0 st.data ∧ Regs m0 i st.data ∧ RoundsP a s x m0 st.data.dmem (i + 1))
       ⟨m', Host.addrOf (k + b5Offset)⟩ := by
   have g := geo hpre
@@ -172,11 +172,11 @@ private theorem evaluateRound (hp : Placed code k)
 
 /-- The round's challenge and claim, followed by either the next iteration or the exit. -/
 theorem tail_spec (hp : Placed code k)
-    (hsq : ∀ sp, Spec (Labels.label NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
-    (hpe : Spec (Labels.label NativeRustcVmX64.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
+    (hsq : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
+    (hpe : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
     (hpre : SumcheckPlainPre a s x m0) {i : Nat} {xs msg : Array EW} {s1 : TState}
     {m : MachineData} (hi : Mid a s x m0 i xs msg s1 m) :
-    Eventually (step1 Host.exe) (fun st ↦ Goal a s x m0 k st ∨
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ Goal a s x m0 k st ∨
       (st.pc = Host.addrOf (k + b2Offset) ∧ Inv a s x m0 (i + 1) st.data))
       ⟨m, Host.addrOf (k + b4Offset)⟩ := by
   refine (squeezeRound hp hsq hpre hi).bind fun st6 ⟨hpc6, hs⟩ ↦ ?_

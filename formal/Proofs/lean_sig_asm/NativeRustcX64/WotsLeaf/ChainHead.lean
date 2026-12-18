@@ -19,7 +19,7 @@ open LeanVM.Protocol.KeccakHash
 
 namespace Run
 
-variable (r : Run) [Labels]
+variable (r : Run) [Kraken.Labels]
 
 /-- **At `b7`, chain `i`**: the ends `E` of the chains before it at `1560`, RAX `i`. -/
 def LoopIn (x : List UInt8) (i : Nat) (E : List UInt8) (m : MachineData) : Prop :=
@@ -101,8 +101,8 @@ theorem seg_b8 (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre) {x : List 
     (h112 : BytesAt m.dmem (r.off 112) v) (h13 : Run.RegIs m .r13 (BitVec.ofNat 64 pos))
     (hf : r.Funcs m)
     (cont : ∀ m', r.StepIn x i E v pos m' →
-      Eventually (step1 Host.exe) R ⟨m', r.pcAt b9Offset⟩) :
-    Eventually (step1 Host.exe) R ⟨m, r.pcAt b8Offset⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨m', r.pcAt b9Offset⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨m, r.pcAt b8Offset⟩ := by
   have hwf := r.frame_wfS hpre hF.2.2.2 (fun _ ↦ 0) 0
   have hm := r.match_step hpre hF hS.1 (ret := 0) (k := []) trivial
   refine blk_c r hp b8_in_code (List.cons_ne_nil _ _) run_b8S hwf (fun _ h ↦ nomatch h) hm
@@ -130,10 +130,10 @@ theorem seg_b7 (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre) {x : List 
     (hx : x.length = 40) {i : Nat} (hi : i < 40) {E : List UInt8} (hE : E.length = 20 * i)
     {R : MachineState → Prop} {m : MachineData} (h : r.LoopIn x i E m)
     (cont6 : 14 < (x.getD i 0).toNat → ∀ m', r.EndIn x i E (r.sig.getD i []) m' →
-      Eventually (step1 Host.exe) R ⟨m', r.pcAt b6Offset⟩)
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨m', r.pcAt b6Offset⟩)
     (cont9 : (x.getD i 0).toNat ≤ 14 → ∀ m', r.StepIn x i E (r.sig.getD i []) (x.getD i 0).toNat m' →
-      Eventually (step1 Host.exe) R ⟨m', r.pcAt b9Offset⟩) :
-    Eventually (step1 Host.exe) R ⟨m, r.pcAt b7Offset⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨m', r.pcAt b9Offset⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨m, r.pcAt b7Offset⟩ := by
   obtain ⟨hF, hK, hEb, hEl, hrax, hf⟩ := h
   have hv := Run.length_sigGetD r hi
   have hsig := Run.sig_at hpre hF hi
@@ -235,7 +235,7 @@ theorem seg_b7 (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre) {x : List 
     simp only [CmpOp.apply, low_W64]
     rw [ult_ofNat (by omega) (by decide), beq_ofNat (by omega) (by decide)]
     exact digit_cond _
-  have hpc' : st.pc = if decide (14 < (x.getD i 0).toNat) = true then Labels.label ".LWotsLeaf_22"
+  have hpc' : st.pc = if decide (14 < (x.getD i 0).toNat) = true then Kraken.Labels.label! ".LWotsLeaf_22"
       else r.pcAt b8Offset := by
     rw [← hcond]
     exact pc_cond_c hpc

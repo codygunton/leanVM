@@ -25,7 +25,7 @@ theorem mid_writesIn {o : Nat} {s : SState} (h : MidOk frameBytes o savedSlots s
 
 theorem zero_row (hp : Placed code k) (h : PreOk m0 segment weights slots) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b2Offset)) (hI : ProDone m0 segment weights slots st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + b3Offset) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦ s.pc = Host.addrOf (k + b3Offset) ∧
       LaneHead m0 segment weights slots 0 s.data) st := by
   have hF : frameBytes = 352 := rfl
   let rs := [(rowA m0, 1536)]

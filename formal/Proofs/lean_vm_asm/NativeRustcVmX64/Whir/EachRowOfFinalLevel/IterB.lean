@@ -41,15 +41,15 @@ abbrev foldFor (m0 : MachineData) (ws : Array UInt64) := foldRow (lanesFor m0 ws
 
 set_option maxHeartbeats 600000 in
 theorem fold_authenticated (h : EachRowFinalPre a q rows mu m0) (hp : Placed code k)
-    (hlanes : Spec (label NativeRustcVmX64.Vm.LanesOf.entryLabel) LanesOfPre LanesOfPost)
-    (hfold : Spec (label NativeRustcVmX64.Vm.FoldRow.entryLabel) FoldRowPre FoldRowPost)
+    (hlanes : Spec (Kraken.label! NativeRustcVmX64.Vm.LanesOf.entryLabel) LanesOfPre LanesOfPost)
+    (hfold : Spec (Kraken.label! NativeRustcVmX64.Vm.FoldRow.entryLabel) FoldRowPre FoldRowPost)
     (hf : FR m0 8 m) (low : Low m0 m.dmem) {ws : Array UInt64} (hws : WordsAt m.dmem (loc m0 1936) ws.toList)
     (hlen : ws.size ≤ 64) (hdx : reg m .rdx = BitVec.ofNat 64 ws.size) (h15 : reg m .r15 = loc m0 1936)
     (h14 : reg m .r14 = qBytes j)
     (cont : ∀ m', FR m0 8 m' → Low m0 m'.dmem → EWAt m'.dmem (loc m0 88) (foldFor m0 ws) →
       reg m' .r13 = loc m0 1936 → reg m' .rbx = reg m .rbx → reg m' .r14 = qBytes j →
-      Eventually (step1 Host.exe) (Done rows mu m0) ⟨m', Host.addrOf (k + b7Offset)⟩) :
-    Eventually (step1 Host.exe) (Done rows mu m0) ⟨m, Host.addrOf (k + b5Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Done rows mu m0) ⟨m', Host.addrOf (k + b7Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) (Done rows mu m0) ⟨m, Host.addrOf (k + b5Offset)⟩ := by
   have hl := lay h
   let rt := (Host.addrOf (k + b5Offset + b5.length)).toBitVec
   let env := EnvF m0 m [] rt

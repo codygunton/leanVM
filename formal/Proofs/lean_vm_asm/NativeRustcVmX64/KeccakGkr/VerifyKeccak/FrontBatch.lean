@@ -25,11 +25,11 @@ set_option maxRecDepth 1024
 
 @[expose] public section
 
-abbrev SetSpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost
+abbrev SetSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost
 abbrev SampleSpec [Host] := ∀ a s,
-  Spec (Labels.label NativeRustcVmX64.Vm.TStateSampleChallenges.entryLabel) (SampleChallengesPre a s) (SampleChallengesPost a s)
-abbrev KernelSpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost
-abbrev DotSpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.Dot.entryLabel) DotPre DotPost
+  Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateSampleChallenges.entryLabel) (SampleChallengesPre a s) (SampleChallengesPost a s)
+abbrev KernelSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost
+abbrev DotSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Dot.entryLabel) DotPre DotPost
 
 /-- The spill words used from batching through the opening. -/
 structure FrontSpill (m d : MachineData) : Prop where
@@ -76,7 +76,7 @@ theorem spillSame {d d' : MachineData} (h : FrontSpill m d)
       NativeRustcVm.Layout.WordAt.of_same h.instAddr (hs _ (by simp)) le_rfl⟩
 
 omit [Host] in
-theorem local_call_same [Labels] {d d' : MachineData} {S o j l n z : Nat}
+theorem local_call_same [Kraken.Labels] {d d' : MachineData} {S o j l n z : Nat}
     (g : CallGeometry (s := s) m d a inst values S o) (hw : Writes d d' S [fLocal m l z])
     (hj : o + 8 ≤ j) (hl : o + 8 ≤ l) (hjn : j + n ≤ frameSize + 8) (hlz : l + z ≤ frameSize + 8)
     (hn : 0 < n) (hz : 0 < z) (hap : j + n ≤ l ∨ l + z ≤ j) :
@@ -98,14 +98,14 @@ theorem changes_one {d d' : MachineData} {n : Nat} {r : Region}
   · exact hq ⟨_, List.mem_cons_self, hs⟩
 
 omit [Host] in
-theorem call_cover_local [Labels] (hpre : VerifyKeccakPre a s inst values m) {j n : Nat}
+theorem call_cover_local [Kraken.Labels] (hpre : VerifyKeccakPre a s inst values m) {j n : Nat}
     (hj : j + n ≤ 3760) : ∀ r ∈ [fLocal m j n], Within r (fLocal m 0 3760) ∨ ∃ p ∈ frontWrites m, Within r p := by
   intro r hr
   obtain rfl := List.mem_singleton.mp hr
   exact .inl (localBelowSlots hpre.1 hj)
 
 omit [Host] in
-theorem call_local_tape [Labels] {d d' : MachineData} {S o j n : Nat}
+theorem call_local_tape [Kraken.Labels] {d d' : MachineData} {S o j n : Nat}
     (g : CallGeometry (s := s) m d a inst values S o) {tr : TState}
     (hj : o + 8 ≤ j) (hn : j + n ≤ frameSize + 8) (hp : 0 < n)
     (ht : TStateAt d.dmem (reg m .rdi) a tr) (hsv : Saved d d') (hw : Writes d d' S [fLocal m j n]) :
@@ -123,8 +123,8 @@ theorem call_local_tape [Labels] {d d' : MachineData} {S o j n : Nat}
 theorem entry_step (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m)
     (cont : ∀ d, FrontBody m bodyOff d → TStateAt d.dmem (reg m .rdi) a s →
       (∀ r ∈ [Reg64.rdi, .rdx, .rcx, .r8, .r9], reg d r = reg m r) →
-      Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + b1Offset)⟩) :
-    Eventually (step1 Host.exe) Q ⟨m, Labels.label entryLabel⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) Q ⟨d, Host.addrOf (k + b1Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) Q ⟨m, Kraken.Labels.label! entryLabel⟩ := by
   let E := frontEnv m m []
   have hwf : E.WF := frame_wf ⟨frame_mapped hpre.1 frame_le, frontNoWrap hpre.1⟩ (by simp) (by simp)
   have hm : Match E entryS m := match_ofMachine ⟨rfl, trivial⟩ ⟨match_rsp, trivial⟩ trivial trivial trivial
@@ -150,7 +150,7 @@ theorem entry_step (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values 
   simp only [E, Env.ofMachine_regs, hc, hlt, beq_self_eq_true, Bool.not_true, Bool.false_eq_true,
     ite_false] at hpc
   simp only [low_ext, Arrays.low8_replaceLow, Nat.add_assoc, b0_next] at hpc
-  show Eventually (step1 Host.exe) Q ⟨st.data, st.pc⟩
+  show Eventually (step1 Host.exe Host.gotSlot?) Q ⟨st.data, st.pc⟩
   rw [hpc]
   exact cont st.data hf ht' hr
 
@@ -159,8 +159,8 @@ theorem entry_step (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values 
 theorem prepare_batch (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m) (hmset : SetSpec)
     {d : MachineData} (hb : FrontBody m bodyOff d) (ht : TStateAt d.dmem (reg m .rdi) a s)
     (hr : ∀ r ∈ [Reg64.rdi, .rdx, .rcx, .r8, .r9], reg d r = reg m r)
-    (cont : ∀ d', BeforeBatch m a s d' → Eventually (step1 Host.exe) Q ⟨d', Host.addrOf (k + b2Offset)⟩) :
-    Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + b1Offset)⟩ := by
+    (cont : ∀ d', BeforeBatch m a s d' → Eventually (step1 Host.exe Host.gotSlot?) Q ⟨d', Host.addrOf (k + b2Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) Q ⟨d, Host.addrOf (k + b1Offset)⟩ := by
   let rs := argRest m ++ [(gotAddr "memset", 8)]
   let E := frontEnv m d rs (Host.addrOf (k + b2Offset)).toBitVec
   have gA := outer_areas hpre
@@ -244,7 +244,7 @@ theorem prepare_batch (hp : Placed code k) (hpre : VerifyKeccakPre a s inst valu
       (by decide) (by decide) (by decide) (by decide) (by decide)
   have keep (r : Reg64) (cr : calleeSaved r = true) (v : Sym) (hv : (after b1 memsetS).reg r = some v) :=
     (hsv.1 r cr).trans (hmt.regs r v hv)
-  show Eventually (step1 Host.exe) Q ⟨fin.data, fin.pc⟩
+  show Eventually (step1 Host.exe Host.gotSlot?) Q ⟨fin.data, fin.pc⟩
   rw [hpc']
   exact cont fin.data ⟨hb', ht'', hspill,
     (keep .rbx rfl (.reg .rdi) (by decide +kernel)).trans (hr .rdi (by simp)),
@@ -267,7 +267,7 @@ theorem tape_writes {d d' : MachineData} {n : Nat} {r : Region}
   · exact hq ⟨_, .head _, hs⟩
 
 omit [Host] in
-theorem tape_cover_local [Labels] (hpre : VerifyKeccakPre a s inst values m) {j n : Nat}
+theorem tape_cover_local [Kraken.Labels] (hpre : VerifyKeccakPre a s inst values m) {j n : Nat}
     (hjn : j + n ≤ 3760) : ∀ r ∈ [fLocal m j n, tRegion m],
       Within r (fLocal m 0 3760) ∨ ∃ p ∈ frontWrites m, Within r p := by
   intro r hr
@@ -277,7 +277,7 @@ theorem tape_cover_local [Labels] (hpre : VerifyKeccakPre a s inst values m) {j 
   · exact .inr ⟨_, transcript_mem, within_self _⟩
 
 omit [Host] in
-theorem tape_preserve_local [Labels] {d d' : MachineData} {S o j l n z : Nat}
+theorem tape_preserve_local [Kraken.Labels] {d d' : MachineData} {S o j l n z : Nat}
     (g : CallGeometry (s := s) m d a inst values S o) (hw : Writes d d' S [fLocal m l z, tRegion m])
     (hj : o + 8 ≤ j) (hl : o + 8 ≤ l) (hjn : j + n ≤ frameSize + 8) (hlz : l + z ≤ frameSize + 8)
     (hn : 0 < n) (hz : 0 < z) (hap : j + n ≤ l ∨ l + z ≤ j) :
@@ -308,8 +308,8 @@ theorem sample_local {st₀ : MachineState} {t : TState} {j n : Nat} {env : Env}
       FrontBody m bodyOff st.data → TStateAt st.data.dmem (reg m .rdi) a tr →
       EWsAt st.data.dmem (off (frontBase m) j) xs.toList →
       Writes st₀.data st.data sampleChallengesStack [fLocal m j (24 * n), tRegion m] →
-      Saved st₀.data st.data → Eventually (step1 Host.exe) Q st) :
-    Eventually (step1 Host.exe) Q st₀ := by
+      Saved st₀.data st.data → Eventually (step1 Host.exe Host.gotSlot?) Q st) :
+    Eventually (step1 Host.exe Host.gotSlot?) Q st₀ := by
   have hj' : j + 24 * n ≤ frameSize + 8 := hend.trans (by decide)
   have hN : 0 < 24 * n := by omega
   have hpre' : SampleChallengesPre a t st₀.data := by
@@ -329,8 +329,8 @@ theorem sample_words (hp : Placed code k) (hpre : VerifyKeccakPre a s inst value
     {d : MachineData} (h : BeforeBatch m a s d)
     (cont : ∀ d' xs tr, (sampleChallenges keccakWordBits).run s = some (xs, tr) →
       BeforeBatch m a tr d' → EWsAt d'.dmem (off (frontBase m) wordPointOff) xs.toList →
-      Eventually (step1 Host.exe) Q ⟨d', Host.addrOf (k + b3Offset)⟩) :
-    Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + b2Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) Q ⟨d', Host.addrOf (k + b3Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) Q ⟨d, Host.addrOf (k + b2Offset)⟩ := by
   let E := frontEnv m d [] (Host.addrOf (k + b3Offset)).toBitVec
   have hwf : E.WF := fr_wf0 h.frame hpre.1 frame_le
   have hm : Match E wordPointS d := match_ofMachine ⟨rfl, trivial⟩
@@ -364,7 +364,7 @@ theorem sample_words (hp : Placed code k) (hpre : VerifyKeccakPre a s inst value
       (push_local hpre.1 hP (by decide) (by decide)).trans
         (tape_preserve_local g hW (by decide) (by decide) (by decide) (by decide) (by decide)
           (by decide) (by decide))
-  show Eventually (step1 Host.exe) Q ⟨fin.data, fin.pc⟩
+  show Eventually (step1 Host.exe Host.gotSlot?) Q ⟨fin.data, fin.pc⟩
   rw [hpc']
   exact cont fin.data xs tr hrun ⟨hfr, ht', hSp,
     (keep .rbx rfl (by simp)).trans h.transcriptReg, (keep .r13 rfl (by simp)).trans h.valuesReg,
@@ -373,18 +373,18 @@ theorem sample_words (hp : Placed code k) (hpre : VerifyKeccakPre a s inst value
     (keep .r12 rfl (by simp)).trans h.zeroReg⟩ hxs
 
 omit [Host] in
-theorem wordEqWithin [Labels] (hpre : VerifyKeccakPre a s inst values m) :
+theorem wordEqWithin [Kraken.Labels] (hpre : VerifyKeccakPre a s inst values m) :
     Within (wordEqRegion m) (sRegion m) :=
   within_off (Areas.ok (outer_areas hpre) (List.mem_append_left _ scratch_mem)).2
     (by decide +kernel) (by decide +kernel)
 
 omit [Host] in
-theorem wordEqOk [Labels] {d : MachineData} {n o : Nat}
+theorem wordEqOk [Kraken.Labels] {d : MachineData} {n o : Nat}
     (g : CallGeometry (s := s) m d a inst values n o) : (wordEqRegion m).Ok d.dmem :=
   within_ok (wordEqWithin g.outer) (extOk g (.inl scratch_mem))
 
 omit [Host] in
-theorem ext_local_same [Labels] {d d' : MachineData} {n o j l : Nat}
+theorem ext_local_same [Kraken.Labels] {d d' : MachineData} {n o j l : Nat}
     (g : CallGeometry (s := s) m d a inst values n o) (hw : Writes d d' n [fLocal m j l])
     (hj : o + 8 ≤ j) (hjl : j + l ≤ frameSize + 8) (hl : 0 < l)
     {r : Region} (hr : r ∈ frontWrites m ∨ r ∈ outerReads m a inst values) :
@@ -416,8 +416,8 @@ theorem wordKernel_step (hp : Placed code k) (hpre : VerifyKeccakPre a s inst va
     (hkernel : KernelSpec) {d : MachineData} {tr : TState} {pt : Array EW} (h : BeforeBatch m a tr d)
     (hpt : EWsAt d.dmem (off (frontBase m) wordPointOff) pt.toList) (hptlen : pt.size = keccakWordBits)
     (cont : ∀ d', WordKernel m a tr (eqKernel pt) d' → reg d' .rax = 1#64 →
-      Eventually (step1 Host.exe) Q ⟨d', Host.addrOf (k + b4Offset)⟩) :
-    Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + b3Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) Q ⟨d', Host.addrOf (k + b4Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) Q ⟨d, Host.addrOf (k + b3Offset)⟩ := by
   let E := frontEnv m d [] (Host.addrOf (k + b4Offset)).toBitVec
   have hwf : E.WF := fr_wf0 h.frame hpre.1 frame_le
   have hm : Match E wordPointS d := match_ofMachine ⟨rfl, trivial⟩
@@ -497,7 +497,7 @@ theorem wordKernel_step (hp : Placed code k) (hpre : VerifyKeccakPre a s inst va
     exact ⟨(wordEqOk g).2, within_apart hj'.1 hK (Apart.symm' (Areas.apart_stack hA scratch_mem))⟩
   have keep (r : Reg64) (cr : calleeSaved r = true) (hr : r ∈ [.rbx, .r13, .r14]) :
       reg fin.data r = reg d r := (hsv.1 r cr).trans (keeps_reg hmt (by decide +kernel) hr)
-  show Eventually (step1 Host.exe) Q ⟨fin.data, fin.pc⟩
+  show Eventually (step1 Host.exe Host.gotSlot?) Q ⟨fin.data, fin.pc⟩
   rw [hpc']
   exact cont fin.data ⟨hfr, ht', hSp, hwk,
     by rw [NativeVm.Math.Keccak.eqKernel_size, hptlen]; decide,
@@ -522,8 +522,8 @@ theorem kernel_guard (hp : Placed code k) (hst : StackOk m verifyKeccakStack)
     {d : MachineData} {tr : TState} {w : Array EW} (h : WordKernel m a tr w d)
     (h1 : reg d .rax = 1#64)
     (cont : ∀ d', WordKernel m a tr w d' →
-      Eventually (step1 Host.exe) Q ⟨d', Host.addrOf (k + b5Offset)⟩) :
-    Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + b4Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) Q ⟨d', Host.addrOf (k + b5Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) Q ⟨d, Host.addrOf (k + b4Offset)⟩ := by
   let E := frontEnv m d []
   have hwf : E.WF := fr_wf0 h.frame hst frame_le
   refine exec_at (infix_of b4_in_code (by decide) hp) front_b4 hwf nofun rfl
@@ -535,7 +535,7 @@ theorem kernel_guard (hp : Placed code k) (hst : StackOk m verifyKeccakStack)
     simp only [SBool.eval, Sym.eval, E, Env.ofMachine_regs, show d.regs.get64 .rax = 1#64 from h1]
     decide
   simp only [PcOk, hx, Bool.false_eq_true, ite_false, Nat.add_assoc, b4_next] at hpc
-  show Eventually (step1 Host.exe) Q ⟨st.data, st.pc⟩
+  show Eventually (step1 Host.exe Host.gotSlot?) Q ⟨st.data, st.pc⟩
   rw [hpc]
   exact cont _ (h.of_eq hf hd (fun r hr ↦ keeps_reg hm (by decide +kernel) hr))
 
@@ -548,8 +548,8 @@ theorem length_guard (hp : Placed code k) (hpre : VerifyKeccakPre a s inst value
     (hmem : T.mem = []) (hk : Keeps T [.rbx, .r13, .r14, .rbp])
     (cont : ∀ d', FrontBody m bodyOff d' → d'.dmem = d.dmem →
       (∀ r ∈ [.rbx, .r13, .r14, .rbp], reg d' r = reg d r) →
-      Eventually (step1 Host.exe) Q ⟨d', Host.addrOf (k + j)⟩) :
-    Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + i)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) Q ⟨d', Host.addrOf (k + j)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) Q ⟨d, Host.addrOf (k + i)⟩ := by
   let E := frontEnv m d []
   have hwf : E.WF := fr_wf0 hb hpre.1 frame_le
   refine exec_at (infix_of hplace hne hp) hrun hwf nofun rfl (frontMatchBody hb) fun st hm hpc ↦ ?_
@@ -561,7 +561,7 @@ theorem length_guard (hp : Placed code k) (hpre : VerifyKeccakPre a s inst value
     have := (valuesLen hpre).1
     omega
   simp only [PcOk, hlt, Bool.false_eq_true, ite_false, Nat.add_assoc, hnext] at hpc
-  show Eventually (step1 Host.exe) Q ⟨st.data, st.pc⟩
+  show Eventually (step1 Host.exe Host.gotSlot?) Q ⟨st.data, st.pc⟩
   rw [hpc]
   exact cont _ (hb.of_read hwf hm hmid front_slots_le hmem) (hm.dmem_eq hwf hmem)
     (fun r hr ↦ keeps_reg hm hk hr)
@@ -608,7 +608,7 @@ theorem dot_batch {st : MachineState} {env : Env} {next : Int64} {w : Array EW} 
     (cont : ∀ st', st'.pc = next → FrontBody m bodyOff st'.data →
       NativeRustcVm.EWAt st'.data.dmem (off (frontBase m) i) (dot (batchSlice w j n) (batchSlice values p n)) →
       Writes st.data st'.data dotStack [fLocal m i 24] → Saved st.data st'.data →
-      Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
+      Eventually (step1 Host.exe Host.gotSlot?) Q st') : Eventually (step1 Host.exe Host.gotSlot?) Q st := by
   let vr := ewsRegion (reg m .r8) values.size
   have hvr : vr ∈ outerReads m a inst values := by simp [vr, outerReads]
   have hd0 := g.outer

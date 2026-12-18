@@ -27,13 +27,13 @@ theorem seg_b40 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
     (hK : Keep r x E i m) (h56 : r.WordAt m 56 (j + 1).toUInt64)
     (h15 : Run.RegIs m .r15 (r.off 304)) (h13 : Run.RegIs m .r13 (r.off 1336))
     (h14 : Run.RegIs m .r14 (BitVec.ofNat 64 62))
-    (h12 : Run.RegIs m .r12 (Labels.label "memcpy").toBitVec)
+    (h12 : Run.RegIs m .r12 (Kraken.Labels.label! "memcpy").toBitVec)
     (hbx : Run.RegIs m .rbx (r.off 440))
-    (hbp : Run.RegIs m .rbp (Labels.label "memset").toBitVec)
+    (hbp : Run.RegIs m .rbp (Kraken.Labels.label! "memset").toBitVec)
     (hZ : BytesAt m.dmem (r.off 440) (List.replicate 200 0))
     (hK0 : BytesAt m.dmem (r.off 304) (List.replicate 136 0))
     (hB : BytesAt m.dmem (r.off 1336) T) (cont : StepCont r x E i j T R) :
-    Eventually (step1 Host.exe) R ⟨m, r.pc b40Offset⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨m, r.pc b40Offset⟩ := by
   have hwf := r.frame_wf hpre hK.1.2.2.2 (fun _ ↦ 0) (r.pc b41Offset).toBitVec
   have hm := match_frameS hpre hK.1 (ret := (r.pc b41Offset).toBitVec)
     (k := [(.r15, .ptr 0 304), (.r13, .ptr 0 1336), (.r14, .lit 62), (.r12, .label "memcpy")])
@@ -81,11 +81,11 @@ theorem seg_b38 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
     {T : List UInt8} (hT : T.length = 62) {R : MachineState → Prop} {m : MachineData}
     (hK : Keep r x E i m) (h56 : r.WordAt m 56 (j + 1).toUInt64)
     (h14 : Run.RegIs m .r14 (BitVec.ofNat 64 62))
-    (h12 : Run.RegIs m .r12 (Labels.label "memcpy").toBitVec)
+    (h12 : Run.RegIs m .r12 (Kraken.Labels.label! "memcpy").toBitVec)
     (h13 : Run.RegIs m .r13 (r.off 1336)) (hbx : Run.RegIs m .rbx (r.off 440))
     (hZ : BytesAt m.dmem (r.off 440) (List.replicate 200 0))
     (hB : BytesAt m.dmem (r.off 1336) T) (cont : StepCont r x E i j T R) :
-    Eventually (step1 Host.exe) R ⟨m, r.pc b38Offset⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨m, r.pc b38Offset⟩ := by
   have hwf := r.frame_wf hpre hK.1.2.2.2 (fun _ ↦ 0) (r.pc b40Offset).toBitVec
   have hm := match_frameS hpre hK.1 (ret := (r.pc b40Offset).toBitVec)
     (k := [(.rbx, .ptr 0 440), (.r13, .ptr 0 1336), (.r14, .lit 62), (.r12, .label "memcpy")])
@@ -135,11 +135,11 @@ theorem seg_b33 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
     (hK : Keep r x E i m) (h56 : r.WordAt m 56 (j + 1).toUInt64)
     (hbp : Run.RegIs m .rbp (BitVec.ofNat 64 20)) (h15 : Run.RegIs m .r15 (BitVec.ofNat 64 20))
     (h13 : Run.RegIs m .r13 (r.off 1336))
-    (h12 : Run.RegIs m .r12 (Labels.label "memcpy").toBitVec)
+    (h12 : Run.RegIs m .r12 (Kraken.Labels.label! "memcpy").toBitVec)
     (h1472 : BytesAt m.dmem (r.off 1472) ((List.range 8).map (byteOf (BitVec.ofNat 64 42))))
     (hC0 : BytesAt m.dmem (r.off 1136) (List.replicate 200 0))
     (hB : BytesAt m.dmem (r.off 1336) T) (cont : StepCont r x E i j T R) :
-    Eventually (step1 Host.exe) R ⟨m, r.pc b33Offset⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨m, r.pc b33Offset⟩ := by
   have hwf := r.frame_wf hpre hK.1.2.2.2 (fun _ ↦ 0) (r.pc b38Offset).toBitVec
   have hm := match_withLit (match_frameS hpre hK.1 (ret := (r.pc b38Offset).toBitVec)
     (k := [(.rbp, .lit 20), (.r15, .lit 20), (.r13, .ptr 0 1336), (.r12, .label "memcpy")])

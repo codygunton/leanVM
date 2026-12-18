@@ -605,9 +605,11 @@ def count (S : SState) : ShiftCountExpr → Option Sym
     let k ← constInt c
     some (.lit k.toBitVec.toNat)
 
-/-- Bit offsets use the full operand-width register, but only the immediate's low byte. -/
-def bitOffset (S : SState) {w : Width} : BitOffset w → Option Sym
-  | .reg r => S.getR r
+/-- Bit offsets use the full operand-width register, but only the immediate's low byte, which has
+the immediate's value modulo the width. A memory offset is not supported. -/
+def bitOffset (S : SState) {w : Width} : Operand w → Option Sym
+  | .regOrMem (.reg r) => S.getR r
+  | .regOrMem (.mem _) => none
   | .imm c => (constSym c).map (truncTo .W8)
 
 /-- Resolve direct and indirect control targets without guessing concrete addresses. -/
@@ -715,14 +717,14 @@ def test (a : RegOrMem w) (b : Operand w) (S : SState) : Option (SState × Exit)
 
 
 /-- `BT`: CF is the selected bit, ZF is preserved, all other tracked flags are unknown. -/
-def bt (base : Reg w) (offset : BitOffset w) (S : SState) : Option (SState × Exit) :=
+def bt (base : Reg w) (offset : Operand w) (S : SState) : Option (SState × Exit) :=
   if w == .W8 then none else do
     let a ← S.getR base
     let b ← S.bitOffset offset
     fall (S.setFlags ⟨some (mkCmp .bit w a b), S.flags.zf, none, none⟩)
 
 /-- `BTS` has `BT`'s flags and sets the selected bit in the base register. -/
-def bts (base : Reg w) (offset : BitOffset w) (S : SState) : Option (SState × Exit) :=
+def bts (base : Reg w) (offset : Operand w) (S : SState) : Option (SState × Exit) :=
   if w == .W8 then none else do
     let a ← S.getR base
     let b ← S.bitOffset offset
@@ -872,8 +874,8 @@ def stepOp : {w : Width} → Operation w → SState → Option (SState × Exit)
   | _, .xor dst src, S => Step.logic .xor dst src S
   | _, .cmp a b, S => Step.cmp a b S
   | _, .test a b, S => Step.test a b S
-  | _, .bt base offset, S => Step.bt base offset S
-  | _, .bts base offset, S => Step.bts base offset S
+  | _, .bt (.reg base) offset, S => Step.bt base offset S
+  | _, .bts (.reg base) offset, S => Step.bts base offset S
   | _, .inc dst, S => Step.inc dst S
   | _, .dec dst, S => Step.dec dst S
   | _, .neg dst, S => Step.neg dst S
@@ -896,13 +898,14 @@ def stepOp : {w : Width} → Operation w → SState → Option (SState × Exit)
     some (S, .jump l)
   | _, .call t, S => Step.call t S
   | _, .ret, S => Step.ret S
-  | _, .nop _, S => fall S
-  | _, .nopalign _ _, S => fall S
+  | _, .nop, S => fall S
   | _, _, _ => none
 
-/-- One directive's symbolic step: a label is a no-op, data is not code, only 64-bit addresses. -/
+/-- One directive's symbolic step: a label and an alignment padded with no-ops are no-ops, data is
+not code, only 64-bit addresses. -/
 def stepD : Directive → SState → Option (SState × Exit)
   | .label _, S => some (S, .fall)
+  | .align _ (some 0x90), S => some (S, .fall)
   | .instr (.regular .W64 _ op), S => stepOp op S
   | _, _ => none
 

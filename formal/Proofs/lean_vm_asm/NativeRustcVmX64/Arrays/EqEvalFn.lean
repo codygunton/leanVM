@@ -79,7 +79,7 @@ private theorem finish (hp : Placed code k) {m : MachineData} {s : MachineState}
     (hS : StackOk m eqEvalFnStack) (hO : EWResultOk m eqEvalFnStack)
     (hpc : s.pc = Host.addrOf (k + b4Offset)) (hb : Body m 160 eqEvalFnStack slots (out m) 24 s.data)
     (ho : WordAt s.data.dmem (fb m + 40#64) (UInt64.ofBitVec (out m)))
-    (ha : EWAt s.data.dmem (fb m + 16#64) (acc m (cnt m))) : Eventually (step1 Host.exe) (Post m) s := by
+    (ha : EWAt s.data.dmem (fb m + 16#64) (acc m (cnt m))) : Eventually (step1 Host.exe Host.gotSlot?) (Post m) s := by
   have hF : 160 ≤ eqEvalFnStack := by decide
   let e := Env.ofMachine s.data [(fb m, 168), (out m, 24)]
   have hwf : e.WF := wf_two (stackOk_mono hS hF) hb.kept
@@ -112,10 +112,10 @@ private theorem finish (hp : Placed code k) {m : MachineData} {s : MachineState}
   exact ⟨hpc', hrsp, by rw [hd, eqEval_eq_acc]; exact hw', fun p h ↦ by rw [hd]; exact hb1.same p h, hsv⟩
 
 private theorem turn (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {m : MachineData} {i : Nat} {s : MachineState} (hpre : EqEvalFnOfProgramEvaluatePre m)
     (hpc : s.pc = Host.addrOf (k + b2Offset)) (hI : Inv m i s.data) :
-    Eventually (step1 Host.exe) (fun s' ↦ Post m s' ∨
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s' ↦ Post m s' ∨
       (s'.pc = Host.addrOf (k + b2Offset) ∧ Inv m (i + 1) s'.data)) s := by
   obtain ⟨hS, hc, hR, hO, hRA⟩ := hpre
   have hF : 160 + ewMulStack ≤ eqEvalFnStack := Nat.le_refl _
@@ -202,7 +202,7 @@ private theorem turn (hp : Placed code k)
     simp only [PcOk, Nat.add_assoc, show b3Offset + b3.length = b4Offset by decide] at hpc3
     rw [eval_not, eval_cmp_eq, eval_reg, eval_reg] at hpc3
     change s3.pc = (if (!(reg s2.data .r12 == reg s2.data .r13)) = true then
-      Labels.label label_2 else Host.addrOf (k + b4Offset)) at hpc3
+      Kraken.Labels.label! label_2 else Host.addrOf (k + b4Offset)) at hpc3
     have hcnt : cnt m ≤ 64 := hc
     have hlt := hI.lt
     rw [hr12, hi2, ofNat_beq (by omega) (by omega)] at hpc3
@@ -226,8 +226,8 @@ private theorem turn (hp : Placed code k)
 
 /-- The equality evaluation with selector bits as the left operand. -/
 public theorem eqEvalFn_spec (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
-    Spec (Labels.label NativeRustcVmX64.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
       EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost := by
   intro m hpre
   rw [hp.label entry_at]
@@ -239,7 +239,7 @@ public theorem eqEvalFn_spec (hp : Placed code k)
   simp only [PcOk, Nat.add_assoc] at hpc1
   rw [eval_test, eval_min] at hpc1
   change s1.pc = (if (BitVec.ofNat 64 (cnt m) == BitVec.ofNat 64 0) = true then
-    Labels.label label_3 else Host.addrOf (k + b1Offset)) at hpc1
+    Kraken.Labels.label! label_3 else Host.addrOf (k + b1Offset)) at hpc1
   have hcnt : cnt m ≤ 64 := hc
   rw [ofNat_beq (by omega) (by decide)] at hpc1
   obtain ⟨hT, hNo⟩ := pc_cond hpc1

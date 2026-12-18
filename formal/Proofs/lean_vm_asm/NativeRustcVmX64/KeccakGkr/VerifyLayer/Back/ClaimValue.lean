@@ -38,15 +38,15 @@ private theorem mulTail (h : VerifyLayerPre a s c m) (hb : Body m (outs m) 0 d)
 
 /-- b73–74 evaluate `β * (t₁ + β * t₂)` without touching the old claim. -/
 theorem claim_value (hp : Placed code k) (h : VerifyLayerPre a s c m)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {d₀ : MachineData} (hi : TailInput m a c ch pt lp t beta s6 d₀)
     (live : TailOutputs m a ch pt lp t beta s6 d) (hk₀ : FrSame m d₀.dmem d.dmem 8 3912)
     {R : MachineState → Prop}
     (cont : ∀ d', TailOutputs m a ch pt lp t beta s6 d' →
       EWAt d'.dmem (localAddr m 16) (beta * (t.getD 1 0 + beta * t.getD 2 0)) →
       FrSame m d₀.dmem d'.dmem 112 3808 →
-      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b75Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b73Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨d', Host.addrOf (k + b75Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨d, Host.addrOf (k + b73Offset)⟩ := by
   have g := geo_of h
   let E := envB m d [] (fun _ ↦ 0) (Host.addrOf (k + b73Offset + b73.length)).toBitVec
   have hwf : E.WF := wf0 h.1 live.body

@@ -23,12 +23,12 @@ public section
 theorem it_cs : ∀ r ∈ [XReg.X20, .X26, .X25, .X27, .X28], r ∈ cs := by simp [cs]
 
 /-- `add x, #c`. -/
-theorem eval_add_lit [Labels] (env : Env) (x : Sym) (c : Nat) :
+theorem eval_add_lit [Kraken.Labels] (env : Env) (x : Sym) (c : Nat) :
     (Sym.bin .add .W64 x (.lit c)).eval env = x.eval env + BitVec.ofNat 64 c := by
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
 
 /-- `cmp x, y; csel lo`: the smaller. -/
-theorem eval_min [Labels] (env : Env) (x y : Sym) :
+theorem eval_min [Kraken.Labels] (env : Env) (x y : Sym) :
     (Sym.ite (.cmp .ult .W64 x y) x y).eval env =
       if (x.eval env).toNat < (y.eval env).toNat then x.eval env else y.eval env := by
   show (if (low .W64 (x.eval env)).ult (low .W64 (y.eval env)) = true then x.eval env
@@ -50,7 +50,7 @@ theorem extract_toArray {α : Type} (l : List α) (c n : Nat) :
   simp
 
 /-- `b5`'s first slice pointer: the constraint powers from the cursor `c ≤ 2`. -/
-theorem cpS_eval [Labels] {env : Env} {c : Nat} (hc : c ≤ 2)
+theorem cpS_eval [Kraken.Labels] {env : Env} {c : Nat} (hc : c ≤ 2)
     (h25 : env.regs .X25 = BitVec.ofNat 64 c) :
     cpS.eval env = (Sym.load 0 24 8).eval env + BitVec.ofNat 64 (24 * c) := by
   simp only [Sym.eval, SBool.eval, h25, BinOp.apply, low_W64, ext_W64]
@@ -58,7 +58,7 @@ theorem cpS_eval [Labels] {env : Env} {c : Nat} (hc : c ≤ 2)
   interval_cases c <;> rfl
 
 /-- `b5`'s first slice length: the table's constraints, `c + n ≤ 2`. -/
-theorem nc_eval [Labels] {env : Env} {c n : Nat} (hcn : c + n ≤ 2)
+theorem nc_eval [Kraken.Labels] {env : Env} {c n : Nat} (hcn : c + n ≤ 2)
     (h25 : env.regs .X25 = BitVec.ofNat 64 c)
     (hl : (Sym.load 1 16 8).eval env = BitVec.ofNat 64 n) :
     (Sym.ite (.cmp .ult .W64 (.load 1 16 8) restS) (.load 1 16 8) restS).eval env =
@@ -70,7 +70,7 @@ theorem nc_eval [Labels] {env : Env} {c n : Nat} (hcn : c + n ≤ 2)
   interval_cases c <;> interval_cases n <;> rfl
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
   {m0 : MachineData}
 
 /-- **`It` across a call** using `N'` bytes of stack and writing `X`. -/

@@ -32,12 +32,12 @@ variable [Host] {k : Nat} {m : MachineData}
 
 /-- One complete query call inside the sampler, including its return-address push. -/
 theorem queryCall (hp : Placed code k)
-    (hqb : Spec (Labels.label NativeRustcVmX64.Vm.QueryBits.entryLabel) QueryBitsPre QueryBitsPost)
+    (hqb : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.QueryBits.entryLabel) QueryBitsPre QueryBitsPost)
     (hS : StackOk m sampleQueriesStack) {st : MachineState} {x : EW}
     (hf : Frame m 144 slots 8 st.data)
     (hx : NativeRustcVm.EWAt st.data.dmem (challengeSlot m) x)
     (hpc : st.pc = Host.addrOf (k + b10Offset)) :
-    Eventually (step1 Host.exe) (QueryReturn m st.data x (Host.addrOf (k + b11Offset))) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (QueryReturn m st.data x (Host.addrOf (k + b11Offset))) st := by
   have hle : 144 ≤ sampleQueriesStack := Nat.le_add_right _ _
   have hfnw : (samplerFrame m).toNat + 152 ≤ 2 ^ 64 := Transcript.frame_noWrap hS hle
   let r := (Host.addrOf (k + b10Offset + b10.length)).toBitVec

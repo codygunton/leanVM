@@ -46,7 +46,7 @@ variable [Host] {k : Nat}
 /-- **Emptying the buffer.** -/
 theorem empty_spec (hp : Placed code k) {m0 m : MachineData} (hpre : UpdatePre m0) {c : Nat}
     {Hc : List UInt8} (hab : Absorbed m0 c Hc m) :
-    Eventually (step1 Host.exe)
+    Eventually (step1 Host.exe Host.gotSlot?)
       (fun st => st.pc = Host.addrOf (k + NativeRustcX64.Common.Update.b2Offset) ∧ Mid m0 c (takeN m0 c Hc) st.data)
       ⟨m, Host.addrOf (k + NativeRustcX64.Common.Update.b8Offset)⟩ := by
   have g := geo_of hpre
@@ -106,7 +106,7 @@ theorem empty_spec (hp : Placed code k) {m0 m : MachineData} (hpre : UpdatePre m
 else to the loop's exit with all of it. -/
 theorem next_spec (hp : Placed code k) {m0 m : MachineData} {c t : Nat}
     (hmid : Mid m0 c t m) :
-    Eventually (step1 Host.exe)
+    Eventually (step1 Host.exe Host.gotSlot?)
       (fun st => (st.pc = Host.addrOf (k + NativeRustcX64.Common.Update.b3Offset) ∧ Inv m0 (c + t) st.data ∧ 0 < t) ∨
         (st.pc = Host.addrOf (k + NativeRustcX64.Common.Update.b9Offset) ∧ Inv m0 (nOf m0) st.data))
       ⟨m, Host.addrOf (k + NativeRustcX64.Common.Update.b2Offset)⟩ := by
@@ -166,10 +166,10 @@ theorem next_spec (hp : Placed code k) {m0 m : MachineData} {c t : Nat}
 
 /-- **A turn of the loop.** -/
 theorem turn_spec (hp : Placed code k)
-    (hmemcpy : Spec (Labels.label NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
-    (hkf : Spec (Labels.label NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost)
+    (hmemcpy : Spec (Kraken.Labels.label! NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hkf : Spec (Kraken.Labels.label! NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost)
     {m0 m : MachineData} (hpre : UpdatePre m0) {c : Nat} (hinv : Inv m0 c m) :
-    Eventually (step1 Host.exe)
+    Eventually (step1 Host.exe Host.gotSlot?)
       (fun st => (st.pc = Host.addrOf (k + NativeRustcX64.Common.Update.b9Offset) ∧ Inv m0 (nOf m0) st.data) ∨
         ∃ n' < nOf m0 - c, st.pc = Host.addrOf (k + NativeRustcX64.Common.Update.b3Offset) ∧
           ∃ c', nOf m0 - c' = n' ∧ Inv m0 c' st.data)
@@ -177,7 +177,7 @@ theorem turn_spec (hp : Placed code k)
   have fin : ∀ (t : Nat) (st : MachineState),
       st.pc = Host.addrOf (k + NativeRustcX64.Common.Update.b2Offset) →
       Mid m0 c t st.data →
-      Eventually (step1 Host.exe)
+      Eventually (step1 Host.exe Host.gotSlot?)
         (fun st => (st.pc = Host.addrOf (k + NativeRustcX64.Common.Update.b9Offset) ∧ Inv m0 (nOf m0) st.data) ∨
           ∃ n' < nOf m0 - c, st.pc = Host.addrOf (k + NativeRustcX64.Common.Update.b3Offset) ∧
             ∃ c', nOf m0 - c' = n' ∧ Inv m0 c' st.data) st := by
@@ -208,10 +208,10 @@ theorem turn_spec (hp : Placed code k)
 
 /-- **The loop**: out of it with the whole input absorbed. -/
 theorem loop_spec (hp : Placed code k)
-    (hmemcpy : Spec (Labels.label NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
-    (hkf : Spec (Labels.label NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost)
+    (hmemcpy : Spec (Kraken.Labels.label! NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hkf : Spec (Kraken.Labels.label! NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost)
     {m0 m : MachineData} (hpre : UpdatePre m0) {c : Nat} (hinv : Inv m0 c m) :
-    Eventually (step1 Host.exe)
+    Eventually (step1 Host.exe Host.gotSlot?)
       (fun st => st.pc = Host.addrOf (k + NativeRustcX64.Common.Update.b9Offset) ∧ Inv m0 (nOf m0) st.data)
       ⟨m, Host.addrOf (k + NativeRustcX64.Common.Update.b3Offset)⟩ := by
   refine Sym.loop (fun n st => st.pc = Host.addrOf (k + NativeRustcX64.Common.Update.b3Offset) ∧

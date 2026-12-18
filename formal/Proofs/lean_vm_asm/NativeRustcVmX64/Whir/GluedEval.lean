@@ -17,8 +17,8 @@ open NativeRustcVmX64.Whir.Leaf (apart_frame' toNat_toUInt64 get?_of_frame)
 
 public section
 
-abbrev EqSpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.EqEval.entryLabel) EqEvalPre EqEvalPost
-abbrev InducedSpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.InducedWeight.entryLabel)
+abbrev EqSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EqEval.entryLabel) EqEvalPre EqEvalPost
+abbrev InducedSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.InducedWeight.entryLabel)
   (fun d ↦ InducedWeightPre d ∧ (reg d .rsi).toNat ≤ stackCap) InducedWeightPost
 
 private theorem eq_le : F + eqEvalStack ≤ N := by decide
@@ -81,7 +81,7 @@ private theorem induced (hp : Placed code k) (hind : InducedSpec) (hmul : MulSpe
     (hx : EWAt s.data.dmem (loc m 136) (eqEval g.p (point m)))
     (hr12 : reg s.data .r12 = reg m .rcx) (hr13 : reg s.data .r13 = g.p.size.toUInt64.toBitVec)
     (hr14 : reg s.data .r14 = reg m .rsi) (hr15 : reg s.data .r15 = reg m .rdx) :
-    Eventually (step1 Host.exe) (Goal m (g.eval (point m))) s := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal m (g.eval (point m))) s := by
   have hpre0 := hpre
   obtain ⟨hS, ⟨hl, _, _, hpbuf, hqbuf⟩, hin, hsx, hout, _⟩ := hpre
   obtain ⟨hq, hqw, hqs⟩ := hqbuf
@@ -186,7 +186,7 @@ private theorem induced (hp : Placed code k) (hind : InducedSpec) (hmul : MulSpe
 
 /-- **`glued_eval`'s contract.** -/
 theorem gluedEval_spec (hp : Placed code k) (heq : EqSpec) (hind : InducedSpec) (hmul : MulSpec) (hsq : SqSpec)
-    (g : GluedClaimW) : Spec (Labels.label entryLabel) (GluedEvalPre g) (GluedEvalPost g) := by
+    (g : GluedClaimW) : Spec (Kraken.Labels.label! entryLabel) (GluedEvalPre g) (GluedEvalPost g) := by
   intro m hpre
   have hpre0 := hpre
   obtain ⟨hS, ⟨_, _, _, ⟨hpn, hpw, hps⟩, _⟩, hin, hsx, hout, _⟩ := hpre

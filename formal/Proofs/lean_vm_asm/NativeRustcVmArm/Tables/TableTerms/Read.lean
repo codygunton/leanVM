@@ -46,7 +46,7 @@ theorem R_none (hh : heights.size = 6) (hf : forms.size = 6) {i : Nat} (hi : i <
 /-- **Table `i`'s evaluations.** -/
 theorem read_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     (hh : heights.size = 6) (hf : forms.size = 6)
-    (hrs : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateReadScalars.entryLabel) (ReadScalarsPre a s) (ReadScalarsPost a s))
+    (hrs : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateReadScalars.entryLabel) (ReadScalarsPre a s) (ReadScalarsPost a s))
     {i : Nat} (hi : i < 6) {c : Nat} {f : EW} {o : Array (Array EW × Array EW)} {si : TState}
     {m : MachineData} (H : Head a s heights forms m0 i (c, f, o) si m)
     (cont : ∀ xs s' m', (readScalars (tb i).width).run si = some (xs, s') →
@@ -156,7 +156,7 @@ theorem read_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
         (NativeRustcVm.InRange.of_sub hq (evi_noWrap h hi) hsub))))
     · exact .inr (.inr (.inl hq))
     · exact .inl hq
-  have hpc2' : st2.pc = Labels.label NativeRustcVmArm.Vm.TStateReadScalars.entryLabel ∧ retOf st2.data = Host.addrOf (k + NativeRustcVmArm.Vm.TableTerms.b3Offset) :=
+  have hpc2' : st2.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.TStateReadScalars.entryLabel ∧ retOf st2.data = Host.addrOf (k + NativeRustcVmArm.Vm.TableTerms.b3Offset) :=
     ⟨hpc2.1, hpc2.2.trans (addr_eq (by rw [Nat.add_assoc, NativeRustcVmArm.Vm.TableTerms.b2_next]))⟩
   refine Bus.Gkr.Fr.callSpec hfr2 hN hle (fun _ h ↦ nomatch h) slots_le (outs_frame h) (hrs a si)
     hpc2' hpre hQ fun m3 hfr3 hq3 hcs3 ↦ ?_

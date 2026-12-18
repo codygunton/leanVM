@@ -153,7 +153,7 @@ theorem fin39 (hp : Placed code c) (fd : Fd a q rows m0 P k) {st : MachineState}
     (hpc : st.pc = Host.addrOf (c + b39Offset)) (hb : Bd rows m0 P k st.data)
     (hr14 : reg st.data .r14 = off (reg m0 .rdx) (8 * i)) (hE : i + 2 = evenW rows) (hrdi : reg st.data .rdi = BitVec.ofNat 64 i)
     (hO : Out rows m0 k (i + 2) st.data) :
-    Eventually (step1 Host.exe) (Goal rows m0) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal rows m0) st := by
   have hW : rows.zeros + rows.row ≤ 64 := fd.hW
   have hEv : evenW rows = rows.zeros + rows.row - (rows.zeros + rows.row) % 2 := rfl
   have g := fd.g
@@ -200,7 +200,7 @@ theorem at30 (hp : Placed code c) (fd : Fd a q rows m0 P k) {st : MachineState} 
     (hpc : st.pc = Host.addrOf (c + b30Offset)) (hM : Mid rows m0 P k i st.data)
     (hrdi : reg st.data .rdi = BitVec.ofNat 64 i)
     (hv : reg st.data .r12 = (rows.leafWord k (i + 1)).toBitVec) :
-    Eventually (step1 Host.exe) (Next (c := c) (rows := rows) (m0 := m0) (P := P) (k := k) i) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Next (c := c) (rows := rows) (m0 := m0) (P := P) (k := k) i) st := by
   have hW : rows.zeros + rows.row ≤ 64 := fd.hW
   have hEv : evenW rows = rows.zeros + rows.row - (rows.zeros + rows.row) % 2 := rfl
   have hi := hM.lp.hi
@@ -260,7 +260,7 @@ theorem at30 (hp : Placed code c) (fd : Fd a q rows m0 P k) {st : MachineState} 
 theorem at37 (hp : Placed code c) (fd : Fd a q rows m0 P k) {st : MachineState} {i : Nat}
     (hpc : st.pc = Host.addrOf (c + b37Offset)) (hM : Mid rows m0 P k i st.data)
     (hrdi : reg st.data .rdi = BitVec.ofNat 64 i) (hz : rows.zeros ≤ i + 1) :
-    Eventually (step1 Host.exe) (Next (c := c) (rows := rows) (m0 := m0) (P := P) (k := k) i) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Next (c := c) (rows := rows) (m0 := m0) (P := P) (k := k) i) st := by
   have hW : rows.zeros + rows.row ≤ 64 := fd.hW
   have hEv : evenW rows = rows.zeros + rows.row - (rows.zeros + rows.row) % 2 := rfl
   have hi := hM.lp.hi
@@ -316,7 +316,7 @@ theorem at37 (hp : Placed code c) (fd : Fd a q rows m0 P k) {st : MachineState} 
 `i + 1` (`b29` or `at37`) and `at30`. -/
 theorem turn31 (hp : Placed code c) (fd : Fd a q rows m0 P k) {st : MachineState} {i : Nat}
     (hpc : st.pc = Host.addrOf (c + b31Offset)) (hL : L24 rows m0 P k i st.data) :
-    Eventually (step1 Host.exe) (Next (c := c) (rows := rows) (m0 := m0) (P := P) (k := k) i) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Next (c := c) (rows := rows) (m0 := m0) (P := P) (k := k) i) st := by
   have hW : rows.zeros + rows.row ≤ 64 := fd.hW
   have hEv : evenW rows = rows.zeros + rows.row - (rows.zeros + rows.row) % 2 := rfl
   have hi := hL.lp.hi
@@ -466,7 +466,7 @@ theorem turn31 (hp : Placed code c) (fd : Fd a q rows m0 P k) {st : MachineState
 /-- **The loop** from its head `b31` at `i`. -/
 theorem loop31 (hp : Placed code c) (fd : Fd a q rows m0 P k) :
     ∀ (i : Nat) {st : MachineState}, st.pc = Host.addrOf (c + b31Offset) →
-      L24 rows m0 P k i st.data → Eventually (step1 Host.exe) (Goal rows m0) st := by
+      L24 rows m0 P k i st.data → Eventually (step1 Host.exe Host.gotSlot?) (Goal rows m0) st := by
   intro i st hpc hL
   refine Sym.loop (fun n st ↦ st.pc = Host.addrOf (c + b31Offset) ∧
     ∃ i, evenW rows - i = n ∧ L24 rows m0 P k i st.data) (fun n st ⟨hpc, i, hin, hL⟩ ↦ ?_)

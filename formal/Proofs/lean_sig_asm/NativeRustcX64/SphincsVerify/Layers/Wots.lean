@@ -36,7 +36,7 @@ public section
 
 /-- The failure label is the failure block. -/
 theorem label47 (r : Run) [Host] (hp : Placed code r.k) :
-    Labels.label ".LSphincsVerify_47" = r.pc b108Offset := hp.label label_47_at
+    Kraken.Labels.label! ".LSphincsVerify_47" = r.pc b108Offset := hp.label label_47_at
 
 variable (r : Run) [Host]
 
@@ -66,7 +66,7 @@ theorem wots_stage (hp : Placed code r.k) (hpre : r.Pre) (hlc : LayerCallees) {l
     (hlay : ∀ m₁, Match (r.env m (fun _ ↦ 0) (r.pc jn).toBitVec) S' m₁ →
       BytesAt m₁.dmem (r.off 8344) s ∧ BytesAt m₁.dmem (r.off 768) (keyBytes (r.key l)) ∧
         ∀ m₂, Saved m₁ m₂ → P m₂) :
-    Eventually (step1 Host.exe) (WotsOut r l s jt P) ⟨m, r.pc jd⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (WotsOut r l s jt P) ⟨m, r.pc jd⟩ := by
   obtain ⟨hF, hH⟩ := hLI
   have hwf := r.frame_wf hpre hF.2.2.2 (fun _ ↦ 0) (r.pc jn).toBitVec
   refine wots_block r hp hpre hlc hb hjn hx hfw hrsp hF hk hbd

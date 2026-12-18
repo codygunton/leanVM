@@ -74,8 +74,8 @@ private theorem scanTerm (q : Bool) (hp : Placed code k) (hpre : VerifyLayerPre 
     (cont : ∀ d', Body m0 (wFront m0) 8 d' → d'.dmem = d.dmem →
       (∀ r ∈ maskRegs ++ [.rdx], reg d' r = reg d r) →
       ewArg (reg d' .r9) (reg d' .r10) (reg d' .r11) = bitSel c.weights (rcW r) i →
-      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + addOff q)⟩) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + scanHead q)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨d', Host.addrOf (k + addOff q)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨d, Host.addrOf (k + scanHead q)⟩ := by
   let E := envB m0 d [] (fun _ ↦ 0) 0
   let g := geo_of hpre
   have hwf : E.WF := wf0 (pre_stack hpre) hb
@@ -92,7 +92,7 @@ private theorem scanTerm (q : Bool) (hp : Placed code k) (hpre : VerifyLayerPre 
   have hmem := hm'.dmem_eq hwf (by cases q <;> rfl)
   have hkeep := keepR_regs hm' (rs := maskRegs ++ [.rdx]) (by cases q <;> decide +kernel) (fun _ ↦ rfl)
   change st.pc = (if CmpOp.apply .bit .W64 (reg d .rax) (reg d .r8)
-    then Labels.label (loadL q) else Host.addrOf (k + scanHead q + (testB q).length)) at hpc
+    then Kraken.Labels.label! (loadL q) else Host.addrOf (k + scanHead q + (testB q).length)) at hpc
   rw [hR, hI, rcBit r hr i hi] at hpc
   cases hs : testBitW (rcW r) i with
   | false =>
@@ -185,8 +185,8 @@ theorem iotaScan (q : Bool) (hp : Placed code k) (hpre : VerifyLayerPre a s c m0
     (cont : ∀ d', Body m0 (wFront m0) 8 d' → d'.dmem = d.dmem →
       (∀ r ∈ outerRegs, reg d' r = reg d r) →
       ewArg (reg d' .rcx) (reg d' .rsi) (reg d' .rdi) = bitsOf c.weights (rcW r) →
-      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + scanDone q)⟩) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + scanHead q)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨d', Host.addrOf (k + scanDone q)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨d, Host.addrOf (k + scanHead q)⟩ := by
   refine scanTerm q hp hpre hb hr hi hR hI hP fun d' hb' hm' hk ht ↦ ?_
   let E := envB m0 d' [] (fun _ ↦ 0) 0
   have hwf : E.WF := wf0 (pre_stack hpre) hb'
@@ -215,7 +215,7 @@ theorem iotaScan (q : Bool) (hp : Placed code k) (hpre : VerifyLayerPre a s c m0
     rw [h1, h2, h3, ewArg_xor, ht, hk .rcx (by simp [maskRegs]), hk .rsi (by simp [maskRegs]),
       hk .rdi (by simp [maskRegs]), hA, xs_succ]
   change st.pc = (if CmpOp.apply .eq .W64 (reg d' .r8 + 1#64) 64#64
-    then Labels.label (doneL q) else Host.addrOf (k + addOff q + (addB q).length)) at hpc
+    then Kraken.Labels.label! (doneL q) else Host.addrOf (k + addOff q + (addB q).length)) at hpc
   rw [h8, ← BitVec.ofNat_add] at hpc
   by_cases hend : i + 1 = 64
   · rw [hend] at hpc

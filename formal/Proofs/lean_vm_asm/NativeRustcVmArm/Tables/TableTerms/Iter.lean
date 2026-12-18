@@ -23,7 +23,7 @@ open NativeRustcVm (wordOf ewsOf BufEWAt)
 
 /-- **During table `i`**, its evaluations `xs` read, the `TState` at `s'`, the entries before it
 `o`. -/
-structure It [Labels] (a : NativeRustcVm.Region) (m0 : MachineData) (i : Nat) (o : Array (Array EW × Array EW))
+structure It [Kraken.Labels] (a : NativeRustcVm.Region) (m0 : MachineData) (i : Nat) (o : Array (Array EW × Array EW))
     (xs : Array EW) (s' : TState) (m : MachineData) : Prop where
   fr : Fr m0 384 N slots [] (outs m0) m
   cw : FW m0 m (cws m0)
@@ -94,7 +94,7 @@ theorem okWord_eq0 (b : Bool) :
   cases b <;> decide
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
   {m0 : MachineData}
 
 theorem e728_in (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) {q : BitVec 64}

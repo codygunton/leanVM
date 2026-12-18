@@ -35,10 +35,10 @@ private theorem keep_spills {d d' : DataMem} {j : Nat} (h : InnerKeeps m0 d d') 
     keep (by decide) (by decide) a.index, keep (by decide) (by decide) a.table⟩
 
 private theorem word_step (hp : Placed code k) (hpre : FirstClaimPre inst segment words m0)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
     {j : Nat} (hj : j < 36) {s : MachineState} (hc : s.pc = Host.addrOf (k + b5Offset))
     (hi : WordInv m0 words j s.data) :
-    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + b4Offset) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s' ↦ s'.pc = Host.addrOf (k + b4Offset) ∧
       Restart m0 words j s'.data) s := by
   have h := preOk hpre
   obtain ⟨hbase1, hbit1, hlen1, hbase2, hbit2, -, hlen2⟩ := windows_fit j hj
@@ -71,13 +71,13 @@ private theorem word_step (hp : Placed code k) (hpre : FirstClaimPre inst segmen
     have hspills := keep_spills h2.keep hsecond.spills
     have ew : weightPrefix words (j + 1) = addWin (prefix1 words j) (words.getD j 0) (win2 j) := by
       rw [weightPrefix_succ _ hj, hsecond.two]; rfl
-    exact .done _ ⟨(show st4.pc = Labels.label label_15 from hc4).trans (label_of_infix hp b4_in_code rfl),
+    exact .done _ ⟨(show st4.pc = Kraken.Labels.label! label_15 from hc4).trans (label_of_infix hp b4_in_code rfl),
       hbody, hd ▸ hspills.args, hd ▸ hspills.next, hd ▸ ew ▸ h2.w⟩
 
 private theorem advance_word (hp : Placed code k) (h : PreOk inst segment words m0)
     {j : Nat} (hj : j < 36) {s : MachineState} (hc : s.pc = Host.addrOf (k + b4Offset))
     (hi : Restart m0 words j s.data) :
-    Eventually (step1 Host.exe) (fun s' ↦
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s' ↦
       (j + 1 < 36 ∧ s'.pc = Host.addrOf (k + b5Offset) ∧ WordInv m0 words (j + 1) s'.data) ∨
       (s'.pc = Host.addrOf (k + b21Offset) ∧ WDone m0 words s'.data)) s := by
   let env := frameEnv m0 s.data 1328 [(argA m0,16)]
@@ -103,9 +103,9 @@ private theorem advance_word (hp : Placed code k) (h : PreOk inst segment words 
 
 /-- All 36 output words contribute their exact windows to the bit weights. -/
 theorem output_weight_loop (hp : Placed code k) (hpre : FirstClaimPre inst segment words m0)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
     {s : MachineState} (hc : s.pc = Host.addrOf (k + b5Offset)) (hi : WordInv m0 words 0 s.data) :
-    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + b21Offset) ∧ WDone m0 words s'.data) s :=
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s' ↦ s'.pc = Host.addrOf (k + b21Offset) ∧ WDone m0 words s'.data) s :=
   loop (fun n (s : MachineState) ↦ ∃ j, n = 36 - j ∧ j < 36 ∧
       s.pc = Host.addrOf (k + b5Offset) ∧ WordInv m0 words j s.data)
     (fun _ s ⟨j, hn, hj, hc, hi⟩ ↦ (word_step hp hpre hmul hj hc hi).bind fun st ⟨hc, hi⟩ ↦

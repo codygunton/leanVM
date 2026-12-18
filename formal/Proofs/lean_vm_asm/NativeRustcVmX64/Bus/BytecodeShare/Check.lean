@@ -77,7 +77,7 @@ private theorem kernel_dot (hp : Placed code k) (h : BytecodeSharePre a s0 m0) (
     (hk : EWsAt d.dmem (off (fa m0) 224) (eqKernel sp).toList)
     (hr : res s0 m0 = if cl == dot (eqKernel sp) (wts m0) * v then
       some ((sh, slice m0 (bAt m0) (reg m0 .r8) ++ sp, v), s) else none) :
-    Eventually (step1 Host.exe) (Goal a s0 m0) ⟨d, Host.addrOf (k + b9Offset)⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s0 m0) ⟨d, Host.addrOf (k + b9Offset)⟩ := by
   let ret := (Host.addrOf (k + b9Offset + b9.length)).toBitVec
   have wf := wf_envB h hf.frame.kept ret
   have ex : exec b9 bodyS = some (after b9 bodyS, .call NativeRustcVmX64.Vm.Dot.entryLabel) :=
@@ -151,7 +151,7 @@ private theorem kernel (hp : Placed code k) (h : BytecodeSharePre a s0 m0) (hek 
     (eb : reg d .rbp = off (fa m0) 224)
     (hr : res s0 m0 = if cl == dot (eqKernel sp) (wts m0) * v then
       some ((sh, slice m0 (bAt m0) (reg m0 .r8) ++ sp, v), s) else none) :
-    Eventually (step1 Host.exe) (Goal a s0 m0) ⟨d, Host.addrOf (k + b7Offset)⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s0 m0) ⟨d, Host.addrOf (k + b7Offset)⟩ := by
   let ret := (Host.addrOf (k + b7Offset + b7.length)).toBitVec
   have wf := wf_envB h hf.frame.kept ret
   have ex : exec b7 bodyS = some (after b7 bodyS, .call NativeRustcVmX64.Vm.EqKernel.entryLabel) :=
@@ -210,7 +210,7 @@ theorem check (hp : Placed code k) (h : BytecodeSharePre a s0 m0) (hek : EqSpec)
     (hs : sp.size = 4) (ht : TStateAt d.dmem (tAt m0) a s)
     (hr : res s0 m0 = if cl == dot (eqKernel sp) (wts m0) * v then
       some ((sh, slice m0 (bAt m0) (reg m0 .r8) ++ sp, v), s) else none) :
-    Eventually (step1 Host.exe) (Goal a s0 m0) ⟨d, Host.addrOf (k + b6Offset)⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s0 m0) ⟨d, Host.addrOf (k + b6Offset)⟩ := by
   let ret := (Host.addrOf (k + b6Offset + b6.length)).toBitVec
   let env := frameEnv m0 d 656 [(gotAddr "memset",8)] (fun _ ↦ 0) ret
   have hl : ("memset" : Label) ∈ ["memcpy","memset"] := by decide

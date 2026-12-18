@@ -35,7 +35,7 @@ private lemma argLast_eval (h : Input v a s x pt n m0) :
   · exact (load_ofMachine (r := 1) (o := 0) rfl ha).trans he
 
 private theorem entry_spec (hp : Pinned v k) (h : Input v a s x pt n m0) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = pc v k 11 ∧ Done v a s x pt n m0 st.data) ∨
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ (st.pc = pc v k 11 ∧ Done v a s x pt n m0 st.data) ∨
       (st.pc = pc v k 2 ∧ Inv v a s x pt n m0 0 st.data)) ⟨m0, pc v k 0⟩ := by
   have g := h.g
   have hwf := wfB (m := m0) (ret := 0) h (fun _ hb ↦ hb)
@@ -128,7 +128,7 @@ private lemma exit_post (h : Input v a s x pt n m0) (hf : Fr v m0 n 8 m)
       · exact .inl hq), hsv⟩
 
 private theorem exit_done (hp : Pinned v k) (h : Input v a s x pt n m0) (hd : Done v a s x pt n m0 m) :
-    Eventually (step1 Host.exe) (Goal v a s x pt n m0) ⟨m, pc v k 11⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal v a s x pt n m0) ⟨m, pc v k 11⟩ := by
   have g := h.g
   have hwf : (envOut m0 m).WF := by
     refine frame_wf ⟨g.ctx.mapped_frame hd.fr.frame.kept, g.ctx.noWrap_frame⟩ (fun u hu ↦ ?_) ?_
@@ -162,7 +162,7 @@ private theorem exit_done (hp : Pinned v k) (h : Input v a s x pt n m0) (hd : Do
   · rw [off_off]; exact wordAt_written hm' (r := 1) rfl (by decide) hw3 (load_ofMachine (r := 2) rfl w2)
 
 private theorem exit_fail (hp : Pinned v k) (h : Input v a s x pt n m0) {st : MachineState}
-    (hj : Reject v s x pt n m0 k st) : Eventually (step1 Host.exe) (Goal v a s x pt n m0) st := by
+    (hj : Reject v s x pt n m0 k st) : Eventually (step1 Host.exe Host.gotSlot?) (Goal v a s x pt n m0) st := by
   obtain ⟨hpc, hf, ho, hn⟩ := hj
   have g := h.g
   have hwf := wfX (ret := 0) h hf.frame.kept (Mapped.keeps g.outOk.1 hf.frame.kept) g.outOk.2.1 g.outOk.2.2.2.2.1
@@ -180,20 +180,20 @@ private theorem exit_fail (hp : Pinned v k) (h : Input v a s x pt n m0) {st : Ma
 
 /-- The semantics of either pinned point-fed sumcheck entry. -/
 theorem point_spec (hp : Pinned v k)
-    (hrp : ∀ a s c e, Spec (Labels.label NativeRustcVmX64.Vm.TStateSumcheckRoundPoly.entryLabel)
+    (hrp : ∀ a s c e, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateSumcheckRoundPoly.entryLabel)
       (RoundPolyPre a s c e) (RoundPolyPost a s c e))
-    (hsq : ∀ sp, Spec (Labels.label NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
-    (hpe : Spec (Labels.label NativeRustcVmX64.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
+    (hsq : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
+    (hpe : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
     (h : Input v a s x pt n m0) :
-    Eventually (step1 Host.exe) (Goal v a s x pt n m0) ⟨m0, Labels.label (entry v)⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal v a s x pt n m0) ⟨m0, Kraken.Labels.label! (entry v)⟩ := by
   have finish : ∀ st, st.pc = pc v k 11 ∧ Done v a s x pt n m0 st.data →
-      Eventually (step1 Host.exe) (Goal v a s x pt n m0) st := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Goal v a s x pt n m0) st := by
     rintro ⟨d, z⟩ ⟨hz, hd⟩
     change z = _ at hz
     subst z
     exact exit_done hp h hd
   have loop : ∀ (st : MachineState) (j : Nat), st.pc = pc v k 2 → Inv v a s x pt n m0 j st.data →
-      Eventually (step1 Host.exe) (Goal v a s x pt n m0) st := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Goal v a s x pt n m0) st := by
     intro st j hpc hi
     refine Sym.loop (fun c q ↦ q.pc = pc v k 2 ∧ ∃ j, n - j = c ∧ Inv v a s x pt n m0 j q.data)
       (fun c q ⟨hz, i, hi, hq⟩ ↦ ?_) ⟨hpc, j, rfl, hi⟩
@@ -230,12 +230,12 @@ public section
 
 /-- GKR's sumcheck, with its ABI's point slice and stack-passed slots and round count. -/
 theorem sumcheckGkr_spec [Host] {k : Nat} (hp : Placed code k)
-    (hrp : ∀ a s c e, Spec (Labels.label NativeRustcVmX64.Vm.TStateSumcheckRoundPoly.entryLabel)
+    (hrp : ∀ a s c e, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateSumcheckRoundPoly.entryLabel)
       (RoundPolyPre a s c e) (RoundPolyPost a s c e))
-    (hsq : ∀ sp, Spec (Labels.label NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
-    (hpe : Spec (Labels.label NativeRustcVmX64.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
+    (hsq : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
+    (hpe : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
     (a : NativeRustcVm.Region) (s : TState) (x : EW) (pt : Array EW) (n : Nat) :
-    Spec (Labels.label entryLabel) (SumcheckGkrPre a s x pt n) (SumcheckGkrPost a s x pt n) := by
+    Spec (Kraken.Labels.label! entryLabel) (SumcheckGkrPre a s x pt n) (SumcheckGkrPost a s x pt n) := by
   intro m0 h
   obtain ⟨ha, hg, hc, hlen, hpt, hnw, hpS, hpT, hpSl, hn, ht, hsl, hpC, hcA⟩ := h
   exact Point.point_spec (v := .gkr) hp hrp hsq hpe

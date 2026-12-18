@@ -27,7 +27,7 @@ theorem finish (hp : Placed code k) (hS : StackOk m N) (hout : WhirIn m (reg m .
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b6Offset)) (hf : Fr m st.data)
     (ho : WordAt st.data.dmem (loc m 24) (.ofBitVec (reg m .rdi)))
     {a b : EW} (ha : EWAt st.data.dmem (loc m 88) a) (hb : EWAt st.data.dmem (loc m 112) b) :
-    Eventually (step1 Host.exe) (Goal m (a + b)) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal m (a + b)) st := by
   let rs := [(fb m, F + 8), (reg m .rdi, 32)]
   let env := Env.ofMachine st.data rs
   have hwf : env.WF := wf_two (NativeRustcVmX64.Arrays.stackOk_mono hS frame_le) hf.kept

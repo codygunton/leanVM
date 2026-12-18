@@ -18,19 +18,19 @@ variable [Host] {k : Nat}
 
 /-- The non-final row worker reads authenticated leaves and accumulates their plain folds. -/
 theorem eachRowNext_spec (hp : Placed code k)
-    (hset : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (hlanes : Spec (Labels.label NativeRustcVmX64.Vm.LanesOf.entryLabel) LanesOfPre LanesOfPost)
-    (hfold : Spec (Labels.label NativeRustcVmX64.Vm.FoldRow.entryLabel) FoldRowPre FoldRowPost)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hset : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hlanes : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.LanesOf.entryLabel) LanesOfPre LanesOfPost)
+    (hfold : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.FoldRow.entryLabel) FoldRowPre FoldRowPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (a : NativeRustcVm.Region) (q : BitVec 64) (rows : RowsW)
-    (hleaf : Spec (Labels.label NativeRustcVmX64.Vm.RowsLeaf.entryLabel) (RowsLeafPre a q rows) (RowsLeafPost rows)) :
-    Spec (Labels.label NativeRustcVmX64.Vm.EachRowOfNextLevel.entryLabel) (EachRowNextPre a q rows)
+    (hleaf : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.RowsLeaf.entryLabel) (RowsLeafPre a q rows) (RowsLeafPost rows)) :
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EachRowOfNextLevel.entryLabel) (EachRowNextPre a q rows)
       (EachRowNextPost rows) := by
   intro m0 hpre
   have c := ctx hpre
   rw [hp.label NativeRustcVmX64.Vm.EachRowOfNextLevel.entry_at]
   have loop : ∀ n j d acc, (qsOf m0).size - j = n → Inv rows m0 j d acc →
-      Eventually (step1 Host.exe) (Done rows m0) ⟨d, Host.addrOf (k + b3Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Done rows m0) ⟨d, Host.addrOf (k + b3Offset)⟩ := by
     intro n
     induction n using Nat.strongRecOn with
     | ind n ih =>

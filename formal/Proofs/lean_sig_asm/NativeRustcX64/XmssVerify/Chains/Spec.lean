@@ -55,7 +55,7 @@ theorem chains_loop (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre 
     ∀ (n i : Nat) {m : MachineData}, i + n = 80 → 0 < n → r.Frame m →
       KeepRest r x ((List.range i).map (chainEnd r x)).flatten m → Fixed r m →
       Run.RegIs m .rax (BitVec.ofNat 64 i) →
-      Eventually (step1 Host.exe)
+      Eventually (step1 Host.exe Host.gotSlot?)
         (fun st ↦ st.pc = r.pc b45Offset ∧ r.AtLeaf (chainEnds r.pp r.e x r.sig.chainValues) st.data)
         ⟨m, r.pc b12Offset⟩
   | 0, _, _, _, hn, _, _, _, _ => absurd hn (by decide)
@@ -65,7 +65,7 @@ theorem chains_loop (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre 
     -- `b11`, from the chain's end at `240`
     have hb11 : ∀ m2, r.Frame m2 → KeepRest r x ((List.range i).map (chainEnd r x)).flatten m2 →
         ChainSp r i m2 → Fixed r m2 → BytesAt m2.dmem (r.off 240) (chainEnd r x i) →
-        Eventually (step1 Host.exe)
+        Eventually (step1 Host.exe Host.gotSlot?)
           (fun st ↦ st.pc = r.pc b45Offset ∧
             r.AtLeaf (chainEnds r.pp r.e x r.sig.chainValues) st.data) ⟨m2, r.pc b11Offset⟩ :=
       fun m2 f2 k2 c2 g2 v2 ↦ seg_b11 hp hpre hx hi hEl (length_chainEnd r x hi) f2 k2 c2 g2 v2

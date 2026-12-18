@@ -45,10 +45,10 @@ private theorem len_max {v : Nat} {x : BitVec 64} (hx : x = BitVec.ofNat 64 v) (
   split <;> rename_i hh <;> simp only [decide_eq_true_eq] at hh <;>
     simp only [BitVec.toNat_add, BitVec.toNat_ofNat] <;> omega
 
-private abbrev PlaceSpec := ∀ L, Spec (Labels.label NativeRustcVmX64.Vm.LayoutWPlacement.entryLabel)
+private abbrev PlaceSpec := ∀ L, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.LayoutWPlacement.entryLabel)
   (LayoutWPlacementPre L) (LayoutWPlacementPost L)
 
-private abbrev SetSpec := Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost
+private abbrev SetSpec := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost
 
 private theorem placement (hp : Placed code k) (h : PublicInputPhasePre a s L pub cs m0)
     (hplace : PlaceSpec) (hmle : MleSpec) (hpush : PushSpec)
@@ -57,7 +57,7 @@ private theorem placement (hp : Placed code k) (h : PublicInputPhasePre a s L pu
     (h15 : reg st.data .r15 = reg m0 .rdx) (hch : EWAt st.data.dmem (off (fb m0) 64) (chOf s))
     (hpt : PtW m0 st.data.dmem (chOf s) 3) (hcl : ClaimsWAt st.data.dmem (reg m0 .rcx) cs)
     (hts : TStateAt st.data.dmem (reg m0 .rdi) a { s with sponge := s.sponge.squeeze.2 }) :
-    Eventually (step1 Host.exe) (PhaseReturn a s L pub cs m0) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (PhaseReturn a s L pub cs m0) st := by
   have p := pre_parts h
   obtain ⟨hm2, h02, hr2⟩ := after_eq run_b2 ▸ ok_b2
   have hsmall := after_eq run_b2 ▸ retSlotCalls.2.1
@@ -122,7 +122,7 @@ private theorem clearTail (hp : Placed code k) (h : PublicInputPhasePre a s L pu
     (h15 : reg st.data .r15 = reg m0 .rdx) (hch : EWAt st.data.dmem (off (fb m0) 64) (chOf s))
     (hcl : ClaimsWAt st.data.dmem (reg m0 .rcx) cs)
     (hts : TStateAt st.data.dmem (reg m0 .rdi) a { s with sponge := s.sponge.squeeze.2 }) :
-    Eventually (step1 Host.exe) (PhaseReturn a s L pub cs m0) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (PhaseReturn a s L pub cs m0) st := by
   have p := pre_parts h
   have hg := got h
   have hl : ("memset" : Label) ∈ ["memcpy", "memset"] := by simp
@@ -205,12 +205,12 @@ private theorem clearTail (hp : Placed code k) (h : PublicInputPhasePre a s L pu
 
 /-- The placed x64 `public_input_phase` meets its contract on every accepted context. -/
 theorem publicInputPhase_spec (hp : Placed code k)
-    (hsq : ∀ sp, Spec (Labels.label NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
-    (hset : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (hplace : ∀ L, Spec (Labels.label NativeRustcVmX64.Vm.LayoutWPlacement.entryLabel)
+    (hsq : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
+    (hset : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hplace : ∀ L, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.LayoutWPlacement.entryLabel)
       (LayoutWPlacementPre L) (LayoutWPlacementPost L))
     (hmle : MleSpec) (hpush : PushSpec) :
-    Spec (Labels.label entryLabel) (PublicInputPhasePre a s L pub cs) (PublicInputPhasePost a s L pub cs) := by
+    Spec (Kraken.Labels.label! entryLabel) (PublicInputPhasePre a s L pub cs) (PublicInputPhasePost a s L pub cs) := by
   intro m0 h
   rw [hp.label entry_at]
   have p := pre_parts h

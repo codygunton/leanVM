@@ -17,7 +17,7 @@ open NativeRustc NativeRustc.Sphincs NativeRustcX64.Sym NativeRustcX64.Sphincs.W
 public section
 
 /-- The frame's bytes `a .. a + n` as addresses. -/
-theorem Run.inRange_off_iff [Labels] (r : Run) (hpre : r.Pre) {a n : Nat} (h : a + n ≤ 2408)
+theorem Run.inRange_off_iff [Kraken.Labels] (r : Run) (hpre : r.Pre) {a n : Nat} (h : a + n ≤ 2408)
     (p : BitVec 64) :
     InRange (r.off a) n p ↔ r.base.toNat + a ≤ p.toNat ∧ p.toNat < r.base.toNat + a + n := by
   have hb := r.base_toNat hpre
@@ -49,7 +49,7 @@ theorem digLo_val : ∀ n < 256,
       n >>> 0 % 16 := by
   decide +kernel
 
-theorem load_one [Labels] {env : Env} {r off : Nat} {b : UInt8}
+theorem load_one [Kraken.Labels] {env : Env} {r off : Nat} {b : UInt8}
     (h : BytesAt env.mem0 (env.base r + BitVec.ofNat 64 off) [b]) :
     env.load r off 1 = BitVec.ofNat 64 b.toNat := by
   rw [Env.load_of_bytesAt (n := 1) rfl h]
@@ -70,7 +70,7 @@ theorem findWrite_loopWrites_lo (j : Nat) :
   simp [findWrite, loopWrites]
 
 /-- A turn's high digit as the executor evaluates it. -/
-theorem eval_digHi [Labels] (env : Env) {E : List UInt8} {b : Nat}
+theorem eval_digHi [Kraken.Labels] (env : Env) {E : List UInt8} {b : Nat}
     (h : BytesAt env.mem0 (env.base 0 + BitVec.ofNat 64 (528 + b)) [E.getD b 0]) :
     byteOf ((digHi b).eval env) 0 = UInt8.ofNat ((E.getD b 0).toNat >>> 4 % 16) := by
   have hv : ((digHi b).eval env).toNat = (E.getD b 0).toNat >>> 4 % 16 := by
@@ -81,7 +81,7 @@ theorem eval_digHi [Labels] (env : Env) {E : List UInt8} {b : Nat}
   simp only [Nat.mul_zero, Nat.pow_zero, Nat.div_one]
 
 /-- A turn's low digit as the executor evaluates it. -/
-theorem eval_digLo [Labels] (env : Env) {E : List UInt8} {b : Nat}
+theorem eval_digLo [Kraken.Labels] (env : Env) {E : List UInt8} {b : Nat}
     (h : BytesAt env.mem0 (env.base 0 + BitVec.ofNat 64 (528 + b)) [E.getD b 0]) :
     byteOf ((digLo b).eval env) 0 = UInt8.ofNat ((E.getD b 0).toNat >>> 0 % 16) := by
   have hv : ((digLo b).eval env).toNat = (E.getD b 0).toNat >>> 0 % 16 := by
@@ -94,7 +94,7 @@ theorem eval_digLo [Labels] (env : Env) {E : List UInt8} {b : Nat}
 variable [Host]
 
 theorem label_1_pc {k : Nat} (hp : Placed Sphincs.WotsLeaf.code k) :
-    Labels.label label_1 = Host.addrOf (k + b2Offset) :=
+    Kraken.Labels.label! label_1 = Host.addrOf (k + b2Offset) :=
   hp.label label_1_at
 
 /-- **A turn of the loop**: turn `j` writes the digits `2 j`, `2 j + 1` at `1560 + 2 j`, and goes
@@ -103,7 +103,7 @@ theorem loop_step (r : Run) (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pr
     (hj : j < 20) (m : MachineData) (hF : r.Frame m) {E : List UInt8} (hE : BytesAt m.dmem (r.off 528) E)
     (hl : 20 ≤ E.length) (h6 : Run.RegIs m .rax (BitVec.ofNat 64 (2 * j + 1)))
     (h7 : Run.RegIs m .r15 (r.off (528 + j))) :
-    Eventually (step1 Host.exe) (fun st ↦
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦
       st.pc = (if j + 1 = 20 then r.pc b3Offset else r.pc b2Offset) ∧ r.Frame st.data ∧
       Run.RegIs st.data .rax (BitVec.ofNat 64 (2 * (j + 1) + 1)) ∧
       Run.RegIs st.data .r15 (r.off (528 + (j + 1))) ∧
@@ -176,7 +176,7 @@ theorem loop_run (r : Run) (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre
     ∀ n j, j + n + 1 = 20 → ∀ m : MachineData, r.Frame m → BytesAt m.dmem (r.off 528) E →
       Run.RegIs m .rax (BitVec.ofNat 64 (2 * j + 1)) → Run.RegIs m .r15 (r.off (528 + j)) →
       (∀ t < 2 * j, m.dmem.get? (r.off (1560 + t)) = some (digitAt E t)) →
-      Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b3Offset ∧ r.Frame st.data ∧
+      Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ st.pc = r.pc b3Offset ∧ r.Frame st.data ∧
         BytesAt st.data.dmem (r.off 528) E ∧
         SameOutside m.dmem st.data.dmem (InRange (r.off (1560 + 2 * j)) (40 - 2 * j)) ∧
         ∀ t < 40, st.data.dmem.get? (r.off (1560 + t)) = some (digitAt E t))

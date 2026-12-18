@@ -20,7 +20,7 @@ open NativeRustcVmX64.Sumcheck NativeRustcVmX64.Vm.WhirLevels
 public section
 
 section
-variable [Labels] (env : Env)
+variable [Kraken.Labels] (env : Env)
 
 theorem v24_eval {n : Nat} (h : (env.regs .r9).toNat = n) (hn : 1 ≤ n) :
     v24.eval env = BitVec.ofNat 64 (n - 1) := by
@@ -58,7 +58,7 @@ variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Lev
 
 /-- **The entry**: the prologue, then `Head 0` at the loop's head. -/
 theorem entry (hp : Placed code k0) (c : Ctx a s0 levels ba b claim m0 rate) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k0 + NativeRustcVmX64.Vm.WhirLevels.b1Offset) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ st.pc = Host.addrOf (k0 + NativeRustcVmX64.Vm.WhirLevels.b1Offset) ∧
       Head a s0 levels b claim m0 0 s0 ⟨claim, #[], #[]⟩ st.data) ⟨m0, Host.addrOf (k0 + NativeRustcVmX64.Vm.WhirLevels.b0Offset)⟩ := by
   have hl := c.len_le
   have hlen := c.len

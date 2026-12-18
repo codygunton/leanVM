@@ -514,6 +514,9 @@ def directiveSrc (env : Environment) : Kraken.Directive I C → Except String St
     let elems := bs.toList.map fun b => s!"({b} : UInt8)"
     pure s!"@Kraken.Directive.byteArray Instr ConstExpr (ByteArray.mk #[{", ".intercalate elems}])"
   | .word n e => return s!"@Kraken.Directive.word Instr ConstExpr ({n} : Nat) {← termSrc env (toExpr e)}"
+  | .align a pad => pure s!"@Kraken.Directive.align Instr ConstExpr ({a} : Nat) ({repr pad} : Option Nat)"
+  | .nop sz => pure s!"@Kraken.Directive.nop Instr ConstExpr ({repr sz} : Option Nat)"
+  | .nops n => pure s!"@Kraken.Directive.nops Instr ConstExpr ({n} : Nat)"
 
 /-- The labels a directive refers to. -/
 def referencedLabels : Kraken.Directive I C → Array String

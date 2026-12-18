@@ -16,7 +16,7 @@ public section
 
 abbrev tableAl : SBool := .cmp .eq .W8 (.bin .and .W8 (.reg .rax) (.reg .rax)) (.lit 0)
 
-theorem tableAl_false [Labels] {env : Env} (h : (env.regs .rax).toNat % 256 = 1) :
+theorem tableAl_false [Kraken.Labels] {env : Env} (h : (env.regs .rax).toNat % 256 = 1) :
     tableAl.eval env = false := by
   change CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (env.regs .rax) (env.regs .rax)) 0#64 = false
   rw [NativeRustcVmX64.Sumcheck.testAl_eq, h]
@@ -60,15 +60,15 @@ theorem table_pass (h : Pre L rows bl Fm SL m0) {ds : List Directive} {i : Nat}
     {R : MachineState → Prop}
     (cont : ∀ m', St m0 (outs m0) (TV h j) D 8 m' →
       (∀ q, m'.dmem.get? q = m.dmem.get? q) →
-      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (i+ds.length)⟩) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf i⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨m', Host.addrOf (i+ds.length)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨m, Host.addrOf i⟩ := by
   let e := envRo m0 m [] 0
   have hwf : e.WFRo := wfRo h hs.fr.kept (by simp)
   refine St.run h (rest := []) (sz := [296]) (ret := 0) (vs := fun _ ↦ 0) (o' := 8) rfl
     hi hrun nofun hs.fr hs.same hs.hd (all_isLoc hD) hwf hs.mt_frame hMid hW hD htr
     fun st hm hpc hs' _ ↦ ?_
   have hc : tableAl.eval e = false := tableAl_false hal
-  change st.pc = (if tableAl.eval e then Labels.label l else Host.addrOf (i+ds.length)) at hpc
+  change st.pc = (if tableAl.eval e then Kraken.Labels.label! l else Host.addrOf (i+ds.length)) at hpc
   rw [hc] at hpc
   obtain ⟨m', pc⟩ := st
   change pc = Host.addrOf (i+ds.length) at hpc
@@ -77,7 +77,7 @@ theorem table_pass (h : Pre L rows bl Fm SL m0) {ds : List Directive} {i : Nat}
 
 /-- **`b14`–`b16`**: update the ones accumulator, build the block's form, and pick its owner. -/
 theorem turnB (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
-    (hbf : Spec (Labels.label NativeRustcVmX64.Vm.BlockForm.entryLabel) BlockFormPre BlockFormPost)
+    (hbf : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BlockForm.entryLabel) BlockFormPre BlockFormPost)
     {j : Nat} (hj : j < bl.length) {m : MachineData}
     (hs : St m0 (outs m0) (TV h j) DSelector 8 m)
     (hx : NativeRustcVm.EWAt m.dmem (localAt m0 208) (tsel SL (ptA m0) j))
@@ -86,8 +86,8 @@ theorem turnB (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       NativeRustcVm.EWAt m'.dmem (localAt m0 208) (tsel SL (ptA m0) j) →
       FB m0 m'.dmem (fmA L rows bl m0 j) →
       FormsAt m'.dmem (reg m0 .rsi) (stA L rows bl Fm SL m0 j).1 →
-      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + b17Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k+b14Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨m', Host.addrOf (k + b17Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨m, Host.addrOf (k+b14Offset)⟩ := by
   let a := blkT m0 j
   let rest := [(rspOf m0 + 8#64, 80), (a, 16)]
   let ret := (Host.addrOf (k+b14Offset+b14.length)).toBitVec

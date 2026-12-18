@@ -14,7 +14,7 @@ open NativeRustcVmX64.Whir.Leaf (apart_frame')
 
 public section
 
-abbrev KmulSpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost
+abbrev KmulSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost
 
 private theorem kmul_le : F + kmulStack ≤ N := by decide
 private theorem mul_le : F + ewMulStack ≤ N := by decide
@@ -31,7 +31,7 @@ private theorem scalarCall (hkmul : KmulSpec) {st s : MachineState} {S : SState}
     (cont : ∀ s' : MachineState, s'.pc = next → Fr m s'.data →
       reg s'.data .rax = (kmul a b).toBitVec → Saved s.data s'.data →
       (∀ o n, o + n ≤ F + 8 → Keep m s.data.dmem s'.data.dmem o n) →
-      Eventually (step1 Host.exe) R s') : Eventually (step1 Host.exe) R s := by
+      Eventually (step1 Host.exe Host.gotSlot?) R s') : Eventually (step1 Host.exe Host.gotSlot?) R s := by
   have hwf := hf.wf (vars := fun _ ↦ 0) (ret := next.toBitVec) hS frame_le
   have hsp := rsp_call hm hfoot.2.1
   refine callLocal hkmul hf hS kmul_le (o := 0) (n := 0) (by decide) hwf hf.mid_match hm hpc
@@ -67,10 +67,10 @@ private theorem multiply (hp : Placed code k) (hmul : MulSpec) (p : Pre m) {st :
     (hc : reg st.data .rbp = (kmul (1 ^^^ v) x.c1).toBitVec)
     (hd : reg st.data .rax = (kmul (1 ^^^ v) x.c2).toBitVec)
     (again : ∀ s : MachineState, s.pc = Host.addrOf (k + b11Offset) → Inner m j q (i + 1) s.data →
-      Eventually (step1 Host.exe) (Goal m) s)
+      Eventually (step1 Host.exe Host.gotSlot?) (Goal m) s)
     (done : ∀ s : MachineState, s.pc = Host.addrOf (k + b6Offset) → ProdBase m j q s.data →
       reg s.data .rbp = loc m 152 → EWAt s.data.dmem (loc m 40) (prod m j q (len m)) →
-      Eventually (step1 Host.exe) (Goal m) s) : Eventually (step1 Host.exe) (Goal m) st := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Goal m) s) : Eventually (step1 Host.exe Host.gotSlot?) (Goal m) st := by
   have hS := p.1.1
   have hf := base.fixed.fr
   let e := frameEnv m st.data F (fun _ ↦ 0) (Host.addrOf (k + b15Offset)).toBitVec
@@ -190,10 +190,10 @@ private theorem scalarTriple (hp : Placed code k) (hkmul : KmulSpec) (hmul : Mul
     (hx1 : reg st.data .rbp = x.c1.toBitVec)
     (hx2 : reg st.data .rax = x.c2.toBitVec)
     (again : ∀ s : MachineState, s.pc = Host.addrOf (k + b11Offset) → Inner m j q (i + 1) s.data →
-      Eventually (step1 Host.exe) (Goal m) s)
+      Eventually (step1 Host.exe Host.gotSlot?) (Goal m) s)
     (done : ∀ s : MachineState, s.pc = Host.addrOf (k + b6Offset) → ProdBase m j q s.data →
       reg s.data .rbp = loc m 152 → EWAt s.data.dmem (loc m 40) (prod m j q (len m)) →
-      Eventually (step1 Host.exe) (Goal m) s) : Eventually (step1 Host.exe) (Goal m) st := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Goal m) s) : Eventually (step1 Host.exe Host.gotSlot?) (Goal m) st := by
   have hS := p.1.1
   have hf := base.fixed.fr
   have hs : (b11.drop 13).IsInfixAt Host.prog (k + b11Offset + (b11.take 13).length) := by
@@ -281,10 +281,10 @@ theorem innerStep (hp : Placed code k) (hkmul : KmulSpec) (hmul : MulSpec) (p : 
     {st : MachineState} {j i : Nat} {q : UInt64}
     (hpc : st.pc = Host.addrOf (k + b11Offset)) (h : Inner m j q i st.data)
     (again : ∀ s : MachineState, s.pc = Host.addrOf (k + b11Offset) → Inner m j q (i + 1) s.data →
-      Eventually (step1 Host.exe) (Goal m) s)
+      Eventually (step1 Host.exe Host.gotSlot?) (Goal m) s)
     (done : ∀ s : MachineState, s.pc = Host.addrOf (k + b6Offset) → ProdBase m j q s.data →
       reg s.data .rbp = loc m 152 → EWAt s.data.dmem (loc m 40) (prod m j q (len m)) →
-      Eventually (step1 Host.exe) (Goal m) s) : Eventually (step1 Host.exe) (Goal m) st := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Goal m) s) : Eventually (step1 Host.exe Host.gotSlot?) (Goal m) st := by
   have hS := p.1.1
   have hf := h.base.fixed.fr
   have hP := p.1.2.2.2.2.1

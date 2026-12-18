@@ -43,7 +43,7 @@ theorem flag_byte (x y : BitVec 64) :
   simp only [CmpOp.apply, BinOp.apply, NativeRustcVmX64.Sumcheck.low8_merge, low_ext]
   decide
 
-variable [Labels] in
+variable [Kraken.Labels] in
 theorem flag8_eval {env : Env} {k row L : Nat} (h8 : env.regs .r8 = BitVec.ofNat 64 k)
     (h9 : env.regs .r9 = BitVec.ofNat 64 row) (hl : env.load 1 8 8 = BitVec.ofNat 64 L)
     (hle : k * (8 * row) ≤ L) (hL : L < 2 ^ 64) (hrow : 8 * row < 2 ^ 64) (hk : k < 2 ^ 64) :
@@ -96,7 +96,7 @@ theorem rdR (g : Geo a q rows m0) {d : MachineData} (hc : Cm m0 d) {o : Nat} {w 
     NativeRustcVm.WordAt d.dmem (off (reg m0 .rdi) o) w :=
   keepB g hc g.nwR (Apart.symm' g.apOR) g.apR (by rw [length_wordBytes]; omega) h
 
-variable [Labels] in
+variable [Kraken.Labels] in
 /-- The environment of a block reading the `Rows`. -/
 theorem rowsEnv (g : Geo a q rows m0) (hw : Rw q rows m0 P) {d : MachineData} (hc : Cm m0 d)
     (hrdi : reg d .rdi = reg m0 .rdi) :
@@ -122,7 +122,7 @@ theorem found6 (hp : Placed code c) {k : Nat} (fd : Fd a q rows m0 P k) (hw : Rw
     {st : MachineState} (hpc : st.pc = Host.addrOf (c + b6Offset)) (hc : Cm m0 st.data)
     (hrdi : reg st.data .rdi = reg m0 .rdi) (hrdx : reg st.data .rdx = reg m0 .rdx)
     (hr8 : reg st.data .r8 = BitVec.ofNat 64 k) :
-    Eventually (step1 Host.exe) (Goal rows m0) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal rows m0) st := by
   have g := fd.g
   have hW : rows.zeros + rows.row ≤ 64 := fd.hW
   have hk := fd.hk
@@ -337,7 +337,7 @@ theorem scanS_some : ∀ r ∈ allRegs, (scanS.reg r).isSome := by decide
 /-- **The search**, from `b2` at `j`. -/
 theorem scan2 (hp : Placed code c) (cx : Ctx a q rows m0 P) :
     ∀ (j : Nat) {st : MachineState}, st.pc = Host.addrOf (c + b2Offset) →
-      Sc q rows m0 j st.data → Eventually (step1 Host.exe) (Goal rows m0) st := by
+      Sc q rows m0 j st.data → Eventually (step1 Host.exe Host.gotSlot?) (Goal rows m0) st := by
   intro j st hpc hS
   refine Sym.loop (fun n st ↦ st.pc = Host.addrOf (c + b2Offset) ∧
     ∃ j, rows.positions.size - j = n ∧ Sc q rows m0 j st.data) (fun n st ⟨hpc, j, hjn, hS⟩ ↦ ?_)
@@ -444,7 +444,7 @@ theorem entryS_some : ∀ r ∈ allRegs, (entryS.reg r).isSome := by decide
 /-- **`Rows::leaf` meets its contract.** -/
 theorem rowsLeaf_spec (hp : Placed code c) (a : NativeRustcVm.Region) (q : BitVec 64)
     (rows : RowsW) :
-    Spec (Labels.label entryLabel) (RowsLeafPre a q rows) (RowsLeafPost rows) := by
+    Spec (Kraken.Labels.label! entryLabel) (RowsLeafPre a q rows) (RowsLeafPost rows) := by
   intro m0 h
   have g := geo h
   obtain ⟨P, -, hw0, hw8, hB, hIn⟩ := g.rows.bytes

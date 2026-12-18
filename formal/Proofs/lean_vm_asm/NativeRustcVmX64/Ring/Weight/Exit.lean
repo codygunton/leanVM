@@ -29,7 +29,7 @@ private theorem exitFacts :
 theorem exitW (hp : Placed code k) (h : RingWeightPre m) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b26Offset)) (hc : Ctx m 8 st.data)
     (ho : localWord m st.data 128 (out m)) (ha : total st.data = T m 64) :
-    Eventually (step1 Host.exe) (Goal m) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal m) st := by
   have hr := h.2.2.2.2.2.1.1
   have hof := h.2.2.2.2.2.1.2.1
   let env := E m st.data [(out m, 32)] 0

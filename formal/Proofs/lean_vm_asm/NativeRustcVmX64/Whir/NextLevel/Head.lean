@@ -22,7 +22,7 @@ theorem nlSlots : ∀ p ∈ slots, p.1 + 8 ≤ 256 := by decide
 theorem nlSlotCS : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {w : WhirStateW}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {w : WhirStateW}
   {m d : MachineData}
 
 theorem PrefixInput.frame_base (c : PrefixInput a s level w m) :
@@ -130,9 +130,9 @@ variable [Host] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {w 
 
 /-- All prefix rejections use the same zero verdict and epilogue. -/
 theorem prefixReject13 (hp : Placed code k) (c : PrefixInput a s level w m) {st : MachineState}
-    (hpc : st.pc = Labels.label label_13) (hb : PrefixBody m w st.data)
+    (hpc : st.pc = Kraken.Labels.label! label_13) (hb : PrefixBody m w st.data)
     (hz : reg st.data .r14 = 0#64) (hm : prefixRun m s level w alphas = none) :
-    Eventually (step1 Host.exe) (PrefixGoal a s level w alphas m) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (PrefixGoal a s level w alphas m) st := by
   have hwf := c.wf (ret := 0) hb.fr.kept
   refine exec_at (infix_of b20_in_code (by decide) hp) run_b20 hwf nofun
     (hpc.trans (hp.label label_13_at)) (nlMatch hb) fun d hd hret ↦ .done _ ?_
@@ -157,9 +157,9 @@ theorem prefixReject13 (hp : Placed code k) (c : PrefixInput a s level w m) {st 
     exact c.changes hb.same
 
 theorem prefixReject (hp : Placed code k) (c : PrefixInput a s level w m) {st : MachineState}
-    (hpc : st.pc = Labels.label label_12) (hb : PrefixBody m w st.data)
+    (hpc : st.pc = Kraken.Labels.label! label_12) (hb : PrefixBody m w st.data)
     (hm : prefixRun m s level w alphas = none) :
-    Eventually (step1 Host.exe) (PrefixGoal a s level w alphas m) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (PrefixGoal a s level w alphas m) st := by
   have hwf := c.wf (ret := 0) hb.fr.kept
   refine exec_at (infix_of b19_in_code (by decide) hp) run_b19 hwf nofun
     (hpc.trans (hp.label label_12_at)) (nlMatch hb) fun d hd hnext ↦ ?_
@@ -210,8 +210,8 @@ theorem nlQuiet (c : PrefixInput a s level w m) (hp : Placed code k)
     (hpc : st.pc = Host.addrOf (k + j)) (hf : PrefixBody m w st.data) {R : MachineState → Prop}
     (cont : ∀ st', Match (envNL m st.data) S st'.data →
       PcOk (envNL m st.data) x (Host.addrOf (k + j + b.length)) st' →
-      PrefixBody m w st'.data → st'.data.dmem = st.data.dmem → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      PrefixBody m w st'.data → st'.data.dmem = st.data.dmem → Eventually (step1 Host.exe Host.gotSlot?) R st') :
+    Eventually (step1 Host.exe Host.gotSlot?) R st := by
   have hwf := c.wf (ret := 0) hf.fr.kept
   refine exec_at (infix_of hb hne hp) hx hwf (fun l h ↦ False.elim (nf l h)) hpc (nlMatch hf)
     fun d hm hpc' ↦ ?_
@@ -276,13 +276,13 @@ private def heightSym : Sym := .bin .add .W64 (.reg .r9)
 /-- The first call uses the saturating height and the full cubic row width. Its failure returns
 directly through the epilogue; success reaches the pending-record checks. -/
 theorem prefixCommit (hp : Placed code k) (c : PrefixInput a s level w m)
-    (hrc : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateReadCommitment.entryLabel)
+    (hrc : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateReadCommitment.entryLabel)
       (ReadCommitmentPre a s) (ReadCommitmentPost a s)) {R : MachineState → Prop}
     (reject : ∀ st, PrefixGoal a s level w alphas m st → R st)
     (cont : ∀ st s₁, st.pc = Host.addrOf (k + b2Offset) → PrefixBody m w st.data →
       PrefixRegs m st.data → reg st.data .r14 = 0#64 → TStateAt st.data.dmem (reg m .rdi) a s₁ →
-      OpenOk a s₁ → (nlCommit m).run s = some ((), s₁) → Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R ⟨m, Labels.label entryLabel⟩ := by
+      OpenOk a s₁ → (nlCommit m).run s = some ((), s₁) → Eventually (step1 Host.exe Host.gotSlot?) R st) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨m, Kraken.Labels.label! entryLabel⟩ := by
   let ret := Host.addrOf (k + b0Offset + b0.length)
   let env := envNL m m [] ret.toBitVec
   have hwf : env.WF := c.wf (fun _ h ↦ h)
@@ -337,7 +337,7 @@ theorem prefixCommit (hp : Placed code k) (c : PrefixInput a s level w m)
     have hpc1 : e.pc = Host.addrOf (k + b1Offset) := by rwa [Nat.add_assoc, b0_next] at hpc'
     refine nlQuiet c hp b1_in_code (by decide) run_b1 (by intro l h; cases h)
       (by decide +kernel) (by decide +kernel) hpc1 hb fun f hf hp1 hf' hmem ↦ ?_
-    change f.pc = (if zeroAL.eval (envNL m e.data) then Labels.label label_13
+    change f.pc = (if zeroAL.eval (envNL m e.data) then Kraken.Labels.label! label_13
       else Host.addrOf (k + b1Offset + b1.length)) at hp1
     rw [zeroAL_eval hAl] at hp1
     rcases hr : (nlCommit m).run s with _ | ⟨⟨⟩, s₁⟩
@@ -364,7 +364,7 @@ open NativeRustcVmX64.Vm.NextLevel LeanVM.Parameters
 
 public section
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {w : WhirStateW}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {w : WhirStateW}
   {m d : MachineData}
 
 theorem PrefixInput.work_kept (c : PrefixInput a s level w m)
@@ -425,7 +425,7 @@ theorem PrefixInput.gotSub (c : PrefixInput a s level w m) {N : Nat}
   obtain ⟨b, hb, hr⟩ := hc ar har
   exact ⟨b, List.mem_cons_of_mem _ hb, hr⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem prefixOpenKeep {α : Type} {step : VM α} (hk : NativeVm.Math.KeepsRoots step)
     {x : α} {s' : TState} (hr : step.run s = some (x, s')) (ho : OpenOk a s) : OpenOk a s' :=
   ⟨by rw [hk.keeps _ _ _ hr]; exact ho.1, ho.2⟩
@@ -492,7 +492,7 @@ private theorem pointCountKeep (c : PrefixInput a s level w m) {d e : MachineDat
       hw (Transcript.inRange_mono hs' (Nat.le_succ_of_le (Nat.le_add_right _ _)))
 
 private theorem samplePoint (hp : Placed code k) (c : PrefixInput a s level w m)
-    (hsc : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateSampleChallenges.entryLabel)
+    (hsc : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateSampleChallenges.entryLabel)
       (SampleChallengesPre a s) (SampleChallengesPost a s))
     {f : MachineState} {s₁ : TState} (hpc4 : f.pc = Host.addrOf (k + b4Offset))
     (hb3 : PrefixBody m w f.data) (hr3 : PrefixRegs m f.data)
@@ -503,8 +503,8 @@ private theorem samplePoint (hp : Placed code k) (c : PrefixInput a s level w m)
       PrefixRegs m d.data → reg d.data .r14 = pendingAddr m w →
       NativeRustcVm.BufEWAt d.data.dmem (pointRegion m w) stackCap ood.toList →
       TStateAt d.data.dmem (reg m .rdi) a s₂ → OpenOk a s₂ →
-      (sampleChallenges (nlMu m)).run s₁ = some (ood, s₂) → Eventually (step1 Host.exe) R d) :
-    Eventually (step1 Host.exe) R f := by
+      (sampleChallenges (nlMu m)).run s₁ = some (ood, s₂) → Eventually (step1 Host.exe Host.gotSlot?) R d) :
+    Eventually (step1 Host.exe Host.gotSlot?) R f := by
   let re := (Host.addrOf (k + b4Offset + b4.length)).toBitVec
   let env := envNL m f.data [(pendingAddr m w, 2576)] re
   have hw : env.WF := c.wfWork hb3.fr.kept c.pending_bound (by decide)
@@ -622,7 +622,7 @@ private theorem samplePoint (hp : Placed code k) (c : PrefixInput a s level w m)
 /-- The pending slot is selected from the live glued count. Both capacity guards fall through
 under the caller's bounds, and the sample call fills the point behind its count word. -/
 theorem prefixPoint (hp : Placed code k) (c : PrefixInput a s level w m)
-    (hsc : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateSampleChallenges.entryLabel)
+    (hsc : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateSampleChallenges.entryLabel)
       (SampleChallengesPre a s) (SampleChallengesPost a s))
     {st : MachineState} {s₁ : TState} (hpc : st.pc = Host.addrOf (k + b2Offset))
     (hb : PrefixBody m w st.data) (hr : PrefixRegs m st.data)
@@ -632,8 +632,8 @@ theorem prefixPoint (hp : Placed code k) (c : PrefixInput a s level w m)
       PrefixRegs m d.data → reg d.data .r14 = pendingAddr m w →
       NativeRustcVm.BufEWAt d.data.dmem (pointRegion m w) stackCap ood.toList →
       TStateAt d.data.dmem (reg m .rdi) a s₂ → OpenOk a s₂ →
-      (sampleChallenges (nlMu m)).run s₁ = some (ood, s₂) → Eventually (step1 Host.exe) R d) :
-    Eventually (step1 Host.exe) R st := by
+      (sampleChallenges (nlMu m)).run s₁ = some (ood, s₂) → Eventually (step1 Host.exe Host.gotSlot?) R d) :
+    Eventually (step1 Host.exe Host.gotSlot?) R st := by
   have hwf : (envNL m st.data [(stackArg m 2, 760)]).WF := by
     simpa only [off_zero] using c.wfWork (o := 0) (n := 760) (ret := 0) hb.fr.kept (by decide) (by decide)
   have harg := c.arg (i := 2) (by decide) hb.same
@@ -673,7 +673,7 @@ theorem prefixPoint (hp : Placed code k) (c : PrefixInput a s level w m)
     ⟨hb2, fun p hp ↦ by rw [hd2]; exact hb.same p hp⟩ fun f hf hp3 hb3 hd3 ↦ ?_
   simp only [PcOk, SBool.eval, Sym.eval, CmpOp.apply, low_W64] at hp3
   change f.pc = (if (! (reg e.data .rbp).ult 30#64 && !(reg e.data .rbp == 30#64))
-    then Labels.label label_12 else Host.addrOf (k + b3Offset + b3.length)) at hp3
+    then Kraken.Labels.label! label_12 else Host.addrOf (k + b3Offset + b3.length)) at hp3
   rw [hr2.mu, guard_le c.mu] at hp3
   have hpc4 : f.pc = Host.addrOf (k + b4Offset) := by
     simpa only [Bool.false_eq_true, ↓reduceIte, Nat.add_assoc, b3_next] using hp3

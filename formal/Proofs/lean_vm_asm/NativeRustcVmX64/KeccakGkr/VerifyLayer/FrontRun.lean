@@ -94,22 +94,22 @@ private theorem emptyBodyToFront {o : Nat} {d : MachineData} (hb : Body m0 (fun 
     Body m0 (wFront m0) o d := ⟨hb.fr, fun _ hq ↦ hb.same _ fun h ↦ h.elim (.inl · |> hq) False.elim⟩
 
 private theorem startAt {st : MachineState} {pc : Int64} {R : MachineState → Prop}
-    (e : st.pc = pc) (h : Eventually (step1 Host.exe) R ⟨st.data, pc⟩) :
-    Eventually (step1 Host.exe) R st := by
+    (e : st.pc = pc) (h : Eventually (step1 Host.exe Host.gotSlot?) R ⟨st.data, pc⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R st := by
   obtain ⟨d, p⟩ := st
   cases e
   exact h
 
 /-- From the entry to the projection's register setup. -/
 theorem front (hp : Placed code k)
-    (hms : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (hrs : Spec (Labels.label NativeRustcVmX64.Vm.TStateReadScalars.entryLabel)
+    (hms : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hrs : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateReadScalars.entryLabel)
       (ReadScalarsPre a s) (ReadScalarsPost a s))
     (hpre : VerifyLayerPre a s c m0)
     (hcont : ∀ p s1 d, (readScalars productBits).run s = some (p, s1) →
       ProductRead m0 a p s1 d →
-      Eventually (step1 Host.exe) (Goal a s c m0) ⟨d, Host.addrOf (k + b3Offset)⟩) :
-    Eventually (step1 Host.exe) (Goal a s c m0) ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Goal a s c m0) ⟨d, Host.addrOf (k + b3Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s c m0) ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
   let E₀ := envB m0 m0 [(gotAddr "memset", 8)] (fun _ ↦ 0)
     (Host.addrOf (k + b0Offset + b0.length)).toBitVec
   have g := geo_of hpre

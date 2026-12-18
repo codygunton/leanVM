@@ -39,7 +39,7 @@ variable [Host] {k : Nat} {m0 : MachineData} {segment weights slots : Array EW}
 theorem slice_store (hp : Placed code k) (h : PreOk m0 segment weights slots)
     {lane z : Nat} {st : MachineState} (hz : z < 64)
     (hpc : st.pc = Host.addrOf (k + b13Offset)) (hI : Product m0 segment weights slots lane z st.data) :
-    Eventually (step1 Host.exe) (fun s ↦
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦
       (s.pc = Host.addrOf (k + b14Offset) ∧ LaneEnd m0 segment weights slots lane s.data) ∨
       (z + 1 < 64 ∧ s.pc = Host.addrOf (k + b12Offset) ∧
         SliceHead m0 segment weights slots lane (z + 1) s.data)) st := by
@@ -115,7 +115,7 @@ theorem slice_store (hp : Placed code k) (h : PreOk m0 segment weights slots)
 theorem next_lane (hp : Placed code k) (h : PreOk m0 segment weights slots) {lane : Nat}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b14Offset))
     (hI : LaneEnd m0 segment weights slots lane st.data) :
-    Eventually (step1 Host.exe) (fun s ↦
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦
       (s.pc = Host.addrOf (k + b15Offset) ∧ Done m0 segment weights slots s.data) ∨
       (s.pc = Host.addrOf (k + b3Offset) ∧ LaneHead m0 segment weights slots (lane + 1) s.data)) st := by
   have hwf := wf_frame h hI.ctx.frame.kept (ret := 0)

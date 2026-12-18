@@ -18,7 +18,7 @@ public section
 
 namespace Run
 
-variable (r : Run) [Labels]
+variable (r : Run) [Kraken.Labels]
 
 /-- The stack area is apart from the output. -/
 theorem not_out_of_area (hpre : r.Pre) {p : BitVec 64} (h : r.StackArea p) :
@@ -51,7 +51,7 @@ theorem b39_rsp : (Hasher.Finalize.after b39 noneS).reg .rsp = some (.ptr 0 0) :
 
 namespace Run
 
-variable (r : Run) [Labels]
+variable (r : Run) [Kraken.Labels]
 
 /-- **A block writing only the output** changes only the output's bytes. -/
 theorem written_out (hpre : r.Pre) {m : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64}
@@ -77,7 +77,7 @@ variable [Host]
 address. -/
 theorem none_exit (r : Run) (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre)
     {m : MachineData} (hF : r.Frame m) (h216 : r.WordAt m 184 (UInt64.ofBitVec r.outPtr)) :
-    Eventually (step1 Host.exe) (r.Done [0]) ⟨m, r.pc b39Offset⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (r.Done [0]) ⟨m, r.pc b39Offset⟩ := by
   have hwf := r.none_wf hpre hF.2.2.2 (fun _ ↦ 0) 0
   have hm : Sym.Match (r.noneEnv m (fun _ ↦ 0) 0) noneS m := by
     apply Sym.match_ofMachine

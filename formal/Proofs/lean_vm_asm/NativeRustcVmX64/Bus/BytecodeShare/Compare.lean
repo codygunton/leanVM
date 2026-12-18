@@ -60,8 +60,8 @@ private theorem check_limb (hp : Placed code k) (h : BytecodeSharePre a s0 m0)
     (hx : WordAt d.dmem (off (fa m0) src) x) (hy : WordAt d.dmem (off (fa m0) dst) y)
     (bad : x ≠ y → res s0 m0 = none)
     (good : ∀ d', BF m0 (OT m0) 8 d' → d'.dmem = d.dmem → x = y →
-      Eventually (step1 Host.exe) (Goal a s0 m0) ⟨d', Host.addrOf (k + next)⟩) :
-    Eventually (step1 Host.exe) (Goal a s0 m0) ⟨d, Host.addrOf (k + j)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Goal a s0 m0) ⟨d', Host.addrOf (k + next)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s0 m0) ⟨d, Host.addrOf (k + j)⟩ := by
   have hc := cmp_word hx hy
   refine tag_test hp h hf hi hne hn hex hs (x := if x == y then some (0 : EW) else none) ?_ ?_ ?_
   · rw [hc]
@@ -80,7 +80,7 @@ theorem compare_result (hp : Placed code k) (h : BytecodeSharePre a s0 m0)
     (hd : Checked a m0 d s sh cl v sp) (hv : EWAt d.dmem (off (fa m0) 200) product)
     (hr : res s0 m0 = if cl == product then
       some ((sh, slice m0 (bAt m0) (reg m0 .r8) ++ sp, v), s) else none) :
-    Eventually (step1 Host.exe) (Goal a s0 m0) ⟨d, Host.addrOf (k + b11Offset)⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s0 m0) ⟨d, Host.addrOf (k + b11Offset)⟩ := by
   rw [NativeRustcVm.Transcript.ewAt_iff, off_off, off_off] at hv
   have bad : cl ≠ product → res s0 m0 = none := fun hn ↦ by simp [hr, hn]
   refine check_limb hp h hf b11_in_code (by simp [b11]) (next := b12Offset) b11_next exit_b11

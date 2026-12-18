@@ -14,7 +14,7 @@ open NativeRustcVm (EWAt EWsAt ewsOf wordOf)
 
 public section
 
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat}
   {forms : Array (Array FormW)} {m0 : MachineData}
 
 /-- Table `i`'s form `j`: its `FormBuf` in a body. -/
@@ -35,7 +35,7 @@ theorem forms_row (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < f
     forms[i].size = 3 := (Pre.fms h).row_size i hi
 
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The selected form starts at byte `7912 * j` of its row's three forms. -/
 theorem formAddr (m0 : MachineData) (i j : Nat) :
     fR m0 i + BitVec.ofNat 64 (7912 * j) = off (fA m0) (formBufBytes * (3 * i + j)) := by
@@ -84,10 +84,10 @@ variable [Host] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat}
 
 /-- `evaluate` writes its three limbs at the common local result slot. -/
 theorem eval_call (h : TableTermsPre a s heights forms m0)
-    (hev : ∀ f, Spec (Labels.label NativeRustcVmX64.Vm.Evaluate.entryLabel) (EvaluatePre f) (EvaluatePost f))
+    (hev : ∀ f, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Evaluate.entryLabel) (EvaluatePre f) (EvaluatePost f))
     {i j : Nat} (hi : i < 6) (hj : j < 3) {o : Array (Array EW × Array EW)} {xs : Array EW}
     {s' : TState} {st : MachineState} {env : Env} {next : Int64}
-    (hpc : st.pc = Labels.label NativeRustcVmX64.Vm.Evaluate.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.Evaluate.entryLabel ∧ retOf st.data = next)
     (hb : Bd m0 384 N slots (outs m0) 0 st.data) (H : It a m0 i o xs s' st.data)
     (hxs : xs.size = (tb i).width)
     (hrdi : reg st.data .rdi = off (fb m0) 16)
@@ -101,8 +101,8 @@ theorem eval_call (h : TableTermsPre a s heights forms m0)
     (cont : ∀ d', Bd m0 384 N slots (outs m0) 8 d' → FW m0 d' L → It a m0 i o xs s' d' →
       frameEW m0 d' 16 (f.evaluate xs) →
       (∀ r, calleeSaved r = true → reg d' r = reg st.data r) →
-      Eventually (step1 Host.exe) R ⟨d', next⟩) :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨d', next⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R st := by
   have hc : 384 + evaluateStack ≤ N := by rw [N_eq]; decide
   have hf := hF.len_le
   have hsub : formBufBytes * (3 * i + j) + 8 + termBytes * f.size ≤ formsBytes := by

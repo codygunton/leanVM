@@ -31,7 +31,7 @@ abbrev B (m0 : MachineData) (o : Nat) (d : MachineData) : Prop := Bd m0 1792 708
 abbrev fb (m0 : MachineData) : BitVec 64 := stackBelow m0 1792
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- The facts of the precondition the blocks use. -/
 structure Facts (bc : Nat) (m0 : MachineData) : Prop where
@@ -68,7 +68,7 @@ theorem cs_callee : ∀ r ∈ cs, calleeSaved r = true := by
   rcases hr with rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
 
 /-- A register a block keeps (`Keeps`). -/
-theorem kreg [Labels] {d d' : MachineData} {rs0 : List (BitVec 64 × Nat)} {vs : Nat → BitVec 64}
+theorem kreg [Kraken.Labels] {d d' : MachineData} {rs0 : List (BitVec 64 × Nat)} {vs : Nat → BitVec 64}
     {ret : BitVec 64} {Sy : SState} (hm : Match (Env.ofMachine d rs0 vs ret) Sy d')
     {rs : List Reg64} (h : Keeps Sy rs = true) {r : Reg64} (hr : r ∈ rs) : reg d' r = reg d r :=
   keeps_reg hm h hr
@@ -83,7 +83,7 @@ theorem pc_of {pc a b : Int64} {c : Bool} {P : Prop} [Decidable P]
   exact ⟨fun hp ↦ by simpa [hp] using h, fun hp ↦ by simpa [hp] using h⟩
 
 section
-variable [Labels] (env : Env)
+variable [Kraken.Labels] (env : Env)
 
 theorem ult_eval (a b : Sym) :
     (SBool.cmp .ult .W64 a b).eval env = decide ((a.eval env).toNat < (b.eval env).toNat) := by
@@ -157,7 +157,7 @@ variable {m0 : MachineData}
 /-! ## Words -/
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- **Words a block missed**: of region `r`, at offsets its writes in `r` miss. -/
 theorem Ws.keep {d d' : MachineData} {rs : List (BitVec 64 × Nat)} {vs : Nat → BitVec 64}
@@ -202,7 +202,7 @@ theorem Ws.keep {d d' : MachineData} {rs : List (BitVec 64 × Nat)} {vs : Nat �
   · have := hwf.disjoint _ _ _ _ _ _ hr hb' hb
     omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- Writes a `Misses` check clears. -/
 theorem misses_of {Sy : SState} {r : Nat} {os : List Nat} (h : Misses r os Sy = true)
     {ws : List (Nat × UInt64)} (hos : ws.map (·.1) = os) :
@@ -212,7 +212,7 @@ theorem misses_of {Sy : SState} {r : Nat} {os : List Nat} (h : Misses r os Sy = 
   simp only [hr, bne_self_eq_false, Bool.false_or, List.all_eq_true, decide_eq_true_eq] at this
   exact this p.1 (hos ▸ List.mem_map_of_mem hp)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- Writes below `lo` miss words from `lo`. -/
 theorem below_of {Sy : SState} {r lo : Nat} (h : ∀ w ∈ Sy.mem, w.r = r → w.off + w.n ≤ lo)
     {ws : List (Nat × UInt64)} (hws : ∀ p ∈ ws, lo ≤ p.1) :
@@ -244,7 +244,7 @@ theorem Ws.of_eq {d d' : Mem 64} {b : BitVec 64} {ws : List (Nat × UInt64)} (h 
 /-! ## The geometry -/
 
 section
-variable [Labels] {bc : Nat}
+variable [Kraken.Labels] {bc : Nat}
 
 theorem Facts.of_pre (h : BuildLayoutPre bc m0) : Facts bc m0 := by
   have hn : buildLayoutStack = 7088 := by decide
@@ -316,8 +316,8 @@ theorem run0 (hF : Facts bc m0) {ds : List Directive} {kk : Nat} {Sy1 : SState} 
     (hpc : st.pc = Host.addrOf kk) (hb : B m0 8 st.data) (hok : MidOk 1792 o' slots Sy1 = true)
     (cont : ∀ st', Match (frameEnv m0 st.data 1792 [] (fun _ ↦ 0) ret) Sy1 st'.data →
       PcOk (frameEnv m0 st.data 1792 [] (fun _ ↦ 0) ret) x (Host.addrOf (kk + ds.length)) st' →
-      B m0 o' st'.data → Eventually (step1 Host.exe) Q st') :
-    Eventually (step1 Host.exe) Q st := by
+      B m0 o' st'.data → Eventually (step1 Host.exe Host.gotSlot?) Q st') :
+    Eventually (step1 Host.exe Host.gotSlot?) Q st := by
   have hwf := fr_wf0 (vars := fun _ ↦ 0) (ret := ret) hb hF.stack (by decide)
   exact exec_at hk hx hwf hret hpc (match0 hb trivial) fun st' hm' hpc' ↦
     cont st' hm' hpc' (hb.of_block0 hF.stack (by decide) hm' hok slots_le)
@@ -331,20 +331,20 @@ theorem step0 (hF : Facts bc m0) {ds : List Directive} {kk : Nat} {Sy1 : SState}
     (hok : MidOk 1792 8 slots Sy1 = true) (hmem : Sy1.mem = [])
     (cont : ∀ st', Match (frameEnv m0 st.data 1792 [] (fun _ ↦ 0) 0) Sy1 st'.data →
       PcOk (frameEnv m0 st.data 1792 [] (fun _ ↦ 0) 0) x (Host.addrOf (kk + ds.length)) st' →
-      B m0 8 st'.data → st'.data.dmem = st.data.dmem → Eventually (step1 Host.exe) Q st') :
-    Eventually (step1 Host.exe) Q st :=
+      B m0 8 st'.data → st'.data.dmem = st.data.dmem → Eventually (step1 Host.exe Host.gotSlot?) Q st') :
+    Eventually (step1 Host.exe Host.gotSlot?) Q st :=
   run0 hF hk hx hret hpc hb hok fun st' hm' hpc' hb' ↦
     cont st' hm' hpc' hb' (hm'.dmem_eq (fr_wf0 hb hF.stack (by decide)) hmem)
 
 /-- **A call of `bit_length`**: memory and the callee-saved registers kept, its result in RAX. -/
-theorem callBL (hbl : Spec (label NativeRustcVmX64.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost) (hF : Facts bc m0)
+theorem callBL (hbl : Spec (Kraken.label! NativeRustcVmX64.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost) (hF : Facts bc m0)
     {st : MachineState} {next : Int64} {env : Env} (hpc : PcOk env (.call NativeRustcVmX64.Vm.BitLength.entryLabel) next st)
     (hb : B m0 0 st.data) {Q : MachineState → Prop}
     (cont : ∀ st', st'.pc = next → B m0 8 st'.data → st'.data.dmem = st.data.dmem →
       (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) →
       (reg st'.data .rax).toNat = bitLength (reg st.data .rdi).toNat →
-      Eventually (step1 Host.exe) Q st') :
-    Eventually (step1 Host.exe) Q st := by
+      Eventually (step1 Host.exe Host.gotSlot?) Q st') :
+    Eventually (step1 Host.exe Host.gotSlot?) Q st := by
   refine call_then hpc hbl (hb.stackOk hF.stack (by decide)) fun st' hpc' hrsp' hpost ↦ ?_
   obtain ⟨hax, hso, hsv⟩ := hpost
   rw [show bitLengthStack = 0 from rfl] at hso
@@ -360,7 +360,7 @@ theorem callBL (hbl : Spec (label NativeRustcVmX64.Vm.BitLength.entryLabel) BitL
 theorem epi (hp : Placed code k) (hF : Facts bc m0) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b20Offset)) (hb : B m0 8 st.data) {b : Bool}
     (hax : (reg st.data .rax).toNat % 256 = (okWord b).toNat) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = retOf m0 ∧ rspOf s.data = rspOf m0 + 8#64 ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦ s.pc = retOf m0 ∧ rspOf s.data = rspOf m0 + 8#64 ∧
       OkAl s.data b ∧ Changes m0 s.data buildLayoutStack (ll m0) layoutBytes ∧ Saved m0 s.data ∧
       s.data.dmem = st.data.dmem) st := by
   obtain ⟨hepi, hmem, hrax⟩ := ok_b20
@@ -375,7 +375,7 @@ theorem epi (hp : Placed code k) (hF : Facts bc m0) {st : MachineState}
 theorem fail (hp : Placed code k) (hF : Facts bc m0) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b19Offset)) (hb : B m0 8 st.data)
     (hr : buildLayout bc (lmN m0) (rowsOf m0) = none) :
-    Eventually (step1 Host.exe) (Post bc m0) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Post bc m0) st := by
   obtain ⟨hok, hmem, hrax⟩ := ok_b19
   refine step0 hF (b19_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b19 nofun hpc hb hok hmem
     fun st1 hm1 hpc1 hb1 hd1 ↦ Eventually.mono (epi (b := false) hp hF hpc1 hb1 ?_)

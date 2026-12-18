@@ -47,7 +47,7 @@ theorem bytesAt_slice' {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : Byte
 
 namespace Run
 
-variable (r : Run) [Labels]
+variable (r : Run) [Kraken.Labels]
 
 /-- The frame's invariant with the output among the changed bytes. -/
 @[expose] def FrameO (m : MachineData) : Prop :=
@@ -63,11 +63,11 @@ bytes kept. -/
     SameOutside r.m0.dmem st.data.dmem (fun p ↦ InRange r.outPtr 61 p ∨ r.StackArea p) ∧
     Saved r.m0 st.data
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem Frame.toO {r : Run} {m : MachineData} (h : r.Frame m) : r.FrameO m :=
   ⟨h.1, h.2.1, SameOutside.mono h.2.2.1 fun _ hp ↦ Or.inr hp, h.2.2.2⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A pushed register in the frame: the word at `2360 + 8 j`. -/
 theorem loadSavedO {m : MachineData} (hF : r.FrameO m) {env : Sym.Env} (hm : env.mem0 = m.dmem)
     (hb : env.base 0 = r.base) (j o : Nat) (ho : o = 2360 + 8 * j) (hj : j < 6) (x : UInt64)
@@ -138,7 +138,7 @@ returns to the caller, RSP 8 above the entry's, with the output's bytes, no byte
 the output and the stack area, the entry's callee-saved registers and mapped bytes. -/
 theorem epilogueO (r : Run) (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre)
     (m : MachineData) (hF : r.FrameO m) {bs : List UInt8} (hbs : BytesAt m.dmem r.outPtr bs) :
-    Eventually (step1 Host.exe) (r.Done bs)
+    Eventually (step1 Host.exe Host.gotSlot?) (r.Done bs)
       ⟨m, Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b40Offset)⟩ := by
   have hk := Sphincs.WotsLeaf.b40_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hF0 := r.frame0_ok hpre hF.2.2.2

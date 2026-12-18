@@ -42,7 +42,7 @@ variable [Host] {k : Nat}
 private theorem short_return (hp : Placed code k) {m0 : MachineData} {s : MachineState}
     (hpre : EqKernelPre m0) (hpc : s.pc = Host.addrOf (k + b12Offset))
     (hr : rspOf s.data = rspOf m0)
-    (hpost : EqKernelPost m0 s.data) : Eventually (step1 Host.exe) (Post m0) s := by
+    (hpost : EqKernelPost m0 s.data) : Eventually (step1 Host.exe Host.gotSlot?) (Post m0) s := by
   obtain ⟨hvalue, hsame, hsv⟩ := hpost
   have hS := hpre.1
   have hf := stackOk_mono hS (Nat.zero_le _)
@@ -77,8 +77,8 @@ private theorem ewArg_one : ewArg 1#64 0#64 0#64 = 1 := by decide +kernel
 
 /-- **`eq_kernel` meets its contract.** -/
 theorem eqKernel_spec (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
-    Spec (Labels.label NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost := by
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost := by
   intro m0 hpre
   rw [lbl_entry hp]
   have hpre' := hpre

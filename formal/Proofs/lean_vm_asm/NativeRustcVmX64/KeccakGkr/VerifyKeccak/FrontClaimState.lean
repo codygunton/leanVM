@@ -84,8 +84,8 @@ private theorem keep_dot {d c d' : MachineData} {tr : TState} {w : Array EW} {i 
 private theorem dot_output (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m)
     (hdot : DotSpec) {d : MachineData} {w : Array EW} {tr : TState} (h : WordKernel m a tr w d)
     (cont : ∀ d', WordKernel m a tr w d' → EWAt d'.dmem (off (frontBase m) outputValueOff) (outDot w values) →
-      Eventually (step1 Host.exe) Q ⟨d', Host.addrOf (k + b7Offset)⟩) :
-    Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + b6Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) Q ⟨d', Host.addrOf (k + b7Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) Q ⟨d, Host.addrOf (k + b6Offset)⟩ := by
   let E := frontEnv m d [] (Host.addrOf (k + b7Offset)).toBitVec
   have hwf : E.WF := fr_wf0 h.frame hpre.1 frame_le
   obtain ⟨hmid, hmem⟩ := front_frames.2.2.2.1
@@ -116,7 +116,7 @@ private theorem dot_output (hp : Placed code k) (hpre : VerifyKeccakPre a s inst
   obtain ⟨ht, hSp, hw⟩ := keep_dot g h hs (hm.kept hwf) hW hsv (by decide) (by decide) (by decide)
   have keep (r : Reg64) (cr : calleeSaved r = true) (hr : r ∈ [.rbx, .r13, .r14, .rbp]) :
       reg fin.data r = reg d r := (hsv.1 r cr).trans (keeps_reg hm (by decide +kernel) hr)
-  show Eventually (step1 Host.exe) Q ⟨fin.data, fin.pc⟩
+  show Eventually (step1 Host.exe Host.gotSlot?) Q ⟨fin.data, fin.pc⟩
   rw [hpc']
   exact cont _ ⟨hf, ht, hSp, hw, h.len,
     (keep .rbx rfl (by simp)).trans h.transcriptReg, (keep .r13 rfl (by simp)).trans h.valuesReg,
@@ -176,8 +176,8 @@ private theorem dot_input (hp : Placed code k) (hpre : VerifyKeccakPre a s inst 
     (hdot : DotSpec) {d : MachineData} {w : Array EW} {tr : TState} (h : WordKernel m a tr w d)
     (hO : EWAt d.dmem (off (frontBase m) outputValueOff) (outDot w values))
     (cont : ∀ d', Batched m a tr (outBatch w) (outDot w values) (inBatch w, inDot w values) d' →
-      Eventually (step1 Host.exe) Q ⟨d', Host.addrOf (k + b9Offset)⟩) :
-    Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + b8Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) Q ⟨d', Host.addrOf (k + b9Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) Q ⟨d, Host.addrOf (k + b8Offset)⟩ := by
   let E := frontEnv m d (argRest m) (Host.addrOf (k + b9Offset)).toBitVec
   have hwf : E.WF := frontWfArgs hpre h.frame
   obtain ⟨hmid, hmem⟩ := front_frames.2.2.2.2.1
@@ -194,7 +194,7 @@ private theorem dot_input (hp : Placed code k) (hpre : VerifyKeccakPre a s inst 
   rw [b8_next] at hpc
   refine dot_batch g hdot hpc hK h.len (by decide) (valuesLen hpre).2
     (by decide) (by decide) (by decide) hdi hsi hdx hcx h8 fun fin hpc' hf hv hW hsv ↦ ?_
-  show Eventually (step1 Host.exe) Q ⟨fin.data, fin.pc⟩
+  show Eventually (step1 Host.exe Host.gotSlot?) Q ⟨fin.data, fin.pc⟩
   rw [hpc']
   exact cont _ (dot_input_result g h hO hs (hm.kept hwf) hf hv hW hsv
     ((hsv.1 .rbx rfl).trans ((keeps_reg hm (by decide +kernel : Keeps (after b8 argsS) [.rbx, .rbp]) (by simp)).trans h.transcriptReg))
@@ -206,8 +206,8 @@ private theorem dot_input (hp : Placed code k) (hpre : VerifyKeccakPre a s inst 
 theorem batch_dots (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m)
     (hdot : DotSpec) {d : MachineData} {w : Array EW} {tr : TState} (h : WordKernel m a tr w d)
     (cont : ∀ d', Batched m a tr (outBatch w) (outDot w values) (inBatch w, inDot w values) d' →
-      Eventually (step1 Host.exe) Q ⟨d', Host.addrOf (k + b9Offset)⟩) :
-    Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + b5Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) Q ⟨d', Host.addrOf (k + b9Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) Q ⟨d, Host.addrOf (k + b5Offset)⟩ := by
   refine length_guard hp hpre h.frame h.valuesLen b5_in_code (by decide) front_b5 b5_next (by decide)
     (by decide +kernel) (by decide +kernel) (by decide +kernel) fun _ hf hd hr ↦ ?_
   refine dot_output hp hpre hdot (h.of_eq hf hd hr) fun _ h' hOut ↦ ?_

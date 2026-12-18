@@ -20,7 +20,7 @@ open NativeRustcVm.Layout (OffsetsFit)
 public section
 
 /-- `total - 1`, saturating (`subq $1`, `cmovae`). -/
-theorem satsub_eval [Labels] (env : Env) {t : Nat} (h : ((Sym.reg .rdx).eval env).toNat = t) :
+theorem satsub_eval [Kraken.Labels] (env : Env) {t : Nat} (h : ((Sym.reg .rdx).eval env).toNat = t) :
     ((Sym.ite (SBool.cmp .ult .W64 (.reg .rdx) (.lit 1)).not
       (.bin .sub .W64 (.reg .rdx) (.lit 1)) (.lit 0)).eval env).toNat = t - 1 := by
   show (if (SBool.not (SBool.cmp .ult .W64 (.reg .rdx) (.lit 1))).eval env = true then
@@ -43,7 +43,7 @@ variable [Host] {k : Nat} {m0 : MachineData}
 /-- **The main loop**, to a failure or its end. -/
 theorem loop (hp : Placed code k) (hpre : StackOffsetsPre m0) (hcap : n m0 ≤ cap m0) {j : Nat}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b18Offset)) (hL : Loop m0 j st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ Fail k m0 s ∨ End k m0 s) st :=
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦ Fail k m0 s ∨ End k m0 s) st :=
   Sym.loop (fun r s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b18Offset) ∧ ∃ j, n m0 - j = r ∧ Loop m0 j s.data)
     (fun r s ⟨hpc, j, hr, hL⟩ ↦ Eventually.mono (step hp hpre hcap hpc hL) fun s' h ↦ by
       rcases h with h | h | ⟨hpc', hL'⟩
@@ -54,9 +54,9 @@ theorem loop (hp : Placed code k) (hpre : StackOffsetsPre m0) (hcap : n m0 ≤ c
 
 /-- **The end** `b23` to `b25`: `bit_length(total - 1)` and the offsets returned. -/
 theorem finish (hp : Placed code k)
-    (hbl : Spec (label NativeRustcVmX64.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost) (hpre : StackOffsetsPre m0)
+    (hbl : Spec (Kraken.label! NativeRustcVmX64.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost) (hpre : StackOffsetsPre m0)
     (hcap : n m0 ≤ cap m0) {st : MachineState} (h : End k m0 st) :
-    Eventually (step1 Host.exe) (Post m0) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Post m0) st := by
   obtain ⟨hpc, hL⟩ := h
   have hst : StackOk m0 944 := hpre.1
   have hoff : OffStack m0 (out m0) (8 * cap m0) 944 := hpre.2.2.2.2.2.1

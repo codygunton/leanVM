@@ -66,14 +66,14 @@ theorem written_two {env : Env} {S : SState} {b0 b1 : BitVec 64} {s0 s1 n0 n1 : 
 theorem ext_le : 384 + bufExtendStack ≤ N := by rw [N_eq]; decide
 
 /-- A word of region 2 the block's environment loads. -/
-theorem ld2 [Labels] (m0 m : MachineData) (b c : BitVec 64) (n p o : Nat) :
+theorem ld2 [Kraken.Labels] (m0 m : MachineData) (b c : BitVec 64) (n p o : Nat) :
     (Sym.load 2 o 8).eval (E2 m0 m b n c p) = (wordOf m.dmem (c + BitVec.ofNat 64 o)).toBitVec := by
   show Env.load _ 2 o 8 = _
   rw [load_eq_wordOf]
   rfl
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
   {m0 : MachineData}
 
 /-- The frame and two regions at `x`, `y` (offsets `ox`, `oy`). -/
@@ -91,7 +91,7 @@ theorem match2 (hS : StackOk m0 N) {m : MachineData} (hsp : m.regs.SP.toBitVec =
           Option.getD_some]; rw [hsp]; simp)
     trivial trivial trivial ⟨hx, hy, trivial⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The frame and two regions apart from the stack and each other. -/
 theorem wf2 (hS : StackOk m0 N) {m : MachineData} (hk : Kept m0.dmem m.dmem) {b c : BitVec 64}
     {n p : Nat} (hb : Readable m0 b n) (hc : Readable m0 c p) (hbs : OffStack m0 b n N)
@@ -135,7 +135,7 @@ variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {heights : Arr
 
 /-- Append the point prefix after loading the weighted sum from scratch. -/
 theorem ext_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
-    (hext : Spec (Labels.label NativeRustcVmArm.Vm.BufEW30Extend.entryLabel) (BufEWExtendPre 30) (BufEWExtendPost 30))
+    (hext : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.BufEW30Extend.entryLabel) (BufEWExtendPre 30) (BufEWExtendPost 30))
     {R : MachineState → Prop} {i : Nat} (hi : i < 6) {o : Array (Array EW × Array EW)}
     {xs : Array EW} {s' : TState} {m : MachineData} (H : It a m0 i o xs s' m) {f product : EW}
     (hw : FW m0 m (lws m0 i ++ [(64, f.c1.toBitVec), (72, f.c0.toBitVec)]))
@@ -246,7 +246,7 @@ theorem ext_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     .inr (.inr (evi_in h hi (NativeRustcVm.InRange.mono hq
       (NativeRustcVm.NoWrap.mono (evi_noWrap h hi) (by omega)) (evi_noWrap h hi) le_rfl
       (by omega))))
-  have hpc' : st.pc = Labels.label NativeRustcVmArm.Vm.BufEW30Extend.entryLabel ∧ retOf st.data = Host.addrOf (k + NativeRustcVmArm.Vm.TableTerms.b12Offset) :=
+  have hpc' : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.BufEW30Extend.entryLabel ∧ retOf st.data = Host.addrOf (k + NativeRustcVmArm.Vm.TableTerms.b12Offset) :=
     ⟨hpc.1, hpc.2.trans (addr_eq (by rw [Nat.add_assoc, NativeRustcVmArm.Vm.TableTerms.b11_next]))⟩
   have hch : ∀ m', BufEWExtendPost 30 st.data m' → SameOutside st.data.dmem m'.dmem
       (fun q ↦ InRange (stackBelow st.data bufExtendStack) bufExtendStack q ∨

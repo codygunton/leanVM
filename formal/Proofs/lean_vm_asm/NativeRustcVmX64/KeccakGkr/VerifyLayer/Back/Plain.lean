@@ -101,7 +101,7 @@ theorem back_ewAt {d : DataMem} {o : Nat} {x : EW}
     rwa [off_off]
 
 /-- `testb %al,%al` uses exactly the boolean specified by `read_scalars`. -/
-theorem back_test_al [Labels] {d : MachineData} {env : Env} (hr : env.regs .rax = reg d .rax)
+theorem back_test_al [Kraken.Labels] {d : MachineData} {env : Env} (hr : env.regs .rax = reg d .rax)
     {b : Bool} (h : OkAl d b) :
     (SBool.cmp .eq .W8 (.bin .and .W8 (.reg .rax) (.reg .rax)) (.lit 0)).eval env = !b := by
   simp only [SBool.eval, Sym.eval, hr]
@@ -119,11 +119,11 @@ variable [Host] {m : MachineData} {a : NativeRustcVm.Region} {s : TState} {c : K
 
 /-- `b44` copies every limb before clearing the separate local challenge buffer. -/
 theorem init_plain (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
-    (hms : Spec (Labels.label "memset") MemsetPre MemsetPost)
+    (hms : Spec (Kraken.Labels.label! "memset") MemsetPre MemsetPost)
     (h : C3 m a c ch pt v ss d)
     (cont : ∀ d', PlainIn m a c ch pt v ss d' →
-      Eventually (step1 Host.exe) (Goal a s c m) ⟨d', Host.addrOf (k + b45Offset)⟩) :
-    Eventually (step1 Host.exe) (Goal a s c m) ⟨d, Host.addrOf (k + b44Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Goal a s c m) ⟨d', Host.addrOf (k + b45Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s c m) ⟨d, Host.addrOf (k + b44Offset)⟩ := by
   have g := geo_of hpre
   have hW := front_outs hpre
   obtain ⟨hwf, hm0⟩ := back_got_env hpre hW h.body (l := "memset") (by simp)
@@ -162,12 +162,12 @@ theorem init_plain (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
 
 /-- `b45` and `b46`: the plain sumcheck with count four and precisely eleven rounds. -/
 theorem run_plain (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
-    (hspl : ∀ s x, Spec (Labels.label NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.entryLabel)
+    (hspl : ∀ s x, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.entryLabel)
       (SumcheckPlainPre a s x) (SumcheckPlainPost a s x))
     (h : PlainIn m a c ch pt v ss d) (hrun : runL s c m = rest4 c ch pt v ss)
     (cont : ∀ lp v' s' d', PlainOut m a c ch pt lp v' s' d' → runL s c m = rest5 c ch pt lp v' s' →
-      Eventually (step1 Host.exe) (Goal a s c m) ⟨d', Host.addrOf (k + b47Offset)⟩) :
-    Eventually (step1 Host.exe) (Goal a s c m) ⟨d, Host.addrOf (k + b45Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Goal a s c m) ⟨d', Host.addrOf (k + b47Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s c m) ⟨d, Host.addrOf (k + b45Offset)⟩ := by
   have g := geo_of hpre
   have hW := front_outs hpre
   have hS := pre_stack hpre
@@ -227,7 +227,7 @@ theorem run_plain (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
   | none =>
     rw [hr] at hout
     simp only [ht1 0 (.inl rfl) hout.1] at hpc''
-    change st''.pc = Labels.label ".LVerifyLayer_39" at hpc''
+    change st''.pc = Kraken.Labels.label! ".LVerifyLayer_39" at hpc''
     have he : runL s c m = none := by rw [hrun, rest4]; change ((sumcheckPlain v 4 11).run ss).bind _ = _; rw [hr]; rfl
     exact back_at_pc (hpc''.trans (hp.label label_39_at)) (exit39 hp hpre hW hb'' he)
   | some out =>
@@ -248,13 +248,13 @@ theorem run_plain (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
 
 /-- `b47` and `b48` read the three cubic values and reject on a short transcript. -/
 theorem read_three (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
-    (hrs : ∀ s, Spec (Labels.label NativeRustcVmX64.Vm.TStateReadScalars.entryLabel)
+    (hrs : ∀ s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateReadScalars.entryLabel)
       (ReadScalarsPre a s) (ReadScalarsPost a s))
     (h : PlainOut m a c ch pt lp v ss d) (hrun : runL s c m = rest5 c ch pt lp v ss)
     (cont : ∀ t s' d', C4 m a c ch pt lp t v s' d' →
       runL s c m = (if checkB c (sumE (keccakInstanceWeights ch)) lp t v then rest6 ch pt lp t s' else none) →
-      Eventually (step1 Host.exe) (Goal a s c m) ⟨d', Host.addrOf (k + b49Offset)⟩) :
-    Eventually (step1 Host.exe) (Goal a s c m) ⟨d, Host.addrOf (k + b47Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Goal a s c m) ⟨d', Host.addrOf (k + b49Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s c m) ⟨d, Host.addrOf (k + b47Offset)⟩ := by
   have g := geo_of hpre
   have hW := front_outs hpre
   have hS := pre_stack hpre

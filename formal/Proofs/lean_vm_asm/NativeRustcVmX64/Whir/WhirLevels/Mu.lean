@@ -19,7 +19,7 @@ open NativeRustcVmX64.Sumcheck NativeRustcVmX64.Vm.WhirLevels
 public section
 
 /-- `Mid k` and `μ` in RAX. -/
-structure MidMu [Labels] (a : NativeRustcVm.Region) (s0 : TState) (levels : List Whir.Level) (b : BasisW)
+structure MidMu [Kraken.Labels] (a : NativeRustcVm.Region) (s0 : TState) (levels : List Whir.Level) (b : BasisW)
     (claim : EW) (m0 : MachineData) (rate k : Nat) (s : TState) (w : WhirStateW)
     (rs : Array EW) (d : MachineData) : Prop where
   mid : Mid a s0 levels b claim m0 rate k s w rs d
@@ -32,7 +32,7 @@ variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Lev
 theorem mu_step (hp : Placed code k0) (c : Ctx a s0 levels ba b claim m0 rate) {k : Nat}
     {s : TState} {w : WhirStateW} {rs : Array EW} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k0 + NativeRustcVmX64.Vm.WhirLevels.b4Offset)) (hm : Mid a s0 levels b claim m0 rate k s w rs st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st' ↦
       MidMu a s0 levels b claim m0 rate k s w rs st'.data ∧
         ((k + 1 = levels.length ∧ st'.pc = Host.addrOf (k0 + NativeRustcVmX64.Vm.WhirLevels.b8Offset)) ∨
           (k + 1 < levels.length ∧ st'.pc = Host.addrOf (k0 + NativeRustcVmX64.Vm.WhirLevels.b5Offset)))) st := by

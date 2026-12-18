@@ -97,8 +97,8 @@ theorem setupCall (h : PreOk inst segment outputWeights m0) {st : MachineState} 
       Match (frameEnv m0 st.data 1328 rest (fun _ ↦ 0) (Host.addrOf (kk + D.length)).toBitVec) S' st1.data →
       NativeRustcVm.SameOutside st.data.dmem st1.data.dmem (fun q ↦ Touch (fbA m0) 1336 W q) →
       NativeRustcVm.SameOutside m0.dmem st1.data.dmem (Out m0) →
-      (st1.pc = Labels.label l ∧ retOf st1.data = Host.addrOf (kk + D.length)) →
-      Eventually (step1 Host.exe) R st1) : Eventually (step1 Host.exe) R st := by
+      (st1.pc = Kraken.Labels.label! l ∧ retOf st1.data = Host.addrOf (kk + D.length)) →
+      Eventually (step1 Host.exe Host.gotSlot?) R st1) : Eventually (step1 Host.exe Host.gotSlot?) R st := by
   refine exec_at hk hx hwf (fun _ _ ↦ rfl) hpc hm fun st1 hm1 hp1 ↦ ?_
   have hf := Frame.of_block hb.frame hwf hm1 hmid slots_le'
   have hs := sameOutside_W hwf hm1 (r := 0) rfl hw
@@ -115,7 +115,7 @@ theorem guardFall (h : PreOk inst segment outputWeights m0) {st : MachineState} 
     (cont : ∀ st1 : MachineState, st1.pc = Host.addrOf (kk + D.length) → Body m0 st1.data →
       st1.data.dmem = st.data.dmem →
       Match (frameEnv m0 st.data 1328 [(argA m0, 16)] (fun _ ↦ 0) 0) S' st1.data →
-      Eventually (step1 Host.exe) R st1) : Eventually (step1 Host.exe) R st := by
+      Eventually (step1 Host.exe Host.gotSlot?) R st1) : Eventually (step1 Host.exe Host.gotSlot?) R st := by
   have wf := wf_body h hb.frame.kept (ret := 0) (vars := fun _ ↦ 0)
   refine exec_at hk hx wf nofun hpc (match_callS hb.frame) fun st1 mm hp1 ↦ ?_
   have hd : st1.data.dmem = st.data.dmem := mm.dmem_eq wf hmem
@@ -127,14 +127,14 @@ theorem clearLocal (h : PreOk inst segment outputWeights m0) {st : MachineState}
     (hf : Frame m0 1328 slots 0 st.data) (hs : NativeRustcVm.SameOutside m0.dmem st.data.dmem (Out m0))
     {o n : Nat} (hlo : 8 ≤ o) (hhi : o + n ≤ 1280)
     (hdi : reg st.data .rdi = off (fbA m0) o) (hsi : reg st.data .rsi = 0#64) (hdx : (reg st.data .rdx).toNat = n)
-    (hset : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    {next : Int64} (hpc : st.pc = Labels.label NativeRustcVmX64.Vm.Memset.entryLabel ∧ retOf st.data = next)
+    (hset : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    {next : Int64} (hpc : st.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.Memset.entryLabel ∧ retOf st.data = next)
     {R : MachineState → Prop}
     (cont : ∀ st' : MachineState, st'.pc = next → Body m0 st'.data →
       NativeRustcVm.BytesAt st'.data.dmem (off (fbA m0) o) (List.replicate n 0) →
       NativeRustcVm.SameOutside st.data.dmem st'.data.dmem (fun q ↦ NativeRustcVm.InRange (off (fbA m0) o) n q ∨ Low m0 q) →
       (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+      Eventually (step1 Host.exe Host.gotSlot?) R st') : Eventually (step1 Host.exe Host.gotSlot?) R st := by
   have hsp : rspOf st.data = fbA m0 := by rw [hf.sp, off_zero]
   have hn := nums h
   have := hn.r2
@@ -156,10 +156,10 @@ theorem clearLocal (h : PreOk inst segment outputWeights m0) {st : MachineState}
 
 /-- The initial claim uses the first four instance coordinates. -/
 theorem mu (hp : Placed code k) (hpre : FirstClaimPre inst segment outputWeights m0)
-    (heq : Spec (Labels.label NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
-    (hset : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (heq : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
+    (hset : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b21Offset)) (hI : WDone m0 outputWeights st.data) :
-    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + b25Offset) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s' ↦ s'.pc = Host.addrOf (k + b25Offset) ∧
       MDone m0 inst outputWeights s'.data) st := by
   have h := preOk hpre
   have hn := nums h

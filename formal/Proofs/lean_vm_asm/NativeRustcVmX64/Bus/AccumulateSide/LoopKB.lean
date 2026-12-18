@@ -16,7 +16,7 @@ variable [Host] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.B
 private theorem known_select (hp : Placed code k) (h : Pre L rows bl Fm SL m0) (hee : EqSpec)
     {i : Nat} (hi : i < cA SL m0) {m : MachineData}
     (hst : St m0 noWrites (frontV SL m0 i 0) knownHead 8 m) :
-    Eventually (step1 Host.exe) (fun d ↦ d.pc = Host.addrOf (k + b3Offset) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun d ↦ d.pc = Host.addrOf (k + b3Offset) ∧
       St m0 noWrites (choiceV (frontV SL m0 i 0) (fpsBeta m0 i)) (KPart ++ KLocals) 8 d.data ∧
       NativeRustcVm.EWAt d.data.dmem (off (fb m0) 192) (fsel SL (ptA m0) i))
       ⟨m, Host.addrOf (k + b2Offset)⟩ := by
@@ -108,7 +108,7 @@ private theorem known_mul (hp : Placed code k) (h : Pre L rows bl Fm SL m0) (hmu
     {i : Nat} {m : MachineData}
     (hst : St m0 noWrites (choiceV (frontV SL m0 i 0) (fpsBeta m0 i)) (KPart ++ KLocals) 8 m)
     (hsel : NativeRustcVm.EWAt m.dmem (off (fb m0) 192) (fsel SL (ptA m0) i)) :
-    Eventually (step1 Host.exe) (fun d ↦ d.pc = Host.addrOf (k + b4Offset) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun d ↦ d.pc = Host.addrOf (k + b4Offset) ∧
       St m0 noWrites (frontV SL m0 i 0) KPart 8 d.data ∧
       NativeRustcVm.EWAt d.data.dmem (off (fb m0) 168) (fsel SL (ptA m0) i * fpsBeta m0 i))
       ⟨m, Host.addrOf (k + b3Offset)⟩ := by
@@ -177,7 +177,7 @@ private theorem known_add (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     {i : Nat} (hi : i < cA SL m0) {m : MachineData}
     (hst : St m0 noWrites (frontV SL m0 i 0) KPart 8 m)
     (hmul : NativeRustcVm.EWAt m.dmem (off (fb m0) 168) (fsel SL (ptA m0) i * fpsBeta m0 i)) :
-    Eventually (step1 Host.exe) (fun d ↦
+    Eventually (step1 Host.exe Host.gotSlot?) (fun d ↦
       (d.pc = Host.addrOf (k + b2Offset) ∧ i + 1 < cA SL m0 ∧
         St m0 noWrites (frontV SL m0 (i + 1) 0) knownHead 8 d.data) ∨
       (d.pc = Host.addrOf (k + b5Offset) ∧ i + 1 = cA SL m0 ∧
@@ -263,7 +263,7 @@ private theorem known_add (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
 theorem known_turn (hp : Placed code k) (h : Pre L rows bl Fm SL m0) (hee : EqSpec) (hmul : MulSpec)
     {i : Nat} (hi : i < cA SL m0) {m : MachineData}
     (hst : St m0 noWrites (frontV SL m0 i 0) knownHead 8 m) :
-    Eventually (step1 Host.exe) (fun d ↦
+    Eventually (step1 Host.exe Host.gotSlot?) (fun d ↦
       (d.pc = Host.addrOf (k + b2Offset) ∧ i + 1 < cA SL m0 ∧
         St m0 noWrites (frontV SL m0 (i + 1) 0) knownHead 8 d.data) ∨
       (d.pc = Host.addrOf (k + b5Offset) ∧ i + 1 = cA SL m0 ∧

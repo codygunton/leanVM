@@ -45,7 +45,7 @@ theorem return_exit (hp : Placed code k0) (c : Ctx a s0 levels ba b claim m0 rat
     (hpc : st.pc = Host.addrOf (k0 + b10Offset))
     (hok : OkAl st.data (runAll s0 levels b claim m0).isSome)
     (ht : NextAt st.data.dmem (tA m0) a (runAll s0 levels b claim m0)) :
-    Eventually (step1 Host.exe) (Goal a s0 levels b claim m0) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s0 levels b claim m0) st := by
   have hwf := c.wf (d := st.data) (rest := []) (ret := 0) hf.frame.kept (by simp)
     (List.pairwise_singleton _ _)
   have hm : Match (frameEnv m0 st.data 144 [] (fun _ ↦ 0) 0) popS st.data :=
@@ -70,7 +70,7 @@ theorem return_exit (hp : Placed code k0) (c : Ctx a s0 levels ba b claim m0 rat
 theorem none_exit (hp : Placed code k0) (c : Ctx a s0 levels ba b claim m0 rate)
     {st : MachineState} (hf : Fr m0 40 st.data)
     (hpc : st.pc = Host.addrOf (k0 + b7Offset)) (hnone : runAll s0 levels b claim m0 = none) :
-    Eventually (step1 Host.exe) (Goal a s0 levels b claim m0) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s0 levels b claim m0) st := by
   have hwf := c.wf (d := st.data) (rest := []) (ret := 0) hf.frame.kept (by simp)
     (List.pairwise_singleton _ _)
   have hm : Match (frameEnv m0 st.data 144 [] (fun _ ↦ 0) 0) bodyS st.data :=

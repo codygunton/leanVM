@@ -106,7 +106,7 @@ theorem loadWord {E : Env} {r o : Nat} {w : UInt64}
   rw [Env.load_of_bytesAt (by simp) h, ofInt_ofBytes_byteOf']
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- Bytes of an exact word store, expressed in the common field representation. -/
 theorem storeWord {E : Env} {S : SState} (hm : Match E S m) {b : BitVec 64}
@@ -172,7 +172,7 @@ theorem Live.frameBlock (g : Geo m0 F N) {o : Nat}
       have := hs p hp
       omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- Once a call has returned, its saved slots can be read directly in the new state. -/
 theorem Live.afterCall (g : Geo m0 F N) (h : Live m0 m F N 0 used slots)
     {C : Nat} (hC : F + C ≤ N) (hsp : rspOf m' = rspOf m + 8#64)
@@ -215,7 +215,7 @@ theorem exec_at_ptr {E : Env} {ds : List Directive} {j : Nat} {S S' : SState} {x
     (hret : ∀ l, x = .call l → E.ret = (Host.addrOf (j + ds.length)).toBitVec)
     (hpc : st.pc = Host.addrOf j) (hm : Match E S st.data)
     (cont : ∀ st', Match E S' st'.data → PcOk E x (Host.addrOf (j + ds.length)) st' →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+      Eventually (step1 Host.exe Host.gotSlot?) R st') : Eventually (step1 Host.exe Host.gotSlot?) R st := by
   obtain ⟨m, pc⟩ := st
   cases hpc
   exact exec_then_ro hk hr hwf hret hm cont
@@ -285,12 +285,12 @@ theorem Live.invoke (g : Geo m0 F N) {st : MachineState}
     (h : Live m0 st.data F N 0 used slots)
     {E : Env} {l : Label} {next : Int64} (hpc : PcOk E (.call l) next st) {C : Nat}
     (hC : F + C ≤ N) {Q : MachineData → MachineData → Prop}
-    (hspec : Spec (Labels.label l) (fun d ↦ StackOk d C) Q)
+    (hspec : Spec (Kraken.Labels.label! l) (fun d ↦ StackOk d C) Q)
     (hQ : ∀ m m', Q m m' → SameOutside m.dmem m'.dmem (InRange (stackBelow m C) C) ∧ Saved m m')
     {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = next → Q st.data st'.data → Live m0 st'.data F N 8 used slots →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st :=
+      Eventually (step1 Host.exe Host.gotSlot?) R st') :
+    Eventually (step1 Host.exe Host.gotSlot?) R st :=
   call_then hpc hspec (h.1.stackOk g hC) fun st' hpc' hsp hq ↦
     cont st' hpc' hq (h.afterCall g hC hsp (hQ _ _ hq).2 (hQ _ _ hq).1)
 

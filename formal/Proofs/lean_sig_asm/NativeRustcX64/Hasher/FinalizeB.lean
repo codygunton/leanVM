@@ -44,7 +44,7 @@ variable [Host] {k : Nat}
 /-- **`PAD_FIRST`.** -/
 theorem stage3_spec (hp : Placed code k) {m0 m1 m : MachineData} (hpre : FinalizePre m0)
     (hs2 : Stage2 m0 m1 m) :
-    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + (NativeRustcX64.Common.Finalize.b5Offset + b5a.length)) ∧ Stage3 m0 m1 st.data)
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st => st.pc = Host.addrOf (k + (NativeRustcX64.Common.Finalize.b5Offset + b5a.length)) ∧ Stage3 m0 m1 st.data)
       ⟨m, Host.addrOf (k + NativeRustcX64.Common.Finalize.b5Offset)⟩ := by
   have g := geo_of hpre
   have hf := frAt_toNat g
@@ -128,7 +128,7 @@ theorem stage3_spec (hp : Placed code k) {m0 m1 m : MachineData} (hpre : Finaliz
 
 section
 omit [Host]
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- **A byte of the state after `b5b`**, from the frame's bytes before it. -/
 theorem b5b_byte {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) (hwf : env.WF)

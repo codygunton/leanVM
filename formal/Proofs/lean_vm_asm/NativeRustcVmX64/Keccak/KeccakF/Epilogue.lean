@@ -58,7 +58,7 @@ set_option linter.unusedSimpArgs false in
 /-- **The epilogue.** -/
 theorem epilogue_step {k : Nat} (hp : Placed Vm.KeccakF.code k) {m0 : MachineData}
     (hpre : NativeRustcVmX64.KeccakFPre m0) {m : MachineData} (hA : At m0 24 m) :
-    Eventually (step1 Host.exe) (fun st => st.pc = retOf m0 ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st => st.pc = retOf m0 ∧
       rspOf st.data = rspOf m0 + 8#64 ∧ NativeRustcVmX64.KeccakFPost m0 st.data)
       ⟨m, Host.addrOf (k + NativeRustcVmX64.Vm.KeccakF.b3Offset)⟩ := by
   obtain ⟨hstk, -, hmap, hnw, hap, -⟩ := hpre

@@ -17,7 +17,7 @@ variable [Host]
 private abbrev Goal (m : MachineData) (st : MachineState) :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ FingerprintsPost m st.data
 
-private abbrev DotSpec := Spec (Labels.label NativeRustcVmX64.Vm.Dot.entryLabel) DotPre DotPost
+private abbrev DotSpec := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Dot.entryLabel) DotPre DotPost
 
 private theorem weight_prefix (m : MachineData) (n : Nat) (hn : n ≤ 6) :
     slice m (reg m .rsi) (BitVec.ofNat 64 n) = (ewsOf m.dmem (reg m .rsi) 6).toArray.extract 0 n := by
@@ -52,8 +52,8 @@ private theorem call_dot {m : MachineData} {st : MachineState} {ev : Env} {next 
     (hax : NativeRustcVm.Apart a 24 (off (base m) j) (24 * n))
     (cont : ∀ st', st'.pc = next → rspOf st'.data = rspOf st.data + 8#64 →
       EWAt st'.data.dmem a (dot ((ewsOf m.dmem (reg m .rsi) 6).toArray.extract 0 n) xs.toArray) →
-      Changes st.data st'.data dotStack a 24 → Saved st.data st'.data → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Changes st.data st'.data dotStack a 24 → Saved st.data st'.data → Eventually (step1 Host.exe Host.gotSlot?) R st') :
+    Eventually (step1 Host.exe Host.gotSlot?) R st := by
   have hnum : (BitVec.ofNat 64 n).toNat = n := by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   have hap := apart_weight how hn
   have hpre : DotPre st.data := by
@@ -92,7 +92,7 @@ private theorem finish {m d : MachineData} {k : Nat} (hp : Placed code k)
     {x y z : EW} (hxy : EWsAt d.dmem (out m) [x,y]) (hz : EWAt d.dmem (off (base m) 8) z)
     (hr : ∀ d', EWsAt d'.dmem (out m) [x,y,z + ewOf m.dmem (reg m .r9)] →
       Changes m d' N (out m) 72 → Saved m d' → FingerprintsPost m d') :
-    Eventually (step1 Host.exe) (Goal m) ⟨d, Host.addrOf (k + b3Offset)⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal m) ⟨d, Host.addrOf (k + b3Offset)⟩ := by
   let rs := [(reg m .r9, 24), (out m, 72)]
   let e := env m d rs
   have hwf : e.WF := frame_wf ⟨Mapped.keeps (frame_mapped hst frame_le) hf.frame.kept, frame_noWrap hst frame_le⟩
@@ -162,7 +162,7 @@ private theorem third {m : MachineData} {st : MachineState} {k : Nat} (hp : Plac
         #[sepBytecodeW, ewOf m.dmem (reg m .r8), ewOf m.dmem (stackArg m 2)] →
       EWsAt d'.dmem (out m) [x,y,z + ewOf m.dmem (reg m .r9)] →
       Changes m d' N (out m) 72 → Saved m d' → FingerprintsPost m d') :
-    Eventually (step1 Host.exe) (Goal m) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal m) st := by
   obtain ⟨hst, hargs, hw, -, -, hbi, hsh, ha, ho, how, -, -, hobi, hosh, hosa, hoa⟩ := h
   have wf := wf1 hst frame_le hf.frame.kept ⟨hbi.1,hbi.2.1⟩ hbi.2.2 (vars := fun _ ↦ 0) (ret := 0)
   refine exec_at (infix_of ((infix_take b2 9).trans b2_in_code (by simp [b2])) (by simp [b2]) hp)
@@ -235,7 +235,7 @@ private theorem second {m : MachineData} {st : MachineState} {k : Nat} (hp : Pla
           #[sepBytecodeW, ewOf m.dmem (reg m .r8), ewOf m.dmem (stackArg m 2)] →
       EWsAt d'.dmem (out m) [x,y,z + ewOf m.dmem (reg m .r9)] →
       Changes m d' N (out m) 72 → Saved m d' → FingerprintsPost m d') :
-    Eventually (step1 Host.exe) (Goal m) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal m) st := by
   have hpre := h
   obtain ⟨hst, hargs, hw, hmem, hmi, -, -, ha, ho, how, hom, homi, -, -, hosa, hoa⟩ := hpre
   have hmemMatch : ∀ {d : MachineData} (b : BF m 8 d) {ret},
@@ -349,8 +349,8 @@ private theorem second {m : MachineData} {st : MachineState} {k : Nat} (hp : Pla
   exact third hp hdot h hf6 hp6 hxy (fun d' z hz ↦ hr d' _ z (by simp [xs]) hz)
 
 public theorem fingerprints_spec {k : Nat} (hp : Placed code k)
-    (hdot : Spec (Labels.label NativeRustcVmX64.Vm.Dot.entryLabel) DotPre DotPost) :
-    Spec (Labels.label NativeRustcVmX64.Vm.Fingerprints.entryLabel) FingerprintsPre FingerprintsPost := by
+    (hdot : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Dot.entryLabel) DotPre DotPost) :
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Fingerprints.entryLabel) FingerprintsPre FingerprintsPost := by
   intro m h
   have hpre := h
   obtain ⟨hst, hargs, hw, -, -, -, -, ha, ho, how, -, -, -, -, -, hoa⟩ := hpre

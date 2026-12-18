@@ -42,7 +42,7 @@ theorem tail (hp : Placed code k) {m0 : MachineData} (hst : StackOk m0 absorbSta
     (hr15 : reg st.data .r15 = reg m0 .rsi)
     (hsp : SpongeAt st.data.dmem (reg m0 .rdi) sp0)
     (hso : NativeRustcVm.SameOutside m0.dmem st.data.dmem (Out m0)) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st' ↦ st'.pc = retOf m0 ∧
       rspOf st'.data = rspOf m0 + 8#64 ∧
       SpongeAt st'.data.dmem (reg m0 .rdi)
         { sp0 with pending := sp0.pending.push (x, .ofBitVec (reg m0 .rdx)) } ∧

@@ -50,7 +50,7 @@ theorem bytesAt_slice {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : Bytes
 
 namespace Run
 
-variable (r : Run) [Labels]
+variable (r : Run) [Kraken.Labels]
 
 /-- A pushed register in the frame: the word at `16888 + 8 j`. -/
 theorem load_saved {m : MachineData} (hF : r.Frame m) (vars : Nat → BitVec 64) (ret : BitVec 64)
@@ -96,7 +96,7 @@ variable [Host]
 callee-saved registers and mapped bytes. -/
 theorem epilogue (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r.Pre)
     (m : MachineData) (hF : r.Frame m) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf r.m0 ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ st.pc = retOf r.m0 ∧
       rspOf st.data = rspOf r.m0 + 8#64 ∧ reg st.data .rax = reg m .rax ∧
       SameOutside r.m0.dmem st.data.dmem r.StackArea ∧ Saved r.m0 st.data)
       ⟨m, r.pc NativeRustcX64.Sphincs.SphincsVerify.b109Offset⟩ := by
@@ -134,14 +134,14 @@ theorem epilogue (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : 
 /-- **Returning `v`**: from a state of the frame at `b109` with RAX the boolean `v`, `Done v`. -/
 theorem done_of_epilogue (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r.Pre)
     (m : MachineData) (hF : r.Frame m) {v : Bool} (hx : reg m .rax = if v then 1 else 0) :
-    Eventually (step1 Host.exe) (r.Done v) ⟨m, r.pc NativeRustcX64.Sphincs.SphincsVerify.b109Offset⟩ :=
+    Eventually (step1 Host.exe Host.gotSlot?) (r.Done v) ⟨m, r.pc NativeRustcX64.Sphincs.SphincsVerify.b109Offset⟩ :=
   Eventually.mono (epilogue r hp hpre m hF) fun _ ⟨h1, h2, h3, h4, h5⟩ ↦
     ⟨h1, h2, h3.trans hx, h4, h5⟩
 
 /-- **Returning `0`** from `b108`, where a layer has no codeword or the root differs. -/
 theorem fail_return (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r.Pre)
     (m : MachineData) (hF : r.Frame m) :
-    Eventually (step1 Host.exe) (r.Done false) ⟨m, r.pc NativeRustcX64.Sphincs.SphincsVerify.b108Offset⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (r.Done false) ⟨m, r.pc NativeRustcX64.Sphincs.SphincsVerify.b108Offset⟩ := by
   have hk := Sphincs.SphincsVerify.b108_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hwf := r.frame_wf hpre hF.2.2.2 (fun _ ↦ 0) 0
   have hm : Sym.Match (r.env m (fun _ ↦ 0) 0) (Sym.init [frameRegion, 16, 8, 8] [(.rsp, .ptr 0 0)]) m :=

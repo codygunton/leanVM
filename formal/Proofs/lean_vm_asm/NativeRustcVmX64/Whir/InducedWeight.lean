@@ -20,10 +20,10 @@ private theorem products (hp : Placed code k) (hkmul : KmulSpec) (hmul : MulSpec
     {j : Nat} {q : UInt64}
     (done : ∀ s : MachineState, s.pc = Host.addrOf (k + b6Offset) → ProdBase m j q s.data →
       reg s.data .rbp = loc m 152 → EWAt s.data.dmem (loc m 40) (prod m j q (len m)) →
-      Eventually (step1 Host.exe) (Goal m) s)
+      Eventually (step1 Host.exe Host.gotSlot?) (Goal m) s)
     (n : Nat) (i : Nat) (s : MachineState) (hn : len m - i ≤ n)
     (hpc : s.pc = Host.addrOf (k + b11Offset)) (h : Inner m j q i s.data) :
-    Eventually (step1 Host.exe) (Goal m) s := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal m) s := by
   induction n generalizing i s with
   | zero => have := h.hi; omega
   | succ n ih =>
@@ -33,7 +33,7 @@ private theorem products (hp : Placed code k) (hkmul : KmulSpec) (hmul : MulSpec
 private theorem queries (hp : Placed code k) (hat : AtTableSpec) (hkmul : KmulSpec)
     (hmul : MulSpec) (p : Pre m) (n j : Nat) (s : MachineState) (hn : (qs m).size - j ≤ n)
     (hpc : s.pc = Host.addrOf (k + b8Offset)) (h : Outer m j s.data) :
-    Eventually (step1 Host.exe) (Goal m) s := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal m) s := by
   induction n generalizing j s with
   | zero => have := h.hj; omega
   | succ n ih =>
@@ -47,7 +47,7 @@ private theorem queries (hp : Placed code k) (hat : AtTableSpec) (hkmul : KmulSp
 /-- `induced_weight` at a dimension supplied by the WHIR level schedule. -/
 theorem inducedWeight_spec (hp : Placed code k) (htab : TableSpec) (hsat : AtTableSpec)
     (hkmul : KmulSpec) (hmul : MulSpec) (hmemcpy : MemSpec) :
-    Spec (Labels.label entryLabel) Pre InducedWeightPost := by
+    Spec (Kraken.Labels.label! entryLabel) Pre InducedWeightPost := by
   intro m hpre
   rw [hp.label entry_at]
   exact entry hp htab hmemcpy hpre fun s hpc h ↦

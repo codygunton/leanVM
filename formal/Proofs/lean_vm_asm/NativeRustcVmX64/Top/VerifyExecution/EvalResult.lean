@@ -36,8 +36,8 @@ private theorem guardLimb (hp : Placed code k) {a : Region} {m0 : MachineData} (
     (hzero : ∀ st' : MachineState, Match (wenv m0 st.data 0) (after b workS) st'.data → OkAl st'.data false)
     (cont : ∀ st' : MachineState, c = v → At m0 st'.data → st'.data.dmem = st.data.dmem →
       OkAl st'.data false → st'.pc = Host.addrOf (k + j + b.length) →
-      Eventually (step1 Host.exe) (Done a m0 R) st') :
-    Eventually (step1 Host.exe) (Done a m0 R) st := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Done a m0 R) st') :
+    Eventually (step1 Host.exe Host.gotSlot?) (Done a m0 R) st := by
   obtain ⟨hwf, hm⟩ := h.envW g (ret := 0)
   refine exec_at (infix_of hin hne hp) hx hwf nofun hpc hm fun st' hm' hpc' ↦ ?_
   simp only [WorkTestOk, Bool.and_eq_true, List.isEmpty_iff, beq_iff_eq] at hok
@@ -71,7 +71,7 @@ private theorem compareValue (hp : Placed code k) {a : Region} {m0 : MachineData
     {s : TState} (hts : TStateAt st.data.dmem (reg m0 .rdi) a s) (c v : EW)
     (hv : NativeRustcVm.EWAt st.data.dmem (off (reg m0 .r8) bytecodeValueOff) v)
     (hc : NativeRustcVm.EWAt st.data.dmem (off (fb m0) 56) c) :
-    Eventually (step1 Host.exe) (Done a m0 (if c == v then some ((), s) else none)) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Done a m0 (if c == v then some ((), s) else none)) st := by
   obtain ⟨hv0, hv1, hv2⟩ := limbsAt hv
   obtain ⟨hc0, hc1, hc2⟩ := limbsAt hc
   refine guardLimb hp g b21_in_code (by simp [b21]) exit_b21 ok_b21.1 h hpc hc0 hv0
@@ -127,7 +127,7 @@ theorem evalResult (hp : Placed code k) {a : Region} {m0 : MachineData} (g : Geo
     {s : TState} (hts : TStateAt st.data.dmem (reg m0 .rdi) a s) (v : EW) (ev : Option EW)
     (hout : OptEWAt st.data.dmem (off (fb m0) 48) ev)
     (hv : NativeRustcVm.EWAt st.data.dmem (off (reg m0 .r8) bytecodeValueOff) v) :
-    Eventually (step1 Host.exe) (Done a m0 (ev.bind fun c ↦ if c == v then some ((), s) else none))
+    Eventually (step1 Host.exe Host.gotSlot?) (Done a m0 (ev.bind fun c ↦ if c == v then some ((), s) else none))
       st := by
   obtain ⟨hwf, hm⟩ := h.env g (ret := 0)
   refine exec_at (infix_of b20_in_code (by simp [b20]) hp) exit_b20 hwf nofun hpc hm

@@ -31,7 +31,7 @@ theorem write_spec (hp : Placed code k) (hpre : ClimbLevelPre a s ns m0) {i j : 
     (hdig : NativeRustcVm.WordsAt st.data.dmem (off (fb m0) 72) ((ns[i]'R.hi).parent sib).digest.toList)
     (h12 : reg st.data .r12 = (ns[i]'R.hi).key.toBitVec) (h15 : reg st.data .r15 = BitVec.ofNat 64 j)
     (hsi : reg st.data .rsi = reg m0 .rsi) :
-    Eventually (step1 Host.exe) (fun st' ↦ Fin a s ns m0 st' ∨
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st' ↦ Fin a s ns m0 st' ∨
       ∃ ps' s'', st'.pc = Host.addrOf (k + b2Offset) ∧ Inv m0 a s ns j ps' s'' st'.data) st := by
   have hst := hpre.1
   have g := geo hst
@@ -157,9 +157,9 @@ theorem write_spec (hp : Placed code k) (hpre : ClimbLevelPre a s ns m0) {i j : 
 
 /-- **A node, from `Ready` to the next head or the end.** -/
 theorem tail_spec (hp : Placed code k)
-    (hhp : Spec (Labels.label NativeRustcVmX64.Vm.HashPair.entryLabel) HashPairPre HashPairPost)
+    (hhp : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.HashPair.entryLabel) HashPairPre HashPairPost)
     (hpre : ClimbLevelPre a s ns m0) {i : Nat} {st : MachineState} (h : ReadyAt k m0 a s ns i st) :
-    Eventually (step1 Host.exe) (fun st' ↦ Fin a s ns m0 st' ∨
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st' ↦ Fin a s ns m0 st' ∨
       ∃ j ps' s'', i < j ∧ st'.pc = Host.addrOf (k + b2Offset) ∧
         Inv m0 a s ns j ps' s'' st'.data) st := by
   obtain ⟨j, ps, sib, s', R, hpc⟩ := h
@@ -210,7 +210,7 @@ theorem tail_spec (hp : Placed code k)
         vr.eval env = (if (ns[i]'R.hi).key % 2 = 0 then off (fb m0) 16 else reg st.data .rbx)) →
       (if (ns[i]'R.hi).key % 2 = 0 then (L, Rd) = ((ns[i]'R.hi).digest, sib)
         else (L, Rd) = (sib, (ns[i]'R.hi).digest)) →
-      Eventually (step1 Host.exe) (fun st' ↦ Fin a s ns m0 st' ∨
+      Eventually (step1 Host.exe Host.gotSlot?) (fun st' ↦ Fin a s ns m0 st' ∨
         ∃ j' ps' s'', i < j' ∧ st'.pc = Host.addrOf (k + b2Offset) ∧
           Inv m0 a s ns j' ps' s'' st'.data) st := by
     intro cb nb co no vl vr L Rd x hcin hcne hnin hnne hcx hcok hnext hnx hnxc hnok hgo hpc0 hv hLR

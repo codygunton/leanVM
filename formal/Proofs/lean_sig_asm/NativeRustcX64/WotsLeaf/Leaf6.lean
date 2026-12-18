@@ -46,7 +46,7 @@ theorem b48_facts : ∃ S : SState, exec b48 outS = some (S, .jump label_25) ∧
   ⟨_, run_b48, by decide +kernel, by decide +kernel, by decide +kernel⟩
 
 section
-variable (r : Run) [Labels]
+variable (r : Run) [Kraken.Labels]
 
 /-- **The changes of a block of the output's environment** are in the frame below the saved
 registers or in the output. -/
@@ -109,7 +109,7 @@ tag byte 1, then the return. -/
 theorem stage7 (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre) {x D : List UInt8}
     {m : MachineData} (hF : r.Frame m) (hK : r.LeafK x m)
     (hD : BytesAt m.dmem (r.off 1528) D) (hDl : D.length = 32) :
-    Eventually (step1 Host.exe) (r.Done (1 :: (x ++ D.take 20)))
+    Eventually (step1 Host.exe Host.gotSlot?) (r.Done (1 :: (x ++ D.take 20)))
       ⟨m, Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b48Offset)⟩ := by
   have hwf := r.none_wf hpre hF.2.2.2 (fun _ ↦ 0) 0
   have hm : Match (r.noneEnv m (fun _ ↦ 0) 0) outS m := by

@@ -22,7 +22,7 @@ def baseW (m0 : MachineData) (i : Nat) : List (Nat × UInt64) := cws m0 ++ walks
 
 def loopW (m0 : MachineData) (i : Nat) (f : EW) : List (Nat × UInt64) := baseW m0 i ++ ewW 144 f
 
-structure Rd [Labels] (a : NativeRustcVm.Region) (s : TState) (heights : Array Nat)
+structure Rd [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (heights : Array Nat)
     (forms : Array (Array FormW)) (m0 : MachineData) (i : Nat) (acc : Acc) (si : TState)
     (xs : Array EW) (s' : TState) (d : MachineData) : Prop where
   bd : Bd m0 384 N slots (outs m0) 8 d
@@ -30,7 +30,7 @@ structure Rd [Labels] (a : NativeRustcVm.Region) (s : TState) (heights : Array N
   r12 : reg d .r12 = evi m0 i + 736#64
   r13 : reg d .r13 = BitVec.ofNat 64 (tb i).width
   r14 : reg d .r14 = BitVec.ofNat 64 (16 + 40 * i)
-  r15 : reg d .r15 = (Labels.label tablesL).toBitVec
+  r15 : reg d .r15 = (Kraken.Labels.label! tablesL).toBitVec
   rbx : reg d .rbx = BitVec.ofNat 64 (cursorAt i)
   rbp : reg d .rbp = fR m0 i + 15832#64
   it : It a m0 i acc.2.2 xs s' d
@@ -55,11 +55,11 @@ theorem loopW_le (m0 : MachineData) (i : Nat) (f : EW) :
     ∀ p ∈ loopW m0 i f, 8 ≤ p.1 ∧ p.1 + 8 ≤ 392 := by
   simp [loopW, baseW, cws, walks, ewW]
 
-theorem T_eq : T = (Labels.label tablesL).toBitVec := rfl
+theorem T_eq : T = (Kraken.Labels.label! tablesL).toBitVec := rfl
 
 theorem alias_tab {d : MachineData} {i : Nat} {ret : BitVec 64}
     (h14 : reg d .r14 = BitVec.ofNat 64 (16 + 40 * i))
-    (h15 : reg d .r15 = (Labels.label tablesL).toBitVec) :
+    (h15 : reg d .r15 = (Kraken.Labels.label! tablesL).toBitVec) :
     (Sym.bin .add .W64 (.reg .r14) (.reg .r15)).eval
         (E m0 d [(T + BitVec.ofNat 64 (40 * i), 40)] ret) =
       (E m0 d [(T + BitVec.ofNat 64 (40 * i), 40)] ret).base 1 + BitVec.ofInt 64 16 := by
@@ -104,17 +104,17 @@ structure Reading (a : NativeRustcVm.Region) (m0 : MachineData) (i : Nat) (acc :
   r12 : reg d .r12 = evi m0 i + 736#64
   r13 : reg d .r13 = BitVec.ofNat 64 (tb i).width
   r14 : reg d .r14 = BitVec.ofNat 64 (16 + 40 * i)
-  r15 : reg d .r15 = (Labels.label tablesL).toBitVec
+  r15 : reg d .r15 = (Kraken.Labels.label! tablesL).toBitVec
   rbx : reg d .rbx = BitVec.ofNat 64 (cursorAt i)
   rbp : reg d .rbp = fR m0 i + 15832#64
 
 private theorem prepare_read (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     {i : Nat} (hi : i < 6) {acc : Acc} {si : TState} {d : MachineData}
     (H : Head a s heights forms m0 i acc si d) {Q : MachineState → Prop}
-    (cont : ∀ st2, st2.pc = Labels.label NativeRustcVmX64.Vm.TStateReadScalars.entryLabel →
+    (cont : ∀ st2, st2.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.TStateReadScalars.entryLabel →
       retOf st2.data = Host.addrOf (k + b2Offset + b2.length) → Reading a m0 i acc si st2.data →
-      Eventually (step1 Host.exe) Q st2) :
-    Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + b1Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) Q st2) :
+    Eventually (step1 Host.exe Host.gotSlot?) Q ⟨d, Host.addrOf (k + b1Offset)⟩ := by
   have hwl := width_le hi
   let tab := T + BitVec.ofNat 64 (40 * i)
   have hwf1 : (E m0 d [(tab, 40)] 0).WF := wf_tab h hi H.bd.fr.kept
@@ -141,7 +141,7 @@ private theorem prepare_read (hp : Placed code k) (h : TableTermsPre a s heights
     rw [tw_get h H.bd hi (o := 1) (by decide), UInt64.toNat_toBitVec, tw_width hi,
       BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   change st1.pc = if !(SBool.cmp .ult .W64 (.load 1 8 8) (.lit 138)).eval _ then
-    Labels.label label_6 else Host.addrOf (k + b1Offset + b1.length) at hpc1
+    Kraken.Labels.label! label_6 else Host.addrOf (k + b1Offset + b1.length) at hpc1
   rw [hwidth] at hpc1
   have hb1 := (blockB h H.bd hwf1 hm1' (by decide +kernel : MidOk 384 8 slots S1 = true)
     (os := []) (by decide +kernel) nofun).1
@@ -203,7 +203,7 @@ private theorem prepare_read (hp : Placed code k) (h : TableTermsPre a s heights
     rw [rg2 (r := .rdx) (v := .reg .r13) rfl]
     change (reg st1.data .r13).toNat = _
     rw [e13, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-  change st2.pc = Labels.label NativeRustcVmX64.Vm.TStateReadScalars.entryLabel ∧
+  change st2.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.TStateReadScalars.entryLabel ∧
     retOf st2.data = Host.addrOf (k + b2Offset + b2.length) at hpc2
   refine cont st2 hpc2.1 hpc2.2 ⟨hb2', fw2, hts2, evs2, hlen2, ex0, ex1, ex2, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [rg2 (r := .r12) (v := .bin .add .W64 (.load 0 56 8) (.lit 736)) rfl, eval_add, e1ev]
@@ -217,13 +217,13 @@ private theorem prepare_read (hp : Placed code k) (h : TableTermsPre a s heights
 /-- Read exactly the current table width, retaining its prefix and handling transcript rejection. -/
 theorem read_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     (hh : heights.size = 6) (hf : forms.size = 6)
-    (hrs : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateReadScalars.entryLabel)
+    (hrs : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateReadScalars.entryLabel)
       (ReadScalarsPre a s) (ReadScalarsPost a s))
     {i : Nat} (hi : i < 6) {acc : Acc} {si : TState} {d : MachineData}
     (H : Head a s heights forms m0 i acc si d)
     (cont : ∀ xs s' d', Rd a s heights forms m0 i acc si xs s' d' →
-      Eventually (step1 Host.exe) (Goal a s heights forms m0) ⟨d', Host.addrOf (k + b4Offset)⟩) :
-    Eventually (step1 Host.exe) (Goal a s heights forms m0) ⟨d, Host.addrOf (k + b1Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Goal a s heights forms m0) ⟨d', Host.addrOf (k + b4Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s heights forms m0) ⟨d, Host.addrOf (k + b1Offset)⟩ := by
   refine prepare_read hp h hi H fun st2 hpc2 hret J ↦ ?_
   have hS := Pre.stack h
   have c0 := ctx h
@@ -337,7 +337,7 @@ theorem read_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     (os := []) (by decide +kernel) nofun).1
   have hc : cAl.eval (E m0 st3.data [] 0) = !((readScalars (tb i).width).run si).isSome :=
     cAl_eval q0
-  change st4.pc = if cAl.eval _ then Labels.label label_6 else Host.addrOf (k + b3Offset + b3.length) at hpc4
+  change st4.pc = if cAl.eval _ then Kraken.Labels.label! label_6 else Host.addrOf (k + b3Offset + b3.length) at hpc4
   rw [hc] at hpc4
   have kr : ∀ r ∈ csR, reg st4.data r = reg st2.data r := by
     intro r hr

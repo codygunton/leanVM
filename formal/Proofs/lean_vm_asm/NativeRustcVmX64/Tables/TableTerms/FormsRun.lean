@@ -13,14 +13,14 @@ open NativeRustcVmX64.Tables.Body NativeRustcVmX64.Sumcheck NativeRustcVmX64.Vm.
 
 @[expose] public section
 
-abbrev evalW [Labels] (m0 : MachineData) (i : Nat) (f c : EW) := consW m0 i f ++ ewW 168 c
+abbrev evalW [Kraken.Labels] (m0 : MachineData) (i : Nat) (f c : EW) := consW m0 i f ++ ewW 168 c
 
 /-- The frame's words after the forms: the constraint dot, the first two forms' values and the
 `TABLES` cursor. -/
-abbrev formsW [Labels] (m0 : MachineData) (i : Nat) (f c y0 y1 : EW) :=
+abbrev formsW [Kraken.Labels] (m0 : MachineData) (i : Nat) (f c y0 y1 : EW) :=
   evalW m0 i f c ++ ewW 264 y0 ++ ewW 288 y1 ++ saveTab i
 
-structure FormsDone [Labels] (a : NativeRustcVm.Region) (m0 : MachineData) (i : Nat) (acc : Acc)
+structure FormsDone [Kraken.Labels] (a : NativeRustcVm.Region) (m0 : MachineData) (i : Nat) (acc : Acc)
     (xs : Array EW) (s' : TState) (c y0 y1 y2 : EW) (d : MachineData) : Prop where
   bd : Bd m0 384 N slots (outs m0) 8 d
   fw : FW m0 d (formsW m0 i acc.2.1 c y0 y1)
@@ -111,7 +111,7 @@ theorem formArgs2 {d : MachineData} {ret : BitVec 64} {i : Nat} {f : FormW}
 
 /-- The arithmetic progression for the forms visits precisely the model's three forms. -/
 theorem eval_forms (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
-    (hev : ∀ f, Spec (Labels.label NativeRustcVmX64.Vm.Evaluate.entryLabel) (EvaluatePre f) (EvaluatePost f))
+    (hev : ∀ f, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Evaluate.entryLabel) (EvaluatePre f) (EvaluatePost f))
     {i : Nat} (hi : i < 6) {acc : Acc} {xs : Array EW} {s' : TState} {d : MachineData}
     (H : Cm a m0 i acc xs s' d) (hxs : xs.size = (tb i).width)
     {Q : MachineState → Prop}
@@ -119,8 +119,8 @@ theorem eval_forms (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
       ((forms.getD i #[]).getD 0 #[] |>.evaluate xs)
       ((forms.getD i #[]).getD 1 #[] |>.evaluate xs)
       ((forms.getD i #[]).getD 2 #[] |>.evaluate xs) d' →
-      Eventually (step1 Host.exe) Q ⟨d', Host.addrOf (k + b9Offset)⟩) :
-    Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + b6Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) Q ⟨d', Host.addrOf (k + b9Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) Q ⟨d, Host.addrOf (k + b6Offset)⟩ := by
   have hi' : i < forms.size := by rw [forms_size h]; exact hi
   have hr := forms_row h hi'
   have getForm : ∀ {data : MachineData} {o : Nat}, Bd m0 384 N slots (outs m0) o data →

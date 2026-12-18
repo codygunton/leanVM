@@ -14,12 +14,12 @@ namespace NativeRustcArm.Sym
 
 public section
 
-variable [Labels] {env : Env} {S S' : SState} {x : Exit} {m : MachineData} {w : RegWidth}
+variable [Kraken.Labels] {env : Env} {S S' : SState} {x : Exit} {m : MachineData} {w : RegWidth}
 
 /-- A conditional branch on `b`, which the symbolic condition `c` is. -/
 theorem branch_ok {c : SBool} {t : ConstExpr} (b : Bool) (hb : c.eval env = b) (hm : Match env S m)
     (h : Step.branch c t S = some (S', x)) (p : Std.Rco Int64) :
-    (if b then Effects.done ⟨m, t.evalBranchTarget p⟩ else Effects.done ⟨m, p.upper⟩).All
+    (if b then Kraken.Effects.done ⟨m, t.evalBranchTarget p⟩ else Kraken.Effects.done ⟨m, p.upper⟩).All
       (fun st => Match env S' st.data ∧ PcOk env x p.upper st) := by
   simp only [Step.branch, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.some.injEq,
     Prod.mk.injEq] at h
@@ -32,7 +32,7 @@ theorem ok_B (t : ConstExpr) : OpOk env (.B t) := by
   change (do let l ← target t; some (S, Exit.jump l)) = some (S', x) at h
   simp only [Option.bind_eq_bind, Option.bind_eq_some_iff, Option.some.injEq, Prod.mk.injEq] at h
   obtain ⟨l, hl, rfl, rfl⟩ := h
-  exact (show (Effects.done ⟨m, t.evalBranchTarget p⟩).All _ from ⟨hm, target_spec hl p⟩)
+  exact (show (Kraken.Effects.done ⟨m, t.evalBranchTarget p⟩).All _ from ⟨hm, target_spec hl p⟩)
 
 theorem ok_B_cond (cond : CondCode) (t : ConstExpr) : OpOk env (.B_cond cond t) := by
   intro S S' x m p _ hm h
@@ -85,7 +85,7 @@ theorem ok_BL (t : ConstExpr) : OpOk env (.BL t) := by
   change (do let l ← target t; some (S.setReg .X30 none, Exit.call l)) = some (S', x) at h
   simp only [Option.bind_eq_bind, Option.bind_eq_some_iff, Option.some.injEq, Prod.mk.injEq] at h
   obtain ⟨l, hl, rfl, rfl⟩ := h
-  exact (show (Effects.done ⟨{ m with regs := (m.regs.setRegOrZr RegOrZr.X30
+  exact (show (Kraken.Effects.done ⟨{ m with regs := (m.regs.setRegOrZr RegOrZr.X30
       (BitVec.ofInt 64 p.upper.toInt)) }, t.evalBranchTarget p⟩).All _ from
     ⟨hm.setX .X30 (fun _ h => nomatch h), target_spec hl p, retOf_bl _ _⟩)
 
@@ -96,7 +96,7 @@ theorem ok_RET (r : RegOrZr .W64) : OpOk env (.RET r) := by
   | XZR => cases h
   | reg r =>
     cases r <;> try cases h
-    exact (show (Effects.done ⟨m, Int64.ofInt (low .W64 m.regs.X30.toBitVec).toInt⟩).All _ from
+    exact (show (Kraken.Effects.done ⟨m, Int64.ofInt (low .W64 m.regs.X30.toBitVec).toInt⟩).All _ from
       ⟨hm, by simp only [PcOk, retOf, low_W64]⟩)
 
 theorem ok_ADRP (dst : RegOrZr .W64) (t : ConstExpr) : OpOk env (.ADRP dst t) := by

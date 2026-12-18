@@ -33,7 +33,7 @@ abbrev s1Q (s : TState) (Q : Array UInt64) (root : RootW) : TState :=
   { s with proof := s.proof.take (s.proof.length - nB Q root) }
 
 /-- **After the rows**: the `Rows` in the frame at `32`, the `TState` the state after them. -/
-structure RS [Labels] (a : NativeRustcVm.Region) (s : TState) (Q : Array UInt64) (m0 : MachineData)
+structure RS [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (Q : Array UInt64) (m0 : MachineData)
     (root : RootW) (d : MachineData) : Prop where
   fr : QF m0 8 d
   loc : Loc m0 root d
@@ -68,7 +68,7 @@ variable [Host] {a : NativeRustcVm.Region} {s : TState} {Q : Array UInt64} {m0 :
 theorem rows_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0) {root : RootW}
     (hok : RootOk s m0 root) {st : MachineState} (hpc : st.pc = Host.addrOf (k + b11Offset))
     (h : At11 a s Q m0 root st.data) :
-    Eventually (step1 Host.exe)
+    Eventually (step1 Host.exe Host.gotSlot?)
       (fun st' ↦ Goal a s Q m0 st' ∨ RS a s Q m0 root st'.data ∧
         (st'.pc = Host.addrOf (k + b15Offset) ∧ (PQ Q).length ≠ 0 ∨
           st'.pc = Host.addrOf (k + b18Offset) ∧ (PQ Q).length = 0)) st := by

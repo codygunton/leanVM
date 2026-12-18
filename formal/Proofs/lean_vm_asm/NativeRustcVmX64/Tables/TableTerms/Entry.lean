@@ -17,20 +17,20 @@ public section
 variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat}
   {forms : Array (Array FormW)} {m0 : MachineData}
 
-theorem lbl_entry (hp : Placed code k) : Labels.label NativeRustcVmX64.Vm.TableTerms.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.TableTerms.b0Offset) :=
+theorem lbl_entry (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmX64.Vm.TableTerms.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.TableTerms.b0Offset) :=
   hp.label NativeRustcVmX64.Vm.TableTerms.entry_at
-theorem lbl_1 (hp : Placed code k) : Labels.label NativeRustcVmX64.Vm.TableTerms.label_1 = Host.addrOf (k + NativeRustcVmX64.Vm.TableTerms.b1Offset) :=
+theorem lbl_1 (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmX64.Vm.TableTerms.label_1 = Host.addrOf (k + NativeRustcVmX64.Vm.TableTerms.b1Offset) :=
   hp.label NativeRustcVmX64.Vm.TableTerms.label_1_at
-theorem lbl_6 (hp : Placed code k) : Labels.label NativeRustcVmX64.Vm.TableTerms.label_6 = Host.addrOf (k + NativeRustcVmX64.Vm.TableTerms.b15Offset) :=
+theorem lbl_6 (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmX64.Vm.TableTerms.label_6 = Host.addrOf (k + NativeRustcVmX64.Vm.TableTerms.b15Offset) :=
   hp.label NativeRustcVmX64.Vm.TableTerms.label_6_at
-theorem lbl_7 (hp : Placed code k) : Labels.label NativeRustcVmX64.Vm.TableTerms.label_7 = Host.addrOf (k + NativeRustcVmX64.Vm.TableTerms.b16Offset) :=
+theorem lbl_7 (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmX64.Vm.TableTerms.label_7 = Host.addrOf (k + NativeRustcVmX64.Vm.TableTerms.b16Offset) :=
   hp.label NativeRustcVmX64.Vm.TableTerms.label_7_at
 
 theorem addr_eq {i j : Nat} (h : i = j) : Host.addrOf i = Host.addrOf j := by rw [h]
 
 /-- A machine state at an address. -/
 theorem at_pc {st : MachineState} {pc : Int64} (h : st.pc = pc) {R : MachineState → Prop}
-    (H : Eventually (step1 Host.exe) R ⟨st.data, pc⟩) : Eventually (step1 Host.exe) R st := by
+    (H : Eventually (step1 Host.exe Host.gotSlot?) R ⟨st.data, pc⟩) : Eventually (step1 Host.exe Host.gotSlot?) R st := by
   obtain ⟨d, q⟩ := st
   simp only at h
   subst h
@@ -68,8 +68,8 @@ private theorem entryW72 : WordW 0 72 (.load 1 0 8) S0 := by decide +kernel
 theorem entry (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     {R : MachineState → Prop}
     (cont : ∀ d, Head a s heights forms m0 0 (0, 0, #[]) s d →
-      Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b1Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨d, Host.addrOf (k + b1Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
   have hS := Pre.stack h
   have hwf : (E m0 m0 [(argA m0, 32)] 0).WF := wf_args h (fun _ h ↦ h)
   have hal : ∀ o : Nat, (Sym.ptr 0 ((392 + o : Nat) : Int)).eval (E m0 m0 [(argA m0, 32)] 0) =

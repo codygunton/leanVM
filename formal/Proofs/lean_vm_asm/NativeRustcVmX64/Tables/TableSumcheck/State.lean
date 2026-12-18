@@ -60,7 +60,7 @@ def res (s : TState) (heights : Array Nat) (bus : BusResultW) (m0 : MachineData)
     (tgt m0)).run s
 
 /-- What `table_sumcheck` reaches. -/
-abbrev Goal [Labels] (a : NativeRustcVm.Region) (s : TState) (heights : Array Nat) (bus : BusResultW)
+abbrev Goal [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (heights : Array Nat) (bus : BusResultW)
     (m0 : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
     TableSumcheckPost a s heights bus m0 st.data
@@ -77,7 +77,7 @@ namespace Pre
 
 public section
 
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {bus : BusResultW}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {bus : BusResultW}
   {m0 : MachineData} (h : TableSumcheckPre a s heights bus m0)
 include h
 
@@ -121,10 +121,10 @@ theorem slots_le : ∀ p ∈ slots, 960 ≤ p.1 ∧ p.1 + 8 ≤ 1008 := by decid
 theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {bus : BusResultW}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {bus : BusResultW}
   {m0 : MachineData}
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem rin_sub {m : MachineData} {x : BitVec 64} {n N o k : Nat}
     {ws : List NativeRustcVm.Region} (h : ReadIn m x n N ws) (hk : o + k ≤ n) :
     ReadIn m (x + BitVec.ofNat 64 o) k N ws := by

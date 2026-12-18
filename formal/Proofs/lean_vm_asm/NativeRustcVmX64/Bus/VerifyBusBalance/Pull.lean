@@ -14,17 +14,17 @@ open NativeRustcVm (EWAt EWsAt WordAt)
 public section
 
 abbrev FingerprintsSpec [Host] :=
-  Spec (Labels.label NativeRustcVmX64.Vm.Fingerprints.entryLabel) FingerprintsPre FingerprintsPost
+  Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Fingerprints.entryLabel) FingerprintsPre FingerprintsPost
 
 abbrev AccumulateSpec [Host] := ∀ L rows bl F SL,
-  Spec (Labels.label NativeRustcVmX64.Vm.AccumulateSide.entryLabel)
+  Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.AccumulateSide.entryLabel)
     (AccumulateSidePre L rows bl F SL) (AccumulateSidePost L rows bl F SL)
 
 abbrev ExtendPointSpec [Host] :=
-  Spec (Labels.label NativeRustcVmX64.Vm.BufEW63Extend.entryLabel) (BufEWExtendPre 63) (BufEWExtendPost 63)
+  Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BufEW63Extend.entryLabel) (BufEWExtendPre 63) (BufEWExtendPost 63)
 
 /-- The state before b45, with the push total and the saved PC in their first spill slots. -/
-structure AtPull [Labels] (a : NativeRustcVm.Region) (s0 : TState) (L : LayoutW) (m0 : MachineData)
+structure AtPull [Kraken.Labels] (a : NativeRustcVm.Region) (s0 : TState) (L : LayoutW) (m0 : MachineData)
     (w : Array EW) (beta : EW) (pt tv mem : Array EW) (mf bf share : EW) (bp : Array EW) (bv : EW)
     (s : TState) (d : MachineData) : Prop where
   fr : St m0 88 d
@@ -40,7 +40,7 @@ structure AtPull [Labels] (a : NativeRustcVm.Region) (s0 : TState) (L : LayoutW)
   pc : WordAt d.dmem (loc m0 104) (gpow (2 ^ L.logBytecode - 1)).c0
 
 /-- The three spilled pointer arguments are shared by both fingerprint calls. -/
-theorem fp_args [Labels] {m0 d d' : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
+theorem fp_args [Kraken.Labels] {m0 d d' : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
     {S : SState} (hm : Match (frameEnv m0 d 7120 rest (fun _ ↦ 0) ret) S d')
     (fr : St m0 48 d') (hw : Wrote 0 fargWords S)
     (h0 : reg d' .rdi = loc m0 2168) (h1 : reg d' .rsi = loc m0 3832)
@@ -58,7 +58,7 @@ variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : Mac
 theorem active_acc (h : VerifyBusBalancePre a s0 L m0) (hacc : AccumulateSpec)
     {d : MachineData} {ret : BitVec 64} {S : SState} {st : MachineState} {next : Int64}
     (hm : Match (frameEnv m0 d 7120 [] (fun _ ↦ 0) ret) S st.data)
-    (fr : St m0 0 st.data) (hpc : st.pc = Labels.label NativeRustcVmX64.Vm.AccumulateSide.entryLabel ∧
+    (fr : St m0 0 st.data) (hpc : st.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.AccumulateSide.entryLabel ∧
       retOf st.data = next)
     {side ol : Nat} (hside : side < 3) {it : NativeRustcVm.Data.Item}
     (hit : it.bytes = (sideBlocks side).flatMap NativeRustcVm.Data.Block.bytes)
@@ -85,8 +85,8 @@ theorem active_acc (h : VerifyBusBalancePre a s0 L m0) (hacc : AccumulateSpec)
         NativeRustcVm.InRange (stackBelow st.data accumulateSideStack) accumulateSideStack q ∨ AccWrites m0 192 q) →
       Kept st.data.dmem m2.dmem →
       (∀ r, calleeSaved r = true → m2.regs.get64 r = st.data.regs.get64 r) →
-      Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨m2, next⟩) :
-    Eventually (step1 Host.exe) (Goal a s0 L m0) st := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Goal a s0 L m0) ⟨m2, next⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s0 L m0) st := by
   have sa {i : Nat} {v : Sym} {x : UInt64} (hI : (8 + 8*i, v) ∈ accWords ol (2240 + 24*side) p)
       (hL : 8 + 8*i + 8 ≤ 7128) (he : v.eval (frameEnv m0 d 7120 [] (fun _ ↦ 0) ret) = x.toBitVec) :
       stackArg st.data i = x.toBitVec := stackArg_at fr.frame.sp (by
@@ -144,7 +144,7 @@ private theorem pull_acc (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0
     (hfP : EWsAt d.dmem (loc m0 2168)
       (fingerprints w mem (pt.extract 0 L.logMemory) (pt.extract 0 L.logBytecode) share
         (gpow (2 ^ L.logBytecode - 1)) mf bf).toList) :
-    Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b46Offset)⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b46Offset)⟩ := by
   have hS := pre_stack h
   let E := frameEnv m0 d 7120 [] (fun _ ↦ 0) (Host.addrOf (k + b46Offset + b46.length)).toBitVec
   have hwf : E.WF := wf0 h fr.frame.kept
@@ -164,7 +164,7 @@ private theorem pull_acc (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0
   have hfp' := NativeRustcVm.Tables.EWsAt.of_same hfP
     (hk.sameIn (n := 72) (by decide : (2168, 2240) ∈ sideIv ++ [(1880, 1904), (2168, 2240)])
       (by decide) (by decide)) (Nat.le_refl 72)
-  have hpc' : st.pc = Labels.label NativeRustcVmX64.Vm.AccumulateSide.entryLabel ∧
+  have hpc' : st.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.AccumulateSide.entryLabel ∧
       retOf st.data = Host.addrOf (k + b47Offset) := by
     change st.pc = _ ∧ retOf st.data = Host.addrOf (k + b46Offset + b46.length) at hpc
     rwa [Nat.add_assoc, show b46Offset + b46.length = b47Offset by decide +kernel] at hpc
@@ -202,7 +202,7 @@ theorem pull_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     (hfs : FingerprintsSpec) (hacc : AccumulateSpec) (hext : ExtendPointSpec)
     {d : MachineData} {w pt tv mem bp : Array EW} {beta mf bf share bv : EW} {s : TState}
     (hi : AtPull a s0 L m0 w beta pt tv mem mf bf share bp bv s d) :
-    Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b45Offset)⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b45Offset)⟩ := by
   have hS := pre_stack h
   let E := frameEnv m0 d 7120 [] (fun _ ↦ 0) (Host.addrOf (k + b45Offset + b45.length)).toBitVec
   have hwf : E.WF := wf0 h hi.fr.frame.kept
@@ -238,7 +238,7 @@ theorem pull_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     copy_ew hm rfl (by decide) (fun p hq ↦ hwr p (List.mem_append_left _ (List.mem_append_right _ (by
       simp only [pullConstWords, totalCopy, List.mem_cons, List.not_mem_nil, or_false] at hq ⊢
       tauto)))) hi.locals.bytecodeCount
-  have hpc' : st.pc = Labels.label NativeRustcVmX64.Vm.Fingerprints.entryLabel ∧
+  have hpc' : st.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.Fingerprints.entryLabel ∧
       retOf st.data = Host.addrOf (k + b46Offset) := by
     change st.pc = _ ∧ retOf st.data = Host.addrOf (k + b45Offset + b45.length) at hpc
     rwa [Nat.add_assoc, show b45Offset + b45.length = b46Offset by decide +kernel] at hpc

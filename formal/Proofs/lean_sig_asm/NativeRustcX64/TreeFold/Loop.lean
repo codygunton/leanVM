@@ -22,7 +22,7 @@ variable [Host] {k : Nat}
 /-- **One level of the loop.** -/
 theorem iter_spec (hp : Placed code k) (hc : Callees) {m0 m : MachineData} (hpre : TreeFoldPre m0)
     {z : Nat} {cur : List UInt8} (hz : z < nOf m0) (hinv : Inv m0 z z cur m) :
-    Eventually (step1 Host.exe)
+    Eventually (step1 Host.exe Host.gotSlot?)
       (fun st => ((z + 1 < nOf m0 ∧ st.pc = Host.addrOf (k + label_1Offset)) ∨
         (z + 1 = nOf m0 ∧ st.pc = Host.addrOf (k + b7Offset))) ∧
         Inv m0 (z + 1) (z + 1) (stepOf (seedOf m0) (keyOf m0) (pathOf m0) z cur) st.data)
@@ -61,7 +61,7 @@ done. -/
 theorem loop_spec (hp : Placed code k) (hc : Callees) {m0 m : MachineData}
     (hpre : TreeFoldPre m0) {z : Nat} (hz : z < nOf m0)
     (hinv : Inv m0 z z (foldTo (seedOf m0) (keyOf m0) (leafOf m0) (pathOf m0) z) m) :
-    Eventually (step1 Host.exe)
+    Eventually (step1 Host.exe Host.gotSlot?)
       (fun st => st.pc = Host.addrOf (k + b7Offset) ∧
         Inv m0 (nOf m0) (nOf m0) (foldTo (seedOf m0) (keyOf m0) (leafOf m0) (pathOf m0) (nOf m0))
           st.data)

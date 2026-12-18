@@ -37,7 +37,7 @@ def L3a (r : Run) : List (Nat × Nat × List UInt8) :=
 def L3 (r : Run) : List (Nat × Nat × List UInt8) := L3a r ++ [(768, 800, slice r.sigB 5572 800)]
 
 /-- **At `b23`**: three layers parsed; EBX layer 0's counter little-endian. -/
-def LS3 (r : Run) [Labels] (m : MachineData) : Prop :=
+def LS3 (r : Run) [Kraken.Labels] (m : MachineData) : Prop :=
   r.Frame m ∧ Facts r m.dmem (L3 r) ∧ RB r m ∧ Low4 (reg m .rbx) (slice r.sigB 3760 4).reverse
 
 end
@@ -50,7 +50,7 @@ macro "facts_dec3" : tactic => `(tactic| (
     List.nil_append, List.singleton_append, List.append_assoc]
   facts_dec))
 
-theorem l2c_split (r : Run) [Labels] {d : DataMem} (h : Facts r d (L2c r)) :
+theorem l2c_split (r : Run) [Kraken.Labels] {d : DataMem} (h : Facts r d (L2c r)) :
     Facts r d (Lk r) ∧ BytesAt d (r.off 8) (slice r.sigB 4664 4) ∧
       BytesAt d (r.off 16) (slice r.sigB 5568 4) := by
   simp only [L2c, L2, L1p, L1c, L1, L0p, L0c, L0, Lk, base3, List.cons_append, List.nil_append,
@@ -62,7 +62,7 @@ variable (r : Run) [Host]
 /-- **`b18`**: the counter at `16`, the chain values at `1568` and `8344`. -/
 theorem layer2_b18 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}
     (h : LS2 r m) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b19Offset ∧ r.Frame st.data ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ st.pc = r.pc b19Offset ∧ r.Frame st.data ∧
       Facts r st.data.dmem (L2c r) ∧ BytesAt st.data.dmem (r.off 8344) (slice r.sigB 5572 800) ∧
       RB r st.data) ⟨m, r.pc b18Offset⟩ := by
   obtain ⟨hF, hL, ⟨hbp, h12, h15⟩, -, -, -⟩ := h
@@ -96,7 +96,7 @@ theorem layer2_b18 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : Mac
 theorem layer2_b19 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}
     (h : r.Frame m ∧ Facts r m.dmem (L2c r) ∧ BytesAt m.dmem (r.off 8344) (slice r.sigB 5572 800) ∧
       RB r m) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b20Offset ∧ r.Frame st.data ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ st.pc = r.pc b20Offset ∧ r.Frame st.data ∧
       Facts r st.data.dmem (L3a r) ∧ BytesAt st.data.dmem (r.off 16088) (slice r.sigB 5572 800) ∧
       RB r st.data ∧ Run.RegIs st.data .r15 (r.off 16088) ∧
       Low4 (reg st.data .rbx) (slice r.sigB 3760 4).reverse) ⟨m, r.pc b19Offset⟩ := by
@@ -144,7 +144,7 @@ theorem layer2_b19 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : Mac
 /-- **`b20`**: `memcpy(9144, 16088, 800)`. -/
 theorem layer2_b20 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}
     (h : r.Frame m ∧ Facts r m.dmem (L3a r) ∧ BytesAt m.dmem (r.off 16088) (slice r.sigB 5572 800) ∧ RB r m ∧ Run.RegIs m .r15 (r.off 16088) ∧ Low4 (reg m .rbx) ((slice r.sigB 3760 4).reverse)) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b21Offset ∧ r.Frame st.data ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ st.pc = r.pc b21Offset ∧ r.Frame st.data ∧
       Facts r st.data.dmem (L3a r) ∧ BytesAt st.data.dmem (r.off 9144) (slice r.sigB 5572 800) ∧ RB r st.data ∧ Run.RegIs st.data .r15 (r.off 16088) ∧ Run.RegIs st.data .r14 (r.off 9144) ∧ Low4 (reg st.data .rbx) ((slice r.sigB 3760 4).reverse))
       ⟨m, r.pc b20Offset⟩ := by
   obtain ⟨hF, hL, hcv, ⟨hbp, h12, h15⟩, hr13, hlow⟩ := h
@@ -159,7 +159,7 @@ theorem layer2_b20 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : Mac
 /-- **`b21`**: `memcpy(14488, 9144, 800)`. -/
 theorem layer2_b21 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}
     (h : r.Frame m ∧ Facts r m.dmem (L3a r) ∧ BytesAt m.dmem (r.off 9144) (slice r.sigB 5572 800) ∧ RB r m ∧ Run.RegIs m .r14 (r.off 9144) ∧ Low4 (reg m .rbx) ((slice r.sigB 3760 4).reverse)) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b22Offset ∧ r.Frame st.data ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ st.pc = r.pc b22Offset ∧ r.Frame st.data ∧
       Facts r st.data.dmem (L3a r) ∧ BytesAt st.data.dmem (r.off 14488) (slice r.sigB 5572 800) ∧ RB r st.data ∧ Run.RegIs st.data .r14 (r.off 9144) ∧ Run.RegIs st.data .r15 (r.off 14488) ∧ Low4 (reg st.data .rbx) ((slice r.sigB 3760 4).reverse))
       ⟨m, r.pc b21Offset⟩ := by
   obtain ⟨hF, hL, hcv, ⟨hbp, h12, h15⟩, hrbx, hlow⟩ := h
@@ -174,7 +174,7 @@ theorem layer2_b21 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : Mac
 /-- **`b22`**: `memcpy(768, 14488, 800)`. -/
 theorem layer2_b22 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}
     (h : r.Frame m ∧ Facts r m.dmem (L3a r) ∧ BytesAt m.dmem (r.off 14488) (slice r.sigB 5572 800) ∧ RB r m ∧ Run.RegIs m .r15 (r.off 14488) ∧ Run.RegIs m .r14 (r.off 9144) ∧ Low4 (reg m .rbx) ((slice r.sigB 3760 4).reverse)) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b23Offset ∧ r.Frame st.data ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ st.pc = r.pc b23Offset ∧ r.Frame st.data ∧
       Facts r st.data.dmem (L3a r) ∧ BytesAt st.data.dmem (r.off 768) (slice r.sigB 5572 800) ∧ RB r st.data ∧ Run.RegIs st.data .r15 (r.off 14488) ∧ Run.RegIs st.data .r14 (r.off 9144) ∧ Low4 (reg st.data .rbx) ((slice r.sigB 3760 4).reverse))
       ⟨m, r.pc b22Offset⟩ := by
   obtain ⟨hF, hL, hcv, ⟨hbp, h12, h15⟩, hr13, hrbx, hlow⟩ := h
@@ -189,7 +189,7 @@ theorem layer2_b22 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : Mac
 /-- **The third layer**: from `LS2` at `b18` to `LS3` at `b23`. -/
 theorem layer2_spec (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}
     (h : LS2 r m) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b23Offset ∧ LS3 r st.data) ⟨m, r.pc b18Offset⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ st.pc = r.pc b23Offset ∧ LS3 r st.data) ⟨m, r.pc b18Offset⟩ := by
   refine Eventually.bind (layer2_b18 r hp hpre hc h)
     fun ⟨m, pc⟩ ⟨hpc, hF, hL, hcv, hrb⟩ ↦ ?_
   simp only at hpc

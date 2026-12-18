@@ -14,7 +14,7 @@ open NativeRustcVmX64.Whir.Leaf (apart_frame' toNat_toUInt64)
 
 public section
 
-abbrev AtTableSpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.SubspaceAtTable.entryLabel)
+abbrev AtTableSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SubspaceAtTable.entryLabel)
   SubspaceAtTablePre SubspaceAtTablePost
 
 private theorem at_le : F + subspaceAtTableStack ≤ N := by decide
@@ -43,9 +43,9 @@ private theorem initProduct (hp : Placed code k) (p : Pre m) {st : MachineState}
     (hr : reg st.data .rbp = loc m 152) (htl : (tab m).size ≤ rootCap)
     (onZero : ∀ s : MachineState, s.pc = Host.addrOf (k + b6Offset) → ProdBase m j q s.data →
       reg s.data .rbp = loc m 152 → EWAt s.data.dmem (loc m 40) (prod m j q (len m)) →
-      Eventually (step1 Host.exe) (Goal m) s)
+      Eventually (step1 Host.exe Host.gotSlot?) (Goal m) s)
     (onProduct : ∀ s : MachineState, s.pc = Host.addrOf (k + b11Offset) → Inner m j q 0 s.data →
-      Eventually (step1 Host.exe) (Goal m) s) : Eventually (step1 Host.exe) (Goal m) st := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Goal m) s) : Eventually (step1 Host.exe Host.gotSlot?) (Goal m) st := by
   have hS := p.1.1
   have hArgs := p.1.2.1
   have hf := h.fixed.fr
@@ -157,7 +157,7 @@ private theorem initProduct (hp : Placed code k) (p : Pre m) {st : MachineState}
     rw [byteTest]
     simpa only [CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self] using hz
   have hpc1 : s1.pc = if len m = 0 then Host.addrOf (k + b6Offset) else Host.addrOf (k + b10Offset) := by
-    have hpc0 : s1.pc = (if branch = true then Labels.label label_9 else Host.addrOf (k + b9Offset + b9.length)) := hp1
+    have hpc0 : s1.pc = (if branch = true then Kraken.Labels.label! label_9 else Host.addrOf (k + b9Offset + b9.length)) := hp1
     rw [hc, Nat.add_assoc, b9_next, hp.label label_9_at, show label_9Offset = b6Offset from rfl] at hpc0
     simpa only [decide_eq_true_eq] using hpc0
   by_cases hzero : len m = 0
@@ -187,9 +187,9 @@ theorem outerStep (hp : Placed code k) (hat : AtTableSpec) (p : Pre m) {st : Mac
     (hpc : st.pc = Host.addrOf (k + b8Offset)) (h : Outer m j st.data)
     (onZero : ∀ q s, s.pc = Host.addrOf (k + b6Offset) → ProdBase m j q s.data →
       reg s.data .rbp = loc m 152 → EWAt s.data.dmem (loc m 40) (prod m j q (len m)) →
-      Eventually (step1 Host.exe) (Goal m) s)
+      Eventually (step1 Host.exe Host.gotSlot?) (Goal m) s)
     (onProduct : ∀ q s, s.pc = Host.addrOf (k + b11Offset) → Inner m j q 0 s.data →
-      Eventually (step1 Host.exe) (Goal m) s) : Eventually (step1 Host.exe) (Goal m) st := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Goal m) s) : Eventually (step1 Host.exe Host.gotSlot?) (Goal m) st := by
   have hS := p.1.1
   have hqIn := p.1.2.2.1
   have hg := p.1.2.2.2.2.2.2.2

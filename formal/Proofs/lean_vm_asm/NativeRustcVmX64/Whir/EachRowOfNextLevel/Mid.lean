@@ -36,14 +36,14 @@ private theorem leafLimit (c : Ctx a q rows m0) {ws : Array UInt64} {x : UInt64}
     exact c.pre.1.2.2.1.width_le
 
 theorem read_leaf (hp : Placed code k) (c : Ctx a q rows m0)
-    (hleaf : Spec (Labels.label NativeRustcVmX64.Vm.RowsLeaf.entryLabel) (RowsLeafPre a q rows) (RowsLeafPost rows))
+    (hleaf : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.RowsLeaf.entryLabel) (RowsLeafPre a q rows) (RowsLeafPost rows))
     {d : MachineData} {j : Nat} {acc : EW × EW} (inv : Inv rows m0 j d acc)
     (cont : ∀ d' ws, FR m0 8 d' → Fixed m0 d' → Stable m0 j d' → Acc m0 d' acc →
       reg d' .r12 = loc m0 1664 → (reg d' .rdx).toNat = ws.size →
       NativeRustcVm.WordsAt d'.dmem (loc m0 1664) ws.toList → ws.size ≤ maxLeafWords →
       remaining rows m0 0 (0, 1) = remaining rows m0 (j + 1) (rowStep m0 acc ws) →
-      Eventually (step1 Host.exe) (Done rows m0) ⟨d', Host.addrOf (k + b5Offset)⟩) :
-    Eventually (step1 Host.exe) (Done rows m0) ⟨d, Host.addrOf (k + b3Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Done rows m0) ⟨d', Host.addrOf (k + b5Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) (Done rows m0) ⟨d, Host.addrOf (k + b3Offset)⟩ := by
   let adr := off (reg m0 .rsi) (8 * j)
   let ret := (Host.addrOf (k + b3Offset + b3.length)).toBitVec
   let env := envNoArgs m0 d [(adr, 8)] ret

@@ -26,8 +26,8 @@ variable {m0 : MachineData}
 
 /-- The state with its PC identified by a branch or call. -/
 theorem back_at_pc [Host] {R : MachineState → Prop} {st : MachineState} {x : Int64}
-    (h : st.pc = x) (hR : Eventually (step1 Host.exe) R ⟨st.data, x⟩) :
-    Eventually (step1 Host.exe) R st := by
+    (h : st.pc = x) (hR : Eventually (step1 Host.exe Host.gotSlot?) R ⟨st.data, x⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R st := by
   cases st
   cases h
   exact hR
@@ -93,7 +93,7 @@ theorem back_load {d : MachineData} {ex : List (BitVec 64 × Nat)} {vars : Nat �
     (envB m0 d ex vars ret).load 0 o 8 = w.toBitVec :=
   load_ofMachine (r := 0) rfl h
 
-variable [Labels] in
+variable [Kraken.Labels] in
 /-- A word written in the fixed frame region of a block. -/
 theorem back_store {d d' : MachineData} {ex : List (BitVec 64 × Nat)}
     {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState} (hm : Match (envB m0 d ex vars ret) S d')
@@ -112,13 +112,13 @@ theorem back_block [Host] (g : Geo m0) (hS : StackOk m0 verifyLayerStack)
     (cont : ∀ st, Match (envB m0 d [] (fun _ ↦ 0) (Host.addrOf (i + ds.length)).toBitVec) S' st.data →
       PcOk (envB m0 d [] (fun _ ↦ 0) (Host.addrOf (i + ds.length)).toBitVec)
         x (Host.addrOf (i + ds.length)) st → Body m0 W o st.data →
-      Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf i⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) R st) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨d, Host.addrOf i⟩ := by
   refine hb.blk g (wf0 hS hb) hk hrun (fun _ _ ↦ rfl) ?_ hmid (hex0 hmem)
     fun st hm hpc hb' _ ↦ cont st hm hpc hb'
   exact match_ofMachine ⟨rfl, trivial⟩ ⟨hb.rsp, trivial⟩ trivial trivial trivial
 
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW}
 
 /-- Callees may write the transcript and the scratch used for slice factors. -/
 theorem front_outs (hpre : VerifyLayerPre a s c m0) : ∀ q, wFront m0 q → outs m0 q := by
@@ -242,14 +242,14 @@ variable {m0 : MachineData} {a : NativeRustcVm.Region} {s : TState} {c : KeccakC
 /-- The callee writes only its stack and a local buffer. -/
 theorem back_memset [Host] (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop}
     (hW : ∀ q, W q → outs m0 q)
-    (hms : Spec (Labels.label "memset") MemsetPre MemsetPost)
+    (hms : Spec (Kraken.Labels.label! "memset") MemsetPre MemsetPost)
     {st : MachineState} {env : Env} {next : Int64} (hpc : PcOk env (.call "memset") next st)
     (hb : Body m0 W 0 st.data) {o n : Nat} (ho : 8 ≤ o) (hl : o + n ≤ 3872)
     (hp : reg st.data .rdi = backLoc m0 o) (hn : (reg st.data .rdx).toNat = n)
     {R : MachineState → Prop}
     (cont : ∀ d, Body m0 W 8 d → Saved st.data d →
-      SameOutside st.data.dmem d.dmem (Local m0 o n) → Eventually (step1 Host.exe) R ⟨d, next⟩) :
-    Eventually (step1 Host.exe) R st := by
+      SameOutside st.data.dmem d.dmem (Local m0 o n) → Eventually (step1 Host.exe Host.gotSlot?) R ⟨d, next⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R st := by
   have g := geo_of hpre
   have cx := ctx hpre (F := 3920) (by decide)
   have hat := hb.at_ hpre hW (by decide)

@@ -26,7 +26,7 @@ theorem exit_step {pc next : Int64}
     (hb : Bd m0 st.data)
     (hal : (reg st.data .rbp).toNat % 256 = (okWord (decide (Fits ev cs))).toNat)
     (hc : Fits ev cs → ClaimsWAt st.data.dmem (reg m0 .rsi) (cs ++ tableColumnClaims ev)) :
-    Eventually (step1 Host.exe) (Goal ev cs m0) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal ev cs m0) st := by
   obtain ⟨hS, -, -, hCR, hCO, -⟩ := pre_parts hpre
   refine code.run (hb.wf (vars := fun _ ↦ 0) (ret := 0) hS F_le) (fun _ h ↦ by cases h) hb.mid_match hpc
     fun st' _ hm ⟨hr, hmem, hax⟩ hpc' ↦ .done _ ?_
@@ -43,7 +43,7 @@ theorem fail_step {pc exitPc next : Int64}
       (fun S ↦ RegsAre S [(.rbp, .lit 0)] ∧ NoWrite [.rbp] S) pc exitPc)
     (exitCode : PlacedStep (midS F) (.ret (.load 0 F 8)) EpilogueOk exitPc next)
     (hpre : TableColumnClaimsPre ev cs m0) {st : MachineState} (hpc : st.pc = pc)
-    (hb : Bd m0 st.data) (hn : ¬Fits ev cs) : Eventually (step1 Host.exe) (Goal ev cs m0) st := by
+    (hb : Bd m0 st.data) (hn : ¬Fits ev cs) : Eventually (step1 Host.exe Host.gotSlot?) (Goal ev cs m0) st := by
   refine failCode.run (Env.wf_nil _) (fun _ h ↦ by cases h) (match_nil _) hpc
     fun st' _ hm ⟨hr, hk, hmem⟩ hpc' ↦ ?_
   have hd := hm.dmem_eq (Env.wf_nil _) hmem
@@ -57,7 +57,7 @@ theorem done_step {pc next : Int64}
     (hpre : TableColumnClaimsPre ev cs m0) {st : MachineState} (hpc : st.pc = pc)
     (hb : Bd m0 st.data) (hal : (reg st.data .rbp).toNat % 256 = 1)
     (hc : ClaimsWAt st.data.dmem (reg m0 .rsi) (cs ++ tableColumnClaims ev)) :
-    Eventually (step1 Host.exe) (Goal ev cs m0) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal ev cs m0) st := by
   have hfit : Fits ev cs := by simpa only [Array.size_append] using hc.len_le
   refine exit_step code hpre hpc hb ?_ (fun _ ↦ hc)
   rw [hal, decide_eq_true hfit]

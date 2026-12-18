@@ -94,7 +94,7 @@ theorem rcIndex : ∀ s < 12,
 
 omit [Host] in
 /-- Only the low four bytes of the small step counter are used in `b23`. -/
-theorem stepLoad4 [Labels] {d : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64}
+theorem stepLoad4 [Kraken.Labels] {d : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64}
     (hs : stepN m0 < 12) (h : WordAt d.dmem (localAddr m0 40) (UInt64.ofBitVec (reg m0 .rdx))) :
     (envB m0 d [(rcAddr, 192)] vars ret).load 0 40 4 = reg m0 .rdx := by
   let E := envB m0 d [(rcAddr, 192)] vars ret
@@ -119,8 +119,8 @@ theorem firstIota (hp : Placed code k) (hpre : VerifyLayerPre a s c m0) {d : Mac
     (h : IotaStart m0 a c p s1 d) {R : MachineState → Prop}
     (cont : ∀ d', ALive m0 a c p s1 8 d' → reg d' .r12 = BitVec.ofNat 64 c.point.size →
       ewArg (reg d' .rcx) (reg d' .rsi) (reg d' .rdi) = bitsOf c.weights (rcW (11 - stepN m0)) →
-      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b22Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b16Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨d', Host.addrOf (k + b22Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨d, Host.addrOf (k + b16Offset)⟩ := by
   let E := envB m0 d [(rcAddr, 192)] (fun _ ↦ 0) 0
   let g := geo_of hpre
   have hS := pre_step hpre

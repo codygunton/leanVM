@@ -34,7 +34,7 @@ ends' copy at `1136`. -/
   Mid r ends m ∧ Run.RegIs m .r14 (r.off 2736) ∧ BytesAt m.dmem (r.off 440) (adrs 1 r.e 0 0) ∧
     HasherAt r m 2736 x
 
-variable [Labels] in
+variable [Kraken.Labels] in
 /-- The bytes of a literal a block writes. -/
 theorem bytes_lit (env : Env) (n c : Nat) :
     (List.range n).map (byteOf ((Sym.lit c).eval env)) =
@@ -48,7 +48,7 @@ variable [Host] {r : Run}
 /-- **`b45`**: `memcpy(1136, 2736, 1600)`, the ends' copy. -/
 theorem stage46 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {ends : List (List UInt8)}
     {m : MachineData} (h : r.AtLeaf ends m) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b46Offset ∧ Mid r ends st.data ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ st.pc = r.pc b46Offset ∧ Mid r ends st.data ∧
       BytesAt st.data.dmem (r.off 12) (be32 r.e)) ⟨m, r.pc b45Offset⟩ := by
   obtain ⟨hEl, hF, hI, hC, hB, h15, hE⟩ := h
   have hwf := r.frame_wf hpre hF.2.2.2 (fun _ ↦ 0) (r.pc (b45Offset + b45.length)).toBitVec
@@ -80,7 +80,7 @@ theorem stage46 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {ends : Lis
 leaf's hasher. -/
 theorem stage47 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {ends : List (List UInt8)}
     {m : MachineData} (h : Mid r ends m) (hB : BytesAt m.dmem (r.off 12) (be32 r.e)) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b47Offset ∧ Hashing r ends [] st.data)
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ st.pc = r.pc b47Offset ∧ Hashing r ends [] st.data)
       ⟨m, r.pc b46Offset⟩ := by
   obtain ⟨hEl, hF, hI, hC, h15, hbx, hE⟩ := h
   have hwf := r.frame_wf hpre hF.2.2.2 (fun _ ↦ 0) (r.pc (b46Offset + b46.length)).toBitVec
@@ -139,7 +139,7 @@ theorem stage_update (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {ds : 
     (h14 : S.reg .r14 = some (.ptr 0 ((2736 : Nat) : Int)))
     (hbx : S.reg .rbx = some (.ptr 0 ((1136 : Nat) : Int)))
     (h15 : S.reg .r15 = some (.ptr 0 ((180 : Nat) : Int))) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc (j + ds.length) ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ st.pc = r.pc (j + ds.length) ∧
       Hashing r ends (x ++ y) st.data) ⟨m, r.pc j⟩ := by
   obtain ⟨⟨hEl, hF, hI, hC, h150, hbx0, hE⟩, h140, hA, hH⟩ := h
   simp only [Bool.and_eq_true] at hk'
@@ -181,7 +181,7 @@ theorem stage_update (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {ds : 
 /-- **`b50`**: `finalize(200, 2736)`, the leaf's 32 bytes, its first 20 the leaf. -/
 theorem stage51 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {ends : List (List UInt8)}
     {m : MachineData} (h : Hashing r ends (r.pp ++ adrs 1 r.e 0 0 ++ ends.flatten) m) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b51Offset ∧
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ st.pc = r.pc b51Offset ∧
       r.AtFold (wotsLeafHash r.pp r.e ends) st.data) ⟨m, r.pc b50Offset⟩ := by
   obtain ⟨⟨hEl, hF, hI, hC, h15, hbx, hE⟩, h14, hA, hH⟩ := h
   have hwf := r.frame_wf hpre hF.2.2.2 (fun _ ↦ 0) (r.pc (b50Offset + b50.length)).toBitVec

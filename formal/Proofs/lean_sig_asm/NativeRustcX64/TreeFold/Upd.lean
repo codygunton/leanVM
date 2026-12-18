@@ -23,7 +23,7 @@ variable [Host] {k : Nat}
 
 /-- **A call of `Hasher::update`** on the hasher at the frame's offset 200. -/
 theorem upd_step {lbl : Label}
-    (hupdate : Spec (Labels.label lbl) UpdatePre UpdatePost) {m0 m : MachineData}
+    (hupdate : Spec (Kraken.Labels.label! lbl) UpdatePre UpdatePost) {m0 m : MachineData}
     (hpre : TreeFoldPre m0) {z w : Nat} {cur : List UInt8} (hinv : Inv m0 z w cur m)
     {a D : List UInt8} (hh : Keccak.HasherHolds (bytesOf m.dmem (fr m0 + 200#64) 344) a)
     {b : List Directive} {off off' : Nat} (hb : b.IsInfixAt Host.prog (k + off))
@@ -42,7 +42,7 @@ theorem upd_step {lbl : Label}
     (hdz : (d.toNat + len + 1264 ≤ (rspOf m0).toNat ∨ (rspOf m0).toNat + 8 ≤ d.toNat) ∨
       ((fr m0).toNat + 8 ≤ d.toNat ∧ d.toNat + len ≤ (fr m0).toNat + 200))
     (hdata : bytesOf m.dmem d len = D) :
-    Eventually (step1 Host.exe)
+    Eventually (step1 Host.exe Host.gotSlot?)
       (fun st => st.pc = Host.addrOf (k + off') ∧ Inv m0 z w cur st.data ∧
         Keccak.HasherHolds (bytesOf st.data.dmem (fr m0 + 200#64) 344) (a ++ D) ∧
         ∀ p, (fr m0).toNat + 8 ≤ p.toNat → p.toNat < (fr m0).toNat + 200 →

@@ -34,11 +34,11 @@ theorem seg_b6 (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre) {x : List 
     (hx : x.length = 40) {i : Nat} (hi : i < 40) {E e : List UInt8} (hE : E.length = 20 * i)
     {R : MachineState → Prop} {m : MachineData} (h : r.EndIn x i E e m)
     (contNext : i + 1 < 40 → ∀ m', r.LoopIn x (i + 1) (E ++ e) m' →
-      Eventually (step1 Host.exe) R ⟨m', r.pcAt b7Offset⟩)
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨m', r.pcAt b7Offset⟩)
     (contDone : i + 1 = 40 → ∀ m', r.Frame m' → r.ChainKeep x m' →
       BytesAt m'.dmem (r.off 1560) (E ++ e) →
-      Eventually (step1 Host.exe) R ⟨m', r.pcAt b42Offset⟩) :
-    Eventually (step1 Host.exe) R ⟨m, r.pcAt b6Offset⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨m', r.pcAt b42Offset⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨m, r.pcAt b6Offset⟩ := by
   obtain ⟨hF, hS, h112, he, hf⟩ := h
   obtain ⟨hK, hEb, h160, h168⟩ := hS
   obtain ⟨m1, w1⟩ := r.frame_mapped hpre hF.2.2.2 (a := 1560 + 20 * i) (n := 20) (by omega)
@@ -113,7 +113,7 @@ theorem seg_b6 (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre) {x : List 
     simp only [BinOp.apply, low_W64, ext_W64, CmpOp.apply]
     rw [show (i.toUInt64.toBitVec) = BitVec.ofNat 64 i from rfl, ofNat_succ,
       beq_ofNat (by omega) (by decide)]
-  have hpc' : st.pc = if decide (i + 1 = 40) = true then Labels.label ".LWotsLeaf_23"
+  have hpc' : st.pc = if decide (i + 1 = 40) = true then Kraken.Labels.label! ".LWotsLeaf_23"
       else r.pcAt b7Offset := by
     rw [← hcond]
     exact pc_cond_c hpc
@@ -165,11 +165,11 @@ theorem chain_body (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre 
     {E : List UInt8} (hE : E.length = 20 * i) {R : MachineState → Prop} {m : MachineData}
     (h : r.LoopIn x i E m)
     (contNext : i + 1 < 40 → ∀ m', r.LoopIn x (i + 1) (E ++ r.chainEnd x i) m' →
-      Eventually (step1 Host.exe) R ⟨m', r.pcAt b7Offset⟩)
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨m', r.pcAt b7Offset⟩)
     (contDone : i + 1 = 40 → ∀ m', r.Frame m' → r.ChainKeep x m' →
       BytesAt m'.dmem (r.off 1560) (E ++ r.chainEnd x i) →
-      Eventually (step1 Host.exe) R ⟨m', r.pcAt b42Offset⟩) :
-    Eventually (step1 Host.exe) R ⟨m, r.pcAt b7Offset⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨m', r.pcAt b42Offset⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨m, r.pcAt b7Offset⟩ := by
   have hdi := digit_le hx hd hi
   have hv := Run.length_sigGetD r hi
   refine seg_b7 hp hpre hx hi hE h (fun h2 m' hEnd ↦ ?_) (fun h2 m' hStep ↦ ?_)
@@ -196,7 +196,7 @@ theorem chain_body (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre 
 theorem chains_loop (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre : r.Pre)
     {x : List UInt8} (hx : x.length = 40) (hd : ∀ b ∈ x, b.toNat ≤ 15) :
     ∀ (n i : Nat) {m : MachineData}, i + n = 40 → 0 < n → r.LoopIn x i (r.endsTo x i) m →
-      Eventually (step1 Host.exe)
+      Eventually (step1 Host.exe Host.gotSlot?)
         (fun st ↦ st.pc = Host.addrOf (r.k + b42Offset) ∧ r.AtEnds x st.data)
         ⟨m, r.pcAt b7Offset⟩
   | 0, _, _, _, hn, _ => absurd hn (by decide)

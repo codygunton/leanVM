@@ -25,7 +25,7 @@ variable [Host]
 /-- **The prologue.** -/
 theorem prologue_step {k : Nat} (hp : Placed Common.KeccakF.code k) {m0 : MachineData}
     (hpre : KeccakFPre m0) :
-    Eventually (step1 Host.exe) (fun st => At m0 0 st.data ∧ st.pc = Host.addrOf (k + NativeRustcX64.Common.KeccakF.b1Offset))
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st => At m0 0 st.data ∧ st.pc = Host.addrOf (k + NativeRustcX64.Common.KeccakF.b1Offset))
       ⟨m0, Host.addrOf k⟩ := by
   obtain ⟨hstk, -, hmap, hnw, hap, -⟩ := hpre
   have hk : Common.KeccakF.b0.IsInfixAt Host.prog (k + NativeRustcX64.Common.KeccakF.b0Offset) :=

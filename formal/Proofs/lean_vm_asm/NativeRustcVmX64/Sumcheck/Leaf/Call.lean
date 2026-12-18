@@ -47,7 +47,7 @@ theorem notLanes {j : Nat} (hj : j < 88 ∨ 288 ≤ j) (hj' : j < 344) :
   omega
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- A callee's stack, below the frame: in the stack the function uses, apart from the lanes,
 the slots, the pushed registers and the return address. -/
@@ -74,7 +74,7 @@ variable [Host] {c0 : Nat}
 
 /-- **`keccak_f` on the lanes**, from a call with RSP at the frame's base. -/
 theorem callKf (g : Geo a rows m0 P)
-    (hkf : Spec (Labels.label NativeRustcVmX64.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost)
+    (hkf : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost)
     {st : MachineState} {env : Env} {next : Int64}
     (hpc : PcOk env (.call NativeRustcVmX64.Vm.KeccakF.entryLabel) next st)
     (hc : Cm m0 0 st.data) (hrdi : reg st.data .rdi = off (fb m0) 88) {f : Nat → UInt64}
@@ -83,8 +83,8 @@ theorem callKf (g : Geo a rows m0 P)
       LanesAt st'.data.dmem (fb m0) (Keccak.lane (keccakF1600 (Vector.ofFn fun i : Fin 25 ↦ f i))) →
       (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) →
       (∀ j, 8 ≤ j → j < 88 → st'.data.dmem.get? (off (fb m0) j) =
-        st.data.dmem.get? (off (fb m0) j)) → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+        st.data.dmem.get? (off (fb m0) j)) → Eventually (step1 Host.exe Host.gotSlot?) R st') :
+    Eventually (step1 Host.exe Host.gotSlot?) R st := by
   have hsp : rspOf st.data = fb m0 := by rw [hc.fr.sp, off_zero]
   have h1 := g.fb_toNat
   have h2 := g.sb_toNat

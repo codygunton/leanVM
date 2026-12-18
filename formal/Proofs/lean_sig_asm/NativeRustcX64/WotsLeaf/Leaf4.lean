@@ -33,7 +33,7 @@ theorem stage_update (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpr
     (hn1 : Run.noWriteIn S 1328 22 = true) (hn2 : Run.noWriteIn S 528 800 = true)
     (hn3 : Run.noWriteIn S o n = true) (hn4 : Run.noWriteIn S 1560 344 = true) {D A : List UInt8} (hD : BytesAt m.dmem (r.off o) D)
     (hDl : D.length = n) (hH : Keccak.HasherHolds (bytesOf m.dmem (r.off 1560) 344) A) :
-    Eventually (step1 Host.exe) (fun st ↦
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦
       st.pc = Host.addrOf (r.k + j') ∧ r.Frame st.data ∧ r.LeafR x' E st.data ∧
         Keccak.HasherHolds (bytesOf st.data.dmem (r.off 1560) 344) (A ++ D))
       ⟨m, Host.addrOf (r.k + j)⟩ := by
@@ -76,7 +76,7 @@ variable [Host] {r : Run}
 theorem stage4 (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre : r.Pre)
     {x E A : List UInt8} {m : MachineData} (hF : r.Frame m) (hR : r.LeafR x E m)
     (hH : Keccak.HasherHolds (bytesOf m.dmem (r.off 1560) 344) A) :
-    Eventually (step1 Host.exe) (fun st ↦
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦
       st.pc = Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b46Offset) ∧ r.Frame st.data ∧
         r.LeafR x E st.data ∧
         Keccak.HasherHolds (bytesOf st.data.dmem (r.off 1560) 344) (A ++ r.key.adrs 1 0 0))
@@ -90,7 +90,7 @@ theorem stage4 (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre : r.
 theorem stage5 (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre : r.Pre)
     {x E A : List UInt8} {m : MachineData} (hF : r.Frame m) (hR : r.LeafR x E m)
     (hH : Keccak.HasherHolds (bytesOf m.dmem (r.off 1560) 344) A) :
-    Eventually (step1 Host.exe) (fun st ↦
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦
       st.pc = Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b47Offset) ∧ r.Frame st.data ∧
         r.LeafR x E st.data ∧
         Keccak.HasherHolds (bytesOf st.data.dmem (r.off 1560) 344) (A ++ E))

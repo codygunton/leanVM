@@ -30,7 +30,7 @@ theorem noW0_mono {S : SState} {o n o' n' : Nat} (h : noW0 S o n = true) (h1 : o
 
 /-- **Frame bytes kept by a block** of an environment whose region 0 is the frame, which does not
 write them. -/
-theorem bytesAt_of_block (r : Run) [Labels] {m m' : MachineData} {env : Env}
+theorem bytesAt_of_block (r : Run) [Kraken.Labels] {m m' : MachineData} {env : Env}
     (hb : env.regions[0]? = some (r.base, 16944))
     {S' : SState} (hm' : Match env S' m') {o N : Nat}
     {bs : List UInt8} (h : BytesAt m.dmem (r.off o) bs) (hn : noW0 S' o N = true)
@@ -42,11 +42,11 @@ theorem bytesAt_of_block (r : Run) [Labels] {m m' : MachineData} {env : Env}
     exact ⟨by omega, noW0_mono hn le_rfl (by omega)⟩) hmem
   exact this.1.2
 
-theorem regIs_saved [Labels] {m₁ m₂ : MachineData} (hS : Saved m₁ m₂) {x : Reg64}
+theorem regIs_saved [Kraken.Labels] {m₁ m₂ : MachineData} (hS : Saved m₁ m₂) {x : Reg64}
     (hx : calleeSaved x = true) {v : BitVec 64} (h : Run.RegIs m₁ x v) : Run.RegIs m₂ x v :=
   (hS.1 x hx).trans h
 
-theorem low4_saved [Labels] {m₁ m₂ : MachineData} (hS : Saved m₁ m₂) {x : Reg64}
+theorem low4_saved [Kraken.Labels] {m₁ m₂ : MachineData} (hS : Saved m₁ m₂) {x : Reg64}
     (hx : calleeSaved x = true) {bs : List UInt8} (h : Low4 (reg m₁ x) bs) : Low4 (reg m₂ x) bs :=
   h.of_eq (hS.1 x hx)
 
@@ -66,8 +66,8 @@ theorem memcpy_block (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {ds : 
       Run.RegIs m₁ .rdi (r.off a) ∧ Run.RegIs m₁ .rsi (r.off s) ∧ (reg m₁ .rdx).toNat = n ∧
       ∀ m₂, r.Frame m₂ → Saved m₁ m₂ → BytesAt m₂.dmem (r.off a) (bytesOf m₁.dmem (r.off s) n) →
         SameOutside m₁.dmem m₂.dmem (r.CallOut m₁ a n 0) → r.AtCall m₁ →
-        Eventually (step1 Host.exe) R ⟨m₂, r.pc jn⟩) :
-    Eventually (step1 Host.exe) R ⟨m, r.pc jd⟩ := by
+        Eventually (step1 Host.exe Host.gotSlot?) R ⟨m₂, r.pc jn⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨m, r.pc jd⟩ := by
   have hwf := r.frame_wf hpre hF.2.2.2 (fun _ ↦ 0) (r.pc jn).toBitVec
   have hk' : ds.IsInfixAt (Host.prog) (r.k + jd) := hb.trans hp.1 (by rintro rfl; cases hx)
   refine exec_then hk' hx hwf (fun _ _ ↦ by rw [← hjn, Nat.add_assoc]; rfl)
@@ -97,8 +97,8 @@ theorem memcpy_block_sig (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {d
       Run.RegIs m₁ .rdi (r.off a) ∧ Run.RegIs m₁ .rsi (r.off s) ∧ (reg m₁ .rdx).toNat = n ∧
       ∀ m₂, r.Frame m₂ → Saved m₁ m₂ → BytesAt m₂.dmem (r.off a) (bytesOf m₁.dmem (r.off s) n) →
         SameOutside m₁.dmem m₂.dmem (r.CallOut m₁ a n 0) → r.AtCall m₁ →
-        Eventually (step1 Host.exe) R ⟨m₂, r.pc jn⟩) :
-    Eventually (step1 Host.exe) R ⟨m, r.pc jd⟩ := by
+        Eventually (step1 Host.exe Host.gotSlot?) R ⟨m₂, r.pc jn⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨m, r.pc jd⟩ := by
   have hwf := wfSig r hpre hF.2.2.2 hF.2.2.1 (fun _ ↦ 0) (r.pc jn).toBitVec
   have hk' : ds.IsInfixAt (Host.prog) (r.k + jd) := hb.trans hp.1 (by rintro rfl; cases hx)
   refine exec_then_ro hk' hx hwf (fun _ _ ↦ by rw [← hjn, Nat.add_assoc]; rfl)
@@ -129,8 +129,8 @@ theorem memcpy_block_msg (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {d
       Run.RegIs m₁ .rdi (r.off a) ∧ Run.RegIs m₁ .rsi (r.off s) ∧ (reg m₁ .rdx).toNat = n ∧
       ∀ m₂, r.Frame m₂ → Saved m₁ m₂ → BytesAt m₂.dmem (r.off a) (bytesOf m₁.dmem (r.off s) n) →
         SameOutside m₁.dmem m₂.dmem (r.CallOut m₁ a n 0) → r.AtCall m₁ →
-        Eventually (step1 Host.exe) R ⟨m₂, r.pc jn⟩) :
-    Eventually (step1 Host.exe) R ⟨m, r.pc jd⟩ := by
+        Eventually (step1 Host.exe Host.gotSlot?) R ⟨m₂, r.pc jn⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨m, r.pc jd⟩ := by
   have hwf := wfMsg r hpre hF.2.2.2 hF.2.2.1 (fun _ ↦ 0) (r.pc jn).toBitVec
   have hk' : ds.IsInfixAt (Host.prog) (r.k + jd) := hb.trans hp.1 (by rintro rfl; cases hx)
   refine exec_then_ro hk' hx hwf (fun _ _ ↦ by rw [← hjn, Nat.add_assoc]; rfl)
@@ -157,8 +157,8 @@ theorem memset_block (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {ds : 
     (h : ∀ m₁, Match (r.env m (fun _ ↦ 0) (r.pc jn).toBitVec) S' m₁ →
       Run.RegIs m₁ .rdi (r.off a) ∧ (reg m₁ .rdx).toNat = n ∧
       ∀ m₂, r.Frame m₂ → Saved m₁ m₂ → SameOutside m₁.dmem m₂.dmem (r.CallOut m₁ a n 0) →
-        r.AtCall m₁ → Eventually (step1 Host.exe) R ⟨m₂, r.pc jn⟩) :
-    Eventually (step1 Host.exe) R ⟨m, r.pc jd⟩ := by
+        r.AtCall m₁ → Eventually (step1 Host.exe Host.gotSlot?) R ⟨m₂, r.pc jn⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨m, r.pc jd⟩ := by
   have hwf := r.frame_wf hpre hF.2.2.2 (fun _ ↦ 0) (r.pc jn).toBitVec
   have hk' : ds.IsInfixAt (Host.prog) (r.k + jd) := hb.trans hp.1 (by rintro rfl; cases hx)
   refine exec_then hk' hx hwf (fun _ _ ↦ by rw [← hjn, Nat.add_assoc]; rfl)

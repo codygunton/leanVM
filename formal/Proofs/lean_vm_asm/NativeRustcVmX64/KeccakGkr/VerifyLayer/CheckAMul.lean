@@ -70,7 +70,7 @@ private theorem keepProjection {o o' : Nat} {w : UInt64}
 
 /-- `b31` multiplies the local ι sum by the local sum of instance weights. -/
 private theorem multiplyIota (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hpre : VerifyLayerPre a s c m) (hf : CheckFrame m a c p t 8 d)
     {x : EW} (hi : EWAt d.dmem (localAddr m 312) x) (hmu : EWAt d.dmem (localAddr m 576) (sumE c.mu))
     (hbx : reg d .rbx = localAddr m 576)
@@ -80,8 +80,8 @@ private theorem multiplyIota (hp : Placed code k)
     (cont : ∀ d', CheckFrame m a c p t 8 d' →
       EWAt d'.dmem (localAddr m 1368) (x * sumE c.mu) → WordAt d'.dmem (localAddr m 64) w →
       ewArg (reg d' .rbp) (reg d' .r14) w.toBitVec = projectedOf c.mu p →
-      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b32Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b31Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨d', Host.addrOf (k + b32Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨d, Host.addrOf (k + b31Offset)⟩ := by
   let E := envB m d [] (fun _ ↦ 0) (Host.addrOf (k + b31Offset + b31.length)).toBitVec
   let g := geo_of hpre
   have hW := wFront_outs g
@@ -121,8 +121,8 @@ private theorem multiplyIota (hp : Placed code k)
 /-- `b30` adds the loaded second term to the first, then calls `sum_e` on the claim's
 three-limb instance weights. The only write beyond the caller's private stack is the local EW. -/
 theorem iotaMu (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (hsum : Spec (Labels.label NativeRustcVmX64.Vm.SumE.entryLabel) SumEPre SumEPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hsum : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SumE.entryLabel) SumEPre SumEPost)
     (hpre : VerifyLayerPre a s c m) (hf : CheckFrame m a c p t 8 d)
     (hptr : WordAt d.dmem (localAddr m 96) (UInt64.ofBitVec (off (cA m) 32)))
     (hlen : WordAt d.dmem (localAddr m 56) (UInt64.ofNat c.mu.size))
@@ -134,8 +134,8 @@ theorem iotaMu (hp : Placed code k)
     (cont : ∀ d', CheckFrame m a c p t 8 d' →
       EWAt d'.dmem (localAddr m 1368) ((x + y) * sumE c.mu) → WordAt d'.dmem (localAddr m 64) w →
       ewArg (reg d' .rbp) (reg d' .r14) w.toBitVec = projectedOf c.mu p →
-      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b32Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b30Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨d', Host.addrOf (k + b32Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) R ⟨d, Host.addrOf (k + b30Offset)⟩ := by
   let E := envB m d [] (fun _ ↦ 0) (Host.addrOf (k + b30Offset + b30.length)).toBitVec
   let g := geo_of hpre
   have hW := wFront_outs g

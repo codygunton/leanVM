@@ -72,9 +72,9 @@ abbrev EmptyDone (m : MachineData) (k : Nat) (s : MachineState) :=
   s.pc = Host.addrOf (k + b26Offset) ∧ Ctx m 8 s.data ∧ localWord m s.data 128 (out m) ∧ total s.data = T m 64
 
 private theorem oneTurn (hp : Placed code k) (h : RingWeightPre m)
-    (hsq : Spec (Labels.label sqLabel) EWSquarePre EWSquarePost) (hnr : 0 < nR m) (hnq : nQ m = 0)
+    (hsq : Spec (Kraken.Labels.label! sqLabel) EWSquarePre EWSquarePost) (hnr : 0 < nR m) (hnq : nQ m = 0)
     {n : Nat} {s : MachineState} (hn : n < 64) (hpc : s.pc = Host.addrOf (k + b22Offset))
-    (I : EmptyInv m n s.data) : Eventually (step1 Host.exe) (fun s' ↦
+    (I : EmptyInv m n s.data) : Eventually (step1 Host.exe Host.gotSlot?) (fun s' ↦
       EmptyDone m k s' ∨ (s'.pc = Host.addrOf (k + b22Offset) ∧ n + 1 < 64 ∧ EmptyInv m (n + 1) s'.data)) s := by
   have hCoeff : ArrOk m (cPtr m) 64 N := h.2.2.2.2.1
   let rs := [(off (cPtr m) (24 * n), 24)]
@@ -175,9 +175,9 @@ private theorem oneTurn (hp : Placed code k) (h : RingWeightPre m)
     · exact (hm''.regs .r12 _ h12).trans (wordLoad h80)
 
 private theorem loopEmpty (hp : Placed code k) (h : RingWeightPre m)
-    (hsq : Spec (Labels.label sqLabel) EWSquarePre EWSquarePost) (hnr : 0 < nR m) (hnq : nQ m = 0)
+    (hsq : Spec (Kraken.Labels.label! sqLabel) EWSquarePre EWSquarePost) (hnr : 0 < nR m) (hnq : nQ m = 0)
     {s : MachineState} (hpc : s.pc = Host.addrOf (k + b22Offset)) (I : EmptyInv m 0 s.data) :
-    Eventually (step1 Host.exe) (EmptyDone m k) s := by
+    Eventually (step1 Host.exe Host.gotSlot?) (EmptyDone m k) s := by
   refine Sym.loop (fun t st ↦ st.pc = Host.addrOf (k + b22Offset) ∧
       ∃ n, n < 64 ∧ t = 64 - n ∧ EmptyInv m n st.data) ?_ ⟨hpc, 0, by decide, rfl, I⟩
   intro t st ⟨hpc, n, hn, hT, hi⟩
@@ -188,12 +188,12 @@ private theorem loopEmpty (hp : Placed code k) (h : RingWeightPre m)
 
 /-- Run the empty-`q` coefficient path, then return through the common epilogue. -/
 theorem emptyQPath (hp : Placed code k) (h : RingWeightPre m)
-    (hsq : Spec (Labels.label sqLabel) EWSquarePre EWSquarePost) {st : MachineState}
+    (hsq : Spec (Kraken.Labels.label! sqLabel) EWSquarePre EWSquarePost) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b21Offset)) (hc : Ctx m 8 st.data)
     (hnr : 0 < nR m) (hnq : nQ m = 0) (hr12 : reg st.data .r12 = cPtr m)
     (hbytes : localWord m st.data 72 (BitVec.ofNat 64 (24 * nR m)))
     (hcptr : localWord m st.data 80 (cPtr m)) (hout : localWord m st.data 128 (out m))
-    (hpow : PowAt m st.data (P m 0)) : Eventually (step1 Host.exe) (Goal m) st := by
+    (hpow : PowAt m st.data (P m 0)) : Eventually (step1 Host.exe Host.gotSlot?) (Goal m) st := by
   have hr : exec b21 stk = some (after b21 stk, .fall) := run_b21.trans (by rw [after_eq run_b21])
   have hwf := wfBare (ret := 0) h hc
   obtain ⟨hmid, hmem, hbx, hbp, h12, h0, h1, h2⟩ := initCert

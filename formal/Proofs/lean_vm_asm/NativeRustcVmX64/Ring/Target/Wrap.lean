@@ -69,7 +69,7 @@ structure AtCall (m0 : MachineData) (j : Nat) (m : MachineData) : Prop where
   sym : ∀ ret, Match (E m0 m ret) (input j) m
 
 private theorem sqCase (h : RingTargetPre m0)
-    (hsq : Spec (Labels.label NativeRustcVmX64.Vm.EWSqIter.entryLabel) EWSqIterPre EWSqIterPost)
+    (hsq : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWSqIter.entryLabel) EWSqIterPre EWSqIterPost)
     (j : Nat) {st : MachineState} {env : Env} {next : Int64} {R : MachineState → Prop}
     (hpc : PcOk env (.call NativeRustcVmX64.Vm.EWSqIter.entryLabel) next st) (hf : Ctx m0 0 st.data)
     {o a n : Nat} (h8o : 8 ≤ o) (h8a : 8 ≤ a) (ho : o + 24 ≤ F) (ha : a + 24 ≤ F)
@@ -78,8 +78,8 @@ private theorem sqCase (h : RingTargetPre m0)
     (hw : EWAt st.data.dmem (loc m0 a) (inputValue m0 j)) (he : EW.sqIter n (inputValue m0 j) = result m0 j)
     (hout : outputOffset j = o) (hother : secondOutput j = some a)
     (cont : ∀ fin, fin.pc = next → rspOf fin.data = rspOf st.data + 8#64 →
-      CalleeResult m0 j ewSqIterStack st.data fin.data → Eventually (step1 Host.exe) R fin) :
-    Eventually (step1 Host.exe) R st := by
+      CalleeResult m0 j ewSqIterStack st.data fin.data → Eventually (step1 Host.exe Host.gotSlot?) R fin) :
+    Eventually (step1 Host.exe Host.gotSlot?) R st := by
   have hpre : EWSqIterPre st.data := by
     unfold EWSqIterPre
     rw [hdi, hdx]
@@ -96,15 +96,15 @@ private theorem sqCase (h : RingTargetPre m0)
       (fun hr ↦ hr.elim (fun h ↦ .inl (.inr ⟨a, hother, h⟩)) .inr)
 
 private theorem polyCase (h : RingTargetPre m0)
-    (hs : Spec (Labels.label NativeRustcVmX64.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
+    (hs : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
     (j : Fin 32) (hj : op j = .evaluate) {st : MachineState} {env : Env} {next : Int64} {R : MachineState → Prop}
     (hpc : PcOk env (.call NativeRustcVmX64.Vm.PolyEval.entryLabel) next st) (hf : Ctx m0 0 st.data)
     (hdi : reg st.data .rdi = loc m0 8) (hsi : reg st.data .rsi = loc m0 128)
     (hdx : reg st.data .rdx = 64#64) (hcx : reg st.data .rcx = loc m0 32)
     (hw : EWAt st.data.dmem (loc m0 32) (inputValue m0 j)) (himgs : ImagesAt m0 st.data)
     (cont : ∀ fin, fin.pc = next → rspOf fin.data = rspOf st.data + 8#64 →
-      CalleeResult m0 j polyEvalStack st.data fin.data → Eventually (step1 Host.exe) R fin) :
-    Eventually (step1 Host.exe) R st := by
+      CalleeResult m0 j polyEvalStack st.data fin.data → Eventually (step1 Host.exe Host.gotSlot?) R fin) :
+    Eventually (step1 Host.exe Host.gotSlot?) R st := by
   have hpre : PolyEvalPre st.data := by
     unfold PolyEvalPre SliceOk EWResultOk EWResultApart
     rw [hdi, hsi, hdx, hcx]
@@ -126,14 +126,14 @@ private theorem polyCase (h : RingTargetPre m0)
       hq.elim (fun h ↦ .inl (.inl (by simpa only [outputOffset, hj] using h))) .inr
 
 private theorem mulCase (h : RingTargetPre m0)
-    (hs : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hs : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (j : Fin 32) (hj : op j = .multiply) {st : MachineState} {env : Env} {next : Int64} {R : MachineState → Prop}
     (hpc : PcOk env (.call NativeRustcVmX64.Vm.EWMul.entryLabel) next st) (hf : Ctx m0 0 st.data)
     (hdi : reg st.data .rdi = loc m0 56) (hsi : reg st.data .rsi = off (fA m0) (24 * p j))
     (hdx : reg st.data .rdx = loc m0 88) (hx : EWAt st.data.dmem (loc m0 88) (inputValue m0 j))
     (cont : ∀ fin, fin.pc = next → rspOf fin.data = rspOf st.data + 8#64 →
-      CalleeResult m0 j ewMulStack st.data fin.data → Eventually (step1 Host.exe) R fin) :
-    Eventually (step1 Host.exe) R st := by
+      CalleeResult m0 j ewMulStack st.data fin.data → Eventually (step1 Host.exe Host.gotSlot?) R fin) :
+    Eventually (step1 Host.exe Host.gotSlot?) R st := by
   have hj' := finCoeff j
   have hpre : EWMulPre st.data := by
     unfold EWMulPre
@@ -154,11 +154,11 @@ private theorem mulCase (h : RingTargetPre m0)
 
 /-- Execute one actual call block, followed by its proved callee. -/
 theorem turn_call (hp : Placed code k) (h : RingTargetPre m0)
-    (hsq : Spec (Labels.label NativeRustcVmX64.Vm.EWSqIter.entryLabel) EWSqIterPre EWSqIterPost)
-    (hpoly : Spec (Labels.label NativeRustcVmX64.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hsq : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWSqIter.entryLabel) EWSqIterPre EWSqIterPost)
+    (hpoly : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (j : Fin 32) (hh : AtCall m0 j m) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + endO j) ∧ AtCall m0 (j.val + 1) st.data)
+    Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ st.pc = Host.addrOf (k + endO j) ∧ AtCall m0 (j.val + 1) st.data)
       ⟨m, Host.addrOf (k + callO j)⟩ := by
   let ra := (Host.addrOf (k + callO j + (callB j).length)).toBitVec
   have hWF := wfBare (ret := ra) (vals := vars m0) h hh.frame.frame.kept
@@ -178,7 +178,7 @@ theorem turn_call (hp : Placed code k) (h : RingTargetPre m0)
   have finish (C : Nat) (hC : F + C ≤ N) (fin : MachineState)
       (hRet : fin.pc = Host.addrOf (k + callO j + (callB j).length))
       (hSP : rspOf fin.data = rspOf st.data + 8#64) (hR : CalleeResult m0 j C st.data fin.data) :
-      Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + endO j) ∧ AtCall m0 (j.val + 1) st.data) fin := by
+      Eventually (step1 Host.exe Host.gotSlot?) (fun st ↦ st.pc = Host.addrOf (k + endO j) ∧ AtCall m0 (j.val + 1) st.data) fin := by
     have hf' := hf.call (resultArea h hC hf) L_le hR.saved hSP hR.same slots_bounds
     refine .done _ ⟨hRet.trans (by rw [Nat.add_assoc, call_next j]), hf', ?_, fun ret ↦ ?_⟩
     · refine keepImages hR.same (fun i hlo hhi ↦ ?_) keep

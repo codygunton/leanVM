@@ -80,7 +80,7 @@ private theorem present {i : Nat} (h : ConstraintsWPre m) {st : MachineData} (hf
 
 private abbrev rowEnv (m st : MachineData) (i : Nat) := Env.ofMachine st [(fb m, 152), (addr m i, 24)]
 
-private theorem row_operand [Labels] {st : MachineData} (h : ConstraintsWPre m)
+private theorem row_operand [Kraken.Labels] {st : MachineData} (h : ConstraintsWPre m)
     (hf : InBody m st) (ha : reg st .rsi = reg m .rsi) {i : Nat} (hi : i < n m) :
     (rowEnv m st i).WF ∧ Match (rowEnv m st i) (rowS (24 * i)) st ∧
       EWAt st.dmem (addr m i) (value m i) := by
@@ -104,7 +104,7 @@ private theorem row_operand [Labels] {st : MachineData} (h : ConstraintsWPre m)
     exact NativeRustcVm.ewAt_of_mapped haMap
 
 /-- The prologue's data writes are confined to its locals, before either output is written. -/
-private theorem writeLocal [Labels] {st d : MachineData} {env : Env} {T U : SState} {L : Nat}
+private theorem writeLocal [Kraken.Labels] {st d : MachineData} {env : Env} {T U : SState} {L : Nat}
     (h : StackOk m S) (hf : InBody m st) (hm : Match env T st) (hd : Match env U d)
     (hwf : env.WF) (hmem : env.mem0 = st.dmem) {rs : List (BitVec 64 × Nat)}
     (hregions : env.regions = (fb m, 152) :: rs)
@@ -131,7 +131,7 @@ private theorem writeLocal [Labels] {st d : MachineData} {env : Env} {T U : SSta
     exact hf.same p hp
 
 /-- An `EW` in the frame is preserved by writes to lower offsets. -/
-theorem keepLocal [Labels] {st d : MachineData} {env : Env} {U : SState}
+theorem keepLocal [Kraken.Labels] {st d : MachineData} {env : Env} {U : SState}
     (hd : Match env U d) (hwf : env.WF) (hmem : env.mem0 = st.dmem)
     (hbase : env.regions[0]? = some (fb m, 152)) {o L : Nat} {v : EW}
     (hlo : L ≤ o) (hi : o + 24 ≤ 152) (h : EWAt st.dmem (scratch m o) v)
@@ -148,7 +148,7 @@ theorem keepLocal [Labels] {st d : MachineData} {env : Env} {U : SState}
     rw [toNat_add_ofNat _ _ (by omega)] at hp hn
     omega
 
-private theorem registers [Labels] {st d : MachineData} {env : Env} {U : SState}
+private theorem registers [Kraken.Labels] {st d : MachineData} {env : Env} {U : SState}
     (h : InputRegs m st) (hm : Match env U d) (he : env.regs = st.regs.get64)
     (hb : U.reg .rbx = some (.reg .rbx)) (hs : U.reg .rsi = some (.reg .rsi))
     (hl : U.reg .rdx = some (.reg .rdx)) : InputRegs m d := by
@@ -166,7 +166,7 @@ private theorem defaultFlag (hp : Placed code k) (h : ConstraintsWPre m) {st : M
     (hpc : st.pc = Host.addrOf (k + b8Offset)) (hf : InBody m st.data) (hr : InputRegs m st.data)
     (hc : EWAt st.data.dmem (scratch m 56) (value m 5))
     (hi : EWAt st.data.dmem (scratch m 32) (value m 12)) (hn : n m ≤ 13) :
-    Eventually (step1 Host.exe) (Ready m k) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Ready m k) st := by
   have hwf := hf.wf (vars := fun _ ↦ 0) (ret := 0) h.1 frame_le
   refine exec_at (b8_in_code.trans hp.1 (by simp [b8])) run_b8 hwf (by intro l h; cases h) hpc
     hf.mid_match fun s hm hp' ↦ .done _ ?_
@@ -184,7 +184,7 @@ private theorem readFlag (hp : Placed code k) (h : ConstraintsWPre m) {st : Mach
     (hpc : st.pc = Host.addrOf (k + b4Offset)) (hf : InBody m st.data) (hr : InputRegs m st.data)
     (hc : EWAt st.data.dmem (scratch m 56) (value m 5))
     (hi : EWAt st.data.dmem (scratch m 32) (value m 12)) (hn : 13 < n m) :
-    Eventually (step1 Host.exe) (Ready m k) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Ready m k) st := by
   obtain ⟨hwf, hm, hv⟩ := row_operand h hf hr.rowReg hn
   refine exec_at (b4_in_code.trans hp.1 (by simp [b4])) run_b4 hwf (by intro l h; cases h) hpc hm
     fun s hm' hc' ↦ .done _ ?_
@@ -203,7 +203,7 @@ private theorem readFlag (hp : Placed code k) (h : ConstraintsWPre m) {st : Mach
 private theorem defaultInv (hp : Placed code k) (h : ConstraintsWPre m) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b7Offset)) (hf : InBody m st.data) (hr : InputRegs m st.data)
     (hc : EWAt st.data.dmem (scratch m 56) (value m 5)) (hn : n m ≤ 12) :
-    Eventually (step1 Host.exe) (Ready m k) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Ready m k) st := by
   have hwf := hf.wf (vars := fun _ ↦ 0) (ret := 0) h.1 frame_le
   refine exec_at (b7_in_code.trans hp.1 (by simp [b7])) run_b7 hwf (by intro l h; cases h) hpc
     hf.mid_match fun s hm hp' ↦ ?_
@@ -218,7 +218,7 @@ private theorem defaultInv (hp : Placed code k) (h : ConstraintsWPre m) {st : Ma
 private theorem readInv (hp : Placed code k) (h : ConstraintsWPre m) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b3Offset)) (hf : InBody m st.data) (hr : InputRegs m st.data)
     (hc : EWAt st.data.dmem (scratch m 56) (value m 5)) (hn : 12 < n m) :
-    Eventually (step1 Host.exe) (Ready m k) st := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Ready m k) st := by
   obtain ⟨hwf, hm, hv⟩ := row_operand h hf hr.rowReg hn
   refine exec_at (b3_in_code.trans hp.1 (by simp [b3])) run_b3 hwf (by intro l h; cases h) hpc hm
     fun s hm' hp' ↦ ?_
@@ -246,7 +246,7 @@ private theorem readInv (hp : Placed code k) (h : ConstraintsWPre m) {st : Machi
 
 theorem defaultCond (hp : Placed code k) (h : ConstraintsWPre m) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b6Offset)) (hf : InBody m st.data) (hr : InputRegs m st.data)
-    (hn : n m ≤ 5) : Eventually (step1 Host.exe) (Ready m k) st := by
+    (hn : n m ≤ 5) : Eventually (step1 Host.exe Host.gotSlot?) (Ready m k) st := by
   have hwf := hf.wf (vars := fun _ ↦ 0) (ret := 0) h.1 frame_le
   refine exec_at (b6_in_code.trans hp.1 (by simp [b6])) run_b6 hwf (by intro l h; cases h) hpc
     hf.mid_match fun s hm hp' ↦ ?_
@@ -266,7 +266,7 @@ theorem eval_len_le (env : Env) {j : Nat} (hj : j < 2 ^ 64) :
 
 theorem readCond (hp : Placed code k) (h : ConstraintsWPre m) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b2Offset)) (hf : InBody m st.data) (hr : InputRegs m st.data)
-    (hn : 5 < n m) : Eventually (step1 Host.exe) (Ready m k) st := by
+    (hn : 5 < n m) : Eventually (step1 Host.exe Host.gotSlot?) (Ready m k) st := by
   obtain ⟨hwf, hm, hv⟩ := row_operand h hf hr.rowReg hn
   refine exec_at (b2_in_code.trans hp.1 (by simp [b2])) run_b2 hwf (by intro l h; cases h) hpc hm
     fun s hm' hp' ↦ ?_

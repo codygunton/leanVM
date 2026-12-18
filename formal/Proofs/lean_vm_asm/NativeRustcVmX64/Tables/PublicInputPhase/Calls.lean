@@ -15,7 +15,7 @@ open NativeRustcVm (EWAt)
 
 public section
 
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {L : LayoutW} {pub : Vector UInt64 4}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {L : LayoutW} {pub : Vector UInt64 4}
   {cs : Array ColumnClaimW} {m0 : MachineData}
 
 theorem claims_keep (h : PublicInputPhasePre a s L pub cs m0) {d d' : DataMem}
@@ -41,9 +41,9 @@ theorem load_pub (h : PublicInputPhasePre a s L pub cs m0) {o : Nat} {d : Machin
     Env.ofMachine_mem0, UInt64.ofBitVec_toBitVec, NativeRustcVm.wordOf_of_wordAt (hw.getElem hi')]
   simp
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem le_mle : F + mleStack ≤ N := by decide
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem le_push : F + pushClaimStack ≤ N := by decide
 
 /-- Restrict a call's output to its certified local window. -/
@@ -62,8 +62,8 @@ variable [Host] {a : NativeRustcVm.Region} {s : TState} {L : LayoutW} {pub : Vec
 theorem callLocal (h : PublicInputPhasePre a s L pub cs m0) {lo len Nc : Nat}
     (hle : F + Nc ≤ N) (hEnd : lo + len ≤ 856)
     {l : Label} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
-    (hspec : Spec (Labels.label l) P Q) {st : MachineState} {next : Int64}
-    {R : MachineState → Prop} (fr : St m0 0 st.data) (hpc : st.pc = Labels.label l ∧ retOf st.data = next)
+    (hspec : Spec (Kraken.Labels.label! l) P Q) {st : MachineState} {next : Int64}
+    {R : MachineState → Prop} (fr : St m0 0 st.data) (hpc : st.pc = Kraken.Labels.label! l ∧ retOf st.data = next)
     (hpre : P st.data)
     (hpost : ∀ m', Q st.data m' → Changes st.data m' Nc (off (fb m0) lo) len ∧ Saved st.data m')
     (cont : ∀ m', St m0 8 m' → Q st.data m' →
@@ -71,7 +71,7 @@ theorem callLocal (h : PublicInputPhasePre a s L pub cs m0) {lo len Nc : Nat}
         (fun q ↦ NativeRustcVm.InRange (stackBelow st.data Nc) Nc q ∨
           NativeRustcVm.InRange (off (fb m0) lo) len q) →
       (∀ r, calleeSaved r = true → reg m' r = reg st.data r) →
-      Eventually (step1 Host.exe) R ⟨m', next⟩) : Eventually (step1 Host.exe) R st := by
+      Eventually (step1 Host.exe Host.gotSlot?) R ⟨m', next⟩) : Eventually (step1 Host.exe Host.gotSlot?) R st := by
   refine Fr.call (pre_parts h).1 N_ge (c := 0) (lo := lo) (len := len) (by omega)
     (by simpa using hle) (fun p hp ↦ ⟨Nat.zero_le _, hEnd.trans (slots_hi p hp), slots_le p hp⟩)
     (hEnd.trans (by decide)) (fun _ hq ↦ outs_not_frame h hq) (fun _ hq ↦ .inr hq)
@@ -91,7 +91,7 @@ public theorem mleStep (h : PublicInputPhasePre a s L pub cs m0) {st : MachineSt
     (hx : exec D pubS = some (S', .call NativeRustcVmX64.Vm.MultilinearEvalByOfMultilinearEval.entryLabel))
     (hmid : MidOk F 0 slots S' = true) (hin0 : In0 S') (hregs : RegsAre S' (mleRegs r))
     (hwr : WrW S' (mleWords i)) (hskip : ∀ w ∈ S'.mem, w.off + w.n ≤ 64 ∨ 88 ≤ w.off)
-    (hmle : Spec (Labels.label NativeRustcVmX64.Vm.MultilinearEvalByOfMultilinearEval.entryLabel)
+    (hmle : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.MultilinearEvalByOfMultilinearEval.entryLabel)
       MleOfMultilinearEvalPre MleOfMultilinearEvalPost)
     (hpc : st.pc = Host.addrOf kk) {R : MachineState → Prop}
     (cont : ∀ st1 st2 : MachineState, Match (frameEnv m0 st.data F [(reg m0 .rdx, 32)] (fun _ ↦ 0)
@@ -103,7 +103,7 @@ public theorem mleStep (h : PublicInputPhasePre a s L pub cs m0) {st : MachineSt
       (∀ j, 112 ≤ j → j < 856 → st2.data.dmem.get? (off (fb m0) j) = st1.data.dmem.get? (off (fb m0) j)) →
       NativeRustcVm.SameOutside st.data.dmem st2.data.dmem (NativeRustcVm.InRange (stackBelow m0 N) N) →
       Kept st.data.dmem st2.data.dmem →
-      Eventually (step1 Host.exe) R st2) : Eventually (step1 Host.exe) R st := by
+      Eventually (step1 Host.exe Host.gotSlot?) R st2) : Eventually (step1 Host.exe Host.gotSlot?) R st := by
   refine blkPub h fr hr15 hk hx hmid hin0 hpc fun st1 fr1 hm hs1 hpc1 ↦ ?_
   have hwf := wfPub h fr (vars := fun _ ↦ 0) (ret := (Host.addrOf (kk + D.length)).toBitVec)
   have hdi : reg st1.data .rdi = off (fb m0) 88 :=
@@ -225,7 +225,7 @@ public theorem pushStep (h : PublicInputPhasePre a s L pub cs m0) {st : MachineS
     (hmid : MidOk F 0 slots S' = true) (hsmall : ∀ w ∈ S'.mem, w.r = 0 ∧ w.off + w.n ≤ 8)
     (hregs : RegsAre S' (pushRegs col sym))
     (harg : sym.eval (frameEnv m0 st.data F [] (fun _ ↦ 0) (Host.addrOf (kk + D.length)).toBitVec) = b)
-    (hpush : ∀ cs, Spec (Labels.label NativeRustcVmX64.Vm.PushClaim.entryLabel)
+    (hpush : ∀ cs, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.PushClaim.entryLabel)
       (PushClaimPre cs) (PushClaimPost cs))
     (hpc : st.pc = Host.addrOf kk) {R : MachineState → Prop}
     (cont : ∀ st1 st2 : MachineState, Match (frameEnv m0 st.data F [] (fun _ ↦ 0)
@@ -238,8 +238,8 @@ public theorem pushStep (h : PublicInputPhasePre a s L pub cs m0) {st : MachineS
       NativeRustcVm.SameOutside st.data.dmem st2.data.dmem
         (fun q ↦ NativeRustcVm.InRange (stackBelow m0 N) N q ∨
           NativeRustcVm.InRange (reg m0 .rcx) claimsBytes q) →
-      Kept st.data.dmem st2.data.dmem → Eventually (step1 Host.exe) R st2) :
-    Eventually (step1 Host.exe) R st := by
+      Kept st.data.dmem st2.data.dmem → Eventually (step1 Host.exe Host.gotSlot?) R st2) :
+    Eventually (step1 Host.exe Host.gotSlot?) R st := by
   refine blk h fr hk hx hmid (fun w hw ↦ (hsmall w hw).1) hpc fun st1 fr1 hm hs1 hpc1 ↦ ?_
   have hwf := wfF h fr (vars := fun _ ↦ 0) (ret := (Host.addrOf (kk + D.length)).toBitVec)
   have e1di : reg st1.data .rdi = reg m0 .rcx :=

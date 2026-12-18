@@ -20,7 +20,7 @@ theorem startMul (h : RingCoefficientsPre m) (hp : Placed code k) (hmul : MulSpe
     (hpc : st.pc = Host.addrOf (k + b2Offset)) (hc : Ctx m 8 st.data) (hb : Bases m p st.data)
     (hg : WorkG m p 0 st.data) (hr : Rows m p 0 st.data)
     (cont : ∀ fin, fin.pc = Host.addrOf (k + b3Offset) → Product m p 0 fin.data →
-      Eventually (step1 Host.exe) R fin) : Eventually (step1 Host.exe) R st := by
+      Eventually (step1 Host.exe Host.gotSlot?) R fin) : Eventually (step1 Host.exe Host.gotSlot?) R st := by
   let ret := (Host.addrOf (k + b2Offset + b2.length)).toBitVec
   have hwf := bareWF (ret := ret) h hc.frame.kept
   have hin : Match (frameEnv m st.data 304 [] (fun _ ↦ 0) ret) firstMul st.data :=
@@ -56,7 +56,7 @@ theorem startFrob (h : RingCoefficientsPre m) (hp : Placed code k) (hsq : SqSpec
     {p : Nat} (hp' : p < 8) {st : MachineState} {R : MachineState → Prop}
     (hpc : st.pc = Host.addrOf (k + b10Offset)) (hs : Product m p 7 st.data)
     (cont : ∀ fin, fin.pc = Host.addrOf (k + b11Offset) → Frob m p 0 fin.data →
-      Eventually (step1 Host.exe) R fin) : Eventually (step1 Host.exe) R st := by
+      Eventually (step1 Host.exe Host.gotSlot?) R fin) : Eventually (step1 Host.exe Host.gotSlot?) R st := by
   let ret := (Host.addrOf (k + b10Offset + b10.length)).toBitVec
   have hwf := rowWF (ret := ret) h hp' hs.ctx.frame.kept
   have hin : Match (frameEnv m st.data 304 [(row m p, 192)] (fun _ ↦ 0) ret) firstFrob st.data :=
@@ -93,7 +93,7 @@ theorem runFrob (h : RingCoefficientsPre m) (hp : Placed code k) (hsq : SqSpec)
     {p : Nat} (hp' : p < 8) (j : Fin 7) {st : MachineState} {R : MachineState → Prop}
     (hpc : st.pc = Host.addrOf (k + frobOff j)) (hs : Frob m p j st.data)
     (cont : ∀ fin, fin.pc = Host.addrOf (k + frobNext j) → Frob m p (j.val + 1) fin.data →
-      Eventually (step1 Host.exe) R fin) : Eventually (step1 Host.exe) R st := by
+      Eventually (step1 Host.exe Host.gotSlot?) R fin) : Eventually (step1 Host.exe Host.gotSlot?) R st := by
   let c := frobeniusBlocks j
   let ret := (Host.addrOf (k + frobOff j + (frobB j).length)).toBitVec
   have hwf := bareWF (ret := ret) h hs.ctx.frame.kept
@@ -143,7 +143,7 @@ theorem endTurn (h : RingCoefficientsPre m) (hp : Placed code k) {p : Nat} (hp' 
     {st : MachineState} {R : MachineState → Prop} (hpc : st.pc = Host.addrOf (k + b18Offset)) (hs : Frob m p 7 st.data)
     (cont : ∀ fin, fin.pc = (if p < 7 then Host.addrOf (k + b2Offset) else Host.addrOf (k + b19Offset)) →
       Ctx m 8 fin.data → Bases m (p + 1) fin.data → WorkG m (p + 1) 0 fin.data → Rows m (p + 1) 0 fin.data →
-      Eventually (step1 Host.exe) R fin) : Eventually (step1 Host.exe) R st := by
+      Eventually (step1 Host.exe Host.gotSlot?) R fin) : Eventually (step1 Host.exe Host.gotSlot?) R st := by
   have hwf := bareWF (ret := 0) h hs.ctx.frame.kept
   have hin : Match (frameEnv m st.data 304 [] (fun _ ↦ 0) 0) last st.data :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨hs.ctx.frame.rsp_eval, hs.r15.trans (eval_ptr0 232).symm, trivial⟩
@@ -176,7 +176,7 @@ theorem endTurn (h : RingCoefficientsPre m) (hp : Placed code k) {p : Nat} (hp' 
     rw [hs.bases.idx, ← BitVec.ofNat_add, show 24 + 24 * p = 24 * (p + 1) by omega]
   have hpc' : fin.pc = if p < 7 then Host.addrOf (k + b2Offset) else Host.addrOf (k + b19Offset) := by
     change fin.pc = if (24#64 + reg st.data .r12 != 192#64) then
-      Labels.label NativeRustcVmX64.Vm.RingCoefficients.label_1 else Host.addrOf (k + b18Offset + b18.length) at hf
+      Kraken.Labels.label! NativeRustcVmX64.Vm.RingCoefficients.label_1 else Host.addrOf (k + b18Offset + b18.length) at hf
     rw [hf, hs.bases.idx, loopTest ⟨p, hp'⟩, hp.label NativeRustcVmX64.Vm.RingCoefficients.label_1_at]
     rw [Nat.add_assoc, show label_1Offset = b2Offset from rfl, show b18Offset + b18.length = b19Offset from rfl]
     simp only [decide_eq_true_eq]
@@ -192,7 +192,7 @@ theorem turn (h : RingCoefficientsPre m) (hp : Placed code k) (hmul : MulSpec) (
     (hg : WorkG m p 0 st.data) (hr : Rows m p 0 st.data)
     (cont : ∀ fin, fin.pc = (if p < 7 then Host.addrOf (k + b2Offset) else Host.addrOf (k + b19Offset)) →
       Ctx m 8 fin.data → Bases m (p + 1) fin.data → WorkG m (p + 1) 0 fin.data → Rows m (p + 1) 0 fin.data →
-      Eventually (step1 Host.exe) R fin) : Eventually (step1 Host.exe) R st := by
+      Eventually (step1 Host.exe Host.gotSlot?) R fin) : Eventually (step1 Host.exe Host.gotSlot?) R st := by
   refine startMul h hp hmul hp' hpc hc hb hg hr fun _ hpc hs ↦ ?_
   refine runProd h hp hmul hp' 0 hpc hs fun _ hpc hs ↦ ?_
   refine runProd h hp hmul hp' 1 hpc hs fun _ hpc hs ↦ ?_

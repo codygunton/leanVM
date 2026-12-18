@@ -107,7 +107,7 @@ private theorem oddStride (j : Nat) (hj : j < 64) :
 private theorem odd (hp : Placed code k) (h : BytecodeSharePre a s0 m0) (F : Fin' a s0 m0 m k)
     {j : Nat} {st : MachineData} (hc : Cp m0 m j st) (hi : reg st .rsi = BitVec.ofNat 64 j)
     (hj : j + 1 = nB m0) :
-    Eventually (step1 Host.exe) (Goal a s0 m0) ⟨st, Host.addrOf (k + b22Offset)⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s0 m0) ⟨st, Host.addrOf (k + b22Offset)⟩ := by
   have hn := nB_le h
   have wf := copyEnv_wf h hc.fr hj.le (by decide : 0 < 1)
   have eval (r : Reg64) (base : BitVec 64) (hr : reg st r = base) :
@@ -134,8 +134,8 @@ private theorem odd (hp : Placed code k) (h : BytecodeSharePre a s0 m0) (F : Fin
 private theorem pair (hp : Placed code k) (h : BytecodeSharePre a s0 m0) (F : Fin' a s0 m0 m k)
     {j : Nat} {st : MachineData} (ph : PH m0 m j st)
     (again : ∀ st', PH m0 m (j + 2) st' →
-      Eventually (step1 Host.exe) (Goal a s0 m0) ⟨st', Host.addrOf (k + b20Offset)⟩) :
-    Eventually (step1 Host.exe) (Goal a s0 m0) ⟨st, Host.addrOf (k + b20Offset)⟩ := by
+      Eventually (step1 Host.exe Host.gotSlot?) (Goal a s0 m0) ⟨st', Host.addrOf (k + b20Offset)⟩) :
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s0 m0) ⟨st, Host.addrOf (k + b20Offset)⟩ := by
   have hn := nB_le h
   have hc := ph.cp
   have hj : j + 2 ≤ nB m0 := by have := ph.lt; omega
@@ -192,7 +192,7 @@ private theorem pair (hp : Placed code k) (h : BytecodeSharePre a s0 m0) (F : Fi
 
 private theorem pairs (hp : Placed code k) (h : BytecodeSharePre a s0 m0) (F : Fin' a s0 m0 m k)
     {j : Nat} {st : MachineData} (ph : PH m0 m j st) :
-    Eventually (step1 Host.exe) (Goal a s0 m0) ⟨st, Host.addrOf (k + b20Offset)⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s0 m0) ⟨st, Host.addrOf (k + b20Offset)⟩ := by
   generalize he : nB m0 - j = rem
   induction rem using Nat.strongRecOn generalizing j st with
   | ind rem ih =>
@@ -206,7 +206,7 @@ theorem copy_spec (hp : Placed code k) (h : BytecodeSharePre a s0 m0)
     (hsp : NativeRustcVm.EWsAt m.dmem (off (fa m0) 104) sp.toList) (hsz : sp.size = 4)
     (hts : TStateAt m.dmem (tAt m0) a s3)
     (hr : res s0 m0 = some ((sh, slice m0 (bAt m0) (reg m0 .r8) ++ sp, v), s3)) :
-    Eventually (step1 Host.exe) (Goal a s0 m0) ⟨m, Host.addrOf (k + b14Offset)⟩ := by
+    Eventually (step1 Host.exe Host.gotSlot?) (Goal a s0 m0) ⟨m, Host.addrOf (k + b14Offset)⟩ := by
   have F : Fin' a s0 m0 m k := fun _ cp ↦ finish hp h cp hsh hv hsp hsz hts hr
   have hn := nB_le h
   have wf := wf_envB h hf.frame.kept 0

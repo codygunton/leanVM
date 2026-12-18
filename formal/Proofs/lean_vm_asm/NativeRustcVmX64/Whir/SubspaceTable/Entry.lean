@@ -31,7 +31,7 @@ theorem tail (hp : Placed code k) {m0 : MachineData} (hpre : SubspaceTablePre m0
     (hr15 : reg st.data .r15 = fbOf m0 + BitVec.ofNat 64 (552 + 8 * (muOf m0 / 8 * 8)))
     (hrdx : reg st.data .rdx = BitVec.ofNat 64 (muOf m0 / 8 * 8))
     (hrax : reg st.data .rax = BitVec.ofNat 64 (muOf m0 % 8)) (h8 : 0 < muOf m0 % 8) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b9Offset) ∧ Init m0 (muOf m0) s.data)
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b9Offset) ∧ Init m0 (muOf m0) s.data)
       st := by
   refine exec_at (hb7 hp) run_b7 (Env.wf_nil _) (by intro l h; cases h) hpc (match_nil _)
     fun st1 hm1 hpc1 ↦ ?_
@@ -55,9 +55,9 @@ theorem tail (hp : Placed code k) {m0 : MachineData} (hpre : SubspaceTablePre m0
   · exact .inl h
 
 /-- Initialize the layer for a dimension admitted by the callers. -/
-theorem entry (hp : Placed code k) (hmemset : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+theorem entry (hp : Placed code k) (hmemset : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     {m0 : MachineData} (hpre : SubspaceTablePre m0) (hmu : muOf m0 ≤ 30) :
-    Eventually (step1 Host.exe) (fun s ↦
+    Eventually (step1 Host.exe Host.gotSlot?) (fun s ↦
       s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b9Offset) ∧ Init m0 (muOf m0) s.data)
       ⟨m0, Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b0Offset)⟩ := by
   have hS := hpre.1
@@ -142,7 +142,7 @@ theorem entry (hp : Placed code k) (hmemset : Spec (Labels.label NativeRustcVmX6
         rw [hrsi3, hv4]
       · exact (Match.reg_eq (r := .rax) hfr3.mid_match hm4 rfl rfl).trans hrax3
     have hpc4' : st4.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b5Offset) := hpc4
-    have hloop := Sym.loop (tr := step1 Host.exe)
+    have hloop := Sym.loop (tr := step1 Host.exe Host.gotSlot?)
       (Q := fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b6Offset) ∧ Init m0 (muOf m0 / 8 * 8) s.data ∧
         reg s.data .r15 = fbOf m0 + BitVec.ofNat 64 (552 + 8 * (muOf m0 / 8 * 8)) ∧
         reg s.data .rdx = BitVec.ofNat 64 (muOf m0 / 8 * 8) ∧
