@@ -10,7 +10,7 @@ start.
 
 The Ethereum Foundation’s Research Engineering team has recently established ongoing formal
 verification of the [leanSPHINCS](https://github.com/leanEthereum/leanVM/pull/946) and
-[leanXMSS](https://github.com/leanEthereum/leanVM/pull/990) verifiers that [leanVM](<TODO: link>)’s bindings expose on Linux
+[leanXMSS](https://github.com/leanEthereum/leanVM/pull/990) verifiers that [leanVM](https://github.com/leanEthereum/leanVM)’s bindings expose on Linux
 (x86-64 and AArch64) in the following languages: Python, JavaScript (Node.js), Java, .NET languages, Go, Zig, and Nim. This post precisely describes
 the assurances that are provided. The proofs are at the assembly level via the tool
 [Kraken](https://github.com/kevaundray/kraken/tree/6930e39c710ac5e5307612e985f97520858023ab), a
@@ -31,7 +31,7 @@ We will publish and maintain a more detailed website describing precisely the co
 3. **Documented assumptions.** We have provided a thorough description of our assumptions, documenting the boundaries where Lean kernel trust stops and other forms of trust begin. 
 4. **Testing at trust boundaries.** At the trust boundaries, we provide strong additional evidence of correctness with testing. 
 5. **Proof stress tests.** We [tried injecting bugs](https://github.com/leanEthereum/leanVM/issues/1014#issuecomment-7821498339) to see if the Lean proofs would fail, and the proofs behaved as expected.
-6. **Maintainability.** During development and since integration, spec changes have required several major changes to the verifier, including <todo: add [descp of change](link to PR) for the big ones>. The corresponding proof repair in all cases was one-shottable with a small token budget. The scheme should change very little from now on, but it's good to know that the guarantees are cheap to maintain if changes are required.
+6. **Maintainability.** During development and since integration, spec changes have required several major changes to the verifier (see [#1019](https://github.com/leanEthereum/leanVM/pull/1019), [#1076](https://github.com/leanEthereum/leanVM/pull/1076), and [#1182](https://github.com/leanEthereum/leanVM/pull/1182)). The corresponding proof repair in all cases was one-shottable with a small token budget. The scheme should change very little from now on, but it's good to know that the guarantees are cheap to maintain if changes are required.
 7. **Continuous integration.** We have engineered our Lean proofs and our CI so that the proofs are checked on every pull request that can affect them and on every merge to `main`.
 
 ## Our assumptions
