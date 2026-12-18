@@ -10,8 +10,8 @@ start.
 
 The Ethereum Foundation’s Research Engineering team has recently established ongoing formal
 verification of the [leanSPHINCS](https://github.com/leanEthereum/leanVM/pull/946) and
-[leanXMSS](https://github.com/leanEthereum/leanVM/pull/990) verifiers exposed by leanVM’s for
-execution (x86-64 and AArch64 on Linux) in following languages: Python, JavaScript (Node.js), Java, .NET languages, Go, Zig, and Nim. This post precisely describes
+[leanXMSS](https://github.com/leanEthereum/leanVM/pull/990) verifiers that [leanVM](<TODO: link>)’s bindings expose on Linux
+(x86-64 and AArch64) in the following languages: Python, JavaScript (Node.js), Java, .NET languages, Go, Zig, and Nim. This post precisely describes
 the assurances that are provided. The proofs are at the assembly level via the tool
 [Kraken](https://github.com/kevaundray/kraken/tree/6930e39c710ac5e5307612e985f97520858023ab), a
 joint project of the Lean FRO, Google, and Inria. 
@@ -30,9 +30,9 @@ We will publish and maintain a more detailed website describing precisely the co
 2. **Compiler output.** Because we work directly with assembly, we provide evidence that no compiler bug has intervened to change the verifier semantics in untested cases. 
 3. **Documented assumptions.** We have provided a thorough description of our assumptions, documenting the boundaries where Lean kernel trust stops and other forms of trust begin. 
 4. **Testing at trust boundaries.** At the trust boundaries, we provide strong additional evidence of correctness with testing. 
-5. **Proof stress tests.** We tried 49 mutations against the leanSPHINCS assembly proof. One failed during assembly ingestion, and 46 others failed the Lean build. Of the two that passed, one left the assembly unchanged and one changed the assembly without changing the proved behavior. The [full campaign report](https://github.com/leanEthereum/leanVM/issues/1014#issuecomment-7821498339) records the results.
-6. **Maintainability.** Through the development process and since integrating, spec changes required several major changes to the verifier (https://github.com/leanEthereum/leanVM/issues/1014#issuecomment-7420497997). The corresponding proof repair in all cases was one-shottable with a small token budget. The scheme should change very little from now on, but it's good to know that the guarantees are cheap to maintain if changes are required.
-7. **Continuous integration.** We have engineered our Lean proofs and our CI so that the Lean proofs are checked on every pull request merge.
+5. **Proof stress tests.** We [tried injecting bugs](https://github.com/leanEthereum/leanVM/issues/1014#issuecomment-7821498339) to see if the Lean proofs would fail, and the proofs behaved as expected.
+6. **Maintainability.** During development and since integration, spec changes have required several major changes to the verifier, including <todo: add [descp of change](link to PR) for the big ones>. The corresponding proof repair in all cases was one-shottable with a small token budget. The scheme should change very little from now on, but it's good to know that the guarantees are cheap to maintain if changes are required.
+7. **Continuous integration.** We have engineered our Lean proofs and our CI so that the proofs are checked on every pull request that can affect them and on every merge to `main`.
 
 ## Our assumptions
 
@@ -52,11 +52,11 @@ The trusted computing base (TCB) in a formal verification effort consists of the
 
 We took an incremental approach to verification. We track small improvements that could be made under the [`signature-verification-gap` label](https://github.com/leanEthereum/leanVM/labels/signature-verification-gap) in the leanVM repository.
 
-1. **The ISA model.** Verification at the assembly level requires a correct description of the target host platform in Lean4. The idea situation for us would be if Intel and ARM maintained canonical specifications of their ISAs in Lean4. Unfortunately, this is not the case; Intel documents x86-64 instruction encodings and behavior in its [Software Developer’s Manual](https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html) and publishes a [machine-readable preview](https://intel.github.io/SDM/instruction/ADD.html); Arm describes AArch64 in its [Architecture Reference Manual](https://developer.arm.com/documentation/ddi0487/latest/) and specifies instruction behavior in [Architecture Specification Language](https://developer.arm.com/Architectures/Architecture%20Specification%20Language), and there is no canonical Lean4 implementation. This is a key factor motivating our choice of the Kraken framework -- we have a high degree of confidence in Kraken's ISA models, and we expect them to be maintained and to become hardened in time.
+1. **The ISA model.** Verification at the assembly level requires a correct description of the target host platform in Lean 4. The ideal situation for us would be if Intel and Arm maintained canonical specifications of their ISAs in Lean 4. Unfortunately, this is not the case. Intel documents x86-64 instruction encodings and behavior in its [Software Developer’s Manual](https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html) and publishes a [machine-readable preview](https://intel.github.io/SDM/instruction/ADD.html); Arm describes AArch64 in its [Architecture Reference Manual](https://developer.arm.com/documentation/ddi0487/latest/) and specifies instruction behavior in [Architecture Specification Language](https://developer.arm.com/Architectures/Architecture%20Specification%20Language). Neither maintains a canonical Lean 4 implementation. This is a key factor motivating our choice of the Kraken framework: we have a high degree of confidence in Kraken's ISA models, and we expect them to be maintained and to become hardened in time.
 
 2. **Linker trust.** Rather than prove a statement for every binding, we make the pragmatic choice of proving a statement about the verification function and then reinforcing this with a checker, run on the binaries we build, which confirms that the function's assembly doesn't change upon linking. The checker itself is tested, not proved. Note that a user of the bindings will do additional linking, so similar validation should be done downstream of the bindings anyway.
 
-   To preserve the proved instructions, we disable linker relaxation where the linker supports `--no-relax`. Relaxation can change the instructions without changing the result. For example, on AArch64 the linker can replace an `adrp` and `add` pair with `nop` and `adr`. Our proof covers the original sequence, not the replacement.
+   To preserve the proved instructions, we disable linker relaxation where the linker supports `--no-relax`. Relaxation can change the instructions without changing the result. For example, on AArch64 the linker can replace an `adrp` and `add` pair with `nop` and `adr`.
 
 3. **Linux-only.** The assembly proofs cover the x86-64 and AArch64 Linux builds. This is not a limit of Kraken’s instruction models: Apple silicon also uses AArch64. But a shared instruction set is not enough. For example, macOS reserves register `x18`, which our Linux AArch64 verifier writes to.
 
