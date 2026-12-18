@@ -27,12 +27,13 @@ We will publish and maintain a more detailed website describing precisely the co
 ## The achievements
 
 1. **Correctness on Linux.** On x86-64 and AArch64 deployments of Linux, we provide leanSPHINCS and leanXMSS verifiers which, to the extent that we can guarantee this on host environments outside our control, are extremely likely to be correct and crash-free implementations of the specifications. The assurances we provide go well beyond traditional testing and fuzzing, which are also in place.
-2. **Compiler output.** Because we work directly with assembly, we provide evidence that no compiler bug has intervened to change the verifier semantics in untested cases. 
-3. **Documented assumptions.** We have provided a thorough description of our assumptions, documenting the boundaries where Lean kernel trust stops and other forms of trust begin. 
-4. **Testing at trust boundaries.** At the trust boundaries, we provide strong additional evidence of correctness with testing. 
-5. **Proof stress tests.** We [tried injecting bugs](https://github.com/leanEthereum/leanVM/issues/1014#issuecomment-7821498339) to see if the Lean proofs would fail, and the proofs behaved as expected.
-6. **Maintainability.** During development and since integration, spec changes have required several major changes to the verifier (see [#1019](https://github.com/leanEthereum/leanVM/pull/1019), [#1076](https://github.com/leanEthereum/leanVM/pull/1076), and [#1182](https://github.com/leanEthereum/leanVM/pull/1182)). The corresponding proof repair in all cases was one-shottable with a small token budget. The scheme should change very little from now on, but it's good to know that the guarantees are cheap to maintain if changes are required.
-7. **Continuous integration.** We have engineered our Lean proofs and our CI so that the proofs are checked on every pull request that can affect them and on every merge to `main`.
+2. **Compiler output.** Because we prove the assembly directly, we provide evidence that no compiler bug has intervened to change the verifier semantics in untested cases. 
+3. **Auditability.** The assembly that we verify is compiled from Rust, enabling a complementary layer of human review.
+4. **Documented assumptions.** We have provided a thorough description of our assumptions, documenting the boundaries where Lean kernel trust stops and other forms of trust begin. 
+5. **Testing at trust boundaries.** At the trust boundaries, we provide strong additional evidence of correctness with testing. 
+6. **Proof stress tests.** We [tried injecting bugs](https://github.com/leanEthereum/leanVM/issues/1014#issuecomment-7821498339) to see if the Lean proofs would fail, and the proofs behaved as expected.
+7. **Maintainability.** During development and since integration, spec changes have required several major changes to the verifier (see [#1019](https://github.com/leanEthereum/leanVM/pull/1019), [#1076](https://github.com/leanEthereum/leanVM/pull/1076), and [#1182](https://github.com/leanEthereum/leanVM/pull/1182)). The corresponding proof repair in all cases was one-shottable with a small token budget. The scheme should change very little from now on, but it's good to know that the guarantees are cheap to maintain if changes are required.
+8. **Continuous integration.** We have engineered our Lean proofs and our CI so that the proofs are checked on every pull request that can affect them and on every merge to `main`.
 
 ## Our assumptions
 
