@@ -972,27 +972,32 @@ def cutFiles (j : Nat) (tf : TracedFn) (t : Tables) (loops : Loops) (plan : CutP
   -- the walk's proof, statement by statement
   let mut walk := ""
   let mut tailK := 0
+  -- a walk's check: decided on its kernel form (`Kernel/Place.lean`), then rewritten to the walk
+  let walkCheck (pq f args rhs : String) : String :=
+    s!"kernel_rfl {pq}K :\n    {f}K {args} =\n      {rhs}\n\n" ++
+    s!"theorem {pq} :\n    {f} {args} =\n      {rhs} :=\n  {f}K_eq ▸ {pq}K\n\n"
   for ((part, st, size), q) in plan.zipIdx do
     let nm := stName q
     let pq := s!"cut{j}_p{q}"
     let mut outT : Option String := none
     match part with
     | .head k =>
-        checks := checks.push (s!"kernel_rfl {pq} :\n    placeHead {tfT} {k} {ctxT} {initT} = .ok ((), {nm})\n\n", size)
+        checks := checks.push (walkCheck pq "placeHead" s!"{tfT} {k} {ctxT} {initT}" s!".ok ((), {nm})", size)
         walk := pq
     | .seg a m =>
-        checks := checks.push (s!"kernel_rfl {pq} :\n    placeBlockN ({bodyT}.drop {a}) {m} {ctxT} {prev} = .ok ((), {nm})\n\n", size)
+        checks := checks.push (walkCheck pq "placeBlockN" s!"({bodyT}.drop {a}) {m} {ctxT} {prev}" s!".ok ((), {nm})", size)
         walk := s!"(placeHead_add {walk}\n      {pq})"
     | .pre i mc =>
         checks := checks.push (s!"theorem cut{j}_is{i} : isMatchAt {bodyT} {i} = true := by decide +kernel\n\n" ++
           s!"theorem cut{j}_len{i} : {armsT i}.length ≤ {(armsOf (tf.core.body.getD i default)).length} := by\n  decide +kernel\n\n" ++
-          s!"kernel_rfl {pq} :\n    matchPre (selOf {stmtT i}) {armsT i}.length ({bodyT}.drop {i + 1}) {ctxT} {prev} =\n" ++
-          s!"      .ok ({pMatchHead mc}, {nm})\n\n", size)
+          walkCheck pq "matchPre" s!"(selOf {stmtT i}) {armsT i}.length ({bodyT}.drop {i + 1}) {ctxT} {prev}"
+            s!".ok ({pMatchHead mc}, {nm})", size)
     | .arms i a m mc blocks top =>
         data := data ++ chunkedDefs "Arms placed." s!"{nm}_b" "(List PStmt)"
           (blocks.map fun b => pList (b.map pPStmt))
-        checks := checks.push (s!"kernel_rfl {pq} :\n    armsRunN ({armsT i}.drop {a}) {a} {armsT i}.length {mc.base}\n" ++
-          s!"      {pMatchHead mc}.exit {m} {ctxT} {prev} =\n      .ok (({nm}_b, {top}), {nm})\n\n", size)
+        checks := checks.push (walkCheck pq "armsRunN"
+          s!"({armsT i}.drop {a}) {a} {armsT i}.length {mc.base}\n      {pMatchHead mc}.exit {m} {ctxT} {prev}"
+          s!".ok (({nm}_b, {top}), {nm})", size)
     | .post i mc runs top =>
         -- the arms' blocks, as the glue of the runs writes them
         let bs := runs.foldr (fun (_, r) acc => s!"(cut{j}_{r + 1}_b ++ {acc})") "[]"
@@ -1010,8 +1015,8 @@ def cutFiles (j : Nat) (tf : TracedFn) (t : Tables) (loops : Loops) (plan : CutP
             let s := s!"({s} ++ [{bs}])"
             outT := some s!"({prev}).out.pop.push {node f s fixed}"
             chainT := some (fixed, f, s)
-        checks := checks.push (s!"kernel_rfl {pq} :\n    matchPost {pMatchHead mc} {bs} {top} {ctxT} {prev} =\n" ++
-          s!"      .ok ((), {nm})\n\n", size)
+        checks := checks.push (walkCheck pq "matchPost" s!"{pMatchHead mc} {bs} {top} {ctxT} {prev}"
+          s!".ok ((), {nm})", size)
         -- the arms' runs glued, then the statement
         let tops := plan.filterMap fun
           | (.arms i' a _ _ _ t', _) => if i' == i then some (a, t') else none
@@ -1024,7 +1029,7 @@ def cutFiles (j : Nat) (tf : TracedFn) (t : Tables) (loops : Loops) (plan : CutP
         let preQ := q - runs.length - 1
         walk := s!"(placeHead_add {walk}\n      (placeBlockN_match_at cut{j}_is{i} cut{j}_p{preQ}\n        (armsRun_drop_zero {armsP})\n        {pq}))"
     | .tail k =>
-        checks := checks.push (s!"kernel_rfl {pq} :\n    placeTail {tfT} {k} {ctxT} {prev} = .ok ((), {nm})\n\n", size)
+        checks := checks.push (walkCheck pq "placeTail" s!"{tfT} {k} {ctxT} {prev}" s!".ok ((), {nm})", size)
         tailK := k
     let (d, s) ← stateDef j nm prev prevSt st tf.trace.size outT
     data := data ++ d
@@ -1077,6 +1082,7 @@ def cutFiles (j : Nat) (tf : TracedFn) (t : Tables) (loops : Loops) (plan : CutP
   for m in List.range ((finals.size + chunkGroup - 1) / chunkGroup) do
     groups := groups.push ((finals.toList.drop (m * chunkGroup)).take chunkGroup)
   let checkImports := s!"public import LeanVM.Guest.Compiled.Piece.C{j}\npublic import LeanVM.Guest.Compiled.Piece.Layout\n" ++
+    "public import LeanVM.Compiler.Kernel.Place\n" ++
     functionsImport ++
     (match extra with | some x => s!"public import {x.mod}\n" | none => "")
   let checkFiles := groups.toList.zipIdx.map fun (g, m) =>

@@ -1,12 +1,13 @@
 /-
   LeanVM.Compiler.Kernel.Place
 
-  `placeFn` in a form the kernel evaluates faster, and its equality with `placeFn`.
+  `placeFn` and the cut walks in a form the kernel evaluates faster, and their equalities with the
+  originals.
 -/
 
 module
 
-public import LeanVM.Compiler.Place
+public import LeanVM.Compiler.Cut
 public meta import LeanVM.Compiler.Kernel.Devirt
 public meta import LeanVM.Guest.KernelCopy
 
@@ -25,7 +26,10 @@ later read walks back through every state since the field was written.
 * `kernel_copy` copies that with the operations written in place, the matchers as recursors, and
   the state and the scope rebuilt by their recursors (`placeFn.dv.kc`, `placeFn.dv.kc_eq`).
 
-`placeFnK_eq : placeFnK = placeFn`: a check of a placement decides it on `placeFnK` and rewrites.
+The same holds for the walks a cut piece checks (`Cut.lean`): `placeHead`, `placeBlockN`,
+`placeTail`, `matchPre`, `armsRunN` and `matchPost`. Each check decides the `K` form and rewrites
+by its equation (`placeHeadK_eq : placeHeadK = placeHead`, …). All are copied by one `devirt` and
+one `kernel_copy`, so they share the copies of the functions they call.
 -/
 
 namespace LeanVM.Compiler
@@ -73,7 +77,8 @@ end PlaceK
 
 open PlaceK
 
-devirt placeFn within LeanVM.Compiler monad LeanVM.Compiler.P
+devirt placeFn placeHead placeBlockN placeTail matchPre armsRunN matchPost
+  within LeanVM.Compiler monad LeanVM.Compiler.P
   replace (Bind.bind bindK) (Pure.pure pureK) (Functor.map mapK)
     (MonadState.get getK) (MonadStateOf.get getK) (getThe getK)
     (MonadState.set setK) (MonadStateOf.set setK)
@@ -82,7 +87,7 @@ devirt placeFn within LeanVM.Compiler monad LeanVM.Compiler.P
     (MonadReader.read readK) (MonadReaderOf.read readK) (readThe readK)
     (MonadExcept.throw throwK) (MonadExceptOf.throw throwK) (throwThe throwK)
 
-kernel_copy placeFn.dv within
+kernel_copy placeFn.dv placeHead.dv placeBlockN.dv placeTail.dv matchPre.dv armsRunN.dv matchPost.dv within
     LeanVM.Compiler.advance LeanVM.Compiler.allocTable LeanVM.Compiler.beginStmt
     LeanVM.Compiler.bindRun LeanVM.Compiler.bindTo LeanVM.Compiler.cellAt LeanVM.Compiler.cellOf
     LeanVM.Compiler.constCell LeanVM.Compiler.destBits LeanVM.Compiler.emitDeref
@@ -102,6 +107,10 @@ kernel_copy placeFn.dv within
     LeanVM.Compiler.isCallee LeanVM.Compiler.smallLog LeanVM.Compiler.eqPartner
     LeanVM.Compiler.gpowLimbs LeanVM.Compiler.constsOf LeanVM.Compiler.isEmit
     LeanVM.Compiler.isEnter LeanVM.Compiler.isLeave
+    LeanVM.Compiler.placeHead LeanVM.Compiler.placeBlockN LeanVM.Compiler.placeTail
+    LeanVM.Compiler.placeParams LeanVM.Compiler.matchPre LeanVM.Compiler.matchHeadOf
+    LeanVM.Compiler.matchTail LeanVM.Compiler.armStep LeanVM.Compiler.armsRun
+    LeanVM.Compiler.armsRunN LeanVM.Compiler.matchPost
   unfold PlaceK.bindK PlaceK.pureK PlaceK.mapK PlaceK.getK PlaceK.setK PlaceK.modifyK PlaceK.modifyGetK
     PlaceK.readK PlaceK.throwK
   rebuild LeanVM.Compiler.St LeanVM.Compiler.Scope LeanVM.Compiler.Tables
@@ -120,9 +129,38 @@ theorem placeFn_of_K {loops : Loops} {sigs : FMap (Nat × Nat)} {tables : Tables
     {r : Except String (Placed × Tables)} (h : placeFnK loops sigs tables tf = r) :
     placeFn loops sigs tables tf = r := placeFnK_eq ▸ h
 
+/-- `placeHead`, for the kernel. -/
+noncomputable abbrev placeHeadK : TracedFn → Nat → P Unit := placeHead.dv.kc
+theorem placeHeadK_eq : placeHeadK = placeHead := placeHead.dv.kc_eq.trans placeHead.dv_eq
+
+/-- `placeBlockN`, for the kernel. -/
+noncomputable abbrev placeBlockNK : List Stmt → Nat → P Unit := placeBlockN.dv.kc
+theorem placeBlockNK_eq : placeBlockNK = placeBlockN := placeBlockN.dv.kc_eq.trans placeBlockN.dv_eq
+
+/-- `placeTail`, for the kernel. -/
+noncomputable abbrev placeTailK : TracedFn → Nat → P Unit := placeTail.dv.kc
+theorem placeTailK_eq : placeTailK = placeTail := placeTail.dv.kc_eq.trans placeTail.dv_eq
+
+/-- `matchPre`, for the kernel. -/
+noncomputable abbrev matchPreK : V → Nat → List Stmt → P MatchHead := matchPre.dv.kc
+theorem matchPreK_eq : matchPreK = matchPre := matchPre.dv.kc_eq.trans matchPre.dv_eq
+
+/-- `armsRunN`, for the kernel. -/
+noncomputable abbrev armsRunNK :
+    List (List Stmt) → Nat → Nat → Cell → ArmExit → Nat → P (List (List PStmt) × Cell) :=
+  armsRunN.dv.kc
+theorem armsRunNK_eq : armsRunNK = armsRunN := armsRunN.dv.kc_eq.trans armsRunN.dv_eq
+
+/-- `matchPost`, for the kernel. -/
+noncomputable abbrev matchPostK : MatchHead → List (List PStmt) → Cell → P Unit := matchPost.dv.kc
+theorem matchPostK_eq : matchPostK = matchPost := matchPost.dv.kc_eq.trans matchPost.dv_eq
+
 end
 
 /-- info: 'LeanVM.Compiler.placeFnK_eq' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms placeFnK_eq
+
+/-- info: 'LeanVM.Compiler.placeHeadK_eq' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms placeHeadK_eq
 
 end LeanVM.Compiler
