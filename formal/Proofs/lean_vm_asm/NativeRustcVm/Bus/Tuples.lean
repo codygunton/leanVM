@@ -34,7 +34,7 @@ theorem tuple_end_le (tu : Nat) (h : tu < Data.tuples.length) :
   simpa using this
 
 /-- The byte length of `TUPLES`' spans. -/
-theorem length_tuples_bytes : (Data.tuples.flatMap Span.bytes).length = 2544 := by
+theorem length_tuples_bytes : (Data.tuples.flatMap Span.bytes).length = 2576 := by
   rw [length_flatMap_const (k := 16) (fun s ↦ by simp [Span.bytes, natBytes, length_wordBytes]),
     tuples_length]
 

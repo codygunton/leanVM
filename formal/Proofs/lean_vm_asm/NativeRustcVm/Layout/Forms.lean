@@ -107,7 +107,7 @@ theorem formStart_add_le (i : Nat) (hi : i < Data.allForms.length) :
   simp [formStart, List.map_take]
 
 /-- The byte length of `FORMS`' spans. -/
-theorem length_forms_bytes : (Data.forms.flatMap Span.bytes).length = 11536 := by
+theorem length_forms_bytes : (Data.forms.flatMap Span.bytes).length = 11632 := by
   rw [length_flatMap_const (k := 16) (fun s ↦ by simp [Span.bytes, natBytes, length_wordBytes]),
     length_forms, allForms_length]
 
