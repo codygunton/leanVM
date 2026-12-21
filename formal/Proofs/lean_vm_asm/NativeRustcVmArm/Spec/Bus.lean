@@ -37,7 +37,7 @@ contract says nothing more than the frame.
   `|bytecode_low| ≤ 63`): `bytecodeShare` as the `Option<(EW, usize, EW)>` at `out`, the bytecode
   point at `point`.
 - `bus_layout(out, framework_log_rows, blocks, layout)` (X0 to X5; at most 3 framework sizes, 1 to
-  55 blocks, every size at most 30): `busLayout` of the sizes and the blocks (`blockW`, at the
+  56 blocks, every size at most 30): `busLayout` of the sizes and the blocks (`blockW`, at the
   layout's heights) as the `Option<BusLayoutW>` at `out`, never `None`.
 - `block_form(tuple, side_weights, side_beta, form)` (X0 to X4; rustc passes the block's tuple
   alone, and `side_beta` by pointer): `blockForm` at `form` if it fits a `FormBuf`, X0 = `1`;
