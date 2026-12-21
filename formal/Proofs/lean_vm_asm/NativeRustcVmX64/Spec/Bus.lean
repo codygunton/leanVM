@@ -246,11 +246,11 @@ stack. The scratch `FormBuf` is caller-owned. -/
 def accumulateSideStack : Nat :=
   288 + maxOf [eqEvalFnStack, ewMulStack, formBufAddScaledStack, blockFormStack,
     paddingWeightStack, evaluateStack]
-/-- The stack `verify_bus_balance` uses: 6 pushes, a 6984-byte frame, a callee's return address
+/-- The stack `verify_bus_balance` uses: 6 pushes, a 7032-byte frame, a callee's return address
 and stack; `fingerprints` uses 32 bytes and `accumulate_side` 80 bytes of caller arguments above
 their return addresses. -/
 def verifyBusBalanceStack : Nat :=
-  7040 + maxOf [busLayoutStack, sampleChallengesStack, squeezeStack, verifyGkrStack,
+  7088 + maxOf [busLayoutStack, sampleChallengesStack, squeezeStack, verifyGkrStack,
     readScalarsStack, readScalarStack, pushClaimStack, bytecodeShareStack, indexMleFromStack,
     kpowStack, 32 + fingerprintsStack, 80 + accumulateSideStack, bufEWExtendStack]
 
