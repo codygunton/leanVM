@@ -223,9 +223,9 @@ end
 /-! ## The sides' layouts, forms and totals -/
 
 
-/-- The stack `bus_layout` uses: its 1968-byte frame and `stack_offsets`'s (`memset`'s and
+/-- The stack `bus_layout` uses: its 2000-byte frame and `stack_offsets`'s (`memset`'s and
 `memcpy`'s none). -/
-def busLayoutStack : Nat := 1968 + stackOffsetsStack
+def busLayoutStack : Nat := 2000 + stackOffsetsStack
 /-- The stack `block_form` uses. -/
 def blockFormStack : Nat := 96 + max formTermsStack formBufAddScaledStack
 /-- The stack `accumulate_side` uses: its 368-byte frame and its callees' largest. -/
@@ -234,7 +234,7 @@ def accumulateSideStack : Nat :=
     paddingWeightStack, evaluateStack]
 /-- The `verify_bus_balance` frame and the largest of its callees' stack requirements. -/
 def verifyBusBalanceStack : Nat :=
-  7120 + maxOf [busLayoutStack, sampleChallengesStack, squeezeStack, verifyGkrStack,
+  7168 + maxOf [busLayoutStack, sampleChallengesStack, squeezeStack, verifyGkrStack,
     readScalarsStack, readScalarStack, pushClaimStack, bytecodeShareStack, bufExtendStack,
     indexMleFromStack, kpowStack, fingerprintsStack, accumulateSideStack]
 
