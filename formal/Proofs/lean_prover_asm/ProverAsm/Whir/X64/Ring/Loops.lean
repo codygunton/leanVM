@@ -25,7 +25,7 @@ namespace ProverAsm.Whir.X64.Ring
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.Whir.StackOpenOpenBatchMixedWhirStacked
 open LeanVM.Parameters ProverAsm.Field.Lanes
-open ProverAsm.Whir.X64.FoldRows (cl ch xo clmul64 clmulhi64 xor64)
+open ProverAsm.Whir.X64.FoldRows (cl ch xo clmul64 clmulhi64 xor64 zS nibS shr60)
 
 set_option Elab.async false
 
@@ -51,6 +51,37 @@ theorem wL_ok : edgeOk2 σO cL hO 8 wL.S0 [] = true ∧ cL.dirty.all (covered σ
   decide +kernel
 
 sym_walk wG := run code jtL cutsL hG.i hG.S
+
+sym_walk wP := run code jtL cutsL pG.i pG.S
+
+/-! ## `Ψ`'s sum and `v`'s spread limbs -/
+
+/-- `.LCPI648_0`'s words at `pG`. -/
+def tabG : List Sym := [.var 131, .var 132]
+
+/-- A coefficient reduced as the code computes it from its low word `lo`, its high word `hi` and the table's lane
+`sh` at `hi`'s nibble: `lo ^ sh ^ z·x^3 ^ z`, `z = 2 hi ^ hi`. -/
+def redS (lo hi sh : Sym) : Sym := xo (xo (xo lo sh) (.bin .shl .W64 (zS hi) (.lit 3))) (zS hi)
+
+/-- `c2` reduced as the code computes it, `z·x^3` by `leaq (,%r14,8)`. -/
+def redS2 (acc lo hi sh : Sym) : Sym := xo (xo (xo (xo acc lo) sh) (.bin .mul .W64 (zS hi) (.lit 8))) (zS hi)
+
+/-- `x`'s halves spread to the even bits: `pdep` by `0x5555…` of `x` and of `x >> 32`. -/
+def spLo (x : Sym) : Sym := .bin .pdep .W64 x (.lit 0x5555555555555555)
+def spHi (x : Sym) : Sym := .bin .pdep .W64 (.bin .shr .W64 x (.lit 32)) (.lit 0x5555555555555555)
+
+/-- The edge from `pG` to `sG`: the sum plus the product's limbs; `v`'s spread limbs. -/
+def σP : List (Nat × Sym) :=
+  [(145, xo (.var 116) (redS (.var 125) (.var 127) (shufLaneSym tabG [shr60 (.var 127), shr60 (.var 128)] 0))),
+    (146, xo (.var 117) (redS (.var 126) (.var 128) (shufLaneSym tabG [shr60 (.var 127), shr60 (.var 128)] 1))),
+    (147, redS2 (.var 118) (.var 129) (.var 130) (shufLaneSym tabG [nibS (.var 130), nibS (.var 130)] 0)),
+    (148, spLo (.var 120)), (149, spHi (.var 120)), (150, spLo (.var 121)), (151, spHi (.var 121)),
+    (152, spLo (.var 119)), (153, spHi (.var 119))]
+
+/-- **`Ψ`'s sum and `v`'s spread limbs**: no write. -/
+theorem wP_ok : edgeOk2 σP pG sG 8 wP.S0 [] = true ∧ pG.dirty.all (covered σP [] pG sG) = true ∧
+    writesWithin wP.S0 [] = true := by
+  decide +kernel
 
 /-! ## `Ψ`'s product -/
 
