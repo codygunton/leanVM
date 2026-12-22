@@ -7,6 +7,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.ReadPush
 public import ProverX64V3Clmul.Execute.WalkMem.Jt
 public import ProverX64V3Clmul.Execute.WalkMem.ReadCell
 public import ProverX64V3Clmul.Execute.WalkMem.E3.Set.Walks
+public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Prefix.WalkRead
 public meta import ProverX64V3Clmul.Execute.WalkMem.E3.Jump.States
 public meta import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Prefix.Err
 public meta import ProverX64V3Clmul.Execute.WalkMem.E2.PutStates
