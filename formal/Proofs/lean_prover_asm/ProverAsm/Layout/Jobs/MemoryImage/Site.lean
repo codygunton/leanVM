@@ -119,8 +119,8 @@ theorem memoryImage_invFrame [Kraken.Labels] (y : MemoryImageEnv) (mem : Memory)
   obtain ⟨hml, hmv, hpg⟩ := hcells
   have hcells' : CellsAt d' y.x mem y.pages y.pb := by
     refine ⟨usize rX (by decide) hml, vec rX (by decide) hmv, fun p hp ↦ ?_⟩
-    obtain ⟨hsz, hpa, hcl⟩ := hpg p hp
-    refine ⟨hsz, ?_, fun i hi ↦ ?_⟩
+    obtain ⟨hsz, hpa, hnz, hcl⟩ := hpg p hp
+    refine ⟨hsz, ?_, hnz, fun i hi ↦ ?_⟩
     · have := usize (b := y.pb) (o := 8 * p) rPb (by omega) hpa
       exact this
     · obtain ⟨hb, hc⟩ := hcl i hi

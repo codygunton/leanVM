@@ -187,10 +187,12 @@ def cR1 (c : Nat) : Cut2 := base (r1At c) rsB copyRegs copyWords (al := aliasesB
 
 /-- **Column `c`'s non-temporal copy** (`nAt c`): the line's 64 bytes of the column, region `9`
 (born, 32-aligned); the source at `41 + 42`, the frame word `160`; RDX the frame word `8`. Column `0`'s
-destination is R13 and RCX, RBP `0`; the others' R14 and RCX, R13 `0`. -/
+destination is R13 and RCX, RBP `0`; the others' R14 and RCX, R13 `0`. Column `3`'s source base is RBP
+(the line's), the others' RSI. -/
 def cN (c : Nat) : Cut2 :=
   base (nAt c) (rsB ++ [(26, 64)])
     ((if c = 0 then [(.r13, .ptr 9 0), (.rbp, .lit 0), (.r14, .var 48)]
+      else if c = 3 then [(.r14, .ptr 9 0), (.r13, .lit 0)]
       else [(.r14, .ptr 9 0), (.r13, .lit 0), (.rbp, .var 45)]) ++
       [(.rcx, .ptr 9 0), (.rbx, .var 44), (.r12, .var 46), (.r15, .var 49), (.rdx, .var 30),
         (if c = 3 then .rbp else .rsi, .var 41), (.rax, .var 42)])
