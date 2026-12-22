@@ -129,10 +129,9 @@ theorem hint_step {K : MemWalkKit} {rt : Runtime} {S : Nat} (hok : ∀ t : Fin 1
   rw [state_eta hpc]
   refine (hok ⟨hintTag h, hintTag_lt h⟩ k hpl c s L i l.hints.length hp sp h sid st.data hK hrt hS rfl
     pre).mono fun st' hpost ↦ ?_
-  obtain ⟨hkeep, hpost⟩ := hpost
   have hregs := hintsUpTo_regs hup
-  rcases hpost with ⟨hpc', s', hon', hst, hrun, hks, hes, hrh, hhk⟩ |
-    ⟨hpc', s', eb, f, hon', hst, herr, heb, hrun, -, -⟩ | hstop
+  rcases hpost with ⟨hkeep, ⟨hpc', s', hon', hst, hrun, hks, hes, hrh, hhk⟩ |
+    ⟨hpc', s', eb, f, hon', hst, herr, heb, hrun, -, -⟩⟩ | hstop
   · refine .inl ⟨hpc', s', l, hp, sp, hi, pass, hl, ?_, ?_, ptrs, hon', ?_,
       pre.loop.keep hkeep, acc.step pre.on hst⟩
     · rw [hintsUpTo_succ hi hup, hh]
@@ -189,16 +188,15 @@ theorem op_step {K : MemWalkKit} {rt : Runtime} {S : Nat} (hok : ∀ t : Fin 6, 
   obtain ⟨s, m1, r1, op, pass, hf, hop, hfrom, hks, hes, pre, acc, hpc⟩ := hS
   rw [state_eta hpc]
   refine (hok ⟨opTag op, opTag_lt op⟩ k hpl c s L op st.data hK hrt hS rfl pre).mono fun st' hpost ↦ ?_
-  obtain ⟨-, hpost⟩ := hpost
   have hregs := fold_regs hf
   have hm : s.mem = (opFrom m1 r1).1 := (Prod.mk.inj hfrom).1
   have hr : s.r = (opFrom m1 r1).2 := (Prod.mk.inj hfrom).2
   have hpc0 : s.r.pc = s0.r.pc := by rw [hr]; exact hregs.1
   have hst0 : s.r.steps = s0.r.steps := by rw [hr]; exact hregs.2.2
   have hlim : s0.r.steps < maxSteps := pass.lim.2 ▸ pass.lim.1
-  rcases hpost with ⟨s', hon', hst, hrun, hes', hpc', hrdi, hpc1, hfp, h1232, hcnt⟩ |
+  rcases hpost with ⟨-, ⟨s', hon', hst, hrun, hes', hpc', hrdi, hpc1, hfp, h1232, hcnt⟩ |
     ⟨s', r', hon', hst, hrun, hsr, hes', hpc', hregs', hpclt, hfplt, hcnt⟩ |
-    ⟨hpc', s', eb, f, hon', hst, herr, heb, hrun⟩ | hstop
+    ⟨hpc', s', eb, f, hon', hst, herr, heb, hrun⟩⟩ | hstop
   · -- the back edge
     rw [hks, hm, hr] at hrun
     obtain ⟨hw, he⟩ := walk_pass (prog := c.prog) pass.head pass.notReached hlim hf hop hrun

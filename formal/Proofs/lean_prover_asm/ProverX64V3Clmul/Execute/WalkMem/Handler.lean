@@ -339,14 +339,14 @@ headers kept; or at the error exit (`.LBB484_1099`, 7658) with the error, owning
 the result and `runHint` failing; either way a `Step`, the locals kept. -/
 def HintPost [Host] (c : Ctx) (k : Nat) (s : LS) (L : Nat) (h : RHint) (sid : Nat)
     (m : MachineData) (st : MachineState) : Prop :=
-  KeepsLocals c true m st.data ∧
+  (KeepsLocals c true m st.data ∧
   ((st.pc = Host.addrOf (k + 242) ∧ ∃ s' : LS, On c s' L st.data ∧ Step c s s' [] m st.data ∧
       runHint s.mem s.r h sid = .ok (s'.mem, s'.r) ∧ s'.ks = s.ks ∧ s'.es = s.es ∧
       s'.rh = s.rh ∧ s'.hk = s.hk) ∨
     (st.pc = Host.addrOf (k + 7658) ∧ ∃ (s' : LS) (eb : List Region) (f : Fault),
       On c s' L st.data ∧ Step c s s' eb m st.data ∧ ErrAt st.data.dmem c.res eb ∧
-      (∀ b ∈ eb, b ∉ s'.blocks) ∧ runHint s.mem s.r h sid = .error f ∧ s'.ks = s.ks ∧ s'.es = s.es) ∨
-    AtStop st)
+      (∀ b ∈ eb, b ∉ s'.blocks) ∧ runHint s.mem s.r h sid = .error f ∧ s'.ks = s.ks ∧ s'.es = s.es))) ∨
+    AtStop st
 
 /-- **Hint handler `t`'s obligation** (`RHint`'s tag `t`, the target of `.LJTI484_0`'s entry `t`),
 for the walk's kit `K`, runtime `rt` and callees' stack `S` (a call from the loop's RSP `R - 8` has
@@ -402,7 +402,7 @@ and the step's row is handed the trace (`emitOf`); then either at the back edge 
 exit with `runOp` failing; each a `Step`, the fixed locals kept (`KeepsSlots`). -/
 def OpPost [Host] (c : Ctx) (k : Nat) (s : LS) (L : Nat) (op : Op) (m : MachineData)
     (st : MachineState) : Prop :=
-  KeepsSlots c m st.data ∧
+  (KeepsSlots c m st.data ∧
   ((∃ s' : LS, On c s' L st.data ∧ Step c s s' [] m st.data ∧
       runOp c.plan s.ks s.mem s.r op = .ok (s'.mem, s'.r, s'.ks) ∧
       s'.es = s.es ++ [ProverAsm.Model.Execute.emitOf c.prog s.mem s.r op] ∧
@@ -416,8 +416,8 @@ def OpPost [Host] (c : Ctx) (k : Nat) (s : LS) (L : Nat) (op : Op) (m : MachineD
       s'.r.fp < 2 ^ 32 ∧ CountsOk s'.mem s'.r) ∨
     (st.pc = Host.addrOf (k + 7658) ∧ ∃ (s' : LS) (eb : List Region) (f : Fault),
       On c s' L st.data ∧ Step c s s' eb m st.data ∧ ErrAt st.data.dmem c.res eb ∧
-      (∀ b ∈ eb, b ∉ s'.blocks) ∧ runOp c.plan s.ks s.mem s.r op = .error f) ∨
-    AtStop st)
+      (∀ b ∈ eb, b ∉ s'.blocks) ∧ runOp c.plan s.ks s.mem s.r op = .error f))) ∨
+    AtStop st
 
 /-- **Op handler `t`'s obligation** (`Op`'s tag `t`, the target of `.LJTI484_2`'s entry `t`), for
 `K`, `rt` and `S` as `HintOk`'s: from its entry in `OpPre`, the machine reaches `OpPost`. -/
