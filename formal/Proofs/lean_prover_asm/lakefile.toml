@@ -60,6 +60,7 @@ defaultTargets = [
   "ProverAsmContractWhir",
   "ProverAsmContractBus",
   "ProverX64V3ClmulHash",
+  "ProverX64V3ClmulPlanNew",
 ]
 
 [leanOptions]
@@ -539,3 +540,10 @@ globs = ["ProverAsm.Contract.Bus.+"]
 name = "ProverX64V3ClmulHash"
 roots = []
 globs = ["ProverX64V3Clmul.Hash.+"]
+
+# `Plan::new`'s job on the `x86v3clmul` prover pin (`map_collect`'s shim and closure, the hints'
+# iterator, the `(&str, u32)` index): its contracts and their walks.
+[[lean_lib]]
+name = "ProverX64V3ClmulPlanNew"
+roots = []
+globs = ["ProverX64V3Clmul.PlanNew.+"]
