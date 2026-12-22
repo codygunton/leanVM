@@ -129,9 +129,13 @@ theorem frEnv_wf (C : Ctx c) {σ : RtState} {h : GPowHdr} {t : GPow} {d : Machin
   exact Env.wf_of ⟨⟨fun i hi ↦ cr.fr.1 _ (hs.2.2 i hi), frame_noWrap hs⟩, trivial⟩
     (.cons (fun _ h ↦ absurd h List.not_mem_nil) .nil)
 
+theorem frEnv_ptr8 {d : MachineData} :
+    (Sym.ptr 0 8).eval (frEnv c d) = stackBelow c.m0 extendFrame + 8#64 := by
+  simp [Sym.eval, Env.base_ofMachine_eq]
+
 theorem frEnv_match {d : MachineData} (hr : rspOf d = stackBelow c.m0 extendFrame + 8#64) :
     Match (frEnv c d) frS d :=
-  match_ofMachine ⟨rfl, trivial⟩ ⟨hr.trans (by simp [Sym.eval, Env.base_ofMachine_eq]), trivial⟩
+  match_ofMachine ⟨rfl, trivial⟩ ⟨hr.trans frEnv_ptr8.symm, trivial⟩
     trivial trivial trivial
 
 /-- **A block run** from `st` at its offset, the direction flag kept. -/

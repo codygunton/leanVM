@@ -34,8 +34,8 @@ theorem strides_mem (h : GPowHdr) (t : GPow) : (h.strides, 8 * h.cap.toNat) ∈ 
 theorem GPowAt.push {d d' : DataMem} {a : BitVec 64} {h : GPowHdr} {t : GPow} {p : K}
     (hg : GPowAt d a h t) (hdisj : Disjoint ((a, gpowBytes) :: h.blocks t))
     (hL : t.strides.size < h.cap.toNat)
-    (hag : ∀ q, ¬ InRange (a + 16#64) 8 q → ¬ InRange (eltAt h t.strides.size) 8 q →
-      d'.get? q = d.get? q)
+    (hag : ∀ q, (InRange a gpowBytes q ∨ InRegions (h.blocks t) q) → ¬ InRange (a + 16#64) 8 q →
+      ¬ InRange (eltAt h t.strides.size) 8 q → d'.get? q = d.get? q)
     (hlen : WordAt d' (a + 16#64) 8 (t.strides.size + 1))
     (hp : WordAt d' (eltAt h t.strides.size) 8 p.lane.toNat) :
     GPowAt d' a h (withStride t p) := by
@@ -67,7 +67,7 @@ theorem GPowAt.push {d d' : DataMem} {a : BitVec 64} {h : GPowHdr} {t : GPow} {p
       (List.rel_of_pairwise_cons hdisj.2 (List.mem_cons_of_mem _ hb)) h16 hq
   have hlo : ∀ o m, 0 < m → 24 ≤ o → o + m ≤ gpowBytes → ∀ q, InRange (a + BitVec.ofNat 64 o) m q →
       d'.get? q = d.get? q := fun o m hm0 ho hm q hq ↦ by
-    refine hag q (fun h16 ↦ ?_) (hA q (inRange_sub hm hq))
+    refine hag q (.inl (inRange_sub hm hq)) (fun h16 ↦ ?_) (hA q (inRange_sub hm hq))
     rw [off_iff hanw hm (by omega)] at hq
     rw [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, off_iff hanw (by decide) (by decide)] at h16
     omega
@@ -78,14 +78,15 @@ theorem GPowAt.push {d d' : DataMem} {a : BitVec 64} {h : GPowHdr} {t : GPow} {p
       rcases hq with hq | ⟨b, hb, hq⟩
       · exact hlo o indexBytes (by decide) ho' ho q hq
       · obtain ⟨n1, n2⟩ := hB b (hbs' b hb) q hq
-        exact hag q n2 n1
+        exact hag q (.inr ⟨b, by rw [hbs]; exact List.mem_cons_of_mem _ (hbs' b hb), hq⟩) n2 n1
   have hsz : (withStride t p).strides.size = L + 1 := by simp [withStride, hLdef]
   -- The header's capacity and pointer words.
   have hw : ∀ o v, o + 8 ≤ 16 → WordAt d (a + BitVec.ofNat 64 o) 8 v →
       WordAt d' (a + BitVec.ofNat 64 o) 8 v := fun o v ho hw ↦ hw.of_agree fun i hi ↦ by
     have hq : InRange (a + BitVec.ofNat 64 o) 8 (a + BitVec.ofNat 64 o + BitVec.ofNat 64 i) :=
       inRange_off0 hi
-    refine hag _ (fun h16 ↦ ?_) (hA _ (inRange_sub (by simp only [gpowBytes]; omega) hq))
+    refine hag _ (.inl (inRange_sub (by simp only [gpowBytes]; omega) hq)) (fun h16 ↦ ?_)
+      (hA _ (inRange_sub (by simp only [gpowBytes]; omega) hq))
     rw [off_iff hanw (by simp only [gpowBytes]; omega) (by decide)] at hq
     rw [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, off_iff hanw (by decide) (by decide)] at h16
     omega
@@ -106,7 +107,7 @@ theorem GPowAt.push {d d' : DataMem} {a : BitVec 64} {h : GPowHdr} {t : GPow} {p
       refine (hs j hjL).of_agree fun i hi ↦ ?_
       have hq : InRange h.strides (8 * h.cap.toNat) (eltAt h j + BitVec.ofNat 64 i) :=
         inRange_off (by omega)
-      refine hag _ (fun h16 ↦ ?_) (fun he ↦ ?_)
+      refine hag _ (.inr ⟨_, by rw [hbs]; exact List.mem_cons_self, hq⟩) (fun h16 ↦ ?_) (fun he ↦ ?_)
       · exact not_inRange_of_apart hanw hsnw has (inRange_sub (o := 16) (by decide) h16) hq
       · rw [off_iff hsnw (by omega) (by decide)] at he
         rw [ProverX64V3Clmul.Runtime.inRange_iff hsnw] at hq
