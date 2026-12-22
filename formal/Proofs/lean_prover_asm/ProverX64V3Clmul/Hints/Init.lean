@@ -130,6 +130,11 @@ theorem stack_slot_num {r0 j Sc : Nat} (hT : Sc + 1536 ≤ r0) (hj : j ≤ 112) 
       r0 - 16 + 8 ≤ r0 - 48 - j - (Sc + 1376) := by
   omega
 
+theorem stack_data_num {r0 j Sc : Nat} (hT : Sc + 1536 ≤ r0) (hj : j ≤ 112) :
+    r0 - 48 - j - (Sc + 1376) + (Sc + 1376 + 8) ≤ r0 - 24 ∨
+      r0 - 24 + 8 ≤ r0 - 48 - j - (Sc + 1376) := by
+  omega
+
 /-- `a` the closure's stack, `Sc + closureFrame`. Stated with `a`, not `Sc + 1376`: `omega` (and
 `isDefEq`) compare `r0 - (Sc + 1536)` with `r0 - (Sc + 1376)` by peeling the offsets one by one,
 which reaches the maximum recursion depth. -/
@@ -426,16 +431,24 @@ theorem table_init_spec (hp : Placed code k) (hdk : DfKept)
         exact apart_num hstk1 hslotN (stack_slot_num hT' hj)
       · intro r hr
         simp only [stackRegion, List.mem_cons, List.not_mem_nil, or_false] at hr
-        rcases hr with rfl | rfl | rfl
+        rcases hr with rfl | rfl | rfl | rfl
         · unfold NoWrap; rw [hstk1]; clear * - htop hT hj hTap' hof; omega
+        · unfold NoWrap; rw [hrdi1, e_rsi, hdataN]; clear * - htop hT hj hTap' hof; omega
         · unfold NoWrap; rw [hslotN]; clear * - htop hT hj hTap' hof; omega
         · unfold NoWrap; rw [← hTdef, ht]; exact nw656 hTnw'
       · simp only [tableBytes] at hTap
-        refine .cons (fun e he ↦ ?_) (.cons (fun e he ↦ ?_) (.cons (fun _ h ↦ absurd h List.not_mem_nil) .nil))
+        have hdN : (reg m1 .rdi).toNat = r0 - 24 := by rw [hrdi1, e_rsi, hdataN]
+        refine .cons (fun e he ↦ ?_) (.cons (fun e he ↦ ?_) (.cons (fun e he ↦ ?_)
+          (.cons (fun _ h ↦ absurd h List.not_mem_nil) .nil)))
         · simp only [List.mem_cons, List.not_mem_nil, or_false] at he
-          rcases he with rfl | rfl
+          rcases he with rfl | rfl | rfl
+          · exact apart_num hstk1 hdN (stack_data_num hT' hj)
           · exact apart_num hstk1 hslotN (stack_slot_num hT' hj)
           · exact apart_num hstk1 ht (stack_table_num hT' hj hTap2)
+        · simp only [List.mem_cons, List.not_mem_nil, or_false] at he
+          rcases he with rfl | rfl
+          · unfold Apart; rw [hdN, hslotN]; clear * - htop hT hj hTap' hof; omega
+          · unfold Apart; rw [hdN, ← hTdef, ht]; simp only [giantOff]; clear * - htop hT hj hTap' hof; omega
         · rw [List.mem_singleton] at he; subst he
           unfold Apart; rw [hslotN, ← hTdef, ht]; simp only [giantOff]; clear * - htop hT hj hTap' hof; omega
     clear hTap hTap' hTap2
