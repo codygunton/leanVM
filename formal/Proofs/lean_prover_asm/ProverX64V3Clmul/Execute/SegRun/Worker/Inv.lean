@@ -138,9 +138,12 @@ theorem cellAt_of_same {d d' : DataMem} {a : BitVec 64} {x : ProverAsm.Model.Exe
   exact ⟨z' _ _ (w 0 8 _ (by decide) (z _ _ h.c0)), w 8 8 _ (by decide) h.c1, w 16 8 _ (by decide) h.c2,
     w 24 4 _ (by decide) h.count, w 28 1 _ (by decide) h.state⟩
 
+omit [Kraken.Labels] in
 /-- **The done segments' results stay** under writes off their footprint (`DoneFoot`). -/
-theorem Between.keep_done {cc : Nat} {σ' : RtState} {bl : Nat → List Region} {d d' : MachineData}
-    (hb : Between c cc σ' bl d) {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
+theorem done_keep {cc : Nat} {bl : Nat → List Region} {d d' : MachineData}
+    (hdone : ∀ c', c.lo ≤ c' → c' < cc →
+      SegRan c.K c.plan c.s c.p c.bs c' c.E.base c.pg (bl c') d.dmem)
+    {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
     (hR : ∀ q, R q → ¬DoneFoot c cc bl q) :
     ∀ c', c.lo ≤ c' → c' < cc → SegRan c.K c.plan c.s c.p c.bs c' c.E.base c.pg (bl c') d'.dmem := by
   intro c' h1 h2
@@ -150,7 +153,7 @@ theorem Between.keep_done {cc : Nat} {σ' : RtState} {bl : Nat → List Region} 
     fun q hq ↦ eq q (.inl ⟨c', h1, h2, .inl hq⟩)
   have blk : ∀ q, InRegions (bl c') q → d'.dmem.get? q = d.dmem.get? q := fun q ⟨b, hb', hq⟩ ↦
     eq q (.inr (.inl ⟨b, mem_doneBlocks.mpr ⟨c', h1, h2, hb'⟩, hq⟩))
-  obtain ⟨r, hw, hsl, hcells, hheap⟩ := hb.done c' h1 h2
+  obtain ⟨r, hw, hsl, hcells, hheap⟩ := hdone c' h1 h2
   refine ⟨r, hw, ?_, fun x g hxg k hk ↦ cellAt_of_same (hcells x g hxg k hk) fun i hi ↦
       eq _ (.inl ⟨c', h1, h2, .inr ⟨k, hk, inRange_of_lt _ hi⟩⟩), fun g hg ↦ ?_⟩
   · revert hheap hsl
@@ -171,6 +174,13 @@ theorem Between.keep_done {cc : Nat} {σ' : RtState} {bl : Nat → List Region} 
     · exact inRange_of_lt _ (by simp only [runBytes, outBytes] at hi ⊢; omega)
     · rw [addr_add]; exact inRange_of_lt _ (by simp only [segBytes, outBytes] at hi ⊢; omega)
     · rw [addr_add]; exact inRange_of_lt _ (by simp only [outBytes] at hi ⊢; omega)
+
+/-- **The done segments' results stay**, for `Between`. -/
+theorem Between.keep_done {cc : Nat} {σ' : RtState} {bl : Nat → List Region} {d d' : MachineData}
+    (hb : Between c cc σ' bl d) {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
+    (hR : ∀ q, R q → ¬DoneFoot c cc bl q) :
+    ∀ c', c.lo ≤ c' → c' < cc → SegRan c.K c.plan c.s c.p c.bs c' c.E.base c.pg (bl c') d'.dmem :=
+  done_keep hb.done hs hR
 
 omit [GPowTable T] [SharedGPowTable T] in
 /-- **A cell a segment owns is one of its own cells in the pages.** -/

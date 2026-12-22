@@ -656,14 +656,19 @@ def fin : Cut2 where
   ro := [1, 2, 3, 4, 5, 6]
   dirty := [(0, 0, frameSize)]
 
+/-- The calls of stop entries: `capacity_overflow` (`638`), `handle_error` (`644`, `663`, `668`,
+`676`), `expect_failed` (`651`), `panic_bounds_check` (`656`, `659`). A walk stops before each, so
+that every call a walk ends in returns to its cut's `ret`; each has its own walk to the stop. -/
+def stopCalls : List Nat := [638, 644, 651, 656, 659, 663, 668, 676]
+
 /-- The cuts: the segment's head, after the first `malloc`, the first block's loops (eight at a
 time `.LBB499_11`, one at a time `.LBB499_61`), after the second `malloc`, the second block's loops
-(`.LBB499_67`, `.LBB499_70`), before `Prediction::args`, after it, the `retain` loops' cuts, and
-the return. -/
+(`.LBB499_67`, `.LBB499_70`), before `Prediction::args`, after it, the `retain` loops' cuts, the
+return, and the stop entries' calls. -/
 def cuts : List Nat :=
   [15, 62, 91, 117, 122, 132, 152, 156, 167, 174, 179, 188, 204, 205, 219, 228, 239, 249, 266, 267,
     285, 343, 350, 380, 448, 459, 464, 472, 483, 489, 495, 503, 511, 520, 527, 529, 530, 539, 555,
-    571, 590, 617, 628]
+    571, 590, 617, 628] ++ stopCalls
 
 end
 

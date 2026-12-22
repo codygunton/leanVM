@@ -88,6 +88,18 @@ sym_walk wOutW := run code (jumpTable code) cuts outW.i outW.S
 
 sym_walk wFin := run code (jumpTable code) cuts fin.i fin.S
 
+/-- The state of a stop call's walk: RSP 8 into the 8 bytes below it. -/
+@[expose] public def stopS : SState := init [8] [(.rsp, .ptr 0 8)]
+
+sym_walk wStop638 := run code (jumpTable code) [] 638 stopS
+sym_walk wStop644 := run code (jumpTable code) [] 644 stopS
+sym_walk wStop651 := run code (jumpTable code) [] 651 stopS
+sym_walk wStop656 := run code (jumpTable code) [] 656 stopS
+sym_walk wStop659 := run code (jumpTable code) [] 659 stopS
+sym_walk wStop663 := run code (jumpTable code) [] 663 stopS
+sym_walk wStop668 := run code (jumpTable code) [] 668 stopS
+sym_walk wStop676 := run code (jumpTable code) [] 676 stopS
+
 sym_walk wHeadA := run code (jumpTable code) cuts headA.i headA.S
 
 sym_walk wGroupA := run code (jumpTable code) cuts groupA.i groupA.S
@@ -278,6 +290,17 @@ theorem ok_head :
       (covered (σHead ++ σWords alloc1 wHead.S4) (exOf [(.rax, 40)] []) head alloc1) = true ∧
     wHead.S4.reg .rsp = some (.ptr 0 0) ∧
     wHead.S4.reg .rdi = some (.bin .mul .W64 nMinS (.lit 8)) := by
+  heavy_decide
+
+/-- The head's leaves' frame words, as literals, and RSP at its stop calls. -/
+theorem ok_head2 :
+    σWords preArgs wHead.S3 = [(38, .var 38), (26, .var 26), (30, .var 30), (31, .var 31),
+      (108, .load 9 28 4), (109, .load 9 92 4), (110, .load 9 24 4), (111, .load 9 88 4),
+      (106, .load 9 24 4), (107, .load 9 88 4)] ∧
+    σWords alloc1 wHead.S4 = [(38, .var 38), (26, .var 26), (30, .var 30), (31, .var 31),
+      (108, .load 9 28 4), (109, .load 9 92 4), (110, .load 9 24 4), (111, .load 9 88 4)] ∧
+    wHead.S0.reg .rsp = some (.ptr 0 8) ∧ wHead.S1.reg .rsp = some (.ptr 0 8) ∧
+    wHead.S2.reg .rsp = some (.ptr 0 8) := by
   heavy_decide
 
 theorem ok_alloc1 :
