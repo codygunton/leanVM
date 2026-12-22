@@ -230,7 +230,7 @@ theorem fixups_cnt (hp : Placed code k) {rt : Runtime} {S Sw Sd Sa : Nat}
     obtain ⟨hpc2, hret2, hrsp2, hrdi2, -, -, -, hpre2, -, -, hk2, hs2, -, harr2, hT2, hpp, hppOff, hppFar,
       hfw2⟩ := hc2'
     have hrspm : rspOf st2.data = R - 8#64 := hrsp2
-    have hjob := ProverX64V3Clmul.Pool.Fixups.fixupsTrampoline_spec htr rt tbs off hS
+    have hjob := ProverX64V3Clmul.Pool.Fixups.fixupsTrampoline_spec (T := T) htr rt tbs off hS
       (fixLayout R base L T sb) fixVtA fx cell
     have hdrain := finishFixups_site_env (F := fixLayout R base L T sb) (T := T) (w0 := w0) (σ := σ)
       (lines := lines) hdr (chunkW_pos L T) hfa hjob st2.data hpre2
@@ -326,7 +326,7 @@ theorem fixups_cnt (hp : Placed code k) {rt : Runtime} {S Sw Sd Sa : Nat}
         show (L + w - 1) / w < 2 ^ 64
         omega
       have hrspm : rspOf st2.data = R - 8#64 := hrsp2
-      have hjob := ProverX64V3Clmul.Pool.Fixups.fixupsTrampoline_spec htr rt tbs off
+      have hjob := ProverX64V3Clmul.Pool.Fixups.fixupsTrampoline_spec (T := T) htr rt tbs off
         (S := Sd + drainFrame) (by unfold drainFrame; omega) (fixLayout R base L T sb) fixVtA fx cell
       let c : Claim := ⟨0, n, w0⟩
       have hfb := hF.fb
