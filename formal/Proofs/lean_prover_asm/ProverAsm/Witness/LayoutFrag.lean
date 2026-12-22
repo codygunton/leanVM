@@ -110,7 +110,7 @@ theorem layoutOfFrag_pre : LayoutOfFragPre rt 0 σL poolL 0 0x6000 0 scL proveLa
   refine ⟨rfl, by decide, ⟨by decide, noWrap_of (by decide), hm, fun i hi ↦ ⟨fun h ↦ h, ?_⟩,
     by rw [addr_topology]; exact noWrap_of (by decide), ?_,
     gotApart_at gotAddr_dm (by decide) (by decide) (Or.inl (by decide)),
-    fun _ _ h ↦ by obtain ⟨r, hr, -⟩ := h; simp [Scratches.regions] at hr⟩,
+    fun _ _ ⟨_, hr, _⟩ ↦ by simp [Scratches.regions] at hr, fun _ h ↦ absurd h List.not_mem_nil⟩,
     ⟨⟨Nat.zero_le _, by decide, by
       rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]; exact mapped_of (holdL 1 (by decide)) 8
         (by decide)⟩, trivial, ⟨fun _ h ↦ absurd h List.not_mem_nil, List.Pairwise.nil,
