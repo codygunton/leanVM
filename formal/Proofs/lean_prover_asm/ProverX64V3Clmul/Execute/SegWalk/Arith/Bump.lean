@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.SegWalk.Callee.ReadK.SetOver
 public import ProverX64V3Clmul.Execute.SegWalk.Callee.CacheInsert.Contract
 public import ProverX64V3Clmul.Execute.SegWalk.Put.Held
+public import ProverX64V3Clmul.Execute.SegWalk.Glue
 public import Bridge.ProverAsm.Statement.RawVec
 
 /-!
@@ -191,11 +192,26 @@ theorem SegOn.growOne_post (v : SegVec) {align : Nat} (O : SegOn rt S σ sa h s 
       (fun h' _ ↦ GrownVec v h s.seg h') m m' := by
   sorry
 
+/-- **`grow_one` on a `Vec` of the segment, as a step**: `growVec_seg`'s returned post is a step to
+the same machine in the tables with the `Vec`'s new header (`GrownVec`). -/
+theorem growVec_step (v : SegVec)
+    (hp : SegCallPost rt S σ sa h s pg pgt ga n gh tb s (fun _ ↦ False)
+      (fun h' _ ↦ GrownVec v h s.seg h') m m') :
+    ∃ σ' h' tb', Saved m m' ∧ m'.df = false ∧
+      SegStep rt S σ sa h s pg pgt ga n gh tb (scratch m S) σ' h' s tb' m m' ∧
+      GrownVec v h s.seg h' := by
+  obtain ⟨σ', h', tb', hsv, hdf, hs, hret⟩ := SegStep.of_post hp
+  exact ⟨σ', h', tb', hsv, hdf, hs.mono fun p hp ↦ hp.elim id False.elim, hret⟩
+
+end
+
+public section
+
 /-- **`grow_one` on a `Vec` of the segment** (`RawVec<T>::grow_one`'s copy `sym` for `v`'s
 elements, aligned to `align`, RDI the `Vec`'s `RawVecInner` at `v.off` of the segment): it returns
 with the same machine in the tables with the `Vec`'s new header (`GrownVec`), memory changed only
 in what a call on the segment writes, or it stops. -/
-theorem growVec_seg [Host] {sym : Label} (v : SegVec) {align : Nat}
+theorem growVec_seg [Host] {rt : Runtime} {S : Nat} {sym : Label} (v : SegVec) {align : Nat}
     (hgrow : GrowOneSpecFor sym v.size align rt S) :
     ∀ σ sa h (s : SegMem GPow) pg pgt ga n gh tb, SpecOrStop (Kraken.label! sym)
       (fun m ↦ SegCallPre rt S σ sa h s pg pgt ga n gh tb m ∧
@@ -207,17 +223,6 @@ theorem growVec_seg [Host] {sym : Label} (v : SegVec) {align : Nat}
   rcases hst with ⟨hpc, hrsp, hpost⟩ | hstop
   · exact .inl ⟨hpc, hrsp, O.growOne_post v hrdi hpost⟩
   · exact .inr hstop
-
-/-- **`grow_one` on a `Vec` of the segment, as a step**: `growVec_seg`'s returned post is a step to
-the same machine in the tables with the `Vec`'s new header (`GrownVec`). -/
-theorem growVec_step (v : SegVec)
-    (hp : SegCallPost rt S σ sa h s pg pgt ga n gh tb s (fun _ ↦ False)
-      (fun h' _ ↦ GrownVec v h s.seg h') m m') :
-    ∃ σ' h' tb', Saved m m' ∧ m'.df = false ∧
-      SegStep rt S σ sa h s pg pgt ga n gh tb (scratch m S) σ' h' s tb' m m' ∧
-      GrownVec v h s.seg h' := by
-  obtain ⟨σ', h', tb', hsv, hdf, hs, hret⟩ := SegStep.of_post hp
-  exact ⟨σ', h', tb', hsv, hdf, hs.mono fun p hp ↦ hp.elim id False.elim, hret⟩
 
 end
 
