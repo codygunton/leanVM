@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Execute.SegWalk.Handler
+public import ProverX64V3Clmul.Execute.SegWalk.Streams
 public import ProverX64V3Clmul.Execute.SegWalk.Alloc.Model
 public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment
 
@@ -36,24 +36,23 @@ open ProverAsm.Model.Execute (maxCells)
 def HintAt (d : DataMem) (q : BitVec 64) (ptr size : Nat) : Prop :=
   WordAt d (q + 4#64) 4 ptr ∧ WordAt d (q + 8#64) 4 size
 
-/-- **The allocation's locals** at RSP `R`: the pc (`12`, `u32`), the offset `ptr` (`48`, `u32`),
-the program (`88`), `next_free` (`524`, `u32`). -/
-structure AllocLocals (d : DataMem) (R : BitVec 64) (prog pc ptr nf : Nat) : Prop where
-  pc : WordAt d (R + 12#64) 4 pc
+/-- **The allocation's locals** at RSP `R`: the offset `ptr` (`48`, `u32`), `next_free` (`524`,
+`u32`). -/
+structure AllocLocals (d : DataMem) (R : BitVec 64) (ptr nf : Nat) : Prop where
   ptr : WordAt d (R + 48#64) 4 ptr
-  prog : WordAt d (R + 88#64) 8 prog
   nf : WordAt d (R + 524#64) 4 nf
 
 /-- **The path's precondition** at 4242: `HandlerPre`'s, without the hint (RDI is the hint only
 at a handler's entry): RSP `R`, R12D the size, the machine on the segment, the loop's locals and
-frame, the allocation's locals; the lookups apart from `TABLE`; the program's sites. -/
+frame, the program and the pc's other copies (`HintLocals2`), the allocation's locals; the lookups apart from `TABLE`; the program's sites. -/
 structure PathPre [Kraken.Labels] (c : HCtx) (ptr size nf : Nat) : Prop where
   rsp : rspOf c.m0 = c.R
   r12 : ((reg c.m0 .r12).setWidth 32).toNat = size
   on : SegOn c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.m0
   align : c.R.toNat % 16 = 0
   locals : HintLocals c.m0.dmem c.R c.sa c.fp c.prog c.pc
-  alloc : AllocLocals c.m0.dmem c.R c.prog c.pc ptr nf
+  locals2 : HintLocals2 c.m0.dmem c.R c.prog c.pc
+  alloc : AllocLocals c.m0.dmem c.R ptr nf
   frame : FrameOk c.σ c.m0.dmem c.R c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb
   lookupsOff : ∀ l ∈ lookupLabels, OffTable c.tb [(addrOf l, 16)]
   sites : ∀ d : DataMem, Kept c.m0.dmem d →
