@@ -185,12 +185,12 @@ theorem alloc3_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {Sc : Nat} (hm
     exact .done _ (.inr ⟨_, by simp [stopEntries], hpc'.1⟩)
   simp only [hT0, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc4
   set T := reg s3.data .rax with hTdef
-  obtain ⟨hTnw, hTfr, hlive⟩ : NoWrap T (6144 * dim) ∧
+  obtain ⟨hTnw, hTfr, hTal, hlive⟩ : NoWrap T (6144 * dim) ∧
       (∀ i < 6144 * dim, σ0.own (T + BitVec.ofNat 64 i) ∨ (m0.dmem.get? (T + BitVec.ofNat 64 i)).isNone) ∧
-      σ'.live = (T, 6144 * dim) :: σ.live := by
+      MallocAligned (6144 * dim) T ∧ σ'.live = (T, 6144 * dim) :: σ.live := by
     rcases hal.2 with ⟨h0, -⟩ | ⟨-, hh, hfr, hl'⟩
     · exact absurd h0 hT0
-    · refine ⟨hh.2.1, fun i hi => ?_, hl'⟩
+    · refine ⟨hh.2.1, fun i hi => ?_, hfr, hl'⟩
       rcases (hh.2.2 i hi).1 with h' | h' | h'
       · exact ht2.own _ h'
       · exact .inr (unmapped_of_kept ht2.kept h')
@@ -211,7 +211,7 @@ theorem alloc3_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {Sc : Nat} (hm
     toCore := hcore
     blkB := { h.blkB with live := hkl _ h.blkB.live }
     blkP := { h.blkP with live := hkl _ h.blkP.live }
-    blkT := ⟨hT0, by omega, hTnw, hTfr, by rw [hlive]; exact List.mem_cons_self⟩
+    blkT := ⟨hT0, by omega, hTnw, hTfr, by rw [hlive]; exact List.mem_cons_self, hTal 3 (by omega) (by omega)⟩
     live := hlive'
     pc := by rw [hpc4, Nat.add_assoc, b48_next]
     sl := fun p hp' => by

@@ -38,13 +38,14 @@ structure Core (rt : Runtime) (S : Nat) (σ0 : RtState) (dim : Nat) (m0 : Machin
   df : d.df = false
 
 /-- **A heap block**: `n > 0` bytes at `p ≠ 0`, not wrapping around, each the runtime's or unmapped at the entry,
-live. -/
+live, 8-byte aligned. -/
 structure Blk (σ0 : RtState) (m0 : MachineData) (σ : RtState) (p : BitVec 64) (n : Nat) : Prop where
   ne : p ≠ 0
   pos : 0 < n
   nowrap : NoWrap p n
   fresh : ∀ i < n, σ0.own (p + BitVec.ofNat 64 i) ∨ (m0.dmem.get? (p + BitVec.ofNat 64 i)).isNone
   live : (p, n) ∈ σ.live
+  align : p.toNat % 8 = 0
 
 end
 

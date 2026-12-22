@@ -425,15 +425,15 @@ theorem fill_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {st : MachineSta
     rw [stop1_exit] at hpc'
     exact .done _ (.inr ⟨_, by simp [stopEntries], hpc'.1⟩)
   simp only [hB, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc3
-  obtain ⟨hne, hnw, hfr, hlive⟩ : reg st.data .rax ≠ 0 ∧ NoWrap (reg st.data .rax) (8 * dim) ∧
+  obtain ⟨hne, hnw, hfr, hal8, hlive⟩ : reg st.data .rax ≠ 0 ∧ NoWrap (reg st.data .rax) (8 * dim) ∧
       (∀ i < 8 * dim, σ0.own (reg st.data .rax + BitVec.ofNat 64 i) ∨
         (m0.dmem.get? (reg st.data .rax + BitVec.ofNat 64 i)).isNone) ∧
-      σ.live = (reg st.data .rax, 8 * dim) :: σ0.live := by
+      MallocAligned (8 * dim) (reg st.data .rax) ∧ σ.live = (reg st.data .rax, 8 * dim) :: σ0.live := by
     rcases h.res with ⟨h0, -⟩ | h'
     · exact absurd h0 hB
     · exact h'
   have hblk : Blk σ0 m0 σ (reg st.data .rax) (8 * dim) :=
-    ⟨hne, by omega, hnw, hfr, by rw [hlive]; exact List.mem_cons_self⟩
+    ⟨hne, by omega, hnw, hfr, by rw [hlive]; exact List.mem_cons_self, hal8 3 (by omega) (by omega)⟩
   -- `b4`: `dim < 4`?
   refine exec_at (b4_in_code.trans hp.1 (by simp [b4])) f4.run hwf (fun _ h => by rw [f4_exit] at h; cases h)
     (by rw [hpc3, Nat.add_assoc, b3_next]) (by rw [f3_after]; exact hm3) fun s4 hm4 hpc4 => ?_

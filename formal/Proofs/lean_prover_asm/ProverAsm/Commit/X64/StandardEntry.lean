@@ -168,11 +168,11 @@ def Goal (rt : Runtime) (S : Nat) (σ0 : RtState) (dim : Nat) (m0 : MachineData)
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ StandardPost rt S σ0 dim m0 st.data) ∨ AtStop st
 
 /-- A block `malloc` returned, from the runtime at `σc`, as the run keeps it: none (`p = 0`), or `n` bytes at `p`
-that were the runtime's or unmapped at the entry, now live. -/
+that were the runtime's or unmapped at the entry, aligned as `malloc` aligns, now live. -/
 def MallocRes (σ0 σc σ : RtState) (m0 : MachineData) (p : BitVec 64) (n : Nat) : Prop :=
   (p = 0 ∧ σ.live = σc.live) ∨
     (p ≠ 0 ∧ NoWrap p n ∧ (∀ i < n, σ0.own (p + BitVec.ofNat 64 i) ∨ (m0.dmem.get? (p + BitVec.ofNat 64 i)).isNone) ∧
-      σ.live = (p, n) :: σc.live)
+      MallocAligned n p ∧ σ.live = (p, n) :: σc.live)
 
 variable [Host]
 
@@ -363,9 +363,9 @@ theorem entry_ok (hp : Placed code k) {rt : Runtime} {S : Nat} {σ0 : RtState} {
           BitVec.toNat_ofNat]
         omega
       rw [hn] at hal
-      rcases hal.2 with ⟨h0, hl⟩ | ⟨h0, hh, -, hl⟩
+      rcases hal.2 with ⟨h0, hl⟩ | ⟨h0, hh, hal', hl⟩
       · exact .inl ⟨h0, hl⟩
-      · refine .inr ⟨h0, hh.2.1, fun i hi => ?_, hl⟩
+      · refine .inr ⟨h0, hh.2.1, fun i hi => ?_, hal', hl⟩
         rcases (hh.2.2 i hi).1 with h | h | h
         · exact .inl h
         · exact .inr (unmapped_of_kept ht2.kept h)

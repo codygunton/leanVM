@@ -279,9 +279,9 @@ theorem alloc2_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {Sc : Nat} (hm
     r15 := (hsv .r15 rfl).trans ((hm2.regs .r15 _ (hk .r15 (by simp))).trans h.r15)
     live1 := h.live
     res := by
-      rcases hal.2 with ⟨h0, hl'⟩ | ⟨h0, hh, -, hl'⟩
+      rcases hal.2 with ⟨h0, hl'⟩ | ⟨h0, hh, hal', hl'⟩
       · exact .inl ⟨h0, hl'⟩
-      · refine .inr ⟨h0, hh.2.1, fun i hi => ?_, hl'⟩
+      · refine .inr ⟨h0, hh.2.1, fun i hi => ?_, hal', hl'⟩
         rcases (hh.2.2 i hi).1 with h' | h' | h'
         · exact ht2.own _ h'
         · exact .inr (unmapped_of_kept ht2.kept h')
@@ -372,14 +372,15 @@ theorem copy_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {Sc : Nat} (hmc 
     exact .done _ (.inr ⟨_, by simp [stopEntries], hpc'.1⟩)
   simp only [hP0, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc1
   set P := reg st.data .rax with hPdef
-  obtain ⟨hPne, hPnw, hPfr, hlive⟩ : P ≠ 0 ∧ NoWrap P (8 * nOf dim) ∧
+  obtain ⟨hPne, hPnw, hPfr, hPal, hlive⟩ : P ≠ 0 ∧ NoWrap P (8 * nOf dim) ∧
       (∀ i < 8 * nOf dim, σ0.own (P + BitVec.ofNat 64 i) ∨ (m0.dmem.get? (P + BitVec.ofNat 64 i)).isNone) ∧
-      σ.live = (P, 8 * nOf dim) :: σ1.live := by
+      MallocAligned (8 * nOf dim) P ∧ σ.live = (P, 8 * nOf dim) :: σ1.live := by
     rcases h.res with ⟨h0, -⟩ | h'
     · exact absurd h0 hP0
     · exact h'
   rw [h.live1] at hlive
-  have hblkP : Blk σ0 m0 σ P (8 * nOf dim) := ⟨hPne, by omega, hPnw, hPfr, by rw [hlive]; exact List.mem_cons_self⟩
+  have hblkP : Blk σ0 m0 σ P (8 * nOf dim) :=
+    ⟨hPne, by omega, hPnw, hPfr, by rw [hlive]; exact List.mem_cons_self, hPal 3 (by omega) (by omega)⟩
   -- `b21`: R8.
   refine exec_at (b21_in_code.trans hp.1 (by simp [b21])) r21.run hwf (fun _ h => by rw [r21_exit] at h; cases h)
     (by rw [hpc1, Nat.add_assoc, b20_next]) (by rw [r20_after]; exact hm1) fun s2 hm2 hpc2 => ?_
