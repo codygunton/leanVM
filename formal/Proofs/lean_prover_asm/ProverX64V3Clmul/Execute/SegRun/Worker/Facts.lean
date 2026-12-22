@@ -167,19 +167,22 @@ def Po1 (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 def Pa2 (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ cc xb, InSeg c g cc xb (F0 c) d ∧ PredG c g ∧ LoopG c g ∧ SpillG c g ∧ 0 < c.nn ∧
     g 41 ≠ 0 ∧ Filled c d.dmem (g 41) (c.ka cc) c.nn ∧
-    ((g 42 = 0 ∧ xb = [(g 41, c.blk)]) ∨ (g 42 ≠ 0 ∧ xb = [(g 42, c.blk), (g 41, c.blk)]))
+    ((g 42 = 0 ∧ xb = [(g 41, c.blk)]) ∨
+      (g 42 ≠ 0 ∧ xb = [(g 42, c.blk), (g 41, c.blk)] ∧ Apart (g 42) c.blk (g 41) c.blk))
 
 /-- `start(b)`'s vector loop at entry `i` (ghost 53). -/
 def Pv2 (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ cc, InSeg c g cc [(g 42, c.blk), (g 41, c.blk)] (F0 c) d ∧ PredG c g ∧ LoopG c g ∧
-    SpillG c g ∧ 8 ≤ c.nn ∧ g 41 ≠ 0 ∧ g 42 ≠ 0 ∧ Filled c d.dmem (g 41) (c.ka cc) c.nn ∧
+    SpillG c g ∧ 8 ≤ c.nn ∧ g 41 ≠ 0 ∧ g 42 ≠ 0 ∧ Apart (g 42) c.blk (g 41) c.blk ∧
+    Filled c d.dmem (g 41) (c.ka cc) c.nn ∧
     (g 53).toNat % 8 = 0 ∧ (g 53).toNat + 8 ≤ 8 * (c.nn / 8) ∧
     WinG c g 54 (g 42) (8 * (g 53).toNat)
 
 /-- `start(b)`'s scalar loop at entry `i` (ghost 57). -/
 def Po2 (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ cc, InSeg c g cc [(g 42, c.blk), (g 41, c.blk)] (F0 c) d ∧ PredG c g ∧ LoopG c g ∧
-    SpillG c g ∧ g 41 ≠ 0 ∧ g 42 ≠ 0 ∧ Filled c d.dmem (g 41) (c.ka cc) c.nn ∧
+    SpillG c g ∧ g 41 ≠ 0 ∧ g 42 ≠ 0 ∧ Apart (g 42) c.blk (g 41) c.blk ∧
+    Filled c d.dmem (g 41) (c.ka cc) c.nn ∧
     (g 57).toNat < c.nn ∧ WinG c g 58 (g 42) (8 * (g 57).toNat)
 
 /-- **The cursors' blocks `cb`**: none (`n = 0`, both the dangling `8`), or both live, `start(a)`'s
