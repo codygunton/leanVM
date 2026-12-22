@@ -669,6 +669,10 @@ theorem ok_lanes :
       some (.load 0 (96 + 8 * (i / 8)) 8, i % 8)) := by
   heavy_decide
 
+/-- **Output `c`'s tag written** by `slot`'s leaf: the slot's first word the tag (ghost 165). -/
+theorem ok_slotW : ∀ i < 8, findWrite 16 i wSlot.S0.mem = some (.var 165, i) := by
+  heavy_decide
+
 /-- The output's calls' registers: RSP the frame's base; `memcpy`'s and the drops' and `free`'s
 arguments. -/
 theorem ok_outs_regs :
