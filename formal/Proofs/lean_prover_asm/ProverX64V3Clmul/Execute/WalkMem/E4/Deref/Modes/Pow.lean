@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Modes.Post
-public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Modes.Walks
+public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Modes.PowWalks
 
 /-!
 # `walk::<Mem>`'s `Deref` handler (x86-64): `Pc` and `Fp`, the stride

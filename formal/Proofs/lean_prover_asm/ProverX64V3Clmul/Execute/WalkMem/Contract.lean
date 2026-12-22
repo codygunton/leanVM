@@ -134,7 +134,10 @@ structure MemFullAt (d : DataMem) (a : BitVec 64) (h : MemHdrs) (x : Mem GPow) :
   reading only `reads`; it gives the layout (`PlanAt`, each hint's and op's fields `hintFields`,
   `opFields`) and the program's sites (`SitesAt`, which `ExecError::new` reads); each hint's 40
   bytes and stream index, what its fields point to (`hintRefs`), each op's 48, each `at` entry's 4
-  and each list's first 28 (its hints' pointer and length, first stream, mark) are among `reads`;
+  and each list's first 28 (its hints' pointer and length, first stream, mark), and the
+  program's ops' pointer and length (its words `8` and `16`), are among `reads`; the program
+  is shorter than `MAX_INDEX - 2` (`shared_size`: a `pc + 2` the walk's `g_grow` and the `Pc`
+  operand's `GPow::note` take is an index the table covers, as the model's `walk` assumes);
 - `Entries d e st`: the entries' slice `e` of a stream holds `st`'s entries, reading only `reads`
   and not the cursor;
 - `Held d rw la es ks hb`: the `RowSet` at `rw` holds the rows of the steps `es`, the `Vec<Lanes>`
@@ -169,6 +172,10 @@ structure MemWalkKit where
   shared_lists : ∀ d pl plan prog ph, Shared d pl plan prog ph → ∀ i < ph.nLists,
     NoWrap (ph.lists + BitVec.ofNat 64 (32 * i)) 28 ∧
       ∀ j < 28, reads (ph.lists + BitVec.ofNat 64 (32 * i) + BitVec.ofNat 64 j)
+  shared_prog : ∀ d pl plan prog ph, Shared d pl plan prog ph →
+    NoWrap (ph.program + 8#64) 16 ∧ ∀ j < 16, reads (ph.program + 8#64 + BitVec.ofNat 64 j)
+  shared_size : ∀ d pl plan prog ph, Shared d pl plan prog ph →
+    plan.prog.size + 2 < ProverAsm.Model.Hints.maxIndex
   entries_frame : ∀ d d' e st, Entries d e st → (∀ p, reads p → d'.get? p = d.get? p) →
     Entries d' e st
   entries_next : ∀ d e st k, Entries d e st → Entries d e { st with next := k }
