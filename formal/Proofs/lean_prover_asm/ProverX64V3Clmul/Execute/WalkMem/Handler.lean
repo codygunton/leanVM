@@ -202,7 +202,7 @@ def IterLocals (c : Ctx) (pc steps fp : Nat) (d : DataMem) : Prop :=
 def iterBytes (c : Ctx) (p : BitVec 64) : Prop :=
   InRange (c.slot 20) 4 p ∨ InRange (c.slot 80) 4 p ∨ InRange (c.slot 432) 8 p ∨
     InRange (c.slot 1232) 8 p ∨ InRange (c.slot 48) 8 p ∨ InRange (c.slot 72) 8 p ∨
-    InRange (c.slot 128) 16 p
+    InRange (c.slot 128) 8 p ∨ InRange (c.slot 136) 8 p
 
 /-- **The hint loop's locals**: the hint's index `i` (`448`), the hints' count (`1016`), the hints'
 pointer `hp` (`744`), the hints' streams' pointer `sp` (`968`). -/
@@ -255,7 +255,7 @@ structure Held [Host] (c : Ctx) (s : LS) (d : DataMem) : Prop where
   ro : ∀ r ∈ s.regions c, ∀ q ∈ roData, Apart r.1 r.2 q.1 q.2
   reads : ∀ p, InRegions (s.regions c) p → ¬ c.K.reads p
   readsOk : ∀ p, c.K.reads p → ¬ s.σ.own p ∧ (d.get? p).isSome ∧
-    ¬ InRange (addrOf tableLabel) tableBytes p
+    ¬ InRange (addrOf tableLabel) tableBytes p ∧ ¬ InRange (c.R - BitVec.ofNat 64 (c.S + 8)) (c.S + 16) p
   jt : ∀ k, Placed ExecuteMem.code k → JtAt d k
   wconsts : WalkConsts d
   roOk : ∀ q ∈ roData, Mapped d q.1 q.2 ∧ NoWrap q.1 q.2 ∧ ∀ i < q.2, ¬ s.σ.own (q.1 + BitVec.ofNat 64 i)
@@ -354,7 +354,7 @@ def OpRegs (d : DataMem) (ops : BitVec 64) (pc : Nat) (m : MachineData) : Prop :
 /-- **At an op handler's entry**, the op `op` at the pc, the loop in `s` (the model past the hints,
 the g-power cover and the bytecode count: the state the op runs from): RSP `R` (`On`), RAX and RCX
 the op's place, its bytes in R15, R10, R9, RBX, R8, RBP, R14 (`OpRegs`); the iteration's locals, the count before
-(`1264`). -/
+(`1264`); the counts in range, the step count below the limit. -/
 structure OpPre [Host] (c : Ctx) (s : LS) (L : Nat) (op : Op) (m : MachineData) : Prop where
   on : On c s L m
   iter : IterLocals c s.r.pc s.r.steps s.r.fp m.dmem
@@ -362,6 +362,8 @@ structure OpPre [Host] (c : Ctx) (s : LS) (L : Nat) (op : Op) (m : MachineData) 
   op : c.plan.prog[s.r.pc]? = some op
   regs : OpRegs m.dmem c.ph.ops s.r.pc m
   count : WordAt m.dmem (c.slot 1264) 8 (s.r.bytecodeCount s.r.pc - 1)
+  cnt : s.mem.CountsLe ∧ s.mem.counts ≤ 30 * s.r.steps ∧ (∀ i, s.r.bytecodeCount i ≤ s.r.steps + 1) ∧
+    s.r.steps < ProverAsm.Model.Execute.maxSteps
 
 /-- The loop's head's registers: EDI the pc, EDX `ending_pc`, RCX the step count, RAX the lists'
 count, RBP the `Mem`, R14 the `Run`. -/
@@ -373,7 +375,8 @@ def HeadRegs (c : Ctx) (r : Run) (m : MachineData) : Prop :=
 /-- **An op handler's end**, the op `op` run from `s`: the model's `runOp` gives `(mem', r', ks')`
 and the step's row is handed the trace (`emitOf`); then either at the back edge `.LBB484_856`
 (5720), EDI the pc, the loop in `s'` with that model, `r'`'s pc the next one; or at the loop's head
-(126), its registers, `s'` with the step counted; the new pc and `fp` `u32`s; or at the error
+(126), its registers, `s'` with the step counted; the new pc and `fp` `u32`s, the counts in range
+(`CountsOk`, the step counted); or at the error
 exit with `runOp` failing; each a `Step`, the fixed locals kept. -/
 def OpPost [Host] (c : Ctx) (k : Nat) (s : LS) (L : Nat) (op : Op) (m : MachineData)
     (st : MachineState) : Prop :=
@@ -382,12 +385,13 @@ def OpPost [Host] (c : Ctx) (k : Nat) (s : LS) (L : Nat) (op : Op) (m : MachineD
       runOp c.plan s.ks s.mem s.r op = .ok (s'.mem, s'.r, s'.ks) ∧
       s'.es = s.es ++ [ProverAsm.Model.Execute.emitOf c.prog s.mem s.r op] ∧
       st.pc = Host.addrOf (k + 5720) ∧ reg st.data .rdi = BitVec.ofNat 64 s.r.pc ∧
-      s'.r.pc = s.r.pc + 1 ∧ s'.r.fp < 2 ^ 32 ∧ WordAt st.data.dmem (c.slot 1232) 8 s.r.steps) ∨
+      s'.r.pc = s.r.pc + 1 ∧ s'.r.fp < 2 ^ 32 ∧ WordAt st.data.dmem (c.slot 1232) 8 s.r.steps ∧
+      CountsOk s'.mem { s'.r with steps := s.r.steps + 1 }) ∨
     (∃ (s' : LS) (r' : Run), On c s' L st.data ∧ Step c s s' [] m st.data ∧
       runOp c.plan s.ks s.mem s.r op = .ok (s'.mem, r', s'.ks) ∧ s'.r = { r' with steps := s.r.steps + 1 } ∧
       s'.es = s.es ++ [ProverAsm.Model.Execute.emitOf c.prog s.mem s.r op] ∧
       st.pc = Host.addrOf (k + 126) ∧ HeadRegs c s'.r st.data ∧ s'.r.pc < 2 ^ 32 ∧
-      s'.r.fp < 2 ^ 32) ∨
+      s'.r.fp < 2 ^ 32 ∧ CountsOk s'.mem s'.r) ∨
     (st.pc = Host.addrOf (k + 7658) ∧ ∃ (s' : LS) (eb : List Region) (f : Fault),
       On c s' L st.data ∧ Step c s s' eb m st.data ∧ ErrAt st.data.dmem c.res eb ∧
       runOp c.plan s.ks s.mem s.r op = .error f) ∨
