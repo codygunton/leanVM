@@ -224,7 +224,7 @@ public theorem memConflict_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
   -- The `Mem`'s bytes.
   have hmaNW : NoWrap ma memBytes := H.disj.1 _ List.mem_cons_self
   have hmaS := P.stack _ (List.mem_cons_self (a := (ma, memBytes)))
-  obtain ⟨hout, hvo, hreg, hoff, hemp, hapov, -, R, hsites, hR⟩ := hargs
+  obtain ⟨hout, hvo, hreg, hoff, -, hemp, hapov, -, R, hsites, hR⟩ := hargs
   have hmaM : Mapped m.dmem ma memBytes := H.mapped
   -- The `Mem`'s words the code reads.
   have hptrW : WordAt m.dmem (ma + 8#64) 8 hm.pt.ptr.toNat := hpt.hdr.2
