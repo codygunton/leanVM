@@ -187,6 +187,10 @@ def _root_.ProverAsm.Bus.X64.LayoutTables.Node.edges : Node → List Node
 def _root_.ProverAsm.Bus.X64.LayoutTables.Node.setEdge : Node → Nat → Node → Node
   | .mk a ks es, i, c => .mk a ks (es.set i c)
 
+/-- The node with key `i` replaced. -/
+def _root_.ProverAsm.Bus.X64.LayoutTables.Node.setKey : Node → Nat → KV → Node
+  | .mk a ks es, i, k => .mk a (ks.set i k) es
+
 /-- The subtree put back into its parents. -/
 def plug : Path → Node → Node
   | [], n => n
