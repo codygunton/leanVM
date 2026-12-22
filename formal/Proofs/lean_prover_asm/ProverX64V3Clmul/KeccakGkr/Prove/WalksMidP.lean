@@ -85,7 +85,6 @@ theorem w1669_ok : w1669.S1.reg .rsp = some (.ptr 0 8) ∧ w1669.S1.reg .rdi = s
     writesWithin w1669.S0 [(0, 1552, 1576)] = true ∧ writesWithin w1669.S1 [(0, 8, 16), (0, 1552, 1576)] = true := by
   heavy_decide
 
-#eval (wOf w1669.S0 0 1552, wOf w1669.S0 0 1560, wOf w1669.S0 0 1568)
 
 end
 
