@@ -236,6 +236,16 @@ theorem panic_rsp : wE1.S0.reg .rsp = some (.ptr 0 8) ∧ wE2.S0.reg .rsp = some
 theorem wr_J : writesWithin wJ.S0 limJ = true ∧ writesWithin wJ.S1 limJ = true ∧
     writesWithin wJ.S3 limJ = true ∧ writesWithin wJ.S4 limJ = true := by heavy_decide
 
+/-! ## The call leaves' registers -/
+
+/-- The call leaves keep R12, RBP (the cells). -/
+theorem call_keep : (∀ S ∈ [wE2.S2, wCA.S2, wCA.S6, wJ.S2, wCB.S2],
+    S.reg .r12 = some (.var 12) ∧ S.reg .rbp = some (.var 7)) := by heavy_decide
+
+/-- A leaf's RSP, the frame's `8`. -/
+theorem leaf_rsp8 : ∀ S ∈ [wE1.S0, wE2.S0, wE2.S1, wCA.S0, wCA.S1, wCA.S3, wCA.S5, wGA0.S0,
+    wJ.S0, wJ.S3, wCB.S0, wCB.S1, wGB0.S0], S.reg .rsp = some (.ptr 0 8) := by heavy_decide
+
 end
 
 end ProverX64V3Clmul.Execute.SegWalk.Arith.Back.ObsAB
