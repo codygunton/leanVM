@@ -182,6 +182,20 @@ def WalkW (m : MachineData) (bl : List Region) (g : Segment) (pg : Nat → BitVe
   InRegions ([(reg m .rdi, walkResBytes), (reg m .rdx, segBytes), (reg m .rcx, runBytes),
     (reg m .r8, 24)] ++ bl) p ∨ OwnCells g pg n p
 
+/-- The bytes a walk from `m` writes (`WalkW`), or reads beside the shared reads: the page
+pointers at `pgt`, the `n` pages. -/
+def WalkT (m : MachineData) (bl : List Region) (g : Segment) (pg : Nat → BitVec 64) (pgt : BitVec 64)
+    (n : Nat) (p : BitVec 64) : Prop :=
+  WalkW m bl g pg n p ∨ InRange pgt (8 * n) p ∨ ∃ i < n, InRange (pg i) (cellBytes * pageCells) p
+
+/-- **The read-only data a walk's callees read** (all in `.rodata`): `cpu::hints`' lookups
+(`lookupLabels`, 16 bytes each), `FROBENIUS` (6144 bytes), `TABLE`'s closure's vtable word (the 8
+bytes at 32), the pools (`segPoolRegions`), hashbrown's static empty group (16 bytes). -/
+def walkConsts [Kraken.Labels] : List Region :=
+  Hints.lookupLabels.map (fun l ↦ (addrOf l, 16)) ++
+    [(addrOf Field.Inv.frobLabel, 6144), (addrOf Hints.vtableLabel + 32#64, 8)] ++
+    SegWalk.segPoolRegions ++ [(addrOf emptyGroupLabel, 16)]
+
 /-- **`walk::<Segment>`'s precondition**, the runtime at `σ` with `S` bytes of stack, from the
 state `x` to `stop`: RDI the result's bytes, RSI the plan, RDX the segment, RCX the run, R8 the
 Keccak steps, R9 the stop (`StopAt`); the objects hold `x` (`ObjsAt`) and own the live blocks
@@ -224,6 +238,32 @@ structure SegWalkPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (
   segConsts : HashTable.PoolsAt m.dmem SegWalk.segConsts ∧
     ∀ r ∈ HashTable.poolRegions SegWalk.segConsts, Hints.ConstArea σ m S r.1 r.2 ∧
       ∀ p, InRange r.1 r.2 p → ¬ WalkW m bl x.2.2.1 pg n p ∧ ¬ K.reads p
+  /-- `bounded_dlog`'s `TABLE` in a state `tb` (`DlogTableAt`): off the stack, the built table's
+  blocks not empty, apart from the static empty group, its bytes and blocks none of what the walk
+  writes, the page pointers or the pages (`WalkT`). -/
+  table : ∃ tb, Hints.DlogTableAt σ m.dmem tb ∧ Hints.TableOffStack m S ∧
+    Hints.TableBlocksOffStack tb m S ∧
+    (∀ hb, tb = some hb → ∀ b ∈ hb.blocks ProverAsm.Model.Hints.babyTable, 0 < b.2) ∧
+    Hints.OffTable tb [(addrOf emptyGroupLabel, 16)] ∧
+    ∀ p, Hints.TableMem tb p → ¬ WalkT m bl x.2.2.1 pg pgt n p
+  /-- `cpu::hints`' constants (`HintsConsts`) and `TABLE`'s closure's vtable (`VtableAt`), read-only
+  data off the stack. -/
+  hints : Hints.HintsConsts σ m S ∧ Hints.VtableAt m.dmem ∧ Hints.VtableOffStack σ m S
+  /-- The pools `over` and `link` read (`poolRegions`) and the cache insert's (`cachePools`): their
+  bytes, the lookups 16-aligned, read-only data off the stack; the static empty group's 16 `EMPTY`
+  bytes, read-only data off the stack, not a GOT slot. -/
+  pools : (∀ l ∈ [SegWalk.overPoolLabel, SegWalk.linkPoolLabel],
+      BytesAt m.dmem (addrOf l) SegWalk.poolBytes ∧ (addrOf l).toNat % 16 = 0) ∧
+    BytesAt m.dmem (addrOf SegWalk.unwrittenLabel) (List.replicate 32 0) ∧
+    HashTable.PoolsAt m.dmem SegWalk.cachePools ∧
+    Disjoint (HashTable.poolRegions SegWalk.cachePools) ∧
+    (∀ r ∈ SegWalk.poolRegions ++ HashTable.poolRegions SegWalk.cachePools,
+      Hints.ConstArea σ m S r.1 r.2) ∧
+    BytesAt m.dmem (addrOf emptyGroupLabel) (List.replicate 16 HashTable.ctrlEmpty) ∧
+    Hints.ConstArea σ m S (addrOf emptyGroupLabel) 16 ∧ GotApart (addrOf emptyGroupLabel) 16
+  /-- The read-only data (`walkConsts`) is none of what the walk writes, the page pointers, the
+  pages (`WalkT`) or the shared reads. -/
+  roApart : ∀ r ∈ walkConsts, ∀ p, InRange r.1 r.2 p → ¬ WalkT m bl x.2.2.1 pg pgt n p ∧ ¬ K.reads p
 
 /-- **`walk::<Segment>`'s postcondition**: the model's walk from `x` to `stop` ends in `r`; the
 runtime goes to `σ'`, memory changing only in what the walk writes (`WalkW`), the runtime owning
@@ -357,6 +397,13 @@ def WorkerR [Kraken.Labels] {T : Type} (K : WalkKit T) (s : WalkState T) (p : Pr
   ∃ c, lo ≤ c ∧ c < hi ∧ ∃ k < pageCells * n, segReads (seg0 s p bs c) k = true ∧
     segOwn (seg0 s p bs c) k = false ∧ InRange (cellAddr pg k) cellBytes q
 
+/-- What the worker writes (`WorkerW`) and the page pointers' and the pages' bytes, which its
+segments' walks read. -/
+def WorkerT {T : Type} (s : WalkState T) (p : Prediction Arg) (bs : List Nat) (base : BitVec 64)
+    (lo hi : Nat) (pg : Nat → BitVec 64) (n : Nat) (pgt : BitVec 64) (q : BitVec 64) : Prop :=
+  WorkerW s p bs base lo hi pg n q ∨ InRange pgt (8 * n) q ∨
+    ∃ i < n, InRange (pg i) (cellBytes * pageCells) q
+
 /-- **The worker's precondition**, the runtime at `σ` with `S` bytes below its frame for the
 callees, for the segments `lo..hi` (RSI, RDX) of the dispatch of the loop predicted by `p` with
 bounds `bs` from the run `s` (at the first segment's start), on the plan `plan`:
@@ -447,6 +494,43 @@ structure WorkerPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (S
     ¬ WorkerW s p bs E.base (reg m .rsi).toNat (reg m .rdx).toNat pg n (gotAddr l + BitVec.ofNat 64 i)
   slotsLow : E.base.toNat + outBytes * bs.length < 2 ^ 63
   liveOff : ∀ b ∈ σ.live, ∀ i < b.2, ¬ scratchRet m (S + workerFrame) (b.1 + BitVec.ofNat 64 i)
+  /-- `bounded_dlog`'s `TABLE` in a state `tb` (`DlogTableAt`): off the stack, the built table's
+  blocks not empty, apart from the static empty group; its bytes and blocks none of what the
+  worker writes, the page pointers or the pages (`WorkerT`). -/
+  table : ∃ tb, Hints.DlogTableAt σ m.dmem tb ∧ Hints.TableOffStack m (S + workerFrame) ∧
+    Hints.TableBlocksOffStack tb m (S + workerFrame) ∧
+    (∀ hb, tb = some hb → ∀ b ∈ hb.blocks ProverAsm.Model.Hints.babyTable, 0 < b.2) ∧
+    Hints.OffTable tb [(addrOf emptyGroupLabel, 16)] ∧
+    ∀ q, Hints.TableMem tb q →
+      ¬ WorkerT s p bs E.base (reg m .rsi).toNat (reg m .rdx).toNat pg n hp.ptr q
+  /-- `cpu::hints`' constants (`HintsConsts`) and `TABLE`'s closure's vtable (`VtableAt`), read-only
+  data off the stack. -/
+  hints : Hints.HintsConsts σ m (S + workerFrame) ∧ Hints.VtableAt m.dmem ∧
+    Hints.VtableOffStack σ m (S + workerFrame)
+  /-- The pools `over` and `link` read and the cache insert's: their bytes, the lookups 16-aligned,
+  read-only data off the stack; the static empty group read-only data off the stack, not a GOT
+  slot. -/
+  pools : (∀ l ∈ [SegWalk.overPoolLabel, SegWalk.linkPoolLabel],
+      BytesAt m.dmem (addrOf l) SegWalk.poolBytes ∧ (addrOf l).toNat % 16 = 0) ∧
+    BytesAt m.dmem (addrOf SegWalk.unwrittenLabel) (List.replicate 32 0) ∧
+    HashTable.PoolsAt m.dmem SegWalk.cachePools ∧
+    Disjoint (HashTable.poolRegions SegWalk.cachePools) ∧
+    (∀ r ∈ SegWalk.poolRegions ++ HashTable.poolRegions SegWalk.cachePools,
+      Hints.ConstArea σ m (S + workerFrame) r.1 r.2) ∧
+    Hints.ConstArea σ m (S + workerFrame) (addrOf emptyGroupLabel) 16 ∧
+    GotApart (addrOf emptyGroupLabel) 16
+  /-- The read-only data the walks' callees read lies off `TABLE` and the table built in it
+  (`ConstsOffTable`, `walkRo`), for `TABLE` in either state. -/
+  roOff : Hints.ConstsOffTable ∧ ∀ tb, Hints.DlogTableAt σ m.dmem tb →
+    Hints.OffTable tb SegWalk.walkRo
+  /-- `walk::<Segment>`'s own constants (`segConsts`): their bytes, 16-aligned, read-only data off
+  the stack. -/
+  segConsts : HashTable.PoolsAt m.dmem SegWalk.segConsts ∧
+    ∀ r ∈ HashTable.poolRegions SegWalk.segConsts, Hints.ConstArea σ m (S + workerFrame) r.1 r.2
+  /-- The read-only data (`walkConsts`, `segConsts`) is none of what the worker writes, the page
+  pointers, the pages (`WorkerT`) or the shared reads. -/
+  roApart : ∀ r ∈ walkConsts ++ HashTable.poolRegions SegWalk.segConsts, ∀ q, InRange r.1 r.2 q →
+    ¬ WorkerT s p bs E.base (reg m .rsi).toNat (reg m .rdx).toNat pg n hp.ptr q ∧ ¬ K.reads q
 
 /-- **Two cells of non-wrapping, pairwise apart pages are apart.** -/
 theorem cellsApart_of_pages {pg : Nat → BitVec 64} {n : Nat}
