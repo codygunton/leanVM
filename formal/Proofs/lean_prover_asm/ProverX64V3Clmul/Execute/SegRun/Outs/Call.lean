@@ -255,6 +255,55 @@ theorem Inv.skip {j : Nat} {σ' : RtState} {d : MachineData} (hI : Inv c j σ' d
   exact ⟨hI.inv, hI.apart, hI.got, hI.kept, hI.same.mono fun q h ↦ by unfold Call.Chg at *; rwa [e],
     fun q hq ↦ by rw [e]; exact hI.own q hq, by rw [e]; exact hI.live, hI.df⟩
 
+/-- **After `drop_glue::<Out>` of output `j`**, called from the frame's base: its `RtPost` with the
+output's blocks given, the runtime taking them back. -/
+theorem Inv.drop (he : c.Entry) {j : Nat} {σ' σ'' : RtState} {d1 d2 : MachineData}
+    (hI : Inv c j σ' d1) (hd : rspOf d1 = c.fr.base)
+    (hpost : RtPost c.rt c.S σ' σ'' (InRegions (c.bl j)) d1 d2) (hsw : LiveSwap σ' σ'' (c.bl j) [])
+    (hdf : d2.df = false) : Inv c (j + 1) σ'' d2 where
+  inv := hpost.2.1
+  apart := hpost.2.2.1
+  got := hpost.2.2.2.2.2
+  kept := hI.kept.trans hpost.1.2
+  same := (hI.same.trans hpost.2.2.2.1).mono fun q h ↦ by
+    have sub : InRegions (outsBlocks c.bl j) q → InRegions (outsBlocks c.bl (j + 1)) q :=
+      inRegions_mono fun b hb ↦ outsBlocks_mono (Nat.le_succ j) hb
+    have sub' : InRegions (c.bl j) q → InRegions (outsBlocks c.bl (j + 1)) q :=
+      inRegions_mono fun b hb ↦ by rw [outsBlocks_succ]; exact List.mem_append_right _ hb
+    rcases h with (h | h | h | h) | h | h | h | h
+    · exact .inl h
+    · exact .inr (.inl h)
+    · exact .inr (.inr (.inl (sub h)))
+    · exact .inr (.inr (.inr h))
+    · rcases hI.own q h with h | h | h
+      · exact .inl h
+      · exact .inr (.inr (.inr h))
+      · exact .inr (.inr (.inl (sub h)))
+    · rcases he.ok.scratch_out hd h with h | h
+      · exact .inl h
+      · refine .inr (.inl ?_)
+        have h' : InRange (rspOf c.m0 - BitVec.ofNat 64 (c.S + outsFrame)) c.S q := h
+        unfold scratch InRange at *
+        omega
+    · exact .inr (.inr (.inl (sub' h)))
+    · exact .inr (.inr (.inr (unm_of_kept hI.kept h)))
+  own q hq := by
+    have sub : InRegions (outsBlocks c.bl j) q → InRegions (outsBlocks c.bl (j + 1)) q :=
+      inRegions_mono fun b hb ↦ outsBlocks_mono (Nat.le_succ j) hb
+    rcases hpost.2.2.2.2.1 q hq with h | h | h
+    · rcases hI.own q h with h | h | h
+      · exact .inl h
+      · exact .inr (.inl h)
+      · exact .inr (.inr (sub h))
+    · exact .inr (.inl (unm_of_kept hI.kept h))
+    · exact .inr (.inr (inRegions_mono (fun b hb ↦ by
+        rw [outsBlocks_succ]; exact List.mem_append_right _ hb) h))
+  live b := by
+    rw [hsw b, hI.live b, outsBlocks_succ]
+    simp only [List.mem_append, List.not_mem_nil, or_false, not_or]
+    tauto
+  df := hdf
+
 end
 
 end ProverX64V3Clmul.Execute.SegRun.Outs
