@@ -231,7 +231,8 @@ def TakenAt (c : Ctx) (s : LS) (d : DataMem) : Prop :=
 `next_free`, the taken streams and counts, the `RowSet` in the frame (`RowSetAt`), the
 `Vec<Lanes>`, the steps (`Held`), the run's parts taken (`RunTaken`); the plan (`Shared`, whose layout is `c.ph`'s: `PlanAt`); `TABLE`; the blocks live, the regions
 pairwise apart, none the runtime's or a GOT slot, apart from `TABLE`, the constants, the read-only
-data (the jump tables, `JtAt`) and the plan's reads. -/
+data (the jump tables, `JtAt`) and the plan's reads; all but the frame apart from the callees'
+stack below it (`stack`). -/
 structure Held [Host] (c : Ctx) (s : LS) (d : DataMem) : Prop where
   mem : MemFullAt d c.ma s.hm s.mem
   fp : WordAt d (c.slot 92) 4 s.r.fp
@@ -261,12 +262,17 @@ structure Held [Host] (c : Ctx) (s : LS) (d : DataMem) : Prop where
   roOk : ∀ q ∈ roData, Mapped d q.1 q.2 ∧ NoWrap q.1 q.2 ∧ ∀ i < q.2, ¬ s.σ.own (q.1 + BitVec.ofNat 64 i)
   pos : ∀ b ∈ s.blocks, 0 < b.2
   empty : EmptyGroupOk s.σ d c.ma (s.regions c) ∧ (s.hm.t.mask = 0 → OffTable s.tb [(s.hm.ctrl, 16)])
+  stack : (∀ r ∈ s.blocks ++ c.fixedRegs.tail,
+      Apart r.1 r.2 (c.R - BitVec.ofNat 64 (c.S + 8)) (c.S + 8)) ∧
+    (s.hm.t.mask = 0 → Apart s.hm.ctrl 16 (c.R - BitVec.ofNat 64 (c.S + 8)) (c.S + 8)) ∧
+    ∀ q ∈ roData, Apart q.1 q.2 (c.R - BitVec.ofNat 64 (c.S + 8)) (c.S + 8)
 
 /-- **At a state of the loop**: RSP `R`, the direction flag clear, the runtime's precondition for
 calls with `S` bytes of stack (and the return slot), the constants the hints' callees read
 (`HintsConsts`, the vtable, `TABLE` off the stack), the objects (`Held`), the fixed locals. -/
 structure On [Host] (c : Ctx) (s : LS) (L : Nat) (m : MachineData) : Prop where
   rsp : rspOf m = c.R
+  align : c.R.toNat % 16 = 0
   df : m.df = false
   rt : RtPre c.rt (c.S + 8) s.σ m
   consts : HintsConsts s.σ m (c.S + 8) ∧ VtableAt m.dmem ∧ VtableOffStack s.σ m (c.S + 8) ∧
@@ -315,6 +321,9 @@ structure HintPre [Host] (c : Ctx) (s : LS) (L : Nat) (i n : Nat) (hp sp : BitVe
   hint : hintFields m.dmem (hp + BitVec.ofNat 64 (40 * i)) h ∧
     WordAt m.dmem (hp + BitVec.ofNat 64 (40 * i)) 4 (hintTag h)
   hintMapped : Mapped m.dmem (hp + BitVec.ofNat 64 (40 * i)) 40
+  hintReads : NoWrap (hp + BitVec.ofNat 64 (40 * i)) 40 ∧
+    ∀ j < 40, c.K.reads (hp + BitVec.ofNat 64 (40 * i) + BitVec.ofNat 64 j)
+  refReads : ∀ p, hintRefs m.dmem (hp + BitVec.ofNat 64 (40 * i)) h p → c.K.reads p
 
 /-- **A hint handler's end**: at the hint loop's next hint (`.LBB484_26`, 242) with RSP `R`, the
 loop in a state `s'` whose model is `runHint`'s, the Keccak steps, the steps handed and the rows'
@@ -361,6 +370,8 @@ structure OpPre [Host] (c : Ctx) (s : LS) (L : Nat) (op : Op) (m : MachineData) 
   pcLt : s.r.pc < c.plan.prog.size
   op : c.plan.prog[s.r.pc]? = some op
   regs : OpRegs m.dmem c.ph.ops s.r.pc m
+  opReads : NoWrap (c.ph.ops + BitVec.ofNat 64 (48 * s.r.pc)) 48 ∧
+    ∀ j < 48, c.K.reads (c.ph.ops + BitVec.ofNat 64 (48 * s.r.pc) + BitVec.ofNat 64 j)
   count : WordAt m.dmem (c.slot 1264) 8 (s.r.bytecodeCount s.r.pc - 1)
   cnt : s.mem.CountsLe ∧ s.mem.counts ≤ 30 * s.r.steps ∧ (∀ i, s.r.bytecodeCount i ≤ s.r.steps + 1) ∧
     s.r.steps < ProverAsm.Model.Execute.maxSteps
