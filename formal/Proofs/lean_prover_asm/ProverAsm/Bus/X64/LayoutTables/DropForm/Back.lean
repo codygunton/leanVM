@@ -209,9 +209,9 @@ theorem back_step (hp : Placed code k) (C : Ctx rt S σ0 (formBlocks t) m0)
       have hb' : (ks.regions g')[2]? = some (g' 23, 24) := rfl
       rw [hb', Option.some.injEq, Prod.mk.injEq] at hb
       obtain ⟨rfl, rfl⟩ := hb
-      rw [hg'23]
+      rw [show gOf σKs (back.envAt k g st.data) 23 = off a (8 + 24 * i) from hg'23]
       refine ⟨fun j hj => ?_, by unfold NoWrap; rw [hka]; omega, fun r2 b2 n2 hne hb2 _ => ?_,
-        fun h' => absurd (by simp [ks, mk]) h', fun _ j hj => .inl (.inr (.inr ⟨(a, sz), hbs, hin' j hj⟩))⟩
+        fun h' => absurd (show (2 : Nat) ∈ ks.born by simp [ks, mk]) h', fun _ j hj => .inl (.inr (.inr ⟨(a, sz), hbs, hin' j hj⟩))⟩
       · rw [off, addr_add, hkb _ (by omega)]
         have := hmapb (8 + 24 * i + j) (by omega)
         exact this
@@ -247,7 +247,9 @@ theorem back_step (hp : Placed code k) (C : Ctx rt S σ0 (formBlocks t) m0)
       intro q hq
       have hb2 : (ks.envAt k g' st'.data).base 2 = g' 23 := Env.base_eq (n := 24) rfl
       have hcapE : capAt.eval (ks.envAt k g' st'.data) = g' 23 := by
-        rw [capAt_eval, keyBase_eval]; rfl
+        show _ = capAt.eval (back.envAt k g st.data)
+        rw [capAt_eval, keyBase_eval, capAt_eval, keyBase_eval]
+        rfl
       simp only [ks, mk, List.mem_cons, List.not_mem_nil, or_false] at hq
       rcases hq with rfl | rfl
       · rw [hb2, hcapE, show BitVec.ofInt 64 ((capAt, 2, (0 : Int)).2.2) = 0#64 from rfl, BitVec.add_zero]
