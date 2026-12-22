@@ -53,11 +53,21 @@ def innerS : SState :=
     [alignFact 0 32, alignFact 0 16]
     ((.reg .rsp, 0, 0) :: rowBases.zipIdx.map fun (b, i) ↦ (ixS b, i + 1, 0))
 
+/-- `jumpTable code`, written out (`#eval jumpTable code`): the walks' jump hints, so that a walk's
+kernel check does not search the code for them. -/
+def jumps : List (Nat × Nat) :=
+  [(39, 994), (42, 994), (44, 994), (46, 994), (48, 994), (50, 994), (59, 1101), (66, 1101),
+    (73, 1101), (80, 1101), (87, 1101), (94, 1101), (101, 1101), (108, 1101), (115, 1101),
+    (122, 1101), (129, 1101), (136, 1101), (143, 1101), (150, 1101), (157, 1101), (164, 1101),
+    (171, 1101), (178, 1101), (185, 1101), (192, 1101), (199, 1101), (206, 1101), (213, 1101),
+    (220, 1101), (452, 370), (649, 594), (652, 289), (659, 257), (968, 1000), (980, 1107),
+    (992, 976), (993, 1003), (1091, 1010)]
+
 end
 
 set_option Elab.async false
 
-sym_walk wInner := run code (jumpTable code) [289, 653] 289 innerS
+sym_walk wInner := run code jumps [289, 653] 289 innerS
 
 @[expose] public section
 
@@ -84,7 +94,7 @@ public section
 /-- The loop's condition: R11, the positions' counter, not down to zero. -/
 @[expose] def innerCond : SBool := (SBool.cmp .eq .W64 (.bin .sub .W64 (.reg .r11) (.lit 1)) (.lit 0)).not
 
-theorem inner_leaves : run code (jumpTable code) [289, 653] 289 innerS =
+theorem inner_leaves : run code jumps [289, 653] 289 innerS =
     some [⟨[(innerCond, true)], wInner.S0, .at 289⟩, ⟨[(innerCond, false)], wInner.S0, .at 653⟩] :=
   wInner
 
