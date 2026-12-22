@@ -178,7 +178,7 @@ theorem HeapPre.miss_pre (H : HeapPre rt S σ0 pp pg x h t tb m0) {m1 : MachineD
     by rw [hrdi]; exact GPowAt.of_agree H.gpow fun p hp ↦ hag p (hobj p hp), H.inv,
     ⟨fun b hb ↦ ⟨(hlive b hb).1, fun i hi ↦ hk _ ((hlive b hb).2.1 i hi), (hlive b hb).2.2⟩,
       by rw [hrdi]; exact fun i hi ↦ hk _ (hamap i hi), ?_, by rw [hrdi]; exact hnown,
-      by rw [hrdi]; exact hgot⟩, by rw [hrdi]; exact H.lookups⟩,
+      by rw [hrdi]; exact hgot⟩, by rw [hrdi]; exact H.constsOff⟩,
     by rw [hrdx]; decide, DlogTableAt.of_agree H.table hk fun p hp ↦ hag p (hTo p hp),
     H.win_call hr H.tableStack, ⟨H.vtable.1.of_agree fun i hi ↦ hag _ (hvS _ (inRange_off0 hi)),
       H.vtable.2⟩, ConstArea.of_stack H.vtableStack hT hn1 hwin1 hwin2, H.constsTable,

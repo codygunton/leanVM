@@ -87,11 +87,11 @@ theorem SegOn.ro (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0) {p : BitVec 64}
   · obtain ⟨hb, -, hca⟩ := hl l hlm
     exact ⟨(addrOf l, 16), hin, fun i hi ↦ by
         rw [hb i (by simpa [Field.Inv.spillBytes] using hi)]; rfl,
-      hca, fun r hr ↦ H.lookups l hlm r hr⟩
+      hca, fun r hr ↦ (H.consts r hr).1 l hlm⟩
   · exact ⟨(addrOf Field.Inv.frobLabel, 6144), hin, frob_mapped hfr, hfa,
-      fun r hr ↦ (H.consts r hr).1⟩
-  · exact ⟨(addrOf vtableLabel + 32#64, 8), hin, O.vtable.1.1.1, O.vtable.2,
       fun r hr ↦ (H.consts r hr).2⟩
+  · exact ⟨(addrOf vtableLabel + 32#64, 8), hin, O.vtable.1.1.1, O.vtable.2,
+      fun r hr ↦ H.vtable r hr⟩
   · obtain ⟨hpl, hu, hua, hur⟩ := O.pools
     simp only [poolRegions, List.mem_cons, List.not_mem_nil, or_false] at hx
     rcases hx with rfl | rfl | rfl

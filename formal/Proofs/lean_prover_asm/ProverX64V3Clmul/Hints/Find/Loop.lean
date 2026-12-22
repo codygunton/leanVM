@@ -12,8 +12,10 @@ The loops of `GPow::find` over the coarse index, from the loop's head `b10` with
 
 - `In`: a state at a block of the loops, the fixed registers (`Regs`) and memory `d1`.
 - `step9`: `b9`, after a miss on `y`: on to `y / g` at the head, or past 64 divisions to `b5`.
+- `probe_loop`: a probe loop over the slots from the home slot of `y` ends; its measure is the
+  offset of an empty slot (`exists_empty`). `GPow::find`'s probe and `bounded_dlog`'s use it.
 - `probe`: the probe loop `b13`-`b15` from the home slot of `y`, to `b16` on the key `y`, to `b9`
-  on an empty slot; its measure the offset of an empty slot (`exists_empty`).
+  on an empty slot.
 - `head`: `b10` and `b11`, the home slot and its tag test.
 - `outer`: the loop, by the divisions left; it ends at `b16` with `resolve x` found, or at `b5`
   with `resolve x = none`.
@@ -84,16 +86,20 @@ structure In (k : Nat) (c : Co) (E bound x s : BitVec 64) (d1 : DataMem) (o : Na
   mem : st.data.dmem = d1
   df : st.data.df = false
 
-/-- At the probe `b13`, offset `j` from the home slot of `y`: the slots before full and not `y`. -/
+/-- The slot at offset `j` from the home slot of `y`. -/
+abbrev slotAt (c : Co) (y : BitVec 64) (j : Nat) : K × Nat := c.t.slots[(homeOf c y + j) % c.n]!
+
+/-- The slots at offsets below `j` from the home slot of `y` are full and hold other keys. -/
+def FullBelow (c : Co) (y : BitVec 64) (j : Nat) : Prop :=
+  ∀ j' < j, (slotAt c y j').1 ≠ 0 ∧ (slotAt c y j').1 ≠ kOf y
+
+/-- At the probe `b13`, offset `j` from the home slot of `y`. -/
 structure Probe (k : Nat) (c : Co) (E bound x s : BitVec 64) (d1 : DataMem) (d j : Nat)
     (y : BitVec 64) (st : MachineState) : Prop where
   at_ : In k c E bound x s d1 b13Offset st
   rdx : reg st.data .rdx = BitVec.ofNat 64 d
   r15 : reg st.data .r15 = y
   rdi : reg st.data .rdi = BitVec.ofNat 64 ((homeOf c y + j) % c.n)
-  j_lt : j < c.n
-  full : ∀ j' < j, (c.t.slots[(homeOf c y + j') % c.n]!).1 ≠ 0 ∧
-    (c.t.slots[(homeOf c y + j') % c.n]!).1 ≠ kOf y
 
 end
 
@@ -166,6 +172,48 @@ theorem stk_match {E : BitVec 64} {m : MachineData} {ret : BitVec 64} (hr : rspO
 /-- A stop: the machine at `panic_bounds_check`. -/
 theorem panic_stop {st : MachineState} (h : st.pc = Kraken.label! panicLabel) : AtStop st :=
   ⟨panicLabel, by decide, h⟩
+
+end
+
+/-! ## The probe loop -/
+
+public section
+
+variable [Host]
+
+/-- **A probe loop over the slots ends.** A loop at offset `j` from the home slot of `y` (`P j`)
+that goes on to `j + 1` only past a full slot holding another key ends: an empty slot stops it
+(`exists_empty`). Each step knows `j < n` and the slots before it (`FullBelow`), from which
+`find_of_empty` and `find_of_found` decide `Index.find`. -/
+theorem probe_loop {c : Co} (hwf : c.t.WF) {y : BitVec 64} {R : MachineState → Prop}
+    (P : Nat → MachineState → Prop)
+    (hstep : ∀ j st, P j st → j < c.n → FullBelow c y j →
+      (∀ st', (slotAt c y j).1 ≠ 0 → (slotAt c y j).1 ≠ kOf y → P (j + 1) st' →
+        Eventually (step1 Host.exe) R st') →
+      Eventually (step1 Host.exe) R st)
+    {st : MachineState} (hst : P 0 st) : Eventually (step1 Host.exe) R st := by
+  have hn := two_le_of_pow hwf.pow
+  obtain ⟨j0, hj0, hem⟩ := exists_empty hwf
+  obtain ⟨e0, he0, hoff⟩ :=
+    exists_offset (n := c.n) (Nat.lt_of_lt_of_le (by decide) hn) (homeOf c y) hj0
+  have hemp : (slotAt c y e0).1 = 0 := by
+    show (c.t.slots[(homeOf c y + e0) % c.n]!).1 = 0
+    rw [hoff]; exact hem
+  -- The loop meets the empty slot at offset `e0` at the latest.
+  suffices h : ∀ m j st, e0 - j = m → j ≤ e0 → FullBelow c y j → P j st →
+      Eventually (step1 Host.exe) R st from h _ 0 st rfl (Nat.zero_le _) (fun _ h ↦ absurd h
+        (Nat.not_lt_zero _)) hst
+  intro m
+  induction m using Nat.strong_induction_on with
+  | _ m ih =>
+  intro j st hm hje hfull hP
+  refine hstep j st hP (by omega) hfull fun st' h0 hne hP' ↦ ?_
+  have hlt : j < e0 := Nat.lt_of_le_of_ne hje fun h ↦ h0 (by rw [h]; exact hemp)
+  refine ih (e0 - (j + 1)) (by omega) (j + 1) st' rfl hlt (fun j' hj' ↦ ?_) hP'
+  rcases Nat.lt_or_ge j' j with hj | hj
+  · exact hfull j' hj
+  · obtain rfl : j' = j := by omega
+    exact ⟨h0, hne⟩
 
 end
 
