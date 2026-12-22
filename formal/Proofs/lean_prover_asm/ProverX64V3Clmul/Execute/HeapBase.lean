@@ -27,7 +27,8 @@ The executor calls `heap_base` on a heap pointer the program wrote, a cell holdi
 `b < MAX_CELLS` of a run it allocated (`execute.rs`, `alloc`/`heap_base`): on a valid input the cell
 is covered, its word is in `K` and its logarithm below `MAX_CELLS` exists. `HeapPre` asks exactly
 that (`used`, `upper`, `logOk`); the two `Fault` paths (`NotInK`, `NotAGPower`) and the three bounds
-checks (`panic_bounds_check`, a stop) are then unreachable, as the walks show. A miss in the index
+checks (`panic_bounds_check`, a stop) are then unreachable, as the walks show (they stop at the
+checks' blocks, cuts). The cell's address is not null (`cellNe`: its page is a live block). A miss in the index
 calls `GPow::log_miss` by its contract (`Hints.LogMissSpec`), which may stop.
 
 `HeapPost`: the result `Ok k`, `k` the model's `GPow.log` of the word, and the table its new value,
@@ -110,6 +111,7 @@ structure HeapPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (pp pg
   cell : WordAt m.dmem (cellAt pg m) 8 x.toNat
   upper : WordAt m.dmem (cellAt pg m + 8#64) 8 0 ∧ WordAt m.dmem (cellAt pg m + 16#64) 8 0
   cellAway : Away m S (cellAt pg m) 24
+  cellNe : cellAt pg m ≠ 0
   const : Mapped m.dmem (addrOf constLabel) 24
   constAway : Away m S (addrOf constLabel) 24
   consts : HintsConsts σ m (budget S)
@@ -163,6 +165,12 @@ def entS : SState :=
   initRo [1, 3, 4, 5] [56, 744, 48, 8, 24, 24] [(.rsp, .ptr 0 48), (.rsi, .ptr 1 0), (.rdi, .ptr 2 0)]
     [(constLabel, 5)] [] [(entryA, 3, 0), (cellA, 4, 0)]
 
+/-- The `cmovne`'s condition: the cell's address is not null. -/
+def nonNull : SBool := (SBool.cmp .eq .W64 (.bin .and .W64 cellA cellA) (.lit 0)).not
+
+/-- The word's 8 bytes at `o`, the cell's or `Cell::UNWRITTEN`'s. -/
+def inV (o : Nat) : Sym := .ite nonNull (.load 4 o 8) (.load 5 o 8)
+
 /-- The mix of RBX. -/
 def mixS : Sym := .bin .shr .W64 (.bin .mul .W64 (.lit 11400714819323198485) (.reg .rbx)) (.lit 32)
 
@@ -193,10 +201,42 @@ end
 
 set_option Elab.async false
 
-sym_walk wEnt := run code (jumpTable code) [19, 38] 0 entS
-sym_walk wK := run code (jumpTable code) [60, 83] 38 kS
+sym_walk wEnt := run code (jumpTable code) [19, 38, 109] 0 entS
+sym_walk wK := run code (jumpTable code) [60, 83, 114, 119] 38 kS
 sym_walk wLoop := run code (jumpTable code) [60, 83] 60 lS
 sym_walk wMiss := run code (jumpTable code) [] 83 mS
 sym_walk wRet := run code (jumpTable code) [] 92 rS
+
+public section
+
+/-! ## The walks' leaves -/
+
+theorem ent_mem : wEnt.S2.mem = [⟨0, 8, 8, .reg .rax⟩, ⟨0, 16, 8, .reg .rbx⟩, ⟨0, 24, 8, .reg .r12⟩,
+    ⟨0, 32, 8, .reg .r14⟩, ⟨0, 40, 8, .reg .r15⟩] := by decide +kernel
+theorem ent_regs : wEnt.S2.reg .rsp = some (.ptr 0 8) ∧ wEnt.S2.reg .rsi = some (.ptr 1 0) ∧
+    wEnt.S2.reg .rdi = some (.ptr 2 0) ∧ wEnt.S2.reg .rbx = some (inV 0) ∧
+    ∀ r ∈ [Reg64.rbp, .r12, .r13, .r14, .r15], wEnt.S2.reg r = some (.reg r) := by decide +kernel
+/-- RSP, the `Mem`, the result, RBX, RBP and R13 as at 38. -/
+abbrev KeptAt (S : SState) : Prop :=
+  S.reg .rsp = some (.ptr 0 8) ∧ S.reg .rsi = some (.ptr 1 0) ∧ S.reg .rdi = some (.ptr 2 0) ∧
+    S.reg .rbx = some (.reg .rbx) ∧ S.reg .rbp = some (.reg .rbp) ∧ S.reg .r13 = some (.reg .r13) ∧
+    S.mem = []
+
+theorem k_leaves : KeptAt wK.S1 ∧ KeptAt wK.S3 ∧ wK.S3.reg .rax = some idxS ∧
+    wK.S3.reg .rdx = some (.bin .add .W64 (.load 1 88 8) (.lit 18446744073709551615)) ∧
+    wK.S3.reg .r9 = some (.load 1 80 8) := by decide +kernel
+
+theorem l_leaves : KeptAt wLoop.S0 ∧ KeptAt wLoop.S3 ∧
+    wLoop.S3.reg .rax = some (.bin .and .W64 (.bin .add .W64 (.reg .rax) (.lit 1)) (.reg .rdx)) ∧
+    wLoop.S3.reg .rdx = some (.reg .rdx) ∧ wLoop.S3.reg .r9 = some (.reg .r9) := by decide +kernel
+
+/-- The found slot's return. -/
+theorem l_ok : wLoop.S2.mem = [⟨2, 0, 4, .lit 4294967295⟩, ⟨2, 4, 4, .load 3 8 4⟩] ∧
+    wLoop.S2.reg .rsp = some (.ptr 0 56) ∧ wLoop.S2.reg .rbx = some (.load 0 16 8) ∧
+    wLoop.S2.reg .r12 = some (.load 0 24 8) ∧ wLoop.S2.reg .r14 = some (.load 0 32 8) ∧
+    wLoop.S2.reg .r15 = some (.load 0 40 8) ∧ wLoop.S2.reg .rbp = some (.reg .rbp) ∧
+    wLoop.S2.reg .r13 = some (.reg .r13) := by decide +kernel
+
+end
 
 end ProverX64V3Clmul.Execute.HeapBase
