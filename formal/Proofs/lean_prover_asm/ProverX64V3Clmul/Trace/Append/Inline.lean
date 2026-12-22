@@ -23,8 +23,8 @@ other byte as before (`AppendBytes`, outside no byte; `AppendBytes.mono` weakens
 frame), data memory kept and the pool between two dispatches (`PoolAt.of_agree`).
 
 The other tables' inline loops differ in more than registers: `XOR`, `MUL`, `DEREF` and `JUMP` copy
-24-byte rows through a stack slot (`vmovups` to `F + 32`) with the task count in R15, `KECCAK`
-copies 176-byte rows, so their loops need their own walks; the four 24-byte loops are one shape.
+24-byte rows through a stack slot (`InlineD.lean`, `drow_inline`), `KECCAK` 176-byte rows
+(`InlineK.lean`, `kec_inline`).
 -/
 
 namespace ProverX64V3Clmul.Trace.Append
@@ -87,7 +87,6 @@ sym_walk wInHead := run inlineSeg (jumpTable inlineSeg) cutsI 12 headI
 sym_walk wInRow := run inlineSeg (jumpTable inlineSeg) cutsI 33 rowI
 sym_walk wInNext := run inlineSeg (jumpTable inlineSeg) cutsI 8 frameI
 
-end
 
 /-! ## The loop's states -/
 
@@ -676,7 +675,7 @@ theorem set_inline {K0 : Nat} (hcode : Placed code K0) {F it : BitVec 64} {n C :
     {T : Nat} {d0 : DataMem} {L : AppendLayout} {S : Nat} {p wp : BitVec 64} {cell : BitVec 64}
     (hc : Consecutive L.pos L.len) (hr : RowsApart .srow L.chunkPtr (L.pos L.n) cell)
     (hL : L.data = slot F 96) (hLn : L.n = n) (hF : FrameFit S F) {st : MachineState}
-    (h : PInline F it n C dp T d0 st) (hinv : AppendInv .srow L st.data.dmem)
+    (h : PInline .set F it n C dp T d0 st) (hinv : AppendInv .srow L st.data.dmem)
     (hfm : Mapped st.data.dmem (F - 8#64) 176)
     (hfr : ∀ q, InRange (F - 8#64) 176 q → OffRows .srow L q)
     (hpool : PoolAt p wp T st.data.dmem)
@@ -686,11 +685,11 @@ theorem set_inline {K0 : Nat} (hcode : Placed code K0) {F it : BitVec 64} {n C :
       reg st'.data .rsp = F ∧ st'.data.df = false ∧
       AppendBytes .srow L.chunkPtr L.bytes L.pos L.n (fun _ ↦ False) st.data.dmem st'.data.dmem ∧
       Kept st.data.dmem st'.data.dmem ∧ PoolAt p wp T st'.data.dmem) st := by
-  obtain ⟨hpc, -, hrsp, hdf, hpf, -⟩ := h
+  obtain ⟨hpc, -, ⟨hrsp, hdf, -⟩, hpn⟩ := h
   have hp := inlineSeg_placed hcode
   have hfr24 : ∀ i < 8, OffRows .srow L (slot F 24 + BitVec.ofNat 64 i) := fun i hi ↦
     hfr _ (frame_of_inRange hF (slot_inRange (by omega) hF.hi))
-  have hx : InCtx L F st.data := ⟨hc, hinv, hL, hfm, hF.noWrap, hLn ▸ hpf.n, hfr24⟩
+  have hx : InCtx L F st.data := ⟨hc, hinv, hL, hfm, hF.noWrap, hLn ▸ hpn, hfr24⟩
   refine Eventually.mono (in_loop hp hx (hpc.trans (hp.label (j := 0) rfl)) hrsp hdf rfl)
     fun st' ⟨hpc', hrsp', hdf', hm⟩ ↦ ?_
   -- Memory is the tasks in order: no scratch stack.
@@ -706,6 +705,8 @@ theorem set_inline {K0 : Nat} (hcode : Placed code K0) {F it : BitVec 64} {n C :
     fun q hq ↦ (hab q id).2 hq
   exact ⟨hpc', hrsp', hdf', hab, hk, PoolAt.of_agree hpool hk (fun q hq ↦ hag q (hpr q (.inl hq)))
     (fun q hq ↦ hag q (hpr q (.inr (.inl hq)))) (fun q hq ↦ hag q (hpr q (.inr (.inr hq))))⟩
+
+end
 
 end
 
