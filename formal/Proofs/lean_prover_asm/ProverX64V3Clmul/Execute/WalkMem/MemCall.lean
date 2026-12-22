@@ -118,6 +118,7 @@ theorem Held.of_call (H : Held c s d) (hk : Kept d d') {σ' : RtState}
     (hnewS : ∀ b ∈ hm'.blocks x', Apart b.1 b.2 (c.R - BitVec.ofNat 64 (c.S + 8)) (c.S + 8))
     (hts : TableStep s.tb tb') (hemp : hm'.t.mask = 0 → s.hm.t.mask = 0 ∧ hm'.ctrl = s.hm.ctrl)
     (hbaby : BabyBlocksPos)
+    (hcs : ∀ q ∈ constRegs, Safe s.σ d (InRegions (s.hm.blocks s.mem)) q)
     (hag : ∀ p, HeldReadsY c s p → d'.get? p = d.get? p) :
     Held c { s with σ := σ', mem := x', hm := hm', tb := tb' } d' := by
   -- The regions: the others and the `Mem`'s, before and after.
@@ -224,6 +225,48 @@ theorem Held.of_call (H : Held c s d) (hk : Kept d d') {σ' : RtState}
       rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     have hmask := H.mem.mem.links.hdr.mask
     rwa [e, h0] at hmask
+  -- `TABLE`'s blocks after: the old ones, or new ones apart from every safe region.
+  have htabOff : ∀ (l : List Region), (∀ q ∈ l, Safe s.σ d (InRegions (s.hm.blocks s.mem)) q) →
+      OffTable s.tb l → OffTable tb' l := by
+    intro l hl hoff q hq
+    refine ⟨(hoff q hq).1, fun h htb b hb ↦ ?_⟩
+    cases hs0 : s.tb with
+    | some h0 =>
+      have e : tb' = some h0 := hts (by rw [hs0]; rfl) ▸ hs0
+      rw [htb, Option.some.injEq] at e
+      subst e
+      exact (hoff q hq).2 h hs0 b hb
+    | none =>
+      have hbn : b ∈ tableNew s.tb tb' := by rw [hs0, htb]; exact hb
+      rcases hnw b (List.mem_append_right _ hbn) with ho' | hf
+      · -- An old block of the `Mem`'s is apart from a safe region: none of its bytes is.
+        have hs := hl q hq
+        refine (ProverX64V3Clmul.Hints.apart_of_notIn hs.2.1 (hbaby h (by
+          have ht := hM.table; rw [htb] at ht; exact ht.2.2.2.2.2.1.2.1) b hb) hs.1
+          fun j hj hin ↦ (hs.2.2 _ hin).2.2 ⟨b, ho', inRange_off0 hj⟩)
+      · have ht := hM.table
+        rw [htb] at ht
+        exact (apart_of_fresh hf (hbaby h ht.2.2.2.2.2.1.2.1 b hb) (hl q hq)).symm
+  -- A byte the plan reads is in none of `TABLE`'s blocks after.
+  have hreadsT : ∀ p, c.K.reads p → ¬ TableMem tb' p := by
+    rintro p hp (hT | ⟨h, htb, ⟨b, hb, hpb⟩⟩)
+    · exact (H.readsOk p hp).2.2.1 (.inl hT)
+    cases hs0 : s.tb with
+    | some h0 =>
+      have e : tb' = some h0 := hts (by rw [hs0]; rfl) ▸ hs0
+      rw [htb, Option.some.injEq] at e
+      subst e
+      exact (H.readsOk p hp).2.2.1 (.inr ⟨h, hs0, b, hb, hpb⟩)
+    | none =>
+      have hbn : b ∈ tableNew s.tb tb' := by rw [hs0, htb]; exact hb
+      obtain ⟨hno, hm, -⟩ := H.readsOk p hp
+      rcases hnw b (List.mem_append_right _ hbn) with ho' | hf
+      · exact H.reads p ⟨b, hold b (.inr (hmB ho')), hpb⟩ hp
+      · rcases of_byte (P := fun p ↦ s.σ.own p ∨ (d.get? p).isNone ∨
+            InRegions (s.hm.blocks s.mem) p) hf hpb with h' | h' | ⟨b', hb', hpb'⟩
+        · exact hno h'
+        · exact KeccakGkr.not_isNone_of_isSome hm h'
+        · exact H.reads p ⟨b', hold b' (.inr (hmB hb')), hpb'⟩ hp
   refine
     { mem := hM.full
       fp := wordAt_of_agree0 H.fp (le_refl _) fun p hp ↦ hag p (.inl hp)
@@ -257,10 +300,12 @@ theorem Held.of_call (H : Held c s d) (hk : Kept d d') {σ' : RtState}
         (hM.consts r)
       ro := ?ro
       reads := ?reads
-      readsOk := fun p hp ↦ ⟨fun ho' ↦ ?_, hk _ (H.readsOk p hp).2.1, (H.readsOk p hp).2.2⟩
+      readsOk := fun p hp ↦ ⟨fun ho' ↦ ?_, hk _ (H.readsOk p hp).2.1, hreadsT p hp,
+        (H.readsOk p hp).2.2.2⟩
       jt := fun k hp ↦ jtAt_of_agree (H.jt k hp) hk hro
       wconsts := walkConsts_of_agree H.wconsts hro
-      roTable := ?roTable
+      roTable := htabOff roData hroSafe H.roTable
+      constsTable := htabOff constRegs hcs H.constsTable
       roOk := fun q hq ↦ ⟨fun i hi ↦ hk _ ((H.roOk q hq).1 i hi), (H.roOk q hq).2.1, fun i hi ho' ↦
         ?_⟩
       pos := ?pos
@@ -299,23 +344,6 @@ theorem Held.of_call (H : Held c s d) (hk : Kept d d') {σ' : RtState}
       · rcases hnw r (List.mem_append_left _ hr) with ho' | hf
         · exact H.ro r (hold r (.inr (hmB ho'))) q hq
         · exact apart_of_fresh hf (hM.pos r hr) (hroSafe q hq)
-  case roTable =>
-    intro q hq
-    refine ⟨(H.roTable q hq).1, fun h htb b hb ↦ ?_⟩
-    change tb' = some h at htb
-    cases hs0 : s.tb with
-    | some h0 =>
-      have e : tb' = some h0 := hts (by rw [hs0]; rfl) ▸ hs0
-      rw [htb, Option.some.injEq] at e
-      subst e
-      exact (H.roTable q hq).2 h hs0 b hb
-    | none =>
-      have hbn : b ∈ tableNew s.tb tb' := by rw [hs0, htb]; exact hb
-      rcases hnw b (List.mem_append_right _ hbn) with ho' | hf
-      · exact (H.ro b (hold b (.inr (hmB ho'))) q hq).symm
-      · have ht := hM.table
-        rw [htb] at ht
-        exact (apart_of_fresh hf (hbaby h ht.2.2.2.2.2.1.2.1 b hb) (hroSafe q hq)).symm
   case reads =>
     rintro p ⟨r, hr, hp⟩ hrd
     rcases (hnew r).1 hr with hr | hr
