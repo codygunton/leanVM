@@ -108,18 +108,6 @@ theorem mem_foldl_erase {l : List (BitVec 64 × Nat)}
     · rw [List.mem_erase_of_ne hb]
       exact ⟨fun h ↦ ⟨h, hb⟩, fun h ↦ h.1⟩
 
-/-- A table's block, when it has one: nonempty. -/
-theorem block_pos {hv : VecHdr} {b : BitVec 64 × Nat} (hb : b ∈ hv.block 8) : 0 < b.2 := by
-  unfold VecHdr.block at hb
-  split at hb
-  · simp at hb
-  · rename_i hc
-    rw [List.mem_singleton] at hb
-    subst hb
-    have : hv.cap.toNat ≠ 0 := fun h0 ↦ hc (BitVec.eq_of_toNat_eq (by simpa using h0))
-    show 0 < 8 * hv.cap.toNat
-    omega
-
 /-- **A word copied**: the `k` bytes at `o` of a copy of `N ≥ o + k` bytes hold the word they held. -/
 theorem wordAt_of_copy {d d' : DataMem} {a a' : BitVec 64} {N o k v : Nat}
     (hc : BytesAt d' a' (bytesOf d a N)) (hw : WordAt d (a + BitVec.ofNat 64 o) k v)
@@ -162,7 +150,7 @@ theorem GrowPre.mem_not_fresh (h : GrowPre rt S σ0 h0 len0 m0) {q : BitVec 64}
   rintro (hf | hf | ⟨b, hb, hf⟩)
   · exact h.memOwn q ⟨_, List.mem_singleton_self _, hq⟩ hf
   · exact not_isNone_of_isSome (isSome_of_mapped h.mem hq) hf
-  · exact not_apart_of_inRange (h.live b hb).2.2 h.memNoWrap hf hq (h.memLive b (h.live b hb).1)
+  · exact not_apart_of_inRange (h.live b hb).2.2 h.memNoWrap hf hq (h.memLive b (h.live b hb).1 (pos_of_inRange hf))
 
 /-- **No block live at the entry but the table's has a byte given to the runtime.** -/
 theorem GrowPre.not_old (h : GrowPre rt S σ0 h0 len0 m0) {b : BitVec 64 × Nat} (hb : b ∈ σ0.live)
@@ -219,7 +207,7 @@ theorem Carry.none_fresh (c : Carry rt S σ0 h0 len0 m0 n σ hv ps d) {q : BitVe
 theorem Carry.mem_not_blk (h : GrowPre rt S σ0 h0 len0 m0) (c : Carry rt S σ0 h0 len0 m0 n σ hv ps d)
     {q : BitVec 64} (hq : InRange (reg m0 .rdi) memBytes q) : ¬ InRegions (hv.block 8) q :=
   fun ⟨b, hb, hq'⟩ ↦ not_apart_of_inRange (c.live b hb).2.2 h.memNoWrap hq' hq
-    (c.memLive b (c.live b hb).1)
+    (c.memLive b (c.live b hb).1 (pos_of_inRange hq'))
 
 /-- A byte of the `Mem` the runtime owns in the run's state: none. -/
 theorem Carry.mem_not_own (c : Carry rt S σ0 h0 len0 m0 n σ hv ps d) {q : BitVec 64}
