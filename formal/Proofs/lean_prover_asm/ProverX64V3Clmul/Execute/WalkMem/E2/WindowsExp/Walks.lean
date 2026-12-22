@@ -266,14 +266,14 @@ theorem powW_walks : PowWalks powW :=
 @[expose] def w2007Lim : List (Nat × Nat × Nat) := [(0, 1032, 1056)]
 
 /-- **`w2007`'s leaf** (at 2073 if `growW`, else 2017): `g^n` (RBP) at slot `1024`, `0` at `1032`
-and `1040`, R15 the cell, R13 the `Mem`; RBX, RBP, R14 kept. -/
+and `1040`, R15 the cell, R13 the `Mem`; RBX, RDX, RBP, R14 kept. -/
 theorem w2007_leaf :
     writesWithin w2007.S0 w2007Lim = true ∧ frameFree true [] w2007Lim = true ∧
     (∀ i < 8, findWrite 0 (1032 + i) w2007.S0.mem = some (.reg .rbp, i)) ∧
     (∀ i < 8, findWrite 0 (1040 + i) w2007.S0.mem = some (.lit 0, i)) ∧
     (∀ i < 8, findWrite 0 (1048 + i) w2007.S0.mem = some (.lit 0, i)) ∧
     w2007.S0.reg .rsp = some (.ptr 0 8) ∧ w2007.S0.reg .r15 = some cellW ∧
-    w2007.S0.reg .r13 = some (.ptr 2 0) ∧ keeps [.rbx, .rbp, .r14] w2007.S0 = true := by
+    w2007.S0.reg .r13 = some (.ptr 2 0) ∧ keeps [.rbx, .rdx, .rbp, .r14] w2007.S0 = true := by
   decide +kernel
 
 /-- `i + 1` is not `count` (slot `424`). -/
