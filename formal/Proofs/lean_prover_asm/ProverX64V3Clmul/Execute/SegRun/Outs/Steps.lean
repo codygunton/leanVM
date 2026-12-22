@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegRun.Outs.Fin
 public import ProverX64V3Clmul.Execute.SegRun.Worker.Kit
+public import ProverX64V3Clmul.Execute.SegRun.Own.Win
 
 /-!
 # The outputs' drop (x86-64): the table of cuts and its steps
@@ -293,6 +294,90 @@ theorem exit_free (he : c.Entry) (hfree : FreeSpec c.rt (c.S + outsFrame)) {A : 
     rw [← hpc]
   rw [hst]
   exact (post_free he hfree hI' t1 t2 t3 hr hcap).mono fun _ h ↦ .inl h
+
+
+/-! ## The loop's cut -/
+
+omit [Host] in
+/-- The outputs' count is below `2 ^ 64`. -/
+theorem Call.Entry.n_lt [Kraken.Labels] (he : c.Entry) : c.n < 2 ^ 64 := by
+  have h1 : c.os.length ≤ c.h.cap.toNat := he.vec.2.2.2
+  have h2 := c.h.cap.isLt
+  exact Nat.lt_of_le_of_lt h1 h2
+
+/-- **A leaf at the loop's cut** at output `i`, outputs `0` to `i - 1` dropped: the ghosts `σ`
+give the buffer, the outputs left and output `i`. -/
+theorem loop_at (he : c.Entry) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {j : Nat}
+    {g : Nat → BitVec 64} {st st' : MachineState}
+    (hA : At2 k c.m0 frameSize c.Out (heap j) A P g st)
+    (hA0 : A.rs.take 1 = [(17, frameSize + 8)]) {S : SState}
+    (hm : Match (A.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + loop.i))
+    {σ : List (Nat × Sym)} (hok : edgeOk2 σ A loop 3 S lim0 = true)
+    (hcv : (A.dirty ++ lim0).all (covered σ [] A loop) = true) {i : Nat} (hi : i < c.n)
+    {σ' : RtState} (hI : Inv c i σ' st.data)
+    (g31 : gOf σ (A.envAt k g st.data) 31 = c.h.ptr)
+    (g32 : gOf σ (A.envAt k g st.data) 32 = BitVec.ofNat 64 (c.n - i))
+    (g33 : gOf σ (A.envAt k g st.data) 33 = slot c.h.ptr i) :
+    At2 k c.m0 frameSize c.Out (heap 1) loop (Pl c) (gOf σ (A.envAt k g st.data)) st' := by
+  set E := A.envAt k g st.data with hE
+  set g' := gOf σ E with hg'
+  have hW : writesWithin S lim0 = true := by
+    simp only [edgeOk2, Bool.and_eq_true] at hok; exact hok.1.1.2
+  have hI' := hI.keep he hi.le (hm.sameOutside_within hA.wf hW) (hm.kept_ro hA.wf)
+    (fun q hq ↦ frame_write he (region0 hA0 hA) hq) (hm.df.trans hI.df)
+  have h18 : ∀ q ∈ σ, 18 ≤ q.1 := by
+    simp only [edgeOk2, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at hok
+    exact hok.1.1.1.1.1.1.1.1
+  have h17 : g' 17 = c.fr.base := by
+    rw [hg', Own.gOf_lt h18 (by decide : 17 < 18)]; exact hA.fixed.base_eq
+  have r3 : (loop.regions g')[3]? = some (g' 33, 8) := rfl
+  refine hA.next hm hpc hok (fun r hr b n hb ↦ ?_) (fun q hq ↦ ?_) (fun q hq ↦ by cases hq)
+    (covered_cov (fun _ _ ↦ rfl) hcv fun _ h ↦ h) ⟨i, σ', ⟨hi, g31, g32, g33⟩, hI'⟩
+  · have hr4 : r < 4 := by have := regions_lt (B := loop.toCut) hb; simpa [loop, baseRs] using this
+    obtain rfl : r = 3 := by omega
+    rw [r3, Option.some.injEq, Prod.mk.injEq] at hb
+    obtain ⟨rfl, rfl⟩ := hb
+    rw [g33]
+    have hf := fun t (ht : t < 8) ↦ he.slot_facts hi (j := t) (by unfold outBytes; omega)
+    obtain ⟨e7, h7⟩ := he.slot_eq hi (j := 0) (by decide)
+    have hcap := he.cap_ne (by omega)
+    have hmem : c.blk ∈ c.all := by rw [c.all_cons hcap]; exact List.mem_cons_self ..
+    have hnwB := (he.all_live hmem).2.2
+    have hlt8 : outBytes * i + 8 ≤ c.blk.2 := by
+      have := (he.slot_eq hi (j := 7) (by decide)).2; omega
+    have hsN : (slot c.h.ptr i).toNat = c.blk.1.toNat + outBytes * i := by
+      unfold NoWrap at hnwB
+      rw [show slot c.h.ptr i = c.blk.1 + BitVec.ofNat 64 (outBytes * i) from rfl]
+      exact Sym.toNat_add_ofNat _ _ (by omega)
+    refine ⟨fun t ht ↦ hI'.kept _ (hf t ht).1, ?_, fun r2 b2 n2 hne hb2 hro ↦ ?_, fun _ t ht h ↦ ?_,
+      fun h ↦ by cases h⟩
+    · unfold NoWrap at hnwB ⊢; omega
+    · have hr2 : r2 < 4 := by
+        have := regions_lt (B := loop.toCut) hb2; simpa [loop, baseRs] using this
+      have hr2' : r2 = 0 := by
+        rcases hro with h | h
+        · exact absurd (by simp [loop]) h
+        · simp only [loop, List.mem_cons, List.not_mem_nil, or_false] at h; omega
+      subst hr2'
+      change (loop.regions g')[0]? = _ at hb2
+      rw [show (loop.regions g')[0]? = some (g' 17, frameSize + 8) from rfl, h17,
+        Option.some.injEq, Prod.mk.injEq] at hb2
+      obtain ⟨rfl, rfl⟩ := hb2
+      exact Apart.symm' (apart_of_bytes (by decide) (by decide) fun t ht hin ↦
+        (hf t ht).2.2.1 (he.ok.frame_scratch hin))
+    · unfold Call.Out Fr.Out at h
+      rcases h with (h | h) | h
+      · exact (hf t ht).2.1 h
+      · refine (hf t ht).2.2.1 ?_
+        have h' : InRange (rspOf c.m0 - BitVec.ofNat 64 (c.S + outsFrame)) c.S
+          (slot c.h.ptr i + BitVec.ofNat 64 t) := h
+        unfold scratchRet InRange at *; omega
+      · exact (hf t ht).2.2.2 h
+  · simp only [loop, List.mem_singleton] at hq
+    subst hq
+    show g' 33 = (loop.envAt k g' st'.data).base 3 + BitVec.ofInt 64 0
+    rw [Env.base_eq (show (loop.envAt k g' st'.data).regions[3]? = some (g' 33, 8) from r3),
+      show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
 
 end
 
