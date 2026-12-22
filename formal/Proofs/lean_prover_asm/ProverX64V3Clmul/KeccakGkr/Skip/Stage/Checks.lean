@@ -71,10 +71,17 @@ def need90 (T : CutT) (r zs half : Nat) : List Write :=
 /-- What the last chain, to `b127`, must end at. -/
 def need127 (T : CutT) : List Write := (keepW T ++ hdrW T ++ accW).mergeSort wordLe
 
+/-- The chain's first template has the frame's words a task keeps and the weights' headers, whole
+words, their values closed. -/
+def startOk (T : CutT) : Bool :=
+  kwOffs.all (fun o ↦ (keepW T).any fun w ↦ w.off == o) &&
+    (List.range 12).all (fun t ↦ (hdrW T).any fun w ↦ w.off == 30016 + 8 * t && w.n == 8) &&
+    (keepW T ++ hdrW T).all fun w ↦ closedB w.v
+
 /-- **A chain to `b90`** from `T` at `i` ends at the prologue of group `half` of `(r, zs)`. -/
 def check90 (T : CutT) (i : Nat) (plan : List SStep) (r zs half : Nat) : Bool :=
   match chainS T i plan with
-  | some (Te, ie) => ie == b90Offset && Te.regs.lookup .r14 == some (.label jt0) &&
+  | some (Te, ie) => startOk T && ie == b90Offset && Te.regs.lookup .r14 == some (.label jt0) &&
       Te.regs.lookup .r10 == some (.lit half) &&
       (Te.regs.lookup .rax).bind lowByte == some (if half = 0 then 1 else 0) &&
       subWords (need90 T r zs half) Te.words
@@ -83,7 +90,7 @@ def check90 (T : CutT) (i : Nat) (plan : List SStep) (r zs half : Nat) : Bool :=
 /-- **The last chain** from `T` at `i` ends at `b127`. -/
 def check127 (T : CutT) (i : Nat) (plan : List SStep) : Bool :=
   match chainS T i plan with
-  | some (Te, ie) => ie == b127Offset && subWords (need127 T) Te.words
+  | some (Te, ie) => startOk T && ie == b127Offset && subWords (need127 T) Te.words
   | none => false
 
 /-- The word of `RSP + 24` at `b124`: the frame's word `3`'s low dword and RAX's at the prologue. -/
