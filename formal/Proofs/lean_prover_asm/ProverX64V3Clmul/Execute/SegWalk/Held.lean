@@ -186,7 +186,11 @@ structure SegHeld [Kraken.Labels] (σ : RtState) (d : DataMem) (sa : BitVec 64) 
   offTable : OffTable tb (segRegions sa ga pgt n pg h gh s.mem.g)
   lookups : LookupsOff (segRegions sa ga pgt n pg h gh s.mem.g)
   empty : ∀ c ∈ emptyCtrls h, NoWrap c 16 ∧ Mapped d c 16 ∧ NotOwned σ [(c, 16)] ∧ GotApart c 16 ∧
-    ∀ r ∈ segRegions sa ga pgt n pg h gh s.mem.g, Apart c 16 r.1 r.2
+    (∀ r ∈ segRegions sa ga pgt n pg h gh s.mem.g, Apart c 16 r.1 r.2) ∧ OffTable tb [(c, 16)]
+  pos : ∀ b ∈ h.blocks, 0 < b.2
+  consts : ∀ r ∈ segRegions sa ga pgt n pg h gh s.mem.g,
+    Apart (addrOf Field.Inv.frobLabel) 6144 r.1 r.2 ∧ Apart (addrOf vtableLabel + 32#64) 8 r.1 r.2
+  vtableOff : OffTable tb [(addrOf vtableLabel + 32#64, 8)]
 
 /-! ## A call on the segment -/
 
@@ -231,7 +235,7 @@ def SegCallPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sa : Bi
     SegHeld σ' m'.dmem sa h' s' pg pgt ga n gh tb' ∧ s'.mem.g = s.mem.g ∧ TableStep tb tb' ∧
     LiveSwap σ σ' h.blocks (h'.blocks ++ tableNew tb tb') ∧
     (∀ b ∈ h'.blocks, b ∈ h.blocks ∨ Handed S σ σ' (InRegions h.blocks) m m' b.1 b.2) ∧
-    HandedAll S σ σ' m m' (tableNew tb tb') ∧ ret h' m'
+    (∀ b ∈ tableNew tb tb', Handed S σ σ' (InRegions h.blocks) m m' b.1 b.2) ∧ ret h' m'
 
 end
 
