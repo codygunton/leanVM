@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Heavy
 public import ProverAsm.Contract.Layout.BuildCallees
 
 /-!
@@ -358,5 +359,7 @@ theorem wordsEff_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     exact this
 
 end
+
+#guard_axioms wordsEff_site
 
 end ProverAsm.Contract.Layout
