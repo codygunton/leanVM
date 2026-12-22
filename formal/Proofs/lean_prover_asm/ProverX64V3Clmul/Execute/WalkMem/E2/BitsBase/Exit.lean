@@ -189,6 +189,9 @@ theorem heapErr_exit (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.r
   rw [Nat.mod_eq_of_lt (a := _ % 2 ^ 32) (by omega), Nat.mod_eq_of_lt this]
   exact hrax
 
+
+#guard_axioms fault_exit
+
 end
 
 end ProverX64V3Clmul.Execute.WalkMem.E2.BitsBase

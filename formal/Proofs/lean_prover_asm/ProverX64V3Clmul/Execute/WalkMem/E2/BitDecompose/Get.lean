@@ -425,6 +425,9 @@ theorem get_step (hpl : Placed ExecuteMem.code k) {value : Nat} {bits : Exec.Bit
       · rw [show reg st2.data .r14 = _ from hm3.regs .r14 _ hr141']
         exact (eval_ptr hb27 0).trans (BitVec.add_zero _)
 
+
+#guard_axioms get_step
+
 end
 
 end ProverX64V3Clmul.Execute.WalkMem.E2.BitDecompose

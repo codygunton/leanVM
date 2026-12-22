@@ -119,6 +119,9 @@ theorem entry_step (hpl : Placed ExecuteMem.code k) {value : Nat}
     rw [hlt] at hc'
     exact .inr ⟨hpc, Nat.le_of_not_lt (of_decide_eq_false hc')⟩
 
+
+#guard_axioms entry_step
+
 end
 
 end ProverX64V3Clmul.Execute.WalkMem.E2.BitDecompose

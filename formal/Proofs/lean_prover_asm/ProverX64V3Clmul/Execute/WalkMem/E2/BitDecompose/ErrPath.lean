@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.WalkMem.E2.BitDecompose.Entry
 public import ProverX64V3Clmul.Execute.WalkMem.E2.FieldLimbs.ErrPath
+public import ProverX64V3Clmul.Execute.WalkMem.ErrExit
 
 /-!
 # `walk::<Mem>`'s `BitDecompose` handler (x86-64): the value's cell past `MAX_CELLS`
@@ -16,7 +17,6 @@ namespace ProverX64V3Clmul.Execute.WalkMem.E2.BitDecompose
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.WalkMem
-open ProverX64V3Clmul.Execute.WalkMem.E2.FieldLimbs (oom_exit)
 open ProverX64V3Clmul.Execute.SegWalk (ExecErrorNewSpec)
 open ProverAsm.Model.Execute (RHint maxCells runHint)
 
@@ -38,12 +38,20 @@ theorem err_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.
   have hrun : runHint s.mem s.r (.bitDecompose value bits nbits) sid = .error .outOfMemory := by
     rw [runHint_bitDecompose]
     simp [show ¬ (s.r.fp + value < maxCells) by omega]
-  refine (oom_exit hpl hS hbaby wErr err_leaf wErrRet errRet_leaf hon0 hpc (q := 72)
-    (by rw [hd0]; exact H.iter.2.2.2.2.2.1)).mono ?_
+  obtain ⟨hmem1, hrdi1, hrcx1, hrsi1, hrsp1, hww1, hff1⟩ := err_leaf
+  refine (oom_exit hpl hS hbaby wErr ⟨hmem1, hrdi1, hrcx1, hrsi1, hrsp1, hww1, hff1⟩ wErrRet
+    errRet_leaf hon0 hpc (by
+      show (c.env st0.data [] [] _).load 0 80 8 = _
+      rw [load_of_wordAt (o := 80) (b := c.R - 8#64) (Env.base_eq rfl) (by
+        rw [slot_eq c 72]; show WordAt st0.data.dmem _ _ _; rw [hd0]; exact H.iter.2.2.2.2.2.1)]
+      simp)).mono ?_
   rintro st (⟨hpc3, kl, s', eb, hon, hstep, herr, hfresh, hks, hes⟩ | hstop)
   · exact .inl ⟨KeepsLocals.congr kl hd0.symm, .inr ⟨hpc3, s', eb, .outOfMemory, hon,
       hstep.congr hd0.symm hrsp0.symm, herr, hfresh, hrun, hks, hes⟩⟩
   · exact .inr hstop
+
+
+#guard_axioms err_step
 
 end
 
