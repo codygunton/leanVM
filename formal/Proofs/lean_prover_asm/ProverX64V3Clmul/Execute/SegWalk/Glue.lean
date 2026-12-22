@@ -327,6 +327,7 @@ theorem SegOn.of_frame {m0 m1 : MachineData} {R : BitVec 64}
         (hF.pools _ (List.mem_append_right _ hr)).symm hq
         (ProverX64V3Clmul.Hints.inRange_off0 (n := p.2.length) hi)]
     exact (hpa p hp).1 i hi
+
   · -- `walk::<Segment>`'s own constants, likewise.
     obtain ⟨hpa, hca⟩ := H.segConsts
     refine ⟨fun p hp ↦ ⟨fun i hi ↦ ?_, (hpa p hp).2⟩, fun r hr ↦
@@ -338,7 +339,6 @@ theorem SegOn.of_frame {m0 m1 : MachineData} {R : BitVec 64}
         (hF.segConsts _ hr).symm hq
         (ProverX64V3Clmul.Hints.inRange_off0 (n := p.2.length) hi)]
     exact (hpa p hp).1 i hi
-
 end
 
 end ProverX64V3Clmul.Execute.SegWalk
