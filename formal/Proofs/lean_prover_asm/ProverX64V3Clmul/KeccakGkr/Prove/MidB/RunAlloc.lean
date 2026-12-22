@@ -25,6 +25,7 @@ open NativeRustcX64 hiding rcAddr
 open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier LeanVM.Protocol.Compile
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt)
+open ProverX64V3Clmul.KeccakGkr.SlotWeights (Frame.drop_born)
 
 public section
 
