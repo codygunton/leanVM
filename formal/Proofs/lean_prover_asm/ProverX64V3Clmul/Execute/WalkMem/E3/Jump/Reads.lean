@@ -126,7 +126,7 @@ theorem read_c (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
     change (!(SBool.eval _ _)) = true at h1
     rw [hzE] at h1
     refine runOp_jump_errC c.plan s0.ks s0.mem s0.r oc od of hop.lt.1 hop.lt.2.1 hop.lt.2.2 ?_
-    rw [read_word]
+    rw [← ha, read_word]
     rintro ⟨e1, e2⟩
     simp [e1, e2] at h1
   · -- In `K`: `AtD`.
