@@ -405,6 +405,12 @@ theorem wM_writes : wM.S1.mem = [] ∧ wM.S2.mem = [] := by heavy_decide
 theorem wM_S1_writes : writesWithin wM.S1 [] = true := by heavy_decide
 theorem wM_S2_writes : writesWithin wM.S2 [] = true := by heavy_decide
 
+/-- `calloc`'s arguments. -/
+theorem w14_S1_args : w14.S1.reg .rdi = some n2S ∧ w14.S1.reg .rsi = some (.lit 1) := by heavy_decide
+theorem w14_S1_hdr : (∀ i < 8, findWrite 1 (0 + i) w14.S1.mem = some (n2S, i)) ∧
+    (∀ i < 8, findWrite 1 (8 + i) w14.S1.mem = some (.var 29, i)) ∧
+    (∀ i < 8, findWrite 1 (16 + i) w14.S1.mem = some (n2S, i)) := by heavy_decide
+
 /-- RSP at the growth's stop leaves. -/
 theorem wM_S0_rsp : wM.S0.reg .rsp = some (.ptr 0 8) := by heavy_decide
 theorem wC_S0_rsp : wC.S0.reg .rsp = some (.ptr 0 8) := by heavy_decide
