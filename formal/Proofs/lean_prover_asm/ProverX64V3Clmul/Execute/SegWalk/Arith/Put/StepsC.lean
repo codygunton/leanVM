@@ -27,29 +27,6 @@ public section
 
 variable [Host] {k : Nat} {X : PCtx}
 
-omit [Host] in
-theorem s1_seg_own : (s1 X).seg.own = X.s.seg.own :=
-  (ProverAsm.Model.Segments.SegMem.keeps_slot (s0 X) X.t).1
-
-omit [Host] in
-/-- The slot's machine keeps the own ranges. -/
-theorem s1_own : (s1 X).own = X.s.own := by
-  funext c
-  unfold SegMem.own
-  rw [s1_seg_own]
-
-omit [Host] in
-theorem s1_slot : (s0 X).slot X.t = (cx X, s1 X) := rfl
-
-omit [Host] in
-theorem setSlot_g (s : SegMem GPow) (c : Nat) (x : Cell) : (s.setSlot c x).mem.g = s.mem.g := by
-  unfold SegMem.setSlot; split <;> rfl
-
-omit [Host] in
-/-- The not-own flag across ghosts that keep RBP's. -/
-theorem Flag.of_eq {g g' : Nat → BitVec 64} (h : Flag X g) (he : g' 34 = g 34) : Flag X g' := by
-  unfold Flag at *; rw [he]; exact h
-
 /-- The cell's region at `cell`, and its writes' bytes. -/
 theorem cell_regions {g : Nat → BitVec 64} (hg : Gh X g) {d : MachineData} :
     (cell.envAt k g d).regions = [(X.c.R - 8#64, 2808), (X.c.sa, 272), (g 22, 32)] :=

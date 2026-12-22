@@ -194,12 +194,14 @@ def PG [Kraken.Labels] (X : PCtx) (g : Nat → BitVec 64) : MachineData → Prop
     g 38 = BitVec.ofNat 64 (s2 X).seg.events.size ∧
     (s2 X).seg.events.size < h2.x.events.cap.toNat) g
 
-/-- At `evSlot` (9246): as at `grow`, the events' pointer (ghost 39). -/
+/-- At `evSlot` (9246): as at `grow`, the events' pointer (ghost 39), the new event's place
+(ghost 23). -/
 def PV [Kraken.Labels] (X : PCtx) (g : Nat → BitVec 64) : MachineData → Prop :=
   PF X (s2 X) (fun h2 ↦ X.s.own X.t = false ∧ (cx X).state ≠ .written ∧
     g 48 = BitVec.ofNat 64 (stateCode (cx X).state) ∧
     g 38 = BitVec.ofNat 64 (s2 X).seg.events.size ∧
-    (s2 X).seg.events.size < h2.x.events.cap.toNat ∧ g 39 = h2.x.events.ptr) g
+    (s2 X).seg.events.size < h2.x.events.cap.toNat ∧ g 39 = h2.x.events.ptr ∧
+    g 23 = h2.x.events.ptr + BitVec.ofNat 64 (32 * (s2 X).seg.events.size)) g
 
 /-- At `linked` (9254): the event pushed if not own; the old state. -/
 def PL [Kraken.Labels] (X : PCtx) (g : Nat → BitVec 64) : MachineData → Prop :=

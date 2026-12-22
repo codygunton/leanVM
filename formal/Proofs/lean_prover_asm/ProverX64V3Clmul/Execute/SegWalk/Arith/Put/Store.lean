@@ -95,6 +95,33 @@ theorem inLim_range [Kraken.Labels] {env : Env} {r lo hi sz : Nat} {b : BitVec 6
 
 variable [Host] {k : Nat} {X : PCtx}
 
+omit [Host] in
+theorem s1_seg_own : (s1 X).seg.own = X.s.seg.own :=
+  (ProverAsm.Model.Segments.SegMem.keeps_slot (s0 X) X.t).1
+
+omit [Host] in
+/-- The slot's machine keeps the own ranges. -/
+theorem s1_own : (s1 X).own = X.s.own := by
+  funext c
+  unfold SegMem.own
+  rw [s1_seg_own]
+
+omit [Host] in
+theorem s1_slot : (s0 X).slot X.t = (cx X, s1 X) := rfl
+
+omit [Host] in
+theorem setSlot_g (s : SegMem GPow) (c : Nat) (x : Cell) : (s.setSlot c x).mem.g = s.mem.g := by
+  unfold SegMem.setSlot; split <;> rfl
+
+omit [Host] in
+/-- The not-own flag across ghosts that keep RBP's. -/
+theorem Flag.of_eq {g g' : Nat → BitVec 64} (h : Flag X g) (he : g' 34 = g 34) : Flag X g' := by
+  unfold Flag at *; rw [he]; exact h
+
+omit [Host] in
+theorem s2_seg_own : (s2 X).seg.own = X.s.seg.own :=
+  ((ProverAsm.Model.Segments.SegMem.keeps_setSlot (s1 X) X.t (newCell X)).1).trans s1_seg_own
+
 /-- **`Stepped` over the machine's own writes `Y`** to what a call on the segment writes or the
 piece's own bytes, none the runtime's or a GOT slot, to a machine `s''` held in tables `h3` with
 the same blocks. -/
