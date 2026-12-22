@@ -114,6 +114,7 @@ def alloc : Cut2 where
   dirty := allocDirty
   labels := [(gotLabel "malloc", 3)]
   ro := [3, 5]
+  ret := 118
 
 /-- The address of word `idx` (ghost 37) from base ghost `b`. -/
 def idx8 (b : Nat) : Sym := mkAdd64 (.var b) (mkBin .mul .W64 (.var 37) (.lit 8))
@@ -155,8 +156,9 @@ def copy1 : Cut2 :=
   let c := copyCut 118 8 .rdx []
   { c with regs := (.rcx, .var 36) :: c.regs }
 
-/-- The cuts of the walks. -/
-def cuts : List Nat := [14, 32, 60, 80, 102, 118]
+/-- The cuts of the walks. Directive 109 starts the call of `panic_fmt`, which the scan's conditions
+exclude: a cut there ends the scan's walks before a call whose return address is not the cut's. -/
+def cuts : List Nat := [14, 32, 60, 80, 102, 109, 118]
 
 /-! ## The edges' ghosts -/
 

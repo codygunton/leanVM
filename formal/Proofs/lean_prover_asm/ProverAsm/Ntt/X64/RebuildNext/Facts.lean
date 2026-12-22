@@ -186,6 +186,195 @@ theorem firstRun_eq {g : Nat} {rest : List Nat} {L : Nat} (h1 : 1 ≤ L) (hL : L
         simp only [List.getElem_cons_succ, List.getElem_cons_zero] at this
         simpa using this
 
+
+/-! ## Regions -/
+
+/-- The byte at offset `j < n` of `n` bytes is one of them. -/
+theorem inRange_of_lt (b : BitVec 64) {j n : Nat} (h : j < n) : InRange b n (b + BitVec.ofNat 64 j) := by
+  show (b + BitVec.ofNat 64 j - b).toNat < n
+  rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
+  exact lt_of_le_of_lt (Nat.mod_le _ _) h
+
+/-- A region the function may touch, as it was at the entry: not wrapping, data memory, none of
+its bytes outer memory. -/
+def Clean (c : Call) (b : BitVec 64) (n : Nat) : Prop :=
+  NoWrap b n ∧ Mapped c.m0.dmem b n ∧ ∀ i < n, ¬Out c (b + BitVec.ofNat 64 i)
+
+/-- The bytes the allocator may hand out: the runtime's, or not data memory at the entry. -/
+def Heapish (c : Call) (a : BitVec 64) : Prop := c.σ.own a ∨ Unm c.m0 a
+
+/-- **Apart by ownership**: bytes the allocator may hand out are none of a clean region's. -/
+theorem apart_of_heapish {c : Call} {b b2 : BitVec 64} {n n2 : Nat} (hn : 0 < n) (hn2 : 0 < n2)
+    (h : ∀ i < n, Heapish c (b + BitVec.ofNat 64 i)) (hc : Clean c b2 n2) : Apart b n b2 n2 := by
+  refine Classical.byContradiction fun hap => ?_
+  obtain ⟨a, ⟨h1, h2⟩, h3, h4⟩ := common_of_not_apart hn hn2 hap
+  obtain ⟨i, hi, rfl⟩ := addr_of_range h1 h2
+  obtain ⟨j, hj, hj'⟩ := addr_of_range h3 h4
+  rcases h i hi with h | h
+  · exact hc.2.2 j hj (by rw [← hj']; exact .inl h)
+  · have h' : c.m0.dmem.get? (b + BitVec.ofNat 64 i) = none := Option.isNone_iff_eq_none.mp h
+    have := hc.2.1 j hj
+    rw [← hj', h'] at this
+    exact absurd this (by decide)
+
+/-- A sub-range of a region apart from another is apart from it. -/
+theorem Apart.sub_left {a a' b : BitVec 64} {n n' m : Nat} (h : Apart a n b m)
+    (h1 : a.toNat ≤ a'.toNat) (h2 : a'.toNat + n' ≤ a.toNat + n) : Apart a' n' b m := by
+  unfold Apart at *
+  omega
+
+/-- A sub-range of a clean region is clean. -/
+theorem Clean.sub {c : Call} {b : BitVec 64} {n o n' : Nat} (h : Clean c b n) (ho : o + n' ≤ n)
+    (hn' : 0 < n') : Clean c (b + BitVec.ofNat 64 o) n' := by
+  obtain ⟨hnw, hmap, hout⟩ := h
+  unfold NoWrap at hnw
+  refine ⟨by unfold NoWrap; rw [toNat_add_ofNat _ _ (by omega)]; omega, fun i hi => ?_,
+    fun i hi => ?_⟩
+  · rw [addr_add]; exact hmap _ (by omega)
+  · rw [addr_add]; exact hout _ (by omega)
+
+/-- The stack region of the call, with the return address. -/
+abbrev Call.stk (c : Call) : BitVec 64 × Nat := (rspOf c.m0 - BitVec.ofNat 64 c.n, c.n + 8)
+
+namespace Entry
+
+variable [Kraken.Labels] {c : Call} (he : Entry c)
+include he
+
+theorem rsp_toNat : c.n ≤ (rspOf c.m0).toNat ∧ (rspOf c.m0).toNat + 8 ≤ 2 ^ 64 ∧
+    (rspOf c.m0 - BitVec.ofNat 64 c.n).toNat = (rspOf c.m0).toNat - c.n ∧
+    c.base.toNat = (rspOf c.m0).toNat - 80 := by
+  have h1 := he.stack.1
+  have h2 := he.stack.2.1
+  have hn : 80 ≤ c.n := by simp only [Call.n, nextStack]; omega
+  have := (rspOf c.m0).isLt
+  refine ⟨h1, h2, ?_, ?_⟩ <;> simp only [Call.base, frameSize, BitVec.toNat_sub, BitVec.toNat_ofNat] <;>
+    omega
+
+/-- The frame is clean: the stack below RSP (none of the runtime's), the return address (none of
+the runtime's either). -/
+theorem frame_clean : Clean c c.base 88 := by
+  obtain ⟨h1, h2, h3, h4⟩ := he.rsp_toNat
+  have hn : 80 ≤ c.n := by simp only [Call.n, nextStack]; omega
+  have hb : c.base = rspOf c.m0 - BitVec.ofNat 64 c.n + BitVec.ofNat 64 (c.n - 80) := by
+    apply BitVec.eq_of_toNat_eq
+    rw [h4, toNat_add_ofNat _ _ (by omega), h3]
+    omega
+  refine ⟨by unfold NoWrap; omega, fun i hi => ?_, fun i hi h => ?_⟩
+  · rw [hb, addr_add]
+    exact he.stack.2.2 _ (by omega)
+  · have hiN : (c.base + BitVec.ofNat 64 i).toNat = c.base.toNat + i := toNat_add_ofNat _ _ (by omega)
+    rcases h with h | h
+    · by_cases hi80 : i < 80
+      · refine he.scr _ ?_ h
+        unfold scratch
+        rw [inRange_iff (by omega), hiN, h3]
+        omega
+      · refine he.retGot _ (.inl ?_) h
+        rw [inRange_iff (by omega), hiN]
+        omega
+    · have hS : c.n = 80 + c.S := rfl
+      rw [inRange_iff (by rw [h3]; omega), h3, hiN, h4] at h
+      omega
+
+/-- A region off the stack, none of the runtime's: clean, given it is data memory. -/
+theorem clean_of_off {b : BitVec 64} {n : Nat} (ho : OffStack c.m0 c.n b n)
+    (hno : ∀ i < n, ¬c.σ.own (off b i)) (hmap : Mapped c.m0.dmem b n) : Clean c b n := by
+  obtain ⟨h1, h2, h3, h4⟩ := he.rsp_toNat
+  obtain ⟨hnw, hap⟩ := ho
+  refine ⟨hnw, hmap, fun i hi h => ?_⟩
+  rcases h with h | h
+  · exact hno i hi h
+  · have hS : c.n = 80 + c.S := rfl
+    unfold NoWrap at hnw
+    unfold Apart at hap
+    rw [h3] at hap
+    rw [inRange_iff (by rw [h3]; omega), h3, toNat_add_ofNat _ _ (by omega)] at h
+    omega
+
+/-- A region off the stack is apart from the frame. -/
+theorem apart_frame {b : BitVec 64} {n : Nat} (ho : OffStack c.m0 c.n b n) : Apart b n c.base 88 := by
+  obtain ⟨h1, h2, h3, h4⟩ := he.rsp_toNat
+  have hS : c.n = 80 + c.S := rfl
+  have hap := ho.2
+  unfold Apart at hap ⊢
+  rw [h3] at hap
+  rw [h4]
+  omega
+
+/-- The written regions, by name: off the stack, none of the runtime's. -/
+theorem rw_off : ∀ r ∈ rwRegions c.m0 c.x, OffStack c.m0 c.n r.1 r.2 ∧ ∀ i < r.2, ¬c.σ.own (off r.1 i) :=
+  he.rw.1
+
+theorem out_clean : Clean c c.out 48 :=
+  he.clean_of_off (he.rw_off (c.out, 48) (by simp [rwRegions])).1
+    (he.rw_off (c.out, 48) (by simp [rwRegions])).2 he.outMap
+
+theorem it_mapped : Mapped c.m0.dmem c.it 48 := fun i hi => by
+  obtain ⟨h0, h8, h16, h24, h32, h40, -⟩ := he.iter
+  have e : ∀ j < 8, ∀ o, i = o + j → (c.m0.dmem.get? (c.it + BitVec.ofNat 64 i)).isSome =
+      (c.m0.dmem.get? (off c.it o + BitVec.ofNat 64 j)).isSome := fun j _ o h => by
+    rw [addr_add, h]
+  by_cases a1 : i < 8
+  · exact UsizeAt.mapped h0 i a1
+  by_cases a2 : i < 16
+  · rw [e (i - 8) (by omega) 8 (by omega)]; exact UsizeAt.mapped h8 _ (by omega)
+  by_cases a3 : i < 24
+  · rw [e (i - 16) (by omega) 16 (by omega)]; exact UsizeAt.mapped h16 _ (by omega)
+  by_cases a4 : i < 32
+  · rw [e (i - 24) (by omega) 24 (by omega)]; exact UsizeAt.mapped h24 _ (by omega)
+  by_cases a5 : i < 40
+  · rw [e (i - 32) (by omega) 32 (by omega)]; exact UsizeAt.mapped h32 _ (by omega)
+  · rw [e (i - 40) (by omega) 40 (by omega)]; exact UsizeAt.mapped h40 _ (by omega)
+
+theorem it_clean : Clean c c.it 48 :=
+  he.clean_of_off (he.rw_off (c.it, 48) (by simp [rwRegions])).1
+    (he.rw_off (c.it, 48) (by simp [rwRegions])).2 he.it_mapped
+
+theorem np_clean : Clean c c.x.np 8 :=
+  he.clean_of_off (he.rw_off (c.x.np, 8) (by simp [rwRegions])).1
+    (he.rw_off (c.x.np, 8) (by simp [rwRegions])).2
+    (UsizeAt.mapped he.np)
+
+theorem rp_clean : Clean c c.x.rp 8 :=
+  he.clean_of_off (he.ro (c.x.rp, 8) (by simp [roRegions])).1
+    (he.ro (c.x.rp, 8) (by simp [roRegions])).2
+    (UsizeAt.mapped he.rp)
+
+theorem gp_clean : Clean c c.x.gp 8 :=
+  he.clean_of_off (he.ro (c.x.gp, 8) (by simp [roRegions])).1
+    (he.ro (c.x.gp, 8) (by simp [roRegions])).2
+    (UsizeAt.mapped he.gp)
+
+theorem gp2_clean : Clean c c.x.gp2 8 :=
+  he.clean_of_off (he.ro (c.x.gp2, 8) (by simp [roRegions])).1
+    (he.ro (c.x.gp2, 8) (by simp [roRegions])).2
+    (UsizeAt.mapped he.gp2)
+
+theorem slice_mapped : Mapped c.m0.dmem c.x.ptr (8 * c.len) := fun i hi => by
+  have := UsizeAt.mapped (he.iter.2.2.2.2.2.2 (i / 8) (by simp only [Call.len] at hi; omega)) (i % 8)
+    (Nat.mod_lt _ (by decide))
+  rwa [addr_add, Nat.div_add_mod] at this
+
+theorem slice_clean : Clean c c.x.ptr (8 * c.len) :=
+  he.clean_of_off (he.ro (c.x.ptr, (8 * c.len)) (by simp [roRegions])).1
+    (he.ro (c.x.ptr, (8 * c.len)) (by simp [roRegions])).2 he.slice_mapped
+
+theorem got_clean : Clean c (gotAddr "malloc") 8 := by
+  obtain ⟨hb, hnw, hap, -⟩ := he.got.1 "malloc" (by simp)
+  refine he.clean_of_off ⟨hnw, hap⟩ (fun i hi h => he.retGot _ (.inr (inRange_of_lt _ hi)) h)
+    fun i hi => ?_
+  rw [hb i (by simpa only [Int.toBytes_length] using hi)]
+  rfl
+
+theorem got_apart : ∀ r ∈ rwRegions c.m0 c.x ++ roRegions c.x, Apart (gotAddr "malloc") 8 r.1 r.2 :=
+  (he.got.1 "malloc" (by simp)).2.2.2
+
+theorem got_apart_frame : Apart (gotAddr "malloc") 8 c.base 88 :=
+  he.apart_frame ⟨(he.got.1 "malloc" (by simp)).2.1, (he.got.1 "malloc" (by simp)).2.2.1⟩
+
+end Entry
+
 end
 
 end ProverAsm.Ntt.X64.RebuildNext
