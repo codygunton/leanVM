@@ -270,4 +270,77 @@ theorem ok_drainX : drainOk xorT wTagX.S0 wTagX.S1 wLoopX.S0 wLoopX.S1 wGrownX.S
 
 end
 
+@[expose] public section
+
+/-! ## The leaves' writes -/
+
+/-- `ac + 1`. -/
+def ac1S : Sym := .bin .add .W64 acS (.lit 1)
+
+/-- `used = max(used, ac + 1)`, as `cmova` forms it. -/
+def usedS : Sym :=
+  .ite (.and (.not (.cmp .ult .W64 ac1S (.load 1 248 8))) (.not (.cmp .eq .W64 ac1S (.load 1 248 8))))
+    ac1S (.load 1 248 8)
+
+def usedW : Write := ⟨1, 248, 8, usedS⟩
+
+/-- `counts = max(counts, count + 1)` (`u32`). -/
+def cntS : Sym := .bin .add .W32 (.load 3 24 4) (.lit 1)
+
+def countsS : Sym :=
+  .ite (.and (.not (.cmp .ult .W32 cntS (.load 1 260 4))) (.not (.cmp .eq .W32 cntS (.load 1 260 4))))
+    cntS (.load 1 260 4)
+
+/-- `nbump + 1` (`u8`). -/
+def nbumpW : Write := ⟨1, 265, 1, .bin .add .W8 (.load 1 265 1) (.lit 1)⟩
+
+theorem mem_entryOver0 : wEntry.S0.mem = [⟨0, 0, 8, .retAddr⟩, usedW] := by heavy_decide
+theorem mem_entryOver1 : wEntry.S1.mem = [⟨0, 0, 8, .retAddr⟩, usedW] := by heavy_decide
+theorem mem_entryPage : wEntry.S2.mem = [usedW] := by heavy_decide
+theorem mem_cell : wCell.S0.mem =
+    [nbumpW, ⟨1, 260, 4, .un .trunc .W32 countsS⟩, ⟨3, 24, 4, cntS⟩, ⟨0, 40, 8, .load 3 24 4⟩] := by
+  heavy_decide
+theorem mem_over0 : wOver.S0.mem = [⟨3, 24, 4, cntS⟩, ⟨0, 40, 8, .load 3 24 4⟩] := by heavy_decide
+theorem mem_over1 : wOver.S1.mem =
+    [⟨0, 0, 8, .retAddr⟩, ⟨3, 24, 4, cntS⟩, ⟨0, 40, 8, .load 3 24 4⟩] := by heavy_decide
+theorem mem_pendS : wPendS.S0.mem =
+    [nbumpW, ⟨1, 64, 8, .bin .add .W64 (.var 36) (.lit 1)⟩, ⟨3, 4, 4, .un .trunc .W32 (.var 30)⟩,
+      ⟨3, 0, 1, .un .trunc .W8 (.un (.zext .W8) .W32 (.var 37))⟩] := by heavy_decide
+
+/-- The drain's start's writes, table `T`'s count read at `T.off + 32`. -/
+def tagMem (T : Tbl) : List Write :=
+  [⟨0, 232, 8, .lit 0⟩, ⟨0, 224, 8, .load 1 64 8⟩, ⟨0, 216, 8, .ptr 1 48⟩, ⟨0, 208, 8, endS⟩,
+    ⟨0, 104, 8, endS⟩, ⟨1, 64, 8, .lit 0⟩, ⟨0, 56, 8, .load 0 (T.off + 32) 8⟩]
+
+/-- A fixup's store, its table's tag `tb`. -/
+def bodyMem (T : Tbl) : List Write :=
+  [⟨1, 40, 8, .bin .add .W64 (.var 42) (.lit 1)⟩, ⟨4, 9, 1, .lit T.tb⟩,
+    ⟨4, 8, 1, .un .trunc .W8 (.var 46)⟩, ⟨4, 4, 4, .un .trunc .W32 (.var 47)⟩,
+    ⟨4, 0, 4, .un .trunc .W32 (.var 45)⟩]
+
+/-- The drain's end: the row's index shifted, `nbump = 0`. -/
+def drainedMem : List Write := [⟨0, 56, 8, .bin .shl .W64 (.var 45) (.lit 50)⟩, ⟨1, 265, 1, .lit 0⟩]
+
+/-- The new chunk's header and the chunks' count. -/
+def hdrSMem (T : Tbl) : List Write :=
+  [⟨0, T.off + 24, 8, .bin .add .W64 (.var 49) (.lit 1)⟩, ⟨3, 16, 8, .lit 0⟩, ⟨3, 8, 8, .var 48⟩,
+    ⟨3, 0, 8, .lit 16384⟩]
+
+theorem mem_tagM : wTagM.S0.mem = tagMem mulT ∧ wTagM.S1.mem = tagMem mulT := by heavy_decide
+theorem mem_tagX : wTagX.S0.mem = tagMem xorT ∧ wTagX.S1.mem = tagMem xorT := by heavy_decide
+theorem mem_loopM : wLoopM.S0.mem = [] ∧ wLoopM.S1.mem = [⟨0, 0, 8, .retAddr⟩] := by heavy_decide
+theorem mem_loopX : wLoopX.S0.mem = [] ∧ wLoopX.S1.mem = [⟨0, 0, 8, .retAddr⟩] := by heavy_decide
+theorem mem_bodyM : wBodyM.S0.mem = bodyMem mulT := by heavy_decide
+theorem mem_bodyX : wBodyX.S0.mem = bodyMem xorT := by heavy_decide
+theorem mem_drainedM : wDrainedM.S0.mem = ⟨0, 0, 8, .retAddr⟩ :: drainedMem ∧
+    wDrainedM.S1.mem = drainedMem := by heavy_decide
+theorem mem_drainedX : wDrainedX.S0.mem = ⟨0, 0, 8, .retAddr⟩ :: drainedMem ∧
+    wDrainedX.S1.mem = drainedMem := by heavy_decide
+theorem mem_mretM : wMretM.S1.mem = [] ∧ wMretM.S2.mem = [⟨0, 0, 8, .retAddr⟩] := by heavy_decide
+theorem mem_mretX : wMretX.S1.mem = [] ∧ wMretX.S2.mem = [⟨0, 0, 8, .retAddr⟩] := by heavy_decide
+theorem mem_hdrSM : wHdrSM.S0.mem = hdrSMem mulT := by heavy_decide
+theorem mem_hdrSX : wHdrSX.S0.mem = hdrSMem xorT := by heavy_decide
+
+end
+
 end ProverX64V3Clmul.Execute.SegWalk.Arith.Row
