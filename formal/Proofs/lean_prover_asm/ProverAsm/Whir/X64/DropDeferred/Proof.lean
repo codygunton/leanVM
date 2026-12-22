@@ -478,16 +478,20 @@ theorem entry_at (he : Entry c) :
 omit [Host] in
 theorem off_back (b : BitVec 64) (a : Nat) :
     off b (a + 8) + BitVec.ofNat 64 18446744073709551608 = off b a + BitVec.ofInt 64 0 := by
-  apply BitVec.eq_of_toNat_eq
-  simp only [off, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofInt]
-  omega
+  have h : BitVec.ofNat 64 (a + 8) + BitVec.ofNat 64 18446744073709551608 = BitVec.ofNat 64 a := by
+    apply BitVec.eq_of_toNat_eq
+    rw [BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
+    omega
+  rw [show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+  simp only [off]
+  rw [BitVec.add_assoc, h]
 
 omit [Host] in
 theorem off_eight (b : BitVec 64) (a : Nat) :
     off b (a + 8) = off b a + BitVec.ofInt 64 8 := by
-  apply BitVec.eq_of_toNat_eq
-  simp only [off, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofInt]
-  omega
+  rw [show BitVec.ofInt 64 8 = BitVec.ofNat 64 8 from rfl]
+  simp only [off]
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add]
 
 /-- **An edge to the loop's head**: the output `i`'s `point` header, `len - i` outputs left, the
 runtime after the outputs before it. -/
@@ -581,7 +585,396 @@ theorem next_ghosts {A : Cut2} {g : Nat → BitVec 64} {d : MachineData} {i : Na
       beq_false_of_ne (show j ≠ 30 by omega), beq_false_of_ne (show j ≠ 31 by omega)]
     rfl
 
+omit [Host] in
+theorem ofNat_zero {v : Nat} (hv : v < 2 ^ 64) (h : BitVec.ofNat 64 v = 0#64) : v = 0 := by
+  have := congrArg BitVec.toNat h
+  rwa [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hv] at this
+
+omit [Host] in
+/-- The runtime's state after an output that owns no `point` buffer is as before it. -/
+theorem St.skip {i : Nat} (hi : i < c.len) (hcap : (c.x.rest[i]'hi).cap = 0) {d : MachineData}
+    (h : St c i d) : St c (i + 1) d := by
+  obtain ⟨σj, h1, h2, h3, h4⟩ := h
+  refine ⟨σj, h1, h2, ?_, h4⟩
+  rw [h3, pointBlocks_take_succ _ hi, pointBlocks_zero hcap, List.append_nil]
+
+/-- The regions of `head` at the output `i`. -/
+theorem head_regions {g : Nat → BitVec 64} {st : MachineState}
+    {P : (Nat → BitVec 64) → MachineData → Prop} (hA : At2 k c.m0 frameSize (Out c) NoH head P g st)
+    {i : Nat} (h29 : g 29 = off c.x.cur (elemSize * i)) :
+    (head.envAt k g st.data).regions =
+      [(c.base, 56), (c.it, 32), (gotAddr "free", 8), (off c.x.cur (elemSize * i), 16)] := by
+  rw [regions_base (A := head) (more := [(29, 16)]) rfl hA rfl]
+  simp only [List.map_cons, List.map_nil, h29]
+  rfl
+
+/-- **The call of `free`** on the output's `point` buffer, to `post`. -/
+theorem call_edge (hfree : FreeSpec c.rt c.S) (he : Entry c) {g : Nat → BitVec 64}
+    {st st1 : MachineState} (hA : At2 k c.m0 frameSize (Out c) NoH head (PH c) g st) {S : SState}
+    (hm : Match (head.envAt k g st.data) S st1.data)
+    (hpc : Stop.Ok (head.envAt k g st.data) k st1 (.call "free" 27))
+    (hrdi : S.reg .rdi = some (.load 3 8 8)) (hrsp : S.reg .rsp = some (.ptr 0 0))
+    (hlim : writesWithin S [(0, 0, 8)] = true)
+    (hok : callOk2 [] [] [] head post 3 S [(0, 0, 8)] [] [] = true)
+    (hcovd : (head.dirty ++ [(0, 0, 8)] ++ []).all (covered [] (exOf [] []) head post) = true)
+    {i : Nat} (hi : i < c.len) (hii : i = c.len - (g 31).toNat) (hcap : (c.x.rest[i]'hi).cap ≠ 0) :
+    Eventually (step1 Host.exe) (fun st2 => ∃ g',
+      At2 k c.m0 frameSize (Out c) NoH post (PP c) g' st2 ∧ g' 31 = g 31) st1 := by
+  obtain ⟨hr1, hrl, h30, h29, hSt⟩ := hA.p
+  rw [← hii] at h30 h29 hSt
+  obtain ⟨r1, r2, r3, r4⟩ := he.rsp_toNat
+  have hS : c.n = 48 + c.S := rfl
+  have hreg := head_regions hA h29
+  have h0 : (head.envAt k g st.data).regions[0]? = some (c.base, 56) := by rw [hreg]; rfl
+  have h3 : (head.envAt k g st.data).regions[3]? = some (off c.x.cur (elemSize * i), 16) := by
+    rw [hreg]; rfl
+  obtain ⟨-, wp⟩ := elem_words he hA (by decide) h0 hi h3
+  have hk1 : Kept c.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  obtain ⟨σj, hinv, hla, hlive, hown⟩ := hSt.keep (hm.sameOutside_within hA.wf hlim)
+    fun a ha => frame_clean_byte he (inLim_frame (L := [(0, 0, 8)]) (by decide) h0 ha)
+  have rsp1 : rspOf st1.data = c.base := by
+    rw [show rspOf st1.data = _ from hm.regs .rsp _ hrsp]
+    exact (eval_ptr (sz := 56) h0 0).trans (BitVec.add_zero _)
+  have rdi1 : reg st1.data .rdi = (c.x.rest[i]'hi).ptr := by
+    rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hrdi]
+    show (head.envAt k g st.data).load 3 8 8 = _
+    rw [wp, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  obtain ⟨hpb, hnot⟩ := pointBlock_fresh he.nodup hi hcap
+  obtain ⟨hlv, hnz, -⟩ := he.blk _ (List.mem_append_left _ hpb)
+  have hmem : ((c.x.rest[i]'hi).ptr, 24 * (c.x.rest[i]'hi).cap) ∈ σj.live := by
+    rw [hlive]; exact mem_foldl_erase hlv hnot
+  have hbase : c.base - BitVec.ofNat 64 c.S = rspOf c.m0 - BitVec.ofNat 64 c.n := by
+    apply BitVec.eq_of_toNat_eq
+    rw [sub_toNat (x := c.base) (by omega), r4, sub_toNat (x := rspOf c.m0) (by omega)]
+    omega
+  have hstk : ∀ p, (rspOf c.m0).toNat - c.n ≤ p.toNat ∧ p.toNat < (rspOf c.m0).toNat + 8 →
+      ¬σj.own p := fun p hp h => by
+    obtain ⟨n1, n2, n3⟩ := he.stack_byte hp
+    rcases hown p h with h | h | ⟨b, hb, h⟩
+    · exact n1 h
+    · exact n2 h
+    · exact n3 b hb h
+  have hpre : RtPre c.rt c.S σj st1.data := by
+    refine ⟨⟨by rw [rsp1, r4]; omega, by rw [rsp1, r4]; omega, fun j hj => ?_⟩, hinv, hla,
+      fun p hp => ?_⟩
+    · rw [rsp1, hbase]
+      exact hk1 _ (he.stack.2.2 j (by omega))
+    · unfold scratch at hp
+      rw [rsp1, hbase, inRange_iff (by rw [r3]; omega), r3] at hp
+      exact hstk p (by omega)
+  have hcl : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (head.envAt k g st.data).regions[r]? = some (b, n) →
+      Clean c b n := by
+    intro r b n hb
+    rw [hreg] at hb
+    rcases r with _ | _ | _ | _ | r
+    · obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb).symm; exact he.frame_clean
+    · obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb).symm; exact he.it_clean
+    · obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb).symm; exact he.got_clean
+    · obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb).symm; exact he.elem_clean hi
+    · simp at hb
+  refine Eventually.mono (At2.call hA hm hpc (hfree σj (24 * (c.x.rest[i]'hi).cap))
+    ⟨hpre, .inr (by rw [rdi1]; exact hmem)⟩ rfl (σ := []) (res := []) (resM := []) (p := 3)
+    (lim := [(0, 0, 8)]) (clim := []) (cp := [])
+    (Rc := fun a => σj.own a ∨ scratch st1.data c.S a ∨
+      InRange (c.x.rest[i]'hi).ptr (24 * (c.x.rest[i]'hi).cap) a ∨
+      (st1.data.dmem.get? a).isNone) hok ?_) fun st2 h => ⟨_, h, rfl⟩
+  intro st2 ⟨σ', hpost⟩
+  rcases hpost with ⟨h0', -⟩ | ⟨-, hrt, hlive'⟩
+  · exact absurd (rdi1.symm.trans h0') hnz
+  rw [rdi1] at hrt hlive'
+  have hscr : ∀ a, scratch st1.data c.S a → Out c a := fun a h => by
+    unfold scratch at h
+    rw [rsp1, hbase] at h
+    exact .inr (.inl h)
+  refine ⟨CallEff.of_rtpost hrt hk1 (fun a h => ?_) (fun a h => .inl (hscr a h))
+      (fun a h => .inl (.inr (.inr ⟨_, hpb, h⟩)))
+      (fun r b n hb j hj => hm.kept_ro hA.wf _ (hA.wf.mapped r b n hb j hj))
+      (fun r b n hb j hj h => ?_),
+    (fun q hq => by cases hq), fresh2_none (by decide), (fun q hq => by cases hq),
+    (fun q hq => by cases hq),
+    fun a h => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _) hcovd (h.elim id False.elim)),
+    hr1, hrl, (by show g 30 = off c.x.cur (elemSize * (c.len - (g 31).toNat) + 8); rw [← hii]; exact h30),
+    σ', hrt.2.1, hrt.2.2.1, ?_, fun p hp => ?_⟩
+  · rcases hown a h with h | h | h
+    · exact .inl (.inl h)
+    · exact .inr h
+    · exact .inl (.inr (.inr h))
+  · have hc := hcl r b n hb
+    rcases h with h | h | h
+    · exact hc.not_own hj hown h
+    · exact hc.2.2 j hj (hscr _ h)
+    · exact hc.2.2 j hj (.inr (.inr ⟨_, hpb, h⟩))
+  · show σ'.live = (pointBlocks (c.x.rest.take (c.len - (g 31).toNat + 1))).foldl List.erase c.σ.live
+    rw [← hii, hlive', hlive, pointBlocks_take_succ _ hi, pointBlocks_ne hcap, List.foldl_append]
+    rfl
+  · rcases hrt.2.2.2.2 p hp with h | h | h
+    · exact hown p h
+    · exact .inr (.inl (isNone_of_kept hk1 h))
+    · exact .inr (.inr ⟨_, hpb, h⟩)
+
+/-! ## The steps -/
+
+theorem vars_at {A : Cut2} {g : Nat → BitVec 64} {d : MachineData} (j : Nat) :
+    (A.envAt k g d).vars j = g j := rfl
+
+/-- The loop's cuts, by number: `head`, `post`. -/
+def node : Nat → Cut2
+  | 0 => head
+  | _ => post
+
+/-- The loop's facts, by number. -/
+def fact (c : Call) : Nat → (Nat → BitVec 64) → MachineData → Prop
+  | 0 => PH c
+  | _ => PP c
+
+/-- The loop's measure: twice the outputs left, one more at the head. -/
+def μ : Nat → (Nat → BitVec 64) → MachineData → Nat
+  | 0, g, _ => 2 * (g 31).toNat + 1
+  | _, g, _ => 2 * (g 31).toNat
+
+/-- What a pass reaches: the return, or a cut of smaller measure. -/
+def Next (c : Call) (m : Nat) (st' : MachineState) : Prop :=
+  Done c st' ∨ ∃ j' g', At2 k c.m0 frameSize (Out c) NoH (node j') (fact c j') g' st' ∧
+    μ j' g' st'.data < m
+
+omit [Host] in
+/-- The count of outputs left, `r` (ghost 31), less one. -/
+theorem r_sub {g : Nat → BitVec 64} (h1 : 1 ≤ (g 31).toNat) :
+    (g 31 - 1#64).toNat = (g 31).toNat - 1 := sub_toNat h1
+
+/-- **The loop's head**: the return or the tail call after the last output, the next output, or
+the call of `free`. -/
+theorem head_step (hp : Placed code k) (hfree : FreeSpec c.rt c.S) (he : Entry c)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 frameSize (Out c) NoH head (PH c) g st) :
+    Eventually (step1 Host.exe) (Next (k := k) c (2 * (g 31).toNat + 1)) st := by
+  obtain ⟨hr1, hrl, h30, h29, hSt⟩ := hA.p
+  obtain ⟨i, hii⟩ : ∃ i, i = c.len - (g 31).toNat := ⟨_, rfl⟩
+  rw [← hii] at h30 h29 hSt
+  have hi : i < c.len := by omega
+  have h31 : (g 31).toNat = c.len - i := by omega
+  have hreg := head_regions hA h29
+  have h0 : (head.envAt k g st.data).regions[0]? = some (c.base, 56) := by rw [hreg]; rfl
+  have h1 : (head.envAt k g st.data).regions[1]? = some (c.it, 32) := by rw [hreg]; rfl
+  have h3 : (head.envAt k g st.data).regions[3]? = some (off c.x.cur (elemSize * i), 16) := by
+    rw [hreg]; rfl
+  obtain ⟨-, -, wcap, -⟩ := it_words he hA (by decide) h0 h1
+  obtain ⟨wc, -⟩ := elem_words he hA (by decide) h0 hi h3
+  have hcapB : c.x.cap < 2 ^ 64 := he.iter.2.2.1.1
+  have hcapI : (c.x.rest[i]'hi).cap < 2 ^ 64 := ((he.iter.2.2.2.2) i hi).1.1
+  have hlast : (g 31 - 1#64 = 0#64) ↔ c.len = i + 1 := by
+    constructor
+    · intro h
+      have := congrArg BitVec.toNat h
+      rw [r_sub hr1] at this
+      simp at this
+      omega
+    · intro h
+      apply BitVec.eq_of_toNat_eq
+      rw [r_sub hr1]
+      simp
+      omega
+  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wHead
+    (by walk_ret) ?_
+  refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
+    fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
+  · -- the return
+    simp only [CondsOk, AllOf, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64,
+      vars_at, beq_iff_eq, wcap, wc] at hc
+    have hl := hlast.mp hc.2.1
+    have hSt' : St c c.len st.data := by
+      rw [hl]; exact St.skip hi (ofNat_zero hcapI hc.2.2.1) hSt
+    exact .done _ (.inl (ret_exit he hA (by decide) h0 hm hpc (lim := []) (by simp)
+      (by decide +kernel) hSt' (ofNat_zero hcapB hc.1)))
+  · -- the tail call
+    simp only [CondsOk, AllOf, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64,
+      vars_at, beq_iff_eq, wcap, wc, beq_eq_false_iff_ne] at hc
+    have hl := hlast.mp hc.2.1
+    have hSt' : St c c.len st.data := by
+      rw [hl]; exact St.skip hi (ofNat_zero hcapI hc.2.2.1) hSt
+    exact (tail_exit hfree he hA (by decide) h0 h1 hm hpc rfl rfl (by decide +kernel) (lim := [])
+      (by simp) (by decide +kernel) hSt' fun h => hc.1 (by rw [h])).mono fun _ h => .inl h
+  · -- the next output
+    simp only [CondsOk, AllOf, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64,
+      vars_at, beq_iff_eq, wc, beq_eq_false_iff_ne] at hc
+    have hnl : c.len ≠ i + 1 := fun h => hc.1 (hlast.mpr h)
+    obtain ⟨n29, n30, n31, nlow⟩ := next_ghosts (A := head) (d := st.data) h30 h31 (by omega)
+    have hSt' : St c (i + 1) st'.data :=
+      (St.skip hi (ofNat_zero hcapI hc.2.1) hSt).keep
+        (hm.sameOutside_within hA.wf (lim := []) (by decide +kernel)) fun a ha => by
+          obtain ⟨_, hq, _⟩ := ha; cases hq
+    have hB := head_edge he (A := head) (more := [(29, 16)]) rfl rfl hA hm hpc (σ := σNext)
+      (lim := []) (by decide +kernel) (by decide +kernel) nlow (by omega) n29 n30 n31 hSt'
+    refine .done _ (.inr ⟨0, _, hB, ?_⟩)
+    show 2 * (gOf σNext (head.envAt k g st.data) 31).toNat + 1 < _
+    rw [n31]; omega
+  · -- the call of `free`
+    simp only [CondsOk, AllOf, SBool.eval, Sym.eval, CmpOp.apply, low_W64, wc,
+      beq_eq_false_iff_ne] at hc
+    refine (call_edge hfree he hA hm hpc rfl rfl (by decide +kernel) (by decide +kernel)
+      (by decide +kernel) hi hii fun h => hc.1 (by rw [h])).mono
+      fun st2 ⟨g', hB, h31'⟩ => .inr ⟨1, g', hB, ?_⟩
+    show 2 * (g' 31).toNat < _
+    rw [h31']; omega
+
+/-- **After `free`**: the return or the tail call after the last output, or the next output. -/
+theorem post_step (hp : Placed code k) (hfree : FreeSpec c.rt c.S) (he : Entry c)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 frameSize (Out c) NoH post (PP c) g st) :
+    Eventually (step1 Host.exe) (Next (k := k) c (2 * (g 31).toNat)) st := by
+  obtain ⟨hr1, hrl, h30, hSt⟩ := hA.p
+  obtain ⟨i, hii⟩ : ∃ i, i = c.len - (g 31).toNat := ⟨_, rfl⟩
+  rw [← hii] at h30 hSt
+  have h31 : (g 31).toNat = c.len - i := by omega
+  have hreg := regions_base (A := post) (more := []) rfl hA rfl
+  have h0 : (post.envAt k g st.data).regions[0]? = some (c.base, 56) := by rw [hreg]; rfl
+  have h1 : (post.envAt k g st.data).regions[1]? = some (c.it, 32) := by rw [hreg]; rfl
+  obtain ⟨-, -, wcap, -⟩ := it_words he hA (by decide) h0 h1
+  have hcapB : c.x.cap < 2 ^ 64 := he.iter.2.2.1.1
+  have hlast : (g 31 - 1#64 = 0#64) ↔ c.len = i + 1 := by
+    constructor
+    · intro h
+      have := congrArg BitVec.toNat h
+      rw [r_sub hr1] at this
+      simp at this
+      omega
+    · intro h
+      apply BitVec.eq_of_toNat_eq
+      rw [r_sub hr1]
+      simp
+      omega
+  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wPost
+    (by walk_ret) ?_
+  refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
+    fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
+  · simp only [CondsOk, AllOf, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64,
+      vars_at, beq_iff_eq, wcap] at hc
+    have hSt' : St c c.len st.data := by rw [hlast.mp hc.2.1]; exact hSt
+    exact .done _ (.inl (ret_exit he hA (by decide) h0 hm hpc (lim := []) (by simp)
+      (by decide +kernel) hSt' (ofNat_zero hcapB hc.1)))
+  · simp only [CondsOk, AllOf, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64,
+      vars_at, beq_iff_eq, wcap, beq_eq_false_iff_ne] at hc
+    have hSt' : St c c.len st.data := by rw [hlast.mp hc.2.1]; exact hSt
+    exact (tail_exit hfree he hA (by decide) h0 h1 hm hpc rfl rfl (by decide +kernel) (lim := [])
+      (by simp) (by decide +kernel) hSt' fun h => hc.1 (by rw [h])).mono fun _ h => .inl h
+  · simp only [CondsOk, AllOf, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64,
+      vars_at, beq_eq_false_iff_ne] at hc
+    have hnl : c.len ≠ i + 1 := fun h => hc.1 (hlast.mpr h)
+    obtain ⟨n29, n30, n31, nlow⟩ := next_ghosts (A := post) (d := st.data) h30 h31 (by omega)
+    have hSt' : St c (i + 1) st'.data :=
+      hSt.keep (hm.sameOutside_within hA.wf (lim := []) (by decide +kernel)) fun a ha => by
+        obtain ⟨_, hq, _⟩ := ha; cases hq
+    have hB := head_edge he (A := post) (more := []) rfl rfl hA hm hpc (σ := σNext)
+      (lim := []) (by decide +kernel) (by decide +kernel) nlow (by omega) n29 n30 n31 hSt'
+    refine .done _ (.inr ⟨0, _, hB, ?_⟩)
+    show 2 * (gOf σNext (post.envAt k g st.data) 31).toNat + 1 < _
+    rw [n31]; omega
+
+/-- **The loop**: from a cut, the return. -/
+theorem loop_spec (hp : Placed code k) (hfree : FreeSpec c.rt c.S) (he : Entry c) {j : Nat}
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 frameSize (Out c) NoH (node j) (fact c j) g st) :
+    Eventually (step1 Host.exe) (Done c) st :=
+  Cfg.spec2 node (fun _ => NoH) (fact c) μ (fun j _ _ h => match j, h with
+    | 0, h => head_step hp hfree he h
+    | _ + 1, h => post_step hp hfree he h) hA
+
+/-- **The entry**: the return or the tail call if no output is left, else the loop's head. -/
+theorem entry_step (hp : Placed code k) (hfree : FreeSpec c.rt c.S) (he : Entry c)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 frameSize (Out c) NoH entry (Pe c) g st) :
+    Eventually (step1 Host.exe) (fun st' => Done c st' ∨
+      ∃ g', At2 k c.m0 frameSize (Out c) NoH head (PH c) g' st') st := by
+  have hreg := regions_base (A := entry) (more := []) rfl hA rfl
+  have h0 : (entry.envAt k g st.data).regions[0]? = some (c.base, 56) := by rw [hreg]; rfl
+  have h1 : (entry.envAt k g st.data).regions[1]? = some (c.it, 32) := by rw [hreg]; rfl
+  obtain ⟨-, wcur, wcap, wend⟩ := it_words he hA (by decide) h0 h1
+  have hcapB : c.x.cap < 2 ^ 64 := he.iter.2.2.1.1
+  have hnw := he.arrOff.1
+  unfold NoWrap at hnw
+  have hA64 : elemSize * c.len < 2 ^ 64 := by
+    simp only [Call.arr, elemSize] at hnw ⊢; omega
+  have hcur : (entry.envAt k g st.data).load 1 8 8 = c.x.cur := by
+    rw [wcur, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  have hend : (entry.envAt k g st.data).load 1 24 8 = off c.x.cur (elemSize * c.len) := by
+    rw [wend, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  have hempty : (entry.envAt k g st.data).load 1 24 8 = (entry.envAt k g st.data).load 1 8 8 ↔
+      c.len = 0 := by
+    rw [hend, hcur]
+    constructor
+    · intro h
+      have := congrArg BitVec.toNat h
+      rw [off, BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hA64] at this
+      have e : elemSize * c.len = 4656 * c.len := rfl
+      omega
+    · intro h
+      rw [h, Nat.mul_zero]
+      exact BitVec.add_zero _
+  have hSt0 : St c 0 st.data := hA.p
+  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wEntry
+    (by walk_ret) ?_
+  refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
+    fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
+  · simp only [CondsOk, AllOf, SBool.eval, Sym.eval, CmpOp.apply, low_W64, beq_iff_eq,
+      wcap] at hc
+    have hSt' : St c c.len st.data := by rw [hempty.mp hc.2.1]; exact hSt0
+    exact .done _ (.inl (ret_exit he hA (by decide) h0 hm hpc (lim := [(0, 8, 48)]) (by decide)
+      (by decide +kernel) hSt' (ofNat_zero hcapB hc.1)))
+  · simp only [CondsOk, AllOf, SBool.eval, Sym.eval, CmpOp.apply, low_W64, beq_iff_eq,
+      wcap, beq_eq_false_iff_ne] at hc
+    have hSt' : St c c.len st.data := by rw [hempty.mp hc.2.1]; exact hSt0
+    exact (tail_exit hfree he hA (by decide) h0 h1 hm hpc rfl rfl (by decide +kernel)
+      (lim := [(0, 8, 48)]) (by decide) (by decide +kernel) hSt'
+      fun h => hc.1 (by rw [h])).mono fun _ h => .inl h
+  · simp only [CondsOk, AllOf, SBool.eval, Sym.eval, CmpOp.apply, low_W64,
+      beq_eq_false_iff_ne] at hc
+    have hlen : c.len ≠ 0 := fun h => hc.1 (hempty.mpr h)
+    have hlim : writesWithin wEntry.S2 [(0, 8, 48)] = true := by decide +kernel
+    have hSt' : St c 0 st'.data :=
+      hSt0.keep (hm.sameOutside_within hA.wf hlim) fun a ha =>
+        frame_clean_byte he (inLim_frame (L := [(0, 8, 48)]) (by decide) h0 ha)
+    have hσ : ∀ j, j < 29 → gOf σEntry (entry.envAt k g st.data) j = g j := fun j hj => by
+      simp only [gOf, sv, σEntry, List.lookup_cons, beq_false_of_ne (show j ≠ 29 by omega),
+        beq_false_of_ne (show j ≠ 30 by omega), beq_false_of_ne (show j ≠ 31 by omega)]
+      rfl
+    refine .done _ (.inr ⟨_, head_edge he (A := entry) (more := []) rfl rfl hA hm hpc
+      (σ := σEntry) (lim := [(0, 8, 48)]) (by decide +kernel) (by decide +kernel) hσ (i := 0)
+      (by omega) ?_ ?_ ?_ hSt'⟩)
+    · show (entry.envAt k g st.data).load 1 8 8 = _
+      rw [hcur]; exact (BitVec.add_zero _).symm
+    · show BinOp.apply .add .W64 (BitVec.ofNat 64 8) ((entry.envAt k g st.data).load 1 8 8) = _
+      simp only [BinOp.apply, low_W64, ext_W64]
+      rw [hcur, BitVec.add_comm]
+      rfl
+    · show (BinOp.apply .shr .W64 (BinOp.apply .mulhi .W64 (BitVec.ofNat 64 8114031757507981467)
+        (BinOp.apply .sub .W64 ((entry.envAt k g st.data).load 1 24 8)
+          ((entry.envAt k g st.data).load 1 8 8))) (BitVec.ofNat 64 11)).toNat = _
+      have hsub : BinOp.apply .sub .W64 (off c.x.cur (elemSize * c.len)) c.x.cur =
+          BitVec.ofNat 64 (4656 * c.len) := by
+        apply BitVec.eq_of_toNat_eq
+        have e : elemSize * c.len = 4656 * c.len := rfl
+        have := c.x.cur.isLt
+        simp only [BinOp.apply, low_W64, ext_W64, off, BitVec.toNat_sub, BitVec.toNat_add,
+          BitVec.toNat_ofNat]
+        omega
+      rw [hend, hcur, hsub, count_eq hA64]
+      omega
+
+/-- **From the entry**: the return. -/
+theorem entry_spec (hp : Placed code k) (hfree : FreeSpec c.rt c.S) (he : Entry c) :
+    Eventually (step1 Host.exe) (Done c) ⟨c.m0, Host.addrOf k⟩ :=
+  (entry_step hp hfree he (entry_at (k := k) he)).bind fun _ h =>
+    h.elim (fun h => .done _ h) fun ⟨_, h⟩ => loop_spec hp hfree he (j := 0) h
+
 end
+
+/-- **The drop's contract**, given `free`'s, for the code placed at `k`. -/
+theorem drop_spec [Host] {rt : Runtime} {S k : Nat} (hfree : FreeSpec rt S)
+    (hp : Placed code k) : DropSpec rt S := by
+  intro σ x m hpre
+  have hlab : Kraken.label! dropLabel = Host.addrOf (k + 0) := hp.label rfl
+  rw [hlab, Nat.add_zero]
+  exact entry_spec (c := ⟨rt, S, σ, x, m⟩) hp hfree (Entry.of hpre)
 
 end
 
