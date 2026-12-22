@@ -129,7 +129,7 @@ theorem HeapPre.ent_wf (H : HeapPre rt S σ0 pp pg x h t tb m0) : (entEnv pp pg 
 /-! ## The run's state from 38 -/
 
 /-- The pushed registers: their offsets from the frame's base. -/
-def pushed : List (Nat × Reg64) := [(16, .rbx), (24, .r12), (32, .r14), (40, .r15)]
+@[expose] def pushed : List (Nat × Reg64) := [(16, .rbx), (24, .r12), (32, .r14), (40, .r15)]
 
 /-- **The pushes' memory** `d`: the entry's but the 40 bytes below the entry's RSP, with the
 callee-saved registers the function pops. -/
