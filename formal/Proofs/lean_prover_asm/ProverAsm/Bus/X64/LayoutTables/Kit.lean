@@ -5,7 +5,7 @@ public import Elf.X64.Sym.Cfg.Rt
 public import NativeRustcX64.Hasher.Bytes
 public import Bridge.ProverAsm.Statement.Commit.X64
 public import Bridge.ProverAsm.Statement.Tables
-public import ProverX64V3Clmul.Runtime.Common
+public import ProverAsm.Runtime.LibcWitness.Common
 public import Bridge.ProverAsm.Statement.Bus.Layout
 
 /-!
@@ -326,6 +326,16 @@ def NewBlk (σ0 : RtState) (m0 : MachineData) (σ : RtState) (d : MachineData) (
     ∀ i < n, (σ0.own (b + BitVec.ofNat 64 i) ∨ Unm m0 (b + BitVec.ofNat 64 i)) ∧
       ¬σ.own (b + BitVec.ofNat 64 i)
 
+/-- Two ranges, the bytes of one all `Q` and of the other none, are apart. -/
+theorem apart_of_sep {Q : BitVec 64 → Prop} {b b2 : BitVec 64} {n n2 : Nat} (hn : 0 < n) (hn2 : 0 < n2)
+    (h1 : ∀ i < n, Q (b + BitVec.ofNat 64 i)) (h2 : ∀ i < n2, ¬Q (b2 + BitVec.ofNat 64 i)) :
+    Apart b n b2 n2 :=
+  Classical.byContradiction fun hap => by
+    obtain ⟨a, ⟨h3, h4⟩, h5, h6⟩ := common_of_not_apart hn hn2 hap
+    obtain ⟨i, hi, rfl⟩ := addr_of_range h3 h4
+    obtain ⟨j, hj, hj'⟩ := addr_of_range h5 h6
+    exact h2 j hj (hj' ▸ h1 i hi)
+
 /-- A block of bytes each the runtime's at the entry or not data memory then is apart from a range
 of data memory at the entry none the runtime's. -/
 theorem apart_of_new {σ0 : RtState} {m0 : MachineData} {b b2 : BitVec 64} {n n2 : Nat} (hn : 0 < n)
@@ -386,8 +396,8 @@ theorem RtOk.frame (h : RtOk rt σ0 m0 σ d) {R : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem) (hR : ∀ a, R a → ¬σ.own a)
     (hg : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬R (gotAddr l + BitVec.ofNat 64 i)) : RtOk rt σ0 m0 σ d' :=
   ⟨⟨rt.inv_frame σ _ _ h.1.1 fun a ha => hs a fun hr => hR a hr ha,
-    ProverX64V3Clmul.Runtime.LiveApart.of_kept h.1.2.1 hk,
-    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside h.1.2.2 hs hg⟩, h.2⟩
+    ProverAsm.Runtime.LibcWitness.LiveApart.kept h.1.2.1 hk,
+    ProverAsm.Runtime.LibcWitness.GotSlots.frame h.1.2.2 fun l hl i hi => hs _ (hg l hl i hi)⟩, h.2⟩
 
 omit [Kraken.Labels] in
 /-- `NewBlk` across writes that keep data memory. -/
