@@ -160,6 +160,29 @@ def lcpiNs : List Nat := List.range' 1 15
 /-- Closure1's jump table `t` (`t < 2`). -/
 def skipJt (t : Nat) : Label := if t = 0 then ".LJTI236_0" else ".LJTI236_1"
 
+/-- The targets of jump table `t`'s four entries, Closure1's blocks `.LSkipClmulSkipBlockClosure1_<n>`
+(`.LBB236_<n>` in the assembly): `run_group`'s dispatch on `k - 4` and on `kv - 4`. -/
+def skipJtTargets : Nat → List Nat
+  | 0 => [122, 121, 120, 124]
+  | _ => [142, 141, 139, 138]
+
+/-- The constants as a table list (`TablesAt`'s form), which `rodata.sh --check` compares with the
+assembly's `.LCPI236_*`. -/
+def skipTables : List (Label × List UInt8) := lcpiNs.map fun n ↦ (lcpi n, lcpiBytes n)
+
+/-- **Closure1's read-only data in `d`**: each `.LCPI236_<n>` holds its bytes, the 32-byte ones
+`32`-aligned (`vmovdqa`); entry `j` of jump table `t`, the `i32` at `.LJTI236_<t> + 4 j`, is its
+target block's offset from the table; none wraps around. -/
+def SkipConstsAt [Kraken.Labels] (d : DataMem) : Prop :=
+  (∀ n ∈ lcpiNs, BytesAt d (addrOf (lcpi n)) (lcpiBytes n) ∧
+    NoWrap (addrOf (lcpi n)) (lcpiBytes n).length ∧
+    ((lcpiBytes n).length = 32 → (addrOf (lcpi n)).toNat % 32 = 0)) ∧
+  (∀ t < 2, ∀ j < 4, ∃ v : BitVec 32,
+    WordAt d (addrOf (skipJt t) + BitVec.ofNat 64 (4 * j)) 4 v.toNat ∧
+    addrOf (skipJt t) + v.signExtend 64 =
+      addrOf (".LSkipClmulSkipBlockClosure1_" ++ toString ((skipJtTargets t).getD j 0))) ∧
+  ∀ t < 2, NoWrap (addrOf (skipJt t)) 16
+
 /-- **Closure1's read-only constants' bytes**: `.LCPI236_1` to `15` and the two jump tables. -/
 def SkipConstFp [Kraken.Labels] (p : BitVec 64) : Prop :=
   (∃ n ∈ lcpiNs, InRange (addrOf (lcpi n)) (lcpiBytes n).length p) ∨
@@ -264,6 +287,7 @@ structure SkipInv [Kraken.Labels] (E : SkipEnv) (M : SkipModel) (WitInv : DataMe
     fun s ↦ BitVec.ofNat 64 ((M.W.rounds M.step).getD s 0)
   groups : ∀ n < M.nGroups, WordsAt d (E.groups + BitVec.ofNat 64 (24 * n)) 3 (M.gs n)
   wit : WitInv d
+  consts : SkipConstsAt d
   mapped : ∀ p, SkipRd E M WitFp Keep p → (d.get? p).isSome
   noWrap : NoWrap E.env 16 ∧ NoWrap E.view 24 ∧ NoWrap E.run 24 ∧ NoWrap E.initS 16 ∧
     NoWrap E.fold 32 ∧ NoWrap E.writtenP 8 ∧ NoWrap E.nbP 8 ∧ NoWrap E.layer 32 ∧
