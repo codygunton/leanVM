@@ -547,6 +547,80 @@ theorem entry_step (hp : Placed code k) (he : c.Entry) (hfree : FreeSpec c.rt (c
     have := Nat.mod_lt (c.n - 0) (show 0 < 2 ^ 64 by decide)
     omega
 
+
+/-! ## The loop's and the call's leaves -/
+
+/-- The buffer's capacity, at a cut whose region 1 is the `Vec`. -/
+theorem cap_load (he : c.Entry) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+    {j : Nat} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 frameSize c.Out (heap j) A P g st)
+    (hrs : A.rs[1]? = some (Reg64.rdi.idx, 24)) {i : Nat} (hi : i ≤ c.n) {σ' : RtState}
+    (hI : Inv c i σ' st.data) : (A.envAt k g st.data).load 1 0 8 = c.h.cap := by
+  have b1 : (A.envAt k g st.data).base 1 = reg c.m0 .rdi := by
+    rw [Env.base_eq (show (A.envAt k g st.data).regions[1]? = some (g Reg64.rdi.idx, 24) by
+      show (A.regions g)[1]? = _; rw [Cut.regions_get, hrs]; rfl), hA.fixed.regs .rdi]
+  obtain ⟨-, -, hbV⟩ := he.vecOk
+  have hw : WordAt st.data.dmem (reg c.m0 .rdi + BitVec.ofNat 64 0) 8 c.h.cap.toNat := by
+    rw [BitVec.add_zero]
+    refine Worker.wordAt_of_same he.vec.1 fun t ht ↦ hI.same _ fun h ↦ ?_
+    obtain ⟨hm, hown, hscr, hall⟩ := hbV t (by omega)
+    rcases h with h | h | h | h
+    · exact hown h
+    · exact hscr (Call.scratch_ret h)
+    · exact hall (inRegions_mono (fun b hb ↦ Call.outs_sub_all hi hb) h)
+    · unfold Unm at h; rw [Option.isNone_iff_eq_none] at h; rw [h] at hm; exact absurd hm (by decide)
+  rw [Worker.load_of b1 hw, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+
+omit [Host] in
+/-- The outputs left less one. -/
+theorem left_sub [Kraken.Labels] {E : Env} {g : Nat → BitVec 64} (hv : E.vars 32 = g 32)
+    {i : Nat} (hg : LoopG c g i) :
+    (Sym.bin .sub .W64 (.var 32) (.lit 1)).eval E = BitVec.ofNat 64 (c.n - (i + 1)) := by
+  have hlt := hg.lt
+  simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
+  rw [hv, hg.left, show c.n - i = (c.n - (i + 1)) + 1 by omega, BitVec.ofNat_add,
+    BitVec.add_sub_cancel]
+
+omit [Host] in
+/-- Output `i + 1`. -/
+theorem out_next [Kraken.Labels] {E : Env} {g : Nat → BitVec 64} (hv : E.vars 33 = g 33)
+    {i : Nat} (hg : LoopG c g i) :
+    (Sym.bin .add .W64 (.lit 584) (.var 33)).eval E = slot c.h.ptr (i + 1) := by
+  simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
+  rw [hv, hg.out]
+  unfold slot outBytes
+  rw [BitVec.add_comm, BitVec.add_assoc, ← BitVec.ofNat_add]
+  congr 2
+
+/-- **Output `i`'s first word** at the loop's cut: `-1` exactly for `None`. -/
+theorem out_word (he : c.Entry) {g : Nat → BitVec 64} {st : MachineState} {i : Nat}
+    (hg : LoopG c g i)
+    {σ' : RtState} (hI : Inv c i σ' st.data) :
+    (loop.envAt k g st.data).load 3 0 8 = BitVec.ofNat 64 18446744073709551615 ↔
+      c.os[i]'hg.lt = none := by
+  have b3 : (loop.envAt k g st.data).base 3 = slot c.h.ptr i := by
+    rw [Env.base_eq (show (loop.envAt k g st.data).regions[3]? = some (g 33, 8) from rfl), hg.out]
+  have same : ∀ {v : Nat}, WordAt c.m0.dmem (slot c.h.ptr i) 8 v →
+      WordAt st.data.dmem (slot c.h.ptr i + BitVec.ofNat 64 0) 8 v := fun h ↦ by
+    rw [BitVec.add_zero]
+    exact Worker.wordAt_of_same h fun t ht ↦ hI.same _ (he.slot_same hg.lt (by unfold outBytes; omega)
+      hg.lt.le)
+  have hs := he.slots i hg.lt
+  cases ho : c.os[i]'hg.lt with
+  | none =>
+    rw [ho] at hs
+    simp only [iff_true]
+    exact Worker.load_of b3 (same hs)
+  | some og =>
+    obtain ⟨v, hv, hlt⟩ := he.cap i hg.lt og ho
+    simp only [reduceCtorEq, iff_false]
+    rw [Worker.load_of b3 (same hv)]
+    intro h
+    have := congrArg BitVec.toNat h
+    rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega),
+      Nat.mod_eq_of_lt (by decide)] at this
+    omega
+
 end
 
 end
