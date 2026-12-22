@@ -4,6 +4,7 @@ public import ProverAsm.Commit.X64.Complete.Facts
 public import ProverAsm.Commit.X64.Finish.Nodes
 public import ProverAsm.Model.Keccak.Contract
 public import ProverAsm.Model.Merkle.Complete.Stage
+public import ProverAsm.Commit.X64.Digests
 
 /-!
 # `MerkleBuilder::complete`: one level of a climb, in memory
@@ -26,72 +27,6 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHa
 open ProverAsm.Commit.X64.Finish (flatStart_sub length_digestBytes shift_pow)
 
 @[expose] public section
-
-/-! ## Bytes -/
-
-theorem length_bytesOf' (d : DataMem) (a : BitVec 64) (n : Nat) : (NativeRustcX64.bytesOf d a n).length = n := by
-  simp [NativeRustcX64.bytesOf]
-
-/-- Bytes in memory read back. -/
-theorem bytesOf_of_bytesAt {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : BytesAt d a bs) :
-    NativeRustcX64.bytesOf d a bs.length = bs := by
-  apply List.ext_getElem (by simp [NativeRustcX64.bytesOf])
-  intro i h1 h2
-  simp only [NativeRustcX64.bytesOf, List.getElem_map, List.getElem_range]
-  rw [h i h2]
-  rfl
-
-/-- A window of the bytes from `a`. -/
-theorem chunk_bytesOf (d : DataMem) (a : BitVec 64) {n len i : Nat} (h : (i + 1) * len ≤ n) :
-    chunk (NativeRustcX64.bytesOf d a n) len i = NativeRustcX64.bytesOf d (a + BitVec.ofNat 64 (i * len)) len := by
-  rw [Nat.succ_mul] at h
-  apply List.ext_getElem
-  · simp only [chunk, List.length_take, List.length_drop, length_bytesOf']; omega
-  · intro t h1 h2
-    simp only [chunk, List.getElem_take, List.getElem_drop]
-    simp only [NativeRustcX64.bytesOf, List.getElem_map, List.getElem_range, addr_add]
-
-/-- The bytes from `a`, in two. -/
-theorem bytesOf_split (d : DataMem) (a : BitVec 64) (k l : Nat) :
-    NativeRustcX64.bytesOf d a (k + l) = NativeRustcX64.bytesOf d a k ++ NativeRustcX64.bytesOf d (a + BitVec.ofNat 64 k) l := by
-  apply List.ext_getElem (by simp only [List.length_append, length_bytesOf'])
-  intro t h1 h2
-  rw [length_bytesOf'] at h1
-  by_cases ht : t < k
-  · rw [List.getElem_append_left (by rw [length_bytesOf']; exact ht)]
-    simp [NativeRustcX64.bytesOf]
-  · rw [List.getElem_append_right (by rw [length_bytesOf']; omega)]
-    simp only [NativeRustcX64.bytesOf, List.getElem_map, List.getElem_range, List.length_map, List.length_range, addr_add]
-    rw [show k + (t - k) = t by omega]
-
-/-- The digest at `i` of digests in memory. -/
-theorem bytesAt_digest_get {d : DataMem} {a : BitVec 64} (g : Nat → Digest256) {n i : Nat} (hi : i < n)
-    (h : BytesAt d a ((List.range n).flatMap fun t ↦ digestBytes (g t))) :
-    BytesAt d (a + BitVec.ofNat 64 (32 * i)) (digestBytes (g i)) := by
-  intro s hs
-  rw [length_digestBytes] at hs
-  rw [addr_add]
-  have hsplit : (List.range n).flatMap (fun t ↦ digestBytes (g t)) =
-      ((List.range i).flatMap fun t ↦ digestBytes (g t)) ++ digestBytes (g i) ++
-        ((List.range (n - i - 1)).flatMap fun t ↦ digestBytes (g (i + 1 + t))) := by
-    rw [show n = i + 1 + (n - i - 1) by omega, List.range_add, List.flatMap_append, List.range_succ,
-      List.flatMap_append, List.flatMap_singleton, List.flatMap_map]
-    simp only [show i + 1 + (n - i - 1) - i - 1 = n - i - 1 by omega]
-  have hl : ((List.range i).flatMap fun t ↦ digestBytes (g t)).length = 32 * i := by
-    rw [show ((List.range i).flatMap fun t ↦ digestBytes (g t)) = ((List.range i).map g).flatMap digestBytes by
-      rw [List.flatMap_map], ProverAsm.Commit.X64.Finish.length_flatMap_digest, List.length_map, List.length_range]
-  have := h (32 * i + s) (by rw [hsplit]; simp [hl, length_digestBytes]; omega)
-  rw [this]
-  simp only [hsplit, List.append_assoc]
-  rw [List.getElem_append_right (by rw [hl]; omega), List.getElem_append_left (by rw [length_digestBytes]; simp [hl]; omega)]
-  simp [hl]
-
-/-- The zero state's lanes. -/
-theorem lanesOf_zero : lanesOf (List.replicate 200 0) = Vector.replicate 25 0 := by decide
-
-/-- **`spongeFrom` from the zero state of two digests' bytes is their `hashPair`.** -/
-theorem spongeFrom_pair (l r : Digest256) :
-    spongeFrom (Vector.replicate 25 0) (digestBytes l ++ digestBytes r) = hashPair keccakF1600 l r := rfl
 
 /-! ## The flat layout -/
 
