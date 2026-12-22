@@ -34,6 +34,7 @@ public section
 variable [Kraken.Labels] {c : Call} {lines : Nat → BitVec 64 × Nat} {bl : List Region}
   {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σc : RtState} {d : MachineData}
 
+omit [Kraken.Labels] in
 /-- A byte the run may hand out was the runtime's, unmapped, an old line's or the proof's old
 block's at the entry. -/
 theorem prov_cases {p : BitVec 64} (hp : Prov c p) :
@@ -105,7 +106,8 @@ theorem RunT.dispatch (he : Entry c) (h : RunT c lines bl sp pf pv σc d)
   refine ⟨Frame.drop_gift (Frame.drop_born ((h.frame.trans hf).mono
       (W' := fun p ↦ (Wr c p ∨ ProofB c p ∨ InRange (reg c.m0 .rdi) 48 p) ∨
         ∃ i < c.X.T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 p)
-      (fun p hp ↦ ?_) fun _ h ↦ h) fun p hp ↦ .inr (prov_cases (hcur p hp)))
+      (fun p hp ↦ ?_) fun _ h ↦ h) fun p hp ↦ .inr
+        ((prov_cases (hcur p hp)).imp_right (Or.imp_right .inl)))
       (fun p hp ↦ prov_cases (hcur p hp)),
     fun b hb hp hpf hnl ↦ hkeep b (h.keep b hb hp hpf hnl) hp fun i hi he' ↦
       he.live_not_prov hb hp hpf hnl (h.linesFrom i hi _ (by rw [← he']; exact inRange_first hp)),
@@ -224,7 +226,7 @@ theorem RunT.rdArea (he : Entry c) (h : RunT c lines bl sp pf pv σc d)
 /-- **Frame bytes as a `FillTab.Area`** at a call from the frame: region `0`'s bytes from `o`. -/
 theorem RunT.frameArea (he : Entry c) (h : RunT c lines bl sp pf pv σc d)
     (hr1 : rspOf d = rspOf c.m0 - BitVec.ofNat 64 2000) {o n : Nat} (ho : 16 ≤ o)
-    (hon : o + n ≤ 2016) : Mle.FillTab.Area c.S σc c.X lines d (c.base + BitVec.ofNat 64 o) n := by
+    (hon : o + n ≤ 2008) : Mle.FillTab.Area c.S σc c.X lines d (c.base + BitVec.ofNat 64 o) n := by
   obtain ⟨h1, h2, h3, h4, hn', hS⟩ := he.rsp_toNat
   have hd : (rspOf d).toNat = (rspOf c.m0).toNat - 2000 := by
     rw [hr1, NativeRustcX64.Sym.toNat_sub_of_le _ _ (by rw [BitVec.toNat_ofNat]; omega),
@@ -316,9 +318,14 @@ theorem eq_step : EqStepStmt := by
   have hlen5 : (segment c).length ≤ 5 := by rw [length_sampledN]; exact segN_le5 he
   -- The segment: none, or the first `24 · L` bytes of its block, a block of the run.
   have hsegB : 0 < (segment c).length → (g 36, 24 * (g 35).toNat) ∈ bl := fun hl ↦ by
-    have h35 : g 35 ≠ 0 := fun h0 ↦ by rw [h0] at hsegCap; simp at hsegCap; omega
+    have h35 : g 35 ≠ 0 := fun h0 ↦ by
+      have h := hsegCap.1
+      rw [h0] at h
+      change (segment c).length ≤ 0 at h
+      omega
     refine List.mem_append_right _ ?_
-    simp [bl2058, bl2063, bl2066, vecBl, h35]
+    rw [bl2058, bl2063, bl2066, vecBl_ne h35]
+    simp
   have hsegIn : ∀ i < 24 * (segment c).length,
       InRange (g 36) (24 * (g 35).toNat) (BitVec.ofNat 64 (g 36).toNat + BitVec.ofNat 64 i) :=
     fun i hi ↦ by
@@ -368,7 +375,8 @@ theorem eq_step : EqStepStmt := by
       · -- a frame byte is on the stack, a block's byte is not
         refine .inl (apart_of_bytes (by decide) (by omega) fun i hi hin ↦ ?_)
         obtain ⟨t, ht1, ht2, he'⟩ := frame_of_inRange hin
-        have hq := (hrun1.blocks _ (hsegB hl)).2 _ (inRange_of_lt (g 36) (n := 24 * (g 35).toNat)
+        have hq := (hrun1.blocks _ (hsegB hl)).2 _ (inRange_of_lt (g 36) (j := i)
+          (n := 24 * (g 35).toNat)
           (by have := Nat.mul_le_mul_left 24 hsegCap.1; omega))
         rw [he'] at hq
         exact he.prov_off hq (he.frame_stack (by omega))
@@ -517,7 +525,8 @@ theorem eq_step : EqStepStmt := by
       simp at this
       omega
     refine List.mem_append_right _ ?_
-    simp [bl2058, vecBl, h39]
+    rw [bl2058, vecBl_ne h39]
+    simp
   have hclB : (g 43, 38400) ∈ bl := List.mem_append_right _ (by simp [bl2058, bl2063])
   have hptN : (g 39).toNat = ptLen c := by
     rw [hptLen.2, toNat_ofNat_lt (by have := ptLen_bounds he; omega)]
@@ -529,58 +538,69 @@ theorem eq_step : EqStepStmt := by
       (fun a h ↦ h) x h).elim .inl fun h ↦ .inr (.inl h), ?_⟩
   · rw [hBc.bounds, List.mem_singleton] at hq
     subst hq
-    exact align0 he (drop_region0 hBc (by rw [hk 17 (by decide) (by decide) (by decide)];
-      exact hA.fixed.base_eq) st2.data)
-  refine { pb := { df := hdf2, g30 := by rw [hk 30 (by decide) (by decide) (by decide)]; exact h30,
-      g31 := by rw [hk 31 (by decide) (by decide) (by decide)]; exact h31,
-      g37 := by rw [hk 37 (by decide) (by decide) (by decide)]; exact hsegLen,
-      run := ⟨a, l', pv, σ2, sp, pf, haeq, haai, by rw [hsb, hbl']; exact hR,
-        by rw [hsb, hbl']; exact hpos2, by rw [hsb, hbl']; exact hdisj2,
-        movedAt_held (F := fun p ↦ InRange (fa c 512) 24 p ∨ InRange (fa c 360) 72 p) hmv
-          (fun _ h ↦ .inl h) (fun _ h ↦ .inr h) (bl := bl) (fun _ h ↦ List.mem_append_left _ h)
-          fun p hp ↦ hp.elim (fun hp ↦ hp.elim
-            (hkF 512 24 (by decide) (by decide) (by decide) p)
-            (hkF 360 72 (by decide) (by decide) (by decide) p)) (hkB p), hwh⟩,
-      point := ?_, pointLen := ⟨hptLen.1, by
-        rw [hk 39 (by decide) (by decide) (by decide)]; exact hptLen.2⟩,
-      clone := ?_, weightsLen := hwL, mu := ?_ },
-    eqSeg := ?_,
-    eqLen := ⟨by rw [g92, hsz], by rw [hN90, hsz]⟩,
-    eqNe := ⟨by rw [g91]; exact hbne, by rw [g91]; exact hbal⟩,
-    g67 := by rw [hk 67 (by decide) (by decide) (by decide)]; exact h67,
-    cv := by
-      rw [hk 64 (by decide) (by decide) (by decide), hk 65 (by decide) (by decide) (by decide),
-        hk 66 (by decide) (by decide) (by decide)]
-      exact hcv,
-    value := hval }
-  · rw [hk 38 (by decide) (by decide) (by decide)]
+    have h17 : g' 17 = c.base := (hk 17 (by decide) (by decide) (by decide)).trans hA.fixed.base_eq
+    exact align0 he (drop_region0 (k := k) hBc h17 st2.data)
+  have hkd : ∀ j, j < 90 → g' j = g j := fun j hj ↦ hk j (by omega) (by omega) (by omega)
+  have hrunB : MidRun c pl (eqSegBl g') g' st2.data := by
+    refine ⟨a, l', pv, σ2, sp, pf, haeq, haai, ?_, ?_, ?_, ?_, hwh⟩
+    · rw [hsb, hbl']; exact hR
+    · rw [hsb, hbl']; exact hpos2
+    · rw [hsb, hbl']; exact hdisj2
+    · exact movedAt_held (F := fun p ↦ InRange (fa c 512) 24 p ∨ InRange (fa c 360) 72 p) hmv
+        (fun _ h ↦ .inl h) (fun _ h ↦ .inr h) (bl := bl) (fun _ h ↦ List.mem_append_left _ h)
+        fun p hp ↦ hp.elim (fun hp ↦ hp.elim
+          (hkF 512 24 (by decide) (by decide) (by decide) p)
+          (hkF 360 72 (by decide) (by decide) (by decide) p)) (hkB p)
+  have hpt2 : SliceAt 24 8 (F192At (fun _ ↦ True)) st2.data.dmem (g' 38).toNat (pointM c) := by
+    rw [hkd 38 (by decide)]
     refine sliceE_agree hpt fun i hi ↦ hkB _ ⟨_, hptB, ?_⟩
     rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
     exact inRange_of_lt _ (by rw [hptN]; rw [hptLen.1] at hi; omega)
-  · rw [hk 43 (by decide) (by decide) (by decide)]
+  have hcl2 : SliceAt 24 8 (F192At (fun _ ↦ True)) st2.data.dmem (g' 43).toNat
+      c.output.weights := by
+    rw [hkd 43 (by decide)]
     refine sliceE_agree hcl fun i hi ↦ hkB _ ⟨_, hclB, ?_⟩
     rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
     exact inRange_of_lt _ (by rw [hwL] at hi; omega)
-  · have hmuL : (firstM c).mu.length = 16 := muM_length he
+  have hmu2 : SliceAt 24 8 (F192At (fun _ ↦ True)) st2.data.dmem (fr c 1560) (firstM c).mu := by
+    have hmuL : (firstM c).mu.length = 16 := muM_length he
     refine sliceE_agree hmu fun i hi ↦ ?_
     rw [hmuL] at hi
     rw [ofNat_fr, add_add_ofNat]
     exact hkF 1576 384 (by decide) (by decide) (by decide) _
       (by rw [← add_add_ofNat]; exact inRange_of_lt _ hi)
-  · -- `eq_table(segment)`'s entries
-    have hnw : buf.toNat + 24 * N ≤ 2 ^ 64 := (hf2.2.2.1.2.2 _ hlive).2.1
-    rw [g91]
-    refine ⟨fun h0 ↦ hbne (BitVec.eq_of_toNat_eq (by simpa using h0)), hbal,
-      by rw [hmL]; exact hnw, fun x hx ↦ ?_⟩
-    rw [hmL] at hx
-    have hv := hvals x hx
-    have hx' : (eqSegM c).toList[x] = ProverAsm.Mle.eqWeight (segment c) x := by
-      rw [← ProverAsm.Mle.eqTable_getD (segment c) (i := x) hx]
-      have hs : x < (eqSegM c).size := by rw [hsz]; exact hx
-      simp [eqSegM, Array.getD, hs]
-    rw [hx', BitVec.ofNat_add, BitVec.ofNat_toNat, BitVec.setWidth_eq]
-    exact f192At_of_eAt hv
+  have hpb : PB c pl eqSegBl g' st2.data :=
+    { df := hdf2, g30 := (hkd 30 (by decide)).trans h30, g31 := (hkd 31 (by decide)).trans h31,
+      g37 := (hkd 37 (by decide)).trans hsegLen, run := hrunB, point := hpt2,
+      pointLen := ⟨hptLen.1, (hkd 39 (by decide)).trans hptLen.2⟩, clone := hcl2,
+      weightsLen := hwL, mu := hmu2 }
+  have hl92 : g' 92 = BitVec.ofNat 64 (eqSegM c).size := by rw [g92, hsz]
+  have hl90 : (g' 90).toNat = (eqSegM c).size := by rw [hN90, hsz]
+  have hne : g' 91 ≠ 0 ∧ (g' 91).toNat % 8 = 0 := by rw [g91]; exact ⟨hbne, hbal⟩
+  refine ⟨hpb, ?_, ⟨hl92, hl90⟩, hne,
+    (congrArg BitVec.toNat (hkd 67 (by decide))).trans h67,
+    ⟨(congrArg BitVec.toNat (hkd 64 (by decide))).trans hcv.1,
+      (congrArg BitVec.toNat (hkd 65 (by decide))).trans hcv.2.1,
+      (congrArg BitVec.toNat (hkd 66 (by decide))).trans hcv.2.2⟩, hval⟩
+  -- `eq_table(segment)`'s entries
+  have hnw : buf.toNat + 24 * N ≤ 2 ^ 64 := (hf2.2.2.1.2.2 _ hlive).2.1
+  rw [g91]
+  refine ⟨fun h0 ↦ hbne (BitVec.eq_of_toNat_eq (by simpa using h0)), hbal,
+    by rw [hmL]; exact hnw, fun x hx ↦ ?_⟩
+  rw [hmL] at hx
+  have hv := hvals x hx
+  have hx' : (eqSegM c).toList[x] = ProverAsm.Mle.eqWeight (segment c) x := by
+    rw [← ProverAsm.Mle.eqTable_getD (segment c) (i := x) hx]
+    have hs : x < (LeanVM.Prover.eqTable (segment c)).size := by
+      rw [ProverAsm.Mle.eqTable_size]; exact hx
+    simp [eqSegM, Array.getD]
+    intro h
+    omega
+  rw [hx', BitVec.ofNat_add, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  exact f192At_of_eAt hv
 
 end
+
+#guard_axioms eq_step
 
 end ProverX64V3Clmul.KeccakGkr.Prove

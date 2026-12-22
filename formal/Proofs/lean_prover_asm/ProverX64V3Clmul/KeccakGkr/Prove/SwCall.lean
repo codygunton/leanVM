@@ -144,12 +144,12 @@ theorem areaX_of_fill {X : Disp} {lines : Nat → BitVec 64 × Nat} {S S0 : Nat}
 /-- **A block of the run as a `FillTab.Area`** at a call from the frame. -/
 theorem blockArea (he : Entry c) {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge}
     {σc : RtState} {d : MachineData} (h : RunAt c lines bl sp σc d)
-    (hr1 : rspOf d = rspOf c.m0 - BitVec.ofNat 64 2000) {b : Region} (hb : b ∈ bl)
-    : Mle.FillTab.Area c.S σc c.X lines d b.1 b.2 :=
-  ⟨fun i hi ↦ (h.block_off hb (inRange_of_lt _ hi)).2, h.blockNw hb,
-    fun i hi hs ↦ he.block_not_stack h hb (inRange_of_lt _ hi) (scratchRet_call he hr1 hs),
+    (hr1 : rspOf d = rspOf c.m0 - BitVec.ofNat 64 2000) {b : Region} (hb : b ∈ bl) :
+    Mle.FillTab.Area c.S σc c.X lines d b.1 b.2 :=
+  ⟨fun _ hi ↦ (h.block_off hb (inRange_of_lt _ hi)).2, h.blockNw hb,
+    fun _ hi hs ↦ he.block_not_stack h hb (inRange_of_lt _ hi) (scratchRet_call he hr1 hs),
     h.frame.2.2.2.2.2.2.1 b (h.blocks b hb).1,
-    fun i hi ↦ ⟨(h.block_off hb (inRange_of_lt _ hi)).1, (h.blOff b hb _ (inRange_of_lt _ hi)).1⟩⟩
+    fun _ hi ↦ ⟨(h.block_off hb (inRange_of_lt _ hi)).1, (h.blOff b hb _ (inRange_of_lt _ hi)).1⟩⟩
 
 omit [Kraken.Labels] in
 /-- Two ranges whose bytes have exclusive properties are apart. -/

@@ -102,7 +102,7 @@ theorem rdArea (he : Entry c) (h : RunAt c lines bl sp σc d)
 /-- **Frame bytes as a `FillTab.Area`** at a call from the frame: region `0`'s bytes from `o`. -/
 theorem frameArea (he : Entry c) (h : RunAt c lines bl sp σc d)
     (hr1 : rspOf d = rspOf c.m0 - BitVec.ofNat 64 2000) {o n : Nat} (ho : 16 ≤ o)
-    (hon : o + n ≤ 2016) : Mle.FillTab.Area c.S σc c.X lines d (c.base + BitVec.ofNat 64 o) n := by
+    (hon : o + n ≤ 2008) : Mle.FillTab.Area c.S σc c.X lines d (c.base + BitVec.ofNat 64 o) n := by
   obtain ⟨h1, h2, h3, h4, hn', hS⟩ := he.rsp_toNat
   have hb := toNat_add_ofNat c.base o (by omega)
   refine ⟨fun i hi ↦ by rw [add_add_ofNat]; exact (frameByte he h hr1 (by omega) (by omega)).2.1,
