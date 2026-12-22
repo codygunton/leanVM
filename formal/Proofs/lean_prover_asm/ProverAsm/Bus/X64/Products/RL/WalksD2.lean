@@ -39,9 +39,10 @@ sym_walk wD2_5709 := run code jumpTargets (stopsD ++ stopsF) (d643 2).i (d643 2)
 sym_walk wD2_5718 := run code jumpTargets (stopsD ++ stopsF) (dj 2).i (dj 2).S
 sym_walk wD2_6111 := run code jumpTargets (stopsD ++ stopsF) (dq 2 6111).i (dq 2 6111).S
 sym_walk wD2_6114 := run code jumpTargets (stopsD ++ stopsF) (dq 2 6114).i (dq 2 6114).S
+sym_walk wD2_5737 := run code jumpTargets (stopsD ++ stopsF) (pb 2).i (pb 2).S
 sym_walk wD2_6118 := run code jumpTargets (stopsD ++ stopsF) (dlk 2 6118).i (dlk 2 6118).S
 sym_walk wD2_6124 := run code jumpTargets (stopsD ++ stopsF) (dlk 2 6124).i (dlk 2 6124).S
-sym_walk wD2_5772 := run code jumpTargets (stopsD ++ stopsF) (dr 2).i (dr 2).S
+sym_walk wD2_5772 := run code jumpTargets (stopsD ++ stopsF) (dr 2 5772).i (dr 2 5772).S
 sym_walk wD2_5775 := run code jumpTargets (stopsD ++ stopsF) (dcx 2).i (dcx 2).S
 sym_walk wD2_5785 := run code jumpTargets (stopsD ++ stopsF) (dw 2).i (dw 2).S
 sym_walk wD2_6133 := run code jumpTargets (stopsD ++ stopsF) (dm 2 6133).i (dm 2 6133).S
@@ -56,6 +57,18 @@ sym_walk wD2_5840 := run code jumpTargets (stopsD ++ stopsF) (ds 2 5840).i (ds 2
 sym_walk wD2_5840_1 := run code jumpTargets (stopsD ++ stopsF) 5872 (afterDiv 380 381 wD2_5840.S1)
 sym_walk wD2_5840_2 := run code jumpTargets (stopsD ++ stopsF) 5854 (afterDiv 380 381 wD2_5840.S2)
 sym_walk wD2_5887 := run code jumpTargets (stopsD ++ stopsF) (ds 2 5887).i (ds 2 5887).S
+sym_walk wD2_6106 := run code jumpTargets (stopsD ++ stopsF) (dStub 2 6106).i (dStub 2 6106).S
+sym_walk wD2_6109 := run code jumpTargets (stopsD ++ stopsF) (dStub 2 6109).i (dStub 2 6109).S
+sym_walk wD2_6112 := run code jumpTargets (stopsD ++ stopsF) (dStub 2 6112).i (dStub 2 6112).S
+sym_walk wD2_6115 := run code jumpTargets (stopsD ++ stopsF) (dStub 2 6115).i (dStub 2 6115).S
+sym_walk wD2_6122 := run code jumpTargets (stopsD ++ stopsF) (dStub 2 6122).i (dStub 2 6122).S
+sym_walk wD2_5769 := run code jumpTargets (stopsD ++ stopsF) (dStub 2 5769).i (dStub 2 5769).S
+sym_walk wD2_6130 := run code jumpTargets (stopsD ++ stopsF) (dStub 2 6130).i (dStub 2 6130).S
+sym_walk wD2_6137 := run code jumpTargets (stopsD ++ stopsF) (dStub 2 6137).i (dStub 2 6137).S
+sym_walk wD2_6144 := run code jumpTargets (stopsD ++ stopsF) (dStub 2 6144).i (dStub 2 6144).S
+sym_walk wD2_6156 := run code jumpTargets (stopsD ++ stopsF) (dStub 2 6156).i (dStub 2 6156).S
+sym_walk wD2_6168 := run code jumpTargets (stopsD ++ stopsF) (dStub 2 6168).i (dStub 2 6168).S
+sym_walk wD2_6176 := run code jumpTargets (stopsD ++ stopsF) (dStub 2 6176).i (dStub 2 6176).S
 
 end
 

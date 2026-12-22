@@ -34,6 +34,7 @@ sym_walk wBk_0 := run code jumpTargets stopsF (bk 0).i (bk 0).S
 sym_walk wH2_0 := run code jumpTargets stopsF (h2 0).i (h2 0).S
 sym_walk wB2_0 := run code jumpTargets stopsF (b2 0).i (b2 0).S
 sym_walk wGr5590_0 := run code jumpTargets stopsF (gr 0 5590).i (gr 0 5590).S
+sym_walk wGa_0 := run code jumpTargets stopsF (ga 0).i (ga 0).S
 sym_walk wGr5595_0 := run code jumpTargets stopsF (gr 0 5595).i (gr 0 5595).S
 sym_walk wSt_0 := run code jumpTargets stopsF (st 0).i (st 0).S
 sym_walk wJn_0 := run code jumpTargets stopsF (jn 0).i (jn 0).S
@@ -54,6 +55,7 @@ sym_walk wBk_1 := run code jumpTargets stopsF (bk 1).i (bk 1).S
 sym_walk wH2_1 := run code jumpTargets stopsF (h2 1).i (h2 1).S
 sym_walk wB2_1 := run code jumpTargets stopsF (b2 1).i (b2 1).S
 sym_walk wGr5590_1 := run code jumpTargets stopsF (gr 1 5590).i (gr 1 5590).S
+sym_walk wGa_1 := run code jumpTargets stopsF (ga 1).i (ga 1).S
 sym_walk wGr5595_1 := run code jumpTargets stopsF (gr 1 5595).i (gr 1 5595).S
 sym_walk wSt_1 := run code jumpTargets stopsF (st 1).i (st 1).S
 sym_walk wJn_1 := run code jumpTargets stopsF (jn 1).i (jn 1).S
@@ -74,6 +76,7 @@ sym_walk wBk_2 := run code jumpTargets stopsF (bk 2).i (bk 2).S
 sym_walk wH2_2 := run code jumpTargets stopsF (h2 2).i (h2 2).S
 sym_walk wB2_2 := run code jumpTargets stopsF (b2 2).i (b2 2).S
 sym_walk wGr5590_2 := run code jumpTargets stopsF (gr 2 5590).i (gr 2 5590).S
+sym_walk wGa_2 := run code jumpTargets stopsF (ga 2).i (ga 2).S
 sym_walk wGr5595_2 := run code jumpTargets stopsF (gr 2 5595).i (gr 2 5595).S
 sym_walk wSt_2 := run code jumpTargets stopsF (st 2).i (st 2).S
 sym_walk wJn_2 := run code jumpTargets stopsF (jn 2).i (jn 2).S
@@ -82,7 +85,6 @@ sym_walk wSr5897_2 := run code jumpTargets stopsF (sr 2 5897).i (sr 2 5897).S
 sym_walk_shared wVt_2 := run code jumpTargets stopsF (vt 2).i (vt 2).S
 sym_walk wFr1_2 := run code jumpTargets stopsF (fr1 2).i (fr1 2).S
 sym_walk wFr2_2 := run code jumpTargets stopsF (fr2 2).i (fr2 2).S
-
 
 end
 
