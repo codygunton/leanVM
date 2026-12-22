@@ -71,18 +71,18 @@ theorem pub_pool_eq (tb : Tbl) (hT : 2 ≤ A.T) {dE d1 : DataMem} (hE : PoolAt A
   have hw : ∀ {a : BitVec 64} {n v : Nat}, (∀ i < n, A.Krd tb (a + BitVec.ofNat 64 i)) →
       WordAt dE a n v → WordAt d1 a n v := fun hka hw ↦ hw.of_agree fun i hi ↦ hK _ (hka i hi)
   -- `POOL`'s word: a static.
-  have hpe : p = A.p := BitVec.eq_of_toNat_eq <| (PoolAt.static hp).1.2.symm.trans
-    (hw (fun i hi ↦ (hpre.pub tb).pubK _
-      (.inl (.inr (.inl (inRange_off0 (n := poolStaticBytes) (by unfold poolStaticBytes; omega)
-        (by decide)))))) (PoolAt.static hE).1).2
-  subst hpe
+  have hst : ∀ i < 8, A.Krd tb (addrOf poolLabel + BitVec.ofNat 64 i) := fun i hi ↦
+    (hpre.pub tb).pubK _ (.inl (.inr (.inl (inRange_off0 (by unfold poolStaticBytes; omega) (by decide)))))
+  have hpe : p.toNat = A.p.toNat :=
+    (PoolAt.static hp).1.2.symm.trans (hw hst (PoolAt.static hE).1).2
   -- The workers' word: in the `Pool`.
-  have hwk : ∀ i < 8, A.Krd tb (p + BitVec.ofNat 64 poolWorkers + BitVec.ofNat 64 i) := fun i hi ↦ by
+  have hwk : ∀ i < 8, A.Krd tb (A.p + BitVec.ofNat 64 poolWorkers + BitVec.ofNat 64 i) := fun i hi ↦ by
     refine hpre.poolK hT tb _ (.inl ?_)
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     exact inRange_off0 (by unfold poolWorkers poolBytes; omega) (by decide)
-  exact ⟨rfl, BitVec.eq_of_toNat_eq <|
-    (PoolAt.workers hp).1.2.symm.trans (hw hwk (PoolAt.workers hE).1).2⟩
+  have e : p = A.p := BitVec.eq_of_toNat_eq hpe
+  subst e
+  exact ⟨rfl, BitVec.eq_of_toNat_eq ((PoolAt.workers hp).1.2.symm.trans (hw hwk (PoolAt.workers hE).1).2)⟩
 
 /-- **`JPre`'s pool clauses at table `tb`'s dispatch's end**, two threads at least, memory `d`, the
 runtime at `σd`: the bytes the resize keeps are, at the publication's entry memory `d1`, as at the
