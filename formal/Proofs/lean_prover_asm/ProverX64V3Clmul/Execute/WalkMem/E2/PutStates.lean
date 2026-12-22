@@ -194,12 +194,12 @@ def quietLeaf (rs : List Reg64) (S : SState) : Bool :=
 def memAt (P : PutCode) (S : SState) : Bool :=
   S.reg P.mr == some (.ptr 2 0) || (P.mrPre && S.reg P.mr == some (.reg P.mr))
 
-/-- A cell value the calls take: a register every walk keeps, or a frame word off `144(%rsp)`'s
-result. -/
+/-- A cell value the calls take: a register every walk keeps, or a frame word or `u32` off
+`144(%rsp)`'s result. -/
 def rrSymOk (P : PutCode) : Sym → Bool
   | .reg x => memR x P.rs
-  | .load 0 o 8 => decide (8 ≤ o) && (decide (o + 8 ≤ 152) || decide (256 ≤ o)) &&
-      decide (o + 8 ≤ frameBytes)
+  | .load 0 o n => (decide (n = 8) || decide (n = 4)) && decide (8 ≤ o) &&
+      (decide (o + n ≤ 152) || decide (256 ≤ o)) && decide (o + n ≤ frameBytes)
   | _ => false
 
 /-- **The lookup's leaves**: a panic; another word written in the cell (`iC`, nothing stored); or

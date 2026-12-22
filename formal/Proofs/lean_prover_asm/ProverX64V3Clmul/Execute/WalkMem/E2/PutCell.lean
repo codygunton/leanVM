@@ -351,16 +351,12 @@ theorem PutSt.of_call {s0 s : LS} {m0 m1 m : MachineData} {rs rs' : List Reg64}
 
 /-! ## The statement -/
 
-/-- **One inlined put's walks**, each run and checked: `Mem::grow`'s call (`iG`) and its return
-(`jG`) to the lookup; the lookup (`iL`); `Mem::conflict`'s call (`iC`) and its return (`jC`); the
-error's staging (`iSt`) and exit (`iE`); the store's cut (`iA`) to `Mem::spread`'s call or the
-continuation `iN`; `Mem::spread`'s return (`jS`). -/
-structure PutWalks (P : PutCode) (hl : Bool) : Prop where
+/-- **One inlined put's walks from its lookup**, each run and checked: the lookup (`iL`);
+`Mem::conflict`'s call (`iC`) and its return (`jC`); the error's staging (`iSt`) and exit (`iE`);
+the store's cut (`iA`) to `Mem::spread`'s call or the continuation `iN`; `Mem::spread`'s return
+(`jS`). -/
+structure PutLookWalks (P : PutCode) (hl : Bool) : Prop where
   wf : P.wf = true
-  grow : ∃ S, run code jt [] P.iG putS0 = some [⟨[], S, .call memGrowLabel P.jG⟩] ∧
-    growOk P hl S = true
-  growRet : ∃ S, run code jt [P.iL] P.jG putS0 = some [⟨[], S, .at P.iL⟩] ∧
-    quietLeaf (P.rs ++ P.rl) S = true
   look : ∃ lv, run code jt [P.iA, P.iC] P.iL P.lookS = some lv ∧
     lv.all (lookLeafOk P) = true
   conf : ∃ S, run code jt [] P.iC putS0 = some [⟨[], S, .call memConflictLabel P.jC⟩] ∧
@@ -379,14 +375,23 @@ structure PutWalks (P : PutCode) (hl : Bool) : Prop where
   spreadRet : ∃ lv, run code jt [P.iE, P.iN2] P.jS putS0 = some lv ∧
     lv.all (spreadRetOk P hl) = true
 
-/-- **One inlined put** (`PutCode` `P`, its walks `PutWalks`): from its lookup with the cell `a`
-below `used`, or from its `Mem::grow` block with `a` at or past it, the machine at `m1` in `PutSt`
+/-- **One inlined put's walks**: those from its lookup (`PutLookWalks`), and `Mem::grow`'s call
+(`iG`) and its return (`jG`) to the lookup. -/
+structure PutWalks (P : PutCode) (hl : Bool) : Prop extends PutLookWalks P hl where
+  grow : ∃ S, run code jt [] P.iG putS0 = some [⟨[], S, .call memGrowLabel P.jG⟩] ∧
+    growOk P hl S = true
+  growRet : ∃ S, run code jt [P.iL] P.jG putS0 = some [⟨[], S, .at P.iL⟩] ∧
+    quietLeaf (P.rs ++ P.rl) S = true
+
+/-- **One inlined put** (`PutCode` `P`, its walks `PutLookWalks`): from its lookup with the cell
+`a` below `used`, or from its `Mem::grow` block with `a` at or past it (its walks `PutWalks`), the
+machine at `m1` in `PutSt`
 with the loop at `s`, `a` in `r` and `rr`, the `Mem` in `mr` (where the lookup takes it there,
 `mrPre`), the word `v` at the frame's `q` and
 the lookup's comparands its lanes, reaches `PutPost`. (`put_cell`, `E2/PutProof.lean`.) -/
 def PutCellOk : Prop :=
   ∀ k, Placed ExecuteMem.code k → ∀ c : Ctx, MemGrowSpec c.rt c.S → MemConflictSpec c.rt c.S →
-    MemSpreadSpec c.rt c.S → ∀ (P : PutCode) (hl : Bool), PutWalks P hl →
+    MemSpreadSpec c.rt c.S → ∀ (P : PutCode) (hl : Bool), PutLookWalks P hl →
     ∀ (s0 s : LS) (L : Nat) (m0 m1 : MachineData), PutSt c hl s0 L m0 P.rs m1 s m1 →
     ∀ (a : Nat) (v : E), a < maxCells → P.r.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 a →
     P.rr.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 a → (P.mrPre → reg m1 P.mr = c.ma) →
@@ -394,7 +399,7 @@ def PutCellOk : Prop :=
     P.e0.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c0.lane.toNat →
     P.e8.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c1.lane.toNat →
     P.e16.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c2.lane.toNat →
-    ∀ i, (i = P.iL ∧ a < s.mem.used) ∨ (i = P.iG ∧ s.mem.used ≤ a) →
+    ∀ i, (i = P.iL ∧ a < s.mem.used) ∨ (i = P.iG ∧ s.mem.used ≤ a ∧ PutWalks P hl) →
     Eventually (step1 Host.exe) (PutPost c k hl s0 L m0 P m1 s a v) ⟨m1, Host.addrOf (k + i)⟩
 
 end

@@ -65,6 +65,7 @@ theorem u32_trunc {m : MachineData} {e : Sym} {a : Nat} (ha : a < 2 ^ 32)
   simp [Sym.eval, UnOp.apply, low, ext, Width.bits, hr]
   omega
 
+omit [Kraken.Labels] in
 /-- A `u32` argument the code passes as a value `a < 2^32`. -/
 theorem u32_val {m : MachineData} {a : Nat} (ha : a < 2 ^ 32) (h : reg m .rdx = BitVec.ofNat 64 a) :
     u32Arg m .rdx = a := by
@@ -159,12 +160,12 @@ theorem keeps_call {s : LS} {m st1 st2 : MachineData} (h : On c s L m) {Wc : Bit
     (by cases hl <;> rfl) p
     (limW_of_slot hb0 hnw (o := 144) (n := errBytes) (by decide) (by decide) (hWc p hw))).2 hp
 
-/-- **A frame word off `144(%rsp)`'s result** (region `0`'s `o`, `8 ≤ o`) has the same value in
+/-- **A frame load off `144(%rsp)`'s result** (region `0`'s `o`, `8 ≤ o`) has the same value in
 any environment at `m` as at `m1`, the frame above `R` but that result kept. -/
 theorem frameLoad_eval {m1 m : MachineData} (hfr : FrameKept c m1 m)
-    (hnw : NoWrap (c.R - 8#64) frameBytes) {o : Nat} (h8 : 8 ≤ o) (hs : o + 8 ≤ 152 ∨ 256 ≤ o)
-    (hF : o + 8 ≤ frameBytes) {ex : List Region} {ro : List Nat} {ret : BitVec 64} :
-    (c.env m ex ro ret).load 0 o 8 = (c.env m1 [] [] 0).load 0 o 8 := by
+    (hnw : NoWrap (c.R - 8#64) frameBytes) {o n : Nat} (h8 : 8 ≤ o) (hs : o + n ≤ 152 ∨ 256 ≤ o)
+    (hF : o + n ≤ frameBytes) {ex : List Region} {ro : List Nat} {ret : BitVec 64} :
+    (c.env m ex ro ret).load 0 o n = (c.env m1 [] [] 0).load 0 o n := by
   unfold Env.load
   rw [E1.env_base0, E1.env_base0]
   congr 2
@@ -184,7 +185,7 @@ theorem rrSym_eval {P : PutCode} {e : Sym} (hok : rrSymOk P e = true) {s0 s : LS
   · rename_i x
     exact h.regs x (memR_iff.mp hok)
   · simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at hok
-    obtain ⟨⟨h0, h1⟩, h2⟩ := hok
+    obtain ⟨⟨⟨-, h0⟩, h1⟩, h2⟩ := hok
     exact frameLoad_eval h.frame h.on.frame_noWrap h0 h1 h2
   · cases hok
 
@@ -237,7 +238,7 @@ theorem fresh_blocks {s : LS} {σ' : RtState} {x' : ProverAsm.Model.Execute.Mem 
 /-- **`Mem::conflict`** (from `iC`, the `Mem` in `mr`): the cell `a` below `used` written with
 another word, the put failing: the error exit, or a stop. -/
 theorem put_conf (hpl : Placed ExecuteMem.code k) (hC : MemConflictSpec c.rt c.S)
-    {P : PutCode} (hW : PutWalks P hl)
+    {P : PutCode} (hW : PutLookWalks P hl)
     {s0 s : LS} {m0 m1 m : MachineData} (h : PutSt c hl s0 L m0 P.rs m1 s m) {a : Nat} {v : E}
     (ha : a < maxCells) (hlt : a < s.mem.used)
     (hrr : P.rr.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 a)
@@ -338,7 +339,7 @@ theorem spreadRetOk_at {P : PutCode} {lf : Leaf} (h : spreadRetOk P hl lf = true
 the `linked` flag `lkd`; the put `Mem::spread` of `s1`'s `Mem` if linked, else `s1`'s `Mem`. Then a
 stop, the error exit, or a continuation with `PutPost`. -/
 theorem put_after (hpl : Placed ExecuteMem.code k) (hSp : MemSpreadSpec c.rt c.S)
-    {P : PutCode} (hW : PutWalks P hl)
+    {P : PutCode} (hW : PutLookWalks P hl)
     {s0 s s1 : LS} {m0 m1 m : MachineData} (h : PutSt c hl s0 L m0 P.rs m1 s1 m) {a : Nat} {v : E}
     (ha : a < maxCells) (hrr : P.rr.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 a)
     (hmr : reg m P.mr = c.ma) (hv : WordE m1.dmem (c.slot P.q) v) {lkd : Bool}

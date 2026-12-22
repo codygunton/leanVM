@@ -161,8 +161,8 @@ theorem limb_put (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S)
   have hstep : ∀ {r}, putEach s.mem (s.r.fp + base) (j + 1) (fl s value) = r ↔
       s1.mem.put a (fl s value j) = r := by
     intro r; rw [putEach_succ, hpe, ha]; rfl
-  refine (put_cell k hpl c hG hC hSp P true hW s s1 L m m1 h a (fl s value j) ha' hr hrr
-    (fun _ ↦ hmr) hv he0 he8 he16 i hi).mono fun st hp ↦ ?_
+  refine (put_cell k hpl c hG hC hSp P true hW.toPutLookWalks s s1 L m m1 h a (fl s value j) ha' hr
+    hrr (fun _ ↦ hmr) hv he0 he8 he16 i (hi.imp_right fun h ↦ ⟨h.1, h.2, hW⟩)).mono fun st hp ↦ ?_
   rcases hp with hstop | ⟨hpc, kl, s', eb, f, hon, hst, herr, hfresh, hput, hks, hes⟩ |
     ⟨hpc, s', hst, hput, hrm⟩
   · exact .inl (.inr hstop)

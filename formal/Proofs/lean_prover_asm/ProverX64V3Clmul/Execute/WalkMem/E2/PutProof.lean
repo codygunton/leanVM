@@ -84,7 +84,8 @@ end
 
 /-- **A frame slot `16`-aligned** (`alignFactAt`): region `0`'s `o`, `o ≡ 8 (mod 16)`, is
 `R + (o - 8)`, `R` `16`-aligned (`On`). -/
-theorem On.alignAt {s : LS} {m : MachineData} (h : On c s L m) {ex : List Region} {ro : List Nat}
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.alignAt {s : LS} {m : MachineData}
+    (h : On c s L m) {ex : List Region} {ro : List Nat}
     {ret : BitVec 64} {o : Nat} (ho : o % 16 = 8) (hle : o ≤ frameBytes) :
     ((alignFactAt 0 o 16).1.eval (c.env m ex ro ret)).toNat < (alignFactAt 0 o 16).2 := by
   have hb0 : (c.env m ex ro ret).regions[0]? = some (c.R - 8#64, frameBytes) := rfl
@@ -96,7 +97,7 @@ theorem On.alignAt {s : LS} {m : MachineData} (h : On c s L m) {ex : List Region
   simp only [alignFactAt, Sym.eval, BinOp.apply, low_W64, ext_W64, BitVec.toNat_and]
   rw [Env.base_eq hb0, show (BitVec.ofNat 64 (16 - 1)).toNat = 2 ^ 4 - 1 from rfl,
     Nat.and_two_pow_sub_one_eq_mod, BitVec.toNat_add, hR8, BitVec.ofInt_natCast,
-    BitVec.toNat_ofNat, Nat.mod_eq_of_lt (n := o) (by omega),
+    BitVec.toNat_ofNat, Nat.mod_eq_of_lt (a := o) (b := 2 ^ 64) (by omega),
     Nat.mod_mod_of_dvd _ (by decide : 2 ^ 4 ∣ 2 ^ 64)]
   omega
 
@@ -143,7 +144,7 @@ theorem lookLeafOk_ret [Kraken.Labels] {env : Env} {k : Nat} {P : PutCode} {lf :
 /-- **The lookup** (from `iL`): the cell `a` below `used`, the loop at `s` (`PutSt`) at `m`, the
 registers `rs ++ rl` as at the put's start `m1`. -/
 theorem put_look (hpl : Placed ExecuteMem.code k) (hC : MemConflictSpec c.rt c.S)
-    (hSp : MemSpreadSpec c.rt c.S) {P : PutCode} (hW : PutWalks P hl)
+    (hSp : MemSpreadSpec c.rt c.S) {P : PutCode} (hW : PutLookWalks P hl)
     {s0 s : LS} {m0 m1 m : MachineData} (h : PutSt c hl s0 L m0 P.rs m1 s m) {a : Nat} {v : E}
     (ha : a < maxCells) (hlt : a < s.mem.used)
     (hreg : ∀ x ∈ P.rs ++ P.rl, reg m x = reg m1 x)
@@ -365,7 +366,7 @@ theorem put_growCall (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S
       P.r.eval (c.env m1 [] [] 0) :=
     laneSym_eval hrR (fun _ _ ↦ rfl) (fun _ _ _ ↦ rfl) h.on.frame_noWrap
   have hrsiN : (reg st1.data .rsi).toNat = a := by
-    rw [hm1.regs .rsi _ hrsi1, hrJ, hr, E1.toNat_ofNat_lt (by omega)]
+    rw [show reg st1.data .rsi = _ from hm1.regs .rsi _ hrsi1, hrJ, hr, E1.toNat_ofNat_lt (by omega)]
   refine memCallE h.on hwf hm1 hrsp1 hw1 hff1 hpc1 (hG s.σ s.hm s.mem s.tb)
     (fun _ _ _ _ hP ↦ ⟨by rw [hrdi]; exact hP, by rw [hrsiN]; exact ha32, by rw [hrsiN]; exact hge⟩)
     (ret' := fun x' eb _ _ ↦ x' = s.mem.grow a ∧ eb = []) (Wc := fun _ ↦ False)
@@ -388,16 +389,16 @@ theorem put_growCall (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S
   obtain ⟨hst3, hreg3⟩ := hst2.quiet hwf2 hm3 hcGR (fun x hx ↦ List.mem_append_left _ hx)
   have hlt : a < (s.mem.grow a).used := by
     simp [ProverAsm.Model.Execute.Mem.grow, ProverAsm.Model.Execute.Mem.reserve]
-  refine ev_at hpc3 ((put_look hpl hC hSp hW hst3 ha hlt
+  refine ev_at hpc3 ((put_look hpl hC hSp hW.toPutLookWalks hst3 ha hlt
     (fun x hx ↦ (hreg3 x hx).trans (hreg2 x hx)) hr hrr hmr hv he0 he8 he16).mono fun st hp ↦ PutPost.congr ?_ hp)
   exact (E2.put_grow s.mem v hge).symm
 
 /-- **One inlined put** (`PutCellOk`). -/
 theorem put_cell : PutCellOk := by
   intro k hpl c hG hC hSp P hl hW s0 s L m0 m1 h a v ha hr hrr hmr hv he0 he8 he16 i hi
-  rcases hi with ⟨rfl, hlt⟩ | ⟨rfl, hge⟩
+  rcases hi with ⟨rfl, hlt⟩ | ⟨rfl, hge, hWG⟩
   · exact put_look hpl hC hSp hW h ha hlt (fun _ _ ↦ rfl) hr hrr hmr hv he0 he8 he16
-  · exact put_growCall hpl hG hC hSp hW h ha hge hr hrr hmr hv he0 he8 he16
+  · exact put_growCall hpl hG hC hSp hWG h ha hge hr hrr hmr hv he0 he8 he16
 
 #guard_axioms put_cell
 

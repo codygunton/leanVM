@@ -255,9 +255,9 @@ theorem body_step (hputc : PutCellOk) (hpl : Placed ExecuteMem.code k) (hG : Mem
         (i = putBD.iG ∧ s'.mem.used ≤ bb + j) →
         Eventually (step1 Host.exe) (PutPost c k true s L m putBD d1 s' (bb + j) (bitOf v j))
           ⟨d1, Host.addrOf (k + i)⟩ := fun hi' ↦
-      hputc k hpl c hG hC hSp putBD true putBD_walks s s' L m d1 hPS (bb + j) (bitOf v j) ha
-        hr15 hrbx (fun _ ↦ hr13) hv hr14 (by rw [(bitOf_lanes v j).2.1]; rfl)
-        (by rw [(bitOf_lanes v j).2.2]; rfl) _ hi'
+      hputc k hpl c hG hC hSp putBD true putBD_walks.toPutLookWalks s s' L m d1 hPS (bb + j)
+        (bitOf v j) ha hr15 hrbx (fun _ ↦ hr13) hv hr14 (by rw [(bitOf_lanes v j).2.1]; rfl)
+        (by rw [(bitOf_lanes v j).2.2]; rfl) _ (hi'.imp_right fun h ↦ ⟨h.1, h.2, putBD_walks⟩)
     have hrun : Eventually (step1 Host.exe) (PutPost c k true s L m putBD d1 s' (bb + j) (bitOf v j))
         ⟨d1, pc1⟩ := by
       rcases hi with ⟨h, hlt⟩ | ⟨h, hge⟩
