@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.Execute.WalkMem.ErrCall
+public import ProverX64V3Clmul.Execute.WalkMem.Top
+public import ProverX64V3Clmul.Execute.WalkMem.StepTrans
 public import ProverX64V3Clmul.Execute.WalkMem.Jt
 public meta import ProverX64V3Clmul.Execute.WalkMem.Jt
 public import Elf.X64.Sym.WalkCmd
@@ -57,13 +59,11 @@ theorem w1186_leaf : (∀ i < 8, findWrite 1 (0 + i) w1186.S0.mem = some (.reg .
 theorem byteOf_trunc8 (x : BitVec 64) : Sym.byteOf (UnOp.apply .trunc .W8 x) 0 = Sym.byteOf x 0 := by
   apply UInt8.toNat_inj.mp
   simp [Sym.byteOf, UnOp.apply, low, ext, Width.bits]
-  omega
 
 /-- The low byte of a zero extension from 8 bits. -/
 theorem byteOf_zext8 (x : BitVec 64) : Sym.byteOf (UnOp.apply (.zext .W8) .W32 x) 0 = Sym.byteOf x 0 := by
   apply UInt8.toNat_inj.mp
   simp [Sym.byteOf, UnOp.apply, low, ext, Width.bits]
-  omega
 
 variable [Host] {k : Nat} {c : Ctx} {s : LS} {L : Nat}
 
@@ -107,7 +107,8 @@ theorem ErrStaged.of_leaf {m m' : MachineData} (h : On c s L m) {ret : BitVec 64
     exact hbyte 8 (by decide) (by decide) (by decide) rfl
   · have := Match.copy_bytes hm hcp hb0 (by omega) (fun j hj ↦ by
       have := hmap (9 + j) (by omega); rwa [show 152 + (9 + j) = 161 + j by omega] at this) i hi
-    rw [this, show 161 + i = 152 + (9 + i) by omega, ← hslot] <;> rfl
+    rw [this, show 161 + i = 152 + (9 + i) by omega, ← hslot]
+    rfl
 
 /-- **The error's second staging** (`.LExecuteMem_1179`, 8118): from the loop at `s` with the
 error staged at `472`, it staged at `760` at 8144, the loop still at `s`, the locals kept. -/
@@ -190,7 +191,8 @@ theorem exit_1186 (hpl : Placed ExecuteMem.code k) {st : MachineState} (h : On c
       rw [byteOf_trunc8]; rfl
     · have := Match.copy_bytes hm' hcp hb1 (by decide) hmap (i - 9) (by omega)
       rw [show 9 + (i - 9) = i by omega] at this
-      rw [this, Env.base_eq hb0, hE9 (i - 9) (by omega), show 9 + (i - 9) = i by omega]
+      rw [this, Env.base_eq hb0]
+      exact (hE9 (i - 9) (by omega)).trans (by rw [show 9 + (i - 9) = i by omega])
   obtain ⟨hon', kl, hlift, herr⟩ := h.err_exit hm' hrsp hww hnew ht h5 hres
   exact ⟨hpc', hon', kl, hlift, herr⟩
 
@@ -205,8 +207,9 @@ slot `144` to the result and jumps to the error exit (7658) unless the result is
 the locals kept and the loop in a state of the call's runtime, the error at the result, its blocks
 new; or a stop. -/
 theorem oom_exit (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.S)
-    (hbaby : BabyBlocksPos) {i0 i1 j q : Nat} {S1 S3 S4 : SState}
-    (hw1 : run ExecuteMem.code jt [] i0 (handlerS [] [] [] []) = some [⟨[], S1, .call execErrorNewLabel i1⟩])
+    (hbaby : BabyBlocksPos) {i0 i1 j : Nat} {S1 S3 S4 : SState} {rs : Sym}
+    (hw1 : run ExecuteMem.code jt [] i0 (handlerS [] [] [] []) =
+      some [⟨[], S1, .call execErrorNewLabel i1⟩])
     (h1 : S1.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 472, 4, .lit 6⟩] ∧
       S1.reg .rdi = some (.ptr 0 152) ∧ S1.reg .rcx = some (.ptr 0 472) ∧
       S1.reg .rsi = some rs ∧ S1.reg .rsp = some (.ptr 0 0) ∧
@@ -339,7 +342,7 @@ theorem oom_exit (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.
     rfl
   rw [hrdi] at hnew
   obtain ⟨hon3, kl3, hlift, herr⟩ := hon2.err_exit hm3 hrsp3 hww3 hnew htag2 (by decide) hres
-  exact ⟨kl1.trans (kl2.trans kl3), s2, eb, hon3, hlift hstep2, herr, hfresh, rfl, rfl⟩
+  exact ⟨KeepsLocals.trans kl1 (KeepsLocals.trans kl2 kl3), s2, eb, hon3, hlift hstep2, herr, hfresh, rfl, rfl⟩
 
 end
 
