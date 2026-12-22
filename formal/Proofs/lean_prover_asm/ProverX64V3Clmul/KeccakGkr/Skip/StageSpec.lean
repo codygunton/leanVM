@@ -25,8 +25,12 @@ open ProverX64V3Clmul.KeccakGkr.SkipClmulSkipBlockClosure1
 
 @[expose] public section
 
-/-- The label `.LCPI236_<n>`. -/
-def lcpi (n : Nat) : Label := ".LCPI236_" ++ toString n
+/-- The label `.LCPI236_<n>` (`n` from `1` to `15`). -/
+def lcpi : Nat → Label
+  | 1 => ".LCPI236_1" | 2 => ".LCPI236_2" | 3 => ".LCPI236_3" | 4 => ".LCPI236_4"
+  | 5 => ".LCPI236_5" | 6 => ".LCPI236_6" | 7 => ".LCPI236_7" | 8 => ".LCPI236_8"
+  | 9 => ".LCPI236_9" | 10 => ".LCPI236_10" | 11 => ".LCPI236_11" | 12 => ".LCPI236_12"
+  | 13 => ".LCPI236_13" | 14 => ".LCPI236_14" | _ => ".LCPI236_15"
 
 /-- The bytes of `.LCPI236_<n>` (`n` from `1` to `15`): the 32-byte nibble tables, two copies of
 16 bytes, and the broadcast constants `5`, `10` (two bytes) and `15` (one). -/

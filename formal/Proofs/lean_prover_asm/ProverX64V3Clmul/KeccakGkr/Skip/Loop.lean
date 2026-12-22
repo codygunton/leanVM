@@ -20,6 +20,7 @@ namespace ProverX64V3Clmul.KeccakGkr.Skip
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverAsm.Model.KeccakGkr ProverAsm.Model.KeccakGkr.Clmul
 open ProverX64V3Clmul.KeccakGkr.SkipClmulSkipBlockClosure1
+open ProverX64V3Clmul.Pool (exec_at_ro load_eq_wordOf)
 
 @[expose] public section
 
@@ -709,6 +710,159 @@ theorem claim_loop (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S S' j : 
     · exact .inl h
     rw [show List.range' t (n + 1 + 1) = t :: List.range' (t + 1) (n + 1) from rfl, List.foldl_cons]
     exact .inr ⟨h1, h2, h3, h4, h5, h6⟩
+
+omit [Host] in
+/-- Two bytes `b0`, `b1` in memory, as a word. -/
+theorem wordOf_two {d : DataMem} {a : BitVec 64} {b0 b1 : UInt8} (h : BytesAt d a [b0, b1]) :
+    wordOf d a 2 = b0.toNat + b1.toNat * 256 := by
+  unfold wordOf
+  rw [show List.range 2 = [0, 1] from rfl]
+  simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil]
+  rw [h 0 (by simp), h 1 (by simp)]
+  simp
+
+omit [Host] in
+/-- `b43`'s masks: the bytes of the broadcast words. -/
+theorem mask_bytes : ∀ i (h : i < 64), Sym.byteOf (if i < 32 then 0xff00ff00ff00ff00#64
+    else 0x00ff00ff00ff00ff#64) (i % 8) = maskBytes[i]'(show i < 64 from h) := by decide
+
+omit [Host] in
+theorem frame_alignAt [Kraken.Labels] {env : Env} {F : BitVec 64} {o : Nat}
+    (hb : env.base 0 = F - 8#64) (hF8 : (F - 8#64).toNat + 8 = F.toNat) (hal : F.toNat % 32 = 0)
+    (hN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64) (ho : o < 33896) (ho32 : o % 32 = 8) :
+    ((alignFactAt 0 o 32).1.eval env).toNat < 1 := by
+  simp only [alignFactAt, Sym.eval, BinOp.apply, low_W64, ext_W64, hb]
+  rw [BitVec.ofInt_natCast, BitVec.toNat_and,
+    show (BitVec.ofNat 64 (32 - 1)).toNat = 2 ^ 5 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod,
+    toNat_add_ofNat _ _ (by omega)]
+  omega
+
+/-- **The claim's start** (`b43`): the masks at `F + 3680` from `.LCPI236_10` and `.LCPI236_5`,
+the slot (R12) at `F + 464`, the task closure (R13) at `F + 240`, R14 `F + 3816`; on to `b44`, the
+other registers and the direction flag kept, memory kept but for those words. -/
+theorem claim_start (hp : Placed code k) {F : BitVec 64} {st : MachineState}
+    (hpc : st.pc = Host.addrOf (k + b43Offset)) (hrsp : rspOf st.data = F)
+    (hfrM : Mapped st.data.dmem (F - 8#64) 33896) (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64)
+    (hal : F.toNat % 32 = 0)
+    (h5 : BytesAt st.data.dmem (addrOf (lcpi 5)) [255, 0]) (hN5 : NoWrap (addrOf (lcpi 5)) 2)
+    (h10 : BytesAt st.data.dmem (addrOf (lcpi 10)) [0, 255]) (hN10 : NoWrap (addrOf (lcpi 10)) 2)
+    (hap5 : Apart (F - 8#64) 33896 (addrOf (lcpi 5)) 2)
+    (hap10 : Apart (F - 8#64) 33896 (addrOf (lcpi 10)) 2) :
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b44Offset) ∧
+      rspOf st'.data = F ∧ reg st'.data .r14 = F + 3816#64 ∧
+      (∀ r, r ≠ .r14 → r ≠ .rsp → reg st'.data r = reg st.data r) ∧ st'.data.df = st.data.df ∧
+      Kept st.data.dmem st'.data.dmem ∧
+      (∀ p, ¬ InRange (F + 240#64) 8 p → ¬ InRange (F + 464#64) 8 p →
+        ¬ InRange (F + 3680#64) 64 p → st'.data.dmem.get? p = st.data.dmem.get? p) ∧
+      WordAt st'.data.dmem (F + 240#64) 8 (reg st.data .r13).toNat ∧
+      WordAt st'.data.dmem (F + 464#64) 8 (reg st.data .r12).toNat ∧
+      BytesAt st'.data.dmem (F + 3680#64) maskBytes) st := by
+  have hz : ∀ n : Nat, BitVec.ofInt 64 (n : Int) = BitVec.ofNat 64 n := fun n ↦ BitVec.ofInt_natCast 64 n
+  have hF8 : (F - 8#64).toNat + 8 = F.toNat := by bv_omega
+  let env : Env := { Env.ofMachine st.data [(F - 8#64, 33896), (addrOf (lcpi 5), 2),
+    (addrOf (lcpi 10), 2)] with roRegions := [1, 2] }
+  have hmB : ∀ {a : BitVec 64} {b0 b1 : UInt8}, BytesAt st.data.dmem a [b0, b1] →
+      Mapped st.data.dmem a 2 := fun h i hi ↦ by rw [h i hi]; rfl
+  have hwf : env.WFRo := by
+    refine Env.wf_of_ro ⟨⟨hfrM, show NoWrap (F - 8#64) 33896 from hfrN⟩, ⟨hmB h5, hN5⟩,
+      ⟨hmB h10, hN10⟩, trivial⟩ ?_
+    intro r r' b b' n n' hro hne h1 h2
+    have hr : r < 3 := (List.getElem?_eq_some_iff.mp h1).1
+    have hr' : r' < 3 := (List.getElem?_eq_some_iff.mp h2).1
+    have hr0 : r = 0 := by simp only [env, List.mem_cons, List.not_mem_nil] at hro; omega
+    subst hr0
+    simp only [env, Env.ofMachine_regions, List.getElem?_cons_zero, Option.some.injEq,
+      Prod.mk.injEq] at h1
+    obtain ⟨rfl, rfl⟩ := h1
+    rcases (show r' = 1 ∨ r' = 2 by omega) with rfl | rfl <;>
+      simp only [env, Env.ofMachine_regions, List.getElem?_cons_succ, List.getElem?_cons_zero,
+        Option.some.injEq, Prod.mk.injEq] at h2 <;> obtain ⟨rfl, rfl⟩ := h2
+    · exact hap5
+    · exact hap10
+  have hb0 : env.base 0 = F - 8#64 := rfl
+  have hm : Match env t43S st.data := by
+    have hm0 := match_ofMachine_ro (m := st.data)
+      (regions := [(F - 8#64, 33896), (addrOf (lcpi 5), 2), (addrOf (lcpi 10), 2)])
+      (vars := fun _ ↦ 0) (ret := 0) (ro := [1, 2]) (sregions := [33896, 2, 2])
+      (known := [(.rsp, .ptr 0 8)]) (labels := [(".LCPI236_5", 1), (".LCPI236_10", 2)])
+      (bounds := []) (aliases := []) ⟨rfl, rfl, rfl, trivial⟩ ⟨?_, trivial⟩ ⟨rfl, rfl, trivial⟩
+      trivial trivial
+    · exact (hm0.withBound (frame_alignAt hb0 hF8 hal hfrN (by decide) (by decide))).withBound
+        (frame_alignAt hb0 hF8 hal hfrN (by decide) (by decide))
+    show reg st.data .rsp = F - 8#64 + BitVec.ofInt 64 8
+    rw [show BitVec.ofInt 64 8 = 8#64 from hz 8, BitVec.sub_add_cancel]
+    exact hrsp
+  obtain ⟨hx, hmem, hr1312, hmask, hr14, hrsp43, hk⟩ := t43_out
+  refine exec_at_ro (b43_in_code.trans hp.1 (by decide)) t43.run hwf
+    (fun _ h ↦ by rw [hx] at h; cases h) hpc hm fun s1 hm1 hpc1 ↦ .done _ ?_
+  rw [hx] at hpc1
+  have hreg : ∀ {r : Reg64} {v : Sym}, t43.out.reg r = some v → reg s1.data r = v.eval env :=
+    fun h ↦ hm1.regs _ _ h
+  have hW : ∀ {o : Nat} {v : Sym}, o + 8 ≤ 33896 →
+      (∀ i < 8, findWrite 0 (o + i) t43.out.mem = some (v, i)) →
+      WordAt s1.data.dmem (F - 8#64 + BitVec.ofNat 64 o) 8 (v.eval env).toNat :=
+    fun ho h ↦ ProverX64V3Clmul.Pool.GPowers.wordAt_of_bytesAt
+      (hm1.bytesAt_write (r := 0) (o := _) (n := 8) rfl ho h)
+  have hl5 : env.load 1 0 2 = 255#64 := by
+    rw [load_eq_wordOf, show env.base 1 + BitVec.ofNat 64 0 = addrOf (lcpi 5) by
+      rw [BitVec.add_zero]; rfl, wordOf_two (show BytesAt env.mem0 _ _ from h5)]; rfl
+  have hl10 : env.load 2 0 2 = 65280#64 := by
+    rw [load_eq_wordOf, show env.base 2 + BitVec.ofNat 64 0 = addrOf (lcpi 10) by
+      rw [BitVec.add_zero]; rfl, wordOf_two (show BytesAt env.mem0 _ _ from h10)]; rfl
+  have hbc1 : (bcS 1).eval env = 0x00ff00ff00ff00ff#64 := by
+    simp only [bcS, Sym.eval, hl5]; decide
+  have hbc2 : (bcS 2).eval env = 0xff00ff00ff00ff00#64 := by
+    simp only [bcS, Sym.eval, hl10]; decide
+  have e240 : F + 240#64 = F - 8#64 + BitVec.ofNat 64 248 := by bv_omega
+  have e464 : F + 464#64 = F - 8#64 + BitVec.ofNat 64 472 := by bv_omega
+  have e3680 : F + 3680#64 = F - 8#64 + BitVec.ofNat 64 3688 := by bv_omega
+  refine ⟨hpc1.trans (by rw [Nat.add_assoc, b43_next]), ?_, ?_, fun r h1 h2 ↦ ?_, hm1.df,
+    hm1.kept_ro hwf, fun p h1 h2 h3 ↦ ?_, ?_, ?_, fun i hi ↦ ?_⟩
+  · show reg s1.data .rsp = F
+    rw [hreg hrsp43]
+    show F - 8#64 + BitVec.ofInt 64 8 = F
+    rw [show BitVec.ofInt 64 8 = 8#64 from hz 8, BitVec.sub_add_cancel]
+  · rw [hreg hr14]
+    show F - 8#64 + BitVec.ofInt 64 3824 = F + 3816#64
+    rw [show BitVec.ofInt 64 3824 = 3824#64 from hz 3824]
+    bv_omega
+  · rw [hreg (hk r (mem_allRegs r) (by
+      simp only [List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true]
+      exact ⟨bne_of_ne h1, bne_of_ne h2⟩))]
+    rfl
+  · refine sameOutside_of_match hwf hm1 rfl rfl (fun w hw ↦ (hmem w hw).1) p fun ⟨w, hw, hw1, hw2⟩ ↦ ?_
+    rw [e240, inRange_win (by omega) (by decide)] at h1
+    rw [e464, inRange_win (by omega) (by decide)] at h2
+    rw [e3680, inRange_win (by omega) (by decide)] at h3
+    rcases (hmem w hw).2 with ⟨ho, hn⟩ | ⟨ho, hn⟩ | ⟨ho, hn⟩ <;> omega
+  · rw [e240]
+    exact hW (by decide) fun i hi ↦ (hr1312 i hi).1
+  · rw [e464]
+    exact hW (by decide) fun i hi ↦ (hr1312 i hi).2
+  · have hl : maskBytes.length = 64 := rfl
+    have hi' : i < 64 := by rw [← hl]; exact hi
+    by_cases h32 : i < 32
+    · have hw := hm1.bytesAt_write (r := 0) (o := 3688 + 8 * (i / 8)) (n := 8) rfl (by omega)
+        fun b hb ↦ (hmask (i / 8) (by omega) b hb).1
+      have := hw (i % 8) (by simp; omega)
+      rw [BitVec.add_assoc, ← BitVec.ofNat_add, show 3688 + 8 * (i / 8) + i % 8 = 3688 + i by omega,
+        BitVec.ofNat_add, ← BitVec.add_assoc, ← e3680] at this
+      rw [this, List.getElem_map, List.getElem_range, hbc2]
+      have := mask_bytes i hi'
+      simp only [h32, ↓reduceIte] at this
+      rw [this]
+      rfl
+    · have hw := hm1.bytesAt_write (r := 0) (o := 3720 + 8 * (i / 8 - 4)) (n := 8) rfl (by omega)
+        fun b hb ↦ (hmask (i / 8 - 4) (by omega) b hb).2
+      have := hw (i % 8) (by simp; omega)
+      rw [BitVec.add_assoc, ← BitVec.ofNat_add,
+        show 3720 + 8 * (i / 8 - 4) + i % 8 = 3688 + i by omega,
+        BitVec.ofNat_add, ← BitVec.add_assoc, ← e3680] at this
+      rw [this, List.getElem_map, List.getElem_range, hbc1]
+      have := mask_bytes i hi'
+      simp only [h32, ↓reduceIte] at this
+      rw [this]
+      rfl
 
 end
 

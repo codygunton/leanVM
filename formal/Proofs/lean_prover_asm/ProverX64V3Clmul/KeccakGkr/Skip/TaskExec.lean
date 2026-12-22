@@ -60,6 +60,21 @@ sym_part t50 := exec b50 (callS "memset")
 
 @[expose] public section
 
+/-- `b43`'s broadcast of the two bytes at region `r` to a word. -/
+def bcS (r : Nat) : Sym :=
+  let x : Sym := .bin .or .W64 (.un .trunc .W16 (.load r 0 2))
+    (.bin .shl .W64 (.un .trunc .W16 (.load r 0 2)) (.lit 16))
+  .bin .or .W64 x (.bin .shl .W64 x (.lit 32))
+
+theorem t43_out : t43.exit = .fall ∧
+    (∀ w ∈ t43.out.mem, w.r = 0 ∧ (w.off = 248 ∧ w.n = 8 ∨ w.off = 472 ∧ w.n = 8 ∨
+      3688 ≤ w.off ∧ w.off + w.n ≤ 3752)) ∧
+    (∀ i < 8, findWrite 0 (248 + i) t43.out.mem = some (.reg .r13, i) ∧
+      findWrite 0 (472 + i) t43.out.mem = some (.reg .r12, i)) ∧
+    (∀ q < 4, ∀ b < 8, findWrite 0 (3688 + 8 * q + b) t43.out.mem = some (bcS 2, b) ∧
+      findWrite 0 (3720 + 8 * q + b) t43.out.mem = some (bcS 1, b)) ∧
+    t43.out.reg .r14 = some (.ptr 0 3824) ∧ t43.out.reg .rsp = some (.ptr 0 8) ∧
+    KeepsBut t43.out [.r14, .rsp] := by decide +kernel
 theorem t44_out : t44.exit = .cond (.cmp .eq .W64 (.bin .and .W64 (.load 2 0 8) (.load 2 0 8)) (.lit 0))
       ".LSkipClmulSkipBlockClosure1_160" ∧ t44.out.mem = [] ∧
     t44.out.reg .rcx = some (.load 2 0 8) := by decide +kernel
