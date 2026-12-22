@@ -482,7 +482,7 @@ theorem newChunk (hpl : Placed ExecuteMem.code k) (hmal : MallocSpec c.rt c.S)
     slot_load (o := 1632) hlenW
   have hl1624 : (c.env st2.data [] [] ret2).load 0 1624 8 = BitVec.ofNat 64 T.outer.cap.toNat :=
     slot_load (o := 1616) hcapW
-  have hfull := full_eval' hl1640 hl1624 hlen64 hcap64
+  have hfull := full_evalJ hl1640 hl1624 hlen64 hcap64
   have hfrB : ∀ {x : MachineData}, x.dmem = st2.data.dmem → FrameKeptJ c m x := fun hd p hp _ ↦ by
     rw [hd]; exact hfrA p hp
   refine walk_then hpl w4007 hwf2 ⟨trivial, trivial, rfl, trivial⟩ hpc2 hm2
@@ -494,7 +494,7 @@ theorem newChunk (hpl : Placed ExecuteMem.code k) (hmal : MallocSpec c.rt c.S)
     refine walk_then hpl Set.wNull hwfN ⟨rfl, trivial⟩ hpcN hmN' ⟨fun st ⟨_, _, hpc⟩ ↦ ?_, trivial⟩
     exact .done _ (.inr (hpc.call_stop fun st h ↦ ⟨_, by simp [stopEntries], h⟩))
   · -- The chunks' `Vec` has room: the header.
-    have hrax : reg st2.data .rax ≠ 0 := null_eval' hcB.2.1
+    have hrax : reg st2.data .rax ≠ 0 := null_evalJ hcB.2.1
     have hne : len ≠ T.outer.cap.toNat := by
       have h1 := hfull.symm.trans hcB.1
       simpa using h1
@@ -525,7 +525,7 @@ theorem newChunk (hpl : Placed ExecuteMem.code k) (hmal : MallocSpec c.rt c.S)
       ((hmB.regs .rbx _ hbxB).trans hl1640) (hmB.regs .r15 _ h15B)
       ((hmB.regs .rbp _ hrbpB).trans hrbp2)
   · -- The chunks' `Vec` full: `grow_one`.
-    have hrax : reg st2.data .rax ≠ 0 := null_eval' hcA.2.1
+    have hrax : reg st2.data .rax ≠ 0 := null_evalJ hcA.2.1
     have heq : T.outer.cap.toNat = len := by
       have h1 := hfull.symm.trans hcA.1
       have h2 : len = T.outer.cap.toNat := by simpa using h1
