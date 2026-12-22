@@ -119,7 +119,7 @@ byte or the hint name's, none `Held` reads, none of the fixed locals; and none o
 theorem On.spills_ok (h : On c s L m) {ex : List Region} {ro : List Nat} {ret : BitVec 64}
     {lim : List (Nat × Nat × Nat)} {hl : Bool} (hok : frameFree hl ro lim = true) :
     ∀ p, limW (c.env m ex ro ret) lim p →
-      ((InRange (c.R - 8#64) frameBytes p ∨ InRange c.hintName.1 c.hintName.2 p) ∧
+      ((InRange (c.R - 8#64) frameBytes p ∨ c.memScratch p) ∧
         ¬ HeldReads c s p ∧ ¬ slotBytes c p) ∧
       ¬ (slotBytes c p ∨ iterBytes c p ∨ (hl ∧ hintLoopBytes c p)) := by
   have hnw := h.frame_noWrap
@@ -170,8 +170,8 @@ theorem On.spills_ok (h : On c s L m) {ex : List Region} {ro : List Nat} {ret : 
       unfold NoWrap at hnw'
       exact hnf (by rw [inRange_iff hnw']; omega)
   intro p hp
-  have hW : InRange (c.R - 8#64) frameBytes p ∨ InRange c.hintName.1 c.hintName.2 p :=
-    (hin p hp).imp (·.1) (·.1)
+  have hW : InRange (c.R - 8#64) frameBytes p ∨ c.memScratch p :=
+    (hin p hp).imp (·.1) (fun h ↦ .inl h.1)
   have hloc : ¬ (slotBytes c p ∨ iterBytes c p ∨ (hl ∧ hintLoopBytes c p)) := fun hp' ↦ by
     obtain ⟨r, hr, hr'⟩ := local_range hnw hp'
     exact hspill p hp r (.inr hr) hr'

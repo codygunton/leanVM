@@ -46,7 +46,7 @@ handler spills frame bytes and the hint name (`W0`, off what `Held` reads) and c
 theorem On.errNewPre {m0 m : MachineData} (h : On c s L m0)
     (hrsp : rspOf m = c.R - 8#64) (hdf : m.df = false) (hk0 : Kept m0.dmem m.dmem)
     {W0 : BitVec 64 → Prop} (hs0 : SameOutside m0.dmem m.dmem W0)
-    (hW0 : ∀ p, W0 p → (InRange (c.R - 8#64) frameBytes p ∨ InRange c.hintName.1 c.hintName.2 p) ∧
+    (hW0 : ∀ p, W0 p → (InRange (c.R - 8#64) frameBytes p ∨ c.memScratch p) ∧
       ¬ HeldReads c s p)
     {oo of : Nat} (hrdi : reg m .rdi = c.slot oo) (hoo : oo + 8 + errBytes ≤ frameBytes)
     (hrcx : reg m .rcx = c.slot of) (hof : of + 8 + faultBytes ≤ frameBytes)
@@ -106,7 +106,7 @@ runtime and `TABLE`, a `Step` from `m0` handing out the error's blocks `eb`, and
 theorem On.of_errNew {m0 m m' : MachineData} (h : On c s L m0)
     (hrsp : rspOf m = c.R - 8#64) (hdf : m.df = false) (hk0 : Kept m0.dmem m.dmem)
     {W0 : BitVec 64 → Prop} (hs0 : SameOutside m0.dmem m.dmem W0)
-    (hW0 : ∀ p, W0 p → (InRange (c.R - 8#64) frameBytes p ∨ InRange c.hintName.1 c.hintName.2 p) ∧
+    (hW0 : ∀ p, W0 p → (InRange (c.R - 8#64) frameBytes p ∨ c.memScratch p) ∧
       ¬ HeldReads c s p ∧ ¬ slotBytes c p)
     (hout : ∀ p, InRange (reg m .rdi) errBytes p →
       InRange (c.R - 8#64) frameBytes p ∧ ¬ HeldReads c s p ∧ ¬ slotBytes c p)
@@ -184,7 +184,7 @@ theorem On.of_errNew {m0 m m' : MachineData} (h : On c s L m0)
       omega
     · exact hno' h'
     · exact not_isNone_of_isSome hmap h'
-  obtain ⟨σ'', hm', tb', hon, hstep, rfl, hE⟩ :=
+  obtain ⟨σ'', hm', tb', hon, hstep, ⟨rfl, hE⟩, -⟩ :=
     h.of_memCall hrsp hk0 hs0 hW0 hmc (fun p hp ↦ hout p hp) hrsp' hbaby
   exact ⟨σ'', tb', eb, hon, hstep, hE, hfresh, hkeep⟩
 
