@@ -20,7 +20,9 @@ An `E` site that adds the product into a value it reads (an accumulator `c`, its
 or its low two with a high coefficient of zero) is stated as `c + a * b`. Two `F192x4` sites whose programs interleave are one program (`field_x4p`), and so is one
 `F192x4` site that loads a slot it stored; there a factor's coefficient may be read as the `xor` of two inputs (one
 of them a value of its own, an atom `e i`), and a result the program adds inputs to is stated as their sum with the
-product's coefficient. A site the pass cannot handle gets a reason. The pass does not handle sites that multiply by
+product's coefficient. An `E` site whose first factor is the constant `⟨1, 0, 0⟩` (the first product of an
+incomplete four-tuple's, `analyse_one`) is stated as that product, the table section's qwords it reads as
+hypotheses. A site the pass cannot handle gets a reason. The pass does not handle sites that multiply by other
 constants, that interleave with more than one site, that store a general register or store through a pointer to a
 slot they load, that write an address register, or that run through other control flow. An `E` site whose low
 coefficients the code between its instructions tests or loops over is split there (`split_parts`), a theorem for each
@@ -926,6 +928,78 @@ def analyse_site(site, consts, rng):
     raise Unhandled("the product is added to a value the program reads")
 
 
+def analyse_one(site, consts, rng):
+    """An `E` site whose first factor is the constant `⟨1, 0, 0⟩` (the first product of `Iterator::product` over an
+    incomplete four-tuple, which starts from one): each product's operand of that side is zero (a register `xor`ed
+    with itself), a qword of the table section, or an input that holds `1` or `0`. The second factor's forms are
+    Karatsuba's, as for any site, and the table section's qwords are hypotheses."""
+    sym = Sym()
+    m = Machine(sym, consts, ptr_stores=True)
+    m.run(site.body)
+    tables = find_tables(sym, consts, False)
+    if len(sym.products) != 6 or m.stores:
+        raise Unhandled("constant operand")
+    if any(x is None or y is None for x, y, _ in sym.products):
+        raise Unhandled("a product of a computed value")
+
+    def constant(op):
+        return not op or (len(op) == 1 and next(iter(op))[0] == "rip")
+    choices = []
+    for x, y, _ in sym.products:
+        if constant(x) and constant(y):
+            raise Unhandled("a product of two constants")
+        choices.append([(x, y)] if constant(x) else [(y, x)] if constant(y) else [(x, y), (y, x)])
+    order = {v: i for i, v in enumerate(livein_vars(m, False))}
+    for pick in itertools.product(*choices):
+        cvars = {varkey(t, False) for c, _ in pick for t in c if t[0] != "rip"}
+        if any(len(c) > 1 for c, _ in pick if c and next(iter(c))[0] != "rip"):
+            continue
+        bkeys = sorted({varkey(t, False) for _, b in pick for t in b}, key=lambda v: order.get(v, len(order)))
+        if cvars & set(bkeys) or any(t[0] in ("imm", "rip") for _, b in pick for t in b):
+            continue
+        for perm in itertools.permutations(MASKS):
+            # The constant operand of a product of form `m` is `m`'s first-factor coefficients at `⟨1, 0, 0⟩`.
+            want = [mk & 1 for mk in perm]
+            cval, ok = {}, True
+            for (c, _), w in zip(pick, want):
+                if not c:
+                    ok = ok and w == 0
+                elif next(iter(c))[0] == "rip":
+                    _, label, lane = next(iter(c))
+                    ok = ok and int.from_bytes(bytes(consts[label][8 * lane:8 * lane + 8]), "little") == w
+                else:
+                    k = varkey(next(iter(c)), False)
+                    ok = ok and cval.setdefault(k, w) == w
+            if not ok:
+                continue
+            # The second factor's forms, of the products by `1`: an operand of a product by zero is a free value.
+            nz = [(b, mk) for (_, b), mk, w in zip(pick, perm, want) if w]
+            keys = sorted({varkey(t, False) for b, _ in nz for t in b}, key=lambda v: order.get(v, len(order)))
+            idx = {v: i for i, v in enumerate(keys)}
+            planes = []
+            for bit in range(3):
+                rows = [(sum(1 << idx[varkey(t, False)] for t in b), mk >> bit & 1) for b, mk in nz]
+                planes.append(gf2_solutions(rows, len(keys)))
+            if not all(planes):
+                continue
+            for combo in itertools.product(*planes):
+                f = {k: sum(combo[bit][i] << bit for bit in range(3)) for k, i in idx.items()}
+                if any(mk == 0 for mk in f.values()):
+                    continue
+                side = {k: 1 for k in f}
+                for k, w in cval.items():
+                    # `a.c0` or `a.c1` at `⟨1, 0, 0⟩`: `1` or `0`.
+                    f[k], side[k] = (1 if w else 2), 0
+                res = simulate(site, f, side, tables, consts, rng, False, one=True)
+                if res is not None:
+                    data = finish(site, f, side, tables, m, res, False, consts, one=True)
+                    qword = lambda label, q: int.from_bytes(bytes(consts[label][8 * q:8 * q + 8]), "little")
+                    data["rip_consts"] = [(label, f"pair {qword(label, 0):#x} {qword(label, 1):#x}")
+                                          for label in sorted(m.rips) if ("rip", label) not in tables]
+                    return data
+    raise Unhandled("constant operand")
+
+
 def known_input(k, f, x4):
     """Whether an input is a product operand, or a lane whose other lane is one."""
     if k in f:
@@ -946,7 +1020,7 @@ def livein_vars(m, x4):
     return out
 
 
-def simulate(site, f, side, tables, consts, rng, x4, acc=False, split=False):
+def simulate(site, f, side, tables, consts, rng, x4, acc=False, split=False, one=False):
     """Run the program on random coefficients; the result's place if every trial matches, else None. With `acc`,
     the variables of side 2 are an accumulator's coefficients, which the result adds; with `acc=2`, its high
     coefficient is zero."""
@@ -956,6 +1030,8 @@ def simulate(site, f, side, tables, consts, rng, x4, acc=False, split=False):
         coef = [[[rng.getrandbits(64) for _ in range(lanes)] for _ in range(3)] for _ in range(3)]
         if acc == 2:
             coef[2][2] = [0] * lanes
+        if one:
+            coef[0] = [[1] * lanes, [0] * lanes, [0] * lanes]
         junk = {}
 
         def init(atom):
@@ -972,7 +1048,7 @@ def simulate(site, f, side, tables, consts, rng, x4, acc=False, split=False):
                 key, lane = atom, 0
             if key in f:
                 return form_value(f[key], side[key], coef, lane)
-            v = partner_value(key, f, side, coef, lane, x4)
+            v = None if one else partner_value(key, f, side, coef, lane, x4)
             if v is None:
                 v = junk.setdefault((key, lane), rng.getrandbits(64))
             return v
@@ -1092,8 +1168,9 @@ def reg_name(kind, n, width=None):
     return f"%{'xmm' if width == 2 else 'ymm'}{n}" if kind == "v" else f"%{n}"
 
 
-def finish(site, f, side, tables, m, res, x4, consts, acc=False):
-    """The data of the module: the inputs by side, the tables, the result's place."""
+def finish(site, f, side, tables, m, res, x4, consts, acc=False, one=False):
+    """The data of the module: the inputs by side, the tables, the result's place. With `one`, the first factor is
+    the constant `⟨1, 0, 0⟩` and a lane no product reads is a value of its own."""
     order = livein_vars(m, x4)
     tab_regs = sorted(t[1] for t in tables if t[0] == "v")
     rips = sorted(t[1] for t in tables if t[0] == "rip")
@@ -1123,11 +1200,14 @@ def finish(site, f, side, tables, m, res, x4, consts, acc=False):
                     sd = side[key]
                 else:
                     masks.append(None)
+            if sd is None and one:
+                # A register only products by zero read: values of their own.
+                sd = 1
             if sd is None:
                 continue
-            if masks[0] is None:
+            if masks[0] is None and not one:
                 masks[0] = masks[1]
-            if masks[1] is None:
+            if masks[1] is None and not one:
                 masks[1] = masks[0]
             vecs[sd].append((k[2], masks[0], masks[1], sd))
         elif k[0] == "in" and k[1] == "g":
@@ -1164,7 +1244,7 @@ def finish(site, f, side, tables, m, res, x4, consts, acc=False):
     if any(hk == sk and hd < off + 8 * n and off < hd + m.loads[(hk, hd)]
            for hk, hd in held for (off, n, _), sk in zip(m.stores, m.store_keys)):
         raise Unhandled("a load of a slot the program stores to later")
-    return dict(x4=False, vecs=vecs, gprs=gprs, mems=mems, acc=acc, held=held,
+    return dict(x4=False, vecs=vecs, gprs=gprs, mems=mems, acc=acc, held=held, one=one,
                 dead=dead_loads(m, f, x4), hal=hal, tab_regs=tab_regs, rips=rips, res=res, m=m, consts=consts)
 
 
@@ -1254,12 +1334,21 @@ def render(site, data, ns_prefix):
             hy.append(f"(h{i} : {text})")
             hn.append(f"h{i}")
             i += 1
+        free = []    # a qword of an operand's load that no product reads: a free value
+
+        def lane_str(mk, sd):
+            """A lane's value: its form, the constant first factor's coefficient (`one`), or a free value."""
+            if mk is None:
+                free.append(f"e{len(free)}")
+                return free[-1]
+            if data.get("one") and sd == 0:
+                return "1" if mk & 1 else "0"
+            return coef_str(mk, sd, True)
         for vs_, gs_ in zip(data["vecs"], data["gprs"]):
             for r, m0, m1, sd in vs_:
-                add(f"s.zmms.get (⸨reg| %xmm{r} ⸩) = pair {coef_str(m0, sd, True)} {coef_str(m1, sd, True)}")
+                add(f"s.zmms.get (⸨reg| %xmm{r} ⸩) = pair {lane_str(m0, sd)} {lane_str(m1, sd)}")
             for g, mask, sd in gs_:
-                add(f"s.regs.get (⸨reg| %{g} ⸩) = {coef_str(mask, sd)}")
-        free = []    # a qword of an operand's load that no product reads: a free value
+                add(f"s.regs.get (⸨reg| %{g} ⸩) = {lane_str(mask, sd)}")
         for key, disp, w, masks, sd in sorted(data["mems"], key=lambda t: t[4]):
             qs = []
             for mk in masks:
@@ -1277,6 +1366,10 @@ def render(site, data, ns_prefix):
             add(f"s.zmms.get (⸨reg| %xmm{r} ⸩) = FieldE.gSpill")
         for text in data.get("extra", []):
             add(text)
+        for t, (label, val) in enumerate(data.get("rip_consts", [])):
+            hy.append(f"(hk{t} : Mem.loadInt s.dmem (Kraken.label! \"{label}\").toBitVec 16 = some ({val}).toInt)")
+            hy.append(f"(hkal{t} : isAligned 16 (Kraken.label! \"{label}\").toBitVec = true)")
+            hn += [f"hk{t}", f"hkal{t}"]
     # A site that spills owns its table in the frame of `hmem`, so that a load of it after a store reads it.
     spill = any(k is None for _, k in data["res"]) if x4 else bool(data["m"].stores)
     for t, label in enumerate(data["rips"]):
@@ -1310,7 +1403,7 @@ def render(site, data, ns_prefix):
     thm.append((f"set_option maxHeartbeats {HEARTBEATS} in\n" if n > LONG else "") + f"theorem {tname} [Kraken.Labels] (n : Fin {n} → Nat) (s : MachineData) (pc : Int64)\n"
        f"    (ret : Int64 → MachineData → Effects) (post : MachineState → Prop) "
        + ("(a b : Fin 3 → BitVec 256)\n    (R : Mem 64 → Prop) (hal : s.regs.rsp.toBitVec.toNat % 32 = 0)\n"
-          if x4 else f"(a b{' c' if data['acc'] else ''} : F192)\n"
+          if x4 else f"({'' if data.get('one') else 'a '}b{' c' if data['acc'] else ''} : F192)\n"
           + ("    (R : Mem 64 → Prop)\n" if data["m"].stores else "")
           + ("    (hal : s.regs.rsp.toBitVec.toNat % 16 = 0)\n" if data["hal"] else "")) + params)
     for h in hy:
@@ -1378,7 +1471,7 @@ def render(site, data, ns_prefix):
                                                      for (o, nq, _), key in zip(stores, keys))
                        + f"] (HoldsL [{', '.join(holds)}] R) s.dmem)\n")
         value = (f"      F192.toE ⟨{lows[0]}, {lows[1]},\n"
-                 f"        regs.get (⸨reg| %{gp} ⸩)⟩ = {acc_e}a.toE * b.toE →\n")
+                 f"        regs.get (⸨reg| %{gp} ⸩)⟩ = {acc_e}{'(⟨1, 0, 0⟩ : F192)' if data.get('one') else 'a'}.toE * b.toE →\n")
         if "facts" in data:
             value = "".join(f"      {fact} →\n" for fact in data["facts"])
         thm.append(f"    (hpost : ∀ {binders},\n"
@@ -2046,6 +2139,9 @@ def generate(lines, rng):
             try:
                 data = analyse_site(site, consts, rng)
             except Unhandled as e:
+                if site.shape == "E mul" and str(e) == "constant operand":
+                    results.append((site, analyse_one(site, consts, rng), None))
+                    continue
                 if site.shape == "E mul" and (str(e).startswith("instruction test") or str(e) == "control flow"):
                     data = analyse_split(site, consts, rng, line_root)
                     data["site"] = site

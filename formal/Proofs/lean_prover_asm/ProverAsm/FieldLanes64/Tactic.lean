@@ -428,6 +428,14 @@ theorem lane_spill_high (d : BitVec 128) :
       gSpillOf (d.lane 64 1 >>> 60) := by
   rw [← take_64_eq_lane, spill_high]
 
+/-! A factor's zero coefficient, as the literal `0` of a constant factor (`⟨1, 0, 0⟩`) leaves it: its products
+vanish. -/
+theorem zero_clmul64 (b : BitVec 64) : BitVec.clmul (0 : BitVec 64) b = 0 := ProverAsm.Field.zero_clmul b
+theorem clmul_zero64 (a : BitVec 64) : BitVec.clmul a (0 : BitVec 64) = 0 := ProverAsm.Field.clmul_zero a
+theorem lane_zero128 (i : Nat) : (0 : BitVec (2 * 64)).lane 64 i = 0 := lane_zero_bv 64 i
+theorem xor_zero64 (x : BitVec 64) : x ^^^ (0 : BitVec 64) = x := BitVec.xor_zero
+theorem zero_xor64 (x : BitVec 64) : (0 : BitVec 64) ^^^ x = x := BitVec.zero_xor
+
 /-- A summand twice cancels: the step of `cancelProof`. -/
 theorem xor_cancel_left' {w : Nat} (x y : BitVec w) : x ^^^ (x ^^^ y) = y := by
   rw [← BitVec.xor_assoc, BitVec.xor_self, BitVec.zero_xor]
@@ -821,7 +829,12 @@ macro "field_close_e" : tactic => `(tactic| (
   simp only [F192.add, BitVec.zero_xor, FieldE.mul, F192Unreduced.reduce_eq, mulUnreduced_eq, reduce_eq_lanes,
     F192.mk.injEq,
     take_64_eq_lane, add_self_eq_shiftLeft_one, reduce_body', lane_spill_high, spill_high]
-  refine ⟨?_, ?_, ?_⟩ <;> simp only [lane_xor, lane_spill_high] <;> canonicalize <;>
+  -- A constant factor's zero coefficients (`⟨1, 0, 0⟩`): its products by zero vanish.
+  refine ⟨?_, ?_, ?_⟩ <;>
+  simp -failIfUnchanged only [BitVec.xor_self, BitVec.xor_zero, BitVec.zero_xor, xor_zero64, zero_xor64,
+    ProverAsm.Field.zero_clmul, ProverAsm.Field.clmul_zero, zero_clmul64, clmul_zero64, lane_zero_bv,
+    lane_zero128] <;>
+  simp only [lane_xor, lane_spill_high] <;> canonicalize <;>
   first | ac_rfl |
     (simp only [← reduce_body', BitVec.shiftLeft_xor_distrib, ← BitVec.shiftLeft_add,
       Nat.reduceAdd, BitVec.xor_assoc] <;> ac_rfl)))
