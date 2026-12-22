@@ -36,18 +36,14 @@ theorem cellAt_of_ge {b o : Nat} (h : maxCells ≤ b + o) : cellAt b o = .error 
 theorem store_conflict (x : Mem T) (a : Nat) (k : E)
     (h : ((x.ensure a).cells a).state = .written ∧ ((x.ensure a).cells a).word ≠ k) :
     x.store a k = .error (.conflict a ((x.ensure a).word a) k) := by
-  unfold Mem.store
-  rw [if_pos h]
-  rfl
+  simp only [Mem.store, if_pos h] <;> rfl
 
 /-- **The store**: the covered cell written with `k`, whether it was linked. -/
 theorem store_ok (x : Mem T) (a : Nat) (k : E)
     (h : ¬ (((x.ensure a).cells a).state = .written ∧ ((x.ensure a).cells a).word ≠ k)) :
     x.store a k = .ok (((x.ensure a).cells a).state == .linked,
       (x.ensure a).setCell a { (x.ensure a).cells a with word := k, state := .written }) := by
-  unfold Mem.store
-  rw [if_neg h]
-  rfl
+  simp only [Mem.store, if_neg h] <;> rfl
 
 /-- **`Set`'s step**, the cell in range: `put`, then `bump`, the pc one more. -/
 theorem runOp_set [GPowTable T] (plan : Plan) (ks : Array KeccakState) (x : Mem T) (r : Run)
