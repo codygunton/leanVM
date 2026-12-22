@@ -83,7 +83,7 @@ theorem log_miss_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Na
   refine flag hp hdk C hat1 hopt1 (fun st2 hat2 hnone hrax0 ↦ ?_) fun v hv st2 hat2 hdx ↦ ?_
   · -- `None`: the table unchanged, EAX `0`.
     have hr : c.t0.logMiss c.x c.bound = (none, c.t0) := by
-      rw [GPow.logMiss.eq_1, hnone]; rfl
+      rw [GPow.logMiss.eq_1, hnone, Option.elim_none]
     refine hret σ1 c.h0 c.t0 tb1 st2 hat2.tail (by rw [hr]) ?_
     rw [hr]
     exact ⟨by rw [hrax0]; rfl, fun _ h ↦ absurd h (by simp)⟩
@@ -92,20 +92,20 @@ theorem log_miss_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Na
     have hvm : v < maxIndex := Nat.lt_of_lt_of_le hvb hbnd
     have hv32 : v < 2 ^ 32 := by rw [maxIndex] at hvm; omega
     have hr : c.t0.logMiss c.x c.bound = (some v, c.t0.note v) := by
-      rw [GPow.logMiss.eq_1, hv]; rfl
+      rw [GPow.logMiss.eq_1, hv, Option.elim_some]
     obtain ⟨hinvg, hcovg, -, -⟩ := hinv.growTo hvm
     rw [GPow.covers_iff] at hcovg
     refine grow hp hdk C hext hstop hvm hat2 hdx fun st3 σ3 h3 hat3 h14 h15 hdx3 ↦ ?_
     refine pow4 hp hdk C hcovg hat3 h14 h15 fun st4 y hat4 hky hrsi4 hrdi4 hrcx4 hr84 hr94 hrdx4 ↦ ?_
     have hpow : (c.t0.growTo v).pow v = g ^ v := hinvg.pow_eq ((GPow.covers_iff _ _).mpr hcovg)
     have hky' : FindProof.kOf y = g ^ v := hky.trans hpow
-    refine probe hp hdk C hstop hat4 ⟨hrsi4, hrcx4, rfl⟩ hrdi4 hr84 hr94
+    refine probe hp hdk C hat4 ⟨hrsi4, hrcx4, rfl⟩ hrdi4 hr84 hr94
       (fun st5 hat5 P5 hmiss ↦ ?_) fun st5 hat5 hrdx5 hfound ↦ ?_
     · -- Missed: the insertion.
       have hnote := note_miss (kk := v) hpow (hky' ▸ hmiss)
       have hinvn : (c.t0.note v).Inv := (hinv.note hvm).1
       rw [hnote, ← hky'] at hinvn
-      refine callInsert hp hdk C hins hstop hat5 P5 (by rw [hky']; exact gpow_ne_zero v) hmiss
+      refine callInsert hp hdk C hins hstop hat5 P5 (by rw [hky']; exact ProverAsm.Model.Hints.gpow_ne_zero v) hmiss
         (by rw [hrdx4]; exact hdx3) hv32 hinvn fun st6 σ6 hi hat6 hdx6 ↦ ?_
       refine step14 hp hdk C hat6 fun st7 hat7 hrax7 hrdx7 ↦ ?_
       refine hret _ _ _ _ st7 hat7 (by rw [hr, hnote, hky']) ?_
