@@ -792,6 +792,139 @@ theorem copy_v16 (hp : Placed code k) (h : CopyCtx R it b base L d0) {st0 : Mach
         congr 2
         omega
 
+
+/-- **The copy** (`3860`, after `__rust_alloc`): a null block, to `handle_alloc_error` (a stop);
+else the `L ≥ 1` outputs' words copied to the block, by whichever loops `run` picks, to `L636`. -/
+theorem copy_spec (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 3860))
+    (hrsp : reg st.data .rsp = R) (hL : 0 < L)
+    (hctx : reg st.data .rax ≠ 0 → CopyCtx R it (reg st.data .rax) base L st.data.dmem)
+    (hfm : Mapped st.data.dmem (R - 8#64) 2456) (hfnw : NoWrap (R - 8#64) 2456)
+    (hwL : WordAt st.data.dmem (R + 16#64) 8 L) (hwB : WordAt st.data.dmem (R + 24#64) 8 base.toNat)
+    (hL55 : L < 2 ^ 55) :
+    Eventually (step1 Host.exe) (fun st' ↦ ProverAsm.Runtime.AtStop st' ∨
+      (reg st.data .rax ≠ 0 ∧
+        CopyEnd (k := k) R (reg st.data .rax) base L st.data.dmem st st')) st := by
+  set b := reg st.data .rax with hb
+  let env : Env := renv R st.data [] [0]
+  have hwf : env.WFRo := by
+    refine Env.wf_of_ro ⟨⟨hfm, hfnw⟩, trivial⟩ ?_
+    intro r r' b1 b2 n1 n2 hr hne h1 h2
+    have : r < 1 := by simpa [env] using (List.getElem?_eq_some_iff.mp h1).1
+    exact absurd (show r ∈ [0] by simp; omega) hr
+  have hm : Match env copyA st.data :=
+    match_ofMachine_ro ⟨rfl, trivial⟩ ⟨renv_rsp hrsp, trivial⟩ trivial trivial trivial
+  have hLv : (Sym.load 0 24 8).eval env = BitVec.ofNat 64 L :=
+    renv_word (o := 16) hwL
+  have c_null : cNull.eval env = decide (b = 0) := by
+    show CmpOp.apply .eq .W64 (BinOp.apply .and .W64 b b) (BitVec.ofNat 64 0) = _
+    simp only [BinOp.apply, low_W64, ext_W64, BitVec.and_self, CmpOp.apply]
+    rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff]
+    rfl
+  have c_lt4 : cLt4'.eval env = decide (L < 4) := by
+    show CmpOp.apply .ult .W64 ((Sym.load 0 24 8).eval env) (BitVec.ofNat 64 4) = _
+    rw [hLv, ProverX64V3Clmul.Trace.ult_apply (by omega) (by decide)]
+  have c_ge16 : cGe16.eval env = !decide (L < 16) := by
+    show (!CmpOp.apply .ult .W64 ((Sym.load 0 24 8).eval env) (BitVec.ofNat 64 16)) = _
+    rw [hLv, ProverX64V3Clmul.Trace.ult_apply (by omega) (by decide)]
+  obtain ⟨hs0, hm0, hs1, hcx1, hm1, hk1, hs2, hcx2, hdx2, hsi2, hdi2, hm2, hk2, hs3, hcx3, hdx3, hsi3,
+    hm3, hk3, hs4, hcx4, hm4, hk4⟩ := kA_S
+  have keep : ∀ {S : SState} {m : MachineData}, Match env S m → keepsAll S (.rax :: copyKeep) = true →
+      ∀ r ∈ (Reg64.rax :: copyKeep), reg m r = reg st.data r :=
+    fun hm' hk r hr ↦ reg_of_keepsAll (fun r v h ↦ hm'.regs r v h) hk hr
+  have hrsp' : ∀ {S : SState} {m : MachineData}, Match env S m → S.reg .rsp = some (.ptr 0 8) →
+      reg m .rsp = R := fun hm' hs ↦ (hm'.regs .rsp _ hs).trans (renv_rsp hrsp).symm |>.trans hrsp
+  -- On from a loop's head, the memory and the registers as at the start.
+  have go : ∀ {S : SState} {st' : MachineState}, Match env S st'.data → S.mem = [] →
+      keepsAll S (.rax :: copyKeep) = true → b ≠ 0 →
+      (CopyCtx R it b base L st'.data.dmem → Copied b base L st'.data.dmem st'.data.dmem 0 →
+        reg st'.data .rax = b → (∀ r ∈ copyKeep, reg st'.data r = reg st.data r) →
+        st'.data.df = st.data.df →
+        Eventually (step1 Host.exe) (CopyEnd (k := k) R b base L st'.data.dmem st) st') →
+      Eventually (step1 Host.exe) (fun st'' ↦ ProverAsm.Runtime.AtStop st'' ∨
+        (b ≠ 0 ∧ CopyEnd (k := k) R b base L st.data.dmem st st'')) st' := by
+    intro S st' hm' hmem hk hb0 cont
+    have hd : st'.data.dmem = st.data.dmem := hm'.dmem_eq_ro hwf hmem
+    have hk' := keep hm' hk
+    refine (cont (hd ▸ hctx hb0) copied_zero ((hk' .rax (by simp)).trans rfl)
+      (fun r hr ↦ hk' r (List.mem_cons_of_mem _ hr)) hm'.df).mono fun s h ↦ .inr ⟨hb0, ?_⟩
+    rwa [hd] at h
+  have e16 : mask16.eval env = BitVec.ofNat 64 (16 * (L / 16)) := by
+    show BinOp.apply .and .W64 ((Sym.load 0 24 8).eval env) (BitVec.ofNat 64 36028797018963952) = _
+    rw [hLv, show (36028797018963952 : Nat) = 2 ^ 55 - 2 ^ 4 from rfl, and_mask_apply hL55 (by decide)]
+    rfl
+  have e4 : mask4.eval env = BitVec.ofNat 64 (4 * (L / 4)) := by
+    show BinOp.apply .and .W64 (BitVec.ofNat 64 36028797018963964) ((Sym.load 0 24 8).eval env) = _
+    rw [hLv]
+    have := and_mask_apply (L := L) (j := 2) hL55 (by decide)
+    simp only [BinOp.apply, low_W64, ext_W64] at this ⊢
+    rw [BitVec.and_comm]
+    exact this
+  have edx : (Sym.bin .mul .W64 (.bin .shr .W64 LS' (.lit 4)) (.lit 1168)).eval env =
+      BitVec.ofNat 64 (1168 * (L / 16)) := by
+    show BinOp.apply .mul .W64 (BinOp.apply .shr .W64 ((Sym.load 0 24 8).eval env) (BitVec.ofNat 64 4))
+      (BitVec.ofNat 64 1168) = _
+    rw [hLv, ProverX64V3Clmul.Trace.shr_apply (by omega) 4 (by decide), ProverX64V3Clmul.Trace.mul_apply]
+    congr 1
+    omega
+  have esi : (Sym.bin .add .W64 (.lit 96) (.reg .rax)).eval env = b + BitVec.ofNat 64 (8 * 0 + 96) := by
+    show BinOp.apply .add .W64 (BitVec.ofNat 64 96) b = _
+    rw [ProverX64V3Clmul.Trace.add_apply, BitVec.add_comm]
+  have e1784 : (Sym.bin .add .W64 (.lit 1784) baseS).eval env = outW base 0 + BitVec.ofNat 64 1752 := by
+    show BinOp.apply .add .W64 (BitVec.ofNat 64 1784) ((Sym.load 0 (24 + 8) 8).eval env) = _
+    rw [renv_word hwB, ProverX64V3Clmul.Trace.ofNat_toNat', ProverX64V3Clmul.Trace.add_apply, outW_off,
+      BitVec.add_comm]
+  refine walk_then hp kA_eq hwf ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩ hpc hm
+    ⟨?_, ?_, ?_, ?_, ?_, trivial⟩
+  · -- A null block: `handle_alloc_error`.
+    rintro st1 ⟨hm', -, hpc1⟩
+    have hfm1 : Mapped st1.data.dmem (R - 8#64) 2456 := by rw [hm'.dmem_eq_ro hwf hm0]; exact hfm
+    let env1 : Env := Env.ofMachine st1.data [(R - 8#64, 2456)] (fun _ ↦ 0) (Host.addrOf (k + 4971)).toBitVec
+    have hwf1 : env1.WF := Env.wf_of ⟨⟨hfm1, hfnw⟩, trivial⟩ (List.pairwise_singleton _ _)
+    have hm1 : Match env1 scanFr st1.data := by
+      refine match_ofMachine ⟨rfl, trivial⟩ ⟨?_, trivial⟩ trivial trivial trivial
+      show reg st1.data .rsp = R - 8#64 + BitVec.ofInt 64 8
+      rw [hrsp' hm' hs0, show BitVec.ofInt 64 8 = 8#64 from rfl, BitVec.sub_add_cancel]
+    refine walk_then hp kE_eq hwf1.toWFRo ⟨rfl, trivial⟩ hpc1 hm1 ⟨?_, trivial⟩
+    rintro st2 ⟨-, -, hpc2, -⟩
+    exact .done _ (.inl ⟨_, by decide, hpc2⟩)
+  · rintro st1 ⟨hm', ⟨hc1, hc2, -⟩, hpc1⟩
+    rw [c_null] at hc2
+    have hb0 : b ≠ 0 := of_decide_eq_false hc2
+    exact go hm' hm1 hk1 hb0 fun hc hcp hax hkk hdf ↦ copy_r hp hc hL rfl hpc1 hcp hax
+      ((hm'.regs .rcx _ hcx1).trans rfl) (hrsp' hm' hs1) (fun r hr ↦ rfl) rfl |>.mono fun s h ↦ by
+        obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h
+        exact ⟨g1, g2, g3, g4, g5, fun r hr ↦ (g6 r hr).trans (hkk r hr), g7.trans hdf⟩
+  · rintro st1 ⟨hm', ⟨hc1, -, hc3, hc4, -⟩, hpc1⟩
+    rw [c_null] at hc4
+    rw [c_ge16] at hc1
+    have hb0 : b ≠ 0 := of_decide_eq_false hc4
+    have h16 : ¬ L < 16 := by simpa using hc1
+    exact go hm' hm2 hk2 hb0 fun hc hcp hax hkk hdf ↦ (copy_v16 hp hc (L / 16) 0 st1 (by omega) (by omega)
+      hpc1 hcp hax ((hm'.regs .rcx _ hcx2).trans e16) ((hm'.regs .rdx _ hdx2).trans edx)
+      ((hm'.regs .rdi _ hdi2).trans rfl) ((hm'.regs .rsi _ hsi2).trans esi) (hrsp' hm' hs2)
+      (fun r hr ↦ rfl) rfl).mono fun s h ↦ by
+        obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h
+        exact ⟨g1, g2, g3, g4, g5, fun r hr ↦ (g6 r hr).trans (hkk r hr), g7.trans hdf⟩
+  · rintro st1 ⟨hm', ⟨hc1, -, hc3, hc4, -⟩, hpc1⟩
+    rw [c_null] at hc4
+    rw [c_ge16] at hc1
+    rw [c_lt4] at hc3
+    have hb0 : b ≠ 0 := of_decide_eq_false hc4
+    have h16 : L < 16 := by simpa using hc1
+    have h4 : ¬ L < 4 := of_decide_eq_false hc3
+    exact go hm' hm3 hk3 hb0 fun hc hcp hax hkk hdf ↦ (copy_v4 hp hc (L / 4) 0 st1 (by omega) (by omega)
+      hpc1 hcp hax ((hm'.regs .rdx _ hdx3).trans rfl) ((hm'.regs .rcx _ hcx3).trans e4)
+      ((hm'.regs .rsi _ hsi3).trans e1784) (hrsp' hm' hs3) (fun r hr ↦ rfl) rfl).mono fun s h ↦ by
+        obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h
+        exact ⟨g1, g2, g3, g4, g5, fun r hr ↦ (g6 r hr).trans (hkk r hr), g7.trans hdf⟩
+  · rintro st1 ⟨hm', ⟨-, -, hc4, -⟩, hpc1⟩
+    rw [c_null] at hc4
+    have hb0 : b ≠ 0 := of_decide_eq_false hc4
+    exact go hm' hm4 hk4 hb0 fun hc hcp hax hkk hdf ↦ copy_r hp hc hL rfl hpc1 hcp hax
+      ((hm'.regs .rcx _ hcx4).trans rfl) (hrsp' hm' hs4) (fun r hr ↦ rfl) rfl |>.mono fun s h ↦ by
+        obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h
+        exact ⟨g1, g2, g3, g4, g5, fun r hr ↦ (g6 r hr).trans (hkk r hr), g7.trans hdf⟩
+
 end
 
 end
