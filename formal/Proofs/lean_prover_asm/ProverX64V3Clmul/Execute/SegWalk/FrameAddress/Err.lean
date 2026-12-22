@@ -12,7 +12,7 @@ public import ProverAsm.Runtime.LibcWitness.Pool
 `ExecError::new` (`err_at`) with the error at `192(%rsp)`; its result's capacity (ghost 40) is below
 `2 ^ 63` (`NewErrAt`), so the `Ok` niche test (`-1`) falls to the error exit (`err_exit`, directive
 9716), where the handler ends with `ErrOut`: the machine unchanged and held under the runtime after
-the call (`SegHeld.rt`), the error's blocks handed out, the error stored (`ErrStored`).
+the call (`SegHeld.of_rt`), the error's blocks handed out, the error stored (`ErrStored`).
 
 `ErrBody` is that exit's part beside `HandlerEnd`, carried from the call to the exit.
 -/
@@ -295,7 +295,7 @@ theorem err_at (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : Handle
       · exact .inr (.inl (isNone_of_kept hk01 h))
       · exact absurd ho (hno' p ⟨_, List.mem_singleton_self _, h⟩)
     · -- the machine, held under the runtime after the call
-      refine (H1.agree hrt.1.2 fun p hp ↦ hPc.toSegOn.foot_same hrt hp (hG p hp)).rt
+      refine (H1.agree hrt.1.2 fun p hp ↦ hPc.toSegOn.foot_same hrt hp (hG p hp)).of_rt
         (fun b hb ↦ (hls b).2 (.inl ⟨hb, fun h ↦ by cases h⟩)) fun p hp ho ↦ ?_
       rcases hrt.2.2.2.2.1 p ho with h | h | h
       · exact h
