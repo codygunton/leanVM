@@ -331,7 +331,7 @@ theorem SegHeld.swap (O : SegOn rt S σ sa h s pg pgt ga n gh tb m) {A C o nw : 
         have hbo : b ∉ o := fun hbo ↦ by
           have := (H.offTable b (oR b hbo)).2 y hy b hb
           exact absurd (apart_self_pos this) (by have := oPos b hbo; omega)
-        have hbnw : NoWrap b.1 b.2 := hTy.2.2.2.2.1 b (List.mem_cons_of_mem _ hb)
+        have hbnw : NoWrap b.1 b.2 := hTy.2.2.2.2.1.1 b (List.mem_cons_of_mem _ hb)
         refine Hints.apart_symm (apartNew b (fun hpos ↦ ⟨hbnw, hpos, fun p hp ↦ ⟨?_, ?_⟩,
           fun q hq ↦ Hints.apart_symm ((H.offTable q (oR q hq)).2 y hy b hb)⟩)
           (fun _ ↦ (hlive b).2 (.inl ⟨hbl, hbo⟩))
