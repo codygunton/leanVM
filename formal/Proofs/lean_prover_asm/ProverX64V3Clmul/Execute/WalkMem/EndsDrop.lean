@@ -26,6 +26,7 @@ blocks `d` given back, the runtime in `σ'` with `d` erased from its live blocks
 namespace ProverX64V3Clmul.Execute.WalkMem
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
+open ProverX64V3Clmul.Hints (GPowHdr tableNew TableMem)
 open ProverX64V3Clmul.KeccakGkr (Frame eraseAll InBlocks free_call toNat_sub_of_le scratchRet_iff
   scratch_iff not_inRange_of_apart' eraseAll_concat isNone_of_kept not_isNone_of_isSome)
 
@@ -252,7 +253,7 @@ theorem Dropping.free_leaf (hfree : FreeSpec c.rt c.S) (h : On c s L me)
     (hl : lf.Holds (c.denv m ex ret) k st) (hstop : lf.stop = .callAt (.load 1 0 8) i)
     (hmem : lf.S.mem = [⟨0, 0, 8, .retAddr⟩]) (hrsp : lf.S.reg .rsp = some (.ptr 0 0))
     {x : Sym} (hrdi : lf.S.reg .rdi = some x) {b : Region}
-    (hx : x.eval (c.denv m ex ret) = b.1) (hbl : b ∈ s.blocks) (hlive : b ∈ σ'.live)
+    (hx : x.eval (c.denv m ex ret) = b.1) (hlive : b ∈ σ'.live)
     {R : MachineState → Prop}
     (cont : ∀ st' σ'', st'.pc = Host.addrOf (k + i) → Dropping c s me (d ++ [b]) σ'' st'.data →
       (∀ r, calleeSaved r = true → st'.data.regs.get64 r = st.data.regs.get64 r) →
@@ -350,16 +351,18 @@ theorem Dropping.frame_eq (D : Dropping c s me d σ' m) (h : On c s L me) (hd : 
 theorem Dropping.slot (D : Dropping c s me d σ' m) (h : On c s L me) (hd : ∀ x ∈ d, x ∈ s.blocks)
     {o n v : Nat} (hon : o + n ≤ 2688) (hw : WordAt me.dmem (c.slot o) n v) :
     WordAt m.dmem (c.slot o) n v := by
-  obtain ⟨hR1, hR2⟩ := h.R_bounds
-  have hnw := h.frame_noWrap
-  unfold NoWrap frameBytes walkFrame at hnw
+  obtain ⟨hR1, -⟩ := h.R_bounds
+  have hnw : (c.R - 8#64).toNat + frameBytes ≤ 2 ^ 64 := h.frame_noWrap
+  have hF : frameBytes = 2696 := rfl
   have hR8 : (c.R - 8#64).toNat = c.R.toNat - 8 := toNat_sub_of_le (S := 8) (by omega)
-  refine hw.of_agree fun i hi ↦ D.frame_eq h hd ?_ ?_
-  · rw [c.slot_add o i]
-    show InRange (c.R - 8#64) frameBytes _
-    exact ProverX64V3Clmul.Hints.inRange_off (by unfold frameBytes walkFrame; omega)
-  · rw [c.slot_add o i, toNat_add_of_lt (by rw [hR8]; omega), hR8]
-    omega
+  refine hw.of_agree fun i hi ↦ ?_
+  have ht : (c.slot o + BitVec.ofNat 64 i).toNat = c.R.toNat + (o + i) := by
+    unfold Ctx.slot
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add, ProverX64V3Clmul.KeccakGkr.toNat_add_of_lt (by omega)]
+  refine D.frame_eq h hd ?_ (by rw [ht]; omega)
+  show InRange (c.R - 8#64) frameBytes _
+  rw [ProverX64V3Clmul.KeccakGkr.inRange_num hR8 (by omega), ht]
+  omega
 
 /-- **A byte of a block of the loop's not given back** keeps its value along the exit's run. -/
 theorem Dropping.block_eq (D : Dropping c s me d σ' m) (h : On c s L me) (hd : ∀ x ∈ d, x ∈ s.blocks)
@@ -400,6 +403,7 @@ theorem denv_load [Kraken.Labels] {m : MachineData} {ex : List Region} {ret : Bi
   rw [ProverX64V3Clmul.Pool.load_eq_wordOf, hb, ← h.2]
   rfl
 
+omit [Host] in
 /-- The digits of a little-endian number below `256 ^ n`. -/
 theorem sum_digits_lt (f : Nat → Nat) (hf : ∀ i, f i < 256) :
     ∀ n, ((List.range n).map fun i ↦ f i * 256 ^ i).sum < 256 ^ n
@@ -411,6 +415,7 @@ theorem sum_digits_lt (f : Nat → Nat) (hf : ∀ i, f i < 256) :
     have h2 : f n * 256 ^ n ≤ 255 * 256 ^ n := Nat.mul_le_mul_right _ (by have := hf n; omega)
     omega
 
+omit [Host] in
 theorem ends_wordOf8_lt (d : DataMem) (a : BitVec 64) : wordOf d a 8 < 2 ^ 64 := by
   have := sum_digits_lt (fun i ↦ ((d.get? (a + BitVec.ofNat 64 i)).getD 0).toNat)
     (fun i ↦ UInt8.toNat_lt _) 8
@@ -442,6 +447,11 @@ end
 
 public section
 
+/-- Giving back blocks leaves a sublist. -/
+theorem eraseAll_sublist : ∀ (ds l : List Region), List.Sublist (eraseAll ds l) l
+  | [], _ => List.Sublist.refl _
+  | x :: ds, l => (eraseAll_sublist ds (l.erase x)).trans List.erase_sublist
+
 /-- After giving back `ds` in turn, a block of `ds` is no longer live, if it was live at most once. -/
 theorem not_mem_eraseAll {b : Region} : ∀ {ds l : List Region}, l.count b ≤ 1 → b ∈ ds →
     b ∉ eraseAll ds l
@@ -449,21 +459,16 @@ theorem not_mem_eraseAll {b : Region} : ∀ {ds l : List Region}, l.count b ≤ 
   | x :: ds, l, hc, h => by
     change b ∉ eraseAll ds (l.erase x)
     have hc' : (l.erase x).count b ≤ 1 :=
-      le_trans (List.Sublist.count_le (List.erase_sublist) b) hc
+      le_trans ((List.erase_sublist (l := l) (a := x)).count_le b) hc
     by_cases hx : b = x
     · subst hx
       have h0 : (l.erase b).count b = 0 := by
         rw [List.count_erase_self]; omega
       intro hm
-      have hsub : eraseAll ds (l.erase b) <+ l.erase b := eraseAll_sublist ds _
-      have := List.Sublist.count_le hsub b
+      have := (eraseAll_sublist ds (l.erase b)).count_le b
       have h1 := List.count_pos_iff.mpr hm
       omega
     · exact not_mem_eraseAll hc' ((List.mem_cons.mp h).resolve_left hx)
-where
-  eraseAll_sublist : ∀ (ds l : List Region), eraseAll ds l <+ l
-    | [], _ => List.Sublist.refl _
-    | x :: ds, l => (eraseAll_sublist ds (l.erase x)).trans (List.erase_sublist)
 
 /-- A block of positive size in a list pairwise apart is there at most once. -/
 theorem count_le_one {l : List Region} (hl : l.Pairwise fun x y ↦ Apart x.1 x.2 y.1 y.2) {b : Region}
@@ -477,15 +482,14 @@ theorem count_le_one {l : List Region} (hl : l.Pairwise fun x y ↦ Apart x.1 x.
       have h0 : l.count y = 0 := List.count_eq_zero.mpr fun hm ↦ by
         have := hl.1 y hm; unfold Apart at this; omega
       simp [h0]
-    · rw [List.count_cons_of_ne (Ne.symm hy)]
-      exact ih hl.2
+    · simpa [List.count_cons, hy] using ih hl.2
 
 /-- **The live blocks after giving back `ds`**: the others. -/
 theorem mem_eraseAll_iff {l ds : List Region} (hl : l.Pairwise fun x y ↦ Apart x.1 x.2 y.1 y.2)
     (hpos : ∀ x ∈ ds, 0 < x.2) {b : Region} : b ∈ eraseAll ds l ↔ b ∈ l ∧ b ∉ ds := by
   constructor
   · intro h
-    exact ⟨(not_mem_eraseAll.eraseAll_sublist ds l).subset h,
+    exact ⟨(eraseAll_sublist ds l).subset h,
       fun hb ↦ not_mem_eraseAll (count_le_one hl (hpos b hb)) hb h⟩
   · exact fun ⟨h1, h2⟩ ↦ ProverX64V3Clmul.KeccakGkr.mem_eraseAll h1 h2
 
@@ -552,7 +556,8 @@ theorem ret_bytes (hon : On c s L me) (acc : Acc c a s eb me) (D : Dropping c s 
   have hm0 : Mapped c.m0.dmem (rspOf c.m0) 8 := fun j hj ↦ by
     have := hmap (c.S + walkFrame + j) (by omega)
     rwa [show rspOf c.m0 - BitVec.ofNat 64 (c.S + walkFrame) + BitVec.ofNat 64 (c.S + walkFrame + j) =
-      rspOf c.m0 + BitVec.ofNat 64 j by rw [BitVec.ofNat_add, ← BitVec.add_assoc, BitVec.sub_add_cancel]] at this
+      rspOf c.m0 + BitVec.ofNat 64 j by
+        rw [BitVec.ofNat_add (c.S + walkFrame) j, ← BitVec.add_assoc, BitVec.sub_add_cancel]] at this
   rw [ProverX64V3Clmul.Hints.get?_of_wordAt hw hi,
     ProverX64V3Clmul.Hints.get?_of_wordAt (wordAt_retOf hm0) hi]
 
@@ -622,7 +627,7 @@ theorem ends_post (hon : On c s L me) (acc : Acc c a s eb me) (D : Dropping c s 
             rw [← e]
             exact ret_bytes hon acc D hds hd hin8
         all_goals exact (hp (.inr (.inr (.inl (.inl
-          ⟨_, by simp [WalkW, Ctx.res, Ctx.ma, Ctx.ra, Ctx.la], hin⟩))))).elim
+          ⟨_, by simp [Ctx.res, Ctx.ma, Ctx.ra, Ctx.la], hin⟩))))).elim
       · exact (hp (.inr (.inr (.inl (.inr hT'))))).elim
       · exact (hp (.inr (.inl (hcs hC)))).elim
       · exact (hp (.inr (.inl (hcs hC)))).elim
@@ -634,8 +639,8 @@ theorem ends_post (hon : On c s L me) (acc : Acc c a s eb me) (D : Dropping c s 
         · exact hp (.inr (.inr (.inr h')))
   · rcases F2.2.2.2.2.1 p ho with h' | h' | h'
     · exact .inl h'
-    · exact .inr (.inr (.inr h'))
-    · exact .inr (.inr (.inl (.inl (hWW h'))))
+    · exact .inr (.inl h')
+    · exact .inr (.inr (.inl (hWW h')))
   · -- each block handed out or the start's
     have hbH : b ∈ heldBlocks a s eb := by
       simp only [List.mem_append] at hb
@@ -729,8 +734,9 @@ theorem Dropping.fixed_eq (D : Dropping c s me ds σ' m) (h : On c s L me)
   · have := h.held.mapped r hrf _ hp
     rwa [ProverX64V3Clmul.Execute.SegWalk.base_off] at this
 
+omit [Host] in
 /-- **The control bytes and the full buckets of an allocated links table** lie in its block. -/
-theorem inTable {ctrl p : BitVec 64} {mask : Nat} (hm : mask ≠ 0)
+theorem inTable {ctrl p : BitVec 64} {mask : Nat}
     (hnw : NoWrap (ctrl - BitVec.ofNat 64 (HashTable.ctrlOff 32 (mask + 1)))
       (HashTable.ctrlOff 32 (mask + 1) + mask + 1 + 16))
     (hp : InRange ctrl (mask + 16) p ∨ ∃ i ≤ mask, InRange (SegRun.linkBucket ctrl i) 32 p) :
@@ -768,12 +774,12 @@ theorem Dropping.memFull (D : Dropping c s me ds σ' m) (h : On c s L me)
     fun ⟨b, hb, hpb⟩ ↦ D.block_eq h hds (LS.mem_blocks.1 hb) (fun hb' ↦ hdm b hb' hb) hpb
   have htb : s.hm.t.mask ≠ 0 → ∀ {p : BitVec 64}, (InRange s.hm.ctrl (s.hm.t.mask + 16) p ∨
       ∃ i ≤ s.hm.t.mask, InRange (SegRun.linkBucket s.hm.ctrl i) 32 p) →
-      m.dmem.get? p = me.dmem.get? p := fun hm0 hp ↦ by
+      m.dmem.get? p = me.dmem.get? p := fun hm0 {p} hp ↦ by
     have hTB : (s.hm.ctrl - BitVec.ofNat 64 (HashTable.ctrlOff 32 (s.hm.t.mask + 1)),
         HashTable.ctrlOff 32 (s.hm.t.mask + 1) + s.hm.t.mask + 1 + 16) ∈ s.hm.blocks s.mem := by
       simp [MemHdrs.blocks, HashTable.block, hm0]
     have hnw := h.held.disj.1 _ (List.mem_append_right _ (LS.mem_blocks.1 hTB))
-    exact hblk ⟨_, hTB, inTable hm0 hnw hp⟩
+    exact hblk ⟨_, hTB, inTable hnw hp⟩
   -- The links table's header: its control pointer and mask.
   have hptr := hM.mem.links.hdr.ptr
   have e : c.ma + 696#64 + 8#64 = c.ma + 704#64 := by rw [BitVec.add_assoc, ← BitVec.ofNat_add]
@@ -798,7 +804,7 @@ theorem Dropping.memFull (D : Dropping c s me ds σ' m) (h : On c s L me)
         not_inRange_of_apart' hnw hnw' (h.held.stack.2.1 hm0) hp' hc) (fun ⟨x, hx, hpx⟩ ↦ ?_) ?_
       · have hxr : x ∈ s.regions c := List.mem_append_right _ (hds x hx)
         exact not_inRange_of_apart' hnw (h.held.disj.1 x hxr) (hap x hxr) hp' hpx
-      · have := hbt (p - s.hm.ctrl).toNat (by simpa using hp')
+      · have := hbt (p - s.hm.ctrl).toNat hp'
         rw [ProverX64V3Clmul.Execute.SegWalk.base_off] at this
         rw [this]; rfl
     · exact htb hm0 (.inl hp)
