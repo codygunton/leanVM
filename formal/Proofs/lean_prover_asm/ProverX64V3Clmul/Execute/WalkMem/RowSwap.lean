@@ -21,7 +21,7 @@ those bytes (`Safe`, `apart_of_fresh`).
   stack.
 - `frame_mono_fresh`: a run's `Frame` with its writes counted among the runtime's or
   unmapped bytes.
-- `DlogTableAt.of_rt`: `TABLE` for another runtime state that keeps its blocks live.
+- `DlogTableAt.of_rtLive`: `TABLE` for another runtime state that keeps its blocks live.
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem
@@ -55,7 +55,7 @@ theorem frame_mono_fresh [Kraken.Labels] {rt : Runtime} {σ σ' : RtState}
 
 /-- **`TABLE` for another runtime state**: none of its bytes the new state's, its blocks, if built,
 live still. -/
-theorem DlogTableAt.of_rt [Kraken.Labels] {σ σ' : RtState} {d : DataMem}
+theorem DlogTableAt.of_rtLive [Kraken.Labels] {σ σ' : RtState} {d : DataMem}
     {tb : Option ProverX64V3Clmul.Hints.GPowHdr} (h : Hints.DlogTableAt σ d tb)
     (hT : ∀ p, InRange (addrOf tableLabel) tableBytes p → ¬ σ'.own p)
     (hl : ∀ x, tb = some x → ∀ b ∈ x.blocks babyTable, b ∈ σ.live → b ∈ σ'.live) :
@@ -559,7 +559,7 @@ theorem On.of_rowBlocks {L : Nat} {m m' : MachineData} (h : On c s L m) {σ' : R
         shared := c.K.shared_frame _ _ _ _ _ _ H.shared hreads
         prog := wordAt_of_agree0 H.prog (le_refl _) fun p hp ↦ hMemR p ⟨(c.ma, memBytes),
           List.mem_cons_self, Hints.inRange_sub (o := 728) (N := 8) (M := memBytes) (by decide) hp⟩
-        table := DlogTableAt.of_rt htab0
+        table := DlogTableAt.of_rtLive htab0
           (fun p hp ↦ let f := hsafeT.2.2 p hp; notOwn' p f.1 f.2.1 f.2.2)
           fun x hx b hb _ ↦ tbLive x hx b hb
         live := fun b hb ↦ by
