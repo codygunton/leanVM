@@ -51,8 +51,8 @@ theorem heapG_inv {x : Mem GPow} (h : x.g.Inv) (c : Nat) : (heapG x c).Inv := by
 
 /-- `heapMem` is the `Mem` with `heap_base`'s table. -/
 theorem heapMem_eq (x : Mem GPow) (c : Nat) : heapMem x c = { x with g := heapG x c } := by
-  unfold heapMem heapG
-  rcases inK (x.word c) with f | y <;> rfl
+  -- By the cases of `in_k`, rewriting: `rfl` would have the kernel unfold `GPow.log`.
+  rcases hk : inK (x.word c) with f | y <;> simp only [heapMem, heapG, gAfter, hk]
 
 /-- `Cell::UNWRITTEN`'s 24 bytes are mapped. -/
 theorem zero_mapped {d : DataMem} {a : BitVec 64} (h : ∀ i < 3, WordAt d (a + BitVec.ofNat 64 (8 * i)) 8 0) :
