@@ -296,7 +296,8 @@ def KeepsLocals (c : Ctx) (hl : Bool) (m m' : MachineData) : Prop :=
 
 /-- **At a hint handler's entry**, the hint `h` the `i`th of `n` at `hp + 40 i` in the plan's list
 at the pc, its stream `sid`, the loop in `s`: RSP `R` (`On`), R14 the hint (also at `96`), EBX its
-stream, RBP the `Mem`, EAX the tag; the iteration's locals and the hint loop's. -/
+stream, RBP the `Mem`, EAX the tag, its fields (`hintFields`) and `hintWF`; the iteration's locals
+and the hint loop's. -/
 structure HintPre [Host] (c : Ctx) (s : LS) (L : Nat) (i n : Nat) (hp sp : BitVec 64)
     (h : RHint) (sid : Nat) (m : MachineData) : Prop where
   on : On c s L m
@@ -308,7 +309,8 @@ structure HintPre [Host] (c : Ctx) (s : LS) (L : Nat) (i n : Nat) (hp sp : BitVe
   sidLt : sid < 2 ^ 32
   rbp : reg m .rbp = c.ma
   rax : (reg m .rax).toNat = hintTag h
-  hint : c.K.HintAt m.dmem (hp + BitVec.ofNat 64 (40 * i)) h ∧
+  wf : hintWF h
+  hint : hintFields m.dmem (hp + BitVec.ofNat 64 (40 * i)) h ∧
     WordAt m.dmem (hp + BitVec.ofNat 64 (40 * i)) 4 (hintTag h)
   hintMapped : Mapped m.dmem (hp + BitVec.ofNat 64 (40 * i)) 40
 
