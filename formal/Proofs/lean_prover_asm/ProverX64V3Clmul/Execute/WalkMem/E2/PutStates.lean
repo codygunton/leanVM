@@ -156,6 +156,15 @@ def memRegs (P : PutCode) (S : SState) : Bool :=
   P.rm.all fun x ↦ S.reg x == some (.ptr 2 0) ||
     (S.reg x == some (.reg x) && decide (x = P.mr) && memR P.mr (P.rs))
 
+/-- The state keeps the registers `rs`, or holds the `Mem`'s pointer in `mr` (the lookup's state
+`lookS` sets `mr` to it). -/
+def keepsRegsM (mr : Reg64) (rs : List Reg64) (S : SState) : Bool :=
+  rs.all fun x ↦ S.reg x == some (.reg x) || (decide (x = mr) && S.reg x == some (.ptr 2 0))
+
+/-- A lookup's leaf that wrote nothing, RSP `R`, the registers `rs` kept (`keepsRegsM`). -/
+def quietLeafM (mr : Reg64) (rs : List Reg64) (S : SState) : Bool :=
+  S.mem == [] && S.reg .rsp == some (.ptr 0 8) && keepsRegsM mr rs S
+
 /-- A leaf that wrote nothing, RSP `R`, the registers `rs` kept. -/
 def quietLeaf (rs : List Reg64) (S : SState) : Bool :=
   S.mem == [] && S.reg .rsp == some (.ptr 0 8) && keepsRegs rs S
@@ -167,7 +176,7 @@ def lookLeafOk (P : PutCode) (lf : Leaf) : Bool :=
   stopLeaf P.jP lf ||
   (isStop lf (.at P.iC) && hasC lf.conds (.not stateC, false) &&
     ([(0, P.e0), (8, P.e8), (16, P.e16)].any fun oe ↦ hasC lf.conds (.not (laneC oe.1 oe.2), true)) &&
-    quietLeaf (P.rs ++ P.rl) lf.S) ||
+    quietLeafM P.mr (P.rs ++ P.rl) lf.S) ||
   (isStop lf (.at P.iA) &&
     (hasC lf.conds (.not stateC, true) ||
       [(0, P.e0), (8, P.e8), (16, P.e16)].all fun oe ↦
@@ -178,7 +187,7 @@ def lookLeafOk (P : PutCode) (lf : Leaf) : Bool :=
     ((List.range 8).all fun i ↦ findWrite 6 (16 + i) lf.S.mem == some (.load 0 (P.q + 24) 8, i)) &&
     ((List.range 4).all fun i ↦ findWrite 6 (24 + i) lf.S.mem == none) &&
     findWrite 6 28 lf.S.mem == some (.lit 2, 0) &&
-    lf.S.reg .rsp == some (.ptr 0 8) && lkSymOk (lf.S.reg P.lk) && keepsRegs P.rs lf.S)
+    lf.S.reg .rsp == some (.ptr 0 8) && lkSymOk (lf.S.reg P.lk) && keepsRegsM P.mr P.rs lf.S)
 
 /-- **A call of `Mem::conflict` or `Mem::spread`** (`out`, `self`, `c`, `&v`): the return address
 the only write; RDI `144(%rsp)`, RSI the `Mem`, EDX `rr`'s low half, RCX the word's slot. -/
