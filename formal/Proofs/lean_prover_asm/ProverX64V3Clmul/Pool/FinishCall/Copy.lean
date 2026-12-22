@@ -316,7 +316,7 @@ variable [Host] {k : Nat}
 
 /-- The copy's end, at `L636` (`3927`), from `st0`: RAX the buffer, RCX `IN_TASK`'s byte `0`, RSP
 the frame, all `L` words copied, `copyKeep` and the direction flag kept. -/
-def CopyEnd (R b base : BitVec 64) (L : Nat) (d0 : DataMem) (st0 st : MachineState) : Prop :=
+@[expose] def CopyEnd (R b base : BitVec 64) (L : Nat) (d0 : DataMem) (st0 st : MachineState) : Prop :=
   st.pc = Host.addrOf (k + 3927) ∧ reg st.data .rax = b ∧ reg st.data .rcx = 0#64 ∧
     reg st.data .rsp = R ∧ Copied b base L d0 st.data.dmem L ∧
     (∀ r ∈ copyKeep, reg st.data r = reg st0.data r) ∧ st.data.df = st0.data.df

@@ -31,10 +31,10 @@ open ProverAsm.Runtime (WordAt AtStop FixupsLayout FinishFixupsEnvAt TopologyAt 
 @[expose] public section
 
 /-- The environment of a walk of `run` at `st`: region 0 `run`'s frame (RSP `R` at its offset
-`8`), then `rs`, those of `ro` read-only. -/
+`8`), then `rs`, those of `ro` read-only; `ret` the return address of a call it ends in. -/
 abbrev renv (R : BitVec 64) (st : MachineData) (rs : List (BitVec 64 × Nat)) (ro : List Nat)
-    (vars : Nat → BitVec 64 := fun _ ↦ 0) : Env :=
-  { Env.ofMachine st ((R - 8#64, 2456) :: rs) vars with roRegions := ro }
+    (vars : Nat → BitVec 64 := fun _ ↦ 0) (ret : BitVec 64 := 0) : Env :=
+  { Env.ofMachine st ((R - 8#64, 2456) :: rs) vars ret with roRegions := ro }
 
 /-- The head's regions: `TOPOLOGY`'s bytes and `IN_TASK`. -/
 abbrev headRs [Kraken.Labels] (it : BitVec 64) : List (BitVec 64 × Nat) :=
@@ -98,24 +98,24 @@ variable [Kraken.Labels]
 
 omit [Kraken.Labels] in
 theorem renv_base0 {R : BitVec 64} {st : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat}
-    {vars : Nat → BitVec 64} : (renv R st rs ro vars).base 0 = R - 8#64 := rfl
+    {vars : Nat → BitVec 64} {ret : BitVec 64} : (renv R st rs ro vars ret).base 0 = R - 8#64 := rfl
 
 /-- RSP at the frame's offset `8`. -/
 theorem renv_rsp {R : BitVec 64} {st : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat}
-    {vars : Nat → BitVec 64} (h : rspOf st = R) :
-    reg st .rsp = (Sym.ptr 0 8).eval (renv R st rs ro vars) := by
+    {vars : Nat → BitVec 64} {ret : BitVec 64} (h : rspOf st = R) :
+    reg st .rsp = (Sym.ptr 0 8).eval (renv R st rs ro vars ret) := by
   show rspOf st = R - 8#64 + BitVec.ofInt 64 8
   rw [h, show BitVec.ofInt 64 8 = 8#64 from rfl, BitVec.sub_add_cancel]
 
 /-- A frame word: frame offset `o` is region offset `o + 8`. -/
 theorem renv_word {R : BitVec 64} {st : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat}
-    {vars : Nat → BitVec 64} {o n v : Nat} (h : WordAt st.dmem (R + BitVec.ofNat 64 o) n v) :
-    (Sym.load 0 (o + 8) n).eval (renv R st rs ro vars) = BitVec.ofNat 64 v :=
+    {vars : Nat → BitVec 64} {ret : BitVec 64} {o n v : Nat} (h : WordAt st.dmem (R + BitVec.ofNat 64 o) n v) :
+    (Sym.load 0 (o + 8) n).eval (renv R st rs ro vars ret) = BitVec.ofNat 64 v :=
   load_eval (by show WordAt st.dmem (R - 8#64 + BitVec.ofNat 64 (o + 8)) n v; rw [fr_add]; exact h)
 
 theorem renv_ptr {R : BitVec 64} {st : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat}
-    {vars : Nat → BitVec 64} (o : Nat) :
-    (Sym.ptr 0 ((o + 8 : Nat) : Int)).eval (renv R st rs ro vars) = R + BitVec.ofNat 64 o := by
+    {vars : Nat → BitVec 64} {ret : BitVec 64} (o : Nat) :
+    (Sym.ptr 0 ((o + 8 : Nat) : Int)).eval (renv R st rs ro vars ret) = R + BitVec.ofNat 64 o := by
   show R - 8#64 + BitVec.ofInt 64 ((o + 8 : Nat) : Int) = _
   rw [BitVec.ofInt_natCast, fr_add]
 
