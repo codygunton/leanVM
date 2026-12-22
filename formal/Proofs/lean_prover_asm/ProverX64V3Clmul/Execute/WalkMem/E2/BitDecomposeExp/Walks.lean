@@ -12,6 +12,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.ErrCopy
 public import ProverX64V3Clmul.Execute.WalkMem.Leaf
 public import ProverX64V3Clmul.Execute.WalkMem.E2.BitDecompose.Walks
 public import ProverX64V3Clmul.Execute.WalkMem.E2.GetWord
+public meta import ProverX64V3Clmul.Execute.WalkMem.E2.GetWord
 public import ProverX64V3Clmul.Execute.WalkMem.E2.BitsBase.Walks
 
 /-!
@@ -65,11 +66,11 @@ theorem errRet_leaf : copiesAt wErrRet.S0.mem 1 0 104 152 = true ∧
   decide +kernel
 
 /-- A fault's call of `ExecError::new` (`BitsBase.fault_exit_at`'s `h1`): into slot `144`, the
-fault at slot `464` of tag `tv`, the program from slot `40`, the writes in `BitsBase.oomLim`. -/
+fault at slot `464` of tag `tv`, the program from slot `40`, the writes in the return address and the fault (`BitsBase.oomLim`). -/
 def FaultCall (S : SState) (tv : Sym) : Prop :=
   S.reg .rdi = some (.ptr 0 152) ∧ S.reg .rcx = some (.ptr 0 472) ∧
     S.reg .rsi = some (.load 0 48 8) ∧ S.reg .rsp = some (.ptr 0 0) ∧
-    writesWithin S BitsBase.oomLim = true ∧ frameFree true [] BitsBase.oomLim = true ∧
+    writesWithin S [(0, 0, 8), (0, 472, 544)] = true ∧ frameFree true [] [(0, 0, 8), (0, 472, 544)] = true ∧
     (List.range 4).all (fun t ↦ findWrite 0 (472 + t) S.mem == some (tv, t)) = true
 
 /-- A fault's return to the error exit (`BitsBase.fault_exit_at`'s `h3`): slot `144` copied to
@@ -95,6 +96,44 @@ theorem oom_leaf : FaultCall w7103.S0 (.lit 6) := by unfold FaultCall; decide +k
 
 /-- **The run's `OutOfMemory`'s return** (`.LBB484_1028`, from 7628). -/
 theorem oomRet_leaf : FaultRet w7628.S0 [] := by unfold FaultRet; decide +kernel
+
+/-- `Mem::get`'s word's high lanes are not both `0`: `in_k`'s `NotInK` (region `5` the word). -/
+def notKC : SBool := (SBool.cmp .eq .W64 (.bin .or .W64 (.load 5 16 8) (.load 5 8 8)) (.lit 0)).not
+
+/-- **`w1645`'s leaves** (its type: `notKC`): `NotInK` (7138), nothing written; else `bounded_dlog(752(%rsp), c0,
+nbits)` (RDI slot `752`, RSI the word's lane `0`, EDX the hint's `nbits`), the return address the
+only write, R14 the hint. -/
+theorem w1645_leaf :
+    w1645.S0.mem = [] ∧ w1645.S0.reg .rsp = some (.ptr 0 8) ∧
+    w1645.S1.reg .rdi = some (.ptr 0 760) ∧ w1645.S1.reg .rsi = some (.load 5 0 8) ∧
+    w1645.S1.reg .rdx = some (.load 6 8 4) ∧ w1645.S1.reg .rsp = some (.ptr 0 0) ∧
+    w1645.S1.reg .r14 = some (.ptr 6 0) ∧
+    writesWithin w1645.S1 [(0, 0, 8)] = true ∧ frameFree true [5, 6] [(0, 0, 8)] = true := by
+  decide +kernel
+
+/-- `bounded_dlog`'s result is `None`: the tag's low bit (slot `752`) clear. -/
+def noneC : SBool := .cmp .eq .W8 (.bin .and .W8 (.load 0 760 1) (.lit 1)) (.lit 0)
+
+/-- The frame run's end `fp + off + nbits` (the hint in region `5`). -/
+def runEndS : Sym := .bin .add .W64 (.bin .add .W64 (.load 0 56 8) (.load 5 16 4)) (.load 5 8 4)
+
+/-- **A leaf past `bounded_dlog`'s `Some`**: `n`'s low word (slot `768`) to slot `112`, its high
+word (slot `776`) to slot `96`, nothing else written; RBX `nbits`, RSP kept. -/
+def NLeaf (S : SState) : Prop :=
+  writesWithin S [(0, 104, 112), (0, 120, 128)] = true ∧
+    frameFree true [5] [(0, 104, 112), (0, 120, 128)] = true ∧
+    (∀ i < 8, findWrite 0 (120 + i) S.mem = some (.load 0 776 8, i)) ∧
+    (∀ i < 8, findWrite 0 (104 + i) S.mem = some (.load 0 784 8, i)) ∧
+    S.reg .rbx = some (.load 5 8 4) ∧ S.reg .rsp = some (.ptr 0 8)
+
+/-- **`w1656`'s leaves**: `None`, `NotAGPower` (7217); else `bits_base`: a frame run past
+`MAX_CELLS` (7103) or within (2211, RDX its start), or a heap run (1666, RDX `ptr`). -/
+theorem w1656_leaf :
+    w1656.S0.mem = [] ∧ w1656.S0.reg .rsp = some (.ptr 0 8) ∧
+    NLeaf w1656.S1 ∧ w1656.S1.reg .rdx = some (.bin .add .W64 (.load 0 56 8) (.load 5 16 4)) ∧
+    NLeaf w1656.S2 ∧ w1656.S2.reg .rdx = some (.load 5 16 4) ∧
+    w1656.S2.reg .r14 = some (.ptr 5 0) := by
+  unfold NLeaf; decide +kernel
 
 end
 
