@@ -19,10 +19,11 @@ open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.KeccakGkr.Closure1Closur
 public theorem transpose_src {z c : Nat} (hz : z < 64) (hc : c < 64) :
     (chainSrc z c).1 < 64 ∧ (chainSrc z c).2 < 64 ∧
       gatherSrc (chainSrc z c).1 (chainSrc z c).2 = (c, z) := by
-  have := List.all_eq_true.mp (List.all_eq_true.mp transpose_ok z (List.mem_range.mpr hz)) c
-    (List.mem_range.mpr hc)
-  simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at this
-  exact ⟨this.1.1, this.1.2, this.2⟩
+  have := List.all_eq_true.mp (Transpose.AllBelow.get transpose_ok z hz) c (List.mem_range.mpr hc)
+  revert this
+  rcases chainSrc z c with ⟨w, b⟩
+  simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq]
+  exact fun h ↦ ⟨h.1.1, h.1.2, h.2⟩
 
 section
 variable [Host]

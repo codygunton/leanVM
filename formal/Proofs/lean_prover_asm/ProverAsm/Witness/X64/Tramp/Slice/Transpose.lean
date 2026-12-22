@@ -24,8 +24,7 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Witness.X64.Transpose
 public section
 
 theorem chainSrc_eq {z c : Nat} (hz : z < 64) (hc : c < 64) : chainSrc z c = (c, z) := by
-  have := List.all_eq_true.mp (List.all_eq_true.mp transpose_ok z (List.mem_range.mpr hz)) c
-    (List.mem_range.mpr hc)
+  have := List.all_eq_true.mp (transpose_ok.get z hz) c (List.mem_range.mpr hc)
   exact beq_iff_eq.mp this
 
 section
@@ -83,7 +82,7 @@ theorem transpose_spec {k : Nat} (hp : Placed runCode k) {m : MachineData} (h : 
     have e2 := stage_bits h1 rfl hm2 s1Src.ok (by decide) (by decide) a3 b3
     have e1 := stage_bits h rfl hm1 s0Src.ok (by decide) (by decide) a4 b4
     have hc' := chainSrc_eq hz hc
-    simp only [chainSrc] at hc'
+    simp only [chainSrc, tabAt_eq] at hc'
     rw [hc'] at e1
     simp only [hs4, hs3, hs2, hs1] at e5 e4 e3 e2
     exact e5.trans (e4.trans (e3.trans (e2.trans e1)))

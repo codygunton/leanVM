@@ -21,7 +21,7 @@ would need their bodies, which the module system does not export):
 - `wG_next`, `w8_next`, ...: each leaf is the next stage's start, its writes in the frame;
 - `wGSrc`, `w8Src`, ...: each bit of the leaf's frame words has one source bit, by a source table
   checked one row at a time (`src_table`), and `transpose_ok`: the composed sources are the
-  transpose (`TransposeOk`);
+  transpose (`TransposeRow`, one kernel check per word);
 - `wG_regs`, `w8_keeps`, ..., `wFix_regs`: the registers the word loop needs after the transpose.
 -/
 
@@ -85,18 +85,15 @@ def gatherSrc (z c : Nat) : Nat × Nat := Transpose.tabW wGSrc z c
 /-- **The composed source** of bit `c` of word `z` at the commit, as a word from `704` at the
 swaps' start and a bit. -/
 def chainSrc (z c : Nat) : Nat × Nat :=
-  let p := Transpose.tabW wFixSrc z c
-  let p := Transpose.tabW w1Src p.1 p.2
-  let p := Transpose.tabW w2Src p.1 p.2
-  let p := Transpose.tabW w4Src p.1 p.2
-  Transpose.tabW w8Src p.1 p.2
+  Transpose.tabAt w8Src (Transpose.tabAt w4Src (Transpose.tabAt w2Src
+    (Transpose.tabAt w1Src (Transpose.tabW wFixSrc z c))))
 
 /-- The composed sources of the gather and the stages are the transpose, and every source is a word
 and a bit. -/
-def TransposeOk : Bool :=
-  (List.range 64).all fun z ↦ (List.range 64).all fun c ↦
-    decide ((chainSrc z c).1 < 64) && decide ((chainSrc z c).2 < 64) &&
-      gatherSrc (chainSrc z c).1 (chainSrc z c).2 == (c, z)
+def TransposeRow (z : Nat) : Bool :=
+  (List.range 64).all fun c ↦
+    match chainSrc z c with
+    | (w, b) => decide (w < 64) && decide (b < 64) && gatherSrc w b == (c, z)
 
 /-- The registers every stage after the gather keeps. -/
 def keepRegs : List Reg64 := [.rax, .rbx, .rsi, .rbp, .r12, .r13, .r14, .r15]
@@ -110,7 +107,6 @@ public theorem w2_next : NextOk w2.S0 736 0 704 1216 = true := by decide +kernel
 public theorem w1_next : NextOk w1.S0 1248 16 704 1216 = true := by decide +kernel
 public theorem wFix_end : EndOk wFix.S0 88 1216 = true := by decide +kernel
 
-public theorem transpose_ok : TransposeOk = true := by decide +kernel
 
 /-- The gather's leaf: RAX and R14 the ghosts, RSI `RAX + 1`, the callee-saved rest kept. -/
 public theorem wG_regs : wG.S0.reg .rax = some (.var 18) ∧ wG.S0.reg .r14 = some (.var 19) ∧
@@ -126,5 +122,11 @@ public theorem w1_keeps : Transpose.Keeps w1.S0 keepRegs = true := by decide +ke
 stored at the frame word `88`. -/
 public theorem wFix_regs : Transpose.Keeps wFix.S0 keepRegs = true ∧ wFix.S0.reg .rcx = some (.load 0 48 8) ∧
     loadSym wFix.S0.mem 0 88 8 = .reg .rsi := by decide +kernel
+
+public section
+
+decide_below transpose_ok := TransposeRow, 64
+
+end
 
 end ProverAsm.Witness.X64.Lanes

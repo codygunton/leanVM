@@ -77,15 +77,10 @@ def keptRegs : List Reg64 := [.rax, .rbx, .rcx, .rdx, .rsi, .rbp, .r8, .r13, .r1
 /-- **The composed source** of bit `c` of word `z` at `256` at the end: a word at `256` and a bit
 at the start. -/
 def chainSrc (z c : Nat) : Nat × Nat :=
-  let p := tabW s4Src z c
-  let p := tabW s3Src p.1 p.2
-  let p := tabW s2Src p.1 p.2
-  let p := tabW s1Src p.1 p.2
-  tabW s0Src p.1 p.2
+  tabAt s0Src (tabAt s1Src (tabAt s2Src (tabAt s3Src (tabW s4Src z c))))
 
-/-- The composed sources are the transpose. -/
-def TransposeOk : Bool :=
-  (List.range 64).all fun z ↦ (List.range 64).all fun c ↦ chainSrc z c == (c, z)
+/-- The composed sources of word `z`'s bits are the transpose's. -/
+def TransposeRow (z : Nat) : Bool := (List.range 64).all fun c ↦ chainSrc z c == (c, z)
 
 end
 
@@ -102,6 +97,11 @@ public theorem s2_keeps : Keeps s2.S0 (.r9 :: keptRegs) = true := by decide +ker
 public theorem s3_keeps : Keeps s3.S0 (.r9 :: keptRegs) = true := by decide +kernel
 public theorem s4_keeps : Keeps s4.S0 (.r9 :: keptRegs) = true := by decide +kernel
 
-public theorem transpose_ok : TransposeOk = true := by decide +kernel
+
+public section
+
+decide_below transpose_ok := TransposeRow, 64
+
+end
 
 end ProverAsm.Witness.X64.Tramp.Slice
