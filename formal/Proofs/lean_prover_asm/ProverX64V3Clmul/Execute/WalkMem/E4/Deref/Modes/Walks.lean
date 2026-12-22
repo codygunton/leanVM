@@ -119,4 +119,20 @@ public theorem d_cell : (∀ S ∈ [w4854.S3, w4854.S4, w4854.S5], S.reg .r11 = 
     w4854.S3.reg .rdx = some (.un .trunc .W32 (.reg .r10)) := by
   decide +kernel
 
+/-- Back from `GPow::extend` (`6817`, `6827`): at the start (`S0`) R11 the `Mem`, the registers but
+R11, RSI and RSP kept, no store; at the panic (`S1`) the panic's slot at `960(%rsp)`. -/
+public theorem ret_leaves :
+    (w6817.S0.reg .rsp = some (.ptr 0 8) ∧ writesWithin w6817.S0 [] = true ∧
+      w6817.S0.reg .r11 = some (.ptr 2 0) ∧
+      ∀ r, r ≠ .r11 → r ≠ .rsi → r ≠ .rsp → w6817.S0.reg r = some (.reg r)) ∧
+    (w6817.S1.reg .rsp = some (.ptr 0 8) ∧ writesWithin w6817.S1 [(0, 968, 976)] = true) ∧
+    (w6827.S0.reg .rsp = some (.ptr 0 8) ∧ writesWithin w6827.S0 [] = true ∧
+      w6827.S0.reg .r11 = some (.ptr 2 0) ∧
+      ∀ r, r ≠ .r11 → r ≠ .rsi → r ≠ .rsp → w6827.S0.reg r = some (.reg r)) ∧
+    (w6827.S1.reg .rsp = some (.ptr 0 8) ∧ writesWithin w6827.S1 [(0, 968, 976)] = true) := by
+  refine ⟨⟨?_, ?_, ?_, fun r h1 h2 h3 ↦ ?_⟩, ?_, ⟨?_, ?_, ?_, fun r h1 h2 h3 ↦ ?_⟩, ?_⟩
+  all_goals first
+    | decide +kernel
+    | (cases r <;> first | exact absurd rfl ‹_› | decide +kernel)
+
 end ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Modes

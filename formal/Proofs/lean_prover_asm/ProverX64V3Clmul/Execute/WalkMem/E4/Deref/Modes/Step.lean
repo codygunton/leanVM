@@ -45,8 +45,10 @@ theorem modes_step {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0
   have hmc : maxCells = 2 ^ 28 := rfl
   have h2l : a2 < 2 ^ 32 := by have := hA.lt2; omega
   have h3l : s0.r.fp + o3 < 2 ^ 32 := by have := hA.lt3; omega
-  have e14 := trunc32_eval (env := c.env m [] [] 0) hA.regs.1 h2l
-  have e10 := trunc32_eval (env := c.env m [] [] 0) hA.regs.2.1 h3l
+  have e14 := trunc32_eval (env := c.env m [] [] 0) (r := .r14)
+    (show (c.env m [] [] 0).regs .r14 = _ from hA.regs.1) h2l
+  have e10 := trunc32_eval (env := c.env m [] [] 0) (r := .r10)
+    (show (c.env m [] [] 0).regs .r10 = _ from hA.regs.2.1) h3l
   have hu : (c.env m [] [] 0).load 2 736 8 = BitVec.ofNat 64 s.mem.used :=
     E3.mem_load H.run.on.held.mem.mem.used
   have hu64 : s.mem.used < 2 ^ 64 := by
@@ -87,13 +89,13 @@ theorem modes_step {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0
   · -- `Fp`, `k`'s stride not covered: `GPow::extend`.
     sorry
   · -- `Fp`, past the strides: `panic_bounds_check`.
-    intro st' ⟨hm', -, hpc'⟩
+    rintro st' ⟨hm', -, hpc'⟩
     have H' := H.leaf hwf hm' (hrsp _ (by simp)) hw1 (by decide) (by simp) (by decide) (by decide)
-    exact H'.run.on.panic hpl wC8376 (by decide) hpc' ModesPost.stop
+    exact H'.run.on.panic hpl wC8376 boundsCheck_stop hpc' ModesPost.stop
   · -- `Fp`.
     sorry
   · -- `Cell`, neither cell covered: `Mem::link`.
-    intro st' ⟨hm', hc, hpc'⟩
+    rintro st' ⟨hm', hc, hpc'⟩
     obtain ⟨c1, c2, c3, c4, -⟩ := hc
     have hmode := isCell c3 c4
     subst hmode
@@ -109,7 +111,7 @@ theorem modes_step {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0
     rw [hmem]
     exact derefCell_link (isWritten_of_ge hle2) (isWritten_of_ge hle3)
   · -- `Cell`, `a2` not covered, `a3` covered.
-    intro st' ⟨hm', hc, hpc'⟩
+    rintro st' ⟨hm', hc, hpc'⟩
     obtain ⟨c1, c2, c3, c4, -⟩ := hc
     have hmode := isCell c3 c4
     subst hmode
@@ -120,9 +122,8 @@ theorem modes_step {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0
       (by decide)
     exact cell3_step hpl h0 H' hpc' (cellRegs _ (by simp) st' hm')
       ((hm'.regs .rax _ (hcell _ (by simp)).2.2.2.2.2.2).trans hu) (isWritten_of_ge hle2) hlt3
-      hlink hgrow hspread hconf hbaby
   · -- `Cell`, `a2` covered.
-    intro st' ⟨hm', hc, hpc'⟩
+    rintro st' ⟨hm', hc, hpc'⟩
     obtain ⟨c1, c3, c4, -⟩ := hc
     have hmode := isCell c3 c4
     subst hmode
@@ -131,14 +132,13 @@ theorem modes_step {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0
     have H' := H.leaf hwf hm' (hrsp _ (by simp)) (hw0 _ (by simp)) (by decide) (by simp) (by decide)
       (by decide)
     exact cell2_step hpl h0 H' hpc' (cellRegs _ (by simp) st' hm')
-      ((hm'.regs .rax _ (hcell _ (by simp)).2.2.2.2.2.2).trans hu) hlt2 hlink hgrow hspread hconf
-      hbaby
+      ((hm'.regs .rax _ (hcell _ (by simp)).2.2.2.2.2.2).trans hu) hlt2
   · -- `Pc`, `k`'s stride not covered: `GPow::extend`.
     sorry
   · -- `Pc`, past the strides: `panic_bounds_check`.
-    intro st' ⟨hm', -, hpc'⟩
+    rintro st' ⟨hm', -, hpc'⟩
     have H' := H.leaf hwf hm' (hrsp _ (by simp)) hw7 (by decide) (by simp) (by decide) (by decide)
-    exact H'.run.on.panic hpl wC8376 (by decide) hpc' ModesPost.stop
+    exact H'.run.on.panic hpl wC8376 boundsCheck_stop hpc' ModesPost.stop
   · -- `Pc`.
     sorry
 

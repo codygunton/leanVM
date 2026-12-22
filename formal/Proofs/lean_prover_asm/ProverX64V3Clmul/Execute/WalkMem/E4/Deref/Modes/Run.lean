@@ -35,7 +35,7 @@ structure ModeRun (c : Ctx) (s0 : LS) (L : Nat) (m0 : MachineData) (o1 a2 a3 : N
   r1 : WordAt m.dmem (c.slot 720) 8 (s0.mem.read (a1Of s0 o1)).2.1
 
 /-- The dispatch is a cut of the modes. -/
-theorem AtMode.toRun {o2 o3 : Nat} {mode : LeanVM.Semantics.DerefMode}
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.E4.Deref.AtMode.toRun {o2 o3 : Nat} {mode : LeanVM.Semantics.DerefMode}
     (h : AtMode c s0 L m0 o1 o2 o3 mode a2 s m) : ModeRun c s0 L m0 o1 a2 (s0.r.fp + o3) s m :=
   ⟨h.run, h.lt2, h.lt3, h.same, h.r1⟩
 
@@ -111,6 +111,12 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.none_match {s : LS} {m : Mach
     (c.env m [] [] ret).WFRo ∧ Match (c.env m [] [] ret) sNone m :=
   ⟨h.env_wf (by simp) (by simp) (by simp),
     h.handler_match (by simp) (by simp) (by simp) (by simp) (by simp)⟩
+
+omit [Host] in
+/-- `panic_bounds_check` is a stop entry. -/
+theorem boundsCheck_stop :
+    ("_RNvNtCskADBYZwJmSU_4core9panicking18panic_bounds_check" : Label) ∈ stopEntries := by
+  simp [stopEntries]
 
 /-- **A panic's join** (`8085`, `8376`): its walk calls a stop entry. -/
 theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.panic {k : Nat} (hpl : Placed ExecuteMem.code k)
