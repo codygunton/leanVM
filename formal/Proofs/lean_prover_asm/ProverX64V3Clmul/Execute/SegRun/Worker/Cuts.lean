@@ -12,6 +12,8 @@ directives, 62 blocks), by its cuts:
 - `0`: the entry, `lo < hi` tested (else the return at `628`, `.LBB499_72`);
 - `15` (`.LBB499_2`): segment `c`'s head: its bounds checked, the cursors' count below `2 ^ 60`,
   then `malloc` of `start(a)`'s cursors (`61`), or none if there are no cursors (`72`);
+- `start(a)`'s cursors (`62`, after the `malloc`; the loops `91` and `555`), then `start(b)`'s
+  (`571`, after the second `malloc` at `570`; the loops `590` and `617`);
 - after the cursors (`117`, `.LBB499_12`): `Prediction::args(a)` (`121`), then the `retain` loops
   (`.LBB499_17`, `152`, a segment but the first; `.LBB499_24`, `219`, the first), the
   `Prediction::own` call (`284`), the streams' `malloc` (`342`) and copy (`.LBB499_38`, `350`),
@@ -108,17 +110,19 @@ dispatch closure, the prediction, and the prediction's frame, stride, `next_free
 def segWords : List Write :=
   [⟨0, 160, 8, .lit 1152921504606846975⟩, ⟨0, 176, 8, .var Reg64.rdx.idx⟩, ⟨0, 168, 8, .ptr 6 0⟩,
     ⟨0, 144, 8, .var 38⟩, ⟨0, 128, 8, .var 26⟩, ⟨0, 152, 8, mkAdd64 (.var 26) (.lit 1)⟩,
-    ⟨0, 56, 8, .var 30⟩, ⟨0, 120, 8, sub2 (.var 30)⟩, ⟨0, 72, 8, .var 31⟩, ⟨0, 48, 8, .ptr 7 0⟩,
+    ⟨0, 56, 8, .var 30⟩, ⟨0, 120, 8, .bin .add .W64 (.lit (2 ^ 64 - 2)) (.var 30)⟩,
+    ⟨0, 72, 8, .var 31⟩, ⟨0, 48, 8, .ptr 7 0⟩,
     ⟨0, 40, 8, .ptr 8 0⟩]
 
 /-- After `malloc` of `start(a)`'s cursors: RAX the block (ghost 40) or null, R12 the cursors'
-count `n` (ghost 39), RBP `8 n`; R14 and R15 the steps' and the cursors' buffers. -/
+count `n` (ghost 39), RBP `8 n`; R14 and R15 the steps' and the cursors' buffers (ghosts 47, 48:
+the prediction's words at 40 and 8). -/
 def alloc1 : Cut2 where
   i := 62
   rs := entryRs ++ envRs
   regs := [(.rsp, .ptr 0 8), (.rax, .var 40), (.r12, .var 39),
     (.rbp, .bin .mul .W64 (.var 39) (.lit 8)), (.r13, .label "malloc"),
-    (.r14, .load 8 40 8), (.r15, .load 8 8 8)]
+    (.r14, .var 47), (.r15, .var 48)]
   words := frameWords ++ gotWs ++ envWords ++ segWords
   aliases := [bwinA, bwinA1]
   bounds := [(.var 39, 1152921504606846976)]
@@ -142,10 +146,131 @@ def preArgs : Cut2 where
   dirty := [(0, 0, frameSize)]
   ret := 122
 
-/-- The cuts: the segment's head, after the first `malloc`, `start(a)`'s cursors' loops (eight at a
-time `.LBB499_11`, one at a time `.LBB499_61`), before `Prediction::args`, after it, and the
-return. -/
-def cuts : List Nat := [15, 62, 91, 117, 122, 555, 628]
+/-! ### The cursors' loops
+
+`start(k).cursors[i] = cursors[i] + (k - 2) steps[i]` for `k = a` into the first block (ghost 41),
+then `k = b` into the second (ghost 42): eight at a time (`ymm` lanes, the 32-bit halves multiplied
+apart), then one at a time. The prediction's steps' and cursors' pointers are ghosts 47 and 48
+(`alloc1`'s). Each loop's cut has three windows, regions 11 to 13: the steps', the
+cursors' (read-only) and the block's (born). -/
+
+/-- `n`, the cursors' count. -/
+def nS : Sym := .var 39
+
+/-- `8 n`, the blocks' size. -/
+def n8S : Sym := .bin .mul .W64 nS (.lit 8)
+
+/-- `n` rounded down to a multiple of eight: the vector loops' end index. -/
+def nFloorS : Sym := .bin .and .W64 nS (.lit 1152921504606846968)
+
+/-- `64 ⌊n / 8⌋`, the first vector loop's end byte offset. -/
+def endS : Sym := .bin .and .W64 n8S (.lit 9223372036854775744)
+
+/-- Element `x` of the array at ghost `p` (8 bytes each). -/
+def at8 (p : Nat) (x : Sym) : Sym := .bin .add .W64 (.var p) (.bin .mul .W64 x (.lit 8))
+
+/-- A 64-bit lane broadcast to four. -/
+def bcast (x : Sym) : List Sym := [x, x, x, x]
+
+/-- Their high halves. -/
+def bcastHi (x : Sym) : List Sym := bcast (.bin .shr .W64 x (.lit 32))
+
+/-- A loop's windows, `sz` bytes at ghosts `w`, `w + 1`, `w + 2`. -/
+def winRs (w sz : Nat) : List (Nat × Nat) := [(w, sz), (w + 1, sz), (w + 2, sz)]
+
+/-- The windows at entry `i` of the steps, the cursors and the block at ghost `blk`. -/
+def winAl (blk : Nat) (i : Sym) : List (Sym × Nat × Int) :=
+  [(at8 47 i, 11, 0), (at8 48 i, 12, 0), (at8 blk i, 13, 0)]
+
+/-- The registers of the first block's loops: the block, `n`, `8 n`, `malloc`, the steps and the
+cursors, the prediction, `a - 2`. -/
+def loop1Regs : List (Reg64 × Sym) :=
+  [(.rsp, .ptr 0 8), (.rbx, .var 41), (.r12, nS), (.rbp, n8S), (.r13, .label "malloc"),
+    (.r14, .var 47), (.r15, .var 48), (.rsi, .ptr 8 0), (.rdi, sub2 (.var 30))]
+
+/-- `.LBB499_11`: the first block's entries from byte offset `x` (ghost 43), eight at a time. -/
+def vec1 : Cut2 where
+  i := 91
+  rs := entryRs ++ envRs ++ winRs 44 64
+  regs := loop1Regs ++ [(.rax, nFloorS), (.rcx, endS), (.rdx, .var 43)]
+  vregs := [(.mm0, bcast (sub2 (.var 30))), (.mm1, bcastHi (sub2 (.var 30)))]
+  words := frameWords ++ gotWs ++ envWords ++ segWords
+  aliases := [bwinA, bwinA1, (.bin .add .W64 (.var 47) (.var 43), 11, 0),
+    (.bin .add .W64 (.var 48) (.var 43), 12, 0), (.bin .add .W64 (.var 41) (.var 43), 13, 0)]
+  bounds := [(nS, 1152921504606846976)]
+  labels := gotLs
+  ro := roRs ++ [11, 12]
+  born := [13]
+  dirty := [(0, 0, frameSize)]
+  ret := 571
+
+/-- `.LBB499_61`: the first block's entry `i` (ghost 49). -/
+def one1 : Cut2 where
+  i := 555
+  rs := entryRs ++ envRs ++ winRs 50 8
+  regs := loop1Regs ++ [(.rax, .var 49)]
+  words := frameWords ++ gotWs ++ envWords ++ segWords
+  aliases := [bwinA, bwinA1] ++ winAl 41 (.var 49)
+  bounds := [(nS, 1152921504606846976)]
+  labels := gotLs
+  ro := roRs ++ [11, 12]
+  born := [13]
+  dirty := [(0, 0, frameSize)]
+  ret := 571
+
+/-- After the second `malloc`: RAX the second block (ghost 42) or null. -/
+def alloc2 : Cut2 where
+  i := 571
+  rs := entryRs ++ envRs
+  regs := [(.rsp, .ptr 0 8), (.rax, .var 42), (.rbx, .var 41), (.r12, nS), (.rbp, n8S),
+    (.r13, .label "malloc"), (.r14, .var 47), (.r15, .var 48)]
+  words := frameWords ++ gotWs ++ envWords ++ segWords
+  aliases := [bwinA, bwinA1]
+  bounds := [(nS, 1152921504606846976)]
+  labels := gotLs
+  ro := roRs
+  dirty := [(0, 0, frameSize)]
+  ret := 122
+
+/-- The registers of the second block's loops: the blocks, `n`, `b - 2`, the steps and the cursors,
+the prediction. -/
+def loop2Regs : List (Reg64 × Sym) :=
+  [(.rsp, .ptr 0 8), (.rbx, .var 41), (.r13, .var 42), (.r12, nS), (.rbp, sub2 (.var 31)),
+    (.r14, .var 47), (.r15, .var 48), (.rsi, .ptr 8 0)]
+
+/-- `.LBB499_67`: the second block's entries from index `i` (ghost 53), eight at a time. -/
+def vec2 : Cut2 where
+  i := 590
+  rs := entryRs ++ envRs ++ winRs 54 64
+  regs := loop2Regs ++ [(.rax, nFloorS), (.rcx, .var 53)]
+  vregs := [(.mm0, bcast (sub2 (.var 31))), (.mm1, bcastHi (sub2 (.var 31)))]
+  words := frameWords ++ gotWs ++ envWords ++ segWords
+  aliases := [bwinA, bwinA1] ++ winAl 42 (.var 53)
+  bounds := [(nS, 1152921504606846976)]
+  labels := gotLs
+  ro := roRs ++ [11, 12]
+  born := [13]
+  dirty := [(0, 0, frameSize)]
+  ret := 122
+
+/-- `.LBB499_70`: the second block's entry `i` (ghost 57). -/
+def one2 : Cut2 where
+  i := 617
+  rs := entryRs ++ envRs ++ winRs 58 8
+  regs := loop2Regs ++ [(.rax, .var 57)]
+  words := frameWords ++ gotWs ++ envWords ++ segWords
+  aliases := [bwinA, bwinA1] ++ winAl 42 (.var 57)
+  bounds := [(nS, 1152921504606846976)]
+  labels := gotLs
+  ro := roRs ++ [11, 12]
+  born := [13]
+  dirty := [(0, 0, frameSize)]
+  ret := 122
+
+/-- The cuts: the segment's head, after the first `malloc`, the first block's loops (eight at a
+time `.LBB499_11`, one at a time `.LBB499_61`), after the second `malloc`, the second block's loops
+(`.LBB499_67`, `.LBB499_70`), before `Prediction::args`, after it, and the return. -/
+def cuts : List Nat := [15, 62, 91, 117, 122, 555, 571, 590, 617, 628]
 
 end
 
