@@ -281,7 +281,8 @@ theorem c199_step (hp : Placed WitnessProve.code k) (he : Entry c)
       exact apart_blk_stk he hrun1 hmb (show 0 < 384 by decide) hr1
     · rw [hrdx, hrdi, h384, h96]
       exact apart_blk_rd he hrun1 hmb (show 0 < 384 by decide) (by decide) hirb
-    · rw [hrdi, h96]
+    · intro _
+      rw [hrdi, h96]
       exact apart_stk_rd he hr1 (by decide) fun i hi ↦ (hirb i hi).1
     · rw [hrdx, h384]
       exact apart_blk_rd he hrun1 hmb (show 0 < 384 by decide) (by decide) (constAt_rd he.one)
