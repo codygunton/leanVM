@@ -13,6 +13,7 @@ defaultTargets = [
   "ProverAsmModelTranscript",
   "ProverAsmModelKeccak",
   "ProverAsmKeccakX64",
+  "ProverAsmNttX64",
   "ProverAsmModelNtt",
   "ProverAsmModelMerkle",
   "ProverAsmModelLayout",
@@ -147,6 +148,11 @@ globs = ["ProverAsm.Model.Keccak.+"]
 name = "ProverAsmKeccakX64"
 roots = []
 globs = ["ProverAsm.Keccak.X64.+"]
+
+[[lean_lib]]
+name = "ProverAsmNttX64"
+roots = []
+globs = ["ProverAsm.Ntt.X64.+"]
 
 [[lean_lib]]
 name = "ProverAsmModelNtt"
