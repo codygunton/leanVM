@@ -234,13 +234,12 @@ theorem modes_step {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0
 the `Pc` and `Fp` modes: `pow_ok`). -/
 theorem modesOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hlink : MemLinkSpec rt S)
     (hgrow : MemGrowSpec rt S) (hspread : MemSpreadSpec rt S) (hconf : MemConflictSpec rt S)
-    (hext : MemExtendSpec rt S) (hnote : MemNoteSpec rt S) (hbaby : BabyBlocksPos) :
-    ModesOk K rt S := by
+    (hext : MemExtendSpec rt S) (hnote : MemNoteSpec rt S) : ModesOk K rt S := by
   intro k hpl c s0 L o1 o2 o3 mode m0 a2 s m hK hrt hS h0 hA
   subst hK hrt hS
-  have c3 : Cell3Ok c := cell3_ok hgrow hlink hconf hspread hbaby
-  exact modes_step hpl h0 hA hlink hext hbaby
-    (cell2_ok hgrow hlink hconf hspread hbaby c3) c3 (pow_ok hnote hgrow hconf hspread hbaby)
+  have c3 : Cell3Ok c := cell3_ok hgrow hlink hconf hspread babyBlocksPos
+  exact modes_step hpl h0 hA hlink hext babyBlocksPos
+    (cell2_ok hgrow hlink hconf hspread babyBlocksPos c3) c3 (pow_ok hnote hgrow hconf hspread)
 
 end
 

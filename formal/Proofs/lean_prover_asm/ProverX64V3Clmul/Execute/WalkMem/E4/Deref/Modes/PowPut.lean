@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Modes.PowNote
 public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Modes.CellRead
+public import ProverX64V3Clmul.Execute.WalkMem.BabyBlocks
 import ProverAsm.Heavy
 
 /-!
@@ -225,9 +226,9 @@ theorem setWidth32_ofNat (K : Nat) :
 /-- **`PowOk`** from the callees' contracts: `g^k` and its home slot (`pow_start`), `GPow::note`
 (`note_step`, `Index::insert`), the put of `g^k` in `a2` (`pow_tail`). -/
 theorem pow_ok (hnote : MemNoteSpec c.rt c.S) (hgrow : MemGrowSpec c.rt c.S)
-    (hconf : MemConflictSpec c.rt c.S) (hspread : MemSpreadSpec c.rt c.S) (hbaby : BabyBlocksPos) :
-    PowOk c := by
+    (hconf : MemConflictSpec c.rt c.S) (hspread : MemSpreadSpec c.rt c.S) : PowOk c := by
   intro s0 s L m0 o1 a2 a3 k mode st hc hpl h0 H hpc h11 h12 h13 h14 h15 hkI hcov
+  have hbaby := babyBlocksPos
   have hmI : maxIndex = 2 ^ 30 := rfl
   have hK32 : powK s0.r mode < 2 ^ 32 := by omega
   have hcov' : powK s0.r mode / 64 < s.mem.g.strides.size := by
