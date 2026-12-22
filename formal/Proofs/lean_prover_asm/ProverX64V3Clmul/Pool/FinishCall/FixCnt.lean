@@ -348,8 +348,9 @@ theorem fixups_cnt (hp : Placed code k) {rt : Runtime} {S Sw Sd Sa : Nat}
       have hj := hjob c ⟨hn0, Nat.le_refl _, hf.pub.w0⟩ σ lines st2.data
         ⟨hpre, ⟨fun _ h ↦ (nomatch h), fun _ h ↦ (nomatch h)⟩, hrt2, htls2, (fixupsOff hf hrspm).1⟩
       have e2 : st2 = ⟨st2.data, Kraken.label! finishFixupsTrampoline⟩ := by rw [← hpc2]
-      have hj' : Eventually (step1 Host.exe) _ st2 := by rw [e2]; exact hj
-      refine Eventually.bind hj' fun s3 h3 ↦ ?_
+      dsimp only [finishFixupsJob] at hj
+      rw [← e2] at hj
+      refine Eventually.bind hj fun s3 h3 ↦ ?_
       rcases h3 with ⟨hpc3, hrsp3, σ', lines', hcp, hstep, -⟩ | hs
       swap
       · exact .done _ (.inl hs)
