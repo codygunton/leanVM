@@ -97,14 +97,14 @@ theorem opOk_xorMul_of_segs {K : MemWalkKit} {rt : Runtime} {S : Nat} (hB : Back
     (hS : ExecErrorNewSpec rt S) (hbaby : BabyBlocksPos) : OpOk K rt S 0 ∧ OpOk K rt S 1 :=
   opOk_xorMul (bodyOk_of_segs hB hR hV hP hW) hS hbaby
 
-/-- **`Xor`'s and `Mul`'s handler meets `OpOk 0` and `OpOk 1`**, from the back-solve, the put's
-cell (`XPutOk`) and the row's new chunk (`NewChunkXOk`), with the callees' specifications. -/
+/-- **`Xor`'s and `Mul`'s handler meets `OpOk 0` and `OpOk 1`**, from the back-solve and the row's
+new chunk (`NewChunkXOk`), with the callees' specifications. -/
 theorem opOk_xorMul_of {K : MemWalkKit} {rt : Runtime} {S : Nat} (hB : BackOk K rt S)
-    (hX : XPutOk K rt S) (hnc : NewChunkXOk K rt S) (hg : MemGrowSpec rt S)
-    (hgo : ReadsGrowOneSpec rt S) (hS : ExecErrorNewSpec rt S) (hbaby : BabyBlocksPos) :
-    OpOk K rt S 0 ∧ OpOk K rt S 1 :=
-  opOk_xorMul_of_segs hB (readsOk hg hgo hbaby) (valueOk hg hbaby) (putOk hX) (rowOk hnc) hS
-    hbaby
+    (hnc : NewChunkXOk K rt S) (hg : MemGrowSpec rt S) (hC : MemConflictSpec rt S)
+    (hSp : MemSpreadSpec rt S) (hgo : ReadsGrowOneSpec rt S) (hS : ExecErrorNewSpec rt S)
+    (hbaby : BabyBlocksPos) : OpOk K rt S 0 ∧ OpOk K rt S 1 :=
+  opOk_xorMul_of_segs hB (readsOk hg hgo hbaby) (valueOk hg hbaby) (putOk hg hC hSp) (rowOk hnc)
+    hS hbaby
 
 end
 
