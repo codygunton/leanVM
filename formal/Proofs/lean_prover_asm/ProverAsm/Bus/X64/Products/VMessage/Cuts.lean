@@ -148,8 +148,12 @@ def Rz : Arith At := arith 8 (fun _ _ => 0) (fun _ => 0)
 
 /-- The checks read no value of the arithmetic. -/
 theorem factsOk_arith (G : ProverAsm.Model.Gkr.Vertical.Group) (e : Fin 8 → LeanVM.Parameters.E)
-    (σ : List (Nat × Sym)) (F F' : List (Nat × Fact At)) (f : Nat → List (List At × List At)) :
-    factsOk (arith 8 G e) σ F F' (mulSumSpec (arith 8 G e) f) = factsOk Rz σ F F' (mulSumSpec Rz f) := rfl
+    (σ : List (Nat × Sym)) (F F' : List (Nat × Fact At)) (spec : Nat → Nat → Nat → List (TermD (Lf At))) :
+    factsOk (arith 8 G e) σ F F' spec = factsOk Rz σ F F' spec := rfl
+
+/-- The accumulators' terms read no value of the arithmetic. -/
+theorem mulSumSpec_arith (G : ProverAsm.Model.Gkr.Vertical.Group) (e : Fin 8 → LeanVM.Parameters.E)
+    (f : Nat → List (List At × List At)) : mulSumSpec (arith 8 G e) f = mulSumSpec Rz f := rfl
 
 /-- The first half's `mul_sum`s, which the block adds at directive 1375, but accumulator 3's. -/
 def formulaA (k : Nat) : List (List At × List At) := if k < 3 then formula 0 k else []
