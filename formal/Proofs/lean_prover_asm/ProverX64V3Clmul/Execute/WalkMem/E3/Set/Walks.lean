@@ -2,7 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.WalkMem.E3.Set.States
 public import ProverX64V3Clmul.Execute.WalkMem.Jt
-public import ProverX64V3Clmul.Execute.WalkMem.Leaf
+public import ProverX64V3Clmul.Execute.WalkMem.E3.Common
 public meta import ProverX64V3Clmul.Execute.WalkMem.E3.Set.States
 public meta import ProverX64V3Clmul.Execute.WalkMem.Jt
 public import Elf.X64.Sym.WalkCmd
@@ -44,9 +44,50 @@ public theorem ent_spills : writesWithin wEnt.S1 [(0, 1032, 1056)] = true ∧
 
 sym_walk wErr := run code jt [] 3653 sNone
 sym_walk wErrRet := run code jt [7658, 3665] 3661 sNone
+
+/-- `ExecError::new(144(%rsp), program, pc, &OutOfMemory)`: the return address at `R - 8`, the
+fault's tag `6` (`OutOfMemory`) at `464(%rsp)`; RDI `144(%rsp)`, RSI the program (`72(%rsp)`), EDX
+the pc (`80(%rsp)`), RCX `464(%rsp)`. -/
+public theorem err_leaf : writesWithin wErr.S0 [(0, 0, 8), (0, 472, 476)] = true ∧
+    frameFree false [] [(0, 0, 8), (0, 472, 476)] = true ∧
+    (∀ i < 4, findWrite 0 (472 + i) wErr.S0.mem = some (.lit 6, i)) ∧
+    wErr.S0.reg .rsp = some (.ptr 0 0) ∧ wErr.S0.reg .rdi = some (.ptr 0 152) ∧
+    wErr.S0.reg .rcx = some (.ptr 0 472) ∧ wErr.S0.reg .rsi = some (.load 0 80 8) ∧
+    wErr.S0.reg .rdx = some (.load 0 88 4) := by
+  decide +kernel
+
+/-- The error's copy to the result (`.LBB484_1048`): its 104 bytes from `144(%rsp)`. -/
+public theorem errRet_leaf : writesWithin wErrRet.S0 [(1, 0, 104)] = true ∧
+    copyOk wErrRet.S0 1 0 152 104 = true ∧ wErrRet.S0.reg .rsp = some (.ptr 0 8) := by
+  decide +kernel
 sym_walk wGrow := run code jt [] 6716 sNone
 sym_walk wGrowRet := run code jt [3673] 6721 sNone
 sym_walk wLook := run code jt [8083, 6689, 3703] 3673 s3673
+/-- The `linked` flag the store leaves in CL: the state byte, its low byte `state == 1`. -/
+@[expose] public def lkRcx : Sym :=
+  .bin .merge .W8 (.un (.zext .W8) .W32 (.load 6 28 1))
+    (.ite (.cmp .eq .W8 (.un (.zext .W8) .W32 (.load 6 28 1)) (.lit 1)) (.lit 1) (.lit 0))
+
+/-- The lookup's store leaves (`S1`): the cell's lanes from `1024(%rsp)`, its state `2`, its count
+untouched; CL the old state's `linked`. -/
+public theorem look_store : writesWithin wLook.S1 [(6, 0, 32)] = true ∧
+    (∀ i < 8, findWrite 6 (0 + i) wLook.S1.mem = some (.load 0 1032 8, i)) ∧
+    (∀ i < 8, findWrite 6 (8 + i) wLook.S1.mem = some (.load 0 1040 8, i)) ∧
+    (∀ i < 8, findWrite 6 (16 + i) wLook.S1.mem = some (.load 0 1048 8, i)) ∧
+    (∀ i < 4, findWrite 6 (24 + i) wLook.S1.mem = none) ∧
+    findWrite 6 28 wLook.S1.mem = some (.lit 2, 0) ∧ wLook.S1.reg .rsp = some (.ptr 0 8) ∧
+    wLook.S1.reg .r15 = some (.reg .r15) ∧ wLook.S1.reg .rbx = some (.reg .rbx) ∧
+    wLook.S1.reg .rbp = some (.reg .rbp) ∧ wLook.S1.reg .r14 = some (.reg .r14) ∧
+    wLook.S1.reg .rcx = some lkRcx := by
+  decide +kernel
+
+/-- The lookup's conflict leaves (`S2`, `S3`, `S4`): no store; RSP, R15 and `k`'s lanes kept. -/
+public theorem look_conf : ∀ S ∈ [wLook.S2, wLook.S3, wLook.S4], S.mem = [] ∧
+    S.reg .rsp = some (.ptr 0 8) ∧ S.reg .r15 = some (.reg .r15) ∧
+    S.reg .rbx = some (.reg .rbx) ∧ S.reg .rbp = some (.reg .rbp) ∧
+    S.reg .r14 = some (.reg .r14) := by
+  decide +kernel
+
 sym_walk wConf := run code jt [] 6689 sNone
 sym_walk wConfRet := run code jt [3703, 7658] 6696 sNone
 sym_walk wPost := run code jt [6722, 6734, 3709] 3703 sNone
@@ -54,6 +95,22 @@ sym_walk wSpread := run code jt [] 6722 sNone
 sym_walk wSpreadRet := run code jt [7658, 3709, 6734] 6728 sNone
 sym_walk wGrow2 := run code jt [] 6734 sNone
 sym_walk wGrow2Ret := run code jt [3709] 6739 sNone
+
+/-- `Mem::grow(ma, a)`'s calls (6716, 6734): the return address at `R - 8`; RDI the `Mem`, RSI R15
+`a`, R15 and `k`'s lanes kept. -/
+public theorem grow_leaf : ∀ S ∈ [wGrow.S0, wGrow2.S0], writesWithin S [(0, 0, 8)] = true ∧
+    frameFree false [] [(0, 0, 8)] = true ∧ S.reg .rsp = some (.ptr 0 0) ∧
+    S.reg .rdi = some (.ptr 2 0) ∧ S.reg .rsi = some (.reg .r15) ∧
+    S.reg .r15 = some (.reg .r15) ∧ S.reg .rbx = some (.reg .rbx) ∧
+    S.reg .rbp = some (.reg .rbp) ∧ S.reg .r14 = some (.reg .r14) := by
+  decide +kernel
+
+/-- The returns from `Mem::grow` (6721, 6739): no store, RSP `R`, R15 and `k`'s lanes kept. -/
+public theorem growRet_leaf : ∀ S ∈ [wGrowRet.S0, wGrow2Ret.S0], S.mem = [] ∧
+    S.reg .rsp = some (.ptr 0 8) ∧ S.reg .r15 = some (.reg .r15) ∧
+    S.reg .rbx = some (.reg .rbx) ∧ S.reg .rbp = some (.reg .rbp) ∧
+    S.reg .r14 = some (.reg .r14) := by
+  decide +kernel
 sym_walk wBump := run code jt [8083, 3955, 3976] 3709 s3709
 sym_walk wMalloc := run code jt [] 3955 s3955
 sym_walk wMallocRet := run code jt [8304, 3966, 3968] 3960 sNone
