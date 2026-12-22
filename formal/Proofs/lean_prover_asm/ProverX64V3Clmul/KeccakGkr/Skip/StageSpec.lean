@@ -65,16 +65,21 @@ def SkipConstFp [Kraken.Labels] (p : BitVec 64) : Prop :=
 
 /-- The frame's words a task keeps across `SkipBlock::run`, at `F` plus: the totals' buffer (`16`),
 the task closure and the claim's end (`240`, `248`), the slot, the row, the next task and the totals'
-length (`464` to `488`), the block (`528`). -/
+length (`464` to `488`), the block (`528`), the masks (`3680` to `3744`). -/
 def StageKeep (F p : BitVec 64) : Prop :=
   InRange (F + 16#64) 8 p ∨ InRange (F + 240#64) 16 p ∨ InRange (F + 464#64) 32 p ∨
-    InRange (F + 528#64) 8 p
+    InRange (F + 528#64) 8 p ∨ InRange (F + 3680#64) 64 p
+
+/-- The masks `b43` stores at `F + 3680`: `.LCPI236_10`'s two bytes, then `.LCPI236_5`'s, broadcast
+to `32` bytes each (`_mm256_set1_epi16(0xff00)`, `(0x00ff)`). -/
+def maskBytes : List UInt8 :=
+  (List.replicate 16 [0, 255]).flatten ++ (List.replicate 16 [255, 0]).flatten
 
 /-- **The state at `b51`**: RSP `F` (`32`-aligned, the frame's `33896` bytes from `F - 8`), R15 the
-box `box` (`32`-aligned, `30112` bytes), R14 `F + 3816`; the box's vector headers at `30016`
-pointing to the weights `wb c` (`1600` words, `sb`'s weights); the block `blk` at `F + 528`, its
-`12800` words `block`; the constants; the regions apart where the run writes; the direction flag
-clear. -/
+box `box` (`32`-aligned, `30112` bytes), R14 `F + 3816`; the masks at `F + 3680`; the box's vector
+headers at `30016` pointing to the weights `wb c` (`1600` words, `sb`'s weights); the block `blk`
+at `F + 528`, its `12800` words `block`; the constants; the regions apart where the run writes;
+the direction flag clear. -/
 structure StageIn [Kraken.Labels] (m : MachineData) (F box blk : BitVec 64) (wb : ℕ → BitVec 64)
     (sb : SkipBlock) (block : ℕ → BitVec 64) : Prop where
   rsp : rspOf m = F
@@ -90,6 +95,7 @@ structure StageIn [Kraken.Labels] (m : MachineData) (F box blk : BitVec 64) (wb 
   w : ∀ c < 3, ∀ j < 1600,
     WordAt m.dmem (wb c + BitVec.ofNat 64 (8 * j)) 8 ((sb.weights c).getD j 0).toNat
   wM : ∀ c < 3, Mapped m.dmem (wb c) 12800 ∧ NoWrap (wb c) 12800
+  masks : BytesAt m.dmem (F + 3680#64) maskBytes
   blkW : WordAt m.dmem (F + 528#64) 8 blk.toNat
   block : ∀ i < 12800, WordAt m.dmem (blk + BitVec.ofNat 64 (8 * i)) 8 (block i).toNat
   blkM : Mapped m.dmem blk 102400
