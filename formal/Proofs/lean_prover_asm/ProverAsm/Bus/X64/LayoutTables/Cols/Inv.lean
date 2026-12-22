@@ -124,6 +124,18 @@ theorem strs_at {d : DataMem} {a : BitVec 64} {xs : List String} {ps : List (Bit
   have := List.getElem_mem hz
   rwa [List.getElem_zip] at this
 
+/-- A table of strings is data memory. -/
+theorem strs_mapped {d : DataMem} {a : BitVec 64} {xs : List String} {ps : List (BitVec 64)} (h : StrsAt d a xs ps) :
+    Mapped d a (16 * xs.length) := fun j hj => by
+  obtain ⟨q, r, hq, hr, rfl⟩ : ∃ q r, q < xs.length ∧ r < 16 ∧ j = 16 * q + r :=
+    ⟨j / 16, j % 16, by omega, by omega, by omega⟩
+  obtain ⟨w1, w2, -⟩ := strs_at h hq
+  rw [← addr_add]
+  by_cases hr8 : r < 8
+  · exact mapped_of_usize w1 r hr8
+  · have := mapped_of_usize w2 (r - 8) (by omega)
+    rwa [addr_add, addr_add, show 16 * q + (8 + (r - 8)) = 16 * q + r by omega, ← addr_add] at this
+
 /-- The precondition's parts. -/
 theorem pre_parts (h : ColsPre S cs ns pc pn m0) :
     StackOk m0 S ∧ StrsAt m0.dmem (reg m0 .rsi) ns pn ∧ StrsAt m0.dmem (reg m0 .rdx) cs pc ∧
@@ -149,15 +161,7 @@ theorem pre_rec (h : ColsPre S cs ns pc pn m0) {i : Nat} (hi : i < cs.length) :
   have hall : Rd m0 S (reg m0 .rdi) (8 * ns.length) (reg m0 .rdx) (16 * cs.length) := by
     obtain ⟨h1, h2⟩ := (pre_parts h).2.2.2.2.2.2.2 (reg m0 .rdx, 16 * cs.length)
       (List.mem_append_right _ List.mem_cons_self)
-    refine ⟨fun j hj => ?_, h2.1, h2.2, h1⟩
-    obtain ⟨q, r, hq, hr, rfl⟩ : ∃ q r, q < cs.length ∧ r < 16 ∧ j = 16 * q + r :=
-      ⟨j / 16, j % 16, by omega, by omega, by omega⟩
-    obtain ⟨w1, w2, -⟩ := strs_at hs hq
-    rw [← addr_add]
-    by_cases hr8 : r < 8
-    · exact mapped_of_usize w1 r hr8
-    · have := mapped_of_usize w2 (r - 8) (by omega)
-      rwa [addr_add, addr_add, show 16 * q + (8 + (r - 8)) = 16 * q + r by omega, ← addr_add] at this
+    exact ⟨strs_mapped hs, h2.1, h2.2, h1⟩
   refine ⟨hall.sub (by decide) (by omega), ?_, u2⟩
   rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
   exact u1
