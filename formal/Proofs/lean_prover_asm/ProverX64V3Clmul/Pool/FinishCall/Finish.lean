@@ -153,7 +153,7 @@ def FinishPost (k : Nat) (rt : Runtime) (S Sw Sd Sa Sr Sm Sap : Nat) (R it cell 
     FixEnd k rt S Sw Sd Sa R it cell base rs tot seg L P T w0 σ tbs off lines fx d s1 ∧
     CntSite rt S Sw Sd Sa R it cell base rs tot seg L P T w0 σ1 tbs off l1 s1.data.dmem ∧
     CountsEnd k R it tot seg L P s1.data.dmem s2 ∧
-    CntOutAt rt T tbs off R S it tot seg L P σ1 l1 s1.data.dmem s2.data.dmem σ2 l2 b ∧
+    CntOutAt rt T tbs off R S it cell tot seg L P σ1 l1 s1.data.dmem s2.data.dmem σ2 l2 b ∧
     RestOut rt (finC R sv base L ln nl σ2 h0 s2.data.dmem len0 B0 S Sr Sm) it Sap Sw Sd tbk b L
       (8 * L) st
 
@@ -247,7 +247,7 @@ theorem rest_pre {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell base 
     (hfb : FixupsBytes fx L (FixG R S it T σ lines d) d m1)
     (hpool : 2 ≤ T → ∀ p wp, PPool cntVt S R it cell p wp T σ d → PoolAt p wp T m1 ∧
       ∀ q, InRange wp (workerBytes * T) q → m1.get? q = d.get? q)
-    (ho : CntOutAt rt T tbs off R S it tot seg L P σ1 l1 m1 m2 σ2 l2 b) :
+    (ho : CntOutAt rt T tbs off R S it cell tot seg L P σ1 l1 m1 m2 σ2 l2 b) :
     RestPre rt (finC R sv base L ln nl σ2 h0 m2 len0 B0 S Sr Sm) it Sa Sap Sw Sd Sf tbk rows b L
       (8 * L) := by
   obtain ⟨rr2, hrt2, -, hs2, hfw2, hcap, hbuf, hbl⟩ := ho

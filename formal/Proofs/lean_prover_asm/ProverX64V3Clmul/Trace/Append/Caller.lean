@@ -590,7 +590,9 @@ theorem append_call_pre {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineD
           bLive := fun b hb ↦ (hBd hb).1 }
       thyp := fun tb ↦
         { frame := hfit
-          got := h.got
+          got := fun l hl i hi hin ↦ h.got l hl i hi (by
+            have hin' : InRange (C.F - BitVec.ofNat 64 (S + 8)) (S + 176) _ := hin
+            unfold InRange at hin' ⊢; omega)
           parts := h.parts tb
           fit := h.fit tb
           keepParts := fun q hq ↦ by
@@ -609,6 +611,7 @@ theorem append_call_pre {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineD
           cap63 := h.cap63 tb
           ptrs := h.ptrs tb
           chunkNe := h.chunkNe tb
+          chunkInj := h.chunkInj tb
           c0le := h.c0le tb
           gotHdr := fun l hl i hi hin ↦ by
             have hg := (h.fixed _ (.inl (.inl ⟨tb, .inl (hdr24 tb hin)⟩))).2.2.2.2
@@ -757,6 +760,14 @@ theorem append_call_pre {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineD
           rw [← addr_of_sub] at this
           exact this hp
       rows := h.rowsLt
+      gotFP := h.fpGot
+      zRows := fun tb q hq ↦ .inl ⟨tb, .inl hq⟩
+      sfNw := fun tb ↦ by
+        show C.sf.toNat + tb.H + 32 ≤ 2 ^ 64
+        have := h.sfNw
+        have := tb.idx_le
+        unfold NoWrap at *
+        rw [Tbl.H_eq]; omega
       kBuf := fun tb t q hlt hk ⟨b, hb, hin⟩ ↦ by
         have hne : tb ≠ t := fun e ↦ by subst e; omega
         have hbs : b ∈ C.sfBlk tb := CallG.buf_sfBlk hb

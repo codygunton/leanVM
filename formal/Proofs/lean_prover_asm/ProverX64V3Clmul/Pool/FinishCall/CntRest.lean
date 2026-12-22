@@ -26,7 +26,7 @@ variable [Kraken.Labels]
 /-- **The count pass's frame at `L731`**, memory `d'`, from `L608`'s `d`, the runtime at `σ` with
 the scratches' lines `lines`, to `σ'` with `lines'`; the buffer at `b`. -/
 abbrev CntOutAt (rt : Runtime) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (R : BitVec 64) (S : Nat)
-    (it tot : BitVec 64) (seg : Nat → BitVec 64) (L P : Nat) (σ : RtState)
+    (it cell tot : BitVec 64) (seg : Nat → BitVec 64) (L P : Nat) (σ : RtState)
     (lines : Nat → BitVec 64 × Nat) (d d' : DataMem) (σ' : RtState) (lines' : Nat → BitVec 64 × Nat)
     (b : BitVec 64) : Prop :=
   RtReach T σ lines d σ' lines' d' ∧ RtAt rt σ' d' ∧
@@ -40,9 +40,9 @@ abbrev CntOutAt (rt : Runtime) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (
 
 /-- `CntOutAt` for some runtime state, lines and buffer. -/
 def CntOut (rt : Runtime) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (R : BitVec 64) (S : Nat)
-    (it tot : BitVec 64) (seg : Nat → BitVec 64) (L P : Nat) (σ : RtState)
+    (it cell tot : BitVec 64) (seg : Nat → BitVec 64) (L P : Nat) (σ : RtState)
     (lines : Nat → BitVec 64 × Nat) (d d' : DataMem) : Prop :=
-  ∃ σ' lines' b, CntOutAt rt T tbs off R S it tot seg L P σ lines d d' σ' lines' b
+  ∃ σ' lines' b, CntOutAt rt T tbs off R S it cell tot seg L P σ lines d d' σ' lines' b
 
 end
 
@@ -72,7 +72,7 @@ theorem counts_rest (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S Sw Sd 
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 3849)) (hd : st.data.dmem = d)
     (hrsp : reg st.data .rsp = R) (hrax : reg st.data .rax = it) (hdf : st.data.df = false) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (CountsEnd k R it tot seg L P d st' ∧
-      CntOut rt T tbs off R S it tot seg L P σ lines d st'.data.dmem)) st := by
+      CntOut rt T tbs off R S it cell tot seg L P σ lines d st'.data.dmem)) st := by
   have hF := h.frame
   have hLA : LiveApart σ d := h.rt.2.1
   have hlv : ∀ i < T, 0 < (lines i).2 → lineBlock (lines i) ∈ σ.live := fun i hi h0 ↦ (h.tls i hi).2.1 h0
@@ -180,8 +180,9 @@ theorem counts_rest (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S Sw Sd 
       hwk (o := 536) (by decide) hbuf2, hbl1, fun hT p' wp' hpp' ↦ ?_, fun hL i hi e ↦ ?_⟩
     · -- The pool: the chain and the counts leave its memory and the statics.
       obtain ⟨p0, wp0, hpp0, -, hppFar0⟩ := h.pool hT
-      obtain ⟨rfl, rfl⟩ := poolAt_unique hpp'.pre.pool hpp0.pre.pool
-      have hpm : ∀ q, PoolMem p' wp' T d q → s3.data.dmem.get? q = d.get? q := fun q hq ↦
+      obtain ⟨e1, e2⟩ := poolAt_unique hpp'.pre.pool hpp0.pre.pool
+      rw [e1, e2]
+      have hpm : ∀ q, PoolMem p0 wp0 T d q → s3.data.dmem.get? q = d.get? q := fun q hq ↦
         (hs3 q fun ⟨j, hj, hr⟩ ↦ hppFar0 q (.inr (.inr ⟨j, hj, hr⟩)) hq).trans
           (chain_keep hF h.sa hc ho (PoolAt.memMapped hpp0.pre.pool hq) (hpp0.pre.own q hq)
             (hpp0.lowPool q hq) fun hi ↦ hpp0.pre.itApart (by rw [← eq_of_inRange_one hi]; exact hq))
@@ -299,11 +300,13 @@ theorem counts_rest (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S Sw Sd 
       hfw35.word (o := 536) (by decide) hbuf2, hbl5, fun hT p' wp' hpp' ↦ ?_, fun hL i hi e ↦ ?_⟩
     · -- The pool: between two dispatches again, the workers' array kept.
       obtain ⟨p0, wp0, hppX, hppOff0, hppFar0⟩ := h.pool hT
-      obtain ⟨rfl, rfl⟩ := poolAt_unique hpp'.pre.pool hpp0.pre.pool
-      obtain ⟨rfl, rfl⟩ := poolAt_unique hppX.pre.pool hpp0.pre.pool
+      obtain ⟨e1, e2⟩ := poolAt_unique hpp'.pre.pool hpp0.pre.pool
+      obtain ⟨e3, e4⟩ := poolAt_unique hppX.pre.pool hpp0.pre.pool
+      rw [e3, e4] at hppOff0 hppFar0
+      rw [e1, e2]
       refine ⟨hpa5, fun q hq ↦ ?_⟩
-      have hpm : PoolMem p' wp' T d q := .inr (.inl hq)
-      have hnp : ¬ InRange p' poolBytes q :=
+      have hpm : PoolMem p wp T d q := .inr (.inl hq)
+      have hnp : ¬ InRange p poolBytes q :=
         not_inRange_of_apart hpp0.pre.workers (PoolAt.bytes hpp0.pre.pool).2 (PoolAt.array hpp0.pre.pool).2 hq
       have hr0 : RtReach T σ lines d σ1' lines s3.data.dmem :=
         hr1'.trans (RtReach.of_kept hcd.kept) hLA hlv
