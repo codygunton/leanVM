@@ -59,10 +59,11 @@ def frameWords : List Write :=
 /-- The label regions' words: the GOT slots', `emptyTable`'s. -/
 def gotWs : List Write := gotWords 1 gotSyms ++ emptyWords
 
-/-- The entry: the frame, the environment's word at RDI, the GOT slots, `emptyTable`. -/
+/-- The entry: the frame, the environment's word at RDI, the GOT slots, `emptyTable`, all but the
+frame read-only. -/
 def entry : Cut2 :=
   Cut2.entry frameSize [(Reg64.rdi.idx, 8)] (gotLabs gotSyms ++ [(emptyTable, 32)]) gotWs 0
-    (gotRo 1 gotSyms.length ++ [6])
+    (1 :: gotRo 1 gotSyms.length ++ [6])
 
 /-- The GOT slots' label regions. -/
 def gotLs : List (Label × Nat) :=
@@ -643,6 +644,17 @@ def slot : Cut2 := ocut 530 [(.r14, .var 165)] [(166, 584)] [(slotAddr, 16, 0)]
 
 /-- Output `c` written: the tag and the out's 576 bytes. -/
 def outW : Cut2 := ocut 539 [] [(166, 584)] [(slotAddr, 16, 0)]
+
+/-- `.LBB499_72`, the return: the frame's pushed registers and return address, the entry's
+regions. -/
+def fin : Cut2 where
+  i := 628
+  rs := entryRs
+  regs := [(.rsp, .ptr 0 8)]
+  words := frameWords ++ gotWs
+  labels := gotLs
+  ro := [1, 2, 3, 4, 5, 6]
+  dirty := [(0, 0, frameSize)]
 
 /-- The cuts: the segment's head, after the first `malloc`, the first block's loops (eight at a
 time `.LBB499_11`, one at a time `.LBB499_61`), after the second `malloc`, the second block's loops

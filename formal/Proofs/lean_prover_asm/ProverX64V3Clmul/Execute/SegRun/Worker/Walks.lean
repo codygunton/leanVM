@@ -86,6 +86,8 @@ sym_walk wSlot := run code (jumpTable code) cuts slot.i slot.S
 
 sym_walk wOutW := run code (jumpTable code) cuts outW.i outW.S
 
+sym_walk wFin := run code (jumpTable code) cuts fin.i fin.S
+
 sym_walk wHeadA := run code (jumpTable code) cuts headA.i headA.S
 
 sym_walk wGroupA := run code (jumpTable code) cuts groupA.i groupA.S
@@ -416,6 +418,16 @@ theorem ok_heads :
     (entry.dirty ++ lim0).all (covered σEnt [] entry head0) = true ∧
     edgeOk2 σLoop outW head0 7 wOutW.S0 [] = true ∧
     lim0.all (covered σLoop [] outW head0) = true := by
+  heavy_decide
+
+/-- **The edges to the return**: from the entry when `lo ≥ hi`, from the last cut when
+`c + 1 = hi`; the return itself. -/
+theorem ok_fin :
+    edgeOk2 [] entry fin 7 wEnt.S0 lim0 = true ∧
+    (entry.dirty ++ lim0).all (covered [] [] entry fin) = true ∧
+    edgeOk2 [] outW fin 7 wOutW.S0 [] = true ∧
+    lim0.all (covered [] [] outW fin) = true ∧
+    exitOk frameSize fin.toCut wFin.S0 (.var 16) lim0 = true := by
   heavy_decide
 
 theorem ok_one2 :

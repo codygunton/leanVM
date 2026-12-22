@@ -302,18 +302,30 @@ def WorkerW {T : Type} (s : WalkState T) (p : Prediction Arg) (bs : List Nat) (b
     (lo hi : Nat) (pg : Nat → BitVec 64) (n : Nat) (q : BitVec 64) : Prop :=
   Slots base lo hi q ∨ ∃ c, lo ≤ c ∧ c < hi ∧ OwnCells (seg0 s p bs c) pg n q
 
-/-- The bytes the worker reads outside its frame and the heap blocks it allocates: the
-environment's words, the bounds, the prediction and its `Vec`s, the page pointers, `par_lo`, the
-streams and the counts' `Vec`s, the shared reads, and every cell its segments read. -/
-def WorkerR {T : Type} (K : WalkKit T) (s : WalkState T) (p : Prediction Arg) (bs : List Nat)
-    (E : WorkerEnv) (hc hd ha hp hs : VecHdr) (lo hi : Nat) (pg : Nat → BitVec 64) (n : Nat)
-    (q : BitVec 64) : Prop :=
-  InRegions [(E.env, 8), (E.mc, 16), (E.op, 8), (E.dc, 72), (E.bp, 8 * bs.length),
+/-- hashbrown's empty `RawTable<T>` (`RawTable::NEW`), which `HashMap::default()` copies. -/
+def emptyTableLabel : Label := ".Lanon.607ba1a7bd7acfc380732952602b524f.15"
+
+/-- hashbrown's static empty group (`Group::static_empty`). -/
+def emptyGroupLabel : Label := ".Lanon.607ba1a7bd7acfc380732952602b524f.14"
+
+/-- The regions the worker reads outside its frame: the environment's words, the bounds, the
+prediction and its `Vec`s, the page pointers, `par_lo`, the streams and the counts' `Vec`s, and
+`emptyTable`. -/
+def workerReads [Kraken.Labels] {T : Type} (s : WalkState T) (p : Prediction Arg) (bs : List Nat) (E : WorkerEnv)
+    (hc hd ha hp hs : VecHdr) (n : Nat) : List Region :=
+  [(E.env, 8), (E.mc, 16), (E.op, 8), (E.dc, 72), (E.bp, 8 * bs.length),
     (E.pr, predBytes), (hc.ptr, 8 * p.at2.cursors.length), (hd.ptr, 8 * p.dcur.length),
     (ha.ptr, 48 * p.args.length), (E.pv, 24), (hp.ptr, 8 * n), (E.plo, 8), (E.sv, 24),
-    (hs.ptr, 40 * s.2.1.streams.size), (E.cv, 24)] q ∨ K.reads q ∨
+    (hs.ptr, 40 * s.2.1.streams.size), (E.cv, 24), (addrOf emptyTableLabel, 32)]
+
+/-- The bytes the worker reads outside its frame and the heap blocks it allocates: `workerReads`,
+the shared reads, and every cell a segment reads but does not own. -/
+def WorkerR [Kraken.Labels] {T : Type} (K : WalkKit T) (s : WalkState T) (p : Prediction Arg) (bs : List Nat)
+    (E : WorkerEnv) (hc hd ha hp hs : VecHdr) (lo hi : Nat) (pg : Nat → BitVec 64) (n : Nat)
+    (q : BitVec 64) : Prop :=
+  InRegions (workerReads s p bs E hc hd ha hp hs n) q ∨ K.reads q ∨
   ∃ c, lo ≤ c ∧ c < hi ∧ ∃ k < pageCells * n, segReads (seg0 s p bs c) k = true ∧
-    InRange (cellAddr pg k) cellBytes q
+    segOwn (seg0 s p bs c) k = false ∧ InRange (cellAddr pg k) cellBytes q
 
 /-- **The worker's precondition**, the runtime at `σ` with `S` bytes below its frame for the
 callees, for the segments `lo..hi` (RSI, RDX) of the dispatch of the loop predicted by `p` with
@@ -327,9 +339,12 @@ bounds `bs` from the run `s` (at the first segment's start), on the plan `plan`:
   (`StreamAt`, `es`; their first 16 bytes the worker copies), its `pcs` bytecode counts' `Vec`,
   the shared reads (`Shared`);
 - every cell segment `c` reads holds `s`'s memory's;
+- what it reads (`WorkerR`) data memory, none of it the runtime's or on the stack, its regions
+  (`workerReads`) not wrapping; `emptyTable` holding the static empty group's address and zeros;
 - what it writes (`WorkerW`) data memory, not wrapping, apart from what it reads (`WorkerR`),
-  the stack, the runtime's memory, its GOT slots and the live blocks but the pages; the slots
-  below `2 ^ 63`. -/
+  the stack, the runtime's memory, its GOT slots and the live blocks but the pages; a segment's
+  own cells apart from the slots and from the other segments' own cells; the slots below
+  `2 ^ 63`. -/
 structure WorkerPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (S : Nat)
     (σ : RtState) (plan : Plan) (s : WalkState T) (p : Prediction Arg) (bs : List Nat) (E : WorkerEnv)
     (hc hd ha hp hs hcv : VecHdr) (es : Nat → BitVec 64 × Nat) (pcs : Nat)
@@ -361,8 +376,20 @@ structure WorkerPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (S
   shared : K.Shared m.dmem E.pl E.ga plan s.1.g
   cells : ∀ c, (reg m .rsi).toNat ≤ c → c < (reg m .rdx).toNat → ∀ k < pageCells * n,
     segReads (seg0 s p bs c) k = true → CellAt m.dmem (cellAddr pg k) (s.1.cells k)
+  rOk : ∀ q, WorkerR K s p bs E hc hd ha hp hs (reg m .rsi).toNat (reg m .rdx).toNat pg n q →
+    (m.dmem.get? q).isSome ∧ ¬ σ.own q ∧ ¬ scratchRet m (S + workerFrame) q
+  rNoWrap : ∀ r ∈ workerReads s p bs E hc hd ha hp hs n, NoWrap r.1 r.2
+  empty : WordAt m.dmem (addrOf emptyTableLabel) 8 (addrOf emptyGroupLabel).toNat ∧
+    WordAt m.dmem (addrOf emptyTableLabel + 8#64) 8 0 ∧
+    WordAt m.dmem (addrOf emptyTableLabel + 16#64) 8 0 ∧
+    WordAt m.dmem (addrOf emptyTableLabel + 24#64) 8 0
   wMapped : ∀ q, WorkerW s p bs E.base (reg m .rsi).toNat (reg m .rdx).toNat pg n q →
     (m.dmem.get? q).isSome
+  ownApart : ∀ c, (reg m .rsi).toNat ≤ c → c < (reg m .rdx).toNat → ∀ k < pageCells * n,
+    segOwn (seg0 s p bs c) k = true → ∀ q, InRange (cellAddr pg k) cellBytes q →
+    ¬ Slots E.base (reg m .rsi).toNat (reg m .rdx).toNat q ∧
+    ∀ c', (reg m .rsi).toNat ≤ c' → c' < (reg m .rdx).toNat → c' ≠ c →
+      ¬ OwnCells (seg0 s p bs c') pg n q
   wOk : ∀ q, WorkerW s p bs E.base (reg m .rsi).toNat (reg m .rdx).toNat pg n q →
     ¬ WorkerR K s p bs E hc hd ha hp hs (reg m .rsi).toNat (reg m .rdx).toNat pg n q ∧
     ¬ σ.own q ∧ ¬ scratchRet m (S + workerFrame) q ∧
