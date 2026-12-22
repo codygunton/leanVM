@@ -18,7 +18,7 @@ Each task of a claim runs from `b44`: its head (`task_run`, to `b51`), `SkipBloc
 namespace ProverX64V3Clmul.KeccakGkr.Skip
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
-open ProverAsm.Model.KeccakGkr.Clmul
+open ProverAsm.Model.KeccakGkr ProverAsm.Model.KeccakGkr.Clmul
 open ProverX64V3Clmul.KeccakGkr.SkipClmulSkipBlockClosure1
 
 @[expose] public section
@@ -587,6 +587,126 @@ theorem task_step (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S S' j : N
       (by rw [hFwin (c := 16) (by decide) (by decide)]; omega),
       hkS _ (by unfold StageKeep; rw [hFwin (c := 3680) (by decide) (by decide)]; omega)]
     exact hmask1 i hi
+
+omit [Host] in
+/-- **`skipTask`, unfolded**: `SkipBlock::run` on the task's block, and each total's two `add_mul`s. -/
+theorem skipTask_eq (Wt : Layer.LayerWitness) (step : ℕ) (blocks : ℕ → ℕ → ℕ → BitVec 64)
+    (gs : ℕ → ℕ → BitVec 64) (mst : SkipBlock × (ℕ → ℕ → BitVec 64)) (t : ℕ) :
+    (skipTask Wt step blocks gs mst t).1 =
+        mst.1.run embedR (blocks ((Wt.rounds step).getD (t / Wt.written) 0) (t % Wt.written)) ∧
+      ∀ i < 65, (skipTask Wt step blocks gs mst t).2 i =
+        addMul 4 3 (addMul 4 3 (mst.2 i)
+          (getW (mst.1.run embedR (blocks ((Wt.rounds step).getD (t / Wt.written) 0)
+            (t % Wt.written))) (slot 0 i)) (gs (2 * taskRow Wt.written Wt.shape.nBlocks t)))
+          (getW (mst.1.run embedR (blocks ((Wt.rounds step).getD (t / Wt.written) 0)
+            (t % Wt.written))) (slot 1 i)) (gs (2 * taskRow Wt.written Wt.shape.nBlocks t + 1)) := by
+  refine ⟨rfl, fun i hi ↦ ?_⟩
+  simp only [skipTask, show List.range 2 = [0, 1] from rfl, List.foldl_cons, List.foldl_nil, hi,
+    ↓reduceIte, taskRow, Nat.add_zero, Nat.mul_add]
+
+/-- **The claim's tasks** from `t` to `stop` (`b44` to `b135`), from Closure1's entry `m0` and the
+state `s0` at the first task's `b44`: each a `task_step`. The tasks' memory (`TaskEnv`) holds at
+`s0`; at the task `t`, after a run from `s0` writing `m0`'s stack, the sums and the totals, RSP `F`,
+RDI `t`, R12 the slot, R13 the task closure, R14 `F + 3816`, RBP `rbp0`, the frame's words, the
+totals the model's state `mst`'s. A stop, or `b135` with the totals `skipTask`'s over the tasks
+`t` to `stop`. -/
+theorem claim_loop (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S S' j : Nat}
+    (hms : MemsetSpec S') {WitInv : DataMem → Prop} {WitFp : BitVec 64 → Prop}
+    {blocks : ℕ → ℕ → ℕ → BitVec 64} {A : TaskAddrs} {Wt : Layer.LayerWitness} {step nG : Nat}
+    {ws : ℕ → Array (BitVec 64)} {gs : ℕ → ℕ → BitVec 64} {F rbp0 : BitVec 64} {stopN : Nat}
+    (hlay : LayerSpec S' A.wit WitInv WitFp Wt.written blocks) (hwfr : WitFrame WitInv WitFp)
+    (hstg : StageSpec k) {σ0 σ : RtState} {m0 : MachineData} {W G : BitVec 64 → Prop}
+    (h0 : RtPre rt S σ0 m0) {s0 : MachineState} (hf0 : Frame rt σ0 σ W G m0 s0.data)
+    (hG : ∀ p, G p → InRange (F + 536#64) 8 p)
+    (hj : (F - 8#64).toNat + j = (rspOf m0).toNat) (hS : S' + j ≤ S)
+    (hfr : ∀ p, InRange (F - 8#64) 33896 p → scratchRet m0 S p)
+    (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64) (hal : F.toNat % 32 = 0)
+    (hE : TaskEnv A Wt.written Wt.shape.nBlocks (Wt.rounds step).length nG
+      (fun s ↦ (Wt.rounds step).getD s 0) ws gs WitInv WitFp s0.data.dmem)
+    (hw : TaskWrap A (Wt.rounds step).length nG)
+    (hFp : ∀ p, TaskFp A (Wt.rounds step).length nG WitFp p → ¬ σ.own p ∧ ¬ scratchRet m0 S p ∧
+      ¬ InRange A.box 30016 p ∧ ¬ InRange A.buf 3640 p)
+    (hbx : ∀ p, InRange A.box 30112 p ∨ InRange A.buf 3640 p →
+      ¬ σ.own p ∧ ¬ scratchRet m0 S p ∧ ¬ WitFp p)
+    (hbW : ∀ c < 3, Apart A.box 30112 (A.wb c) 12800)
+    (hcB : ∀ p, SkipConstFp p → ¬ InRange A.box 30112 p)
+    (hbb : Apart A.box 30112 A.buf 3640) (hbAl : A.box.toNat % 32 = 0)
+    (hbG : GotApart A.box 30112) (hbufG : GotApart A.buf 3640)
+    (hbM : Mapped s0.data.dmem A.box 30112) (hbufM : Mapped s0.data.dmem A.buf 3640)
+    (hstopN : stopN ≤ (Wt.rounds step).length * Wt.written) (hstop64 : stopN < 2 ^ 64)
+    (hrows : ∀ t < stopN, 2 * taskRow Wt.written Wt.shape.nBlocks t + 1 < nG) :
+    ∀ n t (st : MachineState) (mst : SkipBlock × (ℕ → ℕ → BitVec 64)), stopN = t + n + 1 →
+      mst.1.weights = ws → st.pc = Host.addrOf (k + b44Offset) → rspOf st.data = F →
+      reg st.data .rdi = BitVec.ofNat 64 t → reg st.data .r12 = A.slot →
+      reg st.data .r13 = A.fc → reg st.data .r14 = F + 3816#64 → reg st.data .rbp = rbp0 →
+      st.data.df = false →
+      Frame rt σ σ (fun p ↦ scratchRet m0 S p ∨ InRange A.box 30016 p ∨ InRange A.buf 3640 p)
+        (fun _ ↦ False) s0.data st.data →
+      (∀ i < 65, TotAt st.data.dmem A.buf i (mst.2 i)) →
+      WordAt st.data.dmem (F + 240#64) 8 A.fc.toNat →
+      WordAt st.data.dmem (F + 248#64) 8 (BitVec.ofNat 64 stopN).toNat →
+      WordAt st.data.dmem (F + 464#64) 8 A.slot.toNat →
+      BytesAt st.data.dmem (F + 3680#64) maskBytes →
+      Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+        st'.pc = Host.addrOf (k + b135Offset) ∧ rspOf st'.data = F ∧ reg st'.data .rbp = rbp0 ∧
+        st'.data.df = false ∧
+        Frame rt σ σ (fun p ↦ scratchRet m0 S p ∨ InRange A.box 30016 p ∨ InRange A.buf 3640 p)
+          (fun _ ↦ False) s0.data st'.data ∧
+        ∀ i < 65, TotAt st'.data.dmem A.buf i
+          (((List.range' t (n + 1)).foldl (skipTask Wt step blocks gs) mst).2 i)) st := by
+  intro n
+  induction n with
+  | zero =>
+    intro t st mst hn hmw hpc hrsp hrdi hr12 hr13 hr14 hrbp hdf hFl htot hfc hstop hs hmask
+    have hE' : TaskEnv A Wt.written Wt.shape.nBlocks (Wt.rounds step).length nG
+        (fun s ↦ (Wt.rounds step).getD s 0) mst.1.weights gs WitInv WitFp st.data.dmem := by
+      rw [hmw]
+      exact hE.congr hw hwfr fun p hp hm ↦ hFl.get_eq (hFp p hp).1 (fun h ↦ by
+        rcases h with h | h | h
+        exacts [(hFp p hp).2.1 h, (hFp p hp).2.2.1 h, (hFp p hp).2.2.2 h]) id hm
+    refine (task_step hp hdk hms hlay hwfr hstg h0 (hf0.trans hFl)
+      (fun p h ↦ h.elim (hG p) False.elim) hpc hrsp hj hS hfr hfrN hal hE' hw hFp hbx hbW hcB hbb
+      hbAl hbG hbufG (fun i hi ↦ hFl.1 _ (hbM i hi)) (fun i hi ↦ hFl.1 _ (hbufM i hi)) hr13 hr12
+      hr14 hrdi (by omega) (by omega) (hrows t (by omega)) hfc hstop hs hmask htot hdf).mono
+      fun s' h ↦ ?_
+    rcases h with h | ⟨hpc', hrsp', -, -, -, -, hrbp', hdf', hF', htot', -⟩
+    · exact .inl h
+    refine .inr ⟨by rw [hpc']; simp [hn], hrsp', hrbp'.trans hrbp, hdf',
+      (hFl.trans hF').mono (fun p h ↦ h.elim id id) (fun _ h ↦ h.elim id id), fun i hi ↦ ?_⟩
+    show TotAt s'.data.dmem A.buf i ((skipTask Wt step blocks gs mst t).2 i)
+    rw [(skipTask_eq Wt step blocks gs mst t).2 i hi]
+    exact htot' i hi
+  | succ n ih =>
+    intro t st mst hn hmw hpc hrsp hrdi hr12 hr13 hr14 hrbp hdf hFl htot hfc hstop hs hmask
+    have hE' : TaskEnv A Wt.written Wt.shape.nBlocks (Wt.rounds step).length nG
+        (fun s ↦ (Wt.rounds step).getD s 0) mst.1.weights gs WitInv WitFp st.data.dmem := by
+      rw [hmw]
+      exact hE.congr hw hwfr fun p hp hm ↦ hFl.get_eq (hFp p hp).1 (fun h ↦ by
+        rcases h with h | h | h
+        exacts [(hFp p hp).2.1 h, (hFp p hp).2.2.1 h, (hFp p hp).2.2.2 h]) id hm
+    refine (task_step hp hdk hms hlay hwfr hstg h0 (hf0.trans hFl)
+      (fun p h ↦ h.elim (hG p) False.elim) hpc hrsp hj hS hfr hfrN hal hE' hw hFp hbx hbW hcB hbb
+      hbAl hbG hbufG (fun i hi ↦ hFl.1 _ (hbM i hi)) (fun i hi ↦ hFl.1 _ (hbufM i hi)) hr13 hr12
+      hr14 hrdi (by omega) (by omega) (hrows t (by omega)) hfc hstop hs hmask htot hdf).bind
+      fun s' h ↦ ?_
+    rcases h with h | ⟨hpc', hrsp', hrdi', hr12', hr13', hr14', hrbp', hdf', hF', htot', hfc',
+      hstop', hs', hmask'⟩
+    · exact .done _ (.inl h)
+    have hne : BitVec.ofNat 64 (t + 1) ≠ BitVec.ofNat 64 stopN := fun h ↦ by
+      have := congrArg BitVec.toNat h
+      rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega),
+        Nat.mod_eq_of_lt hstop64] at this
+      omega
+    refine (ih (t + 1) s' (skipTask Wt step blocks gs mst t) (by omega)
+      (by rw [(skipTask_eq Wt step blocks gs mst t).1, run_weights, hmw])
+      (by rw [hpc']; simp [hne]) hrsp' hrdi' hr12' hr13' hr14' (hrbp'.trans hrbp) hdf'
+      ((hFl.trans hF').mono (fun p h ↦ h.elim id id) (fun _ h ↦ h.elim id id))
+      (fun i hi ↦ by rw [(skipTask_eq Wt step blocks gs mst t).2 i hi]; exact htot' i hi)
+      hfc' hstop' hs' hmask').mono fun s'' h ↦ ?_
+    rcases h with h | ⟨h1, h2, h3, h4, h5, h6⟩
+    · exact .inl h
+    rw [show List.range' t (n + 1 + 1) = t :: List.range' (t + 1) (n + 1) from rfl, List.foldl_cons]
+    exact .inr ⟨h1, h2, h3, h4, h5, h6⟩
 
 end
 
