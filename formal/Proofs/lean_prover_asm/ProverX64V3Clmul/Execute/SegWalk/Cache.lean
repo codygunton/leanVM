@@ -140,7 +140,7 @@ theorem SegFullAt.of_cacheInsert (H : SegHeld σ d sa h s pg pgt ga n gh tb)
   have hF := H.full
   have hA := hF.seg
   have tSeeds := tab 40 h.x.seedCtrl h.x.seeds
-    (fun hm ↦ by simp [blocksBeforeCache, seedBlock, hm, cellTableBlock])
+    (fun hm ↦ by simp [blocksBeforeCache, seedBlock, hm, Args.cellTableBlock])
     (fun hm ↦ by simp [emptyCtrls, hm]) hA.seeds.hdr.ctrlBytes
   have tOver := tab 48 h.x.overCtrl h.x.over
     (fun hm ↦ by simp [blocksBeforeCache, hblk 48 _ _ (by decide) hm])
