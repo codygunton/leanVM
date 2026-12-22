@@ -140,8 +140,8 @@ theorem MemHeld.frame (H : MemHeld σ d ma hm x tb) (hk : Kept d d')
     notOwned := hreg
     got := H.got
     offTable := H.offTable
-    lookups := H.lookups
     consts := H.consts
+    vtable := H.vtable
     pos := H.pos
     liveOff := fun b hb ↦ if h : b ∈ σ.live then H.liveOff b h else hnew b hb h
     empty := ⟨fun ctrl hc h0 ↦ ?_, H.empty.2⟩ }
