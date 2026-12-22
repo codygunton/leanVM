@@ -164,10 +164,13 @@ theorem ownT_eval (x y : Sym) (ha : a.eval env = BitVec.ofNat 64 lo)
       (.bin .merge .W8 x (.ite (.or (.cmp .ult .W32 a e) (.cmp .eq .W32 a e)) (.lit 1) (.lit 0)))
       (.bin .merge .W8 y (.ite (.cmp .ult .W32 e b) (.lit 1) (.lit 0)))) (.lit 0))).eval env =
       (decide (lo ≤ c) && decide (c < hi)) := by
-  simp only [SBool.eval, Sym.eval]
-  rw [ult32 (by rw [ha]; exact low32_ofNat lo) he hlo hc,
-    eq32 (by rw [ha]; exact low32_ofNat lo) he hlo hc,
-    ult32 he (by rw [hb]; exact low32_ofNat hi) hc hhi, ownT_apply]
+  have hla : low .W32 (a.eval env) = BitVec.ofNat 32 lo := by rw [ha]; exact low32_ofNat lo
+  have hlb : low .W32 (b.eval env) = BitVec.ofNat 32 hi := by rw [hb]; exact low32_ofNat hi
+  have e1 := ult32 hla he hlo hc
+  have e2 := eq32 hla he hlo hc
+  have e3 := ult32 he hlb hc hhi
+  simp only [SBool.eval, Sym.eval, e1, e2, e3]
+  rw [ownT_apply]
   by_cases h1 : lo < c <;> by_cases h2 : lo = c <;> by_cases h3 : c < hi <;>
     simp [h1, h2, h3] <;> omega
 
@@ -176,7 +179,7 @@ theorem below_eval (ha : a.eval env = BitVec.ofNat 64 lo)
     (he : low .W32 (e.eval env) = BitVec.ofNat 32 c) (hlo : lo < 2 ^ 32) (hc : c < 2 ^ 32) :
     (SBool.and (.not (.cmp .ult .W32 a e)) (.not (.cmp .eq .W32 a e))).eval env =
       decide (c < lo) := by
-  simp only [SBool.eval, Sym.eval]
+  simp only [SBool.eval]
   rw [ult32 (by rw [ha]; exact low32_ofNat lo) he hlo hc,
     eq32 (by rw [ha]; exact low32_ofNat lo) he hlo hc]
   by_cases h1 : lo < c <;> by_cases h2 : lo = c <;> simp [h1, h2] <;> omega
@@ -185,9 +188,11 @@ theorem below_eval (ha : a.eval env = BitVec.ofNat 64 lo)
 theorem past_eval (hb : b.eval env = BitVec.ofNat 64 hi)
     (he : low .W32 (e.eval env) = BitVec.ofNat 32 c) (hhi : hi < 2 ^ 32) (hc : c < 2 ^ 32) :
     (SBool.not (.cmp .ult .W32 e b)).eval env = decide (hi ≤ c) := by
-  simp only [SBool.eval, Sym.eval]
+  simp only [SBool.eval]
   rw [ult32 he (by rw [hb]; exact low32_ofNat hi) hc hhi]
-  by_cases h : c < hi <;> simp [h] <;> omega
+  by_cases h : c < hi
+  · simp [h]
+  · simp [h]; omega
 
 /-- **The page test**, `c >> 16 < n`. -/
 theorem page_eval (hv : e.eval env = BitVec.ofNat 64 c) (ha : a.eval env = BitVec.ofNat 64 n)
@@ -202,18 +207,17 @@ theorem usedS_eval {v u : Nat} (hv : env.vars v = BitVec.ofNat 64 c)
     (usedS v).eval env = BitVec.ofNat 64 (max u (c + 1)) := by
   have h1 : (a1 v).eval env = BitVec.ofNat 64 (c + 1) := by
     simp only [a1, Sym.eval, hv]; exact add1_64 c
-  simp only [usedS, Sym.eval, SBool.eval]
-  rw [h1, hu, ult64 hc hu', eq64 hc hu']
-  by_cases h : c + 1 < u <;> by_cases h' : c + 1 = u <;> simp [h, h'] <;> first
-    | (congr 1; omega)
-    | omega
+  have hu2 : env.load 1 248 8 = BitVec.ofNat 64 u := hu
+  simp only [usedS, Sym.eval, SBool.eval, h1, hu2, ult64 hc hu', eq64 hc hu']
+  by_cases h : c + 1 < u <;> by_cases h' : c + 1 = u <;> simp [h, h'] <;> (congr 1; omega)
 
 /-- **The page table's slot of `c`'s page**, `pgt + 8 (c >> 16)`. -/
 theorem slotA_eval {v : Nat} {pgt : BitVec 64} (hv : env.vars v = BitVec.ofNat 64 c)
     (hp : (Sym.load 1 72 8).eval env = BitVec.ofNat 64 pgt.toNat) (hc : c < 2 ^ 32) :
     (slotA v).eval env = pgt + BitVec.ofNat 64 (8 * (c / pageCells)) := by
   have hq : c / pageCells < 2 ^ 32 := by unfold pageCells; omega
-  simp only [slotA, eval_mkAdd64, eval_mkBin, hiS, Sym.eval, hv, hp, shr16 hc]
+  have hp2 : env.load 1 72 8 = BitVec.ofNat 64 pgt.toNat := hp
+  simp only [slotA, eval_mkAdd64, eval_mkBin, hiS, Sym.eval, hv, hp2, shr16 hc]
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
   have : BinOp.apply .mul .W64 (BitVec.ofNat 64 (c / pageCells)) (BitVec.ofNat 64 8) =
       BitVec.ofNat 64 (8 * (c / pageCells)) := by
