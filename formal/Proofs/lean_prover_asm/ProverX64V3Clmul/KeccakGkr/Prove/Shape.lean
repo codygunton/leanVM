@@ -327,7 +327,8 @@ theorem entry_step (hp : Placed code k) (he : Entry c) :
 
 /-- **A division `24 / depth`** at a cut `A` (directive `A.i`, `divb r`, `r` holding `depth`), RAX
 `24`, to the cut `B` whose RAX is the quotient's ghost `j`. -/
-theorem div_step {A B : Cut2} {PA PB : (Nat → BitVec 64) → MachineData → Prop} {j : Nat} {r : Reg64}
+theorem div_step {O : BitVec 64 → Prop} {A B : Cut2}
+    {PA PB : (Nat → BitVec 64) → MachineData → Prop} {j : Nat} {r : Reg64}
     (hp : Placed code k) (he : Entry c) (hcode : WitnessProve.code[A.i]? = some (divbDir r))
     (hBi : B.i = A.i + 1)
     (hB0 : B.rs[0]? = some (17, 2016)) (hlen : B.rs.length ≤ 8)
@@ -335,12 +336,12 @@ theorem div_step {A B : Cut2} {PA PB : (Nat → BitVec 64) → MachineData → P
     (hr14 : A.S.reg r = some (.var 30))
     (hok : edgeOkF 18 [] A B 8 (afterDivb A.S j) [] = true)
     (hcv : (A.dirty ++ []).all (covered [] [] A B) = true)
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A PA g st)
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 2008 O NoH A PA g st)
     (h30 : g 30 = BitVec.ofNat 64 c.w.shape.depth)
     (hj : g j = BitVec.ofNat 64 (24 / c.w.shape.depth))
     (hrax : st.data.regs.get64 .rax = 24#64)
     (hP : ∀ d, d.dmem = st.data.dmem → d.df = st.data.df → PB g d) :
-    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH B PB g st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 O NoH B PB g st') st := by
   obtain ⟨hd0, hd24, hdvd⟩ := depth_facts he
   have hm := hA.m
   have hpc := hA.pc
