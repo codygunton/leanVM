@@ -16,21 +16,6 @@ namespace ProverX64V3Clmul.Execute.SegWalk.Arith.Put
 open NativeRustcX64 NativeRustcX64.Sym
 open ProverX64V3Clmul.Execute.SegWalk.FrameAddress (toNat_ofNat_lt ult_ofNat)
 
-@[expose] public section
-
-/-- `c + 1` (`leaq 1(%rcx), %rbx`). -/
-abbrev ac1' : Sym := .bin .add .W64 (.var 33) (.lit 1)
-
-/-- `ensure`'s new `used`: `cmova` of `c + 1` over `used` (ghost 44). -/
-def usedSym : Sym :=
-  .ite ((SBool.cmp .ult .W64 ac1' (.var 44)).not.and (SBool.cmp .eq .W64 ac1' (.var 44)).not)
-    ac1' (.var 44)
-
-/-- A `u32` ghost as the code reads it. -/
-abbrev u32v (j : Nat) : Sym := .un (.bytes 0 4) .W64 (.var j)
-
-end
-
 public section
 
 variable [Kraken.Labels] {env : Env}
@@ -72,7 +57,7 @@ theorem usedSym_eval {c u : Nat} (h33 : env.vars 33 = BitVec.ofNat 64 c)
 
 /-- **The page's index** `c >> 16` (`shrl $16, %ecx`), `c` a `u32`. -/
 theorem pageIdx_eval {c : Nat} (h : env.vars 33 = BitVec.ofNat 64 c) (hc : c < 2 ^ 32) :
-    (Sym.bin .shr .W32 (.var 33) (.lit 16)).eval env = BitVec.ofNat 64 (c / 65536) := by
+    idxSym.eval env = BitVec.ofNat 64 (c / 65536) := by
   apply BitVec.eq_of_toNat_eq
   show (BinOp.apply .shr .W32 (env.vars 33) (BitVec.ofNat 64 16)).toNat = _
   have h16 : shiftCount .W32 (BitVec.ofNat 64 16) = 16 := rfl
@@ -86,14 +71,14 @@ theorem pageIdx_eval {c : Nat} (h : env.vars 33 = BitVec.ofNat 64 c) (hc : c < 2
 /-- **The page table's bound**: `c >> 16 < n`. -/
 theorem pageLt_eval {c n : Nat} (h33 : env.vars 33 = BitVec.ofNat 64 c)
     (h46 : env.vars 46 = BitVec.ofNat 64 n) (hc : c < 2 ^ 32) (hn : n < 2 ^ 64) :
-    (SBool.cmp .ult .W64 (.bin .shr .W32 (.var 33) (.lit 16)) (.var 46)).eval env =
+    (SBool.cmp .ult .W64 idxSym (.var 46)).eval env =
       decide (c / 65536 < n) := by
-  show CmpOp.apply .ult .W64 (Sym.eval env (.bin .shr .W32 (.var 33) (.lit 16))) (env.vars 46) = _
+  show CmpOp.apply .ult .W64 (idxSym.eval env) (env.vars 46) = _
   rw [pageIdx_eval h33 hc, h46, ult_ofNat (by omega) hn]
 
 /-- **The cell's offset in its page** `32 · (c mod 2^16)` (`movzwl`, `shll $5`). -/
 theorem cellOff_eval {c : Nat} (h : env.vars 33 = BitVec.ofNat 64 c) (hc : c < 2 ^ 64) :
-    (Sym.bin .shl .W32 (.un (.zext .W16) .W32 (.un (.bytes 0 2) .W64 (.var 33))) (.lit 5)).eval env =
+    offSym.eval env =
       BitVec.ofNat 64 (32 * (c % 65536)) := by
   have hb : Sym.bytesOf (BitVec.ofNat 64 c) 0 2 = BitVec.ofNat 64 (c % 65536) := by
     unfold Sym.bytesOf

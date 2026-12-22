@@ -55,6 +55,33 @@ sym_walk wS := run code jt [exit.i] afterSpread.i afterSpread.S
 
 @[expose] public section
 
+/-- `c + 1` (`leaq 1(%rcx), %rbx`). -/
+abbrev ac1' : Sym := .bin .add .W64 (.var 33) (.lit 1)
+
+/-- `ensure`'s new `used`: `cmova` of `c + 1` over `used` (ghost 44). -/
+def usedSym : Sym :=
+  .ite ((SBool.cmp .ult .W64 ac1' (.var 44)).not.and (SBool.cmp .eq .W64 ac1' (.var 44)).not)
+    ac1' (.var 44)
+
+/-- A `u32` ghost as the code reads it. -/
+abbrev u32v (j : Nat) : Sym := .un (.bytes 0 4) .W64 (.var j)
+
+/-- The page's index `c >> 16` (`shrl $16, %ecx`). -/
+def idxSym : Sym := .bin .shr .W32 (.var 33) (.lit 16)
+
+/-- The cell's offset in its page, `32 · (c mod 2^16)` (`movzwl`, `shll $5`). -/
+def offSym : Sym := .bin .shl .W32 (.un (.zext .W16) .W32 (.un (.bytes 0 2) .W64 (.var 33))) (.lit 5)
+
+/-- The not-own flag after the second own range's test (`seta %bpl; orb %al, %bpl`), over RBP and
+RAX at the cut. -/
+def flagSym : Sym :=
+  .bin .merge .W8 (.bin .merge .W8 (.reg .rbp) (.ite ((SBool.cmp .ult .W32 (u32v 42) (.var 33)).not.and
+      (SBool.cmp .eq .W32 (u32v 42) (.var 33)).not) (.lit 1) (.lit 0)))
+    (.bin .or .W8 (.bin .merge .W8 (.reg .rbp) (.ite ((SBool.cmp .ult .W32 (u32v 42) (.var 33)).not.and
+      (SBool.cmp .eq .W32 (u32v 42) (.var 33)).not) (.lit 1) (.lit 0)))
+      (.bin .merge .W8 (.reg .rax) (.ite (SBool.cmp .ult .W32 (.var 33) (u32v 43)).not (.lit 1)
+        (.lit 0))))
+
 /-- A leaf's register, `0` if unknown. -/
 def rg (S : SState) (r : Reg64) : Sym := (S.reg r).getD (.lit 0)
 
@@ -155,6 +182,44 @@ theorem ok_LX : edgeOk2 [] linked exit 2 wL.S1 [] = true ∧
 
 theorem ok_SX : edgeOk2 [] afterSpread exit 2 wS.S0 [] = true ∧
     afterSpread.dirty.all (covered [] [] afterSpread exit) = true := by heavy_decide
+
+
+/-! ## The leaves' values -/
+
+theorem ok_E_used : σE wE.S0 = [(47, usedSym)] := by heavy_decide
+
+theorem ok_N_regs : rg wN.S0 .rbp = flagSym ∧ rg wN.S2 .rbp = flagSym ∧ rg wN.S2 .rax = offSym ∧
+    rg wN.S2 .rcx = idxSym ∧ rg wN.S4 .rbp = .lit 0 ∧ rg wN.S4 .rax = offSym ∧
+    rg wN.S4 .rcx = idxSym := by heavy_decide
+
+theorem ok_P_rax : rg wP.S0 .rax = .bin .add .W64 (.load 2 0 8) (.var 36) := by heavy_decide
+
+theorem ok_C_r12 : rg wC.S0 .r12 = .un (.zext .W8) .W32 (.load 2 28 1) := by heavy_decide
+
+/-- The store's writes: the word's lanes, the state `written`. -/
+theorem ok_C_store : (∀ i < 8, findWrite 2 (0 + i) wC.S0.mem = some (.var 30, i)) ∧
+    (∀ i < 8, findWrite 2 (8 + i) wC.S0.mem = some (.var 31, i)) ∧
+    (∀ i < 8, findWrite 2 (16 + i) wC.S0.mem = some (.var 32, i)) ∧
+    (∀ i < 1, findWrite 2 (28 + i) wC.S0.mem = some (.lit 2, i)) := by heavy_decide
+
+/-- The flag `abandoned`'s store. -/
+theorem ok_C_ab : (∀ i < 1, findWrite 1 (264 + i) wC.S1.mem = some (.lit 1, i)) ∧
+    (∀ i < 1, findWrite 1 (264 + i) wC.S2.mem = some (.lit 1, i)) ∧
+    (∀ i < 1, findWrite 1 (264 + i) wC.S4.mem = some (.lit 1, i)) := by heavy_decide
+
+theorem ok_T_r13 : rg wT.S1 .r13 = .load 1 16 8 ∧ rg wT.S2 .r13 = .load 1 16 8 := by heavy_decide
+
+theorem ok_G_regs : rg wG.S0 .rax = .load 1 8 8 ∧
+    rg wG.S0 .rcx = .bin .shl .W64 (.var 38) (.lit 5) := by heavy_decide
+
+/-- The event's push: the length plus one, the event `Put(c, v)`. -/
+theorem ok_V_push : (∀ i < 8, findWrite 1 (16 + i) wV.S0.mem =
+      some (.bin .add .W64 (.var 38) (.lit 1), i)) ∧
+    (∀ i < 4, findWrite 2 (0 + i) wV.S0.mem = some (.lit 0, i)) ∧
+    (∀ i < 4, findWrite 2 (4 + i) wV.S0.mem = some (.un .trunc .W32 (.var 33), i)) ∧
+    (∀ i < 8, findWrite 2 (8 + i) wV.S0.mem = some (.var 30, i)) ∧
+    (∀ i < 8, findWrite 2 (16 + i) wV.S0.mem = some (.var 31, i)) ∧
+    (∀ i < 8, findWrite 2 (24 + i) wV.S0.mem = some (.var 32, i)) := by heavy_decide
 
 end
 
