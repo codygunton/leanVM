@@ -22,7 +22,10 @@ or its low two with a high coefficient of zero) is stated as `c + a * b`. Two `F
 of them a value of its own, an atom `e i`), and a result the program adds inputs to is stated as their sum with the
 product's coefficient. A site the pass cannot handle gets a reason. The pass does not handle sites that multiply by
 constants, that interleave with more than one site, that store a general register or store through a pointer to a
-slot they load, that write an address register, or that run through control flow. It handles loads from the stack
+slot they load, that write an address register, or that run through other control flow. An `E` site whose low
+coefficients the code between its instructions tests or loops over is split there (`split_parts`), a theorem for each
+part (`field_ep`): the low coefficients of `FieldE.mul a b` and the values the second part reads, then the high
+coefficient. It handles loads from the stack
 and through pointers (`Mem.loadInt` hypotheses at the initial registers' addresses), and aligned stores of vector
 registers to the stack: `F192x4` spills (`field_x4s`), and `E` spills and results stored there (`field_es`). A site
 that stores owns its slots (`OwnedL`) and its table (`Holds`), so that a load after a store reads the table or
@@ -124,6 +127,8 @@ class Machine:
         self.load_steps = []     # (address key, displacement, step)
         self.rips = {}           # label -> byte width
         self.ptr_src = {}        # general register -> the stack displacement it was loaded from, unchanged since
+        self.vprod = {}          # vector register -> the operands (x, y) of the product it holds, as written
+        self.marks = {}          # name -> (step, the vector registers' lanes, the general registers) at a `mark`
         self.step = 0
 
     # -- registers
@@ -152,6 +157,7 @@ class Machine:
         n = len(vals)
         self.vec[reg] = {k: (vals[k] if k < n else self.dom.zero()) for k in range(4)}
         self.written_v[reg] = self.step
+        self.vprod.pop(reg, None)
 
     def address(self, op):
         """The key (base, index, scale) and displacement of a memory operand of general registers: the
@@ -219,6 +225,18 @@ class Machine:
 
     def i_label(self, mn, ops):
         raise Unhandled("control flow")
+
+    def i_mark(self, mn, ops):
+        """The state where a part of a split site ends (`split_parts`)."""
+        self.marks[ops[0]] = (self.step, {r: dict(ls) for r, ls in self.vec.items()}, dict(self.gpr))
+
+    def i_poison(self, mn, ops):
+        """A location the skipped middle of a split site writes: a value of its own."""
+        for l in ops:
+            if l.startswith("v"):
+                self.wv(int(l[1:]), [self.dom.poison(l)] * 4)
+            else:
+                self.wg(l, self.dom.poison(l))
 
     def vec3(self, f):
         def go(mn, ops):
@@ -342,11 +360,13 @@ class Machine:
         n = self.width(d)
         a = self.operand_lanes(s1, n)
         b = self.operand_lanes(s2, n)
-        out = []
+        out, ops_ = [], []
         for j in range(n // 2):
             x, y = a[2 * j + (imm(i) & 1)], b[2 * j + ((imm(i) >> 4) & 1)]
             out += list(self.dom.clmul(x, y, imm(i), j))
+            ops_.append((x, y))
         self.wv(vreg(d)[1], out)
+        self.vprod[vreg(d)[1]] = ops_
 
     # general registers
     def gsrc(self, s):
@@ -430,6 +450,9 @@ class Sym:
     def mem(self, key, q, lane):
         return frozenset([("mem", key, q, lane)])
 
+    def poison(self, l):
+        return None
+
     def xor(self, x, y):
         return None if x is None or y is None else x ^ y
 
@@ -485,6 +508,9 @@ class Conc:
 
     def mem(self, key, q, lane):
         return self.init(("mem", key, q, lane))
+
+    def poison(self, l):
+        return self.init(("poison", l))
 
     def xor(self, x, y):
         return x ^ y
@@ -920,7 +946,7 @@ def livein_vars(m, x4):
     return out
 
 
-def simulate(site, f, side, tables, consts, rng, x4, acc=False):
+def simulate(site, f, side, tables, consts, rng, x4, acc=False, split=False):
     """Run the program on random coefficients; the result's place if every trial matches, else None. With `acc`,
     the variables of side 2 are an accumulator's coefficients, which the result adds; with `acc=2`, its high
     coefficient is zero."""
@@ -960,6 +986,8 @@ def simulate(site, f, side, tables, consts, rng, x4, acc=False):
             ref = [tuple(r ^ coef[2][i][e] for i, r in enumerate(ref[e])) for e in range(lanes)]
         if x4:
             res = x4_result(mm, ref)
+        elif split:
+            res = e_result_split(mm, ref[0])
         else:
             res = e_result(mm, ref[0])
         if res is None:
@@ -1173,6 +1201,8 @@ def clobbers(m):
 def render(site, data, ns_prefix):
     if data.get("pair"):
         return render_pair(data["site"], data, ns_prefix)
+    if data.get("split"):
+        return render_split(data["site"], data, ns_prefix)
     x4 = data["x4"]
     start, end = site.body[0][0], site.body[-1][0]
     n = len(site.body)
@@ -1245,6 +1275,8 @@ def render(site, data, ns_prefix):
                 add(f"Mem.loadInt s.dmem ({addr_str(key, disp)}) {w} = some {val}.toInt")
         for r in data["tab_regs"]:
             add(f"s.zmms.get (⸨reg| %xmm{r} ⸩) = FieldE.gSpill")
+        for text in data.get("extra", []):
+            add(text)
     # A site that spills owns its table in the frame of `hmem`, so that a load of it after a store reads it.
     spill = any(k is None for _, k in data["res"]) if x4 else bool(data["m"].stores)
     for t, label in enumerate(data["rips"]):
@@ -1311,7 +1343,7 @@ def render(site, data, ns_prefix):
                 f"  {tac} {pname} hpost hmem hal [{', '.join(hn)}]\n")
     else:
         (kind, where), gp = data["res"]
-        gl = " → ".join(f"r ≠ .{g}" for g in gs)
+        gl = "".join(f"r ≠ .{g} → " for g in gs)
         stores = data["m"].stores
         binders = "(regs : Reg64s) (z : RegZmms) (st : StatusFlags)"
         # The accumulator: `c`, or (`acc=2`) its low two coefficients, its high one zero.
@@ -1345,11 +1377,14 @@ def render(site, data, ns_prefix):
             thm.append("    (hmem : OwnedL [" + ", ".join(f"({8 * nq}, {addr_str(key, o)})"
                                                      for (o, nq, _), key in zip(stores, keys))
                        + f"] (HoldsL [{', '.join(holds)}] R) s.dmem)\n")
+        value = (f"      F192.toE ⟨{lows[0]}, {lows[1]},\n"
+                 f"        regs.get (⸨reg| %{gp} ⸩)⟩ = {acc_e}a.toE * b.toE →\n")
+        if "facts" in data:
+            value = "".join(f"      {fact} →\n" for fact in data["facts"])
         thm.append(f"    (hpost : ∀ {binders},\n"
-           f"      (∀ r : Reg64, {gl} → regs.get64 r = s.regs.get64 r) →\n"
+           f"      (∀ r : Reg64, {gl}regs.get64 r = s.regs.get64 r) →\n"
            f"      {mm_line} →\n"
-           f"      F192.toE ⟨{lows[0]}, {lows[1]},\n"
-           f"        regs.get (⸨reg| %{gp} ⸩)⟩ = {acc_e}a.toE * b.toE →\n"
+           + value +
            "      (ret ((List.ofFn n).foldl (fun p k ↦ p + .ofNat k) pc)\n"
            "        { s with regs, zmms := z, status := st"
            + (f", dmem := ({dm}) }}).All post) :\n" if stores else " }).All post) :\n"))
@@ -1357,15 +1392,197 @@ def render(site, data, ns_prefix):
             call = (f"  field_es {pname} hpost hmem {'hal ' if data['hal'] else ''}{int(kind == 'm')} {k}"
                     f"{f' {k8}' if k8 else ''} "
                     f"[{', '.join(hn)}]\n")
+        elif "facts" in data:
+            call = f"  field_ep {pname} hpost {'hal ' if data['hal'] else ''}{len(data['facts'])} [{', '.join(hn)}]\n"
         else:
             call = f"  {tac} {pname} hpost {'hal ' if data['hal'] else ''}[{', '.join(hn)}]\n"
     thm.append(f"    (Directives.interp (List.zipWith Kraken.Sized.mk {pname} (List.ofFn n)) s pc ret).All post := by\n")
     thm.append(call)
     ap("".join(thm))
+    if data.get("part"):
+        # A part of a split site (`render_split`): its program and its theorem.
+        return out[-2], out[-1]
     ap("end\n")
     ap(f"end {ns_prefix}.{tag}\n")
     text = "\n".join(out)
     return tag, text
+
+
+# --- A site split at a branch -----------------------------------------------------------------------------------
+
+def control(mn):
+    return mn == "label" or mn.startswith("j") or mn in ("testq", "testl", "cmpq", "cmpl")
+
+
+def split_parts(site, line_root):
+    """An `E` site whose low coefficients the code between its products' instructions tests or loops over: the
+    instructions up to the low coefficients (`A`), the ones between that the site skips, and the ones from its last
+    product to the high coefficient (`B`), with the `xorq`s after it up to a compare (the compiler folds the last
+    `xorq` of the reduction into the compare)."""
+    body = site.body
+    mine = [k for k, (no, _, _) in enumerate(body) if line_root.get(no) == site.root]
+    cf = [k for k, (_, mn, _) in enumerate(body) if control(mn)]
+    last = max(k for k, (_, mn, _) in enumerate(body) if mn == "vpclmulqdq")
+    before = [k for k in cf if k < last]
+    if not cf or not before:
+        raise Unhandled("control flow")
+    a_end = max(k for k in mine if k < cf[0])
+    b_start = min(k for k in mine if k > before[-1])
+    func = site.func
+    pos = {no: k for k, (no, _, _) in enumerate(func)}
+    k0, k1 = pos[body[b_start][0]], pos[body[b_start][0]]
+    while k1 + 1 < len(func) and not control(func[k1 + 1][1]) and (
+            func[k1 + 1][0] <= body[-1][0] or (func[k1 + 1][1] == "xorq" and all(greg(o) for o in func[k1 + 1][2]))):
+        k1 += 1
+    a, b = body[:a_end + 1], func[k0:k1 + 1]
+    mid = func[pos[a[-1][0]] + 1:k0]
+    if any(control(mn) for _, mn, _ in b):
+        raise Unhandled("control flow after the last product")
+    return a, mid, b
+
+
+def skipped(mid):
+    """The instructions that stand for the skipped ones in a run of a split site: its `G_SPILL` table loads, and a
+    value of its own (`poison`) in each other register it writes."""
+    out, tables, written = [], {}, set()
+    for no, mn, ops in mid:
+        if mn == "label" or mn.startswith("j") or not ops:
+            continue
+        if mn == "vmovdqa" and ops[0].startswith(".LCPI") and vreg(ops[1]):
+            out.append((no, mn, ops))
+            tables[vreg(ops[1])[1]] = ops[0].split("(")[0]
+            written.discard(f"v{vreg(ops[1])[1]}")
+            continue
+        dst = fs.loc(ops[-1])
+        if dst and dst.startswith("m:") and mn not in ("testq", "testl", "cmpq", "cmpl"):
+            raise Unhandled("a skipped store")
+        if dst and not dst.startswith("m:") and mn not in ("testq", "testl", "cmpq", "cmpl"):
+            out.append((no, "poison", [dst]))
+            written.add(dst)
+            if dst.startswith("v"):
+                tables.pop(int(dst[1:]), None)
+    return out, tables, written
+
+
+def e_result_split(mm, ref):
+    """The places of a split site's result: the register of the low coefficients where `A` ends, and the two general
+    registers whose `xor` is the high one at the end."""
+    step, vec, _ = mm.marks["A"]
+    lows = sorted(r for r, ls in vec.items() if (ls.get(0), ls.get(1)) == tuple(ref[:2]))
+    late = sorted(g for g, st in mm.written_g.items() if st > step)
+    highs = [(g, h) for i, g in enumerate(late) for h in late[i + 1:] if mm.gpr[g] ^ mm.gpr[h] == ref[2]]
+    if not lows or not highs:
+        return None
+    return ("v", lows[0]), highs[0]
+
+
+def form_of(atoms, f, side):
+    """The coefficient form (mask, side) of a value that is the `xor` of inputs, by the mapping."""
+    keys = [varkey(a, False) for a in atoms]
+    if not keys or any(k not in f for k in keys) or len({side[k] for k in keys}) != 1:
+        raise Unhandled("a split site's value of another form")
+    mask = 0
+    for k in keys:
+        mask ^= f[k]
+    return mask, side[keys[0]]
+
+
+def analyse_split(site, consts, rng, line_root):
+    """A site split at a branch (`split_parts`): the whole of its products is solved on the run of `A`, the skipped
+    instructions (`skipped`) and `B`; each part is a theorem, `B`'s hypotheses on what `A` leaves its facts."""
+    a, mid, b = split_parts(site, line_root)
+    run, mid_tables, mid_written = skipped(mid)
+    whole = Site(site.shape, a + [(None, "mark", ["A"])] + run + b, site.root)
+    sym = Sym()
+    m = Machine(sym, consts, ptr_stores=True)
+    m.run(whole.body)
+    tables = find_tables(sym, consts, False)
+    prods = []
+    for x, y, imm_ in sym.products:
+        if x is None or y is None:
+            raise Unhandled("a product of a computed value")
+        if any(t[0] in ("imm", "rip") for t in x | y) or not x or not y:
+            raise Unhandled("constant operand")
+        pair = (frozenset(varkey(t, False) for t in x), frozenset(varkey(t, False) for t in y))
+        if pair not in prods and pair[::-1] not in prods:
+            prods.append(pair)
+    if len(prods) != 6:
+        raise Unhandled(f"{len(prods)} distinct products, not six")
+    if m.stores:
+        raise Unhandled("a split site that stores")
+    sols, sides = candidates(prods, {v: i for i, v in enumerate(livein_vars(m, False))}, False)
+    for sd in sides:
+        for f in sols:
+            res = simulate(whole, f, sd, tables, consts, rng, False, split=True)
+            if res is not None:
+                return finish_split(site, (a, mid_tables, mid_written, b), f, sd, m, res, consts)
+    raise Unhandled("no mapping reproduces the product")
+
+
+def finish_split(site, parts, f, side, m, res, consts):
+    a, mid_tables, mid_written, b = parts
+    (_, lo), (g1, g2) = res
+    _, vec_a, gpr_a = m.marks["A"]
+    sym_a, sym_b = Sym(), Sym()
+    ma, mb = Machine(sym_a, consts), Machine(sym_b, consts)
+    ma.run(a)
+    mb.run(b)
+    # What `B` reads that `A` writes: a product, or a value of the inputs, `A`'s fact and `B`'s hypothesis.
+    facts, extra, written = [], [], set()
+
+    def value(r):
+        if r in ma.vprod:
+            (x, y), = ma.vprod[r]
+            (mx, sx), (my, sy) = sorted([form_of(x, f, side), form_of(y, f, side)], key=lambda t: t[1])
+            return f"BitVec.clmul {coef_str(mx, sx, True)} {coef_str(my, sy, True)}"
+        lanes = [form_of(vec_a[r][k], f, side) for k in (0, 1)]
+        return "pair " + " ".join(coef_str(mk, sd, True) for mk, sd in lanes)
+    for r in sorted({rd[1] for rd in mb.reads if rd[0] == "v"}, key=lambda r: mb.reads.index(
+            next(rd for rd in mb.reads if rd[0] == "v" and rd[1] == r))):
+        if r in mid_tables or f"v{r}" in mid_written and r not in mid_tables:
+            if r not in mid_tables:
+                raise Unhandled("a split site's part reads a skipped value")
+            continue
+        if r in ma.written_v:
+            v = value(r)
+            facts.append(f"z.get (⸨reg| %xmm{r} ⸩) = {v}")
+            extra.append(f"s.zmms.get (⸨reg| %xmm{r} ⸩) = {v}")
+            written.add(r)
+    for rd in mb.reads:
+        if rd[0] == "g" and (rd[1] in ma.written_g or rd[1] in mid_written):
+            raise Unhandled("a split site's part reads a general register its first part writes")
+    # `B`'s own reads of the inputs, by the mapping without what `A` wrote.
+    fb = {k: v for k, v in f.items() if not (k[0] == "in" and k[1] == "v" and k[2] in written)}
+    tables_a = find_tables(sym_a, consts, False)
+    tables_b = {t for t in find_tables(sym_b, consts, False) if not (t[0] == "v" and t[1] not in mid_tables
+                                                                     and t[1] in ma.written_v)}
+    dummy = (("v", lo), g1)
+    da = finish(Site(site.shape, a, site.root), f, side, tables_a, ma, dummy, False, consts)
+    db = finish(Site(site.shape, b, site.root), fb, side, tables_b, mb, dummy, False, consts)
+    da["facts"] = [f"(z.get (⸨reg| %xmm{lo} ⸩)).lane 64 0 = (FieldE.mul a b).c0",
+                   f"(z.get (⸨reg| %xmm{lo} ⸩)).lane 64 1 = (FieldE.mul a b).c1"] + facts
+    db["facts"] = [f"regs.get (⸨reg| %{g1} ⸩) ^^^ regs.get (⸨reg| %{g2} ⸩) = (FieldE.mul a b).c2"]
+    db["extra"] = extra
+    da["part"] = db["part"] = True
+    return dict(split=True, a=(Site(site.shape, a, site.root), da), b=(Site(site.shape, b, site.root), db))
+
+
+def render_split(site, data, ns_prefix):
+    """The module of a split site: `A`'s theorem and `B`'s, whose hypotheses on what `A` leaves are `A`'s facts."""
+    tag = f"E_{site.body[0][0]}"
+    pieces = [render(s_, d_, ns_prefix) for s_, d_ in (data["a"], data["b"])]
+    out = ["module\n", "public import ProverAsm.FieldLanes64.Tactic\n",
+           "/-! A variant of `F192 * F192` of the pinned assembly that code between its instructions branches on, in "
+           "two parts, proved by `field_ep`: the low coefficients of the product (`FieldE.mul`) and the values the "
+           "second part reads, then the high coefficient. -/\n",
+           f"namespace {ns_prefix}.{tag}\n",
+           "open Kraken.X64 Kraken.X64.Parser LeanVM.Parameters ProverAsm.Lanes ProverAsm.FieldE\n"
+           "  ProverAsm.FieldLanes64.Tactic\n",
+           "@[expose] public section\n"]
+    for d_, t_ in pieces:
+        out += [d_, t_]
+    out += ["end\n", f"end {ns_prefix}.{tag}\n"]
+    return tag, "\n".join(out)
 
 
 # --- Two interleaved `F192x4` products --------------------------------------------------------------------------
@@ -1829,6 +2046,11 @@ def generate(lines, rng):
             try:
                 data = analyse_site(site, consts, rng)
             except Unhandled as e:
+                if site.shape == "E mul" and (str(e).startswith("instruction test") or str(e) == "control flow"):
+                    data = analyse_split(site, consts, rng, line_root)
+                    data["site"] = site
+                    results.append((site, data, None))
+                    continue
                 if site.shape != "F192x4 mul" or str(e) != "a load of a stored slot":
                     raise
                 site.roots = (site.root,)

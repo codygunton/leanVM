@@ -852,6 +852,47 @@ macro_rules
     · field_frame
     · field_close_e))
 
+/-- Close a fact of a part of an `E` product: a value equal to a coefficient of `FieldE.mul a b`, or a register
+equal to a product or to a pair of the inputs' coefficients, by the normal form. -/
+macro "field_coef_e" : tactic => `(tactic| (
+  (simp -failIfUnchanged only [Reg64s.get, Reg64s.get64, Reg.base, Reg.offset, Width.bits,
+    UInt64.toBitVec_ofBitVec, drop_zero_64, take_64_self, RegZmms.get, RegZmms.get512, AvxReg.base, AvxWidth.bits,
+    take_zeroExtend_128, lane_pair_zero, lane_pair_one]) <;>
+  (simp -failIfUnchanged only [FieldE.mul, F192Unreduced.reduce_eq, mulUnreduced_eq, reduce_eq_lanes,
+    take_64_eq_lane, add_self_eq_shiftLeft_one, reduce_body', lane_spill_high, spill_high]) <;>
+  (simp -failIfUnchanged only [lane_xor, lane_spill_high]) <;>
+  canonicalize <;>
+  first | ac_rfl |
+    (simp only [← reduce_body', BitVec.shiftLeft_xor_distrib, ← BitVec.shiftLeft_add,
+      Nat.reduceAdd, BitVec.xor_assoc] <;> ac_rfl)))
+
+/-- A part of a site of shape `E mul` that code between its instructions branches on (`field_e`'s arguments, and
+`q`, the number of facts `hpost` takes after the frames): the first part leaves the low coefficients of
+`FieldE.mul a b` and the values the second part reads, the second the high coefficient as the `xor` of two general
+registers. -/
+syntax "field_ep" ident ident (ident)? num "[" ident,* "]" : tactic
+macro_rules
+  | `(tactic| field_ep $prog $hpost $[$hal]? $q [$hs,*]) => do
+    let extra : Array Term ← match hal with
+      | some h => pure #[← `(isAligned_add_of16 $h), ← `(isAligned_lit16), ← `(isAligned_zero16), ← `(Nat.reducePow),
+          ← `(Nat.reduceMod), ← `(beq_self_eq_true)]
+      | none => pure #[]
+    let all : Array Term := hs.getElems.map (⟨·.raw⟩) ++ extra
+    let goals : Array Term ← (Array.range (q.getNat + 2)).mapM fun _ => `(?_)
+    `(tactic| set_option maxRecDepth 8000 in (
+    simp -failIfUnchanged only [RegZmms.get, RegZmms.get512, AvxReg.base, AvxWidth.bits,
+      Reg64s.get, Reg64s.get64, Reg.base, Reg.offset, Width.bits, take_drop_zero, addrIdx] at $[$hs:ident]*
+    simp only [$prog:ident, List.ofFn_succ, List.ofFn_zero, List.zipWith_cons_cons,
+      List.zipWith_nil_left]
+    simp only [List.ofFn_succ, List.ofFn_zero, List.foldl_cons, List.foldl_nil] at $hpost:ident
+    field_loop (fail) (field_step_e [$all,*])
+    rw [Directives.interp]
+    refine $hpost _ _ _ $goals*
+    all_goals first
+      | (intro r; intros; cases r <;> first | exact absurd rfl ‹_› | rfl)
+      | field_frame
+      | field_coef_e))
+
 /-- `field_e` for a site that also stores: `hmem` owns the slots of all its stores, in order (stack slots, aligned
 with `hal`, the alignment of `rsp`, if given; or slots through a pointer, `vmovdqu`), and the regions the program
 loads after a store (the table, a pointer's) in its frame (`HoldsL`, read by `holdsAll_of`). `hpost` takes `r` values stored
