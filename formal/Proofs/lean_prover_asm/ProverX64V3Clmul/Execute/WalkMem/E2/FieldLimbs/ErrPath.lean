@@ -33,6 +33,18 @@ theorem slot_eq (c : Ctx) (o : Nat) : c.R - 8#64 + BitVec.ofNat 64 (o + 8) = c.s
   simpa using (c.slot_add o 0).symm
 
 omit [Host] in
+/-- A local's byte is a frame byte. -/
+theorem local_inFrame (hnw : NoWrap (c.R - 8#64) frameBytes) {hl : Bool} {p : BitVec 64}
+    (hp : slotBytes c p ∨ iterBytes c p ∨ (hl ∧ hintLoopBytes c p)) :
+    InRange (c.R - 8#64) frameBytes p := by
+  obtain ⟨r, hr, h1, h2⟩ := local_range hnw hp
+  have hle := localRanges_le hl r hr
+  have hnw' := hnw
+  unfold NoWrap at hnw'
+  rw [inRange_iff hnw']
+  omega
+
+omit [Host] in
 /-- A slot's `n` bytes are a range of region `0` in `limW`. -/
 theorem limW_of_slot {env : Env} (hb0 : env.regions[0]? = some (c.R - 8#64, frameBytes))
     (hnw : NoWrap (c.R - 8#64) frameBytes) {o n : Nat} (hle : o + 8 + n ≤ frameBytes) (hn : 0 < n)
@@ -108,7 +120,63 @@ theorem err_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.
       have : errBytes = 104 := rfl
       omega
     exact ⟨hf, hok.2⟩
-  sorry
+  obtain ⟨σ', tb', eb, hon2, hstep2, hnew, hfresh, hkeep2⟩ :=
+    hon0.of_errNew hrsp hdf1 hk1 hs1 (fun p hp ↦ (hok1 p hp).1) hout hpost hrsp2' hbaby
+  set s2 : LS := { s with σ := σ', tb := tb' } with hs2
+  -- The locals, so far.
+  have kl0 : KeepsLocals c true m st0.data := fun p _ ↦ by rw [hd0]
+  have kl1 : KeepsLocals c true st0.data st1.data := fun p hp ↦ hs1 p fun hw ↦ (hok1 p hw).2 hp
+  have kl2 : KeepsLocals c true st1.data st2.data := fun p hp ↦
+    hkeep2 p (local_inFrame hnw hp) fun hin ↦ by
+      rw [hrdi] at hin
+      have hl := limW_of_slot (env := env) hb0 hnw (o := 144) (n := errBytes) (by decide)
+        (by decide) hin
+      exact (hon0.spills_ok (ex := []) (ret := (Host.addrOf (k + 909)).toBitVec)
+        (lim := [(0, 152, 256)]) (hl := true) (by decide) p hl).2 hp
+  -- The fault's tag `6`, which the walk wrote to slot `464` and `ExecError::new` copied.
+  have htag1 : WordAt st1.data.dmem (c.slot 464) 4 6 := by
+    refine wordAt_of_digits (by decide) fun t ht ↦ ?_
+    have e : c.slot 464 + BitVec.ofNat 64 t = c.R - 8#64 + BitVec.ofNat 64 (472 + t) := by
+      rw [c.slot_add 464 t]
+    rw [e, hm1.mem 0 _ _ hb0 (472 + t) (by have : frameBytes = 2696 := rfl; omega)]
+    unfold memByte
+    rw [hmem1]
+    interval_cases t <;> rfl
+  have htag2 : WordAt st2.data.dmem (c.slot 144 + 24#64) 4 6 := by
+    obtain ⟨-, -, -, -, -, -, hf, -⟩ := hnew
+    have hw := wordAt_copy (d := st1.data.dmem) (d' := st2.data.dmem) (a := c.slot 464)
+      (a' := c.slot 144 + 24#64) (o := 0) (n := 4) (v := 6) (fun i hi ↦ by
+        rw [Nat.zero_add, BitVec.add_assoc, ← BitVec.ofNat_add, ← hrdi]
+        exact hf i (by have : faultBytes = 72 := rfl; omega) |>.trans (by rw [hrcx]))
+      (by rw [BitVec.add_zero]; exact htag1)
+    rwa [BitVec.add_zero] at hw
+  -- Back at 909: the walk to the error exit.
+  set env2 := c.env st2.data [] [] 0 with henv2
+  have hb0₂ : env2.regions[0]? = some (c.R - 8#64, frameBytes) := rfl
+  have hb1₂ : env2.regions[1]? = some (c.res, walkResBytes) := rfl
+  have hwf2 : env2.WFRo := hon2.env_wf (fun _ h ↦ absurd h List.not_mem_nil)
+    (fun _ h ↦ absurd h List.not_mem_nil) fun _ _ _ _ _ _ hj _ ↦ by simp at hj
+  have hm2 : Match env2 sNone st2.data := hon2.handler_match (fun _ h ↦ absurd h List.not_mem_nil)
+    (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil)
+    (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil)
+  obtain ⟨cap, ptr, hcap, hcap63, -⟩ := hnew
+  have hload : env2.load 0 152 8 = BitVec.ofNat 64 cap :=
+    load_of_wordAt (o := 152) (Env.base_eq hb0₂) (by rw [slot_eq c 144, ← hrdi]; exact hcap)
+  obtain ⟨hcopy, hww3, hrsp3⟩ := errRet_leaf
+  refine walk_then hpl wErrRet hwf2 ⟨trivial, trivial, trivial⟩ hpc2 hm2
+    ⟨fun st3 ⟨hm3, ⟨hc3, _⟩, hpc3⟩ ↦ .done _ (.inl ⟨?_, .inr ⟨hpc3, ?_⟩⟩),
+      fun st3 ⟨_, ⟨hc3, _⟩, _⟩ ↦ ?_, trivial⟩
+  rotate_left
+  · -- 914: `ExecError::new`'s `Ok` niche, which its error's capacity below `2^63` rules out.
+    exfalso
+    have hc : (BitVec.ofNat 64 cap == BitVec.ofNat 64 18446744073709551615) = true := by
+      have := hc3
+      simp only [SBool.eval, CmpOp.apply, low_W64, Sym.eval, Bool.not_eq_false'] at this
+      rwa [show env2.load 0 152 8 = _ from hload] at this
+    have := congrArg BitVec.toNat (beq_iff_eq.mp hc)
+    rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at this
+    omega
+  all_goals sorry
 
 end
 
