@@ -151,10 +151,25 @@ theorem SegOn.call {m0 m1 : MachineData} {R : BitVec 64}
       (by omega) (by rw [hR]; omega) (by rw [hR]; omega),
     ⟨⟨hvt.1.of_agree fun i hi ↦ hag0 _ fun hq ↦ ?_, hvnw⟩, ?_⟩, H.constsOff,
     ⟨hwin H.tableOff.1, fun hb e b hbb ↦ hwin (H.tableOff.2 hb e b hbb)⟩,
-    fun r hr ↦ hwin (H.stack r hr), fun e he ↦ hwin (H.emptyStack e he)⟩, by omega⟩
+    fun r hr ↦ hwin (H.stack r hr), fun e he ↦ hwin (H.emptyStack e he), ?_⟩, by omega⟩
   · exact ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart' hnwF hvnw hF.vtable.symm hq
       (ProverX64V3Clmul.Hints.inRange_off0 hi)
   · exact H.vtable.2.of_stack (by rw [hR]; omega) (by omega) (by rw [hR]; omega) (by rw [hR]; omega)
+  · -- The pools: read-only data apart from the frame, so their bytes are the entry's.
+    have hbytes : ∀ {a : BitVec 64} {k : Nat} {bs : List UInt8}, (a, k) ∈ poolRegions →
+        NoWrap a k → bs.length = k → BytesAt m0.dmem a bs → BytesAt m1.dmem a bs :=
+      fun hmem hnw hl hb i hi ↦ by
+        rw [hag0 _ fun hq ↦ ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart' hnwF hnw
+          (hF.pools _ hmem).symm hq (ProverX64V3Clmul.Hints.inRange_off0 (hl ▸ hi))]
+        exact hb i hi
+    have hca : ∀ {a : BitVec 64} {k : Nat}, ConstArea σ m0 (S + 8) a k → ConstArea σ m1 S a k :=
+      fun h ↦ h.of_stack (by rw [hR]; omega) (by omega) (by rw [hR]; omega) (by rw [hR]; omega)
+    obtain ⟨hl, hu, hua, hur⟩ := H.pools
+    refine ⟨fun l hlm ↦ ?_, hbytes (by simp [poolRegions]) hua.1 (by simp) hu, hca hua, hur⟩
+    obtain ⟨hb, hal16, hcl, hrl⟩ := hl l hlm
+    refine ⟨hbytes ?_ hcl.1 (by simp [poolBytes]) hb, hal16, hca hcl, hrl⟩
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hlm
+    rcases hlm with rfl | rfl <;> simp [poolRegions]
 
 end
 
