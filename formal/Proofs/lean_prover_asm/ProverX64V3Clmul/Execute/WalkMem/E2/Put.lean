@@ -91,7 +91,9 @@ theorem MemFullAt.agree_cells (H : MemFullAt d ma h x) (hD : Disjoint ((ma, memB
     (hEp : h.t.mask = 0 → ∀ q ∈ pageRegs h.pg x.pages, Apart h.ctrl 16 q.1 q.2)
     (hag : ∀ p, memFoot ma h x p → ¬ InRegions (pageRegs h.pg x.pages) p → d'.get? p = d.get? p)
     {cells' : Nat → Cell}
-    (hcells : ∀ k < pageCells * x.pages, CellAt d' (cellAddr h.pg k) (cells' k)) :
+    (hcells : ∀ k < pageCells * x.pages, CellAt d' (cellAddr h.pg k) (cells' k))
+    (hfresh : ∀ k, pageCells * x.pages ≤ k → cells' k = Cell.unwritten)
+    (hlinked : ∀ k, (cells' k).state = .linked → k < x.used) :
     MemFullAt d' ma h { x with cells := cells' } := by
   -- A region of the `Mem` but its pages agrees.
   have agR : ∀ r ∈ (ma, memBytes) :: h.rest x, AgreeAt d d' r.1 r.2 := fun r hr ↦
@@ -119,10 +121,14 @@ theorem MemFullAt.agree_cells (H : MemFullAt d ma h x) (hD : Disjoint ((ma, memB
             (hD.1 q (List.mem_cons_of_mem _ ((h.blocks_perm x).mem_iff.mpr
               (List.mem_append_left _ hq)))) (hEp hm q hq) hp hpq,
         static_ctrl (hE hm).2 hM.links.hdr.ctrlBytes⟩
+  obtain ⟨lvh, hlv, hlvh⟩ := H.linkVecs
   have hvecs : VecsAgree d d' h.ctrl h.t := fun i hi hf v hv ↦ by
-    obtain ⟨v', hv', hin⟩ := H.linkVecs i hi hf
-    rw [vecHdr_unique hv' hv] at hin
-    exact vec_agree (fun b hb ↦ agB b (by simp [MemHdrs.rest, hin b hb])) hv.2.2.2
+    have hvv := vecHdr_unique (hlvh i hi hf).1 hv
+    refine vec_agree (fun b hb ↦ agB b ?_) hv.2.2.2
+    rw [← hvv] at hb
+    simp only [MemHdrs.rest, List.mem_append, hlv, linkBlocks, List.mem_flatMap, List.mem_filter,
+      List.mem_range, decide_eq_true_eq]
+    exact .inl (.inl (.inr ⟨i, ⟨by omega, hf⟩, hb⟩))
   have hpt : AgreeAt d d' h.pt.ptr (8 * x.pages) :=
     vec_agree (fun b hb ↦ agB b (by simp [MemHdrs.rest, hb])) hM.pages.le
   refine {
@@ -138,9 +144,14 @@ theorem MemFullAt.agree_cells (H : MemFullAt d ma h x) (hD : Disjoint ((ma, memB
       used := wAgreeLit 736 hM.used agM (by decide)
       usedLe := hM.usedLe
       counts := wAgreeLit 760 hM.counts agM (by decide) }
-    linkVecs := fun i hi hf ↦ by
-      obtain ⟨v, hv, hin⟩ := H.linkVecs i hi hf
-      exact ⟨v, SegWalk.VecHdrAt.agree hv ((tLinks.2 i hi hf).sub (o := 8) (by decide)), hin⟩
+    fresh := hfresh
+    linkedLt := hlinked
+    linksGen := SegWalk.GenTableAt.agree H.linksGen
+      (fun _ _ ↦ by simp [ProverAsm.Runtime.HashTable.enc32, ProverAsm.Runtime.HashTable.u32Bytes])
+      (agM.sub (o := 696) (by decide)) tLinks.1 tLinks.2
+    ptCap := H.ptCap
+    linkVecs := ⟨lvh, hlv, fun i hi hf ↦ ⟨SegWalk.VecHdrAt.agree (hlvh i hi hf).1
+      ((tLinks.2 i hi hf).sub (o := 8) (by decide)), (hlvh i hi hf).2⟩⟩
     gpow := GPowAt.of_agree H.gpow fun p hp ↦ by
       rcases hp with hp | ⟨r, hr, hp⟩
       · exact (agM.sub (o := 48) (by decide)).get hp
@@ -158,13 +169,20 @@ theorem MemFullAt.setCell (H : MemFullAt d ma h x) (hD : Disjoint ((ma, memBytes
     (hEp : h.t.mask = 0 → ∀ q ∈ pageRegs h.pg x.pages, Apart h.ctrl 16 q.1 q.2)
     {c : Nat} (hc : c < pageCells * x.pages)
     (hag : ∀ p, ¬ InRange (cellAddr h.pg c) 32 p → d'.get? p = d.get? p)
-    {y : Cell} (hy : CellAt d' (cellAddr h.pg c) y) :
+    {y : Cell} (hy : CellAt d' (cellAddr h.pg c) y) (hyl : y.state = .linked → c < x.used) :
     MemFullAt d' ma h (x.setCell c y) := by
   have hnwP : ∀ k < pageCells * x.pages, NoWrap (h.pg (k / pageCells)) pageBytes := fun k hk ↦
     hD.1 _ (List.mem_cons_of_mem _ ((h.blocks_perm x).mem_iff.mpr
       (List.mem_append_left _ (page_mem hk))))
   refine H.agree_cells hD hE hEp (fun p _ hp ↦ hag p fun hc' ↦ hp
-    ⟨_, page_mem hc, cell_in_page (hnwP c hc) hc'⟩) fun k hk' ↦ ?_
+    ⟨_, page_mem hc, cell_in_page (hnwP c hc) hc'⟩) (fun k hk' ↦ ?_) (fun k hk ↦ ?_) (fun k hk ↦ ?_)
+  rotate_left
+  · have hkc : k ≠ c := by omega
+    simp only [hkc, ↓reduceIte]
+    exact H.fresh k hk
+  · by_cases hkc : k = c
+    · subst hkc; simp only [↓reduceIte] at hk; exact hyl hk
+    · simp only [hkc, ↓reduceIte] at hk; exact H.linkedLt k hk
   by_cases hkc : k = c
   · subst hkc; simpa [ProverAsm.Model.Execute.Mem.setCell] using hy
   · simp only [hkc, ↓reduceIte]

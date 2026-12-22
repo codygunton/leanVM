@@ -112,7 +112,7 @@ sizes' slice (pointer at `24`, length at `32`), each size a `u32`. -/
 def allocArmFields (d : DataMem) (a : BitVec 64) (ptr sel : Nat) (sizes : List Nat) : Prop :=
   WordAt d (a + 4#64) 4 ptr ∧ WordAt d (a + 8#64) 4 sel ∧ ∃ p : BitVec 64,
     WordAt d (a + 24#64) 8 p.toNat ∧ WordAt d (a + 32#64) 8 sizes.length ∧
-    Mapped d p (4 * sizes.length) ∧
+    Mapped d p (4 * sizes.length) ∧ NoWrap p (4 * sizes.length) ∧
     ∀ i (hi : i < sizes.length), WordAt d (p + BitVec.ofNat 64 (4 * i)) 4 sizes[i]
 
 /-- `CellAddress { ptr, cell }` (`.LBB484_128`): `ptr` at `4`, `cell` at `8`. -/
@@ -157,6 +157,13 @@ def hintFields (d : DataMem) (a : BitVec 64) : RHint → Prop
   | .fieldLimbs value base len => fieldLimbsFields d a value base len
   | .inverse value dst => inverseFields d a value dst
   | .print cell => printFields d a cell
+
+/-- **The bytes a hint points to beyond its own 40**: `AllocArm`'s sizes (`4·len` bytes from the
+slice's pointer at `24`, its length at `32`); none for the other hints. -/
+def hintRefs (d : DataMem) (a : BitVec 64) : RHint → BitVec 64 → Prop
+  | .allocArm .. => fun p ↦ ∃ sp len : Nat, WordAt d (a + 24#64) 8 sp ∧
+      WordAt d (a + 32#64) 8 len ∧ InRange (BitVec.ofNat 64 sp) (4 * len) p
+  | _ => fun _ ↦ False
 
 /-- **A hint the model computes as the code does**: `Log2Ceil`'s word and `BitDecomposeExp`'s bits
 are `u128` shifts (`nbits ≤ 128`), `DigitDecomposeExp`'s digit a `u128` mask cast to `usize`
