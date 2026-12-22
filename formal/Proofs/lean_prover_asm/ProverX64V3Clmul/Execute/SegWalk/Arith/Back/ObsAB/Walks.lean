@@ -160,6 +160,57 @@ theorem ok_GB_XK : edgeOk2 [] GB XK 2 wGB.S0 GB.dirty = true ∧
 theorem ok_GB_XR : edgeOk2 [] GB XR 2 wGB.S0 GB.dirty = true ∧
     dirtyFS.all (covered [] [] GB XR) = true := by heavy_decide
 
+/-! ## The leaves' writes -/
+
+/-- The abandoned flag's write (`movb $1, 264(sa)`). -/
+def limAb : List (Nat × Nat × Nat) := [(1, 264, 265)]
+
+/-- An event's push: the length (`16(sa)`), the event's tag and cell (region 2's 8 bytes). -/
+def limEv : List (Nat × Nat × Nat) := [(1, 16, 24), (2, 0, 8)]
+
+/-- `a`'s code at `64(%rsp)`. -/
+def limJ : List (Nat × Nat × Nat) := [(0, 72, 76)]
+
+/-- The leaves that write nothing. -/
+theorem wr_none : writesWithin wE1.S0 [] = true ∧ writesWithin wE1.S1 [] = true ∧
+    writesWithin wPA1.S0 [] = true ∧ writesWithin wCA1.S1 [] = true ∧
+    writesWithin wE2.S0 [] = true ∧ writesWithin wE2.S1 [] = true ∧
+    writesWithin wPA2.S0 [] = true ∧ writesWithin wOA.S0 [] = true ∧
+    writesWithin wCA.S0 [] = true ∧ writesWithin wCA.S1 [] = true ∧
+    writesWithin wCA.S3 [] = true ∧ writesWithin wCA.S5 [] = true ∧
+    writesWithin wGA0.S0 [] = true ∧
+    writesWithin wPB1.S0 [] = true ∧ writesWithin wCB1.S1 [] = true ∧
+    writesWithin wPB2.S0 [] = true ∧ writesWithin wOB.S0 [] = true ∧
+    writesWithin wCB.S0 [] = true ∧ writesWithin wCB.S1 [] = true ∧
+    writesWithin wGB0.S0 [] = true := by heavy_decide
+
+/-- The leaves that set the abandoned flag. -/
+theorem wr_ab : (writesWithin wCA1.S0 limAb = true ∧ findWrite 1 264 wCA1.S0.mem = some (.lit 1, 0)) ∧
+    (writesWithin wCA.S4 limAb = true ∧ findWrite 1 264 wCA.S4.mem = some (.lit 1, 0)) ∧
+    (writesWithin wCA.S7 limAb = true ∧ findWrite 1 264 wCA.S7.mem = some (.lit 1, 0)) ∧
+    (writesWithin wCB1.S0 limAb = true ∧ findWrite 1 264 wCB1.S0.mem = some (.lit 1, 0)) ∧
+    (writesWithin wCB.S3 limAb = true ∧ findWrite 1 264 wCB.S3.mem = some (.lit 1, 0)) := by
+  heavy_decide
+
+/-- The events' pushes: the length plus one, the tag `2`, the cell. -/
+theorem wr_ev : writesWithin wGA.S0 limEv = true ∧
+    (∀ i < 8, findWrite 1 (16 + i) wGA.S0.mem = some (.bin .add .W64 (.var 66) (.lit 1), i)) ∧
+    (∀ i < 4, findWrite 2 i wGA.S0.mem = some (.lit 2, i)) ∧
+    (∀ i < 4, findWrite 2 (4 + i) wGA.S0.mem = some (.un .trunc .W32 (.var 12), i)) ∧
+    writesWithin wGB.S0 limEv = true ∧
+    (∀ i < 8, findWrite 1 (16 + i) wGB.S0.mem = some (.bin .add .W64 (.var 66) (.lit 1), i)) ∧
+    (∀ i < 4, findWrite 2 i wGB.S0.mem = some (.lit 2, i)) ∧
+    (∀ i < 4, findWrite 2 (4 + i) wGB.S0.mem = some (.un .trunc .W32 (.var 7), i)) := by
+  heavy_decide
+
+/-- The panics' RSP. -/
+theorem panic_rsp : wE1.S0.reg .rsp = some (.ptr 0 8) ∧ wE2.S0.reg .rsp = some (.ptr 0 8) ∧
+    wJ.S0.reg .rsp = some (.ptr 0 8) ∧ wJ.S3.reg .rsp = some (.ptr 0 8) := by heavy_decide
+
+/-- `J`'s leaves write `a`'s code at `64(%rsp)`. -/
+theorem wr_J : writesWithin wJ.S0 limJ = true ∧ writesWithin wJ.S1 limJ = true ∧
+    writesWithin wJ.S3 limJ = true ∧ writesWithin wJ.S4 limJ = true := by heavy_decide
+
 end
 
 end ProverX64V3Clmul.Execute.SegWalk.Arith.Back.ObsAB
