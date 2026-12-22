@@ -58,17 +58,15 @@ The first `bounded_dlog` builds the baby table through `OnceLock` (`DlogTableAt`
 is `TableClosureSpec` here. `RawVec<F64>::grow_one` is called by its contract
 `ProverAsm.Statement.RawVec.GrowOneSpecFor growOneLabel 8 8` (lane A's, shared by every copy).
 
-## The single-threaded table
+## The table across threads
 
-`DlogTableAt` takes `TABLE`'s `Once` word `3` (never run) or `0` (complete), never `1` (running) or
-with waiters: no other thread runs `bounded_dlog`'s first call at the same time. In the pinned
-prover `bounded_dlog` is called from `cpu::execute`'s interpreter (`execute.rs`, the hint arms and
-the range checks), and `GPow::find` calls it; `segments::run` runs `Segment::g_log_below` on the
-pool's workers (`parallel::map_collect`, `segments.rs:306`), which calls `GPow::find` on the shared
-table, so `bounded_dlog` **can** run inside pool workers, concurrently. The hypothesis holds when the
-table is built before the dispatch (any earlier `bounded_dlog` on the interpreter's thread) or when
-no segment's `find` reaches `bounded_dlog`; otherwise two workers may race on the `Once` (std makes
-the second wait, which `OnceCallSpec` does not state). Recorded in `End/OPEN.md`.
+`DlogTableAt` takes `TABLE`'s `Once` word `3` (never run) or `0` (complete), never `1` (running):
+the sequential view of `OnceCallSpec` (its module doc, "Concurrency"), where the calls on one `Once`
+are linearizable. That view is needed: `segments::run` runs `Segment::g_log_below` on the pool's
+workers (`parallel::map_collect`, `segments.rs:306`), which calls `GPow::find` on the shared table,
+which calls `bounded_dlog` whenever the coarse index misses; the serial path before the dispatch
+(`execute.rs:836-863`) need not have built `TABLE`. So the segments' job lists `TABLE`'s `Once` word
+among its atomic words. Recorded in `End/OPEN.md`.
 -/
 
 namespace ProverX64V3Clmul.Hints
@@ -190,7 +188,7 @@ def TableBuilt [Kraken.Labels] (σ : RtState) (d : DataMem) (h : GPowHdr) : Prop
 /-- **`bounded_dlog`'s table**, `tb` its blocks once built: `none`, the `Once` word `3`
 (incomplete, no waiter); `some h`, the word `0` (complete) and the table built (`TableBuilt`).
 `TABLE`'s bytes are data memory the runtime does not own, apart from its GOT slots. The table is
-used by one thread at a time (module doc, "The single-threaded table"). -/
+in the sequential view of the calls on its `Once` (module doc, "The table across threads"). -/
 def DlogTableAt [Kraken.Labels] (σ : RtState) (d : DataMem) (tb : Option GPowHdr) : Prop :=
   let a := addrOf tableLabel
   Mapped d a tableBytes ∧ NoWrap a tableBytes ∧ NotOwned σ [(a, tableBytes)] ∧

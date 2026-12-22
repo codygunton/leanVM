@@ -18,7 +18,8 @@ at `cell`; `off` is the `@DTPOFF` of the NTT's `SCRATCH` in every thread's block
 - the allocator: `malloc`, `calloc`, `realloc`, `posix_memalign`, `free`;
 - a futex wake by `syscall`, `__tls_get_addr`, `log10`, and the registration of a thread-local's
   destructor, `__cxa_thread_atexit_impl`;
-- the thread pool: its setup (`TOPOLOGY`, `POOL`) and its dispatch (`drain`).
+- the thread pool: its setup (`TOPOLOGY`, `POOL`) and its dispatch (`drain`);
+- std's `Once::call`, for a closure meeting its own contract (`OnceCallSpec`).
 
 The panic and abort entries need no contract: the end theorem's runs may end at one
 (`SpecOrStop`), and such a run fails. So no thread is panicking in a run that returns (`NoPanic`,
@@ -37,7 +38,7 @@ def Contracts [Host] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat) 
     MallocSpec rt S ∧ CallocSpec rt S ∧ ReallocSpec rt S ∧ PosixMemalignSpec rt S ∧
     FreeSpec rt S ∧
     FutexWakeSpec S ∧ TlsGetAddrSpec rt S tb ∧ Log10Spec S ∧ CxaThreadAtexitSpec rt S ∧
-    TopologyInitSpec rt S ∧ PoolInitSpec rt S off ∧ DrainSpec rt S cell off
+    TopologyInitSpec rt S ∧ PoolInitSpec rt S off ∧ DrainSpec rt S cell off ∧ OnceCallSpec rt S
 
 end
 
