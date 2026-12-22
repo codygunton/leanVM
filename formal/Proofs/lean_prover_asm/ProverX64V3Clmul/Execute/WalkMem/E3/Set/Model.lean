@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Model.Execute.Model
+public import ProverAsm.Model.Segments.SerialInv
 
 /-!
 # The model's `Set` step
@@ -53,6 +54,50 @@ theorem store_ok (x : Mem T) (a : Nat) (k : E)
   · contradiction
   · rfl
 
+/-! ## `used` only grows -/
+
+theorem used_le_store {x x' : Mem T} {c : Nat} {v : E} {b : Bool} (h : x.store c v = .ok (b, x')) :
+    x.used ≤ x'.used ∧ c < x'.used := by
+  rw [store_eq] at h
+  split at h
+  · cases h
+  · cases h
+    simp only [Mem.used_setCell, Mem.used_ensure]
+    omega
+
+theorem used_le_spreadTo {v : E} : ∀ (ps : List Nat) {todo todo' : List Nat} {x x' : Mem T},
+    Mem.spreadTo v ps (todo, x) = .ok (todo', x') → x.used ≤ x'.used
+  | [], _, _, _, _, h => by cases h; exact le_refl _
+  | p :: ps, todo, todo', x, x', h => by
+    rw [Mem.spreadTo_cons] at h
+    split at h
+    · cases h
+    · rename_i b x1 hst
+      exact (used_le_store hst).1.trans (used_le_spreadTo ps h)
+
+theorem used_le_spreadLoop {v : E} : ∀ (n : Nat) {todo : List Nat} {x x' : Mem T},
+    Mem.spreadLoop v n todo x = .ok x' → x.used ≤ x'.used
+  | 0, _, _, _, h => by cases h; exact le_refl _
+  | n + 1, todo, x, x', h => by
+    rcases todo with _ | ⟨q, todo⟩
+    · rw [Mem.spreadLoop_nil] at h; cases h; exact le_refl _
+    · rw [Mem.spreadLoop_cons] at h
+      split at h
+      · cases h
+      · rename_i todo1 x1 hst
+        exact (show x.used ≤ (x.setLinks q []).used from le_refl _).trans
+          ((used_le_spreadTo _ hst).trans (used_le_spreadLoop n h))
+
+/-- `Mem::spread` keeps a covered cell covered. -/
+theorem used_le_spread {x x' : Mem T} {c : Nat} {v : E} (h : x.spread c v = .ok x') :
+    x.used ≤ x'.used :=
+  used_le_spreadLoop _ h
+
+/-- **`put` by its store**: not linked, the store's `Mem`; linked, its `spread`. -/
+theorem put_of_store {x x1 : Mem T} {c : Nat} {v : E} {b : Bool} (h : x.store c v = .ok (b, x1)) :
+    x.put c v = if b then x1.spread c v else .ok x1 := by
+  rw [put_eq, h]
+
 /-- **`Set`'s step**, the cell in range: `put`, then `bump`, the pc one more. -/
 theorem runOp_set [GPowTable T] (plan : Plan) (ks : Array KeccakState) (x : Mem T) (r : Run)
     (o : Nat) (k : E) (h : r.fp + o < maxCells) :
@@ -62,6 +107,25 @@ theorem runOp_set [GPowTable T] (plan : Plan) (ks : Array KeccakState) (x : Mem 
   unfold Mem.putCounted
   simp only [bind, Except.bind, pure, Except.pure]
   cases x.put (r.fp + o) k <;> rfl
+
+/-- **`put` fails where its store does.** -/
+theorem put_of_store_error {x : Mem T} {c : Nat} {v : E} {e : Fault} (h : x.store c v = .error e) :
+    x.put c v = .error e := by
+  rw [put_eq, h]
+
+/-- **`Set`'s step fails** where its `put` does, the cell in range. -/
+theorem runOp_set_error [GPowTable T] {plan : Plan} {ks : Array KeccakState} {x : Mem T} {r : Run}
+    {o : Nat} {k : E} {e : Fault} (h : r.fp + o < maxCells) (hp : x.put (r.fp + o) k = .error e) :
+    runOp plan ks x r (.set o k) = .error e := by
+  rw [runOp_set plan ks x r o k h, hp]
+  rfl
+
+/-- **`Set`'s step succeeds** where its `put` does, the cell in range: the cell bumped. -/
+theorem runOp_set_ok [GPowTable T] {plan : Plan} {ks : Array KeccakState} {x x' : Mem T}
+    {r : Run} {o : Nat} {k : E} (h : r.fp + o < maxCells) (hp : x.put (r.fp + o) k = .ok x') :
+    runOp plan ks x r (.set o k) = .ok ((x'.bump (r.fp + o)).2, { r with pc := r.pc + 1 }, ks) := by
+  rw [runOp_set plan ks x r o k h, hp]
+  rfl
 
 /-- **`Set`'s step**, the cell out of range: `OutOfMemory`. -/
 theorem runOp_set_oom [GPowTable T] (plan : Plan) (ks : Array KeccakState) (x : Mem T) (r : Run)
