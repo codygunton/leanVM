@@ -39,7 +39,9 @@ theorem babyTable_eq : babyTable = tAt 131072 := by
 /-- **The table along the loop is sound**, covers `2^17 - 1` and has more than `2047` strides. -/
 theorem tAt_inv : ∀ k, k ≤ 131072 → (tAt k).Inv ∧ (tAt k).covers upto = true
   | 0, _ => by
-    obtain ⟨h1, h2, -⟩ := GPow.Inv.new (upto := upto) (by rw [maxIndex_eq]; omega)
+    obtain ⟨h1, h2, -⟩ := GPow.Inv.new (upto := upto)
+      (by rw [maxIndex_eq]; show (131071 : Nat) < 2 ^ 30; omega)
+    rw [tAt_zero]
     exact ⟨h1, h2⟩
   | k + 1, hk => by
     obtain ⟨h1, h2⟩ := tAt_inv k (by omega)
