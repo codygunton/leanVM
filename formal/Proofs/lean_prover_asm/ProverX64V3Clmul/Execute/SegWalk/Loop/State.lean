@@ -245,7 +245,8 @@ def IterLocals (c : Ctx) (pc fp : Nat) (d : DataMem) : Prop :=
 /-- The iteration's locals' bytes. -/
 def iterBytes (c : Ctx) (p : BitVec 64) : Prop :=
   InRange (c.slot 12) 4 p ∨ InRange (c.slot 184) 8 p ∨ InRange (c.slot 136) 4 p ∨
-    InRange (c.slot 64) 8 p ∨ InRange (c.slot 128) 8 p ∨ InRange (c.slot 96) 16 p
+    InRange (c.slot 64) 8 p ∨ InRange (c.slot 128) 8 p ∨ InRange (c.slot 96) 8 p ∨
+    InRange (c.slot 104) 8 p
 
 /-- **The hint loop's locals** (directives 222 to 261): the hint's index `i` (`112`), the hints'
 count (`792`), the hints' pointer `hp` (`472`), their streams' pointer `sp` (`512`). -/

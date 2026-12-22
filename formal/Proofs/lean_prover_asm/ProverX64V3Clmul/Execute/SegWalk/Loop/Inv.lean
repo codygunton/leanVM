@@ -341,9 +341,11 @@ end
 
 /-! ## The loop's own code -/
 
-/-- **The prologue's obligation** (`Pieces.entry`): from `SegWalkPre`, the loop's head with the
-start's steps, the context and the start the entry's. -/
+/-- **The prologue's obligation** (`Pieces.entry`): with the walk's frame and a callee's return
+slot in its stack, from `SegWalkPre`, the loop's head with the start's steps, the context and the
+start the entry's. -/
 def EntryOk [Host] (K : WalkKit GPow) (LK : LoopKit) (rt : Runtime) (S : Nat) (k : Nat) : Prop :=
+  walkFrame + 8 ≤ S →
   ∀ σ plan x stop pg pgt ga n bl m, SegWalkPre K rt S σ plan x stop pg pgt ga n bl m → Fresh x →
     Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨ ∃ (c : Ctx) (tb : Option GPowHdr),
       c.Is K LK rt S ∧ c.m0 = m ∧ c.plan = plan ∧ c.stop = stop ∧ c.pg = pg ∧ c.pgt = pgt ∧
