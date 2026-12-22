@@ -1336,19 +1336,19 @@ def render(site, data, ns_prefix):
             i += 1
         free = []    # a qword of an operand's load that no product reads: a free value
 
-        def lane_str(mk, sd):
+        def lane_str(mk, sd, paren=True):
             """A lane's value: its form, the constant first factor's coefficient (`one`), or a free value."""
             if mk is None:
                 free.append(f"e{len(free)}")
                 return free[-1]
             if data.get("one") and sd == 0:
                 return "1" if mk & 1 else "0"
-            return coef_str(mk, sd, True)
+            return coef_str(mk, sd, paren)
         for vs_, gs_ in zip(data["vecs"], data["gprs"]):
             for r, m0, m1, sd in vs_:
                 add(f"s.zmms.get (⸨reg| %xmm{r} ⸩) = pair {lane_str(m0, sd)} {lane_str(m1, sd)}")
             for g, mask, sd in gs_:
-                add(f"s.regs.get (⸨reg| %{g} ⸩) = {lane_str(mask, sd)}")
+                add(f"s.regs.get (⸨reg| %{g} ⸩) = {lane_str(mask, sd, False)}")
         for key, disp, w, masks, sd in sorted(data["mems"], key=lambda t: t[4]):
             qs = []
             for mk in masks:
@@ -2109,7 +2109,13 @@ def generate(lines, rng):
     whose programs interleave share one module (`field_x4p`)."""
     sites, consts, line_root = find_sites(lines)
     byroot = {s.root: s for s in sites}
-    pair_rng, pairs = random.Random(1), {}
+    # Each site draws from a generator of its own, seeded by its first line and `rng`'s seed, so that its mapping
+    # does not depend on the sites before it.
+    seed = rng.getrandbits(32)
+    pairs = {}
+
+    def site_rng(no):
+        return random.Random(seed ^ no)
 
     def partners(site):
         return {line_root[no] for no, _, _ in site.body if line_root.get(no, site.root) != site.root}
@@ -2126,7 +2132,7 @@ def generate(lines, rng):
                 if key not in pairs:
                     merged = merge(first, second)
                     try:
-                        data = analyse_pair(merged, consts, pair_rng, line_root)
+                        data = analyse_pair(merged, consts, site_rng(merged.body[0][0]), line_root)
                         data["site"] = merged
                         pairs[key] = (data, None)
                     except Unhandled as e:
@@ -2137,20 +2143,20 @@ def generate(lines, rng):
                 results.append((site, data, None))
                 continue
             try:
-                data = analyse_site(site, consts, rng)
+                data = analyse_site(site, consts, site_rng(site.body[0][0]))
             except Unhandled as e:
                 if site.shape == "E mul" and str(e) == "constant operand":
-                    results.append((site, analyse_one(site, consts, rng), None))
+                    results.append((site, analyse_one(site, consts, site_rng(site.body[0][0])), None))
                     continue
                 if site.shape == "E mul" and (str(e).startswith("instruction test") or str(e) == "control flow"):
-                    data = analyse_split(site, consts, rng, line_root)
+                    data = analyse_split(site, consts, site_rng(site.body[0][0]), line_root)
                     data["site"] = site
                     results.append((site, data, None))
                     continue
                 if site.shape != "F192x4 mul" or str(e) != "a load of a stored slot":
                     raise
                 site.roots = (site.root,)
-                data = analyse_pair(site, consts, pair_rng, line_root)
+                data = analyse_pair(site, consts, site_rng(site.body[0][0]), line_root)
                 data["site"] = site
             results.append((site, data, None))
         except Unhandled as e:
