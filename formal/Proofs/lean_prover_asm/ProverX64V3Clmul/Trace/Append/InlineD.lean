@@ -449,7 +449,7 @@ variable [Kraken.Labels]
 
 /-- What a `Drow` table's inline path takes, at `Tbl.lInline` with memory `m0`'s: the job's layout
 `L` and its invariant (`AppendInv`, its environment at `F + 96`), the tasks' ranges consecutive, the
-frame data memory, 16-aligned and none of the job's bytes. -/
+frame data memory, 16-aligned, its spill bytes (`F + 32` to `F + 56`) none of the job's bytes. -/
 structure InCtxD (L : AppendLayout) (F : BitVec 64) (m0 : MachineData) : Prop where
   hc : Consecutive L.pos L.len
   inv : AppendInv .drow L m0.dmem
@@ -457,7 +457,7 @@ structure InCtxD (L : AppendLayout) (F : BitVec 64) (m0 : MachineData) : Prop wh
   frameMapped : Mapped m0.dmem (F - 8#64) 176
   frameNw : NoWrap (F - 8#64) 176
   align : F.toNat % 16 = 0
-  frJ : ∀ q, InRange (F - 8#64) 176 q → ¬ L.J .drow q
+  spillJ : ∀ q, InRange (slot F 32) 24 q → ¬ L.J .drow q
 
 /-- What the loops keep at task `t`: RSP the frame, the direction flag clear, RAX the environment's
 word, RDI `t`, R15 the task count. -/
@@ -512,8 +512,7 @@ omit [Kraken.Labels] in
 /-- The spill slot holds none of the job's bytes. -/
 theorem InCtxD.hJ {L : AppendLayout} {F : BitVec 64} {m0 : MachineData} (h : InCtxD L F m0) :
     ∀ p, scratchRet (spillM F m0) 16 p → ¬ L.J .drow p := fun p hp ↦ by
-  rw [spillM_scratchRet, show slot F 32 = F - 8#64 + BitVec.ofNat 64 40 by unfold slot; bv_omega] at hp
-  exact h.frJ p (inRange_shift hp (by decide) (by decide))
+  exact h.spillJ p (spillM_scratchRet.mp hp)
 end
 
 /-! ## The blocks -/
@@ -955,7 +954,7 @@ variable [Host]
 /-- **A `Drow` table's inline path** (`XOR`, `MUL`, `DEREF`, `JUMP`; fewer than two tasks or threads,
 `PInline`, memory `d0`): with the job's layout `L` (its environment at `F + 96`, its `n` tasks) and
 its invariant in memory, the tasks' ranges consecutive and the rows apart, the frame data memory,
-16-aligned and none of the job's bytes, and the pool `PoolAt` with its bytes, the workers' array and
+16-aligned, its spill bytes none of the job's bytes, and the pool `PoolAt` with its bytes, the workers' array and
 the statics in no row and off the frame, the row-copy loops reach `Tbl.lEndD`, where the table's
 `drain` path's join ends too: RSP `F`, the direction flag clear, the table's rows `pos 0` to `pos n`
 their bytes and every other byte as before but the spill slot's 16 bytes at `F + 32` (`AppendBytes`),
@@ -966,7 +965,7 @@ theorem drow_inline (tb : Tbl) (htb : tb.D) {K0 : Nat} (hcode : Placed code K0) 
     (hL : L.data = slot F 96) (hLn : L.n = n) {st : MachineState}
     (h : PInline tb F it n C dp T d0 st) (hinv : AppendInv .drow L st.data.dmem)
     (hfm : Mapped st.data.dmem (F - 8#64) 176) (hfnw : NoWrap (F - 8#64) 176) (hal : F.toNat % 16 = 0)
-    (hfr : ∀ q, InRange (F - 8#64) 176 q → ¬ L.J .drow q)
+    (hsp : ∀ q, InRange (slot F 32) 24 q → ¬ L.J .drow q)
     (hpool : PoolAt p wp T st.data.dmem)
     (hpr : ∀ q, (InRange p poolBytes q ∨ InRange wp (workerBytes * T) q ∨ Statics q) →
       OffRows .drow L q ∧ ¬ InRange (F - 8#64) 176 q) :
@@ -978,7 +977,7 @@ theorem drow_inline (tb : Tbl) (htb : tb.D) {K0 : Nat} (hcode : Placed code K0) 
   obtain ⟨hpc, -, ⟨hrsp, hdf, -⟩, hpn⟩ := h
   obtain ⟨hr15, hn64⟩ := Tbl.pnAt_d htb hpn
   have hp := tb.iseg_placed htb hcode
-  have hx : InCtxD L F st.data := ⟨hc, hinv, hL, hfm, hfnw, hal, hfr⟩
+  have hx : InCtxD L F st.data := ⟨hc, hinv, hL, hfm, hfnw, hal, hsp⟩
   refine Eventually.mono (ind_loop htb hp hx (hpc.trans (hp.label (tb.iseg_label htb))) hrsp hdf
     (hLn ▸ hr15) (hLn ▸ hn64) rfl) fun st' ⟨hpc', hrsp', hdf', hk, hm⟩ ↦ ?_
   -- Memory is the tasks in order, outside the spill slot.

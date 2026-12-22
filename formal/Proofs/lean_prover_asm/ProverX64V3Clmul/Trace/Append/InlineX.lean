@@ -23,7 +23,7 @@ variable [Host]
 
 /-- **The `XOR` dispatch's inline path**: from `xor_dispatch`'s inline case (`PInline .xor` with the
 job's invariant for `tblLayout`), with the tasks' ranges consecutive and the rows apart, the frame
-data memory, 16-aligned and none of the job's bytes, and the pool `PoolAt` with its bytes, the
+data memory, 16-aligned, its spill bytes none of the job's bytes, and the pool `PoolAt` with its bytes, the
 workers' array and the statics in no row and off the frame, the machine reaches `.LBB507_95` with
 the table's rows written (`AppendBytes`, outside the spill slot at `F + 32`), memory kept and the pool
 between two dispatches (`drow_inline`). -/
@@ -35,7 +35,7 @@ theorem xor_inline {K0 : Nat} (hcode : Placed code K0) {F it : BitVec 64} {Q : P
     (hinv : AppendInv Tbl.xor.kind
       (tblLayout F Q start tp dp (chunksOf (start + Q.rowsBefore Q.P 0)) cp src bytes) st.data.dmem)
     (hfm : Mapped st.data.dmem (F - 8#64) 176) (hfnw : NoWrap (F - 8#64) 176) (hal : F.toNat % 16 = 0)
-    (hfr : ∀ q, InRange (F - 8#64) 176 q →
+    (hsp : ∀ q, InRange (slot F 32) 24 q →
       ¬ (tblLayout F Q start tp dp (chunksOf (start + Q.rowsBefore Q.P 0)) cp src bytes).J .drow q)
     (hpool : PoolAt p wp T st.data.dmem)
     (hpr : ∀ q, (InRange p poolBytes q ∨ InRange wp (workerBytes * T) q ∨ Statics q) →
@@ -46,7 +46,7 @@ theorem xor_inline {K0 : Nat} (hcode : Placed code K0) {F it : BitVec 64} {Q : P
       AppendBytes .drow cp bytes (Q.tpos start) (Q.idx Q.P 0) (InRange (slot F 32) 16) st.data.dmem
         st'.data.dmem ∧
       Kept st.data.dmem st'.data.dmem ∧ PoolAt p wp T st'.data.dmem) st :=
-  drow_inline .xor (.inl rfl) hcode (Q.tpos_consecutive start) hr rfl rfl h hinv hfm hfnw hal hfr
+  drow_inline .xor (.inl rfl) hcode (Q.tpos_consecutive start) hr rfl rfl h hinv hfm hfnw hal hsp
     hpool hpr
 
 end
