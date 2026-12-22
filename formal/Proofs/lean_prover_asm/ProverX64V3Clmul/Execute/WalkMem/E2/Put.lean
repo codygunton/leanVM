@@ -1,0 +1,225 @@
+module
+
+public import ProverX64V3Clmul.Execute.WalkMem.Handler
+public import ProverX64V3Clmul.Execute.SegWalk.HeldAgree
+
+/-!
+# `walk::<Mem>`'s inlined `Machine::put` (x86-64)
+
+Every hint handler of `walk::<Mem>` inlines `Mem`'s `Machine::put` (`execute.rs:688`): the cell's
+page from the page table, its state byte tested (`2`, written: the word compared, a difference a
+call of `Mem::conflict`), the word's 24 bytes and the state `2` stored, a linked cell (`1`) then
+`Mem::spread`; a cell at or past `used` first `Mem::grow`. This module states what the store does
+to the `Mem`'s representation:
+
+- `memFoot`: the bytes `MemFullAt` reads (the `Mem`'s 768 bytes, its blocks, the static empty group
+  of an empty links' table);
+- `MemFullAt.agree_cells`: memory that agrees on them but the pages, with every cell in place, holds
+  the `Mem` with those cells;
+- `MemFullAt.setCell`: memory changed only in one cell's 32 bytes, which hold `y`, holds
+  `x.setCell c y`.
+-/
+
+namespace ProverX64V3Clmul.Execute.WalkMem
+
+open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
+open LeanVM LeanVM.Parameters
+open ProverX64V3Clmul.Execute.SegRun (MemAt PagesAt LinksAt CellAt cellAddr cellBytes pageCells
+  linkBucket)
+open ProverX64V3Clmul.Execute.SegWalk (AgreeAt AgreeAt.of_inRange AgreeAt.get wAgree0 wAgreeLit
+  wAgreeOff vec_agree vec_elem_agree vecHdr_unique ctrlOff_of_dvd table_agree static_ctrl
+  inRange_of_off not_both_off VecsAgree)
+open ProverX64V3Clmul.KeccakGkr (not_inRange_of_apart')
+open ProverX64V3Clmul.Hints
+open ProverAsm.Model.Execute (Cell)
+open ProverAsm.Model.Hints (GPow)
+
+@[expose] public section
+
+/-- **The bytes a `Mem`'s representation reads** (`MemFullAt`): its 768 bytes, its blocks, and the
+static empty group of an empty links' table. -/
+def memFoot (ma : BitVec 64) (h : MemHdrs) (x : ProverAsm.Model.Execute.Mem GPow)
+    (p : BitVec 64) : Prop :=
+  InRegions ((ma, memBytes) :: h.blocks x) p ∨ (h.t.mask = 0 ∧ InRange h.ctrl 16 p)
+
+/-- A `Mem`'s blocks but its pages. -/
+def MemHdrs.rest (h : MemHdrs) (x : ProverAsm.Model.Execute.Mem GPow) : List Region :=
+  h.pt.block 8 ++ ProverAsm.Runtime.HashTable.block 32 h.ctrl h.t.mask ++ h.lv ++ h.rd.block 4 ++
+    h.gh.blocks x.g
+
+end
+
+section
+variable {d d' : DataMem} {ma : BitVec 64} {h : MemHdrs} {x : ProverAsm.Model.Execute.Mem GPow}
+
+/-- The blocks are the pages and the rest. -/
+theorem MemHdrs.blocks_perm (h : MemHdrs) (x : ProverAsm.Model.Execute.Mem GPow) :
+    List.Perm (h.blocks x) (pageRegs h.pg x.pages ++ h.rest x) := by
+  unfold MemHdrs.blocks MemHdrs.rest
+  simp only [List.append_assoc]
+  exact List.perm_append_comm_assoc _ _ _
+
+/-- **A page and a region of the `Mem` other than a page are apart.** -/
+theorem pages_apart (hD : Disjoint ((ma, memBytes) :: h.blocks x)) {q r : Region}
+    (hq : q ∈ pageRegs h.pg x.pages) (hr : r ∈ (ma, memBytes) :: h.rest x) :
+    Apart q.1 q.2 r.1 r.2 := by
+  have hP : List.Pairwise (fun a b : Region ↦ Apart a.1 a.2 b.1 b.2)
+      ((ma, memBytes) :: (pageRegs h.pg x.pages ++ h.rest x)) :=
+    (List.Perm.cons _ (h.blocks_perm x)).pairwise hD.2 fun hab ↦ apart_symm hab
+  rcases List.mem_cons.mp hr with rfl | hr
+  · exact apart_symm ((List.pairwise_cons.mp hP).1 q (List.mem_append_left _ hq))
+  · exact List.pairwise_append.mp (List.pairwise_cons.mp hP).2 |>.2.2 q hq r hr
+
+/-- Cell `k`'s 32 bytes lie in its page. -/
+theorem cell_in_page {pg : Nat → BitVec 64} {k : Nat} {p : BitVec 64}
+    (hnw : NoWrap (pg (k / pageCells)) pageBytes) (hp : InRange (cellAddr pg k) 32 p) :
+    InRange (pg (k / pageCells)) pageBytes p :=
+  inRange_of_off (o := cellBytes * (k % pageCells)) hnw (by
+    unfold cellBytes pageBytes cellBytes pageCells
+    have := Nat.mod_lt k (show 0 < 65536 by decide); omega) hp
+
+/-- Cell `k`'s page is one of the `Mem`'s. -/
+theorem page_mem {pg : Nat → BitVec 64} {n k : Nat} (hk : k < pageCells * n) :
+    (pg (k / pageCells), pageBytes) ∈ pageRegs pg n :=
+  List.mem_map.2 ⟨_, List.mem_range.2 (by
+    rw [Nat.div_lt_iff_lt_mul (by decide), Nat.mul_comm]; exact hk), rfl⟩
+
+/-- **The `Mem` where memory agrees on its footprint but its pages**, every cell of its pages in
+place in `d'`: the `Mem` with those cells. -/
+theorem MemFullAt.agree_cells (H : MemFullAt d ma h x) (hD : Disjoint ((ma, memBytes) :: h.blocks x))
+    (hE : h.t.mask = 0 → NoWrap h.ctrl 16 ∧ BytesAt d h.ctrl (List.replicate 16 0xFF))
+    (hEp : h.t.mask = 0 → ∀ q ∈ pageRegs h.pg x.pages, Apart h.ctrl 16 q.1 q.2)
+    (hag : ∀ p, memFoot ma h x p → ¬ InRegions (pageRegs h.pg x.pages) p → d'.get? p = d.get? p)
+    {cells' : Nat → Cell}
+    (hcells : ∀ k < pageCells * x.pages, CellAt d' (cellAddr h.pg k) (cells' k))
+    (hfresh : ∀ k, pageCells * x.pages ≤ k → cells' k = Cell.unwritten)
+    (hlinked : ∀ k, (cells' k).state = .linked → k < x.used) :
+    MemFullAt d' ma h { x with cells := cells' } := by
+  -- A region of the `Mem` but its pages agrees.
+  have agR : ∀ r ∈ (ma, memBytes) :: h.rest x, AgreeAt d d' r.1 r.2 := fun r hr ↦
+    AgreeAt.of_inRange fun p hp ↦ by
+      have hr' : r ∈ (ma, memBytes) :: h.blocks x := by
+        rcases List.mem_cons.mp hr with rfl | hr
+        · exact List.mem_cons_self
+        · exact List.mem_cons_of_mem _ ((h.blocks_perm x).mem_iff.mpr (List.mem_append_right _ hr))
+      refine hag p (.inl ⟨r, hr', hp⟩) fun ⟨q, hq, hpq⟩ ↦ ?_
+      exact not_inRange_of_apart' (hD.1 q (List.mem_cons_of_mem _ ((h.blocks_perm x).mem_iff.mpr
+        (List.mem_append_left _ hq)))) (hD.1 r hr') (pages_apart hD hq hr) hpq hp
+  have agM : AgreeAt d d' ma memBytes := agR _ List.mem_cons_self
+  have agB : ∀ b ∈ h.rest x, AgreeAt d d' b.1 b.2 := fun b hb ↦ agR b (List.mem_cons_of_mem _ hb)
+  have hM := H.mem
+  -- The links' control bytes and full buckets.
+  have tLinks : AgreeAt d d' h.ctrl (h.t.mask + 16) ∧
+      ∀ i ≤ h.t.mask, (h.t.ctrl i).toNat < 0x80 →
+        AgreeAt d d' (h.ctrl - BitVec.ofNat 64 (32 * (i + 1))) 32 :=
+    table_agree (fun hm ↦ agB (h.ctrl - BitVec.ofNat 64 (32 * (h.t.mask + 1)),
+        32 * (h.t.mask + 1) + h.t.mask + 1 + 16) (by
+        simp [MemHdrs.rest, ProverAsm.Runtime.HashTable.block, hm, ctrlOff_of_dvd (show 32 % 16 = 0
+          by decide)]))
+      fun hm ↦ ⟨AgreeAt.of_inRange fun p hp ↦ hag p (.inr ⟨hm, hp⟩) fun ⟨q, hq, hpq⟩ ↦
+          not_inRange_of_apart' (hE hm).1
+            (hD.1 q (List.mem_cons_of_mem _ ((h.blocks_perm x).mem_iff.mpr
+              (List.mem_append_left _ hq)))) (hEp hm q hq) hp hpq,
+        static_ctrl (hE hm).2 hM.links.hdr.ctrlBytes⟩
+  obtain ⟨lvh, hlv, hlvh⟩ := H.linkVecs
+  have hvecs : VecsAgree d d' h.ctrl h.t := fun i hi hf v hv ↦ by
+    have hvv := vecHdr_unique (hlvh i hi hf).1 hv
+    refine vec_agree (fun b hb ↦ agB b ?_) hv.2.2.2
+    rw [← hvv] at hb
+    simp only [MemHdrs.rest, List.mem_append, hlv, linkBlocks, List.mem_flatMap, List.mem_filter,
+      List.mem_range, decide_eq_true_eq]
+    exact .inl (.inl (.inr ⟨i, ⟨by omega, hf⟩, hb⟩))
+  have hpt : AgreeAt d d' h.pt.ptr (8 * x.pages) :=
+    vec_agree (fun b hb ↦ agB b (by simp [MemHdrs.rest, hb])) hM.pages.le
+  refine {
+    mem := {
+      pages := {
+        hdr := ⟨wAgree0 hM.pages.hdr.1 agM (by decide), wAgreeLit 8 hM.pages.hdr.2 agM (by decide)⟩
+        len := wAgreeLit 16 hM.pages.len agM (by decide)
+        le := hM.pages.le
+        ptr := fun i hi ↦ wAgreeOff (hM.pages.ptr i hi) hpt (by have hi' : i < x.pages := hi; omega)
+        cell := hcells }
+      links := SegWalk.LinksAt.agree hM.links (agM.sub (o := 696) (by decide)) tLinks.1 tLinks.2
+        hvecs
+      used := wAgreeLit 736 hM.used agM (by decide)
+      usedLe := hM.usedLe
+      counts := wAgreeLit 760 hM.counts agM (by decide) }
+    fresh := hfresh
+    linkedLt := hlinked
+    linksGen := SegWalk.GenTableAt.agree H.linksGen
+      (fun _ _ ↦ by simp [ProverAsm.Runtime.HashTable.enc32, ProverAsm.Runtime.HashTable.u32Bytes])
+      (agM.sub (o := 696) (by decide)) tLinks.1 tLinks.2
+    ptCap := H.ptCap
+    linkVecs := ⟨lvh, hlv, fun i hi hf ↦ ⟨SegWalk.VecHdrAt.agree (hlvh i hi hf).1
+      ((tLinks.2 i hi hf).sub (o := 8) (by decide)), (hlvh i hi hf).2⟩⟩
+    gpow := GPowAt.of_agree H.gpow fun p hp ↦ by
+      rcases hp with hp | ⟨r, hr, hp⟩
+      · exact (agM.sub (o := 48) (by decide)).get hp
+      · exact (agB r (by simp [MemHdrs.rest, hr])).get hp
+    inv := H.inv
+    reads := ⟨SegWalk.VecHdrAt.agree H.reads.1 (agM.sub (o := 24) (by decide)), fun i hi ↦
+      wAgreeOff (o := 4 * i) (H.reads.2 i hi)
+        (vec_agree (size := 4) (fun b hb ↦ agB b (by simp [MemHdrs.rest, hb])) H.reads.1.2.2.2)
+        (by have hi' : i < x.unwrittenReads.size := hi; omega)⟩ }
+
+/-- **One cell stored**: memory changed only in cell `c`'s 32 bytes, which hold `y`, holds the `Mem`
+with cell `c` `y`. -/
+theorem MemFullAt.setCell (H : MemFullAt d ma h x) (hD : Disjoint ((ma, memBytes) :: h.blocks x))
+    (hE : h.t.mask = 0 → NoWrap h.ctrl 16 ∧ BytesAt d h.ctrl (List.replicate 16 0xFF))
+    (hEp : h.t.mask = 0 → ∀ q ∈ pageRegs h.pg x.pages, Apart h.ctrl 16 q.1 q.2)
+    {c : Nat} (hc : c < pageCells * x.pages)
+    (hag : ∀ p, ¬ InRange (cellAddr h.pg c) 32 p → d'.get? p = d.get? p)
+    {y : Cell} (hy : CellAt d' (cellAddr h.pg c) y) (hyl : y.state = .linked → c < x.used) :
+    MemFullAt d' ma h (x.setCell c y) := by
+  have hnwP : ∀ k < pageCells * x.pages, NoWrap (h.pg (k / pageCells)) pageBytes := fun k hk ↦
+    hD.1 _ (List.mem_cons_of_mem _ ((h.blocks_perm x).mem_iff.mpr
+      (List.mem_append_left _ (page_mem hk))))
+  refine H.agree_cells hD hE hEp (fun p _ hp ↦ hag p fun hc' ↦ hp
+    ⟨_, page_mem hc, cell_in_page (hnwP c hc) hc'⟩) (fun k hk' ↦ ?_) (fun k hk ↦ ?_) (fun k hk ↦ ?_)
+  rotate_left
+  · have hkc : k ≠ c := by omega
+    simp only [hkc, ↓reduceIte]
+    exact H.fresh k hk
+  · by_cases hkc : k = c
+    · subst hkc; simp only [↓reduceIte] at hk; exact hyl hk
+    · simp only [hkc, ↓reduceIte] at hk; exact H.linkedLt k hk
+  by_cases hkc : k = c
+  · subst hkc; simpa [ProverAsm.Model.Execute.Mem.setCell] using hy
+  · simp only [hkc, ↓reduceIte]
+    refine SegWalk.CellAt.agree (H.mem.pages.cell k hk') (AgreeAt.of_inRange fun p hp ↦
+      hag p fun hpc ↦ ?_)
+    -- Two cells' bytes: on two pages, the pages are apart; on one, their offsets are.
+    by_cases hpg : k / pageCells = c / pageCells
+    · have hnw := hnwP c hc
+      unfold cellAddr at hp hpc
+      rw [hpg] at hp
+      refine not_both_off (o := cellBytes * (k % pageCells)) (k := 32)
+        (o' := cellBytes * (c % pageCells)) (k' := 32) hnw ?_ ?_ ?_ hp hpc
+      · unfold cellBytes pageBytes cellBytes pageCells
+        have := Nat.mod_lt k (show 0 < 65536 by decide); omega
+      · unfold cellBytes pageBytes cellBytes pageCells
+        have := Nat.mod_lt c (show 0 < 65536 by decide); omega
+      · have hm : k % pageCells ≠ c % pageCells := fun e ↦ hkc (by
+          rw [← Nat.div_add_mod k pageCells, ← Nat.div_add_mod c pageCells, hpg, e])
+        unfold cellBytes; omega
+    · have hap : Apart (h.pg (k / pageCells)) pageBytes (h.pg (c / pageCells)) pageBytes := by
+        have hP := (List.pairwise_append.mp ((h.blocks_perm x).pairwise
+          (List.pairwise_cons.mp hD.2).2 fun hab ↦ apart_symm hab)).1
+        unfold pageRegs at hP
+        rw [List.pairwise_map] at hP
+        have hk1 : k / pageCells < x.pages := by
+          rw [Nat.div_lt_iff_lt_mul (by decide), Nat.mul_comm]; exact hk'
+        have hc1 : c / pageCells < x.pages := by
+          rw [Nat.div_lt_iff_lt_mul (by decide), Nat.mul_comm]; exact hc
+        have hget := List.pairwise_iff_getElem.mp hP
+        rcases Nat.lt_or_gt_of_ne hpg with hlt | hlt
+        · have := hget _ _ (by simpa using hk1) (by simpa using hc1) hlt
+          simpa only [List.getElem_range] using this
+        · have := hget _ _ (by simpa using hc1) (by simpa using hk1) hlt
+          exact apart_symm (by simpa only [List.getElem_range] using this)
+      exact not_inRange_of_apart' (hnwP k hk') (hnwP c hc) hap (cell_in_page (hnwP k hk') hp)
+        (cell_in_page (hnwP c hc) hpc)
+
+end
+
+end ProverX64V3Clmul.Execute.WalkMem
