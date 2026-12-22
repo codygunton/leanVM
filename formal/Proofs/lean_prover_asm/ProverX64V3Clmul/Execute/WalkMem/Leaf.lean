@@ -216,20 +216,6 @@ theorem On.env_wf_ro (h : On c s L m) {ex : List Region} {ro : List Nat} {ret : 
     absurd (hro j (List.getElem?_eq_some_iff.mp he).1)
       (hnro.resolve_right (not_not.mpr (hro j' (List.getElem?_eq_some_iff.mp he').1)))
 
-/-- **A frame slot a leaf wrote**: its newest writes to region `0`'s bytes `o + 8` to `o + 16`
-are the bytes of `e`; the slot `o` holds `e`'s value. -/
-theorem Match.slotWord {env : Env} {S : SState} (hm : Match env S m')
-    (hb0 : env.regions[0]? = some (c.R - 8#64, frameBytes)) {o : Nat} (ho : o + 16 ≤ frameBytes)
-    {e : Sym} (hw : ∀ i < 8, findWrite 0 (o + 8 + i) S.mem = some (e, i)) :
-    WordAt m'.dmem (c.slot o) 8 (e.eval env).toNat := by
-  have hB := hm.bytesAt_write hb0 (o := o + 8) (n := 8) (by omega) hw
-  have e0 : c.R - 8#64 + BitVec.ofNat 64 (o + 8) = c.slot o := by
-    simpa using (c.slot_add o 0).symm
-  rw [e0] at hB
-  exact ProverAsm.Runtime.X64.Reserve.wordAt_of_bytes fun i hi ↦ by
-    have := hB i (by simpa using hi)
-    simpa using this
-
 /-- **A step at another machine** of the same memory and RSP. -/
 theorem Step.congr {eb : List Region} {s' : LS} {m1 m' : MachineData}
     (h : Step c s s' eb m m') (hd : m1.dmem = m.dmem) (hr : rspOf m1 = rspOf m) :

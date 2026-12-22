@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.WalkMem.E2.FieldLimbs.ErrPath
 public import ProverX64V3Clmul.Execute.WalkMem.E3.Cell
+public import ProverAsm.Runtime.X64.Reserve
 
 /-!
 # `walk::<Mem>`'s `FieldLimbs` handler (x86-64): `Mem::get` and `run`'s check
@@ -114,6 +115,20 @@ theorem zero_lanes : (0 : E).c0.lane.toNat = 0 ∧ (0 : E).c1.lane.toNat = 0 ∧
 
 variable [Host] {k : Nat} {c : Ctx} {s : LS} {L i n : Nat} {hp sp : BitVec 64} {sid : Nat}
   {m : MachineData}
+
+/-- **A frame slot a leaf wrote**: its newest writes to region `0`'s bytes `o + 8` to `o + 16`
+are the bytes of `e`; the slot `o` holds `e`'s value. -/
+theorem Match.slotWord {m' : MachineData} {env : Env} {S : SState} (hm : Match env S m')
+    (hb0 : env.regions[0]? = some (c.R - 8#64, frameBytes)) {o : Nat} (ho : o + 16 ≤ frameBytes)
+    {e : Sym} (hw : ∀ i < 8, findWrite 0 (o + 8 + i) S.mem = some (e, i)) :
+    WordAt m'.dmem (c.slot o) 8 (e.eval env).toNat := by
+  have hB := hm.bytesAt_write hb0 (o := o + 8) (n := 8) (by omega) hw
+  have e0 : c.R - 8#64 + BitVec.ofNat 64 (o + 8) = c.slot o := by
+    simpa using (c.slot_add o 0).symm
+  rw [e0] at hB
+  exact ProverAsm.Runtime.X64.Reserve.wordAt_of_bytes fun i hi ↦ by
+    have := hB i (by simpa using hi)
+    simpa using this
 
 /-- **Past `Mem::get` and `run`'s check**, from the entry `m` with the loop at `s`: the loop still
 at `s` (`On`), the locals kept, a `Step` from `m`; R15 the run's base `fp + base`, R14 `len`, the
