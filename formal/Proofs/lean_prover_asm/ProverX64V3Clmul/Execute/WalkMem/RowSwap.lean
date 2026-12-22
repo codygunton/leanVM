@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.WalkMem.RowHeld
 public import ProverX64V3Clmul.Execute.WalkMem.MemCall
 public import ProverX64V3Clmul.Execute.WalkMem.RowChunk
+public import ProverX64V3Clmul.Execute.WalkMem.Callee.Held
 
 /-!
 # A push that changes the rows' blocks (x86-64)
@@ -21,7 +22,6 @@ those bytes (`Safe`, `apart_of_fresh`).
   stack.
 - `frame_mono_fresh`: a run's `Frame` with its writes counted among the runtime's or
   unmapped bytes.
-- `DlogTableAt.of_rt`: `TABLE` for another runtime state that keeps its blocks live.
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem
@@ -52,23 +52,6 @@ theorem frame_mono_fresh [Kraken.Labels] {rt : Runtime} {σ σ' : RtState}
     · exact .inl h
     · exact .inr (.inl h)
     · exact .inr (.inr (hG p h))
-
-/-- **`TABLE` for another runtime state**: none of its bytes the new state's, its blocks, if built,
-live still. -/
-theorem DlogTableAt.of_rt [Kraken.Labels] {σ σ' : RtState} {d : DataMem}
-    {tb : Option ProverX64V3Clmul.Hints.GPowHdr} (h : Hints.DlogTableAt σ d tb)
-    (hT : ∀ p, InRange (addrOf tableLabel) tableBytes p → ¬ σ'.own p)
-    (hl : ∀ x, tb = some x → ∀ b ∈ x.blocks babyTable, b ∈ σ.live → b ∈ σ'.live) :
-    Hints.DlogTableAt σ' d tb := by
-  obtain ⟨hmap, hnw, -, hgot, hw⟩ := h
-  refine ⟨hmap, hnw, fun p ⟨r, hr, hp⟩ ↦ ?_, hgot, ?_⟩
-  · rw [List.mem_singleton.1 hr] at hp
-    exact hT p hp
-  · cases tb with
-    | none => exact hw
-    | some x =>
-      obtain ⟨h0, hg, hword, hbl, hd, hc⟩ := hw
-      exact ⟨h0, hg, hword, fun b hb ↦ ⟨hl x rfl b hb (hbl b hb).1, (hbl b hb).2⟩, hd, hc⟩
 
 section
 variable [Host] {c : Ctx} {s : LS}
@@ -560,8 +543,10 @@ theorem On.of_rowBlocks {L : Nat} {m m' : MachineData} (h : On c s L m) {σ' : R
         prog := wordAt_of_agree0 H.prog (le_refl _) fun p hp ↦ hMemR p ⟨(c.ma, memBytes),
           List.mem_cons_self, Hints.inRange_sub (o := 728) (N := 8) (M := memBytes) (by decide) hp⟩
         table := DlogTableAt.of_rt htab0
-          (fun p hp ↦ let f := hsafeT.2.2 p hp; notOwn' p f.1 f.2.1 f.2.2)
-          fun x hx b hb _ ↦ tbLive x hx b hb
+          (fun p ⟨r, hr, hp⟩ ↦ by
+            rw [List.mem_singleton.1 hr] at hp
+            let f := hsafeT.2.2 p hp; exact notOwn' p f.1 f.2.1 f.2.2)
+          fun x hx b hb ↦ tbLive x hx b hb
         live := fun b hb ↦ by
           rcases List.mem_append.1 (hB'.mem_iff.1 hb) with hb | hb
           · exact ⟨hNlive b hb, (hNm b hb).1, (hNm b hb).2.1⟩
