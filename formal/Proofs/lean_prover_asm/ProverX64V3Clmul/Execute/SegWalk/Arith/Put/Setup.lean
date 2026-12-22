@@ -103,6 +103,9 @@ structure Gh (X : PCtx) (g : Nat → BitVec 64) : Prop where
   pgt : g 45 = X.c.pgt
   n : g 46 = BitVec.ofNat 64 X.c.n
 
+/-- The ghosts `Gh` names. -/
+def keptGh : List Nat := [17, 20, 30, 31, 32, 33, 40, 41, 42, 43, 44, 45, 46]
+
 /-! ## The model along the cuts -/
 
 /-- After `ensure(c)`. -/

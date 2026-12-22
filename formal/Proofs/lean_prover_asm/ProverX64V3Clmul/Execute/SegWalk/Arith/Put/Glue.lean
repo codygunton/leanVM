@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Put.Setup
+public import ProverX64V3Clmul.Execute.SegWalk.Put.Held
 
 /-!
 # `walk::<Segment>`'s `Xor`/`Mul` handler (x86-64), `put`: the steps' glue
@@ -177,8 +178,39 @@ theorem cut_rsp {B : Cut2} {rest : List (Nat × Nat)} (hrs : B.rs = rs ++ rest)
   rw [(base_rs (k := k) hrs).1, hg.base]
   exact BitVec.sub_add_cancel _ _
 
+/-- **The kept ghosts across an edge** whose new ghosts `σ` are none of them. -/
+theorem Gh.over {g : Nat → BitVec 64} (hg : Gh X g) {σ : List (Nat × Sym)}
+    (hσ : ∀ j ∈ keptGh, σ.lookup j = none) {B : Cut2} {d : MachineData} :
+    Gh X (gOf σ (B.envAt k g d)) := by
+  have e : ∀ j ∈ keptGh, gOf σ (B.envAt k g d) j = g j := fun j hj ↦ by
+    simp only [gOf, sv, hσ j hj, Option.getD_none]
+    rfl
+  exact ⟨(e 17 (by decide)).trans hg.base, (e 20 (by decide)).trans hg.sa,
+    (e 30 (by decide)).trans hg.v0, (e 31 (by decide)).trans hg.v1,
+    (e 32 (by decide)).trans hg.v2, (e 33 (by decide)).trans hg.t,
+    (e 40 (by decide)).trans hg.own0, (e 41 (by decide)).trans hg.own1,
+    (e 42 (by decide)).trans hg.own2, (e 43 (by decide)).trans hg.own3,
+    (e 44 (by decide)).trans hg.used, (e 45 (by decide)).trans hg.pgt,
+    (e 46 (by decide)).trans hg.n⟩
+
+omit [Host] in
+/-- New ghosts with keys `ks`, none kept. -/
+theorem lookup_none {σ : List (Nat × Sym)} {ks : List Nat} (hk : σ.map Prod.fst = ks)
+    (hd : ∀ j ∈ ks, j ∉ keptGh) : ∀ j ∈ keptGh, σ.lookup j = none := by
+  intro j hj
+  induction σ generalizing ks with
+  | nil => rfl
+  | cons q σ ih =>
+    subst hk
+    have hne : ¬ (j == q.1) = true := fun h ↦ by
+      rw [beq_iff_eq] at h
+      subst h
+      exact hd _ List.mem_cons_self hj
+    simp only [List.lookup, hne]
+    exact ih rfl fun j' hj' ↦ hd j' (List.mem_cons_of_mem _ hj')
+
 /-- **A cut's facts swapped**: `At2` under `P` is `At2` under any `P'` that holds. -/
-theorem At2.withP {B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+theorem at2_withP {B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st : MachineState} {m0 : MachineData} {Out : BitVec 64 → Prop}
     {Hh : (Nat → BitVec 64) → BitVec 64 → Prop} (hA : At2 k m0 8 Out Hh B P g st)
     (hP : P' g st.data) : At2 k m0 8 Out Hh B P' g st :=

@@ -25,11 +25,12 @@ theorem entry_ens (hp : Placed code k) (H : PPre X) (ht : X.t = X.ac) {g : Nat �
     (hA : At2 k X.m 8 (Out (pctx X)) NoH entry (PE X) g st) :
     Eventually (step1 Host.exe) (AtP k X ens (PN X)) st := by
   obtain ⟨hg, hdf, hst⟩ := hA.p
-  refine hA.walk hp wE trivial ⟨fun st' hl ↦ ?_, trivial⟩
+  refine hA.walk hp wE ⟨trivial, trivial⟩ ⟨fun st' hl ↦ ?_, trivial⟩
   obtain ⟨hm, -, hpc⟩ := hl
   have hreg : (entry.envAt k g st.data).regions = [(X.c.R - 8#64, 2808), (X.c.sa, 272)] := by
     rw [regions_rs (k := k) (B := entry) (rest := []) rfl, hg.base, hg.sa]; rfl
-  have hg' : Gh X (gOf (σE wE.S0) (entry.envAt k g st.data)) := hg
+  have hg' : Gh X (gOf (σE wE.S0) (entry.envAt k g st.data)) :=
+    hg.over (lookup_none (ks := [47]) rfl (by simp [keptGh]))
   have hB0 := hA.next (B := ens) (P' := fun _ _ ↦ True) (H' := NoH) hm hpc ok_EN.1
     (fresh2_none (by decide)) (fun q hq ↦ by cases hq)
     (bounds_ok H.mid.align (by
@@ -37,8 +38,7 @@ theorem entry_ens (hp : Placed code k) (H : PPre X) (ht : X.t = X.ac) {g : Nat �
     (fun a ha ↦ .inl (covered_all (σ := σE wE.S0) (ex := []) (fun _ _ ↦ rfl) ok_EN.2
       (ha.elim id False.elim))) trivial
   -- The ghosts the walk read: `c`, `used`.
-  have hX := H.put
-  have hac : X.t < 2 ^ 28 := hX.tLt
+  have hac : X.t < 2 ^ 28 := ht ▸ H.mid.acLt
   have hu : X.s.seg.used < 2 ^ 64 := FrameAddress.wordAt_lt H.on.held.full.seg.used
   have h47 : (ens.envAt k (gOf (σE wE.S0) (entry.envAt k g st.data)) st'.data).vars 47 =
       BitVec.ofNat 64 (max X.s.seg.used (X.t + 1)) := by
@@ -46,10 +46,11 @@ theorem entry_ens (hp : Placed code k) (H : PPre X) (ht : X.t = X.ac) {g : Nat �
     rw [ok_E_used]
     exact usedSym_eval hg.t hg.used (by omega) hu
   have hused : WordAt st'.data.dmem (X.c.sa + 248#64) 8 (max X.s.seg.used (X.t + 1)) := by
-    have := cut_word hB0 (r := 1) (off := 248) (n := 8) (v := .var 47) (by simp [ens, usedW])
-      (x := max X.s.seg.used (X.t + 1)) (by rw [Sym.eval, h47]; exact
-        FrameAddress.toNat_ofNat_lt (by omega)) (by
-          show _ < 2 ^ (8 * 8); omega)
+    have hmem : (⟨1, 248, 8, .var 47⟩ : Write) ∈ ens.words := by simp [ens, mkCut, usedW]
+    have hx : ((Sym.var 47).eval (ens.envAt k (gOf (σE wE.S0) (entry.envAt k g st.data))
+        st'.data)).toNat = max X.s.seg.used (X.t + 1) := by
+      rw [Sym.eval, h47]; exact FrameAddress.toNat_ofNat_lt (by omega)
+    have := cut_word hB0 hmem hx (by show _ < 2 ^ (8 * 8); omega)
     rwa [(base_rs (k := k) (B := ens) (rest := []) rfl).2, hg'.sa] at this
   -- The walk wrote `used` and the value's copies.
   have hW := hm.sameOutside_within hA.wf (FrameAddress.edgeOk2_lim ok_EN.1)
@@ -81,7 +82,7 @@ theorem entry_ens (hp : Placed code k) (H : PPre X) (ht : X.t = X.ac) {g : Nat �
       rcases (hY p hy).1 with h | h
       · exact hn h.1
       · exact frame_not_foot H hs h hf
-  exact .done _ ⟨_, hB0.withP ⟨hg', hm.df.trans hdf, hstep⟩⟩
+  exact .done _ ⟨_, at2_withP hB0 ⟨hg', hm.df.trans hdf, hstep⟩⟩
 
 /-- **The own test and the slot**: from `ens`, an own cell's page slot (`pgSlot`), any other's
 cell through `Segment::over` (`cell`), or a stop entry (the page table's bound, `over`). -/
