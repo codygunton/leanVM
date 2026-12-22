@@ -103,6 +103,7 @@ theorem pcAt_of_inv {C : CountsLayout} {cell : BitVec 64}
   apart := hc
   lt := hj
   spNW := hnw.sp
+  K8 := hnw.K8
   segw := h.env.seg
   cntM := h.mapped j hj
   cntNW := hnw.count j hj

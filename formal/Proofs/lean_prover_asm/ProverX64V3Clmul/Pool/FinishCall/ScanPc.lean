@@ -80,7 +80,7 @@ theorem loopR (hp : Placed code k) (hP : PcAt tot seg K P j cell sp d0) (hK1 : 1
   | n + 1, s, _, hn4, hsn, st, hpc, hsg, hr11, hrbp, hr12, hr8, hr9, hr10, hr14, hr15, cont => by
     have hs : s < K := by omega
     have hsp := hP.spNW
-    have hK64 : 8 * K < 2 ^ 64 := by omega
+    have hK64 : 8 * K < 2 ^ 64 := hP.K8
     set a := sp + BitVec.ofNat 64 (8 * s) with ha
     set A := countAddr tot seg j (s + 1) with hAd
     have hna : a.toNat + 8 ≤ 2 ^ 64 := by rw [ha, toNat_add_ofNat _ _ (by omega)]; omega
@@ -331,7 +331,7 @@ theorem loopU (hp : Placed code k) (hP : PcAt tot seg K P j cell sp d0)
         rw [show s + 4 = K by omega]
         simp
       · rw [show (sp + BitVec.ofNat 64 (8 * (s + 4)) == sp + BitVec.ofNat 64 (8 * K)) = false from
-          beq_eq_false_iff_ne.mpr fun h ↦ absurd ((add_ofNat_eq_iff (by omega) (by omega)).mp h)
+          beq_eq_false_iff_ne.mpr fun h ↦ absurd ((FinishCounts.add_ofNat_eq_iff' (by omega) hP.K8).mp h)
             (by omega)]
         simp [h0]
     have keep : ∀ {m : MachineData}, Match env sU.S0 m →
@@ -449,7 +449,7 @@ theorem scan_pc (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.add
   obtain ⟨d0, hd0⟩ : ∃ d0, st.data.dmem = d0 := ⟨_, rfl⟩
   rw [hd0] at hP hfm hwsp
   have hsp := hP.spNW
-  have hK64 : 8 * K < 2 ^ 64 := by omega
+  have hK64 : 8 * K < 2 ^ 64 := hP.K8
   have hnA0 := hP.cntNW 0 (by omega)
   let env : Env := renv R st.data [(countAddr tot seg j 0, 4)] [0]
   have hwf : env.WFRo := by

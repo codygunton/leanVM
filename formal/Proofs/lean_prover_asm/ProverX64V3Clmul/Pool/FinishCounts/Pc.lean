@@ -38,7 +38,8 @@ structure PcAt (tot : BitVec 64) (seg : Nat → BitVec 64) (K P j : Nat) (cell s
     (d0 : DataMem) : Prop where
   apart : CountsApart tot seg K P cell
   lt : j < P
-  spNW : sp.toNat + 8 * K < 2 ^ 64
+  spNW : sp.toNat + 8 * K ≤ 2 ^ 64
+  K8 : 8 * K < 2 ^ 64
   segw : ∀ s < K, WordAt d0 (sp + BitVec.ofNat 64 (8 * s)) 8 (seg s).toNat
   cntM : ∀ q < K + 1, Mapped d0 (countAddr tot seg j q) 4
   cntNW : ∀ q < K + 1, (countAddr tot seg j q).toNat + 4 ≤ 2 ^ 64
@@ -93,6 +94,20 @@ theorem pre_add (tot : BitVec 64) (seg : Nat → BitVec 64) (j : Nat) (d : DataM
   unfold pre
   rw [csum_add, Nat.add_assoc]
   simp only [Nat.add_right_comm s _ 1]
+
+/-- Two offsets below `2 ^ 64` from one address are equal only if equal. -/
+theorem add_ofNat_eq_iff' {p : BitVec 64} {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
+    p + BitVec.ofNat 64 a = p + BitVec.ofNat 64 b ↔ a = b := by
+  constructor
+  · intro h
+    have h' : BitVec.ofNat 64 a = BitVec.ofNat 64 b := by
+      have := congrArg (· - p) h
+      rwa [BitVec.add_comm p, BitVec.add_sub_cancel, BitVec.add_comm p, BitVec.add_sub_cancel] at this
+    have := congrArg BitVec.toNat h'
+    simp only [BitVec.toNat_ofNat] at this
+    omega
+  · rintro rfl
+    rfl
 
 theorem u32Byte_mod_add (a b : Nat) {i : Nat} (hi : i < 4) :
     u32Byte (a % 2 ^ 32 + b) i = u32Byte (a + b) i := by
@@ -321,7 +336,7 @@ theorem loop4 (hp : Placed code k) (hP : PcAt tot seg K P j cell sp d0)
       rw [ite_eq_left (by rw [hK])] at hpc1
       rw [hK] at hsg1 hrbp1'
       exact cont st1 hsg1 hrbp1' hk hdf1 hpc1
-    · rw [ite_eq_right (fun h ↦ absurd ((add_ofNat_eq_iff (by omega) (by omega)).mp h)
+    · rw [ite_eq_right (fun h ↦ absurd ((add_ofNat_eq_iff' (by omega) hP.K8).mp h)
         (by omega))] at hpc1
       refine loop4 hp hP hAddr n (s + 4) (by omega) (by omega) st1 hpc1 hsg1
         (by rw [hrbx1, heq]) hrbp1' ((hk .r11 (by simp [segKept])).trans hr11)
@@ -394,7 +409,7 @@ theorem pc_spec (hp : Placed code k) {st : MachineState}
   obtain ⟨d0, hd0⟩ : ∃ d0, st.data.dmem = d0 := ⟨_, rfl⟩
   rw [hd0] at hP hvsp hvK ⊢
   have hsp := hP.spNW
-  have hK64 : 8 * K < 2 ^ 64 := by omega
+  have hK64 : 8 * K < 2 ^ 64 := hP.K8
   -- `b14`: the total, `sp`, `8 K - 8` and `K mod 4`.
   let env : Env := { Env.ofMachine st.data [(vp + 8#64, 16), (countAddr tot seg j 0, 4)] with
     roRegions := [0, 1] }

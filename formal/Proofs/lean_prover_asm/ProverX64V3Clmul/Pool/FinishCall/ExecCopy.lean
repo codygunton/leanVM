@@ -38,6 +38,16 @@ def copyCuts : List Nat := [3860, 3879, 3892, 3907, 3927, 4265, 4316, 4967]
 /-- `x + y * s`. -/
 def addMul (x y : Reg64) (s : Nat) : Sym := .bin .add .W64 (.reg x) (.bin .mul .W64 (.reg y) (.lit s))
 
+/-- The chain's cuts: `POOL`'s test (`3965`), the inline scan (`L662`, `4070`), `IN_TASK` set
+(`L843`, `5191`), `TOPOLOGY` not initialized (`L713`, `4452`). -/
+def chainCuts : List Nat := [3965, 4070, 5191, 4452]
+
+/-- At `L636`: region 0 the frame, region 1 `IN_TASK` (the frame's word at `64`), region 2
+`TOPOLOGY` (read-only), region 3 the run's state's words `32` and `40` (the frame's word at `120`
+plus `32`): the counts' address and their count. -/
+def chainS : SState := initRo [2, 3] [2456, 1, 20, 16] [(.rsp, .ptr 0 8)] [(topoL, 2)] []
+  [(.load 0 72 8, 1, 0), (.load 0 128 8, 3, -32)]
+
 /-- At `L608`: the frame, `IN_TASK` (RAX). -/
 def copyH : SState := initRo [] [2456, 1] [(.rsp, .ptr 0 8), (.rax, .ptr 1 0)]
 
@@ -76,6 +86,7 @@ sym_walk kR4 := run code cjt copyCuts 3907 copyR4
 sym_walk kV16 := run code cjt copyCuts 4265 copyV16
 sym_walk kV4 := run code cjt copyCuts 4316 copyV4
 sym_walk kE := run code cjt copyCuts 4967 scanFr
+sym_walk kC := run code cjt chainCuts 3927 chainS
 
 @[expose] public section
 
@@ -267,6 +278,52 @@ theorem kV4_S : kV4.S0.reg .rsp = some (.ptr 0 8) ∧ kV4.S0.reg .rsi = some (.p
       keepsAll kV4.S1 (.rax :: copyKeep) = true ∧
     kV4.S2.reg .rsp = some (.ptr 0 8) ∧ copyOk 4 kV4.S2 = true ∧
       keepsAll kV4.S2 (.rax :: .rcx :: copyKeep) = true := by
+  heavy_decide
+
+end
+
+@[expose] public section
+
+/-! ## The environment's chain -/
+
+/-- `IN_TASK` set (RCX its byte). -/
+def cItSet : SBool := (SBool.cmp .eq .W8 (.bin .and .W8 (.reg .rcx) (.reg .rcx)) (.lit 0)).not
+
+/-- `TOPOLOGY` not initialized (region 2). -/
+def cTopoC : SBool := (SBool.cmp .eq .W32 (.bin .and .W32 (.load 2 16 4) (.load 2 16 4)) (.lit 0)).not
+
+/-- Fewer than `4097` pcs. -/
+def cSmallP : SBool := .cmp .ult .W64 (.load 3 8 8) (.lit 4097)
+
+/-- One thread or none (region 2). -/
+def cT1C : SBool :=
+  .or (.cmp .ult .W64 (.bin .add .W64 (.load 2 8 8) (.load 2 0 8)) (.lit 1))
+    (.cmp .eq .W64 (.bin .add .W64 (.load 2 8 8) (.load 2 0 8)) (.lit 1))
+
+/-- The task count `⌈P / 4096⌉`. -/
+def nTC : Sym := .bin .shr .W64 (.bin .add .W64 (.load 3 8 8) (.lit 4095)) (.lit 12)
+
+/-- What `L636` writes: the task count at `80`, `IN_TASK` set, the chain (`cntLayout`): the `Vec`
+at `528` (`L`, the buffer RAX, `L`), the references at `664` and `672`, the closure at `448`, the view
+at `1024` (the counts' address, `4096`, `P`), the environment's word at `704`. -/
+def chainMem : List Write :=
+  [⟨0, 88, 8, nTC⟩, ⟨1, 0, 1, .lit 1⟩, ⟨0, 712, 8, .ptr 0 456⟩, ⟨0, 464, 8, .ptr 0 1032⟩,
+    ⟨0, 456, 8, .ptr 0 680⟩, ⟨0, 1048, 8, .load 3 8 8⟩, ⟨0, 1040, 8, .lit 4096⟩, ⟨0, 1032, 8, .load 3 0 8⟩,
+    ⟨0, 680, 8, .ptr 0 672⟩, ⟨0, 672, 8, .ptr 0 536⟩, ⟨0, 552, 8, .load 0 24 8⟩, ⟨0, 544, 8, .reg .rax⟩,
+    ⟨0, 536, 8, .load 0 24 8⟩]
+
+theorem kC_eq : run code cjt chainCuts 3927 chainS = some
+    [⟨[(cItSet, true)], kC.S0, .at 5191⟩, ⟨[(cTopoC, true), (cItSet, false)], kC.S1, .at 4452⟩,
+     ⟨[(cSmallP, true), (cTopoC, false), (cItSet, false)], kC.S2, .at 4070⟩,
+     ⟨[(cT1C, true), (cSmallP, false), (cTopoC, false), (cItSet, false)], kC.S3, .at 4070⟩,
+     ⟨[(cT1C, false), (cSmallP, false), (cTopoC, false), (cItSet, false)], kC.S3, .at 3965⟩] := by
+  rw [kC]; rfl
+
+/-- The chain written, R14 `P`, RSP the frame. -/
+theorem kC_S : kC.S2.reg .rsp = some (.ptr 0 8) ∧ kC.S2.reg .r14 = some (.load 3 8 8) ∧
+    kC.S2.mem = chainMem ∧ ProverX64V3Clmul.Trace.writesIn [0, 1] kC.S2 = true ∧
+    kC.S3.reg .rsp = some (.ptr 0 8) ∧ kC.S3.reg .r14 = some (.load 3 8 8) ∧
+    kC.S3.mem = chainMem ∧ ProverX64V3Clmul.Trace.writesIn [0, 1] kC.S3 = true := by
   heavy_decide
 
 end

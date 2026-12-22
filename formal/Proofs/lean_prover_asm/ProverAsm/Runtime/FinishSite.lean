@@ -564,7 +564,8 @@ structure CountsInv (C : CountsLayout) (d : DataMem) : Prop where
 
 /-- The count pass's words do not wrap around: the environment's word at `data`, the closure's two
 words at `e`, the references at `r` and `cv`, the `Vec`'s buffer and length, the view's three
-words, the segments' arrays' addresses, the run's counts and each count. -/
+words, the segments' arrays' addresses (`8 K` bytes, `8 K` a word), the run's counts and each
+count. -/
 structure CountsNoWrap (C : CountsLayout) : Prop where
   data : C.data.toNat + 8 ≤ 2 ^ 64
   e : C.e.toNat + 16 ≤ 2 ^ 64
@@ -572,7 +573,8 @@ structure CountsNoWrap (C : CountsLayout) : Prop where
   cv : C.cv.toNat + 8 ≤ 2 ^ 64
   vec : (C.vp + 8#64).toNat + 16 ≤ 2 ^ 64
   view : C.v.toNat + 24 ≤ 2 ^ 64
-  sp : C.sp.toNat + 8 * C.K < 2 ^ 64
+  sp : C.sp.toNat + 8 * C.K ≤ 2 ^ 64
+  K8 : 8 * C.K < 2 ^ 64
   tot : C.tot.toNat + 4 * C.P < 2 ^ 64
   count : ∀ j < C.P, ∀ q < C.K + 1, (countAddr C.tot C.seg j q).toNat + 4 ≤ 2 ^ 64
 
