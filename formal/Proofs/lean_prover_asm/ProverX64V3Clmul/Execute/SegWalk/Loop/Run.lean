@@ -358,8 +358,11 @@ theorem op_step (hok : ∀ t : Fin 6, OpOk K LK rt S t) (hpl : Placed SegmentsSe
   · have hy := step_ok (a := a) pass.lim pass.notAbandoned hf (hrun_eq _ hrun)
     have hs' : s'.r.steps = s0.r.steps :=
       (runOpS_steps c.plan s.ks s.r op s.mem _ _ hrun).trans hsteps
+    have hown' : s'.mem.seg.own = a.x0.2.2.1.own :=
+      (runOpS_pres (grows_preserves s.mem) c.plan s.ks s.r op s.mem _ _ (Grows.refl _) hrun).1.trans
+        hown
     refine .inl ⟨hpc', s', pass, pass.rel_next hy, hon', acc.step pre.on hown hstp, hs', hrbp,
-      hpclt, hfplt, fun t ↦ ?_, hrows'.2⟩
+      hpclt, hfplt, fun t ↦ ?_, hrows'.2, hown'⟩
     have := hrows'.1 t
     have := hrows t
     omega

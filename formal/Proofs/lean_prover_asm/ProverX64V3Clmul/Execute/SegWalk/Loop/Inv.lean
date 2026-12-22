@@ -308,13 +308,13 @@ def OpSt (s0 : LS) (st : MachineState) : Prop :=
 
 /-- **At the back edge** (`.LBB520_1545`, 9534): the pass from `s0` run, the loop in `s` but for
 the step count (`s0`'s, which the back edge counts); EBP the next pc; the rows at most the steps
-counted, the pending counts drained. -/
+counted, the pending counts drained, the segment's own ranges the start's. -/
 def BackSt (s0 : LS) (st : MachineState) : Prop :=
   st.pc = Host.addrOf (k + 9534) ∧
   ∃ s : LS, Pass c a s0 ∧ Rel c a { s with r := { s.r with steps := s0.r.steps + 1 } } ∧
     On c s st.data ∧ Acc c a s [] st.data ∧ s.r.steps = s0.r.steps ∧
     (reg st.data .rbp).toNat % 2 ^ 32 = s.r.pc ∧ s.r.pc < 2 ^ 32 ∧ s.r.fp < 2 ^ 32 ∧
-    (∀ t, s.mem.seg.rows t ≤ s0.r.steps + 1) ∧ Drained s
+    (∀ t, s.mem.seg.rows t ≤ s0.r.steps + 1) ∧ Drained s ∧ s.mem.seg.own = a.x0.2.2.1.own
 
 /-- **At the write-back** (`.LBB520_1592`, 9971): the model's walk from the loop's state `s` returns
 `b` there; EAX the pc, ECX `fp`, BL `b` (`0` from the halt, `1` from the stop). -/
