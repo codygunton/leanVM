@@ -267,6 +267,100 @@ theorem pC_step (hp : Placed code k) (hx : Ok x) {j : Nat} {g : Nat → BitVec 6
     apply BitVec.eq_of_toNat_eq
     simp [BitVec.toNat_ofNat]
 
+/-! ## The lanes -/
+
+theorem eval_accL (env : Env) (m : Nat) : sumB ((accL m).map (·.eval env)) =
+    sumB ((List.range m).map fun i ↦ (laneS (24 * i)).eval env) + sumB ((List.range m).map fun i ↦ env.vars (124 + i)) := by
+  induction m with
+  | zero => simp [accL, sumB]
+  | succ m ih =>
+    simp only [accL, List.range_succ, List.flatMap_append, List.flatMap_singleton, List.map_append, sumB_append] at ih ⊢
+    rw [ih]
+    simp only [List.map_cons, List.map_nil, sumB, List.foldr_cons, List.foldr_nil]
+    have z : ∀ a : BitVec 64, a + 0 = a := fun a ↦ by simp
+    rw [z, z, z, show (Sym.var (124 + m)).eval env = env.vars (124 + m) from rfl]
+    ac_rfl
+
+theorem eval_perm {e : Sym} {m : Nat} (h : (addL 64 (nz 64 e)).isPerm (accL m) = true) (env : Env) :
+    e.eval env = sumB ((accL m).map (·.eval env)) := by
+  rw [← eval_nz env 64 e, eval_addL env 64]
+  exact sumB_perm ((List.isPerm_iff.mp h).map _)
+
+/-- **The lanes of `m` placements from `j`** at a cut whose region 6 is the placements from `j` on. -/
+theorem lanes_sum (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k x.m0 8 x.Out no A P g st) (hrs : A.rs[0]? = some (17, 2888 + 8))
+    (hd : ∀ q ∈ A.dirty, q.1 = 0 ∧ q.2.2 ≤ 2896) {gh sz : Nat} (h6 : A.rs[6]? = some (gh, sz)) {j m : Nat}
+    (hb : g gh = x.B + BitVec.ofNat 64 (24 * j)) (hjm : j + m ≤ x.pl.length) {acc : Nat}
+    (hacc : sumB ((List.range m).map fun i ↦ g (124 + i)) = BitVec.ofNat 64 acc) :
+    sumB ((accL m).map (·.eval (A.envAt k g st.data))) = BitVec.ofNat 64 (((List.range m).map fun i ↦ pci x.pl (j + i)).sum + acc) := by
+  rw [eval_accL]
+  have e : (List.range m).map (fun i ↦ (laneS (24 * i)).eval (A.envAt k g st.data)) =
+      ((List.range m).map fun i ↦ pci x.pl (j + i)).map (BitVec.ofNat 64) := by
+    rw [List.map_map]
+    apply List.map_congr_left
+    intro i hi
+    rw [List.mem_range] at hi
+    exact lane_at hx hA hrs hd h6 hb (by omega)
+  rw [e, sumB_ofNat, show (List.range m).map (fun i ↦ (A.envAt k g st.data).vars (124 + i)) =
+    (List.range m).map fun i ↦ g (124 + i) from rfl, hacc, ← BitVec.ofNat_add]
+
+/-- `n mod 2 ^ p` (or `2 ^ p`), as `remS` computes it. -/
+theorem remS_eval {env : Env} {n m p : Nat} (hn : env.vars 53 = BitVec.ofNat 64 n) (hm : m + 1 = 2 ^ p)
+    (hp32 : p ≤ 32) :
+    (remS m).eval env = BitVec.ofNat 64 (if n % 2 ^ p = 0 then 2 ^ p else n % 2 ^ p) := by
+  have h2p : 2 ^ p ≤ 2 ^ 32 := Nat.pow_le_pow_right (by decide) hp32
+  have hpos : 0 < 2 ^ p := Nat.two_pow_pos p
+  have hlt : n % 2 ^ p < 2 ^ 32 := Nat.lt_of_lt_of_le (Nat.mod_lt _ hpos) h2p
+  have hand : BinOp.apply .and .W32 (UnOp.apply .trunc .W32 (env.vars 53)) (BitVec.ofNat 64 m) =
+      BitVec.ofNat 64 (n % 2 ^ p) := by
+    apply BitVec.eq_of_toNat_eq
+    rw [hn]
+    simp only [BinOp.apply, UnOp.apply, low_ext, toNat_ext, BitVec.toNat_and, toNat_low, BitVec.toNat_ofNat]
+    have hb : Width.W32.bits = 32 := rfl
+    simp only [hb]
+    have hm' : m % 2 ^ 64 % 2 ^ 32 = 2 ^ p - 1 := by
+      rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]; omega
+    rw [hm', Nat.and_two_pow_sub_one_eq_mod, Nat.mod_mod_of_dvd _ (Nat.pow_dvd_pow 2 (by omega)),
+      Nat.mod_mod_of_dvd _ (Nat.pow_dvd_pow 2 (by omega : p ≤ 64)), Nat.mod_eq_of_lt (by omega : n % 2 ^ p < 2 ^ 64)]
+  show (if (!(CmpOp.apply .eq .W32 (BinOp.apply .and .W32 (UnOp.apply .trunc .W32 (env.vars 53)) (BitVec.ofNat 64 m))
+    (BitVec.ofNat 64 0))) = true then BinOp.apply .and .W32 (UnOp.apply .trunc .W32 (env.vars 53)) (BitVec.ofNat 64 m)
+    else BitVec.ofNat 64 (m + 1)) = _
+  rw [hand]
+  have hlow : ∀ v, v < 2 ^ 32 → (low .W32 (BitVec.ofNat 64 v)).toNat = v := fun v hv ↦ by
+    rw [toNat_low, BitVec.toNat_ofNat]
+    show v % 2 ^ 64 % 2 ^ 32 = v
+    omega
+  by_cases h0 : n % 2 ^ p = 0
+  · have : CmpOp.apply .eq .W32 (BitVec.ofNat 64 (n % 2 ^ p)) (BitVec.ofNat 64 0) = true := by
+      rw [h0]; simp [CmpOp.apply]
+    rw [h0] at this ⊢
+    simp only [this, Bool.not_true, Bool.false_eq_true, ↓reduceIte, hm]
+  · have : CmpOp.apply .eq .W32 (BitVec.ofNat 64 (n % 2 ^ p)) (BitVec.ofNat 64 0) = false := by
+      simp only [CmpOp.apply, beq_eq_false_iff_ne, ne_eq]
+      intro h
+      have := congrArg BitVec.toNat h
+      rw [hlow _ hlt, hlow 0 (by decide)] at this
+      exact h0 this
+    simp only [this, Bool.not_false, ↓reduceIte, h0]
+
+/-- The placements' count and address in the ghosts. -/
+theorem n_ghost (hx : Ok x) {g : Nat → BitVec 64} {d : MachineData} (hP : PS x g d) :
+    g 53 = BitVec.ofNat 64 x.pl.length ∧ g 52 = x.B := by
+  obtain ⟨-, -, -, -, -, -, h52, h53, -⟩ := hP
+  exact ⟨by rw [h53, hx.plen], h52⟩
+
+/-- `at24 d`: the placements `24 m` bytes on, `m` in ghost `d`. -/
+theorem at24_eval {env : Env} {d m : Nat} (h52 : env.vars 52 = x.B)
+    (hd : env.vars d = BitVec.ofNat 64 m) :
+    (at24 d).eval env = x.B + BitVec.ofNat 64 (24 * m) := by
+  show BinOp.apply .add .W64 (env.vars 52) (BinOp.apply .mul .W64 (BinOp.apply .add .W64 (env.vars d)
+    (BinOp.apply .mul .W64 (env.vars d) (BitVec.ofNat 64 2))) (BitVec.ofNat 64 8)) = _
+  rw [h52, hd, add64, mul64, add64, mul64]
+  congr 1
+  rw [← BitVec.ofNat_mul, ← BitVec.ofNat_add, ← BitVec.ofNat_mul]
+  congr 1
+  omega
+
 end
 
 end
