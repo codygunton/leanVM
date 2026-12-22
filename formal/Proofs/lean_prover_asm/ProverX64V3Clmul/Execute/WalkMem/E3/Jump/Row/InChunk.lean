@@ -145,7 +145,7 @@ theorem push_inChunk (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {s' : 
     simp only [Ctx.rows, Ctx.slot, BitVec.add_assoc]; rfl
   have hA1 : c.rows + BitVec.ofNat 64 (32 * 4) + 24#64 = c.slot 1640 := by
     rw [hrows96, show (1640 : Nat) = 1616 + 24 from rfl, c.slot_shift]
-  have hA1r : c.slot 1640 = c.rows + BitVec.ofNat 64 120 := by
+  have hA1r : c.slot 1640 = c.rows + BitVec.ofNat 64 152 := by
     simp only [Ctx.rows, Ctx.slot, BitVec.add_assoc]; rfl
   have hra : rowAddr T (rowBytes.getD 4 0) n = row := by
     show (T.chunks.getD (n / chunkRows) ⟨0, 0⟩).ptr + BitVec.ofNat 64 (24 * (n % chunkRows)) = row
@@ -156,7 +156,7 @@ theorem push_inChunk (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {s' : 
     intro p hw
     rcases hw with h | h | h
     · rw [hA1r] at h
-      exact .inl (Hints.inRange_sub (o := 120) (N := 8) (M := 192) (by decide) h)
+      exact .inl (Hints.inRange_sub (o := 152) (N := 8) (M := 192) (by decide) h)
     · exact .inr ⟨O, hOr, Hints.inRange_sub (o := 24 * kk) (N := 24) hleO
         (Hints.inRange_sub (o := 16) (N := 8) (M := 24) (by decide) h)⟩
     · exact .inr ⟨C, hCr, Hints.inRange_sub (o := 24 * (n % chunkRows)) (N := 24) hleC h⟩
