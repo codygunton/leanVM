@@ -27,6 +27,7 @@ laws are a hypothesis of the loop's ends.
 namespace ProverX64V3Clmul.Execute.SegWalk.Loop
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
+open LeanVM.Semantics (KeccakState)
 open ProverAsm.Model.Execute (Run)
 open ProverAsm.Model.Segments (Segment)
 open ProverAsm.Model.Hints (GPow)
