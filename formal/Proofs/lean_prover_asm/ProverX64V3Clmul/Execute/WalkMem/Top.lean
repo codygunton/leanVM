@@ -4,6 +4,9 @@ public import ProverX64V3Clmul.Execute.WalkMem.Kit
 public import ProverX64V3Clmul.Execute.WalkMem.Bridge
 public import ProverX64V3Clmul.Execute.WalkMem.Jt
 public import ProverX64V3Clmul.Execute.GrowRun
+public import ProverX64V3Clmul.Execute.WalkMem.Run
+public import ProverX64V3Clmul.Trace.Common
+public import ProverAsm.Runtime.LibcWitness.Heap
 public meta import ProverX64V3Clmul.Execute.WalkMem.Bridge
 public meta import ProverX64V3Clmul.Execute.WalkMem.Jt
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteMem
@@ -68,12 +71,18 @@ def topJmp : Sym :=
 
 public section
 
+/-- The hint's name's length, from the lengths' table by the tag. -/
+def topNameLen : Sym := .un (.zext .W8) .W32 (.loadx 7 0 (.load 5 0 4) 1)
+
+/-- The hint's name's pointer, from the offsets' table by the tag. -/
+def topNamePtr : Sym :=
+  .bin .add .W64 (.label hintNamesRelLabel)
+    (.un (.sext .W32) .W64 (.loadx 8 0 (.bin .mul .W64 (.load 5 0 4) (.lit 4)) 4))
+
 /-- **The body's leaf**: the jump by the tag; the writes (the hint to `96`, the name to the
 `Mem`'s `744`, the index to `448`); R14 the hint, EBX its stream, EAX its tag, RBP the `Mem`. -/
-theorem top_leaf : wTop.S0.mem.length = 4 ∧
-    (∀ w ∈ wTop.S0.mem, (w.r = 0 ∧ ((w.off = 104 ∧ w.n = 8) ∨ (w.off = 456 ∧ w.n = 8))) ∨
-      (w.r = 2 ∧ ((w.off = 744 ∧ w.n = 8) ∨ (w.off = 752 ∧ w.n = 8)))) ∧
-    ⟨0, 456, 8, .reg .rdx⟩ ∈ wTop.S0.mem ∧ ⟨0, 104, 8, topHintA⟩ ∈ wTop.S0.mem ∧
+theorem top_leaf : wTop.S0.mem = [⟨0, 104, 8, topHintA⟩, ⟨2, 752, 8, topNameLen⟩,
+      ⟨2, 744, 8, topNamePtr⟩, ⟨0, 456, 8, .reg .rdx⟩] ∧
     wTop.S0.reg .r14 = some topHintA ∧ wTop.S0.reg .rbx = some (.load 6 0 4) ∧
     wTop.S0.reg .rax = some (.load 5 0 4) ∧ wTop.S0.reg .rbp = some (.ptr 2 0) ∧
     wTop.S0.reg .rsp = some (.ptr 0 8) := by decide +kernel
@@ -114,6 +123,82 @@ theorem apart_of_forall {a b : BitVec 64} {n k : Nat} (ha : NoWrap a n) (hb : No
     apply hj
     rw [ProverX64V3Clmul.Runtime.inRange_iff hb, KeccakGkr.toNat_add_of_lt (by omega)]
     omega
+
+end
+
+/-! ## The environment -/
+
+@[expose] public section
+
+variable [Host] {k : Nat} {c : Ctx} {a : Start} {L : Nat}
+
+/-- The body's extra regions: the hint, its stream's index, the names' tables, the jump table. -/
+def topEx (hp sp : BitVec 64) (i : Nat) : List Region :=
+  [(hp + BitVec.ofNat 64 (40 * i), 40), (sp + BitVec.ofNat 64 (4 * i), 4),
+    (addrOf hintNamesLabel, 16), (addrOf hintNamesRelLabel, 64), (addrOf (jtLabel 0), 64)]
+
+theorem topEx_sizes (hp sp : BitVec 64) (i : Nat) : (topEx hp sp i).map (·.2) = topSizes := rfl
+
+/-- An extra region's base. -/
+theorem topEx_base (m : MachineData) {hp sp : BitVec 64} {i j : Nat} {r : Region}
+    (h : (topEx hp sp i)[j]? = some r) :
+    (c.env m (topEx hp sp i) topRo 0).base (5 + j) = r.1 := by
+  refine Env.base_eq (n := r.2) ?_
+  change (c.fixedRegs ++ topEx hp sp i)[5 + j]? = some (r.1, r.2)
+  rw [List.getElem?_append_right (by simp [Ctx.fixedRegs]),
+    show 5 + j - c.fixedRegs.length = j by simp [Ctx.fixedRegs], h]
+
+/-- A load from a region whose bytes hold a word. -/
+theorem load_of_wordAt {env : Env} {r o n v : Nat} {b : BitVec 64}
+    (hb : env.base r = b) (h : WordAt env.mem0 (b + BitVec.ofNat 64 o) n v) :
+    env.load r o n = BitVec.ofNat 64 v := by
+  rw [ProverX64V3Clmul.Pool.load_eq_wordOf, hb, h.2]
+
+omit [Host] in
+/-- A word of `n` bytes is below `256 ^ n`. -/
+theorem lt_of_wordAt {d : DataMem} {a : BitVec 64} {n v : Nat} (h : WordAt d a n v) : v < 256 ^ n := by
+  rw [← h.2]; exact ProverX64V3Clmul.Trace.wordOf_lt' _ _ _
+
+/-- **What the hint loop's spills keep**: the loop's state, where memory changed only in the
+frame's slots `96` and `448` and the `Mem`'s hint name. (`On.of_spills`'s instance.) -/
+def TopSpills (c : Ctx) (L : Nat) : Prop :=
+  ∀ (s : LS) (m m' : MachineData), On c s L m → rspOf m' = c.R → m'.df = false →
+    Kept m.dmem m'.dmem → SameOutside m.dmem m'.dmem (fun p ↦ InRange (c.slot 96) 8 p ∨
+      InRange (c.slot 448) 8 p ∨ InRange c.hintName.1 c.hintName.2 p) → On c s L m'
+
+end
+
+/-! ## The body -/
+
+public section
+
+variable [Host] {k : Nat} {c : Ctx} {a : Start} {L : Nat}
+
+/-- **The hint loop's body**: from `TopSt`, the hint's handler's entry (`Pieces.top`), given the
+spills' frame law. -/
+theorem top_step (hpl : Placed ExecuteMem.code k) (hsp : TopSpills c L) {s0 : LS} {i : Nat}
+    {st : MachineState} (h : TopSt k c a L s0 i st) :
+    Eventually (step1 Host.exe) (fun st ↦ HintSt k c a L s0 i st ∨ AtStop st) st := by
+  obtain ⟨hpc, s, l, hp, sp, hi, pass, hl, hup, same, ptrs, hon, hit, w1016, w744, w968, hrdx,
+    hrbp, acc⟩ := h
+  -- The plan's facts at the pc, and the hint's.
+  have hsh := hon.held.shared
+  have hPA := c.K.shared_plan _ _ _ _ _ hsh
+  obtain ⟨-, hat⟩ := hPA.atEntry s0.r.pc pass.pcLt
+  rw [hl] at hat
+  obtain ⟨-, -, hLA⟩ := hat
+  obtain ⟨-, hhp, hsp⟩ := ptrs
+  have hLA' := hLA
+  rw [← hhp] at hLA'
+  obtain ⟨htag, -, hmap, hsid⟩ := hLA'.hint i hi
+  obtain ⟨hnwH, hrdH⟩ := c.K.shared_hints _ _ _ _ _ hsh s0.r.pc l hl i hi
+  obtain ⟨hnwS, hrdS⟩ := c.K.shared_sids _ _ _ _ _ hsh s0.r.pc l hl i hi
+  rw [← hhp] at hnwH hrdH
+  have hspi : sp + BitVec.ofNat 64 (4 * i) =
+      c.ph.streams + BitVec.ofNat 64 (4 * (c.ph.lfirst (c.ph.atv s0.r.pc - 1) + i)) := by
+    rw [hsp, sid_addr]
+  rw [← hspi] at hnwS hrdS hsid
+  sorry
 
 end
 
