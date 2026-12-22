@@ -226,7 +226,7 @@ theorem set_bump (hpl : Placed ExecuteMem.code k) {m0 m : MachineData} {a : Nat}
     have hmaxIn : ∀ p, InRange (c.ma + 760#64) 4 p → InRange c.ma memBytes p :=
       fun p hp ↦ Hints.inRange_sub (o := 760) (by decide) hp
     have hEG := H.emptyGroup
-    have hM := H.mem.bump H.memHeld.disj hEG.1 hEG.2 h.lt hag hwc hwm
+    have hM := H.mem.bump H.memHeld.disj hEG.1 hEG.2 h.lt (fun p _ ↦ hag p) hwc hwm
     have hblk : s'.hm.blocks (s'.mem.bump a).2 = s'.hm.blocks s'.mem := by
       rw [bump_of_lt h.lt]; rfl
     have hk1 : Kept m.dmem st1.data.dmem := hm1.kept_ro hwf
