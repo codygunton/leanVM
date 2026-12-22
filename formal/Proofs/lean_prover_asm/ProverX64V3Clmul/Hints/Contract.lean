@@ -224,6 +224,10 @@ def HintsConsts [Kraken.Labels] (σ : RtState) (m : MachineData) (S : Nat) : Pro
     Field.Inv.FrobeniusAt m.dmem (addrOf Field.Inv.frobLabel) ∧
     ConstArea σ m S (addrOf Field.Inv.frobLabel) 6144
 
+/-- The lookups' 16 bytes are apart from the regions `rs`, which the functions write. -/
+def LookupsOff [Kraken.Labels] (rs : List Region) : Prop :=
+  ∀ l ∈ lookupLabels, ∀ r ∈ rs, Apart (addrOf l) 16 r.1 r.2
+
 /-- `TABLE` is apart from a call's `n` bytes of stack and its return address. -/
 def TableOffStack [Kraken.Labels] (m : MachineData) (n : Nat) : Prop :=
   Apart (addrOf tableLabel) tableBytes (rspOf m - BitVec.ofNat 64 n) (n + 8)
@@ -337,7 +341,7 @@ proof is `DropIndex.drop_spec`, on the two vectors as `KeccakGkr.DropSkipBlock.V
 def GPowNewPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   RtPre rt (S + gpowNewFrame) σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
     HintsConsts σ m (S + gpowNewFrame) ∧
-    HeapOk σ m (S + gpowNewFrame) (reg m .rdi, gpowBytes) []
+    HeapOk σ m (S + gpowNewFrame) (reg m .rdi, gpowBytes) [] ∧ LookupsOff [(reg m .rdi, gpowBytes)]
 
 /-- `GPow::new`'s postcondition: `out` holds `GPow.new upto` in blocks the allocator handed out. -/
 def GPowNewPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
@@ -354,7 +358,8 @@ def GPowPre [Kraken.Labels] (rt : Runtime) (n : Nat) (σ : RtState) (h : GPowHdr
     (m : MachineData) : Prop :=
   RtPre rt n σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ HintsConsts σ m n ∧
     GPowAt m.dmem (reg m .rdi) h t ∧
-    t.Inv ∧ HeapOk σ m n (reg m .rdi, gpowBytes) (h.blocks t)
+    t.Inv ∧ HeapOk σ m n (reg m .rdi, gpowBytes) (h.blocks t) ∧
+    LookupsOff ((reg m .rdi, gpowBytes) :: h.blocks t)
 
 /-- After a call on the `GPow` at `a` in the blocks `h`, holding `t` before: it holds `t'` in the
 blocks `h'`, memory changed only in the structure, its old blocks and `W`, and the table's blocks
@@ -366,7 +371,8 @@ def GPowPost [Kraken.Labels] (rt : Runtime) (n : Nat) (σ σ' : RtState) (a : Bi
     RtPost rt n σ σ' (fun p ↦ InRange a gpowBytes p ∨ InRegions (h.blocks t) p ∨ W p) m m' ∧
     NotOwned σ' [(a, gpowBytes)] ∧ GPowAt m'.dmem a h' t' ∧
     LiveSwap σ σ' (h.blocks t) (h'.blocks t' ++ tableNew tb tb') ∧
-    Moved n σ σ' m m' (h.blocks t) (h'.blocks t') ∧ HandedAll n σ σ' m m' (tableNew tb tb')
+    Moved n σ σ' m m' (h.blocks t) (h'.blocks t') ∧ HandedAll n σ σ' m m' (tableNew tb tb') ∧
+    LookupsOff (h'.blocks t')
 
 /-- `GPow::extend(self, upto)` (RDI, RSI). -/
 def ExtendSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
