@@ -226,6 +226,38 @@ theorem eval_not_zE1 {env : Env} :
   show (!zE1.eval env) = _
   rw [eval_zE1]
 
+/-- `match_body` with the further bounds `bd` before the frame's. -/
+theorem match_bodyB {F sa : BitVec 64} {st : MachineData} {rs : List (BitVec 64 × Nat)}
+    {ro sizes : List Nat} {al : List (Sym × Nat × Int)} {bd : List (Sym × Nat)}
+    (hreg : RegionsOk sizes rs)
+    (hst : rspOf st = F + 8#64) (hdi : reg st .rdi = sa) (hF : F.toNat % 16 = 8)
+    (hbd : AllOf (fun p => (p.1.eval (oenv F sa st rs ro)).toNat < p.2) bd)
+    (hal : AllOf (fun p => p.1.eval (oenv F sa st rs ro) =
+      (oenv F sa st rs ro).base p.2.1 + BitVec.ofInt 64 p.2.2) al) :
+    Match (oenv F sa st rs ro)
+      (withX (initRo ro (frameBytes :: 272 :: sizes) body [] (bd ++ frameAl) al)) st := by
+  have hb : AllOf (fun p => (p.1.eval (oenv F sa st rs ro)).toNat < p.2) (bd ++ frameAl) := by
+    have h2 := frameAl_ok (env := oenv F sa st rs ro) hF
+    clear hal
+    induction bd with
+    | nil => exact h2
+    | cons a l ih => exact ⟨hbd.1, ih hbd.2⟩
+  exact (((match_ofMachine_ro (m := st) (regions := (F, 184) :: (sa, 272) :: rs) (vars := fun _ ↦ 0)
+    (ret := 0) (ro := ro) (sregions := frameBytes :: 272 :: sizes) (known := body) (labels := [])
+    (bounds := bd ++ frameAl) (aliases := al) (by simp only [RegionsOk, true_and]; exact hreg)
+    (by unfold body; exact ⟨oenv_rsp hst, oenv_rdi hdi, trivial⟩) trivial hb hal).withVReg .mm0
+      (vecOk_vreg .mm0)).withVReg .mm1 (vecOk_vreg .mm1) |>.withVReg .mm2 (vecOk_vreg .mm2)).withVReg
+      .mm3 (vecOk_vreg .mm3)
+
+/-- A leaf of a walk without writes keeps memory, RSP, RDI and the registers `ks`. -/
+theorem leaf_sameK {F sa : BitVec 64} {st st' : MachineData} {rs : List (BitVec 64 × Nat)}
+    {ro : List Nat} {S : SState} {ks : List Reg64} (hwf : (oenv F sa st rs ro).WFRo)
+    (hm : Match (oenv F sa st rs ro) S st') (hst : rspOf st = F + 8#64) (hdi : reg st .rdi = sa)
+    (hrsp : S.reg .rsp = some (.ptr 0 8)) (hrdi : S.reg .rdi = some (.ptr 1 0))
+    (hmem : S.mem = []) (h0 : S.vreg .mm0 = some (xL .mm0)) (h3 : S.vreg .mm3 = some (xL .mm3))
+    (hk : keepsAll S ks = true) : SameOn ks st st' :=
+  leaf_same hwf hm hst hdi (by simp [base, hrsp, hrdi, hmem, h0, h3]) hk
+
 /-! ## The scan of a group's matching bytes -/
 
 omit [Host] in
