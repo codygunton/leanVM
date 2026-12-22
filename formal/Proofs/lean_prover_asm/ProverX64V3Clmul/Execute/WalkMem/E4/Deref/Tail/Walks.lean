@@ -110,4 +110,53 @@ public theorem l5285 :
     w5285.S2.reg .r13 = some (.load 0 1600 8) ∧ w5285.S2.reg .rbx = some (.load 0 1608 8) := by
   decide +kernel
 
+/-! ## The row -/
+
+/-- The last chunk's header (`5330`): `24 (n - 1)` past the chunks' pointer R13, RBX `n` chunks. -/
+@[expose] public def lastHdr : Sym :=
+  .bin .add .W64 (.bin .add .W64 (.reg .r13)
+    (.bin .mul .W64 (.bin .add .W64 (.reg .rbx) (.bin .mul .W64 (.reg .rbx) (.lit 2))) (.lit 8)))
+    (.lit 18446744073709551592)
+
+sym_walk w5330 := run code jt [5335] 5330 sNone
+
+/-- The last chunk's header: RBX (and RDI) the header when there is a chunk, RBP `3 n`. -/
+public theorem l5330 : w5330.S0.mem = [] ∧ w5330.S0.reg .rsp = some (.ptr 0 8) ∧
+    w5330.S0.reg .rbx = some (.ite (SBool.not (.cmp .eq .W64 (.bin .and .W64 (.reg .rbx) (.reg .rbx))
+      (.lit 0))) lastHdr (.reg .rbx)) ∧
+    w5330.S0.reg .rbp = some (.bin .add .W64 (.reg .rbx) (.bin .mul .W64 (.reg .rbx) (.lit 2))) ∧
+    w5330.S0.reg .r13 = some (.reg .r13) ∧ w5330.S0.reg .r12 = some (.reg .r12) ∧
+    w5330.S0.reg .r14 = some (.reg .r14) := by
+  decide +kernel
+
+sym_walk w5335 := run code jt [5340] 5335 s5335
+
+/-- The last chunk's length against its capacity: not full, on to the row (R15 the length); full,
+`grow_one<Drow>`. -/
+public theorem l5335 : w5335.S0.mem = [] ∧ w5335.S0.reg .rsp = some (.ptr 0 8) ∧
+    w5335.S0.reg .r15 = some (.load 5 16 8) ∧ w5335.S0.reg .rbx = some (.ptr 5 0) ∧
+    w5335.S0.reg .r13 = some (.reg .r13) ∧ w5335.S0.reg .rbp = some (.reg .rbp) ∧
+    w5335.S0.reg .r12 = some (.reg .r12) ∧ w5335.S0.reg .r14 = some (.reg .r14) := by
+  decide +kernel
+
+sym_walk w5340 := run code jt [5720] 5340 s5340
+
+/-- **The row** (`5340`): the `Drow`'s six `u32`s (the pc, `fp`, the three counts, the bytecode
+count), the chunk's length and the table's row count one more; EDI the pc. -/
+public theorem l5340 :
+    writesWithin w5340.S0 [(0, 1616, 1624), (5, 16, 24), (6, 0, 24)] = true ∧
+    w5340.S0.reg .rsp = some (.ptr 0 8) ∧ w5340.S0.reg .rdi = some (.load 0 28 4) ∧
+    (∀ i < 8, findWrite 0 (1616 + i) w5340.S0.mem =
+      some (.bin .add .W64 (.load 0 1616 8) (.lit 1), i)) ∧
+    (∀ i < 8, findWrite 5 (16 + i) w5340.S0.mem =
+      some (.bin .add .W64 (.reg .r15) (.lit 1), i)) ∧
+    (∀ i < 4, findWrite 6 i w5340.S0.mem = some (.load 0 28 4, i)) ∧
+    (∀ i < 4, findWrite 6 (4 + i) w5340.S0.mem = some (.load 0 100 4, i)) ∧
+    (∀ i < 4, findWrite 6 (8 + i) w5340.S0.mem = some (.un .trunc .W32 (.load 0 728 8), i)) ∧
+    (∀ i < 4, findWrite 6 (12 + i) w5340.S0.mem = some (.un .trunc .W32 (.reg .r14), i)) ∧
+    (∀ i < 4, findWrite 6 (16 + i) w5340.S0.mem = some (.un .trunc .W32 (.reg .r12), i)) ∧
+    (∀ i < 4, findWrite 6 (20 + i) w5340.S0.mem = some (.un .trunc .W32 (.load 0 1272 8), i)) := by
+  decide +kernel
+
+
 end ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Tail
