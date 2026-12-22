@@ -198,6 +198,16 @@ theorem PC.keep (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc spo
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     exact inRange_add _ (by omega) (by have := hfr.2.2.2.1; unfold NoWrap at this; omega)
 
+/-- **The sponge's bytes are no frame bytes.** -/
+theorem ps_not_frag (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0)
+    (hS : 8 ≤ S) : ∀ i < 240, ¬ InFrag m0 18008 (openRingLoc.ps m0 + BitVec.ofNat 64 i) := fun i hi hf => by
+  have hpsA := ps_apart h hS
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, hF, -⟩ := h
+  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 := hF
+  rw [hF.inFrag_iff, toNat_add_ofNat _ _ (by have := hpsA.2.1; omega)] at hf
+  have := hpsA.1
+  omega
+
 /-- **The round constants miss the frame, the sponge and the stack below the frame.** -/
 theorem rc_off (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0)
     (hS : 8 ≤ S) {p : BitVec 64} (hp : InRange Statement.TranscriptTier.rcAddr 192 p) :
@@ -367,10 +377,7 @@ theorem dC_call (hp : Placed code k)
       exact .inl ⟨rfl, by decide⟩) ha).imp_right .inl
   have hfr1 : ∀ a, InLim ((dC j).envAt k g st.data) [(0, 0, 8)] a → InFrag m0 18008 a := fun a hl =>
     inFrag_of_inLim (region0 hA (size := 18008) rfl st.data) hF.noWrap (by decide) hl
-  have hps_nf : ∀ i < 240, ¬ InFrag m0 18008 (openRingLoc.ps m0 + BitVec.ofNat 64 i) := fun i hi hf => by
-    rw [hF.inFrag_iff, toNat_add_ofNat _ _ (by have := hpsA.2.1; omega)] at hf
-    have := hpsA.1
-    omega
+  have hps_nf := ps_not_frag h hS8
   have hfs1 : FsAt st1.data.dmem (openRingLoc.ps m0) (sampledN sponge j).2 :=
     ProverAsm.Transcript.X64Tier.FsAt.keep hfs hs1 fun i hi hl => hps_nf i hi (hfr1 _ hl)
   have hrcIn : ∀ i < 192, InRange Statement.TranscriptTier.rcAddr 192
@@ -597,6 +604,174 @@ theorem rC_step (hp : Placed code k)
     have := (ProverAsm.Bus.X64.LayoutTables.eq_test (.var (90 + j)) 1 h1).mp rfl
     rw [show (Sym.var (90 + j)).eval ((rC j).envAt k g st.data) = g (90 + j) from rfl, htag] at this
     exact absurd this (by decide)
+
+/-- **The sponge and the round constants at the samples' entry** are the start's: the claims phase writes
+neither. -/
+theorem entry_mem (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0)
+    (hS8 : 8 ≤ S) {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 8 (OutR S σ0 pool wp T sc b point.length m0) (fun _ _ => False) cE P g st) :
+    FsAt st.data.dmem (openRingLoc.ps m0) sponge ∧ RcAt st.data.dmem := by
+  have hps_nf := ps_not_frag h hS8
+  have hpsA := ps_apart h hS8
+  have hrcN := (rc_apart h hS8).2.2.1
+  have hrcl : Statement.Keccak.rcBytes.length = 192 := by rfl
+  obtain ⟨-, -, -, hrc0, -, -, hst0, -⟩ := id h
+  have hfr : ∀ a, InLim (cE.envAt k g st.data) cE.dirty a → InFrag m0 18008 a := fun a hl =>
+    dirty_inFrag hA (by decide) hl
+  obtain ⟨B, hB, hat⟩ := hst0
+  refine ⟨⟨B, hB, fun i hi => (hA.frame _ ?_).trans (hat i hi)⟩, fun i hi => (hA.frame _ ?_).trans (hrc0 i hi)⟩
+  · have hi' : i < 240 := by rwa [NativeProver.Transcript.length_stateBytes hB] at hi
+    rintro (hl | hH | hO | hU)
+    · exact hps_nf i hi' (hfr _ hl)
+    · exact hH
+    · exact hO.2 (inRegions_out ⟨(openRingLoc.ps m0, 240), by simp [ringRegions], inRange_add _ hi' (by omega)⟩)
+    · unfold Unm at hU
+      rw [hat i hi] at hU
+      simp at hU
+  · have hin : InRange Statement.TranscriptTier.rcAddr 192 (Statement.TranscriptTier.rcAddr + BitVec.ofNat 64 i) :=
+      inRange_add _ (hrcl ▸ hi) (by omega)
+    obtain ⟨hf, -, -⟩ := rc_off h hS8 hin
+    rintro (hl | hH | hO | hU)
+    · exact hf (hfr _ hl)
+    · exact hH
+    · exact hO.2 ⟨_, List.mem_append_right _ (List.mem_append_right _ (List.mem_singleton_self _)), hin⟩
+    · unfold Unm at hU
+      rw [hrc0 i hi] at hU
+      simp at hU
+
+/-- **The samples' entry**: with nothing grounding, to the first sample's `duplex` (`dC 0`), the tag cleared; with
+a grind's challenge grounding, it is challenge `0`, stored at `640(%rsp)` and `5248(%rsp)`, to `dC 1`. -/
+theorem cE_step (hp : Placed code k)
+    (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0)
+    (hS8 : 8 ≤ S) (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) {g : Nat → BitVec 64}
+    {st : MachineState}
+    (hA : At2 k m0 8 (OutR S σ0 pool wp T sc b point.length m0) (fun _ _ => False) cE
+      (PC rt σ0 T sc m0 sHat point) g st) :
+    Eventually (step1 Host.exe) (fun st' =>
+      (∃ g', At2 k m0 8 (OutR S σ0 pool wp T sc b point.length m0) (fun _ _ => False) (dC 0)
+        (PD rt σ0 T sc m0 sHat point sponge 0) g' st') ∨
+      ∃ g', At2 k m0 8 (OutR S σ0 pool wp T sc b point.length m0) (fun _ _ => False) (dC 1)
+        (PD rt σ0 T sc m0 sHat point sponge 1) g' st') st := by
+  have hpsA := ps_apart h hS8
+  obtain ⟨hfs, hrc⟩ := entry_mem h hS8 hA
+  obtain ⟨hRt, h16, -, -, -, -, hst0, -, -, -, -, -, hF, -⟩ := id h
+  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 := hF
+  have hR8 : 8 ≤ (rspOf m0).toNat := hF.1
+  have hRnw : (rspOf m0).toNat + 18008 ≤ 2 ^ 64 := hF.2.1
+  have hPC := hA.p
+  have hbase : BaseR m0 g := hPC.1.1.1.2.1
+  have hdf : st.data.df = false := hPC.1.1.1.1
+  obtain ⟨hok0, hcov0, hwr0, hok1, hcov1, hwr1, hch1, htg0, htg1⟩ := wE_ok
+  have h17 : g 17 = fragBase m0 := base17 hA
+  have hr4 : (cE.envAt k g st.data).regions[4]? = some (openRingLoc.ps m0, 240) := by
+    show (cE.regions g)[4]? = _
+    rw [region_lt5 (X := [(26, 1560)]) rfl h17 hbase (by decide)]
+    rfl
+  have h29 : g 29 = word m0.dmem (openRingLoc.ps m0) := hbase.2.2.2.2 29 (by simp)
+  have hrcl : Statement.Keccak.rcBytes.length = 192 := by rfl
+  have hrcN := (rc_apart h hS8).2.2.1
+  -- a walk's writes in the frame below the slices' copy and the sponge keep `PC` and the round constants
+  have keep : ∀ {lim : List (Nat × Nat × Nat)} {S' : SState} {d : MachineData},
+      Match (cE.envAt k g st.data) S' d → writesWithin S' lim = true →
+      (∀ q ∈ lim, (q.1 = 0 ∧ q.2.2 ≤ 10288) ∨ (q.1 = 4 ∧ q.2.2 ≤ 240)) →
+      PC rt σ0 T sc m0 sHat point g d ∧ RcAt d.dmem := fun {lim S' d} hm hwr hl => by
+    have hs := hm.sameOutside_within hA.wf hwr
+    have hfp := fun a (ha : InLim (cE.envAt k g st.data) lim a) => inLim_fp h hS8 hA rfl hbase hl ha
+    refine ⟨PC.keep h hS8 hoff hPC (hm.df.trans hdf) (hs.mono fun a ha => (hfp a ha).imp_right .inl)
+      fun σ hσ => hσ.frame (hm.kept_ro hA.wf) hs fun a ha =>
+        sampleW_rt h hS8 hoff hσ.2.2.2.1 ((hfp a ha).imp_left And.left), fun i hi => ?_⟩
+    obtain ⟨hf, hq, -⟩ := rc_off h hS8 (inRange_add _ (hrcl ▸ hi) (by omega))
+    exact (hs _ fun hl => (hfp _ hl).elim (fun h => hf h.1) hq).trans (hrc i hi)
+  -- the sponge's bytes past the tag miss the walk's writes
+  have hpast : ∀ {lim : List (Nat × Nat × Nat)}, (∀ q ∈ lim, q = (4, 0, 8) ∨ (q.1 = 0 ∧ q.2.2 ≤ 10288)) →
+      ∀ i, 8 ≤ i → i < 240 → ¬ InLim (cE.envAt k g st.data) lim (openRingLoc.ps m0 + BitVec.ofNat 64 i) :=
+    fun {lim} hl i hi hi' hin => by
+      obtain ⟨q, hq, b', sz, hb', h1, h2⟩ := hin
+      rw [toNat_add_ofNat _ _ (by have := hpsA.2.1; omega)] at h1 h2
+      rcases hl q hq with rfl | ⟨h0, hle⟩
+      · rw [hr4, Option.some.injEq, Prod.mk.injEq] at hb'
+        obtain ⟨rfl, rfl⟩ := hb'
+        dsimp only at h2
+        omega
+      · rw [h0, region0 hA (size := 18008) rfl st.data, Option.some.injEq, Prod.mk.injEq] at hb'
+        obtain ⟨rfl, rfl⟩ := hb'
+        rw [fragBase_toNat hR8] at h1 h2
+        have := hpsA.1
+        omega
+  refine At2.walk (cuts := cutsS) (jt := jtS) hp hA wE ⟨trivial, trivial, trivial⟩
+    ⟨fun st' hh => ?_, fun st' hh => ?_, trivial⟩
+  · -- nothing grounding: to `dC 0`
+    obtain ⟨hm, hc, hpc⟩ := hh
+    have hne : (SBool.cmp .eq .W64 (.var 29) (.lit 1)).eval (cE.envAt k g st.data) = false := by
+      have := hc.1
+      simpa [SBool.eval] using this
+    cases hgs : sponge.ground with
+    | some c =>
+      exfalso
+      have h1 : g 29 = BitVec.ofNat 64 1 := by rw [h29, (bytes_ground hst0 hgs).1]; rfl
+      exact Bool.false_ne_true ((ProverAsm.Bus.X64.LayoutTables.eq_test (.var 29) 1 hne).mpr h1)
+    | none =>
+      obtain ⟨hPC', hrc'⟩ := keep hm hwr0 fun q hq => by
+        rw [List.mem_singleton] at hq
+        subst hq
+        exact .inr ⟨rfl, by decide⟩
+      refine .done _ (.inl ⟨_, hA.next (B := dC 0) hm hpc (σ := []) (p := 6) (lim := [(4, 0, 8)]) hok0
+        (fresh2_none (by decide)) (fun q hq => by simp [dC] at hq) (alignS_ok h16 hR8 hRnw h17)
+        (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) hcov0 h)) (fun h => h.elim))
+        ⟨hPC', ?_, hgs, fun i hi => absurd hi (Nat.not_lt_zero _), hrc'⟩⟩)
+      show FsAt _ _ sponge
+      rw [← sponge_none hgs]
+      exact fsAt_tag hA hr4 hm htg0 hwr0 (hpast fun q hq => .inl (List.mem_singleton.mp hq)) hfs
+  · -- a challenge grounding: it is challenge `0`, to `dC 1`
+    obtain ⟨hm, hc, hpc⟩ := hh
+    have heq : (SBool.cmp .eq .W64 (.var 29) (.lit 1)).eval (cE.envAt k g st.data) = true := by
+      have := hc.1
+      simpa [SBool.eval] using this
+    have h1 : g 29 = BitVec.ofNat 64 1 := (ProverAsm.Bus.X64.LayoutTables.eq_test (.var 29) 1 heq).mp rfl
+    cases hgs : sponge.ground with
+    | none =>
+      exfalso
+      rw [h29, word_tag hst0 hgs] at h1
+      exact absurd h1 (by decide)
+    | some c =>
+      have e1 : sampledN sponge 1 = ([c], { sponge with ground := none }) := by
+        show ([(Statement.Transcript.sampled sponge).1], (Statement.Transcript.sampled sponge).2) = _
+        rw [sampled_some hgs]
+      have hl1 : ∀ q ∈ ([(4, 0, 8), (0, 648, 672), (0, 5256, 5280)] : List (Nat × Nat × Nat)),
+          q = (4, 0, 8) ∨ (q.1 = 0 ∧ q.2.2 ≤ 10288) := fun q hq => by
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
+        rcases hq with rfl | rfl | rfl
+        · exact .inl rfl
+        · exact .inr ⟨rfl, by decide⟩
+        · exact .inr ⟨rfl, by decide⟩
+      obtain ⟨hPC', hrc'⟩ := keep hm hwr1 fun q hq => (hl1 q hq).elim (fun e => .inr ⟨by rw [e], by rw [e]; decide⟩) .inl
+      have hgl : ∀ i < 40, gOf [(40, .var 30), (41, .var 31), (42, .var 32)] (cE.envAt k g st.data) i = g i :=
+        fun i hi => by
+          have e : ∀ v, 40 ≤ v → (i == v) = false := fun v hv => by simp only [beq_eq_false_iff_ne]; omega
+          simp only [gOf, sv, List.lookup, e 40 (by omega), e 41 (by omega), e 42 (by omega), Option.getD_none]
+          rfl
+      refine .done _ (.inr ⟨_, hA.next (B := dC 1) hm hpc (σ := [(40, .var 30), (41, .var 31), (42, .var 32)])
+        (p := 6) (lim := [(4, 0, 8), (0, 648, 672), (0, 5256, 5280)]) hok1
+        (fresh2_none (by decide)) (fun q hq => by simp [dC] at hq) (alignS_ok h16 hR8 hRnw ((hgl 17 (by decide)).trans h17))
+        (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) hcov1 h)) (fun h => h.elim))
+        ⟨hPC'.congr hgl, ?_, by rw [e1], fun i hi => ?_, hrc'⟩⟩)
+      · rw [e1]
+        exact fsAt_tag hA hr4 hm htg1 hwr1 (hpast hl1) hfs
+      · obtain rfl : i = 0 := by omega
+        rw [e1]
+        have hb := (bytes_ground hst0 hgs).2
+        refine limbsAt_of (d := m0.dmem) (a := openRingLoc.ps m0 + BitVec.ofNat 64 8) (fun i hi => ?_) fun t ht => ?_
+        · rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+          exact hb i hi
+        · have e : ∀ u, gOf [(40, .var 30), (41, .var 31), (42, .var 32)] (cE.envAt k g st.data) (40 + u) =
+              g (30 + u) → u < 3 → g (30 + u) = word m0.dmem (off (openRingLoc.ps m0) (8 + 8 * u)) →
+              gOf [(40, .var 30), (41, .var 31), (42, .var 32)] (cE.envAt k g st.data) (40 + 3 * 0 + u) =
+                word m0.dmem (openRingLoc.ps m0 + BitVec.ofNat 64 8 + BitVec.ofNat 64 (8 * u)) :=
+            fun u h1 _ h2 => by rw [Nat.mul_zero, Nat.add_zero, h1, h2, off, BitVec.add_assoc, ← BitVec.ofNat_add]
+          match t, ht with
+          | 0, _ => exact e 0 rfl (by decide) (hbase.2.2.2.2 30 (by simp))
+          | 1, _ => exact e 1 rfl (by decide) (hbase.2.2.2.2 31 (by simp))
+          | 2, _ => exact e 2 rfl (by decide) (hbase.2.2.2.2 32 (by simp))
 
 end
 
