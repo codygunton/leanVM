@@ -286,6 +286,200 @@ theorem push_step (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
     wordAt_keep P.modeByte fun p hp ↦ hframe p (slotF (by decide) (by decide) hp)⟩ hframe
     fun r hr ↦ hm1.regs r _ (hregs r hr)
 
+omit [Host] in
+/-- `cmp` for equality of two 64-bit numbers. -/
+theorem eq64_apply {u v : Nat} (hu : u < 2 ^ 64) (hv : v < 2 ^ 64) :
+    CmpOp.apply .eq .W64 (BitVec.ofNat 64 u) (BitVec.ofNat 64 v) = decide (u = v) := by
+  simp only [CmpOp.apply, low_W64]
+  rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff, ← BitVec.toNat_inj, BitVec.toNat_ofNat,
+    BitVec.toNat_ofNat, Nat.mod_eq_of_lt hu, Nat.mod_eq_of_lt hv]
+
+omit [Host] in
+/-- A read's count plus one fits in 32 bits: the counts are at most `30` per step. -/
+theorem count_lt {x : ProverAsm.Model.Execute.Mem GPow} {steps : Nat} (hle : x.CountsLe)
+    (hc : x.counts ≤ 30 * steps) (hs : steps < ProverAsm.Model.Execute.maxSteps) (a : Nat) :
+    (x.cells a).count + 1 < 2 ^ 32 := by
+  have h1 := hle a
+  have hms : ProverAsm.Model.Execute.maxSteps = 134217728 := by decide
+  omega
+
+/-- **The read** (3410): from `AtRead`, `AtPtr` at the pointer (3451), the cell pushed on the
+unwritten reads where it was not written (`grow_one` first on a full `Vec`); or a stop. -/
+theorem prefix_read (hpl : Placed ExecuteMem.code k) (hgo : ReadsGrowOneSpec c.rt c.S)
+    (hbaby : BabyBlocksPos) {s : LS} {st : MachineState} (h : AtRead c s0 L m0 o1 o3 mode s st.data)
+    (hpc : st.pc = Host.addrOf (k + 3410)) (hcnt : (s.mem.cells (a1Of s0 o1)).count + 1 < 2 ^ 32)
+    {R : MachineState → Prop} (hstop : ∀ st, AtStop st → Eventually (step1 Host.exe) R st)
+    (hptr : ∀ st : MachineState, st.pc = Host.addrOf (k + 3451) → ∀ s,
+      AtPtr c s0 L m0 o1 o3 mode s st.data → Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R st := by
+  obtain ⟨m, pc⟩ := st
+  simp only at hpc h
+  subst hpc
+  set a := a1Of s0 o1 with ha
+  have hon := h.pst.on
+  have H := hon.held
+  have hnwF := hon.frame_noWrap
+  have hpg : a < pageCells * s.mem.pages := Nat.lt_of_lt_of_le h.used H.mem.mem.usedLe
+  have hpgi : a / pageCells < s.mem.pages := by
+    rw [Nat.div_lt_iff_lt_mul (by decide), Nat.mul_comm]; exact hpg
+  have ha32 : a < 2 ^ 32 := by have := h.lt; unfold maxCells at this; omega
+  set env := c.env m (cellEx s.hm a) [5] 0 with henv
+  have hwf : env.WFRo := E3.On.cell_wf hon hpg 0
+  have hb5 := cellEx_base5 (c := c) (s := s) m a [5] 0
+  have hb6 := cellEx_base6 (c := c) (s := s) m a [5] 0
+  have h15 : env.regs .r15 = BitVec.ofNat 64 a := h.r15
+  have hptr0 : env.load 2 8 8 = s.hm.pt.ptr :=
+    (E3.mem_load (o := 8) H.mem.mem.pages.hdr.2).trans (by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq])
+  have hpgp : env.load 5 0 8 = s.hm.pg (a / pageCells) := by
+    refine (E1.load_of_wordAt ?_).trans (by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq])
+    rw [hb5, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
+    exact H.mem.mem.pages.ptr _ hpgi
+  have hz : ∀ b : BitVec 64, b + BitVec.ofInt 64 0 = b := fun b ↦ BitVec.add_zero b
+  have hm : Match env s3410 m :=
+    hon.handler_match (by simp) (by simp) (by simp) (by simp) (fun p hp ↦ by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+      rcases hp with rfl | rfl
+      · show (entryOf (.un .trunc .W32 (.reg .r15))).eval _ = _ + _
+        rw [hb5, hz]
+        exact entry_eval hptr0 (pageS_eval h15 ha32)
+      · show (cellOf 5 (.reg .r15)).eval _ = _ + _
+        rw [hb6, hz]
+        exact cell_eval hpgp (low16_eval h15) (Nat.mod_lt _ (by decide)))
+  have hcell := H.mem.mem.pages.cell a hpg
+  have hld28 : env.load 6 28 1 = BitVec.ofNat 64 (stateCode (s.mem.cells a).state) := by
+    apply E1.load_of_wordAt; rw [hb6]; exact hcell.state
+  have hstB := state_eval hld28 (stateCode_lt _) (v := 2) (by decide)
+  have hlen16 : env.load 2 16 8 = BitVec.ofNat 64 s.mem.pages := E3.mem_load (o := 16) H.mem.mem.pages.len
+  have hp64 : s.mem.pages < 2 ^ 64 := by
+    have := E1.wordAt_lt H.mem.mem.pages.len; simpa using this
+  have hpgB := page_eval h15 ha32 hlen16 hp64
+  have hrd := H.mem.reads
+  have hl40 : env.load 2 40 8 = BitVec.ofNat 64 s.mem.unwrittenReads.size := by
+    have := hrd.1.2.2.1
+    rw [show c.ma + 24#64 + 16#64 = c.ma + BitVec.ofNat 64 40 by rw [BitVec.add_assoc]; rfl] at this
+    exact E3.mem_load this
+  have hl24 : env.load 2 24 8 = BitVec.ofNat 64 s.hm.rd.cap.toNat := E3.mem_load hrd.1.1
+  have hsz64 : s.mem.unwrittenReads.size < 2 ^ 64 := by
+    have := hrd.1.2.2.2; have := s.hm.rd.cap.isLt; omega
+  have hlenEq : SBool.eval env (.cmp .eq .W64 (.load 2 40 8) (.load 2 24 8)) =
+      decide (s.mem.unwrittenReads.size = s.hm.rd.cap.toNat) := by
+    show CmpOp.apply .eq .W64 (env.load 2 40 8) (env.load 2 24 8) = _
+    rw [hl40, hl24, eq64_apply hsz64 s.hm.rd.cap.isLt]
+  -- The read's word and count, from the `Mem` `ensure`d.
+  have hre := read_of_ensure h.mem h.used
+  have hwc := read_word_count h.used
+  have hpw : pOf s0 o1 = (s.mem.cells a).word := (congrArg Prod.fst hre).trans hwc.1
+  have hcw : (s0.mem.read a).2.1 = (s.mem.cells a).count := (congrArg (·.2.1) hre).trans hwc.2
+  have slotF : ∀ {o n : Nat} {p : BitVec 64}, o + 8 + n ≤ frameBytes → 0 < n →
+      InRange (c.slot o) n p → InRange (c.R - 8#64) frameBytes p := fun hle hn hp ↦ by
+    have := slot_range hnwF hle hn hp
+    have hnw' := hnwF
+    unfold NoWrap at hnw'
+    rw [Runtime.inRange_iff hnw']
+    omega
+  obtain ⟨L1, L2, hr12⟩ := read_leaves
+  -- From the push's state at 3445, `AtPtr` at 3451.
+  have fromPush : ∀ {s' : LS} {st1 : MachineState}, s'.mem = readMid s.mem a →
+      (s.mem.cells a).state ≠ .written →
+      PSt c s0 L m0 o3 mode s' st1.data → st1.pc = Host.addrOf (k + 3445) →
+      reg st1.data .r12 = BitVec.ofNat 64 s.mem.unwrittenReads.size →
+      s.mem.unwrittenReads.size < s'.hm.rd.cap.toNat →
+      WordAt st1.data.dmem (c.slot 96) 8 (s.mem.cells a).word.c1.lane.toNat →
+      WordAt st1.data.dmem (c.slot 720) 8 (s.mem.cells a).count →
+      reg st1.data .rbp = BitVec.ofNat 64 (s.mem.cells a).word.c0.lane.toNat →
+      reg st1.data .r15 = BitVec.ofNat 64 (s.mem.cells a).word.c2.lane.toNat →
+      reg st1.data .r14 = BitVec.ofNat 64 a → reg st1.data .rbx = reg m0 .rbx →
+      reg st1.data .r13 = reg m0 .r13 → Eventually (step1 Host.exe) R st1 := by
+    intro s' st1 hs' hnw P1 hpc1 h12 hlt h96 h720 hbp h15' h14 hbx h13
+    have hsz : s'.mem.unwrittenReads.size = s.mem.unwrittenReads.size := by rw [hs']; rfl
+    refine push_step hpl P1 hpc1 (by rw [hsz]; exact h12) (by rw [hsz]; exact hlt) ha32 h14
+      fun st2 hpc2 P2 hfr hregs ↦ hptr st2 hpc2 _ ⟨P2, h.lt, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    · show { s'.mem with unwrittenReads := s'.mem.unwrittenReads.push a } = (s0.mem.read a).2.2
+      rw [hre, readMid_push h.used, ite_eq_right (show ¬ (s.mem.cells (a1Of s0 o1)).state = .written
+        from hnw), hs']
+      rfl
+    · rw [hpw, hregs .rbp (by simp)]; exact hbp
+    · rw [hpw]; exact wordAt_keep h96 fun p hp ↦ hfr p (slotF (by decide) (by decide) hp)
+    · rw [hpw, hregs .r15 (by simp)]; exact h15'
+    · rw [hcw]; exact wordAt_keep h720 fun p hp ↦ hfr p (slotF (by decide) (by decide) hp)
+    · rw [hregs .r14 (by simp)]; exact h14
+    · rw [hregs .rbx (by simp)]; exact hbx
+    · rw [hregs .r13 (by simp)]; exact h13
+  have hnotW : SBool.eval env (.cmp .eq .W8 (.un (.zext .W8) .W32 (.load 6 28 1)) (.lit 2)) = false →
+      (s.mem.cells a).state ≠ .written := fun h1 hw ↦ by
+    rw [hstB] at h1
+    exact absurd ((stateCode_eq_two _).2 hw) (of_decide_eq_false h1)
+  have hszle : s.mem.unwrittenReads.size ≤ s.hm.rd.cap.toNat := hrd.1.2.2.2
+  refine walk_then hpl pRead hwf ⟨trivial, trivial, trivial, trivial, trivial⟩ rfl hm
+    ⟨fun st1 ⟨_, hc, _⟩ ↦ ?_, fun st1 ⟨hm1, hc, hpc1⟩ ↦ ?_, fun st1 ⟨hm1, hc, hpc1⟩ ↦ ?_,
+      fun st1 ⟨hm1, hc, hpc1⟩ ↦ ?_, trivial⟩
+  · -- The page past the table: excluded.
+    have h1 : (!(SBool.eval env (.cmp .ult .W64
+      (.bin .shr .W32 (.un .trunc .W32 (.reg .r15)) (.lit 16)) (.load 2 16 8)))) = true := hc.1
+    rw [hpgB] at h1
+    simp at h1
+    omega
+  · -- Written: on to the pointer.
+    have h1 : SBool.eval env (.cmp .eq .W8 (.un (.zext .W8) .W32 (.load 6 28 1)) (.lit 2)) = true :=
+      hc.1
+    rw [hstB] at h1
+    have hw : (s.mem.cells a).state = .written := (stateCode_eq_two _).1 (of_decide_eq_true h1)
+    obtain ⟨P, h96, h720, hbp, h15', hkeep⟩ := read_store h hcnt L1 hm1
+    refine hptr st1 hpc1 _ ⟨P, h.lt, ?_, by rw [hpw]; exact hbp, by rw [hpw]; exact h96,
+      by rw [hpw]; exact h15', by rw [hcw]; exact h720, (hkeep .r14 (by simp)).trans h.r14,
+      (hkeep .rbx (by simp)).trans h.rbx, (hkeep .r13 (by simp)).trans h.r13⟩
+    show readMid s.mem a = (s0.mem.read a).2.2
+    rw [hre, readMid_push h.used]
+    rw [ite_eq_left (show (s.mem.cells (a1Of s0 o1)).state = .written from hw)]
+    rfl
+  · -- Not written, the `Vec` not full: the push.
+    have hnw := hnotW hc.2.1
+    have hne : (!SBool.eval env (.cmp .eq .W64 (.load 2 40 8) (.load 2 24 8))) = true := hc.1
+    rw [hlenEq] at hne
+    have hne' : s.mem.unwrittenReads.size ≠ s.hm.rd.cap.toNat := by simpa using hne
+    obtain ⟨P, h96, h720, hbp, h15', hkeep⟩ := read_store h hcnt L2 hm1
+    exact fromPush rfl hnw P hpc1
+      ((hm1.regs .r12 _ hr12).trans hl40) (show _ < s.hm.rd.cap.toNat by omega) h96 h720 hbp h15'
+      ((hkeep .r14 (by simp)).trans h.r14) ((hkeep .rbx (by simp)).trans h.rbx)
+      ((hkeep .r13 (by simp)).trans h.r13)
+  · -- Not written, the `Vec` full: `grow_one`, then the push.
+    have hnw := hnotW hc.2.1
+    have he : (!SBool.eval env (.cmp .eq .W64 (.load 2 40 8) (.load 2 24 8))) = false := hc.1
+    rw [hlenEq] at he
+    have he' : s.mem.unwrittenReads.size = s.hm.rd.cap.toNat := by simpa using he
+    obtain ⟨P, h96, h720, hbp, h15', hkeep⟩ := read_store h hcnt L2 hm1
+    have h12 : reg st1.data .r12 = BitVec.ofNat 64 s.mem.unwrittenReads.size :=
+      (hm1.regs .r12 _ hr12).trans hl40
+    obtain ⟨gw, gfree, grsp, grdi, gregs⟩ := go_leaf
+    set env1 := c.env st1.data [] [] (Host.addrOf (k + 3445)).toBitVec with henv1
+    have hwf1 : env1.WFRo := P.on.env_wf (by simp) (by simp) (by simp)
+    have hm1' : Match env1 sNone st1.data :=
+      P.on.handler_match (by simp) (by simp) (by simp) (by simp) (by simp)
+    refine walk_then hpl pGO hwf1 ⟨rfl, trivial⟩ hpc1 hm1' ⟨fun st2 ⟨hm2, _, hpc2⟩ ↦ ?_, trivial⟩
+    have hb2 : env1.regions[2]? = some (c.ma, memBytes) := rfl
+    have hrdi : reg st2.data .rdi = c.ma + 24#64 := by
+      show st2.data.regs.get64 .rdi = _
+      rw [hm2.regs .rdi _ grdi]
+      exact eval_ptr hb2 24
+    have hr2 : ∀ r ∈ [Reg64.rbx, .rbp, .r12, .r13, .r14, .r15], reg st2.data r = reg st1.data r :=
+      fun r hr ↦ hm2.regs r _ (gregs r hr)
+    refine P.memCall hwf1 hm2 grsp gw hpc2
+      (hgo s.σ s.hm (readMid s.mem a) s.tb c.ma)
+      (fun hP ↦ ⟨hP, hrdi, he'⟩)
+      (x' := readMid s.mem a) (fun m' hQ ↦ hQ) hbaby hstop
+      fun st3 hpc3 σ' hm' tb' P3 hret hsv hfr ↦ ?_
+    have hr3 : ∀ r ∈ [Reg64.rbx, .rbp, .r12, .r13, .r14, .r15], reg st3.data r = reg st1.data r :=
+      fun r hr ↦ (hsv.1 r (by simp at hr; rcases hr with rfl | rfl | rfl | rfl | rfl | rfl <;> rfl)).trans
+        (hr2 r hr)
+    have wk : ∀ {o v : Nat}, o + 8 + 8 ≤ frameBytes → WordAt st1.data.dmem (c.slot o) 8 v →
+        WordAt st3.data.dmem (c.slot o) 8 v := fun hle hw' ↦
+      wordAt_keep hw' fun p hp ↦ hfr p (E3.slot_above hnwF hle (by decide) hp)
+    exact fromPush rfl hnw P3 hpc3 ((hr3 .r12 (by simp)).trans h12) hret
+      (wk (by decide) h96) (wk (by decide) h720) ((hr3 .rbp (by simp)).trans hbp)
+      ((hr3 .r15 (by simp)).trans h15') ((hr3 .r14 (by simp)).trans ((hkeep .r14 (by simp)).trans h.r14))
+      ((hr3 .rbx (by simp)).trans ((hkeep .rbx (by simp)).trans h.rbx))
+      ((hr3 .r13 (by simp)).trans ((hkeep .r13 (by simp)).trans h.r13))
+
 end
 
 end ProverX64V3Clmul.Execute.WalkMem.E4.Deref
