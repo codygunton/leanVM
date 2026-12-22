@@ -215,14 +215,15 @@ theorem cNone_eval {R base : BitVec 64} {L : Nat} {m : MachineData} {rs : List (
   rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff]
   constructor
   · intro he
-    have h1 : (base + BitVec.ofNat 64 (584 * L)).toNat = base.toNat := (congrArg BitVec.toNat he).symm
-    rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hL] at h1
-    have hb := base.isLt
-    rcases Nat.lt_or_ge (base.toNat + 584 * L) (2 ^ 64) with h2 | h2
-    · rw [Nat.mod_eq_of_lt h2] at h1
-      omega
-    · rw [Nat.mod_eq_sub_mod h2, Nat.mod_eq_of_lt (by omega)] at h1
-      omega
+    have h0 : BitVec.ofNat 64 (584 * L) = 0#64 := by
+      have := congrArg (· - base) he
+      simp only [BitVec.sub_self] at this
+      rw [BitVec.add_comm, BitVec.add_sub_cancel] at this
+      exact this.symm
+    have h1 := congrArg BitVec.toNat h0
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hL] at h1
+    have h2 : 584 * L = 0 := h1
+    exact (Nat.mul_eq_zero.mp h2).resolve_left (by decide)
   · rintro rfl
     show base = base + 0#64
     exact (BitVec.add_zero base).symm
