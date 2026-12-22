@@ -44,7 +44,7 @@ theorem Acc.congr (h : Acc c a s eb m) (hd : m'.dmem = m.dmem) : Acc c a s eb m'
 /-- `Held` does not read the step count. -/
 theorem Held.withSteps {d : DataMem} (h : Held c s d) (n : Nat) :
     Held c { s with r := { s.r with steps := n } } d :=
-  ⟨h.mem, h.fp, h.nextFree, h.taken, h.rows, h.lanes, h.held, h.places, h.shared, h.table, h.live, h.mapped, h.disj, h.notOwned, h.got, h.offTable, h.lookups, h.consts, h.ro, h.reads, h.readsOk, h.jt, h.wconsts, h.roOk, h.pos, h.empty, h.stack⟩
+  { h with }
 
 /-- `On` does not read the step count. -/
 theorem On.withSteps (h : On c s L m) (n : Nat) : On c { s with r := { s.r with steps := n } } L m := by

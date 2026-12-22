@@ -117,7 +117,8 @@ def MemKept (ma : BitVec 64) (m m' : MachineData) : Prop :=
     m'.dmem.get? (ma + BitVec.ofNat 64 i) = m.dmem.get? (ma + BitVec.ofNat 64 i)
 
 /-- **A call on the `Mem`, returned**: the `Mem` `x'` in memory in the headers `hm'` and
-`bounded_dlog`'s table `tb'` (`MemHeld`); memory changed only in the `Mem` and its blocks (`MemW`),
+`bounded_dlog`'s table `tb'` (`MemHeld`), the links' table empty only if it was, at the same static
+group; memory changed only in the `Mem` and its blocks (`MemW`),
 in `W` and in `TABLE`'s memory, the `Mem`'s program and conflict site kept (`MemKept`); the runtime
 owns only what it owned, what was unmapped and the `Mem`'s old blocks; the `Mem`'s blocks swapped
 for `hm'`'s, `TABLE`'s if built and the new blocks `eb` (an error's), each new one handed out; the
@@ -129,6 +130,7 @@ def MemCallPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (ma : Bi
     RtPost rt S σ σ' (fun p ↦ MemW ma hm x p ∨ W p ∨ TableMem tb' p) m m' ∧ MemKept ma m m' ∧
     (∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ InRegions (hm.blocks x) p) ∧
     MemHeld σ' m'.dmem ma hm' x' tb' ∧ TableStep tb tb' ∧
+    (hm'.t.mask = 0 → hm.t.mask = 0 ∧ hm'.ctrl = hm.ctrl) ∧
     LiveSwap σ σ' (hm.blocks x) (hm'.blocks x' ++ tableNew tb tb' ++ eb) ∧
     (∀ b ∈ hm'.blocks x' ++ eb, b ∈ hm.blocks x ∨
       Handed S σ σ' (InRegions (hm.blocks x)) m m' b.1 b.2) ∧
@@ -156,13 +158,16 @@ def ProgSitesAt (d : DataMem) (ma : BitVec 64) (R : BitVec 64 → Prop) : Prop :
 
 /-- **The arguments of a call that may report a conflict**: the result's 104 bytes at RDI (`OutOk`)
 and the word's 24 bytes at RCX (`OutOk`'s conditions: data memory apart from the stack, none the
-runtime's or a GOT slot), each apart from the `Mem`'s regions, the result apart from the word;
+runtime's or a GOT slot), each apart from the `Mem`'s regions, the result apart from the word,
+from `TABLE` and its blocks and from the links' static empty group;
 the word `v`; the program's sites (`ProgSitesAt`), whose reads `R` are mapped, none of the
 runtime's, and apart from the `Mem`'s regions, the result and the stack. -/
 def ErrArgs [Kraken.Labels] (σ : RtState) (S : Nat) (ma : BitVec 64) (hm : MemHdrs) (x : Mem GPow)
-    (v : E) (m : MachineData) : Prop :=
+    (tb : Option GPowHdr) (v : E) (m : MachineData) : Prop :=
   OutOk σ m S (reg m .rdi) errBytes ∧ OutOk σ m S (reg m .rcx) 24 ∧
     (∀ r ∈ memRegions ma hm x, Apart (reg m .rdi) errBytes r.1 r.2 ∧ Apart (reg m .rcx) 24 r.1 r.2) ∧
+    OffTable tb [(reg m .rdi, errBytes)] ∧
+    (hm.t.mask = 0 → Apart hm.ctrl 16 (reg m .rdi) errBytes) ∧
     Apart (reg m .rdi) errBytes (reg m .rcx) 24 ∧ WordE m.dmem (reg m .rcx) v ∧
     ∃ R : BitVec 64 → Prop, ProgSitesAt m.dmem ma R ∧ ∀ q, R q → ¬ σ.own q ∧ (m.dmem.get? q).isSome ∧
       ¬ InRegions (memRegions ma hm x) q ∧ ¬ InRange (reg m .rdi) errBytes q ∧
@@ -174,7 +179,7 @@ the conflict's `ExecError` (`NewErrAt`, its site's block `eb` new), and the `Mem
 the walk drops. -/
 def MemSpreadSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ hm (x : Mem GPow) tb (v : E), SpecOrStop (Kraken.label! memSpreadLabel)
-    (fun m ↦ MemCallPre rt S σ (reg m .rsi) hm x tb m ∧ ErrArgs σ S (reg m .rsi) hm x v m)
+    (fun m ↦ MemCallPre rt S σ (reg m .rsi) hm x tb m ∧ ErrArgs σ S (reg m .rsi) hm x tb v m)
     (fun m m' ↦ let out := reg m .rdi
       match x.spread (u32Arg m .rdx) v with
       | .ok x' => MemCallPost rt S σ (reg m .rsi) hm x tb x' (InRange out errBytes) []
@@ -187,7 +192,7 @@ below `used`: the `ExecError` of `Fault::Conflict` (tag `0`) at the `Mem`'s pc (
 block `eb` new; the `Mem` unchanged. -/
 def MemConflictSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ hm (x : Mem GPow) tb (v : E), SpecOrStop (Kraken.label! memConflictLabel)
-    (fun m ↦ MemCallPre rt S σ (reg m .rsi) hm x tb m ∧ ErrArgs σ S (reg m .rsi) hm x v m ∧
+    (fun m ↦ MemCallPre rt S σ (reg m .rsi) hm x tb m ∧ ErrArgs σ S (reg m .rsi) hm x tb v m ∧
       u32Arg m .rdx < x.used)
     (fun m m' ↦ let out := reg m .rdi
       ∃ eb, MemCallPost rt S σ (reg m .rsi) hm x tb x (InRange out errBytes) eb

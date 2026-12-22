@@ -70,7 +70,7 @@ theorem back_step (hpl : Placed ExecuteMem.code k) {s0 : LS} {st : MachineState}
   obtain ⟨hpc, s, pass, rel, hon, acc, hrdi, hpc1, hfp, hit, hcnt⟩ := h
   have hwf : (c.env st.data [] [] 0).WFRo := hon.env_wf (by simp) (by simp) (by simp)
   have hm : Match (c.env st.data [] [] 0) (handlerS [] [] [] []) st.data :=
-    hon.handler_match hit (by simp) (by simp) (by simp)
+    hon.handler_match hit (by simp) (by simp) (by simp) (by simp)
   obtain ⟨hmem, hrdi', hrcx, hrax, hr14, hrdx, hrbp, hrsp⟩ := back_leaf
   have hfits : c.plan.prog.size < 2 ^ 32 :=
     (c.K.shared_plan _ _ _ _ _ hon.held.shared).fits
