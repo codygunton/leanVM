@@ -81,6 +81,9 @@ def chOk (S : SState) (o v : Nat) : Bool :=
   (List.range 3).all fun k => (List.range 8).all fun t =>
     decide (findWrite 0 (o + 8 * k + t) S.mem = some (.var (v + k), t))
 
+/-- The walk writes `0` to the `ground`'s tag, the sponge's first word. -/
+def tagOk (S : SState) : Bool := (List.range 8).all fun t => decide (findWrite 4 t S.mem = some (.lit 0, t))
+
 /-- The writes from sample `j`'s return: the `ground`'s tag and challenge `j`'s slot at `5248 + 24 j`. -/
 def limR (j : Nat) : List (Nat × Nat × Nat) := [(4, 0, 8), (0, 5256 + 24 * j, 5280 + 24 * j)]
 
@@ -89,7 +92,7 @@ challenge `j`'s limbs stored at `5248 + 24 j`. -/
 def rOk (j : Nat) (S : SState) : Bool :=
   edgeOk2 [] (rC j) (dC (j + 1)) 6 S (limR j) &&
     ((rC j).dirty ++ limR j).all (covered [] [] (rC j) (dC (j + 1))) && writesWithin S (limR j) &&
-    chOk S (5256 + 24 * j) (40 + 3 * j)
+    chOk S (5256 + 24 * j) (40 + 3 * j) && tagOk S
 
 theorem wD_ok : dOk 0 wD0.S0 = true ∧ dOk 1 wD1.S0 = true ∧ dOk 2 wD2.S0 = true ∧ dOk 3 wD3.S0 = true ∧
     dOk 4 wD4.S0 = true ∧ dOk 5 wD5.S0 = true ∧ dOk 6 wD6.S0 = true ∧ dOk 7 wD7.S0 = true ∧
@@ -102,7 +105,7 @@ theorem wR_ok : rOk 0 wR0.S0 = true ∧ rOk 1 wR1.S0 = true ∧ rOk 2 wR2.S0 = t
     rOk 4 wR4.S0 = true ∧ rOk 5 wR5.S0 = true ∧ rOk 6 wR6.S0 = true ∧ rOk 7 wR7.S0 = true ∧
     rOk 8 wR8.S0 = true ∧ rOk 9 wR9.S0 = true ∧ rOk 10 wR10.S0 = true ∧ rOk 11 wR11.S0 = true ∧
     rOk 12 wR12.S0 = true ∧ rOk 13 wR13.S0 = true ∧ rOk 14 wR14.S0 = true := by
-  unfold rOk chOk
+  unfold rOk chOk tagOk
   decide +kernel
 
 /-- **The samples' entry**: with no challenge waiting to `dC 0` (`S0`), writing the tag; with one, its limbs
@@ -113,7 +116,8 @@ theorem wE_ok : edgeOk2 [] cE (dC 0) 6 wE.S0 [(4, 0, 8)] = true ∧
       [(4, 0, 8), (0, 648, 672), (0, 5256, 5280)] = true ∧
     (cE.dirty ++ [(4, 0, 8), (0, 648, 672), (0, 5256, 5280)]).all
       (covered [(40, .var 30), (41, .var 31), (42, .var 32)] [] cE (dC 1)) = true ∧
-    writesWithin wE.S1 [(4, 0, 8), (0, 648, 672), (0, 5256, 5280)] = true ∧ chOk wE.S1 5256 30 = true := by
+    writesWithin wE.S1 [(4, 0, 8), (0, 648, 672), (0, 5256, 5280)] = true ∧ chOk wE.S1 5256 30 = true ∧
+    tagOk wE.S0 = true ∧ tagOk wE.S1 = true := by
   decide +kernel
 
 /-- The writes from the last sample's return to the challenges' copy: the return slot, challenge 15's slot. -/
