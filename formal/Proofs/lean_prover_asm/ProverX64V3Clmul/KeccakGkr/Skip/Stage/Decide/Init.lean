@@ -8,6 +8,8 @@ public meta import ProverX64V3Clmul.KeccakGkr.Skip.Stage.Checks
 
 namespace ProverX64V3Clmul.KeccakGkr.Skip.Stage
 
+open ProverX64V3Clmul.KeccakGkr.SkipClmulSkipBlockClosure1
+
 public section
 
 theorem check90_init : check90 T51 b51Offset (.at :: groupPlan 0 0) 0 0 0 = true := by

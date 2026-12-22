@@ -91,13 +91,14 @@ theorem second_pass_rel {half : ℕ} (hh : half < 2) {F1 F2 : ℕ → Ymm × Ymm
 /-- **`run_group`'s sums** depend only on the sums, the group's packs and the weights. -/
 theorem runGroup_acc_congr {sb1 sb2 : SkipBlock} {half : ℕ} (hh : half < 2) {w1 w2 : ℕ → ℕ → Ymm}
     (hacc : AccEq sb1.acc sb2.acc)
-    (hpk : ∀ x < 5, ∀ q < 16, sb1.packs x (16 * half + q) = sb2.packs x (16 * half + q))
+    (hpk : ∀ x < 5, ∀ q < 16, ∀ s : Fin 4, sb1.packs x (16 * half + q) s = sb2.packs x (16 * half + q) s)
     (hw : ∀ x < 5, ∀ k < 3, w1 x k = w2 x k) :
     AccEq (sb1.runGroup half w1).acc (sb2.runGroup half w2).acc := by
   set e1 : ℕ → ℕ → Ymm := fun x q s ↦ sb1.packs x (16 * half + q) s with he1
   set e2 : ℕ → ℕ → Ymm := fun x q s ↦ sb2.packs x (16 * half + q) s with he2
   have he : ∀ x < 5, ∀ q < 16, e1 x q = e2 x q := fun x hx q hq ↦ by
-    simp only [he1, he2, hpk x hx q hq]
+    funext s
+    simp only [he1, he2, hpk x hx q hq s]
   set vals1 : ℕ → ℕ → ℕ → Ymm := fun q c ↦
     if c = 0 then cofactor (e1 1 q) (w1 0) (e1 3 q) (w1 1) else cofactor (e1 3 q) (w1 2) (e1 0 q) (w1 3)
     with hvals1
