@@ -446,14 +446,16 @@ def DlogSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 /-- `call_once_force::{closure#0}(data, state)` (RDI, RSI), as `Once::call` calls it: `data`
 points to the word `slot` (`OnceLock::initialize`'s `Option<F>`, in its frame), which holds the
 address of `TABLE`. It takes the `Option` (writes `0` to `slot`) and builds the table at `TABLE`,
-the `Once` word untouched. -/
+the `Once` word untouched. `data`'s word is apart from the closure's stack, which it pushes to
+before it reads `data`. -/
 def TableClosurePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (slot : BitVec 64)
     (m : MachineData) : Prop :=
   RtPre rt (S + closureFrame) σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
     HintsConsts σ m (S + closureFrame) ∧
     WordAt m.dmem (reg m .rdi) 8 slot.toNat ∧ WordAt m.dmem slot 8 (addrOf tableLabel).toNat ∧
     HeapOk σ m (S + closureFrame) (slot, 8) [] ∧ Mapped m.dmem (addrOf tableLabel) (giantOff + 8) ∧
-    Disjoint [stackRegion m (S + closureFrame), (slot, 8), (addrOf tableLabel, giantOff + 8)] ∧
+    Disjoint [stackRegion m (S + closureFrame), (reg m .rdi, 8), (slot, 8),
+      (addrOf tableLabel, giantOff + 8)] ∧
     NotOwned σ [(addrOf tableLabel, giantOff + 8)] ∧ GotApart (addrOf tableLabel) (giantOff + 8)
 
 def TableClosurePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (slot : BitVec 64)
