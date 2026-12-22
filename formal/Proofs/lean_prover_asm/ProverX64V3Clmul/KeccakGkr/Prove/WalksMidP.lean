@@ -71,6 +71,8 @@ theorem e1664_cov : (c1658.dirty ++ lim0 ++ [cstk, (0, 592, 616)]).all
 theorem w1664_ok : w1664.S0.reg .rsp = some (.ptr 0 16) ∧ writesWithin w1664.S1 lim0 = true ∧
     regOf w1664.S1 .rax = .bin .add .W64 (.var 67) (.bin .mul .W64 (.var 67) (.lit 2)) := by
   heavy_decide
+/-- `w1664`'s leaf at `c1669` writes nothing. -/
+theorem w1664_ww : writesWithin w1664.S1 [] = true := by heavy_decide
 theorem e1669 : edgeOkF 18 (σ1669 w1664.S1) c1664 c1669e 8 w1664.S1 lim0 = true := by heavy_decide
 theorem e1669_cov : (c1664.dirty ++ lim0).all (covered (σ1669 w1664.S1) [] c1664 c1669e) = true := by
   heavy_decide

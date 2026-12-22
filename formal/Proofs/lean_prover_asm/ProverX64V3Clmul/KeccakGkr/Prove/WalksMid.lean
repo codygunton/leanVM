@@ -99,9 +99,35 @@ theorem e1765 : callOk2 [] [] [] c1757 c1765 8 w1757.S0 lim0 [cstk, (0, 1120, 15
 theorem e1765_cov : (c1757.dirty ++ lim0 ++ [cstk, (0, 1120, 1504)]).all
     (covered [] (exOf [] []) c1757 c1765) = true := by
   heavy_decide
-theorem e1780 : edgeOkF 18 [(99, regOf w1765.S0 .rax)] c1765 c1780 8 w1765.S0 lim0 = true := by
+/-- The scratch's walks: leaf order `w1765` = [at `1780`, at `1943`, `__rust_alloc`, at `1808`];
+`w1781` = [at `1943`, `__rust_alloc`, at `1808`]; `w1817` = [at `1808`, at `1953`,
+`__rust_alloc_zeroed`]; `w1954` = [`__rust_alloc_zeroed`]; `w1965` = [at `2633`, at `1992`]. -/
+theorem w1765_ok : isZ24 (regOf w1765.S0 .rax) = true ∧
+    writesWithin w1765.S0 [(0, 1048, 1096)] = true ∧
+    w1765.S2.reg .rsp = some (.ptr 0 8) ∧ w1765.S2.reg .rdi = some (tblB tblT0) ∧
+    w1765.S2.reg .rsi = some (.lit 8) ∧ w1765.S2.reg .r13 = some (tblR tblT0) ∧
+    writesWithin w1765.S2 [(0, 8, 16), (0, 1048, 1096)] = true ∧
+    w1765.S3.reg .rsp = some (.ptr 0 16) := by heavy_decide
+theorem w1781_ok : w1781.S1.reg .rsp = some (.ptr 0 8) ∧ w1781.S1.reg .rdi = some (tblB tblT1) ∧
+    w1781.S1.reg .rsi = some (.lit 8) ∧ w1781.S1.reg .r13 = some (tblR tblT1) ∧
+    writesWithin w1781.S1 [(0, 8, 16)] = true ∧ w1781.S2.reg .rsp = some (.ptr 0 16) := by
   heavy_decide
-theorem e1780_cov : (c1765.dirty ++ lim0).all (covered [(99, regOf w1765.S0 .rax)] [] c1765 c1780) = true := by
+theorem w1817_ok : w1817.S0.reg .rsp = some (.ptr 0 16) ∧ isZ24 (regOf w1817.S1 .rax) = true ∧
+    writesWithin w1817.S1 [] = true ∧ w1817.S2.reg .rsp = some (.ptr 0 8) ∧
+    w1817.S2.reg .rdi = some (.lit 38400) ∧ w1817.S2.reg .rsi = some (.lit 8) ∧
+    w1817.S2.reg .r14 = some (.lit 0) ∧ writesWithin w1817.S2 [(0, 8, 16)] = true := by
+  heavy_decide
+theorem w1954_ok : w1954.S0.reg .rsp = some (.ptr 0 8) ∧
+    w1954.S0.reg .rdi = some (.bin .shl .W64 (.lit 38400) (slotS 102)) ∧
+    w1954.S0.reg .rsi = some (.lit 8) ∧ w1954.S0.reg .r14 = some (slotS 102) ∧
+    writesWithin w1954.S0 [(0, 8, 16)] = true := by heavy_decide
+theorem w1965_ok : w1965.S0.reg .rsp = some (.ptr 0 16) ∧
+    w1965.S1.reg .rcx = some (.bin .shl .W64 (.lit 4800) (.var 103)) ∧
+    writesWithin w1965.S1 [(0, 144, 152), (0, 256, 304), (0, 432, 440)] = true := by heavy_decide
+
+theorem e1780 : edgeOkF 18 [(99, regOf w1765.S0 .rax), (100, quotS (.var 30))] c1765 c1780 8 w1765.S0 lim0 = true := by
+  heavy_decide
+theorem e1780_cov : (c1765.dirty ++ lim0).all (covered [(99, regOf w1765.S0 .rax), (100, quotS (.var 30))] [] c1765 c1780) = true := by
   heavy_decide
 theorem e1817a : callOk2 [(77, regOf w1765.S2 .r13)] [(.rax, 78)] [] c1765 c1817 8 w1765.S2 lim0
     [cstk] [] = true := by heavy_decide
@@ -113,9 +139,9 @@ theorem e1817b : callOk2 [(77, regOf w1781.S1 .r13)] [(.rax, 78)] [] c1781 c1817
 theorem e1817b_cov : (c1781.dirty ++ lim0 ++ [cstk]).all
     (covered [(77, regOf w1781.S1 .r13)] (exOf [(.rax, 78)] []) c1781 c1817) = true := by
   heavy_decide
-theorem e1953 : edgeOkF 18 [(101, regOf w1817.S1 .rax)] c1817 c1953 8 w1817.S1 lim0 = true := by
+theorem e1953 : edgeOkF 18 [(101, regOf w1817.S1 .rax), (102, quotS (.var 30))] c1817 c1953 8 w1817.S1 lim0 = true := by
   heavy_decide
-theorem e1953_cov : (c1817.dirty ++ lim0).all (covered [(101, regOf w1817.S1 .rax)] [] c1817 c1953) = true := by
+theorem e1953_cov : (c1817.dirty ++ lim0).all (covered [(101, regOf w1817.S1 .rax), (102, quotS (.var 30))] [] c1817 c1953) = true := by
   heavy_decide
 theorem e1965a : callOk2 [(103, regOf w1817.S2 .r14)] [(.rax, 80)] [] c1817 c1965 8 w1817.S2 lim0
     [cstk] [] = true := by heavy_decide

@@ -103,6 +103,21 @@ def cloneWords : List Write :=
 /-- The words from the clone's `Vec`s on. -/
 def wordsC : List Write := wordsM ++ cloneWords
 
+/-- `slot_log` from the division's quotient in AL (ghost `j`): `64 - lzcnt(q - 1)`. -/
+def slotS (j : Nat) : Sym :=
+  .bin .sub .W64 (.lit 64) (.un .clz .W64 (.bin .sub .W64 (.un (.zext .W8) .W32 (.var j)) (.lit 1)))
+
+/-- The table's shift, `n_log + slot_log` (`0` for `depth > 12`, directive `1775`). -/
+def tblT0 : Sym := .bin .add .W32 (.var 31) (.lit 0)
+def tblT1 : Sym := .bin .add .W32 (.var 31) (slotS 100)
+
+/-- `4800 << (t - 8)` as the code forms it (directives `1788` to `1790`). -/
+def tblX (t : Sym) : Sym := .bin .shl .W64 (.lit 4800) (.bin .merge .W8 t (.bin .add .W8 (.lit 56) t))
+
+/-- The table's capacity, `x + x / 2` (directives `1791` to `1793`), and its bytes. -/
+def tblR (t : Sym) : Sym := .bin .add .W64 (tblX t) (.bin .shr .W64 (tblX t) (.lit 1))
+def tblB (t : Sym) : Sym := .bin .mul .W64 (tblR t) (.lit 8)
+
 /-- **Before the first division** (directive `1780`): AX `99`, DL `depth`. -/
 def c1780 : Cut2 :=
   base 1780 [(.rax, .var 99), (.rdx, .var 30), (.rbx, .var 73), (.r14, .var 71), (.r13, .var 31)]

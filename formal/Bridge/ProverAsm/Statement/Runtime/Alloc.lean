@@ -151,13 +151,14 @@ def RustAllocSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
     (fun m m' ↦ (∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
       (fun p ↦ p.toNat % (reg m .rsi).toNat = 0)) ∧ m'.df = false)
 
-/-- `__rust_alloc_zeroed(size, align)` (RDI, RSI): as `__rust_alloc`, and the block holds zeros. -/
+/-- `__rust_alloc_zeroed(size, align)` (RDI, RSI): as `__rust_alloc`, and the block holds zeros;
+the direction flag clear at the call and at the return. -/
 def RustAllocZeroedSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, Spec (Kraken.label! rustAllocZeroedLabel)
-    (fun m ↦ RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ PowTwo (reg m .rsi).toNat)
+    (fun m ↦ RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ PowTwo (reg m .rsi).toNat ∧ m.df = false)
     (fun m m' ↦ let n := (reg m .rdi).toNat; let p := reg m' .rax
-      ∃ σ', Allocated rt S σ σ' m m' p n (fun p ↦ p.toNat % (reg m .rsi).toNat = 0) ∧
-        (p ≠ 0 → BytesAt m'.dmem p (List.replicate n 0)))
+      (∃ σ', Allocated rt S σ σ' m m' p n (fun p ↦ p.toNat % (reg m .rsi).toNat = 0) ∧
+        (p ≠ 0 → BytesAt m'.dmem p (List.replicate n 0))) ∧ m'.df = false)
 
 /-- `__rust_realloc(p, old, align, n)` (RDI, RSI, RDX, RCX), `GlobalAlloc::realloc` of the live
 block of `old` bytes at `p`, data memory that does not wrap around, to `n > 0` bytes: as `realloc`,
