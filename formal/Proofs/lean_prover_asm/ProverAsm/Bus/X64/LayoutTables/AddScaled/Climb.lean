@@ -358,6 +358,158 @@ theorem o1_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0)
       (by rw [gOf_some rfl]; exact hp6)
       (by rw [gOf_some rfl]; simp only [Sym.eval, envAt_vars]; rw [add_one (by omega), e24]))⟩
 
+/-- **The climb** at the path's node `j`: its parent's edge has no entry after it, climb on; else the
+parent is the entry's node, and the descent to the next leaf edge starts at the edge after the entry, by
+8 or a step at a time. Past the root (`unwrap_failed`) is unreachable. -/
+theorem ac_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : addScaledStack Sr ≤ S)
+    (hA : At2 k m0 368 Out0 (Hp σ0 m0) ac (PAc rt σ0 m0 f g tf tg) g' st) :
+    Eventually (step1 Host.exe) (fun st' => ∃ g'',
+      At2 k m0 368 Out0 (Hp σ0 m0) ac (PAc rt σ0 m0 f g tf tg) g'' st' ∨
+      At2 k m0 368 Out0 (Hp σ0 m0) (ex 0) (PEx rt σ0 m0 f g tf tg 0) g'' st' ∨
+      At2 k m0 368 Out0 (Hp σ0 m0) ed (PEd rt σ0 m0 f g tf tg) g'' st') st := by
+  have hS' : 368 ≤ S := by unfold addScaledStack at hS; omega
+  obtain ⟨t, h, kk, pre, s, post, j, hB, hsp, hj, h32, h36, h35⟩ := hA.p
+  have hc : Std0 ac = true := by decide
+  have hF := other_front hB.1 (k := kk) (by have := hB.2.1; omega)
+  have hl := split_len hsp
+  have hlen := (path_chain t h kk none hF).2.1
+  have hh := hB.1.2.2.1.1
+  have hj0 : j < (path t kk).length := by omega
+  have hj1 : j + 1 < (path t kk).length := by omega
+  obtain ⟨hbj, hszj, -, -, -, hparj, -⟩ := step_info hF hj0
+  obtain ⟨-, hw536, -⟩ := hparj hj1
+  obtain ⟨hbj1, hsz1, hl11, hw538, hidx1, hpar1, -⟩ := step_info hF hj1
+  have hr6 : (ac.regions g')[6]? = some ((stepAt t kk j).blk.1, 544) := by
+    show some (g' 32, 544) = _; rw [h32]; rfl
+  have hr7 : (ac.regions g')[7]? = some ((stepAt t kk (j + 1)).blk.1, 544) := by
+    show some (g' 36, 544) = _; rw [h36]; rfl
+  have hr7' : (ac.envAt k g' st.data).regions[7]? = some ((stepAt t kk (j + 1)).blk.1, 544) := hr7
+  have l536 := other_word hpre hS' hA hc hr6 (node_blk hB.1.1 hbj) (o := 536) (o' := 536) (w := 2)
+    (by decide) rfl (by simp only [Step.blk]; omega) hw536 (show _ < 2 ^ (8 * 2) by omega)
+  have l538 := other_word hpre hS' hA hc hr7 (node_blk hB.1.1 hbj1) (o := 538) (o' := 538) (w := 2)
+    (by decide) rfl (by simp only [Step.blk]; omega) hw538 (show _ < 2 ^ (8 * 2) by omega)
+  have hz16 := zext16 (v := (stepAt t kk (j + 1)).idx) (by omega)
+  have hult : (SBool.cmp .ult .W16 (.un (.zext .W16) .W32 (.load 6 536 2)) (.load 7 538 2)).eval
+      (ac.envAt k g' st.data) = decide ((stepAt t kk (j + 1)).idx < (stepAt t kk (j + 1)).len) := by
+    simp only [SBool.eval, Sym.eval, l536, l538, hz16]; exact cmp_ult16 (by omega) (by omega)
+  have hp7 : (Sym.ptr 7 0).eval (ac.envAt k g' st.data) = (stepAt t kk (j + 1)).addr := ptr_eval hr7'
+  have hnz : (stepAt t kk (j + 1)).addr ≠ 0 :=
+    (blk_ok hpre (List.mem_append_right _ (node_blk hB.1.1 hbj1))).2.2.2.2.2
+  have hz := c_zero (env := ac.envAt k g' st.data) (x := .ptr 7 0)
+  rw [hp7, decide_eq_false fun h0 => hnz (BitVec.eq_of_toNat_eq (by simpa using h0))] at hz
+  have e1 : (BinOp.apply .add .W64 (g' 35) (BitVec.ofNat 64 1)).toNat = j + 1 := by
+    rw [add_one (by omega), h35]
+  have cz := c_zero (env := ac.envAt k g' st.data) (x := .bin .add .W64 (.var 35) (.lit 1))
+  have c8 := c_lt8 (env := ac.envAt k g' st.data) (x := .bin .add .W64 (.var 35) (.lit 1))
+  have c7 := c_and7 (env := ac.envAt k g' st.data) (x := .bin .add .W64 (.var 35) (.lit 1))
+  simp only [Sym.eval, envAt_vars, e1] at cz c8 c7
+  -- the edge after the entry, when the parent is the entry's node
+  have hslot : ∀ hlt : (stepAt t kk (j + 1)).idx < (stepAt t kk (j + 1)).len,
+      (Sym.bin .add .W64 (.lit 552) (.bin .add .W64 (.ptr 7 0)
+        (.bin .mul .W64 (.un (.zext .W16) .W32 (.load 6 536 2)) (.lit 8)))).eval (ac.envAt k g' st.data) =
+        s.addr + BitVec.ofNat 64 (544 + 8 * (s.idx + 1)) := fun hlt => by
+    obtain ⟨-, hys⟩ := (climb_at hsp hj).1 hlt
+    simp only [Sym.eval]
+    rw [show (ac.envAt k g' st.data).base 7 + BitVec.ofInt 64 0 = _ from hp7, l536, hz16, slot_addr, hys]
+  have hidx : ∀ hlt : (stepAt t kk (j + 1)).idx < (stepAt t kk (j + 1)).len,
+      ((Sym.un (.zext .W16) .W32 (.load 6 536 2)).eval (ac.envAt k g' st.data)).toNat = s.idx := fun hlt => by
+    obtain ⟨-, hys⟩ := (climb_at hsp hj).1 hlt
+    simp only [Sym.eval]
+    rw [l536, hz16, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), hys]
+  refine At2.walk hp hA (cuts := cuts) (jt := jt) wAc
+    ⟨rfl, trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_
+  refine ⟨fun st' ⟨hm, hcd, _⟩ => ?_, fun st' ⟨hm, hcd, hpc⟩ => ?_, fun st' ⟨hm, hcd, _⟩ => ?_,
+    fun st' ⟨hm, hcd, hpc⟩ => ?_, fun st' ⟨hm, hcd, _⟩ => ?_, fun st' ⟨hm, hcd, hpc⟩ => ?_, trivial⟩
+  · -- past the root: unreachable
+    have a := hcd.1; dsimp only at a; rw [hz] at a; cases a
+  · -- climb on
+    have hge : (stepAt t kk (j + 1)).len ≤ (stepAt t kk (j + 1)).idx := by
+      have a := hcd.1; dsimp only at a; rw [sb_not, hult] at a; simpa using a
+    have hlt2 := (climb_at hsp hj).2 hge
+    have hj2 : j + 1 + 1 < (path t kk).length := by omega
+    obtain ⟨hu1, -, h640'⟩ := hpar1 hj2
+    obtain ⟨hbj2, -⟩ := step_info hF hj2
+    have l0 : (ac.envAt k g' st.data).load 7 0 8 = (stepAt t kk (j + 1 + 1)).addr :=
+      (node_load hpre hS' hA hc hB.1 hbj1 hr7 (o := 0) (by simp only [Step.blk]; omega)
+        (by rw [show off (stepAt t kk (j + 1)).blk.1 0 = (stepAt t kk (j + 1)).addr from BitVec.add_zero _]
+            exact hu1)).trans (by simp)
+    have g32 : gOf [(32, .ptr 7 0), (36, .load 7 0 8), (35, .bin .add .W64 (.var 35) (.lit 1))]
+        (ac.envAt k g' st.data) 32 = (stepAt t kk (j + 1)).addr := by rw [gOf_some rfl]; exact hp7
+    have g36 : gOf [(32, .ptr 7 0), (36, .load 7 0 8), (35, .bin .add .W64 (.var 35) (.lit 1))]
+        (ac.envAt k g' st.data) 36 = (stepAt t kk (j + 1 + 1)).addr := by rw [gOf_some rfl]; exact l0
+    refine .done _ ⟨_, .inl (next_oth (B := ac) (P' := PAc rt σ0 m0 f g tf tg)
+      (σ := [(32, .ptr 7 0), (36, .load 7 0 8), (35, .bin .add .W64 (.var 35) (.lit 1))])
+      hpre hS' hA hc hm hpc rfl rfl (by heavy_decide) (by heavy_decide) (by decide) (by decide)
+      (fun r hr b n hb => ?_) rfl (fun q hq => by simp [ac, mk] at hq)
+      ⟨t, h, kk, pre, s, post, j + 1, base_leaf hpre hS' hA hc hm (by heavy_decide) hB (gOf_cut rfl), hsp,
+        hlt2, g32, g36, by rw [gOf_some rfl]; simp only [Sym.eval, envAt_vars]; exact e1⟩)⟩
+    rcases reg_two (B := ac) (x := 32) (n0 := 544) (y := 36) (n1 := 544) rfl hr hb with
+      ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩
+    · exact ⟨by decide, by decide, by decide, _, node_blk hB.1.1 hbj1, 0, by simp only [Step.blk]; omega,
+        by rw [g32, BitVec.add_zero]; rfl⟩
+    · exact ⟨by decide, by decide, by decide, _, node_blk hB.1.1 hbj2, 0, by simp [Step.blk, h640'],
+        by rw [g36, BitVec.add_zero]; rfl⟩
+  · -- the entry's node at height 0: unreachable
+    have a := hcd.1; dsimp only at a; rw [cz] at a; simp at a
+  · -- the descent by 8
+    have a1 := hcd.1; have a2 := hcd.2.1; have a4 := hcd.2.2.2.1
+    dsimp only at a1 a2 a4
+    rw [sb_not, c8] at a1; rw [c7] at a2; rw [sb_not, hult] at a4
+    simp only [Bool.not_eq_true', decide_eq_false_iff_not, decide_eq_true_eq, Bool.not_eq_false'] at a1 a2 a4
+    obtain ⟨hpj, hys⟩ := (climb_at hsp hj).1 a4
+    have hne : pre ≠ [] := List.ne_nil_of_length_pos (by omega)
+    obtain ⟨hsb, -, hslt, hs11, hs640⟩ := s_info hF hsp
+    have hsd := slot_of_split hsp hne hsb (hs640 hne) hslt hs11
+    refine .done _ ⟨_, .inr (.inl (next_oth (B := ex 0) (P' := PEx rt σ0 m0 f g tf tg 0)
+      (σ := [(32, .ptr 7 0), (33, .un (.zext .W16) .W32 (.load 6 536 2)), (36, .bin .add .W64 (.lit 552)
+        (.bin .add .W64 (.ptr 7 0) (.bin .mul .W64 (.un (.zext .W16) .W32 (.load 6 536 2)) (.lit 8)))),
+        (35, .bin .add .W64 (.var 35) (.lit 1)), (31, .bin .add .W64 (.var 35) (.lit 1))])
+      hpre hS' hA hc hm hpc rfl rfl (by heavy_decide) (by heavy_decide) (by decide) (by decide)
+      (fun r hr b n hb => ?_) rfl (fun q hq => by simp [ex, mk] at hq)
+      ⟨t, h, kk, pre, s, post, ⟨base_leaf hpre hS' hA hc hm (by heavy_decide) hB (gOf_cut rfl), hsp, hne,
+          by rw [gOf_some rfl, hp7, hys], by rw [gOf_some rfl]; exact hidx a4,
+          by rw [gOf_some rfl]; simp only [Sym.eval, envAt_vars]; rw [e1, hpj]⟩,
+        by rw [gOf_some rfl]; simp only [Sym.eval, envAt_vars]; rw [e1]; omega,
+        by rw [gOf_some rfl]; simp only [Sym.eval, envAt_vars]; rw [e1]; omega,
+        by simp only [↓reduceIte]; rw [gOf_some (j := 36) rfl, hslot a4, gOf_some (j := 35) rfl]; simp only [Sym.eval, envAt_vars]
+           rw [e1, ← hpj]; exact hsd⟩))⟩
+    obtain ⟨rfl, rfl, rfl⟩ := reg_one (B := ex 0) (x := 36) (n0 := 8) rfl hr hb
+    exact ⟨by decide, by decide, by decide, _, node_blk hB.1.1 hsb, 544 + 8 * (s.idx + 1),
+      by simp only [Step.blk, hs640 hne]; omega, by rw [gOf_some rfl, hslot a4]; rfl⟩
+  · -- below 8 and a multiple of 8, not zero: unreachable
+    have a1 := hcd.1; have a2 := hcd.2.1; have a3 := hcd.2.2.1
+    dsimp only at a1 a2 a3
+    rw [sb_not, c8] at a1; rw [c7] at a2; rw [cz] at a3
+    simp only [decide_eq_false_iff_not, decide_eq_true_eq, Bool.not_eq_false'] at a1 a2 a3
+    omega
+  · -- the descent a step at a time
+    have a1 := hcd.1; have a3 := hcd.2.2.1
+    dsimp only at a1 a3
+    rw [c7] at a1; rw [sb_not, hult] at a3
+    simp only [decide_eq_false_iff_not, decide_eq_true_eq, Bool.not_eq_false'] at a1 a3
+    obtain ⟨hpj, hys⟩ := (climb_at hsp hj).1 a3
+    have hne : pre ≠ [] := List.ne_nil_of_length_pos (by omega)
+    obtain ⟨hsb, -, hslt, hs11, hs640⟩ := s_info hF hsp
+    have hsd := slot_of_split hsp hne hsb (hs640 hne) hslt hs11
+    refine .done _ ⟨_, .inr (.inr (next_oth (B := ed) (P' := PEd rt σ0 m0 f g tf tg)
+      (σ := [(32, .ptr 7 0), (33, .un (.zext .W16) .W32 (.load 6 536 2)), (36, .bin .add .W64 (.lit 552)
+        (.bin .add .W64 (.ptr 7 0) (.bin .mul .W64 (.un (.zext .W16) .W32 (.load 6 536 2)) (.lit 8)))),
+        (35, .lit 0), (34, .bin .and .W64 (.bin .add .W64 (.var 35) (.lit 1)) (.lit 7)),
+        (31, .bin .add .W64 (.var 35) (.lit 1))])
+      hpre hS' hA hc hm hpc rfl rfl (by heavy_decide) (by heavy_decide) (by decide) (by decide)
+      (fun r hr b n hb => ?_) rfl (fun q hq => by simp [ed, mk] at hq)
+      ⟨t, h, kk, pre, s, post, ⟨base_leaf hpre hS' hA hc hm (by heavy_decide) hB (gOf_cut rfl), hsp, hne,
+          by rw [gOf_some rfl, hp7, hys], by rw [gOf_some rfl]; exact hidx a3,
+          by rw [gOf_some rfl]; simp only [Sym.eval, envAt_vars]; rw [e1, hpj]⟩,
+        by rw [gOf_some rfl, gOf_some rfl]; simp only [Sym.eval, envAt_vars]; rw [and7_toNat, e1]
+           show 0 % 2 ^ 64 < _; omega,
+        by rw [gOf_some rfl]; simp only [Sym.eval, envAt_vars]; rw [and7_toNat, e1, hpj],
+        by rw [gOf_some (j := 36) rfl, hslot a3, gOf_some (j := 35) rfl]; show SlotD _ _ _ _ (pre.length - 0 % 2 ^ 64) _
+           rw [Nat.zero_mod, Nat.sub_zero]; exact hsd⟩))⟩
+    obtain ⟨rfl, rfl, rfl⟩ := reg_one (B := ed) (x := 36) (n0 := 8) rfl hr hb
+    exact ⟨by decide, by decide, by decide, _, node_blk hB.1.1 hsb, 544 + 8 * (s.idx + 1),
+      by simp only [Step.blk, hs640 hne]; omega, by rw [gOf_some rfl, hslot a3]; rfl⟩
+
 end
 
 end
