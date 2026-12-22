@@ -217,3 +217,41 @@ name = "ProverAsmRuntime"
 roots = []
 globs = ["ProverAsm.Runtime.Drain", "ProverAsm.Runtime.Footprint", "ProverAsm.Runtime.Witness",
   "ProverAsm.Runtime.MerkleSite"]
+
+# `F64`'s algebra: Kraken's carry-less product as the product in `GF(2)[x]`, and the reductions of
+# `gf2_64.rs` as `K`'s product.
+[[lean_lib]]
+name = "ProverAsmField"
+roots = []
+globs = ["ProverAsm.Field.+"]
+
+[[lean_lib]]
+name = "ProverAsmFieldE"
+roots = []
+globs = ["ProverAsm.FieldE.+"]
+
+# Calibration of the machine proofs of the `x86v3clmul` prover pin (Bridge's `ProverX64V3ClmulCode`): one scalar
+# function, `gf2_64::frobenius`.
+[[lean_lib]]
+name = "ProverX64V3ClmulCalib"
+roots = []
+globs = ["ProverX64V3Clmul.Calib.+"]
+
+# `ProverAsm.FieldE`'s models, with the symbolic executor.
+[[lean_lib]]
+name = "ProverX64V3ClmulField"
+roots = []
+globs = ["ProverX64V3Clmul.Field.+"]
+
+# The NTT's contracts on x86-64 (`Bridge.ProverAsm.Statement.Commit.X64`): `AdditiveNttF64::standard`.
+[[lean_lib]]
+name = "ProverAsmCommitX64"
+roots = []
+globs = ["ProverAsm.Commit.X64.+"]
+
+# Kraken's vector values lane by lane: values built from lanes, `xor`, shifts, `punpck{l,h}qdq`,
+# `pshufb`, and `pclmulqdq`/`vpclmulqdq` per immediate. Shared by the vector field libraries.
+[[lean_lib]]
+name = "ProverAsmLanes"
+roots = []
+globs = ["ProverAsm.Lanes.+"]
