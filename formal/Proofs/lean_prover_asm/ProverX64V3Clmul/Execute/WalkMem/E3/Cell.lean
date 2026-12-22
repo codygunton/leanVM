@@ -10,7 +10,8 @@ public import ProverX64V3Clmul.Execute.WalkMem.MemOps
 `Mem::store` and `Machine::bump`, inlined, read the page table's entry of cell `a`'s page (8
 bytes, read-only) and the cell (32 bytes): the walk's extra regions `5` and `6` (`cellEx`).
 
-- `On.cell_wf`: the environment with them is well formed, for a cell of the pages.
+- `On.cellEx_ok`: they are mapped, apart from the fixed regions and from each other, the cell's
+  address not `0`; `On.cell_wf`, `On.cell_wf_ro`: the environment with them is well formed.
 - `cellEx_base5`, `cellEx_base6`: their bases.
 -/
 
@@ -69,10 +70,13 @@ theorem cell_le (a : Nat) : cellBytes * (a % pageCells) + 32 ≤ pageBytes := by
   have := Nat.mod_lt a (show 0 < pageCells by decide)
   simp only [pageBytes, cellBytes, pageCells] at this ⊢; omega
 
-/-- **A cell access's environment is well formed**: the page table's entry and the cell, of a
-cell of the pages, are mapped, apart from the loop's fixed regions and from each other. -/
-theorem On.cell_wf (h : On c s L m) {a : Nat} (ha : a < pageCells * s.mem.pages)
-    (ret : BitVec 64) : (c.env m (cellEx s.hm a) [5] ret).WFRo := by
+/-- **A cell access's regions**: the page table's entry and the cell, of a cell of the pages, are
+mapped, do not wrap, and are apart from the loop's fixed regions; the cell's address is not `0`. -/
+theorem On.cellEx_ok (h : On c s L m) {a : Nat} (ha : a < pageCells * s.mem.pages) :
+    (∀ e ∈ cellEx s.hm a, (Mapped m.dmem e.1 e.2 ∧ NoWrap e.1 e.2) ∧
+      ∀ r ∈ c.fixedRegs, Apart e.1 e.2 r.1 r.2) ∧
+    Apart (s.hm.pt.ptr + BitVec.ofNat 64 (8 * (a / pageCells))) 8 (cellAddr s.hm.pg a) 32 ∧
+    cellAddr s.hm.pg a ≠ 0 := by
   have H := h.held
   obtain ⟨hpt, hcap⟩ := pt_block H ha
   have hpg := page_block (s := s) ha
@@ -86,17 +90,15 @@ theorem On.cell_wf (h : On c s L m) {a : Nat} (ha : a < pageCells * s.mem.pages)
     have hp := H.disj.2
     unfold LS.regions at hp
     exact ((List.pairwise_append.mp hp).2.2 r hr bl hbl).symm
-  refine h.env_wf (fun e he ↦ ?_) (fun e he r hr ↦ ?_) (fun j j' e e' hj hro he he' ↦ ?_)
+  refine ⟨fun e he ↦ ?_, ?_, ?_⟩
   · simp only [cellEx, List.mem_cons, List.not_mem_nil, or_false] at he
     rcases he with rfl | rfl
-    · exact ⟨sub_mapped hlivePt.2.1 hle8, sub_noWrap hlivePt.2.2 hle8 (Nat.succ_pos _)⟩
+    · exact ⟨⟨sub_mapped hlivePt.2.1 hle8, sub_noWrap hlivePt.2.2 hle8 (Nat.succ_pos _)⟩,
+        fun r hr ↦ sub_apart hlivePt.2.2 hle8 (Nat.succ_pos _) (hfixB hpt r hr)⟩
     · rw [cell_off]
-      exact ⟨sub_mapped hlivePg.2.1 hleC, sub_noWrap hlivePg.2.2 hleC (Nat.succ_pos _)⟩
-  · simp only [cellEx, List.mem_cons, List.not_mem_nil, or_false] at he
-    rcases he with rfl | rfl
-    · exact sub_apart hlivePt.2.2 hle8 (Nat.succ_pos _) (hfixB hpt r hr)
-    · rw [cell_off]; exact sub_apart hlivePg.2.2 hleC (Nat.succ_pos _) (hfixB hpg r hr)
-  · -- The entry (`5`, read-only) and the cell (`6`): in the page table's and the page's blocks.
+      exact ⟨⟨sub_mapped hlivePg.2.1 hleC, sub_noWrap hlivePg.2.2 hleC (Nat.succ_pos _)⟩,
+        fun r hr ↦ sub_apart hlivePg.2.2 hleC (Nat.succ_pos _) (hfixB hpg r hr)⟩
+  · -- The entry and the cell: in the page table's and the page's blocks.
     have hD := H.memHeld.disj
     have hc : s.hm.pt.cap ≠ 0 := fun h0 ↦ by rw [h0] at hcap; simp at hcap
     have hap : Apart s.hm.pt.ptr (8 * s.hm.pt.cap.toNat) (s.hm.pg (a / pageCells)) pageBytes := by
@@ -108,15 +110,41 @@ theorem On.cell_wf (h : On c s L m) {a : Nat} (ha : a < pageCells * s.mem.pages)
       have hptR : (s.hm.pt.ptr, 8 * s.hm.pt.cap.toNat) ∈ s.hm.rest s.mem := by
         simp only [MemHdrs.rest, pt_block_eq hc, List.mem_append, List.mem_singleton, true_or]
       exact ((List.pairwise_append.mp hP).2.2 _ hpgR _ hptR).symm
-    have hcellAp : Apart (s.hm.pt.ptr + BitVec.ofNat 64 (8 * (a / pageCells))) 8
-        (cellAddr s.hm.pg a) 32 := by
-      rw [cell_off]
-      exact (sub_apart hlivePg.2.2 hleC (by decide)
-        (sub_apart hlivePt.2.2 hle8 (by decide) hap).symm).symm
-    simp only [cellEx] at he he'
-    rcases j with _ | _ | j <;> rcases j' with _ | _ | j' <;> simp at he he' hj
-    · subst he; subst he'; exact hcellAp
-    · subst he; subst he'; exact hcellAp.symm
+    rw [cell_off]
+    exact (sub_apart hlivePg.2.2 hleC (by decide)
+      (sub_apart hlivePt.2.2 hle8 (by decide) hap).symm).symm
+  · -- The page is a live block, at a nonzero address, and the cell is past it without wrapping.
+    have hnz := (h.rt.2.2.1.2.2 _ hlivePg.1).2.2.1
+    have hnw := hlivePg.2.2
+    rw [cell_off]
+    intro h0
+    have ht := sub_toNat hnw hleC (by decide)
+    rw [h0] at ht
+    have : (s.hm.pg (a / pageCells)).toNat = 0 := by simp at ht; omega
+    exact hnz (BitVec.eq_of_toNat_eq (by simpa using this))
+
+/-- **A cell access's environment is well formed**: the page table's entry and the cell, of a
+cell of the pages, are mapped, apart from the loop's fixed regions and from each other. -/
+theorem On.cell_wf (h : On c s L m) {a : Nat} (ha : a < pageCells * s.mem.pages)
+    (ret : BitVec 64) : (c.env m (cellEx s.hm a) [5] ret).WFRo := by
+  obtain ⟨hok, hap, -⟩ := On.cellEx_ok h ha
+  refine h.env_wf (fun e he ↦ (hok e he).1) (fun e he ↦ (hok e he).2)
+    (fun j j' e e' hj hro he he' ↦ ?_)
+  simp only [cellEx] at he he'
+  rcases j with _ | _ | j <;> rcases j' with _ | _ | j' <;> simp at he he' hj
+  · subst he; subst he'; exact hap
+  · subst he; subst he'; exact hap.symm
+
+/-- **A cell access's environment, all its extra regions read-only, is well formed**: the cell's
+regions `cellEx` and the regions `ex`, each mapped, not wrapping and apart from the fixed ones. -/
+theorem On.cell_wf_ro (h : On c s L m) {a : Nat} (ha : a < pageCells * s.mem.pages)
+    {ex : List Region} (hex : ∀ e ∈ ex, (Mapped m.dmem e.1 e.2 ∧ NoWrap e.1 e.2) ∧
+      ∀ r ∈ c.fixedRegs, Apart e.1 e.2 r.1 r.2) {ro : List Nat}
+    (hro : ∀ j < 2 + ex.length, 5 + j ∈ ro) (ret : BitVec 64) :
+    (c.env m (cellEx s.hm a ++ ex) ro ret).WFRo := by
+  obtain ⟨hok, -, -⟩ := On.cellEx_ok h ha
+  refine h.env_wf_ro (fun e he ↦ (List.mem_append.mp he).elim (hok e) (hex e)) fun j hj ↦ hro j ?_
+  simp [cellEx] at hj; omega
 
 theorem cellEx_base5 (m : MachineData) (a : Nat) (ro : List Nat) (ret : BitVec 64) :
     (c.env m (cellEx s.hm a) ro ret).base 5 = s.hm.pt.ptr + BitVec.ofNat 64 (8 * (a / pageCells)) :=
@@ -132,9 +160,9 @@ section
 variable [Kraken.Labels] {env : Env} {a : Nat}
 
 omit [Host] in
-/-- `a >> 16` in 32 bits, of R15 `a`. -/
-theorem pageS_eval (h : env.regs .r15 = BitVec.ofNat 64 a) (ha : a < 2 ^ 32) :
-    (Sym.bin .shr .W32 (.un .trunc .W32 (.reg .r15)) (.lit 16)).eval env =
+/-- `a >> 16` in 32 bits, of a register `a`. -/
+theorem pageS_eval {r : Reg64} (h : env.regs r = BitVec.ofNat 64 a) (ha : a < 2 ^ 32) :
+    (Sym.bin .shr .W32 (.un .trunc .W32 (.reg r)) (.lit 16)).eval env =
       BitVec.ofNat 64 (a / pageCells) := by
   apply BitVec.eq_of_toNat_eq
   simp [Sym.eval, BinOp.apply, UnOp.apply, low, ext, Width.bits, shiftCount, shiftMask, h,
@@ -142,9 +170,9 @@ theorem pageS_eval (h : env.regs .r15 = BitVec.ofNat 64 a) (ha : a < 2 ^ 32) :
   omega
 
 omit [Host] in
-/-- `a & 0xffff` in 32 bits (`movzwl %r15w`), of R15 `a`. -/
-theorem low16_eval (h : env.regs .r15 = BitVec.ofNat 64 a) :
-    (Sym.un (.zext .W16) .W32 (.reg .r15)).eval env = BitVec.ofNat 64 (a % pageCells) := by
+/-- `a & 0xffff` in 32 bits (`movzwl`), of a register `a`. -/
+theorem low16_eval {r : Reg64} (h : env.regs r = BitVec.ofNat 64 a) :
+    (Sym.un (.zext .W16) .W32 (.reg r)).eval env = BitVec.ofNat 64 (a % pageCells) := by
   apply BitVec.eq_of_toNat_eq
   simp [Sym.eval, UnOp.apply, low, ext, Width.bits, h, pageCells]
 
