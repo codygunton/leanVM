@@ -719,8 +719,8 @@ theorem runLayers_pre : RunLayersPre 0 aRl sRl := by
 
 /-! ## `transform`, with a sink -/
 
-/-- A sink that changes nothing and takes every block. -/
-def sinkJob : SinkJob := ⟨fun _ ↦ True, fun _ _ ↦ False, fun _ _ _ _ ↦ True, fun _ _ d ↦ d, Eq⟩
+/-- A sink that changes nothing and takes every block, from every memory (`Pre` holds throughout). -/
+def sinkJob : SinkJob := ⟨fun _ ↦ True, fun _ _ ↦ False, fun _ _ _ _ ↦ True, fun _ _ d ↦ d, Eq, fun _ _ ↦ True⟩
 
 theorem claimEff_id (c : Claim) (d : DataMem) : claimEff (fun _ d ↦ d) c d = d := by
   unfold claimEff
@@ -729,7 +729,7 @@ theorem claimEff_id (c : Claim) (d : DataMem) : claimEff (fun _ d ↦ d) c d = d
   | cons _ _ ih => exact ih d
 
 theorem sinkJob_steps : sinkJob.Steps :=
-  fun _ _ _ h ↦ ⟨h, fun _ h ↦ h, fun _ _ h ↦ h, fun _ _ _ _ h ↦ h⟩
+  fun _ _ _ _ _ h _ _ _ ↦ ⟨h, fun _ h ↦ h, fun _ _ _ ↦ ⟨fun h ↦ h, fun _ h ↦ h, fun h ↦ h⟩⟩
 
 /-- The sink's calls are admissible: race-free, writing nothing. -/
 theorem sinkAdmissible (σ : RtState) (T : Nat) (sc : Scratches) (cell : BitVec 64) (Pre : DataMem → Prop)
@@ -789,7 +789,7 @@ theorem aTr_regions : aTr.regions (reg sTr .rdi) (reg sTr .rsi) nttEv nttTb =
 theorem transform_pre :
     TransformPre rt 0 σ 1 0x4000 0x5000 0x6000 scr aTr sinkJob (fun _ ↦ False) (fun _ ↦ []) sTr := by
   refine ⟨rfl, by decide, rtPre _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOk0 sTr 24 (by decide) rfl rfl (by decide) (by decide)), poolReady,
-    ⟨trivial, fun _ _ _ h ↦ h⟩, fun _ _ h ↦ h, fun _ _ ↦ trivial, tablesAt_of sTr rfl _ _ (by decide),
+    ⟨trivial, fun _ _ _ ↦ ⟨fun h ↦ h, trivial⟩⟩, fun _ _ h ↦ h, fun _ _ ↦ trivial, tablesAt_of sTr rfl _ _ (by decide),
     vtablesAt_transform, nttEv,
     nttTb, nttAt_dm, rfl,
     ⟨usizeAt_of (hold 26 (by decide)) (by decide), usizeAt_of (hold 27 (by decide)) (by decide),

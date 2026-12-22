@@ -16,7 +16,7 @@ takes that to `FlagsAt`, the flags `finish` checks:
   block's rows, with exactly that block newly done. The site's simulation gives it
   (`MerkleSinkSim.lean`); here it is a hypothesis;
 - `RepSteps`: such a call, on memory `Rep` represents, keeps `Inv` and the other blocks not done and
-  fitting (`SinkJob.Steps` gives it on all memory);
+  fitting;
 - under them, the calls in the order `bs` represent `absorbAll` over that order (`sinkRun_rep`), and
   for the Merkle representation (`MerkleRep`: the nodes and counters as `RepMem`, the flags' bytes the
   blocks done once allocated) leave `FlagsAt` of the window's blocks, the same as for the claims in
@@ -91,20 +91,13 @@ def SinkAbsorbs (π : KeccakState → KeccakState) (j : SinkJob) (Rep : DataMem 
 
 /-- **The sink's calls keep what the next calls need**, on the memories `Rep` represents: a call on a block it
 may take (`Inv`, not done, its rows fit) keeps `Inv`, and the other aligned blocks not done and fitting (a row
-of the call's own block becomes done with it). `SinkJob.Steps`
-gives it for every memory (`SinkJob.Steps.repSteps`); the Merkle site's from its simulation. -/
+of the call's own block becomes done with it). The Merkle site's simulation gives it (`repSteps_sim`). -/
 def RepSteps (j : SinkJob) (Rep : DataMem → Builder → (Nat → Bool) → Prop) (b : Nat) (blk : Nat → List K) :
     Prop :=
   ∀ d st done first, j.Inv d → ¬ j.Done d first → j.Fits b first (blk first).length d → Rep d st done →
     j.Inv (j.eff first (blk first) d) ∧
       ∀ g, 2 ^ b ∣ g → g ≠ first → ¬ j.Done d g → j.Fits b g (blk g).length d →
         ¬ j.Done (j.eff first (blk first) d) g ∧ j.Fits b g (blk g).length (j.eff first (blk first) d)
-
-theorem _root_.ProverAsm.Statement.Commit.X64.SinkJob.Steps.repSteps {j : SinkJob} (hj : j.Steps)
-    (Rep : DataMem → Builder → (Nat → Bool) → Prop) (b : Nat) (blk : Nat → List K) : RepSteps j Rep b blk :=
-  fun _ _ _ first hI _ _ _ ↦ by
-    obtain ⟨hI', -, hnd, hfit⟩ := hj first _ _ hI
-    exact ⟨hI', fun g _ hg h1 h2 ↦ ⟨hnd g hg h1, hfit b g _ hg h2⟩⟩
 
 /-- **The sink's calls represent `absorbAll`**: under `SinkAbsorbs`, the calls on distinct aligned
 blocks `bs` that the sink may take, in that order, represent `absorbAll` over their indices in that

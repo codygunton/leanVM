@@ -554,27 +554,35 @@ structure Sink where
 memory; `Done d first` that the block from `first` was handed to it already (the Merkle builder's claim
 flags); `Fits k first words d` that it takes a block of `2^k` rows from `first`, `words` words in all, in
 memory `d` (the Merkle builder: aligned, inside the tree, of the size of the blocks before, whole leaf groups
-of a cut tree). Its calls outside `Fits`, or on a block done, are the ones it panics on. -/
+of a cut tree). Its calls outside `Fits`, or on a block done, are the ones it panics on. `Pre first d` is what a
+call on the block from `first` needs of memory beyond `Inv`, which the other blocks' calls keep (the Merkle
+builder: memory representing the dispatch's progress, other claims possibly mid-block, this block not begun).
+It restricts the calls the contract covers to the memories the dispatch produces, which the pool's readiness
+(`claimReady`, kept by the other claims' steps) and the window's (`SinkJob.Ready`) carry: the sink is still
+specified on every call it gets. -/
 structure SinkJob where
   Inv : DataMem → Prop
   Done : DataMem → Nat → Prop
   Fits : Nat → Nat → Nat → DataMem → Prop
   eff : Nat → List K → DataMem → DataMem
   Same : DataMem → DataMem → Prop
+  Pre : Nat → DataMem → Prop
 
 /-- The job ready for a window of `rows` rows from `first`: `Inv`, and none of the window's blocks done (blocks
 of another window may be: `encode_lane_major`'s second half of the cosets runs on a builder the first half
-filled). -/
+filled), each with its `Pre`. -/
 def SinkJob.Ready (j : SinkJob) (first rows : Nat) (d : DataMem) : Prop :=
-  j.Inv d ∧ ∀ f, first ≤ f → f < first + rows → ¬ j.Done d f
+  j.Inv d ∧ ∀ f, first ≤ f → f < first + rows → ¬ j.Done d f ∧ j.Pre f d
 
-/-- A call keeps `Inv`, keeps every block done, makes no block but its own done, and keeps every other block
-fitting. -/
+/-- A call on an aligned block of `2^k` rows that it takes (`Inv`, `Pre`, not done, fitting) keeps `Inv`, keeps
+every block done, and keeps every other aligned block not done, fitting and with its `Pre` (a row of the call's
+own block may become done with it). -/
 def SinkJob.Steps (j : SinkJob) : Prop :=
-  ∀ f xs d, j.Inv d →
+  ∀ k f xs d, 2 ^ k ∣ f → j.Inv d → j.Pre f d → ¬ j.Done d f → j.Fits k f xs.length d →
     j.Inv (j.eff f xs d) ∧ (∀ g, j.Done d g → j.Done (j.eff f xs d) g) ∧
-      (∀ g, g ≠ f → ¬ j.Done d g → ¬ j.Done (j.eff f xs d) g) ∧
-      ∀ k g n, g ≠ f → j.Fits k g n d → j.Fits k g n (j.eff f xs d)
+      ∀ g, 2 ^ k ∣ g → g ≠ f →
+        (¬ j.Done d g → ¬ j.Done (j.eff f xs d) g) ∧ (∀ n, j.Fits k g n d → j.Fits k g n (j.eff f xs d)) ∧
+          (j.Pre g d → j.Pre g (j.eff f xs d))
 
 /-- No scratch lines: the sink neither reads nor regrows a worker's scratch. -/
 def noLines : Nat → BitVec 64 × Nat := fun _ ↦ scratchEmpty
@@ -594,7 +602,7 @@ def SinkSpec [Host] (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob) (J : Bi
     (H : DataMem → List (BitVec 64 × Nat)) : Prop :=
   ∀ σ k first xs, SpecOrStop sink.entry
     (fun m ↦ RtPre rt S σ m ∧ reg m .rdi = sink.data ∧ (reg m .rsi).toNat = first ∧
-      (reg m .rcx).toNat = xs.length ∧ KsAt m.dmem (reg m .rdx) xs ∧ j.Inv m.dmem ∧
+      (reg m .rcx).toNat = xs.length ∧ KsAt m.dmem (reg m .rdx) xs ∧ j.Inv m.dmem ∧ j.Pre first m.dmem ∧
       ¬ j.Done m.dmem first ∧ j.Fits k first xs.length m.dmem ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
       (∀ p, scratchRet m S p → ¬ J p) ∧ (∀ p, J p → ¬ σ.own p ∧ GotApart p 1) ∧
       (∀ b ∈ H m.dmem, b ∈ σ.live) ∧
@@ -683,10 +691,11 @@ def TransformArgs.regions (a : TransformArgs) (res ntt ev tb : BitVec 64) : List
 def TransformArgs.blockLog (a : TransformArgs) (T : Nat) : Nat := chosenLog T a.N a.numNtts a.start
 
 /-- A claim on blocks `start, …, stop - 1` of `2^k` rows of the window is ready for the sink: each block is not
-done and fits (the pool's per-claim `Ready`). -/
+done, fits and has its `Pre` (the pool's per-claim `Ready`). -/
 def TransformArgs.claimReady (a : TransformArgs) (j : SinkJob) (k : Nat) (c : Claim) (d : DataMem) : Prop :=
   ∀ i, c.start ≤ i → i < c.stop →
-    ¬ j.Done d (a.firstRow + i * 2 ^ k) ∧ j.Fits k (a.firstRow + i * 2 ^ k) (2 ^ k * a.numNtts) d
+    ¬ j.Done d (a.firstRow + i * 2 ^ k) ∧ j.Fits k (a.firstRow + i * 2 ^ k) (2 ^ k * a.numNtts) d ∧
+      j.Pre (a.firstRow + i * 2 ^ k) d
 
 /-- The sink's effect on block `i` of `2^k` rows of the window, handed its finished rows. -/
 def TransformArgs.blockEff (a : TransformArgs) (j : SinkJob) (k i : Nat) : DataMem → DataMem :=
