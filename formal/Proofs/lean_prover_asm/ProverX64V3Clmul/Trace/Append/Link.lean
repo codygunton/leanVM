@@ -116,7 +116,7 @@ structure TG where
 /-- **The run's ghosts**: the runtime at the entry `σ0`; the frame `F` (RSP `F + 216` at the entry);
 the `RowSet` `sf`; the TLS block `tbk` (`IN_TASK` at `xorIt tbk`); `WORKER_ID`'s cell; `T` threads,
 this one `w0`; the pool at `p`, its workers at `wp`; the workers' blocks of thread-local storage
-`tbs`, `SCRATCH` at `@DTPOFF` `off`; each table's ghosts `g`. -/
+`tbs`, `SCRATCH` at `@DTPOFF` `off`, their lines at the entry `lines0`; each table's ghosts `g`. -/
 structure AGhost where
   σ0 : RtState
   F : BitVec 64
@@ -129,6 +129,7 @@ structure AGhost where
   wp : BitVec 64
   tbs : Nat → BitVec 64
   off : Nat
+  lines0 : Nat → BitVec 64 × Nat
   g : Tbl → TG
 
 namespace AGhost
@@ -194,6 +195,23 @@ def LineOff (S n : Nat) (A : AGhost) (m0 : MachineData) (q : BitVec 64) : Prop :
   ¬ low A.F S q ∧ ¬ upper A.F q ∧ (∀ t, n ≤ t.idx → ¬ (A.g t).K q) ∧ ¬ PoolMem A.p A.wp A.T m0.dmem q ∧
     ¬ InRange A.it 1 q ∧ GotApart q 1
 
+/-- **The bytes `RowSet::append` writes for its caller**, from its entry `m0`: each table's `RowSet`
+words, old chunks' buffer and old chunks (`TG.Wr`), the pool's memory, the workers' scratches at the
+entry. -/
+def AppW (A : AGhost) (m0 : MachineData) (q : BitVec 64) : Prop :=
+  (∃ tb, (A.g tb).Wr tb A.sf q) ∨ PoolMem A.p A.wp A.T m0.dmem q ∨
+    (2 ≤ A.T ∧ ∃ i < A.T, InScratch (scratchCell (A.tbs i) A.off) (A.lines0 i) q)
+
+/-- What the run may have changed so far, from the entry `m0`: the runtime's memory and the
+unmapped, the call's stack, `AppW`, `IN_TASK` (set during a dispatch, clear between two). -/
+def AppMay (S : Nat) (A : AGhost) (m0 : MachineData) (q : BitVec 64) : Prop :=
+  A.σ0.own q ∨ (m0.dmem.get? q).isNone ∨ scratch m0 (S + 224) q ∨ AppW A m0 q ∨ InRange A.it 1 q
+
+/-- A block live at the entry that the run keeps live: none of the tables' old chunks' buffers and
+none of the workers' lines at the entry. -/
+def AGhost.KeepBlk (A : AGhost) (b : BitVec 64 × Nat) : Prop :=
+  (∀ tb, b ∉ (A.g tb).hc0.block 24) ∧ (2 ≤ A.T → ∀ i < A.T, b ≠ lineBlock (A.lines0 i))
+
 /-- **The workers' scratches** after `n` tables, the runtime at `σ`, memory `d`: in place with some
 lines (`TlsScratch`), each scratch's bytes `LineOff`. -/
 def Scratches (S n : Nat) (A : AGhost) (m0 : MachineData) (σ : RtState) (d : DataMem) : Prop :=
@@ -237,7 +255,8 @@ structure AppendPre (rt : Runtime) (S Sw Sd : Nat) (A : AGhost) (m0 : MachineDat
   fpWr : ∀ tb t q, tb.idx < t.idx → (A.g t).FP q → ¬ (A.g tb).Wr tb A.sf q
   fpIt : ∀ tb q, (A.g tb).FP q → ¬ InRange A.it 1 q
   fpPool : ∀ tb q, (A.g tb).FP q → ¬ PoolMem A.p A.wp A.T m0.dmem q
-  scratch : Scratches S 0 A m0 A.σ0 m0.dmem
+  scratch : 2 ≤ A.T → TlsScratch A.σ0 A.T A.tbs A.off A.lines0 m0.dmem ∧
+    ∀ i < A.T, ∀ q, InScratch (scratchCell (A.tbs i) A.off) (A.lines0 i) q → LineOff S 0 A m0 q
 
 /-- **After `n` tables**, the runtime at `σ`, memory `d`, from the entry `m0`: data memory kept; the
 later tables' footprints as at the entry, their kept bytes not the runtime's, their bytes in no live
@@ -246,7 +265,8 @@ registers' words (`upper`) neither the runtime's nor in a live block; the pool b
 dispatches, its workers' array as at the entry; the entry's saved registers and return address in
 the frame (`PSaved`); the frame's words the later tables read: the parts at `F + 88` (`KECCAK`'s
 dispatch reuses the word), their end at `F + 128`, their count at `F + 152`; the workers' scratches
-(`Scratches`). -/
+(`Scratches`); memory changed only where the run may (`AppMay`); the runtime owning only what it
+owned at the entry or was unmapped; the blocks live at the entry that the run keeps (`KeepBlk`) live. -/
 structure Link (rt : Runtime) (S n : Nat) (A : AGhost) (m0 : MachineData) (σ : RtState) (d : DataMem) :
     Prop where
   kept : Kept m0.dmem d
@@ -262,6 +282,9 @@ structure Link (rt : Runtime) (S n : Nat) (A : AGhost) (m0 : MachineData) (σ : 
   wlast : WordAt d (slot A.F 128) 8 (A.Q0.ent A.Q0.P).toNat
   wP : WordAt d (slot A.F 152) 8 A.Q0.P
   scratch : Scratches S n A m0 σ d
+  same : SameOutside m0.dmem d (AppMay S A m0)
+  ownSub : ∀ q, σ.own q → A.σ0.own q ∨ (m0.dmem.get? q).isNone
+  liveKeep : ∀ b ∈ A.σ0.live, A.KeepBlk b → b ∈ σ.live
 
 end
 
