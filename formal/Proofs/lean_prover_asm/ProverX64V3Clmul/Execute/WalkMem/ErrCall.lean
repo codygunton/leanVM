@@ -19,7 +19,7 @@ blocks, and the error at `out`.
 
 namespace ProverX64V3Clmul.Execute.WalkMem
 
-open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
+open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Hints (GPowHdr TableMem)
 open ProverAsm.Model.Hints (babyTable)
 open ProverX64V3Clmul.KeccakGkr (toNat_sub_of_le not_isNone_of_isSome)
@@ -218,6 +218,7 @@ theorem limW_of_slot {env : Env} (hb0 : env.regions[0]? = some (c.R - 8#64, fram
 
 /-! ## The error's exit -/
 
+omit [Host] in
 /-- **The fault's tag from its bytes**: a `NewErrAt` whose fault bytes `f` hold the `u32` `t` has
 `t` at `24`. -/
 theorem NewErrAt.tag {d : DataMem} {out : BitVec 64} {f : Nat → Option UInt8} {pc : Nat}
