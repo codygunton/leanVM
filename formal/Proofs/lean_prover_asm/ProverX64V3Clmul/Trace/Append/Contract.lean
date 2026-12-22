@@ -26,15 +26,36 @@ def rowSetAppendSym : Label :=
 the callee-saved registers `m`'s and data memory kept (`Saved`), the direction flag clear; the
 runtime's return (`RtPost` with the call's `S + 224` bytes of stack) from the entry's state `A.σ0`,
 memory changed only in the runtime's memory, the stack and the bytes the run writes (`AppW`); the
-runtime owning only what it owned, was unmapped or was a worker's lines (`AGhost.Fresh`); the
-workers' scratches in place; every block live
-at the entry but the tables' old chunks' buffers and the workers' old lines still live. -/
+runtime owning only what it owned, was unmapped, was a worker's lines or a table's old chunks' buffer
+(`AGhost.FreshN`); the workers' scratches in place; every block live at the entry but the tables' old
+chunks' buffers and the workers' old lines still live. -/
 def RowSetAppendPost [Kraken.Labels] (rt : Runtime) (S : Nat) (A : AGhost) (m m' : MachineData) : Prop :=
   Saved m m' ∧ m'.df = false ∧ ∃ σ' lines',
     RtPost rt (S + 224) A.σ0 σ' (AppW A m) m m' ∧
-    (∀ q, σ'.own q → A.Fresh m q) ∧
+    (∀ q, σ'.own q → A.FreshN (Tbl.kec.idx + 1) m q) ∧
     (2 ≤ A.T → TlsScratch σ' A.T A.tbs A.off lines' m'.dmem) ∧
     ∀ b ∈ A.σ0.live, A.KeepBlk b → b ∈ σ'.live
+
+/-- **The bytes `AppendPre` reads at the entry `m`**, besides the call's frame and the runtime's: each
+table's footprint and kept bytes, the pool's memory, the workers' scratches. -/
+def AppReads (A : AGhost) (m : MachineData) (q : BitVec 64) : Prop :=
+  (∃ t, (A.g t).FP q ∨ (A.g t).K q) ∨ (2 ≤ A.T ∧ PoolMem A.p A.wp A.T m.dmem q) ∨
+    (2 ≤ A.T ∧ ∃ i < A.T, InScratch (scratchCell (A.tbs i) A.off) (A.lines0 i) q)
+
+/-- **`AppendPre` survives a frame** (the statement; to be proved): from an entry `m` where it holds
+to a later entry `m'` with the same RSP, arguments and direction flag, the runtime at a state `σ'`
+with its call precondition and the stack in no live block, the bytes `AppReads` unchanged and not the
+runtime's, each table's bytes in no live block still in none, its blocks and the workers' lines still
+live: `AppendPre` at `m'` with the runtime at `σ'`. -/
+def AppendPreFrame [Kraken.Labels] (rt : Runtime) (S Sw Sd : Nat) : Prop :=
+  ∀ (A : AGhost) (m m' : MachineData) (σ' : RtState), AppendPre rt S Sw Sd A m →
+    reg m' .rsp = reg m .rsp → reg m' .rdi = reg m .rdi → reg m' .rsi = reg m .rsi →
+    reg m' .rdx = reg m .rdx → m'.df = false →
+    RtPre rt (S + 224) σ' m' → (∀ q, scratchRet m' (S + 224) q → ¬ InLive σ' q) →
+    (∀ q, AppReads A m q → m'.dmem.get? q = m.dmem.get? q ∧ ¬ σ'.own q) →
+    (∀ t q, (A.g t).Z q → ¬ InLive σ' q) → (∀ t, ∀ b ∈ (A.g t).B, b ∈ σ'.live) →
+    (2 ≤ A.T → ∀ i < A.T, 0 < (A.lines0 i).2 → lineBlock (A.lines0 i) ∈ σ'.live) →
+    AppendPre rt S Sw Sd { A with σ0 := σ' } m'
 
 /-- **`RowSet::append`'s contract** for the thread whose block of thread-local storage is at `tbk`:
 for every choice of the ghosts with that block, from an entry satisfying `AppendPre`, the return with

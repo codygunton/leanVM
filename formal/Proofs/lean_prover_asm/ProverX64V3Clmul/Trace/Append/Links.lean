@@ -260,7 +260,7 @@ theorem run_step (hpre : AppendPre rt S Sw Sd A m0) {n : Nat} {σ σ' : RtState}
     (hWm : ∀ q, X.W q → AppMay S A m0 q) (hFr : ∀ q, X.Freed q → A.Fresh m0 q)
     (hfr : KeccakGkr.Frame rt σ σ' (X.W1 S m) X.Freed m d) (hlive : σ'.live = X.liveAfter σ.live) :
     Kept m0.dmem d.dmem ∧ Scratches S n A m0 σ' d.dmem ∧ SameOutside m0.dmem d.dmem (AppMay S A m0) ∧
-      (∀ q, σ'.own q → A.Fresh m0 q) ∧ ∀ b ∈ A.σ0.live, A.KeepBlk b → b ∈ σ'.live := by
+      (∀ q, σ'.own q → A.FreshN n m0 q) ∧ ∀ b ∈ A.σ0.live, A.KeepBlk b → b ∈ σ'.live := by
   have hFF : FrameFit S A.F := (hpre.thyp .xor).frame
   have hFlo := hFF.lo
   obtain ⟨-, -, -, hrsp0⟩ := hpre.pro.nums
@@ -309,10 +309,11 @@ theorem run_step (hpre : AppendPre rt S Sw Sd A m0) {n : Nat} {σ σ' : RtState}
     · exact hown2 q (hco q hq) (hcm q hq) (hnW q (.inl hq)).2
   · refine (hfr.2.2.2.1 q fun h ↦ ?_).trans (hl.same q hq)
     rcases h with h | h | h | h
-    · rcases hl.ownSub q h with h | h | h
+    · rcases hl.ownSub q h with (h | h | h) | ⟨t, -, h⟩
       · exact hq (.inl h)
       · exact hq (.inr (.inl h))
       · exact hq (.inr (.inr (.inr (.inl (.inr (.inr ⟨h.1, h.2.imp fun _ h' ↦ ⟨h'.1, .inr h'.2⟩⟩))))))
+      · exact hq (.inr (.inr (.inr (.inl (.inl ⟨t, .inr (.inl h)⟩)))))
     · rcases h with h | h
       · exact hq (hWm q h)
       · refine hq (.inr (.inr (.inl ?_)))
@@ -326,8 +327,8 @@ theorem run_step (hpre : AppendPre rt S Sw Sd A m0) {n : Nat} {σ σ' : RtState}
     · exact hq (.inr (.inl (KeccakGkr.isNone_of_kept hl.kept h)))
   · rcases hfr.2.2.2.2.1 q ho with h | h | h
     · exact hl.ownSub q h
-    · exact .inr (.inl (KeccakGkr.isNone_of_kept hl.kept h))
-    · exact hFr q h
+    · exact .inl (.inr (.inl (KeccakGkr.isNone_of_kept hl.kept h)))
+    · exact .inl (hFr q h)
   · rw [hlive]
     refine X.mem_liveAfter (hl.liveKeep b hb0 hK) fun hpos hf ↦ ?_
     have hin : InRange b.1 b.2 b.1 := by simpa [InRange] using hpos
@@ -358,7 +359,7 @@ theorem link_step (hpre : AppendPre rt S Sw Sd A m0) {tb : Tbl} (hk : tb ≠ .ke
     {st1 : MachineState} (hpc1 : st1.pc = Host.addrOf (K0 + tb.bt.nxt))
     (hat : BAt rt S σ X m X.Freed (X.liveAfter σ.live) st1.data) :
     ∃ σ', Link rt S tb.next.idx A m0 σ' st1.data.dmem ∧
-      DEntry tb.next K0 rt S Sw Sd (A.dg tb.next st1.data) st1 := by
+      DEntry tb.next K0 rt S Sw Sd (A.dg tb.next st1.data) σ' st1 := by
   have hidx : tb.next.idx = tb.idx + 1 := tb.idx_next hk
   obtain ⟨⟨hrsp, hdf, hmem, ⟨σ', hfr, hlive⟩, -⟩, hrbx, hr14⟩ := hat
   set d := st1.data with hd
@@ -390,16 +391,22 @@ theorem link_step (hpre : AppendPre rt S Sw Sd A m0) {tb : Tbl} (hk : tb ≠ .ke
     · exact h1 hf
     · exact KeccakGkr.not_isNone_of_isSome h2 hf
     · exact h3 (hL0 q hf)
-  have hlowF : ∀ q, low A.F S q ∨ upper A.F q → ¬ A.Fresh m0 q ∧ (m0.dmem.get? q).isSome := fun q hq ↦ by
-    have hn := hlowN q hq
-    have hm := hpre.pro.mapped hn.1 hn.2
-    refine ⟨hnFresh q (hsc0 q ?_) hm fun h ↦ ?_, hm⟩
-    · rw [KeccakGkr.scratchRet_iff (by omega) (by omega)]; omega
-    · rcases hq with hq | hq
-      · exact h.1 hq
-      · exact h.2.1 hq
-  have hKF : ∀ t q, (A.g t).K q → ¬ A.Fresh m0 q := fun t q hq ↦
-    hnFresh q (hKown t q hq) (hKmap t q hq) fun h ↦ h.2.2.1 t (Nat.zero_le _) hq
+  have hlowF : ∀ q, low A.F S q ∨ upper A.F q → ¬ A.FreshN (tb.idx + 1) m0 q ∧ (m0.dmem.get? q).isSome :=
+    fun q hq ↦ by
+      have hn := hlowN q hq
+      have hm := hpre.pro.mapped hn.1 hn.2
+      have hsr : scratchRet m0 (S + 224) q := by
+        rw [KeccakGkr.scratchRet_iff (by omega) (by omega)]; omega
+      refine ⟨fun hf ↦ hf.elim (hnFresh q (hsc0 q hsr) hm fun h ↦ ?_) fun ⟨t, _, b, hb, hin⟩ ↦ ?_, hm⟩
+      · rcases hq with hq | hq
+        · exact h.1 hq
+        · exact h.2.1 hq
+      · -- An old chunks' buffer is live at the entry; the stack is in no live block.
+        obtain ⟨t', -, hbt⟩ := A.of_mem_Bd ((hpre.rtab t).bBuf b hb)
+        exact hpre.pro.stackLive q hsr ⟨b, hpre.pro.bLive b (A.mem_Bd (Nat.zero_le _) hbt), hin⟩
+  have hKF : ∀ t q, tb.idx < t.idx → (A.g t).K q → ¬ A.FreshN (tb.idx + 1) m0 q := fun t q ht hq hf ↦
+    hf.elim (hnFresh q (hKown t q hq) (hKmap t q hq) fun h ↦ h.2.2.1 t (Nat.zero_le _) hq)
+      fun ⟨t', ht', hb⟩ ↦ hpre.kBuf t' t q (by omega) hq hb
   -- The step's effect on the runtime and on memory.
   have hkd : Kept m0.dmem d.dmem := fun q h ↦ hfr.1 q (hl.kept q h)
   have hown2 : ∀ q, ¬ σ.own q → (m.dmem.get? q).isSome → ¬ X.Freed q → ¬ σ'.own q := fun q h1 h2 h3 ho ↦ by
@@ -407,10 +414,11 @@ theorem link_step (hpre : AppendPre rt S Sw Sd A m0) {tb : Tbl} (hk : tb ≠ .ke
     · exact h1 h
     · exact KeccakGkr.not_isNone_of_isSome h2 h
     · exact h3 h
-  have hown3 : ∀ q, ¬ A.Fresh m0 q → (m0.dmem.get? q).isSome → ¬ σ.own q ∧ ¬ X.Freed q ∧ ¬ σ'.own q :=
+  have hown3 : ∀ q, ¬ A.FreshN (tb.idx + 1) m0 q → (m0.dmem.get? q).isSome →
+      ¬ σ.own q ∧ ¬ X.Freed q ∧ ¬ σ'.own q :=
     fun q h1 h2 ↦
     have hs : ¬ σ.own q := fun ho ↦ h1 (hl.ownSub q ho)
-    have hf : ¬ X.Freed q := fun hf ↦ h1 (hFr q hf)
+    have hf : ¬ X.Freed q := fun hf ↦ h1 (.inl (hFr q hf))
     ⟨hs, hf, hown2 q hs (hl.kept q h2) hf⟩
   have hrspm : (rspOf m).toNat = A.F.toNat := by
     rw [show rspOf m = reg m .rsp from rfl, hb.rsp, hXF]
@@ -435,10 +443,11 @@ theorem link_step (hpre : AppendPre rt S Sw Sd A m0) {tb : Tbl} (hk : tb ≠ .ke
   -- A later table's kept byte, but `IN_TASK`: as before the step, not the runtime's after it.
   have hKkeep : ∀ t, tb.idx < t.idx → ∀ q, (A.g t).K q → ¬ InRange A.it 1 q →
       d.dmem.get? q = m.dmem.get? q := fun t ht q hq hit ↦ by
-    obtain ⟨hs, hf, -⟩ := hown3 q (hKF t q hq) (hKmap t q hq)
+    obtain ⟨hs, hf, -⟩ := hown3 q (hKF t q ht hq) (hKmap t q hq)
     exact hsame q hs (fun h ↦ (hW q (.inl ⟨h, hit⟩)).2.1 t ht hq) hf (fun h ↦ hKlow t q hq (hscr q h))
       (hl.kept q (hKmap t q hq))
-  have hKown' : ∀ t q, (A.g t).K q → ¬ σ'.own q := fun t q hq ↦ (hown3 q (hKF t q hq) (hKmap t q hq)).2.2
+  have hKown' : ∀ t q, tb.idx < t.idx → (A.g t).K q → ¬ σ'.own q := fun t q ht hq ↦
+    (hown3 q (hKF t q ht hq) (hKmap t q hq)).2.2
   have hfp : ∀ t, tb.idx < t.idx → ∀ q, (A.g t).FP q → d.dmem.get? q = m0.dmem.get? q := fun t ht q hq ↦
     (hKkeep t ht q (hpre.fpK t q hq) (hpre.fpIt t q hq)).trans (hl.fp t (by omega) q hq)
   -- The frame's words and the saved registers' words, kept.
@@ -476,7 +485,7 @@ theorem link_step (hpre : AppendPre rt S Sw Sd A m0) {tb : Tbl} (hk : tb ≠ .ke
     refine
       { kept := hkd
         fp := fun t ht q hq ↦ hfp t (by omega) q hq
-        own := fun t _ q hq ↦ hKown' t q hq
+        own := fun t ht q hq ↦ hKown' t q (by omega) hq
         zLive := fun t ht q hz ⟨b, hb', hin⟩ ↦
           hl.zLive t ht q hz ⟨b, X.mem_of_liveAfter (hlive ▸ hb'), hin⟩
         bLive := fun t ht b hbB ↦ by
@@ -586,7 +595,7 @@ theorem link_step (hpre : AppendPre rt S Sw Sd A m0) {tb : Tbl} (hk : tb ≠ .ke
       (hpre.len _).of_agree fun i hi ↦ hfp' _ (hlenFP i hi), hpre.lenNw _,
       fun i hi hlow ↦ hKlow tb.next _ (hpre.fpK _ _ (hlenFP i hi)) hlow,
       by rw [hpre.P]; exact hfw (by omega) hl.wP, by rw [hent]; exact hfw (by omega) (hl.wlast hle),
-      hfw (by omega) htls, hfw (by omega) hsf, σ', ?_⟩
+      hfw (by omega) htls, hfw (by omega) hsf, ?_⟩
     · rw [hpc1, Tbl.bt_nxt tb hk]
       rfl
     exact
@@ -595,20 +604,25 @@ theorem link_step (hpre : AppendPre rt S Sw Sd A m0) {tb : Tbl} (hk : tb ≠ .ke
         cap := by simp
         lowOk := fun q hq ↦ ⟨hkd q (hlowF q (.inl hq)).2, (hL.frame q (.inl hq)).1,
           fun ⟨b, hb, _⟩ ↦ by simp [VecHdr.block] at hb⟩
-        keep := fun q ⟨t, _, hK⟩ ↦ ⟨rfl, hKown' t q hK, fun ⟨b, hb, _⟩ ↦ by simp [VecHdr.block] at hb⟩
+        keep := fun q ⟨t, ht, hK⟩ ↦ ⟨rfl, hKown' t q (by omega) hK, fun ⟨b, hb, _⟩ ↦ by simp [VecHdr.block] at hb⟩
         kept := fun _ h ↦ h
         lowLive := fun q hq ↦ (hL.frame q (.inl hq)).2
         zLive := fun q ⟨t, ht, hz⟩ ↦ hL.zLive t (by omega) q hz
         bLive := fun b hb ↦ by
           obtain ⟨t, ht, hbt⟩ := A.of_mem_Bd hb
-          exact hL.bLive t (by omega) b hbt }
+          exact hL.bLive t (by omega) b hbt
+        laL := hfr.2.2.1
+        liveL := fun _ h ↦ h
+        ownL := fun _ h ↦ .inl h
+        growL := fun _ h hn ↦ absurd h hn
+        freshT := fun q ⟨b, hb, _⟩ ↦ by simp [VecHdr.block] at hb }
 
 /-- **From a table's join's end to the next table's dispatch**: `between_spec`, then the next
 table's hypotheses with the canonical ghosts, the link before it (`link_step`). -/
 theorem link_next (hcode : Placed code K0) (hfree : FreeSpec rt S) (hpre : AppendPre rt S Sw Sd A m0)
     {tb : Tbl} (hk : tb ≠ .kec) {st : MachineState} (h : BJoin tb K0 rt S A m0 st) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ σ, Link rt S tb.next.idx A m0 σ st'.data.dmem ∧
-      DEntry tb.next K0 rt S Sw Sd (A.dg tb.next st'.data) st') st := by
+      DEntry tb.next K0 rt S Sw Sd (A.dg tb.next st'.data) σ st') st := by
   obtain ⟨hpc, σ, X, hH, hXF, hXsf, hXtls, hb, hl, hW, hWm, hFr⟩ := h
   exact (between_spec hfree (tb.bt_ok hk) hcode (by rw [hH, tb.bt_H hk]) hb (by rw [hpc, tb.bt_off hk])).mono
     fun st1 ⟨hpc1, hat⟩ ↦ link_step hpre hk hXF hXsf hXtls hb hl hW hWm hFr hpc1 hat

@@ -102,14 +102,16 @@ variable [Kraken.Labels]
 
 /-- What the `KECCAK` table's inline path takes, at `.LBB507_603` with memory `m0`'s: the job's
 layout `L` and its invariant (`AppendInv`, its environment at `F + 96`), the tasks' ranges
-consecutive, the frame data memory and none of the job's bytes, the task count at `F + 128`. -/
+consecutive, the frame data memory and in no row, its spill bytes (`F + 32` to `F + 56`) none of the
+job's bytes, the task count at `F + 128`. -/
 structure InCtxK (L : AppendLayout) (F : BitVec 64) (m0 : MachineData) : Prop where
   hc : Consecutive L.pos L.len
   inv : AppendInv .krow L m0.dmem
   data : L.data = slot F 96
   frameMapped : Mapped m0.dmem (F - 8#64) 176
   frameNw : NoWrap (F - 8#64) 176
-  frJ : ∀ q, InRange (F - 8#64) 176 q → ¬ L.J .krow q
+  frRows : ∀ q, InRange (F - 8#64) 176 q → OffRows .krow L q
+  spillJ : ∀ q, InRange (slot F 32) 24 q → ¬ L.J .krow q
   n : WordAt m0.dmem (slot F 128) 8 L.n
 
 /-- What the loops keep at task `t`: RSP the frame, the direction flag clear, RDX the environment's
@@ -165,10 +167,8 @@ omit [Kraken.Labels] in
 theorem InCtxK.hJ {L : AppendLayout} {F : BitVec 64} {m0 : MachineData} (h : InCtxK L F m0) :
     ∀ p, scratchRet (spillM F m0) 0 p → ¬ L.J .krow p := fun p hp ↦ by
   rw [spillM_scratchRet0] at hp
-  refine h.frJ p ?_
-  have hnw := h.frameNw
-  unfold NoWrap at hnw
-  rw [show F + 48#64 = F - 8#64 + BitVec.ofNat 64 56 by bv_omega] at hp
+  refine h.spillJ p ?_
+  rw [show F + 48#64 = slot F 32 + BitVec.ofNat 64 16 by unfold slot; bv_omega] at hp
   exact inRange_shift hp (by decide) (by decide)
 
 omit [Kraken.Labels] in
@@ -177,7 +177,7 @@ theorem InCtxK.frame_eq {L : AppendLayout} {F : BitVec 64} {m0 : MachineData} (h
     {t j : Nat} {d : DataMem} (hm : MemAt (spillM F m0) 0 (doneTo .krow L 0 t j m0.dmem) d) {q : BitVec 64}
     (hq : InRange (F - 8#64) 176 q) : d.get? q = m0.dmem.get? q := by
   rw [hm q spillM_scratch0]
-  exact doneTo_out h.hc (fun i h0 hi hr ↦ h.frJ q hq (.inr ⟨i, h0, hi, hr⟩)) 0 t j _
+  exact doneTo_out h.hc (fun i h0 hi hr ↦ h.frRows q hq i h0 hi hr) 0 t j _
 
 end
 
@@ -562,7 +562,7 @@ variable [Host]
 
 /-- **The `KECCAK` dispatch's inline path** (`PInline`, memory `d0`): with the job's layout `L` (its
 environment at `F + 96`, its `n` tasks) and its invariant in memory, the tasks' ranges consecutive
-and the rows apart, the frame data memory and none of the job's bytes, and the pool `PoolAt` with
+and the rows apart, the frame data memory and in no row, its spill bytes none of the job's bytes, and the pool `PoolAt` with
 its bytes, the workers' array and the statics in no row, the row-copy loops reach `.LBB507_634`,
 where the `drain` path's join ends too: RSP `F`, the direction flag clear, the table's rows `pos 0`
 to `pos n` their bytes and every other byte as before (`AppendBytes` outside no byte), data memory
@@ -573,7 +573,8 @@ theorem kec_inline {K0 : Nat} (hcode : Placed code K0) {F it : BitVec 64} {n C :
     (hL : L.data = slot F 96) (hLn : L.n = n) {st : MachineState}
     (h : PInline .kec F it n C dp T d0 st) (hinv : AppendInv .krow L st.data.dmem)
     (hfm : Mapped st.data.dmem (F - 8#64) 176) (hfnw : NoWrap (F - 8#64) 176)
-    (hfr : ∀ q, InRange (F - 8#64) 176 q → ¬ L.J .krow q)
+    (hfr : ∀ q, InRange (F - 8#64) 176 q → OffRows .krow L q)
+    (hsp : ∀ q, InRange (slot F 32) 24 q → ¬ L.J .krow q)
     (hpool : PoolAt p wp T st.data.dmem)
     (hpr : ∀ q, (InRange p poolBytes q ∨ InRange wp (workerBytes * T) q ∨ Statics q) →
       OffRows .krow L q) :
@@ -583,7 +584,7 @@ theorem kec_inline {K0 : Nat} (hcode : Placed code K0) {F it : BitVec 64} {n C :
       Kept st.data.dmem st'.data.dmem ∧ PoolAt p wp T st'.data.dmem) st := by
   obtain ⟨hpc, -, ⟨hrsp, hdf, -⟩, hpn⟩ := h
   have hp := kecISeg_placed hcode
-  have hx : InCtxK L F st.data := ⟨hc, hinv, hL, hfm, hfnw, hfr, hLn ▸ hpn⟩
+  have hx : InCtxK L F st.data := ⟨hc, hinv, hL, hfm, hfnw, hfr, hsp, hLn ▸ hpn⟩
   refine Eventually.mono (kin_loop hp hx (hpc.trans (hp.label (j := 0) rfl)) hrsp hdf rfl)
     fun st' ⟨hpc', hrsp', hdf', hk, hm⟩ ↦ ?_
   have hrun : ∀ q, ¬ False → st'.data.dmem.get? q =

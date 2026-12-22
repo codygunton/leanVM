@@ -457,12 +457,12 @@ theorem xpublish_at {kp kw : Nat} (hpp : Placed Tbl.xor.pseg kp) (hpw : Placed T
     Eventually (step1 Host.exe) (fun st' ↦ ∃ σ' d2, XCall F Sw σ σ' st.data.dmem d2 ∧
       ((∃ p' wp, (∀ q, pubW .xor F Sw (xorIt tb) p' wp T d2 q → ¬ InLive σ' q ∧
           (low F S q → frameW .xor F q ∨ wakeSt F Sw q)) ∧
-        PCall .xor kp Sd rt σ' F (xorIt tb) cell n C dp p' wp T w0 Sw d2 st') ∨
+        PCall .xor kp Sd rt σ' F (xorIt tb) cell n C dp p' wp T w0 Sw d2 st' ∧ PoolAt p' wp T d2) ∨
         PInline .xor F (xorIt tb) n C dp T d2 st')) st := by
   refine Eventually.bind (xpub_head hpp htls hplt hy he hx hrs hst) fun st1 ⟨σ', d2, hxc, hrs2, h1⟩ ↦ ?_
   have main : Eventually (step1 Host.exe) (fun st' ↦ (∃ p' wp, (∀ q, pubW .xor F Sw (xorIt tb) p' wp T d2 q →
       ¬ InLive σ' q ∧ (low F S q → frameW .xor F q ∨ wakeSt F Sw q)) ∧
-      PCall .xor kp Sd rt σ' F (xorIt tb) cell n C dp p' wp T w0 Sw d2 st') ∨
+      PCall .xor kp Sd rt σ' F (xorIt tb) cell n C dp p' wp T w0 Sw d2 st' ∧ PoolAt p' wp T d2) ∨
       PInline .xor F (xorIt tb) n C dp T d2 st') st1 := by
     rcases h1 with h1 | h1
     · obtain ⟨hy', hpool⟩ := he.phyp hy hrs2
@@ -478,7 +478,8 @@ theorem xpublish_at {kp kw : Nat} (hpp : Placed Tbl.xor.pseg kp) (hpw : Placed T
         · exact hk q (hpK q (.inl h))
         · exact hk q (hpK q (.inr (.inr ⟨i, hi, ho, hin⟩)))
         · exact ⟨fun hl ↦ (hrs2.lowOk q (wakeSt_low hy.frame he.sw h)).2.2 hl, fun _ ↦ .inr h⟩
-      exact Eventually.mono (pub_pool .xor hpp hpw hy' hpp' hwake h1) fun st' h' ↦ .inl ⟨p', wp, hoff, h'⟩
+      exact Eventually.mono (pub_pool .xor hpp hpw hy' hpp' hwake h1) fun st' h' ↦
+        .inl ⟨p', wp, hoff, h'.1, hpp'.pre.pool⟩
     · exact .done _ (.inr h1)
   exact Eventually.mono main fun st' h' ↦ ⟨σ', d2, hxc, h'⟩
 
