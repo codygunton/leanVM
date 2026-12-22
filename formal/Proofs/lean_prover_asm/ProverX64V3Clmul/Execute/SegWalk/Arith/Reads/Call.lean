@@ -233,6 +233,123 @@ theorem rc_frame {B : Cut2} {Q : (Nat → BitVec 64) → MachineData → Prop} {
       · exact not_isNone_of_isSome (hmap0 q b n hb i hi) h
     · exact ha (.inr (.inl ⟨hOU, fun q b n hb i hi he ↦ hr ⟨q, b, n, hb, i, hi, he⟩⟩))
 
+/-- A call's argument `trunc32` of a ghost, as `u32Arg`. -/
+theorem u32_trunc {A : Cut2} {g : Nat → BitVec 64} {d : MachineData} {S : SState} {d1 : MachineData}
+    (hm : Match (A.envAt k g d) S d1) {rg : Reg64} {v : Nat}
+    (h : S.reg rg = some (.un .trunc .W32 (.var v))) :
+    u32Arg d1 rg = ((g v).setWidth 32).toNat := by
+  show ((d1.regs.get64 rg).setWidth 32).toNat = _
+  rw [hm.regs rg _ h]
+  show (((g v).setWidth 32).setWidth 64 |>.setWidth 32).toNat = _
+  simp [BitVec.toNat_setWidth]
+
+/-- A cut's ghosts across a call whose results are `res`: `gC`'s, the others kept. -/
+theorem gC_keep {σ' : List (Nat × Sym)} {res : List (Reg64 × Nat)} {env : Env} {d2 : MachineData}
+    {j : Nat} (hσ : σ'.lookup j = none) (hres : res.find? (fun q ↦ q.2 == j) = none) :
+    gC σ' res [] env d2 j = env.vars j := by
+  simp [gC, hres, sv, hσ, Sym.eval]
+
+/-- **A call of `over` from a cut**: on its segment as `sc` (RSP `R`), the walk's leaf calling
+`over(sa, c)` and returning to `B` with RAX the ghost `x`: the machine at `B` on its segment as
+`over c`'s, the bucket of `c` at the ghost `x`, or a stop entry. -/
+theorem over_call (H : r.Hyp k) {A B : Cut2} {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st st1 : MachineState} (hA : r.At k A Q g st)
+    (hArs : A.rs = rsFS ++ []) (hAb : A.born = []) (hBrs : B.rs = rsFS ++ [])
+    (hBb : B.bounds = bds) (hBal : B.aliases = [])
+    (hArsp : A.S.reg .rsp = some (.ptr 0 8)) {S : SState}
+    (hm : Match (A.envAt k g st.data) S st1.data)
+    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call overLabel B.i)) {x v : Nat}
+    (hok : callOk2 [] [(.rax, x)] [] A B 3 S limR climS [] = true)
+    (hcov : (A.dirty ++ limR ++ climS).all (covered [] (exOf [(.rax, x)] []) A B) = true)
+    (hrsp : S.reg .rsp = some (.ptr 0 0)) (hrdi : S.reg .rdi = some (.ptr 1 0))
+    (hrsi : S.reg .rsi = some (.un .trunc .W32 (.var v)))
+    (hx : ghKeys.all (· != x) = true) {sc : SegMem GPow} {X : SegHdrs → Prop}
+    (hS : r.Seg sc X st.data) {c : Nat} (hc : ((g v).setWidth 32).toNat = c)
+    (hQ : ∀ g' d2, Gh r.c r.isXor r.aa r.ab r.ac g' → (∀ j, j ≠ x → g' j = g j) →
+      r.Seg (sc.over c).2 (fun h ↦ OverF sc c x g' h d2) d2 → Q' g' d2) :
+    Eventually (step1 Host.exe) (fun st2 ↦ (∃ g', r.At k B Q' g' st2) ∨ AtStop st2) st1 := by
+  have P := H.pre
+  obtain ⟨hg, hdf, -⟩ := hA.p
+  have hr : rspOf st.data = r.c.R := cut_rsp hArs hArsp hA
+  obtain ⟨b0, b1, -⟩ := base_fs (k := k) hArs (g := g) (d := st.data)
+  have hr1 : rspOf st1.data = r.c.R - 8#64 := by
+    show st1.data.regs.get64 .rsp = _
+    rw [hm.regs .rsp _ hrsp]
+    show (A.envAt k g st.data).base 0 + BitVec.ofInt 64 0 = _
+    rw [b0, hg.base]
+    exact BitVec.add_zero _
+  have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
+  obtain ⟨h8, e8, -⟩ := frame_bounds P
+  have hw1 : SameOutside st.data.dmem st1.data.dmem (InRange (r.c.R - 8#64) 8) := fun p hp ↦
+    hm.sameOutside_within hA.wf (callOk2_lim hok) p fun ⟨q, hq, b, sz, hb, h1, h2⟩ ↦ hp (by
+      simp only [limR, List.mem_singleton] at hq
+      subst hq
+      rw [regions_gh (k := k) hArs hg] at hb
+      simp only [List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
+      obtain ⟨rfl, rfl⟩ := hb
+      exact inRange_nat (by rw [e8] at h1 ⊢; omega) (by rw [e8] at h2 ⊢; omega))
+  have hdf1 : st1.data.df = false := hm.df.trans hdf
+  obtain ⟨σ2, h2, tb2, -, hPc, hpost⟩ := Seg.call P hS hr hdf hr1 hdf1 hk1 hw1
+  have hrdi1 : reg st1.data .rdi = r.c.sa := by
+    show st1.data.regs.get64 .rdi = _
+    rw [hm.regs .rdi _ hrdi]
+    show (A.envAt k g st.data).base 1 + BitVec.ofInt 64 0 = _
+    rw [b1, hg.sa]
+    exact BitVec.add_zero _
+  have hc1 : u32Arg st1.data .rsi = c := (u32_trunc hm hrsi).trans hc
+  rw [← hrdi1] at hPc
+  have hsp := H.over σ2 h2 sc r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh tb2
+  unfold SpecOrStop at hsp
+  beta_reduce at hsp
+  refine Eventually.bind (hA.callS (Stp := AtStop) (B := B) (σ := []) (res := [(.rax, x)])
+    (resM := []) (p := 3) (cp := []) (H' := r.OutU) (P' := r.PF Q')
+    (Rc := r.Rc (A.envAt k g st.data))
+    (Pc := fun m ↦ SegCallPre r.c.rt r.c.S σ2 (reg m .rdi) h2 sc r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh tb2 m)
+    (Qc := fun m m' ↦ SegCallPost r.c.rt r.c.S σ2 (reg m .rdi) h2 sc r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh
+      tb2 (sc.over (u32Arg m .rsi)).2 (fun _ ↦ False)
+      (fun h' m' ↦ ∃ i ≤ h'.x.over.mask, (h'.x.over.ctrl i).toNat < 0x80 ∧
+        h'.x.over.key i = u32Arg m .rsi ∧ reg m' .rax = bucketAt h'.x.overCtrl i + 8#64 ∧
+        CellAt m'.dmem (reg m' .rax) (sc.over (u32Arg m .rsi)).1) m m')
+    hm hpc hsp hPc rfl hok ?_) ?_
+  · intro st2 hq
+    rw [hc1, hrdi1] at hq
+    obtain ⟨hsv, hdf2, ⟨σ3, h3, tb3, hs3, i, hi, hf, hkey, hrax, hcell⟩, hchg⟩ := hpost hq
+    have hgx : ∀ j, j ≠ x → gC [] [(.rax, x)] [] (A.envAt k g st.data) st2.data j = g j :=
+      fun j hj ↦ gC_keep rfl (by simp [Ne.symm hj])
+    have hg2 : Gh r.c r.isXor r.aa r.ab r.ac (gC [] [(.rax, x)] [] (A.envAt k g st.data) st2.data) := by
+      simp only [ghKeys, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true,
+        bne_iff_ne, ne_eq] at hx
+      obtain ⟨h17, h20, h56, h57, h58, h59, h62⟩ := hx
+      exact ⟨(hgx 17 h17).trans hg.base, (hgx 20 h20).trans hg.sa,
+        (hgx 56 h56).trans hg.aa, (hgx 57 h57).trans hg.ab,
+        (hgx 58 h58).trans hg.ac, (hgx 59 h59).trans hg.tag,
+        (hgx 62 h62).trans hg.lk⟩
+    have hgxx : gC [] [(.rax, x)] [] (A.envAt k g st.data) st2.data x = reg st2.data .rax := by
+      simp [gC]
+    refine ⟨⟨rc_frame hA hAb (mapped_fs P hArs hA) fun a hne ↦ ?_, fun a h ↦ h.1,
+      fun q b n hb i hi ↦ Rc.apart hb hi, hsv.2, fun rg hrg ↦ hsv.1 rg hrg⟩,
+      (fun _ h ↦ by cases h), fresh2_none (by rw [hBrs]; decide), no_al hBal,
+      bounds_of P hBrs hBb hg2, fun a ha ↦ ?_, hg2, hdf2, hQ _ _ hg2 hgx ?_⟩
+    · rcases hchg a hne with h | h | h
+      · obtain ⟨-, -, hnw⟩ := frame_bounds P
+        have hnwS : NoWrap r.c.sa 272 := P.on.held.disj.1 _ List.mem_cons_self
+        have hS' := (ProverX64V3Clmul.Runtime.inRange_iff hnwS).1 h
+        exact .inl (inLim_of (by rw [regions_gh (k := k) hArs hg]; rfl) (by omega) (by omega))
+      · exact .inr (.inl h)
+      · exact .inr (.inr h)
+    · rcases ha with ha | ha
+      · exact .inl (covered_all (gC_gok [] [(.rax, x)] [] _ _) hcov ha)
+      · exact .inr (.inl ha)
+    · refine ⟨?_, σ3, h3, tb3, hs3, ⟨i, hi, hf, hkey, ?_⟩, ?_⟩
+      · obtain ⟨-, hown, -⟩ := ProverX64V3Clmul.Execute.SegWalk.ReadK.over_fields sc c
+        rw [hown]
+        exact hS.1
+      · rw [hgxx, hrax]
+      · rw [hgxx]
+        exact hcell
+  · intro st2 h
+    exact .done _ (h.imp (fun h ↦ ⟨_, h⟩) id)
+
 end RC
 
 end
