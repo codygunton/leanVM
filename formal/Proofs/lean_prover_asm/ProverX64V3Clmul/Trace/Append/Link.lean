@@ -230,7 +230,8 @@ for `XOR`), each keeping its bytes and the later tables' (`AGhost.dg`); the tabl
 the pool at `p` (`PoolPre`), its memory kept by every table, apart from the vtables' slots; each
 table's footprint `FP` holding what its hypotheses read (the parts' words, the table's `RowSet` words
 and its length `start`, its chunks' pointers, the sources, the statics, `WORKER_ID`'s cell, its
-vtable's slot), among its kept bytes, those the resize keeps or in a block it keeps live, apart from
+vtable's slot), among its kept bytes and, for each earlier table's dispatch, among those its resize
+keeps or in a block it keeps live (not the table's own: its chunks' header is in neither), apart from
 what the earlier tables write (`TG.Wr`), from `IN_TASK` and from the pool; the workers' scratches
 (`Scratches`). -/
 structure AppendPre (rt : Runtime) (S Sw Sd : Nat) (A : AGhost) (m0 : MachineData) : Prop where
@@ -258,7 +259,7 @@ structure AppendPre (rt : Runtime) (S Sw Sd : Nat) (A : AGhost) (m0 : MachineDat
   len : ∀ tb, WordAt m0.dmem (A.sf + BitVec.ofNat 64 (tb.H + 24)) 8 (A.g tb).start
   lenNw : ∀ tb : Tbl, NoWrap (A.sf + BitVec.ofNat 64 (tb.H + 24)) 8
   fpK : ∀ tb q, (A.g tb).FP q → (A.g tb).K q
-  fpKr : ∀ tb q, (A.g tb).FP q → (A.g tb).Kr q ∨ ∃ b ∈ (A.g tb).B, InRange b.1 b.2 q
+  fpKr : ∀ tb t q, tb.idx < t.idx → (A.g t).FP q → A.Krd tb q ∨ ∃ b ∈ A.Bd tb, InRange b.1 b.2 q
   fpWr : ∀ tb t q, tb.idx < t.idx → (A.g t).FP q → ¬ (A.g tb).Wr tb A.sf q
   fpIt : ∀ tb q, (A.g tb).FP q → ¬ InRange A.it 1 q
   fpPool : ∀ tb q, (A.g tb).FP q → ¬ PoolMem A.p A.wp A.T m0.dmem q
