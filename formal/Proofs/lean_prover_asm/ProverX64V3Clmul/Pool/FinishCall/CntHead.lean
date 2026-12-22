@@ -199,6 +199,8 @@ end
 
 /-! ## The head -/
 
+public section
+
 section
 variable [Host] {k : Nat}
 
@@ -471,6 +473,8 @@ theorem cnt_head (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S Sw Sd Sa 
         · exact .inl h'
         · exact .inr (hun _ h')
         · exact h'.elim
+
+end
 
 end
 
