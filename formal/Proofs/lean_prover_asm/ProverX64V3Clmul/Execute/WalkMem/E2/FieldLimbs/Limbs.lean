@@ -137,7 +137,7 @@ variable [Host] {k : Nat} {c : Ctx} {s : LS} {L i n : Nat} {hp sp : BitVec 64} {
 /-- **One limb's put**: `put_cell` of limb `j` at `fp + base + j`, the first `j` put; its stop and
 error ends are `HintPost`'s, its continuations put `j + 1` limbs. -/
 theorem limb_put (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S)
-    (hC : MemConflictSpec c.rt c.S) (hSp : MemSpreadSpec c.rt c.S) (hbaby : BabyBlocksPos)
+    (hC : MemConflictSpec c.rt c.S) (hSp : MemSpreadSpec c.rt c.S)
     {value base len : Nat} (hv1 : s.r.fp + value < maxCells)
     (hle : s.r.fp + base + len ≤ maxCells) {P : PutCode} (hW : PutWalks P true) {j : Nat}
     (hj : j < len) {s1 : LS} {m1 : MachineData} (h : PutSt c true s L m P.rs m1 s1 m1)
@@ -158,7 +158,7 @@ theorem limb_put (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S)
   have hstep : ∀ {r}, putEach s.mem (s.r.fp + base) (j + 1) (fl s value) = r ↔
       s1.mem.put a (fl s value j) = r := by
     intro r; rw [putEach_succ, hpe, ha]; rfl
-  refine (put_cell k hpl c hG hC hSp hbaby P true hW s s1 L m m1 h a (fl s value j) ha' hr hrr hmr
+  refine (put_cell k hpl c hG hC hSp P true hW s s1 L m m1 h a (fl s value j) ha' hr hrr hmr
     hv he0 he8 he16 i hi).mono fun st hp ↦ ?_
   rcases hp with hstop | ⟨hpc, kl, s', eb, f, hon, hst, herr, hfresh, hput, hks, hes⟩ |
     ⟨hpc, s', hst, hput, hrm⟩
