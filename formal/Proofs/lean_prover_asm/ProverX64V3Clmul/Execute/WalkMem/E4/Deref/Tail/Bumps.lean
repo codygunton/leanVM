@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Tail.Common
+public import ProverX64V3Clmul.Execute.WalkMem.BabyBlocks
 public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Common
 
 /-!
@@ -109,7 +110,7 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.retLeaf (h : On c s L m) {ex 
 /-- **`Mem::grow(ma, a)`**, called at `st1` (RSP `R - 8`, the memory of `mv`, at which the loop is
 at `s`), `a` at or past `used`: at the return `j`, the loop at `s` with the `Mem` grown, a step from
 `mv`, the callee-saved registers and the frame above `R` kept; or a stop. -/
-theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.growCall (hg : MemGrowSpec c.rt c.S) (hbaby : BabyBlocksPos) {mv : MachineData}
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.growCall (hg : MemGrowSpec c.rt c.S) {mv : MachineData}
     (h : On c s L mv) {env : Env} {j : Nat} {st1 : MachineState}
     (hpc : Stop.Ok env k st1 (.call memGrowLabel j)) (hd : st1.data.dmem = mv.dmem)
     (hdf : st1.data.df = false) (hrsp : rspOf st1.data = c.R - 8#64)
@@ -137,7 +138,7 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.growCall (hg : MemGrowSpec c.
     obtain ⟨-, σ'', hm'', tb'', hrp, -⟩ := hQ
     exact hrp.1
   obtain ⟨σ', hm', tb', hon, hstep, -, hfr⟩ :=
-    h.of_memCall hrsp hk hs (fun _ h ↦ h.elim) hQ (fun _ h ↦ h.elim) hrsp2' hbaby
+    h.of_memCall hrsp hk hs (fun _ h ↦ h.elim) hQ (fun _ h ↦ h.elim) hrsp2' babyBlocksPos
   exact cont st2 hpc2 σ' hm' tb' hon hstep (fun r hr ↦ hsv.1 r hr)
     fun p hp ↦ (hfr p hp id).trans (by rw [hd])
 
@@ -252,7 +253,7 @@ end
 /-- **From `5262` to the bump of `a2`** (`5265`): `Mem::grow(a2)` first when `used ≤ a2`. At `5265`
 the loop at `s1`, `a2` covered, the machine bumped there `x`'s. -/
 theorem to_bump2 (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
-    (hbaby : BabyBlocksPos) (h0 : On c s0 L m0) {a2 a3 : Nat} (h : AtBump c s0 L m0 a2 a3 s m)
+    (h0 : On c s0 L m0) {a2 a3 : Nat} (h : AtBump c s0 L m0 a2 a3 s m)
     (hrsi : reg m .rsi = c.ma) {R : MachineState → Prop}
     (hstop : ∀ st, AtStop st → Eventually (step1 Host.exe) R st)
     (cont : ∀ st : MachineState, st.pc = Host.addrOf (k + 5265) → ∀ s1 : LS,
@@ -285,7 +286,7 @@ theorem to_bump2 (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
     obtain ⟨honv, hstv, hfrv⟩ := hon.retLeaf hwf hm1 hw0 (by decide) (m' := atR c st1.data) rfl rfl
       (atR_rsp _)
     have hrunv := h.run.next h0 honv hstv hfrv
-    refine honv.growCall hg hbaby hpc1 rfl (hm1.df.trans hon.df) (rsp_call hm1 hrsp0)
+    refine honv.growCall hg hpc1 rfl (hm1.df.trans hon.df) (rsp_call hm1 hrsp0)
       (reg_ma hm1 hrdi0) ((hm1.regs .rsi _ hrsi0).trans h.r13) ha2 hge hstop
       fun st2 hpc2 σ' hm' tb' hon2 hst2 hcs hfr2 ↦ ?_
     have hrun2 := hrunv.next h0 hon2 hst2 hfr2
@@ -319,7 +320,7 @@ theorem to_bump2 (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
 when `used ≤ a3`. At `5285` the loop at `s2`, `a3` covered, the machine bumped there the bumps' of
 `a2` then `a3` of `s1`'s. -/
 theorem bump2 (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
-    (hbaby : BabyBlocksPos) (h0 : On c s0 L m0) {a2 a3 : Nat} (h : AtBump c s0 L m0 a2 a3 s m)
+    (h0 : On c s0 L m0) {a2 a3 : Nat} (h : AtBump c s0 L m0 a2 a3 s m)
     (hlt : a2 < s.mem.used) (hcnt : (s.mem.cells a2).count + 1 < 2 ^ 32) {R : MachineState → Prop}
     (hstop : ∀ st, AtStop st → Eventually (step1 Host.exe) R st)
     (cont : ∀ st : MachineState, st.pc = Host.addrOf (k + 5285) → ∀ s2 : LS,
@@ -354,7 +355,7 @@ theorem bump2 (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
     obtain ⟨honv, hstv, -, hfrv⟩ := hon.bumpLeaf hlt hcnt hm1 hb1 (m' := atR c st1.data) rfl rfl
       (atR_rsp _)
     have hrunv := h.run.next h0 honv hstv hfrv
-    refine honv.growCall hg hbaby hpc1 rfl (hm1.df.trans hon.df) (rsp_call hm1 hrsp1)
+    refine honv.growCall hg hpc1 rfl (hm1.df.trans hon.df) (rsp_call hm1 hrsp1)
       (reg_ma hm1 hrdi1) ((hm1.regs .rsi _ hrsi1).trans h.r15) ha3 (by rw [hbu]; exact hge) hstop
       fun st2 hpc2 σ' hm' tb' hon2 hst2 hcs hfr2 ↦ ?_
     have hrun2 := hrunv.next h0 hon2 hst2 hfr2
@@ -482,7 +483,7 @@ theorem bump3 (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {a2 a3 : Nat}
 `Drow` table's `n` rows a multiple of `CHUNK`) or `5330` (else, R13 the chunks' pointer, RBX
 their count), `Bumped` with the machine `derefBumps`; or a stop. -/
 theorem tail_bumps (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
-    (hbaby : BabyBlocksPos) (h0 : On c s0 L m0) {o1 a2 a3 : Nat}
+    (h0 : On c s0 L m0) {o1 a2 a3 : Nat}
     (h : AtTail c s0 L m0 o1 a2 a3 s m) (hcnt : s.mem.CountsLe ∧ s.mem.counts + 2 < 2 ^ 32)
     {R : MachineState → Prop} (hstop : ∀ st, AtStop st → Eventually (step1 Host.exe) R st)
     (cont : ∀ st : MachineState, ∀ n, RowsAt st.data.dmem (c.slot 1584) (tableHdr s0.rh 3) n →
@@ -492,12 +493,12 @@ theorem tail_bumps (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
           reg st.data .rbx = BitVec.ofNat 64 (tableHdr s0.rh 3).chunks.length) →
       ∀ s', Bumped c s0 L m0 (derefBumps s.mem a2 a3) s' st.data → Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + 5262)⟩ := by
-  refine to_bump2 hpl hg hbaby h0 ⟨h.run, h.same, h.lt2, h.lt3, h.regs.2.1, h.regs.2.2⟩ h.regs.1
+  refine to_bump2 hpl hg h0 ⟨h.run, h.same, h.lt2, h.lt3, h.regs.2.1, h.regs.2.2⟩ h.regs.1
     hstop fun st1 hpc1 s1 hb1 hlt1 he1 hc1 hn1 ↦ ?_
   rw [state_eta hpc1]
   have hc2 : (s1.mem.cells a2).count + 1 < 2 ^ 32 := by
     rw [hc1]; have := hcnt.1 a2; omega
-  refine bump2 hpl hg hbaby h0 hb1 hlt1 hc2 hstop fun st2 hpc2 s2 hb2 hlt2 he2 hc2' hn2 ↦ ?_
+  refine bump2 hpl hg h0 hb1 hlt1 hc2 hstop fun st2 hpc2 s2 hb2 hlt2 he2 hc2' hn2 ↦ ?_
   rw [state_eta hpc2]
   have hc3 : (s2.mem.cells a3).count + 1 < 2 ^ 32 := by
     rw [hc2', bump_cells]
