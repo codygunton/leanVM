@@ -159,6 +159,13 @@ theorem HeadCore.size {s : LS} {m : MachineData} (H : HeadCore c a L s m) :
   have hPA := c.K.shared_plan _ _ _ _ _ H.on.held.shared
   exact ⟨hPA.nonempty, hPA.fits⟩
 
+/-- The step count is a `u64`: at most the limit `L`, a word of the frame (`2128`). -/
+theorem HeadCore.stepsLt {s : LS} {m : MachineData} (H : HeadCore c a L s m) : s.r.steps < 2 ^ 64 := by
+  have hL := lt_of_wordAt (H.on.slots.1 (2128, 8, L) (by simp [slotWords]))
+  have := H.lim.2.1
+  simp only at hL
+  omega
+
 /-- **A head's leaf**: the core kept, with RBP and R14 as the leaf says. -/
 theorem HeadCore.leaf {s : LS} {m m' : MachineData} (H : HeadCore c a L s m) {ex : List Region}
     {ro : List Nat} {ret : BitVec 64} (hwf : (c.env m ex ro ret).WFRo) {S : SState}
@@ -293,7 +300,8 @@ theorem head_A (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
     have H' := H.leaf hwf hm' r3sp r3bp r314 w3 f3
     have rg : ∀ {r : Reg64} {v : Sym}, wA.S3.reg r = some v → reg st'.data r = v.eval env :=
       fun h ↦ hm'.regs _ _ h
-    refine .done _ (.inl ⟨s, false, H'.on, H'.acc, rel, hw, he, pcLt, fpLt, by rw [rg r3rcx]; exact hrcx,
+    refine .done _ (.inl ⟨s, false, H'.on, H'.acc, rel, hw, he, pcLt, fpLt, H.stepsLt,
+      by rw [rg r3rcx]; exact hrcx,
       .inl ⟨hpc', by rw [rg r3rdx, e2, hpe], ?_, H'.r14, ?_⟩⟩)
     · rw [rg r3rax, hf0]; rfl
     · rw [rg r3rbx]; rfl
