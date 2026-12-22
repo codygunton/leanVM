@@ -1,23 +1,13 @@
 module
 
-public import Elf.X64.Sym.Types
+public import Elf.X64.Sym.Exec
 
 /-!
 # The segment worker (x86-64): the `retain` loops' symbolic values
 
-The ghosts the `retain` loops' walks (`Worker.Walks`) give at their edges, named, so that the
-walks' checks (`Worker.RetainWalks`) state them and the bit lemmas (`Worker.RetainBits`) evaluate
-them. Region 16 (and 17) is the edge's window on the control bytes.
-
-- `grpMaskS r`: `PMOVMSKB` of the 16 bytes at region `r` (bit `i` the top bit of byte `i`);
-- `fullMaskS`, `nextMaskS`: ghost 77 at a group's load (`NOT` of the mask, 32-bit; at a next group,
-  the mask's complement merged into its low 16 bits);
-- `fiveS x`: ghost 79, `-5 ctz(x)`; `blsrS x`: `x & (x - 1)`, 32-bit;
-- `idxS b`, `beforeS b`: ghosts 88 and 89 from the bucket's end `b`: `((ctrl - b) >> 3) * 5⁻¹` and
-  `(index - 16) & mask`;
-- `emptyMaskS r`: the `EMPTY` (`0xFF`) bytes' mask of the group at region `r` (`PCMPEQB` with
-  all ones, then `PMOVMSKB`); `runsLtS`: the runs of non-`EMPTY` bytes before and from the bucket
-  shorter than a group; `eraseByteS`, `eraseGrowthS`: ghosts 92 and 93.
+The ghosts the `retain` loops' walks give at their edges, named. `Worker.Walks` checks the edges'
+ghosts against them (its walks' leaves are checked in their own module); `Worker.RetainBits`
+evaluates them. Region 16 (and 17) is an edge's window on the control bytes.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Worker
@@ -26,74 +16,57 @@ open NativeRustcX64
 
 @[expose] public section
 
-/-- Byte `i`'s top bit, at bit `i`, of the 16 bytes whose words `src 0`, `src 8` gives. -/
-def topBitS (src : Nat → Sym) (i : Nat) : Sym :=
-  .bin .shl .W64 (.bin .shr .W64 (.un (.bytes (i % 8) 1) .W64 (src (8 * (i / 8)))) (.lit 7))
-    (.lit i)
+/-- **The top bits of the 16 bytes at region `r`** (`VPMOVMSKB` of a group's load): the walks'
+`movmskB 16` of its two lanes. -/
+def grpMaskS (r : Nat) : Sym := movmskB 16 [.load r 0 8, .load r 8 8]
 
-/-- The 16 bytes' top bits (`PMOVMSKB`), their words `src 0`, `src 8`. -/
-def topBitsS (src : Nat → Sym) : Sym :=
-  (List.range' 1 15).foldl (fun s i ↦ .bin .or .W64 s (topBitS src i)) (topBitS src 0)
+/-- `group0`'s mask (to `headA`, `headB`): `NOT r32` of the top bits. -/
+def notGrpS (r : Nat) : Sym := .un .not .W32 (grpMaskS r)
 
-/-- `PMOVMSKB` of the 16 bytes at region `r`. -/
-def grpMaskS (r : Nat) : Sym := topBitsS fun o ↦ .load r o 8
-
-/-- Ghost 77 at the first group's load: `NOT` (32-bit) of its mask. -/
-def fullMaskS (r : Nat) : Sym := .un .not .W32 (grpMaskS r)
-
-/-- Ghost 77 at a next group's load: the mask's complement in its low 16 bits. -/
-def nextMaskS (r : Nat) : Sym :=
+/-- `groupA`'s and `groupB`'s mask: the top bits with their low 16 complemented
+(`XOR r16, -1`). -/
+def mergeGrpS (r : Nat) : Sym :=
   .bin .merge .W16 (grpMaskS r) (.bin .xor .W16 (grpMaskS r) (.lit 18446744073709551615))
 
-/-- `TZCNT`, 32-bit. -/
-def ctzS (x : Sym) : Sym := .un .ctz .W32 x
+/-- Ghost 79 from the mask `x` (`headA`/`groupA` to `bucketA`, and B's): `-tzcnt - 4 tzcnt`. -/
+def step79S (x : Sym) : Sym :=
+  .bin .add .W64 (.un .neg .W64 (.un .ctz .W32 x))
+    (.bin .mul .W64 (.un .neg .W64 (.un .ctz .W32 x)) (.lit 4))
 
-/-- Ghost 79 at a bucket: `-ctz(x) + 4 (-ctz(x))`, `-5 j`. -/
-def fiveS (x : Sym) : Sym :=
-  .bin .add .W64 (.un .neg .W64 (ctzS x)) (.bin .mul .W64 (.un .neg .W64 (ctzS x)) (.lit 4))
-
-/-- `BLSR`, 32-bit: the lowest set bit cleared. -/
+/-- Ghost 77 after a bucket (`bucketA`/`mirA` to `headA`, and B's): `x & (x - 1)` on 32 bits. -/
 def blsrS (x : Sym) : Sym := .bin .and .W32 x (.bin .sub .W32 x (.lit 1))
 
-/-- Ghost 88: the bucket's index from its end `b`, `((ctrl - b) >> 3) * 0xCCCCCCCCCCCCCCCD`. -/
-def idxS (b : Sym) : Sym :=
-  .bin .mul .W64 (.bin .sar .W64 (.bin .sub .W64 (.var 61) b) (.lit 3))
+/-- Ghost 88 from the bucket's end `e`: `((ctrl - e) >> 3) · 0xCCCCCCCCCCCCCCCD`. -/
+def idxS (e : Sym) : Sym :=
+  .bin .mul .W64 (.bin .sar .W64 (.bin .sub .W64 (.var 61) e) (.lit 3))
     (.lit 14757395258967641293)
 
 /-- Ghost 89: `(index - 16) & mask`. -/
-def beforeS (b : Sym) : Sym :=
-  .bin .and .W64 (.bin .add .W64 (idxS b) (.lit 18446744073709551600)) (.var 62)
+def beforeS (e : Sym) : Sym :=
+  .bin .and .W64 (.bin .add .W64 (idxS e) (.lit 18446744073709551600)) (.var 62)
 
-/-- Byte `k` of the word at offset `o` of region `r`, `0xFF` if it is `EMPTY`, else `0`, at its
-place. -/
-def emptyByteS (r o k : Nat) : Sym :=
-  .bin .shl .W64
-    (.ite (.cmp .eq .W64 (.lit 255) (.un (.bytes k 1) .W64 (.load r o 8))) (.lit 255) (.lit 0))
-    (.lit (8 * k))
+/-- The `EMPTY` bytes among the 16 at region `r` (`VPCMPEQB` with all ones, `VPMOVMSKB`). -/
+def empS (r : Nat) : Sym :=
+  movmskB 16 (cmpeqBLanes 2 [.lit 18446744073709551615, .lit 18446744073709551615]
+    [.load r 0 8, .load r 8 8])
 
-/-- The word at offset `o` of region `r` compared bytewise with `EMPTY` (`PCMPEQB`). -/
-def emptyLaneS (r o : Nat) : Sym :=
-  (List.range' 1 7).foldl (fun s k ↦ .bin .or .W64 s (emptyByteS r o k)) (emptyByteS r o 0)
+/-- `leading_zeros` of the group before's `EMPTY` mask (`LZCNT r16`, merged). -/
+def lzS (r : Nat) : Sym := .bin .merge .W16 (empS r) (.un .clz .W16 (empS r))
 
-/-- The `EMPTY` bytes' mask of the 16 bytes at region `r`. -/
-def emptyMaskS (r : Nat) : Sym := topBitsS (emptyLaneS r)
+/-- `trailing_zeros` of the group at the bucket's `EMPTY` mask (`TZCNT` of it with bit 16 set). -/
+def tzS (r : Nat) : Sym := .un .ctz .W32 (.bin .or .W32 (empS r) (.lit 65536))
 
-/-- `erase`'s test: the leading non-`EMPTY` run of the group before (region 16) and the trailing
-one of the group at the bucket (region 17) make less than a group. -/
-def runsLtS : SBool :=
-  .cmp .ult .W16
-    (.bin .add .W32 (.bin .merge .W16 (emptyMaskS 16) (.un .clz .W16 (emptyMaskS 16)))
-      (.un .ctz .W32 (.bin .or .W32 (emptyMaskS 17) (.lit 65536))))
-    (.lit 16)
+/-- `erase` marks the bucket `EMPTY`: the two runs make less than a group. -/
+def keepS (rb ra : Nat) : SBool := .cmp .ult .W16 (.bin .add .W32 (lzS rb) (tzS ra)) (.lit 16)
 
-/-- Ghost 92: the control byte `erase` writes, `EMPTY` if `runsLtS`, else `DELETED`. -/
-def eraseByteS : Sym :=
-  .bin .merge .W8 (.bin .sub .W32 (.lit 0) (.ite runsLtS (.lit 1) (.lit 0)))
-    (.bin .or .W8 (.bin .sub .W32 (.lit 0) (.ite runsLtS (.lit 1) (.lit 0)))
+/-- Ghost 93: `growth_left`, one more if `EMPTY`. -/
+def growS (rb ra : Nat) (g : Sym) : Sym := .ite (keepS rb ra) (.bin .add .W64 g (.lit 1)) g
+
+/-- Ghost 92: the byte `erase` writes, `EMPTY` (`0xFF`) or `DELETED` (`0x80`) in the low byte. -/
+def ctrlS (rb ra : Nat) : Sym :=
+  .bin .merge .W8 (.bin .sub .W32 (.lit 0) (.ite (keepS rb ra) (.lit 1) (.lit 0)))
+    (.bin .or .W8 (.bin .sub .W32 (.lit 0) (.ite (keepS rb ra) (.lit 1) (.lit 0)))
       (.lit 18446744073709551488))
-
-/-- Ghost 93: `growth_left` after `erase`, one more if the byte is `EMPTY`. -/
-def eraseGrowthS : Sym := .ite runsLtS (.bin .add .W64 (.var 71) (.lit 1)) (.var 71)
 
 end
 
