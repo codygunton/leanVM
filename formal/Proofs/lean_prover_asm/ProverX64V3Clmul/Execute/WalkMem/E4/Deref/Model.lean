@@ -3,6 +3,7 @@ module
 public import ProverAsm.Model.Execute.Ops
 public import ProverX64V3Clmul.Execute.WalkMem.E3.Set.Model
 public import ProverAsm.Model.Segments.SerialInv
+public import ProverAsm.Model.Execute.Emit
 
 /-!
 # The model's `Deref` step
@@ -102,6 +103,38 @@ theorem gLogOr_none {m m' : Mem T} {x : K} {bound : Nat} {f : Fault}
     (h : m.gLogBelow x bound = (none, m')) : m.gLogOr x bound f = .error f := by
   simp only [Mem.gLogOr, h]
   rfl
+
+/-- **The row's second cell is `a2`**: `derefTarget` (the trace's) is the `a2` `derefA2` gives. -/
+theorem derefTarget_eq {x m' : Mem T} {a1 o2 a2 : Nat} {pAddr : K}
+    (hp : asBase (x.read a1).1 = some pAddr)
+    (h : derefA2 (x.read a1).2.2 (x.read a1).1 pAddr o2 = .ok (a2, m')) :
+    derefTarget x a1 o2 = a2 := by
+  unfold derefTarget derefFrom
+  simp only [hp]
+  unfold derefA2 at h
+  split at h
+  · rename_i b m1 heq
+    simp only [heq]
+    split at h
+    · rename_i hb
+      simp only [hb, ↓reduceIte]
+      exact (Prod.mk.inj (Except.ok.inj h)).1
+    · rename_i hb
+      simp only [hb, ↓reduceIte]
+      unfold Mem.gLogOr at h
+      split at h
+      · rename_i k m2 heq2
+        rw [heq2]
+        exact (Prod.mk.inj (Except.ok.inj h)).1
+      · exact absurd h (by simp)
+  · rename_i m1 heq
+    simp only [heq]
+    unfold Mem.gLogOr at h
+    split at h
+    · rename_i k m2 heq2
+      rw [heq2]
+      exact (Prod.mk.inj (Except.ok.inj h)).1
+    · exact absurd h (by simp)
 
 /-! ## The counts -/
 
