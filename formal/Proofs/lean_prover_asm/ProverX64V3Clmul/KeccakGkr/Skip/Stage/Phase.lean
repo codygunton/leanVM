@@ -64,7 +64,7 @@ theorem kw_cover : ∀ p ∈ [(16, 8), (240, 16), (464, 32), (528, 16), (3680, 6
   decide
 
 /-- **A byte `StageKeep` names** is a byte of one of the frame's words a task keeps. -/
-theorem stageKeep_cases {F p : BitVec 64} (hF : F.toNat + 3744 ≤ 2 ^ 64) (h : StageKeep F p) :
+theorem stageKeep_cases {F p : BitVec 64} (h : StageKeep F p) :
     ∃ o ∈ kwOffs, ∃ i < 8, p = F + BitVec.ofNat 64 (o + i) := by
   have hcase : ∀ c n, (c, n) ∈ [(16, 8), (240, 16), (464, 32), (528, 16), (3680, 64)] →
       InRange (F + BitVec.ofNat 64 c) n p → ∃ o ∈ kwOffs, ∃ i < 8, p = F + BitVec.ofNat 64 (o + i) := by
@@ -99,7 +99,8 @@ theorem var_bytes {L : Layout} {T : CutT} {V : Nat → BitVec 64} {m : MachineDa
     (hV : V v = rd d a) (hM : Mapped d a 8) {i : Nat} (hi : i < 8) :
     m.dmem.get? ((L.env m V).base r + BitVec.ofNat 64 (o + i)) = d.get? (a + BitVec.ofNat 64 i) := by
   rw [h.word hw hi, byte_rd hM hi]
-  rfl
+  show some (byteOf (V v) i) = some (byteOf (rd d a) i)
+  rw [hV]
 
 /-- The staging's frame and box where RSP and R15 are. -/
 theorem slay_base0 (m : MachineData) (V : Nat → BitVec 64) : (slay.env m V).base 0 = reg m .rsp := rfl
@@ -117,11 +118,172 @@ theorem lay_at_regs {m m' : MachineData} {V : Nat → BitVec 64} (h : lay.at m' 
     Base.addr] at h
   exact ⟨h.1.1, h.2.1.1⟩
 
+omit [Kraken.Labels] in
 /-- A byte of a region, at its offset. -/
 theorem in_region {env : Env} (hwf : env.WFRo) {r : Nat} {b : BitVec 64} {n : Nat}
     (hb : env.regions[r]? = some (b, n)) {p : BitVec 64} (h1 : b.toNat ≤ p.toNat) (h2 : p.toNat < b.toNat + n) :
     ∃ t < n, p = b + BitVec.ofNat 64 t :=
   ⟨p.toNat - b.toNat, by omega, Env.addr_in_ro hwf hb h1⟩
+
+end
+
+section
+variable [Host]
+
+omit [Host] in
+theorem startOk_spec {T : CutT} (h : startOk T = true) :
+    (∀ o ∈ kwOffs, ∃ w ∈ T.words, w.r = 0 ∧ w.off = o ∧ w.n = 8 ∧ closedB w.v = true ∧ w ∈ keepW T) ∧
+    (∀ u < 12, ∃ w ∈ T.words, w.r = 1 ∧ w.off = 30016 + 8 * u ∧ w.n = 8 ∧ closedB w.v = true ∧
+      w ∈ hdrW T) := by
+  simp only [startOk, Bool.and_eq_true, List.all_eq_true, List.any_eq_true, beq_iff_eq,
+    List.mem_range, List.mem_append] at h
+  obtain ⟨⟨h1, h2⟩, h3⟩ := h
+  refine ⟨fun o ho ↦ ?_, fun u hu ↦ ?_⟩
+  · obtain ⟨w, hw, hwo⟩ := h1 o ho
+    have hw' := List.mem_filter.mp hw
+    simp only [Bool.and_eq_true, beq_iff_eq] at hw'
+    exact ⟨w, hw'.1, hw'.2.1.1, hwo, hw'.2.1.2, h3 w (.inl hw), hw⟩
+  · obtain ⟨w, hw, hwo, hwn⟩ := h2 u hu
+    have hw' := List.mem_filter.mp hw
+    simp only [Bool.and_eq_true, beq_iff_eq] at hw'
+    exact ⟨w, hw'.1, hw'.2.1, hwo, hwn, h3 w (.inr hw), hw⟩
+
+/-- **A chain keeps memory as `StageSpec` says**: the frame's words a task keeps and the weights'
+headers are words of both templates, the read-only regions are kept, the rest is outside. -/
+theorem skept_slay {G : Geo} {pk : ℕ → ℕ → ℕ → BitVec 64} {m m' : MachineData} {T Te : CutT}
+    (hFN : (G.F - 8#64).toNat + 33896 ≤ 2 ^ 64) (hFal : G.F.toNat % 32 = 0)
+    (hrsp : reg m .rsp = G.F) (hr15 : reg m .r15 = G.box)
+    (hA0 : AtCut slay T (Vread m.dmem G pk) m) (hA : AtCut slay Te (Vread m.dmem G pk) m')
+    (hk : Keeps slay (Vread m.dmem G pk) m m') (hst : startOk T = true)
+    (hsub : ∀ w ∈ keepW T ++ hdrW T, w ∈ Te.words) : SKept G.F G.box m.dmem m'.dmem := by
+  intro p hbox hfr
+  obtain ⟨hkw, hhd⟩ := startOk_spec hst
+  obtain ⟨hfb1, hfb2⟩ := frame_base hFN hFal
+  have hb0 : (slay.env m (Vread m.dmem G pk)).base 0 = G.F := (slay_base0 _ _).trans hrsp
+  have hb1 : (slay.env m (Vread m.dmem G pk)).base 1 = G.box := (slay_base1 _ _).trans hr15
+  by_cases hin : ∃ (r : Nat) (b : BitVec 64) (n : Nat), (slay.env m (Vread m.dmem G pk)).regions[r]? = some (b, n) ∧
+      b.toNat ≤ p.toNat ∧ p.toNat < b.toNat + n
+  · obtain ⟨r, b, n, hb, h1, h2⟩ := hin
+    obtain ⟨t, ht, rfl⟩ := in_region hA0.1 hb h1 h2
+    have hr21 : r < 21 := by
+      have := (List.getElem?_eq_some_iff.mp hb).1
+      simpa [Layout.env_regions, Layout.at, slay, lcpiNs] using this
+    by_cases hro : r ∈ slay.ro
+    · exact hk.2.2.1 r b n hb hro t ht
+    have hr2 : r = 0 ∨ r = 1 := by
+      by_contra hc
+      apply hro
+      show r ∈ [2, 3, 4, 5] ++ (List.range 15).map (· + 6)
+      rcases (show r = 2 ∨ r = 3 ∨ r = 4 ∨ r = 5 ∨ 6 ≤ r by omega) with h | h | h | h | h
+      · simp [h]
+      · simp [h]
+      · simp [h]
+      · simp [h]
+      · exact List.mem_append_right _ (List.mem_map.mpr ⟨r - 6, List.mem_range.mpr (by omega), by omega⟩)
+    rcases hr2 with rfl | rfl
+    · -- The frame: a byte of a word a task keeps.
+      have hbn : b = G.F ∧ n = 6304 := by
+        have hb' := hb
+        simp only [Layout.env_regions, Layout.at, slay, List.map_cons, List.map_append, List.cons_append,
+          List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq, Base.addr] at hb'
+        exact ⟨hb'.1.symm.trans hrsp, hb'.2.symm⟩
+      obtain ⟨rfl, rfl⟩ := hbn
+      have hkp : StageKeep G.F (G.F + BitVec.ofNat 64 t) := by
+        by_contra hn
+        refine hfr ⟨inRange_frame hFN hFal ?_, hn⟩
+        unfold InRange
+        rw [add_sub_cancel_left, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+        exact ht
+      obtain ⟨o, ho, i, hi, he⟩ := stageKeep_cases hkp
+      obtain ⟨w, hwT, hwr, hwo, hwn, hwc, hwk⟩ := hkw o ho
+      have := same_word hA0 hA hk.1 hwT (hsub w (List.mem_append_left _ hwk)) hwc (i := i) (by omega)
+      rw [hwr, hb0, hwo] at this
+      rw [he]
+      exact this
+    · -- The box: a byte of the weights' headers.
+      have hbn : b = G.box ∧ n = 30112 := by
+        have hb' := hb
+        simp only [Layout.env_regions, Layout.at, slay, List.map_cons, List.map_append, List.cons_append,
+          List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq,
+          Base.addr] at hb'
+        exact ⟨hb'.1.symm.trans hr15, hb'.2.symm⟩
+      obtain ⟨rfl, rfl⟩ := hbn
+      have hboxN := hA0.1.noWrap 1 _ _ hb
+      have ht30 : 30016 ≤ t := by
+        by_contra hc
+        apply hbox
+        unfold InRange
+        rw [add_sub_cancel_left, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+        omega
+      obtain ⟨w, hwT, hwr, hwo, hwn, hwc, hwk⟩ := hhd ((t - 30016) / 8) (by omega)
+      have := same_word hA0 hA hk.1 hwT (hsub w (List.mem_append_right _ hwk)) hwc
+        (i := (t - 30016) % 8) (by omega)
+      rw [hwr, hb1, hwo, show 30016 + 8 * ((t - 30016) / 8) + (t - 30016) % 8 = t by omega] at this
+      exact this
+  · refine hk.2.1 p fun r b n hb hc ↦ hin ⟨r, b, n, hb, hc⟩
+
+omit [Host] in
+/-- A frame word of `run_group`'s prologue template, its variable. -/
+theorem t90_var {half o : Nat} (ho : o % 8 = 0) (ho1 : o / 8 ≠ 1) (ho2 : o < 6304) :
+    (⟨0, o, 8, .var (o / 8)⟩ : Write) ∈ (T90 half).words := by
+  simp only [T90]
+  refine List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+    (List.mem_map.mpr ⟨o / 8, List.mem_range.mpr (by omega), ?_⟩)))
+  rw [ite_eq_right_of_eq_false _ _ (eq_false ho1), show 8 * (o / 8) = o by omega]
+
+/-- **`run_group` keeps memory as `StageSpec` says**: the frame's words a task keeps are variable
+words of both templates, the tables are read-only, the rest is outside. -/
+theorem skept_lay {G : Geo} {m m' : MachineData} {half : Nat} {V : Nat → BitVec 64}
+    (hFN : (G.F - 8#64).toNat + 33896 ≤ 2 ^ 64) (hFal : G.F.toNat % 32 = 0)
+    (hrsp : reg m .rsp = G.F) (hr15 : reg m .r15 = G.box)
+    (hA0 : AtCut lay (T90 half) V m) (hA : AtCut lay (Tend half) V m') (hk : Keeps lay V m m')
+    (htend : tendOk half = true) : SKept G.F G.box m.dmem m'.dmem := by
+  intro p hbox hfr
+  obtain ⟨hfb1, hfb2⟩ := frame_base hFN hFal
+  have htend' : ∀ o ∈ kwOffs, (⟨0, o, 8, .var (o / 8)⟩ : Write) ∈ (Tend half).words := fun o ho ↦ by
+    simp only [tendOk, Bool.and_eq_true, List.all_eq_true, List.elem_iff] at htend
+    exact htend.2 o (List.mem_append_left _ (List.mem_append_left _ ho))
+  by_cases hin : ∃ (r : Nat) (b : BitVec 64) (n : Nat), (lay.env m V).regions[r]? = some (b, n) ∧ b.toNat ≤ p.toNat ∧ p.toNat < b.toNat + n
+  · obtain ⟨r, b, n, hb, h1, h2⟩ := hin
+    obtain ⟨t, ht, rfl⟩ := in_region hA0.1 hb h1 h2
+    have hr4 : r < 4 := by
+      have := (List.getElem?_eq_some_iff.mp hb).1
+      simpa [Layout.env_regions, Layout.at, lay] using this
+    by_cases hro : r ∈ lay.ro
+    · exact hk.2.2.1 r b n hb hro t ht
+    have hr2 : r = 0 ∨ r = 1 := by
+      by_contra hc
+      exact hro (by show r ∈ [2, 3]; simp; omega)
+    rcases hr2 with rfl | rfl
+    · have hbn : b = G.F ∧ n = 6304 := by
+        have hb' := hb
+        simp only [Layout.env_regions, Layout.at, lay, List.map_cons, List.getElem?_cons_zero,
+          Option.some.injEq, Prod.mk.injEq, Base.addr] at hb'
+        exact ⟨hb'.1.symm.trans hrsp, hb'.2.symm⟩
+      obtain ⟨rfl, rfl⟩ := hbn
+      have hkp : StageKeep G.F (G.F + BitVec.ofNat 64 t) := by
+        by_contra hn
+        refine hfr ⟨inRange_frame hFN hFal ?_, hn⟩
+        unfold InRange
+        rw [add_sub_cancel_left, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+        exact ht
+      obtain ⟨o, ho, i, hi, he⟩ := stageKeep_cases hkp
+      have hoo : o % 8 = 0 ∧ o / 8 ≠ 1 ∧ o < 6304 :=
+        (show ∀ o ∈ kwOffs, o % 8 = 0 ∧ o / 8 ≠ 1 ∧ o < 6304 by decide) o ho
+      have := same_word hA0 hA hk.1 (t90_var hoo.1 hoo.2.1 hoo.2.2) (htend' o ho) rfl (i := i) hi
+      rw [lay_base0, hrsp] at this
+      rw [he]
+      exact this
+    · have hbn : b = G.box ∧ n = 30016 := by
+        have hb' := hb
+        simp only [Layout.env_regions, Layout.at, lay, List.map_cons, List.getElem?_cons_succ,
+          List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq, Base.addr] at hb'
+        exact ⟨hb'.1.symm.trans hr15, hb'.2.symm⟩
+      obtain ⟨rfl, rfl⟩ := hbn
+      have hboxN := hA0.1.noWrap 1 _ _ hb
+      exact absurd (by unfold InRange; rw [add_sub_cancel_left, BitVec.toNat_ofNat,
+        Nat.mod_eq_of_lt (by omega)]; exact ht) hbox
+  · exact hk.2.1 p fun r b n hb hc ↦ hin ⟨r, b, n, hb, hc⟩
 
 end
 
