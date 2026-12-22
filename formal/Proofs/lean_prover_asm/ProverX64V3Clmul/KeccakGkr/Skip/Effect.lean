@@ -215,8 +215,8 @@ theorem not_new {σ σ' : RtState} {S : Nat} {E : SkipEnv} {M : SkipModel} {c : 
     (hs : ¬ scratchRet m S p) (hn : NewOut σ σ' S E M c.worker pl m m') {b : BitVec 64 × Nat}
     (hb : b ∈ pl.blocks) : ¬ InRange b.1 b.2 p := fun hp ↦ by
   obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hp
-  rcases hn.fresh b hb j hj with h1 | h1 | h1
-  exacts [ho h1, not_isNone_of_isSome hm h1, hs h1]
+  rcases hn.fresh b hb j hj with h1 | h1
+  exacts [ho h1, not_isNone_of_isSome hm h1]
 
 theorem inBox {pl : Place} {p : BitVec 64} (hp : InRange pl.box hdrOff p) : InRange pl.box boxBytes p := by
   unfold InRange at *
@@ -666,17 +666,26 @@ theorem jobHeap : JobHeap σ' M.T tbs off lines (skipHeap E M) m'.dmem := by
       obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hp
       exact ⟨hn.notOwn b hb1 j hj,
         gotApart_of_mem (h.out.frame.2.2.2.2.2.2.1 b (hn.live b hb1)) hp,
-        fun i hi ↦ h.fresh_not_scratch (hn.fresh b hb1 j hj) hi⟩
+        fun i hi ↦ h.fresh_not_scratch ((hn.fresh b hb1 j hj).imp_right .inl) hi⟩
   · obtain ⟨hfe, hbe, -⟩ := h.other_slot hi hiw
     have hf := hfe.mp hf1
     rw [hbe hf] at hb1
     exact h.heap_old (mem_skipHeap.mpr ⟨i, hi, hf, hb1⟩)
 
-/-- **The runtime's step**: the scratches stay as they were. -/
+/-- **The runtime's step**: the scratches stay as they were; the new live blocks are the empty
+slot's. -/
 theorem rtStep : RtStep rt M.T tbs off σ lines σ' lines m m' := by
   obtain ⟨hk, hinv, hla, -, -, hgs⟩ := h.out.frame
   refine ⟨⟨hinv, hla, hgs⟩, fun i hi ↦ ?_, fun i hi p hp ↦ .inr (.inr ⟨i, hi, hp⟩),
-    fun b hb _ ↦ h.out.live b hb, fun p hp ↦ (h.own' hp).elim .inl fun h1 ↦ .inr (.inl h1)⟩
+    fun b hb _ ↦ h.out.live b hb, fun p hp ↦ (h.own' hp).elim .inl fun h1 ↦ .inr (.inl h1),
+    fun b hb hnb p hp ↦ ?_⟩
+  swap
+  · -- A new live block is one of the empty slot's, from the runtime's memory or the unmapped.
+    obtain ⟨hnf, hbm⟩ := h.out.newLive b hb hnb
+    obtain hfp | ⟨-, hn⟩ := h.out.slot
+    · exact absurd hfp.1 hnf
+    obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hp
+    exact (hn.fresh b hbm j hj).elim .inl fun h1 ↦ .inr (.inl h1)
   obtain ⟨hsa, hlive, hdisj, hcell⟩ := h.tls i hi
   have hcM : ∀ p, InRange (scratchCell (tbs i) off) scratchCellBytes p → (m.dmem.get? p).isSome :=
     fun p hp ↦ mapped_of_inRange hsa.2.2.2.2.2.2.2.2 hp

@@ -313,7 +313,8 @@ theorem closure1_run : Closure1RunStatement k rt S S' tbs off E M vt WitInv WitF
     have hbufN : NoWrap pl.buf 3640 := hN.bufN
     obtain ⟨hbW, hbb, hwb⟩ := Place.apart_of hN.apart
     refine .inl ⟨hpc', hrsp', σ2, pl, ⟨hcs', fun p hp ↦ hF'.1 _ (hF3.1 _ (hk1 p hp))⟩, hdf', ?_,
-      fun b hb ↦ by rw [hlive3, hlive1]; simp [hb], .inr ⟨hnfm, ?_⟩, fun i hi ↦ ?_⟩
+      fun b hb ↦ by rw [hlive3, hlive1]; simp [hb], .inr ⟨hnfm, ?_⟩, fun b hb hnb ↦ ⟨hnfm, ?_⟩,
+      fun i hi ↦ ?_⟩
     · refine ((hFe.trans (Frame.congr_left hF3 rfl)).trans hF').mono (fun p h ↦ ?_)
         fun _ h ↦ h.elim (fun h ↦ h.elim id id) id
       rcases h with (h | h | h | ⟨b, hb, hin⟩ | h) | h | h | h
@@ -346,8 +347,8 @@ theorem closure1_run : Closure1RunStatement k rt S S' tbs off E M vt WitInv WitF
         exacts [hN.boxNe, (hN.vec 0 (by decide)).ne, (hN.vec 1 (by decide)).ne,
           (hN.vec 2 (by decide)).ne, hN.bufNe]
       · rcases ((hblk b hb).2 j hj).1 with h | h
-        · exact (hown1 _ h).elim .inl fun h ↦ .inr (.inl h)
-        · exact .inr (.inl (isNone_of_kept hk1 h))
+        · exact hown1 _ h
+        · exact .inr (isNone_of_kept hk1 h)
       · -- A header's byte: in the box, past its sums.
         rw [BitVec.add_assoc, BitVec.add_assoc, ← BitVec.ofNat_add, ← BitVec.ofNat_add]
         have hb := hboxN
@@ -371,6 +372,10 @@ theorem closure1_run : Closure1RunStatement k rt S S' tbs off E M vt WitInv WitF
         · have hNw' := hNw
           unfold NoWrap at hNw'
           exact inRange_off (by omega) (by omega)
+    · rw [hlive3, hlive1] at hb
+      simp only [List.mem_cons] at hb
+      rcases hb with rfl | rfl | rfl | rfl | rfl | hb
+      all_goals first | exact absurd hb hnb | simp [Place.blocks, boxBytes, wBytes, totBytes]
     · simp only [claimModel, slotAbs_empty hnfm]
       exact htot' i hi
   · -- A full slot: the claim on it in place.
@@ -417,7 +422,8 @@ theorem closure1_run : Closure1RunStatement k rt S S' tbs off E M vt WitInv WitF
     rcases h with h | ⟨hpc', hrsp', hcs', hdf', hF', htot'⟩
     · exact .inr h
     refine .inl ⟨hpc', hrsp', σ1, pl, ⟨hcs', fun p hp ↦ hF'.1 _ (by rw [hd2]; exact hk1 p hp)⟩, hdf',
-      ?_, fun b hb ↦ by rw [hlive1]; exact hb, .inl ⟨hfm, rfl⟩, fun i hi ↦ ?_⟩
+      ?_, fun b hb ↦ by rw [hlive1]; exact hb, .inl ⟨hfm, rfl⟩, fun b hb hnb ↦ (hnb (by rw [← hlive1]; exact hb)).elim,
+      fun i hi ↦ ?_⟩
     · refine (hFe.trans (Frame.congr_left hF' hd2.symm)).mono (fun p h ↦ ?_) fun _ h ↦ h.elim id id
       rcases h with h | h | h | h
       · exact .inl h

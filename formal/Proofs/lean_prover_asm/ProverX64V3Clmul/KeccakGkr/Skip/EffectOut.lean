@@ -35,7 +35,7 @@ theorem claimVal_eq (M : SkipModel) (v : Option SlotVal) (c : Claim) :
 
 /-- **An empty slot's new blocks at `pl`**, at Closure1's return `m'` from its entry `m` (its stack
 of `S` bytes), the runtime from `σ` to `σ'`: live in `σ'`; each nonzero, not wrapping around, its
-bytes the runtime's, unmapped or on the stack at `m`, and not the runtime's in `σ'`; pairwise
+bytes the runtime's or unmapped at `m`, and not the runtime's in `σ'`; pairwise
 apart, the box `32`-aligned; the slot's words the box, `65`, the totals and `65`; the box's three
 vector headers (capacity `1600`, the vector, length `1600`); word `c` of each of the first `1600`
 weights in vector `c`. -/
@@ -45,7 +45,7 @@ structure NewOut (σ σ' : RtState) (S : Nat) (E : SkipEnv) (M : SkipModel) (w :
   ne : ∀ b ∈ pl.blocks, b.1 ≠ 0
   noWrap : ∀ b ∈ pl.blocks, NoWrap b.1 b.2
   fresh : ∀ b ∈ pl.blocks, ∀ j < b.2, σ.own (b.1 + BitVec.ofNat 64 j) ∨
-    (m.dmem.get? (b.1 + BitVec.ofNat 64 j)).isNone ∨ scratchRet m S (b.1 + BitVec.ofNat 64 j)
+    (m.dmem.get? (b.1 + BitVec.ofNat 64 j)).isNone
   notOwn : ∀ b ∈ pl.blocks, ∀ j < b.2, ¬ σ'.own (b.1 + BitVec.ofNat 64 j)
   apart : pl.blocks.Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2)
   boxAl : pl.box.toNat % 32 = 0
@@ -61,8 +61,8 @@ runtime from `σ` to `σ'`, the worker's slot at the placement `pl`: the callee-
 the mapped bytes kept, the direction flag clear; memory changed (`Frame`, giving the runtime
 nothing) only below the entry's RSP, in the box's sums and the totals, and on an empty slot in the
 slot's words and the new blocks; the runtime keeps its live blocks live; a full slot keeps its
-placement, an empty one gets new blocks (`NewOut`); the totals the claim's model's
-(`claimModel`). -/
+placement, an empty one gets new blocks (`NewOut`), and a block live in `σ'` and not in `σ` is
+one of them; the totals the claim's model's (`claimModel`). -/
 structure ClaimOut [Kraken.Labels] (rt : Runtime) (S : Nat) (E : SkipEnv) (M : SkipModel)
     (σ σ' : RtState) (pl : Place) (c : Claim) (m m' : MachineData) : Prop where
   saved : Saved m m'
@@ -74,6 +74,7 @@ structure ClaimOut [Kraken.Labels] (rt : Runtime) (S : Nat) (E : SkipEnv) (M : S
   live : ∀ b ∈ σ.live, b ∈ σ'.live
   slot : (SlotFull m.dmem E c.worker ∧ pl = slotPlace m.dmem E c.worker) ∨
     (¬ SlotFull m.dmem E c.worker ∧ NewOut σ σ' S E M c.worker pl m m')
+  newLive : ∀ b ∈ σ'.live, b ∉ σ.live → ¬ SlotFull m.dmem E c.worker ∧ b ∈ pl.blocks
   tot : ∀ i < 65, TotAt m'.dmem pl.buf i ((claimModel M (slotAbs m.dmem E c.worker) c).2 i)
 
 /-- **Closure1's run** on every claim, from `JobSpec`'s precondition with the runtime at `σ` and
