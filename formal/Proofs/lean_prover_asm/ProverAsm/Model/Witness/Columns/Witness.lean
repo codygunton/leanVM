@@ -82,19 +82,23 @@ theorem logBytecode_eq {prog : LeanIsaProgram} {κ : Nat} {rows : List Nat} {L :
   rfl
 
 /-- **The witness build gives `witness?`'s columns and stack**: for the prover's data `W` of an
-execution, at `W`'s layout, with every table's column of `W`'s rows (`fill`, the tables' fill)
-and the run's data agreeing with the rows, `build` succeeds at every chunk size, its columns are
-`W.cols` and `W.stack` is its committed words zero-padded. -/
+execution, whose steps are `steps` and whose rows are their rows `acc`, at `W`'s layout, with
+every table's column of `acc` (`fill`, the tables' fill) and the run's data agreeing with `acc`,
+`build` succeeds at every chunk size, its columns are `W.cols`, `W.stack` is its committed words
+zero-padded, and those are the layout's lanes. -/
 theorem build_witness {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog} {W : Witness}
     (h : witness? prog input t = some W) :
     ∃ steps : Array Step,
+      runSteps (powIndex t.logMemorySize) (powIndex prog.logSize) prog t = some steps ∧
       let acc := rowsOf (powIndex t.logMemorySize) t.memory prog.logSize steps
+      W.rows = acc.tabs.toList.map (·.size) ∧
       ∀ (r : Run), RunAgrees t.memory acc r → ∀ (fill : Nat → Nat → Array K),
         (∀ tb < 6, ∀ i < tableWidths.getD tb 0, fill tb i = tableCol acc W.layout.tableLogHeights tb i) →
         ∀ chunk, 0 < chunk →
         ∃ w, build chunk fill r (StackLayout.ofLayout W.layout) = some w ∧
           w.columns (StackLayout.ofLayout W.layout) = W.cols ∧
-          W.stack = w.q ++ Array.replicate (2 ^ W.layout.stackLog - w.q.size) 0 := by
+          W.stack = w.q ++ Array.replicate (2 ^ W.layout.stackLog - w.q.size) 0 ∧
+          w.q.size = W.layout.stackLanes <<< (W.layout.stackLog - 6) := by
   unfold witness? at h
   split_ifs at h
   rcases hrs : runSteps (powIndex t.logMemorySize) (powIndex prog.logSize) prog t with _ | steps
@@ -102,13 +106,13 @@ theorem build_witness {prog : LeanIsaProgram} {input : PublicInput} {t : Executi
   simp only [hrs] at h
   split_ifs at h
   obtain ⟨L, hL, rfl⟩ := Option.map_eq_some_iff.mp h
-  refine ⟨steps, fun r hr fill hfill chunk hchunk ↦ ?_⟩
+  refine ⟨steps, rfl, rfl, fun r hr fill hfill chunk hchunk ↦ ?_⟩
   obtain ⟨hmem, hbc⟩ := rowsOf_sizes (powIndex t.logMemorySize) t.memory prog.logSize steps
   have hbc' : (rowsOf (powIndex t.logMemorySize) t.memory prog.logSize steps).bc.size =
       2 ^ L.logBytecode := by rw [logBytecode_eq hL]; exact hbc
-  obtain ⟨w, hb, hc, hs⟩ := build_eq t.memory _ _ L hL hmem hbc' r hr fill hfill chunk hchunk
+  obtain ⟨w, hb, hc, hs, hq⟩ := build_eq t.memory _ _ L hL hmem hbc' r hr fill hfill chunk hchunk
   simp only [buildWitness]
-  exact ⟨w, hb, hc, hs⟩
+  exact ⟨w, hb, hc, hs, hq⟩
 
 end ProverAsm.Model.Witness.Columns
 
