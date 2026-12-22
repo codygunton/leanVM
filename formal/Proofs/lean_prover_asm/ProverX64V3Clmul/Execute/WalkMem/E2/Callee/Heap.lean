@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.WalkMem.E2.Callee.Bridge
+public import ProverAsm.Heavy
 public import ProverX64V3Clmul.Execute.WalkMem.E2.BitsBase.HeapSpec
 public import ProverX64V3Clmul.Execute.HeapBaseSpec
 
@@ -42,10 +43,16 @@ theorem cellOf_eq (m : MachineData) : cellOf m = u32Arg m .rdx := by
 
 /-- **`heap_base`'s table is sound.** -/
 theorem heapG_inv {x : Mem GPow} (h : x.g.Inv) (c : Nat) : (heapG x c).Inv := by
-  unfold heapG
-  split
-  · exact (h.logBelow _ (by decide)).2.1
-  · exact h
+  rcases hk : inK (x.word c) with f | y
+  · rw [heapG, hk, gAfter]
+    exact h
+  · rw [heapG, hk, gAfter, GPow.log]
+    exact (h.logBelow y (by decide)).2.1
+
+/-- `heapMem` is the `Mem` with `heap_base`'s table. -/
+theorem heapMem_eq (x : Mem GPow) (c : Nat) : heapMem x c = { x with g := heapG x c } := by
+  unfold heapMem heapG
+  rcases inK (x.word c) with f | y <;> rfl
 
 /-- `Cell::UNWRITTEN`'s 24 bytes are mapped. -/
 theorem zero_mapped {d : DataMem} {a : BitVec 64} (h : ∀ i < 3, WordAt d (a + BitVec.ofNat 64 (8 * i)) 8 0) :
@@ -63,14 +70,14 @@ theorem heapPre (P : MemCallPre rt (budget S) σ (reg m .rsi) hm x tb m)
     HeapFullPre rt S σ hm.pt hm.pg x hm.gh tb m := by
   have H := P.held
   set ma := reg m .rsi with hma
-  have hnwM : NoWrap ma memBytes := H.disj.1 _ List.mem_cons_self
+  have hnwM : NoWrap ma memBytes := (show NoWrap ma memBytes from H.disj.1 _ List.mem_cons_self)
   obtain ⟨hh, hc, ho⟩ := P.gpowHeap
   -- A sub-range of a region of the `Mem`: away from the stack and the result.
   have away : ∀ r ∈ memRegions ma hm x, ∀ o k, o + k ≤ r.2 → 0 < k →
       Away m S (r.1 + BitVec.ofNat 64 o) k := fun r hr o k hk hk0 ↦
     ⟨E3.sub_noWrap (H.disj.1 r hr) hk hk0, E3.sub_apart (H.disj.1 r hr) hk hk0 (P.stack r hr),
       E3.sub_apart (H.disj.1 r hr) hk hk0 (hO.2.1 r hr).symm⟩
-  have hMem := away _ List.mem_cons_self 0 744 (by decide) (by decide)
+  have hMem := away _ List.mem_cons_self 0 744 (by show 0 + 744 ≤ memBytes; decide) (by decide)
   rw [BitVec.add_zero] at hMem
   have hout : ∀ b ∈ hm.gh.blocks x.g, Apart (reg m .rdi) 48 b.1 b.2 := fun b hb ↦
     hO.2.1 b (List.mem_cons_of_mem _ (mem_blocks_gh hb))
@@ -110,13 +117,14 @@ theorem heapPre (P : MemCallPre rt (budget S) σ (reg m .rsi) hm x tb m)
   have hcp : cellOf m < pageCells * x.pages := lt_of_lt_of_le hcu H.full.mem.usedLe
   have hpg : cellOf m / pageCells < x.pages := by
     rw [Nat.div_lt_iff_lt_mul (by decide), Nat.mul_comm]; exact hcp
+  have hpos : 0 < x.pages := lt_of_le_of_lt (Nat.zero_le _) hpg
   have hcap : hm.pt.cap ≠ 0 := fun h0 ↦ by
-    have := hP.le
-    rw [h0] at this
-    simp at this
-    omega
+    have h1 := hP.le
+    rw [h0] at h1
+    exact absurd (lt_of_lt_of_le hpos h1) (by decide)
   have hpt : (hm.pt.ptr, 8 * hm.pt.cap.toNat) ∈ memRegions ma hm x :=
-    List.mem_cons_of_mem _ (mem_blocks_pt (by simp [VecHdr.block, hcap]))
+    List.mem_cons_of_mem _ (mem_blocks_pt (by
+      simp only [VecHdr.block, hcap, ↓reduceIte, List.mem_singleton]))
   have hpage : (hm.pg (cellOf m / pageCells), pageBytes) ∈ memRegions ma hm x :=
     List.mem_cons_of_mem _ (mem_blocks_page hpg)
   have hmod := Nat.mod_lt (cellOf m) (show 0 < pageCells by decide)
@@ -130,7 +138,8 @@ theorem heapPre (P : MemCallPre rt (budget S) σ (reg m .rsi) hm x tb m)
   have hz : (cellAddr hm.pg (cellOf m)).toNat = 0 := by rw [h0]; rfl
   unfold cellAddr at hz
   rw [hto] at hz
-  exact hne (BitVec.eq_of_toNat_eq (by simp only [BitVec.toNat_ofNat]; omega))
+  have h00 : (0 : BitVec 64).toNat = 0 := rfl
+  exact hne (BitVec.eq_of_toNat_eq (by omega))
 
 end
 
@@ -164,11 +173,13 @@ theorem heapPost (hF : HeapModelFacts) {σ : RtState} {hm : MemHdrs} {x : Mem GP
     exact fun hres ↦ MemCallPost.of_gpow P G hWo hres
   | error f =>
     intro hres
+    rw [heapMem_eq]
     refine MemCallPost.of_gpow (x := x) P G hWo ?_
-    cases f with
-    | notInK v => exact ⟨2, hres.1, by decide, by decide⟩
-    | notAGPower y => exact ⟨3, hres.1, by decide, by decide⟩
-    | _ => exact hres.elim
+    -- `heap_base`'s faults: `NotInK` (tag `2`) and `NotAGPower` (`3`); `FaultOut` is `False` else.
+    cases f <;> first
+      | exact ⟨2, hres.1, by decide, by decide⟩
+      | exact ⟨3, hres.1, by decide, by decide⟩
+      | exact hres.elim
 
 /-- **`heap_base::<Mem>` as a call on the `Mem`**, from its full contract and the model's
 `heap_base` facts. -/
@@ -185,6 +196,9 @@ model's `heap_base` facts. -/
 theorem memHeapBase_spec_of {k : Nat} (hp : Placed ExecuteMem2.code k) (hlm : LogMissSpec rt S)
     (hF : HeapModelFacts) : MemHeapBaseSpec rt (budget S) :=
   memHeapBase_spec (heap_full_spec hp hlm hF) hF
+
+#guard_axioms memHeapBase_spec
+#guard_axioms memHeapBase_spec_of
 
 end
 

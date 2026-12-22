@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.WalkMem.E2.Callee.Bridge
+public import ProverAsm.Heavy
 
 /-!
 # `GPow::log_miss` as a call on the `Mem` (x86-64)
@@ -42,6 +43,8 @@ theorem memLogMiss_spec (hlm : LogMissSpec rt S) : MemLogMissSpec rt (S + logMis
   have hown := own_of_rt hP.2.1 hP.2.2.1 (tableMem_not_own htab hP.2.1.2.2.1)
   exact MemCallPost.of_gpow P (GPowStep.of_post (Wo := fun _ ↦ False) hP (fun _ h ↦ .inr h)
     (P.held.full.inv.logMiss _ hdx) htab hstep hoff hown) (fun _ h ↦ h.elim) hopt
+
+#guard_axioms memLogMiss_spec
 
 end
 

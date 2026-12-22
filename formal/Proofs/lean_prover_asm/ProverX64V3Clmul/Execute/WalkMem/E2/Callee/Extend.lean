@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.WalkMem.E2.Callee.Bridge
+public import ProverAsm.Heavy
 
 /-!
 # `GPow::extend` as a call on the `Mem` (x86-64)
@@ -32,8 +33,7 @@ theorem table_kept (P : MemCallPre rt n σ ma hm x tb m)
       InRegions (hm.gh.blocks x.g) p ∨ False) m m')
     (hno : NotOwned σ' [gpowReg ma])
     (hsw : LiveSwap σ σ' (hm.gh.blocks x.g) (h'.blocks t'))
-    (hmv : Moved n σ σ' m m' (hm.gh.blocks x.g) (h'.blocks t')) (hpos : ∀ b ∈ h'.blocks t', 0 < b.2)
-    (hnw : ∀ b ∈ h'.blocks t', NoWrap b.1 b.2) :
+    (hmv : Moved n σ σ' m m' (hm.gh.blocks x.g) (h'.blocks t')) (hpos : ∀ b ∈ h'.blocks t', 0 < b.2) :
     DlogTableAt σ' m'.dmem tb ∧ OffTable tb (gpowReg ma :: h'.blocks t') := by
   have H := P.held
   have ht := H.table
@@ -54,10 +54,10 @@ theorem table_kept (P : MemCallPre rt n σ ma hm x tb m)
   have hoffR : ∀ r ∈ memRegions ma hm x, OffTable tb [r] := fun r hr r' hr' ↦ by
     rw [List.mem_singleton] at hr'
     subst hr'
-    exact H.offTable r hr
+    exact H.offTable _ hr
   have hnotG : ∀ p, TableMem tb p → ¬ InRange (ma + 48#64) gpowBytes p ∧
       ¬ InRegions (hm.gh.blocks x.g) p := fun p hp ↦
-    ⟨fun hg ↦ hTR (hoffR _ List.mem_cons_self) (H.disj.1 _ List.mem_cons_self) p hp (H.gpow_sub hg),
+    ⟨fun hg ↦ hTR (hoffR _ List.mem_cons_self) ((show NoWrap ma memBytes from H.disj.1 _ List.mem_cons_self)) p hp (H.gpow_sub hg),
       fun ⟨b, hb, hpb⟩ ↦ hTR (hoffR b (hgh hb)) (hghnw b hb) p hp hpb⟩
   have hown : ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ InRegions (hm.gh.blocks x.g) p :=
     own_of_rt hrt hno fun _ h ↦ h.elim
@@ -65,7 +65,7 @@ theorem table_kept (P : MemCallPre rt n σ ma hm x tb m)
   have hagT : ∀ p, TableMem tb p → m'.dmem.get? p = m.dmem.get? p := fun p hp ↦ by
     obtain ⟨ho, hs, hmap⟩ := P.foot_ok (.inr hp)
     refine hrt.2.2.2.1 p fun hc ↦ ?_
-    rcases hc with hc | hc | hc | hc | hc | hc
+    rcases hc with hc | hc | (hc | hc | hc) | hc
     · exact ho hc
     · exact hs (hsc p hc)
     · exact (hnotG p hp).1 hc
@@ -117,24 +117,35 @@ theorem memExtend_spec (hex : ExtendSpec rt S) : MemExtendSpec rt (S + extendFra
   rw [hdi] at hP
   obtain ⟨hdf, hrt, hno, hg, hsw, hmv, hh, hc, hd⟩ := hP
   set k := (reg m .rsi).toNat
-  have e : x.g.growTo k = x.g.extend k := by rw [GPow.growTo, if_pos hsz]
+  have e : x.g.growTo k = x.g.extend k := by simp only [GPow.growTo, hsz, ↓reduceIte]
   have hinv : (x.g.extend k).Inv := e ▸ (P.held.full.inv.growTo hlt).1
   have hsw' : LiveSwap σ σ' (hm.gh.blocks x.g) (h'.blocks (x.g.extend k)) := fun b ↦ by
     rw [hsw b]
     simp only [tableNew, List.append_nil]
-  have hlive : ∀ b ∈ h'.blocks (x.g.extend k), b ∈ σ'.live := fun b hb ↦ (hsw' b).2 (.inr hb)
-  obtain ⟨htab, hoff⟩ := table_kept P hrt hno hsw' hmv (fun b hb ↦ hg.blocks_pos hinv hb)
-    fun b hb ↦ (hrt.2.2.1.2.2 b (hlive b hb)).2.1
-  have G : GPowStep rt (S + extendFrame) σ σ' ma hm x tb tb h' (x.g.extend k) (fun _ ↦ False) m m' :=
-    ⟨hdf, rtPost_mono hrt fun p hp ↦ hp.imp_right (Or.imp_right fun h ↦ h.elim), hno, hg, hinv,
-      by rw [tableNew_self, List.append_nil]; exact hsw', hmv,
-      by rw [tableNew_self]; intro b hb; cases hb, hc, hd, htab, fun _ ↦ rfl, hoff,
-      own_of_rt hrt hno fun _ h ↦ h.elim⟩
+  obtain ⟨htab, hoff⟩ := table_kept P hrt hno hsw' hmv fun b hb ↦ hg.blocks_pos hinv hb
+  have G : GPowStep rt (S + extendFrame) σ σ' ma hm x tb tb h' (x.g.extend k) (fun _ ↦ False) m
+      st.data :=
+    { df := hdf
+      rt := rtPost_mono hrt fun p hp ↦ hp.imp_right (Or.imp_right fun h ↦ absurd h id)
+      notOwned := hno
+      gpow := hg
+      inv := hinv
+      swap := by rw [tableNew_self, List.append_nil]; exact hsw'
+      moved := hmv
+      handed := fun b hb ↦ by rw [tableNew_self] at hb; exact absurd hb List.not_mem_nil
+      consts := hc
+      disj := hd
+      table := htab
+      step := fun _ ↦ rfl
+      offTable := hoff
+      own := own_of_rt hrt hno fun _ h ↦ absurd h id }
   have ex : x.gGrow k = { x with g := x.g.extend k } := by
     show ({ x with g := x.g.growTo k } : Mem GPow) = _
     rw [e]
   rw [ex]
   exact MemCallPost.of_gpow P G (fun _ h ↦ h.elim) trivial
+
+#guard_axioms memExtend_spec
 
 end
 

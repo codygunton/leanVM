@@ -121,13 +121,13 @@ theorem GPowStep.of_post {W : BitVec 64 → Prop}
 `Mem` at `ma` and a `GPowStep` whose other writes `Wo` miss the `Mem`'s footprint, the call's
 `MemCallPost` into the `Mem` with the new table, in the headers with its blocks `h'`, no block of
 an error, the call's own result `ret`. -/
-theorem MemCallPost.of_gpow (P : MemCallPre rt n σ ma hm x tb m)
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.MemCallPost.of_gpow (P : MemCallPre rt n σ ma hm x tb m)
     (G : GPowStep rt n σ σ' ma hm x tb tb' h' t' Wo m m')
     (hWo : ∀ p, Wo p → ¬ memFoot ma hm x p) {ret : MemHdrs → MachineData → Prop}
     (hret : ret { hm with gh := h' } m') :
     MemCallPost rt n σ ma hm x tb { x with g := t' } Wo [] ret m m' := by
   have H := P.held
-  have hnwM : NoWrap ma memBytes := H.disj.1 _ List.mem_cons_self
+  have hnwM : NoWrap ma memBytes := (show NoWrap ma memBytes from H.disj.1 _ List.mem_cons_self)
   have hsc : ∀ p, scratch m n p → scratchRet m n p := fun p hp ↦ by
     unfold scratch scratchRet InRange at *
     omega
@@ -139,7 +139,8 @@ theorem MemCallPost.of_gpow (P : MemCallPre rt n σ ma hm x tb m)
   have hR0nw : ∀ r ∈ (ma, memBytes) :: hm.base x, NoWrap r.1 r.2 := fun r hr ↦ H.disj.1 r (hR0 hr)
   have hR0pos : ∀ r ∈ (ma, memBytes) :: hm.base x, 0 < r.2 := fun r hr ↦ by
     rcases List.mem_cons.1 hr with rfl | hr
-    · decide
+    · show 0 < memBytes
+      decide
     · exact H.pos r (mem_blocks_base hr)
   have hR0ok : ∀ r ∈ (ma, memBytes) :: hm.base x, ∀ p, InRange r.1 r.2 p →
       ¬ σ.own p ∧ (m.dmem.get? p).isSome := fun r hr p hp ↦
@@ -154,7 +155,7 @@ theorem MemCallPost.of_gpow (P : MemCallPre rt n σ ma hm x tb m)
     intro p hp hA hB
     obtain ⟨ho, hs, hmap⟩ := P.foot_ok (.inl hp)
     refine G.rt.2.2.2.1 p fun hc ↦ ?_
-    rcases hc with hc | hc | hc | hc | hc | hc | hc
+    rcases hc with hc | hc | (hc | hc | hc | hc) | hc
     · exact ho hc
     · exact hs (hsc p hc)
     · exact hA hc
@@ -197,33 +198,48 @@ theorem MemCallPost.of_gpow (P : MemCallPre rt n σ ma hm x tb m)
     G.moved.apart hb (hnewPos b hb) (hR0nw r hr) (hR0pos r hr) (fun b0 hb0 ↦ H.base_gh hr b0 hb0)
       hghnw (hR0ok r hr)
   have hmemR : ∀ {r}, r ∈ memRegions ma { hm with gh := h' } { x with g := t' } →
-      r ∈ (ma, memBytes) :: hm.base x ∨ r ∈ h'.blocks t' := fun hr ↦
+      r ∈ (ma, memBytes) :: hm.base x ∨ r ∈ h'.blocks t' := fun {r} hr ↦
     List.mem_append.1 (show r ∈ ((ma, memBytes) :: hm.base x) ++ h'.blocks t' from hr)
   have hnew0 : ∀ {b}, b ∈ ({ hm with gh := h' } : MemHdrs).blocks { x with g := t' } →
-      b ∈ hm.base x ∨ b ∈ h'.blocks t' := fun hb ↦
+      b ∈ hm.base x ∨ b ∈ h'.blocks t' := fun {b} hb ↦
     List.mem_append.1 (show b ∈ hm.base x ++ h'.blocks t' from hb)
+  have hlive : ∀ b ∈ ({ hm with gh := h' } : MemHdrs).blocks { x with g := t' },
+      b ∈ σ'.live ∧ Mapped m'.dmem b.1 b.2 ∧ NoWrap b.1 b.2 := fun b hb ↦ by
+    rcases hnew0 hb with hb | hb
+    · obtain ⟨hl, hmap, hnw⟩ := H.live b (mem_blocks_base hb)
+      exact ⟨(G.swap b).2 (.inl ⟨hl, H.base_not_gh hb⟩), fun i hi ↦ G.rt.1.2 _ (hmap i hi), hnw⟩
+    · exact ⟨hnewLive b hb, (hLM b (hnewLive b hb)).1, (hLM b (hnewLive b hb)).2.1⟩
+  have hoffOld : ∀ r ∈ (ma, memBytes) :: hm.base x, OffTable tb' [r] := fun r hr ↦
+    offTable_step G.step G.handed G.table (hR0nw r hr) (hR0pos r hr) (hR0ok r hr)
+      fun r' hr' ↦ by
+        rw [List.mem_singleton] at hr'
+        subst hr'
+        exact H.offTable r (hR0 hr)
+  have hvtNew : ∀ r ∈ h'.blocks t', Apart (addrOf vtableLabel + 32#64) 8 r.1 r.2 := fun r hr ↦ by
+    have hvt := P.vtable
+    refine (G.moved.apart hr (hnewPos r hr) hvt.1.2 (by decide)
+      (fun b0 hb0 ↦ (H.vtable b0 (hgh hb0)).symm) hghnw fun p hp ↦ ⟨?_, ?_⟩).symm
+    · have := hvt.2.2.2 _ hp
+      rwa [add_sub_toNat'] at this
+    · have := hvt.1.1.1 _ hp
+      rwa [add_sub_toNat'] at this
   have held : MemHeld σ' m'.dmem ma { hm with gh := h' } { x with g := t' } tb' := by
     refine {
       full := hfull
       mapped := fun i hi ↦ G.rt.1.2 _ (H.mapped i hi)
-      live := fun b hb ↦ ?_
+      live := hlive
       table := G.table
       disj := ⟨fun r hr ↦ (hmemR hr).elim (hR0nw r) fun hr ↦ G.disj.1 r hr, ?_⟩
       notOwned := ?_
       got := fun r hr ↦ (hmemR hr).elim (fun hr ↦ H.got r (hR0 hr))
         fun hr ↦ G.rt.2.2.2.2.2.2.1 r (hnewLive r hr)
-      offTable := fun r hr ↦ (hmemR hr).elim (fun hr ↦ ?_) fun hr ↦
-        G.offTable r (List.mem_cons_of_mem _ hr)
+      offTable := fun r hr ↦ (hmemR hr).elim (fun hr ↦ hoffOld r hr _ (List.mem_singleton_self _))
+        fun hr ↦ G.offTable r (List.mem_cons_of_mem _ hr)
       consts := fun r hr ↦ (hmemR hr).elim (fun hr ↦ H.consts r (hR0 hr)) fun hr ↦ G.consts r hr
-      vtable := fun r hr ↦ (hmemR hr).elim (fun hr ↦ H.vtable r (hR0 hr)) fun hr ↦ ?_
+      vtable := fun r hr ↦ (hmemR hr).elim (fun hr ↦ H.vtable r (hR0 hr)) (hvtNew r)
       pos := fun b hb ↦ (hnew0 hb).elim (fun hb ↦ H.pos b (mem_blocks_base hb)) (hnewPos b)
       liveOff := ?_
-      empty := ⟨fun ctrl hc h0 ↦ ?_, fun h0 ↦ ?_⟩ }
-    · -- The live blocks: the old ones but the table's, and the table's new ones.
-      rcases hnew0 hb with hb | hb
-      · obtain ⟨hl, hmap, hnw⟩ := H.live b (mem_blocks_base hb)
-        exact ⟨(G.swap b).2 (.inl ⟨hl, H.base_not_gh hb⟩), fun i hi ↦ G.rt.1.2 _ (hmap i hi), hnw⟩
-      · exact ⟨hnewLive b hb, (hLM b (hnewLive b hb)).1, (hLM b (hnewLive b hb)).2.1⟩
+      empty := ⟨?_, ?_⟩ }
     · -- Pairwise apart: the old regions, the new blocks, across.
       show List.Pairwise _ (((ma, memBytes) :: hm.base x) ++ h'.blocks t')
       have h0 : List.Pairwise (fun a b : Region ↦ Apart a.1 a.2 b.1 b.2)
@@ -240,20 +256,6 @@ theorem MemCallPost.of_gpow (P : MemCallPre rt n σ ma hm x tb m)
       · have := G.rt.2.2.1.1 r (hnewLive r hr) _ hp
         rw [add_sub_toNat'] at this
         exact this ho
-    · -- Off `TABLE`, built or not.
-      exact offTable_step G.step G.handed G.table (hR0nw r hr) (hR0pos r hr) (hR0ok r hr)
-        (fun r' hr' ↦ by
-          rw [List.mem_singleton] at hr'
-          subst hr'
-          exact H.offTable r (hR0 hr)) _ (List.mem_singleton_self _)
-    · -- The closure's vtable word, off a new block.
-      have hvt := P.vtable
-      refine (G.moved.apart hr (hnewPos r hr) hvt.2.1 (by decide)
-        (fun b0 hb0 ↦ (H.vtable b0 (hgh hb0)).symm) hghnw fun p hp ↦ ⟨?_, ?_⟩).symm
-      · have := hvt.2.2.2 _ hp
-        rwa [add_sub_toNat'] at this
-      · have := hvt.1.1.1 _ hp
-        rwa [add_sub_toNat'] at this
     · -- A live block holds no byte of the `Mem`.
       intro b hb p hpb hpm
       obtain ⟨hpo, hpmap⟩ := hR0ok _ List.mem_cons_self p hpm
@@ -269,6 +271,7 @@ theorem MemCallPost.of_gpow (P : MemCallPre rt n σ ma hm x tb m)
         · exact not_isNone_of_isSome hpmap h
         · exact h
     · -- The empty group: the header's words are the `Mem`'s, so the group is `hm`'s.
+      intro ctrl hc h0
       have hc' : WordAt m.dmem (ma + 696#64) 8 ctrl.toNat :=
         wAgree0 hc (fun i hi ↦ (agree_off hkeepM 696 8 (by decide) (.inr le_rfl) i hi).symm) le_rfl
       have h0' : WordAt m.dmem (ma + 704#64) 8 0 :=
@@ -291,7 +294,8 @@ theorem MemCallPost.of_gpow (P : MemCallPre rt n σ ma hm x tb m)
         · exact hap r (hR0 hr)
         · exact (G.moved.apart hr (hnewPos r hr) hnw (by decide)
             (fun b0 hb0 ↦ (hap b0 (hgh hb0)).symm) hghnw (hEok hmask)).symm
-    · exact offTable_step G.step G.handed G.table (hE0 h0).1 (by decide) (hEok h0) (H.empty.2 h0)
+    · intro h0
+      exact offTable_step G.step G.handed G.table (hE0 h0).1 (by decide) (hEok h0) (H.empty.2 h0)
   refine ⟨G.df, σ', { hm with gh := h' }, tb', ?_, fun i hi ↦ ?_, fun p ho ↦ ?_, held, G.step,
     fun h ↦ ⟨h, rfl⟩, fun b ↦ ?_, fun b hb ↦ ?_, fun b hb ↦ ?_, hret⟩
   · -- What the call writes: the `Mem`'s regions, `Wo` and `TABLE`'s memory.
@@ -305,8 +309,8 @@ theorem MemCallPost.of_gpow (P : MemCallPre rt n σ ma hm x tb m)
   · exact (G.own p ho).imp_right (Or.imp_right fun ⟨b, hb, hpb⟩ ↦ ⟨b, mem_blocks_gh hb, hpb⟩)
   · -- The live blocks: the table's swapped.
     rw [G.swap b]
-    have e1 : b ∈ hm.blocks x ↔ b ∈ hm.base x ∨ b ∈ hm.gh.blocks x.g :=
-      List.mem_append (l₁ := hm.base x)
+    have e1 : b ∈ hm.blocks x ↔ b ∈ hm.base x ∨ b ∈ hm.gh.blocks x.g := by
+      rw [MemHdrs.blocks_eq]; exact List.mem_append
     have e2 : b ∈ ({ hm with gh := h' } : MemHdrs).blocks { x with g := t' } ++ tableNew tb tb' ++ []
         ↔ b ∈ hm.base x ∨ b ∈ h'.blocks t' ++ tableNew tb tb' := by
       show b ∈ hm.base x ++ h'.blocks t' ++ tableNew tb tb' ++ [] ↔ _
@@ -315,8 +319,8 @@ theorem MemCallPost.of_gpow (P : MemCallPre rt n σ ma hm x tb m)
     by_cases hB : b ∈ hm.base x
     · have hl := (H.live b (mem_blocks_base hB)).1
       have hg := H.base_not_gh hB
-      simp only [hB, hl, hg, true_or, or_true, iff_true, not_false_eq_true, and_self]
-    · simp only [hB, false_or, not_false_eq_true, true_and]
+      simp only [hB, hl, hg, true_or, or_true, not_false_eq_true, and_self]
+    · simp only [hB, false_or]
   · -- The table's new blocks: old or handed out.
     rw [List.append_nil] at hb
     rcases hnew0 hb with hb | hb

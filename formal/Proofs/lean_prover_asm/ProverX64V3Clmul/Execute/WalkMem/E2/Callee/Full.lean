@@ -52,7 +52,7 @@ theorem agree_off (hM : ∀ i < memBytes, (i < 48 ∨ 696 ≤ i) →
 /-- **The `Mem` with a new g-power table**: memory that agrees on the `Mem`'s bytes off the
 table's 648, on its blocks but the table's and on the links' empty table's static group, and holds
 the sound table `g'` at `ma + 48` in the blocks `h'`. -/
-theorem MemFullAt.withG (h : MemFullAt d ma hm x)
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.MemFullAt.withG (h : MemFullAt d ma hm x)
     (hE : hm.t.mask = 0 → BytesAt d hm.ctrl (List.replicate 16 0xFF))
     (hM : ∀ i < memBytes, (i < 48 ∨ 696 ≤ i) →
       d'.get? (ma + BitVec.ofNat 64 i) = d.get? (ma + BitVec.ofNat 64 i))

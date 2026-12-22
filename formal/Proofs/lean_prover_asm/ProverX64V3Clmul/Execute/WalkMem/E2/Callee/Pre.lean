@@ -26,11 +26,11 @@ variable [Kraken.Labels] {rt : Runtime} {n : Nat} {σ : RtState} {ma : BitVec 64
 
 /-- **The g-power table in a call on the `Mem`**: its 648 bytes and its blocks as a `GPow` call
 asks them (`HeapOk`), apart from the module's constants and from `TABLE` and its blocks. -/
-theorem MemCallPre.gpowHeap (P : MemCallPre rt n σ ma hm x tb m) :
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.MemCallPre.gpowHeap (P : MemCallPre rt n σ ma hm x tb m) :
     HeapOk σ m n (gpowReg ma) (hm.gh.blocks x.g) ∧
       ConstsOff (gpowReg ma :: hm.gh.blocks x.g) ∧ OffTable tb (gpowReg ma :: hm.gh.blocks x.g) := by
   have H := P.held
-  have hnwM : NoWrap ma memBytes := H.disj.1 _ List.mem_cons_self
+  have hnwM : NoWrap ma memBytes := (show NoWrap ma memBytes from H.disj.1 _ List.mem_cons_self)
   have hB : ∀ {b}, b ∈ hm.gh.blocks x.g → b ∈ memRegions ma hm x := fun hb ↦
     List.mem_cons_of_mem _ (mem_blocks_gh hb)
   have hP : (hm.gh.blocks x.g).Pairwise fun a b : Region ↦ Apart a.1 a.2 b.1 b.2 :=
@@ -63,7 +63,7 @@ theorem MemCallPre.gpowHeap (P : MemCallPre rt n σ ma hm x tb m) :
     · exact H.offTable r (hB hr)
 
 /-- **`GPowPre` from a call on the `Mem`**, RDI the table. -/
-theorem MemCallPre.gpowPre (P : MemCallPre rt n σ ma hm x tb m) (hdi : reg m .rdi = ma + 48#64) :
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.MemCallPre.gpowPre (P : MemCallPre rt n σ ma hm x tb m) (hdi : reg m .rdi = ma + 48#64) :
     GPowPre rt n σ hm.gh x.g m := by
   obtain ⟨hh, hc, -⟩ := P.gpowHeap
   rw [GPowPre, hdi]
@@ -71,7 +71,7 @@ theorem MemCallPre.gpowPre (P : MemCallPre rt n σ ma hm x tb m) (hdi : reg m .r
 
 /-- **`GPow::log_miss`'s precondition from a call on the `Mem`**, RDI the table, RDX at most
 `MAX_INDEX`. -/
-theorem MemCallPre.logMissPre {S : Nat} (P : MemCallPre rt (S + logMissFrame) σ ma hm x tb m)
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.MemCallPre.logMissPre {S : Nat} (P : MemCallPre rt (S + logMissFrame) σ ma hm x tb m)
     (hdi : reg m .rdi = ma + 48#64) (hdx : (reg m .rdx).toNat ≤ ProverAsm.Model.Hints.maxIndex) :
     GPowPre rt (S + logMissFrame) σ hm.gh x.g m ∧
       (reg m .rdx).toNat ≤ ProverAsm.Model.Hints.maxIndex ∧

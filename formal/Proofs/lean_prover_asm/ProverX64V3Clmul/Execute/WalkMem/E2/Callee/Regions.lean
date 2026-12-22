@@ -85,13 +85,13 @@ theorem handed_apart {G : BitVec 64 → Prop} {b : Region} (hh : Handed n σ σ'
     · exact h3 h
 
 /-- A handed-out block widens to a larger gift. -/
-theorem Handed.mono {G G' : BitVec 64 → Prop} {a : BitVec 64} {k : Nat}
+theorem _root_.ProverAsm.Runtime.Handed.mono {G G' : BitVec 64 → Prop} {a : BitVec 64} {k : Nat}
     (hh : Handed n σ σ' G m m' a k) (hG : ∀ p, G p → G' p) : Handed n σ σ' G' m m' a k :=
   ⟨hh.1, hh.2.1, fun i hi ↦ ⟨(hh.2.2 i hi).1.imp_right (Or.imp_right (hG _)), (hh.2.2 i hi).2⟩⟩
 
 /-- **A moved block is apart from bytes it could not take**: bytes apart from the old blocks, the
 runtime's in none, mapped. -/
-theorem Moved.apart {old new : List Region} (hmv : Moved n σ σ' m m' old new) {b : Region}
+theorem _root_.ProverAsm.Statement.TranscriptTier.Moved.apart {old new : List Region} (hmv : Moved n σ σ' m m' old new) {b : Region}
     (hb : b ∈ new) (hbp : 0 < b.2) {a : BitVec 64} {k : Nat} (ha : NoWrap a k) (hk : 0 < k)
     (hold : ∀ b0 ∈ old, Apart b0.1 b0.2 a k) (hnw : ∀ b0 ∈ old, NoWrap b0.1 b0.2)
     (hok : ∀ p, InRange a k p → ¬ σ.own p ∧ (m.dmem.get? p).isSome) : Apart b.1 b.2 a k := by
@@ -111,8 +111,9 @@ theorem tableMem_step [Kraken.Labels] {tb tb' : Option GPowHdr} (hstep : TableSt
   · subst hg
     cases tb with
     | some g0 =>
-      obtain rfl := Option.some.inj (hstep rfl)
-      exact hold (.inr ⟨g0, rfl, b, hbm, hbin⟩)
+      have e := Option.some.inj (hstep rfl)
+      subst e
+      exact hold (.inr ⟨_, rfl, b, hbm, hbin⟩)
     | none =>
       have hq := ((hhand b hbm).2.2 _ hbin).1
       rw [add_sub_toNat'] at hq
@@ -137,8 +138,9 @@ theorem offTable_step [Kraken.Labels] {tb tb' : Option GPowHdr} {d' : DataMem}
   | some g0 =>
     have e : tb' = some g0 := hstep rfl
     rw [e] at hg
-    obtain rfl := Option.some.inj hg
-    exact hB g0 rfl b hb
+    have e' := Option.some.inj hg
+    subst e'
+    exact hB _ rfl b hb
   | none =>
     subst hg
     have hbuilt : TableBuilt σ' d' g := htab.2.2.2.2.2
@@ -158,17 +160,17 @@ theorem mem_blocks_base {r : Region} (hr : r ∈ hm.base x) : r ∈ hm.blocks x 
   List.mem_append_left _ hr
 
 /-- The table's 648 bytes lie in the `Mem`'s. -/
-theorem MemHeld.gpow_sub (H : MemHeld σ d ma hm x tb) {p : BitVec 64}
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.MemHeld.gpow_sub (H : MemHeld σ d ma hm x tb) {p : BitVec 64}
     (hp : InRange (ma + 48#64) gpowBytes p) : InRange ma memBytes p :=
-  inRange_of_off (o := 48) (k := gpowBytes) (H.disj.1 _ List.mem_cons_self) (by decide) hp
+  inRange_of_off (o := 48) (k := gpowBytes) ((show NoWrap ma memBytes from H.disj.1 _ List.mem_cons_self)) (by decide) hp
 
 /-- A region apart from the `Mem`'s bytes is apart from the table's. -/
-theorem MemHeld.gpow_apart (H : MemHeld σ d ma hm x tb) {a : BitVec 64} {k : Nat}
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.MemHeld.gpow_apart (H : MemHeld σ d ma hm x tb) {a : BitVec 64} {k : Nat}
     (h : Apart ma memBytes a k) : Apart (ma + 48#64) gpowBytes a k :=
-  E3.sub_apart (o := 48) (n := gpowBytes) (H.disj.1 _ List.mem_cons_self) (by decide) (by decide) h
+  E3.sub_apart (o := 48) (n := gpowBytes) ((show NoWrap ma memBytes from H.disj.1 _ List.mem_cons_self)) (by decide) (by decide) h
 
 /-- The `Mem`'s regions are apart from the table's blocks, but those blocks. -/
-theorem MemHeld.base_gh (H : MemHeld σ d ma hm x tb) {r : Region}
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.MemHeld.base_gh (H : MemHeld σ d ma hm x tb) {r : Region}
     (hr : r ∈ (ma, memBytes) :: hm.base x) : ∀ b ∈ hm.gh.blocks x.g, Apart b.1 b.2 r.1 r.2 := by
   intro b hb
   have hD := H.disj.2
@@ -179,26 +181,26 @@ theorem MemHeld.base_gh (H : MemHeld σ d ma hm x tb) {r : Region}
     exact ((List.pairwise_append.1 hP).2.2 r hr b hb).symm
 
 /-- A block of the `Mem` but the table's is not one of the table's. -/
-theorem MemHeld.base_not_gh (H : MemHeld σ d ma hm x tb) {r : Region} (hr : r ∈ hm.base x) :
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.MemHeld.base_not_gh (H : MemHeld σ d ma hm x tb) {r : Region} (hr : r ∈ hm.base x) :
     r ∉ hm.gh.blocks x.g := fun hg ↦
   not_apart_self (H.pos r (mem_blocks_base hr)) (H.base_gh (List.mem_cons_of_mem _ hr) r hg)
 
 /-- **A byte of a region apart from the `Mem`'s and from the table's blocks** is not the table's. -/
-theorem MemHeld.gpow_off (H : MemHeld σ d ma hm x tb) {a : BitVec 64} {k : Nat} (ha : NoWrap a k)
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.MemHeld.gpow_off (H : MemHeld σ d ma hm x tb) {a : BitVec 64} {k : Nat} (ha : NoWrap a k)
     (hM : Apart ma memBytes a k) (hB : ∀ b ∈ hm.gh.blocks x.g, Apart b.1 b.2 a k) {p : BitVec 64}
     (hp : InRange a k p) : ¬ InRange (ma + 48#64) gpowBytes p ∧
       ¬ InRegions (hm.gh.blocks x.g) p := by
-  have hnwM := H.disj.1 _ List.mem_cons_self
+  have hnwM : NoWrap ma memBytes := (show NoWrap ma memBytes from H.disj.1 _ List.mem_cons_self)
   refine ⟨fun hg ↦ ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart' hnwM ha hM (H.gpow_sub hg) hp,
     fun ⟨b, hb, hpb⟩ ↦ ?_⟩
   exact ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart'
     (H.disj.1 b (List.mem_cons_of_mem _ (mem_blocks_gh hb))) ha (hB b hb) hpb hp
 
 /-- A byte of the `Mem`'s bytes off the table's 648 (below `48` or from `696`) is not the table's. -/
-theorem MemHeld.struct_off (H : MemHeld σ d ma hm x tb) {i : Nat} (hi : i < memBytes)
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.MemHeld.struct_off (H : MemHeld σ d ma hm x tb) {i : Nat} (hi : i < memBytes)
     (hio : i < 48 ∨ 696 ≤ i) : ¬ InRange (ma + 48#64) gpowBytes (ma + BitVec.ofNat 64 i) ∧
       ¬ InRegions (hm.gh.blocks x.g) (ma + BitVec.ofNat 64 i) := by
-  have hnwM := H.disj.1 _ List.mem_cons_self
+  have hnwM : NoWrap ma memBytes := (show NoWrap ma memBytes from H.disj.1 _ List.mem_cons_self)
   have hin : InRange ma memBytes (ma + BitVec.ofNat 64 i) := inRange_add_ofNat hi
   refine ⟨not_both_off (o := i) (k := 1) (o' := 48) (k' := gpowBytes) hnwM (by omega)
     (by decide) (by unfold gpowBytes; omega) (by simp [InRange]), fun ⟨b, hb, hpb⟩ ↦ ?_⟩
@@ -207,7 +209,7 @@ theorem MemHeld.struct_off (H : MemHeld σ d ma hm x tb) {i : Nat} (hi : i < mem
     (H.base_gh List.mem_cons_self b hb) hpb hin
 
 /-- **A byte of the `Mem`'s representation is not in `TABLE`'s memory.** -/
-theorem MemHeld.foot_offTable (H : MemHeld σ d ma hm x tb) {p : BitVec 64}
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.MemHeld.foot_offTable (H : MemHeld σ d ma hm x tb) {p : BitVec 64}
     (hp : memFoot ma hm x p) : ¬ TableMem tb p := by
   have ht := H.table
   have offT : ∀ {a : BitVec 64} {k : Nat}, NoWrap a k → InRange a k p → OffTable tb [(a, k)] →
