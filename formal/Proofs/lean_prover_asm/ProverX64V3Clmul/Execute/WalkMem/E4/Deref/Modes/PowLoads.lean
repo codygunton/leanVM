@@ -26,6 +26,12 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.l56 (h : On c s L m) : (c.env
   have hw := h.held.gp.1.2.1
   rw [E3.mem_load (by rw [ma_add] at hw; exact hw), BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
+/-- The strides' count. -/
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.l64 (h : On c s L m) :
+    (c.env m ex ro ret).load 2 64 8 = BitVec.ofNat 64 s.mem.g.strides.size := by
+  have hw := h.held.gp.1.2.2.1
+  exact E3.mem_load (by rw [ma_add] at hw; exact hw)
+
 /-- The first power `first[i]`. -/
 theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.lFirst (h : On c s L m) {i : Nat} (hi : i < 64) :
     (c.env m ex ro ret).load 2 (184 + 8 * i) 8 = (s.mem.g.first[i]!).lane.toBitVec := by

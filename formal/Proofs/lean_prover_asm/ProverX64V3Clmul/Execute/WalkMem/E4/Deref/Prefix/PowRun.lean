@@ -115,14 +115,14 @@ theorem done_eval {env : Env} {e : Nat} (h : env.regs .rax = BitVec.ofNat 64 e) 
 /-! ## The loop -/
 
 /-- **The loop** from its head (4766): RAX `e > 0` (below `2^64`), RDX `0`, RCX `r`, RSI `b`;
-the product (4782) with RCX `powAcc r b e`, `PSt` and `powKept` kept. -/
+the product (4782) with RCX `powAcc r b e`, `PSt`, memory and `powKept` kept. -/
 theorem pow_loop (hpl : Placed ExecuteMem.code k) {s : LS} {R : MachineState → Prop} :
     ∀ e, ∀ {st : MachineState} {r b : BitVec 64}, PSt c s0 L m0 o3 mode s st.data →
       st.pc = Host.addrOf (k + 4766) → 0 < e → e < 2 ^ 64 →
       reg st.data .rax = BitVec.ofNat 64 e → reg st.data .rdx = 0#64 →
       reg st.data .rcx = r → reg st.data .rsi = b →
       (∀ st' : MachineState, st'.pc = Host.addrOf (k + 4782) → PSt c s0 L m0 o3 mode s st'.data →
-        reg st'.data .rcx = powAcc r b e →
+        st'.data.dmem = st.data.dmem → reg st'.data .rcx = powAcc r b e →
         (∀ x ∈ powKept, reg st'.data x = reg st.data x) → Eventually (step1 Host.exe) R st') →
       Eventually (step1 Host.exe) R st := by
   intro e
@@ -138,12 +138,12 @@ theorem pow_loop (hpl : Placed ExecuteMem.code k) {s : LS} {R : MachineState →
   have hbit := lowBit_eval (env := env) hax
   -- The squaring (4742), from RCX `r'`.
   have sqr : ∀ (st1 : MachineState) (r' : BitVec 64), st1.pc = Host.addrOf (k + 4742) →
-      PSt c s0 L m0 o3 mode s st1.data →
+      PSt c s0 L m0 o3 mode s st1.data → st1.data.dmem = st.data.dmem →
       reg st1.data .rax = BitVec.ofNat 64 e → reg st1.data .rdx = 0#64 →
       reg st1.data .rcx = r' → reg st1.data .rsi = b →
       powAcc r b e = powAcc r' (ProverAsm.FieldE.square64 b) (e / 2) →
       (∀ x ∈ powKept, reg st1.data x = reg st.data x) → Eventually (step1 Host.exe) R st1 := by
-    intro st1 r' hpc1 P1 hax1 hdx1 hcx1 hsi1 hacc hk1
+    intro st1 r' hpc1 P1 hd1 hax1 hdx1 hcx1 hsi1 hacc hk1
     set env1 := c.env st1.data [] [] 0 with henv1
     have hwf1 : env1.WFRo := P1.on.env_wf (by simp) (by simp) (by simp)
     have hm1 : Match env1 sNone st1.data :=
@@ -154,7 +154,7 @@ theorem pow_loop (hpl : Placed ExecuteMem.code k) {s : LS} {R : MachineState →
     refine walk_then hpl pSqr hwf1 ⟨trivial, trivial, trivial⟩ hpc1 hm1
       ⟨fun st2 ⟨hm2, hc, hpc2⟩ ↦ ?_, fun st2 ⟨hm2, hc, hpc2⟩ ↦ ?_, trivial⟩
     all_goals
-      obtain ⟨P2, -⟩ := P1.quiet hwf1 hm2 qmem qrsp
+      obtain ⟨P2, hd2⟩ := P1.quiet hwf1 hm2 qmem qrsp
       have hk2 : ∀ x ∈ powKept, reg st2.data x = reg st.data x := fun x hx ↦
         (hm2.regs x _ (qkeep x (List.mem_cons_of_mem _ hx))).trans (hk1 x hx)
       have hcx2 : reg st2.data .rcx = r' := (hm2.regs .rcx _ (qkeep .rcx (by simp))).trans hcx1
@@ -162,7 +162,7 @@ theorem pow_loop (hpl : Placed ExecuteMem.code k) {s : LS} {R : MachineState →
       rw [hdone] at hc'
     · -- The exponent `0` after halving: the product.
       have h0 : e / 2 = 0 := of_decide_eq_true hc'
-      refine cont st2 hpc2 P2 (by rw [hcx2, hacc, h0, powAcc_zero]) hk2
+      refine cont st2 hpc2 P2 (hd2.trans hd1) (by rw [hcx2, hacc, h0, powAcc_zero]) hk2
     · -- On: the loop's head with the square and the halved exponent.
       have h0 : e / 2 ≠ 0 := of_decide_eq_false hc'
       refine ih (e / 2) (by omega) P2 hpc2 (by omega) (by omega)
@@ -171,8 +171,8 @@ theorem pow_loop (hpl : Placed ExecuteMem.code k) {s : LS} {R : MachineState →
           rw [show reg st2.data .rsi = _ from hm2.regs .rsi _ qsi, eval_sqT, sqP_eq]
           show ProverAsm.FieldE.square64 (env1.regs .rsi) = _
           rw [show env1.regs .rsi = b from hsi1])
-        fun st3 hpc3 P3 hcx3 hk3 ↦ cont st3 hpc3 P3 (by rw [hcx3, hacc]) fun x hx ↦
-          (hk3 x hx).trans (hk2 x hx)
+        fun st3 hpc3 P3 hd3 hcx3 hk3 ↦ cont st3 hpc3 P3 (hd3.trans (hd2.trans hd1))
+          (by rw [hcx3, hacc]) fun x hx ↦ (hk3 x hx).trans (hk2 x hx)
   obtain ⟨m0mem, m0rsp, m0keep⟩ := M0
   obtain ⟨m1mem, m1rsp, m1cx, m1keep⟩ := M1
   refine walk_then hpl pMul hwf ⟨trivial, trivial, trivial⟩ hpc hm
@@ -181,10 +181,10 @@ theorem pow_loop (hpl : Placed ExecuteMem.code k) {s : LS} {R : MachineState →
     have hc' : SBool.eval env _ = _ := hc.1
     rw [hbit] at hc'
     have hev : e % 2 = 0 := of_decide_eq_true hc'
-    obtain ⟨P1, -⟩ := P.quiet hwf hm1 m0mem m0rsp
+    obtain ⟨P1, hd1⟩ := P.quiet hwf hm1 m0mem m0rsp
     have hr : ∀ x ∈ [Reg64.rax, .rcx, .rdx, .rsi] ++ powKept, reg st1.data x = reg st.data x :=
       fun x hx ↦ hm1.regs x _ (m0keep x hx)
-    exact sqr st1 r hpc1 P1 ((hr .rax (by simp)).trans hax) ((hr .rdx (by simp)).trans hdx)
+    exact sqr st1 r hpc1 P1 hd1 ((hr .rax (by simp)).trans hax) ((hr .rdx (by simp)).trans hdx)
       ((hr .rcx (by simp)).trans hcx) ((hr .rsi (by simp)).trans hsi)
       (by rw [powAcc_pos r b (by omega), ite_eq_right (by omega)])
       fun x hx ↦ hr x (List.mem_append_right _ hx)
@@ -192,10 +192,10 @@ theorem pow_loop (hpl : Placed ExecuteMem.code k) {s : LS} {R : MachineState →
     have hc' : SBool.eval env _ = _ := hc.1
     rw [hbit] at hc'
     have hod : e % 2 = 1 := by have := of_decide_eq_false hc'; omega
-    obtain ⟨P1, -⟩ := P.quiet hwf hm1 m1mem m1rsp
+    obtain ⟨P1, hd1⟩ := P.quiet hwf hm1 m1mem m1rsp
     have hr : ∀ x ∈ [Reg64.rax, .rdx, .rsi] ++ powKept, reg st1.data x = reg st.data x :=
       fun x hx ↦ hm1.regs x _ (m1keep x hx)
-    refine sqr st1 (ProverAsm.FieldE.mul64 r b) hpc1 P1 ((hr .rax (by simp)).trans hax)
+    refine sqr st1 (ProverAsm.FieldE.mul64 r b) hpc1 P1 hd1 ((hr .rax (by simp)).trans hax)
       ((hr .rdx (by simp)).trans hdx) ?_ ((hr .rsi (by simp)).trans hsi)
       (by rw [powAcc_pos r b (by omega), ite_eq_left hod])
       fun x hx ↦ hr x (List.mem_append_right _ hx)
@@ -203,13 +203,13 @@ theorem pow_loop (hpl : Placed ExecuteMem.code k) {s : LS} {R : MachineState →
     show ProverAsm.FieldE.mul64 (env.regs .rcx) (env.regs .rsi) = _
     rw [show env.regs .rcx = r from hcx, show env.regs .rsi = b from hsi]
 
-/-- **`g^o2`** (4733): EBX `o2`; the product (4782) with RCX `powAcc 1 2 o2`, `PSt` and `powKept`
-kept. -/
+/-- **`g^o2`** (4733): EBX `o2`; the product (4782) with RCX `powAcc 1 2 o2`, `PSt`, memory and
+`powKept` kept. -/
 theorem pow_entry (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
     (P : PSt c s0 L m0 o3 mode s st.data) (hpc : st.pc = Host.addrOf (k + 4733)) {o2 : Nat}
     (ho2 : o2 < 2 ^ 32) (hbx : (reg st.data .rbx).toNat % 2 ^ 32 = o2) {R : MachineState → Prop}
     (cont : ∀ st' : MachineState, st'.pc = Host.addrOf (k + 4782) → PSt c s0 L m0 o3 mode s st'.data →
-      reg st'.data .rcx = powAcc 1#64 2#64 o2 →
+      st'.data.dmem = st.data.dmem → reg st'.data .rcx = powAcc 1#64 2#64 o2 →
       (∀ x ∈ powKept, reg st'.data x = reg st.data x) → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   obtain ⟨L0, L1, -, -, -⟩ := pow_leaves
@@ -239,18 +239,18 @@ theorem pow_entry (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
   · have hc' : SBool.eval env _ = _ := hc.1
     rw [hz] at hc'
     have h0 : o2 = 0 := of_decide_eq_true hc'
-    obtain ⟨P1, -⟩ := P.quiet hwf hm1 l0mem l0rsp
-    refine cont st1 hpc1 P1 ?_ fun x hx ↦ hm1.regs x _ (l0keep x hx)
+    obtain ⟨P1, hd1⟩ := P.quiet hwf hm1 l0mem l0rsp
+    refine cont st1 hpc1 P1 hd1 ?_ fun x hx ↦ hm1.regs x _ (l0keep x hx)
     rw [show reg st1.data .rcx = _ from hm1.regs .rcx _ l0cx, h0, powAcc_zero]
     rfl
   · have hc' : SBool.eval env _ = _ := hc.1
     rw [hz] at hc'
     have h0 : o2 ≠ 0 := of_decide_eq_false hc'
-    obtain ⟨P1, -⟩ := P.quiet hwf hm1 l1mem l1rsp
+    obtain ⟨P1, hd1⟩ := P.quiet hwf hm1 l1mem l1rsp
     exact pow_loop hpl o2 P1 hpc1 (by omega) (by omega)
       ((hm1.regs .rax _ l1ax).trans hlo) (hm1.regs .rdx _ l1dx) (hm1.regs .rcx _ l1cx)
-      (hm1.regs .rsi _ l1si) fun st2 hpc2 P2 hcx2 hk2 ↦ cont st2 hpc2 P2 hcx2 fun x hx ↦
-        (hk2 x hx).trans (hm1.regs x _ (l1keep x hx))
+      (hm1.regs .rsi _ l1si) fun st2 hpc2 P2 hd2 hcx2 hk2 ↦ cont st2 hpc2 P2 (hd2.trans hd1) hcx2
+        fun x hx ↦ (hk2 x hx).trans (hm1.regs x _ (l1keep x hx))
 
 omit [Host] in
 /-- `F64::pow(g, e)` is `g^e`. -/

@@ -79,13 +79,14 @@ theorem derefMode_gGrow (x : Mem GPow) (r : Run) (a2 a3 : Nat) {mode : DerefMode
 
 variable [Host]
 
-/-- **`Pc`/`Fp` from its start**: R11 the `Mem`, R13 `pc + 2`, R14 `a2`, R15 `a3`, `k` below
-`MAX_INDEX` and its stride covered. -/
+/-- **`Pc`/`Fp` from its start**: R11 the `Mem`, R12 `k`'s stride `k / 64`, R13 `pc + 2`, R14
+`a2`, R15 `a3`, `k` below `MAX_INDEX` and its stride covered. -/
 def PowOk (c : Ctx) : Prop :=
   ∀ {s0 s : LS} {L : Nat} {m0 : MachineData} {o1 a2 a3 k : Nat} {mode : DerefMode}
     {st : MachineState}, mode ≠ .cell →
     Placed ExecuteMem.code k → On c s0 L m0 → ModeRun c s0 L m0 o1 a2 a3 s st.data →
     st.pc = Host.addrOf (k + powAt mode) → reg st.data .r11 = c.ma →
+    reg st.data .r12 = BitVec.ofNat 64 (powK s0.r mode / 64) →
     reg st.data .r13 = BitVec.ofNat 64 (s0.r.pc + 2) → reg st.data .r14 = BitVec.ofNat 64 a2 →
     reg st.data .r15 = BitVec.ofNat 64 a3 → powK s0.r mode < maxIndex →
     s.mem.g.covers (powK s0.r mode) = true →
@@ -154,8 +155,9 @@ theorem extend_step {c : Ctx} {k : Nat} (hpl : Placed ExecuteMem.code k) {s0 s :
       (∀ r, r ≠ .r11 → r ≠ .rsi → r ≠ .rsp → reg st3.data r = reg st2.data r) →
       Eventually (step1 Host.exe) (ModesPost c k s0 L m0 o1 mode a2 a3 s.mem) st3 := by
     intro st3 hpc3 H3 h11 hr3
-    refine (hpow hc hpl h0 H3 hpc3 h11 ?_ ?_ ?_ hkI hcov).mono fun _ hp ↦
+    refine (hpow hc hpl h0 H3 hpc3 h11 ?_ ?_ ?_ ?_ hkI hcov).mono fun _ hp ↦
       ModesPost.congr (derefMode_gGrow _ _ _ _ hc) hp
+    · rw [hr3 .r12 (by decide) (by decide) (by decide), hsv .r12 rfl, hr12]
     · rw [hr3 .r13 (by decide) (by decide) (by decide), hsv .r13 rfl, hr13]
     · rw [hr3 .r14 (by decide) (by decide) (by decide), hsv .r14 rfl, hr14]
     · rw [hr3 .r15 (by decide) (by decide) (by decide), hsv .r15 rfl, hr15]

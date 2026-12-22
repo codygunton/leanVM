@@ -27,17 +27,8 @@ set_option Elab.async false
 
 sym_walk w4854 := run code jt [4870, 4926, 4981, 5190, 5043, 5050, 5112, 5119, 5181, 5259, 6775, 6796, 6816, 6826, 6836, 6842, 6868, 6913, 6937, 6949, 6969, 8085, 8376] 4854 sNone
 
-/-! ## `Cell` -/
+/-! ## `Cell`: `Mem::link`'s return (the other `Cell` walks are `CellWalks`') -/
 
-sym_walk w4981 := run code jt [5007, 5190, 5043, 5050, 5112, 5119, 5181, 5259, 6775, 6796, 6816, 6826, 6836, 6842, 6868, 6913, 6937, 6949, 6969, 8085, 8376] 4981 (sRead .r13)
-sym_walk w5190 := run code jt [5216, 5043, 5050, 5112, 5119, 5181, 5259, 6775, 6796, 6816, 6826, 6836, 6842, 6868, 6913, 6937, 6949, 6969, 8085, 8376] 5190 (sRead .r15)
-sym_walk w6938 := run code jt [5007, 5043, 5050, 5112, 5119, 5181, 5259, 6775, 6796, 6816, 6826, 6836, 6842, 6868, 6913, 6937, 6949, 6969, 8085, 8376] 6938 sNone
-sym_walk w6950 := run code jt [5216, 5043, 5050, 5112, 5119, 5181, 5259, 6775, 6796, 6816, 6826, 6836, 6842, 6868, 6913, 6937, 6949, 6969, 8085, 8376] 6950 sNone
-sym_walk w5007 := run code jt [5262, 7658, 5043, 5050, 5112, 5119, 5181, 5259, 6775, 6796, 6816, 6826, 6836, 6842, 6868, 6913, 6937, 6949, 6969, 8085, 8376] 5007 (sPut .r15)
-sym_walk w5216 := run code jt [5262, 7658, 5043, 5050, 5112, 5119, 5181, 5259, 6775, 6796, 6816, 6826, 6836, 6842, 6868, 6913, 6937, 6949, 6969, 8085, 8376] 5216 (sPut .r13)
-sym_walk w6869 := run code jt [5262, 7658, 5043, 5050, 5112, 5119, 5181, 5259, 6775, 6796, 6816, 6826, 6836, 6842, 6868, 6913, 6937, 6949, 6969, 8085, 8376] 6869 sNone
-sym_walk w6914 := run code jt [5262, 7658, 5043, 5050, 5112, 5119, 5181, 5259, 6775, 6796, 6816, 6826, 6836, 6842, 6868, 6913, 6937, 6949, 6969, 8085, 8376] 6914 sNone
-sym_walk w6970 := run code jt [5262, 7658, 5043, 5050, 5112, 5119, 5181, 5259, 6775, 6796, 6816, 6826, 6836, 6842, 6868, 6913, 6937, 6949, 6969, 8085, 8376] 6970 sNone
 sym_walk w5260 := run code jt [5262, 5043, 5050, 5112, 5119, 5181, 5259, 6775, 6796, 6816, 6826, 6836, 6842, 6868, 6913, 6937, 6949, 6969, 8085, 8376] 5260 sNone
 
 /-! ## The calls and the panics: one walk each, from the call (or the panic's join) -/
@@ -91,6 +82,20 @@ public theorem d_cell : (∀ S ∈ [w4854.S3, w4854.S4, w4854.S5], S.reg .r11 = 
       S.reg .rbx = some (.reg .r10) ∧ S.reg .rax = some (.load 2 736 8)) ∧
     w4854.S3.reg .rdi = some (.ptr 2 0) ∧ w4854.S3.reg .rsi = some (.un .trunc .W32 (.reg .r14)) ∧
     w4854.S3.reg .rdx = some (.un .trunc .W32 (.reg .r10)) := by
+  decide +kernel
+
+/-- `Pc`'s and `Fp`'s leaves of the dispatch: at `GPow::extend`'s calls (`6816`, `6826`; `S6`, `S0`)
+RDI the `Mem`'s `48`, RSI `k`; at the powers (`4870`, `4926`; `S8`, `S2`) and the calls, R11 the
+`Mem`, R12 `k >> 6`, R13 and R14 kept, R15 `a3` (R10's low 32 bits). `k` is R13 (`Pc`) or the
+frame's `fp` at `48(%rsp)` (`Fp`). -/
+public theorem d_pow :
+    (∀ S ∈ [w4854.S0, w4854.S2, w4854.S6, w4854.S8], S.reg .r11 = some (.ptr 2 0) ∧
+      S.reg .r13 = some (.reg .r13) ∧ S.reg .r14 = some (.reg .r14) ∧
+      S.reg .r15 = some (.un .trunc .W32 (.reg .r10))) ∧
+    (∀ S ∈ [w4854.S0, w4854.S2], S.reg .r12 = some (.bin .shr .W32 (.load 0 56 8) (.lit 6))) ∧
+    (∀ S ∈ [w4854.S6, w4854.S8], S.reg .r12 = some (.bin .shr .W64 (.reg .r13) (.lit 6))) ∧
+    w4854.S0.reg .rdi = some (.ptr 2 48) ∧ w4854.S0.reg .rsi = some (.load 0 56 8) ∧
+    w4854.S6.reg .rdi = some (.ptr 2 48) ∧ w4854.S6.reg .rsi = some (.reg .r13) := by
   decide +kernel
 
 end ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Modes
