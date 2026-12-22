@@ -57,11 +57,12 @@ def cellA (pr : Nat) (r : Reg64) : Sym :=
 16-aligned, RSP `R` being so. -/
 def alignW : List (Sym × Nat) := [alignFactAt 0 120 16, alignFactAt 0 152 16]
 
-/-- At `507`, the value's cell below `used`: region `5` the hint, `6` the page's entry, `7` the
-cell's 24 bytes, `8` `Cell::UNWRITTEN`'s (the `cmove`'s other side). -/
+/-- At `507`, the value's cell below `used`: region `5` the page's entry, `6` the cell's 32 bytes
+(`E3.cellEx`), `7` the hint, `8` `Cell::UNWRITTEN`'s 24 bytes (the `cmove`'s other side), all
+read-only. -/
 def s507 : SState :=
-  handlerS [40, 8, 24, 24] [5, 6, 7, 8] [(.r14, .ptr 5 0), (.rbp, .ptr 2 0)] []
-    [(entryA .rax, 6, 0), (cellA 6 .rax, 7, 0)] [(WalkMem.zeroWordLabel, 8)] alignW
+  handlerS [8, 32, 40, 24] [5, 6, 7, 8] [(.r14, .ptr 7 0), (.rbp, .ptr 2 0)] []
+    [(entryA .rax, 5, 0), (cellA 5 .rax, 6, 0)] [(WalkMem.zeroWordLabel, 8)] alignW
 
 /-- At `1720`, the value's cell past `used`: region `5` the hint, `6` `Cell::UNWRITTEN`'s 24
 bytes. -/
