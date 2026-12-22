@@ -38,7 +38,7 @@ The cuts, with their directives:
 Ghosts: 22 `n`, 23 the groups' buffer, 24 the `ones`' buffer, 25 their length, 26 the block, 28 its bytes `1536 n`,
 29 its scalars `64 n`, 27 `g`, 31 group `g`'s address, 32 to 35 the words 32 to 56, 36 `16 g`; the search's 37
 (the low end before the step), 38 (the size), 40 (the half), 41 (the low end), 42 (its offset), 43 (the run's
-offset), 39 the run's address; the copy's 50 (`184 + 192 j`), 51 (`64 g + j`), 52 the rows it writes, 53 the
+offset), 44 (`16 g + 16`), 39 the run's address; the copy's 50 (`184 + 192 j`), 51 (`64 g + j`), 52 the rows it writes, 53 the
 `F192x8`; the identity's 54 (the offset in the group), 55 the rows.
 -/
 
@@ -129,7 +129,7 @@ def b6 : Cut2 :=
 
 /-- The covering run's end: the run before R10 + RSI (region 6, read-only), RAX `16 g + 16`. -/
 def b8 : Cut2 :=
-  cut 88 [(.rdx, .var 31), (.r12, .var 26), (.r13, .var 29), (.rax, .var 36), (.rsi, .var 43),
+  cut 88 [(.rdx, .var 31), (.r12, .var 26), (.r13, .var 29), (.rax, .var 44), (.rsi, .var 43),
       (.r10, .var 24)] grpW
     [(39, 16)] [(.bin .add .W64 (.var 24) (.var 43), 6, 16)] (ro := [6])
 
