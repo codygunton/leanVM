@@ -76,8 +76,8 @@ theorem read_c (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
   · -- The push's slot: `ac`, R14 through the store and the ensure.
     intro hm' m1' S m1 m' ex ret hlS hmS hrs _ _ hk _
     have hsR := (store _ wR1 S hlS).1
-    exact trunc_eval ((hk .r14 (by decide)).trans ((reg_kept hmS (hsR (.r14, .reg .r14) (by decide))).trans
-      ((hrs .r14 (by decide)).trans h14))) ha32
+    exact trunc_eval ((hk .r14 (by simp [keepC, keepD, rsC, rsD, rsF])).trans ((reg_kept hmS (hsR (.r14, .reg .r14) (by simp [keepC, keepD, rsC, rsD, rsF]))).trans
+      ((hrs .r14 (by simp [keepC, keepD, rsC, rsD, rsF])).trans h14))) ha32
   intro st' s' hm' m1' m1 S hpc' hmem hr hks hes hrh hhk hon' hstep hkeep hlS hmS hloads hrs hfr
     hfr1 hkr hrm hfa
   obtain ⟨hsR, hsW⟩ := store _ wR1 S hlS
@@ -86,12 +86,12 @@ theorem read_c (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
   have hb0 : env1.regions[0]? = some (c.R - 8#64, frameBytes) := rfl
   -- The word's upper lanes in R12 and R15; `ad` in RBX.
   have r12' : reg st'.data .r12 = BitVec.ofNat 64 (s0.mem.cells a).word.c2.lane.toNat :=
-    (hkr .r12 (by decide)).trans ((hmS.regs .r12 _ (hsR (.r12, .load 6 16 8) (by decide))).trans l16)
+    (hkr .r12 (by simp [keepC, keepD, rsC, rsD, rsF])).trans ((hmS.regs .r12 _ (hsR (.r12, .load 6 16 8) (by simp [keepC, keepD, rsC, rsD, rsF]))).trans l16)
   have r15' : reg st'.data .r15 = BitVec.ofNat 64 (s0.mem.cells a).word.c1.lane.toNat :=
-    (hkr .r15 (by decide)).trans ((hmS.regs .r15 _ (hsR (.r15, .load 6 8 8) (by decide))).trans l8)
+    (hkr .r15 (by simp [keepC, keepD, rsC, rsD, rsF])).trans ((hmS.regs .r15 _ (hsR (.r15, .load 6 8 8) (by simp [keepC, keepD, rsC, rsD, rsF]))).trans l8)
   have rbx' : reg st'.data .rbx = BitVec.ofNat 64 (s0.r.fp + od) :=
-    (hkr .rbx (by decide)).trans ((reg_kept hmS (hsR (.rbx, .reg .rbx) (by decide))).trans
-      ((hrs .rbx (by decide)).trans hbx))
+    (hkr .rbx (by simp [keepC, keepD, rsC, rsD, rsF])).trans ((reg_kept hmS (hsR (.rbx, .reg .rbx) (by simp [keepC, keepD, rsC, rsD, rsF]))).trans
+      ((hrs .rbx (by simp [keepC, keepD, rsC, rsD, rsF])).trans hbx))
   -- The frame words.
   have v20 := word_through (o := 20) hb0 hnw (lim := limC) (by decide) (by decide) (by decide) w20
     hfr hfr1 hfa
@@ -101,12 +101,12 @@ theorem read_c (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
     hR.count hfr hfr1 hfa
   have v112 := word_through (o := 112) hb0 hnw (lim := limC) (by decide) (by decide) (by decide)
     hR.w112 hfr hfr1 hfa
-  have v96 := spill_through hmS (o := 96) (by decide) (hsW (104, .load 6 0 8) (by decide)) hnw hfa l0
+  have v96 := spill_through hmS (o := 96) (by decide) (hsW (104, .load 6 0 8) (by simp [keepC, keepD, rsC, rsD, rsF])) hnw hfa l0
     (s0.mem.cells a).word.c0.lane.toNat_lt
-  have v48 := spill_through hmS (o := 48) (by decide) (hsW (56, .load 6 24 4) (by decide)) hnw hfa
+  have v48 := spill_through hmS (o := 48) (by decide) (hsW (56, .load 6 24 4) (by simp [keepC, keepD, rsC, rsD, rsF])) hnw hfa
     l24 (by omega)
   -- The `K` test (3850).
-  have hmK : Match (c.env st'.data [] [] 0) sMa st'.data := hon'.sMa_match (hrm .rdi (by decide))
+  have hmK : Match (c.env st'.data [] [] 0) sMa st'.data := hon'.sMa_match (hrm .rdi (by simp [keepC, keepD, rsC, rsD, rsF]))
   have hzE : (SBool.cmp .eq .W64 (.bin .or .W64 (.reg .r12) (.reg .r15)) (.lit 0)).eval
       (c.env st'.data [] [] 0) = decide ((s0.mem.cells a).word.c2 = 0 ∧ (s0.mem.cells a).word.c1 = 0) :=
     orZero_eval (a := .reg .r12) (b := .reg .r15) r12' r15'
@@ -114,8 +114,8 @@ theorem read_c (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
   have k1r' := leafRegs_spec k1r
   have hst' : Step c s0 s' [] m0 st'.data := Step.trans h0 hon hR.step hstep
   have hk' : KeepsSlots c m0 st'.data := fun p hp ↦ (hkeep p hp).trans (hk0 p hp)
-  refine (k_test hpl hS hbaby h0 hon' hst' hk' hmK wK1 ⟨k1m, k1r' (.rsp, .ptr 0 8) (by decide)⟩ wE1
-    (errCalls _ (by decide)) wE1r errRet1 (fun hc ↦ ?_) fun st1 hpc1 hc1 hm1 hon1 hd1 hst1 hk1 ↦ ?_)
+  refine (k_test hpl hS hbaby h0 hon' hst' hk' hmK wK1 ⟨k1m, k1r' (.rsp, .ptr 0 8) (by simp)⟩ wE1
+    (errCalls _ (by simp)) wE1r errRet1 (fun hc ↦ ?_) fun st1 hpc1 hc1 hm1 hon1 hd1 hst1 hk1 ↦ ?_)
   · -- Not in `K`.
     have h1 := hc.1
     rw [hzE] at h1
@@ -132,8 +132,8 @@ theorem read_c (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
       exact ⟨this.2, this.1⟩
     refine cont st1 s' hpc1 ⟨⟨hon1, hst1, hk1, hd1 ▸ v20, hd1 ▸ v1232, hd1 ▸ v1264,
       ⟨hr, hks, hes, hrh, hhk⟩⟩, hop, hmem, hkc, ?_, ?_,
-      (reg_kept hm1 (k1r' (.rbx, .reg .rbx) (by decide))).trans rbx',
-      reg_ma hm1 (k1r' (.rdi, .ptr 2 0) (by decide)), hd1 ▸ v112⟩
+      (reg_kept hm1 (k1r' (.rbx, .reg .rbx) (by simp [keepC, keepD, rsC, rsD, rsF]))).trans rbx',
+      reg_ma hm1 (k1r' (.rdi, .ptr 2 0) (by simp [keepC, keepD, rsC, rsD, rsF])), hd1 ▸ v112⟩
     · rw [read_word, hd1]; exact v96
     · rw [read_count, hd1]; exact v48
 
@@ -176,8 +176,8 @@ theorem read_d (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
   · -- The push's slot: `ad`, RBX through the store and the ensure.
     intro hm' m1' S m1 m' ex ret hlS hmS hrs _ _ hk _
     have hsR := (store _ wR2 S hlS).1
-    exact trunc_eval ((hk .rbx (by decide)).trans ((reg_kept hmS (hsR (.rbx, .reg .rbx)
-      (by decide))).trans ((hrs .rbx (by decide)).trans hA.rbx))) ha32
+    exact trunc_eval ((hk .rbx (by simp [keepC, keepD, rsC, rsD, rsF])).trans ((reg_kept hmS (hsR (.rbx, .reg .rbx)
+      (by simp [keepC, keepD, rsC, rsD, rsF]))).trans ((hrs .rbx (by simp [keepC, keepD, rsC, rsD, rsF])).trans hA.rbx))) ha32
   intro st' s' hm' m1' m1 S hpc' hmem hr hks hes hrh hhk hon' hstep hkeep hlS hmS hloads hrs hfr
     hfr1 hkr hrm hfa
   obtain ⟨hsR, hsW⟩ := store _ wR2 S hlS
@@ -185,11 +185,11 @@ theorem read_d (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
   set env1 := c.env m1' (E3.cellEx hm' a) [5] 0 with henv1
   have hb0 : env1.regions[0]? = some (c.R - 8#64, frameBytes) := rfl
   have rbp' : reg st'.data .rbp = BitVec.ofNat 64 (s.mem.cells a).word.c0.lane.toNat :=
-    (hkr .rbp (by decide)).trans ((hmS.regs .rbp _ (hsR (.rbp, .load 6 0 8) (by decide))).trans l0)
+    (hkr .rbp (by simp [keepC, keepD, rsC, rsD, rsF])).trans ((hmS.regs .rbp _ (hsR (.rbp, .load 6 0 8) (by simp [keepC, keepD, rsC, rsD, rsF]))).trans l0)
   have r12' : reg st'.data .r12 = BitVec.ofNat 64 (s.mem.cells a).word.c2.lane.toNat :=
-    (hkr .r12 (by decide)).trans ((hmS.regs .r12 _ (hsR (.r12, .load 6 16 8) (by decide))).trans l16)
+    (hkr .r12 (by simp [keepC, keepD, rsC, rsD, rsF])).trans ((hmS.regs .r12 _ (hsR (.r12, .load 6 16 8) (by simp [keepC, keepD, rsC, rsD, rsF]))).trans l16)
   have r15' : reg st'.data .r15 = BitVec.ofNat 64 (s.mem.cells a).word.c1.lane.toNat :=
-    (hkr .r15 (by decide)).trans ((hmS.regs .r15 _ (hsR (.r15, .load 6 8 8) (by decide))).trans l8)
+    (hkr .r15 (by simp [keepC, keepD, rsC, rsD, rsF])).trans ((hmS.regs .r15 _ (hsR (.r15, .load 6 8 8) (by simp [keepC, keepD, rsC, rsD, rsF]))).trans l8)
   have thr : ∀ {o n v : Nat}, o + 8 + n ≤ frameBytes → 0 < n →
       limD.all (fun q ↦ q.1 == 0 && (decide (o + 8 + n ≤ q.2.1) || decide (q.2.2 ≤ o + 8))) = true →
       WordAt m.dmem (c.slot o) n v → WordAt st'.data.dmem (c.slot o) n v :=
@@ -200,7 +200,7 @@ theorem read_d (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
   have v112 := thr (o := 112) (by decide) (by decide) (by decide) hA.w112
   have v96 := thr (o := 96) (by decide) (by decide) (by decide) hA.c96
   have v48 := thr (o := 48) (by decide) (by decide) (by decide) hA.n48
-  have v448 := spill_through hmS (o := 448) (by decide) (hsW (456, .load 6 24 4) (by decide)) hnw hfa
+  have v448 := spill_through hmS (o := 448) (by decide) (hsW (456, .load 6 24 4) (by simp [keepC, keepD, rsC, rsD, rsF])) hnw hfa
     l24 (by omega)
   -- The `K` test (3897).
   have hmK : Match (c.env st'.data [] [] 0) sNone st'.data :=
@@ -215,8 +215,8 @@ theorem read_d (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
   have hrd : (readD s0.mem (s0.r.fp + oc) a).1 = (s.mem.cells a).word := by
     show ((s0.mem.read (s0.r.fp + oc)).2.2.read a).1 = _
     rw [← hA.mem, read_word]
-  refine (k_test hpl hS hbaby h0 hon' hst' hk' hmK wK2 ⟨k2m, k2r' (.rsp, .ptr 0 8) (by decide)⟩ wE2
-    (errCalls _ (by decide)) wE2r errRet2 (fun hc ↦ ?_) fun st1 hpc1 hc1 hm1 hon1 hd1 hst1 hk1 ↦ ?_)
+  refine (k_test hpl hS hbaby h0 hon' hst' hk' hmK wK2 ⟨k2m, k2r' (.rsp, .ptr 0 8) (by simp)⟩ wE2
+    (errCalls _ (by simp)) wE2r errRet2 (fun hc ↦ ?_) fun st1 hpc1 hc1 hm1 hon1 hd1 hst1 hk1 ↦ ?_)
   · -- Not in `K`.
     have h1 := hc.1
     rw [hzE] at h1
@@ -237,7 +237,7 @@ theorem read_d (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
       hmem.trans (by rw [hA.mem]), hA.kc, hkd, hd1 ▸ v96, hd1 ▸ v48, ?_, ?_, hd1 ▸ v112⟩
     · show WordAt _ _ _ ((s0.mem.read (s0.r.fp + oc)).2.2.read a).2.1
       rw [← hA.mem, read_count, hd1]; exact v448
-    · rw [hrd]; exact (reg_kept hm1 (k2r' (.rbp, .reg .rbp) (by decide))).trans rbp'
+    · rw [hrd]; exact (reg_kept hm1 (k2r' (.rbp, .reg .rbp) (by simp [keepC, keepD, rsC, rsD, rsF]))).trans rbp'
 
 /-- **`f`'s read** (3901 to 3949): from `AtF`, the chunk test (`AtRow`), the error exit
 (`NotInK`) or a stop. -/
@@ -294,14 +294,14 @@ theorem read_f (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
   set env1 := c.env m1' (E3.cellEx hm' a) [5] 0 with henv1
   have hb0 : env1.regions[0]? = some (c.R - 8#64, frameBytes) := rfl
   have rbx' : reg st'.data .rbx = BitVec.ofNat 64 (s.mem.cells a).word.c1.lane.toNat :=
-    (hkr .rbx (by decide)).trans ((hmS.regs .rbx _ (hsR (.rbx, .load 6 8 8) (by decide))).trans l8)
+    (hkr .rbx (by simp [keepC, keepD, rsC, rsD, rsF])).trans ((hmS.regs .rbx _ (hsR (.rbx, .load 6 8 8) (by simp [keepC, keepD, rsC, rsD, rsF]))).trans l8)
   have r15' : reg st'.data .r15 = BitVec.ofNat 64 (s.mem.cells a).word.c2.lane.toNat :=
-    (hkr .r15 (by decide)).trans ((hmS.regs .r15 _ (hsR (.r15, .load 6 16 8) (by decide))).trans l16)
+    (hkr .r15 (by simp [keepC, keepD, rsC, rsD, rsF])).trans ((hmS.regs .r15 _ (hsR (.r15, .load 6 16 8) (by simp [keepC, keepD, rsC, rsD, rsF]))).trans l16)
   have r12' : reg st'.data .r12 = BitVec.ofNat 64 (s.mem.cells a).count :=
-    (hkr .r12 (by decide)).trans ((hmS.regs .r12 _ (hsR (.r12, .load 6 24 4) (by decide))).trans l24)
+    (hkr .r12 (by simp [keepC, keepD, rsC, rsD, rsF])).trans ((hmS.regs .r12 _ (hsR (.r12, .load 6 24 4) (by simp [keepC, keepD, rsC, rsD, rsF]))).trans l24)
   have rbp' : reg st'.data .rbp = reg m .rbp :=
-    (hkr .rbp (by decide)).trans ((reg_kept hmS (hsR (.rbp, .reg .rbp) (by decide))).trans
-      (hrs .rbp (by decide)))
+    (hkr .rbp (by simp [keepC, keepD, rsC, rsD, rsF])).trans ((reg_kept hmS (hsR (.rbp, .reg .rbp) (by simp [keepC, keepD, rsC, rsD, rsF]))).trans
+      (hrs .rbp (by simp [keepC, keepD, rsC, rsD, rsF])))
   have thr : ∀ {o n v : Nat}, o + 8 + n ≤ frameBytes → 0 < n →
       limF.all (fun q ↦ q.1 == 0 && (decide (o + 8 + n ≤ q.2.1) || decide (q.2.2 ≤ o + 8))) = true →
       WordAt m.dmem (c.slot o) n v → WordAt st'.data.dmem (c.slot o) n v :=
@@ -312,7 +312,7 @@ theorem read_f (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
   have v96 := thr (o := 96) (by decide) (by decide) (by decide) hA.c96
   have v48 := thr (o := 48) (by decide) (by decide) (by decide) hA.n48
   have v448 := thr (o := 448) (by decide) (by decide) (by decide) hA.n448
-  have v128 := spill_through hmS (o := 128) (by decide) (hsW (136, .load 6 0 8) (by decide)) hnw hfa
+  have v128 := spill_through hmS (o := 128) (by decide) (hsW (136, .load 6 0 8) (by simp [keepC, keepD, rsC, rsD, rsF])) hnw hfa
     l0 (s.mem.cells a).word.c0.lane.toNat_lt
   -- The `K` test (3945).
   have hmK : Match (c.env st'.data [] [] 0) sNone st'.data :=
@@ -327,8 +327,8 @@ theorem read_f (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
   have hrd : (readF s0.mem (s0.r.fp + oc) (s0.r.fp + od) a).1 = (s.mem.cells a).word := by
     show ((readD s0.mem (s0.r.fp + oc) (s0.r.fp + od)).2.2.read a).1 = _
     rw [← hA.mem, read_word]
-  refine (k_test hpl hS hbaby h0 hon' hst' hk' hmK wK3 ⟨k3m, k3r' (.rsp, .ptr 0 8) (by decide)⟩ wE3
-    (errCalls _ (by decide)) wE3r errRet3 (fun hc ↦ ?_) fun st1 hpc1 hc1 hm1 hon1 hd1 hst1 hk1 ↦ ?_)
+  refine (k_test hpl hS hbaby h0 hon' hst' hk' hmK wK3 ⟨k3m, k3r' (.rsp, .ptr 0 8) (by simp)⟩ wE3
+    (errCalls _ (by simp)) wE3r errRet3 (fun hc ↦ ?_) fun st1 hpc1 hc1 hm1 hon1 hd1 hst1 hk1 ↦ ?_)
   · -- Not in `K`.
     have h1 := hc.1
     rw [hzE] at h1
@@ -348,11 +348,11 @@ theorem read_f (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
     refine cont st1 s' hpc1 ⟨⟨hon1, hst1, hk1, hd1 ▸ v20, hd1 ▸ v1232, hd1 ▸ v1264,
       ⟨hr.trans sr, hks.trans sks, hes.trans ses, hrh.trans srh, hhk.trans shk⟩⟩, hop,
       hmem.trans (by rw [hA.mem]), hA.kc, hA.kd, hkf, hd1 ▸ v96, hd1 ▸ v48, hd1 ▸ v448, ?_, ?_, ?_⟩
-    · exact (reg_kept hm1 (k3r' (.rbp, .reg .rbp) (by decide))).trans (rbp'.trans hA.rbp)
+    · exact (reg_kept hm1 (k3r' (.rbp, .reg .rbp) (by simp [keepC, keepD, rsC, rsD, rsF]))).trans (rbp'.trans hA.rbp)
     · rw [hrd, hd1]; exact v128
     · show reg _ _ = BitVec.ofNat 64 ((readD s0.mem (s0.r.fp + oc) (s0.r.fp + od)).2.2.read a).2.1
       rw [← hA.mem, read_count]
-      exact (reg_kept hm1 (k3r' (.r12, .reg .r12) (by decide))).trans r12'
+      exact (reg_kept hm1 (k3r' (.r12, .reg .r12) (by simp [keepC, keepD, rsC, rsD, rsF]))).trans r12'
 
 end
 
