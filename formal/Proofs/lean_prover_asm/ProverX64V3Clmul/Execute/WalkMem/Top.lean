@@ -31,6 +31,7 @@ namespace ProverX64V3Clmul.Execute.WalkMem
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverAsm.Model.Execute (maxSteps)
+open ProverX64V3Clmul.Execute.Word (add64_eval ofNat_inj)
 
 @[expose] public section
 
