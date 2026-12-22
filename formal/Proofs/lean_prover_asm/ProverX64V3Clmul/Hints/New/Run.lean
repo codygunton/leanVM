@@ -18,7 +18,8 @@ namespace ProverX64V3Clmul.Hints.NewProof
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverAsm.Model.Hints ProverX64V3Clmul.KeccakGkr ProverX64V3Clmul.Calib LeanVM.Parameters
-open ProverX64V3Clmul.Hints.ExtendProof (add_off inRange_elim not_inRange_of_apart)
+open ProverX64V3Clmul.Hints.ExtendProof (add_off inRange_elim not_inRange_of_apart apart_of_pred
+  disjoint_replace not_mem_both LiveSwap.step)
 
 @[expose] public section
 
@@ -156,6 +157,31 @@ theorem out_not_fresh {q : BitVec 64} (hq : InRange c.out gpowBytes q) : ¬ Fres
 
 end NCtx
 
+omit [Kraken.Labels] in
+/-- **Gifts absorbed**: bytes given that the runtime owned or that were unmapped at the start, or
+written and not the runtime's at the end. -/
+theorem Frame.absorb {rt : Runtime} {σ0 σ : RtState} {W G : BitVec 64 → Prop} {m0 m : MachineData}
+    [Kraken.Labels] (h : Frame rt σ0 σ W G m0 m)
+    (hG : ∀ p, G p → (σ0.own p ∨ (m0.dmem.get? p).isNone) ∨ (W p ∧ ¬ σ.own p)) :
+    Frame rt σ0 σ W (fun _ ↦ False) m0 m := by
+  obtain ⟨hk, hinv, hla, hs, ho, hgs⟩ := h
+  refine ⟨hk, hinv, hla, fun p hp ↦ hs p fun h ↦ hp ?_, fun p hp ↦ ?_, hgs⟩
+  · rcases h with h | h | h | h
+    · exact .inl h
+    · exact .inr (.inl h)
+    · rcases hG p h with (h | h) | h
+      · exact .inl h
+      · exact .inr (.inr (.inr h))
+      · exact .inr (.inl h.1)
+    · exact .inr (.inr (.inr h))
+  · rcases ho p hp with h | h | h
+    · exact .inl h
+    · exact .inr (.inl h)
+    · rcases hG p h with (h | h) | h
+      · exact .inl h
+      · exact .inr (.inl h)
+      · exact absurd hp h.2
+
 namespace NCarry
 
 variable {σ : RtState} {B : List Region} {d : MachineData}
@@ -258,6 +284,143 @@ theorem rtPre (C : NCtx c) (cr : NCarry c σ B d) (hr : rspOf d = c.base) : RtPr
     KeccakGkr.toNat_sub_of_le (by rw [hr, hb]; omega)]
   have hrd : (rspOf d).toNat = (rspOf c.m0).toNat - 1312 := by rw [hr, hb]
   omega
+
+/-- **A call from the frame's base that replaces the blocks `O` by `N`**, given locals it leaves
+unowned and `O`: the run keeps what it kept. -/
+theorem call (C : NCtx c) (cr : NCarry c σ B d) (hr : rspOf d = c.base) {σ' : RtState}
+    {d' : MachineData} {G : BitVec 64 → Prop} {P O N Q : List Region}
+    (hpost : RtPost c.rt c.S σ σ' G d d')
+    (hG : ∀ q, G q → (InLoc c q ∧ ¬ σ'.own q) ∨ InRegions O q) (hbl : B = P ++ O ++ Q)
+    (hlive : BlocksLive σ' d'.dmem N) (hswap : LiveSwap σ σ' O N) (hmv : Moved c.S σ σ' d d' O N)
+    (hNp : N.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) (hNpos : ∀ b ∈ N, 0 < b.2) :
+    NCarry c σ' (P ++ N ++ Q) d' := by
+  have hT := C.T
+  have htop := C.top
+  have hb := C.base_toNat
+  have := c.N_eq; have := c.S_eq
+  have hrd : (rspOf d).toNat = (rspOf c.m0).toNat - 1312 := by rw [hr, hb]
+  have hO : ∀ b ∈ O, b ∈ B := fun b hb ↦ by rw [hbl]; simp [hb]
+  have hdisj := cr.disj
+  rw [hbl] at hdisj
+  have hdp := hdisj.2
+  simp only [List.pairwise_cons, List.pairwise_append, List.mem_append, List.mem_cons] at hdp
+  obtain ⟨hx, ⟨hy, ⟨⟨-, -, hPO⟩, -, hPOQ⟩⟩⟩ := hdp
+  have hPO' : ∀ b ∈ P, b ∉ O := fun b hb hb' ↦ not_mem_both hPO hb hb' (cr.pos b (hO b hb'))
+  have hQO : ∀ b ∈ Q, b ∉ O := fun b hb hb' ↦
+    not_mem_both (fun a ha b hb ↦ (hPOQ a (.inr ha) b hb)) hb' hb (cr.pos b (hO b hb'))
+  have hscr : ∀ q, scratch d c.S q → scratch c.m0 c.N q := fun q hq ↦ by
+    rw [scratch_iff (by omega), hrd] at hq
+    rw [C.scr_iff]
+    omega
+  have hOf : ∀ q, InRegions O q → Fresh0 c q := fun q ⟨b, hb', h1⟩ ↦ by
+    obtain ⟨i, hi, rfl⟩ := inRange_elim h1
+    exact cr.fresh b (hO b hb') i hi
+  have hfr := Frame.absorb ((cr.fr.trans (Frame.of_post hpost)).mono
+    (fun q hq ↦ hq.elim id fun hq ↦ .inl (hscr q hq)) (G' := G) fun q hq ↦ hq.elim False.elim id)
+    fun q hq ↦ (hG q hq).elim (fun h ↦ .inr ⟨.inl (C.loc_scratch h.1), h.2⟩) fun h ↦ .inl (hOf q h)
+  -- The frame above the locals is the callee's caller's.
+  have hstk : ∀ q, scratchRet c.m0 c.N q → c.base.toNat + 1288 ≤ q.toNat →
+      d'.dmem.get? q = d.dmem.get? q := fun q hq hq' ↦
+    hpost.2.2.2.1 q fun h' ↦ by
+      rcases h' with h' | h' | h' | h'
+      · exact cr.stk_not_own C hq h'
+      · rw [scratch_iff (by omega), hrd] at h'
+        omega
+      · rcases hG q h' with ⟨h1, -⟩ | h1
+        · unfold InLoc at h1
+          rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega)] at h1
+          omega
+        · exact C.stk_not_fresh hq (hOf q h1)
+      · exact not_isNone_of_isSome (cr.stk_mapped C hq) h'
+  obtain ⟨hsaves, hret⟩ := cr.keep_top C hstk
+  -- A byte of the stack, of `out` or of the other blocks: not the runtime's, mapped, none of `O`'s.
+  have hsolid : ∀ z ∈ stackRegion c.m0 c.N :: (c.out, gpowBytes) :: (P ++ Q), ∀ i < z.2,
+      ¬ σ.own (z.1 + BitVec.ofNat 64 i) ∧ (d.dmem.get? (z.1 + BitVec.ofNat 64 i)).isSome ∧
+        ¬ InRegions O (z.1 + BitVec.ofNat 64 i) := by
+    intro z hz i hi
+    have hzw : NoWrap z.1 z.2 := hdisj.1 z (by
+      simp only [List.mem_cons, List.mem_append] at hz ⊢; tauto)
+    have hzO : ∀ b ∈ O, Apart z.1 z.2 b.1 b.2 := fun b hb' ↦ by
+      simp only [List.mem_cons, List.mem_append] at hz
+      rcases hz with rfl | rfl | hz | hz
+      · exact hx b (.inr (.inl (.inr hb')))
+      · exact hy b (.inl (.inr hb'))
+      · exact hPO z hz b hb'
+      · exact apart_symm (hPOQ b (.inr hb') z hz)
+    have hnO : ¬ InRegions O (z.1 + BitVec.ofNat 64 i) := fun ⟨b, hb', hq⟩ ↦
+      not_inRange_of_apart hzw (hdisj.1 b (by simp [hb'])) (hzO b hb') (inRange_off0 hi) hq
+    simp only [List.mem_cons, List.mem_append] at hz
+    rcases hz with rfl | rfl | hz | hz
+    · exact ⟨cr.stk_not_own C (inRange_off0 hi), cr.stk_mapped C (inRange_off0 hi), hnO⟩
+    · exact ⟨cr.out_not_own C (inRange_off0 hi), cr.fr.1 _ (C.heap.2.1 i hi), hnO⟩
+    all_goals
+      have hzb : z ∈ B := by rw [hbl]; simp [hz]
+      exact ⟨cr.fr.2.2.1.1 z (cr.live z hzb).1 i hi, (cr.live z hzb).2.1 i hi, hnO⟩
+  -- The new blocks' bytes were the runtime's, unmapped, or `O`'s.
+  have hNfresh : ∀ b ∈ N, ∀ i < b.2, σ.own (b.1 + BitVec.ofNat 64 i) ∨
+      (d.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone ∨ InRegions O (b.1 + BitVec.ofNat 64 i) :=
+    fun b hb' i hi ↦ by
+      rcases hmv with he | hmv
+      · subst he; exact .inr (.inr ⟨b, hb', inRange_off0 hi⟩)
+      · exact ((hmv b hb').2.2 i hi).1
+  have hdisj' : Disjoint (stackRegion c.m0 c.N :: (c.out, gpowBytes) :: (P ++ N ++ Q)) :=
+    disjoint_replace hdisj (fun b hb' ↦ (hlive b hb').2.2) hNp fun b hb' z hz ↦
+      apart_of_pred (P := fun q ↦ σ.own q ∨ (d.dmem.get? q).isNone ∨ InRegions O q)
+        (by
+          simp only [List.mem_cons, List.mem_append] at hz
+          rcases hz with rfl | rfl | hz | hz
+          · show 0 < c.N + 8; omega
+          · show 0 < gpowBytes; decide
+          all_goals exact cr.pos z (by rw [hbl]; simp [hz]))
+        (hNpos b hb') (hdisj.1 z (by
+          simp only [List.mem_cons, List.mem_append] at hz ⊢; tauto))
+        (fun i hi hq ↦ by
+          obtain ⟨n1, n2, n3⟩ := hsolid z hz i hi
+          rcases hq with hq | hq | hq
+          · exact n1 hq
+          · exact not_isNone_of_isSome n2 hq
+          · exact n3 hq)
+        (hNfresh b hb')
+  have hmem' : ∀ b, b ∈ P ++ N ++ Q ↔ (b ∈ P ++ O ++ Q ∧ b ∉ O) ∨ b ∈ N := fun b ↦ by
+    simp only [List.mem_append]
+    constructor
+    · rintro ((hb' | hb') | hb')
+      · exact .inl ⟨.inl (.inl hb'), hPO' b hb'⟩
+      · exact .inr hb'
+      · exact .inl ⟨.inr hb', hQO b hb'⟩
+    · rintro (⟨(hb' | hb') | hb', hn⟩ | hb')
+      · exact .inl (.inl hb')
+      · exact absurd hb' hn
+      · exact .inr hb'
+      · exact .inl (.inr hb')
+  refine
+    { fr := hfr
+      saves := hsaves
+      ret := hret
+      live := fun b hb' ↦ by
+        rcases (hmem' b).1 hb' with ⟨hb1, hb2⟩ | hb1
+        · rw [← hbl] at hb1
+          obtain ⟨hl, hm, hw⟩ := cr.live b hb1
+          exact ⟨(hswap b).2 (.inl ⟨hl, hb2⟩), fun i hi ↦ hpost.1.2 _ (hm i hi), hw⟩
+        · exact hlive b hb1
+      disj := hdisj'
+      swap := by
+        refine LiveSwap.step (hbl ▸ cr.swap) hswap hmem' fun b hb0 _ hbO ↦ ?_
+        have hp := cr.pos b (hO b hbO)
+        rcases cr.fresh b (hO b hbO) 0 hp with h' | h'
+        · exact C.rtpre.2.2.1.1 b hb0 0 hp h'
+        · exact not_isNone_of_isSome ((C.rtpre.2.2.1.2.2 b hb0).1 0 hp) h'
+      fresh := fun b hb' i hi ↦ by
+        rcases (hmem' b).1 hb' with ⟨hb1, -⟩ | hb1
+        · exact cr.fresh b (hbl ▸ hb1) i hi
+        · rcases hNfresh b hb1 i hi with h' | h' | h'
+          · exact cr.own_fresh h'
+          · exact .inr (isNone_of_kept cr.fr.1 h')
+          · exact hOf _ h'
+      pos := fun b hb' ↦ by
+        rcases (hmem' b).1 hb' with ⟨hb1, -⟩ | hb1
+        · exact cr.pos b (hbl ▸ hb1)
+        · exact hNpos b hb1 }
 
 end NCarry
 
