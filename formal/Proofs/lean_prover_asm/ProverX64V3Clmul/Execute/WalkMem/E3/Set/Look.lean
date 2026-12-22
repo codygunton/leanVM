@@ -158,7 +158,8 @@ theorem ensure_of_lt {x : ProverAsm.Model.Execute.Mem GPow} {a : Nat} (h : a < x
 /-! ## The lookup -/
 
 /-- **The lookup and the store** (3673): `a < used`, the cell read; written with another word:
-`Mem::conflict`'s call (6689); else the cell holds `k`, written (3703), CL `1` if it was linked. -/
+`Mem::conflict`'s call (6689); else the cell holds `k`, written (3703), CL `1` if it was linked,
+R12 and R13 the cell's page and index in it. -/
 theorem set_look (hpl : Placed ExecuteMem.code k) {m0 m : MachineData} {a : Nat} {s' : LS}
     (h : SetSt c s L m0 a kv s' m) (hlt : a < s'.mem.used) {R : MachineState → Prop}
     (hconf : ∀ st : MachineState, st.pc = Host.addrOf (k + 6689) → SetSt c s L m0 a kv s' st.data →
@@ -170,6 +171,8 @@ theorem set_look (hpl : Placed ExecuteMem.code k) {m0 m : MachineData} {a : Nat}
       ¬ ((s'.mem.cells a).state = .written ∧ (s'.mem.cells a).word ≠ kv) →
       CmpOp.apply .eq .W8 (reg st.data .rcx) (BitVec.ofNat 64 1) =
         decide ((s'.mem.cells a).state = .linked) →
+      reg st.data .r12 = BitVec.ofNat 64 (a / pageCells) →
+      reg st.data .r13 = BitVec.ofNat 64 (a % pageCells) →
       Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + 3673)⟩ := by
   have H := h.on.held
@@ -318,7 +321,8 @@ theorem set_look (hpl : Placed ExecuteMem.code k) {m0 m : MachineData} {a : Nat}
       ⟨wordAt_keep h.spills.1 fun p hp ↦ hframe p (slotF (by decide) (by decide) hp),
         wordAt_keep h.spills.2.1 fun p hp ↦ hframe p (slotF (by decide) (by decide) hp),
         wordAt_keep h.spills.2.2 fun p hp ↦ hframe p (slotF (by decide) (by decide) hp)⟩,
-      h.same⟩ hnc ?_
+      h.same⟩ hnc ?_ ((hm1.regs .r12 _ look_page.1).trans (pageS_eval h15 ha32))
+      ((hm1.regs .r13 _ look_page.2).trans (low16_eval h15))
     rw [show reg st1.data .rcx = lkRcx.eval (c.env m (cellEx s'.hm a) [5] 0) from hm1.regs .rcx _ hrcx,
       lkRcx_eval hld28 hsc]
     exact decide_eq_decide.mpr (stateCode_eq_one _)
