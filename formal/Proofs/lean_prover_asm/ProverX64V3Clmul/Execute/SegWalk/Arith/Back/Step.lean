@@ -489,13 +489,13 @@ theorem MulMid.event (H : OpPre c) (M : MulMid c aa ab ac s m) (hk : Kept m.dmem
 /-! ## The observes' calls -/
 
 /-- The frame's bytes are the same at `m1` and `m2`. -/
-def FrameSame (c : OpCtx) (m1 m2 : MachineData) : Prop :=
+@[expose] def FrameSame (c : OpCtx) (m1 m2 : MachineData) : Prop :=
   ∀ p, InRange (frameReg c.R).1 (frameReg c.R).2 p → m2.dmem.get? p = m1.dmem.get? p
 
 /-- **After `Segment::over(x)`**, called at `m1`: `MulMid` at the slot's machine, RAX the cell's
 place (32 bytes, not wrapping, apart from the frame and the segment) holding the slot's cell,
 the callee-saved registers and the frame kept. -/
-def OverRet (c : OpCtx) (aa ab ac : Nat) (s : SegMem GPow) (x : Nat) (m1 m2 : MachineData) :
+@[expose] def OverRet (c : OpCtx) (aa ab ac : Nat) (s : SegMem GPow) (x : Nat) (m1 m2 : MachineData) :
     Prop :=
   MulMid c aa ab ac (s.slot x).2 m2 ∧ CellAt m2.dmem (reg m2 .rax) (s.slot x).1 ∧ Saved m1 m2 ∧
     FrameSame c m1 m2 ∧ NoWrap (reg m2 .rax) 32 ∧
@@ -503,7 +503,7 @@ def OverRet (c : OpCtx) (aa ab ac : Nat) (s : SegMem GPow) (x : Nat) (m1 m2 : Ma
 
 /-- **After `grow_one<Event>`**, called at `m1`: `MulMid` at the same machine with room for one
 more event (the capacity at `0(sa)`), the callee-saved registers and the frame kept. -/
-def GrowRet (c : OpCtx) (aa ab ac : Nat) (s : SegMem GPow) (m1 m2 : MachineData) : Prop :=
+@[expose] def GrowRet (c : OpCtx) (aa ab ac : Nat) (s : SegMem GPow) (m1 m2 : MachineData) : Prop :=
   MulMid c aa ab ac s m2 ∧ Saved m1 m2 ∧ FrameSame c m1 m2 ∧
     ∃ cap, WordAt m2.dmem c.sa 8 cap ∧ s.seg.events.size < cap
 
