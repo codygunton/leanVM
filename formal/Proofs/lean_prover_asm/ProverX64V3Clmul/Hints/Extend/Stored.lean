@@ -81,12 +81,12 @@ theorem atIns_of (C : Ctx c) (hU : c.U < 2 ^ 24) {i : Nat} {σ : RtState} {h : G
   -- The two words stored.
   have hwlen : WordAt d.dmem (c.a + 16#64) 8 (c.len0 + i + 1) := by
     have := wordAt_write hm hb1 (o := 16) (by decide) (v := lenS) fun j hj ↦ by
-      rw [hmem]; simp only [findWrite]; split_ifs <;> first | (exfalso; omega) | (simp_all <;> omega)
+      rw [hmem]; simp only [findWrite]; split_ifs <;> first | (exfalso; omega) | (simp_all; done) | (simp_all; omega)
     rw [hlen, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at this
     exact this
   have hwp : WordAt d.dmem (eltAt h (c.len0 + i)) 8 (strideK (c.len0 + i)).lane.toNat := by
     have := wordAt_write hm hbr (o := 0) (by decide) (v := prod) fun j hj ↦ by
-      rw [hmem]; simp only [findWrite]; split_ifs <;> first | (exfalso; omega) | (simp_all <;> omega)
+      rw [hmem]; simp only [findWrite]; split_ifs <;> first | (exfalso; omega) | simp_all
     rw [BitVec.add_zero] at this
     rw [← hkw, kOf_lane']
     exact this
