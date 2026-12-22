@@ -219,7 +219,7 @@ theorem lw_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     rwa [e, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hL1] at this
   -- the key's slot: its header, its value zero
   have hslot : g' 59 = off a (8 + 24 * i) := by rw [h59, ha30]
-  have hcap : m.length < 2 ^ 63 := Nat.lt_of_le_of_lt hG.2.2.2.1.1.2.2.2.1 hG.2.2.2.1.1.2.2.2.2.1
+  have hcap : m.length < 2 ^ 63 := Nat.lt_of_le_of_lt hG.2.2.2.1.1.1.2.2.2.1 hG.2.2.2.1.1.1.2.2.2.2.1
   have hxs1 : m.length ≠ 0 → xs = [(g' 28, 8 * m.length)] := fun h0 => by
     rw [hCl.2.2.1]; simp [Buf.block, h0]
   have hp0 : g' 28 ≠ 0 := by
