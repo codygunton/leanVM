@@ -31,7 +31,7 @@ namespace ProverX64V3Clmul.Trace.Append
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverAsm.Model.Trace ProverAsm.Model.Trace.Rows
-open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
+open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Clmul.Execute.RowSetAppend
 
 @[expose] public section
 
@@ -212,6 +212,155 @@ theorem srow_bytes_model {β : Type} {Q : Parts} {parts : List (β × Array UInt
   simp only at e1 e2 e3
   subst e1 e2 e3
   rw [key]
+
+end
+
+/-! ## The six tables, chained -/
+
+@[expose] public section
+
+namespace Tbl
+
+/-- The table after this one. -/
+def next : Tbl → Option Tbl
+  | xor => some mul | mul => some set | set => some deref | deref => some jump | jump => some kec
+  | kec => none
+
+/-- The table's step from its join to the next table (`KECCAK`'s none: its tail is the function's). -/
+def bt : Tbl → BTab
+  | xor => xorBT | mul => mulBT | set => setBT | deref => derefBT | jump => jumpBT | kec => setBT
+
+/-- Where the table's join ends (`.LBB507_311` for `SET`, `.LBB507_634` for `KECCAK`). -/
+def jOff : Tbl → Nat
+  | xor => b119Offset | mul => b250Offset | set => b381Offset | deref => b511Offset | jump => b641Offset
+  | kec => b773Offset
+
+theorem bt_ok : ∀ tb : Tbl, tb ≠ kec → tb.bt.Ok
+  | xor, _ => xorBT_ok | mul, _ => mulBT_ok | set, _ => setBT_ok | deref, _ => derefBT_ok
+  | jump, _ => jumpBT_ok | kec, h => absurd rfl h
+
+theorem bt_H : ∀ tb : Tbl, tb ≠ kec → tb.bt.H = tb.H
+  | xor, _ => rfl | mul, _ => rfl | set, _ => rfl | deref, _ => rfl | jump, _ => rfl | kec, h => absurd rfl h
+
+theorem bt_off : ∀ tb : Tbl, tb ≠ kec → tb.bt.off = tb.jOff
+  | xor, _ => rfl | mul, _ => rfl | set, _ => rfl | deref, _ => rfl | jump, _ => rfl | kec, h => absurd rfl h
+
+theorem bt_nxt : ∀ tb tb' : Tbl, tb.next = some tb' → tb.bt.nxt = tb'.tOff
+  | xor, mul, _ => rfl | mul, set, _ => rfl | set, deref, _ => rfl | deref, jump, _ => rfl
+  | jump, kec, _ => rfl
+  | xor, xor, h | xor, set, h | xor, deref, h | xor, jump, h | xor, kec, h => by cases h
+  | mul, xor, h | mul, mul, h | mul, deref, h | mul, jump, h | mul, kec, h => by cases h
+  | set, xor, h | set, mul, h | set, set, h | set, jump, h | set, kec, h => by cases h
+  | deref, xor, h | deref, mul, h | deref, set, h | deref, deref, h | deref, kec, h => by cases h
+  | jump, xor, h | jump, mul, h | jump, set, h | jump, deref, h | jump, jump, h => by cases h
+  | kec, _, h => by cases h
+
+theorem next_ne_kec : ∀ tb tb' : Tbl, tb.next = some tb' → tb ≠ kec
+  | kec, _, h => by cases h
+  | xor, _, _ | mul, _, _ | set, _, _ | deref, _, _ | jump, _, _ => by decide
+
+end Tbl
+
+public section
+variable [Host] {K0 : Nat} {rt : Runtime} {S Sw Sd : Nat}
+
+/-- **At a table's join's end** (`Tbl.jOff`): what `between_spec` takes (`BHyp`) for the table's
+`Rows`. -/
+def BJoin (tb : Tbl) (K0 : Nat) (rt : Runtime) (S : Nat) (st : MachineState) : Prop :=
+  st.pc = Host.addrOf (K0 + tb.jOff) ∧ ∃ σ X, X.H = tb.H ∧ BHyp rt S σ X st.data
+
+/-- **At the next table's dispatch**, after `between_spec`: from the join's end `m` (`BHyp`), the
+step's memory and runtime (`BAt`). -/
+def BNext (tb : Tbl) (K0 : Nat) (rt : Runtime) (S : Nat) (st : MachineState) : Prop :=
+  st.pc = Host.addrOf (K0 + tb.bt.nxt) ∧ ∃ σ X m, X.H = tb.H ∧ BHyp rt S σ X m ∧
+    BAt rt S σ X m X.Freed (X.liveAfter σ.live) st.data
+
+/-- A table's dispatch's ghosts: what `TableDispatch` quantifies over. -/
+structure DGhost where
+  m0 : MachineData
+  F : BitVec 64
+  K : BitVec 64 → Prop
+  Z : BitVec 64 → Prop
+  Kr : BitVec 64 → Prop
+  B : List (BitVec 64 × Nat)
+  Q : Parts
+  start : Nat
+  tls : BitVec 64
+  sf : BitVec 64
+  c0 : Nat
+  cp0 : Nat → BitVec 64
+  hc0 : VecHdr
+  src : Nat → Nat → BitVec 64
+  bytes : Nat → Nat → UInt8
+  cell : BitVec 64
+  T : Nat
+  w0 : Nat
+  σE : RtState
+
+/-- **At a table's dispatch's entry** (`TEntry`), with `TableDispatch`'s hypotheses about the entry
+`g.m0`. -/
+def DEntry (tb : Tbl) (K0 : Nat) (rt : Runtime) (S Sw Sd : Nat) (g : DGhost) (st : MachineState) : Prop :=
+  THyp tb.H S g.m0 g.F g.K g.Z g.B g.Q g.start ∧
+    RTab tb g.m0 g.Kr g.Z g.B g.start (g.sf + BitVec.ofNat 64 tb.H) g.c0 g.cp0 g.hc0 ∧
+    JobSrc tb g.m0 g.B g.Q g.start g.hc0 g.c0 g.cp0 g.src g.bytes ∧
+    PubEntry tb S Sw Sd g.F g.tls g.cell g.T g.w0 g.σE g.Kr g.m0.dmem ∧
+    TEntry tb (K0 + tb.tOff) rt S g.m0 g.F g.K g.Z g.B g.Q g.start g.tls g.sf st
+
+/-- `TableDispatch`'s end, `drain`'s call (`DEnd`'s first case). -/
+def DCall (tb : Tbl) (K0 : Nat) (rt : Runtime) (S Sw Sd : Nat) (g : DGhost) (st : MachineState) : Prop :=
+  ∃ σT hv dT σ hc cp dp p wp dC, PCall tb (K0 + tb.pOff) Sd rt σ g.F g.tls g.cell (g.Q.idx g.Q.P 0)
+      (chunksOf (g.start + g.Q.rowsBefore g.Q.P 0)) dp p wp g.T g.w0 Sw dC st ∧
+    AppendInv tb.kind (tblLayout g.F g.Q g.start hv.ptr dp (chunksOf (g.start + g.Q.rowsBefore g.Q.P 0)) cp
+      g.src g.bytes) st.data.dmem ∧
+    (∀ q, pubW tb g.F Sw g.tls p wp g.T dC q → ¬ InLive σ q ∧ (low g.F S q → frameW tb g.F q ∨ wakeSt g.F Sw q)) ∧
+    DState tb rt S g.m0 g.F g.K g.Z g.Kr g.B g.Q g.start g.tls g.sf g.c0 g.cp0 g.hc0 σT hv dT σ hc cp dp dC
+      st.data.dmem
+
+/-- `TableDispatch`'s end, the inline path (`DEnd`'s second case). -/
+def DInline (tb : Tbl) (rt : Runtime) (S : Nat) (g : DGhost) (st : MachineState) : Prop :=
+  ∃ σT hv dT σ hc cp dp dC, PInline tb g.F g.tls (g.Q.idx g.Q.P 0) (chunksOf (g.start + g.Q.rowsBefore g.Q.P 0))
+      dp g.T dC st ∧
+    DState tb rt S g.m0 g.F g.K g.Z g.Kr g.B g.Q g.start g.tls g.sf g.c0 g.cp0 g.hc0 σT hv dT σ hc cp dp dC
+      st.data.dmem
+
+theorem dEnd_cases {tb : Tbl} {K0 : Nat} {rt : Runtime} {S Sw Sd : Nat} {g : DGhost} {st : MachineState}
+    (h : DEnd tb K0 rt S Sw Sd g.m0 g.F g.K g.Z g.Kr g.B g.Q g.start g.tls g.sf g.c0 g.cp0 g.hc0 g.src g.bytes
+      g.cell g.T g.w0 st) :
+    DCall tb K0 rt S Sw Sd g st ∨ DInline tb rt S g st ∨ AtStop st := h
+
+/-- **What follows `drain`'s call** to the join's end (`Join.lean` for `SET`: `set_after_drain`). -/
+def HDrain (tb : Tbl) (K0 : Nat) (rt : Runtime) (S Sw Sd : Nat) : Prop :=
+  ∀ g st, DCall tb K0 rt S Sw Sd g st → Eventually (step1 Host.exe) (fun st' ↦ BJoin tb K0 rt S st' ∨ AtStop st') st
+
+/-- **The inline path** (`agent RowSetInline`'s, at `PInline`) to the join's end. -/
+def HInline (tb : Tbl) (K0 : Nat) (rt : Runtime) (S : Nat) : Prop :=
+  ∀ g st, DInline tb rt S g st → Eventually (step1 Host.exe) (fun st' ↦ BJoin tb K0 rt S st' ∨ AtStop st') st
+
+/-- **The next table's dispatch's hypotheses** from the step's end. -/
+def HLink (tb tb' : Tbl) (K0 : Nat) (rt : Runtime) (S Sw Sd : Nat) : Prop :=
+  ∀ st, BNext tb K0 rt S st → ∃ g, DEntry tb' K0 rt S Sw Sd g st
+
+/-- **A table's join's end to the next table's**: `between_spec`, the next table's dispatch
+(`TableDispatch`), and `drain`'s call or the inline path. -/
+theorem join_next (hcode : Placed code K0) (hfree : FreeSpec rt S)
+    (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) (hmal : MallocSpec rt S)
+    (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) (hwake : FutexWakeSpec Sw)
+    {tb tb' : Tbl} (hn : tb.next = some tb') (hdisp : TableDispatch tb') (hlink : HLink tb tb' K0 rt S Sw Sd)
+    (hdrain : HDrain tb' K0 rt S Sw Sd) (hinl : HInline tb' K0 rt S) {st : MachineState}
+    (h : BJoin tb K0 rt S st) :
+    Eventually (step1 Host.exe) (fun st' ↦ BJoin tb' K0 rt S st' ∨ AtStop st') st := by
+  have hk := Tbl.next_ne_kec tb tb' hn
+  obtain ⟨hpc, σ, X, hH, hb⟩ := h
+  refine Eventually.bind (between_spec hfree (tb.bt_ok hk) hcode (by rw [hH, tb.bt_H hk]) hb
+    (by rw [hpc, tb.bt_off hk])) fun st1 ⟨hpc1, hat⟩ ↦ ?_
+  obtain ⟨g, hy, ht, hj, he, hen⟩ := hlink st1 ⟨hpc1, σ, X, st.data, hH, hb, hat⟩
+  refine Eventually.bind (hdisp hcode hgrow hmal hres hwake hy ht hj he hen) fun st2 h2 ↦ ?_
+  rcases dEnd_cases (g := g) h2 with h2 | h2 | h2
+  · exact hdrain g st2 h2
+  · exact hinl g st2 h2
+  · exact .done _ (.inr h2)
+
+end
 
 end
 

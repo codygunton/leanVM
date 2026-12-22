@@ -47,7 +47,7 @@ def xorLen (sf : BitVec 64) : BitVec 64 := sf + BitVec.ofNat 64 (Tbl.xor.H + 24)
 /-- The word the stack held at `F + 8` at the entry `m`. -/
 def ProHyp.tls0 (F : BitVec 64) (m : MachineData) : BitVec 64 := BitVec.ofNat 64 (wordOf m.dmem (slot F 8) 8)
 
-section
+public section
 variable [Kraken.Labels]
 
 /-- **What the prologue reads at the entry** `m`, the frame `F` (RSP `F + 216`), the runtime at `σ`:
@@ -95,7 +95,7 @@ end
 
 theorem slot_region (F : BitVec 64) (o : Nat) : F - 8#64 + BitVec.ofNat 64 (o + 8) = slot F o := slot_eq F o
 
-section
+public section
 variable [Kraken.Labels]
 
 /-- A word a walk wrote at offset `o` of region `r`. -/
@@ -135,7 +135,7 @@ theorem get?_above {env : Env} {S : SState} {d : MachineData} (hm : Match env S 
 
 end
 
-section
+public section
 variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {F sf : BitVec 64} {Q : Parts} {start : Nat}
   {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)}
 

@@ -179,7 +179,7 @@ def setBT : BTab :=
 
 end
 
-theorem setBT_ok : setBT.Ok where
+public theorem setBT_ok : setBT.Ok where
   seg := setBSeg_in_code
   lseg := setLSeg_in_code
   segNe := append_ne_nil (ne_nil_of_length b381_length (by decide))
@@ -334,7 +334,7 @@ sym_walk jumpB316 := run jumpBSeg (jumpTable jumpBSeg) (cutsB 1) 34 b316S
 sym_walk jumpB317 := run jumpBSeg (jumpTable jumpBSeg) (cutsB 1) 42 (b317S 128)
 sym_walk jumpB319 := run jumpBSeg (jumpTable jumpBSeg) (cutsB 1) 49 b319S
 
-theorem xorBT_ok : xorBT.Ok where
+public theorem xorBT_ok : xorBT.Ok where
   seg := xorBSeg_in_code
   lseg := xorLSeg_in_code
   segNe := append_ne_nil (ne_nil_of_length b119_length (by decide))
@@ -350,7 +350,7 @@ theorem xorBT_ok : xorBT.Ok where
   l314 := rfl
   l317 := rfl
 
-theorem mulBT_ok : mulBT.Ok where
+public theorem mulBT_ok : mulBT.Ok where
   seg := mulBSeg_in_code
   lseg := mulLSeg_in_code
   segNe := append_ne_nil (ne_nil_of_length b250_length (by decide))
@@ -366,7 +366,7 @@ theorem mulBT_ok : mulBT.Ok where
   l314 := rfl
   l317 := rfl
 
-theorem derefBT_ok : derefBT.Ok where
+public theorem derefBT_ok : derefBT.Ok where
   seg := derefBSeg_in_code
   lseg := derefLSeg_in_code
   segNe := append_ne_nil (ne_nil_of_length b511_length (by decide))
@@ -382,7 +382,7 @@ theorem derefBT_ok : derefBT.Ok where
   l314 := rfl
   l317 := rfl
 
-theorem jumpBT_ok : jumpBT.Ok where
+public theorem jumpBT_ok : jumpBT.Ok where
   seg := jumpBSeg_in_code
   lseg := jumpLSeg_in_code
   segNe := append_ne_nil (ne_nil_of_length b641_length (by decide))
@@ -467,7 +467,7 @@ the frame (`S + 8` bytes), data memory. -/
 def BKeep (σ : RtState) (X : BCtx) (S : Nat) (m : MachineData) (q : BitVec 64) : Prop :=
   ¬ σ.own q ∧ ¬ X.Freed q ∧ ¬ scratch m (S + 8) q ∧ (m.dmem.get? q).isSome
 
-section
+public section
 variable [Kraken.Labels]
 
 /-- **What the step takes at `.LBB507_311`**, memory `m`, the runtime at `σ`: RSP the frame; the
@@ -519,18 +519,18 @@ structure BHyp (rt : Runtime) (S : Nat) (σ : RtState) (X : BCtx) (m : MachineDa
   dt : X.dcap ≠ 0 → X.tcap ≠ 0 → (X.tptr, 32 * X.tcap) ≠ (X.dptr, 8 * X.dcap)
 
 /-- **Before the frees**, memory `d` from `m`: RSP the frame; memory changed only at the step's
-bytes; the TLS byte `0`; chunks `j0` to `j` set; R10 `end`, RBX the `RowSet`, R14 the parts. -/
-structure BMid0 (X : BCtx) (j : Nat) (m d : MachineData) : Prop where
+bytes; the TLS byte `0`; chunks `j0` to `j` set; the register `rS` the `RowSet`. -/
+structure BMid0 (rS : Reg64) (X : BCtx) (j : Nat) (m d : MachineData) : Prop where
   rsp : reg d .rsp = X.F
   df : d.df = false
   kept : Kept m.dmem d.dmem
   same : SameOutside m.dmem d.dmem X.W
   tls : d.dmem.get? X.tls = some 0
   done : ∀ c, X.j0 ≤ c → c < j → WordAt d.dmem (X.lenW c) 8 (clen X.E c)
-  rbx : reg d .rbx = X.sf
+  rs : reg d rS = X.sf
 
-/-- `BMid0`, R10 `end` and R14 the parts. -/
-structure BMid (X : BCtx) (j : Nat) (m d : MachineData) : Prop extends BMid0 X j m d where
+/-- `BMid0`, RBX the `RowSet`, R10 `end` and R14 the parts. -/
+structure BMid (X : BCtx) (j : Nat) (m d : MachineData) : Prop extends BMid0 .rbx X j m d where
   r10 : reg d .r10 = BitVec.ofNat 64 X.E
   r14 : reg d .r14 = X.pp
 
@@ -544,7 +544,7 @@ structure BMem (X : BCtx) (m d : DataMem) : Prop where
 
 end
 
-section
+public section
 variable [Host]
 
 /-- At the loop's first chunk (`.LBB507_314`), chunk `j0`. -/
@@ -741,7 +741,7 @@ theorem apart_of_not {a b : BitVec 64} {n n' : Nat} (hn'' : n' < 2 ^ 64)
 
 /-! ## Memory after a walk -/
 
-section
+public section
 variable [Kraken.Labels]
 
 /-- Memory after a walk whose writes are at offset `0` of their regions: outside the written
@@ -795,7 +795,7 @@ end
 
 /-! ## The step's bytes -/
 
-section
+public section
 variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {X : BCtx} {m : MachineData}
 
 theorem BHyp.frameNw (h : BHyp rt S σ X m) : (X.F - 8#64).toNat + 176 ≤ 2 ^ 64 := h.frame.noWrap
@@ -849,7 +849,7 @@ theorem BHyp.notW_hdr (h : BHyp rt S σ X m) {q : BitVec 64} (h1 : X.r1.toNat �
 
 omit [Kraken.Labels] in
 /-- A word of `m` none of whose bytes the step writes, at a state `BMid` describes. -/
-theorem BMid0.word {j : Nat} {d : MachineData} (hb : BMid0 X j m d) {a : BitVec 64} {n v : Nat}
+theorem BMid0.word {rS : Reg64} {j : Nat} {d : MachineData} (hb : BMid0 rS X j m d) {a : BitVec 64} {n v : Nat}
     (hw : WordAt m.dmem a n v) (hn : ∀ i < n, ¬ X.W (a + BitVec.ofNat 64 i)) : WordAt d.dmem a n v :=
   hw.of_agree fun i hi ↦ hb.same _ (hn i hi)
 
@@ -861,14 +861,14 @@ end
 
 /-! ## The walks before the frees -/
 
-section
+public section
 variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {X : BCtx} {m : MachineData}
 
 /-- **`.LBB507_403`'s analogue**: chunk `j0` past the chunks, to `.LBB507_317`; else the loop's
 first chunk. -/
 theorem b403_spec {T : BTab} (hT : T.Ok) {kb kl : Nat} (hp : Placed T.seg kb) (hpl : Placed T.lseg kl)
     (h : BHyp rt S σ X m) {st : MachineState} (hpc : st.pc = Kraken.Labels.label! T.l403)
-    (hb : BMid0 X X.j0 m st.data) (hrax : reg st.data .rax = BitVec.ofNat 64 X.j0)
+    (hb : BMid0 .rbx X X.j0 m st.data) (hrax : reg st.data .rax = BitVec.ofNat 64 X.j0)
     (hrcx : reg st.data .rcx = X.cp) (hrdx : reg st.data .rdx = BitVec.ofNat 64 X.C)
     (hrdi : reg st.data .rdi = BitVec.ofNat 64 X.start) :
     Eventually (step1 Host.exe) (fun st' ↦ B314 kb X m st' ∨ B317 kb T.a X m st') st := by
@@ -903,7 +903,7 @@ theorem b403_spec {T : BTab} (hT : T.Ok) {kb kl : Nat} (hp : Placed T.seg kb) (h
       have hd := hdm hm' h0
       exact ⟨⟨(hm'.regs .rsp _ hsp).trans (fb_add8 _), hm'.df.trans hb.df, by rw [hd]; exact hb.kept,
         fun q hq ↦ by rw [hd]; exact hb.same q hq, by rw [hd]; exact hb.tls, fun c h1 h2 ↦ (hj c h1 h2).elim,
-        (hm'.regs .rbx _ hbx).trans hb.rbx⟩, (hm'.regs .r10 _ h10).trans Lend, (hm'.regs .r14 _ h14).trans Lpp⟩
+        (hm'.regs .rbx _ hbx).trans hb.rs⟩, (hm'.regs .r10 _ h10).trans Lend, (hm'.regs .r14 _ h14).trans Lpp⟩
   refine walk_then hpl hw hwf.toWFRo ⟨trivial, trivial, trivial⟩ hpc0 hm0 ⟨?_, ?_, trivial⟩
   · -- `j0 ≥ C`: to `.LBB507_317`.
     refine fun st' ⟨hm', hc', hpc'⟩ ↦ .done _ (.inr ⟨?_, ?_⟩)
@@ -994,7 +994,7 @@ theorem b311_spec {T : BTab} (hT : T.Ok) {kb kl : Nat} (hp : Placed T.seg kb) (h
   -- After the walk: the TLS byte cleared, nothing else.
   have mid : ∀ {S' : SState} {d : MachineData}, Match env S' d →
       S'.mem = [{ r := 2, off := 0, n := 1, v := .lit 0 }] → S'.reg .rsp = some (.ptr 0 8) →
-      S'.reg .rbx = some (.load 0 88 8) → ∀ j, (∀ c, X.j0 ≤ c → c < j → False) → BMid0 X j m d :=
+      S'.reg .rbx = some (.load 0 88 8) → ∀ j, (∀ c, X.j0 ≤ c → c < j → False) → BMid0 .rbx X j m d :=
     fun {S' d} hm' hmem hsp hbx j hj ↦ by
       refine ⟨(hm'.regs .rsp _ hsp).trans (fb_add8 _), hm'.df.trans h.df, hm'.kept hwf, ?_, ?_,
         fun c h1 h2 ↦ (hj c h1 h2).elim, (hm'.regs .rbx _ hbx).trans Lsf⟩
@@ -1073,12 +1073,13 @@ theorem BHyp.lenW_ok (h : BHyp rt S σ X m) {c : Nat} (hc : c < X.C) :
   · exact ProverX64V3Clmul.Runtime.not_inRange_of_apart h.tlsCp h.tlsNw (by unfold NoWrap; omega) (hin _ hq)
       (inRange_of_toNat (Nat.le_refl _) (by omega))
 
-/-- **A chunk set**: from `BMid0 X j` at `s`, memory `d` changed only at chunk `j`'s length word,
-which holds `clen E j`, is `BMid0 X (j + 1)`. -/
-theorem BMid0.step (h : BHyp rt S σ X m) {j : Nat} {s d : MachineData} (hb : BMid0 X j m s) (hj0 : X.j0 ≤ j)
+/-- **A chunk set**: from `BMid0 .rbx X j` at `s`, memory `d` changed only at chunk `j`'s length word,
+which holds `clen E j`, is `BMid0 .rbx X (j + 1)`. -/
+theorem BMid0.step (h : BHyp rt S σ X m) {rS : Reg64} {j : Nat} {s d : MachineData} (hb : BMid0 rS X j m s)
+    (hj0 : X.j0 ≤ j)
     (hj : j < X.C) (hk : Kept s.dmem d.dmem) (hs : SameOutside s.dmem d.dmem (InRange (X.lenW j) 8))
     (hw : WordAt d.dmem (X.lenW j) 8 (clen X.E j)) (hrsp : reg d .rsp = X.F) (hdf : d.df = false)
-    (hrbx : reg d .rbx = X.sf) : BMid0 X (j + 1) m d := by
+    (hrbx : reg d rS = X.sf) : BMid0 rS X (j + 1) m d := by
   have hcp := h.cpNw
   refine ⟨hrsp, hdf, fun q hq ↦ hk q (hb.kept q hq), fun q hq ↦ ?_, ?_, fun c h1 h2 ↦ ?_, hrbx⟩
   · rw [hs q fun h' ↦ hq (.inr (.inr ⟨j, hj0, hj, h'⟩))]
@@ -1092,7 +1093,7 @@ theorem BMid0.step (h : BHyp rt S σ X m) {j : Nat} {s d : MachineData} (hb : BM
       exact lenW_apart X (by omega) hj e hcp (inRange_off0 hi (by decide))
 
 /-- The walk's environment over chunk `c`'s length word, from a state `s` that `BMid0` describes. -/
-theorem lenW_wf (h : BHyp rt S σ X m) {j : Nat} {s : MachineData} (hb : BMid0 X j m s) {c : Nat}
+theorem lenW_wf (h : BHyp rt S σ X m) {rS : Reg64} {j : Nat} {s : MachineData} (hb : BMid0 rS X j m s) {c : Nat}
     (hc : c < X.C) : (Env.ofMachine s [(X.F - 8#64, 176), (X.lenW c, 8)]).WF := by
   obtain ⟨hmc, hnw, hap, -⟩ := h.lenW_ok hc
   exact Env.wf_of ⟨⟨fun i hi ↦ hb.kept _ (h.frameMapped i hi), h.frameNw⟩,
@@ -1101,14 +1102,15 @@ theorem lenW_wf (h : BHyp rt S σ X m) {j : Nat} {s : MachineData} (hb : BMid0 X
 
 /-- **A chunk's length word written** by a walk at offset `0` of region 1 (the word), RSP the frame:
 `BMid0.step` from the walk's leaf. -/
-theorem lenW_leaf (h : BHyp rt S σ X m) {j : Nat} {s : MachineData} (hb : BMid0 X j m s) (hj0 : X.j0 ≤ j)
+theorem lenW_leaf (h : BHyp rt S σ X m) {rS : Reg64} {j : Nat} {s : MachineData} (hb : BMid0 rS X j m s)
+    (hj0 : X.j0 ≤ j)
     (hj : j < X.C) {S' : SState} {d : MachineData} (hm' : Match (Env.ofMachine s [(X.F - 8#64, 176), (X.lenW j, 8)]) S' d)
     {v : Sym} (hmem : S'.mem = [{ r := 1, off := 0, n := 8, v := v }])
     (hv : v.eval (Env.ofMachine s [(X.F - 8#64, 176), (X.lenW j, 8)]) = BitVec.ofNat 64 (clen X.E j))
-    (hsp : S'.reg .rsp = some (.ptr 0 8)) (hbx : S'.reg .rbx = some (.reg .rbx)) : BMid0 X (j + 1) m d := by
+    (hsp : S'.reg .rsp = some (.ptr 0 8)) (hbx : S'.reg rS = some (.reg rS)) : BMid0 rS X (j + 1) m d := by
   have hwf := lenW_wf h hb hj
   refine hb.step h hj0 hj (hm'.kept hwf) ?_ ?_ ((hm'.regs .rsp _ hsp).trans (fb_add8 _)) (hm'.df.trans hb.df)
-    ((hm'.regs .rbx _ hbx).trans hb.rbx)
+    ((hm'.regs rS _ hbx).trans hb.rs)
   · refine get?_of_writes0 hm' hwf.toWFRo (fun w hw' ↦ ?_)
     rw [hmem, List.mem_singleton] at hw'
     subst hw'
@@ -1119,7 +1121,7 @@ theorem lenW_leaf (h : BHyp rt S σ X m) {j : Nat} {s : MachineData} (hb : BMid0
 
 end
 
-section
+public section
 variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {X : BCtx} {m : MachineData}
 
 omit [Host] in
@@ -1294,7 +1296,7 @@ end
 
 /-! ## The frees -/
 
-section
+public section
 variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {X : BCtx} {m p : MachineData}
 
 /-- **The caller's own writes**, anywhere the runtime does not own and off its GOT slots: the
@@ -1352,7 +1354,7 @@ theorem BMem.of_frame {σa σb : RtState} {W G Wf Gf : BitVec 64 → Prop} {s : 
 
 end
 
-section
+public section
 variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {X : BCtx} {m : MachineData}
 
 /-- The writes before the frees: the step's bytes and the stack below the frame. -/
@@ -1361,15 +1363,19 @@ def BCtx.W1 (X : BCtx) (S : Nat) (m : MachineData) (q : BitVec 64) : Prop := X.W
 /-- **Before a free** (at `.LBB507_319`'s analogue or the second `free`'s return): RSP the frame,
 RBX the `RowSet`, R14 the parts; the step's memory; the runtime a `Frame` from `m` giving back the
 blocks `G`, which are blocks freed, live `l`. -/
-structure BAt (rt : Runtime) (S : Nat) (σ : RtState) (X : BCtx) (m : MachineData) (G : BitVec 64 → Prop)
+structure BAt0 (rt : Runtime) (S : Nat) (σ : RtState) (X : BCtx) (m : MachineData) (G : BitVec 64 → Prop)
     (l : List (BitVec 64 × Nat)) (d : MachineData) : Prop where
   rsp : reg d .rsp = X.F
   df : d.df = false
-  rbx : reg d .rbx = X.sf
-  r14 : reg d .r14 = X.pp
   mem : BMem X m.dmem d.dmem
   rt : ∃ σ', KeccakGkr.Frame rt σ σ' (X.W1 S m) G m d ∧ σ'.live = l
   freed : ∀ q, G q → X.Freed q
+
+/-- `BAt0`, RBX the `RowSet` and R14 the parts. -/
+structure BAt (rt : Runtime) (S : Nat) (σ : RtState) (X : BCtx) (m : MachineData) (G : BitVec 64 → Prop)
+    (l : List (BitVec 64 × Nat)) (d : MachineData) : Prop extends BAt0 rt S σ X m G l d where
+  rbx : reg d .rbx = X.sf
+  r14 : reg d .r14 = X.pp
 
 omit [Host] in
 theorem scratch_push {m p : MachineData} {S : Nat} (hF : (S + 8) ≤ (rspOf m).toNat)
@@ -1382,15 +1388,15 @@ theorem scratch_push {m p : MachineData} {S : Nat} (hF : (S + 8) ≤ (rspOf m).t
 
 /-- **A `free` of a live block** `(b, n)`, from its call (RSP 8 below the frame, the return address
 `ret`): back at `ret` with the block given back. -/
-theorem free_step (hfree : FreeSpec rt S) (h : BHyp rt S σ X m) {G : BitVec 64 → Prop}
+theorem free_step0 (hfree : FreeSpec rt S) (h : BHyp rt S σ X m) {G : BitVec 64 → Prop}
     {l : List (BitVec 64 × Nat)} {b : BitVec 64} {n : Nat} {st : MachineState}
     (hpc : st.pc = Kraken.Labels.label! "free") (hrsp : rspOf st.data = X.F - 8#64)
-    (hdf : st.data.df = false) (hrbx : reg st.data .rbx = X.sf) (hr14 : reg st.data .r14 = X.pp)
+    (hdf : st.data.df = false)
     (hmem : BMem X m.dmem st.data.dmem) (hrt : ∃ σ', KeccakGkr.Frame rt σ σ' (X.W1 S m) G m st.data ∧ σ'.live = l)
     (hG : ∀ q, G q → X.Freed q) (hrdi : reg st.data .rdi = b) (hl : (b, n) ∈ l)
     (hb : ∀ q, InRange b n q → X.Freed q) {R : MachineState → Prop}
-    (cont : ∀ st', st'.pc = retOf st.data → BAt rt S σ X m (fun q ↦ G q ∨ InRange b n q) (l.erase (b, n)) st'.data →
-      Eventually (step1 Host.exe) R st') :
+    (cont : ∀ st', st'.pc = retOf st.data → Saved st.data st'.data →
+      BAt0 rt S σ X m (fun q ↦ G q ∨ InRange b n q) (l.erase (b, n)) st'.data → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   obtain ⟨σ1, hf, hlive⟩ := hrt
   have hF := h.frame
@@ -1406,21 +1412,35 @@ theorem free_step (hfree : FreeSpec rt S) (h : BHyp rt S σ X m) {G : BitVec 64 
     rw [KeccakGkr.scratchRet_iff (by rw [hrm]; omega) (by rw [hrm]; omega), hrm]
     omega
   refine KeccakGkr.free_call (n := n) hfree hpc hpre hdf (by rw [hrdi, hlive]; exact hl)
-    fun st3 σ' hpc3 hrsp3 hsv3 hdf3 hf3 hl3 ↦ cont st3 hpc3 ?_
+    fun st3 σ' hpc3 hrsp3 hsv3 hdf3 hf3 hl3 ↦ cont st3 hpc3 hsv3 ?_
   rw [hrdi] at hf3 hl3
   have hf' := (hf.trans hf3).mono (W' := X.W1 S m) (G' := fun q ↦ G q ∨ InRange b n q)
     (fun q hq ↦ hq.elim id fun h' ↦ .inr (scratch_push (by rw [hrm]; omega) (hrsp.trans (by rw [hrm])) h'))
     (fun q hq ↦ hq)
   have hrsp3' : rspOf st3.data = X.F := by rw [hrsp3, hrsp, BitVec.sub_add_cancel]
-  refine ⟨hrsp3', hdf3, (hsv3.1 .rbx rfl).trans hrbx, (hsv3.1 .r14 rfl).trans hr14,
+  refine ⟨hrsp3', hdf3,
     BMem.of_frame h hmem hf hG hf3 (fun q hq ↦ scratch_push (by rw [hrm]; omega) (hrsp.trans (by rw [hrm])) hq)
       (fun q hq ↦ hb q hq), ⟨σ', hf', by rw [hl3, hlive]⟩, fun q hq ↦ hq.elim (hG q) (hb q)⟩
+
+/-- **A `free` of a live block**, RBX and R14 kept: `free_step0` with `BAt`. -/
+theorem free_step (hfree : FreeSpec rt S) (h : BHyp rt S σ X m) {G : BitVec 64 → Prop}
+    {l : List (BitVec 64 × Nat)} {b : BitVec 64} {n : Nat} {st : MachineState}
+    (hpc : st.pc = Kraken.Labels.label! "free") (hrsp : rspOf st.data = X.F - 8#64)
+    (hdf : st.data.df = false) (hrbx : reg st.data .rbx = X.sf) (hr14 : reg st.data .r14 = X.pp)
+    (hmem : BMem X m.dmem st.data.dmem) (hrt : ∃ σ', KeccakGkr.Frame rt σ σ' (X.W1 S m) G m st.data ∧ σ'.live = l)
+    (hG : ∀ q, G q → X.Freed q) (hrdi : reg st.data .rdi = b) (hl : (b, n) ∈ l)
+    (hb : ∀ q, InRange b n q → X.Freed q) {R : MachineState → Prop}
+    (cont : ∀ st', st'.pc = retOf st.data → BAt rt S σ X m (fun q ↦ G q ∨ InRange b n q) (l.erase (b, n)) st'.data →
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st :=
+  free_step0 hfree h hpc hrsp hdf hmem hrt hG hrdi hl hb fun st' hpc' hsv hat ↦
+    cont st' hpc' ⟨hat, (hsv.1 .rbx rfl).trans hrbx, (hsv.1 .r14 rfl).trans hr14⟩
 
 end
 
 /-! ## `.LBB507_317`'s and `.LBB507_319`'s analogues -/
 
-section
+public section
 variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ0 σ' : RtState} {X : BCtx} {m s p : MachineData}
 
 /-- `frame_of_same` at a state a `Frame` reached. -/
@@ -1496,7 +1516,7 @@ theorem BHyp.keep_out (h : BHyp rt S σ X m) {q : BitVec 64}
 
 /-- **The step's memory after `.LBB507_317`'s walk**: from `BMid0` with every chunk set, memory
 changed only at the table's length (now `end`) and the return slot. -/
-theorem BMem.of_317 (h : BHyp rt S σ X m) (hb : BMid0 X X.C m s)
+theorem BMem.of_317 (h : BHyp rt S σ X m) {rS : Reg64} (hb : BMid0 rS X X.C m s)
     (hs : ∀ q, ¬ (InRange X.lenA 8 q ∨ InRange (X.F - 8#64) 8 q) → p.dmem.get? q = s.dmem.get? q)
     (hlen : WordAt p.dmem X.lenA 8 X.E) : BMem X m.dmem p.dmem :=
   ⟨fun q hq ↦ (hs q (h.keep_out (.inl hq))).trans (hb.same q (h.notW_frame (h.frame168 hq))),
@@ -1515,13 +1535,18 @@ theorem BMem.of_push (h : BHyp rt S σ X m) (hb : BMem X m.dmem s.dmem)
 
 end
 
-section
+public section
 variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {X : BCtx} {m : MachineData}
+
+theorem BAt0.mono {G G' : BitVec 64 → Prop} {l : List (BitVec 64 × Nat)} {d : MachineData}
+    (h : BAt0 rt S σ X m G l d) (hG : ∀ q, G q → G' q) (hG' : ∀ q, G' q → X.Freed q) :
+    BAt0 rt S σ X m G' l d :=
+  ⟨h.rsp, h.df, h.mem, let ⟨σ', hf, hl⟩ := h.rt; ⟨σ', hf.mono (fun _ h ↦ h) hG, hl⟩, hG'⟩
 
 theorem BAt.mono {G G' : BitVec 64 → Prop} {l : List (BitVec 64 × Nat)} {d : MachineData}
     (h : BAt rt S σ X m G l d) (hG : ∀ q, G q → G' q) (hG' : ∀ q, G' q → X.Freed q) :
     BAt rt S σ X m G' l d :=
-  ⟨h.rsp, h.df, h.rbx, h.r14, h.mem, let ⟨σ', hf, hl⟩ := h.rt; ⟨σ', hf.mono (fun _ h ↦ h) hG, hl⟩, hG'⟩
+  ⟨h.toBAt0.mono hG hG', h.rbx, h.r14⟩
 
 /-- The GOT slot of `free` at a state the frame describes, `m`'s. -/
 theorem got_free {G : BitVec 64 → Prop} {σ' : RtState} {d : MachineData}
@@ -1625,7 +1650,7 @@ theorem b317_spec (hfree : FreeSpec rt S) {T : BTab} (hT : T.Ok) {kb : Nat} (hp 
     · show reg st.data .rsp = X.F - 8#64 + BitVec.ofInt 64 8
       rw [hb.rsp, fb_add8]
     · show reg st.data .rbx = X.lenA + BitVec.ofInt 64 (-((T.H + 24 : Nat) : Int))
-      rw [hb.rbx, ← hH]
+      rw [hb.rs, ← hH]
       exact X.sf_lenA
     · show (Kraken.Labels.label! "free@GOTPCREL").toBitVec = gotAddr "free" + BitVec.ofInt 64 0
       rw [add_ofInt_zero]
@@ -1672,9 +1697,9 @@ theorem b317_spec (hfree : FreeSpec rt S) {T : BTab} (hT : T.Ok) {kb : Nat} (hp 
       rw [Ec] at this
       simpa using this
     obtain ⟨-, hmem, hfr⟩ := after hm' [⟨1, 0, 8, .reg .r10⟩] rfl (by simp) (by decide)
-    refine ⟨(hm'.regs .rsp _ rfl).trans (fb_add8 _), hm'.df.trans hb.df, (hm'.regs .rbx _ rfl).trans hb.rbx,
-      (hm'.regs .r14 _ rfl).trans hb.r14, hmem, ⟨σ, hfr.mono (fun _ h ↦ h) (fun _ h ↦ h.elim), ?_⟩,
-      fun q hq ↦ .inl hq⟩
+    refine ⟨⟨(hm'.regs .rsp _ rfl).trans (fb_add8 _), hm'.df.trans hb.df, hmem,
+      ⟨σ, hfr.mono (fun _ h ↦ h) (fun _ h ↦ h.elim), ?_⟩, fun q hq ↦ .inl hq⟩,
+      (hm'.regs .rbx _ rfl).trans hb.rs, (hm'.regs .r14 _ rfl).trans hb.r14⟩
     simp [BCtx.live1, e]
   · -- `free(dst)`.
     refine fun st' ⟨hm', hc', hpc'⟩ ↦ ?_
@@ -1685,7 +1710,7 @@ theorem b317_spec (hfree : FreeSpec rt S) {T : BTab} (hT : T.Ok) {kb : Nat} (hp 
       simpa using this
     obtain ⟨hs, hmem, hfr⟩ := after hm' [⟨0, 0, 8, .retAddr⟩, ⟨1, 0, 8, .reg .r10⟩] rfl (by simp) (by decide)
     have hrsp' : rspOf st'.data = X.F - 8#64 := (hm'.regs .rsp _ rfl).trans (add_ofInt_zero _)
-    refine free_step hfree h hpc'.1 hrsp' (hm'.df.trans hb.df) ((hm'.regs .rbx _ rfl).trans hb.rbx)
+    refine free_step hfree h hpc'.1 hrsp' (hm'.df.trans hb.df) ((hm'.regs .rbx _ rfl).trans hb.rs)
       ((hm'.regs .r14 _ rfl).trans hb.r14) hmem ⟨σ, hfr, rfl⟩ (fun _ h ↦ h.elim)
       ((hm'.regs .rdi _ rfl).trans Ldptr) (h.dLive e) (fun q hq ↦ .inl ⟨e, hq⟩) fun st3 hpc3 hat ↦ .done _ ⟨?_, ?_⟩
     · exact hpc3.trans hpc'.2
@@ -1757,9 +1782,9 @@ theorem b319_spec (hfree : FreeSpec rt S) {T : BTab} (hT : T.Ok) {kb : Nat} (hp 
       rw [Ec] at this
       simpa using this
     have hd : st'.data.dmem = st.data.dmem := hm'.dmem_eq_ro hwf rfl
-    refine ⟨(hm'.regs .rsp _ rfl).trans (fb_add8 _), hm'.df.trans hat.df, (hm'.regs .rbx _ rfl).trans hat.rbx,
-      (hm'.regs .r14 _ rfl).trans hat.r14, ?_, ⟨σ1, (hf.congr hd).mono (fun _ h ↦ h) (fun _ h ↦ .inl h), ?_⟩,
-      fun q hq ↦ hq⟩
+    refine ⟨⟨(hm'.regs .rsp _ rfl).trans (fb_add8 _), hm'.df.trans hat.df, ?_,
+      ⟨σ1, (hf.congr hd).mono (fun _ h ↦ h) (fun _ h ↦ .inl h), ?_⟩, fun q hq ↦ hq⟩,
+      (hm'.regs .rbx _ rfl).trans hat.rbx, (hm'.regs .r14 _ rfl).trans hat.r14⟩
     · rw [show BMem X m.dmem st'.data.dmem = BMem X m.dmem st.data.dmem by rw [hd]]
       exact hat.mem
     · simp [BCtx.liveAfter, e, hl1]
@@ -1800,7 +1825,7 @@ theorem b319_spec (hfree : FreeSpec rt S) {T : BTab} (hT : T.Ok) {kb : Nat} (hp 
 
 end
 
-section
+public section
 variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {X : BCtx}
 
 /-- **From a table's join to the next table's dispatch**: from `.LBB507_311`'s analogue with what
