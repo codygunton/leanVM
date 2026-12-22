@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.WalkMem.Handler
 public import ProverX64V3Clmul.Execute.SegWalk.HeldAgree
+public import ProverAsm.Runtime.X64.Reserve
 
 /-!
 # `walk::<Mem>`'s inlined `Machine::put` (x86-64)
@@ -242,5 +243,60 @@ theorem MemFullAt.setCell (H : MemFullAt d ma h x) (hD : Disjoint ((ma, memBytes
         (cell_in_page (hnwP c hc) hpc)
 
 end
+
+
+/-! ## The store's bytes -/
+
+section store
+variable [Kraken.Labels] {env : NativeRustcX64.Sym.Env} {S : NativeRustcX64.Sym.SState}
+  {m : MachineData}
+
+open NativeRustcX64.Sym in
+/-- **The store's bytes**: a walk's leaf whose newest writes to the cell (region `rc`, at `a`) are
+the word's three lanes, loaded from the frame (region `0`, offsets `o0`, `o8`, `o16`), and the
+state `2` at `28`, its count untouched: the cell holds the word, its count, written. -/
+theorem Match.storeCell (hm : Match env S m) {rc : Nat} {a : BitVec 64}
+    (hb : env.regions[rc]? = some (a, 32)) {o0 o8 o16 : Nat}
+    (h0 : ∀ i < 8, findWrite rc (0 + i) S.mem = some (.load 0 o0 8, i))
+    (h8 : ∀ i < 8, findWrite rc (8 + i) S.mem = some (.load 0 o8 8, i))
+    (h16 : ∀ i < 8, findWrite rc (16 + i) S.mem = some (.load 0 o16 8, i))
+    (hcnt : ∀ i < 4, findWrite rc (24 + i) S.mem = none)
+    (hst : findWrite rc 28 S.mem = some (.lit 2, 0))
+    {v : E} {x : Cell} (hx : CellAt env.mem0 a x)
+    (hv0 : WordAt env.mem0 (env.base 0 + BitVec.ofNat 64 o0) 8 v.c0.lane.toNat)
+    (hv8 : WordAt env.mem0 (env.base 0 + BitVec.ofNat 64 o8) 8 v.c1.lane.toNat)
+    (hv16 : WordAt env.mem0 (env.base 0 + BitVec.ofNat 64 o16) 8 v.c2.lane.toNat) :
+    CellAt m.dmem a { x with word := v, state := .written } := by
+  have lane : ∀ {o : Nat} {k : K} (hw : WordAt env.mem0 (env.base 0 + BitVec.ofNat 64 o) 8 k.lane.toNat)
+      {off : Nat} (hoff : off + 8 ≤ 32)
+      (hf : ∀ i < 8, findWrite rc (off + i) S.mem = some (.load 0 o 8, i)),
+      WordAt m.dmem (a + BitVec.ofNat 64 off) 8 k.lane.toNat := by
+    intro o k hw off hoff hf
+    have hB := hm.bytesAt_write hb hoff hf
+    have hl : (Sym.load 0 o 8).eval env = BitVec.ofNat 64 k.lane.toNat :=
+      ProverAsm.Runtime.X64.Reserve.load_wordAt hw
+    rw [hl] at hB
+    have := ProverAsm.Runtime.X64.Reserve.wordAt_of_bytes (a := a + BitVec.ofNat 64 off)
+      (x := BitVec.ofNat 64 k.lane.toNat) fun i hi ↦ by
+        have := hB i (by simpa using hi)
+        simpa using this
+    rwa [BitVec.toNat_ofNat, Nat.mod_eq_of_lt k.lane.toNat_lt] at this
+  have h00 : a + BitVec.ofNat 64 0 = a := BitVec.add_zero a
+  refine ⟨?_, lane hv8 (by decide) h8, lane hv16 (by decide) h16, ?_, ?_⟩
+  · have := lane hv0 (off := 0) (by decide) h0
+    rwa [h00] at this
+  · refine ProverAsm.Runtime.WordAt.of_agree hx.count fun i hi ↦ ?_
+    rw [addr_add, hm.mem rc a 32 hb (24 + i) (by omega)]
+    unfold memByte
+    rw [hcnt i hi]
+  · have h28 : m.dmem.get? (a + 28#64) = some 2 := by
+      have := hm.mem rc a 32 hb 28 (by decide)
+      unfold memByte at this
+      rw [hst] at this
+      rw [this]
+      simp [Sym.eval, Sym.byteOf]
+    exact SegWalk.wordAt1_of h28
+
+end store
 
 end ProverX64V3Clmul.Execute.WalkMem
