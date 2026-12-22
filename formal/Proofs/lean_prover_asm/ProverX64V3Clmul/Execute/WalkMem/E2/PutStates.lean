@@ -299,7 +299,7 @@ def afterLeafOk (P : PutCode) (hl : Bool) (lf : Leaf) : Bool :=
 /-- **Back from `Mem::conflict`**: its `Ok`, never; else the error staged at `464(%rsp)`, then
 `iSt`. -/
 def confRetOk (P : PutCode) (hl : Bool) (lf : Leaf) : Bool :=
-  (isStop lf (.at P.iCok) && hasC lf.conds (okC, true)) ||
+  (isStop lf (.at P.iCok) && (hasC lf.conds (okC, true) || hasC lf.conds (.not okC, false))) ||
   (isStop lf (.at P.iSt) && stagedAt P hl 472 lf.S)
 
 /-- **Back from `Mem::spread`**: its `Ok`, the continuation `iN2` (`mr` holds the `Mem` there if

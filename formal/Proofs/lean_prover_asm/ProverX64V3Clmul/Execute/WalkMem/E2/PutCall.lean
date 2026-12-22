@@ -293,9 +293,13 @@ theorem put_conf (hpl : Placed ExecuteMem.code k) (hC : MemConflictSpec c.rt c.S
   have hlf' := hok lf hlf
   simp only [confRetOk, isStop, hasC, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hlf'
   rcases hlf' with ⟨-, hcond⟩ | ⟨hstop, hst⟩
-  · have := cond_of hcs hcond
-    rw [okC_of_err hnew] at this
-    cases this
+  · have hT : okC.eval (c.env st2.data [] [] 0) = true := by
+      rcases hcond with hc' | hc'
+      · exact cond_of hcs hc'
+      · have := cond_of hcs hc'
+        simpa [SBool.eval] using this
+    rw [okC_of_err hnew] at hT
+    cases hT
   · rw [hstop] at hpc3
     unfold stagedAt at hst
     rcases hT with ⟨hd, ⟨SSt, hwSt, hcSt⟩, ⟨SE, hwE, hcE⟩⟩ | ⟨he, hiSt, -⟩
