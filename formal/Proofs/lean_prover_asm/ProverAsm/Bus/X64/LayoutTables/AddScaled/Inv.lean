@@ -145,36 +145,37 @@ def Got (t : Node) (h k : Nat) (kb : Buf) (m : List Nat) (c : E) (g' : Nat → B
     Limbs c (g' 25) (g' 26) (g' 27) ∧ frontEdge t (k + 1) = (g' 23, (g' 24).toNat) ∧
     g' 22 = BitVec.ofNat 64 (count t - k)
 
+/-- The spare blocks `xs`, each handed out since the entry. -/
+def Spare (σ : RtState) (xs : List (BitVec 64 × Nat)) (d : MachineData) : Prop :=
+  ∀ b ∈ xs, NewBlk σ0 m0 σ d b.1 b.2
+
 /-- `kc1`, `kc2`: after `malloc(8 · len)` (39): the key's bytes (38), its length (29) and `8 · len`
-(37); the runtime at `σ1`, the result null with the live blocks unchanged, or a new block (`kc2`: not
-null). -/
+(37); the result null, or (`kc2`: always) a new block, the world's spare one. -/
 def PKc (nonNull : Bool) (g' : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ t h k kb m c σ σ1 n, Got m0 g tg t h k kb m c g' ∧ World rt σ0 m0 tf σ (fk f g k) n [] d ∧
-    g' 38 = kb.ptr ∧ (g' 29).toNat = m.length ∧ (g' 37).toNat = 8 * m.length ∧ 0 < m.length ∧
-    RtOk rt σ0 m0 σ1 d ∧
-    (((g' 39 = 0 ∧ nonNull = false) ∧ σ1.live = σ.live) ∨
-      (g' 39 ≠ 0 ∧ σ1.live = (g' 39, 8 * m.length) :: σ.live ∧ NewBlk σ0 m0 σ1 d (g' 39) (8 * m.length) ∧
-        (g' 39).toNat % 8 = 0))
+  ∃ t h k kb m c, Got m0 g tg t h k kb m c g' ∧ g' 38 = kb.ptr ∧ (g' 29).toNat = m.length ∧
+    (g' 37).toNat = 8 * m.length ∧ 0 < m.length ∧
+    ((g' 39 = 0 ∧ nonNull = false) ∨
+      (g' 39 ≠ 0 ∧ (g' 39).toNat % 8 = 0 ∧ ∃ σ n, World rt σ0 m0 tf σ (fk f g k) n [(g' 39, 8 * m.length)] d ∧
+        Spare σ0 m0 σ [(g' 39, 8 * m.length)] d))
 
 /-- The key's clone (28), its length (29): the buffer of capacity `len` (the dangling `8` for an empty
 key), its blocks `xs` (none for an empty key). -/
 def Clone (m : List Nat) (xs : List (BitVec 64 × Nat)) (g' : Nat → BitVec 64) (d : MachineData) : Prop :=
-  (g' 29).toNat = m.length ∧ ∀ i (hi : i < m.length), UsizeAt d.dmem (off (g' 28) (8 * i)) m[i] ∧
+  (g' 29).toNat = m.length ∧ (∀ i (hi : i < m.length), UsizeAt d.dmem (off (g' 28) (8 * i)) m[i]) ∧
     xs = (Buf.mk m.length (g' 28)).block 8 ∧ (m = [] → g' 28 = 8#64) ∧ (g' 28).toNat % 8 = 0
 
 /-- `kc3`, `k0`: the key's clone (28) made; `self` holds `fk f g k`, the clone a spare block. -/
 def PCl (g' : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ t h k kb m c σ n xs, Got m0 g tg t h k kb m c g' ∧ World rt σ0 m0 tf σ (fk f g k) n xs d ∧
-    Clone m xs g' d
+    Clone m xs g' d ∧ Spare σ0 m0 σ xs d
 
-/-- `er`, `er2`: `self` empty, after `malloc(544)` (39) for its root: null with the live blocks unchanged,
-or a new leaf (`er2`: not null). -/
+/-- `er`, `er2`: `self` empty, after `malloc(544)` (39) for its root: null, or (`er2`: always) a new
+block, with the clone the world's spare ones. -/
 def PEr (nonNull : Bool) (g' : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ t h k kb m c σ σ1 xs, Got m0 g tg t h k kb m c g' ∧ World rt σ0 m0 tf σ (fk f g k) none xs d ∧
-    Clone m xs g' d ∧ RtOk rt σ0 m0 σ1 d ∧
-    (((g' 39 = 0 ∧ nonNull = false) ∧ σ1.live = σ.live) ∨
-      (g' 39 ≠ 0 ∧ σ1.live = (g' 39, 544) :: σ.live ∧ NewBlk σ0 m0 σ1 d (g' 39) 544 ∧
-        (g' 39).toNat % 16 = 0))
+  ∃ t h k kb m c xs, Got m0 g tg t h k kb m c g' ∧
+    ((g' 39 = 0 ∧ nonNull = false) ∨
+      (g' 39 ≠ 0 ∧ (g' 39).toNat % 16 = 0 ∧ ∃ σ, World rt σ0 m0 tf σ (fk f g k) none ((g' 39, 544) :: xs) d ∧
+        Clone m xs g' d ∧ Spare σ0 m0 σ ((g' 39, 544) :: xs) d))
 
 /-! ## The search -/
 
@@ -183,7 +184,7 @@ def PEr (nonNull : Bool) (g' : Nat → BitVec 64) (d : MachineData) : Prop :=
 def Search (t : Node) (h k : Nat) (kb : Buf) (m : List Nat) (c : E) (T : Node) (H : Nat) (ctx : Path)
     (nd : Node) (hl : Nat) (g' : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ σ xs, Got m0 g tg t h k kb m c g' ∧ World rt σ0 m0 tf σ (fk f g k) (some T) xs d ∧
-    Clone m xs g' d ∧ UsizeAt d.dmem (off (reg m0 .rdi) 8) H ∧ Around T m ctx nd ∧ ctx.length + hl = H ∧
+    Clone m xs g' d ∧ Spare σ0 m0 σ xs d ∧ UsizeAt d.dmem (off (reg m0 .rdi) 8) H ∧ Around T m ctx nd ∧ ctx.length + hl = H ∧
     PathShape hl ctx ∧ NodeAt d.dmem hl (ctx.head?.map fun q ↦ (q.1.addr, q.2)) nd ∧ g' 30 = nd.addr
 
 /-- `sn`: the node (30), its height (31). -/
