@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.SegRun.Worker.Contract
 public import ProverX64V3Clmul.Execute.SegWalk.Op
 public import ProverX64V3Clmul.KeccakGkr.Frame
+public import ProverX64V3Clmul.Execute.WalkMem.Plan
 
 /-!
 # `walk::<Segment>`'s loop (x86-64): the call, the loop's state, its frame
@@ -13,8 +14,8 @@ from `R - 8`, the calls' return slot, to the entry's return address. The prologu
 119) takes the run's parts into the frame and the run's placeholders in (`movq $0, (%rcx)` …),
 as `walk::<Mem>`'s does (`WalkMem/Handler.lean`).
 
-- `Ctx`: what a call fixes: the kits, the entry state, the plan, its layout (`PlanHdr`), the stop,
-  the segment's pages and g-power table.
+- `Ctx`: what a call fixes: the kits, the entry state, the plan, its layout (`PlanHdr`, which
+  `walk::<Mem>` shares: `WalkMem/Plan.lean`), the stop, the segment's pages and g-power table.
 - `LS`: the loop's state: the runtime's, the model's (the segment's machine `SegMem`, the `Run`,
   the Keccak steps) and the headers that hold it (the segment's tables, `TABLE`, the taken
   streams and counts, the rows, the Keccak steps' blocks).
@@ -31,42 +32,35 @@ namespace ProverX64V3Clmul.Execute.SegWalk.Loop
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open LeanVM LeanVM.Parameters LeanVM.Semantics
-open ProverAsm.Model.Execute (Mem Run Plan)
+open ProverAsm.Model.Execute (Mem Run Plan RHint Op)
 open ProverAsm.Model.Segments (SegMem Segment Stop)
 open ProverAsm.Model.Hints (GPow)
 open ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.SegRun
+open ProverX64V3Clmul.Execute.WalkMem (PlanHdr PlanAt)
 
 @[expose] public section
 
 /-! ## The kits -/
 
 /-- **What the loop keeps abstract beside `WalkKit`'s**: the Keccak steps' `Vec<Lanes>` at `la`
-holding `ks` and owning the blocks `bl`, reading only its 24 bytes and the blocks. The walk's proof
-instantiates it with `K`. -/
+holding `ks` and owning the blocks `bl`, reading only its 24 bytes and the blocks; the encodings
+of a hint's and an op's fields beyond their tags (`HintAt`, `OpAt`: each handler's group reads
+its own), as `PlanAt` takes them. The walk's proof instantiates it with `K`. -/
 structure LoopKit where
   Lanes : DataMem → BitVec 64 → Array KeccakState → List Region → Prop
   lanes_frame : ∀ d d' la ks bl, Lanes d la ks bl →
     (∀ p, (InRange la 24 p ∨ InRegions bl p) → d'.get? p = d.get? p) → Lanes d' la ks bl
+  HintAt : DataMem → BitVec 64 → RHint → Prop
+  OpAt : DataMem → BitVec 64 → Op → Prop
 
 /-! ## The call -/
 
-/-- **The plan's layout** the loop reads (directives 89 to 100, the stop test, the hint loop):
-`at`'s pointer and length (the plan's `8`, `16`), the lists' (`32`, `40`; 32 bytes each: the hints'
-pointer, their count, the first stream's index, the mark), the lists' streams' (`56`, `64`), the
-program (`72`). -/
-structure PlanHdr where
-  atp : BitVec 64
-  nAt : Nat
-  lists : BitVec 64
-  nLists : Nat
-  streams : BitVec 64
-  nStreams : Nat
-  program : BitVec 64
-
 /-- **A call of `walk::<Segment>`**: the kits, the runtime and the walk's stack `S`, the entry
-state `m0`, the plan, its layout `ph`, the stop; the segment's pages `pg` at `pgt` (`n` of them),
-its g-power table at `ga` (header `gh`). -/
+state `m0`, the plan, its layout `ph` (`PlanAt`'s: the prologue reads `at`, the lists, the
+streams' indices and the program off the plan, directives 89 to 100; the dispatch the ops off the
+program), the stop; the segment's pages `pg` at `pgt` (`n` of them), its g-power table at `ga`
+(header `gh`). -/
 structure Ctx where
   K : WalkKit GPow
   LK : LoopKit
@@ -81,6 +75,9 @@ structure Ctx where
   ga : BitVec 64
   n : Nat
   gh : GPowHdr
+  /-- Each pc's hint list's pointers, which the prologue's `at` and lists give (`ListPtrs`): the
+  hints' and their streams' indices' (`streams + 4 first`). -/
+  lp : Nat → BitVec 64 × BitVec 64
 
 /-- The frame below the entry's RSP: six pushes and `2744` bytes. -/
 abbrev walkFrame : Nat := 2792
@@ -192,7 +189,7 @@ def slotWords (c : Ctx) (s : LS) : List (Nat × Nat × Nat) :=
   [(1328, 8, c.la.toNat), (16, 8, c.res.toNat), (88, 8, c.ph.program.toNat),
     (520, 4, c.plan.prog.size - 1), (1344, 8, s.hs.cap.toNat), (824, 8, s.hs.ptr.toNat),
     (480, 8, s.r.streams.size), (1336, 8, s.hc.cap.toNat), (1112, 8, s.hc.ptr.toNat),
-    (1360, 8, s.pcs), (1120, 8, 2 ^ 64 - 1), (1488, 8, c.ph.atp.toNat), (1480, 8, c.ph.nAt),
+    (1360, 8, s.pcs), (1120, 8, 2 ^ 64 - 1), (1488, 8, c.ph.atp.toNat), (1480, 8, c.plan.prog.size),
     (1472, 8, c.ph.lists.toNat), (1096, 8, c.ph.nLists), (1848, 8, c.ph.streams.toNat),
     (1464, 8, c.ph.nStreams), (1808, 8, 2 ^ 60 - 1), (1824, 8, c.ra.toNat),
     (1816, 8, (c.ra + 48#64).toNat), (496, 8, (c.sa + 192#64).toNat),
@@ -273,6 +270,15 @@ def TakenAt (c : Ctx) (s : LS) (d : DataMem) : Prop :=
     s.pcs ≤ s.hc.cap.toNat ∧ c.plan.prog.size ≤ s.pcs ∧
     ∀ i < s.pcs, WordAt d (s.hc.ptr + BitVec.ofNat 64 (4 * i)) 4 (s.r.bytecodeCount i)
 
+/-- **The pointers of `pc`'s hint list** in the plan's layout: `at[pc] = j` (one past the list's
+index), the list's hints at `hp` (its word at `0`), its first stream's index `first` (at `16`), its
+streams' indices from `sp = streams + 4 first`. -/
+def ListPtrs (c : Ctx) (d : DataMem) (pc : Nat) (hp sp : BitVec 64) : Prop :=
+  ∃ j first : Nat, WordAt d (c.ph.atp + BitVec.ofNat 64 (4 * pc)) 4 j ∧ 0 < j ∧
+    WordAt d (c.ph.lists + BitVec.ofNat 64 (32 * (j - 1))) 8 hp.toNat ∧
+    WordAt d (c.ph.lists + BitVec.ofNat 64 (32 * (j - 1)) + 16#64) 8 first ∧
+    sp = c.ph.streams + BitVec.ofNat 64 (4 * first)
+
 /-- **The program's sites** (`SitesAt`, which `ExecError::new` reads): their bytes (`sitesFoot`)
 data memory none of the runtime's, of what the loop writes (its regions, `TABLE`'s memory) or of
 the callees' stack. -/
@@ -306,6 +312,11 @@ structure Held [Kraken.Labels] (c : Ctx) (s : LS) (d : DataMem) : Prop where
   places : WordAt d c.ra 8 0 ∧ WordAt d (c.ra + 8#64) 8 8 ∧ WordAt d (c.ra + 16#64) 8 0 ∧
     WordAt d (c.ra + 24#64) 8 0 ∧ WordAt d (c.ra + 32#64) 8 4 ∧ WordAt d (c.ra + 40#64) 8 0
   shared : c.K.Shared d c.pl c.ga c.plan s.mem.mem.g
+  /-- The plan at `pl` in the layout `ph`, the hints' and ops' fields by `LK`'s encodings. -/
+  plan : PlanAt c.LK.HintAt c.LK.OpAt d c.pl c.ph c.plan
+  /-- Each pc's hint list at the pointers `lp`. -/
+  lists : ∀ pc < c.plan.prog.size, ∀ l, c.plan.lists pc = some l →
+    ListPtrs c d pc (c.lp pc).1 (c.lp pc).2
   sites : SitesOk c s d
   live : BlocksLive s.σ d s.blocks
   mapped : ∀ r ∈ c.fixedRegs, Mapped d r.1 r.2
@@ -322,7 +333,8 @@ structure Held [Kraken.Labels] (c : Ctx) (s : LS) (d : DataMem) : Prop where
 
 /-- **At a state of the loop**: RSP `R` (16-aligned), the direction flag clear, the segment's
 machine on its segment for calls with `hS` bytes of stack (and the return slot) (`SegOn`), the
-objects (`Held`), the fixed locals. -/
+objects (`Held`), the fixed locals; R15 `free`'s address, which the prologue loads (directive 113)
+and the error exit calls through (`callq *%r15`). -/
 structure On [Kraken.Labels] (c : Ctx) (s : LS) (m : MachineData) : Prop where
   rsp : rspOf m = c.R
   align : c.R.toNat % 16 = 0
@@ -330,6 +342,7 @@ structure On [Kraken.Labels] (c : Ctx) (s : LS) (m : MachineData) : Prop where
   on : SegOn c.rt (c.hS + 8) s.σ c.sa s.h s.mem c.pg c.pgt c.ga c.n c.gh s.tb m
   held : Held c s m.dmem
   slots : Slots c s m.dmem
+  r15 : reg m .r15 = (Kraken.label! "free").toBitVec
 
 /-- **A step of the loop** from `s` at `m` to `s'` at `m'`, handing out the error's blocks `eb`:
 memory changed only in the loop's fixed regions, what a call on the segment writes, `TABLE`'s
