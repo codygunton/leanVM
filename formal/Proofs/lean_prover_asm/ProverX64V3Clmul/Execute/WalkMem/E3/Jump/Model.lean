@@ -128,12 +128,12 @@ theorem runOp_jump_go (hc : r.fp + oc < maxCells) (hd : r.fp + od < maxCells)
     (kf : InK (readF x (r.fp + oc) (r.fp + od) (r.fp + of)).1) :
     runOp plan ks x r (.jump oc od of) =
       if (x.read (r.fp + oc)).1.c0 ≠ 0 then (do
-        let (pc, x) ← (readF x (r.fp + oc) (r.fp + od) (r.fp + of)).2.2.gLogOr
+        let (pc, y) ← (readF x (r.fp + oc) (r.fp + od) (r.fp + of)).2.2.gLogOr
           (readD x (r.fp + oc) (r.fp + od)).1.c0 plan.prog.size
           (.notAGPower (readD x (r.fp + oc) (r.fp + od)).1.c0)
-        let (fp, x) ← x.gLogOr (readF x (r.fp + oc) (r.fp + od) (r.fp + of)).1.c0 maxCells
+        let (fp, z) ← y.gLogOr (readF x (r.fp + oc) (r.fp + od) (r.fp + of)).1.c0 maxCells
           (.notAGPower (readF x (r.fp + oc) (r.fp + od) (r.fp + of)).1.c0)
-        pure (x, { r with pc, fp }, ks))
+        pure (z, { r with pc, fp }, ks))
       else pure ((readF x (r.fp + oc) (r.fp + od) (r.fp + of)).2.2, { r with pc := r.pc + 1 }, ks) := by
   rw [runOp_jump_ok plan ks x r oc od of hc hd hf]
   dsimp only [readD, readF] at kd kf ⊢
