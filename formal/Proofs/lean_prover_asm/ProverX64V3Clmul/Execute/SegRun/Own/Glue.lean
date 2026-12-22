@@ -19,7 +19,6 @@ public import ProverX64V3Clmul.Execute.SegRun.Own.Facts
 namespace ProverX64V3Clmul.Execute.SegRun.Own
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
-open ProverX64V3Clmul.BitFold (Apart.symm' inRange_of_lt GotByte Safe)
 
 @[expose] public section
 
