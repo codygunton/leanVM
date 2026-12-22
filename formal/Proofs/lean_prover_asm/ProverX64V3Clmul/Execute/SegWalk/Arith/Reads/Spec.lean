@@ -78,10 +78,12 @@ theorem reads_spec (hp : Placed code k) {c : OpCtx} {isXor : Bool} (hO : OverSpe
     ReadsSpec k c isXor := by
   intro aa ab ac s m hR
   obtain ⟨σ', h', tb', hs, hra, hon, hfr, hlk, hro⟩ := hR.step
-  have hP : (RC.mk c isXor aa ab ac s m σ' h' tb').Pre := RC.Pre.mk hR hs hra hon hfr hlk hro
-  have hH : (RC.mk c isXor aa ab ac s m σ' h' tb').Hyp k := ⟨hp, hP, hO, hG⟩
-  have hg := RC.goal hH
+  have hg := RC.goal (k := k) (r := ⟨c, isXor, aa, ab, ac, s, m, σ', h', tb'⟩)
+    ⟨hp, RC.Pre.mk hR hs hra hon hfr hlk hro, hO, hG⟩
+  -- `RC.mk`'s projections reduced by `dsimp`: a defeq check through them would reduce
+  -- `readsOut` (`Prod.snd` of it) to whnf.
   unfold RC.Goal at hg
+  dsimp only at hg
   exact hg
 
 end
