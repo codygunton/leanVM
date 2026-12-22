@@ -197,6 +197,39 @@ stack below the frame's base when `d` is at a call. -/
 def FrameW (c : Call T) (d : MachineData) (q : BitVec 64) : Prop :=
   InRange c.fr.base frameSize q ∨ (rspOf d = c.fr.base ∧ scratch d c.S q)
 
+/-- What a frame `memcpy` from `d` writes: the call's return address (frame `0` to `8`), the
+destination's `n` bytes at frame `t`, the callees' stack. -/
+def CopyW (c : Call T) (d : MachineData) (t n : Nat) (q : BitVec 64) : Prop :=
+  InRange c.fr.base 8 q ∨ InRange (c.fb t) n q ∨ (rspOf d = c.fr.base ∧ scratch d c.S q)
+
+/-- A frame `memcpy`'s writes are frame writes. -/
+theorem CopyW.frame (he : c.Entry) {d : MachineData} {t n : Nat} (ht : t + n ≤ frameSize)
+    {q : BitVec 64} (h : CopyW c d t n q) : FrameW c d q := by
+  have hfr : c.fr.base.toNat + (2096 + 8) ≤ 2 ^ 64 := he.ok.frame_clean.1
+  have ht' : t + n ≤ 2096 := ht
+  rcases h with h | h | h
+  · left; rw [inRange_iff (by omega)] at h; rw [inRange_iff (by simp only [frameSize]; omega)]
+    simp only [frameSize]; omega
+  · left
+    have e1 : (c.fb t).toNat = c.fr.base.toNat + t := toNat_add_ofNat _ _ (by omega)
+    rw [inRange_iff (by omega), e1] at h; rw [inRange_iff (by simp only [frameSize]; omega)]
+    simp only [frameSize]; omega
+  · exact .inr h
+
+/-- A byte of the frame at `o` (past the return address, off the destination) is not written by a
+frame `memcpy`. -/
+theorem CopyW.not_fb (he : c.Entry) {d : MachineData} {t n o : Nat} (ht : t + n ≤ frameSize)
+    (ho8 : 8 ≤ o) (ho : o < frameSize) (hot : o < t ∨ t + n ≤ o) : ¬CopyW c d t n (c.fb o) := by
+  have hfr : c.fr.base.toNat + (2096 + 8) ≤ 2 ^ 64 := he.ok.frame_clean.1
+  have ht' : t + n ≤ 2096 := ht
+  have ho' : o < 2096 := ho
+  have eo : (c.fb o).toNat = c.fr.base.toNat + o := toNat_add_ofNat _ _ (by omega)
+  rintro (h | h | ⟨hd, h⟩)
+  · rw [inRange_iff (by omega), eo] at h; omega
+  · have e1 : (c.fb t).toNat = c.fr.base.toNat + t := toNat_add_ofNat _ _ (by omega)
+    rw [inRange_iff (by omega), e1, eo] at h; omega
+  · exact he.ok.not_scratch_clean hd he.ok.frame_clean (i := o) (by simp only [workerFrame]; omega) h
+
 theorem FrameW.scratch (he : c.Entry) {d : MachineData} {q : BitVec 64} (h : FrameW c d q) :
     c.fr.Heapish q ∨ scratch c.m0 (c.S + workerFrame) q :=
   h.elim (fun h ↦ .inr (he.frame_scratch' h)) fun ⟨hd, h⟩ ↦ he.below_scratch hd h
@@ -238,35 +271,38 @@ theorem FrameW.not_xb (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → Li
 /-- **The segment's facts across frame writes** (`FrameW`), the ghosts of `keepIdx` kept. -/
 theorem InSeg.frame (he : c.Entry) {g g' : Nat → BitVec 64} {cc : Nat} {xb : List Region}
     {F : Nat → Cell} {d d' d1 : MachineData} (h : InSeg c g cc xb F d)
-    (hk : Kept d.dmem d'.dmem) (hs : SameOutside d.dmem d'.dmem (FrameW c d1))
+    (hk : Kept d.dmem d'.dmem) {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W)
+    (hW : ∀ q, W q → FrameW c d1 q)
     (hdf : d'.df = false) (hg : ∀ j ∈ keepIdx, g' j = g j) : InSeg c g' cc xb F d' := by
   obtain ⟨h1, h2, hgh, -, σ', bl, hmid⟩ := h
-  exact ⟨h1, h2, hgh.keep hg, hdf, σ', bl, hmid.keep he h1 h2 hk hs (fun q h ↦ h.scratch he)
-    (fun q hq hf ↦ (foot_facts he h2.le hmid.rt hmid.kept hf).2.2 (hq.scratchRet he))
-    (hmid.rt.keep hs hk fun q h ↦ h.safe he hmid.rt.own) hmid.xbFoot hmid.xbDisj⟩
+  exact ⟨h1, h2, hgh.keep hg, hdf, σ', bl, hmid.keep he h1 h2 hk hs (fun q h ↦ (hW q h).scratch he)
+    (fun q hq hf ↦ (foot_facts he h2.le hmid.rt hmid.kept hf).2.2 ((hW q hq).scratchRet he))
+    (hmid.rt.keep hs hk fun q h ↦ (hW q h).safe he hmid.rt.own) hmid.xbFoot hmid.xbDisj⟩
 
 /-- **The segment's facts across a leaf that writes nothing.** -/
 theorem InSeg.same (he : c.Entry) {g g' : Nat → BitVec 64} {cc : Nat} {xb : List Region}
     {F : Nat → Cell} {d d' : MachineData} (h : InSeg c g cc xb F d) (hd : d'.dmem = d.dmem)
     (hdf : d'.df = false) (hg : ∀ j ∈ keepIdx, g' j = g j) : InSeg c g' cc xb F d' :=
-  h.frame he (d1 := d) (fun p hp ↦ by rw [hd]; exact hp) (fun p _ ↦ by rw [hd]) hdf hg
+  h.frame he (d1 := d) (W := fun _ ↦ False) (fun p hp ↦ by rw [hd]; exact hp)
+    (fun p _ ↦ by rw [hd]) (fun _ h ↦ h.elim) hdf hg
 
 /-- **The output path's facts across frame writes** that miss the walk's objects in the frame. -/
 theorem OutAt'.frame (he : c.Entry) {g g' : Nat → BitVec 64} {cc : Nat}
     {r : Except ProverAsm.Model.Execute.ExecError (Bool × (WalkState T × SegOut))}
     {y : WalkState T × SegOut} {bo eb xb : List Region} {dw : DataMem} {d d' d1 : MachineData}
     (h : OutAt' c g cc r y bo eb xb dw d) (hxb : ∀ b ∈ bo ++ eb, b ∈ xb)
-    (hk : Kept d.dmem d'.dmem) (hs : SameOutside d.dmem d'.dmem (FrameW c d1))
-    (hsrc : ∀ i < outBytes, ¬FrameW c d1 (c.src i)) (hdf : d'.df = false)
+    (hk : Kept d.dmem d'.dmem) {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W)
+    (hW : ∀ q, W q → FrameW c d1 q)
+    (hsrc : ∀ i < outBytes, ¬W (c.src i)) (hdf : d'.df = false)
     (hg : ∀ j ∈ keepIdx, g' j = g j) (hres : ResG g' r y eb) : OutAt' c g' cc r y bo eb xb dw d' := by
   obtain ⟨-, -, -, -, σ', bl, hmid⟩ := h.seg
-  refine ⟨h.seg.frame he hk hs hdf hg, ⟨h.walked.walk, h.walked.objs, hres, h.walked.disj⟩,
+  refine ⟨h.seg.frame he hk hs hW hdf hg, ⟨h.walked.walk, h.walked.objs, hres, h.walked.disj⟩,
     fun p hp ↦ ?_, fun i hi ↦ (hs _ (hsrc i hi)).trans (h.src i hi)⟩
   refine (hs p fun hw ↦ ?_).trans (h.keep p hp)
   rcases hp with ⟨b, hb, hin⟩ | hp
   · obtain ⟨i, hi, rfl⟩ := inRange_addr hin
-    exact hw.not_xb he hmid (hxb b hb) hi |>.elim
-  · exact hw.not_reads he hp |>.elim
+    exact (hW _ hw).not_xb he hmid (hxb b hb) hi |>.elim
+  · exact (hW _ hw).not_reads he hp |>.elim
 
 end
 
@@ -296,6 +332,52 @@ theorem seg_clean16 (he : c.Entry) {g : Nat → BitVec 64} (hbg : BaseG c g) {cc
 
 end
 
+/-! ## A leaf that writes nothing -/
+
+/-- A leaf whose edge allows no writes writes nothing. -/
+theorem mem_nil_of_edgeL [Kraken.Labels] {σ : List (Nat × Sym)} {A B : Cut2} {p : Nat}
+    {S : SState} (h : edgeL σ A B p S [] = true) : S.mem = [] := by
+  simp only [edgeL, Bool.and_eq_true] at h
+  have hw := edgeOk2_within h.1
+  unfold writesWithin at hw
+  cases hS : S.mem with
+  | nil => rfl
+  | cons w ws =>
+    rw [hS] at hw
+    simp at hw
+
+/-! ## A leaf's edge past the walk -/
+
+section
+variable {c : Call T} [Host] {k : Nat}
+
+/-- **A leaf's edge between two later cuts** past the walk: `seg_next` with the cursors' count
+(ghost 39) alone. -/
+theorem seg_nextN {A B : Cut2} {j j' : Nat} {P P' : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st st' : MachineState}
+    (hA : At2 k c.m0 frameSize c.Out (heap c j) A P g st) {S : SState}
+    (hm : Match (A.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
+    {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)} (hok : edgeL σ A B 16 S lim = true)
+    (hrs : B.rs = segRs) (hal : B.aliases = segAl) (hbd : B.bounds = segBd) {cc : Nat}
+    (hg : Ghosts c (gOf σ (A.envAt k g st.data)) cc)
+    (hn : gOf σ (A.envAt k g st.data) 39 = BitVec.ofNat 64 c.nn) (hnlt : c.nn < 2 ^ 60)
+    (hP : P' (gOf σ (A.envAt k g st.data)) st'.data) :
+    At2 k c.m0 frameSize c.Out (heap c j') B P' (gOf σ (A.envAt k g st.data)) st' := by
+  simp only [edgeL, Bool.and_eq_true] at hok
+  have hrs16 : B.rs.take 16 = segRs := by rw [hrs]; rfl
+  refine hA.next hm hpc hok.1 (fresh2_none (by rw [hrs]; decide))
+    (by rw [hal]; exact seg_aliases hg (segRs_get10 hrs16 _) (segRs_get15 hrs16 _) fun _ ↦ rfl)
+    ?_ (covered_cov (fun _ _ ↦ rfl) hok.2 fun _ h ↦ h) hP
+  rw [hbd]
+  intro q hq
+  simp only [segBd, List.mem_singleton] at hq
+  subst hq
+  show (gOf σ (A.envAt k g st.data) 39).toNat < _
+  rw [hn, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (Nat.lt_trans hnlt (by decide))]
+  exact hnlt
+
+end
+
 /-! ## A `memcpy` within the frame -/
 
 section
@@ -322,7 +404,7 @@ theorem copy_call (he : c.Entry) (hcpy : MemcpySpec c.S) {A B : Cut2} {j j' : Na
     (hn : gC σ [] [] (A.envAt k g st.data) st.data 39 = BitVec.ofNat 64 c.nn)
     (hnlt : c.nn < 2 ^ 60)
     (hP : ∀ st2 : MachineState, Kept st.data.dmem st2.data.dmem →
-      SameOutside st.data.dmem st2.data.dmem (FrameW c st1.data) →
+      SameOutside st.data.dmem st2.data.dmem (CopyW c st1.data t n) →
       ProverAsm.Witness.X64.Tramp.Copied st.data.dmem st2.data.dmem (c.fb t) (c.fb s) n →
       st2.data.df = false → P' (gC σ [] [] (A.envAt k g st.data) st2.data) st2.data) :
     Eventually (step1 Host.exe) (fun st2 ↦ At2 k c.m0 frameSize c.Out (heap c j') B P'
@@ -431,8 +513,8 @@ theorem copy_call (he : c.Entry) (hcpy : MemcpySpec c.S) {A B : Cut2} {j j' : Na
     · exact .inl (covered_all (gC_gok _ _ _ _ _) hcv h)
     · exact .inr (.inl h)
   · refine hP st2 (hk1.trans hkept) (fun a ha ↦ ?_) (fun i hi ↦ ?_) hdf2
-    · exact (hso a fun h ↦ ha (h.elim (fun h ↦ .inl (hdstF h).1) fun h ↦ .inr ⟨hrsp1, h⟩)).trans
-        (hs1 a fun h ↦ ha (.inl (hF' h)))
+    · exact (hso a fun h ↦ ha (h.elim (fun h ↦ .inr (.inl h)) fun h ↦ .inr (.inr ⟨hrsp1, h⟩))).trans
+        (hs1 a fun h ↦ ha (.inl (by have := hF h; rw [inRange_iff (by omega)]; omega)))
     · rw [hcop i hi]
       refine hs1 _ fun h ↦ ?_
       have := (hF h).2
