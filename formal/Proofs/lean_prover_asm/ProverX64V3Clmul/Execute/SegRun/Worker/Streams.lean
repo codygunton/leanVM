@@ -125,6 +125,81 @@ theorem seeds_frame (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List
   exact SeedTableAt.keep hT hhdr (fun j hj ↦ same _ (.inl ⟨j, hj, rfl⟩))
     fun i hi hf o ho ↦ same _ (.inr ⟨i, hi, hf, o, ho, rfl⟩)
 
+
+omit [GPowTable T] [SharedGPowTable T] [Kraken.Labels] in
+/-- `retain` keeps the buckets. -/
+theorem retain_mask (t : RawTable Nat Cell) (q : Nat → Cell → Bool) :
+    (t.retain q).mask = t.mask := by
+  unfold RawTable.retain
+  generalize t.fullList = l
+  suffices ∀ t' : RawTable Nat Cell, (l.foldl (fun (t' : RawTable Nat Cell) i ↦
+      if q (t'.key i) (t'.val i) then t' else t'.erase i) t').mask = t'.mask from this t
+  induction l with
+  | nil => intro _; rfl
+  | cons i l ih =>
+    intro t'
+    simp only [List.foldl_cons]
+    rw [ih]
+    split <;> simp
+
+omit [GPowTable T] [SharedGPowTable T] in
+/-- A seeds' table's block, its `retain`'s. -/
+theorem SeedBlk.retain {ctrl : BitVec 64} {t : RawTable Nat Cell} {sb : List Region}
+    (h : SeedBlk ctrl t sb) (q : Nat → Cell → Bool) :
+    ((t.retain q).mask = 0 ∧ sb = [] ∧ ctrl = addrOf emptyGroupLabel) ∨
+      sb = [cellTableBlock ctrl (t.retain q).mask] := by
+  rw [retain_mask]
+  rcases h with ⟨h1, -, h3, h4⟩ | h
+  · exact .inl ⟨h1, h4, h3⟩
+  · exact .inr h
+
+
+/-- The ghosts `Own1` reads. -/
+def own1Idx : List Nat :=
+  [39, 41, 42, 61, 62, 63, 64, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 128,
+    140, 141, 142]
+
+/-- **`Own1` across a leaf that writes only the frame**, its ghosts kept, the seeds' table's
+header's bytes unchanged. -/
+theorem Own1.leaf (he : c.Entry) {g g' : Nat → BitVec 64} {cc : Nat} {cb sb : List Region}
+    {t0 : RawTable Nat Cell} {d d' : MachineData} (h : Own1 c g cc cb sb t0 d)
+    (hk : ∀ j ∈ own1Idx, g' j = g j) {σ' : RtState} {bl : Nat → List Region} {xb : List Region}
+    {F : Nat → Cell} (hmid : Mid c cc σ' bl xb F d) (hsb : ∀ q ∈ sb, q ∈ xb)
+    (hcb : ∀ q ∈ cb, q ∈ xb) {env : Env} (h0 : env.regions[0]? = some (c.fr.base, frameSize + 8))
+    (hs : SameOutside d.dmem d'.dmem (InLim env lim0))
+    (hhdr : ∀ i < 32, d'.dmem.get? (c.seedsA + BitVec.ofNat 64 i) =
+      d.dmem.get? (c.seedsA + BitVec.ofNat 64 i)) :
+    Own1 c g' cc cb sb t0 d' := by
+  have k : ∀ j, j ∈ own1Idx → g' j = g j := hk
+  have hcurs : Curs c g' cc cb d'.dmem := by
+    rcases h.curs with ⟨hn0, h41, h42, rfl⟩ | ⟨hpos, h41, h42, rfl, hfil⟩
+    · exact .inl ⟨hn0, (k 41 (by decide)).trans h41, (k 42 (by decide)).trans h42, rfl⟩
+    · refine .inr ⟨hpos, by rw [k 41 (by decide)]; exact h41, by rw [k 42 (by decide)]; exact h42,
+        by rw [k 41 (by decide), k 42 (by decide)], ?_⟩
+      rw [k 41 (by decide)]
+      exact filled_frame he hmid (hcb _ (by simp)) h0 hs le_rfl hfil
+  exact
+    { pred := ⟨(k 39 (by decide)).trans h.pred.n, h.pred.nlt, (k 108 (by decide)).trans h.pred.nf,
+        (k 109 (by decide)).trans h.pred.dnf, (k 110 (by decide)).trans h.pred.fp,
+        (k 111 (by decide)).trans h.pred.stride⟩
+      spill := ⟨(k 106 (by decide)).trans h.spill.fp, (k 107 (by decide)).trans h.spill.stride⟩
+      curs := hcurs
+      seeds0 := ⟨(k 62 (by decide)).trans h.seeds0.mask, (k 63 (by decide)).trans h.seeds0.growth,
+        (k 64 (by decide)).trans h.seeds0.items, by rw [k 61 (by decide)]; exact h.seeds0.blk⟩
+      rep := h.rep
+      seeds := by
+        rw [k 61 (by decide)]
+        exact seeds_frame he hmid hsb h0 hs h.seeds (h.seeds0.blk.retain _) hhdr
+      growth := (k 102 (by decide)).trans h.growth
+      items := (k 103 (by decide)).trans h.items
+      pages := (k 100 (by decide)).trans h.pages
+      count := (k 101 (by decide)).trans h.count
+      own0 := (k 104 (by decide)).trans h.own0
+      own1 := (k 105 (by decide)).trans h.own1
+      seg := ⟨(k 140 (by decide)).trans h.seg.next0, (k 141 (by decide)).trans h.seg.next1,
+        (k 142 (by decide)).trans h.seg.parLo⟩
+      ns := (k 128 (by decide)).trans h.ns }
+
 end
 
 end ProverX64V3Clmul.Execute.SegRun.Worker
