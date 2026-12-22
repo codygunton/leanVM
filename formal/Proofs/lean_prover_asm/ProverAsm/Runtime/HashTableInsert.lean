@@ -128,21 +128,31 @@ theorem slotFrom_isSome (t : RawTable K V) (h : Nat) :
 
 /-! ## Control bytes through the trailing group -/
 
+/-- **A table's shape**: its buckets a power of two, each bucket's control byte `EMPTY`, `DELETED`
+or full, the trailing group mirroring them. What the probe lemmas need, and what holds through
+`reserve_rehash`'s in-place rehash as well as of a table holding a map. -/
+structure Shape (t : RawTable K V) : Prop where
+  pow2 : ∃ n, t.mask + 1 = 2 ^ n
+  ctrlOk : ∀ i ≤ t.mask, t.ctrl i = ctrlEmpty ∨ t.ctrl i = ctrlDeleted ∨ t.Full i
+  mirror : ∀ j < 16, t.ctrl (t.mask + 1 + j) = t.trail j
+
 variable {hash : K → Nat} {t : RawTable K V} {m : K → Option V}
 
-theorem Rep.special (hr : t.Rep hash m) {i : Nat} (hi : i ≤ t.mask) (hf : ¬ t.Full i) :
+theorem Rep.shape (hr : t.Rep hash m) : t.Shape := ⟨hr.pow2, hr.ctrlOk, hr.mirror⟩
+
+theorem Shape.special (hr : t.Shape) {i : Nat} (hi : i ≤ t.mask) (hf : ¬ t.Full i) :
     0x80 ≤ (t.ctrl i).toNat := by
   rcases hr.ctrlOk i hi with h | h | h
   · rw [h]; decide
   · rw [h]; decide
   · exact absurd h hf
 
-theorem Rep.and_mask (hr : t.Rep hash m) (x : Nat) : x &&& t.mask = x % (t.mask + 1) := by
+theorem Shape.and_mask (hr : t.Shape) (x : Nat) : x &&& t.mask = x % (t.mask + 1) := by
   obtain ⟨b, hb⟩ := hr.pow2
   exact RawTable.and_mask hb x
 
 /-- With 16 buckets or more, byte `pos + j` of a group is its bucket's. -/
-theorem Rep.ctrl_group (hr : t.Rep hash m) (h16 : 16 ≤ t.mask + 1) {pos j : Nat}
+theorem Shape.ctrl_group (hr : t.Shape) (h16 : 16 ≤ t.mask + 1) {pos j : Nat}
     (hpos : pos ≤ t.mask) (hj : j < 16) : t.ctrl (pos + j) = t.ctrl ((pos + j) &&& t.mask) := by
   rw [hr.and_mask]
   by_cases hle : pos + j ≤ t.mask
@@ -153,7 +163,7 @@ theorem Rep.ctrl_group (hr : t.Rep hash m) (h16 : 16 ≤ t.mask + 1) {pos j : Na
     rw [hd, hm, Nat.add_comm (t.mask + 1) d, Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)]
 
 /-- A table of fewer than 16 buckets: byte `mask + 1` (the trailing group's first) is `EMPTY`. -/
-theorem Rep.ctrl_pad (hr : t.Rep hash m) (h16 : t.mask + 1 < 16) : t.ctrl (t.mask + 1) = ctrlEmpty := by
+theorem Shape.ctrl_pad (hr : t.Shape) (h16 : t.mask + 1 < 16) : t.ctrl (t.mask + 1) = ctrlEmpty := by
   have := hr.mirror 0 (by decide)
   simp only [trail, Nat.add_zero, show ¬ 16 ≤ t.mask + 1 by omega, h16, ↓reduceIte] at this
   exact this
@@ -182,7 +192,7 @@ theorem Rep.exists_not_full (hr : t.Rep hash m) : ∃ e ≤ t.mask, ¬ t.Full e 
 /-! ## The insert slot -/
 
 /-- **A table holding a map has an insert slot for every hash.** -/
-theorem Rep.findInsertSlot_isSome (hr : t.Rep hash m) (h : Nat) :
+theorem Shape.findInsertSlot_isSome (hr : t.Shape) (hne : ∃ e ≤ t.mask, ¬ t.Full e) (h : Nat) :
     ∃ i, t.findInsertSlot h = some i := by
   obtain ⟨b, hb⟩ := hr.pow2
   suffices ∃ i, t.slotFrom (t.mask + 1) (t.probeAt h 0) (16 * 0) = some i by
@@ -190,7 +200,7 @@ theorem Rep.findInsertSlot_isSome (hr : t.Rep hash m) (h : Nat) :
     exact ⟨t.fixup i, by rw [findInsertSlot]; rw [show t.probeAt h 0 = h &&& t.mask from rfl] at hi; simp [hi]⟩
   refine slotFrom_isSome t h _ 0 ?_
   by_cases h16 : 16 ≤ t.mask + 1
-  · obtain ⟨e, he, hne⟩ := hr.exists_not_full
+  · obtain ⟨e, he, hne⟩ := hne
     obtain ⟨n, hn, j, hj, hij⟩ := probeAt_covers hb h16 h he
     have hsp : 0x80 ≤ (t.ctrl (t.probeAt h n + j)).toNat := by
       rw [hr.ctrl_group h16 (probeAt_le t h n) hj, hij]
@@ -208,9 +218,10 @@ theorem Rep.findInsertSlot_isSome (hr : t.Rep hash m) (h : Nat) :
 
 /-- **The insert slot is a bucket that is `EMPTY` or `DELETED`**, byte `j` of group `n` of the
 probe sequence of `h`, with no `EMPTY` byte in the groups before. -/
-theorem Rep.findInsertSlot_spec (hr : t.Rep hash m) {h i : Nat} (hs : t.findInsertSlot h = some i) :
+theorem Shape.findInsertSlot_spec (hr : t.Shape) (hne : ∃ e ≤ t.mask, ¬ t.Full e) {h i : Nat}
+    (hs : t.findInsertSlot h = some i) :
     i ≤ t.mask ∧ ¬ t.Full i ∧ ∃ n < t.mask + 1, ∃ j < 16, (t.probeAt h n + j) &&& t.mask = i ∧
-      ∀ n' < n, ∀ j' < 16, t.ctrl (t.probeAt h n' + j') ≠ ctrlEmpty := by
+      ∀ n' < n, ∀ j' < 16, (t.ctrl (t.probeAt h n' + j')).toNat < 0x80 := by
   unfold findInsertSlot at hs
   obtain ⟨i0, hi0, rfl⟩ := Option.map_eq_some_iff.1 hs
   rw [show h &&& t.mask = t.probeAt h 0 from rfl,
@@ -225,7 +236,7 @@ theorem Rep.findInsertSlot_spec (hr : t.Rep hash m) {h i : Nat} (hs : t.findInse
       have := hr.ctrl_group (by omega) (probeAt_le t h n) hj16
       rw [this] at hsp
       exact absurd hfull (by unfold Full; omega)
-    obtain ⟨e, he, hne⟩ := hr.exists_not_full
+    obtain ⟨e, he, hne⟩ := hne
     obtain ⟨i, hie, hi⟩ := firstSpecial_isSome (pos := 0) (j := e) (by omega)
       (by rw [Nat.zero_add]; exact hr.special he hne)
     have hfix : t.fixup ((t.probeAt h n + j) &&& t.mask) = i := by simp [fixup, hfull, hi]
@@ -254,10 +265,23 @@ theorem Rep.findInsertSlot_spec (hr : t.Rep hash m) {h i : Nat} (hs : t.findInse
   · have hfix : t.fixup ((t.probeAt h n + j) &&& t.mask) = (t.probeAt h n + j) &&& t.mask := by
       simp [fixup, hfull]
     rw [hfix]
-    refine ⟨hlt _, hfull, n, by omega, j, hj16, rfl, fun n' hn' j' hj' he ↦ ?_⟩
-    have := firstSpecial_none (hbefore n' (Nat.zero_le _) hn') j' hj'
-    rw [he] at this
-    exact absurd this (by decide)
+    exact ⟨hlt _, hfull, n, by omega, j, hj16, rfl, fun n' hn' j' hj' ↦
+      firstSpecial_none (hbefore n' (Nat.zero_le _) hn') j' hj'⟩
+
+/-- **A table holding a map has an insert slot for every hash.** -/
+theorem Rep.findInsertSlot_isSome (hr : t.Rep hash m) (h : Nat) :
+    ∃ i, t.findInsertSlot h = some i :=
+  hr.shape.findInsertSlot_isSome hr.exists_not_full h
+
+/-- **The insert slot is a bucket that is `EMPTY` or `DELETED`**, byte `j` of group `n` of the
+probe sequence of `h`, with no `EMPTY` byte (indeed no byte that is not full) in the groups
+before. -/
+theorem Rep.findInsertSlot_spec (hr : t.Rep hash m) {h i : Nat} (hs : t.findInsertSlot h = some i) :
+    i ≤ t.mask ∧ ¬ t.Full i ∧ ∃ n < t.mask + 1, ∃ j < 16, (t.probeAt h n + j) &&& t.mask = i ∧
+      ∀ n' < n, ∀ j' < 16, t.ctrl (t.probeAt h n' + j') ≠ ctrlEmpty := by
+  obtain ⟨h1, h2, n, hn, j, hj, hij, hb⟩ := hr.shape.findInsertSlot_spec hr.exists_not_full hs
+  exact ⟨h1, h2, n, hn, j, hj, hij, fun n' hn' j' hj' he ↦ by
+    have := hb n' hn' j' hj'; rw [he] at this; exact absurd this (by decide)⟩
 
 /-! ## An insert -/
 
@@ -286,7 +310,7 @@ theorem filter_len_update {i : Nat} {p q : Nat → Bool} :
 /-- Where the mirror goes: the bucket itself (16 buckets or more, the bucket at 16 or above), the
 trailing byte `mask + 1 + i` (16 buckets or more, the bucket below 16), or byte `i + 16` (fewer
 than 16 buckets). -/
-theorem Rep.mirrorPos_eq (hr : t.Rep hash m) {i : Nat} (hi : i ≤ t.mask) :
+theorem Shape.mirrorPos_eq (hr : t.Shape) {i : Nat} (hi : i ≤ t.mask) :
     (16 ≤ t.mask + 1 → (16 ≤ i → mirrorPos t.mask i = i) ∧
       (i < 16 → mirrorPos t.mask i = t.mask + 1 + i)) ∧
     (t.mask + 1 < 16 → mirrorPos t.mask i = i + 16) := by
@@ -331,7 +355,7 @@ theorem Rep.insert [DecidableEq K] (hr : t.Rep hash m) {k : K} {v : V} (hk : m k
     (hg : t.ctrl i = ctrlEmpty → 0 < t.growth) :
     (t.setSlot i k v (h2 (hash k))).Rep hash (fun k' ↦ if k' = k then some v else m k') := by
   obtain ⟨hi, hnf, n0, hn0, j0, hj0, hij0, hb0⟩ := hr.findInsertSlot_spec hs
-  have hmp := hr.mirrorPos_eq hi
+  have hmp := hr.shape.mirrorPos_eq hi
   have hc : (h2 (hash k)).toNat < 0x80 := h2_lt hh
   have hcE : h2 (hash k) ≠ ctrlEmpty := fun he ↦ by rw [he] at hc; exact absurd hc (by decide)
   -- The mirror is the bucket itself or beyond the buckets.
@@ -491,7 +515,7 @@ theorem Rep.insert [DecidableEq K] (hr : t.Rep hash m) {k : K} {v : V} (hk : m k
 
 /-- A full byte of a group is its bucket's: the trailing bytes mirror the buckets, and a small
 table's bytes past its buckets and below 16 are `EMPTY`. -/
-theorem Rep.ctrl_full (hr : t.Rep hash m) {pos j : Nat} (hpos : pos ≤ t.mask) (hj : j < 16)
+theorem Shape.ctrl_full (hr : t.Shape) {pos j : Nat} (hpos : pos ≤ t.mask) (hj : j < 16)
     (hf : (t.ctrl (pos + j)).toNat < 0x80) : t.ctrl (pos + j) = t.ctrl ((pos + j) &&& t.mask) := by
   by_cases h16 : 16 ≤ t.mask + 1
   · exact hr.ctrl_group h16 hpos hj
@@ -518,7 +542,7 @@ theorem Rep.ctrl_full (hr : t.Rep hash m) {pos j : Nat} (hpos : pos ≤ t.mask) 
 
 /-- A bucket in the window of a group is a byte of the group that holds the bucket's control byte
 (itself, or its mirror past the buckets). -/
-theorem Rep.byte_of_bucket (hr : t.Rep hash m) {pos j : Nat} (hpos : pos ≤ t.mask) (hj : j < 16) :
+theorem Shape.byte_of_bucket (hr : t.Shape) {pos j : Nat} (hpos : pos ≤ t.mask) (hj : j < 16) :
     ∃ j' < 16, (pos + j') &&& t.mask = (pos + j) &&& t.mask ∧
       t.ctrl (pos + j') = t.ctrl ((pos + j) &&& t.mask) := by
   by_cases h16 : 16 ≤ t.mask + 1
@@ -594,7 +618,7 @@ theorem Rep.find_some [DecidableEq K] (hr : t.Rep hash m) {k : K} (hh : hash k <
   obtain ⟨hc, hk⟩ := hhit
   have hlt : (t.ctrl (p + j)).toNat < 0x80 := by rw [hc]; exact h2_lt hh
   have hf : t.Full ((p + j) &&& t.mask) := by
-    unfold Full; rw [← hr.ctrl_full hp hj hlt]; exact hlt
+    unfold Full; rw [← hr.shape.ctrl_full hp hj hlt]; exact hlt
   have := hr.full _ Nat.and_le_right hf
   rw [hk] at this
   exact ⟨Nat.and_le_right, hf, hk, this⟩
@@ -612,7 +636,7 @@ theorem Rep.find_of_mem [DecidableEq K] (hr : t.Rep hash m) {k : K} {v : V}
     (hk : m k = some v) (hh : hash k < 2 ^ 64) :
     ∃ i, t.find hash k = some i ∧ t.key i = k ∧ t.val i = v := by
   obtain ⟨n, hn, j, hj, hf, hkey, hne⟩ := hr.reach k v hk
-  obtain ⟨j', hj', hb, hc⟩ := hr.byte_of_bucket (probeAt_le t (hash k) n) hj
+  obtain ⟨j', hj', hb, hc⟩ := hr.shape.byte_of_bucket (probeAt_le t (hash k) n) hj
   have hhit : t.hit hash k (t.probeAt (hash k) n) j' = true := by
     simp only [hit, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq]
     refine ⟨?_, by rw [hb]; exact hkey⟩

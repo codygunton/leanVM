@@ -64,10 +64,7 @@ namespace RawTable
 variable {K V : Type} [DecidableEq K] (hash : K → Nat)
 
 /-- Bucket `i`'s control byte is a full one. -/
-def Full (t : RawTable K V) (i : Nat) : Prop := (t.ctrl i).toNat < 0x80
-
-instance (t : RawTable K V) (i : Nat) : Decidable (t.Full i) :=
-  inferInstanceAs (Decidable (_ < _))
+abbrev Full (t : RawTable K V) (i : Nat) : Prop := (t.ctrl i).toNat < 0x80
 
 /-- The count of the buckets whose control byte is `c` (`c` a byte), or full (`c = none`). -/
 def count (t : RawTable K V) (c : Option UInt8) : Nat :=
@@ -145,9 +142,9 @@ def bucketAt (ctrl : BitVec 64) (size i : Nat) : BitVec 64 := ctrl - BitVec.ofNa
 /-- The control bytes' offset in an allocated table's block: the buckets' bytes rounded up to 16. -/
 def ctrlOff (size buckets : Nat) : Nat := (size * buckets + 15) / 16 * 16
 
-/-- The control bytes a table of `mask + 1` buckets reads: the empty table's static group, or one
-per bucket and the trailing group. -/
-def ctrlLen (mask : Nat) : Nat := if mask = 0 then 16 else mask + 1 + 16
+/-- The control bytes a table of `mask + 1` buckets reads: a group load at a bucket reads up to
+byte `mask + 15` (the empty table's static group is its 16 bytes). -/
+def ctrlLen (mask : Nat) : Nat := mask + 16
 
 /-- An allocated table's block: its buckets, then its control bytes; none for the empty table. -/
 def block (size : Nat) (ctrl : BitVec 64) (mask : Nat) : List Region :=
