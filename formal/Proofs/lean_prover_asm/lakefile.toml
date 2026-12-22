@@ -56,6 +56,7 @@ defaultTargets = [
   "ProverX64V3ClmulKeccakGkr",
   "ProverAsmWitnessX64",
   "ProverX64V3ClmulShim",
+  "ProverX64V3ClmulExecute",
 ]
 
 [leanOptions]
@@ -498,6 +499,13 @@ globs = ["ProverX64V3Clmul.KeccakGkr.+"]
 name = "ProverAsmWitnessX64"
 roots = []
 globs = ["ProverAsm.Witness.X64.+"]
+
+# The machine proofs of `cpu::execute`'s serial executor (`execute_once`, `walk::<Mem>` and their
+# callees) on the `x86v3clmul` prover pin.
+[[lean_lib]]
+name = "ProverX64V3ClmulExecute"
+roots = []
+globs = ["ProverX64V3Clmul.Execute.+"]
 
 # The shim's `leanvm_prover_prove` entry on its callees' contracts: the walk of its machine code.
 [[lean_lib]]
