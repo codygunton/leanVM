@@ -209,6 +209,17 @@ theorem bump_counts_le {m : Mem T} (h : m.CountsLe) (c : Nat) :
   have := h c
   omega
 
+/-- **The counts after the mode's write**: from a machine with every count at most the highest, the
+read of `a1`, `a2` and the mode's write keep that and raise the highest by at most `1`. -/
+theorem mode_counts {x mA mM : Mem T} {r : Run} {a1 o2 a2 a3 : Nat} {pAddr : K}
+    {mode : DerefMode} (hle : x.CountsLe)
+    (hq : derefA2 (x.read a1).2.2 (x.read a1).1 pAddr o2 = .ok (a2, mA))
+    (hm : derefMode mA r a2 a3 mode = .ok mM) : mM.CountsLe ∧ mM.counts ≤ x.counts + 1 := by
+  have h2 : SameCounts (x.read a1).2.2 mM := (sameCounts_derefA2 hq).trans (sameCounts_derefMode hm)
+  refine ⟨h2.countsLe (hle.read a1), ?_⟩
+  rw [h2.2]
+  exact read_counts_le hle a1
+
 /-- **`Deref`'s step and the counts**: a step from a machine with every count at most the highest
 keeps that, raises the highest by at most `3`, advances the pc and keeps the rest of the run and the
 Keccak states. -/
