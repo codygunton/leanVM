@@ -310,14 +310,14 @@ theorem bounds_ok (hal : X.c.R.toNat % 16 = 0) {env : Env} (hb : env.base 0 = X.
   rcases hq with rfl | rfl
   · simp only [alignFactAt, Sym.eval, BinOp.apply, low_W64, ext_W64, hb, BitVec.toNat_and]
     rw [show (BitVec.ofNat 64 (16 - 1)).toNat = 2 ^ 4 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod,
-      show X.c.R - 8#64 + BitVec.ofInt 64 40 = X.c.R + BitVec.ofNat 64 32 by
-        rw [show BitVec.ofInt 64 40 = 8#64 + BitVec.ofNat 64 32 from rfl]; ring,
+      show X.c.R - 8#64 + BitVec.ofInt 64 ((40 : Nat) : Int) = X.c.R + BitVec.ofNat 64 32 by
+        rw [show BitVec.ofInt 64 ((40 : Nat) : Int) = 8#64 + BitVec.ofNat 64 32 from rfl]; ring,
       al 32 rfl]
     decide
   · simp only [alignFactAt, Sym.eval, BinOp.apply, low_W64, ext_W64, hb, BitVec.toNat_and]
     rw [show (BitVec.ofNat 64 (16 - 1)).toNat = 2 ^ 4 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod,
-      show X.c.R - 8#64 + BitVec.ofInt 64 2056 = X.c.R + BitVec.ofNat 64 2048 by
-        rw [show BitVec.ofInt 64 2056 = 8#64 + BitVec.ofNat 64 2048 from rfl]; ring,
+      show X.c.R - 8#64 + BitVec.ofInt 64 ((2056 : Nat) : Int) = X.c.R + BitVec.ofNat 64 2048 by
+        rw [show BitVec.ofInt 64 ((2056 : Nat) : Int) = 8#64 + BitVec.ofNat 64 2048 from rfl]; ring,
       al 2048 rfl]
     decide
 
