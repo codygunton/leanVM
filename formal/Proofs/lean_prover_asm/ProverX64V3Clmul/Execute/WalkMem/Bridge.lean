@@ -1084,7 +1084,7 @@ theorem Held.memHeld (H : Held c s d) : MemHeld s.σ d c.ma s.hm s.mem s.tb := b
     H.table, ⟨fun r hr ↦ H.disj.1 r (hm r hr), H.disj.2.sublist hsub⟩,
     fun p hp ↦ H.notOwned p (inRegions_mono hm hp), fun r hr ↦ H.got r (hm r hr),
     fun r hr ↦ H.offTable r (hm r hr), fun l hl r hr ↦ H.lookups l hl r (hm r hr),
-    fun r hr ↦ H.consts r (hm r hr), fun b hb' ↦ H.pos b (hb b hb'),
+    fun r hr ↦ H.consts r (hm r hr), fun b hb' ↦ H.pos b (hb b hb'), H.memLiveOff,
     ⟨fun ctrl h1 h2 ↦ let ⟨a, b, c', d', e⟩ := H.empty.1 ctrl h1 h2; ⟨a, b, c', d', fun r hr ↦ e r (hm r hr)⟩,
       H.empty.2⟩⟩
 
