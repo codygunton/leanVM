@@ -87,7 +87,8 @@ def announceTables : List (Label × List UInt8) :=
 /-- **The pool apart from the fragment**: the pool's memory (`PoolMem`, `POOL`'s 12 bytes, `GLOBAL_PANIC_COUNT`'s 8),
 the dispatcher's `WORKER_ID` at `cell` and the workers' scratches are none of the runtime's and none of the `S`
 bytes of stack below RSP or the `size` bytes of the frame from it. The fragment's calls into the runtime write the
-runtime's memory and their stack, and the fragment writes its frame: the pool stays set up (`PoolReady`). -/
+runtime's memory and their stack, and the fragment writes its frame: the pool stays set up (`PoolReady`). The code
+before the fragment, `layout::build`'s fragment (lane A's), is to supply it in its postcondition. -/
 def PoolApart [Kraken.Labels] (σ : RtState) (pool wp : BitVec 64) (T : Nat) (cell : BitVec 64) (sc : Scratches)
     (S size : Nat) (m : MachineData) : Prop :=
   ∀ p, (PoolMem pool wp T m.dmem p ∨ InRange (addrOf poolLabel) 12 p ∨ InRange (addrOf globalPanicCountLabel) 8 p ∨
@@ -101,7 +102,7 @@ def PoolApart [Kraken.Labels] (σ : RtState) (pool wp : BitVec 64) (T : Nat) (ce
 row counts and the rate; the `ProverState` it builds (`ps`, `288` bytes) and the slot of `committed_size`; the
 enclosing frame's slots it clobbers (`frame`); the registers live at `stop` with their values (`regs`); the frame's
 slots it writes that the code after it reads, with their values (`slots`); the enclosing frame's size from RSP
-(`frameBytes`) and the functions it calls or reads through the GOT (`got`). -/
+(`frameBytes`) and the functions whose GOT slots are apart from the frame (`got`). -/
 structure AnnounceLoc where
   iv : MachineData → BitVec 64
   publicInput : MachineData → BitVec 64
@@ -129,8 +130,9 @@ def AnnounceLoc.reads [Kraken.Labels] (loc : AnnounceLoc) (m : MachineData) : Li
 pool set up with the workers' scratches `sc` (`PoolReady`, which the commitment after the fragment needs and the
 fragment keeps), apart from the runtime's memory, the stack and the frame (`PoolApart`); the vector loops'
 constants (`announceTables`) and the round constants, none of them the runtime's or the pool's (`RodataSafe`); the
-IV `iv`, the public input `publicInput` and the placements `pl`, each mapped; the frame's clobbered slots, the
-`ProverState`'s 288 bytes, what it reads and the stack apart, none of them the runtime's. -/
+IV `iv`, the public input `publicInput` and the placements `pl`, each mapped; the stack and the frame (the `S` bytes
+below RSP and the `frameBytes` from it), what the fragment reads and the constants apart; what it reads none of the
+runtime's. -/
 def AnnouncePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (loc : AnnounceLoc) (iv publicInput : Digest256) (pl : List (Option Nat))
     (m : MachineData) : Prop :=
@@ -142,8 +144,7 @@ def AnnouncePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat
     PublicInputAt m.dmem (loc.publicInput m) publicInput ∧ loc.placementsLen m = pl.length ∧
     PlacementsAt m.dmem (loc.placements m) pl ∧
     (∀ r ∈ rs, Mapped m.dmem r.1 r.2 ∧ NoWrap r.1 r.2) ∧
-    TranscriptTier.Disjoint (TranscriptTier.stackRegion m S :: (loc.ps m, TranscriptTier.psSize) ::
-      loc.frame m ++ rs) ∧
+    TranscriptTier.Disjoint ((rspOf m - BitVec.ofNat 64 S, S + loc.frameBytes) :: rs ++ tableRegions announceTables) ∧
     TranscriptTier.NotOwned σ rs ∧
     RodataSafe σ pool wp T m.dmem (tableRegions announceTables ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)])
 
@@ -191,8 +192,9 @@ pinned assembly (`movq 1984(%rsp), %rax`, after `drop_glue::<Trace>`, directive 
   state, then `duplex`'s challenges), `848`, `880`, `896`, `1344..1368` (the seed's challenge);
 - live at `stop`: `%rbp`, `2^61 - 1` (line 103563; `proveCommitLoc`'s live-in); slots `896` (`committed_size`,
   the `Stats`), `912`, `1336`, `128`, `904` (the public input's words), `848` (`2`) and `880` (`0`);
-- the frame: `prove_execution`'s `2888` bytes, as for `proveCommitLoc`; nothing through the GOT (`duplex` and
-  `do_reserve_and_handle` are direct calls). -/
+- the frame: `prove_execution`'s `2888` bytes, as for `proveCommitLoc`, apart from every runtime GOT slot
+  (`runtimeSyms`): the fragment calls nothing through the GOT (`duplex` and `do_reserve_and_handle` are direct
+  calls), but it writes its frame and its postcondition keeps the slots (`RtAt`). -/
 def proveAnnounceLoc : AnnounceLoc where
   iv m := reg m .rbp + 184#64
   publicInput m := BitVec.ofNat 64 (frameWord m 472)
@@ -212,7 +214,7 @@ def proveAnnounceLoc : AnnounceLoc where
       (frameAt m 128, 8, wordOf m.dmem (off pi 24) 8), (frameAt m 904, 8, wordOf m.dmem (off pi 32) 8),
       (frameAt m 848, 8, 2), (frameAt m 880, 8, 0)]
   frameBytes := 2888
-  got := []
+  got := runtimeSyms
 
 end ProverAsm.Statement.Glue
 

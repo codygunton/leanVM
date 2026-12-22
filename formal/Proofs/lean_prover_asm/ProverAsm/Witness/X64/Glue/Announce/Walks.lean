@@ -112,6 +112,25 @@ theorem wD2_edge : edgeOkF 18 (σS 5) cD2 (cM 5) 3 wD2.S1 limW = true := by
 theorem wM8_edge : edgeOkF 18 [] (cM 8) cE 3 wM8.S0 limW = true := by
   decide +kernel
 
+/-! ## The leaves' facts -/
+
+/-- The seed's lanes as the walk stores them: the IV's words (ghosts 34 to 37), the public input's (30 to 33),
+zeros. -/
+def seedSyms : List Sym := vars 34 4 ++ vars 30 4 ++ List.replicate 17 (.lit 0)
+
+theorem w0_regs : w0.S0.reg .rsp = some (.ptr 0 0) ∧ w0.S0.reg .rdi = some (.ptr 0 1352) ∧
+    w0.S0.reg .rsi = some (.ptr 0 488) := by decide +kernel
+
+theorem w0_tag : ∀ t < 8, findWrite 0 (488 + 8 * 0 + t) (w0.S0.mem ++ w0.S0.known) = some ([Sym.lit 0].getD 0 (.lit 0), t) := by
+  decide +kernel
+
+theorem w0_lanes : ∀ i < seedSyms.length, ∀ t < 8,
+    findWrite 0 (520 + 8 * i + t) (w0.S0.mem ++ w0.S0.known) = some (seedSyms.getD i (.lit 0), t) := by
+  decide +kernel
+
+theorem w0_count : ∀ t < 8, findWrite 0 (720 + 8 * 0 + t) (w0.S0.mem ++ w0.S0.known) = some ([Sym.lit 0].getD 0 (.lit 0), t) := by
+  decide +kernel
+
 end
 
 end ProverAsm.Witness.X64.Glue.Announce
