@@ -67,10 +67,10 @@ theorem back_step (hpl : Placed ExecuteMem.code k) {s0 : LS} {st : MachineState}
     (h : BackSt k c a L s0 st) :
     Eventually (step1 Host.exe)
       (fun st ↦ HeadSt k c a L (s0.r.steps + 1) st ∨ AtStop st) st := by
-  obtain ⟨hpc, s, pass, rel, hon, acc, hrdi, hpc1, hfp, hit, hcnt⟩ := h
+  obtain ⟨hpc, s, pass, rel, hon, acc, hrdi, hpc1, hfp, h1232, hcnt⟩ := h
   have hwf : (c.env st.data [] [] 0).WFRo := hon.env_wf (by simp) (by simp) (by simp)
   have hm : Match (c.env st.data [] [] 0) (handlerS [] [] [] []) st.data :=
-    hon.handler_match hit (by simp) (by simp) (by simp) (by simp)
+    hon.handler_match (by simp) (by simp) (by simp) (by simp) (by simp)
   obtain ⟨hmem, hrdi', hrcx, hrax, hr14, hrdx, hrbp, hrsp⟩ := back_leaf
   have hfits : c.plan.prog.size < 2 ^ 32 :=
     (c.K.shared_plan _ _ _ _ _ hon.held.shared).fits
@@ -94,7 +94,7 @@ theorem back_step (hpl : Placed ExecuteMem.code k) {s0 : LS} {st : MachineState}
       exact load_slot (hon.slot (w := (444, 4, c.plan.prog.size - 1)) (by simp [slotWords]))
     · refine (hm'.regs .rcx _ hrcx).trans ?_
       show BinOp.apply .add .W64 ((c.env st.data [] [] 0).load 0 (1232 + 8) 8) (BitVec.ofNat 64 1) = _
-      rw [load_slot hit.2.2.2.1]
+      rw [load_slot h1232]
       simp only [BinOp.apply, ext, low, Width.bits, BitVec.setWidth_eq, BitVec.ofNat_add]
     · refine (hm'.regs .rax _ hrax).trans ?_
       exact load_slot (hon.slot (w := (992, 8, c.ph.nLists)) (by simp [slotWords]))
