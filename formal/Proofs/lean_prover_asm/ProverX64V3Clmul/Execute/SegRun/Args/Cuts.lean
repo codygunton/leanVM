@@ -1,7 +1,7 @@
 module
 
 public import Elf.X64.Sym.Cfg.Got
-public import Bridge.ProverX64V3Clmul.Code.Execute.PredictionArgs
+public import ProverX64V3Clmul.Execute.SegRun.Args.Contract
 
 /-!
 # `Prediction::args` (x86-64): the cuts
@@ -63,23 +63,6 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 
 /-- The frame's size below the entry's RSP. -/
 abbrev frameSize : Nat := 224
-
-/-- hashbrown's empty `RawTable<T>` (`RawTable::NEW`): the static empty group's address, then
-`bucket_mask`, `growth_left` and `items` all `0`. -/
-def emptyTableLabel : Label := ".Lanon.607ba1a7bd7acfc380732952602b524f.15"
-
-/-- hashbrown's static empty group (`Group::static_empty`): sixteen `EMPTY` bytes. -/
-def emptyGroupLabel : Label := ".Lanon.607ba1a7bd7acfc380732952602b524f.14"
-
-/-- `.LCPI502_0`: `F64::inv`'s product's lookup (`Args.Pow`), `gPowersConstWord`. -/
-def mulLookupLabel : Label := ".LCPI502_0"
-
-/-- `.LCPI502_1`: the scaled lanes' lookup, `gSpill`. -/
-def lanesLookupLabel : Label := ".LCPI502_1"
-
-/-- `.LCPI502_2`: the qwords `0` and `-1`, `vpsubq`'s operand for `growth_left -= x`,
-`items += 1`. -/
-def stepLabel : Label := ".LCPI502_2"
 
 /-- `.LCPI502_0`'s words. -/
 def mulLookupLo : Nat := 0x415a776c2d361b00
