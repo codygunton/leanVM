@@ -300,7 +300,7 @@ theorem ok_head2 :
     σWords alloc1 wHead.S4 = [(38, .var 38), (26, .var 26), (30, .var 30), (31, .var 31),
       (108, .load 9 28 4), (109, .load 9 92 4), (110, .load 9 24 4), (111, .load 9 88 4)] ∧
     wHead.S0.reg .rsp = some (.ptr 0 8) ∧ wHead.S1.reg .rsp = some (.ptr 0 8) ∧
-    wHead.S2.reg .rsp = some (.ptr 0 8) := by
+    wHead.S2.reg .rsp = some (.ptr 0 8) ∧ writesWithin wHead.S4 lim0 = true := by
   heavy_decide
 
 theorem ok_alloc1 :
