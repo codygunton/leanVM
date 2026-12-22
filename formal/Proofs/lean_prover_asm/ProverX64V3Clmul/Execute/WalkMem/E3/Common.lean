@@ -421,6 +421,22 @@ theorem sub_mapped {d : DataMem} (hm : Mapped d b N) (hle : o + n ≤ N) :
 
 end
 
+/-! ## A leaf's word -/
+
+omit [Host] in
+/-- **A leaf's word**: where the leaf's newest writes to the `n` bytes at `o` of region `r` are
+`v`'s low bytes, and `v` fits them, they hold `v`. -/
+theorem wordAt_of_write [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
+    (hm : Match env S m) {r o n : Nat} {b : BitVec 64} {sz : Nat}
+    (hb : env.regions[r]? = some (b, sz)) (hle : o + n ≤ sz) {v : Sym}
+    (hw : ∀ i < n, findWrite r (o + i) S.mem = some (v, i)) (hv : (v.eval env).toNat < 256 ^ n) :
+    WordAt m.dmem (b + BitVec.ofNat 64 o) n (v.eval env).toNat := by
+  have hB := hm.bytesAt_write hb hle hw
+  refine ProverAsm.Runtime.wordAt_of_digits hv fun i hi ↦ ?_
+  have := hB i (by simpa using hi)
+  rw [this]
+  simp [Hints.byteOf_eq']
+
 /-! ## A call's arguments in the frame -/
 
 /-- **A frame slot as a call's output** (`OutOk`): from the loop's state at `m0`, at the call's
