@@ -57,8 +57,9 @@ structure PutCode where
   /-- `Mem::grow`'s block and its call's return. -/
   iG : Nat
   jG : Nat
-  /-- The lookup. -/
+  /-- The lookup, and the return of its page bound's panic call (`panic_bounds_check`). -/
   iL : Nat
+  jP : Nat
   /-- The store's cut: the cell written, CL whether it was linked. -/
   iA : Nat
   /-- `Mem::conflict`'s block, its call's return, the return's `Ok` branch (never taken), the
@@ -126,9 +127,9 @@ def lkSymOk : Option Sym → Bool
 def keepsRegs (rs : List Reg64) (S : SState) : Bool := rs.all fun x ↦ S.reg x == some (.reg x)
 
 /-- A leaf that calls a stop entry (a panic). -/
-def stopLeaf (lf : Leaf) : Bool :=
+def stopLeaf (j : Nat) (lf : Leaf) : Bool :=
   match lf.stop with
-  | .call l _ => ProverAsm.Runtime.stopEntries.contains l
+  | .call l i => ProverAsm.Runtime.stopEntries.contains l && i == j
   | _ => false
 
 /-- What a lane's comparand may be: a kept register, a literal, a frame word past slot `248`. -/
@@ -138,9 +139,10 @@ def laneSymOk (P : PutCode) : Sym → Bool
   | .load 0 o 8 => decide (256 ≤ o) && decide (o + 8 ≤ frameBytes)
   | _ => false
 
-/-- The registers of the `Mem` at a continuation: the `Mem`'s pointer, or `mr` kept. -/
+/-- The registers of the `Mem` at a continuation: the `Mem`'s pointer, or `mr` kept by every walk. -/
 def memRegs (P : PutCode) (S : SState) : Bool :=
-  P.rm.all fun x ↦ S.reg x == some (.ptr 2 0) || (S.reg x == some (.reg x) && x == P.mr)
+  P.rm.all fun x ↦ S.reg x == some (.ptr 2 0) ||
+    (S.reg x == some (.reg x) && x == P.mr && P.rs.contains P.mr)
 
 /-- A leaf that wrote nothing, RSP `R`, the registers `rs` kept. -/
 def quietLeaf (rs : List Reg64) (S : SState) : Bool :=
@@ -150,7 +152,7 @@ def quietLeaf (rs : List Reg64) (S : SState) : Bool :=
 the store (`iA`): the word's lanes from the frame's `q`, the state `2`, the count untouched, CL the
 old state's `linked`. -/
 def lookLeafOk (P : PutCode) (lf : Leaf) : Bool :=
-  stopLeaf lf ||
+  stopLeaf P.jP lf ||
   (lf.stop == .at P.iC && lf.conds.contains (.not stateC, false) &&
     ([(0, P.e0), (8, P.e8), (16, P.e16)].any fun oe ↦ lf.conds.contains (.not (laneC oe.1 oe.2), true)) &&
     quietLeaf (P.rs ++ P.rl) lf.S) ||
@@ -172,7 +174,7 @@ def errCallOk (P : PutCode) (hl : Bool) (S : SState) : Bool :=
   writesWithin S [(0, 0, 8)] && frameFree hl [] [(0, 0, 8)] && S.reg .rsp == some (.ptr 0 0) &&
     S.reg .rdi == some (.ptr 0 152) &&
     (S.reg .rsi == some (.ptr 2 0) || (S.reg .rsi == some (.reg P.mr) && P.rs.contains P.mr)) &&
-    S.reg .rdx == some (.un .trunc .W32 (.reg P.rr)) && S.reg .rcx == some (.ptr 0 (P.q + 8)) &&
+    S.reg .rdx == some (.un .trunc .W32 (.reg P.rr)) && S.reg .rcx == some (.ptr 0 ((P.q + 8 : Nat) : Int)) &&
     keepsRegs P.rs S
 
 /-- **`Mem::grow(ma, a)`'s call**: the return address the only write; RDI `mr`, RSI `r`. -/
