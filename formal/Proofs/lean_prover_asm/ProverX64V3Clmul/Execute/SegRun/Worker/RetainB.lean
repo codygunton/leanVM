@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegRun.Worker.RetainOwn
-public import ProverX64V3Clmul.Execute.SegRun.Worker.RetainStep
+public import ProverX64V3Clmul.Execute.SegRun.Worker.RetainEdge
 
 /-!
 # The segment worker (x86-64): loop B (nodes 19 to 24)
