@@ -132,9 +132,9 @@ section
 variable [Kraken.Labels] {env : Env} {a : Nat}
 
 omit [Host] in
-/-- `a >> 16` in 32 bits, of R15 `a`. -/
-theorem pageS_eval (h : env.regs .r15 = BitVec.ofNat 64 a) (ha : a < 2 ^ 32) :
-    (Sym.bin .shr .W32 (.un .trunc .W32 (.reg .r15)) (.lit 16)).eval env =
+/-- `a >> 16` in 32 bits, of register `r` (R15, R13) `a`. -/
+theorem pageS_eval {r : Reg64} (h : env.regs r = BitVec.ofNat 64 a) (ha : a < 2 ^ 32) :
+    (Sym.bin .shr .W32 (.un .trunc .W32 (.reg r)) (.lit 16)).eval env =
       BitVec.ofNat 64 (a / pageCells) := by
   apply BitVec.eq_of_toNat_eq
   simp [Sym.eval, BinOp.apply, UnOp.apply, low, ext, Width.bits, shiftCount, shiftMask, h,
@@ -142,9 +142,9 @@ theorem pageS_eval (h : env.regs .r15 = BitVec.ofNat 64 a) (ha : a < 2 ^ 32) :
   omega
 
 omit [Host] in
-/-- `a & 0xffff` in 32 bits (`movzwl %r15w`), of R15 `a`. -/
-theorem low16_eval (h : env.regs .r15 = BitVec.ofNat 64 a) :
-    (Sym.un (.zext .W16) .W32 (.reg .r15)).eval env = BitVec.ofNat 64 (a % pageCells) := by
+/-- `a & 0xffff` in 32 bits (`movzwl %r15w`), of register `r` `a`. -/
+theorem low16_eval {r : Reg64} (h : env.regs r = BitVec.ofNat 64 a) :
+    (Sym.un (.zext .W16) .W32 (.reg r)).eval env = BitVec.ofNat 64 (a % pageCells) := by
   apply BitVec.eq_of_toNat_eq
   simp [Sym.eval, UnOp.apply, low, ext, Width.bits, h, pageCells]
 
