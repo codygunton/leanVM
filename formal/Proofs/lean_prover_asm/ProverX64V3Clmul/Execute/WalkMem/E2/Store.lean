@@ -116,9 +116,9 @@ theorem On.store_leaf {m m' : MachineData} (h : On c s L m) {a : Nat} (ha : a < 
     fun p hp ↦ hs p fun hw ↦ hp (hWc p hw)
   -- The cell holds the word, written.
   have hlane : ∀ {q w : Nat}, WordAt m.dmem (c.slot q) 8 w →
-      WordAt env.mem0 (env.base 0 + BitVec.ofNat 64 (q + 8)) 8 w := fun hw ↦ by
-    rw [Env.base_eq hb0, show c.R - 8#64 + BitVec.ofNat 64 (q + 8) = c.slot _ from
-      by simpa using (c.slot_add _ 0).symm]
+      WordAt env.mem0 (env.base 0 + BitVec.ofNat 64 (q + 8)) 8 w := by
+    intro q w hw
+    rw [Env.base_eq hb0, slot_eq c q]
     exact hw
   have hcell : CellAt m'.dmem (cellAddr s.hm.pg a)
       { s.mem.cells a with word := v, state := .written } :=
