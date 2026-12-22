@@ -239,7 +239,7 @@ def GrindPost [Kraken.Labels] (rt : Runtime) (S : Nat) (tb dtpoff : BitVec 64) (
     (∀ q, σ'.own q → σ.own q ∨ (m.dmem.get? q).isNone ∨ InRegions (h.proof.block 1) q ∨
       InRegions (sc.blocks T) q) ∧
     (∀ b ∈ σ.live, b ∉ h.proof.block 1 → b ∉ sc.blocks T → b ∈ σ'.live) ∧ (∀ b ∈ pv.block 1, b ∈ σ'.live) ∧
-    MovedD n σ σ' T sc.lines m m' (h.proof.block 1) (pv.block 1) ∧
+    MovedD n σ σ' T sc.lines m m' (h.proof.block 1) [] (pv.block 1) ∧
     WordAt m'.dmem (tb + dtpoff) 1 0 ∧ (T < 2 ∨ PoolAt p wp T m'.dmem) ∧ m'.df = false ∧
     NotOwned σ' [(ps, psSize)] ∧
     (∀ q, PoolMem p wp T m'.dmem q ∨ InRange (tb + dtpoff) 1 q → ¬ σ'.own q) ∧

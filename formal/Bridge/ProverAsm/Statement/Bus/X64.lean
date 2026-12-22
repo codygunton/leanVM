@@ -28,10 +28,10 @@ specification's scripts (`Bus/Spec.lean`). A run may end at a panic or abort ent
 The entry points append to the proof through the transcript's out-of-line `add_scalar` and `duplex`, whose
 contracts (`TranscriptTier`) take the whole `ProverState` (`TranscriptTier.ProverStateAt`: its sponge, its proof,
 its openings and their heap blocks) and the round constants (`RcAt`); a contract here keeps the openings and moves
-the proof's block as those do (`TranscriptTier.Moved`), the new block possibly made of blocks the call freed (`PsPost`,
-`Owned`). Each entry point reads its `.rodata.cst*` constants (`TablesAt`, `Statement/Tables.lean`), some by aligned
-loads, reads `GLOBAL_PANIC_COUNT` in its inlined mutex guards (`PanicFree`), and starts and returns with the direction
-flag clear (System V).
+the proof's block across its dispatches (`TranscriptTier.MovedD`), the new block possibly made of blocks the call
+freed or of the workers' old scratch lines (`PsPost`, `OwnedD`). Each entry point reads its `.rodata.cst*` constants
+(`TablesAt`, `Statement/Tables.lean`), some by aligned loads, reads `GLOBAL_PANIC_COUNT` in its inlined mutex guards
+(`PanicFree`), and starts and returns with the direction flag clear (System V).
 
 The contracts whose arguments or result only the Rust-shaped models describe (`leaf::prove_balance` with
 `build_leaves` inlined, on `Block`s of `Coord`s and returning `BusForm`s; the callees `gkr::coarsen`,
@@ -147,6 +147,13 @@ def Owned (S : Nat) (σ σ' : RtState) (G : BitVec 64 → Prop) (m m' : MachineD
     Prop :=
   n = 0 ∨ ∃ k, n ≤ k ∧ Handed S σ σ' G m m' p k ∧ (p, k) ∈ σ'.live
 
+/-- `Owned` across code that dispatches, with the `T` workers' scratches holding `lines` at the start: the block
+handed out of the blocks `freed` the call frees or of the memory the runtime could change at the start (`RtMem`: its
+memory, unmapped memory or a scratch line, which a dispatch may give back to the runtime), as `MovedD`. -/
+def OwnedD (S : Nat) (σ σ' : RtState) (T : Nat) (lines : Nat → BitVec 64 × Nat) (freed : List (BitVec 64 × Nat))
+    (m m' : MachineData) (p : BitVec 64) (n : Nat) : Prop :=
+  Owned S σ σ' (fun q ↦ InRegions freed q ∨ RtMem σ T lines m.dmem q) m m' p n
+
 /-- The transcript an entry point is handed: the sponge, the proof so far, the openings and the `ProverState`'s
 heap blocks (`TranscriptTier.PsHeap`). -/
 structure PsArgs where
@@ -168,13 +175,15 @@ def PsPre [Kraken.Labels] (σ : RtState) (ps : BitVec 64) (t : PsArgs) (d : Data
   TranscriptTier.ProverStateAt σ d ps t.sponge t.proof t.openings t.heap ∧ t.sponge.ground = none ∧
     TranscriptTier.RcAt d
 
-/-- **The transcript after a call**: the `ProverState` at `ps` holds the sponge `sp'`, the proof `t.proof ++ bytes`
-and the same openings, its proof's block the old one or one the call handed out in its place from the runtime's
-memory, unmapped memory or `G`, the blocks the call freed (`TranscriptTier.Moved` with `G` for the old block). -/
-def PsPost (S : Nat) (σ σ' : RtState) (G : BitVec 64 → Prop) (ps : BitVec 64) (t : PsArgs) (sp' : Sponge)
-    (bytes : List UInt8) (m m' : MachineData) : Prop :=
+/-- **The transcript after a call that dispatches**, the `T` workers' scratches holding `lines` at the start: the
+`ProverState` at `ps` holds the sponge `sp'`, the proof `t.proof ++ bytes` and the same openings, its proof's block
+the old one or one the call handed out in its place from the old one, the blocks `freed` the call frees, or the
+memory the runtime could change at the start, a scratch line a dispatch gave back included
+(`TranscriptTier.MovedD`). -/
+def PsPost (S : Nat) (σ σ' : RtState) (T : Nat) (lines : Nat → BitVec 64 × Nat) (freed : List (BitVec 64 × Nat))
+    (ps : BitVec 64) (t : PsArgs) (sp' : Sponge) (bytes : List UInt8) (m m' : MachineData) : Prop :=
   ∃ pv, TranscriptTier.ProverStateAt σ' m'.dmem ps sp' (t.proof ++ bytes) t.openings { t.heap with proof := pv } ∧
-    (pv.block 1 = t.proofBlock ∨ ∀ b ∈ pv.block 1, Handed S σ σ' G m m' b.1 b.2)
+    TranscriptTier.MovedD S σ σ' T lines m m' t.proofBlock freed (pv.block 1)
 
 /-- The read-only data every entry point here reads besides its constants: `GLOBAL_PANIC_COUNT` and the round
 constants. -/
@@ -220,10 +229,9 @@ def ProductsArgs.taken (a : ProductsArgs) : List (BitVec 64 × Nat) :=
 def ProductsArgs.regions (a : ProductsArgs) (m : MachineData) : List (BitVec 64 × Nat) :=
   [(reg m .rdi, productsBytes), (reg m .rsi, 3 * leavesBytes)] ++ a.ps.regions (reg m .rdx) ++ a.taken
 
-/-- The bytes `prove_products_with` may free before it allocates: the leaves' blocks, the proof's block and the
-workers' scratches' lines. -/
-def ProductsArgs.freed (a : ProductsArgs) (T : Nat) (sc : Scratches) : BitVec 64 → Prop :=
-  InRegions (a.taken ++ a.ps.proofBlock ++ sc.blocks T)
+/-- The blocks `prove_products_with` may free before it allocates: the leaves' blocks and the proof's block. -/
+def ProductsArgs.freed (a : ProductsArgs) : List (BitVec 64 × Nat) :=
+  a.taken ++ a.ps.proofBlock
 
 /-- `prove_products_with`'s entry state, with `S` bytes of stack: the runtime at `σ`, the pool set up with the workers'
 scratches `sc` (`PoolReady`), apart from the arguments (`ScratchPre`); the result's 96 bytes at RDI mapped; at RSI the
@@ -247,7 +255,7 @@ def ProductsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat
     Regions σ m S (a.regions m) ∧ ScratchPre T sc (a.regions m)
 
 /-- `prove_products_with`'s return: the transcript ran `gkrA` on the three trees (`productsA`), to the point and the
-values there, which the result holds, its point in a heap block it handed out (`Owned`, from the blocks it freed among
+values there, which the result holds, its point in a heap block it handed out (`OwnedD`, from the blocks it freed among
 others); the transcript after it (`PsPost`); the leaves' blocks taken back, every other live block but the proof's and
 the scratches' lines kept; memory changed only in the result, the `Leaves`, the `ProverState` and its blocks, the
 leaves' buffers and where code that dispatches may write; the direction flag clear. -/
@@ -256,9 +264,9 @@ def ProductsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
   ∃ σ' point values sp' bytes zp zcap,
     transcriptRun (productsA a.D a.P) a.ps.sponge = some ((point, values), sp', bytes) ∧ m'.df = false ∧
     FreesPost rt S σ σ' pool wp T sc (InRegions (a.regions m)) (a.taken ++ a.ps.proofBlock) m m' ∧
-    PsPost S σ σ' (a.freed T sc) (reg m .rdx) a.ps sp' bytes m m' ∧
+    PsPost S σ σ' T sc.lines a.freed (reg m .rdx) a.ps sp' bytes m m' ∧
     ProductsAt m'.dmem (reg m .rdi) zp point values ∧ UsizeAt m'.dmem (reg m .rdi) zcap ∧
-    Owned S σ σ' (a.freed T sc) m m' zp (24 * zcap)
+    OwnedD S σ σ' T sc.lines a.freed m m' zp (24 * zcap)
 
 /-- **`prove_products_with`'s contract**, on a pool of `T` threads, the dispatcher's block of thread-local storage at
 `tb`, `SCRATCH` at its `@DTPOFF` `off`. -/
@@ -315,10 +323,9 @@ def TableArgs.regions (a : TableArgs) (m : MachineData) : List (BitVec 64 × Nat
   a.written m ++ [(reg m .rsi, 6 * tableInputBytes), (reg m .rdx, 24 * a.zeta.length)] ++
     (a.bufs.zip a.ts).flatMap fun bt ↦ bt.1.regions bt.2
 
-/-- The bytes `table_sumcheck::prove` may free before it allocates: the proof's block and the workers' scratches'
-lines. -/
-def TableArgs.freed (a : TableArgs) (T : Nat) (sc : Scratches) : BitVec 64 → Prop :=
-  InRegions (a.ps.proofBlock ++ sc.blocks T)
+/-- The blocks `table_sumcheck::prove` may free before it allocates: the proof's block. -/
+def TableArgs.freed (a : TableArgs) : List (BitVec 64 × Nat) :=
+  a.ps.proofBlock
 
 /-- `table_sumcheck::prove`'s entry state, with `S` bytes of stack: the runtime at `σ`, the pool set up with the
 workers' scratches `sc` (`PoolReady`), apart from the arguments (`ScratchPre`); the result's 24 bytes at RDI mapped; at
@@ -346,7 +353,7 @@ def TablePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (
 
 /-- `table_sumcheck::prove`'s return: the transcript ran the table sumcheck (`tableSumcheckA`) to the point `chi` its
 rounds bound and the evaluations it sent, which are, in table order, each table's columns' evaluations at `chi[..τ_t]`;
-the result is a `Vec` of six `Claims` in heap blocks it handed out (`Owned`), table `t`'s `tableClaim chi`; the
+the result is a `Vec` of six `Claims` in heap blocks it handed out (`OwnedD`), table `t`'s `tableClaim chi`; the
 transcript after it (`PsPost`); every live block but the proof's and the scratches' lines kept; memory changed only in
 the result, the `ProverState` and its blocks and where code that dispatches may write; the direction flag clear. -/
 def TablePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64)
@@ -354,15 +361,15 @@ def TablePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) 
   ∃ σ' chi evals sp' bytes vp vcap,
     transcriptRun (tableSumcheckA a.zeta a.ts) a.ps.sponge = some ((chi, evals), sp', bytes) ∧ m'.df = false ∧
     FreesPost rt S σ σ' pool wp T sc (InRegions (a.written m)) a.ps.proofBlock m m' ∧
-    PsPost S σ σ' (a.freed T sc) (reg m .r8) a.ps sp' bytes m m' ∧
+    PsPost S σ σ' T sc.lines a.freed (reg m .r8) a.ps sp' bytes m m' ∧
     evals = a.ts.flatMap (fun t ↦ (tableClaim chi t).2) ∧
     VecAt m'.dmem (reg m .rdi) vp 6 ∧ UsizeAt m'.dmem (reg m .rdi) vcap ∧
-    Owned S σ σ' (a.freed T sc) m m' vp (claimsBytes * vcap) ∧
+    OwnedD S σ σ' T sc.lines a.freed m m' vp (claimsBytes * vcap) ∧
     ∀ i < 6, ∃ cp ccap ep ecap,
       ClaimsAt m'.dmem (off vp (claimsBytes * i)) cp ep (tableClaim chi (a.ts.getD i default)).1
         (tableClaim chi (a.ts.getD i default)).2 ∧
-      UsizeAt m'.dmem (off vp (claimsBytes * i)) ccap ∧ Owned S σ σ' (a.freed T sc) m m' cp (24 * ccap) ∧
-      UsizeAt m'.dmem (off vp (claimsBytes * i + 24)) ecap ∧ Owned S σ σ' (a.freed T sc) m m' ep (24 * ecap)
+      UsizeAt m'.dmem (off vp (claimsBytes * i)) ccap ∧ OwnedD S σ σ' T sc.lines a.freed m m' cp (24 * ccap) ∧
+      UsizeAt m'.dmem (off vp (claimsBytes * i + 24)) ecap ∧ OwnedD S σ σ' T sc.lines a.freed m m' ep (24 * ecap)
 
 /-- **`table_sumcheck::prove`'s contract**, on a pool of `T` threads, the dispatcher's block of thread-local storage
 at `tb`, `SCRATCH` at its `@DTPOFF` `off`. -/

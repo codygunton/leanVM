@@ -147,7 +147,7 @@ reuse `old`'s bytes (`ReallocSpec`): `new` is live and handed out from `old` or 
 at the start, the workers' old scratch lines (`lines`) included (`TranscriptTier.MovedD`). -/
 def Regrown (S : Nat) (σ σ' : RtState) (T : Nat) (lines : Nat → BitVec 64 × Nat) (m m' : MachineData)
     (old new : BitVec 64 × Nat) : Prop :=
-  TranscriptTier.MovedD S σ σ' T lines m m' [old] [new] ∧ (new ≠ old → new ∈ σ'.live)
+  TranscriptTier.MovedD S σ σ' T lines m m' [old] [] [new] ∧ (new ≠ old → new ∈ σ'.live)
 
 /-! ### The workers' scratches -/
 

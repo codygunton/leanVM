@@ -185,7 +185,7 @@ def BalancePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat
       a.L.bytecode.toArray (ownersOfLayout a.L) tableSpans (specLeaves a.L a.colsA)) a.ps.sponge =
         some (bp, sp', bytes) ∧ m'.df = false ∧
     FreesPost rt S σ σ' pool wp T sc (InRegions ((reg m .rdi, 120) :: a.ps.regions ps)) a.ps.proofBlock m m' ∧
-    PsPost S σ σ' (InRegions (a.ps.proofBlock ++ sc.blocks T)) ps a.ps sp' bytes m m' ∧
+    PsPost S σ σ' T sc.lines [] ps a.ps sp' bytes m m' ∧
     BusProofAt m'.dmem (reg m .rdi) bp
 
 /-- **`prove_balance`'s contract**, on a pool of `T` threads, the dispatcher's block of thread-local storage at
