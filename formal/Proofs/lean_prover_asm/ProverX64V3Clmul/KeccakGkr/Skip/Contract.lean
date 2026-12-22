@@ -288,6 +288,13 @@ structure SkipInv [Kraken.Labels] (E : SkipEnv) (M : SkipModel) (WitInv : DataMe
   groups : ∀ n < M.nGroups, WordsAt d (E.groups + BitVec.ofNat 64 (24 * n)) 3 (M.gs n)
   wit : WitInv d
   consts : SkipConstsAt d
+  /-- The tasks' rows fit the machine's words: `2 · row + 1`, `row = g + nb · segment` for
+  `g < written` and `segment < rounds.len()`, is below `2 ^ 64`, so the closure's 64-bit row and group
+  index are the model's (`skipTask`), and an index past `groups.len()` panics (the bounds check)
+  rather than wrapping. A size bound, not a bound on the groups: the dispatch site discharges it from
+  the witness's allocation, whose blocks those counts index, each live block below `2 ^ 63` bytes
+  (`LiveMapped`). -/
+  rowsFit : 2 * (M.W.written + M.W.shape.nBlocks * ((M.W.rounds M.step).length - 1)) + 1 < 2 ^ 64
   mapped : ∀ p, SkipRd E M WitFp Keep p → (d.get? p).isSome
   noWrap : NoWrap E.env 16 ∧ NoWrap E.view 24 ∧ NoWrap E.run 24 ∧ NoWrap E.initS 16 ∧
     NoWrap E.fold 32 ∧ NoWrap E.writtenP 8 ∧ NoWrap E.nbP 8 ∧ NoWrap E.layer 32 ∧

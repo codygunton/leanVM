@@ -23,7 +23,7 @@ namespace ProverX64V3Clmul.KeccakGkr.Skip
 
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.KeccakGkr.SkipClmulSkipBlockClosure1
 open ProverAsm.Model.KeccakGkr.Clmul
-open ProverAsm.Runtime (WordAt wordOf)
+open ProverAsm.Runtime (WordAt wordOf AtStop stopEntries)
 open ProverX64V3Clmul.Pool (load_eq_wordOf exec_at_ro pc_cond_false pc_cond_true)
 open ProverX64V3Clmul.Pool.GPowers (wordAt_of_bytesAt ofNat_wordOf)
 
@@ -952,10 +952,141 @@ theorem red1_loop (hp : Placed code k) {sb : SkipBlock} {box buf gv gp : BitVec 
   · exact .inr ⟨t - 1, by omega, i + 1, by omega, by omega,
       by rw [hpc']; simp only [h65, ↓reduceIte], hrdx', hcur', hkeep'', htot'', hout'', hmap'⟩
 
+theorem label_57_eq (hp : Placed code k) :
+    Kraken.Labels.label! ".LSkipClmulSkipBlockClosure1_57" = Host.addrOf (k + b172Offset) :=
+  hp.label (j := b172Offset) (by decide +kernel)
+
+theorem label_153_eq (hp : Placed code k) :
+    Kraken.Labels.label! ".LSkipClmulSkipBlockClosure1_153" = Host.addrOf (k + b173Offset) :=
+  hp.label (j := b173Offset) (by decide +kernel)
+
+/-- **A bounds check's panic** (`b172`, `b173`): from a block run from `bndS` that calls the stop
+entry `l`, the call's return address and the word above it mapped. -/
+theorem bnd_stop {blk : List Directive} {kb : Nat} {S' : SState} {l : Label}
+    (hk : blk.IsInfixAt Host.prog kb) (hx : exec blk bndS = some (S', .call l)) (hl : l ∈ stopEntries)
+    {st : MachineState} (hpc : st.pc = Host.addrOf kb)
+    (hM : Mapped st.data.dmem (reg st.data .rsp - 8#64) 16)
+    (hN : NoWrap (reg st.data .rsp - 8#64) 16) :
+    Eventually (step1 Host.exe) AtStop st := by
+  let env : Env := Env.ofMachine st.data [(reg st.data .rsp - 8#64, 16)] (fun _ ↦ 0)
+    (Host.addrOf (kb + blk.length)).toBitVec
+  have hwf : env.WF := Env.wf_of ⟨⟨hM, hN⟩, trivial⟩ (.cons (fun _ h ↦ absurd h List.not_mem_nil) .nil)
+  have hm : Match env bndS st.data := by
+    refine match_ofMachine ⟨rfl, trivial⟩ ⟨?_, trivial⟩ trivial trivial trivial
+    show reg st.data .rsp = reg st.data .rsp - 8#64 + BitVec.ofInt 64 8
+    rw [show BitVec.ofInt 64 8 = 8#64 from rfl, BitVec.sub_add_cancel]
+  exact exec_at hk hx hwf (fun _ _ ↦ rfl) hpc hm fun st2 _ hpc2 ↦ .done _ ⟨l, hl, hpc2.1⟩
+
+/-- **The first reduction's bounds check fails** (`b129`): the group's index `n` in RAX is at least
+`groups.len()` `nG`, at `&groups + 16` (`&groups` at `RSP + 32`): `panic_bounds_check`. -/
+theorem chk0_stop (hp : Placed code k) {gv : BitVec 64} {n nG : Nat} (st : MachineState)
+    (hpc : st.pc = Host.addrOf (k + b129Offset)) (hrax : reg st.data .rax = BitVec.ofNat 64 n)
+    (hn : n < 2 ^ 64) (hstk : WordAt st.data.dmem (reg st.data .rsp + 32#64) 8 gv.toNat)
+    (hnG : WordAt st.data.dmem (gv + 16#64) 8 nG) (hle : nG ≤ n)
+    (hsM : Mapped st.data.dmem (reg st.data .rsp) 40) (hsN : NoWrap (reg st.data .rsp) 40)
+    (hgvM : Mapped st.data.dmem gv 24) (hgvN : NoWrap gv 24)
+    (hsM8 : Mapped st.data.dmem (reg st.data .rsp - 8#64) 16)
+    (hsN8 : NoWrap (reg st.data .rsp - 8#64) 16) :
+    Eventually (step1 Host.exe) AtStop st := by
+  set m := st.data with hm
+  have hnG64 : nG < 2 ^ 64 := hnG.2 ▸ ProverX64V3Clmul.Pool.GPowers.wordOf_lt _ _ 8
+  let env1 : Env := { Env.ofMachine m [(reg m .rsp, 40), (gv, 24)] with roRegions := [0, 1] }
+  have hwf1 : env1.WFRo := by
+    refine Env.wf_of_ro ⟨⟨hsM, hsN⟩, ⟨hgvM, hgvN⟩, trivial⟩ ?_
+    intro r r' _ _ _ _ hr _ h1 _
+    have : r < 2 := (List.getElem?_eq_some_iff.mp h1).1
+    exact absurd (by simp only [env1, List.mem_cons, List.not_mem_nil]; omega) hr
+  have hm1 : Match env1 chk0S m := by
+    refine match_ofMachine_ro ⟨rfl, rfl, trivial⟩ ⟨?_, trivial⟩ trivial trivial ⟨?_, trivial⟩
+    · show reg m .rsp = reg m .rsp + BitVec.ofInt 64 0
+      simp
+    · show env1.load 0 32 8 = gv + BitVec.ofInt 64 0
+      rw [show BitVec.ofInt 64 0 = 0#64 by decide, BitVec.add_zero]
+      exact load_of_wordAt (env := env1) rfl hstk
+  obtain ⟨hx1, hmem1, hregs1⟩ := chk0_out
+  refine exec_at_ro (b129_at hp) chk0.run hwf1 (fun _ h ↦ by rw [hx1] at h; cases h) hpc hm1
+    fun st1 hm1' hpc1 ↦ ?_
+  have hpc1 : st1.pc = Host.addrOf (k + b172Offset) := by
+    rw [hx1] at hpc1
+    refine (pc_cond_true hpc1 ?_).trans (label_57_eq hp)
+    have hl : env1.load 1 16 8 = BitVec.ofNat 64 nG := by
+      rw [load_of_wordAt (env := env1) (x := BitVec.ofNat 64 nG) rfl
+        (by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hnG64]; exact hnG)]
+    have hr : env1.regs .rax = BitVec.ofNat 64 n := hrax
+    simp only [SBool.eval, CmpOp.apply, Sym.eval, hl, hr, low_W64]
+    simp only [BitVec.ult, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hnG64, Nat.mod_eq_of_lt hn,
+      show ¬ n < nG by omega, decide_false, Bool.not_false]
+  have hmem1 : ∀ a, st1.data.dmem.get? a = m.dmem.get? a := fun a ↦
+    hm1'.get?_mem0_ro hwf1 fun ⟨w, hw, _⟩ ↦ by rw [hmem1] at hw; cases hw
+  have hrsp1 : reg st1.data .rsp = reg m .rsp := by
+    have h := hm1'.regs .rsp _ (hregs1 .rsp (mem_allRegs _) (by decide))
+    rw [chk0S_reg.1] at h
+    refine h.trans ?_
+    show env1.base 0 + BitVec.ofInt 64 0 = _
+    simp [Env.base, env1, Env.ofMachine]
+  refine bnd_stop (b172_in_code.trans hp.1 (by decide)) (bnd0_out ▸ bnd0.run) (by simp [stopEntries])
+    hpc1 ?_ (by rw [hrsp1]; exact hsN8)
+  rw [hrsp1]
+  exact mapped_congr (fun i _ ↦ hmem1 _) hsM8
+
+/-- **The second reduction's bounds check fails** (`b132`): the group's index `n` in R12 is at least
+`groups.len()` `nG`, at `&groups + 16` (`&groups` in RAX): `panic_bounds_check`. -/
+theorem chk1_stop (hp : Placed code k) {gv : BitVec 64} {n nG : Nat} (st : MachineState)
+    (hpc : st.pc = Host.addrOf (k + b132Offset)) (hr12 : reg st.data .r12 = BitVec.ofNat 64 n)
+    (hn : n < 2 ^ 64) (hrax : reg st.data .rax = gv)
+    (hnG : WordAt st.data.dmem (gv + 16#64) 8 nG) (hle : nG ≤ n)
+    (hsM : Mapped st.data.dmem (reg st.data .rsp) 40) (hsN : NoWrap (reg st.data .rsp) 40)
+    (hgvM : Mapped st.data.dmem gv 24) (hgvN : NoWrap gv 24)
+    (hsM8 : Mapped st.data.dmem (reg st.data .rsp - 8#64) 16)
+    (hsN8 : NoWrap (reg st.data .rsp - 8#64) 16) :
+    Eventually (step1 Host.exe) AtStop st := by
+  set m := st.data with hm
+  have hnG64 : nG < 2 ^ 64 := hnG.2 ▸ ProverX64V3Clmul.Pool.GPowers.wordOf_lt _ _ 8
+  let env1 : Env := { Env.ofMachine m [(reg m .rsp, 40), (gv, 24)] with roRegions := [0, 1] }
+  have hwf1 : env1.WFRo := by
+    refine Env.wf_of_ro ⟨⟨hsM, hsN⟩, ⟨hgvM, hgvN⟩, trivial⟩ ?_
+    intro r r' _ _ _ _ hr _ h1 _
+    have : r < 2 := (List.getElem?_eq_some_iff.mp h1).1
+    exact absurd (by simp only [env1, List.mem_cons, List.not_mem_nil]; omega) hr
+  have hm1 : Match env1 chk1S m := by
+    refine match_ofMachine_ro ⟨rfl, rfl, trivial⟩ ⟨?_, trivial⟩ trivial trivial ⟨?_, trivial⟩
+    · show reg m .rsp = reg m .rsp + BitVec.ofInt 64 0
+      simp
+    · show reg m .rax = gv + BitVec.ofInt 64 0
+      rw [show BitVec.ofInt 64 0 = 0#64 by decide, BitVec.add_zero]
+      exact hrax
+  obtain ⟨hx1, hmem1, hregs1⟩ := chk1_out
+  refine exec_at_ro (b132_at hp) chk1.run hwf1 (fun _ h ↦ by rw [hx1] at h; cases h) hpc hm1
+    fun st1 hm1' hpc1 ↦ ?_
+  have hpc1 : st1.pc = Host.addrOf (k + b173Offset) := by
+    rw [hx1] at hpc1
+    refine (pc_cond_true hpc1 ?_).trans (label_153_eq hp)
+    have hl : env1.load 1 16 8 = BitVec.ofNat 64 nG := by
+      rw [load_of_wordAt (env := env1) (x := BitVec.ofNat 64 nG) rfl
+        (by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hnG64]; exact hnG)]
+    have hr : env1.regs .r12 = BitVec.ofNat 64 n := hr12
+    simp only [SBool.eval, CmpOp.apply, Sym.eval, hl, hr, low_W64]
+    simp only [BitVec.ult, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hnG64, Nat.mod_eq_of_lt hn,
+      show ¬ n < nG by omega, decide_false, Bool.not_false]
+  have hmem1 : ∀ a, st1.data.dmem.get? a = m.dmem.get? a := fun a ↦
+    hm1'.get?_mem0_ro hwf1 fun ⟨w, hw, _⟩ ↦ by rw [hmem1] at hw; cases hw
+  have hrsp1 : reg st1.data .rsp = reg m .rsp := by
+    have h := hm1'.regs .rsp _ (hregs1 .rsp (mem_allRegs _) (by decide))
+    rw [chk1S_reg.1] at h
+    refine h.trans ?_
+    show env1.base 0 + BitVec.ofInt 64 0 = _
+    simp [Env.base, env1, Env.ofMachine]
+  refine bnd_stop (b173_in_code.trans hp.1 (by decide)) (bnd1_out ▸ bnd1.run) (by simp [stopEntries])
+    hpc1 ?_ (by rw [hrsp1]; exact hsN8)
+  rw [hrsp1]
+  exact mapped_congr (fun i _ ↦ hmem1 _) hsM8
+
 /-- **A task's reductions** (`prover.rs:382-386`): from `b127`, with the totals' length `65` at
 `RSP + 488`, the row at `RSP + 472`, the totals' buffer `buf` at `RSP + 16`, the task closure `fc`
 at `RSP + 240` (`&groups` at `fc + 24`), the next task at `RSP + 480` and the claim's end at
-`RSP + 248`, and both groups' weights readable (`RedIn` at `2 row` and `2 row + 1`), the machine
+`RSP + 248`, `groups.len()` `nG` at `gv + 16`, and each group's weights readable when its index is
+below `nG` (`RedIn` at `2 row` and `2 row + 1`): a stop (`panic_bounds_check`, when an index is not
+below `nG`), or the machine
 reaches the next task's `b44` (or the return, `b135`, after the claim's last task), R14 `RSP + 3816`, with total
 `i < 65` `add_mul` of slot `slot 0 i`'s `get` times group `2 row`'s weight, then of slot
 `slot 1 i`'s times group `2 row + 1`'s; RDI the next task, R12 and R13 reloaded, RSP, RBP and R15
@@ -963,10 +1094,15 @@ kept; every byte outside the totals, `RSP + 32` and `RSP + 16` kept, and mapped 
 theorem reduce_task (hp : Placed code k) {sb : SkipBlock} {box buf gv gp fc next stop : BitVec 64}
     {row : Nat} {gs : ℕ → ℕ → BitVec 64} {tot : ℕ → ℕ → BitVec 64} (st : MachineState)
     (hpc : st.pc = Host.addrOf (k + b127Offset))
-    (hin0 : RedIn st.data sb box buf gv gp (2 * row) (gs (2 * row)))
-    (hin1 : RedIn st.data sb box buf gv gp (2 * row + 1) (gs (2 * row + 1)))
+    {nG : Nat} (hnG : WordAt st.data.dmem (gv + 16#64) 8 nG)
+    (hin0 : 2 * row < nG → RedIn st.data sb box buf gv gp (2 * row) (gs (2 * row)))
+    (hin1 : 2 * row + 1 < nG → RedIn st.data sb box buf gv gp (2 * row + 1) (gs (2 * row + 1)))
+    (hgvM : Mapped st.data.dmem gv 24) (hgvN : NoWrap gv 24)
+    (hsgv : Apart (reg st.data .rsp) 40 gv 24) (hbufN : NoWrap buf 3640)
     (hr15 : reg st.data .r15 = box) (hrow : 2 * row + 1 < 2 ^ 64)
     (hsM : Mapped st.data.dmem (reg st.data .rsp) 512) (hsN : NoWrap (reg st.data .rsp) 512)
+    (hsM8 : Mapped st.data.dmem (reg st.data .rsp - 8#64) 16)
+    (hsN8 : NoWrap (reg st.data .rsp - 8#64) 16) (hsb8 : Apart buf 3640 (reg st.data .rsp - 8#64) 16)
     (hfM : Mapped st.data.dmem fc 32) (hfN : NoWrap fc 32) (hsf : Apart (reg st.data .rsp) 512 fc 32)
     (hsb : Apart buf 3640 (reg st.data .rsp) 512)
     (hlen : WordAt st.data.dmem (reg st.data .rsp + 488#64) 8 65)
@@ -977,7 +1113,7 @@ theorem reduce_task (hp : Placed code k) {sb : SkipBlock} {box buf gv gp fc next
     (hnext : WordAt st.data.dmem (reg st.data .rsp + 480#64) 8 next.toNat)
     (hstop : WordAt st.data.dmem (reg st.data .rsp + 248#64) 8 stop.toNat)
     (htot : ∀ i < 65, TotAt st.data.dmem buf i (tot i)) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       st'.pc = (if next = stop then Host.addrOf (k + b135Offset) else Host.addrOf (k + b44Offset)) ∧
       reg st'.data .rdi = next ∧ reg st'.data .r13 = fc ∧
       reg st'.data .r12 = BitVec.ofNat 64 (wordOf st.data.dmem (reg st.data .rsp + 464#64) 8) ∧
@@ -993,7 +1129,7 @@ theorem reduce_task (hp : Placed code k) {sb : SkipBlock} {box buf gv gp fc next
   set sp := reg m .rsp with hsp
   have hsnw := hsN
   unfold NoWrap at hsnw
-  have hbnw := hin0.bufNw
+  have hbnw := hbufN
   unfold NoWrap at hbnw
   -- The frame: memory as in `m` but for the totals, `RSP + 32` and `RSP + 16`.
   let F : DataMem → Prop := fun d ↦ ∀ a, ¬ InRange buf 3640 a → ¬ InRange (sp + 32#64) 8 a →
@@ -1121,6 +1257,22 @@ theorem reduce_task (hp : Placed code k) {sb : SkipBlock} {box buf gv gp fc next
   have hkept2 : Kept m.dmem st2.data.dmem := fun a ha ↦ by
     have := hm2'.kept_ro hwf2 a (by rw [show env2.mem0 = d1.dmem from rfl, hmem1' a]; exact ha)
     exact this
+  -- `gv`'s header is off `RSP + 32` and `RSP + 16`.
+  have hsN40 : NoWrap sp 40 := by unfold NoWrap at hsN ⊢; omega
+  have hgv32' : ∀ y < 24, ¬ InRange (sp + 32#64) 8 (gv + BitVec.ofNat 64 y) := fun y hy h ↦
+    not_inRange_of_apart hsN40 hgvN hsgv hy (by unfold InRange at h ⊢; bv_omega)
+  have hgv16' : ∀ y < 24, ¬ InRange (sp + 16#64) 8 (gv + BitVec.ofNat 64 y) := fun y hy h ↦
+    not_inRange_of_apart hsN40 hgvN hsgv hy (by unfold InRange at h ⊢; bv_omega)
+  -- The first bounds check: an index past `groups.len()` panics.
+  by_cases h0 : 2 * row < nG
+  swap
+  · refine (chk0_stop hp st2 hpc2 hrax2' (by omega) (by rw [hrsp2]; exact hgv32)
+      (wordAt_congr (fun y hy ↦ ?_) hnG) (by omega) (by rw [hrsp2]; exact fun x hx ↦ hkept2 _ (hsM x (by omega)))
+      (by rw [hrsp2]; unfold NoWrap at hsN ⊢; omega) (fun x hx ↦ hkept2 _ (hgvM x hx)) hgvN
+      (by rw [hrsp2]; exact fun x hx ↦ hkept2 _ (hsM8 x hx)) (by rw [hrsp2]; exact hsN8)).mono
+      fun _ h ↦ .inl h
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact hmem2' _ (hgv32' _ (by omega))
   -- The first reduction.
   have hnot32 : ∀ a, ¬ InRange buf 3640 a → ¬ InRange sp 40 a → ¬ InRange (sp + 32#64) 8 a := by
     intro a _ h h'
@@ -1128,8 +1280,8 @@ theorem reduce_task (hp : Placed code k) {sb : SkipBlock} {box buf gv gp fc next
     unfold InRange at h' ⊢
     bv_omega
   have hin0' : RedIn st2.data sb box buf gv gp (2 * row) (gs (2 * row)) :=
-    hin0.congr hrsp2 (fun a ha hs ↦ hmem2' a (hnot32 a ha hs))
-      (fun x hx ↦ hkept2 _ (hin0.bufMap x hx)) (fun x hx ↦ hkept2 _ (hin0.stkMap x hx))
+    (hin0 h0).congr hrsp2 (fun a ha hs ↦ hmem2' a (hnot32 a ha hs))
+      (fun x hx ↦ hkept2 _ ((hin0 h0).bufMap x hx)) (fun x hx ↦ hkept2 _ ((hin0 h0).stkMap x hx))
   have hbufout : ∀ {a : BitVec 64}, InRange buf 3640 a → ¬ InRange (sp + 32#64) 8 a := by
     intro a h h'
     have hsr : InRange sp 512 a := by unfold InRange at h' ⊢; bv_omega
@@ -1186,8 +1338,27 @@ theorem reduce_task (hp : Placed code k) {sb : SkipBlock} {box buf gv gp fc next
   -- The second reduction.
   have hF4 : F st4.data.dmem := fun a h1 h2 h3 ↦ (hmem4' a).trans (hF3 a h1 h2 h3)
   have htot4 := fun i (hi : i < 65) ↦ (htot3 i hi).congr (d' := st4.data.dmem) fun _ _ _ _ ↦ hmem4' _
+  -- The second bounds check.
+  by_cases h1 : 2 * row + 1 < nG
+  swap
+  · have hsM4 : Mapped st4.data.dmem sp 512 := fun x hx ↦ by rw [hmem4']; exact hsM3 x hx
+    refine (chk1_stop hp st4 hpc4 hr124' (by omega) hrax4' (wordAt_congr (fun y hy ↦ ?_) hnG)
+      (by omega) (by rw [hrsp4]; exact fun x hx ↦ hsM4 x (by omega))
+      (by rw [hrsp4]; unfold NoWrap at hsN ⊢; omega) (fun x hx ↦ ?_) hgvN
+      ?_ (by rw [hrsp4]; exact hsN8)).mono fun _ h ↦ .inl h
+    · rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+      have hb := not_inRange_of_apart hbnw hgvN (hin0 h0).apGv (j := 16 + y) (by omega)
+      exact hF4 _ hb (hgv32' _ (by omega)) (hgv16' _ (by omega))
+    · have hb := not_inRange_of_apart hbnw hgvN (hin0 h0).apGv hx
+      rw [hF4 _ hb (hgv32' _ hx) (hgv16' _ hx)]
+      exact hgvM x hx
+    · rw [hrsp4]
+      intro x hx
+      have hb := not_inRange_of_apart hbnw hsN8 hsb8 hx
+      rw [hmem4', hout3' _ hb]
+      exact hkept2 _ (hsM8 x hx)
   have hin1' : RedIn st4.data sb box buf gv gp (2 * row + 1) (gs (2 * row + 1)) :=
-    hin1.congr hrsp4 (fun a ha hs ↦ hF4 a ha (hnot32 a ha hs) (hnot16 a ha hs))
+    (hin1 h1).congr hrsp4 (fun a ha hs ↦ hF4 a ha (hnot32 a ha hs) (hnot16 a ha hs))
       (mapped_of_totAt htot4) (fun x hx ↦ by rw [hmem4']; exact hsM3 x (by omega))
   have hcur4 : WordAt st4.data.dmem (reg st4.data .rsp + 16#64) 8 buf.toNat := by
     rw [hrsp4]
@@ -1242,7 +1413,7 @@ theorem reduce_task (hp : Placed code k) {sb : SkipBlock} {box buf gv gp fc next
     exact hF5 _ h1 h2 h3
   obtain ⟨hx6, hmem6, hrdi6, hr126, hr136, hk6⟩ := rd134_out
   refine exec_at_ro (b134_at hp) rd134.run hwf5 (fun _ h ↦ by rw [hx6] at h; cases h) hpc5
-    (stkEnv_match st5.data) fun st6 hm6 hpc6 ↦ .done _ ⟨?_, ?_, ?_, ?_, fun r hr ↦ ?_, ?_, ?_, ?_, ?_⟩
+    (stkEnv_match st5.data) fun st6 hm6 hpc6 ↦ .done _ (.inr ⟨?_, ?_, ?_, ?_, fun r hr ↦ ?_, ?_, ?_, ?_, ?_⟩)
   all_goals obtain ⟨hmem6', hreg6'⟩ := stk_after hwf5 hm6 hmem6
   -- On to the next task's `b44`, or to the return after the claim's last.
   · rw [hx6] at hpc6
