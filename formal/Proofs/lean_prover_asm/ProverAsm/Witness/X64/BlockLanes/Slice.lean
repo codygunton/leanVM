@@ -10,6 +10,7 @@ public import ProverAsm.Witness.X64.Tramp.Glue
 public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.Frame
 public meta import ProverAsm.Witness.X64.BlockLanes.Cuts
+public meta import ProverAsm.Witness.X64.BlockLanes.Pieces
 public meta import ProverAsm.Witness.X64.Transpose.Stage
 public meta import ProverAsm.Witness.X64.Lanes.Stage
 public meta import Elf.X64.Sym.WalkCmd

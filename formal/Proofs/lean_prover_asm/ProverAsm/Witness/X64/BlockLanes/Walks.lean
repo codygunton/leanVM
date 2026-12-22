@@ -119,6 +119,12 @@ theorem chk_624 : writesWithin v624.S0 L6 = true ∧ v624.S0.reg .rsp = some (.p
 theorem chk_626 : exitOk 48 c626.toCut v626.S0 (.var 16) [(1, 0, 24)] = true ∧
     writesWithin v626.S0 [(1, 0, 24)] = true := by decide +kernel
 
+/-- The result's words the epilogue writes: the capacity and the length (ghost `27`), the pointer
+(ghost `22`). -/
+theorem chk_626w : (∀ i < 8, findWrite 1 (0 + i) v626.S0.mem = some (.var 27, i)) ∧
+    (∀ i < 8, findWrite 1 (8 + i) v626.S0.mem = some (.var 22, i)) ∧
+    (∀ i < 8, findWrite 1 (16 + i) v626.S0.mem = some (.var 27, i)) := by decide +kernel
+
 end
 
 end ProverAsm.Witness.X64.BlockLanes.Into
