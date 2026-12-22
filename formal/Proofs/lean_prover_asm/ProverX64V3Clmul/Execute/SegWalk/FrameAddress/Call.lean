@@ -46,7 +46,7 @@ variable [Host] {k : Nat} {c : HCtx} {o : Nat}
 
 /-- **A frame byte** is data memory at the entry, not the runtime's, in no block of the
 segment. -/
-theorem frame_byte (H : HCore c) {p : BitVec 64}
+theorem frame_byte (H : HFrame c) {p : BitVec 64}
     (hp : InRange (frameReg c.R).1 (frameReg c.R).2 p) :
     (c.m0.dmem.get? p).isSome ∧ ¬ c.σ.own p ∧ ¬ InRegions c.h.blocks p := by
   refine ⟨?_, H.frame.notOwned p ⟨_, List.mem_singleton_self _, hp⟩, fun ⟨r, hr, hin⟩ ↦ ?_⟩
@@ -56,7 +56,7 @@ theorem frame_byte (H : HCore c) {p : BitVec 64}
     exact not_inRange_of_apart' H.frame.noWrap (H.on.held.disj.1 r hm) (H.frame.seg r hm) hp hin
 
 /-- A frame byte from its address's bounds. -/
-theorem frame_of (H : HCore c) {p : BitVec 64} (h1 : c.R.toNat - 8 ≤ p.toNat)
+theorem frame_of (H : HFrame c) {p : BitVec 64} (h1 : c.R.toNat - 8 ≤ p.toNat)
     (h2 : p.toNat < c.R.toNat - 8 + frameRegBytes) (h8 : 8 ≤ c.R.toNat) :
     InRange (frameReg c.R).1 (frameReg c.R).2 p := by
   show InRange (c.R - 8#64) frameRegBytes p
@@ -73,7 +73,7 @@ def RcIns (E : Env) (c : HCtx) (a : BitVec 64) : Prop :=
 
 
 /-- **A sub-range of the frame**, from `R + (j - 8)` (region 0's offset `j`), `n` bytes. -/
-theorem frame_sub (H : HCore c) {j n : Nat} (hj : 8 ≤ j) (hn : j + n ≤ frameRegBytes)
+theorem frame_sub (H : HFrame c) {j n : Nat} (hj : 8 ≤ j) (hn : j + n ≤ frameRegBytes)
     (h0 : 0 < n) :
     NoWrap (c.R + BitVec.ofNat 64 (j - 8)) n ∧
       (c.R + BitVec.ofNat 64 (j - 8)).toNat = c.R.toNat - 8 + j ∧
@@ -98,7 +98,7 @@ theorem frame_sub (H : HCore c) {j n : Nat} (hj : 8 ≤ j) (hn : j + n ≤ frame
 /-- **A callee's stack inside the handler's**: a byte of the handler's callees' window (`S + 8`
 bytes below `R` and the 8 at `R`) outside a callee's at `R - 8` (`S` bytes and its return slot)
 is a frame byte. -/
-theorem out_window (H : HCore c) {m1 : MachineData} (hr1 : rspOf m1 = c.R - 8#64)
+theorem out_window (H : HFrame c) {m1 : MachineData} (hr1 : rspOf m1 = c.R - 8#64)
     {p : BitVec 64} (h1 : scratchRet c.m0 (c.S + 8) p) (h2 : ¬ scratchRet m1 c.S p) :
     (c.m0.dmem.get? p).isSome ∧ ¬ c.σ.own p ∧ ¬ InRegions c.h.blocks p := by
   have hT1 := H.on.rt.1.1
@@ -113,7 +113,7 @@ theorem out_window (H : HCore c) {m1 : MachineData} (hr1 : rspOf m1 = c.R - 8#64
   exact frame_byte H (frame_of H (by omega) (by simp only [frameRegBytes]; omega) (by omega))
 
 /-- **A callee's stack is the handler's to write.** -/
-theorem scratch_W (H : HCore c) {m1 : MachineData} (hr1 : rspOf m1 = c.R - 8#64)
+theorem scratch_W (H : HFrame c) {m1 : MachineData} (hr1 : rspOf m1 = c.R - 8#64)
     {p : BitVec 64} (h : scratch m1 c.S p) : c.W p := by
   have hT1 := H.on.rt.1.1
   have hT2 := H.on.rt.1.2.1
@@ -130,10 +130,11 @@ theorem scratch_W (H : HCore c) {m1 : MachineData} (hr1 : rspOf m1 = c.R - 8#64)
 
 /-- **A call's memory effect at the cut after it**: a byte the call changed is in the call's own
 ranges `clim`, the callees' outer memory or unmapped at the entry; one in a region of the cut
-before the call is neither (`At2.outer`, mapped), so such a byte is `RcIns`'s. -/
+before the call is neither (`At2.outer`, mapped at the entry), so such a byte is `RcIns`'s. -/
 theorem rc_frame {B : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 8 (Out c) NoH B P g st) (hborn : B.born = [])
-    (hsame : ∀ p, st.data.dmem.get? p = c.m0.dmem.get? p) {d1 d2 : MachineData}
+    (hmap0 : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (B.envAt k g st.data).regions[r]? = some (b, n) →
+      ∀ i < n, (c.m0.dmem.get? (b + BitVec.ofNat 64 i)).isSome) {d1 d2 : MachineData}
     {clim : List (Nat × Nat × Nat)} {N : BitVec 64 → Prop}
     (chg : ∀ a, d2.dmem.get? a ≠ d1.dmem.get? a →
       InLim (B.envAt k g st.data) clim a ∨ Out c a ∨ Unm c.m0 a) :
@@ -147,8 +148,7 @@ theorem rc_frame {B : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {
         ∃ i < n, b + BitVec.ofNat 64 i = a
     · obtain ⟨r, b, n, hb, i, hi, rfl⟩ := hr
       have hnot := hA.outer r b n hb (fun h ↦ by rw [hborn] at h; cases h) i hi
-      have hmap : (st.data.dmem.get? (b + BitVec.ofNat 64 i)).isSome := hA.wf.mapped r b n hb i hi
-      rw [hsame] at hmap
+      have hmap := hmap0 r b n hb i hi
       rcases hOU with h | h
       · exact hnot h
       · exact not_isNone_of_isSome hmap h

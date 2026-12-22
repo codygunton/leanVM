@@ -83,19 +83,22 @@ structure HintOk [Kraken.Labels] (c : HCtx) : Prop where
   table : OffTable c.tb [(c.q, hintBytes)]
   stack : Apart c.q hintBytes (c.R - 8#64 - BitVec.ofNat 64 c.S) (c.S + 16)
 
-/-- **What every handler's precondition holds** at its entry `c.m0`, hint or opcode: RSP `R`,
-R10 the segment, the machine on the segment, the loop's locals and frame, the lookups apart from
-`TABLE`, the program's sites. The frame's lemmas (`FrameAddress/Setup.lean`, `Call.lean`) need
-only this. -/
-structure HCore [Kraken.Labels] (c : HCtx) : Prop where
+/-- **The frame of a handler's piece** at its entry `c.m0`: RSP `R`, the machine on the segment,
+the loop's frame, the lookups apart from `TABLE`. The frame's lemmas (`FrameAddress/Setup.lean`,
+`Call.lean`) need only this, so they serve a piece entered after the handler's own entry. -/
+structure HFrame [Kraken.Labels] (c : HCtx) : Prop where
   rsp : rspOf c.m0 = c.R
-  r10 : reg c.m0 .r10 = c.sa
   on : SegOn c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.m0
   align : c.R.toNat % 16 = 0
-  locals : HintLocals c.m0.dmem c.R c.sa c.fp c.prog c.pc
   frame : FrameOk c.σ c.m0.dmem c.R c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb
   /-- The lookups apart from `TABLE` and its blocks, which `bounded_dlog` may write. -/
   lookupsOff : ∀ l ∈ lookupLabels, OffTable c.tb [(addrOf l, 16)]
+
+/-- **What every handler's precondition holds** at its entry `c.m0`, hint or opcode: `HFrame`,
+R10 the segment, the loop's locals, the program's sites. -/
+structure HCore [Kraken.Labels] (c : HCtx) : Prop extends HFrame c where
+  r10 : reg c.m0 .r10 = c.sa
+  locals : HintLocals c.m0.dmem c.R c.sa c.fp c.prog c.pc
   sites : ∀ d : DataMem, Kept c.m0.dmem d →
     (∀ p, ¬ InRange (frameReg c.R).1 (frameReg c.R).2 p → d.get? p = c.m0.dmem.get? p) →
     SitesAt d (BitVec.ofNat 64 c.prog)
