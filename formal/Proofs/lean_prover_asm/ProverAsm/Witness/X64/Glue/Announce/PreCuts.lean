@@ -35,6 +35,9 @@ def jtP : List (Nat × Nat) :=
   [(2660, 2668), (2664, 2672), (2667, 2933), (2671, 2950), (2674, 2790), (2677, 2891), (2880, 2806), (2890, 2933),
     (2927, 2907), (2949, 2941)]
 
+/-- The writes' ranges: `vpbroadcastq`'s mask at `192(%rsp)`. -/
+def limP : List (Nat × Nat × Nat) := [(0, 200, 232)]
+
 /-- The prefix's cuts. -/
 def cutsP : List Nat := [2806, 2907, 2941, 2950]
 

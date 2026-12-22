@@ -54,9 +54,6 @@ def σC (S : SState) : List (Nat × Sym) :=
 /-- The chain's start's ghost from a leaf: `committed_size`. -/
 def σ0 (S : SState) : List (Nat × Sym) := [(51, rv S .r8)]
 
-/-- The writes' ranges: `vpbroadcastq`'s mask at `192(%rsp)`. -/
-def limP : List (Nat × Nat × Nat) := [(0, 200, 232)]
-
 /-! ## The edges -/
 
 theorem eS0 : edgeOkF 18 (σ0 wS.S0) s0 c0 3 wS.S0 limP = true := by decide +kernel
