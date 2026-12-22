@@ -1075,7 +1075,9 @@ theorem ring_pre : RingPre rt S0 σ0 1 0x4000 0x5000 0x6000 tlsW scW openRingLoc
       by rw [addr_topology]; unfold NoWrap; decide,
       sharedApart_w S0 mG rfl _ (by decide +kernel) (by decide +kernel),
       ProverAsm.Witness.Commit.gotApart_at (g := 0x6500) (by decide +kernel) (by decide) (by decide)
-        (Or.inl (by decide))⟩
+        (Or.inl (by decide)),
+      fun p hp ↦ regionsApart_of [(rspOf mG - BitVec.ofNat 64 S0, S0 + 8)] (scW.regions 1) (by decide) p
+        ⟨_, List.mem_singleton_self _, hp⟩⟩
     have hj' : j < 18016 := hj
     simp only [InRange, off]
     bv_omega
