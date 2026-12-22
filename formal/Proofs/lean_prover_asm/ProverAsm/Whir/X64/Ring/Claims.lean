@@ -237,13 +237,13 @@ theorem arg_apart (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc s
     (hS : 8 ≤ S) {r : BitVec 64 × Nat} (hx : r ∈ openRingLoc.args b point sHat m0) (hn : 0 < r.2) :
     (rspOf m0).toNat + 18008 ≤ r.1.toNat ∨ r.1.toNat + r.2 ≤ (rspOf m0).toNat - 8 := by
   obtain ⟨hRt, -, -, -, -, -, -, -, -, -, -, hreg, hF, hapF, -⟩ := h
-  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 (openRingLoc.regions b point sHat m0) m0 := hF
+  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 (openRingLoc.regions b point sHat m0 ++ ringRodata) m0 := hF
   have hfs : Apart (rspOf m0 - BitVec.ofNat 64 8) (18008 + 8) r.1 r.2 :=
-    frame_apart hF hRt.1 hS hn (hreg.1 _ (List.mem_append_left _ hx)).1 fun p h1 h2 => hapF p h1 (by
+    frame_apart hF hRt.1 hS hn (hreg.1 _ (List.mem_append_left _ (List.mem_append_left _ hx))).1 fun p h1 h2 => hapF p h1 (by
       obtain ⟨_, hy, hin⟩ := h2
       rw [List.mem_singleton] at hy
       subst hy
-      exact ⟨_, hx, hin⟩)
+      exact ⟨_, List.mem_append_left _ hx, hin⟩)
   unfold Apart at hfs
   rw [Fragment.sub_toNat hF.1] at hfs
   have := hF.1
@@ -264,8 +264,8 @@ theorem arg_walk (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sp
   have hfs : (rspOf m0).toNat + 18008 ≤ a.toNat ∨ a.toNat + 24 * xs.length ≤ (rspOf m0).toNat - 8 :=
     arg_apart h hS hx (show 0 < 24 * xs.length by omega)
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, hreg, hF, -⟩ := h
-  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 (openRingLoc.regions b point sHat m0) m0 := hF
-  have hnw : a.toNat + 24 * xs.length ≤ 2 ^ 64 := (hreg.1 _ (List.mem_append_left _ hx)).1.1
+  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 (openRingLoc.regions b point sHat m0 ++ ringRodata) m0 := hF
+  have hnw : a.toNat + 24 * xs.length ≤ 2 ^ 64 := (hreg.1 _ (List.mem_append_left _ (List.mem_append_left _ hx))).1.1
   have hnF : ¬ InFrag m0 18008 (a + BitVec.ofNat 64 i) := fun hin => by
     rw [hF.inFrag_iff, toNat_add_ofNat _ _ (by omega)] at hin
     omega
@@ -642,7 +642,7 @@ theorem cT_call (hp : Placed code k)
   have hfs : (rspOf m0).toNat + 18008 ≤ b.slices.toNat ∨ b.slices.toNat + 24 * sHat.length ≤ (rspOf m0).toNat - 8 :=
     arg_apart h hS8 hslA (show 0 < 24 * sHat.length by rw [h.2.2.2.2.2.2.2.2.1]; decide)
   obtain ⟨hRt, -, -, -, -, -, -, ⟨-, -, -, ⟨⟨cap, h24, h32, -, -, hcap, -⟩, hsl⟩⟩, hlen, -, -, -, hF, -⟩ := h
-  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 (openRingLoc.regions b point sHat m0) m0 := hF
+  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 (openRingLoc.regions b point sHat m0 ++ ringRodata) m0 := hF
   have hstk : StackOk m0 S := hRt.1
   have hR8 : 8 ≤ (rspOf m0).toNat := hF.1
   have hRnw : (rspOf m0).toNat + 18008 ≤ 2 ^ 64 := hF.2.1

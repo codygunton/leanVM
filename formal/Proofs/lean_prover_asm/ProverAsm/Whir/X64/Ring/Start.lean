@@ -146,15 +146,16 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell
     At2 k m 8 Out H c0 P (startG m) ⟨m, Host.addrOf (k + c0.i)⟩ := by
   have hcl := claimOf_eq h
   have hrbx := rbx_eq h
-  obtain ⟨hRt, -, -, -, -, -, hst, hring, hlen, -, -, ⟨hreg, hpw⟩, hF, hap, -⟩ := h
+  obtain ⟨hRt, -, -, -, -, -, hst, hring, hlen, -, -, ⟨hreg, hpw0⟩, hF, hap, -⟩ := h
   obtain ⟨hstk, -, -, -, ⟨hgot, -, -⟩, -⟩ := hRt
   have hfm : Mapped m.dmem (rspOf m - BitVec.ofNat 64 8) 18016 := hF.mapped hstk hS
   have hmap : Mapped m.dmem (rspOf m) 18008 := hF.2.2.1
   have hnw : (rspOf m).toNat + 18008 ≤ 2 ^ 64 := hF.2.1
   have hfn : (rspOf m - BitVec.ofNat 64 8).toNat = (rspOf m).toNat - 8 := Fragment.sub_toNat hF.1
   -- the arguments: the sponge and the claim, apart from the frame and from each other
-  have hargs : ∀ r ∈ openRingLoc.args b point sHat m, r ∈ openRingLoc.regions b point sHat m :=
-    fun r hr => List.mem_append_left _ hr
+  have hargs : ∀ r ∈ openRingLoc.args b point sHat m, r ∈ openRingLoc.regions b point sHat m ++ ringRodata :=
+    fun r hr => List.mem_append_left _ (List.mem_append_left _ hr)
+  have hpw := hpw0.sublist (List.sublist_append_left _ ringRodata)
   have hpsA : (openRingLoc.ps m, proverStateBytes) ∈ openRingLoc.args b point sHat m := by
     simp [RingLoc.args]
   have hcmA : (b.claims, ringClaimBytes) ∈ openRingLoc.args b point sHat m := by
@@ -165,7 +166,7 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell
       obtain ⟨_, hx, hin⟩ := h2
       rw [List.mem_singleton] at hx
       subst hx
-      exact ⟨_, hr, hin⟩)
+      exact ⟨_, List.mem_append_left _ hr, hin⟩)
   have hpsc : Apart (openRingLoc.ps m) proverStateBytes b.claims ringClaimBytes :=
     List.pairwise_iff_getElem.mp hpw 0 2 (by simp [RingLoc.regions, RingLoc.args])
       (by simp [RingLoc.regions, RingLoc.args]) (by decide)
@@ -356,10 +357,10 @@ theorem ring_off {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell
   obtain ⟨hRt, -, -, -, -, -, -, -, -, -, -, hreg, hF, -⟩ := h
   have hmap : ∀ r a n, (ringRegions m)[r]? = some (a, n) → Mapped m.dmem a n := fun r a n hr i hi =>
     hA.wf.mapped r a n (by rw [c0_env_regions]; exact hr) i hi
-  have hps : (openRingLoc.ps m, proverStateBytes) ∈ openRingLoc.regions b point sHat m := by
-    simp [RingLoc.regions, RingLoc.args]
-  have hcm : (b.claims, ringClaimBytes) ∈ openRingLoc.regions b point sHat m := by
-    simp [RingLoc.regions, RingLoc.args]
+  have hps : (openRingLoc.ps m, proverStateBytes) ∈ openRingLoc.regions b point sHat m ++ ringRodata :=
+    List.mem_append_left _ (by simp [RingLoc.regions, RingLoc.args])
+  have hcm : (b.claims, ringClaimBytes) ∈ openRingLoc.regions b point sHat m ++ ringRodata :=
+    List.mem_append_left _ (by simp [RingLoc.regions, RingLoc.args])
   have e : ringRegions m = [(Fragment.fragBase m, 18008 + 8)] ++ [(gotAddr "malloc", 8)] ++
       [(gotAddr "memcpy", 8)] ++ [(claimOf m, 48)] ++ [(openRingLoc.ps m, 240)] := rfl
   rw [e]

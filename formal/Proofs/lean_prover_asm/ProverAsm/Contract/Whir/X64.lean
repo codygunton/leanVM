@@ -311,30 +311,33 @@ def RingLoc.regions (loc : RingLoc) (b : RingBufs) (point sHat : List E) (m : Ma
     List (BitVec 64 × Nat) :=
   loc.args b point sHat m ++ [(loc.states m, 24), (loc.weights m, coordinateWeightsBytes)]
 
+/-- The read-only data the ring switch reads: its tables (`openTables`, `.LCPI648_1` among them) and
+`duplex`'s round constants. -/
+def ringRodata [Kraken.Labels] : List (BitVec 64 × Nat) :=
+  Statement.tableRegions openTables ++ [(Statement.TranscriptTier.rcAddr, Statement.TranscriptTier.rcSize)]
+
 /-- The ring switch's entry state, with `S` bytes of stack: the runtime at `σ`, RSP `0` mod `16`
 (its aligned moves to the frame), the direction flag clear; the round constants for `duplex`
-(`RcAt`) and the read-only data (`openTables`, `.LCPI648_1` among them) at their labels, both none
-of the runtime's, which the fragment's allocations may write; the
-`ProverState`'s sponge a state of `sponge`; the `RingSwitchOpen` of one claim at the point `point`
-with the 64 slices `sHat`; the results' bytes mapped. The regions are apart, off the stack, none
-of the runtime's. The enclosing frame (`FragmentFrame`, of `loc.frameBytes` bytes, with the pool's
-memory and the statics a dispatch reads apart from it and the regions) is apart from the
-arguments; the live-ins hold; the `tls_index` at `tlsIndex` of the fragment's local-dynamic access
+(`RcAt`) and the tables at their labels, read-only data (`ringRodata`) none of the runtime's and
+off the pool's memory (`RodataSafe`); the `ProverState`'s sponge a state of `sponge`; the `RingSwitchOpen` of one claim at
+the point `point` with the 64 slices `sHat`; the results' bytes mapped. The regions and the
+read-only data are apart, off the stack, none of the runtime's. The enclosing frame
+(`FragmentFrame`, of `loc.frameBytes` bytes, with the pool's memory and the statics a dispatch
+reads apart from it, the regions and the read-only data) is apart from the arguments and the
+read-only data; the live-ins hold; the `tls_index` at `tlsIndex` of the fragment's local-dynamic access
 (`IN_TASK@TLSLD`, which it hands to `__tls_get_addr`) is data memory and does not wrap. -/
 def RingPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tlsIndex : BitVec 64)
     (sc : Scratches) (loc : RingLoc) (sponge : Sponge) (b : RingBufs) (offset : Nat) (point sHat : List E)
     (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ (rspOf m).toNat % 16 = 0 ∧ m.df = false ∧
     Statement.TranscriptTier.RcAt m.dmem ∧ Statement.TablesAt m S openTables ∧
-    (∀ r ∈ Statement.tableRegions openTables ++
-        [(Statement.TranscriptTier.rcAddr, Statement.TranscriptTier.rcSize)],
-      ∀ i < r.2, ¬ σ.own (r.1 + BitVec.ofNat 64 i)) ∧
+    Statement.RodataSafe σ pool wp T m.dmem ringRodata ∧
     Statement.Transcript.X64.StateAt m.dmem (loc.ps m) sponge ∧
     RingOpenAt m.dmem (loc.ring m) b offset point sHat ∧ sHat.length = 64 ∧
     Mapped m.dmem (loc.states m) 24 ∧ Mapped m.dmem (loc.weights m) coordinateWeightsBytes ∧
-    Regions σ m S (loc.regions b point sHat m) ∧
-    FragmentFrame σ pool wp cell T sc S loc.frameBytes (loc.regions b point sHat m) m ∧
-    RegionsApart [(rspOf m, loc.frameBytes)] (loc.args b point sHat m) ∧ loc.liveIn m ∧
+    Regions σ m S (loc.regions b point sHat m ++ ringRodata) ∧
+    FragmentFrame σ pool wp cell T sc S loc.frameBytes (loc.regions b point sHat m ++ ringRodata) m ∧
+    RegionsApart [(rspOf m, loc.frameBytes)] (loc.args b point sHat m ++ ringRodata) ∧ loc.liveIn m ∧
     Mapped m.dmem tlsIndex 16 ∧ NoWrap tlsIndex 16
 
 /-- The ring switch's result: the sponge after drawing the map's sixteen challenges `ch`; at

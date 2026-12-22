@@ -1046,6 +1046,12 @@ theorem frameMapped : Mapped dm rspF 18072 := by
     (mapped_two (n := 8 + 96 + 8) (mapped_two (n := 8 + 96) (mapped_two h0 (e 5 (by decide))) (e 6 (by decide)))
       (e 7 (by decide))) (e 8 (by decide))) (e 9 (by decide))
 
+/-- The ring switch's read-only data at their addresses: the open tables, the first of `allTables`, then the round
+constants, table `101`. -/
+theorem ringRodata_eq : ringRodata = (List.range openTables.length).map (fun i ↦ (tableAddr i, (tbl i).2.length)) ++
+    [(tableAddr 101, Statement.TranscriptTier.rcSize)] := by
+  decide +kernel
+
 /-- **The ring switch's entry hypotheses hold together**, at `open_batch_mixed_whir_stacked`'s site: the
 `RingSwitchOpen` of one claim and its 64 zero slices, the frame of `18008` bytes with the live-ins. -/
 theorem ring_pre : RingPre rt S0 σ0 1 0x4000 0x5000 0x6000 tlsW scW openRingLoc sponge
@@ -1062,13 +1068,14 @@ theorem ring_pre : RingPre rt S0 σ0 1 0x4000 0x5000 0x6000 tlsW scW openRingLoc
     rfl
   have hfm : Mapped dm rspF 18008 := fun i hi ↦ frameMapped i (by omega)
   refine ⟨rtPre mG rfl (by unfold GotOffStack scratchRet InRange; decide) stackOkG, by decide, rfl, rcAt,
-    tablesAt_of mG rfl (by decide) _ fun _ ht ↦ List.mem_append_left _ ht, fun _ _ _ _ h ↦ h, ?_, ?_, rfl,
+    tablesAt_of mG rfl (by decide) _ fun _ ht ↦ List.mem_append_left _ ht,
+    by rw [ringRodata_eq]; exact rodataSafe_of _ (by decide +kernel), ?_, ?_, rfl,
     hfm.shift (o := 232) (n' := 24) (by decide), hfm.shift (o := 5248) (n' := 4608) (by decide), ?_, ?_, ?_,
     ⟨?_, ?_⟩, mapped_of (hold 16 (by decide) 2 (by decide)) 16 (by decide), noWrap_of (by decide)⟩
   · rw [ps_G]; exact psAt.1
   · rw [ring_G]; exact ringAt
-  · rw [hregs]; exact regions_of mG S0 _ (by decide) (by decide) (by decide)
-  · rw [hregs]
+  · rw [hregs, ringRodata_eq]; exact regions_of mG S0 _ (by decide +kernel) (by decide +kernel) (by decide +kernel)
+  · rw [hregs, ringRodata_eq]
     refine ⟨by decide, (by show rspF.toNat + 18008 ≤ 2 ^ 64; decide), hfm,
       fun j hj ↦ ⟨fun h ↦ h, regionsApart_of [(rspOf mG - BitVec.ofNat 64 8, 18016)] (scW.regions 1) (by decide) _
         ⟨_, List.mem_singleton_self _, ?_⟩⟩,
@@ -1077,11 +1084,11 @@ theorem ring_pre : RingPre rt S0 σ0 1 0x4000 0x5000 0x6000 tlsW scW openRingLoc
       ProverAsm.Witness.Commit.gotApart_at (g := 0x6500) (by decide +kernel) (by decide) (by decide)
         (Or.inl (by decide)),
       fun p hp ↦ regionsApart_of [(rspOf mG - BitVec.ofNat 64 S0, S0 + 8)] (scW.regions 1) (by decide) p
-        ⟨_, List.mem_singleton_self _, hp⟩⟩
+        ⟨_, List.mem_singleton_self _, hp⟩, by unfold StackOffLive Apart; decide +kernel⟩
     have hj' : j < 18016 := hj
     simp only [InRange, off]
     bv_omega
-  · rw [hargs]; exact regionsApart_of _ _ (by decide)
+  · rw [hargs, ringRodata_eq]; exact regionsApart_of _ _ (by decide +kernel)
   · show frameWord mG 104 = wordOf dm (off (BitVec.ofNat 64 (frameWord mG 18072)) 8) 8
     rw [frameWord_G 104 6 aRingClaim.toNat (by decide) rfl rfl (by decide),
       frameWord_G 18072 10 aRing.toNat (by decide) rfl rfl (by decide)]
