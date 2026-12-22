@@ -725,7 +725,7 @@ end
 
 /-! ## Leaves by their shape -/
 
-public section
+@[expose] public section
 
 /-- **What a proof reads of a leaf**: its conditions, its stop, its writes and some registers. -/
 structure LSpec where
