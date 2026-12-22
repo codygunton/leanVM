@@ -763,7 +763,7 @@ theorem slot_add_slot (F : BitVec 64) (o i : Nat) : slot F o + BitVec.ofNat 64 i
   rw [add_ofNat_add_ofNat]
 
 /-- The entry's saved words in the frame, from `F + 168` to `F + 224`. -/
-def upper (F : BitVec 64) : BitVec 64 → Prop := InRange (slot F 168) 56
+@[expose] def upper (F : BitVec 64) : BitVec 64 → Prop := InRange (slot F 168) 56
 
 /-- **The `KECCAK` table's join's end to the return**: from `.LBB507_634` with what the step reads
 (`BHyp`) and the entry `m0`'s callee-saved registers and return address in the frame (`PSaved`, at
