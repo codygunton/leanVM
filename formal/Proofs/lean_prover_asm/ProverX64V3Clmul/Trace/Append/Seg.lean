@@ -150,7 +150,8 @@ theorem setSeg_placed [Host] {K : Nat} (hp : Placed code K) : Placed setSeg (K +
 
 Each table's dispatch resizes the table's chunks and collects their pointers (`Tab`). The `MUL`,
 `SET`, `DEREF` and `JUMP` tables' run the same code but for the table's place in the `RowSet` and its
-rows' size; the `XOR` table's copy is that code too, at other directives, its resize not. A table's
+rows' size; the `XOR` table's copy is that code too, at other directives, its resize not; the
+`KECCAK` table's code is other code, with other registers. A table's
 segment runs from its chunk count (the `SET` table's `.LBB507_222`) to its job (`.LBB507_254`, the
 `SET` table's directive 203). -/
 
@@ -360,10 +361,51 @@ theorem xorRsz_in_code : xorRsz.IsInfixAt code b11Offset := by
   have h11 := isInfixAt_append_of' b11_in_code b11_next h12
   exact h11
 
+def kecRsz : List Directive := b663 ++ (b664 ++ (b665 ++ (b666 ++ (b667 ++ (b668 ++ (b669 ++ (b670 ++ (b671 ++ (b672 ++ (b673 ++ (b674 ++ (b675 ++ (b676 ++ (b677 ++ (b678 ++ (b679 ++ (b680 ++ (b681 ++ (b682 ++ (b683 ++ (b684 ++ (b685 ++ (b686 ++ (b687 ++ (b688 ++ (b689 ++ (b690 ++ (b691 ++ (b692 ++ (b693 ++ (b694 ++ (b695 ++ (b696 ++ (b697))))))))))))))))))))))))))))))))))
+
+theorem kecRsz_in_code : kecRsz.IsInfixAt code b663Offset := by
+  have h697 : b697.IsInfixAt code b697Offset := b697_in_code
+  have h696 := isInfixAt_append_of' b696_in_code b696_next h697
+  have h695 := isInfixAt_append_of' b695_in_code b695_next h696
+  have h694 := isInfixAt_append_of' b694_in_code b694_next h695
+  have h693 := isInfixAt_append_of' b693_in_code b693_next h694
+  have h692 := isInfixAt_append_of' b692_in_code b692_next h693
+  have h691 := isInfixAt_append_of' b691_in_code b691_next h692
+  have h690 := isInfixAt_append_of' b690_in_code b690_next h691
+  have h689 := isInfixAt_append_of' b689_in_code b689_next h690
+  have h688 := isInfixAt_append_of' b688_in_code b688_next h689
+  have h687 := isInfixAt_append_of' b687_in_code b687_next h688
+  have h686 := isInfixAt_append_of' b686_in_code b686_next h687
+  have h685 := isInfixAt_append_of' b685_in_code b685_next h686
+  have h684 := isInfixAt_append_of' b684_in_code b684_next h685
+  have h683 := isInfixAt_append_of' b683_in_code b683_next h684
+  have h682 := isInfixAt_append_of' b682_in_code b682_next h683
+  have h681 := isInfixAt_append_of' b681_in_code b681_next h682
+  have h680 := isInfixAt_append_of' b680_in_code b680_next h681
+  have h679 := isInfixAt_append_of' b679_in_code b679_next h680
+  have h678 := isInfixAt_append_of' b678_in_code b678_next h679
+  have h677 := isInfixAt_append_of' b677_in_code b677_next h678
+  have h676 := isInfixAt_append_of' b676_in_code b676_next h677
+  have h675 := isInfixAt_append_of' b675_in_code b675_next h676
+  have h674 := isInfixAt_append_of' b674_in_code b674_next h675
+  have h673 := isInfixAt_append_of' b673_in_code b673_next h674
+  have h672 := isInfixAt_append_of' b672_in_code b672_next h673
+  have h671 := isInfixAt_append_of' b671_in_code b671_next h672
+  have h670 := isInfixAt_append_of' b670_in_code b670_next h671
+  have h669 := isInfixAt_append_of' b669_in_code b669_next h670
+  have h668 := isInfixAt_append_of' b668_in_code b668_next h669
+  have h667 := isInfixAt_append_of' b667_in_code b667_next h668
+  have h666 := isInfixAt_append_of' b666_in_code b666_next h667
+  have h665 := isInfixAt_append_of' b665_in_code b665_next h666
+  have h664 := isInfixAt_append_of' b664_in_code b664_next h665
+  have h663 := isInfixAt_append_of' b663_in_code b663_next h664
+  exact h663
+
 /-- `do_reserve_and_handle`'s call on a table's chunks' `Vec` (the `SET` table's `.LBB507_299`). -/
 def setRsv : List Directive := b358 ++ b359
 def mulRsv : List Directive := b227 ++ b228
 def xorRsv : List Directive := b96 ++ b97
+def kecRsv : List Directive := b750 ++ b751
 def derefRsv : List Directive := b488 ++ b489
 def jumpRsv : List Directive := b618 ++ b619
 
@@ -398,6 +440,11 @@ structure Tab where
 (`Xor.lean`); its copy is, at its own directives. -/
 def xorTab : Tab := ⟨0, 393216, xorRsz, xorRsv, b846, b859, ".LRowSetAppend_83", ".LRowSetAppend_11",
   ".LRowSetAppend_689", ".LRowSetAppend_696", 47, 50, 105, 144, 154, 167, 182, 195⟩
+
+/-- The `KECCAK` table: `RowSet.keccak` at 160, 176-byte rows. Its resize and copy are not the `SET`
+table's code (`Keccak.lean`, `KeccakCopy.lean`). -/
+def kecTab : Tab := ⟨160, 2883584, kecRsz, kecRsv, b856, b869, ".LRowSetAppend_622", ".LRowSetAppend_548",
+  ".LRowSetAppend_694", ".LRowSetAppend_701", 51, 55, 109, 148, 158, 171, 186, 199⟩
 
 /-- The `MUL` table: `RowSet.mul` at 32, 24-byte rows. -/
 def mulTab : Tab := ⟨32, 393216, mulRsz, mulRsv, b848, b861, ".LRowSetAppend_191", ".LRowSetAppend_116",
@@ -440,6 +487,14 @@ theorem xorTab_at [Host] {K : Nat} (hp : Placed code K) :
     Placed.infix hp (isInfixAt_append_of' b96_in_code b96_next b97_in_code)
       (append_ne_nil (ne_nil_of_length b96_length (by decide))),
     Placed.infix hp b859_in_code (ne_nil_of_length b859_length (by decide))⟩
+
+theorem kecTab_at [Host] {K : Nat} (hp : Placed code K) :
+    kecTab.At (K + b663Offset) (K + b856Offset) (K + b750Offset) (K + b869Offset) :=
+  ⟨Placed.infix hp kecRsz_in_code (append_ne_nil (ne_nil_of_length b663_length (by decide))),
+    Placed.infix hp b856_in_code (ne_nil_of_length b856_length (by decide)),
+    Placed.infix hp (isInfixAt_append_of' b750_in_code b750_next b751_in_code)
+      (append_ne_nil (ne_nil_of_length b750_length (by decide))),
+    Placed.infix hp b869_in_code (ne_nil_of_length b869_length (by decide))⟩
 
 theorem mulTab_at [Host] {K : Nat} (hp : Placed code K) :
     mulTab.At (K + b141Offset) (K + b848Offset) (K + b227Offset) (K + b861Offset) :=
