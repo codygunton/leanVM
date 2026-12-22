@@ -369,30 +369,61 @@ def LayerAt (R : LaneReps) (d : DataMem) (a vp : BitVec 64) (vcap : Nat) (st : L
       ∀ i (h : i < st.groups.size), GroupAt R d (off p (1536 * i)) st.groups[i]) ∧
     (∃ p, VecAt d (off a 72) p st.ones.length ∧ RangesAt d p st.ones) ∧ UsizeAt d (off a 96) st.logicalRows
 
-/-- `leave_groups`' entry state, with the lanes' meaning `R`: the runtime at `σ`; the state `st` at RDI, its rows'
-buffer a live heap block (or none); the state apart, off the stack, none of the runtime's. -/
-def LeaveGroupsPre [Kraken.Labels] (R : LaneReps) (rt : Runtime) (S : Nat) (σ : RtState) (st : Layer) (vp : BitVec 64)
-    (vcap : Nat) (m : MachineData) : Prop :=
-  RtPre rt S σ m ∧ LayerAt R m.dmem (reg m .rdi) vp vcap st ∧ (vcap = 0 ∨ (vp, 24 * vcap) ∈ σ.live) ∧
-    Regions σ m S [(reg m .rdi, 104)]
+/-- A `QuaternaryLayerState`'s buffers: `values`' (scalars, 24 bytes), `groups`' and `spare`'s (groups, 1536
+bytes) capacities and pointers, and `ones`' pointer. -/
+structure LayerBufs where
+  vp : BitVec 64
+  vcap : Nat
+  gp : BitVec 64
+  gcap : Nat
+  sp : BitVec 64
+  scap : Nat
+  op : BitVec 64
 
-/-- `leave_groups`' return: the state is the model's `leaveGroups`, its rows in a buffer of the old one or a fresh
-one; every live block but the old rows' kept; memory changed only in the state, its buffers, the runtime's memory
-and the stack. The runtime does not own the state's 104 bytes: only its old buffers may be freed. -/
-def LeaveGroupsPost [Kraken.Labels] (R : LaneReps) (rt : Runtime) (S : Nat) (σ : RtState) (st : Layer) (vp : BitVec 64)
-    (vcap : Nat) (m m' : MachineData) : Prop :=
-  ∃ σ' vp' vcap', RtPost rt S σ σ' (fun p ↦ InRange (reg m .rdi) 104 p ∨ InRange vp (24 * vcap) p ∨
-      ∃ g, BitVec.ofNat 64 (wordOf m.dmem (off (reg m .rdi) 32) 8) = g ∧ InRange g (1536 * st.groups.size) p)
-      m m' ∧
-    (∀ b ∈ σ.live, b ≠ (vp, 24 * vcap) → b ∈ σ'.live) ∧
+/-- The heap blocks the state owns: `values`', `groups`' and `spare`'s, each unless its capacity is `0`. -/
+def LayerBufs.blocks (b : LayerBufs) : List (BitVec 64 × Nat) :=
+  [(b.vp, 24 * b.vcap), (b.gp, 1536 * b.gcap), (b.sp, 1536 * b.scap)].filter (0 < ·.2)
+
+/-- The state at `a` holds the buffers `b`: the words `0`, `8` (`values`), `24`, `32` (`groups`), `48`, `56`
+(`spare`) and `80` (`ones`' pointer). -/
+def LayerBufs.At (d : DataMem) (a : BitVec 64) (b : LayerBufs) : Prop :=
+  UsizeAt d a b.vcap ∧ UsizeAt d (off a 8) b.vp.toNat ∧ UsizeAt d (off a 24) b.gcap ∧
+    UsizeAt d (off a 32) b.gp.toNat ∧ UsizeAt d (off a 48) b.scap ∧ UsizeAt d (off a 56) b.sp.toNat ∧
+    UsizeAt d (off a 80) b.op.toNat
+
+/-- `leave_groups`' entry state, with the lanes' meaning `R`: the runtime at `σ`, the direction flag clear; the
+state `st` at RDI with the buffers `b`, its blocks live; the groups' bytes below `2^63` (the rows' block, which
+`malloc` takes unchecked); the state, the `ones` and the blocks apart, off the stack, none of the runtime's; the
+`ones` sorted, and every group the fold left unwritten covered by them (the Rust reads only written groups,
+`assume_init`'s obligation): the model's layers have both (`Model.Gkr.Vertical.sorted_ones`, `none_covered`). -/
+def LeaveGroupsPre [Kraken.Labels] (R : LaneReps) (rt : Runtime) (S : Nat) (σ : RtState) (st : Layer)
+    (b : LayerBufs) (m : MachineData) : Prop :=
+  RtPre rt S σ m ∧ m.df = false ∧ LayerAt R m.dmem (reg m .rdi) b.vp b.vcap st ∧ b.At m.dmem (reg m .rdi) ∧
+    (∀ x ∈ b.blocks, x ∈ σ.live) ∧ 1536 * st.groups.size < 2 ^ 63 ∧
+    Regions σ m S ((reg m .rdi, 104) :: (b.op, 16 * st.ones.length) :: b.blocks) ∧
+    ProverAsm.Model.Gkr.Sorted st.ones ∧ ∀ i (h : i < st.groups.size), st.groups[i] = none →
+      ProverAsm.Model.Gkr.Vertical.covered st.ones (16 * i) (16 * i + 16) = true
+
+/-- `leave_groups`' return: the state is the model's `leaveGroups`, with the buffers `b'`, its blocks live. With no
+groups the code returns at once (directive 10, `je` to `.LBB397_37`) and `b' = b`; otherwise it writes the rows in a
+fresh block from `malloc` (directive 21), frees `b`'s blocks (directives 233, 242, 251) and leaves no `groups` or
+`spare` and the same `ones`. Every live block but `b`'s kept; memory changed only in the state, `b`'s blocks, the
+runtime's memory and the stack; the direction flag clear. The runtime does not own the state's 104 bytes: only its
+old blocks may be freed. -/
+def LeaveGroupsPost [Kraken.Labels] (R : LaneReps) (rt : Runtime) (S : Nat) (σ : RtState) (st : Layer)
+    (b : LayerBufs) (m m' : MachineData) : Prop :=
+  ∃ σ' b', RtPost rt S σ σ' (InRegions ((reg m .rdi, 104) :: b.blocks)) m m' ∧ m'.df = false ∧
+    (∀ x ∈ σ.live, x ∉ b.blocks → x ∈ σ'.live) ∧ (∀ x ∈ b'.blocks, x ∈ σ'.live) ∧
     Statement.TranscriptTier.NotOwned σ' [(reg m .rdi, 104)] ∧
-    LayerAt R m'.dmem (reg m .rdi) vp' vcap' (ProverAsm.Model.Gkr.LayerState.leaveGroups st) ∧
-    ((vp', vcap') = (vp, vcap) ∨ Owned S σ σ' (InRange vp (24 * vcap)) m m' vp' (24 * vcap'))
+    LayerAt R m'.dmem (reg m .rdi) b'.vp b'.vcap (ProverAsm.Model.Gkr.LayerState.leaveGroups st) ∧
+    b'.At m'.dmem (reg m .rdi) ∧ b'.op = b.op ∧
+    (b' = b ∨ b'.gcap = 0 ∧ b'.scap = 0 ∧ Fresh S σ σ' m m' b'.vp (24 * b'.vcap))
 
-/-- **`leave_groups`' contract**, with the lanes' meaning `R`. -/
+/-- **`leave_groups`' contract**, with the lanes' meaning `R`. It is proved at `R = Bus.X64.Products.Closure.lanes`, the
+field library's lanes: the code copies a group's words, which mean its lanes only through them. -/
 def LeaveGroupsSpec [Host] (R : LaneReps) (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ st vp vcap, SpecOrStop (Kraken.label! leaveGroupsLabel) (LeaveGroupsPre R rt S σ st vp vcap)
-    (LeaveGroupsPost R rt S σ st vp vcap)
+  ∀ σ st b, SpecOrStop (Kraken.label! leaveGroupsLabel) (LeaveGroupsPre R rt S σ st b)
+    (LeaveGroupsPost R rt S σ st b)
 
 /-! ## `vertical::Message::flush` -/
 
