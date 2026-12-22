@@ -56,6 +56,19 @@ YMM9 the mask. -/
 def NextOk (S : SState) (rc' : Int) (di' lo hi : Nat) : Bool :=
   Transpose.NextOk lanesT S (stageRegs rc' di') stageVregs lo hi
 
+/-- The rows' size: 64 rows of a word, `64` bytes apart. -/
+def rowsSize : Nat := 4040
+
+/-- The rows' region: after the frame and the constants. -/
+def rowsRegion : Nat := 6
+
+/-- **The gather's template**: the stage template's frame and constants (`lanesT`), RAX and R14 the
+ghosts 18 and 19, the frame word at `64` the ghost 27, YMM9 the mask, and region 6 the 64 rows,
+read only, at the address the code forms (an alias over the three ghosts). -/
+def gS : SState :=
+  (lanesT.tpl [(.rax, .var 18), (.r14, .var 19)] stageVregs [rowsSize] [(rowsAddr, rowsRegion, 0)]
+    [⟨0, 64, 8, .var 27⟩]).S
+
 section
 variable [Kraken.Labels]
 

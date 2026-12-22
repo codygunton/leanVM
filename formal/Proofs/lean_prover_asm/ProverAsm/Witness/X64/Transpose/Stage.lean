@@ -28,7 +28,7 @@ the constant `T.tables[r]` at its label, read only, its bytes known in words of 
 - `stage_last`, `stage_step`: a stage run from a machine state with `StageOk`: the machine reaches
   the walk's end, the registers the leaf keeps kept, memory outside the written range of the frame
   the start's, and (`stage_step`) `StageOk` again for the next stage.
-- `ChunkOk`, `TabOk`, `tabW`, `stage_bits`: every bit of 64 frame words of a leaf has a source in a
+- `RowOk`, `TabOk`, `tabW`, `stage_bits`: every bit of 64 frame words of a leaf has a source in a
   window of 64 words at the start, by a literal source table checked one row at a time.
 -/
 
@@ -175,10 +175,10 @@ def NextOk (T : Setting) (S : SState) (regs : List (Reg64 × Sym)) (vregs : List
 /-! ### Source tables
 
 A leaf's frame words are a permutation of bits of the start's words. The check is split so that
-the kernel evaluates each word's form (`bitsOf`) once: a stage's source table (`src_table`,
-`ProverAsm.Witness.X64.Transpose.SrcTable`) is a literal, row `z` the sources of the bits of the
-leaf's word `z`, and one theorem per chunk of 8 bits of a row (`ChunkOk`) checks it against the
-leaf. -/
+the kernel evaluates each word's form (`bitsOf`) once: a stage's source table is a literal
+(written by `scripts/transpose-tables.lean`), row `z` the sources of the bits of the leaf's word
+`z`, and one theorem per row (`RowOk`, `src_rows` in `ProverAsm.Witness.X64.Transpose.SrcTable`)
+checks it against the leaf. An entry `64 w + c'` is bit `c'` of word `w`. -/
 
 /-- A form's source: bit `c'` of the word at `o'` of region `r` at the start, when the form is that
 one bit. -/
@@ -194,37 +194,39 @@ def srcOf (S : SState) (o c : Nat) : Option (Nat × Nat × Nat) :=
 def wordSrcs (S : SState) (o : Nat) : List (Option (Nat × Nat × Nat)) :=
   (bitsOf (loadSym S.mem 0 o 8)).map termSrc
 
-/-- A table's row as sources: entry `(w, c')` is bit `c'` of word `w` of region `r` from `lo`, words
-`stride` bytes apart. -/
-def rowSrcs (r lo stride : Nat) (row : List (Nat × Nat)) : List (Option (Nat × Nat × Nat)) :=
-  row.map fun p ↦ some (r, lo + stride * p.1, p.2)
+/-- A table's row as sources: entry `64 w + c'` is bit `c'` of word `w` of region `r` from `lo`,
+words `stride` bytes apart. -/
+def rowSrcs (r lo stride : Nat) (row : List Nat) : List (Option (Nat × Nat × Nat)) :=
+  row.map fun e ↦ some (r, lo + stride * (e / 64), e % 64)
 
-/-- A table's row has 64 entries, each a bit of one of 64 words. -/
-def RowShape (row : List (Nat × Nat)) : Bool :=
-  row.length == 64 && row.all fun p ↦ decide (p.1 < 64) && decide (p.2 < 64)
+/-- **A row of a source table**: 64 entries, each a bit of one of 64 words, the sources of the 64
+bits of the leaf's frame word `base + 8 z`. -/
+def RowOk (S : SState) (base r lo stride z : Nat) (row : List Nat) : Bool :=
+  row.length == 64 && row.all (· < 4096) && wordSrcs S (base + 8 * z) == rowSrcs r lo stride row
 
-/-- **A chunk of a row of a source table**: bits `8 k` to `8 k + 7` of the leaf's frame word
-`base + 8 z` have the row's sources. A chunk, not the row, is one kernel check, to bound the
-memory of each. -/
-def ChunkOk (S : SState) (base r lo stride z k : Nat) (row : List (Nat × Nat)) : Bool :=
-  ((wordSrcs S (base + 8 * z)).drop (8 * k)).take 8 == ((rowSrcs r lo stride row).drop (8 * k)).take 8
+/-- The row of a leaf's source table, as `scripts/transpose-tables.lean` computes it. -/
+def srcRow (S : SState) (base lo stride z : Nat) : List Nat :=
+  (wordSrcs S (base + 8 * z)).map fun
+    | some (_, o', c') => 64 * ((o' - lo) / stride) + c'
+    | none => 0
 
 /-- `P z` for every `z < n`, as `n` conjuncts. -/
 def AllBelow (P : Nat → Prop) : Nat → Prop
   | 0 => True
   | n + 1 => AllBelow P n ∧ P n
 
-/-- **A source table**: every row's shape and chunks checked. -/
-abbrev TabOk (S : SState) (base r lo stride : Nat) (tab : List (List (Nat × Nat))) : Prop :=
-  AllBelow (fun z ↦ RowShape (tab.getD z []) = true ∧
-    AllBelow (fun k ↦ ChunkOk S base r lo stride z k (tab.getD z []) = true) 8) 64
+/-- **A source table**: every row checked. -/
+abbrev TabOk (S : SState) (base r lo stride : Nat) (tab : List (List Nat)) : Prop :=
+  AllBelow (fun z ↦ RowOk S base r lo stride z (tab.getD z []) = true) 64
 
 /-- A table's entry: the source word and bit of bit `c` of word `z`. -/
-def tabW (tab : List (List (Nat × Nat))) (z c : Nat) : Nat × Nat := (tab.getD z []).getD c (0, 0)
+def tabW (tab : List (List Nat)) (z c : Nat) : Nat × Nat :=
+  let e := (tab.getD z []).getD c 0
+  (e / 64, e % 64)
 
 /-- A table's entry at a word and bit, the pair matched first, so that the kernel evaluates it
 once when tables are composed. -/
-def tabAt (tab : List (List (Nat × Nat))) : Nat × Nat → Nat × Nat
+def tabAt (tab : List (List Nat)) : Nat × Nat → Nat × Nat
   | (z, c) => tabW tab z c
 
 end
@@ -647,7 +649,7 @@ public theorem keeps_get {S : SState} {rs : List Reg64} (h : Keeps S rs = true) 
 
 public section
 
-theorem tabAt_eq (tab : List (List (Nat × Nat))) (p : Nat × Nat) :
+theorem tabAt_eq (tab : List (List Nat)) (p : Nat × Nat) :
     tabAt tab p = tabW tab p.1 p.2 := rfl
 
 theorem AllBelow.get {P : Nat → Prop} : ∀ {n : Nat}, AllBelow P n → ∀ z < n, P z
@@ -671,26 +673,22 @@ theorem srcOf_eq (S : SState) (o c : Nat) : srcOf S o c = (wordSrcs S o).getD c 
   (getD_map_none termSrc rfl _ c).symm
 
 /-- **A checked table gives each bit's source.** -/
-theorem tabOk_src {S : SState} {base r lo stride : Nat} {tab : List (List (Nat × Nat))}
+theorem tabOk_src {S : SState} {base r lo stride : Nat} {tab : List (List Nat)}
     (h : TabOk S base r lo stride tab) {z c : Nat} (hz : z < 64) (hc : c < 64) :
     srcOf S (base + 8 * z) c = some (r, lo + stride * (tabW tab z c).1, (tabW tab z c).2) ∧
       (tabW tab z c).1 < 64 ∧ (tabW tab z c).2 < 64 := by
-  obtain ⟨hsh, hch⟩ := h.get z hz
-  simp only [RowShape, Bool.and_eq_true, beq_iff_eq, List.all_eq_true, decide_eq_true_eq] at hsh
-  obtain ⟨hlen, hb⟩ := hsh
+  have hrow := h.get z hz
+  simp only [RowOk, Bool.and_eq_true, beq_iff_eq, List.all_eq_true, decide_eq_true_eq] at hrow
+  obtain ⟨⟨hlen, hb⟩, he⟩ := hrow
   obtain ⟨row, hrow⟩ : ∃ row, tab.getD z [] = row := ⟨_, rfl⟩
-  rw [hrow] at hlen hb hch
+  rw [hrow] at hlen hb he
   have hc' : c < row.length := by omega
-  have hw : tabW tab z c = row[c] := by
+  have hw : tabW tab z c = (row[c] / 64, row[c] % 64) := by
     rw [tabW, hrow, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hc', Option.getD_some]
   have hbc := hb _ (List.getElem_mem hc')
-  have he := beq_iff_eq.mp (hch.get (c / 8) (by omega))
-  have hget := congrArg (fun l : List (Option (Nat × Nat × Nat)) ↦ l[c % 8]?) he
-  simp only [List.getElem?_take, List.getElem?_drop, show c % 8 < 8 from Nat.mod_lt _ (by decide),
-    ↓reduceIte, show 8 * (c / 8) + c % 8 = c by omega] at hget
-  rw [srcOf_eq, List.getD_eq_getElem?_getD, hget, hw]
-  refine ⟨?_, hbc.1, hbc.2⟩
-  rw [rowSrcs, List.getElem?_map, List.getElem?_eq_getElem hc']
+  rw [srcOf_eq, he, hw]
+  refine ⟨?_, by simp only; omega, by simp only; omega⟩
+  rw [List.getD_eq_getElem?_getD, rowSrcs, List.getElem?_map, List.getElem?_eq_getElem hc']
   rfl
 
 variable [Kraken.Labels] {T : Setting}
@@ -699,7 +697,7 @@ variable [Kraken.Labels] {T : Setting}
 source's bit at the start. -/
 theorem stage_bits {m d : MachineData} {S : SState} {regs : List (Reg64 × Sym)}
     {vregs : List (RegMm × List Sym)} (h : StageOk T m regs vregs) (hf : FormsOk regs vregs = true)
-    (hm : Match (T.env m) S d) {base lo : Nat} {tab : List (List (Nat × Nat))}
+    (hm : Match (T.env m) S d) {base lo : Nat} {tab : List (List Nat)}
     (hs : TabOk S base 0 lo 8 tab) (hb : base + 512 ≤ T.frameSize) (hlo : lo + 512 ≤ T.frameSize)
     {z c : Nat} (hz : z < 64) (hc : c < 64) :
     (word d.dmem (rspOf m + BitVec.ofNat 64 (base + 8 * z))).getLsbD c =

@@ -4,6 +4,8 @@ public import ProverAsm.Witness.X64.Lanes.Stage
 public meta import ProverAsm.Witness.X64.Lanes.Stage
 public import ProverAsm.Witness.X64.Transpose.SrcTable
 public meta import ProverAsm.Witness.X64.Transpose.SrcTable
+public import ProverAsm.Witness.X64.Lanes.SrcTables
+public meta import ProverAsm.Witness.X64.Lanes.SrcTables
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.Closure1Closure1
@@ -20,7 +22,7 @@ The checks of the walks' leaves are here, where the leaves are defined (a check 
 would need their bodies, which the module system does not export):
 - `wG_next`, `w8_next`, ...: each leaf is the next stage's start, its writes in the frame;
 - `wGSrc`, `w8Src`, ...: each bit of the leaf's frame words has one source bit, by a source table
-  checked one row at a time (`src_table`), and `transpose_ok`: the composed sources are the
+  checked one row at a time (`src_rows`), and `transpose_ok`: the composed sources are the
   transpose (`TransposeRow`, one kernel check per word);
 - `wG_regs`, `w8_keeps`, ..., `wFix_regs`: the registers the word loop needs after the transpose.
 -/
@@ -28,23 +30,6 @@ would need their bodies, which the module system does not export):
 namespace ProverAsm.Witness.X64.Lanes
 
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.KeccakGkr.Closure1Closure1
-
-@[expose] public section
-
-/-- The rows' size: 64 rows of a word, `64` bytes apart. -/
-def rowsSize : Nat := 4040
-
-/-- The rows' region: after the frame and the constants. -/
-def rowsRegion : Nat := 6
-
-/-- **The gather's template**: the stage template's frame and constants (`lanesT`), RAX and R14 the
-ghosts 18 and 19, the frame word at `64` the ghost 27, YMM9 the mask, and region 6 the 64 rows,
-read only, at the address the code forms (an alias over the three ghosts). -/
-def gS : SState :=
-  (lanesT.tpl [(.rax, .var 18), (.r14, .var 19)] stageVregs [rowsSize] [(rowsAddr, rowsRegion, 0)]
-    [⟨0, 64, 8, .var 27⟩]).S
-
-end
 
 -- One declaration at a time, to bound the memory of this module's kernel checks.
 set_option Elab.async false
@@ -63,17 +48,17 @@ sym_walk w1 := run code (jumpTable code) [368] 359 (stageS 736)
 
 sym_walk wFix := run code (jumpTable code) [508] 368 (stageS 1248 16)
 
-src_table wGSrc := wG.S0, 704, 6, 0, 64
+src_rows wGSrc := wG.S0, 704, 6, 0, 64
 
-src_table w8Src := w8.S0, 704, 0, 704, 8
+src_rows w8Src := w8.S0, 704, 0, 704, 8
 
-src_table w4Src := w4.S0, 704, 0, 704, 8
+src_rows w4Src := w4.S0, 704, 0, 704, 8
 
-src_table w2Src := w2.S0, 704, 0, 704, 8
+src_rows w2Src := w2.S0, 704, 0, 704, 8
 
-src_table w1Src := w1.S0, 704, 0, 704, 8
+src_rows w1Src := w1.S0, 704, 0, 704, 8
 
-src_table wFixSrc := wFix.S0, 96, 0, 704, 8
+src_rows wFixSrc := wFix.S0, 96, 0, 704, 8
 
 end
 
@@ -125,7 +110,7 @@ public theorem wFix_regs : Transpose.Keeps wFix.S0 keepRegs = true ∧ wFix.S0.r
 
 public section
 
-decide_below transpose_ok := TransposeRow, 64
+decide_rows transpose_ok := TransposeRow
 
 end
 

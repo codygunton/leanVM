@@ -2,8 +2,10 @@ module
 
 public import ProverAsm.Witness.X64.Transpose.SrcTable
 public meta import ProverAsm.Witness.X64.Transpose.SrcTable
-public import ProverAsm.Witness.X64.Tramp.Interfaces
-public meta import ProverAsm.Witness.X64.Tramp.Interfaces
+public import ProverAsm.Witness.X64.Tramp.Slice.SrcTables
+public meta import ProverAsm.Witness.X64.Tramp.Slice.SrcTables
+public import ProverAsm.Witness.X64.Tramp.Slice.Setting
+public meta import ProverAsm.Witness.X64.Tramp.Slice.Setting
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 
@@ -24,23 +26,13 @@ checked by the kernel (`sym_walk`):
 
 The checks of the leaves are here, where the leaves are defined, by the kernel: each is the next
 stage's start (`s0_next`, ...), keeps the loops' registers (`s0_keeps`, ...), each bit of its frame
-words has one source bit (the source tables `s0Src`, ..., `src_table`), and the composed sources are the transpose
+words has one source bit (the source tables `s0Src`, ..., `src_rows`), and the composed sources are the transpose
 (`transpose_ok`).
 -/
 
 namespace ProverAsm.Witness.X64.Tramp.Slice
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Witness.X64.Transpose
-
-@[expose] public section
-
-/-- **The slice's transpose's setting.** -/
-def runT : Setting where
-  code := runCode
-  frameSize := frameBytes
-  tables := runTables
-
-end
 
 -- One declaration at a time, to bound the memory of this module's kernel checks.
 set_option Elab.async false
@@ -57,15 +49,15 @@ sym_walk s3 := run runT.code (jumpTable runT.code) [346] 318 (stageS runT)
 
 sym_walk s4 := run runT.code (jumpTable runT.code) [484] 346 (stageS runT)
 
-src_table s0Src := s0.S0, 768, 0, 256, 8
+src_rows s0Src := s0.S0, 768, 0, 256, 8
 
-src_table s1Src := s1.S0, 768, 0, 768, 8
+src_rows s1Src := s1.S0, 768, 0, 768, 8
 
-src_table s2Src := s2.S0, 768, 0, 768, 8
+src_rows s2Src := s2.S0, 768, 0, 768, 8
 
-src_table s3Src := s3.S0, 768, 0, 768, 8
+src_rows s3Src := s3.S0, 768, 0, 768, 8
 
-src_table s4Src := s4.S0, 256, 0, 768, 8
+src_rows s4Src := s4.S0, 256, 0, 768, 8
 
 end
 
@@ -100,7 +92,7 @@ public theorem s4_keeps : Keeps s4.S0 (.r9 :: keptRegs) = true := by decide +ker
 
 public section
 
-decide_below transpose_ok := TransposeRow, 64
+decide_rows transpose_ok := TransposeRow
 
 end
 

@@ -28,7 +28,7 @@ variable [Kraken.Labels]
 /-- **A stage's bits**: bit `c` of word `z` from `base` at a leaf with every source is its source's
 bit at the start. -/
 theorem stage_bits {m d : MachineData} {S : SState} {rc : Int} {di base : Nat}
-    {tab : List (List (Nat × Nat))} (h : StageOk m rc di) (hm : Match (stageEnv m) S d)
+    {tab : List (List Nat)} (h : StageOk m rc di) (hm : Match (stageEnv m) S d)
     (hs : Transpose.TabOk S base 0 704 8 tab) (hb : base + 512 ≤ frameSize) {z c : Nat}
     (hz : z < 64) (hc : c < 64) :
     (word d.dmem (rspOf m + BitVec.ofNat 64 (base + 8 * z))).getLsbD c =
