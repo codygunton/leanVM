@@ -196,7 +196,8 @@ theorem heap_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c
         Eventually (step1 Host.exe) (BitsOut c k s L m v (.heap ptr) nbits) st1 := by
       intro x' R cont hQ
       refine hon.memCall_leaf hwf1 hmB hrspB hwwB hffB hpcB (hH s.σ s.hm s.mem s.tb)
-        (fun hP ↦ ⟨by rw [hrsi1]; exact hP, by rw [hrsi1, hrdi1]; exact hout⟩) (x' := x')
+        (fun hP ↦ ⟨by rw [hrsi1]; exact hP, by rw [hrsi1, hrdi1]; exact hout,
+          hon.unwrittenOk hrsp1 hk1 hs1 (fun p hp ↦ (hW1 p hp).2.1) (o := 144) (by decide) hrdi1⟩) (x' := x')
         (fun m' hq ↦ hQ m' (by
           dsimp only at hq
           rw [hu32, hrsi1, hrdi1] at hq
