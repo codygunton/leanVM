@@ -1,7 +1,6 @@
 module
 
 public import ProverAsm.Witness.X64.Lanes.CommitWalks
-public import ProverAsm.Heavy
 public meta import ProverAsm.Witness.X64.Lanes.CommitWalks
 
 /-!

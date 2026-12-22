@@ -114,6 +114,10 @@ theorem wR1_w328 : ∀ i < 8, findWrite 0 (320 + 8 + i) wR1.S0.mem = some (rdS, 
 theorem wR1_w296 : ∀ i < 8, findWrite 0 (288 + 8 + i) wR1.S0.mem = some (rtS, i) := by
   decide +kernel
 
+theorem wR1_w264 : ∀ i < 8,
+    findWrite 0 (256 + 8 + i) wR1.S0.mem = some (.bin .add .W64 (.reg .r14) (.lit 1), i) := by
+  decide +kernel
+
 theorem wR2_leaf : run code (jumpTable code) [rlAt] rc1Ret r2T.S =
     some [⟨[], wR2.S0, .at rlAt⟩] := wR2
 
