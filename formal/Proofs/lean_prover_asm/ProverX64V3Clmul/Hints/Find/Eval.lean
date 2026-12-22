@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Hints.Find.Exec
 public import ProverX64V3Clmul.Hints.Find.Facts
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `GPow::find`'s symbolic values, evaluated
@@ -47,10 +48,15 @@ theorem tagC_eval {e : Nat} (he : e < 64) (h9 : env.regs .r9 = BitVec.ofNat 64 e
   congr 1
   · rw [show b.toNat = b.toBitVec.toNat from rfl, BitVec.ofNat_toNat]
     generalize b.toBitVec = bb
-    bv_decide
+    apply BitVec.eq_of_getLsbD_eq
+    intro i hi
+    interval_cases i <;> simp
   · generalize (env.regs .r12).ushiftRight e = z
     have h : (((z.setWidth 32 &&& (7#64).setWidth 32).setWidth 64).setWidth 32).setWidth 64 =
-        z &&& 7#64 := by bv_decide
+        z &&& 7#64 := by
+      apply BitVec.eq_of_getLsbD_eq
+      intro i hi
+      interval_cases i <;> simp
     rw [← h]
     generalize z.setWidth 32 &&& (7#64).setWidth 32 = A
     have := A.isLt
@@ -73,7 +79,7 @@ theorem nbitsS_eval :
   generalize env.regs .rbx = b
   by_cases hb : 2 ≤ b.toNat
   · have h1 : (!b.ult 2#64) = true := by simp [BitVec.ult, hb]
-    have h2 : b + 18446744073709551615#64 = b - 1#64 := by bv_decide
+    have h2 : b + 18446744073709551615#64 = b - 1#64 := by rw [BitVec.sub_eq_add_neg]; rfl
     simp only [h1, ↓reduceIte, hb, h2]
     have hc : (b - 1#64).clz.toNat ≤ 64 := by
       have := (b - 1#64).clz.isLt
@@ -96,7 +102,13 @@ theorem flagS_eval :
   simp only [flagS, Sym.eval, SBool.eval, CmpOp.apply, BinOp.apply, UnOp.apply, low, ext]
   simp only [Width.bits, BitVec.setWidth_eq]
   generalize env.regs .rdx = a, env.regs .rbx = b, env.regs .rcx = c, env.regs .rax = r
-  by_cases h : a.ult b <;> simp only [h, ↓reduceIte, BitVec.replaceLow, BitVec.drop] <;> bv_decide
+  by_cases h : a.ult b <;> by_cases hr : r.getLsbD 0 <;>
+    simp only [h, hr, ↓reduceIte, BitVec.replaceLow, BitVec.drop, Bool.true_and, Bool.false_and,
+      Bool.false_eq_true] <;>
+    apply BitVec.eq_of_getLsbD_eq <;> intro i hi <;>
+    simp only [BitVec.getLsbD_setWidth, BitVec.append_eq, BitVec.getLsbD_append,
+      BitVec.getLsbD_and] <;>
+    interval_cases i <;> simp_all
 
 end
 

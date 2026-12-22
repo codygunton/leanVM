@@ -2,8 +2,8 @@ module
 
 public import ProverAsm.Model.Hints.GPow
 public import ProverAsm.Model.Hints.ByG
-public import Std.Tactic.BVDecide
 import Mathlib.Data.Nat.ModEq
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `GPow::find`'s arithmetic, against the model
@@ -54,70 +54,74 @@ theorem mixB_lt (y : BitVec 64) : (mixB y).toNat < 2 ^ 32 := by
   have := (y * mixMul).isLt
   omega
 
+/-- The machine's test of bit `0`, on the low byte. -/
+theorem lowByte_and_one (y : BitVec 64) : (y.setWidth 8 &&& 1#8 = 0#8) ↔ y.getLsbD 0 = false := by
+  constructor
+  · intro h
+    have := congrArg (fun v ↦ v.getLsbD 0) h
+    simpa using this
+  · intro h
+    apply BitVec.eq_of_getLsbD_eq
+    intro i hi
+    interval_cases i <;> simp_all
+
+/-- The model's test of bit `0`. -/
+theorem and_one_iff (y : BitVec 64) : (UInt64.ofBitVec y &&& 1 = 1) ↔ y.getLsbD 0 = true := by
+  rw [← UInt64.toBitVec_inj, UInt64.toBitVec_and, UInt64.toBitVec_ofBitVec,
+    show (1 : UInt64).toBitVec = 1#64 from rfl]
+  constructor
+  · intro h
+    have := congrArg (fun v ↦ v.getLsbD 0) h
+    simpa using this
+  · intro h
+    apply BitVec.eq_of_getLsbD_eq
+    intro i hi
+    interval_cases i <;> simp_all
+
 /-- The machine's division by `g` is the model's. -/
 theorem divByG_eq (y : BitVec 64) : (divByG ⟨UInt64.ofBitVec y⟩).lane.toBitVec = divB y := by
   unfold divByG divB
-  by_cases h : y.setWidth 8 &&& 1#8 = 0#8
-  · have h' : ¬ (UInt64.ofBitVec y &&& 1 = 1) := by
-      intro he
-      have := congrArg UInt64.toBitVec he
-      simp only [UInt64.toBitVec_and] at this
-      revert h this
-      generalize y = z
-      bv_decide
-    simp only [h', ↓reduceIte, h, UInt64.toBitVec_shiftRight]
-    rfl
-  · have h' : UInt64.ofBitVec y &&& 1 = 1 := by
-      apply UInt64.toBitVec_inj.mp
-      simp only [UInt64.toBitVec_and]
-      revert h
-      generalize y = z
-      bv_decide
-    simp only [h', ↓reduceIte, h, UInt64.toBitVec_or, UInt64.toBitVec_shiftRight,
+  by_cases h0 : y.getLsbD 0 = true
+  · have h1 : UInt64.ofBitVec y &&& 1 = 1 := (and_one_iff y).mpr h0
+    have h2 : ¬ (y.setWidth 8 &&& 1#8 = 0#8) := by rw [lowByte_and_one]; simp [h0]
+    simp only [h1, ↓reduceIte, h2, UInt64.toBitVec_or, UInt64.toBitVec_shiftRight,
       UInt64.toBitVec_xor, UInt64.toBitVec_shiftLeft]
-    revert h
-    generalize y = z
-    intro h
-    show (z ^^^ 27#64) >>> (1 % 64) ||| 1#64 <<< (63 % 64) = _
-    bv_decide
+    show (y ^^^ 27#64) >>> (1 % 64) ||| 1#64 <<< (63 % 64) = _
+    apply BitVec.eq_of_getLsbD_eq
+    intro i hi
+    interval_cases i <;> simp_all
+  · have h1 : ¬ (UInt64.ofBitVec y &&& 1 = 1) := fun h ↦ h0 ((and_one_iff y).mp h)
+    have h2 : y.setWidth 8 &&& 1#8 = 0#8 := (lowByte_and_one y).mpr (by simpa using h0)
+    simp only [h1, ↓reduceIte, h2, UInt64.toBitVec_shiftRight]
+    rfl
 
 /-- `tzcnt` of `2 ^ e`. -/
 theorem ctz_pow (e : Nat) (he : e < 64) : (BitVec.ofNat 64 (2 ^ e)).ctz = BitVec.ofNat 64 e := by
-  have hb : BitVec.ofNat 64 (2 ^ e) = 1#64 <<< BitVec.ofNat 64 e := by
-    apply BitVec.eq_of_toNat_eq
-    rw [BitVec.shiftLeft_eq', BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
-      BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show e < 2 ^ 64 by omega), Nat.shiftLeft_eq, Nat.one_mul]
-  rw [hb]
-  have : BitVec.ofNat 64 e < 64#64 := by
-    rw [BitVec.lt_def, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show e < 2 ^ 64 by omega)]
-    exact he
-  generalize BitVec.ofNat 64 e = f at this ⊢
-  bv_decide
-
-/-- `lzcnt` bounds its argument. -/
-theorem clz_bounds (x : BitVec 64) (hx : x ≠ 0) :
-    1#64 <<< (63#64 - x.clz) ≤ x ∧ x >>> (64#64 - x.clz) = 0#64 ∧ x.clz < 64#64 := by
-  bv_decide
+  have hbit : ∀ i, (BitVec.ofNat 64 (2 ^ e)).getLsbD i = decide (i = e) := by
+    intro i
+    rw [BitVec.getLsbD_ofNat, Nat.testBit_two_pow]
+    by_cases h : i = e
+    · subst h; simp [he]
+    · simp [h, Ne.symm h]
+  have hne : BitVec.ofNat 64 (2 ^ e) ≠ 0#64 := fun h ↦ by
+    have := hbit e
+    rw [h] at this
+    simp at this
+  have hc := BitVec.getLsbD_true_ctz_of_ne_zero hne
+  rw [hbit] at hc
+  apply BitVec.eq_of_toNat_eq
+  rw [of_decide_eq_true hc, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
 
 /-- `64 - lzcnt(x)` is `log2 x + 1`. -/
 theorem clz_log2 (x : BitVec 64) (hx : x ≠ 0) : x.clz.toNat = 63 - Nat.log2 x.toNat := by
-  obtain ⟨h1, h2, h3⟩ := clz_bounds x hx
-  have hc : x.clz.toNat < 64 := h3
+  have hlo := BitVec.two_pow_sub_clz_le_toNat_of_ne_zero (by decide : 0 < 64) hx
+  have hhi := BitVec.toNat_lt_two_pow_sub_clz (x := x)
   have hx0 : x.toNat ≠ 0 := fun h ↦ hx (BitVec.eq_of_toNat_eq (by simpa using h))
-  have hs63 : (63#64 - x.clz).toNat = 63 - x.clz.toNat := by
-    rw [BitVec.toNat_sub, show (63#64).toNat = 63 from rfl]; omega
-  have hs64 : (64#64 - x.clz).toNat = 64 - x.clz.toNat := by
-    rw [BitVec.toNat_sub, show (64#64).toNat = 64 from rfl]; omega
-  have hlo : 2 ^ (63 - x.clz.toNat) ≤ x.toNat := by
-    have := BitVec.le_def.mp h1
-    rwa [BitVec.shiftLeft_eq', BitVec.toNat_shiftLeft, hs63, Nat.shiftLeft_eq,
-      show (1#64).toNat = 1 from rfl, Nat.one_mul,
-      Nat.mod_eq_of_lt (Nat.pow_lt_pow_right (by decide) (by omega))] at this
-  have hhi : x.toNat < 2 ^ (64 - x.clz.toNat) := by
-    have := congrArg BitVec.toNat h2
-    rw [BitVec.ushiftRight_eq', BitVec.toNat_ushiftRight, hs64, Nat.shiftRight_eq_div_pow,
-      show (0#64).toNat = 0 from rfl] at this
-    exact (Nat.div_eq_zero_iff_lt (Nat.pow_pos (by decide))).mp this
+  have hc : x.clz.toNat < 64 := by
+    refine Nat.lt_of_not_le fun h ↦ hx0 ?_
+    rw [show 64 - x.clz.toNat = 0 by omega, Nat.pow_zero] at hhi
+    omega
+  rw [show 64 - 1 - x.clz.toNat = 63 - x.clz.toNat by omega] at hlo
   have := (Nat.log2_eq_iff hx0).mpr ⟨hlo, by rwa [show 63 - x.clz.toNat + 1 = 64 - x.clz.toNat by omega]⟩
   omega
 
