@@ -76,6 +76,8 @@ structure HeadOut [Kraken.Labels] (R it base : BitVec 64) (L T : Nat) (st st' : 
   regs : ∀ r ∈ headKeep, reg st' r = reg st r
   df : st'.df = st.df
   rbx : reg st' .rbx = BitVec.ofNat 64 (nTasksOf L T)
+  r14 : reg st' .r14 = BitVec.ofNat 64 (L + chunkW L T - 1)
+  r15 : reg st' .r15 = BitVec.ofNat 64 (chunkW L T)
   out : ∀ q, ¬ InRange (R + 448#64) 600 q → ¬ InRange it 1 q → st'.dmem.get? q = st.dmem.get? q
   it1 : WordAt st'.dmem it 1 1
   env : ∀ sb, FinishFixupsEnvAt (fixLayout R base L T sb) st'.dmem
@@ -357,6 +359,8 @@ structure Div2Out (R base : BitVec 64) (L T : Nat) (st st' : MachineData) : Prop
   regs : ∀ r ∈ headKeep, reg st' r = reg st r
   df : st'.df = st.df
   rbx : reg st' .rbx = BitVec.ofNat 64 (nTasksOf L T)
+  r14 : reg st' .r14 = BitVec.ofNat 64 (L + chunkW L T - 1)
+  r15 : reg st' .r15 = BitVec.ofNat 64 (chunkW L T)
 
 omit [Host] in
 theorem chainA_r : ∀ w ∈ chainA, w.r ≠ 2 := by decide
@@ -408,14 +412,16 @@ theorem head_div2 (hp : Placed Execute.SegmentsRun.code k) {R it base : BitVec 6
       s.pc = Host.addrOf (k + 3713) → S.reg .rsp = some (.ptr 0 8) → S.mem = chainA →
       keepsAll S headKeep = true → (∀ v, S.reg .rbx = some v → v.eval env =
         BitVec.ofNat 64 (nTasksOf L T)) → (∃ v, S.reg .rbx = some v) →
+      S.reg .r14 = some mS → S.reg .r15 = some wS →
       Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 3713) ∧
         Div2Out R base L T st0 st'.data) s := by
-    intro S s hms hpcs hrs hmems hks hrbx ⟨v, hv⟩
+    intro S s hms hpcs hrs hmems hks hrbx ⟨v, hv⟩ hr14 hr15
     have hw8 : ∀ {off : Nat} {u : Sym} {x : Nat}, off + 8 ≤ 2456 →
         (∀ i < 8, findWrite 0 (off + i) S.mem = some (u, i)) → u.eval env = BitVec.ofNat 64 x →
         x < 2 ^ 64 → WordAt s.data.dmem (R - 8#64 + BitVec.ofNat 64 off) 8 x :=
       fun hoff hw hu hx ↦ wordAt_of_write hms h0 hoff hw hu (by simpa using hx) (by decide)
-    refine .done _ ⟨hpcs, fun q hq ↦ ?_, fun i hi ↦ ?_, ?_, ?_, ?_, ?_, fun r hr ↦ ?_, ?_, ?_⟩
+    refine .done _ ⟨hpcs, fun q hq ↦ ?_, fun i hi ↦ ?_, ?_, ?_, ?_, ?_, fun r hr ↦ ?_, ?_, ?_,
+      (hms.regs .r14 _ hr14).trans hmS, (hms.regs .r15 _ hr15).trans hwS⟩
     · rw [head_out hwf hms (lo := 448) (hi := 1048) (by rw [hmems]; exact chainA_ws)
         (by simpa using hq) (fun ⟨w, hw, hr⟩ ↦ absurd hr (chainA_r w (hmems ▸ hw))), hd]
     · exact hms.kept_ro hwf _ (h'.frame i hi)
@@ -464,7 +470,7 @@ theorem head_div2 (hp : Placed Execute.SegmentsRun.code k) {R it base : BitVec 6
       (by show vars 1 = _; rw [show d1.regs.get64 .rax = reg d1 .rax from rfl,
             show d1.regs.get64 .r15 = reg d1 .r15 from rfl, hra, hr15', hq.2]; rfl))
       fun s ⟨hps, hms⟩ ↦ ?_
-    obtain ⟨hrbx, -, hrs, hmems, hks⟩ := hB32_S0
+    obtain ⟨hrbx, h15, h14, hrs, hmems, hks⟩ := hB32_S0
     exact walk_then hp hB32_eq hwf (by simp [AllOf, Stop.RetOk]) hps hms
       ⟨fun s' ⟨hm', _, hpc'⟩ ↦ fin _ s' hm' hpc' hrs hmems hks
         (fun v hv ↦ by
@@ -472,7 +478,7 @@ theorem head_div2 (hp : Placed Execute.SegmentsRun.code k) {R it base : BitVec 6
           show UnOp.apply .trunc .W32 (vars 0) = _
           rw [hnT]; exact hn32 _ (by
             have := Nat.div_le_self (L + w - 1) w; omega))
-        ⟨_, hrbx⟩, trivial⟩
+        ⟨_, hrbx⟩ h14 h15, trivial⟩
   · -- The 64-bit `div`.
     obtain ⟨hrax, hrdx, hr15, -, -⟩ := hB_S1
     obtain ⟨d1, pc1⟩ := s1
@@ -490,10 +496,10 @@ theorem head_div2 (hp : Placed Execute.SegmentsRun.code k) {R it base : BitVec 6
       (by show vars 1 = _; rw [show d1.regs.get64 .rax = reg d1 .rax from rfl,
             show d1.regs.get64 .r15 = reg d1 .r15 from rfl, hra, hr15', hq.2]; rfl))
       fun s ⟨hps, hms⟩ ↦ ?_
-    obtain ⟨hrbx, -, hrs, hmems, hks⟩ := hB64_S0
+    obtain ⟨hrbx, h15, h14, hrs, hmems, hks⟩ := hB64_S0
     exact walk_then hp hB64_eq hwf (by simp [AllOf, Stop.RetOk]) hps hms
       ⟨fun s' ⟨hm', _, hpc'⟩ ↦ fin _ s' hm' hpc' hrs hmems hks
-        (fun v hv ↦ by rw [hrbx] at hv; cases hv; rfl) ⟨_, hrbx⟩, trivial⟩
+        (fun v hv ↦ by rw [hrbx] at hv; cases hv; rfl) ⟨_, hrbx⟩ h14 h15, trivial⟩
 
 omit [Host] in
 /-- A range's sub-range: `[a + m, a + m + n)` inside `[a, a + N)`. -/
@@ -613,7 +619,7 @@ theorem head_tail (hp : Placed Execute.SegmentsRun.code k) {R it base : BitVec 6
     ⟨fun _ ⟨_, hc, _⟩ ↦ absurd (hc.1.symm.trans hcIn) (by decide),
       fun _ ⟨_, hc, _⟩ ↦ absurd (hc.1.symm.trans hcTopo) (by decide),
       fun s ⟨hms, _, hps⟩ ↦ ?_, trivial⟩
-  have hkeep : ∀ r ∈ Reg64.rbx :: headKeep, reg s.data r = reg st.data r :=
+  have hkeep : ∀ r ∈ Reg64.rbx :: .r14 :: .r15 :: headKeep, reg s.data r = reg st.data r :=
     fun r hr ↦ ProverX64V3Clmul.Pool.Fixups.reg_of_keepsAll (fun r v h ↦ hms.regs r v h) hks hr
   have hout : ∀ q, ¬ InRange (R + BitVec.ofNat 64 704) (816 - 704) q → ¬ InRange it 1 q →
       s.data.dmem.get? q = st.data.dmem.get? q := fun q hq hq2 ↦
@@ -625,8 +631,9 @@ theorem head_tail (hp : Placed Execute.SegmentsRun.code k) {R it base : BitVec 6
   have hptr : ∀ o : Nat, (Sym.ptr 0 ((o + 8 : Nat) : Int)).eval env =
       BitVec.ofNat 64 (R + BitVec.ofNat 64 o).toNat := fun o ↦ by
     rw [renv_ptr, BitVec.ofNat_toNat, BitVec.setWidth_eq]
-  refine .done _ (.inr ⟨hps, ?_, ?_, fun r hr ↦ hkeep r (.tail _ hr) |>.trans (h2.regs r hr),
-    hms.df.trans h2.df, (hkeep .rbx (.head _)).trans h2.rbx, fun q hq hq2 ↦ ?_, ?_, fun sb ↦ ?_⟩)
+  refine .done _ (.inr ⟨hps, ?_, ?_, fun r hr ↦ hkeep r (by simp [hr]) |>.trans (h2.regs r hr),
+    hms.df.trans h2.df, (hkeep .rbx (by simp)).trans h2.rbx, (hkeep .r14 (by simp)).trans h2.r14,
+    (hkeep .r15 (by simp)).trans h2.r15, fun q hq hq2 ↦ ?_, ?_, fun sb ↦ ?_⟩)
   · rw [rspOf, hms.regs .rsp _ hrs]
     exact (renv_ptr 0).trans (BitVec.add_zero _)
   · exact fun i hi ↦ hms.kept_ro hwf _ (h'.frame i hi)

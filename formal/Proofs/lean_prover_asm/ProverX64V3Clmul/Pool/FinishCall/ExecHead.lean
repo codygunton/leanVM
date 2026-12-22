@@ -73,12 +73,12 @@ theorem hB64_eq : run code jt headCuts 3706 (afterDiv hB.S1) = some
 
 /-- At `L581`: RBX the task count, R15 the width, the chain's first words. -/
 theorem hB32_S0 : hB32.S0.reg .rbx = some (.un .trunc .W32 (.var 0)) ∧
-    hB32.S0.reg .r15 = some wS ∧ hB32.S0.reg .rsp = some (.ptr 0 8) ∧ hB32.S0.mem = chainA ∧
+    hB32.S0.reg .r15 = some wS ∧ hB32.S0.reg .r14 = some mS ∧ hB32.S0.reg .rsp = some (.ptr 0 8) ∧ hB32.S0.mem = chainA ∧
     keepsAll hB32.S0 headKeep = true := by
   heavy_decide
 
 theorem hB64_S0 : hB64.S0.reg .rbx = some (.var 0) ∧
-    hB64.S0.reg .r15 = some wS ∧ hB64.S0.reg .rsp = some (.ptr 0 8) ∧ hB64.S0.mem = chainA ∧
+    hB64.S0.reg .r15 = some wS ∧ hB64.S0.reg .r14 = some mS ∧ hB64.S0.reg .rsp = some (.ptr 0 8) ∧ hB64.S0.mem = chainA ∧
     keepsAll hB64.S0 headKeep = true := by
   heavy_decide
 
@@ -99,7 +99,7 @@ theorem hC_eq : run code jt headCuts 3713 headS = some
 
 /-- At `L583`: the chain's last words, `IN_TASK` set, the registers but RAX kept. -/
 theorem hC_S2 : hC.S1.reg .rsp = some (.ptr 0 8) ∧ hC.S1.mem = chainB ∧
-    keepsAll hC.S1 (.rbx :: headKeep) = true := by
+    keepsAll hC.S1 (.rbx :: .r14 :: .r15 :: headKeep) = true := by
   heavy_decide
 
 end
