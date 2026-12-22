@@ -176,6 +176,10 @@ structure MemWalkKit where
     NoWrap (ph.program + 8#64) 16 ∧ ∀ j < 16, reads (ph.program + 8#64 + BitVec.ofNat 64 j)
   shared_size : ∀ d pl plan prog ph, Shared d pl plan prog ph →
     plan.prog.size + 2 < ProverAsm.Model.Hints.maxIndex
+  /-- The plan's words `8` to `80` (the slices' pointers and lengths, the program), which the
+  prologue reads, are among `reads` and do not wrap. -/
+  shared_hdr : ∀ d pl plan prog ph, Shared d pl plan prog ph →
+    NoWrap (pl + 8#64) 72 ∧ ∀ j < 72, reads (pl + 8#64 + BitVec.ofNat 64 j)
   entries_frame : ∀ d d' e st, Entries d e st → (∀ p, reads p → d'.get? p = d.get? p) →
     Entries d' e st
   entries_next : ∀ d e st k, Entries d e st → Entries d e { st with next := k }
@@ -355,7 +359,19 @@ structure WalkMemPre [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : RtSt
   wconsts : WalkConsts m.dmem
   roTable : OffTable tb roData
   constsTable : OffTable tb constRegs
-  ro : ∀ r ∈ roData, Mapped m.dmem r.1 r.2 ∧ NoWrap r.1 r.2
+  ro : ∀ r ∈ roData, Mapped m.dmem r.1 r.2 ∧ NoWrap r.1 r.2 ∧
+    Apart r.1 r.2 (rspOf m - BitVec.ofNat 64 (S + walkFrame)) (S + walkFrame + 8) ∧
+    ∀ i < r.2, ¬ σ.own (r.1 + BitVec.ofNat 64 i)
+  /-- The stop's 24 bytes: data memory, not wrapping, none of what the walk writes or its stack. -/
+  stopOk : Mapped m.dmem (reg m .r9) 24 ∧ NoWrap (reg m .r9) 24 ∧
+    ∀ p, InRange (reg m .r9) 24 p → ¬ WalkW m bl p ∧ ¬ scratchRet m (S + walkFrame) p
+  /-- The `Mem`'s, the `Run`'s and the `Vec<Lanes>`' bytes are data memory. -/
+  objsMapped : Mapped m.dmem (reg m .rdx) memBytes ∧ Mapped m.dmem (reg m .rcx) runBytes ∧
+    Mapped m.dmem (reg m .r8) 24
+  /-- The bytecode counts (the `Run`'s `Vec` at `24`, its length at `40`) one per op at least. -/
+  countsLen : ∃ n, WordAt m.dmem (reg m .rcx + 40#64) 8 n ∧ plan.prog.size ≤ n
+  /-- The blocks are not empty. -/
+  pos : ∀ b ∈ bl, 0 < b.2
   consts : HintsConsts σ m (S + walkFrame) ∧ VtableAt m.dmem ∧ ConstsOffTable
   table : DlogTableAt σ m.dmem tb ∧ TableOffStack m (S + walkFrame) ∧
     TableBlocksOffStack tb m (S + walkFrame)
