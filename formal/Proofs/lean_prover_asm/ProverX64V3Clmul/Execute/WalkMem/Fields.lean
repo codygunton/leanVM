@@ -211,13 +211,25 @@ def setFields (d : DataMem) (a : BitVec 64) (o : Nat) (k : LeanVM.Parameters.E) 
   WordAt d (a + 4#64) 4 o ∧ WordAt d (a + 8#64) 8 k.c0.lane.toNat ∧
     WordAt d (a + 16#64) 8 k.c1.lane.toNat ∧ WordAt d (a + 24#64) 8 k.c2.lane.toNat
 
-/-- **The op at `a` is `op`**, its fields past the tag. An arm `True` is one its handler's group
-(B-E4) has not stated yet. -/
+/-- `DerefMode`'s byte (`isa`'s `enum DerefMode`: `Cell`, `Pc`, `Fp`). -/
+def derefModeByte : LeanVM.Semantics.DerefMode → Nat
+  | .cell => 0
+  | .pc => 1
+  | .fp => 2
+
+/-- `Deref { o1, o2, o3, mode }` (`.LBB484_567`): `mode`'s byte at `1`, `o1`, `o2`, `o3` at `4`, `8`,
+`12`. -/
+def derefFields (d : DataMem) (a : BitVec 64) (o1 o2 o3 : Nat) (mode : LeanVM.Semantics.DerefMode) :
+    Prop :=
+  WordAt d (a + 1#64) 1 (derefModeByte mode) ∧ WordAt d (a + 4#64) 4 o1 ∧
+    WordAt d (a + 8#64) 4 o2 ∧ WordAt d (a + 12#64) 4 o3
+
+/-- **The op at `a` is `op`**, its fields past the tag. -/
 def opFields (d : DataMem) (a : BitVec 64) : Op → Prop
   | .xor x y z => opsFields d a x y z
   | .mul x y z => opsFields d a x y z
   | .set o k => setFields d a o k
-  | .deref .. => True
+  | .deref o1 o2 o3 mode => derefFields d a o1 o2 o3 mode
   | .jump oc od of => opsFields d a oc od of
   | .keccak m tail b8 cap out x flags => keccakFields d a m tail b8 cap out x flags
 

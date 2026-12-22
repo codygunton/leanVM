@@ -162,7 +162,8 @@ runtime's or a GOT slot), each apart from the `Mem`'s regions and from `TABLE` a
 reads the word again after `Mem::grow`, which may write `TABLE`'s memory), the result apart from the
 word and from the links' static empty group;
 the word `v`; the program's sites (`ProgSitesAt`), whose reads `R` are mapped, none of the
-runtime's, and apart from the `Mem`'s regions, the result and the stack. -/
+runtime's, apart from the `Mem`'s regions, the result and the stack, and off `TABLE`'s memory
+(`Mem::spread` calls `Mem::conflict` after `Mem::grow`, which may write it). -/
 def ErrArgs [Kraken.Labels] (σ : RtState) (S : Nat) (ma : BitVec 64) (hm : MemHdrs) (x : Mem GPow)
     (tb : Option GPowHdr) (v : E) (m : MachineData) : Prop :=
   OutOk σ m S (reg m .rdi) errBytes ∧ OutOk σ m S (reg m .rcx) 24 ∧
@@ -172,7 +173,7 @@ def ErrArgs [Kraken.Labels] (σ : RtState) (S : Nat) (ma : BitVec 64) (hm : MemH
     Apart (reg m .rdi) errBytes (reg m .rcx) 24 ∧ WordE m.dmem (reg m .rcx) v ∧
     ∃ R : BitVec 64 → Prop, ProgSitesAt m.dmem ma R ∧ ∀ q, R q → ¬ σ.own q ∧ (m.dmem.get? q).isSome ∧
       ¬ InRegions (memRegions ma hm x) q ∧ ¬ InRange (reg m .rdi) errBytes q ∧
-      ¬ InRange (rspOf m - BitVec.ofNat 64 S) (S + 8) q
+      ¬ InRange (rspOf m - BitVec.ofNat 64 S) (S + 8) q ∧ ¬ TableMem tb q
 
 /-- **`Mem::spread(out, self, c, &v)`** (RDI, RSI, EDX, RCX; `execute.rs:622`), into the
 `Result<(), ExecError>` at `out`: the model's `spread`. `Ok` is the niche `-1` at `0`; an error is
