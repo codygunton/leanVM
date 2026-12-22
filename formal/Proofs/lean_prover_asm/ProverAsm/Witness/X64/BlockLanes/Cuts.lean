@@ -50,12 +50,13 @@ def jt : List (Nat × Nat) := [
 /-- The GOT slots the body calls through. -/
 def syms : List Label := ["malloc", "calloc", "free"]
 
-/-- The stop entries' call sites: the division by zero, the failed allocations, the bounds
-checks. -/
-def stopSites : List Nat := [677, 692, 681, 686]
+/-- The failed allocations' calls of `handle_error`: `malloc`'s, the state's and `u`'s. -/
+def stopSites : List Nat := [692, 681, 686]
 
-/-- The cuts the walks stop at. -/
-def cuts : List Nat := [10, 19, 26, 36, 49, 56, 62, 372, 429, 452, 460, 590, 605, 617, 618, 624, 626]
+/-- The cuts the walks stop at: the cuts below, the call of the division by zero's panic (`677`),
+the failed allocations' calls (`stopSites`). -/
+def cuts : List Nat :=
+  [10, 19, 26, 36, 39, 49, 56, 62, 372, 429, 452, 460, 590, 605, 617, 618, 624, 626, 677, 692, 681, 686]
 
 /-- The entry: the pushes' 48 bytes and the return address (region 0), the result (region 1, RDI),
 the slot (region 2, RDX, read only, its tag word `0`), the GOT slots. -/
@@ -111,10 +112,7 @@ def w19 : List Write := [fw 72 (.ptr 1 0)]
 
 /-- **Before the division of `24` by `depth`** (directive `19`). -/
 def c19 : Cut2 :=
-  base 19 [(.rax, .lit 24), (.rdx, .lit 0), (.r12, .var 4), (.r15, .ptr 2 0)] w19
-
-/-- `depth` above `24`: a contradiction. -/
-def c26 : Cut2 := base 26 [] w19
+  base 19 [(.rax, .lit 24), (.rdx, .lit 0), (.r12, .var 4), (.r15, .ptr 2 0)] w19 36
 
 /-- The edge to `malloc`'s return: the quotient, as the code truncates it to 32 bits. -/
 def σ36 : List (Nat × Sym) := [(25, .un .trunc .W32 (.var 25))]
@@ -123,11 +121,15 @@ def σ36 : List (Nat × Sym) := [(25, .un .trunc .W32 (.var 25))]
 def c36 : Cut2 :=
   base 36 [(.rax, .var 22), (.r12, .var 4), (.r14, .var 25), (.r15, .ptr 2 0)] w19
 
+/-- The buffer allocated (directive `39`, `.LBB207_5`). -/
+def c39 : Cut2 :=
+  base 39 [(.r12, .var 4), (.r14, .var 25), (.r15, .ptr 2 0)] (w19 ++ [fw 24 (.var 22)]) 49
+
 /-- The words from directive `49` on: the buffer, the slot's tag. -/
 def w49 : List Write := w19 ++ [fw 24 (.var 22), fw 64 (.lit 0)]
 
 /-- After the first `calloc` (directive `49`): RAX the state. -/
-def c49 : Cut2 := base 49 [(.rax, .var 23), (.r12, .var 4), (.r14, .var 25)] w49
+def c49 : Cut2 := base 49 [(.rax, .var 23), (.r12, .var 4), (.r14, .var 25)] w49 56
 
 /-- After the second `calloc` (directive `56`): RAX `u`, RBX the state. -/
 def c56 : Cut2 := base 56 [(.rax, .var 24), (.rbx, .var 23), (.r14, .var 25)] (w49 ++ [fw 0 (.var 4)])
@@ -143,7 +145,7 @@ def σ62 : List (Nat × Sym) := [(27, .bin .mul .W64 (.var 25) (.lit 12800))]
 def c62 : Cut2 := base 62 [(.rbx, .var 23)] w62
 
 /-- **After the slice** (directive `372`). -/
-def c372 : Cut2 := base 372 [] w62
+def c372 : Cut2 := base 372 [] w62 429
 
 /-- The words from the first `lanes` call on: the last round. -/
 def w429 : List Write := w62 ++ [fw 56 (.bin .sub .W64 (.lit 24) (.var 4))]

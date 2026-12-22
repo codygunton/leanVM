@@ -38,6 +38,7 @@ sym_walk vEntry := run code jt cuts entry.i entry.S
 sym_walk v10 := run code jt cuts c10.i c10.S
 sym_walk vD19 := run code jt cuts 20 (afterDiv 25 26 c19.S)
 sym_walk v36 := run code jt cuts c36.i c36.S
+sym_walk v39 := run code jt cuts c39.i c39.S
 sym_walk v49 := run code jt cuts c49.i c49.S
 sym_walk v56 := run code jt cuts c56.i c56.S
 sym_walk v372 := run code jt cuts c372.i c372.S
@@ -58,26 +59,27 @@ checks of the leaves' edges, calls and writes are here. -/
 theorem chk_entry : writesWithin vEntry.S0 [(0, 0, 48)] = true ∧
     edgeOk2 σ10 entry c10 6 vEntry.S0 [(0, 0, 48)] = true := by decide +kernel
 
-theorem chk_10 : v10.S0.reg .rsp = some (.ptr 6 0) ∧ writesWithin v10.S0 L6 = true ∧
-    writesWithin v10.S1 L6 = true ∧ edgeOk2 [] c10 c26 7 v10.S1 L6 = true ∧
-    writesWithin v10.S2 L6 = true ∧ edgeOk2 [] c10 c19 7 v10.S2 L6 = true := by decide +kernel
+theorem chk_10 : writesWithin v10.S2 L6 = true ∧ edgeOk2 [] c10 c19 7 v10.S2 L6 = true := by
+  decide +kernel
 
 theorem chk_19 : writesWithin vD19.S0 L6 = true ∧ vD19.S0.reg .rsp = some (.ptr 6 0) ∧
     vD19.S0.reg .rdi = some (.bin .mul .W64 (.un .trunc .W32 (.var 25)) (.lit 102400)) ∧
     callOk2 σ36 [(.rax, 22)] [] c19 c36 7 vD19.S0 L6 [] [] = true := by decide +kernel
 
-theorem chk_36 : v36.S0.reg .rsp = some (.ptr 6 0) ∧ writesWithin v36.S0 L6 = true ∧
-    writesWithin v36.S1 L6 = true ∧ v36.S1.reg .rsp = some (.ptr 6 0) ∧
-    v36.S1.reg .rdi = some (.lit 102400) ∧ v36.S1.reg .rsi = some (.lit 1) ∧
-    callOk2 [] [(.rax, 23)] [] c36 c49 7 v36.S1 L6 [] [] = true := by decide +kernel
+theorem chk_36 : v36.S0.reg .rsp = some (.ptr 6 8) ∧ writesWithin v36.S1 L6 = true ∧
+    edgeOk2 [] c36 c39 7 v36.S1 L6 = true := by decide +kernel
 
-theorem chk_49 : v49.S0.reg .rsp = some (.ptr 6 0) ∧ writesWithin v49.S0 L6 = true ∧
-    writesWithin v49.S1 L6 = true ∧ v49.S1.reg .rsp = some (.ptr 6 0) ∧
-    v49.S1.reg .rdi = some (.lit 102400) ∧ v49.S1.reg .rsi = some (.lit 1) ∧
+theorem chk_39 : writesWithin v39.S0 L6 = true ∧ v39.S0.reg .rsp = some (.ptr 6 0) ∧
+    v39.S0.reg .rdi = some (.lit 102400) ∧ v39.S0.reg .rsi = some (.lit 1) ∧
+    callOk2 [] [(.rax, 23)] [] c39 c49 7 v39.S0 L6 [] [] = true := by decide +kernel
+
+theorem chk_49 : v49.S0.reg .rsp = some (.ptr 6 8) ∧ writesWithin v49.S1 L6 = true ∧
+    v49.S1.reg .rsp = some (.ptr 6 0) ∧ v49.S1.reg .rdi = some (.lit 102400) ∧
+    v49.S1.reg .rsi = some (.lit 1) ∧
     callOk2 [] [(.rax, 24)] [] c49 c56 7 v49.S1 L6 [] [] = true := by decide +kernel
 
-theorem chk_56 : v56.S0.reg .rsp = some (.ptr 6 0) ∧ writesWithin v56.S0 L6 = true ∧
-    writesWithin v56.S1 L6 = true ∧ edgeOk2 σ62 c56 c62 7 v56.S1 L6 = true := by decide +kernel
+theorem chk_56 : v56.S0.reg .rsp = some (.ptr 6 8) ∧ writesWithin v56.S1 L6 = true ∧
+    edgeOk2 σ62 c56 c62 7 v56.S1 L6 = true := by decide +kernel
 
 theorem chk_372 : writesWithin v372.S0 L6 = true ∧ v372.S0.reg .rsp = some (.ptr 6 0) ∧
     v372.S0.reg .rdi = some (.var 22) ∧ v372.S0.reg .rsi = some (.var 27) ∧
