@@ -685,6 +685,50 @@ theorem bl_disj (he : c.Entry) {i : Nat} (hi : i < c.n) : Disjoint (c.bl i) := b
     rw [outsBlocks_succ]; exact List.sublist_append_right _ _
   exact ⟨fun b hb ↦ he.disj.1 b (hsub.subset hb), he.disj.2.sublist hsub⟩
 
+
+/-- **The loop's regions at the entry**: data memory. -/
+theorem loop_mapped (he : c.Entry) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 frameSize c.Out (heap 1) loop (Pl c) g st) {i : Nat} (hg : LoopG c g i)
+    {r : Nat} {b : BitVec 64} {n : Nat} (hr : (loop.regions g)[r]? = some (b, n)) :
+    Mapped c.m0.dmem b n := by
+  have hr4 : r < 4 := by have := regions_lt (B := loop.toCut) hr; simpa [loop, baseRs] using this
+  have hfree : "free" ∈ runtimeSyms := by decide
+  match r, hr4, hr with
+  | 0, _, hr =>
+    rw [show (loop.regions g)[0]? = some (g 17, frameSize + 8) from rfl, hA.fixed.base_eq] at hr
+    cases hr; exact he.ok.frame_clean.2.1
+  | 1, _, hr =>
+    rw [show (loop.regions g)[1]? = some (g Reg64.rdi.idx, 24) from rfl, hA.fixed.regs .rdi] at hr
+    cases hr; exact fun t ht ↦ (he.vecOk.2.2 t ht).1
+  | 2, _, hr =>
+    have hl := hA.m.labels (gotLabel "free") 2 rfl
+    rw [Env.base_eq (show (loop.envAt k g st.data).regions[2]? = some (g 18, 8) from rfl)] at hl
+    rw [show (loop.regions g)[2]? = some (g 18, 8) from rfl, hl] at hr
+    cases hr; exact (he.ok.got_clean hfree).2.1
+  | 3, _, hr =>
+    rw [show (loop.regions g)[3]? = some (g 33, 8) from rfl, hg.out] at hr
+    cases hr; exact fun t ht ↦ (he.slot_facts hg.lt (by unfold outBytes; omega)).1
+
+/-- **The runtime's footprint at the drop's call**, its `RtPost` with output `i`'s blocks given. -/
+def foot (c : Call T) (i : Nat) (σ' : RtState) (d1 : MachineData) (a : BitVec 64) : Prop :=
+  σ'.own a ∨ scratch d1 c.S a ∨ InRegions (c.bl i) a ∨ (d1.dmem.get? a).isNone
+
+/-- The footprint is outer memory or was not data memory at the entry. -/
+theorem foot_out (he : c.Entry) {i : Nat} (hi : i < c.n) {σ' : RtState} {d : MachineData}
+    (hI : Inv c i σ' d) (hd : rspOf d = c.fr.base) {a : BitVec 64} (h : foot c i σ' d a) :
+    c.Out a ∨ Unm c.m0 a := by
+  have sub : ∀ {j}, j ≤ c.n → InRegions (outsBlocks c.bl j) a → c.Out a := fun hj h ↦
+    .inr (inRegions_mono (fun b hb ↦ outsBlocks_mono hj hb) h)
+  rcases h with h | h | h | h
+  · rcases hI.own a h with h | h | h
+    · exact .inl (.inl (.inl h))
+    · exact .inr h
+    · exact .inl (sub hi.le h)
+  · exact .inl (.inl (he.ok.scratch_out hd h))
+  · exact .inl (sub (Nat.succ_le_of_lt hi)
+      (inRegions_mono (fun b hb ↦ by rw [outsBlocks_succ]; exact List.mem_append_right _ hb) h))
+  · exact .inr (unm_of_kept hI.kept h)
+
 end
 
 end
