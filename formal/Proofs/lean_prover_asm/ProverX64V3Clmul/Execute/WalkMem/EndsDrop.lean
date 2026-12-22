@@ -12,7 +12,7 @@ reads its frame, so the exits run in an environment (`Ctx.denv`) whose region `0
 (`Ctx.frameReg`, a slot `o` at `o + 8`, as `handlerS`), region `1` `free`'s GOT slot and then the
 exit's own (a chunk's header), all read-only but the frame.
 
-`Dropping c s me d σ' m`: since the exit's state `me` (the loop in `s`, `On`), the machine at `m`
+`Dropping c s X me d σ' m`: since the exit's state `me` (the loop in `s`, `On`), the machine at `m`
 has RSP `R`, and memory changed only in the callees' stack below the frame (`Ctx.CS`) and in the
 blocks `d` given back, the runtime in `σ'` with `d` erased from its live blocks.
 
@@ -27,6 +27,7 @@ namespace ProverX64V3Clmul.Execute.WalkMem
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Hints (GPowHdr tableNew TableMem)
+open ProverX64V3Clmul.Execute.SegRun (walkResBytes runBytes)
 open ProverX64V3Clmul.KeccakGkr (Frame eraseAll InBlocks free_call toNat_sub_of_le scratchRet_iff
   scratch_iff not_inRange_of_apart' eraseAll_concat isNone_of_kept not_isNone_of_isSome)
 
@@ -52,13 +53,20 @@ def dropS (ws : List Write := []) : SState :=
 def chunkS : SState :=
   initRo [1, 2] [frameBytes, 8, 16] [(.rsp, .ptr 0 8), (.r15, .ptr 2 8)] [(gotLabel "free", 1)]
 
-/-- **The exit's run from its state `me`**, the blocks `d` given back. -/
-structure Dropping [Kraken.Labels] (c : Ctx) (s : LS) (me : MachineData) (d : List Region)
-    (σ' : RtState) (m : MachineData) : Prop where
+/-- **What an exit writes itself**: frame bytes below the entry's return address, the result, the
+`Run`. -/
+def Ctx.ExitW (c : Ctx) (p : BitVec 64) : Prop :=
+  (InRange c.frameReg.1 c.frameReg.2 p ∧ p.toNat < c.R.toNat + 2680) ∨
+    InRange c.res walkResBytes p ∨ InRange c.ra runBytes p
+
+/-- **The exit's run from its state `me`**, the blocks `d` given back, its own writes `X`. -/
+structure Dropping [Kraken.Labels] (c : Ctx) (s : LS) (X : BitVec 64 → Prop) (me : MachineData)
+    (d : List Region) (σ' : RtState) (m : MachineData) : Prop where
   rsp : rspOf m = c.R
   df : m.df = false
-  frame : Frame c.rt s.σ σ' c.CS (InBlocks d) me m
+  frame : Frame c.rt s.σ σ' (fun p ↦ c.CS p ∨ X p) (InBlocks d) me m
   live : σ'.live = eraseAll d s.σ.live
+  xw : ∀ p, X p → c.ExitW p
 
 end
 
@@ -131,20 +139,21 @@ end
 
 public section
 variable [Host] {c : Ctx} {s : LS} {L : Nat} {me m : MachineData} {d : List Region} {σ' : RtState}
+  {X : BitVec 64 → Prop}
 
 /-- **No run yet.** -/
-theorem On.dropping (h : On c s L me) : Dropping c s me [] s.σ me :=
-  ⟨h.rsp, h.df, ProverX64V3Clmul.KeccakGkr.Frame.refl h.rt, rfl⟩
+theorem On.dropping (h : On c s L me) : Dropping c s (fun _ ↦ False) me [] s.σ me :=
+  ⟨h.rsp, h.df, ProverX64V3Clmul.KeccakGkr.Frame.refl h.rt, rfl, fun _ h ↦ h.elim⟩
 
 /-- **Memory not given back keeps its value**: a byte the runtime did not own, off the callees'
-stack and the blocks given back. -/
-theorem Dropping.get_eq (D : Dropping c s me d σ' m) {p : BitVec 64} (ho : ¬ s.σ.own p)
-    (hc : ¬ c.CS p) (hb : ¬ InBlocks d p) (hm : (me.dmem.get? p).isSome) :
+stack, the exit's writes and the blocks given back. -/
+theorem Dropping.get_eq (D : Dropping c s X me d σ' m) {p : BitVec 64} (ho : ¬ s.σ.own p)
+    (hc : ¬ c.CS p) (hX : ¬ X p) (hb : ¬ InBlocks d p) (hm : (me.dmem.get? p).isSome) :
     m.dmem.get? p = me.dmem.get? p :=
-  D.frame.get_eq ho hc hb hm
+  D.frame.get_eq ho (fun h ↦ h.elim hc hX) hb hm
 
 /-- **The runtime's precondition for a call from `R`**, the blocks given back the loop's. -/
-theorem Dropping.rtPre (D : Dropping c s me d σ' m) (h : On c s L me) (hd : ∀ b ∈ d, b ∈ s.blocks) :
+theorem Dropping.rtPre (D : Dropping c s X me d σ' m) (h : On c s L me) (hd : ∀ b ∈ d, b ∈ s.blocks) :
     RtPre c.rt (c.S + 8) σ' m :=
   ProverX64V3Clmul.KeccakGkr.RtPre.of_frame h.rt D.frame (D.rsp.trans h.rsp.symm) le_rfl
     fun _ ⟨b, hb, hp⟩ ↦ h.block_off (hd b hb) hp
@@ -155,28 +164,29 @@ end
 
 public section
 variable [Host] {c : Ctx} {s : LS} {L : Nat} {me m : MachineData} {d : List Region} {σ' : RtState}
+  {X : BitVec 64 → Prop}
 
 /-- `free`'s GOT slot holds its address. -/
-theorem Dropping.got (D : Dropping c s me d σ' m) :
+theorem Dropping.got (D : Dropping c s X me d σ' m) :
     WordAt m.dmem (gotAddr "free") 8 (Kraken.label! "free").toBitVec.toNat ∧
       NoWrap (gotAddr "free") 8 :=
   let h := D.frame.2.2.2.2.2.1 "free" (by decide)
   ⟨h.1, h.2.1⟩
 
 /-- `free`'s GOT slot is apart from the frame. -/
-theorem Dropping.got_frame (D : Dropping c s me d σ' m) (h : On c s L me) :
+theorem Dropping.got_frame (D : Dropping c s X me d σ' m) (h : On c s L me) :
     Apart (gotAddr "free") 8 c.frameReg.1 c.frameReg.2 :=
   apart_of_forall D.got.2 h.frame_noWrap (by decide) (by unfold Ctx.frameReg; omega) fun j hj ↦
     h.held.got c.frameReg (List.mem_append_left _ List.mem_cons_self) "free" (by decide) j hj
 
 /-- The frame is data memory at `m`. -/
-theorem Dropping.frame_mapped (D : Dropping c s me d σ' m) (h : On c s L me) :
+theorem Dropping.frame_mapped (D : Dropping c s X me d σ' m) (h : On c s L me) :
     Mapped m.dmem c.frameReg.1 c.frameReg.2 :=
   fun i hi ↦ D.frame.1 _ (h.held.mapped c.frameReg List.mem_cons_self i hi)
 
 /-- **The exit's environment is well formed**, its extra regions (at most one) data memory, not
 wrapping around, apart from the frame. -/
-theorem Dropping.wf (D : Dropping c s me d σ' m) (h : On c s L me) {ex : List Region}
+theorem Dropping.wf (D : Dropping c s X me d σ' m) (h : On c s L me) {ex : List Region}
     {ret : BitVec 64} (hlen : ex.length ≤ 1)
     (hex : ∀ e ∈ ex, Mapped m.dmem e.1 e.2 ∧ NoWrap e.1 e.2 ∧
       Apart c.frameReg.1 c.frameReg.2 e.1 e.2) :
@@ -217,7 +227,7 @@ theorem R_sub_add (c : Ctx) : c.R - 8#64 + BitVec.ofInt 64 8 = c.R := by
   rw [show BitVec.ofInt 64 8 = 8#64 from rfl, BitVec.sub_add_cancel]
 
 /-- **The exit's state at `m`** (`dropS`), given the frame's words `ws`. -/
-theorem Dropping.dmatch (D : Dropping c s me d σ' m) {ret : BitVec 64} {ws : List Write}
+theorem Dropping.dmatch (D : Dropping c s X me d σ' m) {ret : BitVec 64} {ws : List Write}
     (hws : ∀ w ∈ ws, ∀ i < w.n,
       m.dmem.get? ((c.denv m [] ret).base w.r + BitVec.ofNat 64 (w.off + i)) =
         some (Sym.byteOf (w.v.eval (c.denv m [] ret)) i)) :
@@ -231,7 +241,7 @@ theorem Dropping.dmatch (D : Dropping c s me d σ' m) {ret : BitVec 64} {ws : Li
       ⟨rfl, trivial⟩ trivial trivial with known := hws }
 
 /-- **At a chunks' loop's head** (`chunkS`): R15 eight past the chunk's header `hdr`. -/
-theorem Dropping.cmatch (D : Dropping c s me d σ' m) {ret hdr : BitVec 64}
+theorem Dropping.cmatch (D : Dropping c s X me d σ' m) {ret hdr : BitVec 64}
     (hr15 : reg m .r15 = hdr + 8#64) :
     Match (c.denv m [(hdr, 16)] ret) chunkS m :=
   match_ofMachine_ro (m := m) (vars := fun _ ↦ 0) (ret := ret) (ro := [1, 2])
@@ -248,14 +258,14 @@ theorem Dropping.cmatch (D : Dropping c s me d σ' m) {ret hdr : BitVec 64}
 address, RDI a live block of the loop's: `free` takes it back and returns past the call, RSP `R`,
 the callee-saved registers as at the leaf, in `Dropping` with the block given back. -/
 theorem Dropping.free_leaf (hfree : FreeSpec c.rt c.S) (h : On c s L me)
-    (D : Dropping c s me d σ' m) (hd : ∀ x ∈ d, x ∈ s.blocks) {ex : List Region} {ret : BitVec 64}
+    (D : Dropping c s X me d σ' m) (hd : ∀ x ∈ d, x ∈ s.blocks) {ex : List Region} {ret : BitVec 64}
     (hwf : (c.denv m ex ret).WFRo) {lf : Leaf} {k i : Nat} {st : MachineState}
     (hl : lf.Holds (c.denv m ex ret) k st) (hstop : lf.stop = .callAt (.load 1 0 8) i)
     (hmem : lf.S.mem = [⟨0, 0, 8, .retAddr⟩]) (hrsp : lf.S.reg .rsp = some (.ptr 0 0))
     {x : Sym} (hrdi : lf.S.reg .rdi = some x) {b : Region}
     (hx : x.eval (c.denv m ex ret) = b.1) (hlive : b ∈ σ'.live)
     {R : MachineState → Prop}
-    (cont : ∀ st' σ'', st'.pc = Host.addrOf (k + i) → Dropping c s me (d ++ [b]) σ'' st'.data →
+    (cont : ∀ st' σ'', st'.pc = Host.addrOf (k + i) → Dropping c s X me (d ++ [b]) σ'' st'.data →
       (∀ r, calleeSaved r = true → st'.data.regs.get64 r = st.data.regs.get64 r) →
       Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
@@ -300,16 +310,16 @@ theorem Dropping.free_leaf (hfree : FreeSpec c.rt c.S) (h : On c s L me)
     simp
   have hpcf : st.pc = Kraken.label! "free" := by rw [hpc.1, hgot]; simp
   refine free_call (n := b.2) hfree hpcf hpre2 (hm.df.trans D.df) (by rw [hrdi1]; exact hlive)
-    fun st' σ'' hpc' hrsp' hsv hdf' hf hl' ↦ cont st' σ'' (hpc'.trans hpc.2) ⟨?_, hdf', ?_, ?_⟩ hsv.1
+    fun st' σ'' hpc' hrsp' hsv hdf' hf hl' ↦ cont st' σ'' (hpc'.trans hpc.2) ⟨?_, hdf', ?_, ?_, D.xw⟩ hsv.1
   · rw [hrsp', hrsp1]
     exact BitVec.sub_add_cancel _ _
   · refine (D.frame.trans (hf1.trans hf)).mono (fun q hq ↦ ?_) fun q hq ↦ ?_
     · rcases hq with hq | hq | hq
       · exact hq
       · rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hR8]; omega), hR8] at hq
-        exact h.cs_iff.mpr (by omega)
+        exact .inl (h.cs_iff.mpr (by omega))
       · rw [scratch_iff (by rw [hrsp1, hR8]; omega), hrsp1, hR8] at hq
-        exact h.cs_iff.mpr (by omega)
+        exact .inl (h.cs_iff.mpr (by omega))
     · rcases hq with hq | hq | hq
       · exact ProverX64V3Clmul.KeccakGkr.InBlocks.concat (.inl hq)
       · exact hq.elim
@@ -323,11 +333,12 @@ end
 
 public section
 variable [Host] {c : Ctx} {s : LS} {L : Nat} {me m : MachineData} {d : List Region} {σ' : RtState}
+  {X : BitVec 64 → Prop}
 
 /-- **The exit's run at another machine** of the same memory, RSP and direction flag. -/
-theorem Dropping.congr (D : Dropping c s me d σ' m) {m' : MachineData} (hd : m'.dmem = m.dmem)
-    (hr : rspOf m' = rspOf m) (hdf : m'.df = m.df) : Dropping c s me d σ' m' :=
-  ⟨hr.trans D.rsp, hdf.trans D.df, D.frame.congr hd, D.live⟩
+theorem Dropping.congr (D : Dropping c s X me d σ' m) {m' : MachineData} (hd : m'.dmem = m.dmem)
+    (hr : rspOf m' = rspOf m) (hdf : m'.df = m.df) : Dropping c s X me d σ' m' :=
+  ⟨hr.trans D.rsp, hdf.trans D.df, D.frame.congr hd, D.live, D.xw⟩
 
 /-- A byte of a block of the loop's is in no other block of the loop's. -/
 theorem On.not_other (h : On c s L me) {b x : Region} (hb : b ∈ s.blocks) (hx : x ∈ s.blocks)
@@ -339,37 +350,83 @@ theorem On.not_other (h : On c s L me) {b x : Region} (hb : b ∈ s.blocks) (hx 
   exact not_inRange_of_apart' hnb hnx
     (ProverX64V3Clmul.KeccakGkr.apart_of_pairwise hpw hb hx (Ne.symm hne)) hp
 
-/-- **A frame byte at or above `R`** keeps its value along the exit's run. -/
-theorem Dropping.frame_eq (D : Dropping c s me d σ' m) (h : On c s L me) (hd : ∀ x ∈ d, x ∈ s.blocks)
-    {p : BitVec 64} (hp : InRange c.frameReg.1 c.frameReg.2 p) (hR : c.R.toNat ≤ p.toNat) :
-    m.dmem.get? p = me.dmem.get? p := by
+omit [Host] in
+/-- An exit's write is in a fixed region. -/
+theorem Ctx.exitW_fixed {p : BitVec 64} (h : c.ExitW p) : InRegions c.fixedRegs p := by
+  rcases h with ⟨h, -⟩ | h | h
+  · exact ⟨c.frameReg, by simp [Ctx.fixedRegs], h⟩
+  · exact ⟨(c.res, walkResBytes), by simp [Ctx.fixedRegs], h⟩
+  · exact ⟨(c.ra, runBytes), by simp [Ctx.fixedRegs], h⟩
+
+/-- **A range apart from the frame, the result and the `Run`** has no byte an exit writes. -/
+theorem On.not_exitW (h : On c s L me) {b : BitVec 64} {n : Nat} (hnw : NoWrap b n)
+    (h0 : Apart b n c.frameReg.1 c.frameReg.2) (h1 : Apart b n c.res walkResBytes)
+    (h3 : Apart b n c.ra runBytes) {p : BitVec 64} (hp : InRange b n p) : ¬ c.ExitW p := by
+  rintro (⟨hf, -⟩ | hf | hf)
+  · exact not_inRange_of_apart' hnw (h.fixed_noWrap (r := c.frameReg) (by simp [Ctx.fixedRegs]))
+      h0 hp hf
+  · exact not_inRange_of_apart' hnw (h.fixed_noWrap (r := (c.res, walkResBytes))
+      (by simp [Ctx.fixedRegs])) h1 hp hf
+  · exact not_inRange_of_apart' hnw (h.fixed_noWrap (r := (c.ra, runBytes))
+      (by simp [Ctx.fixedRegs])) h3 hp hf
+
+/-- A byte of a block of the loop's is none an exit writes. -/
+theorem On.block_not_exitW (h : On c s L me) {b : Region} (hb : b ∈ s.blocks) {p : BitVec 64}
+    (hp : InRange b.1 b.2 p) : ¬ c.ExitW p := fun hx ↦
+  let ⟨_, hr, hpr⟩ := c.exitW_fixed hx
+  h.held.fixed_not_block hr hpr ⟨b, hb, hp⟩
+
+/-- **A frame byte at or above the entry's return address** is none an exit writes. -/
+theorem On.high_not_exitW (h : On c s L me) {p : BitVec 64}
+    (hp : InRange c.frameReg.1 c.frameReg.2 p) (hR : c.R.toNat + 2680 ≤ p.toNat) : ¬ c.ExitW p := by
+  rintro (⟨-, hlt⟩ | hf | hf)
+  · omega
+  · exact not_inRange_of_apart' h.frame_noWrap (h.fixed_noWrap (r := (c.res, walkResBytes))
+      (by simp [Ctx.fixedRegs])) (h.fixed_apart (i := 0) (j := 1) (by decide) rfl rfl) hp hf
+  · exact not_inRange_of_apart' h.frame_noWrap (h.fixed_noWrap (r := (c.ra, runBytes))
+      (by simp [Ctx.fixedRegs])) (h.fixed_apart (i := 0) (j := 3) (by decide) rfl rfl) hp hf
+
+/-- **A frame byte at or above `R` the exit has not written** keeps its value along the exit's
+run. -/
+theorem Dropping.frame_eq (D : Dropping c s X me d σ' m) (h : On c s L me) (hd : ∀ x ∈ d, x ∈ s.blocks)
+    {p : BitVec 64} (hp : InRange c.frameReg.1 c.frameReg.2 p) (hR : c.R.toNat ≤ p.toNat)
+    (hX : ¬ X p) : m.dmem.get? p = me.dmem.get? p := by
   obtain ⟨hm, ho⟩ := h.held.frame_mapped hp
-  exact D.get_eq ho (h.frame_not_cs hR)
+  exact D.get_eq ho (h.frame_not_cs hR) hX
     (fun ⟨x, hx, hpx⟩ ↦ h.held.frame_not_block hp ⟨x, hd x hx, hpx⟩) hm
 
-/-- **A slot's word** keeps its value along the exit's run. -/
-theorem Dropping.slot (D : Dropping c s me d σ' m) (h : On c s L me) (hd : ∀ x ∈ d, x ∈ s.blocks)
-    {o n v : Nat} (hon : o + n ≤ 2688) (hw : WordAt me.dmem (c.slot o) n v) :
-    WordAt m.dmem (c.slot o) n v := by
+/-- **A slot's byte**, as a number, in the frame. -/
+theorem On.slot_byte (h : On c s L me) {o i : Nat} (hoi : o + i < 2688) :
+    (c.slot o + BitVec.ofNat 64 i).toNat = c.R.toNat + (o + i) ∧
+      InRange c.frameReg.1 c.frameReg.2 (c.slot o + BitVec.ofNat 64 i) := by
   obtain ⟨hR1, -⟩ := h.R_bounds
   have hnw : (c.R - 8#64).toNat + frameBytes ≤ 2 ^ 64 := h.frame_noWrap
   have hF : frameBytes = 2696 := rfl
   have hR8 : (c.R - 8#64).toNat = c.R.toNat - 8 := toNat_sub_of_le (S := 8) (by omega)
-  refine hw.of_agree fun i hi ↦ ?_
   have ht : (c.slot o + BitVec.ofNat 64 i).toNat = c.R.toNat + (o + i) := by
     unfold Ctx.slot
     rw [BitVec.add_assoc, ← BitVec.ofNat_add, ProverX64V3Clmul.KeccakGkr.toNat_add_of_lt (by omega)]
-  refine D.frame_eq h hd ?_ (by rw [ht]; omega)
+  refine ⟨ht, ?_⟩
   show InRange (c.R - 8#64) frameBytes _
   rw [ProverX64V3Clmul.KeccakGkr.inRange_num hR8 (by omega), ht]
   omega
 
+/-- **A slot's word** keeps its value along the exit's run. -/
+theorem Dropping.slot (D : Dropping c s X me d σ' m) (h : On c s L me) (hd : ∀ x ∈ d, x ∈ s.blocks)
+    {o n v : Nat} (hon : o + n ≤ 2688) (hw : WordAt me.dmem (c.slot o) n v)
+    (hX : ∀ i < n, ¬ X (c.slot o + BitVec.ofNat 64 i)) :
+    WordAt m.dmem (c.slot o) n v := by
+  refine hw.of_agree fun i hi ↦ ?_
+  obtain ⟨ht, hf⟩ := h.slot_byte (o := o) (i := i) (by omega)
+  exact D.frame_eq h hd hf (by rw [ht]; omega) (hX i hi)
+
 /-- **A byte of a block of the loop's not given back** keeps its value along the exit's run. -/
-theorem Dropping.block_eq (D : Dropping c s me d σ' m) (h : On c s L me) (hd : ∀ x ∈ d, x ∈ s.blocks)
+theorem Dropping.block_eq (D : Dropping c s X me d σ' m) (h : On c s L me) (hd : ∀ x ∈ d, x ∈ s.blocks)
     {b : Region} (hb : b ∈ s.blocks) (hbd : b ∉ d) {p : BitVec 64} (hp : InRange b.1 b.2 p) :
     m.dmem.get? p = me.dmem.get? p := by
   have hbr : b ∈ s.regions c := List.mem_append_right _ hb
   refine D.get_eq (h.held.notOwned p ⟨b, hbr, hp⟩) (fun hc ↦ ?_)
+    (fun hx ↦ h.block_not_exitW hb hp (D.xw p hx))
     (fun ⟨x, hx, hpx⟩ ↦ h.not_other hb (hd x hx) (fun e ↦ hbd (e ▸ hx)) hp hpx) ?_
   · have hnw : NoWrap b.1 b.2 := h.held.disj.1 b hbr
     obtain ⟨hR1, -⟩ := h.R_bounds
@@ -510,6 +567,7 @@ end
 public section
 variable [Host] {c : Ctx} {a : Start} {s : LS} {L : Nat} {eb : List Region} {me m : MachineData}
   {ds : List Region} {σ' : RtState}
+  {X : BitVec 64 → Prop}
 
 /-- A live block of the start's, not among its objects' blocks, is none of the loop's blocks. -/
 theorem Acc.not_old (h : Acc c a s eb me) (hon : On c s L me) {b : Region} (hbl : b ∈ a.σ0.live)
@@ -543,7 +601,7 @@ theorem On.tableNew_not_block (hon : On c s L me) {tb0 : Option GPowHdr} {b : Re
   omega
 
 /-- **The return address's bytes** at the end are the entry's. -/
-theorem ret_bytes (hon : On c s L me) (acc : Acc c a s eb me) (D : Dropping c s me ds σ' m)
+theorem ret_bytes (hon : On c s L me) (acc : Acc c a s eb me) (D : Dropping c s X me ds σ' m)
     (hds : ∀ x ∈ ds, x ∈ s.blocks) {mf : MachineData} (hd : mf.dmem = m.dmem) {i : Nat}
     (hi : i < 8) :
     mf.dmem.get? (rspOf c.m0 + BitVec.ofNat 64 i) = c.m0.dmem.get? (rspOf c.m0 + BitVec.ofNat 64 i) := by
@@ -551,7 +609,9 @@ theorem ret_bytes (hon : On c s L me) (acc : Acc c a s eb me) (D : Dropping c s 
   have hs : c.slot 2680 = rspOf c.m0 := by
     unfold Ctx.slot Ctx.R
     exact BitVec.sub_add_cancel _ _
-  have hw := D.slot hon hds (by omega) hon.slots.2.2.2.2.2.2.2.2
+  have hw := D.slot hon hds (by omega) hon.slots.2.2.2.2.2.2.2.2 fun j hj hx ↦ by
+    obtain ⟨ht, hf⟩ := hon.slot_byte (o := 2680) (i := j) (by omega)
+    exact hon.high_not_exitW hf (by rw [ht]; omega) (D.xw _ hx)
   rw [hs, ← hd] at hw
   have hm0 : Mapped c.m0.dmem (rspOf c.m0) 8 := fun j hj ↦ by
     have := hmap (c.S + walkFrame + j) (by omega)
@@ -564,7 +624,7 @@ theorem ret_bytes (hon : On c s L me) (acc : Acc c a s eb me) (D : Dropping c s 
 /-- **The walk's end**: the runtime's `RtPost` from the entry, what it owns, the live blocks (the
 loop's but those given back `ds`, which are `bl'`; the error's; `TABLE`'s new ones), each handed
 out or the start's. -/
-theorem ends_post (hon : On c s L me) (acc : Acc c a s eb me) (D : Dropping c s me ds σ' m)
+theorem ends_post (hon : On c s L me) (acc : Acc c a s eb me) (D : Dropping c s X me ds σ' m)
     (hds : ∀ x ∈ ds, x ∈ s.blocks) {mf : MachineData} (hd : mf.dmem = m.dmem)
     (hsv : ∀ r, calleeSaved r = true → mf.regs.get64 r = c.m0.regs.get64 r)
     (heb : ∀ b ∈ eb, b ∉ s.blocks) {bl' : List Region} (hbl : ∀ b, b ∈ bl' ↔ b ∈ s.blocks ∧ b ∉ ds) :
@@ -575,7 +635,14 @@ theorem ends_post (hon : On c s L me) (acc : Acc c a s eb me) (D : Dropping c s 
       b ∈ a.bl0 ∨ Handed (c.S + walkFrame) a.σ0 σ' (InRegions a.bl0) c.m0 mf b.1 b.2) := by
   have hheld : ∀ {b : Region}, b ∈ s.blocks → b ∈ heldBlocks a s eb := fun hb ↦ by
     simp [heldBlocks, hb]
-  have F0 := ProverX64V3Clmul.KeccakGkr.Frame.trans acc.frame D.frame
+  have F0 := (ProverX64V3Clmul.KeccakGkr.Frame.trans acc.frame D.frame).mono
+    (W' := fun p ↦ (InRegions c.fixedRegs p ∨ TableMem s.tb p ∨
+      InRange (c.R - BitVec.ofNat 64 (c.S + 8)) (c.S + 8) p) ∨ c.CS p)
+    (fun p hp ↦ by
+      rcases hp with hp | hp | hx
+      · exact .inl hp
+      · exact .inr hp
+      · exact .inl (.inl (c.exitW_fixed (D.xw p hx)))) fun _ h ↦ h
   have F1 := frame_absorb (G := InRegions a.bl0) (G' := InBlocks ds) F0
     fun p ⟨x, hx, hp⟩ ↦ acc.byte (hheld (hds x hx)) hp
   have F2 := F1.congr hd
@@ -715,16 +782,17 @@ end
 
 public section
 variable [Host] {c : Ctx} {s : LS} {L : Nat} {me m : MachineData} {ds : List Region} {σ' : RtState}
+  {X : BitVec 64 → Prop}
 
 /-- **A byte of a fixed region but the frame** keeps its value along the exit's run. -/
-theorem Dropping.fixed_eq (D : Dropping c s me ds σ' m) (h : On c s L me)
+theorem Dropping.fixed_eq (D : Dropping c s X me ds σ' m) (h : On c s L me)
     (hds : ∀ x ∈ ds, x ∈ s.blocks) {r : Region} (hr : r ∈ c.fixedRegs.tail) {p : BitVec 64}
-    (hp : InRange r.1 r.2 p) : m.dmem.get? p = me.dmem.get? p := by
+    (hp : InRange r.1 r.2 p) (hX : ¬ X p) : m.dmem.get? p = me.dmem.get? p := by
   have hrf : r ∈ c.fixedRegs := List.mem_of_mem_tail hr
   have hrr : r ∈ s.regions c := List.mem_append_left _ hrf
   have hnw : NoWrap r.1 r.2 := h.held.disj.1 r hrr
   obtain ⟨hR1, -⟩ := h.R_bounds
-  refine D.get_eq (h.held.notOwned p ⟨r, hrr, hp⟩) (fun hc ↦ ?_) (fun ⟨x, hx, hpx⟩ ↦ ?_) ?_
+  refine D.get_eq (h.held.notOwned p ⟨r, hrr, hp⟩) (fun hc ↦ ?_) hX (fun ⟨x, hx, hpx⟩ ↦ ?_) ?_
   · have hnw' : NoWrap (c.R - BitVec.ofNat 64 (c.S + 8)) (c.S + 8) := by
       unfold NoWrap; rw [toNat_sub_of_le hR1]; omega
     exact not_inRange_of_apart' hnw hnw' (h.held.stack.1 r (List.mem_append_right _ hr)) hp hc
@@ -766,7 +834,7 @@ theorem inTable {ctrl p : BitVec 64} {mask : Nat}
     omega
 
 /-- **The `Mem` stays** along the exit's run, none of its blocks given back. -/
-theorem Dropping.memFull (D : Dropping c s me ds σ' m) (h : On c s L me)
+theorem Dropping.memFull (D : Dropping c s X me ds σ' m) (h : On c s L me)
     (hds : ∀ x ∈ ds, x ∈ s.blocks) (hdm : ∀ x ∈ ds, x ∉ s.hm.blocks s.mem) :
     MemFullAt m.dmem c.ma s.hm s.mem := by
   have hM := h.held.mem
@@ -787,10 +855,15 @@ theorem Dropping.memFull (D : Dropping c s me ds σ' m) (h : On c s L me)
   rw [e] at hmask
   refine memFullAt_of_agree hM fun p hp ↦ ?_
   rcases hp with hp | hp | hp | ⟨i, hi, hfull, hp⟩
-  · refine D.fixed_eq h hds (r := (c.ma, memBytes)) (by simp [Ctx.fixedRegs]) ?_
-    rcases hp with hp | hp
-    · exact inRange_mono (by unfold memBytes; omega) hp
-    · exact ProverX64V3Clmul.Hints.inRange_sub (o := 760) (N := 4) (by unfold memBytes; omega) hp
+  · have hpm : InRange c.ma memBytes p := by
+      rcases hp with hp | hp
+      · exact inRange_mono (by unfold memBytes; omega) hp
+      · exact ProverX64V3Clmul.Hints.inRange_sub (o := 760) (N := 4) (by unfold memBytes; omega) hp
+    refine D.fixed_eq h hds (r := (c.ma, memBytes)) (by simp [Ctx.fixedRegs]) hpm fun hx ↦
+      h.not_exitW (h.fixed_noWrap (r := (c.ma, memBytes)) (by simp [Ctx.fixedRegs]))
+        (h.fixed_apart (i := 2) (j := 0) (by decide) rfl rfl)
+        (h.fixed_apart (i := 2) (j := 1) (by decide) rfl rfl)
+        (h.fixed_apart (i := 2) (j := 3) (by decide) rfl rfl) hpm (D.xw p hx)
   · exact hblk hp
   · by_cases hm0 : s.hm.t.mask = 0
     · -- the static empty group
@@ -800,8 +873,12 @@ theorem Dropping.memFull (D : Dropping c s me ds σ' m) (h : On c s L me)
       have hnw' : NoWrap (c.R - BitVec.ofNat 64 (c.S + 8)) (c.S + 8) := by
         unfold NoWrap; rw [toNat_sub_of_le hR1]; omega
       have hp' : InRange s.hm.ctrl 16 p := by simpa using hp
+      have hfr : ∀ {j : Nat} {r : Region}, c.fixedRegs[j]? = some r → Apart s.hm.ctrl 16 r.1 r.2 :=
+        fun hj ↦ hap _ (List.mem_append_left _ (List.mem_of_getElem? hj))
       refine D.get_eq (hown p ⟨_, List.mem_singleton_self _, hp'⟩) (fun hc ↦
-        not_inRange_of_apart' hnw hnw' (h.held.stack.2.1 hm0) hp' hc) (fun ⟨x, hx, hpx⟩ ↦ ?_) ?_
+        not_inRange_of_apart' hnw hnw' (h.held.stack.2.1 hm0) hp' hc)
+        (fun hx ↦ h.not_exitW hnw (hfr (j := 0) rfl) (hfr (j := 1) rfl) (hfr (j := 3) rfl) hp'
+          (D.xw p hx)) (fun ⟨x, hx, hpx⟩ ↦ ?_) ?_
       · have hxr : x ∈ s.regions c := List.mem_append_right _ (hds x hx)
         exact not_inRange_of_apart' hnw (h.held.disj.1 x hxr) (hap x hxr) hp' hpx
       · have := hbt (p - s.hm.ctrl).toNat hp'
