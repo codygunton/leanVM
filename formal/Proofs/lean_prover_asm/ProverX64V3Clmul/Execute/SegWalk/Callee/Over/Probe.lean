@@ -182,7 +182,7 @@ theorem uint8_toNat_ff {b : UInt8} : b.toNat = 0xFF ↔ b = ctrlEmpty := by
   · rintro rfl; rfl
 
 /-- XMM1's `EMPTY` mask is zero exactly when the group in it holds no `EMPTY` byte. -/
-theorem emptyMask1_zero {env : Env} {t : RawTable Over} {pos : Nat}
+theorem emptyMask1_zero {V : Type} {env : Env} {t : RawTable V} {pos : Nat}
     (hg : GrpIn (env.zmms .mm1) t pos) (ho : H2At (env.zmms .mm0) 0xFF) :
     (emptyMask1.eval env).toNat = 0 ↔ ¬ HasEmpty t pos := by
   rw [mask_zero_iff (P := fun j ↦ decide (ProverX64V3Clmul.Pool.Fixups.byteV env (xL .mm1) j =
@@ -199,7 +199,7 @@ theorem emptyMask1_zero {env : Env} {t : RawTable Over} {pos : Nat}
     exact fun he ↦ h ⟨j, hj, he⟩
 
 /-- The group's `EMPTY` mask is zero exactly when the group holds no `EMPTY` byte. -/
-theorem emptyMask_zero {env : Env} {t : RawTable Over} {pos : Nat}
+theorem emptyMask_zero {V : Type} {env : Env} {t : RawTable V} {pos : Nat}
     (hg : ∀ j < 16, ProverX64V3Clmul.Pool.Fixups.byteV env grpL j = (t.ctrl (pos + j)).toNat)
     (ho : H2At (env.zmms .mm0) 0xFF) :
     (emptyMask.eval env).toNat = 0 ↔ ¬ HasEmpty t pos := by
@@ -405,7 +405,7 @@ theorem bit_loop (hp : Placed code k) {F sa ctrl : BitVec 64} {t : RawTable Over
 
 omit [Host] in
 /-- A group without a hit, holding an `EMPTY` byte: the probe finds nothing. -/
-theorem probe_miss {t : RawTable Over} {c pos stride fuel : Nat}
+theorem probe_miss {V : Type} {t : RawTable V} {c pos stride fuel : Nat}
     (hf : (List.range 16).find? (t.hit c pos) = none) (he : HasEmpty t pos) :
     t.probe c (fuel + 1) pos stride = none := by
   obtain ⟨j, hj, hje⟩ := he
@@ -415,7 +415,7 @@ theorem probe_miss {t : RawTable Over} {c pos stride fuel : Nat}
 
 omit [Host] in
 /-- A group without a hit or an `EMPTY` byte: the probe goes on to the next group. -/
-theorem probe_step {t : RawTable Over} {c pos stride fuel : Nat}
+theorem probe_step {V : Type} {t : RawTable V} {c pos stride fuel : Nat}
     (hf : (List.range 16).find? (t.hit c pos) = none) (he : ¬ HasEmpty t pos) :
     t.probe c (fuel + 1) pos stride = t.probe c fuel ((pos + stride + 16) &&& t.mask) (stride + 16) := by
   have hany : ((List.range 16).any fun j ↦ t.ctrl (pos + j) == ctrlEmpty) = false := by
@@ -427,7 +427,7 @@ theorem probe_step {t : RawTable Over} {c pos stride fuel : Nat}
 
 omit [Host] in
 /-- The next group's position from R8 at `16 + (RDX + pos)`. -/
-theorem next_pos {t : RawTable Over} {pos stride : Nat} {D : BitVec 64} (hm : t.mask < 2 ^ 64)
+theorem next_pos {V : Type} {t : RawTable V} {pos stride : Nat} {D : BitVec 64} (hm : t.mask < 2 ^ 64)
     (hD : D.toNat = stride % 2 ^ 64) :
     (16#64 + (D + BitVec.ofNat 64 pos)).toNat &&& t.mask = (pos + stride + 16) &&& t.mask := by
   rw [BitVec.toNat_add, BitVec.toNat_add, hD, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
