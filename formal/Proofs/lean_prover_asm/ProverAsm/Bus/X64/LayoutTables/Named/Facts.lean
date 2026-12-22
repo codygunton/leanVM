@@ -312,6 +312,22 @@ theorem slots_move
   rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]
   exact inRange_add (by omega)
 
+/-- **A spare block holds none of the bytes the copies keep.** -/
+theorem spare_not_kept (hB : Made rt σ0 m0 cs σ d buf names xs) {x : BitVec 64 × Nat} (hx : x ∈ xs)
+    {p : BitVec 64} (hp : InRange x.1 x.2 p) : ¬InRegions (kept buf names) p := fun hin => by
+  obtain ⟨b, hb, hr⟩ := kept_sub (xs := []) hB.2.1 hin
+  rw [List.nil_append] at hb
+  have hpw := made_pairwise hB
+  rw [List.pairwise_append] at hpw
+  have hap := hpw.2.2 x hx b hb
+  have hnx := (made_live hB (List.mem_append_left _ hx)).2.2.1
+  have hnb := (made_live hB (List.mem_append_right _ hb)).2.2.1
+  unfold Apart at hap
+  unfold NoWrap at hnx hnb
+  rw [inRange_iff hnx] at hp
+  rw [inRange_iff hnb] at hr
+  omega
+
 /-- **The copies across memory that changed off the bytes they keep**, the runtime at `σ`. -/
 theorem Made.frame (hB : Made rt σ0 m0 cs σ d buf names xs) (hrt : RtOk rt σ0 m0 σ d')
     (hk : Kept d.dmem d'.dmem) {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)

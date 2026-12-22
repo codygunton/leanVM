@@ -85,6 +85,24 @@ theorem wfro_of {env : Env} (hn : ∀ x ∈ env.regions, NoWrap x.1 x.2)
       simp only at this
       omega
 
+/-- A byte in two ranges that do not wrap: they are not apart. -/
+theorem not_apart_of {a b p : BitVec 64} {n m : Nat} (ha : InRange a n p) (hb : InRange b m p)
+    (hna : NoWrap a n) (hnb : NoWrap b m) : ¬Apart a n b m := by
+  unfold InRange at ha hb
+  unfold NoWrap at hna hnb
+  unfold Apart
+  rw [BitVec.toNat_sub] at ha hb
+  omega
+
+/-- A range's bytes read back. -/
+theorem bytesOf_of_bytesAt {d : DataMem} {a : BitVec 64} {xs : List UInt8} (h : BytesAt d a xs) :
+    NativeRustcX64.bytesOf d a xs.length = xs := by
+  apply List.ext_getElem (by simp [NativeRustcX64.bytesOf])
+  intro i h1 h2
+  simp only [NativeRustcX64.bytesOf, List.getElem_map, List.getElem_range]
+  rw [h i h2]
+  rfl
+
 /-- What is not data memory after the entry was not then. -/
 theorem unm_of_kept {m0 : MachineData} {d : DataMem} (hk : Kept m0.dmem d) {a : BitVec 64}
     (h : (d.get? a).isNone) : Unm m0 a := by

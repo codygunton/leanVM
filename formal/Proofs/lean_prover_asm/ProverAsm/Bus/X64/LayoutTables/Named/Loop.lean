@@ -35,6 +35,11 @@ theorem reg_at {l : List (BitVec 64 × Nat)} {r : Nat} {b b' : BitVec 64} {n n' 
 def LimFS (lim : List (Nat × Nat × Nat)) : Bool :=
   lim.all fun q => (q.1 == 0 && decide (q.2.2 ≤ 80)) || (q.1 == 5 && decide (q.2.2 ≤ 24))
 
+/-- A leaf's ranges: on the frame, the result (region 1) or the slot. -/
+def LimFR (lim : List (Nat × Nat × Nat)) : Bool :=
+  lim.all fun q => (q.1 == 0 && decide (q.2.2 ≤ 80)) || (q.1 == 1 && decide (q.2.2 ≤ 24)) ||
+    (q.1 == 5 && decide (q.2.2 ≤ 24))
+
 section
 variable {i : Nat} {regs : List (Reg64 × Sym)} {words : List Write} {ret : Nat}
 
@@ -197,21 +202,46 @@ theorem lim_cases (hpre : NamedPre rt S σ0 cs ps m0) (hS : 80 ≤ S) (hg : Base
     obtain ⟨rfl, rfl⟩ := reg_at (by show ((mk i regs words ret).regions g)[5]? = _; rw [mk_regions]; rfl) hb
     exact .inr (addr_of_range (by omega) (by omega))
 
+/-- **A byte a leaf writes** on the frame, the result or the slot: data memory at the entry none of the runtime's,
+or one of the slot's. -/
+theorem lim_data (hpre : NamedPre rt S σ0 cs ps m0) (hS : 80 ≤ S) (hg : Bases m0 g) {d : MachineData}
+    {lim : List (Nat × Nat × Nat)} (hl : LimFR lim = true) {a : BitVec 64}
+    (ha : InLim ((mk i regs words ret).envAt k g d) lim a) :
+    ((m0.dmem.get? a).isSome ∧ ¬σ0.own a) ∨ ∃ t < 24, a = g 22 + BitVec.ofNat 64 t := by
+  have hC := ctx hpre hS
+  obtain ⟨hS0, hS1⟩ := hC.stack
+  obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := ha
+  have hq' := List.all_eq_true.mp hl q hq
+  simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hq'
+  rcases hq' with (⟨h0, hle⟩ | ⟨h1', hle⟩) | ⟨h5, hle⟩
+  · rw [h0] at hb
+    obtain ⟨rfl, rfl⟩ := reg_at (by show ((mk i regs words ret).regions g)[0]? = _; rw [mk_regions]; rfl) hb
+    rw [hg.1, rsp_sub (by omega)] at h1 h2
+    obtain ⟨hm, ho, -⟩ := frame_ok hC (a := a) (by omega) (by omega)
+    exact .inl ⟨hm, ho⟩
+  · rw [h1'] at hb
+    obtain ⟨rfl, rfl⟩ := reg_at (by show ((mk i regs words ret).regions g)[1]? = _; rw [mk_regions]; rfl) hb
+    obtain ⟨t, ht, rfl⟩ := addr_of_range (b := g 5) (a := a) (n := 24) (by omega) (by omega)
+    rw [hg.2.1]
+    exact .inl ⟨(res_mine hpre hS ht).1, (res_mine hpre hS ht).2.1⟩
+  · rw [h5] at hb
+    obtain ⟨rfl, rfl⟩ := reg_at (by show ((mk i regs words ret).regions g)[5]? = _; rw [mk_regions]; rfl) hb
+    exact .inr (addr_of_range (by omega) (by omega))
+
 /-- **A leaf's writes keep what the copies keep**: a frame byte was data memory at the entry and none of the
 runtime's; the slot is past the filled ones, inside the buffer, apart from the names' blocks. -/
 theorem lim_kept (hpre : NamedPre rt S σ0 cs ps m0) (hS : 80 ≤ S) (hg : Bases m0 g) {j : Nat}
     (hpos : Pos m0 cs j g) {σ : RtState} {d d' : MachineData} {names : List Buf}
     {xs : List (BitVec 64 × Nat)} (hB : Made rt σ0 m0 cs σ d (g 20) names xs) (hn : names.length = j)
-    {lim : List (Nat × Nat × Nat)} (hl : LimFS lim = true) {a : BitVec 64}
+    {lim : List (Nat × Nat × Nat)} (hl : LimFR lim = true) {a : BitVec 64}
     (ha : InLim ((mk i regs words ret).envAt k g d') lim a) : ¬InRegions (kept (g 20) names) a := by
   have hC := ctx hpre hS
   have hbuf := (made_live hB (List.mem_append_right _ List.mem_cons_self)).2
   have hnw := hbuf.2.1
   unfold NoWrap at hnw
   dsimp only at hnw
-  rcases lim_cases hpre hS hg hl ha with ⟨h1, h2⟩ | ⟨t, ht, rfl⟩
-  · obtain ⟨hm, ho, -⟩ := frame_ok hC (a := a) (by omega) (by omega)
-    exact fun hin => not_made hB hm ho (kept_sub (by rw [hn]; exact hpos.1.le) hin)
+  rcases lim_data hpre hS hg hl ha with ⟨hm, ho⟩ | ⟨t, ht, rfl⟩
+  · exact fun hin => not_made hB hm ho (kept_sub (by rw [hn]; exact hpos.1.le) hin)
   · have := hpos.1
     have hs : (g 22 + BitVec.ofNat 64 t).toNat = (g 20).toNat + (24 * j + t) := by
       rw [hpos.2.2.2.1, addr_add, toNat_add_ofNat _ _ (by have := hpos.1; omega)]
@@ -254,7 +284,7 @@ theorem made_leaf (hpre : NamedPre rt S σ0 cs ps m0) (hS : 80 ≤ S) {P : (Nat 
     (hB : Made rt σ0 m0 cs σ st.data (g 20) names xs) (hn : names.length = j) {Sy : SState}
     {st' : MachineState} (hm : Match ((mk i regs words ret).envAt k g st.data) Sy st'.data)
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true)
-    (hwk : WriteOk 5 [1] (mk i regs words ret) lim = true) (hl : LimFS lim = true) :
+    (hwk : WriteOk 5 [1] (mk i regs words ret) lim = true) (hl : LimFR lim = true) :
     RtOk rt σ0 m0 σ st'.data ∧ Made rt σ0 m0 cs σ st'.data (g 20) names xs ∧
       SameOutside st.data.dmem st'.data.dmem (InLim ((mk i regs words ret).envAt k g st.data) lim) := by
   have hbuf := (made_live hB (List.mem_append_right _ List.mem_cons_self)).2
