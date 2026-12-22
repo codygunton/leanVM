@@ -1,0 +1,135 @@
+module
+
+public import ProverAsm.Whir.X64.Ring.Cuts
+
+/-!
+# The ring switch inlined into `open_batch_mixed_whir_stacked`: the coordinate weights' cuts
+
+After the challenges' copy (`cA`, directive 1369) the code tabulates the map `Φ` on the `192` coordinate basis
+elements (`.LBB648_198`, `w` in RSI and at `32(%rsp)`), each weight to `5248 + 24 w(%rsp)`:
+
+- the basis element `x^(w mod 64)` in limb `w / 64` (`640(%rsp)`, the limb's word stored at the index `w >> 6`);
+- `Ψ` (`.LBB648_199`, R9 `24 b`): the sum in RBX, RDI, R8 of `g_b v`, `v` squared each step (XMM2, R10), `g_b`
+  the challenge `8 + b` at `10080(%rsp)`;
+- `Φ` (`.LBB648_201`, R9 `24 p`): the sum in XMM2, R10 of `f_p` (the challenge `p` at `9888(%rsp)`) times the
+  stage's value, saved in R11, R14 and `24(%rsp)` before the eight squarings of `.LBB648_202` (EBP).
+
+The regions: the claims' and samples' (`rsB`), and the tables `.LCPI648_0` (region 6, base ghost 110, the
+reduction's nibbles) and `.LCPI648_1` (region 7, base ghost 111, the squaring's shifts `3`, `4`), read-only,
+placed by aliases of their labels. Before the weight's store (`cW`) the frame is cut to its first `5256` bytes
+and the weight's 24 bytes are a region of their own (8, base ghost 144), at the address the code computes
+(`3 w` in RAX, ghost 143): the code stores the weight at an index no slot of the frame can hold.
+
+Ghosts: `w` 112, `.LCPI648_1`'s words in XMM1 113 and 114; at the loops' heads R9 115, the sums 116 to 118
+(RBX, RDI, R8), the value 119 (R10) and 120, 121 (XMM2); at the squarings EBP 122, the stage's saved value
+134 (R11), 135 (R14), 136 (`24(%rsp)`), `f_p` 137, 138 (XMM3) and 139 (R15).
+-/
+
+namespace ProverAsm.Whir.X64.Ring
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+
+@[expose] public section
+
+/-- The loops' jumps (`jumpTable code` restricted). -/
+def jtL : List (Nat × Nat) := [(1495, 1390), (1563, 1508), (1619, 1500), (1626, 1374)]
+
+/-- The loops' cuts: the tables' loads (1372), the heads of `.LBB648_198`, `.LBB648_199`, `.LBB648_201`,
+`.LBB648_202`, the weight's store (1622) and the stop (1627). -/
+def cutsL : List Nat := [1372, 1374, 1390, 1500, 1508, 1622, 1627]
+
+/-- The tables' labels. -/
+def tabA : Label := ".LCPI648_0"
+def tabB : Label := ".LCPI648_1"
+
+/-- The regions: `rsB`, the two tables. -/
+def rsL : List (Nat × Nat) := rsB ++ [(110, 16), (111, 16)]
+
+/-- The tables, regions 6 and 7 at their labels. -/
+def tabAl : List (Sym × Nat × Int) := [(.label tabA, 6, 0), (.label tabB, 7, 0)]
+
+/-- The tables' `vmovdqa` loads: 16-byte aligned. -/
+def alignT : List (Sym × Nat) := [alignFactAt 6 0 16, alignFactAt 7 0 16]
+
+/-- XMM0 zero, the basis element's first 16 bytes. -/
+def xmm0Z : RegMm × List Sym := (.mm0, [.lit 0, .lit 0])
+
+/-- XMM1 `.LCPI648_1`'s words. -/
+def xmm1T : RegMm × List Sym := (.mm1, [.var 113, .var 114])
+
+/-- The words the loops keep: the samples', and `w` at `32(%rsp)` (`40` in the frame). -/
+def keepL : List Write := keepW ++ [⟨0, 40, 8, .var 112⟩]
+
+/-- The loops' cut over the full frame. -/
+def loopC (i : Nat) (regs : List (Reg64 × Sym)) (vregs : List (RegMm × List Sym)) (words : List Write)
+    (bounds : List (Sym × Nat)) : Cut2 where
+  i := i
+  rs := rsL
+  regs := regs
+  vregs := vregs
+  words := words
+  bounds := bounds
+  aliases := tabAl
+  dirty := dirtyC ++ [(4, 0, 240)]
+  labels := labs
+  ro := [1, 2, 3, 6, 7]
+  born := [5]
+
+/-- **Before the tables' loads** (1372): RSI `0`, RDX the spread mask, XMM0 zero. -/
+def cL : Cut2 :=
+  loopC 1372 [(.rsp, .ptr 0 8), (.rsi, .lit 0), (.rdx, .lit 0x5555555555555555)] [xmm0Z] keepW alignT
+
+/-- `w >> 6`, the limb of the basis element. -/
+def limbS : Sym := .bin .shr .W64 (.var 112) (.lit 6)
+
+/-- **The weights' head** (`.LBB648_198`, 1374): RSI `w`. -/
+def hO : Cut2 :=
+  loopC 1374 [(.rsp, .ptr 0 8), (.rsi, .var 112), (.rdx, .lit 0x5555555555555555)] [xmm0Z, xmm1T] keepW
+    (alignFactAt 0 648 16 :: alignT ++ [(limbS, 3)])
+
+/-- **`Ψ`'s head** (`.LBB648_199`, 1390): R9 `24 b`, the sum in RBX, RDI, R8, the value in XMM2 and R10. -/
+def hG : Cut2 :=
+  loopC 1390 [(.rsp, .ptr 0 8), (.rdx, .lit 0x5555555555555555), (.r9, .var 115), (.rbx, .var 116),
+      (.rdi, .var 117), (.r8, .var 118), (.r10, .var 119)]
+    [xmm0Z, xmm1T, (.mm2, [.var 120, .var 121])] keepL (alignT ++ [(.var 115, 169)])
+
+/-- **`Φ`'s head** (`.LBB648_201`, 1500): R9 `24 p`, the stage's value in RBX, RDI, R8, the sum in XMM2 and
+R10. -/
+def hF : Cut2 :=
+  loopC 1500 [(.rsp, .ptr 0 8), (.rdx, .lit 0x5555555555555555), (.r9, .var 115), (.rbx, .var 116),
+      (.rdi, .var 117), (.r8, .var 118), (.r10, .var 119)]
+    [xmm0Z, xmm1T, (.mm2, [.var 120, .var 121])] keepL (alignT ++ [(.var 115, 169)])
+
+/-- **A squaring** (`.LBB648_202`, 1508): EBP the squarings left, the value in RBX, RDI, R8; the stage's value
+saved in R11, R14 and `24(%rsp)` (`32` in the frame), `f_p` in XMM3 and R15. -/
+def hS : Cut2 :=
+  loopC 1508 [(.rsp, .ptr 0 8), (.rdx, .lit 0x5555555555555555), (.r9, .var 115), (.rbx, .var 116),
+      (.rdi, .var 117), (.r8, .var 118), (.r10, .var 119), (.rbp, .var 122), (.r11, .var 134), (.r14, .var 135),
+      (.r15, .var 139)]
+    [xmm0Z, xmm1T, (.mm2, [.var 120, .var 121]), (.mm3, [.var 137, .var 138])]
+    (keepL ++ [⟨0, 32, 8, .var 136⟩]) alignT
+
+/-- The weight's address less `5248`: `RSP + 8 (3 w)`. -/
+def outS : Sym := .bin .add .W64 (.ptr 0 8) (.bin .mul .W64 (.var 143) (.lit 8))
+
+/-- **The weight's store** (1622): the frame cut to `5256` bytes, the weight's slot region 8 (base ghost 144) at
+RAX `3 w` (ghost 143); the weight in XMM2 and R10. -/
+def cW : Cut2 where
+  i := 1622
+  rs := [(17, 5256)] ++ rsL.drop 1 ++ [(144, 24)]
+  regs := [(.rsp, .ptr 0 8), (.rdx, .lit 0x5555555555555555), (.rsi, .var 112), (.rax, .var 143),
+    (.r10, .var 119)]
+  vregs := [xmm0Z, xmm1T, (.mm2, [.var 120, .var 121])]
+  words := keepL
+  aliases := tabAl ++ [(outS, 8, -5248)]
+  dirty := dirtyC ++ [(4, 0, 240)]
+  labels := labs
+  ro := [1, 2, 3, 6, 7]
+  born := [5]
+
+/-- **The stop** (1627): the weights stored. -/
+def cZ : Cut2 := loopC 1627 [(.rsp, .ptr 0 8)] [] keepW []
+
+end
+
+end ProverAsm.Whir.X64.Ring
