@@ -63,6 +63,10 @@ def valWords : List Write := [⟨0, 1552, 8, .var 96⟩, ⟨0, 1560, 8, .var 97�
 def wordsV : List Write :=
   (words1664.filter fun w ↦ !([1552, 1560, 1568].contains w.off)) ++ valWords
 
+/-- **The first claim's value stored** (directive `1724`, before the test of `eq`'s capacity): RDI
+`eq`'s buffer (directive `1667`). -/
+def c1724 : Cut2 := base 1724 [(.rdi, .var 91), (.r12, .var 38), (.r13, .var 31)] wordsV 1727
+
 /-- **`eq`'s buffer dropped** (directive `1727`). -/
 def c1727 : Cut2 := base 1727 [(.r12, .var 38), (.r13, .var 31)] wordsV 1735
 

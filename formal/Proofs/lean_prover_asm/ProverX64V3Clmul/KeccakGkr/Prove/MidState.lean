@@ -59,6 +59,8 @@ structure PB (c : Call)
   df : d.df = false
   g30 : g 30 = BitVec.ofNat 64 c.w.shape.depth
   g31 : g 31 = BitVec.ofNat 64 c.w.shape.nLog
+  /-- The segment's length (ghost `37`, code `488`): the point's length `ptLenS` reads it. -/
+  g37 : g 37 = BitVec.ofNat 64 (segment c).length
   run : MidRun c pl (bl g) g d
   /-- The point (`38` buffer, `39` its capacity `L`). -/
   point : SliceAt 24 8 (F192At (fun _ ↦ True)) d.dmem (g 38).toNat (pointM c)
@@ -110,8 +112,7 @@ def EqStepStmt [Host] : Prop :=
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k c.m0 2008 (OutT c) NoH c1664 (P1664 c pl) g' st') st
 
-/-- **(b) The first claim's value**: at both leaves of `w1669` (`eq`'s buffer freed or not), the
-three words the walk stored at code offset `1536` are `cv + e · v`'s limbs, where region `8` holds
+/-- **(b) The first claim's value**: at `w1669`'s leaf (at `c1724`), the three words the walk stored at code offset `1536` are `cv + e · v`'s limbs, where region `8` holds
 `e`, region `4` holds `v` at `72` and the ghosts `64`, `65`, `66` hold `cv`'s limbs. -/
 def ValStmt [Kraken.Labels] : Prop :=
   ∀ (env : Env) (e v cv : LeanVM.Parameters.E),
@@ -123,7 +124,7 @@ def ValStmt [Kraken.Labels] : Prop :=
     ((Sym.load 4 88 8).eval env).toNat = v.c2.lane.toNat →
     (env.vars 64).toNat = cv.c0.lane.toNat → (env.vars 65).toNat = cv.c1.lane.toNat →
     (env.vars 66).toNat = cv.c2.lane.toNat →
-    ∀ S ∈ [w1669.S0, w1669.S1],
+    ∀ S ∈ [w1669.S0],
       ((wOf S 0 1552).eval env).toNat = (cv + e * v).c0.lane.toNat ∧
       ((wOf S 0 1560).eval env).toNat = (cv + e * v).c1.lane.toNat ∧
       ((wOf S 0 1568).eval env).toNat = (cv + e * v).c2.lane.toNat
