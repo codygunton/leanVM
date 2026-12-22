@@ -46,7 +46,7 @@ def headCuts : List Nat := [3674, 3713, 3728]
 
 /-- The frame (RSP at its offset 8), `TOPOLOGY` and the `IN_TASK` byte. -/
 def headS : SState :=
-  initRo [1] [2456, 24, 1] [(.rsp, .ptr 0 8)] [(topoL, 1)] [] [(.load 0 72 8, 2, 0)]
+  initRo [1] [2456, 20, 1] [(.rsp, .ptr 0 8)] [(topoL, 1)] [] [(.load 0 72 8, 2, 0)]
 
 /-- After a `div`: RAX and RDX the variables `0` and `1`, the flags unknown. -/
 def afterDiv (S : SState) : SState :=

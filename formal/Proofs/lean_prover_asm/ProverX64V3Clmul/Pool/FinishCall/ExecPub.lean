@@ -40,12 +40,12 @@ def pubCuts : List Nat := [3738, 3750, 3755, 3772, 3839, 4191, 4196, 4200]
 
 /-- The frame, `TOPOLOGY`, `POOL`, `GLOBAL_PANIC_COUNT` and the pool. -/
 def pubS : SState :=
-  initRo [1, 2, 3] [2456, 24, 16, 8, 640] [(.rsp, .ptr 0 8)]
+  initRo [1, 2, 3] [2456, 20, 12, 8, 640] [(.rsp, .ptr 0 8)]
     [(topologyLabel, 1), (poolLabel, 2), (globalPanicCountLabel, 3)] [] [(.load 2 0 8, 4, 0)]
 
 /-- `pubS` with RBP the pool. -/
 def pubR : SState :=
-  initRo [1, 2, 3] [2456, 24, 16, 8, 640] [(.rsp, .ptr 0 8), (.rbp, .ptr 4 0)]
+  initRo [1, 2, 3] [2456, 20, 12, 8, 640] [(.rsp, .ptr 0 8), (.rbp, .ptr 4 0)]
     [(topologyLabel, 1), (poolLabel, 2), (globalPanicCountLabel, 3)] [] [(.load 2 0 8, 4, 0)]
 
 /-- The vtable of the fixups' job. -/
