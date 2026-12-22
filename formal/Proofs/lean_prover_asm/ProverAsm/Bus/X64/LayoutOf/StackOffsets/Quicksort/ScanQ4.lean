@@ -54,16 +54,21 @@ def SubW (m0 : MachineData) (sizes xs A cur B w : List Nat) (g : Nat → BitVec 
 abbrev lcopy (q : Nat → Bool) (cur : List Nat) : List Nat :=
   cur.filter q ++ cur.drop (cur.filter q).length
 
-/-- **After a partition's left part's copy**, with the side `q`: the loop's facts with `cur`'s start
-the left part, the scan of `cur` done (the scratch's parts), `sizes` (ghosts 43, 44), the left part's length
-(ghost 32). -/
-def PCPW [Kraken.Labels] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
-    (e c sp : BitVec 64) (pp : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  Clo m0 e c g ∧ SubW m0 sizes xs A cur B (lcopy q cur) g d ∧ 33 ≤ cur.length ∧
+/-- **After a partition's scan**, with the side `q`, `cur`'s words `w`: the loop's facts with `w` in
+place of `cur`, the scan of `cur` done (the scratch's parts), `sizes` (ghosts 43, 44), the left part's
+length (ghost 32). -/
+def PCW [Kraken.Labels] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
+    (e c sp : BitVec 64) (pp : Nat) (w : List Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  Clo m0 e c g ∧ SubW m0 sizes xs A cur B w g d ∧ 33 ≤ cur.length ∧
     g 25 = BitVec.ofNat 64 ℓ ∧ ℓ < 2 ^ 32 ∧ ℓ ≤ L ∧ Anc m0 sizes cur g ∧ 1 ≤ ℓ ∧ Piv cur pp g ∧
     g 28 = BitVec.ofNat 64 (cur.getD pp 0) ∧ g 43 = sp ∧ g 44 = BitVec.ofNat 64 sizes.length ∧
     g 32 = BitVec.ofNat 64 (cur.filter q).length ∧
     Parts m0 q cur.length cur d
+
+/-- **After a partition's left part's copy**: `cur`'s start the left part. -/
+abbrev PCPW [Kraken.Labels] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
+    (e c sp : BitVec 64) (pp : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  PCW q L ℓ m0 sizes xs A cur B e c sp pp (lcopy q cur) g d
 
 /-- **After the first partition's left part's copy** (`cp1`). -/
 abbrev PCP1 [Kraken.Labels] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
