@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.WalkMem.StepTrans
 public import ProverX64V3Clmul.Execute.WalkMem.Fields
 public import ProverX64V3Clmul.Execute.WalkMem.Leaf
+public import ProverX64V3Clmul.Execute.WalkMem.MemCall
 public import ProverX64V3Clmul.Execute.WalkMem.E1.Arith
 
 /-!
@@ -23,7 +24,7 @@ namespace ProverX64V3Clmul.Execute.WalkMem.E3
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverAsm.Model.Execute (Op)
-open ProverX64V3Clmul.Execute.WalkMem (local_range)
+
 
 @[expose] public section
 
@@ -222,14 +223,16 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.rtPost_keeps {m0 m m' : Machi
   · have hm0 := h.held.mapped c.frameReg (by simp [Ctx.fixedRegs])
       ((p - (c.R - 8#64)).toNat) (by
         unfold InRange at hpF; exact hpF)
-    rw [show c.R - 8#64 + BitVec.ofNat 64 (p - (c.R - 8#64)).toNat = p by
+    rw [show c.frameReg.1 + BitVec.ofNat 64 (p - (c.R - 8#64)).toNat = p by
+      show c.R - 8#64 + _ = p
       rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]; abel] at hm0
     have := hk0 p hm0
-    rw [hn] at this
-    exact absurd this (by decide)
+    revert hn this
+    cases m.dmem.get? p <;> simp
 
 /-! ## A copy -/
 
+omit [Host] in
 /-- **A leaf's copy**: where each of the `n` bytes from `b` (region `r`) the leaf's newest writes
 take from a load of region `r0` at the byte `off + i`, mapped, `m'` holds the environment's byte. -/
 theorem copy_bytes [Kraken.Labels] {env : Env} {S : SState} {m' : MachineData}
@@ -245,7 +248,7 @@ theorem copy_bytes [Kraken.Labels] {env : Env} {S : SState} {m' : MachineData}
   rw [hm.mem r b sz hb i (by omega)]
   unfold memByte
   rw [hf]
-  show some (byteOf (env.load r0 o w) t) = _
+  show some (Sym.byteOf (env.load r0 o w) t) = _
   rw [byteOf_load ht hw, ho]
   have := hmap i hi
   revert this
@@ -256,7 +259,7 @@ theorem copy_bytes [Kraken.Labels] {env : Env} {S : SState} {m' : MachineData}
 /-- **An op handler's error exit** (`OpPost`'s third branch), the fixed locals kept: at
 `.LBB484_1099` (7658), the loop at some `s'` with a `Step` from `m0` handing out `eb`, the error
 at the result owning `eb`, `runOp` failing. -/
-def OpErr [Host] (c : Ctx) (k : Nat) (s : LS) (L : Nat) (op : Op) (m0 : MachineData)
+def OpErr (c : Ctx) (k : Nat) (s : LS) (L : Nat) (op : Op) (m0 : MachineData)
     (st : MachineState) : Prop :=
   KeepsSlots c m0 st.data ∧ st.pc = Host.addrOf (k + 7658) ∧
     ∃ (s' : LS) (eb : List Region) (f : ProverAsm.Model.Execute.Fault),
