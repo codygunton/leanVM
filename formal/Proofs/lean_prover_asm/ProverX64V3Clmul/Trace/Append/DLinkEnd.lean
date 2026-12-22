@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Trace.Append.DLinkB
+public import ProverAsm.Heavy
 
 /-!
 # A dispatch's end linked, and its join (x86-64)
@@ -322,5 +323,11 @@ theorem hjoinX_spec {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {S Sw Sd 
 end
 
 end
+
+#guard_axioms AppendPre.jpre
+#guard_axioms AppendPre.dend_link
+#guard_axioms AppendPre.xend_link
+#guard_axioms hjoin_spec
+#guard_axioms hjoinX_spec
 
 end ProverX64V3Clmul.Trace.Append
