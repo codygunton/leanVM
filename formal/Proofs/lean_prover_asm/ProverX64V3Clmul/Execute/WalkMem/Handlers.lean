@@ -26,7 +26,7 @@ import ProverAsm.Heavy
   `HintOk`/`OpOk` instance: the hints `FrameAddress` to `Log2Ceil` (tags `0`–`8`),
   `DigitDecomposeExp` (`11`), `Inverse` (`14`), `Print` (`15`), and the op
   `KECCAK` (`5`). The open pieces of the proved handlers: `XOR`'s and `MUL`'s (`QuotOk`, `QPutOk`,
-  `XPutOk`, `NewChunkXOk`) and `JUMP`'s (`TakenOk`).
+  `NewChunkXOk`) and `JUMP`'s (`TakenOk`).
 - `handlersOk`: every handler's obligation. The proved ones: `BitDecompose` (`9`),
   `BitDecomposeExp` (`10`), `WindowsExp` (`12`), `FieldLimbs` (`13`); `XOR` and `MUL` (`0`, `1`,
   `opOk_xorMul_of_pieces`), `SET` (`2`), `DEREF` (`3`), `JUMP` (`4`, `opOk_jump`).
@@ -113,7 +113,6 @@ structure OpenHandlers (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop where
   keccak : OpOk K rt S 5
   quot : E3.Xor.QuotOk K rt S
   qPut : E3.Xor.QPutOk K rt S
-  xPut : E3.Xor.XPutOk K rt S
   newChunkX : E3.Xor.NewChunkXOk K rt S
   taken : E3.Jump.TakenOk K rt S
 
@@ -121,8 +120,8 @@ structure OpenHandlers (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop where
 theorem handlersOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (C : WalkMemCallees rt S)
     (U : OpenHandlers K rt S) : ∀ h, HandlerOk K rt S h := by
   obtain ⟨Sd, hSd, hD⟩ := C.dlog
-  have hXM := E3.Xor.opOk_xorMul_of_pieces U.quot U.qPut U.xPut U.newChunkX C.memGrow
-    C.readsGrowOne C.execErrorNew babyBlocksPos
+  have hXM := E3.Xor.opOk_xorMul_of_pieces U.quot U.qPut U.newChunkX C.memGrow C.memConflict
+    C.memSpread C.readsGrowOne C.execErrorNew babyBlocksPos
   have hBD : HintOk K rt S 9 := E2.BitDecompose.hintOk_bitDecompose C.memGrow C.memConflict
     C.memSpread C.execErrorNew C.memHeapBase
   have hBDE : HintOk K rt S 10 := E2.BitDecomposeExp.hintOk_bitDecomposeExp C.memGrow
