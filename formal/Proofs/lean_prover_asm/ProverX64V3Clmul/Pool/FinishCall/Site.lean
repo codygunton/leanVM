@@ -38,7 +38,7 @@ wake's and `drain`'s stacks within `S`; the stack data memory the runtime does n
 its GOT slots, the statics, the cell, `IN_TASK` and the counts; the runtime's state; the vtable's
 `call` slot holding the trampoline; the outputs (`FixOuts`) and the jump table, the job's bytes off
 the frame (`FixFar`) apart from the stack and `IN_TASK`; the workers' scratches (`TlsScratch`), the
-stack, `IN_TASK` and the job's bytes off the runtime's state; for two threads or more, the pool
+stack, `IN_TASK`, the job's bytes and the statics off the runtime's state, the statics no count; for two threads or more, the pool
 (`PPool`), off the runtime's state and apart from the job's bytes. -/
 structure FixSite (rt : Runtime) (S Sw Sd : Nat) (R it cell base : BitVec 64) (L T w0 : Nat)
     (σ : RtState) (tbs : Nat → BitVec 64) (off : Nat) (lines : Nat → BitVec 64 × Nat)
@@ -68,6 +68,8 @@ structure FixSite (rt : Runtime) (S Sw Sd : Nat) (R it cell base : BitVec 64) (L
   far : ∀ q, FixFar fx base L sb q → ¬ stk R S q ∧ ¬ InRange it 1 q
   tls : TlsScratch σ T tbs off lines d
   rtOff : ∀ q, stk R S q ∨ InRange it 1 q ∨ FixFar fx base L sb q → OffRt σ T tbs off lines q
+  statOff : ∀ q, Statics q → OffRt σ T tbs off lines q
+  statSeg : ∀ q, Statics q → ∀ k < L, ¬ segReg fx k q
   pool : 2 ≤ T → ∃ p wp, PPool S R it cell p wp T σ d ∧
     (∀ q, PoolMem p wp T d q → OffRt σ T tbs off lines q) ∧
     ∀ q, FixFar fx base L sb q → ¬ PoolMem p wp T d q
@@ -90,17 +92,24 @@ variable [Host]
 /-- **At `drain`'s call for the fixups' job**: `drain(p)` with the return address directive `3776`,
 RSP the return slot, R13 `0`, the `Pool` as the join reads it (`JoinAt`), what
 `finishFixups_site_env` takes (`FixupsPre`), the lock's address in the
-frame at `80`; memory kept from the cut's `d0`, changed only in the stack, `IN_TASK` and the pool's
-memory. -/
+frame at `80` and `IN_TASK`'s at `64`; memory kept from the cut's `d0`, changed only in the stack,
+`IN_TASK` and the pool's memory, the `Pool` only at the publication's offsets, the workers' array
+not; the pool's facts at the cut (`PPool`), off the runtime's state and apart from the job's bytes. -/
 def FixDrain (k S Sd : Nat) (rt : Runtime) (σ : RtState) (R it cell base : BitVec 64) (L T w0 : Nat)
     (tbs : Nat → BitVec 64) (off : Nat) (lines : Nat → BitVec 64 × Nat)
     (fx : Nat → List (BitVec 64 × Nat)) (sb : BitVec 64 → Prop) (p wp : BitVec 64) (d0 : DataMem)
     (st : MachineState) : Prop :=
   st.pc = Kraken.label! drainLabel ∧ retOf st.data = Host.addrOf (k + 3776) ∧
     reg st.data .rsp = R - 8#64 ∧ reg st.data .rdi = p ∧ reg st.data .r13 = 0#64 ∧
-    JoinAt p st.data.dmem ∧ FixupsPre Sd T fixVtA cell w0 rt σ tbs off lines fx (fixLayout R base L T sb) st.data ∧
+    reg st.data .rbp = p ∧ JoinAt p st.data.dmem ∧ FixupsPre Sd T fixVtA cell w0 rt σ tbs off lines fx (fixLayout R base L T sb) st.data ∧
     WordAt st.data.dmem (R + 80#64) 8 (p + BitVec.ofNat 64 poolDispatchLock).toNat ∧
-    Kept d0 st.data.dmem ∧ SameOutside d0 st.data.dmem (fun q ↦ stk R S q ∨ InRange it 1 q ∨ PoolMem p wp T d0 q)
+    WordAt st.data.dmem (R + 64#64) 8 it.toNat ∧
+    Kept d0 st.data.dmem ∧ SameOutside d0 st.data.dmem (fun q ↦ stk R S q ∨ InRange it 1 q ∨ PoolMem p wp T d0 q) ∧
+    (∀ i < poolBytes, ¬ PubOff i →
+      st.data.dmem.get? (p + BitVec.ofNat 64 i) = d0.get? (p + BitVec.ofNat 64 i)) ∧
+    (∀ q, InRange wp (workerBytes * T) q → st.data.dmem.get? q = d0.get? q) ∧
+    PPool S R it cell p wp T σ d0 ∧ (∀ q, PoolMem p wp T d0 q → OffRt σ T tbs off lines q) ∧
+    ∀ q, FixFar fx base L sb q → ¬ PoolMem p wp T d0 q
 
 /-- **The fixups' inline path**, with fewer than two tasks or threads: with no outputs, at `L608`
 (`3849`); else at the trampoline, called on `[0, n)` (RDI the environment `R + 704`, RSI `0`, RDX
@@ -152,6 +161,18 @@ theorem FrameFit.not_win {S : Nat} {R : BitVec 64} (h : FrameFit S R) {lo n o : 
   unfold InRange at hin
   rw [BitVec.toNat_sub, h.off_toNat ho, h.off_toNat (by omega)] at hin
   have := R.isLt
+  omega
+
+/-- The frame's byte at `o < lo` is not in the window at `lo`. -/
+theorem FrameFit.not_win_lt {S : Nat} {R : BitVec 64} (h : FrameFit S R) {lo n o : Nat}
+    (hl : lo + n ≤ 2448) (ho : o < lo) : ¬ InRange (R + BitVec.ofNat 64 lo) n (R + BitVec.ofNat 64 o) := by
+  have hh := h.hi
+  intro hin
+  unfold InRange at hin
+  rw [BitVec.toNat_sub, h.off_toNat (by omega), h.off_toNat (by omega)] at hin
+  have := R.isLt
+  have : (2 ^ 64 - (R.toNat + lo) + (R.toNat + o)) % 2 ^ 64 = 2 ^ 64 - (lo - o) := by
+    rw [Nat.mod_eq_of_lt (by omega)]; omega
   omega
 
 /-- The frame's bytes are not in the return slot. -/
@@ -357,7 +378,7 @@ theorem fixups_site {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {rt : Run
   set m := st2.data.dmem with hm
   rcases h2 with ⟨p, wp, ⟨hpp, hppOff, hppFar⟩, hc⟩ | ⟨hlt, hi⟩
   · -- `drain`'s call.
-    obtain ⟨hpc2, hret2, hrsp2, hrdi2, hr132, hjoin2, hpre2, hrt2, hla2, hk2, hs2⟩ := hc
+    obtain ⟨hpc2, hret2, hrsp2, hrdi2, hr132, hrbp2, hjoin2, hpre2, hrt2, hla2, hk2, hs2, hpk2, harr2⟩ := hc
     obtain ⟨hagP, hiff, hppH⟩ := hpoolH p wp hpp
     have hW : ∀ q, pubW R Sw p wp T dH q → stk R S q ∨ PoolMem p wp T d0 q := by
       intro q hq
@@ -382,15 +403,30 @@ theorem fixups_site {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {rt : Run
       · exact hpp.lowPool q ((hiff q).mp hw.poolMem) (hchainS q hq)
       · have := wakeSt_lt hF h.sw hw
         omega
-    refine .done _ (.inr (.inl ⟨p, wp, hpc2, hret2, hrsp2, hrdi2, hr132, hjoin2,
+    refine .done _ (.inr (.inl ⟨p, wp, hpc2, hret2, hrsp2, hrdi2, hr132, hrbp2, hjoin2,
       ⟨hpre2, fixupsInv_at h (ho.env sb) hkm (fun q hq ↦ hsm q fun hc ↦ ?_) hchain, hrt2,
         TlsScratch.of_off h.tls hkm hsm fun q hq ↦
           hq.elim (fun hs ↦ hCoff q (.inl hs)) fun hq ↦ hq.elim (fun hi ↦ hCoff q (.inr hi)) (hppOff q),
-        fixupsOff h hrsp2⟩, hla2, hkm, hsm⟩))
-    rcases hc with hc | hc | hc
-    · exact (h.far q hq).1 hc
-    · exact (h.far q hq).2 hc
-    · exact hppFar q hq hc
+        fixupsOff h hrsp2⟩, hla2, ?_, hkm, hsm,
+      fun i hi hP ↦ (hpk2 i hi hP).trans (hagP _ (.inl (inRange_add (by decide) hi))),
+      fun q hq ↦ (harr2 q hq).trans (hagP q (.inr (.inl hq))), hpp, hppOff, hppFar⟩))
+    · rcases hc with hc | hc | hc
+      · exact (h.far q hq).1 hc
+      · exact (h.far q hq).2 hc
+      · exact hppFar q hq hc
+    · -- `IN_TASK`'s address, the frame's word at `64`.
+      refine h.head.wIt.of_agree fun i hi ↦ ?_
+      have e : R + 64#64 + BitVec.ofNat 64 i = R + BitVec.ofNat 64 (64 + i) := add_ofNat_add_ofNat _ _ _
+      have hs : stk R S (R + 64#64 + BitVec.ofNat 64 i) := hF.win_stk (lo := 64) (n := 8) (by decide)
+        (by decide) (inRange_add (by decide) hi)
+      rw [hs2 _ fun hw ↦ ?_]
+      · refine ho.out _ ?_ fun hi' ↦ h.itLow (hit hi' ▸ hs)
+        rw [e]; exact hF.not_win_lt (lo := 448) (n := 600) (by omega) (by omega)
+      · rcases hw with hw | hw | hw | hw
+        · rw [e] at hw; exact hF.not_win_lt (lo := 80) (n := 8) (by omega) (by omega) hw
+        · exact hpp.lowPool _ (.inl hw) hs
+        · exact hpp.lowPool _ ((hiff _).mp hw.poolMem) hs
+        · rw [e] at hw; exact not_wakeSt_off hF h.sw (by omega) hw
   · -- The inline path.
     have hret : ∀ q, InRange (R - 8#64) 8 q → stk R S q ∧ q.toNat < R.toNat := fun q hq ↦ by
       have h1 := hF.fb

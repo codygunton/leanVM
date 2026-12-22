@@ -40,15 +40,19 @@ variable [Host]
 `drain`'s precondition for the fixups' job (environment `R + 704`, chunks of `w` of the `L`
 outputs) with the counter at `0`, the `Pool` as the join reads it (`JoinAt`), R13 the lock's flag
 `0`, the runtime's state, the lock's address in the frame at `80`;
-memory kept from the job's `d`, changed only in `pubW`. -/
+memory kept from the job's `d`, changed only in `pubW`, the `Pool` only at the publication's offsets
+(`PubOff`), the workers' array not. -/
 def DCall (k Sd : Nat) (rt : Runtime) (σ : RtState) (R cell : BitVec 64) (w L : Nat)
     (p wp : BitVec 64) (T w0 Sw : Nat) (d : DataMem) (st : MachineState) : Prop :=
   st.pc = Kraken.label! drainLabel ∧ retOf st.data = Host.addrOf (k + 3776) ∧
     reg st.data .rsp = R - 8#64 ∧ reg st.data .rdi = p ∧ reg st.data .r13 = 0#64 ∧
-    JoinAt p st.data.dmem ∧ DrainPre Sd T (finishFixupsJob (R + 704#64) fixVtA w L) cell 0 w0 st.data ∧
+    reg st.data .rbp = p ∧ JoinAt p st.data.dmem ∧ DrainPre Sd T (finishFixupsJob (R + 704#64) fixVtA w L) cell 0 w0 st.data ∧
     RtAt rt σ st.data.dmem ∧
     WordAt st.data.dmem (R + 80#64) 8 (p + BitVec.ofNat 64 poolDispatchLock).toNat ∧
-    Kept d st.data.dmem ∧ SameOutside d st.data.dmem (pubW R Sw p wp T d)
+    Kept d st.data.dmem ∧ SameOutside d st.data.dmem (pubW R Sw p wp T d) ∧
+    (∀ i < poolBytes, ¬ PubOff i →
+      st.data.dmem.get? (p + BitVec.ofNat 64 i) = d.get? (p + BitVec.ofNat 64 i)) ∧
+    ∀ q, InRange wp (workerBytes * T) q → st.data.dmem.get? q = d.get? q
 
 /-- **The inline path's end**, from the job's memory `d`: with no chunks (`L = 0`), at `L608`
 (`3849`), memory and RSP as before; else at the trampoline, called on `[0, n)` (RDI the environment
@@ -183,11 +187,13 @@ theorem pub_call {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {rt : Runtim
   have hsd := hy.sd
   refine .done _ ⟨hpc3, hret3, hrspm, hrdi,
     (reg_of_keepsAll (fun r v h ↦ hm'.regs r v h) hk0 (r := .r13) (by simp)).trans hr13,
+    (reg_of_keepsAll (fun r v h ↦ hm'.regs r v h) hk0 (r := .rbp) (by simp)).trans hrbp,
     JoinAt.of_lock hpool hk03 (fun i hi hP ↦ by
         rw [hP13 _ (inRange_add (by decide) hi)]; exact hl.poolKeep i hi hP)
       (fun i hi ↦ hkeep _ (nWstat _ (.inr (.inr (inRange_add (by decide) hi))))) hy.panicNw
       (hPw (by decide) hl.entry) (hPw (by decide) hl.exited) (hPw (by decide) hl.lock),
-    ?_, ?_, ?_, hk03, hkeep⟩
+    ?_, ?_, ?_, hk03, hkeep,
+    fun i hi hP ↦ (hP13 _ (inRange_add (by decide) hi)).trans (hl.poolKeep i hi hP), fun q hq ↦ ?_⟩
   · -- `drain`'s precondition.
     show DrainPre Sd T _ cell 0 w0 d3
     refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, hy.w0, hm'.df.trans hdf⟩
@@ -217,6 +223,9 @@ theorem pub_call {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {rt : Runtim
     have hs : stk R S (R + 80#64 + BitVec.ofNat 64 i) := h80 _ (inRange_add (by decide) hi)
     rw [h23 _ hnw]
     exact hwk.2 _ fun h ↦ h.elim (fun h ↦ hpp.lowPool _ (hpk _ h).poolMem hs) hnw
+  · have hns : ¬ wakeSt R Sw q := fun h ↦ hpp.lowPool q (.inr (.inl hq)) (hst q h)
+    rw [h23 q hns, hwk.array hc.wake (fun q h hin ↦ hc.arrLow q hin (hst q h)) q hq]
+    exact harr q hq
 
 /-! ## The inline path -/
 
