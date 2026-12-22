@@ -36,10 +36,12 @@ def RowSetAppendPost [Kraken.Labels] (rt : Runtime) (S : Nat) (A : AGhost) (m m'
     (2 ≤ A.T → TlsScratch σ' A.T A.tbs A.off lines' m'.dmem) ∧
     ∀ b ∈ A.σ0.live, A.KeepBlk b → b ∈ σ'.live
 
-/-- **`RowSet::append`'s contract**: for every choice of the ghosts, from an entry satisfying
-`AppendPre`, the return with `RowSetAppendPost`, or a stop. -/
-def RowSetAppendSpec [Host] (rt : Runtime) (S Sw Sd : Nat) : Prop :=
-  ∀ A, SpecOrStop (Kraken.label! rowSetAppendSym) (AppendPre rt S Sw Sd A) (RowSetAppendPost rt S A)
+/-- **`RowSet::append`'s contract** for the thread whose block of thread-local storage is at `tbk`:
+for every choice of the ghosts with that block, from an entry satisfying `AppendPre`, the return with
+`RowSetAppendPost`, or a stop. -/
+def RowSetAppendSpec [Host] (rt : Runtime) (S Sw Sd : Nat) (tbk : BitVec 64) : Prop :=
+  ∀ A : AGhost, A.tbk = tbk →
+    SpecOrStop (Kraken.label! rowSetAppendSym) (AppendPre rt S Sw Sd A) (RowSetAppendPost rt S A)
 
 end
 
