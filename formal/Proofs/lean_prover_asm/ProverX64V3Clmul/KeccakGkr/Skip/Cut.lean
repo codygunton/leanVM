@@ -3,7 +3,6 @@ module
 public import Elf.X64.Sym
 public import Elf.X64.Sym.Walk
 public import Elf.X64.Sym.Cfg.Cut
-meta import Lean.Elab.Deriving.ToExpr
 
 /-!
 # Cuts over variables: a stretch of code walked from cut to cut
@@ -79,7 +78,7 @@ structure CutT where
   regs : List (Reg64 × Sym)
   words : List Write
   vregs : List (RegMm × List Sym)
-  deriving DecidableEq, Lean.ToExpr
+  deriving DecidableEq
 
 /-- The symbolic state of a template. -/
 def Layout.S (L : Layout) (T : CutT) : SState :=

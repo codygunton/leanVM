@@ -2,26 +2,21 @@ module
 
 public import ProverAsm.Heavy
 public import ProverX64V3Clmul.KeccakGkr.Skip.RunGroupExec
+public import ProverX64V3Clmul.KeccakGkr.Skip.RunGroup.Gen.T91
 public meta import ProverX64V3Clmul.KeccakGkr.Skip.RunGroupExec
-public import ProverX64V3Clmul.KeccakGkr.Skip.CutCmd
-public meta import ProverX64V3Clmul.KeccakGkr.Skip.CutCmd
+public meta import ProverX64V3Clmul.KeccakGkr.Skip.RunGroup.Gen.T91
 
 /-!
 # `run_group`'s prologue, walked
 
-The walk of `b90` from `T90 half` to the cofactor loop, its template `T91 half` a literal, and what
-the cofactor loop reads from it.
+The walk of `b90` from `T90 half` to the cofactor loop, its template `T91 half` a literal
+(`Gen/T91.lean`, which `scripts/skip-cut-gen.lean` writes), and what the cofactor loop reads from
+it.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Skip
 
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.KeccakGkr.SkipClmulSkipBlockClosure1
-
-set_option Elab.async false
-
-cut_lit T91g0 := chainEndT (T90 0) b90Offset [.at]
-
-cut_lit T91g1 := chainEndT (T90 1) b90Offset [.at]
 
 @[expose] public section
 

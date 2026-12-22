@@ -1,0 +1,120 @@
+/-
+  Writes the templates of `run_group`'s walks (`ProverX64V3Clmul/KeccakGkr/Skip/RunGroup/Gen/`, which git
+  ignores: `Tend<half>.lean` is over 1 MiB) as literal definitions: `T91g<half>`, the template at the cofactor loop
+  (`chainEndT (T90 half) b90Offset [.at]`), in `Gen/T91.lean`, and `TendG<half>`, the template at `b124`
+  (`chainEndT (afterCof half T91) b92Offset plan`), in `Gen/Tend<half>.lean`. Each template's words are
+  definitions of 256 words each, `<name>.w<j>`, and each long value a definition `<name>.s<k>`, shared
+  by the equal values, so that no term is deep.
+
+  The values come from compiled code, an untrusted oracle: `RunGroup/Walk91.lean` and
+  `RunGroup/WalkEnd<half>.lean` prove, by `heavy_decide`, that the chains end at these literals.
+
+  Run from lean_prover_asm after `lake build ProverX64V3Clmul.KeccakGkr.Skip.RunGroupExec`, before a
+  build of `ProverX64V3ClmulKeccakGkr` (`check-all.sh` and `prover-asm-proofs.yml` do):
+  `lake env lean --run scripts/skip-cut-gen.lean`. It takes about 9 minutes.
+-/
+import Std.Data.HashMap
+import ProverX64V3Clmul.KeccakGkr.Skip.RunGroupExec
+
+open NativeRustcX64 ProverX64V3Clmul.KeccakGkr.Skip ProverX64V3Clmul.KeccakGkr.SkipClmulSkipBlockClosure1
+
+def outDir : System.FilePath := "ProverX64V3Clmul/KeccakGkr/Skip/RunGroup/Gen"
+
+/-- A value of an enumeration as dot notation (`.xor`), or its `repr` in parentheses if it has
+arguments. -/
+def ctor [Repr α] (a : α) : String :=
+  let s := (repr a).pretty 1000000
+  if s.any (· == ' ') then s!"({s})" else "." ++ ((s.splitOn ".").getLast?.getD s)
+
+def int (i : Int) : String := if i < 0 then s!"({i})" else toString i
+
+/-- The definitions written so far (`<pre>.s<k> : Sym`), each value's text and its name. -/
+structure Shared where
+  pre : String
+  defs : Array String := #[]
+  names : Std.HashMap String String := {}
+
+/-- A value's text, or the name of a definition of it if it is long, so that no term is deep. -/
+def share (t : String) : StateM Shared String := do
+  if t.length ≤ 120 then return t
+  let g ← get
+  match g.names[t]? with
+  | some n => return n
+  | none =>
+    let n := s!"{g.pre}.s{g.defs.size}"
+    set { g with defs := g.defs.push s!"def {n} : Sym := {t}\n", names := g.names.insert t n }
+    return n
+
+mutual
+
+partial def sym : Sym → StateM Shared String
+  | .lit n => pure s!"(.lit {n})"
+  | .reg r => pure s!"(.reg {ctor r})"
+  | .var i => pure s!"(.var {i})"
+  | .ptr r off => pure s!"(.ptr {r} {int off})"
+  | .label l => pure s!"(.label {repr l})"
+  | .load r off n => pure s!"(.load {r} {off} {n})"
+  | .loadx r off idx n => do share s!"(.loadx {r} {off} {← sym idx} {n})"
+  | .retAddr => pure ".retAddr"
+  | .vreg r j => pure s!"(.vreg {ctor r} {j})"
+  | .bin op w a b => do share s!"(.bin {ctor op} {ctor w} {← sym a} {← sym b})"
+  | .un op w a => do share s!"(.un {ctor op} {ctor w} {← sym a})"
+  | .tern op w a b c => do share s!"(.tern {ctor op} {ctor w} {← sym a} {← sym b} {← sym c})"
+  | .ite c a b => do share s!"(.ite {← sbool c} {← sym a} {← sym b})"
+
+partial def sbool : SBool → StateM Shared String
+  | .lit b => pure s!"(.lit {b})"
+  | .not b => return s!"(.not {← sbool b})"
+  | .and b c => return s!"(.and {← sbool b} {← sbool c})"
+  | .or b c => return s!"(.or {← sbool b} {← sbool c})"
+  | .beq b c => return s!"(.beq {← sbool b} {← sbool c})"
+  | .ite c a b => return s!"(.ite {← sbool c} {← sbool a} {← sbool b})"
+  | .cmp op w a b => return s!"(.cmp {ctor op} {ctor w} {← sym a} {← sym b})"
+  | .msb w a => return s!"(.msb {ctor w} {← sym a})"
+  | .flagCF => pure ".flagCF"
+  | .flagZF => pure ".flagZF"
+  | .flagSF => pure ".flagSF"
+  | .flagOF => pure ".flagOF"
+
+end
+
+def list (xs : List String) : String := "[" ++ ",\n  ".intercalate xs ++ "]"
+
+/-- The definitions of the template `T` named `n`. -/
+def cutDefs (n : String) (T : CutT) : String := Id.run do
+  let chunks := (List.range ((T.words.length + 255) / 256)).map fun j ↦ (T.words.drop (256 * j)).take 256
+  let go : StateM Shared (List String × List String × List String) := do
+    let ws ← chunks.mapM fun c ↦ c.mapM fun w ↦ return s!"⟨{w.r}, {w.off}, {w.n}, {← sym w.v}⟩"
+    let regs ← T.regs.mapM fun p ↦ return s!"({ctor p.1}, {← sym p.2})"
+    let vregs ← T.vregs.mapM fun p ↦ return s!"({ctor p.1}, {list (← p.2.mapM sym)})"
+    return (ws.map list, regs, vregs)
+  let ((ws, regs, vregs), g) := go.run { pre := n }
+  let mut out := String.join g.defs.toList ++ "\n"
+  for (c, j) in ws.zipIdx do
+    out := out ++ s!"def {n}.w{j} : List Write :=\n  {c}\n\n"
+  let words := if chunks.isEmpty then "[]"
+    else " ++ ".intercalate ((List.range chunks.length).map (s!"{n}.w{·}"))
+  out := out ++ s!"def {n} : CutT where\n  regs := {list regs}\n  words := {words}\n  vregs := {list vregs}\n\n"
+  return out
+
+def header (doc : String) : String :=
+  "" ++
+  "module\n\npublic import ProverX64V3Clmul.KeccakGkr.Skip.Cut\n\n" ++ s!"/-!\n{doc}\n\nGenerated by `scripts/skip-cut-gen.lean`; do not edit.\n-/\n\n" ++
+  "namespace ProverX64V3Clmul.KeccakGkr.Skip\n\nopen NativeRustcX64\n\n@[expose] public section\n\n"
+
+def footer : String := "end\n\nend ProverX64V3Clmul.KeccakGkr.Skip\n"
+
+def main : IO Unit := do
+  let t91 := (List.range 2).map fun h ↦ chainEndT (T90 h) b90Offset [.at]
+  let tend := (List.range 2).map fun h ↦ chainEndT (afterCof h (t91.getD h ⟨[], [], []⟩)) b92Offset plan
+  let files : List (String × String × List (String × CutT)) :=
+    [("T91.lean", "The templates at `run_group`'s cofactor loop (`b91`), per group.",
+       t91.zipIdx.map fun (T, h) ↦ (s!"T91g{h}", T))] ++
+    tend.zipIdx.map fun (T, h) ↦
+      (s!"Tend{h}.lean", s!"The template at `run_group`'s end (`b124`), group {h}.", [(s!"TendG{h}", T)])
+  IO.FS.createDirAll outDir
+  for (file, doc, ts) in files do
+    for (n, T) in ts do
+      IO.eprintln s!"{n}: {T.regs.length} registers, {T.words.length} words, {T.vregs.length} vector registers"
+    IO.FS.writeFile (outDir / file) <| header doc ++ String.join (ts.map fun (n, T) ↦ cutDefs n T) ++ footer
+    IO.println s!"wrote {outDir / file}"
