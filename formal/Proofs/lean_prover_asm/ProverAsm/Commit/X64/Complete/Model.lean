@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Model.Merkle.Complete.Written
+public import ProverAsm.Model.Merkle.Complete.Stage
 
 /-!
 # `MerkleBuilder::complete`'s model, step by step
@@ -9,7 +9,6 @@ What the machine proof of `complete` reads off the model `Builder.complete` one 
 
 - `climbLevel_nodes`: one level of a climb, node by node: the parents `first / 2 ..` of level `j + 1`, each
   the hash of its children (unwritten if one is), every other node as it was;
-- `complete_succ`: `complete` one step further, below the whole level, its fuel `fuel + 1`;
 - `Fuel`: the fuel `complete` needs from a group below the whole level: one per level left to the root,
   and one more for a group under four nodes, which arrives at its own level (`fuel_next`).
 -/
@@ -60,32 +59,6 @@ theorem climbLevel_nodes (st : Builder) (j first n j' i : Nat) :
       simp only [parentOf, hj]
     · rw [ite_eq_right hq, ih]
       split <;> split <;> first | rfl | omega
-
-/-- **`complete` below the whole level**, one step further. -/
-theorem complete_succ {fuel : Nat} {st : Builder} {level first n : Nat} (hw : n ≠ st.width level) :
-    complete π (fuel + 1) st level first n =
-      let H := climbHeight st.lanes n
-      let st1 := st.climb π level first n H
-      let unit := min unitNodes (st1.width (level + H))
-      let count := st1.units (level + H) ((first >>> H) / unit) + (n >>> H)
-      let st2 : Builder := { st1 with units := fun l u ↦
-        if l = level + H ∧ u = (first >>> H) / unit then count else st1.units l u }
-      if count = unit then complete π fuel st2 (level + H) ((first >>> H) - (first >>> H) % unit) unit
-      else st2 := by
-  rw [complete, ite_eq_right hw]; rfl
-
-/-- `CompleteOk` below the whole level, one step further. -/
-theorem completeOk_succ {fuel : Nat} {st : Builder} {level first n : Nat} (hw : n ≠ st.width level) :
-    CompleteOk π (fuel + 1) st level first n ↔
-      (∀ i, first ≤ i → i < first + n → (st.nodes level i).isSome) ∧
-      let H := climbHeight st.lanes n
-      let st1 := st.climb π level first n H
-      let unit := min unitNodes (st1.width (level + H))
-      let count := st1.units (level + H) ((first >>> H) / unit) + (n >>> H)
-      let st2 : Builder := { st1 with units := fun l u ↦
-        if l = level + H ∧ u = (first >>> H) / unit then count else st1.units l u }
-      count < 2 ^ 64 ∧ (count = unit → CompleteOk π fuel st2 (level + H) ((first >>> H) - (first >>> H) % unit) unit) := by
-  rw [CompleteOk, ite_eq_right hw]; rfl
 
 /-! ## The fuel -/
 
