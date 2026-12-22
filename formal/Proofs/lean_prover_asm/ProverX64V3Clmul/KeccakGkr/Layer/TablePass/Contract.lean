@@ -128,7 +128,7 @@ abbrev tableFrame : Nat := 48 + 24 + 1408 + 8
 
 /-- **What is to be proved of the closure**: placed at `k` in a host whose steps keep the direction
 flag, with `S` bytes of stack for its frame and `Round::add`'s (`addFrame` and `S'`), the C
-library's contracts, the loader's `__tls_get_addr` (through its `@PLT` label) on the dispatcher's
+library's contracts, the loader's `__tls_get_addr` (called through its procedure linkage table entry, `PltJmp`) on the dispatcher's
 block `tbs 0` with `WORKER_ID` at `E.cell = tbs 0 + WORKER_ID@DTPOFF`, and `Round::add`'s contract,
 the closure meets its contract. It calls `calloc`, `memset` and `memcpy`; `free` only from its
 unwinding paths, which a panic's stop never reaches. -/
@@ -137,7 +137,7 @@ def TableStatement [Host] (k : Nat) (rt : Runtime) (S S' : Nat) (tbs : Nat → B
     (R : RoundPtrs) (vt : BitVec 64) (Keep : BitVec 64 → Prop) : Prop :=
   Placed ProverSumsClosure1.code k → DfKept → tableFrame + addFrame + S' ≤ S →
     CallocSpec rt S' → MemsetSpec S' → MemcpySpec S' → TlsGetAddrSpec rt S' (tbs 0) →
-    Kraken.label! "__tls_get_addr@PLT" = Kraken.label! "__tls_get_addr" →
+    PltJmp "__tls_get_addr" →
     E.cell = tbs 0 + (Kraken.label! (workerId ++ "@DTPOFF")).toBitVec →
     E.tlsIndex = (Kraken.label! (workerId ++ "@TLSLD")).toBitVec →
     RoundAdd.AddSpec S' →
