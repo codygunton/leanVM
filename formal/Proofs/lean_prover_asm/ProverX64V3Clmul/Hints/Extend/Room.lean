@@ -64,7 +64,7 @@ theorem Ctx.base_align (C : Ctx c) {o : Nat} (ho : o % 16 = 8) (ho' : o < 120) :
   omega
 
 /-- `r12`'s stride. -/
-def lastJ (c : Call) (i : Nat) : Nat := c.len0 - 1 + i
+@[expose] def lastJ (c : Call) (i : Nat) : Nat := c.len0 - 1 + i
 
 omit [Kraken.Labels] in
 theorem lastJ_succ {c : Call} {i : Nat} (hL : 0 < c.len0) : lastJ c i + 1 = c.len0 + i := by
