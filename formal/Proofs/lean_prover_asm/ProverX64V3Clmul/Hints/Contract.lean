@@ -436,7 +436,7 @@ def TableClosurePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sl
     (m m' : MachineData) : Prop :=
   m'.df = false ∧ ∃ σ' h, RtPost rt (S + closureFrame) σ σ'
       (fun p ↦ InRange slot 8 p ∨ InRange (addrOf tableLabel) (giantOff + 8) p) m m' ∧
-    WordAt m'.dmem slot 8 0 ∧ TableBuilt σ' m'.dmem h ∧
+    WordAt m'.dmem slot 8 0 ∧ TableBuilt σ' m'.dmem h ∧ NotOwned σ' [(slot, 8)] ∧
     NotOwned σ' [(addrOf tableLabel, giantOff + 8)] ∧
     LiveSwap σ σ' [] (h.blocks babyTable) ∧
     HandedAll (S + closureFrame) σ σ' m m' (h.blocks babyTable)
