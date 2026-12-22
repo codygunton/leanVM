@@ -34,23 +34,28 @@ local macro "sdec" : tactic =>
 `w` words, with RDX at the loop's first word `i` (ghost 30) and RCX at `n - i` words, four lower at
 `q4` (ghost 31); the word (ghost 35), the four words' sizes' addresses and the pivot's (ghosts 36 to
 40), the pivot's size (ghost 56), the word's side (ghost 55) and its slot (ghost 57). -/
-def PQ [Kraken.Labels] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
+def PQW [Kraken.Labels] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
     (e c sp : BitVec 64) (pp i t j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   LF L ℓ m0 sizes xs A cur B e c g d ∧ 1 ≤ ℓ ∧ Piv cur pp g ∧
     g 28 = BitVec.ofNat 64 (cur.getD pp 0) ∧ g 43 = sp ∧ g 44 = BitVec.ofNat 64 sizes.length ∧
     g 30 = g 22 + BitVec.ofNat 64 (8 * i) ∧
     g 31 = reg m0 .rdx + BitVec.ofNat 64 (8 * (cur.length - i - if j = 4 then 4 else 0)) ∧
-    g 32 = BitVec.ofNat 64 ((cur.take (i + j - 1)).filter (qP sizes cur pp)).length ∧
+    g 32 = BitVec.ofNat 64 ((cur.take (i + j - 1)).filter q).length ∧
     g 34 = BitVec.ofNat 64 t ∧ (t = pp ∨ t = cur.length ∧ pp < i) ∧
-    Parts m0 (qP sizes cur pp) cur.length (cur.take (i + j - 1)) d ∧
+    Parts m0 q cur.length (cur.take (i + j - 1)) d ∧
     g 33 = g 22 + BitVec.ofNat 64 (8 * (t - 3)) ∧ i + 4 ≤ t ∧ 1 ≤ j ∧ j ≤ 4 ∧
     g 35 = BitVec.ofNat 64 (cur.getD (i + j - 1) 0) ∧ g 36 = szA sp (cur.getD i 0) ∧
     g 37 = szA sp (cur.getD (i + 1) 0) ∧ g 38 = szA sp (cur.getD (i + 2) 0) ∧
     g 39 = szA sp (cur.getD (i + 3) 0) ∧ g 40 = szA sp (cur.getD pp 0) ∧
     g 56 = BitVec.ofNat 64 (sizes.getD (cur.getD pp 0) 0) ∧
-    g 55 = Sort4.bitv (qP sizes cur pp (cur.getD (i + j - 1) 0)) ∧
+    g 55 = Sort4.bitv (q (cur.getD (i + j - 1) 0)) ∧
     g 57 = reg m0 .rdx + BitVec.ofNat 64
-      (8 * slot (qP sizes cur pp) cur.length (cur.take (i + j - 1)) (cur.getD (i + j - 1) 0))
+      (8 * slot q cur.length (cur.take (i + j - 1)) (cur.getD (i + j - 1) 0))
+
+/-- At the unrolled loop's store `j` (`q1` to `q4`) of the first partition. -/
+abbrev PQ [Kraken.Labels] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
+    (e c sp : BitVec 64) (pp i t j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  PQW (qP sizes cur pp) L ℓ m0 sizes xs A cur B e c sp pp i t j g d
 
 section
 variable [Host] {rt : Runtime} {S L : Nat} {σ : RtState} {sizes xs : List Nat}

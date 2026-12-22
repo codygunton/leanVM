@@ -262,7 +262,7 @@ theorem q_next (hS : 128 ≤ S) (hpre : QuicksortPre rt S σ L sizes xs e c sp m
   rw [← htake] at hparts'
   have hlf' := hlfs.ghosts fl
   have hP' : PQ L ℓ m0 sizes xs A cur B e c sp pp i t (j + 1) g' st'.data := by
-    unfold PQ
+    unfold PQ PQW
     rw [show i + (j + 1) - 1 = i + j by omega]
     refine ⟨hlf', hℓ0, hpv.ghosts fl, ?_, ?_, ?_, ?_, h31 _ (by omega) e31, e32', ?_, ht, hparts', ?_, hi4,
       by omega, by omega, e35', ?_, ?_, ?_, ?_, ?_, ?_, e55', e57'⟩ <;> rw [f _ (by decide)]

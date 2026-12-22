@@ -131,22 +131,23 @@ theorem wrE1 : writesWithin wE1.S0 [(0, 0, 128)] = true := by
   decide +kernel
 
 theorem wrR1 : writesWithin wR1.S0 [(0, 0, 128), (12, 0, 8)] = true ∧
-    writesWithin wR1.S1 [(0, 0, 128), (12, 0, 8)] = true := by
+    writesWithin wR1.S1 [(0, 0, 128), (12, 0, 8)] = true ∧ WritesW wR1.S1 12 0 (.var 35) := by
   decide +kernel
 
 theorem wrR2 : writesWithin wR2.S0 [(0, 0, 128), (12, 0, 8)] = true ∧
-    writesWithin wR2.S1 [(0, 0, 128), (12, 0, 8)] = true := by
+    writesWithin wR2.S1 [(0, 0, 128), (12, 0, 8)] = true ∧ WritesW wR2.S1 12 0 (.var 35) := by
   decide +kernel
 
 theorem wrR3 : writesWithin wR3.S0 [(0, 0, 128), (12, 0, 8)] = true ∧
-    writesWithin wR3.S1 [(0, 0, 128), (12, 0, 8)] = true := by
+    writesWithin wR3.S1 [(0, 0, 128), (12, 0, 8)] = true ∧ WritesW wR3.S1 12 0 (.var 35) := by
   decide +kernel
 
 theorem wrR4 : writesWithin wR4.S0 [(0, 0, 128), (12, 0, 8)] = true ∧
     writesWithin wR4.S1 [(0, 0, 128), (12, 0, 8)] = true ∧
     writesWithin wR4.S2 [(0, 0, 128), (12, 0, 8)] = true ∧
     writesWithin wR4.S3 [(0, 0, 128), (12, 0, 8)] = true ∧
-    writesWithin wR4.S4 [(0, 0, 128), (12, 0, 8)] = true := by
+    writesWithin wR4.S4 [(0, 0, 128), (12, 0, 8)] = true ∧ WritesW wR4.S0 12 0 (.var 35) ∧
+    WritesW wR4.S1 12 0 (.var 35) ∧ WritesW wR4.S2 12 0 (.var 35) ∧ WritesW wR4.S4 12 0 (.var 35) := by
   decide +kernel
 
 theorem wrF0 : writesWithin wF0.S0 [(0, 0, 128)] = true := by
