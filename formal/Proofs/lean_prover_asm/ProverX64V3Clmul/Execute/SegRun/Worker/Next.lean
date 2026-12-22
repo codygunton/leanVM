@@ -53,7 +53,7 @@ theorem slot_ghost {B : Cut2} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
   rfl
 
 omit [GPowTable T] [SharedGPowTable T] in
-/-- **`outW`'s dirty ranges**: the frame's, the page pointers' `Vec`, the slot of segment `cc`. -/
+/-- **`outW`'s dirty ranges**: the frame's, the slot of segment `cc`. -/
 theorem outW_dirty {g : Nat → BitVec 64} {cc : Nat} (hg : Ghosts c g cc)
     (hlo : c.lo ≤ cc) (hhi : cc < c.hi) (e : g 166 = SegRun.slot c.E.base cc) {d : MachineData}
     {a : BitVec 64} (h : InLim (outW.envAt k g d) outW.dirty a) :
@@ -61,12 +61,8 @@ theorem outW_dirty {g : Nat → BitVec 64} {cc : Nat} (hg : Ghosts c g cc)
   obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
   simp only [outW, ocut, List.zipIdx, List.map, List.cons_append, List.nil_append, List.mem_cons,
     List.not_mem_nil, or_false] at hq
-  rcases hq with rfl | rfl | rfl <;> dsimp only at h1 h2
+  rcases hq with rfl | rfl <;> dsimp only at h1 h2
   · exact .inl ⟨_, List.mem_singleton_self _, b, sz, hb, h1, h2⟩
-  · change (outW.regions g)[15]? = _ at hb
-    rw [segRs_get15 (B := outW) rfl] at hb
-    cases hb
-    exact .inr (.inr (.inl (by rw [← hg.pv]; exact inRange_of_toNat (by omega) (by omega))))
   · change (outW.regions g)[16]? = _ at hb
     rw [Cut.regions_get] at hb
     cases hb
