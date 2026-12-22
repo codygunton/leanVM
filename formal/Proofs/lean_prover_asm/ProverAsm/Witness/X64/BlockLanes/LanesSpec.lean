@@ -219,13 +219,11 @@ theorem word_spec (hp : Placed code k) (h : c.Ok) {l w : Nat} {d : MachineData} 
       (hk5 .rdi (by simp)).trans hb.rdi, (hk5 .rsi (by simp)).trans hb.rsi, ?_,
       (hb.same.trans hso15).mono fun p hp ↦ hp.elim id fun hp ↦ .inr (h.frame_scratch (by
         simp only [FrameRange] at hp ⊢; omega)), hb.kept.trans hkept15, hdf15.trans hb.df⟩
-    · rw [← hF4]
-      have hp' : p ∈ stageRegs 160 := List.mem_append_left _ hp
-      rw [hr5 p.1 (by
-        have := w1_keeps.2
+    · rw [hm5.regs _ _ (w1_keeps.2 p hp), ← hF4]
+      have hok : Transpose.SymOk p.2 = true := by
         simp only [ptrRegs, List.mem_cons, List.not_mem_nil, or_false] at hp
-        rcases hp with rfl | rfl | rfl | rfl <;> exact Transpose.keeps_get this (by simp))]
-      exact hs4.regs p hp'
+        rcases hp with rfl | rfl | rfl | rfl <;> rfl
+      exact Transpose.eval_symVal hok
     · rw [hkeep .rcx (by simp [stageKeep]), hm1.regs _ _ hrcx]; rfl
   have hfix : Call.Ok.FixOk c l w d5 := ⟨hb5, hl, hw, by
       rw [hkeep .rax (by simp [stageKeep]), hm1.regs _ _ hrax]; rfl,
@@ -248,8 +246,8 @@ theorem word_spec (hp : Placed code k) (h : c.Ok) {l w : Nat} {d : MachineData} 
   simp only [Stop.Ok] at hpc6
   subst hpc6
   refine .done _ ⟨rfl, ?_⟩
-  obtain ⟨hrsp6, hkeep6, hlim6⟩ := wFix_leaf
-  have hk6 : ∀ r ∈ [Reg64.rbx, .rcx, .rsi, .rdi, .rbp, .r9, .r10, .r11, .r12, .r13, .r14, .r15],
+  obtain ⟨hrsp6, hkeep6, hptr6, hrsi6, hrdi6, hr126, hlim6⟩ := wFix_leaf
+  have hk6 : ∀ r ∈ [Reg64.rcx, .rbp, .r9, .r13, .r15],
       d6.regs.get64 r = d5.regs.get64 r := fun r hr ↦ hm6.regs r _ (Transpose.keeps_get hkeep6 hr)
   obtain ⟨eD, hDnw, -⟩ := h.D_toNat hl hw
   have hso56 : SameOutside d5.dmem d6.dmem fun p ↦ FrameRange c.F 32 128 p ∨ InRange (c.D l w) 512 p :=
@@ -290,16 +288,18 @@ theorem word_spec (hp : Placed code k) (h : c.Ok) {l w : Nat} {d : MachineData} 
     hpush (by decide) (by decide) hb5.pRbp,
     hkeepW (by rw [h.toNat_F_add (by decide)]; omega) (by rw [h.toNat_F_add (by decide)]; omega)
       (.inl (by have := h.toNat_F_add (o := 24) (by decide); omega)) hb5.f24, fun p hp ↦ ?_,
-    (hk6 .rdi (by simp)).trans hb5.rdi, (hk6 .rsi (by simp)).trans hb5.rsi,
+    hm6.regs _ _ hrdi6, (hm6.regs _ _ hrsi6),
     (hk6 .rcx (by simp)).trans hb5.rcx, (hb5.same.trans hso56).mono fun p hp ↦ ?_,
     hb5.kept.trans (hm6.kept_ro hwf5), hm6.df.trans hb5.df⟩,
     ⟨?_, ?_, ?_⟩, hl, hw, ?_, fun l' hl' w' hw' hlt ↦ ?_⟩
   · rw [rspOf, hm6.regs _ _ hrsp6]
     show (fEnv c l w d5).base 0 + BitVec.ofInt 64 0 = c.F
     rw [show (fEnv c l w d5).base 0 = rspOf d5 from rfl, hF5]; simp
-  · rw [← hb5.ptrs p hp]
+  · rw [hm6.regs _ _ (hptr6 p hp)]
     simp only [ptrRegs, List.mem_cons, List.not_mem_nil, or_false] at hp
-    exact hk6 _ (by rcases hp with rfl | rfl | rfl | rfl <;> simp)
+    rcases hp with rfl | rfl | rfl | rfl <;>
+      (show (fEnv c l w d5).base 0 + _ = c.F + _
+       rw [show (fEnv c l w d5).base 0 = rspOf d5 from rfl, hF5])
   · rcases hp with hp | hp
     · exact hp
     rcases hp with hp | hp
@@ -307,7 +307,7 @@ theorem word_spec (hp : Placed code k) (h : c.Ok) {l w : Nat} {d : MachineData} 
     · exact .inl ⟨l, hl, w, hw, hp⟩
   · rw [hk6 .r13 (by simp), hkeep .r13 (by simp [stageKeep]), hm1.regs _ _ hr13]; rfl
   · rw [hk6 .r15 (by simp), hk5 .r15 (by simp)]; exact hi.lane.r15
-  · rw [hk6 .r12 (by simp), hk5 .r12 (by simp)]; exact hi.lane.r12
+  · exact hm6.regs _ _ hr126
   · rw [hk6 .r9 (by simp), hkeep .r9 (by simp [stageKeep]), hm1.regs _ _ hr9]
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
     rw [show (gEnv c l w d).vars 18 = BitVec.ofNat 64 w from rfl, ← BitVec.ofNat_add]

@@ -317,13 +317,14 @@ public theorem w8_keeps : Transpose.Keeps w8.S0 stageKeep = true := by decide +k
 public theorem w4_keeps : Transpose.Keeps w4.S0 stageKeep = true := by decide +kernel
 public theorem w2_keeps : Transpose.Keeps w2.S0 stageKeep = true := by decide +kernel
 public theorem w1_keeps : Transpose.Keeps w1.S0 stageKeep = true ∧
-    Transpose.Keeps w1.S0 [.rbx, .r10, .r11, .r14] = true := by decide +kernel
+    ∀ p ∈ ptrRegs, w1.S0.reg p.1 = some p.2 := by decide +kernel
 
 /-- The fix's leaf at the latch: RSP the frame, the registers kept, the writes in the frame's bytes
 `[32, 128)` and the destination run. -/
 public theorem wFix_leaf : wFix.S2.reg .rsp = some (.ptr 0 0) ∧
-    Transpose.Keeps wFix.S2 [.rbx, .rcx, .rsi, .rdi, .rbp, .r9, .r10, .r11, .r12, .r13, .r14, .r15] =
-      true ∧
+    Transpose.Keeps wFix.S2 [.rcx, .rbp, .r9, .r13, .r15] = true ∧
+    (∀ p ∈ ptrRegs, wFix.S2.reg p.1 = some p.2) ∧ wFix.S2.reg .rsi = some (.var 22) ∧
+    wFix.S2.reg .rdi = some (.var 21) ∧ wFix.S2.reg .r12 = some (.var 20) ∧
     writesWithin wFix.S2 [(0, 32, 128), (dstRegion, 0, 512)] = true := by decide +kernel
 
 /-- The latch's back edges: RAX the next word, no writes, the rest kept. -/
