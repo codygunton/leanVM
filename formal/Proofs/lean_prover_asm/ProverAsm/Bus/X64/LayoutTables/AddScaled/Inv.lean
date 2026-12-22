@@ -228,11 +228,13 @@ def PVac (g' : Nat → BitVec 64) (d : MachineData) : Prop :=
 /-! ## The value -/
 
 /-- **The entry `k`'s key in `self`'s tree** `T` (no spare block), at index 49 of node 30 below the
-parents `ctx`; its value plus `c` gives `fk f g (k + 1)`. -/
+parents `ctx` (the node at a height `hl`, the parents above it); its value plus `c` gives
+`fk f g (k + 1)`. -/
 def HitAt (t : Node) (h k : Nat) (c : E) (T : Node) (ctx : Path) (nd : Node) (g' : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   ∃ kb m σ fc, Got m0 g tg t h k kb m c g' ∧ World rt σ0 m0 tf σ fc (some T) [] d ∧ fc.terms = T.entries ∧
-    plug ctx nd = T ∧ g' 30 = nd.addr ∧ ∃ hi : (g' 49).toNat < nd.keys.length,
+    plug ctx nd = T ∧ g' 30 = nd.addr ∧ (∃ hl, PathShape hl ctx ∧ Shape hl nd) ∧
+    ∃ hi : (g' 49).toNat < nd.keys.length,
       nd.keys[(g' 49).toNat].2.1 = m ∧
       (plug ctx (nd.setKey (g' 49).toNat (nd.keys[(g' 49).toNat].1, m, nd.keys[(g' 49).toNat].2.2 + 1 * c))).entries =
         (fk f g (k + 1)).terms

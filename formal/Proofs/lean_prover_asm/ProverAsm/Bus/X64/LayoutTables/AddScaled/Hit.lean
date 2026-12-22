@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Bus.X64.LayoutTables.AddScaled.World
+public import ProverAsm.Bus.X64.LayoutTables.AddScaled.SearchKit
 public import ProverAsm.Bus.X64.LayoutTables.Leaf
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
@@ -52,12 +52,14 @@ index 49 gives the value's update (`HitAt`). -/
 theorem hitAt_of {t : Node} {h k : Nat} {kb : Buf} {m : List Nat} {c : E} {g' : Nat → BitVec 64}
     {d : MachineData} {σ : RtState} {T nd : Node} {ctx : Path} {hl : Nat}
     (hG : Got m0 g tg t h k kb m c g') (hW : World rt σ0 m0 tf σ (fk f g k) (some T) [] d)
-    (hA : Around T m ctx nd) {dn : DataMem} (hn : NodeAt dn hl (ctx.head?.map fun q ↦ (q.1.addr, q.2)) nd)
+    (hA : Around T m ctx nd) (hPS : PathShape hl ctx) {dn : DataMem}
+    (hn : NodeAt dn hl (ctx.head?.map fun q ↦ (q.1.addr, q.2)) nd)
     (h30 : g' 30 = nd.addr) (hf : findKey m nd.keys = ((g' 49).toNat, true)) :
     HitAt rt σ0 m0 f g tf tg t h k c T ctx nd g' d := by
   obtain ⟨-, -, hfa, hso, -⟩ := id hW
   obtain ⟨-, -, -, -, -, hTe⟩ := hfa
   have hT : TermsSorted T.entries := by rw [hTe]; exact hso
+  have hsh : ∃ hl, PathShape hl ctx ∧ Shape hl nd := ⟨hl, hPS, shape_of_nodeAt hn⟩
   obtain ⟨a, ks, es⟩ := nd
   obtain ⟨-, -, f3, f4⟩ := findKey_spec m ks
   have hks : Node.keys (.mk a ks es) = ks := rfl
@@ -67,7 +69,7 @@ theorem hitAt_of {t : Node} {h k : Nat} {kb : Buf} {m : List Nat} {c : E} {g' : 
     have := f3 (by rw [hf]; exact hi)
     simp only [hf, ite_true] at this
     exact this
-  refine ⟨kb, m, σ, fk f g k, hG, hW, hTe.symm, hA.1, h30, hi, hm, ?_⟩
+  refine ⟨kb, m, σ, fk f g k, hG, hW, hTe.symm, hA.1, h30, hsh, hi, hm, ?_⟩
   show (plug ctx (Node.mk a (ks.set (g' 49).toNat (ks[(g' 49).toNat].1, m, ks[(g' 49).toNat].2.2 + 1 * c))
     es)).entries = _
   rw [found_entries hA hT (edges_shape hn) hi hm, hTe, fk_succ f g hG.2.2.1]
@@ -124,7 +126,7 @@ theorem fd_step (hp : Placed code k) {Sr : Nat} (hfree : FreeSpec rt Sr) (hSr : 
   have hS : 368 ≤ S := by omega
   have hC := ctx hpre hS
   have hc : Std0 fd = true := by decide +kernel
-  obtain ⟨t, h, kk, kb, m, c, T, H, ctx, nd, hl, ⟨σ, xs, hG, hW, hCl, hSp, -, hAr, -, -, hn, h30⟩, hf⟩ := hA.p
+  obtain ⟨t, h, kk, kb, m, c, T, H, ctx, nd, hl, ⟨σ, xs, hG, hW, hCl, hSp, -, hAr, -, hPS, hn, h30⟩, hf⟩ := hA.p
   have h29 : (g' 29).toNat = m.length := hCl.1
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wFd ⟨trivial, rfl, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hcd, hpc⟩ => ?_, fun st1 ⟨hm, hcd, hpc⟩ => ?_, trivial⟩
@@ -136,7 +138,7 @@ theorem fd_step (hp : Placed code k) {Sr : Nat} (hfree : FreeSpec rt Sr) (hSr : 
     have hW' := world_leaf hpre hS hA hc hm (lim := []) (by decide +kernel) rfl hW
     exact .done _ (.inl ⟨_, next_as hA hm hpc (B := v) (σ := []) (p := 6) (lim := []) (by decide +kernel)
       (by decide +kernel) (fresh2_none (Nat.le_of_eq rfl)) (fun q hq => by cases hq) (fun q hq => by cases hq)
-      ⟨t, h, kk, c, T, ctx, nd, hitAt_of hG hW' hAr hn h30 hf⟩⟩)
+      ⟨t, h, kk, c, T, ctx, nd, hitAt_of hG hW' hAr hPS hn h30 hf⟩⟩)
   · -- the clone's `free`
     have hz : g' 29 ≠ 0 := fun h0 => by have := (zero_test (.var 29) hcd.1).mpr h0; cases this
     have hm0 : m.length ≠ 0 := fun h0 => hz (by apply BitVec.eq_of_toNat_eq; rw [h29, h0]; rfl)
@@ -182,7 +184,7 @@ theorem fd_step (hp : Placed code k) {Sr : Nat} (hfree : FreeSpec rt Sr) (hSr : 
       (fun q hq => by cases hq),
       fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _) (by decide +kernel) h))
         (fun h => .inr (.inl h)),
-      ⟨t, h, kk, c, T, ctx, nd, hitAt_of hG hW2 hAr hn h30 hf⟩⟩
+      ⟨t, h, kk, c, T, ctx, nd, hitAt_of hG hW2 hAr hPS hn h30 hf⟩⟩
 
 end
 
