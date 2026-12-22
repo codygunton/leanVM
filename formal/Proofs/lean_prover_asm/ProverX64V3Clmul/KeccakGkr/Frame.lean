@@ -15,11 +15,14 @@ runtime is in state `σ'` in `m'`.
 
 - `Frame.of_post`: a call's `RtPost`.
 - `Frame.of_writes`: the caller's own writes, on the stack its runtime precondition keeps apart.
+- `Frame.of_heap_writes`: writes to memory the runtime does not own, off its GOT slots.
 - `Frame.trans`, `Frame.mono`, `Frame.congr`: chaining, weakening, and memory equal.
 - `Frame.get_eq`: a byte outside all of it keeps its value.
-- `RtPre.of_frame`: the runtime's precondition at a later state, with RSP lower.
+- `RtPre.of_frame`: the runtime's precondition at a later state, with the same RSP;
+  `RtPre.of_frame_below`: with RSP lower.
 - `RtPost.of_frame`: at the function's return, its own `RtPost`.
-- `free_call`: a call of `free` on a live block, as a `Frame` from the call's entry.
+- `malloc_call`, `free_call`: a call of `malloc`, of `free` on a live block, as a `Frame` from the
+  call's entry.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr
@@ -69,6 +72,17 @@ theorem Frame.of_writes {T : Nat} (h : RtPre rt T σ m) (hk : Kept m.dmem m'.dme
   exact ⟨hk, rt.inv_frame σ _ _ hinv fun p hp ↦ hw p fun h ↦ hsc p (hW p h) hp,
     LiveApart.of_kept hla hk, fun p hp ↦ hw p fun h ↦ hp (.inr (.inl h)), fun p hp ↦ .inl hp,
     GotSlots.of_sameOutside hgs hw fun l hl i hi h ↦ hgo l hl i hi (hW _ h)⟩
+
+/-- **Writes to memory the runtime does not own**, none to its GOT slots (a handed-out block's
+bytes): the runtime's state is unchanged. -/
+theorem Frame.of_heap_writes (hinv : rt.Inv σ m.dmem) (hla : LiveApart σ m.dmem)
+    (hgs : GotSlots σ m.dmem) (hk : Kept m.dmem m'.dmem) (hw : SameOutside m.dmem m'.dmem W)
+    (hown : ∀ p, W p → ¬ σ.own p)
+    (hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ W (gotAddr l + BitVec.ofNat 64 i)) :
+    Frame rt σ σ W (fun _ ↦ False) m m' :=
+  ⟨hk, rt.inv_frame σ _ _ hinv fun p hp ↦ hw p fun h ↦ hown p h hp, LiveApart.of_kept hla hk,
+    fun p hp ↦ hw p fun h ↦ hp (.inr (.inl h)), fun _ hp ↦ .inl hp,
+    GotSlots.of_sameOutside hgs hw hgot⟩
 
 /-- No run: the runtime's state as the precondition has it. -/
 theorem Frame.refl {T : Nat} (h : RtPre rt T σ m) : Frame rt σ σ W G m m :=
@@ -197,6 +211,33 @@ theorem RtPre.of_frame {T S : Nat} (h : RtPre rt T σ m0) (hf : Frame rt σ σ' 
     · exact not_isNone_of_isSome (hmap0 p hp0) h
     · exact hG p h hp0
 
+/-- **The runtime's precondition after a run, deeper in the stack**: at a state `j` bytes below
+`m0`'s RSP, with `S` of the `T - j` bytes of `m0`'s stack below it, where the gifts are off `m0`'s
+stack. -/
+theorem RtPre.of_frame_below {T S j : Nat} (h : RtPre rt T σ m0) (hf : Frame rt σ σ' W G m0 m)
+    (hr : (rspOf m).toNat + j = (rspOf m0).toNat) (hS : S + j ≤ T)
+    (hG : ∀ p, G p → ¬ scratchRet m0 T p) : RtPre rt S σ' m := by
+  obtain ⟨⟨hT, htop, hmap⟩, -, -, hsc, -, hgo⟩ := h
+  obtain ⟨hk, hinv, hla, -, ho, hgs⟩ := hf
+  have hin : ∀ p, scratchRet m S p → scratchRet m0 T p := fun p hp ↦ by
+    rw [scratchRet_iff (by omega) (by omega)] at hp
+    rw [scratchRet_iff hT htop]
+    omega
+  have hmap0 : ∀ p, scratchRet m0 T p → (m0.dmem.get? p).isSome = true := fun p hp ↦ by
+    unfold scratchRet InRange at hp
+    have := hmap _ hp
+    rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at this
+  refine ⟨⟨by omega, by omega, fun i hi ↦ hk _ (hmap0 _ (hin _ ?_))⟩, hinv, hla,
+    fun p hp ho' ↦ ?_, hgs, fun l hl i hi hp ↦ hgo l hl i hi (hin _ hp)⟩
+  · rw [scratchRet_iff (by omega) (by omega),
+      toNat_add_of_lt (by rw [toNat_sub_of_le (by omega)]; omega), toNat_sub_of_le (by omega)]
+    omega
+  · have hp0 := hin p hp
+    rcases ho p ho' with h | h | h
+    · exact hsc p hp0 h
+    · exact not_isNone_of_isSome (hmap0 p hp0) h
+    · exact hG p h hp0
+
 /-- **At the function's return**: its `RtPost`, with the callee-saved registers kept and every write
 on its scratch stack. -/
 theorem RtPost.of_frame {S : Nat}
@@ -213,6 +254,25 @@ end
 
 public section
 variable {rt : Runtime} {σ : RtState}
+
+/-- **A call of `malloc`**: from `malloc`'s entry with the runtime's precondition, `malloc` returns,
+the callee-saved registers and the direction flag kept, its effect a `Frame` from the entry; RAX
+null with the live blocks unchanged, or a block of RDI's bytes handed out (`Handed`) and live. -/
+theorem malloc_call [Host] {S : Nat} (hmal : MallocSpec rt S) {st : MachineState}
+    {R : MachineState → Prop} (hpc : st.pc = Kraken.label! "malloc") (hpre : RtPre rt S σ st.data)
+    (hdf : st.data.df = false)
+    (cont : ∀ st' σ', st'.pc = retOf st.data → rspOf st'.data = rspOf st.data + 8#64 →
+      Saved st.data st'.data → st'.data.df = false →
+      Frame rt σ σ' (scratch st.data S) (fun _ ↦ False) st.data st'.data →
+      ((reg st'.data .rax = 0 ∧ σ'.live = σ.live) ∨ (reg st'.data .rax ≠ 0 ∧
+        Handed S σ σ' (fun _ ↦ False) st.data st'.data (reg st'.data .rax)
+          (reg st.data .rdi).toNat ∧
+        σ'.live = (reg st'.data .rax, (reg st.data .rdi).toNat) :: σ.live)) →
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st :=
+  Eventually.bind (Spec.apply (hmal σ) hpc ⟨hpre, hdf⟩)
+    fun st' ⟨h1, h2, ⟨⟨σ', hpost, ha⟩, h4⟩⟩ ↦ cont st' σ' h1 h2 hpost.1 h4 (Frame.of_post hpost)
+      (ha.imp id fun ⟨a, b, _, c⟩ ↦ ⟨a, b, c⟩)
 
 /-- **A call of `free` on a live block**: from `free`'s entry with the runtime's precondition and
 the block live, `free` returns, the callee-saved registers and the direction flag kept, the block
