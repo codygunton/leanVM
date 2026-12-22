@@ -24,13 +24,13 @@ walk_eq mulWMalPost : run mulTab.seg (jumpTable mulTab.seg) cutsR 30 (malPostS m
 walk_eq mulWRsv : run mulTab.rsv (jumpTable mulTab.rsv) [] 0 frS = some rsvB
 walk_eq mulWRsvPost : run mulTab.rsv (jumpTable mulTab.rsv) [] 7 (rsvPostS mulTab.H) = some (rsvPostL mulTab)
 walk_eq mulWFail : run mulTab.fail (jumpTable mulTab.fail) [] 0 frS = some (failL mulTab)
-walk_eq mulWDst : run mulTab.seg (jumpTable mulTab.seg) cutsC 55 dstS = some dstB
-walk_eq mulWDstPost : run mulTab.seg (jumpTable mulTab.seg) cutsC 60 frS = some (dstPostL mulTab)
-walk_eq mulWV16 : run mulTab.seg (jumpTable mulTab.seg) cutsC 113 v16S = some v16B
-walk_eq mulWV4 : run mulTab.seg (jumpTable mulTab.seg) cutsC 152 v4S = some v4B
-walk_eq mulWRem : run mulTab.seg (jumpTable mulTab.seg) cutsC 162 frS = some remB
-walk_eq mulWS1 : run mulTab.seg (jumpTable mulTab.seg) cutsC 175 s1S = some s1B
-walk_eq mulWS4 : run mulTab.seg (jumpTable mulTab.seg) cutsC 190 s4S = some s4B
+walk_eq mulWDst : run mulTab.seg (jumpTable mulTab.seg) mulTab.cutsC mulTab.iDst dstS = some (dstL mulTab)
+walk_eq mulWDstPost : run mulTab.seg (jumpTable mulTab.seg) mulTab.cutsC mulTab.iRet frS = some (dstPostL mulTab)
+walk_eq mulWV16 : run mulTab.seg (jumpTable mulTab.seg) mulTab.cutsC mulTab.iV16 v16S = some (v16L mulTab)
+walk_eq mulWV4 : run mulTab.seg (jumpTable mulTab.seg) mulTab.cutsC mulTab.iV4 v4S = some (v4L mulTab)
+walk_eq mulWRem : run mulTab.seg (jumpTable mulTab.seg) mulTab.cutsC mulTab.iRem frS = some (remL mulTab)
+walk_eq mulWS1 : run mulTab.seg (jumpTable mulTab.seg) mulTab.cutsC mulTab.iS1 s1S = some (s1L mulTab)
+walk_eq mulWS4 : run mulTab.seg (jumpTable mulTab.seg) mulTab.cutsC mulTab.iS4 s4S = some (s4L mulTab)
 walk_eq mulWFail2 : run mulTab.fail2 (jumpTable mulTab.fail2) [] 0 frS = some fail2B
 
 @[expose] public section

@@ -148,10 +148,11 @@ theorem setSeg_placed [Host] {K : Nat} (hp : Placed code K) : Placed setSeg (K +
 
 /-! ## The tables' resizes and copies
 
-Each table's dispatch resizes the table's chunks and collects their pointers by the same code but
-for the table's place in the `RowSet` and its rows' size: the `MUL`, `SET`, `DEREF` and `JUMP`
-tables'. A table's segment runs from its chunk count (the `SET` table's `.LBB507_222`) to its job
-(`.LBB507_254`, directive 203). -/
+Each table's dispatch resizes the table's chunks and collects their pointers (`Tab`). The `MUL`,
+`SET`, `DEREF` and `JUMP` tables' run the same code but for the table's place in the `RowSet` and its
+rows' size; the `XOR` table's copy is that code too, at other directives, its resize not. A table's
+segment runs from its chunk count (the `SET` table's `.LBB507_222`) to its job (`.LBB507_254`, the
+`SET` table's directive 203). -/
 
 theorem ne_nil_of_length {α : Type} {l : List α} {n : Nat} (h : l.length = n) (hn : 0 < n) : l ≠ [] :=
   fun e ↦ by rw [e] at h; simp at h; omega
@@ -319,9 +320,50 @@ theorem jumpRsz_in_code : jumpRsz.IsInfixAt code b532Offset := by
   have h532 := isInfixAt_append_of' b532_in_code b532_next h533
   exact h532
 
+def xorRsz : List Directive := b11 ++ (b12 ++ (b13 ++ (b14 ++ (b15 ++ (b16 ++ (b17 ++ (b18 ++ (b19 ++ (b20 ++ (b21 ++ (b22 ++ (b23 ++ (b24 ++ (b25 ++ (b26 ++ (b27 ++ (b28 ++ (b29 ++ (b30 ++ (b31 ++ (b32 ++ (b33 ++ (b34 ++ (b35 ++ (b36 ++ (b37 ++ (b38 ++ (b39 ++ (b40 ++ (b41 ++ (b42 ++ (b43 ++ (b44 ++ (b45))))))))))))))))))))))))))))))))))
+
+theorem xorRsz_in_code : xorRsz.IsInfixAt code b11Offset := by
+  have h45 : b45.IsInfixAt code b45Offset := b45_in_code
+  have h44 := isInfixAt_append_of' b44_in_code b44_next h45
+  have h43 := isInfixAt_append_of' b43_in_code b43_next h44
+  have h42 := isInfixAt_append_of' b42_in_code b42_next h43
+  have h41 := isInfixAt_append_of' b41_in_code b41_next h42
+  have h40 := isInfixAt_append_of' b40_in_code b40_next h41
+  have h39 := isInfixAt_append_of' b39_in_code b39_next h40
+  have h38 := isInfixAt_append_of' b38_in_code b38_next h39
+  have h37 := isInfixAt_append_of' b37_in_code b37_next h38
+  have h36 := isInfixAt_append_of' b36_in_code b36_next h37
+  have h35 := isInfixAt_append_of' b35_in_code b35_next h36
+  have h34 := isInfixAt_append_of' b34_in_code b34_next h35
+  have h33 := isInfixAt_append_of' b33_in_code b33_next h34
+  have h32 := isInfixAt_append_of' b32_in_code b32_next h33
+  have h31 := isInfixAt_append_of' b31_in_code b31_next h32
+  have h30 := isInfixAt_append_of' b30_in_code b30_next h31
+  have h29 := isInfixAt_append_of' b29_in_code b29_next h30
+  have h28 := isInfixAt_append_of' b28_in_code b28_next h29
+  have h27 := isInfixAt_append_of' b27_in_code b27_next h28
+  have h26 := isInfixAt_append_of' b26_in_code b26_next h27
+  have h25 := isInfixAt_append_of' b25_in_code b25_next h26
+  have h24 := isInfixAt_append_of' b24_in_code b24_next h25
+  have h23 := isInfixAt_append_of' b23_in_code b23_next h24
+  have h22 := isInfixAt_append_of' b22_in_code b22_next h23
+  have h21 := isInfixAt_append_of' b21_in_code b21_next h22
+  have h20 := isInfixAt_append_of' b20_in_code b20_next h21
+  have h19 := isInfixAt_append_of' b19_in_code b19_next h20
+  have h18 := isInfixAt_append_of' b18_in_code b18_next h19
+  have h17 := isInfixAt_append_of' b17_in_code b17_next h18
+  have h16 := isInfixAt_append_of' b16_in_code b16_next h17
+  have h15 := isInfixAt_append_of' b15_in_code b15_next h16
+  have h14 := isInfixAt_append_of' b14_in_code b14_next h15
+  have h13 := isInfixAt_append_of' b13_in_code b13_next h14
+  have h12 := isInfixAt_append_of' b12_in_code b12_next h13
+  have h11 := isInfixAt_append_of' b11_in_code b11_next h12
+  exact h11
+
 /-- `do_reserve_and_handle`'s call on a table's chunks' `Vec` (the `SET` table's `.LBB507_299`). -/
 def setRsv : List Directive := b358 ++ b359
 def mulRsv : List Directive := b227 ++ b228
+def xorRsv : List Directive := b96 ++ b97
 def derefRsv : List Directive := b488 ++ b489
 def jumpRsv : List Directive := b618 ++ b619
 
@@ -329,7 +371,9 @@ def jumpRsv : List Directive := b618 ++ b619
 the `RowSet`; a chunk's bytes `cb` (`2^14` rows); the segment from its chunk count to its job
 (`seg`); the reserve's call (`rsv`, its label `lRsv`), back at `seg`'s directive 17 (`lAlloc`);
 `raw_vec::handle_error`'s calls for a chunk's allocation (`fail`, `lFail`) and `dst`'s (`fail2`,
-`lFail2`). -/
+`lFail2`); the copy's directives in `seg`: `dst`'s allocation (`iDst`) and its return (`iRet`), the
+loops of 16 (`iV16`) and 4 (`iV4`), the remainder (`iRem`), the loops of 1 (`iS1`) and of 4 unrolled
+(`iS4`), and the job (`iJob`). -/
 structure Tab where
   H : Nat
   cb : Nat
@@ -341,22 +385,45 @@ structure Tab where
   lAlloc : Label
   lFail : Label
   lFail2 : Label
+  iDst : Nat
+  iRet : Nat
+  iV16 : Nat
+  iV4 : Nat
+  iRem : Nat
+  iS1 : Nat
+  iS4 : Nat
+  iJob : Nat
+
+/-- The `XOR` table: `RowSet.xor` at 0, 24-byte rows. Its resize is not the `SET` table's code
+(`Xor.lean`); its copy is, at its own directives. -/
+def xorTab : Tab := ⟨0, 393216, xorRsz, xorRsv, b846, b859, ".LRowSetAppend_83", ".LRowSetAppend_11",
+  ".LRowSetAppend_689", ".LRowSetAppend_696", 47, 50, 105, 144, 154, 167, 182, 195⟩
 
 /-- The `MUL` table: `RowSet.mul` at 32, 24-byte rows. -/
 def mulTab : Tab := ⟨32, 393216, mulRsz, mulRsv, b848, b861, ".LRowSetAppend_191", ".LRowSetAppend_116",
-  ".LRowSetAppend_690", ".LRowSetAppend_697"⟩
+  ".LRowSetAppend_690", ".LRowSetAppend_697", 55, 60, 113, 152, 162, 175, 190, 203⟩
 
 /-- The `SET` table: `RowSet.set` at 64, 16-byte rows. -/
 def setTab : Tab := ⟨64, 262144, setRsz, setRsv, b850, b863, ".LRowSetAppend_299", ".LRowSetAppend_224",
-  ".LRowSetAppend_691", ".LRowSetAppend_698"⟩
+  ".LRowSetAppend_691", ".LRowSetAppend_698", 55, 60, 113, 152, 162, 175, 190, 203⟩
 
 /-- The `DEREF` table: `RowSet.deref` at 96, 24-byte rows. -/
 def derefTab : Tab := ⟨96, 393216, derefRsz, derefRsv, b852, b865, ".LRowSetAppend_407",
-  ".LRowSetAppend_332", ".LRowSetAppend_692", ".LRowSetAppend_699"⟩
+  ".LRowSetAppend_332", ".LRowSetAppend_692", ".LRowSetAppend_699", 55, 60, 113, 152, 162, 175, 190, 203⟩
 
 /-- The `JUMP` table: `RowSet.jump` at 128, 24-byte rows. -/
 def jumpTab : Tab := ⟨128, 393216, jumpRsz, jumpRsv, b854, b867, ".LRowSetAppend_515",
-  ".LRowSetAppend_440", ".LRowSetAppend_693", ".LRowSetAppend_700"⟩
+  ".LRowSetAppend_440", ".LRowSetAppend_693", ".LRowSetAppend_700", 55, 60, 113, 152, 162, 175, 190, 203⟩
+
+/-- The `SET` table's copy directives (`setTab`'s) as `T`'s: the walks' leaves of the `SET` table
+stop at these. -/
+def Tab.cmap (T : Tab) (i : Nat) : Nat :=
+  if i = 55 then T.iDst else if i = 60 then T.iRet else if i = 113 then T.iV16 else
+  if i = 152 then T.iV4 else if i = 162 then T.iRem else if i = 175 then T.iS1 else
+  if i = 190 then T.iS4 else if i = 203 then T.iJob else i
+
+/-- `T`'s copy's cuts: its loops' heads, the remainder, the job. -/
+def Tab.cutsC (T : Tab) : List Nat := [T.iV16, T.iV4, T.iRem, T.iS1, T.iS4, T.iJob]
 
 /-- `T`'s segments placed: the dispatch at `k`, a chunk's failure at `k1`, the reserve at `k2`,
 `dst`'s failure at `k3`. -/
@@ -365,6 +432,14 @@ structure Tab.At [Host] (T : Tab) (k k1 k2 k3 : Nat) : Prop where
   fail : Placed T.fail k1
   rsv : Placed T.rsv k2
   fail2 : Placed T.fail2 k3
+
+theorem xorTab_at [Host] {K : Nat} (hp : Placed code K) :
+    xorTab.At (K + b11Offset) (K + b846Offset) (K + b96Offset) (K + b859Offset) :=
+  ⟨Placed.infix hp xorRsz_in_code (append_ne_nil (ne_nil_of_length b11_length (by decide))),
+    Placed.infix hp b846_in_code (ne_nil_of_length b846_length (by decide)),
+    Placed.infix hp (isInfixAt_append_of' b96_in_code b96_next b97_in_code)
+      (append_ne_nil (ne_nil_of_length b96_length (by decide))),
+    Placed.infix hp b859_in_code (ne_nil_of_length b859_length (by decide))⟩
 
 theorem mulTab_at [Host] {K : Nat} (hp : Placed code K) :
     mulTab.At (K + b141Offset) (K + b848Offset) (K + b227Offset) (K + b861Offset) :=

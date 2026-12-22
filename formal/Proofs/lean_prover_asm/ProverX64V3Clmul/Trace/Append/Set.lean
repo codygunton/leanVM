@@ -24,13 +24,13 @@ walk_eq setWMalPost : run setTab.seg (jumpTable setTab.seg) cutsR 30 (malPostS s
 walk_eq setWRsv : run setTab.rsv (jumpTable setTab.rsv) [] 0 frS = some rsvB
 walk_eq setWRsvPost : run setTab.rsv (jumpTable setTab.rsv) [] 7 (rsvPostS setTab.H) = some (rsvPostL setTab)
 walk_eq setWFail : run setTab.fail (jumpTable setTab.fail) [] 0 frS = some (failL setTab)
-walk_eq setWDst : run setTab.seg (jumpTable setTab.seg) cutsC 55 dstS = some dstB
-walk_eq setWDstPost : run setTab.seg (jumpTable setTab.seg) cutsC 60 frS = some (dstPostL setTab)
-walk_eq setWV16 : run setTab.seg (jumpTable setTab.seg) cutsC 113 v16S = some v16B
-walk_eq setWV4 : run setTab.seg (jumpTable setTab.seg) cutsC 152 v4S = some v4B
-walk_eq setWRem : run setTab.seg (jumpTable setTab.seg) cutsC 162 frS = some remB
-walk_eq setWS1 : run setTab.seg (jumpTable setTab.seg) cutsC 175 s1S = some s1B
-walk_eq setWS4 : run setTab.seg (jumpTable setTab.seg) cutsC 190 s4S = some s4B
+walk_eq setWDst : run setTab.seg (jumpTable setTab.seg) setTab.cutsC setTab.iDst dstS = some (dstL setTab)
+walk_eq setWDstPost : run setTab.seg (jumpTable setTab.seg) setTab.cutsC setTab.iRet frS = some (dstPostL setTab)
+walk_eq setWV16 : run setTab.seg (jumpTable setTab.seg) setTab.cutsC setTab.iV16 v16S = some (v16L setTab)
+walk_eq setWV4 : run setTab.seg (jumpTable setTab.seg) setTab.cutsC setTab.iV4 v4S = some (v4L setTab)
+walk_eq setWRem : run setTab.seg (jumpTable setTab.seg) setTab.cutsC setTab.iRem frS = some (remL setTab)
+walk_eq setWS1 : run setTab.seg (jumpTable setTab.seg) setTab.cutsC setTab.iS1 s1S = some (s1L setTab)
+walk_eq setWS4 : run setTab.seg (jumpTable setTab.seg) setTab.cutsC setTab.iS4 s4S = some (s4L setTab)
 walk_eq setWFail2 : run setTab.fail2 (jumpTable setTab.fail2) [] 0 frS = some fail2B
 
 @[expose] public section

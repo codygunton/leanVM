@@ -24,13 +24,13 @@ walk_eq jumpWMalPost : run jumpTab.seg (jumpTable jumpTab.seg) cutsR 30 (malPost
 walk_eq jumpWRsv : run jumpTab.rsv (jumpTable jumpTab.rsv) [] 0 frS = some rsvB
 walk_eq jumpWRsvPost : run jumpTab.rsv (jumpTable jumpTab.rsv) [] 7 (rsvPostS jumpTab.H) = some (rsvPostL jumpTab)
 walk_eq jumpWFail : run jumpTab.fail (jumpTable jumpTab.fail) [] 0 frS = some (failL jumpTab)
-walk_eq jumpWDst : run jumpTab.seg (jumpTable jumpTab.seg) cutsC 55 dstS = some dstB
-walk_eq jumpWDstPost : run jumpTab.seg (jumpTable jumpTab.seg) cutsC 60 frS = some (dstPostL jumpTab)
-walk_eq jumpWV16 : run jumpTab.seg (jumpTable jumpTab.seg) cutsC 113 v16S = some v16B
-walk_eq jumpWV4 : run jumpTab.seg (jumpTable jumpTab.seg) cutsC 152 v4S = some v4B
-walk_eq jumpWRem : run jumpTab.seg (jumpTable jumpTab.seg) cutsC 162 frS = some remB
-walk_eq jumpWS1 : run jumpTab.seg (jumpTable jumpTab.seg) cutsC 175 s1S = some s1B
-walk_eq jumpWS4 : run jumpTab.seg (jumpTable jumpTab.seg) cutsC 190 s4S = some s4B
+walk_eq jumpWDst : run jumpTab.seg (jumpTable jumpTab.seg) jumpTab.cutsC jumpTab.iDst dstS = some (dstL jumpTab)
+walk_eq jumpWDstPost : run jumpTab.seg (jumpTable jumpTab.seg) jumpTab.cutsC jumpTab.iRet frS = some (dstPostL jumpTab)
+walk_eq jumpWV16 : run jumpTab.seg (jumpTable jumpTab.seg) jumpTab.cutsC jumpTab.iV16 v16S = some (v16L jumpTab)
+walk_eq jumpWV4 : run jumpTab.seg (jumpTable jumpTab.seg) jumpTab.cutsC jumpTab.iV4 v4S = some (v4L jumpTab)
+walk_eq jumpWRem : run jumpTab.seg (jumpTable jumpTab.seg) jumpTab.cutsC jumpTab.iRem frS = some (remL jumpTab)
+walk_eq jumpWS1 : run jumpTab.seg (jumpTable jumpTab.seg) jumpTab.cutsC jumpTab.iS1 s1S = some (s1L jumpTab)
+walk_eq jumpWS4 : run jumpTab.seg (jumpTable jumpTab.seg) jumpTab.cutsC jumpTab.iS4 s4S = some (s4L jumpTab)
 walk_eq jumpWFail2 : run jumpTab.fail2 (jumpTable jumpTab.fail2) [] 0 frS = some fail2B
 
 @[expose] public section

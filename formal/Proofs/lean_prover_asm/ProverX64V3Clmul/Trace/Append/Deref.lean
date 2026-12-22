@@ -24,13 +24,13 @@ walk_eq derefWMalPost : run derefTab.seg (jumpTable derefTab.seg) cutsR 30 (malP
 walk_eq derefWRsv : run derefTab.rsv (jumpTable derefTab.rsv) [] 0 frS = some rsvB
 walk_eq derefWRsvPost : run derefTab.rsv (jumpTable derefTab.rsv) [] 7 (rsvPostS derefTab.H) = some (rsvPostL derefTab)
 walk_eq derefWFail : run derefTab.fail (jumpTable derefTab.fail) [] 0 frS = some (failL derefTab)
-walk_eq derefWDst : run derefTab.seg (jumpTable derefTab.seg) cutsC 55 dstS = some dstB
-walk_eq derefWDstPost : run derefTab.seg (jumpTable derefTab.seg) cutsC 60 frS = some (dstPostL derefTab)
-walk_eq derefWV16 : run derefTab.seg (jumpTable derefTab.seg) cutsC 113 v16S = some v16B
-walk_eq derefWV4 : run derefTab.seg (jumpTable derefTab.seg) cutsC 152 v4S = some v4B
-walk_eq derefWRem : run derefTab.seg (jumpTable derefTab.seg) cutsC 162 frS = some remB
-walk_eq derefWS1 : run derefTab.seg (jumpTable derefTab.seg) cutsC 175 s1S = some s1B
-walk_eq derefWS4 : run derefTab.seg (jumpTable derefTab.seg) cutsC 190 s4S = some s4B
+walk_eq derefWDst : run derefTab.seg (jumpTable derefTab.seg) derefTab.cutsC derefTab.iDst dstS = some (dstL derefTab)
+walk_eq derefWDstPost : run derefTab.seg (jumpTable derefTab.seg) derefTab.cutsC derefTab.iRet frS = some (dstPostL derefTab)
+walk_eq derefWV16 : run derefTab.seg (jumpTable derefTab.seg) derefTab.cutsC derefTab.iV16 v16S = some (v16L derefTab)
+walk_eq derefWV4 : run derefTab.seg (jumpTable derefTab.seg) derefTab.cutsC derefTab.iV4 v4S = some (v4L derefTab)
+walk_eq derefWRem : run derefTab.seg (jumpTable derefTab.seg) derefTab.cutsC derefTab.iRem frS = some (remL derefTab)
+walk_eq derefWS1 : run derefTab.seg (jumpTable derefTab.seg) derefTab.cutsC derefTab.iS1 s1S = some (s1L derefTab)
+walk_eq derefWS4 : run derefTab.seg (jumpTable derefTab.seg) derefTab.cutsC derefTab.iS4 s4S = some (s4L derefTab)
 walk_eq derefWFail2 : run derefTab.fail2 (jumpTable derefTab.fail2) [] 0 frS = some fail2B
 
 @[expose] public section
