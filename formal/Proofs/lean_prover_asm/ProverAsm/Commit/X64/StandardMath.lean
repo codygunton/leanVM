@@ -137,7 +137,7 @@ theorem evalRows_getD (dim : Nat) (hdim : dim ≤ 63) (i k : Nat) (hi : i < dim)
     List.head?_eq_getElem?, List.getElem?_eq_getElem h0]
 
 /-- Row `i` of the model's scaled rows is the code's, through `kOf`. -/
-theorem evalRows_getD_eq (dim : Nat) (hdim : dim ≤ 63) (i : Nat) (hi : i < dim) :
+theorem evalRows_getD_eq (dim i : Nat) (hi : i < dim) :
     (evalRows (basisStd dim)).getD i [] = (evW dim i).map kOf := by
   have hlen : (basisStd dim).length = dim := by simp [basisStd]
   simp only [evalRows, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range, hlen, hi,
@@ -152,7 +152,7 @@ theorem evalRows_getD_eq (dim : Nat) (hdim : dim ≤ 63) (i : Nat) (hi : i < dim
 /-- **Row `i` of the code's evaluations** is row `i` of the specification's. -/
 theorem map_kOf_evW (dim : Nat) (hdim : dim ≤ 63) (i : Nat) (hi : i < dim) :
     (evW dim i).map kOf = evalRow dim i := by
-  rw [← evalRows_getD_eq dim hdim i hi]
+  rw [← evalRows_getD_eq dim i hi]
   apply List.ext_getElem
   · rw [length_evalRow dim i hi]; simp [evalRow]
   · intro k h1 h2
