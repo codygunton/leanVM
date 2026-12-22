@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.WalkMem.HeadWalks
 public import ProverX64V3Clmul.Execute.WalkMem.Run
+public import ProverX64V3Clmul.Execute.WalkMem.Top
 
 /-!
 # `walk::<Mem>`'s loop head (x86-64)
@@ -298,6 +299,258 @@ theorem head_A (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
 
 end
 
+
+/-! ## Common facts -/
+
+section
+variable [Host] {k : Nat} {c : Ctx} {a : Start} {L : Nat}
+
+/-- An extra region's base. -/
+theorem ex_base (m : MachineData) {ex : List Region} {ro : List Nat} {ret : BitVec 64} {j : Nat}
+    {r : Region} (h : ex[j]? = some r) : (c.env m ex ro ret).base (5 + j) = r.1 := by
+  refine Env.base_eq (n := r.2) ?_
+  change (c.fixedRegs ++ ex)[5 + j]? = some (r.1, r.2)
+  rw [List.getElem?_append_right (by simp [Ctx.fixedRegs]),
+    show 5 + j - c.fixedRegs.length = j by simp [Ctx.fixedRegs], h]
+
+/-- **Bytes the plan reads are apart from the fixed regions.** -/
+theorem On.reads_apart {s : LS} {m : MachineData} (h : On c s L m) {b : BitVec 64} {n : Nat}
+    (hnw : NoWrap b n) (hn : 0 < n) (hr : ∀ j < n, c.K.reads (b + BitVec.ofNat 64 j)) :
+    ∀ r ∈ c.fixedRegs, Apart b n r.1 r.2 :=
+  fun r hrm ↦ apart_of_forall hnw (h.fixed_noWrap hrm) hn (c.fixedRegs_pos r hrm)
+    fun j hj hin ↦ h.held.reads _ ⟨r, List.mem_append_left _ hrm, hin⟩ (hr j hj)
+
+/-- A frame slot's word, `slotWords`'. -/
+theorem On.slotWord {s : LS} {m : MachineData} (h : On c s L m) {o n v : Nat}
+    (hw : (o, n, v) ∈ slotWords c s L) : WordAt m.dmem (c.slot o) n v :=
+  h.slots.1 _ hw
+
+omit [Host] in
+theorem and_self64 (x : BitVec 64) : BinOp.apply .and .W64 x x = x := by
+  simp only [BinOp.apply, low_W64, ext_W64, BitVec.and_self]
+
+omit [Host] in
+theorem sub64_one {x : Nat} (hx : 1 ≤ x) (hx' : x < 2 ^ 64) :
+    BinOp.apply .sub .W64 (BitVec.ofNat 64 x) (BitVec.ofNat 64 1) = BitVec.ofNat 64 (x - 1) := by
+  simp only [BinOp.apply, low_W64, ext_W64]
+  obtain ⟨y, rfl⟩ : ∃ y, x = y + 1 := ⟨x - 1, by omega⟩
+  rw [BitVec.ofNat_add, BitVec.add_sub_cancel, Nat.add_sub_cancel]
+
+omit [Host] in
+theorem shl5 (x : Nat) :
+    BinOp.apply .shl .W64 (BitVec.ofNat 64 x) (BitVec.ofNat 64 5) = BitVec.ofNat 64 (32 * x) := by
+  have hs : shiftCount .W64 (BitVec.ofNat 64 5) = 5 := by decide
+  simp only [BinOp.apply, low_W64, ext_W64, hs]
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.shiftLeft_eq,
+    Nat.mul_comm, show 2 ^ 5 = 32 from rfl, Nat.mul_mod, Nat.mod_mod, ← Nat.mul_mod]
+
+omit [Host] in
+/-- The stop's tag word names the stop. -/
+theorem stopTag_cases (stop : ProverAsm.Model.Execute.Stop) :
+    (stopTag stop = 0 ∧ stop = .never) ∨ (stopTag stop = 1 ∧ stop = .first) ∨
+      (stopTag stop = 2 ∧ ∃ p q n, stop = .at p q n) := by
+  cases stop <;> simp [stopTag]
+
+/-- **At `.LBB484_16`** (182): the head's tests on the stop passed; the pc at `20` and `432`. -/
+structure At182 (c : Ctx) (a : Start) (L : Nat) (s : LS) (m : MachineData) : Prop where
+  core : HeadCore c a L s m
+  rcx : reg m .rcx = BitVec.ofNat 64 s.r.steps
+  w20 : WordAt m.dmem (c.slot 20) 4 s.r.pc
+  w432 : WordAt m.dmem (c.slot 432) 8 s.r.pc
+  pcLt : s.r.pc < c.plan.prog.size
+  head : walkHead c.plan s.r = .ok false
+  notReached : c.plan.reached c.stop s.r = false
+
+/-- **Past the `at` test** (`.LBB484_13` at 170, or the mark's test at 157): the pc has a list. -/
+structure AtList (c : Ctx) (a : Start) (L : Nat) (s : LS) (m : MachineData) : Prop where
+  core : HeadCore c a L s m
+  rcx : reg m .rcx = BitVec.ofNat 64 s.r.steps
+  w20 : WordAt m.dmem (c.slot 20) 4 s.r.pc
+  w432 : WordAt m.dmem (c.slot 432) 8 s.r.pc
+  pcLt : s.r.pc < c.plan.prog.size
+  head : walkHead c.plan s.r = .ok false
+  some : ∃ l, c.plan.lists s.r.pc = some l
+
+/-! ## Stage B: `at[pc]` -/
+
+/-- The `at` entry's region. -/
+abbrev atReg (c : Ctx) (pc : Nat) : Region := (c.ph.atp + BitVec.ofNat 64 (4 * pc), 4)
+
+/-- **`at[pc]` and the stop's tag** (`.LBB484_5`): no list (182), the stop `At` (170), `First` up to
+the list's mark (157), or `panic_bounds_check`. -/
+theorem head_B (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
+    (hpc : st.pc = Host.addrOf (k + 138)) (H : HeadCore c a L s st.data)
+    (hrdi : reg st.data .rdi = BitVec.ofNat 64 s.r.pc)
+    (hrcx : reg st.data .rcx = BitVec.ofNat 64 s.r.steps)
+    (hrax : reg st.data .rax = BitVec.ofNat 64 c.ph.nLists)
+    (w20 : WordAt st.data.dmem (c.slot 20) 4 s.r.pc) (hlt : s.r.pc < c.plan.prog.size)
+    (hhd : walkHead c.plan s.r = .ok false)
+    (k182 : ∀ st' : MachineState, st'.pc = Host.addrOf (k + 182) → At182 c a L s st'.data →
+      Eventually (step1 Host.exe) (HeadGoal k c a L s.r.steps) st')
+    (k170 : ∀ st' : MachineState, st'.pc = Host.addrOf (k + 170) → AtList c a L s st'.data →
+      (∃ p q n, c.stop = .at p q n) →
+      Eventually (step1 Host.exe) (HeadGoal k c a L s.r.steps) st')
+    (k157 : ∀ st' : MachineState, st'.pc = Host.addrOf (k + 157) → AtList c a L s st'.data →
+      c.stop = .first → reg st'.data .rdi = BitVec.ofNat 64 s.r.pc →
+      reg st'.data .rax = c.ph.lists → reg st'.data .r12 = BitVec.ofNat 64 (32 * (c.ph.atv s.r.pc - 1)) →
+      Eventually (step1 Host.exe) (HeadGoal k c a L s.r.steps) st') :
+    Eventually (step1 Host.exe) (HeadGoal k c a L s.r.steps) st := by
+  have hon := H.on
+  have hPA := c.K.shared_plan _ _ _ _ _ hon.held.shared
+  obtain ⟨hatW, hatM⟩ := hPA.atEntry s.r.pc hlt
+  obtain ⟨hnwA, hrdA⟩ := c.K.shared_at _ _ _ _ _ hon.held.shared s.r.pc hlt
+  have hatv : c.ph.atv s.r.pc < 2 ^ 32 := by have := lt_of_wordAt hatW; simpa using this
+  have hnL : c.ph.nLists < 2 ^ 64 := by
+    have := lt_of_wordAt (hon.slotWord (o := 992) (n := 8) (v := c.ph.nLists) (by simp [slotWords])); simpa using this
+  have htag := hon.slots.2.1.1
+  have htagL : stopTag c.stop < 3 := by cases c.stop <;> simp [stopTag]
+  have hpcL : s.r.pc < 2 ^ 32 := H.pcLt
+  have hsz := H.size
+  set env := c.env st.data [atReg c s.r.pc] [5] (Host.addrOf (k + 8339)).toBitVec with henv
+  have hwf : env.WFRo := by
+    refine hon.env_wf (fun e he ↦ ?_) (fun e he ↦ ?_) (fun j j' e e' hne _ hj hj' ↦ ?_)
+    · simp only [List.mem_singleton] at he; subst he; exact ⟨hatW.1, hnwA⟩
+    · simp only [List.mem_singleton] at he; subst he; exact hon.reads_apart hnwA (Nat.succ_pos 3) hrdA
+    · have h1 := (List.getElem?_eq_some_iff.mp hj).1
+      have h2 := (List.getElem?_eq_some_iff.mp hj').1
+      simp at h1 h2; omega
+  have hb5 : env.base 5 = c.ph.atp + BitVec.ofNat 64 (4 * s.r.pc) :=
+    ex_base (c := c) (ex := [atReg c s.r.pc]) (ro := [5]) (j := 0) st.data rfl
+  have e1 : (Sym.reg .rdi).eval env = BitVec.ofNat 64 s.r.pc := hrdi
+  have e3 : (Sym.un .trunc .W32 (.reg .rdi)).eval env = BitVec.ofNat 64 s.r.pc := by
+    show UnOp.apply .trunc .W32 ((Sym.reg .rdi).eval env) = _
+    rw [e1, trunc32_ofNat hpcL]
+  have eAtp : (Sym.load 0 1832 8).eval env = c.ph.atp := by
+    show env.load 0 (1824 + 8) 8 = _
+    rw [load_slot' (hon.slotWord (o := 1824) (n := 8) (v := c.ph.atp.toNat) (by simp [slotWords])), BitVec.ofNat_toNat]; rfl
+  have eSz : (Sym.load 0 1824 8).eval env = BitVec.ofNat 64 c.plan.prog.size :=
+    load_slot' (hon.slotWord (o := 1816) (n := 8) (v := c.plan.prog.size) (by simp [slotWords]))
+  have eAt : (Sym.load 5 0 4).eval env = BitVec.ofNat 64 (c.ph.atv s.r.pc) :=
+    load_of_wordAt hb5 (by rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]; exact hatW)
+  have eTag : (Sym.load 0 1488 4).eval env = BitVec.ofNat 64 (stopTag c.stop) := load_slot' htag
+  have eRax : (Sym.reg .rax).eval env = BitVec.ofNat 64 c.ph.nLists := hrax
+  have eAnd : (Sym.bin .and .W64 (.load 5 0 4) (.load 5 0 4)).eval env =
+      BitVec.ofNat 64 (c.ph.atv s.r.pc) := by
+    show BinOp.apply .and .W64 ((Sym.load 5 0 4).eval env) ((Sym.load 5 0 4).eval env) = _
+    rw [eAt, and_self64]
+  have eSub : 1 ≤ c.ph.atv s.r.pc → (Sym.bin .sub .W64 (.load 5 0 4) (.lit 1)).eval env =
+      BitVec.ofNat 64 (c.ph.atv s.r.pc - 1) := fun h1 ↦ by
+    show BinOp.apply .sub .W64 ((Sym.load 5 0 4).eval env) (BitVec.ofNat 64 1) = _
+    rw [eAt, sub64_one h1 (by omega)]
+  have hm : Match env (handlerS [4] [5] hdR [] [(atA, 5, 0)]) st.data := by
+    refine hon.handler_match (by simp) (by simp) (hdR_regs H) (by simp) fun q hq ↦ ?_
+    simp only [List.mem_singleton] at hq
+    subst hq
+    show BinOp.apply .add .W64 ((Sym.load 0 1832 8).eval env)
+      (BinOp.apply .mul .W64 ((Sym.un .trunc .W32 (.reg .rdi)).eval env) (BitVec.ofNat 64 4)) = _
+    rw [eAtp, e3, hb5]
+    simp only [BinOp.apply, low_W64, ext_W64, BitVec.ofInt_ofNat, BitVec.add_zero]
+    rw [mul4]
+  have hr0 : env.regions[0]? = some (c.R - 8#64, frameBytes) :=
+    c.env_base_fixed st.data _ _ _ c.fixedRegs_frame
+  have cS := ult64 (show c.plan.prog.size < 2 ^ 64 by omega) (show s.r.pc < 2 ^ 64 by omega)
+  have cS' := eq64 (show c.plan.prog.size < 2 ^ 64 by omega) (show s.r.pc < 2 ^ 64 by omega)
+  have cA := eq64 (show c.ph.atv s.r.pc < 2 ^ 64 by omega) (show 0 < 2 ^ 64 by decide)
+  have cT1 := eq32 (show stopTag c.stop < 2 ^ 32 by omega) (show 1 < 2 ^ 32 by decide)
+  have cT2 := eq32 (show stopTag c.stop < 2 ^ 32 by omega) (show 2 < 2 ^ 32 by decide)
+  -- the list, when `at[pc]` is not zero
+  have hsome : c.ph.atv s.r.pc ≠ 0 → ∃ l, c.plan.lists s.r.pc = some l := by
+    intro h0
+    cases hl : c.plan.lists s.r.pc with
+    | none => rw [hl] at hatM; exact absurd hatM h0
+    | some l => exact ⟨l, rfl⟩
+  have hnone : c.ph.atv s.r.pc = 0 → c.plan.lists s.r.pc = none := by
+    intro h0
+    cases hl : c.plan.lists s.r.pc with
+    | none => rfl
+    | some l => rw [hl] at hatM; omega
+  have hle : c.ph.atv s.r.pc ≠ 0 → c.ph.atv s.r.pc ≤ c.ph.nLists := by
+    intro h0
+    obtain ⟨l, hl⟩ := hsome h0
+    rw [hl] at hatM
+    exact hatM.2.1
+  -- the pc written to `432`
+  have w432 : ∀ {S : SState} {m' : MachineData}, Match env S m' →
+      S.mem = [⟨0, 440, 8, .un .trunc .W32 (.reg .rdi)⟩] →
+      WordAt m'.dmem (c.slot 432) 8 s.r.pc := by
+    intro S m' hm' hmem
+    have := slot_write (c := c) hm' hr0 (o := 432) (n := 8) (v := .un .trunc .W32 (.reg .rdi))
+      (fun j hj ↦ by rw [hmem]; interval_cases j <;> rfl) (by decide)
+      (by rw [e3, BitVec.toNat_ofNat]; omega)
+    rwa [e3, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at this
+  have w20' : ∀ {S : SState} {m' : MachineData}, Match env S m' → writesWithin S [(0, 440, 448)] = true →
+      WordAt m'.dmem (c.slot 20) 4 s.r.pc := by
+    intro S m' hm' hw
+    refine wordAt_keep w20 (slot_kept (hm'.sameOutside_within hwf hw) hr0
+      (c.env_base_fixed st.data _ _ _ rfl) hon.frame_noWrap
+      (hon.fixed_apart (i := 0) (j := 2) (by decide) rfl rfl) (by decide) (by decide) ?_)
+    intro q hq
+    simp only [List.mem_singleton] at hq
+    subst hq
+    exact .inl ⟨rfl, .inr (by decide)⟩
+  obtain ⟨m1, c1, r1sp, r1bp, r114, ww1, f1⟩ := wB_S1
+  obtain ⟨m2, c2, r2sp, r2bp, r214, ww2, f2⟩ := wB_S2
+  obtain ⟨m3, c3, r3sp, r3bp, r314, ww3, f3⟩ := wB_S3
+  obtain ⟨m5, c5, d5, a5, t5, r5sp, r5bp, r514, ww5, f5⟩ := wB_S5
+  have rg : ∀ {S : SState} {m' : MachineData}, Match env S m' → ∀ {r : Reg64} {v : Sym},
+      S.reg r = some v → reg m' r = v.eval env := fun hm' _ _ h ↦ hm'.regs _ _ h
+  refine walk_then hpl wB hwf ⟨rfl, trivial, trivial, trivial, trivial, trivial, trivial⟩ hpc hm
+    ⟨fun st' ⟨hm', hc, hpc'⟩ ↦ ?_, fun st' ⟨hm', hc, hpc'⟩ ↦ ?_, fun st' ⟨hm', hc, hpc'⟩ ↦ ?_,
+      fun st' ⟨hm', hc, hpc'⟩ ↦ ?_, fun st' ⟨hm', hc, hpc'⟩ ↦ ?_, fun st' ⟨hm', hc, hpc'⟩ ↦ ?_,
+      trivial⟩ <;>
+    simp only [CondsOk, AllOf, SBool.eval, e3, eSz, eAnd, eTag, eRax, lit_eval, cS, cS',
+      cA, cT1, cT2, Bool.or_eq_true, Bool.not_eq_true', decide_eq_false_iff_not,
+      decide_eq_true_eq, Bool.not_eq_false', Bool.or_eq_false_iff, and_true] at hc
+  · -- `panic_bounds_check`
+    exact .done _ (.inr (.inr (.inl ⟨_, by simp [stopEntries], hpc'.1⟩)))
+  · -- no list
+    have H' := H.leaf hwf hm' r1sp r1bp r114 ww1 f1
+    refine k182 st' hpc' ⟨H', by rw [rg hm' c1]; exact hrcx, w20' hm' ww1, w432 hm' m1, hlt, hhd, ?_⟩
+    unfold ProverAsm.Model.Execute.Plan.reached
+    rw [hnone (by omega)]
+  · -- the stop `At`
+    have H' := H.leaf hwf hm' r2sp r2bp r214 ww2 f2
+    refine k170 st' hpc' ⟨H', by rw [rg hm' c2]; exact hrcx, w20' hm' ww2, w432 hm' m2, hlt, hhd,
+      hsome (by omega)⟩ ?_
+    rcases stopTag_cases c.stop with ⟨h0, -⟩ | ⟨h0, -⟩ | ⟨-, h⟩
+    · omega
+    · omega
+    · exact h
+  · -- the stop `Never`
+    have H' := H.leaf hwf hm' r3sp r3bp r314 ww3 f3
+    refine k182 st' hpc' ⟨H', by rw [rg hm' c3]; exact hrcx, w20' hm' ww3, w432 hm' m3, hlt, hhd, ?_⟩
+    rcases stopTag_cases c.stop with ⟨-, h⟩ | ⟨h0, -⟩ | ⟨h0, -⟩
+    · unfold ProverAsm.Model.Execute.Plan.reached
+      rw [h]
+      cases c.plan.lists s.r.pc <;> rfl
+    · omega
+    · omega
+  · -- `at[pc] - 1` past the lists: not so
+    have h0 : c.ph.atv s.r.pc ≠ 0 := by omega
+    have := hle h0
+    rw [eSub (by omega), ult64 (by omega) hnL] at hc
+    simp at hc
+    omega
+  · -- the stop `First`
+    have h0 : c.ph.atv s.r.pc ≠ 0 := by omega
+    have H' := H.leaf hwf hm' r5sp r5bp r514 ww5 f5
+    refine k157 st' hpc' ⟨H', by rw [rg hm' c5]; exact hrcx, w20' hm' ww5, w432 hm' m5, hlt, hhd,
+      hsome h0⟩ ?_ (by rw [rg hm' d5]; exact e1) ?_ ?_
+    · rcases stopTag_cases c.stop with ⟨h0, -⟩ | ⟨-, h⟩ | ⟨h0, -⟩
+      · omega
+      · exact h
+      · omega
+    · rw [rg hm' a5]
+      show env.load 0 (1808 + 8) 8 = _
+      rw [load_slot' (hon.slotWord (o := 1808) (n := 8) (v := c.ph.lists.toNat) (by simp [slotWords])), BitVec.ofNat_toNat,
+        BitVec.setWidth_eq]
+    · rw [rg hm' t5]
+      show BinOp.apply .shl .W64 (BinOp.apply .sub .W64 ((Sym.load 5 0 4).eval env) (BitVec.ofNat 64 1))
+        (BitVec.ofNat 64 5) = _
+      rw [eAt, sub64_one (by omega) (by omega), shl5]
+
+end
 end
 
 end ProverX64V3Clmul.Execute.WalkMem

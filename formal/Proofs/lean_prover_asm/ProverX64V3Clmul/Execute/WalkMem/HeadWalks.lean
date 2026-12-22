@@ -100,6 +100,28 @@ theorem wA_S3 : wA.S3.mem = [⟨0, 28, 4, .un .trunc .W32 (.reg .rdi)⟩] ∧
     wA.S3.reg .r14 = some (.ptr 3 0) ∧
     writesWithin wA.S3 [(0, 28, 32)] = true ∧ headFree [] [(0, 28, 32)] = true := by heavy_decide
 
+theorem wB_S1 : wB.S1.mem = [⟨0, 440, 8, .un .trunc .W32 (.reg .rdi)⟩] ∧
+    wB.S1.reg .rcx = some (.reg .rcx) ∧ wB.S1.reg .rsp = some (.ptr 0 8) ∧
+    wB.S1.reg .rbp = some (.ptr 2 0) ∧ wB.S1.reg .r14 = some (.ptr 3 0) ∧
+    writesWithin wB.S1 [(0, 440, 448)] = true ∧ headFree [5] [(0, 440, 448)] = true := by heavy_decide
+
+theorem wB_S2 : wB.S2.mem = [⟨0, 440, 8, .un .trunc .W32 (.reg .rdi)⟩] ∧
+    wB.S2.reg .rcx = some (.reg .rcx) ∧ wB.S2.reg .rsp = some (.ptr 0 8) ∧
+    wB.S2.reg .rbp = some (.ptr 2 0) ∧ wB.S2.reg .r14 = some (.ptr 3 0) ∧
+    writesWithin wB.S2 [(0, 440, 448)] = true ∧ headFree [5] [(0, 440, 448)] = true := by heavy_decide
+
+theorem wB_S3 : wB.S3.mem = [⟨0, 440, 8, .un .trunc .W32 (.reg .rdi)⟩] ∧
+    wB.S3.reg .rcx = some (.reg .rcx) ∧ wB.S3.reg .rsp = some (.ptr 0 8) ∧
+    wB.S3.reg .rbp = some (.ptr 2 0) ∧ wB.S3.reg .r14 = some (.ptr 3 0) ∧
+    writesWithin wB.S3 [(0, 440, 448)] = true ∧ headFree [5] [(0, 440, 448)] = true := by heavy_decide
+
+theorem wB_S5 : wB.S5.mem = [⟨0, 440, 8, .un .trunc .W32 (.reg .rdi)⟩] ∧
+    wB.S5.reg .rcx = some (.reg .rcx) ∧ wB.S5.reg .rdi = some (.reg .rdi) ∧
+    wB.S5.reg .rax = some (.load 0 1816 8) ∧ wB.S5.reg .r12 = some lsI ∧
+    wB.S5.reg .rsp = some (.ptr 0 8) ∧
+    wB.S5.reg .rbp = some (.ptr 2 0) ∧ wB.S5.reg .r14 = some (.ptr 3 0) ∧
+    writesWithin wB.S5 [(0, 440, 448)] = true ∧ headFree [5] [(0, 440, 448)] = true := by heavy_decide
+
 end
 
 end ProverX64V3Clmul.Execute.WalkMem
