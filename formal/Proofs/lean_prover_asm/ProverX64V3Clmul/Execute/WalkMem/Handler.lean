@@ -323,6 +323,7 @@ structure HintPre [Host] (c : Ctx) (s : LS) (L : Nat) (i n : Nat) (hp sp : BitVe
   hintMapped : Mapped m.dmem (hp + BitVec.ofNat 64 (40 * i)) 40
   hintReads : NoWrap (hp + BitVec.ofNat 64 (40 * i)) 40 ∧
     ∀ j < 40, c.K.reads (hp + BitVec.ofNat 64 (40 * i) + BitVec.ofNat 64 j)
+  refReads : ∀ p, hintRefs m.dmem (hp + BitVec.ofNat 64 (40 * i)) h p → c.K.reads p
 
 /-- **A hint handler's end**: at the hint loop's next hint (`.LBB484_26`, 242) with RSP `R`, the
 loop in a state `s'` whose model is `runHint`'s, the Keccak steps, the steps handed and the rows'
