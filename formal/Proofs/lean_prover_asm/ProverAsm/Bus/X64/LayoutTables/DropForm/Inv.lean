@@ -49,14 +49,15 @@ def Stepped (k : Nat) (F : List (BitVec 64 × Nat)) (g20 g22 : BitVec 64) (d : M
     g20 = ((frAt t h k).step.2.1.map (·.1)).getD 0 ∧
     ∀ x, (frAt t h k).step.2.1 = some x → g22 = BitVec.ofNat 64 x.2.2
 
-/-- **The key of entry `k`** at `g23`, its block not freed: the result's node's key. -/
+/-- **The key of entry `k`** at `g23`, inside a live node of the iterator: the result's node's key. -/
 def AtKey (k : Nat) (F : List (BitVec 64 × Nat)) (g23 : BitVec 64) (d : MachineData) : Prop :=
   ∃ n x, t = some n ∧ k < count n ∧ (keyList n)[k]? = some x ∧
     Mem rt σ0 m0 (formBlocks t) F d ∧ (∀ f ∈ F, f ∈ formBlocks t) ∧
     (F ++ LayoutOf.DyingNext.restBlocks n (k + 1) ++ keysFrom n k).Perm (formBlocks t) ∧
     IterAt d.dmem (itA m0) (.edge n h (k + 1)) ∧
     UsizeAt d.dmem g23 x.1.cap ∧ UsizeAt d.dmem (g23 + BitVec.ofNat 64 8) x.1.ptr.toNat ∧
-    x.1.cap < 2 ^ 63
+    x.1.cap < 2 ^ 63 ∧ ∃ y ∈ LayoutOf.DyingNext.restBlocks n (k + 1),
+      ∀ j < 24, InRange y.1 y.2 (g23 + BitVec.ofNat 64 j)
 
 /-- The cuts after the entry: the loop's head, after `dying_next`, the key, after `free`. -/
 def node (j : Nat) : Cut2 := [top, back, ks, fr].getD j fr
