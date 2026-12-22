@@ -417,6 +417,19 @@ theorem Scan.keep {g g' : Nat → BitVec 64} {lo : Nat} (h : Scan c g lo)
     fun q hq => by rw [e 28 (by simp), e 27 (by simp)]; exact h.bits q hq,
     by rw [e 29 (by simp), e 27 (by simp)]; exact h.r11⟩
 
+/-- A cut whose windows are all read-only: its windows apart, vacuously. -/
+theorem app_ro {B : Cut2} {ws : List (Nat × Nat)} (hrs : B.rs = base5 ++ ws) {g : Nat → BitVec 64}
+    (hro : (List.range ws.length).all (fun i => B.ro.contains (i + 5)) = true) :
+    ∀ r r2 b n b2 n2, 5 ≤ r → 5 ≤ r2 → r ≠ r2 → (B.regions g)[r]? = some (b, n) →
+      (B.regions g)[r2]? = some (b2, n2) → (r ∉ B.ro ∨ r2 ∉ B.ro) → Apart b n b2 n2 :=
+  appB_of hrs fun i j qi qj _ hi hj h => by
+    have hi' : i < ws.length := (List.getElem?_eq_some_iff.mp hi).1
+    have hj' : j < ws.length := (List.getElem?_eq_some_iff.mp hj).1
+    have a1 := List.all_eq_true.mp hro i (List.mem_range.mpr hi')
+    have a2 := List.all_eq_true.mp hro j (List.mem_range.mpr hj')
+    simp only [List.contains_iff_mem] at a1 a2
+    exact (h.elim (· a1) (· a2)).elim
+
 /-- The base facts, the old table's ghosts the same, the direction flag the same. -/
 theorem Base.keep {g g' : Nat → BitVec 64} {d d' : MachineData} (h : Base c g d)
     (h21 : g' 21 = g 21) (h22 : g' 22 = g 22) (h23 : g' 23 = g 23) (hdf : d'.df = d.df) :
@@ -449,6 +462,126 @@ theorem Cp.keep {g g' : Nat → BitVec 64} {d d' : MachineData} {nx : Nat} (h : 
   rw [hd, hj 24 (by simp)]
   simp only [Hash.mk, gn, hj 25 (by simp)]
   exact h.tab
+
+/-- **`test r32, r32` of a group's mask**: zero exactly when the mask is. -/
+theorem eval_test32 {env : Env} (r : Nat) :
+    (SBool.cmp .eq .W32 (.bin .and .W32 (msk r) (msk r)) (.lit 0)).eval env =
+      decide (((msk r).eval env).toNat = 0) := by
+  have hM := msk_lt (env := env) r
+  show CmpOp.apply .eq .W32 (BinOp.apply .and .W32 ((msk r).eval env) ((msk r).eval env))
+    (BitVec.ofNat 64 0) = _
+  generalize (msk r).eval env = M at hM ⊢
+  simp only [CmpOp.apply, BinOp.apply, BitVec.and_self]
+  rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff, BitVec.toNat_eq]
+  simp only [low, ext, BitVec.toNat_setWidth, BitVec.toNat_ofNat, Width.bits]
+  omega
+
+/-- The group's first special byte: none. -/
+theorem fs_none {t : Tab} {pos : Nat} {M : BitVec 64}
+    (hb : ∀ q, M.toNat.testBit q = (decide (q < 16) && decide (0x80 ≤ (t.ctrl (pos + q)).toNat)))
+    (h0 : M.toNat = 0) : t.firstSpecial pos = none := by
+  unfold firstSpecial
+  refine ProverX64V3Clmul.Pool.Fixups.find?_range_none fun j hj => ?_
+  have := hb j
+  rw [h0, Nat.zero_testBit] at this
+  simpa [hj] using this.symm
+
+/-- **The group's first special byte**: the mask's lowest set bit. -/
+theorem fs_some {t : Tab} {pos : Nat} {M : BitVec 64}
+    (hb : ∀ q, M.toNat.testBit q = (decide (q < 16) && decide (0x80 ≤ (t.ctrl (pos + q)).toNat)))
+    (h0 : M.toNat % 2 ^ 16 ≠ 0) : t.firstSpecial pos = some (M.setWidth 32).ctz.toNat := by
+  obtain ⟨h1, hlow, h16⟩ := ctz16 h0
+  unfold firstSpecial
+  refine ProverX64V3Clmul.Pool.Fixups.find?_range_of_first 16 _ h16 ?_ fun j hj => ?_
+  · rw [hb] at h1; simpa [h16] using h1
+  · have := hlow j hj; rw [hb] at this; simpa [show j < 16 by omega] using this
+
+/-- A sum `x + y` below `2 ^ 64` of 64-bit values, `and` a mask: in numbers. -/
+theorem toNat_and {x y : BitVec 64} : (BinOp.apply .and .W64 x y).toNat = x.toNat &&& y.toNat := by
+  simp [BinOp.apply, BitVec.toNat_and]
+
+/-- Memory the same outside the frame keeps a block apart from it. -/
+theorem sameOn_frame {d d' : DataMem} {D : MachineData} {ctrl : BitVec 64} {mask : Nat}
+    (hs : SameOutside d d' (InRange c.base 120)) (hW : Win c D (blkOf ctrl mask).1 (blkOf ctrl mask).2)
+    (hfr : NoWrap c.base 120) : SameOn d d' ctrl mask := fun a ha => hs a (by
+  obtain ⟨i, hi, rfl⟩ := inRange_off ha
+  exact apart_not_mem (hW.apart (c.base, 120) (by simp [baseRegs])) hW.noWrap hfr hi)
+
+/-- The scan's probe, its ghosts the same. -/
+theorem Pr.keep {g g' : Nat → BitVec 64} (h : Pr c g) (hj : ∀ j ∈ [27, 28, 36, 39], g' j = g j) :
+    Pr c g' := by
+  have e : ∀ j ∈ [27, 28, 36, 39], gn g' j = gn g j := fun j hj' => by unfold gn; rw [hj j hj']
+  refine ⟨?_, by rw [e 39 (by simp)]; exact h.full, by rw [e 39 (by simp)]; exact h.nxle,
+    by rw [e 36 (by simp), e 39 (by simp)]; exact h.hash⟩
+  rw [e 39 (by simp), h.nx]
+  unfold nxOf; rw [e 27 (by simp), hj 28 (by simp)]
+
+/-- The new table the probe searches and its target, the ghosts the same. -/
+theorem target_keep {g g' : Nat → BitVec 64} (hj : ∀ j ∈ [25, 36, 39], g' j = g j) :
+    curT c g' = curT c g ∧ target c g' = target c g := by
+  have e : ∀ j ∈ [25, 36, 39], gn g' j = gn g j := fun j hj' => by unfold gn; rw [hj j hj']
+  have hm : Hash.mk g' = Hash.mk g := e 25 (by simp)
+  have hc : curT c g' = curT c g := by unfold curT; rw [hm, e 39 (by simp)]
+  refine ⟨hc, ?_⟩
+  unfold target; rw [hc, hm, e 36 (by simp)]
+
+/-- **The resize's facts across writes to the frame alone.** -/
+theorem Cp.frame (he : Entry c) {g g' : Nat → BitVec 64} {d d' : MachineData} {nx : Nat}
+    (h : Cp c g d nx) (hj : ∀ j ∈ [21, 22, 23, 24, 25, 26], g' j = g j)
+    (hs : SameOutside d.dmem d'.dmem (InRange c.base 120)) (hk : Kept d.dmem d'.dmem)
+    (hk0 : Kept c.m0.dmem d.dmem) (hdf : d'.df = d.df) : Cp c g' d' nx := by
+  obtain ⟨σ', hrt⟩ := h.newt.rt
+  have hfr : NoWrap c.base 120 := he.frame_clean.1
+  have hW := win_newBlk he hrt
+  have hrt' : RtNow c σ' c.σ.live [nblk g] d' := hrt.keep hs hk fun a ha => by
+    obtain ⟨i, hi, rfl⟩ := inRange_off ha
+    exact he.safe_frame hrt.own hi
+  have e25 : Hash.mk g' = Hash.mk g := by simp only [Hash.mk, gn, hj 25 (by simp)]
+  have eb : nblk g' = nblk g := nblk_keep (hj 24 (by simp)) (hj 25 (by simp))
+  have hcm := cur_mask c.t (Hash.mk g) nx
+  refine ⟨h.base.keep (hj 21 (by simp)) (hj 22 (by simp)) (hj 23 (by simp)) hdf,
+    ⟨e25 ▸ h.newt.pow2, e25 ▸ h.newt.m3, e25 ▸ h.newt.cap,
+      by simp only [gn, e25, hj 26 (by simp)]; exact h.newt.g26,
+      by simp only [gn, hj 24 (by simp)]; exact h.newt.al, by rw [hj 24 (by simp)]; exact h.newt.nz,
+      ⟨σ', eb ▸ hrt'⟩, fun h0 => ?_⟩, ?_⟩
+  · have hWo := win_oldBlk he hk0 h0
+    exact (h.newt.old h0).keep hWo.noWrap (sameOn_frame hs hWo hfr)
+  · rw [hj 24 (by simp), e25]
+    refine h.tab.keep (by rw [hcm]; exact hW.noWrap) (by rw [hcm]; exact sameOn_frame hs hW hfr)
+
+end
+
+public section
+
+variable [Host] {k : Nat} {c : Ctx}
+
+/-- **A leaf that writes only the frame**: memory the same outside it. -/
+theorem leaf_frame {A : Cut2} (hcA : cutOk A = true) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
+    (hA : At2 k c.m0 frameSize (Out c) H A P g st) {S : SState}
+    (hm : Match (A.envAt k g st.data) S st'.data) {lim : List (Nat × Nat × Nat)}
+    (hw : writesWithin S lim = true) (hl : ∀ q ∈ lim, q.1 = 0 ∧ q.2.2 ≤ 120) :
+    SameOutside st.data.dmem st'.data.dmem (InRange c.base 120) := by
+  obtain ⟨hrsA, hlabA, -, -⟩ := cutOk_spec hcA
+  obtain ⟨h17, -, -⟩ := base_ghosts hrsA hlabA hA
+  have hfr : NoWrap c.base 120 := h17 ▸ (hA.wf.noWrap 0 (g 17) 120 (by
+    show (A.regions g)[0]? = _; rw [Cut.regions_get, hrsA]; rfl))
+  intro a ha
+  refine hm.sameOutside_within hA.wf hw a fun ⟨p, hp, b, sz, hb, h1, h2⟩ => ha ?_
+  obtain ⟨h0, hhi⟩ := hl p hp
+  have hb0 : (A.envAt k g st.data).regions[0]? = some (g 17, 120) := by
+    show (A.regions g)[0]? = _
+    rw [Cut.regions_get, hrsA]; rfl
+  rw [h0, hb0] at hb
+  cases hb
+  rw [← h17, inRange_iff (h17 ▸ hfr)]
+  omega
+
+/-- The writes of a leaf an edge check passes. -/
+theorem writes_of_ok {σ : List (Nat × Sym)} {A B : Cut2} {S : SState} {lim : List (Nat × Nat × Nat)}
+    (h : (edgeOkF 21 σ A B 5 S lim && limOk A lim) = true) : writesWithin S lim = true := by
+  simp only [edgeOkF, Bool.and_eq_true] at h
+  exact h.1.1.1.2
 
 end
 
