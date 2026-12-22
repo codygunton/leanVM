@@ -52,7 +52,7 @@ def PNx (fr : Front) (j : Nat) (_ : Nat → BitVec 64) (d : MachineData) : Prop 
 /-- `key`: the entry `k` handed out, its node (19), `3 ·` its index (21), its key (22, region 1). -/
 def PKey (n : Node) (h k : Nat) (gh : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ ∃ σ L, MemAt rt S σ0 f g tf tg m0 σ (reg m0 .rdi) L d ∧ tg = some n ∧
-    NodeAt m0.dmem h none n ∧ k < count n ∧ FrontAt m0.dmem h none n (k + 1) ∧
+    NodeAt m0.dmem h none n ∧ k < count n ∧ FrontAt m0.dmem h none n k ∧ FrontAt m0.dmem h none n (k + 1) ∧
     IterAt d.dmem (itA m0) (.edge n h (k + 1)) ∧ L.Perm (restBlocks n (k + 1) ++ keysFrom n k) ∧
     gh 19 = (kvAt n h k).1 ∧ (gh 21).toNat = 3 * (kvAt n h k).2.2 ∧ (kvAt n h k).2.2 < 11 ∧
     gh 22 = off (kvAt n h k).1 (8 + 24 * (kvAt n h k).2.2)

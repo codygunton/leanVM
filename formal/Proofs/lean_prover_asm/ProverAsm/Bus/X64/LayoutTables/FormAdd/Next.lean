@@ -231,7 +231,7 @@ theorem to_key (hpre : FormAddPre rt S σ0 f g tf tg m0) (hS : 128 ≤ S)
   refine ⟨n, hh', hlt, hA.next hm hpc hok
     (fresh_key hpre hS (hA.kept.trans (hm.kept_ro hA.wf)) hb0g hsz hX e17 e22) ?_ (fun q hq => by cases hq)
     (fun a h => h.elim (fun h => .inl (covered_all (σ := σK) (ex := []) (fun _ _ => rfl) hcov h)) .inr)
-    ⟨(df_leaf hm).trans hdf, σ, L, hM', rfl, hn, hj, hFj1,
+    ⟨(df_leaf hm).trans hdf, σ, L, hM', rfl, hn, hj, hFj, hFj1,
       iter_congr hpre hs' hit (fun i _ => hs0 _) (fun p _ => hs0 p), hL, e19, e21, hX, e22⟩⟩
   intro q hq
   refine alias_pair (K := keyAt) (r := 1) ?_ q hq
