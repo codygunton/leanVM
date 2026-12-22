@@ -391,6 +391,20 @@ theorem wC_S2_writes : writesWithin wC.S2 lim0 = true := by heavy_decide
 theorem wR_S1_writes : writesWithin wR.S1 lim0 = true := by heavy_decide
 theorem wK_S1_writes : writesWithin wK.S1 lim0 = true := by heavy_decide
 
+/-- The zeroing loops' stores: zero keys and exponents. -/
+@[expose] def ZW (S : SState) (r ns : Nat) : Bool :=
+  (List.range ns).all fun s ↦ (List.range 8).all (fun i ↦ findWrite r (16 * s + i) S.mem == some (.lit 0, i)) &&
+    (List.range 4).all fun i ↦ findWrite r (16 * s + 8 + i) S.mem == some (.lit 0, i)
+
+theorem w13_S0_zero : ZW w13.S0 5 8 = true := by heavy_decide
+theorem w14_S0_zero : ZW w14.S0 5 1 = true := by heavy_decide
+theorem w14_S1_zero : ZW w14.S1 5 2 = true := by heavy_decide
+theorem w13_S0_writes : writesWithin w13.S0 lim13 = true := by heavy_decide
+theorem w14_S0_writes : writesWithin w14.S0 lim14 = true := by heavy_decide
+theorem wM_writes : wM.S1.mem = [] ∧ wM.S2.mem = [] := by heavy_decide
+theorem wM_S1_writes : writesWithin wM.S1 [] = true := by heavy_decide
+theorem wM_S2_writes : writesWithin wM.S2 [] = true := by heavy_decide
+
 /-- RSP at the growth's stop leaves. -/
 theorem wM_S0_rsp : wM.S0.reg .rsp = some (.ptr 0 8) := by heavy_decide
 theorem wC_S0_rsp : wC.S0.reg .rsp = some (.ptr 0 8) := by heavy_decide
