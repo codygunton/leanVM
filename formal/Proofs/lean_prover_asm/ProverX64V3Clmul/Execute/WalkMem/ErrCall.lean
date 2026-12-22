@@ -21,7 +21,7 @@ namespace ProverX64V3Clmul.Execute.WalkMem
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Hints (GPowHdr TableMem)
 open ProverAsm.Model.Hints (babyTable)
-open ProverX64V3Clmul.KeccakGkr (toNat_sub_of_le)
+open ProverX64V3Clmul.KeccakGkr (toNat_sub_of_le not_isNone_of_isSome)
 open ProverX64V3Clmul.Runtime (inRange_iff)
 open ProverX64V3Clmul.Execute.SegWalk (ErrNewPost NewErrAt errBytes faultBytes u32Arg OutOk)
 
@@ -46,7 +46,7 @@ handler spills frame bytes and the hint name (`W0`, off what `Held` reads) and c
 theorem On.errNewPre {m0 m : MachineData} (h : On c s L m0)
     (hrsp : rspOf m = c.R - 8#64) (hdf : m.df = false) (hk0 : Kept m0.dmem m.dmem)
     {W0 : BitVec 64 → Prop} (hs0 : SameOutside m0.dmem m.dmem W0)
-    (hW0 : ∀ p, W0 p → (InRange (c.R - 8#64) frameBytes p ∨ InRange c.hintName.1 c.hintName.2 p) ∧
+    (hW0 : ∀ p, W0 p → (InRange (c.R - 8#64) frameBytes p ∨ c.memScratch p) ∧
       ¬ HeldReads c s p)
     {oo of : Nat} (hrdi : reg m .rdi = c.slot oo) (hoo : oo + 8 + errBytes ≤ frameBytes)
     (hrcx : reg m .rcx = c.slot of) (hof : of + 8 + faultBytes ≤ frameBytes)
@@ -106,7 +106,7 @@ runtime and `TABLE`, a `Step` from `m0` handing out the error's blocks `eb`, and
 theorem On.of_errNew {m0 m m' : MachineData} (h : On c s L m0)
     (hrsp : rspOf m = c.R - 8#64) (hdf : m.df = false) (hk0 : Kept m0.dmem m.dmem)
     {W0 : BitVec 64 → Prop} (hs0 : SameOutside m0.dmem m.dmem W0)
-    (hW0 : ∀ p, W0 p → (InRange (c.R - 8#64) frameBytes p ∨ InRange c.hintName.1 c.hintName.2 p) ∧
+    (hW0 : ∀ p, W0 p → (InRange (c.R - 8#64) frameBytes p ∨ c.memScratch p) ∧
       ¬ HeldReads c s p ∧ ¬ slotBytes c p)
     (hout : ∀ p, InRange (reg m .rdi) errBytes p →
       InRange (c.R - 8#64) frameBytes p ∧ ¬ HeldReads c s p ∧ ¬ slotBytes c p)
@@ -114,7 +114,9 @@ theorem On.of_errNew {m0 m m' : MachineData} (h : On c s L m0)
     (hrsp' : rspOf m' = c.R) (hbaby : BabyBlocksPos) :
     ∃ (σ' : RtState) (tb' : Option GPowHdr) (eb : List Region),
       On c { s with σ := σ', tb := tb' } L m' ∧ Step c s { s with σ := σ', tb := tb' } eb m0 m' ∧
-      NewErrAt m'.dmem (reg m .rdi) f (u32Arg m .rdx) eb := by
+      NewErrAt m'.dmem (reg m .rdi) f (u32Arg m .rdx) eb ∧ (∀ b ∈ eb, b ∉ s.blocks) ∧
+      ∀ p, InRange (c.R - 8#64) frameBytes p → ¬ InRange (reg m .rdi) errBytes p →
+        m'.dmem.get? p = m.dmem.get? p := by
   obtain ⟨hdf', σ', eb, hrp, hno, hnew, hswap, hhand⟩ := hpost
   have P := h.memCallPre hrsp hdf hk0 hs0 fun p hp ↦ ⟨(hW0 p hp).1, (hW0 p hp).2.1⟩
   have H1 : Held c s m.dmem := h.held.of_agree hk0 fun p hp ↦ hs0 p fun hw ↦ (hW0 p hw).2.1 hp
@@ -149,9 +151,42 @@ theorem On.of_errNew {m0 m m' : MachineData} (h : On c s L m0)
   have hmc := MemCallPost.of_keep P (out := reg m .rdi) (n := errBytes) (eb := eb)
     (ret := fun hm' m' ↦ hm' = s.hm ∧ NewErrAt m'.dmem (reg m .rdi) f (u32Arg m .rdx) eb) hfoot
     (KeccakGkr.Frame.of_post hrp) hrp.1 hdf' hno hswap hhand ⟨rfl, hnew⟩
-  obtain ⟨σ'', hm', tb', hon, hstep, rfl, hE⟩ :=
+  -- The error's block is new: its bytes were the runtime's or unmapped, none of a block's.
+  have hfresh : ∀ b ∈ eb, b ∉ s.blocks := by
+    intro b hb hbs
+    have hpos : 0 < b.2 := by
+      obtain ⟨cap, ptr, -, -, -, heb, -⟩ := hnew
+      rcases heb with ⟨-, rfl⟩ | ⟨hc, rfl⟩
+      · cases hb
+      · rw [List.mem_singleton.mp hb]; exact Nat.pos_of_ne_zero hc
+    have h0 := Hints.inRange_off0 (b := b.1) hpos
+    rcases ((hhand b hb).2.2 0 hpos).1 with ho | hu | hf
+    · exact H1.notOwned _ ⟨b, List.mem_append_right _ hbs, h0⟩ ho
+    · exact not_isNone_of_isSome ((H1.live b hbs).2.1 0 hpos) hu
+    · exact hf
+  -- A frame byte off `out` is kept: not the runtime's, mapped, above the callee's stack.
+  have hkeep : ∀ p, InRange (c.R - 8#64) frameBytes p → ¬ InRange (reg m .rdi) errBytes p →
+      m'.dmem.get? p = m.dmem.get? p := by
+    intro p hp hno'
+    obtain ⟨hmap, hnown⟩ := H1.frame_mapped hp
+    obtain ⟨hS, hR⟩ := h.stackN
+    have hfb : frameBytes = 2696 := rfl
+    have hN2 : (c.R - 8#64).toNat = c.R.toNat - 8 := KeccakGkr.toNat_sub_of_le (S := 8) (by omega)
+    refine hrp.2.2.2.1 p fun h' ↦ ?_
+    rcases h' with h' | h' | h' | h'
+    · exact hnown h'
+    · unfold scratch at h'
+      rw [hrsp] at h'
+      have hN3 : (c.R - 8#64 - BitVec.ofNat 64 c.S).toNat = c.R.toNat - 8 - c.S := by
+        rw [KeccakGkr.toNat_sub_of_le (by rw [hN2]; omega), hN2]
+      rw [KeccakGkr.inRange_num hN3 (by omega)] at h'
+      rw [KeccakGkr.inRange_num (n := frameBytes) hN2 (by omega)] at hp
+      omega
+    · exact hno' h'
+    · exact not_isNone_of_isSome hmap h'
+  obtain ⟨σ'', hm', tb', hon, hstep, ⟨rfl, hE⟩, -⟩ :=
     h.of_memCall hrsp hk0 hs0 hW0 hmc (fun p hp ↦ hout p hp) hrsp' hbaby
-  exact ⟨σ'', tb', eb, hon, hstep, hE⟩
+  exact ⟨σ'', tb', eb, hon, hstep, hE, hfresh, hkeep⟩
 
 end
 
