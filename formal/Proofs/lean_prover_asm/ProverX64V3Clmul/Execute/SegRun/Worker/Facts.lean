@@ -206,10 +206,11 @@ end
 abbrev Call.seedsA (c : Call T) : BitVec 64 := c.fr.base + 192#64
 
 /-- **The seeds' table `t`'s block `sb`**: hashbrown's static empty table (its control bytes the
-static empty group, no block), or its allocated block. -/
+static empty group, no block), or its allocated block, of at least four buckets (hashbrown never
+allocates fewer). -/
 def SeedBlk [Kraken.Labels] (ctrl : BitVec 64) (t : RawTable Nat Cell) (sb : List Region) : Prop :=
   (t.mask = 0 ∧ t.items = 0 ∧ ctrl = addrOf Args.emptyGroupLabel ∧ sb = []) ∨
-    sb = [cellTableBlock ctrl t.mask]
+    (3 ≤ t.mask ∧ sb = [cellTableBlock ctrl t.mask])
 
 /-- **The seeds' table's ghosts**: its mask (ghost 62), `growth_left` (63) and `items` (64) as
 `Prediction::args` returned them (`argsRes`), its block `sb`. -/
@@ -321,6 +322,11 @@ structure Rt (c : Call T) (g : Nat → BitVec 64) (cc : Nat) (cb sb : List Regio
 def Prt (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ cc cb sb t0 G j0 v, Rt c g cc cb sb t0 G j0 v (retainTo t0 v).ctrl (retCells c cc t0 v) d
 
+/-- At a loop's next group (`groupA`, `groupB`): no full bucket left in the iterator's group (its
+bitmask's low 16 bits, ghost 77, zero). -/
+def PrG (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  Prt c g d ∧ (g 77).toNat % 2 ^ 16 = 0
+
 /-- **The bucket the iterator is at**: bit `j ≥ j0` of group `G` the first full one from `j0`,
 bucket `i = 16 G + j`, the `v`-th full bucket; ghost 79 `-5 j`. -/
 structure RtCur (t0 : RawTable Nat Cell) (g : Nat → BitVec 64) (G j0 v j : Nat) : Prop where
@@ -394,6 +400,16 @@ def PrM (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
     RtCur t0 g G j0 v j ∧ RtErase t0 g (16 * G + j) ∧ RtDel t0 g v (16 * G + j)
 
 end
+
+/-- **Loop A's cuts**: a segment but the first (ghost 26, `cc`, not `0`). -/
+def LoopA (P : (Nat → BitVec 64) → MachineData → Prop) (g : Nat → BitVec 64) (d : MachineData) :
+    Prop :=
+  P g d ∧ g 26 ≠ 0#64
+
+/-- **Loop B's cuts**: the first segment (ghost 26, `cc`, `0`). -/
+def LoopB (P : (Nat → BitVec 64) → MachineData → Prop) (g : Nat → BitVec 64) (d : MachineData) :
+    Prop :=
+  P g d ∧ g 26 = 0#64
 
 /-! ## `Prediction::own` -/
 
@@ -689,6 +705,11 @@ def Pdec (cbOf : Nat → BitVec 64 → List Region → List Region) (c : Call T)
   ∃ cc cb r y bo dw, InSeg c g cc (bo ++ cbOf c.nn (g 41) cb) y.1.1.cells d ∧
     PostG c g cb ∧ Decided c g cc r y bo dw d
 
+/-- At `fr1` and `free1`, reached only when `n ≠ 0`: `Pdec`, and `n` not `0`. -/
+def PdecN (cbOf : Nat → BitVec 64 → List Region → List Region) (c : Call T)
+    (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  Pdec cbOf c g d ∧ 0 < c.nn
+
 /-- The cursors' blocks left at `fr1` (all), `free1` (`start(a)`'s), `free2` and `slot` (none). -/
 def cbAll (_ : Nat) (_ : BitVec 64) (cb : List Region) : List Region := cb
 def cbA (nn : Nat) (a : BitVec 64) (_ : List Region) : List Region :=
@@ -777,13 +798,20 @@ def fact (c : Call T) : Nat → (Nat → BitVec 64) → MachineData → Prop
   | 8 => PpA c
   | 9 => PpB c
   | 10 => Pg0 c
-  | 11 | 12 | 19 | 20 => Prt c
-  | 13 | 21 => PrB c
-  | 14 => PrS c
-  | 15 => PrC c
-  | 16 | 22 => PrE c
-  | 17 | 23 => PrD c
-  | 18 | 24 => PrM c
+  | 11 => LoopA (Prt c)
+  | 12 => LoopA (PrG c)
+  | 13 => LoopA (PrB c)
+  | 14 => LoopA (PrS c)
+  | 15 => LoopA (PrC c)
+  | 16 => LoopA (PrE c)
+  | 17 => LoopA (PrD c)
+  | 18 => LoopA (PrM c)
+  | 19 => LoopB (Prt c)
+  | 20 => LoopB (PrG c)
+  | 21 => LoopB (PrB c)
+  | 22 => LoopB (PrE c)
+  | 23 => LoopB (PrD c)
+  | 24 => LoopB (PrM c)
   | 25 => PpO c
   | 26 => PmS c
   | 27 => PcS c
@@ -802,8 +830,8 @@ def fact (c : Call T) : Nat → (Nat → BitVec 64) → MachineData → Prop
   | 39 => PmcE2 c
   | 41 => PfE1 c
   | 42 => PfE2 c
-  | 43 => Pdec cbAll c
-  | 44 => Pdec cbA c
+  | 43 => PdecN cbAll c
+  | 44 => PdecN cbA c
   | 45 | 46 => Pdec cbNone c
   | 47 => PoutW c
   | _ => Pfin c
