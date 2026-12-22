@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.WalkMem.ErrCall
 public import ProverX64V3Clmul.Execute.WalkMem.Top
+public import ProverX64V3Clmul.Execute.WalkMem.StepTrans
 public import ProverX64V3Clmul.Execute.WalkMem.Jt
 public meta import ProverX64V3Clmul.Execute.WalkMem.Jt
 public import Elf.X64.Sym.WalkCmd
@@ -107,6 +108,7 @@ theorem ErrStaged.of_leaf {m m' : MachineData} (h : On c s L m) {ret : BitVec 64
   · have := Match.copy_bytes hm hcp hb0 (by omega) (fun j hj ↦ by
       have := hmap (9 + j) (by omega); rwa [show 152 + (9 + j) = 161 + j by omega] at this) i hi
     rw [this, show 161 + i = 152 + (9 + i) by omega, ← hslot]
+    rfl
 
 /-- **The error's second staging** (`.LExecuteMem_1179`, 8118): from the loop at `s` with the
 error staged at `472`, it staged at `760` at 8144, the loop still at `s`, the locals kept. -/
