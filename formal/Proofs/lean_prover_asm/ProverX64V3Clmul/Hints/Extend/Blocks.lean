@@ -20,7 +20,8 @@ public meta import Bridge.ProverX64V3Clmul.Code.Execute.GPowExtend
 - `b8`: `strides[j - 1]` in XMM0; with room, to `b5`; full, `b9`: XMM0 spilled at the frame's
   `8`, `grow_one(self)`; `b10`: XMM0 reloaded, the strides' pointer, to `b5`;
 - `b5`: `p = strides[j - 1] · step` by the inlined product, stored at `strides[len]`, the length
-  `len + 1`, `Index::insert(&coarse, p, 64 len)`;
+  `len + 1`, `Index::insert(&coarse, p, 64 len)`; run from the head with room (`roomS`: `b7`,
+  `b8`, `b5`) or after `grow_one` (`grownS`: `b10`, `b5`);
 - `b6`: `j - 1 + 1`, `64 (len + 1)`; at `U`, to `b2`, else on to `b7`.
 
 The states name region 0 the frame, the 120 bytes from 112 below the entry's RSP (the return slot
@@ -60,16 +61,17 @@ def entS : SState :=
 def headS : SState :=
   init [120, 648, 8] [(.rsp, .ptr 0 8), (.r14, .ptr 1 0)] [] frameBounds [(eltA (.reg .r12), 2, 0)]
 
-/-- After `grow_one`: the frame and the `GPow`. -/
-def grownS : SState := init [120, 648] [(.rsp, .ptr 0 8), (.r14, .ptr 1 0)] [] frameBounds
+/-- At the loop's head with room for the stride (path A): the frame, the `GPow`,
+`strides[j - 1]` (R12), `strides[len]`, the lookup. -/
+def roomS : SState :=
+  init [120, 648, 8, 8, 16] [(.rsp, .ptr 0 8), (.r14, .ptr 1 0)] [(lookupLabel, 4)]
+    (frameBounds ++ [alignFact 4 16]) [(eltA (.reg .r12), 2, 0), (eltA (.load 1 16 8), 3, 0)]
 
-/-- At the product: the frame, the `GPow`, the element `strides[len]` at `rax + 8 rbp`, the lookup;
-XMM0 `strides[j - 1]` (ghost 20). -/
-def prodS : SState :=
-  { init [120, 648, 8, 16] [(.rsp, .ptr 0 8), (.r14, .ptr 1 0)] [(lookupLabel, 3)]
-      (frameBounds ++ [alignFact 3 16])
-      [(.bin .add .W64 (.reg .rax) (.bin .mul .W64 (.reg .rbp) (.lit 8)), 2, 0)] with
-    vregs := [(.mm0, [.var 20])] }
+/-- After `grow_one` (path B): the frame, the `GPow`, `strides[len]` (RBP the length), the
+lookup. -/
+def grownS : SState :=
+  init [120, 648, 8, 16] [(.rsp, .ptr 0 8), (.r14, .ptr 1 0)] [(lookupLabel, 3)]
+    (frameBounds ++ [alignFact 3 16]) [(eltA (.reg .rbp), 2, 0)]
 
 /-- After `insert`, and at the return: the frame. -/
 def frS : SState := init [120] [(.rsp, .ptr 0 8)]
@@ -77,8 +79,10 @@ def frS : SState := init [120] [(.rsp, .ptr 0 8)]
 /-- The step `1 · 27`. -/
 def stepT : Sym := mulTG [.load 2 0 8, .load 2 8 8] (.lit 1) (.lit 27) (.lit 27)
 
-/-- The product `strides[j - 1] · step`. -/
-def prodT : Sym := mulTG [.load 3 0 8, .load 3 8 8] (.var 20) (.load 0 24 8) (.load 0 40 8)
+/-- The product `strides[j - 1] · step`, with room (A) and after `grow_one` (B, `strides[j - 1]`
+spilled at the frame's `8`). -/
+def prodA : Sym := mulTG [.load 4 0 8, .load 4 8 8] (.load 2 0 8) (.load 0 24 8) (.load 0 40 8)
+def prodB : Sym := mulTG [.load 3 0 8, .load 3 8 8] (.load 0 8 8) (.load 0 24 8) (.load 0 40 8)
 
 /-- `RawVec<F64>::grow_one`, `Index::insert`, the panics. -/
 def growOneSym : Label :=
@@ -105,8 +109,11 @@ sym_part q7 := exec b7 headS
 sym_part q8 := exec b8 q7.out
 sym_part q9 := exec b9 q8.out
 sym_part q12 := exec b12 q7.out
+sym_part a7 := exec b7 roomS
+sym_part a8 := exec b8 a7.out
+sym_part a5 := exec b5 a8.out
 sym_part q10 := exec b10 grownS
-sym_part q5 := exec b5 prodS
+sym_part q5 := exec b5 q10.out
 sym_part q6 := exec b6 frS
 sym_part q2 := exec b2 frS
 
@@ -164,21 +171,26 @@ theorem q9_regs : q9.out.reg .rsp = some (.ptr 0 0) ∧ q9.out.reg .rdi = some (
 
 theorem q12_exit : q12.exit = .call panicBounds := by decide +kernel
 
-theorem q10_exit : q10.exit = .jump label_6 := by decide +kernel
-theorem q10_mem : q10.out.mem = [] := by decide +kernel
-theorem q10_regs : q10.out.reg .rsp = some (.ptr 0 8) ∧ q10.out.reg .r14 = some (.ptr 1 0) ∧
-    q10.out.reg .rax = some (.load 1 8 8) ∧ q10.out.vregs = [(.mm0, [.load 0 8 8, .load 0 16 8])] ∧
-    ∀ r ∈ [Reg64.rbx, .rbp, .r12, .r13, .r15], q10.out.reg r = some (.reg r) := by decide +kernel
+theorem a7_exit : a7.exit = .cond (SBool.cmp .ult .W64 (.reg .r12) (.load 1 16 8)).not label_8 := by
+  decide +kernel
+theorem a8_exit : a8.exit = .cond (SBool.cmp .eq .W64 (.load 1 16 8) (.load 1 0 8)).not label_6 := by
+  decide +kernel
+theorem a5_exit : a5.exit = .call insertSym := by decide +kernel
+theorem a5_mem : a5.out.mem = [⟨0, 0, 8, .retAddr⟩,
+    ⟨1, 16, 8, .bin .add .W64 (.load 1 16 8) (.lit 1)⟩, ⟨3, 0, 8, prodA⟩] := by decide +kernel
+theorem a5_regs : a5.out.reg .rsp = some (.ptr 0 0) ∧ a5.out.reg .rdi = some (.reg .r13) ∧
+    a5.out.reg .rsi = some prodA ∧ a5.out.reg .rdx = some (.un .trunc .W32 (.reg .r15)) ∧
+    a5.out.reg .r14 = some (.ptr 1 0) ∧
+    ∀ r ∈ [Reg64.rbx, .r12, .r13, .r15], a5.out.reg r = some (.reg r) := by decide +kernel
 
+theorem q10_exit : q10.exit = .jump label_6 := by decide +kernel
 theorem q5_exit : q5.exit = .call insertSym := by decide +kernel
 theorem q5_mem : q5.out.mem = [⟨0, 0, 8, .retAddr⟩,
-    ⟨1, 16, 8, .bin .add .W64 (.reg .rbp) (.lit 1)⟩, ⟨2, 0, 8, prodT⟩] := by decide +kernel
+    ⟨1, 16, 8, .bin .add .W64 (.reg .rbp) (.lit 1)⟩, ⟨2, 0, 8, prodB⟩] := by decide +kernel
 theorem q5_regs : q5.out.reg .rsp = some (.ptr 0 0) ∧ q5.out.reg .rdi = some (.reg .r13) ∧
-    q5.out.reg .rsi = some prodT ∧ q5.out.reg .rdx = some (.un .trunc .W32 (.reg .r15)) ∧
-    q5.out.reg .rbp = some (.bin .add .W64 (.reg .rbp) (.lit 1)) ∧
+    q5.out.reg .rsi = some prodB ∧ q5.out.reg .rdx = some (.un .trunc .W32 (.reg .r15)) ∧
     q5.out.reg .r14 = some (.ptr 1 0) ∧
-    ∀ r ∈ [Reg64.rbx, .r12, .r13, .r15], q5.out.reg r = some (.reg r) := by
-  decide +kernel
+    ∀ r ∈ [Reg64.rbx, .r12, .r13, .r15], q5.out.reg r = some (.reg r) := by decide +kernel
 
 theorem q6_exit : q6.exit =
     .cond (SBool.cmp .eq .W64 (.reg .rbx) (.bin .add .W64 (.reg .r12) (.lit 1))) label_7 := by

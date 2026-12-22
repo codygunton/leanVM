@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Hints.Extend.Blocks
 public import ProverX64V3Clmul.Hints.Contract
 public import ProverAsm.Heavy
+public import ProverAsm.Model.Hints.Equiv
 public meta import ProverAsm.Heavy
 
 /-!
@@ -118,7 +119,7 @@ end
 
 /-! ## The model's loop -/
 
-public section
+@[expose] public section
 
 /-- One stride pushed: `g^(64 j)` as the last stride times `step`, indexed in `coarse` at `64 j`. -/
 def pushStride (step : K) (t : GPow) : GPow :=
@@ -135,6 +136,50 @@ theorem extendLoop_succ (step : K) (n : Nat) (t : GPow) :
   induction n generalizing t with
   | zero => rw [GPow.extendLoop, GPow.extendLoop, GPow.extendLoop]; rfl
   | succ n ih => rw [GPow.extendLoop, ih, ← GPow.extendLoop]
+
+/-- The table with the stride `p` pushed, before it is indexed. -/
+def withStride (t : GPow) (p : K) : GPow := { t with strides := t.strides.push p }
+
+theorem pushStride_eq (step : K) (t : GPow) :
+    pushStride step t = { withStride t (t.strides[t.strides.size - 1]! * step) with
+      coarse := t.coarse.insert (t.strides[t.strides.size - 1]! * step) (t.strides.size * stride) } :=
+  rfl
+
+/-- **A stride pushed**, on a sound table below `2^24` strides: it is `g^(64 j)`, nonzero, new to
+`coarse`, and the table with it pushed is sound. -/
+theorem inv_push {t : GPow} (ht : t.Inv) (hn : t.strides.size < 2 ^ 24) :
+    t.strides[t.strides.size - 1]! * g ^ 64 = g ^ (64 * t.strides.size) ∧
+      g ^ (64 * t.strides.size) ≠ 0 ∧ (∀ k, ¬ t.coarse.Mem (g ^ (64 * t.strides.size)) k) ∧
+      (withStride t (g ^ (64 * t.strides.size))).Inv := by
+  have hpos := ht.strides_pos
+  refine ⟨by rw [ht.strides _ (by omega), ← pow_add]; congr 1; omega, ProverAsm.Model.Hints.gpow_ne_zero _,
+    fun k hk ↦ ?_, ?_⟩
+  · obtain ⟨he, hlt⟩ := ht.coarse _ _ hk
+    have := gpow_inj (by omega) (by omega) he.symm
+    omega
+  · refine ⟨by simp [withStride], by simp [withStride]; omega, fun j hj ↦ ?_, ht.first_size,
+      ht.first, ht.index_wf, ht.index, ht.coarse_wf, fun y k hk ↦ ?_⟩
+    · simp only [withStride, Array.size_push] at hj
+      simp only [withStride]
+      rw [getElem!_eq_getD, Array.getElem?_push]
+      split_ifs with hjs
+      · rw [hjs]; rfl
+      · rw [← getElem!_eq_getD]; exact ht.strides j (by omega)
+    · obtain ⟨h1, h2⟩ := ht.coarse y k hk
+      exact ⟨h1, by simp only [withStride, Array.size_push]; omega⟩
+
+/-- **The table with the stride indexed** is sound. -/
+theorem inv_index {t : GPow} (ht : t.Inv) (hn : t.strides.size < 2 ^ 24) :
+    (pushStride (g ^ 64) t).Inv := by
+  obtain ⟨hp, hne, hnew, hw⟩ := inv_push ht hn
+  obtain ⟨hwf, hmem⟩ := ht.coarse_wf.insert hne hnew (t.strides.size * stride)
+  rw [pushStride_eq, hp]
+  refine { hw with coarse_wf := hwf, coarse := fun y k hk ↦ ?_ }
+  simp only [withStride, Array.size_push]
+  rcases (hmem y k).mp hk with h | ⟨rfl, rfl⟩
+  · obtain ⟨h1, h2⟩ := ht.coarse y k h
+    exact ⟨h1, by omega⟩
+  · exact ⟨by rw [stride_eq, Nat.mul_comm], by rw [stride_eq]; omega⟩
 
 end
 

@@ -126,6 +126,18 @@ theorem lk_not_gg {l : Label} (hl : l ∈ lookupLabels) {q : BitVec 64}
 
 end Ctx
 
+/-- The locals below the pushes are on the entry's stack. -/
+theorem hin' (C : Ctx c) {q : BitVec 64} (hq : InRange (stackBelow c.m0 extendFrame) 64 q) :
+    InRange (stackRegion c.m0 c.N).1 (stackRegion c.m0 c.N).2 q := by
+  have hb := C.base_toNat
+  have hT := C.T
+  have hN := C.N_ge
+  have htop := C.top
+  rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega), hb] at hq
+  show scratchRet c.m0 c.N q
+  rw [C.stk_iff]
+  omega
+
 namespace Carry
 
 variable {σ : RtState} {h : GPowHdr} {t : GPow} {d : MachineData}
@@ -161,10 +173,20 @@ theorem lookup (C : Ctx c) (cr : Carry c σ h t d) :
   · have := hb i hi
     rw [this]; rfl
 
-/-- **The function's own writes to its locals**, below the pushes: the run keeps what it kept. -/
-theorem of_frame_writes (C : Ctx c) (cr : Carry c σ h t d) {d' : MachineData}
-    (hk : Kept d.dmem d'.dmem) (hso : SameOutside d.dmem d'.dmem (InRange (stackBelow c.m0 extendFrame) 64)) :
-    Carry c σ h t d' := by
+/-- A byte of the table's blocks was given to the runtime. -/
+theorem blk_gg (cr : Carry c σ h t d) {q : BitVec 64} (hq : InRegions (h.blocks t) q) : Gg c q := by
+  obtain ⟨b, hb, hq⟩ := hq
+  obtain ⟨i, hi, rfl⟩ := inRange_elim hq
+  exact .inr (cr.fresh b hb i hi)
+
+/-- **The function's own writes**, to its locals below the pushes (`InRange base 64`) and `W` in the
+`GPow` and its blocks: the run keeps what it kept, with the table `t'` there now. -/
+theorem write (C : Ctx c) (cr : Carry c σ h t d) {d' : MachineData} {W : BitVec 64 → Prop}
+    {t' : GPow} (hk : Kept d.dmem d'.dmem)
+    (hso : SameOutside d.dmem d'.dmem (fun q ↦ InRange (stackBelow c.m0 extendFrame) 64 q ∨ W q))
+    (hW : ∀ q, W q → InRange c.a gpowBytes q ∨ InRegions (h.blocks t) q)
+    (hgp : GPowAt d'.dmem c.a h t') (hinv : t'.Inv) (hbl : h.blocks t' = h.blocks t) :
+    Carry c σ h t' d' := by
   have hb := C.base_toNat
   have hT := C.T
   have hN := C.N_ge
@@ -177,36 +199,66 @@ theorem of_frame_writes (C : Ctx c) (cr : Carry c σ h t d) {d' : MachineData}
     rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega), hb] at hq
     rw [scratch_iff hT]
     omega
-  have hout : ∀ q, ¬ InRange (stackBelow c.m0 extendFrame) 64 q → d'.dmem.get? q = d.dmem.get? q := fun q hq ↦ hso q hq
-  have hfr := (IndexNewProof.Frame.ext cr.fr hk hso (fun q hq ↦ cr.stk_not_own C (hin q hq))
-    (fun l hl i hi hq ↦ C.rtpre.2.2.2.2.2 l hl i hi (hin _ hq))).mono
-    (fun q hq ↦ hq.elim id fun hq ↦ .inl (hsc q hq)) fun _ h ↦ h
-  -- The bytes the run keeps track of are off the locals.
-  have hgpow : ∀ q, InRange c.a gpowBytes q ∨ InRegions (h.blocks t) q → ¬ InRange (stackBelow c.m0 extendFrame) 64 q :=
-    fun q hq hl ↦ by
-      have hs := hin q hl
-      rcases hq with hq | ⟨b, hb', hq⟩
-      · exact not_inRange_of_apart C.stk_noWrap C.a_noWrap C.stk_a hs hq
-      · exact not_inRange_of_apart C.stk_noWrap (cr.disj.1 b (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hb')))
-          (List.rel_of_pairwise_cons cr.disj.2 (List.mem_cons_of_mem _ hb')) hs hq
+  have hWg : ∀ q, W q → Gg c q := fun q hq ↦ (hW q hq).elim .inl cr.blk_gg
+  have hWown : ∀ q, W q → ¬ σ.own q := fun q hq ho ↦ by
+    rcases hW q hq with h1 | ⟨b, hb', h1⟩
+    · exact cr.own q ⟨_, List.mem_singleton_self _, h1⟩ ho
+    · obtain ⟨i, hi, rfl⟩ := inRange_elim h1
+      exact cr.fr.2.2.1.1 b (cr.live b hb').1 i hi ho
+  have hWgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ W (gotAddr l + BitVec.ofNat 64 i) := fun l hl i hi hq ↦ by
+    rcases hW _ hq with h1 | ⟨b, hb', h1⟩
+    · exact C.heap.2.2.2.2 l hl i hi h1
+    · exact cr.fr.2.2.2.2.2.2.1 b (cr.live b hb').1 l hl i hi h1
+  have hout : ∀ q, ¬ InRange (stackBelow c.m0 extendFrame) 64 q → ¬ Gg c q →
+      d'.dmem.get? q = d.dmem.get? q := fun q hq hg ↦ hso q fun h' ↦ h'.elim hq fun h' ↦ hg (hWg q h')
+  have hfr := (IndexNewProof.Frame.ext cr.fr hk hso (fun q hq ↦ hq.elim
+      (fun hq ↦ cr.stk_not_own C (hin q hq)) (hWown q))
+    (fun l hl i hi hq ↦ hq.elim (fun hq ↦ C.rtpre.2.2.2.2.2 l hl i hi (hin _ hq))
+      (hWgot l hl i hi))).mono
+    (fun q hq ↦ hq.elim id fun hq ↦ hq.elim (fun hq ↦ .inl (hsc q hq)) fun hq ↦ .inr (hWg q hq))
+    fun _ h ↦ h
+  -- The frame's words above the locals are none of the writes.
+  have hstk : ∀ q, scratchRet c.m0 c.N q → (stackBelow c.m0 extendFrame).toNat + 64 ≤ q.toNat →
+      d'.dmem.get? q = d.dmem.get? q := fun q hq hq' ↦
+    hout q (by rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega)]; omega) (C.stk_not_gg hq)
   refine
     { fr := hfr
-      saves := fun x hx ↦ (cr.saves x hx).of_agree fun i hi ↦ hout _ (by
+      saves := fun x hx ↦ (cr.saves x hx).of_agree fun i hi ↦ by
         rw [add_off]
         simp only [saved, List.mem_cons, List.not_mem_nil, or_false] at hx
-        refine not_inRange_off (by rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> omega) ?_
-        rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> omega)
+        have hx' : 64 ≤ x.1 ∧ x.1 + 8 ≤ 112 := by
+          rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide
+        refine hstk _ ?_ ?_
+        · rw [C.stk_iff, toNat_add_of_lt (by omega)]; omega
+        · rw [toNat_add_of_lt (by omega)]; omega
       ret := fun j hj ↦ by
-        rw [hout _ (by rw [ret_off]; exact not_inRange_off (by omega) (by omega))]
+        rw [hstk _ (by rw [C.stk_iff, toNat_add_of_lt (by omega)]; omega)
+          (by rw [toNat_add_of_lt (by omega)]; omega)]
         exact cr.ret j hj
-      gp := GPowAt.of_agree cr.gp fun q hq ↦ hout q (hgpow q hq)
-      inv := cr.inv
-      live := fun b hb ↦ ⟨(cr.live b hb).1, fun i hi ↦ hk _ ((cr.live b hb).2.1 i hi),
-        (cr.live b hb).2.2⟩
-      disj := cr.disj
+      gp := hgp
+      inv := hinv
+      live := fun b hb ↦ by
+        rw [hbl] at hb
+        exact ⟨(cr.live b hb).1, fun i hi ↦ hk _ ((cr.live b hb).2.1 i hi), (cr.live b hb).2.2⟩
+      disj := hbl ▸ cr.disj
       own := cr.own
-      swap := cr.swap
-      fresh := cr.fresh }
+      swap := hbl ▸ cr.swap
+      fresh := hbl ▸ cr.fresh }
+
+/-- **The function's own writes to its locals**, below the pushes: the run keeps what it kept. -/
+theorem of_frame_writes (C : Ctx c) (cr : Carry c σ h t d) {d' : MachineData}
+    (hk : Kept d.dmem d'.dmem)
+    (hso : SameOutside d.dmem d'.dmem (InRange (stackBelow c.m0 extendFrame) 64)) :
+    Carry c σ h t d' :=
+  cr.write C (W := fun _ ↦ False) hk (fun q hq ↦ hso q fun h' ↦ hq (.inl h')) (fun _ h ↦ h.elim)
+    (GPowAt.of_agree cr.gp fun q hq ↦ hso q fun hl ↦ by
+      rcases hq with hq | ⟨b, hb', hq⟩
+      · exact not_inRange_of_apart C.stk_noWrap C.a_noWrap C.stk_a
+          (hin' C hl) hq
+      · exact not_inRange_of_apart C.stk_noWrap
+          (cr.disj.1 b (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hb')))
+          (List.rel_of_pairwise_cons cr.disj.2 (List.mem_cons_of_mem _ hb')) (hin' C hl) hq)
+    cr.inv rfl
 
 end Carry
 
