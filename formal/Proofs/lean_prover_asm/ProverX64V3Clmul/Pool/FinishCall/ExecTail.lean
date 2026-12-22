@@ -80,6 +80,7 @@ sym_walk tT := run code tjt tailCuts 4654 tailTS
 sym_walk tC := run code tjt tailCuts 4663 scanFr
 sym_walk tF1 := run code tjt tailCuts 4669 tailFS
 sym_walk tF2 := run code tjt tailCuts 4674 tailFS
+sym_walk tE := run code tjt tailCuts 5174 scanFr
 
 @[expose] public section
 
@@ -200,6 +201,62 @@ theorem tM_S : tM.S0.reg .rsp = some (.ptr 0 8) ∧
     tM.S0.reg .r15 = some (.bin .add .W64 (.lit 584) (.reg .r15)) ∧
     tM.S0.mem = [⟨1, 16, 8, .bin .add .W64 (.reg .r14) (.reg .rbx)⟩] ∧
     keepsAll tM.S0 [.rbp, .r12, .r13, .r14] = true := by
+  heavy_decide
+
+
+theorem tE_eq : run code tjt tailCuts 5174 scanFr = some
+    [⟨[], tE.S0, .call "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" 5178⟩] := by
+  rw [tE]
+
+/-- `__rust_alloc(24 L, 8)`. -/
+theorem tB_S : tB.S0.reg .rsp = some (.ptr 0 0) ∧
+    tB.S0.reg .rdi = some (.bin .add .W64 (.bin .mul .W64 LS' (.lit 8))
+      (.bin .mul .W64 (.bin .mul .W64 LS' (.lit 8)) (.lit 2))) ∧
+    tB.S0.reg .rsi = some (.lit 8) ∧ tB.S0.mem = [⟨0, 0, 8, .retAddr⟩] ∧
+    keepsAll tB.S0 [.rbx, .rbp, .r12, .r13, .r15] = true := by
+  heavy_decide
+
+/-- After the allocation: a null block; else RBX the block, RAX `0`, for two outputs or more RCX
+the pairs' count `L & -2` (the frame's word at `984`), RDX the block plus `40`, RSI the outputs'
+base plus `632`. -/
+theorem tA_S : tA.S0.reg .rsp = some (.ptr 0 8) ∧ tA.S0.mem = [] ∧
+    tA.S1.reg .rsp = some (.ptr 0 8) ∧ tA.S1.reg .rax = some (.lit 0) ∧ tA.S1.reg .rbx = some (.reg .rax) ∧
+    tA.S1.reg .rcx = some (.bin .and .W64 (.load 0 24 8) (.load 0 992 8)) ∧
+    tA.S1.reg .rdx = some (.bin .add .W64 (.lit 40) (.reg .rax)) ∧
+    tA.S1.reg .rsi = some (.bin .add .W64 (.load 0 32 8) (.lit 632)) ∧ tA.S1.mem = [] ∧
+    tA.S2.reg .rsp = some (.ptr 0 8) ∧ tA.S2.reg .rax = some (.lit 0) ∧ tA.S2.reg .rbx = some (.reg .rax) ∧
+    tA.S2.mem = [] := by
+  heavy_decide
+
+/-- A pair of entries: from outputs `RAX` and `RAX + 1`. -/
+theorem tP_S : ∀ S ∈ [tP.S0, tP.S1], S.reg .rsp = some (.ptr 0 8) ∧
+    S.reg .rax = some (.bin .add .W64 (.lit 2) (.reg .rax)) ∧ S.reg .rdx = some (.ptr 1 88) ∧
+    S.reg .rsi = some (.ptr 2 1768) ∧
+    S.mem = [⟨1, 40, 8, .load 2 592 8⟩, ⟨1, 32, 8, .load 2 584 8⟩, ⟨1, 24, 8, .ptr 2 600⟩,
+      ⟨1, 16, 8, .load 2 8 8⟩, ⟨1, 8, 8, .load 2 0 8⟩, ⟨1, 0, 8, .ptr 2 16⟩] ∧
+    keepsAll S [.rbx, .rcx] = true := by
+  heavy_decide
+
+/-- The last entry, from output `RAX`. -/
+theorem tT_S : tT.S0.reg .rsp = some (.ptr 0 8) ∧
+    tT.S0.mem = [⟨1, 16, 8, .load 2 8 8⟩, ⟨1, 8, 8, .load 2 0 8⟩,
+      ⟨1, 0, 8, .bin .add .W64 (.lit 48) (.bin .add .W64 (.load 0 32 8) (.bin .mul .W64 (.reg .rax) (.lit 584)))⟩] ∧
+    keepsAll tT.S0 [.rbx] = true := by
+  heavy_decide
+
+/-- `RowSet::append(rows, parts, L)`. -/
+theorem tC_S : tC.S0.reg .rsp = some (.ptr 0 0) ∧ tC.S0.reg .rdi = some (.load 0 1000 8) ∧
+    tC.S0.reg .rsi = some (.reg .rbx) ∧ tC.S0.reg .rdx = some (.load 0 24 8) ∧
+    tC.S0.mem = [⟨0, 0, 8, .retAddr⟩] ∧ keepsAll tC.S0 [.rbx, .rbp, .r12, .r13, .r14, .r15] = true := by
+  heavy_decide
+
+/-- `free(parts)` for some output; `free(buffer)` for a buffer. -/
+theorem tF_S : tF1.S0.reg .rsp = some (.ptr 0 8) ∧ tF1.S0.mem = [] ∧
+    tF1.S1.reg .rsp = some (.ptr 0 0) ∧ tF1.S1.reg .rdi = some (.reg .rbx) ∧
+    tF1.S1.mem = [⟨0, 0, 8, .retAddr⟩] ∧
+    tF2.S0.reg .rsp = some (.ptr 0 8) ∧ tF2.S0.mem = [] ∧
+    tF2.S1.reg .rsp = some (.ptr 0 0) ∧ tF2.S1.reg .rdi = some (.load 0 544 8) ∧
+    tF2.S1.mem = [⟨0, 0, 8, .retAddr⟩] := by
   heavy_decide
 
 end
