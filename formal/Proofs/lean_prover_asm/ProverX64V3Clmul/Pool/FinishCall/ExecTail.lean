@@ -79,4 +79,84 @@ sym_walk tC := run code tjt tailCuts 4663 scanFr
 sym_walk tF1 := run code tjt tailCuts 4669 tailFS
 sym_walk tF2 := run code tjt tailCuts 4674 tailFS
 
+@[expose] public section
+
+/-- `do_reserve_and_handle`'s label, `lean_vm_core`'s copy. -/
+def coreReserveL : Label :=
+  "_RINvNvMs2_NtCsgFX3jaOk65H_5alloc7raw_vecINtB8_11RawVecInnerpE7reserve21do_reserve_and_handleNtNtBa_5alloc6GlobalECsfRVUItdVKpH_23lean_vm_core_x86v3clmul"
+
+/-- Output `R15`'s lanes' count (its word at `576`). -/
+def nL : Sym := .load 2 576 8
+
+/-- `steps`' room: its capacity (R13) less its length (RBX). -/
+def room : Sym := .bin .sub .W64 (.reg .r13) (.reg .rbx)
+
+/-- More lanes than room. -/
+def cShort : SBool := .and (.not (.cmp .ult .W64 nL room)) (.not (.cmp .eq .W64 nL room))
+
+/-- Some lanes. -/
+def cSome : SBool := .not (.cmp .eq .W64 (.bin .and .W64 nL nL) (.lit 0))
+
+/-- The last output: the next one is the outputs' end (the frame's word at `104`). -/
+def cLastO : SBool := .cmp .eq .W64 (.bin .add .W64 (.lit 584) (.reg .r15)) (.load 0 112 8)
+
+/-- More than one output. -/
+def cNotOne : SBool := .not (.cmp .eq .W64 (.load 0 24 8) (.lit 1))
+
+/-- The pair loop's end. -/
+def cPairs : SBool := .not (.cmp .eq .W64 (.reg .rcx) (.bin .add .W64 (.lit 2) (.reg .rax)))
+
+/-- An even output count. -/
+def cEven : SBool := .cmp .eq .W8 (.bin .and .W8 (.load 0 24 1) (.lit 1)) (.lit 0)
+
+/-- The count pass's buffer's capacity `0`. -/
+def cNoBuf : SBool := .cmp .eq .W64 (.load 0 536 8) (.lit 0)
+
+theorem t0_eq : run code tjt tailCuts 4567 tail0S = some
+    [⟨[(cNone, true)], t0.S0, .at 4663⟩, ⟨[(cNone, false)], t0.S1, .at 4591⟩] := by
+  rw [t0]; rfl
+
+theorem tL_eq : run code tjt tailCuts 4591 tailLS = some
+    [⟨[(cShort, true)], tL.S0, .call coreReserveL 4609⟩,
+     ⟨[(cSome, true), (cShort, false)], tL.S1, .call "memcpy" 4584⟩,
+     ⟨[(cSome, false), (cShort, false)], tL.S2, .at 4584⟩] := by
+  rw [tL]; rfl
+
+theorem tR_eq : run code tjt tailCuts 4609 tailHS = some [⟨[], tR.S0, .call "memcpy" 4584⟩] := by
+  rw [tR]
+
+theorem tM_eq : run code tjt tailCuts 4584 tailHS = some
+    [⟨[(cLastO, true)], tM.S0, .at 4613⟩, ⟨[(cLastO, false)], tM.S0, .at 4591⟩] := by
+  rw [tM]; rfl
+
+theorem tB_eq : run code tjt tailCuts 4613 scanFr = some
+    [⟨[], tB.S0, .call ProverAsm.Runtime.rustAllocLabel 4621⟩] := by
+  rw [tB]; rfl
+
+theorem tA_eq : run code tjt tailCuts 4621 scanFr = some
+    [⟨[(cNull, true)], tA.S0, .at 5174⟩, ⟨[(cNotOne, true), (cNull, false)], tA.S1, .at 4639⟩,
+     ⟨[(cNotOne, false), (cNull, false)], tA.S2, .at 4654⟩] := by
+  rw [tA]; rfl
+
+theorem tP_eq : run code tjt tailCuts 4639 tailPS = some
+    [⟨[(cPairs, true)], tP.S0, .at 4639⟩, ⟨[(cEven, true), (cPairs, false)], tP.S1, .at 4663⟩,
+     ⟨[(cEven, false), (cPairs, false)], tP.S1, .at 4654⟩] := by
+  rw [tP]; rfl
+
+theorem tT_eq : run code tjt tailCuts 4654 tailTS = some [⟨[], tT.S0, .at 4663⟩] := by
+  rw [tT]
+
+theorem tC_eq : run code tjt tailCuts 4663 scanFr = some [⟨[], tC.S0, .call rowSetAppendL 4669⟩] := by
+  rw [tC]; rfl
+
+theorem tF1_eq : run code tjt tailCuts 4669 tailFS = some
+    [⟨[(cNone, true)], tF1.S0, .at 4674⟩, ⟨[(cNone, false)], tF1.S1, .call "free" 4674⟩] := by
+  rw [tF1]; rfl
+
+theorem tF2_eq : run code tjt tailCuts 4674 tailFS = some
+    [⟨[(cNoBuf, true)], tF2.S0, .at 4679⟩, ⟨[(cNoBuf, false)], tF2.S1, .call "free" 4679⟩] := by
+  rw [tF2]; rfl
+
+end
+
 end ProverX64V3Clmul.Pool.FinishCall
