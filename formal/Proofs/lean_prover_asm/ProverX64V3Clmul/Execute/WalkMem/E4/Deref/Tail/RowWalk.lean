@@ -218,10 +218,10 @@ theorem rowWalk (hpl : Placed ExecuteMem.code k) (h : On c s L m) (hF : FrameAt 
     · have := wordAt_of_write hm3 hb6r (o := 4) (n := 4) (by decide) hw4
         (by rw [hv4, E1.toNat_ofNat_lt (by omega)]; exact hfp32)
       rwa [hv4, E1.toNat_ofNat_lt (by omega), ← hefp] at this
-    · exact wordAt_of_write hm3 hb6r (o := 8) (n := 4) (by decide) hw8 (trunc_lt _)
-    · exact wordAt_of_write hm3 hb6r (o := 12) (n := 4) (by decide) hw12 (trunc_lt _)
-    · exact wordAt_of_write hm3 hb6r (o := 16) (n := 4) (by decide) hw16 (trunc_lt _)
-    · exact wordAt_of_write hm3 hb6r (o := 20) (n := 4) (by decide) hw20 (trunc_lt _)
+    · exact wordAt_of_write hm3 hb6r (o := 8) (n := 4) (by decide) hw8 (Set.trunc_lt _)
+    · exact wordAt_of_write hm3 hb6r (o := 12) (n := 4) (by decide) hw12 (Set.trunc_lt _)
+    · exact wordAt_of_write hm3 hb6r (o := 16) (n := 4) (by decide) hw16 (Set.trunc_lt _)
+    · exact wordAt_of_write hm3 hb6r (o := 20) (n := 4) (by decide) hw20 (Set.trunc_lt _)
   -- What the leaf wrote.
   have hs3 := hm3.sameOutside_within hwf2 hw3
   have hsame : ∀ p, ¬ InRange (c.slot 1608) 8 p → ¬ InRange (hdr + 16#64) 8 p →
