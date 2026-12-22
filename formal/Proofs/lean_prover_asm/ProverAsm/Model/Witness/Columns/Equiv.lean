@@ -241,8 +241,9 @@ theorem get_replicate_none (q s n m : Nat) (buf : Buf) (p : Nat) :
 /-- **The witness build is the specification's**: at the verifier's layout `L` of the rows' sizes,
 with every table's column `fill t i` the one `colsOf` holds and the run's data agreeing with the
 rows, `build` succeeds at every chunk size `chunk` of the memory fill's parallel loop, its columns
-(`Witness::columns`) are `colsOf`'s, and the specification's stack is its committed words
-zero-padded to `2^stackLog`, the layout's lanes of `2^(stackLog - 6)` words (`committedLen`). -/
+(`Witness::columns`) are `colsOf`'s, the specification's stack is its committed words
+zero-padded to `2^stackLog`, and those are the layout's `stackLanes` lanes of `2^(stackLog - 6)`
+words. -/
 theorem build_eq {κ : Nat} (img : MemoryImage κ) (acc : Rows) (bytecode : List K) (L : Layout)
     (hL : buildLayout bytecode κ (acc.tabs.toList.map (·.size)) = some L)
     (hmem : acc.mem.size = 2 ^ κ) (hbc : acc.bc.size = 2 ^ L.logBytecode)

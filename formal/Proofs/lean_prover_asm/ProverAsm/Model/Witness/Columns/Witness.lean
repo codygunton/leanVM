@@ -35,7 +35,8 @@ theorem rowsOf_sizes (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryI
       (rowsOf memIdx img logSize steps).bc.size = 2 ^ logSize := by
   unfold rowsOf
   rw [← Array.foldl_toList]
-  suffices ∀ (l : List Step) (acc : Rows), (l.foldl (stepRows memIdx img) acc).mem.size = acc.mem.size ∧
+  suffices ∀ (l : List Step) (acc : Rows),
+      (l.foldl (stepRows memIdx img) acc).mem.size = acc.mem.size ∧
       (l.foldl (stepRows memIdx img) acc).bc.size = acc.bc.size by
     obtain ⟨h1, h2⟩ := this steps.toList _
     exact ⟨h1.trans (Array.size_replicate ..), h2.trans (Array.size_replicate ..)⟩
@@ -86,14 +87,15 @@ execution, whose steps are `steps` and whose rows are their rows `acc`, at `W`'s
 every table's column of `acc` (`fill`, the tables' fill) and the run's data agreeing with `acc`,
 `build` succeeds at every chunk size, its columns are `W.cols`, `W.stack` is its committed words
 zero-padded, and those are the layout's lanes. -/
-theorem build_witness {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog} {W : Witness}
-    (h : witness? prog input t = some W) :
+theorem build_witness {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
+    {W : Witness} (h : witness? prog input t = some W) :
     ∃ steps : Array Step,
       runSteps (powIndex t.logMemorySize) (powIndex prog.logSize) prog t = some steps ∧
       let acc := rowsOf (powIndex t.logMemorySize) t.memory prog.logSize steps
       W.rows = acc.tabs.toList.map (·.size) ∧
       ∀ (r : Run), RunAgrees t.memory acc r → ∀ (fill : Nat → Nat → Array K),
-        (∀ tb < 6, ∀ i < tableWidths.getD tb 0, fill tb i = tableCol acc W.layout.tableLogHeights tb i) →
+        (∀ tb < 6, ∀ i < tableWidths.getD tb 0,
+          fill tb i = tableCol acc W.layout.tableLogHeights tb i) →
         ∀ chunk, 0 < chunk →
         ∃ w, build chunk fill r (StackLayout.ofLayout W.layout) = some w ∧
           w.columns (StackLayout.ofLayout W.layout) = W.cols ∧
