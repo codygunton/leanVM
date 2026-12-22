@@ -104,7 +104,8 @@ theorem laneAStages_of (C : Callees T) {blk : Layout.Block → T.Block}
       whirCommit := hcommit
       oodSample := hood
       busMoves := hbus.2
-      busFollows := busFollows_of C blk toBal hM.blocks stacked leaves hM.layout hM.build hM.balance hW
+      busFollows := busFollows_of C blk toBal hM.blocks stacked leaves hM.layout hM.build hM.balance
+        hW
         hR.logBytecode hR.logMem hR.rows hw hR.cols hR.bytecode hR.leaves hR.busFollows
       busClaims := busClaims_busRelA
       tableMoves := htm

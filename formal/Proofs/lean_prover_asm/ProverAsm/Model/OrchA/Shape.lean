@@ -187,7 +187,8 @@ theorem verifyBusBalance_returns {layout : LeanVM.Protocol.Verifier.Layout} {a :
       · exact .inl ⟨show memory2 < 4 by decide, rfl⟩
       · exact .inl ⟨show memoryFinalCounters < 4 by decide, rfl⟩
       · exact .inr ⟨rfl, rfl⟩
-  · rw [length_foldl_fst _ (fun _ _ ↦ List.length_modify _ _ _), length_foldl_fst _ (fun _ _ ↦ List.length_modify _ _ _),
+  · rw [length_foldl_fst _ (fun _ _ ↦ List.length_modify _ _ _),
+      length_foldl_fst _ (fun _ _ ↦ List.length_modify _ _ _),
       length_foldl_fst _ (fun _ _ ↦ List.length_modify _ _ _), List.length_map]
   · have h0 : ∀ j (h : j < (tables.map fun _ ↦ ([{}, {}, {}] : List Form)).length),
         (tables.map fun _ ↦ ([{}, {}, {}] : List Form))[j].length = 3 := by
@@ -294,13 +295,15 @@ theorem busShape_of {prog : LeanIsaProgram} {input : PublicInput}
   intro a ha c hc
   have hB := witness_buildLayout hW
   obtain ⟨hpt, hcl, -⟩ := verifyBusBalance_returns ha
-  have hpush : ∀ i < 3, [0, W.layout.logMemory, W.layout.logBytecode].getD i 0 ≤ a.point.length := by
+  have hpush : ∀ i < 3,
+      [0, W.layout.logMemory, W.layout.logBytecode].getD i 0 ≤ a.point.length := by
     intro i hi
     rw [hpt]
     have := le_stackOffsets ([0, W.layout.logMemory, W.layout.logBytecode] ++
       W.layout.push.map (·.logRows)) (i := i) (by simp; omega)
     have h3 : ([0, W.layout.logMemory, W.layout.logBytecode] ++
-        W.layout.push.map (·.logRows)).getD i 0 = [0, W.layout.logMemory, W.layout.logBytecode].getD i 0 := by
+        W.layout.push.map (·.logRows)).getD i 0 =
+          [0, W.layout.logMemory, W.layout.logBytecode].getD i 0 := by
       simp only [List.getD_eq_getElem?_getD]
       rw [List.getElem?_append_left (by simp; omega)]
     rw [h3] at this
@@ -309,12 +312,14 @@ theorem busShape_of {prog : LeanIsaProgram} {input : PublicInput}
   · refine ⟨by unfold globalColumnCount; omega, ?_⟩
     have := hpush 1 (by decide)
     simp only [List.getD_cons_succ, List.getD_cons_zero] at this
-    rw [framework_variableCount hB (by omega), ite_eq_left_of_eq_true _ _ (eq_true hlt), hp, List.length_take,
+    rw [framework_variableCount hB (by omega), ite_eq_left_of_eq_true _ _ (eq_true hlt), hp,
+      List.length_take,
       Nat.min_eq_left this]
   · refine ⟨by rw [hcol]; decide, ?_⟩
     have := hpush 2 (by decide)
     simp only [List.getD_cons_succ, List.getD_cons_zero] at this
-    rw [hcol, framework_variableCount hB (by decide), ite_eq_right_of_eq_false _ _ (eq_false (by decide)), hp, List.length_take,
+    rw [hcol, framework_variableCount hB (by decide),
+      ite_eq_right_of_eq_false _ _ (eq_false (by decide)), hp, List.length_take,
       Nat.min_eq_left this]
 
 /-- `tableTerms`' evaluations: one entry a row, at the point's first coordinates of the row's
@@ -414,7 +419,8 @@ theorem tableShape_of {prog : LeanIsaProgram} {input : PublicInput}
     exact le_foldl_max _ 0 _ (.inl hmem)
   · rw [h2, tableWidths, List.getD_eq_getElem?_getD (l := List.map Table.width tables),
       List.getElem?_map, List.getElem?_eq_getElem (by omega : i < tables.length),
-      List.getD_eq_getElem?_getD (l := tables), List.getElem?_eq_getElem (by omega : i < tables.length)]
+      List.getD_eq_getElem?_getD (l := tables),
+      List.getElem?_eq_getElem (by omega : i < tables.length)]
     rfl
 
 end
