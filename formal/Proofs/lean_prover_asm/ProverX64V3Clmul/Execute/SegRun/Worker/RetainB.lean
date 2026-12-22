@@ -12,6 +12,8 @@ The `retain` loop of the first segment (`LoopB`, `cc = 0`), whose own cells `ret
   left (`bucketB`);
 - `groupB_step` (node 20): the next group's load; no full bucket in it, the one after; else its
   first;
+- `bucketB_step` (node 21): a seed below `LOW` kept, to the head or, the last bucket,
+  `Prediction::own`'s call (`rt_own`); else `erase` (`eraseB`);
 - `eraseB_step` (node 22): `erase`'s group loads, to the control byte's store (`delB`) with the
   byte and the `growth_left` after (`RtDel`).
 -/
@@ -51,6 +53,55 @@ theorem inner_grpB (a x : Nat) : a + 4 * 2 ^ 68 + (2 ^ 64 - x) < a + 5 * 2 ^ 68 
   generalize (2 : Nat) ^ 68 = P at *
   generalize (2 : Nat) ^ 64 = Q at *
   omega
+
+/-- **The first set bit from `j0`** is unique. -/
+theorem first_eq {F j0 a b : Nat} (ha : j0 ≤ a) (hb : j0 ≤ b) (hfa : F.testBit a = true)
+    (hfb : F.testBit b = true) (hla : ∀ j', j0 ≤ j' → j' < a → F.testBit j' = false)
+    (hlb : ∀ j', j0 ≤ j' → j' < b → F.testBit j' = false) : a = b := by
+  rcases Nat.lt_trichotomy a b with h | h | h
+  · rw [hlb a ha h] at hfa; cases hfa
+  · exact h
+  · rw [hla b hb h] at hfb; cases hfb
+
+/-- **A seed kept**: `retain` after one more full bucket leaves the table. -/
+theorem retainTo_keep {t0 : RawTable Nat Cell} {m : Nat → Option Cell} (hr : t0.Rep foldHash m)
+    {v i : Nat} (h : t0.fullList[v]? = some i) (hk : keepSeed (t0.key i) (t0.val i) = true) :
+    retainTo t0 (v + 1) = retainTo t0 v := by
+  rw [retainTo_succ h]
+  unfold retainStep
+  rw [(retainTo_rep hr v).2.1, (retainTo_rep hr v).2.2.1]
+  simp only [hk, ↓reduceIte]
+
+/-- The first segment's own cells: `retain` writes none. -/
+theorem retCells_first {T : Type} (c : Call T) (t0 : RawTable Nat Cell) (v v' : Nat) :
+    retCells c 0 t0 v = retCells c 0 t0 v' := rfl
+
+/-- **The key's test** (`cmp $65536`; `jb`): below `LOW`. -/
+theorem cond_key [Kraken.Labels] {E : Env} {x : Nat} (hx : x < 2 ^ 32)
+    (hl : E.load 16 0 4 = BitVec.ofNat 64 x) {bb : Bool}
+    (h : (SBool.cmp .ult .W32 (.load 16 0 4) (.lit 65536)).eval E = bb) :
+    x < ProverAsm.Model.Segments.low ↔ bb = true := by
+  subst h
+  simp only [SBool.eval, CmpOp.apply, Sym.eval, hl, ProverAsm.Model.Segments.low, BitVec.ult, low,
+    Width.bits, BitVec.toNat_setWidth, BitVec.toNat_ofNat, decide_eq_true_eq]
+  rw [Nat.mod_eq_of_lt (show x < 2 ^ 64 by omega), Nat.mod_eq_of_lt hx]
+
+/-- **`decq`; `je`**: the full buckets left, less one, zero. -/
+theorem cond_left [Kraken.Labels] {E : Env} {bb : Bool}
+    (h : (SBool.cmp .eq .W64 (.bin .sub .W64 (.var 72) (.lit 1)) (.lit 0)).eval E = bb) :
+    E.vars 72 - 1#64 = 0#64 ↔ bb = true := by
+  rw [← cond_eqf h]
+  simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
+
+/-- `x - 1 = 0`: `x` is one. -/
+theorem eq_one_of_sub {x : BitVec 64} (h : x - 1#64 = 0#64) : x = 1#64 := by
+  rw [← BitVec.sub_add_cancel x 1#64, h]
+  rfl
+
+/-- A ghost `x` with `x.toNat = n` is `n`. -/
+theorem eq_ofNat {x : BitVec 64} {n : Nat} (h : x.toNat = n) : x = BitVec.ofNat 64 n := by
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_ofNat, ← h, Nat.mod_eq_of_lt x.isLt]
 
 /-- `beforeOf` is a bucket. -/
 theorem beforeOf_le (m i : Nat) : RawTable.beforeOf m i ≤ m := by
@@ -243,6 +294,234 @@ theorem groupB_step (hp : Placed code k) (he : c.Entry) {g : Nat → BitVec 64} 
     rw [(inner_B g').2.1, (inner_B g).2.2.2.2.2, hid 72 (by decide)]
     have : (4 : Nat) * 2 ^ 68 = 3 * 2 ^ 68 + 2 ^ 68 := by norm_num
     omega
+
+/-- **Loop B's bucket** (node 21): a seed below `LOW` kept, to the head or, the last bucket,
+`Prediction::own`'s call (`rt_own`); else `erase`'s group loads (`eraseB`). -/
+theorem bucketB_step (hp : Placed code k) (he : c.Entry) (hS : ownFrame ≤ c.S)
+    (hown : OwnSpec (A := ProverAsm.Model.Segments.Arg) c.rt (c.S - ownFrame))
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 frameSize c.Out (heap c 21) bucketB (LoopB (PrB c)) g st) :
+    Goal k c 21 g st := by
+  obtain ⟨⟨cc, cb, sb, t0, G, j0, v, j, hR, hcur⟩, h26⟩ := hA.p
+  set E := bucketB.envAt k g st.data with hE
+  have h0 := region0 (B := bucketB) rfl hA
+  have hbg : BaseG c g := base_of rfl rfl he hA
+  obtain ⟨hlo, hhi, hg, hdf, σ', bl, hmid⟩ := hR.seg
+  have hcc : cc = 0 := by
+    have h := hg.c26
+    rw [h26] at h
+    have := congrArg BitVec.toNat h
+    simp only [BitVec.toNat_ofNat, Nat.zero_mod] at this
+    rw [Nat.mod_eq_of_lt (Nat.lt_trans hhi (reg c.m0 .rdx).isLt)] at this
+    exact this.symm
+  subst hcc
+  have hI := hR.iter
+  have hrep := hR.rep
+  obtain ⟨-, hbm, hnw, hlt63⟩ := blk_live hmid hR.seeds.blk (hI.items_ne hrep)
+  obtain ⟨b1, b2, -⟩ := Args.blk_bounds hnw
+  have hil := (of_mem_fullList (List.mem_of_getElem? hcur.nth)).1
+  have hmv : (retainTo t0 v).mask = t0.mask := (retainTo_rep hrep v).2.2.2
+  have hheap : ∀ a, InRange (cellTableBlock (g 61) t0.mask).1 (cellTableBlock (g 61) t0.mask).2 a →
+      c.fr.Heapish a := fun a ha ↦ by
+    obtain ⟨j, hj, rfl⟩ := inRange_addr ha
+    exact hmid.rt.heapish (List.mem_append_left _ hbm) j hj
+  -- the bucket's end and its window
+  have hend : (bucketEnd 76 79).eval E = g 61 - BitVec.ofNat 64 (640 * G) - BitVec.ofNat 64 (40 * j) := by
+    show BinOp.apply .add .W64 (g 76) (BinOp.apply .mul .W64 (g 79) (BitVec.ofNat 64 8)) = _
+    rw [hcur.g79, neg5, end_apply, hI.base]
+  have hb16 : E.base 16 = HashTable.bucketAt (g 61) 40 (16 * G + j) := by
+    have ha := hA.m.aliases (bucketEnd 76 79) 16 40 rfl
+    rw [← bwin_eq, ← hend, ha, BitVec.add_assoc,
+      show BitVec.ofInt 64 40 + BitVec.ofNat 64 18446744073709551576 = 0#64 by decide,
+      BitVec.add_zero]
+  have hsrc : ∀ r, 16 ≤ r → ∀ b n, (bucketB.regions g)[r]? = some (b, n) →
+      Within b n (cellTableBlock (g 61) t0.mask) := fun r hr b n hb ↦ by
+    have hlt := regions_lt16 (B := bucketB) rfl hb
+    simp only [List.length_cons, List.length_nil] at hlt
+    obtain rfl : r = 16 := by omega
+    have h : (bucketB.regions g)[16]? = some (g 80, 40) := by rw [Cut.regions_get]; rfl
+    rw [h, Option.some.injEq, Prod.mk.injEq] at hb
+    obtain ⟨rfl, rfl⟩ := hb
+    rw [show g 80 = E.base 16 from (Env.base_eq h).symm, hb16]
+    exact (Args.blk_bucket hnw hil).1
+  -- the seed's key
+  have hent := hR.body.elems _ (by rw [hmv]; exact hil) (retainTo_fullAt hrep hcur.nth).2
+  rw [(retainTo_rep hrep v).2.1, (retainTo_rep hrep v).2.2.1] at hent
+  have hk32 : t0.key (16 * G + j) < 2 ^ 32 := by
+    have := ProverX64V3Clmul.Pool.Fixups.wordOfN_lt st.data.dmem
+      (HashTable.bucketAt (g 61) 40 (16 * G + j)) 4
+    rw [hent.1.2] at this
+    simpa using this
+  have hload : E.load 16 0 4 = BitVec.ofNat 64 (t0.key (16 * G + j)) :=
+    load_of hb16 (by rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]; exact hent.1)
+  have hleaf : ∀ {S : SState} {st1 : MachineState}, writesWithin S lim0 = true →
+      Match E S st1.data → Rt c g 0 cb sb t0 G j0 v (retainTo t0 v).ctrl (retCells c 0 t0 v)
+        st1.data := fun hwr hm ↦
+    Rt.leaf he hR (fun _ _ ↦ rfl) (hm.kept_ro hA.wf) h0 (hm.sameOutside_within hA.wf hwr) hm.df
+  have hleft := hI.left
+  have hmore := hI.more
+  rw [← items_eq hrep] at hmore
+  refine At2.walk hp hA wBucketB ⟨rfl, trivial, trivial, trivial⟩
+    ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  · -- kept, the last bucket: `Prediction::own`
+    have hm : Match E wBucketB.S0 st1.data := hm
+    have hkeep : keepSeed (t0.key (16 * G + j)) (t0.val (16 * G + j)) = true :=
+      decide_eq_true ((cond_key hk32 hload hc.2.1).mpr rfl)
+    have hT := retainTo_keep hrep hcur.nth hkeep
+    have h1 : g 72 = 1#64 := eq_one_of_sub ((cond_left hc.1).mpr rfl)
+    have hlen : v + 1 = t0.fullList.length := by
+      rw [h1] at hleft
+      rw [← items_eq hrep]
+      simp at hleft
+      omega
+    have hR1 := hleaf wr_bBS0 hm
+    have hok := ok_own
+    simp only [Bool.and_eq_true] at hok
+    obtain ⟨-, -, -, hσ, -, hargs, -⟩ := ok_own2
+    simp only [Bool.and_eq_true] at hargs
+    exact rt_own he hS hown (j := 21) ⟨by decide, by decide⟩ hA rfl rfl rfl hm hpc hok.1.2 hσ
+      hargs.1.2 (by rw [Call.F1, retCells_first c t0 _ v]; exact hR1.seg) hR1.pred hR1.spill
+      hR1.curs hR1.seeds hrep (cf := (retainTo t0 v).ctrl) (by rw [← hlen, hT]; exact hR1.body)
+      (fun _ _ ↦ by rw [← hlen, hT])
+      (by rw [← hlen, hT]; exact eq_ofNat hI.growth) (by rw [← hlen, hT]; exact eq_ofNat hI.items)
+      (hmid.vecHdr he hhi Call.pv_mem (o := 0) (BitVec.add_zero _).symm (by simp) he.pages)
+      (fun r b n hr hb ↦ ⟨_, hbm, fun i hi ↦ Args.within_inRange hnw (hsrc r hr b n hb) hi⟩)
+      (fun a h ↦ (lim_blk rfl hnw hsrc h).imp id (hheap a))
+  · -- kept: the head
+    have hm : Match E wBucketB.S1 st1.data := hm
+    have hpc : st1.pc = Host.addrOf (k + headB.i) := hpc
+    have hkeep : keepSeed (t0.key (16 * G + j)) (t0.val (16 * G + j)) = true :=
+      decide_eq_true ((cond_key hk32 hload hc.2.1).mpr rfl)
+    have hT := retainTo_keep hrep hcur.nth hkeep
+    have hne : g 72 - 1#64 ≠ 0#64 := fun h ↦ absurd ((cond_left hc.1).mp h) (by decide)
+    have h72pos : 2 ≤ (g 72).toNat := by
+      by_contra hlt
+      have h1 : (g 72).toNat = 1 := by omega
+      apply hne
+      rw [eq_ofNat h1]
+      rfl
+    have hmore1 : v + 1 < t0.fullList.length := by rw [← items_eq hrep]; omega
+    have h77 : (g 77).toNat % 2 ^ 16 ≠ 0 := fun h0 ↦ by
+      have := testBit_shr_shl (fullBits t0 G) j0 j
+      rw [← hI.bits, h0] at this
+      simp [hcur.ge, hcur.bit] at this
+    obtain ⟨b, hb0, -, hbit, hfirst, -, -, hbl⟩ := iter_eval (env := E) (x := .var 77) hI.bits h77
+    obtain rfl : b = j := first_eq hb0 hcur.ge hbit hcur.bit hfirst hcur.first
+    set g' := gOf (σOf bucketB headB wBucketB.S1) E with hg'
+    have hid : ∀ j ∈ rtIdx0 ++ [70, 71, 75, 76], g' j = g j :=
+      gOf_ids (l := rtIdx0 ++ [70, 71, 75, 76]) sig_bBhB (by decide)
+    have hid0 : ∀ j ∈ rtIdx0, g' j = g j := fun j hj ↦ hid j (List.mem_append_left _ hj)
+    have e72 : g' 72 = g 72 - 1#64 := by
+      rw [hg', gOf_ch sig_bBhB (show σBH.lookup 72 = some (.bin .sub .W64 (.var 72) (.lit 1)) from rfl)]
+      simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
+      rfl
+    have e77 : g' 77 = (blsrS (.var 77)).eval E :=
+      gOf_ch sig_bBhB (show σBH.lookup 77 = some (blsrS (.var 77)) from rfl)
+    have hI1 : Iter t0 (g 61) g' G (b + 1) (v + 1) :=
+      iter_after hI hrep hcur hmore1 (by rw [e77]; exact hbl) e72 (hid 75 (by decide))
+        (hid 76 (by decide)) (by rw [hid 70 (by decide), hT]; exact hI.items)
+        (by rw [hid 71 (by decide), hT]; exact hI.growth)
+    have hR1 := (hleaf wr_bBS1 hm).ghosts hid0 hI1 hT
+    have h26' : g' 26 = g 26 := hid 26 (by decide)
+    have hB : At2 k c.m0 frameSize c.Out (heap c 19) headB (LoopB (Prt c)) g' st1 :=
+      rt_next (winB := []) (al := []) (bd := []) rfl rfl rfl rfl rfl hA hm hpc edge_bBhB
+        hR1.seg.gh hR1.pred (fresh2_none (by decide)) (fun _ h ↦ nomatch h)
+        (fun _ h ↦ nomatch h) hnw hsrc hheap
+        ⟨⟨0, cb, sb, t0, G, b + 1, v + 1, by rw [hT]; exact hR1⟩, h26'.trans h26⟩
+    have hin : inner 19 g' < inner 21 g := by
+      rw [(inner_B g').1, (inner_B g).2.1, e72,
+        BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; simp; omega)]
+      have e : ((g 72).toNat - (1#64).toNat) * 2 ^ 80 + 2 ^ 80 = (g 72).toNat * 2 ^ 80 := by
+        rw [← Nat.succ_mul]; congr 1; simp; omega
+      have : 2 * 2 ^ 68 < 2 ^ 80 := by norm_num
+      omega
+    exact .done _ (.inr ⟨19, g', hB, μ_inner (by decide) (by decide) (by decide) (by decide)
+      (phOf_B (by decide) (by decide)) h26' hin⟩)
+  · -- dropped: `erase`
+    have hm : Match E wBucketB.S2 st1.data := hm
+    have hpc : st1.pc = Host.addrOf (k + eraseB.i) := hpc
+    have hdrop : keepSeed (t0.key (16 * G + j)) (t0.val (16 * G + j)) = false := by
+      have := (cond_key hk32 hload hc.1)
+      unfold keepSeed
+      exact decide_eq_false fun h ↦ absurd (this.mp h) (by decide)
+    set g' := gOf (σOf bucketB eraseB wBucketB.S2) E with hg'
+    have hid : ∀ j ∈ rtIdx ++ [26, 79], g' j = g j :=
+      gOf_ids (l := rtIdx ++ [26, 79]) sig_bBeB (by decide)
+    have hid' : ∀ j ∈ rtIdx, g' j = g j := fun j hj ↦ hid j (List.mem_append_left _ hj)
+    have hR1 := Rt.leaf he hR hid' (hm.kept_ro hA.wf) h0 (hm.sameOutside_within hA.wf wr_bBS2)
+      hm.df
+    obtain ⟨-, -, hg1, -, σ1, bl1, hmid1⟩ := hR1.seg
+    have h61 : g' 61 = g 61 := hid' 61 (by decide)
+    have hbend : bendS.eval E = E.vars 61 - BitVec.ofNat 64 (40 * (16 * G + j)) := by
+      show (bucketEnd 76 79).eval E = _
+      rw [hend, BitVec.sub_sub, ← BitVec.ofNat_add,
+        show 640 * G + 40 * j = 40 * (16 * G + j) by ring]
+      rfl
+    have hi63 : 40 * (16 * G + j) < 2 ^ 63 := by
+      simp only [cellTableBlock] at hlt63; omega
+    obtain ⟨n, hn⟩ := hrep.pow2
+    have hn64 : n ≤ 64 := by
+      by_contra h
+      have := Nat.pow_le_pow_right (show 0 < 2 by decide) (show 65 ≤ n by omega)
+      simp only [cellTableBlock] at hlt63
+      omega
+    have e88 : g' 88 = BitVec.ofNat 64 (16 * G + j) := by
+      rw [hg', gOf_ch sig_bBeB (show (σE bendS).lookup 88 = some (idxS bendS) from rfl)]
+      exact idx_eval hi63 hbend
+    have e89 : g' 89 = BitVec.ofNat 64 (RawTable.beforeOf t0.mask (16 * G + j)) := by
+      rw [hg', gOf_ch sig_bBeB (show (σE bendS).lookup 89 = some (beforeS bendS) from rfl)]
+      exact before_eval hi63 hbend hn hn64 hR.seeds.mask
+    have e94 : g' 94 = g 61 + BitVec.ofNat 64 (RawTable.beforeOf t0.mask (16 * G + j)) := by
+      rw [hg', gOf_ch sig_bBeB
+        (show (σE bendS).lookup 94 = some (.bin .add .W64 (.var 61) (beforeS bendS)) from rfl)]
+      show BinOp.apply .add .W64 (g 61) ((beforeS bendS).eval E) = _
+      rw [before_eval hi63 hbend hn hn64 hR.seeds.mask, add_W64]
+    have e95 : g' 95 = g 61 + BitVec.ofNat 64 (16 * G + j) := by
+      rw [hg', gOf_ch sig_bBeB
+        (show (σE bendS).lookup 95 = some (.bin .add .W64 (.var 61) (idxS bendS)) from rfl)]
+      show BinOp.apply .add .W64 (g 61) ((idxS bendS).eval E) = _
+      rw [idx_eval hi63 hbend, add_W64]
+    have hbef := beforeOf_le t0.mask (16 * G + j)
+    have hbg' : BaseG c g' := hbg.keep fun j hj ↦ hid' j (keepIdx_sub j hj)
+    have h16 : (eraseB.regions g')[16]? = some (g' 94, 16) := by rw [Cut.regions_get]; rfl
+    have h17 : (eraseB.regions g')[17]? = some (g' 95, 16) := by rw [Cut.regions_get]; rfl
+    have h26' : g' 26 = g 26 := hid 26 (by decide)
+    have hB : At2 k c.m0 frameSize c.Out (heap c 22) eraseB (LoopB (PrE c)) g' st1 := by
+      refine rt_next (winB := [(94, 16), (95, 16)])
+        (al := [(.bin .add .W64 (.var 61) (.var 89), 16, 0),
+          (.bin .add .W64 (.var 61) (.var 88), 17, 0)]) (bd := [])
+        rfl rfl rfl rfl rfl hA hm hpc edge_bBeB hg1 hR1.pred
+        (fresh_blk he rfl hbg' hg1 hhi hmid1.rt hbm
+          (fun p hp ↦ by
+            simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+            rcases hp with rfl | rfl
+            · refine ⟨by decide, ?_⟩
+              show Within (g' 94) 16 _
+              rw [e94]
+              exact Args.blk_ctrl hnw (by omega) (by decide)
+            · refine ⟨by decide, ?_⟩
+              show Within (g' 95) 16 _
+              rw [e95]
+              exact Args.blk_ctrl hnw (by omega) (by decide))
+          (by decide) (by decide))
+        (fun q hq ↦ ?_) (fun _ h ↦ nomatch h) hnw hsrc hheap
+        ⟨⟨0, cb, sb, t0, G, j0, v, j, hR1, hcur.congr (hid 79 (by decide)),
+          ⟨e88, e89, hdrop⟩⟩, h26'.trans h26⟩
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
+      rcases hq with rfl | rfl
+      · show BinOp.apply .add .W64 (g' 61) (g' 89) =
+          (eraseB.envAt k g' st1.data).base 16 + BitVec.ofInt 64 0
+        rw [Env.base_eq h16, e94, h61, e89, add_W64, show BitVec.ofInt 64 0 = 0#64 from rfl,
+          BitVec.add_zero]
+      · show BinOp.apply .add .W64 (g' 61) (g' 88) =
+          (eraseB.envAt k g' st1.data).base 17 + BitVec.ofInt 64 0
+        rw [Env.base_eq h17, e95, h61, e88, add_W64, show BitVec.ofInt 64 0 = 0#64 from rfl,
+          BitVec.add_zero]
+    have hin : inner 22 g' < inner 21 g := by
+      rw [(inner_B g').2.2.1, (inner_B g).2.1, hid' 72 (by decide)]
+      exact Nat.add_lt_add_left (by norm_num) _
+    exact .done _ (.inr ⟨22, g', hB, μ_inner (by decide) (by decide) (by decide) (by decide)
+      (phOf_B (by decide) (by decide)) h26' hin⟩)
 
 /-- **`erase`'s group loads** (node 22): the group before bucket `i` (region 16) and the group at
 it (17) give the byte `erase` writes (ghost 92) and the `growth_left` after (93), to the control
