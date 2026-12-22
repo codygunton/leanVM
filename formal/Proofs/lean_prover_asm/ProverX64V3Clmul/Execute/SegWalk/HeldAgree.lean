@@ -319,6 +319,8 @@ theorem SegHeld.scalars (H : SegHeld σ d sa h s pg pgt ga n gh tb) (hk : Kept d
     abandoned := hsc.abandoned }
   have full : SegFullAt d' sa h g' pgt ga n := {
     seg := seg
+    seedsGen := GenTableAt.agree hF.seedsGen (fun _ _ ↦ by simp [encSeed, HashTable.u32Bytes])
+      (agS 88 32 (by decide)) tSeeds.1 tSeeds.2
     overGen := GenTableAt.agree hF.overGen (fun _ _ ↦ by simp [encOver, HashTable.u32Bytes])
       (agS 120 32 (by decide)) tOver.1 tOver.2
     linksGen := GenTableAt.agree hF.linksGen

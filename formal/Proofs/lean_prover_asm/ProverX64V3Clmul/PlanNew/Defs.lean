@@ -23,8 +23,9 @@ This module states what they compute, in memory:
 - `HintAt`, `ListsAt`: the hint lists the job reads (an `RHint`'s tag and, for a witness hint, its
   name's `String`); `NamesAt`: the names' `Vec<(&str, usize)>`; `PartAt`: a task's 56-byte result,
   the names, the hints' numbers and whether one prints;
-- `PlanRehashSpec`: the `(&str, u32)` copy of `reserve_rehash`'s contract (`RehashSpecFor`), a
-  hypothesis of this package (its walk is open, as the links' copy);
+- `PlanRehashSpec`: the `(&str, u32)` copy of `reserve_rehash`'s contract (`RehashSpecFor`'s pre-
+  and postcondition over the entries `planIdxE`, the names' bytes in the hint memory, apart from what
+  the call writes, `HintsApart`), a hypothesis of this package (its walk is open);
 - `planGrowSym`: the `grow_one` the names' `Vec` grows by, `RawVec<Vec<Drow>>`'s (24-byte elements,
   aligned to 8, as `(&str, usize)`).
 -/
@@ -78,11 +79,36 @@ ingested as `ProverX64V3Clmul.Execute.ExecuteFoldClosure0`. -/
 def planRehashLabel : Label :=
   "_RINvMs6_NtCs3BTM885nGDo_9hashbrown3rawINtB6_8RawTableTRemEE14reserve_rehashNCINvNtB8_3map11make_hasherBQ_mINtNtCskADBYZwJmSU_4core4hash18BuildHasherDefaultNtNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu7execute4FoldEE0EB2z_"
 
+/-- **An index entry at `b`** in memory `d`, the hint memory `HM`: its 24 bytes (`encIdx`), and the
+name's bytes at its pointer, not wrapping around and in `HM` (the copy hashes the key by reading
+them through the pointer). -/
+def planIdxE (HM : BitVec 64 → Prop) (d : DataMem) (b : BitVec 64) (k : List UInt8) (v : IdxVal) :
+    Prop :=
+  BytesAt d b (encIdx k v) ∧ BytesAt d v.1 k ∧ NoWrap v.1 k.length ∧
+    ∀ i < k.length, HM (v.1 + BitVec.ofNat 64 i)
+
+/-- The index's `reserve_rehash`'s constant pool, `.LCPI273_0`: sixteen `DELETED` bytes. -/
+def planRehashPools : List (Label × List UInt8) := [(".LCPI273_0", List.replicate 16 ctrlDeleted)]
+
+/-- **The hint memory apart from what `reserve_rehash` writes**, the runtime at `σ`, the call's `S`
+bytes of stack at `m`: no byte of `HM` the runtime's, in a live block (the old table's and the new
+one's among them), the header's at RDI, the call's stack or a GOT slot's. -/
+def HintsApart [Kraken.Labels] (HM : BitVec 64 → Prop) (σ : RtState) (S : Nat) (m : MachineData) :
+    Prop :=
+  ∀ q, HM q → ¬ σ.own q ∧ (∀ b ∈ σ.live, ¬ InRange b.1 b.2 q) ∧ ¬ InRange (reg m .rdi) 32 q ∧
+    ¬ scratchRet m S q ∧ GotApart q 1
+
 /-- **The index's `reserve_rehash` contract**: one more entry, for the 24-byte entries of
-`(&str, u32)` hashed by `Fold`. A hypothesis of this package: the copy's walk is open. -/
+`(&str, u32)` hashed by `Fold`, each name's bytes in the hint memory `HM` (`planIdxE`), apart from
+what the call writes (`HintsApart`): `RehashSpecFor`'s pre- and postcondition with that one more
+fact at the entry, which `RehashSpecFor`'s `extra` cannot state (it sees neither the runtime's state
+nor the stack). A hypothesis of this package: the copy's walk is open. -/
 def PlanRehashSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  RehashSpecFor (K := List UInt8) (V := IdxVal) planRehashLabel 24 1 encIdx foldHashStr
-    (fun _ ↦ True) rt S
+  ∀ (HM : BitVec 64 → Prop) σ ctrl (t : RawTable (List UInt8) IdxVal) mp,
+    SpecOrStop (Kraken.label! planRehashLabel)
+      (fun m ↦ TablePre 24 (planIdxE HM) foldHashStr planRehashPools (fun _ ↦ True) rt S σ ctrl t mp m ∧
+        HintsApart HM σ S m)
+      (TablePost 24 (planIdxE HM) foldHashStr 1 rt S σ ctrl t mp)
 
 /-- `RawVec<Vec<trace::Drow>>::grow_one`: the names' `Vec<(&str, usize)>` grows by it (the same
 24-byte elements aligned to 8). -/
