@@ -236,10 +236,6 @@ structure L17 (j : Nat) (st : MachineState) : Prop extends FillSt rt S σ0 dim m
   filled : Filled st.data.dmem B j
   lt : j < dim
 
-omit [Host] in
-theorem l17_word : ∀ i < 8, findWrite 0 (0 + i) l17.out.mem = some (.bin .shl .W64 (.reg .rcx) (.reg .rax), i) := by
-  decide +kernel
-
 /-- **An iteration of the scalar loop**: word `j` written, then the head again or `b18`. -/
 theorem l17_step (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {j : Nat} {st : MachineState}
     (h : L17 k rt S σ0 dim m0 σ B j st) :

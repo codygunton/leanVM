@@ -156,6 +156,46 @@ theorem core_step (c : Env0 rt S σ0 dim m0) {d d' : MachineData} {S' : SState} 
   rw [inRange_iff (by rw [Sym.toNat_add_ofNat _ _ (by omega)]; omega), Sym.toNat_add_ofNat _ _ (by omega)] at hp
   exact scratch_of_sub hr.1 (by omega) (by omega)
 
+/-- **A table of the read-only data along the run**: its bytes, mapped and not wrapping around, apart from the frame,
+aligned, its bytes mapped at the entry and not the runtime's. -/
+theorem Env0.table (c : Env0 rt S σ0 dim m0) {d : DataMem} (ht : Traj rt S σ0 m0 σ d) {t : Label × List UInt8}
+    (h : t ∈ standardTables) :
+    BytesAt d (Kraken.label! t.1).toBitVec t.2 ∧ Mapped d (Kraken.label! t.1).toBitVec t.2.length ∧
+      NoWrap (Kraken.label! t.1).toBitVec t.2.length ∧
+      Apart (frameLo m0) 6648 (Kraken.label! t.1).toBitVec t.2.length ∧
+      (Kraken.label! t.1).toBitVec.toNat % tableAlign t.1 = 0 ∧
+      ∀ i < t.2.length, (m0.dmem.get? ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i)).isSome ∧
+        ¬ σ0.own ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i) := by
+  obtain ⟨hB, ⟨hM, hW, hA⟩, hal⟩ := c.pre.2.2.1 t h
+  have hreg := c.pre.2.2.2.1
+  have hmem : ((Kraken.label! t.1).toBitVec, t.2.length) ∈ (reg m0 .rdi, nttBytes) :: tableRegions standardTables :=
+    List.mem_cons_of_mem _ (List.mem_map.mpr ⟨t, h, rfl⟩)
+  have hown : ∀ i < t.2.length, ¬ σ0.own ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i) :=
+    (hreg.1 _ hmem).2.1
+  have hout : Apart (reg m0 .rdi) nttBytes (Kraken.label! t.1).toBitVec t.2.length :=
+    List.rel_of_pairwise_cons hreg.2 (List.mem_map.mpr ⟨t, h, rfl⟩)
+  have hr := c.rsp
+  have hS := c.hS
+  have hlo := c.frameLo_toNat
+  unfold NoWrap at hW
+  have hA' : Apart (frameLo m0) 6648 (Kraken.label! t.1).toBitVec t.2.length := by
+    unfold Apart at hA ⊢
+    rw [stackOf, toNat_sub_of_le hr.1] at hA
+    omega
+  have hOut : (reg m0 .rdi).toNat + nttBytes ≤ 2 ^ 64 := (hreg.1 _ List.mem_cons_self).1.1
+  refine ⟨fun i hi => ?_, fun i hi => ht.kept _ (hM i hi), hW, hA', hal, fun i hi => ⟨hM i hi, hown i hi⟩⟩
+  rw [ht.same _ fun hal' => ?_]
+  · exact hB i hi
+  rcases hal' with h1 | h1 | h1 | h1
+  · exact hown i hi h1
+  · unfold scratch at h1
+    refine (Apart.not_inRange (by unfold Apart at hA ⊢; rw [stackOf] at hA; omega) hW
+      (by unfold NoWrap; rw [toNat_sub_of_le hr.1]; omega) hi) (inRange_sub_mono (n := S) (n' := S)
+      (by omega) (by omega) (by omega) h1)
+  · exact Apart.not_inRange hout.symm hW hOut hi h1
+  · have := hM i hi
+    simp_all
+
 end
 
 end

@@ -31,6 +31,12 @@ def vin (r : RegMm) (S : SState) : SState := S.setVReg r (mkLanes 8 (Sym.vreg r)
 def kw (r : Nat) (ws : List Nat) (S : SState) : SState :=
   ws.zipIdx.foldl (fun S (w, j) => S.withKnownBytes r (8 * j) 8 (.lit w)) S
 
+/-- The pools `b8 + q` reads, literal so that the kernel need not print numbers. -/
+def unrollLabels : Nat → List Label
+  | 0 => [".LCPI615_0", ".LCPI615_1", ".LCPI615_2", ".LCPI615_3"]
+  | 1 => [".LCPI615_4", ".LCPI615_5", ".LCPI615_6", ".LCPI615_7"]
+  | _ => [".LCPI615_8", ".LCPI615_9", ".LCPI615_10", ".LCPI615_11"]
+
 /-- The powers `2^(4j) .. 2^(4j+3)`. -/
 def pow4 (j : Nat) : List Nat := (List.range 4).map fun t => 2 ^ (4 * j + t)
 
@@ -39,7 +45,7 @@ block), the four pools
 `.LCPI615_(4q) ..`, read-only, 32-byte aligned. -/
 def unrollS (q : Nat) : SState :=
   (initRo [2, 3, 4, 5] [6648, 128, 32, 32, 32, 32] [(.rsp, .ptr 0 8)]
-      ((List.range 4).map fun t => (s!".LCPI615_{4 * q + t}", 2 + t))
+      (((unrollLabels q).zip [2, 3, 4, 5]))
       ((List.range 4).map fun t => alignFact (2 + t) 32)
       [(.reg .rcx, 1, -(128 * q : Int)), (.load 0 16 8, 1, -(128 * q : Int))])
     |> kw 2 (pow4 (4 * q)) |> kw 3 (pow4 (4 * q + 1)) |> kw 4 (pow4 (4 * q + 2)) |> kw 5 (pow4 (4 * q + 3))
@@ -172,6 +178,9 @@ theorem frame_rsp : f3.out.reg .rsp = some (.ptr 0 8) ∧ f4.out.reg .rsp = some
     f8.out.reg .rsp = some (.ptr 0 8) ∧ f9.out.reg .rsp = some (.ptr 0 8) ∧ f10.out.reg .rsp = some (.ptr 0 8) ∧
     f11.out.reg .rsp = some (.ptr 0 8) ∧ f12.out.reg .rsp = some (.ptr 0 8) ∧ f13.out.reg .rsp = some (.ptr 0 8) ∧
     f15.out.reg .rsp = some (.ptr 0 8) ∧ f16.out.reg .rsp = some (.ptr 0 8) := by decide +kernel
+
+theorem l17_word : ∀ i < 8, findWrite 0 (0 + i) l17.out.mem = some (.bin .shl .W64 (.reg .rcx) (.reg .rax), i) := by
+  decide +kernel
 
 theorem stop1_exit : stop1.exit = .call "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" := by decide +kernel
 
