@@ -84,7 +84,7 @@ theorem inLim_cls (P : r.Pre) {env : Env} (h0 : env.regions[0]? = some (r.c.R - 
       omega
     · have e2 : (r.c.R + 1152#64).toNat = r.c.R.toNat + 1152 := by
         rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
-      have := (ProverX64V3Clmul.Runtime.inRange_iff (by rw [e2]; omega)).1 hrw
+      have := (ProverX64V3Clmul.Runtime.inRange_iff (by rw [e2]; omega)).1 (rowsArea_wide hrw)
       rw [e2] at this
       omega
   · rw [e, h1] at hb
@@ -120,7 +120,7 @@ theorem W_rows (P : r.Pre) {p : BitVec 64} (hW : r.W p) :
     · obtain ⟨-, -, htop⟩ := frame_nums P
       have e2 : (r.c.R + 1152#64).toNat = r.c.R.toNat + 1152 := by
         rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
-      have h2 := (ProverX64V3Clmul.Runtime.inRange_iff (by rw [e2]; omega)).1 ha
+      have h2 := (ProverX64V3Clmul.Runtime.inRange_iff (by rw [e2]; omega)).1 (rowsArea_wide ha)
       rw [e2] at h2
       omega
     · have hap : Apart b.1 b.2 (rspOf r.m - BitVec.ofNat 64 (r.c.S + 8)) (r.c.S + 8 + 8) := by
