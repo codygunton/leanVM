@@ -237,11 +237,6 @@ def PpB (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ cc cb sb t0, InSeg c g cc (sb ++ cb) (F0 c) d ∧ PredG c g ∧ SpillG c g ∧
     Curs c g cc cb d.dmem ∧ SeedsAt c g t0 (c.args0 cc) sb d.dmem
 
-/-- Before the first group's load: as after `Prediction::args`, the table not empty. -/
-def Pg0 (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ cc cb sb t0, InSeg c g cc (sb ++ cb) (F0 c) d ∧ PredG c g ∧ SpillG c g ∧
-    Curs c g cc cb d.dmem ∧ SeedsAt c g t0 (c.args0 cc) sb d.dmem ∧ t0.items ≠ 0
-
 end
 
 /-! ## The `retain` loops -/
@@ -271,13 +266,14 @@ def fullBits (t : RawTable Nat Cell) (G : Nat) : Nat :=
     if 16 * G + j ≤ t.mask ∧ t.Full (16 * G + j) then 2 ^ j else 0).sum
 
 /-- **hashbrown's full-bucket iterator** over `t0` (control bytes at `ctrl`) after `v` full
-buckets: in group `G`, below bit `j0` done; ghost 77 the group's bitmask from `j0` (its low 16
+buckets, a full bucket left to visit: in group `G`, below bit `j0` done; ghost 77 the group's bitmask from `j0` (its low 16
 bits), 75 the next group's control bytes, 76 the group's buckets' end, 72 the full buckets left;
 70 and 71 the table's `items` and `growth_left`. -/
 structure Iter (t0 : RawTable Nat Cell) (ctrl : BitVec 64) (g : Nat → BitVec 64) (G j0 v : Nat) :
     Prop where
   j0le : j0 ≤ 16
   grp : 16 * G ≤ t0.mask
+  more : v < t0.fullList.length
   vis : v = (t0.fullList.filter (· < 16 * G + j0)).length
   bits : (g 77).toNat % 2 ^ 16 = fullBits t0 G >>> j0 <<< j0
   next : g 75 = ctrl + BitVec.ofNat 64 (16 * (G + 1))
@@ -296,6 +292,13 @@ structure BodyAt (d : DataMem) (ctrl : BitVec 64) (t : RawTable Nat Cell) (cf : 
 
 section
 variable [GPowTable T] [SharedGPowTable T] [Kraken.Labels]
+
+/-- **Before the first group's load**: as after `Prediction::args`, the table not empty; its body
+in memory (`BodyAt`), its header the cut's words. -/
+def Pg0 (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ cc cb sb t0, InSeg c g cc (sb ++ cb) (F0 c) d ∧ PredG c g ∧ SpillG c g ∧
+    Curs c g cc cb d.dmem ∧ SeedsG g t0 sb ∧ t0.Rep foldHash (c.args0 cc) ∧
+    BodyAt d.dmem (g 61) t0 t0.ctrl ∧ t0.items ≠ 0
 
 /-- **In a `retain` loop**, `v` full buckets of the table `t0` visited (`Iter` at group `G`, from
 bit `j0`); the table `retainTo t0 v` in memory (control bytes `cf`, which an erase in progress
@@ -371,9 +374,10 @@ def PrE (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
       (retCells c cc t0 (v + 1)) d ∧
     RtCur t0 g G j0 v j ∧ RtErase t0 g (16 * G + j)
 
-/-- **`erase`'s values**: the control byte it writes (ghost 92) and the `growth_left` after (93). -/
+/-- **`erase`'s values**: the control byte it writes (ghost 92's low byte, which the stores
+truncate to) and the `growth_left` after (93). -/
 structure RtDel (t0 : RawTable Nat Cell) (g : Nat → BitVec 64) (v i : Nat) : Prop where
-  byte : g 92 = BitVec.ofNat 64 ((retainTo t0 v).eraseCtrl i).toNat
+  byte : (g 92).setWidth 8 = ((retainTo t0 v).eraseCtrl i).toBitVec
   growth : (g 93).toNat = ((retainTo t0 v).erase i).growth
 
 /-- Before bucket `i`'s control byte (`delA`, `delB`). -/
