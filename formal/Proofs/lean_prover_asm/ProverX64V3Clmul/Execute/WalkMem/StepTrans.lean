@@ -145,13 +145,11 @@ theorem Step.trans (hon1 : On c s1 L1 m1) (hon2 : On c s2 L2 m2) (h1 : Step c s1
     refine ProverX64V3Clmul.Execute.WalkMem.frame_absorb (G' := InRegions s2.blocks)
       ((ProverX64V3Clmul.KeccakGkr.Frame.trans h1.frame h2.frame).mono (fun p hp ↦ ?_)
         (fun _ h ↦ h)) (fun p hp ↦ ?_)
-    · rcases hp with (hp | hp) | (hp | hp)
+    · rcases hp with (hp | hp | hp) | hp
       · exact .inl hp
-      · rcases hp with hp | hp
-        · exact .inr (.inl (tableMem_mono h2.table hp))
-        · exact .inr (.inr hp)
-      · exact .inl hp
-      · exact .inr hp
+      · exact .inr (.inl (tableMem_mono h2.table hp))
+      · exact .inr (.inr hp)
+      · exact hp
     · rcases h1.gift_src (.inr (.inr hp)) with h' | h' | h'
       · exact .inl h'
       · exact .inr (.inl h')

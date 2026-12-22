@@ -229,7 +229,7 @@ def TakenAt (c : Ctx) (s : LS) (d : DataMem) : Prop :=
 
 /-- **The objects hold the loop's state `s`** in `d`: the `Mem` (`MemFullAt`), `fp` and
 `next_free`, the taken streams and counts, the `RowSet` in the frame (`RowSetAt`), the
-`Vec<Lanes>`, the steps (`Held`), the run's parts taken (`RunTaken`); the plan (`Shared`, whose layout is `c.ph`'s: `PlanAt`); `TABLE`; the blocks live, the regions
+`Vec<Lanes>`, the steps (`Held`), the run's parts taken (`RunTaken`); the plan (`Shared`, whose layout is `c.ph`'s: `PlanAt`) and the `Mem`'s program pointer (`728`); `TABLE`; the blocks live, the regions
 pairwise apart, none the runtime's or a GOT slot, apart from `TABLE`, the constants, the read-only
 data (the jump tables, `JtAt`) and the plan's reads; all but the frame apart from the callees'
 stack below it (`stack`). -/
@@ -243,6 +243,7 @@ structure Held [Host] (c : Ctx) (s : LS) (d : DataMem) : Prop where
   held : c.K.Held d c.rows c.la s.es s.ks (rowSetBlocks s.rh ++ s.hk.block lanesBytes)
   places : RunTaken d c.ra
   shared : c.K.Shared d c.pl c.plan c.prog c.ph
+  prog : WordAt d (c.ma + 728#64) 8 c.ph.program.toNat
   table : DlogTableAt s.σ d s.tb
   live : BlocksLive s.σ d s.blocks
   mapped : ∀ r ∈ c.fixedRegs, Mapped d r.1 r.2

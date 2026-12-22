@@ -734,9 +734,11 @@ theorem LS.blocks_eq (s : LS) : s.blocks = s.hm.blocks s.mem ++ s.otherBlocks :=
   simp only [LS.blocks, LS.otherBlocks, List.append_assoc]
 
 /-- **`Held` with a new `Mem` value** `x` in the same blocks: `Held` stays where memory agrees on
-what it reads besides the `Mem` (`HeldReadsX`), the `Mem` in memory as `x` (`MemFullAt`). -/
+what it reads besides the `Mem` (`HeldReadsX`), the `Mem` in memory as `x` (`MemFullAt`), its
+program pointer (`728`) kept. -/
 theorem Held.of_mem (H : Held c s d) (hk : Kept d d') {x : ProverAsm.Model.Execute.Mem GPow}
     (hM : MemFullAt d' c.ma s.hm x) (hb : s.hm.blocks x = s.hm.blocks s.mem)
+    (hprog : ∀ p, InRange (c.ma + 728#64) 8 p → d'.get? p = d.get? p)
     (hag : ∀ p, HeldReadsX c s p → d'.get? p = d.get? p) :
     Held c { s with mem := x } d' := by
   have hbls : ({ s with mem := x } : LS).blocks = s.blocks := by
@@ -795,6 +797,7 @@ theorem Held.of_mem (H : Held c s d) (hk : Kept d d') {x : ProverAsm.Model.Execu
         (fun hr ↦ hob (fun r hr ↦ ho.2.2.2 hr) p ⟨r, hr, hp⟩)
     places := runTaken_of_agree H.places fun p hp ↦ hag p (.inr (.inr (.inr (.inl hp))))
     shared := c.K.shared_frame _ _ _ _ _ _ H.shared hreads
+    prog := wordAt_of_agree0 H.prog (le_refl _) hprog
     table := ProverX64V3Clmul.Hints.DlogTableAt.of_agree H.table hk fun p hp ↦
       hag p (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl hp)))))))))
     live := hbls ▸ fun b hb ↦ ⟨(H.live b hb).1, fun i hi ↦ hk _ ((H.live b hb).2.1 i hi),
@@ -816,6 +819,18 @@ theorem Held.of_mem (H : Held c s d) (hk : Kept d d') {x : ProverAsm.Model.Execu
     empty := ⟨hregs ▸ hemp, H.empty.2⟩
     stack := hbls ▸ H.stack }
 
+omit [Host] in
+/-- The `Mem`'s program pointer's bytes are among those `MemFullAt` reads. -/
+theorem memRead_prog {ma p : BitVec 64} (hnw : NoWrap ma memBytes) (hp : InRange (ma + 728#64) 8 p) :
+    MemRead ma p := by
+  unfold NoWrap at hnw
+  have hM : memBytes = 768 := rfl
+  rw [hM] at hnw
+  have h7 : (ma + 728#64).toNat = ma.toNat + 728 := by
+    rw [BitVec.toNat_add, show (728#64).toNat = 728 from rfl, Nat.mod_eq_of_lt (by omega)]
+  rw [inRange_iff (by rw [h7]; omega), h7] at hp
+  exact .inl (by rw [inRange_iff (by omega)]; omega)
+
 /-- **`Held` stays** where memory agrees on what it reads (`HeldReads`), none of it unmapped. -/
 theorem Held.of_agree (H : Held c s d) (hk : Kept d d')
     (hag : ∀ p, HeldReads c s p → d'.get? p = d.get? p) : Held c s d' := by
@@ -826,7 +841,10 @@ theorem Held.of_agree (H : Held c s d) (hk : Kept d d')
         (fun r hr ↦ LS.mem_blocks.1 hr) hp)))))))
     · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl hp)))))))
     · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl hp)))))))))
-  refine Held.of_mem (x := s.mem) H hk hM rfl fun p hp ↦ hag p ?_
+  refine Held.of_mem (x := s.mem) H hk hM rfl (fun p hp ↦ hag p (.inr (.inr (.inr (.inl
+    (memRead_prog (H.disj.1 (c.ma, memBytes) (List.mem_append_left _ (by simp [Ctx.fixedRegs])))
+      hp))))))
+    fun p hp ↦ hag p ?_
   rcases hp with hp | hp | hp | hp | hp | hp | ⟨hm0, hp⟩ | hp | hp | hp
   · exact .inl hp
   · exact .inr (.inl hp)

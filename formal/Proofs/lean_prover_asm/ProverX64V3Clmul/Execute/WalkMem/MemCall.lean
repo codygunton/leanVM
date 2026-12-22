@@ -122,6 +122,7 @@ theorem Held.of_call (H : Held c s d) (hk : Kept d d') {σ' : RtState}
     (hts : TableStep s.tb tb') (hemp : hm'.t.mask = 0 → s.hm.t.mask = 0 ∧ hm'.ctrl = s.hm.ctrl)
     (hbaby : BabyBlocksPos)
     (hcs : ∀ q ∈ constRegs, Safe s.σ d (InRegions (s.hm.blocks s.mem)) q)
+    (hprog : WordAt d' (c.ma + 728#64) 8 c.ph.program.toNat)
     (hag : ∀ p, HeldReadsY c s p → d'.get? p = d.get? p) :
     Held c { s with σ := σ', mem := x', hm := hm', tb := tb' } d' := by
   -- The regions: the others and the `Mem`'s, before and after.
@@ -288,6 +289,7 @@ theorem Held.of_call (H : Held c s d) (hk : Kept d d') {σ' : RtState}
           (fun hr ↦ hO (fun r hr ↦ ho.2.2.2 hr) p ⟨r, hr, hp⟩)
       places := runTaken_of_agree H.places fun p hp ↦ hag p (.inr (.inr (.inr (.inl hp))))
       shared := c.K.shared_frame _ _ _ _ _ _ H.shared hreads
+      prog := hprog
       table := hM.table
       live := ?live
       mapped := fun r hr i hi ↦ hk _ (H.mapped r hr i hi)
@@ -471,8 +473,8 @@ theorem On.of_memCall {L : Nat} {m0 m m' : MachineData} (h : On c s L m0)
       On c { s with σ := σ', mem := x', hm := hm', tb := tb' } L m' ∧
       Step c s { s with σ := σ', mem := x', hm := hm', tb := tb' } eb m0 m' ∧ ret hm' m' ∧
       ∀ p, InRange c.R walkFrame p → ¬ Wc p → m'.dmem.get? p = m.dmem.get? p := by
-  obtain ⟨hdf', σ', hm', tb', ⟨hsv, hinv, hla, hso, -, hgs⟩, -, hown, hM, hts, hemp, hls, hhd, hth,
-    hret⟩ := hpost
+  obtain ⟨hdf', σ', hm', tb', ⟨hsv, hinv, hla, hso, -, hgs⟩, hkept, hown, hM, hts, hemp, hls, hhd,
+    hth, hret⟩ := hpost
   have H := h.held
   have H1 : Held c s m.dmem := H.of_agree hk0 fun p hp ↦ hs0 p fun hw ↦ (hW0 p hw).2.1 hp
   have hk1 : Kept m.dmem m'.dmem := hsv.2
@@ -791,7 +793,11 @@ theorem On.of_memCall {L : Nat} {m0 m m' : MachineData} (h : On c s L m0)
         (fun hpm ↦ not_inRange_of_apart (H.ro _ hMemR q hq) hnwM hnwq hpm hpq)
         (not_inRange_of_apart (H.stack.2.2 q hq) hnwq hnwS hpq)
         (offTab hnwq (H.roTable q hq) p hpq) hnc).1
-  have hheld := H1.of_call hk1 hM hown hls hnwOld hnewS hts hemp hbaby hcs hag
+  have hprog : WordAt m'.dmem (c.ma + 728#64) 8 c.ph.program.toNat :=
+    H1.prog.of_agree fun i hi ↦ by
+      rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+      exact hkept (728 + i) (.inl ⟨by omega, by omega⟩)
+  have hheld := H1.of_call hk1 hM hown hls hnwOld hnewS hts hemp hbaby hcs hprog hag
   -- The fixed locals.
   have hso8 : ∀ w ∈ slotOffs, 8 ≤ w.1 ∧ w.1 + w.2 ≤ 2688 := by decide
   have hslots : ∀ p, slotBytes c p → m'.dmem.get? p = m0.dmem.get? p := by
