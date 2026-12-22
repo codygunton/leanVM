@@ -100,7 +100,7 @@ state `written`, `counts` their maximum; its word's lanes at `96(%rsp)`, `104(%r
 count at `448(%rsp)`; R12 to R15 kept; RDI the `Mem`; `S2`'s RBX the unwritten reads' length. -/
 public theorem readA_leaves : ∀ S ∈ [rA.S1, rA.S2],
     writesWithin S (limA ++ [(2, 760, 764), (6, 24, 29)]) = true ∧
-    frameFree false [5] limA = true ∧
+    slotFree [5] limA = true ∧
     (∀ i < 4, findWrite 6 (24 + i) S.mem = some (E4.Deref.cntS, i)) ∧
     findWrite 6 28 S.mem = some (.lit 2, 0) ∧
     (∀ i < 4, findWrite 2 (760 + i) S.mem = some (E4.Deref.maxS, i)) ∧
@@ -123,7 +123,7 @@ public theorem readA_panic : rA.S0.mem = [] := by decide +kernel
 `32`-bit truncated (`Set.cntS`); the word's lanes at `48(%rsp)`, `56(%rsp)`, RBX, the old count in
 R14; RBP, R13, R15 kept; `S2`'s R12 the unwritten reads' length. -/
 public theorem readB_leaves : ∀ S ∈ [rB.S1, rB.S2],
-    writesWithin S (limB ++ [(2, 760, 764), (6, 24, 29)]) = true ∧
+    writesWithin S (limB ++ [(2, 760, 764), (6, 24, 29)]) = true ∧ slotFree [5] limB = true ∧
     (∀ i < 4, findWrite 6 (24 + i) S.mem = some (Set.cntS, i)) ∧
     findWrite 6 28 S.mem = some (.lit 2, 0) ∧
     (∀ i < 4, findWrite 2 (760 + i) S.mem = some (Set.maxS, i)) ∧

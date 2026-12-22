@@ -51,12 +51,16 @@ theorem XRun.same (h0 : On c s0 L m0) (h : XRun c s0 L m0 s m) {m' : MachineData
       (fun p _ ↦ by rw [hd]) (fun _ hp ↦ hp.elim))
     fun p _ ↦ by rw [hd]
 
-/-- A frame word above `R` a step keeps. -/
-theorem wordAt_frame {m m' : MachineData} (hnw : NoWrap (c.R - 8#64) frameBytes)
-    (hfr : ∀ p, InRange c.R walkFrame p → m'.dmem.get? p = m.dmem.get? p) {o n v : Nat}
-    (hle : o + 8 + n ≤ frameBytes) (hn : 0 < n) (hw : WordAt m.dmem (c.slot o) n v) :
-    WordAt m'.dmem (c.slot o) n v :=
-  wordAt_keep hw fun p hp ↦ hfr p (slot_above hnw hle hn hp)
+/-- **The cut carried** by a step that keeps the fixed locals, given the words it keeps. -/
+theorem XRun.of_slots (h0 : On c s0 L m0) (h : XRun c s0 L m0 s m) {s' : LS} {m' : MachineData}
+    (hon : On c s' L m') (hst : Step c s s' [] m m') (hk : KeepsSlots c m m')
+    (h20 : WordAt m'.dmem (c.slot 20) 4 s0.r.pc)
+    (h72 : WordAt m'.dmem (c.slot 72) 8 c.ph.program.toNat)
+    (h1232 : WordAt m'.dmem (c.slot 1232) 8 s0.r.steps)
+    (h1264 : WordAt m'.dmem (c.slot 1264) 8 (s0.r.bytecodeCount s0.r.pc - 1)) :
+    XRun c s0 L m0 s' m' :=
+  ⟨hon, Step.trans h0 h.on h.step hst, fun p hp ↦ (hk p hp).trans (h.keeps p hp), h20, h72, h1232,
+    h1264⟩
 
 end
 
