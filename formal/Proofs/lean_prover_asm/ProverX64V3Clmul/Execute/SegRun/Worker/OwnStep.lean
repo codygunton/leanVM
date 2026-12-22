@@ -432,7 +432,7 @@ theorem own_call (he : c.Entry) (hS : ownFrame ≤ c.S)
   have hmask := retain_mask hrep keepSeed
   have hbm : t0.mask < 2 ^ 63 ∧ BodyAt st2.data.dmem (g 61) (t0.retain keepSeed)
       (t0.retain keepSeed).ctrl := by
-    rcases hs.blk with ⟨hm0, hi0, hctrl, rfl⟩ | hsb
+    rcases hs.blk with ⟨hm0, hi0, hctrl, rfl⟩ | ⟨-, hsb⟩
     · have hnil := fullList_nil hrep hi0
       have hT : t0.retain keepSeed = t0 := retain_nil hnil _
       refine ⟨by omega, hbody.align, fun j hj ↦ ?_, fun i hi hf ↦ ?_⟩

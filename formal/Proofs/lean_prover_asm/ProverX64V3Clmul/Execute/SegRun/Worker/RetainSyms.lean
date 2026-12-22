@@ -12,7 +12,7 @@ evaluates them. Region 16 (and 17) is an edge's window on the control bytes.
 
 namespace ProverX64V3Clmul.Execute.SegRun.Worker
 
-open NativeRustcX64
+open NativeRustcX64 NativeRustcX64.Sym
 
 @[expose] public section
 
