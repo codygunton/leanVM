@@ -122,7 +122,7 @@ theorem SeedBlk.retain {ctrl : BitVec 64} {t : RawTable Nat Cell} {sb : List Reg
     ((t.retain q).mask = 0 ∧ sb = [] ∧ ctrl = addrOf emptyGroupLabel) ∨
       sb = [cellTableBlock ctrl (t.retain q).mask] := by
   rw [retain_mask]
-  rcases h with ⟨h1, -, h3, h4⟩ | h
+  rcases h with ⟨h1, -, h3, h4⟩ | ⟨-, h⟩
   · exact .inl ⟨h1, h4, h3⟩
   · exact .inr h
 

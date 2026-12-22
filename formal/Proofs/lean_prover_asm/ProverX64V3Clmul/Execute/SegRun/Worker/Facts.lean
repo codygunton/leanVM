@@ -206,10 +206,11 @@ end
 abbrev Call.seedsA (c : Call T) : BitVec 64 := c.fr.base + 192#64
 
 /-- **The seeds' table `t`'s block `sb`**: hashbrown's static empty table (its control bytes the
-static empty group, no block), or its allocated block. -/
+static empty group, no block), or its allocated block, of at least four buckets (hashbrown never
+allocates fewer). -/
 def SeedBlk [Kraken.Labels] (ctrl : BitVec 64) (t : RawTable Nat Cell) (sb : List Region) : Prop :=
   (t.mask = 0 ∧ t.items = 0 ∧ ctrl = addrOf Args.emptyGroupLabel ∧ sb = []) ∨
-    sb = [cellTableBlock ctrl t.mask]
+    (3 ≤ t.mask ∧ sb = [cellTableBlock ctrl t.mask])
 
 /-- **The seeds' table's ghosts**: its mask (ghost 62), `growth_left` (63) and `items` (64) as
 `Prediction::args` returned them (`argsRes`), its block `sb`. -/
