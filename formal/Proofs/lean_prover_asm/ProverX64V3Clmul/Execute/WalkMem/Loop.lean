@@ -1,0 +1,185 @@
+module
+
+public import ProverX64V3Clmul.Execute.WalkMem.Acc
+public import ProverX64V3Clmul.Execute.WalkMem.Model
+
+/-!
+# `walk::<Mem>`'s loop (x86-64): its invariant, its states, its pieces
+
+The loop's head `.LBB484_1` (directive 126) holds `LoopInv`: the loop's state `s` (`On`, the head's
+registers `HeadRegs`), the run since the entry (`Acc`), the model's walk from `s` the rest of the
+walk from the start (`Rel`), and the step limit `L` in its slot (`LimitOk`).
+
+A pass from the head's state `s0` (`Pass`: not halting, not stopping, under the limit) runs through
+these states, each a predicate on the machine:
+
+- `HintSt s0 i`: at hint handler `t`'s entry (`jtTarget 0 t`), the list's `i`th hint, `HintPre`;
+- `NextSt s0 i`: at the hint loop's next hint (`.LBB484_26`, 242), the first `i + 1` hints run;
+- `DispSt s0`: at the op's dispatch (`.LBB484_544`, 3251), every hint run;
+- `OpSt s0`: at op handler `t`'s entry (`jtTarget 2 t`), `OpPre` from the op's state (`opFrom`);
+- `BackSt s0`: at the back edge `.LBB484_856` (5720), the op run;
+- `HeadSt n`: at the head, `LoopInv` with `n` steps.
+
+The exits: `ErrSt` at the error exit (`.LBB484_1099`, 7658), the result an error and the model's
+walk failing; `Ret`, returned with `WalkMemPost`.
+
+The loop's own code is the obligations `Pieces` (the prologue, the head, the hint loop's next hint,
+the dispatch, the back edge, the error exit); the handlers' are `HandlerOk`. `walk_spec` chains
+them into `WalkMemSpec`.
+-/
+
+namespace ProverX64V3Clmul.Execute.WalkMem
+
+open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
+open LeanVM LeanVM.Parameters LeanVM.Semantics
+open ProverAsm.Model.Execute (Mem Run Plan Stop ExecError RHint Op Fault HintList runHint runOp walk
+  walkEmits walkHead hintStep maxSteps emitOf)
+open ProverAsm.Model.Hints (GPow)
+open ProverX64V3Clmul.Hints
+open ProverX64V3Clmul.Execute.SegRun (RunAt StreamAt runBytes walkResBytes ErrAt)
+
+@[expose] public section
+
+/-! ## The invariant -/
+
+/-- **The model's walk from the loop's state** is the rest of the walk from the start: its result
+the same; the steps handed so far and from here the start's and the walk's. -/
+def Rel (c : Ctx) (a : Start) (s : LS) : Prop :=
+  walk c.plan c.stop s.ks s.mem s.r = walk c.plan c.stop a.x0.2.2 a.x0.1 a.x0.2.1 ∧
+    a.es0 ++ walkEmits c.plan c.prog c.stop a.x0.2.2 a.x0.1 a.x0.2.1 =
+      s.es ++ walkEmits c.plan c.prog c.stop s.ks s.mem s.r
+
+/-- The step limit `L` (`max(steps, MAX_STEPS)` from the entry) against the step count: the
+head's test `steps == L` is the model's `MAX_STEPS ≤ steps`. -/
+def LimitOk (L steps : Nat) : Prop := maxSteps ≤ L ∧ steps ≤ L ∧ (steps < L → L = maxSteps)
+
+/-- **The loop's invariant at its head** (`.LBB484_1`). -/
+structure LoopInv [Host] (c : Ctx) (a : Start) (L : Nat) (s : LS) (m : MachineData) : Prop where
+  on : On c s L m
+  regs : HeadRegs c s.r m
+  acc : Acc c a s [] m
+  rel : Rel c a s
+  lim : LimitOk L s.r.steps
+  pcLt : s.r.pc < 2 ^ 32
+  fpLt : s.r.fp < 2 ^ 32
+  wf : PlanWF c.plan
+
+/-- **A pass from the head's state `s0`**: the head's tests passed. -/
+structure Pass (c : Ctx) (a : Start) (L : Nat) (s0 : LS) : Prop where
+  rel : Rel c a s0
+  head : walkHead c.plan s0.r = .ok false
+  notReached : c.plan.reached c.stop s0.r = false
+  lim : s0.r.steps < L ∧ L = maxSteps
+  pcLt : s0.r.pc < c.plan.prog.size
+  fpLt : s0.r.fp < 2 ^ 32
+  wf : PlanWF c.plan
+
+/-- The hint loop's pointers are the pc's list's: its hints at `hp`, its streams' indices from
+`sp`. -/
+def ListPtrs (c : Ctx) (pc : Nat) (hp sp : BitVec 64) : Prop :=
+  0 < c.ph.atv pc ∧ hp = c.ph.lhp (c.ph.atv pc - 1) ∧
+    sp = c.ph.streams + BitVec.ofNat 64 (4 * c.ph.lfirst (c.ph.atv pc - 1))
+
+/-- The pass keeps the steps, the Keccak steps and the rows' headers. -/
+def Same (s0 s : LS) : Prop := s.ks = s0.ks ∧ s.es = s0.es ∧ s.rh = s0.rh ∧ s.hk = s0.hk
+
+/-! ## The states of a pass -/
+
+section
+variable [Host] (k : Nat) (c : Ctx) (a : Start) (L : Nat)
+
+/-- **At the loop's head** with `n` steps. -/
+def HeadSt (n : Nat) (st : MachineState) : Prop :=
+  st.pc = Host.addrOf (k + 126) ∧ ∃ s : LS, LoopInv c a L s st.data ∧ s.r.steps = n
+
+/-- **At hint handler `hintTag h`'s entry**, the `i`th hint `(h, sid)` of the pc's list `l`, the
+first `i` run from `s0` to `s`. -/
+def HintSt (s0 : LS) (i : Nat) (st : MachineState) : Prop :=
+  ∃ (s : LS) (l : HintList) (hp sp : BitVec 64) (h : RHint) (sid : Nat) (hi : i < l.hints.length),
+    Pass c a L s0 ∧ c.plan.lists s0.r.pc = some l ∧ l.hints[i] = (h, sid) ∧
+    hintsUpTo l.hints i s0.mem s0.r = .ok (s.mem, s.r) ∧ Same s0 s ∧ ListPtrs c s0.r.pc hp sp ∧
+    HintPre c s L i l.hints.length hp sp h sid st.data ∧ Acc c a s [] st.data ∧
+    st.pc = Host.addrOf (k + jtTarget 0 (hintTag h))
+
+/-- **At the hint loop's next hint** (`.LBB484_26`), the first `i + 1` hints of the pc's list `l`
+run from `s0` to `s`. -/
+def NextSt (s0 : LS) (i : Nat) (st : MachineState) : Prop :=
+  st.pc = Host.addrOf (k + 242) ∧
+  ∃ (s : LS) (l : HintList) (hp sp : BitVec 64), i < l.hints.length ∧
+    Pass c a L s0 ∧ c.plan.lists s0.r.pc = some l ∧
+    hintsUpTo l.hints (i + 1) s0.mem s0.r = .ok (s.mem, s.r) ∧ Same s0 s ∧
+    ListPtrs c s0.r.pc hp sp ∧ On c s L st.data ∧
+    IterLocals c s0.r.pc s0.r.steps s0.r.fp st.data.dmem ∧
+    HintLoop c i l.hints.length hp sp st.data.dmem ∧ Acc c a s [] st.data
+
+/-- **At the op's dispatch** (`.LBB484_544`), every hint of the pc run from `s0` to `s`; RBP the
+`Mem`. -/
+def DispSt (s0 : LS) (st : MachineState) : Prop :=
+  st.pc = Host.addrOf (k + 3251) ∧
+  ∃ s : LS, Pass c a L s0 ∧ (c.plan.hintsAt s0.r.pc).foldlM hintStep (s0.mem, s0.r) = .ok (s.mem, s.r) ∧
+    Same s0 s ∧ On c s L st.data ∧ IterLocals c s0.r.pc s0.r.steps s0.r.fp st.data.dmem ∧
+    reg st.data .rbp = c.ma ∧ Acc c a s [] st.data
+
+/-- **At op handler `opTag op`'s entry**: the hints of the pc run from `s0` to `(m1, r1)`, the op
+`op` the pc's, the loop in `s`, the op's state (`opFrom`). -/
+def OpSt (s0 : LS) (st : MachineState) : Prop :=
+  ∃ (s : LS) (m1 : Mem GPow) (r1 : Run) (op : Op), Pass c a L s0 ∧
+    (c.plan.hintsAt s0.r.pc).foldlM hintStep (s0.mem, s0.r) = .ok (m1, r1) ∧
+    c.plan.prog[r1.pc]! = op ∧ (s.mem, s.r) = opFrom m1 r1 ∧ s.ks = s0.ks ∧ s.es = s0.es ∧
+    OpPre c s L op st.data ∧ Acc c a s [] st.data ∧
+    st.pc = Host.addrOf (k + jtTarget 2 (opTag op))
+
+/-- **At the back edge** (`.LBB484_856`): the pass from `s0` run, the loop in `s` but for the step
+count (`s0`'s plus one at the head); EDI the pass's pc, the step count's slot `s0`'s. -/
+def BackSt (s0 : LS) (st : MachineState) : Prop :=
+  st.pc = Host.addrOf (k + 5720) ∧
+  ∃ s : LS, Pass c a L s0 ∧ Rel c a { s with r := { s.r with steps := s0.r.steps + 1 } } ∧
+    On c s L st.data ∧ Acc c a s [] st.data ∧ reg st.data .rdi = BitVec.ofNat 64 s0.r.pc ∧
+    s.r.pc = s0.r.pc + 1 ∧ s.r.fp < 2 ^ 32 ∧ WordAt st.data.dmem (c.slot 1232) 8 s0.r.steps
+
+/-- **At the error exit** (`.LBB484_1099`): the result an error owning `eb`, the model's walk
+failing. -/
+def ErrSt (st : MachineState) : Prop :=
+  st.pc = Host.addrOf (k + 7658) ∧
+  ∃ (s : LS) (eb : List Region), On c s L st.data ∧ Acc c a s eb st.data ∧
+    ErrAt st.data.dmem c.res eb ∧ ∃ e, walk c.plan c.stop a.x0.2.2 a.x0.1 a.x0.2.1 = .error e
+
+/-- **Returned** from the walk, `WalkMemPost` holding. -/
+def Ret (st : MachineState) : Prop :=
+  st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
+    WalkMemPost c.K c.rt c.S a.σ0 c.plan c.prog a.x0 a.es0 c.stop a.bl0 c.m0 st.data
+
+end
+
+/-! ## The loop's own code -/
+
+/-- **The loop's own code**, its code at `k`: from each state the next, or a stop.
+
+- `entry`: the prologue, from the walk's entry to the head, the context and start the entry's;
+- `head`: the head's tests: the halt or the stop (returned), the error exits, or a pass's first
+  state (the first hint, or the dispatch where the pc has none);
+- `next`: the hint loop's next hint, or the dispatch;
+- `disp`: the dispatch to the op's handler;
+- `back`: the back edge to the head, the step counted;
+- `err`: the error exit, the taken parts freed, returned. -/
+structure Pieces [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) (k : Nat) : Prop where
+  entry : ∀ σ plan prog x es stop bl tb m, WalkMemPre K rt S σ plan prog x es stop bl tb m →
+    Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨ ∃ (c : Ctx) (L : Nat),
+      c.K = K ∧ c.rt = rt ∧ c.S = S ∧ c.m0 = m ∧ c.plan = plan ∧ c.prog = prog ∧ c.stop = stop ∧
+      HeadSt k c ⟨σ, x, es, bl, tb⟩ L x.2.1.steps st) ⟨m, Host.addrOf k⟩
+  head : ∀ (c : Ctx) a L n st, c.K = K → c.rt = rt → c.S = S → HeadSt k c a L n st →
+    Eventually (step1 Host.exe) (fun st ↦ Ret c a st ∨ ErrSt k c a L st ∨ AtStop st ∨
+      ∃ s0 : LS, s0.r.steps = n ∧ (HintSt k c a L s0 0 st ∨ DispSt k c a L s0 st)) st
+  next : ∀ (c : Ctx) a L s0 i st, c.K = K → c.rt = rt → c.S = S → NextSt k c a L s0 i st →
+    Eventually (step1 Host.exe)
+      (fun st ↦ HintSt k c a L s0 (i + 1) st ∨ DispSt k c a L s0 st ∨ AtStop st) st
+  disp : ∀ (c : Ctx) a L s0 st, c.K = K → c.rt = rt → c.S = S → DispSt k c a L s0 st →
+    Eventually (step1 Host.exe) (fun st ↦ OpSt k c a L s0 st ∨ AtStop st) st
+  back : ∀ (c : Ctx) a L s0 st, c.K = K → c.rt = rt → c.S = S → BackSt k c a L s0 st →
+    Eventually (step1 Host.exe) (fun st ↦ HeadSt k c a L (s0.r.steps + 1) st ∨ AtStop st) st
+  err : ∀ (c : Ctx) a L st, c.K = K → c.rt = rt → c.S = S → ErrSt k c a L st →
+    Eventually (step1 Host.exe) (fun st ↦ Ret c a st ∨ AtStop st) st
+
+end
+
+end ProverX64V3Clmul.Execute.WalkMem
