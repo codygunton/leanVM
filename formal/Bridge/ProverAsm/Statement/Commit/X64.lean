@@ -192,18 +192,21 @@ def DispatchMem (S : Nat) (σ : RtState) (pool wp : BitVec 64) (T : Nat) (sc : S
 
 /-- The runtime after a call that dispatches: its invariant holds for `σ'`, the live blocks are apart from its
 memory and from each other and mapped, its GOT slots hold its functions (`GotSlots`), every live block but the
-scratches' lines is still live, and the workers' scratches hold some lines (`TlsScratch`, which the pool's
-dispatch gives back). -/
-def DispatchRt [Labels] (rt : Runtime) (σ σ' : RtState) (T : Nat) (sc : Scratches) (d : DataMem) : Prop :=
-  RtAt rt σ' d ∧ (∀ b ∈ σ.live, b ∉ sc.blocks T → b ∈ σ'.live) ∧
-    ∃ lines', TlsScratch σ' T sc.tbs sc.off lines' d
+scratches' lines is still live, and the workers' scratches hold the lines `lines'` (`TlsScratch`, which the
+pool's dispatch gives back). -/
+def DispatchRt [Labels] (rt : Runtime) (σ σ' : RtState) (T : Nat) (sc : Scratches)
+    (lines' : Nat → BitVec 64 × Nat) (d : DataMem) : Prop :=
+  RtAt rt σ' d ∧ (∀ b ∈ σ.live, b ∉ sc.blocks T → b ∈ σ'.live) ∧ TlsScratch σ' T sc.tbs sc.off lines' d
 
-/-- **The return of a call into code that dispatches**: the runtime after it (`DispatchRt`), the callee-saved
-registers and the mapped memory kept, and memory `d` up to `DispatchMem` and `W`. -/
+/-- **The return of a call into code that dispatches**, its memory stated against `d`: the runtime after it
+(`DispatchRt`, the scratches holding `lines'`), the callee-saved registers and the mapped memory kept, and memory
+`d` up to `DispatchMem` and `W`, but for the heap blocks handed out during the call and still live, no scratch line
+(`NewLive`, as the pool's `DrainPost`): their bytes are `d`'s, so that the blocks a claim allocates and keeps hold
+what `d` (its effect) says. -/
 def DispatchPost [Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (pool wp : BitVec 64) (T : Nat)
     (sc : Scratches) (W : BitVec 64 → Prop) (d : DataMem) (m m' : MachineData) : Prop :=
-  DispatchRt rt σ σ' T sc m'.dmem ∧ Saved m m' ∧
-    SameOutside d m'.dmem (fun p ↦ DispatchMem S σ pool wp T sc m p ∨ W p)
+  ∃ lines', DispatchRt rt σ σ' T sc lines' m'.dmem ∧ Saved m m' ∧
+    SameOutside d m'.dmem (fun p ↦ (DispatchMem S σ pool wp T sc m p ∧ ¬ NewLive σ σ' T sc.lines lines' p) ∨ W p)
 
 /-! ## `AdditiveNttF64::twiddle` -/
 
@@ -698,7 +701,8 @@ write. -/
 def RowsPost [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches)
     (N start numNtts : Nat) (lane : Nat → Array K) (positions : List Nat) (m m' : MachineData) : Prop :=
   let out := positions.flatMap fun q ↦ (List.range numNtts).map fun l ↦ codewordAt N start lane q l
-  ∃ σ' ptr cap, DispatchPost rt S σ σ' pool wp T sc (InRange (reg m .rdi) 24) m.dmem m m' ∧
+  ∃ σ' ptr cap, DispatchPost rt S σ σ' pool wp T sc (fun p ↦ InRange (reg m .rdi) 24 p ∨ InRange ptr (8 * cap) p)
+      m.dmem m m' ∧
     VecKAt m'.dmem (reg m .rdi) ptr out ∧ UsizeAt m'.dmem (reg m .rdi) cap ∧
     Fresh S σ σ' m m' ptr (8 * cap)
 
@@ -795,7 +799,7 @@ def CommitPost [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool 
   let nLanes := msg.length / 2 ^ (logN - 6); let rw := rowWordsOf nLanes
   let word := committedWord logN ρ msg
   ∃ σ' ev tb np, rspOf m' = rspOf m ∧ RegsAt loc.regs m m' ∧ SlotsAt (loc.slots m) m'.dmem ∧
-    DispatchRt rt σ σ' T sc m'.dmem ∧ Kept m.dmem m'.dmem ∧
+    (∃ lines', DispatchRt rt σ σ' T sc lines' m'.dmem) ∧ Kept m.dmem m'.dmem ∧
     SameOutside m.dmem m'.dmem (fun p ↦ DispatchMem S σ pool wp T sc m p ∨
       InRegions (loc.results m) p ∨ InRegions (loc.frame m) p) ∧
     DigestsAt m'.dmem (loc.root m) [treeRoot N word] ∧
