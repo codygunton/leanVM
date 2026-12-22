@@ -41,8 +41,9 @@ offsets from `R`. -/
 def frameW (c : HCtx) (rs : List (Nat × Nat)) (p : BitVec 64) : Prop :=
   InRange (c.R - 8#64) 8 p ∨ ∃ r ∈ rs, InRange (c.R + BitVec.ofNat 64 r.1) r.2 p
 
-/-- The registers the handlers keep: the callee-saved ones. -/
-def kept : List Reg64 := [.rbx, .rbp, .r12, .r13, .r14, .r15]
+/-- The register the handlers keep: R15, `free`'s GOT entry, which the walk loads once. RBX, RBP
+and R12 to R14 are their scratch, which the hint loop does not read after a hint. -/
+def kept : List Reg64 := [.r15]
 
 /-- The handlers' error exits: `.LBB520_1586` and `.LBB520_1550`. -/
 def errExits : List Nat := [9580, 9593]
