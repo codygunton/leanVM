@@ -5,12 +5,13 @@ public import ProverX64V3Clmul.Trace.Append.Mul
 public import ProverX64V3Clmul.Trace.Append.Set
 public import ProverX64V3Clmul.Trace.Append.Deref
 public import ProverX64V3Clmul.Trace.Append.Jump
+public import ProverX64V3Clmul.Trace.Append.KeccakCopy
 
 /-!
 # A table's dispatch's phases joined, in `RowSet::append` (x86-64)
 
-For the `MUL`, `SET`, `DEREF` and `JUMP` tables (`Tbl.PubStd`), whose dispatches are one code but
-for a few constants. The tasks (`Tasks.lean`) end at `Tbl.iEnd` (`TEnd`; `.LBB507_222` for `SET`),
+For the `MUL`, `SET`, `DEREF`, `JUMP` and `KECCAK` tables, whose dispatches are one code but for a
+few constants (`KECCAK`'s resize and copy in other registers, `Keccak.lean`). The tasks (`Tasks.lean`) end at `Tbl.iEnd` (`TEnd`; `.LBB507_222` for `SET`),
 where the resize (`Resize.lean`) starts (`RStart`). `tend_rstart` builds the resize's start (`RCtx`,
 `RTabCtx`) from `TEnd` and the table's chunks as the dispatch's entry `m0` holds them (`RTab`): the
 bytes the resize keeps `Kr` and the table's header are among the bytes `Z` in no live block, the
@@ -27,7 +28,7 @@ are apart from what the trampoline reads: the frame is in no live block, `dst` i
 
 `table_dispatch` joins the phases from the dispatch's entry (`TEntry`) to `drain`'s call or the
 inline path (`DEnd`, with what the dispatch leaves, `DState`); `TableDispatch tb` is its statement,
-`mul_dispatch`, `set_dispatch`, `deref_dispatch` and `jump_dispatch` its instances.
+`mul_dispatch`, `set_dispatch`, `deref_dispatch`, `jump_dispatch` and `kec_dispatch` its instances.
 -/
 
 namespace ProverX64V3Clmul.Trace.Append
@@ -336,19 +337,14 @@ theorem slot_add_eq (F : BitVec 64) (o i : Nat) : slot F o + BitVec.ofNat 64 i =
   unfold slot
   rw [add_ofNat_add_ofNat]
 
-/-- The frame's words from `F + 32` to `F + 96` are none the publication writes. -/
-theorem not_frameW {tb : Tbl} {S : Nat} {F : BitVec 64} (hF : FrameFit S F) {o i : Nat} (h1 : 32 ≤ o + i)
-    (h2 : o + i < 96) : ¬ frameW tb F (slot F o + BitVec.ofNat 64 i) := by
-  have e : ∀ o', o' < 176 → (slot F o').toNat = F.toNat + o' := fun o' h ↦ hF.slot_toNat h
-  have hh := hF.hi
-  have hl := tb.lockSlot_le
-  have hc := tb.lockSlot_out
-  rw [slot_add_eq]
-  unfold frameW
-  rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [e 24 (by omega)]; omega), ProverX64V3Clmul.Runtime.inRange_iff (by rw [e 96 (by omega)]; omega),
-    ProverX64V3Clmul.Runtime.inRange_iff (by rw [e tb.lockSlot (by omega)]; omega), e 24 (by omega), e 96 (by omega),
-    e tb.lockSlot (by omega), e _ (by omega)]
-  omega
+/-- The frame's words from `F + 56` to `F + 88` (the tasks' `Vec`) are none the publication writes. -/
+theorem not_frameW {tb : Tbl} {S : Nat} {F : BitVec 64} (hF : FrameFit S F) {o i : Nat} (h1 : 56 ≤ o + i)
+    (h2 : o + i < 88) : ¬ frameW tb F (slot F o + BitVec.ofNat 64 i) := by
+  intro hw
+  obtain ⟨-, hoff⟩ := off_of_frameW hF hw
+  rw [off_slot F (by omega)] at hoff
+  unfold Tbl.FwOff at hoff
+  cases tb <;> simp [Tbl.fws] at hoff <;> omega
 
 /-- **`dst` at `dp`**, `C` words in a live block of the runtime at `σ`, not wrapping around and no
 chunk's byte, word `c` the chunk pointer `cp c` in memory `d`. -/
@@ -473,8 +469,8 @@ theorem table_appendInv (tb : Tbl) {rt : Runtime} {S Sw : Nat} {m0 : MachineData
       have hq := htask ht (inRange_shift (o := 32 * t + o) (n := 8) (inRange_off0 hi (by decide))
         (by omega) (by omega))
       exact (hfix _ (htb _ hq).1 (htb _ hq).2.1).2
-  -- The frame's words from `F + 32` to `F + 96`: as at the tasks' end.
-  have hfw : ∀ {o v : Nat}, 32 ≤ o → o + 8 ≤ 96 → WordAt dT (slot F o) 8 v → WordAt dP (slot F o) 8 v :=
+  -- The tasks' `Vec`'s words: as at the tasks' end.
+  have hfw : ∀ {o v : Nat}, 56 ≤ o → o + 8 ≤ 88 → WordAt dT (slot F o) 8 v → WordAt dP (slot F o) 8 v :=
     fun {o v} ho1 ho2 hw ↦ (hs.word hF (by omega) hw).of_agree fun i hi ↦ hso _ fun hw' ↦ by
       rcases (hW _ hw').2 (hF.slot_low (by omega)) with h | h
       · exact not_frameW hF (by omega) (by omega) h
@@ -763,17 +759,22 @@ end
 /-! ## The dispatch -/
 
 /-- The tables whose dispatch `table_dispatch` proves: the `MUL`, `SET`, `DEREF` and `JUMP` tables'
-resize, copy and publication are the `SET` table's code (`Tbl.PubStd`). -/
-theorem Tbl.rszOk : ∀ tb : Tbl, tb.PubStd → tb.tab.RszOk
+resize, copy and publication are the `SET` table's code (`Tbl.Std`). -/
+theorem Tbl.rszOk : ∀ tb : Tbl, tb.Std → tb.tab.RszOk
   | .mul, _ => mulTab_rszOk | .set, _ => setTab_rszOk | .deref, _ => derefTab_rszOk
-  | .jump, _ => jumpTab_rszOk | .xor, h | .kec, h => by simp [Tbl.PubStd] at h
+  | .jump, _ => jumpTab_rszOk | .xor, h | .kec, h => by simp [Tbl.Std] at h
 
-theorem Tbl.copyOk : ∀ tb : Tbl, tb.PubStd → tb.tab.CopyOk
+theorem Tbl.copyOk : ∀ tb : Tbl, tb.Std → tb.tab.CopyOk
   | .mul, _ => mulTab_copyOk | .set, _ => setTab_copyOk | .deref, _ => derefTab_copyOk
-  | .jump, _ => jumpTab_copyOk | .xor, h | .kec, h => by simp [Tbl.PubStd] at h
+  | .jump, _ => jumpTab_copyOk | .xor, h | .kec, h => by simp [Tbl.Std] at h
 
-theorem Tbl.ne_xor {tb : Tbl} (h : tb.PubStd) : tb ≠ .xor := by
-  rintro rfl; simp [Tbl.PubStd] at h
+/-- The resize's state at the context with another TLS word (`KECCAK`'s). -/
+theorem AState.ofTls [Kraken.Labels] {rt : Runtime} {S : Nat} {m0 : MachineData}
+    {K : BitVec 64 → Prop} {X : RCtx} {σ : RtState} {hc : VecHdr} {cp : Nat → BitVec 64}
+    {j len : Nat} {d : DataMem} {v : BitVec 64} (h : AState rt S m0 K (X.withTls v) σ hc cp j len d) :
+    AState rt S m0 K X σ hc cp j len d :=
+  ⟨h.rs, h.frame, h.vec, h.len, h.capC, h.jle, h.cap63, h.live, h.old, h.ptrs, h.fresh, h.chunks,
+    h.fixed, h.new⟩
 
 /-- The table's resize and copy segments, placed. -/
 theorem Tbl.tab_at [Host] (tb : Tbl) {K : Nat} (hp : Placed code K) : ∃ k k1 k2 k3, tb.tab.At k k1 k2 k3 := by
@@ -835,13 +836,13 @@ theorem TasksAt.of_pub {tb : Tbl} {S Sw : Nat} {F : BitVec 64} (hF : FrameFit S 
       · exact slot_not_wakeSt hF hsw (by omega) h
   exact ⟨hk (by omega) (by omega) h.1, hk (by omega) (by omega) h.2.1, hk (by omega) (by omega) h.2.2⟩
 
-/-- **Table `tb`'s dispatch, from its entry to `drain`'s call** (the `MUL`, `SET`, `DEREF` and `JUMP`
-tables): from the dispatch's entry (`TEntry`), under `grow_one`'s, `malloc`'s,
-`do_reserve_and_handle`'s and the futex wake's contracts, the tasks (`tasks_spec`), the resize
-(`tend_rstart`, `resize_spec`), the chunks' pointers (`copy_spec`, or none with no rows) and the
+/-- **Table `tb`'s dispatch, from its entry to `drain`'s call** (all but `XOR`): from the dispatch's
+entry (`TEntry`), under `grow_one`'s, `malloc`'s, `do_reserve_and_handle`'s and the futex wake's
+contracts, the tasks (`tasks_spec`), the resize (`tend_rstart`, `resize_spec`; `kresize_spec`), the
+chunks' pointers (`copy_spec`, `kcopy_spec`, or none with no rows) and the
 publication (`publish_at`) reach `drain`'s call with the job's invariant (`table_appendInv`), or the
 inline path, or a stop (`DEnd`). -/
-theorem table_dispatch (tb : Tbl) (htb : tb.PubStd) {K0 : Nat} (hcode : Placed code K0) {rt : Runtime}
+theorem table_dispatch (tb : Tbl) (htb : tb ≠ .xor) {K0 : Nat} (hcode : Placed code K0) {rt : Runtime}
     {S Sw Sd : Nat}
     (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) (hmal : MallocSpec rt S)
     (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) (hwake : FutexWakeSpec Sw)
@@ -856,10 +857,10 @@ theorem table_dispatch (tb : Tbl) (htb : tb.PubStd) {K0 : Nat} (hcode : Placed c
       (DEnd tb K0 rt S Sw Sd m0 F K Z Kr B Q start tls sf c0 cp0 hc0 src bytes cell T w0) st := by
   have hp := tb.tseg_placed hcode
   obtain ⟨ks, k1, k2, k3, hps, hp1, hp2, hp3⟩ := tb.tab_at hcode
-  have hpp := Tbl.pseg_placed htb hcode
-  have hpw := Tbl.wseg_placed htb hcode
+  have hpp := Tbl.pseg_placed tb hcode
+  have hpw := Tbl.wseg_placed tb hcode
   set C := chunksOf (start + Q.rowsBefore Q.P 0) with hC
-  refine Eventually.bind (tasks_spec tb (Tbl.ne_xor htb) hp hy hgrow h) fun st1 h1 ↦ ?_
+  refine Eventually.bind (tasks_spec tb htb hp hy hgrow h) fun st1 h1 ↦ ?_
   rcases h1 with h1 | h1
   swap
   · exact .done _ (.inr (.inr h1))
@@ -873,7 +874,7 @@ theorem table_dispatch (tb : Tbl) (htb : tb.PubStd) {K0 : Nat} (hcode : Placed c
       AState rt S m0 Kr (RTabCtx tb F sf tls (start + Q.rowsBefore Q.P 0) c0 cp0 σT st1.data.dmem hc0) σ hc cp
         C C st3.data.dmem →
       DstAt tb σ dp C cp st3.data.dmem →
-      PStart (K0 + tb.pOff) F tls (Q.idx Q.P 0) C dp st3.data.dmem st3 →
+      PStart tb (K0 + tb.pOff) F tls (Q.idx Q.P 0) C dp st3.data.dmem st3 →
       Eventually (step1 Host.exe)
         (DEnd tb K0 rt S Sw Sd m0 F K Z Kr B Q start tls sf c0 cp0 hc0 src bytes cell T w0) st3 := by
     intro st3 σ hc cp dp hs hd hst
@@ -898,29 +899,62 @@ theorem table_dispatch (tb : Tbl) (htb : tb.PubStd) {K0 : Nat} (hcode : Placed c
       st3.pc = Host.addrOf (K0 + tb.pOff + 0) := fun h3 ↦ by
     obtain ⟨l, hl1, hl2⟩ := Tbl.job_at tb htb
     exact h3.trans ((hps.label hl1).symm.trans (hpp.label hl2))
-  refine Eventually.bind (resize_spec (tb.rszOk htb) hps hp1 hp2 hmal hres hry hrx hri hrs) fun st2 h2 ↦ ?_
-  rcases h2 with h2 | h2 | h2
-  · refine Eventually.bind (copy_spec (tb.copyOk htb) hps hp3 hmal hry h2) fun st3 h3 ↦ ?_
-    rcases h3 with ⟨p, hpc, σ, hc, cp, hcs, hrsp, hdf, hrax, hr13, -, hr12, -⟩ | h3
-    · have hC64 : C < 2 ^ 64 := by
-        have := hc.cap.isLt
-        have : C ≤ hc.cap.toNat := hcs.ast.capC
-        omega
-      exact fin hcs.ast (hcs.dstAt rfl)
-        ⟨hpcJ hpc, hrsp, hdf, hr12, hr13, hC64, hrax, rfl, hcs.ast.word hy.frame (by omega) hfr.wn⟩
-    · exact .done _ (.inr (.inr h3))
-  · obtain ⟨hpc, hC0, σ, hc, cp, hs, hrsp, hdf, hrax, hr13, hr12⟩ := h2
-    have hC0' : C = 0 := hC0
-    have hs' : AState rt S m0 Kr (RTabCtx tb F sf tls (start + Q.rowsBefore Q.P 0) c0 cp0 σT st1.data.dmem hc0)
-        σ hc cp C C st2.data.dmem := by
-      rw [hC0']
-      exact hs
-    have hd : DstAt tb σ (BitVec.ofNat 64 8) C cp st2.data.dmem := by
-      rw [hC0']
-      exact DstAt.zero (tb := tb)
-    exact fin hs' hd ⟨hpcJ hpc, hrsp, hdf, hr12, by rw [hC0']; exact hr13, by omega, hrax, rfl,
-      hs.word hy.frame (by omega) hfr.wn⟩
-  · exact .done _ (.inr (.inr h2))
+  have hwn : ∀ {d : DataMem} {σ : RtState} {hc : VecHdr} {cp : Nat → BitVec 64} {j len : Nat} {X : RCtx},
+      X.F = F → X.d0 = st1.data.dmem → AState rt S m0 Kr X σ hc cp j len d →
+      WordAt d (slot F 72) 8 (Q.idx Q.P 0) ∧ WordAt d (slot F 8) 8 tls.toNat := fun hF hd hs ↦ by
+    subst hF
+    exact ⟨hs.word hy.frame (by omega) (hd ▸ hfr.wn), hs.word hy.frame (by omega) (hd ▸ hfr.wtls)⟩
+  rcases tb.std_or_kec htb with hstd | rfl
+  · refine Eventually.bind (resize_spec (tb.rszOk hstd) hps hp1 hp2 hmal hres hry hrx hri hrs) fun st2 h2 ↦ ?_
+    rcases h2 with h2 | h2 | h2
+    · refine Eventually.bind (copy_spec (tb.copyOk hstd) hps hp3 hmal hry h2) fun st3 h3 ↦ ?_
+      rcases h3 with ⟨p, hpc, σ, hc, cp, hcs, hrsp, hdf, hrax, hr13, -, hr12, -⟩ | h3
+      · have hC64 : C < 2 ^ 64 := by
+          have := hc.cap.isLt
+          have : C ≤ hc.cap.toNat := hcs.ast.capC
+          omega
+        exact fin hcs.ast (hcs.dstAt rfl)
+          ⟨hpcJ hpc, hrsp, hdf, hstd.itAt hr12, hstd.rC ▸ hr13, hC64, hrax, rfl, (hwn rfl rfl hcs.ast).1⟩
+      · exact .done _ (.inr (.inr h3))
+    · obtain ⟨hpc, hC0, σ, hc, cp, hs, hrsp, hdf, hrax, hr13, hr12⟩ := h2
+      have hC0' : C = 0 := hC0
+      have hs' : AState rt S m0 Kr (RTabCtx tb F sf tls (start + Q.rowsBefore Q.P 0) c0 cp0 σT st1.data.dmem hc0)
+          σ hc cp C C st2.data.dmem := by
+        rw [hC0']
+        exact hs
+      have hd : DstAt tb σ (BitVec.ofNat 64 8) C cp st2.data.dmem := by
+        rw [hC0']
+        exact DstAt.zero (tb := tb)
+      exact fin hs' hd ⟨hpcJ hpc, hrsp, hdf, hstd.itAt hr12, by rw [hstd.rC, hC0']; exact hr13, by omega, hrax,
+        rfl, (hwn rfl rfl hs).1⟩
+    · exact .done _ (.inr (.inr h2))
+  · -- `KECCAK`: its resize and copy, `2^63` as the context's TLS word.
+    refine Eventually.bind (kresize_spec hps hp1 hp2 hmal hres hry hrx hri hrs) fun st2 h2 ↦ ?_
+    rcases h2 with h2 | h2 | h2
+    · refine Eventually.bind (kcopy_spec hps hp3 hmal ?hy h2) fun st3 h3 ↦ ?_
+      case hy => exact hry
+      rcases h3 with ⟨p, hpc, σ, hc, cp, hcs, hrsp, hdf, hrax, hrbx, -, -, -⟩ | h3
+      · have hC64 : C < 2 ^ 64 := by
+          have := hc.cap.isLt
+          have : C ≤ hc.cap.toNat := hcs.ast.capC
+          omega
+        have hw := hwn rfl rfl hcs.ast
+        exact fin hcs.ast.ofTls (hcs.dstAt rfl)
+          ⟨hpcJ hpc, hrsp, hdf, ItAt.kec hw.2, hrbx, hC64, hrax, rfl, hw.1⟩
+      · exact .done _ (.inr (.inr h3))
+    · obtain ⟨hpc, hC0, σ, hc, cp, hs, hrsp, hdf, hrax, hrbx, -⟩ := h2
+      have hC0' : C = 0 := hC0
+      have hs' : AState rt S m0 Kr (RTabCtx .kec F sf tls (start + Q.rowsBefore Q.P 0) c0 cp0 σT st1.data.dmem hc0)
+          σ hc cp C C st2.data.dmem := by
+        rw [hC0']
+        exact hs.ofTls
+      have hd : DstAt .kec σ (BitVec.ofNat 64 8) C cp st2.data.dmem := by
+        rw [hC0']
+        exact DstAt.zero (tb := .kec)
+      have hw := hwn rfl rfl hs
+      exact fin hs' hd ⟨hpcJ hpc, hrsp, hdf, ItAt.kec hw.2, by rw [hC0']; exact hrbx, by omega, hrax,
+        rfl, hw.1⟩
+    · exact .done _ (.inr (.inr h2))
 
 /-- **A table's dispatch**, as the whole `RowSet::append` uses it: `table_dispatch`'s statement for
 table `tb`. -/
@@ -942,6 +976,7 @@ theorem mul_dispatch : TableDispatch .mul := fun hc ↦ table_dispatch .mul (by 
 theorem set_dispatch : TableDispatch .set := fun hc ↦ table_dispatch .set (by decide) hc
 theorem deref_dispatch : TableDispatch .deref := fun hc ↦ table_dispatch .deref (by decide) hc
 theorem jump_dispatch : TableDispatch .jump := fun hc ↦ table_dispatch .jump (by decide) hc
+theorem kec_dispatch : TableDispatch .kec := fun hc ↦ table_dispatch .kec (by decide) hc
 
 end
 

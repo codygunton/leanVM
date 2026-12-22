@@ -6,15 +6,16 @@ public import ProverX64V3Clmul.Runtime.Publish
 /-!
 # The tables' publications, by table (x86-64)
 
-After its chunks' pointers, a table's dispatch hands its job to the pool (`Publish.lean`). The
-`MUL`, `SET`, `DEREF` and `JUMP` tables' publications (`Tbl.PubStd`) are one code but for the job's
-task count, which the `SET` table keeps in the frame word at `F + 24` and the others in R15
-(`Tbl.nReg`), the frame word that keeps the dispatch lock's address (`Tbl.lockSlot`: `F + 160` for
-`SET`, `F + 24` for the others), the closure's vtable (`Tbl.vtLabel`), the row layout (`Tbl.kind`)
-and the labels. Their wake loops are one code.
+After its chunks' pointers, a table's dispatch hands its job to the pool (`Publish.lean`). The six
+tables' publications are one code but for a few places: the job's task count (R15; the frame word at
+`F + 24` for `SET`, at `F + 128` for `KECCAK`: `Tbl.nSlot`), the dispatch lock's address (a frame
+word, `Tbl.lockSlot`; RBX for `KECCAK`), `IN_TASK`'s address (R12; the frame word at `F + 8` for
+`KECCAK`; `XOR` calls `__tls_get_addr` for it), the chunks' count (`Tbl.rC`), the frame words written
+(`Tbl.fws`), the wake loop's registers (`Tbl.rPool`, ...), the closure's vtable (`Tbl.vtLabel`), the
+row layout (`Tbl.kind`) and the labels.
 
 This module holds each table's publication segment (`Tbl.pseg`) and wake loop (`Tbl.wseg`), their
-directives and labels, and the walks' start states.
+directives, registers and labels, and the walks' start states.
 -/
 
 namespace ProverX64V3Clmul.Trace.Append
@@ -158,71 +159,142 @@ theorem jumpWSeg_in_code : jumpWSeg.IsInfixAt code b604Offset := by
   have h604 := isInfixAt_append_of' b604_in_code b604_next h605
   exact h604
 
+/-- The `XOR` table's publication, blocks 45 to 56. -/
+def xorPSeg : List Directive :=
+  b45 ++ (b46 ++ (b47 ++ (b48 ++ (b49 ++ (b50 ++ (b51 ++ (b52 ++ (b53 ++ (b54 ++ (b55 ++ b56))))))))))
+
+theorem xorPSeg_in_code : xorPSeg.IsInfixAt code b45Offset := by
+  have h56 : b56.IsInfixAt code b56Offset := b56_in_code
+  have h55 := isInfixAt_append_of' b55_in_code b55_next h56
+  have h54 := isInfixAt_append_of' b54_in_code b54_next h55
+  have h53 := isInfixAt_append_of' b53_in_code b53_next h54
+  have h52 := isInfixAt_append_of' b52_in_code b52_next h53
+  have h51 := isInfixAt_append_of' b51_in_code b51_next h52
+  have h50 := isInfixAt_append_of' b50_in_code b50_next h51
+  have h49 := isInfixAt_append_of' b49_in_code b49_next h50
+  have h48 := isInfixAt_append_of' b48_in_code b48_next h49
+  have h47 := isInfixAt_append_of' b47_in_code b47_next h48
+  have h46 := isInfixAt_append_of' b46_in_code b46_next h47
+  have h45 := isInfixAt_append_of' b45_in_code b45_next h46
+  exact h45
+
+/-- The `KECCAK` table's publication, blocks 697 to 707. -/
+def kecPSeg : List Directive :=
+  b697 ++ (b698 ++ (b699 ++ (b700 ++ (b701 ++ (b702 ++ (b703 ++ (b704 ++ (b705 ++ (b706 ++ b707)))))))))
+
+theorem kecPSeg_in_code : kecPSeg.IsInfixAt code b697Offset := by
+  have h707 : b707.IsInfixAt code b707Offset := b707_in_code
+  have h706 := isInfixAt_append_of' b706_in_code b706_next h707
+  have h705 := isInfixAt_append_of' b705_in_code b705_next h706
+  have h704 := isInfixAt_append_of' b704_in_code b704_next h705
+  have h703 := isInfixAt_append_of' b703_in_code b703_next h704
+  have h702 := isInfixAt_append_of' b702_in_code b702_next h703
+  have h701 := isInfixAt_append_of' b701_in_code b701_next h702
+  have h700 := isInfixAt_append_of' b700_in_code b700_next h701
+  have h699 := isInfixAt_append_of' b699_in_code b699_next h700
+  have h698 := isInfixAt_append_of' b698_in_code b698_next h699
+  have h697 := isInfixAt_append_of' b697_in_code b697_next h698
+  exact h697
+
+/-- The `XOR` table's wake loop, blocks 84 to 91. -/
+def xorWSeg : List Directive :=
+  b84 ++ (b85 ++ (b86 ++ (b87 ++ (b88 ++ (b89 ++ (b90 ++ b91))))))
+
+theorem xorWSeg_in_code : xorWSeg.IsInfixAt code b84Offset := by
+  have h91 : b91.IsInfixAt code b91Offset := b91_in_code
+  have h90 := isInfixAt_append_of' b90_in_code b90_next h91
+  have h89 := isInfixAt_append_of' b89_in_code b89_next h90
+  have h88 := isInfixAt_append_of' b88_in_code b88_next h89
+  have h87 := isInfixAt_append_of' b87_in_code b87_next h88
+  have h86 := isInfixAt_append_of' b86_in_code b86_next h87
+  have h85 := isInfixAt_append_of' b85_in_code b85_next h86
+  have h84 := isInfixAt_append_of' b84_in_code b84_next h85
+  exact h84
+
+/-- The `KECCAK` table's wake loop, blocks 736 to 743. -/
+def kecWSeg : List Directive :=
+  b736 ++ (b737 ++ (b738 ++ (b739 ++ (b740 ++ (b741 ++ (b742 ++ b743))))))
+
+theorem kecWSeg_in_code : kecWSeg.IsInfixAt code b736Offset := by
+  have h743 : b743.IsInfixAt code b743Offset := b743_in_code
+  have h742 := isInfixAt_append_of' b742_in_code b742_next h743
+  have h741 := isInfixAt_append_of' b741_in_code b741_next h742
+  have h740 := isInfixAt_append_of' b740_in_code b740_next h741
+  have h739 := isInfixAt_append_of' b739_in_code b739_next h740
+  have h738 := isInfixAt_append_of' b738_in_code b738_next h739
+  have h737 := isInfixAt_append_of' b737_in_code b737_next h738
+  have h736 := isInfixAt_append_of' b736_in_code b736_next h737
+  exact h736
+
 namespace Tbl
 
-/-- The tables whose publication is the `SET` table's code, up to the task count's and the lock's
-places (`MUL`, `SET`, `DEREF`, `JUMP`). -/
-def PubStd (t : Tbl) : Prop := t = .mul ∨ t = .set ∨ t = .deref ∨ t = .jump
+/-- The tables whose resize and copy are the `SET` table's code (`MUL`, `SET`, `DEREF`, `JUMP`). -/
+def Std (t : Tbl) : Prop := t = .mul ∨ t = .set ∨ t = .deref ∨ t = .jump
 
-instance (t : Tbl) : Decidable t.PubStd := inferInstanceAs (Decidable (_ ∨ _))
+instance (t : Tbl) : Decidable t.Std := inferInstanceAs (Decidable (_ ∨ _))
 
-/-- The publication's segment (`XOR`'s and `KECCAK`'s: none). -/
+/-- The publication's segment. -/
 def pseg : Tbl → List Directive
-  | mul => mulPSeg | set => setPSeg | deref => derefPSeg | jump => jumpPSeg | _ => []
+  | xor => xorPSeg | mul => mulPSeg | set => setPSeg | deref => derefPSeg | jump => jumpPSeg | kec => kecPSeg
 
 /-- The publication's place in the function. -/
 def pOff : Tbl → Nat
-  | mul => b175Offset | set => b305Offset | deref => b436Offset | jump => b566Offset | _ => 0
+  | xor => b45Offset | mul => b175Offset | set => b305Offset | deref => b436Offset | jump => b566Offset
+  | kec => b697Offset
 
 /-- The wake loop's segment. -/
 def wseg : Tbl → List Directive
-  | mul => mulWSeg | set => setWSeg | deref => derefWSeg | jump => jumpWSeg | _ => []
+  | xor => xorWSeg | mul => mulWSeg | set => setWSeg | deref => derefWSeg | jump => jumpWSeg | kec => kecWSeg
 
 /-- The wake loop's place in the function. -/
 def wOff : Tbl → Nat
-  | mul => b213Offset | set => b344Offset | deref => b474Offset | jump => b604Offset | _ => 0
+  | xor => b84Offset | mul => b213Offset | set => b344Offset | deref => b474Offset | jump => b604Offset
+  | kec => b736Offset
 
-theorem pseg_in_code : ∀ t : Tbl, t.PubStd → t.pseg.IsInfixAt code t.pOff
-  | mul, _ => mulPSeg_in_code | set, _ => setPSeg_in_code | deref, _ => derefPSeg_in_code
-  | jump, _ => jumpPSeg_in_code | xor, h | kec, h => by simp [PubStd] at h
+theorem pseg_in_code : ∀ t : Tbl, t.pseg.IsInfixAt code t.pOff
+  | xor => xorPSeg_in_code | mul => mulPSeg_in_code | set => setPSeg_in_code | deref => derefPSeg_in_code
+  | jump => jumpPSeg_in_code | kec => kecPSeg_in_code
 
-theorem wseg_in_code : ∀ t : Tbl, t.PubStd → t.wseg.IsInfixAt code t.wOff
-  | mul, _ => mulWSeg_in_code | set, _ => setWSeg_in_code | deref, _ => derefWSeg_in_code
-  | jump, _ => jumpWSeg_in_code | xor, h | kec, h => by simp [PubStd] at h
+theorem wseg_in_code : ∀ t : Tbl, t.wseg.IsInfixAt code t.wOff
+  | xor => xorWSeg_in_code | mul => mulWSeg_in_code | set => setWSeg_in_code | deref => derefWSeg_in_code
+  | jump => jumpWSeg_in_code | kec => kecWSeg_in_code
 
-theorem pseg_ne_nil : ∀ t : Tbl, t.PubStd → t.pseg ≠ []
-  | mul, _ => append_ne_nil (ne_nil_of_length b175_length (by decide))
-  | set, _ => append_ne_nil (ne_nil_of_length b305_length (by decide))
-  | deref, _ => append_ne_nil (ne_nil_of_length b436_length (by decide))
-  | jump, _ => append_ne_nil (ne_nil_of_length b566_length (by decide))
-  | xor, h | kec, h => by simp [PubStd] at h
+theorem pseg_ne_nil : ∀ t : Tbl, t.pseg ≠ []
+  | xor => append_ne_nil (ne_nil_of_length b45_length (by decide))
+  | mul => append_ne_nil (ne_nil_of_length b175_length (by decide))
+  | set => append_ne_nil (ne_nil_of_length b305_length (by decide))
+  | deref => append_ne_nil (ne_nil_of_length b436_length (by decide))
+  | jump => append_ne_nil (ne_nil_of_length b566_length (by decide))
+  | kec => append_ne_nil (ne_nil_of_length b697_length (by decide))
 
-theorem wseg_ne_nil : ∀ t : Tbl, t.PubStd → t.wseg ≠ []
-  | mul, _ => append_ne_nil (ne_nil_of_length b213_length (by decide))
-  | set, _ => append_ne_nil (ne_nil_of_length b344_length (by decide))
-  | deref, _ => append_ne_nil (ne_nil_of_length b474_length (by decide))
-  | jump, _ => append_ne_nil (ne_nil_of_length b604_length (by decide))
-  | xor, h | kec, h => by simp [PubStd] at h
+theorem wseg_ne_nil : ∀ t : Tbl, t.wseg ≠ []
+  | xor => append_ne_nil (ne_nil_of_length b84_length (by decide))
+  | mul => append_ne_nil (ne_nil_of_length b213_length (by decide))
+  | set => append_ne_nil (ne_nil_of_length b344_length (by decide))
+  | deref => append_ne_nil (ne_nil_of_length b474_length (by decide))
+  | jump => append_ne_nil (ne_nil_of_length b604_length (by decide))
+  | kec => append_ne_nil (ne_nil_of_length b736_length (by decide))
 
 /-- **The publication's segment, placed.** -/
-theorem pseg_placed [Host] {t : Tbl} (ht : t.PubStd) {K : Nat} (hp : Placed code K) :
-    Placed t.pseg (K + t.pOff) :=
-  Placed.infix hp (t.pseg_in_code ht) (t.pseg_ne_nil ht)
+theorem pseg_placed [Host] (t : Tbl) {K : Nat} (hp : Placed code K) : Placed t.pseg (K + t.pOff) :=
+  Placed.infix hp t.pseg_in_code t.pseg_ne_nil
 
 /-- **The wake loop's segment, placed.** -/
-theorem wseg_placed [Host] {t : Tbl} (ht : t.PubStd) {K : Nat} (hp : Placed code K) :
-    Placed t.wseg (K + t.wOff) :=
-  Placed.infix hp (t.wseg_in_code ht) (t.wseg_ne_nil ht)
+theorem wseg_placed [Host] (t : Tbl) {K : Nat} (hp : Placed code K) : Placed t.wseg (K + t.wOff) :=
+  Placed.infix hp t.wseg_in_code t.wseg_ne_nil
 
 /-! ## The directives, labels and places -/
 
 /-- `POOL`'s read, the publication's cut. -/
 def pPool : Tbl → Nat
-  | set => 25 | _ => 24
+  | xor => 28 | set => 25 | kec => 26 | _ => 24
 
 /-- `drain`'s call's block (`.LBB507_264` for `SET`), the publication's cut. -/
 def pCall : Tbl → Nat
-  | set => 63 | _ => 61
+  | xor => 65 | set => 63 | kec => 63 | _ => 61
+
+/-- `XOR`'s publication: back from `__tls_get_addr`, the thread's `IN_TASK`'s address. -/
+def xTls : Nat := 13
 
 /-- After `drain`'s call: its return address. -/
 def pRet (t : Tbl) : Nat := t.pCall + 5
@@ -258,23 +330,67 @@ def vtLabel : Tbl → Label
 def kind : Tbl → RowKind
   | set => .srow | kec => .krow | _ => .drow
 
-/-- The job's task count in R15 (`true`) or in the frame word at `F + 24` (`SET`). -/
-def nReg : Tbl → Bool
-  | set => false | _ => true
+/-- The frame word that keeps the job's task count (`SET`'s at `F + 24`, `KECCAK`'s at `F + 128`), or
+none: R15. -/
+def nSlot : Tbl → Option Nat
+  | set => some 24 | kec => some 128 | _ => none
 
 /-- The job's task count as the lock's walk reads it. -/
-def nSym (t : Tbl) : Sym := if t.nReg then .reg .r15 else .load 0 32 8
+def nSym (t : Tbl) : Sym := match t.nSlot with
+  | some o => .load 0 (o + 8) 8
+  | none => .reg .r15
 
-/-- The frame word that keeps the dispatch lock's address. -/
+/-- The frame word that keeps the dispatch lock's address (`KECCAK`: RBX, none). -/
 def lockSlot : Tbl → Nat
   | set => 160 | _ => 24
+
+/-- The frame's words the publication writes outside the job's words (`F + 96` to `F + 152`): the
+task count's, the lock's address's, `IN_TASK`'s address's (`XOR`), a flag (`KECCAK`'s at `F + 88`). -/
+def fws : Tbl → List (Nat × Nat)
+  | xor => [(24, 8), (8, 8)] | set => [(24, 8), (160, 8)] | kec => [(88, 4)] | _ => [(24, 8)]
+
+/-- The frame's bytes the job's head writes outside the job's words, offsets in the walks' frame
+region (8 past the frame word's): `SET`'s task count. -/
+def headRanges : Tbl → List (Nat × Nat)
+  | set => [(32, 40), (104, 160)] | _ => [(104, 160)]
+
+/-- The frame's bytes the lock's walk writes, offsets in the walks' frame region: the lock's address's
+word (`KECCAK`: a flag at `F + 88`). -/
+def lockRange : Tbl → Nat × Nat
+  | kec => (96, 100) | t => (t.lockSlot + 8, t.lockSlot + 16)
+
+/-- The chunks' count's register at the job (`KECCAK`: RBX). -/
+def rC : Tbl → Reg64
+  | kec => .rbx | _ => .r13
+
+/-- The wake loop's registers: the `Pool`, the counter's end, the workers' array, the counter,
+`syscall`'s address. -/
+def rPool : Tbl → Reg64
+  | kec => .r12 | _ => .r13
+def rWEnd : Tbl → Reg64
+  | kec => .r14 | _ => .rbx
+def rArr : Tbl → Reg64
+  | kec => .r15 | _ => .r14
+def rCnt : Tbl → Reg64
+  | kec => .rbp | _ => .r12
+def rSys : Tbl → Reg64
+  | kec => .r13 | _ => .r15
 
 end Tbl
 
 /-! ## The walks' start states -/
 
-/-- The job: region 0 the frame, region 1 `IN_TASK` (R12), region 2 `TOPOLOGY`'s 20 bytes. -/
-def pubS : SState := initRo [2] [176, 1, 20] [(.rsp, .ptr 0 8), (.r12, .ptr 1 0)] [(topologyLabel, 2)]
+/-- `IN_TASK`'s `@DTPOFF`, its offset in the thread's TLS block. -/
+def inTaskDtpoff : Label :=
+  "_RNvNCNKNvCsbEINLP2WzYj_8parallel7IN_TASK0s_023___RUST_STD_INTERNAL_VAL@DTPOFF"
+
+/-- The job: region 0 the frame, region 1 `IN_TASK` (R12; `KECCAK`: the frame's word at `F + 8`;
+`XOR`: after `__tls_get_addr`, RAX plus `@DTPOFF`), region 2 `TOPOLOGY`'s 20 bytes. -/
+def pubS : Tbl → SState
+  | .kec => initRo [2] [176, 1, 20] [(.rsp, .ptr 0 8)] [(topologyLabel, 2)] [] [(.load 0 16 8, 1, 0)]
+  | .xor => initRo [2] [176, 1, 20] [(.rsp, .ptr 0 8)] [(topologyLabel, 2)] []
+      [(.bin .add .W64 (.reg .rax) (.label inTaskDtpoff), 1, 0)]
+  | _ => initRo [2] [176, 1, 20] [(.rsp, .ptr 0 8), (.r12, .ptr 1 0)] [(topologyLabel, 2)]
 
 /-- `POOL`: region 0 the frame, region 1 `POOL`'s 12 bytes, region 2 `GLOBAL_PANIC_COUNT`, region 3
 the `Pool` (at `POOL`'s word). -/
@@ -284,16 +400,17 @@ def lockS : SState := initRo [1, 2] [176, 12, 8, 640] [(.rsp, .ptr 0 8)]
 /-- The wake loop's cuts: a worker's head (`.LBB507_291` for `SET`, 11), a parked started worker (18). -/
 def cutsW : List Nat := [11, 18]
 
-/-- The wake loop's setup: region 0 the `Pool` (R13), region 1 `syscall`'s GOT slot. -/
-def wake0S : SState := initRo [0, 1] [640, 8] [(.r13, .ptr 0 0)] [(gotLabel "syscall", 1)]
+/-- The wake loop's setup: region 0 the `Pool`, region 1 `syscall`'s GOT slot. -/
+def wake0S (t : Tbl) : SState := initRo [0, 1] [640, 8] [(t.rPool, .ptr 0 0)] [(gotLabel "syscall", 1)]
 
-/-- A worker's head, R12 `24 (j - 1)`: region 0 worker `j` (R14 the workers' array). -/
-def wakeS : SState := initRo [0] [24] [] [] [] [(.bin .add .W64 (.reg .r14) (.reg .r12), 0, -24)]
+/-- A worker's head, the counter `24 (j - 1)`: region 0 worker `j` (in the workers' array). -/
+def wakeS (t : Tbl) : SState :=
+  initRo [0] [24] [] [] [] [(.bin .add .W64 (.reg t.rArr) (.reg t.rCnt), 0, -24)]
 
 /-- A parked started worker: region 0 the frame, region 1 worker `j`, region 2 its thread's
 parker word. -/
-def parkS : SState := initRo [1] [176, 24, 4] [(.rsp, .ptr 0 8)] [] []
-  [(.bin .add .W64 (.reg .r14) (.reg .r12), 1, -24), (.load 1 0 8, 2, -40)]
+def parkS (t : Tbl) : SState := initRo [1] [176, 24, 4] [(.rsp, .ptr 0 8)] [] []
+  [(.bin .add .W64 (.reg t.rArr) (.reg t.rCnt), 1, -24), (.load 1 0 8, 2, -40)]
 
 end
 
