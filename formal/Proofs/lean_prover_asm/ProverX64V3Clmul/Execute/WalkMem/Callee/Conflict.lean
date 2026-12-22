@@ -540,7 +540,7 @@ public theorem memConflict_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
       omega
   refine ⟨eb, MemCallPost.of_keep P (H.out_off honw (fun r hr ↦ (hreg r hr).1) hemp hoff) hF hsv
     ((hm4.df).trans hdf3) (by rw [← hrdi']; exact hno') hswap ?_ ⟨fun i ↦ st2.data.dmem.get?
-      (reg st2.data .rcx + BitVec.ofNat 64 i), u32Arg st2.data .rdx, ?_, hpcW, ?_⟩⟩
+      (reg st2.data .rcx + BitVec.ofNat 64 i), u32Arg st2.data .rdx, ?_, hpcW, ?_, ?_⟩⟩
   · intro b hb
     obtain ⟨h1, h2, h3⟩ := hhand b hb
     refine ⟨hd4 ▸ h1, h2, fun i hi ↦ ?_⟩
@@ -561,6 +561,19 @@ public theorem memConflict_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
     show st2.data.dmem.get? (reg st2.data .rcx + BitVec.ofNat 64 i) = some 0
     rw [hrcx', h0 i (by simp; omega)]
     interval_cases i <;> simp [Sym.eval, Sym.byteOf]
+  · -- The error's block is new: its first byte was the runtime's or unmapped, none of a block's.
+    intro b hb hbm
+    have hpos : 0 < b.2 := by
+      obtain ⟨cap, ptr, -, -, -, heb, -⟩ := hnew
+      rcases heb with ⟨-, rfl⟩ | ⟨hc, rfl⟩
+      · cases hb
+      · rw [List.mem_singleton.mp hb]; exact Nat.pos_of_ne_zero hc
+    have h0 := Hints.inRange_off0 (b := b.1) hpos
+    obtain ⟨-, hmap, -⟩ := H.live b hbm
+    rcases ((hhand b hb).2.2 0 hpos).1 with ho | hu | hf
+    · exact H.notOwned _ ⟨b, List.mem_cons_of_mem _ hbm, h0⟩ ho
+    · exact not_isNone_of_isSome (hk2 _ (hmap 0 hpos)) hu
+    · exact hf
 
 end
 
