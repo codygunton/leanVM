@@ -115,15 +115,30 @@ def encOver (k : Nat) (v : Vector UInt8 44) : List UInt8 :=
 def encSeed (k : Nat) (v : Vector UInt8 36) : List UInt8 :=
   HashTable.u32Bytes (UInt32.ofNat k) ++ v.toList
 
+/-- The little-endian number in the bytes `bs` (`wordOf` of a list). -/
+def leNat (bs : List UInt8) : Nat :=
+  ((List.range bs.length).map fun i ↦ (bs.getD i 0).toNat * 256 ^ i).sum
+
+/-- **A seed's 36 raw bytes decode to cell `c`**: the bytes `4..40` of a `(u32, Cell)` bucket, the
+cell at `4` (the bucket's `8`) read as `CellAt` reads it (the lanes, the count, the state's byte,
+little-endian); the padding ignored (bytes `0..4` and `33..36`, the bucket's `4..8` and `37..40`). -/
+def SeedCell (v : Vector UInt8 36) (c : ProverAsm.Model.Execute.Cell) : Prop :=
+  leNat (v.toList.extract 4 12) = c.word.c0.lane.toNat ∧
+    leNat (v.toList.extract 12 20) = c.word.c1.lane.toNat ∧
+    leNat (v.toList.extract 20 28) = c.word.c2.lane.toNat ∧
+    leNat (v.toList.extract 28 32) = c.count ∧ leNat (v.toList.extract 32 33) = stateCode c.state
+
 /-- **The table at `a` as the generic model** (`HashTable.RawTableAt`: with `growth_left`, the
 control bytes 16-aligned) of the segments' table `t` (`SegRun`'s `RawTable`, keys `key`): the same
-buckets, control bytes and keys, holding under `hash` a map whose keys are the full buckets'. The
+buckets, control bytes and keys, each full bucket's value `val`-related to the segments' (the raw
+bytes decoding to the model's), holding under `hash` a map whose keys are the full buckets'. The
 segments' table gives the values; this gives what an insert or a rehash moves. -/
 def GenTableAt {K V W : Type} [DecidableEq K] (size : Nat) (enc : K → V → List UInt8)
     (hash : K → Nat) (key : K → Nat) (d : DataMem) (a ctrl : BitVec 64)
-    (t : ProverAsm.Model.Segments.RawTable W) : Prop :=
+    (t : ProverAsm.Model.Segments.RawTable W) (val : V → W → Prop := fun _ _ ↦ True) : Prop :=
   ∃ g : HashTable.RawTable K V, HashTable.RawTableAt size enc d a ctrl g ∧ g.mask = t.mask ∧
     g.items = t.items ∧ (∀ j, g.ctrl j = t.ctrl j) ∧ (∀ i, key (g.key i) = t.key i) ∧
+    (∀ i ≤ t.mask, (t.ctrl i).toNat < 0x80 → val (g.val i) (t.val i)) ∧
     ∃ mp, g.Rep hash mp ∧ ∀ k, (mp k).isSome ↔ ∃ i ≤ t.mask, (t.ctrl i).toNat < 0x80 ∧ g.key i = k
 
 /-- A segment's tables and `Vec`s: `SegAt`'s, the cache's, and the blocks `lv` of the links'
@@ -149,7 +164,7 @@ structure SegFullAt (d : DataMem) (sa : BitVec 64) (h : SegHdrs) (g : Segment) (
     (n : Nat) : Prop where
   seg : SegAt d sa h.x g
   seedsGen : GenTableAt 40 encSeed ProverAsm.Model.Segments.foldHash id d (sa + 88#64) h.x.seedCtrl
-    h.x.seeds
+    h.x.seeds SeedCell
   overGen : GenTableAt 48 encOver ProverAsm.Model.Segments.foldHash id d (sa + 120#64) h.x.overCtrl
     h.x.over
   linksGen : GenTableAt 32 HashTable.enc32 HashTable.foldHash32 UInt32.toNat d (sa + 152#64)
