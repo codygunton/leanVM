@@ -128,7 +128,7 @@ structure HeapPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (pp pg
   gpow : GPowAt m.dmem (gpOf m) h t
   inv : t.Inv
   heap : HeapOk σ m (budget S) (gpOf m, gpowBytes) (h.blocks t)
-  lookups : ConstsOff ((gpOf m, gpowBytes) :: h.blocks t)
+  constsOff : ConstsOff ((gpOf m, gpowBytes) :: h.blocks t)
   table : DlogTableAt σ m.dmem tb
   tableStack : TableOffStack m (budget S)
   vtable : VtableAt m.dmem
