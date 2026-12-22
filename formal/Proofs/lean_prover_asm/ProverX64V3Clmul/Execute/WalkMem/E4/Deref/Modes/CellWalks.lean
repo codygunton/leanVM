@@ -166,7 +166,7 @@ public theorem w5246_leaf : tailLeaf w5246.S0 := by
   decide +kernel
 
 /-- The error exits after `Mem::conflict` and `Mem::spread`, and the bumps after `Mem::spread`. -/
-public theorem ret_leaves : errLeaf w6869.S0 ∧ errLeaf w6914.S2 ∧
+public theorem cellRet_leaves : errLeaf w6869.S0 ∧ errLeaf w6914.S2 ∧
     tailLeaf w5044.S0 ∧ errLeaf w5044.S1 ∧ tailLeaf w6970.S0 ∧ errLeaf w6970.S1 := by
   decide +kernel
 
