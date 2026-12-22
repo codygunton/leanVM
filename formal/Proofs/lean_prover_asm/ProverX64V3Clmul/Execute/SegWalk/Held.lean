@@ -97,6 +97,10 @@ def LinkVecsIn (d : DataMem) (x : SegTables) (lv : List Region) : Prop :=
 def encOver (k : Nat) (v : Vector UInt8 44) : List UInt8 :=
   HashTable.u32Bytes (UInt32.ofNat k) ++ v.toList
 
+/-- A seed's 36 bytes after its key (`(u32, Cell)`, 40 bytes: padding, the cell). -/
+def encSeed (k : Nat) (v : Vector UInt8 36) : List UInt8 :=
+  HashTable.u32Bytes (UInt32.ofNat k) ++ v.toList
+
 /-- **The table at `a` as the generic model** (`HashTable.RawTableAt`: with `growth_left`, the
 control bytes 16-aligned) of the segments' table `t` (`SegRun`'s `RawTable`, keys `key`): the same
 buckets, control bytes and keys, holding under `hash` a map whose keys are the full buckets'. The
@@ -123,13 +127,15 @@ def SegHdrs.blocks (h : SegHdrs) : List Region :=
     HashTable.block 48 h.x.overCtrl h.x.over.mask ++ HashTable.block 32 h.x.linkCtrl h.x.links.mask ++
     HashTable.block 16 h.cx.ctrl h.cx.t.mask ++ h.lv
 
-/-- **The segment at `sa` holds `g`, in full**, its tables `h`: `SegAt`, its overlay and links as
+/-- **The segment at `sa` holds `g`, in full**, its tables `h`: `SegAt`, its seeds, overlay and links as
 the generic model (`GenTableAt`, which `Segment::over` and `link` insert into), the cache, the
 pending counts, `nbump`, the links' `Vec`s in `h.lv`, the page table's slice (the `n` page
 pointers at `pgt`) and the g-power table's pointer `ga`. -/
 structure SegFullAt (d : DataMem) (sa : BitVec 64) (h : SegHdrs) (g : Segment) (pgt ga : BitVec 64)
     (n : Nat) : Prop where
   seg : SegAt d sa h.x g
+  seedsGen : GenTableAt 40 encSeed ProverAsm.Model.Segments.foldHash id d (sa + 88#64) h.x.seedCtrl
+    h.x.seeds
   overGen : GenTableAt 48 encOver ProverAsm.Model.Segments.foldHash id d (sa + 120#64) h.x.overCtrl
     h.x.over
   linksGen : GenTableAt 32 HashTable.enc32 HashTable.foldHash32 UInt32.toNat d (sa + 152#64)
