@@ -2,6 +2,8 @@ module
 
 public import ProverAsm.Model.Hints.Equiv
 public import Bridge.ProverAsm.Statement.TranscriptTier.Layout
+public import Bridge.ProverAsm.Statement.RawVec
+public import Bridge.ProverAsm.Statement.Runtime.Once
 
 /-!
 # `cpu::hints`' contracts on x86-64
@@ -50,22 +52,23 @@ blocks (`LiveSwap`, `Moved`), and an `RtPost` whose given memory is the structur
 blocks. A function's stack is `S` below its own frame (`*Frame`, which counts the return slot of
 its calls); the callees' contracts are taken at the `S` they then have.
 
-The first `bounded_dlog` builds the baby table through `OnceLock` (`DlogTableAt`): `Once::call` is
-std's code, so its contract is the runtime's (`OnceCallSpec`, to be stated in
-`Bridge/ProverAsm/Statement/Runtime/` on review: see `OPEN` below).
+The first `bounded_dlog` builds the baby table through `OnceLock` (`DlogTableAt`):
+`OnceLock::initialize` calls std's `Once::call`, whose contract is the runtime's
+(`ProverAsm.Runtime.OnceCallSpec`), with the closure `call_once_force::{closure#0}`, whose contract
+is `TableClosureSpec` here. `RawVec<F64>::grow_one` is called by its contract
+`ProverAsm.Statement.RawVec.GrowOneSpecFor growOneLabel 8 8` (lane A's, shared by every copy).
 
-## OPEN (for review)
+## The single-threaded table
 
-1. `OnceCallSpec`: a runtime contract for `std::sys::sync::once::futex::Once::call(&state, data,
-   vtable)` from state `3` with no waiter: it calls `vtable[4]` (offset 32, `call_mut`) with
-   `(data, &OnceState)`, and on that call's return per its own contract sets the state word to `0`
-   and returns. Higher-order, as `DrainSpec` takes a `JobSpec`. Alternative: trust
-   `OnceLock::initialize`'s whole run (as `PoolInitSpec` does for `POOL`), 339 instructions of
-   our own code more in the TCB.
-2. `RawVec<F64>::grow_one` (`Gf264F64GrowOne`) has no contract yet: `GrowOneSpec` below states one
-   (as `ReserveSpec`), to be proved from `finish_grow` with the allocator's contracts.
-3. Single-threaded use of `TABLE` (`DlogTableAt` with state `3` or `0`, never `1`): `bounded_dlog`
-   is reached from `cpu::execute` on the interpreter's thread only.
+`DlogTableAt` takes `TABLE`'s `Once` word `3` (never run) or `0` (complete), never `1` (running) or
+with waiters: no other thread runs `bounded_dlog`'s first call at the same time. In the pinned
+prover `bounded_dlog` is called from `cpu::execute`'s interpreter (`execute.rs`, the hint arms and
+the range checks), and `GPow::find` calls it; `segments::run` runs `Segment::g_log_below` on the
+pool's workers (`parallel::map_collect`, `segments.rs:306`), which calls `GPow::find` on the shared
+table, so `bounded_dlog` **can** run inside pool workers, concurrently. The hypothesis holds when the
+table is built before the dispatch (any earlier `bounded_dlog` on the interpreter's thread) or when
+no segment's `find` reaches `bounded_dlog`; otherwise two workers may race on the `Once` (std makes
+the second wait, which `OnceCallSpec` does not state). Recorded in `End/OPEN.md`.
 -/
 
 namespace ProverX64V3Clmul.Hints
@@ -95,8 +98,6 @@ def tableInitLabel : Label :=
   "_RINvMNtNtCs8ZKwes1zzDd_3std4sync9once_lockINtB3_8OnceLockTNtNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5hints4GPowNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field6gf2_643F64EE10initializeNCINvB2_11get_or_initNCNvBW_12bounded_dlog0E0zEB10_"
 def tableClosureLabel : Label :=
   "_RNCINvMs0_NtNtCs8ZKwes1zzDd_3std4sync4onceNtB8_4Once15call_once_forceNCINvMNtBa_9once_lockINtB1b_8OnceLockTNtNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5hints4GPowNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field6gf2_643F64EE10initializeNCINvB1a_11get_or_initNCNvB1J_12bounded_dlog0E0zE0E0B1N_"
-def onceCallLabel : Label :=
-  "_RNvMs0_NtNtNtNtCs8ZKwes1zzDd_3std3sys4sync4once5futexNtB5_4Once4call"
 def growOneLabel : Label :=
   "_RNvMs4_NtCsgFX3jaOk65H_5alloc7raw_vecINtB5_6RawVecNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field6gf2_643F64E8grow_oneCs1Q7I9Pn6ABD_14pcs_x86v3clmul"
 /-- The static `bounded_dlog::TABLE`. -/
@@ -179,19 +180,24 @@ def HandedAll (n : Nat) (σ σ' : RtState) (m m' : MachineData) (bs : List Regio
 
 /-! ## `TABLE` -/
 
+/-- **The baby table built at `TABLE`** in the blocks `h`: `babyTable` at `TABLE`, the giant step
+at `648`, its blocks live and apart from `TABLE`. -/
+def TableBuilt [Kraken.Labels] (σ : RtState) (d : DataMem) (h : GPowHdr) : Prop :=
+  let a := addrOf tableLabel
+  GPowAt d a h babyTable ∧ WordAt d (a + BitVec.ofNat 64 giantOff) 8 giantStep.lane.toNat ∧
+    BlocksLive σ d (h.blocks babyTable) ∧ Disjoint ((a, tableBytes) :: h.blocks babyTable)
+
 /-- **`bounded_dlog`'s table**, `tb` its blocks once built: `none`, the `Once` word `3`
-(incomplete); `some h`, the word `0` (complete), the baby table `babyTable` at `TABLE` in the
-blocks `h`, live, and the giant step at `648`. `TABLE`'s bytes are data memory the runtime does
-not own, apart from its GOT slots. -/
+(incomplete, no waiter); `some h`, the word `0` (complete) and the table built (`TableBuilt`).
+`TABLE`'s bytes are data memory the runtime does not own, apart from its GOT slots. The table is
+used by one thread at a time (module doc, "The single-threaded table"). -/
 def DlogTableAt [Kraken.Labels] (σ : RtState) (d : DataMem) (tb : Option GPowHdr) : Prop :=
   let a := addrOf tableLabel
   Mapped d a tableBytes ∧ NoWrap a tableBytes ∧ NotOwned σ [(a, tableBytes)] ∧
     GotApart a tableBytes ∧
     match tb with
     | none => WordAt d (a + BitVec.ofNat 64 onceOff) 4 3
-    | some h => WordAt d (a + BitVec.ofNat 64 onceOff) 4 0 ∧ GPowAt d a h babyTable ∧
-        WordAt d (a + BitVec.ofNat 64 giantOff) 8 giantStep.lane.toNat ∧
-        BlocksLive σ d (h.blocks babyTable) ∧ Disjoint ((a, tableBytes) :: h.blocks babyTable)
+    | some h => WordAt d (a + BitVec.ofNat 64 onceOff) 4 0 ∧ TableBuilt σ d h
 
 /-- The table's blocks a call built: those of `tb'` if `tb` had none. -/
 def tableNew (tb tb' : Option GPowHdr) : List Region :=
@@ -217,6 +223,7 @@ abbrev findFrame : Nat := 80
 abbrev logMissFrame : Nat := 48
 abbrev dlogFrame : Nat := 48
 abbrev initFrame : Nat := 48
+abbrev closureFrame : Nat := 1376
 
 /-! ## `Index` -/
 
@@ -279,29 +286,6 @@ def IndexDropSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ h t, Spec (Kraken.label! indexDropLabel) (IndexDropPre rt S σ h t) (IndexDropPost rt S σ h t)
 
 /-! ## `GPow` -/
-
-/-- `RawVec<F64>::grow_one(vec)` (RDI): the `Vec<F64>` at `vec` full (capacity `cap` and length
-equal), holding `xs`: afterwards capacity `max (2 cap) 4` and the same words, in a block that
-replaces the old one. The callee's contract; its proof is `finish_grow`'s. -/
-def GrowOnePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (h : VecHdr) (xs : List Nat)
-    (m : MachineData) : Prop :=
-  let a := reg m .rdi
-  RtPre rt S σ m ∧ m.df = false ∧ VecHdrAt m.dmem a h xs.length ∧ h.cap.toNat = xs.length ∧
-    (∀ j (hj : j < xs.length), WordAt m.dmem (h.ptr + BitVec.ofNat 64 (8 * j)) 8 xs[j]) ∧
-    BlocksLive σ m.dmem (h.block 8) ∧ Disjoint (stackRegion m S :: (a, 24) :: h.block 8) ∧
-    NotOwned σ [(a, 24)] ∧ GotApart a 24
-
-def GrowOnePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (h : VecHdr) (xs : List Nat)
-    (m m' : MachineData) : Prop :=
-  let a := reg m .rdi
-  m'.df = false ∧ ∃ σ' h', RtPost rt S σ σ' (fun p ↦ InRange a 16 p ∨ InRegions (h.block 8) p) m m' ∧
-    NotOwned σ' [(a, 24)] ∧ VecHdrAt m'.dmem a h' xs.length ∧
-    h'.cap.toNat = max (2 * xs.length) 4 ∧
-    (∀ j (hj : j < xs.length), WordAt m'.dmem (h'.ptr + BitVec.ofNat 64 (8 * j)) 8 xs[j]) ∧
-    LiveSwap σ σ' (h.block 8) (h'.block 8) ∧ Moved S σ σ' m m' (h.block 8) (h'.block 8)
-
-def GrowOneSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ h xs, SpecOrStop (Kraken.label! growOneLabel) (GrowOnePre rt S σ h xs) (GrowOnePost rt S σ h xs)
 
 /-- `GPow::new(out, upto)` (RDI, RSI): `out`'s 648 bytes. -/
 def GPowNewPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
@@ -393,6 +377,31 @@ def DlogPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (tb : Optio
 
 def DlogSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ tb, SpecOrStop (Kraken.label! boundedDlogLabel) (DlogPre rt S σ tb) (DlogPost rt S σ tb)
+
+/-- `call_once_force::{closure#0}(data, state)` (RDI, RSI), as `Once::call` calls it: `data`
+points to the word `slot` (`OnceLock::initialize`'s `Option<F>`, in its frame), which holds the
+address of `TABLE`. It takes the `Option` (writes `0` to `slot`) and builds the table at `TABLE`,
+the `Once` word untouched. -/
+def TableClosurePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (slot : BitVec 64)
+    (m : MachineData) : Prop :=
+  RtPre rt (S + closureFrame) σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
+    WordAt m.dmem (reg m .rdi) 8 slot.toNat ∧ WordAt m.dmem slot 8 (addrOf tableLabel).toNat ∧
+    HeapOk σ m (S + closureFrame) (slot, 8) [(addrOf tableLabel, giantOff + 8)] ∧
+    NotOwned σ [(addrOf tableLabel, giantOff + 8)] ∧ GotApart (addrOf tableLabel) (giantOff + 8)
+
+def TableClosurePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (slot : BitVec 64)
+    (m m' : MachineData) : Prop :=
+  m'.df = false ∧ ∃ σ' h, RtPost rt (S + closureFrame) σ σ'
+      (fun p ↦ InRange slot 8 p ∨ InRange (addrOf tableLabel) (giantOff + 8) p) m m' ∧
+    WordAt m'.dmem slot 8 0 ∧ TableBuilt σ' m'.dmem h ∧
+    NotOwned σ' [(addrOf tableLabel, giantOff + 8)] ∧
+    LiveSwap σ σ' [] (h.blocks babyTable) ∧
+    HandedAll (S + closureFrame) σ σ' m m' (h.blocks babyTable)
+
+/-- **The closure's contract** (`tableClosureLabel`), what `OnceCallSpec` takes of it. -/
+def TableClosureSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ slot, SpecOrStop (Kraken.label! tableClosureLabel) (TableClosurePre rt S σ slot)
+    (TableClosurePost rt S σ slot)
 
 /-- `OnceLock::initialize` (no argument): `TABLE` built, by `Once::call` and the closure, if it was
 not. -/

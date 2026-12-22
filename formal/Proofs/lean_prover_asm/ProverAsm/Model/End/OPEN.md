@@ -12,6 +12,7 @@
 | `LayoutFits C program exec` | `ProverAsm/Model/End/Prove.lean:67` | `layout_of`'s stack has at most `2^maxLogStack` words | lane A, OrchGlueA | `prover-fv/a-orchglue` |
 | `RunARest C leaves threads prog t W exec w ρ` | `ProverAsm/Model/End/Shim.lean` | `RunA` (`ProverAsm/Model/OrchA/Stages.lean:52`) without `logBytecode` and `bytecode`, which `modelProve_eq_specProve_shim` discharges on the shim's program: the run's sizes (`logMem`, `rows`), the witness build's columns and stack (`cols`, `stack`), `ladder`, `aligned`, and the open models of lane A (`leaves`, `busFollows`, `deg`, `tableFollows`, `project`) | lane A, OrchGlueA | `prover-fv/a-orchglue` |
 | `KeccakBuildA C w blocks W steps` | `ProverAsm/Model/End/Count.lean:119` | `cpu::build`'s Keccak data: `steps_eq`, `reduction` (`keccak::shape` of the steps), `column` (the `q_keccak` window is `Blocks::place`'s column), `qKeccak` (that window is the specification's `qkeccak` column) | lane A, OrchGlueA | `prover-fv/a-orchglue` |
+| `DlogTableAt` single-threaded (`TABLE`'s `Once` word `3` or `0`) | `ProverX64V3Clmul/Hints/Contract.lean` (`DlogTableAt`, module doc "The single-threaded table") | no other thread runs `bounded_dlog`'s first call concurrently. Finding: `segments::run` runs `Segment::g_log_below` → `GPow::find` → `bounded_dlog` on pool workers (`segments.rs:306`, `:725`), so it can race unless the table was built before the dispatch; `OnceCallSpec` states only the uncontended run | CpuHints | `prover-fv/b-hints` |
 
 ## The shim's program
 
