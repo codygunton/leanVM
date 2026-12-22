@@ -65,7 +65,7 @@ end
 
 end
 
-public section
+@[expose] public section
 
 /-! ## Calls into the runtime from the loop's memory -/
 
