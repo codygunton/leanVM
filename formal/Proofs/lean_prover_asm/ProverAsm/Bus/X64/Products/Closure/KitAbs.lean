@@ -2,8 +2,6 @@ module
 
 public import Elf.X64.Sym.Cfg.Cut2
 public import ProverAsm.Bus.X64.Products.Closure.KitFacts
-public meta import Lean.Elab.Command
-meta import Lean.Elab.Deriving.ToExpr
 
 /-!
 # The closures' kit: a cut from a walk's leaf
@@ -19,9 +17,7 @@ construction (each check still decided).
 
 `deriveFacts` gives the new ghosts their facts (`Fact`): an accumulator's word by its place, an
 unreduced product's word by its network, a limb by its leaves; the kept ghosts' facts carried. The
-edge checks them (`factsOk`), so that the derivation is only an oracle. `lit_def` makes a cut, a
-`σ` or facts a literal definition, so that a walk from it and its checks do not reduce the
-derivation.
+edge checks them (`factsOk`), so that the derivation is only an oracle.
 -/
 
 namespace ProverAsm.Bus.X64.Products.Closure
@@ -141,35 +137,6 @@ def deriveFacts {A : Type} [DecidableEq A] (R : Arith A) (prods : List A) (F : L
         if as.length == l.length then some (p.1, Fact.lim (a :: as) m i) else none
       | _ => none
   kept ++ acc ++ rest
-
-end
-
-deriving instance Lean.ToExpr for Cut
-deriving instance Lean.ToExpr for Cut2
-
-public meta section
-
-open Lean Elab Command
-
-/-- Adds `name : T := v`, the value of `v` as a literal. -/
-def addLitDef {T : Type} [ToExpr T] (name : Name) (v : T) : CommandElabM Unit := do
-  let declName := (← getCurrNamespace) ++ name
-  liftTermElabM do
-    addDecl (.defnDecl (mkDefinitionValEx declName [] (toTypeExpr T) (toExpr v) .abbrev .safe []))
-    compileDecls #[declName]
-
-end
-
-/-- `lit_def name : T := v`: the definition `name : T`, `v`'s value as a literal. -/
-syntax (name := litDef) "lit_def " ident " : " term " := " term : command
-
-open Lean in
-macro_rules
-  | `(lit_def $n : $T := $t) =>
-    `(#eval show Lean.Elab.Command.CommandElabM Unit from
-        ProverAsm.Bus.X64.Products.Closure.addLitDef (T := $T) $(quote n.getId) ($t))
-
-@[expose] public section
 
 end
 
