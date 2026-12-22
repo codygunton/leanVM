@@ -346,12 +346,13 @@ def GPowNewPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : Mach
     HintsConsts σ m (S + gpowNewFrame) ∧
     HeapOk σ m (S + gpowNewFrame) (reg m .rdi, gpowBytes) [] ∧ ConstsOff [(reg m .rdi, gpowBytes)]
 
-/-- `GPow::new`'s postcondition: `out` holds `GPow.new upto` in blocks the allocator handed out. -/
+/-- `GPow::new`'s postcondition: `out` holds `GPow.new upto` in blocks the allocator handed out,
+pairwise apart. -/
 def GPowNewPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
   let out := reg m .rdi; let t := GPow.new (reg m .rsi).toNat
   m'.df = false ∧ ∃ σ' h, RtPost rt (S + gpowNewFrame) σ σ' (InRange out gpowBytes) m m' ∧
     NotOwned σ' [(out, gpowBytes)] ∧ GPowAt m'.dmem out h t ∧ LiveSwap σ σ' [] (h.blocks t) ∧
-    HandedAll (S + gpowNewFrame) σ σ' m m' (h.blocks t)
+    HandedAll (S + gpowNewFrame) σ σ' m m' (h.blocks t) ∧ Disjoint (h.blocks t)
 
 def GPowNewSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, SpecOrStop (Kraken.label! gpowNewLabel) (GPowNewPre rt S σ) (GPowNewPost rt S σ)
