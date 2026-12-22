@@ -3,7 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.SegRun.Contract
 public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteRunClosure0.Names
 public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment.Names
-public import Bridge.ProverX64V3Clmul.Code.Execute.PredictionArgs
+public import ProverX64V3Clmul.Execute.SegRun.Args.Contract
 public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteRunVec2
 
 /-!
@@ -28,8 +28,8 @@ The segment worker is `map_collect`'s range closure (`ExecuteRunClosure0`, `segm
 
 This module states the worker's contract (`WorkerSpec`: per segment of the range, `SegDone`) and
 the contracts of the callees no other module states, as hypotheses of its proof:
-`walk::<Segment>` (`SegWalkSpec`), `Prediction::args` (`ArgsSpec`) and the out's drop
-(`OutDropSpec`). What `walk::<Segment>`'s representation keeps abstract (the plan, the g-power
+`walk::<Segment>` (`SegWalkSpec`) and the out's drop (`OutDropSpec`); `Prediction::args`'s is
+`SegRun.Args.ArgsSpec`. What `walk::<Segment>`'s representation keeps abstract (the plan, the g-power
 table, `TABLE`, the streams' entries; the heap of a run, a segment and their Keccak steps) is a
 `WalkKit`: its laws say what the worker needs of it (a frame, relocation, the fresh objects the
 worker builds), and `walk::<Segment>`'s proof instantiates it.
@@ -40,6 +40,7 @@ namespace ProverX64V3Clmul.Execute.SegRun
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open LeanVM.Parameters
 open ProverAsm.Model.Execute (Cell Mem Run Plan WalkState ExecError GPowTable)
+open ProverX64V3Clmul.Execute.SegRun.Args (cellTableBlock)
 open ProverAsm.Model.Segments (Prediction Arg Segment SegOut SharedGPowTable segMachine segInterp
   segInit Walk Stop inRange low parLo predArgs)
 
@@ -85,11 +86,6 @@ structure FreshAt (d : DataMem) (ra sa la : BitVec 64) : Prop where
     WordAt d (sa + 208#64) 8 0 ∧ WordAt d (sa + 216#64) 8 0
   nbump : WordAt d (sa + 265#64) 1 0
   lanes : WordAt d la 8 0 ∧ WordAt d (la + 8#64) 8 8 ∧ WordAt d (la + 16#64) 8 0
-
-/-- hashbrown's `RawTable<(u32, Cell)>`'s block for a table of `mask + 1` buckets at `ctrl`: the
-buckets below the control bytes, the control bytes and the trailing group. -/
-def cellTableBlock (ctrl : BitVec 64) (mask : Nat) : Region :=
-  (ctrl - BitVec.ofNat 64 (40 * (mask + 1)), 40 * (mask + 1) + mask + 1 + 16)
 
 /-- The seeds' table's block, if allocated (`mask > 0`; hashbrown's static empty table has none). -/
 def seedBlock (x : SegTables) : List Region :=
@@ -229,49 +225,6 @@ def SegWalkSpec [Host] {T : Type} [GPowTable T] [SharedGPowTable T] (K : WalkKit
     SpecOrStop (Kraken.label! SegmentsSegment.entryLabel)
       (SegWalkPre K rt S σ plan x stop pg pgt ga n bl)
       (SegWalkPost K rt S σ plan x stop pg pgt ga n bl)
-
-/-! ## `Prediction::args` -/
-
-/-- **`Prediction::args`'s precondition** (`segments.rs:99`), iteration `k` (RDX) of the prediction
-`p` at RSI (`PredAt`, its arguments `ArgsAt`): the runtime's with `S` bytes; the direction flag
-clear, RSP `8` modulo `16`; RDI the result's 32 bytes, data memory apart from the stack, the
-runtime's memory, its GOT slots and the live blocks; `k ≥ 2`; the arguments' offsets distinct and
-their cells below `2 ^ 32`. -/
-structure ArgsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (p : Prediction Arg)
-    (hc hd ha : VecHdr) (m : MachineData) : Prop where
-  rt : RtPre rt S σ m
-  df : m.df = false
-  align : (rspOf m).toNat % 16 = 8
-  pred : PredAt m.dmem (reg m .rsi) hc hd p
-  args : ArgsAt m.dmem (reg m .rsi + 56#64) ha p.args
-  out : Mapped m.dmem (reg m .rdi) 32
-  outNoWrap : NoWrap (reg m .rdi) 32
-  outStack : ∀ q, InRange (reg m .rdi) 32 q → ¬ scratchRet m S q
-  outOwn : NotOwned σ [(reg m .rdi, 32)]
-  outGot : GotApart (reg m .rdi) 32
-  outLive : ∀ b ∈ σ.live, Apart b.1 b.2 (reg m .rdi) 32
-  k2 : 2 ≤ (reg m .rdx).toNat
-  nodup : (p.args.map (·.1)).Nodup
-  fits : ∀ a ∈ p.args, (p.start (reg m .rdx).toNat).fp + a.1 < 2 ^ 32
-
-/-- **`Prediction::args`'s postcondition**: the result is a `HashMap<u32, Cell>` holding iteration
-`k`'s arguments (`predArgs`), its control bytes 16-aligned; its block (`cellTableBlock`) handed out
-and live unless it is hashbrown's static empty table; memory changes only in the result's bytes. -/
-def ArgsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (p : Prediction Arg)
-    (m m' : MachineData) : Prop :=
-  ∃ (σ' : RtState) (ctrl : BitVec 64) (t : ProverAsm.Model.Segments.RawTable Cell),
-    RtPost rt S σ σ' (InRange (reg m .rdi) 32) m m' ∧ m'.df = false ∧
-    CellTableAt m'.dmem (reg m .rdi) ctrl t (seedMap (predArgs p (reg m .rdx).toNat)) ∧
-    ctrl.toNat % 16 = 0 ∧
-    ((t.mask = 0 ∧ t.items = 0 ∧ σ'.live = σ.live) ∨
-      (σ'.live = cellTableBlock ctrl t.mask :: σ.live ∧
-        Handed S σ σ' (InRange (reg m .rdi) 32) m m' (cellTableBlock ctrl t.mask).1
-          (cellTableBlock ctrl t.mask).2))
-
-/-- **The contract of `Prediction::args`**. -/
-def ArgsSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ (p : Prediction Arg) hc hd ha, SpecOrStop (Kraken.label! PredictionArgs.entryLabel)
-    (ArgsPre rt S σ p hc hd ha) (ArgsPost rt S σ p)
 
 /-! ## The out's drop -/
 
