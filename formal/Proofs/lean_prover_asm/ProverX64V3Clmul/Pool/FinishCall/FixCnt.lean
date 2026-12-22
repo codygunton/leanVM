@@ -50,7 +50,9 @@ def FixEnd (k : Nat) (rt : Runtime) (S Sw Sd Sa : Nat) (R it cell base rs tot : 
     st.data.df = false ∧ ∃ σ' lines',
       CntSite rt S Sw Sd Sa R it cell base rs tot seg L P T w0 σ' tbs off lines' st.data.dmem ∧
       RtReach T σ lines d σ' lines' st.data.dmem ∧ FWords finOs R d st.data.dmem ∧
-      FixupsBytes fx L (FixG R S it T σ lines d) d st.data.dmem
+      FixupsBytes fx L (FixG R S it T σ lines d) d st.data.dmem ∧
+      (2 ≤ T → ∀ p wp, PPool cntVt S R it cell p wp T σ d → PoolAt p wp T st.data.dmem ∧
+        ∀ q, InRange wp (workerBytes * T) q → st.data.dmem.get? q = d.get? q)
 
 end
 
@@ -206,7 +208,7 @@ theorem fixups_cnt (hp : Placed code k) {rt : Runtime} {S Sw Sd Sa : Nat}
       hc.reach hr hrt htls (W := fun q ↦ FixG R S it T σ lines d q ∨ ∃ k < L, segReg fx k q)
         (fun q hq ↦ (hfb q fun g ↦ hq (.inl g)).2 fun k hk hr' ↦ hq (.inr ⟨k, hk, hr'⟩))
         (fun q hq hw ↦ hw.elim (hW q hq) fun ⟨k, hk, hr'⟩ ↦ hseg q hq k hk hr')
-        hfw hcell hvt hstatM hpool, hr, hfw, hfb⟩
+        hfw hcell hvt hstatM hpool, hr, hfw, hfb, hpool⟩
   -- The stack and `IN_TASK` off the runtime's state.
   have hownC : ∀ q, stk R S q ∨ InRange it 1 q → ¬ σ.own q := fun q hq ↦
     hq.elim (fun hs ↦ (hf.lowOk q hs).2) fun hi ↦ eq_of_inRange_one hi ▸ hf.pub.itOwn

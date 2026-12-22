@@ -28,7 +28,7 @@ the scratches' lines `lines`. -/
 def CntOut (rt : Runtime) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (R : BitVec 64) (S : Nat)
     (it tot : BitVec 64) (seg : Nat → BitVec 64) (L P : Nat) (σ : RtState)
     (lines : Nat → BitVec 64 × Nat) (d d' : DataMem) : Prop :=
-  ∃ σ' lines' (b : BitVec 64), RtReach T σ lines d σ' lines' d' ∧ RtAt rt σ' d' ∧
+  ∃ (σ' : RtState) (lines' : Nat → BitVec 64 × Nat) (b : BitVec 64), RtReach T σ lines d σ' lines' d' ∧ RtAt rt σ' d' ∧
     TlsScratch σ' T tbs off lines' d' ∧
     SameOutside d d' (fun q ↦ FixG R S it T σ lines d q ∨ ∃ j < P, slotReg tot seg L j q) ∧
     FWords finOs R d d' ∧ WordAt d' (R + 528#64) 8 L ∧ WordAt d' (R + 536#64) 8 b.toNat ∧
@@ -86,21 +86,22 @@ theorem counts_rest (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S Sw Sd 
   have hkd2 : Kept d s2.data.dmem := fun q hq ↦ ho.kept q (hc.kept q hq)
   -- Memory at the chain's end against `L608`'s.
   have hsame2 : SameOutside d s2.data.dmem (fun q ↦ FixG R S it T σ lines d q) := fun q hq ↦ by
-    simp only [FixG, not_or] at hq
-    refine chain_keep hF h.sa hc ho ?_ (fun ho' ↦ hq.2.2.2 (.inl ho')) hq.1 hq.2.1
-    by_contra hn
-    exact hq.2.2.2 (.inr (.inl (by simpa using hn)))
+    refine chain_keep hF h.sa hc ho ?_ (fun ho' ↦ hq (.inr (.inr (.inr (.inl ho')))))
+      (fun h' ↦ hq (.inl h')) (fun h' ↦ hq (.inr (.inl h')))
+    cases e : d.get? q with
+    | some _ => rfl
+    | none => exact absurd (.inr (.inr (.inr (.inr (.inl (by rw [e]; rfl)))))) hq
   -- The frame's words at the chain's end.
   have hfw2 : FWords finOs R d s2.data.dmem := by
-    intro o ho i hi
-    obtain ⟨hst, hlt⟩ := hfrS o ho i hi
+    intro o hoo i hi
+    obtain ⟨hst, hlt⟩ := hfrS o hoo i hi
     have hhead := (hc.same _ (h.lowOk _ hst).1 (h.lowOk _ hst).2 (hnit _ hst)
       (not_wakeSt_off hF h.sa hlt) (by
-        rcases finOs_312 ho hi with h' | h'
+        rcases finOs_312 hoo hi with h' | h'
         · exact hF.not_win_lt (lo := 312) (n := 8) (by decide) h'
         · exact hF.not_win (lo := 312) (n := 8) h' hlt)).2
     refine Eq.trans ?_ hhead
-    rcases finOs_cases ho hi with h' | h' | h'
+    rcases finOs_cases hoo hi with h' | h' | h'
     · exact ho.same _ fun hw ↦ hw.elim (fun hw ↦ hw.elim (hF.not_win_lt (lo := 80) (n := 8) (by decide) h')
         (hF.not_win_lt (lo := 448) (n := 600) (by decide) (by omega))) (hnit _ hst)
     · exact ho.same _ fun hw ↦ hw.elim (fun hw ↦ hw.elim (hF.not_win (lo := 80) (n := 8) h'.1 hlt)
@@ -163,10 +164,10 @@ theorem counts_rest (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S Sw Sd 
     refine ⟨σ1, lines, b, hr1.trans (RtReach.of_kept hk3) hLA hlv,
       RtAt.of_same hrt2 hk3 hs3 (fun q hq ↦ (hslotOff q hq).1)
         (fun l hl i hi hq ↦ (hslotOff _ hq).2.1 l hl i hi (by simp [InRange])),
-      TlsScratch.of_off htls2 hk3 hs3 hslotOff, fun q hq ↦ ?_,
-      hfw2.trans fun o ho i hi ↦ hfr3 _ (hfrS o ho i hi).1, hwk (o := 528) (by decide) ho.cap,
+      TlsScratch.of_off htls2 hk3 hs3 hslotOff,
+      fun q hq ↦ (hs3 q fun h' ↦ hq (.inr h')).trans (hsame2 q fun h' ↦ hq (.inl h')),
+      hfw2.trans fun o hoo i hi ↦ hfr3 _ (hfrS o hoo i hi).1, hwk (o := 528) (by decide) ho.cap,
       hwk (o := 536) (by decide) hbuf2, hbl1⟩
-    rw [hs3 q fun h' ↦ hq (.inr h'), hsame2 q fun h' ↦ hq (.inl h')]
   · -- The publication, `drain` and the join.
     refine Eventually.bind (cnt_drain hp h hwake hc hpc2 hT2 hdf2 ho)
       fun s3 ⟨σ1', p, wp, ⟨d1', ha'⟩, hpp0, hcd⟩ ↦ ?_
@@ -186,16 +187,12 @@ theorem counts_rest (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S Sw Sd 
     rw [hpc4, hcd.ret]
     have hrspm : rspOf s3.data = R - 8#64 := hcd.rsp
     have hk34 : Kept s3.data.dmem m4.dmem := hpost.2.1.2
-    -- The runtime from the publication.
-    have hla2 : LiveApart σ1' s2.data.dmem := (chain_rt h ha' hcp ho).2.1
-    have hlv2 : ∀ i < T, 0 < (lines i).2 → lineBlock (lines i) ∈ σ1'.live := fun i hi h0 ↦
-      (hcd.pre.2.2.2.1 i hi).2.1 h0
-    have rB : RtReach T σ1' lines s2.data.dmem σ'' lines'' m4.dmem :=
-      (RtReach.of_kept hcd.kept).trans (RtReach.of_rtStep hstep hk34) hla2 hlv2
+    -- The runtime from `drain`'s call.
+    have rB : RtReach T σ1' lines s3.data.dmem σ'' lines'' m4.dmem := RtReach.of_rtStep hstep hk34
     have hpM : ∀ q, PoolMem p wp T s2.data.dmem q → (s2.data.dmem.get? q).isSome := fun q hq ↦
       PoolAt.memMapped hcd.pp.pre.pool hq
     have hpoolOff : ∀ q, InRange p poolBytes q → OffRt σ'' T tbs off lines'' q := fun q hq ↦
-      rB.offRt (hcd.ppOff q (.inl hq)) (hpM q (.inl hq))
+      rB.offRt (hcd.ppOff q (.inl hq)) (hcd.kept q (hpM q (.inl hq)))
     -- A frame byte `drain` keeps.
     have keepF : ∀ {o : Nat}, o < 2448 →
         m4.dmem.get? (R + BitVec.ofNat 64 o) = s3.data.dmem.get? (R + BitVec.ofNat 64 o) := fun {o} ho' ↦ by
@@ -242,27 +239,36 @@ theorem counts_rest (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S Sw Sd 
       rw [← e]
       exact inRange_first (b := (b, 8 * L)) (show 0 < 8 * L by omega)
     have hk5' : Kept m4.dmem s5.data.dmem := hk5
-    refine ⟨σ'', lines'', b, (hr1'.trans rB hLA hlv).trans (RtReach.of_kept hk5') hLA hlv,
+    have hmem : ∀ q, ¬ (FixG R S it T σ lines d q ∨ ∃ j < P, slotReg tot seg L j q) →
+        s5.data.dmem.get? q = d.get? q := by
+      intro q hq
+      have hqs : ¬ stk R S q := fun h' ↦ hq (.inl (.inl h'))
+      have hqi : ¬ InRange it 1 q := fun h' ↦ hq (.inl (.inr (.inl h')))
+      have hqp : ¬ (2 ≤ T ∧ ∃ p wp, PoolAt p wp T d ∧ PoolMem p wp T d q) := fun h' ↦
+        hq (.inl (.inr (.inr (.inl h'))))
+      have hqr : ¬ RtMem σ T lines d q := fun h' ↦ hq (.inl (.inr (.inr (.inr h'))))
+      have hqc : ¬ ∃ j < P, slotReg tot seg L j q := fun h' ↦ hq (.inr h')
+      have hnp : ¬ InRange p poolBytes q := fun hin ↦
+        hqp ⟨hT2, p, wp, hpp0.pre.pool, .inl hin⟩
+      have hnpm : ¬ PoolMem p wp T s2.data.dmem q := fun hpm ↦
+        hqp ⟨hT2, p, wp, hpp0.pre.pool, (hiff q).mp hpm⟩
+      have hr0 : RtReach T σ lines d σ1' lines s3.data.dmem := hr1'.trans (RtReach.of_kept hcd.kept) hLA hlv
+      rw [hs5 q hnp]
+      have hm4 : m4.dmem.get? q = s3.data.dmem.get? q := by
+        refine (hpost.1 q ?_).2 fun j hj hr ↦ hqc ⟨j, hj, hr⟩
+        rintro (hsc | hc' | hrm)
+        · exact hqs (wakeSt_stk hF h.sd (scratch_wakeSt hrspm hsc))
+        · rw [hcd.rdi] at hc'; exact hnp (counter_pool hc')
+        · exact hqr (hr0.rtMem hrm)
+      rw [hm4, hcd.same q fun h' ↦ h'.elim hqs fun h' ↦ h'.elim hqi hnpm]
+      exact hsame2 q fun h' ↦ hq (.inl h')
+    refine ⟨σ'', lines'', b, ((hr1'.trans (RtReach.of_kept hcd.kept) hLA hlv).trans rB hLA hlv).trans
+      (RtReach.of_kept hk5') hLA hlv,
       RtAt.of_same hstep.1 hk5' hs5 (fun q hq ↦ (hpoolOff q hq).1)
         (fun l hl i hi hq ↦ hcd.pp.pre.got l hl i hi (.inl hq)),
-      TlsScratch.of_off hstep.2.1 hk5' hs5 hpoolOff, fun q hq ↦ ?_,
+      TlsScratch.of_off hstep.2.1 hk5' hs5 hpoolOff, hmem,
       hfw2.trans (hfw35.mono fun o ho ↦ finOs_cntOs ho), hfw35.word (o := 528) (by decide) ho.cap,
       hfw35.word (o := 536) (by decide) hbuf2, hbl5⟩
-    -- Memory off `FixG` and the counts, against `L608`'s.
-    simp only [FixG, not_or] at hq
-    obtain ⟨⟨hqs, hqi, hqp, hqr⟩, hqc⟩ := hq
-    have hnp : ¬ InRange p poolBytes q := fun hin ↦
-      hqp ⟨hT2, p, wp, hpp0.pre.pool, .inl hin⟩
-    have hnpm : ¬ PoolMem p wp T s2.data.dmem q := fun hpm ↦ hqp ⟨hT2, p, wp, hpp0.pre.pool, (hiff q).mp hpm⟩
-    rw [hs5 q hnp]
-    have hm4 : m4.dmem.get? q = s3.data.dmem.get? q := by
-      refine (hpost.1 q ?_).2 fun j hj hr ↦ hqc ⟨j, hj, hr⟩
-      rintro (hsc | hc' | hrm)
-      · exact hqs (wakeSt_stk hF h.sd (scratch_wakeSt hrspm hsc))
-      · rw [hcd.rdi] at hc'; exact hnp (counter_pool hc')
-      · exact hqr (hr1'.rtMem ((RtReach.of_kept hcd.kept).rtMem hrm))
-    rw [hm4, hcd.same q fun h' ↦ h'.elim hqs fun h' ↦ h'.elim hqi hnpm]
-    exact hsame2 q fun h' ↦ by simp only [FixG] at h'; tauto
 
 end
 

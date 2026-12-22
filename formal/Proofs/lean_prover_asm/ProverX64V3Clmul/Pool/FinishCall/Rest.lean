@@ -23,7 +23,7 @@ open ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.SegmentsRun
 open ProverX64V3Clmul.Pool.Fixups (reg_of_keepsAll load_eval wordAt_of_write)
 open ProverAsm.Statement.RawVec
-open ProverX64V3Clmul.Trace.Append (RowSetAppendSpec)
+open ProverX64V3Clmul.Trace.Append (RowSetAppendSpec InLive)
 
 @[expose] public section
 
@@ -57,9 +57,11 @@ structure RestPre (rt : Runtime) (C : SCtx) (it : BitVec 64) (Sa Sap Sw Sd Sf : 
   endNw : C.base.toNat + 584 * C.L < 2 ^ 64
   buf : bc ≠ 0 → (bp, nb) ∈ C.σ0.live ∧ (bp, nb) ∉ C.h0.block 200 ∧ 0 < nb ∧ ¬ C.Born bp
   bufOff : bc ≠ 0 → ∀ q, InRange bp nb q → ¬ InRange C.R 2448 q
+  stkLive : ∀ q, stk C.R C.S q → ¬ InLive C.σ0 q
   call : ∀ d1 : DataMem, Kept C.d0 d1 → SameOutside C.d0 d1 (InRange it 1) →
     ∀ σ hh pp (m : MachineData), SMem rt (C.at d1) (C.at d1).lenE (C.at d1).BE σ hh m.dmem →
       (C.L ≠ 0 → PMem rt (C.at d1) σ hh pp C.L m.dmem) → reg m .rsp = C.R → reg m .rbx = pp →
+      (∀ q, stk C.R C.S q → ¬ InLive σ q) →
       AppCall rt C.S Sap Sw Sd tbk C.R rows pp bp σ C.L bc nb m
 
 end
@@ -302,6 +304,21 @@ theorem rest_start (hp : Placed code k) {it : BitVec 64} {Sa Sap Sw Sd Sf : Nat}
     · exact smem_start h hk1 hs1
 
 omit [Host] in
+/-- **The stack in no live block of the loop's**: a live block is one of `L731`'s, none of which
+holds a stack byte, or made of `Born` bytes, none of which is the stack's (`SMem.liveIn`). -/
+theorem SMem.stkLive [Kraken.Labels] {it : BitVec 64} {Sa Sap Sw Sd Sf : Nat} {tbk rows bp : BitVec 64}
+    {bc nb : Nat} (h : RestPre rt C it Sa Sap Sw Sd Sf tbk rows bp bc nb) {d1 : DataMem}
+    (hk1 : Kept C.d0 d1) (hs1 : SameOutside C.d0 d1 (InRange it 1)) {σ : RtState} {hh : VecHdr}
+    {len : Nat} {B : List UInt8} {d : DataMem} (hs : SMem rt (C.at d1) len B σ hh d) {q : BitVec 64}
+    (hq : stk C.R C.S q) : ¬ InLive σ q := by
+  rintro ⟨b, hb, hin⟩
+  rcases hs.liveIn b hb with h0 | hborn
+  · exact h.stkLive q hq ⟨b, h0, hin⟩
+  · have := hborn _ hin
+    rw [addr_of_sub'] at this
+    exact (h.fixAt hk1 hs1).lowOk q hq this
+
+omit [Host] in
 /-- The frame is the stack's. -/
 theorem frame_stk' {S : Nat} {R q : BitVec 64} (hF : FrameFit S R) (hq : InRange R 2448 q) : stk R S q :=
   hF.win_stk (lo := 0) (n := 2448) (by decide) (by decide) (by rwa [BitVec.add_zero])
@@ -341,7 +358,7 @@ theorem tail_pre {it : BitVec 64} {Sa Sap Sw Sd Sf : Nat} {tbk rows bp : BitVec 
     fw (by decide) h.wRows, fw (by decide) h.pf.wL, fw (by decide) h.pf.wBase, fw (by decide) hf.wEnd,
     h.pf.L55, h.endNw, fw (by decide) h.wCap, fw (by decide) h.wBuf,
     fun hL0 ↦ (hpm hL0).live, fun hb0 ↦ hs.live _ (h.buf hb0).1 (h.buf hb0).2.1, fun hL0 hb0 e ↦ ?_,
-    h.call d1 hk1 hs1 σ hh pp m hs hpm hrsp hrbx⟩
+    h.call d1 hk1 hs1 σ hh pp m hs hpm hrsp hrbx fun q hq ↦ SMem.stkLive h hk1 hs1 hs hq⟩
   have hpb : pp = bp := congrArg Prod.fst e
   have h0 := (hpm hL0).born 0 (show 0 < 24 * C.L by omega)
   rw [BitVec.add_zero, hpb] at h0
