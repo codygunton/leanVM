@@ -40,10 +40,34 @@ def PD (rt : Runtime) (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineDa
     (sampledN sponge j).2.ground = none ∧ (∀ i < j, LimbsAt ((sampledN sponge j).1.getD i 0) g (40 + 3 * i)) ∧
     RcAt d.dmem
 
+/-- **The facts after the challenges' copy** (`cA`): `PC`; the sponge after the sixteen draws; their challenges
+at `9888(%rsp)`. -/
+def PA (rt : Runtime) (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (sHat point : List E)
+    (sponge : Sponge) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  PC rt σ0 T sc m0 sHat point g d ∧ FsAt d.dmem (openRingLoc.ps m0) (sampledN sponge 16).2 ∧
+    BytesAt d.dmem (off (rspOf m0) 9888) ((sampledN sponge 16).1.flatMap E.toBytes)
+
 /-- **The facts at `rC j`**: `PD (j + 1)`, the `ground`'s tag `0`. -/
 def PR (rt : Runtime) (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (sHat point : List E)
     (sponge : Sponge) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PD rt σ0 T sc m0 sHat point sponge (j + 1) g d ∧ g (90 + j) = 0
+
+omit [Kraken.Labels] in
+/-- **Scalars' bytes**, scalar `j` at `a + 24 j`, are their concatenation at `a`. -/
+theorem bytesAt_scalars {d : DataMem} :
+    ∀ (L : List E) (a : BitVec 64), (∀ j (hj : j < L.length), BytesAt d (a + BitVec.ofNat 64 (24 * j)) L[j].toBytes) →
+      BytesAt d a (L.flatMap E.toBytes)
+  | [], _, _ => fun i hi => by simp at hi
+  | x :: L, a, h => by
+    have h0 := h 0 (by simp)
+    rw [Nat.mul_zero, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at h0
+    rw [List.flatMap_cons]
+    refine ProverAsm.Transcript.X64Tier.BytesAt.append h0 ?_
+    rw [NativeProver.Transcript.length_toBytes]
+    refine bytesAt_scalars L _ fun j hj => ?_
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add, show Statement.Transcript.scalarSize + 24 * j = 24 * (j + 1) by
+      simp only [Statement.Transcript.scalarSize]; omega]
+    exact h (j + 1) (by simp; omega)
 
 omit [Kraken.Labels] in
 /-- The challenges drawn before draw `n` are kept by it. -/
@@ -856,6 +880,192 @@ theorem draws (hp : Placed code k)
   rcases h1 with ⟨g1, hA1⟩ | ⟨g1, hA1⟩
   · exact draws_from hp h hDS hoff hDup 15 (le_refl _) hA1
   · exact draws_from hp h hDS hoff hDup 14 (by decide) hA1
+
+/-- **The sponge's bytes are off the stack below the frame.** -/
+theorem ps_not_stack (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0)
+    (hS : 8 ≤ S) : ∀ i < 240,
+      ¬ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) (openRingLoc.ps m0 + BitVec.ofNat 64 i) := fun i hi hb => by
+  have hpsA := ps_apart h hS
+  obtain ⟨hRt, -⟩ := h
+  have hS0 := hRt.1.1
+  have hsub := Fragment.sub_toNat hS0
+  rw [inRange_iff (x := rspOf m0 - BitVec.ofNat 64 S) (n := S - 8) (by rw [hsub]; omega), hsub,
+    toNat_add_ofNat _ _ (by have := hpsA.2.1; omega)] at hb
+  have := hpsA.2.2.1
+  omega
+
+/-- **The challenges' copy**: `memcpy` of the sixteen challenges from `5248(%rsp)` to `9888(%rsp)`, from the last
+sample's return to `cA` with `Sr + 8 ≤ S` bytes of stack. -/
+theorem rC15_call (hp : Placed code k)
+    (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0)
+    (hSr : Sr + 8 ≤ S) (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) (hmc : MemcpySpec Sr)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 8 (OutR S σ0 pool wp T sc b point.length m0) (fun _ _ => False) (rC 15)
+      (PR rt σ0 T sc m0 sHat point sponge 15) g st) :
+    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 pool wp T sc b point.length m0)
+      (fun _ _ => False) cA (PA rt σ0 T sc m0 sHat point sponge) g' st') st := by
+  have hS8 : 8 ≤ S := by omega
+  have hpsA := ps_apart h hS8
+  have hps_nf := ps_not_frag h hS8
+  have hps_ns := ps_not_stack h hS8
+  obtain ⟨hRt, h16, -, -, -, -, -, -, -, -, -, -, hF, -⟩ := id h
+  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 := hF
+  have hstk : StackOk m0 S := hRt.1
+  have hR8 : 8 ≤ (rspOf m0).toNat := hF.1
+  have hRnw : (rspOf m0).toNat + 18008 ≤ 2 ^ 64 := hF.2.1
+  obtain ⟨⟨hPC, hfs, -, hlimbs, -⟩, -⟩ := hA.p
+  obtain ⟨⟨⟨⟨hdf, hbase, -, -, σ1, hrt, hfresh, -⟩, -⟩, -⟩, -⟩ := hPC
+  obtain ⟨hok, hcov, hwr, hrspS, hrdiS, hrsiS, hrdxS, hch⟩ := wR15_ok
+  have h17 : g 17 = fragBase m0 := base17 hA
+  have hb0 : ((rC 15).envAt k g st.data).base 0 = fragBase m0 := h17
+  have hr0 := region0 hA (size := 18008) rfl st.data
+  have hlenC : ((sampledN sponge 16).1.flatMap E.toBytes).length = 384 := by
+    rw [ProverAsm.Bus.X64.LayoutTables.esBytes_length, length_sampledN]
+  refine At2.walk (cuts := cutsS) (jt := jtS) hp hA wR15 ⟨rfl, trivial⟩ ⟨fun st1 hh => ?_, trivial⟩
+  obtain ⟨hm, -, hpc⟩ := hh
+  have hrsp : rspOf st1.data = fragBase m0 := by
+    have := hm.regs _ _ hrspS
+    simp only [Sym.eval] at this
+    rw [hb0] at this
+    exact this.trans (BitVec.add_zero _)
+  have hk1 : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have hrt1 := RtF.walk hF hstk hS8 hA rfl hrt hm (by decide) hwr
+  have hPc : RtPre rt Sr σ1 st1.data := callee_rtPre hRt hSr hrsp hk1 hrt1.1 hrt1.2.1 hrt1.2.2.1 hrt1.2.2.2.1
+  have hrdi : reg st1.data .rdi = off (rspOf m0) 9888 := by
+    have := hm.regs _ _ hrdiS
+    simp only [Sym.eval] at this
+    rw [hb0] at this
+    exact this.trans (Fragment.fragBase_add m0 (j := 9896) (by omega))
+  have hrsi : reg st1.data .rsi = off (rspOf m0) 5248 := by
+    have := hm.regs _ _ hrsiS
+    simp only [Sym.eval] at this
+    rw [hb0] at this
+    exact this.trans (Fragment.fragBase_add m0 (j := 5256) (by omega))
+  have hrdx : (reg st1.data .rdx).toNat = 384 := by
+    rw [show reg st1.data .rdx = _ from hm.regs _ _ hrdxS]
+    rfl
+  have hdN : (off (rspOf m0) 9888).toNat = (rspOf m0).toNat + 9888 := toNat_add_ofNat _ _ (by omega)
+  have hsN : (off (rspOf m0) 5248).toNat = (rspOf m0).toNat + 5248 := toNat_add_ofNat _ _ (by omega)
+  have hs1 : SameOutside st.data.dmem st1.data.dmem (InLim ((rC 15).envAt k g st.data) limA) :=
+    hm.sameOutside_within hA.wf hwr
+  have hfp : ∀ a, InLim ((rC 15).envAt k g st.data) limA a →
+      (InFrag m0 18008 a ∧ a.toNat < (rspOf m0).toNat + 10280) ∨ InRange (openRingLoc.ps m0) 240 a :=
+    fun a ha => inLim_fp h hS8 hA rfl hbase (fun q hq => by
+      simp only [limA, List.mem_cons, List.not_mem_nil, or_false] at hq
+      rcases hq with rfl | rfl
+      · exact .inl ⟨rfl, by decide⟩
+      · exact .inl ⟨rfl, by decide⟩) ha
+  -- the challenges at `5248(%rsp)`: the first fifteen the cut's words, the last the walk's
+  have hcs : ∀ j < 16, BytesAt st1.data.dmem (off (rspOf m0) 5248 + BitVec.ofNat 64 (24 * j))
+      ((sampledN sponge 16).1.getD j 0).toBytes := by
+    intro j hj
+    have hoff' : ∀ o, o + 24 ≤ 18008 → off (rspOf m0) 5248 + BitVec.ofNat 64 (24 * j) = off (rspOf m0) (5248 + 24 * j) :=
+      fun _ _ => by rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]
+    rw [hoff' 0 (by omega)]
+    by_cases h15 : j < 15
+    · intro n hn
+      have hn' : n < 24 := by rwa [NativeProver.Transcript.length_toBytes] at hn
+      have hw : (⟨0, 5256 + 24 * j + 8 * (n / 8), 8, .var (40 + 3 * j + n / 8)⟩ : Write) ∈ (rC 15).words :=
+        List.mem_append_left _ (List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_flatMap.mpr
+          ⟨j, List.mem_range.mpr h15, List.mem_map.mpr ⟨n / 8, List.mem_range.mpr (by omega), rfl⟩⟩)))
+      have hk := hA.m.known _ hw (n % 8) (by show n % 8 < 8; omega)
+      have e1 : ((rC 15).envAt k g st.data).base 0 + BitVec.ofNat 64 (5256 + 24 * j + 8 * (n / 8) + n % 8) =
+          off (rspOf m0) (5248 + 24 * j) + BitVec.ofNat 64 n := by
+        rw [hb0, Fragment.fragBase_add m0 (by omega), off, BitVec.add_assoc, ← BitVec.ofNat_add,
+          show 5256 + 24 * j + 8 * (n / 8) + n % 8 - 8 = 5248 + 24 * j + n by omega]
+      have hnl : ¬ InLim ((rC 15).envAt k g st.data) limA (off (rspOf m0) (5248 + 24 * j) + BitVec.ofNat 64 n) :=
+        fun hl => by
+          obtain ⟨q, hq, b', sz, hb', h1, h2⟩ := hl
+          rw [toNat_add_ofNat _ _ (by rw [toNat_add_ofNat _ _ (by omega)]; omega), toNat_add_ofNat _ _ (by omega)]
+            at h1 h2
+          simp only [limA, List.mem_cons, List.not_mem_nil, or_false] at hq
+          rcases hq with rfl | rfl <;>
+          · rw [hr0, Option.some.injEq, Prod.mk.injEq] at hb'
+            obtain ⟨rfl, rfl⟩ := hb'
+            dsimp only at h1 h2
+            rw [fragBase_toNat hR8] at h1 h2
+            omega
+      rw [hs1 _ hnl, ← e1]
+      refine hk.trans ?_
+      rw [show (Sym.var (40 + 3 * j + n / 8)).eval ((rC 15).envAt k g st.data) = g (40 + 3 * j + n / 8) from rfl,
+        hlimbs j (by omega) (n / 8) (by omega) (n % 8) (by omega), show 8 * (n / 8) + n % 8 = n by omega,
+        List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hn]
+      rfl
+    · obtain rfl : j = 15 := by omega
+      have := bytesAt_of_limbs hm hr0 (o := 5616) (by decide) hch (x := (sampledN sponge 16).1.getD 15 0)
+        (hlimbs 15 (by decide))
+      rwa [Fragment.fragBase_add m0 (by decide)] at this
+  have hsrc : BytesAt st1.data.dmem (off (rspOf m0) 5248) ((sampledN sponge 16).1.flatMap E.toBytes) :=
+    bytesAt_scalars _ _ fun j hj => by
+      have hj' : j < 16 := by rwa [length_sampledN] at hj
+      have := hcs j hj'
+      rwa [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj, Option.getD_some] at this
+  have hcopy : bytesOf st1.data.dmem (off (rspOf m0) 5248) 384 = (sampledN sponge 16).1.flatMap E.toBytes := by
+    have := ProverAsm.Commit.X64.bytesOf_of_bytesAt hsrc
+    rwa [hlenC] at this
+  have hPm : MemcpyPre st1.data := by
+    show StackOk st1.data 0 ∧ Mapped st1.data.dmem (reg st1.data .rdi) (reg st1.data .rdx).toNat ∧
+      Mapped st1.data.dmem (reg st1.data .rsi) (reg st1.data .rdx).toNat ∧
+      NoWrap (reg st1.data .rdi) (reg st1.data .rdx).toNat ∧ NoWrap (reg st1.data .rsi) (reg st1.data .rdx).toNat ∧
+      Apart (reg st1.data .rdi) (reg st1.data .rdx).toNat (reg st1.data .rsi) (reg st1.data .rdx).toNat ∧
+      Apart (reg st1.data .rdi) (reg st1.data .rdx).toNat (rspOf st1.data) 8
+    rw [hrdi, hrsi, hrdx, hrsp]
+    refine ⟨ProverAsm.Runtime.LibcWitness.stackOk_zero hPc.1,
+      fun i hi => hk1 _ ((hF.2.2.1.shift (o := 9888) (n' := 384) (by omega)) i hi),
+      fun i hi => hk1 _ ((hF.2.2.1.shift (o := 5248) (n' := 384) (by omega)) i hi), ?_, ?_, ?_, ?_⟩
+    · unfold NoWrap; rw [hdN]; omega
+    · unfold NoWrap; rw [hsN]; omega
+    · unfold Apart; rw [hdN, hsN]; omega
+    · unfold Apart; rw [hdN, Fragment.fragBase_toNat hR8]; omega
+  refine Eventually.mono (At2.call hA hm hpc hmc ⟨hPm, hPc.1, hm.df.trans hdf⟩ rfl (σ := []) (res := [])
+    (resM := []) (p := 6) (lim := limA) (clim := [(0, 9896, 10280)]) (cp := [])
+    (Rc := fun a => False ∨ scratch st1.data Sr a) hok ?_) fun st2 h => ⟨_, h⟩
+  rintro st2 ⟨⟨⟨d, ⟨-, hbytes, hsod, hsvd⟩, hsc⟩, hk2⟩, hdf2⟩
+  simp only [hrdi, hrsi, hrdx, hcopy] at hbytes hsod
+  have hsoS : SameOutside st1.data.dmem st2.data.dmem
+      (fun a => InRange (off (rspOf m0) 9888) 384 a ∨ scratch st1.data Sr a) :=
+    fun a ha => (hsc a fun h => ha (.inr h)).trans (hsod a fun h => ha (.inl h))
+  have hdst : ∀ a, InRange (off (rspOf m0) 9888) 384 a → InFrag m0 18008 a ∧ a.toNat < (rspOf m0).toNat + 10280 :=
+    fun a ha => by
+      refine ⟨hF.inFrag_slot (o := 9888) (n := 384) (by omega) ha, ?_⟩
+      rw [inRange_iff (by rw [hdN]; omega), hdN] at ha
+      omega
+  have hsW : SameOutside st.data.dmem st2.data.dmem (SampleW S m0) := fun a ha =>
+    (hsoS a fun h => ha (h.elim (fun h => .inl (hdst a h)) fun h => .inr (.inr (callee_scratch hstk hSr hrsp h).1))).trans
+      (hs1 a fun h => ha ((hfp a h).imp_right .inl))
+  have hfs2 : FsAt st2.data.dmem (openRingLoc.ps m0) (sampledN sponge 16).2 :=
+    ProverAsm.Transcript.X64Tier.FsAt.keep
+      (ProverAsm.Transcript.X64Tier.FsAt.keep hfs hs1 fun i hi hl => (hfp _ hl).elim
+        (fun h' => hps_nf i hi h'.1) fun h' => by
+          have hi' : i < 240 := hi
+          obtain ⟨q, hq, b', sz, hb', h1, h2⟩ := hl
+          simp only [limA, List.mem_cons, List.not_mem_nil, or_false] at hq
+          rw [toNat_add_ofNat _ _ (by have := hpsA.2.1; omega)] at h1 h2
+          rcases hq with rfl | rfl <;>
+          · rw [hr0, Option.some.injEq, Prod.mk.injEq] at hb'
+            obtain ⟨rfl, rfl⟩ := hb'
+            dsimp only at h1 h2
+            rw [fragBase_toNat hR8] at h1 h2
+            have := hpsA.1
+            omega)
+      hsoS fun i hi hw => hw.elim (fun h' => hps_nf i hi (hdst _ h').1)
+        fun h' => hps_ns i hi (callee_scratch hstk hSr hrsp h').1
+  refine ⟨upTo_eff hoff hstk hSr hrsp (fun r a n hr i hi => ⟨id, (rsB_off hRt hSr hoff hA rfl hbase hrt1 hfresh
+      hrsp r a n hr i hi).2⟩) (W := InRange (off (rspOf m0) 9888) 384) (fun a ha => ?_) (fun _ h => h.elim)
+      (hsoS.mono fun a h => h.elim .inl fun h => .inr (.inr h)) hk2 hsvd.1,
+    fun c hc => absurd hc List.not_mem_nil, fresh2_none (Nat.le_refl _), fun q hq => by simp [cA, dC] at hq,
+    alignS_ok h16 hR8 hRnw h17, fun a ha => .inl (covered_all (gC_gok [] [] [] ((rC 15).envAt k g st.data) st2.data)
+      hcov (ha.resolve_right fun h => h)),
+    ⟨PC.keep h hS8 hoff hA.p.1.1 hdf2 hsW fun σ hσ => ?_, hfs2,
+      slot_call hF hstk hSr hrsp (W := fun _ => False) (by rw [hlenC]; decide) (fun _ _ h => h)
+        (hsc.mono fun _ h => .inr h) hbytes⟩⟩
+  · obtain ⟨x1, x2⟩ := (inRange_iff (by rw [hdN]; omega)).mp ha
+    rw [hdN] at x1 x2
+    refine ⟨(0, 9896, 10280), List.mem_singleton_self _, fragBase m0, _, hr0, ?_, ?_⟩ <;>
+      dsimp only <;> rw [Fragment.fragBase_toNat hR8] <;> omega
+  · have hσ1 := RtF.walk hF hstk hS8 hA rfl hσ hm (by decide) hwr
+    exact hσ1.upTo (callee_rtPre hRt hSr hrsp hk1 hσ1.1 hσ1.2.1 hσ1.2.2.1 hσ1.2.2.2.1) hk2 hsoS
+      fun a ha => sampleW_rt h hS8 hoff hσ1.2.2.2.1 (.inl (hdst a ha).1)
 
 end
 
