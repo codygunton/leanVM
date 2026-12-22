@@ -4,6 +4,7 @@ public import ProverAsm.Layout.Jobs.MemoryImage.Walks
 public import ProverAsm.Layout.Jobs.MemoryImage.Site
 public import ProverAsm.Contract.Layout.BuildCallees
 public import ProverX64V3Clmul.Runtime.Common
+public import ProverAsm.Heavy
 public meta import ProverAsm.Layout.Jobs.MemoryImage.Walks
 
 /-!
@@ -278,5 +279,8 @@ theorem memoryImage_serial (hp : Placed code k) (hdk : DfKept) {S : Nat} (hS : 4
 end
 
 end
+
+#guard_axioms empty_run
+#guard_axioms memoryImage_serial
 
 end ProverAsm.Layout.Jobs.MemoryImage
