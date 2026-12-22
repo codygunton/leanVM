@@ -86,19 +86,39 @@ Callees with no proof yet are hypotheses of the theorem, stated as `Spec`s in `C
 
 ## `FrameAddress`, what is done and what is left
 
-Done: the cuts, the walks, the six edge lemmas and the leaf facts (`Walks.lean`), the contract
-(`FrameAddress.Spec`), the model step (`Model.lean`), the code's arithmetic (`Arith.lean`), the
-entry at its cut (`Setup.lean`: `entry_at`), `SegOn.call`, and the first exit (`Steps.lean`:
-`abandon_next`, the table not covering `k`: `SegHeld.abandon`, `SegStep.of_writes`).
-Left, in `Steps.lean` and `Proof.lean`:
-- entry → 292 → the cache insert → 309 → 250: `At2.next` with `ok_entryCov` and `σCov` (the
-  stride and the first power, new read-only regions: `Fresh2` from `GPowAt`'s strides and first
-  powers, the aliases from `kHi_eval`), then `At2.callS` with `cacheInsert_seg` (SegCache,
-  `SegWalk/Callee/CacheInsert/Contract.lean`: its `cacheNote` is `gNote_covered`'s once the key is
-  `pow k`, from `pow_of_words` and `eval_mulT`), `SegStep.of_post`, then `ok_insNext` to 250;
-- entry → `ExecError::new` → 281 → 9716: `At2.callS` with `ExecErrorNewSpec`, the niche leaf at
-  286 contradicted by `NewErrAt`'s `cap < 2 ^ 63`, `ErrOut` at 9716;
-- `Proof.lean`: the three leaves of `wEntry` (`At2.walk` from `entry_at`) into `Spec`.
+Done: the cuts, the walks, the edge lemmas and the leaf facts (`Walks.lean`), the contract
+(`FrameAddress.Spec`), the model step (`Model.lean`), the code's arithmetic (`Arith.lean`: `k`,
+`k / 64`, `k % 64`, the stride's and first power's addresses, both tests), the entry at its cut
+(`Setup.lean`: `entry_at`, `not_out` and the regions apart from `Out`), `SegOn.call`, the exit when
+the table does not cover `k` (`Steps.lean`: `abandon_next`), and the edge to the product
+(`CovEdge.lean`: `cov_at`, the stride and the first power new read-only regions).
+Left:
+- `Ins.lean`: from `cov`, `At2.walk` with `wCov`, its one leaf `At2.callS` with
+  `cacheInsert_seg` (SegCache). `Pc`: `SegOn.call` (memory equal to `c.m0`'s but the return
+  slot) and `reg .rdi = sa + 192` (`ok_cov`). `CallEff` with `Rc a := (Out c a ∨ Unm c.m0 a) ∧ a`
+  in no region of `cov`: a byte the call changes is in the segment (`climIns`) or in `Out`/`Unm`
+  (from `SegCallPost`'s `RtPost`: `σ.own`, the callee's scratch = `HCtx.below`, `SegW`, `TableMem`
+  — new `TABLE` blocks were handed, so `σ.own`/unmapped/old blocks); a region other than the
+  segment is not `Out` (`out_frame`, `out_hint`, `out_ga`, `out_lookup`, `stride_facts`,
+  `first_facts`) and mapped. `afterIns` has the regions of `rs`, so `fresh2_none`; the ghosts are
+  `gC1` (`gC [] [] []` is `env.vars`). `P` at `afterIns`: `Gh`, the direction flag, and
+  `∃ σ' h' tb', SegStep … c.W σ' h' (c.s.gNote k) tb' c.m0 d`, from `SegStep.of_writes` (the return
+  slot, `X := frame`) `trans` `SegStep.of_post`, then `mono` to `c.W`. The model: `cacheNote s key
+  e = s.gNote k` with `key = kOf (mul64 stride first) = pow k` (`eval_mulT`, `pow_of_words`, the
+  words from `stride_facts`/`first_facts` through `load_of_wordAt`) and `e.toNat = k`
+  (`kSym_eval`, `k < 2^28`), `gNote_covered`.
+- `Exit.lean`: a generic `exit_end`: `At2` at a cut with `rs`, `dirtyRs` and `(.rsp, .ptr 0 8)
+  :: savedRegs` gives `HandlerEnd c (fw c) kept` (`At2.frame` with `out_frame`: a frame byte
+  outside `fw` is outside `dirtyRs`, `Out`, `Unm`). Then 309 → 250 by `At2.next` with `ok_insNext`.
+- `Err.lean`: the entry walk's call leaf, `At2.callS` with `ExecErrorNewSpec` (`Pc` from
+  `SegOn.call`'s `RtPre`, `OutOk` from `FrameOk`, the fault at `R + 528` mapped, `SitesAt` from
+  `HandlerPre.sites`), `resErr` the error's capacity as ghost 40; from `afterErr`, the leaf at 286
+  contradicts `NewErrAt`'s `cap < 2 ^ 63` (ghost 40 is not `2 ^ 64 - 1`), the leaf at 9716 with
+  `ok_errExit` gives `ErrOut c (fw c) kept c.s (ErrStored c outOfMemoryTag)` (the `SegHeld` under
+  `σ'` from `ErrNewPost`'s `RtPost`, `NotOwned`, `LiveSwap σ σ' [] eb`: the footprint is not the
+  runtime's, not scratch, mapped).
+- `Proof.lean`: `entry_at`, `At2.walk` with `wEntry`, its three leaves into `Spec`
+  (`abandon_next`, `cov_at` then `Ins`, `Err`); `#guard_axioms`.
 
 ## The other 20 handlers
 
