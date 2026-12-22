@@ -216,21 +216,6 @@ theorem On.env_wf_ro (h : On c s L m) {ex : List Region} {ro : List Nat} {ret : 
     absurd (hro j (List.getElem?_eq_some_iff.mp he).1)
       (hnro.resolve_right (not_not.mpr (hro j' (List.getElem?_eq_some_iff.mp he').1)))
 
-/-- **A walk's leaf that wrote nothing**, RSP `R`: memory, RSP and the direction flag as at the
-walk's start, the loop's state still held. -/
-theorem On.leaf_quiet (h : On c s L m) {ex : List Region} {ro : List Nat} {ret : BitVec 64}
-    (hwf : (c.env m ex ro ret).WFRo) {S : SState} (hm : Match (c.env m ex ro ret) S m')
-    (hmem : S.mem = []) (hrsp : S.reg .rsp = some (.ptr 0 8)) :
-    m'.dmem = m.dmem ∧ rspOf m' = rspOf m ∧ m'.df = m.df ∧ On c s L m' := by
-  have hd : m'.dmem = m.dmem := hm.dmem_eq_ro hwf hmem
-  have hb0 : (c.env m ex ro ret).regions[0]? = some (c.R - 8#64, frameBytes) := rfl
-  have hr : rspOf m' = rspOf m := by
-    show m'.regs.get64 .rsp = _
-    rw [hm.regs .rsp _ hrsp, h.rsp]
-    exact (eval_ptr hb0 8).trans (BitVec.sub_add_cancel _ _)
-  exact ⟨hd, hr, hm.df, h.congr hd hr hm.df⟩
-
-omit [Host] in
 /-- **A frame slot a leaf wrote**: its newest writes to region `0`'s bytes `o + 8` to `o + 16`
 are the bytes of `e`; the slot `o` holds `e`'s value. -/
 theorem Match.slotWord {env : Env} {S : SState} (hm : Match env S m')

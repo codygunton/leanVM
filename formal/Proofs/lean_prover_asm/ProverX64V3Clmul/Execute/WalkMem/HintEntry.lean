@@ -62,6 +62,21 @@ theorem On.roData_ok (h : On c s L m) {q : Region}
 theorem zeroWord_mem_roData : (addrOf zeroWordLabel, 24) ∈ roData := by
   simp [roData, keccakRoLabels]
 
+/-- **A walk's leaf that wrote nothing**, RSP `R`: memory, RSP and the direction flag as at the
+walk's start, the loop's state still held. -/
+theorem On.leaf_quiet {m' : MachineData} (h : On c s L m) {ex : List Region} {ro : List Nat}
+    {ret : BitVec 64}
+    (hwf : (c.env m ex ro ret).WFRo) {S : SState} (hm : Match (c.env m ex ro ret) S m')
+    (hmem : S.mem = []) (hrsp : S.reg .rsp = some (.ptr 0 8)) :
+    m'.dmem = m.dmem ∧ rspOf m' = rspOf m ∧ m'.df = m.df ∧ On c s L m' := by
+  have hd : m'.dmem = m.dmem := hm.dmem_eq_ro hwf hmem
+  have hb0 : (c.env m ex ro ret).regions[0]? = some (c.R - 8#64, frameBytes) := rfl
+  have hr : rspOf m' = rspOf m := by
+    show m'.regs.get64 .rsp = _
+    rw [hm.regs .rsp _ hrsp, h.rsp]
+    exact (eval_ptr hb0 8).trans (BitVec.sub_add_cancel _ _)
+  exact ⟨hd, hr, hm.df, h.congr hd hr hm.df⟩
+
 /-- **The entry's environment is well formed.** -/
 theorem HintPre.entry_wf (H : HintPre c s L i n hp sp h sid m) (ret : BitVec 64) :
     (c.env m (hintEx hp i) [5] ret).WFRo := by
