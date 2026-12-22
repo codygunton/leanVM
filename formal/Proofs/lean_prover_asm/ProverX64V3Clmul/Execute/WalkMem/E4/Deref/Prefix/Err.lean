@@ -112,7 +112,7 @@ theorem err_exit (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.
     (hL : ErrCallLeaf S1 q t lim) (ht5 : t ≠ 5)
     (htb : ∀ i < 4, Sym.byteOf (BitVec.ofNat 64 t) i = UInt8.ofNat (t / 256 ^ i)) (ht : t < 2 ^ 32)
     {i1 : Nat} {cuts : List Nat} {lv : List Leaf} {al : Bool} (hw2 : run ExecuteMem.code jt cuts i1 (errRetS al) = some lv)
-    (hlv : lv.all errRetLeaf = true)
+    (hlv : ((run ExecuteMem.code jt cuts i1 (errRetS al)).getD []).all errRetLeaf = true)
     {st0 st1 : MachineState} (hon0 : On c s L st0.data)
     (hm1 : Match (c.env st0.data [] [] (Host.addrOf (k + i1)).toBitVec) S1 st1.data)
     (hpc1 : Stop.Ok (c.env st0.data [] [] (Host.addrOf (k + i1)).toBitVec) k st1
@@ -217,6 +217,7 @@ theorem err_exit (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.
           exact On.slot_align hon2 (o := 144) (by decide) (by decide))
         (fun _ h ↦ absurd h List.not_mem_nil)
         (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil)
+  rw [hw2] at hlv
   obtain ⟨cap, ptr, hcap, hcap63, -⟩ := id hnew
   have hload : env2.load 0 152 8 = BitVec.ofNat 64 cap :=
     E1.load_of_wordAt (off := 152) (by rw [Env.base_eq hb0₂, slot_eq c 144, ← hrdi]; exact hcap)

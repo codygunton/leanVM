@@ -50,8 +50,9 @@ public theorem ent_leaves :
 sym_walk pOomRet := run code jt [3405, 7658] 3401 sNone
 
 /-- The return from `ExecError::new` for `OutOfMemory` (3401): its leaves `errRetLeaf`s. -/
-public theorem oomRet_leaves : ((run code jt [3405, 7658] 3401 sNone).getD []).all errRetLeaf = true := by
-  rw [pOomRet]; decide +kernel
+public theorem oomRet_leaves :
+    ((run code jt [3405, 7658] 3401 (errRetS false)).getD []).all errRetLeaf = true := by
+  rw [show errRetS false = sNone from rfl, pOomRet]; decide +kernel
 
 sym_walk pGrow := run code jt [] 6710 sNone
 sym_walk pGrowRet := run code jt [3410] 6715 sNone
