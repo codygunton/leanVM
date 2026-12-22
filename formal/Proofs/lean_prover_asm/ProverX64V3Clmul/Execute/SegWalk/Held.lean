@@ -196,6 +196,29 @@ structure SegHeld [Kraken.Labels] (σ : RtState) (d : DataMem) (sa : BitVec 64) 
 
 /-! ## A call on the segment -/
 
+/-- `Segment::over`'s growth/items lookup (`.zero 8; .quad -1`). -/
+def overPoolLabel : Label := ".LCPI522_0"
+/-- `Segment::link`'s, the same 16 bytes. -/
+def linkPoolLabel : Label := ".LCPI531_0"
+/-- `Cell::UNWRITTEN` (32 zero bytes), which `over` copies for a cell past the pages. -/
+def unwrittenLabel : Label := ".Lanon.fa7bb112913a791c48da4d7d7df50f96.178"
+
+/-- The lookups' 16 bytes: 8 zero bytes, then `-1`. -/
+def poolBytes : List UInt8 := List.replicate 8 0 ++ List.replicate 8 0xFF
+
+/-- The rodata constants `over` and `link` read: the two lookups and `Cell::UNWRITTEN`. -/
+def poolRegions [Kraken.Labels] : List Region :=
+  [(addrOf overPoolLabel, 16), (addrOf linkPoolLabel, 16), (addrOf unwrittenLabel, 32)]
+
+/-- **The rodata constants `over` and `link` read**, for a call with `S` bytes of stack on the
+regions `rs`: the two lookups (16-aligned, `vmovdqa`) and `Cell::UNWRITTEN`, each its bytes, not the
+runtime's, apart from the stack and from `rs`. -/
+def SegPools [Kraken.Labels] (σ : RtState) (m : MachineData) (S : Nat) (rs : List Region) : Prop :=
+  (∀ l ∈ [overPoolLabel, linkPoolLabel], BytesAt m.dmem (addrOf l) poolBytes ∧
+    (addrOf l).toNat % 16 = 0 ∧ ConstArea σ m S (addrOf l) 16 ∧ ∀ r ∈ rs, Apart (addrOf l) 16 r.1 r.2) ∧
+  BytesAt m.dmem (addrOf unwrittenLabel) (List.replicate 32 0) ∧
+    ConstArea σ m S (addrOf unwrittenLabel) 32 ∧ ∀ r ∈ rs, Apart (addrOf unwrittenLabel) 32 r.1 r.2
+
 /-- **Code on the segment's machine `s` at `sa`**, the runtime at `σ`, with `S` bytes of stack
 below RSP (and the 8 at RSP): the runtime's precondition, the direction flag clear; the machine in
 memory (`SegHeld`); the module's constants, `TABLE`'s closure and its vtable (as `GPow::find`'s
@@ -214,6 +237,7 @@ structure SegOn [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sa : Bi
   stack : ∀ r ∈ segRegions sa ga pgt n pg h gh s.mem.g,
     Apart r.1 r.2 (rspOf m - BitVec.ofNat 64 S) (S + 8)
   emptyStack : ∀ c ∈ emptyCtrls h, Apart c 16 (rspOf m - BitVec.ofNat 64 S) (S + 8)
+  pools : SegPools σ m S (segRegions sa ga pgt n pg h gh s.mem.g)
 
 /-- **A call on the segment's machine `s` at `sa`** (`SegOn`), RSP `8` modulo `16`. -/
 structure SegCallPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sa : BitVec 64)
