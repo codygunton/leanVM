@@ -208,6 +208,15 @@ theorem tE_eq : run code tjt tailCuts 5174 scanFr = some
     [⟨[], tE.S0, .call "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" 5178⟩] := by
   rw [tE]
 
+/-- `IN_TASK` cleared; no output: RBX `8` (the parts' dangling pointer), to `L747`; else `steps`'
+length, capacity and the first output in RBX, R13, R15, to `L735`. -/
+theorem t0_S : t0.S0.reg .rsp = some (.ptr 0 8) ∧ t0.S0.reg .rbx = some (.lit 8) ∧
+    t0.S0.mem = [⟨1, 0, 1, .lit 0⟩] ∧
+    t0.S1.reg .rsp = some (.ptr 0 8) ∧ t0.S1.reg .rbx = some (.load 2 16 8) ∧
+    t0.S1.reg .r13 = some (.load 2 0 8) ∧ t0.S1.reg .r15 = some (.load 0 32 8) ∧
+    t0.S1.mem = [⟨1, 0, 1, .lit 0⟩] := by
+  heavy_decide
+
 /-- `__rust_alloc(24 L, 8)`. -/
 theorem tB_S : tB.S0.reg .rsp = some (.ptr 0 0) ∧
     tB.S0.reg .rdi = some (.bin .add .W64 (.bin .mul .W64 LS' (.lit 8))

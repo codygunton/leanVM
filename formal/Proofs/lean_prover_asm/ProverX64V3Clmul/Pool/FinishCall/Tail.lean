@@ -25,13 +25,26 @@ namespace ProverX64V3Clmul.Pool.FinishCall
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.SegmentsRun
-open ProverX64V3Clmul.Trace.Append (CallG AppendCallPre AppW RowSetAppendPost RowSetAppendSpec append_call_pre InLive)
+open ProverX64V3Clmul.Trace.Append (CallG AppendCallPre AppW RowSetAppendPost RowSetAppendSpec append_call_pre)
 open ProverX64V3Clmul.Pool.Fixups (reg_of_keepsAll load_eval)
 
 @[expose] public section
 
 section
 variable [Kraken.Labels]
+
+/-- **`RowSet::append`'s precondition from the call site** `m`: at the call `m1` (the call site with
+the return address, RDI `rows`, RSI the parts, RDX `L`) the caller's values `G` with `AppendCallPre`;
+the append writes neither the stack nor the frame, and keeps the parts' and the buffer's blocks live.
+-/
+def AppCall (rt : Runtime) (T Sap Sw Sd : Nat) (tbk R rows pp bp : BitVec 64) (σ : RtState)
+    (L bc nb : Nat) (m : MachineData) : Prop :=
+  ∀ m1 : MachineData, reg m1 .rsp = R - 8#64 → reg m1 .rdi = rows → reg m1 .rsi = pp →
+    reg m1 .rdx = BitVec.ofNat 64 L → m1.df = false → Kept m.dmem m1.dmem →
+    SameOutside m.dmem m1.dmem (InRange (R - 8#64) 8) →
+    ∃ G : CallG, G.tbk = tbk ∧ G.σ = σ ∧ AppendCallPre rt Sap Sw Sd G m1 ∧
+      (∀ q, scratchRet m T q ∨ InRange R 2448 q → ¬ AppW (G.ghost m1.dmem) m1 q) ∧
+      (L ≠ 0 → (G.ghost m1.dmem).KeepBlk (pp, 24 * L)) ∧ (bc ≠ 0 → (G.ghost m1.dmem).KeepBlk (bp, nb))
 
 /-- **At `RowSet::append`'s call site** (`4663`), the frame at `R` (RSP), the runtime at `σ`, the
 stack of `T` bytes below RSP; `L` outputs, their base `base`, the parts at `pp` (RBX), the `RowSet`
@@ -46,9 +59,9 @@ structure TailPre (rt : Runtime) (T Sap Sw Sd Sf : Nat) (tbk R rows base pp bp :
   sap : Sap + 232 ≤ T
   sf : Sf + 8 ≤ T
   pre : RtPre rt T σ m
-  frame : ∀ i < 2448, (m.dmem.get? (R + BitVec.ofNat 64 i)).isSome ∧ ¬ σ.own (R + BitVec.ofNat 64 i) ∧
-    ¬ InLive σ (R + BitVec.ofNat 64 i)
-  stackLive : ∀ q, scratchRet m T q → ¬ InLive σ q
+  frame : ∀ i < 2448, (m.dmem.get? (R + BitVec.ofNat 64 i)).isSome ∧ ¬ σ.own (R + BitVec.ofNat 64 i)
+  partsOff : L ≠ 0 → ∀ q, InRange pp (24 * L) q → ¬ scratchRet m T q ∧ ¬ InRange R 2448 q
+  bufOff : bc ≠ 0 → ∀ q, InRange bp nb q → ¬ InRange R 2448 q
   frameGot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ InRange (R - 8#64) 2456 (gotAddr l + BitVec.ofNat 64 i)
   wRows : WordAt m.dmem (R + BitVec.ofNat 64 992) 8 rows.toNat
   wL : WordAt m.dmem (R + BitVec.ofNat 64 16) 8 L
@@ -61,12 +74,7 @@ structure TailPre (rt : Runtime) (T Sap Sw Sd Sf : Nat) (tbk R rows base pp bp :
   partsLive : L ≠ 0 → (pp, 24 * L) ∈ σ.live
   bufLive : bc ≠ 0 → (bp, nb) ∈ σ.live
   ne : L ≠ 0 → bc ≠ 0 → (pp, 24 * L) ≠ (bp, nb)
-  call : ∀ m1 : MachineData, reg m1 .rsp = R - 8#64 → reg m1 .rdi = rows → reg m1 .rsi = pp →
-    reg m1 .rdx = BitVec.ofNat 64 L → m1.df = false → Kept m.dmem m1.dmem →
-    SameOutside m.dmem m1.dmem (InRange (R - 8#64) 8) →
-    ∃ G : CallG, G.tbk = tbk ∧ G.σ = σ ∧ AppendCallPre rt Sap Sw Sd G m1 ∧
-      (∀ q, scratchRet m T q ∨ InRange R 2448 q → ¬ AppW (G.ghost m1.dmem) m1 q) ∧
-      (L ≠ 0 → (G.ghost m1.dmem).KeepBlk (pp, 24 * L)) ∧ (bc ≠ 0 → (G.ghost m1.dmem).KeepBlk (bp, nb))
+  call : AppCall rt T Sap Sw Sd tbk R rows pp bp σ L bc nb m
 
 /-- What the frees give the runtime back. -/
 def Freed (pp bp : BitVec 64) (L bc nb : Nat) (q : BitVec 64) : Prop :=
@@ -362,7 +370,7 @@ theorem tail_spec (hp : Placed code k) {T Sap Sw Sd Sf : Nat} {tbk R rows base p
     ProverX64V3Clmul.Trace.Append.RtPre.of_frame' h.pre hf02 (by rw [hrsp2']; omega)
       (by rw [hrsp2']; omega) hsr2 fun q hq hs ↦ happW q (.inl hs) hq
   have hfr : ∀ i < 2448, (st.data.dmem.get? (R + BitVec.ofNat 64 i)).isSome ∧ ¬ σ.own (R + BitVec.ofNat 64 i) :=
-    fun i hi ↦ ⟨(h.frame i hi).1, (h.frame i hi).2.1⟩
+    h.frame
   have hkeep2 := tail_frame_keep hsrsp hT hR hfr hf02 fun q hq ↦ happW q (.inr hq)
   have hrbx2 : reg st2.data .rbx = pp := (hsv2.1 .rbx rfl).trans hrbx1
   -- The parts' block, the buffer's: live after the append, apart from the stack.
@@ -371,14 +379,12 @@ theorem tail_spec (hp : Placed code k) {T Sap Sw Sd Sf : Nat} {tbk R rows base p
   have hbl : bc ≠ 0 → (bp, nb) ∈ σ'.live := fun hb0 ↦
     hkeep _ (by rw [show (G.ghost st1.data.dmem).σ0 = σ from hGσ]; exact h.bufLive hb0) (hkB hb0)
   have hoffP : ∀ q, (L ≠ 0 ∧ InRange pp (24 * L) q) → ¬ scratchRet st.data T q := fun q ⟨hL0, hq⟩ hs ↦
-    h.stackLive q hs ⟨_, h.partsLive hL0, hq⟩
+    (h.partsOff hL0 q hq).1 hs
   have hoffF : ∀ q, InRange R 2448 q → ¬ Freed pp bp L bc nb q := by
     intro q hq hf
-    obtain ⟨i, hi, rfl⟩ : ∃ i < 2448, q = R + BitVec.ofNat 64 i :=
-      ⟨(q - R).toNat, hq, (ProverX64V3Clmul.Runtime.addr_of_sub' R q).symm⟩
     rcases hf with ⟨hL0, hq'⟩ | ⟨hb0, hq'⟩
-    · exact (h.frame i hi).2.2 ⟨_, h.partsLive hL0, hq'⟩
-    · exact (h.frame i hi).2.2 ⟨_, h.bufLive hb0, hq'⟩
+    · exact (h.partsOff hL0 q hq').2 hq
+    · exact h.bufOff hb0 q hq' hq
   -- `free(parts)`.
   have hbase2 := tail_word hkeep2 (by decide) (by decide) h.wBase
   have hend2 := tail_word hkeep2 (by decide) (by decide) h.wEnd
