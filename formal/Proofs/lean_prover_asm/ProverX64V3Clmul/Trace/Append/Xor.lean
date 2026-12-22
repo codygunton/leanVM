@@ -1,7 +1,9 @@
 module
 
 public import ProverX64V3Clmul.Trace.Append.Copy
-public meta import ProverX64V3Clmul.Trace.Append.Copy
+public import Elf.X64.Sym.WalkCmd
+public meta import Elf.X64.Sym.WalkCmd
+public meta import ProverX64V3Clmul.Trace.Append.States
 
 /-!
 # The `XOR` table's resize and copy, in `RowSet::append` (x86-64)
@@ -48,15 +50,24 @@ sym_walk wXMalPost := run xorTab.seg (jumpTable xorTab.seg) cutsX 27 (malPostS x
 sym_walk wXTest := run xorTab.seg (jumpTable xorTab.seg) cutsX 44 frS
 sym_walk wXRsv := run xorTab.rsv (jumpTable xorTab.rsv) [] 0 frS
 sym_walk wXRsvPost := run xorTab.rsv (jumpTable xorTab.rsv) [] 7 (rsvPostS xorTab.H)
-walk_eq wXFail : run xorTab.fail (jumpTable xorTab.fail) [] 0 frS = some (failL xorTab)
-walk_eq xorWDst : run xorTab.seg (jumpTable xorTab.seg) xorTab.cutsC xorTab.iDst dstS = some (dstL xorTab)
-walk_eq xorWDstPost : run xorTab.seg (jumpTable xorTab.seg) xorTab.cutsC xorTab.iRet frS = some (dstPostL xorTab)
-walk_eq xorWV16 : run xorTab.seg (jumpTable xorTab.seg) xorTab.cutsC xorTab.iV16 v16S = some (v16L xorTab)
-walk_eq xorWV4 : run xorTab.seg (jumpTable xorTab.seg) xorTab.cutsC xorTab.iV4 v4S = some (v4L xorTab)
-walk_eq xorWRem : run xorTab.seg (jumpTable xorTab.seg) xorTab.cutsC xorTab.iRem frS = some (remL xorTab)
-walk_eq xorWS1 : run xorTab.seg (jumpTable xorTab.seg) xorTab.cutsC xorTab.iS1 s1S = some (s1L xorTab)
-walk_eq xorWS4 : run xorTab.seg (jumpTable xorTab.seg) xorTab.cutsC xorTab.iS4 s4S = some (s4L xorTab)
-walk_eq xorWFail2 : run xorTab.fail2 (jumpTable xorTab.fail2) [] 0 frS = some fail2B
+sym_walk wXFailW := run xorTab.fail (jumpTable xorTab.fail) [] 0 frS
+theorem wXFail : run xorTab.fail (jumpTable xorTab.fail) [] 0 frS = some (failL xorTab) := wXFailW.trans rfl
+sym_walk xorWDstW := run xorTab.seg (jumpTable xorTab.seg) xorTab.cutsC xorTab.iDst dstS
+theorem xorWDst : run xorTab.seg (jumpTable xorTab.seg) xorTab.cutsC xorTab.iDst dstS = some (dstL xorTab) := xorWDstW.trans rfl
+sym_walk xorWDstPostW := run xorTab.seg (jumpTable xorTab.seg) xorTab.cutsC xorTab.iRet frS
+theorem xorWDstPost : run xorTab.seg (jumpTable xorTab.seg) xorTab.cutsC xorTab.iRet frS = some (dstPostL xorTab) := xorWDstPostW.trans rfl
+sym_walk xorWV16W := run xorTab.seg (jumpTable xorTab.seg) xorTab.cutsC xorTab.iV16 v16S
+theorem xorWV16 : run xorTab.seg (jumpTable xorTab.seg) xorTab.cutsC xorTab.iV16 v16S = some (v16L xorTab) := xorWV16W.trans rfl
+sym_walk xorWV4W := run xorTab.seg (jumpTable xorTab.seg) xorTab.cutsC xorTab.iV4 v4S
+theorem xorWV4 : run xorTab.seg (jumpTable xorTab.seg) xorTab.cutsC xorTab.iV4 v4S = some (v4L xorTab) := xorWV4W.trans rfl
+sym_walk xorWRemW := run xorTab.seg (jumpTable xorTab.seg) xorTab.cutsC xorTab.iRem frS
+theorem xorWRem : run xorTab.seg (jumpTable xorTab.seg) xorTab.cutsC xorTab.iRem frS = some (remL xorTab) := xorWRemW.trans rfl
+sym_walk xorWS1W := run xorTab.seg (jumpTable xorTab.seg) xorTab.cutsC xorTab.iS1 s1S
+theorem xorWS1 : run xorTab.seg (jumpTable xorTab.seg) xorTab.cutsC xorTab.iS1 s1S = some (s1L xorTab) := xorWS1W.trans rfl
+sym_walk xorWS4W := run xorTab.seg (jumpTable xorTab.seg) xorTab.cutsC xorTab.iS4 s4S
+theorem xorWS4 : run xorTab.seg (jumpTable xorTab.seg) xorTab.cutsC xorTab.iS4 s4S = some (s4L xorTab) := xorWS4W.trans rfl
+sym_walk xorWFail2W := run xorTab.fail2 (jumpTable xorTab.fail2) [] 0 frS
+theorem xorWFail2 : run xorTab.fail2 (jumpTable xorTab.fail2) [] 0 frS = some fail2B := xorWFail2W.trans rfl
 
 /-- **The `XOR` table's copy walks.** -/
 theorem xorTab_copyOk : xorTab.CopyOk :=

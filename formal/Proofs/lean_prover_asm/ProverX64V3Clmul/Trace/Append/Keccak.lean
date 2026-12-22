@@ -1,7 +1,9 @@
 module
 
 public import ProverX64V3Clmul.Trace.Append.Xor
-public meta import ProverX64V3Clmul.Trace.Append.Xor
+public import Elf.X64.Sym.WalkCmd
+public meta import Elf.X64.Sym.WalkCmd
+public meta import ProverX64V3Clmul.Trace.Append.States
 
 /-!
 # The `KECCAK` table's resize, in `RowSet::append` (x86-64)
