@@ -166,7 +166,7 @@ theorem err_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.
   refine walk_then hpl wErrRet hwf2 ⟨trivial, trivial, trivial⟩ hpc2 hm2
     ⟨fun st3 ⟨hm3, ⟨hc3, _⟩, hpc3⟩ ↦ .done _ (.inl ⟨?_, .inr ⟨hpc3, ?_⟩⟩),
       fun st3 ⟨_, ⟨hc3, _⟩, _⟩ ↦ ?_, trivial⟩
-  rotate_left
+  rotate_right
   · -- 914: `ExecError::new`'s `Ok` niche, which its error's capacity below `2^63` rules out.
     exfalso
     have hc : (BitVec.ofNat 64 cap == BitVec.ofNat 64 18446744073709551615) = true := by
