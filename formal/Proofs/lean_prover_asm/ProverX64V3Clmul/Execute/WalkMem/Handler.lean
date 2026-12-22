@@ -241,7 +241,7 @@ structure Held [Host] (c : Ctx) (s : LS) (d : DataMem) : Prop where
   lanes : VecHdrAt d c.la s.hk s.ks.size
   held : c.K.Held d c.rows c.la s.es s.ks (rowSetBlocks s.rh ++ s.hk.block lanesBytes)
   places : RunTaken d c.ra
-  shared : c.K.Shared d c.pl c.plan c.prog
+  shared : c.K.Shared d c.pl c.plan c.prog c.ph
   table : DlogTableAt s.σ d s.tb
   live : BlocksLive s.σ d s.blocks
   mapped : ∀ r ∈ c.fixedRegs, Mapped d r.1 r.2
@@ -336,11 +336,12 @@ def HintOk [Host] (t : Nat) : Prop :=
 
 /-! ## The op handlers -/
 
-/-- The op `48 pc` bytes past `ops`, as the dispatch loads it: RAX `ops`, RCX `48 pc`; the tag and
-the next byte, the `u32` at `4`, the words at `8`, `16`, `24`. -/
+/-- The op `48 pc` bytes past `ops`, as the dispatch loads it: RAX `ops`, RCX `48 pc`, R13
+`pc + 2`; the tag and the next byte, the `u32` at `4`, the words at `8`, `16`, `24`. -/
 def OpRegs (d : DataMem) (ops : BitVec 64) (pc : Nat) (m : MachineData) : Prop :=
   let a := ops + BitVec.ofNat 64 (48 * pc)
-  reg m .rax = ops ∧ reg m .rcx = BitVec.ofNat 64 (48 * pc) ∧ Mapped d a 48 ∧
+  reg m .rax = ops ∧ reg m .rcx = BitVec.ofNat 64 (48 * pc) ∧
+    reg m .r13 = BitVec.ofNat 64 (pc + 2) ∧ Mapped d a 48 ∧
     WordAt d a 1 (reg m .r15).toNat ∧ WordAt d (a + 1#64) 1 (reg m .r10).toNat ∧
     WordAt d (a + 4#64) 4 (reg m .r9).toNat ∧ WordAt d (a + 8#64) 8 (reg m .rbx).toNat ∧
     reg m .r8 = reg m .rbx >>> 32 ∧ WordAt d (a + 16#64) 8 (reg m .rbp).toNat ∧
@@ -368,8 +369,8 @@ def HeadRegs (c : Ctx) (r : Run) (m : MachineData) : Prop :=
 /-- **An op handler's end**, the op `op` run from `s`: the model's `runOp` gives `(mem', r', ks')`
 and the step's row is handed the trace (`emitOf`); then either at the back edge `.LBB484_856`
 (5720), EDI the pc, the loop in `s'` with that model, `r'`'s pc the next one; or at the loop's head
-(126), its registers, `s'` with the step counted; or at the error exit with `runOp` failing; each a
-`Step`, the fixed locals kept. -/
+(126), its registers, `s'` with the step counted; the new pc and `fp` `u32`s; or at the error
+exit with `runOp` failing; each a `Step`, the fixed locals kept. -/
 def OpPost [Host] (c : Ctx) (k : Nat) (s : LS) (L : Nat) (op : Op) (m : MachineData)
     (st : MachineState) : Prop :=
   KeepsLocals c false m st.data ∧
@@ -377,11 +378,12 @@ def OpPost [Host] (c : Ctx) (k : Nat) (s : LS) (L : Nat) (op : Op) (m : MachineD
       runOp c.plan s.ks s.mem s.r op = .ok (s'.mem, s'.r, s'.ks) ∧
       s'.es = s.es ++ [ProverAsm.Model.Execute.emitOf c.prog s.mem s.r op] ∧
       st.pc = Host.addrOf (k + 5720) ∧ reg st.data .rdi = BitVec.ofNat 64 s.r.pc ∧
-      s'.r.pc = s.r.pc + 1 ∧ WordAt st.data.dmem (c.slot 1232) 8 s.r.steps) ∨
+      s'.r.pc = s.r.pc + 1 ∧ s'.r.fp < 2 ^ 32 ∧ WordAt st.data.dmem (c.slot 1232) 8 s.r.steps) ∨
     (∃ (s' : LS) (r' : Run), On c s' L st.data ∧ Step c s s' [] m st.data ∧
       runOp c.plan s.ks s.mem s.r op = .ok (s'.mem, r', s'.ks) ∧ s'.r = { r' with steps := s.r.steps + 1 } ∧
       s'.es = s.es ++ [ProverAsm.Model.Execute.emitOf c.prog s.mem s.r op] ∧
-      st.pc = Host.addrOf (k + 126) ∧ HeadRegs c s'.r st.data) ∨
+      st.pc = Host.addrOf (k + 126) ∧ HeadRegs c s'.r st.data ∧ s'.r.pc < 2 ^ 32 ∧
+      s'.r.fp < 2 ^ 32) ∨
     (st.pc = Host.addrOf (k + 7658) ∧ ∃ (s' : LS) (eb : List Region) (f : Fault),
       On c s' L st.data ∧ Step c s s' eb m st.data ∧ ErrAt st.data.dmem c.res eb ∧
       runOp c.plan s.ks s.mem s.r op = .error f) ∨

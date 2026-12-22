@@ -6,6 +6,7 @@ public import ProverAsm.Model.Execute.Emit
 public import ProverAsm.Model.Execute.GPow
 public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteMem
 public import ProverX64V3Clmul.Execute.WalkMem.Plan
+public import ProverX64V3Clmul.Execute.SegWalk.Callees
 public import ProverAsm.Runtime.HashTable
 public import ProverX64V3Clmul.Execute.WalkMem.Rows
 
@@ -111,8 +112,9 @@ structure MemFullAt (d : DataMem) (a : BitVec 64) (h : MemHdrs) (x : Mem GPow) :
 
 /-- **What `walk::<Mem>`'s representation keeps abstract**, with its frame laws:
 
-- `Shared d pl plan prog`: the plan at `pl` is `plan`, its program `prog`, reading only `reads`;
-  it gives the plan's layout (`PlanAt`) with each hint's and op's fields `HintAt`, `OpAt`;
+- `Shared d pl plan prog ph`: the plan at `pl` is `plan`, its program `prog`, its layout `ph`,
+  reading only `reads`; it gives the layout (`PlanAt`) with each hint's and op's fields `HintAt`,
+  `OpAt`, and the program's sites (`SitesAt`, which `ExecError::new` reads);
 - `Entries d e st`: the entries' slice `e` of a stream holds `st`'s entries, reading only `reads`
   and not the cursor;
 - `Held d rw la es ks hb`: the `RowSet` at `rw` holds the rows of the steps `es`, the `Vec<Lanes>`
@@ -120,14 +122,15 @@ structure MemFullAt (d : DataMem) (a : BitVec 64) (h : MemHdrs) (x : Mem GPow) :
   `Vec`'s 24 and `hb`, and moves with the `RowSet`'s bytes (`walk` takes the rows into its frame and
   puts them back). -/
 structure MemWalkKit where
-  Shared : DataMem → BitVec 64 → Plan → LeanIsaProgram → Prop
+  Shared : DataMem → BitVec 64 → Plan → LeanIsaProgram → PlanHdr → Prop
   HintAt : DataMem → BitVec 64 → ProverAsm.Model.Execute.RHint → Prop
   OpAt : DataMem → BitVec 64 → ProverAsm.Model.Execute.Op → Prop
   Entries : DataMem → BitVec 64 × Nat → ProverAsm.Model.Execute.Stream → Prop
   reads : BitVec 64 → Prop
-  shared_frame : ∀ d d' pl plan prog, Shared d pl plan prog →
-    (∀ p, reads p → d'.get? p = d.get? p) → Shared d' pl plan prog
-  shared_plan : ∀ d pl plan prog, Shared d pl plan prog → ∃ ph, PlanAt HintAt OpAt d pl ph plan
+  shared_frame : ∀ d d' pl plan prog ph, Shared d pl plan prog ph →
+    (∀ p, reads p → d'.get? p = d.get? p) → Shared d' pl plan prog ph
+  shared_plan : ∀ d pl plan prog ph, Shared d pl plan prog ph → PlanAt HintAt OpAt d pl ph plan
+  shared_sites : ∀ d pl plan prog ph, Shared d pl plan prog ph → SegWalk.SitesAt d ph.program
   entries_frame : ∀ d d' e st, Entries d e st → (∀ p, reads p → d'.get? p = d.get? p) →
     Entries d' e st
   entries_next : ∀ d e st k, Entries d e st → Entries d e { st with next := k }
@@ -224,7 +227,7 @@ structure WalkMemPre [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : RtSt
   df : m.df = false
   align : (rspOf m).toNat % 16 = 8
   stop : StopAtE m.dmem (reg m .r9) stop
-  shared : K.Shared m.dmem (reg m .rsi) plan prog
+  shared : ∃ ph, K.Shared m.dmem (reg m .rsi) plan prog ph
   objs : ObjsAt K m.dmem (reg m .rdx) (reg m .rcx) (reg m .r8) x es bl
   live : BlocksLive σ m.dmem bl
   disj : Disjoint ([(reg m .rdi, walkResBytes), (reg m .rdx, memBytes), (reg m .rcx, runBytes),
