@@ -37,6 +37,23 @@ open ProverAsm.Statement.RawVec (RawVecAt)
 
 variable [Kraken.Labels]
 
+omit [Kraken.Labels] in
+/-- A `Vec`'s block, of capacity not `0`. -/
+theorem VecHdr.block_of_ne {h : VecHdr} {n : Nat} (hc : h.cap ≠ 0) :
+    h.block n = [(h.ptr, n * h.cap.toNat)] := by
+  unfold VecHdr.block
+  split
+  · exact absurd ‹_› hc
+  · rfl
+
+omit [Kraken.Labels] in
+/-- A `Vec`'s block, of capacity `0`: none. -/
+theorem VecHdr.block_of_eq {h : VecHdr} {n : Nat} (hc : h.cap = 0) : h.block n = [] := by
+  unfold VecHdr.block
+  split
+  · rfl
+  · exact absurd hc ‹_›
+
 /-- The registers `Mem::spread` pushes, in their frame slots' order from `304`. -/
 def pushed : List Reg64 := [.rbx, .r12, .r13, .r14, .r15, .rbp]
 
