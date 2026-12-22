@@ -365,17 +365,18 @@ theorem RtNow.safe {σ' : RtState} {bl : List (BitVec 64 × Nat)} {d : MachineDa
     Safe σ' (b.1 + BitVec.ofNat 64 i) :=
   safe_live hrt.at' ((hrt.live _).mpr (.inl hb)) hi
 
-/-- **The runtime after no new block**: the live blocks unchanged. -/
-theorem RtNow.same {σ' σ'' : RtState} {bl : List (BitVec 64 × Nat)} {d1 d2 : MachineData}
-    (hrt : f.RtNow σ' bl d1) (hk : Kept f.m0.dmem d1.dmem) {S : Nat}
-    (hpost : RtPost f.rt S σ' σ'' (fun _ ↦ False) d1 d2) (hlive : σ''.live = σ'.live) :
+/-- **The runtime after no new block**, a call given `G` that leaves the runtime owning no byte it
+did not own but unmapped ones: the live blocks unchanged. -/
+theorem RtNow.same_of {σ' σ'' : RtState} {bl : List (BitVec 64 × Nat)} {d1 d2 : MachineData}
+    (hrt : f.RtNow σ' bl d1) (hk : Kept f.m0.dmem d1.dmem) {S : Nat} {G : BitVec 64 → Prop}
+    (hpost : RtPost f.rt S σ' σ'' G d1 d2)
+    (hown' : ∀ q, σ''.own q → σ'.own q ∨ (d1.dmem.get? q).isNone) (hlive : σ''.live = σ'.live) :
     f.RtNow σ'' bl d2 := by
   have hk2 : Kept d1.dmem d2.dmem := hpost.1.2
   have hown : ∀ q, σ''.own q → f.Heapish q := fun q hq => by
-    rcases hpost.2.2.2.2.1 q hq with h | h | h
+    rcases hown' q hq with h | h
     · exact hrt.own q h
     · exact .inr (unm_of_kept hk h)
-    · exact h.elim
   refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, hown, fun b => by rw [hlive]; exact hrt.live b,
     fun b hb => ?_⟩
   obtain ⟨h1, h2, h3⟩ := hrt.handed b hb
@@ -383,19 +384,28 @@ theorem RtNow.same {σ' σ'' : RtState} {bl : List (BitVec 64 × Nat)} {d1 d2 : 
   have hbl : b ∈ σ''.live := by rw [hlive]; exact (hrt.live b).mpr (.inl hb)
   exact hpost.2.2.1.1 b hbl i hi
 
-/-- **After an allocation**: `malloc` from `d1` handed out `p`, `n` bytes, and took the runtime
-from `σ'` to `σ''`; `RtNow` with the block live. -/
-theorem RtNow.alloc (he : f.Ok) {σ' σ'' : RtState} {bl : List (BitVec 64 × Nat)}
-    {d1 d2 : MachineData} (hrt : f.RtNow σ' bl d1) (hk : Kept f.m0.dmem d1.dmem)
-    (hpost : RtPost f.rt f.S σ' σ'' (fun _ ↦ False) d1 d2) {p : BitVec 64} {n : Nat}
-    (hH : Handed f.S σ' σ'' (fun _ ↦ False) d1 d2 p n)
+
+/-- **The runtime after no new block**: the live blocks unchanged. -/
+theorem RtNow.same {σ' σ'' : RtState} {bl : List (BitVec 64 × Nat)} {d1 d2 : MachineData}
+    (hrt : f.RtNow σ' bl d1) (hk : Kept f.m0.dmem d1.dmem) {S : Nat}
+    (hpost : RtPost f.rt S σ' σ'' (fun _ ↦ False) d1 d2) (hlive : σ''.live = σ'.live) :
+    f.RtNow σ'' bl d2 :=
+  hrt.same_of hk hpost (fun q hq => (hpost.2.2.2.2.1 q hq).imp_right (·.resolve_right id)) hlive
+
+/-- **After an allocation**: a call from `d1` given `G` handed out `p`, `n` bytes (none of them
+`G`'s), took the runtime from `σ'` to `σ''`, owning no byte it did not own but unmapped ones;
+`RtNow` with the block live. -/
+theorem RtNow.alloc_of (he : f.Ok) {σ' σ'' : RtState} {bl : List (BitVec 64 × Nat)}
+    {d1 d2 : MachineData} (hrt : f.RtNow σ' bl d1) (hk : Kept f.m0.dmem d1.dmem) {S : Nat}
+    {G : BitVec 64 → Prop} (hpost : RtPost f.rt S σ' σ'' G d1 d2)
+    (hown' : ∀ q, σ''.own q → σ'.own q ∨ (d1.dmem.get? q).isNone) {S' : Nat} {p : BitVec 64}
+    {n : Nat} (hH : Handed S' σ' σ'' (fun _ ↦ False) d1 d2 p n)
     (hlive : σ''.live = (p, n) :: σ'.live) : f.RtNow σ'' ((p, n) :: bl) d2 := by
   have hk2 : Kept d1.dmem d2.dmem := hpost.1.2
   have hown : ∀ q, σ''.own q → f.Heapish q := fun q hq => by
-    rcases hpost.2.2.2.2.1 q hq with h | h | h
+    rcases hown' q hq with h | h
     · exact hrt.own q h
     · exact .inr (unm_of_kept hk h)
-    · exact h.elim
   refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, hown,
     fun b => by rw [hlive, List.mem_cons, hrt.live, List.mem_cons, or_assoc], fun b hb => ?_⟩
   simp only [List.mem_cons] at hb
@@ -413,6 +423,17 @@ theorem RtNow.alloc (he : f.Ok) {σ' σ'' : RtState} {bl : List (BitVec 64 × Na
     have hbl : b ∈ σ''.live := by
       rw [hlive]; exact List.mem_cons_of_mem _ ((hrt.live b).mpr (.inl hb))
     exact hpost.2.2.1.1 b hbl i hi
+
+
+/-- **After an allocation**: `malloc` from `d1` handed out `p`, `n` bytes, and took the runtime
+from `σ'` to `σ''`; `RtNow` with the block live. -/
+theorem RtNow.alloc (he : f.Ok) {σ' σ'' : RtState} {bl : List (BitVec 64 × Nat)}
+    {d1 d2 : MachineData} (hrt : f.RtNow σ' bl d1) (hk : Kept f.m0.dmem d1.dmem)
+    (hpost : RtPost f.rt f.S σ' σ'' (fun _ ↦ False) d1 d2) {p : BitVec 64} {n : Nat}
+    (hH : Handed f.S σ' σ'' (fun _ ↦ False) d1 d2 p n)
+    (hlive : σ''.live = (p, n) :: σ'.live) : f.RtNow σ'' ((p, n) :: bl) d2 :=
+  hrt.alloc_of he hk hpost (fun q hq => (hpost.2.2.2.2.1 q hq).imp_right (·.resolve_right id)) hH
+    hlive
 
 /-- **A call into the runtime is a `CallEff`**: from `d1` (RSP the frame's base, `RtNow`), its
 `RtPost` with `G` given, `G` heapish; the caller's regions mapped and none of their bytes the
@@ -440,6 +461,42 @@ theorem callEff_rt (he : f.Ok) {σ' σ'' : RtState} {bl : List (BitVec 64 × Nat
     · exact (happ r b n hr i hi).1 h
     · exact (happ r b n hr i hi).2.1 h
     · exact (happ r b n hr i hi).2.2 h
+    · have := hmapped r b n hr i hi
+      rw [Option.isNone_iff_eq_none.mp h] at this
+      cases this
+  kept := hpost.1.2
+  saved := hpost.1.1
+
+/-- **A call into the runtime given `G` in the caller's limits** (its result): a `CallEff` whose
+footprint is the runtime's alone, `G` among the bytes the call may write (`clim`). -/
+theorem callEff_gift (he : f.Ok) {σ' σ'' : RtState} {bl : List (BitVec 64 × Nat)}
+    {d1 d2 : MachineData} (hrt : f.RtNow σ' bl d1) (hd : rspOf d1 = f.base)
+    (hk0 : Kept f.m0.dmem d1.dmem) {G : BitVec 64 → Prop}
+    (hpost : RtPost f.rt f.S σ' σ'' G d1 d2)
+    {E : Env} {B : Cut2} {g' : Nat → BitVec 64} {p : Nat} {clim : List (Nat × Nat × Nat)}
+    (hGl : ∀ a, G a → InLim E clim a)
+    (hmapped : ∀ (r : Nat) (b : BitVec 64) (n : Nat), E.regions[r]? = some (b, n) →
+      ∀ i < n, (d1.dmem.get? (b + BitVec.ofNat 64 i)).isSome)
+    (happ : ∀ (r : Nat) (b : BitVec 64) (n : Nat), E.regions[r]? = some (b, n) →
+      ∀ i < n, ¬σ'.own (b + BitVec.ofNat 64 i) ∧ ¬scratch d1 f.S (b + BitVec.ofNat 64 i)) :
+    CallEff E f.Out f.m0 B g' p clim (f.rtFoot σ' d1 fun _ ↦ False) d1 d2 where
+  frame := hpost.2.2.2.1.mono fun a h => by
+    rcases h with h | h | h | h
+    · exact .inr (.inl (.inl h))
+    · exact .inr (.inl (.inr (.inl h)))
+    · exact .inl (hGl a h)
+    · exact .inr (.inl (.inr (.inr (.inr h))))
+  rc a h := by
+    rcases h with h | h | h | h
+    · exact (hrt.own a h).elim (fun h => .inl (.inl h)) .inr
+    · exact .inl (he.scratch_out hd h)
+    · exact h.elim
+    · exact .inr (unm_of_kept hk0 h)
+  apart r b n hr i hi h := by
+    rcases h with h | h | h | h
+    · exact (happ r b n hr i hi).1 h
+    · exact (happ r b n hr i hi).2 h
+    · exact h
     · have := hmapped r b n hr i hi
       rw [Option.isNone_iff_eq_none.mp h] at this
       cases this

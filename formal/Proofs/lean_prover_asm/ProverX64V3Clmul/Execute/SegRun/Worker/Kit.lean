@@ -31,6 +31,7 @@ open ProverAsm.Statement.TranscriptTier (VecHdr InRegions Region)
 open ProverAsm.Model.Execute (Plan WalkState GPowTable Cell)
 open ProverAsm.Model.Segments (Prediction Arg SegOut SharedGPowTable)
 open ProverX64V3Clmul.Execute.SegRun
+open ProverX64V3Clmul.Execute.SegRun.Args (emptyTableLabel emptyGroupLabel)
 open ProverX64V3Clmul.Execute.ExecuteRunClosure0 (code)
 
 @[expose] public section

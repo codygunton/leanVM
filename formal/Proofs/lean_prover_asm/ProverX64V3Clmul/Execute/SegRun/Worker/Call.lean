@@ -23,6 +23,7 @@ open ProverAsm.Statement.TranscriptTier (VecHdr InRegions Region)
 open ProverAsm.Model.Execute (Plan WalkState)
 open ProverAsm.Model.Segments (Prediction Arg)
 open ProverX64V3Clmul.Execute.SegRun
+open ProverX64V3Clmul.Execute.SegRun.Args (emptyTableLabel emptyGroupLabel)
 
 @[expose] public section
 
@@ -138,6 +139,15 @@ theorem read_frame {r : Region} (hr : r ∈ c.reads) (hn : 0 < r.2) :
   he.ok.apart_frame hn fun _ hi =>
     (he.rOk _ (.inl ⟨r, hr, inRange_of_lt _ hi⟩)).2.2
 
+/-- The static empty group's 16 `EMPTY` bytes (`consts`). -/
+theorem emptyGroup {j : Nat} (hj : j < 16) :
+    c.m0.dmem.get? (addrOf emptyGroupLabel + BitVec.ofNat 64 j) = some 0xFF := by
+  have h := he.consts (emptyGroupLabel, List.replicate 16 ProverAsm.Runtime.HashTable.ctrlEmpty)
+    (by simp [workerConsts, Args.argsConsts])
+    j (by simpa using hj)
+  rw [h, List.getElem_replicate]
+  rfl
+
 end Call.Entry
 
 section
@@ -154,7 +164,14 @@ theorem Call.plo_mem : (c.E.plo, 8) ∈ c.reads := by simp [Call.reads, workerRe
 theorem Call.sv_mem : (c.E.sv, 24) ∈ c.reads := by simp [Call.reads, workerReads]
 theorem Call.cv_mem : (c.E.cv, 24) ∈ c.reads := by simp [Call.reads, workerReads]
 theorem Call.empty_mem : (addrOf emptyTableLabel, 32) ∈ c.reads := by simp [Call.reads, workerReads]
-theorem Call.group_mem : (addrOf emptyGroupLabel, 16) ∈ c.reads := by simp [Call.reads, workerReads]
+theorem Call.group_mem : (addrOf emptyGroupLabel, 16) ∈ c.reads := by
+  simp [Call.reads, workerReads, workerConsts, Args.argsConsts]
+
+/-- A constant's bytes the worker reads. -/
+theorem Call.const_mem {q : Label × List UInt8} (hq : q ∈ workerConsts) :
+    (addrOf q.1, q.2.length) ∈ c.reads := by
+  simp only [Call.reads, workerReads, List.mem_append]
+  exact .inr (List.mem_map_of_mem hq)
 
 end
 
