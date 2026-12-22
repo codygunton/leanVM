@@ -19,6 +19,17 @@ open ProverX64V3Clmul.Execute.ExecuteMem ProverX64V3Clmul.Execute.WalkMem
 set_option Elab.async false
 
 sym_walk wEnt := run code jt [3653, 6716, 3673] 3490 sNone
+/-- `a = fp + o`, as the entry computes it: R9 plus `fp` (`48(%rsp)`). -/
+@[expose] public def aSym : Sym := .bin .add .W64 (.reg .r9) (.load 0 56 8)
+
+/-- The entry's leaves: none stores on the error's path; on the others `k`'s lanes spilled at
+`1024(%rsp)`, R15 `a` in 32 bits. -/
+public theorem ent_leaves : wEnt.S0.mem = [] ∧ wEnt.S0.reg .rsp = some (.ptr 0 8) ∧
+    wEnt.S1.mem = [⟨0, 1048, 8, .reg .r14⟩, ⟨0, 1040, 8, .reg .rbp⟩, ⟨0, 1032, 8, .reg .rbx⟩] ∧
+    wEnt.S1.reg .r15 = some (.un .trunc .W32 aSym) ∧ wEnt.S1.reg .rsp = some (.ptr 0 8) ∧
+    wEnt.S1.reg .rax = some (.ptr 2 0) := by
+  decide +kernel
+
 sym_walk wErr := run code jt [] 3653 sNone
 sym_walk wErrRet := run code jt [7658, 3665] 3661 sNone
 sym_walk wGrow := run code jt [] 6716 sNone
