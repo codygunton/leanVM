@@ -52,10 +52,10 @@ def cloneR : List (Reg64 × Sym) := [(.rbp, .var 28), (.r15, .var 29), (.r12, .v
 /-- The leaf's registers: R13 the leaf (30), RBX the edge (49), R14 its length (40). -/
 def leafR : List (Reg64 × Sym) := [(.r13, .var 30), (.rbx, .var 49), (.r14, .var 40)] ++ cloneR
 
-/-- The frame's 16-byte slots the code moves with `vmovaps`, aligned. -/
+/-- The frame's 16-byte slots a cut's walks move with `vmovaps`, aligned. -/
 def alignB : List (Sym × Nat) := [aligned 112, aligned 176, aligned 208, aligned 256]
 
-/-- `mk` with the aligned slots. -/
+/-- `mk` with the aligned slots, for the cuts whose walks move them. -/
 def mkA (i : Nat) (own : List Own) (regs : List (Reg64 × Sym)) (words : List Write) (ret : Nat := 0)
     (al : List (Sym × Nat × Int) := []) (bounds : List (Sym × Nat) := []) : Cut2 :=
   mk i own regs words ret al (bounds ++ alignB)
@@ -67,15 +67,15 @@ def at8 (n x : Sym) : Sym := mkAdd64 n (mkBin .mul .W64 x (.lit 8))
 
 /-- After the first `memmove` (keys): `24 · idx` (57) at `24(%rsp)`, the size (58) at `16(%rsp)`, the
 key's slot (59) at `8(%rsp)`; the second returns to 322. -/
-def lf1 : Cut2 := mkA 315 [] leafR (keyW ++ [fw 24 57, fw 16 58, fw 8 59]) 322
+def lf1 : Cut2 := mk 315 [] leafR (keyW ++ [fw 24 57, fw 16 58, fw 8 59]) 322
 
 /-- After the second (values): the key's slot (59) at `8(%rsp)`. -/
-def lf2 : Cut2 := mkA 322 [] leafR (keyW ++ [fw 8 59])
+def lf2 : Cut2 := mk 322 [] leafR (keyW ++ [fw 8 59])
 
 /-- **The key's slot** (59, region 6, the value 264 bytes on) and the leaf's length word (region 7);
 RAX three times the edge (50). -/
 def lw : Cut2 :=
-  mkA 324 [mem 59 288, mem 60 2] ((.rcx, .ptr 6 0) :: (.rax, .var 50) :: leafR) keyW 0
+  mk 324 [mem 59 288, mem 60 2] ((.rcx, .ptr 6 0) :: (.rax, .var 50) :: leafR) keyW 0
     [(at8 (.var 30) (.var 50), 6, -8), (.var 30, 7, -538)]
 
 /-! ## The leaf's split -/
@@ -87,10 +87,10 @@ def splitR : List (Reg64 × Sym) := [(.r13, .var 30), (.rbx, .var 62)] ++ cloneR
 def splitW : List Write := keyW ++ [fw 8 63, fw 16 64 4]
 
 /-- Before `malloc(544)` for the new leaf, which returns to 357. -/
-def ls0 : Cut2 := mkA 354 [] splitR splitW 357
+def ls0 : Cut2 := mk 354 [] splitR splitW 357
 
 /-- After it: RAX its result (65); `handle_alloc_error` returns to 995. -/
-def ls1 : Cut2 := mkA 357 [] ((.rax, .var 65) :: splitR) splitW 995
+def ls1 : Cut2 := mk 357 [] ((.rax, .var 65) :: splitR) splitW 995
 
 /-- Three times the middle (`leaq (%rdi,%rdi,2)` of the middle at `8(%rsp)`). -/
 def mid3 (j : Nat) : Sym := mkAdd64 (.var j) (mkBin .mul .W64 (.var j) (.lit 2))
@@ -103,19 +103,19 @@ def halvesR : List (Reg64 × Sym) := [(.r14, .ptr 6 0), (.r13, .ptr 7 0), (.rbx,
 
 /-- The new leaf (65, region 6); the middle key's words are read at three times the middle. -/
 def ls2 : Cut2 :=
-  mkA 359 halves ((.rax, .ptr 6 0) :: (.r13, .ptr 7 0) :: (.rbx, .var 62) :: cloneR) splitW 990 [] [(mid3 63, 19)]
+  mk 359 halves ((.rax, .ptr 6 0) :: (.r13, .ptr 7 0) :: (.rbx, .var 62) :: cloneR) splitW 990 [] [(mid3 63, 19)]
 
 /-- The middle key's capacity (68) and pointer (69); RSI the new leaf's length (67), RAX three times the
 middle (66). -/
 def ls3 : Cut2 :=
-  mkA 375 halves ([(.rdx, .ptr 7 8), (.rax, .var 66), (.rsi, .var 67), (.rdi, .var 63)] ++ halvesR)
+  mk 375 halves ([(.rdx, .ptr 7 8), (.rax, .var 66), (.rsi, .var 67), (.rdi, .var 63)] ++ halvesR)
     (splitW ++ [fw 40 68, fw 32 69]) 389 [] [(.var 66, 19), (.var 67, 12)]
 
 /-- The middle key's words, `24 · mid` (71), the `memcpy`'s size (72). -/
 def midW : List Write := splitW ++ [fw 40 68, fw 32 69, fw 80 70]
 
 /-- After the keys' `memcpy`; the values' returns to 395. -/
-def ls4 : Cut2 := mkA 389 halves halvesR (midW ++ [fw 24 71, fw 48 72]) 395
+def ls4 : Cut2 := mk 389 halves halvesR (midW ++ [fw 24 71, fw 48 72]) 395
 
 /-- After the values' `memcpy`: the middle's value is read at `24 · mid` (71). -/
 def ls5 : Cut2 := mkA 395 halves halvesR (midW ++ [fw 24 71]) 428 [] [(.var 71, 145)]
@@ -134,10 +134,10 @@ def halfMW : List Write := halfW ++ [fw 8 74, fw 24 78]
 def halvesV : List (Reg64 × Sym) := [(.r13, .var 30), (.r14, .var 65), (.rbx, .var 62)] ++ cloneR
 
 /-- After the half's keys' `memmove`: `24 · idx` (76), its size (77); the values' returns to 437. -/
-def ls6 : Cut2 := mkA 428 [] halvesV (halfMW ++ [fw 16 76, fw 48 77]) 437
+def ls6 : Cut2 := mk 428 [] halvesV (halfMW ++ [fw 16 76, fw 48 77]) 437
 
 /-- After the values' `memmove`. -/
-def ls7 : Cut2 := mkA 437 [] halvesV halfMW
+def ls7 : Cut2 := mk 437 [] halvesV halfMW
 
 /-- **The key's slot in the half** (74, region 6), the half's length word (region 7), the leaf's
 parent word (region 8, 30); RCX three times the index (79), R8 the half's length (78), RAX the half
@@ -162,7 +162,7 @@ def keepR : List (Reg64 × Sym) := [(.rbx, .var 62), (.r12, .var 23)]
 word region 7 at 165); RDI the right half (102), R15 the height (103), RDX, RBP, R8 the key's capacity,
 pointer and length (104, 105, 106). -/
 def u : Cut2 :=
-  mkA 471 [mem 100 640, memRo 165 2]
+  mk 471 [mem 100 640, memRo 165 2]
     ([(.rax, .ptr 6 0), (.r13, .var 101), (.rdi, .var 102), (.r15, .var 103), (.rdx, .var 104),
       (.rbp, .var 105), (.r8, .var 106)] ++ keepR) insW 513 [(.var 101, 7, -536)]
 
@@ -174,7 +174,7 @@ def parW : List Write := insW ++ [fw 104 102, fw 160 106, fw 96 111]
 
 /-- **The parent with room** (100), the child's index (110), its length (111). -/
 def uf0 : Cut2 :=
-  mkA 831 [] ([(.r13, .var 100), (.r9, .var 110), (.r10, .var 111), (.rdi, .var 102), (.r8, .var 106),
+  mk 831 [] ([(.r13, .var 100), (.r9, .var 110), (.r10, .var 111), (.rdi, .var 102), (.r8, .var 106),
     (.rbp, .var 105)] ++ keepR) parW 853
 
 /-- The fit's registers kept: R13 the parent, R15 three times the index (112), R14 the index plus one
@@ -186,10 +186,10 @@ def fitR : List (Reg64 × Sym) :=
 def fitW : List Write := parW ++ [fw 8 116, fw 24 110]
 
 /-- After the keys' `memmove`: `24 · (idx + 1)` (114), the size (115); the values' returns to 860. -/
-def uf1 : Cut2 := mkA 853 [] fitR (fitW ++ [fw 16 114, fw 48 115]) 860
+def uf1 : Cut2 := mk 853 [] fitR (fitW ++ [fw 16 114, fw 48 115]) 860
 
 /-- After the values'. -/
-def uf2 : Cut2 := mkA 860 [] fitR fitW
+def uf2 : Cut2 := mk 860 [] fitR fitW
 
 /-- **The key's slot in the parent** (116, region 6). -/
 def uf3 : Cut2 :=
@@ -199,7 +199,7 @@ def uf3 : Cut2 :=
 
 /-- After the edges' `memmove`: RBP the length (111), R15 the index (110). -/
 def uf4 : Cut2 :=
-  mkA 886 [] ([(.r13, .var 100), (.r14, .var 113), (.rbp, .var 111), (.r15, .var 110)] ++ keepR)
+  mk 886 [] ([(.r13, .var 100), (.r14, .var 113), (.rbp, .var 111), (.r15, .var 110)] ++ keepR)
     (insW ++ [fw 104 102])
 
 /-- The fit's last registers: R13 the parent, R14 the next child's index (113). -/
@@ -207,7 +207,7 @@ def relR : List (Reg64 × Sym) := [(.r13, .var 100), (.r14, .var 113), (.rbp, .v
 
 /-- **The new edge** (region 6, 117) and the parent's length word (region 7, 118). -/
 def uf5 : Cut2 :=
-  mkA 889 [mem 117 8, mem 118 2]
+  mk 889 [mem 117 8, mem 118 2]
     ([(.r9, .var 110), (.r10, .var 111), (.rdi, .var 102), (.r13, .var 100), (.r14, .var 113)] ++ keepR) upW 0
     [(at8 (.var 100) (.var 110), 6, -552), (.var 100, 7, -538)]
 
@@ -245,7 +245,7 @@ def usW : List Write := parW ++ [fw 24 132, fw 16 133]
 /-- After `malloc(640)` for the new node: RAX its result (130), R14 whether the key goes right (131);
 `handle_alloc_error` returns to 974. -/
 def us1 : Cut2 :=
-  mkA 513 [mem 100 640]
+  mk 513 [mem 100 640]
     ([(.rax, .var 130), (.r13, .ptr 6 0), (.r14, .var 131), (.r15, .var 103), (.rbp, .var 105)] ++ keepR)
     usW 974
 
@@ -254,7 +254,7 @@ def pn : List Own := [mem 100 640, mem 130 640]
 
 /-- The new node (130, region 7). -/
 def us2 : Cut2 :=
-  mkA 515 pn ([(.rax, .ptr 7 0), (.r13, .ptr 6 0), (.r14, .var 131), (.r15, .var 103), (.rbp, .var 105)] ++ keepR)
+  mk 515 pn ([(.rax, .ptr 7 0), (.r13, .ptr 6 0), (.r14, .var 131), (.r15, .var 103), (.rbp, .var 105)] ++ keepR)
     usW 962 [] [(mid3 133, 19)]
 
 /-- The split's words from the middle key on: whether the key goes right (131) at `144(%rsp)`, the
@@ -266,14 +266,14 @@ def pnR : List (Reg64 × Sym) := [(.r13, .ptr 6 0), (.r14, .ptr 7 0), (.rbp, .va
 
 /-- The middle key's pointer (134), three times the middle (135), the new node's length (136). -/
 def us3 : Cut2 :=
-  mkA 532 pn ([(.r15, .var 134), (.rax, .var 135), (.rsi, .var 136), (.rdx, .var 133), (.r8, .ptr 7 0)] ++ pnR)
+  mk 532 pn ([(.r15, .var 134), (.rax, .var 135), (.rsi, .var 136), (.rdx, .var 133), (.r8, .ptr 7 0)] ++ pnR)
     spW 548 [] [(.var 135, 19), (.var 136, 12)]
 
 /-- The middle key's pointer (134) at `32(%rsp)`, its length (140) at `80(%rsp)`. -/
 def smW : List Write := spW ++ [fw 32 134, fw 80 140]
 
 /-- After the keys' `memcpy`: `24 · mid` (138), the size (139); the values' returns to 555. -/
-def us4 : Cut2 := mkA 548 pn ((.r15, .ptr 7 0) :: pnR) (smW ++ [fw 48 138, fw 152 139]) 555
+def us4 : Cut2 := mk 548 pn ((.r15, .ptr 7 0) :: pnR) (smW ++ [fw 48 138, fw 152 139]) 555
 
 /-- After the values': the new node at `8(%rsp)`. -/
 def us5 : Cut2 :=
@@ -284,14 +284,14 @@ def svW : List Write := smW ++ [⟨0, 16, 8, .ptr 7 0⟩, fw 176 143, fw 184 144
 
 /-- The new node's length (141) and plus one (142); a failed check panics, returning to 980. -/
 def us6 : Cut2 :=
-  mkA 566 pn ([(.rcx, .var 133), (.r15, .var 141), (.r8, .var 142)] ++ pnR) svW 980 [] [(.var 142, 13)]
+  mk 566 pn ([(.rcx, .var 133), (.r15, .var 141), (.r8, .var 142)] ++ pnR) svW 980 [] [(.var 142, 13)]
 
 /-- Before the edges' `memcpy`, which returns to 576. -/
 def us7 : Cut2 :=
-  mkA 570 pn ([(.rcx, .var 133), (.r15, .var 141), (.r8, .var 142)] ++ pnR) svW 576 [] [(.var 142, 13)]
+  mk 570 pn ([(.rcx, .var 133), (.r15, .var 141), (.r8, .var 142)] ++ pnR) svW 576 [] [(.var 142, 13)]
 
 /-- After it. -/
-def us8 : Cut2 := mkA 576 pn ((.r15, .var 141) :: pnR) svW
+def us8 : Cut2 := mk 576 pn ((.r15, .var 141) :: pnR) svW
 
 /-- The new node's relinks: the words, the new node at `8(%rsp)` a value. -/
 def unW : List Write := smW ++ [fw 8 130, fw 176 143, fw 184 144, fw 192 145]
@@ -342,7 +342,7 @@ def hR : List (Reg64 × Sym) := [(.r13, .var 100), (.r14, .var 130), (.r15, .var
 /-- After the half's keys' `memmove`: the key's slot (151, region 6, at `240(%rsp)`), the half (152) at
 `8(%rsp)`, three times the index (153) at `16(%rsp)`; the values' returns to 670. -/
 def ui0 : Cut2 :=
-  mkA 654 [mem 151 288] ((.rbp, .var 105) :: hR)
+  mk 654 [mem 151 288] ((.rbp, .var 105) :: hR)
     (hW ++ [fw 240 151, fw 8 152, fw 16 153, fw 144 154, fw 248 155, fw 152 156, fw 48 157, fw 96 158]) 670
     [(.var 151, 6, 0)]
 
@@ -355,7 +355,7 @@ def ui1 : Cut2 :=
     [(at8 (.var 152) (.var 153), 6, -8)]
 
 /-- After the edges'. -/
-def ui2 : Cut2 := mkA 685 [] (mmR :: hR) (hW ++ [fw 8 152, fw 48 157, fw 96 158])
+def ui2 : Cut2 := mk 685 [] (mmR :: hR) (hW ++ [fw 8 152, fw 48 157, fw 96 158])
 
 /-- **The key's slot in the half** without `memmove`s (151, region 6). -/
 def ui3 : Cut2 :=
@@ -409,20 +409,20 @@ def rootR : List (Reg64 × Sym) := [(.r15, .var 170), (.r14, .var 174)] ++ keepR
 
 /-- **The root's split**: RCX, RSI, RDX the key's pointer, length and capacity (171, 172, 173). -/
 def rp0 : Cut2 :=
-  mkA 785 [] ([(.rcx, .var 171), (.rsi, .var 172), (.rdx, .var 173)] ++ rootR) upW 999
+  mk 785 [] ([(.rcx, .var 171), (.rsi, .var 172), (.rdx, .var 173)] ++ rootR) upW 999
 
 /-- The key's words in the frame. -/
 def rootW : List Write := upW ++ [fw 168 170, fw 80 172, fw 40 173, fw 32 171]
 
 /-- After the root's load (175); `malloc(640)` returns to 797. -/
-def rp1 : Cut2 := mkA 794 [] ([(.r13, .var 175), (.rax, .ptr 5 0)] ++ rootR) rootW 797
+def rp1 : Cut2 := mk 794 [] ([(.r13, .var 175), (.rax, .ptr 5 0)] ++ rootR) rootW 797
 
 /-- After it: RAX its result (176), RBP the height (177); `handle_alloc_error` returns to 1004. -/
-def rp2 : Cut2 := mkA 797 [] ([(.rax, .var 176), (.r13, .var 175), (.rbp, .var 177)] ++ rootR) rootW 1004
+def rp2 : Cut2 := mk 797 [] ([(.rax, .var 176), (.r13, .var 175), (.rbp, .var 177)] ++ rootR) rootW 1004
 
 /-- The new root (176, region 6). -/
 def rp3 : Cut2 :=
-  mkA 799 [mem 176 640] ([(.rax, .ptr 6 0), (.r13, .var 175), (.rbp, .var 177)] ++ rootR) rootW 1008
+  mk 799 [mem 176 640] ([(.rax, .ptr 6 0), (.r13, .var 175), (.rbp, .var 177)] ++ rootR) rootW 1008
 
 /-- **The new root** (region 6), the old (175, region 7) and the right half (174, region 8). -/
 def rp4 : Cut2 :=
