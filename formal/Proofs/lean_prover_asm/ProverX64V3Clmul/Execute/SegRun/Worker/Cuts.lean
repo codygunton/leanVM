@@ -162,17 +162,17 @@ def alloc1 : Cut2 where
 
 /-- `.LBB499_12`, before `Prediction::args(a)`: RBX `start(a)`'s cursors' block (ghost 41), R13
 `start(b)`'s (ghost 42), RBP `b - 2`, RSI the prediction, R14 the dispatch closure; the call
-returns to directive 122. -/
+returns to directive 122. Region 15 is the page pointers' `Vec` (ghost 32), read-only. -/
 def preArgs : Cut2 where
   i := 117
-  rs := entryRs ++ envRs
+  rs := entryRs ++ envRs ++ [(32, 24)]
   regs := [(.rsp, .ptr 0 8), (.rbx, .var 41), (.r13, .var 42), (.rbp, sub2 (.var 31)),
     (.rsi, .ptr 9 0), (.r14, .ptr 8 0), (.r12, .var 39)]
   words := frameWords ++ gotWs ++ envWords ++ segWords ++ spillWords
-  aliases := [bwinA, bwinA1]
+  aliases := [bwinA, bwinA1, (.var 32, 15, 0)]
   bounds := [(.var 39, 1152921504606846976)]
   labels := gotLs
-  ro := roRs
+  ro := roRs ++ [15]
   dirty := [(0, 0, frameSize)]
   ret := 122
 
