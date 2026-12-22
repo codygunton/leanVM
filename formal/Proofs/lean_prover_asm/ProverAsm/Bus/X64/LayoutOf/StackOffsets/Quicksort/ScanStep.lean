@@ -419,6 +419,13 @@ theorem sub8 (b : BitVec 64) (y : Nat) :
   rw [Nat.mul_succ, ← addr_add, BitVec.add_comm, BitVec.add_assoc,
     show BitVec.ofNat 64 8 + BitVec.ofNat 64 18446744073709551608 = 0#64 by decide, BitVec.add_zero]
 
+omit [Host] in
+/-- `b + 8 (y + 1) - 8 = b + 8 y`. -/
+theorem sub8' (b : BitVec 64) (y : Nat) :
+    b + BitVec.ofNat 64 (8 * (y + 1)) + BitVec.ofNat 64 18446744073709551608 =
+      b + BitVec.ofNat 64 (8 * y) := by
+  rw [BitVec.add_comm]; exact sub8 b y
+
 /-- **The single-word loop's side**: `is_less(word, pivot)`, the store's base and slot (`q5`). -/
 theorem b1_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S σ L sizes xs e c sp m0)
     {ℓ pp i t : Nat} {A cur B : List Nat} {g : Nat → BitVec 64} {st : MachineState}
@@ -512,6 +519,7 @@ theorem b1_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S 
     exact (ev_sizeAt (x := .var 28) h43' e28').trans e40'.symm
   · rw [base_of (B := q5) (r := 8) (j := 57) (n := 8) rfl, z0, BitVec.add_zero]
     rfl
+
 
 end
 
