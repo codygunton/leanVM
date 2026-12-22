@@ -205,13 +205,10 @@ theorem slotAbs_writeSlot {d : DataMem} {E : PartEnv} {i : Nat} {pl : Place}
 
 /-! ## A slot's state in two memories -/
 
-/-- **A slot in two memories** that agree on its words and, when it is full, on its sums' block:
-the same fullness, placement and state. -/
-theorem slot_congr {d d' : DataMem} {E : PartEnv} {i : Nat}
-    (hs : ∀ p, InRange (slotAddr E i) slotBytes p → d'.get? p = d.get? p)
-    (hu : SlotFull d E i → ∀ p, InRange (slotPlace d E i).sums sumsBytes p → d'.get? p = d.get? p) :
-    (SlotFull d' E i ↔ SlotFull d E i) ∧ slotPlace d' E i = slotPlace d E i ∧
-      slotAbs d' E i = slotAbs d E i := by
+/-- **A slot's words in two memories** that agree on them: the same fullness and placement. -/
+theorem slotWords_congr {d d' : DataMem} {E : PartEnv} {i : Nat}
+    (hs : ∀ p, InRange (slotAddr E i) slotBytes p → d'.get? p = d.get? p) :
+    (SlotFull d' E i ↔ SlotFull d E i) ∧ slotPlace d' E i = slotPlace d E i := by
   have hw : ∀ o, o + 8 ≤ slotBytes → wordAt d' (slotAddr E i + BitVec.ofNat 64 o) =
       wordAt d (slotAddr E i + BitVec.ofNat 64 o) := fun o ho ↦
     Skip.wordAt_eq_of_agree fun x hx ↦ hs _ (Skip.inRange_off (by omega) (by decide))
@@ -219,15 +216,21 @@ theorem slot_congr {d d' : DataMem} {E : PartEnv} {i : Nat}
     have := hw 0 (by decide)
     simp only [BitVec.add_zero] at this
     exact this
-  have hfull : SlotFull d' E i ↔ SlotFull d E i := by
-    unfold SlotFull
-    rw [hw0]
-  have hpl : slotPlace d' E i = slotPlace d E i := by
-    unfold slotPlace
-    rw [show slotAddr E i + 8#64 = slotAddr E i + BitVec.ofNat 64 8 from rfl,
-      show slotAddr E i + 32#64 = slotAddr E i + BitVec.ofNat 64 32 from rfl,
-      show slotAddr E i + 56#64 = slotAddr E i + BitVec.ofNat 64 56 from rfl,
-      hw 8 (by decide), hw 32 (by decide), hw 56 (by decide)]
+  refine ⟨by unfold SlotFull; rw [hw0], ?_⟩
+  unfold slotPlace
+  rw [show slotAddr E i + 8#64 = slotAddr E i + BitVec.ofNat 64 8 from rfl,
+    show slotAddr E i + 32#64 = slotAddr E i + BitVec.ofNat 64 32 from rfl,
+    show slotAddr E i + 56#64 = slotAddr E i + BitVec.ofNat 64 56 from rfl,
+    hw 8 (by decide), hw 32 (by decide), hw 56 (by decide)]
+
+/-- **A slot in two memories** that agree on its words and, when it is full, on its sums' block:
+the same fullness, placement and state. -/
+theorem slot_congr {d d' : DataMem} {E : PartEnv} {i : Nat}
+    (hs : ∀ p, InRange (slotAddr E i) slotBytes p → d'.get? p = d.get? p)
+    (hu : SlotFull d E i → ∀ p, InRange (slotPlace d E i).sums sumsBytes p → d'.get? p = d.get? p) :
+    (SlotFull d' E i ↔ SlotFull d E i) ∧ slotPlace d' E i = slotPlace d E i ∧
+      slotAbs d' E i = slotAbs d E i := by
+  obtain ⟨hfull, hpl⟩ := slotWords_congr hs
   refine ⟨hfull, hpl, ?_⟩
   unfold slotAbs
   by_cases hf : SlotFull d E i
