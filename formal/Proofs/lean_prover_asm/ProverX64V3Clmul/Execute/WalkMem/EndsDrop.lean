@@ -53,10 +53,9 @@ def dropS (ws : List Write := []) : SState :=
 def chunkS : SState :=
   initRo [1, 2] [frameBytes, 8, 16] [(.rsp, .ptr 0 8), (.r15, .ptr 2 8)] [(gotLabel "free", 1)]
 
-/-- **What an exit writes itself**: frame bytes below the entry's return address, the result, the
-`Run`. -/
+/-- **What an exit writes itself**: frame bytes below the saved registers, the result, the `Run`. -/
 def Ctx.ExitW (c : Ctx) (p : BitVec 64) : Prop :=
-  (InRange c.frameReg.1 c.frameReg.2 p ∧ p.toNat < c.R.toNat + 2680) ∨
+  (InRange c.frameReg.1 c.frameReg.2 p ∧ p.toNat < c.R.toNat + 2632) ∨
     InRange c.res walkResBytes p ∨ InRange c.ra runBytes p
 
 /-- **The exit's run from its state `me`**, the blocks `d` given back, its own writes `X`. -/
@@ -376,9 +375,9 @@ theorem On.block_not_exitW (h : On c s L me) {b : Region} (hb : b ∈ s.blocks) 
   let ⟨_, hr, hpr⟩ := c.exitW_fixed hx
   h.held.fixed_not_block hr hpr ⟨b, hb, hp⟩
 
-/-- **A frame byte at or above the entry's return address** is none an exit writes. -/
+/-- **A frame byte of the saved registers or the return address** is none an exit writes. -/
 theorem On.high_not_exitW (h : On c s L me) {p : BitVec 64}
-    (hp : InRange c.frameReg.1 c.frameReg.2 p) (hR : c.R.toNat + 2680 ≤ p.toNat) : ¬ c.ExitW p := by
+    (hp : InRange c.frameReg.1 c.frameReg.2 p) (hR : c.R.toNat + 2632 ≤ p.toNat) : ¬ c.ExitW p := by
   rintro (⟨-, hlt⟩ | hf | hf)
   · omega
   · exact not_inRange_of_apart' h.frame_noWrap (h.fixed_noWrap (r := (c.res, walkResBytes))
