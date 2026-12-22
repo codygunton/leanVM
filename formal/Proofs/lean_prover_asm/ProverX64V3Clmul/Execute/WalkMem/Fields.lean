@@ -180,15 +180,36 @@ def setFields (d : DataMem) (a : BitVec 64) (o : Nat) (k : LeanVM.Parameters.E) 
   WordAt d (a + 4#64) 4 o ∧ WordAt d (a + 8#64) 8 k.c0.lane.toNat ∧
     WordAt d (a + 16#64) 8 k.c1.lane.toNat ∧ WordAt d (a + 24#64) 8 k.c2.lane.toNat
 
+/-- **A `KECCAK`'s flags at `a`** (`isa::KeccakFlags`, 7 bytes, its fields in declaration order):
+`in_odd`, `out_odd`, `val`, `state`, `two` a byte each from `0`, `place`'s tag at `5` and, for a
+placed write at byte `2c`, its offset `2c` at `6` (the handler reads the word `1416(%rsp)`, bytes
+`0` to `3`, and bytes `4`, `5`, `6` apart; `keccak_input` tests bits `0` and `16` of them). -/
+def keccakFlagsFields (d : DataMem) (a : BitVec 64) (f : LeanVM.Semantics.KeccakFlags) : Prop :=
+  WordAt d a 1 f.odd.toNat ∧ WordAt d (a + 1#64) 1 f.outOdd.toNat ∧
+    WordAt d (a + 2#64) 1 f.val.toNat ∧ WordAt d (a + 3#64) 1 f.state.toNat ∧
+    WordAt d (a + 4#64) 1 f.two.toNat ∧ WordAt d (a + 5#64) 1 f.place.isSome.toNat ∧
+    ∀ c, f.place = some c → WordAt d (a + 6#64) 1 (2 * c.val)
+
+/-- `Keccak { m, tail, b8, cap, out, x, flags }` (`.LBB484_586`): the flags at `1`, `m` at `8` to
+`20`, `tail` at `24`, `b8` at `28`, `cap` at `32`, `out` at `36`, `x` at `40` and `44`, each a
+`u32` (the handler copies the ten offsets to `1888(%rsp)` in `cell_parts`' order). -/
+def keccakFields (d : DataMem) (a : BitVec 64) (m : Vector Nat 4) (tail b8 cap out : Nat)
+    (x : Vector Nat 2) (flags : LeanVM.Semantics.KeccakFlags) : Prop :=
+  keccakFlagsFields d (a + 1#64) flags ∧
+    WordAt d (a + 8#64) 4 m[0] ∧ WordAt d (a + 12#64) 4 m[1] ∧ WordAt d (a + 16#64) 4 m[2] ∧
+    WordAt d (a + 20#64) 4 m[3] ∧ WordAt d (a + 24#64) 4 tail ∧ WordAt d (a + 28#64) 4 b8 ∧
+    WordAt d (a + 32#64) 4 cap ∧ WordAt d (a + 36#64) 4 out ∧ WordAt d (a + 40#64) 4 x[0] ∧
+    WordAt d (a + 44#64) 4 x[1]
+
 /-- **The op at `a` is `op`**, its fields past the tag. An arm `True` is one its handler's group
-(B-E4, B-E5) has not stated yet. -/
+(B-E4) has not stated yet. -/
 def opFields (d : DataMem) (a : BitVec 64) : Op → Prop
   | .xor x y z => opsFields d a x y z
   | .mul x y z => opsFields d a x y z
   | .set o k => setFields d a o k
   | .deref .. => True
   | .jump oc od of => opsFields d a oc od of
-  | .keccak .. => True
+  | .keccak m tail b8 cap out x flags => keccakFields d a m tail b8 cap out x flags
 
 end
 
