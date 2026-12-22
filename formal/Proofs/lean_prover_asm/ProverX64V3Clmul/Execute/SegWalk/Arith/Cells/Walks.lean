@@ -61,7 +61,8 @@ public section
 theorem ok_AB : edgeOk2 [] entry cutB 1 wA.S0 limTag = true ∧
     (entry.dirty ++ limTag).all (covered [] [] entry cutB) = true := by heavy_decide
 
-theorem ok_AErr : callOk2 [] [] resErr entry (afterErr 4523) 1 wA.S1 (limErr ++ limTag) climErr [] = true ∧
+theorem ok_AErr :
+    callOk2 [] [] resErr entry (afterErr 4523) 1 wA.S1 (limErr ++ limTag) climErr [] = true ∧
     writesWithin wA.S1 (limErr ++ limTag) = true ∧
     (entry.dirty ++ (limErr ++ limTag) ++ climErr).all
       (covered [] (exOf [] resErr) entry (afterErr 4523)) = true ∧
@@ -101,7 +102,8 @@ theorem ok_EBExit : edgeOk2 [] (afterErr 4541) (exitErr 9927) 1 wEB.S0 [] = true
 theorem ok_CX : edgeOk2 [] cutC exitBack 1 wC.S0 limAc = true ∧
     (cutC.dirty ++ limAc).all (covered [] [] cutC exitBack) = true := by heavy_decide
 
-theorem ok_CErr : callOk2 [] [] resErr cutC (afterErr 4560) 1 wC.S1 (limErr ++ limAc) climErr [] = true ∧
+theorem ok_CErr :
+    callOk2 [] [] resErr cutC (afterErr 4560) 1 wC.S1 (limErr ++ limAc) climErr [] = true ∧
     writesWithin wC.S1 (limErr ++ limAc) = true ∧
     (cutC.dirty ++ (limErr ++ limAc) ++ climErr).all
       (covered [] (exOf [] resErr) cutC (afterErr 4560)) = true ∧

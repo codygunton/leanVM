@@ -13,8 +13,8 @@ The piece's cuts (`Cells.Cuts`) run as `At2` over the handler's entry `c.m0`, wi
 outside the frame.
 
 - `gE`: the entry's ghosts (`fp`, the program, the pc, the op's `c`), `Gh` what every cut keeps;
-- `PF`: the facts on the cells' path: the ghosts, the direction flag, memory changed only in the
-  frame since the entry;
+- `PF`: the facts on the cells' path: the ghosts, the direction flag, memory changed only in
+  `cellsW` since the entry;
 - `entry_at`: the entry is at the cut `entry`;
 - `vals`: the numbers the entry's ghosts and registers hold.
 -/
@@ -48,11 +48,10 @@ structure Gh (c : OpCtx) (g : Nat → BitVec 64) : Prop where
   pc : g 32 = BitVec.ofNat 64 c.pc
   hi : g 33 = BitVec.ofNat 64 (hiOf c)
 
-/-- **The facts on the cells' path**: the ghosts, the direction flag, memory changed only in the
-frame since the entry. -/
+/-- **The facts on the cells' path**: the ghosts, the direction flag, memory changed only in
+`cellsW` (`48(%rsp)` and the tag) since the entry. -/
 def PF (c : OpCtx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  Gh c g ∧ d.df = false ∧
-    ∀ p, ¬ InRange (frameReg c.R).1 (frameReg c.R).2 p → d.dmem.get? p = c.m0.dmem.get? p
+  Gh c g ∧ d.df = false ∧ ∀ p, ¬ cellsW c p → d.dmem.get? p = c.m0.dmem.get? p
 
 end
 
@@ -149,7 +148,8 @@ theorem entry_match (H : OpPre c) : Match (entry.envAt k (gE c) c.m0) entry.S c.
     · exact known_of_wordAt (FrameAddress.frameW L.progW)
         (by show (gE c 31).toNat = _; rw [hg.prog]; exact toNat_ofNat_of_wordAt L.progW le_rfl) i hi
     · exact known_of_wordAt (FrameAddress.frameW L.pcW)
-        (by show (gE c 32).toNat = _; rw [hg.pc]; exact toNat_ofNat_of_wordAt L.pcW (by decide)) i hi
+        (by show (gE c 32).toNat = _; rw [hg.pc]
+            exact toNat_ofNat_of_wordAt L.pcW (by decide)) i hi
     · exact known_of_wordAt (FrameAddress.frameW H.regs.hi)
         (by show (gE c 33).toNat = _; rw [hg.hi]; exact toNat_ofNat_of_wordAt H.regs.hi le_rfl) i hi
 

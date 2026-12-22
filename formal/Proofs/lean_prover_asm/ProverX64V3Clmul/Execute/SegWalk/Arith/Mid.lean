@@ -32,31 +32,61 @@ open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 open LeanVM LeanVM.Parameters LeanVM.Semantics
 open ProverAsm.Model.Segments (SegMem)
 open ProverAsm.Model.Hints (GPow)
+open ProverAsm.Model.Execute (maxCells)
 
 @[expose] public section
+
+/-- **The rows' blocks apart from the segment's machine** in the tables `h`, `s`'s g-power table
+and `TABLE` `tb`: its regions, its empty tables' static groups, `TABLE` and its blocks, the
+callees' stack (`OpPre`'s `rowsSeg`, `rowsEmpty`, `rowsTable`, `rowsStack` after a step). -/
+structure RowsOff [Kraken.Labels] (c : OpCtx) (h : SegHdrs) (s : SegMem GPow) (tb : Option GPowHdr) :
+    Prop where
+  seg : ∀ b ∈ rowBlocks c.rs, ∀ r ∈ segRegions c.sa c.ga c.pgt c.n c.pg h c.gh s.mem.g,
+    Apart b.1 b.2 r.1 r.2
+  empty : ∀ b ∈ rowBlocks c.rs, ∀ e ∈ emptyCtrls h, Apart b.1 b.2 e 16
+  table : OffTable tb (rowBlocks c.rs)
+  stack : ∀ b ∈ rowBlocks c.rs, Apart b.1 b.2 (c.R - 8#64 - BitVec.ofNat 64 c.S) (c.S + 16)
 
 /-- **Between the handler's pieces**, at `m`, the segment's machine at `s`: the handler's end so
 far (`OpEnd`); the machine stepped from the entry (`SegStep`: nothing before `row` touches the
 rows), the rows' tables in place, the machine on its segment at `m` (`SegOn`, for the next piece's
-calls), the frame apart from it (`FrameOk`) and the lookups apart from `TABLE`; the cell `ac`
-and the tag in the frame. -/
+calls), the frame apart from it (`FrameOk`), the lookups apart from `TABLE`, the rows' blocks
+apart from the machine (`RowsOff`); the cell `ac`
+and the tag in the frame; RSP's alignment, the segment's pointer at `0(%rsp)` and `ArithFrame`'s words. -/
 structure Mid [Kraken.Labels] (c : OpCtx) (isXor : Bool) (ac : Nat) (s : SegMem GPow)
     (m : MachineData) : Prop extends OpEnd c (fw c) m where
   step : ∃ σ' h' tb', SegStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W
       σ' h' s tb' c.m0 m ∧ RowsAt σ' m.dmem c.R s.seg c.rs ∧
     SegOn c.rt (c.S + 8) σ' c.sa h' s c.pg c.pgt c.ga c.n c.gh tb' m ∧
     FrameOk σ' m.dmem c.R c.sa h' s c.pg c.pgt c.ga c.n c.gh tb' ∧
-    ∀ l ∈ lookupLabels, OffTable tb' [(addrOf l, 16)]
+    (∀ l ∈ lookupLabels, OffTable tb' [(addrOf l, 16)]) ∧ RowsOff c h' s tb'
+  /-- The handler's entry, for chaining a piece's step to `step` (`SegStep.trans`): RSP `R`, the
+  runtime's live blocks apart, the segment's blocks live. -/
+  entry : rspOf c.m0 = c.R ∧ LiveApart c.σ c.m0.dmem ∧ BlocksLive c.σ c.m0.dmem c.h.blocks
+  /-- The segment's own ranges, which no step of the model changes. -/
+  own : s.seg.own = c.s.seg.own
+  /-- RSP's alignment at the loop (a callee's `SegOn.call`). -/
+  align : c.R.toNat % 16 = 0
+  /-- The segment's pointer at `0(%rsp)`, which the pieces reload. -/
+  segW : WordAt m.dmem c.R 8 c.sa.toNat
+  /-- The pending counts' `RawVec` (`176(%rsp)`) and the fixups' (`488`), `ArithFrame`'s words,
+  which the pushes pass to `grow_one`. -/
+  pendW : WordAt m.dmem (c.R + 176#64) 8 (c.sa + 48#64).toNat
+  fixW : WordAt m.dmem (c.R + 488#64) 8 (c.sa + 24#64).toNat
+  /-- The cell below `MAX_CELLS` (`cell_at`'s bound). -/
+  acLt : ac < maxCells
   acW : WordAt m.dmem (c.R + 96#64) 8 ac
   acW48 : WordAt m.dmem (c.R + 48#64) 8 ac
   tag : WordAt m.dmem (c.R + 112#64) 1 (tagOf isXor)
 
 /-- **The frame's words the handler reads beside `OpPre`'s**, at the entry and kept (outside
 `fw`): the pending counts' `RawVec` (`176(%rsp)`, the segment's `48`) and the fixups' (`488`, the
-segment's `24`), as the loop's prologue stores them. -/
+segment's `24`), and the program (`88`, `ExecError::new`'s site at 10501), as the loop's prologue
+stores them (directive 12, `movq %rax, 88(%rsp)`; 183 copies it to `128`). -/
 def ArithFrame (c : OpCtx) : Prop :=
   WordAt c.m0.dmem (c.R + 176#64) 8 (c.sa + 48#64).toNat ∧
-    WordAt c.m0.dmem (c.R + 488#64) 8 (c.sa + 24#64).toNat
+    WordAt c.m0.dmem (c.R + 488#64) 8 (c.sa + 24#64).toNat ∧
+    WordAt c.m0.dmem (c.R + 88#64) 8 c.prog
 
 /-- **The counts fit**: every cell's count (`(s.slot k).1`, its own or its overlay cell) is at
 least `j` below `2^32`, so `j` more bumps do not wrap the code's `u32`. -/

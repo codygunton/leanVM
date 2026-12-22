@@ -25,13 +25,17 @@ open ProverAsm.Model.Execute (maxCells Fault)
 
 @[expose] public section
 
+/-- What `cells` writes on its way to `back`: `ac` at `48(%rsp)`, the tag at `112(%rsp)`. -/
+def cellsW (c : OpCtx) (p : BitVec 64) : Prop :=
+  InRange (c.R + 48#64) 8 p ∨ InRange (c.R + 112#64) 1 p
+
 /-- **At `back`'s entry** (directive 4567, `.LBB520_821`), the cells computed: the handler's end
-so far (`OpEnd`), memory kept and changed only in the frame since the entry, R10 the segment, R12
+so far (`OpEnd`), memory kept and changed only in `cellsW` since the entry, R10 the segment, R12
 `aa`, RBP `ab`, `ac` at `48(%rsp)`, the tag at `112(%rsp)` and in DIL. -/
 structure BackPre [Kraken.Labels] (c : OpCtx) (isXor : Bool) (aa ab ac : Nat) (m : MachineData) :
     Prop extends OpEnd c (fw c) m where
   kept : Kept c.m0.dmem m.dmem
-  same : ∀ p, ¬ InRange (frameReg c.R).1 (frameReg c.R).2 p → m.dmem.get? p = c.m0.dmem.get? p
+  same : ∀ p, ¬ cellsW c p → m.dmem.get? p = c.m0.dmem.get? p
   r10 : reg m .r10 = c.sa
   r12 : (reg m .r12).toNat = aa
   rbp : (reg m .rbp).toNat = ab
