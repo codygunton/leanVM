@@ -31,21 +31,31 @@ theorem frameCut_q5 : FrameCut q5 := ⟨rfl, fun q hq => by simpa [q5, scanCut] 
 def slot (q : Nat → Bool) (n : Nat) (ys : List Nat) (x : Nat) : Nat :=
   if q x then (ys.filter q).length else n - 1 - (ys.filter fun y => !q y).length
 
-/-- After the bounds check of the unrolled loop's first word (`a1`): the four words (ghost 35 the
-first), their sizes' addresses and the pivot's (ghosts 36 to 40). -/
-def PA1 [Kraken.Labels] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
+/-- After the bounds check of a partition's unrolled loop's first word, with the side `q`: the four
+words (ghost 35 the first), their sizes' addresses and the pivot's (ghosts 36 to 40). -/
+def PA1W [Kraken.Labels] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
     (e c sp : BitVec 64) (pp i t : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PA0 L ℓ m0 sizes xs A cur B e c sp pp i t g d ∧ g 35 = BitVec.ofNat 64 (cur.getD i 0) ∧
+  PA0W q L ℓ m0 sizes xs A cur B e c sp pp i t g d ∧ g 35 = BitVec.ofNat 64 (cur.getD i 0) ∧
     g 36 = szA sp (cur.getD i 0) ∧ g 37 = szA sp (cur.getD (i + 1) 0) ∧
     g 38 = szA sp (cur.getD (i + 2) 0) ∧ g 39 = szA sp (cur.getD (i + 3) 0) ∧
     g 40 = szA sp (cur.getD pp 0)
 
-/-- After the single-word loop's bounds check (`b1`): the word (ghost 35), its size's address and
-the pivot's (ghosts 36, 40). -/
-def PB1 [Kraken.Labels] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
+/-- After a partition's single-word loop's bounds check, with the side `q`: the word (ghost 35), its
+size's address and the pivot's (ghosts 36, 40). -/
+def PB1W [Kraken.Labels] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
     (e c sp : BitVec 64) (pp i t : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PB0 L ℓ m0 sizes xs A cur B e c sp pp i t g d ∧ g 35 = BitVec.ofNat 64 (cur.getD i 0) ∧
+  PB0W q L ℓ m0 sizes xs A cur B e c sp pp i t g d ∧ g 35 = BitVec.ofNat 64 (cur.getD i 0) ∧
     g 36 = szA sp (cur.getD i 0) ∧ g 40 = szA sp (cur.getD pp 0)
+
+/-- After the bounds check of the unrolled loop's first word (`a1`). -/
+abbrev PA1 [Kraken.Labels] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
+    (e c sp : BitVec 64) (pp i t : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  PA1W (qP sizes cur pp) L ℓ m0 sizes xs A cur B e c sp pp i t g d
+
+/-- After the single-word loop's bounds check (`b1`). -/
+abbrev PB1 [Kraken.Labels] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
+    (e c sp : BitVec 64) (pp i t : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  PB1W (qP sizes cur pp) L ℓ m0 sizes xs A cur B e c sp pp i t g d
 
 /-- At the single-word loop's store (`q5`): the scan's facts after `i` words with RCX one word lower
 (ghost 31); the word (ghost 35), its side (ghost 55, `is_less(word, pivot)`), the store's base (ghost
