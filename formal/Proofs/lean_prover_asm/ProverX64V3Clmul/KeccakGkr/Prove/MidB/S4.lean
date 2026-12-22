@@ -777,7 +777,7 @@ theorem pads_call (he : Entry c) (hraz : RustAllocZeroedSpec c.rt c.S) (hal : Al
     dropCut_1965 hA hm hpc hrsp hC.pb (hspec := hraz)
     (n := (reg st1.data .rdi).toNat)
     (fun σ hpre ↦ ⟨hpre, by show 0 < (reg st1.data .rdi).toNat; rw [hrdi]; exact hpos,
-      ⟨3, by rw [hsi]; rfl⟩, hC.pb.df⟩)
+      ⟨3, by rw [hsi]; rfl⟩, by rw [hsi]; decide, hC.pb.df⟩)
     (fun σ d' h ↦ by obtain ⟨⟨σ', ha, -⟩, hdf⟩ := h; exact ⟨⟨σ', ha⟩, hdf⟩)
     (by rw [hrdi]; exact hpos) hok hcv
     (fun i hi ↦ ⟨by simp only [coreG, List.mem_cons, List.not_mem_nil, or_false] at hi; omega,
