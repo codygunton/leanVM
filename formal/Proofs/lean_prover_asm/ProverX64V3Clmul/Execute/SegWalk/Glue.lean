@@ -43,18 +43,17 @@ theorem Frame.of_safe (hinv : rt.Inv σ m.dmem) (hla : LiveApart σ m.dmem) (hgs
     fun p hp ↦ hw p fun h ↦ hp (.inr (.inl h)), fun _ hp ↦ .inl hp,
     ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hgs hw hgot⟩
 
-/-- **The machine's own writes are a step**: memory changed only in what a call on the segment
-writes and in `W`, none of it the runtime's or a GOT slot, to a machine `s'` it holds. -/
-theorem SegStep.of_writes (hinv : rt.Inv σ m.dmem) (hla : LiveApart σ m.dmem)
+/-- **The machine's own writes are a step**: memory changed only in `X`, inside what a call on the
+segment writes and `W`, none of it the runtime's or a GOT slot, to a machine `s'` it holds. -/
+theorem SegStep.of_writes {X : BitVec 64 → Prop} (hinv : rt.Inv σ m.dmem) (hla : LiveApart σ m.dmem)
     (hgs : GotSlots σ m.dmem) (hl : BlocksLive σ m.dmem h.blocks) (hk : Kept m.dmem m'.dmem)
-    (hw : SameOutside m.dmem m'.dmem (fun p ↦ SegW sa h s.seg pg n p ∨ W p))
-    (hown : ∀ p, SegW sa h s.seg pg n p ∨ W p → ¬ σ.own p)
-    (hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ (SegW sa h s.seg pg n (gotAddr l + BitVec.ofNat 64 i) ∨
-      W (gotAddr l + BitVec.ofNat 64 i)))
+    (hw : SameOutside m.dmem m'.dmem X) (hX : ∀ p, X p → SegW sa h s.seg pg n p ∨ W p)
+    (hown : ∀ p, X p → ¬ σ.own p)
+    (hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ X (gotAddr l + BitVec.ofNat 64 i))
     (hh : SegHeld σ m'.dmem sa h s' pg pgt ga n gh tb) (hg : s'.mem.g = s.mem.g) :
     SegStep rt S σ sa h s pg pgt ga n gh tb W σ h s' tb m m' where
   frame := (Frame.of_safe hinv hla hgs hk hw hown hgot).mono
-    (fun p hp ↦ hp.elim .inl fun h ↦ .inr (.inr h)) fun _ h ↦ h.elim
+    (fun p hp ↦ (hX p hp).elim .inl fun h ↦ .inr (.inr h)) fun _ h ↦ h.elim
   held := hh
   g := hg
   table := fun _ ↦ rfl
@@ -65,6 +64,7 @@ theorem SegStep.of_writes (hinv : rt.Inv σ m.dmem) (hla : LiveApart σ m.dmem)
     · exact ⟨fun h' ↦ .inl ⟨h', hb⟩, fun h' ↦ h'.elim (·.1) (absurd · hb)⟩
   handed b hb := .inl hb
   tableHanded b hb := by rw [tableNew_self] at hb; cases hb
+  empty _ hc := hc
 
 variable {σ' : RtState} {h' : SegHdrs} {tb' : Option GPowHdr}
 
@@ -151,7 +151,7 @@ theorem SegOn.call {m0 m1 : MachineData} {R : BitVec 64}
       (by omega) (by rw [hR]; omega) (by rw [hR]; omega),
     ⟨⟨hvt.1.of_agree fun i hi ↦ hag0 _ fun hq ↦ ?_, hvnw⟩, ?_⟩, H.constsOff,
     ⟨hwin H.tableOff.1, fun hb e b hbb ↦ hwin (H.tableOff.2 hb e b hbb)⟩,
-    fun r hr ↦ hwin (H.stack r hr), fun e he ↦ hwin (H.emptyStack e he), ?_⟩, by omega⟩
+    fun r hr ↦ hwin (H.stack r hr), fun e he ↦ hwin (H.emptyStack e he), ?_, ?_⟩, by omega⟩
   · exact ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart' hnwF hvnw hF.vtable.symm hq
       (ProverX64V3Clmul.Hints.inRange_off0 hi)
   · exact H.vtable.2.of_stack (by rw [hR]; omega) (by omega) (by rw [hR]; omega) (by rw [hR]; omega)
@@ -160,7 +160,8 @@ theorem SegOn.call {m0 m1 : MachineData} {R : BitVec 64}
         NoWrap a k → bs.length = k → BytesAt m0.dmem a bs → BytesAt m1.dmem a bs :=
       fun hmem hnw hl hb i hi ↦ by
         rw [hag0 _ fun hq ↦ ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart' hnwF hnw
-          (hF.pools _ hmem).symm hq (ProverX64V3Clmul.Hints.inRange_off0 (hl ▸ hi))]
+          (hF.pools _ (List.mem_append_left _ hmem)).symm hq
+          (ProverX64V3Clmul.Hints.inRange_off0 (hl ▸ hi))]
         exact hb i hi
     have hca : ∀ {a : BitVec 64} {k : Nat}, ConstArea σ m0 (S + 8) a k → ConstArea σ m1 S a k :=
       fun h ↦ h.of_stack (by rw [hR]; omega) (by omega) (by rw [hR]; omega) (by rw [hR]; omega)
@@ -170,6 +171,18 @@ theorem SegOn.call {m0 m1 : MachineData} {R : BitVec 64}
     refine ⟨hbytes ?_ hcl.1 (by simp [poolBytes]) hb, hal16, hca hcl, hrl⟩
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hlm
     rcases hlm with rfl | rfl <;> simp [poolRegions]
+  · -- The cache insert's pools, likewise.
+    obtain ⟨hpa, hdj, hca⟩ := H.cachePools
+    refine ⟨fun p hp ↦ ⟨fun i hi ↦ ?_, (hpa p hp).2⟩, hdj, fun r hr ↦
+      ⟨(hca r hr).1.of_stack (by rw [hR]; omega) (by omega) (by rw [hR]; omega) (by rw [hR]; omega),
+        (hca r hr).2⟩⟩
+    have hr : ((Kraken.label! p.1).toBitVec, p.2.length) ∈
+        HashTable.poolRegions SegWalk.cachePools := List.mem_map.2 ⟨p, hp, rfl⟩
+    rw [hag0 ((Kraken.label! p.1).toBitVec + BitVec.ofNat 64 i) fun hq ↦
+      ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart' hnwF (hca _ hr).1.1
+        (hF.pools _ (List.mem_append_right _ hr)).symm hq
+        (ProverX64V3Clmul.Hints.inRange_off0 (n := p.2.length) hi)]
+    exact (hpa p hp).1 i hi
 
 end
 

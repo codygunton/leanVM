@@ -21,12 +21,12 @@ The ingested labels are `.LSegmentsSegment_N`, the assembly's `.LBB520_N`: `_N` 
   An opcode handler needs its own variant: RDI is not the hint, and its operands come from the
   decoded op (48 bytes) the dispatch copied into the frame. Add `OpPre` next to `HandlerPre` when
   the first opcode handler starts, with the same fields but `hint`.
-- `HandlerNext c fw s' m`: at the loop's continuation, RSP `R`, the callee-saved registers and the
+- `HandlerNext c fw kept s' m`: at the loop's continuation, RSP `R`, the registers `kept` and the
   direction flag kept, the frame's bytes outside the handler's writes `fw` kept, and
   `SegStep … c.W σ' h' s' tb' c.m0 m` to the model's next machine `s'`.
-- The error exit: `ErrOut` (`FrameAddress/Contract.lean`) is `FrameAddress`'s, the `ExecError` at
-  `192(%rsp)` (`ErrAt`) with its fault's tag. Move it to `Handler.lean` with the fault's bytes as a
-  parameter when the second handler needs it.
+- The error exit: `ErrOut c fw kept s' Res m` (`Handler.lean`), the machine `s'` held, the error's
+  blocks handed out, the error `Res eb m`: `ErrStored c tag` (at `192(%rsp)` with its fault's
+  tag), or the handler's own form where the exit keeps part of it in registers (`_1550`, 9593).
 - `Glue.lean`: `Frame.of_safe` and `SegStep.of_writes` (the handler's own writes to the segment are
   a step), `SegStep.mono`, `SegOn.call` (a callee's `SegCallPre` from the handler's frame: RSP
   `R - 8`, memory changed only in the frame since the entry).
@@ -86,17 +86,19 @@ Callees with no proof yet are hypotheses of the theorem, stated as `Spec`s in `C
 
 ## `FrameAddress`, what is done and what is left
 
-Done (`a468958bd1`, `620e11900d`): the cuts, the walks, the six edge lemmas, the contract
-(`FrameAddress.Spec`), the model step, the entry at its cut (`entry_at`), `SegOn.call`.
-Left: `X/Steps.lean` and `X/Proof.lean`, the template's last two steps:
-- entry → 250 (the table does not cover `k`): `SegHeld.abandon`, `SegStep.of_writes`, the
-  `HandlerNext` from the `At2` at `exitNext`;
-- entry → 292 → the cache insert → 309 → 250: `At2.next` with `σCov` (the stride and the first
-  power new read-only regions: `Fresh2` from `GPowAt`'s strides and first powers), then
-  `At2.callS` with the insert's `SegCallPost` (`b-segcache`), `pow_of_words` and `eval_mulT` for
-  the key, `gNote_covered` for the model;
+Done: the cuts, the walks, the six edge lemmas and the leaf facts (`Walks.lean`), the contract
+(`FrameAddress.Spec`), the model step (`Model.lean`), the code's arithmetic (`Arith.lean`), the
+entry at its cut (`Setup.lean`: `entry_at`), `SegOn.call`, and the first exit (`Steps.lean`:
+`abandon_next`, the table not covering `k`: `SegHeld.abandon`, `SegStep.of_writes`).
+Left, in `Steps.lean` and `Proof.lean`:
+- entry → 292 → the cache insert → 309 → 250: `At2.next` with `ok_entryCov` and `σCov` (the
+  stride and the first power, new read-only regions: `Fresh2` from `GPowAt`'s strides and first
+  powers, the aliases from `kHi_eval`), then `At2.callS` with `cacheInsert_seg` (SegCache,
+  `SegWalk/Callee/CacheInsert/Contract.lean`: its `cacheNote` is `gNote_covered`'s once the key is
+  `pow k`, from `pow_of_words` and `eval_mulT`), `SegStep.of_post`, then `ok_insNext` to 250;
 - entry → `ExecError::new` → 281 → 9716: `At2.callS` with `ExecErrorNewSpec`, the niche leaf at
-  286 contradicted by `NewErrAt`'s capacity, `ErrOut` from the `At2` at `exitErr`.
+  286 contradicted by `NewErrAt`'s `cap < 2 ^ 63`, `ErrOut` at 9716;
+- `Proof.lean`: the three leaves of `wEntry` (`At2.walk` from `entry_at`) into `Spec`.
 
 ## The other 20 handlers
 

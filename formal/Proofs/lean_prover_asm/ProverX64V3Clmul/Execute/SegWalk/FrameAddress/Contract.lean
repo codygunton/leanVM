@@ -14,7 +14,7 @@ entry `.LBB520_32` (directive 269) under `HandlerPre`:
   `SegMem.gNote k` (`HandlerNext`), which `frameAddress_step` (`FrameAddress/Model.lean`) says is
   the model's `runHintS`;
 - `k ≥ MAX_CELLS`: at the error exit `.LBB520_1567` (directive 9716) with the `ExecError` of
-  `OutOfMemory` at `192(%rsp)` (`ErrOut`), the model's `.error .outOfMemory`;
+  `OutOfMemory` at `192(%rsp)` (`ErrOut`, `ErrStored`), the model's `.error .outOfMemory`;
 - or a stop entry, in a callee.
 
 The handler writes in its frame only a callee's return slot, the error's 104 bytes and the fault's
@@ -40,23 +40,17 @@ def fw (c : HCtx) (p : BitVec 64) : Prop :=
 /-- `Fault::OutOfMemory`'s tag. -/
 abbrev outOfMemoryTag : Nat := 6
 
-/-- **At the error exit**: the handler's end; the runtime from `c.σ` to `σ'`, memory changed only
-in the runtime's memory, the callees' stack and the frame; the machine `c.s` held in the runtime's
-`σ'`; the error at `192(%rsp)` (`ErrAt`), its fault `OutOfMemory`, owning the new blocks `eb`,
-handed out and live. -/
-structure ErrOut [Kraken.Labels] (c : HCtx) (m : MachineData) : Prop extends HandlerEnd c (fw c) m where
-  err : ∃ σ' eb, ProverX64V3Clmul.KeccakGkr.Frame c.rt c.σ σ' c.W (fun _ ↦ False) c.m0 m ∧
-    SegHeld σ' m.dmem c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb ∧ LiveSwap c.σ σ' [] eb ∧
-    HandedAll (c.S + 8) c.σ σ' c.m0 m eb ∧ ErrAt m.dmem (c.R + 192#64) eb ∧
-    WordAt m.dmem (c.R + 216#64) 4 outOfMemoryTag
+/-- The registers `FrameAddress` keeps: the callee-saved ones. -/
+def kept : List Reg64 := [.rbx, .rbp, .r12, .r13, .r14, .r15]
 
 /-- **`FrameAddress`'s contract**, its code placed at `k`: from the entry (directive 269), the
 next hint with `g_note(fp + o)`, the error exit with `OutOfMemory`, or a stop entry. -/
 def Spec [Host] (k : Nat) (c : HCtx) (o : Nat) : Prop :=
   Eventually (step1 Host.exe)
     (fun st ↦ (st.pc = Host.addrOf (k + 250) ∧ c.fp + o < maxCells ∧
-        HandlerNext c (fw c) (c.s.gNote (c.fp + o)) st.data) ∨
-      (st.pc = Host.addrOf (k + 9716) ∧ maxCells ≤ c.fp + o ∧ ErrOut c st.data) ∨ AtStop st)
+        HandlerNext c (fw c) kept (c.s.gNote (c.fp + o)) st.data) ∨
+      (st.pc = Host.addrOf (k + 9716) ∧ maxCells ≤ c.fp + o ∧ ErrOut c (fw c) kept c.s (ErrStored c outOfMemoryTag) st.data) ∨
+      AtStop st)
     ⟨c.m0, Host.addrOf (k + 269)⟩
 
 end

@@ -62,7 +62,7 @@ structure Gh [Kraken.Labels] (c : HCtx) (o : Nat) (g : Nat → BitVec 64) : Prop
 /-- The facts at the entry and at the product: the ghosts, the entry's memory, the direction
 flag. -/
 def P0 [Kraken.Labels] (c : HCtx) (o : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  Gh c o g ∧ d.dmem = c.m0.dmem ∧ d.df = false
+  Gh c o g ∧ (∀ p, d.dmem.get? p = c.m0.dmem.get? p) ∧ d.df = false
 
 end
 
@@ -425,7 +425,7 @@ theorem entry_at (H : HandlerPre c) (hh : HintAt c.m0.dmem c.q o) :
     · exact out_ga H
     · exact out_lookup H
   born r hr := by cases hr
-  p := ⟨gE_gh H, rfl, H.on.df⟩
+  p := ⟨gE_gh H, fun _ ↦ rfl, H.on.df⟩
 
 end
 
