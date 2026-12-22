@@ -3,6 +3,8 @@ module
 public import ProverAsm.Bus.X64.LayoutTables.AddScaled.Clone
 public import ProverAsm.Bus.X64.LayoutTables.AddScaled.Climb
 public import ProverAsm.Bus.X64.LayoutTables.AddScaled.LeafInv
+public import ProverAsm.Bus.X64.LayoutTables.AddScaled.Value
+public import ProverAsm.Bus.X64.LayoutTables.AddScaled.Search
 public import ProverAsm.Bus.X64.LayoutTables.AddScaled.InsCuts
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
@@ -28,7 +30,7 @@ namespace ProverAsm.Bus.X64.LayoutTables.AddScaled
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Bus.X64.LayoutTables ProverAsm.Bus.X64.LayoutTables.Frame ProverAsm.Model.Layout.Verifier
-open ProverAsm.Bus.X64.LayoutOf.DyingNext (add_eq mul_eq)
+open ProverAsm.Bus.X64.LayoutOf.DyingNext (add_eq mul_eq load_usize usize_wrote)
 open ProverX64V3Clmul.Verifier.FormAddScaled
 
 set_option Elab.async false
@@ -99,7 +101,76 @@ theorem leaf_same (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {
   have hf := frame_of_lim hA (rs0_of_std hc) hS hC hl hR
   exact (world_byte hpre hS hA.kept hW (not_not.mp ha)).2.2 (frame_stack hC hf.1 hf.2)
 
+/-- **A leaf whose writes are on the frame and in region `r`**: memory changes only on the scratch stack
+and in that region. -/
+theorem leaf_region (hS : 368 ≤ S) (hC : Ctx rt 368 S (xs0 m0 tf) σ0 m0) {A : Cut2}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g' : Nat → BitVec 64} {st st' : MachineState}
+    (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) A P g' st) (hc : Std0 A = true)
+    {Sy : SState} (hm : Match (A.envAt k g' st.data) Sy st'.data) {l1 l2 : List (Nat × Nat × Nat)}
+    (hw : writesWithin Sy (l1 ++ l2) = true) (hl1 : l1.all (fun q => q.1 == 0 && decide (q.2.2 ≤ 376)) = true)
+    {r : Nat} {b : BitVec 64} {sz : Nat} (hr : (A.regions g')[r]? = some (b, sz)) (hnw : NoWrap b sz)
+    (hl2 : l2.all (fun q => q.1 == r && decide (q.2.2 ≤ sz)) = true) :
+    SameOutside st.data.dmem st'.data.dmem (fun a => scratchRet m0 S a ∨ InRange b sz a) := by
+  refine fun a ha => hm.sameOutside_within hA.wf hw a fun hR => ha ?_
+  rcases inLim_append.mp hR with h | h
+  · have hf := frame_of_lim hA (rs0_of_std hc) hS hC hl1 h
+    exact .inl (frame_stack hC hf.1 hf.2)
+  · obtain ⟨q, hq, b', sz', hb', h1, h2⟩ := h
+    have hq' := List.all_eq_true.mp hl2 q hq
+    simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hq'
+    have hb'' : (A.regions g')[q.1]? = some (b', sz') := hb'
+    rw [hq'.1, hr, Option.some.injEq, Prod.mk.injEq] at hb''
+    obtain ⟨rfl, rfl⟩ := hb''
+    unfold NoWrap at hnw
+    exact .inr ((inRange_iff hnw).mpr ⟨by omega, by omega⟩)
+
+/-- **The world across writes to the scratch stack and a spare block.** -/
+theorem world_spare (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {d d' : MachineData}
+    (hk0 : Kept m0.dmem d.dmem) (hW : World rt σ0 m0 tf σ fc n xs d) (hSp : Spare σ0 m0 σ xs d)
+    {x : BitVec 64 × Nat} (hx : x ∈ xs) (hk : Kept d.dmem d'.dmem) (hdf : d'.df = false)
+    (hs : SameOutside d.dmem d'.dmem (fun a => scratchRet m0 S a ∨ InRange x.1 x.2 a)) :
+    World rt σ0 m0 tf σ fc n xs d' := by
+  have hC := ctx hpre hS
+  refine world_frame hW hk hs (fun a h => ?_) (fun l hl t ht h => ?_) hdf
+  · rcases h with h | h
+    · refine ⟨fun ho => ?_, fun hr => (hC.xs a ⟨_, List.mem_cons_self, hr⟩).2.2 h, fun ⟨b, hb, hr⟩ =>
+        (world_byte hpre hS hk0 hW (.inr ⟨b, List.mem_append_left _ hb, hr⟩)).2.2 h⟩
+      obtain ⟨hm, hno⟩ := stack_ok hC h
+      rcases hW.1.2 a ho with h' | h'
+      · exact hno h'
+      · unfold Unm at h'; rw [Option.isNone_iff_eq_none.mp h'] at hm; cases hm
+    · obtain ⟨-, hself, htree⟩ := spare_byte hpre hS hW hSp hx h
+      exact ⟨(world_byte hpre hS hk0 hW (.inr ⟨x, List.mem_append_right _ hx, h⟩)).2.1, hself, htree⟩
+  · rcases h with h | h
+    · exact hC.pre.2.2.2.2.2 l hl t ht h
+    · exact world_not_got hpre hW (.inr ⟨x, List.mem_append_right _ hx, h⟩) hl ht rfl
+
 end
+
+/-- **A two-byte word a leaf wrote**: `v`, its value `x` below `2^16`, at `o` of region `r`. -/
+theorem word16_wrote_sym [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
+    {r : Nat} {b : BitVec 64} {n o : Nat} {v : Sym} {x : Nat} (hb : env.regions[r]? = some (b, n))
+    (hoff : o + 2 ≤ n) (hx : x < 2 ^ 16) (hv : v.eval env = BitVec.ofNat 64 x)
+    (hw : ∀ t < 2, findWrite r (o + t) Sy.mem = some (v, t)) : WordAt m.dmem (off b o) 2 x := by
+  have hby : ∀ t < 2, m.dmem.get? (off b o + BitVec.ofNat 64 t) = some (byteOf (BitVec.ofNat 64 x) t) :=
+    fun t ht => by
+      rw [off, BitVec.add_assoc, ← BitVec.ofNat_add, hm.mem r b n hb (o + t) (by omega)]
+      unfold memByte
+      simp only [hw t ht, hv]
+  refine ⟨fun t ht => by rw [hby t ht]; rfl, ?_⟩
+  unfold wordOf
+  rw [show List.range 2 = [0, 1] from rfl]
+  simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, hby 0 (by decide), hby 1 (by decide),
+    Option.getD_some, byteOf, BitVec.toNat_ofNat, UInt8.toNat_ofNat']
+  omega
+
+/-- Eight times three times `x`. -/
+theorem triple8_toNat {x : BitVec 64} (h : x.toNat ≤ 11) :
+    (BinOp.apply .mul .W64 (BinOp.apply .add .W64 x (BinOp.apply .mul .W64 x (BitVec.ofNat 64 2)))
+      (BitVec.ofNat 64 8)).toNat = 24 * x.toNat := by
+  rw [mul_eq (BinOp.apply .add .W64 x _), BitVec.toNat_mul, triple_toNat h, BitVec.toNat_ofNat,
+    Nat.mod_eq_of_lt (show 8 < 2 ^ 64 by decide), Nat.mod_eq_of_lt (show 3 * x.toNat * 8 < 2 ^ 64 by omega)]
+  omega
 
 /-- **The key's clone kept** by memory that keeps its block. -/
 theorem clone_same {m : List Nat} {xs : List (BitVec 64 × Nat)} {g' : Nat → BitVec 64} {d d' : MachineData}
@@ -110,6 +181,34 @@ theorem clone_same {m : List Nat} {xs : List (BitVec 64 × Nat)} {g' : Nat → B
   have hm0 : m.length ≠ 0 := by omega
   have hx : (g' 28, 8 * m.length) ∈ xs := by rw [hxs]; simp [Buf.block, hm0]
   exact ⟨_, hx, by rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]; exact Clone.inRange_add (by omega)⟩
+
+/-- **The full leaf's split** with the key at the edge `i`: the key in the left half for `i ≤ 5`, in the
+right one above, the middle key `midOld i` of the old keys going up. -/
+theorem ins_full (b : BitVec 64) (ks : List KV) (hk : ks.length = 11) (i : Nat) (hi : i ≤ 11) (k : KV)
+    (a : BitVec 64) : ins (.mk b ks []) i k none a =
+      if i ≤ 5 then .split (.mk b ((ks.take (midOld i)).insertIdx i k) []) (ks.getD (midOld i) k)
+        (.mk a (ks.drop (midOld i + 1)) [])
+      else .split (.mk b (ks.take (midOld i)) []) (ks.getD (midOld i) k)
+        (.mk a ((ks.drop (midOld i + 1)).insertIdx (i - (midOld i + 1)) k) []) := by
+  match ks, hk with
+  | [k0, k1, k2, k3, k4, k5, k6, k7, k8, k9, k10], _ =>
+    interval_cases i <;> rfl
+
+/-- The middle is `4`, `5` or `6`. -/
+theorem midOld_bounds (i : Nat) : 4 ≤ midOld i ∧ midOld i ≤ 6 := by
+  unfold midOld splitIdx; split <;> split <;> omega
+
+/-- The new leaf's length, `11 + !mid` (its word `trunc16` of it), for the middle `4` to `6`. -/
+theorem len_half {x : BitVec 64} (h4 : 4 ≤ x.toNat) (h6 : x.toNat ≤ 6) :
+    (BinOp.apply .add .W64 (UnOp.apply (.zext .W16) .W32 (BitVec.ofNat 64 11)) (UnOp.apply .not .W64 x)).toNat =
+        10 - x.toNat ∧
+      UnOp.apply .trunc .W16 (BinOp.apply .add .W64 (UnOp.apply (.zext .W16) .W32 (BitVec.ofNat 64 11))
+        (UnOp.apply .not .W64 x)) = BitVec.ofNat 64 (10 - x.toNat) := by
+  obtain ⟨j, hj, rfl⟩ : ∃ j, j < 7 ∧ x = BitVec.ofNat 64 j := ⟨x.toNat, by omega, by simp⟩
+  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at h4 h6 ⊢
+  revert h4 h6
+  revert j
+  decide
 
 /-! ## The full leaf -/
 
@@ -138,10 +237,29 @@ def PLs1 (nonNull : Bool) (g' : Nat → BitVec 64) (d : MachineData) : Prop :=
     (g' 65 ≠ 0 ∧ (g' 65).toNat % 16 = 0 ∧ ∃ t h k kb m c T cx a ks,
       Full rt σ0 m0 f g tf tg t h k kb m c T cx a ks [(g' 65, 544)] g' d)
 
+/-- `ls3`: the new leaf (65) with no parent and the length `10 - mid`; three times the middle (66), the
+new leaf's length (67), the middle key's capacity (68) and pointer (69). -/
+def PLs3 (g' : Nat → BitVec 64) (d : MachineData) : Prop :=
+  g' 65 ≠ 0 ∧ ∃ t h k kb m c T cx a ks, Full rt σ0 m0 f g tf tg t h k kb m c T cx a ks [(g' 65, 544)] g' d ∧
+    UsizeAt d.dmem (g' 65) 0 ∧ WordAt d.dmem (off (g' 65) 538) 2 (10 - (g' 63).toNat) ∧
+    (g' 66).toNat = 3 * (g' 63).toNat ∧ (g' 67).toNat = 10 - (g' 63).toNat ∧
+    ∃ hmid : (g' 63).toNat < ks.length, g' 68 = BitVec.ofNat 64 ks[(g' 63).toNat].1.cap ∧
+      g' 69 = ks[(g' 63).toNat].1.ptr
+
 end
 
 sym_walk wLs0 := run code jt cuts ls0.i ls0.S
 sym_walk wLs1 := run code jt cuts ls1.i ls1.S
+sym_walk wLs2 := run code jt cuts ls2.i ls2.S
+
+/-- Three times the middle (63). -/
+abbrev m3 : Sym := .bin .add .W64 (.var 63) (.bin .mul .W64 (.var 63) (.lit 2))
+
+/-- The ghosts `ls2 → ls3` sets: three times the middle, the new leaf's length, the middle key's
+capacity and pointer. -/
+abbrev σLs3 : List (Nat × Sym) :=
+  [(66, m3), (67, .bin .add .W64 (.un (.zext .W16) .W32 (.load 7 538 2)) (.un .not .W64 (.var 63))),
+    (68, .loadx 7 8 (.bin .mul .W64 m3 (.lit 8)) 8), (69, .loadx 7 16 (.bin .mul .W64 m3 (.lit 8)) 8)]
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
@@ -157,6 +275,17 @@ theorem got_congr {t : Node} {h k : Nat} {kb : Buf} {m : List Nat} {c : E} {g'' 
   · rw [hg 25 (by omega) (by omega), hg 26 (by omega) (by omega), hg 27 (by omega) (by omega)]; exact hlim
   · rw [hg 23 (by omega) (by omega), hg 24 (by omega) (by omega)]; exact hfr
   · rw [hg 22 (by omega) (by omega)]; exact h22
+
+/-- **The leaf where the key goes, in memory**: below its parents, in the world's tree. -/
+theorem leaf_nodeAt {σ : RtState} {fc : FormRs} {T : Node} {xs : List (BitVec 64 × Nat)} {d : MachineData}
+    (hW : World rt σ0 m0 tf σ fc (some T) xs d) {cx : Path} {a : BitVec 64} {ks : List KV}
+    (hAr : plug cx (.mk a ks []) = T) (hPS : PathShape 0 cx) (hl : ks.length ≤ 11) :
+    NodeAt d.dmem 0 (parOf cx) (.mk a ks []) := by
+  obtain ⟨-, -, ⟨H, -, -, -, hT, -⟩, -⟩ := hW
+  have hs : Shape (0 + cx.length) T :=
+    hAr ▸ plug_shape hPS (shape_mk.mpr ⟨hl, fun _ => rfl, fun h => absurd h (by omega)⟩)
+  obtain rfl : H = 0 + cx.length := shape_unique (shape_of_nodeAt hT) hs
+  exact nodeAt_sub cx hPS.ok (by rw [hAr]; exact hT)
 
 /-- **The full leaf: `malloc(544)`** for the new leaf, on to `ls1`. -/
 theorem ls0_step (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr : Sr + 368 ≤ S)
@@ -291,6 +420,111 @@ theorem ls1_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
     exact .inr ⟨h65, h16, t, h, kk, kb, m, c, T, cx, a, ks, σ, xs, hG, hW', hCl',
       fun x hx => (hSp x hx).kept hk', hAr, hPS, h30, hf, h11, hsg⟩
 
+/-- **The new leaf's header** (`ls2`): no parent, the length `10 - mid`; the middle key's words read. A
+failed length check panics. -/
+theorem ls2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
+    (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ls2 (PLs1 rt σ0 m0 f g tf tg true) g' st) :
+    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+      ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ls3 (PLs3 rt σ0 m0 f g tf tg) g'' st') st := by
+  have hC := ctx hpre hS
+  have hc : Std0 ls2 = true := by decide +kernel
+  obtain ⟨h65, -, t, h, kk, kb, m, c, T, cx, a, ks, σ, xs, hG, hW, hCl, hSp, hAr, hPS, h30, hf, h11, hsg⟩ :=
+    hA.p.resolve_left fun h => by cases h.2
+  refine At2.walk hp hA (cuts := cuts) (jt := jt) wLs2 ⟨rfl, trivial, trivial⟩ ?_
+  refine ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  have e6 : (ls2.envAt k g' st.data).regions[6]? = some (g' 65, 544) := rfl
+  have e7 : (ls2.envAt k g' st.data).regions[7]? = some (g' 30, 544) := rfl
+  have hb7 : (ls2.envAt k g' st.data).base 7 = a := (Env.base_eq e7).trans h30
+  have hn := leaf_nodeAt hW hAr.1 hPS (by omega)
+  rw [NodeAt.eq_def] at hn
+  have hmb := midOld_bounds (g' 49).toNat
+  have hmid : 4 ≤ (g' 63).toNat ∧ (g' 63).toNat ≤ 6 := by rw [hsg.1]; exact hmb
+  have hmk : (g' 63).toNat < ks.length := by omega
+  -- the leaf's length and the middle key's words
+  have hl11 : (ls2.envAt k g' st.data).load 7 538 2 = BitVec.ofNat 64 11 := by
+    refine ProverAsm.Bus.X64.LayoutOf.DyingNext.load_word (by decide) ?_ (by decide)
+    show WordAt st.data.dmem ((ls2.envAt k g' st.data).base 7 + BitVec.ofNat 64 538) 2 11
+    rw [hb7, ← h11]
+    exact hn.2.1
+  obtain ⟨⟨u0, u8, -, -, -, -, -⟩, -⟩ := (hn.2.2.2.1 _ hmk).1
+  rw [off_add, show 8 + 24 * (g' 63).toNat + 8 = 16 + 24 * (g' 63).toNat by omega] at u8
+  have hg : ∀ j, j < 66 ∨ 69 < j → gOf σLs3 (ls2.envAt k g' st.data) j = g' j := fun j hj => by
+    rw [gOf, sv_of_not_mem _ (by simp; omega)]; rfl
+  have e24 := triple8_toNat (x := g' 63) (by omega)
+  have g66 : (gOf σLs3 (ls2.envAt k g' st.data) 66).toNat = 3 * (g' 63).toNat := by
+    show (BinOp.apply .add .W64 (g' 63) (BinOp.apply .mul .W64 (g' 63) (BitVec.ofNat 64 2))).toNat = _
+    exact triple_toNat (by omega)
+  have hlh := len_half hmid.1 hmid.2
+  have g67 : (gOf σLs3 (ls2.envAt k g' st.data) 67).toNat = 10 - (g' 63).toNat := by
+    show (BinOp.apply .add .W64 (UnOp.apply (.zext .W16) .W32 ((ls2.envAt k g' st.data).load 7 538 2))
+      (UnOp.apply .not .W64 (g' 63))).toNat = _
+    rw [hl11]; exact hlh.1
+  have g68 : gOf σLs3 (ls2.envAt k g' st.data) 68 = BitVec.ofNat 64 ks[(g' 63).toNat].1.cap := by
+    show (ls2.envAt k g' st.data).load 7 (8 + (BinOp.apply .mul .W64 (BinOp.apply .add .W64 (g' 63)
+      (BinOp.apply .mul .W64 (g' 63) (BitVec.ofNat 64 2))) (BitVec.ofNat 64 8)).toNat) 8 = _
+    rw [e24]
+    exact load_usize (by rw [hb7]; exact u0)
+  have g69 : gOf σLs3 (ls2.envAt k g' st.data) 69 = ks[(g' 63).toNat].1.ptr := by
+    show (ls2.envAt k g' st.data).load 7 (16 + (BinOp.apply .mul .W64 (BinOp.apply .add .W64 (g' 63)
+      (BinOp.apply .mul .W64 (g' 63) (BitVec.ofNat 64 2))) (BitVec.ofNat 64 8)).toNat) 8 = _
+    rw [e24, load_usize (by rw [hb7]; exact u8), BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  -- the new leaf's header
+  have hu0 : UsizeAt st'.data.dmem (g' 65) 0 := by
+    have := usize_wrote hm e6 (o := 0) (by decide) (v := .lit 0) (by decide +kernel)
+    rw [show ((Sym.lit 0).eval (ls2.envAt k g' st.data)).toNat = 0 from rfl] at this
+    simpa [off] using this
+  have hw538 : WordAt st'.data.dmem (off (g' 65) 538) 2 (10 - (g' 63).toNat) :=
+    word16_wrote_sym hm e6 (o := 538) (by decide) (by omega) (v := .un .trunc .W16 (.bin .add .W64
+      (.un (.zext .W16) .W32 (.load 7 538 2)) (.un .not .W64 (.var 63))))
+      (by show UnOp.apply .trunc .W16 (BinOp.apply .add .W64 (UnOp.apply (.zext .W16) .W32
+            ((ls2.envAt k g' st.data).load 7 538 2)) (UnOp.apply .not .W64 (g' 63))) = _
+          rw [hl11]; exact hlh.2) (by decide +kernel)
+  -- memory: the frame and the new leaf written
+  have hnew : (g' 65, 544) ∈ [(g' 65, 544)] ++ xs := by simp
+  have hnb := hSp _ hnew
+  have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
+  have hs := leaf_region hS hC hA hc hm (l1 := [(0, 40, 48), (0, 48, 56)]) (l2 := [(6, 538, 540), (6, 0, 8)])
+    (by decide +kernel) (by decide +kernel) (r := 6) rfl hnb.2.1 (by decide +kernel)
+  have hW' := world_spare hpre hS hA.kept hW hSp hnew hk
+    ((df_leaf hm).trans hW.2.1) hs
+  have hpw := (List.pairwise_append.mp hW.2.2.2.2.2.2.1).2.1
+  have hCl' : Clone m xs g' st'.data := by
+    refine clone_same hCl hs fun p hp hR => ?_
+    have hpw' : InRegions (formBlocks (some T) ++ ([(g' 65, 544)] ++ xs)) p := by
+      obtain ⟨x, hx, hr⟩ := hp; exact ⟨x, by simp [hx], hr⟩
+    rcases hR with hR | hR
+    · exact (world_byte hpre hS hA.kept hW (.inr hpw')).2.2 hR
+    · obtain ⟨x, hx, i, hi, rfl⟩ := InRegions.cases hp
+      have hap : Apart (g' 65) 544 x.1 x.2 := (List.pairwise_cons.mp hpw).1 x hx
+      exact not_inRange_of_apart (world_nowrap hpre hW (by simp [hx])) hnb.2.1 (apart_symm hap) hi hR
+  refine .done _ (.inr ⟨_, next_as hA hm hpc (B := ls3) (σ := σLs3) (p := 8)
+    (lim := [(0, 40, 48), (0, 48, 56), (6, 538, 540), (6, 0, 8)]) (by decide +kernel) (by decide +kernel)
+    (fresh2_none (Nat.le_of_eq rfl)) (fun q hq => by cases hq) ?_ ?_⟩)
+  · intro q hq
+    simp only [ls3, mk, List.mem_cons, List.not_mem_nil, or_false] at hq
+    rcases hq with rfl | rfl
+    · show (gOf σLs3 (ls2.envAt k g' st.data) 66).toNat < 19; omega
+    · show (gOf σLs3 (ls2.envAt k g' st.data) 67).toNat < 12; omega
+  have hCl'' : Clone m xs (gOf σLs3 (ls2.envAt k g' st.data)) st'.data := by
+    unfold Clone; rw [hg 28 (by omega), hg 29 (by omega)]; exact hCl'
+  have hsg' : SplitG (gOf σLs3 (ls2.envAt k g' st.data)) := by
+    unfold SplitG
+    rw [hg 49 (by omega), hg 62 (by omega), hg 63 (by omega), hg 64 (by omega)]
+    exact hsg
+  have hG' := got_congr hG fun j h1 h2 => hg j (by omega)
+  generalize gOf σLs3 (ls2.envAt k g' st.data) = g'' at hg g66 g67 g68 g69 hCl'' hsg' hG' ⊢
+  rw [← hg 65 (by omega)] at h65 hu0 hw538 hW'
+  have hex : ∃ hmid : (g'' 63).toNat < ks.length, g'' 68 = BitVec.ofNat 64 ks[(g'' 63).toNat].1.cap ∧
+      g'' 69 = ks[(g'' 63).toNat].1.ptr := by
+    rw [hg 63 (by omega)]; exact ⟨hmk, g68, g69⟩
+  rw [← hg 63 (by omega)] at hw538 g66 g67
+  rw [← hg 30 (by omega)] at h30
+  rw [← hg 49 (by omega)] at hf
+  have hSp' : Spare σ0 m0 σ ([(g'' 65, 544)] ++ xs) st'.data := by
+    rw [hg 65 (by omega)]; exact fun x hx => (hSp x hx).kept hk
+  exact ⟨h65, t, h, kk, kb, m, c, T, cx, a, ks, ⟨σ, xs, hG', hW', hCl'', hSp', hAr, hPS, h30, hf, h11, hsg'⟩,
+    hu0, hw538, g66, g67, hex⟩
 end
 
 end
