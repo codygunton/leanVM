@@ -724,7 +724,7 @@ theorem set_job_drain {kp : Nat} {rt : Runtime} {Sd off : Nat} {cell : BitVec 64
       AtStop st') st :=
   set_drain hd (L := setLayout F Q start hv.ptr dp (chunksOf (start + Q.rowsBefore Q.P 0)) cp src bytes)
     (Q.tpos_consecutive start) hr hjob rfl rfl h
-    (set_appendInv hy ht hj hl hfr hdone hs hdst hoff hsw h.2.2.2.2.2.2.2.2.2 h.2.2.2.2.2.1 h.2.2.2.2.2.2.1)
+    (set_appendInv hy ht hj hl hfr hdone hs hdst hoff hsw h.2.2.2.2.2.2.2.2.2.2.1 h.2.2.2.2.2.2.1 h.2.2.2.2.2.2.2.1)
     htls hoffRt hJ
 
 end
@@ -783,8 +783,8 @@ theorem set_dispatch {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {S Sw Sd
     refine Eventually.mono (set_publish_at hpp hpw hry he hwake hs.rs hst) fun st' h' ↦ ?_
     rcases h' with ⟨p, wp, hoff, hpc⟩ | hin
     · exact .inl ⟨σ, hv.ptr, dp, cp, p, wp, _, hpc,
-        set_appendInv hy ht hj hl hfr3 hdone hs hd hoff he.sw hpc.2.2.2.2.2.2.2.2.2 hpc.2.2.2.2.2.1
-          hpc.2.2.2.2.2.2.1, fun c hc ↦ hs.chunks c hc⟩
+        set_appendInv hy ht hj hl hfr3 hdone hs hd hoff he.sw hpc.2.2.2.2.2.2.2.2.2.2.1 hpc.2.2.2.2.2.2.1
+          hpc.2.2.2.2.2.2.2.1, fun c hc ↦ hs.chunks c hc⟩
     · exact .inr (.inl ⟨dp, _, hin⟩)
   have hpcJ : ∀ {st3 : MachineState}, st3.pc = Host.addrOf (K0 + b271Offset + 203) →
       st3.pc = Host.addrOf (K0 + b305Offset + 0) := fun h3 ↦
@@ -812,6 +812,76 @@ theorem set_dispatch {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {S Sw Sd
     exact fin hs' hd ⟨hpcJ hpc, hrsp, hdf, hr12, by rw [hC0']; exact hr13, by omega, hrax, rfl,
       hs.word hy.frame (by omega) hfr.wn⟩
   · exact .done _ (.inr (.inr h2))
+
+end
+
+/-! ## `drain`'s call, keeping the runtime -/
+
+section
+variable [Host]
+
+/-- **A table's dispatch, with the runtime after it**: `append_site`'s rows (`AppendPost`), and the
+runtime stepped (`DrainRt`: its state and the workers' scratches in place, the live blocks but the
+scratch lines still live), for the calls after the dispatch. -/
+theorem append_site_rt {rt : Runtime} {S off : Nat} {cell : BitVec 64}
+    (hd : DrainSpecRaceFree rt S cell off) {σ : RtState} {tbs : Nat → BitVec 64}
+    {lines : Nat → BitVec 64 × Nat}
+    {T w0 n : Nat} {k : RowKind} {data vt : BitVec 64} {chunkPtr : Nat → BitVec 64}
+    {bytes : Nat → Nat → UInt8} {pos len : Nat → Nat} (hc : Consecutive pos len)
+    (hr : RowsApart k chunkPtr (pos n) cell) {Inv : DataMem → Prop} {J : BitVec 64 → Prop}
+    (hinv : InvFrame Inv (appendW k chunkPtr pos len n))
+    (hjob : JobSpec rt S T tbs off (appendJob k data vt n) cell Inv J (fun _ _ ↦ True)
+      (appendEff k chunkPtr bytes pos len n) Eq (fun _ ↦ [])) :
+    SpecOrStop (Kraken.label! drainLabel)
+      (fun m ↦ DrainPre S T (appendJob k data vt n) cell 0 w0 m ∧ Inv m.dmem ∧
+        RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
+        (∀ p, J p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
+        ∀ p, scratchRet m (S + drainFrame) p → ¬ J p)
+      (fun m m' ↦ AppendPost k chunkPtr bytes pos n S σ T lines m m' ∧ DrainRt rt T tbs off σ lines m m') := by
+  have ht := (rows_taskRegions hr bytes).ranges hc.disjoint n
+  have he := regions_commute ht
+  intro m hP
+  refine (hd T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ _ σ tbs lines _ (upToBlocks_eq _) hjob (fun _ _ _ ↦ rfl)
+    (regions_confined ht) hinv (readyFrame_true _) (invSame_eq _) (readySame_eq _)
+    (freeFrame_none _ _ _) (regions_raceFree ht) (fun _ hp ↦ hp.elim) he.upTo m
+    ⟨hP.1, hP.2.1, allReady_true _ _ _ _, heapPre_nil, hP.2.2⟩).mono ?_
+  refine fun _ hpo ↦ hpo.imp_left ?_
+  rintro ⟨hpc, hsp, hpost⟩
+  refine ⟨hpc, hsp, ?_, ?_⟩
+  · obtain ⟨⟨cs, d, ht', rfl, hso⟩, hsv⟩ := hpost.inOrder (upToBlocks_eq _) he.upTo
+    refine ⟨appendBytes_of_tasksRun hc hr fun p hp ↦ ?_, hsv⟩
+    rw [hso p fun h ↦ hp (show DrainFrame S σ T lines m p from
+      h.imp_right (·.imp_right (·.resolve_left id)))]
+    exact congrArg (fun d ↦ d.get? p) (runClaims_regions (show Tiles T 0 n cs from ht') m.dmem)
+  · obtain ⟨⟨_, _, _, σ', lines', _, _, _, _, hst, _⟩, _⟩ := hpost
+    exact ⟨σ', lines', hst⟩
+
+/-- **`drain`'s call for the `SET` job, the runtime kept**: `set_drain` with `DrainRt`. -/
+theorem set_drain_rt {kp : Nat} {rt : Runtime} {Sd off : Nat} {cell : BitVec 64}
+    (hd : DrainSpecRaceFree rt Sd cell off) {σ : RtState} {tbs : Nat → BitVec 64}
+    {lines : Nat → BitVec 64 × Nat} {F it : BitVec 64} {n C : Nat} {dp p wp : BitVec 64} {T w0 Sw : Nat}
+    {d0 : DataMem} {L : AppendLayout} (hc : Consecutive L.pos L.len)
+    (hr : RowsApart .srow L.chunkPtr (L.pos L.n) cell)
+    (hjob : JobSpec rt Sd T tbs off (appendJob .srow L.data setVt L.n) cell (AppendInv .srow L) (L.J .srow)
+      (fun _ _ ↦ True) (appendEff .srow L.chunkPtr L.bytes L.pos L.len L.n) Eq (fun _ ↦ []))
+    (hL : L.data = slot F 96) (hLn : L.n = n) {st : MachineState}
+    (h : PCall kp Sd rt σ F it cell n C dp p wp T w0 Sw d0 st) (hinv : AppendInv .srow L st.data.dmem)
+    (htls : TlsScratch σ T tbs off lines st.data.dmem)
+    (hoff : ∀ q, L.J .srow q ∨ scratchRet st.data (Sd + drainFrame) q → OffRt σ T tbs off lines q)
+    (hJ : ∀ q, scratchRet st.data (Sd + drainFrame) q → ¬ L.J .srow q) :
+    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (kp + 68) ∧ reg st'.data .rsp = F ∧
+      AppendPost .srow L.chunkPtr L.bytes L.pos L.n Sd σ T lines st.data st'.data ∧
+      DrainRt rt T tbs off σ lines st.data st'.data) ∨ AtStop st') st := by
+  obtain ⟨hpc, hret, hrsp, -, -, hpre, hrt, -⟩ := h
+  rw [← hL, ← hLn] at hpre
+  have hs := append_site_rt hd (σ := σ) (lines := lines) (w0 := w0) hc hr (appendInv_frame hc) hjob st.data
+    ⟨hpre, hinv, hrt, htls, hoff, hJ⟩
+  obtain ⟨d, pc⟩ := st
+  simp only at hpc
+  subst hpc
+  refine hs.mono fun st' h' ↦ h'.imp_left fun ⟨h1, h2, h3, h4⟩ ↦ ⟨h1.trans hret, ?_, h3, h4⟩
+  show rspOf st'.data = F
+  rw [h2, show rspOf d = F - 8#64 from hrsp, BitVec.sub_add_cancel]
 
 end
 end
