@@ -48,7 +48,7 @@ structure ModelsA (C : Callees T) (blk : Layout.Block → T.Block)
 executor's sizes (`logBytecode`, `logMem`, `rows`); the witness build's columns and stack
 (`cols`, `stack`); the program's stacked bytecode; the WHIR ladder of the stack; the layout's
 alignment; and the statements of the models still open (the bus leaves, the bus's following of
-the verifier, the verifier's forms' degree, `Terms::project`). -/
+the verifier, the verifier's forms' degree). -/
 structure RunA (C : Callees T) (stacked : T.Program → Array K) (leaves : Leaves)
     (threads : Nat) (prog : LeanIsaProgram) (t : LeanVM.Semantics.Execution prog)
     (W : LeanVM.Prover.Witness) (program : T.Program) (exec : Orch.Execution T) (w : Orch.Witness T)
@@ -64,8 +64,6 @@ structure RunA (C : Callees T) (stacked : T.Program → Array K) (leaves : Leave
   leaves : LeavesSpec leaves W.layout W.cols
   busFollows : BusFollowsSpec W
   deg : BusFormsDeg2 W
-  project : ∀ point descs B, Whir.StackOpen.BasisOf w.q W.layout.stackLog W.layout point descs B →
-    Whir.StackOpen.ProjectSpec B.terms threads w.q
 
 /-- **Lane A's stages** (`LaneAStages` at `busRelA`) of the witness `prove_execution` builds, from
 lane A's models (`ModelsA`), the run's facts and the open models' statements (`RunA`), the stack's
@@ -109,8 +107,7 @@ theorem laneAStages_of (C : Callees T) {blk : Layout.Block → T.Block}
       busClaims := busClaims_busRelA
       tableMoves := htm
       tableFollows := htf
-      openBatch := openBatch_of C threads nLanes chunkOf hM.open_ hW hR.stack hR.aligned hR.ladder
-        hR.project }
+      openBatch := openBatch_of C threads nLanes chunkOf hM.open_ hW hR.stack hR.aligned hR.ladder }
 
 end
 

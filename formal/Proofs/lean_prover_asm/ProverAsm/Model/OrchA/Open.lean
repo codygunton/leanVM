@@ -19,8 +19,8 @@ blocks inside the stack (`LayoutAligned`). The Rust's stack `q` cuts the specifi
 (`StackCut`), whose stack table is the same (`stackTableA_cut`).
 
 Hypotheses: the layout's alignment (`LayoutAligned`, a fact of `stackOffsets`), the WHIR ladder of
-the stack (`hlad`, the verifier's admissibility), `Terms::project`'s meaning (`ProjectSpec`, the
-projection's model), and the Keccak opening's point on `q_keccak`'s variables (`hpt`).
+the stack (`hlad`, the verifier's admissibility), and the Keccak opening's point on `q_keccak`'s
+variables (`hpt`).
 -/
 
 namespace ProverAsm.Model.OrchA
@@ -117,9 +117,7 @@ theorem openBatch_of (C : Callees T) (threads nLanes : Nat) (chunkOf : Nat → N
     {prog : LeanIsaProgram} {input : PublicInput} {t : LeanVM.Semantics.Execution prog}
     {W : LeanVM.Prover.Witness} (hW : witness? prog input t = some W) {q : Array K}
     (hcut : StackCut q W.stack W.layout.stackLog) (haligned : LayoutAligned W.layout) {ρ : Nat}
-    (hlad : ∃ config, Whir.ladder W.layout.stackLog ρ = some config)
-    (hproj : ∀ point descs B, Whir.StackOpen.BasisOf q W.layout.stackLog W.layout point descs B →
-      Whir.StackOpen.ProjectSpec B.terms threads q) :
+    (hlad : ∃ config, Whir.ladder W.layout.stackLog ρ = some config) :
     ∀ points descs, List.Forall₂ (StackRel W.layout W.layout.stackLog) points descs →
       ∀ point slices, point.length = (W.layout.placement qkeccak).variableCount →
         slices.length = 64 → C.openBatch W.layout.stackLog ρ q points
@@ -161,8 +159,7 @@ theorem openBatch_of (C : Callees T) (threads nLanes : Nat) (chunkOf : Nat → N
   dsimp only
   rw [hpoints.1, hring,
     Whir.StackOpen.stackedOpening_eq config μ ρ threads nLanes chunkOf hcfg h6 q n
-    hsize hn W.layout point slices slices.toArray hpt (hoff qkeccak).2 descs hpoints.2
-    (fun B hB ↦ hproj point descs B hB)]
+    hsize hn W.layout point slices slices.toArray hpt (hoff qkeccak).2 descs hpoints.2]
   refine congrArg _ (funext fun r ↦ ?_)
   exact openingFast_cut hcut ρ _
 
