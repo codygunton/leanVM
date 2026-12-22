@@ -189,7 +189,7 @@ theorem fresh_blocks {s : LS} {σ' : RtState} {x' : ProverAsm.Model.Execute.Mem 
 /-- **`Mem::conflict`** (from `iC`): the cell `a` below `used` written with another word, the put
 failing: the error exit, or a stop. -/
 theorem put_conf (hpl : Placed ExecuteMem.code k) (hC : MemConflictSpec c.rt c.S)
-    (hbaby : BabyBlocksPos) {P : PutCode} (hW : PutWalks P hl)
+    {P : PutCode} (hW : PutWalks P hl)
     {s0 s : LS} {m0 m1 m : MachineData} (h : PutSt c hl s0 L m0 P.rs m1 s m) {a : Nat} {v : E}
     (ha : a < maxCells) (hlt : a < s.mem.used) (hrr : reg m1 P.rr = BitVec.ofNat 64 a)
     (hmr : reg m1 P.mr = c.ma) (hv : WordE m1.dmem (c.slot P.q) v) {fl : Fault}
@@ -221,7 +221,7 @@ theorem put_conf (hpl : Placed ExecuteMem.code k) (hC : MemConflictSpec c.rt c.S
         (wordE_leaf hnw hs (by omega) hvm), by rw [hrdx]; exact hlt⟩)
     (ret' := fun x' eb hm' m' ↦ x' = s.mem ∧ ∃ f pc, NewErrAt m'.dmem (c.slot 144) f pc eb ∧
       (∀ i < 4, f i = some 0) ∧ ∀ b ∈ eb, b ∉ hm'.blocks x')
-    (Wc := InRange (c.slot 144) errBytes) (fun m' hQ ↦ ?_) (slot144_ok h.on) hbaby
+    (Wc := InRange (c.slot 144) errBytes) (fun m' hQ ↦ ?_) (slot144_ok h.on)
     (fun st hs ↦ .done _ (.inl hs)) ?_
   · dsimp only at hQ
     rw [hrdi, hrsi] at hQ
@@ -289,7 +289,7 @@ theorem spreadRetOk_at {P : PutCode} {lf : Leaf} (h : spreadRetOk P hl lf = true
 `lkd`; the put `Mem::spread` of `s1`'s `Mem` if linked, else `s1`'s `Mem`. Then a stop, the error
 exit, or a continuation with `PutPost`. -/
 theorem put_after (hpl : Placed ExecuteMem.code k) (hSp : MemSpreadSpec c.rt c.S)
-    (hbaby : BabyBlocksPos) {P : PutCode} (hW : PutWalks P hl)
+    {P : PutCode} (hW : PutWalks P hl)
     {s0 s s1 : LS} {m0 m1 m : MachineData} (h : PutSt c hl s0 L m0 P.rs m1 s1 m) {a : Nat} {v : E}
     (ha : a < maxCells) (hrr : reg m1 P.rr = BitVec.ofNat 64 a)
     (hmr : reg m1 P.mr = c.ma) (hv : WordE m1.dmem (c.slot P.q) v) {lkd : Bool}
@@ -348,7 +348,7 @@ theorem put_after (hpl : Placed ExecuteMem.code k) (hSp : MemSpreadSpec c.rt c.S
       (s1.mem.spread a v = .ok x' ∧ eb = [] ∧ WordAt m'.dmem (c.slot 144) 8 (2 ^ 64 - 1)) ∨
       (∃ fl, s1.mem.spread a v = .error fl ∧ ∃ f pc, NewErrAt m'.dmem (c.slot 144) f pc eb ∧
         (∀ i < 4, f i = some 0) ∧ ∀ b ∈ eb, b ∉ hm'.blocks x'))
-    (Wc := InRange (c.slot 144) errBytes) (fun m' hQ ↦ ?_) (slot144_ok h.on) hbaby
+    (Wc := InRange (c.slot 144) errBytes) (fun m' hQ ↦ ?_) (slot144_ok h.on)
     (fun st hs ↦ .done _ (.inl hs)) ?_
   · dsimp only at hQ
     rw [hrdi, hrsi, hrdx] at hQ

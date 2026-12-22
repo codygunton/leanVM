@@ -6,6 +6,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.ErrExit
 public import ProverX64V3Clmul.Execute.WalkMem.E3.Set.Look
 public import ProverX64V3Clmul.Execute.WalkMem.E3.Set.Model
 public import ProverX64V3Clmul.Execute.WalkMem.HintEntry
+public import ProverX64V3Clmul.Execute.WalkMem.BabyBlocks
 
 /-!
 # `walk::<Mem>`'s inlined `Machine::put` of one cell (x86-64)
@@ -278,7 +279,7 @@ theorem memCallE {s : LS} {m : MachineData} (h : On c s L m) {ex : List Region} 
     (hQ : ∀ m', Q st1.data m' → ∃ x' eb,
       MemCallPost c.rt c.S s.σ c.ma s.hm s.mem s.tb x' Wc eb (ret' x' eb) st1.data m')
     (hWc : ∀ p, Wc p → InRange (c.R - 8#64) frameBytes p ∧ ¬ HeldReads c s p ∧ ¬ slotBytes c p)
-    (hbaby : BabyBlocksPos) {R : MachineState → Prop}
+    {R : MachineState → Prop}
     (hstop : ∀ st, AtStop st → Eventually (step1 Host.exe) R st)
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + i) →
       ∀ (x' : ProverAsm.Model.Execute.Mem GPow) (eb : List Region) (σ' : RtState) (hm' : MemHdrs)
@@ -311,7 +312,7 @@ theorem memCallE {s : LS} {m : MachineData} (h : On c s L m) {ex : List Region} 
     obtain ⟨-, σ'', hm'', tb'', -, -, -, -, -, -, -, hhd, -, -⟩ := hpost
     exact fun b hb ↦ fresh_other h.held hk (hhd b (List.mem_append_right _ hb))
   obtain ⟨σ', hm', tb', hon, hstep, hret, hfr⟩ :=
-    h.of_memCall hrsp hk hs hW hpost hWc hrsp2' hbaby
+    h.of_memCall hrsp hk hs hW hpost hWc hrsp2' babyBlocksPos
   exact cont st2 hpc2 x' eb σ' hm' tb' hon hstep hret hfresh hkeep hsv hfr hs
 
 /-- **Back from a call on the `Mem`** that handed out no block: `PutSt` with the callee's state,
@@ -385,7 +386,7 @@ with the loop at `s`, `a` in `r` and `rr`, the `Mem` in `mr` (where the lookup t
 the lookup's comparands its lanes, reaches `PutPost`. (`put_cell`, `E2/PutProof.lean`.) -/
 def PutCellOk : Prop :=
   ∀ k, Placed ExecuteMem.code k → ∀ c : Ctx, MemGrowSpec c.rt c.S → MemConflictSpec c.rt c.S →
-    MemSpreadSpec c.rt c.S → BabyBlocksPos → ∀ (P : PutCode) (hl : Bool), PutWalks P hl →
+    MemSpreadSpec c.rt c.S → ∀ (P : PutCode) (hl : Bool), PutWalks P hl →
     ∀ (s0 s : LS) (L : Nat) (m0 m1 : MachineData), PutSt c hl s0 L m0 P.rs m1 s m1 →
     ∀ (a : Nat) (v : E), a < maxCells → P.r.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 a →
     P.rr.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 a → (P.mrPre → reg m1 P.mr = c.ma) →
