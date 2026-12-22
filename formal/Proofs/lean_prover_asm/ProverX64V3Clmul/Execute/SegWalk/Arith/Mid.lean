@@ -32,6 +32,7 @@ open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 open LeanVM LeanVM.Parameters LeanVM.Semantics
 open ProverAsm.Model.Segments (SegMem)
 open ProverAsm.Model.Hints (GPow)
+open ProverAsm.Model.Execute (maxCells)
 
 @[expose] public section
 
@@ -55,6 +56,8 @@ structure Mid [Kraken.Labels] (c : OpCtx) (isXor : Bool) (ac : Nat) (s : SegMem 
   which the pushes pass to `grow_one`. -/
   pendW : WordAt m.dmem (c.R + 176#64) 8 (c.sa + 48#64).toNat
   fixW : WordAt m.dmem (c.R + 488#64) 8 (c.sa + 24#64).toNat
+  /-- The cell below `MAX_CELLS` (`cell_at`'s bound). -/
+  acLt : ac < maxCells
   acW : WordAt m.dmem (c.R + 96#64) 8 ac
   acW48 : WordAt m.dmem (c.R + 48#64) 8 ac
   tag : WordAt m.dmem (c.R + 112#64) 1 (tagOf isXor)
