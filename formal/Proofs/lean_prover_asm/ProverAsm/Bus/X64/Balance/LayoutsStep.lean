@@ -42,19 +42,23 @@ def LayAt (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (σ : RtState) (d
     (sideBs a l = [] ∨ (g (43 + 4 * l), 8 * (sideBs a l).length) ∈ σ.live ∧
       NewBlk σ0 m0 σ d (g (43 + 4 * l)) (8 * (sideBs a l).length))
 
-/-- **After `l` layouts**: the tuples' block (ghost 33) live and in place, the bytecode's length (ghost 27) `16 n`;
-the runtime at some `σ`; layouts `0` to `l - 1` in the frame. -/
+/-- **After `l` layouts, the runtime at `σ`**: the tuples' block (ghost 33) live and in place, the bytecode's length
+(ghost 27) `16 n`, the tuples' count (ghost 40); layouts `0` to `l - 1` in the frame. -/
+abbrev LysAt [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (n l : Nat)
+    (σ : RtState) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  d.df = false ∧ ArgsG g m0 ∧ g 33 ≠ 0 ∧ (g 33).toNat % 16 = 0 ∧ (g 27).toNat = n * 16 ∧ g 40 = BitVec.ofNat 64 16 ∧
+    (∀ j < 16, TupleAt d.dmem (g 33) (g 26) n j) ∧ RtAt rt σ0 m0 σ d ∧ (g 33, 256) ∈ σ.live ∧
+    NewBlk σ0 m0 σ d (g 33) 256 ∧ ∀ j < l, LayAt σ0 m0 a σ d g j
+
+/-- **After `l` layouts**: `LysAt` at some `σ`. -/
 def PLy [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (n l : Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ ArgsG g m0 ∧ g 33 ≠ 0 ∧ (g 33).toNat % 16 = 0 ∧ (g 27).toNat = n * 16 ∧
-    (∀ j < 16, TupleAt d.dmem (g 33) (g 26) n j) ∧
-    ∃ σ, RtAt rt σ0 m0 σ d ∧ (g 33, 256) ∈ σ.live ∧ NewBlk σ0 m0 σ d (g 33) 256 ∧
-      ∀ j < l, LayAt σ0 m0 a σ d g j
+  ∃ σ, LysAt rt σ0 m0 a n l σ g d
 
 theorem ply_of_p75 [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {m0 : MachineData} {a : BalanceArgs} {n : Nat}
     {g : Nat → BitVec 64} {d : MachineData} (h : P75 rt σ0 m0 n g d) : PLy rt σ0 m0 a n 0 g d := by
-  obtain ⟨⟨hdf, hargs, h33, h16, σ1, hrt, hl, hnb⟩, h27, htup⟩ := h
-  exact ⟨hdf, hargs, h33, h16, h27, htup, σ1, hrt, by rw [hl]; exact List.mem_cons_self, hnb,
+  obtain ⟨⟨hdf, hargs, h33, h16, σ1, hrt, hl, hnb⟩, h27, h40, htup⟩ := h
+  exact ⟨σ1, hdf, hargs, h33, h16, h27, h40, htup, hrt, by rw [hl]; exact List.mem_cons_self, hnb,
     fun j hj => absurd hj (Nat.not_lt_zero _)⟩
 
 /-- The model's offsets: one per block. -/
@@ -159,7 +163,7 @@ theorem layout_call (hlay : LeafLayoutSpec rt Sr) (h : BalancePre rt S σ0 T poo
         AtStop st') st1 := by
   have hfz : fsz = 2464 := rfl
   obtain ⟨hS0, hS1⟩ := stack_facts h
-  obtain ⟨hdf, hargs, h33, h16, h27, htup, σ, hrt, hlv, hnb, hlays⟩ := hA.p
+  obtain ⟨σ, hdf, hargs, h33, h16, h27, h40, htup, hrt, hlv, hnb, hlays⟩ := hA.p
   have h0 : A.rs[0]? = some (17, fsz + 72) := by rw [hrs]; rfl
   have hrs' : A.rs = rsF ++ [] := by rw [hrs, List.append_nil]
   have hd : ∀ q ∈ A.dirty, (q.1 = 0 ∧ q.2.2 ≤ fsz + 72) ∨ (q.1 = 1 ∧ q.2.2 ≤ 120) ∨
@@ -270,8 +274,8 @@ theorem layout_call (hlay : LeafLayoutSpec rt Sr) (h : BalancePre rt S σ0 T poo
     refine ⟨(0, 1304 + 32 * l, 1336 + 32 * l), List.mem_singleton_self _, _, _, hb0, ?_, ?_⟩ <;>
       (dsimp only; rw [toNat_sub_ofNat (by omega)]; omega)
   · -- the facts after the call
-    refine ⟨hdf2, fun j hj => ?_, by rw [hkeep 33 (by omega)]; exact h33, by rw [hkeep 33 (by omega)]; exact h16,
-      by rw [hkeep 27 (by omega)]; exact h27, fun j hj => ?_, σ2, hrt2, by rw [hkeep 33 (by omega)]; exact hlive _ hlv, ?_, fun j hj => ?_⟩
+    refine ⟨σ2, hdf2, fun j hj => ?_, by rw [hkeep 33 (by omega)]; exact h33, by rw [hkeep 33 (by omega)]; exact h16,
+      by rw [hkeep 27 (by omega)]; exact h27, by rw [hkeep 40 (by omega)]; exact h40, fun j hj => ?_, hrt2, by rw [hkeep 33 (by omega)]; exact hlive _ hlv, ?_, fun j hj => ?_⟩
     · rw [hkeep _ (by omega)]; exact hargs j hj
     · rw [hkeep 33 (by omega), hkeep 26 (by omega)]
       obtain ⟨t1, t2⟩ := htup j hj

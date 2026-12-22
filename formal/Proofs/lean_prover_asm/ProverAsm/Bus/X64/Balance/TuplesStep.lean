@@ -97,10 +97,11 @@ def P61 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (n k :
     g 37 = BitVec.ofNat 64 k ∧ (g 38).toNat = (16 - k) * n ∧ g 39 = g 26 + BitVec.ofNat 64 (8 * n * k) ∧
     g 41 = BitVec.ofNat 64 (8 * n) ∧ ∀ j < k, TupleAt d.dmem (g 33) (g 26) n j
 
-/-- **Before `layout` (75)**: the 16 tuples in the block. -/
+/-- **Before `layout` (75)**: the 16 tuples in the block, their count (ghost 40). -/
 def P75 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (n : Nat) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  BlkP rt σ0 m0 g d ∧ (g 27).toNat = n * 16 ∧ ∀ j < 16, TupleAt d.dmem (g 33) (g 26) n j
+  BlkP rt σ0 m0 g d ∧ (g 27).toNat = n * 16 ∧ g 40 = BitVec.ofNat 64 16 ∧
+    ∀ j < 16, TupleAt d.dmem (g 33) (g 26) n j
 
 /-- `n ≤ x` as the walks test it (`jbe`). -/
 theorem le_cond [Kraken.Labels] (env : Env) (a b : Sym) :
@@ -335,7 +336,10 @@ theorem step61 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a
   -- the ghosts the edges leave
   have g61 : ∀ j ∈ [26, 27, 33, 41], gOf σ61 (c61.envAt k g st.data) j = g j := fun j hj =>
     gOf_none (by simp only [List.mem_cons, List.not_mem_nil, or_false] at hj; rcases hj with rfl | rfl | rfl | rfl <;> rfl)
-  have g0 : ∀ j, gOf [] (c61.envAt k g st.data) j = g j := fun j => gOf_none rfl
+  have g75 : ∀ j, j ≠ 40 → gOf σ75 (c61.envAt k g st.data) j = g j := fun j hj =>
+    gOf_none (by
+      have hb : (j == 40) = false := beq_false_of_ne hj
+      simp [σ75, List.lookup, hb])
   have hb7 : (c61.envAt k g st.data).base 7 = g 34 := Env.base_eq (c61_r7 g)
   -- a byte of the dirty ranges: carried, or in the block
   have hcov : ∀ {σ : List (Nat × Sym)} {B : Cut2} {d' : MachineData} {g' : Nat → BitVec 64},
@@ -398,11 +402,19 @@ theorem step61 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a
       have h2 : 2 * n ≤ (16 - kk) * n := Nat.mul_le_mul_right n (by omega)
       omega
     obtain ⟨hrt', hnb', htup'⟩ := body_leaf h hS hA hm w_within.2.2 w61_writes.2 hrt hlive hnb
-    refine .done _ (.inr ⟨_, hA.next (B := c75) (σ := []) (p := 7) (lim := limT) hm hpc e61_75 (fresh2_none (by decide))
+    refine .done _ (.inr ⟨_, hA.next (B := c75) (σ := σ75) (p := 7) (lim := limT) hm hpc e61_75 (fresh2_none (by decide))
       (fun q hq => by cases hq) (fun q hq => by cases hq) (hcov cov75 fun _ _ => rfl) ?_⟩)
-    rw [show gOf [] (c61.envAt k g st.data) = g from funext g0]
     subst hk1
-    exact ⟨⟨(hm.df).trans hdf, hargs, h33, h16, σ1, hrt', hlive, hnb'⟩, h27, htup'⟩
+    have e40 : gOf σ75 (c61.envAt k g st.data) 40 = BitVec.ofNat 64 16 := by
+      show BinOp.apply .add .W64 (g 37) (BitVec.ofNat 64 1) = _
+      rw [add_apply, h37, ← BitVec.ofNat_add]
+    refine ⟨⟨(hm.df).trans hdf, hargs.gOf (by decide), ?_, ?_, σ1, hrt', ?_, ?_⟩, ?_, e40, ?_⟩
+    · rw [g75 33 (by decide)]; exact h33
+    · rw [g75 33 (by decide)]; exact h16
+    · rw [g75 33 (by decide)]; exact hlive
+    · rw [g75 33 (by decide)]; exact hnb'
+    · rw [g75 27 (by decide)]; exact h27
+    · rw [g75 33 (by decide), g75 26 (by decide)]; exact htup'
 
 end
 
