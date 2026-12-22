@@ -39,6 +39,13 @@ public section
 
 /-! ## The model -/
 
+/-- `g_log_below` by its table's: the logarithm and the table. Stated for any table, so that the
+kernel cannot unfold `GPow`'s. -/
+theorem gLogBelow_eq {T : Type} [GPowTable T] (x : Mem T) (y : K) (bound : Nat) :
+    x.gLogBelow y bound =
+      ((GPowTable.logBelow x.g y bound).1, { x with g := (GPowTable.logBelow x.g y bound).2 }) :=
+  rfl
+
 section
 variable {x : Mem GPow} {y : K} {bound : Nat}
 
@@ -46,17 +53,17 @@ variable {x : Mem GPow} {y : K} {bound : Nat}
 unchanged. -/
 theorem gLogBelow_found {e : Nat} (h : x.g.index.find y = some e) :
     x.gLogBelow y bound = (if e < bound then some e else none, x) := by
-  show ((GPowTable.logBelow x.g y bound).1, { x with g := (GPowTable.logBelow x.g y bound).2 }) = _
-  rw [show GPowTable.logBelow x.g y bound = ((some e).filter (· < bound), x.g) from
-    ProverAsm.Model.Hints.GPow.logBelow_of_lookup_some h]
+  have ht : GPowTable.logBelow x.g y bound = ((some e).filter (· < bound), x.g) :=
+    ProverAsm.Model.Hints.GPow.logBelow_of_lookup_some h
+  rw [gLogBelow_eq, ht]
   by_cases hb : e < bound <;> simp [hb, Option.filter]
 
 /-- **The index misses `y`**: `g_log_below` is `GPow::log_miss`. -/
 theorem gLogBelow_miss (h : x.g.index.find y = none) :
     x.gLogBelow y bound = ((x.g.logMiss y bound).1, { x with g := (x.g.logMiss y bound).2 }) := by
-  show ((GPowTable.logBelow x.g y bound).1, { x with g := (GPowTable.logBelow x.g y bound).2 }) = _
-  rw [show GPowTable.logBelow x.g y bound = x.g.logMiss y bound from
-    ProverAsm.Model.Hints.GPow.logBelow_of_lookup_none h]
+  have ht : GPowTable.logBelow x.g y bound = x.g.logMiss y bound :=
+    ProverAsm.Model.Hints.GPow.logBelow_of_lookup_none h
+  rw [gLogBelow_eq, ht]
 
 end
 
