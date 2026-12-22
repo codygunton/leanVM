@@ -60,7 +60,7 @@ theorem rowWalk (hpl : Placed ExecuteMem.code k) (h : On c s L m) (hF : FrameAt 
   set hdr := P + BitVec.ofNat 64 (24 * kk) with hhdr
   set row := Q + BitVec.ofNat 64 (24 * r) with hrow
   -- `5330`: the last chunk's header.
-  have hwf0 : (c.env y [] [] 0).WFRo := h.env_wf_at hF.mapped (by simp) (by simp) (by simp)
+  have hwf0 : (c.env y [] [] 0).WFRo := h.env_wf_mapped hF.mapped (by simp) (by simp) (by simp)
   have hm0 : Match (c.env y [] [] 0) sNone y :=
     hF.handler_match (by simp) (by simp) (by simp) (by simp) (by simp)
   obtain ⟨hmem1, hrsp1, hbx1, hbp1, h13a, -, -⟩ := l5330
@@ -79,7 +79,7 @@ theorem rowWalk (hpl : Placed ExecuteMem.code k) (h : On c s L m) (hF : FrameAt 
   have h13_1 : reg st1.data .r13 = P := (reg_kept hm1 h13a).trans h13
   -- `5335`: the last chunk's length against its capacity.
   set env1 := c.env st1.data [(hdr, 24)] [] (Host.addrOf (k + 5340)).toBitVec with henv1
-  have hwf1 : env1.WFRo := h.env_wf_at hF1.mapped
+  have hwf1 : env1.WFRo := h.env_wf_mapped hF1.mapped
     (fun x hx ↦ by
       simp only [List.mem_singleton] at hx; subst hx
       exact ⟨by rw [hd1]; exact hmapH, hnwH⟩)
@@ -121,7 +121,7 @@ theorem rowWalk (hpl : Placed ExecuteMem.code k) (h : On c s L m) (hF : FrameAt 
   have hF2 : FrameAt c s L st2.data :=
     ⟨rsp_R hm2 hrsp2, fun x hx ↦ hdm ▸ hF.mapped x hx, fun w hw ↦ hdm ▸ hF.slots w hw⟩
   set env2 := c.env st2.data [(hdr, 24), (row, 24)] [] 0 with henv2
-  have hwf2 : env2.WFRo := h.env_wf_at hF2.mapped
+  have hwf2 : env2.WFRo := h.env_wf_mapped hF2.mapped
     (fun x hx ↦ by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
       rcases hx with rfl | rfl

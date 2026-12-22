@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Tail.Common
 public import ProverX64V3Clmul.Execute.WalkMem.BabyBlocks
 public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Common
+public import ProverX64V3Clmul.Execute.WalkMem.E3.Row
 
 /-!
 # `walk::<Mem>`'s `Deref` handler (x86-64): the bumps
@@ -31,38 +32,6 @@ open ProverAsm.Model.Hints (GPow)
 
 /-- The machine `m` with RSP `R`: a call leaf's state seen from the caller's frame. -/
 def atR (c : Ctx) (m : MachineData) : MachineData := { m with regs := m.regs.set64 .rsp c.R }
-
-/-! ## Words -/
-
-theorem wordOf_add (d : DataMem) (a : BitVec 64) (n m : Nat) :
-    wordOf d a (n + m) = wordOf d a n + 256 ^ n * wordOf d (a + BitVec.ofNat 64 n) m := by
-  unfold wordOf
-  rw [List.range_add, List.map_append, List.sum_append, List.map_map, ← List.sum_map_mul_left]
-  congr 2
-  apply List.map_congr_left
-  intro i _
-  simp only [Function.comp_apply, BitVec.add_assoc, ← BitVec.ofNat_add, pow_add]
-  ring
-
-/-- **A word's low bytes**: the first `n` of its `n + m` bytes hold it modulo `256 ^ n`. -/
-theorem WordAt.low {d : DataMem} {a : BitVec 64} {n m v : Nat} (h : WordAt d a (n + m) v) :
-    WordAt d a n (v % 256 ^ n) := by
-  refine ⟨fun i hi ↦ h.1 i (by omega), ?_⟩
-  rw [← h.2, wordOf_add, Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt]
-  exact wordOf_lt' d a n
-where
-  wordOf_lt' (d : DataMem) (a : BitVec 64) (n : Nat) : wordOf d a n < 256 ^ n := by
-    induction n with
-    | zero => simp [wordOf]
-    | succ n ih =>
-      rw [wordOf_add, pow_succ]
-      have h1 : wordOf d (a + BitVec.ofNat 64 n) 1 < 256 := by
-        simp only [wordOf, List.range_one, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil,
-          pow_zero, mul_one, add_zero]
-        exact UInt8.toNat_lt _
-      have : 256 ^ n * wordOf d (a + BitVec.ofNat 64 n) 1 ≤ 256 ^ n * 255 :=
-        Nat.mul_le_mul_left _ (by omega)
-      omega
 
 variable [Host] {k : Nat} {c : Ctx} {s0 s : LS} {L : Nat} {m0 m : MachineData}
 
@@ -441,7 +410,7 @@ theorem bump3 (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {a2 a3 : Nat}
   have hcount : WordAt m.dmem (c.slot 1608) 8 n := by
     have := hn.2.1; rwa [show (24#64 : BitVec 64) = BitVec.ofNat 64 24 from rfl, hsl] at this
   have htest := chunkTest_eval (env := env) (n := n)
-    (slot_load (o := 1608) (WordAt.low (n := 2) (m := 6) hcount))
+    (slot_load (o := 1608) (wordAt_low (n := 2) (m := 6) hcount))
   obtain ⟨-, hb1, hrsp1, -, -, hb2, hrsp2, -, -, h13, hbx⟩ := l5285
   -- After the bump: the rows' header as before (the frame above `R` kept).
   have after : ∀ st1 : MachineState, ∀ S, Match env S st1.data → BumpLeaf S →

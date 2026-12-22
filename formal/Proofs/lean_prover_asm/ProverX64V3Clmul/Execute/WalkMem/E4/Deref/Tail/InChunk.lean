@@ -92,7 +92,7 @@ theorem push_inChunk (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {s s' 
   have hCr : C ∈ rowSetBlocks s'.rh :=
     mem_rowSetBlocks hl (j := 3) (by decide) (List.mem_append_right _ hCx)
   have hrpw : (rowSetBlocks s'.rh).Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2 :=
-    H.disj.2.sublist (rowSetBlocks_sublist s')
+    H.disj.2.sublist (rowSet_sublist c s')
   have hOC : Apart O.1 O.2 C.1 C.2 :=
     rowSet_apart hl hrpw (i := 3) (j := 3) (by decide) (by decide) hOx (.inr hCx)
   have hfixB : ∀ {bl : Region}, bl ∈ rowSetBlocks s'.rh → ∀ r ∈ c.fixedRegs,
@@ -163,7 +163,7 @@ theorem push_inChunk (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {s s' 
     rcases List.mem_cons.mp hr with rfl | hr
     · show NoWrap c.rows 192
       rw [hrows]; exact sub_noWrap hnwF (by decide) (by decide)
-    · exact H.disj.1 r ((rowSetBlocks_sublist s').subset hr)
+    · exact H.disj.1 r ((rowSet_sublist c s').subset hr)
   have hrp : RowPushed m.dmem st3.data.dmem c.rows s'.rh s'.rh 3 (rowFields e cs br) :=
     RowPushed.of_inChunk H.rows (by decide) (by rw [hrows96]; exact hn0) hmod hdisj
       (by rw [hA1]; exact hcntW) hclenW (by rw [hra]; exact hfs)

@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Tail.Ok
+public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Tail.InChunk
 public import ProverX64V3Clmul.Execute.WalkMem.RowChunkProof
 
 /-!
@@ -13,7 +13,7 @@ From `5309` (the `Drow` table's `n` rows a multiple of `CHUNK`): `malloc(CHUNK �
 
 - `at5322`: from the new chunk's header to the back edge, at a machine past the calls (`FrameAt`
   from the loop's state at `5309`, the frame above `R` kept off the `Drow` table).
-- `newChunkOk`: `NewChunkOk`.
+- `newChunkOk` (`NewChunkCall.lean`): from `5309`, through the calls, to `at5322`.
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Tail
@@ -22,14 +22,10 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.Tra
 open ProverX64V3Clmul.Execute.ExecuteMem ProverX64V3Clmul.Execute.WalkMem
 open ProverX64V3Clmul.Execute.WalkMem.E3
 open ProverAsm.Model.Execute (emitOf)
-open ProverAsm.Statement.RawVec (GrowOneSpecFor GrowOnePostFor RawVecAt)
+open ProverAsm.Statement.RawVec (RawVecAt)
 open LeanVM.Semantics (DerefMode)
 
 @[expose] public section
-
-/-- `RawVec<Vec<Drow>>::grow_one`, the chunks' `Vec`'s. -/
-def growChunksSym : Label :=
-  "_RNvMs4_NtCsgFX3jaOk65H_5alloc7raw_vecINtB5_6RawVecINtNtB7_3vec3VecNtNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5trace4DrowEE8grow_oneB18_"
 
 variable [Host] {k : Nat} {c : Ctx} {s0 s : LS} {L : Nat} {m0 m : MachineData}
 
@@ -206,7 +202,7 @@ theorem at5322 (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {sb : LS}
   -- `5322`: the new chunk's header.
   have hFx : FrameAt c sb L x := FrameAt.of_kept hon hrsp hk hfk
   set env6 := c.env x [(hdr, 24)] [] 0 with henv6
-  have hwf6 : env6.WFRo := hon.env_wf_at hFx.mapped
+  have hwf6 : env6.WFRo := hon.env_wf_mapped hFx.mapped
     (fun e he ↦ by simp only [List.mem_singleton] at he; subst he; exact ⟨hmapH, hnwH⟩)
     (fun e he r hr ↦ by simp only [List.mem_singleton] at he; subst he; exact hfixH r hr)
     (fun j j' e e' hj _ he he' ↦ by

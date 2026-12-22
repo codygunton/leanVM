@@ -22,8 +22,9 @@ leaves' facts (each checked in this module, standing rule 14):
   `760`), then `used ≤ a3` (R15) calls `Mem::grow` (6762) before the bump of `a3` (`5285`).
 - `w5285`: the bump of `a3`; the row count's low 14 bits zero: a new chunk (`5309`); else the
   chunks' pointer (R13) and count (RBX) loaded (`5330`).
-- `w5309`, `w5314`, `w5322`: `malloc(CHUNK · 24)`; null: `handle_error` (8304); the chunks' `Vec`
-  full: `grow_one` (5321); the new chunk's header and the chunks' count.
+- `w5309`, `w5314`, `w5322`: `malloc(CHUNK · 24)`; null: on to `handle_error`'s call (8304, `Set`'s
+  `wNull`); the chunks' `Vec` full: `grow_one` (back at 5322); the new chunk's header and the
+  chunks' count.
 - `w5330`, `w5335`, `w5340`: the last chunk's header, its length against its capacity, the row.
 -/
 
@@ -167,12 +168,13 @@ public theorem l5309 : writesWithin w5309.S0 [(0, 0, 8)] = true ∧
     w5309.S0.reg .rsp = some (.ptr 0 0) ∧ w5309.S0.reg .rdi = some (.lit 393216) := by
   decide +kernel
 
-sym_walk w5314 := run code jt [5322] 5314 sNone
+sym_walk w5314 := run code jt [8304, 5322] 5314 sNone
 
-/-- `malloc`'s result: null, `handle_error` (S0); the chunks' `Vec` not full, on (S1); full,
-`grow_one` of the chunks' `RawVecInner` at `1584(%rsp)` (S2). RBX the chunks' count, R15 the
-chunk. -/
+/-- `malloc`'s result: null, on to `handle_error`'s call (S0, 8304); the chunks' `Vec` not full, on
+(S1); full, `grow_one` of the chunks' `RawVecInner` at `1584(%rsp)` (S2, back at 5322). RBX the
+chunks' count, R15 the chunk. -/
 public theorem l5314 :
+    w5314.S0.mem = [] ∧ w5314.S0.reg .rsp = some (.ptr 0 8) ∧
     w5314.S1.mem = [] ∧ w5314.S1.reg .rsp = some (.ptr 0 8) ∧
     w5314.S1.reg .rbx = some (.load 0 1608 8) ∧ w5314.S1.reg .r15 = some (.reg .rax) ∧
     writesWithin w5314.S2 [(0, 0, 8)] = true ∧ w5314.S2.reg .rsp = some (.ptr 0 0) ∧

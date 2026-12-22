@@ -12,7 +12,7 @@ fixed regions' layout, which `On` at an earlier machine gives.
 
 - `FrameAt.of_on`, `FrameAt.of_kept`: at the loop's state; and carried to a machine that kept the
   mapped bytes and the frame above `R` off the `Drow` table's 32 bytes (`FrameKept`).
-- `On.env_wf_at`, `FrameAt.handler_match`: `On.env_wf` and `On.handler_match` from them.
+- `On.env_wf_mapped`, `FrameAt.handler_match`: `On.env_wf` and `On.handler_match` from them.
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Tail
@@ -68,7 +68,7 @@ theorem FrameAt.of_kept (h : On c s L m) (hrsp : rspOf y = c.R) (hk : Kept m.dme
     fun ht ↦ (h.held.rowW_off (.inl (tbl3_rows ht))).2.2.2.2.2.2.2.1 hs
 
 /-- **`On.env_wf` at another machine** with the fixed regions mapped. -/
-theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.env_wf_at (h : On c s L m)
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.env_wf_mapped (h : On c s L m)
     (hmap : ∀ r ∈ c.fixedRegs, Mapped y.dmem r.1 r.2) {ex : List Region} {ro : List Nat}
     {ret : BitVec 64}
     (hex : ∀ e ∈ ex, Mapped y.dmem e.1 e.2 ∧ NoWrap e.1 e.2)
