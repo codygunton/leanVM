@@ -113,8 +113,8 @@ values `C`:
 - `self`: each table's chunks' `Vec`, its length (counting `c0 tb` chunks, no more than its rows
   fill, at most the capacity) and its rows' count; each chunk's pointer; the 192 bytes not
   wrapping around;
-- the parts: their words (`PartsAt`), counts that fit (`PartsFit`), each chunk's rows' pointer and
-  its rows (`SrcRow`);
+- the parts: their words (`PartsAt`), counts that fit (`PartsFit`), each table's rows after the
+  append below `2^62`, each chunk's rows' pointer and its rows (`SrcRow`);
 - the blocks: `self`'s and the parts' (`Bp`) live and nonempty, two tables' distinct, a table's
   chunks not its buffer, none of them in `Bp`; the parts' array, each part's table's words, chunk
   `Vec`s, rows and offsets in a block of `Bp`;
@@ -152,6 +152,7 @@ structure AppendCallPre (rt : Runtime) (S Sw Sd : Nat) (C : CallG) (m : MachineD
   -- the parts
   parts : ∀ tb, PartsAt tb.H (C.Q tb) m.dmem
   fit : ∀ tb, PartsFit tb.H (C.Q tb) (C.start tb)
+  rowsLt : ∀ tb, C.start tb + (C.Q tb).rowsBefore C.P 0 < 2 ^ 62
   srcW : ∀ tb, ∀ p < C.P, ∀ c < C.nc tb p,
     WordAt m.dmem ((C.Q tb).vec p c + 8#64) 8 (C.src tb p c).toNat
   rows : ∀ tb, ∀ p < C.P, ∀ c < C.nc tb p, ∀ j < C.cl tb p c,
@@ -750,6 +751,18 @@ theorem append_call_pre {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineD
         · have := h.poolVt h2 tb ((q - (tb.vt + BitVec.ofNat 64 vtableCall)).toNat) hq
           rw [← addr_of_sub] at this
           exact this hp
+      rows := h.rowsLt
+      kBuf := fun tb t q hlt hk ⟨b, hb, hin⟩ ↦ by
+        have hne : tb ≠ t := fun e ↦ by subst e; omega
+        have hbs : b ∈ C.sfBlk tb := CallG.buf_sfBlk hb
+        have hl := h.blk_live (List.mem_append_left _ (CallG.mem_sfBlks hbs))
+        rcases hk with hf | ⟨b', hb', hin'⟩
+        · exact h.fixed_noLive hf ⟨b, hl, hin⟩
+        · refine inRange_live_apart h.la hl (h.blk_live (CallG.mem_B hb')) (fun e ↦ ?_) hin hin'
+          subst e
+          rcases List.mem_append.mp hb' with h' | h'
+          · exact h.sfApart tb t hne b hbs h'
+          · exact h.bpOther b h' (CallG.mem_sfBlks hbs)
       scratch := fun h2 ↦ ⟨h.scratch h2, fun i hi q hq ↦ h.lineOff h2 hi hq⟩ }
 
 end
