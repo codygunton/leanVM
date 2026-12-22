@@ -223,6 +223,8 @@ structure SegHeld [Kraken.Labels] (σ : RtState) (d : DataMem) (sa : BitVec 64) 
     (∀ r ∈ segRegions sa ga pgt n pg h gh s.mem.g, Apart c 16 r.1 r.2) ∧ OffTable tb [(c, 16)] ∧
     BytesAt d c (List.replicate 16 0xFF)
   pos : ∀ b ∈ h.blocks, 0 < b.2
+  /-- The segment's `Vec`s below `2^63` bytes, as `RawVec` keeps them. -/
+  caps : h.x.CapsOk
   pagesPos : 0 < n
   consts : ConstsOff (segRegions sa ga pgt n pg h gh s.mem.g)
   vtable : ∀ r ∈ segRegions sa ga pgt n pg h gh s.mem.g, Apart (addrOf vtableLabel + 32#64) 8 r.1 r.2

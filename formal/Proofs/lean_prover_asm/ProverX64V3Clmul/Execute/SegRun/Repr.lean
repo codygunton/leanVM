@@ -238,6 +238,13 @@ structure SegTables where
   linkCtrl : BitVec 64
   links : RawTable (List Nat)
 
+/-- **A segment's `Vec`s keep their blocks below `2^63` bytes** (`RawVec`'s `isize::MAX` bound,
+which `grow_one` asks): the events' (32 bytes an element), the fixups' (12) and the pending
+counts' (8). -/
+def SegTables.CapsOk (x : SegTables) : Prop :=
+  32 * x.events.cap.toNat < 2 ^ 63 ∧ 12 * x.fixups.cap.toNat < 2 ^ 63 ∧
+    8 * x.pending.cap.toNat < 2 ^ 63
+
 /-- **The `Segment` at `a` holds `s`, but for its pages, g-power table, cache and pending counts'
 values**: `events` (`Vec<Event>`, at `0`), `fixups` (`Vec<Fixup>`, at `24`), `pending`'s header (at
 `48`), the seeds (at `88`), the overlay (at `120`), the links (at `152`), `own` (four `u32` at
