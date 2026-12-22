@@ -296,10 +296,10 @@ theorem Held.of_call (H : Held c s d) (hk : Kept d d') {σ' : RtState}
       offTable := fun r hr ↦ ((hnew r).1 hr).elim
         (fun hr ↦ ⟨(H.offTable r (hold r (.inl hr))).1, fun h htb b hb ↦ htab h htb b hb r hr⟩)
         (hM.offTable r)
-      lookups := fun l hl r hr ↦ ((hnew r).1 hr).elim (fun hr ↦ H.lookups l hl r (hold r (.inl hr)))
-        (hM.lookups l hl r)
       consts := fun r hr ↦ ((hnew r).1 hr).elim (fun hr ↦ H.consts r (hold r (.inl hr)))
         (hM.consts r)
+      vtable := fun r hr ↦ ((hnew r).1 hr).elim (fun hr ↦ H.vtable r (hold r (.inl hr)))
+        (hM.vtable r)
       ro := ?ro
       reads := ?reads
       readsOk := fun p hp ↦ ⟨fun ho' ↦ ?_, hk _ (H.readsOk p hp).2.1, hreadsT p hp,

@@ -79,9 +79,8 @@ structure MemHeld [Kraken.Labels] (σ : RtState) (d : DataMem) (ma : BitVec 64) 
   notOwned : NotOwned σ (memRegions ma hm x)
   got : ∀ r ∈ memRegions ma hm x, GotApart r.1 r.2
   offTable : OffTable tb (memRegions ma hm x)
-  lookups : LookupsOff (memRegions ma hm x)
-  consts : ∀ r ∈ memRegions ma hm x,
-    Apart (addrOf Field.Inv.frobLabel) 6144 r.1 r.2 ∧ Apart (addrOf vtableLabel + 32#64) 8 r.1 r.2
+  consts : ConstsOff (memRegions ma hm x)
+  vtable : ∀ r ∈ memRegions ma hm x, Apart (addrOf vtableLabel + 32#64) 8 r.1 r.2
   pos : ∀ b ∈ hm.blocks x, 0 < b.2
   liveOff : ∀ b ∈ σ.live, ∀ p, InRange b.1 b.2 p → ¬ InRange ma memBytes p
   empty : EmptyGroupOk σ d ma (memRegions ma hm x) ∧ (hm.t.mask = 0 → OffTable tb [(hm.ctrl, 16)])

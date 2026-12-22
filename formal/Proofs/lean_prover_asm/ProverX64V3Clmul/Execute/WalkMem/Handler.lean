@@ -250,9 +250,8 @@ structure Held [Host] (c : Ctx) (s : LS) (d : DataMem) : Prop where
   notOwned : NotOwned s.σ (s.regions c)
   got : ∀ r ∈ s.regions c, GotApart r.1 r.2
   offTable : OffTable s.tb (s.regions c)
-  lookups : LookupsOff (s.regions c)
-  consts : ∀ r ∈ s.regions c,
-    Apart (addrOf Field.Inv.frobLabel) 6144 r.1 r.2 ∧ Apart (addrOf vtableLabel + 32#64) 8 r.1 r.2
+  consts : ConstsOff (s.regions c)
+  vtable : ∀ r ∈ s.regions c, Apart (addrOf vtableLabel + 32#64) 8 r.1 r.2
   ro : ∀ r ∈ s.regions c, ∀ q ∈ roData, Apart r.1 r.2 q.1 q.2
   reads : ∀ p, InRegions (s.regions c) p → ¬ c.K.reads p
   readsOk : ∀ p, c.K.reads p → ¬ s.σ.own p ∧ (d.get? p).isSome ∧

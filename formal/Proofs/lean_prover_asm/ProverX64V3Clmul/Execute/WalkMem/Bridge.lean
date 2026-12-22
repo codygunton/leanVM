@@ -804,8 +804,8 @@ theorem Held.of_mem (H : Held c s d) (hk : Kept d d') {x : ProverAsm.Model.Execu
     notOwned := hregs ▸ H.notOwned
     got := hregs ▸ H.got
     offTable := hregs ▸ H.offTable
-    lookups := hregs ▸ H.lookups
     consts := hregs ▸ H.consts
+    vtable := hregs ▸ H.vtable
     ro := hregs ▸ H.ro
     reads := hregs ▸ H.reads
     readsOk := fun p hp ↦ ⟨(H.readsOk p hp).1, hk _ (H.readsOk p hp).2.1, (H.readsOk p hp).2.2⟩
@@ -907,10 +907,10 @@ theorem On.of_frame {L : Nat} {m m' : MachineData} (h : On c s L m) (hrsp : rspO
     h.slots.of_agree fun p hp ↦ hs p fun hw ↦ (hW p hw).2.2 hp⟩
   · exact Hints.HintsConsts.of_agree hc (fun p hp ↦ by
       rcases hp with ⟨l, hl, hp⟩ | hp
-      · exact hfr _ _ (fun r hr ↦ h.held.lookups l hl r hr) (hc.1 l hl).2.2.1 p hp
-      · exact hfr _ _ (fun r hr ↦ (h.held.consts r hr).1) hc.2.2.1 p hp)
+      · exact hfr _ _ (fun r hr ↦ (h.held.consts r hr).1 l hl) (hc.1 l hl).2.2.1 p hp
+      · exact hfr _ _ (fun r hr ↦ (h.held.consts r hr).2) hc.2.2.1 p hp)
       h.rt.1.1 (by rw [hr]; exact h.rt.1.1) (by rw [hr]) (by rw [hr])
-  · exact ⟨hv.1.of_agree fun i hi ↦ hfr _ _ (fun r hr ↦ (h.held.consts r hr).2) hv.2 _
+  · exact ⟨hv.1.of_agree fun i hi ↦ hfr _ _ (fun r hr ↦ h.held.vtable r hr) hv.2 _
       (inRange_off0 hi), hv.2⟩
   · unfold Hints.VtableOffStack Hints.ConstArea; rw [hr]; exact hvo
   · unfold Hints.TableOffStack Hints.TableBlocksOffStack; rw [hr]; exact h.tableOff
@@ -1083,8 +1083,8 @@ theorem Held.memHeld (H : Held c s d) : MemHeld s.σ d c.ma s.hm s.mem s.tb := b
   exact ⟨H.mem, H.mapped (c.ma, memBytes) (by simp [Ctx.fixedRegs]), fun b hb' ↦ H.live b (hb b hb'),
     H.table, ⟨fun r hr ↦ H.disj.1 r (hm r hr), H.disj.2.sublist hsub⟩,
     fun p hp ↦ H.notOwned p (inRegions_mono hm hp), fun r hr ↦ H.got r (hm r hr),
-    fun r hr ↦ H.offTable r (hm r hr), fun l hl r hr ↦ H.lookups l hl r (hm r hr),
-    fun r hr ↦ H.consts r (hm r hr), fun b hb' ↦ H.pos b (hb b hb'), H.memLiveOff,
+    fun r hr ↦ H.offTable r (hm r hr), fun r hr ↦ H.consts r (hm r hr),
+    fun r hr ↦ H.vtable r (hm r hr), fun b hb' ↦ H.pos b (hb b hb'), H.memLiveOff,
     ⟨fun ctrl h1 h2 ↦ let ⟨a, b, c', d', e⟩ := H.empty.1 ctrl h1 h2; ⟨a, b, c', d', fun r hr ↦ e r (hm r hr)⟩,
       H.empty.2⟩⟩
 
@@ -1117,10 +1117,10 @@ theorem On.memCallPre {L : Nat} {m0 m : MachineData} (h : On c s L m0)
       hf.2.2.2.2.2, fun l hl i hi hp ↦ hgo l hl i hi (hsr _ hp)⟩, hdf, by omega, hH.memHeld,
     Hints.HintsConsts.of_agree hc (fun p hp ↦ by
       rcases hp with ⟨l, hl, hp⟩ | hp
-      · exact hfr _ _ (fun r hr ↦ h.held.lookups l hl r hr) (hc.1 l hl).2.2.1 p hp
-      · exact hfr _ _ (fun r hr ↦ (h.held.consts r hr).1) hc.2.2.1 p hp)
+      · exact hfr _ _ (fun r hr ↦ (h.held.consts r hr).1 l hl) (hc.1 l hl).2.2.1 p hp
+      · exact hfr _ _ (fun r hr ↦ (h.held.consts r hr).2) hc.2.2.1 p hp)
       (by rw [hm0r]; exact hT) (by omega) (by omega) (by omega),
-    ⟨⟨hv.1.of_agree fun i hi ↦ hfr _ _ (fun r hr ↦ (h.held.consts r hr).2) hv.2 _ (inRange_off0 hi),
+    ⟨⟨hv.1.of_agree fun i hi ↦ hfr _ _ (fun r hr ↦ h.held.vtable r hr) hv.2 _ (inRange_off0 hi),
       hv.2⟩, hvo.of_stack (by rw [hm0r]; exact hT) (by omega) (by omega) (by omega)⟩, hco, ⟨?_, ?_⟩,
     ?_, ?_⟩
   · have ht := h.tableOff.1
