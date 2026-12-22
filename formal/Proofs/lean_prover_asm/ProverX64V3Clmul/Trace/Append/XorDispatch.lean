@@ -41,7 +41,7 @@ def XEnd (K0 : Nat) (rt : Runtime) (S Sw Sd : Nat) (m0 : MachineData) (F : BitVe
     (bytes : Nat → Nat → UInt8) (cell : BitVec 64) (T w0 : Nat) (st : MachineState) : Prop :=
   (∃ σT hv dT σ hc cp dp dC σ' d2 p wp, XCall F Sw σ σ' dC d2 ∧
     PCall .xor (K0 + Tbl.xor.pOff) Sd rt σ' F (xorIt tb) cell (Q.idx Q.P 0)
-      (chunksOf (start + Q.rowsBefore Q.P 0)) dp p wp T w0 Sw d2 st ∧
+      (chunksOf (start + Q.rowsBefore Q.P 0)) dp p wp T w0 Sw d2 st ∧ PoolAt p wp T d2 ∧
     AppendInv Tbl.xor.kind
       (tblLayout F Q start hv.ptr dp (chunksOf (start + Q.rowsBefore Q.P 0)) cp src bytes) st.data.dmem ∧
     (∀ q, pubW .xor F Sw (xorIt tb) p wp T d2 q → ¬ InLive σ' q ∧
@@ -111,7 +111,7 @@ theorem xor_dispatch {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {S Sw Sd
     have hxw : ∀ q, (frameW .xor F q ∨ wakeSt F Sw q ∨ σ.own q ∨ (dC.get? q).isNone) →
         ¬ InLive σ q ∧ (low F S q → frameW .xor F q ∨ wakeSt F Sw q) := fun q hq ↦
       XCall.w_ok hs.rs hF hsw hq
-    rcases h' with ⟨p, wp, hoff, hpc⟩ | hin
+    rcases h' with ⟨p, wp, hoff, hpc, hpA⟩ | hin
     · have hW : ∀ q, ((frameW .xor F q ∨ wakeSt F Sw q ∨ σ.own q ∨ (dC.get? q).isNone) ∨
           pubW .xor F Sw (xorIt tb) p wp T d2 q) →
           ¬ InLive σ q ∧ (low F S q → frameW .xor F q ∨ wakeSt F Sw q) := fun q hq ↦
@@ -122,7 +122,7 @@ theorem xor_dispatch {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {S Sw Sd
       have hrt' := hpc.2.2.2.2.2.1
       have hla : LiveApart σ st'.data.dmem :=
         ⟨hs.rs.rt.2.1.1, hs.rs.rt.2.1.2.1, fun b hb ↦ hrt'.2.1.2.2 b (by rw [hxc.1]; exact hb)⟩
-      exact .inl ⟨σT, hv, st1.data.dmem, σ, hc, cp, dp, dC, σ', d2, p, wp, hxc, hpc,
+      exact .inl ⟨σT, hv, st1.data.dmem, σ, hc, cp, dp, dC, σ', d2, p, wp, hxc, hpc, hpA,
         table_appendInv .xor hy ht hj hl hfr3 hdone hs hd hW hsw hso hla hpc.2.2.2.2.2.2.1, hoff,
         ⟨hl, ⟨_, rfl, hfr⟩, hdone, hs, hd, ht3.of_pub hF hsw (fun q hq ↦ (hW q hq).2) hso, hfr.le⟩⟩
     · have hso : SameOutside dC st'.data.dmem (fun q ↦ (frameW .xor F q ∨ wakeSt F Sw q ∨ σ.own q ∨

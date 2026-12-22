@@ -969,11 +969,13 @@ theorem Tbl.woke_ok : ∀ t : Tbl,
       t.woke1.S.reg t.rCnt = some (.bin .add .W64 (.lit 24) (.reg t.rCnt)))
   | .xor | .mul | .set | .deref | .jump | .kec => by leaf_facts
 
-/-- `drain`'s call's leaf: `drain(p)`, the return address pushed, the `Pool`'s register and RBX kept. -/
+/-- `drain`'s call's leaf: `drain(p)`, the return address pushed, the `Pool`'s register and RBX kept;
+`KECCAK`'s R13 `CLOSED` (`2^63`), which its join ors into `entry`. -/
 theorem Tbl.call_ok : ∀ t : Tbl,
     writesIn [0] t.call0.S = true ∧ keepsOff 0 176 [(0, 8)] t.call0.S.mem = true ∧
     t.call0.S.reg .rsp = some (.ptr 0 0) ∧ t.call0.S.reg .rdi = some (.reg t.rPool) ∧
-    t.call0.S.reg t.rPool = some (.reg t.rPool) ∧ (t = .kec → t.call0.S.reg .rbx = some (.reg .rbx))
+    t.call0.S.reg t.rPool = some (.reg t.rPool) ∧ (t = .kec → t.call0.S.reg .rbx = some (.reg .rbx)) ∧
+    (t = .kec → t.call0.S.reg .r13 = some (.lit 9223372036854775808))
   | .xor | .mul | .set | .deref | .jump | .kec => by leaf_facts
 
 /-- The wake loop's registers are callee-saved. -/
@@ -1487,11 +1489,12 @@ theorem pub_call (t : Tbl) {k : Nat} (hp : Placed t.pseg k) {rt : Runtime} {S Sw
     {m1 : MachineData} (hpa : PAt t F it C dp d0 (InRange p poolBytes) m1) (hj : PJob t p (slot F 96) n m1.dmem)
     (hlk : LockAt t F p m1) (hpp0 : PoolPub p d0 m1.dmem)
     {st : MachineState} (h : WDone t F p wp (p + BitVec.ofNat 64 poolDispatchLock) T Sw m1.dmem st) :
-    Eventually (step1 Host.exe) (PCall t k Sd rt σ F it cell n C dp p wp T w0 Sw d0) st := by
+    Eventually (step1 Host.exe) (fun st' ↦ PCall t k Sd rt σ F it cell n C dp p wp T w0 Sw d0 st' ∧
+      (t = .kec → reg st'.data .r13 = BitVec.ofNat 64 closedBit)) st := by
   obtain ⟨harr, hc⟩ := wctx_of (Sw := Sw) hy hpp hpa
   obtain ⟨hpc, hrsp, hdf, hwr, hwk⟩ := h
   have hr13 := hwr.1
-  obtain ⟨c0w, c0o, c0sp, c0di, c0k, c0b⟩ := Tbl.call_ok t
+  obtain ⟨c0w, c0o, c0sp, c0di, c0k, c0b, c0c⟩ := Tbl.call_ok t
   obtain ⟨-, -, hfr, hit1, hk01, hs01⟩ := hpa
   have hF := hy.frame
   have hpub := hy.pub
@@ -1566,12 +1569,12 @@ theorem pub_call (t : Tbl) {k : Nat} (hp : Placed t.pseg k) {rt : Runtime} {S Sw
   have hP0 : ∀ i < poolBytes, ¬ PubOff i →
       d3.dmem.get? (p + BitVec.ofNat 64 i) = d0.get? (p + BitVec.ofNat 64 i) := fun i hi hP ↦
     (hP13 _ (inRange_off0 hi (by decide))).trans (hpp0.2.2.2 i hi hP)
-  refine .done _ ⟨hpc3, hret3, hrspm, hrdi, ?_, ?_, ?_, ?_, hk03, hkeep, ?_,
+  refine .done _ ⟨⟨hpc3, hret3, hrspm, hrdi, ?_, ?_, ?_, ?_, hk03, hkeep, ?_,
     (hm'.regs _ _ c0k).trans hr13,
     JoinAt.of_lock hpool hk03 hP0
       (fun i hi ↦ hkeep _ (nWstat _ (.inr (.inr (inRange_off0 hi (by decide)))))) hy.pub.panicNw
       (hPn (by decide) hpp0.1) (hPn (by decide) hpp0.2.1) (hPn (by decide) hpp0.2.2.1), hP0,
-    fun q hq ↦ ?_, fun q hq ↦ hkeep q (nWstat q hq)⟩
+    fun q hq ↦ ?_, fun q hq ↦ hkeep q (nWstat q hq)⟩, fun hk ↦ (hm'.regs _ _ (c0c hk)).trans rfl⟩
   · -- `drain`'s precondition.
     show DrainPre Sd T _ cell 0 w0 d3
     refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, hpub.w0, hm'.df.trans hdf⟩
@@ -1638,7 +1641,8 @@ theorem pub_pool (t : Tbl) {k kw : Nat} (hp : Placed t.pseg k) (hpw : Placed t.w
     {dp : BitVec 64} {d0 : DataMem} (hy : PHyp t rt S Sw Sd F it cell T w0 σ d0) {p wp : BitVec 64}
     (hpp : PPool t S F it cell p wp T σ d0) (hwake : FutexWakeSpec Sw)
     {st : MachineState} (h : P25 t k F it n C dp T d0 st) :
-    Eventually (step1 Host.exe) (PCall t k Sd rt σ F it cell n C dp p wp T w0 Sw d0) st := by
+    Eventually (step1 Host.exe) (fun st' ↦ PCall t k Sd rt σ F it cell n C dp p wp T w0 Sw d0 st' ∧
+      (t = .kec → reg st'.data .r13 = BitVec.ofNat 64 closedBit)) st := by
   refine Eventually.bind (pub_lock t hp hy hpp h) fun st2 h2 ↦ ?_
   obtain ⟨harr, hc⟩ := wctx_of (Sw := Sw) hy hpp h2.2.2.1
   have hpa := h2.2.2.1
@@ -1665,8 +1669,8 @@ theorem pub_spec (t : Tbl) (ht : t ≠ .xor) {k kw : Nat} (hp : Placed t.pseg k)
     {dp : BitVec 64} {d0 : DataMem} (hy : PHyp t rt S Sw Sd F it cell T w0 σ d0) {p wp : BitVec 64}
     (hpool : 2 ≤ T → PPool t S F it cell p wp T σ d0) (hwake : FutexWakeSpec Sw)
     {st : MachineState} (h : PStart t k F it n C dp d0 st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (2 ≤ T ∧ PCall t k Sd rt σ F it cell n C dp p wp T w0 Sw d0 st') ∨
-      PInline t F it n C dp T d0 st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ (2 ≤ T ∧ PCall t k Sd rt σ F it cell n C dp p wp T w0 Sw d0 st' ∧
+      (t = .kec → reg st'.data .r13 = BitVec.ofNat 64 closedBit)) ∨ PInline t F it n C dp T d0 st') st := by
   refine Eventually.bind (pub_head t ht hp hy h) fun st1 h1 ↦ ?_
   rcases h1 with h1 | h1
   · exact Eventually.mono (pub_pool t hp hpw hy (hpool h1.2.2.1) hwake h1) fun st5 h5 ↦ .inl ⟨h1.2.2.1, h5⟩
@@ -1777,7 +1781,8 @@ theorem publish_at (t : Tbl) (ht : t ≠ .xor) {kp kw : Nat} (hpp : Placed t.pse
     Eventually (step1 Host.exe) (fun st' ↦
       (∃ p' wp, (∀ q, pubW t F Sw tls p' wp T st.data.dmem q → ¬ InLive σ q ∧
           (low F S q → frameW t F q ∨ wakeSt F Sw q)) ∧
-        PCall t kp Sd rt σ F tls cell n C dp p' wp T w0 Sw st.data.dmem st') ∨
+        PCall t kp Sd rt σ F tls cell n C dp p' wp T w0 Sw st.data.dmem st' ∧
+        PoolAt p' wp T st.data.dmem ∧ (t = .kec → reg st'.data .r13 = BitVec.ofNat 64 closedBit)) ∨
         PInline t F tls n C dp T st.data.dmem st') st := by
   obtain ⟨hy', hpool⟩ := he.phyp hy hrs
   -- A kept byte is in no live block and not the frame's.
@@ -1795,7 +1800,7 @@ theorem publish_at (t : Tbl) (ht : t ≠ .xor) {kp kw : Nat} (hpp : Placed t.pse
       · exact hk q (hpK q (.inr (.inr ⟨i, hi, ho, hin⟩)))
       · exact ⟨fun hl ↦ (hrs.lowOk q (wakeSt_low hy.frame he.sw h)).2.2 hl, fun _ ↦ .inr h⟩
     exact Eventually.mono (pub_spec t ht hpp hpw hy' (fun _ ↦ hpp') hwake hst)
-      fun st' h' ↦ h'.imp_left fun h'' ↦ ⟨p', wp, hoff, h''.2⟩
+      fun st' h' ↦ h'.imp_left fun h'' ↦ ⟨p', wp, hoff, h''.2.1, hpp'.pre.pool, h''.2.2⟩
   · exact Eventually.mono (pub_spec t ht (p := 0) (wp := 0) hpp hpw hy' (fun h ↦ absurd h hT) hwake hst)
       fun st' h' ↦ h'.imp_left fun h'' ↦ absurd h''.1 hT
 
@@ -1809,7 +1814,8 @@ theorem publish (t : Tbl) (ht : t.Std) {k kp kw : Nat} (hps : Placed t.tab.seg k
     Eventually (step1 Host.exe) (fun st' ↦ ∃ σ hc cp, CState rt S m0 K X σ hc cp p (chunksOf X.E) st.data.dmem ∧
       ((∃ p' wp, (∀ q, pubW t X.F Sw X.tls p' wp T st.data.dmem q → ¬ InLive σ q ∧
           (low X.F S q → frameW t X.F q ∨ wakeSt X.F Sw q)) ∧
-        PCall t kp Sd rt σ X.F X.tls cell n (chunksOf X.E) p p' wp T w0 Sw st.data.dmem st') ∨
+        PCall t kp Sd rt σ X.F X.tls cell n (chunksOf X.E) p p' wp T w0 Sw st.data.dmem st' ∧
+        PoolAt p' wp T st.data.dmem ∧ (t = .kec → reg st'.data .r13 = BitVec.ofNat 64 closedBit)) ∨
         PInline t X.F X.tls n (chunksOf X.E) p T st.data.dmem st')) st := by
   obtain ⟨hpc, σ, hc, cp, hcs, hrsp, hdf, hrax, hr13, -, hr12, -⟩ := h
   have hC : chunksOf X.E < 2 ^ 64 := by have := hc.cap.isLt; have := hcs.ast.capC; omega

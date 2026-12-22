@@ -803,7 +803,8 @@ structure DState (tb : Tbl) (rt : Runtime) (S : Nat) (m0 : MachineData) (F : Bit
   tasks : TasksAt F hv (Q.idx Q.P 0) d
   le : Q.idx Q.P 0 ≤ hv.cap.toNat
 
-/-- **Where table `tb`'s dispatch ends**, from the entry `m0`: `drain`'s call (`PCall`), the job's
+/-- **Where table `tb`'s dispatch ends**, from the entry `m0`: `drain`'s call (`PCall`), the pool
+between two dispatches at the publication's entry (`PoolAt`), `KECCAK`'s R13 `CLOSED`, the job's
 invariant (`AppendInv`) for its layout `tblLayout`, the publication's writes (`pubW`) in no live
 block and, below `F + 168`, in its frame words and the futex wake's stack only, what the dispatch
 leaves (`DState`); or the inline path (`PInline`) with the job's invariant and what the dispatch
@@ -813,7 +814,8 @@ def DEnd (tb : Tbl) (K0 : Nat) (rt : Runtime) (S Sw Sd : Nat) (m0 : MachineData)
     (c0 : Nat) (cp0 : Nat → BitVec 64) (hc0 : VecHdr) (src : Nat → Nat → BitVec 64)
     (bytes : Nat → Nat → UInt8) (cell : BitVec 64) (T w0 : Nat) (st : MachineState) : Prop :=
   (∃ σT hv dT σ hc cp dp p wp dC, PCall tb (K0 + tb.pOff) Sd rt σ F tls cell (Q.idx Q.P 0)
-      (chunksOf (start + Q.rowsBefore Q.P 0)) dp p wp T w0 Sw dC st ∧
+      (chunksOf (start + Q.rowsBefore Q.P 0)) dp p wp T w0 Sw dC st ∧ PoolAt p wp T dC ∧
+    (tb = .kec → reg st.data .r13 = BitVec.ofNat 64 closedBit) ∧
     AppendInv tb.kind (tblLayout F Q start hv.ptr dp (chunksOf (start + Q.rowsBefore Q.P 0)) cp src bytes)
       st.data.dmem ∧
     (∀ q, pubW tb F Sw tls p wp T dC q → ¬ InLive σ q ∧ (low F S q → frameW tb F q ∨ wakeSt F Sw q)) ∧
@@ -883,8 +885,8 @@ theorem table_dispatch (tb : Tbl) (htb : tb ≠ .xor) {K0 : Nat} (hcode : Placed
       ⟨hs.word hy.frame (by omega) hfr.cap, hs.word hy.frame (by omega) hfr.ptr,
         hs.word hy.frame (by omega) hfr.wn⟩
     refine Eventually.mono (publish_at tb htb hpp hpw hry he hwake hs.rs hst) fun st' h' ↦ ?_
-    rcases h' with ⟨p, wp, hoff, hpc⟩ | hin
-    · exact .inl ⟨σT, hv, st1.data.dmem, σ, hc, cp, dp, p, wp, _, hpc,
+    rcases h' with ⟨p, wp, hoff, hpc, hpA, hk13⟩ | hin
+    · exact .inl ⟨σT, hv, st1.data.dmem, σ, hc, cp, dp, p, wp, _, hpc, hpA, hk13,
         table_appendInv tb hy ht hj hl hfr3 hdone hs hd hoff he.sw hpc.2.2.2.2.2.2.2.2.2.1 hpc.2.2.2.2.2.1.2.1
           hpc.2.2.2.2.2.2.1, hoff,
         ⟨hl, ⟨_, rfl, hfr⟩, hdone, hs, hd,

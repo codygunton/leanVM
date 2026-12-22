@@ -39,7 +39,7 @@ def RowSetAppendPost [Kraken.Labels] (rt : Runtime) (S : Nat) (A : AGhost) (m m'
 /-- **The bytes `AppendPre` reads at the entry `m`**, besides the call's frame and the runtime's: each
 table's footprint and kept bytes, the pool's memory, the workers' scratches. -/
 def AppReads (A : AGhost) (m : MachineData) (q : BitVec 64) : Prop :=
-  (∃ t, (A.g t).FP q ∨ (A.g t).K q) ∨ PoolMem A.p A.wp A.T m.dmem q ∨
+  (∃ t, (A.g t).FP q ∨ (A.g t).K q) ∨ (2 ≤ A.T ∧ PoolMem A.p A.wp A.T m.dmem q) ∨
     (2 ≤ A.T ∧ ∃ i < A.T, InScratch (scratchCell (A.tbs i) A.off) (A.lines0 i) q)
 
 /-- **`AppendPre` survives a frame** (the statement; to be proved): from an entry `m` where it holds

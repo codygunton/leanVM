@@ -196,10 +196,10 @@ def LineOff (S n : Nat) (A : AGhost) (m0 : MachineData) (q : BitVec 64) : Prop :
     ¬ InRange A.it 1 q ∧ GotApart q 1
 
 /-- **The bytes `RowSet::append` writes for its caller**, from its entry `m0`: each table's `RowSet`
-words, old chunks' buffer and old chunks (`TG.Wr`), the pool's memory, the workers' scratches at the
-entry. -/
+words, old chunks' buffer and old chunks (`TG.Wr`), with two threads or more the pool's memory and
+the workers' scratches at the entry. -/
 def AppW (A : AGhost) (m0 : MachineData) (q : BitVec 64) : Prop :=
-  (∃ tb, (A.g tb).Wr tb A.sf q) ∨ PoolMem A.p A.wp A.T m0.dmem q ∨
+  (∃ tb, (A.g tb).Wr tb A.sf q) ∨ (2 ≤ A.T ∧ PoolMem A.p A.wp A.T m0.dmem q) ∨
     (2 ≤ A.T ∧ ∃ i < A.T, InScratch (scratchCell (A.tbs i) A.off) (A.lines0 i) q)
 
 /-- What the run may have changed so far, from the entry `m0`: the runtime's memory and the
@@ -262,7 +262,7 @@ structure AppendPre (rt : Runtime) (S Sw Sd : Nat) (A : AGhost) (m0 : MachineDat
   fpKr : ∀ tb t q, tb.idx < t.idx → (A.g t).FP q → A.Krd tb q ∨ ∃ b ∈ A.Bd tb, InRange b.1 b.2 q
   fpWr : ∀ tb t q, tb.idx < t.idx → (A.g t).FP q → ¬ (A.g tb).Wr tb A.sf q
   fpIt : ∀ tb q, (A.g tb).FP q → ¬ InRange A.it 1 q
-  fpPool : ∀ tb q, (A.g tb).FP q → ¬ PoolMem A.p A.wp A.T m0.dmem q
+  fpPool : 2 ≤ A.T → ∀ tb q, (A.g tb).FP q → ¬ PoolMem A.p A.wp A.T m0.dmem q
   scratch : 2 ≤ A.T → TlsScratch A.σ0 A.T A.tbs A.off A.lines0 m0.dmem ∧
     ∀ i < A.T, ∀ q, InScratch (scratchCell (A.tbs i) A.off) (A.lines0 i) q → LineOff S 0 A m0 q
 
