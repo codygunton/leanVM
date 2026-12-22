@@ -2336,7 +2336,7 @@ def find_sites(lines):
     for root, prods in sites.clmuls.items():
         if sites.find(root) != root:
             continue
-        shape = fs.classify(prods, root in sites.karatsuba)
+        shape = fs.classify(prods, root in sites.karatsuba, len(sites.lookups[root]))
         if not shape or shape[0] not in ("E mul", "F192x4 mul") or shape[1] != 1:
             continue
         if not sites.lookups[root] and not any(r for _, _, _, r, _ in prods):

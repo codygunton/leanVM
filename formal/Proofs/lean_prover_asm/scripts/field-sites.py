@@ -528,9 +528,16 @@ def analyse(funcs, consts):
     return sites
 
 
-def classify(products, karatsuba):
-    """The shape and the number of instances whose products these are, or None."""
+def classify(products, karatsuba, lookups=0):
+    """The shape and the number of instances whose products these are, or None. Pairs of ymm products
+    (immediates 0 and 0x11) that data flow joins but that are reduced one by one, a table lookup per
+    pair (`lookups`), are that many `F64x4` products: the NTT's twiddle products, each against a
+    broadcast twiddle, chained through its butterflies, match the shapes of `F192x4` products by
+    their counts alone."""
     count = collections.Counter((w, i) for _, w, i, _, _ in products)
+    if (set(count) == {("y", 0x00), ("y", 0x11)} and count[("y", 0x00)] == count[("y", 0x11)] > 1
+            and lookups == count[("y", 0x00)]):
+        return "F64x4 mul", lookups
     for name, _, shape in sorted(SHAPES, key=lambda s: -sum(s[2].values())):
         keys = set(shape)
         if name in KARATSUBA and not karatsuba:
@@ -604,7 +611,7 @@ def report(lines):
         if sites.find(root) != root:
             continue
         lo, hi = min(sites.lines[root]), max(sites.lines[root])
-        shape = classify(products, root in sites.karatsuba)
+        shape = classify(products, root in sites.karatsuba, len(sites.lookups[root]))
         reduced = bool(sites.lookups[root]) or any(r for _, _, _, r, _ in products)
         name, n = shape if shape else ("unclassified", 1)
         covered = [(s[0], sum(s[2] <= no <= s[3] for no, *_ in products)) for s in specs]

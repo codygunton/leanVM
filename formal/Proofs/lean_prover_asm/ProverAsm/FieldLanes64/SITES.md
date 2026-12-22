@@ -24,9 +24,9 @@ this tier, and `F192::frobenius` is a coefficient shuffle and one `xor`: neither
 | E mul_base | 27 | 26 | 0 | 81 | 14 | 11 | 1 | 2 |
 | K mul | 72 | 72 | 9 | 162 | 16 | 17 | 1 | 12 |
 | K clmul | 6 | 1 | 5 | 54 | 6 | 4 | 0 | 0 |
-| F64x4 mul | 41 | 31 | 18 | 202 | 25 | 9 | 1 | 1 |
-| F192x4 mul | 76 | 58 | 10 | 1344 | 71 | 14 | 6 | 7 |
-| F192x4 mul_base | 23 | 9 | 6 | 186 | 21 | 7 | 1 | 1 |
+| F64x4 mul | 49 | 39 | 26 | 268 | 32 | 9 | 1 | 1 |
+| F192x4 mul | 75 | 57 | 10 | 1332 | 70 | 13 | 6 | 7 |
+| F192x4 mul_base | 16 | 2 | 4 | 132 | 15 | 6 | 1 | 1 |
 | mul_vec2 | 33 | 31 | 2 | 258 | 31 | 11 | 1 | 1 |
 | F192x8 mul_base on AVX2 | 2 | 0 | 2 | 24 | 1 | 2 | 0 | 0 |
 | unclassified | 28 | 21 | 0 | 490 | 23 | 13 | 0 | 0 |
@@ -157,7 +157,7 @@ this tier, and `F192::frobenius` is a coefficient shuffle and one `xor`: neither
 
 | Function | Sites | Reduced | Lines |
 |---|---:|---:|---|
-| `pcs::ntt::twiddles::AdditiveNttF64::run_layers::{closure}` | 17 | 17 | 252134–252148, 252149–252165, 252339–252351, 252352–252364, 252365–252377, 252378–252391, 253697–254196 ×16, 253727–253855 ×2, 253770–253782, 253785–253797, 253798–253810, 255174–255186, 255188–255200, 255871–255883, 255884–255896, 256492–256504, 256544–256557 |
+| `pcs::ntt::twiddles::AdditiveNttF64::run_layers::{closure}` | 25 | 25 | 252134–252148, 252149–252165, 252283–252670 ×6, 252299–252684 ×6, 252312–252562 ×6, 252339–252351, 252352–252364, 252365–252377, 252378–252391, 253697–254196 ×16, 253727–253855 ×2, 253741–254054 ×3, 253770–253782, 253785–253797, 253798–253810, 255146–255245 ×3, 255160–255258 ×3, 255174–255186, 255188–255200, 255845–255957 ×3, 255858–255972 ×3, 255871–255883, 255884–255896, 256492–256504, 256544–256557 |
 | `parallel::drain_into_slots::{closure} [keccak_gkr::prover::Layer::skip_sums::{closure}]` | 9 | 0 | 77088–77096 ×2, 77099–77107 ×2, 77110–77118 ×2, 77121–77129 ×2, 77141–77149 ×2, 77152–77160 ×2, 77163–77171 ×2, 77174–77182 ×2, 77193–77201 ×2 |
 | `pcs::stack_open::basis::Terms::project::{closure}` | 4 | 4 | 279342–279608 ×16, 280236–280286 ×2, 280899–280949 ×2, 281571–281621 ×2 |
 | `pcs::whir_induce::transpose_forward_ntt_sparse_ext::{closure}` | 4 | 4 | 298099–298112, 298160–298173, 298751–298764, 298844–298857 |
@@ -186,7 +186,6 @@ this tier, and `F192::frobenius` is a coefficient shuffle and one `xor`: neither
 | `keccak_gkr::prover::Round::add` | 1 | 0 | 79460–79503 |
 | `parallel::drain_into_slots::{closure} [keccak_gkr::prover::Layer::skip_sums::{closure}]` | 1 | 0 | 76683–76930 ×6 |
 | `parallel::for_each::… [pcs::stack_open::basis::Terms::lift::{closure}]` | 1 | 1 | 284610–284899 ×4 |
-| `pcs::ntt::twiddles::AdditiveNttF64::run_layers::{closure}` | 1 | 1 | 252299–252684 |
 
 ## F192x4 mul_base
 
@@ -194,7 +193,6 @@ this tier, and `F192::frobenius` is a coefficient shuffle and one `xor`: neither
 
 | Function | Sites | Reduced | Lines |
 |---|---:|---:|---|
-| `pcs::ntt::twiddles::AdditiveNttF64::run_layers::{closure}` | 7 | 7 | 252283–252670 ×2, 252312–252562 ×2, 253741–254054, 255146–255245, 255160–255258, 255845–255957, 255858–255972 |
 | `parallel::drain_into_slots::… [lean_vm_core::table_sumcheck::expand::{closure}]` | 6 | 0 | 132198–132221, 132222–132245, 132258–132281, 132282–132307, 132319–132335, 132338–132352 |
 | `lean_vm_core::table_sumcheck::expand::{closure}` | 4 | 0 | 133312–133327, 133328–133341, 133585–133600, 133601–133614 |
 | `lean_vm_core::leaf::LeafBlock::fill` | 2 | 0 | 139147–139158 **SeqX4Add.addProg**, 139278–139289 |
