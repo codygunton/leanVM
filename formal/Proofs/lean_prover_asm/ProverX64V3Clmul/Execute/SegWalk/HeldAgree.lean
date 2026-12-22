@@ -387,6 +387,7 @@ theorem SegHeld.scalars (H : SegHeld σ d sa h s pg pgt ga n gh tb) (hk : Kept d
       exact ⟨hnw, fun i hi ↦ hk _ (hm i hi), ho, hgt, hap, hot,
         BytesAt.agree hby (by simpa using agE c hc)⟩
     pos := H.pos
+    pagesPos := H.pagesPos
     consts := H.consts
     vtableOff := H.vtableOff }
 
