@@ -59,6 +59,12 @@ public section
 theorem ok_entryNext : edgeOk2 [] entry exitNext 5 wEntry.S0 limAbandon = true ∧
     (entry.dirty ++ limAbandon).all (covered [] [] entry exitNext) = true := by heavy_decide
 
+/-- The leaf to the next hint: RSP, the callee-saved registers, its one write (`abandoned`). -/
+theorem ok_entryNext_leaf : wEntry.S0.reg .rsp = some (.ptr 0 8) ∧
+    (∀ r ∈ [Reg64.rbx, .rbp, .r12, .r13, .r14, .r15], wEntry.S0.reg r = some (.var r.idx)) ∧
+    writesWithin wEntry.S0 limAbandon = true ∧ findWrite 1 264 wEntry.S0.mem = some (.lit 1, 0) := by
+  heavy_decide
+
 theorem ok_entryCov : edgeOk2 σCov entry cov 5 wEntry.S1 [] = true ∧
     entry.dirty.all (covered σCov [] entry cov) = true := by heavy_decide
 

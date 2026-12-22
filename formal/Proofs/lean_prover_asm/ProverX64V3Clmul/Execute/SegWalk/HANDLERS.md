@@ -86,17 +86,19 @@ Callees with no proof yet are hypotheses of the theorem, stated as `Spec`s in `C
 
 ## `FrameAddress`, what is done and what is left
 
-Done (`a468958bd1`, `620e11900d`): the cuts, the walks, the six edge lemmas, the contract
-(`FrameAddress.Spec`), the model step, the entry at its cut (`entry_at`), `SegOn.call`.
-Left: `X/Steps.lean` and `X/Proof.lean`, the template's last two steps:
-- entry → 250 (the table does not cover `k`): `SegHeld.abandon`, `SegStep.of_writes`, the
-  `HandlerNext` from the `At2` at `exitNext`;
-- entry → 292 → the cache insert → 309 → 250: `At2.next` with `σCov` (the stride and the first
-  power new read-only regions: `Fresh2` from `GPowAt`'s strides and first powers), then
-  `At2.callS` with the insert's `SegCallPost` (`b-segcache`), `pow_of_words` and `eval_mulT` for
-  the key, `gNote_covered` for the model;
+Done: the cuts, the walks, the six edge lemmas and the leaf facts (`Walks.lean`), the contract
+(`FrameAddress.Spec`), the model step (`Model.lean`), the code's arithmetic (`Arith.lean`), the
+entry at its cut (`Setup.lean`: `entry_at`), `SegOn.call`, and the first exit (`Steps.lean`:
+`abandon_next`, the table not covering `k`: `SegHeld.abandon`, `SegStep.of_writes`).
+Left, in `Steps.lean` and `Proof.lean`:
+- entry → 292 → the cache insert → 309 → 250: `At2.next` with `ok_entryCov` and `σCov` (the
+  stride and the first power, new read-only regions: `Fresh2` from `GPowAt`'s strides and first
+  powers, the aliases from `kHi_eval`), then `At2.callS` with `cacheInsert_seg` (SegCache,
+  `SegWalk/Callee/CacheInsert/Contract.lean`: its `cacheNote` is `gNote_covered`'s once the key is
+  `pow k`, from `pow_of_words` and `eval_mulT`), `SegStep.of_post`, then `ok_insNext` to 250;
 - entry → `ExecError::new` → 281 → 9716: `At2.callS` with `ExecErrorNewSpec`, the niche leaf at
-  286 contradicted by `NewErrAt`'s capacity, `ErrOut` from the `At2` at `exitErr`.
+  286 contradicted by `NewErrAt`'s `cap < 2 ^ 63`, `ErrOut` at 9716;
+- `Proof.lean`: the three leaves of `wEntry` (`At2.walk` from `entry_at`) into `Spec`.
 
 ## The other 20 handlers
 
