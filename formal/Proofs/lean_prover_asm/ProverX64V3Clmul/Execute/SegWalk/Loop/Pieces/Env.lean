@@ -110,6 +110,15 @@ theorem Ctx.loopRegs_pos (c : Ctx) : ∀ r ∈ c.loopRegs, 0 < r.2 := by
     or_false] at hr
   rcases hr with (rfl | rfl | rfl | rfl) | rfl <;> dsimp only [frameReg] <;> decide
 
+omit [Kraken.Labels] in
+/-- The loop's regions in a piece's environment are among those the shared reads keep off. -/
+theorem Ctx.loopRegs_own (c : Ctx) (s : LS) : ∀ r ∈ c.loopRegs, r ∈ s.ownRegions c := by
+  intro r hr
+  simp only [Ctx.loopRegs, List.mem_append, List.mem_singleton] at hr
+  rcases hr with hr | rfl
+  · simp [LS.ownRegions, hr]
+  · simp [LS.ownRegions]
+
 /-- The loop's regions: data memory, not wrapping. -/
 theorem On.loop_ok (h : On c s m) : ∀ r ∈ c.loopRegs, Mapped m.dmem r.1 r.2 ∧ NoWrap r.1 r.2 := by
   intro r hr

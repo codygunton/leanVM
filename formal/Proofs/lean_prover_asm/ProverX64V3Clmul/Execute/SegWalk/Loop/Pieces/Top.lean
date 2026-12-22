@@ -126,13 +126,12 @@ theorem top_piece (hpl : Placed code k) {s0 : LS} {i : Nat} {st : MachineState}
   set hp := (c.lp pc).1 with hhpd
   set sp := (c.lp pc).2 with hspd
   -- The pc's list: its hints at `hp`, its stream indices at `sp`.
-  obtain ⟨j, first, -, -, -, hhp, hfirst, hsp, hLA⟩ := H.listPtrs hpcLt hl
-  obtain ⟨⟨hp', first', w0, -, w16, hall⟩, -⟩ := hLA
-  obtain rfl : hp' = hp := BitVec.eq_of_toNat_eq (LoopEnv.wordAt_unique w0 hhp)
-  obtain rfl : first' = first := LoopEnv.wordAt_unique w16 hfirst
-  obtain ⟨htag, hfields, hsidW⟩ := hall i hi
-  have esp : c.ph.streams + BitVec.ofNat 64 (4 * (first' + i)) = sp + BitVec.ofNat 64 (4 * i) := by
-    rw [hspd, hsp, Nat.mul_add, add_ofNat_add]
+  obtain ⟨-, -, e1, e2, hLA⟩ := H.listAt hpcLt hl
+  obtain ⟨htag, hfields, -, hsidW⟩ := hLA.hint i hi
+  rw [e1] at htag hfields
+  have esp : c.ph.streams + BitVec.ofNat 64 (4 * (c.ph.lfirst (c.ph.atv pc - 1) + i)) =
+      sp + BitVec.ofNat 64 (4 * i) := by
+    rw [hspd, e2, Nat.mul_add, add_ofNat_add]
   rw [esp] at hsidW
   set h := l.hints[i].1 with hh
   set sid := l.hints[i].2 with hsidd
@@ -152,7 +151,7 @@ theorem top_piece (hpl : Placed code k) {s0 : LS} {i : Nat} {st : MachineState}
     refine ⟨fun j hj ↦ (H.readsOk _ (hr j hj)).2.1, hnw, fun r hrm ↦ ?_⟩
     have hrs : r ∈ s.regions c := (c.loopRegs_sublist s).subset hrm
     exact LoopEnv.apart_of_forall hnw (H.disj.1 r hrs) hq0 (c.loopRegs_pos r hrm)
-      fun j hj hin ↦ H.reads _ ⟨r, hrs, hin⟩ (hr j hj)
+      fun j hj hin ↦ H.reads _ ⟨r, c.loopRegs_own s r hrm, hin⟩ (hr j hj)
   -- The jump table.
   have hjtR : (addrOf (segJtLabel 0), 64) ∈ segJtRegions := by simp [segJtRegions, segJtTargets]
   obtain ⟨hjnw, -, -, hjap, -, -⟩ := H.jt.2 _ hjtR
