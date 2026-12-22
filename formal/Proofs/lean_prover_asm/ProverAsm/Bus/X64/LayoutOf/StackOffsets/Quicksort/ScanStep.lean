@@ -25,6 +25,7 @@ set_option Elab.async false
 
 theorem frameCut_a1 : FrameCut a1 := ⟨rfl, fun q hq => by simpa [a1, scanCut] using hq⟩
 theorem frameCut_b1 : FrameCut b1 := ⟨rfl, fun q hq => by simpa [b1, scanCut] using hq⟩
+theorem frameCut_q5 : FrameCut q5 := ⟨rfl, fun q hq => by simpa [q5, scanCut] using hq⟩
 
 /-- The scratch's word that the scan stores `x` to, after the words `ys`. -/
 def slot (q : Nat → Bool) (n : Nat) (ys : List Nat) (x : Nat) : Nat :=
@@ -45,6 +46,22 @@ def PB1 [Kraken.Labels] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : Lis
     (e c sp : BitVec 64) (pp i t : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PB0 L ℓ m0 sizes xs A cur B e c sp pp i t g d ∧ g 35 = BitVec.ofNat 64 (cur.getD i 0) ∧
     g 36 = szA sp (cur.getD i 0) ∧ g 40 = szA sp (cur.getD pp 0)
+
+/-- At the single-word loop's store (`q5`): the scan's facts after `i` words with RCX one word lower
+(ghost 31); the word (ghost 35), its side (ghost 55, `is_less(word, pivot)`), the store's base (ghost
+54, the scratch or RCX) and its slot (ghost 57). -/
+def PQ5 [Kraken.Labels] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
+    (e c sp : BitVec 64) (pp i t : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  LF L ℓ m0 sizes xs A cur B e c g d ∧ 1 ≤ ℓ ∧ Piv cur pp g ∧
+    g 28 = BitVec.ofNat 64 (cur.getD pp 0) ∧ g 43 = sp ∧ g 44 = BitVec.ofNat 64 sizes.length ∧
+    g 30 = g 22 + BitVec.ofNat 64 (8 * i) ∧
+    g 31 = reg m0 .rdx + BitVec.ofNat 64 (8 * (cur.length - (i + 1))) ∧
+    g 32 = BitVec.ofNat 64 ((cur.take i).filter (qP sizes cur pp)).length ∧
+    g 34 = BitVec.ofNat 64 t ∧ i < t ∧ (t = pp ∨ t = cur.length ∧ pp < i) ∧
+    Parts m0 (qP sizes cur pp) cur.length (cur.take i) d ∧ g 33 = g 22 + BitVec.ofNat 64 (8 * t) ∧
+    g 35 = BitVec.ofNat 64 (cur.getD i 0) ∧ g 36 = szA sp (cur.getD i 0) ∧
+    g 40 = szA sp (cur.getD pp 0) ∧ g 55 = Sort4.bitv (qP sizes cur pp (cur.getD i 0)) ∧
+    g 57 = reg m0 .rdx + BitVec.ofNat 64 (8 * slot (qP sizes cur pp) cur.length (cur.take i) (cur.getD i 0))
 
 /-- A word of `cur` read from a region at `cur`'s word `i`, at the offset of word `i + j`. -/
 theorem load_cur [Kraken.Labels] {E : Env} {r n : Nat} {v : BitVec 64} {cur : List Nat} {i j : Nat}
@@ -349,6 +366,152 @@ theorem b0_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S 
       exact (ev_sizeAt (x := .var 35) h43' hP'.2.1).trans hP'.2.2.1.symm
     · rw [base_of (B := b1) (r := 7) (j := 40) (n := 8) rfl, z0, BitVec.add_zero]
       exact (ev_sizeAt (x := .var 28) h43' hP'.1.1.2.2.2.1).trans hP'.2.2.2.symm
+
+/-! ## The single-word loop's side -/
+
+/-- **`q5`'s regions**: the scan's word, its size's word and the pivot's (read only), its slot. -/
+theorem q5_regs (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {g : Nat → BitVec 64}
+    {A cur B : List Nat} (hperm : (A ++ cur ++ B).Perm xs) (hclo : Clo m0 e c g)
+    (e17 : g 17 = rspOf m0 - BitVec.ofNat 64 128)
+    (e22 : g 22 = reg m0 .rdi + BitVec.ofNat 64 (8 * A.length)) {i pp j : Nat}
+    (e30 : g 30 = g 22 + BitVec.ofNat 64 (8 * i)) (hi : i < cur.length) (hpp : pp < cur.length)
+    (e36 : g 36 = szA sp (cur.getD i 0)) (e40 : g 40 = szA sp (cur.getD pp 0))
+    (e57 : g 57 = reg m0 .rdx + BitVec.ofNat 64 (8 * j)) (hj : j < cur.length) :
+    RegsOk σ S m0 q5 g ∧ BornApart q5 g := by
+  obtain ⟨-, -, -, -, -, -, hk, -⟩ := pre_parts hpre
+  have hlen : (A ++ cur ++ B).length = xs.length := hperm.length_eq
+  simp only [List.length_append] at hlen
+  have hw : ∀ j < cur.length, cur.getD j 0 < sizes.length := fun j hj =>
+    (cur_word hpre hperm (getD_mem hj)).1
+  refine regs_of hpre hclo e17 rfl (by decide) (by decide) (fun r hr b n hbr => ?_)
+    (fun r r2 b b2 n n2 hlt hr hr2 hb hb2 => ?_)
+  · match r, hbr with
+    | 5, hbr =>
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hbr).symm
+      show RegionOk σ S m0 q5 5 (g 30) (8 * 1)
+      rw [e30, e22]
+      exact cur_born hpre hperm (m := 1) (by decide) (by decide) (by decide) (by omega)
+    | 6, hbr =>
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hbr).symm
+      rw [e36]; exact size_regionOk hpre (by decide) (by decide) (hw _ hi)
+    | 7, hbr =>
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hbr).symm
+      rw [e40]; exact size_regionOk hpre (by decide) (by decide) (hw _ hpp)
+    | 8, hbr =>
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hbr).symm
+      show RegionOk σ S m0 q5 8 (g 57) (8 * 1)
+      rw [e57]
+      exact s_born hpre (by decide) (by decide) (by decide) (by omega)
+    | r + 9, hbr => cases hbr
+  · simp only [q5, scanCut, List.mem_cons, List.not_mem_nil, or_false] at hr hr2
+    obtain ⟨rfl, rfl⟩ : r = 5 ∧ r2 = 8 := by omega
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb).symm
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb2).symm
+    show Apart (g 30) (8 * 1) (g 57) (8 * 1)
+    rw [e30, e22, e57, cur_addr]
+    exact vs_apart hpre (by omega) (by omega) (by decide) (by decide)
+
+omit [Host] in
+/-- `-8 + (b + 8 (y + 1)) = b + 8 y`. -/
+theorem sub8 (b : BitVec 64) (y : Nat) :
+    BitVec.ofNat 64 18446744073709551608 + (b + BitVec.ofNat 64 (8 * (y + 1))) =
+      b + BitVec.ofNat 64 (8 * y) := by
+  rw [Nat.mul_succ, ← addr_add, BitVec.add_comm, BitVec.add_assoc,
+    show BitVec.ofNat 64 8 + BitVec.ofNat 64 18446744073709551608 = 0#64 by decide, BitVec.add_zero]
+
+/-- **The single-word loop's side**: `is_less(word, pivot)`, the store's base and slot (`q5`). -/
+theorem b1_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S σ L sizes xs e c sp m0)
+    {ℓ pp i t : Nat} {A cur B : List Nat} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) b1
+      (Pq rt σ S m0 b1 (PB1 L ℓ m0 sizes xs A cur B e c sp pp i t)) g st) :
+    Eventually (step1 Host.exe) (fun st =>
+      (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) q5
+        (Pq rt σ S m0 q5 (PQ5 L ℓ m0 sizes xs A cur B e c sp pp i t)) g st) ∨ AtStop st) st := by
+  obtain ⟨-, -, hreg, -, hP⟩ := hA.p
+  obtain ⟨⟨⟨hlf, hℓ0, hpv, e28, e43, e44, e30, e31, e32, e34, -, ht, hparts⟩, e33, hit⟩, e35, e36, e40⟩ :=
+    _root_.id hP
+  have htn : t ≤ cur.length := by have := hpv.1; rcases ht with h | ⟨h, -⟩ <;> omega
+  obtain ⟨hclo, ⟨e22, -, -, hperm, -⟩, -⟩ := _root_.id hlf
+  have hkeep := keeps_at hpre hS hA frameCut_b1
+  set E := b1.envAt k g st.data with hE
+  set q := qP sizes cur pp
+  set x := cur.getD i 0
+  have hwx := cur_word hpre hperm (getD_mem (show i < cur.length by omega))
+  have hwp := cur_word hpre hperm (getD_mem hpv.1)
+  have L6 : E.load 6 0 8 = BitVec.ofNat 64 (sizes.getD x 0) :=
+    load_size' hpre (show E.regions[6]? = some (szA sp x, 8) by rw [← e36]; rfl) hkeep hwx.1
+  have L7 : E.load 7 0 8 = BitVec.ofNat 64 (sizes.getD (cur.getD pp 0) 0) :=
+    load_size' hpre (show E.regions[7]? = some (szA sp (cur.getD pp 0), 8) by rw [← e40]; rfl)
+      hkeep hwp.1
+  have hless : Sort4.isLessV ((Sym.load 7 0 8).eval E) ((Sym.load 6 0 8).eval E) ((Sym.var 35).eval E)
+      ((Sym.var 28).eval E) = q x := by
+    rw [show (Sym.load 7 0 8).eval E = E.load 7 0 8 from rfl,
+      show (Sym.load 6 0 8).eval E = E.load 6 0 8 from rfl, L6, L7,
+      show (Sym.var 35).eval E = g 35 from rfl, show (Sym.var 28).eval E = g 28 from rfl, e35, e28,
+      isLessV_key sizes hwx.2 hwp.2 (size_lt hpre _) (size_lt hpre _)]
+    rfl
+  have hlr := List.length_eq_length_filter_add (l := cur.take i) q
+  rw [List.length_take, Nat.min_eq_left (by omega)] at hlr
+  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wB1 ⟨trivial, trivial⟩ ?_
+  refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
+  have hk' := keeps_leaf hpre hS hA frameCut_b1 hreg.bornVS hm (ww_of_edgeOkF okB1Q5).1
+  have e17' := e17_edge hA okB1Q5
+  set g' := gOf σB1Q5 E with hg'
+  have f : ∀ j, j ∈ lfJ ++ [28, 30, 32, 33, 34, 35, 36, 40, 43, 44] → g' j = g j := fix_of (by decide)
+  have fl : ∀ j, j ∈ lfJ → g' j = g j := fun j hj => f j (List.mem_append_left _ hj)
+  have e31' : g' 31 = reg m0 .rdx + BitVec.ofNat 64 (8 * (cur.length - (i + 1))) := by
+    show BitVec.ofNat 64 18446744073709551608 + g 31 = _
+    rw [e31, show cur.length - i = cur.length - (i + 1) + 1 by omega]
+    exact sub8 _ _
+  have e55' : g' 55 = Sort4.bitv (q x) := by
+    show (Sort4.lessBit (.load 7 0 8) (.load 6 0 8) (.var 35) (.var 28)).eval E = _
+    rw [Sort4.eval_lessBit, hless]
+  have e57' : g' 57 = reg m0 .rdx + BitVec.ofNat 64 (8 * slot q cur.length (cur.take i) x) := by
+    show (add64 (Sym.ite (lessId (.load 7 0 8) (.load 6 0 8) (.var 35) (.var 28)) (.var 3)
+      (add64 (.lit 18446744073709551608) (.var 31))) (.bin .mul .W64 (.var 32) (.lit 8))).eval E = _
+    rw [ev_add, ev_mulLit (a := .var 32) (show (Sym.var 32).eval E = _ from e32)]
+    show (if (lessId (.load 7 0 8) (.load 6 0 8) (.var 35) (.var 28)).eval E then g 3 else
+      BitVec.ofNat 64 18446744073709551608 + g 31) + _ = _
+    rw [lessId_eval, hless, show g 3 = reg m0 .rdx from hA.fixed.regs .rdx, slot]
+    by_cases hq : q x
+    · simp only [hq, ↓reduceIte]; rw [Nat.mul_comm]
+    · simp only [hq, Bool.false_eq_true, ↓reduceIte]
+      rw [e31, show cur.length - i = cur.length - (i + 1) + 1 by omega, sub8, addr_add]
+      congr 2
+      omega
+  have hP' : PQ5 L ℓ m0 sizes xs A cur B e c sp pp i t g' st'.data := by
+    have hfr : ∀ a, VS m0 a → st'.data.dmem.get? a = st.data.dmem.get? a := fun a ha =>
+      frame_kept hpre hS hA frameCut_b1 hm wrB1 (a := a) ha
+    have hlen : (A ++ cur ++ B).length = xs.length := hperm.length_eq
+    simp only [List.length_append] at hlen
+    have := (pre_parts hpre).2.2.2.2.2.2.1
+    refine ⟨(hlf.keep hpre hfr).ghosts fl, hℓ0, hpv.ghosts fl, ?_, ?_, ?_, ?_, e31', ?_, ?_,
+      by omega, ht, hparts.keep hpre (by simp) (by omega) hfr, ?_, ?_, ?_, ?_, e55', e57'⟩ <;>
+      rw [f _ (by decide)]
+    exacts [e28, e43, e44, by rw [f 22 (by decide)]; exact e30, e32, e34,
+      by rw [f 22 (by decide)]; exact e33, e35, e36, e40]
+  have hslot : slot q cur.length (cur.take i) x < cur.length := by
+    unfold slot; split <;> omega
+  obtain ⟨hlf', -, -, e28', e43', -, e30', -, -, -, -, -, -, -, e35', e36', e40', -⟩ := _root_.id hP'
+  obtain ⟨hreg', hba'⟩ := q5_regs hpre hperm hlf'.1 e17' hlf'.2.1.1 e30' (by omega)
+    hpv.1 e36' e40' e57' hslot
+  refine .done _ (.inl ⟨g', next_at hpre hS hA frameCut_b1 frameCut_q5 (by decide) hm hpc okB1Q5
+    hreg' hba' (fun q hq => ?_) (fun q hq => by cases hq) hP'⟩)
+  set E' := q5.envAt k g' st'.data
+  have z0 : BitVec.ofInt 64 0 = 0#64 := rfl
+  have h43' : E'.vars 43 = sp := e43'
+  change q ∈ clos2 ++ _ at hq
+  rcases List.mem_append.mp hq with hq | hq
+  · exact clos2_al hpre (B := q5) rfl e17' hlf'.1 hk' q hq
+  simp only [dAl, List.mem_cons, List.not_mem_nil, or_false] at hq
+  rcases hq with rfl | rfl | rfl | rfl
+  · exact al_var (B' := q5) (r := 5) 8 rfl
+  · rw [base_of (B := q5) (r := 6) (j := 36) (n := 8) rfl, z0, BitVec.add_zero]
+    exact (ev_sizeAt (x := .var 35) h43' e35').trans e36'.symm
+  · rw [base_of (B := q5) (r := 7) (j := 40) (n := 8) rfl, z0, BitVec.add_zero]
+    exact (ev_sizeAt (x := .var 28) h43' e28').trans e40'.symm
+  · rw [base_of (B := q5) (r := 8) (j := 57) (n := 8) rfl, z0, BitVec.add_zero]
+    rfl
 
 end
 
