@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.ReadPush
 public import ProverX64V3Clmul.Execute.WalkMem.Callees
 public import ProverX64V3Clmul.Execute.WalkMem.Jt
 public import ProverX64V3Clmul.Execute.WalkMem.E2.PutCell
+public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Tail.Bumps
 
 /-!
 # `walk::<Mem>`'s inlined `Machine::read` (x86-64): the store walk to the push's end
@@ -57,13 +58,14 @@ def storeLeafB (lim : List (Nat × Nat × Nat)) (tc tm : Sym) (S : SState) : Boo
     decide (S.reg .rsp = some (.ptr 0 8))
 
 /-- **A store walk's leaf** (see the module doc); the not-written ones with the unwritten reads'
-length (the `Mem`'s `40`) in `rl`. -/
-def readLeafB (iK iP iO : Nat) (pageC : SBool) (rl : Reg64) (lim : List (Nat × Nat × Nat))
-    (tc tm : Sym) (lf : Leaf) : Bool :=
+length (the `Mem`'s `40`) in `rl`; the written ones with the `Mem`'s pointer in `rm`. -/
+def readLeafB (iK iP iO : Nat) (pageC : SBool) (rl : Reg64) (rm : List Reg64)
+    (lim : List (Nat × Nat × Nat)) (tc tm : Sym) (lf : Leaf) : Bool :=
   match lf.stop with
   | .at i =>
     if i = 8083 then decide ((pageC, true) ∈ lf.conds)
-    else if i = iK then decide ((stC, true) ∈ lf.conds) && storeLeafB lim tc tm lf.S
+    else if i = iK then decide ((stC, true) ∈ lf.conds) && storeLeafB lim tc tm lf.S &&
+      rm.all (fun r ↦ decide (lf.S.reg r = some (.ptr 2 0)))
     else if i = iP then decide ((stC, false) ∈ lf.conds) && decide ((roomC, true) ∈ lf.conds) &&
       storeLeafB lim tc tm lf.S && decide (lf.S.reg rl = some (.load 2 40 8))
     else if i = iO then decide ((stC, false) ∈ lf.conds) && decide ((roomC, false) ∈ lf.conds) &&
@@ -79,13 +81,14 @@ def growLeafB (rl : Reg64) (keep : List Reg64) (S : SState) : Bool :=
     (rl :: keep).all (fun r ↦ decide (S.reg r = some (.reg r)) && calleeSaved r)
 
 /-- **The push's leaf**: the length (the `Mem`'s `40`) `rl` plus one, the slot (region `5`) `ta`;
-RSP `R`; `keep` kept. -/
-def pushLeafB (rl : Reg64) (keep : List Reg64) (ta : Sym) (S : SState) : Bool :=
+RSP `R`; `keep` kept, `rm` the `Mem`'s pointer. -/
+def pushLeafB (rl : Reg64) (keep rm : List Reg64) (ta : Sym) (S : SState) : Bool :=
   writesWithin S [(2, 40, 48), (5, 0, 4)] &&
     (List.range 8).all (fun i ↦
       decide (findWrite 2 (40 + i) S.mem = some (.bin .add .W64 (.reg rl) (.lit 1), i))) &&
     (List.range 4).all (fun i ↦ decide (findWrite 5 i S.mem = some (ta, i))) &&
-    decide (S.reg .rsp = some (.ptr 0 8)) && keep.all (fun r ↦ decide (S.reg r = some (.reg r)))
+    decide (S.reg .rsp = some (.ptr 0 8)) && keep.all (fun r ↦ decide (S.reg r = some (.reg r))) &&
+    rm.all (fun r ↦ decide (S.reg r = some (.ptr 2 0)))
 
 section
 variable {lim : List (Nat × Nat × Nat)} {tc tm : Sym} {S : SState}
@@ -110,15 +113,16 @@ theorem growLeafB_spec {rl : Reg64} {keep : List Reg64} (h : growLeafB rl keep S
   obtain ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩ := h
   exact ⟨h1, h2, h3, h4, fun r hr ↦ by simpa using List.all_eq_true.mp h5 r hr⟩
 
-theorem pushLeafB_spec {rl : Reg64} {keep : List Reg64} {ta : Sym}
-    (h : pushLeafB rl keep ta S = true) :
+theorem pushLeafB_spec {rl : Reg64} {keep rm : List Reg64} {ta : Sym}
+    (h : pushLeafB rl keep rm ta S = true) :
     writesWithin S [(2, 40, 48), (5, 0, 4)] = true ∧
       (∀ i < 8, findWrite 2 (40 + i) S.mem = some (.bin .add .W64 (.reg rl) (.lit 1), i)) ∧
       (∀ i < 4, findWrite 5 i S.mem = some (ta, i)) ∧ S.reg .rsp = some (.ptr 0 8) ∧
-      ∀ r ∈ keep, S.reg r = some (.reg r) := by
+      (∀ r ∈ keep, S.reg r = some (.reg r)) ∧ ∀ r ∈ rm, S.reg r = some (.ptr 2 0) := by
   simp only [pushLeafB, Bool.and_eq_true, decide_eq_true_eq] at h
-  obtain ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩ := h
-  refine ⟨h1, fun i hi ↦ ?_, fun i hi ↦ ?_, h4, fun r hr ↦ by simpa using List.all_eq_true.mp h5 r hr⟩
+  obtain ⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩ := h
+  refine ⟨h1, fun i hi ↦ ?_, fun i hi ↦ ?_, h4, fun r hr ↦ by simpa using List.all_eq_true.mp h5 r hr,
+    fun r hr ↦ by simpa using List.all_eq_true.mp h6 r hr⟩
   · simpa using List.all_eq_true.mp h2 i (List.mem_range.mpr hi)
   · simpa using List.all_eq_true.mp h3 i (List.mem_range.mpr hi)
 
@@ -132,16 +136,16 @@ variable [Host] {k : Nat} {c : Ctx} {s : LS} {L : Nat}
 loop at `s` at `m`, the cell `a` below `used` (its count below `u32::MAX`), the store walk from
 `Sin` at `i1` in the cell's environment, whose page check `pageC` fails: at `iK` the loop at the
 `Mem` `(s.mem.read a).2.2` (the runtime, the `Mem`'s headers and `TABLE` perhaps the callee's), a
-step from `m`, the fixed locals kept, and a store leaf `S` at `m1` whose registers `keep` and frame
+step from `m`, the fixed locals kept, the registers `rm` the `Mem`'s pointer, and a store leaf `S` at `m1` whose registers `keep` and frame
 above `R` the machine still holds; `m1` changed the frame only in `lim`. -/
 theorem On.read_step (hpl : Placed ExecuteMem.code k) (hgo : ReadsGrowOneSpec c.rt c.S)
     (hbaby : BabyBlocksPos) {m : MachineData} (h : On c s L m) {a : Nat} (ha : a < s.mem.used)
     (ha32 : a < 2 ^ 32) (hcnt : (s.mem.cells a).count + 1 < 2 ^ 32)
     {cuts : List Nat} {i1 iK iP iO : Nat} {Sin : SState} {lv : List Leaf} {pageC : SBool}
-    {rl : Reg64} {lim : List (Nat × Nat × Nat)} {tc tm : Sym}
+    {rl : Reg64} {rm : List Reg64} {lim : List (Nat × Nat × Nat)} {tc tm : Sym}
     (hm : Match (c.env m (E3.cellEx s.hm a) [5] 0) Sin m)
     (hwR : run ExecuteMem.code jt cuts i1 Sin = some lv)
-    (hlv : lv.all (readLeafB iK iP iO pageC rl lim tc tm) = true)
+    (hlv : lv.all (readLeafB iK iP iO pageC rl rm lim tc tm) = true)
     (hpage : pageC.eval (c.env m (E3.cellEx s.hm a) [5] 0) = false)
     (htc : ∀ {env : Env} {u : Nat}, env.load 6 24 4 = BitVec.ofNat 64 u → u + 1 < 2 ^ 32 →
       tc.eval env = BitVec.ofNat 64 (u + 1))
@@ -153,7 +157,7 @@ theorem On.read_step (hpl : Placed ExecuteMem.code k) (hgo : ReadsGrowOneSpec c.
       some [⟨[], SO, .call u32GrowOneLabel iP⟩])
     (hO : growLeafB rl keep SO = true)
     (hwP : run ExecuteMem.code jt [iK] iP (pushS rl) = some [⟨[], SP, .at iK⟩])
-    (hP : pushLeafB rl keep ta SP = true)
+    (hP : pushLeafB rl keep rm ta SP = true)
     (hta : ∀ (S : SState) (m1 m' : MachineData) (ex : List Region) (ret : BitVec 64),
       Match (c.env m (E3.cellEx s.hm a) [5] 0) S m1 → (∀ r ∈ keep, reg m' r = reg m1 r) →
       (∀ p, InRange c.R walkFrame p → m'.dmem.get? p = m1.dmem.get? p) →
@@ -165,7 +169,7 @@ theorem On.read_step (hpl : Placed ExecuteMem.code k) (hgo : ReadsGrowOneSpec c.
       s'.es = s.es → s'.rh = s.rh → s'.hk = s.hk →
       On c s' L st'.data → Step c s s' [] m st'.data → KeepsSlots c m st'.data →
       Match (c.env m (E3.cellEx s.hm a) [5] 0) S m1 →
-      (∀ r ∈ keep, reg st'.data r = reg m1 r) →
+      (∀ r ∈ keep, reg st'.data r = reg m1 r) → (∀ r ∈ rm, reg st'.data r = c.ma) →
       (∀ p, InRange c.R walkFrame p → st'.data.dmem.get? p = m1.dmem.get? p) →
       (∀ p, InRange (c.R - 8#64) frameBytes p →
         ¬ limW (c.env m (E3.cellEx s.hm a) [5] 0) lim p → m1.dmem.get? p = m.dmem.get? p) →
@@ -205,7 +209,7 @@ theorem On.read_step (hpl : Placed ExecuteMem.code k) (hgo : ReadsGrowOneSpec c.
         (s.mem.read a).2.2 := fun hw ↦ by
     rw [read_eq_readMid ha, ite_eq_right hw]; rfl
   obtain ⟨gw, gfree, grsp, grdi, gregs⟩ := growLeafB_spec hO
-  obtain ⟨pw, pwl, pws, prsp, pregs⟩ := pushLeafB_spec hP
+  obtain ⟨pw, pwl, pws, prsp, pregs, pma⟩ := pushLeafB_spec hP
   -- The store, from a leaf: `On` at `readMid`.
   have store : ∀ {S : SState} {m1 : MachineData}, Match env S m1 → storeLeafB lim tc tm S = true →
       On c { s with mem := readMid s.mem a } L m1 ∧
@@ -245,7 +249,7 @@ theorem On.read_step (hpl : Placed ExecuteMem.code k) (hgo : ReadsGrowOneSpec c.
       m1 S hpc3 (by rw [hs2]; exact hNW hnw) hr hks hes hrh hhk hon3
       (Step.trans h hon2 hstep2 hstep3)
       (fun p hp ↦ (hfr3 p (local_inFrame hnwF (hl := false) (.inl hp))).trans (hkeep2 p hp)) hm1
-      (fun r hr ↦ (hr3 r hr).trans (hkr r hr))
+      (fun r hr ↦ (hr3 r hr).trans (hkr r hr)) (fun r hr ↦ E4.Deref.Tail.reg_ma hm3 (pma r hr))
       (fun p hp ↦ (hfr3 p (E2.frame_of_walk hnwF hp)).trans (hfa p hp)) hfr1
   subst hst
   have hat : ∀ lf ∈ lv, ∃ i, lf.stop = .at i := fun lf hlf ↦ by
@@ -267,13 +271,15 @@ theorem On.read_step (hpl : Placed ExecuteMem.code k) (hgo : ReadsGrowOneSpec c.
       exact absurd hp (by decide)
     · -- Written: on to `iK`.
       subst h2
-      obtain ⟨hcw, hb⟩ := hb
+      obtain ⟨⟨hcw, hb⟩, hrm⟩ := hb
       have hw : (s.mem.cells a).state = .written := by
         have := (mem_of_allOf hc1 hcw).symm.trans hstE
         exact (stateCode_eq_two _).1 (of_decide_eq_true this.symm)
       obtain ⟨hon1, hstep1, hkeep1, hfr1⟩ := store hm1 hb
       exact cont st1 { s with mem := readMid s.mem a } st1.data lf.S hpc1 (hW hw) rfl rfl rfl rfl rfl hon1 hstep1 hkeep1 hm1
-        (fun _ _ ↦ rfl) (fun _ _ ↦ rfl) hfr1
+        (fun _ _ ↦ rfl)
+        (fun r hr ↦ E4.Deref.Tail.reg_ma hm1 (by simpa using List.all_eq_true.mp hrm r hr))
+        (fun _ _ ↦ rfl) hfr1
     · -- Not written, the `Vec` with room: the push.
       subst h3
       obtain ⟨⟨⟨hcw, hcr⟩, hb⟩, hrl⟩ := hb
