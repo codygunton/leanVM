@@ -24,7 +24,8 @@ namespace ProverX64V3Clmul.Execute.WalkMem
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.SegRun (runBytes walkResBytes)
-open ProverX64V3Clmul.Hints (GPowHdr tableNew TableStep OffTable)
+open ProverX64V3Clmul.Hints (GPowHdr tableNew TableStep OffTable TableMem tableLabel tableBytes lookupLabels
+  vtableLabel)
 open ProverAsm.Model.Hints (GPow babyTable)
 open ProverX64V3Clmul.Hints (inRange_off0)
 
@@ -440,6 +441,16 @@ theorem heldReads_of_Y {p : BitVec 64} (hp : HeldReadsY c s p) : HeldReads c s p
   · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl h)))))))))
   · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr h))))))))))
 
+omit [Host] in
+/-- **A swap of some of the loop's blocks**, the others kept live and none of the swapped. -/
+theorem liveSwap_call {σ σ' : RtState} {A O N T E : List Region} (hls : LiveSwap σ σ' A (N ++ T ++ E))
+    (hO : ∀ b ∈ O, b ∈ σ.live ∧ b ∉ A) : LiveSwap σ σ' (A ++ O) (N ++ O ++ T ++ E) := by
+  intro b
+  rw [hls b]
+  simp only [List.mem_append]
+  have := hO b
+  tauto
+
 /-- **The loop after a call on the `Mem`**: from the loop's state `s` at `m0`, the handler spills
 frame bytes and the hint name (`W0`, off what `Held` reads and the fixed locals) and calls the
 `Mem`'s callee (RSP `R - 8`); the callee returns in `MemCallPost`, its own writes `Wc` frame bytes
@@ -576,8 +587,9 @@ theorem On.of_memCall {L : Nat} {m0 m m' : MachineData} (h : On c s L m0)
       InRange (c.R - 8#64) frameBytes p ∧
         ¬ InRange (c.R - BitVec.ofNat 64 (c.S + 8)) (c.S + 8) p := by
     intro o n p ho hn hp
+    have hn0 : 0 < n := by unfold InRange at hp; omega
     have e1 : (c.slot o).toNat = c.R.toNat + o := by
-      unfold Ctx.slot; exact toNat_add_of_lt (by omega)
+      unfold Ctx.slot; exact toNat_add_of_lt (a := c.R) (i := o) (by omega)
     rw [KeccakGkr.inRange_num (n := n) e1 (by omega)] at hp
     rw [KeccakGkr.inRange_num (n := frameBytes) hN2 (by omega),
       KeccakGkr.inRange_num (n := c.S + 8) hN1 (by omega)]
@@ -598,14 +610,14 @@ theorem On.of_memCall {L : Nat} {m0 m m' : MachineData} (h : On c s L m0)
       or_false] at hq
     rcases hq with ⟨l, hl, rfl⟩ | rfl | rfl
     · obtain ⟨hb, -, hnw, hap, hown⟩ := hcs0.1 l hl
-      exact ⟨hnw, by decide, fun p hp ↦ ⟨mapped_byte (fun i hi ↦ by
+      exact ⟨hnw, Nat.succ_pos _, fun p hp ↦ ⟨mapped_byte (fun i hi ↦ by
           rw [hb i (by simpa [Field.Inv.spillBytes] using hi)]; rfl) hp,
         of_byte (P := fun p ↦ ¬ s.σ.own p) hown hp⟩, fun r hr ↦ (H.consts r hr).1 l hl, hst hap⟩
     · obtain ⟨hnw, hap, hown⟩ := hcs0.2.2
-      exact ⟨hnw, by decide, fun p hp ↦ ⟨mapped_byte (frob_mapped hcs0.2.1) hp,
+      exact ⟨hnw, Nat.succ_pos _, fun p hp ↦ ⟨mapped_byte (frob_mapped hcs0.2.1) hp,
         of_byte (P := fun p ↦ ¬ s.σ.own p) hown hp⟩, fun r hr ↦ (H.consts r hr).2, hst hap⟩
     · obtain ⟨hnw, hap, hown⟩ := hvo0
-      exact ⟨hnw, by decide, fun p hp ↦ ⟨mapped_byte hvt0.1.1 hp,
+      exact ⟨hnw, Nat.succ_pos _, fun p hp ↦ ⟨mapped_byte hvt0.1.1 hp,
         of_byte (P := fun p ↦ ¬ s.σ.own p) hown hp⟩, fun r hr ↦ H.vtable r hr, hst hap⟩
   have keepC : ∀ q ∈ constRegs, ∀ p, InRange q.1 q.2 p →
       m'.dmem.get? p = m0.dmem.get? p ∧ ¬ σ'.own p := fun q hq ↦
@@ -665,17 +677,17 @@ theorem On.of_memCall {L : Nat} {m0 m m' : MachineData} (h : On c s L m0)
     intro b hb
     have hbs : b ∈ s.blocks := by rw [LS.blocks_eq]; exact List.mem_append_right _ hb
     refine ⟨(H.live b hbs).1, fun hbm ↦ ?_⟩
-    have := hcross b (List.mem_append_right _ hb) b (List.mem_cons_of_mem _ hbm)
-    have := H.pos b hbs
-    unfold Apart at *
+    have h1 := hcross b (List.mem_append_right _ hb) b (List.mem_cons_of_mem _ hbm)
+    have h2 := H.pos b hbs
+    unfold Apart at h1
     omega
   -- **The step.**
   have hstep : Step c s { s with σ := σ', mem := x', hm := hm', tb := tb' } eb m0 m' := by
-    refine ⟨hF, fun b ↦ ?_, fun b hb ↦ ?_, hts, rfl, rfl, rfl, rfl⟩
-    · rw [hls b]
-      simp only [LS.blocks_eq, hob, List.mem_append]
-      have := @hOther b
-      tauto
+    refine ⟨hF, ?_, fun b hb ↦ ?_, hts, rfl, rfl, rfl, rfl⟩
+    · have e2 : ({ s with σ := σ', mem := x', hm := hm', tb := tb' } : LS).blocks =
+          hm'.blocks x' ++ s.otherBlocks := LS.blocks_eq _
+      rw [LS.blocks_eq s, e2]
+      exact liveSwap_call hls fun b hb ↦ hOther hb
     · simp only [LS.blocks_eq, hob, List.mem_append] at hb
       rcases hb with ((hb | hb) | hb) | hb
       · rcases hhd b (List.mem_append_left _ hb) with h' | hd
