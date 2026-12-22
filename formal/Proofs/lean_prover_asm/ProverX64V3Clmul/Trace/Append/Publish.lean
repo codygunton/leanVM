@@ -11,7 +11,8 @@ After the chunk pointers (`Copy.lean`), a table's dispatch hands its job to the 
 (`ProverX64V3Clmul.Runtime.Publish` lists the sequence). The tables' publications are one code but
 for a few places (`PubTbl.lean`); a step's proof is stated for a table `t` about `t`'s walks' leaves
 (`PubLeaves.lean`), each fact it reads off a leaf checked for each table (`Tbl.pub_ok`, ...). The
-job's head is proved for all but `XOR`'s, which calls `__tls_get_addr`. For the `SET` table
+job's head is proved here for all but `XOR`'s, which calls `__tls_get_addr` (`PubXor.lean`); the
+rest of the publication from `POOL` (`pub_pool`) for all. For the `SET` table
 (`setPSeg`, from `.LBB507_254`):
 
 - `pub` (0): `dst`'s `Vec` `{C, dp, C}` at `F + 104`, the closure's environment `e` at `F + 136`
@@ -64,6 +65,10 @@ theorem fb_ofInt (F : BitVec 64) {x : Int} (o : Nat) (h : BitVec.ofInt 64 x = 8#
     F - 8#64 + BitVec.ofInt 64 x = slot F o := by
   rw [h, ← BitVec.add_assoc, BitVec.sub_add_cancel]
   rfl
+
+theorem slot_add_eq (F : BitVec 64) (o i : Nat) : slot F o + BitVec.ofNat 64 i = slot F (o + i) := by
+  unfold slot
+  rw [add_ofNat_add_ofNat]
 
 /-- A byte written reads back as a 1-byte word. -/
 theorem wordAt1_of_bytesAt {d : DataMem} {a x : BitVec 64}
@@ -131,9 +136,10 @@ def PNAt (t : Tbl) (F : BitVec 64) (n : Nat) (m : MachineData) : Prop :=
   | some o => WordAt m.dmem (slot F o) 8 n
   | none => reg m .r15 = BitVec.ofNat 64 n ∧ n < 2 ^ 64
 
-/-- `IN_TASK`'s address `it` at the job: R12, or the frame's word at `F + 8` (`KECCAK`). -/
+/-- `IN_TASK`'s address `it` at the job: R12, or the frame's word at `F + 8` (`KECCAK`); `XOR`'s job
+computes it (`__tls_get_addr`). -/
 def ItAt (t : Tbl) (F it : BitVec 64) (m : MachineData) : Prop :=
-  if t = .kec then WordAt m.dmem (slot F 8) 8 it.toNat else reg m .r12 = it
+  if t = .kec then WordAt m.dmem (slot F 8) 8 it.toNat else if t = .xor then True else reg m .r12 = it
 
 /-- The dispatch lock's address `p + 536`: in the frame's word at `Tbl.lockSlot`, or RBX (`KECCAK`). -/
 def LockAt (t : Tbl) (F p : BitVec 64) (m : MachineData) : Prop :=
@@ -379,7 +385,7 @@ theorem pub_head (t : Tbl) (ht : t ≠ .xor) {k : Nat} (hp : Placed t.pseg k) {r
         rw [hrsp, fb_add8]
       · show reg st.data .r12 = it + BitVec.ofInt 64 0
         have hit' : reg st.data .r12 = it := by
-          have := hit; unfold ItAt at this; simpa [hk] using this
+          have := hit; unfold ItAt at this; simpa [hk, ht] using this
         rw [hit', add_ofInt_zero]
   have hL1 : env.load 1 0 1 = BitVec.ofNat 64 0 :=
     eval_load (by show WordAt st.data.dmem (it + BitVec.ofNat 64 0) 1 0; rw [add_ofNat_zero, hd0]; exact hpub.inTask)
@@ -1625,6 +1631,32 @@ theorem pub_call (t : Tbl) {k : Nat} (hp : Placed t.pseg k) {rt : Runtime} {S Sw
         exact this hq) hnl]
     exact harr q hq
 
+/-- **The job published, from `POOL`** (`Tbl.pPool`): the dispatch lock, the job's words, the wake loop
+and `drain(p)` called with its precondition (`PCall`). -/
+theorem pub_pool (t : Tbl) {k kw : Nat} (hp : Placed t.pseg k) (hpw : Placed t.wseg kw)
+    {rt : Runtime} {S Sw Sd : Nat} {F it cell : BitVec 64} {T w0 : Nat} {σ : RtState} {n C : Nat}
+    {dp : BitVec 64} {d0 : DataMem} (hy : PHyp t rt S Sw Sd F it cell T w0 σ d0) {p wp : BitVec 64}
+    (hpp : PPool t S F it cell p wp T σ d0) (hwake : FutexWakeSpec Sw)
+    {st : MachineState} (h : P25 t k F it n C dp T d0 st) :
+    Eventually (step1 Host.exe) (PCall t k Sd rt σ F it cell n C dp p wp T w0 Sw d0) st := by
+  refine Eventually.bind (pub_lock t hp hy hpp h) fun st2 h2 ↦ ?_
+  obtain ⟨harr, hc⟩ := wctx_of (Sw := Sw) hy hpp h2.2.2.1
+  have hpa := h2.2.2.1
+  have hgot := hy.rt.2.2.1 "syscall" (by simp [runtimeSyms])
+  have hgotW : WordAt st2.data.dmem (gotAddr "syscall") 8 (Kraken.label! "syscall").toBitVec.toNat :=
+    hgot.1.of_agree fun i hi ↦ hpa.2.2.2.2.2 _ fun h ↦ by
+      rcases h with h | h | h
+      · exact hy.got "syscall" (by simp [runtimeSyms]) i hi (frameW_low hy.frame h)
+      · exact hy.pub.itGot "syscall" (by simp [runtimeSyms]) i hi (by
+          rw [eq_of_inRange_one h]; exact inRange_off0 (n := 1) (i := 0) (by decide) (by decide) |>
+            fun h ↦ by rwa [add_ofNat_zero] at h)
+      · exact hpp.pre.got "syscall" (by simp [runtimeSyms]) i hi (.inl h)
+  have hpm : Mapped st2.data.dmem p poolBytes ∧ NoWrap p poolBytes :=
+    ⟨fun i hi ↦ hpa.2.2.2.2.1 _ ((PoolAt.bytes hpp.pre.pool).1 i hi), (PoolAt.bytes hpp.pre.pool).2⟩
+  refine Eventually.bind (wake0 t hpw h2 hc hpm ⟨hgotW, hgot.2.1⟩) fun st3 h3 ↦ ?_
+  refine Eventually.bind (wake_loop t hpw hc hwake _ 0 rfl st3 h3) fun st4 h4 ↦ ?_
+  exact pub_call t hp hy hpp hpa h2.2.2.2.2.2.1 h2.2.2.2.2.2.2.2.1 h2.2.2.2.2.2.2.2.2 h4
+
 /-- **The job published** (the `SET` dispatch's, from `.LBB507_254`): with two tasks and two threads or
 more, the job is in the pool, the workers woken, and `drain(p)` called with its precondition
 (`PCall`); else to the inline path (`PInline`). -/
@@ -1637,25 +1669,7 @@ theorem pub_spec (t : Tbl) (ht : t ≠ .xor) {k kw : Nat} (hp : Placed t.pseg k)
       PInline t F it n C dp T d0 st') st := by
   refine Eventually.bind (pub_head t ht hp hy h) fun st1 h1 ↦ ?_
   rcases h1 with h1 | h1
-  · have hpp := hpool h1.2.2.1
-    refine Eventually.bind (pub_lock t hp hy hpp h1) fun st2 h2 ↦ ?_
-    obtain ⟨harr, hc⟩ := wctx_of (Sw := Sw) hy hpp h2.2.2.1
-    have hpa := h2.2.2.1
-    have hgot := hy.rt.2.2.1 "syscall" (by simp [runtimeSyms])
-    have hgotW : WordAt st2.data.dmem (gotAddr "syscall") 8 (Kraken.label! "syscall").toBitVec.toNat :=
-      hgot.1.of_agree fun i hi ↦ hpa.2.2.2.2.2 _ fun h ↦ by
-        rcases h with h | h | h
-        · exact hy.got "syscall" (by simp [runtimeSyms]) i hi (frameW_low hy.frame h)
-        · exact hy.pub.itGot "syscall" (by simp [runtimeSyms]) i hi (by
-            rw [eq_of_inRange_one h]; exact inRange_off0 (n := 1) (i := 0) (by decide) (by decide) |>
-              fun h ↦ by rwa [add_ofNat_zero] at h)
-        · exact hpp.pre.got "syscall" (by simp [runtimeSyms]) i hi (.inl h)
-    have hpm : Mapped st2.data.dmem p poolBytes ∧ NoWrap p poolBytes :=
-      ⟨fun i hi ↦ hpa.2.2.2.2.1 _ ((PoolAt.bytes hpp.pre.pool).1 i hi), (PoolAt.bytes hpp.pre.pool).2⟩
-    refine Eventually.bind (wake0 t hpw h2 hc hpm ⟨hgotW, hgot.2.1⟩) fun st3 h3 ↦ ?_
-    refine Eventually.bind (wake_loop t hpw hc hwake _ 0 rfl st3 h3) fun st4 h4 ↦ ?_
-    exact Eventually.mono (pub_call t hp hy hpp hpa h2.2.2.2.2.2.1 h2.2.2.2.2.2.2.2.1 h2.2.2.2.2.2.2.2.2 h4)
-      fun st5 h5 ↦ .inl ⟨h1.2.2.1, h5⟩
+  · exact Eventually.mono (pub_pool t hp hpw hy (hpool h1.2.2.1) hwake h1) fun st5 h5 ↦ .inl ⟨h1.2.2.1, h5⟩
   · exact .done _ (.inr h1)
 
 end
@@ -1712,10 +1726,9 @@ variable [Host]
 
 omit [Host] in
 /-- A table's copy's end and its publication's start are one label. -/
-theorem Tbl.job_at : ∀ t : Tbl, t ≠ .xor →
+theorem Tbl.job_at : ∀ t : Tbl,
     ∃ l, t.tab.seg[t.tab.iJob]? = some (.label l) ∧ t.pseg[0]? = some (.label l)
-  | .mul, _ | .set, _ | .deref, _ | .jump, _ | .kec, _ => ⟨_, rfl, rfl⟩
-  | .xor, h => absurd rfl h
+  | .xor | .mul | .set | .deref | .jump | .kec => ⟨_, rfl, rfl⟩
 
 omit [Host] in
 theorem Tbl.std_or_kec : ∀ t : Tbl, t ≠ .xor → t.Std ∨ t = .kec
@@ -1741,10 +1754,15 @@ theorem ItAt.kec {F it : BitVec 64} {m : MachineData} (h : WordAt m.dmem (slot F
     ItAt .kec F it m := h
 
 omit [Host] in
+/-- `XOR`'s job: `IN_TASK`'s address is its head's to find. -/
+theorem ItAt.xor {F it : BitVec 64} {m : MachineData} : ItAt .xor F it m := by
+  unfold ItAt; simp
+
+omit [Host] in
 /-- `IN_TASK`'s address in R12, but for `KECCAK`. -/
 theorem Tbl.Std.itAt {t : Tbl} (h : t.Std) {F it : BitVec 64} {m : MachineData} (hr : reg m .r12 = it) :
     ItAt t F it m := by
-  unfold ItAt; simp only [h.ne_kec, ↓reduceIte]; exact hr
+  unfold ItAt; simp only [h.ne_kec, h.ne_xor, ↓reduceIte]; exact hr
 
 /-- **Table `t`'s job published, from the job's start** (`PStart`, memory `d` where the resize's
 `RsRt` holds at `σ`): `drain(p')` called with its precondition (`PCall`) or the inline path
@@ -1795,7 +1813,7 @@ theorem publish (t : Tbl) (ht : t.Std) {k kp kw : Nat} (hps : Placed t.tab.seg k
         PInline t X.F X.tls n (chunksOf X.E) p T st.data.dmem st')) st := by
   obtain ⟨hpc, σ, hc, cp, hcs, hrsp, hdf, hrax, hr13, -, hr12, -⟩ := h
   have hC : chunksOf X.E < 2 ^ 64 := by have := hc.cap.isLt; have := hcs.ast.capC; omega
-  obtain ⟨l, hl1, hl2⟩ := Tbl.job_at t ht.ne_xor
+  obtain ⟨l, hl1, hl2⟩ := Tbl.job_at t
   have hpc' : st.pc = Host.addrOf (kp + 0) :=
     hpc.trans ((hps.label hl1).symm.trans (hpp.label hl2))
   exact Eventually.mono (publish_at t ht.ne_xor hpp hpw hy he hwake hcs.ast.rs
