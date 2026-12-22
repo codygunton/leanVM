@@ -63,6 +63,31 @@ public theorem errRet_leaf : writesWithin wErrRet.S0 [(1, 0, 104)] = true ∧
 sym_walk wGrow := run code jt [] 6716 sNone
 sym_walk wGrowRet := run code jt [3673] 6721 sNone
 sym_walk wLook := run code jt [8083, 6689, 3703] 3673 s3673
+/-- The `linked` flag the store leaves in CL: the state byte, its low byte `state == 1`. -/
+@[expose] public def lkRcx : Sym :=
+  .bin .merge .W8 (.un (.zext .W8) .W32 (.load 6 28 1))
+    (.ite (.cmp .eq .W8 (.un (.zext .W8) .W32 (.load 6 28 1)) (.lit 1)) (.lit 1) (.lit 0))
+
+/-- The lookup's store leaves (`S1`): the cell's lanes from `1024(%rsp)`, its state `2`, its count
+untouched; CL the old state's `linked`. -/
+public theorem look_store : writesWithin wLook.S1 [(6, 0, 32)] = true ∧
+    (∀ i < 8, findWrite 6 (0 + i) wLook.S1.mem = some (.load 0 1032 8, i)) ∧
+    (∀ i < 8, findWrite 6 (8 + i) wLook.S1.mem = some (.load 0 1040 8, i)) ∧
+    (∀ i < 8, findWrite 6 (16 + i) wLook.S1.mem = some (.load 0 1048 8, i)) ∧
+    (∀ i < 4, findWrite 6 (24 + i) wLook.S1.mem = none) ∧
+    findWrite 6 28 wLook.S1.mem = some (.lit 2, 0) ∧ wLook.S1.reg .rsp = some (.ptr 0 8) ∧
+    wLook.S1.reg .r15 = some (.reg .r15) ∧ wLook.S1.reg .rbx = some (.reg .rbx) ∧
+    wLook.S1.reg .rbp = some (.reg .rbp) ∧ wLook.S1.reg .r14 = some (.reg .r14) ∧
+    wLook.S1.reg .rcx = some lkRcx := by
+  decide +kernel
+
+/-- The lookup's conflict leaves (`S2`, `S3`, `S4`): no store; RSP, R15 and `k`'s lanes kept. -/
+public theorem look_conf : ∀ S ∈ [wLook.S2, wLook.S3, wLook.S4], S.mem = [] ∧
+    S.reg .rsp = some (.ptr 0 8) ∧ S.reg .r15 = some (.reg .r15) ∧
+    S.reg .rbx = some (.reg .rbx) ∧ S.reg .rbp = some (.reg .rbp) ∧
+    S.reg .r14 = some (.reg .r14) := by
+  decide +kernel
+
 sym_walk wConf := run code jt [] 6689 sNone
 sym_walk wConfRet := run code jt [3703, 7658] 6696 sNone
 sym_walk wPost := run code jt [6722, 6734, 3709] 3703 sNone

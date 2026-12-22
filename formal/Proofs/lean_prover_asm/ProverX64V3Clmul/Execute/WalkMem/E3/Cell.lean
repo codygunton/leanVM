@@ -169,7 +169,7 @@ theorem pageS_eval (h : env.regs .r15 = BitVec.ofNat 64 a) (ha : a < 2 ^ 32) :
 
 omit [Host] in
 /-- `a & 0xffff` in 32 bits (`movzwl %r15w`), of R15 `a`. -/
-theorem low16_eval (h : env.regs .r15 = BitVec.ofNat 64 a) (ha : a < 2 ^ 32) :
+theorem low16_eval (h : env.regs .r15 = BitVec.ofNat 64 a) :
     (Sym.un (.zext .W16) .W32 (.reg .r15)).eval env = BitVec.ofNat 64 (a % pageCells) := by
   apply BitVec.eq_of_toNat_eq
   simp [Sym.eval, UnOp.apply, low, ext, Width.bits, h, pageCells]
@@ -195,7 +195,6 @@ theorem cell_eval {pgp : BitVec 64} {j : Nat} {e : Sym} (hp : env.load 5 0 8 = p
   show BinOp.apply .add .W64 (env.load 5 0 8)
     (BinOp.apply .shl .W32 (e.eval env) (BitVec.ofNat 64 5)) = _
   rw [hp, he]
-  congr 1
   apply BitVec.eq_of_toNat_eq
   simp [BinOp.apply, low, ext, Width.bits, shiftCount, shiftMask, Nat.shiftLeft_eq, cellBytes]
   simp only [pageCells] at hj
