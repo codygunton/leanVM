@@ -49,6 +49,9 @@ end
 variable [Host] {k : Nat} {r : PC} {A B : Cut2} {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
   {g : Nat → BitVec 64} {st st' : MachineState} {S : SState}
 
+@[simp] theorem envAt_vars (B : Cut2) (g : Nat → BitVec 64) (d : MachineData) :
+    (B.envAt k g d).vars = g := rfl
+
 theorem gh_of (hg : r.Gh g) {σ : List (Nat × Sym)} {d : MachineData}
     (h : σ.lookup 17 = none ∧ σ.lookup 20 = none ∧ σ.lookup 56 = none ∧ σ.lookup 57 = none) :
     r.Gh (gOf σ (A.envAt k g d)) :=

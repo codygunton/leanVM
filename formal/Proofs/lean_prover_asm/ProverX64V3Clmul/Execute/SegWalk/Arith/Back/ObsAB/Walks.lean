@@ -188,13 +188,13 @@ theorem XR_ok : CutOk XR [] := ⟨rfl, by heavy_decide, by heavy_decide, by heav
 /-! ## The leaves' writes -/
 
 /-- The abandoned flag's write (`movb $1, 264(sa)`). -/
-def limAb : List (Nat × Nat × Nat) := [(1, 264, 265)]
+@[expose] def limAb : List (Nat × Nat × Nat) := [(1, 264, 265)]
 
 /-- An event's push: the length (`16(sa)`), the event's tag and cell (region 2's 8 bytes). -/
-def limEv : List (Nat × Nat × Nat) := [(1, 16, 24), (2, 0, 8)]
+@[expose] def limEv : List (Nat × Nat × Nat) := [(1, 16, 24), (2, 0, 8)]
 
 /-- `a`'s code at `64(%rsp)`. -/
-def limJ : List (Nat × Nat × Nat) := [(0, 72, 76)]
+@[expose] def limJ : List (Nat × Nat × Nat) := [(0, 72, 76)]
 
 /-- The leaves that write nothing. -/
 theorem wr_none : writesWithin wE1.S0 [] = true ∧ writesWithin wE1.S1 [] = true ∧
