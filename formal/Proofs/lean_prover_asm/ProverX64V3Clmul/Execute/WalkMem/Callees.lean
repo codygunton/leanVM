@@ -20,8 +20,7 @@ The contracts of the functions `walk::<Mem>` calls on its `Mem`, as its handlers
 | `walk::<Mem>::{closure#20}` | `SegWalk.KeccakFaultSpec` | shared with `walk::<Segment>` |
 
 A call on the `Mem` at `ma` (`MemCallPre`, `MemCallPost`) steps the model's `Mem GPow`, held in
-memory as `MemHeld`: `MemFullAt`, the invariants the callees need that it leaves out (`MemInv`),
-and the facts a call needs (the regions apart, live, none the runtime's). The GPow ones are
+memory as `MemHeld`: `MemFullAt` and the facts a call needs (the regions apart, live, none the runtime's). The GPow ones are
 `Hints.ExtendSpec`, `LogMissSpec` and `InsertSpec` at the `Mem`'s g-power table (`ma + 48`), as
 the walk calls them; `Mem::grow`'s is `Grow.GrowSpec` on the `Mem`. Each contract is a `SpecOrStop`
 over the stack `S` its proof needs; a panic or an allocation failure ends the run at a stop entry.
@@ -38,7 +37,6 @@ open LeanVM LeanVM.Parameters
 open ProverAsm.Model.Execute (Mem Cell CellState)
 open ProverAsm.Model.Hints (GPow)
 open ProverX64V3Clmul.Hints
-open ProverX64V3Clmul.Execute.SegRun (pageCells linkBucket)
 open ProverX64V3Clmul.Execute.SegWalk (u32Arg OutOk NewErrAt SitesAt errBytes WordE GenTableAt)
 
 @[expose] public section
@@ -63,42 +61,17 @@ def u32GrowOneLabel : Label :=
 
 /-! ## The `Mem` held -/
 
-/-- The blocks of the links' `Vec<u32>`s, bucket `i`'s header `lvh i`, in bucket order. -/
-def linkBlocks (t : ProverAsm.Model.Segments.RawTable (List Nat)) (lvh : Nat → VecHdr) :
-    List Region :=
-  ((List.range (t.mask + 1)).filter fun i ↦ decide ((t.ctrl i).toNat < 0x80)).flatMap
-    fun i ↦ (lvh i).block 4
-
-/-- **What the callees need of the `Mem` at `a` beyond `MemFullAt`**: the cells past the pages
-unwritten (a new page is zeroed); a linked cell below `used` (so `spread`'s `used + 1` passes cover
-its stack); the links' table as hashbrown's generic table (`GenTableAt`: `growth_left`, the control
-bytes 16-aligned, which `link`'s insert reads); the page table's and each link `Vec`'s block below
-`2^63` bytes (`grow_one`'s precondition); the links' `Vec` blocks exactly `h.lv`, one per full
-bucket (`spread` frees a bucket's). -/
-structure MemInv (d : DataMem) (a : BitVec 64) (h : MemHdrs) (x : Mem GPow) : Prop where
-  fresh : ∀ c, pageCells * x.pages ≤ c → x.cells c = Cell.unwritten
-  linkedLt : ∀ c, (x.cells c).state = .linked → c < x.used
-  linksGen : GenTableAt 32 HashTable.enc32 HashTable.foldHash32 UInt32.toNat d (a + 696#64) h.ctrl
-    h.t
-  ptCap : 8 * h.pt.cap.toNat < 2 ^ 63
-  linkVecs : ∃ lvh : Nat → VecHdr, h.lv = linkBlocks h.t lvh ∧
-    ∀ i ≤ h.t.mask, (h.t.ctrl i).toNat < 0x80 →
-      VecHdrAt d (linkBucket h.ctrl i + 8#64) (lvh i) (h.t.val i).length ∧
-        4 * (lvh i).cap.toNat < 2 ^ 63
-
 /-- Where the `Mem`'s machine lies: the `Mem`'s bytes and its blocks. -/
 def memRegions (ma : BitVec 64) (hm : MemHdrs) (x : Mem GPow) : List Region :=
   (ma, memBytes) :: hm.blocks x
 
-/-- **The `Mem` `x` at `ma` in memory `d`**, the runtime at `σ`: `MemFullAt` and `MemInv` in the
-headers `hm`; its bytes data memory; its blocks live, positive; `bounded_dlog`'s table (`tb`); the
+/-- **The `Mem` `x` at `ma` in memory `d`**, the runtime at `σ`: `MemFullAt` in the headers `hm`; its bytes data memory; its blocks live, positive; `bounded_dlog`'s table (`tb`); the
 regions (`memRegions`) pairwise apart, apart from `TABLE` and its blocks and the module's constants,
 none the runtime's or a GOT slot; the links' static empty group (`EmptyGroupOk`) apart from them and
 from `TABLE`. -/
 structure MemHeld [Kraken.Labels] (σ : RtState) (d : DataMem) (ma : BitVec 64) (hm : MemHdrs)
     (x : Mem GPow) (tb : Option GPowHdr) : Prop where
   full : MemFullAt d ma hm x
-  inv : MemInv d ma hm x
   mapped : Mapped d ma memBytes
   live : BlocksLive σ d (hm.blocks x)
   table : DlogTableAt σ d tb
