@@ -25,6 +25,7 @@ defaultTargets = [
   "ProverAsmContractCommit",
   "ProverAsmCommitKeepX64",
   "ProverAsmLayoutFragX64",
+  "ProverAsmLayoutJobs",
   "ProverAsmLanes",
   "ProverAsmField",
   "ProverAsmFieldLanes64",
@@ -292,6 +293,13 @@ globs = ["ProverAsm.Commit.X64.Keep.+"]
 name = "ProverAsmLayoutFragX64"
 roots = []
 globs = ["ProverAsm.Layout.X64.Frag.+"]
+
+# The build fragment's chunked word fills (`wordsEff`) on the machine: the generic site, and the pad tail's, the memory
+# image's and the bytecode counters' trampolines and sites (`ProverAsm/Layout/Jobs/`).
+[[lean_lib]]
+name = "ProverAsmLayoutJobs"
+roots = []
+globs = ["ProverAsm.Layout.Jobs.+"]
 
 # The runtime's lemmas: the thread pool's determinism schemas, their instance on `g_powers`, the dispatch sites'
 # determinism lemmas, and the witnesses that the contracts' hypotheses hold together.
