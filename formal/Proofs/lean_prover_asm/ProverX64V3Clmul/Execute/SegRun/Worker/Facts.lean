@@ -516,9 +516,13 @@ end
 
 /-! ## The table of cuts -/
 
-/-- The cuts, by number: the entry, the head, the cursors' (2 to 7), `Prediction::args`' (8, 9),
-the `retain` loops' (10, A 11 to 18, B 19 to 24), after `Prediction::own` (25), the streams and
-the counts (26 to 28), after `walk::<Segment>` (29), the output's (30 to 42), the return (43). -/
+/-- The return's node: every node from it on is the return. -/
+abbrev finIdx : Nat := 48
+
+/-- The cuts, by number, in the order of the segment's path: the entry, the head, the cursors' (2
+to 7), `Prediction::args`' (8, 9), the `retain` loops' (10, A 11 to 18, B 19 to 24), after
+`Prediction::own` (25), the streams and the counts (26 to 29), `walk::<Segment>`'s call (30) and
+after it (31), the output's (32 to 46), output `c` written (47), the return (`finIdx`). -/
 def node : Nat → Cut2
   | 0 => entry
   | 1 => head
@@ -548,21 +552,26 @@ def node : Nat → Cut2
   | 25 => postOwn
   | 26 => mallocS
   | 27 => copyS
-  | 28 => callocC
-  | 29 => postWalk
-  | 30 => mc1
-  | 31 => mc2
-  | 32 => dropOk
-  | 33 => mc3
-  | 34 => mcE1
-  | 35 => mcE2
-  | 36 => dropE
-  | 37 => fE1
-  | 38 => fE2
-  | 39 => free1
-  | 40 => free2
-  | 41 => slot
-  | 42 => outW
+  | 28 => cntS
+  | 29 => callocC
+  | 30 => atW
+  | 31 => postWalk
+  | 32 => mc1
+  | 33 => mc2
+  | 34 => someO
+  | 35 => mc3
+  | 36 => dropOk
+  | 37 => errO
+  | 38 => mcE1
+  | 39 => mcE2
+  | 40 => dropE
+  | 41 => fE1
+  | 42 => fE2
+  | 43 => fr1
+  | 44 => free1
+  | 45 => free2
+  | 46 => slot
+  | 47 => outW
   | _ => fin
 
 section
@@ -591,10 +600,10 @@ def fact (c : Call T) : Nat → (Nat → BitVec 64) → MachineData → Prop
   | 25 => PpO c
   | 26 => PmS c
   | 27 => PcS c
-  | 28 => PcC c
-  | 29 => PpW c
-  | 30 | 31 | 32 | 33 | 34 | 35 | 36 | 37 | 38 | 39 | 40 | 41 => Pout c
-  | 42 => PoutW c
+  | 28 | 29 | 30 => PcC c
+  | 31 => PpW c
+  | 32 | 33 | 34 | 35 | 36 | 37 | 38 | 39 | 40 | 41 | 42 | 43 | 44 | 45 | 46 => Pout c
+  | 47 => PoutW c
   | _ => Pfin c
 
 end
@@ -625,7 +634,7 @@ def inner (j : Nat) (g : Nat → BitVec 64) : Nat :=
 /-- **The measure**: the segments left (`hi - c`, ghost 26 `c`), the phase, the step within it;
 the entry above all, the return below all. -/
 def μ (c : Call T) (j : Nat) (g : Nat → BitVec 64) (_ : MachineData) : Nat :=
-  if j = 0 then 2 ^ 230 else if 43 ≤ j then 0 else
+  if j = 0 then 2 ^ 230 else if finIdx ≤ j then 0 else
     (c.hi - (g 26).toNat) * 2 ^ 160 + phOf j + inner j g
 
 /-- The return `WorkerSpec` asks for, or a stop. -/

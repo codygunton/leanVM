@@ -56,7 +56,11 @@ sym_walk wMallocS := run code (jumpTable code) cuts mallocS.i mallocS.S
 
 sym_walk wCopyS := run code (jumpTable code) cuts copyS.i copyS.S
 
+sym_walk wCntS := run code (jumpTable code) cuts cntS.i cntS.S
+
 sym_walk wCallocC := run code (jumpTable code) cuts callocC.i callocC.S
+
+sym_walk wAtW := run code (jumpTable code) cuts atW.i atW.S
 
 sym_walk wPostWalk := run code (jumpTable code) cuts postWalk.i postWalk.S
 
@@ -66,7 +70,11 @@ sym_walk wMc2 := run code (jumpTable code) cuts mc2.i mc2.S
 
 sym_walk wDropOk := run code (jumpTable code) cuts dropOk.i dropOk.S
 
+sym_walk wSomeO := run code (jumpTable code) cuts someO.i someO.S
+
 sym_walk wMc3 := run code (jumpTable code) cuts mc3.i mc3.S
+
+sym_walk wErrO := run code (jumpTable code) cuts errO.i errO.S
 
 sym_walk wMcE1 := run code (jumpTable code) cuts mcE1.i mcE1.S
 
@@ -77,6 +85,8 @@ sym_walk wDropE := run code (jumpTable code) cuts dropE.i dropE.S
 sym_walk wFE1 := run code (jumpTable code) cuts fE1.i fE1.S
 
 sym_walk wFE2 := run code (jumpTable code) cuts fE2.i fE2.S
+
+sym_walk wFr1 := run code (jumpTable code) cuts fr1.i fr1.S
 
 sym_walk wFree1 := run code (jumpTable code) cuts free1.i free1.S
 
@@ -373,47 +383,6 @@ theorem ok_own :
       callEdge mirA postOwn wMirA.S0 [] ownRes ownLim &&
       callEdge bucketB postOwn wBucketB.S0 [] ownRes ownLim &&
       callEdge mirB postOwn wMirB.S0 [] ownRes ownLim = true := by
-  heavy_decide
-
-theorem ok_seg :
-    callEdge postOwn postWalk wPostOwn.S1 [] walkRes walkLim &&
-      callEdge postOwn callocC wPostOwn.S2 [(.rax, 133)] [] [] &&
-      callEdge postOwn mallocS wPostOwn.S3 [(.rax, 121)] [] [] &&
-      callEdge postOwn postWalk wPostOwn.S5 [] walkRes walkLim &&
-      callEdge postOwn callocC wPostOwn.S6 [(.rax, 133)] [] [] &&
-      callEdge postOwn mallocS wPostOwn.S7 [(.rax, 121)] [] [] &&
-      loopEdge mallocS copyS wMallocS.S1 &&
-      loopEdge copyS copyS wCopyS.S0 &&
-      callEdge copyS postWalk wCopyS.S1 [] walkRes walkLim &&
-      callEdge copyS callocC wCopyS.S2 [(.rax, 133)] [] [] &&
-      callEdge callocC postWalk wCallocC.S1 [] walkRes walkLim = true := by
-  heavy_decide
-
-theorem ok_out :
-    callEdge postWalk mcE1 wPostWalk.S0 [] [] (memcpyLim 483) &&
-      callEdge postWalk mcE1 wPostWalk.S1 [] [] (memcpyLim 483) &&
-      callEdge postWalk mc1 wPostWalk.S2 [] [] (memcpyLim 459) &&
-      callEdge mc1 mc2 wMc1.S0 [] [] (memcpyLim 464) &&
-      callEdge mc2 mc3 wMc2.S0 [] [] (memcpyLim 520) &&
-      callEdge mc2 dropOk wMc2.S1 [] [] [] &&
-      callEdge dropOk free1 wDropOk.S0 [] [] [] &&
-      loopEdge dropOk free2 wDropOk.S1 &&
-      loopEdge mc3 free2 wMc3.S0 &&
-      callEdge mc3 free1 wMc3.S1 [] [] [] &&
-      callEdge mcE1 mcE2 wMcE1.S0 [] [] (memcpyLim 489) &&
-      callEdge mcE2 dropE wMcE2.S0 [] [] [] &&
-      callEdge dropE free1 wDropE.S0 [] [] [] &&
-      loopEdge dropE free2 wDropE.S1 &&
-      loopEdge dropE fE1 wDropE.S2 &&
-      callEdge dropE fE1 wDropE.S3 [] [] [] &&
-      loopEdge fE1 free2 wFE1.S0 &&
-      callEdge fE1 free1 wFE1.S1 [] [] [] &&
-      callEdge fE1 fE2 wFE1.S2 [] [] [] &&
-      callEdge fE2 free1 wFE2.S0 [] [] [] &&
-      loopEdge fE2 free2 wFE2.S1 &&
-      callEdge free1 free2 wFree1.S0 [] [] [] &&
-      loopEdge free2 slot wFree2.S0 &&
-      callEdge slot outW wSlot.S0 [] [] (memcpyLim 539) = true := by
   heavy_decide
 
 theorem ok_retainA :

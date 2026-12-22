@@ -544,7 +544,8 @@ theorem phOf_mul (j : Nat) : ∃ m, phOf j = m * 2 ^ 150 := by
   · split <;> exact ⟨_, rfl⟩
 
 /-- **A later phase of the same segment** (by the phases' weights `phOf`) has a lower measure. -/
-theorem μ_lt {c : Call T} {j j' : Nat} (hj : 1 ≤ j) (hj43 : j < 43) (hj1' : 1 ≤ j') (hj' : j' < 43)
+theorem μ_lt {c : Call T} {j j' : Nat} (hj : 1 ≤ j) (hj43 : j < finIdx) (hj1' : 1 ≤ j')
+    (hj' : j' < finIdx)
     (hph : phOf j' < phOf j) {g g' : Nat → BitVec 64} (h26 : g' 26 = g 26) {d d' : MachineData} :
     μ c j' g' d' < μ c j g d := by
   have hph' : phOf j' + 2 ^ 150 ≤ phOf j := by
@@ -555,9 +556,9 @@ theorem μ_lt {c : Call T} {j j' : Nat} (hj : 1 ≤ j) (hj43 : j < 43) (hj1' : 1
     exact Nat.mul_le_mul_right _ (Nat.lt_of_mul_lt_mul_right hph)
   have hi := inner_lt j' g'
   have e1 : μ c j g d = (c.hi - (g 26).toNat) * 2 ^ 160 + phOf j + inner j g := by
-    simp only [μ, show ¬j = 0 by omega, show ¬43 ≤ j by omega, ↓reduceIte]
+    simp only [μ, show ¬j = 0 by omega, show ¬finIdx ≤ j by omega, ↓reduceIte]
   have e2 : μ c j' g' d' = (c.hi - (g 26).toNat) * 2 ^ 160 + phOf j' + inner j' g' := by
-    simp only [μ, show ¬j' = 0 by omega, show ¬43 ≤ j' by omega, ↓reduceIte, h26]
+    simp only [μ, show ¬j' = 0 by omega, show ¬finIdx ≤ j' by omega, ↓reduceIte, h26]
   rw [e1, e2]
   omega
 

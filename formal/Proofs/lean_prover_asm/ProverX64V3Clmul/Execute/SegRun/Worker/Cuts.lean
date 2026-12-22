@@ -464,7 +464,7 @@ def mirB : Cut2 :=
 /-- After `Prediction::own(a, b)`: its result's four `u32` at body 880 (frame 888, ghosts 104, 105);
 the seeds' table's `growth_left` and `items` after `retain` (ghosts 102, 103); RBX the
 prediction, R14 and RBP the pages' pointer and count (ghosts 100, 101), R15 the seeds' control
-bytes. -/
+bytes. Its walk reaches the streams' `malloc`, or with no streams `cntS`. -/
 def postOwn : Cut2 where
   i := 285
   rs := entryRs ++ envRs ++ [(32, 24)]
@@ -479,6 +479,7 @@ def postOwn : Cut2 where
   labels := gotLs
   ro := roRs
   dirty := [(0, 0, frameSize), (15, 0, 24)]
+  ret := 343
 
 /-! ### The segment, the streams, the counts, `walk::<Segment>` -/
 
@@ -533,14 +534,30 @@ def copyS : Cut2 where
   born := [17]
   dirty := [(0, 0, frameSize), (15, 0, 24)]
 
+/-- `.LBB499_41`, the streams copied (or none): R14 the copy (ghost 134, or the dangling `8`), R15
+their count (128), R8 the prediction. Its walk reaches the counts' `calloc`, or with no counts
+`walk::<Segment>`'s call (`atW`). -/
+def cntS : Cut2 where
+  i := 367
+  rs := entryRs ++ envRs ++ [(32, 24)]
+  regs := [(.rsp, .ptr 0 8), (.rbx, .var 41), (.r12, nS), (.r13, .var 42), (.r14, .var 134),
+    (.r15, .var 128), (.r8, .ptr 9 0)]
+  words := postOwn.words ++ segInitWords
+  aliases := [bwinA, bwinA1, (.var 32, 15, 0)]
+  bounds := [(nS, 1152921504606846976)]
+  labels := gotLs
+  ro := roRs
+  dirty := [(0, 0, frameSize), (15, 0, 24)]
+  ret := 380
+
 /-- The frame's words past the counts' length's spill: `postOwn`'s but the mask's (frame 32) and
 `a`'s (frame 56). -/
 def countWords : List Write :=
   (postOwn.words.filter fun w ↦ !(w.r == 0 && (w.off == 32 || w.off == 56))) ++ segInitWords
 
 /-- After the counts' `calloc` (`4 n_c` bytes, `n_c` ghost 129): RAX the buffer (ghost 133) or
-null, R14 the streams' copy (134, or the dangling `8`), the prediction's `next_free` spilled (147,
-frame 32). -/
+null, R14 the streams' copy (134, or the dangling `8`), the prediction's pc spilled (147, frame
+32). -/
 def callocC : Cut2 where
   i := 380
   rs := entryRs ++ envRs ++ [(32, 24)]
@@ -553,6 +570,45 @@ def callocC : Cut2 where
   ro := roRs
   dirty := [(0, 0, frameSize), (15, 0, 24)]
 
+/-- `Run::new`'s words (body 488, frame 496, 288 bytes): the streams' copy's `Vec` (capacity and
+length `n_s`, ghost 128, pointer 134), the counts' (`n_c`, ghost 129, pointer 148: the `calloc`'d
+buffer or the dangling `4`), six empty rows (capacity `0`, pointer `8`, two words `0`), the
+profile `None` (`-1`), `steps` `0`, the pc (147), `fp` (170) and `next_free` (171), each a `u32`. -/
+def runWords : List Write :=
+  [⟨0, 496, 8, .var 128⟩, ⟨0, 504, 8, .var 134⟩, ⟨0, 512, 8, .var 128⟩, ⟨0, 520, 8, .var 129⟩,
+    ⟨0, 528, 8, .var 148⟩, ⟨0, 536, 8, .var 129⟩] ++
+  ((List.range 6).flatMap fun i ↦
+    [⟨0, 544 + 32 * i, 8, .lit 0⟩, ⟨0, 552 + 32 * i, 8, .lit 8⟩, ⟨0, 560 + 32 * i, 8, .lit 0⟩,
+      ⟨0, 568 + 32 * i, 8, .lit 0⟩]) ++
+  [⟨0, 736, 8, .lit 18446744073709551615⟩, ⟨0, 760, 8, .lit 0⟩, ⟨0, 768, 4, .var 147⟩,
+    ⟨0, 772, 4, .var 170⟩, ⟨0, 776, 4, .var 171⟩]
+
+/-- The Keccak steps' empty `Vec` (body 88, frame 96) and the stop `Stop::At` (body 880, frame
+888): its tag `2`, the pc (147), the stream (172), the pops `b` (31). -/
+def lanesStopWords : List Write :=
+  [⟨0, 96, 8, .lit 0⟩, ⟨0, 104, 8, .lit 8⟩, ⟨0, 112, 8, .lit 0⟩, ⟨0, 888, 4, .lit 2⟩,
+    ⟨0, 892, 4, .var 147⟩, ⟨0, 896, 4, .var 172⟩, ⟨0, 904, 8, .var 31⟩]
+
+/-- `walk::<Segment>`'s call (directive 447): RDI the result (frame 784), RSI the plan (37), RDX
+the segment (frame 224), RCX the run (frame 496), R8 the Keccak steps (frame 96), R9 the stop
+(frame 888); the frame's words: `postOwn`'s but the spills the counts' path overwrites (frame 32,
+56) and own's result (frame 888, 896), the segment's, the run's, the steps' and the stop's. -/
+def atW : Cut2 where
+  i := 447
+  rs := entryRs ++ envRs ++ [(32, 24)]
+  regs := [(.rsp, .ptr 0 8), (.rdi, .ptr 0 784), (.rsi, .var 37), (.rdx, .ptr 0 224),
+    (.rcx, .ptr 0 496), (.r8, .ptr 0 96), (.r9, .ptr 0 888), (.r14, .ptr 0 888), (.rbx, .var 41),
+    (.r12, nS), (.r13, .var 42)]
+  words := (postOwn.words.filter fun w ↦
+      !(w.r == 0 && (w.off == 32 || w.off == 56 || w.off == 888 || w.off == 896))) ++
+    segInitWords ++ runWords ++ lanesStopWords
+  aliases := [bwinA, bwinA1, (.var 32, 15, 0)]
+  bounds := [(nS, 1152921504606846976)]
+  labels := gotLs
+  ro := roRs
+  dirty := [(0, 0, frameSize), (15, 0, 24)]
+  ret := 448
+
 /-- `walk::<Segment>`'s result (body 776, frame 784, 104 bytes): thirteen words, ghosts 150 on. -/
 def walkRes : List (Nat × Nat × Nat) := (List.range 13).map fun k ↦ (0, 784 + 8 * k, 150 + k)
 
@@ -560,7 +616,8 @@ def walkRes : List (Nat × Nat × Nat) := (List.range 13).map fun k ↦ (0, 784 
 the run and the result (frame 224 to 888). -/
 def walkLim : List (Nat × Nat × Nat) := [(0, 96, 120), (0, 224, 888)]
 
-/-- After `walk::<Segment>`: the result's words; RBX `start(a)`'s cursors' block, R12 `n`. -/
+/-- After `walk::<Segment>`: the result's words; RBX `start(a)`'s cursors' block, R12 `n`. `Ok(true)`
+goes on to the run's copy (`memcpy`), else to `errO`. -/
 def postWalk : Cut2 where
   i := 448
   rs := entryRs ++ envRs ++ [(32, 24)]
@@ -572,12 +629,15 @@ def postWalk : Cut2 where
   labels := gotLs
   ro := roRs
   dirty := [(0, 0, frameSize), (15, 0, 24)]
+  ret := 459
 
-/-! ### The output -/
+/-! ### The output
+
+Each cut's walk ends in at most one call, which returns to the cut's `ret`. -/
 
 /-- A cut past `walk::<Segment>`: `postWalk`'s regions and words, the registers `regs`, the
-regions `win` past them (the output slot). -/
-def ocut (i : Nat) (regs : List (Reg64 × Sym)) (win : List (Nat × Nat) := [])
+regions `win` past them (the output slot), the call's return `ret`. -/
+def ocut (i : Nat) (regs : List (Reg64 × Sym)) (ret : Nat := 0) (win : List (Nat × Nat) := [])
     (al : List (Sym × Nat × Int) := []) : Cut2 where
   i := i
   rs := entryRs ++ envRs ++ [(32, 24)] ++ win
@@ -588,6 +648,7 @@ def ocut (i : Nat) (regs : List (Reg64 × Sym)) (win : List (Nat × Nat) := [])
   labels := gotLs
   ro := roRs
   dirty := [(0, 0, frameSize), (15, 0, 24)] ++ (win.zipIdx 16).map fun p ↦ (p.2, 0, p.1.2)
+  ret := ret
 
 /-- The registers past the walk: `start(a)`'s and `start(b)`'s cursors' blocks, `n`. -/
 def oregs : List (Reg64 × Sym) := [(.rbx, .var 41), (.r12, nS), (.r13, .var 42)]
@@ -595,11 +656,16 @@ def oregs : List (Reg64 × Sym) := [(.rbx, .var 41), (.r12, nS), (.r13, .var 42)
 /-- `Ok(true)`, the run copied out (frame 888, 288 bytes): RBP the segment's `abandoned` (ghost
 163). -/
 def mc1 : Cut2 :=
-  ocut 459 (oregs ++ [(.r14, .ptr 0 888), (.r15, .label "memcpy"), (.rbp, .var 163)])
+  ocut 459 (oregs ++ [(.r14, .ptr 0 888), (.r15, .label "memcpy"), (.rbp, .var 163)]) 464
 
-/-- The segment copied out (frame 1176, 272 bytes). -/
+/-- The segment copied out (frame 1176, 272 bytes); its walk copies the Keccak steps' `Vec` (frame
+1448), then drops an abandoned out, else goes to `someO`. -/
 def mc2 : Cut2 :=
-  ocut 464 (oregs ++ [(.r14, .ptr 0 1176), (.r15, .label "memcpy"), (.rbp, .var 163)])
+  ocut 464 (oregs ++ [(.r14, .ptr 0 1176), (.r15, .label "memcpy"), (.rbp, .var 163)]) 472
+
+/-- `.LBB499_56`, `Some(out)`: its first word to R14, the rest to be copied (frame 1472, 576
+bytes). -/
+def someO : Cut2 := ocut 514 (oregs ++ [(.r15, .label "memcpy")]) 520
 
 /-- The abandoned out dropped. -/
 def dropOk : Cut2 := ocut 472 oregs
@@ -607,31 +673,39 @@ def dropOk : Cut2 := ocut 472 oregs
 /-- `Some(out)`: its first word (ghost 164) and the rest copied (frame 1472, 576 bytes). -/
 def mc3 : Cut2 := ocut 520 (oregs ++ [(.r14, .var 164)])
 
-/-- An error or `Ok(false)`: the run copied out; R15 the result's first word (ghost 150). -/
-def mcE1 : Cut2 :=
-  ocut 483 (oregs ++ [(.r14, .ptr 0 888), (.r15, .var 150), (.rbp, .label "memcpy")])
+/-- `.LBB499_50`, an error or `Ok(false)`: R15 the result's first word (ghost 150). -/
+def errO : Cut2 := ocut 477 (oregs ++ [(.r14, .ptr 0 888), (.r15, .var 150)]) 483
 
-/-- The segment copied out. -/
+/-- An error or `Ok(false)`: the run copied out. -/
+def mcE1 : Cut2 :=
+  ocut 483 (oregs ++ [(.r14, .ptr 0 888), (.r15, .var 150), (.rbp, .label "memcpy")]) 489
+
+/-- The segment copied out; its walk copies the Keccak steps' `Vec`, then drops the out. -/
 def mcE2 : Cut2 :=
   ocut 489 [(.rbx, .var 41), (.r12, nS), (.r13, .ptr 0 888), (.r14, .ptr 0 1176),
-    (.r15, .var 150), (.rbp, .label "memcpy")]
+    (.r15, .var 150), (.rbp, .label "memcpy")] 495
 
-/-- The out dropped. -/
-def dropE : Cut2 := ocut 495 [(.rbx, .var 41), (.r12, nS), (.r15, .var 150)]
+/-- The out dropped; an error's site's `String` freed next. -/
+def dropE : Cut2 := ocut 495 [(.rbx, .var 41), (.r12, nS), (.r15, .var 150)] 503
 
 /-- `None` (`-1`), the output's tag. -/
 def noneTag : Sym := .lit 18446744073709551615
 
-/-- The error's first block freed. -/
+/-- The error's first block freed; its message's freed next. -/
 def fE1 : Cut2 :=
-  ocut 503 [(.rbx, .var 41), (.r12, nS), (.r15, .label "free"), (.r14, noneTag)]
+  ocut 503 [(.rbx, .var 41), (.r12, nS), (.r15, .label "free"), (.r14, noneTag)] 511
 
 /-- The error's second block freed. -/
 def fE2 : Cut2 :=
   ocut 511 [(.rbx, .var 41), (.r12, nS), (.r13, .var 42), (.r15, .label "free"), (.r14, noneTag)]
 
+/-- `.LBB499_58`, `start(b)`'s cursors to be freed; R14 the output's tag (ghost 165). -/
+def fr1 : Cut2 :=
+  ocut 524 (oregs ++ [(.r15, .label "free"), (.r14, .var 165)]) 527
+
 /-- `start(b)`'s cursors freed; R14 the output's tag (ghost 165). -/
-def free1 : Cut2 := ocut 527 [(.rbx, .var 41), (.r12, nS), (.r15, .label "free"), (.r14, .var 165)]
+def free1 : Cut2 :=
+  ocut 527 [(.rbx, .var 41), (.r12, nS), (.r15, .label "free"), (.r14, .var 165)] 529
 
 /-- `start(a)`'s cursors freed. -/
 def free2 : Cut2 := ocut 529 [(.r15, .label "free"), (.r14, .var 165)]
@@ -640,10 +714,10 @@ def free2 : Cut2 := ocut 529 [(.r15, .label "free"), (.r14, .var 165)]
 def slotAddr : Sym := .bin .add .W64 (.var 38) (.bin .mul .W64 (.var 26) (.lit 584))
 
 /-- `.LBB499_59`: output `c` next, its tag R14 (ghost 165). -/
-def slot : Cut2 := ocut 530 [(.r14, .var 165)] [(166, 584)] [(slotAddr, 16, 0)]
+def slot : Cut2 := ocut 530 [(.r14, .var 165)] 539 [(166, 584)] [(slotAddr, 16, 0)]
 
 /-- Output `c` written: the tag and the out's 576 bytes. -/
-def outW : Cut2 := ocut 539 [] [(166, 584)] [(slotAddr, 16, 0)]
+def outW : Cut2 := ocut 539 [] 0 [(166, 584)] [(slotAddr, 16, 0)]
 
 /-- `.LBB499_72`, the return: the frame's pushed registers and return address, the entry's
 regions. -/
@@ -667,8 +741,8 @@ time `.LBB499_11`, one at a time `.LBB499_61`), after the second `malloc`, the s
 return, and the stop entries' calls. -/
 def cuts : List Nat :=
   [15, 62, 91, 117, 122, 132, 152, 156, 167, 174, 179, 188, 204, 205, 219, 228, 239, 249, 266, 267,
-    285, 343, 350, 380, 448, 459, 464, 472, 483, 489, 495, 503, 511, 520, 527, 529, 530, 539, 555,
-    571, 590, 617, 628] ++ stopCalls
+    285, 343, 350, 367, 380, 447, 448, 459, 464, 472, 477, 483, 489, 495, 503, 511, 514, 520, 524,
+    527, 529, 530, 539, 555, 571, 590, 617, 628] ++ stopCalls
 
 end
 
