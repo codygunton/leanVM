@@ -333,18 +333,18 @@ omit [Host] in
 theorem afterLeafOk_stop {P : PutCode} {lf : Leaf} (h : afterLeafOk P hl lf = true) :
     lf.stop = .call memSpreadLabel P.jS ∨ lf.stop = .at P.iN := by
   simp only [afterLeafOk, isStop, hasC, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at h
-  rcases h with ⟨⟨⟨h, -⟩, -⟩, -⟩ | ⟨⟨⟨⟨h, -⟩, -⟩, -⟩, -⟩
-  · exact .inl h
-  · exact .inr h
+  rcases h with h | h
+  · exact .inl h.1.1.1.1
+  · exact .inr h.1.1.1.1.1
 
 omit [Host] in
 /-- A leaf of `spreadRetOk`'s stops at a directive. -/
 theorem spreadRetOk_at {P : PutCode} {lf : Leaf} (h : spreadRetOk P hl lf = true) :
     lf.stop = .at P.iN2 ∨ lf.stop = .at P.iE := by
   simp only [spreadRetOk, isStop, hasC, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at h
-  rcases h with ⟨⟨⟨h, -⟩, -⟩, -⟩ | ⟨⟨h, -⟩, -⟩
-  · exact .inl h
-  · exact .inr h
+  rcases h with h | h
+  · exact .inl h.1.1.1.1
+  · exact .inr h.1.1
 
 /-- **After the store** (from `iA`, the `Mem` in `mr`): the loop at `s1`, the cell `a` stored;
 the `linked` flag `lkd`; the put `Mem::spread` of `s1`'s `Mem` if linked, else `s1`'s `Mem`. Then a
