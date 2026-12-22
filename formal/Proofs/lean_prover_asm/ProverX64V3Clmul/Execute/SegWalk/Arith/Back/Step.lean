@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.Arith.Back.Observe
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.MidOf
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Slot
 public import ProverX64V3Clmul.Execute.SegWalk.FrameAddress.Call
+public import ProverX64V3Clmul.Execute.SegWalk.Arith.Bump
 
 /-!
 # `MUL`'s back-solve (x86-64): `MulMid` across the observes' steps
@@ -28,7 +29,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.KeccakGkr (not_inRange_of_apart' toNat_sub_of_le toNat_add_of_lt)
 open ProverAsm.Model.Segments (SegMem)
-open ProverAsm.Model.Hints (GPow)
+open ProverAsm.Model.Hints (GPow babyTable)
 open ProverAsm.Model.Execute (maxCells)
 
 @[expose] public section
@@ -358,6 +359,292 @@ theorem step_abandon (H : OpPre c)
       fun h ↦ hOn.held.got _ List.mem_cons_self l hl i hi (hseg _ h))
     (hOn.held.abandonFoot hk (fun p hp hn ↦ hs p fun hq ↦ hq.elim
       (fun hq ↦ foot_not_frame hOn.held hF hp (backW_frame H hq)) hn) hflag) rfl
+
+end
+
+
+/-! ## A frame byte a step does not write -/
+
+section
+variable [Kraken.Labels] {rt : Runtime} {S' : Nat} {σ σ' : RtState} {sa : BitVec 64}
+  {h h' : SegHdrs} {s s' : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat}
+  {gh : GPowHdr} {tb tb' : Option GPowHdr} {W : BitVec 64 → Prop} {m m' : MachineData}
+  {R : BitVec 64} {d0 : DataMem}
+
+/-- **A frame byte a step does not write is kept.** -/
+theorem frame_kept
+    (hs : SegStep rt S' σ sa h s pg pgt ga n gh tb W σ' h' s' tb' m m')
+    (H : SegHeld σ m.dmem sa h s pg pgt ga n gh tb)
+    (hF : FrameOk σ d0 R sa h s pg pgt ga n gh tb) {p : BitVec 64}
+    (hp : InRange (frameReg R).1 (frameReg R).2 p) (hmp : (m.dmem.get? p).isSome)
+    (hW : ¬ W p) : m'.dmem.get? p = m.dmem.get? p := by
+  have hnwTb : ∀ x, tb = some x → ∀ q ∈ x.blocks babyTable, NoWrap q.1 q.2 := fun x hx q hq ↦ by
+    have ht := H.table
+    rw [hx] at ht
+    exact ht.2.2.2.2.2.2.2.2.1.1 q (List.mem_cons_of_mem _ hq)
+  exact hs.byte_kept H hmp (hF.notOwned p ⟨_, List.mem_singleton_self _, hp⟩)
+    (fun r' hr' hpr ↦ not_inRange_of_apart' hF.noWrap (H.disj.1 r' hr') (hF.seg r' hr') hp hpr)
+    (not_inRange_of_apart' hF.noWrap H.table.2.1 (hF.table _ (List.mem_singleton_self _)).1 hp)
+    (fun x hx ⟨q, hq, hpq⟩ ↦ not_inRange_of_apart' hF.noWrap (hnwTb x hx q hq)
+      ((hF.table _ (List.mem_singleton_self _)).2 x hx q hq) hp hpq) hW
+
+end
+
+/-! ## A full overlay bucket's cell -/
+
+section
+
+variable [Kraken.Labels] {σ : RtState} {d : DataMem} {sa : BitVec 64} {h : SegHdrs}
+  {s : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat} {gh : GPowHdr}
+  {tb : Option GPowHdr}
+
+/-- **A full overlay bucket's cell lies in the overlay's block**, one of the segment's. -/
+theorem _root_.ProverX64V3Clmul.Execute.SegWalk.SegHeld.overCell_in
+    (H : SegHeld σ d sa h s pg pgt ga n gh tb) {i : Nat}
+    (hi : i ≤ h.x.over.mask) (hf : (h.x.over.ctrl i).toNat < 0x80) :
+    ∃ b ∈ h.blocks, ∃ o, o + 32 ≤ b.2 ∧ bucketAt h.x.overCtrl i + 8#64 = b.1 + BitVec.ofNat 64 o := by
+  have hF := H.full
+  obtain ⟨g, hg, hgm, hgi, hgc, hgk, -, mp, hrep, hiff⟩ := hF.overGen
+  have hm0 : h.x.over.mask ≠ 0 := fun h0 ↦ by
+    have e := (hrep.empty (by rw [hgm]; exact h0)).2.2 i (by omega)
+    rw [hgc] at e
+    rw [e] at hf
+    exact absurd hf (by decide)
+  have hblk : overBlock h = [(h.x.overCtrl - BitVec.ofNat 64 (48 * (h.x.over.mask + 1)),
+      48 * (h.x.over.mask + 1) + h.x.over.mask + 1 + 16)] :=
+    block_of_dvd (show 48 % 16 = 0 by decide) hm0
+  have hmem : (h.x.overCtrl - BitVec.ofNat 64 (48 * (h.x.over.mask + 1)),
+      48 * (h.x.over.mask + 1) + h.x.over.mask + 1 + 16) ∈ h.blocks := by
+    rw [blocks_over, hblk]; simp
+  refine ⟨_, hmem, 48 * (h.x.over.mask - i) + 8, by dsimp only; omega, ?_⟩
+  rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, bucket_off hi]
+
+end
+
+/-! ## `MulMid` across a leaf -/
+
+public section
+
+variable [Host] {c : OpCtx} {aa ab ac : Nat} {s : SegMem GPow} {m m' m1 : MachineData}
+
+/-- **The frame's writes alone** (`backW`): `MulMid` kept. -/
+theorem MulMid.frame (H : OpPre c) (M : MulMid c aa ab ac s m) (hk : Kept m.dmem m'.dmem)
+    (hs : SameOutside m.dmem m'.dmem (backW c)) (hrsp : rspOf m' = c.R) (hdf : m'.df = false)
+    (h12 : reg m' .r12 = reg m .r12) (hbp : reg m' .rbp = reg m .rbp) :
+    MulMid c aa ab ac s m' := by
+  obtain ⟨σ1, h1, tb1, hw⟩ := M.step
+  exact MulMid.of_step H M hw (step_frame H hw.2.2.1 hw.2.2.2.1 hk hs) (fun _ hp ↦ .inr hp)
+    (Keeps.refl s) hrsp hdf (fun p _ hp ↦ hs p hp) h12 hbp
+
+/-- **The frame's writes and `movb $1, 264(sa)`**: `MulMid` at `s.abandon`. -/
+theorem MulMid.abandon (H : OpPre c) (M : MulMid c aa ab ac s m) (hk : Kept m.dmem m'.dmem)
+    (hs : SameOutside m.dmem m'.dmem fun p ↦ backW c p ∨ InRange (c.sa + 264#64) 1 p)
+    (hflag : m'.dmem.get? (c.sa + 264#64) = some 1) (hrsp : rspOf m' = c.R)
+    (hdf : m'.df = false) (h12 : reg m' .r12 = reg m .r12) (hbp : reg m' .rbp = reg m .rbp) :
+    MulMid c aa ab ac s.abandon m' := by
+  obtain ⟨σ1, h1, tb1, hw⟩ := M.step
+  have hOn := hw.2.2.1
+  have hF := hw.2.2.2.1
+  refine MulMid.of_step H M hw (step_abandon H hOn hF hk hs hflag) (fun _ hp ↦ .inr hp)
+    (keeps_abandon s) hrsp hdf (fun p hpF hb ↦ hs p fun h ↦ h.elim hb fun h2 ↦ ?_) h12 hbp
+  have hnwS : NoWrap c.sa segBytes := hOn.held.disj.1 _ List.mem_cons_self
+  exact not_inRange_of_apart' hF.noWrap hnwS (hF.seg _ List.mem_cons_self) hpF
+    (inRange_of_off (o := 264) (k := 1) hnwS (by decide) h2)
+
+/-- **An event pushed into the events' room** (the capacity `cap` at `0(sa)`, the pointer `ptr`
+at `8(sa)`): memory changed only in the length (`16(sa)`), which holds the length plus one, and
+the new element, which holds the event: `MulMid` at `s.event e`. -/
+theorem MulMid.event (H : OpPre c) (M : MulMid c aa ab ac s m) (hk : Kept m.dmem m'.dmem)
+    {e : ProverAsm.Model.Segments.Event} {cap ptr : Nat}
+    (hcap : WordAt m.dmem c.sa 8 cap) (hptr : WordAt m.dmem (c.sa + 8#64) 8 ptr)
+    (hlt : s.seg.events.size < cap)
+    (hs : SameOutside m.dmem m'.dmem fun p ↦ InRange (c.sa + 16#64) 8 p ∨
+      InRange (BitVec.ofNat 64 ptr + BitVec.ofNat 64 (32 * s.seg.events.size)) 32 p)
+    (hlen : WordAt m'.dmem (c.sa + 16#64) 8 (s.seg.events.size + 1))
+    (he : EventAt m'.dmem (BitVec.ofNat 64 ptr + BitVec.ofNat 64 (32 * s.seg.events.size)) e)
+    (hrsp : rspOf m' = c.R) (hdf : m'.df = false) (h12 : reg m' .r12 = reg m .r12)
+    (hbp : reg m' .rbp = reg m .rbp) : MulMid c aa ab ac (s.event e) m' := by
+  obtain ⟨σ1, h1, tb1, hw⟩ := M.step
+  have hOn := hw.2.2.1
+  have hF := hw.2.2.2.1
+  have hv := hOn.held.full.seg.events
+  have ecap : h1.x.events.cap.toNat = cap := hv.1.2.symm.trans hcap.2
+  have eptr : h1.x.events.ptr = BitVec.ofNat 64 ptr := by
+    have e1 : h1.x.events.ptr.toNat = ptr := hv.2.1.2.symm.trans hptr.2
+    apply BitVec.eq_of_toNat_eq
+    rw [e1, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (e1 ▸ h1.x.events.ptr.isLt)]
+  have hlt' : s.seg.events.size < h1.x.events.cap.toNat := ecap ▸ hlt
+  rw [← eptr] at hs he
+  refine MulMid.of_step H M hw (event_step (W := fun _ ↦ False) hOn hk hlt' hs hlen he)
+    (fun _ h ↦ h.elim) (keeps_event s e) hrsp hdf (fun p hpF hnb ↦ hs p fun h ↦ ?_) h12 hbp
+  have hnwS : NoWrap c.sa segBytes := hOn.held.disj.1 _ List.mem_cons_self
+  rcases h with h | h
+  · exact not_inRange_of_apart' hF.noWrap hnwS (hF.seg _ List.mem_cons_self) hpF
+      (inRange_of_off (o := 16) (k := 8) hnwS (by decide) h)
+  · obtain ⟨b, hb, hpb⟩ := event_slot_in hOn.held hlt' h
+    exact not_inRange_of_apart' hF.noWrap (hOn.held.disj.1 b (mem_segRegions hb))
+      (hF.seg b (mem_segRegions hb)) hpF hpb
+
+/-! ## The observes' calls -/
+
+/-- The frame's bytes are the same at `m1` and `m2`. -/
+def FrameSame (c : OpCtx) (m1 m2 : MachineData) : Prop :=
+  ∀ p, InRange (frameReg c.R).1 (frameReg c.R).2 p → m2.dmem.get? p = m1.dmem.get? p
+
+/-- **After `Segment::over(x)`**, called at `m1`: `MulMid` at the slot's machine, RAX the cell's
+place (32 bytes, not wrapping, apart from the frame and the segment) holding the slot's cell,
+the callee-saved registers and the frame kept. -/
+def OverRet (c : OpCtx) (aa ab ac : Nat) (s : SegMem GPow) (x : Nat) (m1 m2 : MachineData) :
+    Prop :=
+  MulMid c aa ab ac (s.slot x).2 m2 ∧ CellAt m2.dmem (reg m2 .rax) (s.slot x).1 ∧ Saved m1 m2 ∧
+    FrameSame c m1 m2 ∧ NoWrap (reg m2 .rax) 32 ∧
+    Apart (frameReg c.R).1 (frameReg c.R).2 (reg m2 .rax) 32 ∧ Apart c.sa 272 (reg m2 .rax) 32
+
+/-- **After `grow_one<Event>`**, called at `m1`: `MulMid` at the same machine with room for one
+more event (the capacity at `0(sa)`), the callee-saved registers and the frame kept. -/
+def GrowRet (c : OpCtx) (aa ab ac : Nat) (s : SegMem GPow) (m1 m2 : MachineData) : Prop :=
+  MulMid c aa ab ac s m2 ∧ Saved m1 m2 ∧ FrameSame c m1 m2 ∧
+    ∃ cap, WordAt m2.dmem c.sa 8 cap ∧ s.seg.events.size < cap
+
+/-- A frame byte is no callee's stack byte, nor a byte the step writes outside `backW`. -/
+theorem frame_not_scratch (H : OpPre c) (hr1 : rspOf m1 = c.R - 8#64) {p : BitVec 64}
+    (hp : InRange (frameReg c.R).1 (frameReg c.R).2 p) : ¬ scratch m1 c.S p := by
+  have hfn := frame_nums H
+  have hT := H.on.rt.1.1
+  rw [H.rsp] at hT
+  have e8 : (c.R - 8#64).toNat = c.R.toNat - 8 := toNat_sub_of_le (S := 8) hfn.1
+  have eS : (c.R - 8#64 - BitVec.ofNat 64 c.S).toNat = c.R.toNat - 8 - c.S := by
+    rw [toNat_sub_of_le (by rw [e8]; omega), e8]
+  have hnw : NoWrap (frameReg c.R).1 (frameReg c.R).2 := H.frame.noWrap
+  unfold NoWrap frameReg frameRegBytes at hnw
+  dsimp only at hnw
+  rw [e8] at hnw
+  have hp' := (ProverX64V3Clmul.Runtime.inRange_iff H.frame.noWrap).1 hp
+  unfold frameReg frameRegBytes at hp'
+  dsimp only at hp'
+  rw [e8] at hp'
+  intro hs
+  unfold scratch at hs
+  rw [hr1, ProverX64V3Clmul.Runtime.inRange_iff (by rw [eS]; omega), eS] at hs
+  omega
+
+/-- A frame byte off `backW` is no byte a call's step writes (`stepW`). -/
+theorem frame_not_stepW (H : OpPre c) {p : BitVec 64}
+    (hp : InRange (frameReg c.R).1 (frameReg c.R).2 p) (hb : ¬ backW c p) : ¬ stepW c p := by
+  rintro (h | h)
+  · refine hb (.inl ?_)
+    have hfn := frame_nums H
+    have e8 : (c.R - 8#64).toNat = c.R.toNat - 8 := toNat_sub_of_le (S := 8) hfn.1
+    have hnw : NoWrap (frameReg c.R).1 (frameReg c.R).2 := H.frame.noWrap
+    unfold NoWrap frameReg frameRegBytes at hnw
+    dsimp only at hnw
+    rw [e8] at hnw
+    have hp' := (ProverX64V3Clmul.Runtime.inRange_iff H.frame.noWrap).1 hp
+    unfold frameReg frameRegBytes at hp'
+    dsimp only at hp'
+    rw [e8] at hp'
+    rw [window_nums H] at h
+    rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [e8]; omega), e8]
+    omega
+  · exact hb h
+
+/-- **A callee's call from a cut**: the machine `m` at the cut, `m1` at the call (RSP `R - 8`,
+memory changed only in `backW`), the callee's `SegCallPost` to `s'`: `MulMid` at `s'` (`Keeps`),
+the frame kept from `m1`, and the step's tables. -/
+theorem MulMid.call (H : OpPre c) (M : MulMid c aa ab ac s m) {σ1 : RtState} {h1 : SegHdrs}
+    {tb1 : Option GPowHdr} (hw : StepW c s σ1 h1 tb1 m) (hk : Kept m.dmem m1.dmem)
+    (hs : SameOutside m.dmem m1.dmem (backW c)) (hr1 : rspOf m1 = c.R - 8#64)
+    (hdf1 : m1.df = false) (h12 : reg m1 .r12 = reg m .r12) (hbp : reg m1 .rbp = reg m .rbp)
+    {s' : SegMem GPow} {ret : SegHdrs → MachineData → Prop} {m2 : MachineData}
+    (hpost : SegCallPost c.rt c.S σ1 c.sa h1 s c.pg c.pgt c.ga c.n c.gh tb1 s' (fun _ ↦ False)
+      ret m1 m2)
+    (hrsp2 : rspOf m2 = rspOf m1 + 8#64) (hK : Keeps s s') :
+    MulMid c aa ab ac s' m2 ∧ Saved m1 m2 ∧ FrameSame c m1 m2 ∧
+      ∃ σ2 h2 tb2, SegHeld σ2 m2.dmem c.sa h2 s' c.pg c.pgt c.ga c.n c.gh tb2 ∧
+        FrameOk σ2 m2.dmem c.R c.sa h2 s' c.pg c.pgt c.ga c.n c.gh tb2 ∧ ret h2 m2 := by
+  have hOn := hw.2.2.1
+  have hF := hw.2.2.2.1
+  obtain ⟨W, σ2, h2, tb2, hst, hWs, hsv, hdf2, hret⟩ := step_call H M hw hk hs hr1 hpost
+  have hR : rspOf m2 = c.R := by rw [hrsp2, hr1, BitVec.sub_add_cancel]
+  -- The callee's own step, from `m1`.
+  obtain ⟨σ', h', tb', -, -, hst1, -⟩ := SegStep.of_post hpost
+  have hpre : SegCallPre c.rt c.S σ1 c.sa h1 s c.pg c.pgt c.ga c.n c.gh tb1 m1 :=
+    SegOn.call hOn hF M.rsp M.align hr1 hdf1 hk
+      (fun p hp ↦ hs p fun hb ↦ hp (backW_frame H hb))
+  have hsame : FrameSame c m1 m2 := fun p hp ↦
+    frame_kept hst1 hpre.held hF hp (hk _ (mapped_byte hF.mapped hp))
+      fun h ↦ h.elim (frame_not_scratch H hr1 hp) id
+  -- The frame's bytes off `backW`, from `m`.
+  have hfr : ∀ p, InRange (frameReg c.R).1 (frameReg c.R).2 p → ¬ backW c p →
+      m2.dmem.get? p = m.dmem.get? p := fun p hp hb ↦
+    (hsame p hp).trans (hs p hb)
+  refine ⟨MulMid.of_step H M hw hst hWs hK hR hdf2 hfr
+      ((hsv.1 .r12 rfl).trans h12) ((hsv.1 .rbp rfl).trans hbp), hsv, hsame,
+    σ2, h2, tb2, hst.held, (FrameOk.of_step hOn hF hw.2.2.2.2.1 hst).1, hret⟩
+
+/-- **`Segment::over(x)` from a cut**, `x` not own: it returns with `OverRet`, or it stops. -/
+theorem MulMid.over (hO : OverSpec c.rt c.S) (H : OpPre c) (M : MulMid c aa ab ac s m)
+    (hk : Kept m.dmem m1.dmem) (hs : SameOutside m.dmem m1.dmem (backW c))
+    (hr1 : rspOf m1 = c.R - 8#64) (hdf1 : m1.df = false) (h12 : reg m1 .r12 = reg m .r12)
+    (hbp : reg m1 .rbp = reg m .rbp) {x : Nat} (hx : s.own x = false)
+    (hrdi : reg m1 .rdi = c.sa) (hrsi : u32Arg m1 .rsi = x) :
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m1 ∧
+      rspOf st.data = rspOf m1 + 8#64 ∧ OverRet c aa ab ac s x m1 st.data) ∨ AtStop st)
+      ⟨m1, Kraken.label! overLabel⟩ := by
+  obtain ⟨σ1, h1, tb1, hw⟩ := M.step
+  have hOn := hw.2.2.1
+  have hF := hw.2.2.2.1
+  have hpre : SegCallPre c.rt c.S σ1 c.sa h1 s c.pg c.pgt c.ga c.n c.gh tb1 m1 :=
+    SegOn.call hOn hF M.rsp M.align hr1 hdf1 hk
+      (fun p hp ↦ hs p fun hb ↦ hp (backW_frame H hb))
+  refine (hO σ1 h1 s c.pg c.pgt c.ga c.n c.gh tb1 m1 (by
+      show SegCallPre c.rt c.S σ1 (reg m1 .rdi) h1 s c.pg c.pgt c.ga c.n c.gh tb1 m1
+      rw [hrdi]; exact hpre)).mono
+    fun st hst ↦ hst.imp (fun ⟨hpc, hrsp2, hpost⟩ ↦ ⟨hpc, hrsp2, ?_⟩) id
+  simp only [hrdi, hrsi] at hpost
+  have hsl : s.slot x = s.over x := slot_over_eq hx
+  obtain ⟨M2, hsv, hsame, σ2, h2, tb2, hH2, hF2, i, hi, hf, -, hrax, hcell⟩ :=
+    MulMid.call H M hw hk hs hr1 hdf1 h12 hbp hpost hrsp2 (keeps_over hx)
+  obtain ⟨b, hb, o, ho, heq⟩ := hH2.overCell_in hi hf
+  have hbR := mem_segRegions (sa := c.sa) (ga := c.ga) (pgt := c.pgt) (n := c.n) (pg := c.pg)
+    (gh := c.gh) (t := ((s.over x).2).mem.g) hb
+  have hnwb : NoWrap b.1 b.2 := hH2.disj.1 _ hbR
+  unfold NoWrap at hnwb
+  have e : (reg st.data .rax).toNat = b.1.toNat + o := by
+    rw [hrax, heq, toNat_add_of_lt (by omega)]
+  have hap : ∀ a n, Apart a n b.1 b.2 → Apart a n (reg st.data .rax) 32 := by
+    intro a n hab
+    unfold Apart at hab ⊢
+    omega
+  unfold OverRet
+  rw [hsl]
+  exact ⟨M2, hcell, hsv, hsame, by unfold NoWrap; omega, hap _ _ (hF2.seg _ hbR),
+    hap _ _ ((List.pairwise_cons.1 hH2.disj.2).1 _ (by simp [hb]))⟩
+
+/-- **`grow_one<Event>` from a cut** (RDI the segment, its events' `RawVecInner`): it returns with
+`GrowRet`, or it stops. -/
+theorem MulMid.grow {align : Nat}
+    (hG : ProverAsm.Statement.RawVec.GrowOneSpecFor ProverAsm.Statement.RawVec.eventGrowOneSym 32
+      align c.rt c.S)
+    (H : OpPre c) (M : MulMid c aa ab ac s m)
+    (hk : Kept m.dmem m1.dmem) (hs : SameOutside m.dmem m1.dmem (backW c))
+    (hr1 : rspOf m1 = c.R - 8#64) (hdf1 : m1.df = false) (h12 : reg m1 .r12 = reg m .r12)
+    (hbp : reg m1 .rbp = reg m .rbp) (hrdi : reg m1 .rdi = c.sa) :
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m1 ∧
+      rspOf st.data = rspOf m1 + 8#64 ∧ GrowRet c aa ab ac s m1 st.data) ∨ AtStop st)
+      ⟨m1, Kraken.label! ProverAsm.Statement.RawVec.eventGrowOneSym⟩ := by
+  obtain ⟨σ1, h1, tb1, hw⟩ := M.step
+  have hOn := hw.2.2.1
+  have hF := hw.2.2.2.1
+  have hpre : SegCallPre c.rt c.S σ1 c.sa h1 s c.pg c.pgt c.ga c.n c.gh tb1 m1 :=
+    SegOn.call hOn hF M.rsp M.align hr1 hdf1 hk
+      (fun p hp ↦ hs p fun hb ↦ hp (backW_frame H hb))
+  refine (growVec_seg .events hG σ1 c.sa h1 s c.pg c.pgt c.ga c.n c.gh tb1 m1
+    ⟨hpre, by rw [hrdi]; exact (BitVec.add_zero _).symm⟩).mono
+    fun st hst ↦ hst.imp (fun ⟨hpc, hrsp2, hpost⟩ ↦ ⟨hpc, hrsp2, ?_⟩) id
+  obtain ⟨M2, hsv, hsame, σ2, h2, tb2, hH2, -, y, rfl, -, hlt⟩ :=
+    MulMid.call H M hw hk hs hr1 hdf1 h12 hbp hpost hrsp2 (Keeps.refl s)
+  exact ⟨M2, hsv, hsame, y.cap.toNat, hH2.full.seg.events.1, hlt⟩
 
 end
 

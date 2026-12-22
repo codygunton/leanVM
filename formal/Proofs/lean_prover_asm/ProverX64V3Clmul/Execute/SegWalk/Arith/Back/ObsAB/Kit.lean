@@ -17,7 +17,6 @@ cut's facts `Q`. What memory the piece keeps is `Q`'s (`MulMid`, `Back.Step`), n
 - `AtP`, `AtP.mk`, `AtP.next`: a cut, made from the machine; a leaf at the next cut;
 - `entry_at`: the entries 6275 and 6287 are at the cuts `E1`, `E2`;
 - `callEff`: a callee's effect on the cut's regions (`At2.call_result`), from its frame;
-- `frame_kept`: a frame byte a step of the machine does not write is kept;
 - `panic_leaf`: the bounds panic, a stop entry.
 -/
 
@@ -154,32 +153,6 @@ theorem callEff {E : Env} {B : Cut2} {g' : Nat → BitVec 64} {p : Nat}
   saved := hsv.1
 
 /-! ## Memory -/
-
-section
-variable [Kraken.Labels] {rt : Runtime} {S' : Nat} {σ σ' : RtState} {sa : BitVec 64}
-  {h h' : SegHdrs} {s s' : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat}
-  {gh : GPowHdr} {tb tb' : Option GPowHdr} {W : BitVec 64 → Prop} {m m' : MachineData}
-  {R : BitVec 64} {d0 : DataMem}
-
-omit [Host] in
-/-- **A frame byte a step does not write is kept.** -/
-theorem frame_kept
-    (hs : SegStep rt S' σ sa h s pg pgt ga n gh tb W σ' h' s' tb' m m')
-    (H : SegHeld σ m.dmem sa h s pg pgt ga n gh tb)
-    (hF : FrameOk σ d0 R sa h s pg pgt ga n gh tb) {p : BitVec 64}
-    (hp : InRange (frameReg R).1 (frameReg R).2 p) (hmp : (m.dmem.get? p).isSome)
-    (hW : ¬ W p) : m'.dmem.get? p = m.dmem.get? p := by
-  have hnwTb : ∀ x, tb = some x → ∀ q ∈ x.blocks babyTable, NoWrap q.1 q.2 := fun x hx q hq ↦ by
-    have ht := H.table
-    rw [hx] at ht
-    exact ht.2.2.2.2.2.2.2.2.1.1 q (List.mem_cons_of_mem _ hq)
-  exact hs.byte_kept H hmp (hF.notOwned p ⟨_, List.mem_singleton_self _, hp⟩)
-    (fun r' hr' hpr ↦ not_inRange_of_apart' hF.noWrap (H.disj.1 r' hr') (hF.seg r' hr') hp hpr)
-    (not_inRange_of_apart' hF.noWrap H.table.2.1 (hF.table _ (List.mem_singleton_self _)).1 hp)
-    (fun x hx ⟨q, hq, hpq⟩ ↦ not_inRange_of_apart' hF.noWrap (hnwTb x hx q hq)
-      ((hF.table _ (List.mem_singleton_self _)).2 x hx q hq) hp hpq) hW
-
-end
 
 omit [Host] in
 /-- A range `(q, lo, hi)` of a region at `b` that does not wrap: the bytes from `b + lo`. -/
