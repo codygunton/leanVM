@@ -24,15 +24,22 @@ section
 variable [Kraken.Labels]
 
 /-- **The count pass's frame at `L731`**, memory `d'`, from `L608`'s `d`, the runtime at `σ` with
-the scratches' lines `lines`. -/
-def CntOut (rt : Runtime) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (R : BitVec 64) (S : Nat)
+the scratches' lines `lines`, to `σ'` with `lines'`; the buffer at `b`. -/
+abbrev CntOutAt (rt : Runtime) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (R : BitVec 64) (S : Nat)
     (it tot : BitVec 64) (seg : Nat → BitVec 64) (L P : Nat) (σ : RtState)
-    (lines : Nat → BitVec 64 × Nat) (d d' : DataMem) : Prop :=
-  ∃ (σ' : RtState) (lines' : Nat → BitVec 64 × Nat) (b : BitVec 64), RtReach T σ lines d σ' lines' d' ∧ RtAt rt σ' d' ∧
+    (lines : Nat → BitVec 64 × Nat) (d d' : DataMem) (σ' : RtState) (lines' : Nat → BitVec 64 × Nat)
+    (b : BitVec 64) : Prop :=
+  RtReach T σ lines d σ' lines' d' ∧ RtAt rt σ' d' ∧
     TlsScratch σ' T tbs off lines' d' ∧
     SameOutside d d' (fun q ↦ FixG R S it T σ lines d q ∨ ∃ j < P, slotReg tot seg L j q) ∧
     FWords finOs R d d' ∧ WordAt d' (R + 528#64) 8 L ∧ WordAt d' (R + 536#64) 8 b.toNat ∧
     (L ≠ 0 → (b, 8 * L) ∈ σ'.live ∧ ∀ i < 8 * L, RtMem σ T lines d (b + BitVec.ofNat 64 i))
+
+/-- `CntOutAt` for some runtime state, lines and buffer. -/
+def CntOut (rt : Runtime) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (R : BitVec 64) (S : Nat)
+    (it tot : BitVec 64) (seg : Nat → BitVec 64) (L P : Nat) (σ : RtState)
+    (lines : Nat → BitVec 64 × Nat) (d d' : DataMem) : Prop :=
+  ∃ σ' lines' b, CntOutAt rt T tbs off R S it tot seg L P σ lines d d' σ' lines' b
 
 end
 
