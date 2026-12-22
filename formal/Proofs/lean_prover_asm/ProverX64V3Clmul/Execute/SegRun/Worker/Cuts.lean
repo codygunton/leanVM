@@ -267,10 +267,28 @@ def one2 : Cut2 where
   dirty := [(0, 0, frameSize)]
   ret := 122
 
+/-- After `Prediction::args(a)`: the seeds' table at body offset 184 (frame 192): its control bytes'
+pointer (ghost 61), mask (62), `growth_left` (63) and `items` (64). Region 11 is the page pointers'
+`Vec` (ghost 32, 24 bytes), region 12 the table's first control group (16 bytes at ghost 61). -/
+def postArgs : Cut2 where
+  i := 122
+  rs := entryRs ++ envRs ++ [(32, 24), (61, 16)]
+  regs := [(.rsp, .ptr 0 8), (.rbx, .var 41), (.r13, .var 42), (.rbp, sub2 (.var 31)),
+    (.r14, .ptr 7 0), (.r12, nS)]
+  words := frameWords ++ gotWs ++ envWords ++ segWords ++
+    [⟨0, 192, 8, .var 61⟩, ⟨0, 200, 8, .var 62⟩, ⟨0, 208, 8, .var 63⟩, ⟨0, 216, 8, .var 64⟩]
+  aliases := [bwinA, bwinA1, (.var 32, 11, 0), (.var 61, 12, 0)]
+  bounds := [(nS, 1152921504606846976), alignFact 12 16]
+  labels := gotLs
+  ro := roRs
+  dirty := [(0, 0, frameSize), (11, 0, 24), (12, 0, 16)]
+  ret := 285
+
 /-- The cuts: the segment's head, after the first `malloc`, the first block's loops (eight at a
 time `.LBB499_11`, one at a time `.LBB499_61`), after the second `malloc`, the second block's loops
-(`.LBB499_67`, `.LBB499_70`), before `Prediction::args`, after it, and the return. -/
-def cuts : List Nat := [15, 62, 91, 117, 122, 555, 571, 590, 617, 628]
+(`.LBB499_67`, `.LBB499_70`), before `Prediction::args`, after it, the `retain` loops' heads
+(`.LBB499_17`, `.LBB499_24`), and the return. -/
+def cuts : List Nat := [15, 62, 91, 117, 122, 152, 219, 555, 571, 590, 617, 628]
 
 end
 

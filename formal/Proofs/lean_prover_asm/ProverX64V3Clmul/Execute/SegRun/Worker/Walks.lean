@@ -13,8 +13,9 @@ public meta import ProverAsm.Heavy
 /-!
 # The segment worker (x86-64): the walks from the cuts (`Worker.Cuts`)
 
-Each walk's leaves at the next cut are checked here (`ok_*`), from the segment's head to
-`Prediction::args`'s call. The entry's edge to the head is not an `edgeOk2`: the head's closures
+Each walk's leaves at the next cut are checked here (`ok_*`), from the segment's head through
+`Prediction::args`' call (`postArgs`). `postArgs`' walk reaches the `retain` loops' heads (`152`,
+`219`) and `Prediction::own`'s call; those have no cuts yet. The entry's edge to the head is not an `edgeOk2`: the head's closures
 (regions 6 to 10) are new there, and their words come from the precondition, not from the walk.
 -/
 
@@ -42,6 +43,8 @@ sym_walk wVec2 := run code (jumpTable code) cuts vec2.i vec2.S
 sym_walk wOne2 := run code (jumpTable code) cuts one2.i one2.S
 
 sym_walk wPreArgs := run code (jumpTable code) cuts preArgs.i preArgs.S
+
+sym_walk wPostArgs := run code (jumpTable code) cuts postArgs.i postArgs.S
 
 /-! ## The walks' leaves at the next cut -/
 
@@ -138,6 +141,19 @@ theorem ok_vec2 :
     lim0.all (covered [] [] vec2 preArgs) = true ∧
     edgeOk2 ((57, nFloorS) :: win2 58 nFloorS) vec2 one2 11 wVec2.S2 (limW 64) = true ∧
     lim0.all (covered ((57, nFloorS) :: win2 58 nFloorS) [] vec2 one2) = true := by
+  heavy_decide
+
+/-- `Prediction::args`' results: the seeds' table's four words at frame offset 192. -/
+def argsRes : List (Nat × Nat × Nat) := [(0, 192, 61), (0, 200, 62), (0, 208, 63), (0, 216, 64)]
+
+/-- The bytes `Prediction::args` writes: its result. -/
+def argsLim : List (Nat × Nat × Nat) := [(0, 192, 224)]
+
+theorem ok_preArgs :
+    callOk2 [] [] argsRes preArgs postArgs 11 wPreArgs.S0 lim0 argsLim [] = true ∧
+    (preArgs.dirty ++ lim0 ++ argsLim).all (covered [] (exOf [] argsRes) preArgs postArgs) = true ∧
+    wPreArgs.S0.reg .rsp = some (.ptr 0 0) ∧ wPreArgs.S0.reg .rdi = some (.ptr 0 192) ∧
+    wPreArgs.S0.reg .rsi = some (.ptr 8 0) ∧ wPreArgs.S0.reg .rdx = some (.var 30) := by
   heavy_decide
 
 theorem ok_one2 :
