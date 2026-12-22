@@ -1,0 +1,301 @@
+module
+
+public import Elf.X64.Sym.Cfg.Got
+public import ProverAsm.Heavy
+public meta import ProverAsm.Heavy
+public import Elf.X64.Sym.Cfg.Call2
+public import Elf.X64.Sym.Cfg.EdgeFast
+public import Elf.X64.Sym.WalkCmd
+public meta import Elf.X64.Sym.Cfg.Got
+public meta import Elf.X64.Sym.Cfg.Call2
+public meta import Elf.X64.Sym.Cfg.EdgeFast
+public meta import Elf.X64.Sym.WalkCmd
+public import Bridge.ProverX64V3Clmul.Code.Execute.IndexInsert
+public meta import Bridge.ProverX64V3Clmul.Code.Execute.IndexInsert
+
+/-!
+# `Index::insert`'s cuts and walks (x86-64)
+
+`Index::insert(self, x, k)`, ingested as `ProverX64V3Clmul.Execute.IndexInsert`. Its frame is
+`insertFrame = 80` bytes below the entry's RSP (six pushes, 24 bytes of locals and the return slot of
+its calls): region 0, `(17, 88)`, the return address at `80`, the saved RBX, R12, R13, R14, R15, RBP
+at `32` to `72`, the old slots' capacity at `16` and `k` at `28`. Region 1 is the `Index` (56
+bytes) at RDI; regions 2 to 4 the GOT slots of `malloc`, `calloc` and `free`.
+
+The cuts, by directive:
+
+- `0` (`entryC`): the growth check `n < 2 (len + 1)` (`n` the slot count, ghost 21); no growth
+  goes to the probe (`115`), growth to `malloc(32 n)`, then `28`;
+- `28` (`mC`): the new slots' block (ghost 29), zeroed by the unrolled loop (`40`, `l13C`, eight
+  slots at a time, a 128-byte window) and the remainder loop (`61`, `l14C`, one slot at a time, a
+  32-byte window: the slot and the next), then the header's slots, `calloc(2 n, 1)`, then `78`;
+- `78` (`cC`): the new tags' block (ghost 33), `free` of the old tags, then `86` (`fC`): the tags'
+  header, the length `0`, then the re-insertion loop (`100`, `rC`, the old slot at offset ghost 35,
+  region 5), each nonzero key by `insert` itself (back at `106`, `jC`), then `free` of the old
+  slots and `112` (`gC`), the slot count and `k` reloaded;
+- `115` (`tC`): the home slot `h` (`homeS`), the tag bit set (region 2, its byte), the probe from
+  `h` (region 3, slot `h`), then `140` (`pC`, the next slot, region 2) or the store and the return.
+-/
+
+namespace ProverX64V3Clmul.Hints.Insert
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverX64V3Clmul.Execute.IndexInsert
+
+set_option Elab.async false
+
+@[expose] public section
+
+/-- The slot count (ghost 21), `x` (the entry's RSI). -/
+def nS : Sym := .var 21
+def xS : Sym := .var Reg64.rsi.idx
+
+/-- `n - 1`, the slot mask. -/
+def maskS : Sym := .bin .add .W64 nS (.lit 18446744073709551615)
+
+/-- The home slot, as the code computes it: the mix's 32 bits and the mask's low 32. -/
+def mixS : Sym := .bin .shr .W64 (.bin .mul .W64 (.lit 11400714819323198485) xS) (.lit 32)
+def homeS : Sym := .bin .and .W32 (.un .trunc .W32 maskS) mixS
+
+/-- The frame's words: the return address and the saved registers. -/
+def frameWords : List Write :=
+  [⟨0, 80, 8, .var 16⟩, ⟨0, 32, 8, .var Reg64.rbx.idx⟩, ⟨0, 40, 8, .var Reg64.r12.idx⟩,
+    ⟨0, 48, 8, .var Reg64.r13.idx⟩, ⟨0, 56, 8, .var Reg64.r14.idx⟩,
+    ⟨0, 64, 8, .var Reg64.r15.idx⟩, ⟨0, 72, 8, .var Reg64.rbp.idx⟩]
+
+/-- `k`'s 32 bits at the frame's `28`. -/
+def kW : Write := ⟨0, 28, 4, .un .trunc .W32 (.var Reg64.rdx.idx)⟩
+
+/-- The GOT slots the code calls through. -/
+def syms : List Label := ["malloc", "calloc", "free"]
+def gotRs : List (Nat × Nat) := [(18, 8), (19, 8), (20, 8)]
+def gotW : List Write := gotWords 1 syms
+def labs : List (Label × Nat) :=
+  [(gotLabel "malloc", 2), (gotLabel "calloc", 3), (gotLabel "free", 4)]
+
+/-- The regions of the growth's cuts: the frame, the `Index`, the GOT slots. -/
+def base5 : List (Nat × Nat) := [(17, 88), (Reg64.rdi.idx, 56)] ++ gotRs
+
+/-- The frame and the `Index` are dirty. -/
+def dirty2 : List (Nat × Nat × Nat) := [(0, 0, 80), (1, 0, 56)]
+
+def entryC : Cut2 := Cut2.entryGot 80 [(Reg64.rdi.idx, 56)] syms 28
+
+/-- `2 n`, `2 n - 1`, `(2 n - 1) mod 8` and `16 n`, as the code computes them. -/
+def n2S : Sym := .bin .add .W64 nS nS
+def n2m1S : Sym := .bin .add .W64 n2S (.lit 18446744073709551615)
+def remS : Sym := .bin .and .W32 (.un .trunc .W32 n2m1S) (.lit 7)
+def n16S : Sym := .bin .shl .W64 nS (.lit 4)
+
+/-- After `malloc(32 n)`: the block in RAX (ghost 29). -/
+def mC : Cut2 where
+  i := 28
+  rs := base5
+  regs := [(.rsp, .ptr 0 8), (.rax, .var 29), (.rbx, nS), (.r12, n2S),
+    (.r13, .bin .shl .W64 nS (.lit 5)), (.r14, .ptr 1 0), (.r15, xS)]
+  words := frameWords ++ [kW] ++ gotW
+  dirty := dirty2
+  labels := labs
+  ro := [2, 3, 4]
+
+/-- The unrolled loop: the 128-byte window at RDX (ghost 30), RSI the slots left to it (ghost 38). -/
+def l13C : Cut2 where
+  i := 40
+  rs := base5 ++ [(30, 128)]
+  regs := [(.rsp, .ptr 0 8), (.rax, .var 29), (.rbx, nS), (.r12, n2S), (.r14, .ptr 1 0),
+    (.r15, xS), (.rdx, .ptr 5 0), (.rsi, .var 38), (.rcx, remS)]
+  words := frameWords ++ [kW] ++ gotW
+  dirty := dirty2
+  labels := labs
+  ro := [2, 3, 4]
+  born := [5]
+
+/-- The remainder loop: the slot at RDX and the next (ghost 31), RCX the slots left (ghost 40). -/
+def l14C : Cut2 where
+  i := 61
+  rs := base5 ++ [(31, 32)]
+  regs := [(.rsp, .ptr 0 8), (.rax, .var 29), (.rbx, nS), (.r12, n2S), (.r14, .ptr 1 0),
+    (.r15, xS), (.rdx, .ptr 5 0), (.rcx, .var 40)]
+  words := frameWords ++ [kW] ++ gotW
+  dirty := dirty2
+  labels := labs
+  ro := [2, 3, 4]
+  born := [5]
+  ret := 78
+
+/-- The `Index`'s new slots' header. -/
+def slotsW : List Write := [⟨1, 0, 8, n2S⟩, ⟨1, 8, 8, .var 29⟩, ⟨1, 16, 8, n2S⟩]
+
+/-- After `calloc(2 n, 1)`: the block in RAX (ghost 33), the old slots in R13 (ghost 34), their
+capacity at the frame's `16` (ghost 37). -/
+def cC : Cut2 where
+  i := 78
+  rs := base5
+  regs := [(.rsp, .ptr 0 8), (.rax, .var 33), (.rbx, nS), (.r12, n2S), (.r13, .var 34),
+    (.r14, .ptr 1 0), (.r15, xS)]
+  words := frameWords ++ [kW, ⟨0, 16, 8, .var 37⟩] ++ slotsW ++ gotW
+  dirty := dirty2
+  labels := labs
+  ro := [2, 3, 4]
+  ret := 86
+
+/-- After the old tags' `free`: the new tags in RBP. -/
+def fC : Cut2 where
+  i := 86
+  rs := base5
+  regs := [(.rsp, .ptr 0 8), (.rbp, .var 33), (.rbx, nS), (.r12, n2S), (.r13, .var 34),
+    (.r14, .ptr 1 0), (.r15, xS)]
+  words := frameWords ++ [kW, ⟨0, 16, 8, .var 37⟩] ++ slotsW ++ gotW
+  dirty := dirty2
+  labels := labs
+  ro := [2, 3, 4]
+
+/-- The re-insertion loop, at the old slot at offset R12 (ghost 35), region 5 (ghost 36). -/
+def rC : Cut2 where
+  i := 100
+  rs := base5 ++ [(36, 16)]
+  regs := [(.rsp, .ptr 0 8), (.rbx, n16S), (.r12, .var 35), (.r13, .var 34), (.r14, .ptr 1 0),
+    (.r15, xS)]
+  words := frameWords ++ [kW, ⟨0, 16, 8, .var 37⟩] ++ gotW
+  aliases := [(.bin .add .W64 (.var 34) (.var 35), 5, 0), (.bin .add .W64 (.var 35) (.var 34), 5, 0)]
+  dirty := dirty2
+  labels := labs
+  ro := [2, 3, 4, 5]
+  born := [5]
+  ret := 106
+
+/-- After a re-insertion. -/
+def jC : Cut2 where
+  i := 106
+  rs := base5
+  regs := [(.rsp, .ptr 0 8), (.rbx, n16S), (.r12, .var 35), (.r13, .var 34), (.r14, .ptr 1 0),
+    (.r15, xS)]
+  words := frameWords ++ [kW, ⟨0, 16, 8, .var 37⟩] ++ gotW
+  dirty := dirty2
+  labels := labs
+  ro := [2, 3, 4]
+
+/-- The loop's end: the old slots' `free`, their capacity at the frame's `16`. -/
+def kC : Cut2 where
+  i := 107
+  rs := base5
+  regs := [(.rsp, .ptr 0 8), (.r13, .var 34), (.r14, .ptr 1 0), (.r15, xS)]
+  words := frameWords ++ [kW, ⟨0, 16, 8, .var 37⟩] ++ gotW
+  dirty := dirty2
+  labels := labs
+  ro := [2, 3, 4]
+  ret := 112
+
+/-- After the old slots' `free`. -/
+def gC : Cut2 where
+  i := 112
+  rs := base5
+  regs := [(.rsp, .ptr 0 8), (.r14, .ptr 1 0), (.r15, xS)]
+  words := frameWords ++ [kW] ++ gotW
+  dirty := dirty2
+  labels := labs
+  ro := [2, 3, 4]
+
+/-- The probe's start: the tag byte at `tags + h` (region 2, ghost 23) and slot `h` (region 3,
+ghost 24); `k` in RDX (ghost 22). -/
+def tC : Cut2 where
+  i := 115
+  rs := [(17, 88), (Reg64.rdi.idx, 56), (23, 1), (24, 16)]
+  regs := [(.rsp, .ptr 0 8), (.r14, .ptr 1 0), (.rbx, nS), (.r15, xS), (.rdx, .var 22)]
+  words := frameWords
+  aliases := [(.bin .add .W64 (.load 1 32 8) homeS, 2, 0),
+    (.bin .add .W64 (.load 1 8 8) (.bin .shl .W64 homeS (.lit 4)), 3, 0),
+    (.bin .add .W64 (.bin .shl .W64 homeS (.lit 4)) (.load 1 8 8), 3, 0)]
+  dirty := dirty2
+  born := [2, 3]
+
+/-- The next slot of the probe: `(i + 1) & (n - 1)`, `i` in RDI (ghost 26). -/
+def nextS : Sym := .bin .and .W64 (.bin .add .W64 (.var 26) (.lit 1)) maskS
+
+/-- The probe's loop: slot `i` full, the next slot (region 2, ghost 25), the slots in RCX (ghost
+28). -/
+def pC : Cut2 where
+  i := 140
+  rs := [(17, 88), (Reg64.rdi.idx, 56), (25, 16)]
+  regs := [(.rsp, .ptr 0 8), (.r14, .ptr 1 0), (.rbx, nS), (.r15, xS), (.rdx, .var 22),
+    (.rdi, .var 26), (.rcx, .var 28), (.rax, maskS)]
+  words := frameWords
+  aliases := [(.bin .add .W64 (.var 28) (.bin .shl .W64 nextS (.lit 4)), 2, 0),
+    (.bin .add .W64 (.bin .shl .W64 nextS (.lit 4)) (.var 28), 2, 0)]
+  dirty := dirty2
+  born := [2]
+
+/-- The cuts. -/
+def cuts : List Nat := [18, 28, 40, 61, 78, 86, 100, 106, 107, 112, 115, 140, 160, 170, 173, 177, 181]
+
+/-- A path to a stop: RSP above the return slot of the call. -/
+def stopS : SState := init [8] [(.rsp, .ptr 0 8)]
+
+end
+
+sym_walk wE := run code (jumpTable code) cuts entryC.i entryC.S
+sym_walk wM := run code (jumpTable code) cuts mC.i mC.S
+sym_walk w13 := run code (jumpTable code) cuts l13C.i l13C.S
+sym_walk w14 := run code (jumpTable code) cuts l14C.i l14C.S
+sym_walk wC := run code (jumpTable code) cuts cC.i cC.S
+sym_walk wF := run code (jumpTable code) cuts fC.i fC.S
+sym_walk wR := run code (jumpTable code) cuts rC.i rC.S
+sym_walk wJ := run code (jumpTable code) cuts jC.i jC.S
+sym_walk wK := run code (jumpTable code) cuts kC.i kC.S
+sym_walk wG := run code (jumpTable code) cuts gC.i gC.S
+sym_walk wT := run code (jumpTable code) cuts tC.i tC.S
+sym_walk wP := run code (jumpTable code) cuts pC.i pC.S
+sym_walk s18 := run code (jumpTable code) [] 18 stopS
+sym_walk s170 := run code (jumpTable code) [] 170 stopS
+sym_walk s173 := run code (jumpTable code) [] 173 stopS
+sym_walk s177 := run code (jumpTable code) [] 177 stopS
+sym_walk s181 := run code (jumpTable code) [] 181 stopS
+
+
+@[expose] public section
+
+/-- The home slot with the slot count `n`. -/
+def homeOf (n : Sym) : Sym :=
+  .bin .and .W32 (.un .trunc .W32 (.bin .add .W64 n (.lit 18446744073709551615))) mixS
+
+/-- The tag byte's and slot `i`'s addresses, from the `Index`'s words. -/
+def tagAt (i : Sym) : Sym := .bin .add .W64 (.load 1 32 8) i
+def slotAt (i : Sym) : Sym := .bin .add .W64 (.load 1 8 8) (.bin .shl .W64 i (.lit 4))
+
+/-- The slot after `i`. -/
+def nextOf (i : Sym) : Sym := .bin .and .W64 (.bin .add .W64 i (.lit 1)) maskS
+
+/-- The probe's start: from the entry (no growth) or after the growth, `k` in RDX. -/
+def σT (k : Sym) : List (Nat × Sym) :=
+  [(21, .load 1 16 8), (22, k), (23, tagAt (homeOf (.load 1 16 8))),
+    (24, slotAt (homeOf (.load 1 16 8)))]
+
+def σTP : List (Nat × Sym) := [(25, slotAt (nextOf homeS)), (26, homeS), (28, .load 1 8 8)]
+def σPP : List (Nat × Sym) :=
+  [(25, .bin .add .W64 (.var 28) (.bin .shl .W64 (nextOf nextS) (.lit 4))), (26, nextS)]
+
+def lim0 : List (Nat × Nat × Nat) := [(0, 0, 80)]
+def limT : List (Nat × Nat × Nat) := [(0, 0, 80), (1, 0, 56), (2, 0, 1), (3, 0, 16)]
+def limP : List (Nat × Nat × Nat) := [(0, 0, 80), (1, 0, 56), (2, 0, 16)]
+def lim2 : List (Nat × Nat × Nat) := [(0, 0, 80), (1, 0, 56)]
+
+end
+
+/-! ## The walks' leaves at the next cut -/
+
+public section
+
+theorem ok_wE_T : edgeOkF 18 (σT (.var Reg64.rdx.idx)) entryC tC 2 wE.S0 lim0 = true ∧
+    (entryC.dirty ++ lim0).all (covered (σT (.var Reg64.rdx.idx)) [] entryC tC) = true := by
+  heavy_decide
+
+theorem ok_wT_P : edgeOkF 18 σTP tC pC 2 wT.S3 [(0, 0, 80), (2, 0, 1)] = true := by heavy_decide
+
+theorem ok_wT_ret : exitOk 80 tC.toCut wT.S2 (.var 16) limT = true := by heavy_decide
+
+theorem ok_wP_P : edgeOkF 18 σPP pC pC 2 wP.S0 [] = true := by heavy_decide
+
+theorem ok_wP_ret : exitOk 80 pC.toCut wP.S1 (.var 16) limP = true := by heavy_decide
+
+end
+
+end ProverX64V3Clmul.Hints.Insert
