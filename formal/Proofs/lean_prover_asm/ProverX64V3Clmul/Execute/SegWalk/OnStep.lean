@@ -29,9 +29,11 @@ open ProverAsm.Model.Hints (GPow babyTable)
 @[expose] public section
 
 /-- A byte of the read-only data the segment's calls read: the module's constants (`ConstByte`),
-`TABLE`'s closure's vtable word, `over`'s and `link`'s pools (`poolRegions`). -/
+`TABLE`'s closure's vtable word, `over`'s and `link`'s pools (`poolRegions`), the cache insert's
+(`cachePools`). -/
 def RoByte [Kraken.Labels] (p : BitVec 64) : Prop :=
-  ConstByte p ∨ InRange (addrOf vtableLabel + 32#64) 8 p ∨ InRegions poolRegions p
+  ConstByte p ∨ InRange (addrOf vtableLabel + 32#64) 8 p ∨ InRegions poolRegions p ∨
+    InRegions (HashTable.poolRegions cachePools) p
 
 /-- **The blocks of the baby table are not empty**: the strides' (capacity not zero) and the two
 indices' (a power of two of slots). -/
@@ -58,13 +60,15 @@ variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {sa : BitVe
   {d : DataMem}
 
 /-- A byte of a page cell is a byte of a page. -/
-theorem ownCells_page (H : SegHeld σ d sa h s pg pgt ga n gh tb) {g : ProverAsm.Model.Segments.Segment}
+theorem ownCells_page (H : SegHeld σ d sa h s pg pgt ga n gh tb)
+    {g : ProverAsm.Model.Segments.Segment}
     {p : BitVec 64} (hp : OwnCells g pg n p) :
     ∃ r ∈ segRegions sa ga pgt n pg h gh s.mem.g, InRange r.1 r.2 p := by
   obtain ⟨kc, hkc, -, hin⟩ := hp
   have hj : kc / pageCells < n := by
     rw [Nat.div_lt_iff_lt_mul (by decide)]; rw [Nat.mul_comm]; exact hkc
-  have hpm : (pg (kc / pageCells), cellBytes * pageCells) ∈ segRegions sa ga pgt n pg h gh s.mem.g :=
+  have hpm : (pg (kc / pageCells), cellBytes * pageCells) ∈
+      segRegions sa ga pgt n pg h gh s.mem.g :=
     List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_left _
       (List.mem_append_left _ (List.mem_map.2 ⟨_, List.mem_range.2 hj, rfl⟩)))))
   refine ⟨_, hpm, inRange_of_off (H.disj.1 _ hpm)
@@ -79,7 +83,7 @@ theorem SegOn.ro (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0) {p : BitVec 64}
       ∀ r ∈ segRegions sa ga pgt n pg h gh s.mem.g, Apart x.1 x.2 r.1 r.2 := by
   have H := O.held
   obtain ⟨hl, hfr, hfa⟩ := O.consts
-  rcases hp with (⟨l, hlm, hin⟩ | hin) | hin | ⟨x, hx, hin⟩
+  rcases hp with (⟨l, hlm, hin⟩ | hin) | hin | ⟨x, hx, hin⟩ | ⟨x, hx, hin⟩
   · obtain ⟨hb, -, hca⟩ := hl l hlm
     exact ⟨(addrOf l, 16), hin, fun i hi ↦ by
         rw [hb i (by simpa [Field.Inv.spillBytes] using hi)]; rfl,
@@ -99,6 +103,10 @@ theorem SegOn.ro (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0) {p : BitVec 64}
         fun i hi ↦ by rw [hb i (by simpa [poolBytes] using hi)]; rfl, hca, hr⟩
     · exact ⟨(addrOf unwrittenLabel, 32), hin, fun i hi ↦ by rw [hu i (by simpa using hi)]; rfl,
         hua, hur⟩
+  · obtain ⟨hpa, -, hcp⟩ := O.cachePools
+    obtain ⟨q, hq, rfl⟩ := List.mem_map.1 hx
+    obtain ⟨hca, hr⟩ := hcp _ hx
+    exact ⟨_, hin, fun i hi ↦ by rw [(hpa q hq).1 i hi]; rfl, hca, hr⟩
 
 /-- **A step keeps the read-only data**: none of it the runtime's after, its bytes the same. -/
 theorem SegOn.ro_step (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0)
@@ -157,6 +165,34 @@ theorem apart_stack_of_bytes {m : MachineData} {b : Region} (hst : StackOk m S)
   apart_of_bytes (b := (rspOf m - BitVec.ofNat 64 S, S + 8)) hnw (stack_noWrap hst) hpos
     (by omega) fun p hp hq ↦ hb p hp hq
 
+/-- **A read-only region stays apart from the machine's regions after a step**: not wrapping, not
+empty, data memory, none the runtime's and apart from the old regions, it is apart from the old
+blocks a step keeps and from the new ones it hands out. -/
+theorem SegStep.apart_regions (H : SegHeld σ m0.dmem sa h s pg pgt ga n gh tb)
+    (hs : SegStep rt S σ sa h s pg pgt ga n gh tb W σ' h' s' tb' m0 m1) {x : Region}
+    (hxnw : NoWrap x.1 x.2) (hxpos : 0 < x.2) (hm : Mapped m0.dmem x.1 x.2)
+    (hown : ∀ i < x.2, ¬ σ.own (x.1 + BitVec.ofNat 64 i))
+    (hold : ∀ r ∈ segRegions sa ga pgt n pg h gh s.mem.g, Apart x.1 x.2 r.1 r.2) :
+    ∀ r ∈ segRegions sa ga pgt n pg h' gh s'.mem.g, Apart x.1 x.2 r.1 r.2 := by
+  intro r hr
+  have H' := hs.held
+  rw [hs.g] at hr
+  by_cases hb' : r ∈ h'.blocks
+  · rcases hs.handed r hb' with hold' | hd
+    · exact hold r (mem_segRegions hold')
+    · refine apart_of_bytes hxnw hd.2.1 hxpos (H'.pos r hb') fun p hpx hpr ↦ ?_
+      rcases (handed_byte hd hpr).1 with h1 | h1 | ⟨b, hb, hpb⟩
+      · have := hown _ (show (p - x.1).toNat < x.2 from hpx)
+        rw [base_off] at this
+        exact this h1
+      · exact not_isNone_of_isSome (mapped_byte hm hpx) h1
+      · exact not_inRange_of_apart' hxnw (H.disj.1 b (mem_segRegions hb))
+          (hold b (mem_segRegions hb)) hpx hpb
+  · have : r ∈ segRegions sa ga pgt n pg h gh s.mem.g := by
+      simp only [segRegions, List.cons_append, List.mem_cons, List.mem_append] at hr ⊢
+      tauto
+    exact hold r this
+
 /-- **Code on the machine after a step**, at the step's start's RSP: the same stack, the machine
 the step left. The read-only data lies outside the step's own writes `W` and the table built
 before it. -/
@@ -183,11 +219,13 @@ theorem SegOn.of_step (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0)
   -- A region apart from the stack at the start is apart from it now.
   have stk : ∀ {a : BitVec 64} {k : Nat}, Apart a k (rspOf m0 - BitVec.ofNat 64 S) (S + 8) →
       Apart a k (rspOf m1 - BitVec.ofNat 64 S) (S + 8) := fun h ↦ by rw [hwin]; exact h
-  have hca : ∀ {a : BitVec 64} {k : Nat}, ConstArea σ m0 S a k → (∀ i < k, RoByte (a + BitVec.ofNat 64 i)) →
+  have hca : ∀ {a : BitVec 64} {k : Nat}, ConstArea σ m0 S a k →
+      (∀ i < k, RoByte (a + BitVec.ofNat 64 i)) →
       ConstArea σ' m1 S a k := fun hc hr' ↦
     ⟨hc.1, stk hc.2.1, fun i hi ↦ (hro _ (hr' i hi)).1⟩
   have hbytes : ∀ {a : BitVec 64} {bs : List UInt8}, BytesAt m0.dmem a bs →
-      (∀ i < bs.length, RoByte (a + BitVec.ofNat 64 i)) → BytesAt m1.dmem a bs := fun hb hr' i hi ↦ by
+      (∀ i < bs.length, RoByte (a + BitVec.ofNat 64 i)) → BytesAt m1.dmem a bs :=
+      fun hb hr' i hi ↦ by
     rw [(hro _ (hr' i hi)).2]; exact hb i hi
   -- The constants.
   obtain ⟨hl, hfr, hfa⟩ := O.consts
@@ -198,7 +236,7 @@ theorem SegOn.of_step (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0)
   have rVt : ∀ i < 8, RoByte (addrOf vtableLabel + 32#64 + BitVec.ofNat 64 i) := fun i hi ↦
     .inr (.inl (inRange_off0 hi))
   have rPl : ∀ x ∈ poolRegions, ∀ i < x.2, RoByte (x.1 + BitVec.ofNat 64 i) := fun x hx i hi ↦
-    .inr (.inr ⟨x, hx, inRange_off0 hi⟩)
+    .inr (.inr (.inl ⟨x, hx, inRange_off0 hi⟩))
   have consts : HintsConsts σ' m1 S := by
     refine ⟨fun l hlm ↦ ?_, fun j hj i hi ↦ ?_, hca hfa rFr⟩
     · obtain ⟨hb, hal, hc⟩ := hl l hlm
@@ -224,7 +262,8 @@ theorem SegOn.of_step (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0)
         fun p hp ↦ (handed_byte hd hp).2.2)
   refine ⟨hrt, hdf, H', consts,
     ⟨⟨⟨fun i hi ↦ ?_, ?_⟩, O.vtable.1.2⟩, hca O.vtable.2 rVt⟩, O.constsOff,
-    ⟨stk O.tableOff.1, tblk⟩, fun r hr ↦ ?_, fun c hc ↦ stk (O.emptyStack c (hs.empty c hc)), ?_⟩
+    ⟨stk O.tableOff.1, tblk⟩, fun r hr ↦ ?_, fun c hc ↦ stk (O.emptyStack c (hs.empty c hc)),
+    ?_, ?_⟩
   · rw [(hro _ (rVt i hi)).2]; exact O.vtable.1.1.1 i hi
   · obtain ⟨hm, hw⟩ := O.vtable.1.1
     rw [← hw]
@@ -238,17 +277,17 @@ theorem SegOn.of_step (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0)
     by_cases hb' : r ∈ h'.blocks
     · rcases hs.handed r hb' with hold | hd
       · exact stk (O.stack r (mem_segRegions hold))
-      · exact stk (apart_stack_of_bytes hst hd.2.1 (H'.pos r hb') fun p hp ↦ (handed_byte hd hp).2.2)
+      · exact stk (apart_stack_of_bytes hst hd.2.1 (H'.pos r hb')
+          fun p hp ↦ (handed_byte hd hp).2.2)
     · have : r ∈ segRegions sa ga pgt n pg h gh s.mem.g := by
         simp only [segRegions, List.cons_append, List.mem_cons, List.mem_append] at hr ⊢
         tauto
       exact stk (O.stack r this)
   · -- The pools.
     obtain ⟨hpl, hu, hua, hur⟩ := O.pools
-    have hg : s'.mem.g = s.mem.g := hs.g
     have hapR : ∀ x ∈ poolRegions, ∀ r ∈ segRegions sa ga pgt n pg h' gh s'.mem.g,
         Apart x.1 x.2 r.1 r.2 := by
-      intro x hx r hr
+      intro x hx
       obtain ⟨hxnw, hm, hown, hold⟩ : NoWrap x.1 x.2 ∧ Mapped m0.dmem x.1 x.2 ∧
           (∀ i < x.2, ¬ σ.own (x.1 + BitVec.ofNat 64 i)) ∧
           ∀ r ∈ segRegions sa ga pgt n pg h gh s.mem.g, Apart x.1 x.2 r.1 r.2 := by
@@ -262,22 +301,7 @@ theorem SegOn.of_step (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0)
       have hxpos : 0 < x.2 := by
         simp only [poolRegions, List.mem_cons, List.not_mem_nil, or_false] at hx
         rcases hx with rfl | rfl | rfl <;> exact Nat.succ_pos _
-      rw [hg] at hr
-      by_cases hb' : r ∈ h'.blocks
-      · rcases hs.handed r hb' with hold' | hd
-        · exact hold r (mem_segRegions hold')
-        · refine apart_of_bytes hxnw hd.2.1 hxpos (H'.pos r hb') fun p hpx hpr ↦ ?_
-          rcases (handed_byte hd hpr).1 with h1 | h1 | ⟨b, hb, hpb⟩
-          · have := hown _ (show (p - x.1).toNat < x.2 from hpx)
-            rw [base_off] at this
-            exact this h1
-          · exact not_isNone_of_isSome (mapped_byte hm hpx) h1
-          · exact not_inRange_of_apart' hxnw (H.disj.1 b (mem_segRegions hb))
-              (hold b (mem_segRegions hb)) hpx hpb
-      · have : r ∈ segRegions sa ga pgt n pg h gh s.mem.g := by
-          simp only [segRegions, List.cons_append, List.mem_cons, List.mem_append] at hr ⊢
-          tauto
-        exact hold r this
+      exact hs.apart_regions H hxnw hxpos hm hown hold
     have hU : (addrOf unwrittenLabel, 32) ∈ poolRegions := by simp [poolRegions]
     refine ⟨fun l hlm ↦ ?_, hbytes hu (fun i hi ↦ rPl _ hU i (by simpa using hi)),
       hca hua (rPl _ hU), hapR _ hU⟩
@@ -287,6 +311,21 @@ theorem SegOn.of_step (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0)
       rcases hlm with rfl | rfl <;> simp [poolRegions]
     exact ⟨hbytes hb (fun i hi ↦ rPl _ hx i (by simpa [poolBytes] using hi)), hal,
       hca hc (rPl _ hx), hapR _ hx⟩
+  · -- The cache insert's pools.
+    obtain ⟨hpa, hpd, hcp⟩ := O.cachePools
+    have rC : ∀ x ∈ HashTable.poolRegions SegWalk.cachePools, ∀ i < x.2,
+        RoByte (x.1 + BitVec.ofNat 64 i) :=
+      fun x hx i hi ↦ .inr (.inr (.inr ⟨x, hx, inRange_off0 hi⟩))
+    refine ⟨fun q hq ↦ ?_, hpd, fun x hx ↦ ⟨hca (hcp x hx).1 (rC x hx), ?_⟩⟩
+    · have hx : ((Kraken.label! q.1).toBitVec, q.2.length) ∈
+          HashTable.poolRegions SegWalk.cachePools := List.mem_map.2 ⟨q, hq, rfl⟩
+      exact ⟨hbytes (hpa q hq).1 (rC _ hx), (hpa q hq).2⟩
+    · obtain ⟨⟨hxnw, -, hown⟩, hold⟩ := hcp x hx
+      obtain ⟨q, hq, rfl⟩ := List.mem_map.1 hx
+      have hxpos : 0 < q.2.length := by
+        simp only [SegWalk.cachePools, List.mem_cons, List.not_mem_nil, or_false] at hq
+        rcases hq with rfl | rfl <;> simp
+      exact hs.apart_regions H hxnw hxpos (fun i hi ↦ by rw [(hpa q hq).1 i hi]; rfl) hown hold
 
 end
 
