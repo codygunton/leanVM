@@ -41,9 +41,9 @@ def gpS : SState := init [648] [(.rdi, .ptr 0 0)]
 def stkS : SState := init [88] [(.rsp, .ptr 0 8)]
 /-- The tag byte at `r10 + rdi`. -/
 def tagS : SState := init [1] [] [] [] [(.bin .add .W64 (.reg .r10) (.reg .rdi), 0, 0)]
-/-- The slot at `r14 + 16 rdi`. -/
+/-- The slot at `r14 + 16 rdi`: its key's word and its exponent's `u32`. -/
 def slotS : SState :=
-  init [16] [] [] [] [(.bin .add .W64 (.reg .r14) (.bin .shl .W64 (.reg .rdi) (.lit 4)), 0, 0)]
+  init [12] [] [] [] [(.bin .add .W64 (.reg .r14) (.bin .shl .W64 (.reg .rdi) (.lit 4)), 0, 0)]
 
 /-- The mix of `y` (R15) by RCX. -/
 def mixS : Sym := .bin .shr .W64 (.bin .mul .W64 (.reg .r15) (.reg .rcx)) (.lit 32)
@@ -127,15 +127,18 @@ theorem p10_exit : p10.exit = .cond (.not (.cmp .ult .W64 idxS (.reg .rax))) lab
 theorem p10_regs : p10.out.reg .rdi = some idxS ∧ p10.out.reg .r12 = some mixS ∧
     ∀ r ∈ loopRegs.removeAll [.rdi, .r12], p10.out.reg r = some (.reg r) := by decide +kernel
 theorem p10_mem : p10.out.mem = [] := by decide +kernel
+theorem p10_rsp : p10.out.reg .rsp = some (.ptr 0 8) := by decide +kernel
 
 theorem p11_exit : p11.exit = .cond (.not tagC) label_14 := by decide +kernel
 theorem p11_regs : ∀ r ∈ loopRegs.removeAll [.rbp, .r12], p11.out.reg r = some (.reg r) := by
   decide +kernel
 theorem p11_mem : p11.out.mem = [] := by decide +kernel
+theorem p11_rsp : p11.out.reg .rsp = some (.reg .rsp) := by decide +kernel
 
 theorem p12_exit : p12.exit = .fall := by decide +kernel
 theorem p12_regs : ∀ r ∈ loopRegs, p12.out.reg r = some (.reg r) := by decide +kernel
 theorem p12_mem : p12.out.mem = [] := by decide +kernel
+theorem p12_rsp : p12.out.reg .rsp = some (.ptr 0 8) := by decide +kernel
 
 theorem p13_exit : p13.exit =
     .cond (.cmp .eq .W64 (.bin .and .W64 (.load 0 0 8) (.load 0 0 8)) (.lit 0)) label_14 := by
@@ -143,28 +146,31 @@ theorem p13_exit : p13.exit =
 theorem p13_regs : p13.out.reg .r12 = some (.load 0 0 8) ∧
     ∀ r ∈ loopRegs.removeAll [.r12], p13.out.reg r = some (.reg r) := by decide +kernel
 theorem p13_mem : p13.out.mem = [] := by decide +kernel
+theorem p13_rsp : p13.out.reg .rsp = some (.reg .rsp) := by decide +kernel
 
 theorem p14_exit : p14.exit = .cond (.cmp .eq .W64 (.reg .r12) (.reg .r15)) label_13 := by
   decide +kernel
 theorem p14_regs : ∀ r ∈ loopRegs, p14.out.reg r = some (.reg r) := by decide +kernel
 theorem p14_mem : p14.out.mem = [] := by decide +kernel
+theorem p14_rsp : p14.out.reg .rsp = some (.ptr 0 8) := by decide +kernel
 
 theorem p15_exit : p15.exit = .jump label_4 := by decide +kernel
 theorem p15_regs : p15.out.reg .rdi = some (.bin .and .W64 (.bin .add .W64 (.reg .rdi) (.lit 1)) (.reg .r11)) ∧
     ∀ r ∈ loopRegs.removeAll [.rdi], p15.out.reg r = some (.reg r) := by decide +kernel
 theorem p15_mem : p15.out.mem = [] := by decide +kernel
+theorem p15_rsp : p15.out.reg .rsp = some (.ptr 0 8) := by decide +kernel
 
 theorem p16_exit : p16.exit = .fall := by decide +kernel
 theorem p16_regs : p16.out.reg .rax = some (.bin .merge .W8 (.load 0 8 4) (.lit 1)) ∧
     p16.out.reg .rdx = some (.bin .add .W64 (.load 0 8 4) (.reg .rdx)) ∧
-    ∀ r ∈ [Reg64.rbx, .rsp], p16.out.reg r = some (.reg r) := by decide +kernel
+    ∀ r ∈ [Reg64.rbx, .rsp, .r13], p16.out.reg r = some (.reg r) := by decide +kernel
 theorem p16_mem : p16.out.mem = [] := by decide +kernel
 
 theorem p9_exit : p9.exit = .cond (.cmp .eq .W64 (.bin .add .W64 (.reg .rdx) (.lit 1)) (.lit 64)) label_15 := by
   decide +kernel
 theorem p9_regs : p9.out.reg .rdx = some (.bin .add .W64 (.reg .rdx) (.lit 1)) ∧ p9.out.reg .r15 = some divS ∧
     p9.out.reg .rsp = some (.ptr 0 8) ∧
-    ∀ r ∈ [Reg64.rax, .rbx, .rcx, .rsi, .r8, .r9, .r10, .r11, .r14], p9.out.reg r = some (.reg r) := by
+    ∀ r ∈ [Reg64.rax, .rbx, .rcx, .rsi, .r8, .r9, .r10, .r11, .r13, .r14], p9.out.reg r = some (.reg r) := by
   decide +kernel
 theorem p9_mem : p9.out.mem = [] := by decide +kernel
 
