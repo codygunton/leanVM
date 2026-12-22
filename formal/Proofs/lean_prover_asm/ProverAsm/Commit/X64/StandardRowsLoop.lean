@@ -114,16 +114,16 @@ theorem RowsSt.frame_step [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtStat
   exact ⟨{ core_step c h.toCore hm hrsp hw with blkB := h.blkB, blkP := h.blkP, live := h.live },
     hr.keep fun n hn x hx => h.blkP.keep_frame c hs (by omega) hx⟩
 
-/-- `frameLo + 184` is a multiple of 16, as the executor's bound. -/
-theorem frame_align184 [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {dim : Nat} {m0 : MachineData}
-    (c : Env0 rt S σ0 dim m0) (d : MachineData) (ret : BitVec 64) :
-    ((alignFactAt 0 184 16).1.eval (frameEnv m0 d ret)).toNat < (alignFactAt 0 184 16).2 := by
+/-- `frameLo + o` is a multiple of 16 when `o` is `8` modulo `16`, as the executor's bound. -/
+theorem frame_alignAt [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {dim : Nat} {m0 : MachineData}
+    (c : Env0 rt S σ0 dim m0) {env : Env} (hb : env.base 0 = frameLo m0) {o : Nat} (ho : o % 16 = 8)
+    (ho' : o < 6648) : ((alignFactAt 0 o 16).1.eval env).toNat < (alignFactAt 0 o 16).2 := by
   have hlo := c.frameLo_toNat
   have hr := c.rsp
   have hS := c.hS
   have ha := c.align
-  show (BinOp.apply .and .W64 (frameLo m0 + BitVec.ofInt 64 184) (BitVec.ofNat 64 15)).toNat < 1
-  rw [show BitVec.ofInt 64 184 = BitVec.ofNat 64 184 from rfl]
+  show (BinOp.apply .and .W64 (env.base 0 + BitVec.ofInt 64 (o : Int)) (BitVec.ofNat 64 15)).toNat < 1
+  rw [BitVec.ofInt_natCast, hb]
   simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_and, BitVec.toNat_ofNat]
   rw [show (15 : Nat) % 2 ^ 64 = 2 ^ 4 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod,
     Sym.toNat_add_ofNat _ _ (by omega), hlo]
@@ -583,7 +583,7 @@ theorem b26_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {st : MachineStat
   have hm : Match (frameEnv m0 st.data) rowFS st.data :=
     match_ofMachine (m := st.data) (regions := [(frameLo m0, 6648)]) (sregions := [6648])
       (known := [(.rsp, .ptr 0 8)]) (labels := []) (bounds := [alignFactAt 0 184 16]) (aliases := [])
-      ⟨rfl, trivial⟩ ⟨h.rsp.trans (by rw [fbase_eq]; rfl), trivial⟩ trivial ⟨frame_align184 c st.data 0, trivial⟩
+      ⟨rfl, trivial⟩ ⟨h.rsp.trans (by rw [fbase_eq]; rfl), trivial⟩ trivial ⟨frame_alignAt c rfl (by decide) (by decide), trivial⟩
       trivial
   have hdim : (frameEnv m0 st.data).load 0 8 8 = BitVec.ofNat 64 dim := frame_load (o := 0) (by simpa using h.hdim)
   have hst0 : RowsSt rt S σ0 dim m0 σ B P st.data :=
