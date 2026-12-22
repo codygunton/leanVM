@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Model.OrchA.Table
+public import ProverAsm.Model.OrchA.TableFollows
 public import ProverAsm.Model.OrchA.Open
 public import ProverAsm.Model.End.Prove
 
@@ -47,8 +47,8 @@ structure ModelsA (C : Callees T) (blk : Layout.Block → T.Block)
 `exec` of `program` against the specification's witness `W` of `t`, at the rate `ρ`: the
 executor's sizes (`logBytecode`, `logMem`, `rows`); the witness build's columns and stack
 (`cols`, `stack`); the program's stacked bytecode; the WHIR ladder of the stack; the layout's
-alignment; and the statements of the models still open (the bus leaves, the bus's and the table
-sumcheck's following of the verifier, the verifier's forms' degree, `Terms::project`). -/
+alignment; and the statements of the models still open (the bus leaves, the bus's following of
+the verifier, the verifier's forms' degree, `Terms::project`). -/
 structure RunA (C : Callees T) (stacked : T.Program → Array K) (leaves : Leaves)
     (threads : Nat) (prog : LeanIsaProgram) (t : LeanVM.Semantics.Execution prog)
     (W : LeanVM.Prover.Witness) (program : T.Program) (exec : Orch.Execution T) (w : Orch.Witness T)
@@ -64,7 +64,6 @@ structure RunA (C : Callees T) (stacked : T.Program → Array K) (leaves : Leave
   leaves : LeavesSpec leaves W.layout W.cols
   busFollows : BusFollowsSpec W
   deg : BusFormsDeg2 W
-  tableFollows : TableFollowsSpec W
   project : ∀ point descs B, Whir.StackOpen.BasisOf w.q W.layout.stackLog W.layout point descs B →
     Whir.StackOpen.ProjectSpec B.terms threads w.q
 
@@ -95,7 +94,7 @@ theorem laneAStages_of (C : Callees T) {blk : Layout.Block → T.Block}
   have hbus := busMoves_of C blk toBal hM.blocks stacked leaves hM.layout hM.build hM.balance hW
     hR.logBytecode hR.logMem hR.rows hw hR.cols hR.bytecode hR.leaves
   obtain ⟨htm, htf⟩ := table_of C blk hM.layout hM.build hM.table hW hR.logBytecode hR.logMem
-    hR.rows hw hR.cols hR.deg hR.tableFollows
+    hR.rows hw hR.cols hR.deg (tableFollowsSpec_of_witness hW)
   exact
     { logMem := hlogMem
       rows := hrows
