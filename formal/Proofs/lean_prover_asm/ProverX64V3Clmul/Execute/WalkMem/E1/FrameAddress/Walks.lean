@@ -50,4 +50,20 @@ sym_walk wIns := run code jt [] 1197 sNone
 -- After `Index::insert`: the next hint.
 sym_walk wInsRet := run code jt [242] 1202 sNone
 
+public section
+
+/-! ## The leaves -/
+
+/-- The product's leaf at the tag test: `g^k` in RAX, the home slot in R15, the mix past the slot's
+bits in R8, the tags, `n` and `n - 1` in RSI, RDI, RCX; nothing written. -/
+theorem prod_leaf : wProd.S1.reg .rax = some prodS ∧ wProd.S1.reg .r8 = some tagShS ∧
+    wProd.S1.reg .r15 = some homeS ∧ wProd.S1.reg .rsi = some (.load 2 104 8) ∧
+    wProd.S1.reg .rdi = some nS ∧
+    wProd.S1.reg .rcx = some (.bin .add .W64 nS (.lit 18446744073709551615)) ∧
+    wProd.S1.reg .rdx = some (.reg .rdx) ∧ wProd.S1.reg .rbp = some (.ptr 2 0) ∧
+    wProd.S1.reg .rsp = some (.ptr 0 8) ∧ wProd.S1.mem = [] := by
+  decide +kernel
+
+end
+
 end ProverX64V3Clmul.Execute.WalkMem.E1.FrameAddress
