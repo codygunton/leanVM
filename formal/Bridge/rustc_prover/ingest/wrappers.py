@@ -26,7 +26,7 @@ DIRS = {"C1": "Field", "C2": "Keccak", "C3": "Transcript", "C4": "Ntt", "C5": "C
 TIER = "_x86v3clmul"
 
 # Standard-library functions compiled into a component's crate that the proofs prove against a contract of their own
-# (`ProverAsm/Statement/RawVec.lean`): symbol and Lean name, in `Runtime`.
+# (`ProverAsm/Statement/RawVec.lean`), `grow_one` among them: symbol and Lean name, in `Runtime`.
 RUNTIME = [
     ("_RINvNvMs2_NtCsgFX3jaOk65H_5alloc7raw_vecINtB8_11RawVecInnerpE7reserve21do_reserve_and_handleNtNtBa_5alloc6Global"
      "ECsfRVUItdVKpH_23lean_vm_core_x86v3clmul", "ReserveCore"),
@@ -36,6 +36,12 @@ RUNTIME = [
      "ECsfJm4CibwiLm_29fiat_shamir_prover_x86v3clmul", "ReserveFiatShamir"),
     ("_RNvMs5_NtCsgFX3jaOk65H_5alloc7raw_vecNtB5_11RawVecInner11finish_growCsfJm4CibwiLm_29fiat_shamir_prover_x86v3clmul",
      "FinishGrowFiatShamir"),
+    ("_RINvNvMs2_NtCsgFX3jaOk65H_5alloc7raw_vecINtB8_11RawVecInnerpE7reserve21do_reserve_and_handleNtNtBa_5alloc6Global"
+     "ECsgcXrHLfkoV6_21keccak_gkr_x86v3clmul", "ReserveKeccakGkr"),
+    ("_RNvMs5_NtCsgFX3jaOk65H_5alloc7raw_vecNtB5_11RawVecInner11finish_growCsgcXrHLfkoV6_21keccak_gkr_x86v3clmul",
+     "FinishGrowKeccakGkr"),
+    ("_RNvMs4_NtCsgFX3jaOk65H_5alloc7raw_vecINtB5_6RawVecTjRSjEE8grow_oneCsgcXrHLfkoV6_21keccak_gkr_x86v3clmul",
+     "GrowOneKeccakGkr"),
 ]
 
 
