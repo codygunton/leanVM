@@ -102,7 +102,7 @@ theorem bIota_entry (hp : Placed code k) {m : MachineData} {r : Nat} (hr : r ≤
       show (BitVec.ofNat 64 r).toNat < 25
       rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
       omega
-  refine walk_then hp bwR0 hwf ⟨trivial, trivial⟩ rfl hm0
+  refine walk_then hp bwR0 hwf ⟨trivial, trivial, trivial⟩ rfl hm0
     ⟨fun s ⟨_, hcs, _⟩ ↦ ?_, fun s ⟨hm, _, hpc⟩ ↦ .done _ ⟨hpc, ?_⟩, trivial⟩
   · have hc : decide (r = 25) = true := by
       rw [← eval_cmp_eq2 hv (rfl : (Sym.lit 25).eval (bR0Env m r) = BitVec.ofNat 64 25) (by omega)
@@ -145,7 +145,7 @@ theorem bRl_match {m : MachineData} {st : BitVec 64} {r a : Nat} {C : Buf} (h : 
     simp only [posAddr, Sym.eval, BinOp.apply, low_W64, ext_W64, BitVec.ofInt_ofNat, BitVec.add_zero]
     rw [show (bRlEnv m st r a).vars 50 = st from rfl,
       show (bRlEnv m st r a).vars 40 = BitVec.ofNat 64 a from rfl]
-    congr 1
+    apply congrArg (st + ·)
     apply BitVec.eq_of_toNat_eq
     rw [show shiftCount .W64 (BitVec.ofNat 64 6) = 6 from rfl, BitVec.toNat_shiftLeft,
       BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.shiftLeft_eq]
@@ -229,7 +229,7 @@ theorem bIota_step (hp : Placed code k) {m : MachineData} {st : BitVec 64} {r a 
       have hq' : q ∈ bIotaKept := by cases q <;> simp_all [iotaRegs, bIotaKept]
       have ⟨v, hv⟩ : ∃ v, brlT.S.reg q = some v := by cases q <;> exact ⟨_, rfl⟩
       exact Match.reg_eq hm0 hm hv ((hk q hq').trans hv)
-  refine walk_then hp bwRL hwf ⟨trivial, trivial, trivial, trivial⟩ rfl hm0
+  refine walk_then hp bwRL hwf ⟨trivial, trivial, trivial, trivial, trivial⟩ rfl hm0
     ⟨fun s ⟨hm, hcs, hpc⟩ ↦ .done _ ?_, fun s ⟨hm, hcs, hpc⟩ ↦ .done _ ?_,
       fun s ⟨_, hcs, _⟩ ↦ ?_, fun s ⟨hm, hcs, hpc⟩ ↦ .done _ ?_, trivial⟩
   · -- Out: the last position.
