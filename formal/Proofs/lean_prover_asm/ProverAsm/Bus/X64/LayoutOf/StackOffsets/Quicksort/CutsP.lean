@@ -159,6 +159,12 @@ def szAl : List (Sym × Nat × Int) :=
   [(sizeAt (.var 35), 6, 0), (sizeAt (.load 5 8 8), 7, 0), (sizeAt (.load 5 16 8), 8, 0),
     (sizeAt (.load 5 24 8), 9, 0), (sizeAt (.var 28), 10, 0)]
 
+/-- The same at a store, the first word's size from region 5: ghost 35 is the stored word, which is
+not the first after the first store. -/
+def szAlS : List (Sym × Nat × Int) :=
+  [(sizeAt (.load 5 0 8), 6, 0), (sizeAt (.load 5 8 8), 7, 0), (sizeAt (.load 5 16 8), 8, 0),
+    (sizeAt (.load 5 24 8), 9, 0), (sizeAt (.var 28), 10, 0)]
+
 /-- After the first word's bounds check: RAX the word (ghost 35); the five sizes' words. -/
 def a1 : Cut2 := scanCut 153 [(30, 32), (36, 8), (37, 8), (38, 8), (39, 8), (40, 8)]
   (scanR ++ [(.rax, .var 35)]) [5] [6, 7, 8, 9, 10] ((.var 30, 5, 0) :: szAl)
@@ -175,7 +181,7 @@ def sR (base idx bit : Reg64) : List (Reg64 × Sym) :=
 def sCut (i : Nat) (base idx bit : Reg64) : Cut2 :=
   scanCut i [(30, 32), (36, 8), (37, 8), (38, 8), (39, 8), (40, 8), (57, 8)]
     (sR base idx bit) [5, 11] [6, 7, 8, 9, 10]
-    ((.var 30, 5, 0) :: szAl ++ [dAl (.var 54) (.var 32) 11 0])
+    ((.var 30, 5, 0) :: szAlS ++ [dAl (.var 54) (.var 32) 11 0])
 
 /-- The unrolled loop's four stores (directives 164, 180, 196, 214). -/
 def q1 : Cut2 := sCut 164 .r12 .r13 .rbp
@@ -275,6 +281,11 @@ def szAlE : List (Sym × Nat × Int) :=
   [(sizeAt (.var 35), 7, 0), (sizeAt (.load 6 8 8), 8, 0), (sizeAt (.load 6 16 8), 9, 0),
     (sizeAt (.load 6 24 8), 10, 0), (sizeAt (.var 28), 11, 0)]
 
+/-- The same at a store, as `szAlS`. -/
+def szAlR : List (Sym × Nat × Int) :=
+  [(sizeAt (.load 6 0 8), 7, 0), (sizeAt (.load 6 8 8), 8, 0), (sizeAt (.load 6 16 8), 9, 0),
+    (sizeAt (.load 6 24 8), 10, 0), (sizeAt (.var 28), 11, 0)]
+
 /-- After the first bounds check. -/
 def e1 : Cut2 := eCut 396 [(30, 32), (36, 8), (37, 8), (38, 8), (39, 8), (40, 8)]
   (scanE ++ [(.rax, .var 35)]) [6] [7, 8, 9, 10, 11] ((.var 30, 6, 0) :: szAlE)
@@ -288,7 +299,7 @@ def rR (base idx bit : Reg64) : List (Reg64 × Sym) :=
 def rCut (i : Nat) (base idx bit : Reg64) : Cut2 :=
   eCut i [(30, 32), (36, 8), (37, 8), (38, 8), (39, 8), (40, 8), (57, 8)]
     (rR base idx bit) [6, 12] [7, 8, 9, 10, 11]
-    ((.var 30, 6, 0) :: szAlE ++ [dAl (.var 54) (.var 32) 12 0])
+    ((.var 30, 6, 0) :: szAlR ++ [dAl (.var 54) (.var 32) 12 0])
 
 /-- The four stores (directives 407, 423, 439, 457). -/
 def r1 : Cut2 := rCut 407 .r12 .r9 .rbp

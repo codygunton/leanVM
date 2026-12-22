@@ -211,7 +211,7 @@ theorem a1_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S 
       by rw [f 22 (by decide)]; exact e33, e35, e36, e37, e38, e39, e40]
   have hslot : slot q cur.length (cur.take i) x < cur.length := by
     unfold slot; split <;> omega
-  obtain ⟨hlf', -, -, e28', e43', -, e30', -, -, -, -, -, -, -, -, -, e35', e36', e37', e38', e39',
+  obtain ⟨hlf', -, -, e28', e43', -, e30', -, -, -, -, -, -, -, -, -, -, e36', e37', e38', e39',
     e40', -⟩ := _root_.id hP'
   obtain ⟨hreg', hba'⟩ := sCut_regs (ii := 164) (rb := .r12) (rx := .r13) (ry := .rbp) hpre hperm
     hlf'.1 e17' hlf'.2.1.1 e30' (by omega) hpv.1 e36' e37' e38' e39' e40' e57' hslot
@@ -226,12 +226,12 @@ theorem a1_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S 
   change q ∈ clos2 ++ _ at hq
   rcases List.mem_append.mp hq with hq | hq
   · exact clos2_al hpre (B := q1) rfl e17' hlf'.1 hk' q hq
-  simp only [szAl, dAl, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
+  simp only [szAlS, dAl, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
     or_false] at hq
   rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · exact al_var (B' := q1) (r := 5) 32 rfl
   · rw [base_of (B := q1) (r := 6) (j := 36) (n := 8) rfl, z0, BitVec.add_zero]
-    exact (ev_sizeAt (x := .var 35) h43' e35').trans e36'.symm
+    exact (ev_sizeAt (x := .load 5 0 8) h43' (load_cur (j := 0) hr5' hvc' (by omega))).trans e36'.symm
   · rw [base_of (B := q1) (r := 7) (j := 37) (n := 8) rfl, z0, BitVec.add_zero]
     exact (ev_sizeAt (x := .load 5 (8 * 1) 8) h43' (load_cur (j := 1) hr5' hvc' (by omega))).trans
       e37'.symm
