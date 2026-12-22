@@ -568,17 +568,28 @@ theorem ok_retainσ :
       SigIs (σOf mirB headB wMirB.S1) σMH) = true := by
   heavy_decide
 
-/-- **The `retain` loops' leaves**: their conditions, their writes, RSP at the stop's call. -/
+/-- **The `retain` loops' leaves' writes**: the frame's; `copyA`'s the cell (region 17), the
+control byte's stores the byte (region 16). -/
 theorem ok_retainLeaves :
-    wGroup0.S0.mem = [⟨0, 136, 8, .var 32⟩] ∧
-    wGroup0.S1.mem = [⟨0, 24, 8, .load 15 8 8⟩, ⟨0, 136, 8, .var 32⟩] ∧
-    wBucketA.S2.reg .rsp = some (.ptr 0 8) ∧
+    (writesWithin wGroup0.S0 lim0 && writesWithin wGroup0.S1 lim0 &&
+      writesWithin wHeadA.S0 lim0 && writesWithin wHeadA.S1 lim0 &&
+      writesWithin wGroupA.S0 lim0 && writesWithin wGroupA.S1 lim0 &&
+      writesWithin wBucketA.S1 lim0 && writesWithin wBucketA.S3 lim0 &&
+      writesWithin wSlotA.S0 lim0 && writesWithin wCopyA.S0 [(17, 0, 32)] &&
+      writesWithin wEraseA.S0 lim0 && writesWithin wDelA.S0 [(16, 0, 1)] &&
+      writesWithin wMirA.S1 [(16, 0, 1)] &&
+      writesWithin wHeadB.S0 lim0 && writesWithin wHeadB.S1 lim0 &&
+      writesWithin wGroupB.S0 lim0 && writesWithin wGroupB.S1 lim0 &&
+      writesWithin wBucketB.S1 lim0 && writesWithin wBucketB.S2 lim0 &&
+      writesWithin wEraseB.S0 lim0 && writesWithin wDelB.S0 [(16, 0, 1)] &&
+      writesWithin wMirB.S1 [(16, 0, 1)]) = true ∧
     wCopyA.S0.mem = [⟨17, 24, 8, .load 16 24 8⟩, ⟨17, 16, 8, .load 16 16 8⟩,
       ⟨17, 8, 8, .load 16 8 8⟩, ⟨17, 0, 8, .load 16 0 8⟩] ∧
     wDelA.S0.mem = [⟨16, 0, 1, .un .trunc .W8 (.var 92)⟩] ∧
     wMirA.S1.mem = [⟨16, 0, 1, .un .trunc .W8 (.var 92)⟩] ∧
     wDelB.S0.mem = [⟨16, 0, 1, .un .trunc .W8 (.var 92)⟩] ∧
-    wMirB.S1.mem = [⟨16, 0, 1, .un .trunc .W8 (.var 92)⟩] := by
+    wMirB.S1.mem = [⟨16, 0, 1, .un .trunc .W8 (.var 92)⟩] ∧
+    wBucketA.S2.reg .rsp = some (.ptr 0 8) := by
   heavy_decide
 
 /-- **The edges into the head**: from the entry when `lo < hi`, from the last cut when `c + 1 < hi`;
