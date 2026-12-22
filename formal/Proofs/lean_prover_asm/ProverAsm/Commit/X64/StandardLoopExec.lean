@@ -12,10 +12,10 @@ After `memcpy` (`b26`): below two rows (`dim < 2`) `b39` goes to the scaling; el
 length `dim`, the frame's 16 bytes `27` at `176(%rsp)`) and jumps to the row's head `b30`, which spills the row's
 counters and goes to `b33`. `b33` to `b35` check the indices and load the entry `v` (`RCX + R15 + 8`) and the row's
 first `first` (`RCX + 8 RAX`) into RBX and R12 (`v ^ first`); `b32` writes their product (`mulT`) at the vector's end
-(`RCX + 8 R13`) and steps; `b29` ends a row.
+(`RCX + 8 R13`) and steps; `b29` ends a row; after the last, `b40` reloads the vector and the basis's size for the scaling (`b41`).
 
-The loads run in `ldS` (the frame, the two words read-only), the product in `mulS` (the frame with its `27`, the
-lookup `.LCPI615_15` read-only, the word written).
+The loads run in `ldS` (the frame, the two words), the product in `mulS` (the frame with its `27`, the word
+written, the lookup `.LCPI615_15` read-only).
 -/
 
 namespace ProverAsm.Commit.X64.Standard
@@ -31,17 +31,16 @@ def rowFS : SState := init [6648] [(.rsp, .ptr 0 8)] [] [alignFactAt 0 184 16]
 def xv : Sym := .bin .add .W64 (.bin .add .W64 (.reg .rcx) (.reg .r15)) (.lit 8)
 def xf : Sym := .bin .add .W64 (.reg .rcx) (.bin .mul .W64 (.reg .rax) (.lit 8))
 
-/-- At `b33`: the frame, `v` and the row's first, read-only. -/
-def ldS : SState := initRo [1, 2] [6648, 8, 8] [(.rsp, .ptr 0 8)] [] [] [(xv, 1, 0), (xf, 2, 0)]
+/-- At `b33`: the frame, `v` and the row's first. -/
+def ldS : SState := init [6648, 8, 8] [(.rsp, .ptr 0 8)] [] [] [(xv, 1, 0), (xf, 2, 0)]
 
 /-- The word `b32` writes, `RCX + 8 R13`. -/
 def x32 : Sym := .bin .add .W64 (.reg .rcx) (.bin .mul .W64 (.reg .r13) (.lit 8))
 
-/-- At `b32`: the frame with `27` at `176(%rsp)`, the lookup, the word written. -/
+/-- At `b32`: the frame with `27` at `176(%rsp)`, the word written, the lookup read-only. -/
 def mulS : SState :=
-  (initRo [1] [6648, 16, 8] [(.rsp, .ptr 0 8)] [(".LCPI615_15", 1)] [alignFact 1 16] [(x32, 2, 0)])
-    |>.withKnownBytes 0 184 8 (.lit 27) |>.withKnownBytes 0 192 8 (.lit 0)
-    |>.withKnownBytes 1 0 8 (.lit lutLo) |>.withKnownBytes 1 8 8 (.lit lutHi)
+  kw 2 [lutLo, lutHi] ((initRo [2] [6648, 8, 16] [(.rsp, .ptr 0 8)] [(".LCPI615_15", 2)] [alignFact 2 16]
+    [(x32, 1, 0)]) |>.withKnownBytes 0 184 8 (.lit 27) |>.withKnownBytes 0 192 8 (.lit 0))
 
 end
 
@@ -56,6 +55,7 @@ sym_part l33 := exec b33 ldS
 sym_part l34 := exec b34 (after b33 ldS)
 sym_part l35 := exec b35 (after b34 (after b33 ldS))
 sym_part l32 := exec b32 mulS
+sym_part l40 := exec b40 frameS
 
 public section
 
@@ -110,7 +110,8 @@ theorem l34_exit : l34.exit = .cond (.not (.cmp .ult .W64 (.reg .rax) (.reg .r13
 theorem l35_exit : l35.exit = .cond (.not (.cmp .eq .W64 (.reg .r13) (.load 0 448 8))) label_27 := by decide +kernel
 theorem l35_out : l35.out.reg .rbx = some (.load 1 0 8) ∧
     l35.out.reg .r12 = some (.bin .xor .W64 (.load 2 0 8) (.load 1 0 8)) ∧ l35.out.reg .rsp = some (.ptr 0 8) ∧
-    (∀ r ∈ [Reg64.rax, .rcx, .rbp, .r13, .r14, .r15], l35.out.reg r = some (.reg r)) ∧ l35.out.mem = [] := by
+    (∀ r ∈ [Reg64.rax, .rcx, .rsi, .rdi, .rbp, .r13, .r14, .r15], l35.out.reg r = some (.reg r)) ∧
+    l35.out.mem = [] := by
   decide +kernel
 
 theorem l32_exit : l32.exit = .cond (.cmp .eq .W64 (.bin .sub .W64 (.reg .rbp) (.lit 1)) (.lit 0)) label_25 := by
@@ -121,7 +122,12 @@ theorem l32_out : l32.out.reg .rax = some (.load 0 40 8) ∧ l32.out.reg .rsi = 
     l32.out.reg .r13 = some (.bin .add .W64 (.reg .r13) (.lit 1)) ∧
     l32.out.reg .r14 = some (.bin .add .W64 (.reg .r14) (.lit 1)) ∧
     l32.out.reg .r15 = some (.bin .add .W64 (.lit 8) (.reg .r15)) ∧ l32.out.reg .rcx = some (.reg .rcx) ∧
-    l32.out.mem = [⟨0, 464, 8, .bin .add .W64 (.reg .r13) (.lit 1)⟩, ⟨2, 0, 8, mulT (.reg .rbx) (.reg .r12)⟩] := by
+    l32.out.mem = [⟨0, 464, 8, .bin .add .W64 (.reg .r13) (.lit 1)⟩, ⟨1, 0, 8, mulT (.reg .rbx) (.reg .r12)⟩] := by
+  decide +kernel
+
+theorem l40_exit : l40.exit = .fall := by decide +kernel
+theorem l40_out : l40.out.reg .rcx = some (.load 0 456 8) ∧ l40.out.reg .r12 = some (.load 0 104 8) ∧
+    l40.out.reg .rsp = some (.ptr 0 8) ∧ (∀ r ∈ [Reg64.r13], l40.out.reg r = some (.reg r)) ∧ l40.out.mem = [] := by
   decide +kernel
 
 end
