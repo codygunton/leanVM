@@ -102,6 +102,28 @@ theorem homeS_eval {env : Env} {n : Nat} {x : K} (hn : env.vars 21 = BitVec.ofNa
   · show (2 ^ 64 - 1 % 2 ^ 64 + 2 ^ e) % 2 ^ 64 = 2 ^ e - 1
     omega
 
+/-- **The home slot** the code computes from a slot count `N` is the model's, for `n = 2^e` slots. -/
+theorem homeOf_eval {env : Env} {n : Nat} {x : K} {N : Sym} (hn : N.eval env = BitVec.ofNat 64 n)
+    (hx : env.vars Reg64.rsi.idx = x.lane.toBitVec) (hpow : ∃ e, 0 < e ∧ n = 2 ^ e)
+    (hn64 : n < 2 ^ 64) : (homeOf N).eval env = BitVec.ofNat 64 (home n x).1 := by
+  simp only [homeOf, mixS, xS, Sym.eval, BinOp.apply, UnOp.apply, low_W64, ext_W64, hn, hx]
+  show BitVec.setWidth 64 (BitVec.setWidth 32 (BitVec.setWidth 64 (BitVec.setWidth 32
+    (BitVec.ofNat 64 n + BitVec.ofNat 64 18446744073709551615))) &&&
+      BitVec.setWidth 32 (BitVec.ushiftRight _ 32)) = _
+  rw [homeBV, BitVec.mul_comm]
+  obtain ⟨e, he, rfl⟩ := hpow
+  have h1 : 1 ≤ 2 ^ e := Nat.one_le_two_pow
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_and, BitVec.toNat_sub, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
+  simp only [home]
+  rw [mix_eq, Nat.land_comm]
+  have hb : ((x.lane.toBitVec * BitVec.ofNat 64 11400714819323198485).ushiftRight 32).toNat &&&
+      (2 ^ e - 1) < 2 ^ 64 := Nat.lt_of_le_of_lt Nat.and_le_left (BitVec.isLt _)
+  rw [Nat.mod_eq_of_lt hb, Nat.mod_eq_of_lt hn64]
+  congr 1
+  · show (2 ^ 64 - 1 % 2 ^ 64 + 2 ^ e) % 2 ^ 64 = 2 ^ e - 1
+    omega
+
 /-- **The tag byte** the code writes: the old byte with the model's tag bit set. -/
 theorem tag_eval {env : Env} {e : Nat} {x : K} (hn : env.vars 21 = BitVec.ofNat 64 (2 ^ e))
     (hx : env.vars Reg64.rsi.idx = x.lane.toBitVec) (he : e < 64) (b : BitVec 64) :

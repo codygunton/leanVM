@@ -318,6 +318,10 @@ theorem wT_S2_mem : wT.S2.mem =
 theorem wT_S3_mem : wT.S3.mem = [tagW] := by heavy_decide
 
 /-- RSP at the stop leaves: above the return slot of the call. -/
+theorem wE_S3_rsp : wE.S3.reg .rsp = some (.ptr 0 8) := by heavy_decide
+
+/-- The entry walk's writes into the frame. -/
+theorem wE_S0_writes : writesWithin wE.S0 lim0 = true := by heavy_decide
 theorem wT_S0_rsp : wT.S0.reg .rsp = some (.ptr 0 8) := by heavy_decide
 theorem wT_S1_rsp : wT.S1.reg .rsp = some (.ptr 0 8) := by heavy_decide
 theorem wP_S0_mem : wP.S0.mem = [] := by heavy_decide
