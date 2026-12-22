@@ -74,7 +74,8 @@ def WitFrame (WitInv : DataMem → Prop) (WitFp : BitVec 64 → Prop) : Prop :=
 `run` (`map_reduce_with_state`'s closure): `[initS, _, fold]`. `initS` (`|| SkipBlock::new(weights)`):
 `[weights, ws.size]`. `fold` (`skip_sums`' task closure): `[writtenP, nbP, layer, groupsV]`.
 `layer` (`Layer`): `[_, rounds, rounds' length, wit]`. `groupsV` (`Vec<Element>`): `[_, groups, n]`.
-`tlsIndex`: `WORKER_ID@TLSLD`'s `tls_index`. -/
+`tlsIndex`: `WORKER_ID@TLSLD`'s `tls_index`. `cell`: the thread's `WORKER_ID`, which the closure reads
+after `__tls_get_addr`. -/
 structure SkipEnv where
   env : BitVec 64
   view : BitVec 64
@@ -91,6 +92,7 @@ structure SkipEnv where
   groupsV : BitVec 64
   groups : BitVec 64
   tlsIndex : BitVec 64
+  cell : BitVec 64
 
 /-- **The model's inputs.** `T` workers (slots); the layer's witness `W` at step `step` (its
 rounds, `written` and `n_blocks`); the blocks `blocks round g` `Witness::layer` returns; the
@@ -126,11 +128,12 @@ abbrev wBytes : Nat := 12800
 abbrev totBytes : Nat := 3640
 
 /-- **The bytes the job reads** for the model `M`, with the witness's bytes `WitFp` and the
-caller's `Keep`: the pointer chain's words, the weights, the rounds, the groups, the `tls_index`. -/
+caller's `Keep`: the pointer chain's words, the weights, the rounds, the groups, the `tls_index`,
+`WORKER_ID`. -/
 def SkipRd (E : SkipEnv) (M : SkipModel) (WitFp Keep : BitVec 64 → Prop) (p : BitVec 64) : Prop :=
   InRange E.env 16 p ∨ InRange E.view 24 p ∨ InRange E.run 24 p ∨ InRange E.initS 16 p ∨
     InRange E.fold 32 p ∨ InRange E.writtenP 8 p ∨ InRange E.nbP 8 p ∨ InRange E.layer 32 p ∨
-    InRange E.groupsV 24 p ∨ InRange E.tlsIndex 16 p ∨
+    InRange E.groupsV 24 p ∨ InRange E.tlsIndex 16 p ∨ InRange E.cell 8 p ∨
     InRange E.weights (24 * M.ws.size) p ∨ InRange E.rounds (8 * (M.W.rounds M.step).length) p ∨
     InRange E.groups (24 * M.nGroups) p ∨ WitFp p ∨ Keep p
 
@@ -227,7 +230,7 @@ structure SkipInv (E : SkipEnv) (M : SkipModel) (WitInv : DataMem → Prop)
     NoWrap E.fold 32 ∧ NoWrap E.writtenP 8 ∧ NoWrap E.nbP 8 ∧ NoWrap E.layer 32 ∧
     NoWrap E.groupsV 24 ∧ NoWrap E.tlsIndex 16 ∧ NoWrap E.weights (24 * M.ws.size) ∧
     NoWrap E.rounds (8 * (M.W.rounds M.step).length) ∧ NoWrap E.groups (24 * M.nGroups) ∧
-    NoWrap E.slots (128 * M.T)
+    NoWrap E.slots (128 * M.T) ∧ NoWrap E.cell 8
   slotsMapped : Mapped d E.slots (128 * M.T)
   slotsApart : ∀ p, InRange E.slots (128 * M.T) p → ¬ SkipRd E M WitFp Keep p
   slotsWf : ∀ i < M.T, SlotFull d E i → SlotWf d E (SkipJ E M WitFp Keep) i
@@ -313,33 +316,39 @@ def skipJob [Kraken.Labels] (E : SkipEnv) (M : SkipModel) (vt : BitVec 64) : Job
 /-- **Closure1's contract**: on every claim, from the job's invariant, the effect `skipEff` up to
 `SkipSame`, for any readiness. -/
 def Closure1Contract [Host] (rt : Runtime) (S : Nat) (tbs : Nat → BitVec 64) (off : Nat)
-    (E : SkipEnv) (M : SkipModel) (vt cell : BitVec 64) (WitInv : DataMem → Prop)
+    (E : SkipEnv) (M : SkipModel) (vt : BitVec 64) (WitInv : DataMem → Prop)
     (WitFp Keep : BitVec 64 → Prop) (Ready : Claim → DataMem → Prop) : Prop :=
-  JobSpec rt S M.T tbs off (skipJob E M vt) cell (SkipInv E M WitInv WitFp Keep)
+  JobSpec rt S M.T tbs off (skipJob E M vt) E.cell (SkipInv E M WitInv WitFp Keep)
     (SkipJ E M WitFp Keep) Ready (skipEff E M (SkipJ E M WitFp Keep))
     (SkipSame E M (SkipJ E M WitFp Keep)) (skipHeap E M)
 
 /-- `parallel::WORKER_ID`'s thread-local value. -/
 def workerId : Label := "_RNvNCNKNvCsbEINLP2WzYj_8parallel9WORKER_ID0s_023___RUST_STD_INTERNAL_VAL"
 
-/-- Closure1's frame: `32768` bytes probed, `1088` more, its six pushes, the 32-alignment. -/
-abbrev closure1Frame : Nat := 32768 + 1088 + 56 + 32
+/-- Closure1's frame below its entry's RSP, to its callees' RSP: its six pushes (`48`), at most
+`24` bytes dropped by the 32-alignment (RSP is `8` modulo `16` at the entry), `32` more, `32768`
+bytes probed, `1088` more, and a call's return address. -/
+abbrev closure1Frame : Nat := 48 + 24 + 32 + 32768 + 1088 + 8
 
 /-- **What is to be proved of Closure1**: placed at `k` in a host whose steps keep the direction
 flag, with `S` bytes of stack for its frame and its callees' `S'`, the C library's contracts, the
 loader's `__tls_get_addr` on the dispatcher's block `tbs 0` with `WORKER_ID` at
-`cell = tbs 0 + WORKER_ID@DTPOFF`, and `Witness::layer`'s contract on the witness `E.wit` whose
-invariant reads only `WitFp`, Closure1 meets its contract. -/
+`E.cell = tbs 0 + WORKER_ID@DTPOFF` (its procedure linkage table entry its label), and
+`Witness::layer`'s contract on the witness `E.wit` whose
+invariant reads only `WitFp`, Closure1 meets its contract. It calls `malloc`, `calloc`,
+`posix_memalign`, `memset` and `memcpy`; `free` only from its unwinding paths, which a panic's stop
+never reaches. -/
 def Closure1Statement [Host] (k : Nat) (rt : Runtime) (S S' : Nat) (tbs : Nat → BitVec 64)
-    (off : Nat) (E : SkipEnv) (M : SkipModel) (vt cell : BitVec 64) (WitInv : DataMem → Prop)
+    (off : Nat) (E : SkipEnv) (M : SkipModel) (vt : BitVec 64) (WitInv : DataMem → Prop)
     (WitFp Keep : BitVec 64 → Prop) : Prop :=
   Placed SkipClmulSkipBlockClosure1.code k → DfKept → closure1Frame + S' ≤ S →
-    FreeSpec rt S' → MallocSpec rt S' → CallocSpec rt S' → PosixMemalignSpec rt S' →
+    MallocSpec rt S' → CallocSpec rt S' → PosixMemalignSpec rt S' →
     MemsetSpec S' → MemcpySpec S' → TlsGetAddrSpec rt S' (tbs 0) →
-    cell = tbs 0 + (Kraken.label! (workerId ++ "@DTPOFF")).toBitVec →
+    Kraken.label! "__tls_get_addr@PLT" = Kraken.label! "__tls_get_addr" →
+    E.cell = tbs 0 + (Kraken.label! (workerId ++ "@DTPOFF")).toBitVec →
     E.tlsIndex = (Kraken.label! (workerId ++ "@TLSLD")).toBitVec →
     LayerSpec S' E.wit WitInv WitFp M.W.written M.blocks → WitFrame WitInv WitFp →
-    ∀ Ready, Closure1Contract rt S tbs off E M vt cell WitInv WitFp Keep Ready
+    ∀ Ready, Closure1Contract rt S tbs off E M vt WitInv WitFp Keep Ready
 
 end
 
@@ -350,12 +359,12 @@ contract's pre- and postcondition on the claim `c`, from the runtime's state `σ
 scratches `lines`. -/
 public theorem shim_claim [Host] {k : Nat} (hp : Placed SkipClmulSkipBlockShim.code k) (hdk : DfKept)
     {rt : Runtime} {S : Nat} {tbs : Nat → BitVec 64} {off : Nat} {E : SkipEnv} {M : SkipModel}
-    {vt cell : BitVec 64} {WitInv : DataMem → Prop} {WitFp Keep : BitVec 64 → Prop}
+    {vt : BitVec 64} {WitInv : DataMem → Prop} {WitFp Keep : BitVec 64 → Prop}
     {Ready : Claim → DataMem → Prop}
-    (hc : Closure1Contract rt S tbs off E M vt cell WitInv WitFp Keep Ready) {c : Claim}
+    (hc : Closure1Contract rt S tbs off E M vt WitInv WitFp Keep Ready) {c : Claim}
     (hcl : ClaimOf M.T M.tasks c) (σ : RtState) (lines : Nat → BitVec 64 × Nat) (w0 w1 : BitVec 64) :
     let J := SkipJ E M WitFp Keep
-    let P := fun m ↦ ClaimPre S (skipJob E M vt) cell (SkipInv E M WitInv WitFp Keep) J Ready c m ∧
+    let P := fun m ↦ ClaimPre S (skipJob E M vt) E.cell (SkipInv E M WitInv WitFp Keep) J Ready c m ∧
       HeapPre S σ M.T tbs off lines (skipHeap E M) m ∧ RtAt rt σ m.dmem ∧ TlsScratch σ M.T tbs off lines m.dmem ∧
       ∀ p, J p ∨ scratchRet m S p → OffRt σ M.T tbs off lines p
     let Q := fun m m' ↦ ∃ σ' lines', ClaimPost S (skipEff E M J) (SkipSame E M J) σ σ' M.T lines
