@@ -235,6 +235,28 @@ theorem entry_at : At2 k c.m0 fsz c.Out c.Hx entry (fun _ d => d.df = false) (g0
       rw [entry_regions] at hr'
       exact (h1 _ (List.mem_of_getElem? hr')).2.2 i hi) hp.df
 
+/-- **A walk that writes only the frame below the return address** changes no byte off the stack. -/
+theorem frame_leaf {c' : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx c' P g st) (h0 : c'.rs[0]? = some (17, fsz + 8))
+    {Sy : SState} {d' : MachineData} (hm : Match (c'.envAt k g st.data) Sy d') (hw : writesWithin Sy limF = true)
+    (a : BitVec 64) (ha : ¬scratch c.m0 c.S a) : d'.dmem.get? a = st.data.dmem.get? a := by
+  refine hm.sameOutside_within hA.wf hw a fun ⟨q, hq, b, sz, hb, h1, h2⟩ => ha ?_
+  simp only [limF, List.mem_singleton] at hq
+  subst hq
+  have hb' : (c'.regions g)[0]? = some (b, sz) := hb
+  rw [Cut.regions_get, h0] at hb'
+  simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at hb'
+  obtain ⟨rfl, rfl⟩ := hb'
+  have h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz := by
+    rw [← hA.fixed.base, BitVec.add_sub_cancel]
+  obtain ⟨hS0, hS1⟩ := hp.stack_facts
+  have := hp.stack
+  rw [h17, rsp_sub (by omega)] at h1 h2
+  unfold scratch
+  rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+  simp only at h1 h2
+  omega
+
 end Pre
 
 end
