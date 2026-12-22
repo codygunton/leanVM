@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.WalkMem.E2.BitDecompose.Body
 public import ProverX64V3Clmul.Execute.WalkMem.E2.BitDecompose.Heap
+public import ProverX64V3Clmul.Execute.WalkMem.E2.PutProof
 
 /-!
 # `walk::<Mem>`'s `BitDecompose` handler (x86-64): `HintOk`
@@ -13,7 +14,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.E2.BitDecompose.Heap
 model (`runHint_bitDecompose`).
 
 The callees are hypotheses: `Mem`'s grow, conflict and spread (`WalkMem/Callees.lean`),
-`ExecError::new`, `heap_base::<Mem>` (`MemHeapBaseSpec`), and the one-cell put (`PutCellOk`).
+`ExecError::new` and `heap_base::<Mem>` (`MemHeapBaseSpec`); the one-cell put is `put_cell`.
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem.E2.BitDecompose
@@ -102,9 +103,8 @@ theorem start_step (hpl : Placed ExecuteMem.code k) (hon0 : On c s L m) {x0 : Me
       l112, l120, l96, h1408, h720, ?_⟩)
     exact hm1.regs .rbp _ hrbp1
 
-/-- **`BitDecompose`'s handler** (`RHint`'s tag `9`), given the callees' contracts and the one-cell
-put. -/
-theorem hintOk_bitDecompose {K : MemWalkKit} {rt : Runtime} {S : Nat} (hputc : PutCellOk)
+/-- **`BitDecompose`'s handler** (`RHint`'s tag `9`), given the callees' contracts. -/
+theorem hintOk_bitDecompose {K : MemWalkKit} {rt : Runtime} {S : Nat}
     (hG : MemGrowSpec rt S) (hC : MemConflictSpec rt S) (hSp : MemSpreadSpec rt S)
     (hE : ExecErrorNewSpec rt S) (hH : MemHeapBaseSpec rt S) (hbaby : BabyBlocksPos) :
     HintOk K rt S 9 := by
@@ -142,7 +142,7 @@ theorem hintOk_bitDecompose {K : MemWalkKit} {rt : Runtime} {S : Nat} (hputc : P
       refine ((start_step hpl H.on hle hS2).bind fun st3 h3 ↦ ?_).mono
         fun st4 (h4 : EndAt c k s L m _ st4) ↦ h4.post (hrun hbb rfl)
       rcases h3 with h3 | h3
-      · exact loop_run (body_step hputc hpl hG hC hSp hbaby H.on hn hle) 0 st3 h3
+      · exact loop_run (body_step put_cell hpl hG hC hSp hbaby H.on hn hle) 0 st3 h3
       · exact .done _ h3
     · exact .done _ (hend.post (hrun hbb rfl))
     · exact .done _ (.inr hstop)
