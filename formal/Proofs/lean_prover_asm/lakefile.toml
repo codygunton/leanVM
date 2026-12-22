@@ -58,7 +58,9 @@ defaultTargets = [
   "ProverAsmWitnessX64",
   "ProverX64V3ClmulShim",
   "ProverX64V3ClmulExecute",
+  "ProverX64V3ClmulHints",
   "ProverX64V3ClmulHash",
+  "ProverAsmRuntimeX64",
 ]
 
 [leanOptions]
@@ -184,6 +186,13 @@ globs = ["ProverAsm.Model.Keccak.+"]
 name = "ProverAsmKeccakX64"
 roots = []
 globs = ["ProverAsm.Keccak.X64.+"]
+
+# `RawVecInner::reserve::do_reserve_and_handle` and `finish_grow` against `RawVec.ReserveSpecFor`
+# (`ProverAsm/Runtime/X64/Reserve*`), through the symbolic executor's cuts.
+[[lean_lib]]
+name = "ProverAsmRuntimeX64"
+roots = []
+globs = ["ProverAsm.Runtime.X64.+"]
 
 [[lean_lib]]
 name = "ProverAsmModelNtt"
@@ -521,6 +530,13 @@ globs = ["ProverX64V3Clmul.Execute.+"]
 name = "ProverX64V3ClmulShim"
 roots = []
 globs = ["ProverX64V3Clmul.Shim.+"]
+
+# The machine proofs of `cpu::hints` (`GPow`, `Index`, `bounded_dlog`) against the model
+# `ProverAsm.Model.Hints`.
+[[lean_lib]]
+name = "ProverX64V3ClmulHints"
+roots = []
+globs = ["ProverX64V3Clmul.Hints.+"]
 
 # hashbrown's `reserve_rehash` and `HashMap::insert` copies on `RawTable`'s contracts
 # (`ProverAsm.Runtime.HashTable`): the walks of their machine code.
