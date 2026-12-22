@@ -1054,7 +1054,7 @@ theorem On.not_heldReads {L : Nat} {m : MachineData} (h : On c s L m) {p : BitVe
     · have ht := H.table
       unfold Hints.DlogTableAt at ht
       rw [htb] at ht
-      exact hap (ht.2.2.2.2.2.2.2.2.1 b (List.mem_cons_of_mem _ hb')) (hTb hb htb b hb') h1
+      exact hap (ht.2.2.2.2.2.2.2.2.1.1 b (List.mem_cons_of_mem _ hb')) (hTb hb htb b hb') h1
   · exact hap (H.roOk q hq).2.1 (H.ro r0 hr0 q hq) h1
 
 /-- **The loop's state stays after a handler's spills**: memory changed only in frame bytes and
