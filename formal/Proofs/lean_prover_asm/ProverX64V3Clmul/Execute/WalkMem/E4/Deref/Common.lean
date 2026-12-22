@@ -40,7 +40,8 @@ abbrev mReadOf (s0 : LS) (o1 : Nat) : Mem GPow := (s0.mem.read (a1Of s0 o1)).2.2
 /-- **At the mode's dispatch** (`4854`): the loop in `s` at `m`, `a1` and `a3` in range, the read's
 pointer a base field element whose `derefA2` is `a2` (in range) with the machine `s.mem`; the run,
 the Keccak states, the steps, the rows and the lanes as at the entry; R14 `a2`, R10 `a3`, R13
-`pc + 2`; the read's count at `720(%rsp)` (`Drow`'s `r1`), the mode's byte at `448(%rsp)`. -/
+`pc + 2`; the read's count at `720(%rsp)` (`Drow`'s `r1`), the mode's byte at `448(%rsp)`; the pc in
+the program. -/
 structure AtMode (c : Ctx) (s0 : LS) (L : Nat) (m0 : MachineData) (o1 o2 o3 : Nat)
     (mode : DerefMode) (a2 : Nat) (s : LS) (m : MachineData) : Prop where
   run : E3.OpRun c s0 L m0 s m
@@ -54,6 +55,8 @@ structure AtMode (c : Ctx) (s0 : LS) (L : Nat) (m0 : MachineData) (o1 o2 o3 : Na
     reg m .r13 = BitVec.ofNat 64 (s0.r.pc + 2)
   r1 : WordAt m.dmem (c.slot 720) 8 (s0.mem.read (a1Of s0 o1)).2.1
   modeByte : WordAt m.dmem (c.slot 448) 1 (derefModeByte mode)
+  /-- The pc in the program (`OpPre.pcLt`): `Pc`'s `g^(pc + 2)` below `MAX_INDEX`. -/
+  pcLt : s0.r.pc < c.plan.prog.size
 
 /-- **At the bumps** (`5262`): the loop in `s` at `m`, the machine `s.mem` the mode's; `a2` and `a3`
 in range; RSI the `Mem`, R13 `a2`, R15 `a3`; the run, the Keccak states, the steps, the rows and
