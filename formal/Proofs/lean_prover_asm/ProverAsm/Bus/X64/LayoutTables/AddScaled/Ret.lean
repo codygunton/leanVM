@@ -98,20 +98,17 @@ theorem exit_frame (hS : 368 ≤ S) (hC : Ctx rt 368 S (xs0 m0 tf) σ0 m0)
   · exact hout a h
   · exact .inr (.inr (.inr h))
 
-/-- **The return**: a `ret` leaf from a cut whose region 0 is the frame (a `Std0` cut's, `rs0_of_std`,
-or the entry's), whose writes are on the frame, the world holding `f.addScaled g 1` and no spare block. -/
-theorem ret_done (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
+/-- **The return**: a `ret` leaf from a cut whose region 0 is the frame, its writes on the frame or born
+regions, the world after it holding `f.addScaled g 1` and no spare block. -/
+theorem ret_world (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) c P g' st) (hc : c.rs[0]? = some (17, 376))
     {Sy : SState} (hm : Match (c.envAt k g' st.data) Sy st'.data) {a : Sym}
     (hpc : st'.pc = Int64.ofBitVec (a.eval (c.envAt k g' st.data))) {lim : List (Nat × Nat × Nat)}
-    (hok : exitOk 368 c.toCut Sy a lim = true) (hx : ExOk c lim = true)
-    (hl : lim.all (fun q => q.1 == 0 && decide (q.2.2 ≤ 376)) = true) {σ : RtState} {n : Option Node}
-    (hW : World rt σ0 m0 tf σ (f.addScaled g 1) n [] st.data) : Done rt S σ0 f g tf m0 st' := by
+    (hok : exitOk 368 c.toCut Sy a lim = true) (hx : ExOk c lim = true) {σ : RtState} {n : Option Node}
+    (hW : World rt σ0 m0 tf σ (f.addScaled g 1) n [] st'.data) : Done rt S σ0 f g tf m0 st' := by
   have hC := ctx hpre hS
   obtain ⟨e1, e2, e3, e4⟩ := hA.exit hm hpc hok
-  have hw : writesWithin Sy lim = true := by
-    simp only [exitOk, Bool.and_eq_true] at hok; exact hok.2
-  obtain ⟨hrt, hdf, hfa, -, hsw, hnew, hpw, hht⟩ := world_leaf0 hpre hS hA hc hm hw hl hW
+  obtain ⟨hrt, hdf, hfa, -, hsw, hnew, hpw, hht⟩ := hW
   have hfr := exit_frame hS hC hA hc hx e4
   have hk : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   -- a byte of `self` or of `tf`'s blocks: data memory at the entry, not the runtime's, off the stack
@@ -137,6 +134,18 @@ theorem ret_done (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
           rcases (hb.2.2 i hi).1 with h | h
           · exact ho0 h
           · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm0; cases hm0⟩⟩
+
+/-- **The return** from a cut whose region 0 is the frame (a `Std0` cut's, `rs0_of_std`, or the entry's),
+its writes on the frame, the world holding `f.addScaled g 1` and no spare block. -/
+theorem ret_done (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
+    (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) c P g' st) (hc : c.rs[0]? = some (17, 376))
+    {Sy : SState} (hm : Match (c.envAt k g' st.data) Sy st'.data) {a : Sym}
+    (hpc : st'.pc = Int64.ofBitVec (a.eval (c.envAt k g' st.data))) {lim : List (Nat × Nat × Nat)}
+    (hok : exitOk 368 c.toCut Sy a lim = true) (hx : ExOk c lim = true)
+    (hl : lim.all (fun q => q.1 == 0 && decide (q.2.2 ≤ 376)) = true) {σ : RtState} {n : Option Node}
+    (hW : World rt σ0 m0 tf σ (f.addScaled g 1) n [] st.data) : Done rt S σ0 f g tf m0 st' :=
+  ret_world hpre hS hA hc hm hpc hok hx (world_leaf0 hpre hS hA hc hm
+    (by simp only [exitOk, Bool.and_eq_true] at hok; exact hok.2) hl hW)
 
 end
 

@@ -44,6 +44,48 @@ theorem next_as (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) A 
   hA.next hm hpc hok hfr hal hbd
     (fun _ h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) hcov h)) .inr) hP
 
+/-- **A leaf at a cut** (`At2.next`) where a dirty byte of `A` that is neither `B`'s nor in the heap part is
+outer memory or was not data memory at the entry: a born region the leaf leaves behind. -/
+theorem next_out {Out : BitVec 64 → Prop} {H H' : (Nat → BitVec 64) → BitVec 64 → Prop}
+    (hA : At2 k m0 368 Out H A P g' st) {Sy : SState}
+    (hm : Match (A.envAt k g' st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
+    {σ : List (Nat × Sym)} {p : Nat} {lim : List (Nat × Nat × Nat)}
+    (hok : edgeOk2 σ A B p Sy lim = true)
+    (hfr : Fresh2 m0 st'.data Out B (gOf σ (A.envAt k g' st.data)) p)
+    (hal : ∀ q ∈ B.aliases, q.1.eval (B.envAt k (gOf σ (A.envAt k g' st.data)) st'.data) =
+      (B.envAt k (gOf σ (A.envAt k g' st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
+    (hbd : ∀ q ∈ B.bounds,
+      (q.1.eval (B.envAt k (gOf σ (A.envAt k g' st.data)) st'.data)).toNat < q.2)
+    (hcov : ∀ a, InLim (A.envAt k g' st.data) (A.dirty ++ lim) a ∨ H g' a →
+      InLim (B.envAt k (gOf σ (A.envAt k g' st.data)) st'.data) B.dirty a ∨
+        H' (gOf σ (A.envAt k g' st.data)) a ∨ Out a ∨ Unm m0 a)
+    (hP : P' (gOf σ (A.envAt k g' st.data)) st'.data) :
+    At2 k m0 368 Out H' B P' (gOf σ (A.envAt k g' st.data)) st' := by
+  simp only [edgeOk2, Bool.and_eq_true] at hok
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨hfx, hr⟩, hvr⟩, hw⟩, hinh⟩, hro⟩, hlim⟩, hbo⟩, hlo⟩ := hok
+  have hv : GOk σ [] (A.envAt k g' st.data) (gOf σ (A.envAt k g' st.data)) := fun _ _ => rfl
+  have hk := hm.kept_ro hA.wf
+  have hwf := hA.wf
+  refine ⟨hpc, hA.fixed.of_low fun j hj => by simp only [gOf, fixed_sv hfx hj]; rfl,
+    wf_inherit2 hv hA.wf hinh hro
+      (fun r' b nA hA' => .inr fun i hi => hk _ (hwf.mapped r' b nA hA' i hi)) hfr,
+    Cut2.match_of (fun q hq => regOk_eval hv hm (List.all_eq_true.mp hr q hq))
+      (fun w hw' i hi => by
+        obtain ⟨r', b, nA, -, -, -, hb, hby⟩ := wordOk_bytes hv hm (List.all_eq_true.mp hw w hw')
+        rw [hb]
+        exact hby i hi)
+      (labels_inherit hv (fun l r h => hA.m.labels l r h) hlo) hal
+      (fun p hp => vregOk_eval hv hm (List.all_eq_true.mp hvr p hp)) hbd,
+    hA.kept.trans hk, ?_, outer_inherit hv hA.outer hinh hbo hfr,
+    born_inherit hv hA.born hinh hbo hfr, hP⟩
+  refine (hA.frame.trans (hm.sameOutside_within hA.wf hlim)).mono fun a h => ?_
+  rcases h with (h | h | h | h) | h
+  · exact hcov a (.inl (inLim_append.mpr (.inl h)))
+  · exact hcov a (.inr h)
+  · exact .inr (.inr (.inl h))
+  · exact .inr (.inr (.inr h))
+  · exact hcov a (.inl (inLim_append.mpr (.inr h)))
+
 /-- **Ranges of `other`'s tree's blocks, new at a cut** `B` whose regions from `p` on they are
 (read-only, not born), and whose regions not read-only are the frame and `self`. -/
 theorem fresh_other (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {gB : Nat → BitVec 64}

@@ -187,8 +187,6 @@ decreasing_by
   simp only [Node.mk.sizeOf_spec]
   omega
 
-end
-
 /-- A range `w` bytes from `o` of `a` lies in the `n` bytes from `a`. -/
 theorem inRange_shift {a p : BitVec 64} {o w n : Nat} (h : InRange (off a o) w p) (hn : o + w ≤ n)
     (hs : n < 2 ^ 64) : InRange a n p := by
@@ -223,6 +221,33 @@ theorem tree_byte (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) (
   · obtain ⟨r, -, hσ⟩ := hW.2.2.2.2.1
     have hl' : b ∈ σ.live := hσ.mem_iff.mpr (List.mem_append_left _ hb')
     exact hW.1.1.2.2.2 b hl' l hl j hj (by rw [← he]; exact Clone.inRange_add hi)
+
+/-- **A frame byte**: none of the runtime's, not `self`'s, of no block of the world, no GOT slot's. -/
+theorem frame_free (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {fc : FormRs} {n : Option Node}
+    {xs : List (BitVec 64 × Nat)} (hW : World rt σ0 m0 tf σ fc n xs d) {p : BitVec 64}
+    (h1 : (rspOf m0).toNat - 368 ≤ p.toNat) (h2 : p.toNat < (rspOf m0).toNat + 8) :
+    ¬σ.own p ∧ ¬InRange (reg m0 .rdi) 24 p ∧ ¬InRegions (formBlocks n) p ∧
+      ∀ l ∈ runtimeSyms, ∀ j < 8, p ≠ gotAddr l + BitVec.ofNat 64 j := by
+  have hC := ctx hpre hS
+  obtain ⟨hm, ho, hout⟩ := frame_ok hC h1 h2
+  refine ⟨frame_not_own hC hW.1 h1 h2, fun h => hout (.inr (.inr ⟨_, List.mem_cons_self, h⟩)), fun h => ?_,
+    fun l hl j hj he => hC.pre.2.2.2.2.2 l hl j hj (by rw [← he]; exact frame_stack hC h1 h2)⟩
+  obtain ⟨b, hb, i, hi, rfl⟩ := InRegions.cases h
+  rcases hW.2.2.2.2.2.1 b (List.mem_append_left _ hb) with ht | hnb
+  · exact hout (.inr (.inr ⟨b, List.mem_cons_of_mem _ ht, Clone.inRange_add hi⟩))
+  · rcases (hnb.2.2 i hi).1 with h | h
+    · exact ho h
+    · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm; cases hm
+
+/-- **The node the search reached**, in memory below its parents. -/
+theorem hit_node {fc : FormRs} {T nd : Node} {ctx : Path} {hl : Nat} {xs : List (BitVec 64 × Nat)}
+    (hW : World rt σ0 m0 tf σ fc (some T) xs d) (hplug : plug ctx nd = T) (hPS : PathShape hl ctx)
+    (hsh : Shape hl nd) : NodeAt d.dmem hl (parOf ctx) nd := by
+  obtain ⟨-, -, ⟨H, -, -, -, hnT, -⟩, -⟩ := hW
+  have hH : H = hl + ctx.length :=
+    shape_unique (shape_of_nodeAt hnT) (by rw [← hplug]; exact plug_shape hPS hsh)
+  rw [hH, ← hplug] at hnT
+  exact nodeAt_sub ctx hPS.ok hnT
 
 /-- **The world with the value `i` of a node of its tree changed**, and memory off the tree, `self`
 and the runtime's (the frame) changed. -/
@@ -299,6 +324,8 @@ theorem world_setVal (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S
     obtain ⟨w, hw, hle⟩ := h j hj
     obtain rfl : j = 0 := by omega
     exact ⟨w, Clone.usizeAt_congr hs hw (hself 8 (by omega)), hle⟩
+
+end
 
 end
 
