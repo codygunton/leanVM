@@ -517,7 +517,9 @@ def mallocS : Cut2 where
 def copyOff (i : Sym) : Sym := .bin .add .W64 (.lit 24) (.bin .mul .W64 i (.lit 40))
 
 /-- `.LBB499_38`: stream `i` (ghost 131) copied with `next = start(a).cursors[i]`: the run's stream
-(region 16, ghost 144, 40 bytes), the copy (17, 145), the cursor (18, 146, 8 bytes). -/
+(region 16, ghost 144, 40 bytes), the copy (17, 145), the cursor (18, 146, 8 bytes). The copy and the
+cursor are windows into heap blocks the segment allocated, born (their bytes may have been the
+runtime's at the entry). -/
 def copyS : Cut2 where
   i := 350
   rs := entryRs ++ envRs ++ [(32, 24), (144, 40), (145, 40), (146, 8)]
@@ -531,7 +533,7 @@ def copyS : Cut2 where
   bounds := [(nS, 1152921504606846976)]
   labels := gotLs
   ro := roRs ++ [15, 16, 18]
-  born := [17]
+  born := [17, 18]
   dirty := [(0, 0, frameSize)]
 
 /-- `.LBB499_41`, the streams copied (or none): R14 the copy (ghost 134, or the dangling `8`), R15

@@ -697,6 +697,19 @@ theorem ok_outs_regs :
     wSlot.S0.reg .rsi = some (.ptr 0 1472) ∧ wSlot.S0.reg .rdx = some (.lit 576) := by
   heavy_decide
 
+
+/-- **The streams' copy's leaves**, their writes bounded by the copy's window alone (region 17):
+the next stream, or the end (`cntS`); the window's words, its entries' slice from the run's stream
+(region 16) and its `next` the cursor (region 18). -/
+theorem ok_copyS :
+    edgeOk2 ((131, inc 131) :: cpWin (inc 131)) copyS copyS 16 wCopyS.S0 (limW 40) = true ∧
+    edgeOk2 [(134, .var 121)] copyS cntS 16 wCopyS.S1 (limW 40) = true ∧
+    (∀ o ∈ [16, 24], ∀ i < 8, findWrite 17 (o + i) wCopyS.S0.mem = some (.load 16 o 8, i)) ∧
+    (∀ i < 8, findWrite 17 (32 + i) wCopyS.S0.mem = some (.load 18 0 8, i)) ∧
+    (∀ o ∈ [16, 24], ∀ i < 8, findWrite 17 (o + i) wCopyS.S1.mem = some (.load 16 o 8, i)) ∧
+    (∀ i < 8, findWrite 17 (32 + i) wCopyS.S1.mem = some (.load 18 0 8, i)) := by
+  heavy_decide
+
 end
 
 end ProverX64V3Clmul.Execute.SegRun.Worker
