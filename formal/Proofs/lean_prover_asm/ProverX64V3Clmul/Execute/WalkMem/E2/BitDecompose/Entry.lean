@@ -30,13 +30,6 @@ def AtCell [Host] (k : Nat) (m : MachineData) (cell nbits : Nat) (st : MachineSt
     ((st.pc = Host.addrOf (k + 503) ∧ cell < maxCells) ∨
       (st.pc = Host.addrOf (k + 491) ∧ maxCells ≤ cell))
 
-/-- **`wEnt`'s cells' leaf** (503 and 491): nothing written; RAX the cell `fp + value`, RBX, RBP,
-R14 and RSP kept. -/
-theorem ent_leaf : wEnt.S1.mem = [] ∧
-    wEnt.S1.reg .rax = some (.bin .add .W64 (.load 0 56 8) (.load 5 4 4)) ∧
-    wEnt.S1.reg .rbx = some (.reg .rbx) ∧ wEnt.S1.reg .rbp = some (.ptr 2 0) ∧
-    wEnt.S1.reg .r14 = some (.ptr 5 0) ∧ wEnt.S1.reg .rsp = some (.ptr 0 8) := by decide +kernel
-
 variable [Host] {k : Nat} {c : Ctx} {s : LS} {L i n : Nat} {hp sp : BitVec 64} {sid : Nat}
   {m : MachineData}
 

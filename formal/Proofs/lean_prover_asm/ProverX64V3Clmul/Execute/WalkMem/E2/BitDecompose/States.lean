@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.WalkMem.Bridge
 public import ProverX64V3Clmul.Execute.WalkMem.KeccakData
+public import ProverX64V3Clmul.Execute.WalkMem.E2.FieldLimbs.States
 
 /-!
 # `walk::<Mem>`'s `BitDecompose` handler (x86-64): the walks' states
@@ -16,7 +17,8 @@ of `ExecuteMem.code`:
 | `484` (`.LBB484_71`) | the entry: the assert (`8061`, `panic_fmt`), the value's cell `fp + value` |
 | `491` | past `MAX_CELLS`: `ExecError::new`, back at `498`, then the error exit `7658` |
 | `503` (`.LBB484_76`) | `Mem::get`: below `used`, `507`, the page's lookup; else `1720` |
-| `507`, `1720` | the word (the cell's, or `Cell::UNWRITTEN`'s) to `112`/`96(%rsp)`; `bits_base` |
+| `507`, `1720` | the word (the cell's, or `Cell::UNWRITTEN`'s) to `112`/`96(%rsp)`; `bits_base`: a frame run's check, or `1734` |
+| `1734` | a heap run: `cell_at`'s check, `heap_base::<Mem>` (`1742`) |
 | `1743` | back from `heap_base::<Mem>` (`1742`): its error (`7551`) or the run's check |
 | `7096`, `7551` | the run's `OutOfMemory`, `heap_base`'s error: `ExecError::new`, back at `7571` |
 | `2100` (`.LBB484_345`) | the bits' base at `1408(%rsp)`, `nbits` at `720(%rsp)`; `nbits = 0`: `242` |
@@ -30,6 +32,7 @@ the extra ones below.
 namespace ProverX64V3Clmul.Execute.WalkMem.E2.BitDecompose
 
 open NativeRustcX64 NativeRustcX64.Sym
+open ProverX64V3Clmul.Execute.WalkMem.E2.FieldLimbs (ptA cellA sLook)
 
 @[expose] public section
 
@@ -42,17 +45,6 @@ def sNone : SState := handlerS [] [] [] []
 /-- The hint alone (region `5`, R14). -/
 def sHint : SState := handlerS [40] [5] [(.r14, .ptr 5 0)] []
 
-/-- A cell `r`'s page, `r >> 16` in 32 bits. -/
-def pageS (r : Reg64) : Sym := .bin .shr .W32 (.un .trunc .W32 (.reg r)) (.lit 16)
-
-/-- The page table's entry of the cell in `r`: the table's pointer (`8` of the `Mem`) plus
-`8 (r >> 16)`. -/
-def entryA (r : Reg64) : Sym := .bin .add .W64 (.load 2 8 8) (.bin .mul .W64 (pageS r) (.lit 8))
-
-/-- The cell `r`'s address in its page (region `pr`): `32 (r & 0xFFFF)` past the page. -/
-def cellA (pr : Nat) (r : Reg64) : Sym :=
-  .bin .add .W64 (.load pr 0 8) (.bin .shl .W32 (.un (.zext .W16) .W32 (.reg r)) (.lit 5))
-
 /-- The `vmovdqa` slots: `112(%rsp)` and `144(%rsp)` (region `0`'s `120` and `152`) are
 16-aligned, RSP `R` being so. -/
 def alignW : List (Sym × Nat) := [alignFactAt 0 120 16, alignFactAt 0 152 16]
@@ -62,7 +54,7 @@ def alignW : List (Sym × Nat) := [alignFactAt 0 120 16, alignFactAt 0 152 16]
 read-only. -/
 def s507 : SState :=
   handlerS [8, 32, 40, 24] [5, 6, 7, 8] [(.r14, .ptr 7 0), (.rbp, .ptr 2 0)] []
-    [(entryA .rax, 5, 0), (cellA 5 .rax, 6, 0)] [(WalkMem.zeroWordLabel, 8)] alignW
+    [(ptA .rax, 5, 0), (cellA 5 .rax, 6, 0)] [(WalkMem.zeroWordLabel, 8)] alignW
 
 /-- At `1720`, the value's cell past `used`: region `5` the hint, `6` `Cell::UNWRITTEN`'s 24
 bytes. -/
@@ -77,9 +69,8 @@ def laneS : Sym := .bin .shr .W32 (.un .trunc .W32 (.reg .rbp)) (.lit 6)
 def s2109 : SState := handlerS [] [] [] [] [] [] ((laneS, 3) :: alignW)
 
 /-- At the lookup (`2130`): R13 the `Mem`, R15 the cell; region `5` the page's entry (read-only),
-`6` the cell's 32 bytes. -/
-def s2130 : SState :=
-  handlerS [8, 32] [5] [(.r13, .ptr 2 0)] [] [(entryA .r15, 5, 0), (cellA 5 .r15, 6, 0)]
+`6` the cell's 32 bytes (`FieldLimbs.sLook`). -/
+def s2130 : SState := sLook .r13 .r15
 
 end
 
