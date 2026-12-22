@@ -57,6 +57,7 @@ defaultTargets = [
   "ProverAsmWitnessX64",
   "ProverX64V3ClmulShim",
   "ProverX64V3ClmulExecute",
+  "ProverX64V3ClmulHints",
 ]
 
 [leanOptions]
@@ -512,3 +513,10 @@ globs = ["ProverX64V3Clmul.Execute.+"]
 name = "ProverX64V3ClmulShim"
 roots = []
 globs = ["ProverX64V3Clmul.Shim.+"]
+
+# The machine proofs of `cpu::hints` (`GPow`, `Index`, `bounded_dlog`) against the model
+# `ProverAsm.Model.Hints`.
+[[lean_lib]]
+name = "ProverX64V3ClmulHints"
+roots = []
+globs = ["ProverX64V3Clmul.Hints.+"]
