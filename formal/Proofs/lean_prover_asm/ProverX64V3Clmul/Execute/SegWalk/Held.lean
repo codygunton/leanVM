@@ -61,11 +61,25 @@ def cacheInsertLabel : Label :=
 def cacheArgs (m : MachineData) : UInt64 × UInt32 :=
   (UInt64.ofBitVec (reg m .rsi), UInt32.ofBitVec ((reg m .rdx).setWidth 32))
 
+/-- The cache insert's constant pool, `.LCPI530_0` (`.zero 8; .quad -1`), its `vmovdqa` of
+`growth_left` and `items`. -/
+def cachePoolLabel : Label := ".LCPI530_0"
+
+/-- The cache's `reserve_rehash` constant pool, `.LCPI278_0`: sixteen `DELETED` bytes, which its
+in-place rehash ors into the control bytes. -/
+def cacheRehashPoolLabel : Label := ".LCPI278_0"
+
+/-- The constant pools the cache insert and its `reserve_rehash` read. -/
+def cachePools : List (Label × List UInt8) :=
+  [(cachePoolLabel, List.replicate 8 0 ++ List.replicate 8 0xFF),
+    (cacheRehashPoolLabel, List.replicate 16 HashTable.ctrlDeleted)]
+
 /-- **The cache insert's contract** (`HashTable.InsertSpecFor`): `insert(self, key, exponent)`
-(RDI, RSI, EDX); the old value, which `walk::<Segment>` drops, is not stated. -/
+(RDI, RSI, EDX), reading the pools `cachePools`; the old value, which `walk::<Segment>` drops, is
+not stated. -/
 def CacheInsertSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  HashTable.InsertSpecFor cacheInsertLabel 16 enc64 foldHash64 (fun _ ↦ True) cacheArgs
-    (fun _ _ ↦ True) rt S
+  HashTable.InsertSpecFor cacheInsertLabel 16 (HashTable.bytesE enc64) foldHash64 cachePools
+    (fun _ ↦ True) cacheArgs (fun _ _ ↦ True) rt S
 
 /-- The cache's control bytes and values. -/
 structure CacheHdr where
