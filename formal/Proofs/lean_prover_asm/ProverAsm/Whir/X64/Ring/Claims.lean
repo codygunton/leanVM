@@ -39,10 +39,10 @@ set_option Elab.async false
 section
 variable [Kraken.Labels]
 
-/-- The ranges the fragment keeps off its outer memory: the start's regions, the claim's slices (`1536` bytes) and
-its point of `n` coordinates. -/
+/-- The ranges the fragment keeps off its outer memory: the start's regions, the claim's slices (`1536` bytes), its
+point of `n` coordinates, and the read-only data (`ringRodata`: the tables and `duplex`'s round constants). -/
 def ringOut (b : RingBufs) (n : Nat) (m0 : MachineData) : List (BitVec 64 × Nat) :=
-  ringRegions m0 ++ [(b.slices, 1536), (b.point, 24 * n)]
+  ringRegions m0 ++ [(b.slices, 1536), (b.point, 24 * n)] ++ ringRodata
 
 /-- The fragment's outer memory: what code that dispatches may write from `m0`, but `ringOut`. -/
 abbrev OutR (S : Nat) (σ0 : RtState) (pool wp : BitVec 64) (T : Nat) (sc : Scratches) (b : RingBufs) (n : Nat)
@@ -52,7 +52,7 @@ abbrev OutR (S : Nat) (σ0 : RtState) (pool wp : BitVec 64) (T : Nat) (sc : Scra
 theorem inRegions_out {m0 : MachineData} {b : RingBufs} {n : Nat} {p : BitVec 64}
     (h : InRegions (ringRegions m0) p) : InRegions (ringOut b n m0) p :=
   let ⟨r, hr, hin⟩ := h
-  ⟨r, List.mem_append_left _ hr, hin⟩
+  ⟨r, List.mem_append_left _ (List.mem_append_left _ hr), hin⟩
 
 /-- A frame byte is in the kept ranges (region 0 of `ringRegions`). -/
 theorem inFrag_out {m0 : MachineData} {b : RingBufs} {n : Nat} {a : BitVec 64} (h : InFrag m0 18008 a) :
@@ -180,14 +180,14 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat}
   {pool wp cell tlsIndex : BitVec 64} {sc : Scratches} {sponge : Sponge} {b : RingBufs} {offset : Nat}
   {point sHat : List E} {m0 : MachineData}
 
-/-- **The fragment's kept ranges are off the callees' footprint**: the start's regions (`ring_off`), and the
-claim's slices and point, mapped at the start. -/
+/-- **The fragment's kept ranges are off the callees' footprint**: the start's regions (`ring_off`), the claim's
+slices and point, and the read-only data, mapped at the start. -/
 theorem ringOut_off (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0)
     (hS : 8 ≤ S) {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {pc : Int64}
     (hA : At2 k m0 8 Out H c0 P (startG m0) ⟨m0, pc⟩) : RegionsOff σ0 S m0 (ringOut b point.length m0) := by
   have hoff := ring_off h hS hA
-  obtain ⟨hRt, -, -, -, -, -, -, ⟨-, -, ⟨-, hpt⟩, ⟨-, hsl⟩⟩, hlen, -, -, hreg, -⟩ := h
+  obtain ⟨hRt, -, -, hrc, htab, -, -, ⟨-, -, ⟨-, hpt⟩, ⟨-, hsl⟩⟩, hlen, -, -, hreg, -⟩ := h
   have hmap : ∀ {a : BitVec 64} {xs : List E}, NoWrap a (24 * xs.length) ∧ BytesAt m0.dmem a (xs.flatMap E.toBytes) →
       Mapped m0.dmem a (24 * xs.length) := fun hx i hi => by
     rw [hx.2 i (by rw [ProverAsm.Bus.X64.LayoutTables.esBytes_length]; exact hi)]
@@ -195,10 +195,22 @@ theorem ringOut_off (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc
   have hsm : Mapped m0.dmem b.slices 1536 := by
     have := hmap hsl
     rwa [hlen] at this
-  exact hoff.append ((Fragment.regionsOff_sub hRt.1 hreg (r := (b.slices, 24 * sHat.length))
-    (by simp [RingLoc.regions, RingLoc.args]) (by simp [hlen]) hsm).append
+  have hro : RegionsOff σ0 S m0 ringRodata :=
+    Fragment.regionsOff_regions hRt.1 ⟨fun r hr => hreg.1 r (List.mem_append_right _ hr),
+      hreg.2.sublist (List.sublist_append_right _ _)⟩ fun r hr => by
+      rcases List.mem_append.mp hr with ht | hr
+      · obtain ⟨t, ht', rfl⟩ := List.mem_map.mp ht
+        exact (htab t ht').2.1.1
+      · rw [List.mem_singleton] at hr
+        subst hr
+        intro i hi
+        have hl : ProverAsm.Statement.Keccak.rcBytes.length = 192 := by rfl
+        rw [hrc i (by rw [hl]; exact hi)]
+        rfl
+  exact (hoff.append ((Fragment.regionsOff_sub hRt.1 hreg (r := (b.slices, 24 * sHat.length))
+    (List.mem_append_left _ (by simp [RingLoc.regions, RingLoc.args])) (by simp [hlen]) hsm).append
     (Fragment.regionsOff_sub hRt.1 hreg (r := (b.point, 24 * point.length))
-      (by simp [RingLoc.regions, RingLoc.args]) (Nat.le_refl _) (hmap hpt)))
+      (List.mem_append_left _ (by simp [RingLoc.regions, RingLoc.args])) (Nat.le_refl _) (hmap hpt)))).append hro
 
 /-- The point's ghosts: its buffer (22) and its length (23), whose `24` bytes per coordinate do not wrap. -/
 theorem point_ghosts (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0)
