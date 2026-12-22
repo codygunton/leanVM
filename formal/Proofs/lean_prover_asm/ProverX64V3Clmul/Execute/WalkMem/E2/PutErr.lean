@@ -55,7 +55,8 @@ theorem tag0 {d0 : DataMem} {f : Nat → Option UInt8} {pc : Nat} {eb : List Reg
   obtain ⟨-, -, -, -, -, -, hf, -⟩ := hnew
   refine wordAt_of_digits (by decide) fun i hi ↦ ?_
   rw [BitVec.add_assoc, show (24#64 : BitVec 64) + BitVec.ofNat 64 i = BitVec.ofNat 64 (24 + i) by
-    rw [BitVec.ofNat_add]; rfl, hf i (by have : faultBytes = 72 := rfl; omega), htag i hi]
+    rw [BitVec.ofNat_add], hf i (by have : faultBytes = 72 := rfl; omega), htag i hi, Nat.zero_div]
+  rfl
 
 /-- **The error exit** from the error staged at `752(%rsp)` (`iE`): the loop at `s2`, a step from
 the handler's entry handing out the error's blocks `eb`, none of `s2`'s; the put failing. -/

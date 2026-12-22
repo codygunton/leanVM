@@ -123,6 +123,18 @@ def lkSymOk : Option Sym → Bool
 
 /-! ## The checks -/
 
+/-- `x` is in `l` (`Reg64`'s derived `BEq` is not lawful, so not `List.contains`). -/
+def memR (x : Reg64) (l : List Reg64) : Bool := l.any fun y ↦ decide (y = x)
+
+theorem memR_iff {x : Reg64} {l : List Reg64} : memR x l = true ↔ x ∈ l := by
+  simp [memR, List.any_eq_true]
+
+/-- The leaf's conditions include `x`. -/
+def hasC (cs : List (SBool × Bool)) (x : SBool × Bool) : Bool := decide (x ∈ cs)
+
+/-- The leaf stops at `st`. -/
+def isStop (lf : Leaf) (st : Stop) : Bool := decide (lf.stop = st)
+
 /-- The state keeps the registers `rs`. -/
 def keepsRegs (rs : List Reg64) (S : SState) : Bool := rs.all fun x ↦ S.reg x == some (.reg x)
 
@@ -134,7 +146,7 @@ def stopLeaf (j : Nat) (lf : Leaf) : Bool :=
 
 /-- What a lane's comparand may be: a kept register, a literal, a frame word past slot `248`. -/
 def laneSymOk (P : PutCode) : Sym → Bool
-  | .reg x => (P.rs ++ P.rl).contains x
+  | .reg x => memR x (P.rs ++ P.rl)
   | .lit _ => true
   | .load 0 o 8 => decide (256 ≤ o) && decide (o + 8 ≤ frameBytes)
   | _ => false
@@ -142,7 +154,7 @@ def laneSymOk (P : PutCode) : Sym → Bool
 /-- The registers of the `Mem` at a continuation: the `Mem`'s pointer, or `mr` kept by every walk. -/
 def memRegs (P : PutCode) (S : SState) : Bool :=
   P.rm.all fun x ↦ S.reg x == some (.ptr 2 0) ||
-    (S.reg x == some (.reg x) && x == P.mr && P.rs.contains P.mr)
+    (S.reg x == some (.reg x) && decide (x = P.mr) && memR P.mr (P.rs))
 
 /-- A leaf that wrote nothing, RSP `R`, the registers `rs` kept. -/
 def quietLeaf (rs : List Reg64) (S : SState) : Bool :=
@@ -153,13 +165,13 @@ the store (`iA`): the word's lanes from the frame's `q`, the state `2`, the coun
 old state's `linked`. -/
 def lookLeafOk (P : PutCode) (lf : Leaf) : Bool :=
   stopLeaf P.jP lf ||
-  (lf.stop == .at P.iC && lf.conds.contains (.not stateC, false) &&
-    ([(0, P.e0), (8, P.e8), (16, P.e16)].any fun oe ↦ lf.conds.contains (.not (laneC oe.1 oe.2), true)) &&
+  (isStop lf (.at P.iC) && hasC lf.conds (.not stateC, false) &&
+    ([(0, P.e0), (8, P.e8), (16, P.e16)].any fun oe ↦ hasC lf.conds (.not (laneC oe.1 oe.2), true)) &&
     quietLeaf (P.rs ++ P.rl) lf.S) ||
-  (lf.stop == .at P.iA &&
-    (lf.conds.contains (.not stateC, true) ||
+  (isStop lf (.at P.iA) &&
+    (hasC lf.conds (.not stateC, true) ||
       [(0, P.e0), (8, P.e8), (16, P.e16)].all fun oe ↦
-        lf.conds.contains (.not (laneC oe.1 oe.2), false)) &&
+        hasC lf.conds (.not (laneC oe.1 oe.2), false)) &&
     writesWithin lf.S [(6, 0, 24), (6, 28, 29)] &&
     ((List.range 8).all fun i ↦ findWrite 6 (0 + i) lf.S.mem == some (.load 0 (P.q + 8) 8, i)) &&
     ((List.range 8).all fun i ↦ findWrite 6 (8 + i) lf.S.mem == some (.load 0 (P.q + 16) 8, i)) &&
@@ -173,7 +185,7 @@ the only write; RDI `144(%rsp)`, RSI the `Mem`, EDX `rr`'s low half, RCX the wor
 def errCallOk (P : PutCode) (hl : Bool) (S : SState) : Bool :=
   writesWithin S [(0, 0, 8)] && frameFree hl [] [(0, 0, 8)] && S.reg .rsp == some (.ptr 0 0) &&
     S.reg .rdi == some (.ptr 0 152) &&
-    (S.reg .rsi == some (.ptr 2 0) || (S.reg .rsi == some (.reg P.mr) && P.rs.contains P.mr)) &&
+    (S.reg .rsi == some (.ptr 2 0) || (S.reg .rsi == some (.reg P.mr) && memR P.mr (P.rs))) &&
     S.reg .rdx == some (.un .trunc .W32 (.reg P.rr)) && S.reg .rcx == some (.ptr 0 ((P.q + 8 : Nat) : Int)) &&
     keepsRegs P.rs S
 
@@ -191,31 +203,31 @@ def stagedOk (P : PutCode) (hl : Bool) (o : Nat) (S : SState) : Bool :=
 
 /-- **After the store** (`iA`): CL `1`, `Mem::spread`'s call; else the continuation `iN`. -/
 def afterLeafOk (P : PutCode) (hl : Bool) (lf : Leaf) : Bool :=
-  (lf.stop == .call memSpreadLabel P.jS && lf.conds.contains (linkC P.lk, true) && errCallOk P hl lf.S &&
+  (isStop lf (.call memSpreadLabel P.jS) && hasC lf.conds (linkC P.lk, true) && errCallOk P hl lf.S &&
     lf.S.mem == [⟨0, 0, 8, .retAddr⟩]) ||
-  (lf.stop == .at P.iN && lf.conds.contains (linkC P.lk, false) && quietLeaf P.rs lf.S && memRegs P lf.S)
+  (isStop lf (.at P.iN) && hasC lf.conds (linkC P.lk, false) && quietLeaf P.rs lf.S && memRegs P lf.S)
 
 /-- **Back from `Mem::conflict`**: its `Ok`, never; else the error staged at `464(%rsp)`, then
 `iSt`. -/
 def confRetOk (P : PutCode) (hl : Bool) (lf : Leaf) : Bool :=
-  (lf.stop == .at P.iCok && lf.conds.contains (okC, true)) ||
-  (lf.stop == .at P.iSt && stagedOk P hl 472 lf.S)
+  (isStop lf (.at P.iCok) && hasC lf.conds (okC, true)) ||
+  (isStop lf (.at P.iSt) && stagedOk P hl 472 lf.S)
 
 /-- **Back from `Mem::spread`**: its `Ok`, the continuation `iN2`; else the error staged at
 `752(%rsp)`, then `iE`. -/
 def spreadRetOk (P : PutCode) (hl : Bool) (lf : Leaf) : Bool :=
-  (lf.stop == .at P.iN2 && (lf.conds.contains (okC, true) || lf.conds.contains (.not okC, false)) &&
+  (isStop lf (.at P.iN2) && (hasC lf.conds (okC, true) || hasC lf.conds (.not okC, false)) &&
     quietLeaf P.rs lf.S && memRegs P lf.S) ||
-  (lf.stop == .at P.iE && (lf.conds.contains (okC, false) || lf.conds.contains (.not okC, true)) &&
+  (isStop lf (.at P.iE) && (hasC lf.conds (okC, false) || hasC lf.conds (.not okC, true)) &&
     stagedOk P hl 760 lf.S)
 
 /-- **The put's registers and slot**: the lookup's and the calls' registers kept as they need,
 the word's slot past `144(%rsp)`'s result and in the frame, its lanes' comparands well formed. -/
 def PutCode.wf (P : PutCode) : Bool :=
-  (P.rs ++ P.rl).contains P.mr && (P.rs ++ P.rl).contains P.r && P.rs.contains P.rr &&
+  memR P.mr (P.rs ++ P.rl) && memR P.r (P.rs ++ P.rl) && memR P.rr (P.rs) &&
     decide (248 ≤ P.q) && decide (P.q + 32 ≤ frameBytes) &&
     laneSymOk P P.e0 && laneSymOk P P.e8 && laneSymOk P P.e16 &&
-    (P.rs ++ P.rl).all (fun x ↦ calleeSaved x) && !(P.rs ++ P.rl).contains P.lk
+    (P.rs ++ P.rl).all (fun x ↦ calleeSaved x) && !memR P.lk (P.rs ++ P.rl)
 
 end
 

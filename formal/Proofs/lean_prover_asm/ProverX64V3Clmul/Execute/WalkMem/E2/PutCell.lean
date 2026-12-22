@@ -36,8 +36,8 @@ variable [Host] {k : Nat} {c : Ctx} {L : Nat} {hl : Bool}
 omit [Host] in
 /-- A leaf's condition that its list contains holds. -/
 theorem cond_of [Kraken.Labels] {env : Env} {cs : List (SBool × Bool)} (h : CondsOk env cs)
-    {cb : SBool × Bool} (hc : cs.contains cb = true) : cb.1.eval env = cb.2 :=
-  mem_of_allOf h (List.elem_iff.mp hc)
+    {cb : SBool × Bool} (hc : cb ∈ cs) : cb.1.eval env = cb.2 :=
+  mem_of_allOf h hc
 
 omit [Host] in
 /-- A register a leaf keeps (`keepsRegs`). -/
