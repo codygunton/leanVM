@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.WalkMem.Handler
+public import ProverX64V3Clmul.Execute.WalkMem.Callees
 public import ProverX64V3Clmul.Hints.Words
 public import Elf.X64.Sym.Cfg.Frame
 
@@ -836,6 +837,23 @@ theorem On.frame_of_fixed {L : Nat} {m m' : MachineData} (h : On c s L m) (hk : 
   · obtain ⟨r, hr, hp⟩ := hin _ hw
     exact h.held.got r hr l hl i hi hp
 
+/-- **Memory apart from the loop's regions is kept** by writes inside the frame. -/
+theorem On.agree_frame {L : Nat} {m m' : MachineData} (h : On c s L m) {W : BitVec 64 → Prop}
+    (hs : SameOutside m.dmem m'.dmem W) (hW : ∀ p, W p → InRange (c.R - 8#64) frameBytes p) :
+    ∀ (a : BitVec 64) (n : Nat), (∀ r ∈ s.regions c, Apart a n r.1 r.2) → NoWrap a n →
+      ∀ p, InRange a n p → m'.dmem.get? p = m.dmem.get? p := by
+  intro a n hap hnw p hp
+  refine hs _ fun hw ↦ ?_
+  have hfnw := h.frame_noWrap
+  have hapf := hap c.frameReg (List.mem_append_left _ (by simp [Ctx.fixedRegs]))
+  have hin := hW _ hw
+  unfold NoWrap at hnw hfnw
+  rw [inRange_iff hfnw] at hin
+  rw [inRange_iff hnw] at hp
+  simp only [Ctx.frameReg, Apart] at hapf
+  have : frameBytes = walkFrame + 8 := rfl
+  omega
+
 /-- **The loop's state stays** when memory changed only in frame bytes off what `Held` reads and
 off the fixed locals (a handler's own spills), RSP back at `R`. -/
 theorem On.of_frame {L : Nat} {m m' : MachineData} (h : On c s L m) (hrsp : rspOf m' = c.R)
@@ -845,32 +863,90 @@ theorem On.of_frame {L : Nat} {m m' : MachineData} (h : On c s L m) (hrsp : rspO
     On c s L m' := by
   have hr : rspOf m' = rspOf m := hrsp.trans h.rsp.symm
   have hf := h.frame_of_fixed hk hs fun p hp ↦ ⟨c.frameReg, by simp [Ctx.fixedRegs], (hW p hp).1⟩
-  have hfr : ∀ {a : BitVec 64} {n : Nat}, (∀ r ∈ s.regions c, Apart a n r.1 r.2) → NoWrap a n →
-      ∀ p, InRange a n p → m'.dmem.get? p = m.dmem.get? p := by
-    intro a n hap hnw p hp
-    refine hs _ fun hw ↦ ?_
-    have hfnw := h.frame_noWrap
-    have hapf := hap c.frameReg (List.mem_append_left _ (by simp [Ctx.fixedRegs]))
-    have hin := (hW _ hw).1
-    unfold NoWrap at hnw hfnw
-    rw [inRange_iff hfnw] at hin
-    rw [inRange_iff hnw] at hp
-    simp only [Ctx.frameReg, Apart] at hapf
-    have : frameBytes = walkFrame + 8 := rfl
-    omega
+  have hfr := h.agree_frame hs fun p hp ↦ (hW p hp).1
   obtain ⟨hc, hv, hvo, hco⟩ := h.consts
   refine ⟨hrsp, h.align, hdf, ProverX64V3Clmul.KeccakGkr.RtPre.of_frame h.rt hf hr (le_refl _)
       fun _ h ↦ h.elim, ⟨?_, ?_, ?_, hco⟩, ?_, h.held.of_agree hk fun p hp ↦ hs p fun hw ↦ (hW p hw).2.1 hp,
     h.slots.of_agree fun p hp ↦ hs p fun hw ↦ (hW p hw).2.2 hp⟩
   · exact Hints.HintsConsts.of_agree hc (fun p hp ↦ by
       rcases hp with ⟨l, hl, hp⟩ | hp
-      · exact hfr (fun r hr ↦ h.held.lookups l hl r hr) (hc.1 l hl).2.2.1 p hp
-      · exact hfr (fun r hr ↦ (h.held.consts r hr).1) hc.2.2.1 p hp)
+      · exact hfr _ _ (fun r hr ↦ h.held.lookups l hl r hr) (hc.1 l hl).2.2.1 p hp
+      · exact hfr _ _ (fun r hr ↦ (h.held.consts r hr).1) hc.2.2.1 p hp)
       h.rt.1.1 (by rw [hr]; exact h.rt.1.1) (by rw [hr]) (by rw [hr])
-  · exact ⟨hv.1.of_agree fun i hi ↦ hfr (fun r hr ↦ (h.held.consts r hr).2) hv.2 _
+  · exact ⟨hv.1.of_agree fun i hi ↦ hfr _ _ (fun r hr ↦ (h.held.consts r hr).2) hv.2 _
       (inRange_off0 hi), hv.2⟩
   · unfold Hints.VtableOffStack Hints.ConstArea; rw [hr]; exact hvo
   · unfold Hints.TableOffStack Hints.TableBlocksOffStack; rw [hr]; exact h.tableOff
+
+
+/-- **The `Mem` as its callees take it** (`MemHeld`), from `Held`. -/
+theorem Held.memHeld (H : Held c s d) : MemHeld s.σ d c.ma s.hm s.mem s.tb := by
+  have hsub : (memRegions c.ma s.hm s.mem).Sublist (s.regions c) := by
+    have h1 : [(c.ma, memBytes)].Sublist c.fixedRegs := by
+      simp [Ctx.fixedRegs]
+    have h2 : (s.hm.blocks s.mem).Sublist s.blocks := by
+      rw [LS.blocks_eq]; exact List.sublist_append_left _ _
+    exact h1.append h2
+  have hm : ∀ r ∈ memRegions c.ma s.hm s.mem, r ∈ s.regions c := fun r hr ↦ hsub.subset hr
+  have hb : ∀ r ∈ s.hm.blocks s.mem, r ∈ s.blocks := fun r hr ↦ LS.mem_blocks.1 hr
+  exact ⟨H.mem, H.mapped (c.ma, memBytes) (by simp [Ctx.fixedRegs]), fun b hb' ↦ H.live b (hb b hb'),
+    H.table, ⟨fun r hr ↦ H.disj.1 r (hm r hr), H.disj.2.sublist hsub⟩,
+    fun p hp ↦ H.notOwned p (inRegions_mono hm hp), fun r hr ↦ H.got r (hm r hr),
+    fun r hr ↦ H.offTable r (hm r hr), fun l hl r hr ↦ H.lookups l hl r (hm r hr),
+    fun r hr ↦ H.consts r (hm r hr), fun b hb' ↦ H.pos b (hb b hb'),
+    ⟨fun ctrl h1 h2 ↦ let ⟨a, b, c', d', e⟩ := H.empty.1 ctrl h1 h2; ⟨a, b, c', d', fun r hr ↦ e r (hm r hr)⟩,
+      H.empty.2⟩⟩
+
+/-- **A call on the `Mem` from the loop**: at the callee's entry (RSP `R - 8`, its return address
+pushed), memory changed since `m0` only in frame bytes off what `Held` reads, the callee's
+precondition holds with the loop's callee stack `S`. -/
+theorem On.memCallPre {L : Nat} {m0 m : MachineData} (h : On c s L m0)
+    (hrsp : rspOf m = c.R - 8#64) (hdf : m.df = false) (hk : Kept m0.dmem m.dmem)
+    {W : BitVec 64 → Prop} (hs : SameOutside m0.dmem m.dmem W)
+    (hW : ∀ p, W p → InRange (c.R - 8#64) frameBytes p ∧ ¬ HeldReads c s p) :
+    MemCallPre c.rt c.S s.σ c.ma s.hm s.mem s.tb m := by
+  have e : rspOf m - BitVec.ofNat 64 c.S = c.R - BitVec.ofNat 64 (c.S + 8) := by
+    rw [hrsp, BitVec.ofNat_add]; abel
+  obtain ⟨⟨hT, htop, hmap⟩, hinv, hla, hsc, hgs, hgo⟩ := h.rt
+  rw [h.rsp] at hT htop hmap
+  have hR8 : (rspOf m).toNat = c.R.toNat - 8 := by
+    rw [hrsp, ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (S := 8) (by omega)]
+  have ha := h.align
+  have hsr : ∀ p, scratchRet m c.S p → scratchRet m0 (c.S + 8) p := fun p hp ↦ by
+    unfold scratchRet at hp ⊢
+    rw [e] at hp; rw [h.rsp]
+    exact inRange_mono (by omega) hp
+  have hf := h.frame_of_fixed hk hs fun p hp ↦ ⟨c.frameReg, by simp [Ctx.fixedRegs], (hW p hp).1⟩
+  have hfr := h.agree_frame hs fun p hp ↦ (hW p hp).1
+  have hH : Held c s m.dmem := h.held.of_agree hk fun p hp ↦ hs p fun hw ↦ (hW p hw).2 hp
+  obtain ⟨hc, hv, hvo, hco⟩ := h.consts
+  have hm0r : (rspOf m0).toNat = c.R.toNat := by rw [h.rsp]
+  refine ⟨⟨⟨by omega, by omega, fun i hi ↦ hk _ (by rw [e]; exact hmap i (by omega))⟩, hf.2.1, hf.2.2.1, fun p hp ↦ hsc p (hsr p hp),
+      hf.2.2.2.2.2, fun l hl i hi hp ↦ hgo l hl i hi (hsr _ hp)⟩, hdf, by omega, hH.memHeld,
+    Hints.HintsConsts.of_agree hc (fun p hp ↦ by
+      rcases hp with ⟨l, hl, hp⟩ | hp
+      · exact hfr _ _ (fun r hr ↦ h.held.lookups l hl r hr) (hc.1 l hl).2.2.1 p hp
+      · exact hfr _ _ (fun r hr ↦ (h.held.consts r hr).1) hc.2.2.1 p hp)
+      (by rw [hm0r]; exact hT) (by omega) (by omega) (by omega),
+    ⟨⟨hv.1.of_agree fun i hi ↦ hfr _ _ (fun r hr ↦ (h.held.consts r hr).2) hv.2 _ (inRange_off0 hi),
+      hv.2⟩, hvo.of_stack (by rw [hm0r]; exact hT) (by omega) (by omega) (by omega)⟩, hco, ⟨?_, ?_⟩,
+    ?_, ?_⟩
+  · have ht := h.tableOff.1
+    unfold Hints.TableOffStack Apart at ht ⊢
+    rw [e]; rw [h.rsp] at ht
+    omega
+  · intro hb hhb b hbm
+    have ht := h.tableOff.2 hb hhb b hbm
+    unfold Apart at ht ⊢
+    rw [e]; rw [h.rsp] at ht
+    omega
+  · intro r hr
+    rw [e]
+    exact h.held.stack.1 r (by
+      rcases List.mem_cons.mp hr with rfl | hr
+      · exact List.mem_append_right _ (by simp [Ctx.fixedRegs])
+      · exact List.mem_append_left _ (LS.mem_blocks.1 hr))
+  · intro h0; rw [e]; exact h.held.stack.2.1 h0
 
 end
 
