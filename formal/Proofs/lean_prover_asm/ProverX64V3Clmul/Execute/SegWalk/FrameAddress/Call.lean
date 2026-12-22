@@ -46,7 +46,7 @@ variable [Host] {k : Nat} {c : HCtx} {o : Nat}
 
 /-- **A frame byte** is data memory at the entry, not the runtime's, in no block of the
 segment. -/
-theorem frame_byte (H : HandlerPre c) {p : BitVec 64}
+theorem frame_byte (H : HCore c) {p : BitVec 64}
     (hp : InRange (frameReg c.R).1 (frameReg c.R).2 p) :
     (c.m0.dmem.get? p).isSome ∧ ¬ c.σ.own p ∧ ¬ InRegions c.h.blocks p := by
   refine ⟨?_, H.frame.notOwned p ⟨_, List.mem_singleton_self _, hp⟩, fun ⟨r, hr, hin⟩ ↦ ?_⟩
@@ -56,7 +56,7 @@ theorem frame_byte (H : HandlerPre c) {p : BitVec 64}
     exact not_inRange_of_apart' H.frame.noWrap (H.on.held.disj.1 r hm) (H.frame.seg r hm) hp hin
 
 /-- A frame byte from its address's bounds. -/
-theorem frame_of (H : HandlerPre c) {p : BitVec 64} (h1 : c.R.toNat - 8 ≤ p.toNat)
+theorem frame_of (H : HCore c) {p : BitVec 64} (h1 : c.R.toNat - 8 ≤ p.toNat)
     (h2 : p.toNat < c.R.toNat - 8 + frameRegBytes) (h8 : 8 ≤ c.R.toNat) :
     InRange (frameReg c.R).1 (frameReg c.R).2 p := by
   show InRange (c.R - 8#64) frameRegBytes p
@@ -73,7 +73,7 @@ def RcIns (E : Env) (c : HCtx) (a : BitVec 64) : Prop :=
 
 
 /-- **A sub-range of the frame**, from `R + (j - 8)` (region 0's offset `j`), `n` bytes. -/
-theorem frame_sub (H : HandlerPre c) {j n : Nat} (hj : 8 ≤ j) (hn : j + n ≤ frameRegBytes)
+theorem frame_sub (H : HCore c) {j n : Nat} (hj : 8 ≤ j) (hn : j + n ≤ frameRegBytes)
     (h0 : 0 < n) :
     NoWrap (c.R + BitVec.ofNat 64 (j - 8)) n ∧
       (c.R + BitVec.ofNat 64 (j - 8)).toNat = c.R.toNat - 8 + j ∧
@@ -98,7 +98,7 @@ theorem frame_sub (H : HandlerPre c) {j n : Nat} (hj : 8 ≤ j) (hn : j + n ≤ 
 /-- **A callee's stack inside the handler's**: a byte of the handler's callees' window (`S + 8`
 bytes below `R` and the 8 at `R`) outside a callee's at `R - 8` (`S` bytes and its return slot)
 is a frame byte. -/
-theorem out_window (H : HandlerPre c) {m1 : MachineData} (hr1 : rspOf m1 = c.R - 8#64)
+theorem out_window (H : HCore c) {m1 : MachineData} (hr1 : rspOf m1 = c.R - 8#64)
     {p : BitVec 64} (h1 : scratchRet c.m0 (c.S + 8) p) (h2 : ¬ scratchRet m1 c.S p) :
     (c.m0.dmem.get? p).isSome ∧ ¬ c.σ.own p ∧ ¬ InRegions c.h.blocks p := by
   have hT1 := H.on.rt.1.1
@@ -113,7 +113,7 @@ theorem out_window (H : HandlerPre c) {m1 : MachineData} (hr1 : rspOf m1 = c.R -
   exact frame_byte H (frame_of H (by omega) (by simp only [frameRegBytes]; omega) (by omega))
 
 /-- **A callee's stack is the handler's to write.** -/
-theorem scratch_W (H : HandlerPre c) {m1 : MachineData} (hr1 : rspOf m1 = c.R - 8#64)
+theorem scratch_W (H : HCore c) {m1 : MachineData} (hr1 : rspOf m1 = c.R - 8#64)
     {p : BitVec 64} (h : scratch m1 c.S p) : c.W p := by
   have hT1 := H.on.rt.1.1
   have hT2 := H.on.rt.1.2.1

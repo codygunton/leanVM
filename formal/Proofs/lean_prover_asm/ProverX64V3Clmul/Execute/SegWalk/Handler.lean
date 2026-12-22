@@ -83,25 +83,32 @@ structure HintOk [Kraken.Labels] (c : HCtx) : Prop where
   table : OffTable c.tb [(c.q, hintBytes)]
   stack : Apart c.q hintBytes (c.R - 8#64 - BitVec.ofNat 64 c.S) (c.S + 16)
 
-/-- **A hint handler's precondition** at its entry `c.m0`. -/
-structure HandlerPre [Kraken.Labels] (c : HCtx) : Prop where
+/-- **What every handler's precondition holds** at its entry `c.m0`, hint or opcode: RSP `R`,
+R10 the segment, the machine on the segment, the loop's locals and frame, the lookups apart from
+`TABLE`, the program's sites. The frame's lemmas (`FrameAddress/Setup.lean`, `Call.lean`) need
+only this. -/
+structure HCore [Kraken.Labels] (c : HCtx) : Prop where
   rsp : rspOf c.m0 = c.R
-  rdi : reg c.m0 .rdi = c.q
-  /-- The dispatch keeps the hint's pointer at `32(%rsp)`. -/
-  hintW : WordAt c.m0.dmem (c.R + 32#64) 8 c.q.toNat
-  /-- The hint's stream id, R14D. -/
-  sidR : ((reg c.m0 .r14).setWidth 32).toNat = c.sid
   r10 : reg c.m0 .r10 = c.sa
   on : SegOn c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.m0
   align : c.R.toNat % 16 = 0
   locals : HintLocals c.m0.dmem c.R c.sa c.fp c.prog c.pc
   frame : FrameOk c.σ c.m0.dmem c.R c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb
-  hint : HintOk c
   /-- The lookups apart from `TABLE` and its blocks, which `bounded_dlog` may write. -/
   lookupsOff : ∀ l ∈ lookupLabels, OffTable c.tb [(addrOf l, 16)]
   sites : ∀ d : DataMem, Kept c.m0.dmem d →
     (∀ p, ¬ InRange (frameReg c.R).1 (frameReg c.R).2 p → d.get? p = c.m0.dmem.get? p) →
     SitesAt d (BitVec.ofNat 64 c.prog)
+
+/-- **A hint handler's precondition** at its entry `c.m0`: `HCore`, RDI the hint, the hint's
+40 bytes. -/
+structure HandlerPre [Kraken.Labels] (c : HCtx) : Prop extends HCore c where
+  rdi : reg c.m0 .rdi = c.q
+  /-- The dispatch keeps the hint's pointer at `32(%rsp)`. -/
+  hintW : WordAt c.m0.dmem (c.R + 32#64) 8 c.q.toNat
+  /-- The hint's stream id, R14D. -/
+  sidR : ((reg c.m0 .r14).setWidth 32).toNat = c.sid
+  hint : HintOk c
 
 /-- What a handler may write beside the segment's machine and `TABLE`: its callees' stack and the
 frame. -/

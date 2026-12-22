@@ -299,7 +299,7 @@ theorem entry_match (H : HandlerPre c) (hh : HintAt c.m0.dmem c.q o) {g : Nat �
     omega
 
 /-- The callees' window below the frame does not wrap. -/
-theorem below_nw (H : HandlerPre c) : NoWrap (c.R - 8#64 - BitVec.ofNat 64 c.S) c.S := by
+theorem below_nw (H : HCore c) : NoWrap (c.R - 8#64 - BitVec.ofNat 64 c.S) c.S := by
   have hT := H.on.rt.1.1
   rw [H.rsp] at hT
   unfold NoWrap
@@ -310,7 +310,7 @@ theorem below_nw (H : HandlerPre c) : NoWrap (c.R - 8#64 - BitVec.ofNat 64 c.S) 
 /-- **No byte of a region is the callees' outer memory**: a region that does not wrap, none of
 it the runtime's, apart from the callees' window, the pages, the segment's blocks, `TABLE` and its
 blocks. -/
-theorem not_out (H : HandlerPre c) {b : BitVec 64} {len : Nat} (hnw : NoWrap b len)
+theorem not_out (H : HCore c) {b : BitVec 64} {len : Nat} (hnw : NoWrap b len)
     (hown : ∀ i < len, ¬ c.σ.own (b + BitVec.ofNat 64 i))
     (hbelow : Apart b len (c.R - 8#64 - BitVec.ofNat 64 c.S) c.S)
     (hreg : ∀ r ∈ pageRegs c.pg c.n ++ c.h.blocks, Apart b len r.1 r.2)
@@ -343,14 +343,14 @@ theorem not_out (H : HandlerPre c) {b : BitVec 64} {len : Nat} (hnw : NoWrap b l
       ((htab _ List.mem_cons_self).2 x hx r hr) hq hin
 
 /-- A region the precondition puts apart from the callees' window and the return slot. -/
-theorem below_of_window (H : HandlerPre c) {b : BitVec 64} {len : Nat}
+theorem below_of_window (H : HCore c) {b : BitVec 64} {len : Nat}
     (h : Apart b len (rspOf c.m0 - BitVec.ofNat 64 (c.S + 8)) (c.S + 8 + 8)) :
     Apart b len (c.R - 8#64 - BitVec.ofNat 64 c.S) c.S := by
   have := apart_window (r := rspOf c.m0) h
   rw [H.rsp] at this
   unfold Apart at *; omega
 
-theorem out_frame (H : HandlerPre c) :
+theorem out_frame (H : HCore c) :
     ∀ i < frameBytes + 8, ¬ Out c (c.R - 8#64 + BitVec.ofNat 64 i) := by
   have hT := H.on.rt.1.1
   rw [H.rsp] at hT
@@ -364,7 +364,7 @@ theorem out_frame (H : HandlerPre c) :
     ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (S := 8) (by omega)]
   omega
 
-theorem out_seg (H : HandlerPre c) : ∀ i < 272, ¬ Out c (c.sa + BitVec.ofNat 64 i) :=
+theorem out_seg (H : HCore c) : ∀ i < 272, ¬ Out c (c.sa + BitVec.ofNat 64 i) :=
   not_out H (H.on.held.disj.1 _ List.mem_cons_self)
     (fun i hi ho ↦ H.on.held.notOwned _ ⟨_, List.mem_cons_self,
       ProverX64V3Clmul.Hints.inRange_off0 hi⟩ ho)
@@ -373,7 +373,7 @@ theorem out_seg (H : HandlerPre c) : ∀ i < 272, ¬ Out c (c.sa + BitVec.ofNat 
       rcases List.mem_append.1 hr with h | h <;> simp [h]))
     (fun r hr ↦ H.on.held.offTable r (by rw [List.mem_singleton.1 hr]; exact List.mem_cons_self))
 
-theorem out_ga (H : HandlerPre c) : ∀ i < 648, ¬ Out c (c.ga + BitVec.ofNat 64 i) :=
+theorem out_ga (H : HCore c) : ∀ i < 648, ¬ Out c (c.ga + BitVec.ofNat 64 i) :=
   not_out H (H.on.held.disj.1 _ (List.mem_cons_of_mem _ List.mem_cons_self))
     (fun i hi ho ↦ H.on.held.notOwned _ ⟨_, List.mem_cons_of_mem _ List.mem_cons_self,
       ProverX64V3Clmul.Hints.inRange_off0 hi⟩ ho)
@@ -384,14 +384,14 @@ theorem out_ga (H : HandlerPre c) : ∀ i < 648, ¬ Out c (c.ga + BitVec.ofNat 6
       rw [List.mem_singleton.1 hr]; exact List.mem_cons_of_mem _ List.mem_cons_self))
 
 theorem out_hint (H : HandlerPre c) : ∀ i < hintBytes, ¬ Out c (c.q + BitVec.ofNat 64 i) :=
-  not_out H H.hint.noWrap
+  not_out H.toHCore H.hint.noWrap
     (fun i hi ho ↦ H.hint.notOwned _ ⟨_, List.mem_singleton_self _,
       ProverX64V3Clmul.Hints.inRange_off0 hi⟩ ho)
     (by have := H.hint.stack; unfold Apart at *; omega)
     (fun r hr ↦ H.hint.seg r (by
       rcases List.mem_append.1 hr with h | h <;> simp [segRegions, h])) H.hint.table
 
-theorem out_lookup (H : HandlerPre c) :
+theorem out_lookup (H : HCore c) :
     ∀ i < 16, ¬ Out c (addrOf spillLabel + BitVec.ofNat 64 i) := by
   have hl : spillLabel ∈ lookupLabels := by simp [lookupLabels, spillLabel]
   obtain ⟨-, -, hnw, hst, hown⟩ := H.on.consts.1 spillLabel hl
@@ -419,11 +419,11 @@ theorem entry_at (H : HandlerPre c) (hh : HintAt c.m0.dmem c.q o) :
     interval_cases r <;>
       simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq,
         Prod.mk.injEq] at hr' <;> obtain ⟨rfl, rfl⟩ := hr'
-    · exact out_frame H
-    · exact out_seg H
+    · exact out_frame H.toHCore
+    · exact out_seg H.toHCore
     · exact fun i hi ↦ out_hint H i (by simp only [hintBytes]; omega)
-    · exact out_ga H
-    · exact out_lookup H
+    · exact out_ga H.toHCore
+    · exact out_lookup H.toHCore
   born r hr := by cases hr
   p := ⟨gE_gh H, fun _ ↦ rfl, H.on.df⟩
 

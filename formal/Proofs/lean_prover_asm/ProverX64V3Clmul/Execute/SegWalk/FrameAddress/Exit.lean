@@ -104,7 +104,7 @@ theorem exit_end (H : HandlerPre c) {B : Cut2} (hrs : B.rs = rs) (hd : B.dirty =
     · rw [hd] at h
       exact not_dirty H hg hrs hp hfw h
     · exact h
-    · exact out_frame H _ hi (by rw [hpe]; exact h)
+    · exact out_frame H.toHCore _ hi (by rw [hpe]; exact h)
     · have hm := H.frame.mapped _ hi
       rw [show (frameReg c.R).1 = c.R - 8#64 from rfl, hpe] at hm
       exact ProverX64V3Clmul.KeccakGkr.not_isNone_of_isSome hm h
