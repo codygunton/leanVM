@@ -420,7 +420,7 @@ theorem table_init_spec (hp : Placed code k) (hdk : DfKept)
           unfold InRange at hin ⊢; simp only [giantOff, tableBytes] at hin ⊢; omega,
         fun l hl i hi hin ↦ hTgot l hl i hi (by
           rw [← hTdef] at hin
-          unfold InRange at hin ⊢; simp only [giantOff, tableBytes] at hin ⊢; omega)⟩
+          unfold InRange at hin ⊢; simp only [giantOff, tableBytes] at hin ⊢; omega), ?_⟩
       · intro r hr
         simp only [stackRegion, List.mem_cons, List.not_mem_nil, or_false] at hr
         rcases hr with rfl | rfl
@@ -451,6 +451,23 @@ theorem table_init_spec (hp : Placed code k) (hdk : DfKept)
           · unfold Apart; rw [hdN, ← hTdef, ht]; simp only [giantOff]; clear * - htop hT hj hTap' hof; omega
         · rw [List.mem_singleton] at he; subst he
           unfold Apart; rw [hslotN, ← hTdef, ht]; simp only [giantOff]; clear * - htop hT hj hTap' hof; omega
+      · -- The constants: apart from the slot (on the entry's stack) and from `TABLE`.
+        have hoff : ∀ (a : BitVec 64) (n : Nat), 0 < n → NoWrap a n →
+            (∀ q, InRange a n q → ConstByte q) →
+            ∀ r ∈ [(slot, 8), (addrOf tableLabel, giantOff + 8)], Apart a n r.1 r.2 := by
+          intro a n hn hnw hc r hr
+          simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+          rcases hr with rfl | rfl
+          · exact apart_of_notIn (n' := 8) hn (by decide) hnw fun i hi hin ↦
+              (hconst _ (hc _ hin)).1 (hslotR _ (inRange_off0 hi))
+          · refine apart_of_notIn (n' := giantOff + 8) hn (by decide) hnw fun i hi hin ↦ (hconst _ (hc _ hin)).2 ?_
+            rw [← hTdef]
+            exact inRange_off0 (by simp only [giantOff, tableBytes] at hi ⊢; omega)
+        obtain ⟨hl, -, hfa⟩ := hcs
+        intro r hr
+        exact ⟨fun l hlm ↦ hoff _ 16 (by decide) (hl l hlm).2.2.1
+          (fun q hq ↦ .inl ⟨l, hlm, hq⟩) r hr,
+          hoff _ 6144 (by decide) hfa.1 (fun q hq ↦ .inr hq) r hr⟩
     clear hTap hTap' hTap2
     -- Numbers: `TABLE`, the `Once` word, the slot, the entry's stack and `Once::call`'s.
     have hs0 : ∀ p, scratch m0 (S + 48) p ↔ r0 - (S + 48) ≤ p.toNat ∧ p.toNat < r0 :=
