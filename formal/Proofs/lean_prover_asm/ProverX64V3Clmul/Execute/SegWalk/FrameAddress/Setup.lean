@@ -292,7 +292,7 @@ theorem entry_match (H : HandlerPre c) (hh : HintAt c.m0.dmem c.q o) {g : Nat â†
     show (BinOp.apply .and .W64 ((entry.envAt k g c.m0).base 4 + BitVec.ofInt 64 0)
       (BitVec.ofNat 64 15)).toNat < 1
     rw [z0, BitVec.add_zero]
-    try rw [b4]
+    rw [b4]
     simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_and]
     rw [show (BitVec.ofNat 64 15).toNat = 2 ^ 4 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
     have := hlk.2.1
