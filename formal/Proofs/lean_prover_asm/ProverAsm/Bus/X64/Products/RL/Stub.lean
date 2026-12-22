@@ -37,13 +37,13 @@ sym_walk wkMc1034 := run code jumpTargets stubStops mc1034.i mc1034.S
 
 /-- Back at `CH`'s `.LBB384_368`: the round point's block to free. -/
 theorem okMcCh368 :
-    edgeOk2 (srcσ wkMc1034.S0 [(150, .reg .rbx), (151, .reg .r12)]) mc1034 ch368 24 wkMc1034.S0
+    edgeOk2 (srcσ wkMc1034.S0 [(150, .reg .rbx), (151, .reg .r12)]) mc1034 ch368 25 wkMc1034.S0
       stubLims = true := by
   heavy_decide
 
 /-- Back at `CH`'s `.LBB384_369`: no block to free. -/
 theorem okMcCh369 :
-    edgeOk2 (srcσ wkMc1034.S0 [(151, .reg .r12)]) mc1034 ch369 24 wkMc1034.S0 stubLims = true := by
+    edgeOk2 (srcσ wkMc1034.S0 [(151, .reg .r12)]) mc1034 ch369 25 wkMc1034.S0 stubLims = true := by
   heavy_decide
 
 end
