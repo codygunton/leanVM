@@ -123,6 +123,7 @@ theorem read_c (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
     (errCalls _ (by simp)) wE1r errRet1 (f := .notInK (s0.mem.read (s0.r.fp + oc)).1) (fun hc ↦ ?_) fun st1 hpc1 hc1 hm1 hon1 hd1 hst1 hk1 ↦ ?_)
   · -- Not in `K`.
     have h1 := hc.1
+    change (!(SBool.eval _ _)) = true at h1
     rw [hzE] at h1
     refine runOp_jump_errC c.plan s0.ks s0.mem s0.r oc od of hop.lt.1 hop.lt.2.1 hop.lt.2.2 ?_
     rw [read_word]
@@ -130,10 +131,11 @@ theorem read_c (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
     simp [e1, e2] at h1
   · -- In `K`: `AtD`.
     have h1 := hc1.1
+    change (!(SBool.eval _ _)) = false at h1
     rw [hzE] at h1
     have hkc : InK (s0.mem.read a).1 := by
       rw [read_word]
-      have := of_decide_eq_true h1
+      have := of_decide_eq_true (by simpa using h1)
       exact ⟨this.2, this.1⟩
     refine cont st1 s' hpc1 ⟨⟨hon1, hst1, hk1, hd1 ▸ v20, hd1 ▸ v1232, hd1 ▸ v1264,
       ⟨hr, hks, hes, hrh, hhk⟩⟩, hop, hmem, hkc, ?_, ?_,
@@ -225,6 +227,7 @@ theorem read_d (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
     (errCalls _ (by simp)) wE2r errRet2 (f := .notInK (readD s0.mem (s0.r.fp + oc) a).1) (fun hc ↦ ?_) fun st1 hpc1 hc1 hm1 hon1 hd1 hst1 hk1 ↦ ?_)
   · -- Not in `K`.
     have h1 := hc.1
+    change (!(SBool.eval _ _)) = true at h1
     rw [hzE] at h1
     refine runOp_jump_errD c.plan s0.ks s0.mem s0.r oc od of hop.lt.1 hop.lt.2.1 hop.lt.2.2 hA.kc ?_
     rw [hrd]
@@ -232,10 +235,11 @@ theorem read_d (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
     simp [e1, e2] at h1
   · -- In `K`: `AtF`.
     have h1 := hc1.1
+    change (!(SBool.eval _ _)) = false at h1
     rw [hzE] at h1
     have hkd : InK (readD s0.mem (s0.r.fp + oc) a).1 := by
       rw [hrd]
-      have := of_decide_eq_true h1
+      have := of_decide_eq_true (by simpa using h1)
       exact ⟨this.2, this.1⟩
     obtain ⟨sr, sks, ses, srh, shk⟩ := hA.run.same
     refine cont st1 s' hpc1 ⟨⟨hon1, hst1, hk1, hd1 ▸ v20, hd1 ▸ v1232, hd1 ▸ v1264,
@@ -338,6 +342,7 @@ theorem read_f (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
     (errCalls _ (by simp)) wE3r errRet3 (f := .notInK (readF s0.mem (s0.r.fp + oc) (s0.r.fp + od) a).1) (fun hc ↦ ?_) fun st1 hpc1 hc1 hm1 hon1 hd1 hst1 hk1 ↦ ?_)
   · -- Not in `K`.
     have h1 := hc.1
+    change (!(SBool.eval _ _)) = true at h1
     rw [hzE] at h1
     refine runOp_jump_errF c.plan s0.ks s0.mem s0.r oc od of hop.lt.1 hop.lt.2.1 hop.lt.2.2 hA.kc
       hA.kd ?_
@@ -346,10 +351,11 @@ theorem read_f (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
     simp [e1, e2] at h1
   · -- In `K`: `AtRow`.
     have h1 := hc1.1
+    change (!(SBool.eval _ _)) = false at h1
     rw [hzE] at h1
     have hkf : InK (readF s0.mem (s0.r.fp + oc) (s0.r.fp + od) a).1 := by
       rw [hrd]
-      have := of_decide_eq_true h1
+      have := of_decide_eq_true (by simpa using h1)
       exact ⟨this.2, this.1⟩
     obtain ⟨sr, sks, ses, srh, shk⟩ := hA.run.same
     refine cont st1 s' hpc1 ⟨⟨hon1, hst1, hk1, hd1 ▸ v20, hd1 ▸ v1232, hd1 ▸ v1264,
