@@ -159,6 +159,7 @@ theorem On.read_step (hpl : Placed ExecuteMem.code k) (hgo : ReadsGrowOneSpec c.
     (hwP : run ExecuteMem.code jt [iK] iP (pushS rl) = some [⟨[], SP, .at iK⟩])
     (hP : pushLeafB rl keep rm ta SP = true)
     (hta : ∀ (S : SState) (m1 m' : MachineData) (ex : List Region) (ret : BitVec 64),
+      (∃ lf ∈ lv, lf.S = S ∧ lf.stop ≠ .at 8083) →
       Match (c.env m (E3.cellEx s.hm a) [5] 0) S m1 → (∀ r ∈ keep, reg m' r = reg m1 r) →
       (∀ p, InRange c.R walkFrame p → m'.dmem.get? p = m1.dmem.get? p) →
       ta.eval (c.env m' ex [] ret) = BitVec.ofNat 64 a)
@@ -168,7 +169,7 @@ theorem On.read_step (hpl : Placed ExecuteMem.code k) (hgo : ReadsGrowOneSpec c.
       st'.pc = Host.addrOf (k + iK) → s'.mem = (s.mem.read a).2.2 → s'.r = s.r → s'.ks = s.ks →
       s'.es = s.es → s'.rh = s.rh → s'.hk = s.hk →
       On c s' L st'.data → Step c s s' [] m st'.data → KeepsSlots c m st'.data →
-      Match (c.env m (E3.cellEx s.hm a) [5] 0) S m1 →
+      (∃ lf ∈ lv, lf.S = S ∧ lf.stop ≠ .at 8083) → Match (c.env m (E3.cellEx s.hm a) [5] 0) S m1 →
       (∀ r ∈ keep, reg st'.data r = reg m1 r) → (∀ r ∈ rm, reg st'.data r = c.ma) →
       (∀ p, InRange c.R walkFrame p → st'.data.dmem.get? p = m1.dmem.get? p) →
       (∀ p, InRange (c.R - 8#64) frameBytes p →
@@ -219,7 +220,8 @@ theorem On.read_step (hpl : Placed ExecuteMem.code k) (hgo : ReadsGrowOneSpec c.
     obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := storeLeafB_spec hb
     exact h.read_leaf ha hcnt hm1 h7 h1 h2 h3 h4 htc h5 h6 htm
   -- The push, from `iP` at the state `s2` (the `Mem` `readMid`), the length in `rl`.
-  have push : ∀ {S : SState} {m1 : MachineData} (s2 : LS) (st2 : MachineState), Match env S m1 →
+  have push : ∀ {S : SState} {m1 : MachineData} (s2 : LS) (st2 : MachineState),
+      (∃ lf ∈ lv, lf.S = S ∧ lf.stop ≠ .at 8083) → Match env S m1 →
       (∀ p, InRange (c.R - 8#64) frameBytes p → ¬ limW env lim p →
         m1.dmem.get? p = m.dmem.get? p) →
       (s.mem.cells a).state ≠ .written → s2.mem = readMid s.mem a → s2.r = s.r → s2.ks = s.ks →
@@ -230,7 +232,7 @@ theorem On.read_step (hpl : Placed ExecuteMem.code k) (hgo : ReadsGrowOneSpec c.
       (∀ r ∈ keep, reg st2.data r = reg m1 r) →
       (∀ p, InRange c.R walkFrame p → st2.data.dmem.get? p = m1.dmem.get? p) →
       Eventually (step1 Host.exe) R st2 := by
-    intro S m1 s2 st2 hm1 hfr1 hnw hs2 hr hks hes hrh hhk hon2 hstep2 hkeep2 hpc2 hrl hlt hkr hfa
+    intro S m1 s2 st2 hlS hm1 hfr1 hnw hs2 hr hks hes hrh hhk hon2 hstep2 hkeep2 hpc2 hrl hlt hkr hfa
     have hsz : s2.mem.unwrittenReads.size = s.mem.unwrittenReads.size := by rw [hs2]; rfl
     obtain ⟨hwf2, hm2⟩ := hon2.push_env (hsz ▸ hlt) 0 (r := rl) (hsz ▸ hrl)
     refine walk_then hpl hwP hwf2 ⟨trivial, trivial⟩ hpc2 hm2
@@ -243,12 +245,12 @@ theorem On.read_step (hpl : Placed ExecuteMem.code k) (hgo : ReadsGrowOneSpec c.
       simp only [BinOp.apply, low_W64, ext_W64]
       rw [BitVec.ofNat_add]
     obtain ⟨hon3, hstep3, hfr3⟩ := hon2.push_leaf (hsz ▸ hlt) ha32 hm3 hwf2 prsp pw pwl htl pws
-      (hta S m1 st2.data _ 0 hm1 hkr hfa)
+      (hta S m1 st2.data _ 0 hlS hm1 hkr hfa)
     have hr3 : ∀ r ∈ keep, reg st3.data r = reg st2.data r := fun r hr ↦ hm3.regs r _ (pregs r hr)
     refine cont st3 { s2 with mem := { s2.mem with unwrittenReads := s2.mem.unwrittenReads.push a } }
       m1 S hpc3 (by rw [hs2]; exact hNW hnw) hr hks hes hrh hhk hon3
       (Step.trans h hon2 hstep2 hstep3)
-      (fun p hp ↦ (hfr3 p (local_inFrame hnwF (hl := false) (.inl hp))).trans (hkeep2 p hp)) hm1
+      (fun p hp ↦ (hfr3 p (local_inFrame hnwF (hl := false) (.inl hp))).trans (hkeep2 p hp)) hlS hm1
       (fun r hr ↦ (hr3 r hr).trans (hkr r hr)) (fun r hr ↦ E4.Deref.Tail.reg_ma hm3 (pma r hr))
       (fun p hp ↦ (hfr3 p (E2.frame_of_walk hnwF hp)).trans (hfa p hp)) hfr1
   subst hst
@@ -264,6 +266,8 @@ theorem On.read_step (hpl : Placed ExecuteMem.code k) (hgo : ReadsGrowOneSpec c.
   obtain ⟨i, hs⟩ := hat lf hlf
   · rw [hs] at hb hpc1
     dsimp only at hb
+    have hlS : i ≠ 8083 → ∃ lf' ∈ lv, lf'.S = lf.S ∧ lf'.stop ≠ .at 8083 := fun hi ↦
+      ⟨lf, hlf, rfl, by rw [hs]; simpa using hi⟩
     split_ifs at hb with h1 h2 h3 h4 <;> simp only [Bool.and_eq_true, decide_eq_true_eq] at hb
     · -- The page past the table: excluded.
       have hp : pageC.eval env = true := mem_of_allOf hc1 hb
@@ -276,8 +280,8 @@ theorem On.read_step (hpl : Placed ExecuteMem.code k) (hgo : ReadsGrowOneSpec c.
         have := (mem_of_allOf hc1 hcw).symm.trans hstE
         exact (stateCode_eq_two _).1 (of_decide_eq_true this.symm)
       obtain ⟨hon1, hstep1, hkeep1, hfr1⟩ := store hm1 hb
-      exact cont st1 { s with mem := readMid s.mem a } st1.data lf.S hpc1 (hW hw) rfl rfl rfl rfl rfl hon1 hstep1 hkeep1 hm1
-        (fun _ _ ↦ rfl)
+      exact cont st1 { s with mem := readMid s.mem a } st1.data lf.S hpc1 (hW hw) rfl rfl rfl rfl rfl hon1 hstep1 hkeep1
+        (hlS h1) hm1 (fun _ _ ↦ rfl)
         (fun r hr ↦ E4.Deref.Tail.reg_ma hm1 (by simpa using List.all_eq_true.mp hrm r hr))
         (fun _ _ ↦ rfl) hfr1
     · -- Not written, the `Vec` with room: the push.
@@ -291,7 +295,7 @@ theorem On.read_step (hpl : Placed ExecuteMem.code k) (hgo : ReadsGrowOneSpec c.
         have := (mem_of_allOf hc1 hcr).symm.trans hroomE
         simpa using this
       obtain ⟨hon1, hstep1, hkeep1, hfr1⟩ := store hm1 hb
-      exact push { s with mem := readMid s.mem a } st1 hm1 hfr1 hnw rfl rfl rfl rfl rfl rfl hon1 hstep1 hkeep1 hpc1
+      exact push { s with mem := readMid s.mem a } st1 (hlS h1) hm1 hfr1 hnw rfl rfl rfl rfl rfl rfl hon1 hstep1 hkeep1 hpc1
         ((hm1.regs rl _ hrl).trans hl40) (by show _ < s.hm.rd.cap.toNat; omega)
         (fun _ _ ↦ rfl) (fun _ _ ↦ rfl)
     · -- Not written, the `Vec` full: `grow_one`, then the push.
@@ -331,7 +335,7 @@ theorem On.read_step (hpl : Placed ExecuteMem.code k) (hgo : ReadsGrowOneSpec c.
         (hsv.1 r (gregs r hr).2).trans (hr2 r hr)
       have hfa : ∀ p, InRange c.R walkFrame p → st3.data.dmem.get? p = st1.data.dmem.get? p :=
         fun p hp ↦ (hfr3 p hp id).trans (hs3 p (E3.not_leafW_ret hnwF hp))
-      exact push { s1 with σ := σ', mem := s1.mem, hm := hm', tb := tb' } st3 hm1 hfr1 hnw rfl rfl rfl rfl rfl rfl hon3
+      exact push { s1 with σ := σ', mem := s1.mem, hm := hm', tb := tb' } st3 (hlS h1) hm1 hfr1 hnw rfl rfl rfl rfl rfl rfl hon3
         (Step.trans h hon1 hstep1 hstep3)
         (fun p hp ↦ (hfa p (E3.local_above (hl := false) hnwF (.inl hp))).trans (hkeep1 p hp)) hpc3
         ((hcs rl List.mem_cons_self).trans ((hm1.regs rl _ hrl).trans hl40)) hlt

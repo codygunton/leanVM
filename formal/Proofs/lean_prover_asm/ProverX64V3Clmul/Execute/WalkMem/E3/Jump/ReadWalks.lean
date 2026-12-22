@@ -74,18 +74,31 @@ sym_walk wE3 := run code jt [] 7470 sNone
 sym_walk wE1r := run code jt [7658] 7374 sAl
 sym_walk wE3r := run code jt [7658] 7485 sAl
 
-#check wU1
-#check wG1
-#check wJ1
-#check wR1
-#check wO1
-#check wP1
-#check wK1
-#check wK2
-#check wK3
-#check wR3
-#check wE1
-#check wE1r
-#check wE3r
+#print wU1.S0
+#print wJ1.S0
+#print wG1.S0
+#print wR1.S1
+#print wR1.S2
+#print wO1.S0
+#print wP1.S0
+#print wK1.S0
+#print wK1.S1
+#print wR2.S1
+#print wR2.S2
+#print wP2.S0
+#print wK2.S0
+#print wK2.S1
+#print wR3.S1
+#print wR3.S2
+#print wP3.S0
+#print wK3.S0
+#print wK3.S1
+#print wK3.S2
+#print wE1.S0
+#print wE2.S0
+#print wE3.S0
+#print wE1r.S0
+#print wE3r.S0
+#print wJ3.S0
 
 end ProverX64V3Clmul.Execute.WalkMem.E3.Jump
