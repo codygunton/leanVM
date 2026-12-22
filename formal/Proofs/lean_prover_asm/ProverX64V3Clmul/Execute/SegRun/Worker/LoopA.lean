@@ -56,6 +56,9 @@ theorem eval_addv (E : Env) (p : Nat) (s : Sym) :
     (Sym.bin .add .W64 (.var p) s).eval E = E.vars p + s.eval E := by
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
 
+theorem eval_inc (E : Env) (j : Nat) : (inc j).eval E = E.vars j + 1#64 := by
+  simp only [inc, Sym.eval, BinOp.apply, low_W64, ext_W64]
+
 theorem eval_addm8 (E : Env) (s i : Sym) :
     (Sym.bin .add .W64 s (.bin .mul .W64 i (.lit 8))).eval E = s.eval E + i.eval E * 8#64 := by
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
@@ -414,6 +417,138 @@ theorem win_heapish [Kraken.Labels] {cc : Nat} {σ' : RtState} {bl : Nat → Lis
   obtain ⟨i, hi, rfl⟩ := addr_of_range (b := blk + BitVec.ofNat 64 o) (n := sz) h1 h2
   exact ((blk_win hrt hq hle hpos).2.2 i hi).1
 
+/-- **`malloc` of `start(b)`'s block**, from a leaf of `start(a)`'s loops at cut `A` (windows `w`
+of `sz` bytes), the block filled: after it, `alloc2` with `Pa2`. -/
+theorem to_alloc2 (he : c.Entry) (hmal : MallocSpec c.rt c.S) {A : Cut2} {w sz : Nat}
+    (hrs : A.rs = entryRs ++ envRs ++ winRs w sz) (hdir : A.dirty = lim0) {j : Nat}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 frameSize c.Out (heap c j) A P g st) {cc : Nat} (hlo : c.lo ≤ cc)
+    (hhi : cc < c.hi) (hg : Ghosts c g cc) (hbg : BaseG c g) (hdf : st.data.df = false)
+    {σ' : RtState} {bl : Nat → List Region}
+    (hmid : Mid c cc σ' bl [(g 41, c.blk)] (F0 c) st.data) (hpg : PredG c g) (hlg : LoopG c g)
+    (h41 : g 41 ≠ 0) (hpos : 0 < c.nn) {o : Nat} (hwo : WinOk c g w sz (g 41) o)
+    (h17 : (A.envAt k g st.data).regions[17]? = some (g 41 + BitVec.ofNat 64 o, sz))
+    {S : SState} {st1 : MachineState} (hm : Match (A.envAt k g st.data) S st1.data)
+    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "malloc" 571))
+    (hokM : callOk2 (σWords alloc2 S) [(.rax, 42)] [] A alloc2 15 S (limW sz) [] [] = true)
+    (hcvM : lim0.all (covered (σWords alloc2 S) (exOf [(.rax, 42)] []) A alloc2) = true)
+    (hσA : σWords alloc2 S = σAlloc2) (hrspM : S.reg .rsp = some (.ptr 0 0))
+    (hrdiM : S.reg .rdi = some n8S) (hmid1' : Mid c cc σ' bl [(g 41, c.blk)] (F0 c) st1.data)
+    (hfil1 : Filled c st1.data.dmem (g 41) (c.ka cc) c.nn) :
+    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', At2 k c.m0 frameSize c.Out (heap c 5) alloc2
+      (Pa2 c) g' st2 ∧ g' 26 = g 26) st1 := by
+  set E := A.envAt k g st.data with hE
+  have h0 := region0 (B := A) (by rw [hrs]; rfl) hA
+  have hn60 := hpg.nlt
+  have hn64 : c.nn < 2 ^ 64 := by omega
+  have e39 : E.vars 39 = BitVec.ofNat 64 c.nn := hpg.n
+  have hq : (g 41, c.blk) ∈ [(g 41, c.blk)] := List.mem_singleton_self _
+  have hbase : rspOf st1.data = c.fr.base := by
+    rw [show rspOf st1.data = _ from hm.regs .rsp _ hrspM,
+      show (Sym.ptr 0 0 : Sym) = Sym.ptr 0 ((0 : Nat) : Int) from rfl, eval_ptr h0]
+    exact BitVec.add_zero _
+  have hPc : RtPre c.rt c.S σ' st1.data ∧ st1.data.df = false :=
+    ⟨he.ok.rtPre_call hmid1'.rt hbase hmid1'.kept, hm.df.trans hdf⟩
+  have hrdi : (reg st1.data .rdi).toNat = c.blk := by
+    show (st1.data.regs.get64 .rdi).toNat = _
+    rw [hm.regs .rdi _ hrdiM, eval_n8 e39 hn60]
+  set σ := σWords alloc2 S with hσ
+  have hK : KeepsG σ = true := by rw [hσA]; rfl
+  have hEb : E.base 9 = c.E.pr := by
+    rw [Env.base_eq (show E.regions[9]? = some (g 24, 96) by
+      show (A.regions g)[9]? = _
+      rw [seg_regions (win_take hrs) g (by decide)]; rfl), hg.pr]
+  obtain ⟨-, -, -, bfp, -, bst, -⟩ := pred_loads he hmid hhi hEb rfl
+  refine (At2.call hA hm hpc (hmal σ') hPc rfl (σ := σ) (res := [(.rax, 42)]) (resM := [])
+    (p := 15) (lim := limW sz) (clim := []) (cp := [])
+    (Rc := c.fr.rtFoot σ' st1.data (fun _ ↦ False)) hokM
+    fun st2 ⟨⟨σ'', hal⟩, hdf2⟩ ↦ ?_).mono fun st2 h ↦ ⟨_, h, (gC_keep hK rfl E st2.data 26 (by decide))⟩
+  rw [hrdi] at hal
+  set g2 := gC σ [(.rax, 42)] [] E st2.data with hg2
+  have hkeep := gC_keep hK (res := [(.rax, 42)]) rfl E st2.data
+  have hg' : Ghosts c g2 cc := hg.keep hkeep
+  have v : ∀ j, j ≠ 42 → g2 j = (sv σ j).eval E := fun j hj ↦ by
+    simp only [hg2, gC, List.find?, show ((42 : Nat) == j) = false from by simpa using
+      (Ne.symm hj)]
+  have k2 : ∀ j, j ≠ 42 → σ.lookup j = none → g2 j = g j := fun j hj hl ↦ by
+    rw [v j hj]; simp only [sv, hl, Option.getD_none]; rfl
+  have g41 : g2 41 = g 41 := k2 41 (by decide) (by rw [hσA]; rfl)
+  have hpg' : PredG c g2 := ⟨(k2 39 (by decide) (by rw [hσA]; rfl)).trans hpg.n, hpg.nlt,
+    by rw [v 108 (by decide), hσA]; exact hpg.nf,
+    by rw [v 109 (by decide), hσA]; exact hpg.dnf,
+    by rw [v 110 (by decide), hσA]; exact hpg.fp,
+    by rw [v 111 (by decide), hσA]; exact hpg.stride⟩
+  have hlg' : LoopG c g2 := ⟨(k2 47 (by decide) (by rw [hσA]; rfl)).trans hlg.steps,
+    (k2 48 (by decide) (by rw [hσA]; rfl)).trans hlg.curs⟩
+  have hsp : SpillG c g2 := ⟨by rw [v 106 (by decide), hσA]; exact bfp,
+    by rw [v 107 (by decide), hσA]; exact bst⟩
+  have hdisj := hal.1
+  have hInS : ∀ xb, c.fr.RtNow σ'' (xb ++ doneBlocks bl c.lo cc) st2.data →
+      (∀ b ∈ xb, ∀ i < b.2, ¬DoneFoot c cc bl (b.1 + BitVec.ofNat 64 i)) →
+      (ProverAsm.Statement.TranscriptTier.Disjoint xb ∧ ∀ b ∈ xb, 0 < b.2) →
+      InSeg c g2 cc xb (F0 c) st2.data := fun xb hrt hxb hxd ↦
+    ⟨hlo, hhi, hg', hdf2, σ'', bl, hmid1'.call he hlo hhi hbase (fun _ h ↦ h.elim)
+      (fun _ h ↦ h.elim) hal.1 hrt hxb hxd⟩
+  have hfil2 : Filled c st2.data.dmem (g2 41) (c.ka cc) c.nn := by
+    rw [g41]
+    refine hfil1.keep fun i hi ↦ hal.1.2.2.2.1 _ fun h ↦ ?_
+    have hq' : (g 41, c.blk) ∈ [(g 41, c.blk)] ++ doneBlocks bl c.lo cc :=
+      List.mem_append_left _ hq
+    have hib : i < c.blk := by simp only [Call.blk]; omega
+    rcases h with h | h | h | h
+    · exact hmid1'.rt.at'.2.1.1 _ ((hmid1'.rt.live _).mpr (.inl hq')) i hib h
+    · exact ((hmid1'.rt.handed _ hq').2.2 i hib).2.2 (he.ok.scratch_sub hbase (scratch_ret h))
+    · exact h
+    · have := (hmid1'.rt.handed _ hq').1 i hib
+      rw [Option.isNone_iff_eq_none.mp h] at this
+      cases this
+  refine ⟨callEff_seg he hmid1'.rt hbase hmid1'.kept (fun _ h ↦ h.elim) hal.1
+      (regs_win he hrs hbg hg hhi hwo (xb := [(g 41, c.blk)] ++ doneBlocks bl c.lo cc)
+        (List.mem_append_left _ hq)) (fun _ _ _ _ h ↦ h)
+      (fun r b n hr i hi ↦ hm.kept_ro hA.wf _ (hA.wf.mapped r b n hr i hi)),
+    ?_, fresh2_none (by decide), ?_, ?_, ?_, ?_⟩
+  · intro q hq; cases hq
+  · exact fun q hq ↦ aliases_head hg' rfl (fun _ ↦ rfl) q hq
+  · intro q hq
+    simp only [alloc2, List.mem_singleton] at hq
+    subst hq
+    show (g2 39).toNat < _
+    rw [hpg'.n, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn64]
+    exact hn60
+  · intro a h
+    rcases cov_loop (c := c) (A := A) (j' := 5) (g' := g2) hdir
+        (fun a h ↦ covered_all (gC_gok _ _ _ _ _) hcvM h)
+        (win_heapish hmid.rt hq hwo.le hwo.pos h17) a
+        (by rw [List.append_nil] at h; exact h) with h | h
+    · exact .inl h
+    · exact .inr (.inl h)
+  · rcases hal.2 with ⟨h0', hlive⟩ | ⟨h0', hH, -, hlive⟩
+    · exact ⟨cc, [(g2 41, c.blk)], by
+        rw [g41]; exact hInS _ (Fr.RtNow.same hmid1'.rt hmid1'.kept hal.1 hlive) hmid1'.xbFoot
+          hmid1'.xbDisj,
+        hpg', hlg', hsp, by omega, by rw [g41]; exact h41, hfil2,
+        .inl ⟨h0', by rw [g41]⟩⟩
+    · have hrt2 := Fr.RtNow.alloc he.ok hmid1'.rt hmid1'.kept hal.1 hH hlive
+      have hap : Apart (g2 42) c.blk (g2 41) c.blk := by
+        rw [g41]
+        have hpw : List.Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) σ''.live :=
+          hrt2.at'.2.1.2.1
+        rw [hlive] at hpw
+        exact (List.pairwise_cons.mp hpw).1 _
+          ((hmid1'.rt.live _).mpr (.inl (List.mem_append_left _ hq)))
+      refine ⟨cc, [(g2 42, c.blk), (g2 41, c.blk)], ?_, hpg', hlg', hsp, by omega,
+        by rw [g41]; exact h41, hfil2, .inr ⟨h0', rfl, hap⟩⟩
+      refine hInS _ (by rw [g41]; exact hrt2) ?_ ?_
+      · intro b hb
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
+        rcases hb with rfl | rfl
+        · exact handed_foot he hhi.le hmid1'.rt hmid1'.kept hH
+        · rw [g41]; exact hmid1'.xbFoot _ hq
+      · rw [g41]
+        exact xbDisj_alloc (xb := [(g 41, c.blk)]) hrt2 hlive
+          (fun b hb ↦ (hmid1'.rt.live b).mpr (.inl (List.mem_append_left _ hb)))
+          hmid1'.xbDisj (by simp only [Call.blk]; omega)
+
 /-- **`start(a)`'s vector loop**: eight cursors written, then the next eight, the scalar loop for
 the rest, or `malloc` of `start(b)`'s block. -/
 theorem vec1_step (hp : Placed code k) (he : c.Entry) (hmal : MallocSpec c.rt c.S)
@@ -639,111 +774,155 @@ theorem vec1_step (hp : Placed code k) (he : c.Entry) (hmal : MallocSpec c.rt c.
     have hfil1 : Filled c st1.data.dmem (g 41) (c.ka cc) c.nn := by
       have := hfil' hm wr2 hwrM
       rwa [show x / 8 + 8 = c.nn by omega] at this
-    have hbase : rspOf st1.data = c.fr.base := by
-      rw [show rspOf st1.data = _ from hm.regs .rsp _ hrspM,
-        show (Sym.ptr 0 0 : Sym) = Sym.ptr 0 ((0 : Nat) : Int) from rfl, eval_ptr h0]
-      exact BitVec.add_zero _
-    have hmid1' := hmid1 hm hwrM
-    have hPc : RtPre c.rt c.S σ' st1.data ∧ st1.data.df = false :=
-      ⟨he.ok.rtPre_call hmid1'.rt hbase hmid1'.kept, hm.df.trans hdf⟩
-    have hrdi : (reg st1.data .rdi).toNat = c.blk := by
-      show (st1.data.regs.get64 .rdi).toNat = _
-      rw [hm.regs .rdi _ hrdiM, eval_n8 e39 hn60]
-    set σ := σWords alloc2 wVec1.S2 with hσ
-    have hK : KeepsG σ = true := by rw [hσA]; rfl
-    have hEb : E.base 9 = c.E.pr := by
-      rw [Env.base_eq (show E.regions[9]? = some (g 24, 96) from rfl), hg.pr]
-    obtain ⟨-, -, -, bfp, -, bst, -⟩ := pred_loads he hmid hhi hEb rfl
-    refine (At2.call hA hm hpc (hmal σ') hPc rfl (σ := σ) (res := [(.rax, 42)]) (resM := [])
-      (p := 15) (lim := limW 64) (clim := []) (cp := [])
-      (Rc := c.fr.rtFoot σ' st1.data (fun _ ↦ False)) hokM
-      fun st2 ⟨⟨σ'', hal⟩, hdf2⟩ ↦ ?_).mono fun st2 h ↦ .inr ⟨5, _, h, μ_lt (by decide)
-        (by decide) (by decide) (by decide) (by decide) (gC_keep hK rfl E st2.data 26 (by decide))⟩
-    rw [hrdi] at hal
-    set g2 := gC σ [(.rax, 42)] [] E st2.data with hg2
-    have hkeep := gC_keep hK (res := [(.rax, 42)]) rfl E st2.data
-    have hg' : Ghosts c g2 cc := hg.keep hkeep
-    have v : ∀ j, j ≠ 42 → g2 j = (sv σ j).eval E := fun j hj ↦ by
-      simp only [hg2, gC, List.find?, show ((42 : Nat) == j) = false from by simpa using
-        (Ne.symm hj)]
-    have k2 : ∀ j, j ≠ 42 → σ.lookup j = none → g2 j = g j := fun j hj hl ↦ by
-      rw [v j hj]; simp only [sv, hl, Option.getD_none]; rfl
-    have g41 : g2 41 = g 41 := k2 41 (by decide) (by rw [hσA]; rfl)
-    have hpg' : PredG c g2 := ⟨(k2 39 (by decide) (by rw [hσA]; rfl)).trans hpg.n, hpg.nlt,
-      by rw [v 108 (by decide), hσA]; exact hpg.nf,
-      by rw [v 109 (by decide), hσA]; exact hpg.dnf,
-      by rw [v 110 (by decide), hσA]; exact hpg.fp,
-      by rw [v 111 (by decide), hσA]; exact hpg.stride⟩
-    have hlg' : LoopG c g2 := ⟨(k2 47 (by decide) (by rw [hσA]; rfl)).trans hlg.steps,
-      (k2 48 (by decide) (by rw [hσA]; rfl)).trans hlg.curs⟩
-    have hsp : SpillG c g2 := ⟨by rw [v 106 (by decide), hσA]; exact bfp,
-      by rw [v 107 (by decide), hσA]; exact bst⟩
-    have hdisj := hal.1
-    have hInS : ∀ xb, c.fr.RtNow σ'' (xb ++ doneBlocks bl c.lo cc) st2.data →
-        (∀ b ∈ xb, ∀ i < b.2, ¬DoneFoot c cc bl (b.1 + BitVec.ofNat 64 i)) →
-        (ProverAsm.Statement.TranscriptTier.Disjoint xb ∧ ∀ b ∈ xb, 0 < b.2) →
-        InSeg c g2 cc xb (F0 c) st2.data := fun xb hrt hxb hxd ↦
-      ⟨hlo, hhi, hg', hdf2, σ'', bl, hmid1'.call he hlo hhi hbase (fun _ h ↦ h.elim)
-        (fun _ h ↦ h.elim) hal.1 hrt hxb hxd⟩
-    have hfil2 : Filled c st2.data.dmem (g2 41) (c.ka cc) c.nn := by
-      rw [g41]
-      refine hfil1.keep fun i hi ↦ hal.1.2.2.2.1 _ fun h ↦ ?_
-      have hq' : (g 41, c.blk) ∈ [(g 41, c.blk)] ++ doneBlocks bl c.lo cc :=
-        List.mem_append_left _ hq
-      have hib : i < c.blk := by simp only [Call.blk]; omega
-      rcases h with h | h | h | h
-      · exact hmid1'.rt.at'.2.1.1 _ ((hmid1'.rt.live _).mpr (.inl hq')) i hib h
-      · exact ((hmid1'.rt.handed _ hq').2.2 i hib).2.2 (he.ok.scratch_sub hbase (scratch_ret h))
-      · exact h
-      · have := (hmid1'.rt.handed _ hq').1 i hib
-        rw [Option.isNone_iff_eq_none.mp h] at this
-        cases this
-    refine ⟨callEff_seg he hmid1'.rt hbase hmid1'.kept (fun _ h ↦ h.elim) hal.1
-        (regs_win he vec1_rs hbg hg hhi hwo (xb := [(g 41, c.blk)] ++ doneBlocks bl c.lo cc)
-          (List.mem_append_left _ hq)) (fun _ _ _ _ h ↦ h)
-        (fun r b n hr i hi ↦ hm.kept_ro hA.wf _ (hA.wf.mapped r b n hr i hi)),
-      ?_, fresh2_none (by decide), ?_, ?_, ?_, ?_⟩
-    · intro q hq; cases hq
-    · exact fun q hq ↦ aliases_head hg' rfl (fun _ ↦ rfl) q hq
-    · intro q hq
-      simp only [alloc2, List.mem_singleton] at hq
-      subst hq
-      show (g2 39).toNat < _
-      rw [hpg'.n, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn64]
-      exact hn60
-    · intro a h
-      rcases cov_loop (c := c) (A := vec1) (j' := 5) (g' := g2) rfl
-          (fun a h ↦ covered_all (gC_gok _ _ _ _ _) hcvM h)
-          (win_heapish hmid.rt hq (by simp only [Call.blk]; omega) (by decide) h17) a
-          (by rw [List.append_nil] at h; exact h) with h | h
-      · exact .inl h
-      · exact .inr (.inl h)
-    · rcases hal.2 with ⟨h0', hlive⟩ | ⟨h0', hH, -, hlive⟩
-      · exact ⟨cc, [(g2 41, c.blk)], by
-          rw [g41]; exact hInS _ (Fr.RtNow.same hmid1'.rt hmid1'.kept hal.1 hlive) hmid1'.xbFoot
-            hmid1'.xbDisj,
-          hpg', hlg', hsp, by omega, by rw [g41]; exact h41, hfil2,
-          .inl ⟨h0', by rw [g41]⟩⟩
-      · have hrt2 := Fr.RtNow.alloc he.ok hmid1'.rt hmid1'.kept hal.1 hH hlive
-        have hap : Apart (g2 42) c.blk (g2 41) c.blk := by
-          rw [g41]
-          have hpw : List.Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) σ''.live :=
-            hrt2.at'.2.1.2.1
-          rw [hlive] at hpw
-          exact (List.pairwise_cons.mp hpw).1 _
-            ((hmid1'.rt.live _).mpr (.inl (List.mem_append_left _ hq)))
-        refine ⟨cc, [(g2 42, c.blk), (g2 41, c.blk)], ?_, hpg', hlg', hsp, by omega,
-          by rw [g41]; exact h41, hfil2, .inr ⟨h0', rfl, hap⟩⟩
-        refine hInS _ (by rw [g41]; exact hrt2) ?_ ?_
-        · intro b hb
-          simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
-          rcases hb with rfl | rfl
-          · exact handed_foot he hhi.le hmid1'.rt hmid1'.kept hH
-          · rw [g41]; exact hmid1'.xbFoot _ hq
-        · rw [g41]
-          exact xbDisj_alloc (xb := [(g 41, c.blk)]) hrt2 hlive
-            (fun b hb ↦ (hmid1'.rt.live b).mpr (.inl (List.mem_append_left _ hb)))
-            hmid1'.xbDisj (by simp only [Call.blk]; omega)
+    exact (to_alloc2 he hmal vec1_rs rfl hA hlo hhi hg hbg hdf hmid hpg hlg h41 (by omega) hwo h17 hm hpc
+      hokM hcvM hσA hrspM hrdiM (hmid1 hm hwrM) hfil1).mono fun st2 ⟨g', h, h26⟩ ↦
+        .inr ⟨5, g', h, μ_lt (by decide) (by decide) (by decide) (by decide) (by decide) h26⟩
+
+
+/-- **`start(a)`'s scalar loop**: cursor `i` written, then the next, or `malloc` of `start(b)`'s
+block after the last. -/
+theorem one1_step (hp : Placed code k) (he : c.Entry) (hmal : MallocSpec c.rt c.S)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 frameSize c.Out (heap c 4) one1 (Po1 c) g st) : Goal k c 4 g st := by
+  obtain ⟨cc, ⟨hlo, hhi, hg, hdf, σ', bl, hmid⟩, hpg, hlg, h41, hilt, hwin, hfil⟩ := hA.p
+  have hbg : BaseG c g := base_of rfl rfl he hA
+  obtain ⟨hokO, hcvO, hokM, hcvM, hrspM, hrdiM⟩ := ok_one1
+  obtain ⟨-, -, -, -, wr0, wr1, -, hσA, -, hwrM⟩ := ok_loop1
+  set E := one1.envAt k g st.data with hE
+  have h0 := region0 (B := one1) rfl hA
+  have hn60 := hpg.nlt
+  have hn64 : c.nn < 2 ^ 64 := by omega
+  set i := (g 49).toNat with hi
+  have hwo : WinOk c g 50 8 (g 41) (8 * i) := ⟨hwin, by simp only [Call.blk]; omega, by decide⟩
+  have h17 : E.regions[17]? = some (g 41 + BitVec.ofNat 64 (8 * i), 8) := by
+    show (one1.regions g)[15 + 2]? = _
+    rw [win_get one1_rs g (by decide), hwin.blk]
+  have hq : (g 41, c.blk) ∈ [(g 41, c.blk)] := List.mem_singleton_self _
+  have hk : ∀ {d : MachineData} {S : SState}, Match E S d → Kept st.data.dmem d.dmem :=
+    fun hm ↦ hm.kept_ro hA.wf
+  have e39 : E.vars 39 = BitVec.ofNat 64 c.nn := hpg.n
+  have e1 : (Sym.bin .add .W64 (.var 49) (.lit 1)).eval E = BitVec.ofNat 64 (i + 1) := by
+    rw [← inc, eval_inc]
+    show g 49 + 1#64 = _
+    apply BitVec.eq_of_toNat_eq
+    rw [BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat, ← hi]
+  -- the cursor a leaf writes, and the block's first entries
+  have hfil' : ∀ {st' : MachineState} {S : SState}, Match E S st'.data →
+      (∀ j < 8, findWrite 17 j S.mem = some (oneW, j)) →
+      writesWithin S (limW 8) = true →
+      Filled c st'.data.dmem (g 41) (c.ka cc) (i + 1) := fun {st'} {S} hm hw hW ↦ by
+    have hs := hm.sameOutside_within hA.wf hW
+    refine (filled_leaf he hmid hq h0 h17 (by simp only [Call.blk]; omega) hs
+      (Nat.le_refl _) hfil).push ?_
+    have hv := word_of_write hm h17 (o := 0) (by decide) (fun j hj ↦ by
+      rw [Nat.zero_add]; exact hw j hj)
+    rw [addr_add, Nat.add_zero, oneW_eval] at hv
+    have := cur_of_win he hmid hhi rfl (i0 := i) (j := 0)
+      (Env.base_eq (show E.regions[15]? = _ from win_get one1_rs g (i := 0) (by decide)) |>.trans
+        hwin.steps)
+      (Env.base_eq (show E.regions[16]? = _ from win_get one1_rs g (i := 1) (by decide)) |>.trans
+        hwin.curs)
+      hg.a (by omega)
+    rw [Nat.mul_zero, Nat.add_zero] at this
+    rwa [this] at hv
+  have hmid1 : ∀ {st' : MachineState} {S : SState}, Match E S st'.data →
+      writesWithin S (limW 8) = true → Mid c cc σ' bl [(g 41, c.blk)] (F0 c) st'.data :=
+    fun hm hW ↦ hmid.leaf_win he hlo hhi (hk hm) h0 h17 hq
+      (fun j hj ↦ ⟨8 * i + j, by simp only [Call.blk]; omega, addr_add _ _ _⟩)
+      (hm.sameOutside_within hA.wf hW)
+  refine At2.walk hp hA wOne1 ⟨trivial, rfl, trivial⟩
+    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  · -- the next cursor
+    have hm : Match E wOne1.S0 st'.data := hm
+    have hpc : st'.pc = Host.addrOf (k + one1.i) := hpc
+    have hne : i + 1 ≠ c.nn := fun h ↦ by
+      have := (cond_neq hc.1).mp (by rw [show (Sym.var 39).eval E = E.vars 39 from rfl, e39, e1, h])
+      exact absurd this (by decide)
+    have hW := edgeOk2_within hokO
+    set σ := ((49, inc 49) :: win1 50 (inc 49) : List (Nat × Sym)) with hσ
+    have hK : KeepsG σ = true := rfl
+    have hkeep := gOf_keep hK E
+    set g' := gOf σ E with hg'
+    have k' : ∀ j, σ.lookup j = none → g' j = g j := fun j h ↦ gOf_none h E
+    have hi8 : BitVec.ofNat 64 (i + 1) * 8#64 = BitVec.ofNat 64 (8 * (i + 1)) := by
+      apply BitVec.eq_of_toNat_eq
+      simp only [BitVec.toNat_mul, BitVec.toNat_ofNat]
+      rw [Nat.mod_eq_of_lt (show i + 1 < 2 ^ 64 by omega), show 8 % 2 ^ 64 = 8 from rfl,
+        Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega), Nat.mul_comm]
+    have g49 : g' 49 = BitVec.ofNat 64 (i + 1) := e1
+    have g49n : (g' 49).toNat = i + 1 := by
+      rw [g49, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+    have g41 : g' 41 = g 41 := k' 41 rfl
+    have g50 : g' 50 = c.hd.ptr + BitVec.ofNat 64 (8 * (i + 1)) := by
+      rw [hg', gOf_some (e := .bin .add .W64 (.var 47) (.bin .mul .W64 (.bin .add .W64 (.var 49) (.lit 1)) (.lit 8))) rfl,
+        eval_addm8, e1, hi8]
+      show g 47 + _ = _
+      rw [hlg.steps]
+    have g51 : g' 51 = c.hc.ptr + BitVec.ofNat 64 (8 * (i + 1)) := by
+      rw [hg', gOf_some (e := .bin .add .W64 (.var 48) (.bin .mul .W64 (.bin .add .W64 (.var 49) (.lit 1)) (.lit 8))) rfl,
+        eval_addm8, e1, hi8]
+      show g 48 + _ = _
+      rw [hlg.curs]
+    have g52 : g' 52 = g' 41 + BitVec.ofNat 64 (8 * (i + 1)) := by
+      rw [g41, hg', gOf_some (e := .bin .add .W64 (.var 41) (.bin .mul .W64 (.bin .add .W64 (.var 49) (.lit 1)) (.lit 8)))
+        rfl, eval_addm8, e1, hi8]
+      rfl
+    have hg2 : Ghosts c g' cc := hg.keep hkeep
+    have hbg2 : BaseG c g' := hbg.keep hkeep
+    have hpg' : PredG c g' := ⟨(k' 39 rfl).trans hpg.n, hpg.nlt, (k' 108 rfl).trans hpg.nf,
+      (k' 109 rfl).trans hpg.dnf, (k' 110 rfl).trans hpg.fp, (k' 111 rfl).trans hpg.stride⟩
+    have hlg' : LoopG c g' := ⟨(k' 47 rfl).trans hlg.steps, (k' 48 rfl).trans hlg.curs⟩
+    have hw : WinOk c g' 50 8 (g' 41) (8 * (i + 1)) :=
+      ⟨⟨g50, g51, g52⟩, by simp only [Call.blk]; omega, by decide⟩
+    have hmid' := hmid1 hm hW
+    have hP : Po1 c g' st'.data :=
+      ⟨cc, ⟨hlo, hhi, hg2, hm.df.trans hdf, σ', bl, by rw [g41]; exact hmid'⟩, hpg', hlg',
+        by rw [g41]; exact h41, by rw [g49n]; omega, by rw [g49n]; exact hw.win, by
+          rw [g49n, g41]; exact hfil' hm wr0 hW⟩
+    have hB : At2 k c.m0 frameSize c.Out (heap c 4) one1 (Po1 c) g' st' :=
+      hA.next hm hpc hokO
+        (fresh_win he one1_rs rfl rfl hbg2 hg2 hhi hw hmid'.rt (by rw [g41]; exact hq)
+          hmid'.kept)
+        (aliases_loop (B := one1) rfl hg2 rfl (fun _ ↦ rfl) fun q hq ↦ by
+          simp only [winAl, List.mem_cons, List.not_mem_nil, or_false] at hq
+          have z : BitVec.ofInt 64 0 = 0#64 := rfl
+          rcases hq with rfl | rfl | rfl
+          · rw [Env.base_eq (win_get one1_rs g' (i := 0) (by decide)), at8, eval_addm8]
+            show g' 47 + g' 49 * 8#64 = g' 50 + _
+            rw [g49, hi8, g50, k' 47 rfl, hlg.steps, z, BitVec.add_zero]
+          · rw [Env.base_eq (win_get one1_rs g' (i := 1) (by decide)), at8, eval_addm8]
+            show g' 48 + g' 49 * 8#64 = g' 51 + _
+            rw [g49, hi8, g51, k' 48 rfl, hlg.curs, z, BitVec.add_zero]
+          · rw [Env.base_eq (win_get one1_rs g' (i := 2) (by decide)), at8, eval_addm8]
+            show g' 41 + g' 49 * 8#64 = g' 52 + _
+            rw [g49, hi8, g52, z, BitVec.add_zero])
+        (fun q hq ↦ by
+          simp only [one1, List.mem_singleton] at hq
+          subst hq
+          show (g' 39).toNat < _
+          rw [hpg'.n, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn64]
+          exact hn60)
+        (cov_loop rfl (fun a h ↦ covered_all (fun _ _ ↦ rfl) hcvO h)
+          (win_heapish hmid.rt hq hwo.le hwo.pos h17)) hP
+    refine .done _ (.inr ⟨4, _, hB, μ_inner (by decide) (by decide) (by decide) (by decide) rfl
+      (hkeep 26 (by decide)) ?_⟩)
+    show 2 ^ 64 - (g' 49).toNat < 2 ^ 64 - (g 49).toNat
+    rw [g49n, ← hi]
+    omega
+  · -- `malloc(8 n)` for `start(b)`'s cursors, after the last
+    have hm : Match E wOne1.S1 st1.data := hm
+    have heq : i + 1 = c.nn := by
+      have := (cond_neq hc.1).mpr rfl
+      rw [show (Sym.var 39).eval E = E.vars 39 from rfl, e39, e1] at this
+      have := congrArg BitVec.toNat this
+      rwa [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega),
+        Nat.mod_eq_of_lt (by omega), eq_comm] at this
+    have hfil1 : Filled c st1.data.dmem (g 41) (c.ka cc) c.nn := by
+      have := hfil' hm wr1 hwrM
+      rwa [heq] at this
+    exact (to_alloc2 he hmal one1_rs rfl hA hlo hhi hg hbg hdf hmid hpg hlg h41 (by omega) hwo h17
+      hm hpc hokM hcvM hσA hrspM hrdiM (hmid1 hm hwrM) hfil1).mono fun st2 ⟨g', h, h26⟩ ↦
+        .inr ⟨5, g', h, μ_lt (by decide) (by decide) (by decide) (by decide) (by decide) h26⟩
 
 end
 
