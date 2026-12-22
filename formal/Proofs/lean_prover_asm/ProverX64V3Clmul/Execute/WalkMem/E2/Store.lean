@@ -69,7 +69,8 @@ theorem Held.setCell {d d' : DataMem} (H : Held c s d) {a : Nat} (ha : a < pageC
 /-- **The store's leaf**: from the loop at `s` at `m`, the cell `a` below `used`, a leaf of a walk
 from `E3.cellEx`'s environment whose RSP is `R` and which wrote only the cell's lanes and its
 state byte: the lanes from the frame slots `q0`, `q8`, `q16`, which hold `v`'s, and the state `2`,
-its count untouched. The loop holds the `Mem` with cell `a` `v`, written; the locals kept; a step. -/
+its count untouched. The loop holds the `Mem` with cell `a` `v`, written; the locals and the whole
+frame kept; a step. -/
 theorem On.store_leaf {m m' : MachineData} (h : On c s L m) {a : Nat} (ha : a < s.mem.used)
     {ret : BitVec 64} {S : SState} (hm : Match (c.env m (E3.cellEx s.hm a) [5] ret) S m')
     (hrsp : S.reg .rsp = some (.ptr 0 8)) (hww : writesWithin S [(6, 0, 24), (6, 28, 29)] = true)
@@ -84,7 +85,8 @@ theorem On.store_leaf {m m' : MachineData} (h : On c s L m) {a : Nat} (ha : a < 
     (hv16 : WordAt m.dmem (c.slot q16) 8 v.c2.lane.toNat) :
     On c { s with mem := s.mem.setCell a { s.mem.cells a with word := v, state := .written } } L m' ∧
       Step c s { s with mem := s.mem.setCell a { s.mem.cells a with word := v, state := .written } }
-        [] m m' ∧ KeepsLocals c true m m' := by
+        [] m m' ∧ KeepsLocals c true m m' ∧
+      ∀ p, InRange (c.R - 8#64) frameBytes p → m'.dmem.get? p = m.dmem.get? p := by
   have H := h.held
   have hpg : a < pageCells * s.mem.pages := Nat.lt_of_lt_of_le ha H.mem.mem.usedLe
   set env := c.env m (E3.cellEx s.hm a) [5] ret with henv
@@ -154,7 +156,8 @@ theorem On.store_leaf {m m' : MachineData} (h : On c s L m) {a : Nat} (ha : a < 
       s.hm.blocks s.mem := rfl
   refine ⟨h.of_mem hrsp' (hm.df.trans h.df) hk hs (fun p hp ↦ .inr (hW p (hWc p hp))) hM hblocks
       hprog,
-    Step.of_mem h hk hs (fun p hp ↦ ?_) hblocks, fun p hp ↦ hag p fun hc ↦ ?_⟩
+    Step.of_mem h hk hs (fun p hp ↦ ?_) hblocks, fun p hp ↦ hag p fun hc ↦ ?_,
+    fun p hp ↦ hag p fun hc ↦ H.frame_not_block hp ⟨_, LS.mem_blocks.1 hpgM, inPage p hc⟩⟩
   · obtain ⟨r, hr, hpr⟩ := hW p (hWc p hp)
     rcases List.mem_cons.mp hr with rfl | hr
     · exact ⟨_, List.mem_append_left _ (by simp [Ctx.fixedRegs]), hpr⟩

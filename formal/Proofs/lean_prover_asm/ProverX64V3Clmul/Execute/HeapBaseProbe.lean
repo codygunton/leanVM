@@ -133,7 +133,7 @@ structure Idx (m0 : MachineData) (h : GPowHdr) (t : GPow) (d : DataMem) : Prop w
   tagsSize : t.index.tags.size = t.index.slots.size
   tagBytes : BytesAt d h.index.tags t.index.tags.toList
 
-theorem HeapPre.idx (H : HeapPre rt S σ0 pp pg x h t tb m0) {d : DataMem} (P : Pushed m0 d) :
+theorem HeapCore.idx (H : HeapCore rt S σ0 h t tb m0) {d : DataMem} (P : Pushed m0 d) :
     Idx m0 h t d := by
   obtain ⟨-, -, -, hi, -⟩ := H.gpow_at P
   obtain ⟨⟨-, hs8, hs16, -⟩, ⟨-, ht8, ht16, -⟩, -, hsl, hts, htb⟩ := hi
@@ -164,7 +164,7 @@ abbrev pEnv (m0 dm : MachineData) (a : BitVec 64) (len : Nat) : Env :=
   { frameEnv m0 dm hbFrame [(reg m0 .rsi, 744), (reg m0 .rdi, 48), (a, len)] with
     roRegions := [1, 3] }
 
-theorem HeapPre.pEnv_wf (H : HeapPre rt S σ0 pp pg x h t tb m0) {d : DataMem} (P : Pushed m0 d)
+theorem HeapCore.pEnv_wf (H : HeapCore rt S σ0 h t tb m0) {d : DataMem} (P : Pushed m0 d)
     {dm : MachineData} (hd : dm.dmem = d) {b : Region} (hb : b ∈ h.blocks t) {o len : Nat}
     (hlen : 0 < len) (hol : o + len ≤ b.2) :
     (pEnv m0 dm (b.1 + BitVec.ofNat 64 o) len).WFRo := by
@@ -212,10 +212,11 @@ theorem homeOf_eq (t : GPow) (x : BitVec 64) :
 theorem Base.of_kept {d : DataMem} {st st' : MachineState} (B : Base m0 x d st) {a : BitVec 64}
     {len : Nat} (hwf : (pEnv m0 st.data a len).WFRo) {Sy : SState}
     (hm : Match (pEnv m0 st.data a len) Sy st'.data) (hk : KeptAt Sy) : Base m0 x d st' := by
-  obtain ⟨hrsp, hrsi, hrdi, hrbx, hrbp, hr13, hmem⟩ := hk
+  obtain ⟨hrsp, hrsi, hrdi, hrbx, hrbp, hr13, hrcx, hr8, hmem⟩ := hk
   refine ⟨(hm.regs .rsp _ hrsp).trans ?_, (hm.regs .rsi _ hrsi).trans (add_ofInt_zero' _),
     (hm.regs .rdi _ hrdi).trans (add_ofInt_zero' _), (hm.regs .rbx _ hrbx).trans B.rbx,
-    (hm.regs .rbp _ hrbp).trans B.rbp, (hm.regs .r13 _ hr13).trans B.r13, hm.df.trans B.df,
+    (hm.regs .rbp _ hrbp).trans B.rbp, (hm.regs .r13 _ hr13).trans B.r13,
+    (hm.regs .rcx _ hrcx).trans B.rcx, (hm.regs .r8 _ hr8).trans B.r8, hm.df.trans B.df,
     (hm.dmem_eq_ro hwf hmem).trans B.mem⟩
   exact congrArg (stackBelow m0 hbFrame + ·) (by decide : BitVec.ofInt 64 8 = 8#64)
 
@@ -245,7 +246,7 @@ theorem pEnv_load {d : DataMem} {st : MachineState} (B : Base m0 x d st) {a : Bi
   load_word (by show WordAt st.data.dmem _ 8 v; rw [B.mem]; exact hw)
 
 /-- **The tag test** (38): a tag bit not set, the miss; else the loop's head at the home slot. -/
-theorem k_step (hp : Placed code k) (H : HeapPre rt S σ0 pp pg x h t tb m0) {d : DataMem}
+theorem k_step (hp : Placed code k) (H : HeapCore rt S σ0 h t tb m0) {d : DataMem}
     (P : Pushed m0 d) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 38)) (B : Base m0 x d st) :
     Eventually (step1 Host.exe) (fun st' ↦ Miss k m0 t x d st' ∨ LoopAt k m0 h t x d 0 st') st := by
   have I := H.idx P
@@ -301,7 +302,7 @@ theorem k_step (hp : Placed code k) (H : HeapPre rt S σ0 pp pg x h t tb m0) {d 
     simp only [SBool.eval, Sym.eval, hidxS, hl112, CmpOp.apply, low_W64, BitVec.ult,
       BitVec.toNat_ofNat, Nat.mod_eq_of_lt hnlt, Nat.mod_eq_of_lt (by omega : homeOf t x < 2 ^ 64)]
     simpa using hidx
-  obtain ⟨⟨hrsp, hrsi, hrdi, hrbx, hrbp, hr13, hmem⟩, hk3, hrax, hrdx, hr9⟩ := k_leaves
+  obtain ⟨hk1, hk3, hrax, hrdx, hr9⟩ := k_leaves
   refine walk_then hp wK hwf ⟨trivial, trivial, trivial, trivial, trivial⟩ hpc hm0
     ⟨?_, ?_, ?_, ?_, trivial⟩
   · rintro st' ⟨-, ⟨hc, -⟩, -⟩
@@ -309,7 +310,7 @@ theorem k_step (hp : Placed code k) (H : HeapPre rt S σ0 pp pg x h t tb m0) {d 
     rw [h114] at hc
     exact absurd hc (by decide)
   · rintro st' ⟨hm, ⟨hc, -⟩, hpc'⟩
-    refine .done _ (.inl ⟨hpc', B.of_kept hwf hm ⟨hrsp, hrsi, hrdi, hrbx, hrbp, hr13, hmem⟩, ?_⟩)
+    refine .done _ (.inl ⟨hpc', B.of_kept hwf hm hk1, ?_⟩)
     change (SBool.cmp .bit .W32 (.un (.zext .W8) .W32 (.load 3 0 1))
       (.bin .and .W32 (.bin .shr .W64 mixS (.un .ctz .W64 (.load 1 88 8))) (.lit 7))).not.eval env =
       true at hc
@@ -378,15 +379,6 @@ theorem k_zero_iff (a : LeanVM.Parameters.K) :
     rfl
 
 omit [Host] in
-/-- Four bytes written little-endian are the word, below `2 ^ 32`. -/
-theorem wordAt4_of_byteOf {d : DataMem} {a x : BitVec 64} (hx : x.toNat < 2 ^ 32)
-    (h : BytesAt d a ((List.range 4).map (byteOf x))) : WordAt d a 4 x.toNat :=
-  wordAt_of_digits (by simpa using hx) fun i hi ↦ by
-    have := h i (by simpa using hi)
-    simp only [List.getElem_map, List.getElem_range] at this
-    rw [this, ProverAsm.Runtime.LibcWitness.byteOf_eq]
-
-omit [Host] in
 /-- `setb` of `v < 2 ^ 28`, compared with `1`. -/
 theorem setb_eval [Kraken.Labels] {env : Env} {a : Sym} {v : Nat} (hv : a.eval env = BitVec.ofNat 64 v)
     (hv32 : v < 2 ^ 32) :
@@ -408,23 +400,29 @@ theorem setbN_eval [Kraken.Labels] {env : Env} {a : Sym} {v : Nat}
   rw [← setb_eval hv hv32]
   rfl
 
-/-- **The key found**, `kk` its exponent: back at the return address, the callee-saved registers
-the entry's, the result `Ok kk` in its first 8 bytes, memory else the run's `d`. -/
-structure Found (m0 : MachineData) (t : GPow) (x : BitVec 64) (d : DataMem) (kk : Nat)
-    (st : MachineState) : Prop where
-  pc : st.pc = retOf m0
-  rsp : rspOf st.data = rspOf m0 + 8#64
-  saved : ∀ r, calleeSaved r = true → st.data.regs.get64 r = m0.regs.get64 r
-  df : st.data.df = false
+/-- **The key found**, `kk` its exponent below `MAX_CELLS`: the return (`Ret`), the result
+`Ok kk`. -/
+structure Found (m0 : MachineData) (t : GPow) (x : BitVec 64) (kk : Nat) (st : MachineState) : Prop
+    extends Ret m0 st where
   find : t.index.find (kOf x) = some kk
   lt : kk < 2 ^ 28
   w0 : WordAt st.data.dmem (reg m0 .rdi) 4 (2 ^ 32 - 1)
   w4 : WordAt st.data.dmem (reg m0 .rdi + 4#64) 4 kk
-  kept : Kept d st.data.dmem
-  same : SameOutside d st.data.dmem (InRange (reg m0 .rdi) 8)
+
+/-- **The key found, its exponent `kk` at or past `MAX_CELLS`**: the return (`Ret`), the result
+`NotAGPower`. -/
+structure Big (m0 : MachineData) (t : GPow) (x : BitVec 64) (kk : Nat) (st : MachineState) : Prop
+    extends Ret m0 st where
+  find : t.index.find (kOf x) = some kk
+  ge : ¬ kk < 2 ^ 28
+  out : AGOut st.data.dmem (reg m0 .rdi) x (reg m0 .rcx) (reg m0 .r8)
+
+/-- **The probe's end, the key found**: `Found` or `Big`. -/
+abbrev Done (m0 : MachineData) (t : GPow) (x : BitVec 64) (st : MachineState) : Prop :=
+  ∃ kk, Found m0 t x kk st ∨ Big m0 t x kk st
 
 /-- The return address, which the pushes keep. -/
-theorem HeapPre.pEnv_ret (H : HeapPre rt S σ0 pp pg x h t tb m0) {d : DataMem} (P : Pushed m0 d)
+theorem HeapCore.pEnv_ret (H : HeapCore rt S σ0 h t tb m0) {d : DataMem} (P : Pushed m0 d)
     {dm : MachineData} (hd : dm.dmem = d) {a : BitVec 64} {len : Nat} :
     Int64.ofBitVec ((pEnv m0 dm a len).load 0 48 8) = retOf m0 := by
   refine load_ret (m := dm) (F := hbFrame) H.stackOk fun j hj ↦ ?_
@@ -445,11 +443,11 @@ theorem pEnv_saved {d : DataMem} (P : Pushed m0 d) {dm : MachineData} (hd : dm.d
   rw [load_word (v := (reg m0 y.2).toNat) (by show WordAt dm.dmem _ 8 _; rw [hd]; exact P.saves y hy),
     BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
-/-- **A slot of the probe** (60): the key empty, the miss; the key `x`, the return with its
-exponent; another key, the next slot. -/
-theorem loop_step (hp : Placed code k) (H : HeapPre rt S σ0 pp pg x h t tb m0) {d : DataMem}
+/-- **A slot of the probe** (60): the key empty, the miss; the key `x`, the return with `Ok` of
+its exponent below `MAX_CELLS`, else with `NotAGPower`; another key, the next slot. -/
+theorem loop_step (hp : Placed code k) (H : HeapCore rt S σ0 h t tb m0) {d : DataMem}
     (P : Pushed m0 d) {e : Nat} {st : MachineState} (L : LoopAt k m0 h t x d e st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ kk, Found m0 t x d kk st') ∨ Miss k m0 t x d st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ Done m0 t x st' ∨ Miss k m0 t x d st' ∨
       LoopAt k m0 h t x d (e + 1) st') st := by
   have B := L.base
   have I := H.idx P
@@ -514,6 +512,24 @@ theorem loop_step (hp : Placed code k) (H : HeapPre rt S σ0 pp pg x h t tb m0) 
     have := (H.inv.index _ _ ⟨hx0, i, hslot⟩).2
     rw [maxIndex_eq] at this
     omega
+  -- A return leaf writing only the result: memory else the run's.
+  have hsame_out : ∀ {Sy : SState} {st' : MachineState},
+      Match (pEnv m0 st.data (h.index.slots + BitVec.ofNat 64 (16 * i)) 16) Sy st'.data →
+      (∀ w ∈ Sy.mem, w.r = 2 ∧ w.off + w.n ≤ 48) →
+      SameOutside d st'.data.dmem (InRange (reg m0 .rdi) 48) := by
+    intro Sy st' hm hw2 q hq
+    have hnw := H.outNW
+    unfold NoWrap at hnw
+    rw [← B.mem]
+    refine hm.get?_mem0_ro hwf fun hw ↦ hq ?_
+    obtain ⟨w, hwm, b, sz, hb, h1, h2⟩ := hw
+    obtain ⟨hr, hon⟩ := hw2 w hwm
+    rw [hr] at hb
+    simp only [frameEnv, Env.ofMachine, List.getElem?_cons_succ, List.getElem?_cons_zero,
+      Option.some.injEq, Prod.mk.injEq] at hb
+    obtain ⟨rfl, rfl⟩ := hb
+    rw [inRange_iff (by omega)]
+    omega
   obtain ⟨hk0, hk3, hrax, hrdx, hr9⟩ := l_leaves
   refine walk_then hp wLoop hwf ⟨trivial, trivial, trivial, trivial, trivial⟩ L.pc hm0
     ⟨?_, ?_, ?_, ?_, trivial⟩
@@ -521,45 +537,52 @@ theorem loop_step (hp : Placed code k) (H : HeapPre rt S σ0 pp pg x h t tb m0) 
     rintro st' ⟨hm, ⟨hc, -⟩, hpc'⟩
     refine .done _ (.inr (.inl ⟨hpc', B.of_kept hwf hm hk0, ?_⟩))
     exact find_of_empty hwfI L.lt L.full (by rw [hbang]; exact (hempty true hc).1 rfl)
-  · -- The key `x`, its exponent past `MAX_CELLS`: `logOk` says otherwise.
-    rintro st' ⟨-, ⟨hc1, hc2, hc3, -⟩, -⟩
-    exfalso
+  · -- The key `x`, its exponent past `MAX_CELLS`: `NotAGPower` and the return.
+    rintro st' ⟨hm, ⟨hc1, hc2, hc3, -⟩, hpc'⟩
     have h0 : (t.index.slots[i]).1 ≠ 0 := fun h ↦ by simpa using (hempty false hc3).2 h
     obtain ⟨hf, h32⟩ := hfound h0 ((hkey true hc2).1 rfl)
     have hc := hc1.symm.trans (setbN_eval hl8 h32)
     have hge : ¬ (t.index.slots[i]).2 < 2 ^ 28 := by simpa using hc
-    have hlog := H.logOk
-    rw [GPow.log, GPow.logBelow, GPow.lookup, hf] at hlog
-    simp only [Option.elim, Option.filter, ProverAsm.Model.Hints.maxCells, hge, decide_false,
-      Bool.false_eq_true, ↓reduceIte, Option.isSome_none] at hlog
+    obtain ⟨hmemB, hlB⟩ := l_big
+    have hw8 : ∀ (o : Nat) (v : Sym), o + 8 ≤ 48 →
+        (∀ j < 8, findWrite 2 (o + j) wLoop.S1.mem = some (v, j)) →
+        WordAt st'.data.dmem (reg m0 .rdi + BitVec.ofNat 64 o) 8 (v.eval
+          (pEnv m0 st.data (h.index.slots + BitVec.ofNat 64 (16 * i)) 16)).toNat :=
+      fun o v ho hf ↦ ProverAsm.Runtime.LibcWitness.wordAt_of_byteOf
+        (hm.bytesAt_write (r := 2) (o := o) (n := 8) (v := v) rfl ho hf)
+    obtain ⟨hrsp, hsv⟩ := ret_saved hm rfl (fun y hy ↦ pEnv_saved P B.mem hy) B.rbp B.r13 hlB
+    refine .done _ (.inl ⟨(t.index.slots[i]).2, .inr ⟨Ret.of_pushed P
+      (hpc'.trans (H.pEnv_ret P B.mem)) hrsp hsv (hm.df.trans B.df) (by rw [← B.mem]; exact hm.kept_ro hwf)
+      (hsame_out hm (by rw [hmemB]; decide)), hf, hge, ?_, ?_, ?_, ?_⟩⟩)
+    · have hb := hm.bytesAt_write (r := 2) (o := 0) (n := 4) (v := .lit 3) rfl (by decide)
+        fun j hj ↦ by rw [hmemB]; interval_cases j <;> rfl
+      rw [add_ofNat_zero'] at hb
+      exact wordAt4_of_byteOf (x := BitVec.ofNat 64 3) (by decide) hb
+    · have := hw8 8 (.reg .rbx) (by decide) fun j hj ↦ by rw [hmemB]; interval_cases j <;> rfl
+      rwa [show (Sym.reg .rbx).eval (pEnv m0 st.data (h.index.slots + BitVec.ofNat 64 (16 * i)) 16)
+        = x from B.rbx] at this
+    · have := hw8 16 (.reg .rcx) (by decide) fun j hj ↦ by rw [hmemB]; interval_cases j <;> rfl
+      rwa [show (Sym.reg .rcx).eval (pEnv m0 st.data (h.index.slots + BitVec.ofNat 64 (16 * i)) 16)
+        = reg m0 .rcx from B.rcx] at this
+    · have := hw8 24 (.reg .r8) (by decide) fun j hj ↦ by rw [hmemB]; interval_cases j <;> rfl
+      rwa [show (Sym.reg .r8).eval (pEnv m0 st.data (h.index.slots + BitVec.ofNat 64 (16 * i)) 16)
+        = reg m0 .r8 from B.r8] at this
   · -- The key `x`: the return with its exponent.
     rintro st' ⟨hm, ⟨hc1, hc2, hc3, -⟩, hpc'⟩
     have h0 : (t.index.slots[i]).1 ≠ 0 := fun h ↦ by simpa using (hempty false hc3).2 h
     obtain ⟨hf, h32⟩ := hfound h0 ((hkey true hc2).1 rfl)
     have hc := hc1.symm.trans (setbN_eval hl8 h32)
     have hlt28 : (t.index.slots[i]).2 < 2 ^ 28 := by simpa using hc
-    obtain ⟨hmem2, hrsp2, hrbx2, hr122, hr142, hr152, hrbp2, hr132⟩ := l_ok
+    obtain ⟨hmem2, hl2⟩ := l_ok
     have hwrite : ∀ (o : Nat) (v : Sym), o + 4 ≤ 48 →
         (∀ j < 4, findWrite 2 (o + j) wLoop.S2.mem = some (v, j)) →
         BytesAt st'.data.dmem (reg m0 .rdi + BitVec.ofNat 64 o) ((List.range 4).map (byteOf (v.eval
           (pEnv m0 st.data (h.index.slots + BitVec.ofNat 64 (16 * i)) 16)))) :=
       fun o v ho hw ↦ hm.bytesAt_write (r := 2) rfl ho hw
-    have hnw := H.outNW
-    unfold NoWrap at hnw
-    refine .done _ (.inl ⟨(t.index.slots[i]).2, hpc'.trans (H.pEnv_ret P B.mem), ?_, ?_, ?_, hf,
-      hlt28, ?_, ?_, ?_, ?_⟩)
-    · refine (hm.regs .rsp _ hrsp2).trans ?_
-      show stackBelow m0 hbFrame + BitVec.ofInt 64 56 = _
-      rw [show BitVec.ofInt 64 56 = BitVec.ofNat 64 (hbFrame + 8) from rfl, frame_add]
-    · intro r hr
-      cases r <;> simp only [calleeSaved, Bool.false_eq_true] at hr
-      · exact (hm.regs .rbx _ hrbx2).trans (pEnv_saved P B.mem (y := (16, .rbx)) (by simp [pushed]))
-      · exact (hm.regs .rbp _ hrbp2).trans B.rbp
-      · exact (hm.regs .r12 _ hr122).trans (pEnv_saved P B.mem (y := (24, .r12)) (by simp [pushed]))
-      · exact (hm.regs .r13 _ hr132).trans B.r13
-      · exact (hm.regs .r14 _ hr142).trans (pEnv_saved P B.mem (y := (32, .r14)) (by simp [pushed]))
-      · exact (hm.regs .r15 _ hr152).trans (pEnv_saved P B.mem (y := (40, .r15)) (by simp [pushed]))
-    · exact hm.df.trans B.df
+    obtain ⟨hrsp, hsv⟩ := ret_saved hm rfl (fun y hy ↦ pEnv_saved P B.mem hy) B.rbp B.r13 hl2
+    refine .done _ (.inl ⟨(t.index.slots[i]).2, .inl ⟨Ret.of_pushed P
+      (hpc'.trans (H.pEnv_ret P B.mem)) hrsp hsv (hm.df.trans B.df) (by rw [← B.mem]; exact hm.kept_ro hwf)
+      (hsame_out hm (by rw [hmem2]; decide)), hf, hlt28, ?_, ?_⟩⟩)
     · have hb := hwrite 0 (.lit 4294967295) (by decide) fun j hj ↦ by
         rw [hmem2]; interval_cases j <;> rfl
       rw [add_ofNat_zero'] at hb
@@ -572,18 +595,6 @@ theorem loop_step (hp : Placed code k) (H : HeapPre rt S σ0 pp pg x h t tb m0) 
       have := wordAt4_of_byteOf (x := BitVec.ofNat 64 (t.index.slots[i]).2)
         (by rw [BitVec.toNat_ofNat]; omega) hb
       rwa [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at this
-    · rw [← B.mem]; exact hm.kept_ro hwf
-    · intro q hq
-      rw [← B.mem]
-      refine hm.get?_mem0_ro hwf fun hw ↦ hq ?_
-      obtain ⟨w, hwm, b, sz, hb, h1, h2⟩ := hw
-      rw [hmem2] at hwm
-      rw [inRange_iff (by omega)]
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hwm
-      rcases hwm with rfl | rfl <;>
-        simp only [frameEnv, Env.ofMachine, List.getElem?_cons_succ, List.getElem?_cons_zero,
-          Option.some.injEq, Prod.mk.injEq] at hb <;> obtain ⟨rfl, rfl⟩ := hb <;> dsimp only at h1 h2 <;>
-        omega
   · -- Another key: the next slot.
     rintro st' ⟨hm, ⟨hc1, hc2, -⟩, hpc'⟩
     have h0 : (t.index.slots[i]).1 ≠ 0 := fun h ↦ by simpa using (hempty false hc2).2 h
@@ -613,9 +624,9 @@ theorem loop_step (hp : Placed code k) (H : HeapPre rt S σ0 pp pg x h t tb m0) 
     · exact (hm.regs .r9 _ hr9).trans L.r9
 
 /-- **The probe loop**, from a slot `e` past the home slot: the key found, or the miss. -/
-theorem probe (hp : Placed code k) (H : HeapPre rt S σ0 pp pg x h t tb m0) {d : DataMem}
+theorem probe (hp : Placed code k) (H : HeapCore rt S σ0 h t tb m0) {d : DataMem}
     (P : Pushed m0 d) : ∀ j e st, t.index.slots.size - e = j → LoopAt k m0 h t x d e st →
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ kk, Found m0 t x d kk st') ∨ Miss k m0 t x d st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ Done m0 t x st' ∨ Miss k m0 t x d st') st := by
   intro j
   induction j using Nat.strong_induction_on with
   | _ j ih =>
@@ -627,9 +638,9 @@ theorem probe (hp : Placed code k) (H : HeapPre rt S σ0 pp pg x h t tb m0) {d :
     · exact ih _ (by have := L'.lt; omega) (e + 1) st' rfl L'
 
 /-- **From 38**: the key found, or the miss. -/
-theorem lookup_step (hp : Placed code k) (H : HeapPre rt S σ0 pp pg x h t tb m0) {d : DataMem}
+theorem lookup_step (hp : Placed code k) (H : HeapCore rt S σ0 h t tb m0) {d : DataMem}
     (P : Pushed m0 d) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 38)) (B : Base m0 x d st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ kk, Found m0 t x d kk st') ∨ Miss k m0 t x d st') st :=
+    Eventually (step1 Host.exe) (fun st' ↦ Done m0 t x st' ∨ Miss k m0 t x d st') st :=
   Eventually.bind (k_step hp H P hpc B) fun st' hst ↦ by
     rcases hst with hm | L
     · exact .done _ (.inr hm)
