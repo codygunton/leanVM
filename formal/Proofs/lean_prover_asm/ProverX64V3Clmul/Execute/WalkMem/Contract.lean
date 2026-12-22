@@ -280,6 +280,22 @@ range). -/
 def PlanWF (plan : Plan) : Prop :=
   ∀ pc l, plan.lists pc = some l → ∀ x ∈ l.hints, hintWF x.1
 
+/-- An op against the program's instruction: the same kind (which picks the step's table and its
+row's shape, `tableOf`, `countsOf`, `rowFields`). -/
+def OpIns : ProverAsm.Model.Execute.Op → LeanIsaInstruction → Prop
+  | .xor .., .xor .. => True
+  | .mul .., .mulNative .. => True
+  | .set .., .setConstant .. => True
+  | .deref .., .deref .. => True
+  | .jump .., .jump .. => True
+  | .keccak .., .keccak .. => True
+  | _, _ => False
+
+/-- **The plan's ops are the program's instructions' kinds** (`PlanRel.ops` and `Exec.Ctx.of_ops`
+give it). -/
+def InsMatch (plan : Plan) (prog : LeanIsaProgram) : Prop :=
+  ∀ i (h : i < plan.prog.size), OpIns plan.prog[i] (ProverAsm.Model.Trace.insAt prog i)
+
 /-- The module's read-only constants the hints' callees read: each lookup's 16 bytes, `FROBENIUS`'
 6144, the closure's vtable word. -/
 def constRegs [Kraken.Labels] : List Region :=
@@ -307,6 +323,7 @@ structure WalkMemPre [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : RtSt
   stop : StopAtE m.dmem (reg m .r9) stop
   shared : ∃ ph, K.Shared m.dmem (reg m .rsi) plan prog ph
   planWF : PlanWF plan
+  ins : InsMatch plan prog
   readsOk : ∀ p, K.reads p → (m.dmem.get? p).isSome ∧ ¬ σ.own p ∧
     ¬ scratchRet m (S + walkFrame) p ∧ ¬ TableMem tb p
   counts : CountsOk x.1 x.2.1

@@ -211,7 +211,7 @@ theorem op_step {K : MemWalkKit} {rt : Runtime} {S : Nat} (hok : ∀ t : Fin 6, 
     obtain ⟨hw, he⟩ := walk_pass (prog := c.prog) pass.head pass.notReached hlim hf hop hrun
     have hsr' : s'.r = { r' with steps := s0.r.steps + 1 } := by rw [hsr, hst0]
     refine .inr (.inl ⟨hpc', s', ⟨hon', hregs', acc.step pre.on hst, ⟨?_, ?_⟩, ?_, hpclt, hfplt,
-      pass.wf, hcnt⟩, by rw [hsr']⟩)
+      pass.wf, pass.ins, hcnt⟩, by rw [hsr']⟩)
     · rw [hsr', ← hw]; exact pass.rel.1
     · rw [pass.rel.2, he, hes', hes, hm, hr, hsr', List.append_assoc]
       rfl

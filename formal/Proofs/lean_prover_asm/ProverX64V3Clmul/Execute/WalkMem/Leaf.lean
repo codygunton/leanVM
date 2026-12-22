@@ -37,6 +37,9 @@ def frameFree (hl : Bool) (ro : List Nat) (lim : List (Nat × Nat × Nat)) : Boo
       (spillRanges ++ localRanges hl).all fun r ↦ decide (q.2.2 ≤ r.1) || decide (r.1 + r.2 ≤ q.2.1)) ||
     (q.1 == 2 && decide (744 ≤ q.2.1) && decide (q.2.2 ≤ 760))
 
+/-- The spill ranges lie in the frame. -/
+theorem spillRanges_le : ∀ r ∈ spillRanges, r.1 + r.2 ≤ frameBytes := by decide
+
 section
 variable [Host] {c : Ctx} {s : LS} {L : Nat} {m m' : MachineData}
 
@@ -58,6 +61,13 @@ theorem Step.of_fixed (h : On c s L m) (hk : Kept m.dmem m'.dmem) {W : BitVec 64
       · exact (h.held.live b hb).1
   · simp only [ht, List.append_nil] at hb
     exact .inl hb
+
+omit [Host] in
+/-- The fixed regions are not empty. -/
+theorem Ctx.fixedRegs_pos (c : Ctx) : ∀ r ∈ c.fixedRegs, 0 < r.2 := by
+  intro r hr
+  simp only [Ctx.fixedRegs, List.mem_cons, List.not_mem_nil, or_false] at hr
+  rcases hr with rfl | rfl | rfl | rfl | rfl <;> dsimp only [Ctx.frameReg] <;> decide
 
 omit [Host] in
 /-- A byte of the slot `o`'s `n` bytes is region `0`'s, at the offsets `[o + 8, o + 8 + n)`. -/
@@ -152,7 +162,7 @@ theorem On.leaf (h : On c s L m) {ex : List Region} {ro : List Nat}
     rw [this]
     exact (eval_ptr hb0 8).trans (BitVec.sub_add_cancel _ _)
   -- A frame byte of a local or of what `Held` reads there is not written.
-  have hspill : ∀ p, (∃ r, (r ∈ spillRanges ∨ r ∈ localRanges hl) ∧
+  have hspill : ∀ p : BitVec 64, (∃ r : Nat × Nat, (r ∈ spillRanges ∨ r ∈ localRanges hl) ∧
       (c.R - 8#64).toNat + r.1 ≤ p.toNat ∧ p.toNat < (c.R - 8#64).toNat + r.1 + r.2) →
       ¬ (∃ q ∈ lim, ∃ b sz, (c.env m ex ro ret).regions[q.1]? = some (b, sz) ∧
         b.toNat + q.2.1 ≤ p.toNat ∧ p.toNat < b.toNat + q.2.2) := by
@@ -161,7 +171,7 @@ theorem On.leaf (h : On c s L m) {ex : List Region} {ro : List Nat}
     · exact hmiss r hr hr'
     · have hle : r.1 + r.2 ≤ frameBytes := by
         rcases hr with hr | hr
-        · revert hr; revert r; decide
+        · exact spillRanges_le r hr
         · exact localRanges_le hl r hr
       have hnw' := hnw
       unfold NoWrap at hnw'

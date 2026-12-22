@@ -1,0 +1,81 @@
+module
+
+public import ProverX64V3Clmul.Execute.WalkMem.Top
+
+/-!
+# `walk::<Mem>`'s hint handlers: the entry's walk state (x86-64)
+
+Every hint handler's first walk starts from `handlerS [40] [5] [(.r14, .ptr 5 0), (.rbp, .ptr 2 0)]
+[]`: the loop's fixed regions, then the hint's 40 bytes (region `5`, read-only), R14 the hint and
+RBP the `Mem`. From `HintPre`:
+
+- `HintPre.hint_apart`: the hint is apart from the fixed regions (its bytes are the plan's reads,
+  which `Held` keeps off the loop's regions);
+- `HintPre.entry_wf`: the environment with the hint is well formed;
+- `HintPre.entry_match`: the machine at the entry matches the walk's state.
+-/
+
+namespace ProverX64V3Clmul.Execute.WalkMem
+
+open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
+open ProverAsm.Model.Execute (RHint)
+
+@[expose] public section
+
+/-- The hint's address at a hint handler's entry: the `i`th of the list at `hp`. -/
+def hintAt (hp : BitVec 64) (i : Nat) : BitVec 64 := hp + BitVec.ofNat 64 (40 * i)
+
+/-- The hint handlers' extra region: the hint's 40 bytes. -/
+def hintEx (hp : BitVec 64) (i : Nat) : List Region := [(hintAt hp i, 40)]
+
+/-- **A hint handler's entry state**: the fixed regions, the hint (region `5`, read-only), R14 the
+hint, RBP the `Mem`. -/
+def hintS : SState := handlerS [40] [5] [(.r14, .ptr 5 0), (.rbp, .ptr 2 0)] []
+
+section
+variable [Host] {c : Ctx} {s : LS} {L i n : Nat} {hp sp : BitVec 64} {h : RHint} {sid : Nat}
+  {m : MachineData}
+
+/-- **The hint is apart from the fixed regions**: its bytes are the plan's reads, none in the
+loop's regions. -/
+theorem HintPre.hint_apart (H : HintPre c s L i n hp sp h sid m) :
+    ∀ r ∈ c.fixedRegs, Apart (hintAt hp i) 40 r.1 r.2 := by
+  intro r hr
+  refine apart_of_forall H.hintReads.1 (H.on.fixed_noWrap hr) (by decide) (c.fixedRegs_pos r hr)
+    fun j hj hin ↦ H.on.held.reads _ ⟨r, List.mem_append_left _ hr, hin⟩ (H.hintReads.2 j hj)
+
+/-- **The entry's environment is well formed.** -/
+theorem HintPre.entry_wf (H : HintPre c s L i n hp sp h sid m) (ret : BitVec 64) :
+    (c.env m (hintEx hp i) [5] ret).WFRo := by
+  refine H.on.env_wf (fun e he ↦ ?_) (fun e he ↦ ?_) fun j j' e e' hne _ hj hj' ↦ ?_
+  · rw [hintEx, List.mem_singleton] at he
+    subst he
+    exact ⟨H.hintMapped, H.hintReads.1⟩
+  · rw [hintEx, List.mem_singleton] at he
+    subst he
+    exact H.hint_apart
+  · have h1 := (List.getElem?_eq_some_iff.mp hj).1
+    have h2 := (List.getElem?_eq_some_iff.mp hj').1
+    simp only [hintEx, List.length_singleton] at h1 h2
+    omega
+
+/-- **The machine at a hint handler's entry matches `hintS`.** -/
+theorem HintPre.entry_match (H : HintPre c s L i n hp sp h sid m) (ret : BitVec 64) :
+    Match (c.env m (hintEx hp i) [5] ret) hintS m := by
+  have h5 : (c.env m (hintEx hp i) [5] ret).regions[5]? = some (hintAt hp i, 40) := rfl
+  have h2 : (c.env m (hintEx hp i) [5] ret).regions[2]? = some (c.ma, memBytes) := rfl
+  refine H.on.handler_match (ex := hintEx hp i) (ro := [5]) (ret := ret)
+    (regs := [(.r14, .ptr 5 0), (.rbp, .ptr 2 0)]) (ws := []) (al := []) (labs := []) (bd := [])
+    (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil) ?_
+    (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil)
+  intro p hp'
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hp'
+  rcases hp' with rfl | rfl
+  · exact H.r14.trans ((eval_ptr h5 0).trans (BitVec.add_zero _)).symm
+  · exact H.rbp.trans ((eval_ptr h2 0).trans (BitVec.add_zero _)).symm
+
+end
+
+end
+
+end ProverX64V3Clmul.Execute.WalkMem
