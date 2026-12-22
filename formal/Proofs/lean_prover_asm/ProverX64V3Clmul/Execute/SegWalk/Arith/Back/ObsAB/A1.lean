@@ -130,6 +130,122 @@ theorem from_CA1 (hp : Placed code k) (P : r.Pre) (hA : AtP k r CA1 (QCA1 r) g s
         toNat_ofNat_lt (by have := stateCode_lt (r.s.slot r.aa).1.state; omega)]
       exact Nat.mod_eq_of_lt (stateCode_lt _)
 
+/-! ## The page and the slot -/
+
+omit [Host] in
+theorem pageCells_eq : pageCells = 65536 := by unfold pageCells; rfl
+
+omit [Host] in
+theorem cellAddr_eq (pg : Nat → BitVec 64) (c : Nat) :
+    cellAddr pg c = pg (c / 65536) + BitVec.ofNat 64 (32 * (c % 65536)) := by
+  unfold cellAddr cellBytes; rw [pageCells_eq]
+
+omit [Host] in
+theorem ofNat_toNat (x : BitVec 64) : BitVec.ofNat 64 x.toNat = x := by
+  apply BitVec.eq_of_toNat_eq; simp
+
+omit [Host] in
+theorem nat_lt_of_wordAt8 {d : DataMem} {a : BitVec 64} {v : Nat} (h : WordAt d a 8 v) :
+    v < 2 ^ 64 := lt_of_lt_of_eq (wordAt_lt h) (by norm_num)
+
+/-- **From `E1`**: the page's bound; the page table's slot, or the bounds panic. -/
+theorem from_E1 (hp : Placed code k) (P : r.Pre) (hA : AtP k r E1 (QE1 r) g st)
+    (hnext : ∀ {g' st'}, AtP k r PA1 (QPA1 r) g' st' → Eventually (step1 Host.exe) (TA k r) st') :
+    Eventually (step1 Host.exe) (TA k r) st := by
+  obtain ⟨hg, M, hin1⟩ := hA.p
+  obtain ⟨σ1, h1, tb1, H, hF⟩ := M.held
+  have W := segWords H
+  have hown : r.s.own r.aa = true := by simp [SegMem.own, hin1]
+  have hx := lo_aa P hA
+  have hn := nat_lt_of_wordAt8 W.2.1
+  have hL := seg_load (k := k) (A := E1) E1_ok.rs hg W.2.1
+  have hpage := pageLt_eval (env := E1.envAt k g st.data) hx hL hn
+  have hpt : (Sym.load 1 72 8).eval (E1.envAt k g st.data) = r.c.pgt := by
+    rw [seg_load E1_ok.rs hg W.1, ofNat_toNat]
+  refine hA.walk hp wE1 ⟨trivial, trivial, trivial⟩ ⟨fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, trivial⟩
+  · -- the page past the table: the bounds panic
+    obtain ⟨hm, -, hpc⟩ := hl
+    exact (panic_leaf hp hA E1_ok.rs hg hF.mapped hF.noWrap hm panic_rsp.1 hpc).mono
+      fun _ h ↦ .inr h
+  · obtain ⟨hm, hc, hpc⟩ := hl
+    have h0 : (SBool.not (SBool.cmp .ult .W64 (hiS 12) (.load 1 80 8))).eval
+        (E1.envAt k g st.data) = false := hc.1
+    simp only [SBool.eval] at h0
+    rw [show (CmpOp.apply .ult .W64 ((hiS 12).eval (E1.envAt k g st.data))
+      ((Sym.load 1 80 8).eval (E1.envAt k g st.data))) = decide (r.aa / 65536 < r.c.n)
+      from hpage] at h0
+    have hi : r.aa / 65536 < r.c.n := by simpa using h0
+    have hk := leaf_kept' hA hm
+    have hsame := leaf_none hA hm wr_none.2.1
+    have hg' : r.Gh (gOf (σslot 12) (E1.envAt k g st.data)) := gh_of hg ⟨rfl, rfl, rfl, rfl⟩
+    have h60 : gOf (σslot 12) (E1.envAt k g st.data) 60 =
+        r.c.pgt + BitVec.ofNat 64 (8 * (r.aa / 65536)) := slotS_eval hx hpt
+    have h70 : gOf (σslot 12) (E1.envAt k g st.data) 70 = r.c.pgt := hpt
+    obtain ⟨rm, rn, rf, rs⟩ := slot_region H hF hi
+    refine hnext (AtP.step (B := PA1) (σ := σslot 12) (p := 2) hA hm hpc ok_E1_PA1.1 E1_ok PA1_ok
+      (fresh_3 PA1_ok.rs hg' (by rw [h60]; exact rm.of_kept hk) (by rw [h60]; exact rn)
+        (by rw [h60]; exact rf) (by rw [h60]; exact rs)) ?_ hg'
+      fun hr hdf h12 hbp ↦ ⟨hg', MulMid.frame P.op M hk (fun p _ ↦ hsame p) hr (hdf.trans M.df)
+        h12 hbp, hown, hi, h60⟩)
+    intro q hq
+    simp only [PA1, mk, List.mem_singleton] at hq
+    subst hq
+    show (slotS (.var 70) 12).eval _ = _ + BitVec.ofInt 64 0
+    rw [base2 PA1_ok.rs, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero, h60]
+    exact slotS_eval (by show Lo32 (gOf (σslot 12) (E1.envAt k g st.data) 12) _
+                         rw [gOf_var rfl]; exact hx) h70
+
+/-- **An own cell's address** `ptr + 32 (c % 2^16)` (`cellA`), the page's pointer at region 2. -/
+theorem cellA_eval {A : Cut2} {d : MachineData} {v c : Nat} {ptr : BitVec 64}
+    (hp : (Sym.load 2 0 8).eval (A.envAt k g d) = ptr)
+    (hv : (A.envAt k g d).vars v = BitVec.ofNat 64 c) (hc : c < 2 ^ 64) :
+    (cellA v).eval (A.envAt k g d) = ptr + BitVec.ofNat 64 (32 * (c % 65536)) := by
+  show BinOp.apply .add .W64 ((Sym.load 2 0 8).eval _) ((offS v).eval _) = _
+  rw [hp, offS_eval hv hc]
+  simp only [BinOp.apply, low_W64, ext_W64]
+
+/-- **From `PA1`**: the page's pointer, the cell. -/
+theorem from_PA1 (hp : Placed code k) (P : r.Pre) (hA : AtP k r PA1 (QPA1 r) g st)
+    (hnext : ∀ {g' st'}, AtP k r CA1 (QCA1 r) g' st' → Eventually (step1 Host.exe) (TA k r) st') :
+    Eventually (step1 Host.exe) (TA k r) st := by
+  obtain ⟨hg, M, hown, hi, h60⟩ := hA.p
+  obtain ⟨σ1, h1, tb1, H, hF⟩ := M.held
+  obtain ⟨hslot, -, -⟩ := slot_own H hown hi
+  have hptr : (Sym.load 2 0 8).eval (PA1.envAt k g st.data) = r.c.pg (r.aa / 65536) := by
+    have hw : WordAt st.data.dmem (g 60 + BitVec.ofNat 64 0) 8 (r.c.pg (r.aa / 65536)).toNat := by
+      rw [h60, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero, ← pageCells_eq]
+      exact hslot
+    rw [Get.load_of (base2 PA1_ok.rs) hw, ofNat_toNat]
+  have haa : r.aa < 2 ^ 64 := by
+    have := P.pre.aaLt; unfold ProverAsm.Model.Execute.maxCells at this; omega
+  have hcell : (cellA 56).eval (PA1.envAt k g st.data) = cellAddr r.c.pg r.aa :=
+    (cellA_eval hptr hg.aa haa).trans (cellAddr_eq _ _).symm
+  refine hA.walk hp wPA1 ⟨trivial, trivial⟩ ⟨fun st1 hl ↦ ?_, trivial⟩
+  obtain ⟨hm, -, hpc⟩ := hl
+  have hk := leaf_kept' hA hm
+  have hsame := leaf_none hA hm wr_none.2.2.1
+  have hg' : r.Gh (gOf (σcell 56) (PA1.envAt k g st.data)) := gh_of hg ⟨rfl, rfl, rfl, rfl⟩
+  have h63 : gOf (σcell 56) (PA1.envAt k g st.data) 63 = cellAddr r.c.pg r.aa := hcell
+  have h71 : gOf (σcell 56) (PA1.envAt k g st.data) 71 = r.c.pg (r.aa / 65536) := hptr
+  have h56 : gOf (σcell 56) (PA1.envAt k g st.data) 56 = BitVec.ofNat 64 r.aa := hg'.aa
+  obtain ⟨rm, rn, rf, rs⟩ := cell_region H hF hi
+  refine hnext (AtP.step (B := CA1) (σ := σcell 56) (p := 2) hA hm hpc ok_PA1_CA1.1 PA1_ok CA1_ok
+    (fresh_3 CA1_ok.rs hg' (by rw [h63]; exact rm.of_kept hk) (by rw [h63]; exact rn)
+      (by rw [h63]; exact rf) (by rw [h63]; exact rs)) ?_ hg'
+    fun hr hdf h12 hbp ↦ ⟨hg', MulMid.frame P.op M hk (fun p _ ↦ hsame p) hr (hdf.trans M.df)
+      h12 hbp, hown, hi, h63⟩)
+  intro q hq
+  simp only [CA1, mk, cellAl, List.mem_cons, List.not_mem_nil, or_false] at hq
+  rcases hq with rfl | rfl <;> dsimp only <;>
+    rw [base2 CA1_ok.rs, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero, h63,
+      cellAddr_eq]
+  · rw [eval_mkAdd64, offS_eval (env := CA1.envAt k (gOf (σcell 56) (PA1.envAt k g st.data)) st1.data) (by rw [envAt_vars]; exact h56) haa]
+    exact congrArg (· + _) h71
+  · rw [eval_mkAdd64, eval_mkBin, offS_eval (env := CA1.envAt k (gOf (σcell 56) (PA1.envAt k g st.data)) st1.data) (by rw [envAt_vars]; exact h56) haa]
+    show _ + BinOp.apply .mul .W64 _ (BitVec.ofNat 64 1) = _
+    simp only [BinOp.apply, low_W64, ext_W64, BitVec.mul_one]
+    exact congrArg (· + _) h71
+
 end
 
 end ProverX64V3Clmul.Execute.SegWalk.Arith.Back.ObsAB
