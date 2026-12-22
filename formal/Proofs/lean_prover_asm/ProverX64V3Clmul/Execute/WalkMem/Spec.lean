@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.HeadPass
 public import ProverX64V3Clmul.Execute.WalkMem.Next
 public import ProverX64V3Clmul.Execute.WalkMem.Back
 public import ProverX64V3Clmul.Execute.WalkMem.Disp
+public import ProverX64V3Clmul.Execute.WalkMem.EndsErr
 
 /-!
 # `walk::<Mem>` meets its contract (x86-64)
@@ -57,8 +58,26 @@ theorem walk_spec_of_ends [Host] {K : MemWalkKit} {rt : Runtime} {S k : Nat}
     WalkMemSpec K rt S :=
   walk_spec hpl (pieces_of_ends hpl hnew hext hbaby E) hok
 
+/-- **`Pieces.entry`**: the prologue, from `WalkMemPre` to the loop's head. -/
+def EntryOk [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) (k : Nat) : Prop :=
+  ∀ σ plan prog x es stop bl tb m, WalkMemPre K rt S σ plan prog x es stop bl tb m →
+    Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨ ∃ (c : Ctx) (L : Nat),
+      c.K = K ∧ c.rt = rt ∧ c.S = S ∧ c.m0 = m ∧ c.plan = plan ∧ c.prog = prog ∧ c.stop = stop ∧
+      HeadSt k c ⟨σ, x, es, bl, tb⟩ L x.2.1.steps st) ⟨m, Host.addrOf k⟩
+
+/-- **`walk::<Mem>` meets its contract**, its code at `k`, given the prologue (`EntryOk`), the
+handlers (`HandlerOk`), and its callees' contracts: `ExecError::new`, `GPow::extend`,
+`drop_glue::<RowSet>` (`Glue.RowSetDropSpec`), `free`; `TABLE`'s blocks not empty. -/
+theorem walk_mem_spec [Host] {K : MemWalkKit} {rt : Runtime} {S k : Nat}
+    (hpl : Placed ExecuteMem.code k) (hentry : EntryOk K rt S k) (hok : ∀ h, HandlerOk K rt S h)
+    (hnew : ExecErrorNewSpec rt S) (hext : MemExtendSpec rt S) (hdrop : Glue.RowSetDropSpec rt S)
+    (hfree : FreeSpec rt S) (hbaby : BabyBlocksPos) :
+    WalkMemSpec K rt S :=
+  walk_spec_of_ends hpl hnew hext hbaby ⟨hentry, exit_piece hpl hdrop, err_piece hpl hfree⟩ hok
+
 end
 
 #guard_axioms walk_spec_of_ends
+#guard_axioms walk_mem_spec
 
 end ProverX64V3Clmul.Execute.WalkMem

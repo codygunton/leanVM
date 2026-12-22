@@ -833,4 +833,6 @@ theorem exit_piece {K : MemWalkKit} {rt : Runtime} {S : Nat} (hpl : Placed Execu
 
 end
 
+#guard_axioms exit_piece
+
 end ProverX64V3Clmul.Execute.WalkMem
