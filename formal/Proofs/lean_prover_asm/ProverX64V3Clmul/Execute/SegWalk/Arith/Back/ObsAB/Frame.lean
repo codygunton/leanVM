@@ -137,8 +137,9 @@ theorem entry_match (P : r.Pre) {B : Cut2} (hB : B = E1 ∨ B = E2) :
 
 /-- **The entry is at an entry cut** (`E1` at 6275, `E2` at 6287), the facts `Q` given. -/
 theorem entry_at (P : r.Pre) {B : Cut2} (hB : B = E1 ∨ B = E2)
+    {Hh : (Nat → BitVec 64) → BitVec 64 → Prop}
     {Q : (Nat → BitVec 64) → MachineData → Prop} (hQ : Q r.gE r.m) :
-    At2 k r.m 8 (Out r.ctx) NoH B Q r.gE ⟨r.m, Host.addrOf (k + B.i)⟩ where
+    At2 k r.m 8 (Out r.ctx) Hh B Q r.gE ⟨r.m, Host.addrOf (k + B.i)⟩ where
   pc := rfl
   fixed := gE_fixed P
   wf := entry_wf P (by rcases hB with rfl | rfl <;> rfl) (gE_gh P)

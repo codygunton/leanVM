@@ -166,12 +166,12 @@ theorem panic_leaf (hp : Placed ProverX64V3Clmul.Execute.SegmentsSegment.code k)
 
 /-- **The frame bytes the observes write**: a call's return slot (`R - 8`) and `a`'s code at
 `64(%rsp)`. -/
-def FrW (r : PC) (p : BitVec 64) : Prop :=
+@[expose] def FrW (r : PC) (p : BitVec 64) : Prop :=
   (r.c.R.toNat - 8 ≤ p.toNat ∧ p.toNat < r.c.R.toNat) ∨
     (r.c.R.toNat + 64 ≤ p.toNat ∧ p.toNat < r.c.R.toNat + 68)
 
 /-- The handler's context with the piece's entry. -/
-def ctxO (r : PC) : OpCtx := { r.c with toHCtx := r.ctx }
+@[expose] def ctxO (r : PC) : OpCtx := { r.c with toHCtx := r.ctx }
 
 theorem Pre.hfO (P : r.Pre) : HFrame r.ctxO.toHCtx := P.hf
 
