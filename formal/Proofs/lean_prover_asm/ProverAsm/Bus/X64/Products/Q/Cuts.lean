@@ -55,8 +55,7 @@ layers' loop's words (`BIN.wLoop`: `ps`, `D` (ghost 26), the result, the layers'
 `retT`'s directive. -/
 def qcut (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (rs : List (Nat × Nat) := [])
     (al : List (Sym × Nat × Int) := []) (ro born : List Nat := []) (task : Sym := .lit 0) : Cut2 :=
-  let c := BIN.cutB i regs (BIN.wLoop ++ words) (R.psR ++ rs) (R.psA ++ al) ro born
-  { c with ret := (retT.lookup i).getD 0, words := c.words.map fun w ↦ if w.r = 24 then { w with v := task } else w }
+  BIN.cutB i regs (BIN.wLoop ++ words) (R.psR ++ rs) (R.psA ++ al) ro born ((retT.lookup i).getD 0) [] task
 
 /-- **A cut at a call** (directive `i`, returning to `i + 1`), on a walk from `A` whose leaf there is
 `S`: `A`'s regions and facts, and the registers, vector registers and words of `S` that `A`'s ghosts and
