@@ -1,0 +1,214 @@
+module
+
+public import ProverX64V3Clmul.Execute.WalkMem.Bridge
+public import ProverX64V3Clmul.Execute.WalkMem.Callees
+public import ProverX64V3Clmul.Execute.WalkMem.ErrCopy
+public import ProverX64V3Clmul.Execute.WalkMem.Leaf
+
+/-!
+# `walk::<Mem>`'s inlined `Machine::put` of one cell (x86-64): the code's shape
+
+Every hint handler of `walk::<Mem>` inlines `Mem`'s `Machine::put` (`execute.rs:688`) of a cell `a`
+and a word `v` staged in the frame (`q(%rsp)`, three lanes), as in `FieldLimbs`' limb `0`
+(directives of `ExecuteMem.code`):
+
+| directive | what |
+|---|---|
+| `3155` (`.LBB484_529`) | `iG`: `Mem::grow(ma, a)` (`3159`), back at `jG = 3160`, then the lookup |
+| `1793` (`.LBB484_288`) | `iL`: the page's entry (its bound's panic), the cell's state byte; written: the word compared (`cmpq %rbp, (%rax)`, `cmpq $0, 8(%rax)`, `cmpq $0, 16(%rax)`), another one `iC`; else the store (`1813`) |
+| `1821` | `iA`: the cell written, CL whether it was linked |
+| `1822`–`1824` | CL `1`: `Mem::spread(144(%rsp), ma, a, q(%rsp))` (`.LBB484_530`, `3167`), back at `jS = 3168`; else `iN = 1825` |
+| `3168`–`3170` | the spread's `Ok` (`-1` at `144(%rsp)`): `iN2 = 3171`; else `.LBB484_1185` stages the error at `752(%rsp)` and falls into `iE = 8144` |
+| `3135` (`.LBB484_527`) | `iC`: `Mem::conflict(144(%rsp), ma, a, q(%rsp))` (`3142`), back at `jC = 3143`, the error's bytes `9` on staged at `464(%rsp)`; its `Ok`, never, `iCok = 1822`; else `iSt = 8118` (`.LBB484_1179`) |
+| `8118`, `8144` | the error staged at `752(%rsp)`, then written to the result (`.LBB484_1186`), the error exit `7658` |
+
+`PutCode` names these directives and registers for one copy of the code, and the checks below
+(`Bool`s, decided at each copy) state what the walks between them must do.
+-/
+
+namespace ProverX64V3Clmul.Execute.WalkMem.E2
+
+open NativeRustcX64 NativeRustcX64.Sym
+
+@[expose] public section
+
+/-- The page table's entry of the cell in `r`: the table's pointer (`8` of the `Mem`) plus
+`8 (r >> 16)` (`movl %ebx, %r12d; shrl $16, %r12d; movq 8(%r13), %rax; movq (%rax,%r12,8), %rdx`,
+directives `1794`–`1801`). -/
+def ptA (r : Reg64) : Sym :=
+  .bin .add .W64 (.load 2 8 8) (.bin .mul .W64 (.bin .shr .W32 (.un .trunc .W32 (.reg r)) (.lit 16))
+    (.lit 8))
+
+/-- The cell `r`'s address in its page (region `pr`): `32 (r & 0xFFFF)` past the page, `r` a
+`u32` zero-extended (`movzwl %bx, %ecx; shll $5, %ecx; leaq (%rdx,%rcx), %rax`). -/
+def cellA (pr : Nat) (r : Reg64) : Sym :=
+  .bin .add .W64 (.load pr 0 8) (.bin .shl .W32 (.un (.zext .W16) .W32 (.reg r)) (.lit 5))
+
+/-- At a put's lookup: the `Mem` in `mr`, the cell in `r`; region `5` the page's entry (read-only),
+`6` the cell's 32 bytes. -/
+def lookS (mr r : Reg64) : SState :=
+  handlerS [8, 32] [5] [(mr, .ptr 2 0)] [] [(ptA r, 5, 0), (cellA 5 r, 6, 0)]
+
+/-- No extra region. -/
+def putS0 : SState := handlerS [] [] [] []
+
+/-- **One copy of the inlined put**: its directives, its registers, the frame slot of its word. -/
+structure PutCode where
+  /-- `Mem::grow`'s block and its call's return. -/
+  iG : Nat
+  jG : Nat
+  /-- The lookup. -/
+  iL : Nat
+  /-- The store's cut: the cell written, CL whether it was linked. -/
+  iA : Nat
+  /-- `Mem::conflict`'s block, its call's return, the return's `Ok` branch (never taken), the
+  error's second staging (`.LBB484_1179`). -/
+  iC : Nat
+  jC : Nat
+  iCok : Nat
+  iSt : Nat
+  /-- The error's exit block (`.LBB484_1186`). -/
+  iE : Nat
+  /-- `Mem::spread`'s return. -/
+  jS : Nat
+  /-- The handler's continuations: the cell was not linked; `Mem::spread` returned `Ok`. -/
+  iN : Nat
+  iN2 : Nat
+  /-- The word's frame slot: its lanes at `q(%rsp)`, `q + 8`, `q + 16` (region `0`'s `q + 8` on). -/
+  q : Nat
+  /-- The lookup's cell and `Mem` registers. -/
+  r : Reg64
+  mr : Reg64
+  /-- The calls' cell register: EDX its low half. -/
+  rr : Reg64
+  /-- The staged error's registers: its first word, its byte `8`. -/
+  ra : Reg64
+  rb : Reg64
+  /-- What the lookup compares the cell's lanes `0`, `8`, `16` with. -/
+  e0 : Sym
+  e8 : Sym
+  e16 : Sym
+  /-- The registers every walk of the put keeps. -/
+  rs : List Reg64
+  /-- The registers only the grow's walks keep (the lookup reads them). -/
+  rl : List Reg64
+  /-- The registers that hold the `Mem` at the continuations. -/
+  rm : List Reg64
+
+/-! ## The walks' conditions -/
+
+/-- The cell's state is `2` (written). -/
+def stateC : SBool := .cmp .eq .W8 (.un (.zext .W8) .W32 (.load 6 28 1)) (.lit 2)
+
+/-- The cell's lane at `o` is `e`. -/
+def laneC (o : Nat) (e : Sym) : SBool := .cmp .eq .W64 (.load 6 o 8) e
+
+/-- CL is `1`: the cell was linked. -/
+def linkC : SBool := .cmp .eq .W8 (.reg .rcx) (.lit 1)
+
+/-- Slot `144`'s first word is `-1`: the call's `Ok`. -/
+def okC : SBool := .cmp .eq .W64 (.load 0 152 8) (.lit 18446744073709551615)
+
+/-- The `linked` flag the store leaves in CL: the state byte, its low byte `state == 1`. -/
+def lkRcx : Sym :=
+  .bin .merge .W8 (.un (.zext .W8) .W32 (.load 6 28 1))
+    (.ite (.cmp .eq .W8 (.un (.zext .W8) .W32 (.load 6 28 1)) (.lit 1)) (.lit 1) (.lit 0))
+
+/-! ## The checks -/
+
+/-- The state keeps the registers `rs`. -/
+def keepsRegs (rs : List Reg64) (S : SState) : Bool := rs.all fun x ↦ S.reg x == some (.reg x)
+
+/-- A leaf that calls a stop entry (a panic). -/
+def stopLeaf (lf : Leaf) : Bool :=
+  match lf.stop with
+  | .call l _ => ProverAsm.Runtime.stopEntries.contains l
+  | _ => false
+
+/-- What a lane's comparand may be: a kept register, a literal, a frame word past slot `248`. -/
+def laneSymOk (P : PutCode) : Sym → Bool
+  | .reg x => (P.rs ++ P.rl).contains x
+  | .lit _ => true
+  | .load 0 o 8 => decide (256 ≤ o) && decide (o + 8 ≤ frameBytes)
+  | _ => false
+
+/-- The registers of the `Mem` at a continuation: the `Mem`'s pointer, or `mr` kept. -/
+def memRegs (P : PutCode) (S : SState) : Bool :=
+  P.rm.all fun x ↦ S.reg x == some (.ptr 2 0) || (S.reg x == some (.reg x) && x == P.mr)
+
+/-- A leaf that wrote nothing, RSP `R`, the registers `rs` kept. -/
+def quietLeaf (rs : List Reg64) (S : SState) : Bool :=
+  S.mem == [] && S.reg .rsp == some (.ptr 0 8) && keepsRegs rs S
+
+/-- **The lookup's leaves**: a panic; another word written in the cell (`iC`, nothing stored); or
+the store (`iA`): the word's lanes from the frame's `q`, the state `2`, the count untouched, CL the
+old state's `linked`. -/
+def lookLeafOk (P : PutCode) (lf : Leaf) : Bool :=
+  stopLeaf lf ||
+  (lf.stop == .at P.iC && lf.conds.contains (.not stateC, false) &&
+    ([(0, P.e0), (8, P.e8), (16, P.e16)].any fun oe ↦ lf.conds.contains (.not (laneC oe.1 oe.2), true)) &&
+    quietLeaf (P.rs ++ P.rl) lf.S) ||
+  (lf.stop == .at P.iA &&
+    (lf.conds.contains (.not stateC, true) ||
+      [(0, P.e0), (8, P.e8), (16, P.e16)].all fun oe ↦
+        lf.conds.contains (.not (laneC oe.1 oe.2), false)) &&
+    writesWithin lf.S [(6, 0, 24), (6, 28, 29)] &&
+    ((List.range 8).all fun i ↦ findWrite 6 (0 + i) lf.S.mem == some (.load 0 (P.q + 8) 8, i)) &&
+    ((List.range 8).all fun i ↦ findWrite 6 (8 + i) lf.S.mem == some (.load 0 (P.q + 16) 8, i)) &&
+    ((List.range 8).all fun i ↦ findWrite 6 (16 + i) lf.S.mem == some (.load 0 (P.q + 24) 8, i)) &&
+    ((List.range 4).all fun i ↦ findWrite 6 (24 + i) lf.S.mem == none) &&
+    findWrite 6 28 lf.S.mem == some (.lit 2, 0) &&
+    lf.S.reg .rsp == some (.ptr 0 8) && lf.S.reg .rcx == some lkRcx && keepsRegs P.rs lf.S)
+
+/-- **A call of `Mem::conflict` or `Mem::spread`** (`out`, `self`, `c`, `&v`): the return address
+the only write; RDI `144(%rsp)`, RSI the `Mem`, EDX `rr`'s low half, RCX the word's slot. -/
+def errCallOk (P : PutCode) (hl : Bool) (S : SState) : Bool :=
+  writesWithin S [(0, 0, 8)] && frameFree hl [] [(0, 0, 8)] && S.reg .rsp == some (.ptr 0 0) &&
+    S.reg .rdi == some (.ptr 0 152) &&
+    (S.reg .rsi == some (.ptr 2 0) || (S.reg .rsi == some (.reg P.mr) && P.rs.contains P.mr)) &&
+    S.reg .rdx == some (.un .trunc .W32 (.reg P.rr)) && S.reg .rcx == some (.ptr 0 (P.q + 8)) &&
+    keepsRegs P.rs S
+
+/-- **`Mem::grow(ma, a)`'s call**: the return address the only write; RDI `mr`, RSI `r`. -/
+def growOk (P : PutCode) (hl : Bool) (S : SState) : Bool :=
+  writesWithin S [(0, 0, 8)] && frameFree hl [] [(0, 0, 8)] && S.reg .rsp == some (.ptr 0 0) &&
+    S.reg .rdi == some (.reg P.mr) && S.reg .rsi == some (.reg P.r) && keepsRegs (P.rs ++ P.rl) S
+
+/-- **The error staged from slot `144`** (`ErrStaged.of_leaf`): `ra` its first word, `rb` its
+byte `8`, its bytes `9` on copied to region `0`'s `o`; only those written. -/
+def stagedOk (P : PutCode) (hl : Bool) (o : Nat) (S : SState) : Bool :=
+  S.reg P.ra == some (.load 0 152 8) && S.reg P.rb == some (.un (.zext .W8) .W32 (.load 0 160 1)) &&
+    copiesAt S.mem 0 o 95 161 && writesWithin S [(0, o, o + 95)] &&
+    frameFree hl [] [(0, o, o + 95)] && S.reg .rsp == some (.ptr 0 8)
+
+/-- **After the store** (`iA`): CL `1`, `Mem::spread`'s call; else the continuation `iN`. -/
+def afterLeafOk (P : PutCode) (hl : Bool) (lf : Leaf) : Bool :=
+  (lf.stop == .call memSpreadLabel P.jS && lf.conds.contains (linkC, true) && errCallOk P hl lf.S &&
+    lf.S.mem == [⟨0, 0, 8, .retAddr⟩]) ||
+  (lf.stop == .at P.iN && lf.conds.contains (linkC, false) && quietLeaf P.rs lf.S && memRegs P lf.S)
+
+/-- **Back from `Mem::conflict`**: its `Ok`, never; else the error staged at `464(%rsp)`, then
+`iSt`. -/
+def confRetOk (P : PutCode) (hl : Bool) (lf : Leaf) : Bool :=
+  (lf.stop == .at P.iCok && lf.conds.contains (okC, true)) ||
+  (lf.stop == .at P.iSt && stagedOk P hl 472 lf.S)
+
+/-- **Back from `Mem::spread`**: its `Ok`, the continuation `iN2`; else the error staged at
+`752(%rsp)`, then `iE`. -/
+def spreadRetOk (P : PutCode) (hl : Bool) (lf : Leaf) : Bool :=
+  (lf.stop == .at P.iN2 && (lf.conds.contains (okC, true) || lf.conds.contains (.not okC, false)) &&
+    quietLeaf P.rs lf.S && memRegs P lf.S) ||
+  (lf.stop == .at P.iE && (lf.conds.contains (okC, false) || lf.conds.contains (.not okC, true)) &&
+    stagedOk P hl 760 lf.S)
+
+/-- **The put's registers and slot**: the lookup's and the calls' registers kept as they need,
+the word's slot past `144(%rsp)`'s result and in the frame, its lanes' comparands well formed. -/
+def PutCode.wf (P : PutCode) : Bool :=
+  (P.rs ++ P.rl).contains P.mr && (P.rs ++ P.rl).contains P.r && P.rs.contains P.rr &&
+    decide (248 ≤ P.q) && decide (P.q + 32 ≤ frameBytes) &&
+    laneSymOk P P.e0 && laneSymOk P P.e8 && laneSymOk P P.e16 &&
+    (P.rs ++ P.rl).all (fun x ↦ calleeSaved x) && P.rs.all (fun x ↦ x != .rsp)
+
+end
+
+end ProverX64V3Clmul.Execute.WalkMem.E2
