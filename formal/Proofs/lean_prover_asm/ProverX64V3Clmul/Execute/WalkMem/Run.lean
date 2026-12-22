@@ -77,6 +77,7 @@ theorem wordAt_keep {d d' : DataMem} {a : BitVec 64} {n v : Nat} (h : WordAt d a
 section
 variable [Host] {c : Ctx} {hl : Bool} {m m' : MachineData}
 
+omit [Host] in
 theorem IterLocals.keep {pc steps fp : Nat} (h : IterLocals c pc steps fp m.dmem)
     (hk : KeepsLocals c hl m m') : IterLocals c pc steps fp m'.dmem := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := h
@@ -88,8 +89,9 @@ theorem IterLocals.keep {pc steps fp : Nat} (h : IterLocals c pc steps fp m.dmem
     wordAt_keep h5 fun p hp ↦ hk p (.inr (.inl (.inr (.inr (.inr (.inr (.inl hp))))))),
     wordAt_keep h6 fun p hp ↦ hk p (.inr (.inl (.inr (.inr (.inr (.inr (.inr (.inl hp)))))))),
     wordAt_keep h7 fun p hp ↦ hk p (.inr (.inl (.inr (.inr (.inr (.inr (.inr (.inr (.inl hp))))))))),
-    wordAt_keep h8 fun p hp ↦ hk p (.inr (.inl (.inr (.inr (.inr (.inr (.inr (.inr (.inr hp))))))))))⟩
+    wordAt_keep h8 fun p hp ↦ hk p (.inr (.inl (.inr (.inr (.inr (.inr (.inr (.inr (.inr (hp))))))))))⟩
 
+omit [Host] in
 theorem HintLoop.keep {i n : Nat} {hp sp : BitVec 64} (h : HintLoop c i n hp sp m.dmem)
     (hk : KeepsLocals c true m m') : HintLoop c i n hp sp m'.dmem := by
   obtain ⟨h1, h2, h3, h4⟩ := h
@@ -106,10 +108,13 @@ end
 section
 variable [Host] {k : Nat} {c : Ctx} {a : Start} {L : Nat}
 
+omit [Host] in
 theorem hintTag_lt (h : RHint) : hintTag h < 16 := by cases h <;> simp [hintTag]
 
+omit [Host] in
 theorem opTag_lt (op : Op) : opTag op < 6 := by cases op <;> simp [opTag]
 
+omit [Host] in
 /-- A machine state at the pc it names. -/
 theorem state_eta {st : MachineState} {pc : Int64} (h : st.pc = pc) : st = ⟨st.data, pc⟩ := by
   cases st; simp only at h; subst h; rfl
@@ -140,7 +145,7 @@ theorem hint_step (hok : ∀ t : Fin 16, HintOk t) (hpl : Placed ExecuteMem.code
       refine hints_error hi hup ?_
       rw [hh]
       exact hrun
-    obtain ⟨e, he⟩ := walk_hintErr (prog := c.prog) pass.head pass.notReached
+    obtain ⟨e, he⟩ := walk_hintErr pass.head pass.notReached
       (pass.lim.2 ▸ pass.lim.1) hf (ks := s0.ks)
     exact ⟨e, pass.rel.1 ▸ he⟩
   · exact .inr (.inr hstop)
@@ -155,13 +160,13 @@ theorem hints_run {K : MemWalkKit} {rt : Runtime} {S : Nat} (hP : Pieces K rt S 
   intro f
   induction f with
   | zero =>
-    intro i st hf hS
-    obtain ⟨-, l, -, -, -, -, hi, -, hl, -⟩ := hS
+    intro i st hf hH
+    obtain ⟨-, l, -, -, -, -, hi, -, hl, -⟩ := hH
     rw [hintsAt_of hl] at hf
     omega
   | succ f ih =>
-    intro i st hf hS
-    refine (hint_step hok hpl hS).bind fun st1 h1 ↦ ?_
+    intro i st hf hH
+    refine (hint_step hok hpl hH).bind fun st1 h1 ↦ ?_
     rcases h1 with h1 | h1 | h1
     · refine (hP.next c a L s0 i st1 hK hrt hS h1).bind fun st2 h2 ↦ ?_
       rcases h2 with h2 | h2 | h2
@@ -186,14 +191,14 @@ theorem op_step (hok : ∀ t : Fin 6, OpOk t) (hpl : Placed ExecuteMem.code k) {
   have hpc0 : s.r.pc = s0.r.pc := by rw [hr]; exact hregs.1
   have hst0 : s.r.steps = s0.r.steps := by rw [hr]; exact hregs.2.2
   have hlim : s0.r.steps < maxSteps := pass.lim.2 ▸ pass.lim.1
-  rcases hpost with ⟨s', hon', hst, hrun, hes', hpc', hrdi, hpc1, hfp, h1232⟩ |
-    ⟨s', r', hon', hst, hrun, hsr, hes', hpc', hregs', hpclt, hfplt⟩ |
+  rcases hpost with ⟨s', hon', hst, hrun, hes', hpc', hrdi, hpc1, hfp, h1232, hcnt⟩ |
+    ⟨s', r', hon', hst, hrun, hsr, hes', hpc', hregs', hpclt, hfplt, hcnt⟩ |
     ⟨hpc', s', eb, f, hon', hst, herr, hrun⟩ | hstop
   · -- the back edge
     rw [hks, hm, hr] at hrun
     obtain ⟨hw, he⟩ := walk_pass (prog := c.prog) pass.head pass.notReached hlim hf hop hrun
     refine .inl ⟨hpc', s', pass, ⟨hw.symm.trans pass.rel.1, ?_⟩, hon', acc.step pre.on hst,
-      by rw [hrdi, hpc0], by rw [hpc1, hpc0], hfp, by rw [h1232, hst0]⟩
+      by rw [hrdi, hpc0], by rw [hpc1, hpc0], hfp, hst0 ▸ h1232, hst0 ▸ hcnt⟩
     rw [pass.rel.2, he, hes', hes, hm, hr, List.append_assoc]
     rfl
   · -- the head
@@ -201,13 +206,14 @@ theorem op_step (hok : ∀ t : Fin 6, OpOk t) (hpl : Placed ExecuteMem.code k) {
     obtain ⟨hw, he⟩ := walk_pass (prog := c.prog) pass.head pass.notReached hlim hf hop hrun
     have hsr' : s'.r = { r' with steps := s0.r.steps + 1 } := by rw [hsr, hst0]
     refine .inr (.inl ⟨hpc', s', ⟨hon', hregs', acc.step pre.on hst, ⟨?_, ?_⟩, ?_, hpclt, hfplt,
-      pass.wf⟩, by rw [hsr']⟩)
+      pass.wf, hcnt⟩, by rw [hsr']⟩)
     · rw [hsr', ← hw]; exact pass.rel.1
     · rw [pass.rel.2, he, hes', hes, hm, hr, hsr', List.append_assoc]
       rfl
-    · have := pass.lim
+    · obtain ⟨hl1, hl2⟩ := pass.lim
       rw [hsr']
-      exact ⟨this.2 ▸ le_refl _, by omega, fun _ ↦ this.2⟩
+      show maxSteps ≤ L ∧ s0.r.steps + 1 ≤ L ∧ (s0.r.steps + 1 < L → L = maxSteps)
+      exact ⟨hl2 ▸ le_refl _, by omega, fun _ ↦ hl2⟩
   · -- an error
     rw [hks, hm, hr] at hrun
     obtain ⟨e, he⟩ := walk_opErr pass.head pass.notReached hlim hf hop hrun
@@ -256,7 +262,7 @@ theorem head_run {K : MemWalkKit} {rt : Runtime} {S : Nat} (hP : Pieces K rt S k
     · exact .done _ (.inl h1)
     · exact hP.err c a L st1 hK hrt hS h1
     · exact .done _ (.inr h1)
-    · refine (hints_run hP hh hpl hK hrt hS _ 0 st1 (by omega) h1).bind fun st2 h2 ↦ ?_
+    · refine (hints_run hP hh hpl hK hrt hS (c.plan.hintsAt s0.r.pc).length 0 st1 (by omega) h1).bind fun st2 h2 ↦ ?_
       rcases h2 with h2 | h2 | h2
       · exact hdisp s0 hn st2 h2
       · exact hP.err c a L st2 hK hrt hS h2

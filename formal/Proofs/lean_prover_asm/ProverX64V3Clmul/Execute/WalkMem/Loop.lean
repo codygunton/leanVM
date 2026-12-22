@@ -63,6 +63,7 @@ structure LoopInv [Host] (c : Ctx) (a : Start) (L : Nat) (s : LS) (m : MachineDa
   pcLt : s.r.pc < 2 ^ 32
   fpLt : s.r.fp < 2 ^ 32
   wf : PlanWF c.plan
+  cnt : CountsOk s.mem s.r
 
 /-- **A pass from the head's state `s0`**: the head's tests passed. -/
 structure Pass (c : Ctx) (a : Start) (L : Nat) (s0 : LS) : Prop where
@@ -73,6 +74,7 @@ structure Pass (c : Ctx) (a : Start) (L : Nat) (s0 : LS) : Prop where
   pcLt : s0.r.pc < c.plan.prog.size
   fpLt : s0.r.fp < 2 ^ 32
   wf : PlanWF c.plan
+  cnt : CountsOk s0.mem s0.r
 
 /-- The hint loop's pointers are the pc's list's: its hints at `hp`, its streams' indices from
 `sp`. -/
@@ -135,7 +137,8 @@ def BackSt (s0 : LS) (st : MachineState) : Prop :=
   st.pc = Host.addrOf (k + 5720) ∧
   ∃ s : LS, Pass c a L s0 ∧ Rel c a { s with r := { s.r with steps := s0.r.steps + 1 } } ∧
     On c s L st.data ∧ Acc c a s [] st.data ∧ reg st.data .rdi = BitVec.ofNat 64 s0.r.pc ∧
-    s.r.pc = s0.r.pc + 1 ∧ s.r.fp < 2 ^ 32 ∧ WordAt st.data.dmem (c.slot 1232) 8 s0.r.steps
+    s.r.pc = s0.r.pc + 1 ∧ s.r.fp < 2 ^ 32 ∧ WordAt st.data.dmem (c.slot 1232) 8 s0.r.steps ∧
+    CountsOk s.mem { s.r with steps := s0.r.steps + 1 }
 
 /-- **At the error exit** (`.LBB484_1099`): the result an error owning `eb`, the model's walk
 failing. -/
