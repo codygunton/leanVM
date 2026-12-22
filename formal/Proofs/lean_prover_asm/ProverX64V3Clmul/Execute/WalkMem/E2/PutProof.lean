@@ -56,15 +56,15 @@ theorem laneSym_eval {P : PutCode} {e : Sym} (hok : laneSymOk P e = true) {m1 m 
     exact hreg x (memR_iff.mp hok)
   · rfl
   · rename_i o
-    simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
-    obtain ⟨h1, h2⟩ := hok
+    simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at hok
+    obtain ⟨⟨h0, h1⟩, h2⟩ := hok
     show (c.env m ex ro ret).load 0 o 8 = (c.env m1 [] [] 0).load 0 o 8
     unfold Env.load
     rw [E1.env_base0, E1.env_base0]
     congr 2
     refine List.map_congr_left fun i hi ↦ ?_
     have hi' := List.mem_range.mp hi
-    obtain ⟨hp, hn⟩ := frame_off hnw (o := o + i) (by omega) (by omega) (.inr (by omega))
+    obtain ⟨hp, hn⟩ := frame_off hnw (o := o + i) (by omega) (by omega) (by omega)
     exact congrArg (·.getD 0) (hfr _ hp hn)
   · cases hok
 
@@ -336,6 +336,8 @@ theorem put_cell : PutCellOk := by
   rcases hi with ⟨rfl, hlt⟩ | ⟨rfl, hge⟩
   · exact put_look hpl hC hSp hbaby hW h ha hlt (fun _ _ ↦ rfl) hr hrr hmr hv he0 he8 he16
   · exact put_growCall hpl hG hC hSp hbaby hW h ha hge hr hrr hmr hv he0 he8 he16
+
+#guard_axioms put_cell
 
 end
 
