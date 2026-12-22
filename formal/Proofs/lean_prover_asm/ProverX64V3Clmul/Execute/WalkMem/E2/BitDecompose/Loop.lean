@@ -136,6 +136,9 @@ theorem loop_run {x0 : Mem GPow} {v : E} {bb nbits : Nat}
     · exact ih (nbits - (j + 1)) (by have := hA.2.1; omega) (j + 1) st' rfl h'
     · exact .done _ h'
 
+
+#guard_axioms loop_run
+
 end
 
 end ProverX64V3Clmul.Execute.WalkMem.E2.BitDecompose

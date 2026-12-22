@@ -9,7 +9,7 @@ public meta import Elf.X64.Sym.WalkCmd
 public import ProverX64V3Clmul.Execute.WalkMem.ErrCopy
 public import ProverX64V3Clmul.Execute.WalkMem.Leaf
 public import ProverX64V3Clmul.Execute.WalkMem.E2.FieldLimbs.Walks
-public import ProverX64V3Clmul.Execute.WalkMem.E2.PutStates
+public import ProverX64V3Clmul.Execute.WalkMem.E2.PutCell
 public meta import ProverX64V3Clmul.Execute.WalkMem.E2.PutStates
 
 /-!
@@ -198,6 +198,7 @@ return `2198`, the continuation `.LBB484_356` (`2161`); the word at `1024(%rsp)`
 and two zeros. -/
 @[expose] def putBD : PutCode where
   iG := 2185
+  jP := 8090
   jG := 2190
   iL := 2130
   iA := 2158
@@ -223,49 +224,18 @@ and two zeros. -/
   rl := [.r13]
   rm := []
 
-/-! The put's walks meet `put_cell`'s checks. -/
-
-theorem putBD_wf : putBD.wf = true := by decide +kernel
-theorem putBD_G : growOk putBD true pG.S0 = true := by decide +kernel
-theorem putBD_GR : quietLeaf (putBD.rs ++ putBD.rl) pGR.S0 = true := by decide +kernel
-theorem putBD_C : errCallOk putBD true pC.S0 = true := by decide +kernel
-
-theorem putBD_L {lv : List Leaf}
-    (h : run ExecuteMem.code jt [putBD.iA, putBD.iC] putBD.iL (lookS putBD.mr putBD.r) = some lv) :
-    lv.all (lookLeafOk putBD) = true := by
-  rw [show putBD.iA = 2158 from rfl, show putBD.iC = 2166 from rfl, show putBD.iL = 2130 from rfl,
-    show putBD.mr = .r13 from rfl, show putBD.r = .r15 from rfl, pL] at h
-  cases h; decide +kernel
-
-theorem putBD_CR {lv : List Leaf}
-    (h : run ExecuteMem.code jt [putBD.iCok, putBD.iSt] putBD.jC putS0 = some lv) :
-    lv.all (confRetOk putBD true) = true := by
-  rw [show putBD.iCok = 2158 from rfl, show putBD.iSt = 7935 from rfl,
-    show putBD.jC = 2173 from rfl, pCR] at h
-  cases h; decide +kernel
-
-theorem putBD_St : copiesAt pSt.S0.mem 0 760 95 472 = true ∧
-    writesWithin pSt.S0 [(0, 760, 855)] = true ∧ frameFree true [] [(0, 760, 855)] = true ∧
-    pSt.S0.reg putBD.ra = some (.reg putBD.ra) ∧ pSt.S0.reg putBD.rb = some (.reg putBD.rb) ∧
-    pSt.S0.reg .rsp = some (.ptr 0 8) := by decide +kernel
-
-theorem putBD_E : (∀ i < 8, findWrite 1 (0 + i) pE.S0.mem = some (.reg putBD.ra, i)) ∧
-    findWrite 1 8 pE.S0.mem = some (.un .trunc .W8 (.reg putBD.rb), 0) ∧
-    copiesAt pE.S0.mem 1 9 95 760 = true ∧ writesWithin pE.S0 [(1, 0, 104)] = true ∧
-    pE.S0.reg .rsp = some (.ptr 0 8) := by decide +kernel
-
-theorem putBD_A {lv : List Leaf}
-    (h : run ExecuteMem.code jt [putBD.iN] putBD.iA putS0 = some lv) :
-    lv.all (afterLeafOk putBD true) = true := by
-  rw [show putBD.iN = 2161 from rfl, show putBD.iA = 2158 from rfl, pA] at h
-  cases h; decide +kernel
-
-theorem putBD_SR {lv : List Leaf}
-    (h : run ExecuteMem.code jt [putBD.iE, putBD.iN2] putBD.jS putS0 = some lv) :
-    lv.all (spreadRetOk putBD true) = true := by
-  rw [show putBD.iE = 7991 from rfl, show putBD.iN2 = 2161 from rfl,
-    show putBD.jS = 2198 from rfl, pSR] at h
-  cases h; decide +kernel
+/-- **The put's walks meet `put_cell`'s checks.** -/
+theorem putBD_walks : PutWalks putBD true where
+  wf := by decide +kernel
+  grow := ⟨_, pG, by decide +kernel⟩
+  growRet := ⟨_, pGR, by decide +kernel⟩
+  look := ⟨_, pL, by decide +kernel⟩
+  conf := ⟨_, pC, by decide +kernel⟩
+  confRet := ⟨_, pCR, by decide +kernel⟩
+  stage := ⟨_, pSt, by decide +kernel⟩
+  exit := ⟨_, pE, by decide +kernel⟩
+  after := ⟨_, pA, by decide +kernel⟩
+  spreadRet := ⟨_, pSR, by decide +kernel⟩
 
 end
 

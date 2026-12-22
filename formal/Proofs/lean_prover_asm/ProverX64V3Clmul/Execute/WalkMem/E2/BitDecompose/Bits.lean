@@ -95,7 +95,7 @@ variable [Host] {k : Nat} {c : Ctx} {s : LS} {L i n : Nat} {hp sp : BitVec 64} {
 
 /-- **A step keeps the bytes the plan reads**: none is the runtime's, a region's, `TABLE`'s or
 the stack's. -/
-theorem Step.reads_kept {s' : LS} {L' : Nat} {eb : List Region} {m' : MachineData}
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.Step.reads_kept {s' : LS} {L' : Nat} {eb : List Region} {m' : MachineData}
     (h : Step c s s' eb m m') (hon : On c s L m) (hon' : On c s' L' m') {p : BitVec 64}
     (hp : c.K.reads p) : m'.dmem.get? p = m.dmem.get? p := by
   refine h.frame.2.2.2.1 p fun hw ↦ ?_
@@ -137,6 +137,9 @@ theorem stack_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt 
         (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))).mono
         fun st hf ↦ .inr (.inl ⟨_, hbb, EndAt.of_fault hon0 hon hstep kl ⟨rfl, rfl⟩ hf rfl rfl⟩)
   · cases hb'
+
+
+#guard_axioms stack_step
 
 end
 

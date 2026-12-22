@@ -96,7 +96,7 @@ theorem put_store (x : Mem T) {a : Nat} {v : E} (h : a < x.used)
   by_cases hl : (x.cells a).state = .linked
   · simp only [hl, beq_self_eq_true, ↓reduceIte]; rfl
   · have : ((x.cells a).state == .linked) = false := by simpa using hl
-    simp only [this, hl, ↓reduceIte, Bool.false_eq_true]; rfl
+    simp only [this, hl, ↓reduceIte]; rfl
 
 /-! ### `Except`'s steps, for unfolding `runHint`'s `do` blocks -/
 

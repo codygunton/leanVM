@@ -23,7 +23,7 @@ open LeanVM.Parameters (E K)
 open LeanVM.Prover (Exec.BitsDest)
 open ProverX64V3Clmul.Execute.WalkMem.E2.FieldLimbs (add_eval ult_lit_eval)
 open ProverX64V3Clmul.Execute.WalkMem.E2.BitsBase (MemHeapBaseSpec heapBaseLabel heapMem
-  oom_exit heapErr_exit)
+  heapErr_exit)
 
 @[expose] public section
 
@@ -84,7 +84,8 @@ theorem heap_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c
   have hfpLt : s.r.fp < 2 ^ 32 := by have := lt_of_wordAt Hh.fp; simpa using this
   have hnLt : nbits < 2 ^ 32 := by have := lt_of_wordAt hF.2.1; simpa using this
   have hpLt : ptr < 2 ^ 32 := by have := lt_of_wordAt hF.2.2.2; simpa [bitsOff] using this
-  have hprog : ∀ {d : MachineData}, On c s L d → WordAt d.dmem (c.slot 40) 8 c.ph.program.toNat :=
+  have hprog : ∀ {s' : LS} {d : MachineData}, On c s' L d →
+      WordAt d.dmem (c.slot 40) 8 c.ph.program.toNat :=
     fun h ↦ h.slots.1 (40, 8, c.ph.program.toNat)
       (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
   -- The hint's bytes, the plan's reads, kept by every step.
@@ -127,22 +128,20 @@ theorem heap_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c
   · -- The cell past `MAX_CELLS`.
     obtain ⟨hd1, hr1, -, hon1⟩ := hon.leaf_quiet hwf1 hmA hmemA hrspA
     have hge : maxCells ≤ s.r.fp + ptr := by
-      have h' : ((SBool.cmp .ult .W64 (.bin .add .W64 (.load 0 56 8) (.reg .rdx))
-        (.lit 268435456)).not).eval env1 = true := hcA
-      simp only [SBool.eval] at h'
+      have h' : (!(SBool.cmp .ult .W64 (.bin .add .W64 (.load 0 56 8) (.reg .rdx))
+        (.lit 268435456)).eval env1) = true := hcA
       rw [hcellC] at h'
-      simp only [Bool.not_eq_eq_eq_not, Bool.not_true, decide_eq_false_iff_not] at h'
+      have := of_decide_eq_false ((Bool.not_eq_true' _).mp h')
       unfold maxCells; omega
-    exact (oom_exit hpl hS hbaby hon1 hpcA (hprog hon1)).mono fun st hf ↦
+    exact (BitsBase.oom_exit hpl hS hbaby hon1 hpcA (hprog hon1)).mono fun st hf ↦
       .inr (.inl ⟨_, bitsBase_heap_ge _ _ hge,
         EndAt.of_fault H.on hon hstep kl ⟨rfl, rfl⟩ hf hd1.symm hr1.symm⟩)
   · -- The call of `heap_base::<Mem>`.
     have hlt : s.r.fp + ptr < maxCells := by
-      have h' : ((SBool.cmp .ult .W64 (.bin .add .W64 (.load 0 56 8) (.reg .rdx))
-        (.lit 268435456)).not).eval env1 = false := hcB
-      simp only [SBool.eval] at h'
+      have h' : (!(SBool.cmp .ult .W64 (.bin .add .W64 (.load 0 56 8) (.reg .rdx))
+        (.lit 268435456)).eval env1) = false := hcB
       rw [hcellC] at h'
-      simp only [Bool.not_eq_eq_eq_not, Bool.not_false, decide_eq_true_eq] at h'
+      have := of_decide_eq_true ((Bool.not_eq_false' _).mp h')
       unfold maxCells; omega
     have hrsp1 : rspOf st1.data = c.R - 8#64 := by
       show st1.data.regs.get64 .rsp = _
@@ -215,7 +214,7 @@ theorem heap_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c
     have k1 : ∀ {o w : Nat}, o + 8 ≤ 144 → WordAt st0.data.dmem (c.slot o) 8 w →
         WordAt st1.data.dmem (c.slot o) 8 w := fun ho hw ↦
       hon.slot_kept hwf1 hmB hwwB (by simp) (by have hF : frameBytes = 2696 := rfl; omega)
-        (by decide) (by simp; omega) hw
+        (by decide) (by simp) hw
     have common : ∀ {x' : Mem GPow} (st2 : MachineState) (σ' : RtState) (hm' : MemHdrs)
         (tb' : Option Hints.GPowHdr),
         On c { s with σ := σ', mem := x', hm := hm', tb := tb' } L st2.data →
@@ -310,8 +309,8 @@ theorem heap_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c
           (W := fun _ ↦ False) (fun p _ ↦ by rw [hd3]) (fun _ hp ↦ hp.elim)),
           fun p hp ↦ by rw [hd3]; exact kl2 p hp⟩
       refine walk_then hpl wHeap hwf2 ⟨trivial, trivial, trivial, trivial⟩ hpc2 hm2
-        ⟨fun st3 ⟨_, ⟨hn3, _⟩, _⟩ ↦ ?_, fun st3 ⟨hm3, ⟨hg3, -, _⟩, hpc3⟩ ↦ ?_,
-          fun st3 ⟨hm3, ⟨hg3, -, _⟩, hpc3⟩ ↦ ?_, trivial⟩
+        ⟨fun st3 ⟨_, ⟨hn3, _⟩, _⟩ ↦ ?_, fun st3 ⟨hm3, ⟨hg3, _, _⟩, hpc3⟩ ↦ ?_,
+          fun st3 ⟨hm3, ⟨hg3, _, _⟩, hpc3⟩ ↦ ?_, trivial⟩
       · have h' : ((SBool.cmp .eq .W32 (.load 0 152 4) (.lit 18446744073709551615)).not).eval
           env2 = true := hn3
         rw [hc] at h'
@@ -324,7 +323,7 @@ theorem heap_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c
             .error .outOfMemory := by
           rw [bitsBase_heap_lt _ _ hlt, hhb]
           simp only [show ¬ kk + nbits ≤ maxCells by omega, ↓reduceIte]
-        exact (oom_exit hpl hS hbaby hon3 hpc3 (hprog hon3)).mono fun st hf ↦
+        exact (BitsBase.oom_exit hpl hS hbaby hon3 hpc3 (hprog hon3)).mono fun st hf ↦
           .inr (.inl ⟨_, hbb, EndAt.of_fault H.on hon2 hst2 kl2 ⟨rfl, rfl⟩ hf hd3.symm hr3.symm⟩)
       · obtain ⟨hd3, -, -, hon3⟩ := hon2.leaf_quiet hwf2 hm3 hm2100 hrsp2100
         have h' : (gtC (.bin .add .W64 (.load 0 156 4) (.reg .rbx))).eval env2 = false := hg3
@@ -338,6 +337,9 @@ theorem heap_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c
         exact .done _ (.inl ⟨kk, y, hbb, hpc3, _, hon3, hst3, kl3, rfl, rfl, ⟨rfl, rfl, rfl, rfl⟩,
           hd3 ▸ l112, hd3 ▸ l120, hd3 ▸ l96, (hm3.regs .rbx _ hrbx2100).trans hnb,
           (hm3.regs .rdx _ hrdx2100).trans hkk⟩)
+
+
+#guard_axioms heap_step
 
 end
 

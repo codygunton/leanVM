@@ -64,8 +64,8 @@ theorem laneS_eval {j : Nat} (h : env.regs .rbp = BitVec.ofNat 64 j) (hj : j < 2
   show (((((env.regs .rbp).setWidth 32).setWidth 64).setWidth 32).ushiftRight
     (shiftCount .W32 (BitVec.ofNat 64 6)) |>.setWidth 64).toNat = _
   rw [h, hs]
-  simp only [BitVec.toNat_setWidth, BitVec.toNat_ushiftRight, BitVec.toNat_ofNat,
-    Nat.shiftRight_eq_div_pow]
+  simp only [BitVec.toNat_setWidth, BitVec.ushiftRight_eq, BitVec.toNat_ushiftRight,
+    BitVec.toNat_ofNat, Nat.shiftRight_eq_div_pow]
   omega
 
 /-- **The lane of bit `j`**: slot `112`'s, `120`'s or `96`'s word by `j / 64`. -/
@@ -90,9 +90,9 @@ theorem bitS_eval {j : Nat} (h : env.regs .rbp = BitVec.ofNat 64 j) {x : BitVec 
       (BitVec.ofNat 64 1).setWidth 32).setWidth 64).toNat = _
   rw [hx, h, shiftCount_W64 j]
   have hx' := x.isLt
-  have h2 : x.toNat >>> (j % 64) % 2 < 2 := Nat.mod_lt _ (by decide)
-  simp only [BitVec.toNat_setWidth, BitVec.toNat_and, BitVec.toNat_ushiftRight, BitVec.toNat_ofNat]
-  rw [show 1 % 2 ^ 64 % 2 ^ 32 = 1 from rfl, Nat.and_one_is_mod]
+  simp only [BitVec.toNat_setWidth, BitVec.toNat_and, BitVec.ushiftRight_eq,
+    BitVec.toNat_ushiftRight, BitVec.toNat_ofNat, Nat.reducePow, Nat.reduceMod, Nat.and_one_is_mod]
+  rw [Nat.mod_eq_of_lt hx']
   omega
 
 /-- `used ≤ bb + j`, the cell `cellS`. -/
@@ -168,7 +168,7 @@ theorem slot_off144 (hnw : NoWrap (c.R - 8#64) frameBytes) {o n : Nat}
   omega
 
 /-- **The loop's body**: from the head at bit `j`, the head at bit `j + 1` or the handler's end. -/
-theorem body_step (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S)
+theorem body_step (hputc : PutCellOk) (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S)
     (hC : MemConflictSpec c.rt c.S) (hSp : MemSpreadSpec c.rt c.S) (hbaby : BabyBlocksPos)
     (hon0 : On c s L m) {x0 : Mem GPow} {v : E} {bb nbits : Nat} (hn : nbits ≤ 192)
     (hbb : bb + nbits ≤ maxCells) (j : Nat) (st : MachineState)
@@ -219,10 +219,10 @@ theorem body_step (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S)
         rwa [hbit, E1.toNat_ofNat_lt (UInt64.toNat_lt _)] at this
       · have := Match.slotWord hm1 hb0 (o := 1032) (by decide) hw8
         rw [show putBD.q = 1024 from rfl, show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl,
-          slot_add' c 1024 8, e1]; simpa using this
+          slot_add' c 1024 8, e1]; exact this
       · have := Match.slotWord hm1 hb0 (o := 1040) (by decide) hw16
         rw [show putBD.q = 1024 from rfl, show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl,
-          slot_add' c 1024 16, e2]; simpa using this
+          slot_add' c 1024 16, e2]; exact this
     have hrbx : reg d1 .rbx = BitVec.ofNat 64 (bb + j) := (hreg _ _ hrbx1).trans hcell
     have hr15 : reg d1 .r15 = BitVec.ofNat 64 (bb + j) :=
       (hreg _ _ hr151).trans (trunc_eval hcell ha32)
@@ -255,9 +255,9 @@ theorem body_step (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S)
         (i = putBD.iG ∧ s'.mem.used ≤ bb + j) →
         Eventually (step1 Host.exe) (PutPost c k true s L m putBD d1 s' (bb + j) (bitOf v j))
           ⟨d1, Host.addrOf (k + i)⟩ := fun hi' ↦
-      put_cell hpl hG hC hSp hbaby putBD_wf pG putBD_G pGR putBD_GR pL (putBD_L pL) pC putBD_C
-        pCR (putBD_CR pCR) pSt putBD_St pE putBD_E pA (putBD_A pA) pSR (putBD_SR pSR) hPS ha
-        hr15 hrbx hr13 hv ⟨hr14, rfl, rfl⟩ hi'
+      hputc k hpl c hG hC hSp hbaby putBD true putBD_walks s s' L m d1 hPS (bb + j) (bitOf v j) ha
+        hr15 hrbx hr13 hv hr14 (by rw [(bitOf_lanes v j).2.1]; rfl)
+        (by rw [(bitOf_lanes v j).2.2]; rfl) _ hi'
     have hrun : Eventually (step1 Host.exe) (PutPost c k true s L m putBD d1 s' (bb + j) (bitOf v j))
         ⟨d1, pc1⟩ := by
       rcases hi with ⟨h, hlt⟩ | ⟨h, hge⟩
@@ -334,6 +334,9 @@ theorem body_step (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S)
         have h' : growC.eval env = false := hc1
         rw [hgrow] at h'
         simpa using h'⟩), trivial⟩
+
+
+#guard_axioms body_step
 
 end
 

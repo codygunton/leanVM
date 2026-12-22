@@ -69,7 +69,7 @@ variable [Host] {c : Ctx} {s : LS} {L : Nat} {m : MachineData}
 
 /-- **A frame slot as a call's result** (`OutArgs`): from the loop's state at `m0`, at the call's
 entry `m` (RSP `R - 8`), the handler having spilled frame bytes `W0` off what `Held` reads. -/
-public theorem On.outArgs {m0 : MachineData} (h : On c s L m0) (hrsp : rspOf m = c.R - 8#64)
+public theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.outArgs {m0 : MachineData} (h : On c s L m0) (hrsp : rspOf m = c.R - 8#64)
     (hk0 : Kept m0.dmem m.dmem) {W0 : BitVec 64 → Prop} (hs0 : SameOutside m0.dmem m.dmem W0)
     (hW0 : ∀ p, W0 p → ¬ HeldReads c s p) {o n : Nat} (hle : o + 8 + n ≤ frameBytes)
     (hn : 0 < n) : OutArgs s.σ c.S c.ma s.hm s.mem s.tb (c.slot o) n m := by
