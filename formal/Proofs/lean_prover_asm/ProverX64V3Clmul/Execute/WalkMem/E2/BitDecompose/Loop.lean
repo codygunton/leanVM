@@ -71,13 +71,17 @@ theorem EndAt.post {res : Except Fault (Mem GPow)} {st : MachineState}
     rw [hrun, hres]; rfl
   · exact .inr hstop
 
-/-- **`bits_base`'s fault exit is an end**, the model failing. -/
-theorem EndAt.of_fault {m0 : MachineData} {st : MachineState} (h : BitsBase.FaultPost c k s L m0 st)
-    (hd : m0.dmem = m.dmem) (hr : rspOf m0 = rspOf m) {f : Fault} :
-    EndAt c k s L m (.error f) st := by
-  rcases h with ⟨hpc, kl, s', eb, hon, hstep, herr, hfresh, hks, hes⟩ | hstop
-  · exact .inl ⟨kl.congr hd.symm, .inr ⟨hpc, s', eb, f, hon, hstep.congr hd.symm hr.symm, herr,
-      hfresh, rfl, hks, hes⟩⟩
+/-- **A fault exit is an end**, the model failing: after a step from `s` to `s1` (at `m1`), a fault
+exit from `s1` at a machine `m2` of `m1`'s memory and RSP. -/
+theorem EndAt.of_fault {s1 : LS} {m1 m2 : MachineData} (hon : On c s L m) (hon1 : On c s1 L m1)
+    (h1 : Step c s s1 [] m m1) (kl1 : KeepsLocals c true m m1)
+    (hsame : s1.ks = s.ks ∧ s1.es = s.es) {st : MachineState}
+    (h : BitsBase.FaultPost c k s1 L m2 st) (hd : m1.dmem = m2.dmem) (hr : rspOf m1 = rspOf m2)
+    {f : Fault} : EndAt c k s L m (.error f) st := by
+  rcases h with ⟨hpc, kl, s', eb, hon', hstep, herr, hfresh, hks, hes⟩ | hstop
+  · exact .inl ⟨kl1.trans (kl.congr hd), .inr ⟨hpc, s', eb, f, hon',
+      Step.trans hon hon1 h1 (hstep.congr hd hr), herr, hfresh, rfl, hks.trans hsame.1,
+      hes.trans hsame.2⟩⟩
   · exact .inr hstop
 
 /-! ## The loop's states -/
