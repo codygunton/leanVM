@@ -1,9 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Trace.Append.Tasks
-public import ProverX64V3Clmul.Trace.Append.Leaves
-public meta import ProverX64V3Clmul.Trace.Append.Leaves
-public meta import ProverX64V3Clmul.Trace.Append.Tasks
+public import ProverX64V3Clmul.Trace.Append.SetLeaves
 
 /-!
 # `Rows::append`'s chunks, in `RowSet::append` (x86-64)
@@ -51,42 +48,7 @@ open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Cl
 
 @[expose] public section
 
-/-! ## The walks -/
-
-/-- The cuts: after the reserve, the allocation loop, the copy, the drop (ruled out), the job. -/
-def cutsR : List Nat := [17, 26, 55, 79, 203]
-
-/-- The resize's entry: region 0 the frame, region 1 the chunks' `Vec`'s header (capacity, pointer,
-length; the `RowSet` at the frame's word at 80, `- H`), region 2 `malloc`'s GOT slot. -/
-def rszS (H : Nat) : SState := initRo [2] [176, 24, 8] [(.rsp, .ptr 0 8)] [(gotLabel "malloc", 2)] []
-  [(.load 0 88 8, 1, -(H : Int))]
-
-/-- `.LBB507_224`: as `rszS`, RBX the `RowSet`. -/
-def rsz72S (H : Nat) : SState := initRo [2] [176, 24, 8] [(.rsp, .ptr 0 8)] [(gotLabel "malloc", 2)] []
-  [(.reg .rbx, 1, -(H : Int))]
-
-/-- The allocation loop's head: the frame, R14 `malloc`. -/
-def malS : SState := init [176] [(.rsp, .ptr 0 8), (.r14, .label "malloc")]
-
-/-- After `malloc`: region 1 the chunk's `Vec` (RBX `+ 16`), region 2 the chunks' length. -/
-def malPostS (H : Nat) : SState := init [176, 24, 8] [(.rsp, .ptr 0 8), (.r14, .label "malloc")] [] []
-  [(.reg .rbx, 1, 16), (.load 0 88 8, 2, -((H + 16 : Nat) : Int))]
-
-/-- The frame alone. -/
-def frS : SState := init [176] [(.rsp, .ptr 0 8)]
-
-/-- After `do_reserve_and_handle`: region 1 the chunks' `Vec`'s header (RBX the `RowSet`). -/
-def rsvPostS (H : Nat) : SState := init [176, 24] [(.rsp, .ptr 0 8)] [] [] [(.reg .rbx, 1, -(H : Int))]
-
-set_option Elab.async false
-
-sym_leaves rszB := run setRsz (jumpTable setRsz) cutsR 0 (rszS setTab.H)
-sym_leaves r72B := run setRsz (jumpTable setRsz) cutsR 17 (rsz72S setTab.H)
-sym_leaves malB := run setRsz (jumpTable setRsz) cutsR 26 malS
-sym_leaves malPostB := run setRsz (jumpTable setRsz) cutsR 30 (malPostS setTab.H)
-sym_leaves rsvB := run setRsv (jumpTable setRsv) [] 0 frS
-sym_leaves rsvPostB := run setRsv (jumpTable setRsv) [] 7 (rsvPostS setTab.H)
-sym_leaves failB := run b850 (jumpTable b850) [] 0 frS
+/-! ## The walks' leaves for a table -/
 
 /-- The `RowSet`'s chunks' `Vec`, the reserve's first argument: the frame's word at 80, `+ H`. -/
 def hbSym (H : Nat) : Sym := .bin .add .W64 (.load 0 88 8) (.lit H)
@@ -94,7 +56,7 @@ def hbSym (H : Nat) : Sym := .bin .add .W64 (.load 0 88 8) (.lit H)
 /-- The entry's leaves for `T`: the drop, the job, the copy, the reserve, the allocation's setup. -/
 noncomputable def rszL (T : Tab) : List Leaf :=
   let al := (rszS T.H).aliases
-  [rszB.L0.withAl al, rszB.L1.withAl al, rszB.L2.withAl al,
+  [(rszB.L0.withAl al).reAt T.cmap, (rszB.L1.withAl al).reAt T.cmap, (rszB.L2.withAl al).reAt T.cmap,
     ((rszB.L3.withAl al).withReg .rdi (hbSym T.H)).withStop (.out T.lRsv),
     (rszB.L4.withAl al).withReg .rdi (hbSym T.H)]
 
@@ -107,8 +69,8 @@ noncomputable def malL (T : Tab) : List Leaf := [malB.L0.withReg .rdi (.lit T.cb
 /-- After `malloc` for `T`: its failure, the next chunk, the copy, the job. -/
 noncomputable def malPostL (T : Tab) : List Leaf :=
   let al := (malPostS T.H).aliases
-  [(malPostB.L0.withAl al).withStop (.out T.lFail), malPostB.L1.withAl al, malPostB.L2.withAl al,
-    malPostB.L3.withAl al]
+  [(malPostB.L0.withAl al).withStop (.out T.lFail), malPostB.L1.withAl al,
+    (malPostB.L2.withAl al).reAt T.cmap, (malPostB.L3.withAl al).reAt T.cmap]
 
 /-- After the reserve for `T`: back to the allocation's setup. -/
 noncomputable def rsvPostL (T : Tab) : List Leaf :=
@@ -332,7 +294,8 @@ public section
 variable [Host]
 
 /-- `raw_vec::handle_error`'s block (`.LBB507_691`) reaches the stop, RSP the frame's. -/
-theorem fail_stop {T : Tab} (hT : T.RszOk) {k : Nat} (hp : Placed T.fail k) {F : BitVec 64}
+theorem fail_stop {T : Tab} (hw : run T.fail (jumpTable T.fail) [] 0 frS = some (failL T))
+    (hl : T.fail[0]? = some (.label T.lFail)) {k : Nat} (hp : Placed T.fail k) {F : BitVec 64}
     {st : MachineState} (hpc : st.pc = Kraken.label! T.lFail) (hrsp : reg st.data .rsp = F)
     (hmap : Mapped st.data.dmem (F - 8#64) 176) (hnw : NoWrap (F - 8#64) 176) :
     Eventually (step1 Host.exe) AtStop st := by
@@ -342,8 +305,8 @@ theorem fail_stop {T : Tab} (hT : T.RszOk) {k : Nat} (hp : Placed T.fail k) {F :
     refine match_ofMachine ⟨rfl, trivial⟩ ⟨?_, trivial⟩ trivial trivial trivial
     show reg st.data .rsp = F - 8#64 + BitVec.ofInt 64 8
     rw [hrsp, fb_add8]
-  have hpc0 : st.pc = Host.addrOf (k + 0) := hpc.trans (hp.label hT.lFail)
-  refine walk_then hp hT.fail hwf.toWFRo ⟨rfl, trivial⟩ hpc0 hm0 ⟨?_, trivial⟩
+  have hpc0 : st.pc = Host.addrOf (k + 0) := hpc.trans (hp.label hl)
+  refine walk_then hp hw hwf.toWFRo ⟨rfl, trivial⟩ hpc0 hm0 ⟨?_, trivial⟩
   rintro st' ⟨-, -, hpc', -⟩
   exact .done _ ⟨_, by simp [stopEntries], hpc'⟩
 
@@ -398,7 +361,7 @@ variable [Kraken.Labels]
 the header's length `len`, in memory `d`: what the resize keeps; the frame from `F` as at the start; the
 header; room for `end`'s chunks; the buffer live; the chunks below `j`, the new ones (from `c0`)
 `{2^14, cp c, 0}`, each a live block of `cb` bytes; every block live at the start but the
-buffer still live, apart from the buffer, with its bytes. -/
+buffer still live, apart from the buffer, with its bytes; the new chunks none of those blocks'. -/
 structure AState (rt : Runtime) (S : Nat) (m0 : MachineData) (K : BitVec 64 → Prop) (X : RCtx)
     (σ : RtState) (hc : VecHdr) (cp : Nat → BitVec 64) (j len : Nat) (d : DataMem) : Prop where
   rs : RsRt rt S m0 X.F K X.hb σ d
@@ -416,6 +379,8 @@ structure AState (rt : Runtime) (S : Nat) (m0 : MachineData) (K : BitVec 64 → 
   chunks : ∀ c < j, (cp c, X.cb) ∈ σ.live
   fixed : ∀ q, InLive X.σ0 q → ¬ InRegions (X.hc0.block 24) q →
     InLive σ q ∧ ¬ InRegions (hc.block 24) q ∧ d.get? q = X.d0.get? q
+  new : ∀ c, X.c0 ≤ c → c < j → ∀ q, InRange (cp c) X.cb q → InLive X.σ0 q →
+    InRegions (X.hc0.block 24) q
 
 end
 
@@ -435,9 +400,9 @@ def MLoop (k : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (K : BitVec 64 �
 
 /-- The chunks allocated, at the copy of their pointers (`.LBB507_230`): `end`'s chunks, the
 header's length theirs; RBP the buffer, R13 the chunks, R12 the TLS word. -/
-def ADone (k : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (K : BitVec 64 → Prop) (X : RCtx)
+def ADone (T : Tab) (k : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (K : BitVec 64 → Prop) (X : RCtx)
     (st : MachineState) : Prop :=
-  st.pc = Host.addrOf (k + 55) ∧ 0 < chunksOf X.E ∧ ∃ σ hc cp,
+  st.pc = Host.addrOf (k + T.iDst) ∧ 0 < chunksOf X.E ∧ ∃ σ hc cp,
     AState rt S m0 K X σ hc cp (chunksOf X.E) (chunksOf X.E) st.data.dmem ∧ reg st.data .rsp = X.F ∧
     st.data.df = false ∧ reg st.data .rbp = hc.ptr ∧
     reg st.data .r13 = BitVec.ofNat 64 (chunksOf X.E) ∧ reg st.data .r12 = X.tls
@@ -544,7 +509,7 @@ theorem AState.of_low {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVec 64
     fun b hb ↦ ⟨(hs.live b hb).1, fun i hi ↦ hk _ ((hs.live b hb).2.1 i hi), (hs.live b hb).2.2⟩,
     hs.old, fun c hcj ↦ hbw (fun i hi ↦ ?_) (hs.ptrs c hcj),
     fun c h0 hcj ↦ ⟨hbw (fun i hi ↦ ?_) (hs.fresh c h0 hcj).1, hbw (fun i hi ↦ ?_) (hs.fresh c h0 hcj).2⟩,
-    hs.chunks, fun q h1 h2 ↦ ?_⟩
+    hs.chunks, fun q h1 h2 ↦ ?_, hs.new⟩
   · rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, add_ofNat_add_ofNat]
     exact centry_inBlock (by omega) (by omega) hcap
   · rw [← add_ofNat_zero (centry hc.ptr c), add_ofNat_add_ofNat]
@@ -592,7 +557,7 @@ theorem AState.malloc {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVec 64
       (hs.live b hb).2.2⟩,
     hs.old, fun c hcj ↦ hbw (fun i hi ↦ ?_) (hs.ptrs c hcj),
     fun c h0 hcj ↦ ⟨hbw (fun i hi ↦ ?_) (hs.fresh c h0 hcj).1, hbw (fun i hi ↦ ?_) (hs.fresh c h0 hcj).2⟩,
-    fun c hcj ↦ hsub _ (hs.chunks c hcj), fun q h1 h2 ↦ ?_⟩, hnew⟩
+    fun c hcj ↦ hsub _ (hs.chunks c hcj), fun q h1 h2 ↦ ?_, hs.new⟩, hnew⟩
   · rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, add_ofNat_add_ofNat]
     exact centry_inBlock (by omega) (by omega) hcap
   · rw [← add_ofNat_zero (centry hc.ptr c), add_ofNat_add_ofNat]
@@ -673,7 +638,7 @@ theorem mal_step {k k1 : Nat} (hT : T.RszOk) (hp : Placed T.seg k) (hp1 : Placed
     (hmal : MallocSpec rt S) {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx}
     (hy : RHyp S X.F K X.hb) (hx : RFacts T X) {j : Nat} {st : MachineState}
     (h : MLoop k rt S m0 K X j st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (if j + 1 = chunksOf X.E then ADone k rt S m0 K X st'
+    Eventually (step1 Host.exe) (fun st' ↦ (if j + 1 = chunksOf X.E then ADone T k rt S m0 K X st'
       else MLoop k rt S m0 K X (j + 1) st') ∨ AtStop st') st := by
   obtain ⟨hpc, hj0, hjC, σ, hc, cp, hs, hrsp, hdf, hrbx, hr13, hr15, hr14, hrbp, hr12⟩ := h
   have hF := hy.frame
@@ -839,7 +804,8 @@ theorem mal_step {k k1 : Nat} (hT : T.RszOk) (hp : Placed T.seg k) (hp1 : Placed
     refine ⟨hs2.rs.of_agree hy hkept fun q _ hh hl ↦ hag q (hnE q hl) (hnL q hh),
       fun q hq ↦ ?_, ⟨?_, ?_⟩, hlen, hs2.capC, by omega, hs2.cap63,
       fun b hb ↦ ⟨(hs2.live b hb).1, fun i hi ↦ hkept _ ((hs2.live b hb).2.1 i hi), (hs2.live b hb).2.2⟩,
-      fun c hc0 ↦ ?_, fun c hcj ↦ ?_, fun c h0 hcj ↦ ?_, fun c hcj ↦ ?_, fun q h1 h2 ↦ ?_⟩
+      fun c hc0 ↦ ?_, fun c hcj ↦ ?_, fun c h0 hcj ↦ ?_, fun c hcj ↦ ?_, fun q h1 h2 ↦ ?_,
+      fun c h0 hcj q hq hl ↦ ?_⟩
     · have hl := hF.low_of_frame (frame_of_inRange hF hq)
       have h3 := (hs2.rs.lowOk q hl).2.2
       rw [hag q (hnE q h3) (hnL q fun hh ↦ hy.hdrLow q hh hl)]
@@ -899,6 +865,16 @@ theorem mal_step {k k1 : Nat} (hT : T.RszOk) (hp : Placed T.seg k) (hp1 : Placed
       refine hag q (fun hin ↦ h4 ?_) (hnL q fun hh ↦ (hs2.rs.hdrOk q hh).2.2 h3)
       rw [addr_of_sub (centry hc.ptr j) q]
       exact hEin _ hin
+    · by_cases hcj' : c = j
+      · subst hcj'
+        simp only [cp', ↓reduceIte] at hq
+        by_contra hb
+        have := hpn (q - p).toNat hq
+        rw [← addr_of_sub p q] at this
+        exact this.2.2.2 (hs1.fixed q hl hb).1
+      · have hne : c ≠ j := hcj'
+        simp only [cp', hne, ↓reduceIte] at hq
+        exact hs2.new c h0 (by omega) q hq hl
   have hregs : ∀ {S' : SState} {d : MachineData}, Match env2 S' d → S'.reg .rsp = some (.ptr 0 8) →
       S'.reg .r14 = some (.label "malloc") → S'.reg .rbp = some (.reg .rbp) →
       S'.reg .r12 = some (.reg .r12) →
@@ -911,7 +887,7 @@ theorem mal_step {k k1 : Nat} (hT : T.RszOk) (hp : Placed T.seg k) (hp1 : Placed
     ⟨?_, ?_, ?_, ?_, trivial⟩
   · -- `malloc` failed.
     rintro st3 ⟨hm3, ⟨hc1, -⟩, hpc3⟩
-    refine Eventually.mono (fail_stop hT hp1 hpc3 ((hm3.regs .rsp _ rfl).trans (fb_add8 X.F))
+    refine Eventually.mono (fail_stop hT.fail hT.lFail hp1 hpc3 ((hm3.regs .rsp _ rfl).trans (fb_add8 X.F))
       (fun i hi ↦ hm3.kept hwf2 _ (hfm2 i hi)) hF.noWrap) fun _ h ↦ .inr h
   · -- The next chunk.
     rintro ⟨d3, pc3⟩ ⟨hm3, ⟨hc1, hc2, -⟩, hpc3⟩
@@ -977,7 +953,7 @@ theorem mal_loop {k k1 : Nat} (hT : T.RszOk) (hp : Placed T.seg k) (hp1 : Placed
     (hmal : MallocSpec rt S) {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx}
     (hy : RHyp S X.F K X.hb) (hx : RFacts T X) :
     ∀ n j, chunksOf X.E - j = n → ∀ st, MLoop k rt S m0 K X j st →
-      Eventually (step1 Host.exe) (fun st' ↦ ADone k rt S m0 K X st' ∨ AtStop st') st := by
+      Eventually (step1 Host.exe) (fun st' ↦ ADone T k rt S m0 K X st' ∨ AtStop st') st := by
   intro n
   induction n with
   | zero => intro j hj st h; exact absurd h.2.2.1 (by omega)
@@ -1137,7 +1113,8 @@ theorem RInit.astate {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVec 64 
     (h : RInit rt S m0 K X X.d0) (hx : RFacts T X) (hC : chunksOf X.E ≤ X.hc0.cap.toNat) :
     AState rt S m0 K X X.σ0 X.hc0 X.cp0 X.c0 X.c0 X.d0 :=
   ⟨h.rs, fun _ _ ↦ rfl, h.vec, h.len, hC, hx.c0le, h.cap63, h.live, fun _ _ ↦ rfl, h.ptrs,
-    fun _ h1 h2 ↦ absurd h2 (by omega), h.chunks, fun _ h1 h2 ↦ ⟨h1, h2, rfl⟩⟩
+    fun _ h1 h2 ↦ absurd h2 (by omega), h.chunks, fun _ h1 h2 ↦ ⟨h1, h2, rfl⟩,
+    fun _ h1 h2 ↦ absurd h2 (by omega)⟩
 
 /-- **The state with the header's length changed**, its word now `len'`. -/
 theorem AState.setLen {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVec 64 → Prop}
@@ -1179,7 +1156,7 @@ theorem AState.setLen {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVec 64
     fun b hb ↦ ⟨(hs.live b hb).1, fun i hi ↦ hk _ ((hs.live b hb).2.1 i hi), (hs.live b hb).2.2⟩,
     hs.old, fun c hcj ↦ hbw (fun i hi ↦ ?_) (hs.ptrs c hcj),
     fun c h0 hcj ↦ ⟨hbw (fun i hi ↦ ?_) (hs.fresh c h0 hcj).1, hbw (fun i hi ↦ ?_) (hs.fresh c h0 hcj).2⟩,
-    hs.chunks, fun q h1 h2 ↦ ?_⟩
+    hs.chunks, fun q h1 h2 ↦ ?_, hs.new⟩
   · rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, add_ofNat_add_ofNat]
     exact centry_inBlock (by omega) (by omega) hcap
   · rw [← add_ofNat_zero (centry hc.ptr c), add_ofNat_add_ofNat]
@@ -1208,9 +1185,9 @@ def RRsv (T : Tab) (X : RCtx) (st : MachineState) : Prop :=
     reg st.data .rdi = X.hb
 
 /-- No chunk (`end` is `0`), at the job (`.LBB507_254`): RAX a dangling pointer `8`, R13 `0`. -/
-def RZero (k : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (K : BitVec 64 → Prop) (X : RCtx)
+def RZero (T : Tab) (k : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (K : BitVec 64 → Prop) (X : RCtx)
     (st : MachineState) : Prop :=
-  st.pc = Host.addrOf (k + 203) ∧ chunksOf X.E = 0 ∧ ∃ σ hc cp,
+  st.pc = Host.addrOf (k + T.iJob) ∧ chunksOf X.E = 0 ∧ ∃ σ hc cp,
     AState rt S m0 K X σ hc cp 0 0 st.data.dmem ∧ reg st.data .rsp = X.F ∧ st.data.df = false ∧
     reg st.data .rax = BitVec.ofNat 64 8 ∧ reg st.data .r13 = BitVec.ofNat 64 0 ∧ reg st.data .r12 = X.tls
 
@@ -1221,7 +1198,7 @@ theorem rsz_head {k : Nat} (hT : T.RszOk) (hp : Placed T.seg k) {rt : Runtime} {
     {K : BitVec 64 → Prop} {X : RCtx} (hy : RHyp S X.F K X.hb) (hx : RFacts T X)
     (hi : RInit rt S m0 K X X.d0) {st : MachineState} (h : RStart k X st) :
     Eventually (step1 Host.exe) (fun st' ↦ R72 k rt S m0 K X st' ∨ RRsv T X st' ∨
-      ADone k rt S m0 K X st' ∨ RZero k rt S m0 K X st') st := by
+      ADone T k rt S m0 K X st' ∨ RZero T k rt S m0 K X st') st := by
   obtain ⟨hpc, hrsp, hdf, hd0⟩ := h
   have hF := hy.frame
   have hgm := hi.rs.rt.2.2.1 "malloc" (by simp [runtimeSyms])
@@ -1505,8 +1482,8 @@ theorem AState.of_reserve {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVe
   have e80 : X.hb + 16#64 = X.hb + BitVec.ofNat 64 16 := rfl
   refine ⟨σ', h', ⟨⟨⟨hinv, hla, hgs⟩, fun q hq ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ ?_,
     fun q hq ↦ hsv.2 q (hi.rs.kept q hq)⟩, fun q hq ↦ ?_, hraw, ?_, by omega, by omega, hc63, hbl,
-    fun _ _ ↦ rfl, fun c hc ↦ ?_, fun _ h1 h2 ↦ absurd h2 (by omega), fun c hc ↦ ?_, fun q h1 h2 ↦ ?_⟩,
-    hdf, hsv⟩
+    fun _ _ ↦ rfl, fun c hc ↦ ?_, fun _ h1 h2 ↦ absurd h2 (by omega), fun c hc ↦ ?_, fun q h1 h2 ↦ ?_,
+    fun _ h1 h2 ↦ absurd h2 (by omega)⟩, hdf, hsv⟩
   · obtain ⟨h1, h2, h3⟩ := hi.rs.lowOk q hq
     exact ⟨hsv.2 q h1, hown' q h1 h2 (fun hh ↦ hy.hdrLow q hh hq) h3, hnl q h1 h2 h3⟩
   · obtain ⟨h1, h2, h3⟩ := hi.rs.hdrOk q hq
@@ -1764,7 +1741,7 @@ variable [Host]
 theorem r72_done {k k1 : Nat} (hT : T.RszOk) (hp : Placed T.seg k) (hp1 : Placed T.fail k1) {rt : Runtime} {S : Nat}
     (hmal : MallocSpec rt S) {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx}
     (hy : RHyp S X.F K X.hb) (hx : RFacts T X) {st : MachineState} (h : R72 k rt S m0 K X st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ADone k rt S m0 K X st' ∨ AtStop st') st :=
+    Eventually (step1 Host.exe) (fun st' ↦ ADone T k rt S m0 K X st' ∨ AtStop st') st :=
   Eventually.bind (r72_spec hT hp hy hx h) fun st1 h1 ↦ mal_loop hT hp hp1 hmal hy hx _ X.c0 rfl st1 h1
 
 /-- **The table's chunks resized** (the `SET` dispatch's, from `.LBB507_222`): `end`'s chunks, the
@@ -1775,10 +1752,10 @@ theorem resize_spec {k k1 k2 : Nat} (hT : T.RszOk) (hp : Placed T.seg k) (hp1 : 
     (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
     {X : RCtx} (hy : RHyp S X.F K X.hb) (hx : RFacts T X) (hi : RInit rt S m0 K X X.d0)
     {st : MachineState} (h : RStart k X st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ADone k rt S m0 K X st' ∨ RZero k rt S m0 K X st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ ADone T k rt S m0 K X st' ∨ RZero T k rt S m0 K X st' ∨
       AtStop st') st := by
-  have lift : ∀ st', (ADone k rt S m0 K X st' ∨ AtStop st') → Eventually (step1 Host.exe)
-      (fun st' ↦ ADone k rt S m0 K X st' ∨ RZero k rt S m0 K X st' ∨ AtStop st') st' :=
+  have lift : ∀ st', (ADone T k rt S m0 K X st' ∨ AtStop st') → Eventually (step1 Host.exe)
+      (fun st' ↦ ADone T k rt S m0 K X st' ∨ RZero T k rt S m0 K X st' ∨ AtStop st') st' :=
     fun st' h' ↦ .done _ (h'.elim .inl fun h ↦ .inr (.inr h))
   refine Eventually.bind (rsz_head hT hp hy hx hi h) fun st1 h1 ↦ ?_
   rcases h1 with h1 | h1 | h1 | h1
