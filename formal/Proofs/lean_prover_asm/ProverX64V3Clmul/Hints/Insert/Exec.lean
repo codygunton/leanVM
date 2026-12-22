@@ -311,6 +311,90 @@ theorem ok_wP_P : edgeOkF 18 σPP pC pC 2 wP.S0 [] = true ∧
 
 theorem ok_wP_ret : exitOk 80 pC.toCut wP.S1 (.var 16) limP = true := by heavy_decide
 
+end
+
+/-! ## The growth's edges -/
+
+@[expose] public section
+
+def σM : List (Nat × Sym) := [(21, .load 1 16 8)]
+def σ14 : List (Nat × Sym) := [(31, .var 29), (40, remS)]
+def σ13 : List (Nat × Sym) := [(30, .var 29), (38, .bin .and .W64 n2m1S (.lit 18446744073709551608))]
+def σ13s : List (Nat × Sym) := [(30, .ptr 5 128), (38, .bin .add .W64 (.lit 18446744073709551608) (.var 38))]
+def σ13e : List (Nat × Sym) := [(31, .ptr 5 128), (40, remS)]
+def σ14s : List (Nat × Sym) := [(31, .ptr 5 16), (40, .bin .sub .W64 (.var 40) (.lit 1))]
+def σC : List (Nat × Sym) := [(34, .load 1 8 8), (37, .load 1 0 8)]
+def σR0 : List (Nat × Sym) := [(35, .lit 0), (36, .var 34)]
+def r16S : Sym := .bin .add .W64 (.lit 16) (.var 35)
+def σRs : List (Nat × Sym) := [(35, r16S), (36, .bin .add .W64 (.var 34) r16S)]
+def limCal : List (Nat × Nat × Nat) := [(0, 0, 80), (1, 0, 24), (5, 0, 32)]
+def lim13 : List (Nat × Nat × Nat) := [(5, 0, 128)]
+def lim14 : List (Nat × Nat × Nat) := [(5, 0, 16)]
+def limF : List (Nat × Nat × Nat) := [(1, 24, 56)]
+def climI : List (Nat × Nat × Nat) := [(1, 0, 56)]
+
+end
+
+public section
+
+theorem ok_wE_M : callOk2 σM [(.rax, 29)] [] entryC mC 5 wE.S2 lim0 [] [] = true := by heavy_decide
+theorem ok_wM_14 : edgeOkF 18 σ14 mC l14C 5 wM.S1 [] = true := by heavy_decide
+theorem ok_wM_13 : edgeOkF 18 σ13 mC l13C 5 wM.S2 [] = true := by heavy_decide
+theorem ok_w13_13 : edgeOkF 18 σ13s l13C l13C 5 w13.S0 lim13 = true := by heavy_decide
+theorem ok_w13_14 : edgeOkF 18 σ13e l13C l14C 5 w13.S0 lim13 = true := by heavy_decide
+theorem ok_w14_14 : edgeOkF 18 σ14s l14C l14C 5 w14.S0 lim14 = true := by heavy_decide
+theorem ok_w14_C : callOk2 σC [(.rax, 33)] [] l14C cC 5 w14.S1 limCal [] [] = true := by
+  heavy_decide
+theorem ok_wC_F : callOk2 [] [] [] cC fC 5 wC.S2 lim0 [] [] = true := by heavy_decide
+theorem ok_wF_R : edgeOkF 18 σR0 fC rC 5 wF.S0 limF = true := by heavy_decide
+theorem ok_wR_R : edgeOkF 18 σRs rC rC 5 wR.S0 [] = true := by heavy_decide
+theorem ok_wR_K : edgeOkF 18 [] rC kC 5 wR.S0 [] = true := by heavy_decide
+theorem ok_wR_J : callOk2 [] [] [] rC jC 5 wR.S1 lim0 climI [] = true := by heavy_decide
+theorem ok_wJ_R : edgeOkF 18 σRs jC rC 5 wJ.S0 [] = true := by heavy_decide
+theorem ok_wJ_K : edgeOkF 18 [] jC kC 5 wJ.S0 [] = true := by heavy_decide
+theorem ok_wK_G : callOk2 [] [] [] kC gC 5 wK.S1 lim0 [] [] = true := by heavy_decide
+theorem ok_wG_T : edgeOkF 18 (σT (.un .trunc .W32 (.var Reg64.rdx.idx))) gC tC 2 wG.S0 [] = true := by
+  heavy_decide
+
+/-- The frame's growth at each edge: the source's dirty ranges and the leaf's writes in the frame
+and the `Index` are the target's dirty ranges. -/
+theorem cov_M : (entryC.dirty ++ lim0).all (covered σM [29] entryC mC) = true := by heavy_decide
+theorem cov_M14 : dirty2.all (covered σ14 [] mC l14C) = true := by heavy_decide
+theorem cov_M13 : dirty2.all (covered σ13 [] mC l13C) = true := by heavy_decide
+theorem cov_13 : dirty2.all (covered σ13s [] l13C l13C) = true := by heavy_decide
+theorem cov_1314 : dirty2.all (covered σ13e [] l13C l14C) = true := by heavy_decide
+theorem cov_14 : dirty2.all (covered σ14s [] l14C l14C) = true := by heavy_decide
+theorem cov_14C : (dirty2 ++ [(0, 0, 80), (1, 0, 24)]).all (covered σC [33] l14C cC) = true := by
+  heavy_decide
+theorem cov_CF : (dirty2 ++ lim0).all (covered [] [] cC fC) = true := by heavy_decide
+theorem cov_FR : (dirty2 ++ limF).all (covered σR0 [] fC rC) = true := by heavy_decide
+theorem cov_RR : dirty2.all (covered σRs [] rC rC) = true := by heavy_decide
+theorem cov_RK : dirty2.all (covered [] [] rC kC) = true := by heavy_decide
+theorem cov_RJ : (dirty2 ++ lim0 ++ climI).all (covered [] [] rC jC) = true := by heavy_decide
+theorem cov_JR : dirty2.all (covered σRs [] jC rC) = true := by heavy_decide
+theorem cov_JK : dirty2.all (covered [] [] jC kC) = true := by heavy_decide
+theorem cov_KG : (dirty2 ++ lim0).all (covered [] [] kC gC) = true := by heavy_decide
+theorem cov_GT : dirty2.all (covered (σT (.un .trunc .W32 (.var Reg64.rdx.idx))) [] gC tC) = true := by
+  heavy_decide
+
+/-- The calls' leaves: RSP at the return slot, the writes in the frame and the `Index`. -/
+theorem wE_S2_rsp : wE.S2.reg .rsp = some (.ptr 0 0) := by heavy_decide
+theorem wE_S2_rdi : wE.S2.reg .rdi = some (.bin .shl .W64 (.load 1 16 8) (.lit 5)) := by
+  heavy_decide
+theorem w14_S1_rsp : w14.S1.reg .rsp = some (.ptr 0 0) := by heavy_decide
+theorem wC_S2_rsp : wC.S2.reg .rsp = some (.ptr 0 0) := by heavy_decide
+theorem wR_S1_rsp : wR.S1.reg .rsp = some (.ptr 0 0) := by heavy_decide
+theorem wK_S1_rsp : wK.S1.reg .rsp = some (.ptr 0 0) := by heavy_decide
+theorem wE_S2_writes : writesWithin wE.S2 lim0 = true := by heavy_decide
+theorem w14_S1_writes : writesWithin w14.S1 limCal = true := by heavy_decide
+theorem wC_S2_writes : writesWithin wC.S2 lim0 = true := by heavy_decide
+theorem wR_S1_writes : writesWithin wR.S1 lim0 = true := by heavy_decide
+theorem wK_S1_writes : writesWithin wK.S1 lim0 = true := by heavy_decide
+
+/-- RSP at the growth's stop leaves. -/
+theorem wM_S0_rsp : wM.S0.reg .rsp = some (.ptr 0 8) := by heavy_decide
+theorem wC_S0_rsp : wC.S0.reg .rsp = some (.ptr 0 8) := by heavy_decide
+
 /-- The probe's stores, by leaf. -/
 theorem wT_S2_mem : wT.S2.mem =
     [lenW, ⟨3, 8, 4, .un .trunc .W32 (.var 22)⟩, ⟨3, 0, 8, .var Reg64.rsi.idx⟩, tagW] := by

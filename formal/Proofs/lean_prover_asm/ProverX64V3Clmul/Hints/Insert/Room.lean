@@ -236,7 +236,7 @@ theorem entry_step (hp : Placed code k) (hpre : BasePre rt S σ hc t m0) {R : Ma
       At2 k m0 80 (OutI S σ m0 (hc.blocks t.slots.size)) (HI S σ m0 (hc.blocks t.slots.size)) tC
         (TF rt S σ m0 (hc.blocks t.slots.size) (· = σ) hc t) g st' →
       Eventually (step1 Host.exe) R st')
-    (hgrow : t.slots.size < 2 * (t.len + 1) → ∀ st',
+    (hgrow : t.slots.size < 2 * (t.len + 1) → t.slots.size < 2 ^ 58 → ∀ st',
       Match (entryC.envAt k (g0 m0) m0) wE.S2 st'.data →
       Stop.Ok (entryC.envAt k (g0 m0) m0) k st' (.call "malloc" 28) →
       Eventually (step1 Host.exe) R st') :
@@ -267,7 +267,23 @@ theorem entry_step (hp : Placed code k) (hpre : BasePre rt S σ hc t m0) {R : Ma
   · have hg : t.slots.size < 2 * (t.len + 1) := by
       have : roomC.eval (entryC.envAt k (g0 m0) m0) = false := hcs.2.2.1
       rw [hc0] at this; exact Nat.lt_of_not_le (of_decide_eq_false this)
-    exact hgrow hg st' hm hpc
+    have h58 : t.slots.size < 2 ^ 58 := by
+      have : (SBool.cmp .eq .W64 (.bin .shr .W64 (.load 1 16 8) (.lit 58)) (.lit 0)).eval
+          (entryC.envAt k (g0 m0) m0) = true := hcs.2.1
+      simp only [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, low_W64, ext_W64, l16,
+        beq_iff_eq] at this
+      have := congrArg BitVec.toNat this
+      rw [show shiftCount .W64 (BitVec.ofNat 64 58) = 58 from rfl] at this
+      change ((BitVec.ofNat 64 t.slots.size >>> 58).toNat = (0#64).toNat) at this
+      rw [BitVec.toNat_ushiftRight, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
+        Nat.shiftRight_eq_div_pow] at this
+      have hsl := G.sl
+      have h1 : t.slots.size % 2 ^ 64 = t.slots.size := Nat.mod_eq_of_lt (by omega)
+      rw [h1] at this
+      rcases Nat.div_eq_zero_iff.mp this with h | h
+      · exact absurd h (by positivity)
+      · exact h
+    exact hgrow hg h58 st' hm hpc
   · exact (stop_leaf hp hA rfl hm wE_S3_rsp (by simp) hpc).mono fun _ h ↦ hstop _ h
 
 omit [Host] in
@@ -303,7 +319,7 @@ theorem post_of_done (hpre : BasePre rt S σ hc t m0) (hroom : 2 * (t.len + 1) �
 /-- **`Index::insert` from its entry**: with room for the key, the contract or a stop; past half
 full, the caller's continuation at `malloc`'s call. -/
 theorem insert_run (hp : Placed code k) (hpre : BasePre rt S σ hc t m0)
-    (hgrow : t.slots.size < 2 * (t.len + 1) → ∀ st',
+    (hgrow : t.slots.size < 2 * (t.len + 1) → t.slots.size < 2 ^ 58 → ∀ st',
       Match (entryC.envAt k (g0 m0) m0) wE.S2 st'.data →
       Stop.Ok (entryC.envAt k (g0 m0) m0) k st' (.call "malloc" 28) →
       Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
@@ -330,7 +346,7 @@ theorem room_spec (hp : Placed code k) (S : Nat) (σ : RtState) (hc : IndexHdr) 
       (fun m ↦ InsertPre rt S σ hc t m ∧ 2 * (t.len + 1) ≤ t.slots.size) (InsertPost rt S σ hc t) := by
   intro m0 ⟨hpre, hroom⟩
   rw [entry_addr hp]
-  exact insert_run hp (basePre_of hpre) fun hg ↦ absurd hroom (by omega)
+  exact insert_run hp (basePre_of hpre) fun hg _ ↦ absurd hroom (by omega)
 
 end
 
