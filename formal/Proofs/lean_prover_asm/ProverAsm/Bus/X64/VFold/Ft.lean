@@ -41,7 +41,7 @@ abbrev task (inputs : Fin 3 → Vertical.Input) (i : Nat) : Nat × Nat := (vfold
 /-- At `ft`: as at `f`, the tasks' buffer (ghost 33) and the task's entry in it (ghost 26). -/
 structure Pft [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
     (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop
-    extends Base S inputs dst i m0 g d where
+    extends Penv S inputs dst i m0 g d where
   buf : g 33 = tbuf m0
   ent : g 26 = off (tbuf m0) (16 * i)
 
@@ -102,7 +102,7 @@ theorem shl4 {i : Nat} (h : 16 * i < 2 ^ 64) : BitVec.ofNat 64 i <<< 4 = BitVec.
 /-- **After the realignment.** -/
 theorem f_step (hp : Placed code k) (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) f (Base S inputs dst i m0) g st) :
+    (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) f (Penv S inputs dst i m0) g st) :
     Eventually (step1 Host.exe) (FOut k S inputs dst i m0) st := by
   have hB := hA.p
   have h21 := g21_of hA rfl rfl
@@ -119,7 +119,7 @@ theorem f_step (hp : Placed code k) (hpre : VFoldPre R S inputs r eq dst i inp m
   · -- the task's entry
     let env := f.envAt k g st.data
     have hk : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
-    have hM' : Mem S inputs dst i m0 st'.data := mem_dirty hpre hS rfl hA hB hm (by decide +kernel)
+    have hM' : Mem S inputs dst i m0 st'.data := mem_dirty hpre hS rfl hA hB.toBase hm (by decide +kernel)
     obtain ⟨hub, hwb, hnw, hwe, hmap, hu1, ht3, h16⟩ := task_facts hpre
     have hb10 : env.base 10 = envW m0 0 :=
       (Env.base_eq (show env.regions[10]? = some (g 25, 24) from rfl)).trans (hB.env 0 (by decide))
@@ -134,8 +134,8 @@ theorem f_step (hp : Placed code k) (hpre : VFoldPre R S inputs r eq dst i inp m
       show BinOp.apply .add .W64 (env.load 10 8 8) (BinOp.apply .shl .W64 (g 3) (BitVec.ofNat 64 4)) = _
       rw [ProverAsm.Bus.X64.ProductsInto.badd, ProverAsm.Bus.X64.ProductsInto.bshl _ (by decide), g3,
         show env.load 10 8 8 = tbuf m0 from g33, shl4 h16]
-    have hB' : Base S inputs dst i m0 (gOf σT env) st'.data :=
-      ⟨hM', (hm.df).trans hB.df, hB.loc, hB.ret, fun j hj =>
+    have hB' : Penv S inputs dst i m0 (gOf σT env) st'.data :=
+      ⟨⟨hM', (hm.df).trans hB.df, hB.loc, hB.ret⟩, fun j hj =>
         (show gOf σT env (envG j) = g (envG j) by interval_cases j <;> rfl).trans (hB.env j hj)⟩
     have hsf := stack_facts hpre
     have h48 := rsp_sub_toNat hpre (n := 48) (by omega)

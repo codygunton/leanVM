@@ -74,7 +74,7 @@ theorem env_off (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 48 ≤ S) {
 /-- **From the entry to the realignment.** -/
 theorem entry_step (hp : Placed code k) (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S) :
     Eventually (step1 Host.exe)
-      (fun st => ∃ g, At2 k m0 48 (Out S m0) (Hv inputs dst i m0) f (Base S inputs dst i m0) g st)
+      (fun st => ∃ g, At2 k m0 48 (Out S m0) (Hv inputs dst i m0) f (Penv S inputs dst i m0) g st)
       ⟨m0, Host.addrOf k⟩ := by
   have hA := entry_at (k := k) (H := Hv inputs dst i m0) hpre (by omega)
   have hsf := stack_facts hpre
@@ -174,7 +174,7 @@ theorem entry_step (hp : Placed code k) (hpre : VFoldPre R S inputs r eq dst i i
   have hsame : SameOutside m0.dmem st'.data.dmem (InLim env [(0, 0, 48)]) :=
     hm.sameOutside_within hA.wf (by decide +kernel)
   refine .done _ ⟨_, hA.next (B := f) hm hpc (σ := σF) (p := 8) (lim := [(0, 0, 48)])
-    (by decide +kernel) ?_ ?_ ?_ ?_ ⟨?_, (hm.df).trans (pre_parts hpre).1, g23 ▸ hlok, by rw [g23, g24],
+    (by decide +kernel) ?_ ?_ ?_ ?_ ⟨⟨?_, (hm.df).trans (pre_parts hpre).1, g23 ▸ hlok, by rw [g23, g24]⟩,
       fun j hj => genv j hj⟩⟩
   · -- the new regions: the local area, the return slot, the environment's objects
     intro r hr b n hb

@@ -96,23 +96,24 @@ def msgW : List Write := (List.range 60).map fun j => ⟨8, 3232 + 8 * j, 8, .va
 
 /-- The words every cut of the loop knows: the input's address at 240, `3 t` at 776 (ghost 36), the
 result's address at 784, the outputs' at 792, the runs' `Vec` at 800, `t` at 808 (ghost 30), the
-challenge at 816, the end at 824 (ghost 32), the splat of `F192::ONE`'s low word at 3200, the
-message (`msgW`), its block at 3712 (ghost 33) and its `SplitEq` at 3720. -/
+challenge at 816, the end at 824 (ghost 32), the splat of `.LCPI400_0`'s word (ghost 99, `1`) at
+3200, the message (`msgW`), its block at 3712 (ghost 33) and its `SplitEq` at 3720. A cut's word or
+register is a ghost, never a load: the edge checks rewrite only ghosts, pointers and operations. -/
 def loopW : List Write :=
   pushW ++ gotW ++
   [⟨8, 240, 8, .ptr 14 0⟩, ⟨8, 776, 8, .var 36⟩, ⟨8, 784, 8, .ptr 1 0⟩,
     ⟨8, 792, 8, .ptr 12 0⟩, ⟨8, 800, 8, .ptr 13 0⟩, ⟨8, 808, 8, .var 30⟩, ⟨8, 816, 8, .ptr 11 0⟩,
-    ⟨8, 824, 8, .var 32⟩, ⟨8, 3200, 8, .load 5 0 8⟩, ⟨8, 3208, 8, .load 5 0 8⟩,
-    ⟨8, 3216, 8, .load 5 0 8⟩, ⟨8, 3224, 8, .load 5 0 8⟩, ⟨8, 3712, 8, .var 33⟩,
+    ⟨8, 824, 8, .var 32⟩, ⟨8, 3200, 8, .var 99⟩, ⟨8, 3208, 8, .var 99⟩,
+    ⟨8, 3216, 8, .var 99⟩, ⟨8, 3224, 8, .var 99⟩, ⟨8, 3712, 8, .var 33⟩,
     ⟨8, 3720, 8, .ptr 10 0⟩] ++ msgW
 
 /-- The group's words: `3072 g + 1360` at 568 (ghost 34), `3072 g + 2896` at 560 (35), `g` at 248 (31). -/
 def grpW : List Write := [⟨8, 568, 8, .var 34⟩, ⟨8, 560, 8, .var 35⟩, ⟨8, 248, 8, .var 31⟩]
 
-/-- The staging of an input group at `o` as the identity: `F192::ONE`'s splat, zeros. -/
+/-- The staging of an input group at `o` as the identity: the splat of `1` (ghost 99), zeros. -/
 def onesW (o : Nat) : List Write :=
   (List.range 16).flatMap fun v => (List.range 12).map fun j =>
-    ⟨8, o + 96 * v + 8 * j, 8, if j < 4 then .load 5 0 8 else .lit 0⟩
+    ⟨8, o + 96 * v + 8 * j, 8, if j < 4 then .var 99 else .lit 0⟩
 
 /-- A cut of the loop: `loopRs` and `rs` (regions 15 on, read-only), RSP, RBP, R13 and R15 into the
 local area and `regs`, `loopW` and `ws`, the return `ret`. -/
@@ -211,8 +212,8 @@ def rf3 : Cut2 := mk 486 [(44, 1536)] [(.rsi, .ptr 15 1360)] grpW [] 629
 /-- Both input groups staged (directive 629). -/
 def fo : Cut2 := mk 629 [] [] grpW [] 660
 
-/-- The challenge's word `o` (region 11). -/
-def ch (o : Nat) : Sym := .load 11 o 8
+/-- The challenge's word `o` (region 11): ghost `60 + o / 8`. -/
+def ch (o : Nat) : Sym := .var (60 + o / 8)
 
 /-- The challenge's halves as the fold kernel keeps them on the stack: each coefficient and each
 pair's XOR, four words each. -/
@@ -241,12 +242,12 @@ def fl : Cut2 := mk 1055 [] [(.r14, .var 33), (.rbx, .var 48), (.r12, .var 31)] 
 /-- The message's block current (directive 1057): RBX the shift (48), RAX the `SplitEq`. -/
 def mq : Cut2 := mk 1057 [] [(.rbx, .var 48), (.r12, .var 31), (.rax, .ptr 10 0)] (grpW ++ outW) [] 0
 
-/-- `lo8`'s entry `idx` (directive 1065): RAX `lo8`'s buffer, RCX `192 idx` (ghost 52), RDI `idx`
-(53), RSI `lo8`'s length; the entry (region 15, ghost 50, 192 bytes, 32-aligned). -/
+/-- `lo8`'s entry `idx` (directive 1065): RAX `lo8`'s buffer (ghost 54), RCX `192 idx` (ghost 52),
+RDI `idx` (53), RSI `lo8`'s length (55); the entry (region 15, ghost 50, 192 bytes, 32-aligned). -/
 def lo : Cut2 :=
-  mk 1065 [(50, 192)] [(.rbx, .var 48), (.r12, .var 31), (.rax, .load 10 56 8), (.rcx, .var 52),
-    (.rdi, .var 53), (.rsi, .load 10 64 8)] (grpW ++ outW)
-    [(.bin .add .W64 (.load 10 56 8) (.var 52), 15, 0)] 0 true [alignFact 15 32]
+  mk 1065 [(50, 192)] [(.rbx, .var 48), (.r12, .var 31), (.rax, .var 54), (.rcx, .var 52),
+    (.rdi, .var 53), (.rsi, .var 55)] (grpW ++ outW)
+    [(.bin .add .W64 (.var 54) (.var 52), 15, 0)] 0 true [alignFact 15 32]
 
 /-- Where the folded group's 48 vectors wait for their streamed stores (directive 2863), in the
 order of the stores. -/

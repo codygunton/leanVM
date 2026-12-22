@@ -41,14 +41,18 @@ def LocOk (m0 : MachineData) (l : BitVec 64) : Prop :=
 def envG (j : Nat) : Nat := if j = 0 then 25 else 26 + j
 
 /-- What every cut from `f` on carries: memory as at the entry outside `W`, the direction flag
-clear, the local area at ghost 23 and the return slot 8 below it (ghost 24), the environment's
-words. -/
+clear, the local area at ghost 23 and the return slot 8 below it (ghost 24). -/
 structure Base [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
     (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   mem : Mem S inputs dst i m0 d
   df : d.df = false
   loc : LocOk m0 (g 23)
   ret : g 24 = g 23 - BitVec.ofNat 64 8
+
+/-- At `f` and `ft`: `Base`, and the environment's words as ghosts. -/
+structure Penv [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
+    (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop
+    extends Base S inputs dst i m0 g d where
   env : ∀ j < 7, g (envG j) = envW m0 j
 
 section
@@ -164,10 +168,18 @@ theorem env_usize (hpre : VFoldPre R S inputs r eq dst i inp m0) {j : Nat} (hj :
   | 5, _ => exact hw h5
   | 6, _ => exact hw h6
 
+/-- **An environment's load of the env block's word `j`**, wherever `Mem` holds. -/
+theorem load_envW (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 48 ≤ S) {env : Env} {d : MachineData}
+    (hM : Mem S inputs dst i m0 d) (h0 : env.mem0 = d.dmem) (hb2 : env.base 2 = reg m0 .rsi) {j : Nat}
+    (hj : j < 7) : env.load 2 (8 * j) 8 = envW m0 j := by
+  obtain ⟨-, -, hw⟩ := envblk_facts hpre
+  have hu := usize_now hpre hS hM (env_usize hpre hj) (within_sub hw (by omega))
+  rw [load_usize (by rw [hb2, h0]; exact hu), BitVec.ofNat_toNat, BitVec.setWidth_eq]
+
 /-- **The environment's words as its objects' bases** (`envAl`), at a cut that holds them. -/
 theorem envAl_ok {k : Nat} (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 48 ≤ S) {c : Cut2}
     (hc : c.rs.take 17 = baseRs ++ envRs) {g : Nat → BitVec 64} {d : MachineData}
-    (hB : Base S inputs dst i m0 g d) (h4 : g 4 = reg m0 .rsi) :
+    (hB : Penv S inputs dst i m0 g d) (h4 : g 4 = reg m0 .rsi) :
     ∀ q ∈ envAl, q.1.eval (c.envAt k g d) = (c.envAt k g d).base q.2.1 + BitVec.ofInt 64 q.2.2 := by
   have e : ∀ r < 17, (c.envAt k g d).base r = g ((baseRs ++ envRs)[r]?.getD (0, 0)).1 := fun r hr => by
     show (((c.regions g)[r]?).map (·.1)).getD 0 = _
@@ -176,15 +188,43 @@ theorem envAl_ok {k : Nat} (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 
   intro q hq
   obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hq
   rw [List.mem_range] at hj
-  obtain ⟨-, -, hw⟩ := envblk_facts hpre
-  have hu := usize_now hpre hS hB.mem (env_usize hpre hj) (within_sub hw (by omega))
-  have hb2 : (c.envAt k g d).base 2 = reg m0 .rsi := (e 2 (by decide)).trans h4
   have hbj : (c.envAt k g d).base (10 + j) = envW m0 j := by
     rw [e _ (by omega), ← hB.env j hj]
     interval_cases j <;> rfl
   show (c.envAt k g d).load 2 (8 * j) 8 = _
-  rw [load_usize (by rw [hb2]; exact hu), hbj, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero,
-    BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  rw [load_envW hpre hS hB.mem rfl ((e 2 (by decide)).trans h4) hj, hbj,
+    show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+
+omit [Host] in
+/-- Part of an object: not wrapping, data memory, within the bytes the task reads. -/
+theorem obj_sub {d : DataMem} {a : BitVec 64} {n o n' : Nat} (h : NoWrap a n ∧ Mapped d a n ∧ Within inp a n)
+    (hle : o + n' ≤ n) (hn' : 0 < n') :
+    NoWrap (off a o) n' ∧ Mapped d (off a o) n' ∧ Within inp (off a o) n' := by
+  obtain ⟨hnw, hm, hw⟩ := h
+  unfold NoWrap at hnw
+  refine ⟨?_, fun j hj => ?_, within_sub hw hle⟩
+  · unfold NoWrap off; rw [toNat_add_ofNat _ _ (by omega)]; omega
+  · rw [off, addr_add]; exact hm _ (by omega)
+
+/-- **A read-only object new at a cut from `f` on**: data memory now, not wrapping, apart from the
+frame, the result, the local area and the return slot, not outer memory. -/
+theorem ro_new (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S) {d : MachineData}
+    (hk : Kept m0.dmem d.dmem) {l b : BitVec 64} {n : Nat} (hl : LocOk m0 l)
+    (h : NoWrap b n ∧ Mapped m0.dmem b n ∧ Within inp b n) (hn : 0 < n) :
+    Mapped d.dmem b n ∧ NoWrap b n ∧ Apart b n (rspOf m0 - BitVec.ofNat 64 48) 56 ∧
+      Apart b n (reg m0 .rdi) 288 ∧ Apart b n l 8768 ∧ Apart b n (l - BitVec.ofNat 64 8) 8 ∧
+      ∀ j < n, ¬Out S m0 (b + BitVec.ofNat 64 j) := by
+  obtain ⟨hnw, hm, hw⟩ := h
+  obtain ⟨hst, hout, hno⟩ := within_off hpre (by omega) hw hnw hn
+  have hsf := stack_facts hpre
+  have h48 := rsp_sub_toNat hpre (n := 48) (by omega)
+  obtain ⟨hr1, hr2, hr3⟩ := loc_range hpre hS hl
+  have l8 : (l - BitVec.ofNat 64 8).toNat = l.toNat - 8 := ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)
+  exact ⟨fun j hj => hk _ (hm j hj), hnw,
+    (apart_on_stack hpre hst (by rw [h48]; omega) (by rw [h48]; omega)).symm,
+    hout _ (List.mem_cons_self ..) (res_facts hpre).1 (show 0 < 288 by decide),
+    (apart_on_stack hpre hst (by omega) (by omega)).symm,
+    (apart_on_stack hpre hst (by rw [l8]; omega) (by rw [l8]; omega)).symm, hno⟩
 
 end
 
