@@ -224,9 +224,19 @@ def HintsConsts [Kraken.Labels] (σ : RtState) (m : MachineData) (S : Nat) : Pro
     Field.Inv.FrobeniusAt m.dmem (addrOf Field.Inv.frobLabel) ∧
     ConstArea σ m S (addrOf Field.Inv.frobLabel) 6144
 
+/-- The lookups' 16 bytes are apart from the regions `rs`, which the functions write. -/
+def LookupsOff [Kraken.Labels] (rs : List Region) : Prop :=
+  ∀ l ∈ lookupLabels, ∀ r ∈ rs, Apart (addrOf l) 16 r.1 r.2
+
 /-- `TABLE` is apart from a call's `n` bytes of stack and its return address. -/
 def TableOffStack [Kraken.Labels] (m : MachineData) (n : Nat) : Prop :=
   Apart (addrOf tableLabel) tableBytes (rspOf m - BitVec.ofNat 64 n) (n + 8)
+
+/-- The blocks of the table `tb` built are apart from a call's `n` bytes of stack and its return
+address. -/
+def TableBlocksOffStack [Kraken.Labels] (tb : Option GPowHdr) (m : MachineData) (n : Nat) : Prop :=
+  ∀ hb, tb = some hb → ∀ b ∈ hb.blocks babyTable,
+    Apart b.1 b.2 (rspOf m - BitVec.ofNat 64 n) (n + 8)
 
 /-- The closure's vtable holds the closure at `call_mut`, not wrapping around. -/
 def VtableAt [Kraken.Labels] (d : DataMem) : Prop :=
@@ -243,6 +253,12 @@ from `TABLE`, which the closure writes. -/
 def ConstsOffTable [Kraken.Labels] : Prop :=
   (∀ l ∈ lookupLabels, Apart (addrOf l) 16 (addrOf tableLabel) tableBytes) ∧
     Apart (addrOf Field.Inv.frobLabel) 6144 (addrOf tableLabel) tableBytes
+
+/-- The regions `rs` are apart from `TABLE` and from the blocks of the table `tb` built, which a
+call of `bounded_dlog` may write. -/
+def OffTable [Kraken.Labels] (tb : Option GPowHdr) (rs : List Region) : Prop :=
+  ∀ r ∈ rs, Apart r.1 r.2 (addrOf tableLabel) tableBytes ∧
+    ∀ hb, tb = some hb → ∀ b ∈ hb.blocks babyTable, Apart r.1 r.2 b.1 b.2
 
 /-- The table's blocks a call built: those of `tb'` if `tb` had none. -/
 def tableNew (tb tb' : Option GPowHdr) : List Region :=
@@ -325,7 +341,7 @@ proof is `DropIndex.drop_spec`, on the two vectors as `KeccakGkr.DropSkipBlock.V
 def GPowNewPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   RtPre rt (S + gpowNewFrame) σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
     HintsConsts σ m (S + gpowNewFrame) ∧
-    HeapOk σ m (S + gpowNewFrame) (reg m .rdi, gpowBytes) []
+    HeapOk σ m (S + gpowNewFrame) (reg m .rdi, gpowBytes) [] ∧ LookupsOff [(reg m .rdi, gpowBytes)]
 
 /-- `GPow::new`'s postcondition: `out` holds `GPow.new upto` in blocks the allocator handed out. -/
 def GPowNewPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
@@ -342,7 +358,8 @@ def GPowPre [Kraken.Labels] (rt : Runtime) (n : Nat) (σ : RtState) (h : GPowHdr
     (m : MachineData) : Prop :=
   RtPre rt n σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ HintsConsts σ m n ∧
     GPowAt m.dmem (reg m .rdi) h t ∧
-    t.Inv ∧ HeapOk σ m n (reg m .rdi, gpowBytes) (h.blocks t)
+    t.Inv ∧ HeapOk σ m n (reg m .rdi, gpowBytes) (h.blocks t) ∧
+    LookupsOff ((reg m .rdi, gpowBytes) :: h.blocks t)
 
 /-- After a call on the `GPow` at `a` in the blocks `h`, holding `t` before: it holds `t'` in the
 blocks `h'`, memory changed only in the structure, its old blocks and `W`, and the table's blocks
@@ -354,7 +371,8 @@ def GPowPost [Kraken.Labels] (rt : Runtime) (n : Nat) (σ σ' : RtState) (a : Bi
     RtPost rt n σ σ' (fun p ↦ InRange a gpowBytes p ∨ InRegions (h.blocks t) p ∨ W p) m m' ∧
     NotOwned σ' [(a, gpowBytes)] ∧ GPowAt m'.dmem a h' t' ∧
     LiveSwap σ σ' (h.blocks t) (h'.blocks t' ++ tableNew tb tb') ∧
-    Moved n σ σ' m m' (h.blocks t) (h'.blocks t') ∧ HandedAll n σ σ' m m' (tableNew tb tb')
+    Moved n σ σ' m m' (h.blocks t) (h'.blocks t') ∧ HandedAll n σ σ' m m' (tableNew tb tb') ∧
+    LookupsOff (h'.blocks t')
 
 /-- `GPow::extend(self, upto)` (RDI, RSI). -/
 def ExtendSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
@@ -374,7 +392,8 @@ def FindSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ h t tb, SpecOrStop (Kraken.label! gpowFindLabel)
     (fun m ↦ GPowPre rt (S + findFrame) σ h t m ∧ (reg m .rdx).toNat ≤ maxIndex ∧
       DlogTableAt σ m.dmem tb ∧ TableOffStack m (S + findFrame) ∧ VtableAt m.dmem ∧
-      VtableOffStack σ m (S + findFrame) ∧ ConstsOffTable)
+      VtableOffStack σ m (S + findFrame) ∧ ConstsOffTable ∧
+      OffTable tb ((reg m .rdi, gpowBytes) :: h.blocks t) ∧ TableBlocksOffStack tb m (S + findFrame))
     (fun m m' ↦ ∃ σ' tb', GPowPost rt (S + findFrame) σ σ' (reg m .rdi) h h t t (TableMem tb') tb tb'
       m m' ∧ DlogTableAt σ' m'.dmem tb' ∧ TableStep tb tb' ∧
       OptU32 m' (t.findBelow ⟨UInt64.ofBitVec (reg m .rsi)⟩ (reg m .rdx).toNat))
@@ -385,7 +404,9 @@ def LogMissSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ h t tb, SpecOrStop (Kraken.label! gpowLogMissLabel)
     (fun m ↦ GPowPre rt (S + logMissFrame) σ h t m ∧ (reg m .rdx).toNat ≤ maxIndex ∧
       DlogTableAt σ m.dmem tb ∧ TableOffStack m (S + logMissFrame) ∧ VtableAt m.dmem ∧
-      VtableOffStack σ m (S + logMissFrame) ∧ ConstsOffTable)
+      VtableOffStack σ m (S + logMissFrame) ∧ ConstsOffTable ∧
+      OffTable tb ((reg m .rdi, gpowBytes) :: h.blocks t) ∧
+      TableBlocksOffStack tb m (S + logMissFrame))
     (fun m m' ↦ let r := t.logMiss ⟨UInt64.ofBitVec (reg m .rsi)⟩ (reg m .rdx).toNat
       ∃ σ' h' tb', GPowPost rt (S + logMissFrame) σ σ' (reg m .rdi) h h' t r.2 (TableMem tb') tb tb'
         m m' ∧ DlogTableAt σ' m'.dmem tb' ∧ TableStep tb tb' ∧ OptU32 m' r.1)
@@ -398,9 +419,9 @@ def DlogPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (tb : Option
   RtPre rt (S + dlogFrame) σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
     HintsConsts σ m (S + dlogFrame) ∧
     HeapOk σ m (S + dlogFrame) (reg m .rdi, 32) [] ∧
-    Apart (reg m .rdi) 32 (addrOf tableLabel) tableBytes ∧ DlogTableAt σ m.dmem tb ∧
+    OffTable tb [(reg m .rdi, 32)] ∧ DlogTableAt σ m.dmem tb ∧
     TableOffStack m (S + dlogFrame) ∧ VtableAt m.dmem ∧ VtableOffStack σ m (S + dlogFrame) ∧
-    ConstsOffTable
+    ConstsOffTable ∧ TableBlocksOffStack tb m (S + dlogFrame)
 
 /-- `bounded_dlog`'s postcondition: `out` is `boundedDlog x nbits` (the tag word `1` and the
 `u128` at `16` for `Some`, `0` for `None`), and the table is built. -/

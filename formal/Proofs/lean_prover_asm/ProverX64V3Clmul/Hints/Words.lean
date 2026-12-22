@@ -18,11 +18,14 @@ bytes). This module converts between them and gives what several proofs of the m
 - `apart_symm`, `apart_of_notIn`: ranges apart.
 - `mem_erase_iff`: an erased live block, the live blocks pairwise apart, is no longer live and the
   others stay.
+- `IndexAt.of_agree`, `GPowAt.of_agree`, `TableBuilt.of_agree`: a table stays where memory agrees
+  on its structure and its blocks.
 -/
 
 namespace ProverX64V3Clmul.Hints
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
+open ProverAsm.Model.Hints
 
 public section
 
@@ -155,6 +158,142 @@ theorem mem_erase_iff {α : Type} [DecidableEq α] {R : α → α → Prop} {l :
       · rintro ⟨rfl | hb, hne⟩
         · exact .inl rfl
         · exact .inr ⟨hb, hne⟩
+
+/-- Byte `o + i` of a range from `b` of more than `o + i` bytes is in it. -/
+theorem inRange_off {b : BitVec 64} {n o i : Nat} (h : o + i < n) :
+    InRange b n (b + BitVec.ofNat 64 o + BitVec.ofNat 64 i) := by
+  unfold InRange
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add, BitVec.add_comm b, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
+  exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) h
+
+theorem inRange_off0 {b : BitVec 64} {n i : Nat} (h : i < n) :
+    InRange b n (b + BitVec.ofNat 64 i) := by
+  have := inRange_off (b := b) (n := n) (o := 0) (i := i) (by omega)
+  rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
+
+/-- A word inside a range where memory agrees. -/
+theorem WordAt.of_agreeIn {d d' : DataMem} {b : BitVec 64} {N o n v : Nat} (h : WordAt d (b + BitVec.ofNat 64 o) n v)
+    (hon : o + n ≤ N) (hag : ∀ p, InRange b N p → d'.get? p = d.get? p) :
+    WordAt d' (b + BitVec.ofNat 64 o) n v :=
+  h.of_agree fun i hi ↦ hag _ (inRange_off (by omega))
+
+/-- A `Vec` header where memory agrees on its 24 bytes. -/
+theorem VecHdrAt.of_agree {d d' : DataMem} {a : BitVec 64} {v : VecHdr} {len : Nat}
+    (h : VecHdrAt d a v len) (hag : ∀ p, InRange a 24 p → d'.get? p = d.get? p) :
+    VecHdrAt d' a v len := by
+  obtain ⟨h0, h8, h16, hl⟩ := h
+  have e0 : a = a + BitVec.ofNat 64 0 := (BitVec.add_zero _).symm
+  refine ⟨?_, WordAt.of_agreeIn (o := 8) h8 (by decide) hag,
+    WordAt.of_agreeIn (o := 16) h16 (by decide) hag, hl⟩
+  rw [e0] at h0 ⊢
+  exact WordAt.of_agreeIn h0 (by decide) hag
+
+/-- A byte of a range inside a larger one. -/
+theorem inRange_sub {a p : BitVec 64} {o N M : Nat} (h : o + N ≤ M)
+    (hp : InRange (a + BitVec.ofNat 64 o) N p) : InRange a M p := by
+  have := inRange_off (b := a) (n := M) (o := o) (i := (p - (a + BitVec.ofNat 64 o)).toNat)
+    (by unfold InRange at hp; omega)
+  rwa [show a + BitVec.ofNat 64 o + BitVec.ofNat 64 (p - (a + BitVec.ofNat 64 o)).toNat = p by
+    rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]; bv_omega] at this
+
+theorem InRegions.of_mem {rs : List Region} {r : Region} (hr : r ∈ rs) {p : BitVec 64}
+    (h : InRange r.1 r.2 p) : InRegions rs p := ⟨r, hr, h⟩
+
+/-- **An `Index` stays** where memory agrees on its 56 bytes and its blocks. -/
+theorem IndexAt.of_agree {d d' : DataMem} {a : BitVec 64} {hd : IndexHdr} {t : Index}
+    (h : IndexAt d a hd t)
+    (hag : ∀ p, InRange a indexBytes p ∨ InRegions (hd.blocks t.slots.size) p →
+      d'.get? p = d.get? p) : IndexAt d' a hd t := by
+  obtain ⟨hs, ht, hl, hsl, hts, htb⟩ := h
+  have hA : ∀ p, InRange a indexBytes p → d'.get? p = d.get? p := fun p hp ↦ hag p (.inl hp)
+  refine ⟨VecHdrAt.of_agree hs fun p hp ↦ hA p ?_, ?_, WordAt.of_agreeIn (o := 48) hl (by decide) hA,
+    fun i hi ↦ ?_, hts, fun i hi ↦ ?_⟩
+  · unfold InRange at hp ⊢; simp only [indexBytes]; omega
+  · exact VecHdrAt.of_agree ht fun p hp ↦ hA p (inRange_sub (o := 24) (by decide) hp)
+  · obtain ⟨h1, h2⟩ := hsl i hi
+    have hreg : ∀ j, j < 12 → InRegions (hd.blocks t.slots.size)
+        (hd.slots + BitVec.ofNat 64 (16 * i) + BitVec.ofNat 64 j) := fun j hj ↦
+      InRegions.of_mem (r := (hd.slots, 16 * t.slots.size)) (by simp [IndexHdr.blocks])
+        (inRange_off (by omega))
+    refine ⟨h1.of_agree fun j hj ↦ hag _ (.inr (hreg j (by omega))),
+      h2.of_agree fun j hj ↦ ?_⟩
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact hag _ (.inr (hreg (8 + j) (by omega)))
+  · simp only [Array.length_toList] at hi
+    rw [← htb i (by simpa using hi)]
+    exact hag _ (.inr (InRegions.of_mem (r := (hd.tags, t.slots.size)) (by simp [IndexHdr.blocks])
+      (inRange_off0 (by omega))))
+
+/-- **A `GPow` stays** where memory agrees on its 648 bytes and its blocks. -/
+theorem GPowAt.of_agree {d d' : DataMem} {a : BitVec 64} {hd : GPowHdr} {t : GPow}
+    (h : GPowAt d a hd t)
+    (hag : ∀ p, InRange a gpowBytes p ∨ InRegions (hd.blocks t) p → d'.get? p = d.get? p) :
+    GPowAt d' a hd t := by
+  obtain ⟨hv, hc, hs, hi, hco, hf, hfw⟩ := h
+  have hA : ∀ p, InRange a gpowBytes p → d'.get? p = d.get? p := fun p hp ↦ hag p (.inl hp)
+  have hsub : ∀ (o : Nat) (p : BitVec 64) (N : Nat), o + N ≤ gpowBytes →
+      InRange (a + BitVec.ofNat 64 o) N p → InRange a gpowBytes p := fun o p N hN hp ↦
+    inRange_sub hN hp
+  refine ⟨VecHdrAt.of_agree hv fun p hp ↦ hA p (by unfold InRange at hp ⊢; simp only [gpowBytes]; omega), hc, fun j hj ↦ ?_,
+    IndexAt.of_agree hi fun p hp ↦ ?_, IndexAt.of_agree hco fun p hp ↦ ?_, hf, fun i hi ↦ ?_⟩
+  · have hlc := hv.2.2.2
+    simp only at hlc
+    exact (hs j hj).of_agree fun i hi ↦ hag _ (.inr (InRegions.of_mem
+      (r := (hd.strides, 8 * hd.cap.toNat)) (by simp [GPowHdr.blocks]) (inRange_off (by omega))))
+  · rcases hp with hp | hp
+    · exact hA p (hsub indexOff p indexBytes (by decide) hp)
+    · exact hag p (.inr (by
+        obtain ⟨r, hr, h⟩ := hp
+        exact ⟨r, by simp [GPowHdr.blocks, hr], h⟩))
+  · rcases hp with hp | hp
+    · exact hA p (hsub coarseOff p indexBytes (by decide) hp)
+    · exact hag p (.inr (by
+        obtain ⟨r, hr, h⟩ := hp
+        exact ⟨r, by simp [GPowHdr.blocks, hr], h⟩))
+  · have hi' : i < 64 := hf ▸ hi
+    exact WordAt.of_agreeIn (hfw i hi) (by simp only [gpowBytes, firstOff]; omega) hA
+
+/-- An executor's word where memory agrees on its 8 bytes. -/
+theorem kword_of_agree {d d' : DataMem} {a w : BitVec 64} (h : KeccakF.WordAt d a w)
+    (hag : ∀ i < 8, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) :
+    KeccakF.WordAt d' a w := fun i hi ↦ by
+  rw [hag i (by simpa using hi)]; exact h i hi
+
+theorem BytesAt.of_agree {d d' : DataMem} {a : BitVec 64} {bs : List UInt8} (h : BytesAt d a bs)
+    (hag : ∀ i < bs.length, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) :
+    BytesAt d' a bs := fun i hi ↦ by rw [hag i hi]; exact h i hi
+
+/-- A constant area stays apart from a stack inside the one it was apart from. -/
+theorem ConstArea.of_stack [Kraken.Labels] {σ : RtState} {m m' : MachineData} {n n' : Nat}
+    {a : BitVec 64} {len : Nat} (h : ConstArea σ m n a len) (hn : n ≤ (rspOf m).toNat)
+    (hn' : n' ≤ (rspOf m').toNat) (h1 : (rspOf m).toNat - n ≤ (rspOf m').toNat - n')
+    (h2 : (rspOf m').toNat ≤ (rspOf m).toNat) : ConstArea σ m' n' a len := by
+  obtain ⟨hnw, hap, hown⟩ := h
+  refine ⟨hnw, ?_, hown⟩
+  unfold Apart at *
+  rw [ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le hn] at hap
+  rw [ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le hn']
+  omega
+
+/-- A byte of the module's constants. -/
+@[expose] def ConstByte [Kraken.Labels] (p : BitVec 64) : Prop :=
+  (∃ l ∈ lookupLabels, InRange (addrOf l) 16 p) ∨ InRange (addrOf Field.Inv.frobLabel) 6144 p
+
+/-- **The constants stay** where memory agrees on them, for a stack inside the one they were
+apart from. -/
+theorem HintsConsts.of_agree [Kraken.Labels] {σ : RtState} {m m' : MachineData} {n n' : Nat}
+    (h : HintsConsts σ m n) (hag : ∀ p, ConstByte p → m'.dmem.get? p = m.dmem.get? p)
+    (hn : n ≤ (rspOf m).toNat) (hn' : n' ≤ (rspOf m').toNat)
+    (h1 : (rspOf m).toNat - n ≤ (rspOf m').toNat - n') (h2 : (rspOf m').toNat ≤ (rspOf m).toNat) :
+    HintsConsts σ m' n' := by
+  obtain ⟨hl, hf, hfa⟩ := h
+  refine ⟨fun l hlm ↦ ?_, fun j hj i hi ↦ ?_, hfa.of_stack hn hn' h1 h2⟩
+  · obtain ⟨hb, hal, hca⟩ := hl l hlm
+    exact ⟨BytesAt.of_agree hb fun i hi ↦ hag _ (.inl ⟨l, hlm, inRange_off0 (by simpa [Field.Inv.spillBytes] using hi)⟩),
+      hal, hca.of_stack hn hn' h1 h2⟩
+  · refine kword_of_agree (hf j hj i hi) fun t ht ↦ hag _ (.inr ?_)
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add, BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact inRange_off0 (by omega)
 
 end
 
