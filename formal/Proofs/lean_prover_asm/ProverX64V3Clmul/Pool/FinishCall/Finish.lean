@@ -270,7 +270,8 @@ theorem rest_pre {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell base 
   have wk : ∀ {a : BitVec 64} {n v : Nat}, (∀ i < n, Quiet R S it T σ tbs off lines fx L tot seg P d
       (a + BitVec.ofNat 64 i)) → WordAt d a n v → WordAt m2 a n v :=
     fun hq hw ↦ hw.of_agree fun i hi ↦ keep (hq i hi)
-  have oq := out_quiet hc fun q hq ↦ h.cntSeg q (.inl hq)
+  have oq : ∀ {q}, InRange base (584 * L) q → Quiet R S it T σ tbs off lines fx L tot seg P d q :=
+    fun hq ↦ out_quiet hc (fun q hq ↦ h.cntSeg q (.inl hq)) hq
   have hstk : ∀ {q}, stk R S q → (d.get? q).isSome ∧ OffRt σ T tbs off lines q := fun hq ↦
     ⟨(hf.lowOk _ hq).1, hf.rtOff _ (.inl hq)⟩
   -- The frame's words `finish` reads.
@@ -292,15 +293,21 @@ theorem rest_pre {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell base 
       rw [h.B0len] at hi
       omega
     unfold VecHdr.block
-    rw [if_neg hcap]
+    simp only [hcap, ↓reduceIte]
     exact ⟨_, List.mem_singleton_self _, inRange_add (by omega) (by rw [h.B0len] at hi; simp only; omega)⟩
   -- A `Born` byte at `L731`.
   have hm2 : ∀ {q}, (d.get? q).isSome → (m2.get? q).isSome := fun hq ↦ R2.kept _ hq
+  have unm : ∀ {q}, (m2.get? q).isSome → ¬ ((finC R sv base L ln nl σ2 h0 m2 len0 B0 S Sr Sm).d0.get? q).isNone :=
+    fun hm h' ↦ by
+      have h'' : (m2.get? _).isNone := h'
+      rw [Option.isNone_iff_eq_none] at h''
+      rw [h''] at hm
+      exact absurd hm (by simp)
   have notBorn : ∀ {q}, (d.get? q).isSome → OffRt σ T tbs off lines q → ¬ InRegions (h0.block 200) q →
       ¬ (finC R sv base L ln nl σ2 h0 m2 len0 B0 S Sr Sm).Born q := fun hm ho hb ↦ by
     rintro (h' | h' | h')
     · exact (R2.offRt ho hm).1 h'
-    · rw [Option.isNone_iff_eq_none] at h'; have := hm2 hm; rw [h'] at this; exact absurd this (by simp)
+    · exact unm (hm2 hm) h'
     · exact hb h'
   have stkSteps : ∀ q, stk R S q → ¬ InRegions (h0.block 200) q := fun q hq hb ↦
     (h.quiet q (.inr (.inl hb))).stk hq
@@ -322,10 +329,10 @@ theorem rest_pre {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell base 
         · exact notBorn hqq.m hqq.off (h.outSteps q hq).2 hb
         · exact (h.outSteps q hq).1 hb
         · exact hqq.stk (wakeSt_stk hF le_rfl hb)
-      outLn := fun j hj ↦ wk (fun i hi ↦ oq (by
+      outLn := fun j (hj : j < L) ↦ wk (fun i hi ↦ oq (by
           rw [outA, BitVec.add_assoc, BitVec.add_assoc, ← BitVec.ofNat_add, ← BitVec.ofNat_add]
           exact inRange_add hc.o64 (by omega))) (h.outLn j hj)
-      outNl := fun j hj ↦ wk (fun i hi ↦ oq (by
+      outNl := fun j (hj : j < L) ↦ wk (fun i hi ↦ oq (by
           rw [outA, BitVec.add_assoc, BitVec.add_assoc, ← BitVec.ofNat_add, ← BitVec.ofNat_add]
           exact inRange_add hc.o64 (by omega))) (h.outNl j hj)
       src := fun j hj ↦ ⟨h.srcNw j hj, fun q hq ↦ by
@@ -355,13 +362,14 @@ theorem rest_pre {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell base 
              fw (by decide) h.wMask, h.L55, hc.sa⟩
            itNe := fun q hq e ↦ ?_
            itM := hm2 hitm, itNw := hc.itNw, itGot := hc.itGot
-           hdr := ⟨wk (fun i hi ↦ by rw [← BitVec.add_zero sv] at *; exact hsvq' (o := 0) (by decide) i hi)
-               (by rw [BitVec.add_zero] at *; exact h.hdr.1) |> fun x ↦ by simpa using x,
+           hdr := ⟨wk (fun i hi ↦ hsvq i (by omega)) h.hdr.1,
              wk (hsvq' (o := 8) (by decide)) h.hdr.2.1, wk (hsvq' (o := 16) (by decide)) h.hdr.2.2.1,
              h.hdr.2.2.2⟩
            cap63 := h.cap63
            bytes := fun i hi ↦ (keep (hbq (hblkIn i hi))).trans (h.bytes i hi)
-           blen := by have := h.hdr.2.2.2; rw [h.B0len]; omega
+           blen := by
+             show B0.length ≤ 200 * h0.cap.toNat
+             have := h.hdr.2.2.2; rw [h.B0len]; omega
            sap := h.sap, sf := h.sf
            wRows := fw (by decide) h.wRows
            wCap := hcap, wBuf := hbuf, endNw := hEnd
@@ -379,7 +387,7 @@ theorem rest_pre {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell base 
     · exact (h.quiet _ (.inl hq)).it (inRange_self1 _)
     · rcases hq with hq | hq | hq
       · exact (R2.offRt (hc.rtOff _ (.inr (.inl (inRange_self1 _)))) hitm).1 hq
-      · rw [Option.isNone_iff_eq_none] at hq; have := hm2 hitm; rw [hq] at this; exact absurd this (by simp)
+      · exact unm (hm2 hitm) hq
       · exact (hbq hq).it (inRange_self1 _)
   · have hL0 : 0 < 8 * L := by omega
     obtain ⟨hl, -⟩ := hbl hL
@@ -393,8 +401,8 @@ theorem rest_pre {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell base 
         rw [BitVec.add_zero] at this
         exact this h'
       · have := (hla2.2.2 _ hl).1 0 hL0
-        rw [BitVec.add_zero, Option.isNone_iff_eq_none.mp h'] at this
-        exact absurd this (by simp)
+        rw [BitVec.add_zero] at this
+        exact unm this h'
       · have hq := hbq h'
         exact not_rtMem hq.off hq.m hb0
   · obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hq
