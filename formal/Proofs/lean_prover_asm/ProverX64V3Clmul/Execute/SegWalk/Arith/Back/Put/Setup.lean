@@ -15,8 +15,8 @@ model of `Arith/Put/` (`PCtx`, `PPre`, `gE`, `Gh`, `Stepped`, the model along th
 - `bFr`: the frame's bytes the piece writes, `144(%rsp)` (the not-own flag, then the events'
   length) and `208(%rsp)` (lane 2);
 - `BF`, the facts at every cut, and each cut's own (`BE` … `BX`);
-- `H22`, `H23`: the cell's bytes and the new event's, which `At2`'s frame admits once the cut
-  that held them is left;
+- `Hn`: what the cuts' frames admit beside their dirty ranges, any byte outside the loop's frame
+  (the cell's and the new event's bytes, once the cut that held them is left);
 - `entry_at`: the entry is at the cut `entry`.
 -/
 
@@ -44,12 +44,10 @@ def BF [Kraken.Labels] (X : PCtx) (s' : SegMem GPow) (Q : SegHdrs → Prop) (g :
     (d : MachineData) : Prop :=
   Gh X g ∧ d.df = false ∧ Stepped X bFr s' Q d
 
-/-- The cell's 32 bytes (ghost 22), from the cut `cell` on. -/
-def H22 : (Nat → BitVec 64) → BitVec 64 → Prop := fun g a ↦ InRange (g 22) 32 a
-
-/-- The cell's bytes and the new event's (ghost 23), from the cut `evSlot` on. -/
-def H23 : (Nat → BitVec 64) → BitVec 64 → Prop := fun g a ↦
-  InRange (g 22) 32 a ∨ InRange (g 23) 32 a
+/-- **What the cuts' frames admit beside their dirty ranges**: any byte outside the loop's
+frame. -/
+def Hn (X : PCtx) : (Nat → BitVec 64) → BitVec 64 → Prop :=
+  fun _ a ↦ ¬ InRange (frameReg X.c.R).1 (frameReg X.c.R).2 a
 
 /-- At `entry` (8805): the entry's machine. -/
 def BE [Kraken.Labels] (X : PCtx) : (Nat → BitVec 64) → MachineData → Prop :=
@@ -98,10 +96,10 @@ def BL [Kraken.Labels] (X : PCtx) (g : Nat → BitVec 64) : MachineData → Prop
 def BX [Kraken.Labels] (X : PCtx) : (Nat → BitVec 64) → MachineData → Prop :=
   BF X (X.s.put X.t X.v) fun _ ↦ True
 
-/-- **At cut `B` under `P`**, the frame admitting `H`, for some ghosts. -/
-def AtB [Host] (k : Nat) (X : PCtx) (B : Cut2) (H : (Nat → BitVec 64) → BitVec 64 → Prop)
-    (P : (Nat → BitVec 64) → MachineData → Prop) (st : MachineState) : Prop :=
-  ∃ g, At2 k X.m 8 (Out (pctx X)) H B P g st
+/-- **At cut `B` under `P`**, for some ghosts. -/
+def AtB [Host] (k : Nat) (X : PCtx) (B : Cut2) (P : (Nat → BitVec 64) → MachineData → Prop)
+    (st : MachineState) : Prop :=
+  ∃ g, At2 k X.m 8 (Out (pctx X)) (Hn X) B P g st
 
 end
 
@@ -213,7 +211,7 @@ theorem entry_match (H : PPre X) {aa ab : Nat}
 
 /-- **The entry is at the cut `entry`.** -/
 theorem entry_at (H : PPre X) {aa ab : Nat} (hB : BPutPre X.c aa ab X.ac X.s X.t X.v X.m) :
-    At2 k X.m 8 (Out (pctx X)) NoH entry (BE X) (gE X) ⟨X.m, Host.addrOf (k + 8805)⟩ where
+    At2 k X.m 8 (Out (pctx X)) (Hn X) entry (BE X) (gE X) ⟨X.m, Host.addrOf (k + 8805)⟩ where
   pc := rfl
   fixed := gE_fixed
   wf := wf_rs H rfl (gE_base H) H.frame.mapped (H.on.held.mapped _ List.mem_cons_self)

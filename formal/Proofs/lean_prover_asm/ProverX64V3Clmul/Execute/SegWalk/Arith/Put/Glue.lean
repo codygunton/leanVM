@@ -171,7 +171,8 @@ theorem frame_not_foot (H : PPre X) {σ2 : RtState} {h2 : SegHdrs} {s' : SegMem 
 /-- **RSP at a cut over the frame**, RSP `ptr 0 8`: `R`. -/
 theorem cut_rsp {B : Cut2} {rest : List (Nat × Nat)} (hrs : B.rs = rs ++ rest)
     (hrsp : B.S.reg .rsp = some (.ptr 0 8)) {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k X.m 8 (Out (pctx X)) NoH B P g st)
+    {Hh : (Nat → BitVec 64) → BitVec 64 → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k X.m 8 (Out (pctx X)) Hh B P g st)
     (hg : Gh X g) : rspOf st.data = X.c.R := by
   show st.data.regs.get64 .rsp = _
   rw [hA.m.regs .rsp _ hrsp]
@@ -211,7 +212,7 @@ theorem lookup_none {σ : List (Nat × Sym)} {ks : List Nat} (hk : σ.map Prod.f
     exact ih rfl fun j' hj' ↦ hd j' (List.mem_cons_of_mem _ hj')
 
 /-- **A piece's frame ranges** lie in the frame. -/
-def FrIn (X : PCtx) (fr : List (Nat × Nat)) : Prop :=
+@[expose] def FrIn (X : PCtx) (fr : List (Nat × Nat)) : Prop :=
   ∀ q ∈ fr, ∀ p, InRange (X.c.R + BitVec.ofNat 64 q.1) q.2 p →
     InRange (frameReg X.c.R).1 (frameReg X.c.R).2 p
 
