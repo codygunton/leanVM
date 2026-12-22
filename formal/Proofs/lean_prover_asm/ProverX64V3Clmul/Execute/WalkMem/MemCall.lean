@@ -494,7 +494,7 @@ theorem On.of_memCall {L : Nat} {m0 m m' : MachineData} (h : On c s L m0)
     have ht := H.table
     unfold Hints.DlogTableAt at ht
     rw [hx] at ht
-    exact ht.2.2.2.2.2.2.2.2.1 b (List.mem_cons_of_mem _ hb)
+    exact ht.2.2.2.2.2.2.2.2.1.1 b (List.mem_cons_of_mem _ hb)
   have offTab : ∀ {a : BitVec 64} {n : Nat}, NoWrap a n →
       (Apart a n (addrOf tableLabel) tableBytes ∧
         ∀ hb, s.tb = some hb → ∀ b ∈ hb.blocks babyTable, Apart a n b.1 b.2) →
