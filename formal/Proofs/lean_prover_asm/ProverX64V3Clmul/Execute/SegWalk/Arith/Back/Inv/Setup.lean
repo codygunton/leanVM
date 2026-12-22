@@ -67,7 +67,7 @@ structure Pre [Kraken.Labels] (r : IC) : Prop where
   pre : InvPre r.c r.aa r.ab r.ac r.s r.ha r.vk r.vc r.m
   stack : Field.Inv.invStack ≤ r.c.S
   codeW : WordAt r.m.dmem (r.c.R + 64#64) 1 r.b
-  code : r.b = 2 ↔ r.ha = true
+  state : r.b = 2 ↔ r.ha = true
   step : SegStep r.c.rt (r.c.S + 8) r.c.σ r.c.sa r.c.h r.c.s r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh
     r.c.tb r.c.W r.σ r.h r.s r.tb r.c.m0 r.m
   rows : RowsAt r.σ r.m.dmem r.c.R r.s.seg r.c.rs
@@ -136,7 +136,12 @@ def MemF (r : IC) (d : MachineData) : Prop := SameOutside r.m.dmem d.dmem r.WrF
 def MemO (r : IC) (d : MachineData) : Prop := SameOutside r.m.dmem d.dmem fun p ↦ r.WrF p ∨ r.Ob p
 
 /-- EBX's ghost, the cell `t`. -/
-def T39 (r : IC) (g : Nat → BitVec 64) : Prop := ((g 39).setWidth 32).toNat = cellT r.ha r.aa r.ab
+def T39 (r : IC) (g : Nat → BitVec 64) : Prop := (g 39).toNat = cellT r.ha r.aa r.ab
+
+/-- A cut's facts: memory `M`, the ghosts' values `V`. -/
+abbrev Q (M : MachineData → Prop) (V : (Nat → BitVec 64) → Prop) (g : Nat → BitVec 64)
+    (d : MachineData) : Prop :=
+  M d ∧ V g
 
 /-- **The entry's ghosts**: the fixed ones of `m` with `fsz = 8`; `k`'s lane 1, `c`'s lanes,
 `a`'s state code, the lookup. -/
@@ -465,7 +470,7 @@ theorem Pre.entry_match (P : r.Pre) : Match (E.envAt k r.gE r.m) E.S r.m := by
 
 /-- **The entry is at the cut `E`.** -/
 theorem Pre.entry_at (P : r.Pre) :
-    r.At k E (fun _ d ↦ r.MemF d) r.gE ⟨r.m, Host.addrOf (k + 8641)⟩ where
+    r.At k E (Q r.MemF fun _ ↦ True) r.gE ⟨r.m, Host.addrOf (k + 8641)⟩ where
   pc := rfl
   fixed := gE_fixed r
   wf := P.wf rfl rfl P.gE_gh P.fr.mapped (lk_mapped P.lk_facts.1)
@@ -474,7 +479,7 @@ theorem Pre.entry_at (P : r.Pre) :
   frame := fun _ _ ↦ rfl
   outer _ _ _ hb _ := P.outer rfl P.gE_gh hb
   born r hr := by cases hr
-  p := ⟨P.gE_gh, P.on.df, fun _ _ ↦ rfl⟩
+  p := ⟨P.gE_gh, P.on.df, fun _ _ ↦ rfl, trivial⟩
 
 /-! ## A leaf at a cut -/
 
