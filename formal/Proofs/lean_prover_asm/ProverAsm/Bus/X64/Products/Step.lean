@@ -1,6 +1,8 @@
 module
 
 public import ProverAsm.Bus.X64.Products.Entry
+public import ProverX64V3Clmul.Runtime.Join
+public import ProverAsm.Runtime.FirstDispatch
 
 /-!
 # `gkr::prove_products_with`: from cut to cut
@@ -31,11 +33,12 @@ structure Std (c : Cut2) : Prop where
   labels : c.labels = labs ++ constLabs 10
   aliases : ∃ t, c.aliases = (.ptr 8 (-8), 9, 0) :: t
   bounds : ∃ t, c.bounds = alignB ++ constAl 10 ++ t
-  dirty : c.dirty = [(0, 0, 48)]
+  dirty : ∃ t, c.dirty = (0, 0, 48) :: t
 
 theorem cut2_std {i : Nat} {regs : List (Reg64 × Sym)} {words : List Write} {rs : List (Nat × Nat)}
-    {al : List (Sym × Nat × Int)} {ro born : List Nat} {ret : Nat} : Std (cut2 i regs words rs al ro born ret) :=
-  ⟨⟨_, rfl⟩, rfl, ⟨_, rfl⟩, ⟨[], (List.append_nil _).symm⟩, rfl⟩
+    {al : List (Sym × Nat × Int)} {ro born : List Nat} {ret : Nat} {dirty : List (Nat × Nat × Nat)} :
+    Std (cut2 i regs words rs al ro born ret dirty) :=
+  ⟨⟨_, rfl⟩, rfl, ⟨_, rfl⟩, ⟨[], (List.append_nil _).symm⟩, ⟨_, rfl⟩⟩
 
 /-- A cut with more bounds and its vector registers set. -/
 theorem Std.with {c : Cut2} (h : Std c) (vr : List (RegMm × List Sym)) (bd : List (Sym × Nat)) :
@@ -136,13 +139,14 @@ theorem Std.const_base {c : Cut2} (h : Std c) {g : Nat → BitVec 64} {d : Machi
 def StackLim (q : Nat × Nat × Nat) : Bool :=
   (q.1 == 0 && decide (q.2.2 ≤ 48)) || (q.1 == 8 && decide (q.2.2 ≤ 3072)) || (q.1 == 9 && decide (q.2.2 ≤ 8))
 
-/-- A write range of `lim` (the stack or the heap part): in `B`'s dirty range, the heap part or the
-outer memory, `B` standard over ghosts `g'` that keep the base ones. -/
+/-- A write range of `A`'s own dirty ranges or of `lim` (the stack, `B`'s dirty ranges or the heap
+part): in `B`'s dirty ranges, the heap part or the outer memory, `B` standard over ghosts `g'` that keep
+the base ones. -/
 theorem std_cov (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S) {A B : Cut2}
     (hAs : Std A) (hBs : Std B) {g g' : Nat → BitVec 64} (hgg : ∀ j, BaseG j → g' j = g j)
     {d d' : MachineData} (hb : Base m0 g d) {lim : List (Nat × Nat × Nat)}
-    (hlim : ∀ q ∈ lim, StackLim q = true ∨
-      ∀ x, InLim (A.envAt k g d) [q] x → Hp S σ0 T pool wp sc a m0 g x) {x : BitVec 64}
+    (hlim : ∀ q ∈ A.dirty.tail ++ lim, StackLim q = true ∨ ∀ x, InLim (A.envAt k g d) [q] x →
+      InLim (B.envAt k g' d') B.dirty x ∨ Hp S σ0 T pool wp sc a m0 g x) {x : BitVec 64}
     (h : InLim (A.envAt k g d) (A.dirty ++ lim) x ∨ Hp S σ0 T pool wp sc a m0 g x) :
     InLim (B.envAt k g' d') B.dirty x ∨ Hp S σ0 T pool wp sc a m0 g' x ∨ Out σ0 S m0 a x := by
   have hs := pre_stack hpre
@@ -152,13 +156,16 @@ theorem std_cov (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
   have hl8 : (g 24 - BitVec.ofNat 64 8).toNat = (g 24).toNat - 8 := toNat_sub_ofNat (by omega)
   rcases h with h | h
   · obtain ⟨q, hq, b, sz, hrb, h1, h2⟩ := h
-    rw [hAs.dirty] at hq
+    obtain ⟨tA, htA⟩ := hAs.dirty
+    obtain ⟨tB, htB⟩ := hBs.dirty
+    have hq0 : q ∈ (0, 0, 48) :: (tA ++ lim) := by rw [htA] at hq; simpa using hq
+    have hlim' : ∀ q ∈ tA ++ lim, _ := fun q hq => hlim q (by rw [htA]; exact hq)
     have hstack : StackLim q = true → InLim (B.envAt k g' d') B.dirty x ∨ Out σ0 S m0 a x := by
       intro hq'
       obtain ⟨r, lo, hi⟩ := q
       simp only [StackLim, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hq' hrb h1 h2
       rcases hq' with (⟨rfl, hn⟩ | ⟨rfl, hn⟩) | ⟨rfl, hn⟩
-      · refine .inl ⟨(0, 0, 48), by rw [hBs.dirty]; exact List.mem_singleton_self _, b, sz, ?_, ?_, ?_⟩
+      · refine .inl ⟨(0, 0, 48), by rw [htB]; exact List.mem_cons_self .., b, sz, ?_, ?_, ?_⟩
         · have e : (B.regions g')[0]? = (A.regions g)[0]? := Std.region_eq hAs hBs hgg (by omega)
           exact e.trans hrb
         · show b.toNat + 0 ≤ x.toNat; omega
@@ -174,12 +181,11 @@ theorem std_cov (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
         obtain ⟨rfl, rfl⟩ := Prod.mk.inj e'
         rw [hb.ret, hl8] at h1 h2
         exact .inr (.inr (.inl ((below_iff hs (by omega)).mpr ⟨by omega, by omega⟩)))
-    rcases List.mem_append.mp hq with hq | hq
-    · obtain rfl := List.mem_singleton.mp hq
-      exact (hstack rfl).imp_right .inr
-    · rcases hlim q hq with hq' | hH
+    rcases List.mem_cons.mp hq0 with rfl | hq
+    · exact (hstack rfl).imp_right .inr
+    · rcases hlim' q hq with hq' | hH
       · exact (hstack hq').imp_right .inr
-      · exact .inr (.inl (hH x ⟨q, List.mem_singleton_self _, b, sz, hrb, h1, h2⟩))
+      · exact (hH x ⟨q, List.mem_singleton_self _, b, sz, hrb, h1, h2⟩).imp_right .inl
   · exact .inr (.inl h)
 
 /-- A standard cut's aliases: the return slot's, then `B`'s own. -/
@@ -242,8 +248,8 @@ theorem Base.next {g g' : Nat → BitVec 64} (hgg : ∀ j, BaseG j → g' j = g 
   ⟨hdf, by rw [hgg 24 (.inl (by omega))]; exact hb.loc,
     by rw [hgg 24 (.inl (by omega)), hgg 25 (.inl (by omega))]; exact hb.ret⟩
 
-/-- **A leaf at the next cut**: `B` under `σ`, its writes in the stack (`StackLim`) or the heap
-part; `Base` carried, `B`'s new regions, extra aliases and bounds and own facts given. -/
+/-- **A leaf at the next cut**: `B` under `σ`, its writes and `A`'s own dirty ranges in the stack
+(`StackLim`), `B`'s dirty ranges or the heap part; `Base` carried, `B`'s new regions, extra aliases and bounds and own facts given. -/
 theorem pstep (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
     {A B : Cut2} (hAs : Std A) (hBs : Std B) {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState}
@@ -251,8 +257,8 @@ theorem pstep (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
     {Sy : SState} {st' : MachineState} (hm : Match (A.envAt k g st.data) Sy st'.data)
     (hpc : st'.pc = Host.addrOf (k + B.i)) {σ : List (Nat × Sym)} {p : Nat} {lim : List (Nat × Nat × Nat)}
     (hok : edgeOk2 σ A B p Sy lim = true) (hkeys : KeepsBase σ = true)
-    (hlim : ∀ q ∈ lim, StackLim q = true ∨
-      ∀ x, InLim (A.envAt k g st.data) [q] x → Hp S σ0 T pool wp sc a m0 g x)
+    (hlim : ∀ q ∈ A.dirty.tail ++ lim, StackLim q = true ∨ ∀ x, InLim (A.envAt k g st.data) [q] x →
+      InLim (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) B.dirty x ∨ Hp S σ0 T pool wp sc a m0 g x)
     (hfr : Fresh2 m0 st'.data (Out σ0 S m0 a) B (gOf σ (A.envAt k g st.data)) p)
     (hal : ∀ q ∈ B.aliases.tail, q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) =
       (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
@@ -281,8 +287,9 @@ theorem pcall (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
     {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {p : Nat} {lim clim : List (Nat × Nat × Nat)}
     (hok : callOk2 σ res [] A B p Sy lim clim [] = true) (hkeys : KeepsBase σ = true)
     (hres : (exOf res []).all keyOk = true)
-    (hlim : ∀ q ∈ lim ++ clim, StackLim q = true ∨
-      ∀ x, InLim (A.envAt k g st.data) [q] x → Hp S σ0 T pool wp sc a m0 g x)
+    (hlim : ∀ q ∈ A.dirty.tail ++ (lim ++ clim), StackLim q = true ∨ ∀ x, InLim (A.envAt k g st.data) [q] x →
+      ∀ st2 : MachineState, InLim (B.envAt k (gC σ res [] (A.envAt k g st.data) st2.data) st2.data) B.dirty x ∨
+        Hp S σ0 T pool wp sc a m0 g x)
     {Rc : BitVec 64 → Prop}
     (hB : ∀ st2 : MachineState, Qc st1.data st2.data →
       CallEff (A.envAt k g st.data) (Out σ0 S m0 a) m0 B (gC σ res [] (A.envAt k g st.data) st2.data) p clim
@@ -306,7 +313,8 @@ theorem pcall (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
     std_bounds hpre hAs hBs hgg hb hA.m hbd, fun x h => ?_, hb.next hgg hdf, hQ⟩
   have h' : InLim (A.envAt k g st.data) (A.dirty ++ (lim ++ clim)) x ∨ Hp S σ0 T pool wp sc a m0 g x := by
     rwa [← List.append_assoc]
-  exact (std_cov hpre hS hAs hBs hgg hb hlim h').imp_right fun h => h.imp_right .inl
+  exact (std_cov hpre hS hAs hBs hgg hb (fun q hq => (hlim q hq).imp_right fun h x hx => h x hx st2) h').imp_right
+    fun h => h.imp_right .inl
 
 /-- A runtime call's footprint, entered at `d1` with `Sr` bytes of stack: the runtime's memory, the
 callee's stack and what was not data memory. -/
@@ -355,6 +363,74 @@ theorem rt_callEff (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
     · exact hrt.2.2 x h
     · exact .inr (unm x h)
     · exact hG' x h
+
+
+/-! ## The pool across a leaf or a call -/
+
+/-- The pool's bytes, the workers' array, the statics a dispatch reads, the dispatcher's `WORKER_ID`
+cell and the workers' scratch cells: what `PoolReady` reads. -/
+def PoolFoot [Kraken.Labels] (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (q : BitVec 64) : Prop :=
+  InRange pool poolBytes q ∨ InRange wp (workerBytes * T) q ∨ ProverX64V3Clmul.Runtime.Statics q ∨
+    InRange cell 8 q ∨ ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q
+
+omit [Host] in
+/-- **The pool ready across a change of memory** that keeps data memory and its bytes
+(`PoolFoot`), the runtime's state now `σ'`: the scratches' lines still live, their cells still
+none of the runtime's. -/
+theorem PoolReady.keep [Kraken.Labels] {σ σ' : RtState} {T : Nat} {pool wp cell : BitVec 64}
+    {sc : Scratches} {d d' : DataMem} (h : PoolReady σ T pool wp cell sc d) (hk : Kept d d')
+    {R : BitVec 64 → Prop} (hs : SameOutside d d' R) (hR : ∀ q, R q → ¬PoolFoot T pool wp cell sc q)
+    (hl : ∀ i < T, 0 < (sc.lines i).2 → lineBlock (sc.lines i) ∈ σ'.live)
+    (ho : ∀ i < T, ∀ p, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes p → σ'.own p → σ.own p) :
+    PoolReady σ' T pool wp cell sc d' := by
+  obtain ⟨htop, ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩, ⟨w0, hw⟩, htls⟩ := h
+  have ag : ∀ q, PoolFoot T pool wp cell sc q → d'.get? q = d.get? q := fun q hq => hs q fun hr => hR q hr hq
+  have hP : ∀ {o n v : Nat}, o + n ≤ poolBytes → WordAt d (pool + BitVec.ofNat 64 o) n v →
+      WordAt d' (pool + BitVec.ofNat 64 o) n v := fun hon hw =>
+    ProverX64V3Clmul.Runtime.wordAt_pool (X := fun _ => False)
+      (fun i hi _ => ag _ (.inl (ProverAsm.Commit.X64.inRange_add _ hi))) hon (fun _ _ h => h) hw
+  have hS : ∀ {a : BitVec 64} {n v : Nat}, (∀ i < n, ProverX64V3Clmul.Runtime.Statics (a + BitVec.ofNat 64 i)) →
+      WordAt d a n v → WordAt d' a n v := fun ha hw => hw.of_agree fun i hi => ag _ (.inr (.inr (.inl (ha i hi))))
+  refine ⟨ProverX64V3Clmul.Runtime.TopologyAt.of_agree htop fun i hi => ag _ (.inr (.inr (.inl
+      (.inl (ProverAsm.Commit.X64.inRange_add _ hi))))), ⟨hS (fun i hi => .inr (.inl (ProverAsm.Commit.X64.inRange_add _
+      (by unfold ProverX64V3Clmul.Runtime.poolStaticBytes; omega)))) h1, hS (fun i hi => .inr (.inl (by
+        rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, ProverX64V3Clmul.Runtime.add_off]
+        exact ProverAsm.Commit.X64.inRange_add _ (by unfold ProverX64V3Clmul.Runtime.poolStaticBytes; omega)))) h2,
+      fun i hi => hk _ (h3 i hi), h4, hP (by decide) h5, hP (by decide) h6, hP (by decide) h7,
+      hP (by decide) h8, hP (by decide) h9, fun i hi => hk _ (h10 i hi), h11,
+      fun q hq => hk _ (h12 q ((ProverX64V3Clmul.Runtime.poolMem_congr (fun q hq => ag _ (.inr (.inl hq))) q).mp hq)),
+      ProverX64V3Clmul.Runtime.NoPanic.of_agree h13 fun i hi => ag _ (.inr (.inr (.inl
+        (.inr (.inr (ProverAsm.Commit.X64.inRange_add _ hi))))))⟩,
+    ⟨w0, hw.of_agree fun i hi => ag _ (.inr (.inr (.inr (.inl (ProverAsm.Commit.X64.inRange_add _ hi)))))⟩,
+    fun i hi => ⟨(htls i hi).1.of_sameOutside hk hs fun j hj _ hr => hR _ hr
+        (.inr (.inr (.inr (.inr ⟨i, hi, ProverAsm.Commit.X64.inRange_add _ hj⟩)))), hl i hi,
+      (htls i hi).2.2.1, fun p hp hown => (htls i hi).2.2.2 p hp (ho i hi p hp hown)⟩⟩
+
+
+/-- **The pool ready across writes to the stack.** -/
+theorem PoolReady.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+    {σ : RtState} {d d' : DataMem}
+    (h : PoolReady σ T pool wp cell sc d) (hk : Kept d d') {R : BitVec 64 → Prop}
+    (hs : SameOutside d d' R) (hR : ∀ x, R x → scratchRet m0 S x) : PoolReady σ T pool wp cell sc d' := by
+  refine PoolReady.keep h hk hs (fun q hr hf => ?_) (fun i hi h0 => (h.2.2.2 i hi).2.1 h0) fun _ _ _ _ h => h
+  have hsr := hR q hr
+  have hst := pre_stack hpre
+  have := hst.1
+  have := hst.2.1
+  have hsa := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  have hcells := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  have hstk : NoWrap (rspOf m0 - BitVec.ofNat 64 S) (S + 8) := by
+    unfold NoWrap; rw [rsp_sub_toNat hst le_rfl]; omega
+  have sh : DispatchReads pool wp T cell m0.dmem q → False := fun hd => (hsa.2.2.2 q hd).1 hsr
+  rcases hf with h | h | (h | h | h) | h | ⟨i, hi, h⟩
+  · exact sh (.inl (.inl h))
+  · exact sh (.inl (.inr (.inl h)))
+  · exact sh (.inr (.inl h))
+  · exact sh (.inr (.inr (.inl h)))
+  · exact sh (.inr (.inr (.inr (.inr h))))
+  · exact sh (.inr (.inr (.inr (.inl h))))
+  · have ho := hcells _ (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self ..⟩)
+    exact ProverAsm.Commit.X64.not_inRange_of_apart' ho.2 ho.1 hstk h hsr
 
 end
 
