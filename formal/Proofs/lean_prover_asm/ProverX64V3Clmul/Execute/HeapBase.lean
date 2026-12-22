@@ -24,12 +24,23 @@ The `Mem` at RSI: the page table `Vec<Box<[Cell; PAGE]>>` at `0`, `used` at `736
 ## The contract, on the success path
 
 The executor calls `heap_base` on a heap pointer the program wrote, a cell holding `g^b` for a base
-`b < MAX_CELLS` of a run it allocated (`execute.rs`, `alloc`/`heap_base`): on a valid input the cell
-is covered, its word is in `K` and its logarithm below `MAX_CELLS` exists. `HeapPre` asks exactly
-that (`used`, `upper`, `logOk`); the two `Fault` paths (`NotInK`, `NotAGPower`) and the three bounds
-checks (`panic_bounds_check`, a stop) are then unreachable, as the walks show (they stop at the
-checks' blocks, cuts). The cell's address is not null (`cellNe`: its page is a live block). A miss in the index
-calls `GPow::log_miss` by its contract (`Hints.LogMissSpec`), which may stop.
+`b < MAX_CELLS` of a run it allocated (`execute.rs`, `alloc`/`heap_base`). On such an input every
+failure path of the code is unreachable, and `HeapPre` states the facts that make it so; the proofs
+derive each exclusion from them, none is assumed:
+
+- past `used` (19, the cell read as unwritten, which `in_k` rejects): the cell is below `used`
+  (`used`), as every allocated cell is;
+- past the page table (109, `panic_bounds_check`): its page is in the table (`inTable`), as the
+  allocation grew the table to cover it;
+- the word not in `K` (the `NotInK` return): its upper limbs are zero (`upper`), as a cell holding a
+  `K` value is written;
+- the home slot past the tags (114) or no slots (119, both `panic_bounds_check`): the index is
+  well formed (`GPow.Inv`, `Index.WF`: a power of two of slots, a tag byte each);
+- an exponent at or past `MAX_CELLS` (the `NotAGPower` return), from the index or from
+  `GPow::log_miss`: the word's logarithm below `MAX_CELLS` exists (`logOk`), as it is `g^b`.
+
+The cell's address is not null (`cellNe`: its page is a live block). A miss in the index calls
+`GPow::log_miss` by its contract (`Hints.LogMissSpec`), which may stop.
 
 `HeapPost`: the result `Ok k`, `k` the model's `GPow.log` of the word, and the table its new value,
 as `GPow::log_miss` leaves it (`Hints.GPowPost`), or unchanged on a hit.
@@ -107,7 +118,6 @@ structure HeapPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (pp pg
   inTable : cellOf m / 65536 < wordOf m.dmem (reg m .rsi + 16#64) 8
   entry : WordAt m.dmem (entryAt pp m) 8 pg.toNat
   entryAway : Away m S (entryAt pp m) 8
-  pgNe : pg ≠ 0
   cell : WordAt m.dmem (cellAt pg m) 8 x.toNat
   upper : WordAt m.dmem (cellAt pg m + 8#64) 8 0 ∧ WordAt m.dmem (cellAt pg m + 16#64) 8 0
   cellAway : Away m S (cellAt pg m) 24
@@ -253,6 +263,8 @@ theorem ret_leaf : wRet.S0.mem = [⟨2, 0, 4, .lit 4294967295⟩, ⟨2, 4, 4, .u
     wRet.S0.reg .r12 = some (.load 0 24 8) ∧ wRet.S0.reg .r14 = some (.load 0 32 8) ∧
     wRet.S0.reg .r15 = some (.load 0 40 8) ∧ wRet.S0.reg .rbp = some (.reg .rbp) ∧
     wRet.S0.reg .r13 = some (.reg .r13) := by decide +kernel
+
+theorem heap_entry_zero : entryOffset = 0 := by decide +kernel
 
 end
 
