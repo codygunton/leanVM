@@ -27,12 +27,13 @@ open ProverAsm.Model.Hints (GPow)
 variable [Host]
 
 /-- **At the tag test** (`4899`, `4956`), `t` the table, `K` the exponent: RAX `g^K`, RBX
-`K % 64`, RCX the index's mask, RDI the home slot of `g^K`, R8 the tag bit's shift, R9 the tags,
+`K % 64`, RCX the index's mask, RDX its slot count, RDI the home slot of `g^K`, R8 the tag bit's shift, R9 the tags,
 R11 the `Mem`. -/
 structure TagRegs (c : Ctx) (h : GPowHdr) (t : GPow) (K : Nat) (m : MachineData) : Prop where
   rax : reg m .rax = (t.pow K).lane.toBitVec
   rbx : reg m .rbx = BitVec.ofNat 64 (K % 64)
   rcx : reg m .rcx = BitVec.ofNat 64 ((idxOf h t).n - 1)
+  rdx : reg m .rdx = BitVec.ofNat 64 (idxOf h t).n
   rdi : reg m .rdi = BitVec.ofNat 64 (homeOf (idxOf h t) (t.pow K).lane.toBitVec)
   r8 : reg m .r8 = mixB (t.pow K).lane.toBitVec >>> (idxOf h t).e
   r9 : reg m .r9 = h.index.tags
@@ -176,7 +177,7 @@ theorem pow_start {k : Nat} (hpl : Placed ExecuteMem.code k) {cuts : List Nat} {
     ⟨fun st1 ⟨hm1, _, hpc1⟩ ↦ ?_, fun st1 ⟨hm1, _, hpc1⟩ ↦ ?_, trivial⟩
   · exact (h.leaf hwf hm1 hS0.1 hS0.2 (by decide) (by simp) rfl rfl).run.on.panic
       hpl wC8376 boundsCheck_stop hpc1 hstop
-  obtain ⟨hrsp, hmem, hrax, hrbx, hrcx, -, hrdi, hr8, hr9, hr11, hkeep⟩ := hS1
+  obtain ⟨hrsp, hmem, hrax, hrbx, hrcx, hrdx, hrdi, hr8, hr9, hr11, hkeep⟩ := hS1
   have H1 := h.leaf hwf hm1 hrsp (lim := []) (by simp [writesWithin, hmem]) (by decide) (by simp)
     rfl rfl
   -- The loads.
@@ -194,10 +195,11 @@ theorem pow_start {k : Nat} (hpl : Placed ExecuteMem.code k) {cuts : List Nat} {
   have he := hco.e_lt
   have hnle := hco.n_le
   have hhl := hco.home_lt (s.mem.g.pow K).lane.toBitVec
-  refine cont st1 hpc1 H1 ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ fun r hr ↦ hm1.regs r _ (hkeep r hr)
+  refine cont st1 hpc1 H1 ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ fun r hr ↦ hm1.regs r _ (hkeep r hr)
   · exact (hm1.regs _ _ hrax).trans hy
   · exact (hm1.regs _ _ hrbx).trans (hiS _ _ _)
   · rw [show reg st1.data .rcx = _ from hm1.regs _ _ hrcx, maskS_eval hn, ← hco.pow]
+  · exact (hm1.regs _ _ hrdx).trans hon.l88
   · rw [show reg st1.data .rdi = _ from hm1.regs _ _ hrdi]
     apply BitVec.eq_of_toNat_eq
     rw [homeS_eval he hn, hy, ← hco.home_eq, E1.toNat_ofNat_lt (by omega)]
