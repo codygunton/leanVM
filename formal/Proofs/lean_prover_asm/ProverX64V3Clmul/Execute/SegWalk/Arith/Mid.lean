@@ -7,9 +7,10 @@ public import ProverX64V3Clmul.Execute.SegWalk.Arith.Contract
 
 The handler's pieces (`pieceAt`, `Arith/Contract.lean`) meet at their entry cuts. Between them
 (`Mid`): RSP `R`, the direction flag clear, the frame's bytes outside `fw` as at the entry
-(`OpEnd`); the segment's machine at `s` and the rows' tables stepped from the entry (`OpStep`,
-`RowsAt`); the cells `aa` (`32(%rsp)`), `ab` (`24`), `ac` (`96`, `48`) and the op's tag (`112`),
-each zero-extended to a word as `.LBB520_821` stores them.
+(`OpEnd`); the segment's machine at `s` stepped from the entry (`SegStep`), the rows' tables in
+place (`RowsAt`), the machine on its segment (`SegOn`, `FrameOk`); the cells `aa` (`32(%rsp)`),
+`ab` (`24`), `ac` (`96`, `48`) and the op's tag (`112`), each zero-extended to a word as
+`.LBB520_821` stores them.
 
 The model's part of `arithRun` after the back-solve (`readsOut`, `arithVal`): `read a`, `read b`,
 `put_counted(c, a ⊕ b)`, `row`. The code stores counts as `u32` and `nbump` as a `u8`, so a
@@ -29,19 +30,22 @@ namespace ProverX64V3Clmul.Execute.SegWalk.Arith
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
-open LeanVM.Semantics
+open LeanVM LeanVM.Parameters LeanVM.Semantics
 open ProverAsm.Model.Segments (SegMem)
 open ProverAsm.Model.Hints (GPow)
 
 @[expose] public section
 
 /-- **Between the handler's pieces**, at `m`, the segment's machine at `s`: the handler's end so
-far (`OpEnd`), the machine and the rows stepped from the entry, the cells and the tag in the
-frame. -/
+far (`OpEnd`); the machine stepped from the entry (`SegStep`: nothing before `row` touches the
+rows), the rows' tables in place, the machine on its segment at `m` (`SegOn`, for the next piece's
+calls) and the frame apart from it (`FrameOk`); the cells and the tag in the frame. -/
 structure Mid [Kraken.Labels] (c : OpCtx) (isXor : Bool) (aa ab ac : Nat) (s : SegMem GPow)
     (m : MachineData) : Prop extends OpEnd c (fw c) m where
-  step : ∃ σ' h' tb' rs', OpStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb
-    c.W (rowBlocks c.rs) σ' h' s tb' (rowBlocks rs') c.m0 m ∧ RowsAt σ' m.dmem c.R s.seg rs'
+  step : ∃ σ' h' tb', SegStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W
+      σ' h' s tb' c.m0 m ∧ RowsAt σ' m.dmem c.R s.seg c.rs ∧
+    SegOn c.rt (c.S + 8) σ' c.sa h' s c.pg c.pgt c.ga c.n c.gh tb' m ∧
+    FrameOk σ' m.dmem c.R c.sa h' s c.pg c.pgt c.ga c.n c.gh tb'
   aaW : WordAt m.dmem (c.R + 32#64) 8 aa
   abW : WordAt m.dmem (c.R + 24#64) 8 ab
   acW : WordAt m.dmem (c.R + 96#64) 8 ac
