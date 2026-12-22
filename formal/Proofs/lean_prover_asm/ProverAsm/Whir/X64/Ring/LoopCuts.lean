@@ -14,11 +14,14 @@ elements (`.LBB648_198`, `w` in RSI and at `32(%rsp)`), each weight to `5248 + 2
 - `Φ` (`.LBB648_201`, R9 `24 p`): the sum in XMM2, R10 of `f_p` (the challenge `p` at `9888(%rsp)`) times the
   stage's value, saved in R11, R14 and `24(%rsp)` before the eight squarings of `.LBB648_202` (EBP).
 
-The regions: the claims' and samples' (`rsB`), and the tables `.LCPI648_0` (region 6, base ghost 110, the
-reduction's nibbles) and `.LCPI648_1` (region 7, base ghost 111, the squaring's shifts `3`, `4`), read-only,
-placed by aliases of their labels. Before the weight's store (`cW`) the frame is cut to its first `5256` bytes
-and the weight's 24 bytes are a region of their own (8, base ghost 144), at the address the code computes
-(`3 w` in RAX, ghost 143): the code stores the weight at an index no slot of the frame can hold.
+The regions: the claims' and samples' (`rsB`), the frame (region 0) cut to its first `5256` bytes, below the
+weights at `5248(%rsp)`; the tables `.LCPI648_0` (region 6, base ghost 110, the reduction's nibbles) and
+`.LCPI648_1` (region 7, base ghost 111, the squaring's shifts `3`, `4`), read-only, placed by aliases of their
+labels; the frame past the weights (region 8, base ghost 160, from `9856(%rsp)`), where the challenges and the
+slices are. The weights' `4608` bytes are no region of the loops: the code stores weight `w` at `5248 + 8 RAX`
+(`3 w`), an index no slot of the frame can hold, and at its store (`cW`) its 24 bytes are a region of their own
+(9, base ghost 144), placed by the address's alias. The loops read the frame past the weights at `RSP` plus an
+index (`10080(%rsp,%r9)`): in `Ψ`'s and `Φ`'s loops `RSP` is an alias into region 8.
 
 Ghosts: `w` 112, `.LCPI648_1`'s words in XMM1 113 and 114; at the loops' heads R9 115, the sums 116 to 118
 (RBX, RDI, R8), the value 119 (R10) and 120, 121 (XMM2); at the squarings EBP 122, the stage's saved value
@@ -44,7 +47,15 @@ def tabA : Label := ".LCPI648_0"
 def tabB : Label := ".LCPI648_1"
 
 /-- The regions: `rsB`, the two tables. -/
-def rsL : List (Nat × Nat) := rsB ++ [(110, 16), (111, 16)]
+def rsL : List (Nat × Nat) := [(17, 5256)] ++ rsB.drop 1 ++ [(110, 16), (111, 16), (160, 8152)]
+
+/-- The frame's ranges the loops may change: the claims' and samples' below the weights (`dirtyC`), past them
+(the challenges' and the slices' copies, region 8), and the sponge. -/
+def dirtyL : List (Nat × Nat × Nat) :=
+  dirtyC.filter (fun q => decide (q.2.2 ≤ 5256)) ++ [(8, 32, 416), (8, 424, 1960), (4, 0, 240)]
+
+/-- `RSP`, an alias into the frame past the weights. -/
+def rspAl : Sym × Nat × Int := (.ptr 0 8, 8, -9856)
 
 /-- The tables, regions 6 and 7 at their labels. -/
 def tabAl : List (Sym × Nat × Int) := [(.label tabA, 6, 0), (.label tabB, 7, 0)]
@@ -63,15 +74,15 @@ def keepL : List Write := keepW ++ [⟨0, 40, 8, .var 112⟩]
 
 /-- The loops' cut over the full frame. -/
 def loopC (i : Nat) (regs : List (Reg64 × Sym)) (vregs : List (RegMm × List Sym)) (words : List Write)
-    (bounds : List (Sym × Nat)) : Cut2 where
+    (bounds : List (Sym × Nat)) (al : List (Sym × Nat × Int) := []) : Cut2 where
   i := i
   rs := rsL
   regs := regs
   vregs := vregs
   words := words
   bounds := bounds
-  aliases := tabAl
-  dirty := dirtyC ++ [(4, 0, 240)]
+  aliases := tabAl ++ al
+  dirty := dirtyL
   labels := labs
   ro := [1, 2, 3, 6, 7]
   born := [5]
@@ -92,7 +103,7 @@ def hO : Cut2 :=
 def hG : Cut2 :=
   loopC 1390 [(.rsp, .ptr 0 8), (.rdx, .lit 0x5555555555555555), (.r9, .var 115), (.rbx, .var 116),
       (.rdi, .var 117), (.r8, .var 118), (.r10, .var 119)]
-    [xmm0Z, xmm1T, (.mm2, [.var 120, .var 121])] keepL (alignT ++ [(.var 115, 169)])
+    [xmm0Z, xmm1T, (.mm2, [.var 120, .var 121])] keepL (alignT ++ [(.var 115, 169)]) [rspAl]
 
 /-- **`Ψ`'s product's coefficients** (1423): `g_b · v` unreduced, the low words of `c0`, `c1` in XMM3 (125, 126),
 their high words in XMM4 (127, 128), `c2`'s in XMM2 (129, 130); `.LCPI648_0` in XMM8 (131, 132); `v`'s limbs in
@@ -116,7 +127,7 @@ R10. -/
 def hF : Cut2 :=
   loopC 1500 [(.rsp, .ptr 0 8), (.rdx, .lit 0x5555555555555555), (.r9, .var 115), (.rbx, .var 116),
       (.rdi, .var 117), (.r8, .var 118), (.r10, .var 119)]
-    [xmm0Z, xmm1T, (.mm2, [.var 120, .var 121])] keepL (alignT ++ [(.var 115, 169)])
+    [xmm0Z, xmm1T, (.mm2, [.var 120, .var 121])] keepL (alignT ++ [(.var 115, 169)]) [rspAl]
 
 /-- **A squaring** (`.LBB648_202`, 1508): EBP the squarings left, the value in RBX, RDI, R8; the stage's value
 saved in R11, R14 and `24(%rsp)` (`32` in the frame), `f_p` in XMM3 and R15. -/
@@ -130,17 +141,17 @@ def hS : Cut2 :=
 /-- The weight's address less `5248`: `RSP + 8 (3 w)`. -/
 def outS : Sym := .bin .add .W64 (.ptr 0 8) (.bin .mul .W64 (.var 143) (.lit 8))
 
-/-- **The weight's store** (1622): the frame cut to `5256` bytes, the weight's slot region 8 (base ghost 144) at
-RAX `3 w` (ghost 143); the weight in XMM2 and R10. -/
+/-- **The weight's store** (1622): the weight's slot region 9 (base ghost 144) at RAX `3 w` (ghost 143); the
+weight in XMM2 and R10. -/
 def cW : Cut2 where
   i := 1622
-  rs := [(17, 5256)] ++ rsL.drop 1 ++ [(144, 24)]
+  rs := rsL ++ [(144, 24)]
   regs := [(.rsp, .ptr 0 8), (.rdx, .lit 0x5555555555555555), (.rsi, .var 112), (.rax, .var 143),
     (.r10, .var 119)]
   vregs := [xmm0Z, xmm1T, (.mm2, [.var 120, .var 121])]
   words := keepL
-  aliases := tabAl ++ [(outS, 8, -5248)]
-  dirty := dirtyC ++ [(4, 0, 240)]
+  aliases := tabAl ++ [(outS, 9, -5248)]
+  dirty := dirtyL
   labels := labs
   ro := [1, 2, 3, 6, 7]
   born := [5]

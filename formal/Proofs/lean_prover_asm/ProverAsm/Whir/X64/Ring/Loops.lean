@@ -34,19 +34,18 @@ set_option Elab.async false
 sym_walk wA := run code jtL cutsL cA.i cA.S
 sym_walk wL := run code jtL cutsL cL.i cL.S
 
-/-- The tables' ghosts at `cL`: their labels. -/
-def σL : List (Nat × Sym) := [(110, .label tabA), (111, .label tabB)]
+/-- The tables' ghosts at `cL`, their labels, and the frame past the weights'. -/
+def σL : List (Nat × Sym) := [(110, .label tabA), (111, .label tabB), (160, .ptr 0 9864)]
 
 /-- `w = 0` and `.LCPI648_1`'s words at `hO`. -/
 def σO : List (Nat × Sym) := [(112, .lit 0), (113, .load 7 0 8), (114, .load 7 8 8)]
 
-/-- **To the tables' loads**: no write, the tables new. -/
-theorem wA_ok : edgeOk2 σL cA cL 6 wA.S0 [] = true ∧ cA.dirty.all (covered σL [] cA cL) = true ∧
-    writesWithin wA.S0 [] = true := by
+/-- **To the tables' loads**: no write, the tables and the frame past the weights new. -/
+theorem wA_ok : edgeOk2 σL cA cL 6 wA.S0 [] = true ∧ writesWithin wA.S0 [] = true := by
   decide +kernel
 
 /-- **To the first weight's head**: no write, `w = 0`. -/
-theorem wL_ok : edgeOk2 σO cL hO 8 wL.S0 [] = true ∧ cL.dirty.all (covered σO [] cL hO) = true ∧
+theorem wL_ok : edgeOk2 σO cL hO 9 wL.S0 [] = true ∧ cL.dirty.all (covered σO [] cL hO) = true ∧
     writesWithin wL.S0 [] = true := by
   decide +kernel
 
@@ -79,7 +78,7 @@ def σP : List (Nat × Sym) :=
     (152, spLo (.var 119)), (153, spHi (.var 119))]
 
 /-- **`Ψ`'s sum and `v`'s spread limbs**: no write. -/
-theorem wP_ok : edgeOk2 σP pG sG 8 wP.S0 [] = true ∧ pG.dirty.all (covered σP [] pG sG) = true ∧
+theorem wP_ok : edgeOk2 σP pG sG 9 wP.S0 [] = true ∧ pG.dirty.all (covered σP [] pG sG) = true ∧
     writesWithin wP.S0 [] = true := by
   decide +kernel
 
@@ -126,15 +125,15 @@ def σF : List (Nat × Sym) :=
 
 
 /-- **`v`'s square**, to `Ψ`'s next step (`S0`) or, after the last, to `Φ` (`S1`): no write. -/
-theorem wS_ok : edgeOk2 σS sG hG 8 wS.S0 [] = true ∧ sG.dirty.all (covered σS [] sG hG) = true ∧
-    writesWithin wS.S0 [] = true ∧ edgeOk2 σF sG hF 8 wS.S1 [] = true ∧
+theorem wS_ok : edgeOk2 σS sG hG 9 wS.S0 [] = true ∧ sG.dirty.all (covered σS [] sG hG) = true ∧
+    writesWithin wS.S0 [] = true ∧ edgeOk2 σF sG hF 9 wS.S1 [] = true ∧
     sG.dirty.all (covered σF [] sG hF) = true ∧ writesWithin wS.S1 [] = true := by
   decide +kernel
 
 /-! ## `Ψ`'s product -/
 
-/-- Limb `j` of `g_b`, at `10080 + 8 j + 24 b(%rsp)` (`10088 + 8 j` in the frame), R9 `24 b` (ghost 115). -/
-def gS (j : Nat) : Sym := .loadx 0 (10088 + 8 * j) (.var 115) 8
+/-- Limb `j` of `g_b`, at `10080 + 8 j + 24 b(%rsp)` (`224 + 8 j` in region 8), R9 `24 b` (ghost 115). -/
+def gS (j : Nat) : Sym := .loadx 8 (224 + 8 * j) (.var 115) 8
 
 /-- `c0`'s words of `a · v`: `p2 + p1 + p0 + p12`, of the low (`cl`) or high (`ch`) words. -/
 def netC0 (f : Sym → Sym → Sym) (a0 a1 a2 v0 v1 v2 : Sym) : Sym :=
@@ -157,7 +156,7 @@ def σG : List (Nat × Sym) :=
     (130, n netC2 ch), (131, .load 6 0 8), (132, .load 6 8 8)]
 
 /-- **`Ψ`'s product**: no write. -/
-theorem wG_ok : edgeOk2 σG hG pG 8 wG.S0 [] = true ∧ hG.dirty.all (covered σG [] hG pG) = true ∧
+theorem wG_ok : edgeOk2 σG hG pG 9 wG.S0 [] = true ∧ hG.dirty.all (covered σG [] hG pG) = true ∧
     writesWithin wG.S0 [] = true := by
   decide +kernel
 
