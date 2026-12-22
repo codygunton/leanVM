@@ -52,12 +52,16 @@ def xorF (f g : Form) : Form := g.foldl (fun acc t ↦ toggle t acc) f
 def mulF (o : BinOp) (f g : Form) : Form :=
   f.foldl (fun acc t ↦ g.foldl (fun acc u ↦ toggle (.bin o .W64 t u) acc) acc) []
 
-/-- **A value's form**: `xor`s and products distributed, zero the empty form. -/
+/-- **A value's form**: `xor`s and products distributed, zero the empty form; a word rebuilt from
+its two dwords (`join32` of `halfLane`s, as `vpshufd` leaves a whole qword) is the word. -/
 def form : Sym → Form
   | .lit 0 => []
   | .bin .xor .W64 a b => xorF (form a) (form b)
   | .bin .clmul .W64 a b => mulF .clmul (form a) (form b)
   | .bin .clmulhi .W64 a b => mulF .clmulhi (form a) (form b)
+  | .bin .or .W64 (.un .trunc .W32 a) (.bin .shl .W64 (.bin .shr .W64 b (.lit 32)) (.lit 32)) =>
+    if a = b then form a
+    else [.bin .or .W64 (.un .trunc .W32 a) (.bin .shl .W64 (.bin .shr .W64 b (.lit 32)) (.lit 32))]
   | s => [s]
 
 /-- **The check**: the two forms cancel. -/
@@ -87,6 +91,27 @@ theorem apply_mul_zero_left {o : BinOp} (ho : isMul o = true) (z : BitVec 64) :
   cases o <;> simp_all [isMul, BinOp.apply, ext, clmul_zero_left]
 
 theorem apply_xor64 (x y : BitVec 64) : BinOp.apply .xor .W64 x y = x ^^^ y := rfl
+
+/-- A word's two dwords joined again are the word. -/
+theorem join_halves (x : BitVec 64) :
+    BinOp.apply .or .W64 (UnOp.apply .trunc .W32 x)
+      (BinOp.apply .shl .W64 (BinOp.apply .shr .W64 x (BitVec.ofNat 64 32)) (BitVec.ofNat 64 32)) =
+      x := by
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  simp only [BinOp.apply, UnOp.apply, ext, low, Width.bits, shiftCount, shiftMask]
+  have h32 : (BitVec.setWidth 8 (BitVec.ofNat 64 32)).toNat &&& 0x3f = 32 := by decide
+  rw [h32]
+  simp only [BitVec.getLsbD_setWidth, BitVec.getLsbD_or, BitVec.getLsbD_shiftLeft,
+    hi, decide_true, Bool.true_and]
+  by_cases h : i < 32
+  · simp [h]
+  · simp only [h, decide_false, Bool.false_and, Bool.false_or, Bool.not_false, Bool.true_and]
+    simp only [show i - 32 < 64 by omega, decide_true, Bool.true_and]
+    change (BitVec.setWidth 64 x >>> 32).getLsbD (i - 32) = _
+    rw [BitVec.getLsbD_ushiftRight, BitVec.getLsbD_setWidth,
+      show 32 + (i - 32) = i by omega]
+    simp [hi]
 
 variable [Kraken.Labels] (env : Env)
 
@@ -175,8 +200,15 @@ theorem fval_form (s : Sym) : fval env (form s) = s.eval env := by
   | case2 a b iha ihb => rw [form, fval_xorF, iha, ihb]; rfl
   | case3 a b iha ihb => rw [form, fval_mulF env rfl, iha, ihb]; rfl
   | case4 a b iha ihb => rw [form, fval_mulF env rfl, iha, ihb]; rfl
-  | case5 s h1 h2 h3 h4 =>
-    rw [form.eq_5 s h1 h2 h3 h4, fval_cons, show fval env [] = 0#64 from rfl, BitVec.xor_zero]
+  | case5 b ih =>
+    simp only [form, ↓reduceIte]
+    rw [ih, Sym.eval, Sym.eval, Sym.eval, Sym.eval, Sym.eval, Sym.eval]
+    exact (join_halves _).symm
+  | case6 a b h =>
+    simp only [form, h, ↓reduceIte]
+    rw [fval_cons, show fval env [] = 0#64 from rfl, BitVec.xor_zero]
+  | case7 s h1 h2 h3 h4 h5 =>
+    rw [form.eq_6 s h1 h2 h3 h4 h5, fval_cons, show fval env [] = 0#64 from rfl, BitVec.xor_zero]
 
 /-- **A successful check makes the values equal.** -/
 theorem eval_eq_of_check {a b : Sym} (h : check a b = true) : a.eval env = b.eval env := by
