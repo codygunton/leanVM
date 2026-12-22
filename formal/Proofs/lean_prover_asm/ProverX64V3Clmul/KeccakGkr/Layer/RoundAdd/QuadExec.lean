@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.KeccakGkr.Layer.RoundAdd.XorForm
 public meta import ProverX64V3Clmul.KeccakGkr.Layer.RoundAdd.XorForm
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.RoundAdd
+public import ProverAsm.Model.KeccakGkr.Power.Model
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.RoundAdd
 public import ProverAsm.Heavy
 public meta import ProverAsm.Heavy
@@ -121,6 +122,32 @@ theorem quad_sym : ∀ m < 8, ∀ k < 3, ∀ j < 4,
     XorForm.check (qdW (pairOff m 0 k j)) (termS m k j).1 = true ∧
     XorForm.check (qdW (pairOff m 1 k j)) (termS m k j).2 = true := by
   heavy_decide
+
+end
+
+/-! ## The algebra -/
+
+public section
+
+open ProverAsm.Model.KeccakGkr.Power
+
+variable [Kraken.Labels] {env : Env}
+
+/-- **The pairs' words are `quadTerms`'**, on the words' numbers: lane `j` of the products `b`, the
+entries `y` and the constants `c`. -/
+theorem eval_termS {j : ℕ} {b y : Fin 4 → ℕ → ℕ} {c : ℕ → ℕ}
+    (hb : ∀ i : Fin 4, ∀ k < 3, ((bS i k j).eval env).toNat = b i k)
+    (hy : ∀ i : Fin 4, ∀ k < 3, ((yS i k j).eval env).toNat = y i k)
+    (hc : ∀ k < 3, ((cS k j).eval env).toNat = c k) (m : Fin 8) {k : ℕ} (hk : k < 3) :
+    ((termS m k j).1.eval env).toNat = (PowerField.quadTerms b y c m).1 k ∧
+      ((termS m k j).2.eval env).toNat = (PowerField.quadTerms b y c m).2 k := by
+  have hb' := fun i ↦ hb i k hk
+  have hy' := fun i ↦ hy i k hk
+  have hc' := hc k hk
+  fin_cases m <;>
+    simp only [termS, xorS, PowerField.quadTerms, add, Sym.eval, XorForm.apply_xor64,
+      BitVec.toNat_xor, ← hb', ← hy', ← hc', Fin.isValue] <;>
+    exact ⟨rfl, rfl⟩
 
 end
 
