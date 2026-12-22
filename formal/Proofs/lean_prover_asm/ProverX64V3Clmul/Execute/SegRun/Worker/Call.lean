@@ -154,6 +154,7 @@ theorem Call.plo_mem : (c.E.plo, 8) ∈ c.reads := by simp [Call.reads, workerRe
 theorem Call.sv_mem : (c.E.sv, 24) ∈ c.reads := by simp [Call.reads, workerReads]
 theorem Call.cv_mem : (c.E.cv, 24) ∈ c.reads := by simp [Call.reads, workerReads]
 theorem Call.empty_mem : (addrOf emptyTableLabel, 32) ∈ c.reads := by simp [Call.reads, workerReads]
+theorem Call.group_mem : (addrOf emptyGroupLabel, 16) ∈ c.reads := by simp [Call.reads, workerReads]
 
 end
 

@@ -398,11 +398,15 @@ abbrev Call.F1 (c : Call T) (cc : Nat) (t0 : RawTable Nat Cell) : Nat → Cell :
 section
 variable [GPowTable T] [SharedGPowTable T] [Kraken.Labels]
 
+/-- Segment `cc`'s walk's start (`segInit`). -/
+abbrev Call.x0 (c : Call T) (cc : Nat) : WalkState T × SegOut :=
+  (ProverAsm.Model.Segments.segMachine c.plan).init c.s c.p c.bs cc
+
 /-- **After `Prediction::own(a, b)`**: the seeds' table `retain`ed (its header's `growth_left` and
 `items` ghosts 102, 103), the pages' pointer and count (100, 101), `own32`'s four `u32` (104,
-105). -/
+105); the own cells holding the segment's start's. -/
 def PpO (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ cc cb sb t0, InSeg c g cc (sb ++ cb) (c.F1 cc t0) d ∧ PredG c g ∧ SpillG c g ∧
+  ∃ cc cb sb t0, InSeg c g cc (sb ++ cb) (c.x0 cc).1.1.cells d ∧ PredG c g ∧ SpillG c g ∧
     Curs c g cc cb d.dmem ∧ SeedsG g t0 sb ∧ t0.Rep foldHash (c.args0 cc) ∧
     SeedTableAt d.dmem c.seedsA (g 61) (t0.retain keepSeed)
       (fun k ↦ (c.args0 cc k).filter (keepSeed k)) ∧
@@ -422,8 +426,8 @@ structure SegG (c : Call T) (g : Nat → BitVec 64) (cc : Nat) : Prop where
   next1 : g 141 = BitVec.ofNat 64 ((fp32 c.p (c.kb cc) + c.p.stride) % 2 ^ 32)
   parLo : g 142 = BitVec.ofNat 64 (ProverAsm.Model.Segments.parLo c.p c.bs)
 
-/-- The facts past `Prediction::own`: `PpO`'s, the segment's words, the run's streams' pointer
-(ghost 130) and the streams copied (128). -/
+/-- **The facts past `Prediction::own`**: `PpO`'s but the own cells, the segment's words, the
+streams to copy (ghost 128, `n_s`). -/
 structure Own1 (c : Call T) (g : Nat → BitVec 64) (cc : Nat) (cb sb : List Region)
     (t0 : RawTable Nat Cell) (d : MachineData) : Prop where
   pred : PredG c g
@@ -433,15 +437,23 @@ structure Own1 (c : Call T) (g : Nat → BitVec 64) (cc : Nat) (cb sb : List Reg
   rep : t0.Rep foldHash (c.args0 cc)
   seeds : SeedTableAt d.dmem c.seedsA (g 61) (t0.retain keepSeed)
     (fun k ↦ (c.args0 cc k).filter (keepSeed k))
+  growth : g 102 = BitVec.ofNat 64 (t0.retain keepSeed).growth
+  items : g 103 = BitVec.ofNat 64 (t0.retain keepSeed).items
+  pages : g 100 = c.hp.ptr
+  count : g 101 = BitVec.ofNat 64 c.n
+  own0 : g 104 = pack32 ((own32 c.p (c.ka cc) (c.kb cc))[0]'(by simp [own32]))
+    ((own32 c.p (c.ka cc) (c.kb cc))[1]'(by simp [own32]))
+  own1 : g 105 = pack32 ((own32 c.p (c.ka cc) (c.kb cc))[2]'(by simp [own32]))
+    ((own32 c.p (c.ka cc) (c.kb cc))[3]'(by simp [own32]))
   seg : SegG c g cc
-  sv : g 130 = c.hs.ptr
   ns : g 128 = BitVec.ofNat 64 c.ns
 
 /-- After the streams' `malloc` (`40 n_s` bytes): the buffer (ghost 121) handed out, or a null
-pointer. -/
+pointer; the run's streams' pointer (130). -/
 def PmS (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ cc cb sb t0 xb, InSeg c g cc (xb ++ sb ++ cb) (c.F1 cc t0) d ∧ Own1 c g cc cb sb t0 d ∧
-    0 < c.ns ∧ ((g 121 = 0 ∧ xb = []) ∨ (g 121 ≠ 0 ∧ xb = [(g 121, 40 * c.ns)]))
+  ∃ cc cb sb t0 xb, InSeg c g cc (xb ++ sb ++ cb) (c.x0 cc).1.1.cells d ∧
+    Own1 c g cc cb sb t0 d ∧ g 130 = c.hs.ptr ∧ 0 < c.ns ∧
+    ((g 121 = 0 ∧ xb = []) ∨ (g 121 ≠ 0 ∧ xb = [(g 121, 40 * c.ns)]))
 
 /-- **The copy's first `m` streams**: the run's, their `next` the cursors of `start(a)`. -/
 def Copied (c : Call T) (d : DataMem) (b : BitVec 64) (cc m : Nat) : Prop :=
@@ -451,22 +463,54 @@ def Copied (c : Call T) (d : DataMem) (b : BitVec 64) (cc m : Nat) : Prop :=
 
 /-- The streams' copy at stream `i` (ghost 131). -/
 def PcS (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ cc cb sb t0, InSeg c g cc ((g 121, 40 * c.ns) :: sb ++ cb) (c.F1 cc t0) d ∧
-    Own1 c g cc cb sb t0 d ∧ g 121 ≠ 0 ∧ (g 131).toNat < c.ns ∧
+  ∃ cc cb sb t0, InSeg c g cc ((g 121, 40 * c.ns) :: sb ++ cb) (c.x0 cc).1.1.cells d ∧
+    Own1 c g cc cb sb t0 d ∧ g 130 = c.hs.ptr ∧ g 121 ≠ 0 ∧ (g 131).toNat < c.ns ∧
     Copied c d.dmem (g 121) cc (g 131).toNat
 
+/-- **The streams copied**: none (`n_s = 0`, the dangling `8`), or the copy at ghost 134, its block
+`sx`. -/
+def StreamsDone (c : Call T) (g : Nat → BitVec 64) (cc : Nat) (sx : List Region) (d : DataMem) :
+    Prop :=
+  (c.ns = 0 ∧ g 134 = 8#64 ∧ sx = []) ∨
+    (0 < c.ns ∧ g 134 ≠ 0 ∧ sx = [(g 134, 40 * c.ns)] ∧ Copied c d (g 134) cc c.ns)
+
+/-- `.LBB499_41`, the streams copied. -/
+def PcN (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ cc cb sb t0 sx, InSeg c g cc (sx ++ sb ++ cb) (c.x0 cc).1.1.cells d ∧
+    Own1 c g cc cb sb t0 d ∧ StreamsDone c g cc sx d.dmem
+
 /-- After the counts' `calloc` (`4 n_c` bytes, `n_c` ghost 129): the buffer (ghost 133) handed
-out zeroed, or a null pointer; the streams' copy (134, or the dangling `8`) complete; `next_free`
-spilled (147). -/
+out zeroed, or a null pointer; the prediction's pc spilled (147). -/
 def PcC (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ cc cb sb t0 sx xb, InSeg c g cc (xb ++ sx ++ sb ++ cb) (c.F1 cc t0) d ∧
-    Own1 c g cc cb sb t0 d ∧ 0 < c.pcs ∧ g 129 = BitVec.ofNat 64 c.pcs ∧
-    g 147 = BitVec.ofNat 64 (nf32 c.p (c.ka cc)) ∧
-    ((c.ns = 0 ∧ g 134 = 8#64 ∧ sx = []) ∨
-      (0 < c.ns ∧ g 134 ≠ 0 ∧ sx = [(g 134, 40 * c.ns)] ∧ Copied c d.dmem (g 134) cc c.ns)) ∧
+  ∃ cc cb sb t0 sx xb, InSeg c g cc (xb ++ sx ++ sb ++ cb) (c.x0 cc).1.1.cells d ∧
+    Own1 c g cc cb sb t0 d ∧ StreamsDone c g cc sx d.dmem ∧ 0 < c.pcs ∧
+    g 129 = BitVec.ofNat 64 c.pcs ∧ g 147 = BitVec.ofNat 64 c.p.pc ∧
     ((g 133 = 0 ∧ xb = []) ∨
       (g 133 ≠ 0 ∧ xb = [(g 133, 4 * c.pcs)] ∧ ∀ i < 4 * c.pcs,
         d.dmem.get? (g 133 + BitVec.ofNat 64 i) = some 0))
+
+/-- **The counts**: none (`n_c = 0`, the dangling `4`), or the zeroed buffer at ghost 148, its
+block `xc`. -/
+def CountsDone (c : Call T) (g : Nat → BitVec 64) (xc : List Region) (d : DataMem) : Prop :=
+  (c.pcs = 0 ∧ g 148 = 4#64 ∧ xc = []) ∨
+    (0 < c.pcs ∧ g 148 ≠ 0 ∧ xc = [(g 148, 4 * c.pcs)] ∧
+      ∀ i < 4 * c.pcs, d.get? (g 148 + BitVec.ofNat 64 i) = some 0)
+
+/-- **The run's and the stop's words** (`runWords`, `lanesStopWords`): the counts' length (129),
+the pc (147, 173), `start(a)`'s frame and `next_free` (170, 171), the stream (172). -/
+structure RunG (c : Call T) (g : Nat → BitVec 64) (cc : Nat) : Prop where
+  nc : g 129 = BitVec.ofNat 64 c.pcs
+  pc : g 147 = BitVec.ofNat 64 c.p.pc
+  pc' : g 173 = BitVec.ofNat 64 c.p.pc
+  fp : g 170 = BitVec.ofNat 64 (fp32 c.p (c.ka cc))
+  nf : g 171 = BitVec.ofNat 64 (nf32 c.p (c.ka cc))
+  stream : g 172 = BitVec.ofNat 64 c.p.stream
+
+/-- At `walk::<Segment>`'s call: the segment, the run, the steps and the stop in the frame. -/
+def PwC (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ cc cb sb t0 sx xc, InSeg c g cc (xc ++ sx ++ sb ++ cb) (c.x0 cc).1.1.cells d ∧
+    Own1 c g cc cb sb t0 d ∧ StreamsDone c g cc sx d.dmem ∧ CountsDone c g xc d.dmem ∧
+    RunG c g cc
 
 /-- The frame's objects a walk ends with: the Keccak steps' `Vec` (frame 96), the segment (224),
 the run (496), the result (784). -/
@@ -475,38 +519,146 @@ abbrev Call.segF (c : Call T) : BitVec 64 := c.fr.base + 224#64
 abbrev Call.runF (c : Call T) : BitVec 64 := c.fr.base + 496#64
 abbrev Call.resF (c : Call T) : BitVec 64 := c.fr.base + 784#64
 
-/-- Segment `cc`'s walk's start. -/
-abbrev Call.x0 (c : Call T) (cc : Nat) : WalkState T × SegOut :=
-  (ProverAsm.Model.Segments.segMachine c.plan).init c.s c.p c.bs cc
+/-- The error's site's block (ghosts 150, 151), if of capacity not `0`. -/
+def errSite (g : Nat → BitVec 64) : List Region :=
+  if g 150 = 0 then [] else [(g 151, (g 150).toNat)]
 
-/-- **The walk of segment `cc` ended** in `r`, its objects at `ra`, `sa`, `la` holding `y` and
-owning `bo`, the error's blocks `eb`; the own cells holding `y`'s memory's; the result's words
-(ghosts 150 on, `walkRes`) `Ok(b)` or the error (`ErrAt` at `res`). -/
+/-- A `Witness` fault's message's block (ghosts 154, 155; the tag 153), if of capacity not `0`. -/
+def errMsg (g : Nat → BitVec 64) : List Region :=
+  if (g 153).toNat % 2 ^ 32 = 5 ∧ g 154 ≠ 0 then [(g 155, (g 154).toNat)] else []
+
+/-- **The walk's result**: `Ok(b)` (ghost 150 `-1`, 151's low byte `b`) or an error owning `eb`:
+its site's block and its message's (`errSite`, `errMsg`). -/
+def ResG (g : Nat → BitVec 64)
+    (r : Except ProverAsm.Model.Execute.ExecError (Bool × (WalkState T × SegOut)))
+    (y : WalkState T × SegOut) (eb : List Region) : Prop :=
+  match r with
+  | .ok (b, y') => y = y' ∧ eb = [] ∧ g 150 = BitVec.ofNat 64 (2 ^ 64 - 1) ∧
+      (g 151).toNat % 256 = (if b then 1 else 0)
+  | .error _ => (g 150).toNat < 2 ^ 63 ∧ eb = errSite g ++ errMsg g
+
+/-- **The walk of segment `cc` ended** in `r`, in memory `dw` (the walk's return): its objects at
+the frame holding `y` and owning `bo`, the error's blocks `eb`; the result's ghosts (`ResG`). -/
 structure Walked (c : Call T) (g : Nat → BitVec 64) (cc : Nat)
     (r : Except ProverAsm.Model.Execute.ExecError (Bool × (WalkState T × SegOut)))
-    (y : WalkState T × SegOut) (bo eb : List Region) (ra sa la res : BitVec 64) (d : DataMem) :
-    Prop where
+    (y : WalkState T × SegOut) (bo eb : List Region) (dw : DataMem) : Prop where
   walk : ProverAsm.Model.Segments.Walk (ProverAsm.Model.Segments.segMachine c.plan).interp
     (c.p.stop (c.kb cc)) (c.x0 cc) r
-  objs : ObjsAt c.K d ra sa la c.hp.ptr c.E.ga c.n y bo
-  res : match r with
-    | .ok (b, y') => y = y' ∧ eb = [] ∧ g 150 = BitVec.ofNat 64 (2 ^ 64 - 1) ∧
-        (g 151).toNat % 256 = (if b then 1 else 0)
-    | .error _ => ErrAt d res eb
+  objs : ObjsAt c.K dw c.runF c.segF c.lanesF c.hp.ptr c.E.ga c.n y bo
+  res : ResG g r y eb
+  disj : ProverAsm.Statement.TranscriptTier.Disjoint (bo ++ eb)
 
 /-- After `walk::<Segment>`: the cursors' blocks, the walk's end in the frame's objects. -/
 def PpW (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ cc cb r y bo eb, InSeg c g cc (bo ++ eb ++ cb) y.1.1.cells d ∧ Curs c g cc cb d.dmem ∧
-    PredG c g ∧ Walked c g cc r y bo eb c.runF c.segF c.lanesF c.resF d.dmem
+    Walked c g cc r y bo eb d.dmem
 
 /-! ## The output -/
 
-/-- **On the output path**: the walk ended as `Walked` says, the out's objects at `ra`, `sa`, `la`
-(the frame's or its copies), the cursors' blocks `cb` or freed. Each cut of the path picks its
-objects' addresses and blocks. -/
-def Pout (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ cc xb r y bo eb ra sa la, InSeg c g cc xb y.1.1.cells d ∧ PredG c g ∧
-    Walked c g cc r y bo eb ra sa la c.resF d.dmem
+/-- Byte `i` of an out made of the walk's objects: the run's, the segment's, the steps' `Vec`'s. -/
+def Call.src (c : Call T) (i : Nat) : BitVec 64 :=
+  if i < 288 then c.runF + BitVec.ofNat 64 i
+  else if i < 560 then c.segF + BitVec.ofNat 64 (i - 288) else c.lanesF + BitVec.ofNat 64 (i - 560)
+
+/-- **The out's bytes `[lo, hi)` at `o`** are those of the walk's objects in `dw`. -/
+def Img (c : Call T) (d dw : DataMem) (o : BitVec 64) (lo hi : Nat) : Prop :=
+  ∀ i, lo ≤ i → i < hi → d.get? (o + BitVec.ofNat 64 i) = dw.get? (c.src i)
+
+/-- The frame's out (frame 888). -/
+abbrev Call.outF (c : Call T) : BitVec 64 := c.fr.base + 888#64
+
+/-- **On the output path** of segment `cc`, the walk ended in `dw` as `Walked` says, the segment's
+blocks `xb` live, the cursors' `cb`; the walk's blocks and the shared reads as in `dw` while they
+are live (`keep`); `X` the cut's own facts. -/
+structure OutAt' (c : Call T) (g : Nat → BitVec 64) (cc : Nat)
+    (r : Except ProverAsm.Model.Execute.ExecError (Bool × (WalkState T × SegOut)))
+    (y : WalkState T × SegOut) (bo eb xb : List Region) (dw : DataMem) (d : MachineData) :
+    Prop where
+  seg : InSeg c g cc xb y.1.1.cells d
+  walked : Walked c g cc r y bo eb dw
+  keep : ∀ p, InRegions (bo ++ eb) p ∨ c.K.reads p → d.dmem.get? p = dw.get? p
+
+/-- `Ok(true)`, abandoned or not (ghost 163). -/
+def Aband (g : Nat → BitVec 64) (y : WalkState T × SegOut) : Prop :=
+  g 163 = BitVec.ofNat 64 (if y.2.2.1.abandoned then 1 else 0)
+
+/-- The run copied out (`mc1`'s, frame 888). -/
+def Pmc1 (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ cc cb r y bo dw, OutAt' c g cc r y bo [] (bo ++ cb) dw d ∧ Curs c g cc cb d.dmem ∧
+    r = .ok (true, y) ∧ Aband g y ∧ Img c d.dmem dw c.outF 0 288
+
+/-- The segment copied out (`mc2`'s, frame 1176). -/
+def Pmc2 (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ cc cb r y bo dw, OutAt' c g cc r y bo [] (bo ++ cb) dw d ∧ Curs c g cc cb d.dmem ∧
+    r = .ok (true, y) ∧ Aband g y ∧ Img c d.dmem dw c.outF 0 560
+
+/-- **The out at frame 888 complete** (`someO`, the steps' `Vec` copied): not abandoned. -/
+def PsomeO (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ cc cb r y bo dw, OutAt' c g cc r y bo [] (bo ++ cb) dw d ∧ Curs c g cc cb d.dmem ∧
+    r = .ok (true, y) ∧ y.2.2.1.abandoned = false ∧ Img c d.dmem dw c.outF 0 584
+
+/-- `Some(out)`'s rest copied (frame 1472), its first word ghost 164. -/
+def Pmc3 (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ cc cb r y bo dw, OutAt' c g cc r y bo [] (bo ++ cb) dw d ∧ Curs c g cc cb d.dmem ∧
+    r = .ok (true, y) ∧ y.2.2.1.abandoned = false ∧
+    Img c d.dmem dw (c.fr.base + 1464#64) 8 584 ∧ g 164 = BitVec.ofNat 64 (wordOf dw c.runF 8)
+
+/-- **An out to drop** at frame 888, its walk's blocks `bo` (`dropOk`: an abandoned `Ok(true)`;
+`dropE`: an error or `Ok(false)`). -/
+def Pdrop (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ cc cb r y bo eb dw, OutAt' c g cc r y bo eb (bo ++ eb ++ cb) dw d ∧
+    Curs c g cc cb d.dmem ∧ (ProverAsm.Model.Segments.segOut
+      (ProverAsm.Model.Segments.segMachine c.plan) r).map (·.2) = none ∧
+    Img c d.dmem dw c.outF 0 584
+
+/-- An error or `Ok(false)`, before its copies (`errO`); after the run's (`mcE1`); after the
+segment's (`mcE2`). -/
+def PerrO (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ cc cb r y bo eb dw, OutAt' c g cc r y bo eb (bo ++ eb ++ cb) dw d ∧
+    Curs c g cc cb d.dmem ∧ (∀ y', r ≠ .ok (true, y'))
+def PmcE1 (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ cc cb r y bo eb dw, OutAt' c g cc r y bo eb (bo ++ eb ++ cb) dw d ∧
+    Curs c g cc cb d.dmem ∧ (∀ y', r ≠ .ok (true, y')) ∧ Img c d.dmem dw c.outF 0 288
+def PmcE2 (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ cc cb r y bo eb dw, OutAt' c g cc r y bo eb (bo ++ eb ++ cb) dw d ∧
+    Curs c g cc cb d.dmem ∧ (∀ y', r ≠ .ok (true, y')) ∧ Img c d.dmem dw c.outF 0 560
+
+/-- **An error's blocks freed** from the site's (`fE1`, after the site's `String`'s, the message's
+left), then the message's (`fE2`). -/
+def PfE1 (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ cc cb r y eb dw, OutAt' c g cc r y [] eb (errMsg g ++ cb) dw d ∧ Curs c g cc cb d.dmem ∧
+    ∃ e, r = .error e
+def PfE2 (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ cc cb r y eb dw, OutAt' c g cc r y [] eb cb dw d ∧ Curs c g cc cb d.dmem ∧
+    ∃ e, r = .error e
+
+/-- **The output decided** (`fr1`, `free1`, `free2`, `slot`): the tag (ghost 165), the segment's
+blocks `xb` the cursors' and, for `Some`, the walk's. For `Some(out)` the rest of the out at frame
+1472 and its first word the tag; for `None` the tag `-1`. `cb'` the cursors' blocks not yet
+freed. -/
+structure Decided (c : Call T) (g : Nat → BitVec 64) (cc : Nat)
+    (r : Except ProverAsm.Model.Execute.ExecError (Bool × (WalkState T × SegOut)))
+    (y : WalkState T × SegOut) (bo : List Region) (dw : DataMem) (d : MachineData) : Prop where
+  walk : ProverAsm.Model.Segments.Walk (ProverAsm.Model.Segments.segMachine c.plan).interp
+    (c.p.stop (c.kb cc)) (c.x0 cc) r
+  out : match (ProverAsm.Model.Segments.segOut (ProverAsm.Model.Segments.segMachine c.plan)
+      r).map (·.2) with
+    | none => g 165 = BitVec.ofNat 64 (2 ^ 64 - 1) ∧ bo = []
+    | some _ => (∃ b, r = .ok (b, y)) ∧ ObjsAt c.K dw c.runF c.segF c.lanesF c.hp.ptr c.E.ga c.n y bo ∧
+        ProverAsm.Statement.TranscriptTier.Disjoint bo ∧ (∀ p, InRegions bo p ∨ c.K.reads p → d.dmem.get? p = dw.get? p) ∧
+        Img c d.dmem dw (c.fr.base + 1464#64) 8 584 ∧ g 165 = BitVec.ofNat 64 (wordOf dw c.runF 8)
+
+/-- At `fr1` (both cursors' blocks to free), `free1` (`start(a)`'s), `free2` (none), `slot`. -/
+def Pdec (cbOf : Nat → BitVec 64 → List Region → List Region) (c : Call T)
+    (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ cc cb r y bo dw, InSeg c g cc (bo ++ cbOf c.nn (g 41) cb) y.1.1.cells d ∧
+    Curs c g cc cb d.dmem ∧ Decided c g cc r y bo dw d
+
+/-- The cursors' blocks left at `fr1` (all), `free1` (`start(a)`'s), `free2` and `slot` (none). -/
+def cbAll (_ : Nat) (_ : BitVec 64) (cb : List Region) : List Region := cb
+def cbA (nn : Nat) (a : BitVec 64) (_ : List Region) : List Region :=
+  if nn = 0 then [] else [(a, 8 * nn)]
+def cbNone (_ : Nat) (_ : BitVec 64) (_ : List Region) : List Region := []
 
 /-- **Output `c` written** (`outW`): segment `cc` done, `Between` at `cc + 1`. -/
 def PoutW (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -600,9 +752,23 @@ def fact (c : Call T) : Nat → (Nat → BitVec 64) → MachineData → Prop
   | 25 => PpO c
   | 26 => PmS c
   | 27 => PcS c
-  | 28 | 29 | 30 => PcC c
+  | 28 => PcN c
+  | 29 => PcC c
+  | 30 => PwC c
   | 31 => PpW c
-  | 32 | 33 | 34 | 35 | 36 | 37 | 38 | 39 | 40 | 41 | 42 | 43 | 44 | 45 | 46 => Pout c
+  | 32 => Pmc1 c
+  | 33 => Pmc2 c
+  | 34 => PsomeO c
+  | 35 => Pmc3 c
+  | 36 | 40 => Pdrop c
+  | 37 => PerrO c
+  | 38 => PmcE1 c
+  | 39 => PmcE2 c
+  | 41 => PfE1 c
+  | 42 => PfE2 c
+  | 43 => Pdec cbAll c
+  | 44 => Pdec cbA c
+  | 45 | 46 => Pdec cbNone c
   | 47 => PoutW c
   | _ => Pfin c
 

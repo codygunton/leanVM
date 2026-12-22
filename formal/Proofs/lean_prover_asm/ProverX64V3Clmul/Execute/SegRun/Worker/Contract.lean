@@ -156,14 +156,16 @@ def StopAt (d : DataMem) (a : BitVec 64) : Stop → Prop
       WordAt d (a + 8#64) 4 stream ∧ WordAt d (a + 16#64) 8 pops
   | _ => False
 
-/-- **The walk's error at `a` owns the blocks `eb`** (`ExecError`): its site's `String` (capacity,
-not the `Ok` niche `-1`, at `0`, pointer at `8`), and if its fault is `Witness` (tag `5` at `24`)
-the message's `String` (at `32`, `40`); each a block of `eb` unless of capacity `0`. -/
+/-- **The walk's error at `a` owns exactly the blocks `eb`** (`ExecError`): its site's `String`
+(capacity, not the `Ok` niche `-1`, at `0`, pointer at `8`), and if its fault is `Witness` (tag
+`5` at `24`) the message's `String` (at `32`, `40`); each a block of `eb` unless of capacity `0`,
+the site's first. -/
 def ErrAt (d : DataMem) (a : BitVec 64) (eb : List Region) : Prop :=
-  ∃ cap ptr tag : Nat, WordAt d a 8 cap ∧ cap < 2 ^ 63 ∧ WordAt d (a + 8#64) 8 ptr ∧
-    (cap = 0 ∨ (BitVec.ofNat 64 ptr, cap) ∈ eb) ∧ WordAt d (a + 24#64) 4 tag ∧
-    (tag = 5 → ∃ cap' ptr' : Nat, WordAt d (a + 32#64) 8 cap' ∧ WordAt d (a + 40#64) 8 ptr' ∧
-      (cap' = 0 ∨ (BitVec.ofNat 64 ptr', cap') ∈ eb))
+  ∃ cap ptr tag cap' ptr' : Nat, WordAt d a 8 cap ∧ cap < 2 ^ 63 ∧ WordAt d (a + 8#64) 8 ptr ∧
+    WordAt d (a + 24#64) 4 tag ∧
+    (tag = 5 → WordAt d (a + 32#64) 8 cap' ∧ WordAt d (a + 40#64) 8 ptr') ∧
+    eb = (if cap = 0 then [] else [(BitVec.ofNat 64 ptr, cap)]) ++
+      (if tag = 5 ∧ cap' ≠ 0 then [(BitVec.ofNat 64 ptr', cap')] else [])
 
 /-- The objects of a walk at `ra`, `sa`, `la` hold the run (its streams' entries `Entries`), the
 segment and the steps of `y`, own `bl`, and the segment's pages are the `n` pages at `pgt`, the
@@ -219,7 +221,8 @@ structure SegWalkPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (
 runtime goes to `σ'`, memory changing only in what the walk writes (`WalkW`), the runtime owning
 no byte it did not own but the blocks `bl` (those the walk frees) and unmapped ones, the direction
 flag clear; the objects hold a state (the walk's end if it returned) and own `bl'`, the live blocks
-`bl` swapped for `bl'` and the error's `eb`, each new one handed out; the result is `Ok(b)` (`-1`,
+`bl` swapped for `bl'` and the error's `eb` (pairwise apart), each new one handed out; the result
+is `Ok(b)` (`-1`,
 then `b`) or an error owning `eb` (`ErrAt`); the segment's own cells hold the end's memory's. -/
 def SegWalkPost [Kraken.Labels] {T : Type} [GPowTable T] [SharedGPowTable T] (K : WalkKit T)
     (rt : Runtime) (S : Nat) (σ : RtState) (plan : Plan) (x : WalkState T × SegOut) (stop : Stop)
@@ -231,7 +234,7 @@ def SegWalkPost [Kraken.Labels] {T : Type} [GPowTable T] [SharedGPowTable T] (K 
     RtPost rt S σ σ' (WalkW m bl x.2.2.1 pg n) m m' ∧ m'.df = false ∧
     (∀ q, σ'.own q → σ.own q ∨ (m.dmem.get? q).isNone ∨ InRegions bl q) ∧
     ObjsAt K m'.dmem (reg m .rcx) (reg m .rdx) (reg m .r8) pgt ga n y bl' ∧
-    LiveSwap σ σ' bl (bl' ++ eb) ∧
+    LiveSwap σ σ' bl (bl' ++ eb) ∧ Disjoint (bl' ++ eb) ∧
     (∀ b ∈ bl' ++ eb, b ∈ bl ∨ Handed S σ σ' (InRegions bl) m m' b.1 b.2) ∧
     (match r with
       | .ok (b, y') => y = y' ∧ eb = [] ∧ WordAt m'.dmem (reg m .rdi) 8 (2 ^ 64 - 1) ∧
@@ -329,7 +332,8 @@ def workerReads [Kraken.Labels] {T : Type} (s : WalkState T) (p : Prediction Arg
   [(E.env, 8), (E.mc, 16), (E.op, 8), (E.dc, 72), (E.bp, 8 * bs.length),
     (E.pr, predBytes), (hc.ptr, 8 * p.at2.cursors.length), (hd.ptr, 8 * p.dcur.length),
     (ha.ptr, 48 * p.args.length), (E.pv, 24), (hp.ptr, 8 * n), (E.plo, 8), (E.sv, 24),
-    (hs.ptr, 40 * s.2.1.streams.size), (E.cv, 24), (addrOf emptyTableLabel, 32)]
+    (hs.ptr, 40 * s.2.1.streams.size), (E.cv, 24), (addrOf emptyTableLabel, 32),
+    (addrOf emptyGroupLabel, 16)]
 
 /-- The bytes the worker reads outside its frame and the heap blocks it allocates: `workerReads`,
 the shared reads, and every cell a segment reads but does not own. -/
@@ -347,14 +351,16 @@ bounds `bs` from the run `s` (at the first segment's start), on the plan `plan`:
 - the runtime's precondition, the direction flag clear, RSP `8` modulo `16`;
 - `hi < bs.length` (each segment's bounds are in the slice), the bounds increasing;
 - the environment (`WorkerEnvAt`), the bounds, the prediction (`PredAt`, `ArgsAt`, its offsets
-  distinct and below the stride, the predicted frames and heaps below `2 ^ 32`), the `n` page
+  distinct and below the stride, the predicted frames and heaps below `2 ^ 32`, the predicted
+  cursors below `2 ^ 64`), the `n` page
   pointers `pg` (memory's pages, `s.1.pages = n`, holding every cell a segment owns), `par_lo`
   (`parLo p bs`), the run's streams
   (`StreamAt`, `es`; their first 16 bytes the worker copies), its `pcs` bytecode counts' `Vec`,
   the shared reads (`Shared`);
 - every cell segment `c` reads holds `s`'s memory's;
 - what it reads (`WorkerR`) data memory, none of it the runtime's or on the stack, its regions
-  (`workerReads`) not wrapping; `emptyTable` holding the static empty group's address and zeros;
+  (`workerReads`) not wrapping; `emptyTable` holding the static empty group's address and zeros,
+  the static empty group its 16 `EMPTY` bytes;
 - what it writes (`WorkerW`) data memory, not wrapping, apart from what it reads (`WorkerR`),
   the stack, the runtime's memory, its GOT slots and the live blocks but the pages; a segment's
   own cells apart from the slots and from the other segments' own cells; the slots below
@@ -378,6 +384,7 @@ structure WorkerPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (S
   offs : ∀ a ∈ p.args, a.1 < p.stride
   fits : ∀ i < bs.length, (p.start (bs.getD i 0)).fp + p.stride < 2 ^ 32 ∧
     (p.start (bs.getD i 0)).nextFree < 2 ^ 32
+  cursorsFit : ∀ i < bs.length, ∀ x ∈ (p.start (bs.getD i 0)).cursors, x < 2 ^ 64
   pages : VecHdrAt m.dmem E.pv hp n
   pageCount : s.1.pages = n
   owned : ∀ c, (reg m .rsi).toNat ≤ c → c < (reg m .rdx).toNat → ∀ k,
@@ -399,6 +406,7 @@ structure WorkerPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (S
     WordAt m.dmem (addrOf emptyTableLabel + 8#64) 8 0 ∧
     WordAt m.dmem (addrOf emptyTableLabel + 16#64) 8 0 ∧
     WordAt m.dmem (addrOf emptyTableLabel + 24#64) 8 0
+  emptyGroup : ∀ j < 16, m.dmem.get? (addrOf emptyGroupLabel + BitVec.ofNat 64 j) = some 0xFF
   wMapped : ∀ q, WorkerW s p bs E.base (reg m .rsi).toNat (reg m .rdx).toNat pg n q →
     (m.dmem.get? q).isSome
   ownApart : ∀ c, (reg m .rsi).toNat ≤ c → c < (reg m .rdx).toNat → ∀ k < pageCells * n,
