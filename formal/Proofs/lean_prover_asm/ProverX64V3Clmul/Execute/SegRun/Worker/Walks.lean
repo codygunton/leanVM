@@ -384,6 +384,10 @@ theorem ok_loop1 :
     writesWithin wVec1.S2 (limW 64) = true ∧ writesWithin wOne1.S1 (limW 8) = true := by
   heavy_decide
 
+/-- RSP at `alloc2`'s stop call. -/
+theorem ok_loop2 : wAlloc2.S0.reg .rsp = some (.ptr 0 8) := by
+  heavy_decide
+
 theorem ok_alloc2 :
     edgeOk2 ((53, .lit 0) :: win2 54 (.lit 0)) alloc2 vec2 15 wAlloc2.S1 lim0 = true ∧
     (alloc2.dirty ++ lim0).all (covered ((53, .lit 0) :: win2 54 (.lit 0)) [] alloc2 vec2) = true ∧
