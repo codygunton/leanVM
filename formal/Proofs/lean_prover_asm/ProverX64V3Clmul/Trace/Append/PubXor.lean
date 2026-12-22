@@ -140,7 +140,7 @@ theorem RsRt.tls [Kraken.Labels] {rt : Runtime} {S Sw : Nat} {m0 : MachineData} 
 /-- The job's head to `__tls_get_addr`'s call: only the frame written, at the return slot and the
 job's words; RSP the return slot, RDI `IN_TASK`'s `tls_index`, R15 the task count. -/
 abbrev XprePost (S' : SState) : Prop :=
-  writesIn [0] S' = true ∧ keepsOff 0 176 [(0, 8), (104, 160)] S'.mem = true ∧
+  writesIn [0] S' = true ∧ keepsOff 0 176 [(0, 8), (104, 136), (144, 160)] S'.mem = true ∧
     wroteAt 0 (96 + 8) 8 (.ptr 0 144) S'.mem = true ∧ wroteAt 0 (104 + 8) 8 (.reg .r13) S'.mem = true ∧
     wroteAt 0 (112 + 8) 8 (.reg .rax) S'.mem = true ∧ wroteAt 0 (120 + 8) 8 (.reg .r13) S'.mem = true ∧
     wroteAt 0 (136 + 8) 8 (.ptr 0 64) S'.mem = true ∧ wroteAt 0 (144 + 8) 8 (.ptr 0 112) S'.mem = true ∧
@@ -223,13 +223,14 @@ theorem xpub_head {k : Nat} (hp : Placed Tbl.xor.pseg k) {rt : Runtime} {S Sw Sd
   -- The walk writes the frame's return slot and job words only.
   have hso01 : SameOutside d0 d1 (fun q ↦ frameW .xor F q ∨ wakeSt F Sw q) := fun q hq ↦
     frame_same hm1 hwf.toWFRo hb0 (rs := []) hwi
-      (P := fun i ↦ ∃ ab ∈ [((0 : Nat), (8 : Nat)), (104, 160)], ab.1 ≤ i ∧ i < ab.2)
+      (P := fun i ↦ ∃ ab ∈ [((0 : Nat), (8 : Nat)), (104, 136), (144, 160)], ab.1 ≤ i ∧ i < ab.2)
       (fun i hi hP ↦ keepsOff_none hko hi fun ab hab h ↦ hP ⟨ab, hab, h⟩)
       (fun hin ⟨ab, hab, h1, h2⟩ ↦ by
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hab
-        rcases hab with rfl | rfl
+        rcases hab with rfl | rfl | rfl
         · exact hq (.inr (ret_wakeSt hF hsw hin h2))
-        · exact hq (.inl (.inl ((frame_off_iff hF (by omega) hin).mpr ⟨h1, h2⟩))))
+        · exact hq (.inl (frameW_of_off hF hin ⟨(96, 32), by simp [Tbl.fws], by dsimp only at h1 h2 ⊢; omega⟩))
+        · exact hq (.inl (frameW_of_off hF hin ⟨(136, 16), by simp [Tbl.fws], by dsimp only at h1 h2 ⊢; omega⟩)))
       (fun r hr ↦ by cases hr)
   have hWlow : ∀ q, frameW .xor F q ∨ wakeSt F Sw q → low F S q := fun q h ↦
     h.elim (frameW_low hF) (wakeSt_low hF hsw)

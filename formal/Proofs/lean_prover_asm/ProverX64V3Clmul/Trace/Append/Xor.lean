@@ -84,7 +84,7 @@ theorem AState.withTls [Kraken.Labels] {rt : Runtime} {S : Nat} {m0 : MachineDat
     {j len : Nat} {d : DataMem} (h : AState rt S m0 K X σ hc cp j len d) (v : BitVec 64) :
     AState rt S m0 K (X.withTls v) σ hc cp j len d :=
   ⟨h.rs, h.frame, h.vec, h.len, h.capC, h.jle, h.cap63, h.live, h.old, h.ptrs, h.fresh, h.chunks,
-    h.fixed, h.new, h.blk, h.ownR, h.growR⟩
+    h.fixed, h.new, h.blk, h.ownR, h.growR, h.same⟩
 
 section
 variable [Host]
@@ -289,7 +289,11 @@ theorem xmal_step {k k1 : Nat} (hp : Placed xorTab.seg k) (hp1 : Placed xorTab.f
       fun q hq ↦ ?_, ⟨?_, ?_⟩, hlen, hs2.capC, by omega, hs2.cap63,
       fun b hb ↦ ⟨(hs2.live b hb).1, fun i hi ↦ hkept _ ((hs2.live b hb).2.1 i hi), (hs2.live b hb).2.2⟩,
       fun c hc0 ↦ ?_, fun c hcj ↦ ?_, fun c h0 hcj ↦ ?_, fun c hcj ↦ ?_, fun q h1 h2 ↦ ?_,
-      fun c h0 hcj q hq hl ↦ ?_, hs2.blk, hs2.ownR, hs2.growR⟩
+      fun c h0 hcj q hq hl ↦ ?_, hs2.blk, hs2.ownR, hs2.growR,
+      fun q hq ↦ (hag q (fun hin ↦ by
+        rw [addr_of_sub (centry hc.ptr j) q] at hq
+        exact hq (.inr (.inr (hs2.buf_w (hEin _ hin))))) (hnL q fun hh ↦ hq (.inr (.inl hh)))).trans
+        (hs2.same q hq)⟩
     · have hl := hF.low_of_frame (frame_of_inRange hF hq)
       have h3 := (hs2.rs.lowOk q hl).2.2
       rw [hag q (hnE q h3) (hnL q fun hh ↦ hy.hdrLow q hh hl)]

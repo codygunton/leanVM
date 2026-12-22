@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Trace.Append.Model
 public import ProverX64V3Clmul.Trace.Append.Epilogue
 public import ProverX64V3Clmul.Trace.Append.Links
 public import ProverX64V3Clmul.Trace.Append.Contract
+public import ProverX64V3Clmul.Trace.Append.DLink
 public import ProverAsm.Model.Trace.Trace
 public import ProverAsm.Heavy
 
@@ -262,8 +263,15 @@ theorem chain_spec (hcode : Placed code K0)
     fun {tb} hk hd st h ↦ join_next hcode hfree hgrow hmal hres hwake hpre hk hd
       (hJ _ (by cases tb <;> simp_all [Tbl.next])) h
   refine Eventually.bind (prologue_spec hcode hpre.pro hst hpc) fun st1 h1 ↦ ?_
+  obtain ⟨hcut, hsv, hw, hk, hso⟩ := h1
+  have hlast : WordAt st1.data.dmem (slot A.F 128) 8 (A.Q0.ent A.Q0.P).toNat := by
+    rcases hcut with ⟨_, _, _, _, _, hfr, _⟩ | ⟨_, _, _, _, hfr, _⟩
+    · exact hfr.last
+    · exact hfr.last
+  have hl0 := hpre.link0 hk hso hsv hw hlast
   refine stop_bind (Eventually.bind (xor_dispatch hcode hgrow hmal hres hwake htls hplt (hpre.thyp .xor)
-    (hpre.rtab .xor) (hpre.job .xor) (hpre.pub .xor) hpre.xtls h1.1) (hJoinX hpre)) fun st2 h2 ↦ ?_
+    (hpre.rtab .xor) (hpre.job .xor) (hpre.pub .xor) hpre.xtls hcut) fun st2 h2 ↦ hJoinX hpre _ st2 hl0 h2)
+    fun st2 h2 ↦ ?_
   refine stop_bind (step (tb := .xor) (by decide) mul_dispatch st2 h2) fun st3 h3 ↦ ?_
   refine stop_bind (step (tb := .mul) (by decide) set_dispatch st3 h3) fun st4 h4 ↦ ?_
   refine stop_bind (step (tb := .set) (by decide) deref_dispatch st4 h4) fun st5 h5 ↦ ?_

@@ -64,7 +64,7 @@ theorem upper_slot {F : BitVec 64} {o i : Nat} (h1 : 168 ≤ o) (h2 : o + i < 22
   exact inRange_off0 (by omega) (by decide)
 
 theorem low_nums {S : Nat} {F q : BitVec 64} (hF : FrameFit S F) (hq : low F S q) :
-    F.toNat - (S + 8) ≤ q.toNat ∧ q.toNat < F.toNat + 176 := by
+    F.toNat - (S + 8) ≤ q.toNat ∧ q.toNat < F.toNat + 168 := by
   have e := hF.lowBase
   have := hF.hi
   have := hF.lo
@@ -595,7 +595,7 @@ theorem link_step (hpre : AppendPre rt S Sw Sd A m0) {tb : Tbl} (hk : tb ≠ .ke
       (hpre.len _).of_agree fun i hi ↦ hfp' _ (hlenFP i hi), hpre.lenNw _,
       fun i hi hlow ↦ hKlow tb.next _ (hpre.fpK _ _ (hlenFP i hi)) hlow,
       by rw [hpre.P]; exact hfw (by omega) hl.wP, by rw [hent]; exact hfw (by omega) (hl.wlast hle),
-      hfw (by omega) htls, hfw (by omega) hsf, ?_⟩
+      hfw (by omega) htls, hfw (by omega) hsf, by rw [hpre.pp]; exact hfw (by omega) (hl.wpp hle), ?_⟩
     · rw [hpc1, Tbl.bt_nxt tb hk]
       rfl
     exact
@@ -615,7 +615,8 @@ theorem link_step (hpre : AppendPre rt S Sw Sd A m0) {tb : Tbl} (hk : tb ≠ .ke
         liveL := fun _ h ↦ h
         ownL := fun _ h ↦ .inl h
         growL := fun _ h hn ↦ absurd h hn
-        freshT := fun q ⟨b, hb, _⟩ ↦ by simp [VecHdr.block] at hb }
+        freshT := fun q ⟨b, hb, _⟩ ↦ by simp [VecHdr.block] at hb
+        same := fun _ _ ↦ rfl }
 
 /-- **From a table's join's end to the next table's dispatch**: `between_spec`, then the next
 table's hypotheses with the canonical ghosts, the link before it (`link_step`). -/

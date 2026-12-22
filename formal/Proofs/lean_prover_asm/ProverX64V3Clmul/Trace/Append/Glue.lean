@@ -36,7 +36,7 @@ namespace ProverX64V3Clmul.Trace.Append
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Clmul.Execute.RowSetAppend
 
-variable {σL : RtState}
+variable {σL : RtState} {dS : DataMem}
 
 @[expose] public section
 
@@ -110,9 +110,9 @@ theorem tend_rstart (tb : Tbl) {k k' : Nat} (hp : Placed tb.tseg k) (hps : Place
     {B : List (BitVec 64 × Nat)} {Q : Parts} {start : Nat} {tls sf : BitVec 64} {c0 : Nat}
     {cp0 : Nat → BitVec 64} {hc0 : VecHdr} (hy : THyp tb.H S m0 F K Z B Q start)
     (ht : RTab tb m0 Kr Z B start (sf + BitVec.ofNat 64 tb.H) c0 cp0 hc0) {st : MachineState}
-    (h : TEnd tb k rt S m0 σL F K Z B Q start tls sf st) :
-    ∃ σ hv, LoopRt rt S m0 σL F K Z B σ hv st.data.dmem ∧
-      TFrame Q F tls sf hv (Q.idx Q.P 0) (start + Q.rowsBefore Q.P 0) st.data ∧
+    (h : TEnd tb k rt S m0 σL dS F K Z B Q start tls sf st) :
+    ∃ σ hv, LoopRt rt S m0 σL dS F K Z B σ hv st.data.dmem ∧
+      TFrame tb Q F tls sf hv (Q.idx Q.P 0) (start + Q.rowsBefore Q.P 0) st.data ∧
       DoneAt st.data.dmem hv.ptr Q start Q.P 0 ∧
       let X := RTabCtx tb F sf tls (start + Q.rowsBefore Q.P 0) c0 cp0 σ st.data.dmem hc0
       RHyp S X.F Kr X.hb ∧ RFacts tb.tab X ∧ RInit rt S m0 Kr X X.d0 ∧ RStart k' X st := by
@@ -394,7 +394,7 @@ theorem table_appendInv (tb : Tbl) {rt : Runtime} {S Sw : Nat} {m0 : MachineData
     {src : Nat → Nat → BitVec 64} {bytes : Nat → Nat → UInt8}
     (hy : THyp tb.H S m0 F K Z B Q start) (ht : RTab tb m0 Kr Z B start (sf + BitVec.ofNat 64 tb.H) c0 cp0 hc0)
     (hj : JobSrc tb m0 B Q start hc0 c0 cp0 src bytes) {σT : RtState} {hv : VecHdr} {dT : DataMem}
-    (hl : LoopRt rt S m0 σL F K Z B σT hv dT)
+    (hl : LoopRt rt S m0 σL dS F K Z B σT hv dT)
     (hfr : WordAt dT (slot F 64) 8 hv.ptr.toNat ∧ WordAt dT (slot F 72) 8 (Q.idx Q.P 0) ∧
       Q.idx Q.P 0 ≤ hv.cap.toNat)
     (hdone : DoneAt dT hv.ptr Q start Q.P 0)
@@ -720,7 +720,7 @@ theorem job_drain (tb : Tbl) {kp : Nat} {rt : Runtime} {Sd off : Nat} {cell : Bi
     {src : Nat → Nat → BitVec 64} {bytes : Nat → Nat → UInt8}
     (hy : THyp tb.H S m0 F K Z B Q start) (ht : RTab tb m0 Kr Z B start (sf + BitVec.ofNat 64 tb.H) c0 cp0 hc0)
     (hj : JobSrc tb m0 B Q start hc0 c0 cp0 src bytes) {σT : RtState} {hv : VecHdr} {dT : DataMem}
-    (hl : LoopRt rt S m0 σL F K Z B σT hv dT)
+    (hl : LoopRt rt S m0 σL dS F K Z B σT hv dT)
     (hfr : WordAt dT (slot F 64) 8 hv.ptr.toNat ∧ WordAt dT (slot F 72) 8 (Q.idx Q.P 0) ∧
       Q.idx Q.P 0 ≤ hv.cap.toNat)
     (hdone : DoneAt dT hv.ptr Q start Q.P 0)
@@ -772,7 +772,7 @@ theorem AState.ofTls [Kraken.Labels] {rt : Runtime} {S : Nat} {m0 : MachineData}
     {j len : Nat} {d : DataMem} {v : BitVec 64} (h : AState rt S m0 K (X.withTls v) σ hc cp j len d) :
     AState rt S m0 K X σ hc cp j len d :=
   ⟨h.rs, h.frame, h.vec, h.len, h.capC, h.jle, h.cap63, h.live, h.old, h.ptrs, h.fresh, h.chunks,
-    h.fixed, h.new, h.blk, h.ownR, h.growR⟩
+    h.fixed, h.new, h.blk, h.ownR, h.growR, h.same⟩
 
 /-- The table's resize and copy segments, placed. -/
 theorem Tbl.tab_at [Host] (tb : Tbl) {K : Nat} (hp : Placed code K) : ∃ k k1 k2 k3, tb.tab.At k k1 k2 k3 := by
@@ -791,13 +791,13 @@ def TasksAt (F : BitVec 64) (hv : VecHdr) (n : Nat) (d : DataMem) : Prop :=
 (`LoopRt` at `σT`, memory `dT`, the tasks' `Vec` `hv`, its frame's words `TFrame`), the resize's and
 the copy's state (`AState` at `σ`, memory `dC`, the chunks' `Vec` `hc`, chunk `c` at `cp c`), `dst` at
 `dp` (`DstAt`), and the tasks' `Vec`'s words in memory `d`. -/
-structure DState (tb : Tbl) (rt : Runtime) (S : Nat) (m0 : MachineData) (σL : RtState) (F : BitVec 64)
+structure DState (tb : Tbl) (rt : Runtime) (S : Nat) (m0 : MachineData) (σL : RtState) (dS : DataMem) (F : BitVec 64)
     (K Z Kr : BitVec 64 → Prop) (B : List (BitVec 64 × Nat)) (Q : Parts) (start : Nat) (tls sf : BitVec 64)
     (c0 : Nat) (cp0 : Nat → BitVec 64) (hc0 : VecHdr) (σT : RtState) (hv : VecHdr) (dT : DataMem)
     (σ : RtState) (hc : VecHdr) (cp : Nat → BitVec 64) (dp : BitVec 64) (dC d : DataMem) : Prop where
-  loop : LoopRt rt S m0 σL F K Z B σT hv dT
+  loop : LoopRt rt S m0 σL dS F K Z B σT hv dT
   tfr : ∃ m : MachineData, m.dmem = dT ∧
-    TFrame Q F tls sf hv (Q.idx Q.P 0) (start + Q.rowsBefore Q.P 0) m
+    TFrame tb Q F tls sf hv (Q.idx Q.P 0) (start + Q.rowsBefore Q.P 0) m
   done : DoneAt dT hv.ptr Q start Q.P 0
   ast : AState rt S m0 Kr (RTabCtx tb F sf tls (start + Q.rowsBefore Q.P 0) c0 cp0 σT dT hc0) σ hc cp
     (chunksOf (start + Q.rowsBefore Q.P 0)) (chunksOf (start + Q.rowsBefore Q.P 0)) dC
@@ -813,7 +813,7 @@ invariant (`AppendInv`) for its layout `tblLayout`, the publication's writes (`p
 block and, below `F + 168`, in its frame words and the futex wake's stack only, what the dispatch
 leaves (`DState`); or the inline path (`PInline`) with the job's invariant and what the dispatch
 leaves; or a stop. -/
-def DEnd (tb : Tbl) (K0 : Nat) (rt : Runtime) (S Sw Sd : Nat) (m0 : MachineData) (σL : RtState) (F : BitVec 64)
+def DEnd (tb : Tbl) (K0 : Nat) (rt : Runtime) (S Sw Sd : Nat) (m0 : MachineData) (σL : RtState) (dS : DataMem) (F : BitVec 64)
     (K Z Kr : BitVec 64 → Prop) (B : List (BitVec 64 × Nat)) (Q : Parts) (start : Nat) (tls sf : BitVec 64)
     (c0 : Nat) (cp0 : Nat → BitVec 64) (hc0 : VecHdr) (src : Nat → Nat → BitVec 64)
     (bytes : Nat → Nat → UInt8) (cell : BitVec 64) (T w0 : Nat) (st : MachineState) : Prop :=
@@ -823,11 +823,11 @@ def DEnd (tb : Tbl) (K0 : Nat) (rt : Runtime) (S Sw Sd : Nat) (m0 : MachineData)
     AppendInv tb.kind (tblLayout F Q start hv.ptr dp (chunksOf (start + Q.rowsBefore Q.P 0)) cp src bytes)
       st.data.dmem ∧
     (∀ q, pubW tb F Sw tls p wp T dC q → ¬ InLive σ q ∧ (low F S q → frameW tb F q ∨ wakeSt F Sw q)) ∧
-    DState tb rt S m0 σL F K Z Kr B Q start tls sf c0 cp0 hc0 σT hv dT σ hc cp dp dC st.data.dmem) ∨
+    DState tb rt S m0 σL dS F K Z Kr B Q start tls sf c0 cp0 hc0 σT hv dT σ hc cp dp dC st.data.dmem) ∨
   (∃ σT hv dT σ hc cp dp dC, PInline tb F tls (Q.idx Q.P 0) (chunksOf (start + Q.rowsBefore Q.P 0)) dp T dC st ∧
     AppendInv tb.kind (tblLayout F Q start hv.ptr dp (chunksOf (start + Q.rowsBefore Q.P 0)) cp src bytes)
       st.data.dmem ∧
-    DState tb rt S m0 σL F K Z Kr B Q start tls sf c0 cp0 hc0 σT hv dT σ hc cp dp dC st.data.dmem) ∨
+    DState tb rt S m0 σL dS F K Z Kr B Q start tls sf c0 cp0 hc0 σT hv dT σ hc cp dp dC st.data.dmem) ∨
   AtStop st
 
 omit [Host] in
@@ -861,7 +861,7 @@ theorem table_dispatch (tb : Tbl) (htb : tb ≠ .xor) {K0 : Nat} (hcode : Placed
     (hj : JobSrc tb m0 B Q start hc0 c0 cp0 src bytes) (he : PubEntry tb S Sw Sd F tls cell T w0 σE Kr m0.dmem)
     {st : MachineState} (h : TEntry tb (K0 + tb.tOff) rt S m0 σL F K Z B Q start tls sf st) :
     Eventually (step1 Host.exe)
-      (DEnd tb K0 rt S Sw Sd m0 σL F K Z Kr B Q start tls sf c0 cp0 hc0 src bytes cell T w0) st := by
+      (DEnd tb K0 rt S Sw Sd m0 σL st.data.dmem F K Z Kr B Q start tls sf c0 cp0 hc0 src bytes cell T w0) st := by
   have hp := tb.tseg_placed hcode
   obtain ⟨ks, k1, k2, k3, hps, hp1, hp2, hp3⟩ := tb.tab_at hcode
   have hpp := Tbl.pseg_placed tb hcode
@@ -884,7 +884,7 @@ theorem table_dispatch (tb : Tbl) (htb : tb ≠ .xor) {K0 : Nat} (hcode : Placed
       (∀ q, InRange dp (8 * C) q → σT.own q ∨ (m0.dmem.get? q).isNone ∨ InRegions (hc0.block 24) q) →
       PStart tb (K0 + tb.pOff) F tls (Q.idx Q.P 0) C dp st3.data.dmem st3 →
       Eventually (step1 Host.exe)
-        (DEnd tb K0 rt S Sw Sd m0 σL F K Z Kr B Q start tls sf c0 cp0 hc0 src bytes cell T w0) st3 := by
+        (DEnd tb K0 rt S Sw Sd m0 σL st.data.dmem F K Z Kr B Q start tls sf c0 cp0 hc0 src bytes cell T w0) st3 := by
     intro st3 σ hc cp dp hs hd hdF hst
     have ht3 : TasksAt F hv (Q.idx Q.P 0) st3.data.dmem :=
       ⟨hs.word hy.frame (by omega) hfr.cap, hs.word hy.frame (by omega) hfr.ptr,
@@ -989,7 +989,7 @@ def TableDispatch (tb : Tbl) : Prop :=
       JobSrc tb m0 B Q start hc0 c0 cp0 src bytes → PubEntry tb S Sw Sd F tls cell T w0 σE Kr m0.dmem →
       ∀ {st : MachineState}, TEntry tb (K0 + tb.tOff) rt S m0 σL F K Z B Q start tls sf st →
         Eventually (step1 Host.exe)
-          (DEnd tb K0 rt S Sw Sd m0 σL F K Z Kr B Q start tls sf c0 cp0 hc0 src bytes cell T w0) st
+          (DEnd tb K0 rt S Sw Sd m0 σL st.data.dmem F K Z Kr B Q start tls sf c0 cp0 hc0 src bytes cell T w0) st
 
 theorem mul_dispatch : TableDispatch .mul := fun hc ↦ table_dispatch .mul (by decide) hc
 theorem set_dispatch : TableDispatch .set := fun hc ↦ table_dispatch .set (by decide) hc

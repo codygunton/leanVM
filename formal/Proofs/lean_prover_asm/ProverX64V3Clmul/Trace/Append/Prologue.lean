@@ -147,9 +147,10 @@ theorem prologue_spec {K0 : Nat} (hcode : Placed code K0) {m : MachineData}
     (h : ProHyp rt S σ F sf Q start K Z B m) {st : MachineState} (hst : st.data = m)
     (hpc : st.pc = Host.addrOf (K0 + Tbl.xor.tOff + 0)) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (TOut .xor (K0 + Tbl.xor.tOff) rt S m σ F K Z B Q start (ProHyp.tls0 F m) sf 0 st' ∨
-        TEnd .xor (K0 + Tbl.xor.tOff) rt S m σ F K Z B Q start (ProHyp.tls0 F m) sf st') ∧
-      PSaved F m st'.data.dmem ∧ PWords F Q st'.data.dmem) st := by
+      (TOut .xor (K0 + Tbl.xor.tOff) rt S m σ st'.data.dmem F K Z B Q start (ProHyp.tls0 F m) sf 0 st' ∨
+        TEnd .xor (K0 + Tbl.xor.tOff) rt S m σ st'.data.dmem F K Z B Q start (ProHyp.tls0 F m) sf st') ∧
+      PSaved F m st'.data.dmem ∧ PWords F Q st'.data.dmem ∧ Kept m.dmem st'.data.dmem ∧
+      SameOutside m.dmem st'.data.dmem (InRange (F - 8#64) 232)) st := by
   obtain ⟨d0, pc0⟩ := st
   simp only at hst hpc
   subst hst
@@ -202,9 +203,10 @@ theorem prologue_spec {K0 : Nat} (hcode : Placed code K0) {m : MachineData}
       wroteAt 0 192 8 (.reg .r13) S'.mem = true → wroteAt 0 200 8 (.reg .r14) S'.mem = true →
       wroteAt 0 208 8 (.reg .r15) S'.mem = true → wroteAt 0 216 8 (.reg .rbp) S'.mem = true →
       S'.reg .rsp = some (.ptr 0 8) →
-      (∃ σ', LoopRt rt S d0 σ F K Z B σ' ⟨0#64, 8#64⟩ d.dmem) ∧
-        (∀ n e : Nat, n = 0 → e = start → TFrame Q F (ProHyp.tls0 F d0) sf ⟨0#64, 8#64⟩ n e d) ∧
-        PSaved F d0 d.dmem ∧ PWords F Q d.dmem := by
+      (∃ σ', LoopRt rt S d0 σ d.dmem F K Z B σ' ⟨0#64, 8#64⟩ d.dmem) ∧
+        (∀ n e : Nat, n = 0 → e = start → TFrame .xor Q F (ProHyp.tls0 F d0) sf ⟨0#64, 8#64⟩ n e d) ∧
+        PSaved F d0 d.dmem ∧ PWords F Q d.dmem ∧ Kept d0.dmem d.dmem ∧
+          SameOutside d0.dmem d.dmem (InRange (F - 8#64) 232) := by
     intro S' d hm' hwi hlo24 hhi224 h64 h72 h80 h24 h136 h88 h96 h160 h176 h184 h192 h200 h208 h216 hsp
     have hW : ∀ {o x : Nat} {v : Sym}, o + 8 ≤ 168 → wroteAt 0 (o + 8) 8 v S'.mem = true →
         v.eval env = BitVec.ofNat 64 x → x < 2 ^ 64 → WordAt d.dmem (slot F o) 8 x := fun ho hw hv hx ↦ by
@@ -240,11 +242,13 @@ theorem prologue_spec {K0 : Nat} (hcode : Placed code K0) {m : MachineData}
       fun q hq ↦ ⟨hk q (hmap0 q (hlowS q hq)), hsc q (hlowS q hq), fun ⟨b, hb, _⟩ ↦ by simp [VecHdr.block] at hb⟩,
       fun q hq ↦ ⟨hso q (h.keep q hq).1, (h.keep q hq).2, fun ⟨b, hb, _⟩ ↦ by simp [VecHdr.block] at hb⟩,
       hk, fun q hq ↦ h.stackLive q (hlowS q hq), h.zLive, h.bLive, hla, fun _ h ↦ h, fun _ h ↦ .inl h,
-      fun _ h hn ↦ absurd h hn, fun q ⟨b, hb, _⟩ ↦ by simp [VecHdr.block] at hb⟩, fun n e hn he ↦ ?_, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_⟩
+      fun _ h hn ↦ absurd h hn, fun q ⟨b, hb, _⟩ ↦ by simp [VecHdr.block] at hb, fun _ _ ↦ rfl⟩,
+      fun n e hn he ↦ ?_, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ⟨?_, ?_⟩, hk, hso⟩
     · subst hn he
       refine ⟨(hm'.regs .rsp _ hsp).trans (fb_add8 _), hm'.df.trans h.df, hW (by omega) h64 rfl (by decide),
         hW (by omega) h72 rfl (by decide), hW (by omega) h80 rfl (by decide), hW (by omega) h24 Lstart hst64, ?_,
-        ?_, ?_, Nat.le_refl _⟩
+        ?_, ?_, Nat.le_refl _, fun _ ↦ hW (by omega) h96 ((hregv .rsi).trans (by rw [h.rsi])) Q.pp.isLt,
+        hW (by omega) h160 ((hregv .rdx).trans (by rw [h.rdx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hP])) hP⟩
       · refine hW (by omega) h136 ?_ (Q.ent Q.P).isLt
         show BinOp.apply .add .W64 (reg d0 .rsi) (BinOp.apply .mul .W64 (BinOp.apply .add .W64 (reg d0 .rdx)
           (BinOp.apply .mul .W64 (reg d0 .rdx) (BitVec.ofNat 64 2))) (BitVec.ofNat 64 8)) = _
@@ -286,11 +290,11 @@ theorem prologue_spec {K0 : Nat} (hcode : Placed code K0) {m : MachineData}
       dsimp only at this
       rw [EP] at this
       simpa using this
-    obtain ⟨⟨σ', hl⟩, hfr, hsv, hwd⟩ := post hm' (by decide) (by decide) (by decide) (by decide) (by decide)
+    obtain ⟨⟨σ', hl⟩, hfr, hsv, hwd, hkd, hsod⟩ := post hm' (by decide) (by decide) (by decide) (by decide) (by decide)
       (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
       (by decide) (by decide) (by decide) (by decide) rfl
     refine ⟨.inr ⟨hpc', σ', _, hl, hfr _ _ (by rw [e, hidx0]) (by rw [e, hrb0]; rfl),
-      fun p c hc hpc ↦ ?_⟩, hsv, hwd⟩
+      fun p c hc hpc ↦ ?_⟩, hsv, hwd, hkd, hsod⟩
     rw [e] at hpc
     omega
   · -- The parts' loop at part `0`.
@@ -300,11 +304,11 @@ theorem prologue_spec {K0 : Nat} (hcode : Placed code K0) {m : MachineData}
       dsimp only at this
       rw [EP] at this
       simpa using this
-    obtain ⟨⟨σ', hl⟩, hfr, hsv, hwd⟩ := post hm' (by decide) (by decide) (by decide) (by decide) (by decide)
+    obtain ⟨⟨σ', hl⟩, hfr, hsv, hwd, hkd, hsod⟩ := post hm' (by decide) (by decide) (by decide) (by decide) (by decide)
       (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
       (by decide) (by decide) (by decide) (by decide) rfl
     refine ⟨.inl ⟨hpc', by omega, σ', _, hl, hfr _ _ hidx0 (by rw [hrb0]; rfl), hm'.regs .rax _ rfl, ?_, ?_,
-      fun p c hc hpc ↦ ?_⟩, hsv, hwd⟩
+      fun p c hc hpc ↦ ?_⟩, hsv, hwd, hkd, hsod⟩
     · rw [hidx0]
       exact hm'.regs .rbp _ rfl
     · refine (hm'.regs .rsi _ rfl).trans ?_

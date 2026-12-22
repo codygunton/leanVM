@@ -98,7 +98,7 @@ structure PHyp (t : Tbl) (rt : Runtime) (S Sw Sd : Nat) (F it cell : BitVec 64) 
   sw : Sw ≤ S
   sd : Sd + drainFrame ≤ S
   lowOk : ∀ q, low F S q → (d.get? q).isSome ∧ ¬ σ.own q
-  got : GotApart (F - BitVec.ofNat 64 (S + 8)) (S + 184)
+  got : GotApart (F - BitVec.ofNat 64 (S + 8)) (S + 176)
   rt : RtAt rt σ d
   pub : PubPre T it cell w0 σ d
   tlt : T < 2 ^ 64
@@ -125,10 +125,11 @@ structure PFrame (F : BitVec 64) (C : Nat) (dp : BitVec 64) (d : DataMem) : Prop
   tasks : WordAt d (slot F 136) 8 (slot F 56).toNat
   dst : WordAt d (slot F 144) 8 (slot F 104).toNat
 
-/-- The frame's bytes the publication writes: the job's words at `F + 96` to `F + 152` and the
-table's other words (`Tbl.fws`: the task count's, the lock's address's, ...). -/
+/-- The frame's bytes the publication writes (`Tbl.fws`): the job's words at `F + 96` to `F + 152`
+(but the parts' end at `F + 128`, which only `KECCAK` writes), the task count's, the lock's
+address's, ... -/
 def frameW (t : Tbl) (F : BitVec 64) (q : BitVec 64) : Prop :=
-  InRange (slot F 96) 56 q ∨ ∃ w ∈ t.fws, InRange (slot F w.1) w.2 q
+  ∃ w ∈ t.fws, InRange (slot F w.1) w.2 q
 
 /-- The job's task count `n` where the lock reads it: R15, or a frame word (`Tbl.nSlot`). -/
 def PNAt (t : Tbl) (F : BitVec 64) (n : Nat) (m : MachineData) : Prop :=
@@ -217,10 +218,10 @@ theorem Tbl.nSlot_le : ∀ {t : Tbl} {o : Nat}, t.nSlot = some o → o + 16 ≤ 
   | .xor, _, h | .mul, _, h | .deref, _, h | .jump, _, h => by cases h
 
 /-- A byte of the frame's region at an offset the table's writes cover is one of them. -/
-def Tbl.FwOff (t : Tbl) (i : Nat) : Prop :=
-  (104 ≤ i ∧ i < 160) ∨ ∃ w ∈ t.fws, w.1 + 8 ≤ i ∧ i < w.1 + 8 + w.2
+def Tbl.FwOff (t : Tbl) (i : Nat) : Prop := ∃ w ∈ t.fws, w.1 + 8 ≤ i ∧ i < w.1 + 8 + w.2
 
-instance (t : Tbl) (i : Nat) : Decidable (t.FwOff i) := inferInstanceAs (Decidable (_ ∨ _))
+instance (t : Tbl) (i : Nat) : Decidable (t.FwOff i) :=
+  inferInstanceAs (Decidable (∃ w ∈ t.fws, w.1 + 8 ≤ i ∧ i < w.1 + 8 + w.2))
 
 /-- The frame's written bytes are the frame's. -/
 theorem frameW_frame {t : Tbl} {S : Nat} {F q : BitVec 64} (hF : FrameFit S F) (h : frameW t F q) :
@@ -228,28 +229,25 @@ theorem frameW_frame {t : Tbl} {S : Nat} {F q : BitVec 64} (hF : FrameFit S F) (
   have hs : ∀ {o n : Nat}, o + n ≤ 168 → InRange (slot F o) n q → InRange F 168 q := fun {o n} hon hin ↦ by
     rw [← addr_of_sub' (slot F o) q]
     exact slot_inRange (by unfold InRange at hin; omega) hF.hi
-  rcases h with h | ⟨w, hw, h⟩
-  · exact hs (by decide) h
-  · exact hs (t.fws_le w hw) h
+  obtain ⟨w, hw, h⟩ := h
+  exact hs (t.fws_le w hw) h
 
 theorem frameW_low {t : Tbl} {S : Nat} {F q : BitVec 64} (hF : FrameFit S F) (h : frameW t F q) : low F S q :=
   hF.low_of_frame (frame_of_inRange hF (frameW_frame hF h))
 
 theorem frameW_of_off {t : Tbl} {S : Nat} {F q : BitVec 64} (hF : FrameFit S F)
     (hq : InRange (F - 8#64) 176 q) (h : t.FwOff (q - (F - 8#64)).toNat) : frameW t F q := by
-  rcases h with h | ⟨w, hw, h⟩
-  · exact .inl ((frame_off_iff hF (by omega) hq).mpr (by omega))
-  · have := t.fws_le w hw
-    exact .inr ⟨w, hw, (frame_off_iff hF (by omega) hq).mpr (by omega)⟩
+  obtain ⟨w, hw, h⟩ := h
+  have := t.fws_le w hw
+  exact ⟨w, hw, (frame_off_iff hF (by omega) hq).mpr (by omega)⟩
 
 theorem off_of_frameW {t : Tbl} {S : Nat} {F q : BitVec 64} (hF : FrameFit S F)
     (h : frameW t F q) : InRange (F - 8#64) 176 q ∧ t.FwOff (q - (F - 8#64)).toNat := by
   have hq := frame_of_inRange hF (frameW_frame hF h)
   refine ⟨hq, ?_⟩
-  rcases h with h | ⟨w, hw, h⟩
-  · exact .inl ((frame_off_iff hF (by omega) hq).mp h)
-  · have := t.fws_le w hw
-    exact .inr ⟨w, hw, (frame_off_iff hF (by omega) hq).mp h⟩
+  obtain ⟨w, hw, h⟩ := h
+  have := t.fws_le w hw
+  exact ⟨w, hw, (frame_off_iff hF (by omega) hq).mp h⟩
 
 /-- The frame's words survive a change of memory that keeps the frame's bytes from `F + 96` to
 `F + 152`. -/
