@@ -303,19 +303,23 @@ theorem RtF.walk {cell : BitVec 64} {Sf size : Nat} {rs : List (BitVec 64 × Nat
     fun l hl i hi he => hF.gotApart l hl i hi (he ▸ hf)⟩
 
 omit [Host] in
-/-- **A call that writes `W` and its own stack** (`UpToScratch`, as `memcpy`'s), entered at the frame's base
-with `Sr + 8 ≤ S` bytes, the cut's regions off its stack, `W` in the callee's ranges `clim`: a `CallEff` with the
-fragment's outer memory. -/
+/-- **A call that writes `W`, `X` and its own stack** (`UpToScratch`, as `memcpy`'s), entered at the frame's base
+with `Sr + 8 ≤ S` bytes: `W` in the callee's ranges `clim`, `X` outer memory or not data memory at the start and
+apart from the cut's regions, which are off the callee's stack. Its effect is a `CallEff` with the fragment's
+outer memory. -/
 theorem upTo_eff (hoff : RegionsOff σ0 S m0 R) (hstk : StackOk m0 S) (hSr : Sr + 8 ≤ S) {d1 d2 : MachineData}
-    (hrsp : rspOf d1 = fragBase m0) {E : Env}
+    (hrsp : rspOf d1 = fragBase m0) {E : Env} {W X : BitVec 64 → Prop}
     (hap : ∀ (r : Nat) (b : BitVec 64) (n : Nat), E.regions[r]? = some (b, n) → ∀ i < n,
-      ¬ scratch d1 Sr (b + BitVec.ofNat 64 i))
-    {W : BitVec 64 → Prop} {clim : List (Nat × Nat × Nat)} (hW : ∀ a, W a → InLim E clim a)
-    (hs : SameOutside d1.dmem d2.dmem fun a => W a ∨ scratch d1 Sr a) (hk : Kept d1.dmem d2.dmem)
+      ¬ X (b + BitVec.ofNat 64 i) ∧ ¬ scratch d1 Sr (b + BitVec.ofNat 64 i))
+    {clim : List (Nat × Nat × Nat)} (hW : ∀ a, W a → InLim E clim a)
+    (hX : ∀ a, X a → OutF S σ0 pool wp T sc m0 R a ∨ Unm m0 a)
+    (hs : SameOutside d1.dmem d2.dmem fun a => W a ∨ X a ∨ scratch d1 Sr a) (hk : Kept d1.dmem d2.dmem)
     (hsv : ∀ r, calleeSaved r = true → d2.regs.get64 r = d1.regs.get64 r) {B : Cut2} {g' : Nat → BitVec 64}
-    {p : Nat} : CallEff E (OutF S σ0 pool wp T sc m0 R) m0 B g' p clim (scratch d1 Sr) d1 d2 :=
+    {p : Nat} :
+    CallEff E (OutF S σ0 pool wp T sc m0 R) m0 B g' p clim (fun a => X a ∨ scratch d1 Sr a) d1 d2 :=
   ⟨hs.mono fun a h => h.elim (fun h => .inl (hW a h)) fun h => .inr (.inl h),
-    fun _ ha => .inl (outF_below hoff (callee_scratch hstk hSr hrsp ha).1), hap, hk, hsv⟩
+    fun a ha => ha.elim (hX a) fun ha => .inl (outF_below hoff (callee_scratch hstk hSr hrsp ha).1),
+    fun r b n hr i hi h => h.elim (hap r b n hr i hi).1 (hap r b n hr i hi).2, hk, hsv⟩
 
 /-- **A call into the runtime from the fragment** entered at the frame's base with `Sr + 8 ≤ S` bytes, the
 runtime at `σ` owning only what the start's owned or what was not data memory then, the cut's regions none of
