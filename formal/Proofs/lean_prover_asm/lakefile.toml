@@ -27,6 +27,7 @@ defaultTargets = [
   "ProverAsmContractBus",
   "ProverAsmBusLayoutOf",
   "ProverAsmBusCoarsen",
+  "ProverAsmModelSort",
 ]
 
 [leanOptions]
@@ -254,4 +255,10 @@ roots = []
 globs = ["ProverAsm.Runtime.Bytes", "ProverAsm.Runtime.Drain", "ProverAsm.Runtime.Footprint",
   "ProverAsm.Runtime.GPowersSite", "ProverAsm.Runtime.Witness", "ProverAsm.Runtime.MerkleSite",
   "ProverX64V3Clmul.Runtime.+"]
+
+# The prover's slice sorts on lists (`ProverAsm/Model/Sort`): orders, stable sorts, the insertion step.
+[[lean_lib]]
+name = "ProverAsmModelSort"
+roots = []
+globs = ["ProverAsm.Model.Sort.+"]
 
