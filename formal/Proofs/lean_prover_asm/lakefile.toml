@@ -29,6 +29,7 @@ defaultTargets = [
   "ProverAsmBusCoarsen",
   "ProverAsmMerkleFinishX64",
   "ProverAsmMerkleAbsorbX64",
+  "ProverAsmMerkleCompleteX64",
 ]
 
 [leanOptions]
@@ -181,6 +182,13 @@ globs = ["ProverAsm.Commit.X64.Finish.+"]
 name = "ProverAsmMerkleAbsorbX64"
 roots = []
 globs = ["ProverAsm.Commit.X64.Absorb.+"]
+
+# `MerkleBuilder::complete`'s machine code against its contract (`ProverAsm/Commit/X64/Complete*`), through the
+# symbolic executor's cuts, `hash_many_from_state_uninit` by its contract.
+[[lean_lib]]
+name = "ProverAsmMerkleCompleteX64"
+roots = []
+globs = ["ProverAsm.Commit.X64.Complete.+"]
 
 [[lean_lib]]
 name = "ProverAsmModelNtt"
