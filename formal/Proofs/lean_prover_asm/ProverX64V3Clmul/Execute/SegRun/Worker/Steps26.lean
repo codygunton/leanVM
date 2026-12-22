@@ -647,4 +647,7 @@ theorem copyS_step (he : c.Entry) (hp : Placed code k) {g : Nat → BitVec 64} {
 
 end
 
+#guard_axioms mallocS_step
+#guard_axioms copyS_step
+
 end ProverX64V3Clmul.Execute.SegRun.Worker

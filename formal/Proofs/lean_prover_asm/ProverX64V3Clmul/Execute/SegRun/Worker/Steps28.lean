@@ -419,4 +419,7 @@ end
 
 end
 
+#guard_axioms cntS_step
+#guard_axioms callocC_step
+
 end ProverX64V3Clmul.Execute.SegRun.Worker

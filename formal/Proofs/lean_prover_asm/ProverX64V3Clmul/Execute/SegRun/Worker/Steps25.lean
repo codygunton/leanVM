@@ -438,4 +438,6 @@ theorem postOwn_step (hp : Placed code k) (he : c.Entry) (hmal : MallocSpec c.rt
 
 end
 
+#guard_axioms postOwn_step
+
 end ProverX64V3Clmul.Execute.SegRun.Worker
