@@ -46,6 +46,9 @@ def ctrlByte : Sym := .un (.zext .W8) .W32 (.load 2 0 1)
 /-- The control byte is full: its top bit clear. -/
 def zFull : SBool := (SBool.msb .W8 (.bin .and .W8 ctrlByte ctrlByte)).not
 
+/-- The registers the search keeps. -/
+def slotKept : List Reg64 := [.rax, .rbx, .rcx, .rsi, .rbp, .r11, .r12, .r13, .r14]
+
 /-- What the slot walks keep: RSP at frame offset `0`, RDI the segment, XMM0 and XMM3 their atoms;
 the registers `ks`. -/
 def slotBase (S : SState) (ks : List Reg64) : Bool :=
@@ -86,17 +89,17 @@ theorem wSlot0_mem : wSlot0.S0.mem = wSlot0.S1.mem := by heavy_decide
 
 /-- `wSlotG`'s leaves: the lowest special byte's slot; no special byte, to the next group. -/
 theorem wSlotG_eq : run code (jumpTable code) cuts 213 slotGS = some
-    [⟨[(zS, false)], wSlotG.S0, .at 174⟩, ⟨[(zS, true)], wSlotG.S1, .at 213⟩] := by
+    [⟨[(zS.not, true)], wSlotG.S0, .at 174⟩, ⟨[(zS.not, false)], wSlotG.S1, .at 213⟩] := by
   rw [wSlotG]
   heavy_decide
 
-theorem wSlotG_S0 : slotBase wSlotG.S0 [.rax, .rbx, .rcx, .rsi, .rbp, .r11, .r12, .r13, .r14] = true ∧
+theorem wSlotG_S0 : slotBase wSlotG.S0 slotKept = true ∧
     wSlotG.S0.mem = [] ∧
     wSlotG.S0.reg .rdx =
       some (slotIdx (.bin .and .W64 (.bin .add .W64 (.reg .r8) (.reg .r15)) (.reg .rax)) (.reg .rax)) := by
   heavy_decide
 
-theorem wSlotG_S1 : slotBase wSlotG.S1 [.rax, .rbx, .rcx, .rsi, .rbp, .r11, .r12, .r13, .r14] = true ∧
+theorem wSlotG_S1 : slotBase wSlotG.S1 slotKept = true ∧
     wSlotG.S1.mem = [] ∧ wSlotG.S1.reg .r8 = some (.bin .add .W64 (.lit 16) (.reg .r8)) ∧
     wSlotG.S1.reg .r15 =
       some (.bin .and .W64 (.bin .add .W64 (.reg .r8) (.reg .r15)) (.reg .rax)) := by
@@ -108,21 +111,21 @@ theorem wByte_eq : run code (jumpTable code) cuts 174 byteS = some
   rw [wByte]
   heavy_decide
 
-theorem wByte_S0 : slotBase wByte.S0 [.rax, .rbx, .rcx, .rdx, .rsi, .rbp, .r11, .r12, .r13, .r14] = true ∧
+theorem wByte_S0 : slotBase wByte.S0 (.rdx :: slotKept) = true ∧
     wByte.S0.mem = [] ∧ wByte.S0.reg .r8 = some ctrlByte := by
   heavy_decide
 
 theorem wFix_eq : run code (jumpTable code) cuts 222 fixS = some [⟨[], wFix.S0, .at 226⟩] := by
   rw [wFix]
 
-theorem wFix_S0 : slotBase wFix.S0 [.rax, .rbx, .rcx, .rsi, .rbp, .r11, .r12, .r13, .r14] = true ∧
+theorem wFix_S0 : slotBase wFix.S0 slotKept = true ∧
     wFix.S0.mem = [] ∧ wFix.S0.reg .rdx = some (.un .ctz .W32 slotMask) := by
   heavy_decide
 
 theorem wFixB_eq : run code (jumpTable code) cuts 226 byteS = some [⟨[], wFixB.S0, .at 177⟩] := by
   rw [wFixB]
 
-theorem wFixB_S0 : slotBase wFixB.S0 [.rax, .rbx, .rcx, .rdx, .rsi, .rbp, .r11, .r12, .r13, .r14] = true ∧
+theorem wFixB_S0 : slotBase wFixB.S0 (.rdx :: slotKept) = true ∧
     wFixB.S0.mem = [] ∧ wFixB.S0.reg .r8 = some ctrlByte := by
   heavy_decide
 
