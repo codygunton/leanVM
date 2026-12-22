@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Heavy
 public import ProverX64V3Clmul.Hints.LogMiss.Insert
 
 /-!
@@ -122,5 +123,7 @@ theorem log_miss_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Na
         rw [hrdx7, hrdx5, hrdx4]; exact hdx3⟩
 
 end
+
+#guard_axioms ProverX64V3Clmul.Hints.LogMissProof.log_miss_spec
 
 end ProverX64V3Clmul.Hints.LogMissProof

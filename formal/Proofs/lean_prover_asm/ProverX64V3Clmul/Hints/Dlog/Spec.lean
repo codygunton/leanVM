@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Heavy
 public import ProverX64V3Clmul.Hints.Dlog.Call
 
 /-!
@@ -156,5 +157,7 @@ theorem dlog_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Sd : Nat}
     omega
 
 end
+
+#guard_axioms ProverX64V3Clmul.Hints.DlogProof.dlog_spec
 
 end ProverX64V3Clmul.Hints.DlogProof
