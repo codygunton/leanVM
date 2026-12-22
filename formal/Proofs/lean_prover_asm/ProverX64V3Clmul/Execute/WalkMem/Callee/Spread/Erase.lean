@@ -173,60 +173,69 @@ theorem MemFullAt.eraseLinks (H : MemFullAt d ma h x) (hD : Disjoint ((ma, memBy
   have hpt : AgreeAt d d' h.pt.ptr (8 * x.pages) :=
     vec_agree (fun b hb ↦ agQ b (by simp [noTable, hb])) hM.pages.le
   obtain ⟨mpL, hr, hget⟩ := hM.links.rep
-  refine ⟨lvh, hlv, hlvh, ?_⟩
-  refine {
-    mem := {
-      pages := {
-        hdr := ⟨wAgree0 hM.pages.hdr.1 agM0 (by decide), wAgreeLit 8 hM.pages.hdr.2 agM0 (by decide)⟩
-        len := wAgreeLit 16 hM.pages.len agM0 (by decide)
-        le := hM.pages.le
-        ptr := fun i hi ↦ wAgreeOff (hM.pages.ptr i hi) hpt (by have hi' : i < x.pages := hi; omega)
-        cell := fun k hk ↦ SegWalk.CellAt.agree (hM.pages.cell k hk) (AgreeAt.of_inRange
-          fun p hp ↦ (agQ _ (by
-            simp only [noTable, List.mem_append]
-            exact .inl (.inl (.inl (.inr (page_mem hk)))))).get
-            (cell_in_page (hnwQ _ (by
-              simp only [noTable, List.mem_append]
-              exact .inl (.inl (.inl (.inr (page_mem hk)))))) hp)) }
-      links := {
-        hdr := ⟨wAgree0 hM.links.hdr.ptr ag696 (by decide),
-          wAgreeLit 8 hM.links.hdr.mask ag696 (by decide), by rw [e720]; exact hitems, hctrlB⟩
-        full := fun i hi hfi ↦ by
-          obtain ⟨-, hfi0⟩ := E.full' hi hfi
-          obtain ⟨hk, v, hvh, hel⟩ := hM.links.full i hi hfi0
-          have hvv : v = lvh i := vecHdr_unique hvh (hlvh i hi hfi0).1
-          refine ⟨wAgree0 hk (agBk i hi) (by decide), v,
-            SegWalk.VecHdrAt.agree hvh ((agBk i hi).sub (o := 8) (by decide)), fun j hj ↦ ?_⟩
-          exact wAgreeOff (o := 4 * j) (hel j hj)
-            (vec_agree (fun b hb ↦ agQ b (hvb i hi hfi0 b (hvv ▸ hb))) hvh.2.2.2) (by omega)
-        rep := ⟨_, rep_eraseT E hr, fun k ↦ by
-          show (if k = h.t.key I then none else mpL k).getD [] =
-            (if k = h.t.key I then [] else x.links k)
-          split
-          · rfl
-          · exact hget k⟩ }
-      used := wAgree0 hM.used (agMo 736 8 (.inr ⟨by decide, by decide⟩)) le_rfl
-      usedLe := hM.usedLe
-      counts := wAgree0 hM.counts (agMo 760 4 (.inr ⟨by decide, by decide⟩)) le_rfl }
-    gpow := GPowAt.of_agree H.gpow fun p hp ↦ by
-      rcases hp with hp | ⟨r, hr, hp⟩
-      · exact (agM0.sub (o := 48) (by decide)).get hp
-      · exact (agQ r (by simp [noTable, hr])).get hp
-    inv := H.inv
-    reads := ⟨SegWalk.VecHdrAt.agree H.reads.1 (agM0.sub (o := 24) (by decide)), fun i hi ↦
+  set x' := x.setLinks (h.t.key I) [] with hx'
+  have hpages : SegRun.PagesAt d' ma h.pt h.pg x'.pages x'.cells := {
+    hdr := ⟨wAgree0 hM.pages.hdr.1 agM0 (by decide), wAgreeLit 8 hM.pages.hdr.2 agM0 (by decide)⟩
+    len := wAgreeLit 16 hM.pages.len agM0 (by decide)
+    le := hM.pages.le
+    ptr := fun i hi ↦ wAgreeOff (hM.pages.ptr i hi) hpt (by have hi' : i < x.pages := hi; omega)
+    cell := fun k hk ↦ by
+      have hq : (h.pg (k / pageCells), pageBytes) ∈ noTable h x := by
+        simp only [noTable, List.mem_append]
+        exact .inl (.inl (.inl (.inr (page_mem hk))))
+      exact SegWalk.CellAt.agree (hM.pages.cell k hk) (AgreeAt.of_inRange fun p hp ↦
+        (agQ _ hq).get (cell_in_page (hnwQ _ hq) hp)) }
+  have hfull : ∀ i ≤ (eraseT h.t I).mask, ((eraseT h.t I).ctrl i).toNat < 0x80 →
+      WordAt d' (linkBucket h.ctrl i) 4 ((eraseT h.t I).key i) ∧ ∃ hv : VecHdr,
+        VecHdrAt d' (linkBucket h.ctrl i + 8#64) hv ((eraseT h.t I).val i).length ∧
+        ∀ j (hj : j < ((eraseT h.t I).val i).length),
+          WordAt d' (hv.ptr + BitVec.ofNat 64 (4 * j)) 4 ((eraseT h.t I).val i)[j] := by
+    intro i hi hfi
+    obtain ⟨-, hfi0⟩ := E.full' hi hfi
+    obtain ⟨hk, v, hvh, hel⟩ := hM.links.full i hi hfi0
+    have hvv : v = lvh i := vecHdr_unique hvh (hlvh i hi hfi0).1
+    refine ⟨wAgree0 hk (agBk i hi) (by decide), v,
+      SegWalk.VecHdrAt.agree hvh ((agBk i hi).sub (o := 8) (by decide)), fun j hj ↦ ?_⟩
+    have hj' : j < (h.t.val i).length := hj
+    exact wAgreeOff (o := 4 * j) (hel j hj)
+      (vec_agree (fun b hb ↦ agQ b (hvb i hi hfi0 b (hvv ▸ hb))) hvh.2.2.2) (by omega)
+  have hrep : ∃ mp : Nat → Option (List Nat), (eraseT h.t I).Rep mp ∧
+      ∀ k, (mp k).getD [] = x'.links k := by
+    refine ⟨_, rep_eraseT E hr, fun k ↦ ?_⟩
+    have e : x'.links k = if k = h.t.key I then [] else x.links k := rfl
+    rw [e]
+    by_cases hk : k = h.t.key I
+    · simp only [hk, ↓reduceIte, Option.getD_none]
+    · simp only [hk, ↓reduceIte]
+      exact hget k
+  have hlinks : SegRun.LinksAt d' (ma + 696#64) h.ctrl (eraseT h.t I) x'.links :=
+    ⟨⟨wAgree0 hM.links.hdr.ptr ag696 (by decide), wAgreeLit 8 hM.links.hdr.mask ag696 (by decide),
+      by rw [e720]; exact hitems, hctrlB⟩, hfull, hrep⟩
+  have hmem : MemAt d' ma h.pt h.pg h.ctrl (eraseT h.t I) x' :=
+    ⟨hpages, hlinks, wAgree0 hM.used (agMo 736 8 (.inr ⟨by decide, by decide⟩)) le_rfl,
+      hM.usedLe, wAgree0 hM.counts (agMo 760 4 (.inr ⟨by decide, by decide⟩)) le_rfl⟩
+  have hgpow : GPowAt d' (ma + 48#64) h.gh x'.g := GPowAt.of_agree H.gpow fun p hp ↦ by
+    rcases hp with hp | ⟨r, hr, hp⟩
+    · exact (agM0.sub (o := 48) (by decide)).get hp
+    · exact (agQ r (by simp only [noTable, List.mem_append]; exact .inr hr)).get hp
+  have hreads : MemReadsAt d' (ma + 24#64) h.rd x'.unwrittenReads :=
+    ⟨SegWalk.VecHdrAt.agree H.reads.1 (agM0.sub (o := 24) (by decide)), fun i hi ↦
       wAgreeOff (o := 4 * i) (H.reads.2 i hi)
         (vec_agree (size := 4) (fun b hb ↦ agQ b (by simp [noTable, hb])) H.reads.1.2.2.2)
         (by have hi' : i < x.unwrittenReads.size := hi; omega)⟩
-    fresh := H.fresh
-    linkedLt := H.linkedLt
-    linksGen := gen_eraseT hat E ag696
+  have hgen : SegWalk.GenTableAt 32 HashTable.enc32 HashTable.foldHash32 UInt32.toNat d'
+      (ma + 696#64) h.ctrl (eraseT h.t I) :=
+    gen_eraseT hat E ag696
       (by rw [e712]; exact hgrowth _ (by rw [← e712]; exact hat.growth)) (by rw [e720]; exact hitems)
       hctrlB fun i hi hfi ↦ agBk i hi
-    ptCap := H.ptCap
-    linkVecs := ⟨lvh, rfl, fun i hi hfi ↦ by
-      obtain ⟨-, hfi0⟩ := E.full' hi hfi
-      exact ⟨SegWalk.VecHdrAt.agree (hlvh i hi hfi0).1 ((agBk i hi).sub (o := 8) (by decide)),
-        (hlvh i hi hfi0).2⟩⟩ }
+  have hvecs : ∀ i ≤ (eraseT h.t I).mask, ((eraseT h.t I).ctrl i).toNat < 0x80 →
+      VecHdrAt d' (linkBucket h.ctrl i + 8#64) (lvh i) ((eraseT h.t I).val i).length ∧
+        4 * (lvh i).cap.toNat < 2 ^ 63 := fun i hi hfi ↦ by
+    obtain ⟨-, hfi0⟩ := E.full' hi hfi
+    exact ⟨SegWalk.VecHdrAt.agree (hlvh i hi hfi0).1 ((agBk i hi).sub (o := 8) (by decide)),
+      (hlvh i hi hfi0).2⟩
+  exact ⟨lvh, hlv, hlvh, ⟨hmem, hgpow, H.inv, hreads, H.fresh, H.linkedLt, hgen, H.ptCap,
+    ⟨lvh, rfl, hvecs⟩⟩⟩
 
 end
 

@@ -24,10 +24,10 @@ namespace ProverX64V3Clmul.Execute.WalkMem.Spread
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.SegWalk (AgreeAt GenTableAt wAgree0 wAgreeLit BytesAt.agree)
 
+@[expose] public section
+
 /-- The segments' table of the links. -/
 abbrev LinkT := ProverAsm.Model.Segments.RawTable (List Nat)
-
-@[expose] public section
 
 /-- The links' table as hashbrown's generic one: what `erase` reads of it, its mask and control
 bytes. -/
@@ -62,6 +62,7 @@ theorem erase_congr {g : HashTable.RawTable K V} {t : LinkT} (hm : g.mask = t.ma
   have hd : g.eraseDel I = (genOf t).eraseDel I := by
     simp only [genOf, HashTable.RawTable.eraseDel, HashTable.RawTable.runBefore,
       HashTable.RawTable.runAfter, hc', hm]
+    rfl
   have he : g.eraseCtrl I = (genOf t).eraseCtrl I := by
     unfold HashTable.RawTable.eraseCtrl
     rw [hd]
@@ -166,7 +167,7 @@ end EraseFacts
 theorem eraseFacts (hg : GenTableAt 32 HashTable.enc32 HashTable.foldHash32 UInt32.toNat d a ctrl t)
     {I : Nat} (hI : I ≤ t.mask) (hf : (t.ctrl I).toNat < 0x80) :
     ∃ g mp, HashTable.RawTableAt 32 HashTable.enc32 d a ctrl g ∧ EraseFacts t I g mp := by
-  obtain ⟨g, hat, hm, hit, hc, hk, mp, hgr, hiff⟩ := hg
+  obtain ⟨g, hat, hm, hit, hc, hk, -, mp, hgr, hiff⟩ := hg
   exact ⟨g, mp, hat, ⟨hm, hit, hc, hk, hgr, hiff, hm ▸ hI,
     by show (g.ctrl I).toNat < 0x80; rw [hc]; exact hf⟩⟩
 
@@ -232,7 +233,7 @@ theorem rep_eraseT {I : Nat} {g : HashTable.RawTable UInt32 (Vector UInt8 28)}
       rw [this, Nat.mod_eq_of_lt (by omega)]
     show (if t.key (i &&& t.mask) = t.key I then none else mpL (t.key (i &&& t.mask))) =
       some (t.val (i &&& t.mask))
-    rw [if_neg (E.key_ne' hbm hfb0 hbI)]
+    simp only [E.key_ne' hbm hfb0 hbI, ↓reduceIte]
     have := hr.full (i &&& t.mask) (by omega) hfb0
     rwa [hbb] at this
   · -- A key's group: the generic one's, at the byte of its bucket.
@@ -280,7 +281,7 @@ theorem gen_eraseT {I : Nat} {g : HashTable.RawTable UInt32 (Vector UInt8 28)}
   have hdel := (erase_congr E.mask E.ctrl I).1
   refine ⟨g.erase I, ⟨wAgree0 hat.ptr hhdr (by decide), wAgreeLit 8 hat.mask hhdr (by decide), ?_,
     ?_, hat.align, fun j hj ↦ ?_, fun i hi hfi ↦ ?_⟩, hmE, by rw [erase_items, E.items]; rfl,
-    E.ctrlE, fun i ↦ by rw [erase_key]; exact E.key i, _, hr', fun k ↦ ?_⟩
+    E.ctrlE, fun i ↦ by rw [erase_key]; exact E.key i, fun _ _ _ ↦ trivial, _, hr', fun k ↦ ?_⟩
   · show WordAt d' (a + 16#64) 8 (if g.eraseDel I then g.growth else g.growth + 1)
     rw [hdel]; exact hgrowth
   · show WordAt d' (a + 24#64) 8 (g.items - 1)
@@ -291,8 +292,8 @@ theorem gen_eraseT {I : Nat} {g : HashTable.RawTable UInt32 (Vector UInt8 28)}
     have hfi' : ((eraseT t I).ctrl i).toNat < 0x80 := by rw [← E.ctrlE]; exact hfi
     obtain ⟨hiI, hfi0⟩ := E.full' hi hfi'
     rw [erase_key, erase_val]
-    refine BytesAt.agree (hat.elems i (E.mask ▸ hi) (by show (g.ctrl i).toNat < _; rw [E.ctrl];
-      exact hfi0)) ((hb i hi hfi').sub0 ?_)
+    have hgi : (g.ctrl i).toNat < 0x80 := by rw [E.ctrl]; exact hfi0
+    refine BytesAt.agree (hat.elems i (E.mask ▸ hi) hgi) ((hb i hi hfi').sub0 ?_)
     simp [HashTable.enc32, HashTable.u32Bytes]
   · -- The keys of the map without `I`'s: the full buckets but `I`.
     constructor
