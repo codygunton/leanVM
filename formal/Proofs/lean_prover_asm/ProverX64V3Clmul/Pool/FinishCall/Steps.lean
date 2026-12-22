@@ -622,6 +622,14 @@ theorem pairwise_mem' {α : Type} {R : α → α → Prop} {l : List α} (hl : l
     · subst hy1; exact .inr (hl.1 x hx1)
     · exact ih hl.2 hx1 hy1
 
+theorem sub_ofNat_eq {c : BitVec 64} {l : Nat} (h : l ≤ c.toNat) :
+    c - BitVec.ofNat 64 l = BitVec.ofNat 64 (c.toNat - l) := by
+  have := c.isLt
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_sub, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show l < 2 ^ 64 by omega),
+    Nat.mod_eq_of_lt (show c.toNat - l < 2 ^ 64 by omega)]
+  omega
+
 theorem bytesOf_eq_of_bytesAt {d : DataMem} {a : BitVec 64} {B : List UInt8} (h : BytesAt d a B) :
     NativeRustcX64.bytesOf d a B.length = B := by
   apply List.ext_getElem (by simp [NativeRustcX64.bytesOf])
@@ -897,9 +905,13 @@ theorem steps_reserve (hp : Placed code k) (h : SFix rt C)
       have hpos : 0 < 200 * hh.cap.toNat := by
         have : hh.cap.toNat ≠ 0 := fun h0 ↦ hc (BitVec.eq_of_toNat_eq (by simpa using h0))
         omega
-      have hin : InRange b.1 b.2 b.1 := by rw [e]; unfold InRange; simp; exact hpos
-      exact h.live_notBorn hb hn hin (hs.born _ ⟨_, by unfold VecHdr.block; rw [ite_eq_right hc]; simp,
-        by rw [← e]; exact hin⟩)
+      have hin : InRange b.1 b.2 b.1 := by
+        rw [e]
+        show (hh.ptr - hh.ptr).toNat < 200 * hh.cap.toNat
+        rw [BitVec.sub_self]
+        exact hpos
+      exact h.live_notBorn hb hn hin (hs.born _ ⟨(hh.ptr, 200 * hh.cap.toNat),
+        by unfold VecHdr.block; rw [ite_eq_right hc]; simp, by rw [← e]; exact hin⟩)
   have hborn' : ∀ q, InRegions (h'.block 200) q → C.Born q := by
     rintro q ⟨b, hb, hin⟩
     rcases hmv with he | hhd
@@ -1012,9 +1024,7 @@ theorem steps_one (hp : Placed code k) (h : SFix rt C)
     show BinOp.apply .sub .W64 (reg st.data .r13) (reg st.data .rbx) = _
     rw [hr13, hrbx]
     simp only [BinOp.apply, low_W64, ext_W64]
-    apply BitVec.eq_of_toNat_eq
-    rw [BitVec.toNat_sub, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-    omega
+    exact sub_ofNat_eq (by omega)
   have c_short : cShort.eval env = decide (hh.cap.toNat - len < C.nl j) := by
     show (!(CmpOp.apply .ult .W64 (nL.eval env) (room.eval env)) &&
       !(CmpOp.apply .eq .W64 (nL.eval env) (room.eval env))) = _
@@ -1074,7 +1084,7 @@ theorem steps_one (hp : Placed code k) (h : SFix rt C)
       (hm2.regs .r15 _ hr151).trans ((ProverX64V3Clmul.Trace.add_ofInt_zero _).trans rfl), hm2.df.trans hdf,
       (hm2.regs .r14 _ hr141).trans (hnlv.trans (by rw [hn0])), (hm2.regs .r12 _ hr121).trans hlnv,
       (hregs2 .rbx (by simp)).trans hrbx, σ, hh, (hregs2 .r13 (by simp)).trans hr13,
-      by rw [lanesLen_succ, hn0]; omega, by rw [hB, lanesLen_succ, hn0]; exact (hd hm2 hmem1) ▸ hs⟩).mono
+      by rw [lanesLen_succ, hn0]; omega, by rw [hB, hd hm2 hmem1]; exact hs⟩).mono
       fun st5 h5 ↦ .inr h5
 
 /-- **The steps loop** (`L735` to `L739`): from output `j`, every output's lanes appended, or a stop. -/
