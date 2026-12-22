@@ -29,8 +29,14 @@ public section
 theorem tAt_zero : tAt 0 = GPow.new upto := by
   simp only [tAt, List.range_zero, List.foldl_nil]
 
-theorem tAt_succ (k : Nat) : tAt (k + 1) = (tAt k).note k := by
-  simp only [tAt, List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil]
+/-- A fold over `range (k + 1)`, its last step apart; stated for any start so that the kernel never
+meets `GPow.new upto` itself. -/
+theorem foldl_range_succ {α : Type} (f : α → Nat → α) (a : α) (k : Nat) :
+    (List.range (k + 1)).foldl f a = f ((List.range k).foldl f a) k := by
+  simp only [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil]
+
+theorem tAt_succ (k : Nat) : tAt (k + 1) = (tAt k).note k :=
+  foldl_range_succ GPow.note (GPow.new upto) k
 
 theorem babyTable_eq : babyTable = tAt 131072 := by
   rw [babyTable_def, GPow.dense, tAt, show (2 : Nat) ^ 17 - 1 = upto from rfl,

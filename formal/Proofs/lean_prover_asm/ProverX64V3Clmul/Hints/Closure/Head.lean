@@ -145,6 +145,7 @@ theorem tag_step (hp : Placed code k) (hdk : DfKept) (C : CCtx c) {j : Nat} (hj 
     show BinOp.apply .add .W64 (env4.load 0 88 8) (reg st.data .r13) =
       ci.tags + BitVec.ofNat 64 (FindProof.homeOf ci y) + BitVec.ofInt 64 0
     rw [l88, hr13, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+    simp only [BinOp.apply, low_W64, ext_W64]
     rfl
   refine run_blk hdk (b14_in_code.trans hp.1 (List.cons_ne_nil _ _)) q14.run hwf4
     (fun _ h ↦ by rw [q14_exit] at h; cases h) H.pc hm4

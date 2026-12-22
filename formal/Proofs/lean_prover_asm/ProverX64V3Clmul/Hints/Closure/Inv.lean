@@ -266,7 +266,7 @@ theorem inv_step (hp : Placed code k) (hdk : DfKept) (C : CCtx c) (hcpy : Memcpy
       h.strides + BitVec.ofNat 64 (8 * 2047) + BitVec.ofInt 64 0
     rw [ld0 w688, BitVec.ofNat_toNat, BitVec.setWidth_eq, show BitVec.ofInt 64 0 = 0#64 from rfl,
       BitVec.add_zero]
-    rfl
+    simp only [BinOp.apply, low_W64, ext_W64]
   refine run_blk hdk (b5_in_code.trans hp.1 (List.cons_ne_nil _ _)) q5.run hwf (fun _ _ ↦ rfl)
     (by rw [hpc3, Nat.add_assoc, b4_next]) hm fun st4 hm4 hpc4 hdf4 ↦ ?_
   rw [q5_exit] at hpc4
