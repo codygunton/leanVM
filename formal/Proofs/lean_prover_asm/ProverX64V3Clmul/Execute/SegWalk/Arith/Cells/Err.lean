@@ -293,10 +293,10 @@ theorem rows_at (H : OpPre c) {B : Cut2} (hrs : B.rs = rs) (hd : B.dirty = dirty
   refine H.rows.agree (fun p hp ↦ hA.frame p fun h ↦ ?_) hlive
   rcases hp with hp | ⟨b, hb, hin⟩
   · -- the rows' area: in the frame, above the dirty ranges
-    have hsub := frame_sub H.toHFrame (j := 1160) (n := 192) (by decide) (by decide) (by decide)
-    have hpF := hsub.2.2 p hp
+    have hsub := frame_sub H.toHFrame (j := 1160) (n := 304) (by decide) (by decide) (by decide)
+    have hpF := hsub.2.2 p (rowsArea_wide hp)
     have hp' : c.R.toNat - 8 + 1160 ≤ p.toNat := by
-      have := (ProverX64V3Clmul.Runtime.inRange_iff hsub.1).1 hp
+      have := (ProverX64V3Clmul.Runtime.inRange_iff hsub.1).1 (rowsArea_wide hp)
       rw [hsub.2.1] at this
       exact this.1
     have hi : (p - (c.R - 8#64)).toNat < frameBytes + 8 := hpF

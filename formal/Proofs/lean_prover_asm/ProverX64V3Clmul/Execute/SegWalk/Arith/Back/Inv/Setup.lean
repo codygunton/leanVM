@@ -247,7 +247,8 @@ theorem Pre.wrF_frame (P : r.Pre) {p : BitVec 64} (h : r.WrF p) :
   have e : (r.c.R + 1152#64).toNat = r.c.R.toNat + 1152 := by
     rw [show (1152#64 : BitVec 64) = BitVec.ofNat 64 1152 from rfl]
     exact toNat_add_of_lt (by omega)
-  rw [rowsArea, ProverX64V3Clmul.Runtime.inRange_iff (by rw [e]; omega), e] at ha
+  have ha := rowsArea_wide ha
+  rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [e]; omega), e] at ha
   omega
 
 /-- `WrF` is the handler's frame writes `fw`. -/

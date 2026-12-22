@@ -122,7 +122,7 @@ theorem zero_spec (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) :
       · omega
       · simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
         rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-          simp only [errBytes, rowsOff] at h <;> omega
+          simp only [errBytes, show rowsOff 0 = 1152 from rfl] at h <;> omega
   have hprog : WordAt m.dmem (c.R + 88#64) 8 c.prog :=
     kw (o := 88) (by decide) (by decide) (by decide) hF.2.2
   have hpc : WordAt m.dmem (c.R + 12#64) 4 c.pc :=
@@ -188,7 +188,8 @@ theorem zero_spec (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) :
     have hrows : RowsAt σ2 st3.data.dmem c.R s.seg c.rs :=
       hra.agree (fun p hp ↦ hp.elim (fun ha ↦ frameByte p (rowsArea_frame ha) fun hd ↦ by
           have := dirty_lt hd
-          have := frame_in H.toHFrame (o := 1152) (k := 192) (by decide) (by decide) ha
+          have := frame_in H.toHFrame (o := 1152) (k := 304) (by decide) (by decide)
+            (rowsArea_wide ha)
           omega) fun ⟨b, hb, hpb⟩ ↦ rowByte b hb p hpb)
         fun b hb ↦ (hls b).2 (.inl ⟨(hra.live b hb).1, notTab hro b hb⟩)
     have hfr' : ProverX64V3Clmul.KeccakGkr.Frame c.rt σ1 σ2
