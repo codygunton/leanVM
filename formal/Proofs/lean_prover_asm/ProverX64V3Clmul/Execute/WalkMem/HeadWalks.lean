@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.WalkMem.HeadKit
 public import ProverX64V3Clmul.Execute.WalkMem.Jt
 public meta import ProverX64V3Clmul.Execute.WalkMem.Bridge
+public meta import ProverX64V3Clmul.Execute.WalkMem.HeadKit
 public meta import ProverX64V3Clmul.Execute.WalkMem.Jt
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteMem
 public import Elf.X64.Sym.WalkCmd
@@ -65,7 +66,7 @@ end
 set_option Elab.async false
 
 sym_walk wA := run ExecuteMem.code jt [7396, 138] 126 (handlerS [] [] hdR [])
-sym_walk wB := run ExecuteMem.code jt [182, 170, 157] 138 (handlerS [4] [5] hdR [] [(atA, 5, 0)])
+sym_walk wB := run ExecuteMem.code jt [182, 170, 157, 8089] 138 (handlerS [4] [5] hdR [] [(atA, 5, 0)])
 sym_walk wC := run ExecuteMem.code jt [182, 166] 157
   (handlerS [4, 32] [5, 6] (hdR ++ [(.rax, .load 0 1816 8), (.r12, lsI)]) [] [(atA, 5, 0), (lsA, 6, 0)])
 sym_walk wC2 := run ExecuteMem.code jt [182, 7396] 166
@@ -77,5 +78,28 @@ sym_walk wE := run ExecuteMem.code jt [198] 182 (handlerS [] [] hdR [])
 sym_walk wF := run ExecuteMem.code jt [3251, 213] 198 (handlerS [4] [5] hdR [] [(atB, 5, 0)] [] [al128])
 sym_walk wG := run ExecuteMem.code jt [3251, 249] 213
   (handlerS [4, 32] [5, 6] (hdR ++ [(.rax, lsI), (.rdx, .load 0 1816 8)]) [] [(atB, 5, 0), (lsA, 6, 0)])
+
+public section
+
+theorem wA_S0 : wA.S0.mem = [⟨0, 28, 4, .un .trunc .W32 (.reg .rdi)⟩] ∧
+    wA.S0.reg .rdi = some (.reg .rdi) ∧ wA.S0.reg .rcx = some (.reg .rcx) ∧
+    wA.S0.reg .rax = some (.reg .rax) ∧ wA.S0.reg .rsp = some (.ptr 0 8) ∧
+    wA.S0.reg .rbp = some (.ptr 2 0) ∧ wA.S0.reg .r14 = some (.ptr 3 0) ∧
+    writesWithin wA.S0 [(0, 28, 32)] = true ∧ headFree [] [(0, 28, 32)] = true := by heavy_decide
+
+theorem wA_S2 : wA.S2.mem = [⟨0, 28, 4, .un .trunc .W32 (.reg .rdi)⟩] ∧
+    wA.S2.reg .rdi = some (.un .trunc .W32 (.reg .rdi)) ∧ wA.S2.reg .rcx = some (.reg .rcx) ∧
+    wA.S2.reg .rax = some (.reg .rax) ∧ wA.S2.reg .rsp = some (.ptr 0 8) ∧
+    wA.S2.reg .rbp = some (.ptr 2 0) ∧ wA.S2.reg .r14 = some (.ptr 3 0) ∧
+    writesWithin wA.S2 [(0, 28, 32)] = true ∧ headFree [] [(0, 28, 32)] = true := by heavy_decide
+
+theorem wA_S3 : wA.S3.mem = [⟨0, 28, 4, .un .trunc .W32 (.reg .rdi)⟩] ∧
+    wA.S3.reg .rax = some (.lit 0) ∧ wA.S3.reg .rbx = some (.lit 0) ∧
+    wA.S3.reg .rcx = some (.reg .rcx) ∧ wA.S3.reg .rdx = some (.reg .rdx) ∧
+    wA.S3.reg .rsp = some (.ptr 0 8) ∧ wA.S3.reg .rbp = some (.ptr 2 0) ∧
+    wA.S3.reg .r14 = some (.ptr 3 0) ∧
+    writesWithin wA.S3 [(0, 28, 32)] = true ∧ headFree [] [(0, 28, 32)] = true := by heavy_decide
+
+end
 
 end ProverX64V3Clmul.Execute.WalkMem
