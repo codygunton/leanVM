@@ -56,7 +56,7 @@ theorem mem_load {ex : List Region} {ro : List Nat} {ret : BitVec 64} {o n v : N
   exact h
 
 /-- **The op's fields** at its place in the plan. -/
-theorem OpPre.fields {op : Op} (h : OpPre c s L op m) :
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.OpPre.fields {op : Op} (h : OpPre c s L op m) :
     opFields m.dmem (c.ph.ops + BitVec.ofNat 64 (48 * s.r.pc)) op := by
   obtain ⟨-, -, hf⟩ := (c.K.shared_plan _ _ _ _ _ h.on.held.shared).ops s.r.pc h.pcLt
   have hop : c.plan.prog[s.r.pc]'h.pcLt = op :=
@@ -75,7 +75,7 @@ theorem reg_of_word {d : DataMem} {a : BitVec 64} {x : BitVec 64} {v : Nat}
 `m'` whose writes lie in `lim` (`writesWithin`) holds slot `o`'s `n` bytes as `m` did when every
 range of `lim` in region `0` misses the slot's offsets `[o + 8, o + 8 + n)` and every other range
 lies in its region (the other regions are apart from the frame). -/
-theorem On.slot_kept (h : On c s L m) {ex : List Region} {ro : List Nat} {ret : BitVec 64}
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.slot_kept (h : On c s L m) {ex : List Region} {ro : List Nat} {ret : BitVec 64}
     (hwf : (c.env m ex ro ret).WFRo) {S : SState} (hm : Match (c.env m ex ro ret) S m')
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin S lim = true) (hro : 0 ∉ ro)
     {o n v : Nat} (hle : o + 8 + n ≤ frameBytes) (hn : 0 < n)

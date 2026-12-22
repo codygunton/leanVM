@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.WalkMem.E3.Set.States
 public import ProverX64V3Clmul.Execute.WalkMem.Jt
+public import ProverX64V3Clmul.Execute.WalkMem.Leaf
 public meta import ProverX64V3Clmul.Execute.WalkMem.E3.Set.States
 public meta import ProverX64V3Clmul.Execute.WalkMem.Jt
 public import Elf.X64.Sym.WalkCmd
@@ -28,6 +29,17 @@ public theorem ent_leaves : wEnt.S0.mem = [] ∧ wEnt.S0.reg .rsp = some (.ptr 0
     wEnt.S1.mem = [⟨0, 1048, 8, .reg .r14⟩, ⟨0, 1040, 8, .reg .rbp⟩, ⟨0, 1032, 8, .reg .rbx⟩] ∧
     wEnt.S1.reg .r15 = some (.un .trunc .W32 aSym) ∧ wEnt.S1.reg .rsp = some (.ptr 0 8) ∧
     wEnt.S1.reg .rax = some (.ptr 2 0) := by
+  decide +kernel
+
+/-- The entry's spills: `k`'s lanes (RBX, RBP, R14, kept) to the frame's `1024`, `1032`, `1040`
+(region `0`'s `[1032, 1056)`), off the locals and what `Held` reads (`frameFree`). -/
+public theorem ent_spills : writesWithin wEnt.S1 [(0, 1032, 1056)] = true ∧
+    frameFree false [] [(0, 1032, 1056)] = true ∧
+    (∀ i < 8, findWrite 0 (1032 + i) wEnt.S1.mem = some (.reg .rbx, i)) ∧
+    (∀ i < 8, findWrite 0 (1040 + i) wEnt.S1.mem = some (.reg .rbp, i)) ∧
+    (∀ i < 8, findWrite 0 (1048 + i) wEnt.S1.mem = some (.reg .r14, i)) ∧
+    wEnt.S1.reg .rbx = some (.reg .rbx) ∧ wEnt.S1.reg .rbp = some (.reg .rbp) ∧
+    wEnt.S1.reg .r14 = some (.reg .r14) ∧ wEnt.S1.reg .rdx = some aSym := by
   decide +kernel
 
 sym_walk wErr := run code jt [] 3653 sNone
