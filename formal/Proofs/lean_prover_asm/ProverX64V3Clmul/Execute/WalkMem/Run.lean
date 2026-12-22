@@ -184,25 +184,23 @@ theorem op_step (hok : ∀ t : Fin 6, OpOk t) (hpl : Placed ExecuteMem.code k) {
   obtain ⟨s, m1, r1, op, pass, hf, hop, hfrom, hks, hes, pre, acc, hpc⟩ := hS
   rw [state_eta hpc]
   refine (hok ⟨opTag op, opTag_lt op⟩ k hpl c s L op st.data rfl pre).mono fun st' hpost ↦ ?_
-  obtain ⟨hkeep, hpost⟩ := hpost
+  obtain ⟨-, hpost⟩ := hpost
   have hregs := fold_regs hf
   have hm : s.mem = (opFrom m1 r1).1 := (Prod.mk.inj hfrom).1
   have hr : s.r = (opFrom m1 r1).2 := (Prod.mk.inj hfrom).2
   have hpc0 : s.r.pc = s0.r.pc := by rw [hr]; exact hregs.1
   have hst0 : s.r.steps = s0.r.steps := by rw [hr]; exact hregs.2.2
   have hlim : s0.r.steps < maxSteps := pass.lim.2 ▸ pass.lim.1
-  rcases hpost with ⟨s', hon', hst, hrun, hes', hpc', hrdi, hpc1, hfp, -, hcnt⟩ |
+  rcases hpost with ⟨s', hon', hst, hrun, hes', hpc', hrdi, hpc1, hfp, h1232, hcnt⟩ |
     ⟨s', r', hon', hst, hrun, hsr, hes', hpc', hregs', hpclt, hfplt, hcnt⟩ |
     ⟨hpc', s', eb, f, hon', hst, herr, hrun⟩ | hstop
   · -- the back edge
     rw [hks, hm, hr] at hrun
     obtain ⟨hw, he⟩ := walk_pass (prog := c.prog) pass.head pass.notReached hlim hf hop hrun
     refine .inl ⟨hpc', s', pass, ⟨hw.symm.trans pass.rel.1, ?_⟩, hon', acc.step pre.on hst,
-      by rw [hrdi, hpc0], by rw [hpc1, hpc0], hfp, ?_, hst0 ▸ hcnt⟩
+      by rw [hrdi, hpc0], by rw [hpc1, hpc0], hfp, hst0 ▸ h1232, hst0 ▸ hcnt⟩
     · rw [pass.rel.2, he, hes', hes, hm, hr, List.append_assoc]
       rfl
-    · have := pre.iter.keep hkeep
-      rwa [hpc0, hst0, show s.r.fp = s0.r.fp by rw [hr]; exact hregs.2.1] at this
   · -- the head
     rw [hks, hm, hr] at hrun
     obtain ⟨hw, he⟩ := walk_pass (prog := c.prog) pass.head pass.notReached hlim hf hop hrun

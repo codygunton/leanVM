@@ -302,6 +302,11 @@ too). -/
 def KeepsLocals (c : Ctx) (hl : Bool) (m m' : MachineData) : Prop :=
   ∀ p, slotBytes c p ∨ iterBytes c p ∨ (hl ∧ hintLoopBytes c p) → m'.dmem.get? p = m.dmem.get? p
 
+/-- An op handler leaves the fixed locals (the iteration's it may reuse: the loop's head writes
+them again). -/
+def KeepsSlots (c : Ctx) (m m' : MachineData) : Prop :=
+  ∀ p, slotBytes c p → m'.dmem.get? p = m.dmem.get? p
+
 /-! ## The hint handlers -/
 
 /-- **At a hint handler's entry**, the hint `h` the `i`th of `n` at `hp + 40 i` in the plan's list
@@ -390,10 +395,10 @@ and the step's row is handed the trace (`emitOf`); then either at the back edge 
 (5720), EDI the pc, the loop in `s'` with that model, `r'`'s pc the next one; or at the loop's head
 (126), its registers, `s'` with the step counted; the new pc and `fp` `u32`s, the counts in range
 (`CountsOk`, the step counted); or at the error
-exit with `runOp` failing; each a `Step`, the fixed locals kept. -/
+exit with `runOp` failing; each a `Step`, the fixed locals kept (`KeepsSlots`). -/
 def OpPost [Host] (c : Ctx) (k : Nat) (s : LS) (L : Nat) (op : Op) (m : MachineData)
     (st : MachineState) : Prop :=
-  KeepsLocals c false m st.data ∧
+  KeepsSlots c m st.data ∧
   ((∃ s' : LS, On c s' L st.data ∧ Step c s s' [] m st.data ∧
       runOp c.plan s.ks s.mem s.r op = .ok (s'.mem, s'.r, s'.ks) ∧
       s'.es = s.es ++ [ProverAsm.Model.Execute.emitOf c.prog s.mem s.r op] ∧
