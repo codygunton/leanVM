@@ -58,7 +58,7 @@ theorem copy_ret (hp : Placed code k) (hdk : DfKept) (C : NCtx c) (hcpy : Memcpy
     ((hm1.regs _ _ hrsi1).trans (ptr_eval 128))
     (by rw [show reg st1.data .rdx = _ from hm1.regs _ _ hrdx1]; rfl)
     (fun i hi ↦ cr1.fr.1 _ (C.heap.2.1 i hi)) (fun i hi ↦ cr1.stk_mapped C (hlocfr i hi).1) hon
-    (by unfold NoWrap; omega) (by unfold Apart; rw [hlocn]; omega) (by unfold Apart; omega) hpc1
+    (by unfold NoWrap; omega) (by unfold Apart; rw [hlocn]; omega) (by unfold Apart; omega) (by omega) hpc1
     fun st2 hpc2 hrsp2 hdf2 hsv2 hk2 hcp2 hso2 ↦ ?_
   -- The table copied to `out`.
   have hblk : ∀ q, InRegions (h.blocks (tNew c)) q → ¬ InRange c.out 648 q ∧ ¬ scratch st1.data c.S q :=

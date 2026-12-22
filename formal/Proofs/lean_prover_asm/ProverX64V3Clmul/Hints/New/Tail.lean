@@ -329,7 +329,7 @@ theorem tail_step (hp : Placed code k) (hdk : DfKept) (C : NCtx c)
     (by unfold NoWrap; rw [fr_off C (by decide)]; omega)
     (by unfold NoWrap; rw [fr_off C (by decide)]; omega)
     (by unfold Apart; rw [fr_off C (by decide), fr_off C (by decide)]; omega)
-    (by unfold Apart; rw [fr_off C (by decide)]; omega) hpc5
+    (by unfold Apart; rw [fr_off C (by decide)]; omega) (by rw [fr_off C (by decide)]; omega) hpc5
     fun st6 hpc6 hrsp6 hdf6 hsv6 hk6 hcp6 hso6 ↦ ?_
   -- After the copy.
   have hfr6 : ∀ q, FrameByte c q ∨ InRegions B4 q → ¬ scratch st5.data c.S q := fun q hq hs ↦ by

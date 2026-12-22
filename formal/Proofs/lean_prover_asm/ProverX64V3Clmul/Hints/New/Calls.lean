@@ -162,7 +162,8 @@ theorem memcpy_call (C : NCtx c) (hcpy : MemcpySpec c.S) {σ : RtState} {B : Lis
     (hdf : st.data.df = false) {dst src : BitVec 64} {n : Nat} (hrdi : reg st.data .rdi = dst)
     (hrsi : reg st.data .rsi = src) (hrdx : (reg st.data .rdx).toNat = n)
     (hmd : Mapped st.data.dmem dst n) (hms : Mapped st.data.dmem src n) (hnd : NoWrap dst n)
-    (hns : NoWrap src n) (hds : Apart dst n src n) (hdr : Apart dst n c.base 8) {env : Env}
+    (hns : NoWrap src n) (hds : Apart dst n src n) (hdr : Apart dst n c.base 8)
+    (hdst : c.base.toNat ≤ dst.toNat ∨ dst.toNat + n ≤ (rspOf c.m0).toNat - c.N) {env : Env}
     {next : Int64} (hpc : PcOk env (.call "memcpy") next st) {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = next → rspOf st'.data = c.base + 8#64 → st'.data.df = false →
       (∀ r, calleeSaved r = true → st'.data.regs.get64 r = st.data.regs.get64 r) →
@@ -185,7 +186,7 @@ theorem memcpy_call (C : NCtx c) (hcpy : MemcpySpec c.S) {σ : RtState} {B : Lis
   · rw [hsod _ fun h ↦ ?_]
     · exact hbytes i hi
     · have hb := C.base_toNat; have := C.T; have := C.top; have := c.N_eq; have := c.S_eq
-      simp only [bytesOf, List.length_map, List.length_range] at hi
+      simp only [NativeRustcX64.bytesOf, List.length_map, List.length_range] at hi
       unfold Apart at hdr
       unfold NoWrap at hnd
       rw [scratch_iff (by rw [hr]; omega), hr, toNat_add_of_lt (by omega)] at h
