@@ -17,7 +17,7 @@ namespace ProverAsm.Witness.X64.Glue.Announce
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverAsm.Runtime.Fragment
 open ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Glue ProverAsm.Statement.TranscriptTier
 open ProverAsm.Commit.X64.Keep (byteOf_digit)
-open ProverAsm.Transcript.X64Tier (inRange_add)
+open ProverAsm.Transcript.X64Tier (inRange_add Disjoint.head_apart Apart.symm Apart.sub)
 
 @[expose] public section
 
@@ -39,7 +39,7 @@ def startG (x : Ctx) (j : Nat) : BitVec 64 :=
   if j = 18 then BitVec.ofNat 64 (x.fw0 472) else
   if j = 19 then reg x.m0 .rbp + 184#64 else
   if j < 22 then 0 else
-  if j < 30 then BitVec.ofNat 64 (x.words.getD (j - 22) 0) else
+  if j < 30 then BitVec.ofNat 64 (x.fw0 (Ctx.scalarOffs.getD (j - 22) 0)) else
   if j < 34 then (x.pi.toList.getD (j - 30) 0).toBitVec else
   if j < 38 then (x.iv.toList.getD (j - 34) 0).toBitVec else
   if j = 52 then BitVec.ofNat 64 (x.fw0 1976) else
@@ -53,13 +53,21 @@ def PS (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
     g 18 = BitVec.ofNat 64 (x.fw0 472) ∧ g 19 = reg x.m0 .rbp + 184#64 ∧
     g 52 = BitVec.ofNat 64 (x.fw0 1976) ∧ g 53 = BitVec.ofNat 64 (x.fw0 1984) ∧ Rt0 x d
 
+omit [Kraken.Labels] in
+/-- A scalar's word, without unfolding the frame's words (the kernel would). -/
+theorem words_getD (x : Ctx) {i : Nat} (hi : i < 8) : x.words.getD i 0 = x.fw0 (Ctx.scalarOffs.getD i 0) := by
+  have h : i < Ctx.scalarOffs.length := by rw [show Ctx.scalarOffs.length = 8 from rfl]; exact hi
+  rw [Ctx.words, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem h, Option.map_some,
+    Option.getD_some, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h, Option.getD_some]
+
+omit [Kraken.Labels] in
 theorem getD_toList {v : Vector UInt64 4} {i : Nat} (hi : i < 4) : v.toList.getD i 0 = v[i] := by
   rw [List.getD_eq_getElem?_getD, Vector.getElem?_toList, Vector.getElem?_eq_getElem hi, Option.getD_some]
 
 theorem startG_PS {x : Ctx} (hx : Ok x) : PS x (startG x) x.m0 := by
   refine ⟨hx.pre.1, fun i hi ↦ ?_, fun i hi ↦ ?_, fun i hi ↦ ?_, rfl, rfl, rfl, rfl, hx.rtB0⟩
   · simp only [startG, show ¬ 22 + i < 18 by omega, show 22 + i ≠ 18 by omega, show 22 + i ≠ 19 by omega,
-      show ¬ 22 + i < 22 by omega, show 22 + i < 30 by omega, ↓reduceIte, Nat.add_sub_cancel_left]
+      show ¬ 22 + i < 22 by omega, show 22 + i < 30 by omega, ↓reduceIte, Nat.add_sub_cancel_left, words_getD x hi]
   · simp only [startG, show ¬ 30 + i < 18 by omega, show 30 + i ≠ 18 by omega, show 30 + i ≠ 19 by omega,
       show ¬ 30 + i < 22 by omega, show ¬ 30 + i < 30 by omega, show 30 + i < 34 by omega, ↓reduceIte,
       Nat.add_sub_cancel_left, getD_toList hi]
@@ -72,6 +80,7 @@ end
 section
 variable [Host] {k : Nat} {x : Ctx}
 
+omit [Host] in
 /-- The start's regions: the frame from RSP − 8, the public input, the IV. -/
 theorem s0_regions (x : Ctx) : s0.regions (startG x) =
     [(fragBase x.m0, 2896), (BitVec.ofNat 64 (x.fw0 472), 48), (reg x.m0 .rbp + 184#64, 32)] := rfl
@@ -81,12 +90,14 @@ theorem frame_byte (hx : Ok x) {o : Nat} (ho : o + 8 ≤ 2888) {t : Nat} (ht : t
     x.m0.dmem.get? (fragBase x.m0 + BitVec.ofNat 64 (o + 8 + t)) = some (byteOf (BitVec.ofNat 64 (x.fw0 o)) t) := by
   have hm : Mapped x.m0.dmem (frameAt x.m0 o) 8 := fun i hi ↦ by
     have := hx.ff.mapped hx.stk hx.S8 (o + 8 + i) (by omega)
-    rwa [fragBase_add _ (by omega), show o + 8 + i - 8 = o + i by omega, ← addr_add] at this
-  rw [fragBase_add _ (by omega), show o + 8 + t - 8 = o + t by omega, ← addr_add]
-  rw [show rspOf x.m0 + BitVec.ofNat 64 o = frameAt x.m0 o from rfl, get?_of_word hm ht,
-    ProverAsm.Witness.X64.Lanes.Call.word_eq hm]
+    rw [← addr_add, fragBase_add _ (by omega), show o + 8 - 8 = o by omega] at this
+    exact this
+  rw [← addr_add, fragBase_add _ (by omega), show o + 8 - 8 = o by omega]
+  show x.m0.dmem.get? (frameAt x.m0 o + _) = _
+  rw [get?_of_word hm ht, ProverAsm.Witness.X64.Lanes.Call.word_eq hm]
   rfl
 
+omit [Host] in
 /-- A `WordAt` word's bytes. -/
 theorem wordAt_byteOf {d : DataMem} {a : BitVec 64} {v : Nat} (h : WordAt d a 8 v) (hv : v < 2 ^ 64) {t : Nat}
     (ht : t < 8) : d.get? (a + BitVec.ofNat 64 t) = some (byteOf (BitVec.ofNat 64 v) t) := by
@@ -100,19 +111,16 @@ theorem start_at (hx : Ok x) :
   have hpim := hx.readsMapped _ hx.pi_mem
   have hivm := hx.readsMapped _ hx.iv_mem
   have hd := hx.disj
-  have hbig : ∀ r ∈ proveAnnounceLoc.reads x.m0, Apart (fragBase x.m0) 2896 r.1 r.2 := fun r hr ↦ by
-    have h := Disjoint.head_apart hd r (List.mem_append_left _ hr)
-    have h0 := hx.r0
-    have hfb := fragBase_toNat (m := x.m0) (by have := hx.S8; simp only [Ctx.r0] at h0; omega)
-    have hbt := hx.big_toNat
-    unfold Apart at h ⊢
-    rw [hfb]
-    simp only [Ctx.r0] at *
-    omega
+  have h0 := hx.r0
+  have hS8 := hx.S8
+  have hfb : (fragBase x.m0).toNat = x.r0.toNat - 8 := fragBase_toNat (by simp only [Ctx.r0] at *; omega)
+  have hbt := hx.big_toNat
+  have hbig : ∀ r ∈ proveAnnounceLoc.reads x.m0, Apart (fragBase x.m0) 2896 r.1 r.2 := fun r hr ↦
+    Apart.sub (Disjoint.head_apart hd r (List.mem_append_left _ hr)) (by rw [hbt, hfb]; omega) (by rw [hbt, hfb]; omega)
   have hpiiv : Apart (BitVec.ofNat 64 (x.fw0 472)) 48 (reg x.m0 .rbp + 184#64) 32 := by
     have h := hd.2
     simp only [AnnounceLoc.reads, proveAnnounceLoc, List.cons_append, List.pairwise_cons] at h
-    exact ProverAsm.Transcript.X64Tier.Apart.symm (h.2.1.1 _ (by simp))
+    exact Apart.symm (h.2.1 _ List.mem_cons_self)
   have hreg : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (s0.regions (startG x))[r]? = some (b, n) →
       (r = 0 ∧ b = fragBase x.m0 ∧ n = 2896) ∨ (r = 1 ∧ b = BitVec.ofNat 64 (x.fw0 472) ∧ n = 48) ∨
         (r = 2 ∧ b = reg x.m0 .rbp + 184#64 ∧ n = 32) := by
@@ -133,16 +141,19 @@ theorem start_at (hx : Ok x) :
       · exact hfm i hi
       · exact hpim.1 i hi
       · exact hivm.1 i hi
-    · rcases hreg r b n hr with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ <;>
+    · have hpi' : Apart (fragBase x.m0) 2896 (BitVec.ofNat 64 (x.fw0 472)) 48 := hbig _ hx.pi_mem
+      have hiv' : Apart (fragBase x.m0) 2896 (reg x.m0 .rbp + 184#64) 32 := hbig _ hx.iv_mem
+      rcases hreg r b n hr with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ <;>
         rcases hreg r' b' n' hr' with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩
-      all_goals first
-        | exact absurd rfl hne
-        | exact hbig _ hx.pi_mem
-        | exact hbig _ hx.iv_mem
-        | exact ProverAsm.Transcript.X64Tier.Apart.symm (hbig _ hx.pi_mem)
-        | exact ProverAsm.Transcript.X64Tier.Apart.symm (hbig _ hx.iv_mem)
-        | exact hpiiv
-        | exact ProverAsm.Transcript.X64Tier.Apart.symm hpiiv
+      · exact absurd rfl hne
+      · exact hpi'
+      · exact hiv'
+      · exact Apart.symm hpi'
+      · exact absurd rfl hne
+      · exact hpiiv
+      · exact Apart.symm hiv'
+      · exact Apart.symm hpiiv
+      · exact absurd rfl hne
   have hb0 : (s0.envAt k (startG x) x.m0).base 0 = fragBase x.m0 := rfl
   have hb1 : (s0.envAt k (startG x) x.m0).base 1 = BitVec.ofNat 64 (x.fw0 472) := rfl
   have hb2 : (s0.envAt k (startG x) x.m0).base 2 = reg x.m0 .rbp + 184#64 := rfl
@@ -173,10 +184,9 @@ theorem start_at (hx : Ok x) :
     rw [hb2, hs, ← addr_add]
     exact wordAt_byteOf hw hv ht
   have hpiv : ∀ i (hi : i < 4), (x.pi[i].toBitVec : BitVec 64) = BitVec.ofNat 64 x.pi[i].toNat := fun i hi ↦ by
-    rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]; rfl
+    show _ = BitVec.ofNat 64 (BitVec.toNat _); rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
   have hivv : ∀ i (hi : i < 4), (x.iv[i].toBitVec : BitVec 64) = BitVec.ofNat 64 x.iv[i].toNat := fun i hi ↦ by
-    rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]; rfl
-  have hfwo : x.fw0 472 = x.fw0 472 := rfl
+    show _ = BitVec.ofNat 64 (BitVec.toNat _); rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
   refine ⟨rfl, hfix, hwf, Cut2.match_of (fun q hq ↦ ?_) (fun w hw i hi ↦ ?_) (fun q hq ↦ by simp [s0] at hq)
     (fun q hq ↦ ?_) (fun q hq ↦ by simp [s0] at hq) (fun q hq ↦ by simp [s0] at hq),
     Kept.refl _, SameOutside.refl _ _, fun r b n hr _ i hi hO ↦ ?_, fun r hr ↦ by simp [s0] at hr, startG_PS hx⟩
@@ -186,17 +196,44 @@ theorem start_at (hx : Ok x) :
       rw [hb0]
       exact (BitVec.sub_add_cancel _ _).symm
     · exact (hfix.regs .rbp).symm
-  · have hlt : ∀ i, i < 8 → x.words.getD i 0 < 2 ^ 64 := fun i _ ↦ by
-      simp only [Ctx.words, Ctx.fw0, frameWord, List.getD_eq_getElem?_getD, List.getElem?_map]
-      cases (Ctx.scalarOffs[i]?) <;> simp [ProverAsm.Runtime.wordOf_lt]
-    simp only [s0, inW, List.cons_append, List.singleton_append, List.mem_cons, List.mem_append,
-      List.not_mem_nil, or_false] at hw
-    sorry
+  · have h0 : ∀ a : BitVec 64, a + BitVec.ofNat 64 0 = a := fun a ↦ by
+      rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
+    have hp : ∀ j (hj : j < 4), (Sym.var (30 + j)).eval (s0.envAt k (startG x) x.m0) =
+        BitVec.ofNat 64 x.pi[j].toNat := fun j hj ↦ by
+      show startG x (30 + j) = _; rw [hpi j hj, hpiv j hj]
+    have hv : ∀ j (hj : j < 4), (Sym.var (34 + j)).eval (s0.envAt k (startG x) x.m0) =
+        BitVec.ofNat 64 x.iv[j].toNat := fun j hj ↦ by
+      show startG x (34 + j) = _; rw [hiv j hj, hivv j hj]
+    have hpi0 : WordAt x.m0.dmem (BitVec.ofNat 64 (x.fw0 472) + BitVec.ofNat 64 0) 8 x.pi[0].toNat := by
+      rw [h0]; exact hpiA.1
+    simp only [s0, inW, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hw
+    rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+      rfl | rfl | rfl | rfl | rfl
+    · exact hfw 2104 (by omega) (j := 22) rfl i hi
+    · exact hfw 2056 (by omega) (j := 23) rfl i hi
+    · exact hfw 2064 (by omega) (j := 24) rfl i hi
+    · exact hfw 2072 (by omega) (j := 25) rfl i hi
+    · exact hfw 2080 (by omega) (j := 26) rfl i hi
+    · exact hfw 2088 (by omega) (j := 27) rfl i hi
+    · exact hfw 2096 (by omega) (j := 28) rfl i hi
+    · exact hfw 136 (by omega) (j := 29) rfl i hi
+    · exact hpw 0 (by omega) hpi0 (UInt64.toNat_lt _) (hp 0 (by omega)) i hi
+    · exact hpw 8 (by omega) hpiA.2.1 (UInt64.toNat_lt _) (hp 1 (by omega)) i hi
+    · exact hpw 16 (v := 0) (by omega) hpiA.2.2.1 (by decide) (s := .lit 0) rfl i hi
+    · exact hpw 24 (by omega) hpiA.2.2.2.1 (UInt64.toNat_lt _) (hp 2 (by omega)) i hi
+    · exact hpw 32 (by omega) hpiA.2.2.2.2.1 (UInt64.toNat_lt _) (hp 3 (by omega)) i hi
+    · exact hpw 40 (v := 0) (by omega) hpiA.2.2.2.2.2 (by decide) (s := .lit 0) rfl i hi
+    · exact hiw 0 (by omega) (hivA 0 (by omega)) (UInt64.toNat_lt _) (hv 0 (by omega)) i hi
+    · exact hiw 8 (by omega) (hivA 1 (by decide)) (UInt64.toNat_lt _) (hv 1 (by omega)) i hi
+    · exact hiw 16 (by omega) (hivA 2 (by decide)) (UInt64.toNat_lt _) (hv 2 (by omega)) i hi
+    · exact hiw 24 (by omega) (hivA 3 (by decide)) (UInt64.toNat_lt _) (hv 3 (by omega)) i hi
+    · exact hfw 472 (by omega) (j := 18) rfl i hi
+    · exact hfw 1976 (by omega) (j := 52) rfl i hi
+    · exact hfw 1984 (by omega) (j := 53) rfl i hi
   · simp only [s0, List.mem_singleton] at hq
     subst hq
     show startG x Reg64.rbp.idx = (s0.envAt k (startG x) x.m0).base 2 + BitVec.ofInt 64 (-184)
-    rw [hb2, hfix.regs .rbp, BitVec.add_assoc]
-    rfl
+    rw [hb2, hfix.regs .rbp, BitVec.add_assoc, show 184#64 + BitVec.ofInt 64 (-184) = 0#64 from rfl, BitVec.add_zero]
   · have hn : n ≤ 2896 := by
       rcases hreg r b n hr with ⟨-, -, rfl⟩ | ⟨-, -, rfl⟩ | ⟨-, -, rfl⟩ <;> omega
     rcases hreg r b n hr with ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩
