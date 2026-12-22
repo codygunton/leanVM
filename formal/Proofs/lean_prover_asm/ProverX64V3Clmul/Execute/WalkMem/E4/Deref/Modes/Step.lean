@@ -237,9 +237,9 @@ theorem modesOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hlink : MemLinkSpec r
     (hext : MemExtendSpec rt S) (hnote : MemNoteSpec rt S) : ModesOk K rt S := by
   intro k hpl c s0 L o1 o2 o3 mode m0 a2 s m hK hrt hS h0 hA
   subst hK hrt hS
-  have c3 : Cell3Ok c := cell3_ok hgrow hlink hconf hspread babyBlocksPos
+  have c3 : Cell3Ok c := cell3_ok hgrow hlink hconf hspread
   exact modes_step hpl h0 hA hlink hext babyBlocksPos
-    (cell2_ok hgrow hlink hconf hspread babyBlocksPos c3) c3 (pow_ok hnote hgrow hconf hspread)
+    (cell2_ok hgrow hlink hconf hspread c3) c3 (pow_ok hnote hgrow hconf hspread)
 
 end
 

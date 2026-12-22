@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Modes.CellPut
 public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Modes.Cell
+public import ProverX64V3Clmul.Execute.WalkMem.BabyBlocks
 import ProverAsm.Heavy
 
 /-!
@@ -364,8 +365,7 @@ theorem cell_read {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0)
 
 /-- **The cell `a2` not written, `a3` covered** (`5190`), from the callees' contracts. -/
 theorem cell3_ok (hgrow : MemGrowSpec c.rt c.S) (hlink : MemLinkSpec c.rt c.S)
-    (hconf : MemConflictSpec c.rt c.S) (hspread : MemSpreadSpec c.rt c.S)
-    (hbaby : BabyBlocksPos) : Cell3Ok c := by
+    (hconf : MemConflictSpec c.rt c.S) (hspread : MemSpreadSpec c.rt c.S) : Cell3Ok c := by
   intro s0 s L m0 o1 a2 a3 k st hpl h0 H hpc hregs hrax h2 hlt
   have h2l : a2 < 2 ^ 32 := by have := H.lt2; unfold maxCells at this; omega
   have h3l : a3 < 2 ^ 32 := by have := H.lt3; unfold maxCells at this; omega
@@ -374,7 +374,7 @@ theorem cell3_ok (hgrow : MemGrowSpec c.rt c.S) (hlink : MemLinkSpec c.rt c.S)
     (read_kinds.2.2.2 _ w6950) w5216 (put_kinds.2 _ w5216) wC6969 (call_leaves _ (by simp)) w6970
     (ret_kinds.2.2.2.1 _ w6970) wC6913 (call_leaves _ (by simp)) w6914 (ret_kinds.2.1 _ w6914)
     w5246 (ret_kinds.2.2.2.2 _ w5246) (by simp) (by simp) hpc hregs hregs.2.2.2.1 hregs.2.1
-    hregs.2.2.1 hrax hlt h3l h2l hgrow hlink hconf hspread hbaby
+    hregs.2.2.1 hrax hlt h3l h2l hgrow hlink hconf hspread babyBlocksPos
     (fun hw ↦ by
       show s.mem.derefCell a2 a3 = _
       rw [derefCell_put3 h2 (by rw [isWritten_of_lt hlt, hw]; rfl), word_of_lt hlt])
@@ -385,8 +385,8 @@ theorem cell3_ok (hgrow : MemGrowSpec c.rt c.S) (hlink : MemLinkSpec c.rt c.S)
 
 /-- **The cell `a2` covered** (`4981`), from the callees' contracts and `Cell3Ok`. -/
 theorem cell2_ok (hgrow : MemGrowSpec c.rt c.S) (hlink : MemLinkSpec c.rt c.S)
-    (hconf : MemConflictSpec c.rt c.S) (hspread : MemSpreadSpec c.rt c.S)
-    (hbaby : BabyBlocksPos) (cell3 : Cell3Ok c) : Cell2Ok c := by
+    (hconf : MemConflictSpec c.rt c.S) (hspread : MemSpreadSpec c.rt c.S) (cell3 : Cell3Ok c) :
+    Cell2Ok c := by
   intro s0 s L m0 o1 a2 a3 k st hpl h0 H hpc hregs hrax hlt
   have h2l : a2 < 2 ^ 32 := by have := H.lt2; unfold maxCells at this; omega
   have h3l : a3 < 2 ^ 32 := by have := H.lt3; unfold maxCells at this; omega
@@ -398,7 +398,7 @@ theorem cell2_ok (hgrow : MemGrowSpec c.rt c.S) (hlink : MemLinkSpec c.rt c.S)
     (read_kinds.2.2.1 _ w6938) w5007 (put_kinds.1 _ w5007) wC5043 (call_leaves _ (by simp)) w5044
     (ret_kinds.2.2.1 _ w5044) wC6868 (call_leaves _ (by simp)) w6869 (ret_kinds.1 _ w6869)
     w5246 (ret_kinds.2.2.2.2 _ w5246) (by simp) (by simp) hpc hregs hregs.2.1 hregs.2.2.2.1
-    hregs.2.2.2.2.2 hrax hlt h2l h3l hgrow hlink hconf hspread hbaby
+    hregs.2.2.2.2.2 hrax hlt h2l h3l hgrow hlink hconf hspread babyBlocksPos
     (fun hw ↦ by
       show s.mem.derefCell a2 a3 = _
       rw [derefCell_put2 (by rw [isWritten_of_lt hlt, hw]; rfl), word_of_lt hlt])

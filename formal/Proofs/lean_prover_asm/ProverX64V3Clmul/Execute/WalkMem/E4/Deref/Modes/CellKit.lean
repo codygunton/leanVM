@@ -230,7 +230,7 @@ theorem ModeRun.store (h0 : On c s0 L m0) (h : ModeRun c s0 L m0 o1 a2 a3 s m) {
     ModeRun c s0 L m0 o1 a2 a3 { s with mem := stored s.mem a v } m' := by
   obtain ⟨hrsp, hww, hw0, hw8, hw16, hcnt, hst⟩ := hS
   obtain ⟨v0, v8, v16⟩ := wordE_lanes hv
-  obtain ⟨hon, hstep, kl⟩ := h.run.on.store_leaf hlt hm hrsp hww (q0 := 1024) (q8 := 1032)
+  obtain ⟨hon, hstep, kl, -⟩ := h.run.on.store_leaf hlt hm hrsp hww (q0 := 1024) (q8 := 1032)
     (q16 := 1040) hw0 hw8 hw16 hcnt hst v0 v8 v16
   have E := h.run.on.cellEnv hlt 0
   have hex : (E3.cellEx s.hm a).map (·.2) = [8, 32] := rfl
