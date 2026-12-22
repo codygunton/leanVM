@@ -22,6 +22,8 @@ namespace ProverX64V3Clmul.Trace.Append
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Clmul.Execute.RowSetAppend
 
+variable {σL : RtState}
+
 @[expose] public section
 
 public section
@@ -35,7 +37,7 @@ variable [Host]
 `tblLayout`, the publication's writes after the call (`pubW`) in no live block and, below `F + 168`,
 in its frame words and the futex wake's stack, what the dispatch leaves (`DState`); or the inline
 path (`PInline`, from `d2`) with the job's invariant and what the dispatch leaves; or a stop. -/
-def XEnd (K0 : Nat) (rt : Runtime) (S Sw Sd : Nat) (m0 : MachineData) (F : BitVec 64)
+def XEnd (K0 : Nat) (rt : Runtime) (S Sw Sd : Nat) (m0 : MachineData) (σL : RtState) (F : BitVec 64)
     (K Z Kr : BitVec 64 → Prop) (B : List (BitVec 64 × Nat)) (Q : Parts) (start : Nat) (tls sf tb : BitVec 64)
     (c0 : Nat) (cp0 : Nat → BitVec 64) (hc0 : VecHdr) (src : Nat → Nat → BitVec 64)
     (bytes : Nat → Nat → UInt8) (cell : BitVec 64) (T w0 : Nat) (st : MachineState) : Prop :=
@@ -46,12 +48,12 @@ def XEnd (K0 : Nat) (rt : Runtime) (S Sw Sd : Nat) (m0 : MachineData) (F : BitVe
       (tblLayout F Q start hv.ptr dp (chunksOf (start + Q.rowsBefore Q.P 0)) cp src bytes) st.data.dmem ∧
     (∀ q, pubW .xor F Sw (xorIt tb) p wp T d2 q → ¬ InLive σ' q ∧
       (low F S q → frameW .xor F q ∨ wakeSt F Sw q)) ∧
-    DState .xor rt S m0 F K Z Kr B Q start tls sf c0 cp0 hc0 σT hv dT σ hc cp dp dC st.data.dmem) ∨
+    DState .xor rt S m0 σL F K Z Kr B Q start tls sf c0 cp0 hc0 σT hv dT σ hc cp dp dC st.data.dmem) ∨
   (∃ σT hv dT σ hc cp dp dC σ' d2, XCall F Sw σ σ' dC d2 ∧
     PInline .xor F (xorIt tb) (Q.idx Q.P 0) (chunksOf (start + Q.rowsBefore Q.P 0)) dp T d2 st ∧
     AppendInv Tbl.xor.kind
       (tblLayout F Q start hv.ptr dp (chunksOf (start + Q.rowsBefore Q.P 0)) cp src bytes) st.data.dmem ∧
-    DState .xor rt S m0 F K Z Kr B Q start tls sf c0 cp0 hc0 σT hv dT σ hc cp dp dC st.data.dmem) ∨
+    DState .xor rt S m0 σL F K Z Kr B Q start tls sf c0 cp0 hc0 σT hv dT σ hc cp dp dC st.data.dmem) ∨
   AtStop st
 
 /-- **The `XOR` table's dispatch, from part `0`'s head or the tasks' end to `drain`'s call**: under
@@ -71,17 +73,17 @@ theorem xor_dispatch {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {S Sw Sd
     (hj : JobSrc .xor m0 B Q start hc0 c0 cp0 src bytes)
     (he : PubEntry .xor S Sw Sd F (xorIt tb) cell T w0 σE Kr m0.dmem) (hx : XTls Kr m0.dmem)
     {st : MachineState}
-    (h : TOut .xor (K0 + Tbl.xor.tOff) rt S m0 F K Z B Q start tls sf 0 st ∨
-      TEnd .xor (K0 + Tbl.xor.tOff) rt S m0 F K Z B Q start tls sf st) :
+    (h : TOut .xor (K0 + Tbl.xor.tOff) rt S m0 σL F K Z B Q start tls sf 0 st ∨
+      TEnd .xor (K0 + Tbl.xor.tOff) rt S m0 σL F K Z B Q start tls sf st) :
     Eventually (step1 Host.exe)
-      (XEnd K0 rt S Sw Sd m0 F K Z Kr B Q start tls sf tb c0 cp0 hc0 src bytes cell T w0) st := by
+      (XEnd K0 rt S Sw Sd m0 σL F K Z Kr B Q start tls sf tb c0 cp0 hc0 src bytes cell T w0) st := by
   have hp := Tbl.xor.tseg_placed hcode
   obtain ⟨ks, k1, k2, k3, hps, hp1, hp2, hp3⟩ := Tbl.xor.tab_at hcode
   have hpp := Tbl.pseg_placed .xor hcode
   have hpw := Tbl.wseg_placed .xor hcode
   set C := chunksOf (start + Q.rowsBefore Q.P 0) with hC
   have hparts : Eventually (step1 Host.exe)
-      (fun st' ↦ TEnd .xor (K0 + Tbl.xor.tOff) rt S m0 F K Z B Q start tls sf st' ∨ AtStop st') st :=
+      (fun st' ↦ TEnd .xor (K0 + Tbl.xor.tOff) rt S m0 σL F K Z B Q start tls sf st' ∨ AtStop st') st :=
     h.elim (part_loop .xor hp hy hgrow _ 0 rfl st) fun h ↦ .done _ (.inl h)
   refine Eventually.bind hparts fun st1 h1 ↦ ?_
   rcases h1 with h1 | h1
@@ -100,7 +102,7 @@ theorem xor_dispatch {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {S Sw Sd
       DstAt .xor σ dp C cp st3.data.dmem →
       PStart .xor (K0 + Tbl.xor.pOff) F (xorIt tb) (Q.idx Q.P 0) C dp st3.data.dmem st3 →
       Eventually (step1 Host.exe)
-        (XEnd K0 rt S Sw Sd m0 F K Z Kr B Q start tls sf tb c0 cp0 hc0 src bytes cell T w0) st3 := by
+        (XEnd K0 rt S Sw Sd m0 σL F K Z Kr B Q start tls sf tb c0 cp0 hc0 src bytes cell T w0) st3 := by
     intro st3 σ hc cp dp hs hd hst
     set dC := st3.data.dmem
     have ht3 : TasksAt F hv (Q.idx Q.P 0) dC :=

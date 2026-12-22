@@ -358,7 +358,7 @@ theorem link_step (hpre : AppendPre rt S Sw Sd A m0) {tb : Tbl} (hk : tb ≠ .ke
     {st1 : MachineState} (hpc1 : st1.pc = Host.addrOf (K0 + tb.bt.nxt))
     (hat : BAt rt S σ X m X.Freed (X.liveAfter σ.live) st1.data) :
     ∃ σ', Link rt S tb.next.idx A m0 σ' st1.data.dmem ∧
-      DEntry tb.next K0 rt S Sw Sd (A.dg tb.next st1.data) st1 := by
+      DEntry tb.next K0 rt S Sw Sd (A.dg tb.next st1.data) σ' st1 := by
   have hidx : tb.next.idx = tb.idx + 1 := tb.idx_next hk
   obtain ⟨⟨hrsp, hdf, hmem, ⟨σ', hfr, hlive⟩, -⟩, hrbx, hr14⟩ := hat
   set d := st1.data with hd
@@ -586,7 +586,7 @@ theorem link_step (hpre : AppendPre rt S Sw Sd A m0) {tb : Tbl} (hk : tb ≠ .ke
       (hpre.len _).of_agree fun i hi ↦ hfp' _ (hlenFP i hi), hpre.lenNw _,
       fun i hi hlow ↦ hKlow tb.next _ (hpre.fpK _ _ (hlenFP i hi)) hlow,
       by rw [hpre.P]; exact hfw (by omega) hl.wP, by rw [hent]; exact hfw (by omega) (hl.wlast hle),
-      hfw (by omega) htls, hfw (by omega) hsf, σ', ?_⟩
+      hfw (by omega) htls, hfw (by omega) hsf, ?_⟩
     · rw [hpc1, Tbl.bt_nxt tb hk]
       rfl
     exact
@@ -601,14 +601,19 @@ theorem link_step (hpre : AppendPre rt S Sw Sd A m0) {tb : Tbl} (hk : tb ≠ .ke
         zLive := fun q ⟨t, ht, hz⟩ ↦ hL.zLive t (by omega) q hz
         bLive := fun b hb ↦ by
           obtain ⟨t, ht, hbt⟩ := A.of_mem_Bd hb
-          exact hL.bLive t (by omega) b hbt }
+          exact hL.bLive t (by omega) b hbt
+        laL := hfr.2.2.1
+        liveL := fun _ h ↦ h
+        ownL := fun _ h ↦ .inl h
+        growL := fun _ h hn ↦ absurd h hn
+        freshT := fun q ⟨b, hb, _⟩ ↦ by simp [VecHdr.block] at hb }
 
 /-- **From a table's join's end to the next table's dispatch**: `between_spec`, then the next
 table's hypotheses with the canonical ghosts, the link before it (`link_step`). -/
 theorem link_next (hcode : Placed code K0) (hfree : FreeSpec rt S) (hpre : AppendPre rt S Sw Sd A m0)
     {tb : Tbl} (hk : tb ≠ .kec) {st : MachineState} (h : BJoin tb K0 rt S A m0 st) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ σ, Link rt S tb.next.idx A m0 σ st'.data.dmem ∧
-      DEntry tb.next K0 rt S Sw Sd (A.dg tb.next st'.data) st') st := by
+      DEntry tb.next K0 rt S Sw Sd (A.dg tb.next st'.data) σ st') st := by
   obtain ⟨hpc, σ, X, hH, hXF, hXsf, hXtls, hb, hl, hW, hWm, hFr⟩ := h
   exact (between_spec hfree (tb.bt_ok hk) hcode (by rw [hH, tb.bt_H hk]) hb (by rw [hpc, tb.bt_off hk])).mono
     fun st1 ⟨hpc1, hat⟩ ↦ link_step hpre hk hXF hXsf hXtls hb hl hW hWm hFr hpc1 hat

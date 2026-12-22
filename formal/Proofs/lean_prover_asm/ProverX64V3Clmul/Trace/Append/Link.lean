@@ -314,19 +314,20 @@ def BJoin (tb : Tbl) (K0 : Nat) (rt : Runtime) (S : Nat) (A : AGhost) (m0 : Mach
         ¬ InScratch (scratchCell (A.tbs i) A.off) (lines i) q)) ∧
     (∀ q, X.W q → AppMay S A m0 q) ∧ ∀ q, X.Freed q → A.Fresh m0 q
 
-/-- **At a table's dispatch's entry** (`TEntry`), with `TableDispatch`'s hypotheses about the entry
-`g.m0`. -/
-def DEntry (tb : Tbl) (K0 : Nat) (rt : Runtime) (S Sw Sd : Nat) (g : DGhost) (st : MachineState) : Prop :=
+/-- **At a table's dispatch's entry** (`TEntry`, the runtime at `σL`), with `TableDispatch`'s
+hypotheses about the entry `g.m0`. -/
+def DEntry (tb : Tbl) (K0 : Nat) (rt : Runtime) (S Sw Sd : Nat) (g : DGhost) (σL : RtState)
+    (st : MachineState) : Prop :=
   THyp tb.H S g.m0 g.F g.K g.Z g.B g.Q g.start ∧
     RTab tb g.m0 g.Kr g.Z g.B g.start (g.sf + BitVec.ofNat 64 tb.H) g.c0 g.cp0 g.hc0 ∧
     JobSrc tb g.m0 g.B g.Q g.start g.hc0 g.c0 g.cp0 g.src g.bytes ∧
     PubEntry tb S Sw Sd g.F g.tls g.cell g.T g.w0 g.σE g.Kr g.m0.dmem ∧
-    TEntry tb (K0 + tb.tOff) rt S g.m0 g.F g.K g.Z g.B g.Q g.start g.tls g.sf st
+    TEntry tb (K0 + tb.tOff) rt S g.m0 σL g.F g.K g.Z g.B g.Q g.start g.tls g.sf st
 
 /-- **The `XOR` table's dispatch's end to its join's end**, under `RowSet::append`'s precondition. -/
 def HJoinX (K0 : Nat) (rt : Runtime) (S Sw Sd : Nat) (A : AGhost) (m0 : MachineData) : Prop :=
   AppendPre rt S Sw Sd A m0 → ∀ st,
-    XEnd K0 rt S Sw Sd m0 A.F (A.Kd .xor) (A.Zd .xor) (A.Krd .xor) (A.Bd .xor) A.Q0 (A.g .xor).start
+    XEnd K0 rt S Sw Sd m0 A.σ0 A.F (A.Kd .xor) (A.Zd .xor) (A.Krd .xor) (A.Bd .xor) A.Q0 (A.g .xor).start
       (ProHyp.tls0 A.F m0) A.sf A.tbk (A.g .xor).c0 (A.g .xor).cp0 (A.g .xor).hc0 (A.g .xor).src
       (A.g .xor).bytes A.cell A.T A.w0 st →
     Eventually (step1 Host.exe) (fun st' ↦ BJoin .xor K0 rt S A m0 st' ∨ AtStop st') st
@@ -336,9 +337,9 @@ path), under `RowSet::append`'s precondition, from the dispatch's entry `st0` wi
 the table (the runtime at `σ`) and the canonical ghosts (`AGhost.dg`). -/
 def HJoin (tb : Tbl) (K0 : Nat) (rt : Runtime) (S Sw Sd : Nat) (A : AGhost) (m0 : MachineData) : Prop :=
   AppendPre rt S Sw Sd A m0 → ∀ (σ : RtState) (st0 st : MachineState),
-    Link rt S tb.idx A m0 σ st0.data.dmem → DEntry tb K0 rt S Sw Sd (A.dg tb st0.data) st0 →
+    Link rt S tb.idx A m0 σ st0.data.dmem → DEntry tb K0 rt S Sw Sd (A.dg tb st0.data) σ st0 →
     (let g := A.dg tb st0.data;
-      DEnd tb K0 rt S Sw Sd g.m0 g.F g.K g.Z g.Kr g.B g.Q g.start g.tls g.sf g.c0 g.cp0 g.hc0 g.src g.bytes
+      DEnd tb K0 rt S Sw Sd g.m0 σ g.F g.K g.Z g.Kr g.B g.Q g.start g.tls g.sf g.c0 g.cp0 g.hc0 g.src g.bytes
         g.cell g.T g.w0 st) →
     Eventually (step1 Host.exe) (fun st' ↦ BJoin tb K0 rt S A m0 st' ∨ AtStop st') st
 
