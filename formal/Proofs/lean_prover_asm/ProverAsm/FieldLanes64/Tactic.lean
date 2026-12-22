@@ -783,8 +783,8 @@ macro_rules
     · field_close_e))
 
 /-- `field_e` for a site that also stores: `hmem` owns the slots of all its stores, in order (stack slots, aligned
-with `hal`, the alignment of `rsp`, if given; or slots through a pointer, `vmovdqu`), and a region the program loads
-after a store (the table, or a pointer's) in its frame (`Holds`). `hpost` takes `r` values stored
+with `hal`, the alignment of `rsp`, if given; or slots through a pointer, `vmovdqu`), and the regions the program
+loads after a store (the table, a pointer's) in its frame (`HoldsL`, read by `holdsAll_of`). `hpost` takes `r` values stored
 as the result's low two coefficients (`0` or `1`), then the `k` other stored `xmm` values, then the `k8` stored
 general registers' values, if any (`movq %r, m`, `All_store_ownedL`). A load after a store reads the table through
 `hmem`, and a stack slot past the stores to other slots. -/
@@ -806,6 +806,7 @@ macro_rules
     let holes8 : Array Term ← (Array.range (k8.map (·.getNat) |>.getD 0)).mapM fun _ => `(_)
     let g ← `(![$holes8,*])
     let args := if holes8.isEmpty then args else args.push g
+    let hH := mkIdent `hHolds
     -- A store of a vector register to an aligned stack slot, with `hal`.
     let aligned ← match hal with
       | some h => `(tactic| refine All_storeAvx_ownedL $hmem (by rw [isAligned_add_of16 $h]; decide) (fun $hmem ↦ ?_))
@@ -814,6 +815,8 @@ macro_rules
     simp -failIfUnchanged only [RegZmms.get, RegZmms.get512, AvxReg.base, AvxWidth.bits,
       Reg64s.get, Reg64s.get64, Reg.base, Reg.offset, Width.bits, take_drop_zero, addrIdx] at $[$hs:ident]*
     simp -failIfUnchanged only [addrIdx] at $hmem:ident
+    have $hH:ident := holdsAll_of $hmem
+    simp +decide only [HoldsAll, Nat.reducePow, true_implies] at $hH:ident
     simp only [$prog:ident, List.ofFn_succ, List.ofFn_zero, List.zipWith_cons_cons,
       List.zipWith_nil_left]
     simp only [List.ofFn_succ, List.ofFn_zero, List.foldl_cons, List.foldl_nil, addrIdx] at $hpost:ident
@@ -822,7 +825,7 @@ macro_rules
         | (field_guard_gstore; refine All_store_ownedL $hmem (fun $hmem ↦ ?_))
         | $aligned:tactic
         | refine All_storeAvx_ownedL_u $hmem (fun $hmem ↦ ?_))
-      (first | field_step_e [$all,*, loadInt_ownedL $hmem] | field_step_e [$all,*])
+      (first | field_step_e [$all,*, $hH:ident _ $hmem] | field_step_e [$all,*])
     rw [Directives.interp]
     refine $hpost _ _ _ $args* ?_ ?_ ?_
     · intro r

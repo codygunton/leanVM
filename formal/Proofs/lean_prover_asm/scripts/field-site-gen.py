@@ -123,6 +123,7 @@ class Machine:
         self.load_widths = {}    # (address key, displacement) -> the byte widths of its loads
         self.load_steps = []     # (address key, displacement, step)
         self.rips = {}           # label -> byte width
+        self.ptr_src = {}        # general register -> the stack displacement it was loaded from, unchanged since
         self.step = 0
 
     # -- registers
@@ -136,6 +137,7 @@ class Machine:
     def wg(self, name, val):
         self.gpr[name] = val
         self.written_g[name] = self.step
+        self.ptr_src.pop(name, None)
 
     def rv(self, reg, lane):
         lanes = self.vec.setdefault(reg, {})
@@ -161,7 +163,10 @@ class Machine:
         if base is None or (disp is not None and not re.fullmatch(r"-?\d+", disp)):
             raise Unhandled("a memory operand of another form")
         key = (fs.GPR[base], fs.GPR[index] if index else None, scale if index else 1)
-        if any(r in self.written_g for r in key[:2] if r):
+        if key[0] in self.ptr_src and not self.forward:
+            # A base the program loaded from a stack slot: the slot's value (`q d`, `addr_str`).
+            key = (("ld", self.ptr_src[key[0]]),) + key[1:]
+        if any(r in self.written_g for r in key[:2] if isinstance(r, str)):
             raise Unhandled("an address register the program writes")
         return key, int(disp or 0)
 
@@ -362,7 +367,10 @@ class Machine:
         elif imm(s) is not None and greg(d):
             self.wg(greg(d), self.dom.const(imm(s) & M64))
         elif mem(s) and greg(d):
+            key, disp = self.address(s) if mem(s)[1] != "rip" else (None, None)
             self.wg(greg(d), self.load(s, 1)[0])
+            if key == ("rsp", None, 1):
+                self.ptr_src[greg(d)] = disp
         elif greg(s) and mem(d) and not self.forward:
             # A general register stored to the stack: a qword slot the program owns.
             m = mem(d)
@@ -1093,13 +1101,15 @@ def finish(site, f, side, tables, m, res, x4, consts, acc=False):
         key == ("rsp", None, 1) and w >= 16 for (key, _), w in m.loads.items())
     if m.stores and len(rips) > 1:
         raise Unhandled("a site that stores and loads two tables")
-    # A load through a pointer after a store reads a region the frame of `hmem` holds (`Holds`), apart from the
-    # owned slots; the frame holds one region, this or the table.
+    # A load through a pointer after a store reads a region the frame of `hmem` holds (`HoldsL`), apart from the
+    # owned slots.
     first_store = min(m.store_steps, default=None)
     held = {(key, disp) for key, disp, st in m.load_steps
             if key != ("rsp", None, 1) and first_store is not None and st > first_store}
-    if len(held) + (1 if m.stores and rips else 0) > 1:
-        raise Unhandled("a site that stores and holds two regions")
+    # A held region apart from the owned slots, or `hmem` would be false.
+    if any(hk == sk and hd < off + 8 * n and off < hd + m.loads[(hk, hd)]
+           for hk, hd in held for (off, n, _), sk in zip(m.stores, m.store_keys)):
+        raise Unhandled("a load of a slot the program stores to later")
     return dict(x4=False, vecs=vecs, gprs=gprs, mems=mems, acc=acc, held=held,
                 dead=dead_loads(m, f, x4), hal=hal, tab_regs=tab_regs, rips=rips, res=res, m=m, consts=consts)
 
@@ -1118,9 +1128,10 @@ def addr_str(key, disp):
     """The address of a load, as a site's hypotheses write it: `addrIdx` for an indexed one."""
     base, index, scale = key
     d = f"({disp})" if disp < 0 else f"{disp}"
+    b = f"q{base[1]}" if isinstance(base, tuple) else f"s.regs.{base}.toBitVec"
     if index:
-        return f"addrIdx s.regs.{base}.toBitVec s.regs.{index}.toBitVec {scale} {d}"
-    return f"s.regs.{base}.toBitVec " + (f"- {-disp}" if disp < 0 else f"+ {disp}")
+        return f"addrIdx {b} s.regs.{index}.toBitVec {scale} {d}"
+    return f"{b} " + (f"- {-disp}" if disp < 0 else f"+ {disp}")
 
 
 def prog_text(body):
@@ -1163,7 +1174,7 @@ def render(site, data, ns_prefix):
        f"def {pname} : Program := ⸨prog|\n{prog_text(site.body)}⸩\n")
     hn = []   # hypothesis names for the call
     hy = []   # hypothesis text
-    frame = "R"   # the frame of `hmem`: the rest of the memory, and a region it holds
+    holds = []    # the regions the frame of `hmem` holds, and the rest of the memory `R`
     if x4:
         cnt = [0, 0]
         for mask, sd, key in data["items"]:
@@ -1203,7 +1214,7 @@ def render(site, data, ns_prefix):
                     qs.append(coef_str(mk, sd, True))
             val = qs[0] if w == 8 else f"(pair {qs[0]} {qs[1]})"
             if (key, disp) in data["held"]:
-                frame = f"(Holds {w} ({addr_str(key, disp)}) {val}.toInt ⋆ R)"
+                holds.append(f"({w}, {addr_str(key, disp)}, {val}.toInt)")
             else:
                 add(f"Mem.loadInt s.dmem ({addr_str(key, disp)}) {w} = some {val}.toInt")
         for r in data["tab_regs"]:
@@ -1215,7 +1226,7 @@ def render(site, data, ns_prefix):
         suf = "" if t == 0 else str(t + 1)
         gname = "(gSpillTable .W256)" if x4 else "FieldE.gSpill"
         if spill:
-            frame = f"(Holds {w} (Kraken.label! \"{label}\").toBitVec {gname}.toInt ⋆ R)"
+            holds.append(f"({w}, (Kraken.label! \"{label}\").toBitVec, {gname}.toInt)")
         else:
             hy.append(f"(ht{suf} : Mem.loadInt s.dmem (Kraken.label! \"{label}\").toBitVec {w} = "
                       f"some {gname}.toInt)")
@@ -1223,10 +1234,17 @@ def render(site, data, ns_prefix):
         hy.append(f"(htal{suf} : isAligned {w} (Kraken.label! \"{label}\").toBitVec = true)")
         hn.append(f"htal{suf}")
     params = "" if x4 or not free else "    (" + " ".join(free) + " : BitVec 64)\n"
+    ptrs = {b[1] for (b, _, _), _ in data["m"].loads if isinstance(b, tuple)}
     for i, (key, disp, bits) in enumerate(data["dead"]):
+        if not x4 and key == ("rsp", None, 1) and disp in ptrs:
+            # A pointer the program loads and then reads through.
+            params += f"    (q{disp} : BitVec {bits})\n"
+            hy.append(f"(hq{disp} : Mem.loadInt s.dmem ({addr_str(key, disp)}) {bits // 8} = some q{disp}.toInt)")
+            hn.append(f"hq{disp}")
+            continue
         params += f"    (d{i} : BitVec {bits})\n"
         if not x4 and (key, disp) in data["held"]:
-            frame = f"(Holds {bits // 8} ({addr_str(key, disp)}) d{i}.toInt ⋆ R)"
+            holds.append(f"({bits // 8}, {addr_str(key, disp)}, d{i}.toInt)")
             continue
         hy.append(f"(hd{i} : Mem.loadInt s.dmem ({addr_str(key, disp)}) {bits // 8} = some d{i}.toInt)")
         hn.append(f"hd{i}")
@@ -1251,6 +1269,8 @@ def render(site, data, ns_prefix):
                 val = f"(v {k}).toInt"
             dm = f"Mem.storeInt {dm if dm == 's.dmem' else '(' + dm + ')'} {slot(off)} 32 {val}"
         if spills:
+            # `field_x4s` reads the table through `loadInt_ownedL`: `Holds` alone in the frame.
+            frame = "R" if not holds else "(Holds " + holds[0][1:-1].replace(", ", " ", 2) + " ⋆ R)"
             thm.append("    (hmem : OwnedL [" + ", ".join(f"(32, s.regs.rsp.toBitVec + {o})" for o, _ in stores)
                        + f"] {frame} s.dmem)\n")
             thm.append(f"    (hpost : ∀ (z : RegZmms) (v : Fin 3 → BitVec 256) (w : Fin {len(spills)} → BitVec 256), "
@@ -1296,7 +1316,7 @@ def render(site, data, ns_prefix):
         if stores:
             thm.append("    (hmem : OwnedL [" + ", ".join(f"({8 * nq}, {addr_str(key, o)})"
                                                      for (o, nq, _), key in zip(stores, keys))
-                       + f"] {frame} s.dmem)\n")
+                       + f"] (HoldsL [{', '.join(holds)}] R) s.dmem)\n")
         thm.append(f"    (hpost : ∀ {binders},\n"
            f"      (∀ r : Reg64, {gl} → regs.get64 r = s.regs.get64 r) →\n"
            f"      {mm_line} →\n"
