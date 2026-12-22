@@ -231,7 +231,8 @@ globs = ["ProverAsm.Runtime.Order", "ProverAsm.Runtime.Reduce", "ProverAsm.Runti
 [[lean_lib]]
 name = "ProverAsmRuntime"
 roots = []
-globs = ["ProverAsm.Runtime.Drain", "ProverAsm.Runtime.Footprint", "ProverAsm.Runtime.Witness"]
+globs = ["ProverAsm.Runtime.Drain", "ProverAsm.Runtime.Footprint", "ProverAsm.Runtime.Witness",
+  "ProverAsm.Runtime.MerkleSite"]
 
 # `F64`'s algebra: Kraken's carry-less product as the product in `GF(2)[x]`, and the reductions of
 # `gf2_64.rs` as `K`'s product.
