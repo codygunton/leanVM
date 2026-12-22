@@ -96,6 +96,7 @@ structure SFix (rt : Runtime) (C : SCtx) : Prop where
   stkM : ∀ q, stk C.R C.S q → (C.d0.get? q).isSome
   outM : Mapped C.d0 C.base (584 * C.L)
   srcM : ∀ j < C.L, Mapped C.d0 (C.ln j) (200 * C.nl j)
+  blk0 : BlocksLive C.σ0 C.d0 (C.h0.block 200)
 
 /-- **The loop's memory** with `steps` of length `len` holding `B`, the runtime at `σ`, `steps`'
 header `h`: the runtime's state; the runtime owning only `Born` bytes; the live blocks of the start
@@ -604,6 +605,490 @@ theorem mid_copy (hp : Placed code k) (h : SFix rt C) (hcpy : MemcpySpec C.Sm) {
     omega
   · rw [hso q fun hw ↦ hq (hWchg q hw)]
     exact hs.same q hq
+
+end
+
+/-! ## The reserve -/
+
+theorem pairwise_mem' {α : Type} {R : α → α → Prop} {l : List α} (hl : l.Pairwise R) {x y : α}
+    (hx : x ∈ l) (hy : y ∈ l) (hne : x ≠ y) : R x y ∨ R y x := by
+  induction l with
+  | nil => cases hx
+  | cons z t ih =>
+    rw [List.pairwise_cons] at hl
+    rcases List.mem_cons.mp hx with hx1 | hx1 <;> rcases List.mem_cons.mp hy with hy1 | hy1
+    · exact absurd (hx1.trans hy1.symm) hne
+    · subst hx1; exact .inl (hl.1 y hy1)
+    · subst hy1; exact .inr (hl.1 x hx1)
+    · exact ih hl.2 hx1 hy1
+
+theorem bytesOf_eq_of_bytesAt {d : DataMem} {a : BitVec 64} {B : List UInt8} (h : BytesAt d a B) :
+    NativeRustcX64.bytesOf d a B.length = B := by
+  apply List.ext_getElem (by simp [NativeRustcX64.bytesOf])
+  intro i h1 h2
+  simp only [NativeRustcX64.bytesOf, List.getElem_map, List.getElem_range]
+  rw [h i h2]
+  rfl
+
+section
+variable [Kraken.Labels] {rt : Runtime} {C : SCtx}
+
+/-- A block live at the start other than `steps`' holds no `Born` byte. -/
+theorem SFix.live_notBorn (h : SFix rt C) {b : BitVec 64 × Nat} (hb : b ∈ C.σ0.live)
+    (hn : b ∉ C.h0.block 200) {q : BitVec 64} (hq : InRange b.1 b.2 q) : ¬ C.Born q := by
+  have hla := h.rt0.2.1
+  have he := ProverX64V3Clmul.Runtime.addr_of_sub' b.1 q
+  rintro (ho | hu | ⟨c, hc, hin⟩)
+  · have := hla.1 b hb _ hq
+    rw [he] at this
+    exact this ho
+  · have := (hla.2.2 b hb).1 _ hq
+    rw [he, Option.isNone_iff_eq_none] at *
+    rw [hu] at this
+    exact absurd this (by simp)
+  · have hc0 := (h.blk0 c hc).1
+    have hne : b ≠ c := fun e ↦ hn (e ▸ hc)
+    have hap := pairwise_mem' hla.2.1 hb hc0 hne
+    have hnwb := (hla.2.2 b hb).2.1
+    have hnwc := (hla.2.2 c hc0).2.1
+    unfold NoWrap at hnwb hnwc
+    rw [ProverX64V3Clmul.Runtime.inRange_iff hnwb] at hq
+    rw [ProverX64V3Clmul.Runtime.inRange_iff hnwc] at hin
+    unfold Apart at hap
+    omega
+
+end
+
+section
+variable [Host] {k : Nat} {rt : Runtime} {C : SCtx}
+
+omit [Host] in
+theorem coreReserveL_eq : coreReserveL = coreReserveSym := rfl
+
+/-- **`steps` grown** (`L737`, `4601`, to `L733`, `4576`): `do_reserve_and_handle(steps, len, n)`
+makes room for output `j`'s lanes, or stops. -/
+theorem steps_reserve (hp : Placed code k) (h : SFix rt C)
+    (hres : ReserveSpecFor coreReserveSym 200 8 true rt C.Sr) {j : Nat} (hj : j < C.L)
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + 4601)) (hrsp : reg st.data .rsp = C.R)
+    (hr15 : reg st.data .r15 = outA C.base j) (hdf : st.data.df = false)
+    (hr14 : reg st.data .r14 = BitVec.ofNat 64 (C.nl j)) (hr12 : reg st.data .r12 = C.ln j)
+    (hrbx : reg st.data .rbx = BitVec.ofNat 64 (C.len0 + lanesLen C.nl j)) {σ : RtState} {hh : VecHdr}
+    (hs : SMem rt C (C.len0 + lanesLen C.nl j) (C.B0 ++ lanesBytes C.d0 C.ln C.nl j) σ hh st.data.dmem) :
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+      StepsMid k 4576 rt C j (C.B0 ++ lanesBytes C.d0 C.ln C.nl j) st') st := by
+  have hF := h.frame
+  have hfb := hF.fb
+  have hlo := hF.lo
+  have hhi := hF.hi
+  have hsr := h.sr
+  set len := C.len0 + lanesLen C.nl j with hlen
+  set B := C.B0 ++ lanesBytes C.d0 C.ln C.nl j
+  have hBl : B.length = 200 * len := by
+    simp only [B, List.length_append, lanesBytes_length, h.B0len, hlen]; ring
+  have hlc := hs.hdr.2.2.2
+  set ret : BitVec 64 := (Host.addrOf (k + 4609)).toBitVec
+  let env : Env := renv C.R st.data [] [] (fun _ ↦ 0) ret
+  have hwf : env.WFRo := by
+    refine Env.wf_of_ro (env := env) ⟨⟨fun i hi ↦ hs.kept _ (h.stkM _ (hF.frame_stk hi)), hF.noWrap⟩,
+      trivial⟩ ?_
+    intro r r' b b' n n' _ hne h1 h2
+    have h1' := (List.getElem?_eq_some_iff.mp h1).1
+    have h2' := (List.getElem?_eq_some_iff.mp h2).1
+    simp [env] at h1' h2'
+    omega
+  have hm : Match env scanFr st.data :=
+    match_ofMachine_ro ⟨rfl, trivial⟩ ⟨renv_rsp hrsp, trivial⟩ trivial trivial trivial
+  obtain ⟨hsp0, hdi0, hsi0, hdx0, hcx0, hr80, hmem0, hk0⟩ := tV_S
+  have hsvW : WordAt st.data.dmem (C.R + BitVec.ofNat 64 272) 8 C.sv.toNat :=
+    hs.frame h (by decide) (by decide) h.wSv
+  refine walk_then hp tV_eq hwf (by walk_ret) hpc hm ⟨?_, trivial⟩
+  rintro st1 ⟨hm1, -, hpc1⟩
+  have hk01 : Kept st.data.dmem st1.data.dmem := hm1.kept_ro hwf
+  have hrsp1 : rspOf st1.data = C.R - 8#64 := (hm1.regs .rsp _ hsp0).trans (BitVec.add_zero _)
+  have hso1 : SameOutside st.data.dmem st1.data.dmem (InRange (C.R - 8#64) 8) := fun q hq ↦
+    hm1.get?_mem0_ro hwf fun ⟨w, hw, b, sz, hb, h1, h2⟩ ↦ by
+      rw [hmem0, List.mem_singleton] at hw
+      subst hw
+      simp only [env, Env.ofMachine, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
+      obtain ⟨rfl, rfl⟩ := hb
+      exact hq ((ProverX64V3Clmul.Runtime.inRange_iff (by rw [hfb]; omega)).mpr ⟨by omega, by omega⟩)
+  have hrdi : reg st1.data .rdi = C.sv := by
+    refine (hm1.regs .rdi _ hdi0).trans ?_
+    show (Sym.load 0 (272 + 8) 8).eval env = _
+    rw [renv_word hsvW, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  have hrsi : reg st1.data .rsi = BitVec.ofNat 64 len := (hm1.regs .rsi _ hsi0).trans hrbx
+  have hrdx : reg st1.data .rdx = BitVec.ofNat 64 (C.nl j) := (hm1.regs .rdx _ hdx0).trans hr14
+  have hretStk : ∀ q, InRange (C.R - 8#64) 8 q → stk C.R C.S q := fun q hq ↦
+    wakeSt_stk hF le_rfl (wakeSt_of_ret hF le_rfl hq)
+  have hstkB : ∀ q, stk C.R C.S q → ¬ C.Born q := h.lowOk
+  have hcap64 := hh.cap.isLt
+  have hlen64 : len < 2 ^ 64 := by have := hs.cap63; omega
+  have hnl64 : C.nl j < 2 ^ 64 := by have := (h.outNl j hj).2; have := GPowers.wordOf_lt C.d0 (outA C.base j + 576#64) 8; omega
+  -- The call's stack: `Sr` bytes below the return slot, and the slot.
+  have hscr : ∀ q, scratchRet st1.data C.Sr q → stk C.R C.S q ∧ wakeSt C.R C.S q := fun q hq ↦ by
+    unfold scratchRet at hq; rw [hrsp1] at hq
+    have hw := wakeSt_mono hF hsr hq
+    exact ⟨wakeSt_stk hF le_rfl hw, hw⟩
+  have hbOwn : ∀ q, InRegions (hh.block 200) q → ¬ σ.own q := by
+    rintro q ⟨b, hb, hin⟩
+    have := hs.rt.2.1.1 b (hs.blk b hb).1 _ hin
+    rwa [ProverX64V3Clmul.Runtime.addr_of_sub'] at this
+  have hsvNw := h.svNw
+  unfold NoWrap at hsvNw
+  have hsv16 : ∀ q, InRange C.sv 16 q → InRange C.sv 24 q := fun q hq ↦
+    inRange_sub (m := 0) (by rwa [BitVec.add_zero]) (by decide) (by decide)
+  have hstOk : StackOk st1.data C.Sr := by
+    refine ⟨by rw [hrsp1, hfb]; omega, by rw [hrsp1, hfb]; omega, fun i hi ↦ ?_⟩
+    rw [hrsp1]
+    have hq : stk C.R C.S (C.R - 8#64 - BitVec.ofNat 64 C.Sr + BitVec.ofNat 64 i) :=
+      wakeSt_stk hF hsr (inRange_add (by omega) hi)
+    exact hk01 _ (hs.kept _ (h.stkM _ hq))
+  have hbm : ∀ b ∈ hh.block 200, b = (hh.ptr, 200 * hh.cap.toNat) ∧ 0 < 200 * hh.cap.toNat := by
+    intro b hb
+    unfold VecHdr.block at hb
+    split at hb
+    · cases hb
+    · rename_i hc
+      rw [List.mem_singleton] at hb
+      refine ⟨hb, ?_⟩
+      have : hh.cap.toNat ≠ 0 := fun h0 ↦ hc (BitVec.eq_of_toNat_eq (by simpa using h0))
+      omega
+  have hbBorn : ∀ b ∈ hh.block 200, ∀ i < b.2, C.Born (b.1 + BitVec.ofNat 64 i) := fun b hb i hi ↦
+    hs.born _ ⟨b, hb, inRange_add (by rw [(hbm b hb).1]; have := hs.cap63; simp only; omega) hi⟩
+  have hstkRegion : ∀ i < C.Sr + 8, stk C.R C.S (rspOf st1.data - BitVec.ofNat 64 C.Sr + BitVec.ofNat 64 i) :=
+    fun i hi ↦ (hscr _ (inRange_add (by omega) hi)).1
+  have hwS := hF.wakeSt_toNat hsr
+  have hpre : ReservePreFor 200 8 true rt C.Sr σ hh st1.data := by
+    rw [ReservePreFor]
+    simp only [hrdi]
+    refine ⟨hm1.df.trans hdf, ⟨hstOk, rt.inv_frame σ _ _ hs.rt.1 fun q ho ↦ hso1 q fun hw ↦
+        hstkB q (hretStk q hw) (hs.own q ho), LiveApart.of_kept hs.rt.2.1 hk01,
+      fun q hq ho ↦ hstkB q (hscr q hq).1 (hs.own q ho),
+      GotSlots.of_sameOutside hs.rt.2.2 hso1 fun l hl i hi hq ↦ h.got l hl i hi (hretStk _ hq),
+      fun l hl i hi hq ↦ h.got l hl i hi (hscr _ hq).1⟩, ⟨?_, ?_⟩, ?_, ?_, fun _ ↦ ⟨?_, ?_⟩, ⟨?_, ?_⟩,
+      fun q hq ho ↦ ?_, fun l hl i hi hq ↦ h.svGot l hl i hi (hsv16 _ hq)⟩
+    · exact hs.hdr.1.of_agree fun i hi ↦ hso1 _ fun hw ↦
+        (h.svOff _ (inRange_add (by decide) (by omega))).2 (hretStk _ hw)
+    · refine hs.hdr.2.1.of_agree fun i hi ↦ hso1 _ fun hw ↦ (h.svOff _ ?_).2 (hretStk _ hw)
+      exact inRange_sub (m := 8) (inRange_add (a := C.sv + 8#64) (by decide) hi) (by decide) (by decide)
+    · rw [hrsi, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlen64]; exact hlc
+    · exact fun b hb ↦ ⟨(hs.blk b hb).1, fun i hi ↦ hk01 _ ((hs.blk b hb).2.1 i hi), (hs.blk b hb).2.2⟩
+    · rw [show reg st1.data .rcx = _ from hm1.regs .rcx _ hcx0]; rfl
+    · rw [show reg st1.data .r8 = _ from hm1.regs .r8 _ hr80]; rfl
+    · intro r hr
+      simp only [List.mem_cons] at hr
+      rcases hr with rfl | rfl | hr
+      · show C.sv.toNat + 16 ≤ 2 ^ 64; omega
+      · show (rspOf st1.data - BitVec.ofNat 64 C.Sr).toNat + (C.Sr + 8) ≤ 2 ^ 64
+        rw [hrsp1, hwS]; omega
+      · exact (hs.blk r hr).2.2
+    · refine List.Pairwise.cons ?_ (List.Pairwise.cons ?_ ?_)
+      · intro y hy
+        simp only [List.mem_cons] at hy
+        rcases hy with rfl | hy
+        · exact ProverX64V3Clmul.Trace.apart_of_not_inRange (show 0 < 16 by decide)
+            (show 0 < C.Sr + 8 by omega) fun i hi hin ↦ (h.svOff _ (hsv16 _ hin)).2 (hstkRegion i hi)
+        · exact ProverX64V3Clmul.Trace.apart_of_not_inRange (show 0 < 16 by decide)
+            (show 0 < y.2 by rw [(hbm y hy).1]; exact (hbm y hy).2)
+            fun i hi hin ↦ (h.svOff _ (hsv16 _ hin)).1 (hbBorn y hy i hi)
+      · intro y hy
+        exact ProverX64V3Clmul.Trace.apart_of_not_inRange (show 0 < C.Sr + 8 by omega)
+          (show 0 < y.2 by rw [(hbm y hy).1]; exact (hbm y hy).2)
+          fun i hi hin ↦ hstkB _ ((hscr _ hin).1) (hbBorn y hy i hi)
+      · unfold VecHdr.block
+        split <;> simp
+    · obtain ⟨b, hb, hin⟩ := hq
+      rw [List.mem_singleton] at hb
+      subst hb
+      exact (h.svOff q (hsv16 q hin)).1 (hs.own q ho)
+  refine call_leafS (env := env) (l := coreReserveSym) hpc1 (hres σ hh) hpre ?_ fun st' hs' ↦ .done _ (.inl hs')
+  rintro st2 hpc2 hrsp2 ⟨σ', h', hrp, hrw, hP, h63', hal, hbl', hby, hlv, hmv, hno, hdj, hdf2⟩
+  simp only [hrdi] at hrp hrw hno hdj
+  obtain ⟨hsv, hinv, hla, hso, hown, hgs⟩ := hrp
+  have hrsp2' : reg st2.data .rsp = C.R := by
+    show rspOf st2.data = C.R
+    rw [hrsp2, hrsp1, BitVec.sub_add_cancel]
+  -- What the reserve may change: the runtime's, the call's stack, the header, the old block, the
+  -- unmapped.
+  have hk2 : Kept st.data.dmem st2.data.dmem := fun q hq ↦ hsv.2 q (hk01 q hq)
+  have hregs : ∀ r ∈ [Reg64.rbx, .rbp, .r12, .r13, .r14, .r15], reg st2.data r = reg st.data r := by
+    intro r hr
+    have hcs : calleeSaved r = true := by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+      rcases hr with rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
+    exact (hsv.1 r hcs).trans (reg_of_keepsAll (fun r v h ↦ hm1.regs r v h) hk0 hr)
+  have hP' : len + C.nl j ≤ h'.cap.toNat := by
+    rw [hrsi, hrdx, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlen64,
+      Nat.mod_eq_of_lt hnl64] at hP
+    exact hP
+  have hunm : ∀ q, (st1.data.dmem.get? q).isNone → (st.data.dmem.get? q).isNone := fun q hq ↦ by
+    cases e : st.data.dmem.get? q with
+    | none => rfl
+    | some _ =>
+      have := hk01 q (by rw [e]; rfl)
+      rw [Option.isNone_iff_eq_none] at hq
+      rw [hq] at this
+      exact absurd this (by simp)
+  have hunm0 : ∀ q, (st.data.dmem.get? q).isNone → (C.d0.get? q).isNone := fun q hq ↦ by
+    cases e : C.d0.get? q with
+    | none => rfl
+    | some _ =>
+      have := hs.kept q (by rw [e]; rfl)
+      rw [Option.isNone_iff_eq_none] at hq
+      rw [hq] at this
+      exact absurd this (by simp)
+  have hChg : ∀ q, σ.own q ∨ scratch st1.data C.Sr q ∨ (InRange C.sv 16 q ∨ InRegions (hh.block 200) q) ∨
+      (st1.data.dmem.get? q).isNone → C.Chg q ∨ InRange (C.R - 8#64) 8 q := by
+    rintro q (ho | hsc | (hq | hq) | hu)
+    · exact .inl (.inl (hs.own q ho))
+    · unfold scratch at hsc; rw [hrsp1] at hsc
+      exact .inl (.inr (.inr (wakeSt_mono hF hsr (wakeSt_of_scratch hsc))))
+    · exact .inl (.inr (.inl (hsv16 q hq)))
+    · exact .inl (.inl (hs.born q hq))
+    · exact .inl (.inl (.inr (.inl (hunm0 q (hunm q hu)))))
+  have hBorn' : ∀ q, σ'.own q → C.Born q := by
+    intro q ho
+    rcases hown q ho with ho | hu | hg | hg
+    · exact hs.own q ho
+    · exact .inr (.inl (hunm0 q (hunm q hu)))
+    · exact absurd ho (hno q ⟨_, List.mem_singleton_self _, hg⟩)
+    · exact hs.born q hg
+  -- A byte off what the reserve may change is as at the walk's start.
+  have hkeep : ∀ q, ¬ C.Chg q → st2.data.dmem.get? q = st.data.dmem.get? q := by
+    intro q hq
+    have hr : ¬ InRange (C.R - 8#64) 8 q := fun hw ↦
+      hq (.inr (.inr (wakeSt_of_ret hF le_rfl hw)))
+    rw [hso q fun hw ↦ (hChg q hw).elim hq hr, hso1 q hr]
+  have hbsame : ∀ q, InRegions (hh.block 200) q → st1.data.dmem.get? q = st.data.dmem.get? q :=
+    fun q hq ↦ hso1 q fun hw ↦ hstkB q (hretStk q hw) (hs.born q hq)
+  have hB1 : BytesAt st1.data.dmem hh.ptr B := fun i hi ↦ by
+    rw [hbsame _ (hs.inBlock hi)]; exact hs.bytes i hi
+  have hlen16 : WordAt st2.data.dmem (C.sv + 16#64) 8 len := hs.hdr.2.2.1.of_agree fun i hi ↦ by
+    have hin : InRange C.sv 24 (C.sv + 16#64 + BitVec.ofNat 64 i) :=
+      inRange_sub (m := 16) (inRange_add (a := C.sv + 16#64) (by decide) hi) (by decide) (by decide)
+    have hnb := (h.svOff _ hin).1
+    have hns := (h.svOff _ hin).2
+    have hlo16 : ¬ InRange C.sv 16 (C.sv + 16#64 + BitVec.ofNat 64 i) := by
+      have e : C.sv + 16#64 + BitVec.ofNat 64 i = C.sv + BitVec.ofNat 64 (16 + i) := by
+        rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+      rw [e]
+      unfold InRange
+      rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+      omega
+    rw [hso _ ?_, hso1 _ fun hw ↦ hns (hretStk _ hw)]
+    rintro (ho | hsc | (hq | hq) | hu)
+    · exact hnb (hs.own _ ho)
+    · unfold scratch at hsc; rw [hrsp1] at hsc
+      exact hns (wakeSt_stk hF le_rfl (wakeSt_mono hF hsr (wakeSt_of_scratch hsc)))
+    · exact hlo16 hq
+    · exact hnb (hs.born _ hq)
+    · exact hnb (.inr (.inl (hunm0 _ (hunm _ hu))))
+  have hlive' : ∀ b ∈ C.σ0.live, b ∉ C.h0.block 200 → b ∈ σ'.live := by
+    intro b hb hn
+    have hbσ := hs.live b hb hn
+    rw [hlv, List.mem_append]
+    refine .inr ?_
+    unfold VecHdr.block
+    split
+    · exact hbσ
+    · rename_i hc
+      rw [List.foldl_cons, List.foldl_nil]
+      refine (List.mem_erase_of_ne fun e ↦ ?_).mpr hbσ
+      have hpos : 0 < 200 * hh.cap.toNat := by
+        have : hh.cap.toNat ≠ 0 := fun h0 ↦ hc (BitVec.eq_of_toNat_eq (by simpa using h0))
+        omega
+      have hin : InRange b.1 b.2 b.1 := by rw [e]; unfold InRange; simp; exact hpos
+      exact h.live_notBorn hb hn hin (hs.born _ ⟨_, by unfold VecHdr.block; rw [ite_eq_right hc]; simp,
+        by rw [← e]; exact hin⟩)
+  have hborn' : ∀ q, InRegions (h'.block 200) q → C.Born q := by
+    rintro q ⟨b, hb, hin⟩
+    rcases hmv with he | hhd
+    · rw [he] at hb; exact hs.born q ⟨b, hb, hin⟩
+    · obtain ⟨-, -, hbi⟩ := hhd b hb
+      have := (hbi _ hin).1
+      rw [ProverX64V3Clmul.Runtime.addr_of_sub'] at this
+      rcases this with ho | hu | hg
+      · exact hs.own q ho
+      · exact .inr (.inl (hunm0 q (hunm q hu)))
+      · exact hs.born q hg
+  have hbytes' : BytesAt st2.data.dmem h'.ptr B := by
+    have := hby
+    rw [show (reg st1.data .rsi).toNat = len by rw [hrsi, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlen64],
+      ← hBl, bytesOf_eq_of_bytesAt hB1] at this
+    exact this
+  have hs2 : SMem rt C len B σ' h' st2.data.dmem :=
+    ⟨⟨hinv, hla, hgs⟩, hBorn', hlive', ⟨hrw.1, hrw.2, hlen16, by omega⟩, hbl', h63', hborn',
+      hbytes', by omega, fun q hq ↦ hk2 q (hs.kept q hq), fun q hq ↦ (hkeep q hq).trans (hs.same q hq)⟩
+  -- `L737`'s end: `steps`' length and capacity reloaded.
+  set ret2 : BitVec 64 := 0
+  have hwf2 := (hs_wf h hs2 ret2).toWFRo
+  have hmt2 := hs_match h hs2 hrsp2' ret2
+  obtain ⟨hsp3, hbx3, hr133, hmem3, hk3⟩ := tR_S
+  refine walk_then hp tR_eq hwf2 ⟨trivial, trivial⟩ (hpc2.trans rfl) hmt2 ⟨?_, trivial⟩
+  rintro st3 ⟨hm3, -, hpc3⟩
+  have hd3 : st3.data.dmem = st2.data.dmem := hm3.dmem_eq_ro hwf2 hmem3
+  have hregs3 : ∀ r ∈ [Reg64.rbp, .r12, .r14, .r15], reg st3.data r = reg st.data r := fun r hr ↦
+    (reg_of_keepsAll (fun r v h ↦ hm3.regs r v h) hk3 hr).trans (hregs r (by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hr ⊢
+      rcases hr with rfl | rfl | rfl | rfl <;> simp))
+  have hcapv : (Sym.load 1 0 8).eval (hsEnv C st2.data ret2) = h'.cap := by
+    have hw : WordAt (hsEnv C st2.data ret2).mem0 ((hsEnv C st2.data ret2).base 1 + BitVec.ofNat 64 0) 8
+        h'.cap.toNat := by
+      show WordAt st2.data.dmem (C.sv + BitVec.ofNat 64 0) 8 _
+      rw [BitVec.add_zero]; exact hrw.1
+    rw [load_eval hw, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  have hlenv : (Sym.load 1 16 8).eval (hsEnv C st2.data ret2) = BitVec.ofNat 64 len :=
+    load_eval (show WordAt st2.data.dmem (C.sv + BitVec.ofNat 64 16) 8 len from hlen16)
+  refine .done _ (.inr ⟨hpc3, (hm3.regs .rsp _ hsp3).trans ((renv_rsp hrsp2').symm.trans hrsp2'),
+    (hregs3 .r15 (by simp)).trans hr15, hm3.df.trans hdf2, (hregs3 .r14 (by simp)).trans hr14,
+    (hregs3 .r12 (by simp)).trans hr12, (hm3.regs .rbx _ hbx3).trans hlenv, σ', h',
+    (hm3.regs .r13 _ hr133).trans hcapv, by rw [lanesLen_succ]; omega, hd3 ▸ hs2⟩)
+
+end
+
+/-! ## The loop -/
+
+section
+variable [Host] {k : Nat} {rt : Runtime} {C : SCtx}
+
+/-- **Output `j`'s step** (`L735`, `4591`): its lanes appended, growing `steps` when short, to the
+next output or past the last; or a stop. -/
+theorem steps_one (hp : Placed code k) (h : SFix rt C)
+    (hres : ReserveSpecFor coreReserveSym 200 8 true rt C.Sr) (hcpy : MemcpySpec C.Sm) {j : Nat}
+    (hj : j < C.L) {st : MachineState} (hat : StepsAt k rt C j st) :
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (j + 1 = C.L ∧ StepsDone k rt C st') ∨
+      (j + 1 < C.L ∧ StepsAt k rt C (j + 1) st')) st := by
+  obtain ⟨hpc, hrsp, hr15, hdf, σ, hh, hr13, hrbx, hs⟩ := hat
+  have hF := h.frame
+  set len := C.len0 + lanesLen C.nl j with hlen
+  -- The output's words.
+  have hoff : ∀ {o : Nat}, o + 8 ≤ 584 → ∀ i < 8, st.data.dmem.get? (outA C.base j + BitVec.ofNat 64 o +
+      BitVec.ofNat 64 i) = C.d0.get? (outA C.base j + BitVec.ofNat 64 o + BitVec.ofNat 64 i) := by
+    intro o ho i hi
+    have hin : InRange C.base (584 * C.L) (outA C.base j + BitVec.ofNat 64 o + BitVec.ofNat 64 i) := by
+      rw [outA, BitVec.add_assoc, BitVec.add_assoc, ← BitVec.ofNat_add, ← BitVec.ofNat_add]
+      exact inRange_add h.o64 (by omega)
+    exact hs.same _ (h.outOff _ hin).1
+  have hln : WordAt st.data.dmem (outA C.base j + BitVec.ofNat 64 568) 8 (C.ln j).toNat :=
+    (h.outLn j hj).of_agree (hoff (by decide))
+  have hnl : WordAt st.data.dmem (outA C.base j + BitVec.ofNat 64 576) 8 (C.nl j) :=
+    (h.outNl j hj).of_agree (hoff (by decide))
+  have hom : Mapped st.data.dmem (outA C.base j) 584 := fun i hi ↦ by
+    have := hs.kept _ (h.outM (584 * j + i) (by omega))
+    rwa [outA, BitVec.add_assoc, ← BitVec.ofNat_add]
+  have honw : NoWrap (outA C.base j) 584 := by
+    have := h.outNw
+    unfold NoWrap
+    rw [outA, toNat_add_ofNat _ _ (by omega)]
+    omega
+  let env : Env := renv C.R st.data [(outA C.base j, 584)] [1]
+  have hwf : env.WFRo := by
+    refine Env.wf_of_ro (env := env) ⟨⟨fun i hi ↦ hs.kept _ (h.stkM _ (hF.frame_stk hi)), hF.noWrap⟩,
+      ⟨hom, honw⟩, trivial⟩ ?_
+    intro r r' b b' n n' hr hne h1 h2
+    have h1' := (List.getElem?_eq_some_iff.mp h1).1
+    have h2' := (List.getElem?_eq_some_iff.mp h2).1
+    simp only [env, Env.ofMachine, List.length_cons, List.length_nil] at h1' h2'
+    have hr0 : r = 0 := by
+      by_contra hr0
+      exact hr (show r ∈ [1] by simp; omega)
+    subst hr0
+    obtain rfl : r' = 1 := by omega
+    cases h1; cases h2
+    exact hF.apart (by decide) fun i hi hstk ↦ (h.outOff _ (by
+      rw [outA, BitVec.add_assoc, ← BitVec.ofNat_add]; exact inRange_add h.o64 (by omega))).2 hstk
+  have hm : Match env tailLS st.data :=
+    match_ofMachine_ro ⟨rfl, rfl, trivial⟩ ⟨renv_rsp hrsp, by
+      show reg st.data .r15 = outA C.base j + BitVec.ofInt 64 0
+      rw [hr15, ProverX64V3Clmul.Trace.add_ofInt_zero], trivial⟩ trivial trivial trivial
+  have hnlv : nL.eval env = BitVec.ofNat 64 (C.nl j) := load_eval (r := 1) (off := 576) hnl
+  have hlnv : (Sym.load 1 568 8).eval env = C.ln j := by
+    rw [load_eval (r := 1) (off := 568) hln, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  have hcap := hs.hdr.2.2.2
+  have hcap64 := hh.cap.isLt
+  have hnl64 : C.nl j < 2 ^ 64 := by
+    have := hnl.2; have := GPowers.wordOf_lt st.data.dmem (outA C.base j + BitVec.ofNat 64 576) 8; omega
+  have hroom : room.eval env = BitVec.ofNat 64 (hh.cap.toNat - len) := by
+    show BinOp.apply .sub .W64 (reg st.data .r13) (reg st.data .rbx) = _
+    rw [hr13, hrbx]
+    simp only [BinOp.apply, low_W64, ext_W64]
+    apply BitVec.eq_of_toNat_eq
+    rw [BitVec.toNat_sub, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+    omega
+  have c_short : cShort.eval env = decide (hh.cap.toNat - len < C.nl j) := by
+    show (!(CmpOp.apply .ult .W64 (nL.eval env) (room.eval env)) &&
+      !(CmpOp.apply .eq .W64 (nL.eval env) (room.eval env))) = _
+    rw [hnlv, hroom, ProverX64V3Clmul.Trace.ult_apply hnl64 (by omega),
+      ProverX64V3Clmul.Trace.eq_apply hnl64 (by omega)]
+    by_cases h1 : C.nl j < hh.cap.toNat - len <;> by_cases h2 : C.nl j = hh.cap.toNat - len <;>
+      simp [h1, h2] <;> omega
+  have c_some : cSome.eval env = decide (C.nl j ≠ 0) := by
+    show (!(CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (nL.eval env) (nL.eval env)) (BitVec.ofNat 64 0))) = _
+    rw [hnlv]
+    simp only [BinOp.apply, low_W64, ext_W64, BitVec.and_self]
+    rw [ProverX64V3Clmul.Trace.eq_apply hnl64 (by decide)]
+    by_cases h0 : C.nl j = 0 <;> simp [h0]
+  obtain ⟨hsp0, hr120, hr140, hr150, hmem0, hk0, hsp1, hr121, hr141, hr151, hmem1, hk1⟩ := tL_S
+  have hd : ∀ {S' : SState} {m : MachineData}, Match env S' m → S'.mem = [] → m.dmem = st.data.dmem :=
+    fun hm2 hmem ↦ hm2.dmem_eq_ro hwf hmem
+  refine walk_then hp tL_eq hwf ⟨trivial, trivial, trivial, trivial⟩ hpc hm ⟨?_, ?_, ?_, trivial⟩
+  · -- Short of room: the reserve, then the copy.
+    rintro st2 ⟨hm2, ⟨hc, -⟩, hpc2⟩
+    rw [c_short] at hc
+    have hshort := of_decide_eq_true hc
+    have hregs2 : ∀ r ∈ [Reg64.rbx, .rbp, .r13], reg st2.data r = reg st.data r :=
+      fun r hr ↦ reg_of_keepsAll (fun r v h ↦ hm2.regs r v h) hk0 hr
+    have hd2 := hd hm2 hmem0
+    refine Eventually.bind (steps_reserve hp h hres hj hpc2
+      ((hm2.regs .rsp _ hsp0).trans ((renv_rsp hrsp).symm.trans hrsp))
+      ((hm2.regs .r15 _ hr150).trans (by show _ = _; exact (ProverX64V3Clmul.Trace.add_ofInt_zero _).trans rfl))
+      (hm2.df.trans hdf) ((hm2.regs .r14 _ hr140).trans hnlv) ((hm2.regs .r12 _ hr120).trans hlnv)
+      ((hregs2 .rbx (by simp)).trans hrbx) (hd2 ▸ hs)) fun st3 h3 ↦ ?_
+    rcases h3 with hs3 | h3
+    · exact .done _ (.inl hs3)
+    have hn0 : 0 < C.nl j := by omega
+    refine (mid_copy hp h hcpy hj hn0 h3).bind fun st4 h4 ↦ (mid_next hp h hj h4).mono fun st5 h5 ↦ .inr h5
+  · -- Room and some lanes: the copy.
+    rintro st2 ⟨hm2, ⟨hc1, hc2, -⟩, hpc2⟩
+    rw [c_some] at hc1
+    rw [c_short] at hc2
+    have hn0 : 0 < C.nl j := Nat.pos_of_ne_zero (of_decide_eq_true hc1)
+    have hroom' : C.nl j ≤ hh.cap.toNat - len := Nat.not_lt.mp (of_decide_eq_false hc2)
+    have hregs2 : ∀ r ∈ [Reg64.rbx, .rbp, .r13], reg st2.data r = reg st.data r :=
+      fun r hr ↦ reg_of_keepsAll (fun r v h ↦ hm2.regs r v h) hk1 hr
+    refine (mid_copy hp h hcpy hj hn0 ⟨hpc2, (hm2.regs .rsp _ hsp1).trans ((renv_rsp hrsp).symm.trans hrsp),
+      (hm2.regs .r15 _ hr151).trans ((ProverX64V3Clmul.Trace.add_ofInt_zero _).trans rfl), hm2.df.trans hdf,
+      (hm2.regs .r14 _ hr141).trans hnlv, (hm2.regs .r12 _ hr121).trans hlnv,
+      (hregs2 .rbx (by simp)).trans hrbx, σ, hh, (hregs2 .r13 (by simp)).trans hr13,
+      by rw [lanesLen_succ]; omega, (hd hm2 hmem1) ▸ hs⟩).bind fun st4 h4 ↦
+      (mid_next hp h hj h4).mono fun st5 h5 ↦ .inr h5
+  · -- No lanes: nothing to copy.
+    rintro st2 ⟨hm2, ⟨hc1, -⟩, hpc2⟩
+    rw [c_some] at hc1
+    have hn0 : C.nl j = 0 := by simpa using of_decide_eq_false hc1
+    have hregs2 : ∀ r ∈ [Reg64.rbx, .rbp, .r13], reg st2.data r = reg st.data r :=
+      fun r hr ↦ reg_of_keepsAll (fun r v h ↦ hm2.regs r v h) hk1 hr
+    have hB : C.B0 ++ lanesBytes C.d0 C.ln C.nl (j + 1) = C.B0 ++ lanesBytes C.d0 C.ln C.nl j := by
+      simp [lanesBytes, hn0, NativeRustcX64.bytesOf]
+    refine (mid_next hp h hj ⟨hpc2, (hm2.regs .rsp _ hsp1).trans ((renv_rsp hrsp).symm.trans hrsp),
+      (hm2.regs .r15 _ hr151).trans ((ProverX64V3Clmul.Trace.add_ofInt_zero _).trans rfl), hm2.df.trans hdf,
+      (hm2.regs .r14 _ hr141).trans (hnlv.trans (by rw [hn0])), (hm2.regs .r12 _ hr121).trans hlnv,
+      (hregs2 .rbx (by simp)).trans hrbx, σ, hh, (hregs2 .r13 (by simp)).trans hr13,
+      by rw [lanesLen_succ, hn0]; omega, by rw [hB, lanesLen_succ, hn0]; exact (hd hm2 hmem1) ▸ hs⟩).mono
+      fun st5 h5 ↦ .inr h5
+
+/-- **The steps loop** (`L735` to `L739`): from output `j`, every output's lanes appended, or a stop. -/
+theorem steps_loop (hp : Placed code k) (h : SFix rt C)
+    (hres : ReserveSpecFor coreReserveSym 200 8 true rt C.Sr) (hcpy : MemcpySpec C.Sm) :
+    ∀ n j (st : MachineState), j + n = C.L → 0 < n → StepsAt k rt C j st →
+      Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ StepsDone k rt C st') st
+  | 0, _, _, _, h0, _ => absurd h0 (Nat.lt_irrefl 0)
+  | n + 1, j, st, hjn, _, hat => by
+    refine Eventually.bind (steps_one hp h hres hcpy (by omega) hat) fun st' h' ↦ ?_
+    rcases h' with hs | ⟨-, hd⟩ | ⟨hlt, hat'⟩
+    · exact .done _ (.inl hs)
+    · exact .done _ (.inr hd)
+    · exact steps_loop hp h hres hcpy n (j + 1) st' (by omega) (by omega) hat'
 
 end
 
