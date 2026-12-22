@@ -119,4 +119,108 @@ end
 
 end
 
+/-! ## The runtime across `drain` and the join -/
+
+/-- **The runtime from `σ` to `σ'`**, memory `d` at `σ`: it owns only what it owned, the unmapped and
+the bytes `Lq` (the workers' old lines); every live block but the blocks `Lb` (the old lines) still
+live; a block newly live from what it owned, the unmapped or `Lq`. -/
+structure RtMove (σ σ' : RtState) (Lb : BitVec 64 × Nat → Prop) (Lq : BitVec 64 → Prop) (d : DataMem) :
+    Prop where
+  own : ∀ q, σ'.own q → σ.own q ∨ (d.get? q).isNone ∨ Lq q
+  live : ∀ b ∈ σ.live, ¬ Lb b → b ∈ σ'.live
+  new : ∀ b ∈ σ'.live, b ∉ σ.live → ∀ q, InRange b.1 b.2 q → σ.own q ∨ (d.get? q).isNone ∨ Lq q
+
+namespace RtMove
+
+variable {σ σ' : RtState} {Lb : BitVec 64 × Nat → Prop} {Lq : BitVec 64 → Prop} {d : DataMem}
+
+theorem refl : RtMove σ σ (fun _ ↦ False) (fun _ ↦ False) d :=
+  ⟨fun _ h ↦ .inl h, fun _ hb _ ↦ hb, fun _ hb hn ↦ absurd hb hn⟩
+
+/-- A byte off the runtime, data memory and none of `Lq` stays off it. -/
+theorem notOwn (h : RtMove σ σ' Lb Lq d) {q : BitVec 64} (ho : ¬ σ.own q) (hm : (d.get? q).isSome)
+    (hl : ¬ Lq q) : ¬ σ'.own q := fun h' ↦ by
+  rcases h.own q h' with h1 | h1 | h1
+  · exact ho h1
+  · rw [Option.isNone_iff_eq_none] at h1; rw [h1] at hm; cases hm
+  · exact hl h1
+
+/-- A byte off the runtime, in no live block, data memory and none of `Lq` stays in none. -/
+theorem notLive (h : RtMove σ σ' Lb Lq d) {q : BitVec 64} (ho : ¬ σ.own q) (hl0 : ¬ InLive σ q)
+    (hm : (d.get? q).isSome) (hl : ¬ Lq q) : ¬ InLive σ' q := by
+  rintro ⟨b, hb, hq⟩
+  by_cases hb0 : b ∈ σ.live
+  · exact hl0 ⟨b, hb0, hq⟩
+  · rcases h.new b hb hb0 q hq with h1 | h1 | h1
+    · exact ho h1
+    · rw [Option.isNone_iff_eq_none] at h1; rw [h1] at hm; cases hm
+    · exact hl h1
+
+/-- `drain`'s runtime step (`RtStep`), as a move: the old lines the bytes and blocks it may take. -/
+theorem of_rtStep [Kraken.Labels] {rt : Runtime} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
+    {lines lines' : Nat → BitVec 64 × Nat} {m m' : MachineData}
+    (h : RtStep rt T tbs off σ lines σ' lines' m m') :
+    RtMove σ σ' (fun b ↦ ∃ i < T, b = lineBlock (lines i))
+      (fun q ↦ ∃ i < T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q) m.dmem :=
+  ⟨h.2.2.2.2.1, fun b hb hn ↦ h.2.2.2.1 b hb fun i hi he ↦ hn ⟨i, hi, he⟩, h.2.2.2.2.2⟩
+
+end RtMove
+
+theorem scratchRet_congr {m m' : MachineData} (h : rspOf m' = rspOf m) {S : Nat} {q : BitVec 64} :
+    scratchRet m' S q ↔ scratchRet m S q := by
+  unfold scratchRet; rw [h]
+
+theorem scratch_congr {m m' : MachineData} (h : rspOf m' = rspOf m) {S : Nat} {q : BitVec 64} :
+    scratch m' S q ↔ scratch m S q := by
+  unfold scratch; rw [h]
+
+section
+variable [Kraken.Labels]
+
+/-- **The step's hypotheses survive a runtime move and a change of memory**: RSP still the frame,
+the direction flag clear, the runtime at `σ'` in the new memory, data memory kept, the step's words
+as before (`BCtx.R`), the bytes the step keeps none the runtime may take (`Lq`), and the blocks the
+step frees none of `Lb`. -/
+theorem BHyp.step {rt : Runtime} {S : Nat} {σ σ' : RtState} {X : BCtx} {m m' : MachineData}
+    {Lb : BitVec 64 × Nat → Prop} {Lq : BitVec 64 → Prop} (h : BHyp rt S σ X m)
+    (hmv : RtMove σ σ' Lb Lq m.dmem) (hrt : RtAt rt σ' m'.dmem) (hrsp : reg m' .rsp = X.F)
+    (hdf : m'.df = false) (hk : Kept m.dmem m'.dmem)
+    (hR : ∀ q, X.R q → m'.dmem.get? q = m.dmem.get? q)
+    (hL : ∀ q, Lq q → ¬ X.W q ∧ ¬ InRange X.F 168 q ∧ ¬ scratchRet m (S + 8) q)
+    (hLb : ∀ b, Lb b → (X.dcap ≠ 0 → b ≠ (X.dptr, 8 * X.dcap)) ∧ (X.tcap ≠ 0 → b ≠ (X.tptr, 32 * X.tcap))) :
+    BHyp rt S σ' X m' := by
+  have hr : rspOf m' = rspOf m := hrsp.trans h.rsp.symm
+  have hw : ∀ {a : BitVec 64} {v : Nat}, (∀ i < 8, X.R (a + BitVec.ofNat 64 i)) → WordAt m.dmem a 8 v →
+      WordAt m'.dmem a 8 v := fun ha hw ↦ hw.of_agree fun i hi ↦ hR _ (ha i hi)
+  have hin : ∀ {a : BitVec 64} {n i : Nat}, i < n → n ≤ 24 → InRange a n (a + BitVec.ofNat 64 i) :=
+    fun hi hn ↦ inRange_off0 hi (by omega)
+  have hslot : ∀ o ∈ [8, 16, 56, 64, 80, 88, 104, 112], ∀ i < 8, X.R (slot X.F o + BitVec.ofNat 64 i) :=
+    fun o ho i hi ↦ .inl ⟨o, ho, hin hi (by omega)⟩
+  have hkeep : ∀ q, BKeep σ X S m q → ¬ Lq q → BKeep σ' X S m' q := fun q ⟨h1, h2, h3, h4⟩ hl ↦
+    ⟨hmv.notOwn h1 h4 hl, h2, fun hs ↦ h3 ((scratch_congr hr).mp hs), hk q h4⟩
+  obtain ⟨hstk, -, -, hso, -, hgo⟩ := h.pre
+  refine ⟨hrsp, hdf, hw (hslot 8 (by simp)) h.wtls, hw (hslot 80 (by simp)) h.wsf,
+    hw (hslot 88 (by simp)) h.wpp, hw (hslot 16 (by simp)) h.wend, hw (hslot 104 (by simp)) h.wdcap,
+    hw (hslot 112 (by simp)) h.wdptr, hw (hslot 56 (by simp)) h.wtcap, hw (hslot 64 (by simp)) h.wtptr,
+    hw (fun i hi ↦ .inr (.inl (hin (by omega) le_rfl))) h.wcp,
+    hw (fun i hi ↦ .inr (.inl (by rw [add_off]; exact hin (by omega) le_rfl))) h.wC,
+    hw (fun i hi ↦ .inr (.inr (.inl (hin hi (by omega))))) h.wstart, h.hC, h.hstart, h.hE, h.frame,
+    fun i hi ↦ hk _ (h.frameMapped i hi), h.hdrNw, fun i hi ↦ hk _ (h.hdrMapped i hi), hk _ h.tlsMapped,
+    h.tlsNw, h.cpNw, fun i hi ↦ hk _ (h.cpMapped i hi), h.apR1, h.apTls, h.apCp, h.r1Tls, h.r1Cp, h.tlsCp,
+    h.gotF, ⟨?_, hrt.1, hrt.2.1, fun q hq ↦ ?_, hrt.2.2, fun l hl i hi hs ↦ hgo l hl i hi
+      ((scratchRet_congr hr).mp hs)⟩,
+    fun q hq ↦ hkeep q (h.wKeep q hq) fun hl ↦ (hL q hl).1 hq, h.gotW,
+    fun q hq ↦ hkeep q (h.frameKeep q hq) fun hl ↦ (hL q hl).2.1 hq,
+    fun q hq ↦ h.stackFree q ((scratchRet_congr hr).mp hq),
+    fun hd ↦ hmv.live _ (h.dLive hd) fun hb ↦ (hLb _ hb).1 hd rfl,
+    fun ht ↦ hmv.live _ (h.tLive ht) fun hb ↦ (hLb _ hb).2 ht rfl, h.dt⟩
+  · obtain ⟨s1, s2, s3⟩ := hstk
+    exact ⟨by rw [hr]; exact s1, by rw [hr]; exact s2, fun i hi ↦ hk _ (by rw [hr]; exact s3 i hi)⟩
+  · have hq' := (scratchRet_congr hr).mp hq
+    refine hmv.notOwn (hso q hq') ?_ fun hl ↦ (hL q hl).2.2 hq'
+    obtain ⟨-, -, s3⟩ := hstk
+    exact mapped_of_inRange s3 hq'
+
+end
+
 end ProverX64V3Clmul.Trace.Append
