@@ -24,7 +24,7 @@ variable [Host] {k : Nat} {X : PCtx}
 `grow_one`. -/
 theorem stored_next (hp : Placed code k)
     (hG : ProverAsm.Statement.RawVec.GrowOneSpecFor ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
-      X.c.rt X.c.S) (H : PPre X) {g : Nat → BitVec 64} {st : MachineState}
+      X.c.rt X.c.S) (H : PPre X) (ht : X.t = X.ac) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k X.m 8 (Out (pctx X)) NoH stored (PT X) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtP k X linked (PL X) st' ∨ AtStop st') st := by
   sorry

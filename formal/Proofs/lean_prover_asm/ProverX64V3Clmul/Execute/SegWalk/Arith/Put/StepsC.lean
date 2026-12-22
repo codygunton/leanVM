@@ -21,7 +21,7 @@ variable [Host] {k : Nat} {X : PCtx}
 
 /-- **The store's tests**: from the slot's cell, not written: the cell stored (`stored`); written,
 `put` done (`exit`): another word abandons the segment, the same word leaves it. -/
-theorem cell_next (hp : Placed code k) (H : PPre X) {g : Nat → BitVec 64} {st : MachineState}
+theorem cell_next (hp : Placed code k) (H : PPre X) (ht : X.t = X.ac) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k X.m 8 (Out (pctx X)) NoH cell (PC X) g st) :
     Eventually (step1 Host.exe)
       (fun st' ↦ AtP k X stored (PT X) st' ∨ AtP k X exit (PX X) st') st := by

@@ -76,18 +76,18 @@ theorem frame_not_own (H : PPre X) {σ2 : RtState} {h2 : SegHdrs} {s' : SegMem G
 /-- **`Stepped` over the machine's own writes**: memory changed only in `Y`, the segment's bytes
 (`SegW` of the step's tables) or the piece's frame bytes, to a machine `s''` held in the same
 tables with `Q'`. -/
-theorem stepped_write (H : PPre X) {s' s'' : SegMem GPow} {Q Q' : SegHdrs → Prop}
-    {d1 d2 : MachineData} (hst : Stepped X s' Q d1) (hr : rspOf d1 = X.c.R)
+theorem stepped_write (H : PPre X) {fr : List (Nat × Nat)} {s' s'' : SegMem GPow}
+    {Q Q' : SegHdrs → Prop} {d1 d2 : MachineData} (hst : Stepped X fr s' Q d1) (hr : rspOf d1 = X.c.R)
     (hk : Kept d1.dmem d2.dmem) {Y : BitVec 64 → Prop} (hw : SameOutside d1.dmem d2.dmem Y)
     (hY : ∀ p, Y p → (InRange X.c.sa segBytes p ∨ InRange (frameReg X.c.R).1 (frameReg X.c.R).2 p)
-      ∧ (InRange (frameReg X.c.R).1 (frameReg X.c.R).2 p → WP X p))
+      ∧ (InRange (frameReg X.c.R).1 (frameReg X.c.R).2 p → WP X fr p))
     (hh : ∀ σ2 h2 tb2, SegStep X.c.rt (X.c.S + 8) X.σ1 X.c.sa X.h1 X.s X.c.pg X.c.pgt X.c.ga X.c.n
-      X.c.gh X.tb1 (WP X) σ2 h2 s' tb2 X.m d1 → Q h2 →
+      X.c.gh X.tb1 (WP X fr) σ2 h2 s' tb2 X.m d1 → Q h2 →
       SegHeld σ2 d2.dmem X.c.sa h2 s'' X.c.pg X.c.pgt X.c.ga X.c.n X.c.gh tb2 ∧ Q' h2)
-    (hg : s''.mem.g = s'.mem.g) (ho : s'.seg.own = X.s.seg.own) : Stepped X s'' Q' d2 := by
+    (hg : s''.mem.g = s'.mem.g) (ho : s'.seg.own = X.s.seg.own) : Stepped X fr s'' Q' d2 := by
   obtain ⟨σ2, h2, tb2, hs, hq⟩ := hst
   obtain ⟨hh2, hq'⟩ := hh σ2 h2 tb2 hs hq
-  refine ⟨σ2, h2, tb2, hs.then_writes H.on.rt.2.2.1 H.on.held.live (by rw [hr, H.put.rsp]) hk hw
+  refine ⟨σ2, h2, tb2, hs.then_writes H.on.rt.2.2.1 H.on.held.live (by rw [hr, H.mid.rsp]) hk hw
     (fun p hp ↦ ?_) (fun p hp ↦ ?_) (fun l hl i hi hp ↦ ?_) hh2 hg ho, hq'⟩
   · rcases (hY p hp).1 with h | h
     · exact .inl (.inl h)
@@ -112,6 +112,70 @@ theorem cut_word {B : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {
   rw [BitVec.ofNat_add, ← BitVec.add_assoc] at this
   refine this.trans ?_
   rw [Sym.byteOf, hx, Nat.pow_mul]
+
+/-- **A byte of the frame's region** (region 0, based at `R - 8`) at offsets `[lo, hi)`: the
+range from `R + (lo - 8)`, a frame byte. -/
+theorem lim0_in (H : PPre X) {a : BitVec 64} {lo hi : Nat} (hlo : 8 ≤ lo) (hhi : hi ≤ 2808)
+    (h1 : (X.c.R - 8#64).toNat + lo ≤ a.toNat) (h2 : a.toNat < (X.c.R - 8#64).toNat + hi) :
+    InRange (X.c.R + BitVec.ofNat 64 (lo - 8)) (hi - lo) a ∧
+      InRange (frameReg X.c.R).1 (frameReg X.c.R).2 a := by
+  have hnwF : NoWrap (X.c.R - 8#64) 2808 := H.frame.noWrap
+  unfold NoWrap at hnwF
+  have e := ProverX64V3Clmul.KeccakGkr.toNat_add_of_lt (a := X.c.R - 8#64) (i := lo) (by omega)
+  rw [FrameAddress.sub8_add _ _ hlo] at e
+  refine ⟨?_, ?_⟩
+  · rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [e]; omega), e]
+    omega
+  · show InRange (X.c.R - 8#64) 2808 a
+    rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega)]
+    omega
+
+/-- **A byte of the segment's region** (region 1, based at `sa`) at offsets `[lo, hi)`: the range
+from `sa + lo`, a byte of the segment. -/
+theorem lim1_in (H : PPre X) {a : BitVec 64} {lo hi : Nat} (hhi : hi ≤ 272)
+    (h1 : X.c.sa.toNat + lo ≤ a.toNat) (h2 : a.toNat < X.c.sa.toNat + hi) :
+    InRange (X.c.sa + BitVec.ofNat 64 lo) (hi - lo) a ∧ InRange X.c.sa segBytes a := by
+  have hnwS : NoWrap X.c.sa segBytes := H.on.held.disj.1 _ List.mem_cons_self
+  unfold NoWrap segBytes at hnwS
+  have e := ProverX64V3Clmul.KeccakGkr.toNat_add_of_lt (a := X.c.sa) (i := lo) (by omega)
+  refine ⟨?_, ?_⟩
+  · rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [e]; omega), e]
+    omega
+  · rw [ProverX64V3Clmul.Runtime.inRange_iff (by unfold segBytes; omega)]
+    unfold segBytes
+    omega
+
+/-- **A frame byte is off the machine's footprint** after a step from the piece's entry. -/
+theorem frame_not_foot (H : PPre X) {σ2 : RtState} {h2 : SegHdrs} {s' : SegMem GPow}
+    {tb2 : Option GPowHdr} {W : BitVec 64 → Prop} {d : MachineData}
+    (hs : SegStep X.c.rt (X.c.S + 8) X.σ1 X.c.sa X.h1 X.s X.c.pg X.c.pgt X.c.ga X.c.n X.c.gh X.tb1
+      W σ2 h2 s' tb2 X.m d) {p : BitVec 64} (hp : InRange (frameReg X.c.R).1 (frameReg X.c.R).2 p) :
+    ¬ Foot X.c.sa h2 s' X.c.pg X.c.pgt X.c.ga X.c.n X.c.gh tb2 p := by
+  obtain ⟨hF, -⟩ := FrameOk.of_step H.on H.frame H.lk hs
+  have hH := hs.held
+  rintro (⟨r, hr, hpr⟩ | (h | ⟨x, hx, r, hr, hin⟩) | ⟨e, he, hpe⟩)
+  · exact ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart' hF.noWrap (hH.disj.1 r hr)
+      (hF.seg r hr) hp hpr
+  · exact ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart' hF.noWrap hH.table.2.1
+      (hF.table _ List.mem_cons_self).1 hp h
+  · have ht := hH.table
+    rw [hx] at ht
+    exact ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart' hF.noWrap
+      (ht.2.2.2.2.2.2.2.2.1.1 r (List.mem_cons_of_mem _ hr))
+      ((hF.table _ List.mem_cons_self).2 x hx r hr) hp hin
+  · exact ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart' hF.noWrap (hH.empty e he).1
+      (hF.empty e he) hp hpe
+
+/-- **RSP at a cut over the frame**, RSP `ptr 0 8`: `R`. -/
+theorem cut_rsp {B : Cut2} {rest : List (Nat × Nat)} (hrs : B.rs = rs ++ rest)
+    (hrsp : B.S.reg .rsp = some (.ptr 0 8)) {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k X.m 8 (Out (pctx X)) NoH B P g st)
+    (hg : Gh X g) : rspOf st.data = X.c.R := by
+  show st.data.regs.get64 .rsp = _
+  rw [hA.m.regs .rsp _ hrsp]
+  show (B.envAt k g st.data).base 0 + BitVec.ofInt 64 8 = X.c.R
+  rw [(base_rs (k := k) hrs).1, hg.base]
+  exact BitVec.sub_add_cancel _ _
 
 /-- **A cut's facts swapped**: `At2` under `P` is `At2` under any `P'` that holds. -/
 theorem At2.withP {B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
