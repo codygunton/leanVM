@@ -132,12 +132,12 @@ def OpSt (s0 : LS) (st : MachineState) : Prop :=
     st.pc = Host.addrOf (k + jtTarget 2 (opTag op))
 
 /-- **At the back edge** (`.LBB484_856`): the pass from `s0` run, the loop in `s` but for the step
-count (`s0`'s plus one at the head); EDI the pass's pc, the step count's slot `s0`'s. -/
+count (`s0`'s plus one at the head); EDI the pass's pc, the iteration's locals `s0`'s. -/
 def BackSt (s0 : LS) (st : MachineState) : Prop :=
   st.pc = Host.addrOf (k + 5720) ∧
   ∃ s : LS, Pass c a L s0 ∧ Rel c a { s with r := { s.r with steps := s0.r.steps + 1 } } ∧
     On c s L st.data ∧ Acc c a s [] st.data ∧ reg st.data .rdi = BitVec.ofNat 64 s0.r.pc ∧
-    s.r.pc = s0.r.pc + 1 ∧ s.r.fp < 2 ^ 32 ∧ WordAt st.data.dmem (c.slot 1232) 8 s0.r.steps ∧
+    s.r.pc = s0.r.pc + 1 ∧ s.r.fp < 2 ^ 32 ∧ IterLocals c s0.r.pc s0.r.steps s0.r.fp st.data.dmem ∧
     CountsOk s.mem { s.r with steps := s0.r.steps + 1 }
 
 /-- **At the error exit** (`.LBB484_1099`): the result an error owning `eb`, the model's walk

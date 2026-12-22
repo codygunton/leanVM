@@ -8,7 +8,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.Step
 
 `Acc c a s eb m`: what the walk did from its entry (`c.m0`, the start `a`) to the loop's state `s`
 at `m`, the error's blocks `eb` handed out: memory changed only in the regions the loop writes
-(`Ctx.fixedRegs`) and `TABLE`'s memory, besides the start's blocks; the runtime owns only what it
+(`Ctx.fixedRegs`), `TABLE`'s memory and the callees' stack, besides the start's blocks; the runtime owns only what it
 owned, what was unmapped and the start's blocks; the start's live blocks swapped for the loop's,
 the error's and `TABLE`'s new ones; each block it holds was the start's, or its bytes were the
 runtime's, unmapped or the start's blocks', off the walk's stack (`Origin`).
@@ -54,8 +54,8 @@ structure Acc [Kraken.Labels] (c : Ctx) (a : Start) (s : LS) (eb : List Region) 
     Prop where
   start : LiveApart a.σ0 c.m0.dmem ∧ BlocksLive a.σ0 c.m0.dmem a.bl0 ∧
     StackOk c.m0 (c.S + walkFrame)
-  frame : Frame c.rt a.σ0 s.σ (fun p ↦ InRegions c.fixedRegs p ∨ TableMem s.tb p)
-    (InRegions a.bl0) c.m0 m
+  frame : Frame c.rt a.σ0 s.σ (fun p ↦ InRegions c.fixedRegs p ∨ TableMem s.tb p ∨
+    InRange (c.R - BitVec.ofNat 64 (c.S + 8)) (c.S + 8) p) (InRegions a.bl0) c.m0 m
   table : TableStep a.tb0 s.tb
   live : LiveSwap a.σ0 s.σ a.bl0 (heldBlocks a s eb)
   src : ∀ b ∈ heldBlocks a s eb, b ∈ a.bl0 ∨ ∀ i < b.2, Origin c a (b.1 + BitVec.ofNat 64 i)
@@ -183,11 +183,13 @@ theorem Acc.step {L : Nat} (h : Acc c a s [] m) (hon : On c s L m) (hst : Step c
     refine frame_absorb (G' := InRegions s.blocks)
       ((ProverX64V3Clmul.KeccakGkr.Frame.trans h.frame hst.frame).mono (fun p hp ↦ ?_) (fun _ h ↦ h))
       hblk
-    rcases hp with (hp | hp) | (hp | hp)
+    rcases hp with (hp | hp | hp) | (hp | hp | hp)
     · exact .inl hp
-    · exact .inr (tableMem_mono hst.table hp)
+    · exact .inr (.inl (tableMem_mono hst.table hp))
+    · exact .inr (.inr hp)
     · exact .inl hp
-    · exact .inr hp
+    · exact .inr (.inl hp)
+    · exact .inr (.inr hp)
   · -- the live blocks
     intro b
     rw [hst.live b, h.live b]
