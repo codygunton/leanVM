@@ -48,10 +48,10 @@ theorem ErrAt.of_copy {d d' : DataMem} {out res : BitVec 64} {f : Nat → Option
       WordAt d' (res + BitVec.ofNat 64 o) n v := fun hle hw ↦
     wordAt_copy (fun i hi ↦ hc _ (by omega)) hw
   have h0 : ∀ a : BitVec 64, a + BitVec.ofNat 64 0 = a := fun a ↦ BitVec.add_zero a
-  have hcap' := cp (o := 0) (by decide) (by rw [h0]; exact hcap)
+  have hcap' := cp (o := 0) (n := 8) (v := cap) (by decide) (by rw [h0]; exact hcap)
   rw [h0] at hcap'
-  refine ⟨cap, ptr, t, hcap', hlt, cp (o := 8) (by decide) hptr, ?_, cp (o := 24) (by decide) ht,
-    fun h ↦ absurd h h5⟩
+  refine ⟨cap, ptr, t, hcap', hlt, cp (o := 8) (n := 8) (v := ptr) (by decide) hptr, ?_,
+    cp (o := 24) (n := 4) (v := t) (by decide) ht, fun h ↦ absurd h h5⟩
   rcases heb with ⟨rfl, -⟩ | ⟨-, rfl⟩
   · exact .inl rfl
   · exact .inr List.mem_cons_self

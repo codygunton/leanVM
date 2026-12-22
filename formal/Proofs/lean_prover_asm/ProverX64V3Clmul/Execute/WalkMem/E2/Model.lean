@@ -64,6 +64,24 @@ theorem runHint_fieldLimbs (m : Mem T) (r : Run) (value base len sid : Nat) :
     · simp only [h1, h2, ↓reduceIte]; rfl
   · simp only [h1, ↓reduceIte]; rfl
 
+/-! ### `Except`'s steps, for unfolding `runHint`'s `do` blocks -/
+
+section
+variable {ε α β : Type}
+
+theorem okB (a : α) (f : α → Except ε β) : (Except.ok a >>= f) = f a := rfl
+theorem errB (e : ε) (f : α → Except ε β) : (Except.error e >>= f : Except ε β) = .error e := rfl
+theorem pureB (a : α) (f : α → Except ε β) : (pure a >>= f : Except ε β) = f a := rfl
+theorem throwB (e : ε) (f : α → Except ε β) : (throw e >>= f : Except ε β) = .error e := rfl
+theorem throwE (e : ε) : (throw e : Except ε α) = .error e := rfl
+theorem pureE (a : α) : (pure a : Except ε α) = .ok a := rfl
+
+/-- A `do` block's last step, `pure` of the result, is `Except.map`. -/
+theorem bindPure (x : Except ε α) (f : α → β) : (x >>= fun y ↦ pure (f y)) = x.map f := by
+  cases x <;> rfl
+
+end
+
 /-- The bit `j` `BitDecompose` writes. -/
 def bitOf (v : E) (j : Nat) : E := wordOf (wordBit v j)
 
@@ -108,21 +126,17 @@ theorem runHint_bitDecomposeExp (m : Mem T) (r : Run) (value : Nat) (bits : Exec
       else .error .outOfMemory := by
   simp only [runHint, cellAt_eq]
   by_cases h1 : r.fp + value < maxCells
-  · simp only [h1, ↓reduceIte]
-    change (inK (m.word (r.fp + value)) >>= fun x ↦
-      match Exec.boundedDlog x nbits with
-      | none => throw (.notAGPower x)
-      | some n => bitsBase m r.fp bits nbits >>= fun p ↦
-          putEach p.2 p.1 nbits (expBitOf n) >>= fun y ↦ pure (y, r)) = _
-    cases inK (m.word (r.fp + value)) with
-    | error => rfl
-    | ok x =>
-      cases Exec.boundedDlog x nbits with
-      | none => rfl
-      | some n =>
-        cases bitsBase m r.fp bits nbits with
-        | error => rfl
-        | ok p => obtain ⟨bb, m'⟩ := p; cases putEach m' bb nbits (expBitOf n) <;> rfl
+  · simp only [h1, ↓reduceIte, okB]
+    rcases hk : inK (m.word (r.fp + value)) with e | x
+    · simp only [hk, errB]
+    · simp only [hk, okB]
+      rcases hd : Exec.boundedDlog x nbits with _ | n
+      · simp only [hd, throwE]
+      · simp only [hd]
+        rcases hb : bitsBase m r.fp bits nbits with e | ⟨bb, m'⟩
+        · simp only [hb, errB]
+        · simp only [hb, okB]
+          exact bindPure _ _
   · simp only [h1, ↓reduceIte]; rfl
 
 /-- The window `i` of the value `v` that `WindowsExp` writes, as a power of `g`. -/
@@ -207,14 +221,13 @@ theorem digitStart_some (m : Mem T) (fp start c : Nat) :
       else .error .outOfMemory := by
   simp only [digitStart, cellAt_eq]
   by_cases hc : fp + c < maxCells
-  · simp only [hc, ↓reduceIte]
-    change (inK (m.word (fp + c)) >>= fun y ↦
-      match Exec.boundedDlog y 7 with
-      | none => throw (.notAGPower y)
-      | some s => pure s) = _
-    cases inK (m.word (fp + c)) with
-    | error => rfl
-    | ok y => cases Exec.boundedDlog y 7 <;> rfl
+  · simp only [hc, ↓reduceIte, okB]
+    rcases hk : inK (m.word (fp + c)) with e | y
+    · simp only [hk, errB]
+    · simp only [hk, okB]
+      rcases hd : Exec.boundedDlog y 7 with _ | s
+      · simp only [hd, throwE]
+      · simp only [hd, pureE]
   · simp only [hc, ↓reduceIte]; rfl
 
 /-- **`DigitDecomposeExp`**: the value's cell, its `K` part, its logarithm below `2^nbits`, the
@@ -238,25 +251,33 @@ theorem runHint_digitDecomposeExp (m : Mem T) (r : Run) (value : Nat) (dst : Exe
       else .error .outOfMemory := by
   simp only [runHint, cellAt_eq]
   by_cases h1 : r.fp + value < maxCells
-  · simp only [h1, ↓reduceIte]
-    change (inK (m.word (r.fp + value)) >>= fun x ↦
-      match Exec.boundedDlog x nbits with
-      | none => throw (.notAGPower x)
-      | some n => digitStart m r.fp start startCell >>= fun s ↦
-          bitsBase m r.fp dst ndigits >>= fun p ↦
-            putEach p.2 p.1 ndigits (digitOf n s digitBits) >>= fun y ↦ pure (y, r)) = _
-    cases inK (m.word (r.fp + value)) with
-    | error => rfl
-    | ok x =>
-      cases Exec.boundedDlog x nbits with
-      | none => rfl
-      | some n =>
-        cases digitStart m r.fp start startCell with
-        | error => rfl
-        | ok s =>
-          cases bitsBase m r.fp dst ndigits with
-          | error => rfl
-          | ok p => obtain ⟨bb, m'⟩ := p; cases putEach m' bb ndigits (digitOf n s digitBits) <;> rfl
+  · simp only [h1, ↓reduceIte, okB]
+    rcases hk : inK (m.word (r.fp + value)) with e | x
+    · simp only [hk, errB]
+    · simp only [hk, okB]
+      rcases hd : Exec.boundedDlog x nbits with _ | n
+      · simp only [hd, throwE]
+      · simp only [hd]
+        rcases startCell with _ | c
+        · simp only [digitStart, pureB, pureE, okB]
+          rcases hb : bitsBase m r.fp dst ndigits with e | ⟨bb, m'⟩
+          · simp only [hb, errB]
+          · simp only [hb, okB]
+            exact bindPure _ _
+        · rw [digitStart_some]
+          by_cases hc : r.fp + c < maxCells
+          · simp only [hc, ↓reduceIte, okB]
+            rcases hy : inK (m.word (r.fp + c)) with e | y
+            · simp only [hy, errB]
+            · simp only [hy, okB]
+              rcases hd' : Exec.boundedDlog y 7 with _ | s
+              · simp only [hd', throwB]
+              · simp only [hd', pureB]
+                rcases hb : bitsBase m r.fp dst ndigits with e | ⟨bb, m'⟩
+                · simp only [hb, errB]
+                · simp only [hb, okB]
+                  exact bindPure _ _
+          · simp only [hc, ↓reduceIte, errB]
   · simp only [h1, ↓reduceIte]; rfl
 
 end
