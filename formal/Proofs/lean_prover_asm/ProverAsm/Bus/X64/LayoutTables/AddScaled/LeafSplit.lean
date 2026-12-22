@@ -147,23 +147,6 @@ theorem world_spare (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
 
 end
 
-/-- **A two-byte word a leaf wrote**: `v`, its value `x` below `2^16`, at `o` of region `r`. -/
-theorem word16_wrote_sym [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
-    {r : Nat} {b : BitVec 64} {n o : Nat} {v : Sym} {x : Nat} (hb : env.regions[r]? = some (b, n))
-    (hoff : o + 2 ≤ n) (hx : x < 2 ^ 16) (hv : v.eval env = BitVec.ofNat 64 x)
-    (hw : ∀ t < 2, findWrite r (o + t) Sy.mem = some (v, t)) : WordAt m.dmem (off b o) 2 x := by
-  have hby : ∀ t < 2, m.dmem.get? (off b o + BitVec.ofNat 64 t) = some (byteOf (BitVec.ofNat 64 x) t) :=
-    fun t ht => by
-      rw [off, BitVec.add_assoc, ← BitVec.ofNat_add, hm.mem r b n hb (o + t) (by omega)]
-      unfold memByte
-      simp only [hw t ht, hv]
-  refine ⟨fun t ht => by rw [hby t ht]; rfl, ?_⟩
-  unfold wordOf
-  rw [show List.range 2 = [0, 1] from rfl]
-  simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, hby 0 (by decide), hby 1 (by decide),
-    Option.getD_some, byteOf, BitVec.toNat_ofNat, UInt8.toNat_ofNat']
-  omega
-
 /-- Eight times three times `x`. -/
 theorem triple8_toNat {x : BitVec 64} (h : x.toNat ≤ 11) :
     (BinOp.apply .mul .W64 (BinOp.apply .add .W64 x (BinOp.apply .mul .W64 x (BitVec.ofNat 64 2)))

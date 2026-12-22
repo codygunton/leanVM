@@ -71,16 +71,6 @@ theorem plug_len_succ : ∀ (ctx : Path), PathOk ctx → ∀ {n n' : Node},
   | (p, _) :: ctx, hok, _, _, h =>
     plug_len_succ ctx (fun q hq => hok q (List.mem_cons_of_mem _ hq)) (setEdge_len_succ p (hok _ List.mem_cons_self).2 h)
 
-/-- **A two-byte word a leaf wrote**: the value `v`, `x` below `2^16`, at the region's base. -/
-theorem word16_wrote' [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
-    {r : Nat} {b : BitVec 64} {n : Nat} {v : Sym} {x : Nat} (hb : env.regions[r]? = some (b, n)) (h2 : 2 ≤ n)
-    (hx : x < 2 ^ 16) (hv : v.eval env = BitVec.ofNat 64 x) (hw : ∀ t < 2, findWrite r t Sy.mem = some (v, t)) :
-    WordAt m.dmem b 2 x :=
-  word16_of_bytes hx fun t ht => by
-    rw [hm.mem r b n hb t (by omega)]
-    unfold memByte
-    simp only [hw t ht, hv]
-
 /-- `trunc16(len + 1)` of a leaf's length below eleven. -/
 theorem trunc_succ : ∀ L, L < 11 →
     UnOp.apply .trunc .W16 (BinOp.apply .add .W32 (BitVec.ofNat 64 L) (BitVec.ofNat 64 1)) =
@@ -284,7 +274,7 @@ theorem lw_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0)
       rw [h40']
       exact trunc_succ _ hl
     rw [show off a 538 = g' 60 by rw [h60, ha30]]
-    exact word16_wrote' hm hb7 (by omega) (by omega) e (by decide +kernel)
+    simpa [off] using word16_wrote_sym hm hb7 (o := 0) (by omega) (by omega) e (by decide +kernel)
   have hn' : NodeAt st'.data.dmem 0 (parOf cx) (newLeaf a ks i kv) :=
     nodeAt_leaf_of (by rw [List.length_insertIdx_of_le_length hil]; omega)
       (by rw [List.length_insertIdx_of_le_length hil]; exact hlenw) hpar' (gap_insert hil hgap' hkey hval)
