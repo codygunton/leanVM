@@ -19,9 +19,20 @@ open NativeRustcX64 NativeRustcX64.Sym
 /-- `fp + offset`, 64 bits. -/
 def kSum : Sym := .bin .add .W64 (.var 30) (.un (.bytes 0 4) .W64 (.var 33))
 
+/-- The stride's address, `strides + 8 (k / 64)`. -/
+def strideSym : Sym := .bin .add .W64 (.var 35) (.bin .mul .W64 kHi (.lit 8))
+
+/-- The first power's address, `g + 136 + 8 (k % 64)`. -/
+def firstSym : Sym :=
+  .bin .add .W64 (.bin .add .W64 (.ptr 3 0) (.bin .mul .W64 kLo (.lit 8))) (.lit 136)
+
 end
 
 public section
+
+theorem covAliases_eq : covAliases = [(strideSym, 5, 0), (firstSym, 6, 0)] := rfl
+
+theorem σCov_eq : σCov = [(24, strideSym), (25, firstSym)] := rfl
 
 variable [Kraken.Labels] {env : Env} {fp o : Nat}
 
@@ -85,6 +96,51 @@ theorem kLt_eval (h30 : env.vars 30 = BitVec.ofNat 64 fp) (h33 : env.vars 33 = B
     (SBool.cmp .ult .W64 kSum (.lit 268435456)).eval env = decide (fp + o < 268435456) := by
   show CmpOp.apply .ult .W64 (kSum.eval env) (BitVec.ofNat 64 268435456) = _
   rw [kSum_eval h30 h33 hfp ho, ult_ofNat (by omega) (by decide)]
+
+/-- `k % 64`. -/
+theorem kLo_eval (h30 : env.vars 30 = BitVec.ofNat 64 fp) (h33 : env.vars 33 = BitVec.ofNat 64 o)
+    (hfp : fp < 2 ^ 32) (ho : o < 2 ^ 32) :
+    kLo.eval env = BitVec.ofNat 64 ((fp + o) % 2 ^ 32 % 64) := by
+  have h := kSym_eval h30 h33 hfp ho
+  have hk := Nat.mod_lt (fp + o) (show 0 < 2 ^ 32 by decide)
+  apply BitVec.eq_of_toNat_eq
+  show (BinOp.apply .and .W32 (kSym.eval env) (BitVec.ofNat 64 63)).toNat = _
+  rw [h]
+  simp only [BinOp.apply, low, ext, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_and]
+  rw [toNat_ofNat_lt (by omega), toNat_ofNat_lt (by decide), Nat.mod_eq_of_lt hk,
+    show (63 : Nat) % 2 ^ 32 = 2 ^ 6 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod,
+    toNat_ofNat_lt (by omega)]
+  exact Nat.mod_eq_of_lt (by omega)
+
+/-- **The stride's address.** -/
+theorem strideSym_eval (h30 : env.vars 30 = BitVec.ofNat 64 fp)
+    (h33 : env.vars 33 = BitVec.ofNat 64 o) (hfp : fp < 2 ^ 32) (ho : o < 2 ^ 32)
+    (hk : fp + o < 268435456) :
+    strideSym.eval env = env.vars 35 + BitVec.ofNat 64 (8 * ((fp + o) / 64)) := by
+  show env.vars 35 + BinOp.apply .mul .W64 (kHi.eval env) (BitVec.ofNat 64 8) = _
+  rw [kHi_eval h30 h33 hfp ho, Nat.mod_eq_of_lt (by omega)]
+  congr 1
+  apply BitVec.eq_of_toNat_eq
+  simp only [BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq, BitVec.toNat_mul]
+  rw [toNat_ofNat_lt (by omega), toNat_ofNat_lt (by decide), toNat_ofNat_lt (by omega)]
+  omega
+
+/-- **The first power's address.** -/
+theorem firstSym_eval (h30 : env.vars 30 = BitVec.ofNat 64 fp)
+    (h33 : env.vars 33 = BitVec.ofNat 64 o) (hfp : fp < 2 ^ 32) (ho : o < 2 ^ 32)
+    (hk : fp + o < 268435456) :
+    firstSym.eval env = env.base 3 + BitVec.ofNat 64 (136 + 8 * ((fp + o) % 64)) := by
+  show env.base 3 + BitVec.ofInt 64 0 +
+      BinOp.apply .mul .W64 (kLo.eval env) (BitVec.ofNat 64 8) + BitVec.ofNat 64 136 = _
+  rw [kLo_eval h30 h33 hfp ho, Nat.mod_eq_of_lt (show fp + o < 2 ^ 32 by omega),
+    show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero, BitVec.add_assoc]
+  congr 1
+  apply BitVec.eq_of_toNat_eq
+  simp only [BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq, BitVec.toNat_mul,
+    BitVec.toNat_add]
+  rw [toNat_ofNat_lt (by omega), toNat_ofNat_lt (by decide), toNat_ofNat_lt (by decide),
+    toNat_ofNat_lt (by omega)]
+  omega
 
 /-- **The cover test** `k / 64 < strides.len()`, `k < 2 ^ 28`. -/
 theorem cover_eval (h30 : env.vars 30 = BitVec.ofNat 64 fp) (h33 : env.vars 33 = BitVec.ofNat 64 o)

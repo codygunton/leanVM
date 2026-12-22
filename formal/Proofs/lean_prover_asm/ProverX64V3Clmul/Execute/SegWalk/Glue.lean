@@ -43,18 +43,17 @@ theorem Frame.of_safe (hinv : rt.Inv σ m.dmem) (hla : LiveApart σ m.dmem) (hgs
     fun p hp ↦ hw p fun h ↦ hp (.inr (.inl h)), fun _ hp ↦ .inl hp,
     ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hgs hw hgot⟩
 
-/-- **The machine's own writes are a step**: memory changed only in what a call on the segment
-writes and in `W`, none of it the runtime's or a GOT slot, to a machine `s'` it holds. -/
-theorem SegStep.of_writes (hinv : rt.Inv σ m.dmem) (hla : LiveApart σ m.dmem)
+/-- **The machine's own writes are a step**: memory changed only in `X`, inside what a call on the
+segment writes and `W`, none of it the runtime's or a GOT slot, to a machine `s'` it holds. -/
+theorem SegStep.of_writes {X : BitVec 64 → Prop} (hinv : rt.Inv σ m.dmem) (hla : LiveApart σ m.dmem)
     (hgs : GotSlots σ m.dmem) (hl : BlocksLive σ m.dmem h.blocks) (hk : Kept m.dmem m'.dmem)
-    (hw : SameOutside m.dmem m'.dmem (fun p ↦ SegW sa h s.seg pg n p ∨ W p))
-    (hown : ∀ p, SegW sa h s.seg pg n p ∨ W p → ¬ σ.own p)
-    (hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ (SegW sa h s.seg pg n (gotAddr l + BitVec.ofNat 64 i) ∨
-      W (gotAddr l + BitVec.ofNat 64 i)))
+    (hw : SameOutside m.dmem m'.dmem X) (hX : ∀ p, X p → SegW sa h s.seg pg n p ∨ W p)
+    (hown : ∀ p, X p → ¬ σ.own p)
+    (hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ X (gotAddr l + BitVec.ofNat 64 i))
     (hh : SegHeld σ m'.dmem sa h s' pg pgt ga n gh tb) (hg : s'.mem.g = s.mem.g) :
     SegStep rt S σ sa h s pg pgt ga n gh tb W σ h s' tb m m' where
   frame := (Frame.of_safe hinv hla hgs hk hw hown hgot).mono
-    (fun p hp ↦ hp.elim .inl fun h ↦ .inr (.inr h)) fun _ h ↦ h.elim
+    (fun p hp ↦ (hX p hp).elim .inl fun h ↦ .inr (.inr h)) fun _ h ↦ h.elim
   held := hh
   g := hg
   table := fun _ ↦ rfl
@@ -65,6 +64,7 @@ theorem SegStep.of_writes (hinv : rt.Inv σ m.dmem) (hla : LiveApart σ m.dmem)
     · exact ⟨fun h' ↦ .inl ⟨h', hb⟩, fun h' ↦ h'.elim (·.1) (absurd · hb)⟩
   handed b hb := .inl hb
   tableHanded b hb := by rw [tableNew_self] at hb; cases hb
+  empty _ hc := hc
 
 variable {σ' : RtState} {h' : SegHdrs} {tb' : Option GPowHdr}
 
