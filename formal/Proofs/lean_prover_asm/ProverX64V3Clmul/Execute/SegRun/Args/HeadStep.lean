@@ -104,8 +104,8 @@ theorem rehashed_step (he : Entry c) (hp : Placed code k) {g : Nat → BitVec 64
   have hB := argEdge (B := head) (j' := 2) he (mA := []) rfl rfl rfl rfl rfl rfl rfl rfl hA hbg hm hpc hok
     (by decide) hP.pos h22 h25 h26 (P' := Ph c) ⟨0, t, σ', hit, h26⟩
   refine .done _ (.inr ⟨2, _, hB, ?_⟩)
-  simp only [μ, h25]
-  rw [show (BitVec.ofNat 64 0).toNat = 0 from rfl, Nat.sub_zero, Nat.succ_mul]
+  show (c.nArgs - (gOf σStart E 25).toNat) * itW + 6 * phW < (c.nArgs + 1) * itW
+  rw [h25, show (BitVec.ofNat 64 0).toNat = 0 from rfl, Nat.sub_zero, Nat.add_mul, Nat.one_mul]
   have : 6 * phW < itW := by rw [itW_eq]; have := phW_big; omega
   omega
 
@@ -145,8 +145,11 @@ theorem head_step (he : Entry c) (hp : Placed code k) {g : Nat → BitVec 64} {s
       ⟨i, t, σ', hit', (hkp 26 (by decide)).trans h26, by
         show kOf 1#64 = _; rw [h0, pow_zero]; rfl⟩
     refine .done _ (.inr ⟨5, _, hB, ?_⟩)
-    simp only [μ, (hkp 25 (by decide))]
-    exact mu_phase (by decide) (by decide)
+    show (c.nArgs - (gOf σPow1 E 25).toNat) * itW + 4 * phW <
+      (c.nArgs - (g 25).toNat) * itW + 6 * phW
+    rw [hkp 25 (by decide)]
+    have := phW_big
+    exact Nat.add_lt_add_left (Nat.mul_lt_mul_of_pos_right (by decide) (by omega)) _
   · -- `F64::pow`'s loop from `1`, the ratio and `k - 2`
     have hm : Match E wHead.S1 st'.data := hm
     have hpc : st'.pc = Host.addrOf (k + powMul.i) := hpc
@@ -172,9 +175,12 @@ theorem head_step (he : Entry c) (hp : Placed code k) {g : Nat → BitVec 64} {s
           rw [h31, h32, ofNat_toNat_lt (by omega), kOf_lane]
           show kOf 1#64 * _ = _; rw [show kOf 1#64 = 1 from rfl, one_mul]⟩⟩
     refine .done _ (.inr ⟨3, _, hB, ?_⟩)
-    simp only [μ, (hkp 25 (by decide)), h32]
-    rw [Nat.add_assoc, Nat.add_assoc]
-    exact mu_phase (by decide) (by have := (BitVec.ofNat 64 (c.kk - 2)).isLt; omega)
+    show (c.nArgs - (gOf σPow E 25).toNat) * itW + 5 * phW + 2 * (gOf σPow E 32).toNat + 2 <
+      (c.nArgs - (E.vars 25).toNat) * itW + 6 * phW
+    rw [hkp 25 (by decide), h32]
+    have := (BitVec.ofNat 64 (c.kk - 2)).isLt
+    have := phW_big
+    omega
 
 end
 
