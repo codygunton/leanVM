@@ -246,6 +246,10 @@ theorem wr_O4 : wrOk wO4.S0 (wOverCnt 32) = true := by heavy_decide
 theorem wr_H2 : wrOk wH2.S0 (wNb ++ wPush 7) = true ∧ wrOk wH2.S1 (wNb ++ wPush 7) = true := by
   heavy_decide
 
+/-- The product's leaves write no memory. -/
+theorem nw_MAB : writesWithin wM.S0 [] = true ∧ writesWithin wA.S0 [] = true ∧
+    writesWithin wB.S0 [] = true := by heavy_decide
+
 end
 
 end ProverX64V3Clmul.Execute.SegWalk.Arith.Reads

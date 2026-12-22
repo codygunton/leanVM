@@ -37,15 +37,6 @@ namespace RC
 theorem from_X (H : r.Hyp k)  : r.From k X r.qX := by
   sorry
 
-theorem from_B (H : r.Hyp k) (hX : r.From k X r.qX) : r.From k B r.qB := by
-  sorry
-
-theorem from_A (H : r.Hyp k) (hB : r.From k B r.qB) : r.From k A r.qA := by
-  sorry
-
-theorem from_M (H : r.Hyp k) (hA : r.From k A r.qA) : r.From k M r.qM := by
-  sorry
-
 theorem from_H2 (H : r.Hyp k) (hM : r.From k M r.qM) (hX : r.From k X r.qX) : r.From k H2 r.qH2 := by
   sorry
 

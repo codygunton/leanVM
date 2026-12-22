@@ -13,7 +13,9 @@ an overlay bucket, the pending counts' slot) the heap part `r.OutU`, the facts `
 
 - `next`: a leaf at a cut, from the edge's check (`edgeOk2`, `covered`);
 - `stop`: a leaf at the bounds panic (9665) reaches a stop entry;
-- `gh_of`: the ghosts `Gh` across an edge whose `σ` keeps them.
+- `gh_of`: the ghosts `Gh` across an edge whose `σ` keeps them;
+- `same_nw`, `Seg.of_same`: a leaf that writes no memory keeps the machine on its segment;
+- `no_al`: a cut without aliases.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.Arith.Reads
@@ -121,6 +123,27 @@ theorem next {A B : Cut2} {Q Q' : (Nat → BitVec 64) → MachineData → Prop} 
       | exact .inl (covered_all (σ := σ) (ex := []) (fun _ _ ↦ rfl) hcov ha)
       | exact .inr (born_out hA ha)
   · exact .inr ha
+
+/-- **A leaf that writes no memory** keeps every byte. -/
+theorem same_nw {A : Cut2} {P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+    {st st' : MachineState} (hA : At2 k r.m 8 r.O r.OutU A P' g st) {S : SState}
+    (hm : Match (A.envAt k g st.data) S st'.data) (hw : writesWithin S [] = true) :
+    ∀ p, st'.data.dmem.get? p = st.data.dmem.get? p :=
+  fun p ↦ hm.sameOutside_within hA.wf hw p fun ⟨_, hq, _⟩ ↦ nomatch hq
+
+omit [Host] in
+/-- **The machine on its segment, memory reading the same.** -/
+theorem Seg.of_same [Kraken.Labels] {sc : SegMem GPow} {X : SegHdrs → Prop} {d d' : MachineData}
+    (hS : r.Seg sc X d) (he : ∀ p, d'.dmem.get? p = d.dmem.get? p) : r.Seg sc X d' :=
+  have ⟨hown, σc, hc, tbc, hs, hX⟩ := hS
+  ⟨hown, σc, hc, tbc, hs.of_same he, hX⟩
+
+omit [Host] in
+/-- A cut without aliases. -/
+theorem no_al {B : Cut2} (h : B.aliases = []) {P : Sym × Nat × Int → Prop} :
+    ∀ q ∈ B.aliases, P q := by
+  rw [h]
+  exact fun _ hq ↦ nomatch hq
 
 /-- **A leaf at the bounds panic** (9665), RSP the frame's `8`: a stop entry. -/
 theorem stop {A : Cut2} {P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
