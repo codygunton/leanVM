@@ -584,10 +584,10 @@ def runWords : List Write :=
     ⟨0, 772, 4, .var 170⟩, ⟨0, 776, 4, .var 171⟩]
 
 /-- The Keccak steps' empty `Vec` (body 88, frame 96) and the stop `Stop::At` (body 880, frame
-888): its tag `2`, the pc (147), the stream (172), the pops `b` (31). -/
+888): its tag `2`, the pc (173, reloaded), the stream (172), the pops `b` (31). -/
 def lanesStopWords : List Write :=
   [⟨0, 96, 8, .lit 0⟩, ⟨0, 104, 8, .lit 8⟩, ⟨0, 112, 8, .lit 0⟩, ⟨0, 888, 4, .lit 2⟩,
-    ⟨0, 892, 4, .var 147⟩, ⟨0, 896, 4, .var 172⟩, ⟨0, 904, 8, .var 31⟩]
+    ⟨0, 892, 4, .var 173⟩, ⟨0, 896, 4, .var 172⟩, ⟨0, 904, 8, .var 31⟩]
 
 /-- `walk::<Segment>`'s call (directive 447): RDI the result (frame 784), RSI the plan (37), RDX
 the segment (frame 224), RCX the run (frame 496), R8 the Keccak steps (frame 96), R9 the stop

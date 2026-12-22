@@ -112,7 +112,8 @@ with the laws the worker needs:
   they are (`heap_move`); and it holds for the fresh objects the worker builds, which own the
   streams', the counts' and the seeds' blocks (`heap_init`). An out's representation (`OutAt`)
   whose objects own `bl` reads only the out's bytes, the blocks and the shared reads (hashbrown's
-  static empty group among them) (`out_frame`). -/
+  static empty group among them) (`out_frame`); and the objects copied into an out's bytes, their
+  blocks and the shared reads unchanged, are an out (`objs_out`, the worker's output's `memcpy`s). -/
 structure WalkKit (T : Type) where
   Shared : DataMem → BitVec 64 → BitVec 64 → Plan → T → Prop
   Entries : DataMem → BitVec 64 × Nat → ProverAsm.Model.Execute.Stream → Prop
@@ -136,6 +137,12 @@ structure WalkKit (T : Type) where
     Heap d o (o + 288#64) (o + 560#64) g.1 g.2.1 g.2.2 bl → OutAt d o x g →
     (∀ p, InRange o outBytes p ∨ InRegions bl p ∨ reads p → d'.get? p = d.get? p) →
     OutAt d' o x g
+  objs_out : ∀ d d' ra sa la o r g ks bl hs es hc pcs x h, Heap d ra sa la r g ks bl →
+    RunAt d ra hs es hc pcs r → SegAt d sa x g → VecHdrAt d la h ks.size →
+    (∀ i < runBytes, d'.get? (o + BitVec.ofNat 64 i) = d.get? (ra + BitVec.ofNat 64 i)) →
+    (∀ i < segBytes, d'.get? (o + 288#64 + BitVec.ofNat 64 i) = d.get? (sa + BitVec.ofNat 64 i)) →
+    (∀ i < 24, d'.get? (o + 560#64 + BitVec.ofNat 64 i) = d.get? (la + BitVec.ofNat 64 i)) →
+    (∀ p, InRegions bl p ∨ reads p → d'.get? p = d.get? p) → ∃ x', OutAt d' o x' (r, g, ks)
 
 /-! ## `walk::<Segment>` -/
 

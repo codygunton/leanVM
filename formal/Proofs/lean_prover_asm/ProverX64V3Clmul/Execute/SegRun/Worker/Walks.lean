@@ -471,6 +471,176 @@ theorem ok_one2 :
     lim0.all (covered [] [] one2 preArgs) = true := by
   heavy_decide
 
+
+end
+
+@[expose] public section
+
+/-! ### The later edges (`SegWorkerOut`) -/
+
+/-- `n_s = min(n, streams.len())`, as the walk computes it. -/
+def nsS : Sym := .ite (.cmp .ult .W64 (.var 39) (.load 13 16 8)) (.var 39) (.load 13 16 8)
+
+/-- `b - 2`, as `leaq -2(%x)` computes it from `b` (ghost 31). -/
+def bm2 : Sym := .bin .add .W64 (.var 31) (.lit 18446744073709551614)
+
+/-- `a - 2`, as the counts' path computes it from `a` (ghost 30). -/
+def am2 : Sym := .bin .add .W64 (.lit 18446744073709551614) (.var 30)
+
+/-- A `u32` of a word. -/
+def lo32 (x : Sym) : Sym := .un (.bytes 0 4) .W64 x
+
+/-- `start(b).fp` in `u32` arithmetic from the spilled `fp` (106) and `stride` (107). -/
+def fpB : Sym := .bin .add .W32 (lo32 (.var 106)) (.bin .mul .W32 (lo32 (.var 107)) (lo32 bm2))
+
+/-- The segment's `next`: `start(b).fp.max(LOW)` and `start(b).fp + stride`. -/
+def next0S : Sym :=
+  .un .trunc .W32 (.ite (.not (.cmp .ult .W32 fpB (.lit 65537))) fpB (.lit 65536))
+def next1S : Sym := .bin .add .W32 (.load 9 88 4) fpB
+
+/-- The segment's words past `Prediction::own`, `par_lo` `plo`. -/
+def σSeg (plo : Sym) : List (Nat × Sym) :=
+  [(128, nsS), (140, next0S), (141, next1S), (142, plo)]
+
+/-- `par_lo`: `None` (`u32::MAX`) or `Some`'s value. -/
+def ploNone : Sym := .lit 4294967295
+def ploSome : Sym := .load 12 4 4
+
+/-- The streams' copy's windows at stream `i`. -/
+def cpWin (i : Sym) : List (Nat × Sym) :=
+  [(144, .bin .add .W64 (.bin .add .W64 (.var 130) (.bin .add .W64 (.lit 24)
+      (.bin .mul .W64 i (.lit 40)))) (.lit 18446744073709551592)),
+    (145, .bin .add .W64 (.bin .add .W64 (.var 121) (.bin .add .W64 (.lit 24)
+      (.bin .mul .W64 i (.lit 40)))) (.lit 18446744073709551592)),
+    (146, .bin .add .W64 (.var 41) (.bin .mul .W64 i (.lit 8)))]
+
+/-- `start(a).fp` and `next_free` in `u32` arithmetic. -/
+def fpA : Sym := .bin .add .W32 (lo32 (.var 110)) (.bin .mul .W32 (lo32 (.var 111)) am2)
+def nfA : Sym := .bin .add .W32 (lo32 (.var 108)) (.bin .mul .W32 (lo32 (.var 109)) am2)
+
+/-- The run's ghosts at `walk::<Segment>`'s call, the counts' pointer `cp`, the pc `pc`. -/
+def σRun (cp pc : Sym) : List (Nat × Sym) :=
+  [(148, cp), (147, pc), (170, fpA), (171, nfA), (172, .load 9 84 4), (173, .load 9 80 4)]
+
+/-- `n_c`, the counts' length. -/
+def ncS : Sym := .load 14 16 8
+
+/-- A leaf's edge from `A` to `B` under `σ`, its writes `lim`, the regions from `p` new. -/
+def edgeL (σ : List (Nat × Sym)) (A B : Cut2) (p : Nat) (S : SState)
+    (lim : List (Nat × Nat × Nat)) : Bool :=
+  edgeOk2 σ A B p S lim && (A.dirty ++ lim).all (covered σ [] A B)
+
+/-- A call leaf's edge from `A` to `B` under `σ`, the results `res` and `resM`, the leaf's writes
+`lim` and the callee's `clim`, the regions from `p` new. -/
+def callL (σ : List (Nat × Sym)) (A B : Cut2) (p : Nat) (S : SState) (res : List (Reg64 × Nat))
+    (resM lim clim : List (Nat × Nat × Nat)) : Bool :=
+  callOk2 σ res resM A B p S lim clim [] &&
+    (A.dirty ++ lim ++ clim).all (covered σ (exOf res resM) A B)
+
+/-- The return address a call leaf writes. -/
+def retLim : List (Nat × Nat × Nat) := [(0, 0, 8)]
+
+/-- The Keccak steps' `Vec` copied out (frame 1448). -/
+def lanesLim : List (Nat × Nat × Nat) := [(0, 1448, 1472)]
+
+end
+
+public section
+
+/-- **The streams' and the counts' edges**: the streams' `malloc` (`par_lo` `None` or `Some`), no
+streams to `cntS`, the copy loop, the counts' `calloc` or none, to `walk::<Segment>`'s call. -/
+theorem ok_streams :
+    callL (σSeg ploNone ++ [(130, .load 13 8 8)]) postOwn mallocS 16 wPostOwn.S2 [(.rax, 121)] []
+      lim0 [] = true ∧
+    callL (σSeg ploSome ++ [(130, .load 13 8 8)]) postOwn mallocS 16 wPostOwn.S5 [(.rax, 121)] []
+      lim0 [] = true ∧
+    edgeL (σSeg ploNone ++ [(134, .lit 8)]) postOwn cntS 16 wPostOwn.S1 lim0 = true ∧
+    edgeL (σSeg ploSome ++ [(134, .lit 8)]) postOwn cntS 16 wPostOwn.S4 lim0 = true ∧
+    edgeL ((131, .lit 0) :: cpWin (.lit 0)) mallocS copyS 16 wMallocS.S1 lim0 = true ∧
+    edgeOk2 ((131, inc 131) :: cpWin (inc 131)) copyS copyS 16 wCopyS.S0 (limOf copyS) = true ∧
+    copyS.dirty.all (covered ((131, inc 131) :: cpWin (inc 131)) [] copyS copyS) = true ∧
+    edgeOk2 [(134, .var 121)] copyS cntS 16 wCopyS.S1 (limOf copyS) = true ∧
+    copyS.dirty.all (covered [(134, .var 121)] [] copyS cntS) = true ∧
+    edgeL ((129, ncS) :: σRun (.lit 4) (.load 9 80 4)) cntS atW 16 wCntS.S0 lim0 = true ∧
+    callL [(129, ncS), (147, .load 9 80 4)] cntS callocC 16 wCntS.S1 [(.rax, 133)] [] lim0 [] =
+      true ∧
+    edgeL (σRun (.var 133) (lo32 (.var 147))) callocC atW 16 wCallocC.S1 lim0 = true ∧
+    callL [] atW postWalk 16 wAtW.S0 [] walkRes lim0 walkLim = true := by
+  heavy_decide
+
+/-- The calls' registers in the streams' phase: RSP the frame's base, the sizes. -/
+theorem ok_streams_regs :
+    wPostOwn.S2.reg .rsp = some (.ptr 0 0) ∧ wPostOwn.S5.reg .rsp = some (.ptr 0 0) ∧
+    wPostOwn.S2.reg .rdi = some (.bin .add .W64 (.bin .mul .W64 nsS (.lit 8))
+      (.bin .mul .W64 (.bin .mul .W64 nsS (.lit 8)) (.lit 4))) ∧
+    wPostOwn.S5.reg .rdi = wPostOwn.S2.reg .rdi ∧
+    wPostOwn.S0.reg .rsp = some (.ptr 0 8) ∧ wPostOwn.S3.reg .rsp = some (.ptr 0 8) ∧
+    wMallocS.S0.reg .rsp = some (.ptr 0 8) ∧ wCallocC.S0.reg .rsp = some (.ptr 0 8) ∧
+    wCntS.S1.reg .rsp = some (.ptr 0 0) ∧ wCntS.S1.reg .rdi = some (.bin .mul .W64 ncS (.lit 4)) ∧
+    wCntS.S1.reg .rsi = some (.lit 1) ∧
+    wAtW.S0.reg .rsp = some (.ptr 0 0) ∧ wAtW.S0.reg .rdi = some (.ptr 0 784) ∧
+    wAtW.S0.reg .rsi = some (.var 37) ∧ wAtW.S0.reg .rdx = some (.ptr 0 224) ∧
+    wAtW.S0.reg .rcx = some (.ptr 0 496) ∧ wAtW.S0.reg .r8 = some (.ptr 0 96) ∧
+    wAtW.S0.reg .r9 = some (.ptr 0 888) := by
+  heavy_decide
+
+/-- **The output's edges**: the copies out, the drops, the error's frees, the cursors' frees, the
+slot. -/
+theorem ok_outs :
+    edgeL [] postWalk errO 16 wPostWalk.S0 [] = true ∧
+    edgeL [] postWalk errO 16 wPostWalk.S1 [] = true ∧
+    callL [(163, .un (.zext .W8) .W32 (.load 0 488 1))] postWalk mc1 16 wPostWalk.S2 [] [] retLim
+      (memcpyLim 459) = true ∧
+    callL [] mc1 mc2 16 wMc1.S0 [] [] retLim (memcpyLim 464) = true ∧
+    edgeL [] mc2 someO 16 wMc2.S0 lanesLim = true ∧
+    callL [] mc2 dropOk 16 wMc2.S1 [] [] (retLim ++ lanesLim) [] = true ∧
+    callL [(164, .load 0 888 8)] someO mc3 16 wSomeO.S0 [] [] retLim (memcpyLim 520) = true ∧
+    edgeL [(165, .var 164)] mc3 fr1 16 wMc3.S0 [] = true ∧
+    edgeL [(165, .var 164)] mc3 free2 16 wMc3.S0 [] = true ∧
+    edgeL [(165, noneTag)] dropOk fr1 16 wDropOk.S0 [] = true ∧
+    edgeL [(165, noneTag)] dropOk free2 16 wDropOk.S0 [] = true ∧
+    callL [] errO mcE1 16 wErrO.S0 [] [] retLim (memcpyLim 483) = true ∧
+    callL [] mcE1 mcE2 16 wMcE1.S0 [] [] retLim (memcpyLim 489) = true ∧
+    callL [] mcE2 dropE 16 wMcE2.S0 [] [] (retLim ++ lanesLim) [] = true ∧
+    edgeL [(165, noneTag)] dropE fr1 16 wDropE.S0 [] = true ∧
+    edgeL [(165, noneTag)] dropE free2 16 wDropE.S0 [] = true ∧
+    edgeL [] dropE fE1 16 wDropE.S1 [] = true ∧
+    callL [] dropE fE1 16 wDropE.S2 [] [] retLim [] = true ∧
+    edgeL [(165, noneTag)] fE1 fr1 16 wFE1.S0 [] = true ∧
+    edgeL [(165, noneTag)] fE1 free2 16 wFE1.S0 [] = true ∧
+    callL [] fE1 fE2 16 wFE1.S1 [] [] retLim [] = true ∧
+    edgeL [(165, noneTag)] fE2 fr1 16 wFE2.S0 [] = true ∧
+    edgeL [(165, noneTag)] fE2 free2 16 wFE2.S0 [] = true ∧
+    callL [] fr1 free1 16 wFr1.S0 [] [] retLim [] = true ∧
+    callL [] free1 free2 16 wFree1.S0 [] [] retLim [] = true ∧
+    edgeL [(166, slotAddr)] free2 slot 16 wFree2.S0 [] = true ∧
+    callL [] slot outW 17 wSlot.S0 [] [] (retLim ++ [(16, 0, 8)]) (memcpyLim 539) = true := by
+  heavy_decide
+
+/-- The output's calls' registers: RSP the frame's base; `memcpy`'s and the drops' and `free`'s
+arguments. -/
+theorem ok_outs_regs :
+    wPostWalk.S2.reg .rsp = some (.ptr 0 0) ∧ wPostWalk.S2.reg .rdi = some (.ptr 0 888) ∧
+    wPostWalk.S2.reg .rsi = some (.ptr 0 496) ∧ wPostWalk.S2.reg .rdx = some (.lit 288) ∧
+    wMc1.S0.reg .rsp = some (.ptr 0 0) ∧ wMc1.S0.reg .rdi = some (.ptr 0 1176) ∧
+    wMc1.S0.reg .rsi = some (.ptr 0 224) ∧ wMc1.S0.reg .rdx = some (.lit 272) ∧
+    wMc2.S1.reg .rsp = some (.ptr 0 0) ∧ wMc2.S1.reg .rdi = some (.ptr 0 888) ∧
+    wSomeO.S0.reg .rsp = some (.ptr 0 0) ∧ wSomeO.S0.reg .rdi = some (.ptr 0 1472) ∧
+    wSomeO.S0.reg .rsi = some (.ptr 0 896) ∧ wSomeO.S0.reg .rdx = some (.lit 576) ∧
+    wErrO.S0.reg .rsp = some (.ptr 0 0) ∧ wErrO.S0.reg .rdi = some (.ptr 0 888) ∧
+    wErrO.S0.reg .rsi = some (.ptr 0 496) ∧ wErrO.S0.reg .rdx = some (.lit 288) ∧
+    wMcE1.S0.reg .rsp = some (.ptr 0 0) ∧ wMcE1.S0.reg .rdi = some (.ptr 0 1176) ∧
+    wMcE1.S0.reg .rsi = some (.ptr 0 224) ∧ wMcE1.S0.reg .rdx = some (.lit 272) ∧
+    wMcE2.S0.reg .rsp = some (.ptr 0 0) ∧ wMcE2.S0.reg .rdi = some (.ptr 0 888) ∧
+    wDropE.S2.reg .rsp = some (.ptr 0 0) ∧ wDropE.S2.reg .rdi = some (.var 151) ∧
+    wFE1.S1.reg .rsp = some (.ptr 0 0) ∧ wFE1.S1.reg .rdi = some (.var 155) ∧
+    wFr1.S0.reg .rsp = some (.ptr 0 0) ∧ wFr1.S0.reg .rdi = some (.var 42) ∧
+    wFree1.S0.reg .rsp = some (.ptr 0 0) ∧ wFree1.S0.reg .rdi = some (.var 41) ∧
+    wSlot.S0.reg .rsp = some (.ptr 0 0) ∧
+    wSlot.S0.reg .rdi = some (.bin .add .W64 (.lit 8) slotAddr) ∧
+    wSlot.S0.reg .rsi = some (.ptr 0 1472) ∧ wSlot.S0.reg .rdx = some (.lit 576) := by
+  heavy_decide
+
 end
 
 end ProverX64V3Clmul.Execute.SegRun.Worker
