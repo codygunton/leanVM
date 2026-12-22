@@ -105,13 +105,14 @@ theorem align : (rspOf c.m0).toNat % 16 = 8 := C.pre.2.2.1
 theorem consts : HintsConsts c.σ0 c.m0 c.N := C.pre.2.2.2.1
 theorem data_w : WordAt c.m0.dmem (reg c.m0 .rdi) 8 c.slot.toNat := C.pre.2.2.2.2.1
 theorem slot_w : WordAt c.m0.dmem c.slot 8 c.tab.toNat := C.pre.2.2.2.2.2.1
-theorem heap : HeapOk c.σ0 c.m0 c.N (c.slot, 8) [] := C.pre.2.2.2.2.2.2.1
-theorem tab_map : Mapped c.m0.dmem c.tab (tableBytes) := C.pre.2.2.2.2.2.2.2.1
+theorem slot_own : NotOwned c.σ0 [(c.slot, 8)] := C.pre.2.2.2.2.2.2.1
+theorem slot_got : GotApart c.slot 8 := C.pre.2.2.2.2.2.2.2.1
+theorem tab_map : Mapped c.m0.dmem c.tab (tableBytes) := C.pre.2.2.2.2.2.2.2.2.1
 theorem disjAll : Disjoint [stackRegion c.m0 c.N, (reg c.m0 .rdi, 8), (c.slot, 8),
-    (c.tab, tableBytes)] := C.pre.2.2.2.2.2.2.2.2.1
-theorem tab_own : NotOwned c.σ0 [(c.tab, tableBytes)] := C.pre.2.2.2.2.2.2.2.2.2.1
-theorem tab_got : GotApart c.tab (giantOff + 8) := C.pre.2.2.2.2.2.2.2.2.2.2.1
-theorem g_coff : ConstsOff [(c.slot, 8), (c.tab, giantOff + 8)] := C.pre.2.2.2.2.2.2.2.2.2.2.2
+    (c.tab, tableBytes)] := C.pre.2.2.2.2.2.2.2.2.2.1
+theorem tab_own : NotOwned c.σ0 [(c.tab, tableBytes)] := C.pre.2.2.2.2.2.2.2.2.2.2.1
+theorem tab_got : GotApart c.tab (giantOff + 8) := C.pre.2.2.2.2.2.2.2.2.2.2.2.1
+theorem g_coff : ConstsOff [(c.slot, 8), (c.tab, giantOff + 8)] := C.pre.2.2.2.2.2.2.2.2.2.2.2.2
 
 theorem T : c.N ≤ (rspOf c.m0).toNat := C.rtpre.1.1
 theorem top : (rspOf c.m0).toNat + 8 ≤ 2 ^ 64 := C.rtpre.1.2.1
@@ -135,6 +136,17 @@ theorem disj0 : Disjoint [stackRegion c.m0 c.N, (c.slot, 8), (c.tab, tableBytes)
   simp only [List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp,
     forall_eq, List.Pairwise.nil, and_true, IsEmpty.forall_iff, implies_true] at hp ⊢
   exact ⟨⟨hp.1.2.1, hp.1.2.2⟩, hp.2.2⟩
+
+/-- The slot: an object of the call with no blocks. -/
+theorem heap : HeapOk c.σ0 c.m0 c.N (c.slot, 8) [] := by
+  obtain ⟨hw, hp⟩ := C.disj0
+  refine ⟨fun _ h ↦ absurd h List.not_mem_nil, C.slot_w.1,
+    ⟨fun r hr ↦ hw r (by simp only [List.mem_cons, List.not_mem_nil, or_false] at hr ⊢; tauto),
+      .cons (fun e he ↦ ?_) (.cons (fun _ h ↦ absurd h List.not_mem_nil) .nil)⟩,
+    C.slot_own, C.slot_got⟩
+  rw [List.mem_singleton] at he
+  subst he
+  exact List.rel_of_pairwise_cons hp List.mem_cons_self
 
 theorem slot_noWrap : NoWrap c.slot 8 := C.disj0.1 _ (List.mem_cons_of_mem _ List.mem_cons_self)
 theorem tab_noWrap : NoWrap c.tab (tableBytes) :=
