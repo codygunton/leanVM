@@ -306,7 +306,7 @@ variable {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → P
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- The dirty ranges of the cuts from directive `10` on. -/
-def DirtyOk (c : Cut2) : Prop := ∀ q ∈ c.dirty, q ∈ [(0, 0, 48), (6, 0, 1256)]
+abbrev DirtyOk (c : Cut2) : Prop := ∀ q ∈ c.dirty, q ∈ [(0, 0, 48), (6, 0, 1256)]
 
 /-- **The dirty ranges of a cut from directive `10` on are on the stack.** -/
 theorem Ok.dirtyStack (hx : Ok x) (hrs : c.rs = rs) (hd : DirtyOk c) (hB : BaseG x g)

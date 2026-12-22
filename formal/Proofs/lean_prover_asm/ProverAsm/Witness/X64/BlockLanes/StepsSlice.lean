@@ -64,44 +64,40 @@ theorem SegDone.keep {x : Ctx} {buf : BitVec 64} {M : Nat} {d d' : DataMem}
   fun mm hmm l hl w hw z hz ↦ (h mm hmm l hl w hw z hz).of_sameOutside hs
     fun i hi _ ↦ hW mm hmm l hl w hw z hz i hi
 
-/-- A byte of segment `mm`'s words: in the buffer, at its offset. -/
-theorem blDst_toNat {buf : BitVec 64} {n : Nat} (hnw : NoWrap buf n) {mm l w z i : Nat}
-    (hl : l < 25) (hw : w < 8) (hz : z < 64) (hi : i < 8) (hn : 8 * (512 * (25 * (mm + 1))) ≤ n) :
-    (blDst buf mm l w z + BitVec.ofNat 64 i).toNat =
-      buf.toNat + (8 * ((25 * mm + l) * 512 + 64 * w + z) + i) ∧
-      8 * ((25 * mm + l) * 512 + 64 * w + z) + i < 8 * (512 * (25 * (mm + 1))) := by
-  have hb : 8 * ((25 * mm + l) * 512 + 64 * w + z) + i < 8 * (512 * (25 * (mm + 1))) := by
-    have : (25 * mm + l) * 512 + 64 * w + z < 512 * (25 * (mm + 1)) := by
-      have : (25 * mm + l) * 512 ≤ (25 * mm + 24) * 512 := Nat.mul_le_mul_right _ (by omega)
-      rw [Nat.mul_add, Nat.mul_one, Nat.mul_comm 512]
-      have := Nat.add_mul (25 * mm) 24 512
-      omega
-    omega
-  unfold NoWrap at hnw
-  refine ⟨?_, hb⟩
+/-- **A byte of segment `mm`'s words**: a byte of the buffer, in the segment's `102400` bytes. -/
+theorem seg_off (buf : BitVec 64) {mm l w z i : Nat} (hl : l < 25) (hw : w < 8) (hz : z < 64)
+    (hi : i < 8) : ∃ o, blDst buf mm l w z + BitVec.ofNat 64 i = buf + BitVec.ofNat 64 o ∧
+      102400 * mm ≤ o ∧ o < 102400 * (mm + 1) := by
+  refine ⟨8 * ((25 * mm + l) * 512 + 64 * w + z) + i, ?_, by omega, by omega⟩
   unfold blDst
-  rw [BitVec.add_assoc, ← BitVec.ofNat_add, toNat_add_ofNat _ _ (by omega)]
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+
+/-- **A byte of segment `mm`'s runs**: a byte of the buffer, in the segment's `102400` bytes. -/
+theorem dsts_off {buf : BitVec 64} {mm : Nat} {p : BitVec 64} (h : BlDsts buf mm p) :
+    ∃ o, p = buf + BitVec.ofNat 64 o ∧ 102400 * mm ≤ o ∧ o < 102400 * (mm + 1) := by
+  obtain ⟨l, hl, w, hw, h⟩ := h
+  obtain ⟨j, hj, rfl⟩ := Tramp.eq_add_of_inRange h
+  refine ⟨8 * ((25 * mm + l) * 512 + 64 * w + 0) + j, ?_, by omega, by omega⟩
+  unfold blDst
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add]
 
 /-- **A later segment's runs miss an earlier one's words.** -/
 theorem dsts_miss {buf : BitVec 64} {n : Nat} (hnw : NoWrap buf n) {M : Nat}
-    (hn : 8 * (512 * (25 * (M + 1))) ≤ n) {mm l w z i : Nat} (hmm : mm < M) (hl : l < 25)
+    (hn : 102400 * (M + 1) ≤ n) {mm l w z i : Nat} (hmm : mm < M) (hl : l < 25)
     (hw : w < 8) (hz : z < 64) (hi : i < 8) :
     ¬ BlDsts buf M (blDst buf mm l w z + BitVec.ofNat 64 i) := by
   rintro ⟨l', hl', w', hw', h⟩
-  have hmm' : 8 * (512 * (25 * (mm + 1))) ≤ n := by
-    have : 512 * (25 * (mm + 1)) ≤ 512 * (25 * (M + 1)) :=
-      Nat.mul_le_mul_left _ (Nat.mul_le_mul_left _ (by omega))
-    omega
-  obtain ⟨e1, b1⟩ := blDst_toNat hnw hl hw hz hi hmm'
-  obtain ⟨e2, b2⟩ := blDst_toNat (mm := M) hnw hl' hw' (z := 0) (by decide) (i := 0) (by decide) hn
-  rw [BitVec.add_zero] at e2
-  unfold InRange at h
-  rw [BitVec.toNat_sub, e1, e2] at h
+  obtain ⟨o1, e1, -, b1⟩ := seg_off buf hl hw hz hi
+  have b2 : 102400 * M ≤ 8 * ((25 * M + l') * 512 + 64 * w' + 0) := by omega
+  have b2' : 8 * ((25 * M + l') * 512 + 64 * w' + 0) + 512 ≤ 102400 * (M + 1) := by omega
+  have e2 : blDst buf M l' w' 0 =
+      buf + BitVec.ofNat 64 (8 * ((25 * M + l') * 512 + 64 * w' + 0)) := rfl
+  generalize 8 * ((25 * M + l') * 512 + 64 * w' + 0) = o2 at b2 b2' e2
+  rw [e1, e2] at h
+  have hM : 102400 * (mm + 1) ≤ 102400 * M := Nat.mul_le_mul_left _ hmm
   unfold NoWrap at hnw
-  have : 8 * (512 * (25 * (mm + 1))) ≤ 8 * ((25 * M + l') * 512 + 64 * w' + 0) := by
-    have : 25 * (mm + 1) ≤ 25 * M + l' := by omega
-    have := Nat.mul_le_mul_right 512 this
-    omega
+  rw [inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega),
+    toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega)] at h
   omega
 
 /-! ## The slice -/
@@ -110,7 +106,7 @@ section
 variable [Host] {k : Nat} {x : Ctx}
 
 /-- **Facts of the live blocks**: `u`, the state, the buffer, from the runtime now. -/
-theorem Ok.liveFacts (hx : Ok x) {g : Nat → BitVec 64} {d : DataMem} (hrt : Live x g d) :
+theorem Ok.liveFacts (_hx : Ok x) {g : Nat → BitVec 64} {d : DataMem} (hrt : Live x g d) :
     Mapped d (g 23) stateBytes ∧ NoWrap (g 23) stateBytes ∧
       Mapped d (g 24) stateBytes ∧ NoWrap (g 24) stateBytes ∧
       Mapped d (g 22) (8 * x.len) ∧ NoWrap (g 22) (8 * x.len) ∧
@@ -119,9 +115,9 @@ theorem Ok.liveFacts (hx : Ok x) {g : Nat → BitVec 64} {d : DataMem} (hrt : Li
   obtain ⟨σ, hrtσ, -, hlive, -, -⟩ := hrt
   have hm : ∀ b ∈ [(g 24, stateBytes), (g 23, stateBytes), (g 22, 8 * x.len)], b ∈ σ.live :=
     fun b hb ↦ by rw [hlive]; exact List.mem_append_left _ hb
-  obtain ⟨h1, h2, -⟩ := hrtσ.2.1.2.2 _ (hm _ (by simp))
-  obtain ⟨h3, h4, -⟩ := hrtσ.2.1.2.2 _ (hm _ (by simp))
-  obtain ⟨h5, h6, -⟩ := hrtσ.2.1.2.2 _ (hm _ (by simp))
+  obtain ⟨h1, h2, -⟩ := hrtσ.2.1.2.2 _ (hm (g 24, stateBytes) (by simp))
+  obtain ⟨h3, h4, -⟩ := hrtσ.2.1.2.2 _ (hm (g 23, stateBytes) (by simp))
+  obtain ⟨h5, h6, -⟩ := hrtσ.2.1.2.2 _ (hm (g 22, 8 * x.len) (by simp))
   have hp := hrtσ.2.1.2.1
   unfold LiveDisjoint at hp
   rw [hlive, List.pairwise_append] at hp
@@ -138,10 +134,13 @@ theorem Ok.liveByte (hx : Ok x) {g : Nat → BitVec 64} {d : DataMem} (hrt : Liv
       ¬ scratchRet x.m0 x.S (b.1 + BitVec.ofNat 64 i) :=
   hx.blockByte hrt hb (inRange_add hi)
 
+omit [Host] in
 theorem st_mem {g : Nat → BitVec 64} :
     (g 23, stateBytes) ∈ [(g 24, stateBytes), (g 23, stateBytes), (g 22, 8 * x.len)] := by simp
+omit [Host] in
 theorem u_mem {g : Nat → BitVec 64} :
     (g 24, stateBytes) ∈ [(g 24, stateBytes), (g 23, stateBytes), (g 22, 8 * x.len)] := by simp
+omit [Host] in
 theorem buf_mem {g : Nat → BitVec 64} :
     (g 22, 8 * x.len) ∈ [(g 24, stateBytes), (g 23, stateBytes), (g 22, 8 * x.len)] := by simp
 
@@ -162,15 +161,17 @@ theorem c62_step (hx : Ok x) (hspec : BlSliceSpec k) {g : Nat → BitVec 64} {st
   have h21 := hB.2.2.2.2.2.2
   have hfr := hx.fr_toNat
   have hfnw := hx.frNoWrap
-  obtain ⟨hstM, hstW, huM, huW, -, -, hsu, -, -⟩ := hx.liveFacts hrt
+  obtain ⟨hstM, hstW, huM, huW, -, -, hsu, -, -⟩ := Ok.liveFacts hx hrt
   have hrsp : rspOf st.data = x.fr := rsp_cut hA rfl rfl h21
   have hrbx : reg st.data .rbx = g 23 := hA.m.regs .rbx (.var 23) rfl
   have stB := fun i (hi : i < stateBytes) ↦ hx.liveByte hrt st_mem hi
   have uB := fun i (hi : i < stateBytes) ↦ hx.liveByte hrt u_mem hi
   have e0 : (states #[] 0).1 = fun _ ↦ 0 := funext states_empty_zero
   have hpre : BlSlicePre (g 23) st.data := by
-    refine ⟨⟨by rw [hrsp]; exact hfr.1, by rw [hrsp]; exact fun i hi ↦ hA.kept _
-        (hx.stackMapped (hx.frS hi)), by rw [hrsp]; unfold NoWrap blFrameBytes; omega⟩,
+    have hfm : Mapped st.data.dmem x.fr blFrameBytes := fun i hi ↦
+      hA.kept _ (hx.stackMapped (hx.frS hi))
+    refine ⟨⟨by rw [hrsp]; exact hfr.1, by rw [hrsp]; exact hfm,
+        by rw [hrsp]; unfold NoWrap blFrameBytes; omega⟩,
       hrbx, hstM, hstW, ?_, by rw [← e0]; exact hstu.1, fun t ht ↦ ?_, hdf⟩
     · rw [hrsp]
       exact apart_of_ne (by decide) (by decide) fun i hi j hj e ↦
@@ -219,7 +220,8 @@ theorem c62_step (hx : Ok x) (hspec : BlSliceSpec k) {g : Nat → BitVec 64} {st
     · exact (uB i hi).2 (hframeW _ h)
   refine At2.ofPiece (B := c372) (H' := NoH) (P' := P62 x) (W := W) hA hpc rfl rfl rfl
     (by decide) (fun _ h ↦ h) hkept hso (fun a ha ↦ ?_) (fun p hp ↦ ?_)
-    (fun w hw ↦ ⟨hw, eval_avoids2 (J := []) rfl (fun _ _ ↦ rfl) w.v (hchk w hw).2.2,
+    (fun w hw ↦ ⟨hw, eval_avoids2 (A := c62) (B := c372) (J := []) rfl (fun _ _ ↦ rfl) w.v
+      (hchk w hw).2.2,
       hx.wordsMiss hA rfl rfl (by decide) hB (by decide) hWsub (hchk w hw).1 (hchk w hw).2.1⟩)
     (fun p hp ↦ by
       simp only [c372, base, labs, List.mem_cons, List.not_mem_nil, or_false] at hp
