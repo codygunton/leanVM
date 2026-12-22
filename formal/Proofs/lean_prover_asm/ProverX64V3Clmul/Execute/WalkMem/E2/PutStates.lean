@@ -126,6 +126,9 @@ structure PutCode where
   /-- The registers the continuation `iN`'s leaf loads from frame slots: a register and its slot
   `o` (a `u64` at `o(%rsp)`). -/
   ld : List (Reg64 × Nat) := []
+  /-- Whether `mr` holds the `Mem` at the lookup's leaves (`memAt`); else the calls load it (RSI
+  from `8(%rsp)`). -/
+  mrKept : Bool := true
 
 /-- **The lookup's state** of a put. -/
 def PutCode.lookS (P : PutCode) : SState :=
@@ -205,9 +208,10 @@ def quietLeafM (mr : Reg64) (rs : List Reg64) (S : SState) : Bool :=
 def quietLeaf (rs : List Reg64) (S : SState) : Bool :=
   S.mem == [] && S.reg .rsp == some (.ptr 0 8) && keepsRegs rs S
 
-/-- At a lookup's leaf, `mr` holds the `Mem`: loaded, or kept from the lookup's start. -/
+/-- At a lookup's leaf, `mr` holds the `Mem`: loaded, or kept from the lookup's start; or the put
+does not keep it there (`mrKept`). -/
 def memAt (P : PutCode) (S : SState) : Bool :=
-  S.reg P.mr == some (.ptr 2 0) || (P.mrPre && S.reg P.mr == some (.reg P.mr))
+  !P.mrKept || S.reg P.mr == some (.ptr 2 0) || (P.mrPre && S.reg P.mr == some (.reg P.mr))
 
 /-- A cell value the calls take: a register every walk keeps, or a frame word or `u32` off
 `144(%rsp)`'s result. -/
@@ -249,7 +253,7 @@ the only write; RDI `144(%rsp)`, RSI the `Mem`, EDX `rr`'s low half, RCX the wor
 def errCallOk (P : PutCode) (hl : Bool) (S : SState) : Bool :=
   writesWithin S [(0, 0, 8)] && frameFree hl [] [(0, 0, 8)] && S.reg .rsp == some (.ptr 0 0) &&
     S.reg .rdi == some (.ptr 0 152) &&
-    (S.reg .rsi == some (.ptr 2 0) || S.reg .rsi == some (.reg P.mr)) &&
+    (S.reg .rsi == some (.ptr 2 0) || (P.mrKept && S.reg .rsi == some (.reg P.mr))) &&
     (S.reg .rdx == some (.un .trunc .W32 P.rr) || S.reg .rdx == some P.rr) &&
     S.reg .rcx == some (.ptr 0 ((P.q + 8 : Nat) : Int)) &&
     keepsRegs P.rs S
@@ -290,7 +294,7 @@ def afterLeafOk (P : PutCode) (hl : Bool) (lf : Leaf) : Bool :=
   (isStop lf (.call memSpreadLabel P.jS) && hasC lf.conds (linkC P.lk, true) && errCallOk P hl lf.S &&
     lf.S.mem == [⟨0, 0, 8, .retAddr⟩] && rkKept P lf.S) ||
   (isStop lf (.at P.iN) && hasC lf.conds (linkC P.lk, false) && quietLeaf P.rs lf.S &&
-    memRegs P true lf.S && rkKept P lf.S && ldOk P lf.S)
+    memRegs P P.mrKept lf.S && rkKept P lf.S && ldOk P lf.S)
 
 /-- **Back from `Mem::conflict`**: its `Ok`, never; else the error staged at `464(%rsp)`, then
 `iSt`. -/
@@ -302,7 +306,7 @@ def confRetOk (P : PutCode) (hl : Bool) (lf : Leaf) : Bool :=
 the call kept it, `mr` in `rs`); else the error staged at `752(%rsp)`, then `iE`. -/
 def spreadRetOk (P : PutCode) (hl : Bool) (lf : Leaf) : Bool :=
   (isStop lf (.at P.iN2) && (hasC lf.conds (okC, true) || hasC lf.conds (.not okC, false)) &&
-    quietLeaf P.rs lf.S && memRegs P (memR P.mr P.rs) lf.S && rkKept P lf.S) ||
+    quietLeaf P.rs lf.S && memRegs P (P.mrKept && memR P.mr P.rs) lf.S && rkKept P lf.S) ||
   (isStop lf (.at P.iE) && (hasC lf.conds (okC, false) || hasC lf.conds (.not okC, true)) &&
     stagedAt P hl 760 lf.S)
 

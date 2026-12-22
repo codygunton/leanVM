@@ -45,7 +45,7 @@ theorem PutCode.wf_spec {P : PutCode} (h : P.wf = true) :
 theorem errCallOk_spec {P : PutCode} {hl : Bool} {S : SState} (h : errCallOk P hl S = true) :
     writesWithin S [(0, 0, 8)] = true ∧ frameFree hl [] [(0, 0, 8)] = true ∧
       S.reg .rsp = some (.ptr 0 0) ∧ S.reg .rdi = some (.ptr 0 152) ∧
-      (S.reg .rsi = some (.ptr 2 0) ∨ S.reg .rsi = some (.reg P.mr)) ∧
+      (S.reg .rsi = some (.ptr 2 0) ∨ (P.mrKept = true ∧ S.reg .rsi = some (.reg P.mr))) ∧
       (S.reg .rdx = some (.un .trunc .W32 P.rr) ∨ S.reg .rdx = some P.rr) ∧
       S.reg .rcx = some (.ptr 0 ((P.q + 8 : Nat) : Int)) ∧ keepsRegs P.rs S = true := by
   simp only [errCallOk, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at h
@@ -197,7 +197,7 @@ theorem call_args {P : PutCode} {s0 s : LS} {m0 m1 m : MachineData}
     (h : PutSt c hl s0 L m0 P.rs m1 s m) {ret : BitVec 64} {S : SState} {st1 : MachineData}
     (hm1 : Match (c.env m [] [] ret) S st1) (hc : errCallOk P hl S = true) {a : Nat}
     (ha : a < 2 ^ 32) (hrr : P.rr.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 a)
-    (hmr : reg m P.mr = c.ma) (hrrOk : rrSymOk P P.rr = true) :
+    (hmr : P.mrKept = true → reg m P.mr = c.ma) (hrrOk : rrSymOk P P.rr = true) :
     reg st1 .rdi = c.slot 144 ∧ reg st1 .rsi = c.ma ∧ u32Arg st1 .rdx = a ∧
       reg st1 .rcx = c.slot P.q ∧ ∀ x ∈ P.rs, reg st1 x = reg m x := by
   obtain ⟨-, -, -, hdi, hsi, hdx, hcx, hk⟩ := errCallOk_spec hc
@@ -213,7 +213,7 @@ theorem call_args {P : PutCode} {s0 s : LS} {m0 m1 m : MachineData}
     (hm1.regs .rcx _ hcx).trans ((eval_ptr hb0 (P.q + 8)).trans (slot_eq c P.q)), hkeep⟩
   rcases hsi with hsi | hsi
   · exact (hm1.regs .rsi _ hsi).trans ((eval_ptr hb2 0).trans (BitVec.add_zero _))
-  · exact (hm1.regs .rsi _ hsi).trans hmr
+  · exact (hm1.regs .rsi _ hsi.2).trans (hmr hsi.1)
 
 omit [Host] in
 /-- A leaf of `confRetOk`'s stops at a directive. -/
@@ -243,7 +243,7 @@ theorem put_conf (hpl : Placed ExecuteMem.code k) (hC : MemConflictSpec c.rt c.S
     {s0 s : LS} {m0 m1 m : MachineData} (h : PutSt c hl s0 L m0 P.rs m1 s m) {a : Nat} {v : E}
     (ha : a < maxCells) (hlt : a < s.mem.used)
     (hrr : P.rr.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 a)
-    (hmr : reg m P.mr = c.ma) (hv : WordE m1.dmem (c.slot P.q) v) {fl : Fault}
+    (hmr : P.mrKept = true → reg m P.mr = c.ma) (hv : WordE m1.dmem (c.slot P.q) v) {fl : Fault}
     (hput : s.mem.put a v = .error fl) :
     Eventually (step1 Host.exe) (PutPost c k hl s0 L m0 P m1 s a v)
       ⟨m, Host.addrOf (k + P.iC)⟩ := by
@@ -353,7 +353,7 @@ theorem put_after (hpl : Placed ExecuteMem.code k) (hSp : MemSpreadSpec c.rt c.S
     {P : PutCode} (hW : PutCore P hl) (hT : PutTail P)
     {s0 s s1 : LS} {m0 m1 m : MachineData} (h : PutSt c hl s0 L m0 P.rs m1 s1 m) {a : Nat} {v : E}
     (ha : a < maxCells) (hrr : P.rr.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 a)
-    (hmr : reg m P.mr = c.ma) (hv : WordE m1.dmem (c.slot P.q) v)
+    (hmr : P.mrKept = true → reg m P.mr = c.ma) (hv : WordE m1.dmem (c.slot P.q) v)
     (hrk : ∀ p ∈ P.rk, reg m p.1 = p.2.eval (c.env m1 [] [] 0)) {lkd : Bool}
     (hlk : CmpOp.apply .eq .W8 (reg m P.lk) (BitVec.ofNat 64 1) = lkd)
     (hput : s.mem.put a v = if lkd then s1.mem.spread a v else .ok s1.mem) :
@@ -393,7 +393,7 @@ theorem put_after (hpl : Placed ExecuteMem.code k) (hSp : MemSpreadSpec c.rt c.S
       have hq0 := hq'
       simp only [quietLeaf, Bool.and_eq_true, beq_iff_eq] at hq0
       exact hm1.dmem_eq_ro hwf hq0.1.1
-    refine .done _ (.inr (.inr ⟨.inl hpc1, s1, hst1, ?_, memRegs_spec hm1 hrm fun _ ↦ hmr,
+    refine .done _ (.inr (.inr ⟨.inl hpc1, s1, hst1, ?_, memRegs_spec hm1 hrm hmr,
       fun p hp ↦ (keeps_reg hm1 hkr (List.mem_map_of_mem hp)).trans (hrk p hp),
       .inl ⟨hpc1, fun p hp w hw ↦ ?_⟩⟩))
     · rw [hput, hl0]; rfl
@@ -463,7 +463,9 @@ theorem put_after (hpl : Placed ExecuteMem.code k) (hSp : MemSpreadSpec c.rt c.S
         hcsr hon hstep ⟨rfl, rfl, rfl, rfl, rfl⟩ hkeep hsv hfrm (fun p hp ↦ hp) hs
       obtain ⟨hst3, -⟩ := hst2.quiet hwf2 hm3 hq3 (fun x hx ↦ hx)
       exact .done _ (.inr (.inr ⟨.inr hpc3, _, hst3, hput.trans hsp,
-        memRegs_spec hm3 hrm fun hk ↦ (hreg2 _ (memR_iff.mp hk)).trans hmr,
+        memRegs_spec hm3 hrm fun hk ↦ by
+          simp only [Bool.and_eq_true] at hk
+          exact (hreg2 _ (memR_iff.mp hk.2)).trans (hmr hk.1),
         fun p hp ↦ (keeps_reg hm3 hkr3 (List.mem_map_of_mem hp)).trans
           ((hsv.1 p.1 (hrkOk p hp).1).trans
             ((keeps_reg hm1 hkrS (List.mem_map_of_mem hp)).trans (hrk p hp))), .inr hpc3⟩))

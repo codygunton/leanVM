@@ -120,9 +120,12 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.alignAt {s : LS} {m : Machine
 lookup takes it there (`mrPre`). -/
 theorem memAt_spec {P : PutCode} {m : MachineData} {ex : List Region} {ro : List Nat}
     {ret : BitVec 64} {S : SState} {st : MachineData} (hm : Match (c.env m ex ro ret) S st)
-    (hS : memAt P S = true) (hpre : P.mrPre = true → reg m P.mr = c.ma) : reg st P.mr = c.ma := by
+    (hS : memAt P S = true) (hpre : P.mrPre = true → reg m P.mr = c.ma) :
+    P.mrKept = true → reg st P.mr = c.ma := by
+  intro hK
   have hb2 : (c.env m ex ro ret).regions[2]? = some (c.ma, memBytes) := rfl
-  simp only [memAt, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hS
+  simp only [memAt, hK, Bool.not_true, Bool.false_or, Bool.or_eq_true, Bool.and_eq_true,
+    beq_iff_eq] at hS
   rcases hS with h1 | ⟨hp, h1⟩
   · exact (hm.regs _ _ h1).trans ((eval_ptr hb2 0).trans (BitVec.add_zero _))
   · exact (hm.regs _ _ h1).trans (hpre hp)
