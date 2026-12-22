@@ -179,29 +179,26 @@ theorem frame_clean : Clean c c.base (frameSize + 8) := by
     · rw [inRange_iff (by rw [h3]; omega), h3, hiN, h4] at h
       omega
 
+omit he in
 /-- A read-only area of the precondition is clean. -/
 theorem clean_of_area {b : BitVec 64} {n : Nat} (ha : ArgsArea c.S c.σ c.m0 b n) : Clean c b n := by
-  obtain ⟨h1, h2, h3, h4⟩ := he.rsp_toNat
-  obtain ⟨hF, hO, hN⟩ := sizes (c := c)
   obtain ⟨hmap, hnw, hap, hno⟩ := ha
   refine ⟨hnw, hmap, fun i hi h => ?_⟩
   rcases h with h | h
   · exact hno i hi h
-  · unfold NoWrap at hnw
-    unfold Apart at hap
-    rw [h3] at hap
-    rw [inRange_iff (by rw [h3]; omega), h3, toNat_add_ofNat _ _ (by omega)] at h
+  · refine hap i hi ?_
+    unfold scratchRet InRange at *
     omega
 
-/-- A read-only area of the precondition is apart from the frame. -/
-theorem area_frame {b : BitVec 64} {n : Nat} (ha : ArgsArea c.S c.σ c.m0 b n) :
+/-- A read-only area of the precondition, not empty, is apart from the frame. -/
+theorem area_frame {b : BitVec 64} {n : Nat} (ha : ArgsArea c.S c.σ c.m0 b n) (hn : 0 < n) :
     Apart c.base (frameSize + 8) b n := by
   obtain ⟨h1, h2, h3, h4⟩ := he.rsp_toNat
   obtain ⟨hF, hO, hN⟩ := sizes (c := c)
-  have hap := ha.2.2.1
-  unfold Apart at hap ⊢
-  rw [h3] at hap
-  rw [h4]
+  refine apart_of_bytes (by omega) hn fun i hi hr => ha.2.2.1 i hi ?_
+  unfold scratchRet
+  rw [inRange_iff (by omega), h4] at hr
+  rw [inRange_iff (by rw [h3]; omega), h3]
   omega
 
 theorem out_clean : Clean c c.out 32 := by
@@ -230,14 +227,14 @@ theorem out_frame : Apart c.base (frameSize + 8) c.out 32 := by
   rw [h4]
   omega
 
-theorem pred_clean : Clean c c.pr predBytes := he.clean_of_area he.predArea
+theorem pred_clean : Clean c c.pr predBytes := Entry.clean_of_area he.predArea
 
-theorem args_clean : Clean c c.ha.ptr (argBytes * c.p.args.length) := he.clean_of_area he.argsArea
+theorem args_clean : Clean c c.ha.ptr (argBytes * c.p.args.length) := Entry.clean_of_area he.argsArea
 
-theorem table_clean : Clean c (addrOf emptyTableLabel) 32 := he.clean_of_area he.table
+theorem table_clean : Clean c (addrOf emptyTableLabel) 32 := Entry.clean_of_area he.table
 
 theorem const_clean {q : Label × List UInt8} (hq : q ∈ argsConsts) : Clean c (addrOf q.1) 16 :=
-  he.clean_of_area (he.consts q hq).1
+  Entry.clean_of_area (he.consts q hq).1
 
 /-- A GOT slot of the runtime is clean. -/
 theorem got_clean {l : Label} (hl : l ∈ runtimeSyms) : Clean c (gotAddr l) 8 := by

@@ -107,7 +107,7 @@ theorem argWin {i : Nat} (hi : i < c.nArgs) :
     simp only [argAddr, hb]; rw [toNat_add_ofNat _ _ (by nlinarith)]
   have hcl := (he.args_clean).sub (o := 48 * i) (n' := 48)
     (by rw [hb]; simp only [Call.nArgs] at hi; nlinarith) (by decide)
-  have hf := he.area_frame he.argsArea
+  have hf := he.area_frame he.argsArea (by rw [hb]; simp only [Call.nArgs] at hi; omega)
   have ho := he.outArgs
   rw [hb] at hf ho
   unfold Apart at hf ho

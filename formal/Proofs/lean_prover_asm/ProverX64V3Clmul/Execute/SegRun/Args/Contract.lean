@@ -126,7 +126,7 @@ frame: data memory, not wrapping, apart from the stack and none of them the runt
 def ArgsArea [Kraken.Labels] (S : Nat) (σ : RtState) (m : MachineData) (a : BitVec 64) (n : Nat) :
     Prop :=
   Mapped m.dmem a n ∧ NoWrap a n ∧
-    Apart (rspOf m - BitVec.ofNat 64 (S + argsFrame)) (S + argsFrame + 8) a n ∧
+    (∀ i < n, ¬ scratchRet m (S + argsFrame) (a + BitVec.ofNat 64 i)) ∧
     ∀ i < n, ¬ σ.own (a + BitVec.ofNat 64 i)
 
 /-- **`Prediction::args`' precondition**, iteration `k` (RDX) of the prediction `p` at RSI. -/
@@ -159,8 +159,9 @@ structure ArgsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (p : P
   fits : ∀ a ∈ p.args, (p.start (reg m .rdx).toNat).fp + a.1 < 2 ^ 32
 
 /-- **`Prediction::args`' postcondition**: the result a `RawTable<(u32, Cell)>` holding iteration
-`k`'s arguments (`SeedTableAt`), its control bytes 16-aligned, its block handed out and live
-unless it is hashbrown's static empty table; memory changed as `RtPost` allows with the result
+`k`'s arguments (`SeedTableAt`), its control bytes 16-aligned, its block handed out (none of it
+the result's: `reserve_rehash`'s allocation, no gift) and live unless it is hashbrown's static
+empty table; memory changed as `RtPost` allows with the result
 given, the runtime owning no byte it did not own but unmapped ones (it frees nothing). -/
 def ArgsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (p : Prediction Arg)
     (m m' : MachineData) : Prop :=
@@ -170,7 +171,7 @@ def ArgsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (p : Predic
     SeedTableAt m'.dmem (reg m .rdi) ctrl t (seedMap (predArgs p (reg m .rdx).toNat)) ∧
     ((t.mask = 0 ∧ t.items = 0 ∧ σ'.live = σ.live) ∨
       (σ'.live = cellTableBlock ctrl t.mask :: σ.live ∧
-        Handed (S + argsFrame) σ σ' (InRange (reg m .rdi) 32) m m' (cellTableBlock ctrl t.mask).1
+        Handed (S + argsFrame) σ σ' (fun _ ↦ False) m m' (cellTableBlock ctrl t.mask).1
           (cellTableBlock ctrl t.mask).2))
 
 /-- **The contract of `Prediction::args`** (`SeedsRehashSpec` its callee's). -/

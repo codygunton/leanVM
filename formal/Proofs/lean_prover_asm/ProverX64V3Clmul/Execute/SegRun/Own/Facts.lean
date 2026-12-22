@@ -214,12 +214,12 @@ include he
 /-- A window of the steps is clean. -/
 theorem dcur_win {o n : Nat} (h : o + n ≤ c.blk) (hn : 0 < n) :
     Clean c (c.hd.ptr + BitVec.ofNat 64 o) n :=
-  (he.clean_of_area he.dcurArea).sub (by have := nn_le_dl c; simp only [Call.blk] at h; omega) hn
+  (Entry.clean_of_area he.dcurArea).sub (by have := nn_le_dl c; simp only [Call.blk] at h; omega) hn
 
 /-- A window of the cursors is clean. -/
 theorem curs_win {o n : Nat} (h : o + n ≤ c.blk) (hn : 0 < n) :
     Clean c (c.hc.ptr + BitVec.ofNat 64 o) n :=
-  (he.clean_of_area he.cursArea).sub (by have := nn_le_cl c; simp only [Call.blk] at h; omega) hn
+  (Entry.clean_of_area he.cursArea).sub (by have := nn_le_cl c; simp only [Call.blk] at h; omega) hn
 
 /-- A window of the steps is apart from the frame and the result. -/
 theorem dcur_apart {o n : Nat} (h : o + n ≤ c.blk) (hn : 0 < n) :
@@ -231,7 +231,7 @@ theorem dcur_apart {o n : Nat} (h : o + n ≤ c.blk) (hn : 0 < n) :
   unfold NoWrap at hnw
   have ho : (c.hd.ptr + BitVec.ofNat 64 o).toNat = c.hd.ptr.toNat + o :=
     toNat_add_ofNat _ _ (by omega)
-  have h1 := he.area_frame he.dcurArea
+  have h1 := he.area_frame he.dcurArea (by omega)
   have h2 := he.outDcur
   show _ ∧ Apart _ n (reg c.m0 .rdi) 16
   unfold Apart at h1 h2 ⊢
@@ -247,7 +247,7 @@ theorem curs_apart {o n : Nat} (h : o + n ≤ c.blk) (hn : 0 < n) :
   unfold NoWrap at hnw
   have ho : (c.hc.ptr + BitVec.ofNat 64 o).toNat = c.hc.ptr.toNat + o :=
     toNat_add_ofNat _ _ (by omega)
-  have h1 := he.area_frame he.cursArea
+  have h1 := he.area_frame he.cursArea (by omega)
   have h2 := he.outCurs
   show _ ∧ Apart _ n (reg c.m0 .rdi) 16
   unfold Apart at h1 h2 ⊢

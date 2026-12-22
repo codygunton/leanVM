@@ -86,7 +86,7 @@ return address) and none of them the runtime's. -/
 def OwnArea [Kraken.Labels] (S : Nat) (σ : RtState) (m : MachineData) (a : BitVec 64) (n : Nat) :
     Prop :=
   Mapped m.dmem a n ∧ NoWrap a n ∧
-    Apart (rspOf m - BitVec.ofNat 64 (S + ownFrame)) (S + ownFrame + 8) a n ∧
+    (∀ i < n, ¬ scratchRet m (S + ownFrame) (a + BitVec.ofNat 64 i)) ∧
     ∀ i < n, ¬ σ.own (a + BitVec.ofNat 64 i)
 
 /-- **`Prediction::own`'s precondition**, the runtime at `σ`, the prediction `p` (its cursors'
