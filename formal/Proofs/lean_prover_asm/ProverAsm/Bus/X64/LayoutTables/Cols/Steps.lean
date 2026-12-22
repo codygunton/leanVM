@@ -96,10 +96,10 @@ theorem fresh_rd {B : Cut2} {g' : Nat → BitVec 64} {d : MachineData} (hF : F �
 omit [Host] in
 /-- The frame's dirty range is the next cut's. -/
 theorem cov0 {A B : Cut2} {envA envB : Env} {x : BitVec 64 × Nat} (hA : A.dirty = [(0, 0, F)])
-    (hB : B.dirty = [(0, 0, F)]) (hA0 : envA.regions[0]? = some x) (hB0 : envB.regions[0]? = some x) {a : BitVec 64} (h : InLim envA (A.dirty ++ []) a ∨ False) :
-    InLim envB B.dirty a ∨ False := by
+    (hB : B.dirty = [(0, 0, F)]) (hA0 : envA.regions[0]? = some x) (hB0 : envB.regions[0]? = some x) {a : BitVec 64}
+    (h : InLim envA (A.dirty ++ A.dirty) a ∨ False) : InLim envB B.dirty a ∨ False := by
   rcases h with ⟨q, hq, b, sz, hb, h1, h2⟩ | h
-  · rw [hA, List.append_nil, List.mem_singleton] at hq
+  · rw [hA, List.mem_append, List.mem_singleton, or_self] at hq
     subst hq
     exact .inl ⟨(0, 0, F), by rw [hB]; exact List.mem_singleton_self _, b, sz, hB0.trans (hA0.symm.trans hb), h1, h2⟩
   · exact h.elim
@@ -111,11 +111,24 @@ theorem fixed17 {O : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 
     g 17 = rspOf m0 - BitVec.ofNat 64 F := by
   rw [← hA.fixed.base]; exact (BitVec.add_sub_cancel _ _).symm
 
-/-- Memory across a leaf that writes nothing. -/
+/-- Memory across a leaf that writes only the frame. -/
 theorem same_leaf {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {Sy : SState} {st' : MachineState}
-    (hA : At2 k m0 F NoOut NoH c P g st) (hm : Match (c.envAt k g st.data) Sy st'.data)
-    (hw : writesWithin Sy [] = true) : SameOutside st.data.dmem st'.data.dmem fun _ => False :=
-  (hm.sameOutside_within hA.wf hw).mono fun _ ⟨_, hp, _⟩ => absurd hp List.not_mem_nil
+    (hA : At2 k m0 F NoOut NoH c P g st) (hc0 : c.rs[0]? = some (17, F + 8)) (hcd : c.dirty = [(0, 0, F)])
+    (hm : Match (c.envAt k g st.data) Sy st'.data) (hw : writesWithin Sy c.dirty = true) :
+    SameOutside st.data.dmem st'.data.dmem (InRange (rspOf m0 - BitVec.ofNat 64 F) F) := by
+  refine (hm.sameOutside_within hA.wf hw).mono fun a ⟨q, hq, b, sz, hb, h1, h2⟩ => ?_
+  rw [hcd, List.mem_singleton] at hq
+  subst hq
+  have hb' : (c.envAt k g st.data).regions[0]? = some (g 17, F + 8) := by
+    rw [show (c.envAt k g st.data).regions = c.regions g from rfl, Cut.regions_get, hc0]; rfl
+  rw [hb', Option.some.injEq, Prod.mk.injEq] at hb
+  obtain ⟨rfl, rfl⟩ := hb
+  rw [fixed17 hA] at h1 h2
+  have hnw := hA.wf.noWrap 0 _ _ hb'
+  rw [fixed17 hA] at hnw
+  rw [inRange_iff (by omega)]
+  simp only at h1 h2
+  omega
 
 /-- The record's words at the head. -/
 theorem head_loads {i0 : Nat} {rA : List (Reg64 × Sym)} {wA : List Write}
@@ -190,7 +203,7 @@ theorem head_step (hp : Placed code k) (hpre : ColsPre S cs ns pc pn m0) (hF : F
       have : (zMin s).eval env = true := hasC_eval hc hcd
       rw [zMin_eval hmin hmin'] at this
       exact of_decide_eq_true this
-    have hso := same_leaf hA hm (edgeOk2_within hed)
+    have hso := same_leaf hA rfl rfl hm (edgeOk2_within hed)
     refine .done _ ⟨gOf σHT env, rfl, .inr (hA.next (B := testC F n it rT wT) (P' := PT F cs ns pn m0 s) hm hpc hed (fresh2_none (Nat.le_refl _)) (fun q hq => by cases hq)
       (fun q hq => by cases hq) (fun a h => cov0 (A := headC F n ia rA wA) (B := testC F n it rT wT) rfl rfl rfl
         (h0 (B := testC F n it rT wT) σHT_hi rfl) h) ⟨?_, ?_, ?_, ?_⟩)⟩
@@ -215,7 +228,7 @@ theorem head_step (hp : Placed code k) (hpre : ColsPre S cs ns pc pn m0) (hF : F
       have : (zMin s).eval env = false := hasC_eval hc hcd
       rw [zMin_eval hmin hmin'] at this
       exact of_decide_eq_false this
-    have hso := same_leaf hA hm (edgeOk2_within hed)
+    have hso := same_leaf hA rfl rfl hm (edgeOk2_within hed)
     obtain ⟨hrdc, -⟩ := pre_col hpre hsr.2.1
     have hp0 : pc.getD (g 50).toNat 0 = BitVec.ofNat 64 (pc.getD (g 50).toNat 0).toNat := by simp
     refine .done _ ⟨gOf (σHB s) env, rfl, .inl ⟨hA.next (B := bytesC F n ib s rB wB) (P' := PB F cs ns pc pn m0 s) hm hpc hed ?_ ?_ (fun q hq => by cases hq)
@@ -365,7 +378,7 @@ theorem bytes_step (hp : Placed code k) (hpre : ColsPre S cs ns pc pn m0) (hF : 
       have : neB.eval env = true := hasC_eval hc hcd
       rw [hB] at this
       exact of_decide_eq_true this
-    have hso := same_leaf hA hm (edgeOk2_within hed)
+    have hso := same_leaf hA rfl rfl hm (edgeOk2_within hed)
     obtain ⟨r0, -, -⟩ := regs01 (B := testC F n it rT wT) hA (hi_ne (σ58_hi (.var 55))) hn rfl rfl
     refine .done _ ⟨gOf [(58, .var 55)] env, rfl, .inr (hA.next (B := testC F n it rT wT) (P' := PT F cs ns pn m0 s) hm hpc hed (fresh2_none (Nat.le_refl _)) (fun q hq => by cases hq)
       (fun q hq => by cases hq) (fun a h => cov0 (A := bytesC F n ib s rB wB) (B := testC F n it rT wT) rfl rfl rfl
@@ -386,7 +399,7 @@ theorem bytes_step (hp : Placed code k) (hpre : ColsPre S cs ns pc pn m0) (hF : 
       have : neB.eval env = false := hasC_eval hc hcd
       rw [hB] at this
       simpa using this
-    have hso := same_leaf hA hm (edgeOk2_within hed)
+    have hso := same_leaf hA rfl rfl hm (edgeOk2_within hed)
     obtain ⟨r0, -, -⟩ := regs01 (B := testC F n it rT wT) hA (hi_ne (σ58_hi (.var 54))) hn rfl rfl
     refine .done _ ⟨gOf [(58, .var 54)] env, rfl, .inr (hA.next (B := testC F n it rT wT) (P' := PT F cs ns pn m0 s) hm hpc hed (fresh2_none (Nat.le_refl _)) (fun q hq => by cases hq)
       (fun q hq => by cases hq) (fun a h => cov0 (A := bytesC F n ib s rB wB) (B := testC F n it rT wT) rfl rfl rfl
@@ -415,7 +428,7 @@ theorem bytes_step (hp : Placed code k) (hpre : ColsPre S cs ns pc pn m0) (hF : 
       rw [hB] at this
       simpa using this
     have hj1 : j + 1 < L := by omega
-    have hso := same_leaf hA hm (edgeOk2_within hed)
+    have hso := same_leaf hA rfl rfl hm (edgeOk2_within hed)
     obtain ⟨r0, r0', r1⟩ := regs01 (B := bytesC F n ib s rB wB) hA (hi_ne (σBB_hi s)) hn rfl rfl
     have e55 : gOf (σBB s) env 55 = BitVec.ofNat 64 (j + 1) := by
       show BinOp.apply .add .W64 (g 55) (BitVec.ofNat 64 1) = _

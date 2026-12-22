@@ -16,7 +16,7 @@ instance's registers and words:
 - `testC` (the test of the common prefix `k`).
 
 Every cut has the frame (region 0, `F` bytes below the return address and it) and the result (region 1, the `8 · n`
-bytes at RDI). The checks `headOk`, `bytesOk`, `testOk` (decided on each walk) say which way each leaf of a cut's
+bytes at RDI); a walk writes only the frame's `F` bytes (`dirty`) until the return, which writes the result. The checks `headOk`, `bytesOk`, `testOk` (decided on each walk) say which way each leaf of a cut's
 walk goes, by its conditions, and that it meets the next cut.
 
 Ghosts: 2, 3 the entry's RCX (the columns' count) and RDX (the columns); `20 + 2 s`, `21 + 2 s` name `s`'s bytes and
@@ -154,29 +154,29 @@ def hasC (cs : List (SBool × Bool)) (c : SBool) (b : Bool) : Bool := cs.any fun
 /-- Each leaf of the head's walk: to the test (the shorter length zero) or the byte loop. -/
 def headOk (s : Nat) (A Bb Bt : Cut2) (lv : List Leaf) : Bool :=
   lv.all fun lf =>
-    (hasC lf.conds (zMin s) true && lf.stop == .at Bt.i && edgeOk2 σHT A Bt 2 lf.S []) ||
-    (hasC lf.conds (zMin s) false && lf.stop == .at Bb.i && edgeOk2 (σHB s) A Bb 2 lf.S [])
+    (hasC lf.conds (zMin s) true && lf.stop == .at Bt.i && edgeOk2 σHT A Bt 2 lf.S A.dirty) ||
+    (hasC lf.conds (zMin s) false && lf.stop == .at Bb.i && edgeOk2 (σHB s) A Bb 2 lf.S A.dirty)
 
 /-- Each leaf of the byte loop's walk: to the test at a byte that differs (prefix `j`) or after the last (prefix the
 shorter length), or the next byte. -/
 def bytesOk (s : Nat) (A Bb Bt : Cut2) (lv : List Leaf) : Bool :=
   lv.all fun lf =>
-    (hasC lf.conds neB true && lf.stop == .at Bt.i && edgeOk2 [(58, .var 55)] A Bt 2 lf.S []) ||
+    (hasC lf.conds neB true && lf.stop == .at Bt.i && edgeOk2 [(58, .var 55)] A Bt 2 lf.S A.dirty) ||
     (hasC lf.conds neB false && hasC lf.conds neJ false && lf.stop == .at Bt.i &&
-      edgeOk2 [(58, .var 54)] A Bt 2 lf.S []) ||
-    (hasC lf.conds neB false && hasC lf.conds neJ true && lf.stop == .at Bb.i && edgeOk2 (σBB s) A Bb 2 lf.S [])
+      edgeOk2 [(58, .var 54)] A Bt 2 lf.S A.dirty) ||
+    (hasC lf.conds neB false && hasC lf.conds neJ true && lf.stop == .at Bb.i && edgeOk2 (σBB s) A Bb 2 lf.S A.dirty)
 
 /-- Each leaf of the test's walk: the name found (to the next search `next`, or the return writing the result's `n`
 words, the last search's column ghost 50), the next column, or past the last column (stuck: `panic_bounds_check`). -/
 def testOk (F n s : Nat) (A Bh Bn : Cut2) (lv : List Leaf) : Bool :=
   lv.all fun lf =>
     (hasC lf.conds (tEq s) true &&
-      (if s + 1 < n then lf.stop == .at Bn.i && edgeOk2 (σTS s) A Bn 2 lf.S []
+      (if s + 1 < n then lf.stop == .at Bn.i && edgeOk2 (σTS s) A Bn 2 lf.S A.dirty
        else lf.stop == .ret (.var 16) && exitOk F A.toCut lf.S (.var 16) [(1, 0, 8 * n)] &&
         (List.range n).all fun j =>
           (List.range 8).all fun b => findWrite 1 (8 * j + b) lf.S.mem ==
             some (if j + 1 < n then .var (40 + j) else .var 50, b))) ||
-    (hasC lf.conds (tEq s) false && hasC lf.conds neI true && lf.stop == .at Bh.i && edgeOk2 σTN A Bh 2 lf.S []) ||
+    (hasC lf.conds (tEq s) false && hasC lf.conds neI true && lf.stop == .at Bh.i && edgeOk2 σTN A Bh 2 lf.S A.dirty) ||
     (hasC lf.conds (tEq s) false && hasC lf.conds neI false && isStuck lf.stop)
 
 end

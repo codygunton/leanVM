@@ -86,13 +86,13 @@ theorem gOf_eq {σ : List (Nat × Sym)} {env : Env} {j : Nat} (h : ∀ q ∈ σ,
 
 end
 
-/-- `Com` across a leaf that writes nothing, its ghosts below 50 kept. -/
+/-- `Com` across a leaf that writes only the frame, its ghosts below 50 kept. -/
 theorem Com.leaf {F : Nat} {cs ns : List String} {pn : List (BitVec 64)} {m0 : MachineData} {s : Nat}
     {g g' : Nat → BitVec 64} {d d' : MachineData} (h : Com F cs ns pn m0 s g d) (hn9 : ns.length ≤ 9) (hs : s ≤ 9)
-    (hdf : d'.df = d.df) (hso : SameOutside d.dmem d'.dmem fun _ => False) (hg : ∀ j < 50, g' j = g j) :
-    Com F cs ns pn m0 s g' d' := by
+    (hdf : d'.df = d.df) (hso : SameOutside d.dmem d'.dmem (InRange (rspOf m0 - BitVec.ofNat 64 F) F))
+    (hg : ∀ j < 50, g' j = g j) : Com F cs ns pn m0 s g' d' := by
   obtain ⟨h1, h2, h3, h4⟩ := h
-  refine ⟨hdf.trans h1, (h2.trans hso).mono fun a h => h.elim id False.elim, fun s' hs' => ?_, fun s' hs' => ?_⟩
+  refine ⟨hdf.trans h1, (h2.trans hso).mono fun a h => h.elim id id, fun s' hs' => ?_, fun s' hs' => ?_⟩
   · rw [hg _ (by unfold nameP; omega), hg _ (by unfold nameL; omega)]; exact h3 s' hs'
   · rw [hg _ (by omega)]; exact h4 s' hs'
 

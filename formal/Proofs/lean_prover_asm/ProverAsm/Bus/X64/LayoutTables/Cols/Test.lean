@@ -22,11 +22,11 @@ set_option Elab.async false
 /-- `Com` for the next name's search: the name's column found. -/
 theorem Com.found {F : Nat} {cs ns : List String} {pn : List (BitVec 64)} {m0 : MachineData} {s : Nat}
     {g g' : Nat → BitVec 64} {d d' : MachineData} (h : Com F cs ns pn m0 s g d) (hn9 : ns.length ≤ 9) (hs : s ≤ 9)
-    (hdf : d'.df = d.df) (hso : SameOutside d.dmem d'.dmem fun _ => False)
+    (hdf : d'.df = d.df) (hso : SameOutside d.dmem d'.dmem (InRange (rspOf m0 - BitVec.ofNat 64 F) F))
     (hg : ∀ j < 50, j ≠ 40 + s → g' j = g j) (h40 : g' (40 + s) = BitVec.ofNat 64 (colIndex cs (ns.getD s ""))) :
     Com F cs ns pn m0 (s + 1) g' d' := by
   obtain ⟨h1, h2, h3, h4⟩ := h
-  refine ⟨hdf.trans h1, (h2.trans hso).mono fun a h => h.elim id False.elim, fun s' hs' => ?_, fun s' hs' => ?_⟩
+  refine ⟨hdf.trans h1, (h2.trans hso).mono fun a h => h.elim id id, fun s' hs' => ?_, fun s' hs' => ?_⟩
   · rw [hg _ (by unfold nameP; omega) (by unfold nameP; omega), hg _ (by unfold nameL; omega)
       (by unfold nameL; omega)]
     exact h3 s' hs'
@@ -122,7 +122,7 @@ theorem test_step (hp : Placed code k) (hpre : ColsPre S cs ns pc pn m0) (hF : F
       have hs1 : s + 1 < ns.length := hn ▸ hsn
       have hmem1 : ns.getD (s + 1) "" ∈ cs := hparts.2.2.2.2.1 _ (by rw [getD_lt hs1]; exact List.getElem_mem _)
       have hcs0 : 0 < cs.length := List.length_pos_of_mem hmem1
-      have hso := same_leaf hA hm (edgeOk2_within hed)
+      have hso := same_leaf hA rfl rfl hm (edgeOk2_within hed)
       have hσ : ∀ q ∈ σTS s, q.1 ≠ 17 ∧ q.1 ≠ 5 := fun q hq =>
         ⟨σTS_hi s (by decide) (by omega) q hq, σTS_hi s (by decide) (by omega) q hq⟩
       obtain ⟨r0, r0', r1⟩ := regs01 (B := headC F n ia' rA' wA') hA hσ hn rfl rfl
@@ -218,7 +218,7 @@ theorem test_step (hp : Placed code k) (hpre : ColsPre S cs ns pc pn m0) (hF : F
       rw [hT] at this
       exact of_decide_eq_false this
     have hi1 := hnext hne
-    have hso := same_leaf hA hm (edgeOk2_within hed)
+    have hso := same_leaf hA rfl rfl hm (edgeOk2_within hed)
     obtain ⟨r0, r0', r1⟩ := regs01 (B := headC F n ia rA wA) hA (hi_ne σTN_hi) hn rfl rfl
     have e50 : gOf σTN env 50 = BitVec.ofNat 64 (i + 1) := by
       show BinOp.apply .add .W64 (g 50) (BitVec.ofNat 64 1) = _
