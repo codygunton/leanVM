@@ -14,11 +14,13 @@ full nodes on the way up (`VacantEntry::insert`, inlined).
 
 The frame (region 0) is the six pushes, 312 bytes of locals and the callee's return slot: 368 bytes below
 the return address, so the body's RSP is the frame's offset 8 and a local at `n(%rsp)` is the frame's
-`n + 8`. Region 1 is `self`'s 24 bytes (RDI, dirty: the root, the height and the length change), regions
-2 to 5 the GOT slots of `malloc`, `memcpy`, `free` and `memmove` (read-only). At the entry region 2 is
-`other`'s 24 bytes (RSI) and the slots are 3 to 6 (`Cut2.entryGot`). Regions from 6 on are the cut's own:
-a node of `other` (read-only), or memory of `self`'s tree, which is born (`self`'s tree at the entry is
-outer memory: `Frame.Out 368 (formBlocks tf)`, as `drop_glue::<[Form]>` has it).
+`n + 8`. Regions 1 to 4 are the GOT slots of `malloc`, `memcpy`, `free` and `memmove` (read-only), region
+5 `self`'s 24 bytes (RDI). `self` and its tree at the entry are outer memory
+(`Frame.Out 368 ((reg m0 .rdi, 24) :: formBlocks tf)`, as `drop_glue::<[Form]>` has its trees), so every
+region of them is born and dirty whole: the root, the height, the length and the nodes change. At the
+entry region 1 is `other`'s 24 bytes (RSI) and the slots are 2 to 5 (`Cut2.entryGot`; the entry's walk
+does not touch `self`). Regions from 6 on are the cut's own: a node of `other` (read-only), or memory of
+`self`'s tree or a block allocated here (born).
 
 A cut's walks reach at most one call (its `ret`): a cut follows each call and each null test of an
 allocation. Where the code writes through an address it loaded (a child's `parent` when a split relinks
@@ -95,8 +97,8 @@ def cuts : List Nat :=
 /-- The GOT slots. -/
 def syms : List Label := ["malloc", "memcpy", "free", "memmove"]
 
-/-- The entry: the frame, `self` (RDI) and `other` (RSI), 24 bytes each, the GOT slots. -/
-def entry : Cut2 := Cut2.entryGot 368 [(5, 24), (4, 24)] syms
+/-- The entry: the frame, `other`'s 24 bytes (RSI), the GOT slots. -/
+def entry : Cut2 := Cut2.entryGot 368 [(4, 24)] syms
 
 /-- The pushed callee-saved registers and the return address, in the frame. -/
 def pushW : List Write :=
@@ -105,11 +107,11 @@ def pushW : List Write :=
 
 /-- The GOT slots' words. -/
 def gotW : List Write :=
-  [⟨2, 0, 8, .label "malloc"⟩, ⟨3, 0, 8, .label "memcpy"⟩, ⟨4, 0, 8, .label "free"⟩,
-    ⟨5, 0, 8, .label "memmove"⟩]
+  [⟨1, 0, 8, .label "malloc"⟩, ⟨2, 0, 8, .label "memcpy"⟩, ⟨3, 0, 8, .label "free"⟩,
+    ⟨4, 0, 8, .label "memmove"⟩]
 
 /-- `self` at `64(%rsp)`. -/
-def selfW : Write := ⟨0, 72, 8, .ptr 1 0⟩
+def selfW : Write := ⟨0, 72, 8, .ptr 5 0⟩
 
 /-- The entries left at `200(%rsp)`. -/
 def remW : Write := ⟨0, 208, 8, .var 22⟩
@@ -126,15 +128,15 @@ def baseW : List Write := pushW ++ gotW ++ [selfW, remW]
 /-- From the entry's key on: the front's index and the coefficient too. -/
 def keyW : List Write := baseW ++ frontW :: coefW
 
-/-- The regions of every cut: the frame, `self`, the GOT slots. -/
-def rs0 : List (Nat × Nat) := [(17, 376), (5, 24), (18, 8), (19, 8), (20, 8), (21, 8)]
+/-- The regions of every cut: the frame, the GOT slots, `self`. -/
+def rs0 : List (Nat × Nat) := [(17, 376), (18, 8), (19, 8), (20, 8), (21, 8), (5, 24)]
 
 /-- The GOT slots' labels. -/
 def labs0 : List (Label × Nat) :=
-  [(gotLabel "malloc", 2), (gotLabel "memcpy", 3), (gotLabel "free", 4), (gotLabel "memmove", 5)]
+  [(gotLabel "malloc", 1), (gotLabel "memcpy", 2), (gotLabel "free", 3), (gotLabel "memmove", 4)]
 
 /-- The frame and `self` may differ from the entry's. -/
-def dirty0 : List (Nat × Nat × Nat) := [(0, 0, 368), (1, 0, 24)]
+def dirty0 : List (Nat × Nat × Nat) := [(0, 0, 368), (5, 0, 24)]
 
 /-- `RSP + o` (the frame's `o + 8`) is 16-byte aligned: the bound a `vmovaps` there asks. -/
 def aligned (o : Nat) : Sym × Nat := alignFactAt 0 (o + 8) 16
@@ -167,13 +169,13 @@ def mk (i : Nat) (own : List Own) (regs : List (Reg64 × Sym)) (words : List Wri
   bounds := bounds
   aliases := al
   dirty := dirty0 ++ (own.zipIdx.filter fun p => p.1.born && !p.1.ro).map fun p => (6 + p.2, 0, p.1.size)
-  born := (own.zipIdx.filter (·.1.born)).map (6 + ·.2)
+  born := 5 :: (own.zipIdx.filter (·.1.born)).map (6 + ·.2)
   labels := labs0
-  ro := [2, 3, 4, 5] ++ (own.zipIdx.filter (·.1.ro)).map (6 + ·.2)
+  ro := [1, 2, 3, 4] ++ (own.zipIdx.filter (·.1.ro)).map (6 + ·.2)
   ret := ret
 
 /-- `self` in R14 (the loop keeps it there until a key's clone). -/
-def selfR : Reg64 × Sym := (.r14, .ptr 1 0)
+def selfR : Reg64 × Sym := (.r14, .ptr 5 0)
 
 /-- The front in R12 and RBP: the leaf (23) and the index (24). -/
 def frontR : List (Reg64 × Sym) := [(.r12, .var 23), (.rbp, .var 24)]
