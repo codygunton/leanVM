@@ -81,17 +81,38 @@ theorem limW_of_slot {env : Env} (hb0 : env.regions[0]? = some (c.R - 8#64, fram
   exact ⟨(0, o + 8, o + 8 + n), List.mem_singleton_self _, c.R - 8#64, frameBytes, hb0, h1, by
     simp only; omega⟩
 
+/-- **A frame slot 16-aligned**: slot `o` (`o % 16 = 0`) of the loop's frame, RSP `R` 16-aligned,
+as a walk's alignment fact on region `0`'s offset `o + 8`. -/
+theorem On.slot_align {m : MachineData} (h : On c s L m) {ex : List Region} {ro : List Nat}
+    {ret : BitVec 64} {o : Nat} (ho : o % 16 = 0) (hle : o + 16 ≤ frameBytes) :
+    ((alignFactAt 0 (o + 8) 16).1.eval (c.env m ex ro ret)).toNat < (alignFactAt 0 (o + 8) 16).2 := by
+  have hb0 : (c.env m ex ro ret).regions[0]? = some (c.R - 8#64, frameBytes) := rfl
+  have ht := slot_toNat h.frame_noWrap (c := c) (o := o) (by omega)
+  have hR := h.align
+  obtain ⟨hS, -⟩ := h.stackN
+  have hR8 : (c.R - 8#64).toNat = c.R.toNat - 8 := KeccakGkr.toNat_sub_of_le (S := 8) (by omega)
+  show (BinOp.apply .and .W64 ((Sym.ptr 0 ((o + 8 : Nat) : Int)).eval (c.env m ex ro ret))
+    (BitVec.ofNat 64 15)).toNat < 1
+  rw [eval_ptr hb0 (o + 8), slot_eq c o]
+  simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_and, ht, hR8]
+  rw [show (BitVec.ofNat 64 15).toNat = 2 ^ 4 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
+  omega
+
+/-- The return walks' entry states: none, or the error's slot `144` 16-aligned (`vmovaps`). -/
+def errRetS (al : Bool) : SState :=
+  if al then handlerS [] [] [] [] [] [] [alignFactAt 0 152 16] else sNone
+
 /-- **`ExecError::new`, then the error exit**: from the loop at `s` (`On`) at `st0`, a call leaf
 `st1` of `ExecError::new` (`ErrCallLeaf`, the program from slot `q`, the fault's tag `t` not `5`,
-its bytes `byteOf t`), back at `i1` a walk from `sNone` whose leaves are ``errRetLeaf`s. The machine
+its bytes `byteOf t`), back at `i1` a walk from `errRetS al` whose leaves are ``errRetLeaf`s. The machine
 reaches the error exit with the locals kept and the loop in a state of the call's runtime, the
 error at the result, its blocks new; or a stop. -/
 theorem err_exit (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.S)
     (hbaby : BabyBlocksPos) {q t : Nat} {lim : List (Nat × Nat × Nat)} {S1 : SState}
     (hL : ErrCallLeaf S1 q t lim) (ht5 : t ≠ 5)
     (htb : ∀ i < 4, Sym.byteOf (BitVec.ofNat 64 t) i = UInt8.ofNat (t / 256 ^ i)) (ht : t < 2 ^ 32)
-    {i1 : Nat} {cuts : List Nat} {lv : List Leaf} (hw2 : run ExecuteMem.code jt cuts i1 sNone = some lv)
-    (hlv : lv.all errRetLeaf = true)
+    {i1 : Nat} {cuts : List Nat} {lv : List Leaf} {al : Bool} (hw2 : run ExecuteMem.code jt cuts i1 (errRetS al) = some lv)
+    (hlv : ((run ExecuteMem.code jt cuts i1 (errRetS al)).getD []).all errRetLeaf = true)
     {st0 st1 : MachineState} (hon0 : On c s L st0.data)
     (hm1 : Match (c.env st0.data [] [] (Host.addrOf (k + i1)).toBitVec) S1 st1.data)
     (hpc1 : Stop.Ok (c.env st0.data [] [] (Host.addrOf (k + i1)).toBitVec) k st1
@@ -185,9 +206,18 @@ theorem err_exit (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.
   have hb1₂ : env2.regions[1]? = some (c.res, walkResBytes) := rfl
   have hwf2 : env2.WFRo := hon2.env_wf (fun _ h ↦ absurd h List.not_mem_nil)
     (fun _ h ↦ absurd h List.not_mem_nil) fun _ _ _ _ _ _ hj _ ↦ by simp at hj
-  have hm2 : Match env2 sNone st2.data := hon2.handler_match (fun _ h ↦ absurd h List.not_mem_nil)
-    (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil)
-    (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil)
+  have hm2 : Match env2 (errRetS al) st2.data := by
+    cases al
+    · exact hon2.handler_match (fun _ h ↦ absurd h List.not_mem_nil)
+        (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil)
+        (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil)
+    · exact hon2.handler_match (fun _ h ↦ absurd h List.not_mem_nil)
+        (fun q hq ↦ by
+          rw [List.mem_singleton.mp hq]
+          exact On.slot_align hon2 (o := 144) (by decide) (by decide))
+        (fun _ h ↦ absurd h List.not_mem_nil)
+        (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil)
+  rw [hw2] at hlv
   obtain ⟨cap, ptr, hcap, hcap63, -⟩ := id hnew
   have hload : env2.load 0 152 8 = BitVec.ofNat 64 cap :=
     E1.load_of_wordAt (off := 152) (by rw [Env.base_eq hb0₂, slot_eq c 144, ← hrdi]; exact hcap)
