@@ -85,6 +85,7 @@ structure CntSite (rt : Runtime) (S Sw Sd Sa : Nat) (R it cell base rs tot : Bit
   cntNw : ∀ j < P, ∀ q < L + 1, (countAddr tot seg j q).toNat + 4 ≤ 2 ^ 64
   totNw : tot.toNat + 4 * P < 2 ^ 64
   far : ∀ q, CntFar base rs tot seg L P q → ¬ stk R S q ∧ ¬ InRange it 1 q ∧ ¬ Statics q
+  frameCnt : ∀ q, stk R S q → ∀ j < P, ¬ slotReg tot seg L j q
   farCnt : ∀ q, InRange base (584 * L) q ∨ InRange (rs + 32#64) 16 q → ∀ j < P, ¬ slotReg tot seg L j q
   tls : TlsScratch σ T tbs off lines d
   rtOff : ∀ q, stk R S q ∨ InRange it 1 q ∨ CntFar base rs tot seg L P q → OffRt σ T tbs off lines q
@@ -97,7 +98,8 @@ structure CntSite (rt : Runtime) (S Sw Sd Sa : Nat) (R it cell base rs tot : Bit
 /-- **What the allocation leaves**, from `d` and the runtime at `σ` to `d1` and `σ'`, the call's stack
 `Sa` below the return slot: the runtime's state in memory; the runtime owning only what it owned or
 what was unmapped; the live blocks still live; for `L ≥ 1` outputs, the buffer `b` of `8 L` bytes a
-new live block, each byte the runtime's or unmapped before and not the runtime's now; mapped
+new live block not wrapping around, each byte the runtime's or unmapped before and not the
+runtime's now; mapped
 memory kept; memory changed only where the runtime owned it, where it was unmapped, `IN_TASK`, the
 call's stack and the frame's word at `312`; `IN_TASK` clear. -/
 structure AllocOut (rt : Runtime) (Sa : Nat) (R it : BitVec 64) (σ σ' : RtState) (b : BitVec 64) (L : Nat)
@@ -105,7 +107,7 @@ structure AllocOut (rt : Runtime) (Sa : Nat) (R it : BitVec 64) (σ σ' : RtStat
   rt : RtAt rt σ' d1
   own : ∀ p, σ'.own p → σ.own p ∨ (d.get? p).isNone
   live : ∀ x ∈ σ.live, x ∈ σ'.live
-  blk : L = 0 ∨ ((b, 8 * L) ∈ σ'.live ∧
+  blk : L = 0 ∨ ((b, 8 * L) ∈ σ'.live ∧ NoWrap b (8 * L) ∧
     ∀ i < 8 * L, (σ.own (b + BitVec.ofNat 64 i) ∨ (d.get? (b + BitVec.ofNat 64 i)).isNone) ∧
       ¬ σ'.own (b + BitVec.ofNat 64 i))
   kept : Kept d d1
@@ -458,7 +460,7 @@ theorem cnt_head (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S Sw Sd Sa 
         (reg_of_keepsAll (fun r v h ↦ hm'.regs r v h) hk1 hr))
     · rw [hax]
       refine ⟨⟨hinv2, hla2, hgs2⟩, fun p hp ↦ ?_, fun x hx ↦ by rw [hlive]; exact List.mem_cons_of_mem _ hx,
-        .inr ⟨by rw [hlive]; exact List.mem_cons_self .., fun i hi ↦ ⟨?_, (hhand.2.2 i hi).2.1⟩⟩,
+        .inr ⟨by rw [hlive]; exact List.mem_cons_self .., hhand.2.1, fun i hi ↦ ⟨?_, (hhand.2.2 i hi).2.1⟩⟩,
         hk2, hsame, hit2⟩
       · rcases hown2 p hp with h' | h' | h'
         · exact .inl h'
