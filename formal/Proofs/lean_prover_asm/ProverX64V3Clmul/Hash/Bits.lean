@@ -21,16 +21,6 @@ set_option linter.unusedSectionVars false
 
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Pool.Fixups
 
-@[expose] public section
-
-/-- A group's lanes: region `r`'s first 16 bytes. -/
-def grp (r : Nat) : List Sym := [.load r 0 8, .load r 8 8]
-
-/-- A group's mask of top bits. -/
-def msk (r : Nat) : Sym := movmskB 16 (grp r)
-
-end
-
 public section
 
 variable [Kraken.Labels] {env : Env}

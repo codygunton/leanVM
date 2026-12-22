@@ -50,8 +50,13 @@ def poolWord : Nat := 0x8080808080808080
 /-- The label regions' words: the GOT slots, the pool. -/
 def lw : List Write := gotWords 1 ["free", "memmove"] ++ [⟨4, 0, 8, .lit poolWord⟩, ⟨4, 8, 8, .lit poolWord⟩]
 
-/-- The entry: the frame, the header at RDI, the label regions (the pool 16-aligned). -/
-def entry : Cut2 := Cut2.entry frameSize [(Reg64.rdi.idx, 32)] labs lw 33 [2, 3, 4] [alignFact 4 16]
+/-- The header's words at the entry, as loaded: the old table's `ctrl`, `bucket_mask`, `items`. -/
+def hdrL : List Write := [⟨1, 0, 8, .load 1 0 8⟩, ⟨1, 8, 8, .load 1 8 8⟩, ⟨1, 24, 8, .load 1 24 8⟩]
+
+/-- The entry: the frame, the header at RDI, the label regions (the pool 16-aligned); the label
+regions' words and the header's (as loaded, so that a cut's header ghosts are the entry's loads). -/
+def entry : Cut2 :=
+  Cut2.entry frameSize [(Reg64.rdi.idx, 32)] labs (lw ++ hdrL) 33 [2, 3, 4] [alignFact 4 16]
 
 /-- The regions every cut has: the frame, the header, the label regions. -/
 def base5 : List (Nat × Nat) := [(17, 120), (5, 32), (18, 8), (19, 8), (20, 16)]
@@ -396,6 +401,25 @@ def c284 : Cut2 where
   labels := labsI
   ro := [2,3,4]
   dirty := [(0,0,112)]
+
+/-- A group's lanes: region `r`'s first 16 bytes. -/
+def grp (r : Nat) : List Sym := [.load r 0 8, .load r 8 8]
+
+/-- A group's mask of top bits. -/
+def msk (r : Nat) : Sym := movmskB 16 (grp r)
+
+/-- A leaf's write range: in the frame below the return address, or inside a window. -/
+def limOk' (A : Cut2) (q : Nat × Nat × Nat) : Bool :=
+  (q.1 == 0 && decide (q.2.2 ≤ 112)) || (decide (5 ≤ q.1) && decide (q.2.2 ≤ sizeAt A.toCut q.1))
+
+/-- A leaf's writes, by its ranges: in the frame below the return address, or inside a window. -/
+def limOk (A : Cut2) (lim : List (Nat × Nat × Nat)) : Bool := lim.all (limOk' A)
+
+/-- A cut of the function: the base regions first, the label regions `labsI`, its dirty ranges the
+frame, its windows born. -/
+def cutOk (A : Cut2) : Bool :=
+  A.rs.take 5 == base5 && A.labels == labsI && A.dirty.all (· == (0, 0, 112)) &&
+    (List.range A.rs.length).all fun r => decide (r < 5) || A.born.contains r
 
 /-- The cuts of the walks: the cuts above, and the panic's call (`.LBB275_42`, 302). -/
 def cuts : List Nat := [33, 42, 54, 61, 73, 77, 83, 90, 103, 131, 150, 161, 173, 178, 188, 264, 193,

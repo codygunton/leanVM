@@ -35,6 +35,9 @@ theorem apart_of_bytes {b b2 : BitVec 64} {n n2 : Nat} (hn : 0 < n) (hn2 : 0 < n
   obtain ⟨i, hi, rfl⟩ := addr_of_range h1 h2
   exact h j hj (by rw [← hj']; exact inRange_add _ hi)
 
+theorem self_getD {x : Option UInt8} (h : x.isSome) : x = some (x.getD 0) := by
+  cases x <;> simp_all
+
 variable [Kraken.Labels] {c : Ctx}
 
 theorem entry_regions (c : Ctx) : entry.regions (gE c) = baseRegs c := rfl
@@ -135,7 +138,7 @@ variable [Host] {k : Nat} {c : Ctx}
 theorem entry_at (he : Entry c) :
     At2 k c.m0 frameSize (Out c) (heap c 0) entry (Pe c) (gE c) ⟨c.m0, Host.addrOf k⟩ := by
   refine At2.entry2b (k := k) (m0 := c.m0) (fsz := frameSize) (rest := [(Reg64.rdi.idx, 32)])
-    (labs := labs) (lw := lw) (ret := 33) (ro := [2, 3, 4]) (bd := [alignFact 4 16]) (H := heap c 0) (P := Pe c)
+    (labs := labs) (lw := lw ++ hdrL) (ret := 33) (ro := [2, 3, 4]) (bd := [alignFact 4 16]) (H := heap c 0) (P := Pe c)
     ⟨fun r b n hr => (he.base_clean (entry_reg (by exact hr))).1,
       fun r b n hr => (he.base_clean (entry_reg (by exact hr))).2.1,
       fun r r' b b' n n' hro hne hr hr' => he.base_apart (r := r) (r' := r') hro hne
@@ -143,15 +146,16 @@ theorem entry_at (he : Entry c) :
     (fun r b n hr i hi => (he.base_clean (entry_reg (by exact hr))).2.2 i hi)
     (fun q hq => ?_) ⟨⟨⟨he.inv, he.liveApart, he.got⟩, fun p hp => .inl (.inl hp), rfl,
       fun b hb => nomatch hb⟩, he.df⟩
-  · have hlw : lw = [⟨2, 0, 8, .label "free"⟩, ⟨3, 0, 8, .label "memmove"⟩, ⟨4, 0, 8, .lit poolWord⟩,
-        ⟨4, 8, 8, .lit poolWord⟩] := rfl
+  · have hlw : lw ++ hdrL = [⟨2, 0, 8, .label "free"⟩, ⟨3, 0, 8, .label "memmove"⟩,
+        ⟨4, 0, 8, .lit poolWord⟩, ⟨4, 8, 8, .lit poolWord⟩, ⟨1, 0, 8, .load 1 0 8⟩,
+        ⟨1, 8, 8, .load 1 8 8⟩, ⟨1, 24, 8, .load 1 24 8⟩] := rfl
     have hpool : ∀ j < 16, c.m0.dmem.get? (poolAddr + BitVec.ofNat 64 j) = some 0x80 := fun j hj => by
       have := (he.pools _ (List.mem_singleton_self _)).1 j (by simpa using hj)
       rw [this, List.getElem_replicate]
       rfl
     rw [hlw] at hw
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
-    rcases hw with rfl | rfl | rfl | rfl
+    rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · show c.m0.dmem.get? (gotAddr "free" + BitVec.ofNat 64 (0 + i)) =
         some (byteOf (Kraken.Labels.label! "free").toBitVec i)
       rw [Nat.zero_add]
@@ -166,6 +170,10 @@ theorem entry_at (he : Entry c) :
     · show c.m0.dmem.get? (poolAddr + BitVec.ofNat 64 (8 + i)) =
         some (byteOf (BitVec.ofNat 64 poolWord) i)
       rw [hpool _ (by simp at hi; omega), byteOf_poolWord (by simpa using hi)]
+    all_goals
+      simp only at hi
+      rw [Sym.eval, byteOf_load hi le_rfl]
+      exact self_getD ((he.base_clean (r := 1) rfl).2.1 _ (by dsimp only; omega))
   · simp only [List.mem_singleton] at hq
     subst hq
     have hal := (he.pools _ (List.mem_singleton_self _)).2

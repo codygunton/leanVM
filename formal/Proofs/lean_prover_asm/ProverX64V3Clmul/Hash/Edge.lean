@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Hash.Head
+public import Elf.X64.Sym.Cfg.EdgeFast
 
 /-!
 # The links' `reserve_rehash`, x86v3clmul: an edge between cuts
@@ -91,15 +92,19 @@ theorem win_old (he : Entry c) {d : MachineData} (hk : Kept c.m0.dmem d.dmem) {x
 
 end
 
-@[expose] public section
-
-/-- A leaf's writes, by its ranges: in the frame below the return address, or inside a window. -/
-def limOk (A : Cut2) (lim : List (Nat × Nat × Nat)) : Bool :=
-  lim.all fun q => (q.1 == 0 && decide (q.2.2 ≤ 112)) || (decide (5 ≤ q.1) && decide (q.2.2 ≤ sizeAt A.toCut q.1))
-
-end
-
 public section
+
+/-- What `cutOk` says of a cut. -/
+theorem cutOk_spec {A : Cut2} (h : cutOk A = true) :
+    A.rs = base5 ++ A.rs.drop 5 ∧ A.labels = labsI ∧ (∀ q ∈ A.dirty, q = (0, 0, 112)) ∧
+      ∀ r, 5 ≤ r → r < A.rs.length → r ∈ A.born := by
+  simp only [cutOk, Bool.and_eq_true, beq_iff_eq] at h
+  obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := h
+  refine ⟨by rw [← h1, List.take_append_drop], h2, fun q hq => by
+    simpa using List.all_eq_true.mp h3 q hq, fun r h5 hr => ?_⟩
+  have := List.all_eq_true.mp h4 r (List.mem_range.mpr hr)
+  simp only [Bool.or_eq_true, decide_eq_true_eq, List.contains_iff_mem] at this
+  exact this.resolve_left (by omega)
 
 variable [Host] {k : Nat} {c : Ctx}
 
@@ -129,18 +134,18 @@ theorem gOf_keep {σ : List (Nat × Sym)} {env : Env} {j : Nat} (h : σ.lookup j
   simp [gOf, sv, h, Sym.eval]
 
 /-- **A leaf at an internal cut** `B` under `σ`: `B`'s windows fresh (each a window, two apart unless
-both read-only), the leaf's writes in the frame or in `A`'s windows, which lie in `B`'s heap. -/
-theorem At2.edge {A B : Cut2} {wsA wsB : List (Nat × Nat)} (hrsA : A.rs = base5 ++ wsA)
-    (hrsB : B.rs = base5 ++ wsB) (hlabA : A.labels = labsI)
-    (hbornB : ∀ r, 5 ≤ r → r < B.rs.length → r ∈ B.born) (hdA : A.dirty = [(0, 0, 112)])
-    (hdB : B.dirty = [(0, 0, 112)]) {H H' : (Nat → BitVec 64) → BitVec 64 → Prop}
+both read-only), the leaf's writes in the frame or in `A`'s windows `lim` names, which lie in `B`'s
+heap. -/
+theorem At2.edge {A B : Cut2} (hcA : cutOk A = true) (hcB : cutOk B = true)
+    (hdB : B.dirty = [(0, 0, 112)])
+    {H H' : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k c.m0 frameSize (Out c) H A P g st) {S : SState}
     (hm : Match (A.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
-    {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)} (hok : edgeOk2 σ A B 5 S lim = true)
-    (hσ : σ.all (fun q => decide (21 ≤ q.1)) = true) (hlim : limOk A lim = true)
-    (hwinA : ∀ r, 5 ≤ r → ∀ b n, (A.envAt k g st.data).regions[r]? = some (b, n) → ∀ i < n,
-      H' (gOf σ (A.envAt k g st.data)) (b + BitVec.ofNat 64 i))
+    {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)}
+    (hok : (edgeOkF 21 σ A B 5 S lim && limOk A lim) = true)
+    (hwinA : ∀ q ∈ lim, 5 ≤ q.1 → ∀ b n, (A.envAt k g st.data).regions[q.1]? = some (b, n) →
+      ∀ i < n, H' (gOf σ (A.envAt k g st.data)) (b + BitVec.ofNat 64 i))
     (hH : ∀ a, H g a → H' (gOf σ (A.envAt k g st.data)) a)
     (hwinB : ∀ r b n, 5 ≤ r → (B.regions (gOf σ (A.envAt k g st.data)))[r]? = some (b, n) →
       Win c st'.data b n)
@@ -154,13 +159,22 @@ theorem At2.edge {A B : Cut2} {wsA wsB : List (Nat × Nat)} (hrsA : A.rs = base5
       (q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data)).toNat < q.2)
     (hP : P' (gOf σ (A.envAt k g st.data)) st'.data) :
     At2 k c.m0 frameSize (Out c) H' B P' (gOf σ (A.envAt k g st.data)) st' := by
+  obtain ⟨hrsA, hlabA, hdA, -⟩ := cutOk_spec hcA
+  obtain ⟨hrsB, -, -, hbornB⟩ := cutOk_spec hcB
+  simp only [Bool.and_eq_true] at hok
+  obtain ⟨hokF, hlim⟩ := hok
+  have hσ : σ.all (fun q => Nat.ble 21 q.1) = true := by
+    unfold edgeOkF at hokF
+    simp only [Bool.and_eq_true] at hokF
+    obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨-, hk⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩ := hokF
+    exact hk
   obtain ⟨h17, h5, hl⟩ := base_ghosts hrsA hlabA hA
   have hkeep : ∀ j, j < 21 → gOf σ (A.envAt k g st.data) j = g j := fun j hj => by
     rw [gOf_keep]; · rfl
     rw [List.lookup_eq_none_iff]
     intro q hq
     have := List.all_eq_true.mp hσ q hq
-    simp only [decide_eq_true_eq] at this
+    simp only [Nat.ble_eq] at this
     simp only [bne_iff_ne, ne_eq]
     omega
   have h17' : gOf σ (A.envAt k g st.data) 17 = c.base := (hkeep 17 (by decide)).trans h17
@@ -169,21 +183,15 @@ theorem At2.edge {A B : Cut2} {wsA wsB : List (Nat × Nat)} (hrsA : A.rs = base5
     obtain ⟨h18, h19, h20⟩ := hl
     exact ⟨(hkeep 18 (by decide)).trans h18, (hkeep 19 (by decide)).trans h19,
       (hkeep 20 (by decide)).trans h20⟩
-  refine At2.next hA hm hpc hok (fresh_win hrsB hbornB h17' h5' hl' hwinB happ) hal hbd
-    (fun a ha => ?_) hP
+  refine At2.next hA hm hpc (edgeOk2_of_edgeOkF hokF)
+    (fresh_win hrsB hbornB h17' h5' hl' hwinB happ) hal hbd (fun a ha => ?_) hP
   rcases ha with ⟨q, hq, b, sz, hb, h1, h2⟩ | ha
-  · have hq' : (q.1 == 0 && decide (q.2.2 ≤ 112)) ||
-        (decide (5 ≤ q.1) && decide (q.2.2 ≤ sizeAt A.toCut q.1)) = true := by
-      rw [List.mem_append, hdA, List.mem_singleton] at hq
-      rcases hq with rfl | hq
-      · rfl
-      · exact List.all_eq_true.mp hlim q hq
-    simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hq'
-    rcases hq' with ⟨h0, hhi⟩ | ⟨h5r, hhi⟩
-    · left
-      have hb0 : (A.envAt k g st.data).regions[0]? = some (g 17, 120) := by
-        show (A.regions g)[0]? = _
-        rw [Cut.regions_get, hrsA]; rfl
+  · rw [List.mem_append] at hq
+    have hb0 : (A.envAt k g st.data).regions[0]? = some (g 17, 120) := by
+      show (A.regions g)[0]? = _
+      rw [Cut.regions_get, hrsA]; rfl
+    have hframe : q.1 = 0 → q.2.2 ≤ 112 → InLim (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data)
+        B.dirty a := fun h0 hhi => by
       rw [h0, hb0] at hb
       cases hb
       refine ⟨(0, 0, 112), by rw [hdB]; exact List.mem_singleton_self _, g 17, 120, ?_,
@@ -192,10 +200,16 @@ theorem At2.edge {A B : Cut2} {wsA wsB : List (Nat × Nat)} (hrsA : A.rs = base5
       rw [Cut.regions_get, hrsB]
       simp only [base5, List.cons_append, List.getElem?_cons_zero, Option.map_some]
       rw [hkeep 17 (by decide)]
-    · right
-      have hsz := sizeAt_of (c := A.toCut) (g := g) hb
-      obtain ⟨i, hi, rfl⟩ := addr_of_range (b := b) (a := a) (n := sz) (by omega) (by omega)
-      exact hwinA q.1 h5r b sz hb i hi
+    rcases hq with hq | hq
+    · exact .inl (hframe (by rw [hdA q hq]) (by rw [hdA q hq]))
+    · have hq' := List.all_eq_true.mp hlim q hq
+      simp only [limOk', Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hq'
+      rcases hq' with ⟨h0, hhi⟩ | ⟨h5r, hhi⟩
+      · exact .inl (hframe h0 hhi)
+      · right
+        have hsz := sizeAt_of (c := A.toCut) (g := g) hb
+        obtain ⟨i, hi, rfl⟩ := addr_of_range (b := b) (a := a) (n := sz) (by omega) (by omega)
+        exact hwinA q hq h5r b sz hb i hi
   · exact .inr (hH a ha)
 
 end

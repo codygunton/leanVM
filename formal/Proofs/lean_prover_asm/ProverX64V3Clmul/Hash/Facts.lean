@@ -161,7 +161,7 @@ structure P73 (c : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   pos : gn g 34 = gn g 36 &&& mk g
 
 /-- At the probe's next group (`.LBB275_9`, 103): R13 (ghost 34) the last group, the stride
-(ghost 35) at frame offset 24. -/
+(ghost 35) at frame offset 16. -/
 structure P103 (c : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   cp : Cp c g d (gn g 39)
   scan : ∃ lo, Scan c g lo
@@ -171,8 +171,8 @@ structure P103 (c : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   pos : gn g 34 ≤ mk g
   s16 : gn g 35 % 16 = 0
   s1 : 16 ≤ gn g 35
-  fuel : ∃ F, F + (gn g 35 - 16) / 16 = mk g + 1 ∧
-    (curT c g).slotFrom F ((gn g 34 + gn g 35) &&& mk g) (gn g 35 - 16) = target c g
+  fuel : ∃ F, F + gn g 35 / 16 = mk g + 1 ∧
+    (curT c g).slotFrom F ((gn g 34 + gn g 35) &&& mk g) (gn g 35) = target c g
 
 /-- At a group with a special byte (`.LBB275_10`, 77): R13 (ghost 34) the group, ESI (ghost 37) its
 special bytes. -/
@@ -336,8 +336,8 @@ stride. -/
 def P239 (c : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ T, Bk c g T d ∧ PrI c g T ∧ gn g 51 = gn g 50 &&& c.t.mask ∧ gn g 53 ≤ c.t.mask ∧
     gn g 52 % 16 = 0 ∧ 16 ≤ gn g 52 ∧
-    ∃ F, F + (gn g 52 - 16) / 16 = c.t.mask + 1 ∧
-      T.slotFrom F ((gn g 53 + gn g 52) &&& c.t.mask) (gn g 52 - 16) = targetI c g T
+    ∃ F, F + gn g 52 / 16 = c.t.mask + 1 ∧
+      T.slotFrom F ((gn g 53 + gn g 52) &&& c.t.mask) (gn g 52) = targetI c g T
 
 /-- At a group with a special byte (`.LBB275_28`, 204): R11 (ghost 53) the group, R10 (ghost 54) its
 special bytes. -/
