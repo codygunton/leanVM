@@ -106,7 +106,7 @@ theorem On.ensure_step (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c
       show st2.data.regs.get64 .rsi = _
       rw [hm2.regs .rsi _ hrsiG]
       exact hr1
-    refine honv.growCall hg hbaby hpc2 rfl (hm2.df.trans hon1.df) (rsp_call hm2 hrspG)
+    refine honv.growCall hg hpc2 rfl (hm2.df.trans hon1.df) (rsp_call hm2 hrspG)
       (reg_ma hm2 hrdiG) hrsi ha hge hstop
       fun st3 hpc3 σ' hm' tb' hon3 hst3 hcs3 hfr3 ↦ ?_
     have hwf3 : (c.env st3.data [] [] 0).WFRo := hon3.env_wf (by simp) (by simp) (by simp)
