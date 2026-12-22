@@ -84,7 +84,7 @@ structure Carry (rt : Runtime) (S : Nat) (σ0 : RtState) (h0 : VecHdr) (len0 : N
   fresh : ∀ b ∈ σ.live, b ∉ σ0.live → ∀ i < b.2, FreshB σ0 h0 m0 (b.1 + BitVec.ofNat 64 i)
   pagesFresh : ∀ i (hi : i < ps.length), ∀ j < pageBytes, FreshB σ0 h0 m0 (ps[i] + BitVec.ofNat 64 j)
   memOwn : NotOwned σ [(reg m0 .rdi, memBytes)]
-  memLive : ∀ b ∈ σ.live, Apart b.1 b.2 (reg m0 .rdi) memBytes
+  memLive : ∀ b ∈ σ.live, 0 < b.2 → Apart b.1 b.2 (reg m0 .rdi) memBytes
   blockStack : ∀ b ∈ h.block 8, Apart b.1 b.2 (rspOf m0 - BitVec.ofNat 64 (S + growFrame))
     (S + growFrame + 8)
   blk : ∀ q, InRegions (h.block 8) q → FreshB σ0 h0 m0 q
@@ -139,6 +139,23 @@ end
 /-! ## Generic facts -/
 
 public section
+
+/-- A table's block, when it has one: nonempty. -/
+theorem block_pos {hv : VecHdr} {b : BitVec 64 × Nat} (hb : b ∈ hv.block 8) : 0 < b.2 := by
+  unfold VecHdr.block at hb
+  split at hb
+  · simp at hb
+  · rename_i hc
+    rw [List.mem_singleton] at hb
+    subst hb
+    have : hv.cap.toNat ≠ 0 := fun h0 ↦ hc (BitVec.eq_of_toNat_eq (by simpa using h0))
+    show 0 < 8 * hv.cap.toNat
+    omega
+
+/-- A range that holds a byte is nonempty. -/
+theorem pos_of_inRange {a q : BitVec 64} {n : Nat} (h : InRange a n q) : 0 < n := by
+  unfold InRange at h
+  omega
 
 /-- **Apart from a range**: the bytes of a non-wrapping range of which none lies in another. -/
 theorem apart_of_not_mem {a A : BitVec 64} {n N : Nat} (hn : 0 < n) (hN : 0 < N) (ha : NoWrap a n)
@@ -371,7 +388,7 @@ theorem carry_entry (h : GrowPre rt S σ0 h0 len0 m0) {Sy : SState} {d : Machine
     have hle := h.le
     obtain ⟨-, hmap, hnw⟩ := h.live _ hb
     have hbs := h.blockStack _ hb
-    have hbm := h.memLive _ ((h.live _ hb).1)
+    have hbm := h.memLive _ ((h.live _ hb).1) (block_pos hb)
     unfold NoWrap at hnw
     unfold Apart at hbs hbm
     rw [KeccakGkr.toNat_sub_of_le h.T] at hbs
@@ -567,7 +584,7 @@ theorem Carry.extend (h : GrowPre rt S σ0 h0 len0 m0) {n : Nat} {σ σ' : RtSta
       FreshB σ0 h0 m0 (ps'[i] + BitVec.ofNat 64 j))
     (hpne : ∀ i (hi : i < ps'.length), ps.length ≤ i → (ps'[i], pageBytes) ∉ hv.block 8)
     (hown : NotOwned σ' [(reg m0 .rdi, memBytes)])
-    (hmemLive : ∀ b ∈ σ'.live, Apart b.1 b.2 (reg m0 .rdi) memBytes) :
+    (hmemLive : ∀ b ∈ σ'.live, 0 < b.2 → Apart b.1 b.2 (reg m0 .rdi) memBytes) :
     Carry rt S σ0 h0 len0 m0 n σ' hv ps' d2 := by
   have hT := h.T'
   have htop := h.top

@@ -68,7 +68,7 @@ def memRegions (ma : BitVec 64) (hm : MemHdrs) (x : Mem GPow) : List Region :=
 /-- **The `Mem` `x` at `ma` in memory `d`**, the runtime at `σ`: `MemFullAt` in the headers `hm`; its bytes data memory; its blocks live, positive; `bounded_dlog`'s table (`tb`); the
 regions (`memRegions`) pairwise apart, apart from `TABLE` and its blocks and the module's constants,
 none the runtime's or a GOT slot; the links' static empty group (`EmptyGroupOk`) apart from them and
-from `TABLE`. -/
+from `TABLE`; no byte of the `Mem` in a live block (`liveOff`). -/
 structure MemHeld [Kraken.Labels] (σ : RtState) (d : DataMem) (ma : BitVec 64) (hm : MemHdrs)
     (x : Mem GPow) (tb : Option GPowHdr) : Prop where
   full : MemFullAt d ma hm x
@@ -79,10 +79,10 @@ structure MemHeld [Kraken.Labels] (σ : RtState) (d : DataMem) (ma : BitVec 64) 
   notOwned : NotOwned σ (memRegions ma hm x)
   got : ∀ r ∈ memRegions ma hm x, GotApart r.1 r.2
   offTable : OffTable tb (memRegions ma hm x)
-  lookups : LookupsOff (memRegions ma hm x)
-  consts : ∀ r ∈ memRegions ma hm x,
-    Apart (addrOf Field.Inv.frobLabel) 6144 r.1 r.2 ∧ Apart (addrOf vtableLabel + 32#64) 8 r.1 r.2
+  consts : ConstsOff (memRegions ma hm x)
+  vtable : ∀ r ∈ memRegions ma hm x, Apart (addrOf vtableLabel + 32#64) 8 r.1 r.2
   pos : ∀ b ∈ hm.blocks x, 0 < b.2
+  liveOff : ∀ b ∈ σ.live, ∀ p, InRange b.1 b.2 p → ¬ InRange ma memBytes p
   empty : EmptyGroupOk σ d ma (memRegions ma hm x) ∧ (hm.t.mask = 0 → OffTable tb [(hm.ctrl, 16)])
 
 /-! ## A call on the `Mem` -/
@@ -158,13 +158,16 @@ def ProgSitesAt (d : DataMem) (ma : BitVec 64) (R : BitVec 64 → Prop) : Prop :
 
 /-- **The arguments of a call that may report a conflict**: the result's 104 bytes at RDI (`OutOk`)
 and the word's 24 bytes at RCX (`OutOk`'s conditions: data memory apart from the stack, none the
-runtime's or a GOT slot), each apart from the `Mem`'s regions, the result apart from the word;
+runtime's or a GOT slot), each apart from the `Mem`'s regions, the result apart from the word,
+from `TABLE` and its blocks and from the links' static empty group;
 the word `v`; the program's sites (`ProgSitesAt`), whose reads `R` are mapped, none of the
 runtime's, and apart from the `Mem`'s regions, the result and the stack. -/
 def ErrArgs [Kraken.Labels] (σ : RtState) (S : Nat) (ma : BitVec 64) (hm : MemHdrs) (x : Mem GPow)
-    (v : E) (m : MachineData) : Prop :=
+    (tb : Option GPowHdr) (v : E) (m : MachineData) : Prop :=
   OutOk σ m S (reg m .rdi) errBytes ∧ OutOk σ m S (reg m .rcx) 24 ∧
     (∀ r ∈ memRegions ma hm x, Apart (reg m .rdi) errBytes r.1 r.2 ∧ Apart (reg m .rcx) 24 r.1 r.2) ∧
+    OffTable tb [(reg m .rdi, errBytes)] ∧
+    (hm.t.mask = 0 → Apart hm.ctrl 16 (reg m .rdi) errBytes) ∧
     Apart (reg m .rdi) errBytes (reg m .rcx) 24 ∧ WordE m.dmem (reg m .rcx) v ∧
     ∃ R : BitVec 64 → Prop, ProgSitesAt m.dmem ma R ∧ ∀ q, R q → ¬ σ.own q ∧ (m.dmem.get? q).isSome ∧
       ¬ InRegions (memRegions ma hm x) q ∧ ¬ InRange (reg m .rdi) errBytes q ∧
@@ -176,7 +179,7 @@ the conflict's `ExecError` (`NewErrAt`, its site's block `eb` new), and the `Mem
 the walk drops. -/
 def MemSpreadSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ hm (x : Mem GPow) tb (v : E), SpecOrStop (Kraken.label! memSpreadLabel)
-    (fun m ↦ MemCallPre rt S σ (reg m .rsi) hm x tb m ∧ ErrArgs σ S (reg m .rsi) hm x v m)
+    (fun m ↦ MemCallPre rt S σ (reg m .rsi) hm x tb m ∧ ErrArgs σ S (reg m .rsi) hm x tb v m)
     (fun m m' ↦ let out := reg m .rdi
       match x.spread (u32Arg m .rdx) v with
       | .ok x' => MemCallPost rt S σ (reg m .rsi) hm x tb x' (InRange out errBytes) []
@@ -189,7 +192,7 @@ below `used`: the `ExecError` of `Fault::Conflict` (tag `0`) at the `Mem`'s pc (
 block `eb` new; the `Mem` unchanged. -/
 def MemConflictSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ hm (x : Mem GPow) tb (v : E), SpecOrStop (Kraken.label! memConflictLabel)
-    (fun m ↦ MemCallPre rt S σ (reg m .rsi) hm x tb m ∧ ErrArgs σ S (reg m .rsi) hm x v m ∧
+    (fun m ↦ MemCallPre rt S σ (reg m .rsi) hm x tb m ∧ ErrArgs σ S (reg m .rsi) hm x tb v m ∧
       u32Arg m .rdx < x.used)
     (fun m m' ↦ let out := reg m .rdi
       ∃ eb, MemCallPost rt S σ (reg m .rsi) hm x tb x (InRange out errBytes) eb
