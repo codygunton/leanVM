@@ -233,6 +233,92 @@ theorem ens_over (hO : OverSpec X.c.rt X.c.S) (H : PPre X) (htLt : X.t < 2 ^ 32)
   · intro st2 h2
     exact h2.elim (fun h ↦ .done _ (.inl ⟨_, h⟩)) (fun h ↦ .done _ (.inr h))
 
+/-- **The own test and the slot**: from `ens`, an own cell's page slot (`pgSlot`), any other's
+cell through `Segment::over` (`cell`), or a stop entry (the page table's bound, `over`). -/
+theorem ens_next (hp : Placed code k) (hO : OverSpec X.c.rt X.c.S) (H : PPre X)
+    (htLt : X.t < 2 ^ 32) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k X.m 8 (Out (pctx X)) (Hn X) ens (BN X) g st) :
+    Eventually (step1 Host.exe)
+      (fun st' ↦ AtB k X pgSlot (BP X) st' ∨ AtB k X cell (BC X) st' ∨ AtStop st') st := by
+  obtain ⟨hg, -, hst⟩ := hA.p
+  have h49 : g 49 = BitVec.ofNat 64 X.t := by obtain ⟨_, _, _, _, h⟩ := hst; exact h
+  obtain ⟨n0, n1, n2, n3, nn⟩ := nums H
+  obtain ⟨f0, f2, f4, r2a, r2c, r4a, r4c⟩ := ok_N_vals
+  obtain ⟨p1, p3⟩ := ok_Npanic
+  -- The tests' outcomes, as numbers.
+  have eA := Arith.Put.inRange_eval (env := ens.envAt k g st.data) (.reg .rsi) (.reg .rdx) hg.t
+    hg.own2 hg.own3 htLt n2 n3
+  have eB := Arith.Put.below_eval (env := ens.envAt k g st.data) (j := 40) hg.t hg.own0 htLt n0
+  have eC := Arith.Put.atLeast_eval (env := ens.envAt k g st.data) (j := 41) hg.t hg.own1 htLt n1
+  have eD := idxLt_eval (env := ens.envAt k g st.data) h49 hg.n htLt nn
+  have eF := flagB_low (env := ens.envAt k g st.data) hg.t hg.own2 hg.own3 htLt n2 n3
+  have hpg : (SBool.cmp .ult .W64 idxB (.var 46)).not.eval (ens.envAt k g st.data) = false →
+      X.t / pageCells < X.c.n := fun c ↦ by
+    change (!(SBool.cmp .ult .W64 idxB (.var 46)).eval _) = false at c
+    rw [eD] at c
+    show X.t / 65536 < X.c.n
+    simpa using c
+  have flag0 : ∀ v : Sym, v = .un .trunc .W32 flagB → X.s.seg.own.2.1 ≤ X.t →
+      X.t < X.s.seg.own.2.2 → (v.eval (ens.envAt k g st.data)).setWidth 8 = 0#8 := by
+    rintro v rfl h1 h2
+    rw [eF]; simp [h1, h2]
+  refine hA.walk hp wN ⟨rfl, trivial, trivial, rfl, trivial, trivial, trivial, trivial, trivial⟩
+    ⟨fun st' hl ↦ ?_, fun st' hl ↦ ?_, fun st' hl ↦ ?_, fun st' hl ↦ ?_, fun st' hl ↦ ?_,
+      fun st' hl ↦ ?_, fun st' hl ↦ ?_, fun st' hl ↦ ?_, trivial⟩
+  · -- below the first own range, not in the second: `over`
+    obtain ⟨hm, hc, hpc⟩ := hl
+    have c1 := hc.1; have c2 := hc.2.1
+    dsimp only at c1 c2
+    rw [eA] at c1; rw [eB] at c2
+    have hn2 : ¬ (X.s.seg.own.2.1 ≤ X.t ∧ X.t < X.s.seg.own.2.2) := fun h ↦ by simp [h] at c1
+    have hl1 : X.t < X.s.seg.own.1.1 := by simpa using c2
+    exact (ens_over hO H htLt hA hm hpc (own_false (.inl hl1) hn2) (by
+      rw [f0, eF]; simp [hn2])).mono fun _ h ↦ h.elim (.inr ∘ .inl) (.inr ∘ .inr)
+  · -- the page past the table
+    obtain ⟨hm, -, hpc⟩ := hl
+    exact (ens_panic hp hA hm hpc p1).mono fun _ h ↦ .inr (.inr h)
+  · -- below the first own range, in the second: the page's slot
+    obtain ⟨hm, hc, hpc⟩ := hl
+    have c1 := hc.1; have c2 := hc.2.1; have c3 := hc.2.2.1
+    dsimp only at c1 c2 c3
+    rw [eA] at c2; rw [eB] at c3
+    have h2 : X.s.seg.own.2.1 ≤ X.t ∧ X.t < X.s.seg.own.2.2 := by simpa using c2
+    exact .done _ (.inl (ens_pgSlot H htLt hA hm hpc ok_NP2.1 ok_NP2.2 r2a r2c
+      (own_true2 h2) (hpg c1) (flag0 _ f2 h2.1 h2.2)))
+  · -- above the first own range, not in the second: `over`
+    obtain ⟨hm, hc, hpc⟩ := hl
+    have c1 := hc.1; have c2 := hc.2.1
+    dsimp only at c1 c2
+    rw [eA] at c1; rw [eC] at c2
+    have hn2 : ¬ (X.s.seg.own.2.1 ≤ X.t ∧ X.t < X.s.seg.own.2.2) := fun h ↦ by simp [h] at c1
+    have hh1 : X.s.seg.own.1.2 ≤ X.t := by simpa using c2
+    exact (ens_over hO H htLt hA hm hpc (own_false (.inr hh1) hn2) (by
+      rw [f0, eF]; simp [hn2])).mono fun _ h ↦ h.elim (.inr ∘ .inl) (.inr ∘ .inr)
+  · obtain ⟨hm, -, hpc⟩ := hl
+    exact (ens_panic hp hA hm hpc p1).mono fun _ h ↦ .inr (.inr h)
+  · -- above the first own range, in the second: the page's slot
+    obtain ⟨hm, hc, hpc⟩ := hl
+    have c1 := hc.1; have c2 := hc.2.1
+    dsimp only at c1 c2
+    rw [eA] at c2
+    have h2 : X.s.seg.own.2.1 ≤ X.t ∧ X.t < X.s.seg.own.2.2 := by simpa using c2
+    exact .done _ (.inl (ens_pgSlot H htLt hA hm hpc ok_NP2.1 ok_NP2.2 r2a r2c
+      (own_true2 h2) (hpg c1) (flag0 _ f2 h2.1 h2.2)))
+  · obtain ⟨hm, -, hpc⟩ := hl
+    exact (ens_panic hp hA hm hpc p3).mono fun _ h ↦ .inr (.inr h)
+  · -- in the first own range: the page's slot
+    obtain ⟨hm, hc, hpc⟩ := hl
+    have c1 := hc.1; have c2 := hc.2.1; have c3 := hc.2.2.1
+    dsimp only at c1 c2 c3
+    rw [eC] at c2; rw [eB] at c3
+    have h1 : X.s.seg.own.1.1 ≤ X.t ∧ X.t < X.s.seg.own.1.2 := by
+      constructor
+      · simpa using c3
+      · simpa using c2
+    have hown := own_true1 h1
+    exact .done _ (.inl (ens_pgSlot H htLt hA hm hpc ok_NP4.1 ok_NP4.2 r4a r4c hown
+      (hpg c1) (by rw [f4]; rfl)))
+
 end
 
 end ProverX64V3Clmul.Execute.SegWalk.Arith.Back.Put
