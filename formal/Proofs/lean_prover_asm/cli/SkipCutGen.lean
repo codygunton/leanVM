@@ -1,23 +1,25 @@
-/-
-  Writes the templates of `run_group`'s walks (`ProverX64V3Clmul/KeccakGkr/Skip/RunGroup/Gen/`) as
-  literal definitions: `T91g<half>`, the template at the cofactor loop
-  (`chainEndT (T90 half) b90Offset [.at]`), in `Gen/T91.lean`, and `TendG<half>`, the template at
-  `b124` (`chainEndT (afterCof half T91) b92Offset plan`), in `Gen/Tend<half>.lean`. Each template's
-  words are definitions of 256 words each, `<name>.w<j>`, and each long value a definition
-  `<name>.s<k>`, shared by the equal values, so that no term is deep. A module's definitions go in
-  parts of at most 900 kB (`Gen/<module>/P<i>.lean`, each importing the one before), so that each
-  file stays under `size.yml`'s 1 MiB.
+module
 
-  The values come from compiled code, an untrusted oracle: `RunGroup/Walk91.lean` and
-  `RunGroup/WalkEnd<half>.lean` prove, by `heavy_decide`, that the chains end at these literals, so
-  a stale file fails the build. The files are committed, and the build does not run this script.
-
-  Run from lean_prover_asm after `lake build ProverX64V3Clmul.KeccakGkr.Skip.RunGroupExec`:
-  `lake env lean --run scripts/skip-cut-gen.lean [--check]`; `--check` writes nothing and fails
-  when a file differs. About 9 minutes, nearly all of it the interpreted walks to `b124`.
--/
 import Std.Data.HashMap
 import ProverX64V3Clmul.KeccakGkr.Skip.RunGroupExec
+
+/-!
+# `skip-cut-gen`
+
+`lake exe skip-cut-gen [--check]`, from lean_prover_asm, writes the templates of `run_group`'s walks
+(`ProverX64V3Clmul/KeccakGkr/Skip/RunGroup/Gen/`, which git ignores) as literal definitions:
+`T91g<half>`, the template at the cofactor loop (`chainEndT (T90 half) b90Offset [.at]`), in
+`Gen/T91.lean`, and `TendG<half>`, the template at `b124` (`chainEndT (afterCof half T91) b92Offset
+plan`), in `Gen/Tend<half>.lean`. Each template's words are definitions of 256 words each,
+`<name>.w<j>`, and each long value a definition `<name>.s<k>`, shared by the equal values, so that
+no term is deep. A module's definitions go in parts of at most 900 kB (`Gen/<module>/P<i>.lean`,
+each importing the one before). `--check` writes nothing and fails when a file differs.
+
+The values come from compiled code, an untrusted oracle: `RunGroup/Walk91.lean` and
+`RunGroup/WalkEnd<half>.lean` prove, by `heavy_decide`, that the chains end at these literals.
+`check-all.sh` and `prover-asm-proofs.yml` run it before the build that reads the files. The walks
+run native, the two groups at once.
+-/
 
 open NativeRustcX64 ProverX64V3Clmul.KeccakGkr.Skip ProverX64V3Clmul.KeccakGkr.SkipClmulSkipBlockClosure1
 
@@ -25,7 +27,7 @@ def outDir : System.FilePath := "ProverX64V3Clmul/KeccakGkr/Skip/RunGroup/Gen"
 
 /-- A value of an enumeration as dot notation (`.xor`), or its `repr` in parentheses if it has
 arguments. -/
-def ctor [Repr α] (a : α) : String :=
+def ctor {α : Type} [Repr α] (a : α) : String :=
   let s := (repr a).pretty 1000000
   if s.any (· == ' ') then s!"({s})" else "." ++ ((s.splitOn ".").getLast?.getD s)
 
@@ -124,14 +126,16 @@ def files (name doc : String) (ds : List String) : List (System.FilePath × Stri
     let imp := if i = 0 then "ProverX64V3Clmul.KeccakGkr.Skip.Cut" else s!"{modPre}{name}.P{i - 1}"
     (path, text imp (if i + 1 = n then doc else s!"{doc} Part {i}.") p)
 
-def main (args : List String) : IO UInt32 := do
+public def main (args : List String) : IO UInt32 := do
   let check := args.contains "--check"
   let t0 ← IO.monoMsNow
   let t91 := (List.range 2).map fun h ↦ chainEndT (T90 h) b90Offset [.at]
   for (T, h) in t91.zipIdx do
     IO.eprintln s!"T91g{h}: {T.regs.length} registers, {T.words.length} words, {T.vregs.length} vector registers"
   let t1 ← IO.monoMsNow
-  let tend := (List.range 2).map fun h ↦ chainEndT (afterCof h (t91.getD h ⟨[], [], []⟩)) b92Offset plan
+  let tasks := (List.range 2).map fun h ↦
+    Task.spawn (prio := .dedicated) fun _ ↦ chainEndT (afterCof h (t91.getD h ⟨[], [], []⟩)) b92Offset plan
+  let tend := tasks.map Task.get
   for (T, h) in tend.zipIdx do
     IO.eprintln s!"TendG{h}: {T.regs.length} registers, {T.words.length} words, {T.vregs.length} vector registers"
   let t2 ← IO.monoMsNow
