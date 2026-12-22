@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Modes.CellPut
 public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Modes.Cell
+import ProverAsm.Heavy
 
 /-!
 # `walk::<Mem>`'s `Deref` handler (x86-64): the `Cell` mode's reads
@@ -215,22 +216,22 @@ theorem cell_read {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0)
   have hk' := (Bool.and_eq_true_iff.mp (hall lf hlf)).2
   simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hk'
   -- The conditions' meaning.
-  have notWr : lf.conds.contains (.not wrS, true) = true → (s.mem.cells a).state ≠ .written :=
+  have notWr : hasC lf.conds (.not wrS, true) = true → (s.mem.cells a).state ≠ .written :=
     fun h1 hw' ↦ by
-      have := cond_of hc h1
+      have := condC_of hc h1
       change (!wrS.eval _) = true at this
       rw [hst, (stateCode_eq_two _).mpr hw'] at this
       simp at this
-  have isWr : lf.conds.contains (.not wrS, false) = true → (s.mem.cells a).state = .written :=
+  have isWr : hasC lf.conds (.not wrS, false) = true → (s.mem.cells a).state = .written :=
     fun h1 ↦ by
-      have := cond_of hc h1
+      have := condC_of hc h1
       change (!wrS.eval _) = false at this
       rw [hst] at this
       exact (stateCode_eq_two _).mp (by simpa using this)
-  have geT : lf.conds.contains (geS ro, true) = true → s.mem.used ≤ b := fun h1 ↦ by
-    have := cond_of hc h1; rw [hge] at this; simpa using this
-  have geF : lf.conds.contains (geS ro, false) = true → b < s.mem.used := fun h1 ↦ by
-    have := cond_of hc h1; rw [hge] at this; simp at this; omega
+  have geT : hasC lf.conds (geS ro, true) = true → s.mem.used ≤ b := fun h1 ↦ by
+    have := condC_of hc h1; rw [hge] at this; simpa using this
+  have geF : hasC lf.conds (geS ro, false) = true → b < s.mem.used := fun h1 ↦ by
+    have := condC_of hc h1; rw [hge] at this; simp at this; omega
   have spillRun : ∀ {lim : List (Nat × Nat × Nat)}, spillLeaf lf.S lim →
       frameFree false [5] lim = true → countFree lim [8, 32] = true →
       slotFree 720 8 lim [8, 32] = true → ModeRun c s0 L m0 o1 a2 a3 s st'.data :=
@@ -243,7 +244,7 @@ theorem cell_read {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0)
       ⟨⟨⟨⟨htw, hst5⟩, hw0⟩, hg0⟩, hN⟩) | ⟨⟨⟨hstG, hw1⟩, hg1⟩, hG⟩) | ⟨⟨⟨hstP, hw1⟩, hg1⟩, hP⟩
   · -- The read cell's page past the table: excluded.
     exfalso
-    have := cond_of hc hA
+    have := condC_of hc hA
     change (!(pgS rr).eval _) = true at this
     rw [hpgR] at this
     simp at this
@@ -251,7 +252,7 @@ theorem cell_read {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0)
   · -- The other cell's page past the table, the cell covered: excluded.
     exfalso
     have hlt' := geF hB2
-    have := cond_of hc hB1
+    have := condC_of hc hB1
     change (!(pgS ro).eval _) = true at this
     rw [hpgO] at this
     simp at this
@@ -326,7 +327,7 @@ theorem cell_read {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0)
     simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hk2
     rcases hk2 with hE | ⟨⟨hst3, -⟩, hS3, hpr⟩
     · exfalso
-      have := cond_of hc3 hE
+      have := condC_of hc3 hE
       rw [hpg2] at this
       simp at this
       omega
@@ -405,5 +406,8 @@ theorem cell2_ok (hgrow : MemGrowSpec c.rt c.S) (hlink : MemLinkSpec c.rt c.S)
     (fun _ st' hpc' H' hregs' hrax' hnw hlt3 ↦ cell3 hpl h0 H' hpc' hregs' hrax' (notW hnw) hlt3)
 
 end
+
+#guard_axioms cell3_ok
+#guard_axioms cell2_ok
 
 end ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Modes

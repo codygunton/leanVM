@@ -84,4 +84,18 @@ public theorem d_cell : (∀ S ∈ [w4854.S3, w4854.S4, w4854.S5], S.reg .r11 = 
     w4854.S3.reg .rdx = some (.un .trunc .W32 (.reg .r10)) := by
   decide +kernel
 
+/-- `Pc`'s and `Fp`'s leaves of the dispatch: at `GPow::extend`'s calls (`6816`, `6826`; `S6`, `S0`)
+RDI the `Mem`'s `48`, RSI `k`; at the powers (`4870`, `4926`; `S8`, `S2`) and the calls, R11 the
+`Mem`, R12 `k >> 6`, R13 and R14 kept, R15 `a3` (R10's low 32 bits). `k` is R13 (`Pc`) or the
+frame's `fp` at `48(%rsp)` (`Fp`). -/
+public theorem d_pow :
+    (∀ S ∈ [w4854.S0, w4854.S2, w4854.S6, w4854.S8], S.reg .r11 = some (.ptr 2 0) ∧
+      S.reg .r13 = some (.reg .r13) ∧ S.reg .r14 = some (.reg .r14) ∧
+      S.reg .r15 = some (.un .trunc .W32 (.reg .r10))) ∧
+    (∀ S ∈ [w4854.S0, w4854.S2], S.reg .r12 = some (.bin .shr .W32 (.load 0 56 8) (.lit 6))) ∧
+    (∀ S ∈ [w4854.S6, w4854.S8], S.reg .r12 = some (.bin .shr .W64 (.reg .r13) (.lit 6))) ∧
+    w4854.S0.reg .rdi = some (.ptr 2 48) ∧ w4854.S0.reg .rsi = some (.load 0 56 8) ∧
+    w4854.S6.reg .rdi = some (.ptr 2 48) ∧ w4854.S6.reg .rsi = some (.reg .r13) := by
+  decide +kernel
+
 end ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Modes

@@ -46,6 +46,21 @@ theorem cond_of (h : CondsOk env cs) {p : SBool × Bool} (hp : cs.contains p = t
     p.1.eval env = p.2 :=
   mem_of_allOf h (contains_mem hp)
 
+/-- A condition the leaf holds (`hasC`). -/
+theorem condC_of (h : CondsOk env cs) {p : SBool × Bool} (hp : hasC cs p = true) :
+    p.1.eval env = p.2 := by
+  unfold hasC at hp
+  rcases Bool.or_eq_true_iff.mp hp with h1 | h1
+  · exact mem_of_allOf h (contains_mem h1)
+  · obtain ⟨q, b⟩ := p
+    cases q with
+    | not q =>
+      have := mem_of_allOf h (contains_mem h1)
+      simp only at this ⊢
+      show (!q.eval env) = b
+      rw [this]; cases b <;> rfl
+    | _ => simp at h1
+
 theorem eqM_eval (t : Sym) : (eqM t).eval env = decide (t.eval env = BitVec.ofNat 64 nicheM) := by
   show CmpOp.apply .eq .W64 (t.eval env) (BitVec.ofNat 64 nicheM) = _
   simp only [CmpOp.apply, low, Width.bits, BitVec.setWidth_eq]
@@ -56,10 +71,10 @@ theorem saysEq_spec (h : CondsOk env cs) {t : Sym} (hs : saysEq t cs = true) :
     t.eval env = BitVec.ofNat 64 nicheM := by
   unfold saysEq at hs
   rcases Bool.or_eq_true_iff.mp hs with h1 | h1
-  · have := cond_of h h1
+  · have := condC_of h h1
     rw [eqM_eval] at this
     simpa using this
-  · have := cond_of h h1
+  · have := condC_of h h1
     simp only [SBool.eval, eqM_eval] at this
     simpa using this
 
@@ -68,10 +83,10 @@ theorem saysNe_spec (h : CondsOk env cs) {t : Sym} (hs : saysNe t cs = true) :
     t.eval env ≠ BitVec.ofNat 64 nicheM := by
   unfold saysNe at hs
   rcases Bool.or_eq_true_iff.mp hs with h1 | h1
-  · have := cond_of h h1
+  · have := condC_of h h1
     rw [eqM_eval] at this
     simpa using this
-  · have := cond_of h h1
+  · have := condC_of h h1
     simp only [SBool.eval, eqM_eval] at this
     simpa using this
 
@@ -123,15 +138,15 @@ theorem noConf_sem {x : Cell} {v : E} (P : PutVals env x v) (h : CondsOk env cs)
   rintro ⟨hw, hne⟩
   unfold noConf at hc
   rcases Bool.or_eq_true_iff.mp hc with h1 | h1
-  · have := cond_of h h1
+  · have := condC_of h h1
     rw [cSt_eval P.st (stateCode_lt _)] at this
     simp only [cSt, Bool.not_eq_true', decide_eq_false_iff_not] at this
     exact this ((stateCode_eq_two _).mpr hw)
   · simp only [Bool.and_eq_true] at h1
     obtain ⟨⟨h0, h8⟩, h16⟩ := h1
-    have e0 := cond_of h h0
-    have e8 := cond_of h h8
-    have e16 := cond_of h h16
+    have e0 := condC_of h h0
+    have e8 := condC_of h h8
+    have e16 := condC_of h h16
     rw [P.lane0] at e0
     rw [P.lane1] at e8
     rw [P.lane2] at e16
@@ -144,20 +159,20 @@ theorem conf_sem {x : Cell} {v : E} (P : PutVals env x v) (h : CondsOk env cs)
   unfold conf at hc
   simp only [Bool.and_eq_true, Bool.or_eq_true] at hc
   obtain ⟨hs, hl⟩ := hc
-  have e := cond_of h hs
+  have e := condC_of h hs
   rw [cSt_eval P.st (stateCode_lt _)] at e
   simp only [cSt, Bool.not_eq_false', decide_eq_true_eq] at e
   refine ⟨(stateCode_eq_two _).mp e, fun hxv ↦ ?_⟩
   subst hxv
   rcases hl with (h0 | h8) | h16
-  · have := cond_of h h0; rw [P.lane0] at this; simp [cLane] at this
-  · have := cond_of h h8; rw [P.lane1] at this; simp [cLane] at this
-  · have := cond_of h h16; rw [P.lane2] at this; simp [cLane] at this
+  · have := condC_of h h0; rw [P.lane0] at this; simp [cLane] at this
+  · have := condC_of h h8; rw [P.lane1] at this; simp [cLane] at this
+  · have := condC_of h h16; rw [P.lane2] at this; simp [cLane] at this
 
 /-- **Linked**, by CL. -/
 theorem link_sem {x : Cell} {v : E} (P : PutVals env x v) (h : CondsOk env cs) {b : Bool}
-    (hc : cs.contains (cLink b) = true) : (x.state = .linked ↔ b = false) := by
-  have e := cond_of h hc
+    (hc : hasC cs (cLink b) = true) : (x.state = .linked ↔ b = false) := by
+  have e := condC_of h hc
   rw [cLink_eval P.st (stateCode_lt _)] at e
   rw [← stateCode_eq_one]
   cases b <;> simp_all [cLink]

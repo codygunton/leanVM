@@ -63,7 +63,7 @@ def spills (S : SState) : Prop :=
   (∀ i < 8, findWrite 0 (1704 + i) S.mem = some (.load 6 16 8, i))
 
 
-instance (S : SState) : Decidable (spills S) := by unfold spills; infer_instance
+instance instDecidableCellSpills (S : SState) : Decidable (spills S) := by unfold spills; infer_instance
 
 /-- The spills' ranges. -/
 def spillLim : List (Nat × Nat × Nat) := [(0, 1032, 1056), (0, 1688, 1712)]
@@ -102,7 +102,7 @@ def storeLeaf (S : SState) : Prop :=
     (∀ i < 8, findWrite 6 (16 + i) S.mem = some (.load 0 1048 8, i)) ∧
     (∀ i < 4, findWrite 6 (24 + i) S.mem = none) ∧ findWrite 6 28 S.mem = some (.lit 2, 0)
 
-instance (S : SState) : Decidable (storeLeaf S) := by unfold storeLeaf; infer_instance
+instance instDecidableCellStore (S : SState) : Decidable (storeLeaf S) := by unfold storeLeaf; infer_instance
 
 /-- **At the bumps** (`5262`): a spill leaf at `47(%rsp)`'s byte, RSI the `Mem`, R13 and R15
 kept. -/
@@ -126,6 +126,13 @@ A walk's leaves are checked by kind, whatever their order: after a call that ret
 either says which way the niche went (`saysEq`, `saysNe`) and is excluded, or is the bumps (the
 niche `Ok`) or the error exit (an error). -/
 
+/-- **The conditions hold `p`**: `p` itself, or `q` the other way round when `p` is `not q` (the
+walk records a test either way). -/
+def hasC (cs : List (SBool × Bool)) (p : SBool × Bool) : Bool :=
+  cs.contains p || match p.1 with
+    | .not q => cs.contains (q, !p.2)
+    | _ => false
+
 /-- `Ok`'s niche, the first word `2^64 - 1`. -/
 abbrev nicheM : Nat := 18446744073709551615
 
@@ -134,11 +141,11 @@ def eqM (t : Sym) : SBool := .cmp .eq .W64 t (.lit nicheM)
 
 /-- The conditions say `t` is the niche. -/
 def saysEq (t : Sym) (cs : List (SBool × Bool)) : Bool :=
-  cs.contains (eqM t, true) || cs.contains (.not (eqM t), false)
+  hasC cs (eqM t, true) || hasC cs (.not (eqM t), false)
 
 /-- The conditions say `t` is not the niche. -/
 def saysNe (t : Sym) (cs : List (SBool × Bool)) : Bool :=
-  cs.contains (eqM t, false) || cs.contains (.not (eqM t), true)
+  hasC cs (eqM t, false) || hasC cs (.not (eqM t), true)
 
 /-- A leaf at a cut (no call, no return). -/
 def atStop : Stop → Bool
@@ -167,14 +174,14 @@ def cLink (b : Bool) : SBool × Bool := (.not (.cmp .eq .W8 lkRcx (.lit 1)), b)
 
 /-- The conditions say the cell is not written, or holds the word at `1024(%rsp)`. -/
 def noConf (cs : List (SBool × Bool)) : Bool :=
-  cs.contains (cSt true) ||
-    (cs.contains (cLane 0 1032 false) && cs.contains (cLane 8 1040 false) &&
-      cs.contains (cLane 16 1048 false))
+  hasC cs (cSt true) ||
+    (hasC cs (cLane 0 1032 false) && hasC cs (cLane 8 1040 false) &&
+      hasC cs (cLane 16 1048 false))
 
 /-- The conditions say the cell is written with another word. -/
 def conf (cs : List (SBool × Bool)) : Bool :=
-  cs.contains (cSt false) && (cs.contains (cLane 0 1032 true) ||
-    cs.contains (cLane 8 1040 true) || cs.contains (cLane 16 1048 true))
+  hasC cs (cSt false) && (hasC cs (cLane 0 1032 true) ||
+    hasC cs (cLane 8 1040 true) || hasC cs (cLane 16 1048 true))
 
 /-- **A put's leaves** (`5007`, `5216`), `ri` the cell's register for the calls: stored and not
 linked (the join `5246`, RAX `Ok`'s niche); stored and linked (`Mem::spread`'s call `jSp`, the
@@ -182,9 +189,9 @@ word at `1680(%rsp)`); a conflict (`Mem::conflict`'s call `jCf`, no store). -/
 def putLeaves (ri : Reg64) (jSp jCf : Nat) (lv : List Leaf) : Bool :=
   lv.all fun lf ↦ atStop lf.stop && (
     (lf.stop == .at 5246 && decide (storeLeaf lf.S) && lf.S.reg .rax == some (.lit nicheM) &&
-      decide (keeps lf.S [.r13, .r15]) && noConf lf.conds && lf.conds.contains (cLink true)) ||
+      decide (keeps lf.S [.r13, .r15]) && noConf lf.conds && hasC lf.conds (cLink true)) ||
     (lf.stop == .at jSp && decide (storeLeaf lf.S) && decide (errCall lf.S ri 1680) &&
-      noConf lf.conds && lf.conds.contains (cLink false)) ||
+      noConf lf.conds && hasC lf.conds (cLink false)) ||
     (lf.stop == .at jCf && lf.S.mem == [] && lf.S.reg .rsp == some (.ptr 0 8) &&
       decide (errCall lf.S ri 1024) && conf lf.conds))
 
@@ -214,25 +221,25 @@ and the other covered, its read (`5190`); written and the other not covered, `Me
 written and the other covered, the put (`jP`). -/
 def readLeaves (two : Bool) (rr ro : Reg64) (jG jP : Nat) (lv : List Leaf) : Bool :=
   lv.all fun lf ↦ atStop lf.stop && (
-    lf.conds.contains (.not (pgS rr), true) ||
-    (lf.conds.contains (.not (pgS ro), true) && lf.conds.contains (geS ro, false)) ||
-    (lf.stop == .at 5259 && lf.conds.contains (.not wrS, true) &&
-      (!two || lf.conds.contains (geS ro, true)) && decide (linkLeaf lf.S)) ||
-    (two && lf.stop == .at 5190 && lf.conds.contains (.not wrS, true) &&
-      lf.conds.contains (geS ro, false) &&
+    hasC lf.conds (.not (pgS rr), true) ||
+    (hasC lf.conds (.not (pgS ro), true) && hasC lf.conds (geS ro, false)) ||
+    (lf.stop == .at 5259 && hasC lf.conds (.not wrS, true) &&
+      (!two || hasC lf.conds (geS ro, true)) && decide (linkLeaf lf.S)) ||
+    (two && lf.stop == .at 5190 && hasC lf.conds (.not wrS, true) &&
+      hasC lf.conds (geS ro, false) &&
       decide (spillLeaf lf.S [] ∧ cellKept lf.S ∧ keeps lf.S [.rax])) ||
-    (lf.stop == .at jG && lf.conds.contains (.not wrS, false) && lf.conds.contains (geS ro, true) &&
+    (lf.stop == .at jG && hasC lf.conds (.not wrS, false) && hasC lf.conds (geS ro, true) &&
       decide (spillLeaf lf.S spillLim ∧ spills lf.S ∧ cellKept lf.S ∧
         lf.S.reg .rdi = some (.ptr 2 0) ∧ lf.S.reg .rsi = some (.reg ro))) ||
-    (lf.stop == .at jP && lf.conds.contains (.not wrS, false) &&
-      lf.conds.contains (geS ro, false) &&
+    (lf.stop == .at jP && hasC lf.conds (.not wrS, false) &&
+      hasC lf.conds (geS ro, false) &&
       decide (spillLeaf lf.S spillLim ∧ spills lf.S ∧ putRegs lf.S ro)))
 
 /-- **Back from `Mem::grow`** (`6938`, `6950`): the cell in `ro`'s page past the table (excluded), or
 the put (`jP`). -/
 def growLeaves (ro : Reg64) (jP : Nat) (lv : List Leaf) : Bool :=
-  lv.all fun lf ↦ atStop lf.stop && (lf.conds.contains (pgS ro, false) ||
-    (lf.stop == .at jP && lf.conds.contains (pgS ro, true) &&
+  lv.all fun lf ↦ atStop lf.stop && (hasC lf.conds (pgS ro, false) ||
+    (lf.stop == .at jP && hasC lf.conds (pgS ro, true) &&
       decide (spillLeaf lf.S [] ∧ putRegs lf.S ro)))
 
 /-! ## The leaves' facts -/
