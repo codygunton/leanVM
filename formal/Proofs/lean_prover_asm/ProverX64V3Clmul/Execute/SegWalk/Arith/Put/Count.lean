@@ -214,6 +214,62 @@ theorem put_nbump (s : SegMem T) (c : Nat) (v : E) : (s.put c v).seg.nbump = s.s
   · exact (spreadLoop_nbump v _ _ _).trans (store_nbump _ c v)
   · exact store_nbump _ c v
 
+/-- **Two machines with the same own ranges and rows.** -/
+def SameOwnRows (s s' : SegMem T) : Prop := s'.seg.own = s.seg.own ∧ s'.seg.rows = s.seg.rows
+
+theorem SameOwnRows.trans {s1 s2 s3 : SegMem T} (h1 : SameOwnRows s1 s2)
+    (h2 : SameOwnRows s2 s3) : SameOwnRows s1 s3 :=
+  ⟨h2.1.trans h1.1, h2.2.trans h1.2⟩
+
+theorem sameOwnRows_slot (s : SegMem T) (c : Nat) : SameOwnRows s (s.slot c).2 := by
+  unfold slot; split
+  · exact ⟨rfl, rfl⟩
+  · by_cases hf : s.foreign c = true <;> cases ho : s.seg.overlay c <;>
+      simp [SameOwnRows, over, hf, ho, abandon]
+
+theorem sameOwnRows_store (s : SegMem T) (c : Nat) (v : E) : SameOwnRows s (s.store c v).2 := by
+  have hs := sameOwnRows_slot s c
+  unfold store; dsimp only
+  split
+  · exact hs
+  · unfold setSlot; split <;> split <;> exact hs
+
+theorem sameOwnRows_spreadTo (v : E) :
+    ∀ (ps todo : List Nat) (s : SegMem T), SameOwnRows s (spreadTo v ps (todo, s)).2
+  | [], _, _ => ⟨rfl, rfl⟩
+  | p :: ps, _, s => (sameOwnRows_store s p v).trans (sameOwnRows_spreadTo v ps _ _)
+
+theorem sameOwnRows_links (s : SegMem T) (f : Nat → List Nat) :
+    SameOwnRows s { s with seg.links := f } := ⟨rfl, rfl⟩
+
+theorem sameOwnRows_spreadLoop (v : E) :
+    ∀ (n : Nat) (todo : List Nat) (s : SegMem T), SameOwnRows s (spreadLoop v n todo s)
+  | 0, _, _ => ⟨rfl, rfl⟩
+  | _ + 1, [], _ => ⟨rfl, rfl⟩
+  | n + 1, _ :: _, s =>
+    ((sameOwnRows_links s _).trans (sameOwnRows_spreadTo v _ _ _)).trans
+      (sameOwnRows_spreadLoop v n _ _)
+
+theorem sameOwnRows_put (s : SegMem T) (c : Nat) (v : E) : SameOwnRows s (s.put c v) := by
+  have h1 : SameOwnRows s ((s.ensure c).store c v).2 :=
+    (show SameOwnRows s (s.ensure c) from ⟨rfl, rfl⟩).trans (sameOwnRows_store _ c v)
+  unfold put; dsimp only
+  split
+  · exact h1.trans (sameOwnRows_spreadLoop v _ _ _)
+  · exact h1
+
+/-- **The slot keeps the own ranges.** -/
+theorem slot_ownR (s : SegMem T) (c : Nat) : (s.slot c).2.seg.own = s.seg.own :=
+  (sameOwnRows_slot s c).1
+
+/-- **`put` keeps the own ranges.** -/
+theorem put_own (s : SegMem T) (c : Nat) (v : E) : (s.put c v).seg.own = s.seg.own :=
+  (sameOwnRows_put s c v).1
+
+/-- **`put` keeps the rows.** -/
+theorem put_rows (s : SegMem T) (c : Nat) (v : E) : (s.put c v).seg.rows = s.seg.rows :=
+  (sameOwnRows_put s c v).2
+
 end
 
 end ProverAsm.Model.Segments.SegMem
