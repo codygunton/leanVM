@@ -57,6 +57,8 @@ defaultTargets = [
   "ProverX64V3ClmulKeccakGkr",
   "ProverAsmWitnessX64",
   "ProverX64V3ClmulShim",
+  "ProverAsmContractWhir",
+  "ProverAsmContractBus",
 ]
 
 [leanOptions]
@@ -144,10 +146,24 @@ name = "print-transcript-code-x64"
 root = "PrintTranscriptCodeX64"
 srcDir = "cli"
 
+# The tables of the statement's rodata contracts (`Bridge/ProverAsm/Statement`), printed for `rodata.sh --check`, which
+# compares with the pinned assembly's data.
+[[lean_exe]]
+name = "dump-tables"
+root = "DumpTables"
+srcDir = "cli"
+
 # The statement's steps on the known answers of `crates/fiat_shamir_prover` (`scripts/transcript_kat.txt`).
 [[lean_exe]]
 name = "check-transcript-kat"
 root = "CheckTranscriptKat"
+srcDir = "cli"
+
+# `run_group`'s templates (`ProverX64V3Clmul/KeccakGkr/Skip/RunGroup/Gen/`, which git ignores), written before
+# the build that reads them (`check-all.sh`, `prover-asm-proofs.yml`).
+[[lean_exe]]
+name = "skip-cut-gen"
+root = "SkipCutGen"
 srcDir = "cli"
 
 # Non-vacuity witnesses of the statements, a default target: the hypotheses of each entry point hold together.
@@ -512,3 +528,13 @@ globs = ["ProverAsm.Witness.X64.+"]
 name = "ProverX64V3ClmulShim"
 roots = []
 globs = ["ProverX64V3Clmul.Shim.+"]
+
+[[lean_lib]]
+name = "ProverAsmContractWhir"
+roots = []
+globs = ["ProverAsm.Contract.Whir.+"]
+
+[[lean_lib]]
+name = "ProverAsmContractBus"
+roots = []
+globs = ["ProverAsm.Contract.Bus.+"]
