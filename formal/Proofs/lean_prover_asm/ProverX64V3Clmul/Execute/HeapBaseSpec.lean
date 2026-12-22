@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.HeapBaseMiss
 public import ProverAsm.Heavy
+public import ProverX64V3Clmul.Execute.WalkMem.KeccakData
 
 /-!
 # `heap_base::<Mem>` meets `HeapFullSpec` (x86-64)
@@ -11,7 +12,7 @@ below `used` (`entry_step`) has its word read from its page: outside `K` the run
 in `K` it goes on to 38. A cell past `used` (`un_step`) reads `Cell::UNWRITTEN`'s zero word and
 goes on to 38. From 38 (`after_k`) the index's probe (`lookup_step`) finds the key, its exponent
 below `MAX_CELLS` the `Ok`, else `NotAGPower`, with the `GPow` unchanged (`HeapCore.ret_run`); a
-miss calls `GPow::log_miss` (`miss_step`). Each end is the model's `heapBase` (`heapBase_of_inK`).
+miss calls `GPow::log_miss` (`miss_step`). Each end is the model's `heapBase` (`HeapModelFacts`).
 -/
 
 namespace ProverX64V3Clmul.Execute.HeapBase
@@ -26,68 +27,11 @@ open ProverAsm.Model.Execute (Mem Fault heapBase inK)
 
 public section
 
-theorem log_of_found {t : GPow} {y : LeanVM.Parameters.K} {kk : Nat} (hf : t.index.find y = some kk)
-    (hlt : kk < 2 ^ 28) : t.log y = (some kk, t) := by
-  show t.logBelow y maxCells = _
-  unfold GPow.logBelow GPow.lookup
-  rw [hf]
-  show ((some kk).filter (fun j ↦ decide (j < maxCells)), t) = _
-  rw [Option.filter_some, show decide (kk < maxCells) = true from decide_eq_true hlt]
-  rfl
-
-theorem log_of_big {t : GPow} {y : LeanVM.Parameters.K} {kk : Nat} (hf : t.index.find y = some kk)
-    (hge : ¬ kk < 2 ^ 28) : t.log y = (none, t) := by
-  show t.logBelow y maxCells = _
-  unfold GPow.logBelow GPow.lookup
-  rw [hf]
-  show ((some kk).filter (fun j ↦ decide (j < maxCells)), t) = _
-  rw [Option.filter_some, show decide (kk < maxCells) = false from decide_eq_false hge]
-  rfl
-
 theorem tableNew_self (tb : Option GPowHdr) : tableNew tb tb = [] := by
   cases tb <;> rfl
 
 theorem kOf_lane (a : LeanVM.Parameters.K) : kOf a.lane.toBitVec = a := by
   cases a; rfl
-
-/-- `heap_base` on a word in `K`: `GPow::log`'s exponent, or `NotAGPower`. -/
-theorem heapBase_of_inK {mm : Mem GPow} {c : Nat} {y : LeanVM.Parameters.K}
-    (hk : inK (mm.word c) = .ok y) :
-    heapBase mm c = match (mm.g.log y).1 with
-      | some k => .ok (k, { mm with g := (mm.g.log y).2 })
-      | none => .error (.notAGPower y) := by
-  unfold heapBase
-  rw [hk]
-  show Mem.gLogOr mm y ProverAsm.Model.Execute.maxCells (.notAGPower y) = _
-  unfold Mem.gLogOr Mem.gLogBelow
-  have e : ProverAsm.Model.Execute.GPowTable.logBelow mm.g y ProverAsm.Model.Execute.maxCells =
-      mm.g.log y := rfl
-  rw [e]
-  generalize mm.g.log y = r
-  rcases r with ⟨_ | k, g'⟩ <;> rfl
-
-theorem heapG_of_inK {mm : Mem GPow} {c : Nat} {y : LeanVM.Parameters.K}
-    (hk : inK (mm.word c) = .ok y) : heapG mm c = (mm.g.log y).2 := by
-  unfold heapG; rw [hk]
-
-/-- **`heap_base`'s `Ok` keeps the `Mem` but its `GPow`**, which is `heapG`'s. -/
-theorem heapBase_ok {mm mm' : Mem GPow} {c k : Nat} (h : heapBase mm c = .ok (k, mm')) :
-    mm' = { mm with g := heapG mm c } := by
-  rcases hk : inK (mm.word c) with f | y
-  · unfold heapBase at h
-    rw [hk] at h
-    cases h
-  · rw [heapBase_of_inK hk] at h
-    rw [heapG_of_inK hk]
-    rcases hl : (mm.g.log y).1 with _ | k'
-    · rw [hl] at h; cases h
-    · rw [hl] at h; cases h; rfl
-
-theorem word_of_lt {mm : Mem GPow} {c : Nat} (hc : c < mm.used) : mm.word c = (mm.cells c).word := by
-  unfold Mem.word Mem.covered; simp only [hc, ↓reduceIte]
-
-theorem word_of_ge {mm : Mem GPow} {c : Nat} (hc : ¬ c < mm.used) : mm.word c = 0 := by
-  unfold Mem.word Mem.covered; simp only [hc, ↓reduceIte]
 
 theorem inK_zero : inK (0 : LeanVM.Parameters.E) = .ok (kOf 0#64) := rfl
 
@@ -197,20 +141,37 @@ public section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat}
 
 /-- The post from 38, as `HeapFullPost` when the model's word is `x` in `K`. -/
-theorem post_of_k {σ : RtState} {mm : Mem GPow} {h : GPowHdr} {tb : Option GPowHdr}
+theorem post_of_k (hF : HeapModelFacts) {σ : RtState} {mm : Mem GPow} {h : GPowHdr} {tb : Option GPowHdr}
     {m m' : MachineData} {x : BitVec 64} (hk : inK (mm.word (cellOf m)) = .ok (kOf x))
     (hrun : HeapRun rt S σ h mm.g (mm.g.log (kOf x)).2 tb m m')
     (hres : ResOut m'.dmem (reg m .rdi) x (reg m .rcx) (reg m .r8) (mm.g.log (kOf x)).1) :
     HeapFullPost rt S σ mm h tb m m' := by
-  refine ⟨by rw [heapG_of_inK hk]; exact hrun, ?_⟩
-  rw [heapBase_of_inK hk]
+  obtain ⟨hg, hb⟩ := (hF mm (cellOf m)).1 _ hk
+  refine ⟨by rw [hg]; exact hrun, ?_⟩
+  rw [hb]
   revert hres
-  cases (mm.g.log (kOf x)).1 with
-  | some kk => exact fun hres ↦ ResOut_some.1 hres
-  | none => exact fun hres ↦ ResOut_none.1 hres
+  generalize mm.g.log (kOf x) = r
+  rcases r with ⟨_ | kk, g'⟩
+  · exact fun hres ↦ ResOut_none.1 hres
+  · exact fun hres ↦ ResOut_some.1 hres
 
-/-- **`heap_base::<Mem>` meets `HeapFullSpec`**, given `GPow::log_miss`'s contract. -/
-theorem heap_full_spec (hp : Placed code k) (hlm : LogMissSpec rt S) : HeapFullSpec rt S := by
+omit [Host] in
+/-- **The precondition from the walk's representation**: the `Mem` as `SegRun.MemAt` keeps it (the
+walk's `Held.mem.mem`), `Cell::UNWRITTEN` as `KeccakConsts` (`Held.wconsts`). -/
+theorem HeapFullPre.of_mem [Kraken.Labels] {σ : RtState} {pt : VecHdr} {pg : Nat → BitVec 64}
+    {ctrl : BitVec 64} {lt : ProverAsm.Model.Segments.RawTable (List Nat)} {mm : Mem GPow}
+    {h : GPowHdr} {tb : Option GPowHdr} {m : MachineData} (Hc : HeapCore rt S σ h mm.g tb m)
+    (hm : SegRun.MemAt m.dmem (reg m .rsi) pt pg ctrl lt mm) (hk : WalkMem.KeccakConsts m.dmem)
+    (hcov : cellOf m < mm.used →
+      Away m S (pt.ptr + BitVec.ofNat 64 (8 * (cellOf m / SegRun.pageCells))) 8 ∧
+        Away m S (SegRun.cellAddr pg (cellOf m)) 24 ∧ SegRun.cellAddr pg (cellOf m) ≠ 0) :
+    HeapFullPre rt S σ pt pg mm h tb m :=
+  { Hc with pages := hm.pages, used := hm.used, usedLe := hm.usedLe, zero := hk.2.2, covered := hcov }
+
+/-- **`heap_base::<Mem>` meets `HeapFullSpec`**, given `GPow::log_miss`'s contract and the model's
+`heap_base` facts (`HeapModelFacts`). -/
+theorem heap_full_spec (hp : Placed code k) (hlm : LogMissSpec rt S) (hF : HeapModelFacts) :
+    HeapFullSpec rt S := by
   intro σ pt pg mm h tb m H
   rw [hp.label entry_at, heap_entry_zero]
   have Hc := H.toHeapCore
@@ -219,7 +180,7 @@ theorem heap_full_spec (hp : Placed code k) (hlm : LogMissSpec rt S) : HeapFullS
       Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
         HeapFullPost rt S σ mm h tb m st'.data) ∨ AtStop st') st :=
     fun x hk _ _ P hpc B ↦ (after_k hp Hc hlm P hpc B).mono fun _ hs ↦
-      hs.imp_left fun ⟨h1, h2, hrun, hres⟩ ↦ ⟨h1, h2, post_of_k hk hrun hres⟩
+      hs.imp_left fun ⟨h1, h2, hrun, hres⟩ ↦ ⟨h1, h2, post_of_k hF hk hrun hres⟩
   by_cases hc : cellOf m < mm.used
   · -- The cell covered: its word from its page.
     have hcp : cellOf m < SegRun.pageCells * mm.pages := lt_of_lt_of_le hc H.usedLe
@@ -259,11 +220,9 @@ theorem heap_full_spec (hp : Placed code k) (hlm : LogMissSpec rt S) : HeapFullS
         · exact absurd ⟨by rw [hh.1]; rfl, by rw [hh.2]; rfl⟩ hy
         · rfl
       refine .done _ (.inl ⟨R.pc, R.rsp, ?_, ?_⟩)
-      · have : heapG mm (cellOf m) = mm.g := by unfold heapG; rw [hk]
-        rw [this]
+      · rw [((hF mm (cellOf m)).2 _ hk).1]
         exact Hc.ret_run R
-      · have : heapBase mm (cellOf m) = .error (.notInK w) := by unfold heapBase; rw [hk]; rfl
-        rw [this]
+      · rw [((hF mm (cellOf m)).2 _ hk).2]
         exact hout
   · -- Past `used`: `Cell::UNWRITTEN`'s zero word.
     have hused : wordOf m.dmem (reg m .rsi + 736#64) 8 ≤ cellOf m := by rw [H.used.2]; omega
