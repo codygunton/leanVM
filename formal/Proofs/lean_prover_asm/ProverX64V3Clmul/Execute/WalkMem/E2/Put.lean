@@ -379,7 +379,7 @@ theorem Held.readsX_not_mem (H : Held c s d) {p : BitVec 64} (hp : HeldReadsX c 
     · exact not_inRange_of_apart' hnwx H.table.2.1 hT hpx hp
     · have hT := H.table.2.2.2.2
       rw [htb] at hT
-      exact not_inRange_of_apart' hnwx (hT.2.2.2.2.1 b (List.mem_cons_of_mem _ hbm))
+      exact not_inRange_of_apart' hnwx (hT.2.2.2.2.1.1 b (List.mem_cons_of_mem _ hbm))
         (hTb hb htb b hbm) hpx hp
   · exact not_inRange_of_apart' hnwx (H.roOk q hq).2.1 (H.ro x hxR q hq) hpx hp
 
