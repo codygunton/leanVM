@@ -40,14 +40,16 @@ def unrollLabels : Nat → List Label
 /-- The powers `2^(4j) .. 2^(4j+3)`. -/
 def pow4 (j : Nat) : List Nat := (List.range 4).map fun t => 2 ^ (4 * j + t)
 
-/-- At `b8 + q` (`q < 3`): the frame, 128 bytes of the block from `128 q` (RCX, or the word at `8(%rsp)`, the
-block), the four pools
+/-- Where `b8 + q` finds the block: the word at `8(%rsp)`, and from `b9` on RCX. -/
+def unrollAliases (q : Nat) : List (Sym × Nat × Int) :=
+  (if q = 0 then [] else [(.reg .rcx, 1, -(128 * q : Int))]) ++ [(.load 0 16 8, 1, -(128 * q : Int))]
+
+/-- At `b8 + q` (`q < 3`): the frame, 128 bytes of the block from `128 q` (`unrollAliases`), the four pools
 `.LCPI615_(4q) ..`, read-only, 32-byte aligned. -/
 def unrollS (q : Nat) : SState :=
   (initRo [2, 3, 4, 5] [6648, 128, 32, 32, 32, 32] [(.rsp, .ptr 0 8)]
       (((unrollLabels q).zip [2, 3, 4, 5]))
-      ((List.range 4).map fun t => alignFact (2 + t) 32)
-      [(.reg .rcx, 1, -(128 * q : Int)), (.load 0 16 8, 1, -(128 * q : Int))])
+      ((List.range 4).map fun t => alignFact (2 + t) 32) (unrollAliases q))
     |> kw 2 (pow4 (4 * q)) |> kw 3 (pow4 (4 * q + 1)) |> kw 4 (pow4 (4 * q + 2)) |> kw 5 (pow4 (4 * q + 3))
 
 /-- At `b13`: the frame, the pools `.LCPI615_12` (the lane indices), `.LCPI615_13` (`1`), `.LCPI615_14` (`4`). -/
@@ -134,7 +136,8 @@ theorem f12_exit : f12.exit = .cond (.cmp .eq .W8 (.bin .and .W8 (.load 0 8 8) (
   decide +kernel
 theorem f12_out : (∀ r ∈ [Reg64.rax, .rbx, .rbp, .r12, .r13, .r14, .r15], f12.out.reg r = some (.reg r)) ∧
     f12.out.mem = [] := by decide +kernel
-theorem f11_mem : f11.out.mem = [] := by decide +kernel
+theorem f11_out : (∀ r ∈ [Reg64.rax, .rbx, .rbp, .r12, .r13, .r14, .r15], f11.out.reg r = some (.reg r)) ∧
+    f11.out.mem = [] := by decide +kernel
 
 theorem f13_exit : f13.exit = .fall := by decide +kernel
 theorem f13_out : f13.out.reg .rax = some (.bin .and .W32 (.load 0 8 8) (.lit 60)) ∧
@@ -146,7 +149,7 @@ theorem f13_out : f13.out.reg .rax = some (.bin .and .W32 (.load 0 8 8) (.lit 60
     f13.out.mem = [] := by decide +kernel
 
 /-- The 4-wide loop's lane `j`: `mm1_j << mm0_j`, `0` from `64`. -/
-def shl4 (j : Nat) : Sym :=
+@[expose] def shl4 (j : Nat) : Sym :=
   .ite (.cmp .ult .W64 (.vreg .mm0 j) (.lit 64)) (.bin .shl .W64 (.vreg .mm1 j) (.vreg .mm0 j)) (.lit 0)
 
 theorem l14_exit : l14.exit = .cond (.not (.cmp .eq .W64 (.reg .rax) (.bin .add .W64 (.lit 4) (.reg .rcx)))) label_13 := by
@@ -180,6 +183,9 @@ theorem frame_rsp : f3.out.reg .rsp = some (.ptr 0 8) ∧ f4.out.reg .rsp = some
     f15.out.reg .rsp = some (.ptr 0 8) ∧ f16.out.reg .rsp = some (.ptr 0 8) := by decide +kernel
 
 theorem l17_word : ∀ i < 8, findWrite 0 (0 + i) l17.out.mem = some (.bin .shl .W64 (.reg .rcx) (.reg .rax), i) := by
+  decide +kernel
+
+theorem l14_words : ∀ t < 4, ∀ i < 8, findWrite 0 (8 * t + i) l14.out.mem = some (shl4 t, i) := by
   decide +kernel
 
 theorem stop1_exit : stop1.exit = .call "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" := by decide +kernel

@@ -51,8 +51,8 @@ end
 /-- At a block that reads only the frame: region 0 from 8 below RSP. -/
 def frameS : SState := init [6648] [(.rsp, .ptr 0 8)]
 
-/-- The environment of a block that reads only the frame. -/
-def frameEnv (m0 d : MachineData) : Env := Env.ofMachine d [(frameLo m0, 6648)]
+/-- The environment of a block that reads only the frame, `ret` the return address a call pushes. -/
+def frameEnv (m0 d : MachineData) (ret : BitVec 64 := 0) : Env := Env.ofMachine d [(frameLo m0, 6648)] (fun _ => 0) ret
 
 end
 
@@ -103,18 +103,19 @@ theorem Env0.frame_byte (c : Env0 rt S σ0 dim m0) {i : Nat} (hi : i < 6648) :
     Sym.toNat_add_ofNat _ _ (by rw [c.frameLo_toNat]; omega), c.frameLo_toNat]
   omega
 
-theorem frame_wf (c : Env0 rt S σ0 dim m0) {d : MachineData} (ht : Traj rt S σ0 m0 σ d.dmem) :
-    (frameEnv m0 d).WF :=
+theorem frame_wf (c : Env0 rt S σ0 dim m0) {d : MachineData} (ht : Traj rt S σ0 m0 σ d.dmem)
+    (ret : BitVec 64 := 0) : (frameEnv m0 d ret).WF :=
   Env.wf_of ⟨c.frame_ok ht, trivial⟩ (List.pairwise_singleton _ _)
 
-theorem frame_match {d : MachineData} (h : rspOf d = fbase m0) : Match (frameEnv m0 d) frameS d :=
+theorem frame_match {d : MachineData} (h : rspOf d = fbase m0) (ret : BitVec 64 := 0) :
+    Match (frameEnv m0 d ret) frameS d :=
   match_ofMachine (m := d) (regions := [(frameLo m0, 6648)]) (sregions := [6648]) (known := [(.rsp, .ptr 0 8)]) (labels := []) (bounds := []) (aliases := [])
     ⟨rfl, trivial⟩ ⟨h.trans (by rw [fbase_eq]; rfl), trivial⟩ trivial trivial trivial
 
 omit [Kraken.Labels] in
 /-- A frame word in a frame environment. -/
-theorem frame_load {d : MachineData} {o : Nat} {x : BitVec 64} (h : W d.dmem (fbase m0 + BitVec.ofNat 64 o) x) :
-    (frameEnv m0 d).load 0 (8 + o) 8 = x :=
+theorem frame_load {d : MachineData} {o : Nat} {x : BitVec 64} (h : W d.dmem (fbase m0 + BitVec.ofNat 64 o) x)
+    (ret : BitVec 64 := 0) : (frameEnv m0 d ret).load 0 (8 + o) 8 = x :=
   NativeRustcProverX64.Transcript.Sample.load_slot fun i hi => by
     show d.dmem.get? (frameLo m0 + BitVec.ofNat 64 (8 + o + i)) = _
     rw [← addr_add, frame_addr]
@@ -122,10 +123,10 @@ theorem frame_load {d : MachineData} {o : Nat} {x : BitVec 64} (h : W d.dmem (fb
 
 /-- **`Core` across a frame block** whose writes are frame words between the dimension's and the pushed registers. -/
 theorem core_step (c : Env0 rt S σ0 dim m0) {d d' : MachineData} {S' : SState} (hc : Core rt S σ0 dim m0 σ d)
-    (hm : Match (frameEnv m0 d) S' d') (hrsp : rspOf d' = fbase m0)
+    {ret : BitVec 64} (hm : Match (frameEnv m0 d ret) S' d') (hrsp : rspOf d' = fbase m0)
     (hw : S'.mem.all (fun w => w.r == 0 && 16 ≤ w.off && w.off + w.n ≤ 6592) = true) :
     Core rt S σ0 dim m0 σ d' := by
-  have hwf := frame_wf c hc.traj
+  have hwf := frame_wf c hc.traj ret
   have hlo := c.frameLo_toNat
   have hr := c.rsp
   have hS := c.hS
