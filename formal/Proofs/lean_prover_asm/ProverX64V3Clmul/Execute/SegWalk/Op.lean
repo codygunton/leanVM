@@ -77,6 +77,8 @@ structure RowTableAt (d : DataMem) (a : BitVec 64) (x : RowTable) : Prop where
   caps : ∀ i (hi : i < x.chunks.length), x.chunks[i].1.cap.toNat = chunkRows
   lens : ∀ i (hi : i < x.chunks.length), x.chunks[i].2 = min chunkRows (x.count - chunkRows * i)
   nChunks : x.chunks.length = (x.count + chunkRows - 1) / chunkRows
+  /-- The chunks' `Vec` below `2^63` bytes, as `RawVec` keeps it. -/
+  cap : 24 * x.outer.cap.toNat < 2 ^ 63
 
 /-- The six tables' blocks. -/
 def rowBlocks (rs : Nat → RowTable) : List Region :=
