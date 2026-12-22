@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.E3.Jump.ReadWalks
 public import ProverX64V3Clmul.Execute.WalkMem.E3.Jump.Entry
 public import ProverX64V3Clmul.Execute.WalkMem.E3.Xor.Model
 public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Prefix.Read
+public import ProverX64V3Clmul.Execute.WalkMem.E3.Row
 
 /-!
 # `walk::<Mem>`'s `Jump` handler (x86-64): the body's cuts
@@ -177,15 +178,34 @@ theorem spill_through {m1' m1 st : MachineData} {ex : List Region} {ro : List Na
   exact wordAt_keep this fun p hp ↦ h3 p (E3.slot_above hnw hle (by decide) hp)
 
 omit [Host] in
-/-- A `u32` register's truncation. -/
-theorem trunc_eval [Kraken.Labels] {env : Env} {r : Reg64} {a : Nat}
-    (h : env.regs r = BitVec.ofNat 64 a) (ha : a < 2 ^ 32) :
-    (Sym.un .trunc .W32 (.reg r)).eval env = BitVec.ofNat 64 a := by
+/-- A `u32` value's truncation. -/
+theorem truncS_eval [Kraken.Labels] {env : Env} {t : Sym} {a : Nat}
+    (h : t.eval env = BitVec.ofNat 64 a) (ha : a < 2 ^ 32) :
+    (Sym.un .trunc .W32 t).eval env = BitVec.ofNat 64 a := by
   apply BitVec.eq_of_toNat_eq
-  show (UnOp.apply .trunc .W32 (env.regs r)).toNat = _
+  show (UnOp.apply .trunc .W32 (t.eval env)).toNat = _
   rw [h]
   simp only [UnOp.apply, low, ext, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_ofNat]
   omega
+
+omit [Host] in
+/-- A `u32` register's truncation. -/
+theorem trunc_eval [Kraken.Labels] {env : Env} {r : Reg64} {a : Nat}
+    (h : env.regs r = BitVec.ofNat 64 a) (ha : a < 2 ^ 32) :
+    (Sym.un .trunc .W32 (.reg r)).eval env = BitVec.ofNat 64 a :=
+  truncS_eval (t := .reg r) h ha
+
+/-- The machine with RDI the `Mem` matches `sMa`. -/
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.sMa_match {s : LS} {m : MachineData}
+    (h : On c s L m) (hr : reg m .rdi = c.ma) : Match (c.env m [] [] 0) sMa m := by
+  refine h.handler_match (regs := [(.rdi, .ptr 2 0)]) (ws := []) (al := []) (labs := [])
+    (bd := []) (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil) ?_
+    (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil)
+  intro p hp
+  simp only [List.mem_singleton] at hp
+  subst hp
+  exact hr.trans ((eval_ptr (c.env_base_fixed m [] [] 0 (j := 2) rfl) 0).trans
+    (BitVec.add_zero _)).symm
 
 omit [Host] in
 /-- Two 64-bit numbers' `or` is zero exactly when both are. -/
