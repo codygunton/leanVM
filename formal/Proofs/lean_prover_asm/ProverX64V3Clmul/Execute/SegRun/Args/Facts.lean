@@ -18,8 +18,8 @@ memory (`TblAt`), holding the first `i` seeds (`seedsUpTo`) with room for the ot
 live (`RtNow`).
 
 - `Pr` after `reserve_rehash`; `Ph` at argument `i` (`Iter`), its 48 bytes at ghost 26;
-- `Pp` in `F64::pow`'s loop: `r · b ^ e` is the ratio to the power `k - 2` (`PowInv`); `Pc` the
-  power done;
+- `Pp`, `Pp2` in `F64::pow`'s loop: `r · b ^ e`, then `r · (b ^ 2) ^ (e / 2)` past the product, is
+  the ratio to the power `k - 2` (`PowInv`, `PowInv2`); `Pc` the power done;
 - `Ps` the cell's lanes and products, the key and its hash's halves (`CellG`);
 - `Pg`, `Pl`, `Pm`, `Pq` the probe for the key at group `n` (`ProbeG`): its position and stride,
   the groups before it without `EMPTY` bytes, the insert slot found so far; the group's bytes, the
@@ -110,9 +110,20 @@ structure PowInv (c : Call) (g : Nat → BitVec 64) (i : Nat) : Prop where
   hi : g 33 = 0#64
   inv : kOf (g 30) * kOf (g 31) ^ (g 32).toNat = ratio c i ^ (c.kk - 2)
 
-/-- In `F64::pow`'s loop. -/
+/-- In `F64::pow`'s loop, at the low bit's test. -/
 def Pp (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ i t σ', Iter c g d i t σ' ∧ g 26 = argAddr c i ∧ PowInv c g i
+
+/-- `F64::pow`'s invariant past the product: `r · (b ^ 2) ^ (e / 2)` is the ratio to the power
+`k - 2`, `e` at least `1`. -/
+structure PowInv2 (c : Call) (g : Nat → BitVec 64) (i : Nat) : Prop where
+  e1 : 1 ≤ (g 32).toNat
+  hi : g 33 = 0#64
+  inv : kOf (g 30) * (kOf (g 31) ^ 2) ^ ((g 32).toNat / 2) = ratio c i ^ (c.kk - 2)
+
+/-- In `F64::pow`'s loop, at the square. -/
+def Pp2 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ i t σ', Iter c g d i t σ' ∧ g 26 = argAddr c i ∧ PowInv2 c g i
 
 /-- The power done. -/
 def Pc (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -259,7 +270,7 @@ def fact (c : Call) : Nat → (Nat → BitVec 64) → MachineData → Prop
   | 1 => Pr c
   | 2 => Ph c
   | 3 => Pp c
-  | 4 => Pp c
+  | 4 => Pp2 c
   | 5 => Pc c
   | 6 => Ps c
   | 7 => Pg c
