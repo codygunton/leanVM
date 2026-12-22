@@ -343,8 +343,7 @@ theorem miss_step (hp : Placed code k) (H : HeapCore rt S σ0 h t tb m0)
         OffTable tb' ((reg m .rdi, gpowBytes) :: h'.blocks r.2) ∧ OptU32 m' r.1)
     hpc1 (fun m hP ↦ hlm σ0 h t tb m hP) hpre
     (fun st2 hpc2 hrsp2 hQ ↦ ?_) fun st' h' ↦ .done _ (.inr h')
-  obtain ⟨σ', h', tb', ⟨hdf2, hrp, hnown2, hgpow2, hswap, hmoved, hhand, hlk2⟩, htab2, hstep, hoff2,
-    hopt⟩ := hQ
+  obtain ⟨σ', h', tb', ⟨hdf2, hrp, hnown2, hgpow2, hswap, hmoved, hhand, hlk2⟩, htab2, hstep, hoff2, hopt⟩ := hQ
   rw [e_rdi1] at hrp hnown2 hgpow2 hoff2
   have hmc : (reg st1.data .rdx).toNat = maxCells := by rw [e_rdx1]; rfl
   have hky : (⟨UInt64.ofBitVec (reg st1.data .rsi)⟩ : LeanVM.Parameters.K) = kOf x := by rw [e_rsi1]
