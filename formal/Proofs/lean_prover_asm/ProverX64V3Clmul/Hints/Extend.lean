@@ -90,4 +90,6 @@ theorem extend_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Si : Nat
 
 end
 
+#guard_axioms extend_spec
+
 end ProverX64V3Clmul.Hints

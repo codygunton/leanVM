@@ -53,4 +53,6 @@ theorem gpow_new_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {T : Na
 
 end
 
+#guard_axioms gpow_new_spec
+
 end ProverX64V3Clmul.Hints
