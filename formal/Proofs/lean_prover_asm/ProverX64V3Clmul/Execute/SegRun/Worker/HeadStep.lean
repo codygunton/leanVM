@@ -204,9 +204,10 @@ theorem head_step (hp : Placed code k) (he : c.Entry) (hmal : MallocSpec c.rt c.
     have g39 : g2 39 = BitVec.ofNat 64 c.nn := by rw [v 39 (by decide), hσ, hW4]; exact b39
     have g40 : g2 40 = reg st2.data .rax := rfl
     have hrt : ∀ xb, c.fr.RtNow σ'' (xb ++ doneBlocks bl c.lo cc) st2.data →
-        InSeg c g2 cc xb (F0 c) st2.data := fun xb hrt ↦
+        (∀ b ∈ xb, ∀ i < b.2, ¬DoneFoot c cc bl (b.1 + BitVec.ofNat 64 i)) →
+        InSeg c g2 cc xb (F0 c) st2.data := fun xb hrt hxb ↦
       ⟨hlo, hhi, hg', hdf2, σ'', bl, hmid1.call he hlo hhi hbase (fun _ h ↦ h.elim)
-        (fun _ h ↦ h.elim) hal.1 hrt⟩
+        (fun _ h ↦ h.elim) hal.1 hrt hxb⟩
     have hpg : PredG c g2 :=
       ⟨g39, hcap, by rw [v 108 (by decide), hσ, hW4]; exact bnf,
         by rw [v 109 (by decide), hσ, hW4]; exact bdnf, by rw [v 110 (by decide), hσ, hW4]; exact bfp,
@@ -233,10 +234,14 @@ theorem head_step (hp : Placed code k) (he : c.Entry) (hmal : MallocSpec c.rt c.
     · exact fun a h ↦ h.elim (fun h ↦ .inl (covered_all (gC_gok _ _ _ _ _) hcvM h))
         (fun h ↦ Or.inr (Or.inl h))
     · rcases hal.2 with ⟨h0', hlive⟩ | ⟨h0', hH, -, hlive⟩
-      · exact ⟨cc, [], hrt [] (Fr.RtNow.same hmid1.rt hmid1.kept hal.1 hlive), hpg, hlg,
+      · exact ⟨cc, [], hrt [] (Fr.RtNow.same hmid1.rt hmid1.kept hal.1 hlive) (fun _ h ↦ nomatch h),
+          hpg, hlg,
           Nat.pos_of_ne_zero hn0, .inl ⟨h0', rfl⟩⟩
-      · exact ⟨cc, [(g2 40, c.blk)], hrt _ (Fr.RtNow.alloc he.ok hmid1.rt hmid1.kept hal.1 hH hlive),
-          hpg, hlg, Nat.pos_of_ne_zero hn0, .inr ⟨h0', rfl⟩⟩
+      · refine ⟨cc, [(g2 40, c.blk)], hrt _ (Fr.RtNow.alloc he.ok hmid1.rt hmid1.kept hal.1 hH hlive)
+          ?_, hpg, hlg, Nat.pos_of_ne_zero hn0, .inr ⟨h0', rfl⟩⟩
+        intro b hb
+        rw [List.mem_singleton.mp hb]
+        exact handed_foot he hhi.le hmid1.rt hmid1.kept hH
 
 end
 

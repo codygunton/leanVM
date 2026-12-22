@@ -261,6 +261,18 @@ theorem foot_facts (he : c.Entry) {cc : Nat} (hcc : cc ≤ c.hi) {σ' : RtState}
   · obtain ⟨hm, hown, hscr⟩ := he.rOk q (.inr (.inl hK))
     exact ofW hm hown hscr
 
+/-- **A block `malloc` hands out is off the done segments' footprint.** -/
+theorem handed_foot (he : c.Entry) {cc : Nat} (hcc : cc ≤ c.hi) {σ' σ'' : RtState}
+    {bl : Nat → List Region} {xb : List Region} {d1 d2 : MachineData}
+    (hrt : c.fr.RtNow σ' (xb ++ doneBlocks bl c.lo cc) d1) (hk : Kept c.m0.dmem d1.dmem) {S : Nat}
+    {p : BitVec 64} {n : Nat} (hH : Handed S σ' σ'' (fun _ ↦ False) d1 d2 p n) :
+    ∀ i < n, ¬DoneFoot c cc bl (p + BitVec.ofNat 64 i) := fun i hi hf ↦ by
+  obtain ⟨hm, hown, -⟩ := foot_facts he hcc hrt hk hf
+  rcases (hH.2.2 i hi).1 with h | h | h
+  · exact hown h
+  · rw [Option.isNone_iff_eq_none.mp h] at hm; cases hm
+  · exact h
+
 /-! ## Inside a segment -/
 
 variable [GPowTable T] [SharedGPowTable T]
@@ -288,6 +300,7 @@ theorem Mid.of_between (he : c.Entry) {cc : Nat} (h1 : c.lo ≤ cc) (h2 : cc < c
     · exact hsr (scratch_ret hS)
     · exact hsl ⟨c', a, by omega, hs⟩
     · exact hoc c' a (by omega) (by omega) hoc'
+  xbFoot b hb := nomatch hb
 
 /-- **`Mid` after writes**: into what the runtime may hand out or the stack below the entry's RSP,
 off the done segments' footprint, the runtime then at `σ''` with the segment's blocks `xb'`. -/
@@ -297,7 +310,9 @@ theorem Mid.keep (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Re
     (hs : SameOutside d.dmem d'.dmem R)
     (hR : ∀ q, R q → c.fr.Heapish q ∨ scratch c.m0 (c.S + workerFrame) q)
     (hfoot : ∀ q, R q → ¬DoneFoot c cc bl q) {σ'' : RtState} {xb' : List Region}
-    (hrt : c.fr.RtNow σ'' (xb' ++ doneBlocks bl c.lo cc) d') : Mid c cc σ'' bl xb' F d' where
+    (hrt : c.fr.RtNow σ'' (xb' ++ doneBlocks bl c.lo cc) d')
+    (hxb : ∀ b ∈ xb', ∀ i < b.2, ¬DoneFoot c cc bl (b.1 + BitVec.ofNat 64 i)) :
+    Mid c cc σ'' bl xb' F d' where
   rt := hrt
   kept := h.kept.trans hk
   frame := (h.frame.trans hs).mono fun q h ↦ by
@@ -312,6 +327,7 @@ theorem Mid.keep (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Re
     rcases hR _ hr with hH | hS
     · exact hh hH
     · exact hsr (scratch_ret hS)
+  xbFoot := hxb
 
 /-- **`Mid` after a leaf** that writes only the frame below the entry's RSP. -/
 theorem Mid.leaf (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Region}
@@ -323,7 +339,7 @@ theorem Mid.leaf (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Re
     (fun a ha hf ↦ (foot_facts he h2.le h.rt h.kept hf).2.2 (scratch_ret (frame_write he h0 ha).1))
     (h.rt.keep hs hk fun a ha ↦ by
       obtain ⟨i, hi, rfl⟩ := inRange_addr (frame_write he h0 ha).2
-      exact he.ok.safe_frame h.rt.own hi)
+      exact he.ok.safe_frame h.rt.own hi) h.xbFoot
 
 /-- **`Mid` after a call into the runtime** from the frame's base, its `RtPost` with `G` given
 (heapish or on the stack, off the done segments' footprint), the runtime then at `σ''` with the
@@ -333,12 +349,14 @@ theorem Mid.call (he : c.Entry) {cc : Nat} {σ' σ'' : RtState} {bl : Nat → Li
     (h1 : c.lo ≤ cc) (h2 : cc < c.hi) (hd : rspOf d1 = c.fr.base) {G : BitVec 64 → Prop}
     (hG : ∀ a, G a → c.fr.Heapish a ∨ scratch c.m0 (c.S + workerFrame) a)
     (hGf : ∀ a, G a → ¬DoneFoot c cc bl a) (hpost : RtPost c.rt c.S σ' σ'' G d1 d2)
-    (hrt : c.fr.RtNow σ'' (xb' ++ doneBlocks bl c.lo cc) d2) : Mid c cc σ'' bl xb' F d2 := by
+    (hrt : c.fr.RtNow σ'' (xb' ++ doneBlocks bl c.lo cc) d2)
+    (hxb : ∀ b ∈ xb', ∀ i < b.2, ¬DoneFoot c cc bl (b.1 + BitVec.ofNat 64 i)) :
+    Mid c cc σ'' bl xb' F d2 := by
   obtain ⟨r1, r2, r3, r4⟩ := he.ok.rsp_toNat
   have r1' : c.S + workerFrame ≤ (rspOf c.m0).toNat := r1
   have r3' : (rspOf c.m0 - BitVec.ofNat 64 (c.S + workerFrame)).toNat =
       (rspOf c.m0).toNat - (c.S + workerFrame) := r3
-  refine h.keep he h1 h2 hpost.1.2 hpost.2.2.2.1 (fun a ha ↦ ?_) (fun a ha hf ↦ ?_) hrt
+  refine h.keep he h1 h2 hpost.1.2 hpost.2.2.2.1 (fun a ha ↦ ?_) (fun a ha hf ↦ ?_) hrt hxb
   · rcases ha with ha | ha | ha | ha
     · exact .inl (h.rt.own a ha)
     · rcases he.ok.scratch_out hd ha with ho | ho
