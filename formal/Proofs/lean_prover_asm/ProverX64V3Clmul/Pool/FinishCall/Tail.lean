@@ -55,6 +55,7 @@ structure TailPre (rt : Runtime) (T Sap Sw Sd Sf : Nat) (tbk R rows base pp bp :
   wBase : WordAt m.dmem (R + BitVec.ofNat 64 24) 8 base.toNat
   wEnd : WordAt m.dmem (R + BitVec.ofNat 64 104) 8 (base + BitVec.ofNat 64 (584 * L)).toNat
   L55 : L < 2 ^ 55
+  endNw : base.toNat + 584 * L < 2 ^ 64
   wCap : WordAt m.dmem (R + BitVec.ofNat 64 528) 8 bc
   wBuf : WordAt m.dmem (R + BitVec.ofNat 64 536) 8 bp.toNat
   partsLive : L ≠ 0 → (pp, 24 * L) ∈ σ.live
@@ -224,6 +225,230 @@ theorem free_or_skip (hp : Placed code k) {T Sf : Nat} (hfree : FreeSpec rt Sf) 
     · rcases hq with hq | hq
       · exact hq.elim
       · exact ⟨hP, hq⟩
+
+end
+
+
+/-! ## The tail -/
+
+section
+variable [Host] {k : Nat} {rt : Runtime}
+
+omit [Host] in
+theorem tail_frame_mapped [Kraken.Labels] {T Sap Sw Sd Sf : Nat} {tbk R rows base pp bp : BitVec 64}
+    {σ : RtState} {L bc nb : Nat} {m : MachineData}
+    (h : TailPre rt T Sap Sw Sd Sf tbk R rows base pp bp σ L bc nb m) :
+    ∀ i < 2456, (m.dmem.get? (R - 8#64 + BitVec.ofNat 64 i)).isSome := by
+  intro i hi
+  have hT := h.tLo
+  have hR := h.rHi
+  have hsap := h.sap
+  have hsrsp : rspOf m = R := h.rsp
+  rcases (show i < 8 ∨ 8 ≤ i by omega) with hi8 | hi8
+  · have := h.pre.1.2.2 (T - 8 + i) (by omega)
+    rwa [hsrsp, show R - BitVec.ofNat 64 T + BitVec.ofNat 64 (T - 8 + i) = R - 8#64 + BitVec.ofNat 64 i by
+      apply BitVec.eq_of_toNat_eq
+      rw [KeccakGkr.toNat_add_of_lt (by rw [KeccakGkr.toNat_sub_of_le hT]; omega), KeccakGkr.toNat_sub_of_le hT,
+        KeccakGkr.toNat_add_of_lt (by rw [KeccakGkr.toNat_sub_of_le (by omega)]; omega),
+        KeccakGkr.toNat_sub_of_le (by omega)]
+      omega] at this
+  · rw [show i = (i - 8) + 8 by omega, fr_add]
+    exact (h.frame (i - 8) (by omega)).1
+
+omit [Host] in
+/-- A frame word from `8` is kept by a runtime frame on the stack that gives nothing of the frame. -/
+theorem tail_frame_keep [Kraken.Labels] {T : Nat} {R : BitVec 64} {σ σx : RtState} {Gx : BitVec 64 → Prop}
+    {m mx : MachineData} (hrsp : rspOf m = R) (hT : T ≤ R.toNat) (hR : R.toNat + 2448 ≤ 2 ^ 64)
+    (hfr : ∀ i < 2448, (m.dmem.get? (R + BitVec.ofNat 64 i)).isSome ∧ ¬ σ.own (R + BitVec.ofNat 64 i))
+    (hf : KeccakGkr.Frame rt σ σx (scratchRet m T) Gx m mx)
+    (hG : ∀ q, InRange R 2448 q → ¬ Gx q) :
+    ∀ i, 8 ≤ i → i < 2448 → mx.dmem.get? (R + BitVec.ofNat 64 i) = m.dmem.get? (R + BitVec.ofNat 64 i) :=
+  fun i h8 hi ↦ hf.get_eq (hfr i hi).2 (fun hs ↦ by
+      rw [KeccakGkr.scratchRet_iff (by rw [hrsp]; omega) (by rw [hrsp]; omega), hrsp,
+        KeccakGkr.toNat_add_of_lt (by omega)] at hs
+      omega) (hG _ (inRange_add (by omega) hi)) (hfr i hi).1
+
+omit [Host] in
+theorem tail_word [Kraken.Labels] {R : BitVec 64} {m mx : MachineData}
+    (hk : ∀ i, 8 ≤ i → i < 2448 → mx.dmem.get? (R + BitVec.ofNat 64 i) = m.dmem.get? (R + BitVec.ofNat 64 i))
+    {o v : Nat} (ho : 8 ≤ o) (ho' : o + 8 ≤ 2448) (hw : WordAt m.dmem (R + BitVec.ofNat 64 o) 8 v) :
+    WordAt mx.dmem (R + BitVec.ofNat 64 o) 8 v :=
+  hw.of_agree fun i hi ↦ by rw [add_ofNat_add_ofNat]; exact hk _ (by omega) (by omega)
+
+/-- **`finish`'s tail** (`4663` to `L752`, `4679`): `RowSet::append` from its caller's
+precondition, then the two `free`s. -/
+theorem tail_spec (hp : Placed code k) {T Sap Sw Sd Sf : Nat} {tbk R rows base pp bp : BitVec 64}
+    {σ : RtState} {L bc nb : Nat} (happ : RowSetAppendSpec rt Sap Sw Sd tbk) (hfree : FreeSpec rt Sf)
+    {st : MachineState} (h : TailPre rt T Sap Sw Sd Sf tbk R rows base pp bp σ L bc nb st.data)
+    (hpc : st.pc = Host.addrOf (k + 4663)) :
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 4679) ∧
+      TailPost rt T Sap Sw Sd tbk R pp bp σ L bc nb st.data st'.data)) st := by
+  have hT := h.tLo
+  have hR := h.rHi
+  have hsap := h.sap
+  have hsf := h.sf
+  have hL := h.L55
+  have hend := h.endNw
+  have h8 : 8 ≤ R.toNat := by omega
+  have hsrsp : rspOf st.data = R := h.rsp
+  have hfm := tail_frame_mapped h
+  let env : Env := renv R st.data [] [] (fun _ ↦ 0) (Host.addrOf (k + 4669)).toBitVec
+  have hfnw : NoWrap (R - 8#64) 2456 := by
+    unfold NoWrap; rw [KeccakGkr.toNat_sub_of_le h8]; omega
+  have hwf : env.WFRo := by
+    refine Env.wf_of_ro (env := env) ⟨⟨hfm, hfnw⟩, trivial⟩ ?_
+    intro r r' b b' n n' _ hne h1 h2
+    have h1' := (List.getElem?_eq_some_iff.mp h1).1
+    have h2' := (List.getElem?_eq_some_iff.mp h2).1
+    simp [env] at h1' h2'
+    omega
+  have hm : Match env scanFr st.data :=
+    match_ofMachine_ro ⟨rfl, trivial⟩ ⟨renv_rsp hsrsp, trivial⟩ trivial trivial trivial
+  obtain ⟨hsp0, hdi0, hsi0, hdx0, hmem0, hk0⟩ := tC_S
+  refine walk_then hp tC_eq hwf (by walk_ret) hpc hm ⟨?_, trivial⟩
+  rintro st1 ⟨hm1, -, hpc1⟩
+  have hk01 : Kept st.data.dmem st1.data.dmem := hm1.kept_ro hwf
+  have hrsp1 : rspOf st1.data = R - 8#64 := (hm1.regs .rsp _ hsp0).trans (BitVec.add_zero _)
+  have hso1 : SameOutside st.data.dmem st1.data.dmem (InRange (R - 8#64) 8) := fun q hq ↦
+    hm1.get?_mem0_ro hwf fun ⟨w, hw, b, sz, hb, e1, e2⟩ ↦ by
+      rw [hmem0, List.mem_singleton] at hw
+      subst hw
+      simp only [env, Env.ofMachine, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
+      obtain ⟨rfl, rfl⟩ := hb
+      exact hq ((ProverX64V3Clmul.Runtime.inRange_iff (by rw [KeccakGkr.toNat_sub_of_le h8]; omega)).mpr
+        ⟨by omega, by omega⟩)
+  have hret : ∀ q, InRange (R - 8#64) 8 q → scratchRet st.data T q := fun q hq ↦ by
+    rw [KeccakGkr.scratchRet_iff (by rw [hsrsp]; omega) (by rw [hsrsp]; omega), hsrsp]
+    rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [KeccakGkr.toNat_sub_of_le h8]; omega),
+      KeccakGkr.toNat_sub_of_le h8] at hq
+    omega
+  have hrdi : reg st1.data .rdi = rows := by
+    refine (hm1.regs .rdi _ hdi0).trans ?_
+    show (Sym.load 0 (992 + 8) 8).eval env = _
+    rw [renv_word h.wRows, ProverX64V3Clmul.Trace.ofNat_toNat']
+  have hrbx1 : reg st1.data .rbx = pp :=
+    (reg_of_keepsAll (fun r v h ↦ hm1.regs r v h) hk0 (by simp)).trans h.rbx
+  have hrsi : reg st1.data .rsi = pp := (hm1.regs .rsi _ hsi0).trans h.rbx
+  have hrdx : reg st1.data .rdx = BitVec.ofNat 64 L := by
+    refine (hm1.regs .rdx _ hdx0).trans ?_
+    show (Sym.load 0 (16 + 8) 8).eval env = _
+    exact renv_word h.wL
+  have hdf1 : st1.data.df = false := hm1.df.trans h.df
+  obtain ⟨G, hGt, hGσ, hcp, happW, hkP, hkB⟩ :=
+    h.call st1.data hrsp1 hrdi hrsi hrdx hdf1 hk01 hso1
+  refine call_leafS (env := env) (l := rowSetAppendL) hpc1 (happ (G.ghost st1.data.dmem) hGt)
+    (append_call_pre hcp) ?_ fun st' hs' ↦ .done _ (.inl hs')
+  rintro st2 hpc2 hrsp2 hpost
+  obtain ⟨hsv2, hdf2, σ', lines', hrp, hfr', hscr', hkeep⟩ := hpost
+  have hrp' : RtPost rt (Sap + 224) σ σ' (AppW (G.ghost st1.data.dmem) st1.data) st1.data st2.data := by
+    rw [← hGσ]; exact hrp
+  have hrsp2' : rspOf st2.data = R := by rw [hrsp2, hrsp1, BitVec.sub_add_cancel]
+  have hf01 := KeccakGkr.Frame.of_writes (σ := σ) h.pre hk01 hso1 hret
+  have hf02 : KeccakGkr.Frame rt σ σ' (scratchRet st.data T) (AppW (G.ghost st1.data.dmem) st1.data)
+      st.data st2.data := by
+    refine (hf01.trans (KeccakGkr.Frame.of_post hrp')).mono (fun q hq ↦ ?_) fun q hq ↦ ?_
+    · rcases hq with hq | hq
+      · exact hret q hq
+      · rw [KeccakGkr.scratchRet_iff (by rw [hsrsp]; omega) (by rw [hsrsp]; omega), hsrsp]
+        rw [KeccakGkr.scratch_iff (by rw [hrsp1, KeccakGkr.toNat_sub_of_le h8]; omega), hrsp1,
+          KeccakGkr.toNat_sub_of_le h8] at hq
+        omega
+    · rcases hq with hq | hq
+      · exact hq.elim
+      · exact hq
+  have hsr2 : ∀ q, scratchRet st2.data T q → scratchRet st.data T q := fun q hq ↦ by
+    unfold scratchRet at *; rwa [hrsp2', ← hsrsp] at hq
+  have hpre2 : RtPre rt T σ' st2.data :=
+    ProverX64V3Clmul.Trace.Append.RtPre.of_frame' h.pre hf02 (by rw [hrsp2']; omega)
+      (by rw [hrsp2']; omega) hsr2 fun q hq hs ↦ happW q (.inl hs) hq
+  have hfr : ∀ i < 2448, (st.data.dmem.get? (R + BitVec.ofNat 64 i)).isSome ∧ ¬ σ.own (R + BitVec.ofNat 64 i) :=
+    fun i hi ↦ ⟨(h.frame i hi).1, (h.frame i hi).2.1⟩
+  have hkeep2 := tail_frame_keep hsrsp hT hR hfr hf02 fun q hq ↦ happW q (.inr hq)
+  have hrbx2 : reg st2.data .rbx = pp := (hsv2.1 .rbx rfl).trans hrbx1
+  -- The parts' block, the buffer's: live after the append, apart from the stack.
+  have hpl : L ≠ 0 → (pp, 24 * L) ∈ σ'.live := fun hL0 ↦
+    hkeep _ (by rw [show (G.ghost st1.data.dmem).σ0 = σ from hGσ]; exact h.partsLive hL0) (hkP hL0)
+  have hbl : bc ≠ 0 → (bp, nb) ∈ σ'.live := fun hb0 ↦
+    hkeep _ (by rw [show (G.ghost st1.data.dmem).σ0 = σ from hGσ]; exact h.bufLive hb0) (hkB hb0)
+  have hoffP : ∀ q, (L ≠ 0 ∧ InRange pp (24 * L) q) → ¬ scratchRet st.data T q := fun q ⟨hL0, hq⟩ hs ↦
+    h.stackLive q hs ⟨_, h.partsLive hL0, hq⟩
+  have hoffF : ∀ q, InRange R 2448 q → ¬ Freed pp bp L bc nb q := by
+    intro q hq hf
+    obtain ⟨i, hi, rfl⟩ : ∃ i < 2448, q = R + BitVec.ofNat 64 i :=
+      ⟨(q - R).toNat, hq, (ProverX64V3Clmul.Runtime.addr_of_sub' R q).symm⟩
+    rcases hf with ⟨hL0, hq'⟩ | ⟨hb0, hq'⟩
+    · exact (h.frame i hi).2.2 ⟨_, h.partsLive hL0, hq'⟩
+    · exact (h.frame i hi).2.2 ⟨_, h.bufLive hb0, hq'⟩
+  -- `free(parts)`.
+  have hbase2 := tail_word hkeep2 (by decide) (by decide) h.wBase
+  have hend2 := tail_word hkeep2 (by decide) (by decide) h.wEnd
+  have hfm2 : ∀ i < 2456, (st2.data.dmem.get? (R - 8#64 + BitVec.ofNat 64 i)).isSome :=
+    fun i hi ↦ hf02.1 _ (hfm i hi)
+  have hb64 : base.toNat < 2 ^ 64 := base.isLt
+  obtain ⟨f0, f1, f2, f3, f4, g0, g1, g2, g3, g4⟩ := tF_S
+  refine free_or_skip hp hfree tF1_eq ⟨f0, f1⟩ ⟨f2, f3, f4⟩ hT hR hsf
+    h.frameGot (P := L = 0) (b := pp) (n := 24 * L) hpc2 hrsp2' hdf2 hpre2 hfm2 ?_ hrbx2
+    (fun hL0 ↦ hpl hL0) ?_
+  · show CmpOp.apply .eq .W64 ((Sym.load 0 (24 + 8) 8).eval _) ((Sym.load 0 (104 + 8) 8).eval _) = _
+    rw [fEnv_word hbase2, fEnv_word hend2, ProverX64V3Clmul.Trace.eq_apply hb64 (BitVec.isLt _),
+      KeccakGkr.toNat_add_of_lt (by omega)]
+    by_cases e : L = 0 <;> simp [e]
+  intro st3 σb hpc3 hrsp3 hdf3 hf23 hl3
+  have hf03 := (hf02.trans hf23).mono (W' := scratchRet st.data T)
+    (G' := fun q ↦ AppW (G.ghost st1.data.dmem) st1.data q ∨ (L ≠ 0 ∧ InRange pp (24 * L) q))
+    (fun q hq ↦ hq.elim id (hsr2 q)) (fun q hq ↦ hq)
+  have hsr3 : ∀ q, scratchRet st3.data T q → scratchRet st.data T q := fun q hq ↦ by
+    unfold scratchRet at *; rwa [show rspOf st3.data = R from hrsp3, ← hsrsp] at hq
+  have hpre3 : RtPre rt T σb st3.data :=
+    ProverX64V3Clmul.Trace.Append.RtPre.of_frame' h.pre hf03 (by rw [show rspOf st3.data = R from hrsp3]; omega)
+      (by rw [show rspOf st3.data = R from hrsp3]; omega) hsr3 fun q hq hs ↦ by
+        rcases hq with hq | hq
+        · exact happW q (.inl hs) hq
+        · exact hoffP q hq hs
+  have hkeep3 := tail_frame_keep hsrsp hT hR hfr hf03 fun q hq hg ↦ by
+    rcases hg with hg | hg
+    · exact happW q (.inr hq) hg
+    · exact hoffF q hq (.inl hg)
+  have hcap3 := tail_word hkeep3 (by decide) (by decide) h.wCap
+  have hbuf3 := tail_word hkeep3 (by decide) (by decide) h.wBuf
+  have hbc64 : bc < 2 ^ 64 := ProverX64V3Clmul.Trace.lt_of_wordAt h.wCap
+  -- `free(buffer)`.
+  refine free_or_skip hp hfree tF2_eq ⟨g0, g1⟩ ⟨g2, g3, g4⟩ hT hR hsf
+    h.frameGot (P := bc = 0) (b := bp) (n := nb) hpc3 hrsp3 hdf3 hpre3
+    (fun i hi ↦ hf03.1 _ (hfm i hi)) ?_ ?_ ?_ ?_
+  · show CmpOp.apply .eq .W64 ((Sym.load 0 (528 + 8) 8).eval _) (BitVec.ofNat 64 0) = _
+    rw [fEnv_word hcap3, ProverX64V3Clmul.Trace.eq_apply hbc64 (by decide)]
+  · show (Sym.load 0 (536 + 8) 8).eval _ = _
+    rw [fEnv_word hbuf3, ProverX64V3Clmul.Trace.ofNat_toNat']
+  · intro hb0
+    rw [hl3]
+    split
+    · exact hbl hb0
+    · rename_i hL0
+      exact (List.mem_erase_of_ne fun e ↦ h.ne hL0 hb0 e.symm).mpr (hbl hb0)
+  intro st4 σc hpc4 hrsp4 hdf4 hf34 hl4
+  have hf04 := (hf03.trans hf34).mono (W' := scratchRet st.data T)
+    (G' := fun q ↦ AppW (G.ghost st1.data.dmem) st1.data q ∨ Freed pp bp L bc nb q)
+    (fun q hq ↦ hq.elim id (hsr3 q)) fun q hq ↦ by
+      rcases hq with (hq | hq) | ⟨hb0, hq⟩
+      · exact .inl hq
+      · exact .inr (.inl hq)
+      · exact .inr (.inr ⟨hb0, hq⟩)
+  refine .done _ (.inr ⟨hpc4, hrsp4, hdf4, tail_frame_keep hsrsp hT hR hfr hf04 fun q hq hg ↦ ?_,
+    G, st1.data, st2.data, σc, hGt, hGσ, hcp, hk01, hso1,
+    ⟨hsv2, hdf2, σ', lines', hrp, hfr', hscr', hkeep⟩, hf04, fun b hb hkb hbp hbb ↦ ?_⟩)
+  · rcases hg with hg | hg
+    · exact happW q (.inr hq) hg
+    · exact hoffF q hq hg
+  · have h' : b ∈ σ'.live := hkeep b (by rw [show (G.ghost st1.data.dmem).σ0 = σ from hGσ]; exact hb) hkb
+    rw [hl4]
+    have h'' : b ∈ σb.live := by
+      rw [hl3]; split
+      · exact h'
+      · exact (List.mem_erase_of_ne hbp).mpr h'
+    split
+    · exact h''
+    · exact (List.mem_erase_of_ne hbb).mpr h''
 
 end
 
