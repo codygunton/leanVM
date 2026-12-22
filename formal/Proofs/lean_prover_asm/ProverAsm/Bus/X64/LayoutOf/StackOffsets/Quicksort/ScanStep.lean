@@ -79,9 +79,9 @@ variable [Host] {rt : Runtime} {S L : Nat} {σ : RtState} {sizes xs : List Nat}
   {e c sp : BitVec 64} {m0 : MachineData} {k : Nat}
 
 /-- **The scan's facts at other ghosts** that agree on `scanJ`. -/
-theorem Scan.ghosts {ℓ pp i t : Nat} {A cur B : List Nat} {g g' : Nat → BitVec 64} {d : MachineData}
-    (h : Scan L ℓ m0 sizes xs A cur B e c sp pp i t g d) (f : ∀ j, j ∈ scanJ → g' j = g j) :
-    Scan L ℓ m0 sizes xs A cur B e c sp pp i t g' d := by
+theorem ScanW.ghosts {q : Nat → Bool} {ℓ pp i t : Nat} {A cur B : List Nat} {g g' : Nat → BitVec 64}
+    {d : MachineData} (h : ScanW q L ℓ m0 sizes xs A cur B e c sp pp i t g d)
+    (f : ∀ j, j ∈ scanJ → g' j = g j) : ScanW q L ℓ m0 sizes xs A cur B e c sp pp i t g' d := by
   obtain ⟨hlf, hℓ0, hpv, e28, e43, e44, e30, e31, e32, e34, rest⟩ := h
   have fl : ∀ j, j ∈ lfJ → g' j = g j := fun j hj => f j (List.mem_append_left _ hj)
   exact ⟨hlf.ghosts fl, hℓ0, hpv.ghosts fl, by rw [f 28 (by decide)]; exact e28,
@@ -112,11 +112,11 @@ theorem Parts.keep (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {q : Nat �
   h.keepS hpre hys hn fun a ha => hk a (.inr ha)
 
 /-- **The scan's facts across a change of memory** that keeps `v` and the scratch. -/
-theorem Scan.keep (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {ℓ pp i t : Nat}
+theorem ScanW.keep (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {q : Nat → Bool} {ℓ pp i t : Nat}
     {A cur B : List Nat} {g : Nat → BitVec 64} {d d' : MachineData}
-    (h : Scan L ℓ m0 sizes xs A cur B e c sp pp i t g d)
+    (h : ScanW q L ℓ m0 sizes xs A cur B e c sp pp i t g d)
     (hk : ∀ a, VS m0 a → d'.dmem.get? a = d.dmem.get? a) :
-    Scan L ℓ m0 sizes xs A cur B e c sp pp i t g d' := by
+    ScanW q L ℓ m0 sizes xs A cur B e c sp pp i t g d' := by
   obtain ⟨hlf, hℓ0, hpv, e28, e43, e44, e30, e31, e32, e34, hit, ht, hp⟩ := h
   have hperm := hlf.2.1.2.2.2.1
   have hlen : (A ++ cur ++ B).length = xs.length := hperm.length_eq

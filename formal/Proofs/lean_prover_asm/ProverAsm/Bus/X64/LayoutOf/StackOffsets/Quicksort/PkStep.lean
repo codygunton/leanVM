@@ -160,12 +160,12 @@ def StartG [Kraken.Labels] (cur sizes : List Nat) (sp : BitVec 64) (pp : Nat) (g
 theorem startG_of (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {B : Cut2} {g : Nat → BitVec 64}
     {d : MachineData} (hr : B.rs[4]? = some (21, 16)) (hclo : Clo m0 e c g)
     (hk : Keeps σ S m0 d.dmem) {σ' : List (Nat × Sym)} {cur : List Nat} {pp : Nat}
-    (hf : (lfJ.all fun j => decide (sv σ' j = .var j)) = true)
+    (hfix : ∀ j, j ∈ lfJ → gOf σ' (B.envAt k g d) j = g j)
     (h28 : gOf σ' (B.envAt k g d) 28 = BitVec.ofNat 64 (cur.getD pp 0))
     (h43 : sv σ' 43 = .load 4 0 8) (h44 : sv σ' 44 = .load 4 8 8) (h30 : sv σ' 30 = .var 22)
     (h31 : sv σ' 31 = add64 (.var 3) (.bin .mul .W64 (.var 23) (.lit 8))) (h32 : sv σ' 32 = .lit 0)
     (h34 : sv σ' 34 = ppS) : StartG cur sizes sp pp g (B.envAt k g d) (gOf σ' (B.envAt k g d)) := by
-  refine ⟨h28, ?_, ?_, ?_, ?_, ?_, ?_, fix_of hf⟩ <;> unfold gOf
+  refine ⟨h28, ?_, ?_, ?_, ?_, ?_, ?_, hfix⟩ <;> unfold gOf
   · rw [h43]; exact load_sp hpre hr hclo.2.2.2.1 hk
   · rw [h44]; exact load_slen hpre hr hclo.2.2.2.1 hk
   · rw [h30]; rfl
@@ -179,8 +179,8 @@ theorem scan_start (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {A' : Cut2
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) A' (Pq rt σ S m0 A' Q) g st) {ℓ pp : Nat}
     {A cur B : List Nat} {d : MachineData} (hlf : LF L ℓ m0 sizes xs A cur B e c g d) (hℓ0 : 1 ≤ ℓ)
     (hpv : Piv cur pp g) {g' : Nat → BitVec 64}
-    (hg : StartG cur sizes sp pp g (A'.envAt k g st.data) g') :
-    Scan L ℓ m0 sizes xs A cur B e c sp pp 0 pp g' d := by
+    (hg : StartG cur sizes sp pp g (A'.envAt k g st.data) g') {q : Nat → Bool} :
+    ScanW q L ℓ m0 sizes xs A cur B e c sp pp 0 pp g' d := by
   obtain ⟨e28, e43, e44, e30, e31, e32, e34, hfix⟩ := hg
   have hpe := pe_of hpre hA hlf hpv
   refine ⟨hlf.ghosts hfix, hℓ0, hpv.ghosts hfix, e28, e43, e44,
@@ -296,7 +296,7 @@ theorem pk_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S 
       sv σ' 28 = .load 5 0 8 → sv σ' 43 = .load 4 0 8 → sv σ' 44 = .load 4 8 8 →
       sv σ' 30 = .var 22 → sv σ' 31 = add64 (.var 3) (.bin .mul .W64 (.var 23) (.lit 8)) →
       sv σ' 32 = .lit 0 → sv σ' 34 = ppS → StartG cur sizes sp pp g E (gOf σ' E) :=
-    fun hf h28 => startG_of hpre rfl hclo hkeep hf (by unfold gOf; rw [h28]; exact L5)
+    fun hf h28 => startG_of hpre rfl hclo hkeep (fix_of hf) (by unfold gOf; rw [h28]; exact L5)
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wPk
     ⟨trivial, rfl, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,

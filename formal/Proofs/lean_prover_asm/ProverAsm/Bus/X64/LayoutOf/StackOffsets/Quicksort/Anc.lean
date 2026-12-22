@@ -33,11 +33,13 @@ def PAN1 [Kraken.Labels] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : Li
     (∀ x ∈ cur, KeyLe sizes a x) ∧ g 43 = sp ∧ g 44 = BitVec.ofNat 64 sizes.length ∧
     g 59 = szA sp a ∧ g 40 = szA sp (cur.getD pp 0)
 
-/-- At the equal partition (`eq0`): the pivot (its word at ghost 28) at most every word of `cur`. -/
+/-- At the equal partition (`eq0`): the pivot (its word at ghost 28) at most every word of `cur`;
+`sizes` (ghosts 43, 44). -/
 def PEQ0 [Kraken.Labels] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
-    (e c : BitVec 64) (pp : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+    (e c sp : BitVec 64) (pp : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   LF L ℓ m0 sizes xs A cur B e c g d ∧ 1 ≤ ℓ ∧ Piv cur pp g ∧
-    g 28 = BitVec.ofNat 64 (cur.getD pp 0) ∧ ∀ x ∈ cur, KeyLe sizes (cur.getD pp 0) x
+    g 28 = BitVec.ofNat 64 (cur.getD pp 0) ∧ (∀ x ∈ cur, KeyLe sizes (cur.getD pp 0) x) ∧
+    g 43 = sp ∧ g 44 = BitVec.ofNat 64 sizes.length
 
 /-- The comparison `!is_less(x, y)` of `x`, `y` with the sizes `sx` of `y` and `sy` of `x`. -/
 def notLess (sx sy x y : Sym) : SBool := .not (.cmp .eq .W8 (Sort4.lessBit sx sy x y) (.lit 1))
@@ -181,7 +183,7 @@ theorem an1_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S
       (Pq rt σ S m0 an1 (PAN1 L ℓ m0 sizes xs A cur B e c sp pp a)) g st) :
     Eventually (step1 Host.exe) (fun st =>
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) eq0
-        (Pq rt σ S m0 eq0 (PEQ0 L ℓ m0 sizes xs A cur B e c pp)) g st) ∨
+        (Pq rt σ S m0 eq0 (PEQ0 L ℓ m0 sizes xs A cur B e c sp pp)) g st) ∨
       (∃ t g, At2 k m0 128 (Out σ S m0) (Hv m0) a0
         (Pq rt σ S m0 a0 (PA0 L ℓ m0 sizes xs A cur B e c sp pp 0 t)) g st) ∨
       (∃ t g, At2 k m0 128 (Out σ S m0) (Hv m0) b0
@@ -189,7 +191,7 @@ theorem an1_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) pv
         (Pq rt σ S m0 pv (PPV L ℓ m0 sizes xs A cur B e c sp pp)) g st) ∨
       AtStop st) st := by
-  obtain ⟨-, -, hreg, -, ⟨⟨hlf, hℓ0, hpv, e28, -, -⟩, e58, hasl, hle, -, -, e59, e40⟩⟩ := hA.p
+  obtain ⟨-, -, hreg, -, ⟨⟨hlf, hℓ0, hpv, e28, -, -⟩, e58, hasl, hle, e43, e44, e59, e40⟩⟩ := hA.p
   obtain ⟨hclo, ⟨e22, -, -, hperm, -⟩, -⟩ := _root_.id hlf
   have hkeep := keeps_at hpre hS hA frameCut_an1
   set E := an1.envAt k g st.data with hE
@@ -207,7 +209,7 @@ theorem an1_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S
       sv σ' 28 = .var 28 → sv σ' 43 = .load 4 0 8 → sv σ' 44 = .load 4 8 8 →
       sv σ' 30 = .var 22 → sv σ' 31 = add64 (.var 3) (.bin .mul .W64 (.var 23) (.lit 8)) →
       sv σ' 32 = .lit 0 → sv σ' 34 = ppS → StartG cur sizes sp pp g E (gOf σ' E) :=
-    fun hf h28 => startG_of hpre rfl hclo hkeep hf (by unfold gOf; rw [h28]; exact e28)
+    fun hf h28 => startG_of hpre rfl hclo hkeep (fix_of hf) (by unfold gOf; rw [h28]; exact e28)
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wAn1
     ⟨trivial, trivial, rfl, trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
@@ -231,7 +233,7 @@ theorem an1_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S
     obtain ⟨hreg', hba'⟩ := eq0_regs hpre (g := gOf [] E) hperm hclo e17' e22 hpv
     refine .done _ (.inl ⟨_, next_at hpre hS hA frameCut_an1 frameCut_eq0 (by decide) hm hpc okAn1Eq0
       hreg' hba' (fun q hq => ?_) (fun q hq => by cases hq)
-      ⟨hfr hm wrAn1.1, hℓ0, hpv, e28, fun x hx => keyLe_trans sizes hpa (hle x hx)⟩⟩)
+      ⟨hfr hm wrAn1.1, hℓ0, hpv, e28, fun x hx => keyLe_trans sizes hpa (hle x hx), e43, e44⟩⟩)
     change q ∈ clos2 ++ _ at hq
     rcases List.mem_append.mp hq with hq | hq
     · exact clos2_al hpre (B := eq0) rfl e17' hclo hk' q hq
