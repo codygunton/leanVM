@@ -41,10 +41,10 @@ theorem inRange_add_add (b : BitVec 64) {o i n : Nat} (h : o + i < n) (hn : n �
 
 theorem inRange_add (b : BitVec 64) {i n : Nat} (h : i < n) (hn : n ≤ 2 ^ 64) :
     InRange b n (b + BitVec.ofNat 64 i) := by
-  have := inRange_add_add b (o := 0) h hn
+  have := inRange_add_add b (o := 0) (i := i) (by omega) hn
   rwa [Nat.zero_add, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
 
-theorem BytesAt.of_agree {d d' : DataMem} {a : BitVec 64} {bs : List UInt8} (h : BytesAt d a bs)
+theorem bytesAt_of_agree {d d' : DataMem} {a : BitVec 64} {bs : List UInt8} (h : BytesAt d a bs)
     (he : ∀ i < bs.length, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) :
     BytesAt d' a bs := fun i hi ↦ (he i hi).trans (h i hi)
 
@@ -91,7 +91,7 @@ theorem memoryImage_invFrame [Kraken.Labels] (y : MemoryImageEnv) (mem : Memory)
     mem_r _ (by simp [memoryImageReads])
   have rPage : ∀ p < mem.pages.size,
       (y.pages p, 32 * 2 ^ pageLog) ∈ memoryImageReads y mem gpow :=
-    fun p hp ↦ mem_r _ (by simp only [memoryImageReads]; simp [hp])
+    fun p hp ↦ List.mem_append_right _ (List.mem_map.mpr ⟨p, List.mem_range.mpr hp, rfl⟩)
   have rX : (y.x, 32) ∈ memoryImageReads y mem gpow := by simp [memoryImageReads]
   have rGp : (y.gp, 24) ∈ memoryImageReads y mem gpow := by simp [memoryImageReads]
   have w0 : ∀ {b : BitVec 64} {sz o n v : Nat}, (b, sz) ∈ memoryImageReads y mem gpow →
@@ -99,37 +99,42 @@ theorem memoryImage_invFrame [Kraken.Labels] (y : MemoryImageEnv) (mem : Memory)
     fun hb hn hw ↦ hw.of_agree (hreg hb hn)
   have wb : ∀ {b : BitVec 64} {sz n v : Nat}, (b, sz) ∈ memoryImageReads y mem gpow →
       n ≤ sz → ProverAsm.Runtime.WordAt d b n v → ProverAsm.Runtime.WordAt d' b n v := fun hb hn hw ↦ hw.of_agree (hreg0 hb hn)
-  have vec : ∀ {a ptr : BitVec 64} {len : Nat}, (a, 24) ∈ memoryImageReads y mem gpow ∨
-      (a, 32) ∈ memoryImageReads y mem gpow → VecAt d a ptr len → VecAt d' a ptr len := by
-    intro a ptr len ha ⟨cap, hc, hp, hl, h1, h2, h3, h4⟩
-    have hu : ∀ {o v}, o ≤ 16 → UsizeAt d (a + BitVec.ofNat 64 o) v → UsizeAt d' (a + BitVec.ofNat 64 o) v :=
-      fun ho hu ↦ ⟨hu.1, hu.2.of_agree fun i hi ↦ by
-        rcases ha with ha | ha
-        · exact hreg ha (by simp [wordBytes] at hi ⊢; omega) i (by simpa using hi)
-        · exact hreg ha (by simp [wordBytes] at hi ⊢; omega) i (by simpa using hi)⟩
-    refine ⟨cap, ?_, hu (by decide) hp, hu (by decide) hl, h1, h2, h3, h4⟩
-    have := hu (o := 0) (by decide) (by rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero])
-    rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
-  refine ⟨wb rData (by decide) h0, w0 rData (by decide) h1, w0 rData (by decide) h2, w0 rData (by decide) h3,
-    wb rPl (by decide) hpl, wb rQ (by decide) hq0, w0 rQ (by decide) hq8, hlen,
-    fun c hc ↦ w0 rCp (by omega) (hcp c hc), ?_, vec (.inl rGp) hvec, ⟨hks.1, hks.2.of_agree fun i hi ↦
-      hreg0 rGb (by rw [kBytes_length, Array.length_toList]) i hi⟩,
-    hunw.of_agree (hreg0 rUnw (by simp)), ⟨fun c hc ↦ ⟨fun i hi ↦ hk _ ((hcm c hc).1 i hi), (hcm c hc).2⟩, hpw, hra, hrw⟩⟩
+  have bytes : ∀ {b : BitVec 64} {sz o : Nat} {bs : List UInt8}, (b, sz) ∈ memoryImageReads y mem gpow →
+      o + bs.length ≤ sz → BytesAt d (b + BitVec.ofNat 64 o) bs → BytesAt d' (b + BitVec.ofNat 64 o) bs :=
+    fun hb hn h ↦ bytesAt_of_agree h (hreg hb hn)
+  have usize : ∀ {b : BitVec 64} {sz o v : Nat}, (b, sz) ∈ memoryImageReads y mem gpow →
+      o + 8 ≤ sz → UsizeAt d (b + BitVec.ofNat 64 o) v → UsizeAt d' (b + BitVec.ofNat 64 o) v :=
+    fun hb hn h ↦ ⟨h.1, bytes hb (by simpa [wordBytes] using hn) h.2⟩
+  have vec : ∀ {a ptr : BitVec 64} {sz len : Nat}, (a, sz) ∈ memoryImageReads y mem gpow → 24 ≤ sz →
+      VecAt d a ptr len → VecAt d' a ptr len := by
+    intro a ptr sz len ha hsz ⟨cap, hc, hp, hl, h1, h2, h3, h4⟩
+    have hc' := usize (o := 0) ha (by omega) (by rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero])
+    rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at hc'
+    exact ⟨cap, hc', usize ha (by omega) hp, usize ha (by omega) hl, h1, h2, h3, h4⟩
+  have hks' : KsAt d' y.gb gpow.toList := ⟨hks.1, bytesAt_of_agree hks.2 fun i hi ↦
+    hreg0 rGb (by rw [kBytes_length, Array.length_toList]) i hi⟩
+  have hunw' : BytesAt d' (addrOf unwrittenCellLabel) (List.replicate 32 0) :=
+    bytesAt_of_agree hunw (hreg0 rUnw (by simp))
   -- The memory's cells.
   obtain ⟨hml, hmv, hpg⟩ := hcells
-  refine ⟨⟨hml.1, hml.2.of_agree fun i hi ↦ hreg rX (by simp [wordBytes] at hi ⊢; omega) i (by simpa using hi)⟩,
-    vec (.inr rX) hmv, fun p hp ↦ ?_⟩
-  obtain ⟨hsz, hpa, hcl⟩ := hpg p hp
-  refine ⟨hsz, ⟨hpa.1, hpa.2.of_agree fun i hi ↦ hreg rPb (by simp [wordBytes] at hi ⊢; omega) i
-    (by simpa using hi)⟩, fun i hi ↦ ?_⟩
-  obtain ⟨hb, hc⟩ := hcl i hi
-  refine ⟨hb.of_agree fun j hj ↦ hreg (rPage p hp) ?_ j (Nat.lt_of_lt_of_le hj (Nat.le_refl _)), hc.of_agree
-    (hreg (rPage p hp) (by simp only [pageLog]; omega))⟩
-  have : (mem.pages[p].getD i ProverAsm.Model.Witness.Columns.Cell.unwritten).word.toBytes.length = 24 := by
-    simp [E.toBytes, K.toBytes, LeanVM.Protocol.KeccakHash.wordBytes]
-  rw [this]
-  simp only [pageLog]
-  omega
+  have hcells' : CellsAt d' y.x mem y.pages y.pb := by
+    refine ⟨usize rX (by decide) hml, vec rX (by decide) hmv, fun p hp ↦ ?_⟩
+    obtain ⟨hsz, hpa, hcl⟩ := hpg p hp
+    refine ⟨hsz, ?_, fun i hi ↦ ?_⟩
+    · have := usize (b := y.pb) (o := 8 * p) rPb (by omega) hpa
+      exact this
+    · obtain ⟨hb, hc⟩ := hcl i hi
+      have hlen : (mem.pages[p].getD i Cell.unwritten).word.toBytes.length = 24 := by
+        simp [E.toBytes, K.toBytes, LeanVM.Protocol.KeccakHash.wordBytes]
+      refine ⟨bytes (o := 32 * i) (rPage p hp) (by rw [hlen]; simp only [pageLog]; omega) hb, ?_⟩
+      refine ProverAsm.Runtime.WordAt.of_agree hc fun j hj ↦ ?_
+      have := hreg (o := 32 * i) (n := 32) (rPage p hp) (by simp only [pageLog]; omega) (24 + j) (by omega)
+      simp only [off, BitVec.add_assoc, ← BitVec.ofNat_add] at this ⊢
+      exact this
+  exact ⟨wb rData (by decide) h0, w0 rData (by decide) h1, w0 rData (by decide) h2, w0 rData (by decide) h3,
+    wb rPl (by decide) hpl, wb rQ (by decide) hq0, w0 rQ (by decide) hq8, hlen,
+    fun c hc ↦ w0 rCp (by omega) (hcp c hc), hcells', vec rGp (by decide) hvec, hks', hunw',
+    ⟨fun c hc ↦ ⟨fun i hi ↦ hk _ ((hcm c hc).1 i hi), (hcm c hc).2⟩, hpw, hra, hrw⟩⟩
 
 /-- **The memory image's dispatch**: under the pool's contract for race-free jobs and the closure's
 (`MemoryImageJobSpec`), `drain`, entered with the memory image's job published, the counter at `0`, the invariant
@@ -152,7 +157,7 @@ theorem memoryImage_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, hco⟩ := hP.2.1
   have hjob := hj T tbs y vt mem gpow cells (fun _ _ ↦ True)
   exact wordsEff_site hd (memVal mem gpow) (fun c hc ↦ (hco.1 c hc).2)
-    (List.pairwise_map.mpr hco.2.1) hcell (memoryImage_invFrame y mem gpow cells) hjob m hP
+    hco.2.1 hcell (memoryImage_invFrame y mem gpow cells) hjob m hP
 
 /-- **The memory image is the model's**: with `build`'s run `r` (`RunAgrees`) at `2 ^ κ` cells, word `i` of image
 column `c < 4` written by the dispatch (`WordsPost`) is word `i` of column `c` of `build`'s `Witness::columns`. -/
