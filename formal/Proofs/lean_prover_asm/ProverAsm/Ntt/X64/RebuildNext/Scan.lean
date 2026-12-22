@@ -8,14 +8,14 @@ public meta import Elf.X64.Sym.Cfg.Call2
 public meta import Bridge.ProverX64V3Clmul.Code.Ntt.OpeningsRebuildNext
 
 /-!
-# `next`, x86v3clmul: from the entry to the call of `malloc`
+# `next`, x86v3clmul: the entry
 
-- `wEntry`, `wScan0`, `wScan`: the walks, their leaves checked by the kernel;
+- `wEntry`: the entry's walk, its leaves checked by the kernel;
 - `entry_at`: the entry's cut holds at the entry;
 - `none_exit`: an empty slice returns `None`;
-- `entry_edge`: else the scan's first state (`scan0`);
-- `scan0_step`, `scan_step`: the scan, to the call of `malloc` (`malloc_call`), then `alloc_spec`;
-- `entry_spec`: from the entry, the return or a stop.
+- `entry_step`: else the scan's first state (`scan0`).
+
+The scan's steps, the call of `malloc` and the contract are in `Malloc.lean` and `Loop.lean`.
 -/
 
 namespace ProverAsm.Ntt.X64.RebuildNext
@@ -30,8 +30,6 @@ set_option Elab.async false
 @[expose] public section
 
 sym_walk wEntry := run code (jumpTable code) cuts entry.i entry.S
-sym_walk wScan0 := run code (jumpTable code) cuts scan0.i scan0.S
-sym_walk wScan := run code (jumpTable code) cuts scan.i scan.S
 
 /-- At the entry: the runtime's memory as at the entry. -/
 def Pe (c : Call) : (Nat → BitVec 64) → MachineData → Prop := fun _ d => OwnSame c d
