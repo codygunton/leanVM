@@ -139,6 +139,7 @@ theorem stepAtS_ok {plan : Plan} {ks : Array KeccakState} {r r1 : Run} {m m1 : S
   unfold stepAtS
   simp only [MachineM.bind_apply]
   erw [hf]
+  simp only [Except.bind, ProverAsm.Model.Execute.Machine.gGrowS, MachineM.pure_apply]
   rfl
 
 /-- `stepAtS` on the segment's machine, a hint failing. -/
@@ -150,20 +151,14 @@ theorem stepAtS_hintErr {plan : Plan} {ks : Array KeccakState} {r : Run} {m : Se
   erw [hf]
   rfl
 
-/-- `walkStepM` past its checks. -/
-theorem walkStepM_of {plan : Plan} {ks : Array KeccakState} {m : SegMem GPow} {r : Run}
-    (hlim : r.steps < maxSteps) (hab : m.seg.abandoned = false) :
-    walkStepM plan ks m r = match stepAtS plan ks r m with
-      | .error f => throw ⟨r.pc, f⟩
-      | .ok ((r', ks'), m') => pure (m', { r' with steps := r.steps + 1 }, ks') := by
-  unfold walkStepM
-  split
-  · rename_i h
-    rcases h with h | h
-    · omega
-    · change m.seg.abandoned = true at h
-      rw [hab] at h; cases h
-  · rfl
+/-- `walkStepM`'s checks pass. -/
+theorem walkStepM_checks {m : SegMem GPow} {r : Run} (hlim : r.steps < maxSteps)
+    (hab : m.seg.abandoned = false) :
+    ¬ (maxSteps ≤ r.steps ∨ ProverAsm.Model.Execute.Machine.abandoned m = true) := by
+  rintro (h | h)
+  · omega
+  · change m.seg.abandoned = true at h
+    rw [hab] at h; cases h
 
 section Step
 variable {plan : Plan} {a : Start} {s0 : LS}
@@ -180,20 +175,20 @@ theorem step_ok (hlim : s0.r.steps < maxSteps) (hab : s0.mem.seg.abandoned = fal
       .ok ((m'.mem, a.x0.1.2), ({ r' with steps := s0.r.steps + 1 }, m'.seg, ks')) := by
   have hst : stepAtS (M := SegMem GPow) plan s0.ks s0.r s0.mem = .ok ((r', ks'), m') := by
     rw [stepAtS_ok hf]; exact hop
-  have hw := walkStepM_of (plan := plan) (ks := s0.ks) hlim hab
-  rw [hst] at hw
   change Except.map _ (walkStepM plan s0.ks s0.mem s0.r) = _
-  rw [hw]; rfl
+  unfold walkStepM
+  rw [ite_cond_eq_false _ _ (eq_false (walkStepM_checks hlim hab)), hst]
+  rfl
 
 /-- **A failing hint fails the pass.** -/
 theorem step_hintErr (hlim : s0.r.steps < maxSteps) (hab : s0.mem.seg.abandoned = false)
     {f : Fault} (hf : (plan.hintsAt s0.r.pc).foldlM hintStepS s0.r s0.mem = .error f) :
     (segInterp plan).step (xOf a s0) = .error ⟨s0.r.pc, f⟩ := by
   have hst : stepAtS (M := SegMem GPow) plan s0.ks s0.r s0.mem = .error f := stepAtS_hintErr hf
-  have hw := walkStepM_of (plan := plan) (ks := s0.ks) hlim hab
-  rw [hst] at hw
   change Except.map _ (walkStepM plan s0.ks s0.mem s0.r) = _
-  rw [hw]; rfl
+  unfold walkStepM
+  rw [ite_cond_eq_false _ _ (eq_false (walkStepM_checks hlim hab)), hst]
+  rfl
 
 /-- **A failing op fails the pass.** -/
 theorem step_opErr (hlim : s0.r.steps < maxSteps) (hab : s0.mem.seg.abandoned = false)
@@ -203,10 +198,10 @@ theorem step_opErr (hlim : s0.r.steps < maxSteps) (hab : s0.mem.seg.abandoned = 
     (segInterp plan).step (xOf a s0) = .error ⟨s0.r.pc, f⟩ := by
   have hst : stepAtS (M := SegMem GPow) plan s0.ks s0.r s0.mem = .error f := by
     rw [stepAtS_ok hf]; exact hop
-  have hw := walkStepM_of (plan := plan) (ks := s0.ks) hlim hab
-  rw [hst] at hw
   change Except.map _ (walkStepM plan s0.ks s0.mem s0.r) = _
-  rw [hw]; rfl
+  unfold walkStepM
+  rw [ite_cond_eq_false _ _ (eq_false (walkStepM_checks hlim hab)), hst]
+  rfl
 
 end Step
 
