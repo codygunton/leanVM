@@ -17,9 +17,6 @@ open ProverX64V3Clmul.Execute.SegmentOver
 set_option Elab.async false
 
 sym_walk wEntry := run code (jumpTable code) cuts 0 entryS
-sym_walk wGrp := run code (jumpTable code) cuts 37 grpS
-sym_walk wBit := run code (jumpTable code) cuts 44 segS
-sym_walk wCmp := run code (jumpTable code) cuts 51 cmpS
 sym_walk wMiss := run code (jumpTable code) cuts 70 segS
 sym_walk wRehash := run code (jumpTable code) cuts 117 segS
 sym_walk wBack := run code (jumpTable code) cuts 127 backS
