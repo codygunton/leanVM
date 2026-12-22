@@ -333,10 +333,6 @@ theorem inBlock_inRange {b : BitVec 64 × Nat} {a q : BitVec 64} {n : Nat} (h : 
   rw [ProverX64V3Clmul.Runtime.inRange_iff hw]
   omega
 
-theorem slot_add_eq (F : BitVec 64) (o i : Nat) : slot F o + BitVec.ofNat 64 i = slot F (o + i) := by
-  unfold slot
-  rw [add_ofNat_add_ofNat]
-
 /-- The frame's words from `F + 56` to `F + 88` (the tasks' `Vec`) are none the publication writes. -/
 theorem not_frameW {tb : Tbl} {S : Nat} {F : BitVec 64} (hF : FrameFit S F) {o i : Nat} (h1 : 56 ≤ o + i)
     (h2 : o + i < 88) : ¬ frameW tb F (slot F o + BitVec.ofNat 64 i) := by
@@ -386,9 +382,10 @@ variable [Kraken.Labels]
 
 /-- **Table `tb`'s job's invariant at `drain`'s call**: from the tasks' end (`LoopRt`, `TFrame`,
 `DoneAt` at `dT`), the resize and the copy (`CState` at `dC`, from `X` the resize's start at `dT`),
-the publication (`PCall`, writing at `dC` only bytes `pubW` in no live block and, below `F + 168`,
-only its own frame words and the futex wake's stack), and the parts' sources at the entry
-(`JobSrc`), the job's layout `tblLayout` satisfies `AppendInv` in `drain`'s call's memory. -/
+the publication (writing at `dC` only bytes `W` in no live block and, below `F + 168`, only its own
+frame words and the futex wake's stack, the live blocks mapped after it), and the parts' sources at
+the entry (`JobSrc`), the job's layout `tblLayout` satisfies `AppendInv` in `drain`'s call's
+memory. -/
 theorem table_appendInv (tb : Tbl) {rt : Runtime} {S Sw : Nat} {m0 : MachineData} {F : BitVec 64}
     {K Z Kr : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {Q : Parts} {start : Nat}
     {tls sf : BitVec 64} {c0 : Nat} {cp0 : Nat → BitVec 64} {hc0 : VecHdr}
@@ -404,7 +401,7 @@ theorem table_appendInv (tb : Tbl) {rt : Runtime} {S Sw : Nat} {m0 : MachineData
       (chunksOf (start + Q.rowsBefore Q.P 0)) (chunksOf (start + Q.rowsBefore Q.P 0)) dC)
     (hd : DstAt tb σ dp (chunksOf (start + Q.rowsBefore Q.P 0)) cp dC)
     {W : BitVec 64 → Prop} (hW : ∀ q, W q → ¬ InLive σ q ∧ (low F S q → frameW tb F q ∨ wakeSt F Sw q))
-    (hsw : Sw ≤ S) {dP : DataMem} (hso : SameOutside dC dP W) (hrt : RtAt rt σ dP)
+    (hsw : Sw ≤ S) {dP : DataMem} (hso : SameOutside dC dP W) (hlaP : LiveApart σ dP)
     (hpf : PFrame F (chunksOf (start + Q.rowsBefore Q.P 0)) dp dP) :
     AppendInv tb.kind (tblLayout F Q start hv.ptr dp (chunksOf (start + Q.rowsBefore Q.P 0)) cp src bytes) dP := by
   set E := start + Q.rowsBefore Q.P 0 with hE
@@ -412,7 +409,6 @@ theorem table_appendInv (tb : Tbl) {rt : Runtime} {S Sw : Nat} {m0 : MachineData
   have hF := hy.frame
   obtain ⟨hpfr, hnfr, hnle⟩ := hfr
   have hlmT : LiveMapped σT dT := hl.rt.2.1.2.2
-  have hlaP : LiveApart σ dP := hrt.2.1
   have hcap := hl.cap
   have hEn : E < 2 ^ 64 := hy.fit.rows
   have hC64 : C < 2 ^ 64 := by unfold chunksOf at hC; omega
@@ -750,7 +746,7 @@ theorem job_drain (tb : Tbl) {kp : Nat} {rt : Runtime} {Sd off : Nat} {cell : Bi
       AtStop st') st :=
   table_drain tb hd (L := tblLayout F Q start hv.ptr dp (chunksOf (start + Q.rowsBefore Q.P 0)) cp src bytes)
     (Q.tpos_consecutive start) hr hjob rfl rfl h
-    (table_appendInv tb hy ht hj hl hfr hdone hs hdst hoff hsw h.2.2.2.2.2.2.2.2.2.1 h.2.2.2.2.2.1
+    (table_appendInv tb hy ht hj hl hfr hdone hs hdst hoff hsw h.2.2.2.2.2.2.2.2.2.1 h.2.2.2.2.2.1.2.1
       h.2.2.2.2.2.2.1)
     htls hoffRt hJ
 
@@ -887,7 +883,7 @@ theorem table_dispatch (tb : Tbl) (htb : tb ≠ .xor) {K0 : Nat} (hcode : Placed
     refine Eventually.mono (publish_at tb htb hpp hpw hry he hwake hs.rs hst) fun st' h' ↦ ?_
     rcases h' with ⟨p, wp, hoff, hpc⟩ | hin
     · exact .inl ⟨σT, hv, st1.data.dmem, σ, hc, cp, dp, p, wp, _, hpc,
-        table_appendInv tb hy ht hj hl hfr3 hdone hs hd hoff he.sw hpc.2.2.2.2.2.2.2.2.2.1 hpc.2.2.2.2.2.1
+        table_appendInv tb hy ht hj hl hfr3 hdone hs hd hoff he.sw hpc.2.2.2.2.2.2.2.2.2.1 hpc.2.2.2.2.2.1.2.1
           hpc.2.2.2.2.2.2.1, hoff,
         ⟨hl, hdone, hs, hd, ht3.of_pub hy.frame he.sw (fun q hq ↦ (hoff q hq).2) hpc.2.2.2.2.2.2.2.2.2.1,
           hfr.le⟩⟩
@@ -920,7 +916,7 @@ theorem table_dispatch (tb : Tbl) (htb : tb ≠ .xor) {K0 : Nat} (hcode : Placed
       · exact hq.elim
   have hpcJ : ∀ {st3 : MachineState}, st3.pc = Host.addrOf (ks + tb.tab.iJob) →
       st3.pc = Host.addrOf (K0 + tb.pOff + 0) := fun h3 ↦ by
-    obtain ⟨l, hl1, hl2⟩ := Tbl.job_at tb htb
+    obtain ⟨l, hl1, hl2⟩ := Tbl.job_at tb
     exact h3.trans ((hps.label hl1).symm.trans (hpp.label hl2))
   have hwn : ∀ {d : DataMem} {σ : RtState} {hc : VecHdr} {cp : Nat → BitVec 64} {j len : Nat} {X : RCtx},
       X.F = F → X.d0 = st1.data.dmem → AState rt S m0 Kr X σ hc cp j len d →
