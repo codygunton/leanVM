@@ -132,7 +132,7 @@ theorem ok_allocB :
   heavy_decide
 
 /-- `8 ⌊n / 8⌋`, `B`'s vector loop's end. -/
-def endBS : Sym := .bin .and .W64 maskS nS
+@[expose] def endBS : Sym := .bin .and .W64 maskS nS
 
 theorem ok_vecB :
     edgeOk2 ((36, .bin .add .W64 (.lit 8) (.var 36)) :: winσ (.bin .add .W64 (.lit 8) (.var 36)) 38 35)
@@ -158,8 +158,8 @@ theorem ok_fin :
     callOk2 σRes [] [] fin tail 6 wFin.S1 limF [] [] = true ∧
     (fin.dirty ++ limF ++ []).all (covered σRes [] fin tail) = true ∧
     wFin.S1.reg .rsp = some (.ptr 0 0) ∧ wFin.S1.reg .rdi = some (.var 35) ∧
-    (wFin.S0.mem.take 2).map (·.v) = [resHi, resLo] ∧
-    (wFin.S0.mem.take 2).map (fun w ↦ (w.r, w.off, w.n)) = [(1, 8, 8), (1, 0, 8)] := by
+    (∀ i < 8, findWrite 1 (0 + i) wFin.S0.mem = some (resLo, i)) ∧
+    (∀ i < 8, findWrite 1 (8 + i) wFin.S0.mem = some (resHi, i)) := by
   heavy_decide
 
 theorem ok_tail :
