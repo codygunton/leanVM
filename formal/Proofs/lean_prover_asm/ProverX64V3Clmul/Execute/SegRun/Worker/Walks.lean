@@ -347,14 +347,14 @@ theorem ok_one1 :
   heavy_decide
 
 /-- `k - 2` (ghost 30 `k = a`), as the loops compute it. -/
-def kS : Sym := .bin .add .W64 (.var 30) (.lit 18446744073709551614)
+@[expose] public def kS : Sym := .bin .add .W64 (.var 30) (.lit 18446744073709551614)
 
 /-- A 64-bit word's low 32 bits. -/
-def mask32 (x : Sym) : Sym := .bin .and .W64 x (.lit 4294967295)
+@[expose] public def mask32 (x : Sym) : Sym := .bin .and .W64 x (.lit 4294967295)
 
 /-- **A vector lane's cursor**: `cursors[i] + steps[i] (k - 2)` at byte `o` of the windows, the
 product from its 32-bit halves. -/
-def laneW (o : Nat) : Sym :=
+@[expose] public def laneW (o : Nat) : Sym :=
   .bin .add .W64
     (.bin .add .W64 (.bin .mul .W64 (mask32 (.load 15 o 8)) (mask32 kS))
       (.bin .shl .W64
@@ -364,10 +364,10 @@ def laneW (o : Nat) : Sym :=
     (.load 16 o 8)
 
 /-- **A scalar loop's cursor**: `cursors[i] + steps[i] (k - 2)`. -/
-def oneW : Sym := .bin .add .W64 (.load 16 0 8) (.bin .mul .W64 (.load 15 0 8) kS)
+@[expose] public def oneW : Sym := .bin .add .W64 (.load 16 0 8) (.bin .mul .W64 (.load 15 0 8) kS)
 
 /-- The frame's words at `alloc2` from the first block's loops. -/
-def σAlloc2 : List (Nat × Sym) :=
+@[expose] public def σAlloc2 : List (Nat × Sym) :=
   [(38, .var 38), (26, .var 26), (30, .var 30), (31, .var 31), (108, .var 108), (109, .var 109),
     (110, .var 110), (111, .var 111), (106, .load 9 24 4), (107, .load 9 88 4)]
 
