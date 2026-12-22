@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.Jt
 public meta import ProverX64V3Clmul.Execute.WalkMem.Jt
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
+public meta import ProverX64V3Clmul.Execute.WalkMem.Bridge
 
 /-!
 # `walk::<Mem>`'s handlers: the put's error exit (x86-64)
@@ -27,13 +28,14 @@ namespace ProverX64V3Clmul.Execute.WalkMem
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.ExecuteMem
-open ProverX64V3Clmul.Execute.SegWalk (NewErrAt)
+open ProverX64V3Clmul.Execute.SegWalk (ExecErrorNewSpec ErrNewPost NewErrAt errBytes faultBytes
+  execErrorNewLabel)
 open ProverX64V3Clmul.Execute.SegRun (ErrAt walkResBytes)
 
 set_option Elab.async false
 
-sym_walk w1179 := run code jt [8144] 8118 sNone
-sym_walk w1186 := run code jt [7658] 8144 sNone
+sym_walk w1179 := run code jt [8144] 8118 (handlerS [] [] [] [])
+sym_walk w1186 := run code jt [7658] 8144 (handlerS [] [] [] [])
 
 @[expose] public section
 
@@ -52,15 +54,15 @@ theorem w1186_leaf : (∀ i < 8, findWrite 1 (0 + i) w1186.S0.mem = some (.reg .
     w1186.S0.reg .rsp = some (.ptr 0 8) := by decide +kernel
 
 /-- The low byte of a truncation to 8 bits. -/
-theorem byteOf_trunc8 (x : BitVec 64) : byteOf (UnOp.apply .trunc .W8 x) 0 = byteOf x 0 := by
+theorem byteOf_trunc8 (x : BitVec 64) : Sym.byteOf (UnOp.apply .trunc .W8 x) 0 = Sym.byteOf x 0 := by
   apply UInt8.toNat_inj.mp
-  simp [byteOf, UnOp.apply, low, ext, Width.bits]
+  simp [Sym.byteOf, UnOp.apply, low, ext, Width.bits]
   omega
 
 /-- The low byte of a zero extension from 8 bits. -/
-theorem byteOf_zext8 (x : BitVec 64) : byteOf (UnOp.apply (.zext .W8) .W32 x) 0 = byteOf x 0 := by
+theorem byteOf_zext8 (x : BitVec 64) : Sym.byteOf (UnOp.apply (.zext .W8) .W32 x) 0 = Sym.byteOf x 0 := by
   apply UInt8.toNat_inj.mp
-  simp [byteOf, UnOp.apply, low, ext, Width.bits]
+  simp [Sym.byteOf, UnOp.apply, low, ext, Width.bits]
   omega
 
 variable [Host] {k : Nat} {c : Ctx} {s : LS} {L : Nat}
@@ -68,8 +70,8 @@ variable [Host] {k : Nat} {c : Ctx} {s : LS} {L : Nat}
 /-- **The error staged**: the `ExecError` at slot `144` of the memory `d0`, at `m` its first word
 in RAX, its byte `8` in CL, its bytes `9` to `104` at region `0`'s `o`. -/
 def ErrStaged (c : Ctx) (d0 : DataMem) (o : Nat) (m : MachineData) : Prop :=
-  (∀ i < 8, d0.get? (c.slot 144 + BitVec.ofNat 64 i) = some (byteOf (reg m .rax) i)) ∧
-    d0.get? (c.slot 144 + BitVec.ofNat 64 8) = some (byteOf (reg m .rcx) 0) ∧
+  (∀ i < 8, d0.get? (c.slot 144 + BitVec.ofNat 64 i) = some (Sym.byteOf (reg m .rax) i)) ∧
+    d0.get? (c.slot 144 + BitVec.ofNat 64 8) = some (Sym.byteOf (reg m .rcx) 0) ∧
     ∀ i < 95, m.dmem.get? (c.R - 8#64 + BitVec.ofNat 64 (o + i)) =
       d0.get? (c.slot 144 + BitVec.ofNat 64 (9 + i))
 
@@ -91,21 +93,21 @@ theorem ErrStaged.of_leaf {m m' : MachineData} (h : On c s L m) {ret : BitVec 64
   have hslot : ∀ j, c.slot 144 + BitVec.ofNat 64 j = env.base 0 + BitVec.ofNat 64 (152 + j) :=
     fun j ↦ by rw [hb0', c.slot_add 144 j]
   have hbyte : ∀ j < 104, ∀ {off n t : Nat}, t < n → n ≤ 8 → off + t = 152 + j →
-      m.dmem.get? (c.slot 144 + BitVec.ofNat 64 j) = some (byteOf (env.load 0 off n) t) := by
+      m.dmem.get? (c.slot 144 + BitVec.ofNat 64 j) = some (Sym.byteOf (env.load 0 off n) t) := by
     intro j hj off n t ht hn he
-    rw [byteOf_load ht hn, he, hslot]
+    rw [Sym.byteOf_load ht hn, he, hslot]
     obtain ⟨x, hx⟩ := Option.isSome_iff_exists.mp (hmap j hj)
     exact hx.trans (by rw [hx]; rfl)
   refine ⟨fun i hi ↦ ?_, ?_, fun i hi ↦ ?_⟩
   · rw [show reg m' .rax = _ from hm.regs .rax _ hrax]
     exact hbyte i (by omega) hi (by decide) rfl
   · rw [show reg m' .rcx = _ from hm.regs .rcx _ hrcx]
-    show _ = some (byteOf (UnOp.apply (.zext .W8) .W32 (env.load 0 160 1)) 0)
+    show _ = some (Sym.byteOf (UnOp.apply (.zext .W8) .W32 (env.load 0 160 1)) 0)
     rw [byteOf_zext8]
     exact hbyte 8 (by decide) (by decide) (by decide) rfl
   · have := Match.copy_bytes hm hcp hb0 (by omega) (fun j hj ↦ by
       have := hmap (9 + j) (by omega); rwa [show 152 + (9 + j) = 161 + j by omega] at this) i hi
-    rw [this, show 161 + i = 152 + (9 + i) by omega, ← hslot]
+    rw [this, show 161 + i = 152 + (9 + i) by omega, ← hslot] <;> rfl
 
 /-- **The error's second staging** (`.LExecuteMem_1179`, 8118): from the loop at `s` with the
 error staged at `472`, it staged at `760` at 8144, the loop still at `s`, the locals kept. -/
@@ -119,7 +121,7 @@ theorem stage_1179 (hpl : Placed ExecuteMem.code k) {st : MachineState} (h : On 
   have hb0 : env.regions[0]? = some (c.R - 8#64, frameBytes) := rfl
   have hwf : env.WFRo := h.env_wf (fun _ h ↦ absurd h List.not_mem_nil)
     (fun _ h ↦ absurd h List.not_mem_nil) fun _ _ _ _ _ _ hj _ ↦ by simp at hj
-  have hm : Match env sNone st.data := h.handler_match (fun _ h ↦ absurd h List.not_mem_nil)
+  have hm : Match env (handlerS [] [] [] []) st.data := h.handler_match (fun _ h ↦ absurd h List.not_mem_nil)
     (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil)
     (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil)
   obtain ⟨hcp, hww, hff, hrax, hrcx, hrsp⟩ := w1179_leaf
@@ -159,7 +161,7 @@ theorem exit_1186 (hpl : Placed ExecuteMem.code k) {st : MachineState} (h : On c
   have hb1 : env.regions[1]? = some (c.res, walkResBytes) := rfl
   have hwf : env.WFRo := h.env_wf (fun _ h ↦ absurd h List.not_mem_nil)
     (fun _ h ↦ absurd h List.not_mem_nil) fun _ _ _ _ _ _ hj _ ↦ by simp at hj
-  have hm : Match env sNone st.data := h.handler_match (fun _ h ↦ absurd h List.not_mem_nil)
+  have hm : Match env (handlerS [] [] [] []) st.data := h.handler_match (fun _ h ↦ absurd h List.not_mem_nil)
     (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil)
     (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil)
   obtain ⟨hax, hcx, hcp, hww, hrsp⟩ := w1186_leaf
@@ -184,13 +186,160 @@ theorem exit_1186 (hpl : Placed ExecuteMem.code k) {st : MachineState} (h : On c
       rw [hm'.mem 1 c.res walkResBytes hb1 8 (by decide), hE8]
       unfold memByte
       rw [hcx]
-      show some (byteOf (UnOp.apply .trunc .W8 (env.regs .rcx)) 0) = _
+      show some (Sym.byteOf (UnOp.apply .trunc .W8 (env.regs .rcx)) 0) = _
       rw [byteOf_trunc8]; rfl
     · have := Match.copy_bytes hm' hcp hb1 (by decide) hmap (i - 9) (by omega)
       rw [show 9 + (i - 9) = i by omega] at this
       rw [this, Env.base_eq hb0, hE9 (i - 9) (by omega), show 9 + (i - 9) = i by omega]
   obtain ⟨hon', kl, hlift, herr⟩ := h.err_exit hm' hrsp hww hnew ht h5 hres
   exact ⟨hpc', hon', kl, hlift, herr⟩
+
+/-- The `Ok` niche's test after `ExecError::new`: slot `144`'s first word is not `-1`. -/
+def nicheC : SBool := .not (.cmp .eq .W64 (.load 0 152 8) (.lit 18446744073709551615))
+
+/-- **`ExecError::new` for `OutOfMemory`, then the error exit**: from the loop at `s` (`On`) at
+`i0`, a walk from `(handlerS [] [] [] [])` to the call of `ExecError::new` into slot `144` with the fault's tag `6`
+at slot `464` and the program `rs` (`h1`), then from its return `i1` a walk that copies
+slot `144` to the result and jumps to the error exit (7658) unless the result is `Ok`'s niche
+(`h3`), which the error's capacity below `2^63` rules out. The machine reaches the error exit with
+the locals kept and the loop in a state of the call's runtime, the error at the result, its blocks
+new; or a stop. -/
+theorem oom_exit (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.S)
+    (hbaby : BabyBlocksPos) {i0 i1 j q : Nat} {S1 S3 S4 : SState}
+    (hw1 : run ExecuteMem.code jt [] i0 (handlerS [] [] [] []) = some [⟨[], S1, .call execErrorNewLabel i1⟩])
+    (h1 : S1.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 472, 4, .lit 6⟩] ∧
+      S1.reg .rdi = some (.ptr 0 152) ∧ S1.reg .rcx = some (.ptr 0 472) ∧
+      S1.reg .rsi = some rs ∧ S1.reg .rsp = some (.ptr 0 0) ∧
+      writesWithin S1 [(0, 0, 8), (0, 472, 476)] = true ∧
+      frameFree true [] [(0, 0, 8), (0, 472, 476)] = true)
+    (hw2 : run ExecuteMem.code jt [7658, j] i1 (handlerS [] [] [] []) =
+      some [⟨[(nicheC, true)], S3, .at 7658⟩, ⟨[(nicheC, false)], S4, .at j⟩])
+    (h3 : copiesAt S3.mem 1 0 104 152 = true ∧ writesWithin S3 [(1, 0, 104)] = true ∧
+      S3.reg .rsp = some (.ptr 0 8))
+    {st0 : MachineState} (hon0 : On c s L st0.data) (hpc : st0.pc = Host.addrOf (k + i0))
+    (hrs : rs.eval (c.env st0.data [] [] (Host.addrOf (k + i1)).toBitVec) = c.ph.program) :
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 7658) ∧
+      KeepsLocals c true st0.data st.data ∧ ∃ (s' : LS) (eb : List Region), On c s' L st.data ∧
+        Step c s s' eb st0.data st.data ∧ ErrAt st.data.dmem c.res eb ∧
+        (∀ b ∈ eb, b ∉ s'.blocks) ∧ s'.ks = s.ks ∧ s'.es = s.es) ∨ AtStop st) st0 := by
+  have hnw := hon0.frame_noWrap
+  set env := c.env st0.data [] [] (Host.addrOf (k + i1)).toBitVec with henv
+  have hb0 : env.regions[0]? = some (c.R - 8#64, frameBytes) := rfl
+  have hb0' : env.base 0 = c.R - 8#64 := Env.base_eq hb0
+  have hwf : env.WFRo := hon0.env_wf (fun _ h ↦ absurd h List.not_mem_nil)
+    (fun _ h ↦ absurd h List.not_mem_nil) fun _ _ _ _ _ _ hj _ ↦ by simp at hj
+  have hm : Match env (handlerS [] [] [] []) st0.data := hon0.handler_match (fun _ h ↦ absurd h List.not_mem_nil)
+    (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil)
+    (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil)
+  have hslot : ∀ o, (Sym.ptr 0 ((o + 8 : Nat) : Int)).eval env = c.slot o := fun o ↦
+    (eval_ptr hb0 (o + 8)).trans (slot_eq c o)
+  obtain ⟨hmem1, hrdi1, hrcx1, hrsi1, hrsp1, hww1, hff1⟩ := h1
+  refine walk_then hpl hw1 hwf ⟨rfl, trivial⟩ hpc hm ⟨fun st1 ⟨hm1, _, hpc1⟩ ↦ ?_, trivial⟩
+  -- At `ExecError::new`'s call.
+  have hk1 : Kept st0.data.dmem st1.data.dmem := hm1.kept_ro hwf
+  have hs1 : SameOutside st0.data.dmem st1.data.dmem (limW env [(0, 0, 8), (0, 472, 476)]) :=
+    hm1.sameOutside_within hwf hww1
+  have hok1 := hon0.spills_ok (ex := []) (ret := (Host.addrOf (k + i1)).toBitVec) hff1
+  have hrsp : rspOf st1.data = c.R - 8#64 := by
+    show st1.data.regs.get64 .rsp = _
+    rw [hm1.regs .rsp _ hrsp1]
+    exact (eval_ptr hb0 0).trans (by simp)
+  have hdf1 : st1.data.df = false := hm1.df.trans hon0.df
+  have hrdi : reg st1.data .rdi = c.slot 144 := (hm1.regs .rdi _ hrdi1).trans (hslot 144)
+  have hrcx : reg st1.data .rcx = c.slot 464 := (hm1.regs .rcx _ hrcx1).trans (hslot 464)
+  have hrsi : reg st1.data .rsi = c.ph.program := (hm1.regs .rsi _ hrsi1).trans hrs
+  have P := hon0.errNewPre hrsp hdf1 hk1 hs1 (fun p hp ↦ ⟨(hok1 p hp).1.1, (hok1 p hp).1.2.1⟩)
+    (oo := 144) (of := 464) hrdi (by decide) hrcx (by decide) (by decide) hrsi
+  refine call_leafS (env := env) hpc1 (hS s.σ) P (fun st2 hpc2 hrsp2 hpost ↦ ?_)
+    fun st' h ↦ .done _ (.inr h)
+  -- Back from `ExecError::new`: the loop's state with the runtime's new state.
+  have hrsp2' : rspOf st2.data = c.R := by rw [hrsp2, hrsp]; exact BitVec.sub_add_cancel _ _
+  have hout : ∀ p, InRange (reg st1.data .rdi) errBytes p →
+      InRange (c.R - 8#64) frameBytes p ∧ ¬ HeldReads c s p ∧ ¬ slotBytes c p := by
+    intro p hp
+    rw [hrdi] at hp
+    have hl := limW_of_slot (env := env) hb0 hnw (o := 144) (n := errBytes) (by decide) (by decide) hp
+    have hok := (hon0.spills_ok (ex := []) (ret := (Host.addrOf (k + i1)).toBitVec)
+      (lim := [(0, 152, 256)]) (hl := true) (by decide) p hl).1
+    have hf : InRange (c.R - 8#64) frameBytes p := by
+      obtain ⟨h1, h2⟩ := slot_range hnw (o := 144) (n := errBytes) (by decide) (by decide) hp
+      have hnw' := hnw
+      unfold NoWrap at hnw'
+      rw [inRange_iff hnw']
+      have : frameBytes = 2696 := rfl
+      have : errBytes = 104 := rfl
+      omega
+    exact ⟨hf, hok.2⟩
+  obtain ⟨σ', tb', eb, hon2, hstep2, hnew, hfresh, hkeep2⟩ :=
+    hon0.of_errNew hrsp hdf1 hk1 hs1 (fun p hp ↦ (hok1 p hp).1) hout hpost hrsp2' hbaby
+  set s2 : LS := { s with σ := σ', tb := tb' } with hs2
+  -- The locals, so far.
+  have kl1 : KeepsLocals c true st0.data st1.data := fun p hp ↦ hs1 p fun hw ↦ (hok1 p hw).2 hp
+  have kl2 : KeepsLocals c true st1.data st2.data := fun p hp ↦
+    hkeep2 p (local_inFrame hnw hp) fun hin ↦ by
+      rw [hrdi] at hin
+      have hl := limW_of_slot (env := env) hb0 hnw (o := 144) (n := errBytes) (by decide)
+        (by decide) hin
+      exact (hon0.spills_ok (ex := []) (ret := (Host.addrOf (k + i1)).toBitVec)
+        (lim := [(0, 152, 256)]) (hl := true) (by decide) p hl).2 hp
+  -- The fault's tag `6`, which the walk wrote to slot `464` and `ExecError::new` copied.
+  have htag1 : WordAt st1.data.dmem (c.slot 464) 4 6 := by
+    refine wordAt_of_digits (by decide) fun t ht ↦ ?_
+    have e : c.slot 464 + BitVec.ofNat 64 t = c.R - 8#64 + BitVec.ofNat 64 (472 + t) := by
+      rw [c.slot_add 464 t]
+    rw [e, hm1.mem 0 _ _ hb0 (472 + t) (by have : frameBytes = 2696 := rfl; omega)]
+    unfold memByte
+    rw [hmem1]
+    interval_cases t <;> rfl
+  have htag2 : WordAt st2.data.dmem (c.slot 144 + 24#64) 4 6 := by
+    obtain ⟨-, -, -, -, -, -, hf, -⟩ := hnew
+    have hw := wordAt_copy (d := st1.data.dmem) (d' := st2.data.dmem) (a := c.slot 464)
+      (a' := c.slot 144 + 24#64) (o := 0) (n := 4) (v := 6) (fun i hi ↦ by
+        rw [Nat.zero_add, BitVec.add_assoc, ← BitVec.ofNat_add, ← hrdi]
+        exact hf i (by have : faultBytes = 72 := rfl; omega) |>.trans (by rw [hrcx]))
+      (by rw [BitVec.add_zero]; exact htag1)
+    rwa [BitVec.add_zero] at hw
+  -- Back at `i1`: the walk to the error exit.
+  set env2 := c.env st2.data [] [] 0 with henv2
+  have hb0₂ : env2.regions[0]? = some (c.R - 8#64, frameBytes) := rfl
+  have hb1₂ : env2.regions[1]? = some (c.res, walkResBytes) := rfl
+  have hwf2 : env2.WFRo := hon2.env_wf (fun _ h ↦ absurd h List.not_mem_nil)
+    (fun _ h ↦ absurd h List.not_mem_nil) fun _ _ _ _ _ _ hj _ ↦ by simp at hj
+  have hm2 : Match env2 (handlerS [] [] [] []) st2.data := hon2.handler_match (fun _ h ↦ absurd h List.not_mem_nil)
+    (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil)
+    (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil)
+  obtain ⟨cap, ptr, hcap, hcap63, -⟩ := id hnew
+  have hload : env2.load 0 152 8 = BitVec.ofNat 64 cap :=
+    load_of_wordAt (o := 152) (Env.base_eq hb0₂) (by rw [slot_eq c 144, ← hrdi]; exact hcap)
+  obtain ⟨hcopy, hww3, hrsp3⟩ := h3
+  refine walk_then hpl hw2 hwf2 ⟨trivial, trivial, trivial⟩ hpc2 hm2
+    ⟨fun st3 ⟨hm3, ⟨hc3, _⟩, hpc3⟩ ↦ .done _ (.inl ⟨hpc3, ?_⟩),
+      fun st3 ⟨_, ⟨hc3, _⟩, _⟩ ↦ ?_, trivial⟩
+  rotate_right
+  · -- `j`: `ExecError::new`'s `Ok` niche, which its error's capacity below `2^63` rules out.
+    exfalso
+    have hc : (BitVec.ofNat 64 cap == BitVec.ofNat 64 18446744073709551615) = true := by
+      have := hc3
+      simp only [nicheC, SBool.eval, CmpOp.apply, low_W64, Sym.eval, Bool.not_eq_false'] at this
+      rwa [show env2.load 0 152 8 = _ from hload] at this
+    have := congrArg BitVec.toNat (beq_iff_eq.mp hc)
+    rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at this
+    omega
+  -- 7658: the result written, the locals kept, the loop's state the call's.
+  have hmap : ∀ i < 104,
+      (env2.mem0.get? (env2.base 0 + BitVec.ofNat 64 (152 + i))).isSome := fun i hi ↦ by
+    rw [Env.base_eq hb0₂]
+    exact (hon2.held.frame_mapped (Hints.inRange_off0 (b := c.R - 8#64) (n := frameBytes)
+      (by have : frameBytes = 2696 := rfl; omega))).1
+  have hres : ∀ i < 104, st3.data.dmem.get? (c.res + BitVec.ofNat 64 i) =
+      st2.data.dmem.get? (c.slot 144 + BitVec.ofNat 64 i) := fun i hi ↦ by
+    have := Match.copy_bytes hm3 hcopy hb1₂ (by decide) hmap i hi
+    rw [Nat.zero_add] at this
+    rw [this, c.slot_add 144 i, Env.base_eq hb0₂]
+    rfl
+  rw [hrdi] at hnew
+  obtain ⟨hon3, kl3, hlift, herr⟩ := hon2.err_exit hm3 hrsp3 hww3 hnew htag2 (by decide) hres
+  exact ⟨kl1.trans (kl2.trans kl3), s2, eb, hon3, hlift hstep2, herr, hfresh, rfl, rfl⟩
 
 end
 

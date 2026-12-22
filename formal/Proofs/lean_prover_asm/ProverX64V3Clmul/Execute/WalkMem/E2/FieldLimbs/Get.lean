@@ -398,8 +398,11 @@ theorem err2_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c
   obtain ⟨hmem1, hrdi1, hrcx1, hrsi1, hrsp1, hww1, hff1⟩ := err2_leaf
   obtain ⟨hcopy, hww3, hrsp3⟩ := errRet2_leaf
   refine (oom_exit hpl hS hbaby wErr2 ⟨hmem1, hrdi1, hrcx1, hrsi1, hrsp1, hww1, hff1⟩ wErr2Ret
-    ⟨hcopy, hww3, hrsp3⟩ hon0 hpc (q := 40)
-    (hon0.slot (w := (40, 8, c.ph.program.toNat)) (by simp [slotWords]))).mono ?_
+    ⟨hcopy, hww3, hrsp3⟩ hon0 hpc (by
+      show (c.env st0.data [] [] _).load 0 48 8 = _
+      rw [load_of_wordAt (o := 48) (b := c.R - 8#64) (Env.base_eq rfl) (by
+        rw [slot_eq c 40]; exact hon0.slot (w := (40, 8, c.ph.program.toNat)) (by simp [slotWords]))]
+      simp)).mono ?_
   rintro st (⟨hpc3, kl, s', eb, hon, hstep, herr, hfresh, hks, hes⟩ | hstop)
   · exact .inl ⟨kl0.trans kl, .inr ⟨hpc3, s', eb, .outOfMemory, hon,
       Step.trans H.on hon0 hstep0 hstep, herr, hfresh, hrun, hks, hes⟩⟩

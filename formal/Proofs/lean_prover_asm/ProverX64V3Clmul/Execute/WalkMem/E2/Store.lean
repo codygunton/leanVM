@@ -93,7 +93,8 @@ theorem On.store_leaf {m m' : MachineData} (h : On c s L m) {a : Nat} (ha : a < 
   have hb6 : env.regions[6]? = some (cellAddr s.hm.pg a, 32) := rfl
   obtain ⟨hok, -, -⟩ := E3.On.cellEx_ok h hpg
   have hnwC : NoWrap (cellAddr s.hm.pg a) 32 :=
-    (hok _ (by simp [E3.cellEx])).1.2
+    (hok (cellAddr s.hm.pg a, 32) (by
+      unfold E3.cellEx; exact List.mem_cons_of_mem _ List.mem_cons_self)).1.2
   have hk : Kept m.dmem m'.dmem := hm.kept_ro hwf
   have hs := hm.sameOutside_within hwf hww
   -- The bytes written are the cell's.
