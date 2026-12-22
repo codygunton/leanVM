@@ -16,7 +16,7 @@ public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsRun
 - `3713` (`L581`): the chain's last words, `IN_TASK` set;
 - `3728` (`L583`): the job's publication.
 
-Each walk starts from `headS`: region 0 `run`'s frame (2456 bytes from 8 below RSP, so that frame
+The walks take the jumps `jt`. Each walk starts from `headS`: region 0 `run`'s frame (2456 bytes from 8 below RSP, so that frame
 offset `o` is region offset `o + 8`), region 1 `TOPOLOGY` (read-only), region 2 the thread's
 `IN_TASK` byte, whose address is the frame's word at `64`.
 -/
@@ -29,6 +29,16 @@ open NativeRustcX64 NativeRustcX64.Sym
 
 /-- `TOPOLOGY`'s label. -/
 def topoL : Label := "_RNvNtCsbEINLP2WzYj_8parallel8topology8TOPOLOGY"
+
+/-- The jumps of `finish`'s head and publication, from `jumpTable code` (a hint the walk checks; the
+whole function's table is too costly for the kernel to compute). -/
+def jt : List (Nat × Nat) :=
+  [(3624, 2241), (3628, 4444), (3633, 5179), (3637, 3670), (3641, 3674), (3702, 3708), (3707, 3713),
+    (3722, 5184), (3727, 4448), (3730, 3839), (3734, 3839), (3737, 4456), (3745, 4460),
+    (3749, 4468), (3754, 5099), (3767, 5111), (3771, 4191), (3782, 3777), (3787, 3793),
+    (3792, 3788), (3798, 4477), (3802, 4484), (3807, 5132), (3813, 3818), (3817, 4757),
+    (3822, 4512), (3824, 3830), (3829, 4763), (3835, 4522), (3837, 3847), (3838, 5154),
+    (3841, 3847)]
 
 /-- The head's cuts: `L578`, `L581`, `L583`. -/
 def headCuts : List Nat := [3674, 3713, 3728]

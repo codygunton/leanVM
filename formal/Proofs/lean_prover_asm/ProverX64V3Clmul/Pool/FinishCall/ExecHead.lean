@@ -13,16 +13,16 @@ open ProverX64V3Clmul.Execute.SegmentsRun
 
 set_option Elab.async false
 
-sym_walk hA := run code (jumpTable code) headCuts 3625 headS
-sym_walk hB := run code (jumpTable code) headCuts 3674 headS
-sym_walk hC := run code (jumpTable code) headCuts 3713 headS
-sym_walk hA64 := run code (jumpTable code) headCuts 3641 (afterDiv hA.S2)
-sym_walk hB32 := run code (jumpTable code) headCuts 3712 (afterDiv hB.S0)
-sym_walk hB64 := run code (jumpTable code) headCuts 3706 (afterDiv hB.S1)
+sym_walk hA := run code jt headCuts 3625 headS
+sym_walk hB := run code jt headCuts 3674 headS
+sym_walk hC := run code jt headCuts 3713 headS
+sym_walk hA64 := run code jt headCuts 3641 (afterDiv hA.S2)
+sym_walk hB32 := run code jt headCuts 3712 (afterDiv hB.S0)
+sym_walk hB64 := run code jt headCuts 3706 (afterDiv hB.S1)
 
 public section
 
-theorem hA_eq : run code (jumpTable code) headCuts 3625 headS = some
+theorem hA_eq : run code jt headCuts 3625 headS = some
     [⟨[(cTopo, true)], hA.S0, .call ProverAsm.Runtime.topologyInitLabel 4447⟩,
      ⟨[(cT0, true), (cTopo, false)], hA.S1,
        .call "_RNvNtNtCskADBYZwJmSU_4core9panicking11panic_const23panic_const_div_by_zero" 5183⟩,
@@ -34,13 +34,13 @@ theorem hA_S2 : hA.S2.reg .rax = some LS ∧ hA.S2.reg .rcx = some tS ∧
     hA.S2.reg .rdx = some (.lit 0) ∧ hA.S2.reg .rsp = some (.ptr 0 8) ∧ hA.S2.mem = [] := by
   heavy_decide
 
-theorem hA64_eq : run code (jumpTable code) headCuts 3641 (afterDiv hA.S2) = some
+theorem hA64_eq : run code jt headCuts 3641 (afterDiv hA.S2) = some
     [⟨[], hA64.S0, .at 3674⟩] := by
   rw [hA64]
 
 theorem hA64_S0 : hA64.S0.reg .rsp = some (.ptr 0 8) ∧ hA64.S0.mem = [] := by heavy_decide
 
-theorem hB_eq : run code (jumpTable code) headCuts 3674 headS = some
+theorem hB_eq : run code jt headCuts 3674 headS = some
     [⟨[(cSmall2, true)], hB.S0, .stuck 3711⟩, ⟨[(cSmall2, false)], hB.S1, .stuck 3705⟩] := by
   rw [hB]; rfl
 
@@ -52,11 +52,11 @@ theorem hB_S1 : hB.S1.reg .rax = some mS ∧ hB.S1.reg .rdx = some (.lit 0) ∧
     hB.S1.reg .r15 = some wS ∧ hB.S1.reg .rsp = some (.ptr 0 8) ∧ hB.S1.mem = chainA := by
   heavy_decide
 
-theorem hB32_eq : run code (jumpTable code) headCuts 3712 (afterDiv hB.S0) = some
+theorem hB32_eq : run code jt headCuts 3712 (afterDiv hB.S0) = some
     [⟨[], hB32.S0, .at 3713⟩] := by
   rw [hB32]
 
-theorem hB64_eq : run code (jumpTable code) headCuts 3706 (afterDiv hB.S1) = some
+theorem hB64_eq : run code jt headCuts 3706 (afterDiv hB.S1) = some
     [⟨[], hB64.S0, .at 3713⟩] := by
   rw [hB64]
 
@@ -69,7 +69,7 @@ theorem hB64_S0 : hB64.S0.reg .rbx = some (.var 0) ∧
     hB64.S0.reg .r15 = some wS ∧ hB64.S0.reg .rsp = some (.ptr 0 8) ∧ hB64.S0.mem = chainA := by
   heavy_decide
 
-theorem hC_eq : run code (jumpTable code) headCuts 3713 headS = some
+theorem hC_eq : run code jt headCuts 3713 headS = some
     [⟨[(cIn, true)], hC.S0, .call "_RNvNtCskADBYZwJmSU_4core9panicking9panic_fmt" 5190⟩,
      ⟨[(cTopo, true), (cIn, false)], hC.S1, .call ProverAsm.Runtime.topologyInitLabel 4451⟩,
      ⟨[(cTopo, false), (cIn, false)], hC.S2, .at 3728⟩] := by
