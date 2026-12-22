@@ -19,7 +19,7 @@ open ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.KeccakGkr (Frame isNone_of_kept not_isNone_of_isSome apart_of_pairwise
   not_inRange_of_apart')
 open ProverX64V3Clmul.Execute.SegWalk (handed_byte tableMem_mono tableStep_trans tableNew_trans
-  mem_tableNew base_off)
+  mem_tableNew base_off inRange_of_lt)
 
 public section
 
@@ -44,6 +44,7 @@ theorem Step.refl (h : On c s L m) : Step c s s [] m m := by
     simp only [ht, List.append_nil] at hb
     exact .inl hb
 
+omit [Host] in
 /-- The locals kept across two runs in turn. -/
 theorem KeepsLocals.trans {hl : Bool} (h1 : KeepsLocals c hl m1 m2) (h2 : KeepsLocals c hl m2 m3) :
     KeepsLocals c hl m1 m3 :=
@@ -85,14 +86,14 @@ theorem Step.trans (hon1 : On c s1 L1 m1) (hon2 : On c s2 L2 m2) (h1 : Step c s1
     rw [h2.live b, h1.live b]
     simp only [List.mem_append, List.not_mem_nil, or_false, htn]
     constructor
-    · rintro (⟨(⟨hbl, hb0⟩ | hb2 | hbt), hb2'⟩ | (hb3 | hbt) | heb)
+    · rintro (⟨(⟨hbl, hb0⟩ | hb2 | hbt), hb2'⟩ | ((hb3 | hbt) | heb))
       · exact .inl ⟨hbl, hb0⟩
       · exact absurd hb2 hb2'
       · exact .inr (.inl (.inr (.inl hbt)))
       · exact .inr (.inl (.inl hb3))
       · exact .inr (.inl (.inr (.inr hbt)))
       · exact .inr (.inr heb)
-    · rintro (⟨hbl, hb0⟩ | (hb3 | (hbt | hbt)) | heb)
+    · rintro (⟨hbl, hb0⟩ | ((hb3 | (hbt | hbt)) | heb))
       · refine .inl ⟨.inl ⟨hbl, hb0⟩, fun hb2 ↦ ?_⟩
         rcases h1.handed b (by simp [hb2]) with hb1 | hd
         · exact hb0 hb1
@@ -110,10 +111,10 @@ theorem Step.trans (hon1 : On c s1 L1 m1) (hon2 : On c s2 L2 m2) (h1 : Step c s1
             have hc1 := hon1.held.live c' hc
             exact not_inRange_of_apart' (hla1.2.2 b hbl).2.1 (hla1.2.2 c' hc1.1).2.1
               (apart_of_pairwise hla1.2.1 hbl hc1.1 hne) h0 hin
-      · exact .inr (.inl hb3)
+      · exact .inr (.inl (.inl hb3))
       · exact .inl ⟨.inr (.inr hbt), htab2 b hbt⟩
-      · exact .inr (.inr (.inl hbt))
-      · exact .inr (.inr (.inr heb))
+      · exact .inr (.inl (.inr hbt))
+      · exact .inr (.inr heb)
   -- A block the composed step holds is live after it, so none of its bytes is the runtime's.
   have hnown : ∀ b ∈ s3.blocks ++ tableNew s1.tb s3.tb ++ eb, ∀ p, InRange b.1 b.2 p →
       ¬ s3.σ.own p := by
@@ -129,13 +130,9 @@ theorem Step.trans (hon1 : On c s1 L1 m1) (hon2 : On c s2 L2 m2) (h1 : Step c s1
     intro b hb hd
     refine ⟨fun i hi ↦ hk2 _ (hd.1 i hi), hd.2.1, fun i hi ↦ ?_⟩
     obtain ⟨hs, -, hsr⟩ := hd.2.2 i hi
-    refine ⟨hs, fun ho ↦ hnown b hb _ ?_ ho, hsr⟩
-    show (b.1 + BitVec.ofNat 64 i - b.1).toNat < b.2
-    rw [BitVec.add_sub_cancel_left, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by
-      have := hd.2.1; unfold NoWrap at this; omega)]
-    exact hi
+    exact ⟨hs, fun ho ↦ hnown b hb _ (inRange_of_lt b.1 hi) ho, hsr⟩
   -- A handed block of the second step, handed by the composed one.
-  have hlift2 : ∀ b, Handed (c.S + 8) s2.σ s3.σ (InRegions s2.blocks) m2 m3 b.1 b.2 →
+  have hlift2 : ∀ b : Region, Handed (c.S + 8) s2.σ s3.σ (InRegions s2.blocks) m2 m3 b.1 b.2 →
       Handed (c.S + 8) s1.σ s3.σ (InRegions s1.blocks) m1 m3 b.1 b.2 := by
     intro b hd
     refine ⟨hd.1, hd.2.1, fun i hi ↦ ?_⟩
@@ -159,8 +156,8 @@ theorem Step.trans (hon1 : On c s1 L1 m1) (hon2 : On c s2 L2 m2) (h1 : Step c s1
       · exact .inr (.inr h')
   · -- the blocks held
     have hb' := hb
-    simp only [List.mem_append, htn] at hb'
-    rcases hb' with ((hb3 | hbt) | hbt) | heb
+    rw [List.mem_append, List.mem_append, htn] at hb'
+    rcases hb' with (hb3 | hbt | hbt) | heb
     · rcases h2.handed b (by simp [hb3]) with hb2 | hd
       · rcases h1.handed b (by simp [hb2]) with hb1 | hd1
         · exact .inl hb1
