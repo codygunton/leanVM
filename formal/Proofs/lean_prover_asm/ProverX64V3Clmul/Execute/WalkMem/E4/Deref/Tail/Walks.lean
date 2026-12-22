@@ -43,7 +43,7 @@ address. -/
 
 /-- **A bump's leaf**: memory written only in `bumpLim`, the cell's count `cntS` and the largest
 count `maxS`. -/
-@[expose] public abbrev BumpLeaf (S : SState) : Prop :=
+public abbrev BumpLeaf (S : SState) : Prop :=
   writesWithin S bumpLim = true ∧ (∀ i < 4, findWrite 6 (24 + i) S.mem = some (E3.Set.cntS, i)) ∧
     ∀ i < 4, findWrite 2 (760 + i) S.mem = some (E3.Set.maxS, i)
 

@@ -93,30 +93,30 @@ variable [Host] {c : Ctx} {s : LS} {L : Nat} {m : MachineData}
 /-- **The cell `a` in register `r`, at a bump's cut** (`sCell r`): the environment with the cell's
 regions matches the machine. -/
 theorem On.cell_match (h : On c s L m) {a : Nat} (hlt : a < s.mem.used) (ha32 : a < 2 ^ 32)
-    {r : Reg64} (hr : reg m r = BitVec.ofNat 64 a) :
-    (c.env m (cellEx s.hm a) [5] 0).WFRo ∧ Match (c.env m (cellEx s.hm a) [5] 0) (sCell r) m := by
+    {r : Reg64} (hr : reg m r = BitVec.ofNat 64 a) (ret : BitVec 64) :
+    (c.env m (cellEx s.hm a) [5] ret).WFRo ∧ Match (c.env m (cellEx s.hm a) [5] ret) (sCell r) m := by
   have H := h.held
   have hpg : a < pageCells * s.mem.pages := Nat.lt_of_lt_of_le hlt H.mem.mem.usedLe
   have hpgi : a / pageCells < s.mem.pages := by
     rw [Nat.div_lt_iff_lt_mul (by decide), Nat.mul_comm]; exact hpg
-  have hb5 := cellEx_base5 (c := c) (s := s) m a [5] 0
-  have hb6 := cellEx_base6 (c := c) (s := s) m a [5] 0
-  have hr' : (c.env m (cellEx s.hm a) [5] 0).regs r = BitVec.ofNat 64 a := hr
-  have hptr : (c.env m (cellEx s.hm a) [5] 0).load 2 8 8 = s.hm.pt.ptr :=
+  have hb5 := cellEx_base5 (c := c) (s := s) m a [5] ret
+  have hb6 := cellEx_base6 (c := c) (s := s) m a [5] ret
+  have hr' : (c.env m (cellEx s.hm a) [5] ret).regs r = BitVec.ofNat 64 a := hr
+  have hptr : (c.env m (cellEx s.hm a) [5] ret).load 2 8 8 = s.hm.pt.ptr :=
     (mem_load (o := 8) H.mem.mem.pages.hdr.2).trans (by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq])
-  have hpgp : (c.env m (cellEx s.hm a) [5] 0).load 5 0 8 = s.hm.pg (a / pageCells) := by
+  have hpgp : (c.env m (cellEx s.hm a) [5] ret).load 5 0 8 = s.hm.pg (a / pageCells) := by
     refine (E1.load_of_wordAt ?_).trans (by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq])
     rw [hb5, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
     exact H.mem.mem.pages.ptr _ hpgi
   have hz : ∀ b : BitVec 64, b + BitVec.ofInt 64 0 = b := fun b ↦ BitVec.add_zero b
-  have htr : (Sym.un .trunc .W32 (.reg r)).eval (c.env m (cellEx s.hm a) [5] 0) =
+  have htr : (Sym.un .trunc .W32 (.reg r)).eval (c.env m (cellEx s.hm a) [5] ret) =
       BitVec.ofNat 64 a := by
     apply BitVec.eq_of_toNat_eq
-    show (UnOp.apply .trunc .W32 ((c.env m (cellEx s.hm a) [5] 0).regs r)).toNat = _
+    show (UnOp.apply .trunc .W32 ((c.env m (cellEx s.hm a) [5] ret).regs r)).toNat = _
     rw [hr']
     simp only [UnOp.apply, low, ext, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_ofNat]
     omega
-  refine ⟨h.cell_wf hpg 0, h.handler_match (by simp) (by simp) (by simp) (by simp) (fun p hp ↦ ?_)⟩
+  refine ⟨h.cell_wf hpg ret, h.handler_match (by simp) (by simp) (by simp) (by simp) (fun p hp ↦ ?_)⟩
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
   rcases hp with rfl | rfl
   · show (entryOf (.un .trunc .W32 (.reg r))).eval _ = _ + _
@@ -134,8 +134,8 @@ theorem On.cell_match (h : On c s L m) {a : Nat} (hlt : a < s.mem.used) (ha32 : 
 memory, direction flag and RSP `R`: the loop at `s` with the `Mem` bumped, a step from `m`, the
 locals and the frame above `R` kept. -/
 theorem On.bumpLeaf (h : On c s L m) {a : Nat} (hlt : a < s.mem.used)
-    (hcnt : (s.mem.cells a).count + 1 < 2 ^ 32) {S : SState} {st : MachineData}
-    (hm1 : Match (c.env m (cellEx s.hm a) [5] 0) S st) (hS : BumpLeaf S) {m' : MachineData}
+    (hcnt : (s.mem.cells a).count + 1 < 2 ^ 32) {ret : BitVec 64} {S : SState} {st : MachineData}
+    (hm1 : Match (c.env m (cellEx s.hm a) [5] ret) S st) (hS : BumpLeaf S) {m' : MachineData}
     (hd : m'.dmem = st.dmem) (hdf : m'.df = st.df) (hrsp : rspOf m' = c.R) :
     On c { s with mem := (s.mem.bump a).2 } L m' ∧ Step c s { s with mem := (s.mem.bump a).2 } [] m m' ∧
       KeepsLocals c false m m' ∧ ∀ p, InRange c.R walkFrame p → m'.dmem.get? p = m.dmem.get? p := by
@@ -144,21 +144,21 @@ theorem On.bumpLeaf (h : On c s L m) {a : Nat} (hlt : a < s.mem.used)
   have hpg : a < pageCells * s.mem.pages := Nat.lt_of_lt_of_le hlt H.mem.mem.usedLe
   have hpgi : a / pageCells < s.mem.pages := by
     rw [Nat.div_lt_iff_lt_mul (by decide), Nat.mul_comm]; exact hpg
-  have hwf := h.cell_wf hpg 0
-  have hb6 := cellEx_base6 (c := c) (s := s) m a [5] 0
+  have hwf := h.cell_wf hpg ret
+  have hb6 := cellEx_base6 (c := c) (s := s) m a [5] ret
   have hcell := H.mem.mem.pages.cell a hpg
-  have hcnt4 : (c.env m (cellEx s.hm a) [5] 0).load 6 24 4 = BitVec.ofNat 64 (s.mem.cells a).count := by
+  have hcnt4 : (c.env m (cellEx s.hm a) [5] ret).load 6 24 4 = BitVec.ofNat 64 (s.mem.cells a).count := by
     apply E1.load_of_wordAt; rw [hb6]; exact hcell.count
   have hcs32 : s.mem.counts < 2 ^ 32 := E1.wordAt_lt H.mem.mem.counts
-  have hmax4 : (c.env m (cellEx s.hm a) [5] 0).load 2 760 4 = BitVec.ofNat 64 s.mem.counts :=
+  have hmax4 : (c.env m (cellEx s.hm a) [5] ret).load 2 760 4 = BitVec.ofNat 64 s.mem.counts :=
     mem_load (o := 760) H.mem.mem.counts
   have hnw := h.frame_noWrap
   have hnwPg := (H.live _ (page_block hpg)).2.2
   have hnwM : NoWrap c.ma memBytes := h.fixed_noWrap (r := (c.ma, memBytes)) (by simp [Ctx.fixedRegs])
-  have hb6r : (c.env m (cellEx s.hm a) [5] 0).regions[6]? = some (cellAddr s.hm.pg a, 32) := rfl
-  have hb2r : (c.env m (cellEx s.hm a) [5] 0).regions[2]? = some (c.ma, memBytes) := rfl
-  have hb0r : (c.env m (cellEx s.hm a) [5] 0).regions[0]? = some (c.R - 8#64, frameBytes) := rfl
-  have hs : SameOutside m.dmem m'.dmem (LeafW c m (cellEx s.hm a) [5] 0 bumpLim) := by
+  have hb6r : (c.env m (cellEx s.hm a) [5] ret).regions[6]? = some (cellAddr s.hm.pg a, 32) := rfl
+  have hb2r : (c.env m (cellEx s.hm a) [5] ret).regions[2]? = some (c.ma, memBytes) := rfl
+  have hb0r : (c.env m (cellEx s.hm a) [5] ret).regions[0]? = some (c.R - 8#64, frameBytes) := rfl
+  have hs : SameOutside m.dmem m'.dmem (LeafW c m (cellEx s.hm a) [5] ret bumpLim) := by
     rw [hd]; exact hm1.sameOutside_within hwf hw
   -- The two words written.
   have hwc : WordAt m'.dmem (cellAddr s.hm.pg a + 24#64) 4 ((s.mem.cells a).count + 1) := by
@@ -173,8 +173,8 @@ theorem On.bumpLeaf (h : On c s L m) {a : Nat} (hlt : a < s.mem.used)
       rw [maxS_eval hcnt4 hcnt hmax4 hcs32, E1.toNat_ofNat_lt (by omega)]; omega)
     rwa [maxS_eval hcnt4 hcnt hmax4 hcs32, E1.toNat_ofNat_lt (by omega)] at this
   -- A written byte is the return slot's, the count's or the largest count's.
-  have hinW : ∀ p, LeafW c m (cellEx s.hm a) [5] 0 bumpLim p →
-      LeafW c m (cellEx s.hm a) [5] 0 [(0, 0, 8)] p ∨ InRange (c.ma + 760#64) 4 p ∨
+  have hinW : ∀ p, LeafW c m (cellEx s.hm a) [5] ret bumpLim p →
+      LeafW c m (cellEx s.hm a) [5] ret [(0, 0, 8)] p ∨ InRange (c.ma + 760#64) 4 p ∨
         InRange (cellAddr s.hm.pg a + 24#64) 4 p := by
     rintro p ⟨q, hq, b, sz, hb, h1, h2'⟩
     simp only [bumpLim, List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -205,7 +205,7 @@ theorem On.bumpLeaf (h : On c s L m) {a : Nat} (hlt : a < s.mem.used)
     fun p hp ↦ Hints.inRange_sub (o := 760) (by decide) hp
   -- The return slot: free frame bytes, off the `Mem`'s footprint.
   have hret := h.range_free (lo := 0) (hi := 8) (by decide)
-  have retF : ∀ p, LeafW c m (cellEx s.hm a) [5] 0 [(0, 0, 8)] p →
+  have retF : ∀ p, LeafW c m (cellEx s.hm a) [5] ret [(0, 0, 8)] p →
       InRange (c.R - 8#64) frameBytes p ∧ ¬ HeldReads c s p ∧ ¬ slotBytes c p := by
     rintro p ⟨q, hq, b, sz, hb, h1, h2'⟩
     simp only [List.mem_singleton] at hq
@@ -213,7 +213,7 @@ theorem On.bumpLeaf (h : On c s L m) {a : Nat} (hlt : a < s.mem.used)
     rw [hb0r, Option.some.injEq, Prod.mk.injEq] at hb
     obtain ⟨rfl, rfl⟩ := hb
     exact hret (by simpa using And.intro h1 h2')
-  have retNotFoot : ∀ p, LeafW c m (cellEx s.hm a) [5] 0 [(0, 0, 8)] p →
+  have retNotFoot : ∀ p, LeafW c m (cellEx s.hm a) [5] ret [(0, 0, 8)] p →
       ¬ memFoot c.ma s.hm s.mem p := fun p hp hf ↦ by
     obtain ⟨-, hn, -⟩ := retF p hp
     rcases hf with ⟨x, hx, hpx⟩ | ⟨hm0, hc⟩
