@@ -218,7 +218,7 @@ theorem branch (hpl : Placed ExecuteMem.code k) {oc od of : Nat}
     have hop := hA.op
     have hrun := runOp_jump_go c.plan s0.ks s0.mem s0.r oc od of hop.lt.1 hop.lt.2.1 hop.lt.2.2
       hA.kc hA.kd hA.kf
-    rw [if_neg (by simpa using hz)] at hrun
+    rw [ite_cond_eq_false _ _ (by simpa using hz)] at hrun
     obtain ⟨hle', hc'⟩ := counts_read3 hop.cnt.1 (s0.r.fp + oc) (s0.r.fp + od) (s0.r.fp + of)
     have hfp : s0.r.fp < 2 ^ 32 := E1.wordAt_lt hpre.on.held.fp
     refine .done _ (.inl ⟨hk1, .inl ⟨{ s' with r := { s'.r with pc := s0.r.pc + 1 } },
@@ -227,11 +227,11 @@ theorem branch (hpl : Placed ExecuteMem.code k) {oc od of : Nat}
       wordAt_keep h1232 fun p _ ↦ by rw [hd], ?_⟩⟩)
     · rw [hrun, hmem, hA.mem, hr, hks]; rfl
     · refine ⟨by rw [hmem, hA.mem]; exact hle', ?_, fun i ↦ ?_⟩
-      · show s'.mem.counts ≤ 30 * (s'.r.steps + 1)
-        rw [hmem, hA.mem, hr]
+      · show s'.mem.counts ≤ 30 * (s0.r.steps + 1)
+        rw [hmem, hA.mem]
         have := hop.cnt.2.1
         omega
-      · show s'.r.bytecodeCount i ≤ s'.r.steps + 1
+      · show s'.r.bytecodeCount i ≤ s0.r.steps + 1
         rw [hr]; exact hop.cnt.2.2.1 i
   · -- Else the jump's logarithms.
     have hnz : (s0.mem.read (s0.r.fp + oc)).1.c0 ≠ 0 := by
