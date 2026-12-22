@@ -165,6 +165,7 @@ theorem cof_iter (hp : Placed code k) {e w : Nat → Nat → Ymm} {n : Nat} (hn 
       reg st'.data .rax = raxAt (n + 1) ∧ (∀ r, r ≠ .rax → reg st'.data r = reg st.data r) ∧
       (∀ j < 8, lane64 (st'.data.zmms.get512 .mm12) j = lane64 (st.data.zmms.get512 .mm12) j) ∧
       (∀ j < 8, lane64 (st'.data.zmms.get512 .mm14) j = lane64 (st.data.zmms.get512 .mm14) j) ∧
+      st'.data.df = st.data.df ∧
       ∀ a, st'.data.dmem.get? a = if Chunk n (a - cBase st.data).toNat
         then some (cofByte e w (a - cBase st.data).toNat) else st.data.dmem.get? a) st := by
   set m := st.data with hmdef
@@ -248,7 +249,7 @@ theorem cof_iter (hp : Placed code k) {e w : Nat → Nat → Ymm} {n : Nat} (hn 
   -- The run.
   obtain ⟨hx, hrx, hregs, hz12, hz14⟩ := cof_out
   refine exec_at_ro (b91_at hp) cof.run hwf (fun _ h ↦ by rw [hx] at h; cases h) hpc hm
-    fun st' hm' hpc' ↦ .done _ ⟨?_, ?_, fun r hr ↦ ?_, fun j hj ↦ ?_, fun j hj ↦ ?_, fun a ↦ ?_⟩
+    fun st' hm' hpc' ↦ .done _ ⟨?_, ?_, fun r hr ↦ ?_, fun j hj ↦ ?_, fun j hj ↦ ?_, hm'.df, fun a ↦ ?_⟩
   -- Where it goes: back to `.LBB236_114` unless RAX reaches `0`.
   · rw [hx, Nat.add_assoc, b91_next] at hpc'
     simp only [PcOk, SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply] at hpc'
@@ -332,6 +333,7 @@ theorem cof_loop (hp : Placed code k) {e w : Nat → Nat → Ymm} (st : MachineS
       reg st'.data .rax = raxAt 16 ∧ (∀ r, r ≠ .rax → reg st'.data r = reg st.data r) ∧
       (∀ j < 8, lane64 (st'.data.zmms.get512 .mm12) j = lane64 (st.data.zmms.get512 .mm12) j) ∧
       (∀ j < 8, lane64 (st'.data.zmms.get512 .mm14) j = lane64 (st.data.zmms.get512 .mm14) j) ∧
+      st'.data.df = st.data.df ∧
       ∀ a, st'.data.dmem.get? a = if (a - cBase st.data).toNat < 4096
         then some (cofByte e w (a - cBase st.data).toNat) else st.data.dmem.get? a) st := by
   set m0 := st.data with hm0
@@ -341,10 +343,10 @@ theorem cof_loop (hp : Placed code k) {e w : Nat → Nat → Ymm} (st : MachineS
     (∀ r, r ≠ .rax → reg s.data r = reg m0 r) ∧
     (∀ j < 8, lane64 (s.data.zmms.get512 .mm12) j = lane64 (m0.zmms.get512 .mm12) j) ∧
     (∀ j < 8, lane64 (s.data.zmms.get512 .mm14) j = lane64 (m0.zmms.get512 .mm14) j) ∧
-    ∀ a, s.data.dmem.get? a = if (a - cBase m0).toNat < 4096 ∧ (a - cBase m0).toNat % 512 / 32 < n
+    s.data.df = m0.df ∧ ∀ a, s.data.dmem.get? a = if (a - cBase m0).toNat < 4096 ∧ (a - cBase m0).toNat % 512 / 32 < n
       then some (cofByte e w (a - cBase m0).toNat) else m0.dmem.get? a
-  refine loop I (fun t s ⟨n, ht, hn, hpc, hrax, hregs, h12, h14, hmem⟩ ↦ ?_)
-    ⟨0, rfl, by omega, hpc, hrax, fun _ _ ↦ rfl, fun _ _ ↦ rfl, fun _ _ ↦ rfl, fun a ↦ by simp [hm0]⟩
+  refine loop I (fun t s ⟨n, ht, hn, hpc, hrax, hregs, h12, h14, hdf, hmem⟩ ↦ ?_)
+    ⟨0, rfl, by omega, hpc, hrax, fun _ _ ↦ rfl, fun _ _ ↦ rfl, fun _ _ ↦ rfl, rfl, fun a ↦ by simp [hm0]⟩
   have hcB : cBase s.data = cBase m0 := by simp only [cBase, hregs .r15 (by decide)]
   have hin' : CofIn s.data e w := by
     refine hin.congr (hregs .rsp (by decide)) (hregs .r15 (by decide))
@@ -354,7 +356,7 @@ theorem cof_loop (hp : Placed code k) {e w : Nat → Nat → Ymm} (st : MachineS
     split
     · rfl
     · exact hin.cMap i hi
-  refine (cof_iter hp hn s hpc hin' hrax).mono fun s' ⟨hpc', hrax', hregs', h12', h14', hmem'⟩ ↦ ?_
+  refine (cof_iter hp hn s hpc hin' hrax).mono fun s' ⟨hpc', hrax', hregs', h12', h14', hdf', hmem'⟩ ↦ ?_
   have hcomb : ∀ a, s'.data.dmem.get? a = if (a - cBase m0).toNat < 4096 ∧
       (a - cBase m0).toNat % 512 / 32 < n + 1
       then some (cofByte e w (a - cBase m0).toNat) else m0.dmem.get? a := by
@@ -365,11 +367,13 @@ theorem cof_loop (hp : Placed code k) {e w : Nat → Nat → Ymm} (st : MachineS
     (hregs' r hr).trans (hregs r hr)
   by_cases h16 : n + 1 = 16
   · refine .inl ⟨by rw [hpc', ite_eq_left h16], by rw [hrax', h16], hregs'',
-      fun j hj ↦ (h12' j hj).trans (h12 j hj), fun j hj ↦ (h14' j hj).trans (h14 j hj), fun a ↦ ?_⟩
+      fun j hj ↦ (h12' j hj).trans (h12 j hj), fun j hj ↦ (h14' j hj).trans (h14 j hj),
+      hdf'.trans hdf, fun a ↦ ?_⟩
     rw [hcomb a]
     split_ifs <;> first | rfl | omega
   · exact .inr ⟨t - 1, by omega, n + 1, by omega, by omega, by rw [hpc', ite_eq_right h16],
-      hrax', hregs'', fun j hj ↦ (h12' j hj).trans (h12 j hj), fun j hj ↦ (h14' j hj).trans (h14 j hj), hcomb⟩
+      hrax', hregs'', fun j hj ↦ (h12' j hj).trans (h12 j hj), fun j hj ↦ (h14' j hj).trans (h14 j hj),
+      hdf'.trans hdf, hcomb⟩
 
 end
 

@@ -167,10 +167,10 @@ theorem cof_step (hp : Placed code k) (hh : half < 2) (st : MachineState)
       AtCut lay (T92 half) V st'.data ∧ Keeps lay V st.data st'.data) st := by
   have hin := cof_in hh hA
   have hrax : reg st.data .rax = raxAt 0 := (hA.reg (t91_rax half hh)).trans rfl
-  refine (cof_loop hp st hpc hin hrax).mono fun st' ⟨hpc', hrax', hregs, h12, h14, hmem⟩ ↦
+  refine (cof_loop hp st hpc hin hrax).mono fun st' ⟨hpc', hrax', hregs, h12, h14, hdf, hmem⟩ ↦
     ⟨hpc', ?_⟩
   obtain ⟨hnw0, hnw1, hap, hmap0, hmap1⟩ := lay_facts hA
-  have hat : lay.at st'.data = lay.at st.data := by
+  have hat : lay.at st'.data V = lay.at st.data V := by
     have h1 := hregs .rsp (by decide)
     have h2 := hregs .r15 (by decide)
     simp only [NativeRustcX64.reg] at h1 h2
@@ -209,7 +209,8 @@ theorem cof_step (hp : Placed code k) (hh : half < 2) (st : MachineState)
       disjointOf := fun r r' b b' n n' hro hne h1 h2 ↦
         hA.1.disjointOf r r' b b' n n' hro hne (hreg ▸ h1) (hreg ▸ h2) }
   refine ⟨AtCut.of hwf (fun p hp ↦ ?_) (fun w hw i hi ↦ ?_) (fun p hp ↦ ?_) (fun q hq ↦ ?_),
-    And.intro hat fun a ha ↦ hout a fun hlt ↦ ?_⟩
+    ⟨hat, fun a ha ↦ hout a fun hlt ↦ ?_, fun r b n hb hr i hi ↦ hout _ ?_, hkept, hdf,
+      hregs .rbp (by decide)⟩⟩
   -- The registers: RAX `0`, the others kept.
   · simp only [T92, afterCof, List.mem_append, List.mem_filter, List.mem_singleton] at hp
     rcases hp with ⟨hp, hne⟩ | rfl
@@ -261,7 +262,13 @@ theorem cof_step (hp : Placed code k) (hh : half < 2) (st : MachineState)
   · refine ha 1 (reg st.data .r15) 30016 rfl ?_
     rw [BitVec.toNat_sub, hcB] at hlt
     omega
-
+  -- The tables are outside the cofactors.
+  · have hr' : r = 2 ∨ r = 3 := by simpa [lay] using hr
+    have hb' : (lay.env st.data V).base r = b := Env.base_eq hb
+    have hn : n = 16 := by rcases hr' with rfl | rfl <;> simp [Layout.env, Layout.at, lay] at hb <;> exact hb.2.symm
+    subst hn
+    have := hfar r i (.inr (.inr ⟨hr', hi⟩))
+    rwa [hb'] at this
 end
 
 end

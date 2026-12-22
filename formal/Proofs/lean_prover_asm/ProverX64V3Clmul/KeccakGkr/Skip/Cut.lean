@@ -40,16 +40,19 @@ def closedB : Sym → Bool
 
 /-! ## Layouts and templates -/
 
-/-- Where a region lies: at a register's value at the cut, or at a label. -/
+/-- Where a region lies: at a register's value at the cut, at a label, or at a variable's value
+(a region behind a pointer the cut's memory holds, the pointer's word a template's `.ptr`). -/
 inductive Base
   | reg (r : Reg64)
   | label (l : Label)
+  | var (i : Nat)
   deriving DecidableEq
 
-/-- The address of a base in a machine state. -/
-def Base.addr [Kraken.Labels] (m : MachineData) : Base → BitVec 64
+/-- The address of a base in a machine state, with the variables `V`. -/
+def Base.addr [Kraken.Labels] (m : MachineData) (V : Nat → BitVec 64) : Base → BitVec 64
   | .reg r => m.regs.get64 r
   | .label l => (Kraken.Labels.label! l).toBitVec
+  | .var i => V i
 
 /-- The regions of a stretch of code (each its base and size), the read-only ones, the regions'
 alignments `(r, n)` (`n` a power of two) and the candidate words `(r, off, n)` of a projection. -/
@@ -59,19 +62,20 @@ structure Layout where
   aligns : List (Nat × Nat)
   cands : List (Nat × Nat × Nat)
 
-/-- The regions placed in a machine state. -/
-def Layout.at [Kraken.Labels] (L : Layout) (m : MachineData) : List (BitVec 64 × Nat) :=
-  L.regions.map fun p => (p.1.addr m, p.2)
+/-- The regions placed in a machine state, with the variables `V`. -/
+def Layout.at [Kraken.Labels] (L : Layout) (m : MachineData) (V : Nat → BitVec 64) :
+    List (BitVec 64 × Nat) :=
+  L.regions.map fun p => (p.1.addr m V, p.2)
 
 /-- The environment of a cut: the machine `m`, the regions placed in it, the variables `V`. -/
 def Layout.env [Kraken.Labels] (L : Layout) (m : MachineData) (V : Nat → BitVec 64) : Env :=
-  { Env.ofMachine m (L.at m) V with roRegions := L.ro }
+  { Env.ofMachine m (L.at m V) V with roRegions := L.ro }
 
 /-- The labels at regions' bases. -/
 def Layout.labels (L : Layout) : List (Label × Nat) :=
   L.regions.zipIdx.filterMap fun p => match p.1.1 with
     | .label l => some (l, p.2)
-    | .reg _ => none
+    | _ => none
 
 /-- What a cut knows: registers, memory words and vector registers, their values closed. -/
 structure CutT where
@@ -96,7 +100,7 @@ base. -/
 def Layout.basesOk (L : Layout) (B : CutT) : Bool :=
   L.regions.zipIdx.all fun p => match p.1.1 with
     | .reg r => B.regs.lookup r == some (.ptr p.2 0)
-    | .label _ => true
+    | _ => true
 
 /-- A register of a template at a leaf: closed, and the leaf's. -/
 def regOk (S : SState) (p : Reg64 × Sym) : Bool := closedB p.2 && S.reg p.1 == some p.2
@@ -145,6 +149,11 @@ termination_by ws ks => ws.length + ks.length
 def wordsOk (L : Layout) (S : SState) (ws : List Write) : Bool :=
   if sortedB S.known then fastWords L S ws S.known else ws.all (wordOk L S)
 
+/-- A leaf's writes are inside the layout's writable regions, and RBP is the cut's. -/
+def leafOk (L : Layout) (S : SState) : Bool :=
+  (S.mem.all fun w ↦ !(L.ro.contains w.r) && (L.regions[w.r]?.any fun p ↦ decide (w.off + w.n ≤ p.2))) &&
+    S.reg .rbp == some (.reg .rbp)
+
 /-- **Template `B` holds at a leaf `S`.** -/
 def edgeOk (L : Layout) (S : SState) (B : CutT) : Bool :=
   L.basesOk B && B.regs.all (regOk S) && wordsOk L S B.words && B.vregs.all (vregOk S)
@@ -189,7 +198,7 @@ def runChain (L : Layout) (code : List Directive) (jt : List (Nat × Nat)) (cuts
   | T, i, s :: ss =>
     match run code jt cuts i (L.S T) with
     | some [lf] =>
-      if edgeOk L lf.S (proj L lf.S) then
+      if edgeOk L lf.S (proj L lf.S) && leafOk L lf.S then
         match s, lf.stop with
         | .at, .at j => runChain L code jt cuts (proj L lf.S) j ss
         | .jmp t l j, .jmpAt t' =>
@@ -357,7 +366,7 @@ variable [Kraken.Labels] {L : Layout} {A B T : CutT} {V : Nat → BitVec 64} {S 
   {mA mB : MachineData}
 
 theorem Layout.env_regions (L : Layout) (m : MachineData) (V : Nat → BitVec 64) :
-    (L.env m V).regions = L.at m := rfl
+    (L.env m V).regions = L.at m V := rfl
 
 theorem Layout.env_vars (L : Layout) (m : MachineData) (V : Nat → BitVec 64) :
     (L.env m V).vars = V := rfl
@@ -368,6 +377,7 @@ theorem Layout.base_label (L : Layout) {m : MachineData} {V : Nat → BitVec 64}
   obtain ⟨⟨⟨b, n⟩, i⟩, hmem, hq⟩ := List.mem_filterMap.mp hp
   cases b with
   | reg r => cases hq
+  | var i => cases hq
   | label l =>
     cases hq
     have hi := List.mem_zipIdx_iff_getElem?.mp hmem
@@ -376,7 +386,7 @@ theorem Layout.base_label (L : Layout) {m : MachineData} {V : Nat → BitVec 64}
 
 /-- At a leaf where the template's bases hold, the regions are where they were. -/
 theorem Layout.at_eq (hm : Match (L.env mA V) S mB) (hb : L.basesOk B = true)
-    (hr : B.regs.all (regOk S) = true) : L.at mB = L.at mA := by
+    (hr : B.regs.all (regOk S) = true) : L.at mB V = L.at mA V := by
   unfold Layout.at
   refine List.ext_getElem (by simp) fun i h1 h2 ↦ ?_
   simp only [List.getElem_map]
@@ -387,6 +397,7 @@ theorem Layout.at_eq (hm : Match (L.env mA V) S mB) (hb : L.basesOk B = true)
   obtain ⟨b, n⟩ := p
   cases b with
   | label l => rfl
+  | var j => rfl
   | reg r =>
     simp only [beq_iff_eq] at hb'
     have hmem : (r, Sym.ptr i 0) ∈ B.regs := mem_of_lookup (fun _ _ ↦ Reg64.eq_of_beq) hb'
@@ -411,7 +422,7 @@ theorem AtCut.of {T : CutT} {m : MachineData} (hwf : (L.env m V).WFRo)
       (L.aligns.map fun p => alignFact p.1 p.2)) m := by
     refine match_ofMachine_ro ?_ (Cfg.allOf_of_forall hreg)
       (Cfg.allOf_of_forall fun p hp ↦ L.base_label hp) (Cfg.allOf_of_forall fun p hp ↦ ?_) trivial
-    · show RegionsOk (L.regions.map (·.2)) (L.at m)
+    · show RegionsOk (L.regions.map (·.2)) (L.at m V)
       unfold Layout.at
       generalize L.regions = rs
       induction rs with
@@ -450,7 +461,7 @@ theorem AtCut.align {T : CutT} {m : MachineData} (h : AtCut L T V m) {q : Nat ×
   h.2.bounds _ _ (List.mem_map.mpr ⟨q, hq, rfl⟩)
 
 /-- Two machines whose regions are at the same places: closed values are the same in both. -/
-theorem eval_closed_at {m m' : MachineData} (hat : L.at m' = L.at m) {s : Sym}
+theorem eval_closed_at {m m' : MachineData} (hat : L.at m' V = L.at m V) {s : Sym}
     (hs : closedB s = true) : s.eval (L.env m' V) = s.eval (L.env m V) :=
   eval_closed (e1 := L.env m' V) (e2 := L.env m V) rfl hat s hs
 
@@ -493,7 +504,7 @@ theorem AtCut.edge (hA : AtCut L A V mA) (hm : Match (L.env mA V) S mB)
     | some p =>
     obtain ⟨bs, sz⟩ := p
     simp only [hrw, Option.any_some, decide_eq_true_eq] at hreg'
-    have hR : (L.env mA V).regions[w.r]? = some (bs.addr mA, sz) := by
+    have hR : (L.env mA V).regions[w.r]? = some (bs.addr mA V, sz) := by
       simp only [Layout.env_regions, Layout.at, List.getElem?_map, hrw, Option.map_some]
     show mB.dmem.get? _ = _
     rw [hbase, Env.base_eq hR, hmK.mem w.r _ sz hR (w.off + i) (by omega),
@@ -513,31 +524,85 @@ section
 variable [Host] {code : List Directive} {k : Nat} {jt : List (Nat × Nat)} {cuts : List Nat}
   {L : Layout} {V : Nat → BitVec 64}
 
-/-- What a chain keeps from `m` to `m'`: the regions where they were, the memory outside them. -/
+/-- What a chain keeps from `m` to `m'`: the regions where they were, the memory outside them and
+in the read-only regions, the mapped bytes, the direction flag and RBP. -/
 @[expose] def Keeps (L : Layout) (V : Nat → BitVec 64) (m m' : MachineData) : Prop :=
-  L.at m' = L.at m ∧ ∀ a, (L.env m V).Outside a → m'.dmem.get? a = m.dmem.get? a
+  L.at m' V = L.at m V ∧ (∀ a, (L.env m V).Outside a → m'.dmem.get? a = m.dmem.get? a) ∧
+    (∀ r b n, (L.env m V).regions[r]? = some (b, n) → r ∈ L.ro → ∀ i < n,
+      m'.dmem.get? (b + BitVec.ofNat 64 i) = m.dmem.get? (b + BitVec.ofNat 64 i)) ∧
+    Kept m.dmem m'.dmem ∧ m'.df = m.df ∧ m'.regs.get64 .rbp = m.regs.get64 .rbp
+
+theorem Keeps.refl (m : MachineData) : Keeps L V m m :=
+  ⟨rfl, fun _ _ ↦ rfl, fun _ _ _ _ _ _ _ ↦ rfl, fun _ h ↦ h, rfl, rfl⟩
 
 theorem Keeps.trans {m m' m'' : MachineData} (h : Keeps L V m m') (h' : Keeps L V m' m'') :
     Keeps L V m m'' := by
-  refine ⟨h'.1.trans h.1, fun a ha ↦ ?_⟩
-  have ha' : (L.env m' V).Outside a := by
-    unfold Env.Outside at ha ⊢
-    rwa [Layout.env_regions, h.1]
-  rw [h'.2 a ha', h.2 a ha]
+  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h
+  obtain ⟨h1', h2', h3', h4', h5', h6'⟩ := h'
+  refine ⟨h1'.trans h1, fun a ha ↦ ?_, fun r b n hb hr i hi ↦ ?_, fun a ha ↦ h4' a (h4 a ha),
+    h5'.trans h5, h6'.trans h6⟩
+  · have ha' : (L.env m' V).Outside a := by
+      unfold Env.Outside at ha ⊢
+      rwa [Layout.env_regions, h1]
+    rw [h2' a ha', h2 a ha]
+  · have hb' : (L.env m' V).regions[r]? = some (b, n) := by rw [Layout.env_regions, h1]; exact hb
+    rw [h3' r b n hb' hr i hi, h3 r b n hb hr i hi]
+
+/-- **No write in a read-only region**: its bytes are the cut's. -/
+theorem ro_kept {env : Env} {S : SState} {m' : MachineData} (hwf : env.WFRo)
+    (hm : Match env S m')
+    (hS : ∀ w ∈ S.mem, w.r ∉ env.roRegions ∧ ∃ b sz, env.regions[w.r]? = some (b, sz) ∧ w.off + w.n ≤ sz)
+    {r : Nat} {b : BitVec 64} {n : Nat} (hb : env.regions[r]? = some (b, n)) (hr : r ∈ env.roRegions)
+    {i : Nat} (hi : i < n) : m'.dmem.get? (b + BitVec.ofNat 64 i) = env.mem0.get? (b + BitVec.ofNat 64 i) := by
+  refine hm.get?_mem0_ro hwf ?_
+  rintro ⟨w, hw, b', sz', hR', h1, h2⟩
+  obtain ⟨hro, b'', sz'', hR'', hle⟩ := hS w hw
+  rw [hR'] at hR''
+  cases hR''
+  have hne : w.r ≠ r := fun h ↦ hro (h ▸ hr)
+  have hd := hwf.disjointOf w.r r b' b sz' n hro hne hR' hb
+  have hnb := hwf.noWrap r b n hb
+  rw [toNat_add_ofNat _ _ (by omega)] at h1 h2
+  omega
+
+theorem leafOk_mem {S : SState} {m : MachineData} (h : leafOk L S = true) :
+    ∀ w ∈ S.mem, w.r ∉ (L.env m V).roRegions ∧
+      ∃ b sz, (L.env m V).regions[w.r]? = some (b, sz) ∧ w.off + w.n ≤ sz := by
+  intro w hw
+  simp only [leafOk, Bool.and_eq_true] at h
+  have h' := List.all_eq_true.mp h.1 w hw
+  simp only [Bool.and_eq_true, Bool.not_eq_true', List.contains_eq_mem, decide_eq_false_iff_not] at h'
+  obtain ⟨hro, hreg⟩ := h'
+  refine ⟨hro, ?_⟩
+  cases hr : L.regions[w.r]? with
+  | none => simp [hr] at hreg
+  | some p =>
+    simp only [hr, Option.any_some, decide_eq_true_eq] at hreg
+    exact ⟨p.1.addr m V, p.2, by simp [Layout.env_regions, Layout.at, hr], hreg⟩
+
+/-- **The edge's keeping**: at a leaf of a walk from a cut, whose writes are in writable regions, what
+a chain keeps is kept. -/
+theorem leaf_keeps {A B : CutT} {S : SState} {mA mB : MachineData}
+    (hA : AtCut L A V mA) (hm : Match (L.env mA V) S mB) (hedge : edgeOk L S B = true)
+    (hleaf : leafOk L S = true) : Keeps L V mA mB := by
+  have hl := hleaf
+  simp only [leafOk, Bool.and_eq_true, beq_iff_eq] at hl
+  simp only [edgeOk, Bool.and_eq_true] at hedge
+  exact ⟨Layout.at_eq hm hedge.1.1.1 hedge.1.1.2, fun a ha ↦ (hm.outside a ha).trans rfl,
+    fun r b n hb hr i hi ↦ ro_kept hA.1 hm (leafOk_mem hleaf) hb hr hi, hm.kept_ro hA.1, hm.df,
+    hm.regs .rbp _ hl.2⟩
 
 /-- **One walk of a chain**: a walk from template `T` at `i` with one leaf, at whose state the projection holds, and whose stop puts the machine at `j`. -/
 theorem walk_one (hp : Placed code k) {T : CutT} {i j : Nat} {lf : Leaf}
     (hrun : run code jt cuts i (L.S T) = some [lf])
-    (hedge : edgeOk L lf.S (proj L lf.S) = true) (hret : ∀ env, lf.stop.RetOk env k)
+    (hedge : edgeOk L lf.S (proj L lf.S) = true) (hleaf : leafOk L lf.S = true)
+    (hret : ∀ env, lf.stop.RetOk env k)
     (hstop : ∀ env st', env.vars = V → lf.stop.Ok env k st' → st'.pc = Host.addrOf (k + j))
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + i)) (hA : AtCut L T V st.data) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + j) ∧
       AtCut L (proj L lf.S) V st'.data ∧ Keeps L V st.data st'.data) st := by
   refine walk_then hp hrun hA.1 ⟨hret _, trivial⟩ hpc hA.2 ⟨fun st' ⟨hm, _, hok⟩ ↦ .done _ ?_, trivial⟩
-  have hB := hA.edge hm hedge
-  simp only [edgeOk, Bool.and_eq_true] at hedge
-  exact ⟨hstop _ _ rfl hok, hB, Layout.at_eq hm hedge.1.1.1 hedge.1.1.2,
-    fun a ha ↦ (hm.outside a ha).trans rfl⟩
+  exact ⟨hstop _ _ rfl hok, hA.edge hm hedge, leaf_keeps hA hm hedge hleaf⟩
 
 /-- **A chain of walks**: from template `T` at directive `i`, the machine reaches the chain's last
 template at its directive, keeping the regions and the memory outside them. -/
@@ -550,13 +615,15 @@ theorem chain_ok (hp : Placed code k) :
   | [], T, i, Te, ie, st, h, _, hpc, hA => by
     simp only [runChain, Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
-    exact .done _ ⟨hpc, hA, rfl, fun _ _ ↦ rfl⟩
+    exact .done _ ⟨hpc, hA, Keeps.refl _⟩
   | s :: ss, T, i, Te, ie, st, h, hJ, hpc, hA => by
     unfold runChain at h
     split at h
     · rename_i lf hrun
       split at h
-      · rename_i hedge
+      · rename_i hc
+        simp only [Bool.and_eq_true] at hc
+        obtain ⟨hedge, hleaf⟩ := hc
         -- The next walks, from the projection at `j`.
         have hnext : ∀ j, runChain L code jt cuts (proj L lf.S) j ss = some (Te, ie) →
             JumpsOk V ss → (∀ env, lf.stop.RetOk env k) →
@@ -564,7 +631,7 @@ theorem chain_ok (hp : Placed code k) :
             Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + ie) ∧
               AtCut L Te V st'.data ∧ Keeps L V st.data st'.data) st := by
           intro j hc hJ' hret hstop
-          refine (walk_one hp hrun hedge hret hstop hpc hA).bind fun st1 ⟨hpc1, hA1, hk1⟩ ↦ ?_
+          refine (walk_one hp hrun hedge hleaf hret hstop hpc hA).bind fun st1 ⟨hpc1, hA1, hk1⟩ ↦ ?_
           exact (chain_ok hp ss _ j st1 hc hJ' hpc1 hA1).mono fun st2 ⟨h1, h2, hk2⟩ ↦
             ⟨h1, h2, hk1.trans hk2⟩
         split at h
