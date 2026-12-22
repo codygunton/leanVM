@@ -25,8 +25,9 @@ buckets, rounded up to 16 bytes, then its control bytes (`fallible_with_capacity
 - `RawTableAt size enc d a ctrl t`: memory `d` holds `t` at `a`, each full bucket's entry as the bytes
   `enc k v` of the copy's `T`.
 - `RehashSpecFor`, `InsertSpecFor`: the contracts of a copy of `reserve_rehash` and of
-  `HashMap::insert`, over the entry's size, encoding and hasher; the copy's own facts (how its
-  arguments sit in registers, what its hasher reads) are the `extra` and `args` parameters.
+  `HashMap::insert`, over the entry's size, encoding and hasher; the constant pools the copy reads
+  (`ps`, `PoolsAt`) and its own facts (how its arguments sit in registers, what its hasher reads)
+  are the `ps`, `extra` and `args` parameters.
 
 `ProverAsm.Model.Segments.RawTable` is the `u32`-keyed, `Fold`-hashed instance this generalizes.
 -/
@@ -201,18 +202,29 @@ def FallibleCapSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 
 variable {K V : Type} [DecidableEq K]
 
+/-- The constant pools `ps` (label, bytes) hold their bytes, each 16-aligned (the code reads them by
+`vmovdqa`). -/
+def PoolsAt [Kraken.Labels] (d : DataMem) (ps : List (Label × List UInt8)) : Prop :=
+  ∀ p ∈ ps, BytesAt d (Kraken.label! p.1).toBitVec p.2 ∧ (Kraken.label! p.1).toBitVec.toNat % 16 = 0
+
+/-- The constant pools' regions: each label's address and its byte count. -/
+def poolRegions [Kraken.Labels] (ps : List (Label × List UInt8)) : List Region :=
+  ps.map fun p ↦ ((Kraken.label! p.1).toBitVec, p.2.length)
+
 /-- **A table a call may grow**, at RDI, holding `mp` under `hash`, with the runtime at `σ` and `S`
 bytes of stack: the direction flag clear; the runtime's precondition; the table's bytes and its
-map; its block live; the header, the stack and what the table reads pairwise apart; the header not
-the runtime's and apart from its GOT slots; and the copy's own facts `extra`. -/
+map; its block live; the constant pools `ps` the copy reads at their labels; the header, the
+stack, what the table reads and the pools pairwise apart; the header and the pools not the
+runtime's, the header apart from its GOT slots; and the copy's own facts `extra`. -/
 def TablePre [Kraken.Labels] (size : Nat) (enc : K → V → List UInt8) (hash : K → Nat)
-    (extra : MachineData → Prop) (rt : Runtime) (S : Nat) (σ : RtState) (ctrl : BitVec 64)
-    (t : RawTable K V) (mp : K → Option V) (m : MachineData) : Prop :=
+    (ps : List (Label × List UInt8)) (extra : MachineData → Prop) (rt : Runtime) (S : Nat)
+    (σ : RtState) (ctrl : BitVec 64) (t : RawTable K V) (mp : K → Option V) (m : MachineData) :
+    Prop :=
   let a := reg m .rdi
   m.df = false ∧ RtPre rt S σ m ∧ RawTableAt size enc m.dmem a ctrl t ∧ t.Rep hash mp ∧
-    BlocksLive σ m.dmem (block size ctrl t.mask) ∧
-    Disjoint ((a, 32) :: stackRegion m S :: regions size ctrl t.mask) ∧ NotOwned σ [(a, 32)] ∧
-    GotApart a 32 ∧ extra m
+    BlocksLive σ m.dmem (block size ctrl t.mask) ∧ PoolsAt m.dmem ps ∧
+    Disjoint ((a, 32) :: stackRegion m S :: regions size ctrl t.mask ++ poolRegions ps) ∧
+    NotOwned σ ((a, 32) :: poolRegions ps) ∧ GotApart a 32 ∧ extra m
 
 /-- **The table at RDI, regrown or rehashed, holds `mp'`** from `m` to `m'`, with at least `add`
 entries to grow into: the runtime goes to some `σ'`, memory changes only in the header and the old
@@ -237,17 +249,18 @@ hasher, Infallible)`, `add` folded into the copy): for entries of `size` bytes e
 hashed by `hash`, the table at RDI grown or rehashed in place to hold the same map with room for
 `add` more entries. If the size overflows or the allocation fails, the run reaches a stop entry. -/
 def RehashSpecFor [Host] (sym : Label) (size add : Nat) (enc : K → V → List UInt8)
-    (hash : K → Nat) (extra : MachineData → Prop) (rt : Runtime) (S : Nat) : Prop :=
+    (hash : K → Nat) (ps : List (Label × List UInt8)) (extra : MachineData → Prop) (rt : Runtime)
+    (S : Nat) : Prop :=
   ∀ σ ctrl (t : RawTable K V) mp, SpecOrStop (Kraken.label! sym)
-    (TablePre size enc hash extra rt S σ ctrl t mp) (TablePost size enc hash add rt S σ ctrl t mp)
+    (TablePre size enc hash ps extra rt S σ ctrl t mp) (TablePost size enc hash add rt S σ ctrl t mp)
 
 /-- **The contract of `HashMap::insert`'s copy `sym`**: the key and value `args m` (as the copy
 takes them) inserted into the table at RDI, the old value, if any, returned as `ret` says. -/
 def InsertSpecFor [Host] (sym : Label) (size : Nat) (enc : K → V → List UInt8) (hash : K → Nat)
-    (extra : MachineData → Prop) (args : MachineData → K × V)
+    (ps : List (Label × List UInt8)) (extra : MachineData → Prop) (args : MachineData → K × V)
     (ret : Option V → MachineData → Prop) (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ ctrl (t : RawTable K V) mp, SpecOrStop (Kraken.label! sym)
-    (TablePre size enc hash extra rt S σ ctrl t mp)
+    (TablePre size enc hash ps extra rt S σ ctrl t mp)
     (fun m m' ↦ TablePost size enc hash 0 rt S σ ctrl t
       (fun k ↦ if k = (args m).1 then some (args m).2 else mp k) m m' ∧ ret (mp (args m).1) m')
 
@@ -268,11 +281,18 @@ def enc32 (k : UInt32) (v : Vector UInt8 28) : List UInt8 := u32Bytes k ++ v.toL
 def linksRehashLabel : Label :=
   "_RINvMs6_NtCs3BTM885nGDo_9hashbrown3rawINtB6_8RawTableTmINtNtCsgFX3jaOk65H_5alloc3vec3VecmEEE14reserve_rehashNCINvNtB8_3map11make_hashermBR_INtNtCskADBYZwJmSU_4core4hash18BuildHasherDefaultNtNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu7execute4FoldEE0EB36_"
 
+/-- The links' `reserve_rehash` constant pool, `.LCPI275_0`: sixteen `DELETED` bytes, which its
+in-place rehash ors into the control bytes (`prepare_rehash_in_place`). -/
+def linksPoolLabel : Label := ".LCPI275_0"
+
+/-- The constant pools the links' `reserve_rehash` reads. -/
+def linksPools : List (Label × List UInt8) := [(linksPoolLabel, List.replicate 16 ctrlDeleted)]
+
 /-- **The links' `reserve_rehash` contract**: one more entry, for the 32-byte entries of
 `(u32, Vec<u32>)` hashed by `Fold`. -/
 def LinksRehashSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   RehashSpecFor (K := UInt32) (V := Vector UInt8 28) linksRehashLabel 32 1 enc32 foldHash32
-    (fun _ ↦ True) rt S
+    linksPools (fun _ ↦ True) rt S
 
 end
 
