@@ -215,9 +215,9 @@ structure SegWalkPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (
 runtime goes to `σ'`, memory changing only in what the walk writes (`WalkW`), the runtime owning
 no byte it did not own but the blocks `bl` (those the walk frees) and unmapped ones, the direction
 flag clear; the objects hold a state (the walk's end if it returned) and own `bl'`, the live blocks
-`bl` swapped for `bl'` and the error's `eb` (pairwise apart), each new one handed out; the result
-is `Ok(b)` (`-1`,
-then `b`) or an error owning `eb` (`ErrAt`); the segment's own cells hold the end's memory's. -/
+`bl` swapped for `bl'` and the error's `eb` (pairwise apart, none empty), each new one handed out;
+the result is `Ok(b)` (`-1`, then `b`) or an error owning `eb` (`ErrAt`); the segment's own cells
+hold the end's memory's. -/
 def SegWalkPost [Kraken.Labels] {T : Type} [GPowTable T] [SharedGPowTable T] (K : WalkKit T)
     (rt : Runtime) (S : Nat) (σ : RtState) (plan : Plan) (x : WalkState T × SegOut) (stop : Stop)
     (pg : Nat → BitVec 64) (pgt ga : BitVec 64) (n : Nat) (bl : List Region)
@@ -228,7 +228,7 @@ def SegWalkPost [Kraken.Labels] {T : Type} [GPowTable T] [SharedGPowTable T] (K 
     RtPost rt S σ σ' (WalkW m bl x.2.2.1 pg n) m m' ∧ m'.df = false ∧
     (∀ q, σ'.own q → σ.own q ∨ (m.dmem.get? q).isNone ∨ InRegions bl q) ∧
     ObjsAt K m'.dmem (reg m .rcx) (reg m .rdx) (reg m .r8) pgt ga n y bl' ∧
-    LiveSwap σ σ' bl (bl' ++ eb) ∧ Disjoint (bl' ++ eb) ∧
+    LiveSwap σ σ' bl (bl' ++ eb) ∧ Disjoint (bl' ++ eb) ∧ (∀ b ∈ bl', 0 < b.2) ∧
     (∀ b ∈ bl' ++ eb, b ∈ bl ∨ Handed S σ σ' (InRegions bl) m m' b.1 b.2) ∧
     (match r with
       | .ok (b, y') => y = y' ∧ eb = [] ∧ WordAt m'.dmem (reg m .rdi) 8 (2 ^ 64 - 1) ∧
