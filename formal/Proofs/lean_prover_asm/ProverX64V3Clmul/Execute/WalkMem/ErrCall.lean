@@ -19,7 +19,8 @@ blocks, and the error at `out`.
 
 namespace ProverX64V3Clmul.Execute.WalkMem
 
-open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
+open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
+open NativeRustcX64.Sym (Env SState Match writesWithin eval_ptr)
 open ProverX64V3Clmul.Hints (GPowHdr TableMem)
 open ProverAsm.Model.Hints (babyTable)
 open ProverX64V3Clmul.KeccakGkr (toNat_sub_of_le not_isNone_of_isSome)
