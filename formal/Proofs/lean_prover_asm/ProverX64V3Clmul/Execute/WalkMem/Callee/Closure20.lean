@@ -203,7 +203,7 @@ public theorem keccakFault_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
         exact hsites _ fun q hq ↦ hs1 q fun h ↦ hq (hin q h)
     refine call_leafS (env := env) (Stp := AtStop) hpc1 (he σ) hpre1
       (fun st2 hpc2 hrsp2 hQ ↦ ?_) (fun st h ↦ .done _ (.inr h))
-    obtain ⟨hdf2, σ', eb, hpost, hnew, hswap, hhand⟩ := hQ
+    obtain ⟨hdf2, σ', eb, hpost, hno', hnew, hswap, hhand⟩ := hQ
     have hk2 : Kept st1.data.dmem st2.data.dmem := hpost.1.2
     let env2 : Env := frameEnv m st2.data 80 []
     have hwf2 : env2.WF :=
@@ -294,7 +294,7 @@ public theorem keccakFault_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
     have hsv23 := Word.saved_ro hm2 hm3 hwf2.toWFRo rfl ret_keeps
     have hu : u32Arg st1.data .rdx = u32Arg m .rdx := by unfold u32Arg; rw [hrdx]
     refine ⟨(hm3.df).trans hdf2, σ', eb, fun i ↦ st1.data.dmem.get? (reg st1.data .rcx +
-      BitVec.ofNat 64 i), ?_, ?_, hbytes, hswap, ?_⟩
+      BitVec.ofNat 64 i), ?_, by rw [← hrdi]; exact hno', ?_, hbytes, hswap, ?_⟩
     · exact RtPost.of_frame (fun r hr ↦ (hsv23.1 r hr).trans ((hpost.1.1 r hr).trans
         (hsv01.1 r hr))) hF fun _ h ↦ h
     · rw [hd3, ← hrdi, ← hu]
