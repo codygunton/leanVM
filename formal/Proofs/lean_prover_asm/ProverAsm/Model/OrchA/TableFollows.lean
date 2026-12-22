@@ -149,7 +149,8 @@ theorem terms_follows (fp point : List E) :
           (final + weight * dot fp (forms.map (·.evaluate (evs.getD · 0))))).bind fun r ↦
           VerifierProgram.ret (r.1, (point.take height, evs) :: r.2))
       ((Script.sendList (Table.evalsOf point T)).bind fun _ ↦
-        (Table.claimsOf point ts).bind fun cs ↦ Script.ret (⟨point.take T.tau, Table.evalsOf point T⟩ :: cs))
+        (Table.claimsOf point ts).bind fun cs ↦
+          Script.ret (⟨point.take T.tau, Table.evalsOf point T⟩ :: cs))
     rw [← hl]
     refine readScalars_sendList _ ?_
     refine (terms_follows fp point rest ts _ h).bind fun r cs hr ↦ .ret ?_

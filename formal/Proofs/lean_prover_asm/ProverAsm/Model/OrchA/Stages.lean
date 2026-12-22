@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Model.OrchA.TableFollows
-public import ProverAsm.Model.OrchA.Open
+public import ProverAsm.Model.OrchA.Aligned
 public import ProverAsm.Model.End.Prove
 
 /-!
@@ -9,7 +9,8 @@ public import ProverAsm.Model.End.Prove
 
 `laneAStages_of`: the end theorem's `LaneAStages` (`ProverAsm.Model.End`) at lane A's relation
 `busRelA`, from the field groups' theorems (`layout_contracts`, `commit_of`, `busMoves_of`,
-`busFollows_of`, `table_of`, `openBatch_of`).
+`busFollows_of`, `table_of`, `openBatch_of`, with the layout's alignment from
+`layoutAligned_of_witness`).
 
 `ModelsA` gathers that the orchestration's callees are lane A's models; `RunA` the facts of the
 run and of the models still open, each a named statement of its owner.
@@ -46,9 +47,9 @@ structure ModelsA (C : Callees T) (blk : Layout.Block → T.Block)
 /-- **The run's facts and the open models' statements** for the witness `w` built from the run
 `exec` of `program` against the specification's witness `W` of `t`, at the rate `ρ`: the
 executor's sizes (`logBytecode`, `logMem`, `rows`); the witness build's columns and stack
-(`cols`, `stack`); the program's stacked bytecode; the WHIR ladder of the stack; the layout's
-alignment; and the statements of the models still open (the bus leaves, the bus's following of
-the verifier, the verifier's forms' degree). -/
+(`cols`, `stack`); the program's stacked bytecode; the WHIR ladder of the stack; and the
+statements of the models still open (the bus leaves, the bus's following of the verifier, the
+verifier's forms' degree). -/
 structure RunA (C : Callees T) (stacked : T.Program → Array K) (leaves : Leaves)
     (threads : Nat) (prog : LeanIsaProgram) (t : LeanVM.Semantics.Execution prog)
     (W : LeanVM.Prover.Witness) (program : T.Program) (exec : Orch.Execution T) (w : Orch.Witness T)
@@ -60,7 +61,6 @@ structure RunA (C : Callees T) (stacked : T.Program → Array K) (leaves : Leave
   stack : StackCut w.q W.stack W.layout.stackLog
   bytecode : stacked program = W.layout.bytecode.toArray
   ladder : ∃ config, Whir.ladder W.layout.stackLog ρ = some config
-  aligned : LayoutAligned W.layout
   leaves : LeavesSpec leaves W.layout W.cols
   busFollows : BusFollowsSpec W
   deg : BusFormsDeg2 W
@@ -107,7 +107,8 @@ theorem laneAStages_of (C : Callees T) {blk : Layout.Block → T.Block}
       busClaims := busClaims_busRelA
       tableMoves := htm
       tableFollows := htf
-      openBatch := openBatch_of C threads nLanes chunkOf hM.open_ hW hR.stack hR.aligned hR.ladder }
+      openBatch := openBatch_of C threads nLanes chunkOf hM.open_ hW hR.stack
+        (layoutAligned_of_witness hW) hR.ladder }
 
 end
 
