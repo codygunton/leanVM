@@ -83,7 +83,7 @@ where
     have := congrArg (fun k : K ↦ k.lane.toBitVec) h
     simpa [kOf] using this
 
-theorem kOf_shiftLeft_one (j : Nat) (hj : j < 64) : kOf (1#64 <<< j) = K.ofBits (2 ^ j) := by
+theorem kOf_shiftLeft_one (j : Nat) : kOf (1#64 <<< j) = K.ofBits (2 ^ j) := by
   show K.ofLane (UInt64.ofBitVec (1#64 <<< j)) = K.ofLane (UInt64.ofNat (2 ^ j))
   congr 1
   apply UInt64.toBitVec_inj.mp
@@ -91,20 +91,17 @@ theorem kOf_shiftLeft_one (j : Nat) (hj : j < 64) : kOf (1#64 <<< j) = K.ofBits 
   apply BitVec.eq_of_toNat_eq
   simp [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
 
-theorem map_kOf_basisW (dim : Nat) (hdim : dim ≤ 64) : (basisW dim).map kOf = basisStd dim := by
+theorem map_kOf_basisW (dim : Nat) : (basisW dim).map kOf = basisStd dim := by
   simp only [basisW, basisStd, List.map_map]
-  apply List.map_congr_left
-  intro j hj
-  simp only [List.mem_range] at hj
-  exact kOf_shiftLeft_one j (by omega)
+  exact List.map_congr_left fun j _ ↦ kOf_shiftLeft_one j
 
 theorem headD_map {α β : Type} (f : α → β) (l : List α) (a : α) : (l.map f).headD (f a) = f (l.headD a) := by
   cases l <;> rfl
 
-theorem map_kOf_rawW (dim : Nat) (hdim : dim ≤ 64) : ∀ i, (rawW dim i).map kOf = rawRow (basisStd dim) i
-  | 0 => map_kOf_basisW dim hdim
+theorem map_kOf_rawW (dim : Nat) : ∀ i, (rawW dim i).map kOf = rawRow (basisStd dim) i
+  | 0 => map_kOf_basisW dim
   | i + 1 => by
-    rw [rawW, rawRow, ← map_kOf_rawW dim hdim i, List.map_map, List.map_tail]
+    rw [rawW, rawRow, ← map_kOf_rawW dim i, List.map_map, List.map_tail]
     simp only [← List.map_tail, List.map_map]
     apply List.map_congr_left
     intro v _
@@ -145,7 +142,7 @@ theorem evalRows_getD_eq (dim : Nat) (hdim : dim ≤ 63) (i : Nat) (hi : i < dim
   have hlen : (basisStd dim).length = dim := by simp [basisStd]
   simp only [evalRows, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range, hlen, hi,
     Option.map_some, Option.getD_some]
-  rw [← map_kOf_rawW dim (by omega) i, evW, List.map_map, List.map_map]
+  rw [← map_kOf_rawW dim i, evW, List.map_map, List.map_map]
   apply List.map_congr_left
   intro v _
   simp only [Function.comp, kOf_mul64, kOf_inv64]
