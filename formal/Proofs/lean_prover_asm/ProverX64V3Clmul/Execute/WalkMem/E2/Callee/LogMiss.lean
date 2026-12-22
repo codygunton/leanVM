@@ -26,9 +26,13 @@ theorem _root_.ProverAsm.Model.Hints.GPow.Inv.logMiss {t : GPow} (ht : t.Inv) (y
   have hf := ht.findBelow y hb
   generalize t.findBelow y bound = r at hf ⊢
   cases r with
-  | none => exact ht
+  | none =>
+    -- `rw`, so that the kernel compares no unfolded `note` with `Option.elim`.
+    rw [Option.elim_none]
+    exact ht
   | some k =>
     obtain ⟨hk, -⟩ := (hf k).mp rfl
+    rw [Option.elim_some]
     exact (ht.note (k := k) (by omega)).1
 
 variable [Host] {rt : Runtime} {S : Nat}
