@@ -4,6 +4,7 @@ public import Elf.X64.Sym.Cfg.Got
 public import Elf.X64.Sym.Cfg.Rt
 public import NativeRustcX64.Hasher.Bytes
 public import Bridge.ProverAsm.Statement.Commit.X64
+public import ProverX64V3Clmul.Runtime.Common
 
 /-!
 # Lemmas a cut proof of a prover function shares
@@ -123,10 +124,11 @@ theorem word_at [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm :
 
 /-! ## The runtime along a function -/
 
-/-- The runtime at `σ` in `d`: its invariant, its live blocks apart from its memory, which is what
-it owned at the entry or was not data memory then. -/
-def RtAt (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (σ : RtState) (d : MachineData) : Prop :=
-  rt.Inv σ d.dmem ∧ LiveApart σ ∧ ∀ a, σ.own a → σ0.own a ∨ Unm m0 a
+/-- The runtime at `σ` in `d`: its invariant, its live blocks apart from its memory and mapped, its
+GOT slots, its memory what it owned at the entry or was not data memory then. -/
+def RtAt [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (σ : RtState)
+    (d : MachineData) : Prop :=
+  rt.Inv σ d.dmem ∧ LiveApart σ d.dmem ∧ GotSlots σ d.dmem ∧ ∀ a, σ.own a → σ0.own a ∨ Unm m0 a
 
 /-- A block the runtime handed out during the call: data memory, not wrapping, each byte the
 runtime's at the entry or not data memory then, and not the runtime's now. -/
@@ -138,10 +140,15 @@ def NewBlk (σ0 : RtState) (m0 : MachineData) (σ : RtState) (d : MachineData) (
 
 variable {rt : Runtime} {σ0 σ : RtState} {m0 d d' : MachineData}
 
-/-- `RtAt` across writes the runtime does not own. -/
-theorem RtAt.frame (h : RtAt rt σ0 m0 σ d) {R : BitVec 64 → Prop}
-    (hs : SameOutside d.dmem d'.dmem R) (hR : ∀ a, R a → ¬σ.own a) : RtAt rt σ0 m0 σ d' :=
-  ⟨rt.inv_frame σ _ _ h.1 fun a ha => hs a fun hr => hR a hr ha, h.2.1, h.2.2⟩
+/-- `RtAt` across writes the runtime does not own, to none of its GOT slots, that keep data
+memory. -/
+theorem RtAt.frame [Kraken.Labels] (h : RtAt rt σ0 m0 σ d) {R : BitVec 64 → Prop}
+    (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem) (hR : ∀ a, R a → ¬σ.own a)
+    (hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬R (gotAddr l + BitVec.ofNat 64 i)) :
+    RtAt rt σ0 m0 σ d' :=
+  ⟨rt.inv_frame σ _ _ h.1 fun a ha => hs a fun hr => hR a hr ha,
+    ProverX64V3Clmul.Runtime.LiveApart.of_kept h.2.1 hk,
+    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside h.2.2.1 hs hgot, h.2.2.2⟩
 
 /-- `NewBlk` across writes that keep data memory. -/
 theorem NewBlk.kept {b : BitVec 64} {n : Nat} (h : NewBlk σ0 m0 σ d b n)
