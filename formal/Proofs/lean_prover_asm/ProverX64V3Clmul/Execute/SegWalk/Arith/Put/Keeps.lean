@@ -23,7 +23,7 @@ public section
 /-! ## What `put` keeps: the own ranges and the rows; the slot written back -/
 
 /-- **Two machines with the same own ranges and rows.** -/
-def Keeps (s s' : SegMem T) : Prop := s'.seg.own = s.seg.own ∧ s'.seg.rows = s.seg.rows
+@[expose] def Keeps (s s' : SegMem T) : Prop := s'.seg.own = s.seg.own ∧ s'.seg.rows = s.seg.rows
 
 theorem Keeps.trans {s1 s2 s3 : SegMem T} (h1 : Keeps s1 s2) (h2 : Keeps s2 s3) : Keeps s1 s3 :=
   ⟨h2.1.trans h1.1, h2.2.trans h1.2⟩
