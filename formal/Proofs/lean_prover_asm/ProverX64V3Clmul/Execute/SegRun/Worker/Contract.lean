@@ -364,7 +364,8 @@ bounds `bs` from the run `s` (at the first segment's start), on the plan `plan`:
 - what it writes (`WorkerW`) data memory, not wrapping, apart from what it reads (`WorkerR`),
   the stack, the runtime's memory, its GOT slots and the live blocks but the pages; a segment's
   own cells apart from the slots and from the other segments' own cells; the slots below
-  `2 ^ 63`. -/
+  `2 ^ 63`;
+- the live blocks off its stack. -/
 structure WorkerPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (S : Nat)
     (σ : RtState) (plan : Plan) (s : WalkState T) (p : Prediction Arg) (bs : List Nat) (E : WorkerEnv)
     (hc hd ha hp hs hcv : VecHdr) (es : Nat → BitVec 64 × Nat) (pcs : Nat)
@@ -421,6 +422,7 @@ structure WorkerPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (S
   wGot : ∀ l ∈ runtimeSyms, ∀ i < 8,
     ¬ WorkerW s p bs E.base (reg m .rsi).toNat (reg m .rdx).toNat pg n (gotAddr l + BitVec.ofNat 64 i)
   slotsLow : E.base.toNat + outBytes * bs.length < 2 ^ 63
+  liveOff : ∀ b ∈ σ.live, ∀ i < b.2, ¬ scratchRet m (S + workerFrame) (b.1 + BitVec.ofNat 64 i)
 
 /-- **Segment `c` ran** (`SegDone`), its walk ending in `r`, and its output, if `Some`, owns the
 blocks `bl` (`Heap`). -/
