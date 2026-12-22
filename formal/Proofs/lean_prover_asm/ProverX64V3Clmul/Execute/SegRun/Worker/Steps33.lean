@@ -162,7 +162,7 @@ theorem out_objs {g : Nat → BitVec 64} {cc : Nat}
     (hout : OutAt' c g cc r y bo eb xb dw d) (himg : Img c d.dmem dw c.outF 0 584) :
     (∃ x, OutAt d.dmem c.outF x y.2) ∧
       c.K.Heap d.dmem c.outF (c.outF + 288#64) (c.outF + 560#64) y.2.1 y.2.2.1 y.2.2.2 bo := by
-  obtain ⟨⟨hs, es, hc, pcs, hrun, -⟩, ⟨x, hseg⟩, ⟨hl, hlanes⟩, hheap, -, -⟩ := hout.walked.objs
+  obtain ⟨⟨hs, es, hc, pcs, hrun, -, -⟩, ⟨x, hseg⟩, ⟨hl, hlanes⟩, hheap, -, -⟩ := hout.walked.objs
   have h1 : ∀ i < runBytes, d.dmem.get? (c.outF + BitVec.ofNat 64 i) =
       dw.get? (c.runF + BitVec.ofNat 64 i) := fun i hi ↦ by
     have := himg i (Nat.zero_le _) (by unfold runBytes at hi; omega)
