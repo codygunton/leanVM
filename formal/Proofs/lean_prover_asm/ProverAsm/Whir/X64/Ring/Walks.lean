@@ -38,6 +38,12 @@ theorem w0_malloc_ok : callOk2 [] [(.rax, 26)] [] c0 cM 5 w0.S0 [(0, 0, 8)] [] [
     w0.S0.reg .rdi = some (.lit 1560) := by
   decide +kernel
 
+/-- **`wM`'s leaves**: a null block jumps to `handle_error`'s call with RSP as at the start (`S0`); a block goes
+to `cN` (`S1`), writing nothing, region 5 new. -/
+theorem wM_ok : edgeOk2 [] cM cN 5 wM.S1 [] = true ∧ (cM.dirty ++ []).all (covered [] [] cM cN) = true ∧
+    writesWithin wM.S1 [] = true ∧ wM.S0.reg .rsp = some (.ptr 0 8) := by
+  decide +kernel
+
 end
 
 end ProverAsm.Whir.X64.Ring

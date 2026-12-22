@@ -192,6 +192,12 @@ theorem freshF_of_fresh {σ0 σ σ' : RtState} {m0 d1 d2 : MachineData} {Sr : Na
     (hf : Fresh Sr σ σ' d1 d2 b.1 b.2) (hn : 0 < b.2) : FreshF σ0 σ' m0 b d2 :=
   freshF_of_handed hla0 hk hσ hf.1 hf.2.1 hn
 
+omit [Kraken.Labels] in
+/-- A block handed out along the fragment stays one across kept memory. -/
+theorem FreshF.kept {σ0 σ : RtState} {m0 d d' : MachineData} {b : BitVec 64 × Nat} (h : FreshF σ0 σ m0 b d)
+    (hk : Kept d.dmem d'.dmem) : FreshF σ0 σ m0 b d' :=
+  ⟨h.1, h.2.1, fun i hi => hk _ (h.2.2.1 i hi), h.2.2.2⟩
+
 /-- `GotApart` of a range holds of its sub-ranges. -/
 theorem GotApart.sub {a b : BitVec 64} {n k : Nat} (h : GotApart a n) (hs : ∀ x, InRange b k x → InRange a n x) :
     GotApart b k := fun l hl i hi hr => h l hl i hi (hs _ hr)
