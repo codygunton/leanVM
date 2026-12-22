@@ -15,6 +15,8 @@ copies it to a block of the heap: `b35` stores the third vector's header and the
 - `BoxAt`: the box's bytes, its zeros and its three headers.
 - `FrameKept`: the frame's bytes outside what the run writes.
 - `box_copy`: from `b35` to `b40`, the box.
+- `box_run`: from `b40` to `b43` or `b135`: the totals (`calloc`, `b40`, its null result to
+  `handle_error`, `b41`, `b170`) and the slot's four words (`b42`), then the claim's test.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Skip
@@ -672,6 +674,315 @@ theorem box_copy (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : Memse
           have := hscF hrsp7 h
           omega) hnq) id hpM7,
       hkeep17 p hp h8 (by omega) (by omega), hs1 p (by omega)]
+
+theorem label_40_eq (hp : Placed code k) :
+    Kraken.Labels.label! ".LSkipClmulSkipBlockClosure1_40" = Host.addrOf (k + b170Offset) :=
+  hp.label (j := b170Offset) (by decide +kernel)
+
+/-- **The totals and the slot** (`b40` to `b42`), from Closure1's entry `m0`: at `b40`, RSP `F`, R12
+the worker's slot (`32` bytes of data memory off `m0`'s stack, not the runtime's at `m0`, off the
+GOT slots), the claim's end `stop` at `F + 248`, after a run from `m0` whose gifts are the out word
+at `F - 8 + 544`. A stop, or a live block `tot` of `3640` zero bytes, the slot holding the box
+(R15), `65`, `tot` and `65`, RDI the claim's start (R14), to `b43` when it is below `stop` and to
+`b135` when not; the run's effect a `Frame` that writes `m0`'s stack, `tot` and the slot; the
+frame's bytes from `F` but the out word kept. -/
+theorem box_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hca : CallocSpec rt S')
+    {σ0 σ : RtState} {m0 : MachineData} {W G : BitVec 64 → Prop} (h0 : RtPre rt S σ0 m0)
+    {F slot : BitVec 64} {stop : Nat} {st : MachineState} (hf : Frame rt σ0 σ W G m0 st.data)
+    (hG : ∀ p, G p → InRange (F - 8#64 + 544#64) 8 p)
+    (hpc : st.pc = Host.addrOf (k + b40Offset)) (hrsp : rspOf st.data = F)
+    (hj : (F - 8#64).toNat + j = (rspOf m0).toNat) (hS : S' + j ≤ S)
+    (hfr : ∀ p, InRange (F - 8#64) 33896 p → scratchRet m0 S p)
+    (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64) (hr12 : reg st.data .r12 = slot)
+    (hslN : NoWrap slot 32)
+    (hsl : ∀ p, InRange slot 32 p → ¬ σ0.own p ∧ (m0.dmem.get? p).isSome ∧ ¬ scratchRet m0 S p)
+    (hslG : GotApart slot 32) (hstop : WordAt st.data.dmem (F + 248#64) 8 stop)
+    (hdf : st.data.df = false) :
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ ∃ (σ' : RtState) (tot : BitVec 64),
+      st'.pc = (if (reg st.data .r14).toNat < stop then Host.addrOf (k + b43Offset)
+        else Host.addrOf (k + b135Offset)) ∧
+      rspOf st'.data = F ∧ reg st'.data .rdi = reg st.data .r14 ∧
+      (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧ st'.data.df = false ∧
+      Frame rt σ σ' (fun p ↦ scratchRet m0 S p ∨ InRange tot 3640 p ∨ InRange slot 32 p)
+        (fun _ ↦ False) st.data st'.data ∧
+      σ'.live = (tot, 3640) :: σ.live ∧ tot ≠ 0 ∧ NoWrap tot 3640 ∧ Mapped st'.data.dmem tot 3640 ∧
+      (∀ i < 3640, (σ.own (tot + BitVec.ofNat 64 i) ∨
+          (st.data.dmem.get? (tot + BitVec.ofNat 64 i)).isNone) ∧
+        ¬ σ'.own (tot + BitVec.ofNat 64 i)) ∧
+      (∀ i < 3640, st'.data.dmem.get? (tot + BitVec.ofNat 64 i) = some 0) ∧
+      WordsAt st'.data.dmem slot 4 (fun t ↦ [reg st.data .r15, 65#64, tot, 65#64].getD t 0) ∧
+      ∀ p, InRange (F - 8#64) 33896 p → (F - 8#64).toNat + 8 ≤ p.toNat →
+        ¬ InRange (F - 8#64 + 544#64) 8 p → st'.data.dmem.get? p = st.data.dmem.get? p) st := by
+  have hz : ∀ n : Nat, BitVec.ofInt 64 (n : Int) = BitVec.ofNat 64 n :=
+    fun n ↦ BitVec.ofInt_natCast 64 n
+  have hF8 : (F - 8#64).toNat + 8 = F.toNat := by bv_omega
+  have hFr : ∀ {p : BitVec 64}, InRange (F - 8#64) 33896 p ↔
+      (F - 8#64).toNat ≤ p.toNat ∧ p.toNat < (F - 8#64).toNat + 33896 :=
+    ProverX64V3Clmul.Runtime.inRange_iff hfrN
+  have hfM : ∀ {m : MachineData}, Kept m0.dmem m.dmem → Mapped m.dmem (F - 8#64) 33896 :=
+    fun hk i hi ↦ hk _ (RtPre.scratchRet_mapped h0 (hfr _ (inRange_add (by decide) hi)))
+  have hapG : ∀ {f : Label}, f ∈ runtimeSyms → Apart (F - 8#64) 33896 (gotAddr f) 8 :=
+    fun hl ↦ apart_of_not_inRange hfrN (by decide) (by decide) fun i hi h ↦
+      h0.2.2.2.2.2 _ hl i hi (hfr _ h)
+  have hout : ∀ p, InRange (F - 8#64 + 544#64) 8 p →
+      (F - 8#64).toNat + 544 ≤ p.toNat ∧ p.toNat < (F - 8#64).toNat + 552 := fun p h ↦ by
+    rw [inRange_win (by omega) (by decide)] at h
+    exact h
+  have hwin' : ∀ o i, o + i < 33896 →
+      (F - 8#64 + BitVec.ofNat 64 o + BitVec.ofNat 64 i).toNat = (F - 8#64).toNat + o + i :=
+    fun o i h ↦ by rw [toNat_add_ofNat _ _ (by rw [toNat_add_ofNat _ _ (by omega)]; omega),
+      toNat_add_ofNat _ _ (by omega)]
+  -- The slot: off `m0`'s stack, so apart from the frame and the gifts.
+  have hslF : ∀ p, InRange slot 32 p → ¬ InRange (F - 8#64) 33896 p := fun p h hF ↦
+    (hsl p h).2.2 (hfr p hF)
+  have hslGf : ∀ p, InRange slot 32 p → ¬ G p := fun p h hg ↦
+    hslF p h (hFr.2 (by have := hout p (hG p hg); omega))
+  have hnownσ' : ∀ p, InRange slot 32 p → ¬ σ.own p := fun p h ho ↦ by
+    rcases hf.2.2.2.2.1 p ho with h' | h' | h'
+    · exact (hsl p h).1 h'
+    · exact not_isNone_of_isSome (hsl p h).2.1 h'
+    · exact hslGf p h h'
+  -- `b40`: `calloc(3640, 1)`.
+  have hca_ : "calloc" ∈ runtimeSyms := by simp [runtimeSyms]
+  let env1 := callEnv st.data F "calloc" (Host.addrOf (k + b40Offset + b40.length))
+  have hwf1 : env1.WFRo := callEnv_wf (hfM hf.1) hfrN (hf.2.2.2.2.2.1 _ hca_).1.1
+    (hf.2.2.2.2.2.1 _ hca_).2.1 (hapG hca_)
+  obtain ⟨hx40, hm40, hrdi40, hrsi40, hrsp40, hk40⟩ := i40_out
+  refine exec_at_ro (b40_in_code.trans hp.1 (by decide)) (hx40 ▸ i40.run) hwf1 (fun _ _ ↦ rfl)
+    hpc (callS_match hrsp (hf.2.2.2.2.2.1 _ hca_).1) fun s1 hm1 hpc1 ↦ ?_
+  have hrsp1 : rspOf s1.data = F - 8#64 := by
+    show reg s1.data .rsp = _
+    rw [NativeRustcX64.reg, hm1.regs .rsp _ hrsp40]
+    show F - 8#64 + BitVec.ofInt 64 0 = F - 8#64
+    rw [show BitVec.ofInt 64 0 = 0#64 from hz 0, BitVec.add_zero]
+  have hrdi1 : reg s1.data .rdi = 3640#64 := by
+    rw [NativeRustcX64.reg, hm1.regs .rdi _ hrdi40]
+    rfl
+  have hrsi1 : reg s1.data .rsi = 1#64 := by
+    rw [NativeRustcX64.reg, hm1.regs .rsi _ hrsi40]
+    rfl
+  have hreg1 : ∀ r, r ≠ .rdi → r ≠ .rsi → r ≠ .rsp → reg s1.data r = reg st.data r :=
+    fun r h1 h2 h3 ↦ by
+      rw [NativeRustcX64.reg, hm1.regs r _ (hk40 r (mem_allRegs r) (all_ne3 h1 h2 h3))]
+      rfl
+  have hs1 : SameOutside st.data.dmem s1.data.dmem (fun p ↦
+      (F - 8#64).toNat ≤ p.toNat ∧ p.toNat < (F - 8#64).toNat + 8) :=
+    fun p hp ↦ sameOutside_of_match hwf1 hm1 rfl rfl
+      (fun w hw ↦ by rw [hm40] at hw; simp only [List.mem_singleton] at hw; subst hw; rfl) p
+      fun ⟨w, hw, h1, h2⟩ ↦ hp (by
+        rw [hm40] at hw
+        simp only [List.mem_singleton] at hw
+        subst hw
+        simp only at h1 h2
+        omega)
+  have hF1 := Frame.stack_writes h0 hf (hm1.kept_ro hwf1) hs1
+    (fun p h ↦ hfr p (hFr.2 (by omega))) fun p h hv ↦ by
+      have := hout p (hG p h)
+      omega
+  have hF01 := hf.trans hF1
+  have hpre1 : RtPre rt S' σ s1.data :=
+    RtPre.of_frame_below h0 hF01 (by rw [hrsp1]; exact hj) hS fun p h hs ↦ by
+      rcases h with h | h
+      · have := hout p (hG p h)
+        rw [scratchRet_iff (by rw [hrsp1]; have := h0.1.1; omega) (by rw [hrsp1]; omega),
+          hrsp1] at hs
+        omega
+      · exact h
+  refine calloc_call hca hpc1.1 hpre1 (hm1.df.trans hdf) fun s2 σ2 hpc2 hrsp2 hsv2 hdf2 hF2 hres ↦ ?_
+  rw [hpc1.2, Nat.add_assoc, b40_next] at hpc2
+  rw [hrsp1, BitVec.sub_add_cancel] at hrsp2
+  rw [hrdi1, hrsi1, show (3640#64 : BitVec 64).toNat * (1#64 : BitVec 64).toNat = 3640 from rfl]
+    at hres
+  -- `b41`: the totals' null test.
+  obtain ⟨hx41, hm41, hk41⟩ := i41_out
+  refine exec_at (b41_in_code.trans hp.1 (by decide)) i41.run (noS_wf s2.data)
+    (fun _ h ↦ by rw [hx41] at h; cases h) hpc2 (noS_match s2.data) fun s3 hm3 hpc3 ↦ ?_
+  rw [hx41] at hpc3
+  have hd3 : s3.data.dmem = s2.data.dmem := hm3.dmem_eq (noS_wf _) hm41
+  have hreg3 : ∀ r, reg s3.data r = reg s2.data r := fun r ↦ noS_reg hm3 hk41 (by rfl)
+  have hrsp3 : rspOf s3.data = F := (hreg3 .rsp).trans hrsp2
+  have hk03 : Kept m0.dmem s3.data.dmem := fun p h ↦ by rw [hd3]; exact hF2.1 p (hF01.1 p h)
+  have hc41 : (SBool.cmp .eq .W64 (.bin .and .W64 (.reg .rax) (.reg .rax)) (.lit 0)).eval
+      (Env.ofMachine s2.data []) = (reg s2.data .rax == 0) := by
+    simp only [SBool.eval, Sym.eval]
+    exact test64_eq _
+  rcases hres with ⟨he, hl2⟩ | ⟨hne, hh, hzero, hl2⟩
+  · -- A null block: `handle_error`.
+    have hpc3' : s3.pc = Host.addrOf (k + b170Offset) := by
+      rw [← label_40_eq hp]
+      exact pc_cond_true hpc3 (by rw [hc41, he]; rfl)
+    exact (fS_stop (b170_in_code.trans hp.1 (by decide)) (p170_out.1 ▸ p170.run)
+      (by simp [stopEntries]) hpc3' hrsp3 (hfM hk03) hfrN).mono fun _ h ↦ .inl h
+  have hpc3' : s3.pc = Host.addrOf (k + b42Offset) := by
+    rw [pc_cond_false hpc3 (by rw [hc41]; simpa using hne), Nat.add_assoc, b41_next]
+  -- The frame's bytes from `F` but the out word, kept to `b42`.
+  have hnownσ : ∀ p, InRange (F - 8#64) 33896 p → ¬ G p → ¬ σ.own p := fun p hp hg ho ↦ by
+    rcases hf.2.2.2.2.1 p ho with h | h | h
+    · exact h0.2.2.2.1 p (hfr p hp) h
+    · exact not_isNone_of_isSome (RtPre.scratchRet_mapped h0 (hfr p hp)) h
+    · exact hg h
+  have hkeepF : ∀ p, InRange (F - 8#64) 33896 p → (F - 8#64).toNat + 8 ≤ p.toNat →
+      ¬ InRange (F - 8#64 + 544#64) 8 p → s3.data.dmem.get? p = st.data.dmem.get? p :=
+    fun p hp h8 hno ↦ by
+      rw [hd3, hF2.get_eq (hnownσ p hp fun h ↦ hno (hG p h)) (fun h ↦ by
+          rw [scratch_iff (by rw [hrsp1]; have := h0.1.1; omega), hrsp1] at h
+          omega) id (hF1.1 _ (hf.1 _ (RtPre.scratchRet_mapped h0 (hfr p hp)))),
+        hs1 p (by omega)]
+  -- `b42`: the slot's words, the claim's test.
+  have hslM : ∀ {m : MachineData}, Kept m0.dmem m.dmem → Mapped m.dmem slot 32 := fun hk i hi ↦
+    hk _ (hsl _ (inRange_add (by decide) hi)).2.1
+  let env4 : Env := { Env.ofMachine s3.data [(F - 8#64, 33896), (slot, 32)] with roRegions := [0] }
+  have hwf4 : env4.WFRo := by
+    refine Env.wf_of_ro ⟨⟨hfM hk03, show NoWrap (F - 8#64) 33896 from hfrN⟩, ⟨hslM hk03, hslN⟩,
+      trivial⟩ ?_
+    intro r r' b b' n n' hro hne h1 h2
+    have hr : r < 2 := (List.getElem?_eq_some_iff.mp h1).1
+    have hr' : r' < 2 := (List.getElem?_eq_some_iff.mp h2).1
+    have hr1 : r = 1 := by simp only [env4, List.mem_singleton] at hro; omega
+    subst hr1
+    have hr0 : r' = 0 := by omega
+    subst hr0
+    simp only [env4, Env.ofMachine_regions, List.getElem?_cons_zero, List.getElem?_cons_succ,
+      Option.some.injEq, Prod.mk.injEq] at h1 h2
+    obtain ⟨rfl, rfl⟩ := h1
+    obtain ⟨rfl, rfl⟩ := h2
+    have h := apart_of_not_inRange hfrN (by decide) (by decide) fun i hi h ↦
+      hslF _ (inRange_add (n := 32) (by decide) hi) h
+    unfold Apart at h ⊢
+    exact h.symm
+  have hr12s : reg s3.data .r12 = slot := by
+    rw [hreg3, NativeRustcX64.reg, hsv2.1 .r12 rfl, ← NativeRustcX64.reg,
+      hreg1 .r12 (by decide) (by decide) (by decide), hr12]
+  have hm4 : Match env4 i42S s3.data := by
+    refine match_ofMachine_ro ⟨rfl, rfl, trivial⟩ ⟨?_, ?_, trivial⟩ trivial trivial trivial
+    · show reg s3.data .rsp = F - 8#64 + BitVec.ofInt 64 8
+      rw [show BitVec.ofInt 64 8 = 8#64 from hz 8, BitVec.sub_add_cancel]
+      exact hrsp3
+    · show reg s3.data .r12 = slot + BitVec.ofInt 64 0
+      rw [show BitVec.ofInt 64 0 = 0#64 from hz 0, BitVec.add_zero]
+      exact hr12s
+  have hstop64 : stop < 2 ^ 64 := by
+    have h := ProverX64V3Clmul.Pool.GPowers.wordOf_lt st.data.dmem (F + 248#64) 8
+    rw [hstop.2] at h
+    exact h
+  have h256 : F - 8#64 + BitVec.ofNat 64 256 = F + 248#64 := by bv_omega
+  have hl4 : env4.load 0 256 8 = BitVec.ofNat 64 stop := by
+    refine load_of_word (b := F - 8#64) (l := 33896) rfl ?_
+    show WordAt s3.data.dmem _ 8 stop
+    rw [h256]
+    refine hstop.of_agree fun i hi ↦ hkeepF _ ?_ ?_ ?_
+    · rw [← h256]
+      exact hFr.2 (by rw [hwin' 256 i (by omega)]; omega)
+    · rw [← h256, hwin' 256 i (by omega)]
+      omega
+    · intro h
+      have := hout _ h
+      rw [← h256, hwin' 256 i (by omega)] at this
+      omega
+  obtain ⟨hx42, hm42, hrdi42, hrsp42, hr1242, hk42⟩ := i42_out
+  refine exec_at_ro (b42_in_code.trans hp.1 (by decide)) (hx42 ▸ i42.run) hwf4
+    (fun _ h ↦ by cases h) hpc3' hm4 fun s4 hm4' hpc4 ↦ ?_
+  have hreg4 : ∀ r, r ≠ .rdi → r ≠ .rsp → r ≠ .r12 → reg s4.data r = reg s3.data r :=
+    fun r h1 h2 h3 ↦ by
+      rw [NativeRustcX64.reg, hm4'.regs r _ (hk42 r (mem_allRegs r) (all_ne3 h1 h2 h3))]
+      rfl
+  have hrsp4 : rspOf s4.data = F := by
+    show reg s4.data .rsp = _
+    rw [NativeRustcX64.reg, hm4'.regs .rsp _ hrsp42]
+    show F - 8#64 + BitVec.ofInt 64 8 = F
+    rw [show BitVec.ofInt 64 8 = 8#64 from hz 8, BitVec.sub_add_cancel]
+  have hr144 : reg s4.data .r12 = slot := by
+    rw [NativeRustcX64.reg, hm4'.regs .r12 _ hr1242]
+    show slot + BitVec.ofInt 64 0 = slot
+    rw [show BitVec.ofInt 64 0 = 0#64 from hz 0, BitVec.add_zero]
+  -- The registers from `b40` to `b42`'s start.
+  have hreg03 : ∀ r, r ≠ .rdi → r ≠ .rsi → r ≠ .rsp → calleeSaved r = true →
+      reg s3.data r = reg st.data r := fun r h1 h2 h3 hr ↦ by
+    rw [hreg3, NativeRustcX64.reg, hsv2.1 r hr, ← NativeRustcX64.reg, hreg1 r h1 h2 h3]
+  have hcsne : ∀ r, calleeSaved r = true → r ≠ .rdi ∧ r ≠ .rsi ∧ r ≠ .rsp := fun r hr ↦
+    ⟨by rintro rfl; exact absurd hr (by decide), by rintro rfl; exact absurd hr (by decide),
+      by rintro rfl; exact absurd hr (by decide)⟩
+  have hrdi4 : reg s4.data .rdi = reg st.data .r14 := by
+    rw [NativeRustcX64.reg, hm4'.regs .rdi _ hrdi42]
+    exact hreg03 .r14 (by decide) (by decide) (by decide) rfl
+  -- The slot's writes.
+  have hs4 : SameOutside s3.data.dmem s4.data.dmem (InRange slot 32) := fun p hp ↦
+    hm4'.get?_mem0_ro hwf4 fun ⟨w, hw, b, sz, hb, h1, h2⟩ ↦ hp (by
+      rw [hm42] at hw
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
+      rw [ProverX64V3Clmul.Runtime.inRange_iff hslN]
+      rcases hw with rfl | rfl | rfl | rfl <;>
+        simp only [env4, Env.ofMachine_regions, List.getElem?_cons_succ, List.getElem?_cons_zero,
+          Option.some.injEq, Prod.mk.injEq] at hb <;> obtain ⟨rfl, rfl⟩ := hb <;>
+        simp only at h1 h2 <;> omega)
+  have hF02 := hF01.trans hF2
+  have hslown : ∀ p, InRange slot 32 p → ¬ σ2.own p := fun p h ho ↦ by
+    rcases hF02.2.2.2.2.1 p ho with h' | h' | (h' | h') | h'
+    · exact (hsl p h).1 h'
+    · exact not_isNone_of_isSome (hsl p h).2.1 h'
+    · exact hslGf p h h'
+    · exact h'
+    · exact h'
+  have hF4 : Frame rt σ2 σ2 (InRange slot 32) (fun _ ↦ False) s3.data s4.data :=
+    Frame.of_heap_writes (by rw [hd3]; exact hF2.2.1) (by rw [hd3]; exact hF2.2.2.1)
+      (by rw [hd3]; exact hF2.2.2.2.2.2) (hm4'.kept_ro hwf4) hs4 hslown
+      fun l hl i hi h ↦ hslG l hl i hi h
+  have hslw : WordsAt s4.data.dmem slot 4
+      (fun t ↦ [reg st.data .r15, 65#64, reg s2.data .rax, 65#64].getD t 0) := fun t ht ↦ by
+    have hw := ProverX64V3Clmul.Pool.GPowers.wordAt_of_bytesAt
+      (hm4'.bytesAt_write (r := 1) (o := 8 * t) (n := 8) rfl (by omega) (i42_slot t ht))
+    have hv : ([Sym.reg .r15, .lit 65, .reg .rax, .lit 65].getD t (.lit 0)).eval env4 =
+        [reg st.data .r15, 65#64, reg s2.data .rax, 65#64].getD t 0 := by
+      rcases (show t = 0 ∨ t = 1 ∨ t = 2 ∨ t = 3 by omega) with rfl | rfl | rfl | rfl
+      · exact hreg03 .r15 (by decide) (by decide) (by decide) rfl
+      · rfl
+      · exact hreg3 .rax
+      · rfl
+    rwa [hv] at hw
+  -- The claim's test.
+  have hc42 : (SBool.not (.cmp .ult .W64 (.reg .r14) (.load 0 256 8))).eval env4 =
+      !decide ((reg st.data .r14).toNat < stop) := by
+    simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, hl4, BitVec.ult]
+    rw [show env4.regs .r14 = reg st.data .r14 from hreg03 .r14 (by decide) (by decide) (by decide) rfl,
+      BitVec.toNat_ofNat, Nat.mod_eq_of_lt hstop64]
+  have hpc4' : s4.pc = if (reg st.data .r14).toNat < stop then Host.addrOf (k + b43Offset)
+      else Host.addrOf (k + b135Offset) := by
+    by_cases hlt : (reg st.data .r14).toNat < stop
+    · simp only [hlt, ↓reduceIte]
+      rw [pc_cond_false hpc4 (by rw [hc42]; simp [hlt]), Nat.add_assoc, b42_next]
+    · simp only [hlt, ↓reduceIte]
+      rw [← label_157_eq hp]
+      exact pc_cond_true hpc4 (by rw [hc42]; simp [hlt])
+  -- The totals, apart from the slot.
+  have hk1 : Kept st.data.dmem s1.data.dmem := hF1.1
+  have htotf : ∀ i < 3640, σ.own (reg s2.data .rax + BitVec.ofNat 64 i) ∨
+      (s1.data.dmem.get? (reg s2.data .rax + BitVec.ofNat 64 i)).isNone := fun i hi ↦
+    ((hh.2.2 i hi).1).imp_right fun h ↦ h.elim id False.elim
+  have htotsl : ∀ i < 3640, ¬ InRange slot 32 (reg s2.data .rax + BitVec.ofNat 64 i) := fun i hi h ↦ by
+    rcases htotf i hi with h' | h'
+    · exact hnownσ' _ h h'
+    · exact not_isNone_of_isSome (hk1 _ (hf.1 _ (hsl _ h).2.1)) h'
+  have hsb : ∀ p, scratch s1.data S' p → scratchRet m0 S p :=
+    fun p h ↦ scratch_below (T := S) h0.1.1 h0.1.2.1 (by rw [hrsp1]; exact hj) hS h
+  refine .done _ (.inr ⟨σ2, reg s2.data .rax, hpc4', hrsp4, hrdi4, fun r hr ↦ ?_,
+    hm4'.df.trans (hm3.df.trans hdf2), ?_, hl2, hne, hh.2.1,
+    fun i hi ↦ hm4'.kept_ro hwf4 _ (by show (s3.data.dmem.get? _).isSome = true; rw [hd3]; exact hh.1 i hi),
+    fun i hi ↦ ⟨(htotf i hi).imp_right (isNone_of_kept hk1), (hh.2.2 i hi).2.1⟩,
+    fun i hi ↦ ?_, hslw, fun p hp h8 hno ↦ ?_⟩)
+  · by_cases h12 : r = .r12
+    · subst h12
+      rw [hr144, hr12]
+    · obtain ⟨h1, h2, h3⟩ := hcsne r hr
+      rw [hreg4 r h1 h3 h12, hreg03 r h1 h2 h3 hr]
+  · refine (((hF1.trans hF2).congr hd3).trans hF4).mono (fun p h ↦ ?_) fun _ h ↦ ?_
+    · rcases h with (h | h) | h
+      · exact .inl (hfr p (hFr.2 (by omega)))
+      · exact .inl (hsb p h)
+      · exact .inr (.inr h)
+    · rcases h with (h | h) | h <;> exact h
+  · rw [hs4 _ (htotsl i hi), hd3, hzero i (by rw [List.length_replicate]; exact hi),
+      List.getElem_replicate]
+  · rw [hs4 p fun h ↦ hslF p h hp, hkeepF p hp h8 hno]
 
 end
 

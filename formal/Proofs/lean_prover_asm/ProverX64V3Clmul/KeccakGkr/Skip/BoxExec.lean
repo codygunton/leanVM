@@ -92,6 +92,9 @@ theorem i42_out : i42.exit = .cond (.not (.cmp .ult .W64 (.reg .r14) (.load 0 25
       ⟨1, 0, 8, .reg .r15⟩] ∧
     i42.out.reg .rdi = some (.reg .r14) ∧ i42.out.reg .rsp = some (.ptr 0 8) ∧
     i42.out.reg .r12 = some (.ptr 1 0) ∧ KeepsBut i42.out [.rdi, .rsp, .r12] := by decide +kernel
+/-- `b42`'s stores into the slot: the box, `65`, the totals' buffer, `65`. -/
+theorem i42_slot : ∀ t < 4, ∀ i < 8, findWrite 1 (8 * t + i) i42.out.mem =
+    some ([Sym.reg .r15, .lit 65, .reg .rax, .lit 65].getD t (.lit 0), i) := by decide +kernel
 theorem p160_out : p160.exit = .call "_RNvNtCsgFX3jaOk65H_5alloc5alloc18handle_alloc_error" ∧
     p160.out.mem = [⟨0, 0, 8, .retAddr⟩] := by decide +kernel
 theorem p170_out : p170.exit = .call "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" ∧
