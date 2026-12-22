@@ -1303,35 +1303,29 @@ end
 section
 variable [Host]
 
-/-- **The `SET` job published, from the chunks' pointers** (`CDone`, `dst` at `p`): `drain(p')`
-called with its precondition (`PCall`) or the inline path (`PInline`), from the copy's state `CState`
-(its memory `d`, which the publication changes only in `pubW`: in no live block, and below `F + 168`
-only in the frame's words it writes and the futex wake's stack). -/
-theorem set_publish {k kp kw : Nat} (hps : Placed setTab.seg k) (hpp : Placed pubSeg kp)
+/-- **The `SET` job published, from the job's start** (`PStart`, memory `d` where the resize's
+`RsRt` holds at `σ`): `drain(p')` called with its precondition (`PCall`) or the inline path
+(`PInline`); the publication changes `d` only in `pubW`: in no live block, and below `F + 168`
+only in the frame's words it writes and the futex wake's stack. -/
+theorem set_publish_at {kp kw : Nat} (hpp : Placed pubSeg kp)
     (hpw : Placed wakeSeg kw) {rt : Runtime} {S Sw Sd : Nat} {m0 : MachineData} {K : BitVec 64 → Prop}
-    {X : RCtx} {cell : BitVec 64} {T w0 n : Nat} (hy : RHyp S X.F K X.hb)
-    (he : PubEntry S Sw Sd X.F X.tls cell T w0 X.σ0 K m0.dmem) (hn : WordAt X.d0 (slot X.F 72) 8 n)
-    (hwake : FutexWakeSpec Sw) {p : BitVec 64} {st : MachineState} (h : CDone setTab k rt S m0 K X p st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ σ hc cp, CState rt S m0 K X σ hc cp p (chunksOf X.E) st.data.dmem ∧
-      ((∃ p' wp, (∀ q, pubW X.F Sw X.tls p' wp T st.data.dmem q → ¬ InLive σ q ∧
-          (low X.F S q → frameW X.F q ∨ wakeSt X.F Sw q)) ∧
-        PCall kp Sd rt σ X.F X.tls cell n (chunksOf X.E) p p' wp T w0 Sw st.data.dmem st') ∨
-        PInline X.F X.tls n (chunksOf X.E) p T st.data.dmem st')) st := by
-  obtain ⟨hpc, σ, hc, cp, hcs, hrsp, hdf, hrax, hr13, -, hr12, -⟩ := h
-  obtain ⟨hy', hpool⟩ := he.phyp hy hcs.ast.rs
-  have hC : chunksOf X.E < 2 ^ 64 := by have := hc.cap.isLt; have := hcs.ast.capC; omega
-  have hpc' : st.pc = Host.addrOf (kp + 0) :=
-    hpc.trans ((hps.label (j := 203) rfl).symm.trans (hpp.label (j := 0) rfl))
-  have hst : PStart kp X.F X.tls n (chunksOf X.E) p st.data.dmem st :=
-    ⟨hpc', hrsp, hdf, hr12, hr13, hC, hrax, rfl, hcs.ast.word hy.frame (by omega) hn⟩
-  have hrs := hcs.ast.rs
+    {F tls hb cell : BitVec 64} {T w0 n C : Nat} {σ0 σ : RtState} (hy : RHyp S F K hb)
+    (he : PubEntry S Sw Sd F tls cell T w0 σ0 K m0.dmem) (hwake : FutexWakeSpec Sw) {dp : BitVec 64}
+    {st : MachineState} (hrs : RsRt rt S m0 F K hb σ st.data.dmem)
+    (hst : PStart kp F tls n C dp st.data.dmem st) :
+    Eventually (step1 Host.exe) (fun st' ↦
+      (∃ p' wp, (∀ q, pubW F Sw tls p' wp T st.data.dmem q → ¬ InLive σ q ∧
+          (low F S q → frameW F q ∨ wakeSt F Sw q)) ∧
+        PCall kp Sd rt σ F tls cell n C dp p' wp T w0 Sw st.data.dmem st') ∨
+        PInline F tls n C dp T st.data.dmem st') st := by
+  obtain ⟨hy', hpool⟩ := he.phyp hy hrs
   -- A kept byte is in no live block and not the frame's.
-  have hk : ∀ q, K q → ¬ InLive σ q ∧ (low X.F S q → frameW X.F q ∨ wakeSt X.F Sw q) := fun q hq ↦
+  have hk : ∀ q, K q → ¬ InLive σ q ∧ (low F S q → frameW F q ∨ wakeSt F Sw q) := fun q hq ↦
     ⟨(hrs.keep q hq).2.2.2, fun hl ↦ absurd hl (hy.keepLow q hq)⟩
   by_cases hT : 2 ≤ T
   · obtain ⟨p', wp, hpp', hpK⟩ := hpool hT
-    have hoff : ∀ q, pubW X.F Sw X.tls p' wp T st.data.dmem q → ¬ InLive σ q ∧
-        (low X.F S q → frameW X.F q ∨ wakeSt X.F Sw q) := by
+    have hoff : ∀ q, pubW F Sw tls p' wp T st.data.dmem q → ¬ InLive σ q ∧
+        (low F S q → frameW F q ∨ wakeSt F Sw q) := by
       intro q hq
       rcases hq with h | h | h | ⟨i, hi, ho, hin⟩ | h
       · exact ⟨fun hl ↦ (hrs.lowOk q (frameW_low hy.frame h)).2.2 hl, fun _ ↦ .inl h⟩
@@ -1340,9 +1334,29 @@ theorem set_publish {k kp kw : Nat} (hps : Placed setTab.seg k) (hpp : Placed pu
       · exact hk q (hpK q (.inr (.inr ⟨i, hi, ho, hin⟩)))
       · exact ⟨fun hl ↦ (hrs.lowOk q (wakeSt_low hy.frame he.sw h)).2.2 hl, fun _ ↦ .inr h⟩
     exact Eventually.mono (pub_spec hpp hpw hy' (fun _ ↦ hpp') hwake hst)
-      fun st' h' ↦ ⟨σ, hc, cp, hcs, h'.imp_left fun h'' ↦ ⟨p', wp, hoff, h''.2⟩⟩
+      fun st' h' ↦ h'.imp_left fun h'' ↦ ⟨p', wp, hoff, h''.2⟩
   · exact Eventually.mono (pub_spec (p := 0) (wp := 0) hpp hpw hy' (fun h ↦ absurd h hT) hwake hst)
-      fun st' h' ↦ ⟨σ, hc, cp, hcs, h'.imp_left fun h'' ↦ absurd h''.1 hT⟩
+      fun st' h' ↦ h'.imp_left fun h'' ↦ absurd h''.1 hT
+
+/-- **The `SET` job published, from the chunks' pointers** (`CDone`, `dst` at `p`): `set_publish_at`
+from the copy's state `CState`. -/
+theorem set_publish {k kp kw : Nat} (hps : Placed setTab.seg k) (hpp : Placed pubSeg kp)
+    (hpw : Placed wakeSeg kw) {rt : Runtime} {S Sw Sd : Nat} {m0 : MachineData} {K : BitVec 64 → Prop}
+    {X : RCtx} {cell : BitVec 64} {T w0 n : Nat} {σ0 : RtState} (hy : RHyp S X.F K X.hb)
+    (he : PubEntry S Sw Sd X.F X.tls cell T w0 σ0 K m0.dmem) (hn : WordAt X.d0 (slot X.F 72) 8 n)
+    (hwake : FutexWakeSpec Sw) {p : BitVec 64} {st : MachineState} (h : CDone setTab k rt S m0 K X p st) :
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ σ hc cp, CState rt S m0 K X σ hc cp p (chunksOf X.E) st.data.dmem ∧
+      ((∃ p' wp, (∀ q, pubW X.F Sw X.tls p' wp T st.data.dmem q → ¬ InLive σ q ∧
+          (low X.F S q → frameW X.F q ∨ wakeSt X.F Sw q)) ∧
+        PCall kp Sd rt σ X.F X.tls cell n (chunksOf X.E) p p' wp T w0 Sw st.data.dmem st') ∨
+        PInline X.F X.tls n (chunksOf X.E) p T st.data.dmem st')) st := by
+  obtain ⟨hpc, σ, hc, cp, hcs, hrsp, hdf, hrax, hr13, -, hr12, -⟩ := h
+  have hC : chunksOf X.E < 2 ^ 64 := by have := hc.cap.isLt; have := hcs.ast.capC; omega
+  have hpc' : st.pc = Host.addrOf (kp + 0) :=
+    hpc.trans ((hps.label (j := 203) rfl).symm.trans (hpp.label (j := 0) rfl))
+  exact Eventually.mono (set_publish_at hpp hpw hy he hwake hcs.ast.rs
+    ⟨hpc', hrsp, hdf, hr12, hr13, hC, hrax, rfl, hcs.ast.word hy.frame (by omega) hn⟩)
+    fun st' h' ↦ ⟨σ, hc, cp, hcs, h'⟩
 
 end
 
