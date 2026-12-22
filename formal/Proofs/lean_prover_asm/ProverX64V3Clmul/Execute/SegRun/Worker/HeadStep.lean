@@ -105,6 +105,63 @@ theorem pred_loads (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List 
 
 end
 
+section
+variable [Kraken.Labels] {c : Call T}
+
+/-- **The page pointers' `Vec` is fresh** at an edge into a cut where it enters as read-only
+region 15 (`preArgs`): clean, apart from the frame, none of it outer memory. -/
+theorem fresh_pv (he : c.Entry) {B : Cut2} (hrs : B.rs = entryRs ++ envRs ++ [(32, 24)])
+    (hro : B.ro = roRs ++ [15]) (hborn : B.born = []) {g : Nat → BitVec 64} (hb : BaseG c g)
+    {cc : Nat} (hg : Ghosts c g cc) {d : MachineData} (hk : Kept c.m0.dmem d.dmem) :
+    Fresh2 c.m0 d c.Out B g 15 := by
+  have hcl := he.read_clean Call.pv_mem
+  have hf := he.read_frame Call.pv_mem (show 0 < 24 by decide)
+  intro r hr b n hbn
+  have hr16 : r < 16 := by
+    have := regions_lt (B := B.toCut) hbn
+    rw [hrs] at this
+    simpa [entryRs, envRs] using this
+  have h15 : r = 15 := by omega
+  subst h15
+  rw [Cut.regions_get, hrs] at hbn
+  simp only [entryRs, envRs, List.cons_append, List.nil_append, List.getElem?_cons_succ,
+    List.getElem?_cons_zero, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hbn
+  obtain ⟨rfl, rfl⟩ := hbn
+  rw [hg.pv]
+  refine ⟨fun i hi ↦ hk _ (hcl.2.1 i hi), hcl.1, fun r2 b2 n2 hne hb2 hro2 ↦ ?_,
+    fun _ i hi ↦ he.read_out Call.pv_mem hi, fun h ↦ by rw [hborn] at h; cases h⟩
+  have hro2 : r2 ∉ B.ro := hro2.resolve_left (by rw [hro]; decide)
+  have hr2 : r2 < 16 := by
+    have := regions_lt (B := B.toCut) hb2
+    rw [hrs] at this
+    simpa [entryRs, envRs] using this
+  have h0 : r2 = 0 := by
+    rw [hro] at hro2
+    simp only [roRs, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
+      or_false] at hro2
+    omega
+  subst h0
+  rw [seg_regions (B := B) (by rw [hrs]; rfl) g (by decide), head0_regions, hb.g17] at hb2
+  cases hb2
+  have e1 : frameSize = workerFrame := rfl
+  rw [e1]
+  exact Apart.symm' hf
+
+/-- **`preArgs`' aliases**: the bounds' windows and the page pointers' `Vec`. -/
+theorem aliases_preArgs {g : Nat → BitVec 64} {cc : Nat} (hg : Ghosts c g cc) {env : Env}
+    (h10 : env.regions[10]? = some (g 25, 16)) (h15 : env.regions[15]? = some (g 32, 24))
+    (hv : ∀ j, env.vars j = g j) :
+    ∀ q ∈ preArgs.aliases, q.1.eval env = env.base q.2.1 + BitVec.ofInt 64 q.2.2 := by
+  intro q hq
+  simp only [preArgs, List.mem_cons, List.not_mem_nil, or_false] at hq
+  rcases hq with rfl | rfl | rfl
+  · exact aliases_head hg h10 hv _ (by simp [head])
+  · exact aliases_head hg h10 hv _ (by simp [head])
+  · show env.vars 32 = _
+    rw [Env.base_eq h15, hv, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+
+end
+
 /-! ## The step -/
 
 variable [GPowTable T] [SharedGPowTable T] {c : Call T} [Host] {k : Nat}
@@ -147,8 +204,11 @@ theorem head_step (hp : Placed code k) (he : c.Entry) (hmal : MallocSpec c.rt c.
     have g39 : gOf σ E 39 = BitVec.ofNat 64 c.nn := by rw [v, hσ, hW3]; exact b39
     have hmid' := hmid.leaf he hlo hhi (hk hm) h0 (hm.sameOutside_within hA.wf (edgeOk2_within hokN))
     have hB : At2 k c.m0 frameSize c.Out (heap c 8) preArgs (PpA c) (gOf σ E) st' :=
-      hA.next hm hpc hokN (fresh2_none (by decide))
-        (fun q hq ↦ aliases_head hg' rfl (fun _ ↦ rfl) q hq)
+      hA.next hm hpc hokN (fresh_pv he rfl rfl rfl (hbg.keep hkeep) hg'
+          hmid'.kept)
+        (aliases_preArgs hg' rfl (by
+          show (preArgs.regions (gOf σ E))[15]? = _
+          rw [Cut.regions_get]; rfl) (fun _ ↦ rfl))
         (fun q hq ↦ by
           simp only [preArgs, List.mem_singleton] at hq
           subst hq
@@ -205,9 +265,10 @@ theorem head_step (hp : Placed code k) (he : c.Entry) (hmal : MallocSpec c.rt c.
     have g40 : g2 40 = reg st2.data .rax := rfl
     have hrt : ∀ xb, c.fr.RtNow σ'' (xb ++ doneBlocks bl c.lo cc) st2.data →
         (∀ b ∈ xb, ∀ i < b.2, ¬DoneFoot c cc bl (b.1 + BitVec.ofNat 64 i)) →
-        InSeg c g2 cc xb (F0 c) st2.data := fun xb hrt hxb ↦
+        (ProverAsm.Statement.TranscriptTier.Disjoint xb ∧ ∀ b ∈ xb, 0 < b.2) →
+        InSeg c g2 cc xb (F0 c) st2.data := fun xb hrt hxb hxd ↦
       ⟨hlo, hhi, hg', hdf2, σ'', bl, hmid1.call he hlo hhi hbase (fun _ h ↦ h.elim)
-        (fun _ h ↦ h.elim) hal.1 hrt hxb⟩
+        (fun _ h ↦ h.elim) hal.1 hrt hxb hxd⟩
     have hpg : PredG c g2 :=
       ⟨g39, hcap, by rw [v 108 (by decide), hσ, hW4]; exact bnf,
         by rw [v 109 (by decide), hσ, hW4]; exact bdnf, by rw [v 110 (by decide), hσ, hW4]; exact bfp,
@@ -234,14 +295,17 @@ theorem head_step (hp : Placed code k) (he : c.Entry) (hmal : MallocSpec c.rt c.
     · exact fun a h ↦ h.elim (fun h ↦ .inl (covered_all (gC_gok _ _ _ _ _) hcvM h))
         (fun h ↦ Or.inr (Or.inl h))
     · rcases hal.2 with ⟨h0', hlive⟩ | ⟨h0', hH, -, hlive⟩
-      · exact ⟨cc, [], hrt [] (Fr.RtNow.same hmid1.rt hmid1.kept hal.1 hlive) (fun _ h ↦ nomatch h),
+      · exact ⟨cc, [], hrt [] (Fr.RtNow.same hmid1.rt hmid1.kept hal.1 hlive) (fun _ h ↦ nomatch h)
+          hmid1.xbDisj,
           hpg, hlg,
           Nat.pos_of_ne_zero hn0, .inl ⟨h0', rfl⟩⟩
       · refine ⟨cc, [(g2 40, c.blk)], hrt _ (Fr.RtNow.alloc he.ok hmid1.rt hmid1.kept hal.1 hH hlive)
-          ?_, hpg, hlg, Nat.pos_of_ne_zero hn0, .inr ⟨h0', rfl⟩⟩
-        intro b hb
-        rw [List.mem_singleton.mp hb]
-        exact handed_foot he hhi.le hmid1.rt hmid1.kept hH
+          ?_ ?_, hpg, hlg, Nat.pos_of_ne_zero hn0, .inr ⟨h0', rfl⟩⟩
+        · intro b hb
+          rw [List.mem_singleton.mp hb]
+          exact handed_foot he hhi.le hmid1.rt hmid1.kept hH
+        · exact xbDisj_alloc (xb := []) (Fr.RtNow.alloc he.ok hmid1.rt hmid1.kept hal.1 hH hlive)
+            hlive (fun _ h ↦ nomatch h) hmid1.xbDisj (by simp only [Call.blk]; omega)
 
 end
 
