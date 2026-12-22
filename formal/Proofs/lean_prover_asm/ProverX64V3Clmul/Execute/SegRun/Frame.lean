@@ -366,23 +366,32 @@ theorem RtNow.safe {σ' : RtState} {bl : List (BitVec 64 × Nat)} {d : MachineDa
   safe_live hrt.at' ((hrt.live _).mpr (.inl hb)) hi
 
 /-- **The runtime after no new block**, a call given `G` that leaves the runtime owning no byte it
-did not own but unmapped ones: the live blocks unchanged. -/
-theorem RtNow.same_of {σ' σ'' : RtState} {bl : List (BitVec 64 × Nat)} {d1 d2 : MachineData}
+did not own but unmapped ones: the same live blocks. -/
+theorem RtNow.same_mem {σ' σ'' : RtState} {bl : List (BitVec 64 × Nat)} {d1 d2 : MachineData}
     (hrt : f.RtNow σ' bl d1) (hk : Kept f.m0.dmem d1.dmem) {S : Nat} {G : BitVec 64 → Prop}
     (hpost : RtPost f.rt S σ' σ'' G d1 d2)
-    (hown' : ∀ q, σ''.own q → σ'.own q ∨ (d1.dmem.get? q).isNone) (hlive : σ''.live = σ'.live) :
-    f.RtNow σ'' bl d2 := by
+    (hown' : ∀ q, σ''.own q → σ'.own q ∨ (d1.dmem.get? q).isNone)
+    (hlive : ∀ b, b ∈ σ''.live ↔ b ∈ σ'.live) : f.RtNow σ'' bl d2 := by
   have hk2 : Kept d1.dmem d2.dmem := hpost.1.2
   have hown : ∀ q, σ''.own q → f.Heapish q := fun q hq => by
     rcases hown' q hq with h | h
     · exact hrt.own q h
     · exact .inr (unm_of_kept hk h)
-  refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, hown, fun b => by rw [hlive]; exact hrt.live b,
+  refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, hown, fun b => (hlive b).trans (hrt.live b),
     fun b hb => ?_⟩
   obtain ⟨h1, h2, h3⟩ := hrt.handed b hb
   refine ⟨mapped_kept hk2 h1, h2, fun i hi => ⟨(h3 i hi).1, ?_, (h3 i hi).2.2⟩⟩
-  have hbl : b ∈ σ''.live := by rw [hlive]; exact (hrt.live b).mpr (.inl hb)
+  have hbl : b ∈ σ''.live := (hlive b).mpr ((hrt.live b).mpr (.inl hb))
   exact hpost.2.2.1.1 b hbl i hi
+
+/-- **The runtime after no new block**, a call given `G` that leaves the runtime owning no byte it
+did not own but unmapped ones: the live blocks unchanged. -/
+theorem RtNow.same_of {σ' σ'' : RtState} {bl : List (BitVec 64 × Nat)} {d1 d2 : MachineData}
+    (hrt : f.RtNow σ' bl d1) (hk : Kept f.m0.dmem d1.dmem) {S : Nat} {G : BitVec 64 → Prop}
+    (hpost : RtPost f.rt S σ' σ'' G d1 d2)
+    (hown' : ∀ q, σ''.own q → σ'.own q ∨ (d1.dmem.get? q).isNone) (hlive : σ''.live = σ'.live) :
+    f.RtNow σ'' bl d2 :=
+  hrt.same_mem hk hpost hown' fun b => by rw [hlive]
 
 
 /-- **The runtime after no new block**: the live blocks unchanged. -/
