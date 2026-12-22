@@ -139,7 +139,7 @@ theorem stepAtS_ok {plan : Plan} {ks : Array KeccakState} {r r1 : Run} {m m1 : S
   unfold stepAtS
   simp only [MachineM.bind_apply]
   erw [hf]
-  simp only [Except.bind, ProverAsm.Model.Execute.Machine.gGrowS, MachineM.pure_apply]
+  simp only [Except.bind, ProverAsm.Model.Execute.Machine.gGrowS]
   rfl
 
 /-- `stepAtS` on the segment's machine, a hint failing. -/
@@ -177,8 +177,9 @@ theorem step_ok (hlim : s0.r.steps < maxSteps) (hab : s0.mem.seg.abandoned = fal
     rw [stepAtS_ok hf]; exact hop
   change Except.map _ (walkStepM plan s0.ks s0.mem s0.r) = _
   unfold walkStepM
-  rw [ite_cond_eq_false _ _ (eq_false (walkStepM_checks hlim hab)), hst]
-  rfl
+  split
+  · exact absurd ‹_› (walkStepM_checks hlim hab)
+  · rw [hst]; rfl
 
 /-- **A failing hint fails the pass.** -/
 theorem step_hintErr (hlim : s0.r.steps < maxSteps) (hab : s0.mem.seg.abandoned = false)
@@ -187,8 +188,9 @@ theorem step_hintErr (hlim : s0.r.steps < maxSteps) (hab : s0.mem.seg.abandoned 
   have hst : stepAtS (M := SegMem GPow) plan s0.ks s0.r s0.mem = .error f := stepAtS_hintErr hf
   change Except.map _ (walkStepM plan s0.ks s0.mem s0.r) = _
   unfold walkStepM
-  rw [ite_cond_eq_false _ _ (eq_false (walkStepM_checks hlim hab)), hst]
-  rfl
+  split
+  · exact absurd ‹_› (walkStepM_checks hlim hab)
+  · rw [hst]; rfl
 
 /-- **A failing op fails the pass.** -/
 theorem step_opErr (hlim : s0.r.steps < maxSteps) (hab : s0.mem.seg.abandoned = false)
@@ -200,8 +202,9 @@ theorem step_opErr (hlim : s0.r.steps < maxSteps) (hab : s0.mem.seg.abandoned = 
     rw [stepAtS_ok hf]; exact hop
   change Except.map _ (walkStepM plan s0.ks s0.mem s0.r) = _
   unfold walkStepM
-  rw [ite_cond_eq_false _ _ (eq_false (walkStepM_checks hlim hab)), hst]
-  rfl
+  split
+  · exact absurd ‹_› (walkStepM_checks hlim hab)
+  · rw [hst]; rfl
 
 end Step
 

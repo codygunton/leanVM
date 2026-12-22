@@ -53,6 +53,12 @@ structure LoopKit where
     (∀ p, (InRange la 24 p ∨ InRegions bl p) → d'.get? p = d.get? p) → Lanes d' la ks bl
   HintAt : DataMem → BitVec 64 → RHint → Prop
   OpAt : DataMem → BitVec 64 → Op → Prop
+  /-- A hint's fields lie in its 40 bytes. -/
+  hintAt_frame : ∀ d d' a h, HintAt d a h →
+    (∀ i < 40, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) → HintAt d' a h
+  /-- An op's fields lie in its 48 bytes. -/
+  opAt_frame : ∀ d d' a op, OpAt d a op →
+    (∀ i < 48, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) → OpAt d' a op
 
 /-! ## The call -/
 
@@ -280,6 +286,18 @@ def ListPtrs (c : Ctx) (d : DataMem) (pc : Nat) (hp sp : BitVec 64) : Prop :=
     WordAt d (c.ph.lists + BitVec.ofNat 64 (32 * (j - 1)) + 16#64) 8 first ∧
     sp = c.ph.streams + BitVec.ofNat 64 (4 * first)
 
+/-- **The plan's ranges the loop reads**, `(address, bytes)`: the plan's header words (`pl + 8` to
+`pl + 80`), the program's ops' pointer and length (`program + 8`, 16 bytes); per op, its `at` entry
+(4 bytes) and its 48 bytes; per list, its 28 bytes; per pc's list `l`, its hints (40 bytes each)
+and their streams' indices (4 bytes each). -/
+def PlanRange (c : Ctx) (q : BitVec 64 × Nat) : Prop :=
+  q = (c.pl + 8#64, 72) ∨ q = (c.ph.program + 8#64, 16) ∨
+  (∃ pc < c.plan.prog.size, q = (c.ph.atp + BitVec.ofNat 64 (4 * pc), 4) ∨
+    q = (c.ph.ops + BitVec.ofNat 64 (48 * pc), 48)) ∨
+  (∃ i < c.ph.nLists, q = (c.ph.lists + BitVec.ofNat 64 (32 * i), 28)) ∨
+  (∃ pc < c.plan.prog.size, ∃ l, c.plan.lists pc = some l ∧ ∃ i < l.hints.length,
+    q = ((c.lp pc).1 + BitVec.ofNat 64 (40 * i), 40) ∨ q = ((c.lp pc).2 + BitVec.ofNat 64 (4 * i), 4))
+
 /-- **The program's sites** (`SitesAt`, which `ExecError::new` reads): their bytes (`sitesFoot`)
 data memory none of the runtime's, of what the loop writes (its regions, `TABLE`'s memory) or of
 the callees' stack. -/
@@ -318,6 +336,8 @@ structure Held [Kraken.Labels] (c : Ctx) (s : LS) (d : DataMem) : Prop where
   /-- Each pc's hint list at the pointers `lp`. -/
   lists : ∀ pc < c.plan.prog.size, ∀ l, c.plan.lists pc = some l →
     ListPtrs c d pc (c.lp pc).1 (c.lp pc).2
+  /-- The plan's ranges the loop reads: not wrapping, among the shared reads. -/
+  planReads : ∀ q, PlanRange c q → NoWrap q.1 q.2 ∧ ∀ j < q.2, c.K.reads (q.1 + BitVec.ofNat 64 j)
   sites : SitesOk c s d
   live : BlocksLive s.σ d s.blocks
   mapped : ∀ r ∈ c.fixedRegs, Mapped d r.1 r.2
