@@ -94,6 +94,10 @@ theorem and_mask {t : RawTable K V} {b : Nat} (hb : t.mask + 1 = 2 ^ b) (x : Nat
     _ = x % 2 ^ b := Nat.and_two_pow_sub_one_eq_mod x b
     _ = x % (t.mask + 1) := by rw [hb]
 
+theorem probeAt_le (t : RawTable K V) (h : Nat) : ∀ n, t.probeAt h n ≤ t.mask
+  | 0 => Nat.and_le_right
+  | _ + 1 => Nat.and_le_right
+
 /-- The probe sequence as a closed form. -/
 theorem probeAt_eq {t : RawTable K V} {b : Nat} (hb : t.mask + 1 = 2 ^ b) (h : Nat) :
     ∀ n, t.probeAt h n = (h + 16 * tri n) % (t.mask + 1)
