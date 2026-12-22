@@ -17,6 +17,7 @@ namespace ProverX64V3Clmul.Execute.WalkMem.E4.Deref
 
 open NativeRustcX64 ProverAsm.Runtime
 open ProverAsm.Model.Execute (maxCells asBase derefA2)
+open LeanVM.Semantics (DerefMode)
 
 @[expose] public section
 
@@ -28,7 +29,7 @@ the loop in `s'` (`E3.OpRun`), `a1 = fp + o1` in range, its word `p` a base fiel
 as at the entry; R14 `a2`, R10 `a3`, R13 `pc + 2`; the read's count before it (Drow's `r1`) at
 `720(%rsp)`, the mode's byte at `448(%rsp)`. -/
 structure DerefSt (c : Ctx) (s : LS) (L : Nat) (m0 : MachineData) (o1 o2 o3 : Nat)
-    (mode : LeanVM.Semantics.DerefMode) (s' : LS) (a2 : Nat) (m : MachineData) : Prop where
+    (mode : DerefMode) (s' : LS) (a2 : Nat) (m : MachineData) : Prop where
   run : E3.OpRun c s L m0 s' m
   lt1 : s.r.fp + o1 < maxCells
   log : ∃ pAddr, asBase (s.mem.read (s.r.fp + o1)).1 = some pAddr ∧
