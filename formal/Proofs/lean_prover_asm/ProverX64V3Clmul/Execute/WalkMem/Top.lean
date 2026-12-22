@@ -254,8 +254,8 @@ theorem top_step (hpl : Placed ExecuteMem.code k) {s0 : LS} {i : Nat} {st : Mach
       env.load 0 (o + 8) 8 = BitVec.ofNat 64 v :=
     fun {o _} hw ↦ load_of_wordAt hb0 (by rw [hsl o]; exact hw)
   have hTag : env.load 5 0 4 = BitVec.ofNat 64 (hintTag h) :=
-    load_of_wordAt (o := 0) hb5 (by rw [BitVec.ofNat_zero, BitVec.add_zero]; exact htag)
-  have hSid : env.load 6 0 4 = BitVec.ofNat 64 sid := load_of_wordAt (o := 0) hb6 (by rw [BitVec.ofNat_zero, BitVec.add_zero]; exact hsid)
+    load_of_wordAt (o := 0) hb5 (by rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]; exact htag)
+  have hSid : env.load 6 0 4 = BitVec.ofNat 64 sid := load_of_wordAt (o := 0) hb6 (by rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]; exact hsid)
   have hHintA : topHintA.eval env = hp + BitVec.ofNat 64 (40 * i) := by
     show BinOp.apply .add .W64 (env.load 0 (744 + 8) 8)
       (BinOp.apply .mul .W64 (BinOp.apply .add .W64 (st.data.regs.get64 .rdx)
@@ -270,7 +270,9 @@ theorem top_step (hpl : Placed ExecuteMem.code k) {s0 : LS} {i : Nat} {st : Mach
     simp only [BinOp.apply, low_W64, ext_W64, BitVec.ofNat_toNat, BitVec.setWidth_eq]
     rw [mul4]
   have hptr2 : (Sym.ptr 2 0).eval env = c.ma := by
-    simpa using eval_ptr (c.env_base_fixed st.data ex topRo 0 (j := 2) rfl) 0
+    have h := eval_ptr (env := env) (c.env_base_fixed st.data ex topRo 0 (j := 2) rfl) 0
+    simp only [Nat.cast_zero] at h
+    rw [h]; simp
   have hm : Match env topS st.data := by
     refine hon.handler_match (fun l hl ↦ ?_) (fun q hq ↦ ?_) (fun q hq ↦ ?_) (fun w hw ↦ by cases hw)
       (fun q hq ↦ ?_)
