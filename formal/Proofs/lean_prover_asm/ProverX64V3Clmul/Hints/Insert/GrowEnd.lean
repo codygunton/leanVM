@@ -448,4 +448,6 @@ theorem insert_spec (hp : Placed code k) (hmal : MallocSpec rt S) (hcal : Calloc
 
 end
 
+#guard_axioms insert_spec
+
 end ProverX64V3Clmul.Hints.Insert
