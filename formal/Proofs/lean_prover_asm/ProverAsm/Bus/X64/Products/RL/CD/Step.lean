@@ -2,6 +2,8 @@ module
 
 public import ProverAsm.Bus.X64.Products.Step
 public import ProverAsm.Bus.X64.Products.RL.CD.Cuts
+public import ProverAsm.Bus.X64.Products.RL.Facts
+public import ProverAsm.Bus.X64.Products.E.Step
 
 /-!
 # `gkr::prove_products_with`: `RL`'s parts c and d, from cut to cut
@@ -11,7 +13,9 @@ region 24 on ghost 41, and the `ProverState`, own region 0, ghost 3), with no ot
 chunk's slot (own region 1, born). `cd_next` is `pstep` for a leaf of their walks at a cut with no
 new region: `Std`, the base ghosts kept, `IN_TASK`'s byte's dirty range (the same region at both
 cuts, ghost 41 kept), the ranges `lims` (the local area, its return slot; a chunk's slot only where
-the leaf's cut has one), the `ProverState`'s alias and the bounds are discharged here.
+the leaf's cut has one), the `ProverState`'s alias and the bounds are discharged here. `cd_walk`
+is a whole walk from a `Plain` cut all of whose leaves are at one `Plain` cut, `PR` carried (the
+leaves write only the stack), the ghosts the edges set (`gs`) none of `keepB`'s.
 -/
 
 namespace ProverAsm.Bus.X64.Products.RL.CD
@@ -20,6 +24,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Statement ProverAsm.Statement.Bus.X64
 open R BIN RL
+open ProverX64V3Clmul.Bus.GkrProveProductsWith
 
 set_option Elab.async false
 
@@ -131,6 +136,96 @@ theorem cd_next (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
       · exact (hAp.lims g st.data q hq).imp_right fun h x hx => .inr (h x hx))
     (fresh2_none (le_of_eq hBp.length)) (hBp.alias _ _)
     (fun q hq => by rw [hBp.bounds_drop] at hq; exact absurd hq (List.not_mem_nil)) hQ
+
+/-- The ghosts the facts of parts c and d read and no edge of theirs sets: `PR`'s (`D`, `IN_TASK`'s
+address and byte, the `Leaves`', the trees' states) and the `SplitEq`'s (`loBits`, 1000 to 1012). -/
+def keepB (j : Nat) : Bool :=
+  j == 26 || j == 40 || j == 41 || j == 295 || (420 ≤ j && j < 427) || (1000 ≤ j && j < 1013) ||
+    (1700 ≤ j && j < 1730)
+
+omit [Host] in
+theorem srcσ_lookup {S : SState} {gs : List (Nat × Src)} {j : Nat} (h : gs.lookup j = none) :
+    (srcσ S gs).lookup j = none := by
+  induction gs with
+  | nil => rfl
+  | cons q gs ih =>
+    obtain ⟨u, s⟩ := q
+    unfold srcσ at ih ⊢
+    simp only [List.map_cons, List.lookup_cons] at h ⊢
+    split at h
+    · cases h
+    · rename_i hne; simp only [hne]; exact ih h
+
+omit [Host] in
+theorem lookup_of_all {gs : List (Nat × Src)} (hgs : gs.all (fun q => !keepB q.1) = true) {j : Nat}
+    (hj : keepB j = true) : gs.lookup j = none := by
+  induction gs with
+  | nil => rfl
+  | cons q gs ih =>
+    obtain ⟨u, s⟩ := q
+    simp only [List.all_cons, Bool.and_eq_true, Bool.not_eq_true'] at hgs
+    simp only [List.lookup_cons]
+    have : (j == u) = false := by
+      rw [beq_eq_false_iff_ne]; rintro rfl; rw [hj] at hgs; exact absurd hgs.1 (by decide)
+    simp only [this]
+    exact ih hgs.2
+
+omit [Host] in
+theorem keepsBase_srcσ {S : SState} {gs : List (Nat × Src)} (h : gs.all (fun q => keyOk q.1) = true) :
+    KeepsBase (srcσ S gs) = true := by
+  unfold KeepsBase srcσ
+  rw [List.all_map]
+  exact h
+
+/-- A leaf's writes in `lims` from a `Plain` cut are the entry's stack. -/
+theorem Plain.lims_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+    {c : Cut2} (h : Plain c) {g : Nat → BitVec 64} (hfx : Fixed m0 48 g) {d : MachineData} (hb : Base m0 g d)
+    {x : BitVec 64} (hx : InLim (c.envAt k g d) CD.lims x) : scratchRet m0 S x := by
+  obtain ⟨q, hq, b, sz, hrb, h1, h2⟩ := hx
+  simp only [CD.lims, List.mem_cons, List.not_mem_nil, or_false] at hq
+  rcases hq with rfl | rfl | rfl
+  · exact E.stackLim_scratch hpre hS h.std hfx hb (fun q hq => by simp at hq; subst hq; rfl)
+      ⟨_, List.mem_singleton_self _, b, sz, hrb, h1, h2⟩
+  · exact E.stackLim_scratch hpre hS h.std hfx hb (fun q hq => by simp at hq; subst hq; rfl)
+      ⟨_, List.mem_singleton_self _, b, sz, hrb, h1, h2⟩
+  · have : (c.regions g)[26]? = none := by
+      rw [Cut.regions_get, List.getElem?_eq_none (by rw [h.length])]; rfl
+    exact absurd hrb (by show (c.regions g)[26]? ≠ _; rw [this]; simp)
+
+/-- **A walk of parts c and d to one `Plain` cut**: from `A` with `PR`, every leaf at `B` with its
+edge's check under the ghosts `gs` sets (none a base ghost nor one of `keepB`'s); `PR` at `B`, its
+part's facts carried by `hX`. -/
+theorem cd_walk (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+    (hS : 3200 ≤ S) {A B : Cut2} (hAp : Plain A) (hBp : Plain B)
+    {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) A
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X g d) g st)
+    {lv : List Leaf} (hw : run code jumpTargets stopsCD A.i A.S = some lv) {gs : List (Nat × Src)}
+    (hgk : gs.all (fun q => keyOk q.1) = true) (hgs : gs.all (fun q => !keepB q.1) = true)
+    (hall : ∀ lf ∈ lv, lf.stop = .at B.i ∧ edgeOk2 (srcσ lf.S gs) A B 26 lf.S CD.lims = true)
+    (hX : ∀ σ (g' : Nat → BitVec 64) (d' : MachineData), (∀ j, keepB j = true → g' j = g j) →
+      Kept st.data.dmem d'.dmem → X σ g st.data → X' σ g' d') :
+    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) B
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X' g d) g' st') st := by
+  refine At2.walk hp hA hw (allOf_of_forall fun lf hlf => by rw [(hall lf hlf).1]; trivial)
+    (allOf_of_forall fun lf hlf st' ⟨hm, _, hpc⟩ => ?_)
+  obtain ⟨hst, hok⟩ := hall lf hlf
+  rw [hst] at hpc
+  let env := A.envAt k g st.data
+  have hb := hA.p.1
+  have hkeep : ∀ j, keepB j = true → gOf (srcσ lf.S gs) env j = g j := fun j hj => by
+    unfold gOf sv; rw [srcσ_lookup (lookup_of_all hgs hj)]; rfl
+  have hkeys := keepsBase_srcσ (S := lf.S) hgk
+  have hgg : ∀ j, BaseG j → gOf (srcσ lf.S gs) env j = g j := fun j hj => gOf_base hkeys hj
+  have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
+  have hso := hm.sameOutside_within hA.wf (E.writes_of_edge hok)
+  have hR : ∀ x, InLim env CD.lims x → scratchRet m0 S x :=
+    fun x hx => hAp.lims_stack hpre hS hA.fixed hb hx
+  have hb' : Base m0 (gOf (srcσ lf.S gs) env) st'.data := hb.next hgg (hm.df.trans hb.df)
+  have hPR := PR.stack hpre hA.p.2 hb' (fun j hj => hkeep j (by simp only [keepB]; omega)) hk hso
+    (fun x hx => hR x hx) (fun σ _ hx => hX σ _ _ hkeep hk hx)
+  exact Eventually.done _ ⟨_, cd_next hpre hS hAp hBp hA hm hpc hok hkeys
+    (srcσ_lookup (lookup_of_all hgs rfl)) hPR⟩
 
 end
 
