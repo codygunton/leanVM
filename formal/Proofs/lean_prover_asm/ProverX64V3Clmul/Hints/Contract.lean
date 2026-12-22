@@ -228,6 +228,12 @@ def HintsConsts [Kraken.Labels] (σ : RtState) (m : MachineData) (S : Nat) : Pro
 def TableOffStack [Kraken.Labels] (m : MachineData) (n : Nat) : Prop :=
   Apart (addrOf tableLabel) tableBytes (rspOf m - BitVec.ofNat 64 n) (n + 8)
 
+/-- The blocks of the table `tb` built are apart from a call's `n` bytes of stack and its return
+address. -/
+def TableBlocksOffStack [Kraken.Labels] (tb : Option GPowHdr) (m : MachineData) (n : Nat) : Prop :=
+  ∀ hb, tb = some hb → ∀ b ∈ hb.blocks babyTable,
+    Apart b.1 b.2 (rspOf m - BitVec.ofNat 64 n) (n + 8)
+
 /-- The closure's vtable holds the closure at `call_mut`, not wrapping around. -/
 def VtableAt [Kraken.Labels] (d : DataMem) : Prop :=
   WordAt d (addrOf vtableLabel + 32#64) 8 (Kraken.label! tableClosureLabel).toBitVec.toNat ∧
@@ -243,6 +249,12 @@ from `TABLE`, which the closure writes. -/
 def ConstsOffTable [Kraken.Labels] : Prop :=
   (∀ l ∈ lookupLabels, Apart (addrOf l) 16 (addrOf tableLabel) tableBytes) ∧
     Apart (addrOf Field.Inv.frobLabel) 6144 (addrOf tableLabel) tableBytes
+
+/-- The regions `rs` are apart from `TABLE` and from the blocks of the table `tb` built, which a
+call of `bounded_dlog` may write. -/
+def OffTable [Kraken.Labels] (tb : Option GPowHdr) (rs : List Region) : Prop :=
+  ∀ r ∈ rs, Apart r.1 r.2 (addrOf tableLabel) tableBytes ∧
+    ∀ hb, tb = some hb → ∀ b ∈ hb.blocks babyTable, Apart r.1 r.2 b.1 b.2
 
 /-- The table's blocks a call built: those of `tb'` if `tb` had none. -/
 def tableNew (tb tb' : Option GPowHdr) : List Region :=
@@ -374,7 +386,8 @@ def FindSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ h t tb, SpecOrStop (Kraken.label! gpowFindLabel)
     (fun m ↦ GPowPre rt (S + findFrame) σ h t m ∧ (reg m .rdx).toNat ≤ maxIndex ∧
       DlogTableAt σ m.dmem tb ∧ TableOffStack m (S + findFrame) ∧ VtableAt m.dmem ∧
-      VtableOffStack σ m (S + findFrame) ∧ ConstsOffTable)
+      VtableOffStack σ m (S + findFrame) ∧ ConstsOffTable ∧
+      OffTable tb ((reg m .rdi, gpowBytes) :: h.blocks t) ∧ TableBlocksOffStack tb m (S + findFrame))
     (fun m m' ↦ ∃ σ' tb', GPowPost rt (S + findFrame) σ σ' (reg m .rdi) h h t t (TableMem tb') tb tb'
       m m' ∧ DlogTableAt σ' m'.dmem tb' ∧ TableStep tb tb' ∧
       OptU32 m' (t.findBelow ⟨UInt64.ofBitVec (reg m .rsi)⟩ (reg m .rdx).toNat))
@@ -385,7 +398,9 @@ def LogMissSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ h t tb, SpecOrStop (Kraken.label! gpowLogMissLabel)
     (fun m ↦ GPowPre rt (S + logMissFrame) σ h t m ∧ (reg m .rdx).toNat ≤ maxIndex ∧
       DlogTableAt σ m.dmem tb ∧ TableOffStack m (S + logMissFrame) ∧ VtableAt m.dmem ∧
-      VtableOffStack σ m (S + logMissFrame) ∧ ConstsOffTable)
+      VtableOffStack σ m (S + logMissFrame) ∧ ConstsOffTable ∧
+      OffTable tb ((reg m .rdi, gpowBytes) :: h.blocks t) ∧
+      TableBlocksOffStack tb m (S + logMissFrame))
     (fun m m' ↦ let r := t.logMiss ⟨UInt64.ofBitVec (reg m .rsi)⟩ (reg m .rdx).toNat
       ∃ σ' h' tb', GPowPost rt (S + logMissFrame) σ σ' (reg m .rdi) h h' t r.2 (TableMem tb') tb tb'
         m m' ∧ DlogTableAt σ' m'.dmem tb' ∧ TableStep tb tb' ∧ OptU32 m' r.1)
@@ -398,9 +413,9 @@ def DlogPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (tb : Option
   RtPre rt (S + dlogFrame) σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
     HintsConsts σ m (S + dlogFrame) ∧
     HeapOk σ m (S + dlogFrame) (reg m .rdi, 32) [] ∧
-    Apart (reg m .rdi) 32 (addrOf tableLabel) tableBytes ∧ DlogTableAt σ m.dmem tb ∧
+    OffTable tb [(reg m .rdi, 32)] ∧ DlogTableAt σ m.dmem tb ∧
     TableOffStack m (S + dlogFrame) ∧ VtableAt m.dmem ∧ VtableOffStack σ m (S + dlogFrame) ∧
-    ConstsOffTable
+    ConstsOffTable ∧ TableBlocksOffStack tb m (S + dlogFrame)
 
 /-- `bounded_dlog`'s postcondition: `out` is `boundedDlog x nbits` (the tag word `1` and the
 `u128` at `16` for `Some`, `0` for `None`), and the table is built. -/
