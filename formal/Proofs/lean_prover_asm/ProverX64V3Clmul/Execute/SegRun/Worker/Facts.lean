@@ -87,7 +87,8 @@ def Filled (c : Call T) (d : DataMem) (b : BitVec 64) (k m : Nat) : Prop :=
 /-- **Inside segment `cc`**: segments `lo` to `cc - 1` done (`SegRan`, their outputs owning
 `bl c'`); the runtime at `σ'` with their blocks and the segment's own blocks `xb` live; memory as at
 the entry but in `Heapish`, the stack below the entry's RSP and the writes of segments `lo` to `cc`;
-segment `cc`'s own cells holding `F`; the segment's blocks off the done segments' footprint. -/
+segment `cc`'s own cells holding `F`; the segment's blocks off the done segments' footprint,
+pairwise apart and not empty. -/
 structure Mid [GPowTable T] [SharedGPowTable T] [Kraken.Labels] (c : Call T) (cc : Nat)
     (σ' : RtState) (bl : Nat → List Region) (xb : List Region) (F : Nat → Cell)
     (d : MachineData) : Prop where
@@ -99,6 +100,7 @@ structure Mid [GPowTable T] [SharedGPowTable T] [Kraken.Labels] (c : Call T) (cc
   cells : ∀ k < pageCells * c.n, segOwn (seg0 c.s c.p c.bs cc) k = true →
     CellAt d.dmem (cellAddr c.pg k) (F k)
   xbFoot : ∀ b ∈ xb, ∀ i < b.2, ¬DoneFoot c cc bl (b.1 + BitVec.ofNat 64 i)
+  xbDisj : ProverAsm.Statement.TranscriptTier.Disjoint xb ∧ ∀ b ∈ xb, 0 < b.2
 
 /-- **At a cut of segment `cc`**: `lo ≤ cc < hi`, the closures' ghosts, the direction flag clear,
 `Mid` with the segment's blocks `xb` and its own cells `F`. -/
