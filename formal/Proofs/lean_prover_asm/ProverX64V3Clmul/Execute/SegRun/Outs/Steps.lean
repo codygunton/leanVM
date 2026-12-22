@@ -204,7 +204,97 @@ theorem Entry.slot_facts (he : c.Entry) {i j : Nat} (hi : i < c.n) (hj : j < out
   exact Apart.not_inRange (Apart.symm' (he.blk_apart hcap hb)) (he.all_live (outs_sub_all le_rfl hb)).2.2
     (he.all_live hmem).2.2 ht (by rw [← ht']; exact inRange_of_lt _ hlt)
 
+/-- The return address: on the stack with it, above the callees' stack. -/
+theorem Entry.ret_facts (he : c.Entry) {i : Nat} (hi : i < 8) :
+    scratchRet c.m0 (c.S + outsFrame) (rspOf c.m0 + BitVec.ofNat 64 i) ∧
+      ¬InRange (rspOf c.m0 - BitVec.ofNat 64 (c.S + outsFrame)) c.S
+        (rspOf c.m0 + BitVec.ofNat 64 i) := by
+  obtain ⟨r1, r2, r3, r4⟩ := he.ok.rsp_toNat
+  have r1' : c.S + outsFrame ≤ (rspOf c.m0).toNat := r1
+  have r2' : (rspOf c.m0).toNat + 8 ≤ 2 ^ 64 := r2
+  have r3' : (rspOf c.m0 - BitVec.ofNat 64 (c.S + outsFrame)).toNat =
+      (rspOf c.m0).toNat - (c.S + outsFrame) := r3
+  have hiN : (rspOf c.m0 + BitVec.ofNat 64 i).toNat = (rspOf c.m0).toNat + i :=
+    Sym.toNat_add_ofNat _ _ (by omega)
+  have hF : outsFrame = 48 := rfl
+  unfold scratchRet
+  rw [inRange_iff (by rw [r3']; omega), inRange_iff (by rw [r3']; omega), r3', hiN]
+  omega
+
+/-- The return address is none of the outer memory, and data memory at the entry. -/
+theorem Entry.ret_not_out (he : c.Entry) {i : Nat} (hi : i < 8) :
+    ¬(c.Out (rspOf c.m0 + BitVec.ofNat 64 i) ∨ Unm c.m0 (rspOf c.m0 + BitVec.ofNat 64 i)) := by
+  obtain ⟨h1, h2⟩ := he.ret_facts hi
+  intro hc
+  unfold Call.Out Fr.Out at hc
+  rcases hc with ((h | h) | h) | h
+  · exact he.rt.2.2.2.1 _ h1 h
+  · exact h2 h
+  · obtain ⟨b, hb, hin⟩ := h
+    exact he.scratch_not_live h1 (he.all_live (outs_sub_all le_rfl hb)).1 hin
+  · obtain ⟨s1, s2, s3⟩ := he.rt.1
+    have hm : (c.m0.dmem.get? (rspOf c.m0 + BitVec.ofNat 64 i)).isSome := by
+      obtain ⟨t, ht, ht'⟩ := inRange_addr h1
+      rw [ht']; exact s3 t ht
+    unfold Unm at h
+    rw [Option.isNone_iff_eq_none] at h
+    rw [h] at hm
+    exact absurd hm (by decide)
+
 end Call
+
+/-! ## The ends -/
+
+section
+variable [Host] {k : Nat} {c : Call T}
+
+/-- **A `ret` leaf** with every output dropped and the buffer's capacity `0`. -/
+theorem exit_ret (he : c.Entry) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {j : Nat}
+    {g : Nat → BitVec 64} {st st' : MachineState}
+    (hA : At2 k c.m0 frameSize c.Out (heap j) A P g st)
+    (hA0 : A.rs.take 1 = [(17, frameSize + 8)]) {S : SState}
+    (hm : Match (A.envAt k g st.data) S st'.data)
+    (hpc : st'.pc = Int64.ofBitVec ((Sym.var 16).eval (A.envAt k g st.data)))
+    (hok : exitOk frameSize A.toCut S (.var 16) lim0 = true) {σ' : RtState}
+    (hI : Inv c c.n σ' st.data) (hcap : c.h.cap = 0) : Q c st' := by
+  obtain ⟨e1, e2, e3, -⟩ := hA.exit hm hpc hok
+  have hW : writesWithin S lim0 = true := by
+    simp only [exitOk, Bool.and_eq_true] at hok; exact hok.2
+  have hI' := hI.keep he le_rfl (hm.sameOutside_within hA.wf hW) (hm.kept_ro hA.wf)
+    (fun q hq ↦ frame_write he (region0 hA0 hA) hq) (hm.df.trans hI.df)
+  exact .inl ⟨e1, e2, post_ret hI' e3 hcap⟩
+
+/-- **A tail call of `free`** with every output dropped and the buffer's capacity not `0`. -/
+theorem exit_free (he : c.Entry) (hfree : FreeSpec c.rt (c.S + outsFrame)) {A : Cut2}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {j : Nat}
+    {g : Nat → BitVec 64} {st st' : MachineState}
+    (hA : At2 k c.m0 frameSize c.Out (heap j) A P g st)
+    (hA0 : A.rs.take 1 = [(17, frameSize + 8)]) (hd : A.dirty = [(0, 0, frameSize)])
+    {S : SState} (hm : Match (A.envAt k g st.data) S st'.data)
+    (hpc : st'.pc = Kraken.label! "free")
+    (hok : tailOk frameSize A.toCut S lim0 = true) {x : Sym} (hrdi : S.reg .rdi = some x)
+    (hx : x.eval (A.envAt k g st.data) = c.h.ptr) {σ' : RtState}
+    (hI : Inv c c.n σ' st.data) (hcap : c.h.cap ≠ 0) :
+    Eventually (step1 Host.exe) (Q c) st' := by
+  obtain ⟨r1, r2, -, -⟩ := he.ok.rsp_toNat
+  have r1' : c.S + outsFrame ≤ (rspOf c.m0).toNat := r1
+  have r2' : (rspOf c.m0).toNat + 8 ≤ 2 ^ 64 := r2
+  obtain ⟨t1, t2, t3, -⟩ := At2.tail hA hm hok (by rw [hd]; intro q hq; simp at hq; rw [hq]; simp)
+    ⟨by have : frameSize = outsFrame := rfl; omega, r2'⟩
+    fun i hi h ↦ h.elim (fun h ↦ h.elim) (he.ret_not_out hi)
+  have hW : writesWithin S lim0 = true := by
+    simp only [tailOk, Bool.and_eq_true] at hok; exact hok.1.2
+  have hI' := hI.keep he le_rfl (hm.sameOutside_within hA.wf hW) (hm.kept_ro hA.wf)
+    (fun q hq ↦ frame_write he (region0 hA0 hA) hq) (hm.df.trans hI.df)
+  have hr : reg st'.data .rdi = c.h.ptr := by
+    show st'.data.regs.get64 .rdi = _
+    rw [hm.regs .rdi _ hrdi, hx]
+  have hst : st' = ⟨st'.data, Kraken.label! "free"⟩ := by
+    rw [← hpc]
+  rw [hst]
+  exact (post_free he hfree hI' t1 t2 t3 hr hcap).mono fun _ h ↦ .inl h
+
+end
 
 end
 
