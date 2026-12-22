@@ -29,26 +29,24 @@ def CellRegs (c : Ctx) (a2 a3 : Nat) (m : MachineData) : Prop :=
     reg m .rbx = BitVec.ofNat 64 a3
 
 /-- **The cell `a2` covered** (`4981`): read; written, its word put in `a3`; else on to `a3`. -/
-theorem cell2_step {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0)
+def Cell2Ok (c : Ctx) : Prop := ∀ {s0 s : LS} {L : Nat} {m0 : MachineData} {o1 a2 a3 : Nat} {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0)
     {st : MachineState} (h : ModeRun c s0 L m0 o1 a2 a3 s st.data)
     (hpc : st.pc = Host.addrOf (k + 4981)) (hr : CellRegs c a2 a3 st.data)
     (hrax : reg st.data .rax = BitVec.ofNat 64 s.mem.used) (hlt : a2 < s.mem.used)
     (hlink : MemLinkSpec c.rt c.S) (hgrow : MemGrowSpec c.rt c.S) (hspread : MemSpreadSpec c.rt c.S)
-    (hconf : MemConflictSpec c.rt c.S) (hbaby : BabyBlocksPos) :
-    Eventually (step1 Host.exe) (ModesPost c k s0 L m0 o1 .cell a2 a3 s.mem) st := by
-  sorry
+    (hconf : MemConflictSpec c.rt c.S) (hbaby : BabyBlocksPos),
+    Eventually (step1 Host.exe) (ModesPost c k s0 L m0 o1 .cell a2 a3 s.mem) st
 
 /-- **The cell `a2` not written, `a3` covered** (`5190`): read; written, its word put in `a2`; else
 `Mem::link`. -/
-theorem cell3_step {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0)
+def Cell3Ok (c : Ctx) : Prop := ∀ {s0 s : LS} {L : Nat} {m0 : MachineData} {o1 a2 a3 : Nat} {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0)
     {st : MachineState} (h : ModeRun c s0 L m0 o1 a2 a3 s st.data)
     (hpc : st.pc = Host.addrOf (k + 5190)) (hr : CellRegs c a2 a3 st.data)
     (hrax : reg st.data .rax = BitVec.ofNat 64 s.mem.used)
     (hw2 : s.mem.isWritten a2 = false) (hlt : a3 < s.mem.used)
     (hlink : MemLinkSpec c.rt c.S) (hgrow : MemGrowSpec c.rt c.S) (hspread : MemSpreadSpec c.rt c.S)
-    (hconf : MemConflictSpec c.rt c.S) (hbaby : BabyBlocksPos) :
-    Eventually (step1 Host.exe) (ModesPost c k s0 L m0 o1 .cell a2 a3 s.mem) st := by
-  sorry
+    (hconf : MemConflictSpec c.rt c.S) (hbaby : BabyBlocksPos),
+    Eventually (step1 Host.exe) (ModesPost c k s0 L m0 o1 .cell a2 a3 s.mem) st
 
 end
 
