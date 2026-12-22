@@ -36,8 +36,8 @@ variable [Host] {k : Nat} {c : Ctx} {L : Nat} {hl : Bool}
 omit [Host] in
 /-- A leaf's condition that its list contains holds. -/
 theorem cond_of [Kraken.Labels] {env : Env} {cs : List (SBool × Bool)} (h : CondsOk env cs)
-    {cb : SBool × Bool} (hc : cs.contains cb = true) : cb.1.eval env = cb.2 :=
-  mem_of_allOf h (List.elem_iff.mp hc)
+    {cb : SBool × Bool} (hc : cb ∈ cs) : cb.1.eval env = cb.2 :=
+  mem_of_allOf h hc
 
 omit [Host] in
 /-- A register a leaf keeps (`keepsRegs`). -/
@@ -46,6 +46,19 @@ theorem keeps_reg [Kraken.Labels] {env : Env} {S : SState} {m' : MachineData} (h
     reg m' x = env.regs x := by
   simp only [keepsRegs, List.all_eq_true, beq_iff_eq] at hk
   exact hm.regs x _ (hk x hx)
+
+omit [Host] in
+/-- A register a lookup's leaf keeps (`keepsRegsM`), the `Mem` in `mr` at the walk's start. -/
+theorem keeps_regM [Kraken.Labels] {m : MachineData} {ex : List Region} {ro : List Nat}
+    {ret : BitVec 64} {S : SState} {m' : MachineData} (hm : Match (c.env m ex ro ret) S m')
+    {mr : Reg64} {rs : List Reg64} (hk : keepsRegsM mr rs S = true) (hmr : reg m mr = c.ma)
+    {x : Reg64} (hx : x ∈ rs) : reg m' x = reg m x := by
+  have hb2 : (c.env m ex ro ret).regions[2]? = some (c.ma, memBytes) := rfl
+  have := List.all_eq_true.mp hk x hx
+  simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at this
+  rcases this with h1 | ⟨rfl, h1⟩
+  · exact hm.regs x _ h1
+  · exact (hm.regs _ _ h1).trans (((eval_ptr hb2 0).trans (BitVec.add_zero _)).trans hmr.symm)
 
 omit [Host] in
 /-- The locals kept with every byte the hint loop's are kept with any `hl`. -/
@@ -222,6 +235,24 @@ theorem PutSt.quiet {s0 s : LS} {m0 m1 m m' : MachineData} {rs rs' : List Reg64}
   obtain ⟨⟨hmem, hrsp⟩, hk⟩ := hq'
   obtain ⟨hd, -, -, hon⟩ := h.on.leaf_quiet hwf hm hmem hrsp
   have hreg : ∀ x ∈ rs', reg m' x = reg m x := fun x hx ↦ keeps_reg hm hk hx
+  have hstep : Step c s s [] m m' :=
+    Step.of_fixed h.on (fun p hp ↦ by rw [hd]; exact hp) (W := fun _ ↦ False)
+      (fun p _ ↦ by rw [hd]) (fun _ hp ↦ hp.elim)
+  exact ⟨⟨h.on0, hon, Step.trans h.on0 h.on h.step hstep, fun p hp ↦ by rw [hd]; exact h.keeps p hp,
+    h.same, fun x hx ↦ (hreg x (hsub x hx)).trans (h.regs x hx),
+    fun p hp hn ↦ by rw [hd]; exact h.frame p hp hn⟩, hreg⟩
+
+/-- **A lookup's leaf that wrote nothing** (`quietLeafM`) keeps `PutSt`. -/
+theorem PutSt.quietM {s0 s : LS} {m0 m1 m m' : MachineData} {rs rs' : List Reg64} {mr : Reg64}
+    (h : PutSt c hl s0 L m0 rs m1 s m) {ex : List Region} {ro : List Nat} {ret : BitVec 64}
+    (hwf : (c.env m ex ro ret).WFRo) {S : SState} (hm : Match (c.env m ex ro ret) S m')
+    (hq : quietLeafM mr rs' S = true) (hmr : reg m mr = c.ma) (hsub : ∀ x ∈ rs, x ∈ rs') :
+    PutSt c hl s0 L m0 rs m1 s m' ∧ ∀ x ∈ rs', reg m' x = reg m x := by
+  have hq' := hq
+  simp only [quietLeafM, Bool.and_eq_true, beq_iff_eq] at hq'
+  obtain ⟨⟨hmem, hrsp⟩, hk⟩ := hq'
+  obtain ⟨hd, -, -, hon⟩ := h.on.leaf_quiet hwf hm hmem hrsp
+  have hreg : ∀ x ∈ rs', reg m' x = reg m x := fun x hx ↦ keeps_regM hm hk hmr hx
   have hstep : Step c s s [] m m' :=
     Step.of_fixed h.on (fun p hp ↦ by rw [hd]; exact hp) (W := fun _ ↦ False)
       (fun p _ ↦ by rw [hd]) (fun _ hp ↦ hp.elim)
