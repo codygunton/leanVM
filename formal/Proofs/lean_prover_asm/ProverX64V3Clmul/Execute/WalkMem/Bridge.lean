@@ -77,7 +77,7 @@ def handlerS (ex : List Nat) (ro : List Nat) (regs : List (Reg64 × Sym)) (ws : 
 def localRanges (hl : Bool) : List (Nat × Nat) :=
   slotOffs.map (fun w ↦ (w.1 + 8, w.2)) ++
     [(1488, 4), (1364, 4), (1800, 8), (2120, 8), (2112, 8), (2640, 56)] ++
-    [(28, 4), (88, 4), (440, 8), (1240, 8), (56, 8), (80, 8), (136, 16)] ++
+    [(28, 4), (88, 4), (440, 8), (1240, 8), (56, 8), (80, 8), (136, 8), (144, 8)] ++
     (if hl then [(456, 8), (1024, 8), (752, 8), (976, 8)] else [])
 
 /-- **The leaves' writes miss the locals**: the frame is not read-only; each range of `lim` in
@@ -265,7 +265,7 @@ theorem local_range {hl : Bool} (hnw : NoWrap (c.R - 8#64) frameBytes) {p : BitV
     rw [inRange_iff (by rw [hta]; omega), hta] at h
     exact h
   have hle : ∀ w ∈ slotOffs, w.1 + 8 + w.2 ≤ frameBytes ∧ 0 < w.2 := by decide
-  rcases hp with ((⟨w, hw, h⟩ | h | h | h | h | h | h) | (h | h | h | h | h | h | h) |
+  rcases hp with ((⟨w, hw, h⟩ | h | h | h | h | h | h) | (h | h | h | h | h | h | h | h) |
     ⟨hl', h | h | h | h⟩)
   · exact ⟨(w.1 + 8, w.2), List.mem_append_left _ (List.mem_append_left _
       (List.mem_append_left _ (List.mem_map_of_mem hw))), hin (hle w hw).1 (hle w hw).2 h⟩

@@ -7,6 +7,7 @@ public import ProverAsm.Model.Execute.GPow
 public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteMem
 public import ProverX64V3Clmul.Execute.WalkMem.Fields
 public import ProverX64V3Clmul.Execute.WalkMem.KeccakData
+public import ProverAsm.Model.Segments.SerialInv
 public import ProverX64V3Clmul.Execute.SegWalk.Callees
 public import ProverAsm.Runtime.HashTable
 public import ProverX64V3Clmul.Execute.WalkMem.Rows
@@ -48,6 +49,7 @@ open ProverAsm.Model.Hints (GPow)
 open ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.SegRun (MemAt RunAt runBytes walkResBytes ErrAt cellBytes pageCells
   linkBucket)
+open ProverAsm.Model.Execute (Cell)
 open ProverAsm.Model.Segments (RawTable)
 
 @[expose] public section
@@ -98,16 +100,31 @@ def MemHdrs.blocks (h : MemHdrs) (x : Mem GPow) : List Region :=
   h.pt.block 8 ++ pageRegs h.pg x.pages ++ ProverAsm.Runtime.HashTable.block 32 h.ctrl h.t.mask ++
     h.lv ++ h.rd.block 4 ++ h.gh.blocks x.g
 
+/-- The blocks of the links' `Vec<u32>`s, bucket `i`'s header `lvh i`, in bucket order. -/
+def linkBlocks (t : RawTable (List Nat)) (lvh : Nat → VecHdr) : List Region :=
+  ((List.range (t.mask + 1)).filter fun i ↦ decide ((t.ctrl i).toNat < 0x80)).flatMap
+    fun i ↦ (lvh i).block 4
+
 /-- **The `Mem` at `a` holds `x`, in the blocks `h`**: `MemAt` (pages, links, `used`, `counts`),
-each full link bucket's `Vec<u32>` a block of `h.lv`, the g-power table at `48` (`GPowAt`, its
-invariant), the unwritten reads at `24`. -/
+the g-power table at `48` (`GPowAt`, its invariant), the unwritten reads at `24`; and what the
+callees need of it: the cells past the pages unwritten (a new page is zeroed); a linked cell below
+`used`; the links' table as hashbrown's generic table (`GenTableAt`: `growth_left`, the control
+bytes 16-aligned); the page table's and each link `Vec`'s block below `2^63` bytes; the links'
+`Vec` blocks exactly `h.lv`, one per full bucket. -/
 structure MemFullAt (d : DataMem) (a : BitVec 64) (h : MemHdrs) (x : Mem GPow) : Prop where
   mem : MemAt d a h.pt h.pg h.ctrl h.t x
-  linkVecs : ∀ i ≤ h.t.mask, (h.t.ctrl i).toNat < 0x80 → ∃ v : VecHdr,
-    VecHdrAt d (linkBucket h.ctrl i + 8#64) v (h.t.val i).length ∧ ∀ b ∈ v.block 4, b ∈ h.lv
   gpow : GPowAt d (a + 48#64) h.gh x.g
   inv : x.g.Inv
   reads : MemReadsAt d (a + 24#64) h.rd x.unwrittenReads
+  fresh : ∀ c, pageCells * x.pages ≤ c → x.cells c = ProverAsm.Model.Execute.Cell.unwritten
+  linkedLt : ∀ c, (x.cells c).state = .linked → c < x.used
+  linksGen : SegWalk.GenTableAt 32 ProverAsm.Runtime.HashTable.enc32
+    ProverAsm.Runtime.HashTable.foldHash32 UInt32.toNat d (a + 696#64) h.ctrl h.t
+  ptCap : 8 * h.pt.cap.toNat < 2 ^ 63
+  linkVecs : ∃ lvh : Nat → VecHdr, h.lv = linkBlocks h.t lvh ∧
+    ∀ i ≤ h.t.mask, (h.t.ctrl i).toNat < 0x80 →
+      VecHdrAt d (linkBucket h.ctrl i + 8#64) (lvh i) (h.t.val i).length ∧
+        4 * (lvh i).cap.toNat < 2 ^ 63
 
 /-! ## The kit -/
 
@@ -238,6 +255,12 @@ def EmptyGroupOk [Kraken.Labels] (σ : RtState) (d : DataMem) (ma : BitVec 64) (
     NoWrap ctrl 16 ∧ BytesAt d ctrl (List.replicate 16 0xFF) ∧ NotOwned σ [(ctrl, 16)] ∧
     GotApart ctrl 16 ∧ ∀ r ∈ rs, Apart ctrl 16 r.1 r.2
 
+/-- **The access counts in range**: no cell's count passes `counts`, which is at most `30` a step
+(a step counts at most 30 accesses), and no pc ran more often than the steps: with
+`steps ≤ MAX_STEPS` every count fits the code's `u32`. -/
+def CountsOk (x : Mem GPow) (r : Run) : Prop :=
+  x.CountsLe ∧ x.counts ≤ 30 * r.steps ∧ ∀ i, r.bytecodeCount i ≤ r.steps
+
 /-- **The plan's hints are ones the code computes as the model does** (`hintWF`: the shifts in
 range). -/
 def PlanWF (plan : Plan) : Prop :=
@@ -264,6 +287,9 @@ structure WalkMemPre [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : RtSt
   stop : StopAtE m.dmem (reg m .r9) stop
   shared : ∃ ph, K.Shared m.dmem (reg m .rsi) plan prog ph
   planWF : PlanWF plan
+  readsOk : ∀ p, K.reads p → (m.dmem.get? p).isSome ∧ ¬ σ.own p ∧
+    ¬ scratchRet m (S + walkFrame) p ∧ ¬ InRange (addrOf tableLabel) tableBytes p
+  counts : CountsOk x.1 x.2.1
   empty : EmptyGroupOk σ m.dmem (reg m .rdx) ([(reg m .rdi, walkResBytes), (reg m .rdx, memBytes),
     (reg m .rcx, runBytes), (reg m .r8, 24), (rspOf m - BitVec.ofNat 64 (S + walkFrame),
       S + walkFrame + 8)] ++ bl) ∧ ∀ ctrl : BitVec 64, WordAt m.dmem (reg m .rdx + 696#64) 8 ctrl.toNat →
