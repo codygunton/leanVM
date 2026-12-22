@@ -54,7 +54,7 @@ theorem slot_ghost {B : Cut2} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
 
 omit [GPowTable T] [SharedGPowTable T] in
 /-- **`outW`'s dirty ranges**: the frame's, the slot of segment `cc`. -/
-theorem outW_dirty {g : Nat → BitVec 64} {cc : Nat} (hg : Ghosts c g cc)
+theorem outW_dirty {g : Nat → BitVec 64} {cc : Nat}
     (hlo : c.lo ≤ cc) (hhi : cc < c.hi) (e : g 166 = SegRun.slot c.E.base cc) {d : MachineData}
     {a : BitVec 64} (h : InLim (outW.envAt k g d) outW.dirty a) :
     InLim (outW.envAt k g d) lim0 a ∨ c.H g a := by
@@ -134,7 +134,7 @@ theorem outW_step (hp : Placed code k) (he : c.Entry) {g : Nat → BitVec 64} {s
     intro B σ j d hcv a h
     rw [List.append_nil] at h
     rcases h with h | h
-    · rcases outW_dirty hg hlo hhi e166 h with h | h
+    · rcases outW_dirty hlo hhi e166 h with h | h
       · exact .inl (covered_all (fun _ _ ↦ rfl) hcv h)
       · exact .inr h
     · exact .inr h
