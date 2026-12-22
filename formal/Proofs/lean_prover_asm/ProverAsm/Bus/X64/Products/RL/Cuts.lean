@@ -337,6 +337,89 @@ def stopsF : List Nat :=
     5897, 5914, 6062, 6077, 9046, 9063, 9074, 9081, 9175, 9190, 9203, 9208, 9211, 9214, 9216, 9221, 9225, 9228,
     9230, 9241, 9276, 8794]
 
+/-! ### A round's message, its start (part a, `fold_and_message`'s `SplitEq::new`, 5454–6370)
+
+After `eq_table` of the point's tail (`eqr`): the `lo` table (`1472`: its pointer and length) laid
+out by groups of eight (`posix_memalign` of `192 ⌈len / 8⌉` bytes, 64-aligned, `64` dangling when
+`len < 8`; the copy loop `.LBB384_715`, 192 bytes a turn), `eq_table` of the point's head (the `hi`
+table at 672), the `SplitEq` at 1728; then by the first tree's values' length (`1904`) the vertical
+kernels (`.LBB384_719`, 6253, part c) or `leave_groups` of the three trees and the scalar message's
+loop (`.LBB384_732`, 6371, part b). Ghosts 1000 to 1099. -/
+
+/-- The `lo` table's length (1000) and its groups, `len / 8`. -/
+def loLen : Sym := v 1000
+def loQ : Sym := .bin .shr .W64 loLen (.lit 3)
+
+/-- The words from `eqr` on: the `lo` table's length at 224, its groups at 128, the point's tail's
+length (`eqr`'s R14) at 160. -/
+def wA : List Write := [⟨8, 224, 8, loLen⟩, ⟨8, 128, 8, loQ⟩, ⟨8, 160, 8, v 294⟩]
+
+/-- `eqr`'s R12, R15: the point's tail and `loBits`. -/
+def eA : List (Reg64 × Sym) := [(.r12, v 293), (.r15, v 295)]
+
+/-- After `posix_memalign` (5468): EAX its status (1001), RBX the `lo` table (1002), the block's
+bytes at 96 (1003). -/
+def pmA : Cut2 := cutL 5468 ([(.rax, v 1001), (.rbx, v 1002)] ++ eA) (wA ++ [⟨8, 96, 8, v 1003⟩])
+
+/-- `.LBB384_713` (6189): R14 the block (1004, or none). -/
+def j713 : Cut2 := cutL 6189 ([(.rbx, v 1002), (.r14, v 1004)] ++ eA) (wA ++ [⟨8, 96, 8, v 1003⟩])
+
+/-- The copy loop (`.LBB384_715`, 6194): RAX the turn's end (1005), RCX the turns left (1006); the
+turn's 192 bytes of the table (own region 1, read-only, ghost 1007) and of the block (own region 2,
+born, ghost 1008, 32-aligned: the block is 64-aligned and a turn 192 bytes), each `160` below
+`base + RAX`. -/
+def cpA : Cut2 :=
+  let c := cutL 6194 ([(.rax, v 1005), (.rcx, v 1006), (.rbx, v 1002), (.r14, v 1004)] ++ eA) wA
+    [(1007, 192), (1008, 192)]
+    [(.bin .add .W64 (v 1002) (v 1005), own 1, 160), (.bin .add .W64 (v 1004) (v 1005), own 2, 160)]
+    [own 1] [own 2]
+  { c with bounds := c.bounds ++ [alignFact (own 2) 32] }
+
+/-- `.LBB384_716` (6228): R14 the block (1004, or the dangling `64`). -/
+def j716 : Cut2 := cutL 6228 ([(.rbx, v 1002), (.r14, v 1004)] ++ eA) wA
+
+/-- The `SplitEq` at 1728: `lo` (the `lo` table's block, the table's pointer, its length), `hi`
+(1009 to 1011, `eq_table`'s), `loBits`, the groups (twice) and the block. -/
+def wSE : List Write :=
+  [⟨8, 1728, 8, v 1012⟩, ⟨8, 1736, 8, v 1002⟩, ⟨8, 1744, 8, loLen⟩, ⟨8, 1752, 8, v 1009⟩,
+    ⟨8, 1760, 8, v 1010⟩, ⟨8, 1768, 8, v 1011⟩, ⟨8, 1800, 8, v 295⟩, ⟨8, 1776, 8, loQ⟩,
+    ⟨8, 1784, 8, v 1004⟩, ⟨8, 1792, 8, loQ⟩]
+
+/-- After `eq_table` of the point's head (6237): R12 the `lo` table's block (`1472`, 1012). -/
+def eqA : Cut2 :=
+  cutL 6237 [(.rbx, v 1002), (.r12, v 1012), (.r14, v 1004), (.r15, v 295)]
+    (wA ++ [⟨8, 1752, 8, v 1009⟩, ⟨8, 1760, 8, v 1010⟩, ⟨8, 1768, 8, v 1011⟩])
+
+/-- After each `leave_groups` (6359, 6361, 6363). -/
+def lgA (i : Nat) : Cut2 := cutL i [] (wA ++ wSE)
+
+/-- Part a's cuts. -/
+def aCuts : List Cut2 := [eqr, pmA, j713, cpA, j716, eqA, lgA 6359, lgA 6361, lgA 6363]
+
+/-- Part a's stops: its cuts, parts b's and c's starts, the panics. -/
+def stopsA2 : List Nat := [5454, 5468, 6189, 6194, 6228, 6237, 6359, 6361, 6363, 6253, 6371, 9287, 9091]
+
+/-! ### A round's message, its end (part f, 8350–8497)
+
+The message's buffers freed (`.LBB384_977` to `_985`), then per tree its values' block freed, its
+runs `coarsen`ed by two (`8397`, `8430`, `8463`) and the old runs freed; the `SplitEq`'s three
+tables freed (`.LBB384_1001`, also the scalar path's exit `.LBB384_884`); R13 `2^59` again, and the
+next round (`rl`) or `CH` (`ch`). Before 8493 R13 is the kernels' (1500). Ghosts 1500 to 1599. -/
+
+/-- The teardown's entry (8350), the `SplitEq`'s frees (8474), and the calls' returns. -/
+def fSites : List Nat :=
+  [8350, 8356, 8362, 8368, 8374, 8388, 8398, 8402, 8421, 8431, 8435, 8454, 8464, 8468, 8474, 8480,
+    8486, 8492]
+
+/-- A cut of the teardown: R13 the kernels' (1500). -/
+def cutF (i : Nat) : Cut2 := cutL i [(.r13, v 1500)]
+
+/-- Part f's cuts. -/
+def fCuts : List Cut2 := fSites.map cutF
+
+/-- Part f's stops: its cuts, `RL`'s head, `CH`'s entry. -/
+def stopsF2 : List Nat := fSites ++ [5159, 2689]
+
 /-- `CH`'s round point's block and length (`2192(%rsp)` and `2200(%rsp)`; ghosts 281, 282). -/
 def rpR : List (Reg64 × Sym) := [(.rbx, v 281), (.r14, v 282)]
 
