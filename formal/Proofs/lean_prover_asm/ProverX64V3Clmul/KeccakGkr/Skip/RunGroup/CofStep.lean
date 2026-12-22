@@ -167,7 +167,7 @@ theorem cof_step (hp : Placed code k) (hh : half < 2) (st : MachineState)
       AtCut lay (T92 half) V st'.data ∧ Keeps lay V st.data st'.data) st := by
   have hin := cof_in hh hA
   have hrax : reg st.data .rax = raxAt 0 := (hA.reg (t91_rax half hh)).trans rfl
-  refine (cof_loop hp st hpc hin hrax).mono fun st' ⟨hpc', hrax', hregs, h12, h14, hmem⟩ ↦
+  refine (cof_loop hp st hpc hin hrax).mono fun st' ⟨hpc', hrax', hregs, h12, h14, hdf, hmem⟩ ↦
     ⟨hpc', ?_⟩
   obtain ⟨hnw0, hnw1, hap, hmap0, hmap1⟩ := lay_facts hA
   have hat : lay.at st'.data V = lay.at st.data V := by
@@ -209,7 +209,7 @@ theorem cof_step (hp : Placed code k) (hh : half < 2) (st : MachineState)
       disjointOf := fun r r' b b' n n' hro hne h1 h2 ↦
         hA.1.disjointOf r r' b b' n n' hro hne (hreg ▸ h1) (hreg ▸ h2) }
   refine ⟨AtCut.of hwf (fun p hp ↦ ?_) (fun w hw i hi ↦ ?_) (fun p hp ↦ ?_) (fun q hq ↦ ?_),
-    And.intro hat fun a ha ↦ hout a fun hlt ↦ ?_⟩
+    ⟨hat, fun a ha ↦ hout a fun hlt ↦ ?_, hdf, hregs .rbp (by decide)⟩⟩
   -- The registers: RAX `0`, the others kept.
   · simp only [T92, afterCof, List.mem_append, List.mem_filter, List.mem_singleton] at hp
     rcases hp with ⟨hp, hne⟩ | rfl

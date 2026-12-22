@@ -193,7 +193,7 @@ def runChain (L : Layout) (code : List Directive) (jt : List (Nat × Nat)) (cuts
   | T, i, s :: ss =>
     match run code jt cuts i (L.S T) with
     | some [lf] =>
-      if edgeOk L lf.S (proj L lf.S) then
+      if edgeOk L lf.S (proj L lf.S) && lf.S.reg .rbp == some (.reg .rbp) then
         match s, lf.stop with
         | .at, .at j => runChain L code jt cuts (proj L lf.S) j ss
         | .jmp t l j, .jmpAt t' =>
@@ -519,22 +519,25 @@ section
 variable [Host] {code : List Directive} {k : Nat} {jt : List (Nat × Nat)} {cuts : List Nat}
   {L : Layout} {V : Nat → BitVec 64}
 
-/-- What a chain keeps from `m` to `m'`: the regions where they were, the memory outside them. -/
+/-- What a chain keeps from `m` to `m'`: the regions where they were, the memory outside them, the
+direction flag and RBP. -/
 @[expose] def Keeps (L : Layout) (V : Nat → BitVec 64) (m m' : MachineData) : Prop :=
-  L.at m' V = L.at m V ∧ ∀ a, (L.env m V).Outside a → m'.dmem.get? a = m.dmem.get? a
+  L.at m' V = L.at m V ∧ (∀ a, (L.env m V).Outside a → m'.dmem.get? a = m.dmem.get? a) ∧
+    m'.df = m.df ∧ m'.regs.get64 .rbp = m.regs.get64 .rbp
 
 theorem Keeps.trans {m m' m'' : MachineData} (h : Keeps L V m m') (h' : Keeps L V m' m'') :
     Keeps L V m m'' := by
-  refine ⟨h'.1.trans h.1, fun a ha ↦ ?_⟩
+  refine ⟨h'.1.trans h.1, fun a ha ↦ ?_, h'.2.2.1.trans h.2.2.1, h'.2.2.2.trans h.2.2.2⟩
   have ha' : (L.env m' V).Outside a := by
     unfold Env.Outside at ha ⊢
     rwa [Layout.env_regions, h.1]
-  rw [h'.2 a ha', h.2 a ha]
+  rw [h'.2.1 a ha', h.2.1 a ha]
 
 /-- **One walk of a chain**: a walk from template `T` at `i` with one leaf, at whose state the projection holds, and whose stop puts the machine at `j`. -/
 theorem walk_one (hp : Placed code k) {T : CutT} {i j : Nat} {lf : Leaf}
     (hrun : run code jt cuts i (L.S T) = some [lf])
-    (hedge : edgeOk L lf.S (proj L lf.S) = true) (hret : ∀ env, lf.stop.RetOk env k)
+    (hedge : edgeOk L lf.S (proj L lf.S) = true) (hrbp : lf.S.reg .rbp = some (.reg .rbp))
+    (hret : ∀ env, lf.stop.RetOk env k)
     (hstop : ∀ env st', env.vars = V → lf.stop.Ok env k st' → st'.pc = Host.addrOf (k + j))
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + i)) (hA : AtCut L T V st.data) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + j) ∧
@@ -543,7 +546,7 @@ theorem walk_one (hp : Placed code k) {T : CutT} {i j : Nat} {lf : Leaf}
   have hB := hA.edge hm hedge
   simp only [edgeOk, Bool.and_eq_true] at hedge
   exact ⟨hstop _ _ rfl hok, hB, Layout.at_eq hm hedge.1.1.1 hedge.1.1.2,
-    fun a ha ↦ (hm.outside a ha).trans rfl⟩
+    fun a ha ↦ (hm.outside a ha).trans rfl, hm.df, hm.regs .rbp _ hrbp⟩
 
 /-- **A chain of walks**: from template `T` at directive `i`, the machine reaches the chain's last
 template at its directive, keeping the regions and the memory outside them. -/
@@ -556,13 +559,15 @@ theorem chain_ok (hp : Placed code k) :
   | [], T, i, Te, ie, st, h, _, hpc, hA => by
     simp only [runChain, Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
-    exact .done _ ⟨hpc, hA, rfl, fun _ _ ↦ rfl⟩
+    exact .done _ ⟨hpc, hA, rfl, fun _ _ ↦ rfl, rfl, rfl⟩
   | s :: ss, T, i, Te, ie, st, h, hJ, hpc, hA => by
     unfold runChain at h
     split at h
     · rename_i lf hrun
       split at h
-      · rename_i hedge
+      · rename_i hc
+        simp only [Bool.and_eq_true, beq_iff_eq] at hc
+        obtain ⟨hedge, hrbp⟩ := hc
         -- The next walks, from the projection at `j`.
         have hnext : ∀ j, runChain L code jt cuts (proj L lf.S) j ss = some (Te, ie) →
             JumpsOk V ss → (∀ env, lf.stop.RetOk env k) →
@@ -570,7 +575,7 @@ theorem chain_ok (hp : Placed code k) :
             Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + ie) ∧
               AtCut L Te V st'.data ∧ Keeps L V st.data st'.data) st := by
           intro j hc hJ' hret hstop
-          refine (walk_one hp hrun hedge hret hstop hpc hA).bind fun st1 ⟨hpc1, hA1, hk1⟩ ↦ ?_
+          refine (walk_one hp hrun hedge hrbp hret hstop hpc hA).bind fun st1 ⟨hpc1, hA1, hk1⟩ ↦ ?_
           exact (chain_ok hp ss _ j st1 hc hJ' hpc1 hA1).mono fun st2 ⟨h1, h2, hk2⟩ ↦
             ⟨h1, h2, hk1.trans hk2⟩
         split at h
