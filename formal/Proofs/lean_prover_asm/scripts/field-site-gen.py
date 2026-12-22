@@ -16,8 +16,8 @@
 5. writes the module of `FieldLanes64/Sites/`: the program, the mapping as hypotheses, and one `field_e` or
    `field_x4` call.
 
-An `E` site that adds the product into a value it reads (an accumulator `c`, its three qwords in registers or memory)
-is stated as `c + a * b`. Two `F192x4` sites whose programs interleave are one program (`field_x4p`), and so is one
+An `E` site that adds the product into a value it reads (an accumulator `c`, its three qwords in registers or memory,
+or its low two with a high coefficient of zero) is stated as `c + a * b`. Two `F192x4` sites whose programs interleave are one program (`field_x4p`), and so is one
 `F192x4` site that loads a slot it stored; there a factor's coefficient may be read as the `xor` of two inputs (one
 of them a value of its own, an atom `e i`), and a result the program adds inputs to is stated as their sum with the
 product's coefficient. A site the pass cannot handle gets a reason. The pass does not handle sites that multiply by
@@ -349,10 +349,21 @@ class Machine:
         self.wv(vreg(d)[1], out)
 
     # general registers
+    def gsrc(self, s):
+        """The value of a general register, immediate or memory source operand."""
+        if greg(s):
+            return self.rg(greg(s))
+        if imm(s) is not None:
+            return self.dom.const(imm(s) & M64)
+        return self.load(s, 1)[0]
+
     def i_xorq(self, mn, ops):
         s, d = ops
-        x = self.rg(greg(s)) if greg(s) else self.load(s, 1)[0]
-        self.wg(greg(d), self.dom.xor(self.rg(greg(d)), x))
+        self.wg(greg(d), self.dom.xor(self.rg(greg(d)), self.gsrc(s)))
+
+    def i_orq(self, mn, ops):
+        s, d = ops
+        self.wg(greg(d), self.dom.or_(self.rg(greg(d)), self.gsrc(s)))
 
     def i_xorl(self, mn, ops):
         s, d = ops
@@ -425,6 +436,8 @@ class Sym:
     def add(self, x, y):
         return None
 
+    or_ = add
+
     def shl(self, x, k):
         return None
 
@@ -478,6 +491,9 @@ class Conc:
 
     def add(self, x, y):
         return (x + y) & M64
+
+    def or_(self, x, y):
+        return x | y
 
     def shl(self, x, k):
         return (x << k) & M64
@@ -869,16 +885,18 @@ def analyse_site(site, consts, rng):
             rest = [k for k in inputs if not known_input(k, f, x4) and not (
                 k[0] == "mem" and any(("mem", key, d + 8 * q) in f for (key, d), w in m.loads.items()
                                       if key == k[1] and d <= k[2] < d + w for q in range(w // 8)))]
-            # Three of them; another is a load the result does not read (a dead load).
-            for three in itertools.combinations(rest, 3):
-                for perm in itertools.permutations(range(3)):
-                    fa = dict(f)
-                    sa = dict(side)
-                    for k, i in zip(three, perm):
-                        fa[k], sa[k] = 1 << i, 2
-                    res = simulate(site, fa, sa, tables, consts, rng, x4, acc=True)
-                    if res is not None:
-                        return finish(site, fa, sa, tables, m, res, x4, consts, acc=True)
+            # Three of them; another is a load the result does not read (a dead load). Or two, the low coefficients
+            # of `c`, whose high one is zero (`acc=2`).
+            for size, acc in ((3, True), (2, 2)):
+                for some in itertools.combinations(rest, size):
+                    for perm in itertools.permutations(range(size)):
+                        fa = dict(f)
+                        sa = dict(side)
+                        for k, i in zip(some, perm):
+                            fa[k], sa[k] = 1 << i, 2
+                        res = simulate(site, fa, sa, tables, consts, rng, x4, acc=acc)
+                        if res is not None:
+                            return finish(site, fa, sa, tables, m, res, x4, consts, acc=acc)
     raise Unhandled("the product is added to a value the program reads")
 
 
@@ -904,11 +922,14 @@ def livein_vars(m, x4):
 
 def simulate(site, f, side, tables, consts, rng, x4, acc=False):
     """Run the program on random coefficients; the result's place if every trial matches, else None. With `acc`,
-    the variables of side 2 are an accumulator's coefficients, which the result adds."""
+    the variables of side 2 are an accumulator's coefficients, which the result adds; with `acc=2`, its high
+    coefficient is zero."""
     lanes = 4 if x4 else 1
     found = None
     for trial in range(4):
         coef = [[[rng.getrandbits(64) for _ in range(lanes)] for _ in range(3)] for _ in range(3)]
+        if acc == 2:
+            coef[2][2] = [0] * lanes
         junk = {}
 
         def init(atom):
@@ -1293,6 +1314,8 @@ def render(site, data, ns_prefix):
         gl = " → ".join(f"r ≠ .{g}" for g in gs)
         stores = data["m"].stores
         binders = "(regs : Reg64s) (z : RegZmms) (st : StatusFlags)"
+        # The accumulator: `c`, or (`acc=2`) its low two coefficients, its high one zero.
+        acc_e = {False: "", True: "c.toE + ", 2: "(⟨c.c0, c.c1, 0⟩ : F192).toE + "}[data["acc"]]
         if kind == "v":
             lows = [f"(z.get (⸨reg| %xmm{where} ⸩)).lane 64 {i}" for i in (0, 1)]
         elif kind == "g":
@@ -1326,7 +1349,7 @@ def render(site, data, ns_prefix):
            f"      (∀ r : Reg64, {gl} → regs.get64 r = s.regs.get64 r) →\n"
            f"      {mm_line} →\n"
            f"      F192.toE ⟨{lows[0]}, {lows[1]},\n"
-           f"        regs.get (⸨reg| %{gp} ⸩)⟩ = {'c.toE + ' if data['acc'] else ''}a.toE * b.toE →\n"
+           f"        regs.get (⸨reg| %{gp} ⸩)⟩ = {acc_e}a.toE * b.toE →\n"
            "      (ret ((List.ofFn n).foldl (fun p k ↦ p + .ofNat k) pc)\n"
            "        { s with regs, zmms := z, status := st"
            + (f", dmem := ({dm}) }}).All post) :\n" if stores else " }).All post) :\n"))

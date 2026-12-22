@@ -807,7 +807,7 @@ macro_rules
       UInt64.toBitVec_ofBitVec, BitVec.setWidth_eq, lea_double, lea_times8, lea_times2, lea_times2', Nat.reduceDiv,
       Nat.reduceMod, Nat.cast_one, Nat.cast_ofNat, Int.zero_add, drop_zero_64, spill_high,
       toNat_0_8, beq_self_eq_true, Nat.zero_mod, take_0_8, take_1_8, take_238_8, take_3_8,
-      take_60_8, toNat_1_8, Nat.one_mod, $ls,*]))
+      take_60_8, toNat_1_8, Nat.one_mod, Nat.reduceBEq, $ls,*]))
 
 /-- Close `F192.toE ⟨c0, c1, c2⟩ = a.toE * b.toE`, or `= c.toE + a.toE * b.toE` for a site that accumulates,
 for a site's limbs by the normal form. -/
@@ -818,7 +818,8 @@ macro "field_close_e" : tactic => `(tactic| (
   rw [← toE_mul]
   try rw [← toE_add]
   congr 1
-  simp only [F192.add, FieldE.mul, F192Unreduced.reduce_eq, mulUnreduced_eq, reduce_eq_lanes, F192.mk.injEq,
+  simp only [F192.add, BitVec.zero_xor, FieldE.mul, F192Unreduced.reduce_eq, mulUnreduced_eq, reduce_eq_lanes,
+    F192.mk.injEq,
     take_64_eq_lane, add_self_eq_shiftLeft_one, reduce_body', lane_spill_high, spill_high]
   refine ⟨?_, ?_, ?_⟩ <;> simp only [lane_xor, lane_spill_high] <;> canonicalize <;>
   first | ac_rfl |
