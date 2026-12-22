@@ -194,16 +194,16 @@ structure SegHeld [Kraken.Labels] (σ : RtState) (d : DataMem) (sa : BitVec 64) 
 
 /-! ## A call on the segment -/
 
-/-- **A call on the segment's machine `s` at `sa`**, the runtime at `σ`, with `S` bytes of stack:
-the runtime's precondition, the direction flag clear, RSP `8` modulo `16`; the machine in memory
-(`SegHeld`); the module's constants, `TABLE`'s closure and its vtable (as `GPow::find`'s contract
-asks); the stack apart from the machine's regions. -/
-structure SegCallPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sa : BitVec 64)
+/-- **Code on the segment's machine `s` at `sa`**, the runtime at `σ`, with `S` bytes of stack
+below RSP (and the 8 at RSP): the runtime's precondition, the direction flag clear; the machine in
+memory (`SegHeld`); the module's constants, `TABLE`'s closure and its vtable (as `GPow::find`'s
+contract asks); the stack apart from the machine's regions. A call's is `SegCallPre`; a piece of
+`walk::<Segment>` runs from one with its frame's locals in the 8 bytes at RSP and above. -/
+structure SegOn [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sa : BitVec 64)
     (h : SegHdrs) (s : SegMem GPow) (pg : Nat → BitVec 64) (pgt ga : BitVec 64) (n : Nat)
     (gh : GPowHdr) (tb : Option GPowHdr) (m : MachineData) : Prop where
   rt : RtPre rt S σ m
   df : m.df = false
-  align : (rspOf m).toNat % 16 = 8
   held : SegHeld σ m.dmem sa h s pg pgt ga n gh tb
   consts : HintsConsts σ m S
   vtable : VtableAt m.dmem ∧ VtableOffStack σ m S
@@ -212,6 +212,13 @@ structure SegCallPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sa
   stack : ∀ r ∈ segRegions sa ga pgt n pg h gh s.mem.g,
     Apart r.1 r.2 (rspOf m - BitVec.ofNat 64 S) (S + 8)
   emptyStack : ∀ c ∈ emptyCtrls h, Apart c 16 (rspOf m - BitVec.ofNat 64 S) (S + 8)
+
+/-- **A call on the segment's machine `s` at `sa`** (`SegOn`), RSP `8` modulo `16`. -/
+structure SegCallPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sa : BitVec 64)
+    (h : SegHdrs) (s : SegMem GPow) (pg : Nat → BitVec 64) (pgt ga : BitVec 64) (n : Nat)
+    (gh : GPowHdr) (tb : Option GPowHdr) (m : MachineData) : Prop
+    extends SegOn rt S σ sa h s pg pgt ga n gh tb m where
+  align : (rspOf m).toNat % 16 = 8
 
 /-- What a call on the segment writes beside the stack and the runtime's memory: the segment,
 its blocks, its own cells in the pages. -/
