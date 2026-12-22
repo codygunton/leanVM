@@ -272,7 +272,7 @@ theorem On.read_step (hpl : Placed ExecuteMem.code k) (hgo : ReadsGrowOneSpec c.
         have := (mem_of_allOf hc1 hcw).symm.trans hstE
         exact (stateCode_eq_two _).1 (of_decide_eq_true this.symm)
       obtain ⟨hon1, hstep1, hkeep1, hfr1⟩ := store hm1 hb
-      exact cont st1 { s with mem := readMid s.mem a } st1.data lf.S hpc1 (hW hw).symm rfl rfl rfl rfl rfl hon1 hstep1 hkeep1 hm1
+      exact cont st1 { s with mem := readMid s.mem a } st1.data lf.S hpc1 (hW hw) rfl rfl rfl rfl rfl hon1 hstep1 hkeep1 hm1
         (fun _ _ ↦ rfl) (fun _ _ ↦ rfl) hfr1
     · -- Not written, the `Vec` with room: the push.
       subst h3
