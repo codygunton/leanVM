@@ -87,7 +87,7 @@ theorem innerEnv_regions [Kraken.Labels] {d : MachineData} {rb : ℕ → BitVec 
   simp only [innerEnv, Env.ofMachine, innerRegions]
   rcases r with _ | r
   · simp
-  · simp only [List.getElem?_cons_succ, List.getElem?_map, List.getElem?_range]
+  · simp only [List.getElem?_cons_succ, List.getElem?_map]
     by_cases h : r < 12
     · simp [h, show r + 1 < 13 by omega]
     · simp [h, show ¬ r + 1 < 13 by omega]
@@ -109,7 +109,7 @@ theorem innerEnv_wf [Kraken.Labels] {d : MachineData} {rb : ℕ → BitVec 64} (
     have hr0 : r = 0 := by
       by_contra hr
       rw [innerEnv_regions] at hb
-      split_ifs at hb with h0 h1
+      split_ifs at hb with h0
       exact hro (List.mem_range'_1.mpr ⟨by omega, by omega⟩)
     subst hr0
     rw [innerEnv_regions] at hb hb'
@@ -122,7 +122,7 @@ theorem innerEnv_wf [Kraken.Labels] {d : MachineData} {rb : ℕ → BitVec 64} (
 omit [Host] in
 theorem innerEnv_base [Kraken.Labels] {d : MachineData} {rb : ℕ → BitVec 64} {i : Nat}
     (hi : i < 12) : (innerEnv d rb).base (i + 1) = rb i := by
-  simp [Env.base, innerEnv_regions, hi, show i + 1 < 13 by omega]
+  simp [Env.base, innerEnv_regions, show i + 1 < 13 by omega]
 
 omit [Host] in
 theorem innerEnv_base0 [Kraken.Labels] {d : MachineData} {rb : ℕ → BitVec 64} :
@@ -132,7 +132,7 @@ theorem innerEnv_base0 [Kraken.Labels] {d : MachineData} {rb : ℕ → BitVec 64
 omit [Host] in
 theorem allOf_of_forall {α : Type} {P : α → Prop} : ∀ {l : List α}, (∀ x ∈ l, P x) → AllOf P l
   | [], _ => trivial
-  | a :: l, h => ⟨h a (List.mem_cons_self ..), allOf_of_forall fun x hx ↦ h x (List.mem_cons_of_mem _ hx)⟩
+  | a :: _, h => ⟨h a (List.mem_cons_self ..), allOf_of_forall fun x hx ↦ h x (List.mem_cons_of_mem _ hx)⟩
 
 omit [Host] in
 theorem allOf_map_range {α : Type} {P : α → Prop} {f : ℕ → α} {n : ℕ}
@@ -150,12 +150,12 @@ theorem match_inner [Kraken.Labels] {d : MachineData} {rb : ℕ → BitVec 64} (
     simp only [alignFact, Sym.eval, BinOp.apply, innerEnv_base0]
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hn
     rcases hn with rfl | rfl
-    · simp only [ext, low, Width.bits, BitVec.setWidth_eq, BitVec.toNat_setWidth, BitVec.toNat_and,
+    · simp only [ext, low, Width.bits, BitVec.setWidth_eq, BitVec.toNat_and,
         BitVec.toNat_add, BitVec.toNat_ofInt]
       norm_num
       rw [show (31 : Nat) = 2 ^ 5 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
       omega
-    · simp only [ext, low, Width.bits, BitVec.setWidth_eq, BitVec.toNat_setWidth, BitVec.toNat_and,
+    · simp only [ext, low, Width.bits, BitVec.setWidth_eq, BitVec.toNat_and,
         BitVec.toNat_add, BitVec.toNat_ofInt]
       norm_num
       rw [show (15 : Nat) = 2 ^ 4 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
@@ -174,6 +174,7 @@ theorem match_inner [Kraken.Labels] {d : MachineData} {rb : ℕ → BitVec 64} (
     exact h.base i hi
 
 
+omit [Host] in
 theorem pairW_eval [Kraken.Labels] {env : Env} {m s a e : Nat} (hm : m < 8) (hs : s < 2) (ha : a < 3)
     (he : e < 4) : (pairW m s a e).eval env = pairV env m s e a := by
   have h := pair_sym m hm a ha e he
@@ -183,6 +184,7 @@ theorem pairW_eval [Kraken.Labels] {env : Env} {m s a e : Nat} (hm : m < 8) (hs 
   · obtain rfl : s = 1 := by omega
     exact XorForm.eval_eq_of_check env h.2
 
+omit [Host] in
 theorem memW_acc [Kraken.Labels] {env : Env} {m t w : Nat} (hm : m < 8) (ht : t < 5) (hw : w < 4) :
     (memW (accOff m t w)).eval env = accAfter env m t w := by
   rw [XorForm.eval_eq_of_checkA env (acc_sym m hm t ht w hw), accAfter]
@@ -234,7 +236,7 @@ theorem inner_step (hp : Placed code k) (hdk : DfKept) {rb : ℕ → BitVec 64} 
       have := hm.bytesAt_write hb0 (o := accOff m t w) (n := 8) (v := memW (accOff m t w))
         (by unfold accOff frameLocals; omega) (fun i hi ↦ inner_accW m hm8 t ht w hw i hi)
       rwa [memW_acc hm8 ht hw] at this
-  simp only [inner_leaves, Option.some.injEq, List.mem_cons, List.not_mem_nil, or_false] at hlf
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
   rcases hlf with rfl | rfl
   · obtain ⟨hm, hcs, hpc'⟩ := hh
     have hcv : innerCond.eval env = true := hcs.1
