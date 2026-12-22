@@ -165,13 +165,16 @@ def hintRefs (d : DataMem) (a : BitVec 64) : RHint → BitVec 64 → Prop
       WordAt d (a + 32#64) 8 len ∧ InRange (BitVec.ofNat 64 sp) (4 * len) p
   | _ => fun _ ↦ False
 
-/-- **A hint the model computes as the code does**: `Log2Ceil`'s word and `BitDecomposeExp`'s bits
-are `u128` shifts (`nbits ≤ 128`), `DigitDecomposeExp`'s digit a `u128` mask cast to `usize`
-(`digit_bits ≤ 64`), `WindowsExp`'s window a `usize` (`width ≤ 64`). -/
+/-- **A hint the model computes as the code does**: `Log2Ceil`'s word is a `u128` shift
+(`nbits ≤ 128`); `BitDecomposeExp`'s and `DigitDecomposeExp`'s `bounded_dlog` counts its giant
+steps as `1u64 << (nbits - 17)`, which wraps from `81` bits on (`Hints.boundedDlog_eq`), so
+`nbits < 81` (the compiler emits at most `MAX_EXPONENT_BITS = 40`); `DigitDecomposeExp`'s digit is
+a `u128` mask cast to `usize` (`digit_bits ≤ 64`), `WindowsExp`'s window a `usize`
+(`width ≤ 64`). -/
 def hintWF : RHint → Prop
   | .log2Ceil _ _ nbits _ => nbits ≤ 128
-  | .bitDecomposeExp _ _ nbits => nbits ≤ 128
-  | .digitDecomposeExp _ _ _ _ digitBits _ _ => digitBits ≤ 64
+  | .bitDecomposeExp _ _ nbits => nbits < 81
+  | .digitDecomposeExp _ _ nbits _ digitBits _ _ => nbits < 81 ∧ digitBits ≤ 64
   | .windowsExp _ _ _ _ width _ => width ≤ 64
   | _ => True
 
