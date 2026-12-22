@@ -64,9 +64,9 @@ def entryS : SState := init [56, 664] [(.rsp, .ptr 0 48)] [(tableL, 1)]
 def stkS : SState := init [56] [(.rsp, .ptr 0 8)]
 /-- At `b1`: `TABLE`. -/
 def tabS : SState := init [664] [] [(tableL, 0)]
-/-- At `b7`: `TABLE` and the lookup (read-only, 16-aligned). -/
+/-- At `b7`: `TABLE` and the lookup (16-aligned), XMM0 its lanes. -/
 def setS : SState :=
-  { init [664, 16] [] [(tableL, 0), (lookupL, 1)] [alignFact 1 16] with roRegions := [1] }
+  (init [664, 16] [] [(tableL, 0), (lookupL, 1)] [alignFact 1 16]).setVReg .mm0 (atoms .mm0)
 /-- In the loop. -/
 def loopS : SState := vecS (init [])
 /-- The tag byte at `r11 + rcx`. -/
@@ -159,7 +159,7 @@ theorem p7_regs : p7.out.reg .r15 = some (.load 0 32 8) ∧ p7.out.reg .r10 = so
     p7.out.reg .r14 = some (.lit 0) ∧
     ∀ r ∈ [Reg64.rax, .rbx, .rdx, .rsi, .rdi, .rsp, .r8, .r9, .r11, .r13],
       p7.out.reg r = some (.reg r) := by decide +kernel
-theorem p7_vregs : p7.out.vreg .mm0 = none ∧ p7.out.vreg .mm1 = some [.lit 27] ∧
+theorem p7_vregs : p7.out.vreg .mm0 = some (atoms .mm0) ∧ p7.out.vreg .mm1 = some [.lit 27] ∧
     p7.out.vreg .mm2 = some [.load 1 0 8, .load 1 8 8] := by decide +kernel
 
 theorem p9_exit : p9.exit = .cond (.cmp .eq .W64 (.bin .add .W64 (.reg .r14) (.lit 1)) (.reg .rdx))

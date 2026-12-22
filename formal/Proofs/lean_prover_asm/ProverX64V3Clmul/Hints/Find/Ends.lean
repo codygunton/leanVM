@@ -64,6 +64,36 @@ theorem add_ofNat_add' (a : BitVec 64) (x y : Nat) :
     a + BitVec.ofNat 64 x + BitVec.ofNat 64 y = a + BitVec.ofNat 64 (x + y) := by
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
 
+/-- **An `Index` in memory as the probe loops read it**: `t` at `a` in the blocks `hd`, well
+formed, its blocks not wrapping around. -/
+theorem Co.At.of_indexAt {d : DataMem} {a : BitVec 64} {hd : IndexHdr} {t : Index}
+    (hidx : IndexAt d a hd t) (hwf : t.WF) (hsl : NoWrap hd.slots (16 * t.slots.size))
+    (htg : NoWrap hd.tags t.slots.size) :
+    (⟨t, Nat.log2 t.slots.size, hd.slots, hd.tags⟩ : Co).At d := by
+  obtain ⟨e, he0, hn⟩ := hwf.pow
+  have hlog : Nat.log2 t.slots.size = e := by rw [hn, Nat.log2_two_pow]
+  have he60 : e ≤ 60 := by
+    unfold NoWrap at hsl
+    have h2 : 2 ^ e ≤ 2 ^ 60 := by rw [← hn]; omega
+    exact (Nat.pow_le_pow_iff_right (by decide)).mp h2
+  obtain ⟨-, -, -, hsl', hts', htb'⟩ := hidx
+  refine ⟨hwf, ?_, ?_, ?_, fun i hi ↦ ?_, fun i hi ↦ ?_, fun i hi ↦ ?_, hsl, htg⟩
+  · show t.slots.size = 2 ^ Nat.log2 t.slots.size
+    rw [hlog, hn]
+  · show 0 < Nat.log2 t.slots.size
+    rw [hlog]; exact he0
+  · show Nat.log2 t.slots.size ≤ 60
+    rw [hlog]; exact he60
+  · dsimp only
+    rw [getElem!_pos t.slots i hi]
+    exact kword_of_wordAt (hsl' i hi).1
+  · dsimp only
+    rw [getElem!_pos t.slots i hi]
+    exact (hsl' i hi).2
+  · have hi' : i < t.tags.toList.length := by simp only [Array.length_toList, hts']; exact hi
+    dsimp only
+    rw [htb' i hi', getElem!_pos t.tags i (by rw [hts']; exact hi), Array.getElem_toList]
+
 theorem sub80_add {E : BitVec 64} {o : Nat} (h80 : 80 ≤ E.toNat) (ho : o < 88)
     (htop : E.toNat + 8 ≤ 2 ^ 64) :
     (E - 80#64 + BitVec.ofNat 64 o).toNat = E.toNat - 80 + o := by
@@ -260,23 +290,7 @@ theorem entry (hp : Placed code k) (hdk : DfKept) {S : Nat} {m0 : MachineData} {
   -- The coarse index, in memory.
   have hco2 : (coarseOf h t).At st2.data.dmem := by
     rw [hd2]
-    obtain ⟨-, -, -, hsl', hts', htb'⟩ := hg1.2.2.2.2.1
-    refine ⟨hwf', by simp only [coarseOf, Co.n]; rw [← hndef, hlog, hn], by
-      simp only [coarseOf]; rw [← hndef, hlog]; exact he0, by
-      simp only [coarseOf]; rw [← hndef, hlog]; exact he60, fun i hi ↦ ?_, fun i hi ↦ ?_,
-      fun i hi ↦ ?_, hslnw, htgnw⟩
-    · have := (hsl' i hi).1
-      simp only [coarseOf]
-      rw [getElem!_pos t.coarse.slots i hi]
-      exact kword_of_wordAt this
-    · have := (hsl' i hi).2
-      simp only [coarseOf]
-      rw [getElem!_pos t.coarse.slots i hi]
-      exact this
-    · have hi' : i < t.coarse.tags.toList.length := by simp only [Array.length_toList, hts']; exact hi
-      have := htb' i hi'
-      simp only [coarseOf]
-      rw [this, getElem!_pos t.coarse.tags i (by rw [hts']; exact hi), Array.getElem_toList]
+    exact Co.At.of_indexAt hg1.2.2.2.2.1 hwf' hslnw htgnw
   have hin : In k (coarseOf h t) E (reg m0 .rdx) (reg m0 .rsi) (reg m0 .r13) st2.data.dmem b10Offset st2 := by
     refine ⟨by rw [hpc2, hp.label label_2_at, label_2_eq], ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩,
       rfl, by rw [hdf2, hdf1]; exact hdf⟩
