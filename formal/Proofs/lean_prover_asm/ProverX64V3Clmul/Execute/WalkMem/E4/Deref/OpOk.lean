@@ -84,7 +84,13 @@ theorem opOk_deref {K : MemWalkKit} {rt : Runtime} {S : Nat} (hB : PrefixOk K rt
   have htgt : ProverAsm.Model.Execute.derefTarget s.mem (a1Of s o1) o2 = a2 := by
     obtain ⟨pAddr, hp', hq⟩ := hA.log
     exact derefTarget_eq hp' hq
-  refine (hE k hp c s L o1 o2 o3 mode m a2 _ s2 d2 hK hrt hS hpre.on hT htgt rfl hpre.ins).mono ?_
+  have hcnt2 : s2.mem.CountsLe ∧ s2.mem.counts ≤ 30 * s.r.steps + 1 ∧
+      s.r.steps < ProverAsm.Model.Execute.maxSteps := by
+    obtain ⟨pAddr, -, hq⟩ := hA.log
+    obtain ⟨hle2, hc2⟩ := mode_counts hpre.cnt.1 hq hmode
+    have := hpre.cnt.2.1
+    exact ⟨hle2, by omega, hpre.cnt.2.2.2⟩
+  refine (hE k hp c s L o1 o2 o3 mode m a2 _ s2 d2 hK hrt hS hpre.on hT htgt rfl hpre.ins hcnt2).mono ?_
   rintro st (⟨hpc3, hkeep, s', hon, hstep, hmem, hr, hks, hes, hrdi, h1232⟩ | hstop)
   swap
   · unfold OpPost
