@@ -126,7 +126,7 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.leafW (h : On c s L m) {ex : 
     (hok : frameFree hl ro lim = true) :
     Kept m.dmem m'.dmem ∧ SameOutside m.dmem m'.dmem (LeafW c m ex ro ret lim) ∧
       (∀ p, LeafW c m ex ro ret lim p →
-        (InRange (c.R - 8#64) frameBytes p ∨ InRange c.hintName.1 c.hintName.2 p) ∧
+        (InRange (c.R - 8#64) frameBytes p ∨ c.memScratch p) ∧
           ¬ HeldReads c s p ∧ ¬ slotBytes c p) ∧ KeepsLocals c hl m m' := by
   have hk : Kept m.dmem m'.dmem := hm.kept_ro hwf
   have hs := hm.sameOutside_within hwf hw
@@ -185,7 +185,8 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.leafW (h : On c s L m) {ex : 
       InRange (c.R - 8#64) frameBytes p ∨ InRange c.hintName.1 c.hintName.2 p := fun p hp ↦
     (hin p hp).imp (·.1) (·.1)
   refine ⟨hk, hs, fun p hp ↦ ?_, ?_⟩
-  · refine ⟨hW p hp, h.not_heldReads (hW p hp) (fun h1 ↦ ?_) (fun h1 ↦ ?_) (fun h1 ↦ ?_), fun h1 ↦ ?_⟩
+  · refine ⟨(hW p hp).imp_right .inl, h.not_heldReads ((hW p hp).imp_right .inl) (fun h1 ↦ ?_)
+      (fun h1 ↦ ?_) (fun h1 ↦ ?_), fun h1 ↦ ?_⟩
     · obtain ⟨r, hr, hr'⟩ := spill_range hnw (.inl h1); exact hspill p ⟨r, .inl hr, hr'⟩ hp
     · obtain ⟨r, hr, hr'⟩ := spill_range hnw (.inr (.inl h1)); exact hspill p ⟨r, .inl hr, hr'⟩ hp
     · obtain ⟨r, hr, hr'⟩ := spill_range hnw (.inr (.inr h1)); exact hspill p ⟨r, .inl hr, hr'⟩ hp

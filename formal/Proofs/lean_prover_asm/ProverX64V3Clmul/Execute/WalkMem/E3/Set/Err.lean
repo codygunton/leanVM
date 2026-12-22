@@ -43,7 +43,7 @@ theorem err_call (hpl : Placed ExecuteMem.code k) (he : ExecErrorNewSpec c.rt c.
       On c { s with σ := σ', tb := tb' } L st.data →
       Step c s { s with σ := σ', tb := tb' } eb st0.data st.data →
       (∃ f pc, NewErrAt st.data.dmem (c.slot 144) f pc eb ∧
-        ∀ i < 4, f i = some (UInt8.ofNat (6 / 256 ^ i))) →
+        ∀ i < 4, f i = some (UInt8.ofNat (6 / 256 ^ i))) → (∀ b ∈ eb, b ∉ s.blocks) →
       (∀ p, slotBytes c p → st.data.dmem.get? p = st0.data.dmem.get? p) →
       Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R st0 := by
@@ -80,11 +80,11 @@ theorem err_call (hpl : Placed ExecuteMem.code k) (he : ExecErrorNewSpec c.rt c.
     h.range_free (lo := 152) (hi := 256) (by decide) (slot_range hnw (by decide) (by decide) hp)
   refine call_leafS hpc1 (he s.σ) hP (fun st2 hpc2 hrsp2 hQ ↦ ?_) hstop
   have hrsp2' : rspOf st2.data = c.R := by rw [hrsp2, hrsp]; exact BitVec.sub_add_cancel _ _
-  obtain ⟨σ', tb', eb, hon2, hstep2, hnew⟩ := h.of_errNew hrsp hdf hk hs hW
+  obtain ⟨σ', tb', eb, hon2, hstep2, hnew, hfresh, -⟩ := h.of_errNew hrsp hdf hk hs hW
     (fun p hp ↦ hout p (by rwa [hrdi] at hp)) hQ hrsp2' hbaby
   rw [hrdi] at hnew
   obtain ⟨-, σ'', eb', hrp, -⟩ := hQ
-  refine cont st2 hpc2 σ' tb' eb hon2 hstep2 ⟨_, _, hnew, fun i hi ↦ ?_⟩ fun p hp ↦ ?_
+  refine cont st2 hpc2 σ' tb' eb hon2 hstep2 ⟨_, _, hnew, fun i hi ↦ ?_⟩ hfresh fun p hp ↦ ?_
   · -- The fault's tag, as the leaf wrote it.
     show st1.data.dmem.get? (reg st1.data .rcx + BitVec.ofNat 64 i) = _
     rw [hrcx, c.slot_add, hm1.mem 0 _ _ hb0 (464 + 8 + i) (by decide +revert)]
