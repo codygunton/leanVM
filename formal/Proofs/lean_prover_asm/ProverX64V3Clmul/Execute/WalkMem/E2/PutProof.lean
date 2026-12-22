@@ -100,7 +100,7 @@ theorem lookLeafOk_ret [Kraken.Labels] {env : Env} {k : Nat} {P : PutCode} {lf :
 /-- **The lookup** (from `iL`): the cell `a` below `used`, the loop at `s` (`PutSt`) at `m`, the
 registers `rs ++ rl` as at the put's start `m1`. -/
 theorem put_look (hpl : Placed ExecuteMem.code k) (hC : MemConflictSpec c.rt c.S)
-    (hSp : MemSpreadSpec c.rt c.S) (hbaby : BabyBlocksPos) {P : PutCode} (hW : PutWalks P hl)
+    (hSp : MemSpreadSpec c.rt c.S) {P : PutCode} (hW : PutWalks P hl)
     {s0 s : LS} {m0 m1 m : MachineData} (h : PutSt c hl s0 L m0 P.rs m1 s m) {a : Nat} {v : E}
     (ha : a < maxCells) (hlt : a < s.mem.used)
     (hreg : ∀ x ∈ P.rs ++ P.rl, reg m x = reg m1 x)
@@ -208,7 +208,7 @@ theorem put_look (hpl : Placed ExecuteMem.code k) (hC : MemConflictSpec c.rt c.S
     obtain ⟨fl, hput⟩ := put_conflict s.mem hlt ⟨hw, hne⟩
     obtain ⟨hst1, -⟩ := h.quietM (E3.On.cell_wf h.on hpg _) hm1 hq' ((hreg _ hmrR).trans hmr)
       (fun x hx ↦ List.mem_append_left _ hx)
-    exact ev_at hpc1 (put_conf hpl hC hbaby hW hst1 ha hlt hrr hmr hv hput)
+    exact ev_at hpc1 (put_conf hpl hC hW hst1 ha hlt hrr hmr hv hput)
   · -- The store.
     obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hstop, hnc⟩, hww⟩, h0⟩, h8⟩, h16⟩, hcnt⟩, hst⟩, hrsp⟩, hlk⟩, hk⟩ := hstore
     rw [hstop] at hpc1
@@ -256,7 +256,7 @@ theorem put_look (hpl : Placed ExecuteMem.code k) (hC : MemConflictSpec c.rt c.S
         decide ((s.mem.cells a).state = .linked) := by
       rw [show reg st1.data P.lk = x.eval env from hm1.regs _ _ hx, lk_eval hld28 hsc hlk hx]
       exact decide_eq_decide.mpr (E3.Set.stateCode_eq_one _)
-    refine ev_at hpc1 (put_after hpl hSp hbaby hW hst1 ha hrr hmr hv hlk' ?_)
+    refine ev_at hpc1 (put_after hpl hSp hW hst1 ha hrr hmr hv hlk' ?_)
     rw [put_store s.mem hlt hnot]
     by_cases hl2 : (s.mem.cells a).state = .linked
     · simp only [hl2, ↓reduceIte, decide_true]; rfl
@@ -275,7 +275,7 @@ theorem growOk_spec {P : PutCode} {hl : Bool} {S : SState} (h : growOk P hl S = 
 /-- **`Mem::grow`** (from `iG`), `a` at or past `used`: the call, its return to the lookup with the
 grown `Mem`, then `put_look`. -/
 theorem put_growCall (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S)
-    (hC : MemConflictSpec c.rt c.S) (hSp : MemSpreadSpec c.rt c.S) (hbaby : BabyBlocksPos)
+    (hC : MemConflictSpec c.rt c.S) (hSp : MemSpreadSpec c.rt c.S)
     {P : PutCode} (hW : PutWalks P hl)
     {s0 s : LS} {m0 m1 : MachineData} (h : PutSt c hl s0 L m0 P.rs m1 s m1) {a : Nat} {v : E}
     (ha : a < maxCells) (hge : s.mem.used ≤ a)
@@ -307,7 +307,7 @@ theorem put_growCall (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S
   refine memCallE h.on hwf hm1 hrsp1 hw1 hff1 hpc1 (hG s.σ s.hm s.mem s.tb)
     (fun _ _ _ _ hP ↦ ⟨by rw [hrdi]; exact hP, by rw [hrsiN]; exact ha32, by rw [hrsiN]; exact hge⟩)
     (ret' := fun x' eb _ _ ↦ x' = s.mem.grow a ∧ eb = []) (Wc := fun _ ↦ False)
-    (fun m' hQ ↦ ?_) (fun _ hp ↦ hp.elim) hbaby (fun st hs ↦ .done _ (.inl hs)) ?_
+    (fun m' hQ ↦ ?_) (fun _ hp ↦ hp.elim) (fun st hs ↦ .done _ (.inl hs)) ?_
   · rw [hrdi, hrsiN] at hQ
     obtain ⟨hdf, σ', hm', tb', h1, h2, h3, h4, h5, h6, h7, h8, h9, -⟩ := hQ
     exact ⟨s.mem.grow a, [], hdf, σ', hm', tb', h1, h2, h3, h4, h5, h6, h7, h8, h9, rfl, rfl⟩
@@ -326,16 +326,16 @@ theorem put_growCall (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S
   obtain ⟨hst3, hreg3⟩ := hst2.quiet hwf2 hm3 hcGR (fun x hx ↦ List.mem_append_left _ hx)
   have hlt : a < (s.mem.grow a).used := by
     simp [ProverAsm.Model.Execute.Mem.grow, ProverAsm.Model.Execute.Mem.reserve]
-  refine ev_at hpc3 ((put_look hpl hC hSp hbaby hW hst3 ha hlt
+  refine ev_at hpc3 ((put_look hpl hC hSp hW hst3 ha hlt
     (fun x hx ↦ (hreg3 x hx).trans (hreg2 x hx)) hr hrr hmr hv he0 he8 he16).mono fun st hp ↦ PutPost.congr ?_ hp)
   exact (E2.put_grow s.mem v hge).symm
 
 /-- **One inlined put** (`PutCellOk`). -/
 theorem put_cell : PutCellOk := by
-  intro k hpl c hG hC hSp hbaby P hl hW s0 s L m0 m1 h a v ha hr hrr hmr hv he0 he8 he16 i hi
+  intro k hpl c hG hC hSp P hl hW s0 s L m0 m1 h a v ha hr hrr hmr hv he0 he8 he16 i hi
   rcases hi with ⟨rfl, hlt⟩ | ⟨rfl, hge⟩
-  · exact put_look hpl hC hSp hbaby hW h ha hlt (fun _ _ ↦ rfl) hr hrr hmr hv he0 he8 he16
-  · exact put_growCall hpl hG hC hSp hbaby hW h ha hge hr hrr hmr hv he0 he8 he16
+  · exact put_look hpl hC hSp hW h ha hlt (fun _ _ ↦ rfl) hr hrr hmr hv he0 he8 he16
+  · exact put_growCall hpl hG hC hSp hW h ha hge hr hrr hmr hv he0 he8 he16
 
 #guard_axioms put_cell
 
