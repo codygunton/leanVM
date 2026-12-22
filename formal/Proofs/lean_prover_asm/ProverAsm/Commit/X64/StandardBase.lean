@@ -22,7 +22,7 @@ blocks kept.
 
 namespace ProverAsm.Commit.X64.Standard
 
-open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Commit.X64
+open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Commit.X64
 
 @[expose] public section
 
@@ -252,6 +252,74 @@ theorem traj_write {W : BitVec 64 → Prop} {d d' : DataMem} (ht : Traj rt S σ0
       · exact .inr (.inr (.inr h))
 
 end
+
+/-! ## Bytes and intervals -/
+
+/-- Two intervals that do not wrap around and share no byte are apart. -/
+theorem apart_of_not_inRange {a b : BitVec 64} {n k : Nat} (ha : a.toNat + n ≤ 2 ^ 64) (hb : b.toNat + k ≤ 2 ^ 64)
+    (hn : 0 < n) (hk : 0 < k) (h : ∀ i < k, ¬ InRange a n (b + BitVec.ofNat 64 i)) : Apart a n b k := by
+  unfold Apart
+  by_cases h1 : a.toNat + n ≤ b.toNat
+  · exact .inl h1
+  by_cases h2 : b.toNat + k ≤ a.toNat
+  · exact .inr h2
+  exfalso
+  have hi : (if a.toNat ≤ b.toNat then 0 else a.toNat - b.toNat) < k := by split <;> omega
+  refine h _ hi ?_
+  rw [inRange_iff ha, Sym.toNat_add_ofNat _ _ (by omega)]
+  split <;> omega
+
+/-- The bytes `x` of a mapped 8-byte word whose little-endian number is `x`. -/
+theorem bytes_of_wordOf {d : DataMem} {a x : BitVec 64} (hm : Mapped d a 8) (hw : wordOf d a 8 = x.toNat) :
+    ∀ i < 8, d.get? (a + BitVec.ofNat 64 i) = some (byteOf x i) := by
+  have hc : ∀ j < 8, ∃ b : UInt8, d.get? (a + BitVec.ofNat 64 j) = some b := fun j hj => by
+    have := hm j hj
+    cases h : d.get? (a + BitVec.ofNat 64 j) with
+    | none => rw [h] at this; cases this
+    | some b => exact ⟨b, rfl⟩
+  obtain ⟨b0, h0⟩ := hc 0 (by decide)
+  obtain ⟨b1, h1⟩ := hc 1 (by decide)
+  obtain ⟨b2, h2⟩ := hc 2 (by decide)
+  obtain ⟨b3, h3⟩ := hc 3 (by decide)
+  obtain ⟨b4, h4⟩ := hc 4 (by decide)
+  obtain ⟨b5, h5⟩ := hc 5 (by decide)
+  obtain ⟨b6, h6⟩ := hc 6 (by decide)
+  obtain ⟨b7, h7⟩ := hc 7 (by decide)
+  simp only [wordOf, List.range_succ, List.range_zero, List.nil_append, List.map_append, List.map_cons,
+    List.map_nil, List.sum_append, List.sum_cons, List.sum_nil, h0, h1, h2, h3, h4, h5, h6, h7,
+    Option.getD_some] at hw
+  have l0 := b0.toNat_lt; have l1 := b1.toNat_lt; have l2 := b2.toNat_lt; have l3 := b3.toNat_lt
+  have l4 := b4.toNat_lt; have l5 := b5.toNat_lt; have l6 := b6.toNat_lt; have l7 := b7.toNat_lt
+  intro i hi
+  have e : ∀ (b : UInt8), b.toNat = x.toNat / 2 ^ (8 * i) % 256 → some b = some (byteOf x i) := by
+    intro b hb
+    congr 1
+    apply UInt8.toNat_inj.mp
+    rw [byteOf, UInt8.toNat_ofNat', hb]
+  match i, hi with
+  | 0, _ => rw [h0]; exact e _ (by simp only [Nat.reduceMul, Nat.reducePow]; omega)
+  | 1, _ => rw [h1]; exact e _ (by simp only [Nat.reduceMul, Nat.reducePow]; omega)
+  | 2, _ => rw [h2]; exact e _ (by simp only [Nat.reduceMul, Nat.reducePow]; omega)
+  | 3, _ => rw [h3]; exact e _ (by simp only [Nat.reduceMul, Nat.reducePow]; omega)
+  | 4, _ => rw [h4]; exact e _ (by simp only [Nat.reduceMul, Nat.reducePow]; omega)
+  | 5, _ => rw [h5]; exact e _ (by simp only [Nat.reduceMul, Nat.reducePow]; omega)
+  | 6, _ => rw [h6]; exact e _ (by simp only [Nat.reduceMul, Nat.reducePow]; omega)
+  | 7, _ => rw [h7]; exact e _ (by simp only [Nat.reduceMul, Nat.reducePow]; omega)
+
+/-! ## Blocks -/
+
+/-- `exec_then_ro` from a machine state at the block's address. -/
+theorem exec_at_ro [Host] {env : Env} {ds : List Directive} {k : Nat} {S S' : SState} {x : Exit}
+    {st : MachineState} {R : MachineState → Prop} (hk : ds.IsInfixAt Host.prog k)
+    (hx : exec ds S = some (S', x)) (hwf : env.WFRo)
+    (hret : ∀ l, x = .call l → env.ret = (Host.addrOf (k + ds.length)).toBitVec)
+    (hpc : st.pc = Host.addrOf k) (hm : Match env S st.data)
+    (cont : ∀ st', Match env S' st'.data → PcOk env x (Host.addrOf (k + ds.length)) st' →
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
+  obtain ⟨m, pc⟩ := st
+  cases hpc
+  exact exec_then_ro hk hx hwf hret hm cont
 
 end
 
