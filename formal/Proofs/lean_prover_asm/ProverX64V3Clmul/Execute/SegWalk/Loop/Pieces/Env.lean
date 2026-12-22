@@ -102,6 +102,14 @@ theorem Ctx.loopRegs_sublist (c : Ctx) (s : LS) : List.Sublist c.loopRegs (s.reg
   exact List.Sublist.append_left
     (List.singleton_sublist.mpr (List.mem_append_left _ List.mem_cons_self)) _
 
+omit [Kraken.Labels] in
+/-- The loop's regions are not empty. -/
+theorem Ctx.loopRegs_pos (c : Ctx) : ∀ r ∈ c.loopRegs, 0 < r.2 := by
+  intro r hr
+  simp only [Ctx.loopRegs, Ctx.fixedRegs, List.mem_append, List.mem_cons, List.not_mem_nil,
+    or_false] at hr
+  rcases hr with (rfl | rfl | rfl | rfl) | rfl <;> dsimp only [frameReg] <;> decide
+
 /-- The loop's regions: data memory, not wrapping. -/
 theorem On.loop_ok (h : On c s m) : ∀ r ∈ c.loopRegs, Mapped m.dmem r.1 r.2 ∧ NoWrap r.1 r.2 := by
   intro r hr
@@ -139,8 +147,9 @@ theorem Ctx.env_base {ex : List Region} {ro : List Nat} {ret : BitVec 64} {j : N
   LoopEnv.env_base hj
 
 /-- An extra region's base in the environment. -/
-theorem Ctx.env_base_ex {ex : List Region} {ro : List Nat} {ret : BitVec 64} {j : Nat} {r : Region}
-    (hj : ex[j]? = some r) : (c.env m ex ro ret).base (5 + j) = r.1 := by
+theorem Ctx.env_base_ex {ex : List Region} {ro : List Nat} {ret : BitVec 64} {j n : Nat} {r : Region}
+    (hj : ex[j]? = some r) (hn : n = 5 + j := by rfl) : (c.env m ex ro ret).base n = r.1 := by
+  subst hn
   refine Env.base_eq (n := r.2) ?_
   change (c.loopRegs ++ ex)[5 + j]? = some (r.1, r.2)
   rw [List.getElem?_append_right (by simp [Ctx.loopRegs, Ctx.fixedRegs]),

@@ -222,6 +222,25 @@ theorem streamAt_of_agree {a : BitVec 64} {e : BitVec 64 × Nat}
 
 end
 
+/-- **Two ranges that share no byte are apart**, neither wrapping. -/
+theorem apart_of_forall {a b : BitVec 64} {n k : Nat} (ha : NoWrap a n) (hb : NoWrap b k)
+    (hn : 0 < n) (hk : 0 < k) (h : ∀ j < n, ¬ InRange b k (a + BitVec.ofNat 64 j)) :
+    Apart a n b k := by
+  unfold Apart
+  unfold NoWrap at ha hb
+  by_contra hc
+  rw [not_or] at hc
+  obtain ⟨h1, h2⟩ := hc
+  by_cases hab : a.toNat ≤ b.toNat
+  · have hj := h (b.toNat - a.toNat) (by omega)
+    apply hj
+    rw [ProverX64V3Clmul.Runtime.inRange_iff hb, KeccakGkr.toNat_add_of_lt (by omega)]
+    omega
+  · have hj := h 0 (by omega)
+    apply hj
+    rw [ProverX64V3Clmul.Runtime.inRange_iff hb, KeccakGkr.toNat_add_of_lt (by omega)]
+    omega
+
 /-! ## Arithmetic the loops' walks meet -/
 
 /-- `x + 1` in 32 bits, of a `u32` `x` below `2 ^ 32 - 1`. -/
