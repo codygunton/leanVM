@@ -56,6 +56,14 @@ public section
 theorem w1727_ok : w1727.S1.reg .rsp = some (.ptr 0 8) ∧ writesWithin w1727.S1 lim0 = true ∧
     w1727.S1.reg .rdi = w1727.S1.reg .r15 := by
   heavy_decide
+/-- The point's `malloc` size, `24 L`, and its `memcpy` count. -/
+theorem w1727_rdi : w1727.S1.reg .rdi = some (times24 ptLenS) ∧
+    w1727.S1.reg .r15 = some (times24 ptLenS) := by heavy_decide
+/-- The clone's calls' walks write only the return address (frame bytes `8` to `16`). -/
+theorem w1727_ww : writesWithin w1727.S1 [(0, 8, 16)] = true := by heavy_decide
+theorem w1735_ww : writesWithin w1735.S1 [(0, 8, 16)] = true := by heavy_decide
+theorem w1742_ww : writesWithin w1742.S0 [(0, 8, 16)] = true := by heavy_decide
+theorem w1748_ww : writesWithin w1748.S1 [(0, 8, 16)] = true := by heavy_decide
 theorem e1735 : callOk2 [(104, regOf w1727.S1 .r15)] [(.rax, 71)] [] c1727 c1735 8 w1727.S1 lim0
     [cstk] [] = true := by heavy_decide
 theorem e1735_cov : (c1727.dirty ++ lim0 ++ [cstk]).all

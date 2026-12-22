@@ -31,7 +31,8 @@ public section
 
 sym_walk w1658 := run code jt stopSites c1658.i c1658.S
 sym_walk w1664 := run code jt ([1669] ++ stopSites) c1664.i c1664.S
-sym_walk w1669 := run code jt ([1727] ++ stopSites) c1669.i c1669.S
+sym_walk w1669 := run code jt ([1724] ++ stopSites) c1669.i c1669.S
+sym_walk w1724 := run code jt [1727] c1724.i c1724.S
 
 end
 
@@ -73,16 +74,22 @@ theorem w1664_ok : w1664.S0.reg .rsp = some (.ptr 0 16) ∧ writesWithin w1664.S
 theorem e1669 : edgeOkF 18 (σ1669 w1664.S1) c1664 c1669e 8 w1664.S1 lim0 = true := by heavy_decide
 theorem e1669_cov : (c1664.dirty ++ lim0).all (covered (σ1669 w1664.S1) [] c1664 c1669e) = true := by
   heavy_decide
-theorem e1727a : edgeOkF 18 (σ1727 w1669.S0) c1669 c1727 8 w1669.S0 lim0 = true := by heavy_decide
-theorem e1727a_cov : (c1669.dirty ++ lim0).all (covered (σ1727 w1669.S0) [] c1669 c1727) = true := by
+theorem e1724 : edgeOkF 18 (σ1727 w1669.S0) c1669 c1724 8 w1669.S0 lim0 = true := by heavy_decide
+theorem e1724_cov : (c1669.dirty ++ lim0).all (covered (σ1727 w1669.S0) [] c1669 c1724) = true := by
   heavy_decide
-theorem e1727b : callOk2 (σ1727 w1669.S1) [] [] c1669 c1727 8 w1669.S1 lim0 [cstk] [] = true := by
+/-- `w1669`'s writes in the frame: the first claim's value only (code `1536`). -/
+theorem w1669_ww : writesWithin w1669.S0 [(0, 1552, 1576)] = true := by heavy_decide
+theorem e1727a : edgeOkF 18 [] c1724 c1727 8 w1724.S0 lim0 = true := by heavy_decide
+theorem e1727a_cov : (c1724.dirty ++ lim0).all (covered [] [] c1724 c1727) = true := by
   heavy_decide
-theorem e1727b_cov : (c1669.dirty ++ lim0 ++ [cstk]).all
-    (covered (σ1727 w1669.S1) (exOf [] []) c1669 c1727) = true := by
+theorem e1727b : callOk2 [] [] [] c1724 c1727 8 w1724.S1 lim0 [cstk] [] = true := by
   heavy_decide
-theorem w1669_ok : w1669.S1.reg .rsp = some (.ptr 0 8) ∧ w1669.S1.reg .rdi = some (.var 91) ∧
-    writesWithin w1669.S0 [(0, 1552, 1576)] = true ∧ writesWithin w1669.S1 [(0, 8, 16), (0, 1552, 1576)] = true := by
+theorem e1727b_cov : (c1724.dirty ++ lim0 ++ [cstk]).all
+    (covered [] (exOf [] []) c1724 c1727) = true := by
+  heavy_decide
+theorem w1724_ok : w1724.S0.reg .rsp = some (.ptr 0 16) ∧ w1724.S1.reg .rsp = some (.ptr 0 8) ∧
+    w1724.S1.reg .rdi = some (.var 91) ∧ writesWithin w1724.S0 [] = true ∧
+    writesWithin w1724.S1 [(0, 8, 16)] = true := by
   heavy_decide
 
 
