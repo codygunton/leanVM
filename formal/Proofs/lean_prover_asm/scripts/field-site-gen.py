@@ -1104,8 +1104,13 @@ def finish(site, f, side, tables, m, res, x4, consts, acc=False):
     # A load through a pointer after a store reads a region the frame of `hmem` holds (`HoldsL`), apart from the
     # owned slots.
     first_store = min(m.store_steps, default=None)
+    # A load of an owned slot before the program stores to it reads the value the slot held at the start: a
+    # hypothesis, which a load past the stores to other slots reads (`apartAll_of`).
+    owned = {(key, disp) for key, disp, st in m.load_steps for (off, n, _), sk, ss in
+             zip(m.stores, m.store_keys, m.store_steps)
+             if sk == key and off == disp and m.load_widths[(key, disp)] == {8 * n} and st < ss}
     held = {(key, disp) for key, disp, st in m.load_steps
-            if key != ("rsp", None, 1) and first_store is not None and st > first_store}
+            if key != ("rsp", None, 1) and first_store is not None and st > first_store and (key, disp) not in owned}
     # A held region apart from the owned slots, or `hmem` would be false.
     if any(hk == sk and hd < off + 8 * n and off < hd + m.loads[(hk, hd)]
            for hk, hd in held for (off, n, _), sk in zip(m.stores, m.store_keys)):
@@ -1499,9 +1504,16 @@ def analyse_pair(site, consts, rng, line_root):
     if any(key != STACK and any(lk == STACK and ls > ss for lk, _, ls in m.load_steps)
            for key, ss in zip(m.store_keys, m.store_steps)):
         raise Unhandled("a stack load after a store through a pointer")
-    # A pointer load the frame holds is apart from the slots the program owns: a load of a stored slot would make
-    # the statement's memory hypothesis false.
-    if any(lk != STACK and lk == sk and d < off + 32 and off < d + w
+    # A pointer load of an owned slot before the program stores to it reads the value the slot held at the start: a
+    # hypothesis, which a load past the stores to other slots reads (`apartAll_of`).
+    first_store = {}
+    for (off, _, _), key, st in zip(m.stores, m.store_keys, m.store_steps):
+        first_store.setdefault((key, off), st)
+    owned = {(lk, d) for lk, d, st in m.load_steps
+             if lk != STACK and (lk, d) in first_store and m.load_widths[(lk, d)] == {32} and st < first_store[(lk, d)]}
+    # Another pointer load the frame holds is apart from the slots the program owns: a load of a stored slot would
+    # make the statement's memory hypothesis false.
+    if any(lk != STACK and lk == sk and d < off + 32 and off < d + w and (lk, d) not in owned
            for (lk, d), w in m.loads.items() for sk, off in slots):
         raise Unhandled("a pointer load of a slot the program stores to")
     # The inputs in the order the program first reads them, registers and loads: a variable read earlier is the
@@ -1577,7 +1589,7 @@ def analyse_pair(site, consts, rng, line_root):
                                                order.index(t[2]) if t[2] in order else 1000 + t[2][2]))
     hal = any(a and k == STACK for a, k in zip(m.store_aligned, m.store_keys)) or any(key == STACK for key, _ in m.aligned)
     return dict(pair=True, items=items, dead=dead, tables=tables, tags=tags, inregs=inregs, slots=slots,
-                hal=hal, m=m, alias=alias, rank=rank, groups=len(groups))
+                hal=hal, m=m, alias=alias, rank=rank, groups=len(groups), owned=owned)
 
 
 def render_pair(site, data, ns_prefix):
@@ -1626,7 +1638,7 @@ def render_pair(site, data, ns_prefix):
         if key[0] == "in":
             hy.append(f"({nm} : s.zmms.get (⸨reg| %ymm{key[2]} ⸩) = {val})")
             hn.append(nm)
-        elif key[1] == STACK:
+        elif key[1] == STACK or key[1:] in data["owned"]:
             hy.append(f"({nm} : Mem.loadInt s.dmem ({addr_str(key[1], key[2])}) 32 = some ({val}).toInt)")
             hn.append(nm)
         else:
@@ -1634,7 +1646,7 @@ def render_pair(site, data, ns_prefix):
     params = ""
     for i, (key, disp, bits) in enumerate(data["dead"]):
         params += f"    (d{i} : BitVec {bits})\n"
-        if key == STACK:
+        if key == STACK or (key, disp) in data["owned"]:
             # `hl`, as the hypotheses of the fourth factor are `hd`.
             hy.append(f"(hl{i} : Mem.loadInt s.dmem ({addr_str(key, disp)}) {bits // 8} = some d{i}.toInt)")
             hn.append(f"hl{i}")
