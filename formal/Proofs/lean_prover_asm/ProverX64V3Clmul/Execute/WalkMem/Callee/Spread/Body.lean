@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.CallPre
+public import Bridge.ProverAsm.Statement.RawVec
 
 /-!
 # `Mem::spread` (x86-64): the body's frame
@@ -13,7 +14,7 @@ holds, in the body:
 | `8` | `0(%rsp)` | the moved `Vec`'s capacity (`0` for none) |
 | `16` | `8(%rsp)` | the stack's pointer, as last read |
 | `24` | `16(%rsp)` | the moved `Vec`'s pointer |
-| `32`, `40`, `48` | `24`, `32`, `40` | the stack `todo`: capacity, pointer, length |
+| `32`, `40`, `48` | `24`, `32`, `40` | the stack `todo`: capacity, pointer, length (never read) |
 | `56` | `48(%rsp)` | `out` |
 | `64`, `72` | `56`, `64` | the moved `Vec`'s length and pointer |
 | `80`, `88`, `96` | `72`, `80`, `88` | `v`'s lanes `c2`, `c1`, `c0` |
@@ -21,13 +22,16 @@ holds, in the body:
 | `352` | | the return address |
 
 `Saved0 c d`: the pushed registers and the return address, as at the entry. `VFrame c d`: `v`'s
-lanes. `TodoAt c th todo d`: the stack `todo` (top last) in its `Vec<u32>` `th`. `Head c s th todo
-st`: the loop's head (`.LMemSpread_2`, directive `29`), RBP the stack's length.
+lanes. `StackAt c th todo d`: the stack `todo` (top last) in its `Vec<u32>` `th`; `TodoAt` with its
+pointer also at `16`. `Head c s th todo st`: the loop's head (`.LMemSpread_2`, directive `29`), RBP
+the stack's length. `Top c s th todo st`: the pop (`.LMemSpread_3`, `34`), RAX the stack's pointer;
+the entry comes here first, without the pointer at `16`.
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem.Spread
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier ProverX64V3Clmul.Hints
+open ProverAsm.Statement.RawVec (RawVecAt)
 
 @[expose] public section
 
@@ -47,13 +51,17 @@ def VFrame (c : SCtx) (d : DataMem) : Prop :=
   WordAt d (c.F + 96#64) 8 c.v.c0.lane.toNat ∧ WordAt d (c.F + 88#64) 8 c.v.c1.lane.toNat ∧
     WordAt d (c.F + 80#64) 8 c.v.c2.lane.toNat
 
-/-- **The stack `todo`** (its top last) in the `Vec<u32>` `th` at the frame's `32`, its pointer
-also at `16`; its block below `2^63` bytes. -/
-def TodoAt (c : SCtx) (th : VecHdr) (todo : List Nat) (d : DataMem) : Prop :=
-  VecHdrAt d (c.F + 32#64) th todo.length ∧ WordAt d (c.F + 16#64) 8 th.ptr.toNat ∧
-    4 * th.cap.toNat < 2 ^ 63 ∧
+/-- **The stack `todo`** (its top last) in the `Vec<u32>` `th`, its capacity and pointer at the
+frame's `32` and `40` (the code keeps its length in RBP: the length's word at `48` is written,
+never read); its block below `2^63` bytes. -/
+def StackAt (c : SCtx) (th : VecHdr) (todo : List Nat) (d : DataMem) : Prop :=
+  RawVecAt d (c.F + 32#64) th ∧ todo.length ≤ th.cap.toNat ∧ 4 * th.cap.toNat < 2 ^ 63 ∧
     ∀ i (hi : i < todo.length), WordAt d (th.ptr + BitVec.ofNat 64 (4 * i)) 4 (todo.reverse[i]'(by
       simpa using hi))
+
+/-- The stack `todo` in `th`, its pointer also at the frame's `16`. -/
+def TodoAt (c : SCtx) (th : VecHdr) (todo : List Nat) (d : DataMem) : Prop :=
+  StackAt c th todo d ∧ WordAt d (c.F + 16#64) 8 th.ptr.toNat
 
 /-- **The body's registers**: RSP at the frame's `8`, R12 the `Mem`, R15 `v`. -/
 def BodyRegs (c : SCtx) (m : MachineData) : Prop :=
@@ -69,6 +77,19 @@ structure Head (c : SCtx) (s : St) (th : VecHdr) (todo : List Nat) (m : MachineD
   out : WordAt m.dmem (c.F + 56#64) 8 c.out.toNat
   v : VFrame c m.dmem
   stack : TodoAt c th todo m.dmem
+  saved : Saved0 c m.dmem
+  cells : ∀ p ∈ todo, p < 2 ^ 32
+
+/-- **The pop** (directive `34`): the head's facts, RAX the stack's pointer, not necessarily at the
+frame's `16`. -/
+structure Top (c : SCtx) (s : St) (th : VecHdr) (todo : List Nat) (m : MachineData) : Prop where
+  inv : SInv c s (th.block 4) m
+  regs : BodyRegs c m
+  rbp : reg m .rbp = BitVec.ofNat 64 todo.length
+  rax : reg m .rax = th.ptr
+  out : WordAt m.dmem (c.F + 56#64) 8 c.out.toNat
+  v : VFrame c m.dmem
+  stack : StackAt c th todo m.dmem
   saved : Saved0 c m.dmem
   cells : ∀ p ∈ todo, p < 2 ^ 32
 

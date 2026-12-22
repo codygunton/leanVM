@@ -5,7 +5,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.Loop
 /-!
 # `Mem::spread` (x86-64): a pass
 
-A pass pops the stack's top `p`, moves `p`'s links out of the table into a `Vec<u32>` (none when `p`
+From the pop (`AtTop`), a pass pops the stack's top `p`, moves `p`'s links out of the table into a `Vec<u32>` (none when `p`
 has no entry), and stores `v` in each linked cell (`.LMemSpread_21`, directive `144`, R13 the byte
 offset of the next), pushing those that were linked; then (`.LMemSpread_34`, `215`) frees the
 moved `Vec` and goes back to the head.
@@ -56,10 +56,10 @@ def ElemAt (c : SCtx) (k : Nat) (x : Mem GPow) (todo rest : List Nat) (st : Mach
   st.pc = Host.addrOf (k + if rest = [] then 215 else 144) ∧
     ∃ s th mh ps i, s.x = x ∧ rest = ps.drop i ∧ Elem c s th todo mh ps i st.data
 
-/-- **The pop**: from the head with the stack `p :: todo`, the machine reaches `p`'s first cell with
+/-- **The pop**: from the pop with the stack `p :: todo`, the machine reaches `p`'s first cell with
 its links moved out, or a stop. -/
 def Pop (c : SCtx) (k : Nat) : Prop :=
-  ∀ (x : Mem GPow) p todo (st : MachineState), AtHead c k x (p :: todo) st →
+  ∀ (x : Mem GPow) p todo (st : MachineState), AtTop c k x (p :: todo) st →
     Eventually (step1 Host.exe)
       (fun st' ↦ ElemAt c k (x.setLinks p []) todo (x.links p) st' ∨ AtStop st') st
 
