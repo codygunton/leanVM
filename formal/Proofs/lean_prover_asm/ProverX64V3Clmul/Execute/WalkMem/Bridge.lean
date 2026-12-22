@@ -53,23 +53,28 @@ def Ctx.env [Kraken.Labels] (c : Ctx) (m : MachineData) (ex : List Region) (ro :
 /-- **The frame's words a handler's walks know**, as `Write`s of region 0 (a slot `o` at `o + 8`):
 the `Mem` (`8`), the result (`24`), the `Mem`'s g-power table, unwritten reads and `72` (`704`,
 `1224`, `1360`), the `Run` (`984`) and its rows (`2096`), the `Vec<Lanes>` (`1424`), the profile's
-`None` (`1384`), `2^60 - 1` (`2088`), the product's reduction constant `27` and the `0` above it
-(`128`, `136`). -/
+`None` (`1384`), `2^60 - 1` (`2088`). -/
 def loopWords : List Write :=
   [⟨0, 16, 8, .ptr 2 0⟩, ⟨0, 32, 8, .ptr 1 0⟩, ⟨0, 712, 8, .ptr 2 48⟩, ⟨0, 1232, 8, .ptr 2 24⟩,
     ⟨0, 1368, 8, .ptr 2 72⟩, ⟨0, 992, 8, .ptr 3 0⟩, ⟨0, 2104, 8, .ptr 3 48⟩,
-    ⟨0, 1432, 8, .ptr 4 0⟩, ⟨0, 1392, 8, .lit (2 ^ 64 - 1)⟩, ⟨0, 2096, 8, .lit (2 ^ 60 - 1)⟩,
-    ⟨0, 136, 8, .lit 27⟩, ⟨0, 144, 8, .lit 0⟩]
+    ⟨0, 1432, 8, .ptr 4 0⟩, ⟨0, 1392, 8, .lit (2 ^ 64 - 1)⟩, ⟨0, 2096, 8, .lit (2 ^ 60 - 1)⟩]
+
+/-- The product's reduction constant `27` and the `0` above it (`128`, `136`, an `xmm` spill of the
+iteration's, `IterLocals`), as region 0's words: a handler that multiplies adds them to its words
+(`c27_words`). -/
+def c27Words : List Write := [⟨0, 136, 8, .lit 27⟩, ⟨0, 144, 8, .lit 0⟩]
 
 /-- The fixed regions' sizes. -/
 def fixedSizes : List Nat := [frameBytes, walkResBytes, memBytes, runBytes, 24]
 
 /-- **A handler's symbolic state at its entry**: the fixed regions, then `ex` (sizes); RSP
 `.ptr 0 8` and the registers `regs`; the words `loopWords` and `ws`; the aliases `al`; `ro` the
-read-only regions; the label regions `labs` (a label and the index of the region at it). -/
+read-only regions; the label regions `labs` (a label and the index of the region at it); the
+bounds `bd` (an indexed load's index below its bound). -/
 def handlerS (ex : List Nat) (ro : List Nat) (regs : List (Reg64 × Sym)) (ws : List Write)
-    (al : List (Sym × Nat × Int) := []) (labs : List (Label × Nat) := []) : SState :=
-  { initRo ro (fixedSizes ++ ex) ((.rsp, .ptr 0 8) :: regs) labs [] al with
+    (al : List (Sym × Nat × Int) := []) (labs : List (Label × Nat) := [])
+    (bd : List (Sym × Nat) := []) : SState :=
+  { initRo ro (fixedSizes ++ ex) ((.rsp, .ptr 0 8) :: regs) labs bd al with
     known := loopWords ++ ws }
 
 /-! ## The locals' bytes, by ranges of region 0 -/
@@ -190,18 +195,19 @@ theorem On.slot (h : On c s L m) {w : Nat × Nat × Nat} (hw : w ∈ slotWords c
 
 /-- **The machine at a handler's entry matches `handlerS`**, given the extra regions' sizes, the
 extra registers, words and aliases. -/
-theorem On.handler_match [Kraken.Labels] (h : On c s L m) {pc steps fp : Nat}
-    (hit : IterLocals c pc steps fp m.dmem) {ex : List Region} {ro : List Nat} {ret : BitVec 64}
+theorem On.handler_match [Kraken.Labels] (h : On c s L m)
+    {ex : List Region} {ro : List Nat} {ret : BitVec 64}
     {regs : List (Reg64 × Sym)} {ws : List Write} {al : List (Sym × Nat × Int)}
-    {labs : List (Label × Nat)}
+    {labs : List (Label × Nat)} {bd : List (Sym × Nat)}
     (hlabs : ∀ l ∈ labs, (c.env m ex ro ret).base l.2 = (Kraken.label! l.1).toBitVec)
+    (hbd : ∀ q ∈ bd, (q.1.eval (c.env m ex ro ret)).toNat < q.2)
     (hregs : ∀ p ∈ regs, m.regs.get64 p.1 = p.2.eval (c.env m ex ro ret))
     (hws : ∀ w ∈ ws, ∀ i < w.n,
       m.dmem.get? ((c.env m ex ro ret).base w.r + BitVec.ofNat 64 (w.off + i)) =
         some (Sym.byteOf (w.v.eval (c.env m ex ro ret)) i))
     (hal : ∀ p ∈ al, p.1.eval (c.env m ex ro ret) =
       (c.env m ex ro ret).base p.2.1 + BitVec.ofInt 64 p.2.2) :
-    Match (c.env m ex ro ret) (handlerS (ex.map (·.2)) ro regs ws al labs) m := by
+    Match (c.env m ex ro ret) (handlerS (ex.map (·.2)) ro regs ws al labs bd) m := by
   have hb : ∀ {j : Nat} {r : Region}, c.fixedRegs[j]? = some r → (c.env m ex ro ret).base j = r.1 :=
     fun hj ↦ Env.base_eq (c.env_base_fixed m ex ro ret hj)
   have hp : ∀ {j : Nat} {r : Region}, c.fixedRegs[j]? = some r → ∀ n : Nat,
@@ -214,7 +220,7 @@ theorem On.handler_match [Kraken.Labels] (h : On c s L m) {pc steps fp : Nat}
     rw [hp c.fixedRegs_frame 8, h.rsp]
     exact (BitVec.sub_add_cancel _ _).symm
   refine { match_ofMachine_ro (ro := ro) (sregions := fixedSizes ++ ex.map (·.2)) (labels := labs)
-      (bounds := []) ?_ hregs' (allOf_forall hlabs) trivial (allOf_forall hal) with known := ?_ }
+      (bounds := bd) ?_ hregs' (allOf_forall hlabs) (allOf_forall hbd) (allOf_forall hal) with known := ?_ }
   · show RegionsOk ((c.fixedRegs ++ ex).map (·.2)) (c.fixedRegs ++ ex)
     exact regionsOk_snd _
   · intro w hw i hi
@@ -229,7 +235,7 @@ theorem On.handler_match [Kraken.Labels] (h : On c s L m) {pc steps fp : Nat}
           show ((c.env m ex ro ret).base _ + BitVec.ofInt 64 o).toNat = _
           rw [hb hj]
       simp only [loopWords, List.mem_cons, List.not_mem_nil, or_false] at hw
-      rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+      rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
         simp only at hi ⊢ <;> rw [hw0]
       · exact hs (o := 8) (v := c.ma.toNat) (by simp [slotWords]) ((hv 0 rfl).trans (by simp)) i hi
       · exact hs (o := 24) (v := c.res.toNat) (by simp [slotWords]) ((hv 0 rfl).trans (by simp)) i hi
@@ -243,9 +249,20 @@ theorem On.handler_match [Kraken.Labels] (h : On c s L m) {pc steps fp : Nat}
           (by rw [Sym.eval, BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (by norm_num)) i hi
       · exact hs (o := 2088) (v := 2 ^ 60 - 1) (by simp [slotWords])
           (by rw [Sym.eval, BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (by norm_num)) i hi
-      · exact slot_byte hit.2.2.2.2.2.2.1 (by rw [Sym.eval, BitVec.toNat_ofNat]) hi
-      · exact slot_byte hit.2.2.2.2.2.2.2 (by rw [Sym.eval, BitVec.toNat_ofNat]) hi
     · exact hws w hw i hi
+
+omit [Host] in
+/-- **The reduction constant's words**, from the iteration's locals, as `On.handler_match`'s `hws`
+takes them. -/
+theorem c27_words [Kraken.Labels] {pc steps fp : Nat} {d : DataMem} (hit : IterLocals c pc steps fp d)
+    {env : Env} (h0 : env.base 0 = c.R - 8#64) :
+    ∀ w ∈ c27Words, ∀ i < w.n, d.get? (env.base w.r + BitVec.ofNat 64 (w.off + i)) =
+      some (Sym.byteOf (w.v.eval env) i) := by
+  intro w hw i hi
+  simp only [c27Words, List.mem_cons, List.not_mem_nil, or_false] at hw
+  rcases hw with rfl | rfl <;> simp only at hi ⊢ <;> rw [h0]
+  · exact slot_byte hit.2.2.2.2.2.2.1 (by rw [Sym.eval, BitVec.toNat_ofNat]) hi
+  · exact slot_byte hit.2.2.2.2.2.2.2 (by rw [Sym.eval, BitVec.toNat_ofNat]) hi
 
 /-! ## Leaving a handler -/
 
@@ -473,18 +490,22 @@ theorem genTableAt_of_agree {a ctrl : BitVec 64} {t : RawTable (List Nat)}
     hA (fun p hp ↦ hC p (by rwa [← hm])) (fun p ⟨i, hi', hf, hp⟩ ↦ hB p ⟨i, hm ▸ hi',
       by rwa [← hc i], hp⟩), hm, hi, hc, hk, hrep⟩
 
+/-- The `Mem`'s bytes `MemFullAt` reads: all but the hint name (`744`, 16 bytes) and the conflict's
+pc (`764`). -/
+def MemRead (a p : BitVec 64) : Prop := InRange a 744 p ∨ InRange (a + 760#64) 4 p
+
 /-- **The `Mem` stays** where memory agrees on its 768 bytes, its blocks, its links' control
 bytes and full buckets. -/
 theorem memFullAt_of_agree {a : BitVec 64} {hm : MemHdrs} {x : ProverAsm.Model.Execute.Mem GPow}
     (H : MemFullAt d a hm x)
-    (hag : ∀ p, InRange a memBytes p ∨ InRegions (hm.blocks x) p ∨
+    (hag : ∀ p, MemRead a p ∨ InRegions (hm.blocks x) p ∨
       InRange hm.ctrl (hm.t.mask + 16) p ∨
       (∃ i ≤ hm.t.mask, (hm.t.ctrl i).toNat < 0x80 ∧ InRange (linkBucket hm.ctrl i) 32 p) →
       d'.get? p = d.get? p) : MemFullAt d' a hm x := by
-  have hA : ∀ p, InRange a memBytes p → d'.get? p = d.get? p := fun p hp ↦ hag p (.inl hp)
+  have hA : ∀ p, InRange a 744 p → d'.get? p = d.get? p := fun p hp ↦ hag p (.inl (.inl hp))
   have hBl : ∀ {l : List Region}, (∀ r ∈ l, r ∈ hm.blocks x) → ∀ p, InRegions l p →
       d'.get? p = d.get? p := fun hl p hp ↦ hag p (.inr (.inl (inRegions_mono hl hp)))
-  have hsub : ∀ {o N : Nat} {p : BitVec 64}, o + N ≤ memBytes → InRange (a + BitVec.ofNat 64 o) N p →
+  have hsub : ∀ {o N : Nat} {p : BitVec 64}, o + N ≤ 744 → InRange (a + BitVec.ofNat 64 o) N p →
       d'.get? p = d.get? p := fun hN hp ↦ hA _ (inRange_sub hN hp)
   obtain ⟨⟨hpages, hlinks, hused, hle, hcounts⟩, hg, hinv, ⟨hrd, hrds⟩, hfresh, hlinked, hgen,
     hpt, ⟨lvh, hlvh, hlv⟩⟩ := H
@@ -502,7 +523,7 @@ theorem memFullAt_of_agree {a : BitVec 64} {hm : MemHdrs} {x : ProverAsm.Model.E
     fun p hp ↦ hag p (.inr (.inr (.inr hp)))
   refine ⟨⟨pagesAt_of_agree hpages fun p hp ↦ ?_, linksAt_of_agree hlinks hlv' fun p hp ↦ ?_,
     WordAt.of_agreeIn (o := 736) hused (by decide) hA, hle,
-    WordAt.of_agreeIn (o := 760) hcounts (by decide) hA⟩, hg.of_agree fun p hp ↦ ?_, hinv,
+    wordAt_of_agree0 hcounts (le_refl _) fun p hp ↦ hag p (.inl (.inr hp))⟩, hg.of_agree fun p hp ↦ ?_, hinv,
     ⟨VecHdrAt.of_agree hrd fun p hp ↦ hsub (o := 24) (by decide) hp,
       fun i hi ↦ (hrds i hi).of_agree fun j hj ↦ ?_⟩, hfresh, hlinked,
     genTableAt_of_agree hgen (fun p hp ↦ hsub (o := 696) (by decide) hp)
@@ -637,7 +658,7 @@ variable [Host] {c : Ctx} {s : LS}
 plan's reads, `TABLE`'s memory and the read-only data. -/
 def HeldReads (c : Ctx) (s : LS) (p : BitVec 64) : Prop :=
   InRange (c.slot 92) 4 p ∨ InRange (c.slot 956) 4 p ∨ InRange c.rows 192 p ∨
-    InRange c.ma memBytes p ∨ InRange c.ra runBytes p ∨ InRange c.la 24 p ∨
+    MemRead c.ma p ∨ InRange c.ra runBytes p ∨ InRange c.la 24 p ∨
     InRegions s.blocks p ∨ InRange s.hm.ctrl (s.hm.t.mask + 16) p ∨
     (∃ i ≤ s.hm.t.mask, (s.hm.t.ctrl i).toNat < 0x80 ∧ InRange (linkBucket s.hm.ctrl i) 32 p) ∨
     c.K.reads p ∨ Hints.TableMem s.tb p ∨ (∃ q ∈ roData, InRange q.1 q.2 p)
@@ -837,33 +858,49 @@ theorem On.frame_of_fixed {L : Nat} {m m' : MachineData} (h : On c s L m) (hk : 
   · obtain ⟨r, hr, hp⟩ := hin _ hw
     exact h.held.got r hr l hl i hi hp
 
+omit [Host] in
+/-- A byte of two apart ranges is in at most one. -/
+theorem not_inRange_of_apart {a b q : BitVec 64} {n k : Nat} (h : Apart a n b k) (ha : NoWrap a n)
+    (hb : NoWrap b k) (hq : InRange a n q) : ¬ InRange b k q := fun hq' ↦ by
+  unfold NoWrap at ha hb
+  rw [inRange_iff ha] at hq; rw [inRange_iff hb] at hq'
+  unfold Apart at h
+  omega
+
 /-- **Memory apart from the loop's regions is kept** by writes inside the frame. -/
 theorem On.agree_frame {L : Nat} {m m' : MachineData} (h : On c s L m) {W : BitVec 64 → Prop}
-    (hs : SameOutside m.dmem m'.dmem W) (hW : ∀ p, W p → InRange (c.R - 8#64) frameBytes p) :
+    (hs : SameOutside m.dmem m'.dmem W) (hW : ∀ p, W p → InRegions c.fixedRegs p) :
     ∀ (a : BitVec 64) (n : Nat), (∀ r ∈ s.regions c, Apart a n r.1 r.2) → NoWrap a n →
       ∀ p, InRange a n p → m'.dmem.get? p = m.dmem.get? p := by
   intro a n hap hnw p hp
   refine hs _ fun hw ↦ ?_
-  have hfnw := h.frame_noWrap
-  have hapf := hap c.frameReg (List.mem_append_left _ (by simp [Ctx.fixedRegs]))
-  have hin := hW _ hw
-  unfold NoWrap at hnw hfnw
-  rw [inRange_iff hfnw] at hin
-  rw [inRange_iff hnw] at hp
-  simp only [Ctx.frameReg, Apart] at hapf
-  have : frameBytes = walkFrame + 8 := rfl
-  omega
+  obtain ⟨r, hr, hin⟩ := hW _ hw
+  exact not_inRange_of_apart (hap r (List.mem_append_left _ hr)) hnw (h.fixed_noWrap hr) hp hin
 
-/-- **The loop's state stays** when memory changed only in frame bytes off what `Held` reads and
-off the fixed locals (a handler's own spills), RSP back at `R`. -/
+/-- The `Mem`'s debug hint name (`744`, 16 bytes), which the hint loop writes and `MemFullAt` does
+not read. -/
+def Ctx.hintName (c : Ctx) : Region := (c.ma + 744#64, 16)
+
+omit [Host] in
+/-- Frame bytes and the hint name's are in the fixed regions. -/
+theorem Ctx.frame_or_name (c : Ctx) {p : BitVec 64}
+    (h : InRange (c.R - 8#64) frameBytes p ∨ InRange c.hintName.1 c.hintName.2 p) :
+    InRegions c.fixedRegs p := by
+  rcases h with h | h
+  · exact ⟨c.frameReg, by simp [Ctx.fixedRegs], h⟩
+  · exact ⟨(c.ma, memBytes), by simp [Ctx.fixedRegs], inRange_sub (o := 744) (N := 16) (M := memBytes) (by decide) h⟩
+
+/-- **The loop's state stays** when memory changed only in frame bytes and the hint name's, off
+what `Held` reads and off the fixed locals (a handler's own spills), RSP back at `R`. -/
 theorem On.of_frame {L : Nat} {m m' : MachineData} (h : On c s L m) (hrsp : rspOf m' = c.R)
     (hdf : m'.df = false) (hk : Kept m.dmem m'.dmem) {W : BitVec 64 → Prop}
     (hs : SameOutside m.dmem m'.dmem W)
-    (hW : ∀ p, W p → InRange (c.R - 8#64) frameBytes p ∧ ¬ HeldReads c s p ∧ ¬ slotBytes c p) :
+    (hW : ∀ p, W p → (InRange (c.R - 8#64) frameBytes p ∨ InRange c.hintName.1 c.hintName.2 p) ∧
+      ¬ HeldReads c s p ∧ ¬ slotBytes c p) :
     On c s L m' := by
   have hr : rspOf m' = rspOf m := hrsp.trans h.rsp.symm
-  have hf := h.frame_of_fixed hk hs fun p hp ↦ ⟨c.frameReg, by simp [Ctx.fixedRegs], (hW p hp).1⟩
-  have hfr := h.agree_frame hs fun p hp ↦ (hW p hp).1
+  have hf := h.frame_of_fixed hk hs fun p hp ↦ c.frame_or_name (hW p hp).1
+  have hfr := h.agree_frame hs fun p hp ↦ c.frame_or_name (hW p hp).1
   obtain ⟨hc, hv, hvo, hco⟩ := h.consts
   refine ⟨hrsp, h.align, hdf, ProverX64V3Clmul.KeccakGkr.RtPre.of_frame h.rt hf hr (le_refl _)
       fun _ h ↦ h.elim, ⟨?_, ?_, ?_, hco⟩, ?_, h.held.of_agree hk fun p hp ↦ hs p fun hw ↦ (hW p hw).2.1 hp,
@@ -903,7 +940,8 @@ precondition holds with the loop's callee stack `S`. -/
 theorem On.memCallPre {L : Nat} {m0 m : MachineData} (h : On c s L m0)
     (hrsp : rspOf m = c.R - 8#64) (hdf : m.df = false) (hk : Kept m0.dmem m.dmem)
     {W : BitVec 64 → Prop} (hs : SameOutside m0.dmem m.dmem W)
-    (hW : ∀ p, W p → InRange (c.R - 8#64) frameBytes p ∧ ¬ HeldReads c s p) :
+    (hW : ∀ p, W p → (InRange (c.R - 8#64) frameBytes p ∨ InRange c.hintName.1 c.hintName.2 p) ∧
+      ¬ HeldReads c s p) :
     MemCallPre c.rt c.S s.σ c.ma s.hm s.mem s.tb m := by
   have e : rspOf m - BitVec.ofNat 64 c.S = c.R - BitVec.ofNat 64 (c.S + 8) := by
     rw [hrsp, BitVec.ofNat_add]; abel
@@ -916,8 +954,8 @@ theorem On.memCallPre {L : Nat} {m0 m : MachineData} (h : On c s L m0)
     unfold scratchRet at hp ⊢
     rw [e] at hp; rw [h.rsp]
     exact inRange_mono (by omega) hp
-  have hf := h.frame_of_fixed hk hs fun p hp ↦ ⟨c.frameReg, by simp [Ctx.fixedRegs], (hW p hp).1⟩
-  have hfr := h.agree_frame hs fun p hp ↦ (hW p hp).1
+  have hf := h.frame_of_fixed hk hs fun p hp ↦ c.frame_or_name (hW p hp).1
+  have hfr := h.agree_frame hs fun p hp ↦ c.frame_or_name (hW p hp).1
   have hH : Held c s m.dmem := h.held.of_agree hk fun p hp ↦ hs p fun hw ↦ (hW p hw).2 hp
   obtain ⟨hc, hv, hvo, hco⟩ := h.consts
   have hm0r : (rspOf m0).toNat = c.R.toNat := by rw [h.rsp]
@@ -947,6 +985,7 @@ theorem On.memCallPre {L : Nat} {m0 m : MachineData} (h : On c s L m0)
       · exact List.mem_append_right _ (by simp [Ctx.fixedRegs])
       · exact List.mem_append_left _ (LS.mem_blocks.1 hr))
   · intro h0; rw [e]; exact h.held.stack.2.1 h0
+
 
 end
 
