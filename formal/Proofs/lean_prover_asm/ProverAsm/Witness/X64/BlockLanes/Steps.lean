@@ -138,34 +138,34 @@ end
 
 /-! ## Ghosts that no fact of a cut reads -/
 
-/-- A value that reads no ghost of `J`: its other leaves are registers, literals, labels, region
-pointers and loads. -/
+/-- A value of ghosts outside `J`, literals, labels and region pointers, by operations: it reads
+no register and no memory. -/
 def avoids (J : List Nat) : Sym → Bool
   | .var j => !J.contains j
-  | .lit _ | .reg _ | .ptr _ _ | .label _ | .load _ _ _ | .retAddr | .vreg _ _ => true
+  | .lit _ | .ptr _ _ | .label _ => true
   | .bin _ _ a b => avoids J a && avoids J b
   | .un _ _ a => avoids J a
   | _ => false
 
-/-- **A value that reads no ghost of `J`** is the same under ghosts that differ only there, with
-the same regions. -/
-theorem eval_reghost [Kraken.Labels] {c : Cut2} {k : Nat} [Host] {g g' : Nat → BitVec 64}
-    {J : List Nat} (hr : c.regions g' = c.regions g) (hv : ∀ j, j ∉ J → g' j = g j)
-    {d : MachineData} : ∀ v : Sym, avoids J v = true →
-      v.eval (c.envAt k g' d) = v.eval (c.envAt k g d)
+/-- **A value that reads no ghost of `J`** is the same at two cuts of the same regions under ghosts
+that differ only in `J`, whatever the machine. -/
+theorem eval_avoids2 [Kraken.Labels] [Host] {A B : Cut2} {k : Nat} {g g' : Nat → BitVec 64}
+    {J : List Nat} (hr : B.regions g' = A.regions g) (hv : ∀ j, j ∉ J → g' j = g j)
+    {d d' : MachineData} : ∀ v : Sym, avoids J v = true →
+      v.eval (B.envAt k g' d') = v.eval (A.envAt k g d)
   | .var j, h => hv j (by simpa [avoids] using h)
-  | .lit _, _ | .reg _, _ | .label _, _ | .retAddr, _ | .vreg _ _, _ => rfl
+  | .lit _, _ | .label _, _ => rfl
   | .ptr r o, _ => by
     simp only [Sym.eval, Env.base, Cut.envAt, Cut.env, Env.ofMachine, hr]
-  | .load r o n, _ => by
-    simp only [Sym.eval, Env.load, Env.base, Cut.envAt, Cut.env, Env.ofMachine, hr]
   | .bin _ _ a b, h => by
     simp only [avoids, Bool.and_eq_true] at h
-    simp only [Sym.eval, eval_reghost hr hv a h.1, eval_reghost hr hv b h.2]
+    simp only [Sym.eval, eval_avoids2 (d := d) (d' := d') hr hv a h.1,
+      eval_avoids2 (d := d) (d' := d') hr hv b h.2]
   | .un _ _ a, h => by
     simp only [avoids] at h
-    simp only [Sym.eval, eval_reghost hr hv a h]
-  | .loadx _ _ _ _, h | .tern _ _ _ _ _, h | .ite _ _ _, h => by simp [avoids] at h
+    simp only [Sym.eval, eval_avoids2 (d := d) (d' := d') hr hv a h]
+  | .reg _, h | .load _ _ _, h | .retAddr, h | .vreg _ _, h | .loadx _ _ _ _, h
+  | .tern _ _ _ _ _, h | .ite _ _ _, h => by simp [avoids] at h
 
 section
 variable [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
@@ -184,7 +184,7 @@ theorem At2.reghost (hA : At2 k m0 fsz Out H A P g st) {J : List Nat}
     have := List.all_eq_true.mp hrsJ q hq
     simpa using this)
   have hr : A.regions g' = A.regions g := regions_same rfl hg
-  have he := eval_reghost (c := A) (k := k) (d := st.data) hr hv
+  have he := eval_avoids2 (A := A) (B := A) (k := k) (d := st.data) (d' := st.data) hr hv
   refine hA.ofPieceG (B := A) hA.pc rfl rfl rfl hg
     (fun j hj ↦ hv j fun h ↦ absurd (hJ j h) (by omega)) (fun _ h ↦ h) hH (Kept.refl _)
     (W := fun _ ↦ False) (fun _ _ ↦ rfl) (fun _ h ↦ h.elim) (fun p hp ↦ ?_)
@@ -297,6 +297,150 @@ theorem Ok.pushOut (hx : Ok x) {i : Nat} (hi : i < 56) :
   have : (x.rsp0 - 48#64 + BitVec.ofNat 64 i).toNat = x.rsp0.toNat - 48 + i := by
     simp only [Ctx.rsp0] at *; bv_omega
   omega
+
+
+/-! ## Memory at a cut -/
+
+section
+variable {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
+  {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+
+/-- The dirty ranges of the cuts from directive `10` on. -/
+def DirtyOk (c : Cut2) : Prop := ∀ q ∈ c.dirty, q ∈ [(0, 0, 48), (6, 0, 1256)]
+
+/-- **The dirty ranges of a cut from directive `10` on are on the stack.** -/
+theorem Ok.dirtyStack (hx : Ok x) (hrs : c.rs = rs) (hd : DirtyOk c) (hB : BaseG x g)
+    {d : MachineData} {a : BitVec 64} (h : InLim (c.envAt k g d) c.dirty a) :
+    scratchRet x.m0 x.S a := by
+  obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
+  have := hd q hq
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at this
+  rcases this with rfl | rfl
+  · obtain ⟨rfl, rfl⟩ := region0 hrs hb
+    rw [hB.1] at h1 h2
+    exact hx.pushIn (lo := 0) (hi := 48) (by decide) h1 h2
+  · obtain ⟨rfl, rfl⟩ := region6 hrs hb
+    exact hx.frameIn hB.2.2.2.2.2.2 (lo := 0) (hi := 1256) (by decide) h1 h2
+
+/-- **A byte off the stack and the runtime's memory at the entry, data memory then**, is as at the
+entry at a cut from directive `10` on. -/
+theorem Ok.sameAt (hx : Ok x) (hA : At2 k x.m0 48 x.Out NoH c P g st) (hrs : c.rs = rs)
+    (hd : DirtyOk c) (hB : BaseG x g) {p : BitVec 64} (h1 : ¬ scratchRet x.m0 x.S p)
+    (h2 : ¬ x.σ0.own p) (h3 : (x.m0.dmem.get? p).isSome) :
+    st.data.dmem.get? p = x.m0.dmem.get? p :=
+  hA.frame p fun h ↦ by
+    rcases h with h | h | h | h
+    · exact h1 (hx.dirtyStack hrs hd hB h)
+    · exact h
+    · rcases h with h | h
+      · exact h1 (hx.outLow h)
+      · exact h2 h
+    · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at h3; cases h3
+
+/-- A table's byte: data memory at the entry, none of the runtime's, off the stack. -/
+theorem Ok.tabByte (hx : Ok x) {t : Label × List UInt8} (ht : t ∈ tabs) {i : Nat}
+    (hi : i < t.2.length) :
+    (x.m0.dmem.get? ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i)).isSome ∧
+      ¬ x.σ0.own ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i) ∧
+      ¬ scratchRet x.m0 x.S ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i) := by
+  obtain ⟨-, ⟨hmap, hnw, hap⟩, -⟩ := hx.tables t ht
+  have hst := hx.stack
+  unfold StackOk at hst
+  have hsnw : NoWrap (rspOf x.m0 - BitVec.ofNat 64 x.S) (x.S + 8) := by
+    unfold NoWrap
+    rw [Tramp.Round.toNat_sub_ofNat hst.1]
+    omega
+  exact ⟨hmap i hi, hx.tabOwn t ht i hi,
+    Tramp.Round.not_inRange_apart (Or.symm hap) hsnw hnw hi⟩
+
+/-- **A table at a cut from directive `10` on**: its bytes as at the entry, missing the writes
+`W` on the stack, in the runtime's memory at the entry or where there was no data memory. -/
+theorem Ok.tableOff (hx : Ok x) (hA : At2 k x.m0 48 x.Out NoH c P g st) (hrs : c.rs = rs)
+    (hd : DirtyOk c) (hB : BaseG x g) {t : Label × List UInt8} (ht : t ∈ tabs)
+    {W : BitVec 64 → Prop} (hW : ∀ p, W p → scratchRet x.m0 x.S p ∨ x.σ0.own p ∨ Unm x.m0 p) :
+    Tramp.TableOff st.data.dmem t W := by
+  obtain ⟨hby, ⟨-, hnw, -⟩, hal⟩ := hx.tables t ht
+  refine ⟨fun i hi ↦ ?_, hnw, hal, fun i hi hw ↦ ?_⟩
+  · obtain ⟨h3, h2, h1⟩ := hx.tabByte ht hi
+    rw [hx.sameAt hA hrs hd hB h1 h2 h3]
+    exact hby i hi
+  · obtain ⟨h3, h2, h1⟩ := hx.tabByte ht hi
+    rcases hW _ hw with h | h | h
+    · exact h1 h
+    · exact h2 h
+    · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at h3; cases h3
+
+/-- **A cut's words miss a write** in the outer memory, where there was no data memory, or in the
+bytes `[lo, hi)` of the frame's region, which the words avoid. -/
+theorem Ok.wordsMiss (hx : Ok x) (hA : At2 k x.m0 48 x.Out H c P g st) (hrs : c.rs = rs)
+    (hborn : c.born = []) (hro : 6 ∉ c.ro) (hB : BaseG x g) {W : BitVec 64 → Prop} {lo hi : Nat}
+    (hhi : hi ≤ 1256)
+    (hW : ∀ p, W p → x.Out p ∨ Unm x.m0 p ∨ InRange (g 21 + BitVec.ofNat 64 lo) (hi - lo) p)
+    {w : Write} (hfit : w.off + w.n ≤ sizeAt c.toCut w.r)
+    (h6 : w.r = 6 → w.off + w.n ≤ lo ∨ hi ≤ w.off) :
+    ∀ i < w.n, ¬ W ((c.envAt k g st.data).base w.r + BitVec.ofNat 64 (w.off + i)) := by
+  intro i hi' hw
+  obtain ⟨b, sz, hb, hsz⟩ := regions_of_sizeAt (A := c.toCut) (g := g) hfit (by omega)
+  have hb' : (c.envAt k g st.data).regions[w.r]? = some (b, sz) := hb
+  rw [Env.base_eq (env := c.envAt k g st.data) hb'] at hw
+  have hj : w.off + i < sz := by omega
+  have hb6 : (c.envAt k g st.data).regions[6]? = some (g 21, 1256) := by
+    show (c.regions g)[6]? = _
+    rw [Cut.regions_get, hrs]; rfl
+  have nw6 := hA.wf.noWrap 6 _ _ hb6
+  have nwr := hA.wf.noWrap w.r _ _ hb'
+  rcases hW _ hw with h | h | h
+  · exact hA.outer w.r b sz hb (by rw [hborn]; exact List.not_mem_nil) _ hj h
+  · unfold Unm at h
+    have := hx.regionMapped hrs hB hb hj
+    rw [Option.isNone_iff_eq_none.mp h] at this; cases this
+  · unfold InRange at h
+    by_cases hr : w.r = 6
+    · rw [hr, hb6] at hb'
+      simp only [Option.some.injEq, Prod.mk.injEq] at hb'
+      obtain ⟨rfl, rfl⟩ := hb'
+      have e1 := toNat_add_ofNat (g 21) (w.off + i) (by omega)
+      have e2 := toNat_add_ofNat (g 21) lo (by omega)
+      rw [BitVec.toNat_sub, e1, e2] at h
+      rcases h6 hr with h' | h' <;> omega
+    · have hd := hA.wf.disjointOf 6 w.r _ _ _ _ hro (Ne.symm hr) hb6 hb'
+      have e1 := toNat_add_ofNat b (w.off + i) (by omega)
+      have e2 := toNat_add_ofNat (g 21) lo (by omega)
+      rw [BitVec.toNat_sub, e1, e2] at h
+      have := (b + BitVec.ofNat 64 (w.off + i)).isLt
+      omega
+
+/-- RSP at a cut from directive `10` on: the frame. -/
+theorem rsp_cut (hA : At2 k x.m0 48 Out H c P g st) (hrs : c.rs = rs)
+    (hr : c.S.reg .rsp = some (.ptr 6 8)) (h21 : g 21 = x.fr - 8#64) : rspOf st.data = x.fr := by
+  rw [show rspOf st.data = _ from hA.m.regs .rsp _ hr]
+  show (c.envAt k g st.data).base 6 + BitVec.ofInt 64 8 = _
+  rw [(base_rs hrs).2.2.2.2.2.2, h21, show BitVec.ofInt 64 8 = 8#64 from rfl, BitVec.sub_add_cancel]
+
+/-- A frame word a cut knows, at frame offset `o`. -/
+theorem frameWord_of (hA : At2 k x.m0 48 Out H c P g st) (hrs : c.rs = rs)
+    (hrsp : rspOf st.data = x.fr) (h21 : g 21 = x.fr - 8#64) {o : Nat} {v : Sym}
+    (hw : fw o v ∈ c.words) :
+    Tramp.frameWord st.data o = (v.eval (c.envAt k g st.data)).toNat := by
+  have h := (Tramp.Run.wordAt_of_known (d := st.data.dmem) fun i hi ↦ hA.m.known _ hw i hi).2
+  unfold Tramp.frameWord
+  rw [hrsp]
+  simp only [fw] at h
+  rw [(base_rs hrs).2.2.2.2.2.2, h21] at h
+  rw [← h]
+  congr 1
+  rw [BitVec.ofNat_add, BitVec.add_comm (BitVec.ofNat 64 o), ← BitVec.add_assoc,
+    BitVec.sub_add_cancel]
+
+/-- The frame's bytes: on the stack. -/
+theorem Ok.frS (hx : Ok x) {i : Nat} (hi : i < 1248) :
+    scratchRet x.m0 x.S (x.fr + BitVec.ofNat 64 i) := by
+  have e : x.fr + BitVec.ofNat 64 i = x.fr - 8#64 + BitVec.ofNat 64 (8 + i) := by
+    rw [BitVec.ofNat_add, ← BitVec.add_assoc, BitVec.sub_add_cancel]
+  rw [e]
+  exact (hx.frameByte (by omega)).2.1
+
+end
 
 end
 
