@@ -29,6 +29,7 @@ namespace ProverAsm.Witness.X64.BlockLanes.Into
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement (TablesAt TableAt BufAt tableRegions stackOf)
 open ProverAsm.Contract.Layout (BlockLanesIntoPre)
+open ProverAsm.Statement.Commit (UsizeAt off)
 
 @[expose] public section
 
@@ -36,7 +37,7 @@ open ProverAsm.Contract.Layout (BlockLanesIntoPre)
 constants, `linear`'s and the round constants. -/
 def tabs : List (Label × List UInt8) :=
   ProverAsm.Statement.Build.X64.blockLanesTables ++ ProverAsm.Statement.Keccak.linearTables ++
-    [(ProverAsm.Statement.Keccak.rcLabel, ProverAsm.Statement.Keccak.rcBytes)]
+    ProverAsm.Statement.Keccak.keccakFTables
 
 /-- **A call of `block_lanes_into`.** -/
 structure Ctx where
@@ -188,7 +189,7 @@ theorem Ok.stackOff (hx : Ok x) {p : BitVec 64} (hp : scratchRet x.m0 x.S p) :
     rw [e]
     exact hst.2.2 _ hlt
   refine ⟨hx.offStack p hp, fun hu ↦ ?_, hx.offStack p hp, fun l hl i hi hin ↦ ?_,
-    fun i hi ↦ absurd hi (Nat.not_lt_zero _)⟩
+    fun _ hi ↦ absurd hi (Nat.not_lt_zero _)⟩
   · unfold Unm at hu
     rw [Option.isNone_iff_eq_none.mp hu] at hmap
     cases hmap
@@ -332,7 +333,7 @@ abbrev RtNow (x : Ctx) (bs : List (BitVec 64 × Nat)) (d : DataMem) : Prop :=
 omit [Kraken.Labels] in
 /-- No workers' scratches. -/
 theorem tls0 (σ : RtState) (d : DataMem) : TlsScratch σ 0 (fun _ ↦ 0) 0 (fun _ ↦ (0, 0)) d :=
-  fun i hi ↦ absurd hi (Nat.not_lt_zero _)
+  fun _ hi ↦ absurd hi (Nat.not_lt_zero _)
 
 /-- The runtime at the entry. -/
 theorem Ok.rtNow0 (hx : Ok x) : RtNow x [] x.m0.dmem :=
@@ -379,7 +380,7 @@ theorem RtNow.malloc {S : Nat} {σ : RtState} {m1 m2 : MachineData} {bs : List (
   obtain ⟨σ', hpost, hres⟩ := h
   have hG : ∀ q, (fun _ ↦ False : BitVec 64 → Prop) q → x.σ0.own q ∨ Unm x.m0 q := fun _ h ↦ h.elim
   have hcell : ∀ i < 0, ∀ q, InRange (scratchCell ((fun _ ↦ (0 : BitVec 64)) i) 0) scratchCellBytes q →
-      ¬ scratch m1 S q := fun i hi ↦ absurd hi (Nat.not_lt_zero _)
+      ¬ scratch m1 S q := fun _ hi ↦ absurd hi (Nat.not_lt_zero _)
   refine ⟨σ', hpost, ?_⟩
   rcases hres with ⟨h0, hl⟩ | ⟨hne, hh, hal, hl⟩
   · exact .inl ⟨h0, ProverAsm.Witness.X64.Tramp.RtNow.of_rtPost (tls0 _ _) (tls0 _ _) hown hk0
@@ -428,10 +429,13 @@ theorem ok_of_pre {rt : Runtime} {S S' : Nat} {σ : RtState} {depth : Nat} {m : 
   obtain ⟨hst, hinv, hla, hoff, hgs, hgo⟩ := hpre
   refine ⟨hrsi, hd0, hdv, hst, hal, hS, ⟨hinv, hla, hgs⟩, hoff, hgo, hdf, hslot, hslotM, hresM,
     hreg, htab, fun t ht i hi ↦ ?_, hl, hc⟩
-  have hmem : ((Kraken.label! t.1).toBitVec, t.2.length) ∈ tableRegions tabs ++
-      [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] :=
-    List.mem_append_left _ (List.mem_map.mpr ⟨t, ht, rfl⟩)
-  exact hown _ hmem i hi
+  simp only [tabs, List.mem_append] at ht
+  rcases ht with ht | ht
+  · exact hown _ (List.mem_append_left _ (List.mem_map.mpr ⟨t, List.mem_append.mpr ht, rfl⟩)) i hi
+  · simp only [ProverAsm.Statement.Keccak.keccakFTables, List.mem_singleton] at ht
+    subst ht
+    have hl : ProverAsm.Statement.Keccak.rcBytes.length = 192 := by decide +kernel
+    exact hown _ (List.mem_append_right _ (List.mem_singleton_self _)) i (by rw [hl] at hi; exact hi)
 
 end
 

@@ -37,6 +37,7 @@ def SegDone (x : Ctx) (buf : BitVec 64) (M : Nat) (d : DataMem) : Prop :=
 section
 variable [Kraken.Labels] {x : Ctx}
 
+omit [Kraken.Labels] in
 theorem blockLanesWords_eq : blockLanesWords x.depth = x.len := by
   unfold blockLanesWords Ctx.len Ctx.q
   omega
@@ -49,9 +50,7 @@ theorem col_of_segDone (hx : Ok x) {buf : BitVec 64} {d : DataMem} (h : SegDone 
   have hi' : i < 25 * (24 / x.depth) * 512 := hi
   have hq : 24 / x.depth = x.q := rfl
   rw [hq] at hi'
-  have hmm : i / 512 / 25 < x.q := by
-    rw [Nat.div_div_eq_div_mul]
-    exact (Nat.div_lt_iff_lt_mul (by decide)).mpr (by omega)
+  have hmm : i / 512 / 25 < x.q := Nat.div_lt_of_lt_mul (Nat.div_lt_of_lt_mul (by omega))
   have hw := h (i / 512 / 25) hmm (i / 512 % 25) (Nat.mod_lt _ (by decide)) (i % 512 / 64)
     (by omega) (i % 64) (Nat.mod_lt _ (by decide))
   rw [ProverAsm.Witness.X64.BlockLanes.blockLanesInto_col_eq hx.depthPos hx.depthDvd hi]
@@ -61,6 +60,7 @@ theorem col_of_segDone (hx : Ok x) {buf : BitVec 64} {d : DataMem} (h : SegDone 
     omega
   rwa [e] at hw
 
+omit [Kraken.Labels] in
 /-- A word's bytes, as a `usize`. -/
 theorem usizeAt_of_wordAt {d : DataMem} {a : BitVec 64} {n : Nat} (h : WordAt d a 8 n) :
     UsizeAt d a n := by
@@ -75,7 +75,7 @@ theorem usizeAt_of_wordAt {d : DataMem} {a : BitVec 64} {n : Nat} (h : WordAt d 
   rw [ProverAsm.Witness.X64.Tramp.WordAt.byte h hi8, e,
     ProverAsm.Witness.X64.Tramp.Run.byteOf_eq]
   congr 2
-  simp [Nat.mod_eq_of_lt hlt]
+  exact (congrArg (· / 256 ^ i) (Nat.mod_eq_of_lt hlt)).symm
 
 /-- **The return**: from the runtime now with the buffer the function's only block, the callee-saved
 registers and the mapped memory kept, memory changed only on the stack, in the runtime's memory,

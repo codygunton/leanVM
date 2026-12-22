@@ -33,7 +33,7 @@ theorem foldl_inv {α β : Type} (P : α → Prop) (f : α → β → α) (hs : 
 theorem transpose64_zero (z : Nat) : transpose64 (fun _ ↦ 0) z = 0 :=
   UInt64.eq_of_bits fun r hr ↦ by
     rw [bit_transpose64 _ _ hr]
-    rfl
+    simp
 
 /-- **No inputs slice to the zero state.** -/
 theorem sliceIn_empty (k : Nat) : sliceIn #[] k = 0 := by
@@ -69,9 +69,7 @@ theorem blockLanesInto_col_eq {depth p : Nat} (hd : 0 < depth) (hdv : depth ∣ 
   obtain ⟨c, hc⟩ := hdv
   have hq : 24 / depth = c := by rw [hc, Nat.mul_div_cancel_left _ hd]
   rw [hq] at hp
-  have hs : p / 512 / 25 < c := by
-    rw [Nat.div_div_eq_div_mul]
-    exact (Nat.div_lt_iff_lt_mul (by decide)).mpr (by omega)
+  have hs : p / 512 / 25 < c := Nat.div_lt_of_lt_mul (Nat.div_lt_of_lt_mul (by omega))
   have hlast : lastRound depth none = 24 - depth := rfl
   have hr : depth * (p / 512 / 25) + depth ≤ 24 := by
     have := Nat.mul_le_mul_left depth (show p / 512 / 25 + 1 ≤ c by omega)
