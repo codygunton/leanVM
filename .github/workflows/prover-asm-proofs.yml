@@ -119,9 +119,6 @@ jobs:
         if: inputs.targets == ''
         run: |
           (cd formal/Bridge && lake build)
-          # `run_group`'s templates (`scripts/skip-cut-gen.lean`), which git ignores, before the build that reads them.
-          (cd formal/Proofs/lean_prover_asm && lake build ProverX64V3Clmul.KeccakGkr.Skip.RunGroupExec &&
-            lake env lean --run scripts/skip-cut-gen.lean)
           # One Lake run for every target, so that their modules share the cores: the package's default targets
           # (`@lean-prover-asm`, the witnesses among them) and the executables.
           (cd formal/Proofs/lean_prover_asm && lake build @lean-prover-asm \

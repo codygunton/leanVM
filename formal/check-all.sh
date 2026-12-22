@@ -515,10 +515,6 @@ lean_prover_asm() {
   step "lean_prover_asm: the ingestion wrappers of the pinned assembly (rustc_prover/ingest/wrappers.sh --check)"
   Bridge/rustc_prover/ingest/wrappers.sh --check || fail "lean_prover_asm: a wrapper is stale (rustc_prover wrappers.sh)"
   cache_get Proofs/lean_prover_asm
-  step "lean_prover_asm: run_group's templates (scripts/skip-cut-gen.lean)"
-  python3 -I lake-build.py Proofs/lean_prover_asm ProverX64V3Clmul.KeccakGkr.Skip.RunGroupExec &&
-    (cd Proofs/lean_prover_asm && lake env lean --run scripts/skip-cut-gen.lean) ||
-    fail "lean_prover_asm: run_group's templates (skip-cut-gen.lean)"
   build Proofs/lean_prover_asm '(ProverAsm|NativeProver|NativeRustcProver)'
   step "lean_prover_asm: the printers of the ingested programs and the known answers' checker"
   python3 -I lake-build.py Proofs/lean_prover_asm print-transcript-code-arm print-transcript-code-x64 \
