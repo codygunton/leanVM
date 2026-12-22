@@ -199,7 +199,8 @@ theorem MulMid.of_step (H : OpPre c) (M : MulMid c aa ab ac s m) {σ1 σ2 : RtSt
       omega
     · refine .inr ⟨backW_frame H h, fun hr ↦ ?_⟩
       have e : (c.R + 1152#64).toNat = c.R.toNat + 1152 := toNat_add_of_lt (by omega)
-      rw [rowsArea, ProverX64V3Clmul.Runtime.inRange_iff (by rw [e]; omega), e] at hr
+      have hr := rowsArea_wide hr
+      rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [e]; omega), e] at hr
       have := backW_nums H h
       omega
   have hWro : ∀ p, W p → ¬ RoByte p := fun p hp hro' ↦ by

@@ -49,14 +49,12 @@ end
 variable [Host] {k : Nat} {r : PC} {A B : Cut2} {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
   {g : Nat → BitVec 64} {st st' : MachineState} {S : SState}
 
-omit [Host] in
 theorem gh_of (hg : r.Gh g) {σ : List (Nat × Sym)} {d : MachineData}
     (h : σ.lookup 17 = none ∧ σ.lookup 20 = none ∧ σ.lookup 56 = none ∧ σ.lookup 57 = none) :
     r.Gh (gOf σ (A.envAt k g d)) :=
   ⟨by rw [gOf_var h.1]; exact hg.base, by rw [gOf_var h.2.1]; exact hg.sa,
     by rw [gOf_var h.2.2.1]; exact hg.aa, by rw [gOf_var h.2.2.2]; exact hg.ab⟩
 
-omit [Host] in
 theorem gh_call (hg : r.Gh g) {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)}
     {resM : List (Nat × Nat × Nat)} {d d2 : MachineData}
     (h1 : (exOf res resM).contains 17 = false ∧ (exOf res resM).contains 20 = false ∧
@@ -177,11 +175,10 @@ theorem fresh_3 {d : MachineData} {g' : Nat → BitVec 64} {j n : Nat}
   · exact hF.symm
   · exact hS.symm
 
-omit [Host] in
 /-- A cut's third region's base. -/
 theorem base2 {j n : Nat} (hrs : B.rs = rsFS ++ [(j, n)]) {g : Nat → BitVec 64}
     {d : MachineData} : (B.envAt k g d).base 2 = g j :=
-  Env.base_eq (by simp [Cut.envAt, Cut.env, Env.ofMachine, Cut.regions, hrs, rsFS])
+  Env.base_eq (n := n) (by simp [Cut.envAt, Cut.env, Env.ofMachine, Cut.regions, hrs, rsFS])
 
 /-! ## The segment's machine at a cut -/
 
