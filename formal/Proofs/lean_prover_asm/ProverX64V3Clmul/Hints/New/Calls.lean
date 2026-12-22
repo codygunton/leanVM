@@ -26,7 +26,7 @@ public section
 variable [Kraken.Labels] {c : NCall}
 
 /-- A byte of the frame: on the entry's stack, above the frame's base. -/
-def FrameByte (c : NCall) (q : BitVec 64) : Prop :=
+@[expose] def FrameByte (c : NCall) (q : BitVec 64) : Prop :=
   scratchRet c.m0 c.N q ∧ c.base.toNat ≤ q.toNat
 
 theorem frame_byte (C : NCtx c) {j : Nat} (hj : j < 1320) :

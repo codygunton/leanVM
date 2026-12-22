@@ -270,7 +270,8 @@ theorem q33_regs : q33.out.reg .rsp = some (.ptr 0 0) ∧ q33.out.reg .rdi = som
   decide +kernel
 theorem q34_exit : q34.exit = .jump label_28 := by decide +kernel
 theorem q34_mem : q34.out.mem = [] := by decide +kernel
-theorem q34_regs : ∀ r ∈ allRegs, q34.out.reg r = frS.reg r := by decide +kernel
+theorem q34_regs : q34.out.reg .rsp = some (.ptr 0 8) ∧
+    ∀ r ∈ [Reg64.rbx, .r14, .r15, .rbp, .r12, .r13], q34.out.reg r = some (.reg r) := by decide +kernel
 
 theorem entry_eq : entryOffset = b0Offset := by decide +kernel
 theorem label_34_eq : label_34Offset = b32Offset := by decide +kernel

@@ -37,6 +37,7 @@ theorem copy_ret (hp : Placed code k) (hdk : DfKept) (C : NCtx c) (hcpy : Memcpy
     (hm1.regs _ _ hrsp1).trans ((ptr_eval 0).trans (BitVec.add_zero _))
   have er1 : ∀ r ∈ [Reg64.rbx, .r14, .rbp, .r12, .r13], reg st1.data r = reg st.data r :=
     fun r hr ↦ hm1.regs _ _ (hkr1 r hr)
+  have hg : gpowBytes = 648 := rfl
   have hoa := C.out_apart
   have hon := C.out_noWrap
   unfold NoWrap at hon
@@ -54,7 +55,7 @@ theorem copy_ret (hp : Placed code k) (hdk : DfKept) (C : NCtx c) (hcpy : Memcpy
         rcases hr with rfl | rfl <;> (dsimp only; omega)))
     · exact ag1 q (.inr hq) (cr.avoid C hq (by decide))
   refine memcpy_call C hcpy cr1 ersp1 (hdf1.trans hdf) (dst := c.out) (src := c.loc) (n := 648)
-    ((hm1.regs _ _ hrdi1).trans ((er1 .rbx (by simp)).trans hrbx))
+    ((hm1.regs _ _ hrdi1).trans hrbx)
     ((hm1.regs _ _ hrsi1).trans (ptr_eval 128))
     (by rw [show reg st1.data .rdx = _ from hm1.regs _ _ hrdx1]; rfl)
     (fun i hi ↦ cr1.fr.1 _ (C.heap.2.1 i hi)) (fun i hi ↦ cr1.stk_mapped C (hlocfr i hi).1) hon
@@ -125,9 +126,12 @@ theorem copy_ret (hp : Placed code k) (hdk : DfKept) (C : NCtx c) (hcpy : Memcpy
       have h1 := hsv2 r (by
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
         rcases hr with rfl | rfl | rfl <;> rfl)
-      rw [show reg st2.data r = _ from h1, er1 r (by
-        simp only [List.mem_cons, List.not_mem_nil, or_false] at hr ⊢; tauto)]
-      exact hkeep r hr
+      have hr1 : r ∈ [Reg64.rbx, .r14, .rbp, .r12, .r13] := by
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+        rcases hr with rfl | rfl | rfl <;> simp
+      have e1 : reg st2.data r = reg st1.data r := h1
+      have e2 : reg st1.data r = reg st.data r := er1 r hr1
+      exact e1.trans (e2.trans (hkeep r hr))
     cases r <;> simp only [calleeSaved, Bool.false_eq_true] at hr' <;>
       first
       | exact hload (1288, .rbx) (by simp [saved]) | exact hload (1296, .r14) (by simp [saved])
@@ -158,6 +162,7 @@ theorem copy_ret (hp : Placed code k) (hdk : DfKept) (C : NCtx c) (hcpy : Memcpy
     · exact .inr (.inr (.inr hq))
     · left
       rw [scratch_iff (by rw [ersp1]; omega), ersp1] at hq
+      show scratch c.m0 c.N q
       rw [C.scr_iff]; omega
   · obtain ⟨r, hr, hq⟩ := hq
     rw [List.mem_singleton] at hr

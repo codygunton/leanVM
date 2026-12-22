@@ -38,6 +38,9 @@ def Agree (c : NCall) (B : List Region) (R : List (Nat × Nat)) (d d' : DataMem)
 
 variable [Host]
 
+/-- The local `GPow`'s header: the strides' block `p` of capacity `1`, the two indices'. -/
+def hdr0 (p : BitVec 64) (h1 h2 : IndexHdr) : GPowHdr := ⟨BitVec.ofNat 64 1, p, h1, h2⟩
+
 /-- **At `b29`**: the local `GPow` holds `base` in the blocks the run handed out. -/
 structure AtGP (k : Nat) (c : NCall) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + b29Offset)
@@ -69,6 +72,7 @@ theorem avoid_off (C : NCtx c) {o : Nat} (ho : o < 1320) {R : List (Nat × Nat)}
     (hR : ∀ r ∈ R, o < r.1 ∨ r.2 ≤ o) : Avoid c R (c.base + BitVec.ofNat 64 o) :=
   fun r hr ⟨h1, h2⟩ ↦ by rw [fr_off C ho] at h1 h2; have := hR r hr; omega
 
+omit [Kraken.Labels] in
 theorem Agree.mono {B B' : List Region} {R : List (Nat × Nat)} {d d' : DataMem}
     (h : Agree c B R d d') (hB : ∀ b ∈ B', b ∈ B) : Agree c B' R d d' := fun q hq ↦
   h q (hq.imp_right fun ⟨b, hb, hq⟩ ↦ ⟨b, hB b hb, hq⟩)
@@ -158,6 +162,7 @@ theorem NCarry.not_both {σ : RtState} {P O : List Region} {d : MachineData}
   exact ExtendProof.not_inRange_of_apart (cr.disj.1 b (by simp [hb])) (cr.disj.1 b' (by simp [hb']))
     (hp.2.2 b hb b' hb') hq hq'
 
+omit [Kraken.Labels] in
 /-- The local `GPow`'s word at `o`. -/
 theorem loc_off (o : Nat) : c.loc + BitVec.ofNat 64 o = c.base + BitVec.ofNat 64 (128 + o) :=
   add_off _ _ _
@@ -177,6 +182,7 @@ theorem ptr_eval {d : MachineData} {rs : List (BitVec 64 × Nat)} {v : Nat → B
   show c.base + BitVec.ofInt 64 (o : Int) = _
   rw [BitVec.ofInt_natCast]
 
+omit [Host] in
 theorem memcpy_rt : ("memcpy" : Label) ∈ runtimeSyms := by decide
 
 /-- A runtime GOT slot is apart from the frame. -/
@@ -216,6 +222,7 @@ theorem cpEnv_match {σ : RtState} {B : List Region} {d : MachineData} (cr : NCa
     List.getElem?_cons_zero, Option.map_some, Option.getD_some, Nat.zero_add, Sym.eval]
     using IndexNewProof.got_byte cr.fr.2.2.2.2.2 memcpy_rt hi
 
+omit [Host] in
 /-- An agreement from a call's `(o, o + 56)`. -/
 theorem agree_of_call {B : List Region} {d d' : DataMem} {o : Nat}
     (h : ∀ q, FrameByte c q ∨ InRegions B q →
@@ -372,7 +379,7 @@ theorem tail_step (hp : Placed code k) (hdk : DfKept) (C : NCtx c)
   -- The two `Index`es at `st6`, and their copies.
   have hix1'6 := index_keep C cr6 (fun _ h ↦ h) R6 ag6 hix1'5 (by decide) (by decide) fun b h ↦ m2 b (mh1 b h)
   have hix2'6 := index_keep C cr6 (fun _ h ↦ h) R6 ag6 hix2'5 (by decide) (by decide) mh2
-  have hcw : ∀ (dst src : Nat), dst = 152 + (src - 16) → 16 ≤ src → src + 56 ≤ 128 → (src - 16) % 8 = 0 →
+  have hcw : ∀ (dst src : Nat), dst = 152 + (src - 16) → 16 ≤ src → src + 8 ≤ 128 → (src - 16) % 8 = 0 →
       ∀ v, WordAt st6.data.dmem (c.base + BitVec.ofNat 64 src) 8 v →
         WordAt st7.data.dmem (c.base + BitVec.ofNat 64 dst) 8 v := by
     intro dst src hd hs1 hs2 hs3 v hv
@@ -422,7 +429,7 @@ theorem tail_step (hp : Placed code k) (hdk : DfKept) (C : NCtx c)
   have hpre : InsertPre c.rt (c.T + 32) σ4 h2 Index.new st7.data := by
     unfold InsertPre
     rw [e, erdi7]
-    refine ⟨cr7.rtPre C ersp7, hdf7.trans (hdf6.trans (hdf5.trans (hdf4))),
+    refine ⟨cr7.rtPre C ersp7, hdf7.trans hdf6,
       by have := C.hT; simp only [insertFrame]; omega, hidx2, hwf0,
       cr7.heapOk C ersp7 (o := 208) (n := 56) (by decide) (by decide) (by decide) ?_, ?_, ?_⟩
     · exact List.sublist_append_right _ _
@@ -467,18 +474,20 @@ theorem tail_step (hp : Placed code k) (hdk : DfKept) (C : NCtx c)
   have w128 := word_keep C ag8 hh128' (out1 (by omega)) (by omega)
   have w136 := word_keep C ag8 hh136' (out1 (by omega)) (by omega)
   have w144 := word_keep C ag8 hh144' (out1 (by omega)) (by omega)
-  refine ⟨⟨w128, by rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl,
-    loc_off 8]; exact w136, by rw [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, loc_off 16];
-    exact w144, by decide⟩, by decide, fun j hj ↦ ?_, ?_, ?_, by simp [base, stride_eq], fun i hi ↦ ?_⟩
+  have v136 : WordAt st8.data.dmem (c.loc + 8#64) 8 p.toNat := by
+    rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, loc_off 8]; exact w136
+  have v144 : WordAt st8.data.dmem (c.loc + 16#64) 8 1 := by
+    rw [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, loc_off 16]; exact w144
+  refine ⟨⟨w128, v136, v144, by simp [base, hdr0]⟩, by simp [hdr0], fun j hj ↦ ?_, ?_, ?_, by simp [base, stride_eq], fun i hi ↦ ?_⟩
   · obtain rfl : j = 0 := by simpa [base] using hj
     have := blk_word_keep C cr8 mB2 R8 ag8 hp7 (fun i hi ↦ ⟨_, m1 _ List.mem_cons_self,
       inRange_off0 hi⟩)
     have e0 : p + BitVec.ofNat 64 (8 * 0) = p := BitVec.add_zero p
     show WordAt _ (p + BitVec.ofNat 64 (8 * 0)) 8 1
     rw [e0]; exact this
-  · rw [loc_off]
+  · rw [loc_off, show 128 + indexOff = 152 from rfl]
     exact index_keep C cr8 mB2 R8 ag8 hidx1 (out1 (by omega)) (by omega) mh1
-  · rw [loc_off]; exact hix8
+  · rw [loc_off, show 128 + coarseOff = 208 from rfl]; exact hix8
   · have hi' : i < 64 := by simpa [base, stride_eq] using hi
     rw [loc_off, show 128 + (firstOff + 8 * i) = 264 + 8 * i by simp only [firstOff]; omega]
     have := word_keep C ag8 (hfirst' i hi') (out1 (by omega)) (by omega)
