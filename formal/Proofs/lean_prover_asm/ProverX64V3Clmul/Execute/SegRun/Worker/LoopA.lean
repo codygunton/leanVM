@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegRun.Worker.Win
+public import ProverAsm.Runtime.LibcWitness.Heap
 
 /-!
 # The segment worker (x86-64): `start(a)`'s cursors
@@ -113,6 +114,117 @@ theorem aliases_loop {B : Cut2} {more : List (Sym × Nat × Int)}
   rcases hq with hq | hq
   · exact aliases_head hg h10 hv q hq
   · exact hmore q hq
+
+end
+
+/-! ## The cursors' count -/
+
+/-- A mask of the bits `m` to `k - 1` keeps the multiple of `2 ^ m` below. -/
+theorem and_mask (x k m : Nat) (hm : m ≤ k) (hx : x < 2 ^ k) :
+    x &&& (2 ^ k - 2 ^ m) = 2 ^ m * (x / 2 ^ m) := by
+  have hs : 2 ^ k - 2 ^ m = 2 ^ m * (2 ^ (k - m) - 1) := by
+    rw [Nat.mul_sub, Nat.mul_one, ← Nat.pow_add, Nat.add_sub_cancel' hm]
+  rw [hs]
+  apply Nat.eq_of_testBit_eq
+  intro i
+  rw [Nat.testBit_and, Nat.testBit_two_pow_mul, Nat.testBit_two_pow_mul,
+    Nat.testBit_two_pow_sub_one, Nat.testBit_div_two_pow]
+  by_cases hi : m ≤ i
+  · rw [Nat.sub_add_cancel hi]
+    by_cases hk : i < k
+    · simp [hi, show i - m < k - m by omega]
+    · have : x.testBit i = false := Nat.testBit_lt_two_pow
+        (Nat.lt_of_lt_of_le hx (Nat.pow_le_pow_right (by decide) (by omega)))
+      simp [this]
+  · simp [hi]
+
+section
+variable [Kraken.Labels] {E : Env} {n : Nat}
+
+theorem eval_n8 (h : E.vars 39 = BitVec.ofNat 64 n) (hn : n < 2 ^ 60) :
+    (n8S.eval E).toNat = 8 * n := by
+  show (BinOp.apply .mul .W64 (E.vars 39) (BitVec.ofNat 64 8)).toNat = _
+  simp only [BinOp.apply, low_W64, ext_W64, h, BitVec.toNat_mul, BitVec.toNat_ofNat]
+  rw [Nat.mod_eq_of_lt (by omega : n < 2 ^ 64), show 8 % 2 ^ 64 = 8 from rfl,
+    Nat.mod_eq_of_lt (by omega)]
+  omega
+
+/-- `64 ⌊n / 8⌋`, the first vector loop's end byte offset. -/
+theorem eval_endS (h : E.vars 39 = BitVec.ofNat 64 n) (hn : n < 2 ^ 60) :
+    endS.eval E = BitVec.ofNat 64 (64 * (n / 8)) := by
+  show BinOp.apply .and .W64 (n8S.eval E) (BitVec.ofNat 64 9223372036854775744) = _
+  have h8 := eval_n8 h hn
+  apply BitVec.eq_of_toNat_eq
+  simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_and, h8, BitVec.toNat_ofNat]
+  rw [show 9223372036854775744 % 2 ^ 64 = 2 ^ 63 - 2 ^ 6 from rfl,
+    and_mask _ _ _ (by decide) (by omega), Nat.mod_eq_of_lt (by omega)]
+  omega
+
+/-- `8 ⌊n / 8⌋`, the vector loops' end index. -/
+theorem eval_nFloor (h : E.vars 39 = BitVec.ofNat 64 n) (hn : n < 2 ^ 60) :
+    nFloorS.eval E = BitVec.ofNat 64 (8 * (n / 8)) := by
+  show BinOp.apply .and .W64 (E.vars 39) (BitVec.ofNat 64 1152921504606846968) = _
+  apply BitVec.eq_of_toNat_eq
+  simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_and, h, BitVec.toNat_ofNat]
+  rw [show 1152921504606846968 % 2 ^ 64 = 2 ^ 60 - 2 ^ 3 from rfl,
+    Nat.mod_eq_of_lt (by omega : n < 2 ^ 64), and_mask _ _ _ (by decide) hn,
+    show 2 ^ 3 = 8 from rfl, Nat.mod_eq_of_lt (by omega)]
+
+/-- An inequality test (`cmp`, `jne`). -/
+theorem cond_neq {a b : Sym} {bb : Bool} (h : (SBool.cmp .eq .W64 a b).not.eval E = bb) :
+    a.eval E = b.eval E ↔ bb = false := by
+  simp only [SBool.eval, CmpOp.apply, low_W64] at h
+  subst h
+  simp
+
+end
+
+/-! ## Writes of a loop's leaf -/
+
+/-- **A word a leaf writes**: 8 bytes at `o` of region `r`, as `findWrite` finds them. -/
+theorem word_of_write [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
+    (hm : Match env S m) {r o : Nat} {b : BitVec 64} {sz : Nat}
+    (hb : env.regions[r]? = some (b, sz)) (hle : o + 8 ≤ sz) {v : Sym}
+    (hw : ∀ i < 8, findWrite r (o + i) S.mem = some (v, i)) :
+    WordAt m.dmem (b + BitVec.ofNat 64 o) 8 (v.eval env).toNat :=
+  ProverAsm.Runtime.LibcWitness.wordAt_of_byteOf (hm.bytesAt_write hb hle hw)
+
+/-- `m` entries and `n` more are `m + n`. -/
+theorem Filled.ext {c : Call T} {d : DataMem} {b : BitVec 64} {k m n : Nat} (h : Filled c d b k m)
+    (hn : ∀ j < n, WordAt d (b + BitVec.ofNat 64 (8 * (m + j))) 8 (curAt c k (m + j)).toNat) :
+    Filled c d b k (m + n) := fun i hi ↦ by
+  by_cases him : i < m
+  · exact h i him
+  · have := hn (i - m) (by omega)
+    rwa [show m + (i - m) = i by omega] at this
+
+section
+variable [GPowTable T] [SharedGPowTable T] [Kraken.Labels] {c : Call T}
+
+/-- **A block's first entries stay** under a loop leaf's writes: the frame and the block's window
+past them. -/
+theorem filled_leaf (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Region}
+    {xb : List Region} {F : Nat → Cell} {d d' : MachineData} (h : Mid c cc σ' bl xb F d)
+    {blk : BitVec 64} (hq : (blk, c.blk) ∈ xb) {env : Env}
+    (h0 : env.regions[0]? = some (c.fr.base, frameSize + 8)) {o sz : Nat}
+    (h17 : env.regions[17]? = some (blk + BitVec.ofNat 64 o, sz)) (hle : o + sz ≤ c.blk)
+    (hs : SameOutside d.dmem d'.dmem (InLim env [(0, 0, frameSize), (17, 0, sz)])) {k m : Nat}
+    (hm : 8 * m ≤ o) (hf : Filled c d.dmem blk k m) : Filled c d'.dmem blk k m := by
+  have hq' : (blk, c.blk) ∈ xb ++ doneBlocks bl c.lo cc := List.mem_append_left _ hq
+  have hnw := (h.rt.handed _ hq').2.1
+  unfold NoWrap at hnw
+  simp only at hnw
+  refine hf.keep fun i hi ↦ hs _ fun hin ↦ ?_
+  have hib : i < c.blk := by omega
+  rcases inLim_win hin with hin | ⟨b, n, hb, j, hj, hje⟩
+  · obtain ⟨-, hr⟩ := frame_write he h0 hin
+    obtain ⟨t, ht, hte⟩ := inRange_addr hr
+    exact Fr.heapish_not_clean (h.rt.heapish hq' i hib) he.ok.frame_clean ht hte
+  · rw [h17] at hb
+    cases hb
+    have := congrArg BitVec.toNat hje
+    rw [toNat_add_ofNat _ _ (by omega), addr_add, toNat_add_ofNat _ _ (by omega)] at this
+    omega
 
 end
 

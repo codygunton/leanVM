@@ -580,6 +580,19 @@ theorem μ_lt {c : Call T} {j j' : Nat} (hj : 1 ≤ j) (hj43 : j < finIdx) (hj1'
   rw [e1, e2]
   omega
 
+
+/-- **Within a phase** (the same weight `phOf`) of the same segment, a lower `inner` is a lower
+measure. -/
+theorem μ_inner {c : Call T} {j j' : Nat} (hj : 1 ≤ j) (hj43 : j < finIdx) (hj1' : 1 ≤ j')
+    (hj' : j' < finIdx) (hph : phOf j' = phOf j) {g g' : Nat → BitVec 64} (h26 : g' 26 = g 26)
+    (hin : inner j' g' < inner j g) {d d' : MachineData} : μ c j' g' d' < μ c j g d := by
+  have e1 : μ c j g d = (c.hi - (g 26).toNat) * 2 ^ 160 + phOf j + inner j g := by
+    simp only [μ, show ¬j = 0 by omega, show ¬finIdx ≤ j by omega, ↓reduceIte]
+  have e2 : μ c j' g' d' = (c.hi - (g 26).toNat) * 2 ^ 160 + phOf j' + inner j' g' := by
+    simp only [μ, show ¬j' = 0 by omega, show ¬finIdx ≤ j' by omega, ↓reduceIte, h26]
+  rw [e1, e2, hph]
+  omega
+
 end
 
 end ProverX64V3Clmul.Execute.SegRun.Worker
