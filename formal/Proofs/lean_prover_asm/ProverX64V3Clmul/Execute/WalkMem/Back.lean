@@ -36,7 +36,7 @@ theorem back_leaf : wBack.S0.mem = [] ∧
     wBack.S0.reg .rcx = some (.bin .add .W64 (.load 0 1240 8) (.lit 1)) ∧
     wBack.S0.reg .rax = some (.load 0 1000 8) ∧ wBack.S0.reg .r14 = some (.ptr 3 0) ∧
     wBack.S0.reg .rdx = some (.load 0 452 4) ∧ wBack.S0.reg .rbp = some (.ptr 2 0) ∧
-    wBack.S0.reg .rsp = some (.ptr 0 8) := by decide +kernel
+    wBack.S0.reg .rsp = some (.ptr 0 8) := by heavy_decide
 
 variable [Host] {k : Nat} {c : Ctx} {a : Start} {L : Nat}
 
@@ -85,7 +85,7 @@ theorem back_step (hpl : Placed ExecuteMem.code k) {s0 : LS} {st : MachineState}
     have := eval_ptr (c.env_base_fixed st.data [] [] 0 hj) 0
     simpa using this
   refine .done _ (.inl ⟨hpc', { s with r := { s.r with steps := s0.r.steps + 1 } },
-    ⟨hon'.withSteps _, ?_, (acc.congr hd).withSteps _, rel, ?_, ?_, hfp, pass.wf, hcnt⟩, rfl⟩)
+    ⟨hon'.withSteps _, ?_, (acc.congr hd).withSteps _, rel, ?_, ?_, hfp, pass.wf, pass.ins, hcnt⟩, rfl⟩)
   · refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
     · refine (hm'.regs .rdi _ hrdi').trans ?_
       show BinOp.apply .add .W32 (st.data.regs.get64 .rdi) (BitVec.ofNat 64 1) = _

@@ -65,6 +65,7 @@ structure LoopInv [Host] (c : Ctx) (a : Start) (L : Nat) (s : LS) (m : MachineDa
   pcLt : s.r.pc < 2 ^ 32
   fpLt : s.r.fp < 2 ^ 32
   wf : PlanWF c.plan
+  ins : InsMatch c.plan c.prog
   cnt : CountsOk s.mem s.r
 
 /-- **A pass from the head's state `s0`**: the head's tests passed. -/
@@ -76,6 +77,7 @@ structure Pass (c : Ctx) (a : Start) (L : Nat) (s0 : LS) : Prop where
   pcLt : s0.r.pc < c.plan.prog.size
   fpLt : s0.r.fp < 2 ^ 32
   wf : PlanWF c.plan
+  ins : InsMatch c.plan c.prog
   cnt : CountsOk s0.mem s0.r
 
 /-- The hint loop's pointers are the pc's list's: its hints at `hp`, its streams' indices from

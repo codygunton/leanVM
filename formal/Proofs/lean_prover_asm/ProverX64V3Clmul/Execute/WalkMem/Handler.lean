@@ -250,16 +250,17 @@ structure Held [Host] (c : Ctx) (s : LS) (d : DataMem) : Prop where
   notOwned : NotOwned s.σ (s.regions c)
   got : ∀ r ∈ s.regions c, GotApart r.1 r.2
   offTable : OffTable s.tb (s.regions c)
-  lookups : LookupsOff (s.regions c)
-  consts : ∀ r ∈ s.regions c,
-    Apart (addrOf Field.Inv.frobLabel) 6144 r.1 r.2 ∧ Apart (addrOf vtableLabel + 32#64) 8 r.1 r.2
+  consts : ConstsOff (s.regions c)
+  vtable : ∀ r ∈ s.regions c, Apart (addrOf vtableLabel + 32#64) 8 r.1 r.2
   ro : ∀ r ∈ s.regions c, ∀ q ∈ roData, Apart r.1 r.2 q.1 q.2
   reads : ∀ p, InRegions (s.regions c) p → ¬ c.K.reads p
   readsOk : ∀ p, c.K.reads p → ¬ s.σ.own p ∧ (d.get? p).isSome ∧
-    ¬ InRange (addrOf tableLabel) tableBytes p ∧ ¬ InRange (c.R - BitVec.ofNat 64 (c.S + 8)) (c.S + 16) p
+    ¬ TableMem s.tb p ∧ ¬ InRange (c.R - BitVec.ofNat 64 (c.S + 8)) (c.S + 16) p
   jt : ∀ k, Placed ExecuteMem.code k → JtAt d k
   wconsts : WalkConsts d
   roTable : OffTable s.tb roData
+  constsTable : OffTable s.tb constRegs
+  memLiveOff : ∀ b ∈ s.σ.live, ∀ p, InRange b.1 b.2 p → ¬ InRange c.ma memBytes p
   roOk : ∀ q ∈ roData, Mapped d q.1 q.2 ∧ NoWrap q.1 q.2 ∧ ∀ i < q.2, ¬ s.σ.own (q.1 + BitVec.ofNat 64 i)
   pos : ∀ b ∈ s.blocks, 0 < b.2
   empty : EmptyGroupOk s.σ d c.ma (s.regions c) ∧ (s.hm.t.mask = 0 → OffTable s.tb [(s.hm.ctrl, 16)])
@@ -378,6 +379,7 @@ structure OpPre [Host] (c : Ctx) (s : LS) (L : Nat) (op : Op) (m : MachineData) 
   iter : IterLocals c s.r.pc s.r.steps s.r.fp m.dmem
   pcLt : s.r.pc < c.plan.prog.size
   op : c.plan.prog[s.r.pc]? = some op
+  ins : OpIns op (ProverAsm.Model.Trace.insAt c.prog s.r.pc)
   regs : OpRegs m.dmem c.ph.ops s.r.pc m
   opReads : NoWrap (c.ph.ops + BitVec.ofNat 64 (48 * s.r.pc)) 48 ∧
     ∀ j < 48, c.K.reads (c.ph.ops + BitVec.ofNat 64 (48 * s.r.pc) + BitVec.ofNat 64 j)

@@ -473,10 +473,10 @@ theorem On.of_mem {L : Nat} {m m' : MachineData} (h : On c s L m) (hrsp : rspOf 
     h.slots.of_agree fun p hp ↦ hs p fun hw ↦ ?_⟩
   · exact Hints.HintsConsts.of_agree hc (fun p hp ↦ by
       rcases hp with ⟨l, hl, hp⟩ | hp
-      · exact hfr _ _ (fun r hr ↦ H.lookups l hl r hr) (hc.1 l hl).2.2.1 p hp
-      · exact hfr _ _ (fun r hr ↦ (H.consts r hr).1) hc.2.2.1 p hp)
+      · exact hfr _ _ (fun r hr ↦ (H.consts r hr).1 l hl) (hc.1 l hl).2.2.1 p hp
+      · exact hfr _ _ (fun r hr ↦ (H.consts r hr).2) hc.2.2.1 p hp)
       h.rt.1.1 (by rw [hr]; exact h.rt.1.1) (by rw [hr]) (by rw [hr])
-  · exact ⟨hv.1.of_agree fun i hi ↦ hfr _ _ (fun r hr ↦ (H.consts r hr).2) hv.2 _
+  · exact ⟨hv.1.of_agree fun i hi ↦ hfr _ _ (fun r hr ↦ H.vtable r hr) hv.2 _
       (Hints.inRange_off0 hi), hv.2⟩
   · unfold Hints.VtableOffStack Hints.ConstArea; rw [hr]; exact hvo
   · unfold Hints.TableOffStack Hints.TableBlocksOffStack; rw [hr]; exact h.tableOff

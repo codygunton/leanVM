@@ -257,17 +257,17 @@ theorem SegHeld.swap (O : SegOn rt S σ sa h s pg pgt ga n gh tb m) {A C o nw : 
         have := (hlk l hl).2.2.2.2 _ hp
         rwa [unoff] at this,
       mapped_byte (fun i hi ↦ by rw [(hlk l hl).1 i (by simpa [Field.Inv.spillBytes] using hi)]; rfl) hp⟩,
-      fun q hq ↦ H.lookups l hl q (oR q hq)⟩
+      fun q hq ↦ (H.consts q (oR q hq)).1 l hl⟩
   have frobSolid : Solid σ d o (addrOf Field.Inv.frobLabel, 6144) :=
     ⟨hfa.1, Nat.succ_pos _, fun p hp ↦ ⟨by
         have := hfa.2.2 _ hp
         rwa [unoff] at this,
-      mapped_byte (frob_mapped hfrob) hp⟩, fun q hq ↦ (H.consts q (oR q hq)).1⟩
+      mapped_byte (frob_mapped hfrob) hp⟩, fun q hq ↦ (H.consts q (oR q hq)).2⟩
   have vtSolid : Solid σ d o (addrOf vtableLabel + 32#64, 8) :=
     ⟨hvt.2, Nat.succ_pos _, fun p hp ↦ ⟨by
         have := hvo.2.2 _ hp
         rwa [unoff] at this,
-      mapped_byte hvt.1.1 hp⟩, fun q hq ↦ (H.consts q (oR q hq)).2⟩
+      mapped_byte hvt.1.1 hp⟩, fun q hq ↦ H.vtable q (oR q hq)⟩
   have solidNew : ∀ x, Solid σ d o x → ∀ b ∈ nw, Apart x.1 x.2 b.1 b.2 := fun x hx ↦
     apartNew x (fun _ ↦ hx) (fun h0 ↦ absurd hx.pos (by omega)) hx.apart
   -- Membership in the new regions.
@@ -339,10 +339,6 @@ theorem SegHeld.swap (O : SegOn rt S σ sa h s pg pgt ga n gh tb m) {A C o nw : 
         · have := O.rt.2.2.1.1 b hbl _ hp
           rwa [unoff] at this
         · exact mapped_byte (O.rt.2.2.1.2.2 b hbl).1 hp
-    lookups := fun l hl x hx ↦ by
-      rcases memR' x hx with hx | hx
-      · exact H.lookups l hl x (restR x hx)
-      · exact solidNew _ (lkSolid l hl) x hx
     empty := fun c hc ↦ by
       obtain ⟨hnw, hm, hco, hgt, hap, hot, hby⟩ := H.empty c (hemp c hc)
       have cSolid : Solid σ d o (c, 16) := ⟨hnw, Nat.succ_pos _, fun p hp ↦
@@ -367,7 +363,11 @@ theorem SegHeld.swap (O : SegOn rt S σ sa h s pg pgt ga n gh tb m) {A C o nw : 
     consts := fun x hx ↦ by
       rcases memR' x hx with hx | hx
       · exact H.consts x (restR x hx)
-      · exact ⟨solidNew _ frobSolid x hx, solidNew _ vtSolid x hx⟩
+      · exact ⟨fun l hl ↦ solidNew _ (lkSolid l hl) x hx, solidNew _ frobSolid x hx⟩
+    vtable := fun x hx ↦ by
+      rcases memR' x hx with hx | hx
+      · exact H.vtable x (restR x hx)
+      · exact solidNew _ vtSolid x hx
     vtableOff := H.vtableOff }
 
 end swap
