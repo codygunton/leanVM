@@ -347,10 +347,12 @@ def HintPost [Host] (c : Ctx) (k : Nat) (s : LS) (L : Nat) (h : RHint) (sid : Na
       runHint s.mem s.r h sid = .error f ∧ s'.ks = s.ks ∧ s'.es = s.es) ∨
     AtStop st)
 
-/-- **Hint handler `t`'s obligation** (`RHint`'s tag `t`, the target of `.LJTI484_0`'s entry `t`):
-from its entry in `HintPre`, the machine reaches `HintPost`. -/
-def HintOk [Host] (t : Nat) : Prop :=
-  ∀ k, Placed ExecuteMem.code k → ∀ (c : Ctx) s L i n hp sp h sid m, hintTag h = t →
+/-- **Hint handler `t`'s obligation** (`RHint`'s tag `t`, the target of `.LJTI484_0`'s entry `t`),
+for the walk's kit `K`, runtime `rt` and callees' stack `S` (a call from the loop's RSP `R - 8` has
+`S` bytes below): from its entry in `HintPre`, the machine reaches `HintPost`. -/
+def HintOk [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) (t : Nat) : Prop :=
+  ∀ k, Placed ExecuteMem.code k → ∀ (c : Ctx) s L i n hp sp h sid m, c.K = K → c.rt = rt →
+    c.S = S → hintTag h = t →
     HintPre c s L i n hp sp h sid m →
     Eventually (step1 Host.exe) (HintPost c k s L h sid m) ⟨m, Host.addrOf (k + jtTarget 0 t)⟩
 
@@ -415,10 +417,11 @@ def OpPost [Host] (c : Ctx) (k : Nat) (s : LS) (L : Nat) (op : Op) (m : MachineD
       runOp c.plan s.ks s.mem s.r op = .error f) ∨
     AtStop st)
 
-/-- **Op handler `t`'s obligation** (`Op`'s tag `t`, the target of `.LJTI484_2`'s entry `t`): from
-its entry in `OpPre`, the machine reaches `OpPost`. -/
-def OpOk [Host] (t : Nat) : Prop :=
-  ∀ k, Placed ExecuteMem.code k → ∀ (c : Ctx) s L op m, opTag op = t → OpPre c s L op m →
+/-- **Op handler `t`'s obligation** (`Op`'s tag `t`, the target of `.LJTI484_2`'s entry `t`), for
+`K`, `rt` and `S` as `HintOk`'s: from its entry in `OpPre`, the machine reaches `OpPost`. -/
+def OpOk [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) (t : Nat) : Prop :=
+  ∀ k, Placed ExecuteMem.code k → ∀ (c : Ctx) s L op m, c.K = K → c.rt = rt → c.S = S →
+    opTag op = t → OpPre c s L op m →
     Eventually (step1 Host.exe) (OpPost c k s L op m) ⟨m, Host.addrOf (k + jtTarget 2 t)⟩
 
 /-- The handlers: the hints' sixteen and the ops' six. -/
@@ -427,9 +430,9 @@ inductive Handler where
   | op (t : Fin 6)
 
 /-- **A handler's obligation.** -/
-def HandlerOk [Host] : Handler → Prop
-  | .hint t => HintOk t
-  | .op t => OpOk t
+def HandlerOk [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) : Handler → Prop
+  | .hint t => HintOk K rt S t
+  | .op t => OpOk K rt S t
 
 end
 
