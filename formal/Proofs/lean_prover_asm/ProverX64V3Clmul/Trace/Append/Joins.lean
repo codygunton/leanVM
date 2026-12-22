@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Trace.Append.Link
+public import ProverX64V3Clmul.Trace.Append.Links
 public import ProverX64V3Clmul.Trace.Append.InlineAll
 
 /-!
@@ -8,16 +8,16 @@ public import ProverX64V3Clmul.Trace.Append.InlineAll
 
 `HJoin` (`Link.lean`) asks, from a table's dispatch's end (`DEnd`), for the join's end with
 `between_spec`'s hypotheses and the link after the table (`BJoin`). This module states what the
-dispatch's end must hold for that (`DLink`), and proves `HJoin` from it (`hjoin_of`): `drain`'s run
-(`table_drain_rt`) and the join (`tbl_after_drain`), or the inline path (`tbl_inline`), carry it to
-the join's end.
+dispatch's end must hold for that (`DLink`), and proves the join's end from it: `drain`'s run
+(`table_drain_rt`) and the join (`tbl_after_drain`), or the inline path (`tbl_inline`), carry it
+across (`bjoin_post`).
 
 `DLink` is `DEnd`'s cases with, at the dispatch's end memory `d` and runtime `σd`, `JPre`: the step's
-hypotheses at `d` (`BHyp` of some machine state with memory `d`), the link's facts but the pool's
-(the pool is mid-dispatch: `PoolAt` holds at the publication's entry memory instead), and what
-`drain` and the join need: the table's rows apart and in none of the bytes the step or the link
-read (`BCtx.R`, `LinkR`), the workers' scratches off the job's bytes and the step's, the job's bytes
-off the runtime and the GOT and off `drain`'s stack.
+hypotheses at `d` (`BHyp` of some machine state with memory `d`), the link after the table but its
+pool (`LinkNP`: the pool is mid-dispatch, `PoolAt` holds at the publication's entry memory instead),
+the clauses `BJoin` adds, and what `drain`, the join and the carrying need: the table's rows apart and
+off what is kept (`JKeep`), the workers' scratches off the job's bytes and what is kept, the job's
+bytes off the runtime, the GOT and `drain`'s stack, the pool's bytes off the runtime and the frame.
 -/
 
 namespace ProverX64V3Clmul.Trace.Append
@@ -27,68 +27,109 @@ open ProverX64V3Clmul.Execute.RowSetAppend
 
 @[expose] public section
 
-/-- The bytes `between_spec` reads at a join's end: the frame's words (`IN_TASK`'s address, `end`,
-the tasks' `Vec`, the `RowSet`, the parts, `dst`'s `Vec`), the table's chunks' `Vec` and length
-words, `IN_TASK` and the chunks' `Vec`s. -/
+/-- The frame's words `between_spec` reads at a join's end: `IN_TASK`'s address, `end`, the tasks'
+`Vec`, the `RowSet`, the parts, `dst`'s `Vec`. -/
+def bSlots : List Nat := [8, 16, 56, 64, 80, 88, 104, 112]
+
+/-- The bytes `between_spec` reads at a join's end: the frame's words (`bSlots`), the table's chunks'
+`Vec` and length words, `IN_TASK` and the chunks' `Vec`s. -/
 def BCtx.R (X : BCtx) (q : BitVec 64) : Prop :=
-  (∃ o ∈ [8, 16, 56, 64, 80, 88, 104, 112], InRange (slot X.F o) 8 q) ∨ InRange X.r1 24 q ∨
-    InRange X.lenA 8 q ∨ InRange X.tls 1 q ∨ InRange X.cp (24 * X.C) q
+  (∃ o ∈ bSlots, InRange (slot X.F o) 8 q) ∨ InRange X.r1 24 q ∨ InRange X.lenA 8 q ∨
+    InRange X.tls 1 q ∨ InRange X.cp (24 * X.C) q
+
+/-- The table's rows `[pos 0, pos n)`. -/
+def _root_.ProverAsm.Runtime.AppendLayout.Rows (k : RowKind) (L : AppendLayout) (q : BitVec 64) : Prop :=
+  ∃ i, L.pos 0 ≤ i ∧ i < L.pos L.n ∧ rowReg k L.chunkPtr i q
 
 section
 variable [Kraken.Labels]
 
-/-- The bytes the link after `n` tables reads: the frame and the stack below it, the saved
-registers' words, the later tables' kept bytes, the pool's memory and the statics. -/
-def LinkR (S n : Nat) (A : AGhost) (m0 : MachineData) (q : BitVec 64) : Prop :=
-  low A.F S q ∨ upper A.F q ∨ (∃ t, n ≤ t.idx ∧ (A.g t).K q) ∨ PoolMem A.p A.wp A.T m0.dmem q ∨
-    Statics q
+/-- **The bytes a table's join's end keeps**, after `n` tables, for the step's context `X`: what
+the step reads, the later tables' kept bytes, the saved registers' words, the frame's words of the
+parts' end and count, the workers' array and the statics. -/
+def JKeep (n : Nat) (A : AGhost) (X : BCtx) (q : BitVec 64) : Prop :=
+  X.R q ∨ (∃ t, n ≤ t.idx ∧ (A.g t).K q) ∨ upper A.F q ∨ InRange (slot A.F 128) 8 q ∨
+    InRange (slot A.F 152) 8 q ∨ InRange A.wp (workerBytes * A.T) q ∨ Statics q
+
+/-- **`Link` but its pool**: what `Link` holds mid-dispatch, the pool taken. -/
+structure LinkNP (rt : Runtime) (S n : Nat) (A : AGhost) (m0 : MachineData) (σ : RtState) (d : DataMem) :
+    Prop where
+  kept : Kept m0.dmem d
+  fp : ∀ tb, n ≤ tb.idx → ∀ q, (A.g tb).FP q → d.get? q = m0.dmem.get? q
+  own : ∀ tb, n ≤ tb.idx → ∀ q, (A.g tb).K q → ¬ σ.own q
+  zLive : ∀ tb, n ≤ tb.idx → ∀ q, (A.g tb).Z q → ¬ InLive σ q
+  bLive : ∀ tb, n ≤ tb.idx → ∀ b ∈ (A.g tb).B, b ∈ σ.live
+  frame : ∀ q, low A.F S q ∨ upper A.F q → ¬ σ.own q ∧ ¬ InLive σ q
+  poolArr : 2 ≤ A.T → ∀ q, InRange A.wp (workerBytes * A.T) q → d.get? q = m0.dmem.get? q
+  saved : PSaved A.F m0 d
+  wpp : n ≤ Tbl.kec.idx → WordAt d (slot A.F 88) 8 A.Q0.pp.toNat
+  wlast : n ≤ Tbl.kec.idx → WordAt d (slot A.F 128) 8 (A.Q0.ent A.Q0.P).toNat
+  wP : WordAt d (slot A.F 152) 8 A.Q0.P
+  scratch : Scratches S n A m0 σ d
+  same : SameOutside m0.dmem d (AppMay S A m0)
+  ownSub : ∀ q, σ.own q → A.Fresh m0 q
+  liveKeep : ∀ b ∈ A.σ0.live, A.KeepBlk b → b ∈ σ.live
+
+/-- `LinkNP` and the pool: `Link`. -/
+theorem LinkNP.link {rt : Runtime} {S n : Nat} {A : AGhost} {m0 : MachineData} {σ : RtState} {d : DataMem}
+    (h : LinkNP rt S n A m0 σ d) (hp : 2 ≤ A.T → PoolAt A.p A.wp A.T d) : Link rt S n A m0 σ d :=
+  ⟨h.kept, h.fp, h.own, h.zLive, h.bLive, h.frame, hp, h.poolArr, h.saved, h.wpp, h.wlast, h.wP, h.scratch,
+    h.same, h.ownSub, h.liveKeep⟩
 
 /-- **What table `tb`'s dispatch leaves for its join**, memory `d`, the runtime at `σd`, the step's
 context `X`, the job's layout `L`:
 - `bhyp`, `hX`: the step's hypotheses at `d` for the table's `Rows`, the frame `A.F`, the `RowSet`
-  `A.sf`, `IN_TASK` at `A.it`;
-- `kept` to `wP`: `Link`'s facts after the table but the pool's;
-- `kcl`: the bytes the step writes or frees none a later table keeps;
-- `hc`, `apart`, `rows`: the job's tasks consecutive, its rows apart and in none of the bytes the
-  step, the link or `IN_TASK` read;
-- `scratch`: the workers' scratches in place, off what the link after the table reads (`LineOff` at
-  the table) and off the job's bytes, the step's and the blocks it frees;
-- `lineSrc`: the bytes the runtime may hand out as a new line (its own, the unmapped) off what the
-  link after the table reads;
-- `got`, `jOwn`, `jStack`: the bytes the job, the step and the link read off the GOT, the job's off
-  the runtime's memory and off `drain`'s stack (`Sd + drainFrame` bytes below the return slot);
-- `poolOff` to `poolS`: what the join reads (the `Pool`, the workers' array, the statics) off the
-  runtime's memory, data memory, off the frame, and apart as `DrainOffT` states. -/
+  `A.sf`, `IN_TASK` at `A.it`; `link`: the link after the table but its pool;
+- `kcl`, `wMay`, `freedMay`: `BJoin`'s clauses on the bytes the step writes and frees;
+- `hc`, `apart`, `rows`: the job's tasks consecutive, its rows apart, off what is kept (`JKeep`),
+  the pool's memory, the frame and the stack below it, and `IN_TASK`, ones the run may write;
+- `lines`: the workers' scratches in place at `d` off the job's bytes, what is kept, the blocks the
+  step frees, the frame, the pool's memory and `IN_TASK`, ones the run may write, their lines' bytes
+  fresh at the entry (`AGhost.Fresh`); their lines no block a later table keeps live, nor one live at
+  the entry that the run keeps;
+- `lineSrc`: the bytes the runtime may hand out as a new line (its own, the unmapped) `LineOff`;
+- `keepRt`: what is kept off the runtime and data memory; `got`: what the job, the step, the frame and
+  the pool read off the GOT; `jOwn`, `jStack`: the job's bytes off the runtime and `drain`'s stack;
+- `sd`, `lowMay`, `lowKeep`, `frameMapped`, `fn`: `drain`'s stack within the frame's, the frame and the
+  stack below it ones the run may write, `drain`'s stack and the spill slot off what is kept, the frame,
+  the stack below it and the saved registers' words data memory, not wrapping;
+- `poolOff` to `poolS`: the `Pool`, the workers' array, the statics off the runtime, data memory, off
+  the frame and what is kept, and apart as `DrainOffT` states. -/
 structure JPre (rt : Runtime) (S Sd : Nat) (tb : Tbl) (A : AGhost) (m0 : MachineData) (σd : RtState)
     (X : BCtx) (L : AppendLayout) (d : DataMem) : Prop where
   bhyp : ∃ m : MachineData, m.dmem = d ∧ BHyp rt S σd X m
   hX : X.H = tb.H ∧ X.F = A.F ∧ X.sf = A.sf ∧ X.tls = A.it
-  kept : Kept m0.dmem d
-  fp : ∀ t, tb.idx < t.idx → ∀ q, (A.g t).FP q → d.get? q = m0.dmem.get? q
-  own : ∀ t, tb.idx < t.idx → ∀ q, (A.g t).K q → ¬ σd.own q
-  zLive : ∀ t, tb.idx < t.idx → ∀ q, (A.g t).Z q → ¬ InLive σd q
-  bLive : ∀ t, tb.idx < t.idx → ∀ b ∈ (A.g t).B, b ∈ σd.live
-  frame : ∀ q, low A.F S q ∨ upper A.F q → ¬ σd.own q ∧ ¬ InLive σd q
-  saved : PSaved A.F m0 d
-  wpp : tb.idx + 1 ≤ Tbl.kec.idx → WordAt d (slot A.F 88) 8 A.Q0.pp.toNat
-  wlast : WordAt d (slot A.F 128) 8 (A.Q0.ent A.Q0.P).toNat
-  wP : WordAt d (slot A.F 152) 8 A.Q0.P
-  kcl : ∀ q, X.W q ∨ X.Freed q → ∀ t, tb.idx < t.idx → ¬ (A.g t).K q
+  link : LinkNP rt S (tb.idx + 1) A m0 σd d
+  kcl : ∀ q, (X.W q ∧ ¬ InRange A.it 1 q) ∨ X.Freed q → ¬ upper A.F q ∧ ∀ t, tb.idx < t.idx → ¬ (A.g t).K q
+  wMay : ∀ q, X.W q → AppMay S A m0 q
+  freedMay : ∀ q, X.Freed q → A.Fresh m0 q
   hc : Consecutive L.pos L.len
   apart : RowsApart tb.kind L.chunkPtr (L.pos L.n) A.cell
-  rows : ∀ i, L.pos 0 ≤ i → i < L.pos L.n → ∀ q, rowReg tb.kind L.chunkPtr i q →
-    ¬ X.R q ∧ ¬ LinkR S (tb.idx + 1) A m0 q ∧ ¬ InRange A.it 1 q
-  scratch : 2 ≤ A.T → ∃ lines, TlsScratch σd A.T A.tbs A.off lines d ∧
-    ∀ i < A.T, ∀ q, InScratch (scratchCell (A.tbs i) A.off) (lines i) q →
-      LineOff S tb.idx A m0 q ∧ ¬ L.J tb.kind q ∧ ¬ X.R q ∧ ¬ X.Freed q ∧ ¬ Statics q
+  rows : ∀ q, L.Rows tb.kind q → ¬ JKeep (tb.idx + 1) A X q ∧ ¬ PoolMem A.p A.wp A.T m0.dmem q ∧
+    ¬ low A.F S q ∧ ¬ InRange A.it 1 q ∧ AppMay S A m0 q
+  lines : ∀ lines, TlsScratch σd A.T A.tbs A.off lines d → ∀ i < A.T,
+    (∀ q, InScratch (scratchCell (A.tbs i) A.off) (lines i) q → ¬ L.J tb.kind q ∧
+      ¬ JKeep (tb.idx + 1) A X q ∧ ¬ X.Freed q ∧ ¬ low A.F S q ∧ ¬ PoolMem A.p A.wp A.T m0.dmem q ∧
+      ¬ InRange A.it 1 q ∧ AppMay S A m0 q) ∧
+    (∀ q, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q → A.Fresh m0 q) ∧
+    (∀ t, tb.idx < t.idx → lineBlock (lines i) ∉ (A.g t).B) ∧
+    (lineBlock (lines i) ∈ A.σ0.live → ¬ A.KeepBlk (lineBlock (lines i)))
   lineSrc : ∀ q, σd.own q ∨ (d.get? q).isNone → LineOff S (tb.idx + 1) A m0 q
-  got : ∀ q, X.R q ∨ L.J tb.kind q ∨ LinkR S (tb.idx + 1) A m0 q → GotApart q 1
+  keepRt : ∀ q, JKeep (tb.idx + 1) A X q → ¬ σd.own q ∧ (d.get? q).isSome
+  got : ∀ q, X.R q ∨ L.J tb.kind q ∨ low A.F S q ∨ PoolMem A.p A.wp A.T m0.dmem q ∨ Statics q →
+    GotApart q 1
   jOwn : ∀ q, L.J tb.kind q → ¬ σd.own q
   jStack : ∀ q, wakeSt A.F (Sd + drainFrame) q → ¬ L.J tb.kind q
+  sd : Sd + drainFrame ≤ S
+  lowMay : ∀ q, low A.F S q → AppMay S A m0 q
+  lowKeep : ∀ q, wakeSt A.F (Sd + drainFrame) q ∨ tb.spill A.F q → ¬ JKeep (tb.idx + 1) A X q
+  frameMapped : ∀ q, low A.F S q ∨ upper A.F q → (d.get? q).isSome
+  fn : A.F.toNat + 224 ≤ 2 ^ 64
   poolOff : ∀ q, InRange A.p poolBytes q ∨ InRange A.wp (workerBytes * A.T) q ∨ Statics q →
     ¬ σd.own q ∧ (d.get? q).isSome ∧ ¬ low A.F S q
-  frameP : 2 ≤ A.T → Apart (A.F - 8#64) 176 A.p poolBytes
+  poolKeep : ∀ q, InRange A.p poolBytes q → ¬ JKeep (tb.idx + 1) A X q
   frameG : Apart (A.F - 8#64) 176 (addrOf globalPanicCountLabel) 8
+  frameP : 2 ≤ A.T → Apart (A.F - 8#64) 176 A.p poolBytes
   poolG : 2 ≤ A.T → Apart A.p poolBytes (addrOf globalPanicCountLabel) 8
   poolW : 2 ≤ A.T → Apart A.p poolBytes A.wp (workerBytes * A.T)
   poolS : 2 ≤ A.T → ∀ q, InRange A.p poolBytes q → ¬ Statics q
@@ -100,9 +141,9 @@ variable [Host]
 
 /-- **Table `tb`'s dispatch's end, linked**: `drain`'s call (`PCall`, with two threads at least,
 `CLOSED` in R13 for `KECCAK`, the pool between two dispatches at the publication's entry memory
-`dC`), or the inline path (`PInline`, the pool between two dispatches in memory with two threads),
-each with the job's invariant for its layout `L` (its environment at `F + 96`, its `N` tasks) and
-`JPre` at the dispatch's end; or a stop. -/
+`dC`), or the inline path (`PInline`, the pool between two dispatches with two threads), each with
+the job's invariant for its layout `L` (its environment at `F + 96`, its `N` tasks) and `JPre` at the
+dispatch's end; or a stop. -/
 def DLink (tb : Tbl) (K0 : Nat) (rt : Runtime) (S Sw Sd : Nat) (A : AGhost) (m0 : MachineData)
     (st : MachineState) : Prop :=
   (∃ σd X L N C dp dC, L.data = slot A.F 96 ∧ L.n = N ∧ 2 ≤ A.T ∧
@@ -114,8 +155,6 @@ def DLink (tb : Tbl) (K0 : Nat) (rt : Runtime) (S Sw Sd : Nat) (A : AGhost) (m0 
     (2 ≤ A.T → PoolAt A.p A.wp A.T st.data.dmem) ∧ AppendInv tb.kind L st.data.dmem ∧
     JPre rt S Sd tb A m0 σd X L st.data.dmem) ∨
   AtStop st
-
-end
 
 end
 
@@ -220,6 +259,241 @@ theorem BHyp.step {rt : Runtime} {S : Nat} {σ σ' : RtState} {X : BCtx} {m m' :
     refine hmv.notOwn (hso q hq') ?_ fun hl ↦ (hL q hl).2.2 hq'
     obtain ⟨-, -, s3⟩ := hstk
     exact mapped_of_inRange s3 hq'
+
+end
+
+/-! ## The join's end, from the dispatch's end -/
+
+theorem TlsScratch.keep {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
+    {lines : Nat → BitVec 64 × Nat} {d d' : DataMem} {W : BitVec 64 → Prop}
+    (h : TlsScratch σ T tbs off lines d) (hk : Kept d d') (hs : SameOutside d d' W)
+    (hw : ∀ i < T, ∀ q, InRange (scratchCell (tbs i) off) scratchCellBytes q → ¬ W q) :
+    TlsScratch σ T tbs off lines d' := fun i hi ↦
+  ⟨(h i hi).1.of_sameOutside hk hs fun j hj _ ↦ hw i hi _ (inRange_off0 hj (by simp only [scratchCellBytes]; omega)),
+    (h i hi).2.1, (h i hi).2.2.1, (h i hi).2.2.2⟩
+
+/-- The workers' lines are their cells' words. -/
+theorem TlsScratch.unique {σ σ' : RtState} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
+    {l1 l2 : Nat → BitVec 64 × Nat} {d : DataMem} (h1 : TlsScratch σ T tbs off l1 d)
+    (h2 : TlsScratch σ' T tbs off l2 d) {i : Nat} (hi : i < T) : l1 i = l2 i := by
+  obtain ⟨-, a8, a16, -⟩ := (h1 i hi).1
+  obtain ⟨-, b8, b16, -⟩ := (h2 i hi).1
+  exact Prod.ext (BitVec.eq_of_toNat_eq (a16.2.symm.trans b16.2)) (a8.2.symm.trans b8.2)
+
+theorem inRange_self {a : BitVec 64} {n : Nat} (h : 0 < n) : InRange a n a := by
+  simp [InRange, h]
+
+/-- A byte of a range is the range's base plus its offset. -/
+theorem eq_off_of_inRange {a q : BitVec 64} {n : Nat} (h : InRange a n q) :
+    ∃ j < n, q = a + BitVec.ofNat 64 j :=
+  ⟨(q - a).toNat, h, (addr_of_sub' a q).symm⟩
+
+/-- The bytes the step writes are bytes it reads. -/
+theorem BCtx.W_R {X : BCtx} (hnw : X.cp.toNat + 24 * X.C < 2 ^ 64) {q : BitVec 64} (h : X.W q) : X.R q := by
+  rcases h with h | h | ⟨c, -, hc, h⟩
+  · exact .inr (.inr (.inr (.inl h)))
+  · exact .inr (.inr (.inl h))
+  · refine .inr (.inr (.inr (.inr (inRange_shift (o := 24 * c + 16) (n := 8) ?_ (by omega) (by omega)))))
+    unfold BCtx.lenW centry at h
+    rwa [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, add_ofNat_add_ofNat] at h
+
+theorem PSaved.of_agree {F : BitVec 64} {m : MachineData} {d d' : DataMem} (h : PSaved F m d)
+    (he : ∀ q, upper F q → d'.get? q = d.get? q) : PSaved F m d' := by
+  have hw : ∀ {o v : Nat}, 168 ≤ o → o + 8 ≤ 224 → WordAt d (slot F o) 8 v → WordAt d' (slot F o) 8 v :=
+    fun h1 h2 hw ↦ hw.of_agree fun i hi ↦ he _ (upper_slot h1 (by omega))
+  exact ⟨hw (by omega) (by omega) h.rbx, hw (by omega) (by omega) h.r12, hw (by omega) (by omega) h.r13,
+    hw (by omega) (by omega) h.r14, hw (by omega) (by omega) h.r15, hw (by omega) (by omega) h.rbp,
+    fun i hi ↦ (he _ (upper_slot (by omega) (by omega))).trans (h.ret i hi)⟩
+
+section
+variable [Host]
+
+/-- **A table's join's end, from its dispatch's end** (`JPre` at memory `d`, the runtime at `σd`, the
+workers' lines `lines`): to `m'`, the runtime moved to `σ'` (`RtMove`, the old lines' bytes and blocks
+`Lq`, `Lb` the ones it may take), RSP the frame, the direction flag clear, data memory kept, memory
+changed only in the table's rows, `drain`'s stack, the spill slot, the `Pool`, the runtime's memory,
+the unmapped and `Lq`; the pool between two dispatches and the workers' scratches in place, their
+lines from the runtime's memory, the unmapped or `Lq`: at `Tbl.jOff`, `BJoin`. -/
+theorem bjoin_post {K0 : Nat} {rt : Runtime} {S Sd : Nat} {tb : Tbl} {A : AGhost} {m0 : MachineData}
+    {σd : RtState} {X : BCtx} {L : AppendLayout} {d : DataMem} (hj : JPre rt S Sd tb A m0 σd X L d)
+    (hfpK : ∀ t q, (A.g t).FP q → (A.g t).K q)
+    (hzK : ∀ t q, (A.g t).Z q → ∃ t', t.idx ≤ t'.idx ∧ (A.g t').K q)
+    {lines : Nat → BitVec 64 × Nat} (hl : 2 ≤ A.T → TlsScratch σd A.T A.tbs A.off lines d)
+    {σ' : RtState} {Lb : BitVec 64 × Nat → Prop} {Lq : BitVec 64 → Prop} (hmv : RtMove σd σ' Lb Lq d)
+    (hLq : ∀ q, Lq q → 2 ≤ A.T ∧ ∃ i < A.T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q)
+    (hLb : ∀ b, Lb b → 2 ≤ A.T ∧ ∃ i < A.T, b = lineBlock (lines i))
+    {m' : MachineData} (hrt : RtAt rt σ' m'.dmem) (hrsp : reg m' .rsp = A.F) (hdf : m'.df = false)
+    (hk : Kept d m'.dmem)
+    (hW : SameOutside d m'.dmem (fun q ↦ L.Rows tb.kind q ∨ wakeSt A.F (Sd + drainFrame) q ∨
+      tb.spill A.F q ∨ InRange A.p poolBytes q ∨ σd.own q ∨ (d.get? q).isNone ∨ Lq q))
+    (hpool : 2 ≤ A.T → PoolAt A.p A.wp A.T m'.dmem)
+    (hscr : 2 ≤ A.T → ∃ lines', TlsScratch σ' A.T A.tbs A.off lines' m'.dmem ∧ ∀ i < A.T, ∀ q,
+      InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 q → σd.own q ∨ (d.get? q).isNone ∨ Lq q)
+    {st : MachineState} (hst : st.data = m') (hpc : st.pc = Host.addrOf (K0 + tb.jOff)) :
+    BJoin tb K0 rt S A m0 st := by
+  rcases st with ⟨d0, pc0⟩
+  simp only at hst hpc
+  subst d0
+  obtain ⟨m, hmd, hb⟩ := hj.bhyp
+  subst hmd
+  obtain ⟨hH, hXF, hXsf, hXt⟩ := hj.hX
+  have hF : FrameFit S A.F := hXF ▸ hb.frame
+  have hlk := hj.link
+  -- The old lines' bytes, as `JPre.lines` gives them.
+  have hLine : ∀ q, Lq q → ¬ L.J tb.kind q ∧ ¬ JKeep (tb.idx + 1) A X q ∧ ¬ X.Freed q ∧ ¬ low A.F S q ∧
+      ¬ PoolMem A.p A.wp A.T m0.dmem q ∧ ¬ InRange A.it 1 q ∧ AppMay S A m0 q ∧ A.Fresh m0 q :=
+    fun q h ↦ by
+      obtain ⟨h2, i, hi, hq⟩ := hLq q h
+      have hli := hj.lines lines (hl h2) i hi
+      obtain ⟨a1, a2, a3, a4, a5, a6, a7⟩ := hli.1 q (.inr hq)
+      exact ⟨a1, a2, a3, a4, a5, a6, a7, hli.2.1 q hq⟩
+  have hunm : ∀ {q : BitVec 64}, (m.dmem.get? q).isNone → (m0.dmem.get? q).isNone := fun {q} h ↦ by
+    cases h0 : m0.dmem.get? q with
+    | none => rfl
+    | some v =>
+      have := hlk.kept q (by rw [h0]; rfl)
+      rw [Option.isNone_iff_eq_none] at h
+      rw [h] at this; cases this
+  have hnone : ∀ {q : BitVec 64}, (m.dmem.get? q).isSome → (m.dmem.get? q).isNone → False := fun h1 h2 ↦ by
+    rw [Option.isNone_iff_eq_none] at h2; rw [h2] at h1; cases h1
+  -- What is kept is unchanged.
+  have hJK : ∀ q, JKeep (tb.idx + 1) A X q → m'.dmem.get? q = m.dmem.get? q := fun q hq ↦ hW q (by
+    rintro (h | h | h | h | h | h | h)
+    · exact (hj.rows q h).1 hq
+    · exact hj.lowKeep q (.inl h) hq
+    · exact hj.lowKeep q (.inr h) hq
+    · exact hj.poolKeep q h hq
+    · exact (hj.keepRt q hq).1 h
+    · exact hnone (hj.keepRt q hq).2 h
+    · exact (hLine q h).2.1 hq)
+  have hR : ∀ q, X.R q → m'.dmem.get? q = m.dmem.get? q := fun q hq ↦ hJK q (.inl hq)
+  have hK : ∀ t, tb.idx < t.idx → ∀ q, (A.g t).K q → JKeep (tb.idx + 1) A X q := fun t ht q hq ↦
+    .inr (.inl ⟨t, by omega, hq⟩)
+  have hown : ∀ q, ¬ σd.own q → (m.dmem.get? q).isSome → ¬ Lq q → ¬ σ'.own q := fun q h1 h2 h3 ↦
+    hmv.notOwn h1 h2 h3
+  -- The old lines.
+  have hLbB : ∀ b, Lb b → ∃ i < A.T, b = lineBlock (lines i) ∧ 2 ≤ A.T := fun b h ↦ by
+    obtain ⟨h2, i, hi, e⟩ := hLb b h
+    exact ⟨i, hi, e, h2⟩
+  -- The step's hypotheses at `m'`.
+  have hb' : BHyp rt S σ' X m' := by
+    refine hb.step hmv hrt (hrsp.trans hXF.symm) hdf hk hR (fun q hq ↦ ?_) (fun b hbl ↦ ?_)
+    · have hl := hLine q hq
+      refine ⟨fun hw ↦ hl.2.1 (.inl (BCtx.W_R hb.cpNw hw)), fun hf ↦ hl.2.2.2.1 ?_, fun hs ↦ hl.2.2.2.1 ?_⟩
+      · rw [hXF] at hf; exact hF.low_of_frame (frame_of_inRange hF hf)
+      · have hs' : InRange (X.F - BitVec.ofNat 64 (S + 8)) (S + 16) q := by
+          unfold scratchRet rspOf at hs; rwa [show m.regs.get64 .rsp = X.F from hb.rsp] at hs
+        rw [← hXF]; unfold low
+        exact Nat.lt_of_lt_of_le hs' (by omega)
+    · obtain ⟨i, hi, rfl, h2⟩ := hLbB b hbl
+      have hfr : ∀ q, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q → ¬ X.Freed q := fun q hq ↦
+        ((hj.lines lines (hl h2) i hi).1 q (.inr hq)).2.2.1
+      refine ⟨fun hd e ↦ hfr X.dptr (by rw [e]; exact inRange_self (by omega))
+        (.inl ⟨hd, inRange_self (by omega)⟩), fun ht e ↦ hfr X.tptr (by rw [e]; exact inRange_self (by omega))
+        (.inr ⟨ht, inRange_self (by omega)⟩)⟩
+  -- The link after the table.
+  have hlink : Link rt S (tb.idx + 1) A m0 σ' m'.dmem := by
+    refine LinkNP.link ⟨fun q hq ↦ hk q (hlk.kept q hq), fun t ht q hq ↦ ?_, fun t ht q hq ↦ ?_,
+      fun t ht q hq ↦ ?_, fun t ht b hbm ↦ ?_, fun q hq ↦ ?_, fun h2 q hq ↦ ?_,
+      hlk.saved.of_agree fun q hq ↦ hJK q (.inr (.inr (.inl hq))),
+      fun hn ↦ (hlk.wpp hn).of_agree fun i hi ↦ hR _ (.inl ⟨88, by simp [bSlots], by
+        rw [hXF]; exact inRange_off0 hi (by omega)⟩),
+      fun hn ↦ (hlk.wlast hn).of_agree fun i hi ↦ hJK _ (.inr (.inr (.inr (.inl (inRange_off0 hi (by omega)))))),
+      hlk.wP.of_agree fun i hi ↦ hJK _ (.inr (.inr (.inr (.inr (.inl (inRange_off0 hi (by omega))))))),
+      fun h2 ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ ?_, fun b hb0 hkb ↦ ?_⟩ hpool
+    · -- fp
+      have hkq := hK t (by omega) q (hfpK t q hq)
+      exact (hJK q hkq).trans (hlk.fp t ht q hq)
+    · -- own
+      have hkq := hK t (by omega) q hq
+      exact hown q (hlk.own t ht q hq) (hj.keepRt q hkq).2 fun h ↦ (hLine q h).2.1 hkq
+    · -- zLive
+      obtain ⟨t', ht', hk'⟩ := hzK t q hq
+      have hkq := hK t' (by omega) q hk'
+      exact hmv.notLive (hlk.own t' (by omega) q hk') (hlk.zLive t ht q hq) (hj.keepRt q hkq).2
+        fun h ↦ (hLine q h).2.1 hkq
+    · -- bLive
+      refine hmv.live b (hlk.bLive t ht b hbm) fun hbl ↦ ?_
+      obtain ⟨i, hi, rfl, h2⟩ := hLbB b hbl
+      exact (hj.lines lines (hl h2) i hi).2.2.1 t (by omega) hbm
+    · -- frame
+      have hm := hj.frameMapped q hq
+      have hnl : ¬ Lq q := fun h ↦ by
+        rcases hq with hq | hq
+        · exact (hLine q h).2.2.2.1 hq
+        · exact (hLine q h).2.1 (.inr (.inr (.inl hq)))
+      exact ⟨hown q (hlk.frame q hq).1 hm hnl, hmv.notLive (hlk.frame q hq).1 (hlk.frame q hq).2 hm hnl⟩
+    · -- poolArr
+      exact (hJK q (.inr (.inr (.inr (.inr (.inr (.inl hq))))))).trans (hlk.poolArr h2 q hq)
+    · -- scratch
+      obtain ⟨l', hts', hl'⟩ := hscr h2
+      obtain ⟨l0, hts0, hl0⟩ := hlk.scratch h2
+      refine ⟨l', hts', fun i hi q hq ↦ ?_⟩
+      rcases hq with hq | hq
+      · exact hl0 i hi q (.inl hq)
+      · rcases hl' i hi q hq with h | h | h
+        · exact hj.lineSrc q (.inl h)
+        · exact hj.lineSrc q (.inr h)
+        · obtain ⟨-, j, hjT, hqj⟩ := hLq q h
+          exact hl0 j hjT q (.inr (by rw [← TlsScratch.unique (hl h2) hts0 hjT]; exact hqj))
+    · -- same
+      refine (hW q fun h ↦ hq ?_).trans (hlk.same q hq)
+      rcases h with h | h | h | h | h | h | h
+      · exact (hj.rows q h).2.2.2.2
+      · exact hj.lowMay q (wakeSt_low hF hj.sd h)
+      · obtain ⟨-, h⟩ := h
+        obtain ⟨j, hjl, rfl⟩ := eq_off_of_inRange h
+        exact hj.lowMay _ (hF.slot_low (by omega))
+      · exact .inr (.inr (.inr (.inl (.inr (.inl (.inl h))))))
+      · rcases hlk.ownSub q h with h | h | h
+        · exact .inl h
+        · exact .inr (.inl h)
+        · obtain ⟨h2, i, hi, hq'⟩ := h
+          exact .inr (.inr (.inr (.inl (.inr (.inr ⟨h2, i, hi, .inr hq'⟩)))))
+      · exact .inr (.inl (hunm h))
+      · exact (hLine q h).2.2.2.2.2.2.1
+    · -- ownSub
+      rcases hmv.own q hq with h | h | h
+      · exact hlk.ownSub q h
+      · exact .inr (.inl (hunm h))
+      · exact (hLine q h).2.2.2.2.2.2.2
+    · -- liveKeep
+      refine hmv.live b (hlk.liveKeep b hb0 hkb) fun hbl ↦ ?_
+      obtain ⟨i, hi, rfl, h2⟩ := hLbB b hbl
+      exact (hj.lines lines (hl h2) i hi).2.2.2 hb0 hkb
+  -- The step's writes and frees: off the runtime, data memory.
+  have hWF : ∀ q, (X.W q ∧ ¬ InRange A.it 1 q) ∨ X.Freed q → ¬ σd.own q ∧ (m.dmem.get? q).isSome := by
+    rintro q (⟨hw, -⟩ | hf)
+    · exact ⟨(hb.wKeep q hw).1, (hb.wKeep q hw).2.2.2⟩
+    · have hla := hb.pre.2.2.1
+      have hblk : ∃ b ∈ σd.live, InRange b.1 b.2 q := by
+        rcases hf with ⟨hd, hq⟩ | ⟨ht, hq⟩
+        · exact ⟨_, hb.dLive hd, hq⟩
+        · exact ⟨_, hb.tLive ht, hq⟩
+      obtain ⟨b, hbl, hq⟩ := hblk
+      obtain ⟨j, hj', rfl⟩ := eq_off_of_inRange hq
+      exact ⟨hla.1 b hbl j hj', (hla.2.2 b hbl).1 j hj'⟩
+  refine ⟨hpc, σ', X, hH, hXF, hXsf, hXt, hb', hlink, fun q hq ↦ ⟨(hj.kcl q hq).1, (hj.kcl q hq).2,
+    fun h2 l'' hts'' i hi hin ↦ ?_⟩, hj.wMay, hj.freedMay⟩
+  obtain ⟨l', hts', hl'⟩ := hscr h2
+  rw [TlsScratch.unique hts'' hts' hi] at hin
+  have hnot : ¬ InScratch (scratchCell (A.tbs i) A.off) (lines i) q := fun h ↦ by
+    have := (hj.lines lines (hl h2) i hi).1 q h
+    rcases hq with ⟨hw, -⟩ | hf
+    · exact this.2.1 (.inl (BCtx.W_R hb.cpNw hw))
+    · exact this.2.2.1 hf
+  rcases hin with hin | hin
+  · exact hnot (.inl hin)
+  · rcases hl' i hi q hin with h | h | h
+    · exact (hWF q hq).1 h
+    · exact hnone (hWF q hq).2 h
+    · obtain ⟨-, j, hjT, hqj⟩ := hLq q h
+      have := (hj.lines lines (hl h2) j hjT).1 q (.inr hqj)
+      rcases hq with ⟨hw, -⟩ | hf
+      · exact this.2.1 (.inl (BCtx.W_R hb.cpNw hw))
+      · exact this.2.2.1 hf
+
+end
 
 end
 
