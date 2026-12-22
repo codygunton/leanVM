@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Put.Setup
 public import ProverX64V3Clmul.Execute.SegWalk.Put.Held
+public import ProverX64V3Clmul.Execute.SegWalk.FrameAddress.Call
 
 /-!
 # `walk::<Segment>`'s `Xor`/`Mul` handler (x86-64), `put`: the steps' glue
@@ -208,6 +209,166 @@ theorem lookup_none {σ : List (Nat × Sym)} {ks : List Nat} (hk : σ.map Prod.f
       exact hd _ List.mem_cons_self hj
     simp only [List.lookup, hne]
     exact ih rfl fun j' hj' ↦ hd j' (List.mem_cons_of_mem _ hj')
+
+/-- **A piece's frame ranges** lie in the frame. -/
+def FrIn (X : PCtx) (fr : List (Nat × Nat)) : Prop :=
+  ∀ q ∈ fr, ∀ p, InRange (X.c.R + BitVec.ofNat 64 q.1) q.2 p →
+    InRange (frameReg X.c.R).1 (frameReg X.c.R).2 p
+
+/-- The return slot at `R - 8` is a frame byte. -/
+theorem slot_frame (H : PPre X) {p : BitVec 64} (hp : InRange (X.c.R - 8#64) 8 p) :
+    InRange (frameReg X.c.R).1 (frameReg X.c.R).2 p :=
+  inRange_of_off (o := 0) (k := 8) (a := X.c.R - 8#64) (n := 2808) H.frame.noWrap (by decide)
+    (by rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]; exact hp)
+
+/-- **A piece's writes are no read-only data.** -/
+theorem WP_ro (H : PPre X) {fr : List (Nat × Nat)} (hfr : FrIn X fr) {p : BitVec 64}
+    (hW : WP X fr p) : ¬ RoByte p := by
+  intro hro
+  have hnwF : NoWrap (frameReg X.c.R).1 (frameReg X.c.R).2 := H.frame.noWrap
+  have hf : scratchRet X.m (X.c.S + 8) p ∨ InRange (frameReg X.c.R).1 (frameReg X.c.R).2 p := by
+    rcases hW with hs | hs | ⟨q, hq, hin⟩
+    · exact .inl hs
+    · exact .inr (slot_frame H hs)
+    · exact .inr (hfr q hq p hin)
+  have O := H.on
+  rcases hf with hs | hf
+  · obtain ⟨x, hx, -, hca, -⟩ := O.ro hro
+    exact ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart' hca.1 (stack_noWrap O.rt.1) hca.2.1 hx hs
+  · have F := H.frame
+    rcases hro with ((⟨l, hl, hin⟩ | hin) | hin | ⟨x, hx, hin⟩ | ⟨x, hx, hin⟩ | ⟨x, hx, hin⟩)
+    · exact ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart' (O.consts.1 l hl).2.2.1 hnwF
+        (F.lookups l hl _ List.mem_cons_self) hin hf
+    · exact ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart' O.consts.2.2.1 hnwF F.frob hin hf
+    · exact ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart' O.vtable.1.2 hnwF F.vtable hin hf
+    · exact ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart' (O.pool_solid (List.mem_append_left _
+        (List.mem_append_left _ hx))).1 hnwF (F.pools x (List.mem_append_left _ hx)) hin hf
+    · exact ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart' (O.pool_solid (List.mem_append_left _
+        (List.mem_append_right _ hx))).1 hnwF (F.pools x (List.mem_append_right _ hx)) hin hf
+    · exact ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart' (O.pool_solid (List.mem_append_right _ hx)).1
+        hnwF (F.segConsts x hx) hin hf
+
+/-- **The machine at a cut is on its segment**, RSP `R`. -/
+theorem Stepped.on (H : PPre X) {fr : List (Nat × Nat)} (hfr : FrIn X fr) {σ2 : RtState}
+    {h2 : SegHdrs} {s' : SegMem GPow} {tb2 : Option GPowHdr} {d : MachineData}
+    (hs : SegStep X.c.rt (X.c.S + 8) X.σ1 X.c.sa X.h1 X.s X.c.pg X.c.pgt X.c.ga X.c.n X.c.gh X.tb1
+      (WP X fr) σ2 h2 s' tb2 X.m d) (hr : rspOf d = X.c.R) (hdf : d.df = false) :
+    SegOn X.c.rt (X.c.S + 8) σ2 X.c.sa h2 s' X.c.pg X.c.pgt X.c.ga X.c.n X.c.gh tb2 d :=
+  H.on.of_step hs (by rw [hr, H.mid.rsp]) hdf fun _ h ↦ WP_ro H hfr h
+
+/-- A callee's stack at `R - 8` is in the piece's callees' window. -/
+theorem scratch_win (H : PPre X) {d1 : MachineData} (hr1 : rspOf d1 = X.c.R - 8#64)
+    {p : BitVec 64} (h : scratch d1 X.c.S p) : scratchRet X.m (X.c.S + 8) p := by
+  have hT1 := H.on.rt.1.1
+  have hT2 := H.on.rt.1.2.1
+  rw [H.mid.rsp] at hT1 hT2
+  unfold scratch at h
+  rw [hr1] at h
+  obtain ⟨w1, w2, -⟩ := FrameAddress.window_iff (p := p) hT1 hT2
+  rw [w2] at h
+  unfold scratchRet
+  rw [H.mid.rsp, w1]
+  omega
+
+/-- **A call on the segment from a cut**: the machine at the cut `d` stepped to `s'` (RSP `R`),
+the walk to the call leaf `d1` writing only the return slot: the callee's `SegCallPre`, and its
+`SegCallPost` to `s''` is a step from the piece's entry. -/
+theorem stepped_call (H : PPre X) {fr : List (Nat × Nat)} (hfr : FrIn X fr) {s' : SegMem GPow}
+    {Q : SegHdrs → Prop} {d d1 : MachineData} (hst : Stepped X fr s' Q d) (hr : rspOf d = X.c.R)
+    (hdf : d.df = false) (ho : s'.seg.own = X.s.seg.own) (hr1 : rspOf d1 = X.c.R - 8#64)
+    (hdf1 : d1.df = false) (hk1 : Kept d.dmem d1.dmem)
+    (hw1 : SameOutside d.dmem d1.dmem (InRange (X.c.R - 8#64) 8)) :
+    ∃ σ2 h2 tb2, Q h2 ∧
+      SegCallPre X.c.rt X.c.S σ2 X.c.sa h2 s' X.c.pg X.c.pgt X.c.ga X.c.n X.c.gh tb2 d1 ∧
+      ∀ {s'' : SegMem GPow} {ret : SegHdrs → MachineData → Prop} {d2 : MachineData},
+        SegCallPost X.c.rt X.c.S σ2 X.c.sa h2 s' X.c.pg X.c.pgt X.c.ga X.c.n X.c.gh tb2 s''
+          (fun _ ↦ False) ret d1 d2 →
+        Saved d1 d2 ∧ d2.df = false ∧ (∃ σ3 h3 tb3, SegStep X.c.rt (X.c.S + 8) X.σ1 X.c.sa X.h1 X.s
+          X.c.pg X.c.pgt X.c.ga X.c.n X.c.gh X.tb1 (WP X fr) σ3 h3 s'' tb3 X.m d2 ∧ ret h3 d2) ∧
+        ∀ p, d2.dmem.get? p ≠ d1.dmem.get? p →
+          InRange X.c.sa segBytes p ∨ Out (pctx X) p ∨ Unm X.m p := by
+  obtain ⟨σ2, h2, tb2, hs, hq⟩ := hst
+  have O := Stepped.on H hfr hs hr hdf
+  have F := (FrameOk.of_step H.on H.frame H.lk hs).1
+  have hwF : SameOutside d.dmem d1.dmem (InRange (frameReg X.c.R).1 (frameReg X.c.R).2) :=
+    fun p hp ↦ hw1 p fun h ↦ hp (slot_frame H h)
+  refine ⟨σ2, h2, tb2, hq, SegOn.call O F hr H.mid.align hr1 hdf1 hk1 hwF, ?_⟩
+  intro s'' ret d2 hp
+  -- The walk's return slot, a step of the machine to itself.
+  have hs1 : SegStep X.c.rt (X.c.S + 8) X.σ1 X.c.sa X.h1 X.s X.c.pg X.c.pgt X.c.ga X.c.n X.c.gh
+      X.tb1 (WP X fr) σ2 h2 s' tb2 X.m d1 :=
+    hs.then_writes H.on.rt.2.2.1 H.on.held.live (by rw [hr, H.mid.rsp]) hk1 hw1
+      (fun p hp ↦ .inr (.inr (.inl hp))) (fun p hp ↦ frame_not_own H hs (slot_frame H hp))
+      (fun l hl i hi hp ↦ H.frame.got l hl i hi (slot_frame H hp))
+      (hs.held.agree hk1 fun p hf ↦ hw1 p fun h ↦ frame_not_foot H hs (slot_frame H h) hf) rfl ho
+  obtain ⟨σ3, h3, tb3, hsv, hdf2, hs2, hret⟩ := SegStep.of_post hp
+  refine ⟨hsv, hdf2, ⟨σ3, h3, tb3, ?_, hret⟩, fun p hne ↦ ?_⟩
+  rotate_left
+  · -- What the call changed: the segment, the callees' outer memory, or unmapped bytes.
+    have hk01 : Kept X.m.dmem d1.dmem := hs1.frame.1
+    have hunm : (d1.dmem.get? p).isNone → Unm X.m p := fun h ↦
+      ProverX64V3Clmul.KeccakGkr.isNone_of_kept hk01 h
+    -- A byte the runtime owns at `d1`, or of the tables `h2`'s blocks.
+    have ownO : σ2.own p → Out (pctx X) p ∨ Unm X.m p := fun h ↦ by
+      rcases hs1.own h with h | h | h
+      · exact .inl (.inl h)
+      · exact .inr h
+      · exact .inl (.inr (.inr (.inl h)))
+    have blkO : InRegions h2.blocks p → Out (pctx X) p ∨ Unm X.m p := fun ⟨b, hb, hpb⟩ ↦ by
+      rcases hs1.handed b hb with h | hd
+      · exact .inl (.inr (.inr (.inl ⟨b, h, hpb⟩)))
+      · rcases (handed_byte hd hpb).1 with h | h | h
+        · exact .inl (.inl h)
+        · exact .inr h
+        · exact .inl (.inr (.inr (.inl h)))
+    obtain ⟨-, σ', h', tb', hrt, -, -, -, hts, -, -, hth, -, -⟩ := hp
+    have hc : σ2.own p ∨ scratch d1 X.c.S p ∨
+        (SegW X.c.sa h2 s'.seg X.c.pg X.c.n p ∨ False ∨ TableMem tb' p) ∨
+        (d1.dmem.get? p).isNone := by
+      by_contra hn
+      exact hne (hrt.2.2.2.1 p hn)
+    rcases hc with h | h | ((h | ⟨b, hb, hpb⟩ | ⟨kc, hkc, hko, hin⟩) | h | h | ⟨x, hx, hin⟩) | h
+    · exact (ownO h).elim (.inr ∘ .inl) (.inr ∘ .inr)
+    · unfold scratch at h
+      rw [hr1] at h
+      exact .inr (.inl (.inr (.inl h)))
+    · exact .inl h
+    · exact (blkO ⟨b, hb, hpb⟩).elim (.inr ∘ .inl) (.inr ∘ .inr)
+    · have hown : segOwn s'.seg kc = segOwn X.s.seg kc := by unfold segOwn; rw [ho]
+      exact .inr (.inl (.inr (.inr (.inr (.inl ⟨kc, hkc, hown ▸ hko, hin⟩)))))
+    · exact h.elim
+    · exact .inr (.inl (.inr (.inr (.inr (.inr (.inl h))))))
+    · -- `TABLE`'s blocks: the entry's, or handed out by the step or the call.
+      cases htb1 : X.tb1 with
+      | some y =>
+        have e2 : tb2 = X.tb1 := hs1.table (by rw [htb1]; rfl)
+        have e3 : tb' = tb2 := hts (by rw [e2, htb1]; rfl)
+        exact .inr (.inl (.inr (.inr (.inr (.inr (.inr ⟨x, by
+          show X.tb1 = some x; rw [← e2, ← e3]; exact hx, hin⟩))))))
+      | none =>
+        obtain ⟨b, hb, hinb⟩ := hin
+        cases htb2 : tb2 with
+        | some y =>
+          have e3 : tb' = tb2 := hts (by rw [htb2]; rfl)
+          have hbn : b ∈ tableNew X.tb1 tb2 := by
+            rw [htb1, htb2]; rw [e3, htb2] at hx; cases hx; exact hb
+          rcases (handed_byte (hs1.tableHanded b hbn) hinb).1 with h | h | h
+          · exact .inr (.inl (.inl h))
+          · exact .inr (.inr h)
+          · exact .inr (.inl (.inr (.inr (.inl h))))
+        | none =>
+          have hbn : b ∈ tableNew tb2 tb' := by rw [htb2, hx]; exact hb
+          rcases (handed_byte (hth b hbn) hinb).1 with h | h | h
+          · exact (ownO h).elim (.inr ∘ .inl) (.inr ∘ .inr)
+          · exact .inr (.inr (hunm h))
+          · exact (blkO h).elim (.inr ∘ .inl) (.inr ∘ .inr)
+    · exact .inr (.inr (hunm h))
+  refine (SegStep.trans H.on.rt.2.2.1 H.on.held.live hs1 hs2 ho
+    fun p h1 h2 ↦ FrameAddress.out_window (hframe H) hr1 h1 h2).mono fun p hp ↦ ?_
+  rcases hp with hp | hp | hp
+  · exact hp
+  · exact .inl (scratch_win H hr1 hp)
+  · exact hp.elim
 
 /-- **A cut's facts swapped**: `At2` under `P` is `At2` under any `P'` that holds. -/
 theorem at2_withP {B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
