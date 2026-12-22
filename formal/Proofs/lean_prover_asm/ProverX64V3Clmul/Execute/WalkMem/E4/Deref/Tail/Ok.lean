@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Tail.Push
+public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Tail.InChunk
 
 /-!
 # `walk::<Mem>`'s `Deref` handler (x86-64): `TailOk`
