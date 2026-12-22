@@ -26,6 +26,17 @@ requires at a call and a return:
   use of a thread-local with a destructor calls (the NTT's scratch, `ScratchAt`), tail-calls it
   through its GOT slot when the slot is not null, as in the pinned link.
 
+Two contracts are at `std` functions of the pinned assembly rather than the C library's, as
+`TOPOLOGY`'s setup is (`Runtime/Pool.lean`): the code under them reads the host, which the proofs do
+not model.
+
+- `std::env::var`'s out-of-line part, `var::inner`: a name of `absentVars` is absent from the
+  process environment, so it returns `Err(VarError::NotPresent)`. This is an assumption on the
+  environment the prover runs in: `DBG_PROF` unset, so `execute_once` takes no profile.
+- `std::sys::random::linux::hashmap_random_keys`: some keys (not stated), with effects only in the
+  runtime's memory (`getrandom`, or `/dev/urandom` behind a `OnceLock<File>`), or a stop when the
+  host has no randomness. `RandomState::new` calls it for a thread's first hash map.
+
 None of them says anything about the vector registers beyond what its postcondition states, so a
 call keeps none, and the others say nothing about the direction flag.
 -/
@@ -114,6 +125,53 @@ def TlsGetAddrSpec [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop :=
 stated. -/
 def Log10Spec [Host] (S : Nat) : Prop :=
   Spec (Kraken.label! "log10") (fun m ↦ StackOk m S) (NoEffectPost S)
+
+/-- The label of `std::env::var::inner(out, key, len)`, the out-of-line part of `std::env::var` that
+`execute_once` calls for `DBG_PROF` and `DBG_PROF_DUMP`. -/
+def envVarLabel : Label := "_RNvNvNtCs8ZKwes1zzDd_3std3env3var5inner"
+
+/-- The names that the end theorem assumes absent from the process environment: `DBG_PROF` (its
+UTF-8 bytes), which turns on `execute_once`'s profile. -/
+def absentVars : List (List UInt8) := [[68, 66, 71, 95, 80, 82, 79, 70]]
+
+/-- `var::inner(out, key, len)`'s precondition (RDI, RSI, RDX): the stack, a key of `absentVars`
+in data memory that does not wrap around, and the 24 bytes of the result at `out` data memory that
+does not wrap around, apart from the runtime's memory, the stack (`scratchRet`) and the runtime's
+GOT slots. -/
+def GetEnvPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
+  let out := reg m .rdi; let key := reg m .rsi; let n := (reg m .rdx).toNat
+  RtPre rt S σ m ∧ Mapped m.dmem key n ∧ NoWrap key n ∧ bytesOf m.dmem key n ∈ absentVars ∧
+    Mapped m.dmem out 24 ∧ NoWrap out 24 ∧
+    (∀ i < 24, ¬ σ.own (out + BitVec.ofNat 64 i) ∧ ¬ scratchRet m S (out + BitVec.ofNat 64 i)) ∧
+    GotApart out 24 ∧ m.df = false
+
+/-- `var::inner`'s postcondition on an absent name: the result at `out` is `Err(NotPresent)` in
+the pinned layout (its first word `1`, the error's word `2 ^ 64 - 1`, the niche of `NotPresent`);
+memory changes only where `RtPost` allows, the result's bytes included, which the runtime does not
+own after the call; no block is handed out or taken back. -/
+def GetEnvPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
+  let out := reg m .rdi
+  (∃ σ', RtPost rt S σ σ' (InRange out 24) m m' ∧ σ'.live = σ.live ∧
+    (∀ i < 24, ¬ σ'.own (out + BitVec.ofNat 64 i)) ∧
+    WordAt m'.dmem out 8 1 ∧ WordAt m'.dmem (out + 8#64) 8 (2 ^ 64 - 1)) ∧ m'.df = false
+
+/-- **`std::env::var` of an absent name**: `var::inner` returns `Err(NotPresent)` for every name of
+`absentVars`. Trusted: the process environment holds no such name. -/
+def GetEnvSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ, Spec (Kraken.label! envVarLabel) (GetEnvPre rt S σ) (GetEnvPost rt S σ)
+
+/-- The label of `std::sys::random::linux::hashmap_random_keys`, which `RandomState::new` calls on
+a thread's first hash map. -/
+def randomKeysLabel : Label :=
+  "_RNvNtNtNtCs8ZKwes1zzDd_3std3sys6random5linux19hashmap_random_keys"
+
+/-- **The hash map's random keys**: `hashmap_random_keys` returns some keys (RAX and RDX, not
+stated), with effects only in the runtime's memory and on the scratch stack, no block handed out
+or taken back; or it stops (the host has no randomness). Trusted: it covers `getrandom` and the
+`OnceLock<File>` of `/dev/urandom`. -/
+def RandomKeysSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ, SpecOrStop (Kraken.label! randomKeysLabel) (fun m ↦ RtPre rt S σ m ∧ m.df = false)
+    (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live) ∧ m'.df = false)
 
 /-- `__cxa_thread_atexit_impl(dtor, obj, dso)` (RDI, RSI, RDX)'s contract: it records the
 destructor in the runtime's memory (which it may grow), and changes nothing else but the scratch
