@@ -71,7 +71,7 @@ def spillLim : List (Nat × Nat × Nat) := [(0, 1032, 1056), (0, 1688, 1712)]
 bytecode count's and the read count's slots (`ModeRun.leaf`'s conditions, no extra region). -/
 abbrev spillLeaf (S : SState) (lim : List (Nat × Nat × Nat)) : Prop :=
   S.reg .rsp = some (.ptr 0 8) ∧ writesWithin S lim = true ∧ frameFree false [] lim = true ∧
-    countFree lim [] = true ∧ slotFree 720 8 lim [] = true
+    countFree lim [] = true ∧ slotOff 720 8 lim [] = true
 
 /-- The registers a leaf keeps. -/
 abbrev keeps (S : SState) (rs : List Reg64) : Prop := ∀ r ∈ rs, S.reg r = some (.reg r)
