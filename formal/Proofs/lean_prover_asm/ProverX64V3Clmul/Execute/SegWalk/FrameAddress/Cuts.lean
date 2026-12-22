@@ -16,14 +16,15 @@ public import ProverX64V3Clmul.Field.Inv.Ops
 - `269` (`.LBB520_32`): the entry, from the hint loop's jump table; `k` and its check;
 - `281`: after `ExecError::new`, the error at `192(%rsp)`; its `Ok` niche test (never `-1`) goes to
   `9716` (`.LBB520_1567`), the error exit;
-- `286` (`.LBB520_36`): the table's cover test, the product, the call of the cache's `insert`
-  (returning to `309`), or `abandoned` (`.LBB520_238`, `1430`);
+- `286` (`.LBB520_36`): the table's cover test, then `abandoned` (`.LBB520_238`, `1430`) or
+  `292`: the product and the call of the cache's `insert` (returning to `309`);
 - `250` (`.LBB520_30`): the hint loop's next hint.
 
 Region 0 is the frame below the loop's RSP `R` (a callee's return slot, then the 2792 bytes of
-locals and pushes; its `8` is `R`), region 1 the segment (R10, `0(%rsp)`), region 2 the hint
-(RDI), region 3 the g-power table (`184` of the segment), region 4 the stride `strides[k / 64]`,
-region 5 `first[k % 64]`, region 6 the product's 16-byte lookup `.LCPI520_0` (`G_SPILL`'s).
+locals and pushes; its `8` is `R`: `At2`'s frame of `walk::<Segment>`'s entry, 2800 bytes), region
+1 the segment (R10, `0(%rsp)`), region 2 the hint (RDI), region 3 the g-power table (`184` of the
+segment), region 4 the product's 16-byte lookup `.LCPI520_0` (`G_SPILL`'s); at `292` (`cov`),
+the cover test passed, region 5 the stride `strides[k / 64]` and region 6 `first[k % 64]`.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.FrameAddress
@@ -49,72 +50,72 @@ def kLo : Sym := .bin .and .W32 kSym (.lit 63)
 def spillLabel : Label := ".LCPI520_0"
 
 /-- The regions: the frame (ghost 17), the segment (20), the hint (21), the g-power table (22), the
-stride (23), the first power (24), the lookup (25). -/
-def rs : List (Nat × Nat) :=
-  [(17, frameBytes + 8), (20, 272), (21, 8), (22, 648), (23, 8), (24, 8), (25, 16)]
+lookup (23). -/
+def rs : List (Nat × Nat) := [(17, frameBytes + 8), (20, 272), (21, 8), (22, 648), (23, 16)]
+
+/-- At the product, also the stride (ghost 24) and the first power (ghost 25), in the table's
+blocks once the cover test passed. -/
+def covRs : List (Nat × Nat) := rs ++ [(24, 8), (25, 8)]
 
 /-- The loop's locals the handler reads: the segment (`0(%rsp)`), `fp` (`64`), the constant `27`
 (`96`, the product's reduction), the program (`128`) and the pc (`136`), the cache's address
 (`496`); the segment's g-power table (`184`); the hint's offset; the table's strides' count and
-pointer (`16`, `8`), the stride and the first power; the lookup's words. -/
+pointer (`16`, `8`); the lookup's words. -/
 def words : List Write :=
   [⟨0, 8, 8, .ptr 1 0⟩, ⟨0, 72, 8, .var 30⟩, ⟨0, 104, 8, .lit 27⟩, ⟨0, 112, 8, .lit 0⟩,
     ⟨0, 136, 8, .var 31⟩, ⟨0, 144, 4, .var 32⟩, ⟨0, 504, 8, .ptr 1 192⟩, ⟨1, 184, 8, .ptr 3 0⟩,
-    ⟨2, 4, 4, .var 33⟩, ⟨3, 16, 8, .var 34⟩, ⟨3, 8, 8, .var 35⟩, ⟨4, 0, 8, .var 36⟩,
-    ⟨5, 0, 8, .var 37⟩, ⟨6, 0, 8, .lit ProverX64V3Clmul.Field.Inv.spillLo⟩,
-    ⟨6, 8, 8, .lit ProverX64V3Clmul.Field.Inv.spillHi⟩]
+    ⟨2, 4, 4, .var 33⟩, ⟨3, 16, 8, .var 34⟩, ⟨3, 8, 8, .var 35⟩,
+    ⟨4, 0, 8, .lit ProverX64V3Clmul.Field.Inv.spillLo⟩,
+    ⟨4, 8, 8, .lit ProverX64V3Clmul.Field.Inv.spillHi⟩]
 
 /-- The stride's and the first power's addresses as the code forms them. -/
-def aliases : List (Sym × Nat × Int) :=
-  [(mkAdd64 (mkAdd64 (.var 35) (mkBin .mul .W64 kHi (.lit 8))) (.lit 0), 4, 0),
-    (mkAdd64 (mkAdd64 (.ptr 3 0) (mkBin .mul .W64 kLo (.lit 8))) (.lit 136), 5, 0)]
+def covAliases : List (Sym × Nat × Int) :=
+  [(mkAdd64 (mkAdd64 (.var 35) (mkBin .mul .W64 kHi (.lit 8))) (.lit 0), 5, 0),
+    (mkAdd64 (mkAdd64 (.ptr 3 0) (mkBin .mul .W64 kLo (.lit 8))) (.lit 136), 6, 0)]
 
 /-- The directives the jumps of the handler's paths go to (`jumpTable code`'s entries). -/
 def jt : List (Nat × Nat) := [(273, 286), (284, 9716), (291, 1430), (309, 250), (1432, 250)]
 
-/-- The handler's cuts: the hint loop's next hint, the error exit. -/
-def cuts : List Nat := [250, 9716]
+/-- The handler's exits: the hint loop's next hint, the error exit. -/
+def exits : List Nat := [250, 9716]
+
+/-- The cuts of the walk from the entry: the exits and the product. -/
+def entryCuts : List Nat := [250, 9716, 292]
 
 /-- The cuts of the walk after `ExecError::new`: also the cover test, where the error's niche
 test would fall through. -/
 def errCuts : List Nat := [250, 9716, 286]
 
-/-- `.LBB520_32`, the handler's entry: RDI the hint, R10 the segment. -/
-def entry : Cut2 where
-  i := 269
-  rs := rs
-  regs := [(.rsp, .ptr 0 8), (.rdi, .ptr 2 0), (.r10, .ptr 1 0)]
-  words := words
-  aliases := aliases
-  bounds := [alignFact 6 16]
-  labels := [(spillLabel, 6)]
+/-- A cut of the handler at `i`: the regions `r`, the registers `regs`, the words `ws`, the
+aliases `al`. -/
+def mkCut (i : Nat) (r : List (Nat × Nat)) (regs : List (Reg64 × Sym)) (ws : List Write)
+    (al : List (Sym × Nat × Int) := []) (ret : Nat := 0) : Cut2 where
+  i := i
+  rs := r
+  regs := regs
+  words := ws
+  aliases := al
+  bounds := [alignFact 4 16]
+  labels := [(spillLabel, 4)]
   ro := [2, 3, 4, 5, 6]
   dirty := [(0, 0, frameBytes)]
+  ret := ret
 
-/-- After `ExecError::new`: the error's site capacity (ghost 40) at `192(%rsp)`, the word at
-`200` (ghost 41). -/
-def afterErr : Cut2 where
-  i := 281
-  rs := rs
-  regs := [(.rsp, .ptr 0 8)]
-  words := words ++ [⟨0, 200, 8, .var 40⟩, ⟨0, 208, 4, .var 41⟩]
-  aliases := aliases
-  bounds := [alignFact 6 16]
-  labels := [(spillLabel, 6)]
-  ro := [2, 3, 4, 5, 6]
-  dirty := [(0, 0, frameBytes)]
+/-- `.LBB520_32`, the handler's entry: RDI the hint, R10 the segment. -/
+def entry : Cut2 := mkCut 269 rs [(.rsp, .ptr 0 8), (.rdi, .ptr 2 0), (.r10, .ptr 1 0)] words
+
+/-- The product, the table covering `k`: RAX `fp + offset`, RCX the table, RSI `k / 64`, R10 the
+segment; the call of `insert` returns to `309`. -/
+def cov : Cut2 :=
+  mkCut 292 covRs
+    [(.rsp, .ptr 0 8), (.rax, .bin .add .W64 (.var 30) (.un (.bytes 0 4) .W64 (.var 33))),
+      (.rcx, .ptr 3 0), (.rsi, kHi), (.r10, .ptr 1 0)] words covAliases 309
+
+/-- After `ExecError::new`: the error's site capacity (ghost 40) at `192(%rsp)`. -/
+def afterErr : Cut2 := mkCut 281 rs [(.rsp, .ptr 0 8)] (words ++ [⟨0, 200, 8, .var 40⟩])
 
 /-- After the cache's `insert`. -/
-def afterIns : Cut2 where
-  i := 309
-  rs := rs
-  regs := [(.rsp, .ptr 0 8)]
-  words := words
-  aliases := aliases
-  bounds := [alignFact 6 16]
-  labels := [(spillLabel, 6)]
-  ro := [2, 3, 4, 5, 6]
-  dirty := [(0, 0, frameBytes)]
+def afterIns : Cut2 := mkCut 309 rs [(.rsp, .ptr 0 8)] words
 
 end
 
