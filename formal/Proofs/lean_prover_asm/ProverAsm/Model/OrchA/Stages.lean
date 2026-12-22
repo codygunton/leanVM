@@ -58,8 +58,9 @@ structure ModelsA (C : Callees T) (blk : Layout.Block → T.Block)
 /-- **The run's facts and the open models' statements** for the run `exec` of `program`, whose
 `KECCAK` steps read `blocks`, against the specification's witness `W` of `t`: the executor's sizes
 (`logBytecode`, `logMem`, `rows`); the run's data and the tables' fill agreeing with `W`'s rows
-(`build`); the program's stacked bytecode; and the statement of the model still open (the
-verifier's forms' degree). -/
+(`build`); the program's stacked bytecode (`bytecode`, owner: `isa::Program::new`,
+`crates/isa/src/program.rs`, against the specification's `bytecodeWords`); and the statement of
+the model still open (the verifier's forms' degree, `BusFormsDeg2`). -/
 structure RunA (C : Callees T) (stacked : T.Program → Array K) (threads : Nat)
     (run : T.Program → Orch.Execution T → Blocks → Witness.Columns.Run)
     (fill : T.Program → Orch.Execution T → Nat → Nat → Array K)
@@ -69,7 +70,7 @@ structure RunA (C : Callees T) (stacked : T.Program → Array K) (threads : Nat)
   logMem : C.logMemLen exec.mem = t.logMemorySize
   rows : C.rowCounts exec.trace = W.rows
   build : BuildRunA run fill program exec blocks prog t W
-  bytecode : stacked program = W.layout.bytecode.toArray
+  bytecode : stacked program = (bytecodeWords prog).toArray
   deg : BusFormsDeg2 W
 
 /-- **Lane A's stages** (`LaneAStages` at `busRelA`) of the witness `prove_execution` builds, from
@@ -94,6 +95,8 @@ theorem laneAStages_of (C : Callees T) {blk : Layout.Block → T.Block}
       (C.layoutOf (C.logBytecode program) (C.logMemLen exec.mem) (C.rowCounts exec.trace))
       (C.executeWith program hints publicInput).2 := rfl
   have hkeep := buildKeepsLayout_of C hM.build
+  have hbc : stacked program = W.layout.bytecode.toArray := by
+    rw [hR.bytecode, (Bus.Balance.witness_layout hW).1]
   obtain ⟨hcols, hstack, -⟩ := build_of C blk hM.layout hM.chunk hM.build hM.columns hW
     hR.logBytecode hR.logMem hR.rows hR.build
   rw [← hw] at hcols hstack
@@ -104,7 +107,7 @@ theorem laneAStages_of (C : Callees T) {blk : Layout.Block → T.Block}
     exact hfit
   obtain ⟨hcommit, hood⟩ := commit_of C hM.commit hM.ood hM.mle hW hstack hμ hρ
   have hbus := busMoves_of C blk toBal hM.blocks stacked leavesA hM.layout hkeep hM.balance hW
-    hR.logBytecode hR.logMem hR.rows hw hcols hR.bytecode (leavesSpec_of_witness hW)
+    hR.logBytecode hR.logMem hR.rows hw hcols hbc (leavesSpec_of_witness hW)
   obtain ⟨htm, htf⟩ := table_of C blk hM.layout hkeep hM.table hW hR.logBytecode hR.logMem
     hR.rows hw hcols hR.deg (tableFollowsSpec_of_witness hW)
   exact
@@ -116,7 +119,7 @@ theorem laneAStages_of (C : Callees T) {blk : Layout.Block → T.Block}
       oodSample := hood
       busMoves := hbus.2
       busFollows := busFollows_of C blk toBal hM.blocks stacked leavesA hM.layout hkeep
-        hM.balance hW hR.logBytecode hR.logMem hR.rows hw hcols hR.bytecode
+        hM.balance hW hR.logBytecode hR.logMem hR.rows hw hcols hbc
         (leavesSpec_of_witness hW) (busFollowsSpec_of_witness hW)
       busClaims := busClaims_busRelA
       tableMoves := htm

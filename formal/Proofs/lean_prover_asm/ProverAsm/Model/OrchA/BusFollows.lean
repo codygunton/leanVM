@@ -39,7 +39,8 @@ def vForms2 (L : Layout) (w : List E) (β : E) (pt fp₀ fp₁ : List E) (tv₀ 
 /-- The verifier's forms after the count side. -/
 def vForms3 (L : Layout) (w : List E) (β : E) (pt fp₀ fp₁ : List E) (tv₀ tv₁ tv₂ : E) :
     List (List Form) :=
-  (accumulateSide (vForms2 L w β pt fp₀ fp₁ tv₀ tv₁) 2 L.count (busLayout [] L.count) [] [1] 0 pt tv₂).1
+  (accumulateSide (vForms2 L w β pt fp₀ fp₁ tv₀ tv₁) 2 L.count (busLayout [] L.count) [] [1] 0 pt
+    tv₂).1
 
 theorem getD_row (s : Nat) : ([{}, {}, {}] : List Form).getD s {} = {} := by
   rcases s with _ | _ | _ | s <;> simp [List.getD_eq_getElem?_getD]
@@ -111,7 +112,8 @@ theorem rel_v (L : Layout) (cols : Array (Array K))
   have hD := busLayout_depth [0, L.logMemory, L.logBytecode] L.push
   obtain ⟨sh1, sh2, sh3⟩ := shape_vForms L w β pt fp₀ fp₁ tv₀ tv₁ tv₂
   -- the push side
-  have hP := rel_side 0 (by omega) 3 (Bus.Balance.frameworkPush L.logMemory L.logBytecode) rfl [0, L.logMemory, L.logBytecode] rfl L.push hokP
+  have hP := rel_side 0 (by omega) 3 (Bus.Balance.frameworkPush L.logMemory L.logBytecode) rfl
+    [0, L.logMemory, L.logBytecode] rfl L.push hokP
     (Bus.Balance.layout (Bus.Balance.frameworkPush L.logMemory L.logBytecode ++
       L.push.map Bus.Balance.tableBlock)) pt w w (fun _ ↦ rfl) β []
     (by show (stackOffsets _).1 = _; rw [kP]) (by rw [hlen]; exact Bus.Balance.layout_mu _ _ _)
@@ -119,9 +121,11 @@ theorem rel_v (L : Layout) (cols : Array (Array K))
   have e1 : ∀ t, ((vForms1 L w β pt fp₀ tv₀).getD t []).getD 1 {} = {} := fun t ↦ by
     unfold vForms1
     rw [accumulateSide_fst, vfold_other 0 1 (by decide)]; exact empty_forms0 1 t
-  have hQ := rel_side 1 (by omega) 3 (Bus.Balance.frameworkPull L.logMemory L.logBytecode) rfl [0, L.logMemory, L.logBytecode] rfl L.pull hokQ
+  have hQ := rel_side 1 (by omega) 3 (Bus.Balance.frameworkPull L.logMemory L.logBytecode) rfl
+    [0, L.logMemory, L.logBytecode] rfl L.pull hokQ
     (Bus.Balance.layout (Bus.Balance.frameworkPull L.logMemory L.logBytecode ++
-      L.pull.map Bus.Balance.tableBlock)) pt w w (fun _ ↦ rfl) β (Bus.Balance.pushClaims cols pt L.logMemory)
+      L.pull.map Bus.Balance.tableBlock)) pt w w (fun _ ↦ rfl) β
+    (Bus.Balance.pushClaims cols pt L.logMemory)
     (by show (stackOffsets _).1 = _; rw [kQ])
     (by
       show (stackOffsets _).2 = _
@@ -132,7 +136,8 @@ theorem rel_v (L : Layout) (cols : Array (Array K))
     rw [accumulateSide_fst, vfold_other 1 2 (by decide)]
     unfold vForms1
     rw [accumulateSide_fst, vfold_other 0 2 (by decide)]; exact empty_forms0 2 t
-  have hC := rel_side 2 (by omega) 0 [] rfl [] rfl L.count hokC countLay pt Bus.Balance.countWeights [1]
+  have hC := rel_side 2 (by omega) 0 [] rfl [] rfl L.count hokC countLay pt
+    Bus.Balance.countWeights [1]
     (fun i ↦ by
       rcases i with _ | i
       · rfl
@@ -143,7 +148,8 @@ theorem rel_v (L : Layout) (cols : Array (Array K))
     formsR0 _ (rel_init 2 _ sh2 e2) [] tv₂
   refine ⟨rel_congr hP sh3 fun t ↦ ?_, rel_congr hQ sh3 fun t ↦ ?_, hC⟩
   · unfold vForms3 vForms2
-    rw [accumulateSide_fst, vfold_other 2 0 (by decide), accumulateSide_fst, vfold_other 1 0 (by decide)]
+    rw [accumulateSide_fst, vfold_other 2 0 (by decide), accumulateSide_fst,
+      vfold_other 1 0 (by decide)]
     rfl
   · unfold vForms3
     rw [accumulateSide_fst, vfold_other 2 1 (by decide)]

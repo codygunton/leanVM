@@ -121,8 +121,10 @@ theorem busFormEval_eq (f : Orch.BusForm) (col : Nat → E) :
   rw [mul_assoc, mul_comm]
 
 /-- **The verifier's bus forms have degree two**: every monomial of every form the bus phase
-returns has at most two columns (lean_vm's `FormsDeg2`,
-`LeanVM.Protocol.EndToEnd.Complete.BusSide`). -/
+returns has at most two columns. A named hypothesis: lean_vm proves it of the bus's result
+(`FormsDeg2`, `Complete/Facts.lean`) as `BusGood.forms_deg` in
+`LeanVM.Protocol.EndToEnd.Complete.busGood_honestBus` (`Complete/Bus.lean`), through
+`accFold_deg2` (`Complete/BusSide.lean`); lean_prover_asm does not import lean_vm. -/
 def BusFormsDeg2 (W : LeanVM.Prover.Witness) : Prop :=
   ∀ a, VReturns (verifyBusBalance W.layout) a →
     ∀ t < 6, ∀ g ∈ a.forms.getD t [], ∀ term ∈ g.terms, term.1.length ≤ 2
