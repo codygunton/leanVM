@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Execute.SegRun.Worker.RetainOwn
+public import ProverX64V3Clmul.Execute.SegRun.Worker.RetainA2
 public import ProverX64V3Clmul.Execute.SegRun.Worker.RetainEdge
 
 /-!
@@ -15,7 +15,9 @@ The `retain` loop of the first segment (`LoopB`, `cc = 0`), whose own cells `ret
 - `bucketB_step` (node 21): a seed below `LOW` kept, to the head or, the last bucket,
   `Prediction::own`'s call (`rt_own`); else `erase` (`eraseB`);
 - `eraseB_step` (node 22): `erase`'s group loads, to the control byte's store (`delB`) with the
-  byte and the `growth_left` after (`RtDel`).
+  byte and the `growth_left` after (`RtDel`);
+- `delB_step` (node 23), `mirB_step` (node 24): the byte and its mirror written (`Worker.RetainA2`'s
+  `Rt.write1`, `body_erase`), to the head or, after the last full bucket, `Prediction::own`.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Worker
@@ -649,8 +651,320 @@ theorem eraseB_step (hp : Placed code k) (he : c.Entry) {g : Nat → BitVec 64} 
   exact .done _ (.inr ⟨23, g', hB, μ_inner (by decide) (by decide) (by decide) (by decide)
     (by simp [phOf]) h26' hin⟩)
 
+
+/-- **The bucket's control byte** (node 23): written, to its mirror (`mirB`). -/
+theorem delB_step (hp : Placed code k) (he : c.Entry) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 frameSize c.Out (heap c 23) delB (LoopB (PrD c)) g st) :
+    Goal k c 23 g st := by
+  obtain ⟨⟨cc, cb, sb, t0, G, j0, v, j, hrt, hcur, her, hdel⟩, h26⟩ := hA.p
+  have hrt0 := hrt
+  obtain ⟨⟨hlo, hhi, hg, hdf, σ', bl, hmid⟩, -, -, -, hseeds, hrep, hI, hbody, -⟩ := hrt0
+  set E := delB.envAt k g st.data with hE
+  set i := 16 * G + j with hi
+  have h0 := region0 (B := delB) rfl hA
+  obtain ⟨hsb, hbm, hnw, hlt63⟩ := blk_live hmid hseeds.blk (hI.items_ne hrep)
+  obtain ⟨b1, b2, b3⟩ := Args.blk_bounds hnw
+  obtain ⟨hil, -⟩ := retainTo_fullAt hrep hcur.nth
+  have hbl : RawTable.beforeOf t0.mask i ≤ t0.mask :=
+    Nat.le_of_lt_succ (Nat.mod_lt _ (Nat.succ_pos _))
+  have h16 : E.regions[16]? = some (g 96, 1) := by
+    show (delB.regions g)[16]? = _
+    rw [Cut.regions_get]; rfl
+  have hb16 : g 96 = g 61 + BitVec.ofNat 64 i := by
+    have ha := hA.m.aliases (.bin .add .W64 (.var 61) (.var 88)) 16 0 rfl
+    simp only [Sym.eval, BinOp.apply, low_W64, ext_W64] at ha
+    rw [show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero, Env.base_eq h16] at ha
+    rw [← ha]
+    show g 61 + g 88 = _
+    rw [her.idx]
+  have hwin : ∀ r, 16 ≤ r → ∀ b n, (delB.regions g)[r]? = some (b, n) →
+      Within b n (cellTableBlock (g 61) t0.mask) := fun r hr b n hb ↦ by
+    obtain ⟨p, hp, rfl, rfl⟩ := win_of (B := delB) rfl hr hb
+    simp only [List.mem_singleton] at hp
+    subst hp
+    rw [hb16]; exact Args.blk_ctrl hnw (by omega) (by decide)
+  have hheap : ∀ a, InRange (cellTableBlock (g 61) t0.mask).1 (cellTableBlock (g 61) t0.mask).2 a →
+      c.fr.Heapish a := fun a ha ↦ by
+    obtain ⟨t, ht, rfl⟩ := inRange_addr ha
+    exact hmid.rt.heapish (List.mem_append_left _ hbm) t ht
+  refine At2.walk hp hA wDelB ⟨trivial, trivial⟩ ⟨fun st1 ⟨hm, _hc, hpc⟩ ↦ ?_, trivial⟩
+  have hm : Match E wDelB.S0 st1.data := hm
+  have hpc : st1.pc = Host.addrOf (k + mirB.i) := hpc
+  have hs : SameOutside st.data.dmem st1.data.dmem fun a ↦
+      InLim E lim0 a ∨ a = g 61 + BitVec.ofNat 64 i :=
+    (hm.sameOutside_within hA.wf wr_dBS0).mono fun a ha ↦ .inr (by rw [← hb16]; exact inLim_one h16 ha)
+  have hu : st1.data.dmem.get? (g 61 + BitVec.ofNat 64 i) = some ((retainTo t0 v).eraseCtrl i) := by
+    have := hm.mem 16 (g 96) 1 h16 0 (by decide)
+    rw [BitVec.add_zero] at this
+    rw [← hb16, this, ok_retainLeaves.2.2.2.2.1]
+    show some (Sym.byteOf (UnOp.apply .trunc .W8 (g 92)) 0) = _
+    rw [byteOf_trunc8 hdel.byte]
+  set g' := gOf (σOf delB mirB wDelB.S0) E with hg'
+  have cid : ∀ j ∈ rtIdx ++ [79, 88, 89, 92, 93], σDM.lookup j = none := by decide
+  have hid : ∀ j ∈ rtIdx ++ [79, 88, 89, 92, 93], g' j = g j := fun j hj ↦
+    gOf_id sig_dBmB (cid j hj)
+  have hidR : ∀ j ∈ rtIdx, g' j = g j := fun j hj ↦ hid j (List.mem_append_left _ hj)
+  have hrt1 := Rt.write1 he hrt hidR (hm.kept_ro hA.wf) h0 (p := i) (by omega) hs hu hm.df
+  obtain ⟨-, -, hg1, -, σ1, bl1, hmid1⟩ := hrt1.seg
+  have g97 : g' 97 = g 61 + BitVec.ofNat 64 (RawTable.beforeOf t0.mask i + 16) := by
+    rw [hg', gOf_ch sig_dBmB rfl]
+    simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
+    show g 61 + g 89 + BitVec.ofNat 64 16 = _
+    rw [her.before, addr_add]
+  have hbg : BaseG c g' := (base_of rfl rfl he hA).keep fun j hj ↦
+    hidR j (List.mem_append_left _ hj)
+  have hfr : Fresh2 c.m0 st1.data c.Out mirB g' 16 :=
+    fresh_blk he rfl hbg hg1 hhi hmid1.rt hbm (by
+      simp only [List.mem_singleton]
+      rintro p rfl
+      exact ⟨by decide, by rw [g97]; exact Args.blk_ctrl hnw (by omega) (by decide)⟩)
+      (by decide) (fun _ _ _ ↦ rfl)
+  have hB := rt_next (A := delB) (B := mirB) (winB := [(97, 1)])
+    (al := [(.bin .add .W64 (.var 61) (.var 89), 16, -16)]) (bd := []) (j' := 24)
+    (P' := LoopB (PrM c)) rfl rfl rfl rfl rfl hA hm hpc edge_dBmB hg1 hrt1.pred hfr
+    (fun x hx ↦ by
+      simp only [List.mem_singleton] at hx
+      subst hx
+      show g' 61 + g' 89 = _
+      rw [Env.base_eq (show (mirB.regions g')[16]? = some (g' 97, 1) by
+        rw [Cut.regions_get]; rfl), hid 61 (by decide), hid 89 (by decide), g97, her.before,
+        ← addr_add, BitVec.add_assoc,
+        show BitVec.ofNat 64 16 + BitVec.ofInt 64 (-16) = 0#64 from rfl, BitVec.add_zero])
+    (fun _ h ↦ nomatch h) hnw hwin hheap
+    ⟨⟨cc, cb, sb, t0, G, j0, v, j, hrt1,
+      ⟨hcur.ge, hcur.lt, hcur.bit, hcur.first, hcur.nth, (hid 79 (by decide)).trans hcur.g79⟩,
+      ⟨(hid 88 (by decide)).trans her.idx, (hid 89 (by decide)).trans her.before,
+        her.drop⟩,
+      ⟨(congrArg (BitVec.setWidth 8) (hid 92 (by decide))).trans hdel.byte,
+        (congrArg BitVec.toNat (hid 93 (by decide))).trans hdel.growth⟩⟩,
+      (hid 26 (by decide)).trans h26⟩
+  exact .done _ (.inr ⟨24, g', hB, μ_inner (j := 23) (j' := 24) (by decide) (by decide) (by decide) (by decide) (by decide)
+    (hid 26 (by decide)) (by
+      rw [(inner_B g').2.2.2.2.1, (inner_B g).2.2.2.1, hid 72 (by decide)]
+      have : (2 : Nat) ^ 68 > 0 := Nat.two_pow_pos _
+      generalize (2 : Nat) ^ 68 = B at *
+      omega)⟩)
+
+/-- **The mirror's byte** (node 24): written, bucket `i` erased (`retainTo t0 (v + 1)`); to the
+head with the iterator past it, or after the last full bucket to `Prediction::own`. -/
+theorem mirB_step (hp : Placed code k) (he : c.Entry) (hS : ownFrame ≤ c.S)
+    (hown : OwnSpec (A := ProverAsm.Model.Segments.Arg) c.rt (c.S - ownFrame))
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 frameSize c.Out (heap c 24) mirB (LoopB (PrM c)) g st) :
+    Goal k c 24 g st := by
+  obtain ⟨⟨cc, cb, sb, t0, G, j0, v, j, hrt, hcur, her, hdel⟩, h26⟩ := hA.p
+  have hrt0 := hrt
+  obtain ⟨⟨hlo, hhi, hg, hdf, σ', bl, hmid⟩, hpg, hsp, hcurs, hseeds, hrep, hI, hbody, -⟩ := hrt0
+  set E := mirB.envAt k g st.data with hE
+  set i := 16 * G + j with hi
+  have h0 := region0 (B := mirB) rfl hA
+  obtain ⟨hsb, hbm, hnw, hlt63⟩ := blk_live hmid hseeds.blk (hI.items_ne hrep)
+  obtain ⟨b1, b2, b3⟩ := Args.blk_bounds hnw
+  have hmask63 : t0.mask < 2 ^ 63 := by simp only [cellTableBlock] at hlt63; omega
+  obtain ⟨hil, -⟩ := retainTo_fullAt hrep hcur.nth
+  obtain ⟨⟨m', hrep'⟩, hkey', hval', hmv⟩ := retainTo_rep hrep v
+  have hbl : RawTable.beforeOf t0.mask i ≤ t0.mask :=
+    Nat.le_of_lt_succ (Nat.mod_lt _ (Nat.succ_pos _))
+  set p := RawTable.beforeOf t0.mask i + 16 with hpdef
+  have h16 : E.regions[16]? = some (g 97, 1) := by
+    show (mirB.regions g)[16]? = _
+    rw [Cut.regions_get]; rfl
+  have hb16 : g 97 = g 61 + BitVec.ofNat 64 p := by
+    have ha := hA.m.aliases (.bin .add .W64 (.var 61) (.var 89)) 16 (-16) rfl
+    simp only [Sym.eval, BinOp.apply, low_W64, ext_W64] at ha
+    rw [Env.base_eq h16] at ha
+    have e : g 97 = (g 97 + BitVec.ofInt 64 (-16)) + BitVec.ofNat 64 16 := by
+      rw [BitVec.add_assoc, show BitVec.ofInt 64 (-16) + BitVec.ofNat 64 16 = 0#64 from rfl,
+        BitVec.add_zero]
+    rw [e, ← ha]
+    show g 61 + g 89 + _ = _
+    rw [her.before, addr_add]
+  have hwinW : ∀ r, 16 ≤ r → ∀ b n, (mirB.regions g)[r]? = some (b, n) →
+      Within b n (cellTableBlock (g 61) t0.mask) := fun r hr b n hb ↦ by
+    obtain ⟨q, hq, rfl, rfl⟩ := win_of (B := mirB) rfl hr hb
+    simp only [List.mem_singleton] at hq
+    subst hq
+    rw [hb16]; exact Args.blk_ctrl hnw (by omega) (by decide)
+  have hheap : ∀ a, InRange (cellTableBlock (g 61) t0.mask).1 (cellTableBlock (g 61) t0.mask).2 a →
+      c.fr.Heapish a := fun a ha ↦ by
+    obtain ⟨t, ht, rfl⟩ := inRange_addr ha
+    exact hmid.rt.heapish (List.mem_append_left _ hbm) t ht
+  -- the table after the bucket: `retainTo t0 (v + 1)`, `erase i`
+  have hstep : retainTo t0 (v + 1) = (retainTo t0 v).erase i := by
+    rw [retainTo_succ hcur.nth]
+    unfold retainStep
+    rw [hkey', hval', her.drop]
+    rfl
+  have hmp : RawTable.beforeOf (retainTo t0 v).mask i + 16 = p := by rw [hmv]
+  -- after either leaf: the mirror's byte written, the body `retainTo t0 (v + 1)`'s
+  have after : ∀ {st1 : MachineState}, Kept st.data.dmem st1.data.dmem →
+      st1.data.df = st.data.df →
+      SameOutside st.data.dmem st1.data.dmem
+        (fun a ↦ InLim E lim0 a ∨ a = g 61 + BitVec.ofNat 64 p) →
+      st1.data.dmem.get? (g 61 + BitVec.ofNat 64 p) = some ((retainTo t0 v).eraseCtrl i) →
+      Rt c g cc cb sb t0 G j0 v (Function.update (Function.update (retainTo t0 v).ctrl i
+          ((retainTo t0 v).eraseCtrl i)) p ((retainTo t0 v).eraseCtrl i))
+        (retCells c cc t0 (v + 1)) st1.data ∧
+      BodyAt st1.data.dmem (g 61) (retainTo t0 (v + 1)) (retainTo t0 (v + 1)).ctrl := by
+    intro st1 hk hdf1 hs hu
+    have h1 := Rt.write1 he hrt (fun _ _ ↦ rfl) hk h0 (p := p) (by omega) hs hu hdf1
+    refine ⟨h1, ?_⟩
+    have hb := h1.body
+    rw [← hmp] at hb
+    rw [hstep]
+    exact body_erase hb
+  have hbyte : ∀ {S : SState} {st1 : MachineState}, Match E S st1.data →
+      findWrite 16 0 S.mem = some (.un .trunc .W8 (.var 92), 0) →
+      st1.data.dmem.get? (g 61 + BitVec.ofNat 64 p) = some ((retainTo t0 v).eraseCtrl i) := by
+    intro S st1 hm hf
+    have := hm.mem 16 (g 97) 1 h16 0 (by decide)
+    rw [BitVec.add_zero, hb16] at this
+    rw [this]
+    unfold memByte
+    rw [hf]
+    show some (Sym.byteOf (UnOp.apply .trunc .W8 (g 92)) 0) = _
+    rw [byteOf_trunc8 hdel.byte]
+  -- the buckets left: ghost 72, `items - v`
+  have hL := items_eq hrep
+  have hleft := hI.left
+  have hmore := hI.more
+  have h72pos : 1 ≤ (g 72).toNat := by omega
+  have hsub72 : (Sym.bin .sub .W64 (.var 72) (.lit 1)).eval E = g 72 - 1#64 := by
+    simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]; rfl
+  have h72sub : (g 72 - 1#64).toNat = (g 72).toNat - 1 :=
+    BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; exact h72pos)
+  have hcond : ∀ {bb : Bool},
+      (SBool.cmp .eq .W64 (.bin .sub .W64 (.var 72) (.lit 1)) (.lit 0)).eval E = bb →
+      (v + 1 = t0.fullList.length ↔ bb = true) := fun h ↦ by
+    rw [← cond_eqf h, hsub72]
+    show _ ↔ g 72 - 1#64 = BitVec.ofNat 64 0
+    rw [← BitVec.toNat_inj, h72sub, BitVec.toNat_ofNat]
+    omega
+  have hgr' := (growth_items_le (retainTo_rep hrep (v + 1)).1.choose_spec).1
+  have hmv1 : (retainTo t0 (v + 1)).mask = t0.mask := (retainTo_rep hrep (v + 1)).2.2.2
+  have hipos := retainTo_items_pos hrep hcur.nth
+  have h70 := hI.items
+  have hsub70 : (Sym.bin .sub .W64 (.var 70) (.lit 1)).eval E = g 70 - 1#64 := by
+    simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]; rfl
+  have h70sub : (g 70 - 1#64).toNat = (retainTo t0 (v + 1)).items := by
+    rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; show 1 ≤ _; omega), h70, hstep,
+      RawTable.erase_items]
+    rfl
+  have h93 : (g 93).toNat = (retainTo t0 (v + 1)).growth := by rw [hstep]; exact hdel.growth
+  refine At2.walk hp hA wMirB ⟨rfl, trivial, trivial⟩
+    ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  · -- the last full bucket: `Prediction::own`
+    have hm : Match E wMirB.S0 st1.data := hm
+    have hlen : v + 1 = t0.fullList.length := (hcond hc.1).mpr rfl
+    have hs : SameOutside st.data.dmem st1.data.dmem
+        (fun a ↦ InLim E lim0 a ∨ a = g 61 + BitVec.ofNat 64 p) :=
+      (hm.sameOutside_within hA.wf wr_mBS0).mono fun a ha ↦ by
+        change InLim E (lim0 ++ [(16, 0, 1)]) a at ha
+        rw [inLim_append] at ha
+        rcases ha with ha | ha
+        · exact .inl ha
+        · exact .inr (by rw [← hb16]; exact inLim_one h16 ha)
+    have hf : findWrite 16 0 wMirB.S0.mem = some (.un .trunc .W8 (.var 92), 0) := by
+      rw [← findWrite_filter (fun w ↦ w.r == 16) _ fun w _ hw h ↦ by
+        rw [h.1] at hw; exact absurd hw (by decide), mem_mBS0]
+      rfl
+    obtain ⟨hrtA, hbodyA⟩ := after (hm.kept_ro hA.wf) hm.df hs (hbyte hm hf)
+    have hok : callEdge mirB postOwn wMirB.S0 [] ownRes ownLim = true := by
+      have := ok_own; simp only [Bool.and_eq_true] at this; exact this.2
+    have hargs : ownArgs wMirB.S0 = true := by
+      have := ok_own2.2.2.2.2.2.1; simp only [Bool.and_eq_true] at this; exact this.2
+    have hseg : InSeg c g cc (sb ++ cb) (c.F1 cc t0) st1.data := by
+      show InSeg c g cc (sb ++ cb) (retCells c cc t0 t0.fullList.length) st1.data
+      rw [← hlen]; exact hrtA.seg
+    rw [hlen] at hbodyA hgr' h93 h70sub hmv1
+    exact rt_own he hS hown (j := 24) ⟨by decide, by decide⟩ hA rfl rfl rfl hm hpc hok
+      ok_own2.2.2.2.2.1 hargs hseg hrtA.pred hrtA.spill hrtA.curs hrtA.seeds hrep hbodyA
+      (fun _ _ ↦ rfl)
+      (by
+        apply BitVec.eq_of_toNat_eq
+        show (g 93).toNat = _
+        rw [h93, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by rw [hmv1] at hgr'; omega)])
+      (by
+        apply BitVec.eq_of_toNat_eq
+        rw [hsub70, h70sub, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by
+          have := (growth_items_le (retainTo_rep hrep t0.fullList.length).1.choose_spec).2
+          rw [(retainTo_rep hrep t0.fullList.length).2.2.2] at this; omega)])
+      (hmid.vecHdr he hhi Call.pv_mem (o := 0) (BitVec.add_zero _).symm (by simp) he.pages)
+      (fun r b n hr hb ↦ ⟨_, hbm, fun o ho ↦ Args.within_inRange hnw (hwinW r hr b n hb) ho⟩)
+      (fun a ha ↦ lim_win rfl (R := c.fr.Heapish) (fun r hr b n hb o ho ↦
+        hheap _ (Args.within_inRange hnw (hwinW r hr b n hb) ho)) ha)
+  · -- a full bucket left: the head
+    have hm : Match E wMirB.S1 st1.data := hm
+    have hpc : st1.pc = Host.addrOf (k + headB.i) := hpc
+    have hmore1 : v + 1 < t0.fullList.length := by
+      have := (hcond hc.1).not.mpr (by decide)
+      omega
+    have hs : SameOutside st.data.dmem st1.data.dmem
+        (fun a ↦ InLim E lim0 a ∨ a = g 61 + BitVec.ofNat 64 p) :=
+      (hm.sameOutside_within hA.wf wr_mBS1).mono fun a ha ↦
+        .inr (by rw [← hb16]; exact inLim_one h16 ha)
+    have hf : findWrite 16 0 wMirB.S1.mem = some (.un .trunc .W8 (.var 92), 0) := by
+      rw [ok_retainLeaves.2.2.2.2.2.1]; rfl
+    obtain ⟨hrtA, hbodyA⟩ := after (hm.kept_ro hA.wf) hm.df hs (hbyte hm hf)
+    set g' := gOf (σOf mirB headB wMirB.S1) E with hg'
+    have cid : ∀ j ∈ keepIdx ++ [39, 41, 42, 61, 62, 63, 64, 106, 107, 108, 109, 110, 111, 73, 74,
+        75, 76], σMH.lookup j = none := by decide
+    have hid : ∀ j ∈ keepIdx ++ [39, 41, 42, 61, 62, 63, 64, 106, 107, 108, 109, 110, 111, 73, 74,
+        75, 76], g' j = g j := fun j hj ↦ gOf_id sig_mBhB (cid j hj)
+    -- the iterator past the bucket
+    have h0b : (g 77).toNat % 2 ^ 16 ≠ 0 := by
+      rw [hI.bits]
+      intro h
+      have := testBit_shr_shl (fullBits t0 G) j0 j
+      rw [h, Nat.zero_testBit, hcur.bit] at this
+      simp [hcur.ge] at this
+    obtain ⟨b, hb0, hb16', hbit, hfirst, -, -, hblsr⟩ :=
+      iter_eval (env := E) (x := .var 77) hI.bits h0b
+    have hbj : b = j := by
+      rcases Nat.lt_trichotomy b j with h | h | h
+      · have := hcur.first b hb0 h; rw [hbit] at this; cases this
+      · exact h
+      · have := hfirst j hcur.ge h; rw [hcur.bit] at this; cases this
+    subst hbj
+    have hI1 : Iter t0 (g 61) g' G (b + 1) (v + 1) :=
+      iter_after hI hrep hcur hmore1 (by rw [hg', gOf_ch sig_mBhB rfl]; exact hblsr)
+        (by rw [hg', gOf_ch sig_mBhB rfl]; exact hsub72) (hid 75 (by decide)) (hid 76 (by decide))
+        (by rw [hg', gOf_ch sig_mBhB rfl, hsub70]; exact h70sub)
+        (by rw [hg', gOf_ch sig_mBhB rfl]; exact h93)
+    have hsub : ∀ j ∈ keepIdx ++ [39, 41, 42, 61, 62, 63, 64, 106, 107, 108, 109, 110, 111, 73, 74],
+        j ∈ keepIdx ++ [39, 41, 42, 61, 62, 63, 64, 106, 107, 108, 109, 110, 111, 73, 74, 75, 76] := by
+      intro j hj
+      simp only [List.mem_append] at hj ⊢
+      rcases hj with hj | hj
+      · exact .inl hj
+      · right
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hj ⊢
+        omega
+    have hrtN := hrtA.reiter (fun j hj ↦ hid j (hsub j hj)) hI1 hbodyA
+    have h26' : g' 26 = g 26 := hid 26 (by decide)
+    have hB := rt_next (A := mirB) (B := headB) (winB := []) (al := []) (bd := []) (j' := 19)
+      (P' := LoopB (Prt c)) rfl rfl rfl rfl rfl hA hm hpc edge_mBhB hrtN.seg.gh hrtN.pred
+      (fresh2_none (by decide)) (fun _ h ↦ nomatch h) (fun _ h ↦ nomatch h) hnw hwinW hheap
+      ⟨⟨cc, cb, sb, t0, G, b + 1, v + 1, hrtN⟩, h26'.trans h26⟩
+    have e72 : (g' 72).toNat + 1 = (g 72).toNat := by
+      rw [hg', gOf_ch sig_mBhB rfl, hsub72, h72sub]; omega
+    exact .done _ (.inr ⟨19, g', hB, μ_inner (j := 24) (j' := 19) (by decide) (by decide) (by decide) (by decide) (by decide)
+      h26' (by
+        rw [(inner_B g').1, (inner_B g).2.2.2.2.1, ← e72, Nat.add_mul]
+        have : 5 * 2 ^ 68 < 2 ^ 80 := by norm_num
+        generalize (2 : Nat) ^ 68 = B at *
+        generalize (2 : Nat) ^ 80 = A at *
+        omega)⟩)
+
 end
 
 end
+
+#guard_axioms headB_step
+#guard_axioms groupB_step
+#guard_axioms bucketB_step
+#guard_axioms eraseB_step
+#guard_axioms delB_step
+#guard_axioms mirB_step
 
 end ProverX64V3Clmul.Execute.SegRun.Worker
