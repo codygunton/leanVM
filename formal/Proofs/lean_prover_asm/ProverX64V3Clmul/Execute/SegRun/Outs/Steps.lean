@@ -379,6 +379,89 @@ theorem loop_at (he : c.Entry) {A : Cut2} {P : (Nat → BitVec 64) → MachineDa
     rw [Env.base_eq (show (loop.envAt k g' st'.data).regions[3]? = some (g' 33, 8) from r3),
       show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
 
+
+/-! ## The entry -/
+
+/-- The entry's ghosts. -/
+abbrev gE [Kraken.Labels] (c : Call T) : Nat → BitVec 64 :=
+  entryG c.m0 frameSize (gotLabs ["free"])
+
+omit [Host] in
+theorem entry_regions [Kraken.Labels] (c : Call T) :
+    entry.regions (gE c) =
+      [(c.fr.base, frameSize + 8), (reg c.m0 .rdi, 24), (gotAddr "free", 8)] := rfl
+
+omit [Host] in
+/-- Each region of the entry's cut: not wrapping, data memory, none of it outer memory. -/
+theorem entry_clean [Kraken.Labels] (he : c.Entry) {r : Nat} {b : BitVec 64} {n : Nat}
+    (hr : (entry.regions (gE c))[r]? = some (b, n)) :
+    NoWrap b n ∧ Mapped c.m0.dmem b n ∧ ∀ i < n, ¬c.Out (b + BitVec.ofNat 64 i) := by
+  rw [entry_regions] at hr
+  have hfree : "free" ∈ runtimeSyms := by decide
+  match r, hr with
+  | 0, hr =>
+    cases hr
+    have hc := he.ok.frame_clean
+    refine ⟨hc.1, hc.2.1, fun i hi h ↦ ?_⟩
+    rcases h with h | ⟨b, hb, hin⟩
+    · exact hc.2.2 i hi h
+    · exact he.scratch_not_live (he.ok.frame_scratch (inRange_of_lt _ hi))
+        (he.all_live (Call.outs_sub_all le_rfl hb)).1 hin
+  | 1, hr =>
+    cases hr
+    obtain ⟨hnw, -, hb⟩ := he.vecOk
+    refine ⟨hnw, fun i hi ↦ (hb i hi).1, fun i hi h ↦ ?_⟩
+    obtain ⟨-, hown, hscr, hall⟩ := hb i hi
+    rcases h with (h | h) | h
+    · exact hown h
+    · refine hscr ?_
+      have h' : InRange (rspOf c.m0 - BitVec.ofNat 64 (c.S + outsFrame)) c.S
+        (reg c.m0 .rdi + BitVec.ofNat 64 i) := h
+      unfold scratchRet InRange at *; omega
+    · exact hall (inRegions_mono (fun b hb ↦ List.mem_append_right _ hb) h)
+  | 2, hr =>
+    cases hr
+    have hc := he.ok.got_clean hfree
+    refine ⟨hc.1, hc.2.1, fun i hi h ↦ ?_⟩
+    rcases h with h | ⟨b, hb, hin⟩
+    · exact hc.2.2 i hi h
+    · exact he.rt.2.2.2.2.1.2.1 b (he.all_live (Call.outs_sub_all le_rfl hb)).1 "free" hfree i hi hin
+
+/-- **The entry's cut holds at the entry.** -/
+theorem entry_at (he : c.Entry) :
+    At2 k c.m0 frameSize c.Out (heap 0) entry (Pe c) (gE c) ⟨c.m0, Host.addrOf k⟩ := by
+  have hfree : "free" ∈ runtimeSyms := by decide
+  refine At2.entry2 (P := Pe c) (H := heap 0) (k := k) (m0 := c.m0) (fsz := frameSize)
+    (rest := [(Reg64.rdi.idx, 24)]) (labs := gotLabs ["free"]) (lw := gotWords 1 ["free"])
+    (ret := 0) (ro := gotRo 1 1)
+    ⟨fun r b n hr ↦ (entry_clean he (by exact hr)).1,
+      fun r b n hr ↦ (entry_clean he (by exact hr)).2.1,
+      fun r r' b b' n n' hro hne hr hr' ↦ ?_⟩
+    (entryGot_words (fsz := frameSize) (rest := [(Reg64.rdi.idx, 24)]) (ret := 0)
+      fun l hl i hi ↦ by
+        simp only [List.mem_singleton] at hl
+        subst hl
+        exact bytes_of_wordAt (he.rt.2.2.2.2.1.1 _ hfree).1 i hi)
+    (fun r b n hr i hi ↦ (entry_clean he (by exact hr)).2.2 i hi) rfl
+  change (entry.regions (gE c))[r]? = _ at hr
+  change (entry.regions (gE c))[r']? = _ at hr'
+  rw [entry_regions] at hr hr'
+  have hro' : r ∉ ([2] : List Nat) := by exact hro
+  obtain ⟨hnwV, hga, hbV⟩ := he.vecOk
+  have fv : Apart c.fr.base (frameSize + 8) (reg c.m0 .rdi) 24 :=
+    apart_of_bytes (by decide) (by decide) fun i hi hin ↦ (hbV i hi).2.2.1 (he.ok.frame_scratch hin)
+  have fg := he.ok.frame_got hfree
+  have vg : Apart (reg c.m0 .rdi) 24 (gotAddr "free") 8 :=
+    apart_of_bytes (by decide) (by decide) fun i hi hin ↦ hga "free" hfree i hi hin
+  match r, r', hr, hr' with
+  | 0, 0, _, _ => exact absurd rfl hne
+  | 0, 1, hr, hr' => cases hr; cases hr'; exact fv
+  | 0, 2, hr, hr' => cases hr; cases hr'; exact fg
+  | 1, 0, hr, hr' => cases hr; cases hr'; exact Apart.symm' fv
+  | 1, 1, _, _ => exact absurd rfl hne
+  | 1, 2, hr, hr' => cases hr; cases hr'; exact vg
+  | 2, _, _, _ => exact absurd (by decide) hro'
+
 end
 
 end
