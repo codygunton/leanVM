@@ -105,10 +105,11 @@ class Machine:
     A vector register is a sparse map of qword lanes; a lane read before it is written is the domain's
     `livein` value. `xmm` and `ymm` writes clear the lanes above, as VEX does."""
 
-    def __init__(self, dom, consts, forward=False):
+    def __init__(self, dom, consts, forward=False, ptr_stores=False):
         """With `forward`, a load of a stack slot the program stored reads the stored value, a store may be
-        unaligned (`vmovdqu`) and a load through a pointer aligned: the programs of `field_x4p`."""
-        self.dom, self.consts, self.forward = dom, consts, forward
+        unaligned (`vmovdqu`) and a load through a pointer aligned: the programs of `field_x4p`. With `ptr_stores`, a
+        store may be through a pointer and unaligned: an `E` result added into memory (`field_es`)."""
+        self.dom, self.consts, self.forward, self.ptr_stores = dom, consts, forward, ptr_stores
         self.gpr, self.vec = {}, {}
         self.written_g, self.written_v = {}, {}
         self.reads = []          # first reads, in order: ("v", reg, lane) or ("g", reg)
@@ -234,9 +235,10 @@ class Machine:
             self.wv(vreg(dst)[1], self.operand_lanes(src, self.width(dst), aligned=mn != "vmovdqu"))
             return
         m = mem(dst)
-        if m is None or not vreg(src) or ((m[1] != "rsp" or m[2] is not None) and not self.forward):
+        free = self.forward or self.ptr_stores
+        if m is None or not vreg(src) or ((m[1] != "rsp" or m[2] is not None) and not free):
             raise Unhandled("a store through a pointer")
-        if mn != "vmovdqa" and not self.forward:
+        if mn != "vmovdqa" and not free:
             raise Unhandled("an unaligned store")
         key, disp = self.address(dst)
         n = self.width(src)
@@ -811,7 +813,7 @@ def find_tables(sym, consts, x4):
 def analyse_site(site, consts, rng):
     x4 = site.shape == "F192x4 mul"
     sym = Sym()
-    m = Machine(sym, consts)
+    m = Machine(sym, consts, ptr_stores=not x4)
     m.run(site.body)
     tables = find_tables(sym, consts, x4)
     prods, recs = [], []
@@ -835,8 +837,9 @@ def analyse_site(site, consts, rng):
     sols, sides = candidates(prods, {v: i for i, v in enumerate(livein_vars(m, x4))}, x4, same=same)
     if x4 and (len(m.stores) < 3 or any(st[1] != 4 for st in m.stores)):
         raise Unhandled("fewer than three stores")
-    if any(key == ("rsp", None, 1) and disp < off + 8 * n and off < disp + m.loads[(key, disp)] and ls > ss
-           for (key, disp, ls) in m.load_steps for (off, n, _), ss in zip(m.stores, m.store_steps)):
+    if any(key == sk and disp < off + 8 * n and off < disp + m.loads[(key, disp)] and ls > ss
+           for (key, disp, ls) in m.load_steps
+           for (off, n, _), sk, ss in zip(m.stores, m.store_keys, m.store_steps)):
         raise Unhandled("a load of a stored slot")
     for side in sides:
         for f in sols:
@@ -920,7 +923,7 @@ def simulate(site, f, side, tables, consts, rng, x4, acc=False):
             return v
 
         dom = Conc(init, consts)
-        mm = Machine(dom, consts)
+        mm = Machine(dom, consts, ptr_stores=not x4)
         mm.run(site.body)
         ref = [ref_mul([coef[0][i][e] for i in range(3)], [coef[1][i][e] for i in range(3)])
                for e in range(lanes)]
@@ -1086,10 +1089,18 @@ def finish(site, f, side, tables, m, res, x4, consts, acc=False):
         # A narrower load at the same address reads the first qwords.
         for w2 in sorted(m.load_widths[(key, disp)]):
             mems.append((key, disp, w2, masks[:w2 // 8], sd))
-    hal = bool(m.stores) or any(key == ("rsp", None, 1) and w >= 16 for (key, _), w in m.loads.items())
+    hal = any(a and key == ("rsp", None, 1) for a, key in zip(m.store_aligned, m.store_keys)) or any(
+        key == ("rsp", None, 1) and w >= 16 for (key, _), w in m.loads.items())
     if m.stores and len(rips) > 1:
         raise Unhandled("a site that stores and loads two tables")
-    return dict(x4=False, vecs=vecs, gprs=gprs, mems=mems, acc=acc,
+    # A load through a pointer after a store reads a region the frame of `hmem` holds (`Holds`), apart from the
+    # owned slots; the frame holds one region, this or the table.
+    first_store = min(m.store_steps, default=None)
+    held = {(key, disp) for key, disp, st in m.load_steps
+            if key != ("rsp", None, 1) and first_store is not None and st > first_store}
+    if len(held) + (1 if m.stores and rips else 0) > 1:
+        raise Unhandled("a site that stores and holds two regions")
+    return dict(x4=False, vecs=vecs, gprs=gprs, mems=mems, acc=acc, held=held,
                 dead=dead_loads(m, f, x4), hal=hal, tab_regs=tab_regs, rips=rips, res=res, m=m, consts=consts)
 
 
@@ -1152,6 +1163,7 @@ def render(site, data, ns_prefix):
        f"def {pname} : Program := ⸨prog|\n{prog_text(site.body)}⸩\n")
     hn = []   # hypothesis names for the call
     hy = []   # hypothesis text
+    frame = "R"   # the frame of `hmem`: the rest of the memory, and a region it holds
     if x4:
         cnt = [0, 0]
         for mask, sd, key in data["items"]:
@@ -1190,12 +1202,14 @@ def render(site, data, ns_prefix):
                 else:
                     qs.append(coef_str(mk, sd, True))
             val = qs[0] if w == 8 else f"(pair {qs[0]} {qs[1]})"
-            add(f"Mem.loadInt s.dmem ({addr_str(key, disp)}) {w} = some {val}.toInt")
+            if (key, disp) in data["held"]:
+                frame = f"(Holds {w} ({addr_str(key, disp)}) {val}.toInt ⋆ R)"
+            else:
+                add(f"Mem.loadInt s.dmem ({addr_str(key, disp)}) {w} = some {val}.toInt")
         for r in data["tab_regs"]:
             add(f"s.zmms.get (⸨reg| %xmm{r} ⸩) = FieldE.gSpill")
     # A site that spills owns its table in the frame of `hmem`, so that a load of it after a store reads it.
     spill = any(k is None for _, k in data["res"]) if x4 else bool(data["m"].stores)
-    frame = "R"
     for t, label in enumerate(data["rips"]):
         w = 32 if x4 else 16
         suf = "" if t == 0 else str(t + 1)
@@ -1211,6 +1225,9 @@ def render(site, data, ns_prefix):
     params = "" if x4 or not free else "    (" + " ".join(free) + " : BitVec 64)\n"
     for i, (key, disp, bits) in enumerate(data["dead"]):
         params += f"    (d{i} : BitVec {bits})\n"
+        if not x4 and (key, disp) in data["held"]:
+            frame = f"(Holds {bits // 8} ({addr_str(key, disp)}) d{i}.toInt ⋆ R)"
+            continue
         hy.append(f"(hd{i} : Mem.loadInt s.dmem ({addr_str(key, disp)}) {bits // 8} = some d{i}.toInt)")
         hn.append(f"hd{i}")
     mm_line = "(∀ r : RegMm, " + " → ".join(f"r ≠ .mm{v}" for v in vs) + " → z.get512 r = s.zmms.get512 r)"
@@ -1266,18 +1283,19 @@ def render(site, data, ns_prefix):
         if k8:
             binders += f" (g : Fin {k8} → BitVec 64)"
         dm, j, j8 = "s.dmem", 0, 0
-        for i, (off, nq, _) in enumerate(stores):
+        keys = data["m"].store_keys
+        for i, ((off, nq, _), key) in enumerate(zip(stores, keys)):
             if kind == "m" and i == where:
                 val = "v.toInt"
             elif nq == 1:
                 val, j8 = f"(g {j8}).toInt", j8 + 1
             else:
                 val, j = f"(w {j}).toInt", j + 1
-            dm = (f"Mem.storeInt {dm if dm == 's.dmem' else '(' + dm + ')'} (s.regs.rsp.toBitVec + {off}) {8 * nq} "
+            dm = (f"Mem.storeInt {dm if dm == 's.dmem' else '(' + dm + ')'} ({addr_str(key, off)}) {8 * nq} "
                   f"{val}")
         if stores:
-            thm.append("    (hmem : OwnedL [" + ", ".join(f"({8 * nq}, s.regs.rsp.toBitVec + {o})"
-                                                     for o, nq, _ in stores)
+            thm.append("    (hmem : OwnedL [" + ", ".join(f"({8 * nq}, {addr_str(key, o)})"
+                                                     for (o, nq, _), key in zip(stores, keys))
                        + f"] {frame} s.dmem)\n")
         thm.append(f"    (hpost : ∀ {binders},\n"
            f"      (∀ r : Reg64, {gl} → regs.get64 r = s.regs.get64 r) →\n"
@@ -1288,7 +1306,8 @@ def render(site, data, ns_prefix):
            "        { s with regs, zmms := z, status := st"
            + (f", dmem := ({dm}) }}).All post) :\n" if stores else " }).All post) :\n"))
         if stores:
-            call = (f"  field_es {pname} hpost hmem hal {int(kind == 'm')} {k}{f' {k8}' if k8 else ''} "
+            call = (f"  field_es {pname} hpost hmem {'hal ' if data['hal'] else ''}{int(kind == 'm')} {k}"
+                    f"{f' {k8}' if k8 else ''} "
                     f"[{', '.join(hn)}]\n")
         else:
             call = f"  {tac} {pname} hpost {'hal ' if data['hal'] else ''}[{', '.join(hn)}]\n"
