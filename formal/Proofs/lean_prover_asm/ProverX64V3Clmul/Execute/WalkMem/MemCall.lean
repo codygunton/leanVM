@@ -260,6 +260,7 @@ theorem Held.of_call (H : Held c s d) (hk : Kept d d') {σ' : RtState}
       readsOk := fun p hp ↦ ⟨fun ho' ↦ ?_, hk _ (H.readsOk p hp).2.1, (H.readsOk p hp).2.2⟩
       jt := fun k hp ↦ jtAt_of_agree (H.jt k hp) hk hro
       wconsts := walkConsts_of_agree H.wconsts hro
+      roTable := ?roTable
       roOk := fun q hq ↦ ⟨fun i hi ↦ hk _ ((H.roOk q hq).1 i hi), (H.roOk q hq).2.1, fun i hi ho' ↦
         ?_⟩
       pos := ?pos
@@ -298,6 +299,23 @@ theorem Held.of_call (H : Held c s d) (hk : Kept d d') {σ' : RtState}
       · rcases hnw r (List.mem_append_left _ hr) with ho' | hf
         · exact H.ro r (hold r (.inr (hmB ho'))) q hq
         · exact apart_of_fresh hf (hM.pos r hr) (hroSafe q hq)
+  case roTable =>
+    intro q hq
+    refine ⟨(H.roTable q hq).1, fun h htb b hb ↦ ?_⟩
+    change tb' = some h at htb
+    cases hs0 : s.tb with
+    | some h0 =>
+      have e : tb' = some h0 := hts (by rw [hs0]; rfl) ▸ hs0
+      rw [htb, Option.some.injEq] at e
+      subst e
+      exact (H.roTable q hq).2 h hs0 b hb
+    | none =>
+      have hbn : b ∈ tableNew s.tb tb' := by rw [hs0, htb]; exact hb
+      rcases hnw b (List.mem_append_right _ hbn) with ho' | hf
+      · exact (H.ro b (hold b (.inr (hmB ho'))) q hq).symm
+      · have ht := hM.table
+        rw [htb] at ht
+        exact (apart_of_fresh hf (hbaby h ht.2.2.2.2.2.1.2.1 b hb) (hroSafe q hq)).symm
   case reads =>
     rintro p ⟨r, hr, hp⟩ hrd
     rcases (hnew r).1 hr with hr | hr
