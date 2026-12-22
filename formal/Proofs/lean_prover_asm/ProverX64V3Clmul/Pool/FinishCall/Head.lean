@@ -93,12 +93,19 @@ def FWords (os : List Nat) (R : BitVec 64) (d d' : DataMem) : Prop :=
 pair mask (`984`), the `RowSet` (`992`). -/
 def finOs : List Nat := [16, 24, 64, 104, 120, 272, 984, 992]
 
+/-- The frame's words the count pass keeps from its chain on: `finOs`, and the buffer's capacity
+(`528`) and address (`536`). -/
+def cntOs : List Nat := [16, 24, 64, 104, 120, 272, 528, 536, 984, 992]
+
 end
 
 public section
 
 theorem FWords.trans {os : List Nat} {R : BitVec 64} {d d' d'' : DataMem} (h1 : FWords os R d d')
     (h2 : FWords os R d' d'') : FWords os R d d'' := fun o ho i hi ↦ (h2 o ho i hi).trans (h1 o ho i hi)
+
+theorem FWords.mono {os os' : List Nat} {R : BitVec 64} {d d' : DataMem} (h : FWords os' R d d')
+    (hs : ∀ o ∈ os, o ∈ os') : FWords os R d d' := fun o ho i hi ↦ h o (hs o ho) i hi
 
 theorem FWords.refl (os : List Nat) (R : BitVec 64) (d : DataMem) : FWords os R d d := fun _ _ _ _ ↦ rfl
 

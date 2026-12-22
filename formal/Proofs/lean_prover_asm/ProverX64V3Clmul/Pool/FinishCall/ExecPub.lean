@@ -78,6 +78,7 @@ sym_walk pA := run code jt pubCuts 3728 pubS
 sym_walk pL := run code jt pubCuts 3735 lockS
 sym_walk pE := run code jt pubCuts 3772 frS
 sym_walk pI := run code jt pubCuts 3839 frS
+sym_walk pJ := run code jt pubCuts 3847 frS
 sym_walk w0 := run code jt pubCuts 4191 wake0S
 sym_walk wH := run code jt pubCuts 4200 wakeS
 sym_walk wP := run code jt pubCuts 4207 parkS
@@ -195,11 +196,20 @@ theorem pI_eq : run code jt pubCuts 3839 frS = some
      ⟨[(cEmpty, false)], pI.S1, .call ProverAsm.Runtime.finishFixupsTrampoline 3847⟩] := by
   rw [pI]; rfl
 
-theorem pI_S : pI.S0.reg .rsp = some (.ptr 0 8) ∧ pI.S0.mem = [] ∧
+theorem pI_S : pI.S0.reg .rsp = some (.ptr 0 8) ∧ pI.S0.reg .rax = some (.load 0 72 8) ∧ pI.S0.mem = [] ∧
     keepsAll pI.S0 [.rbx, .rbp, .r12, .r13, .r14, .r15] = true ∧
     pI.S1.reg .rsp = some (.ptr 0 0) ∧ pI.S1.reg .rdi = some (.ptr 0 712) ∧
     pI.S1.reg .rsi = some (.lit 0) ∧ pI.S1.reg .rdx = some (.reg .rbx) ∧
     pI.S1.mem = [⟨0, 0, 8, .retAddr⟩] ∧ keepsAll pI.S1 [.rbx, .rbp, .r12, .r13, .r14, .r15] = true := by
+  heavy_decide
+
+/-- After the inline call (`3847`): `IN_TASK`'s address (the frame's word at `64`) loaded, to `L608`
+(`3849`). -/
+theorem pJ_eq : run code jt pubCuts 3847 frS = some [⟨[], pJ.S0, .at 3849⟩] := by
+  rw [pJ]
+
+theorem pJ_S : pJ.S0.reg .rsp = some (.ptr 0 8) ∧ pJ.S0.reg .rax = some (.load 0 72 8) ∧
+    pJ.S0.mem = [] := by
   heavy_decide
 
 /-- The inline call's push: the frame's return slot. -/

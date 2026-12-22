@@ -46,6 +46,8 @@ structure ChainOut (R it b tot : BitVec 64) (seg : Nat → BitVec 64) (L P : Nat
   env : FinishCountsEnvAt (cntLayout R tot b seg L P) m.dmem
   nT : WordAt m.dmem (R + 80#64) 8 ((P + 4096 - 1) / 4096)
   it1 : WordAt m.dmem it 1 1
+  cap : WordAt m.dmem (R + 528#64) 8 L
+  rm : ∀ q, InRange (R + 984#64) 16 q → m.dmem.get? q = dc.get? q
 
 end
 
@@ -66,6 +68,9 @@ end
 end
 
 public section
+
+/-- The chain misses the frame's `[984, 1000)`. -/
+theorem chain_rm : ∀ w ∈ chainMem, w.r = 0 → w.off + w.n ≤ 992 ∨ 1008 ≤ w.off := by decide
 
 theorem chain_ws : ∀ w ∈ chainMem, (w.r = 0 ∧ 80 + 8 ≤ w.off ∧ w.off + w.n ≤ 88 + 8) ∨
     (w.r = 0 ∧ 448 + 8 ≤ w.off ∧ w.off + w.n ≤ 1048 + 8) ∨ (w.r = 1 ∧ w.off = 0 ∧ w.n = 1) := by
@@ -321,7 +326,7 @@ theorem cnt_chain (hp : Placed code k) {rt : Runtime} {S Sw Sd Sa : Nat}
     have hLv : (Sym.load 0 24 8).eval env = BitVec.ofNat 64 L := renv_word (o := 16) hwL
     refine ⟨(hms.regs .rsp _ hs).trans ((renv_rsp hrsp).symm.trans hrsp),
       (hms.regs .r14 _ hr14).trans hPv, hms.kept_ro hwf.toWFRo, hsame, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
-        ?_, ?_, ?_⟩, ?_, ?_⟩
+        ?_, ?_, ?_⟩, ?_, ?_, ?_, fun q hq ↦ ?_⟩
     · exact hw8 (o := 704) (u := .ptr 0 ((448 + 8 : Nat) : Int)) (by decide)
         (fun i hi ↦ by rw [hmem]; interval_cases i <;> decide) (hptr 448) (BitVec.isLt _)
     · exact hw8 (o := 448) (u := .ptr 0 ((672 + 8 : Nat) : Int)) (by decide)
@@ -376,6 +381,21 @@ theorem cnt_chain (hp : Placed code k) {rt : Runtime} {S Sw Sd Sa : Nat}
         (fun i hi ↦ by rw [hmem]; interval_cases i; rfl) (v := .lit 1) (x := 1) rfl (by decide)
         (by decide)
       rwa [BitVec.add_zero] at this
+    · exact hw8 (o := 528) (u := .load 0 24 8) (by decide)
+        (fun i hi ↦ by rw [hmem]; interval_cases i <;> decide) hLv (by have := h.o64; omega)
+    · have hq' := rm_toNat hF.noWrap hq
+      refine frame_hole hms hwf.toWFRo h0 hq'.1 hq'.2 (by rw [hmem]; exact chain_rm) ?_
+      intro w hw h0' b' sz hb' h1 h2
+      rw [hmem] at hw
+      rcases chain_ws w hw with ⟨hr, -⟩ | ⟨hr, -⟩ | ⟨hr, ho, hn⟩
+      · exact h0' hr
+      · exact h0' hr
+      rw [hr] at hb'
+      simp only [env, Env.ofMachine, List.getElem?_cons_zero, List.getElem?_cons_succ,
+        Option.some.injEq, Prod.mk.injEq] at hb'
+      obtain ⟨rfl, rfl⟩ := hb'
+      have e : q = it := BitVec.eq_of_toNat_eq (by omega)
+      exact h.itLow (e ▸ hF.win_stk (lo := 984) (n := 16) (by decide) (by decide) hq)
   obtain ⟨hs2, hr2, hmem2, -, hs3, hr3, hmem3, -⟩ := kC_S
   refine walk_then hp kC_eq hwf.toWFRo (by walk_ret) hpc hm
     ⟨fun _ ⟨_, hc, _⟩ ↦ absurd (hc.1.symm.trans c_it) (by decide),

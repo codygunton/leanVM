@@ -57,10 +57,10 @@ def DCall (k Sd ret lo : Nat) (J : Job) (rt : Runtime) (σ : RtState) (R cell : 
 /-- **The inline path's end**, from the job's memory `d`: with no chunks (`L = 0`), at `L608`
 (`3849`), memory and RSP as before; else at the trampoline, called on `[0, n)` (RDI the environment
 `R + 704`, RSI `0`, RDX `n`) with the return address directive `3847`, memory changed only in the
-return slot. -/
+return slot. At `L608` RAX is the frame's word at `64`. -/
 def PInline (k : Nat) (R : BitVec 64) (n L : Nat) (d : DataMem) (st : MachineState) : Prop :=
   (st.pc = Host.addrOf (k + 3849) ∧ L = 0 ∧ st.data.dmem = d ∧ reg st.data .rsp = R ∧
-    st.data.df = false) ∨
+    st.data.df = false ∧ ∀ v, WordAt d (R + 64#64) 8 v → reg st.data .rax = BitVec.ofNat 64 v) ∨
   (st.pc = Kraken.label! finishFixupsTrampoline ∧ 0 < L ∧ retOf st.data = Host.addrOf (k + 3847) ∧
     reg st.data .rsp = R - 8#64 ∧ reg st.data .rdi = R + 704#64 ∧ reg st.data .rsi = 0#64 ∧
     reg st.data .rdx = BitVec.ofNat 64 n ∧ st.data.df = false ∧ Kept d st.data.dmem ∧
@@ -243,7 +243,8 @@ theorem pub_inline {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {S : Nat} 
     (hr15 : reg st.data .r15 = BitVec.ofNat 64 w) :
     Eventually (step1 Host.exe) (fun st' ↦
       (st'.pc = Host.addrOf (k + 3849) ∧ a < w ∧ st'.data.dmem = st.data.dmem ∧
-        reg st'.data .rsp = R ∧ st'.data.df = false) ∨
+        reg st'.data .rsp = R ∧ st'.data.df = false ∧
+        ∀ v, WordAt st.data.dmem (R + 64#64) 8 v → reg st'.data .rax = BitVec.ofNat 64 v) ∨
       (st'.pc = Kraken.label! finishFixupsTrampoline ∧ w ≤ a ∧ retOf st'.data = Host.addrOf (k + 3847) ∧
         reg st'.data .rsp = R - 8#64 ∧ reg st'.data .rdi = R + 704#64 ∧ reg st'.data .rsi = 0#64 ∧
         reg st'.data .rdx = reg st.data .rbx ∧ st'.data.df = false ∧ Kept st.data.dmem st'.data.dmem ∧
@@ -259,12 +260,15 @@ theorem pub_inline {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {S : Nat} 
       !CmpOp.apply .eq .W64 (reg st.data .r15) (reg st.data .r14)) = _
     rw [hr14, hr15, ult_apply hw ha, eq_apply hw ha]
     by_cases h1 : w < a <;> by_cases h2 : w = a <;> simp [h1, h2] <;> omega
-  obtain ⟨hs0, hmem0, -, hs1, hdi1, hsi1, hdx1, hmem1, -⟩ := pI_S
+  obtain ⟨hs0, hax0, hmem0, -, hs1, hdi1, hsi1, hdx1, hmem1, -⟩ := pI_S
   refine walk_then hp pI_eq hwf.toWFRo ⟨trivial, rfl, trivial⟩ hpc hm0 ⟨?_, ?_, trivial⟩
   · rintro ⟨d', pc⟩ ⟨hm', ⟨hc1, -⟩, hpc'⟩
     rw [c_empty] at hc1
-    exact .done _ (.inl ⟨hpc', of_decide_eq_true hc1, hm'.dmem_eq hwf hmem0,
-      (hm'.regs .rsp _ hs0).trans (rsp8 R), hm'.df.trans hdf⟩)
+    refine .done _ (.inl ⟨hpc', of_decide_eq_true hc1, hm'.dmem_eq hwf hmem0,
+      (hm'.regs .rsp _ hs0).trans (rsp8 R), hm'.df.trans hdf, fun v hv ↦ (hm'.regs .rax _ hax0).trans ?_⟩)
+    refine ProverX64V3Clmul.Pool.Fixups.load_eval ?_
+    show WordAt st.data.dmem (R - 8#64 + BitVec.ofNat 64 (64 + 8)) 8 v
+    rw [frame_addr]; exact hv
   · rintro ⟨d', pc⟩ ⟨hm', ⟨hc1, -⟩, hpc', hret'⟩
     rw [c_empty] at hc1
     have hwin : ∀ w ∈ pI.S1.mem, w.r = 0 → w.off + w.n ≤ 8 := by rw [hmem1]; decide
@@ -317,8 +321,8 @@ theorem pub_spec {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {rt : Runtim
   · refine Eventually.mono (pub_inline hp hF hLw hw64 hpc1 hrsp1 (hdf1.trans hdf) (hd1 ▸ hfm)
       ((hk1 .r14 (by simp [pubKeep])).trans hr14) ((hk1 .r15 (by simp [pubKeep])).trans hr15))
       fun st' h' ↦ .inr ⟨hlt, ?_⟩
-    rcases h' with ⟨hpc', hlt', hd', hrsp', hdf'⟩ | ⟨hpc', hle', hret', hrsp', hrdi', hrsi', hrdx', hdf', hk', hs'⟩
-    · exact .inl ⟨hpc', by omega, hd'.trans hd1, hrsp', hdf'⟩
+    rcases h' with ⟨hpc', hlt', hd', hrsp', hdf', hax'⟩ | ⟨hpc', hle', hret', hrsp', hrdi', hrsi', hrdx', hdf', hk', hs'⟩
+    · exact .inl ⟨hpc', by omega, hd'.trans hd1, hrsp', hdf', fun v hv ↦ hax' v (by rw [hd1]; exact hv)⟩
     · exact .inr ⟨hpc', by omega, hret', hrsp', hrdi', hrsi',
         hrdx'.trans ((hk1 .rbx (by simp [pubKeep])).trans hrbx), hdf', hd1 ▸ hk', hd1 ▸ hs'⟩
 

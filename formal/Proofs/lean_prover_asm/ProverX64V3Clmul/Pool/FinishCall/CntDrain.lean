@@ -74,6 +74,7 @@ structure CntDrain (k S Sd : Nat) (rt : Runtime) (σ : RtState) (R it cell b tot
   stkOff : ∀ q, stk R S q → OffRt σ T tbs off lines q ∧ (d0.get? q).isSome
   statOff : ∀ q, Statics q → OffRt σ T tbs off lines q
   topo : TopologyAt T d0
+  fw : FWords cntOs R d0 st.data.dmem
 
 end
 
@@ -221,8 +222,8 @@ theorem cnt_drain (hp : Placed code k) {rt : Runtime} {S Sw Sd Sa : Nat}
     (hc : CHead k rt Sa R it base L σ d st0 st) (hpc : st'.pc = Host.addrOf (k + 3965))
     (hT : 2 ≤ T) (hdf : st'.data.df = false)
     (ho : ChainOut R it (reg st.data .rax) tot seg L P st.data.dmem st'.data) :
-    Eventually (step1 Host.exe) (fun s ↦ ∃ σ' p wp, (∀ q, σ'.own q → σ.own q ∨ (d.get? q).isNone) ∧
-      CntDrain k S Sd rt σ' R it cell (reg st.data .rax) tot seg L P T w0 tbs off lines p wp
+    Eventually (step1 Host.exe) (fun s ↦ ∃ σ' p wp, (∃ d1, AllocOut rt Sa R it σ σ' (reg st.data .rax) L d d1) ∧
+      PPool cntVt S R it cell p wp T σ d ∧ CntDrain k S Sd rt σ' R it cell (reg st.data .rax) tot seg L P T w0 tbs off lines p wp
         st'.data.dmem s) st' := by
   have hF := h.frame
   have hsa := h.sa
@@ -272,7 +273,7 @@ theorem cnt_drain (hp : Placed code k) {rt : Runtime} {S Sw Sd Sa : Nat}
       vtNw := h.vtNw, vtOff := fun i hi ↦ ⟨(h.vtOff i hi).1, (h.vtOff i hi).2.1⟩ }
   have hP64 : (P + 4096 - 1) / 4096 < 2 ^ 64 := by have := h.totNw; omega
   refine (cnt_pub hp hy hppm hT hwake hP64 hsh.nT hpc ho.rsp hdf rfl).mono fun s hs ↦
-    ⟨σ', p, wp, ha.own, ?_⟩
+    ⟨σ', p, wp, ⟨d1, ha⟩, hpp, ?_⟩
   obtain ⟨hpc2, hret2, hrsp2, hrdi2, hr132, hrbp2, hjoin2, hpre2, hrt2, hla2, hk2, hs2, hpk2, harr2⟩ := hs
   set m2 := s.data.dmem
   -- What the publication writes is the stack's or the pool's.
@@ -364,7 +365,8 @@ theorem cnt_drain (hp : Placed code k) {rt : Runtime} {S Sw Sd Sa : Nat}
     fun q hq ↦ ha.offRt (hppOff q ((hiff q).mp hq)) (PoolAt.memMapped hpool ((hiff q).mp hq)),
     fun q hq j hj hr ↦ hppFar q (.inr (.inr ⟨j, hj, hr⟩)) ((hiff q).mp hq),
     fun q hq ↦ ⟨ha.offRt (h.rtOff q (.inl hq)) (h.lowOk q hq).1, hkm q (h.lowOk q hq).1⟩,
-    fun q hq ↦ ha.offRt (h.statOff q hq) (hstatM q hq), htopo⟩
+    fun q hq ↦ ha.offRt (h.statOff q hq) (hstatM q hq), htopo,
+    fwords_pub hF h.sw (by decide) (fun q hq ↦ hppm.lowPool q hq) hs2 (by decide)⟩
 
 end
 

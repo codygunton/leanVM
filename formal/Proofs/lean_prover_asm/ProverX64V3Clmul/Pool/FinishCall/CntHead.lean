@@ -114,6 +114,7 @@ structure AllocOut (rt : Runtime) (Sa : Nat) (R it : BitVec 64) (σ σ' : RtStat
   same : ∀ q, (d.get? q).isSome → ¬ σ.own q → ¬ InRange it 1 q → ¬ wakeSt R Sa q →
     ¬ InRange (R + 312#64) 8 q → d1.get? q = d.get? q
   it0 : WordAt d1 it 1 0
+  liveNew : ∀ x ∈ σ'.live, x ∈ σ.live ∨ x = (b, 8 * L)
 
 end
 
@@ -302,7 +303,7 @@ theorem cnt_head (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S Sw Sd Sa 
       (hm'.regs .rsp _ hs0).trans (renv_rsp hrsp).symm |>.trans hrsp, hdf1,
       fun r hr ↦ reg_of_keepsAll (fun r v h ↦ hm'.regs r v h) hk0 hr, σ, st1.data.dmem, ?_, ?_⟩)
     · exact ⟨RtAt.of_same h.rt hk hso hwOwn hwGot, fun _ h ↦ .inl h, fun _ h ↦ h, .inl rfl, hk,
-        fun q _ _ hq _ _ ↦ hso q hq, hit0⟩
+        fun q _ _ hq _ _ ↦ hso q hq, hit0, fun _ h ↦ .inl h⟩
     · exact ⟨fun i hi ↦ absurd hi (by omega), fun _ _ ↦ rfl, fun _ h ↦ h⟩
   · -- `__rust_alloc(8 L, 8)`.
     rintro st1 ⟨hm', ⟨hc, -⟩, hpc1⟩
@@ -464,7 +465,7 @@ theorem cnt_head (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S Sw Sd Sa 
     · rw [hax]
       refine ⟨⟨hinv2, hla2, hgs2⟩, fun p hp ↦ ?_, fun x hx ↦ by rw [hlive]; exact List.mem_cons_of_mem _ hx,
         .inr ⟨by rw [hlive]; exact List.mem_cons_self .., hhand.2.1, fun i hi ↦ ⟨?_, (hhand.2.2 i hi).2.1⟩⟩,
-        hk2, hsame, hit2⟩
+        hk2, hsame, hit2, fun x hx ↦ ?_⟩
       · rcases hown2 p hp with h' | h' | h'
         · exact .inl h'
         · exact .inr (hun p h')
@@ -473,6 +474,8 @@ theorem cnt_head (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S Sw Sd Sa 
         · exact .inl h'
         · exact .inr (hun _ h')
         · exact h'.elim
+      · rw [hlive, List.mem_cons] at hx
+        exact hx.symm
 
 end
 

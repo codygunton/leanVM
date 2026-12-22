@@ -124,7 +124,7 @@ theorem counts_site (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S Sw Sd 
       rw [← hcnt2 j hj]
       exact CountsBytes.word hb hj hq fun _ _ h ↦ h
   · -- The publication, `drain` and the join.
-    refine Eventually.bind (cnt_drain hp h hwake hc hpc2 hT2 hdf2 ho) fun s3 ⟨σ', p, wp, _, hcd⟩ ↦ ?_
+    refine Eventually.bind (cnt_drain hp h hwake hc hpc2 hT2 hdf2 ho) fun s3 ⟨σ', p, wp, _, _, hcd⟩ ↦ ?_
     have hjob := FinishCounts.finishCountsTrampoline_spec (T := T) htr rt tbs off hS
       (cntLayout R tot b seg L P) h.cnt (cnt_scanOk h hc ho).1.nw (vtA cntVt) (fun _ _ ↦ True)
     have hdrain := finishCounts_site_env (C := cntLayout R tot b seg L P) hdr h.cnt hjob
