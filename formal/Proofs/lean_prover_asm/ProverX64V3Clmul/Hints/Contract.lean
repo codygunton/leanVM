@@ -390,15 +390,22 @@ def GPowDropSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
     (fun m m' ↦ m'.df = false ∧ ∃ σ', RtPost rt (S + dropFrame) σ σ' (InRegions (h.blocks t)) m m' ∧
       LiveSwap σ σ' (h.blocks t) [])
 
+/-- A call on the `GPow` `t` at RDI in the blocks `h` (`GPowPre`, with `n` bytes of stack) that may
+call `bounded_dlog`, whose table is `tb` (`DlogTableAt`): `bound ≤ MAX_INDEX` (RDX), `TABLE`, its
+blocks and the vtable's word off the stack, the constants apart from `TABLE`, the `GPow` and its
+blocks apart from `TABLE` and its blocks. `GPow::find`'s and `GPow::log_miss`'s precondition. -/
+abbrev TablePre [Kraken.Labels] (rt : Runtime) (n : Nat) (σ : RtState) (h : GPowHdr) (t : GPow)
+    (tb : Option GPowHdr) (m : MachineData) : Prop :=
+  GPowPre rt n σ h t m ∧ (reg m .rdx).toNat ≤ maxIndex ∧
+    DlogTableAt σ m.dmem tb ∧ TableOffStack m n ∧ VtableAt m.dmem ∧ VtableOffStack σ m n ∧
+    ConstsOffTable ∧ OffTable tb ((reg m .rdi, gpowBytes) :: h.blocks t) ∧
+    TableBlocksOffStack tb m n
+
 /-- `GPow::find(self, x, bound)` (RDI, RSI, RDX), `bound ≤ MAX_INDEX`: `findBelow` in EAX:EDX;
 memory changes only on the stack and in the table, which it may build. The `GPow` and its blocks
 stay apart from the table and its blocks, the new ones included (`OffTable`). -/
 def FindSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ h t tb, SpecOrStop (Kraken.label! gpowFindLabel)
-    (fun m ↦ GPowPre rt (S + findFrame) σ h t m ∧ (reg m .rdx).toNat ≤ maxIndex ∧
-      DlogTableAt σ m.dmem tb ∧ TableOffStack m (S + findFrame) ∧ VtableAt m.dmem ∧
-      VtableOffStack σ m (S + findFrame) ∧ ConstsOffTable ∧
-      OffTable tb ((reg m .rdi, gpowBytes) :: h.blocks t) ∧ TableBlocksOffStack tb m (S + findFrame))
+  ∀ σ h t tb, SpecOrStop (Kraken.label! gpowFindLabel) (TablePre rt (S + findFrame) σ h t tb)
     (fun m m' ↦ ∃ σ' tb', GPowPost rt (S + findFrame) σ σ' (reg m .rdi) h h t t (TableMem tb') tb tb'
       m m' ∧ DlogTableAt σ' m'.dmem tb' ∧ TableStep tb tb' ∧
       OffTable tb' ((reg m .rdi, gpowBytes) :: h.blocks t) ∧
@@ -408,12 +415,7 @@ def FindSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 logarithm in EAX:EDX and its table at `self`. The `GPow` and its blocks, the new ones included,
 are apart from the table and its blocks, the new ones included (`OffTable`). -/
 def LogMissSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ h t tb, SpecOrStop (Kraken.label! gpowLogMissLabel)
-    (fun m ↦ GPowPre rt (S + logMissFrame) σ h t m ∧ (reg m .rdx).toNat ≤ maxIndex ∧
-      DlogTableAt σ m.dmem tb ∧ TableOffStack m (S + logMissFrame) ∧ VtableAt m.dmem ∧
-      VtableOffStack σ m (S + logMissFrame) ∧ ConstsOffTable ∧
-      OffTable tb ((reg m .rdi, gpowBytes) :: h.blocks t) ∧
-      TableBlocksOffStack tb m (S + logMissFrame))
+  ∀ σ h t tb, SpecOrStop (Kraken.label! gpowLogMissLabel) (TablePre rt (S + logMissFrame) σ h t tb)
     (fun m m' ↦ let r := t.logMiss ⟨UInt64.ofBitVec (reg m .rsi)⟩ (reg m .rdx).toNat
       ∃ σ' h' tb', GPowPost rt (S + logMissFrame) σ σ' (reg m .rdi) h h' t r.2 (TableMem tb') tb tb'
         m m' ∧ DlogTableAt σ' m'.dmem tb' ∧ TableStep tb tb' ∧
@@ -482,13 +484,17 @@ def TableClosureSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ slot, SpecOrStop (Kraken.label! tableClosureLabel) (TableClosurePre rt S σ slot)
     (TableClosurePost rt S σ slot)
 
+/-- `OnceLock::initialize`'s precondition, `TABLE`'s blocks `tb`. -/
+abbrev TableInitPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (tb : Option GPowHdr)
+    (m : MachineData) : Prop :=
+  RtPre rt (S + initFrame) σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
+    HintsConsts σ m (S + initFrame) ∧ DlogTableAt σ m.dmem tb ∧ TableOffStack m (S + initFrame) ∧
+    VtableAt m.dmem ∧ VtableOffStack σ m (S + initFrame) ∧ ConstsOffTable
+
 /-- `OnceLock::initialize` (no argument): `TABLE` built, by `Once::call` and the closure, if it was
 not. -/
 def TableInitSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ tb, SpecOrStop (Kraken.label! tableInitLabel)
-    (fun m ↦ RtPre rt (S + initFrame) σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
-      HintsConsts σ m (S + initFrame) ∧ DlogTableAt σ m.dmem tb ∧ TableOffStack m (S + initFrame) ∧
-      VtableAt m.dmem ∧ VtableOffStack σ m (S + initFrame) ∧ ConstsOffTable)
+  ∀ σ tb, SpecOrStop (Kraken.label! tableInitLabel) (TableInitPre rt S σ tb)
     (fun m m' ↦ m'.df = false ∧ ∃ σ' h, RtPost rt (S + initFrame) σ σ' (TableMem (some h)) m m' ∧
       DlogTableAt σ' m'.dmem (some h) ∧ TableStep tb (some h) ∧
       LiveSwap σ σ' [] (tableNew tb (some h)) ∧
