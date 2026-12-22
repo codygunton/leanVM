@@ -191,12 +191,27 @@ theorem hdr_apart {y : Region} (hnwS : NoWrap sa segBytes) (hy : NoWrap y.1 y.2)
   exact apart_of_bytes (x := (sa + 192#64, 32)) hnwH hy (Nat.succ_pos _) hpos fun p hp hpy ↦
     not_inRange_of_apart' hnwS hy hap (hdr_seg hnwS hp) hpy
 
+omit [Kraken.Labels] in
+/-- Two 16-byte regions at different 16-aligned addresses, neither wrapping, are apart. -/
+theorem apart_aligned16 {a b : BitVec 64} (ha : a.toNat % 16 = 0) (hb : b.toNat % 16 = 0)
+    (hne : a ≠ b) : Apart a 16 b 16 := by
+  have : a.toNat ≠ b.toNat := fun e ↦ hne (BitVec.eq_of_toNat_eq e)
+  unfold Apart; omega
+
+omit [Kraken.Labels] in
+/-- The cache insert's pools: 16 bytes each, their first byte not `EMPTY`. -/
+theorem cachePools_bytes {q : Label × List UInt8} (hq : q ∈ cachePools) :
+    q.2.length = 16 ∧ ∃ h0 : 0 < q.2.length, q.2[0] ≠ 0xFF := by
+  simp only [cachePools, List.mem_cons, List.not_mem_nil, or_false] at hq
+  rcases hq with rfl | rfl <;> exact ⟨by simp, by simp, by decide⟩
+
 /-- **The cache insert's precondition** (`TablePre`) on the segment's machine, RDI the cache's
 header, `mp` the map the cache's table holds. -/
 theorem SegOn.tablePre (O : SegOn rt S σ sa h s pg pgt ga n gh tb m)
     (hrdi : reg m .rdi = sa + 192#64) {mp : UInt64 → Option UInt32}
     (hRep : h.cx.t.Rep foldHash64 mp) :
-    HashTable.TablePre 16 enc64 foldHash64 (fun _ ↦ True) rt S σ h.cx.ctrl h.cx.t mp m := by
+    HashTable.TablePre 16 (HashTable.bytesE enc64) foldHash64 SegWalk.cachePools (fun _ ↦ True) rt
+      S σ h.cx.ctrl h.cx.t mp m := by
   have H := O.held
   have hnwS : NoWrap sa segBytes := H.disj.1 _ List.mem_cons_self
   have hst := stack_noWrap O.rt.1
@@ -205,15 +220,37 @@ theorem SegOn.tablePre (O : SegOn rt S σ sa h s pg pgt ga n gh tb m)
   have hapS : ∀ r ∈ (ga, gpowBytes) :: (pgt, 8 * n) :: pageRegs pg n ++ h.blocks ++
       gh.blocks s.mem.g, Apart sa segBytes r.1 r.2 := (List.pairwise_cons.mp H.disj.2).1
   have hcb : ∀ b ∈ cacheBlock h, b ∈ h.blocks := fun b hb ↦ by rw [blocks_cache h]; simp [hb]
-  -- What the table reads besides its header: one region, apart from the segment and the stack.
-  obtain ⟨y, hy, hynw, hypos, hyS, hySt⟩ : ∃ y : Region,
+  have hRT := H.full.cache.1
+  obtain ⟨hpa, hpd, hcp⟩ := O.cachePools
+  -- A pool: not wrapping, 16 bytes, off the stack, not the runtime's, apart from the regions.
+  have pool : ∀ r ∈ HashTable.poolRegions SegWalk.cachePools, NoWrap r.1 r.2 ∧ r.2 = 16 ∧
+      Apart r.1 r.2 (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧
+      (∀ i < r.2, ¬ σ.own (r.1 + BitVec.ofNat 64 i)) ∧
+      ∀ r' ∈ segRegions sa ga pgt n pg h gh s.mem.g, Apart r.1 r.2 r'.1 r'.2 := fun r hr ↦ by
+    obtain ⟨⟨hnw, hst', hown⟩, hr'⟩ := hcp r hr
+    obtain ⟨q, hq, rfl⟩ := List.mem_map.1 hr
+    exact ⟨hnw, (cachePools_bytes hq).1, hst', hown, hr'⟩
+  -- What the table reads besides its header: one region, apart from the segment, the stack and
+  -- the pools.
+  obtain ⟨y, hy, hynw, hypos, hyS, hySt, hyP⟩ : ∃ y : Region,
       HashTable.regions 16 h.cx.ctrl h.cx.t.mask = [y] ∧ NoWrap y.1 y.2 ∧ 0 < y.2 ∧
-        Apart sa segBytes y.1 y.2 ∧ Apart y.1 y.2 (rspOf m - BitVec.ofNat 64 S) (S + 8) := by
+        Apart sa segBytes y.1 y.2 ∧ Apart y.1 y.2 (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧
+        ∀ r ∈ HashTable.poolRegions SegWalk.cachePools, Apart y.1 y.2 r.1 r.2 := by
     by_cases hm : h.cx.t.mask = 0
     · have hc : h.cx.ctrl ∈ emptyCtrls h := by simp [emptyCtrls, hm]
-      obtain ⟨hnw, -, -, -, hap, -⟩ := H.empty _ hc
-      exact ⟨(h.cx.ctrl, 16), by simp [HashTable.regions, hm], hnw, Nat.succ_pos _,
-        Hints.apart_symm (hap _ List.mem_cons_self), O.emptyStack _ hc⟩
+      obtain ⟨hnw, -, -, -, hap, -, hff⟩ := H.empty _ hc
+      refine ⟨(h.cx.ctrl, 16), by simp [HashTable.regions, hm], hnw, Nat.succ_pos _,
+        Hints.apart_symm (hap _ List.mem_cons_self), O.emptyStack _ hc, fun r hr ↦ ?_⟩
+      obtain ⟨q, hq, rfl⟩ := List.mem_map.1 hr
+      obtain ⟨hl, h0, hne⟩ := cachePools_bytes hq
+      dsimp only
+      rw [hl]
+      refine apart_aligned16 hRT.align (hpa q hq).2 fun e ↦ hne ?_
+      have h1 := hff 0 (by simp)
+      have h2 := (hpa q hq).1 0 h0
+      rw [← e] at h2
+      rw [h1] at h2
+      simpa using h2.symm
     · obtain ⟨y, hy⟩ : ∃ y : Region, cacheBlock h = [y] :=
         ⟨(h.cx.ctrl - BitVec.ofNat 64 (HashTable.ctrlOff 16 (h.cx.t.mask + 1)),
           HashTable.ctrlOff 16 (h.cx.t.mask + 1) + h.cx.t.mask + 1 + 16),
@@ -221,32 +258,41 @@ theorem SegOn.tablePre (O : SegOn rt S σ sa h s pg pgt ga n gh tb m)
       have hyb : y ∈ h.blocks := hcb y (by simp [hy])
       have hyR : y ∈ segRegions sa ga pgt n pg h gh s.mem.g := mem_segRegions hyb
       exact ⟨y, by simpa [HashTable.regions, hm] using hy, H.disj.1 y hyR, H.pos y hyb,
-        hapS y (by simp [hyb]), O.stack y hyR⟩
-  refine ⟨O.df, O.rt, hrdi ▸ H.full.cache.1, hRep, fun b hb ↦ H.live b (hcb b hb), ?_, ?_, ?_,
+        hapS y (by simp [hyb]), O.stack y hyR,
+        fun r hr ↦ Hints.apart_symm ((pool r hr).2.2.2.2 y hyR)⟩
+  have hnwH : NoWrap (sa + 192#64) 32 := by
+    unfold NoWrap segBytes at hnwS; unfold NoWrap
+    rw [toNat_add_of_lt (i := 192) (by omega)]; omega
+  refine ⟨O.df, O.rt, hrdi ▸ hRT.toBy, hRep, fun b hb ↦ H.live b (hcb b hb), hpa, ?_, ?_, ?_,
     trivial⟩
   · rw [hrdi, hy]
-    refine ⟨?_, ?_⟩
-    · intro r hr
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-      rcases hr with rfl | rfl | rfl
-      · unfold NoWrap segBytes at hnwS; unfold NoWrap
-        rw [toNat_add_of_lt (i := 192) (by omega)]; omega
+    refine ⟨fun r hr ↦ ?_, ?_⟩
+    · simp only [List.mem_cons, List.cons_append] at hr
+      rcases hr with rfl | rfl | rfl | hr
+      · exact hnwH
       · exact hst
       · exact hynw
-    · refine List.Pairwise.cons (fun r hr ↦ ?_) (List.Pairwise.cons (fun r hr ↦ ?_)
-        (List.pairwise_singleton _ _))
-      · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-        rcases hr with rfl | rfl
+      · exact (pool r hr).1
+    · simp only [List.cons_append]
+      refine List.Pairwise.cons (fun r hr ↦ ?_) (List.Pairwise.cons (fun r hr ↦ ?_)
+        (List.Pairwise.cons (fun r hr ↦ hyP r hr) hpd.2))
+      · simp only [List.mem_cons] at hr
+        rcases hr with rfl | rfl | hr
         · exact hdr_apart (y := stackRegion m S) hnwS hst (by unfold stackRegion; omega) hSst
         · exact hdr_apart hnwS hynw hypos hyS
-      · simp only [List.mem_singleton] at hr
-        subst hr
-        exact Hints.apart_symm hySt
+        · obtain ⟨hnw, h16, -, -, hr'⟩ := pool r hr
+          exact hdr_apart hnwS hnw (by omega) (Hints.apart_symm (hr' _ List.mem_cons_self))
+      · simp only [List.mem_cons] at hr
+        rcases hr with rfl | hr
+        · exact Hints.apart_symm hySt
+        · exact Hints.apart_symm (pool r hr).2.2.1
   · rw [hrdi]
     rintro p ⟨r, hr, hp⟩
-    simp only [List.mem_singleton] at hr
-    subst hr
-    exact H.notOwned p ⟨_, List.mem_cons_self, hdr_seg hnwS hp⟩
+    simp only [List.mem_cons] at hr
+    rcases hr with rfl | hr
+    · exact H.notOwned p ⟨_, List.mem_cons_self, hdr_seg hnwS hp⟩
+    · have := (pool r hr).2.2.2.1 _ (show (p - r.1).toNat < r.2 from hp)
+      rwa [base_off] at this
   · rw [hrdi]
     exact fun l hl i hi hp ↦ H.got _ List.mem_cons_self l hl i hi (hdr_seg hnwS hp)
 
@@ -265,7 +311,7 @@ old table held, the segment's cache), the call's `SegCallPost` of `cacheNote`. -
 theorem SegOn.cacheInsert_post (O : SegOn rt S σ sa h s pg pgt ga n gh tb m)
     (hrdi : reg m .rdi = sa + 192#64) {mp : UInt64 → Option UInt32}
     (hmp : ∀ k, (mp k).map UInt32.toNat = s.seg.cache ⟨k⟩)
-    (hP : HashTable.TablePost 16 enc64 foldHash64 0 rt S σ h.cx.ctrl h.cx.t
+    (hP : HashTable.TablePost 16 (HashTable.bytesE enc64) foldHash64 0 rt S σ h.cx.ctrl h.cx.t
       (fun k ↦ if k = (cacheArgs m).1 then some (cacheArgs m).2 else mp k) m m') :
     SegCallPost rt S σ sa h s pg pgt ga n gh tb (cacheNote s (cacheArgs m).1 (cacheArgs m).2)
       (fun _ ↦ False) (fun _ _ ↦ True) m m' := by
@@ -305,7 +351,7 @@ theorem SegOn.cacheInsert_post (O : SegOn rt S σ sa h s pg pgt ga n gh tb m)
   -- The new cache.
   have hcache : CacheAt m'.dmem (sa + 192#64) ⟨ctrl', t'⟩
       (cacheNote s (cacheArgs m).1 (cacheArgs m).2).seg.cache := by
-    refine ⟨hrdi ▸ hat, _, hrep', fun k ↦ ?_⟩
+    refine ⟨hrdi ▸ hat.toAt, _, hrep', fun k ↦ ?_⟩
     by_cases hk : k = (cacheArgs m).1
     · subst hk; simp [cacheNote]
     · simp [cacheNote, hk, hmp k]
