@@ -42,8 +42,6 @@ def jOff : Tbl → Nat
   | xor => b119Offset | mul => b250Offset | set => b381Offset | deref => b511Offset | jump => b641Offset
   | kec => b773Offset
 
-end
-
 theorem bt_ok : ∀ tb : Tbl, tb ≠ kec → tb.bt.Ok
   | xor, _ => xorBT_ok | mul, _ => mulBT_ok | set, _ => setBT_ok | deref, _ => derefBT_ok
   | jump, _ => jumpBT_ok | kec, h => absurd rfl h
@@ -53,6 +51,8 @@ theorem bt_H : ∀ tb : Tbl, tb ≠ kec → tb.bt.H = tb.H
 
 theorem bt_off : ∀ tb : Tbl, tb ≠ kec → tb.bt.off = tb.jOff
   | xor, _ => rfl | mul, _ => rfl | set, _ => rfl | deref, _ => rfl | jump, _ => rfl | kec, h => absurd rfl h
+
+end
 
 end Tbl
 
@@ -207,6 +207,12 @@ unmapped, the call's stack, `AppW`, `IN_TASK` (set during a dispatch, clear betw
 def AppMay (S : Nat) (A : AGhost) (m0 : MachineData) (q : BitVec 64) : Prop :=
   A.σ0.own q ∨ (m0.dmem.get? q).isNone ∨ scratch m0 (S + 224) q ∨ AppW A m0 q ∨ InRange A.it 1 q
 
+/-- A byte the runtime may hand out during the run, from the entry `m0`: the runtime's, unmapped,
+or in a worker's lines at the entry (which a pass may free). -/
+def AGhost.Fresh (A : AGhost) (m0 : MachineData) (q : BitVec 64) : Prop :=
+  A.σ0.own q ∨ (m0.dmem.get? q).isNone ∨
+    (2 ≤ A.T ∧ ∃ i < A.T, InRange (lineBlock (A.lines0 i)).1 (lineBlock (A.lines0 i)).2 q)
+
 /-- A block live at the entry that the run keeps live: none of the tables' old chunks' buffers and
 none of the workers' lines at the entry. -/
 def AGhost.KeepBlk (A : AGhost) (b : BitVec 64 × Nat) : Prop :=
@@ -250,6 +256,7 @@ structure AppendPre (rt : Runtime) (S Sw Sd : Nat) (A : AGhost) (m0 : MachineDat
   fpPub : ∀ tb q, Statics q ∨ InRange A.cell 8 q → (A.g tb).FP q
   fpVt : ∀ tb : Tbl, ∀ i < 8, (A.g tb).FP (tb.vt + BitVec.ofNat 64 vtableCall + BitVec.ofNat 64 i)
   len : ∀ tb, WordAt m0.dmem (A.sf + BitVec.ofNat 64 (tb.H + 24)) 8 (A.g tb).start
+  lenNw : ∀ tb : Tbl, NoWrap (A.sf + BitVec.ofNat 64 (tb.H + 24)) 8
   fpK : ∀ tb q, (A.g tb).FP q → (A.g tb).K q
   fpKr : ∀ tb q, (A.g tb).FP q → (A.g tb).Kr q ∨ ∃ b ∈ (A.g tb).B, InRange b.1 b.2 q
   fpWr : ∀ tb t q, tb.idx < t.idx → (A.g t).FP q → ¬ (A.g tb).Wr tb A.sf q
@@ -265,8 +272,8 @@ registers' words (`upper`) neither the runtime's nor in a live block; the pool b
 dispatches, its workers' array as at the entry; the entry's saved registers and return address in
 the frame (`PSaved`); the frame's words the later tables read: the parts at `F + 88` (`KECCAK`'s
 dispatch reuses the word), their end at `F + 128`, their count at `F + 152`; the workers' scratches
-(`Scratches`); memory changed only where the run may (`AppMay`); the runtime owning only what it
-owned at the entry or was unmapped; the blocks live at the entry that the run keeps (`KeepBlk`) live. -/
+(`Scratches`); memory changed only where the run may (`AppMay`); the runtime owning only bytes it may
+have handed out (`AGhost.Fresh`); the blocks live at the entry that the run keeps (`KeepBlk`) live. -/
 structure Link (rt : Runtime) (S n : Nat) (A : AGhost) (m0 : MachineData) (σ : RtState) (d : DataMem) :
     Prop where
   kept : Kept m0.dmem d
@@ -279,11 +286,11 @@ structure Link (rt : Runtime) (S n : Nat) (A : AGhost) (m0 : MachineData) (σ : 
   poolArr : 2 ≤ A.T → ∀ q, InRange A.wp (workerBytes * A.T) q → d.get? q = m0.dmem.get? q
   saved : PSaved A.F m0 d
   wpp : n ≤ Tbl.kec.idx → WordAt d (slot A.F 88) 8 A.Q0.pp.toNat
-  wlast : WordAt d (slot A.F 128) 8 (A.Q0.ent A.Q0.P).toNat
+  wlast : n ≤ Tbl.kec.idx → WordAt d (slot A.F 128) 8 (A.Q0.ent A.Q0.P).toNat
   wP : WordAt d (slot A.F 152) 8 A.Q0.P
   scratch : Scratches S n A m0 σ d
   same : SameOutside m0.dmem d (AppMay S A m0)
-  ownSub : ∀ q, σ.own q → A.σ0.own q ∨ (m0.dmem.get? q).isNone
+  ownSub : ∀ q, σ.own q → A.Fresh m0 q
   liveKeep : ∀ b ∈ A.σ0.live, A.KeepBlk b → b ∈ σ.live
 
 end
@@ -295,16 +302,16 @@ variable [Host]
 table's `Rows`, the frame `A.F`, the `RowSet` `A.sf`, `IN_TASK` at `A.it`; the link after the table;
 the bytes the step writes but `IN_TASK` and those it frees off the saved registers' words, none a later
 table keeps, in no worker's scratch; the bytes it writes ones the run may write (`AppMay`), those it
-frees the runtime's or unmapped at the entry (blocks the run handed out). -/
+frees blocks the run handed out (`AGhost.Fresh`). -/
 def BJoin (tb : Tbl) (K0 : Nat) (rt : Runtime) (S : Nat) (A : AGhost) (m0 : MachineData)
     (st : MachineState) : Prop :=
   st.pc = Host.addrOf (K0 + tb.jOff) ∧ ∃ σ X, X.H = tb.H ∧ X.F = A.F ∧ X.sf = A.sf ∧ X.tls = A.it ∧
     BHyp rt S σ X st.data ∧ Link rt S (tb.idx + 1) A m0 σ st.data.dmem ∧
     (∀ q, (X.W q ∧ ¬ InRange A.it 1 q) ∨ X.Freed q → ¬ upper A.F q ∧
       (∀ t, tb.idx < t.idx → ¬ (A.g t).K q) ∧
-      ∀ lines, TlsScratch σ A.T A.tbs A.off lines st.data.dmem → ∀ i < A.T,
-        ¬ InScratch (scratchCell (A.tbs i) A.off) (lines i) q) ∧
-    (∀ q, X.W q → AppMay S A m0 q) ∧ ∀ q, X.Freed q → A.σ0.own q ∨ (m0.dmem.get? q).isNone
+      (2 ≤ A.T → ∀ lines, TlsScratch σ A.T A.tbs A.off lines st.data.dmem → ∀ i < A.T,
+        ¬ InScratch (scratchCell (A.tbs i) A.off) (lines i) q)) ∧
+    (∀ q, X.W q → AppMay S A m0 q) ∧ ∀ q, X.Freed q → A.Fresh m0 q
 
 /-- **At a table's dispatch's entry** (`TEntry`), with `TableDispatch`'s hypotheses about the entry
 `g.m0`. -/
