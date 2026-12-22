@@ -166,6 +166,13 @@ theorem l17_out : l17.out.reg .rax = some (.bin .add .W64 (.reg .rax) (.lit 1)) 
     (∀ r ∈ [Reg64.rcx, .rsi, .rdi, .rsp, .rbx, .rbp, .r12, .r13, .r14, .r15], l17.out.reg r = some (.reg r)) ∧
     l17.out.mem = [⟨0, 0, 8, .bin .shl .W64 (.reg .rcx) (.reg .rax)⟩] := by decide +kernel
 
+/-- The frame blocks keep RSP. -/
+theorem frame_rsp : f3.out.reg .rsp = some (.ptr 0 8) ∧ f4.out.reg .rsp = some (.ptr 0 8) ∧
+    f5.out.reg .rsp = some (.ptr 0 8) ∧ f6.out.reg .rsp = some (.ptr 0 8) ∧ f7.out.reg .rsp = some (.ptr 0 8) ∧
+    f8.out.reg .rsp = some (.ptr 0 8) ∧ f9.out.reg .rsp = some (.ptr 0 8) ∧ f10.out.reg .rsp = some (.ptr 0 8) ∧
+    f11.out.reg .rsp = some (.ptr 0 8) ∧ f12.out.reg .rsp = some (.ptr 0 8) ∧ f13.out.reg .rsp = some (.ptr 0 8) ∧
+    f15.out.reg .rsp = some (.ptr 0 8) ∧ f16.out.reg .rsp = some (.ptr 0 8) := by decide +kernel
+
 theorem stop1_exit : stop1.exit = .call "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" := by decide +kernel
 
 end
