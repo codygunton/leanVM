@@ -124,10 +124,12 @@ structure OwnPre [Kraken.Labels] {A : Type} (rt : Runtime) (S : Nat) (σ : RtSta
 
 /-- **`Prediction::own`'s postcondition**: the runtime goes to `σ'` with the same live blocks
 (the cursors' scratch `Vec`s are freed), memory changes only in the result's 16 bytes (`RtPost`),
-which hold `own32 p a b`, and the direction flag stays clear. -/
+which hold `own32 p a b` and which the runtime does not own (it owns only what it owned or what
+was not data memory), and the direction flag stays clear. -/
 def OwnPost [Kraken.Labels] {A : Type} (rt : Runtime) (S : Nat) (σ : RtState) (p : Prediction A)
     (m m' : MachineData) : Prop :=
   ∃ σ' : RtState, RtPost rt (S + ownFrame) σ σ' (InRange (reg m .rdi) 16) m m' ∧
+    (∀ a, σ'.own a → σ.own a ∨ (m.dmem.get? a).isNone) ∧
     (∀ b, b ∈ σ'.live ↔ b ∈ σ.live) ∧
     (∀ i (hi : i < 4), WordAt m'.dmem (reg m .rdi + BitVec.ofNat 64 (4 * i)) 4
       ((own32 p (reg m .rdx).toNat (reg m .rcx).toNat)[i]'(by simp [own32]; omega))) ∧
