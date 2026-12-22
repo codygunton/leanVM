@@ -16,7 +16,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.KeccakData
 | `902` | past `MAX_CELLS`: `ExecError::new`, back at `909`, then the error exit `7658` |
 | `914` (`.LBB484_151`) | `Mem::get`: below `used`, `918`, the page's lookup; else `1752` |
 | `918`, `1752` | the word's three limbs (the cell's, or `Cell::UNWRITTEN`'s at `.Lanon…58`), `run`'s check |
-| `1768` | the run past `MAX_CELLS`: `ExecError::new`, back at `1775`, then `7658` or `1781` |
+| `1768` | the run past `MAX_CELLS`: `ExecError::new`, back at `1775`, then `7658` (the `Ok` niche, `1780`, excluded) |
 | `1781` (`.LBB484_286`) | limb `0` at `fp + base`: `Mem::grow` (`3159`, back at `3160`) past `used` |
 | `1793` (`.LBB484_288`) | its page's lookup, the state byte: `Mem::conflict` (`3142`, back at `3143`), the store, `Mem::spread` (`3167`, back at `3168`); `len = 1`: `242` |
 | `1827` (`.LBB484_296`), `1836` | limb `1`, as limb `0` (`3198`; `3181`, `3206`); `len = 2`: `242` |
@@ -58,9 +58,6 @@ def s918 : SState :=
 /-- At `1752`, the cell past `used`: region `5` the hint, `6` `Cell::UNWRITTEN`'s 24 bytes. -/
 def s1752 : SState :=
   handlerS [40, 24] [5, 6] [(.r14, .ptr 5 0)] [] [] [(WalkMem.zeroWordLabel, 6)]
-
-/-- After the second `ExecError::new` (`1775`): region `5` the hint, its address at `96`. -/
-def s1775 : SState := handlerS [40] [5] [] [⟨0, 104, 8, .ptr 5 0⟩]
 
 /-- At limb `1`'s and `2`'s start (`1827`, `1870`): RBP the `Mem`. -/
 def sLimb : SState := handlerS [] [] [(.rbp, .ptr 2 0)] []

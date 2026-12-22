@@ -27,7 +27,7 @@ sym_walk w914 := run code jt [918, 1752] 914 sEnt
 sym_walk w918 := run code jt [1768, 1781] 918 s918
 sym_walk w1752 := run code jt [1768, 1781] 1752 s1752
 sym_walk wErr2 := run code jt [] 1768 sNone
-sym_walk wErr2Ret := run code jt [7658, 1781] 1775 s1775
+sym_walk wErr2Ret := run code jt [7658, 1780] 1775 sNone
 sym_walk w1781 := run code jt [242, 1793] 1781 sNone
 sym_walk wGrow0 := run code jt [1793] 3160 sNone
 sym_walk w1793 := run code jt [242, 1827] 1793 s1793
@@ -68,6 +68,18 @@ theorem err_leaf : wErr.S0.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 472, 4, .lit 6�
 `152`); RSP back. -/
 theorem errRet_leaf : copiesFrom wErrRet.S0.mem 1 104 152 = true ∧
     writesWithin wErrRet.S0 [(1, 0, 104)] = true ∧ wErrRet.S0.reg .rsp = some (.ptr 0 8) := by
+  decide +kernel
+
+/-- **`wErr2`'s leaf**: as `wErr`'s, the program from slot `40`. -/
+theorem err2_leaf : wErr2.S0.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 472, 4, .lit 6⟩] ∧
+    wErr2.S0.reg .rdi = some (.ptr 0 152) ∧ wErr2.S0.reg .rcx = some (.ptr 0 472) ∧
+    wErr2.S0.reg .rsi = some (.load 0 48 8) ∧ wErr2.S0.reg .rsp = some (.ptr 0 0) ∧
+    writesWithin wErr2.S0 [(0, 0, 8), (0, 472, 476)] = true ∧
+    frameFree true [] [(0, 0, 8), (0, 472, 476)] = true := by decide +kernel
+
+/-- **`wErr2Ret`'s error leaf** (7658), as `wErrRet`'s. -/
+theorem errRet2_leaf : copiesFrom wErr2Ret.S0.mem 1 104 152 = true ∧
+    writesWithin wErr2Ret.S0 [(1, 0, 104)] = true ∧ wErr2Ret.S0.reg .rsp = some (.ptr 0 8) := by
   decide +kernel
 
 end
