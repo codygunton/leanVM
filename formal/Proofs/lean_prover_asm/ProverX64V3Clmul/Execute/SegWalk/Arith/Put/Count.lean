@@ -258,6 +258,10 @@ theorem sameOwnRows_put (s : SegMem T) (c : Nat) (v : E) : SameOwnRows s (s.put 
   · exact h1.trans (sameOwnRows_spreadLoop v _ _ _)
   · exact h1
 
+/-- **The slot keeps the own ranges.** -/
+theorem slot_ownR (s : SegMem T) (c : Nat) : (s.slot c).2.seg.own = s.seg.own :=
+  (sameOwnRows_slot s c).1
+
 /-- **`put` keeps the own ranges.** -/
 theorem put_own (s : SegMem T) (c : Nat) (v : E) : (s.put c v).seg.own = s.seg.own :=
   (sameOwnRows_put s c v).1
