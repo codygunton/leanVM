@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Cells.Setup
-public import ProverX64V3Clmul.Execute.SegWalk.FrameAddress.Exit
+public import ProverX64V3Clmul.Execute.SegWalk.FrameAddress.Call
 
 /-!
 # `walk::<Segment>`'s `Xor`/`Mul` handler (x86-64), `cells`: the steps on the cells' path
@@ -20,7 +20,8 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.SegmentsSegment (code)
-open ProverX64V3Clmul.Execute.SegWalk.FrameAddress (Out NoH out_frame edgeOk2_lim sub8_add)
+open ProverX64V3Clmul.Execute.SegWalk.FrameAddress (Out NoH out_frame edgeOk2_lim sub8_add
+  frame_sub)
 
 public section
 
@@ -43,14 +44,43 @@ theorem inLim_frame (H : OpPre c) {env : Env}
   simp only [frameRegBytes, frameBytes] at *
   omega
 
-/-- **A leaf at a cut over `rs`**: the edge's check, its writes in the frame, `PF` carried. -/
+/-- `cells`' writes are frame bytes. -/
+theorem cellsW_frame (H : OpPre c) {p : BitVec 64} (h : cellsW c p) :
+    InRange (frameReg c.R).1 (frameReg c.R).2 p := by
+  rcases h with h | h
+  · exact (frame_sub H.toHFrame (j := 56) (n := 8) (by decide) (by decide) (by decide)).2.2 p h
+  · exact (frame_sub H.toHFrame (j := 120) (n := 1) (by decide) (by decide) (by decide)).2.2 p h
+
+/-- A byte of the ranges `(0, 120, 121)` or `(0, 56, 64)` of a cut over `rs` is `cellsW`'s. -/
+theorem inLim_cellsW (H : OpPre c) {env : Env}
+    (hreg : env.regions = [(c.R - 8#64, frameBytes + 8)]) {lim : List (Nat × Nat × Nat)}
+    (hl : ∀ q ∈ lim, q = (0, 120, 121) ∨ q = (0, 56, 64)) {a : BitVec 64}
+    (ha : InLim env lim a) : cellsW c a := by
+  obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := ha
+  have hT1 := H.on.rt.1.1
+  rw [H.rsp] at hT1
+  have e8 : (c.R - 8#64).toNat = c.R.toNat - 8 :=
+    ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (S := 8) (by omega)
+  have hX := frame_sub H.toHFrame (j := 56) (n := 8) (by decide) (by decide) (by decide)
+  have hT := frame_sub H.toHFrame (j := 120) (n := 1) (by decide) (by decide) (by decide)
+  have nwX : NoWrap (c.R + 48#64) 8 := hX.1
+  have eX : (c.R + 48#64).toNat = c.R.toNat - 8 + 56 := hX.2.1
+  have nwT : NoWrap (c.R + 112#64) 1 := hT.1
+  have eT : (c.R + 112#64).toNat = c.R.toNat - 8 + 120 := hT.2.1
+  rcases hl q hq with rfl | rfl <;> rw [hreg] at hb <;>
+    simp only [List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb <;>
+    obtain ⟨rfl, rfl⟩ := hb <;> dsimp only at h1 h2 <;> rw [e8] at h1 h2
+  · exact .inr (by rw [ProverX64V3Clmul.Runtime.inRange_iff nwT, eT]; omega)
+  · exact .inl (by rw [ProverX64V3Clmul.Runtime.inRange_iff nwX, eX]; omega)
+
+/-- **A leaf at a cut over `rs`**: the edge's check, its writes in `cellsW`, `PF` carried. -/
 theorem next_rs (H : OpPre c) {A B : Cut2} (hArs : A.rs = rs) (hBrs : B.rs = rs)
     (hal : B.aliases = []) (hbd : B.bounds = []) {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k c.m0 8 (Out c.toHCtx) NoH A (PF c) g st) {S : SState}
     (hm : Match (A.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
     {lim : List (Nat × Nat × Nat)} (hok : edgeOk2 [] A B 1 S lim = true)
     (hcov : (A.dirty ++ lim).all (covered [] [] A B) = true)
-    (hl : lim.all (fun q ↦ q.1 == 0 && decide (q.2.2 ≤ frameBytes + 8)) = true) :
+    (hl : ∀ q ∈ lim, q = (0, 120, 121) ∨ q = (0, 56, 64)) :
     At2 k c.m0 8 (Out c.toHCtx) NoH B (PF c) (gOf [] (A.envAt k g st.data)) st' := by
   obtain ⟨hg, hdf, hsame⟩ := hA.p
   have hreg : (A.envAt k g st.data).regions = [(c.R - 8#64, frameBytes + 8)] := by
@@ -60,7 +90,7 @@ theorem next_rs (H : OpPre c) {A B : Cut2} (hArs : A.rs = rs) (hBrs : B.rs = rs)
     (fun q hq ↦ by rw [hal] at hq; cases hq) (fun q hq ↦ by rw [hbd] at hq; cases hq)
     (fun a ha ↦ .inl (covered_all (σ := []) (ex := []) (fun _ _ ↦ rfl) hcov
       (ha.elim id False.elim))) ⟨hg, hm.df.trans hdf, fun p hp ↦ ?_⟩
-  exact (hw p fun hq ↦ hp (inLim_frame H hreg hl hq)).trans (hsame p hp)
+  exact (hw p fun hq ↦ hp (inLim_cellsW H hreg hl hq)).trans (hsame p hp)
 
 /-- **A frame byte outside the handler's writes is in no dirty range** of a cut over `rs`. -/
 theorem not_dirty (H : OpPre c) {env : Env}

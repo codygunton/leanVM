@@ -80,7 +80,7 @@ theorem err_call (hE : ExecErrorNewSpec c.rt c.S) (H : OpPre c)
   have hw01 : SameOutside c.m0.dmem st1.data.dmem
       (InRange (frameReg c.R).1 (frameReg c.R).2) := fun p hp ↦
     ((hm.sameOutside_within hwf hlim) p fun hq ↦ hp (inLim_frame H hreg hlF hq)).trans
-      (hsame p hp)
+      (hsame p fun hc ↦ hp (cellsW_frame H hc))
   have hPc : SegCallPre c.rt c.S c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb st1.data :=
     SegOn.call H.on H.frame H.rsp H.align hr1 (hm.df.trans hdf) hk01 hw01
   have hrdi1 : reg st1.data .rdi = c.R + 192#64 := by
