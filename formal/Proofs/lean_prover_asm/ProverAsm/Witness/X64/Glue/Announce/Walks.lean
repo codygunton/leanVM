@@ -131,6 +131,65 @@ theorem w0_lanes : ∀ i < seedSyms.length, ∀ t < 8,
 theorem w0_count : ∀ t < 8, findWrite 0 (720 + 8 * 0 + t) (w0.S0.mem ++ w0.S0.known) = some ([Sym.lit 0].getD 0 (.lit 0), t) := by
   decide +kernel
 
+
+/-! ## The calls' leaves -/
+
+theorem w0_leaf : writesWithin w0.S0 limW = true := by decide +kernel
+
+/-- The proof's `Vec` at a leaf: capacity `cap`, pointer `ptr`, length `len`. -/
+abbrev VecLeaf (S : SState) (cap ptr : Sym) (len : Nat) : Prop :=
+  ∀ t < 8, findWrite 0 (1208 + t) (S.mem ++ S.known) = some (cap, t) ∧
+    findWrite 0 (1216 + t) (S.mem ++ S.known) = some (ptr, t) ∧
+    findWrite 0 (1224 + t) (S.mem ++ S.known) = some (.lit len, t)
+
+/-- The leaves that call `do_reserve_and_handle`: RSP the frame, RDI the proof's `Vec`, RSI its length, RDX `24`,
+the writes within the frame and the slot, the `Vec`'s words. -/
+abbrev ResLeaf (S : SState) (cap ptr : Sym) (len : Nat) : Prop :=
+  writesWithin S limW = true ∧ S.reg .rsp = some (.ptr 0 0) ∧ S.reg .rdi = some (.ptr 0 1208) ∧
+    S.reg .rsi = some (.lit len) ∧ S.reg .rdx = some (.lit 24) ∧ VecLeaf S cap ptr len
+
+theorem wD1_res : ResLeaf wD1.S0 (.lit 0) (.lit 1) 0 := by decide +kernel
+theorem wM1_res : ResLeaf wM1.S0 (.var 50) (.var 21) 24 := by decide +kernel
+theorem wM2_res : ResLeaf wM2.S0 (.var 50) (.var 21) 48 := by decide +kernel
+theorem wM3_res : ResLeaf wM3.S0 (.var 50) (.var 21) 72 := by decide +kernel
+theorem wD2_res : ResLeaf wD2.S0 (.var 50) (.var 21) 96 := by decide +kernel
+theorem wM5_res : ResLeaf wM5.S0 (.var 50) (.var 21) 120 := by decide +kernel
+theorem wM6_res : ResLeaf wM6.S0 (.var 50) (.var 21) 144 := by decide +kernel
+theorem wM7_res : ResLeaf wM7.S0 (.var 50) (.var 21) 168 := by decide +kernel
+
+/-- The fifth scalar's `duplex`: RSP the frame, RDI the challenge's `480(%rsp)`, RSI the `ProverState`. -/
+theorem wM4_leaf : writesWithin wM4.S0 limW = true ∧ wM4.S0.reg .rsp = some (.ptr 0 0) ∧
+    wM4.S0.reg .rdi = some (.ptr 0 488) ∧ wM4.S0.reg .rsi = some (.ptr 0 968) := by decide +kernel
+
+/-- The state at `960(%rsp)` at the fifth scalar's `duplex`: the first four scalars waiting. -/
+theorem wM4_state : ∀ i < 30, ∀ t < 8, findWrite 0 (968 + 8 * i + t) (wM4.S0.mem ++ wM4.S0.known) =
+    some ((stSyms (vars 65 3) (rateOf (scalars.take 4)) (vars 84 9) 4).getD i (.lit 0), t) := by
+  decide +kernel
+
+/-! ## The edges' leaves -/
+
+theorem wEdge_within : writesWithin wR1.S0 limW = true ∧ writesWithin wR2.S0 limW = true ∧
+    writesWithin wR3.S0 limW = true ∧ writesWithin wR4.S0 limW = true ∧ writesWithin wR5.S0 limW = true ∧
+    writesWithin wR6.S0 limW = true ∧ writesWithin wR7.S0 limW = true ∧ writesWithin wR8.S0 limW = true ∧
+    writesWithin wM1.S1 limW = true ∧ writesWithin wM2.S1 limW = true ∧ writesWithin wM3.S1 limW = true ∧
+    writesWithin wM5.S1 limW = true ∧ writesWithin wM6.S1 limW = true ∧ writesWithin wM7.S1 limW = true ∧
+    writesWithin wD2.S1 limW = true ∧ writesWithin wM8.S0 limW = true := by decide +kernel
+
+/-! ## The slots -/
+
+/-- Scalar `j`'s slot as a leaf of its push holds it: its word, two zero words. -/
+abbrev SlotW (S : SState) (j : Nat) : Prop :=
+  ∀ i < 3, ∀ t < 8, findWrite 3 (8 * i + t) (S.mem ++ S.known) = some ([Sym.var (21 + j), .lit 0, .lit 0].getD i (.lit 0), t)
+
+theorem wM1_slot : SlotW wM1.S0 1 ∧ SlotW wM1.S1 1 := by decide +kernel
+theorem wM2_slot : SlotW wM2.S0 2 ∧ SlotW wM2.S1 2 := by decide +kernel
+theorem wM3_slot : SlotW wM3.S0 3 ∧ SlotW wM3.S1 3 := by decide +kernel
+theorem wM4_slot : SlotW wM4.S0 4 := by decide +kernel
+theorem wM5_slot : SlotW wM5.S0 5 ∧ SlotW wM5.S1 5 := by decide +kernel
+theorem wM6_slot : SlotW wM6.S0 6 ∧ SlotW wM6.S1 6 := by decide +kernel
+theorem wM7_slot : SlotW wM7.S0 7 ∧ SlotW wM7.S1 7 := by decide +kernel
+theorem wM8_slot : SlotW wM8.S0 8 := by decide +kernel
+
 end
 
 end ProverAsm.Witness.X64.Glue.Announce

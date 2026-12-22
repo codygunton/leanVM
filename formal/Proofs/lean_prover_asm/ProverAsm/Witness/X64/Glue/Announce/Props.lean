@@ -8,9 +8,10 @@ public import ProverAsm.Witness.X64.Glue.Announce.Near
 - `P0` at `c0`: the direction flag clear, the ghosts' meanings (`Base`), the runtime and the pool as at the entry;
 - `P1r` at `cD1r`: and the state's words the seed's `duplex` left, those of `Transcript.seeded`'s state; `P1` at
   `cD1`: their capacity's lanes (`Sp1`);
-- `Rt0`: before the first `do_reserve_and_handle`, the runtime and the pool as at the start; `RtN`: from it on, the
-  runtime at some `σ'` whose only new live block is the proof's (`blk`), handed out of the start's runtime memory or
-  of memory that was not data memory, the pool still set up; both with memory changed only in `Chg`;
+- `RtB`: the runtime at some state, the pool set up, memory changed only in `Chg`, the proof's block (if any) the
+  only new live block, of `Old` bytes (owned by the runtime at the entry or not data memory then); `Rt0`: before
+  the first `do_reserve_and_handle`, at the entry's state with the proof's `Vec` empty; `RtN`: from it on, the
+  proof's `Vec` capacity ghost 50 and pointer ghost 21;
 - `PR j` at `cR j`: and from the first `do_reserve_and_handle` on, the runtime at a later state (`RtN`), the proof's
   first `j - 1` scalars with room for one more (`Prf`), from the fifth scalar the fifth `duplex`'s lanes (`Sp2`);
   `PM j` at `cM j`: and the slot (ghost 20) the block's `24 (j - 1)` bytes on;
@@ -29,23 +30,26 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 section
 variable [Kraken.Labels]
 
-/-- Before the first `do_reserve_and_handle`: the runtime and the pool as at the entry, memory changed only in
-`Chg`. -/
-def Rt0 (x : Ctx) (d : MachineData) : Prop :=
-  RtAt x.rt x.σ d.dmem ∧ PoolReady x.σ x.T x.pool x.wp x.cell x.sc d.dmem ∧ SameOutside x.m0.dmem d.dmem (Chg x)
+/-- A byte the runtime owned at the entry, or that was not data memory then. -/
+def Old (x : Ctx) (a : BitVec 64) : Prop := x.σ.own a ∨ Unm x.m0 a
+
+/-- **The runtime along the fragment** at `σ'` in `d`, the proof's `Vec` with capacity and pointer `h`: the
+runtime's state, the pool still set up, memory changed from the entry only in `Chg`, the runtime owning only `Old`
+bytes, the proof's block (if any) the only live block new since the entry, made of `Old` bytes. -/
+def RtB (x : Ctx) (σ' : RtState) (h : VecHdr) (d : MachineData) : Prop :=
+  RtAt x.rt σ' d.dmem ∧ PoolReady σ' x.T x.pool x.wp x.cell x.sc d.dmem ∧ SameOutside x.m0.dmem d.dmem (Chg x) ∧
+    (∀ a, σ'.own a → Old x a) ∧ LiveSwap x.σ σ' [] (h.block 1) ∧
+    ∀ b ∈ h.block 1, b ∉ x.σ.live ∧ ∀ i < b.2, Old x (b.1 + BitVec.ofNat 64 i)
+
+/-- Before the first `do_reserve_and_handle`: the runtime at the entry's state, the proof's `Vec` empty. -/
+def Rt0 (x : Ctx) (d : MachineData) : Prop := RtB x x.σ ⟨0, 1⟩ d
 
 /-- The proof's block: capacity ghost 50, address ghost 21. -/
 def blk (g : Nat → BitVec 64) : BitVec 64 × Nat := (g 21, (g 50).toNat)
 
-/-- **From the first `do_reserve_and_handle` on**: the runtime at some `σ'` with the proof's block its only new live
-block, handed out of the entry's runtime memory or of memory that was not data memory then, and not the
-runtime's now; the runtime owns only what it owned at the entry or what was not data memory; the pool still set
-up; memory changed only in `Chg`. -/
-def RtN (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ σ' : RtState, RtAt x.rt σ' d.dmem ∧ PoolReady σ' x.T x.pool x.wp x.cell x.sc d.dmem ∧
-    SameOutside x.m0.dmem d.dmem (Chg x) ∧
-    (∀ a, σ'.own a → x.σ.own a ∨ Unm x.m0 a) ∧ LiveSwap x.σ σ' [] [blk g] ∧ blk g ∉ x.σ.live ∧
-    ∀ i < (g 50).toNat, x.σ.own (g 21 + BitVec.ofNat 64 i) ∨ Unm x.m0 (g 21 + BitVec.ofNat 64 i)
+/-- **From the first `do_reserve_and_handle` on**: the runtime at some later state, the proof's `Vec` with
+capacity ghost 50 and pointer ghost 21. -/
+def RtN (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop := ∃ σ' : RtState, RtB x σ' ⟨g 50, g 21⟩ d
 
 /-- At `c0`. -/
 def P0 (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop := d.df = false ∧ Base x g ∧ Rt0 x d
