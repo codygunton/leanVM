@@ -408,16 +408,17 @@ theorem ok_vec2 :
   heavy_decide
 
 /-- `Prediction::args`' results: the seeds' table's four words at frame offset 192. -/
-def argsRes : List (Nat × Nat × Nat) := [(0, 192, 61), (0, 200, 62), (0, 208, 63), (0, 216, 64)]
+@[expose] def argsRes : List (Nat × Nat × Nat) := [(0, 192, 61), (0, 200, 62), (0, 208, 63), (0, 216, 64)]
 
 /-- The bytes `Prediction::args` writes: its result. -/
-def argsLim : List (Nat × Nat × Nat) := [(0, 192, 224)]
+@[expose] def argsLim : List (Nat × Nat × Nat) := [(0, 192, 224)]
 
 theorem ok_preArgs :
     callOk2 [] [] argsRes preArgs postArgs 16 wPreArgs.S0 lim0 argsLim [] = true ∧
     (preArgs.dirty ++ lim0 ++ argsLim).all (covered [] (exOf [] argsRes) preArgs postArgs) = true ∧
     wPreArgs.S0.reg .rsp = some (.ptr 0 0) ∧ wPreArgs.S0.reg .rdi = some (.ptr 0 192) ∧
-    wPreArgs.S0.reg .rsi = some (.ptr 9 0) ∧ wPreArgs.S0.reg .rdx = some (.var 30) := by
+    wPreArgs.S0.reg .rsi = some (.ptr 9 0) ∧ wPreArgs.S0.reg .rdx = some (.var 30) ∧
+    writesWithin wPreArgs.S0 lim0 = true := by
   heavy_decide
 
 theorem ok_postArgs : loopEdge postArgs group0 wPostArgs.S1 = true := by

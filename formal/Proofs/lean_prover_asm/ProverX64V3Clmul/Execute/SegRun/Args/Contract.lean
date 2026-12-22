@@ -144,9 +144,8 @@ structure ArgsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (p : P
   outStack : Apart (reg m .rdi) 32 (rspOf m - BitVec.ofNat 64 (S + argsFrame)) (S + argsFrame + 8)
   outOwn : NotOwned σ [(reg m .rdi, 32)]
   outGot : GotApart (reg m .rdi) 32
-  outLive : ∀ b ∈ σ.live, Apart b.1 b.2 (reg m .rdi) 32
   outPred : Apart (reg m .rdi) 32 (reg m .rsi) predBytes
-  outArgs : Apart (reg m .rdi) 32 ha.ptr (argBytes * p.args.length)
+  outArgs : ∀ i < argBytes * p.args.length, ¬ InRange (reg m .rdi) 32 (ha.ptr + BitVec.ofNat 64 i)
   table : ArgsArea S σ m (addrOf emptyTableLabel) 32
   tableWords : WordAt m.dmem (addrOf emptyTableLabel) 8 (addrOf emptyGroupLabel).toNat ∧
     ∀ i < 3, WordAt m.dmem (addrOf emptyTableLabel + BitVec.ofNat 64 (8 * (i + 1))) 8 0
