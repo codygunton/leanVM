@@ -37,7 +37,7 @@ open NativeRustcX64 LeanVM.Parameters LeanVM.Semantics LeanVM.Prover LeanVM.Prot
 open ProverAsm.Runtime
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Build.X64
 open ProverAsm.Contract.Layout ProverAsm.Contract.Bus.Callees
-open ProverAsm.Statement (TablesAt TableAt BufAt tableAlign tableRegions RodataSafe stackOf)
+open ProverAsm.Statement (TablesAt TableAt BufAt tableAlign tableRegions vtableRegions RodataSafe stackOf)
 open ProverAsm.Witness.Commit (Ent storeAll LayOk holdsAt_storeAll mapped_of mapped_at noWrap_of wordOf_at
   wordOf_base add_ofNat_add rt w z gotSlots_at gotWords_of gotApart_at mapped_inRange vtEnts
   vtablesAt_ents rcW rcW_eq length_rcW usizeAt_of OffStackD sc scr mapped_cell poolLay staticLay statics_in
@@ -200,10 +200,10 @@ instance (priority := high) labelsB : Kraken.Labels where
     else if l ∈ allTables.map (·.1) then Int64.ofNat (tabAddr ((allTables.map (·.1)).idxOf l))
     else 0
 
-/-- The read-only data `BuildPre` keeps apart: the tables, the round constants, `g_powers`' constant,
-`GLOBAL_PANIC_COUNT` and `g_pow`'s `TABLES`. -/
+/-- The read-only data `BuildPre` keeps apart: the tables, the jobs' vtables, the round constants, `g_powers`'
+constant, `GLOBAL_PANIC_COUNT` and `g_pow`'s `TABLES`. -/
 def roB : List (BitVec 64 × Nat) :=
-  tableRegions allTables ++ [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize),
+  tableRegions allTables ++ vtableRegions buildVtables ++ [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize),
     (addrOf gPowersConst, 16), (ProverAsm.Statement.TranscriptTier.panicCountAddr, 8), (addrOf gPowTablesLabel, 56)]
 
 theorem gotAddr_B : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (0 + 8 * runtimeSyms.idxOf l) := by
@@ -223,6 +223,17 @@ theorem addr_gpt : addrOf gPowTablesLabel = (0x7000 : BitVec 64) := by heavy_dec
 theorem tab_ok : ∀ i (h : i < allTables.length),
     (Kraken.label! allTables[i].1).toBitVec = BitVec.ofNat 64 (tabAddr i) ∧ 0x80000 ≤ tabAddr i ∧
       tabAddr i + allTables[i].2.length ≤ 0xE0000 ∧ tabAddr i % tableAlign allTables[i].1 = 0 := by
+  heavy_decide
+
+/-- The vtables' regions in the witness. -/
+def vtB : List (BitVec 64 × Nat) :=
+  [(0x90000, 48), (0x90040, 48), (0x90080, 48), (0x900C0, 48), (0x90100, 48),
+    (0x92000, 48), (0x92040, 48), (0x92080, 48), (0x920C0, 48), (0x92100, 48),
+    (0x91000, 56), (0x91040, 56), (0x91080, 56), (0x910C0, 56), (0x91100, 56), (0x93000, 40)]
+
+/-- The vtables: the build's jobs' at `0x90000`, the tables' at `0x91000`, the fills' at `0x92000`, `0x40` apart;
+`TABLES`' initializer's at `0x93000`. -/
+theorem vt_B : vtableRegions buildVtables = vtB := by
   heavy_decide
 
 theorem jobVt_ok : ∀ i < buildJobVtables.length,
@@ -609,6 +620,8 @@ theorem exec_sB : proveBuildLoc.exec sB = ex := by
   rw [wordOf_ws (b := off rsp 192) h_fr1 24 ex.toNat (by decide) (by decide) (by decide) (by decide)]
   decide
 
+theorem blocks_sB : proveBuildLoc.blocks sB = bk := rfl
+
 /-- The arguments hold in a memory holding the input regions' bytes. -/
 theorem at_of (d : DataMem) (hpg : HoldsAt d pg (pgWs.flatMap w)) (hins : HoldsAt d ins (z 48))
     (hex : HoldsAt d ex (execWs.flatMap w)) (hbc : HoldsAt d bc (z 8)) (hbk : HoldsAt d bk (bkWs.flatMap w))
@@ -705,18 +718,23 @@ theorem frameMapped : Mapped dmB rsp 2888 :=
   mapped_append (mapped_append (mapped_of h_fr1 2432 (by rw [length_ws]; decide))
     (mapped_of h_lay 208 (by rw [length_ws]; decide))) (mapped_of h_fr2 248 (by simp))
 
-/-- What the fragment writes besides the stack: the frame's slots, no freed block, `IN_TASK`. -/
-theorem writesB : proveBuildLoc.frame sB ++ argsB.taken ++ [(0x37000 + 0x2000, 1)] =
-    [(0x100000, 472), (0x1001E0, 2408), (0x39000, 1)] := by
+/-- What the fragment writes besides the stack: the frame's slots, no freed block, `IN_TASK`; and what it reads
+while it writes: the execution, the `Blocks`. -/
+theorem writesB : proveBuildLoc.frame sB ++ argsB.taken ++ [(0x37000 + 0x2000, 1)] ++
+    buildReads proveBuildLoc sB ++ vtableRegions buildVtables =
+    [(0x100000, 472), (0x1001E0, 2408), (0x39000, 1), (ex, 296), (bk, 24)] ++
+      vtB := by
   have ht : argsB.taken = [] := by simp [BuildArgs.taken, argsB]
-  rw [ht]
+  rw [ht, buildReads, exec_sB, blocks_sB, vt_B]
   decide
 
 theorem frameB : FragmentFrame σB 0x4000 0x5000 0x6000 1 scr 8 2888
-    (proveBuildLoc.frame sB ++ argsB.taken ++ [(0x37000 + 0x2000, 1)]) sB := by
+    (proveBuildLoc.frame sB ++ argsB.taken ++ [(0x37000 + 0x2000, 1)] ++
+      buildReads proveBuildLoc sB ++ vtableRegions buildVtables) sB := by
   refine ⟨by decide, noWrap_of (by decide), frameMapped, fun i hi ↦ ?_,
     by rw [addr_topology]; exact noWrap_of (by decide), ?_,
-    gotApart_at gotAddr_B (by rw [rsp8]; decide) (by decide) (Or.inl (by rw [rsp8]; decide))⟩
+    gotApart_at gotAddr_B (by rw [rsp8]; decide) (by decide) (Or.inl (by rw [rsp8]; decide)),
+    fun p hp ↦ notScB (by have := inRange_bound rsp8 hp (by decide); omega)⟩
   · have hq : (off (rspOf sB - BitVec.ofNat 64 8) i).toNat = 0xFFFF8 + i := toNat_off rsp8 i (by omega)
     exact ⟨fun h ↦ h, notScB (by omega)⟩
   · rw [writesB]
@@ -785,6 +803,7 @@ theorem regionsB (m : MachineData) (S : Nat) (rs : List (BitVec 64 × Nat))
 started thread. -/
 theorem build_pre :
     BuildPre rt 8 σB 1 0x4000 0x5000 0x6000 0x37000 0x38000 0x2000 scr proveBuildLoc argsB sB := by
+  have ht : argsB.taken = [] := by simp [BuildArgs.taken, argsB]
   refine ⟨rfl, by decide, frameB, rtPreB sB 8 rfl stackB (gotOffStackB sB 8 (by decide) (by decide)), poolReadyB,
     liveInB, mapped_of h_tls 16 (by decide), wordAt_z h_tls 8 8 (by decide) rfl, wordAt1 h_intask,
     at_of dmB h_pg h_ins h_ex h_bc h_bk h_lay,
@@ -794,13 +813,18 @@ theorem build_pre :
       (agreeB hd h_bc 8 (List.length_replicate ..) (by decide))
       (agreeB hd h_bk 24 (by rw [length_ws]; rfl) (by decide))
       (agreeB hd h_lay 208 (by rw [length_ws]; decide) (by decide)),
-    inputsB, ?_, ?_, ?_, ?_, tablesRcB sB rfl 8 _ (fun _ h ↦ h) (Or.inl (by decide)), rcAtB, gpowB,
+    inputsB, ?_, ?_, ?_, ?_, ?_, tablesRcB sB rfl 8 _ (fun _ h ↦ h) (Or.inl (by decide)), rcAtB, gpowB,
     by rw [addr_gpow]; decide, vtablesB, tableVtablesAtB, fillVtablesB, gPowInitB, gPowTablesB,
     by rw [addr_gpt]; unfold OffStack NoWrap Apart; decide, ?_, panicB, rodataB⟩
-  all_goals rw [show argsB.taken ++ traceBlocks sB.dmem (off (proveBuildLoc.exec sB) 56) = [(bc, 4)] by
-    rw [traceBlocksB, show argsB.taken = [] by simp [BuildArgs.taken, argsB], List.nil_append]]
+  all_goals try rw [traceBlocksB]
+  all_goals try rw [ht]
+  all_goals try rw [buildReads]
+  all_goals try rw [exec_sB]
+  all_goals try rw [blocks_sB]
+  all_goals try rw [vt_B]
   · exact fun b hb ↦ hb
   · exact regionsB sB 8 _ (by decide) (by decide) (by decide)
+  · exact regionsApart_of _ _ (by decide)
   · exact regionsApart_of _ _ (by decide)
   · exact scratchPre _ (by decide)
   · rw [addr_gpt]
