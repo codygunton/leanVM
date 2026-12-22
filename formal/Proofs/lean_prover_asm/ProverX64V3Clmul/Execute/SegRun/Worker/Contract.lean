@@ -210,7 +210,7 @@ structure SegWalkPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (
   cells : ∀ k < pageCells * n, segReads x.2.2.1 k = true →
     CellAt m.dmem (cellAddr pg k) (x.1.1.cells k)
   wOk : ∀ p, WalkW m bl x.2.2.1 pg n p → ¬ σ.own p ∧ ¬ scratchRet m S p ∧ ¬ K.reads p ∧
-    (∀ b ∈ σ.live, b ∉ bl → ¬ InRange b.1 b.2 p) ∧
+    (∀ b ∈ σ.live, b ∉ bl → (∃ i < n, b.1 = pg i) ∨ ¬ InRange b.1 b.2 p) ∧
     (∀ k < pageCells * n, segReads x.2.2.1 k = true → segOwn x.2.2.1 k = false →
       ¬ InRange (cellAddr pg k) cellBytes p)
   wGot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ WalkW m bl x.2.2.1 pg n (gotAddr l + BitVec.ofNat 64 i)
