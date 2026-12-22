@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.WalkMem.E2.FieldLimbs.Entry
 public import ProverX64V3Clmul.Execute.WalkMem.ErrCall
 public import ProverX64V3Clmul.Execute.WalkMem.E2.Model
+public import ProverX64V3Clmul.Execute.WalkMem.StepTrans
 
 /-!
 # `walk::<Mem>`'s `FieldLimbs` handler (x86-64): the value's cell past `MAX_CELLS`
@@ -182,7 +183,7 @@ theorem err_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.
     have hs3 : SameOutside st2.data.dmem st3.data.dmem (limW env2 [(1, 0, 104)]) :=
       hm3.sameOutside_within hwf2 hww3
     have hmemR : (c.res, walkResBytes) ∈ c.fixedRegs := by simp [Ctx.fixedRegs]
-    have hnwR := hon2.fixed_noWrap hmemR
+    have hnwR : NoWrap c.res walkResBytes := hon2.fixed_noWrap hmemR
     have hres : ∀ p, limW env2 [(1, 0, 104)] p → InRange c.res walkResBytes p := by
       rintro p ⟨q, hq, b, sz, hb, h1, h2⟩
       rw [List.mem_singleton.mp hq] at hb h1 h2
