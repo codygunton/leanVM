@@ -229,12 +229,12 @@ theorem wG_S2 : wG.S2.mem = [⟨0, 976, 8, spS⟩, ⟨0, 752, 8, .load 6 0 8⟩,
 
 /-- **After `StepLimit`'s `ExecError::new`** (7951): the error's 104 bytes copied from the slot
 `144` (region `0`'s `152`) to the result (`.LBB484_1056`), then the error exit (7658). -/
-theorem wErrS_leaf : copiesFrom wErrS.S0.mem 1 104 152 = true ∧
+theorem wErrS_leaf : copiesAt wErrS.S0.mem 1 0 104 152 = true ∧
     writesWithin wErrS.S0 [(1, 0, 104)] = true ∧ wErrS.S0.reg .rsp = some (.ptr 0 8) := by
   heavy_decide
 
 /-- **After `HaltOutsideMain`'s `ExecError::new`** (8018): as `wErrS_leaf`. -/
-theorem wErrH_leaf : copiesFrom wErrH.S0.mem 1 104 152 = true ∧
+theorem wErrH_leaf : copiesAt wErrH.S0.mem 1 0 104 152 = true ∧
     writesWithin wErrH.S0 [(1, 0, 104)] = true ∧ wErrH.S0.reg .rsp = some (.ptr 0 8) := by
   heavy_decide
 

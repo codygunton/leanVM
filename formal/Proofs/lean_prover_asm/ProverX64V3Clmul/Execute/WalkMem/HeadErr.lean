@@ -47,7 +47,7 @@ theorem head_err (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.
     {t : Nat} (ht : t < 2 ^ 32) (htag : ∀ j < 4, findWrite 0 (472 + j) S.mem = some (.lit t, j))
     (h5 : t ≠ 5) {S' : SState}
     (hw' : run ExecuteMem.code jt [7658] i (handlerS [] [] [] []) = some [⟨[], S', .at 7658⟩])
-    (hleaf : copiesFrom S'.mem 1 104 152 = true ∧ writesWithin S' [(1, 0, 104)] = true ∧
+    (hleaf : copiesAt S'.mem 1 0 104 152 = true ∧ writesWithin S' [(1, 0, 104)] = true ∧
       S'.reg .rsp = some (.ptr 0 8))
     (hfail : ∃ e, walk c.plan c.stop s.ks s.mem s.r = .error e) {n : Nat} :
     Eventually (step1 Host.exe) (HeadGoal k c a L n) st1 := by
@@ -160,8 +160,9 @@ theorem head_err (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.
     H.acc.step hon0 hstep3,
     ErrAt.of_copy hnew (by rw [hrdi]; exact htag2) h5 fun j hj ↦ ?_, ⟨e, H.rel.1.symm.trans he⟩,
     hfresh⟩
-  rw [Match.copy_bytes hm3 hcopy hb1₂ (by decide) hmap j hj, hrdi, c.slot_add 144 j,
-    Env.base_eq hb0₂]
+  have hc := Match.copy_bytes hm3 hcopy hb1₂ (by decide) hmap j hj
+  rw [Nat.zero_add] at hc
+  rw [hc, hrdi, c.slot_add 144 j, Env.base_eq hb0₂]
   rfl
 
 end
