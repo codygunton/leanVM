@@ -203,6 +203,34 @@ def walkConsts [Kraken.Labels] : List Region :=
     [(addrOf Field.Inv.frobLabel, 6144), (addrOf Hints.vtableLabel + 32#64, 8)] ++
     SegWalk.segPoolRegions ++ [(addrOf emptyGroupLabel, 16)]
 
+/-- `walk::<Segment>`'s jump tables: the hint loop's (`.LJTI520_0`, 16 entries, `RHint`'s order)
+and the opcode dispatch's (`.LJTI520_1`, 6 entries, `Op`'s order). -/
+def segJtLabel : Nat → Label
+  | 0 => ".LJTI520_0"
+  | _ => ".LJTI520_1"
+
+/-- Table `t`'s targets, the ingested labels of `.LJTI520_<t>`'s entries (`.LBB520_<n>` is
+`.LSegmentsSegment_<n>`): `FrameAddress`, `AllocFrames`, `Alloc`, `AllocDyn`, `AllocArm`,
+`CellAddress`, `WitnessStack`, `WitnessHeap`, `Log2Ceil`, `BitDecompose`, `BitDecomposeExp`,
+`DigitDecomposeExp`, `WindowsExp`, `FieldLimbs`, `Inverse`, `Print`; `Xor` and `Mul`, `Set`,
+`Deref`, `Jump`, `Keccak`. -/
+def segJtTargets : Nat → List Label
+  | 0 => [32, 125, 76, 87, 52, 132, 146, 92, 180, 68, 173, 45, 60, 138, 38, 77].map
+      fun n ↦ s!".LSegmentsSegment_{n}"
+  | _ => [809, 809, 838, 829, 855, 845].map fun n ↦ s!".LSegmentsSegment_{n}"
+
+/-- The jump tables' regions, `4` bytes an entry. -/
+def segJtRegions [Kraken.Labels] : List Region :=
+  [(addrOf (segJtLabel 0), 4 * (segJtTargets 0).length),
+    (addrOf (segJtLabel 1), 4 * (segJtTargets 1).length)]
+
+/-- **The jump tables in `d`**: table `t`'s entry `j`, the `i32` at its label plus `4 j`, is its
+target's offset from the table. -/
+def SegJtAt [Kraken.Labels] (d : DataMem) : Prop :=
+  ∀ t < 2, ∀ j (hj : j < (segJtTargets t).length), ∃ v : BitVec 32,
+    WordAt d (addrOf (segJtLabel t) + BitVec.ofNat 64 (4 * j)) 4 v.toNat ∧
+      addrOf (segJtLabel t) + v.signExtend 64 = (Kraken.label! (segJtTargets t)[j]).toBitVec
+
 /-- **`walk::<Segment>`'s precondition**, the runtime at `σ` with `S` bytes of stack, from the
 state `x` to `stop`: RDI the result's bytes, RSI the plan, RDX the segment, RCX the run, R8 the
 Keccak steps, R9 the stop (`StopAt`); the objects hold `x` (`ObjsAt`) and own the live blocks
@@ -274,6 +302,11 @@ structure SegWalkPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (
   /-- The read-only data (`walkConsts`) is none of what the walk writes, the page pointers, the
   pages (`WalkT`) or the shared reads. -/
   roApart : ∀ r ∈ walkConsts, ∀ p, InRange r.1 r.2 p → ¬ WalkT m bl x.2.2.1 pg pgt n p ∧ ¬ K.reads p
+  /-- The jump tables (`SegJtAt`): read-only data off the stack, none of what the walk writes, the
+  page pointers, the pages or the shared reads, off `TABLE` in either state. -/
+  jt : SegJtAt m.dmem ∧ ∀ r ∈ segJtRegions, Hints.ConstArea σ m S r.1 r.2 ∧ GotApart r.1 r.2 ∧
+    (∀ p, InRange r.1 r.2 p → ¬ WalkT m bl x.2.2.1 pg pgt n p ∧ ¬ K.reads p) ∧
+    ∀ tb, Hints.DlogTableAt σ m.dmem tb → Hints.OffTable tb [r]
   /-- The program's address `prog`, the plan's word at `72` (the prologue copies it to
   `88(%rsp)`), and the program's sites (`SitesAt`, which `ExecError::new` reads), their bytes
   (`sitesFoot`) none of the runtime's, of what the walk writes (`WalkW`), of `TABLE`'s memory in
