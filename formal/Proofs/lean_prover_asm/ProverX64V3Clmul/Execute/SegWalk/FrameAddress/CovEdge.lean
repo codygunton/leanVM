@@ -50,9 +50,9 @@ theorem out_gblock (H : HandlerPre c) {r : Region} (hr : r ∈ c.gh.blocks c.s.m
   have hd : List.Pairwise (fun a b : Region ↦ Apart a.1 a.2 b.1 b.2)
       ((((c.sa, segBytes) :: (c.ga, gpowBytes) :: (c.pgt, 8 * c.n) :: pageRegs c.pg c.n) ++
         c.h.blocks) ++ c.gh.blocks c.s.mem.g) := H.on.held.disj.2
-  exact not_out H (H.on.held.disj.1 r hm)
+  exact not_out H.toHFrame (H.on.held.disj.1 r hm)
     (fun i hi ho ↦ H.on.held.notOwned _ ⟨r, hm, ProverX64V3Clmul.Hints.inRange_off0 hi⟩ ho)
-    (below_of_window H (H.on.stack r hm))
+    (below_of_window H.toHFrame (H.on.stack r hm))
     (fun r' hr' ↦ ((List.pairwise_append.1 hd).2.2 r' (by
       rcases List.mem_append.1 hr' with h | h <;> simp [h]) r hr).symm)
     (fun x hx ↦ by rw [List.mem_singleton.1 hx]; exact H.on.held.offTable r hm)
@@ -146,7 +146,7 @@ theorem first_facts (H : HandlerPre c) :
     apart_sub' hnw hle (by decide) (ProverX64V3Clmul.KeccakGkr.apart_symm (H.frame.seg _ hm)),
     apart_sub' hnw hle (by decide) (ProverX64V3Clmul.KeccakGkr.apart_symm
       ((List.pairwise_cons.1 H.on.held.disj.2).1 (c.ga, gpowBytes) (by simp))),
-    not_out_sub hle (out_ga H)⟩
+    not_out_sub hle (out_ga H.toHFrame)⟩
   have := hG.2.2.2.2.2.2 _ hi
   rw [getElem!_pos c.s.mem.g.first _ hi]
   simpa [firstOff] using this
