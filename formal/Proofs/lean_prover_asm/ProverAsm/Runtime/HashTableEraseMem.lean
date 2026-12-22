@@ -5,10 +5,6 @@ public import ProverAsm.Runtime.HashTableErase
 /-!
 # hashbrown's `erase` in memory
 
-- `RawTableAtBy size E d a ctrl t`: `RawTableAt` with each full bucket's entry stated by `E` (the
-  bucket's address, its key and value) rather than as exact bytes: for entries with padding, whose
-  bytes the code leaves unknown (the seeds' `(u32, Cell)`). `RawTableAt` is the case of `E` the
-  entry's bytes (`RawTableAt.toBy`, `RawTableAtBy.toAt`).
 - `RawTableAtBy.erase`, `RawTableAt.erase`: memory that held the table `t` holds `t.erase i` once its
   two control-byte stores (bucket `i`'s byte at `ctrl + i` and its mirror at
   `ctrl + mirrorPos mask i`, both `eraseCtrl`) are done and the header's `growth_left` and `items`
@@ -49,32 +45,6 @@ theorem full_of_erase {t : RawTable K V} {i j : Nat} (h : (t.erase i).Full j) : 
 end RawTable
 
 variable {K V : Type}
-
-/-- **Memory `d` holds the `RawTable` `t` at `a`**, its control bytes at `ctrl`, each full bucket's
-entry as `E` says of the bucket's `size` bytes. -/
-structure RawTableAtBy (size : Nat) (E : DataMem → BitVec 64 → K → V → Prop) (d : DataMem)
-    (a ctrl : BitVec 64) (t : RawTable K V) : Prop where
-  ptr : WordAt d a 8 ctrl.toNat
-  mask : WordAt d (a + 8#64) 8 t.mask
-  growth : WordAt d (a + 16#64) 8 t.growth
-  items : WordAt d (a + 24#64) 8 t.items
-  align : ctrl.toNat % 16 = 0
-  ctrlBytes : ∀ j < ctrlLen t.mask, d.get? (ctrl + BitVec.ofNat 64 j) = some (t.ctrl j)
-  elems : ∀ i ≤ t.mask, t.Full i → E d (bucketAt ctrl size i) (t.key i) (t.val i)
-
-/-- An entry given as its bytes `enc k v`. -/
-def bytesE (enc : K → V → List UInt8) (d : DataMem) (b : BitVec 64) (k : K) (v : V) : Prop :=
-  BytesAt d b (enc k v)
-
-theorem RawTableAt.toBy {size : Nat} {enc : K → V → List UInt8} {d : DataMem} {a ctrl : BitVec 64}
-    {t : RawTable K V} (h : RawTableAt size enc d a ctrl t) :
-    RawTableAtBy size (bytesE enc) d a ctrl t :=
-  ⟨h.ptr, h.mask, h.growth, h.items, h.align, h.ctrlBytes, h.elems⟩
-
-theorem RawTableAtBy.toAt {size : Nat} {enc : K → V → List UInt8} {d : DataMem}
-    {a ctrl : BitVec 64} {t : RawTable K V} (h : RawTableAtBy size (bytesE enc) d a ctrl t) :
-    RawTableAt size enc d a ctrl t :=
-  ⟨h.ptr, h.mask, h.growth, h.items, h.align, h.ctrlBytes, h.elems⟩
 
 open RawTable in
 /-- **The table after `erase i` in memory**: its header's `growth_left` and `items` written, bucket
