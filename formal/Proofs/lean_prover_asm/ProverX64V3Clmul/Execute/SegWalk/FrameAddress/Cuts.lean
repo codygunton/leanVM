@@ -116,8 +116,10 @@ def mkCut (i : Nat) (r : List (Nat × Nat)) (regs : List (Reg64 × Sym)) (ws : L
   dirty := dirtyRs
   ret := ret
 
-/-- `.LBB520_32`, the handler's entry: RDI the hint, R10 the segment. -/
-def entry : Cut2 := mkCut 269 rs [(.rsp, .ptr 0 8), (.rdi, .ptr 2 0), (.r10, .ptr 1 0)] words
+/-- `.LBB520_32`, the handler's entry: RDI the hint, R10 the segment; the call of
+`ExecError::new` returns to `281`. -/
+def entry : Cut2 :=
+  mkCut 269 rs [(.rsp, .ptr 0 8), (.rdi, .ptr 2 0), (.r10, .ptr 1 0)] words (ret := 281)
 
 /-- The product, the table covering `k`: RAX `fp + offset`, RCX the table, RSI `k / 64`, R10 the
 segment; the call of `insert` returns to `309`. -/

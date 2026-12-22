@@ -377,7 +377,7 @@ theorem SegOn.cacheInsert_post (O : SegOn rt S σ sa h s pg pgt ga n gh tb m)
           InRange x.1 x.2 p := by
       rcases hp with hp | ⟨y, rfl, b, hb, hpb⟩
       · exact ⟨(addrOf tableLabel, tableBytes), hT.2.1, fun r hr ↦ (H.offTable r hr).1, hp⟩
-      · exact ⟨b, hT.2.2.2.2.2.2.2.2.1 b (List.mem_cons_of_mem _ hb),
+      · exact ⟨b, hT.2.2.2.2.2.2.2.2.1.1 b (List.mem_cons_of_mem _ hb),
           fun r hr ↦ (H.offTable r hr).2 y rfl b hb, hpb⟩
     exact hag0 p (.inr (.inl hp))
       (fun hh ↦ not_inRange_of_apart' hnwS hxnw (hxS _ List.mem_cons_self) (hdr_seg hnwS hh) hpx)
