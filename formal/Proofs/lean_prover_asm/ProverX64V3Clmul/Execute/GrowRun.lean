@@ -5,7 +5,8 @@ public import ProverX64V3Clmul.Execute.Grow
 /-!
 # `Mem::grow`'s run (x86-64)
 
-The proof of `GrowSpec` (`Grow.lean`), from the walks there. The loop's states:
+What the proof of `GrowSpec` (`Grow.lean`) keeps along the run, and its entry and return; the calls
+are `GrowCall.lean` and `GrowStep.lean`, the loop and `grow_spec` `GrowLoop.lean`. The loop's states:
 
 - `Head`: at `.LMemGrow_2` (33), `n` pages pushed; `Carry` is what the run keeps.
 - `Store`: at `.LMemGrow_5` (26), the next page `p` allocated, the table with room for it.
@@ -86,6 +87,8 @@ structure Carry (rt : Runtime) (S : Nat) (σ0 : RtState) (h0 : VecHdr) (len0 : N
   memLive : ∀ b ∈ σ.live, Apart b.1 b.2 (reg m0 .rdi) memBytes
   blockStack : ∀ b ∈ h.block 8, Apart b.1 b.2 (rspOf m0 - BitVec.ofNat 64 (S + growFrame))
     (S + growFrame + 8)
+  blk : ∀ q, InRegions (h.block 8) q → FreshB σ0 h0 m0 q
+  pageNe : ∀ i (hi : i < ps.length), (ps[i], pageBytes) ∉ h.block 8
 
 end
 
@@ -199,7 +202,7 @@ end
 
 /-! ## The entry -/
 
-section
+public section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {h0 : VecHdr} {len0 : Nat}
   {m0 : MachineData}
 
@@ -239,7 +242,7 @@ theorem GrowPre.wf (h : GrowPre rt S σ0 h0 len0 m0) : (entEnv m0).WFRo := by
   have hms := h.memStack
   unfold NoWrap at hmnw hgnw
   unfold Apart at hms
-  rw [toNat_sub_of_le hT] at hms
+  rw [KeccakGkr.toNat_sub_of_le hT] at hms
   refine (Env.wf_of (env := entEnv m0) ⟨⟨(ProverX64V3Clmul.Runtime.StackOk.mono h.rt.1
     (by unfold growFrame; omega)).2.2, frame_noWrap (ProverX64V3Clmul.Runtime.StackOk.mono h.rt.1
     (by unfold growFrame; omega))⟩, ⟨h.mem, h.memNoWrap⟩, ⟨hgw.1, hgnw⟩, trivial⟩ ?_).toWFRo
@@ -286,7 +289,7 @@ theorem carry_entry (h : GrowPre rt S σ0 h0 len0 m0) {Sy : SState} {d : Machine
   have hms := h.memStack
   unfold NoWrap at hmnw
   unfold Apart at hms
-  rw [toNat_sub_of_le hT] at hms
+  rw [KeccakGkr.toNat_sub_of_le hT] at hms
   unfold growFrame memBytes at *
   -- A byte the walk did not write keeps its value.
   have hsame : ∀ p, ¬ (((rspOf m0).toNat - 40 ≤ p.toNat ∧ p.toNat < (rspOf m0).toNat) ∨
@@ -338,7 +341,9 @@ theorem carry_entry (h : GrowPre rt S σ0 h0 len0 m0) {Sy : SState} {d : Machine
       pagesFresh := fun i hi ↦ absurd hi (Nat.not_lt_zero _)
       memOwn := h.memOwn
       memLive := h.memLive
-      blockStack := h.blockStack }
+      blockStack := h.blockStack
+      blk := fun q hq ↦ .inr (.inr hq)
+      pageNe := fun i hi ↦ absurd hi (Nat.not_lt_zero _) }
   · rcases hp with hp | hp
     · exact hp
     · rcases ent_written h hmem hp with h1 | h1
@@ -369,7 +374,7 @@ theorem carry_entry (h : GrowPre rt S σ0 h0 len0 m0) {Sy : SState} {d : Machine
     have hbm := h.memLive _ ((h.live _ hb).1)
     unfold NoWrap at hnw
     unfold Apart at hbs hbm
-    rw [toNat_sub_of_le h.T] at hbs
+    rw [KeccakGkr.toNat_sub_of_le h.T] at hbs
     dsimp only at hbs hbm hnw
     obtain ⟨x, hx⟩ := Option.isSome_iff_exists.mp (hmap i (by omega))
     simp only [NativeRustcX64.bytesOf, List.getElem_map, List.getElem_range, hx, Option.getD_some]
@@ -480,7 +485,7 @@ theorem GrowPre.gg_off (h : GrowPre rt S σ0 h0 len0 m0) {p : BitVec 64} (hg : G
     have hmnw := h.memNoWrap
     unfold Apart at hms
     unfold NoWrap at hmnw
-    rw [toNat_sub_of_le hT] at hms
+    rw [KeccakGkr.toNat_sub_of_le hT] at hms
     rw [inRange_iff (by unfold memBytes at hmnw; omega)] at hg
     rw [scratchRet_iff hT htop] at hp
     unfold memBytes at *
@@ -489,7 +494,7 @@ theorem GrowPre.gg_off (h : GrowPre rt S σ0 h0 len0 m0) {p : BitVec 64} (hg : G
     have hnw := (h.live b hb).2.2
     unfold Apart at hbs
     unfold NoWrap at hnw
-    rw [toNat_sub_of_le hT] at hbs
+    rw [KeccakGkr.toNat_sub_of_le hT] at hbs
     rw [inRange_iff hnw] at hg
     rw [scratchRet_iff hT htop] at hp
     omega
@@ -523,9 +528,9 @@ theorem GrowPre.rtPre (h : GrowPre rt S σ0 h0 len0 m0) {σ : RtState} {W : BitV
   · have := h.rt.1.2.2 i (by unfold growFrame; omega)
     rwa [show rspOf m0 - BitVec.ofNat 64 (S + growFrame) + BitVec.ofNat 64 i =
       rspOf d - BitVec.ofNat 64 S + BitVec.ofNat 64 i from BitVec.eq_of_toNat_eq (by
-        rw [toNat_add_of_lt (by rw [toNat_sub_of_le h.T]; unfold growFrame; omega),
-          toNat_add_of_lt (by rw [toNat_sub_of_le (by omega)]; omega), toNat_sub_of_le h.T,
-          toNat_sub_of_le (by omega), hr']
+        rw [toNat_add_of_lt (by rw [KeccakGkr.toNat_sub_of_le h.T]; unfold growFrame; omega),
+          toNat_add_of_lt (by rw [KeccakGkr.toNat_sub_of_le (by omega)]; omega), KeccakGkr.toNat_sub_of_le h.T,
+          KeccakGkr.toNat_sub_of_le (by omega), hr']
         unfold growFrame
         omega)] at this
   · have hp0 := h.scratchRet_sub hr hp
@@ -560,6 +565,7 @@ theorem Carry.extend (h : GrowPre rt S σ0 h0 len0 m0) {n : Nat} {σ σ' : RtSta
     (hfresh : ∀ b ∈ σ'.live, b ∉ σ0.live → ∀ i < b.2, FreshB σ0 h0 m0 (b.1 + BitVec.ofNat 64 i))
     (hpf : ∀ i (hi : i < ps'.length), ps.length ≤ i → ∀ j < pageBytes,
       FreshB σ0 h0 m0 (ps'[i] + BitVec.ofNat 64 j))
+    (hpne : ∀ i (hi : i < ps'.length), ps.length ≤ i → (ps'[i], pageBytes) ∉ hv.block 8)
     (hown : NotOwned σ' [(reg m0 .rdi, memBytes)])
     (hmemLive : ∀ b ∈ σ'.live, Apart b.1 b.2 (reg m0 .rdi) memBytes) :
     Carry rt S σ0 h0 len0 m0 n σ' hv ps' d2 := by
@@ -597,15 +603,17 @@ theorem Carry.extend (h : GrowPre rt S σ0 h0 len0 m0) {n : Nat} {σ σ' : RtSta
       pagesFresh := fun i hi' j hj ↦ ?_
       memOwn := hown
       memLive := hmemLive
-      blockStack := c.blockStack }
+      blockStack := c.blockStack
+      blk := c.blk
+      pageNe := fun i hi' ↦ ?_ }
   · have hfr := h.frame
     simp only [saved, List.mem_cons, List.not_mem_nil, or_false] at hx
-    rw [inRange_iff (by rw [toNat_sub_of_le (by omega)]; omega), toNat_sub_of_le (by omega),
+    rw [inRange_iff (by rw [KeccakGkr.toNat_sub_of_le (by omega)]; omega), KeccakGkr.toNat_sub_of_le (by omega),
       BitVec.add_assoc, ← BitVec.ofNat_add,
       toNat_add_of_lt (by rw [hfr]; rcases hx with rfl | rfl | rfl | rfl | rfl <;> dsimp only <;> omega),
       hfr]
     rcases hx with rfl | rfl | rfl | rfl | rfl <;> dsimp only <;> omega
-  · rw [inRange_iff (by rw [toNat_sub_of_le (by omega)]; omega), toNat_sub_of_le (by omega),
+  · rw [inRange_iff (by rw [KeccakGkr.toNat_sub_of_le (by omega)]; omega), KeccakGkr.toNat_sub_of_le (by omega),
       toNat_add_of_lt (by omega)]
     omega
   · simp only [NativeRustcX64.bytesOf, List.length_map, List.length_range] at hi
@@ -633,6 +641,11 @@ theorem Carry.extend (h : GrowPre rt S σ0 h0 len0 m0) {n : Nat} {σ σ' : RtSta
       rw [he]
       exact c.pagesFresh i hi j hj
     · exact hpf i hi' (by omega) j hj
+  · by_cases hi : i < ps.length
+    · obtain ⟨hi'', he⟩ := hps i hi
+      rw [he]
+      exact c.pageNe i hi
+    · exact hpne i hi' (by omega)
 
 /-- A byte of a block handed out during the run is off the entry's stack. -/
 theorem GrowPre.fresh_off (h : GrowPre rt S σ0 h0 len0 m0) {q : BitVec 64}
@@ -655,7 +668,7 @@ theorem Carry.tracked_off (h : GrowPre rt S σ0 h0 len0 m0) {n : Nat} {σ : RtSt
   have hms := h.memStack
   unfold NoWrap memBytes at hmnw
   unfold Apart at hms
-  rw [toNat_sub_of_le h.T] at hms
+  rw [KeccakGkr.toNat_sub_of_le h.T] at hms
   -- Off the calls' stack: a byte of the entry's stack above the frame's base, or off the entry's.
   have hoff : ∀ q, (¬ scratchRet m0 (S + growFrame) q ∨ (rspOf m0).toNat - 40 ≤ q.toNat) →
       ¬ scratchRet d1 S q := fun q hq hs ↦ by
@@ -686,7 +699,7 @@ theorem Carry.tracked_off (h : GrowPre rt S σ0 h0 len0 m0) {n : Nat} {σ : RtSt
   rcases hq with hq | hq | hq | ⟨b, hb, hq⟩ | ⟨i, hi, hq⟩
   · -- The pushes and the return address.
     have hin : scratchRet m0 (S + growFrame) q := by
-      rw [inRange_iff (by rw [toNat_sub_of_le (by omega)]; omega), toNat_sub_of_le (by omega)] at hq
+      rw [inRange_iff (by rw [KeccakGkr.toNat_sub_of_le (by omega)]; omega), KeccakGkr.toNat_sub_of_le (by omega)] at hq
       rw [scratchRet_iff h.T htop]
       unfold growFrame
       omega
@@ -695,7 +708,7 @@ theorem Carry.tracked_off (h : GrowPre rt S σ0 h0 len0 m0) {n : Nat} {σ : RtSt
       · exact h.rt.2.2.2.1 q hin h'
       · exact not_isNone_of_isSome (h.stack_mapped hin) h'
       · exact h.gg_off h' hin
-    · rw [inRange_iff (by rw [toNat_sub_of_le (by omega)]; omega), toNat_sub_of_le (by omega)] at hq
+    · rw [inRange_iff (by rw [KeccakGkr.toNat_sub_of_le (by omega)]; omega), KeccakGkr.toNat_sub_of_le (by omega)] at hq
       omega
   · exact hmem q (by
       rw [inRange_iff (by omega)] at hq
@@ -715,7 +728,7 @@ theorem Carry.tracked_off (h : GrowPre rt S σ0 h0 len0 m0) {n : Nat} {σ : RtSt
     have hnw := (c.live b hb).2.2
     unfold Apart at hbs
     unfold NoWrap at hnw
-    rw [toNat_sub_of_le h.T] at hbs
+    rw [KeccakGkr.toNat_sub_of_le h.T] at hbs
     rw [inRange_iff hnw] at hq
     rw [scratchRet_iff h.T htop] at hs
     omega

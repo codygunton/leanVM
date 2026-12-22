@@ -108,8 +108,10 @@ def GrowSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 
 /-! ## The walks -/
 
-/-- The cuts: the loop's head (`.LMemGrow_2`, 33) and the store of a page (`.LMemGrow_5`, 26). -/
-def cuts : List Nat := [26, 33]
+/-- The cuts: the loop's head (`.LMemGrow_2`, 33), the store of a page (`.LMemGrow_5`, 26) and
+`calloc`'s failure (`.LMemGrow_7`, 45), whose call of `handle_alloc_error` pushes another return
+address than `grow_one`'s. -/
+def cuts : List Nat := [26, 33, 45]
 
 /-- At the entry: region 0 the frame (the calls' return slot, the pushes and the return address),
 region 1 the `Mem`'s first 744 bytes, region 2 `calloc`'s GOT slot. -/
@@ -121,6 +123,9 @@ def headS : SState := init [56] [(.rsp, .ptr 0 8), (.r13, .label "calloc")]
 
 /-- After `calloc` and after `grow_one`: the frame and the page table's header (R14). -/
 def postS : SState := init [56, 24] [(.rsp, .ptr 0 8), (.r14, .ptr 1 0), (.r13, .label "calloc")]
+
+/-- At `calloc`'s failure: the frame. -/
+def failS : SState := init [56] [(.rsp, .ptr 0 8)]
 
 /-- The table's slot at its length. -/
 def slotA : Sym := .bin .add .W64 (.load 1 8 8) (.bin .mul .W64 (.reg .r12) (.lit 8))
@@ -138,6 +143,7 @@ sym_walk wHead := run code (jumpTable code) cuts 33 headS
 sym_walk wPost := run code (jumpTable code) cuts 37 postS
 sym_walk wGrown := run code (jumpTable code) cuts 44 postS
 sym_walk wStore := run code (jumpTable code) cuts 26 storeS
+sym_walk wFail := run code (jumpTable code) cuts 45 failS
 
 public section
 
@@ -187,6 +193,8 @@ theorem store_regs : wStore.S1.reg .rsp = some (.ptr 0 8) ∧
 theorem store_regs' : wStore.S1.reg .rbp = some (.reg .rbp) ∧ wStore.S1.reg .rbx = some (.reg .rbx) ∧
     wStore.S1.reg .r14 = some (.ptr 1 0) ∧ wStore.S1.reg .r13 = some (.label "calloc") ∧
     wStore.S0.reg .rbp = some (.reg .rbp) := by decide +kernel
+
+theorem fail_rsp : wPost.S0.reg .rsp = some (.ptr 0 8) := by decide +kernel
 
 theorem entry_zero : entryOffset = 0 := by decide +kernel
 
