@@ -28,7 +28,7 @@ result's 32 bytes at RDI, the iterator, the stack's `8` bytes and the return add
 `c` and the reduction table pairwise apart.
 
 `NextPost`: the callee-saved registers, mapped memory and the direction flag kept; memory changed
-only on the stack's `8` bytes, the result, the iterator and what was not data memory; for `k < 64 P` the result `Some(item tab
+only on the stack's `8` bytes, the result and the iterator; for `k < 64 P` the result `Some(item tab
 c k)` (the tag `1` at `0`, the entry at `8`) and the iterator `FmAt … (k + 1)`, else `None` (the tag
 `0`).
 -/
@@ -87,7 +87,7 @@ structure NextPre [Kraken.Labels] (T cp : BitVec 64) (tab : List E) (c : E) (k :
 def NextPost (T cp : BitVec 64) (tab : List E) (c : E) (k : Nat) (m m' : MachineData) : Prop :=
   Saved m m' ∧ m'.df = m.df ∧
     SameOutside m.dmem m'.dmem (fun p ↦ scratch m 8 p ∨ InRange (reg m .rdi) 32 p ∨
-      InRange (reg m .rsi) 120 p ∨ (m.dmem.get? p).isNone) ∧
+      InRange (reg m .rsi) 120 p) ∧
     if k < 64 * (tab.length / 128) then
       WordAt m'.dmem (reg m .rdi) 8 1 ∧ EAt m'.dmem (reg m .rdi + 8#64) (item tab c k) ∧
         FmAt m'.dmem (reg m .rsi) T cp (tab.length / 128) c (k + 1)

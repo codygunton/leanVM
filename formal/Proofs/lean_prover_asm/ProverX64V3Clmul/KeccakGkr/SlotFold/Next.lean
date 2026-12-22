@@ -35,6 +35,10 @@ def NoOut : BitVec 64 → Prop := fun _ ↦ False
 /-- No heap. -/
 def NoH : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ ↦ False
 
+/-- The bytes `next` writes: its stack below RSP, the result and the iterator. -/
+abbrev Ar (m0 : MachineData) (p : BitVec 64) : Prop :=
+  scratch m0 8 p ∨ InRange (reg m0 .rdi) 32 p ∨ InRange (reg m0 .rsi) 120 p
+
 /-- The table's pairs. -/
 abbrev pairs (tab : List E) : Nat := tab.length / 128
 
@@ -58,6 +62,7 @@ structure PR [Kraken.Labels] (T cp : BitVec 64) (tab : List E) (k : Nat) (m0 : M
   df : d.df = m0.df
   keep : ∀ i, 8 ≤ i → i < 120 →
     d.dmem.get? (reg m0 .rsi + BitVec.ofNat 64 i) = m0.dmem.get? (reg m0 .rsi + BitVec.ofNat 64 i)
+  mem : SameOutside m0.dmem d.dmem (Ar m0)
 
 /-- Entry `k`'s two halves' indices in the table. -/
 abbrev loIdx (k : Nat) : Nat := 128 * (k / 64) + k % 64
@@ -73,6 +78,7 @@ structure PN [Kraken.Labels] (T cp : BitVec 64) (tab : List E) (c : E) (k : Nat)
   g22 : g 22 = T + BitVec.ofNat 64 (24 * hiIdx k)
   df : d.df = m0.df
   it : FmAt d.dmem (reg m0 .rsi) T cp (pairs tab) c (k + 1)
+  mem : SameOutside m0.dmem d.dmem (Ar m0)
 
 /-- **Before the reduction** (`aC`): `lo`'s limbs and the unreduced product's qwords. -/
 structure PA [Kraken.Labels] (T cp : BitVec 64) (tab : List E) (c : E) (k : Nat) (m0 : MachineData)
@@ -84,6 +90,7 @@ structure PA [Kraken.Labels] (T cp : BitVec 64) (tab : List E) (c : E) (k : Nat)
   vals : AVals g (ProverAsm.Mle.F192.ofE (tab.getD (loIdx k) 0))
     (mulUnreduced (ProverAsm.Mle.F192.ofE c) ((ProverAsm.Mle.F192.ofE (tab.getD (loIdx k) 0)).add
       (ProverAsm.Mle.F192.ofE (tab.getD (hiIdx k) 0))))
+  mem : SameOutside m0.dmem d.dmem (Ar m0)
 
 /-- The precondition's ranges, as numbers. -/
 structure Nums [Kraken.Labels] (T cp : BitVec 64) (tab : List E) (m0 : MachineData) : Prop where
@@ -392,10 +399,23 @@ theorem inLim_areas (hn : Nums T cp tab m0) {env : Env} {l : List (BitVec 64 × 
   · exact .inr (.inl ((inRange_num rfl hn.out).mpr ⟨by omega, by omega⟩))
   · exact .inr (.inr ((inRange_num rfl hn.it).mpr ⟨by omega, by omega⟩))
 
+/-- **A walk's writes keep `next`'s frame**: memory differs from the entry's only in `Ar`. -/
+theorem mem_step (hn : Nums T cp tab m0) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st : MachineState} {S : SState} {k' : Nat} {d : MachineData}
+    (hA : At2 k' m0 8 NoOut NoH A P g st) (hm0 : SameOutside m0.dmem st.data.dmem (Ar m0))
+    (hm : Match (A.envAt k' g st.data) S d) {l : List (BitVec 64 × Nat)}
+    (hr : (A.envAt k' g st.data).regions = [(rspOf m0 - 8#64, 16), (reg m0 .rdi, 32),
+      (reg m0 .rsi, 120), (addrOf nextTable, 16)] ++ l)
+    {lim : List (Nat × Nat × Nat)} (hw : writesWithin S lim = true)
+    (hl : ∀ q ∈ lim, (q.1 = 0 ∧ q.2.2 ≤ 8) ∨ (q.1 = 1 ∧ q.2.2 ≤ 32) ∨ (q.1 = 2 ∧ q.2.2 ≤ 120)) :
+    SameOutside m0.dmem d.dmem (Ar m0) := fun p hp ↦
+  (hm.sameOutside_within hA.wf hw p fun h ↦ hp (inLim_areas hn hr hl h)).trans (hm0 p hp)
+
 /-- **A `ret` leaf**: `next`'s return, its frame in the stack, the result and the iterator. -/
 theorem done_exit (hpre : NextPre T cp tab c k m0) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState} {S : SState} {k' : Nat}
-    (hA : At2 k' m0 8 NoOut NoH A P g st) (hm : Match (A.envAt k' g st.data) S st'.data)
+    (hA : At2 k' m0 8 NoOut NoH A P g st) (hm0 : SameOutside m0.dmem st.data.dmem (Ar m0))
+    (hm : Match (A.envAt k' g st.data) S st'.data)
     (hpc : st'.pc = Int64.ofBitVec ((Sym.var 16).eval (A.envAt k' g st.data)))
     {lim : List (Nat × Nat × Nat)} (hok : exitOk 8 A.toCut S (.var 16) lim = true)
     {l : List (BitVec 64 × Nat)}
@@ -409,16 +429,11 @@ theorem done_exit (hpre : NextPre T cp tab c k m0) {A : Cut2} {P : (Nat → BitV
         FmAt st'.data.dmem (reg m0 .rsi) T cp (pairs tab) c (k + 1)
       else WordAt st'.data.dmem (reg m0 .rdi) 8 0) :
     Done T cp tab c k m0 st' := by
-  obtain ⟨h1, h2, h3, h4⟩ := hA.exit hm hpc hok
-  refine ⟨h1, h2, h3, hdf, fun p hp ↦ h4 p fun h ↦ hp ?_, hpost⟩
-  rcases h with h | h | h | h
-  · rcases inLim_areas hpre.nums hr hl h with h | h | h
-    · exact .inl h
-    · exact .inr (.inl h)
-    · exact .inr (.inr (.inl h))
-  · exact h.elim
-  · exact h.elim
-  · exact .inr (.inr (.inr h))
+  obtain ⟨h1, h2, h3, -⟩ := hA.exit hm hpc hok
+  have hw : writesWithin S lim = true := by
+    simp only [exitOk, Bool.and_eq_true] at hok; exact hok.2
+  exact ⟨h1, h2, h3, hdf,
+    mem_step hpre.nums hA hm0 hm hr hw fun q hq ↦ hl q (List.mem_append_right _ hq), hpost⟩
 
 theorem addr_ofNat {env : Env} (p x : Sym) {i : Nat} (hx : x.eval env = BitVec.ofNat 64 i) :
     (addrS p x).eval env = p.eval env + BitVec.ofNat 64 (24 * i) := by
@@ -589,7 +604,8 @@ theorem to_rC (hpre : NextPre T cp tab c k m0) {k' : Nat} {S : SState} {st' : Ma
   · intro q hq; cases hq
   · exact hbd
   · exact hcv
-  · exact ⟨hk64, hlt, g18, g19, g20, hdf, hkeep⟩
+  · exact ⟨hk64, hlt, g18, g19, g20, hdf, hkeep, mem_step hn hA (SameOutside.refl _ _) hm entry_hr
+      (ProverX64V3Clmul.Field.Powers.edgeOkF_writes hok) hl'⟩
 
 omit [Host] in
 theorem pair_add (j i : Nat) :
@@ -769,7 +785,8 @@ theorem to_nC (hpre : NextPre T cp tab c k m0) {k' : Nat} {st' : MachineState}
     fun a h ↦ .inl (covered_all (fun _ _ ↦ rfl) hok.2.1 (h.elim id False.elim))
   have hdf : st'.data.df = m0.df := hm.df
   refine hA.nextF (B := nC) (σ := σF) (p := 4) (lim := [(0, 0, 8), (2, 32, 40)]) hm hpc hok.1
-    (fresh_nC hpre hlt (hA.kept.trans (hm.kept_ro hA.wf)) hr) ?_ hbd hcv ⟨hlt, g18, g21, g22, hdf, hit⟩
+    (fresh_nC hpre hlt (hA.kept.trans (hm.kept_ro hA.wf)) hr) ?_ hbd hcv
+    ⟨hlt, g18, g21, g22, hdf, hit, mem_step hn hA (SameOutside.refl _ _) hm entry_hr hw hl⟩
   intro q hq
   simp only [nC, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl
@@ -848,7 +865,8 @@ theorem edgeEntry (hpre : NextPre T cp tab c k m0) {k' : Nat}
     simp only [SBool.eval, Sym.eval, ap_and_self, cmp_eq, cmp_ult, decide_eq_true_eq, decide_eq_false_iff_not, Bool.not_eq_true', Bool.not_eq_false', Nat.not_lt, Bool.and_eq_true, BitVec.ofNat_eq_ofNat] at h1 h3
     have hk0 := hfront.mp h3
     have hP := hcl.mp h1
-    refine .done _ (.inl (done_exit hpre hA hm hpc ok_e_ret0.1 hr0 (hlim _ (by decide)) hm.df ?_))
+    refine .done _ (.inl (done_exit hpre hA (SameOutside.refl _ _) hm hpc ok_e_ret0.1 hr0
+      (hlim _ (by decide)) hm.df ?_))
     rw [if_neg (by omega)]
     exact tag_zero hm hb1 (by rw [ok_e_ret0.2]; decide)
   · -- the first pair
@@ -868,7 +886,8 @@ theorem edgeEntry (hpre : NextPre T cp tab c k m0) {k' : Nat}
     have hk0 : 0 < k := Nat.pos_of_ne_zero fun h ↦ h4 (hfront.mpr h)
     rw [hst hk0, hsp hk0] at h3
     have hP := hcl.mp h1
-    refine .done _ (.inl (done_exit hpre hA hm hpc ok_e_ret2.1 hr0 (hlim _ (by decide)) hm.df ?_))
+    refine .done _ (.inl (done_exit hpre hA (SameOutside.refl _ _) hm hpc ok_e_ret2.1 hr0
+      (hlim _ (by decide)) hm.df ?_))
     rw [if_neg (by omega)]
     exact tag_zero hm hb1 (by rw [ok_e_ret2.2]; decide)
   · -- the front's range out: the next pair
@@ -965,7 +984,7 @@ theorem edgeR (hpre : NextPre T cp tab c k m0) {k' : Nat}
     (hA : At2 k' m0 8 NoOut NoH rC (PR T cp tab k m0) g st) :
     Eventually (step1 Host.exe) (fun st ↦ ∃ g, At2 k' m0 8 NoOut NoH nC (PN T cp tab c k m0) g st)
       st := by
-  obtain ⟨hk64, hlt, g18, g19, g20, hdf0, hkeep0⟩ := hA.p
+  obtain ⟨hk64, hlt, g18, g19, g20, hdf0, hkeep0, hmem0⟩ := hA.p
   obtain ⟨h17, h5, h4⟩ := fixed_regs hA
   have hn := hpre.nums
   have h := hpre.it
@@ -1072,7 +1091,7 @@ theorem edgeR (hpre : NextPre T cp tab c k m0) {k' : Nat}
   have hdf : st'.data.df = m0.df := hm.df.trans hdf0
   refine .done _ ⟨g', hA.nextF (B := nC) (σ := σRn) (p := 4) (lim := [(2, 0, 48), (2, 96, 104)]) hm
     hpc hok.1 (fresh_nC hpre hlt (hA.kept.trans (hm.kept_ro hA.wf)) hr) ?_ hbd hcv
-    ⟨hlt, g'18, g'21, g'22, hdf, hit⟩⟩
+    ⟨hlt, g'18, g'21, g'22, hdf, hit, mem_step hn hA hmem0 hm hrA hw hl⟩⟩
   have hv' : (nC.envAt k' g' st'.data).vars = g' := rfl
   intro q hq
   simp only [nC, List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -1118,7 +1137,7 @@ theorem edgeN (hpre : NextPre T cp tab c k m0) {k' : Nat}
     (hA : At2 k' m0 8 NoOut NoH nC (PN T cp tab c k m0) g st) :
     Eventually (step1 Host.exe) (fun st ↦ ∃ g, At2 k' m0 8 NoOut NoH aC (PA T cp tab c k m0) g st)
       st := by
-  obtain ⟨hlt, g18, g21, g22, hdf0, hit0⟩ := hA.p
+  obtain ⟨hlt, g18, g21, g22, hdf0, hit0, hmem0⟩ := hA.p
   obtain ⟨h17, h5, h4⟩ := fixed_regs hA
   have hn := hpre.nums
   have hok := ok_n
@@ -1172,7 +1191,8 @@ theorem edgeN (hpre : NextPre T cp tab c k m0) {k' : Nat}
     fun a h ↦ .inl (covered_all (fun _ _ ↦ rfl) hok.2.1 (h.elim id False.elim))
   refine .done _ ⟨g', hA.nextF (B := aC) (σ := σA) (p := 6) (lim := [(1, 0, 8)]) hm hpc hok.1
     (fresh2_none (by decide)) (fun q hq ↦ by cases hq) hbd hcv'
-    ⟨hlt, g'18, hm.df.trans hdf0, it_keep hn hr (by decide) hso hit0, ?_⟩⟩
+    ⟨hlt, g'18, hm.df.trans hdf0, it_keep hn hr (by decide) hso hit0, ?_,
+      mem_step hn hA hmem0 hm hr hw (by decide)⟩⟩
   rw [← hlV, ← hhV, ← hcV]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [gv 25 _ rfl]; rfl
@@ -1190,7 +1210,7 @@ theorem edgeA (hpre : NextPre T cp tab c k m0) {k' : Nat}
     (hp : Placed KeccakGkr.Closure0Closure0Next.code k') {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k' m0 8 NoOut NoH aC (PA T cp tab c k m0) g st) :
     Eventually (step1 Host.exe) (Done T cp tab c k m0) st := by
-  obtain ⟨hlt, g18, hdf0, hit0, hvals⟩ := hA.p
+  obtain ⟨hlt, g18, hdf0, hit0, hvals, hmem0⟩ := hA.p
   obtain ⟨h17, h5, h4⟩ := fixed_regs hA
   have hn := hpre.nums
   let E := aC.envAt k' g st.data
@@ -1222,7 +1242,7 @@ theorem edgeA (hpre : NextPre T cp tab c k m0) {k' : Nat}
   have wr : ∀ (o : Nat) (v : Sym), (∀ i < 8, findWrite 1 (o + i) wA.S0.mem = some (v, i)) →
       o + 8 ≤ 32 → WordAt st'.data.dmem (reg m0 .rdi + BitVec.ofNat 64 o) 8 (v.eval E).toNat :=
     fun o v hf ho ↦ word_write hm hb1 ho hf
-  refine .done _ (done_exit hpre hA hm hpc hok hr (by decide) (hm.df.trans hdf0) ?_)
+  refine .done _ (done_exit hpre hA hmem0 hm hpc hok hr (by decide) (hm.df.trans hdf0) ?_)
   rw [if_pos hlt]
   refine ⟨htag.of_agree fun i hi ↦ hso _ fun hx ↦ ?_, ⟨?_, ?_, ?_⟩,
     it_keep hn hr (by decide) hso hit0⟩
