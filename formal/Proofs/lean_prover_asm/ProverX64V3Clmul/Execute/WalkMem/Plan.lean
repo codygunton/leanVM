@@ -65,34 +65,40 @@ def markWord : Option Nat → Nat
   | none => 2 ^ 32 - 1
   | some s => s
 
-/-- The plan's pointers and lengths: `at`, the lists, the streams' indices, the program's ops. -/
+/-- The plan's pointers and lengths: `at` and its entries, the lists (each list's hints' pointer
+and first stream's index), the streams' indices, the program's ops. -/
 structure PlanHdr where
   atp : BitVec 64
+  atv : Nat → Nat
   lists : BitVec 64
   nLists : Nat
+  lhp : Nat → BitVec 64
+  lfirst : Nat → Nat
   streams : BitVec 64
   nStreams : Nat
   program : BitVec 64
   ops : BitVec 64
 
-/-- **The hint list at `a` is `l`**, its stream indices the `ns` from `sp`: the hints' slice (each
-hint's tag, and its fields by `HintAt`), the first stream's index `first` (the hints' streams are
-`streams[first + i]`, all of them indices: the code zips the hints with `streams[first..]`), the
-mark. -/
+/-- **The hint list at `a` is `l`**, its stream indices the `ns` from `sp`: the hints' slice at
+`hp` (each hint's tag, and its fields by `HintAt`), the first stream's index `first` (the hints'
+streams are `streams[first + i]`, all of them indices: the code zips the hints with
+`streams[first..]`), the mark. -/
 structure ListAt (HintAt : DataMem → BitVec 64 → RHint → Prop) (d : DataMem) (a sp : BitVec 64)
-    (ns : Nat) (l : HintList) : Prop where
-  hints : ∃ (hp : BitVec 64) (first : Nat), WordAt d a 8 hp.toNat ∧
-    WordAt d (a + 8#64) 8 l.hints.length ∧ WordAt d (a + 16#64) 8 first ∧
-    first + l.hints.length ≤ ns ∧
-    ∀ i (hi : i < l.hints.length),
-      WordAt d (hp + BitVec.ofNat 64 (40 * i)) 4 (hintTag l.hints[i].1) ∧
-      HintAt d (hp + BitVec.ofNat 64 (40 * i)) l.hints[i].1 ∧
-      WordAt d (sp + BitVec.ofNat 64 (4 * (first + i))) 4 l.hints[i].2
+    (ns : Nat) (hp : BitVec 64) (first : Nat) (l : HintList) : Prop where
+  ptr : WordAt d a 8 hp.toNat
+  len : WordAt d (a + 8#64) 8 l.hints.length
+  firstW : WordAt d (a + 16#64) 8 first
+  fits : first + l.hints.length ≤ ns
+  hint : ∀ i (hi : i < l.hints.length),
+    WordAt d (hp + BitVec.ofNat 64 (40 * i)) 4 (hintTag l.hints[i].1) ∧
+    HintAt d (hp + BitVec.ofNat 64 (40 * i)) l.hints[i].1 ∧ Mapped d (hp + BitVec.ofNat 64 (40 * i)) 40 ∧
+    WordAt d (sp + BitVec.ofNat 64 (4 * (first + i))) 4 l.hints[i].2
   mark : WordAt d (a + 24#64) 4 (markWord l.mark)
 
-/-- **The `Plan` at `a` is `plan`** (`ph` its pointers): `at` of one entry per op, `0` where the
-pc has no hint list, else one past its list's index, that list `ListAt`; the program's ops, each
-its tag and its fields by `OpAt`. -/
+/-- **The `Plan` at `a` is `plan`** (`ph` its pointers): `at` of one entry per op (`ph.atv`), `0`
+where the pc has no hint list, else one past its list's index `j`, that list `ListAt` (its hints at
+`ph.lhp j`, its first stream `ph.lfirst j`); the program's ops, each its tag and its fields by
+`OpAt`. -/
 structure PlanAt (HintAt : DataMem → BitVec 64 → RHint → Prop)
     (OpAt : DataMem → BitVec 64 → Op → Prop) (d : DataMem) (a : BitVec 64) (ph : PlanHdr)
     (plan : Plan) : Prop where
@@ -105,14 +111,16 @@ structure PlanAt (HintAt : DataMem → BitVec 64 → RHint → Prop)
   program : WordAt d (a + 72#64) 8 ph.program.toNat
   opsPtr : WordAt d (ph.program + 8#64) 8 ph.ops.toNat
   opsLen : WordAt d (ph.program + 16#64) 8 plan.prog.size
-  atEntry : ∀ pc < plan.prog.size, ∃ j : Nat,
-    WordAt d (ph.atp + BitVec.ofNat 64 (4 * pc)) 4 j ∧
+  atEntry : ∀ pc < plan.prog.size,
+    WordAt d (ph.atp + BitVec.ofNat 64 (4 * pc)) 4 (ph.atv pc) ∧
       match plan.lists pc with
-      | none => j = 0
-      | some l => 0 < j ∧ j ≤ ph.nLists ∧
-          ListAt HintAt d (ph.lists + BitVec.ofNat 64 (32 * (j - 1))) ph.streams ph.nStreams l
+      | none => ph.atv pc = 0
+      | some l => 0 < ph.atv pc ∧ ph.atv pc ≤ ph.nLists ∧
+          ListAt HintAt d (ph.lists + BitVec.ofNat 64 (32 * (ph.atv pc - 1))) ph.streams ph.nStreams
+            (ph.lhp (ph.atv pc - 1)) (ph.lfirst (ph.atv pc - 1)) l
   ops : ∀ i (hi : i < plan.prog.size),
     WordAt d (ph.ops + BitVec.ofNat 64 (48 * i)) 1 (opTag plan.prog[i]) ∧
+      Mapped d (ph.ops + BitVec.ofNat 64 (48 * i)) 48 ∧
       OpAt d (ph.ops + BitVec.ofNat 64 (48 * i)) plan.prog[i]
   /-- The program ends in its final slot (`ending_pc`, `prog.len() - 1` as a `u32`). -/
   nonempty : 0 < plan.prog.size
