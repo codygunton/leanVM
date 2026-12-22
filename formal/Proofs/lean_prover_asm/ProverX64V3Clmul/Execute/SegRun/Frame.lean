@@ -85,6 +85,11 @@ end
 
 public section
 
+/-- A byte of a range is its base plus an offset below its length. -/
+theorem inRange_addr {b q : BitVec 64} {n : Nat} (h : InRange b n q) :
+    ∃ i < n, q = b + BitVec.ofNat 64 i :=
+  ⟨(q - b).toNat, h, by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]⟩
+
 namespace Fr
 
 variable {f : Fr}

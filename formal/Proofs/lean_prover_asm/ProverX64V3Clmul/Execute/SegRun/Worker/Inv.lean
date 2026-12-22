@@ -100,7 +100,7 @@ theorem Between.start (he : c.Entry) : Between c c.lo c.σ (fun _ ↦ []) c.m0 w
   done _ h1 h2 := absurd h2 (by omega)
 
 /-- **A byte the worker reads is as at the entry.** -/
-theorem Between.read (he : c.Entry) {cc : Nat} (hcc : cc ≤ c.hi) {σ' : RtState}
+theorem Between.read (he : c.Entry) {cc : Nat} (hcc : cc ≤ max c.lo c.hi) {σ' : RtState}
     {bl : Nat → List Region} {d : MachineData} (hb : Between c cc σ' bl d) {q : BitVec 64}
     (hq : WorkerR c.K c.s c.p c.bs c.E c.hc c.hd c.ha c.hp c.hs c.lo c.hi c.pg c.n q) :
     d.dmem.get? q = c.m0.dmem.get? q := by
@@ -171,6 +171,55 @@ theorem Between.keep_done {cc : Nat} {σ' : RtState} {bl : Nat → List Region} 
     · exact inRange_of_lt _ (by simp only [runBytes, outBytes] at hi ⊢; omega)
     · rw [addr_add]; exact inRange_of_lt _ (by simp only [segBytes, outBytes] at hi ⊢; omega)
     · rw [addr_add]; exact inRange_of_lt _ (by simp only [outBytes] at hi ⊢; omega)
+
+omit [GPowTable T] [SharedGPowTable T] in
+/-- **A cell a segment owns is one of its own cells in the pages.** -/
+theorem owned_own (he : c.Entry) {c' : Nat} (h1 : c.lo ≤ c') (h2 : c' < c.hi) {q : BitVec 64}
+    (h : OwnedCells c c' q) : OwnCells (seg0 c.s c.p c.bs c') c.pg c.n q := by
+  obtain ⟨k, hk, hq⟩ := h
+  refine ⟨k, he.owned c' h1 h2 k hk, ?_, hq⟩
+  simp only [SegRun.segOwn, seg0, ProverAsm.Model.Segments.segInit,
+    ProverAsm.Model.Segments.inRange, Bool.or_eq_true, Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq]
+  exact hk
+
+omit [GPowTable T] [SharedGPowTable T] in
+/-- A byte on the worker's stack is none of what it reads, writes outside its frame, or what the
+runtime may hand out. -/
+theorem stack_apart (he : c.Entry) {q : BitVec 64} (hq : scratchRet c.m0 (c.S + workerFrame) q) :
+    ¬c.W q ∧ ¬WorkerR c.K c.s c.p c.bs c.E c.hc c.hd c.ha c.hp c.hs c.lo c.hi c.pg c.n q ∧
+      ¬c.fr.Heapish q :=
+  ⟨fun hw ↦ (he.wOk q hw).2.2.1 hq, fun hr ↦ (he.rOk q hr).2.2 hq,
+    fun hh ↦ he.ok.not_scratchRet_of_heapish hh hq⟩
+
+/-- **A byte on the worker's stack is off the done segments' footprint.** -/
+theorem Between.stack_foot (he : c.Entry) {cc : Nat} (hcc : cc ≤ max c.lo c.hi) {σ' : RtState}
+    {bl : Nat → List Region} {d : MachineData} (hb : Between c cc σ' bl d) {q : BitVec 64}
+    (hq : scratchRet c.m0 (c.S + workerFrame) q) : ¬DoneFoot c cc bl q := by
+  obtain ⟨hw, hr, hh⟩ := stack_apart he hq
+  rintro (⟨c', h1, h2, hs | ho⟩ | ⟨b, hbm, hin⟩ | hk)
+  · exact hw (.inl ⟨c', h1, by omega, hs⟩)
+  · exact hw (.inr ⟨c', h1, by omega, owned_own he h1 (by omega) ho⟩)
+  · obtain ⟨i, hi, rfl⟩ := inRange_addr hin
+    exact hh (hb.rt.heapish hbm i hi)
+  · exact hr (.inr (.inl hk))
+
+/-- **Between, after writes** the runtime allows (`Safe`), off the done segments' footprint, into
+what the runtime may hand out or the stack below the entry's RSP. -/
+theorem Between.keep {cc : Nat} {σ' : RtState} {bl : Nat → List Region} {d d' : MachineData}
+    (hb : Between c cc σ' bl d) (hk : Kept d.dmem d'.dmem) {R : BitVec 64 → Prop}
+    (hs : SameOutside d.dmem d'.dmem R) (hsafe : ∀ q, R q → Safe σ' q)
+    (hfoot : ∀ q, R q → ¬DoneFoot c cc bl q)
+    (hR : ∀ q, R q → c.fr.Heapish q ∨ scratch c.m0 (c.S + workerFrame) q) :
+    Between c cc σ' bl d' where
+  rt := hb.rt.keep hs hk hsafe
+  kept := hb.kept.trans hk
+  frame := (hb.frame.trans hs).mono fun q h ↦ by
+    rcases h with h | h
+    · exact h
+    · rcases hR q h with h | h
+      · exact .inl h
+      · exact .inr (.inl h)
+  done := hb.keep_done hs hfoot
 
 end
 

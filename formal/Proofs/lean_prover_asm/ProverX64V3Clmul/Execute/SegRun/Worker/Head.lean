@@ -56,11 +56,11 @@ def Ph [GPowTable T] [SharedGPowTable T] [Kraken.Labels] (c : Call T) (g : Nat �
     (d : MachineData) : Prop :=
   ∃ cc σ' bl, c.lo ≤ cc ∧ cc < c.hi ∧ Ghosts c g cc ∧ Between c cc σ' bl d ∧ d.df = false
 
-/-- **At the return**: every segment of the range done (`cc` is `hi`, or `lo` if the range is
-empty), the direction flag clear. -/
+/-- **At the return**: every segment of the range done (up to `max lo hi`), the direction flag
+clear. -/
 def Pfin [GPowTable T] [SharedGPowTable T] [Kraken.Labels] (c : Call T) (_ : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  ∃ cc σ' bl, c.hi ≤ cc ∧ (cc = c.lo ∨ cc = c.hi) ∧ Between c cc σ' bl d ∧ d.df = false
+  ∃ σ' bl, Between c (max c.lo c.hi) σ' bl d ∧ d.df = false
 
 end
 
@@ -90,7 +90,7 @@ section
 variable [GPowTable T] [SharedGPowTable T] [Kraken.Labels] {c : Call T}
 
 /-- **A word the worker reads is as at the entry.** -/
-theorem Between.word (he : c.Entry) {cc : Nat} (hcc : cc ≤ c.hi) {σ' : RtState}
+theorem Between.word (he : c.Entry) {cc : Nat} (hcc : cc ≤ max c.lo c.hi) {σ' : RtState}
     {bl : Nat → List Region} {d : MachineData} (hb : Between c cc σ' bl d) {R : Region}
     (hR : R ∈ c.reads) {o v : Nat} (ho : o + 8 ≤ R.2)
     (h : WordAt c.m0.dmem (R.1 + BitVec.ofNat 64 o) 8 v) :
@@ -99,7 +99,7 @@ theorem Between.word (he : c.Entry) {cc : Nat} (hcc : cc ≤ c.hi) {σ' : RtStat
     rw [addr_add]; exact inRange_of_lt _ (by omega)⟩)
 
 /-- A word at the start of a read area is as at the entry. -/
-theorem Between.word0 (he : c.Entry) {cc : Nat} (hcc : cc ≤ c.hi) {σ' : RtState}
+theorem Between.word0 (he : c.Entry) {cc : Nat} (hcc : cc ≤ max c.lo c.hi) {σ' : RtState}
     {bl : Nat → List Region} {d : MachineData} (hb : Between c cc σ' bl d) {R : Region}
     (hR : R ∈ c.reads) {v : Nat} (ho : 8 ≤ R.2) (h : WordAt c.m0.dmem R.1 8 v) :
     WordAt d.dmem (R.1 + BitVec.ofNat 64 0) 8 v :=
@@ -207,7 +207,7 @@ theorem head_of_head0 (he : c.Entry) {H : (Nat → BitVec 64) → BitVec 64 → 
     (hA : At2 k c.m0 frameSize c.Out H head0 (Ph c) g st) :
     At2 k c.m0 frameSize c.Out H head (Ph c) g st := by
   obtain ⟨cc, σ', bl, hlo, hcc, hg, hb, -⟩ := hA.p
-  have hle : cc ≤ c.hi := Nat.le_of_lt hcc
+  have hle : cc ≤ max c.lo c.hi := by omega
   have hlen : c.hi < c.bs.length := he.hi
   have ev := he.env
   set env := head0.envAt k g st.data with henv
