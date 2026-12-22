@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.MidState
-public import ProverX64V3Clmul.KeccakGkr.Prove.MidB.RunAlloc
+public import ProverX64V3Clmul.KeccakGkr.Prove.MidB.Alloc
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mu
 public import ProverAsm.Heavy
 public meta import ProverAsm.Heavy

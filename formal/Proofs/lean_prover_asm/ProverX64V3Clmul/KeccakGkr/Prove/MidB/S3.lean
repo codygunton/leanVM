@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.MidState
-public import ProverX64V3Clmul.KeccakGkr.Prove.MidB.RunAlloc
+public import ProverX64V3Clmul.KeccakGkr.Prove.MidB.Alloc
 public import ProverX64V3Clmul.KeccakGkr.Prove.Claim
 public import ProverAsm.Heavy
 
@@ -103,7 +103,7 @@ theorem ptLenS_eval {env : Env} (h37 : env.vars 37 = BitVec.ofNat 64 (segment c)
 theorem firstM_mu_length (he : Entry c) : (firstM c).mu.length = 16 := muM_length he
 
 omit [Kraken.Labels] in
-theorem bl2058_congr {g g' : Nat → BitVec 64} (hg : ∀ i ∈ [35, 36, 38, 39, 43], g' i = g i) :
+theorem bl2058_congrOn {g g' : Nat → BitVec 64} (hg : ∀ i ∈ [35, 36, 38, 39, 43], g' i = g i) :
     bl2058 g' = bl2058 g := by
   simp only [bl2058, bl2063, bl2066, hg 35 (by simp), hg 36 (by simp), hg 38 (by simp),
     hg 39 (by simp), hg 43 (by simp)]
@@ -310,7 +310,7 @@ theorem mallocT_step (he : Entry c) (hmal : MallocSpec c.rt c.S) (hal : AllocStm
   -- What the call keeps: the frame's pieces and the run's blocks.
   have hag : ∀ p, FrameP c p ∨ InRegions L p → st2.data.dmem.get? p = st1.data.dmem.get? p :=
     fun p hp ↦ hrun1.callKeep he hr1 (G := fun _ ↦ False) hpost.2.2.2.1 hp id
-  have h58 : bl2058 g' = bl2058 g := bl2058_congr fun i hi ↦ hg i (by simp at hi ⊢; omega)
+  have h58 : bl2058 g' = bl2058 g := bl2058_congrOn fun i hi ↦ hg i (by simp at hi ⊢; omega)
   have hmid : ∀ {L' : List Region}, RunT c lines (L' ++ (a.taken ++ bl2058 g)) sp pf pv σ2 st2.data →
       (∀ b ∈ L' ++ (a.taken ++ bl2058 g), 0 < b.2) →
       (L' ++ (a.taken ++ bl2058 g)).Pairwise (fun x y ↦ Apart x.1 x.2 y.1 y.2) →
