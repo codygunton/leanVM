@@ -101,4 +101,22 @@ public theorem w5260_leaf : w5260.S0.reg .rsp = some (.ptr 0 8) ∧ writesWithin
     w5260.S0.reg .r15 = some (.reg .r15) := by
   decide +kernel
 
+/-- The dispatch's leaves: RSP at `R`; no store but the panic's `960(%rsp)`. -/
+public theorem d_leaves : (∀ S ∈ [w4854.S0, w4854.S1, w4854.S2, w4854.S3, w4854.S4, w4854.S5,
+      w4854.S6, w4854.S7, w4854.S8], S.reg .rsp = some (.ptr 0 8)) ∧
+    (∀ S ∈ [w4854.S0, w4854.S2, w4854.S3, w4854.S4, w4854.S5, w4854.S6, w4854.S8],
+      writesWithin S [] = true) ∧
+    writesWithin w4854.S1 [(0, 968, 976)] = true ∧ writesWithin w4854.S7 [(0, 968, 976)] = true := by
+  decide +kernel
+
+/-- `Cell`'s leaves of the dispatch (`5259`, `5190`, `4981`): R11 the `Mem`, R13 `a2` (R14's low 32
+bits), R15 `a3` (R10's), RBX R10; at `Mem::link`'s call RDI the `Mem`, ESI `a2`, EDX `a3`. -/
+public theorem d_cell : (∀ S ∈ [w4854.S3, w4854.S4, w4854.S5], S.reg .r11 = some (.ptr 2 0) ∧
+      S.reg .r13 = some (.un .trunc .W32 (.reg .r14)) ∧ S.reg .r14 = some (.reg .r14) ∧
+      S.reg .r15 = some (.un .trunc .W32 (.reg .r10)) ∧ S.reg .r10 = some (.reg .r10) ∧
+      S.reg .rbx = some (.reg .r10) ∧ S.reg .rax = some (.load 2 736 8)) ∧
+    w4854.S3.reg .rdi = some (.ptr 2 0) ∧ w4854.S3.reg .rsi = some (.un .trunc .W32 (.reg .r14)) ∧
+    w4854.S3.reg .rdx = some (.un .trunc .W32 (.reg .r10)) := by
+  decide +kernel
+
 end ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Modes
