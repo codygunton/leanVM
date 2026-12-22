@@ -33,41 +33,6 @@ open ProverX64V3Clmul.Execute.WalkMem.E3.Set (spill_word)
 
 @[expose] public section
 
-/-! ## The stores' terms -/
-
-/-- The count one more, as the code computes it (`incl %esi`). -/
-def cntS : Sym := .bin .add .W32 (.load 6 24 4) (.lit 1)
-
-/-- `counts`' new value (`cmova`): the count one more where it is above. -/
-def maxS : Sym :=
-  .un .trunc .W32 (.ite ((SBool.cmp .ult .W32 cntS (.load 2 760 4)).not.and
-    (SBool.cmp .eq .W32 cntS (.load 2 760 4)).not) cntS (.load 2 760 4))
-
-/-- The read's writes: the spills (`96(%rsp)`, `720(%rsp)`), `counts`, the cell's count and state. -/
-def readLim : List (Nat × Nat × Nat) := [(0, 104, 112), (0, 728, 736), (2, 760, 764), (6, 24, 29)]
-
-/-- **The read's store leaves** (`pRead`'s `S1` and `S2`): the writes and the registers. -/
-structure ReadLeaf (S : SState) : Prop where
-  within : writesWithin S readLim = true
-  free : frameFree false [] [(0, 104, 112), (0, 728, 736)] = true
-  miss : pstMiss readLim [8, 32] = true
-  w96 : ∀ i < 8, findWrite 0 (104 + i) S.mem = some (.load 6 8 8, i)
-  w720 : ∀ i < 8, findWrite 0 (728 + i) S.mem = some (.load 6 24 4, i)
-  wcnt : ∀ i < 4, findWrite 6 (24 + i) S.mem = some (cntS, i)
-  wst : findWrite 6 28 S.mem = some (.lit 2, 0)
-  wmax : ∀ i < 4, findWrite 2 (760 + i) S.mem = some (maxS, i)
-  lanes : ∀ i < 24, findWrite 6 i S.mem = none
-  rsp : S.reg .rsp = some (.ptr 0 8)
-  rbp : S.reg .rbp = some (.load 6 0 8)
-  r15 : S.reg .r15 = some (.load 6 16 8)
-  keep : ∀ r ∈ [Reg64.rbx, .r13, .r14], S.reg r = some (.reg r)
-
-public theorem read_leaves : ReadLeaf pRead.S1 ∧ ReadLeaf pRead.S2 ∧
-    pRead.S2.reg .r12 = some (.load 2 40 8) := by
-  refine ⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩,
-    ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩ <;> decide +kernel
-
-
 /-! ## The stores' values -/
 
 section
