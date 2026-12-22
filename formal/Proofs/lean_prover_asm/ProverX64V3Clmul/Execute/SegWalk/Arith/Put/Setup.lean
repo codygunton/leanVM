@@ -129,6 +129,10 @@ def s3 (X : PCtx) : SegMem GPow :=
 
 /-! ## The facts at the cuts -/
 
+/-- RBP's low byte, the not-own flag: `0` for an own cell, `1` for any other. -/
+def Flag (X : PCtx) (g : Nat → BitVec 64) : Prop :=
+  (g 34).setWidth 8 = if X.s.own X.t then 0#8 else 1#8
+
 /-- What a `put` piece itself writes: the callees' stack and the 8 bytes at `R` (`scratchRet`,
 which holds a callee's return slot at `R - 8`), the return slot, the frame's ranges `fr`
 (`(off, len)` from `R`). -/
@@ -151,10 +155,6 @@ def PF [Kraken.Labels] (X : PCtx) (s' : SegMem GPow) (Q : SegHdrs → Prop) (g :
     (d : MachineData) : Prop :=
   Gh X g ∧ d.df = false ∧ Stepped X putFr s' Q d
 
-/-- RBP's low byte, the not-own flag: `0` for an own cell, `1` for any other. -/
-def Flag (X : PCtx) (g : Nat → BitVec 64) : Prop :=
-  (g 34).setWidth 8 = if X.s.own X.t then 0#8 else 1#8
-
 /-- **Where the slot's cell lies**, at `a`: an own cell at its page's place; any other in the
 overlay's full bucket `i` of the tables `h2` (where `Segment::over` returns it), its key `c`. -/
 def SlotPlace (X : PCtx) (h2 : SegHdrs) (a : BitVec 64) : Prop :=
@@ -170,12 +170,13 @@ def PE [Kraken.Labels] (X : PCtx) : (Nat → BitVec 64) → MachineData → Prop
 def PN [Kraken.Labels] (X : PCtx) : (Nat → BitVec 64) → MachineData → Prop :=
   PF X (s0 X) fun _ ↦ True
 
-/-- At `pgSlot` (9204): an own cell, its page one of the `n`; the cell's offset in its page
-(ghost 36), the page's index (ghost 37). -/
+/-- At `pgSlot` (9204): an own cell, its page one of the `n`; the page table's slot (ghost 21),
+the cell's offset in its page (ghost 36), the page's index (ghost 37); the not-own flag. -/
 def PP [Kraken.Labels] (X : PCtx) (g : Nat → BitVec 64) : MachineData → Prop :=
   PF X (s0 X) (fun _ ↦ X.s.own X.t = true ∧ X.t / pageCells < X.c.n ∧
+    g 21 = X.c.pgt + BitVec.ofNat 64 (8 * (X.t / pageCells)) ∧
     g 36 = BitVec.ofNat 64 (cellBytes * (X.t % pageCells)) ∧
-    g 37 = BitVec.ofNat 64 (X.t / pageCells)) g
+    g 37 = BitVec.ofNat 64 (X.t / pageCells) ∧ Flag X g) g
 
 /-- At `cell` (9209): the slot's cell at ghost 22, where it lies; the not-own flag. -/
 def PC [Kraken.Labels] (X : PCtx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
