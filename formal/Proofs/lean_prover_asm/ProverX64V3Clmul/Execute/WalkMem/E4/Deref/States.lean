@@ -27,7 +27,7 @@ entry `3387` (`.LBB484_567`).
 | `4733`–`4782` | `g^o2` by squaring (`4742`, `4766`), `p · g^o2` (`4782`), its home slot |
 | `4809` | the product's tag byte (RDI the tags, R12 the slot) |
 | `4818` | the probe loop for the product (RCX the slots, R12 the slot) |
-| `4854` | the mode; `Cell`: the cells `a3` (R14) and `a2` (R10) read |
+| `4854` | the mode; `Cell`: the cells `a2` (R14) and `a3` (R10) read |
 | `4870`, `4926` | `Pc`/`Fp`: `g^k` (the stride R12, `k % 64`), its home slot |
 | `4899`, `4956` | its tag byte (R9 the tags, RDI the slot) |
 | `4907`, `4964` | the probe loop (RDX the slots, RDI the slot) |
@@ -137,8 +137,8 @@ def s5053 : SState := sPow (.reg .rbx) [120]
 
 /-! ## The mode's cells -/
 
-/-- `Cell` (`4854`): region `5` `a3`'s page entry, `6` the cell `a3` (R14); `7` `a2`'s, `8` the
-cell `a2` (R10); all read-only. The cell's words spilled at `1024(%rsp)`, `1680(%rsp)`. -/
+/-- `Cell` (`4854`): region `5` `a2`'s page entry, `6` the cell `a2` (R14); `7` `a3`'s, `8` the
+cell `a3` (R10); all read-only. The cell's words spilled at `1024(%rsp)`, `1680(%rsp)`. -/
 def s4854 : SState :=
   handlerS [8, 32, 8, 32] [5, 6, 7, 8] [] []
     [(entryOf (.un .trunc .W32 (.reg .r14)), 5, 0), (cellOf 5 (.un .trunc .W32 (.reg .r14)), 6, 0),
