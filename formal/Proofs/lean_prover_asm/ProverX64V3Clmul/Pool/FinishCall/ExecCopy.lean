@@ -183,11 +183,14 @@ theorem kR_S : kR.S1.reg .rsp = some (.ptr 0 8) ∧ kR.S1.reg .rcx = some (r4S (
       kR.S2.reg .r8 = some (.lit 0) ∧ kR.S2.mem = [] ∧ keepsAll kR.S2 (.rax :: .rcx :: copyKeep) = true := by
   heavy_decide
 
+/-- `n` outputs' words copied: the writes in region 3, its word `i` output `i`'s word (`584 i` into
+region 2). -/
+def copyOk (n : Nat) (S : SState) : Bool :=
+  ProverX64V3Clmul.Trace.writesIn [3] S &&
+    (List.range n).all fun i ↦ wroteAt 3 (8 * i) 8 (.load 2 (584 * i) 8) S.mem
+
 /-- The remainder loop's end. -/
 def cR1End : SBool := .not (.cmp .eq .W64 (.reg .rdi) (.bin .add .W64 (.lit 73) (.reg .r8)))
-
-/-- One output's word copied. -/
-def copy1 : List Write := [⟨3, 0, 8, .load 2 0 8⟩]
 
 theorem kR1_eq : run code cjt copyCuts 3892 copyR1 = some
     [⟨[(cR1End, true)], kR1.S0, .at 3892⟩, ⟨[(cRest, true), (cR1End, false)], kR1.S1, .at 3927⟩,
@@ -196,20 +199,15 @@ theorem kR1_eq : run code cjt copyCuts 3892 copyR1 = some
 
 theorem kR1_S : kR1.S0.reg .rsp = some (.ptr 0 8) ∧
       kR1.S0.reg .rdx = some (.bin .add .W64 (.reg .rdx) (.lit 1)) ∧
-      kR1.S0.reg .r8 = some (.bin .add .W64 (.lit 73) (.reg .r8)) ∧ kR1.S0.mem = copy1 ∧
+      kR1.S0.reg .r8 = some (.bin .add .W64 (.lit 73) (.reg .r8)) ∧ copyOk 1 kR1.S0 = true ∧
       keepsAll kR1.S0 (.rax :: .rcx :: .rsi :: .rdi :: copyKeep) = true ∧
-    kR1.S1.reg .rsp = some (.ptr 0 8) ∧ kR1.S1.reg .rcx = some itByte ∧ kR1.S1.mem = copy1 ∧
+    kR1.S1.reg .rsp = some (.ptr 0 8) ∧ kR1.S1.reg .rcx = some itByte ∧ copyOk 1 kR1.S1 = true ∧
       keepsAll kR1.S1 (.rax :: copyKeep) = true ∧
     kR1.S2.reg .rsp = some (.ptr 0 8) ∧
       kR1.S2.reg .rcx = some (r4S (.bin .add .W64 (.reg .rdx) (.lit 1))) ∧
-      kR1.S2.reg .rdx = some (.bin .add .W64 (.reg .rdx) (.lit 1)) ∧ kR1.S2.mem = copy1 ∧
+      kR1.S2.reg .rdx = some (.bin .add .W64 (.reg .rdx) (.lit 1)) ∧ copyOk 1 kR1.S2 = true ∧
       keepsAll kR1.S2 (.rax :: copyKeep) = true := by
   heavy_decide
-
-/-- Four outputs' words copied. -/
-def copy4 (mem : List Write) : Bool :=
-  mem.all (fun w ↦ w.r == 3 && decide (w.off + w.n ≤ 32)) &&
-    (List.range 4).all fun i ↦ wroteAt 3 (8 * i) 8 (.load 2 (584 * i) 8) mem
 
 /-- The four-at-a-time loop's end. -/
 def cR4End : SBool := .not (.cmp .eq .W64 LS' (.bin .add .W64 (.lit 4) (.reg .rdx)))
@@ -219,18 +217,13 @@ theorem kR4_eq : run code cjt copyCuts 3907 copyR4 = some
   rw [kR4]; rfl
 
 theorem kR4_S : kR4.S0.reg .rsp = some (.ptr 0 8) ∧ kR4.S0.reg .rcx = some (.ptr 2 4088) ∧
-      kR4.S0.reg .rdx = some (.bin .add .W64 (.lit 4) (.reg .rdx)) ∧ copy4 kR4.S0.mem = true ∧
+      kR4.S0.reg .rdx = some (.bin .add .W64 (.lit 4) (.reg .rdx)) ∧ copyOk 4 kR4.S0 = true ∧
       keepsAll kR4.S0 (.rax :: copyKeep) = true ∧
-    kR4.S1.reg .rsp = some (.ptr 0 8) ∧ kR4.S1.reg .rcx = some itByte ∧ copy4 kR4.S1.mem = true ∧
+    kR4.S1.reg .rsp = some (.ptr 0 8) ∧ kR4.S1.reg .rcx = some itByte ∧ copyOk 4 kR4.S1 = true ∧
       keepsAll kR4.S1 (.rax :: copyKeep) = true := by
   heavy_decide
 
 /-! ## The vector copy -/
-
-/-- Sixteen outputs' words copied. -/
-def copy16 (mem : List Write) : Bool :=
-  mem.all (fun w ↦ w.r == 3 && decide (w.off + w.n ≤ 128)) &&
-    (List.range 16).all fun i ↦ wroteAt 3 (8 * i) 8 (.load 2 (584 * i) 8) mem
 
 /-- The sixteen-at-a-time loop's end. -/
 def cV16End : SBool := .not (.cmp .eq .W64 (.reg .rdx) (.bin .add .W64 (.lit 1168) (.reg .rdi)))
@@ -248,15 +241,15 @@ theorem kV16_eq : run code cjt copyCuts 4265 copyV16 = some
   rw [kV16]; rfl
 
 theorem kV16_S : kV16.S0.reg .rsp = some (.ptr 0 8) ∧ kV16.S0.reg .rsi = some (.ptr 3 224) ∧
-      kV16.S0.reg .rdi = some (.bin .add .W64 (.lit 1168) (.reg .rdi)) ∧ copy16 kV16.S0.mem = true ∧
+      kV16.S0.reg .rdi = some (.bin .add .W64 (.lit 1168) (.reg .rdi)) ∧ copyOk 16 kV16.S0 = true ∧
       keepsAll kV16.S0 (.rax :: .rcx :: .rdx :: copyKeep) = true ∧
-    kV16.S1.reg .rsp = some (.ptr 0 8) ∧ kV16.S1.reg .rcx = some itByte ∧ copy16 kV16.S1.mem = true ∧
+    kV16.S1.reg .rsp = some (.ptr 0 8) ∧ kV16.S1.reg .rcx = some itByte ∧ copyOk 16 kV16.S1 = true ∧
       keepsAll kV16.S1 (.rax :: copyKeep) = true ∧
-    kV16.S2.reg .rsp = some (.ptr 0 8) ∧ copy16 kV16.S2.mem = true ∧
+    kV16.S2.reg .rsp = some (.ptr 0 8) ∧ copyOk 16 kV16.S2 = true ∧
       keepsAll kV16.S2 (.rax :: .rcx :: copyKeep) = true ∧
     kV16.S3.reg .rsp = some (.ptr 0 8) ∧ kV16.S3.reg .rcx = some mask4 ∧
       kV16.S3.reg .rdx = some (.reg .rcx) ∧ kV16.S3.reg .rsi = some (r4S (.reg .rcx)) ∧
-      copy16 kV16.S3.mem = true ∧ keepsAll kV16.S3 (.rax :: copyKeep) = true := by
+      copyOk 16 kV16.S3 = true ∧ keepsAll kV16.S3 (.rax :: copyKeep) = true := by
   heavy_decide
 
 /-- The four-at-a-time vector loop's end. -/
@@ -268,11 +261,11 @@ theorem kV4_eq : run code cjt copyCuts 4316 copyV4 = some
   rw [kV4]; rfl
 
 theorem kV4_S : kV4.S0.reg .rsp = some (.ptr 0 8) ∧ kV4.S0.reg .rsi = some (.ptr 2 4088) ∧
-      kV4.S0.reg .rdx = some (.bin .add .W64 (.lit 4) (.reg .rdx)) ∧ copy4 kV4.S0.mem = true ∧
+      kV4.S0.reg .rdx = some (.bin .add .W64 (.lit 4) (.reg .rdx)) ∧ copyOk 4 kV4.S0 = true ∧
       keepsAll kV4.S0 (.rax :: .rcx :: copyKeep) = true ∧
-    kV4.S1.reg .rsp = some (.ptr 0 8) ∧ kV4.S1.reg .rcx = some itByte ∧ copy4 kV4.S1.mem = true ∧
+    kV4.S1.reg .rsp = some (.ptr 0 8) ∧ kV4.S1.reg .rcx = some itByte ∧ copyOk 4 kV4.S1 = true ∧
       keepsAll kV4.S1 (.rax :: copyKeep) = true ∧
-    kV4.S2.reg .rsp = some (.ptr 0 8) ∧ copy4 kV4.S2.mem = true ∧
+    kV4.S2.reg .rsp = some (.ptr 0 8) ∧ copyOk 4 kV4.S2 = true ∧
       keepsAll kV4.S2 (.rax :: .rcx :: copyKeep) = true := by
   heavy_decide
 
