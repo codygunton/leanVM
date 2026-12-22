@@ -26,8 +26,8 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 
 @[expose] public section
 
-/-- The `Pool` (own region 2). -/
-def poolLim : List (Nat × Nat × Nat) := [(own 2, 0, 640)]
+/-- The `Pool` (own region 1). -/
+def poolLim : List (Nat × Nat × Nat) := [(own 1, 0, 640)]
 
 /-- A callee's memory results `(r, off, ghost)` and ranges, by its label (`""` an indirect call). -/
 def callSpec (l : Label) : List (Nat × Nat × Nat) × List (Nat × Nat × Nat) :=

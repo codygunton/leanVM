@@ -18,8 +18,8 @@ woken, `drain`, the workers awaited, the result's mutex, its payload), the slots
 the old values and runs freed, the new ones in the state, the message at `672 + 96 k`; after the
 third tree `.LBB384_884` (7336) on to part f's `.LBB384_1001` (8474).
 
-Every cut is `RL.cutL`'s. From `IN_TASK`'s test to its clearing a cut also has `IN_TASK`'s byte
-(`RL.cutD`), and after `POOL`'s load the `Pool` (`RL.cutP`, born at 6794). A
+Every cut is `RL.cutL`'s; while `IN_TASK` is set (region 24, `cut3`'s byte) `RL.cutD`'s, and after
+`POOL`'s load `RL.cutP`'s (the `Pool` own region 1, born at 6794). A
 loop's element is a fresh own region aliased at its address; a pushed slot is born.
 
 Ghosts 1100 to 1199 and 1700 to 1729 (the trees' states' words): 1101 to 1103 the challenge;
@@ -244,16 +244,16 @@ def z1 (k : Nat) : Cut2 :=
   cutL 6760 (rZ ++ [(.rcx, v 1166), (.rdx, v 1167), (.rax, v 1164)]) (wZ k) [(1165, 8)]
     [(.bin .add .W64 (v 1166) (v 1167), own 1, 0)] (born := [own 1])
 
-/-- The tags cleared (`.LBB384_789`, 6765). -/
-def zj (k : Nat) : Cut2 := cutD 6765 rZ (wZ k)
+/-- The tags cleared (`.LBB384_789`, 6765), `IN_TASK` not yet set. -/
+def zj (k : Nat) : Cut2 := cutD 6765 rZ (wZ k) (task := .lit 0)
 
 /-- The job published: the slots' view at 1472 (the block, `1`, the threads), the job at 2312. -/
 def wP0 (k : Nat) : List Write :=
   wZ k ++ [⟨8, 1472, 8, v 1158⟩, ⟨8, 1480, 8, .lit 1⟩, ⟨8, 1488, 8, thr⟩, ⟨8, 2312, 8, .ptr 8 1472⟩,
     ⟨8, 2320, 8, .ptr 8 1416⟩]
 
-/-- With `IN_TASK` set. -/
-def wP (k : Nat) : List Write := wP0 k ++ [⟨own 1, 0, 1, .lit 1⟩]
+/-- The job published (`IN_TASK` set: `RL.cutD`'s byte). -/
+def wP (k : Nat) : List Write := wP0 k
 
 /-- R15 the `Pool`, R14 its mutex. -/
 def rPl : List (Reg64 × Sym) := [(.r15, pool), (.r14, m536)]
@@ -270,8 +270,8 @@ initializations, `TOPOLOGY` ready (`.LBB384_791`, 6781), the inline path (`.LBB3
 after `POOL`'s load (6794, the `Pool` new); after the lock (6798, or its `lock_contended`, 7120),
 the panic count's fast or slow path (`.LBB384_796`, 6802; 7127); `drain`'s call (`.LBB384_799`,
 6826); the sleepers' loop (`.LBB384_833`, 7084: RBX the
-end (1183), R14 the sleepers (1184), R12 the offset (1185); the sleeper (own region 3, read-only,
-24 bytes from `R14 + R12 + 24`) and its thread (own region 4)) and after a wake (7103); after
+end (1183), R14 the sleepers (1184), R12 the offset (1185); the sleeper (own region 2, read-only,
+24 bytes from `R14 + R12 + 24`) and its thread (own region 3)) and after a wake (7103); after
 `drain` (6830); the workers' count's `cmpxchg` loop (6833: RAX 1188) and the wait (6843: RAX
 1189); the result's mutex (`.LBB384_804`, 6848; RDX its address after the lock, 6855, `.LBB384_806`,
 6859) and after its `lock_contended` (7137) and slow path (7145); with the payload (R12 1190, its
@@ -280,52 +280,52 @@ wakes and slow paths (7159, 7179, 7188, 7171: RSI saved at 352, or in R15); afte
 `drain_into_slots` and at the join (`.LBB384_815`, 6901). -/
 def dCs (k : Nat) : List Cut2 :=
   [cutD 7111 rZ (wP k), cutD 7115 rZ (wP k), cutD 6781 rZ (wP k), cutD 6895 rZ (wP k),
-    cutP 6794 ([(.rbx, c2), (.r12, nch)] ++ rPl) (wP k) (born := [own 2]),
-    cutP 6798 ([(.rbx, c2), (.r12, nch)] ++ rPl) (wP k) (born := [own 2]),
-    cutP 6802 ([(.rbx, c2), (.r12, nch)] ++ rPl) (wP k) (born := [own 2]),
-    cutP 6826 [(.r15, pool)] (wL k) (born := [own 2]),
-    cutP 6848 [(.rbx, c2), (.r15, pool)] (wL k) (born := [own 2]),
-    cutP 6855 ([(.rbx, c2), (.rdx, m544)] ++ rPl) (wL k) (born := [own 2]),
-    cutP 6859 ([(.rbx, c2), (.rdx, m544)] ++ rPl) (wL k) (born := [own 2]),
-    cutP 6874 ([(.rbx, c2), (.r12, v 1190), (.rsi, v 1191), (.rdx, m544)] ++ rPl) (wL k) (born := [own 2]),
-    cutP 6881 ([(.rbx, c2), (.r12, v 1190), (.rsi, v 1191)] ++ rPl) (wL k) (born := [own 2]),
-    cutP 6886 ([(.rbx, c2), (.r12, v 1190), (.rsi, v 1191)] ++ rPl) (wL k) (born := [own 2]),
-    cutP 7120 ([(.rbx, c2), (.r12, nch)] ++ rPl) (wP k) (born := [own 2]),
-    cutP 7127 ([(.rbx, c2), (.r12, nch)] ++ rPl) (wP k) (born := [own 2]),
+    cutP 6794 ([(.rbx, c2), (.r12, nch)] ++ rPl) (wP k),
+    cutP 6798 ([(.rbx, c2), (.r12, nch)] ++ rPl) (wP k),
+    cutP 6802 ([(.rbx, c2), (.r12, nch)] ++ rPl) (wP k),
+    cutP 6826 [(.r15, pool)] (wL k),
+    cutP 6848 [(.rbx, c2), (.r15, pool)] (wL k),
+    cutP 6855 ([(.rbx, c2), (.rdx, m544)] ++ rPl) (wL k),
+    cutP 6859 ([(.rbx, c2), (.rdx, m544)] ++ rPl) (wL k),
+    cutP 6874 ([(.rbx, c2), (.r12, v 1190), (.rsi, v 1191), (.rdx, m544)] ++ rPl) (wL k),
+    cutP 6881 ([(.rbx, c2), (.r12, v 1190), (.rsi, v 1191)] ++ rPl) (wL k),
+    cutP 6886 ([(.rbx, c2), (.r12, v 1190), (.rsi, v 1191)] ++ rPl) (wL k),
+    cutP 7120 ([(.rbx, c2), (.r12, nch)] ++ rPl) (wP k),
+    cutP 7127 ([(.rbx, c2), (.r12, nch)] ++ rPl) (wP k),
     cutP 7084 ([(.rbx, v 1183), (.r14, v 1184), (.r12, v 1185), (.r15, pool)]) (wL k) [(1186, 24), (1187, 48)]
-      [(.bin .add .W64 (v 1184) (v 1185), own 3, -24), (.load (own 3) 0 8, own 4, 0)] [own 3] (born := [own 2]),
-    cutP 7103 ([(.rbx, v 1183), (.r14, v 1184), (.r12, v 1185), (.r15, pool)]) (wL k) (born := [own 2]),
-    cutP 6830 [(.r15, pool)] (wL k) (born := [own 2]),
-    cutP 6833 [(.rax, v 1188), (.rdx, .lit 9223372036854775808), (.rbx, c2), (.r15, pool)] (wL k) (born := [own 2]),
-    cutP 6843 [(.rax, v 1189), (.rbx, c2), (.r15, pool)] (wL k) (born := [own 2]),
-    cutP 7137 ([(.rbx, c2), (.r12, m544)] ++ rPl) (wL k) (born := [own 2]),
-    cutP 7145 ([(.rbx, c2), (.r12, m544)] ++ rPl) (wL k) (born := [own 2]),
-    cutP 7159 ([(.rbx, c2), (.r12, v 1190)] ++ rPl) (wL' k) (born := [own 2]),
-    cutP 7179 ([(.rbx, c2), (.r12, v 1190)] ++ rPl) (wL' k) (born := [own 2]),
-    cutP 7188 ([(.rbx, c2), (.r12, v 1190)] ++ rPl) (wL' k) (born := [own 2]),
-    cutP 7171 [(.rbx, c2), (.r12, v 1190), (.r14, m536), (.r15, v 1191)] (wL k) (born := [own 2]),
+      [(.bin .add .W64 (v 1184) (v 1185), own 2, -24), (.load (own 2) 0 8, own 3, 0)] [own 2],
+    cutP 7103 ([(.rbx, v 1183), (.r14, v 1184), (.r12, v 1185), (.r15, pool)]) (wL k),
+    cutP 6830 [(.r15, pool)] (wL k),
+    cutP 6833 [(.rax, v 1188), (.rdx, .lit 9223372036854775808), (.rbx, c2), (.r15, pool)] (wL k),
+    cutP 6843 [(.rax, v 1189), (.rbx, c2), (.r15, pool)] (wL k),
+    cutP 7137 ([(.rbx, c2), (.r12, m544)] ++ rPl) (wL k),
+    cutP 7145 ([(.rbx, c2), (.r12, m544)] ++ rPl) (wL k),
+    cutP 7159 ([(.rbx, c2), (.r12, v 1190)] ++ rPl) (wL' k),
+    cutP 7179 ([(.rbx, c2), (.r12, v 1190)] ++ rPl) (wL' k),
+    cutP 7188 ([(.rbx, c2), (.r12, v 1190)] ++ rPl) (wL' k),
+    cutP 7171 [(.rbx, c2), (.r12, v 1190), (.r14, m536), (.r15, v 1191)] (wL k),
     cutD 6901 [(.rbx, c2), (.r15, thr)] (wP k)]
 
-/-- `IN_TASK` cleared. -/
-def wC (k : Nat) : List Write := wP0 k ++ [⟨own 1, 0, 1, .lit 0⟩]
+/-- After `IN_TASK` is cleared. -/
+def wC (k : Nat) : List Write := wP0 k
 
 /-- The slots' reduction (`.LBB384_818`, 6928): R14 the offset (1168), RCX the end (1169), the
 accumulators in RBX, R10, RDI, R11, R9, RDX, R8, R15, RSI, R12 and at 160, 224 (1170 to 1181); the
-slot (own region 2, read-only, 104 bytes at the block plus the offset). -/
+slot (own region 1, read-only, 104 bytes at the block plus the offset); `IN_TASK` cleared. -/
 def red (k : Nat) : Cut2 :=
-  cutD 6928 [(.r14, v 1168), (.rcx, v 1169), (.rbx, v 1170), (.r10, v 1171), (.rdi, v 1172),
+  cutL 6928 [(.r14, v 1168), (.rcx, v 1169), (.rbx, v 1170), (.r10, v 1171), (.rdi, v 1172),
       (.r11, v 1173), (.r9, v 1174), (.rdx, v 1175), (.r8, v 1176), (.r15, v 1177), (.rsi, v 1178),
       (.r12, v 1179)]
     ((wC k).filter (fun w => !(w.r == 8 && (w.off == 160 || w.off == 224))) ++
       [⟨8, 160, 8, v 1180⟩, ⟨8, 224, 8, v 1181⟩])
-    [(1192, 104)] [(.bin .add .W64 (v 1158) (v 1168), own 2, 0)] [own 2]
+    [(1192, 104)] [(.bin .add .W64 (v 1158) (v 1168), own 1, 0)] [own 1]
 
 /-- The message's words in place of the scratch at 128, 160, 224. -/
 def wE (ws : List Write) : List Write :=
   ws.filter (fun w => !(w.r == 8 && (w.off == 128 || w.off == 160 || w.off == 224))) ++ wMsg 1133
 
 /-- After the slots' `free` (7025). -/
-def sf (k : Nat) : Cut2 := cutD 7025 [] (wE (wC k))
+def sf (k : Nat) : Cut2 := cutL 7025 [] (wE (wC k))
 
 /-- After the values' `free` (`.LBB384_826`, 7035): RBX the state, R14 the block, R15 `k`. -/
 def vf (k : Nat) : Cut2 := cutL 7035 [(.rbx, tp k), (.r14, v 1111), (.r15, .lit k)] (wE (wJ k))
