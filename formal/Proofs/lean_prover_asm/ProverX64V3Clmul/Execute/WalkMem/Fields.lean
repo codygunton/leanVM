@@ -170,14 +170,24 @@ def hintWF : RHint → Prop
 
 /-! ## The ops -/
 
+/-- Three `u32` operands at `4`, `8`, `12`: `Xor`'s and `Mul`'s `a`, `b`, `c` (`.LBB484_548`, the
+handler they share), `Jump`'s `c`, `d`, `f` (`.LBB484_595`). -/
+def opsFields (d : DataMem) (a : BitVec 64) (x y z : Nat) : Prop :=
+  WordAt d (a + 4#64) 4 x ∧ WordAt d (a + 8#64) 4 y ∧ WordAt d (a + 12#64) 4 z
+
+/-- `Set { o, k }` (`.LBB484_584`): `o` at `4`, `k`'s three lanes at `8`, `16`, `24`. -/
+def setFields (d : DataMem) (a : BitVec 64) (o : Nat) (k : LeanVM.Parameters.E) : Prop :=
+  WordAt d (a + 4#64) 4 o ∧ WordAt d (a + 8#64) 8 k.c0.lane.toNat ∧
+    WordAt d (a + 16#64) 8 k.c1.lane.toNat ∧ WordAt d (a + 24#64) 8 k.c2.lane.toNat
+
 /-- **The op at `a` is `op`**, its fields past the tag. An arm `True` is one its handler's group
-(B-E3 to B-E5) has not stated yet. -/
-def opFields (_d : DataMem) (_a : BitVec 64) : Op → Prop
-  | .xor .. => True
-  | .mul .. => True
-  | .set .. => True
+(B-E4, B-E5) has not stated yet. -/
+def opFields (d : DataMem) (a : BitVec 64) : Op → Prop
+  | .xor x y z => opsFields d a x y z
+  | .mul x y z => opsFields d a x y z
+  | .set o k => setFields d a o k
   | .deref .. => True
-  | .jump .. => True
+  | .jump oc od of => opsFields d a oc od of
   | .keccak .. => True
 
 end
