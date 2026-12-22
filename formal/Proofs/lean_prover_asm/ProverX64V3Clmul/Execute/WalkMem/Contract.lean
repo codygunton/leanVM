@@ -206,6 +206,15 @@ def roData [Kraken.Labels] : List Region :=
   (List.range 3).map (fun t ↦ (addrOf (jtLabel t), 4 * jtSize t)) ++
     [(addrOf hintNamesLabel, 16), (addrOf hintNamesRelLabel, 64)]
 
+/-- **The links' table's static empty group**, where the table is empty (`mask = 0`, its control
+pointer at `696`): hashbrown's 16 `EMPTY` bytes, read-only data the runtime does not own, apart from
+its GOT slots and from the regions `rs`. -/
+def EmptyGroupOk [Kraken.Labels] (σ : RtState) (d : DataMem) (ma : BitVec 64) (rs : List Region) :
+    Prop :=
+  ∀ ctrl : BitVec 64, WordAt d (ma + 696#64) 8 ctrl.toNat → WordAt d (ma + 704#64) 8 0 →
+    NoWrap ctrl 16 ∧ BytesAt d ctrl (List.replicate 16 0xFF) ∧ NotOwned σ [(ctrl, 16)] ∧
+    GotApart ctrl 16 ∧ ∀ r ∈ rs, Apart ctrl 16 r.1 r.2
+
 /-- **The plan's hints are ones the code computes as the model does** (`hintWF`: the shifts in
 range). -/
 def PlanWF (plan : Plan) : Prop :=
@@ -232,6 +241,10 @@ structure WalkMemPre [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : RtSt
   stop : StopAtE m.dmem (reg m .r9) stop
   shared : ∃ ph, K.Shared m.dmem (reg m .rsi) plan prog ph
   planWF : PlanWF plan
+  empty : EmptyGroupOk σ m.dmem (reg m .rdx) ([(reg m .rdi, walkResBytes), (reg m .rdx, memBytes),
+    (reg m .rcx, runBytes), (reg m .r8, 24), (rspOf m - BitVec.ofNat 64 (S + walkFrame),
+      S + walkFrame + 8)] ++ bl) ∧ ∀ ctrl : BitVec 64, WordAt m.dmem (reg m .rdx + 696#64) 8 ctrl.toNat →
+    WordAt m.dmem (reg m .rdx + 704#64) 8 0 → OffTable tb [(ctrl, 16)]
   objs : ObjsAt K m.dmem (reg m .rdx) (reg m .rcx) (reg m .r8) x es bl
   live : BlocksLive σ m.dmem bl
   disj : Disjoint ([(reg m .rdi, walkResBytes), (reg m .rdx, memBytes), (reg m .rcx, runBytes),

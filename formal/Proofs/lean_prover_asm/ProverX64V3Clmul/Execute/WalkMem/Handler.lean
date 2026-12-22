@@ -259,6 +259,7 @@ structure Held [Host] (c : Ctx) (s : LS) (d : DataMem) : Prop where
   jt : ∀ k, Placed ExecuteMem.code k → JtAt d k
   roOk : ∀ q ∈ roData, Mapped d q.1 q.2 ∧ NoWrap q.1 q.2 ∧ ∀ i < q.2, ¬ s.σ.own (q.1 + BitVec.ofNat 64 i)
   pos : ∀ b ∈ s.blocks, 0 < b.2
+  empty : EmptyGroupOk s.σ d c.ma (s.regions c) ∧ (s.hm.t.mask = 0 → OffTable s.tb [(s.hm.ctrl, 16)])
 
 /-- **At a state of the loop**: RSP `R`, the direction flag clear, the runtime's precondition for
 calls with `S` bytes of stack (and the return slot), the constants the hints' callees read
