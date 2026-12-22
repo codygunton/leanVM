@@ -43,14 +43,14 @@ structure PSt (c : Ctx) (s0 : LS) (L : Nat) (m0 : MachineData) (o3 : Nat) (mode 
   modeByte : WordAt m.dmem (c.slot 448) 1 (derefModeByte mode)
 
 /-- The ranges of region `0` a leaf of the prefix must miss: the bytecode count (`1264`), `o3`
-(`112`) and the mode's byte (`448`). -/
-def missAt (lim : List (Nat × Nat × Nat)) (o n : Nat) : Bool :=
+(`112`) and the mode's byte (`448`); `sz` the sizes of the walk's extra regions. -/
+def missAt (lim : List (Nat × Nat × Nat)) (o n : Nat) (sz : List Nat := []) : Bool :=
   lim.all fun q ↦ if q.1 = 0 then decide (q.2.2 ≤ o + 8) || decide (o + 8 + n ≤ q.2.1)
-    else decide (q.2.2 ≤ ((fixedSizes ++ ([] : List Region).map (·.2))[q.1]?).getD 0)
+    else decide (q.2.2 ≤ ((fixedSizes ++ sz)[q.1]?).getD 0)
 
 /-- `missAt` for the prefix's three slots. -/
-def pstMiss (lim : List (Nat × Nat × Nat)) : Bool :=
-  missAt lim 1264 8 && missAt lim 112 8 && missAt lim 448 1
+def pstMiss (lim : List (Nat × Nat × Nat)) (sz : List Nat := []) : Bool :=
+  missAt lim 1264 8 sz && missAt lim 112 8 sz && missAt lim 448 1 sz
 
 /-- `PSt` gives `E3.OpRun`. -/
 theorem PSt.opRun {s : LS} {m : MachineData} (h : PSt c s0 L m0 o3 mode s m) :
