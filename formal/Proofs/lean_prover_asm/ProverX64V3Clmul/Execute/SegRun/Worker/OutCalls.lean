@@ -184,7 +184,8 @@ theorem drop_call (he : c.Entry) (hdrop : OutDropSpec c.K c.rt c.S) {A B : Cut2}
 
 /-- **`free` of one of the segment's blocks** `(p, n)` from a later cut `A`, the leaf writing only
 the frame (`lim`), RDI the value `x`: the runtime takes it back; at `B` with the ghosts `gC σ`, the
-segment's blocks `rest`. -/
+segment's blocks `rest`, memory changed only in the leaf's writes, the block, the callees' stack and
+the runtime's memory off `rest`. -/
 theorem free_call (he : c.Entry) (hfree : FreeSpec c.rt c.S) {A B : Cut2} {j j' : Nat}
     {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k c.m0 frameSize c.Out (heap c j) A P g st) (hArs : A.rs = segRs)
@@ -203,6 +204,9 @@ theorem free_call (he : c.Entry) (hfree : FreeSpec c.rt c.S) {A B : Cut2} {j j' 
     (hnlt : c.nn < 2 ^ 60)
     (hP : ∀ st2 : MachineState,
       InSeg c (gC σ [] [] (A.envAt k g st.data) st2.data) cc rest F st2.data →
+      SameOutside st.data.dmem st2.data.dmem (fun q ↦ InLim (A.envAt k g st.data) lim q ∨
+        InRange p n q ∨ (rspOf st1.data = c.fr.base ∧ scratch st1.data c.S q) ∨
+        (c.fr.Heapish q ∧ ¬InRegions rest q)) →
       P' (gC σ [] [] (A.envAt k g st.data) st2.data) st2.data) :
     Eventually (step1 Host.exe) (fun st2 ↦ At2 k c.m0 frameSize c.Out (heap c j') B P'
       (gC σ [] [] (A.envAt k g st.data) st2.data) st2) st1 := by
@@ -215,6 +219,7 @@ theorem free_call (he : c.Entry) (hfree : FreeSpec c.rt c.S) {A B : Cut2} {j j' 
   have hW : writesWithin S lim = true := by
     simp only [callOk2, Bool.and_eq_true] at hok; exact hok.1.1.1.1.2
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
+  have hs1 := hm.sameOutside_within hA.wf hW
   have hseg1 : InSeg c g cc ([(p, n)] ++ rest) F st1.data :=
     hseg.frame he (d1 := st1.data) hk1 (hm.sameOutside_within hA.wf hW)
       (fun q h ↦ FrameW.of_frame (hlim q h)) (hm.df.trans hseg.df) fun _ _ ↦ rfl
@@ -257,8 +262,26 @@ theorem free_call (he : c.Entry) (hfree : FreeSpec c.rt c.S) {A B : Cut2} {j j' 
   · rcases h with h | h
     · exact .inl (covered_all (gC_gok _ _ _ _ _) hcv h)
     · exact .inr (.inl h)
-  · exact hP st2 ⟨h1, h2, by rw [hgg]; exact hgh, hdf2, σ'', bl,
-      hmid.release he h1 h2 hrsp1 hG hpost hsw⟩
+  · refine hP st2 ⟨h1, h2, by rw [hgg]; exact hgh, hdf2, σ'', bl,
+      hmid.release he h1 h2 hrsp1 hG hpost hsw⟩ fun q hq ↦ ?_
+    -- a byte of `rest` is mapped and not the runtime's at `st1`
+    have hrest : ∀ b ∈ rest, ∀ i < b.2, (st1.data.dmem.get? (b.1 + BitVec.ofNat 64 i)).isSome ∧
+        ¬σ'.own (b.1 + BitVec.ofNat 64 i) := fun b hb i hi ↦ by
+      have hb' : b ∈ [(p, n)] ++ rest ++ doneBlocks bl c.lo cc :=
+        List.mem_append_left _ (List.mem_append_right _ hb)
+      exact ⟨(hmid.rt.handed b hb').1 i hi, ((hmid.rt.handed b hb').2.2 i hi).2.1⟩
+    refine (hpost.2.2.2.1 q fun h ↦ ?_).trans (hs1 q fun h ↦ hq (.inl h))
+    rcases h with ho | hsc | hg | hn
+    · refine hq (.inr (.inr (.inr ⟨hmid.rt.own q ho, fun ⟨b, hb, hin⟩ ↦ ?_⟩)))
+      obtain ⟨i, hi, rfl⟩ := inRange_addr hin
+      exact (hrest b hb i hi).2 ho
+    · exact hq (.inr (.inr (.inl ⟨hrsp1, hsc⟩)))
+    · exact hq (.inr (.inl hg))
+    · refine hq (.inr (.inr (.inr ⟨.inr (unm_of_kept hmid.kept hn), fun ⟨b, hb, hin⟩ ↦ ?_⟩)))
+      obtain ⟨i, hi, rfl⟩ := inRange_addr hin
+      have := (hrest b hb i hi).1
+      rw [Option.isNone_iff_eq_none.mp hn] at this
+      cases this
 
 end
 

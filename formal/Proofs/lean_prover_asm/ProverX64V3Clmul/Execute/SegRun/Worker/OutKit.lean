@@ -234,6 +234,10 @@ omit [Kraken.Labels] in
 theorem FrameW.of_frame {d : MachineData} {q : BitVec 64} (h : InRange c.fr.base frameSize q) :
     FrameW c d q := .inl h
 
+omit [Kraken.Labels] in
+theorem FrameW.of_scratch {d : MachineData} {q : BitVec 64} (hd : rspOf d = c.fr.base)
+    (h : scratch d c.S q) : FrameW c d q := .inr ⟨hd, h⟩
+
 theorem FrameW.scratch (he : c.Entry) {d : MachineData} {q : BitVec 64} (h : FrameW c d q) :
     c.fr.Heapish q ∨ scratch c.m0 (c.S + workerFrame) q :=
   h.elim (fun h ↦ .inr (he.frame_scratch' h)) fun ⟨hd, h⟩ ↦ he.below_scratch hd h

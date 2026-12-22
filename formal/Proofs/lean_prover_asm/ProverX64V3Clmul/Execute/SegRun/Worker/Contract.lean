@@ -76,16 +76,21 @@ def segBytes : Nat := 272
 /-- **The fresh objects' words the worker writes**, beyond `RunAt` and `SegAt` (`Run::new`,
 `RowSet::new`, `Segment { .. }`): the run's six empty `Rows` (each its chunks' `Vec`, capacity
 `0` and dangling pointer `8`, and its count `0`, at `48 + 32 i`), its profile `None` (`-1` at
-`240`); the segment's empty cache (`HashMap::default()`, at `192`: hashbrown's static empty
-group `emptyCtrl` and zeros) and `nbump` `0` (at `265`); an empty `Vec<Lanes>`. -/
+`240`); the segment's empty `events`, `fixups` and `pending` (`Vec::new()`: capacity `0` at `0`,
+`24`, `48`), its empty `overlay`, `links` and cache (`HashMap::default()`, at `120`, `152`, `192`:
+hashbrown's static empty group `e` and bucket mask `0`) and `nbump` `0` (at `265`); an empty
+`Vec<Lanes>`. The segment's tables then own no block and read only the static empty group. -/
 structure FreshAt (d : DataMem) (ra sa la : BitVec 64) : Prop where
   rows : ∀ i < 6, WordAt d (ra + BitVec.ofNat 64 (48 + 32 * i)) 8 0 ∧
     WordAt d (ra + BitVec.ofNat 64 (56 + 32 * i)) 8 8 ∧
     WordAt d (ra + BitVec.ofNat 64 (64 + 32 * i)) 8 0 ∧
     WordAt d (ra + BitVec.ofNat 64 (72 + 32 * i)) 8 0
   prof : WordAt d (ra + 240#64) 8 (2 ^ 64 - 1)
+  vecs : WordAt d sa 8 0 ∧ WordAt d (sa + 24#64) 8 0 ∧ WordAt d (sa + 48#64) 8 0
   cacheCtrl : ∃ e : Nat, WordAt d (sa + 192#64) 8 e ∧ WordAt d (sa + 200#64) 8 0 ∧
-    WordAt d (sa + 208#64) 8 0 ∧ WordAt d (sa + 216#64) 8 0
+    WordAt d (sa + 208#64) 8 0 ∧ WordAt d (sa + 216#64) 8 0 ∧
+    WordAt d (sa + 120#64) 8 e ∧ WordAt d (sa + 128#64) 8 0 ∧
+    WordAt d (sa + 152#64) 8 e ∧ WordAt d (sa + 160#64) 8 0
   nbump : WordAt d (sa + 265#64) 1 0
   lanes : WordAt d la 8 0 ∧ WordAt d (la + 8#64) 8 8 ∧ WordAt d (la + 16#64) 8 0
 

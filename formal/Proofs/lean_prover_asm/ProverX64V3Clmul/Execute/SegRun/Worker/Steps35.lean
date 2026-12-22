@@ -26,6 +26,18 @@ public section
 
 variable {T : Type}
 
+/-- A cut's facts weakened to `P'`. -/
+theorem At2.withP [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
+    {H : (Nat → BitVec 64) → BitVec 64 → Prop} {B : Cut2}
+    {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 fsz Out H B P g st) (h : P g st.data → P' g st.data) :
+    At2 k m0 fsz Out H B P' g st :=
+  { hA with p := h hA.p }
+
+/-- `n ≠ 0` from the test `n = 0` failing. -/
+theorem nn_pos {c : Call T} {b : Bool} (h : c.nn = 0 ↔ b = true) (hb : b = false) : 0 < c.nn :=
+  Nat.pos_of_ne_zero fun h0 ↦ absurd (h.mp h0) (by rw [hb]; decide)
+
 /-! ## The tests -/
 
 section
@@ -166,7 +178,8 @@ theorem mc3_step (he : c.Entry) (hp : Placed code k) {g : Nat → BitVec 64} {st
   · have hn : c.nn = 0 := (cond_n hpost.n hpost.nlt hc.1).mpr rfl
     exact .done _ (.inr ⟨45, _, dec hm hpc ok8 rfl rfl rfl (by rw [hpost.curs.nil hn]; rfl),
       μ_lt (by decide) (by decide) (by decide) (by decide) (by decide) (hg 26 (by decide))⟩)
-  · exact .done _ (.inr ⟨43, _, dec hm hpc ok7 rfl rfl rfl rfl,
+  · have hnn := nn_pos (cond_n hpost.n hpost.nlt hc.1) rfl
+    exact .done _ (.inr ⟨43, _, At2.withP (B := fr1) (P := Pdec cbAll c) (P' := PdecN cbAll c) (dec hm hpc ok7 rfl rfl rfl rfl) fun h ↦ ⟨h, hnn⟩,
       μ_lt (by decide) (by decide) (by decide) (by decide) (by decide) (hg 26 (by decide))⟩)
 
 /-- **An abandoned out dropped** (`dropOk`, node 36): `None`, to `fr1` or `free2`. -/
@@ -178,7 +191,10 @@ theorem dropOk_step (he : c.Entry) (hp : Placed code k) {g : Nat → BitVec 64} 
     rw [gOf_none (by simp)]; rfl
   refine At2.walk hp hA wDropOk ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
-  · exact .done _ (.inr ⟨43, _, none_dec he hA hm hpc ok9 rfl rfl rfl hseg hpost hgone rfl,
+  · have hnn : 0 < c.nn := Nat.pos_of_ne_zero fun h0 ↦
+      absurd ((cond_nn hpost.n hpost.nlt hc.1).mp h0) (by decide)
+    exact .done _ (.inr ⟨43, _, At2.withP (B := fr1) (P := Pdec cbAll c) (P' := PdecN cbAll c) (none_dec he hA hm hpc ok9 rfl rfl rfl hseg hpost hgone
+      rfl) fun h ↦ ⟨h, hnn⟩,
       μ_lt (by decide) (by decide) (by decide) (by decide) (by decide) hg⟩)
   · have hn : c.nn = 0 := (cond_nn hpost.n hpost.nlt hc.1).mpr rfl
     exact .done _ (.inr ⟨45, _, none_dec he hA hm hpc ok10 rfl rfl rfl hseg hpost hgone
