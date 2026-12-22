@@ -100,8 +100,9 @@ theorem group0_step (hp : Placed code k) (he : c.Entry) {g : Nat → BitVec 64} 
   have hpv : E.base 15 = c.E.pv := by rw [Env.base_eq (regions15 (B := group0) rfl g), hg.pv]
   have hpages : VecHdrAt st.data.dmem c.E.pv c.hp c.n :=
     hmid.vecHdr he hhi Call.pv_mem (o := 0) (BitVec.add_zero _).symm (by simp) he.pages
-  -- a leaf to a loop's head
-  have toHead : ∀ {B : Cut2} {S : SState} {ch : List (Nat × Sym)} {st1 : MachineState} {j' : Nat},
+  -- a leaf to a loop's head, the loop's mark `L` on `cc` (ghost 26)
+  have toHead : ∀ {B : Cut2} {S : SState} {ch : List (Nat × Sym)} {st1 : MachineState} {j' : Nat}
+      {L : BitVec 64 → Prop}, L (g 26) →
       B.rs = entryRs ++ envRs ++ [(32, 24)] ++ [] → B.dirty = lim0 →
       B.aliases = preArgs.aliases ++ [] → B.bounds = (nS, 1152921504606846976) :: [] →
       loopEdge group0 B S = true → SigIs (σOf group0 B S) ch = true →
@@ -113,8 +114,10 @@ theorem group0_step (hp : Placed code k) (he : c.Entry) {g : Nat → BitVec 64} 
           ch.lookup j = none) →
       (cc ≠ 0 → gOf (σOf group0 B S) E 73 = BitVec.ofNat 64 c.n ∧
         gOf (σOf group0 B S) E 74 = c.hp.ptr) →
-      At2 k c.m0 frameSize c.Out (heap c j') B (Prt c) (gOf (σOf group0 B S) E) st1 := by
-    intro B S ch st1 j' hBrs hBd hBal hBbd hok hsig hwr hm hpc c77 c75 c76 c72 c70 c71 cid hpg'
+      At2 k c.m0 frameSize c.Out (heap c j') B (fun g d ↦ Prt c g d ∧ L (g 26))
+        (gOf (σOf group0 B S) E) st1 := by
+    intro B S ch st1 j' L hL hBrs hBd hBal hBbd hok hsig hwr hm hpc c77 c75 c76 c72 c70 c71 cid
+      hpg'
     have hid : ∀ j ∈ keepIdx ++ [39, 41, 42, 61, 62, 63, 64, 106, 107, 108, 109, 110, 111],
         gOf (σOf group0 B S) (group0.envAt k g st.data) j = g j := fun j hj ↦ gOf_id hsig (cid j hj)
     have hkeep : ∀ j ∈ keepIdx, gOf (σOf group0 B S) (group0.envAt k g st.data) j = g j := fun j hj ↦ hid j (List.mem_append_left _ hj)
@@ -127,9 +130,9 @@ theorem group0_step (hp : Placed code k) (he : c.Entry) {g : Nat → BitVec 64} 
     have hsame := same_blk he hmid h0 hbm hs
     refine rt_next rfl hBd hBrs hBal hBbd hA hm hpc hok hg2 hpg2 (fresh2_none (by rw [hBrs]; decide))
       (fun _ h ↦ nomatch h) (fun _ h ↦ nomatch h) hnw hwin hheap
-      ⟨cc, cb, sb, t0, 0, 0, 0, rt_start ⟨hlo, hhi, hg2, hm.df.trans hdf, σ', bl, hmid1⟩ hpg2
+      ⟨⟨cc, cb, sb, t0, 0, 0, 0, rt_start ⟨hlo, hhi, hg2, hm.df.trans hdf, σ', bl, hmid1⟩ hpg2
         ⟨(hid 106 (by decide)).trans hsp.fp, (hid 107 (by decide)).trans hsp.stride⟩ ?_ ?_ hrep ?_
-        hi0 hmask63 ?_ ?_ ?_ ?_ ?_ ?_ hpg'⟩
+        hi0 hmask63 ?_ ?_ ?_ ?_ ?_ ?_ hpg'⟩, by rw [hkeep 26 (by decide)]; exact hL⟩
     · rcases hcurs with ⟨hn0, h41, h42, rfl⟩ | ⟨hpos, h41, h42, rfl, hfil⟩
       · exact .inl ⟨hn0, (hid 41 (by decide)).trans h41, (hid 42 (by decide)).trans h42, rfl⟩
       · refine .inr ⟨hpos, by rw [hid 41 (by decide)]; exact h41,
@@ -159,12 +162,15 @@ theorem group0_step (hp : Placed code k) (he : c.Entry) {g : Nat → BitVec 64} 
       rw [show E.vars 26 = g 26 from rfl, h26] at this
       have := congrArg BitVec.toNat this
       rwa [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hcc64] at this
-    have hB := toHead (B := headB) (j' := 19) rfl rfl rfl rfl edge_g0B sig_g0B wr_g0S0 hm hpc
+    have hB := toHead (B := headB) (j' := 19) (L := (· = 0#64))
+      (show g 26 = 0#64 by rw [h26, hcc]) rfl rfl rfl rfl edge_g0B sig_g0B wr_g0S0 hm hpc
       rfl rfl rfl rfl rfl rfl (by decide) (fun h ↦ absurd hcc h)
     exact .done _ (.inr ⟨19, _, hB, μ_lt (by decide) (by decide) (by decide) (by decide)
       (by decide) (gOf_id sig_g0B (by decide))⟩)
   · -- a segment but the first: loop A
-    have hB := toHead (B := headA) (j' := 11) rfl rfl rfl rfl edge_g0A sig_g0A wr_g0S1 hm hpc
+    have hcc : g 26 ≠ 0#64 := fun h ↦ absurd ((cond_eqf hc.1).mp (h.trans rfl)) (by decide)
+    have hB := toHead (B := headA) (j' := 11) (L := (· ≠ 0#64)) hcc
+      rfl rfl rfl rfl edge_g0A sig_g0A wr_g0S1 hm hpc
       rfl rfl rfl rfl rfl rfl (by decide) fun _ ↦ ⟨by
         rw [gOf_ch sig_g0A (show σG0A.lookup 73 = some (.load 15 16 8) from rfl)]
         exact load_of hpv hpages.2.2.1, by
