@@ -22,6 +22,8 @@ precondition gives: `FragmentFrame`, `RtPre` and `Regions`.
 - `callee_off`, `FreshF.callee_off`, `call_eff`: a call entered at the frame's base with `Sr + 8 ≤ S` bytes of
   stack misses `R` and the blocks handed out along the fragment, and its `RtPost` is a `CallEff` with the outer
   memory `OutF`.
+- `upTo_eff`, `RtF.upTo`: the same for a call that writes only given bytes and its own stack (`UpToScratch`,
+  as `memcpy`).
 -/
 
 namespace ProverAsm.Runtime.Fragment
@@ -143,6 +145,18 @@ theorem RtF.frame {rt : Runtime} {σ0 σ : RtState} {T : Nat} {sc : Scratches} {
     RtF rt σ0 T sc m0 σ d' :=
   ⟨rt.inv_frame σ _ _ h.1 fun p hp => hs p fun hw => (hW p hw).1 hp, LibcWitness.LiveApart.kept h.2.1 hk,
     LibcWitness.GotSlots.frame h.2.2.1 fun l hl i hi => hs _ fun hw => (hW _ hw).2 l hl i hi rfl, h.2.2.2⟩
+
+/-- **The runtime along the fragment across a call that writes `W` and its own stack** (`UpToScratch`, as
+`memcpy`'s), entered with the runtime's precondition at `σ`: `W` misses the runtime's memory and its GOT
+slots. -/
+theorem RtF.upTo {rt : Runtime} {σ0 σ : RtState} {T Sr : Nat} {sc : Scratches} {m0 d d' : MachineData}
+    (h : RtF rt σ0 T sc m0 σ d) (hPc : RtPre rt Sr σ d) (hk : Kept d.dmem d'.dmem) {W : BitVec 64 → Prop}
+    (hs : SameOutside d.dmem d'.dmem fun a => W a ∨ scratch d Sr a)
+    (hW : ∀ a, W a → ¬ σ.own a ∧ ∀ l ∈ runtimeSyms, ∀ i < 8, a ≠ gotAddr l + BitVec.ofNat 64 i) :
+    RtF rt σ0 T sc m0 σ d' :=
+  h.frame hk hs fun a ha => ha.elim (hW a) fun hsc =>
+    have hr : scratchRet d Sr a := Nat.lt_of_lt_of_le hsc (Nat.le_add_right _ _)
+    ⟨hPc.2.2.2.1 a hr, fun l hl i hi he => hPc.2.2.2.2.2 l hl i hi (he ▸ hr)⟩
 
 omit [Kraken.Labels] in
 /-- A byte not data memory after kept memory was not data memory before. -/
@@ -287,6 +301,21 @@ theorem RtF.walk {cell : BitVec 64} {Sf size : Nat} {rs : List (BitVec 64 × Nat
   exact ⟨hF.not_own hstk hS (X := fun _ => False) (fun _ h => h.elim)
       (fun a h => (hrt.2.2.2.1 a h).elim .inl fun u => .inr (.inl u)) hf,
     fun l hl i hi he => hF.gotApart l hl i hi (he ▸ hf)⟩
+
+omit [Host] in
+/-- **A call that writes `W` and its own stack** (`UpToScratch`, as `memcpy`'s), entered at the frame's base
+with `Sr + 8 ≤ S` bytes, the cut's regions off its stack, `W` in the callee's ranges `clim`: a `CallEff` with the
+fragment's outer memory. -/
+theorem upTo_eff (hoff : RegionsOff σ0 S m0 R) (hstk : StackOk m0 S) (hSr : Sr + 8 ≤ S) {d1 d2 : MachineData}
+    (hrsp : rspOf d1 = fragBase m0) {E : Env}
+    (hap : ∀ (r : Nat) (b : BitVec 64) (n : Nat), E.regions[r]? = some (b, n) → ∀ i < n,
+      ¬ scratch d1 Sr (b + BitVec.ofNat 64 i))
+    {W : BitVec 64 → Prop} {clim : List (Nat × Nat × Nat)} (hW : ∀ a, W a → InLim E clim a)
+    (hs : SameOutside d1.dmem d2.dmem fun a => W a ∨ scratch d1 Sr a) (hk : Kept d1.dmem d2.dmem)
+    (hsv : ∀ r, calleeSaved r = true → d2.regs.get64 r = d1.regs.get64 r) {B : Cut2} {g' : Nat → BitVec 64}
+    {p : Nat} : CallEff E (OutF S σ0 pool wp T sc m0 R) m0 B g' p clim (scratch d1 Sr) d1 d2 :=
+  ⟨hs.mono fun a h => h.elim (fun h => .inl (hW a h)) fun h => .inr (.inl h),
+    fun _ ha => .inl (outF_below hoff (callee_scratch hstk hSr hrsp ha).1), hap, hk, hsv⟩
 
 /-- **A call into the runtime from the fragment** entered at the frame's base with `Sr + 8 ≤ S` bytes, the
 runtime at `σ` owning only what the start's owned or what was not data memory then, the cut's regions none of
