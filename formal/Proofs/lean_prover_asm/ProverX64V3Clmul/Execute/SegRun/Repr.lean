@@ -84,12 +84,13 @@ structure PagesAt (d : DataMem) (a : BitVec 64) (h : VecHdr) (pg : Nat → BitVe
 /-! ## Tables and links -/
 
 /-- **The header of the `RawTable` at `a`**: its control pointer, `bucket_mask` and `items` (at
-`0`, `8`, `24`), and `t`'s control bytes from the control pointer. -/
+`0`, `8`, `24`), and `t`'s control bytes from the control pointer: the `mask + 16` a group load at
+a bucket reads (hashbrown's static empty table, of `mask = 0`, has only these 16). -/
 structure TableHdrAt {V : Type} (d : DataMem) (a ctrl : BitVec 64) (t : RawTable V) : Prop where
   ptr : WordAt d a 8 ctrl.toNat
   mask : WordAt d (a + 8#64) 8 t.mask
   items : WordAt d (a + 24#64) 8 t.items
-  ctrlBytes : ∀ j < t.mask + 1 + 16, d.get? (ctrl + BitVec.ofNat 64 j) = some (t.ctrl j)
+  ctrlBytes : ∀ j < t.mask + 16, d.get? (ctrl + BitVec.ofNat 64 j) = some (t.ctrl j)
 
 /-- Bucket `i` of a `RawTable<(u32, Vec<u32>)>`: 32 bytes, `32·(i + 1)` below the control bytes. -/
 def linkBucket (ctrl : BitVec 64) (i : Nat) : BitVec 64 := ctrl - BitVec.ofNat 64 (32 * (i + 1))

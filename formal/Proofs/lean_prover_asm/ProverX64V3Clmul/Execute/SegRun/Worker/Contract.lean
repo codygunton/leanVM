@@ -1,0 +1,403 @@
+module
+
+public import ProverX64V3Clmul.Execute.SegRun.Contract
+public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteRunClosure0.Names
+public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment.Names
+public import ProverX64V3Clmul.Execute.SegRun.Args.Contract
+public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteRunVec2
+
+/-!
+# The segment worker: its contract and its callees' (x86-64)
+
+The segment worker is `map_collect`'s range closure (`ExecuteRunClosure0`, `segments.rs:299-349`,
+794 lines, 62 blocks): called with the closure's environment (RDI) and a range of segments `lo..hi`
+(RSI, RDX), for each segment `c` it
+
+1. computes the predicted starts of iterations `a = bounds[c]` and `b = bounds[c + 1]` (the
+   cursors in two `malloc`'d blocks, `segments.rs:84`);
+2. calls `Prediction::args(a)`, writes the arguments at or above `LOW` of a segment but the first
+   into its own pages, and erases them from the map (`retain`), which becomes the seeds;
+3. calls `Prediction::own(a, b)` and builds the `Segment` (empty overlay, links, cache, events,
+   fixups and pending counts), the streams with the cursors of `a` (`malloc`, a copy loop), the
+   bytecode counts (`calloc`) and the `Run`;
+4. calls `walk::<Segment>` to `pred.stop(b)`;
+5. writes output `c` (`Option<Out>`): `Some` of the run, the segment and the Keccak steps if the
+   walk stopped and the segment did not give up; else `None`, dropping them
+   (`drop_glue::<(Run, Segment, Vec<Lanes>)>`) and the walk's error;
+6. frees the cursors' blocks.
+
+This module states the worker's contract (`WorkerSpec`: per segment of the range, `SegDone`) and
+the contracts of the callees no other module states, as hypotheses of its proof:
+`walk::<Segment>` (`SegWalkSpec`) and the out's drop (`OutDropSpec`); `Prediction::args`'s is
+`SegRun.Args.ArgsSpec`. What `walk::<Segment>`'s representation keeps abstract (the plan, the g-power
+table, `TABLE`, the streams' entries; the heap of a run, a segment and their Keccak steps) is a
+`WalkKit`: its laws say what the worker needs of it (a frame, relocation, the fresh objects the
+worker builds), and `walk::<Segment>`'s proof instantiates it.
+-/
+
+namespace ProverX64V3Clmul.Execute.SegRun
+
+open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
+open LeanVM.Parameters
+open ProverAsm.Model.Execute (Cell Mem Run Plan WalkState ExecError GPowTable)
+open ProverX64V3Clmul.Execute.SegRun.Args (cellTableBlock)
+open ProverAsm.Model.Segments (Prediction Arg Segment SegOut SharedGPowTable segMachine segInterp
+  segInit Walk Stop inRange low parLo predArgs)
+
+@[expose] public section
+
+/-! ## A segment's cells -/
+
+/-- `Segment::own` (`segments.rs:531`) on the segment's values. -/
+def segOwn (g : Segment) (k : Nat) : Bool := inRange g.own.1 k || inRange g.own.2 k
+
+/-- Another segment's cell, or past every segment's (`segments.rs:548`). -/
+def segForeign (g : Segment) (k : Nat) : Bool :=
+  !inRange g.next k && Nat.ble low k && Nat.ble g.parLo k
+
+/-- The cells of memory's pages a segment reads or writes: its own, and those `over` reads from
+the pages (`segments.rs:555`): neither the next segment's first frame nor another segment's. -/
+def segReads (g : Segment) (k : Nat) : Bool := segOwn g k || !(inRange g.next k || segForeign g k)
+
+/-- The 32 bytes of cell `k` in the pages at `pg`. -/
+def cellReg (pg : Nat → BitVec 64) (k : Nat) : Region := (cellAddr pg k, cellBytes)
+
+/-- The bytes of a segment's own cells in the pages at `pg`, of `n` pages. -/
+def OwnCells (g : Segment) (pg : Nat → BitVec 64) (n : Nat) (p : BitVec 64) : Prop :=
+  ∃ k < pageCells * n, segOwn g k = true ∧ InRange (cellAddr pg k) cellBytes p
+
+/-! ## What `walk::<Segment>` keeps abstract -/
+
+/-- A segment's bytes. -/
+def segBytes : Nat := 272
+
+/-- **The fresh objects' words the worker writes**, beyond `RunAt` and `SegAt` (`Run::new`,
+`RowSet::new`, `Segment { .. }`): the run's six empty `Rows` (each its chunks' `Vec`, capacity
+`0` and dangling pointer `8`, and its count `0`, at `48 + 32 i`), its profile `None` (`-1` at
+`240`); the segment's empty cache (`HashMap::default()`, at `192`: hashbrown's static empty
+group `emptyCtrl` and zeros) and `nbump` `0` (at `265`); an empty `Vec<Lanes>`. -/
+structure FreshAt (d : DataMem) (ra sa la : BitVec 64) : Prop where
+  rows : ∀ i < 6, WordAt d (ra + BitVec.ofNat 64 (48 + 32 * i)) 8 0 ∧
+    WordAt d (ra + BitVec.ofNat 64 (56 + 32 * i)) 8 8 ∧
+    WordAt d (ra + BitVec.ofNat 64 (64 + 32 * i)) 8 0 ∧
+    WordAt d (ra + BitVec.ofNat 64 (72 + 32 * i)) 8 0
+  prof : WordAt d (ra + 240#64) 8 (2 ^ 64 - 1)
+  cacheCtrl : ∃ e : Nat, WordAt d (sa + 192#64) 8 e ∧ WordAt d (sa + 200#64) 8 0 ∧
+    WordAt d (sa + 208#64) 8 0 ∧ WordAt d (sa + 216#64) 8 0
+  nbump : WordAt d (sa + 265#64) 1 0
+  lanes : WordAt d la 8 0 ∧ WordAt d (la + 8#64) 8 8 ∧ WordAt d (la + 16#64) 8 0
+
+/-- The seeds' table's block, if allocated (`mask > 0`; hashbrown's static empty table has none). -/
+def seedBlock (x : SegTables) : List Region :=
+  if x.seeds.mask = 0 then [] else [cellTableBlock x.seedCtrl x.seeds.mask]
+
+/-- **What `walk::<Segment>`'s representation keeps abstract**, over the g-power table's model `T`,
+with the laws the worker needs:
+
+- `Shared d pl ga plan g`: the plan at `pl` is `plan` and the g-power table at `ga` is `g` (with
+  `cpu::hints`' `TABLE`: CpuHints2's `TableBuilt` / `DlogSpec`), reading only `reads`
+  (`shared_frame`);
+- `Entries d e st`: the entries' slice `e` of a stream holds `st`'s entries (a witness stream's
+  values, the plan's), reading only `reads` and not the cursor (`entries_frame`, `entries_next`);
+- `Heap d ra sa la r g ks bl`: the run at `ra`, the segment at `sa` and the Keccak steps' `Vec` at
+  `la` hold, beyond `RunAt`, `SegAt` and the `Vec`'s header, the values `r`, `g`, `ks` (the run's
+  rows, its profile, the segment's cache, pending counts and `nbump`, the steps' lanes), and own
+  exactly the heap blocks `bl`. It reads only their 288, 272, 24 bytes and the blocks, wherever
+  they are (`heap_move`); and it holds for the fresh objects the worker builds, which own the
+  streams', the counts' and the seeds' blocks (`heap_init`). -/
+structure WalkKit (T : Type) where
+  Shared : DataMem → BitVec 64 → BitVec 64 → Plan → T → Prop
+  Entries : DataMem → BitVec 64 × Nat → ProverAsm.Model.Execute.Stream → Prop
+  reads : BitVec 64 → Prop
+  shared_frame : ∀ d d' pl ga plan g, Shared d pl ga plan g →
+    (∀ p, reads p → d'.get? p = d.get? p) → Shared d' pl ga plan g
+  entries_frame : ∀ d d' e st, Entries d e st → (∀ p, reads p → d'.get? p = d.get? p) →
+    Entries d' e st
+  entries_next : ∀ d e st k, Entries d e st → Entries d e { st with next := k }
+  Heap : DataMem → BitVec 64 → BitVec 64 → BitVec 64 → Run → Segment →
+    Array LeanVM.Semantics.KeccakState → List Region → Prop
+  heap_move : ∀ d d' ra sa la ra' sa' la' r g ks bl, Heap d ra sa la r g ks bl →
+    (∀ i < runBytes, d'.get? (ra' + BitVec.ofNat 64 i) = d.get? (ra + BitVec.ofNat 64 i)) →
+    (∀ i < segBytes, d'.get? (sa' + BitVec.ofNat 64 i) = d.get? (sa + BitVec.ofNat 64 i)) →
+    (∀ i < 24, d'.get? (la' + BitVec.ofNat 64 i) = d.get? (la + BitVec.ofNat 64 i)) →
+    (∀ p, InRegions bl p → d'.get? p = d.get? p) → Heap d' ra' sa' la' r g ks bl
+  heap_init : ∀ d ra sa la (r : Run) (g : Segment) hs es hc pcs x, RunAt d ra hs es hc pcs r →
+    SegAt d sa x g → FreshAt d ra sa la → g.cache = (fun _ ↦ none) → g.pending = #[] →
+    g.nbump = 0 → Heap d ra sa la r g #[] (hs.block 40 ++ hc.block 4 ++ seedBlock x)
+
+/-! ## `walk::<Segment>` -/
+
+/-- A `Result<bool, ExecError>`'s bytes, as the worker reserves them. -/
+def walkResBytes : Nat := 104
+
+/-- **The `Stop` at `a` is `stop`** (`enum Stop`): `Stop::At`'s tag `2` (`u32`), its pc and stream
+(`u32` at `4`, `8`) and its pops (at `16`). -/
+def StopAt (d : DataMem) (a : BitVec 64) : Stop → Prop
+  | .at pc stream pops => WordAt d a 4 2 ∧ WordAt d (a + 4#64) 4 pc ∧
+      WordAt d (a + 8#64) 4 stream ∧ WordAt d (a + 16#64) 8 pops
+  | _ => False
+
+/-- **The walk's error at `a` owns the blocks `eb`** (`ExecError`): its site's `String` (capacity,
+not the `Ok` niche `-1`, at `0`, pointer at `8`), and if its fault is `Witness` (tag `5` at `24`)
+the message's `String` (at `32`, `40`); each a block of `eb` unless of capacity `0`. -/
+def ErrAt (d : DataMem) (a : BitVec 64) (eb : List Region) : Prop :=
+  ∃ cap ptr tag : Nat, WordAt d a 8 cap ∧ cap < 2 ^ 63 ∧ WordAt d (a + 8#64) 8 ptr ∧
+    (cap = 0 ∨ (BitVec.ofNat 64 ptr, cap) ∈ eb) ∧ WordAt d (a + 24#64) 4 tag ∧
+    (tag = 5 → ∃ cap' ptr' : Nat, WordAt d (a + 32#64) 8 cap' ∧ WordAt d (a + 40#64) 8 ptr' ∧
+      (cap' = 0 ∨ (BitVec.ofNat 64 ptr', cap') ∈ eb))
+
+/-- The objects of a walk at `ra`, `sa`, `la` hold the run (its streams' entries `Entries`), the
+segment and the steps of `y`, own `bl`, and the segment's pages are the `n` pages at `pgt`, the
+g-power table at `ga`. -/
+structure ObjsAt {T : Type} (K : WalkKit T) (d : DataMem) (ra sa la pgt ga : BitVec 64) (n : Nat)
+    (y : WalkState T × SegOut) (bl : List Region) : Prop where
+  run : ∃ hs es hc pcs, RunAt d ra hs es hc pcs y.2.1 ∧
+    ∀ i (hi : i < y.2.1.streams.size), K.Entries d (es i) y.2.1.streams[i]
+  seg : ∃ x, SegAt d sa x y.2.2.1
+  lanes : ∃ h, VecHdrAt d la h y.2.2.2.size
+  heap : K.Heap d ra sa la y.2.1 y.2.2.1 y.2.2.2 bl
+  pages : WordAt d (sa + 72#64) 8 pgt.toNat ∧ WordAt d (sa + 80#64) 8 n
+  g : WordAt d (sa + 184#64) 8 ga.toNat
+
+/-- The regions a walk from `m` writes: the result, its objects, their blocks, the segment's own
+cells. -/
+def WalkW (m : MachineData) (bl : List Region) (g : Segment) (pg : Nat → BitVec 64) (n : Nat)
+    (p : BitVec 64) : Prop :=
+  InRegions ([(reg m .rdi, walkResBytes), (reg m .rdx, segBytes), (reg m .rcx, runBytes),
+    (reg m .r8, 24)] ++ bl) p ∨ OwnCells g pg n p
+
+/-- **`walk::<Segment>`'s precondition**, the runtime at `σ` with `S` bytes of stack, from the
+state `x` to `stop`: RDI the result's bytes, RSI the plan, RDX the segment, RCX the run, R8 the
+Keccak steps, R9 the stop (`StopAt`); the objects hold `x` (`ObjsAt`) and own the live blocks
+`bl`; the `n` page pointers `pg` at `pgt`, memory's pages; every cell the segment reads holds
+`x`'s memory's; what it writes (`WalkW`) is data memory that does not wrap, apart from the stack,
+the runtime's memory, its GOT slots, the shared reads, the cells it only reads and the other live
+blocks, and the objects and blocks are pairwise apart. -/
+structure SegWalkPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (S : Nat)
+    (σ : RtState) (plan : Plan) (x : WalkState T × SegOut) (stop : Stop) (pg : Nat → BitVec 64)
+    (pgt ga : BitVec 64) (n : Nat) (bl : List Region) (m : MachineData) : Prop where
+  rt : RtPre rt S σ m
+  df : m.df = false
+  align : (rspOf m).toNat % 16 = 8
+  stop : StopAt m.dmem (reg m .r9) stop
+  shared : K.Shared m.dmem (reg m .rsi) ga plan x.1.1.g
+  objs : ObjsAt K m.dmem (reg m .rcx) (reg m .rdx) (reg m .r8) pgt ga n x bl
+  live : BlocksLive σ m.dmem bl
+  disj : Disjoint ([(reg m .rdi, walkResBytes), (reg m .rdx, segBytes), (reg m .rcx, runBytes),
+    (reg m .r8, 24)] ++ bl)
+  res : Mapped m.dmem (reg m .rdi) walkResBytes
+  pageCount : x.1.1.pages = n
+  page : ∀ i < n, WordAt m.dmem (pgt + BitVec.ofNat 64 (8 * i)) 8 (pg i).toNat
+  cells : ∀ k < pageCells * n, segReads x.2.2.1 k = true →
+    CellAt m.dmem (cellAddr pg k) (x.1.1.cells k)
+  wOk : ∀ p, WalkW m bl x.2.2.1 pg n p → ¬ σ.own p ∧ ¬ scratchRet m S p ∧ ¬ K.reads p ∧
+    (∀ b ∈ σ.live, b ∉ bl → ¬ InRange b.1 b.2 p) ∧
+    (∀ k < pageCells * n, segReads x.2.2.1 k = true → segOwn x.2.2.1 k = false →
+      ¬ InRange (cellAddr pg k) cellBytes p)
+  wGot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ WalkW m bl x.2.2.1 pg n (gotAddr l + BitVec.ofNat 64 i)
+
+/-- **`walk::<Segment>`'s postcondition**: the model's walk from `x` to `stop` ends in `r`; the
+runtime goes to `σ'`, memory changing only in what the walk writes (`WalkW`), the runtime owning
+no byte it did not own but the blocks `bl` (those the walk frees) and unmapped ones, the direction
+flag clear; the objects hold a state (the walk's end if it returned) and own `bl'`, the live blocks
+`bl` swapped for `bl'` and the error's `eb`, each new one handed out; the result is `Ok(b)` (`-1`,
+then `b`) or an error owning `eb` (`ErrAt`); the segment's own cells hold the end's memory's. -/
+def SegWalkPost [Kraken.Labels] {T : Type} [GPowTable T] [SharedGPowTable T] (K : WalkKit T)
+    (rt : Runtime) (S : Nat) (σ : RtState) (plan : Plan) (x : WalkState T × SegOut) (stop : Stop)
+    (pg : Nat → BitVec 64) (pgt ga : BitVec 64) (n : Nat) (bl : List Region)
+    (m m' : MachineData) : Prop :=
+  ∃ (σ' : RtState) (r : Except ExecError (Bool × (WalkState T × SegOut))) (y : WalkState T × SegOut)
+    (bl' eb : List Region),
+    Walk (segInterp plan) stop x r ∧
+    RtPost rt S σ σ' (WalkW m bl x.2.2.1 pg n) m m' ∧ m'.df = false ∧
+    (∀ q, σ'.own q → σ.own q ∨ (m.dmem.get? q).isNone ∨ InRegions bl q) ∧
+    ObjsAt K m'.dmem (reg m .rcx) (reg m .rdx) (reg m .r8) pgt ga n y bl' ∧
+    LiveSwap σ σ' bl (bl' ++ eb) ∧
+    (∀ b ∈ bl' ++ eb, b ∈ bl ∨ Handed S σ σ' (InRegions bl) m m' b.1 b.2) ∧
+    (match r with
+      | .ok (b, y') => y = y' ∧ eb = [] ∧ WordAt m'.dmem (reg m .rdi) 8 (2 ^ 64 - 1) ∧
+          WordAt m'.dmem (reg m .rdi + 8#64) 1 (if b then 1 else 0)
+      | .error _ => ErrAt m'.dmem (reg m .rdi) eb) ∧
+    ∀ k < pageCells * n, segOwn x.2.2.1 k = true → CellAt m'.dmem (cellAddr pg k) (y.1.1.cells k)
+
+/-- **The contract of `walk::<Segment>`**, at its entry. -/
+def SegWalkSpec [Host] {T : Type} [GPowTable T] [SharedGPowTable T] (K : WalkKit T)
+    (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ plan (x : WalkState T × SegOut) stop pg pgt ga n bl,
+    SpecOrStop (Kraken.label! SegmentsSegment.entryLabel)
+      (SegWalkPre K rt S σ plan x stop pg pgt ga n bl)
+      (SegWalkPost K rt S σ plan x stop pg pgt ga n bl)
+
+/-! ## The out's drop -/
+
+/-- **The contract of `drop_glue::<(Run, Segment, Vec<Lanes>)>`** (an `Out`, `segments.rs:278`):
+from an out at RDI holding `g` and owning the live blocks `bl` (`OutAt`, `Heap`), the runtime
+takes the blocks back, memory changing only in its memory, the stack and the blocks. -/
+def OutDropSpec [Host] {T : Type} (K : WalkKit T) (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ (g : SegOut) bl, SpecOrStop (Kraken.label! ExecuteRunVec2.entryLabel)
+    (fun m ↦ RtPre rt S σ m ∧ m.df = false ∧ (∃ x, OutAt m.dmem (reg m .rdi) x g) ∧
+      K.Heap m.dmem (reg m .rdi) (reg m .rdi + 288#64) (reg m .rdi + 560#64) g.1 g.2.1 g.2.2 bl ∧
+      BlocksLive σ m.dmem bl ∧ Disjoint bl)
+    (fun m m' ↦ ∃ σ', RtPost rt S σ σ' (InRegions bl) m m' ∧ LiveSwap σ σ' bl [] ∧ m'.df = false)
+
+/-! ## The worker -/
+
+/-- The worker's frame: six pushes, 2040 bytes of locals, the return slot of its calls. -/
+def workerFrame : Nat := 2096
+
+/-- **The worker's environment** (the closures' captures, `segments.rs:299`): RDI holds `env`,
+whose word is the `map_collect` closure `mc`: its first word the outputs' pointer's address `op`
+(which holds `base`), its second the dispatch closure `dc`, whose words are the bounds' slice
+(`bp`, `bs.length`), the prediction `pr`, the page pointers' `Vec` `pv`, `par_lo` (`plo`), the
+g-power table `ga`, the run's streams' `Vec` `sv`, its bytecode counts' `Vec` `cv`, and the
+plan `pl`. -/
+structure WorkerEnv where
+  env : BitVec 64
+  mc : BitVec 64
+  op : BitVec 64
+  base : BitVec 64
+  dc : BitVec 64
+  bp : BitVec 64
+  pr : BitVec 64
+  pv : BitVec 64
+  plo : BitVec 64
+  ga : BitVec 64
+  sv : BitVec 64
+  cv : BitVec 64
+  pl : BitVec 64
+
+/-- **The environment's words**. -/
+structure WorkerEnvAt (d : DataMem) (E : WorkerEnv) (len : Nat) : Prop where
+  env : WordAt d E.env 8 E.mc.toNat
+  op : WordAt d E.mc 8 E.op.toNat
+  base : WordAt d E.op 8 E.base.toNat
+  dc : WordAt d (E.mc + 8#64) 8 E.dc.toNat
+  bp : WordAt d E.dc 8 E.bp.toNat
+  len : WordAt d (E.dc + 8#64) 8 len
+  pr : WordAt d (E.dc + 16#64) 8 E.pr.toNat
+  pv : WordAt d (E.dc + 24#64) 8 E.pv.toNat
+  plo : WordAt d (E.dc + 32#64) 8 E.plo.toNat
+  ga : WordAt d (E.dc + 40#64) 8 E.ga.toNat
+  sv : WordAt d (E.dc + 48#64) 8 E.sv.toNat
+  cv : WordAt d (E.dc + 56#64) 8 E.cv.toNat
+  pl : WordAt d (E.dc + 64#64) 8 E.pl.toNat
+
+/-- **`par_lo` at `a` is `v`** (`Option<u32>`, `segments.rs:296`, read as `unwrap_or(u32::MAX)`):
+`Some` (tag `1`) of `v`, or another tag and `v = u32::MAX`. -/
+def ParLoAt (d : DataMem) (a : BitVec 64) (v : Nat) : Prop :=
+  (WordAt d a 4 1 ∧ WordAt d (a + 4#64) 4 v) ∨ (∃ t, WordAt d a 4 t ∧ t ≠ 1 ∧ v = 2 ^ 32 - 1)
+
+/-- Output slots `lo..hi`'s bytes. -/
+def Slots (base : BitVec 64) (lo hi : Nat) (p : BitVec 64) : Prop :=
+  ∃ c, lo ≤ c ∧ c < hi ∧ InRange (slot base c) outBytes p
+
+/-- Segment `c`'s values at its start. -/
+abbrev seg0 {T : Type} (s : WalkState T) (p : Prediction Arg) (bs : List Nat) (c : Nat) :
+    Segment :=
+  (segInit s p bs c).2.2.1
+
+/-- The bytes the worker writes outside its frame and the runtime's memory: the slots `lo..hi`
+and the own cells of their segments. -/
+def WorkerW {T : Type} (s : WalkState T) (p : Prediction Arg) (bs : List Nat) (base : BitVec 64)
+    (lo hi : Nat) (pg : Nat → BitVec 64) (n : Nat) (q : BitVec 64) : Prop :=
+  Slots base lo hi q ∨ ∃ c, lo ≤ c ∧ c < hi ∧ OwnCells (seg0 s p bs c) pg n q
+
+/-- The bytes the worker reads outside its frame and the heap blocks it allocates: the
+environment's words, the bounds, the prediction and its `Vec`s, the page pointers, `par_lo`, the
+streams and the counts' `Vec`s, the shared reads, and every cell its segments read. -/
+def WorkerR {T : Type} (K : WalkKit T) (s : WalkState T) (p : Prediction Arg) (bs : List Nat)
+    (E : WorkerEnv) (hc hd ha hp hs : VecHdr) (lo hi : Nat) (pg : Nat → BitVec 64) (n : Nat)
+    (q : BitVec 64) : Prop :=
+  InRegions [(E.env, 8), (E.mc, 16), (E.op, 8), (E.dc, 72), (E.bp, 8 * bs.length),
+    (E.pr, predBytes), (hc.ptr, 8 * p.at2.cursors.length), (hd.ptr, 8 * p.dcur.length),
+    (ha.ptr, 48 * p.args.length), (E.pv, 24), (hp.ptr, 8 * n), (E.plo, 8), (E.sv, 24),
+    (hs.ptr, 40 * s.2.1.streams.size), (E.cv, 24)] q ∨ K.reads q ∨
+  ∃ c, lo ≤ c ∧ c < hi ∧ ∃ k < pageCells * n, segReads (seg0 s p bs c) k = true ∧
+    InRange (cellAddr pg k) cellBytes q
+
+/-- **The worker's precondition**, the runtime at `σ` with `S` bytes below its frame for the
+callees, for the segments `lo..hi` (RSI, RDX) of the dispatch of the loop predicted by `p` with
+bounds `bs` from the run `s` (at the first segment's start), on the plan `plan`:
+
+- the runtime's precondition, the direction flag clear, RSP `8` modulo `16`;
+- `hi < bs.length` (each segment's bounds are in the slice), the bounds increasing;
+- the environment (`WorkerEnvAt`), the bounds, the prediction (`PredAt`, `ArgsAt`, its offsets
+  distinct and below the stride, the predicted frames and heaps below `2 ^ 32`), the `n` page
+  pointers `pg` (memory's pages, `s.1.pages = n`), `par_lo` (`parLo p bs`), the run's streams
+  (`StreamAt`, `es`; their first 16 bytes the worker copies), its `pcs` bytecode counts' `Vec`,
+  the shared reads (`Shared`);
+- every cell segment `c` reads holds `s`'s memory's;
+- what it writes (`WorkerW`) data memory, not wrapping, apart from what it reads (`WorkerR`),
+  the stack, the runtime's memory, its GOT slots and the live blocks but the pages; the slots
+  below `2 ^ 63`. -/
+structure WorkerPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (S : Nat)
+    (σ : RtState) (plan : Plan) (s : WalkState T) (p : Prediction Arg) (bs : List Nat) (E : WorkerEnv)
+    (hc hd ha hp hs hcv : VecHdr) (es : Nat → BitVec 64 × Nat) (pcs : Nat)
+    (pg : Nat → BitVec 64) (n : Nat) (m : MachineData) : Prop where
+  rt : RtPre rt (S + workerFrame) σ m
+  df : m.df = false
+  align : (rspOf m).toNat % 16 = 8
+  envReg : reg m .rdi = E.env
+  hi : (reg m .rdx).toNat < bs.length
+  incr : ∀ i j, i < j → j < bs.length → bs.getD i 0 < bs.getD j 0
+  two : ∀ i < bs.length, 2 ≤ bs.getD i 0
+  env : WorkerEnvAt m.dmem E bs.length
+  bounds : ∀ i (hi : i < bs.length), WordAt m.dmem (E.bp + BitVec.ofNat 64 (8 * i)) 8 bs[i]
+  pred : PredAt m.dmem E.pr hc hd p
+  args : ArgsAt m.dmem (E.pr + 56#64) ha p.args
+  nodup : (p.args.map (·.1)).Nodup
+  offs : ∀ a ∈ p.args, a.1 < p.stride
+  fits : ∀ i < bs.length, (p.start (bs.getD i 0)).fp + p.stride < 2 ^ 32 ∧
+    (p.start (bs.getD i 0)).nextFree < 2 ^ 32
+  pages : VecHdrAt m.dmem E.pv hp n
+  pageCount : s.1.pages = n
+  page : ∀ i < n, WordAt m.dmem (hp.ptr + BitVec.ofNat 64 (8 * i)) 8 (pg i).toNat
+  parLo : ParLoAt m.dmem E.plo (parLo p bs)
+  streams : VecHdrAt m.dmem E.sv hs s.2.1.streams.size
+  stream : ∀ i (hi : i < s.2.1.streams.size),
+    StreamAt m.dmem (hs.ptr + BitVec.ofNat 64 (40 * i)) (es i) s.2.1.streams[i] ∧
+      K.Entries m.dmem (es i) s.2.1.streams[i]
+  counts : VecHdrAt m.dmem E.cv hcv pcs
+  shared : K.Shared m.dmem E.pl E.ga plan s.1.g
+  cells : ∀ c, (reg m .rsi).toNat ≤ c → c < (reg m .rdx).toNat → ∀ k < pageCells * n,
+    segReads (seg0 s p bs c) k = true → CellAt m.dmem (cellAddr pg k) (s.1.cells k)
+  wMapped : ∀ q, WorkerW s p bs E.base (reg m .rsi).toNat (reg m .rdx).toNat pg n q →
+    (m.dmem.get? q).isSome
+  wOk : ∀ q, WorkerW s p bs E.base (reg m .rsi).toNat (reg m .rdx).toNat pg n q →
+    ¬ WorkerR K s p bs E hc hd ha hp hs (reg m .rsi).toNat (reg m .rdx).toNat pg n q ∧
+    ¬ σ.own q ∧ ¬ scratchRet m (S + workerFrame) q ∧
+    (∀ b ∈ σ.live, (∃ i < n, b.1 = pg i) ∨ ¬ InRange b.1 b.2 q)
+  wGot : ∀ l ∈ runtimeSyms, ∀ i < 8,
+    ¬ WorkerW s p bs E.base (reg m .rsi).toNat (reg m .rdx).toNat pg n (gotAddr l + BitVec.ofNat 64 i)
+  slotsLow : E.base.toNat + outBytes * bs.length < 2 ^ 63
+
+/-- **The worker's postcondition**: the runtime goes to `σ'`, memory changing only in what it writes
+(`WorkerW`), the runtime owning no byte it did not own but unmapped ones (the worker frees only
+blocks it took); each segment `c` of `lo..hi` ran (`SegDone`) and, if output `c` is `Some`, owns the
+new live blocks `bl c` (`Heap`); the other live blocks stay; the direction flag stays clear. -/
+def WorkerPost [Kraken.Labels] {T : Type} [GPowTable T] [SharedGPowTable T] (K : WalkKit T)
+    (rt : Runtime) (S : Nat) (σ : RtState) (plan : Plan) (s : WalkState T) (p : Prediction Arg)
+    (bs : List Nat) (E : WorkerEnv) (pg : Nat → BitVec 64) (n : Nat) (m m' : MachineData) :
+    Prop :=
+  let lo := (reg m .rsi).toNat
+  let hi := (reg m .rdx).toNat
+  ∃ (σ' : RtState) (bl : Nat → List Region),
+    RtPost rt (S + workerFrame) σ σ' (WorkerW s p bs E.base lo hi pg n) m m' ∧ m'.df = false ∧
+    (∀ q, σ'.own q → σ.own q ∨ (m.dmem.get? q).isNone) ∧
+    (∀ c, lo ≤ c → c < hi → SegDone plan s p bs c E.base pg m'.dmem) ∧
+    (∀ c, lo ≤ c → c < hi → ∀ g : SegOut, SlotAt m'.dmem (slot E.base c) (some g) →
+      K.Heap m'.dmem (slot E.base c) (slot E.base c + 288#64) (slot E.base c + 560#64)
+        g.1 g.2.1 g.2.2 (bl c)) ∧
+    (∀ b, b ∈ σ'.live ↔ b ∈ σ.live ∨ ∃ c, lo ≤ c ∧ c < hi ∧ b ∈ bl c)
+
+/-- **The contract of the segment worker**, at its entry. -/
+def WorkerSpec [Host] {T : Type} [GPowTable T] [SharedGPowTable T] (K : WalkKit T)
+    (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ plan (s : WalkState T) p bs E hc hd ha hp hs hcv es pcs pg n,
+    SpecOrStop (Kraken.label! ExecuteRunClosure0.entryLabel)
+      (WorkerPre K rt S σ plan s p bs E hc hd ha hp hs hcv es pcs pg n)
+      (WorkerPost K rt S σ plan s p bs E pg n)
+
+end
+
+end ProverX64V3Clmul.Execute.SegRun

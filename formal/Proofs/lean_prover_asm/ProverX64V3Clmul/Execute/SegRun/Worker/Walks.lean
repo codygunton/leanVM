@@ -1,0 +1,430 @@
+module
+
+public import ProverX64V3Clmul.Execute.SegRun.Worker.Cuts
+public meta import ProverX64V3Clmul.Execute.SegRun.Worker.Cuts
+public meta import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteRunClosure0
+public import Elf.X64.Sym.WalkCmd
+public meta import Elf.X64.Sym.WalkCmd
+public import Elf.X64.Sym.Cfg.Call2
+public meta import Elf.X64.Sym.Cfg.Call2
+public import ProverAsm.Heavy
+public meta import ProverAsm.Heavy
+
+/-!
+# The segment worker (x86-64): the walks from the cuts (`Worker.Cuts`)
+
+Each walk's leaves at the next cut are checked here (`ok_*`), from the segment's head through
+`Prediction::args`' call (`postArgs`), the `retain` loops (`ok_retainA`, `ok_retainB`),
+`Prediction::own`'s call (`ok_own`), the streams, the counts and `walk::<Segment>` (`ok_seg`), and
+the output (`ok_out`). Two edges are not checked here: the entry's to the head and the last cut's
+(`outW`) back to the head. The head's closures (regions 7 to 14) are new there, the bounds' window
+at the next segment, and their words come from the precondition, not from the walk.
+-/
+
+namespace ProverX64V3Clmul.Execute.SegRun.Worker
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverX64V3Clmul.Execute.ExecuteRunClosure0
+
+set_option Elab.async false
+
+sym_walk wEnt := run code (jumpTable code) cuts 0 entry.S
+
+sym_walk wHead := run code (jumpTable code) cuts head.i head.S
+
+sym_walk wAlloc1 := run code (jumpTable code) cuts alloc1.i alloc1.S
+
+sym_walk wVec1 := run code (jumpTable code) cuts vec1.i vec1.S
+
+sym_walk wOne1 := run code (jumpTable code) cuts one1.i one1.S
+
+sym_walk wAlloc2 := run code (jumpTable code) cuts alloc2.i alloc2.S
+
+sym_walk wVec2 := run code (jumpTable code) cuts vec2.i vec2.S
+
+sym_walk wOne2 := run code (jumpTable code) cuts one2.i one2.S
+
+sym_walk wPreArgs := run code (jumpTable code) cuts preArgs.i preArgs.S
+
+sym_walk wPostArgs := run code (jumpTable code) cuts postArgs.i postArgs.S
+
+sym_walk wGroup0 := run code (jumpTable code) cuts group0.i group0.S
+
+sym_walk wPostOwn := run code (jumpTable code) cuts postOwn.i postOwn.S
+
+sym_walk wMallocS := run code (jumpTable code) cuts mallocS.i mallocS.S
+
+sym_walk wCopyS := run code (jumpTable code) cuts copyS.i copyS.S
+
+sym_walk wCallocC := run code (jumpTable code) cuts callocC.i callocC.S
+
+sym_walk wPostWalk := run code (jumpTable code) cuts postWalk.i postWalk.S
+
+sym_walk wMc1 := run code (jumpTable code) cuts mc1.i mc1.S
+
+sym_walk wMc2 := run code (jumpTable code) cuts mc2.i mc2.S
+
+sym_walk wDropOk := run code (jumpTable code) cuts dropOk.i dropOk.S
+
+sym_walk wMc3 := run code (jumpTable code) cuts mc3.i mc3.S
+
+sym_walk wMcE1 := run code (jumpTable code) cuts mcE1.i mcE1.S
+
+sym_walk wMcE2 := run code (jumpTable code) cuts mcE2.i mcE2.S
+
+sym_walk wDropE := run code (jumpTable code) cuts dropE.i dropE.S
+
+sym_walk wFE1 := run code (jumpTable code) cuts fE1.i fE1.S
+
+sym_walk wFE2 := run code (jumpTable code) cuts fE2.i fE2.S
+
+sym_walk wFree1 := run code (jumpTable code) cuts free1.i free1.S
+
+sym_walk wFree2 := run code (jumpTable code) cuts free2.i free2.S
+
+sym_walk wSlot := run code (jumpTable code) cuts slot.i slot.S
+
+sym_walk wOutW := run code (jumpTable code) cuts outW.i outW.S
+
+sym_walk wHeadA := run code (jumpTable code) cuts headA.i headA.S
+
+sym_walk wGroupA := run code (jumpTable code) cuts groupA.i groupA.S
+
+sym_walk wBucketA := run code (jumpTable code) cuts bucketA.i bucketA.S
+
+sym_walk wSlotA := run code (jumpTable code) cuts slotA.i slotA.S
+
+sym_walk wCopyA := run code (jumpTable code) cuts copyA.i copyA.S
+
+sym_walk wEraseA := run code (jumpTable code) cuts eraseA.i eraseA.S
+
+sym_walk wDelA := run code (jumpTable code) cuts delA.i delA.S
+
+sym_walk wMirA := run code (jumpTable code) cuts mirA.i mirA.S
+
+sym_walk wHeadB := run code (jumpTable code) cuts headB.i headB.S
+
+sym_walk wGroupB := run code (jumpTable code) cuts groupB.i groupB.S
+
+sym_walk wBucketB := run code (jumpTable code) cuts bucketB.i bucketB.S
+
+sym_walk wEraseB := run code (jumpTable code) cuts eraseB.i eraseB.S
+
+sym_walk wDelB := run code (jumpTable code) cuts delB.i delB.S
+
+sym_walk wMirB := run code (jumpTable code) cuts mirB.i mirB.S
+
+/-! ## The walks' leaves at the next cut -/
+
+@[expose] public section
+
+/-! ### The `retain` loops' edges
+
+Each ghost of a loop cut is the leaf's value: a register's, a frame word's, or a window's base (its
+alias less its offset, under the others). `edgeOk2` then checks the rest: the registers that share
+a ghost, the words, the regions. -/
+
+/-- The ghosts of `B`'s registers, as the leaf `S` has them. -/
+def σRegs (B : Cut2) (S : SState) : List (Nat × Sym) :=
+  B.regs.filterMap fun p ↦ match p.2 with
+    | .var j => if 18 ≤ j then (S.reg p.1).map (j, ·) else none
+    | _ => none
+
+/-- The ghosts of `B`'s frame words, as the leaf `S` has them. -/
+def σWords (B : Cut2) (S : SState) : List (Nat × Sym) :=
+  B.words.filterMap fun w ↦ match w.r, w.v with
+    | 0, .var j => if 18 ≤ j then match findWrite 0 w.off (S.mem ++ S.known) with
+        | some (v, 0) => some (j, v)
+        | _ => none else none
+    | _, _ => none
+
+/-- The windows' bases (regions 16 on), from their aliases under `σ`. -/
+def σWin (σ : List (Nat × Sym)) (A B : Cut2) : List (Nat × Sym) :=
+  B.aliases.filterMap fun q ↦ if 16 ≤ q.2.1 then
+    match B.rs[q.2.1]?, tsub σ [] A.toCut B.toCut q.1 with
+    | some (g, _), some e => some (g, if q.2.2 = 0 then e
+        else .bin .add .W64 e (.lit (Int.toNat ((-q.2.2) % 2 ^ 64))))
+    | _, _ => none else none
+
+/-- The ghosts at the edge from `A` to `B` by the leaf `S`. -/
+def σOf (A B : Cut2) (S : SState) : List (Nat × Sym) :=
+  let σ := σRegs B S ++ σWords B S
+  σ ++ σWin σ A B
+
+/-- What a loop cut's walk writes: the frame, the page pointers' `Vec` and its windows. -/
+def limOf (A : Cut2) : List (Nat × Nat × Nat) :=
+  A.dirty ++ ((A.rs.drop 16).zipIdx 16).map fun p ↦ (p.2, 0, p.1.2)
+
+/-- The edge from `A` to `B` by the leaf `S`: `edgeOk2` with the ghosts `σOf`, `A`'s dirty ranges
+in `B`'s. -/
+def loopEdge (A B : Cut2) (S : SState) : Bool :=
+  edgeOk2 (σOf A B S) A B 16 S (limOf A) && A.dirty.all (covered (σOf A B S) [] A B)
+
+/-- `n = min(start(a).cursors.len(), steps.len())`, as the head computes it from the prediction. -/
+def nMinS : Sym := .ite (.cmp .ult .W64 (.load 9 48 8) (.load 9 16 8)) (.load 9 48 8) (.load 9 16 8)
+
+/-- The windows at entry `i` of the arrays at `s`, `c` and `b`: ghosts `w`, `w + 1`, `w + 2`. -/
+def winσ (s c b : Sym) (w : Nat) (i : Sym) : List (Nat × Sym) :=
+  [(w, .bin .add .W64 s (.bin .mul .W64 i (.lit 8))),
+    (w + 1, .bin .add .W64 c (.bin .mul .W64 i (.lit 8))),
+    (w + 2, .bin .add .W64 b (.bin .mul .W64 i (.lit 8)))]
+
+/-- The first vector loop's offset `x` and its windows. -/
+def byteσ (x : Sym) : List (Nat × Sym) :=
+  [(43, x), (44, .bin .add .W64 (.var 47) x), (45, .bin .add .W64 (.var 48) x),
+    (46, .bin .add .W64 (.var 41) x)]
+
+/-- `i + 1`, the next entry. -/
+def inc (j : Nat) : Sym := .bin .add .W64 (.var j) (.lit 1)
+
+/-- The windows of the first block's loops at entry `i`. -/
+def win1 (w : Nat) (i : Sym) : List (Nat × Sym) := winσ (.var 47) (.var 48) (.var 41) w i
+
+/-- The windows of the second block's loops at entry `i`. -/
+def win2 (w : Nat) (i : Sym) : List (Nat × Sym) := winσ (.var 47) (.var 48) (.var 42) w i
+
+/-- The head's ghosts at the first `malloc`: `n`, the steps' and the cursors' pointers. -/
+def σHead : List (Nat × Sym) := [(39, nMinS), (47, .load 9 40 8), (48, .load 9 8 8)]
+
+/-- With no cursors, the blocks are the dangling `8`. -/
+def σHeadNone : List (Nat × Sym) := [(39, nMinS), (41, .lit 8), (42, .lit 8)]
+
+/-- The frame's range a leaf writes. -/
+def lim0 : List (Nat × Nat × Nat) := [(0, 0, frameSize)]
+
+/-- `Prediction::own`'s result: four `u32` at body 880. -/
+def ownRes : List (Nat × Nat × Nat) := [(0, 888, 104), (0, 896, 105)]
+
+/-- The ghosts at a call edge from `A` to `B` by the leaf `S`: `σOf`'s but the results'. -/
+def σCall (B : Cut2) (S : SState) (res : List (Reg64 × Nat)) (resM : List (Nat × Nat × Nat)) :
+    List (Nat × Sym) :=
+  (σRegs B S ++ σWords B S).filter fun q ↦ !(exOf res resM).contains q.1
+
+/-- A call leaf's edge from `A` to `B`: `callOk2` with the ghosts `σCall`, the callee's results
+`res` (registers) and `resM` (frame words) and its writes `clim`, `A`'s dirty ranges and the
+callee's in `B`'s. -/
+def callEdge (A B : Cut2) (S : SState) (res : List (Reg64 × Nat))
+    (resM clim : List (Nat × Nat × Nat)) : Bool :=
+  callOk2 (σCall B S res resM) res resM A B 15 S (limOf A) clim [] &&
+    (A.dirty ++ clim).all (covered (σCall B S res resM) (exOf res resM) A B)
+
+/-- The bytes `Prediction::own` writes: its result. -/
+def ownLim : List (Nat × Nat × Nat) := [(0, 888, 904)]
+
+/-- The bytes a `memcpy` writes, by the directive it returns to: the run's copy, the segment's, the
+out's, output `c` past its tag. -/
+def memcpyLim : Nat → List (Nat × Nat × Nat)
+  | 459 | 483 => [(0, 888, 1176)]
+  | 464 | 489 => [(0, 1176, 1448)]
+  | 520 => [(0, 1472, 2048)]
+  | 539 => [(16, 8, 584)]
+  | _ => []
+
+/-- The frame and a loop's block window of `sz` bytes. -/
+def limW (sz : Nat) : List (Nat × Nat × Nat) := [(0, 0, frameSize), (17, 0, sz)]
+
+/-! ### The edges into the head
+
+The head's closures (regions 7 to 14) are new at both edges into it (`head0`, region `7` on). From
+the entry their bases and words are loads of loads from the environment's word (region 1):
+`derefAt 1 a o`, the word at `a + o`, names one. From the last cut they are its own, but for the
+bounds' window, which moves to the next segment's. -/
+
+/-- The word at the address `a + o`, read through region `r`: `o + (a - base r)` bytes into it. -/
+def derefAt (r : Nat) (a : Sym) (o : Nat) : Sym := .loadx r o (.bin .sub .W64 a (.ptr r 0)) 8
+
+/-- The `map_collect` closure: the environment's word. -/
+def mcS : Sym := .load 1 0 8
+
+/-- The dispatch closure. -/
+def dcS : Sym := derefAt 1 mcS 8
+
+/-- The dispatch closure's word at `o`. -/
+def dcW (o : Nat) : Sym := derefAt 1 dcS o
+
+/-- The outputs' pointer's address. -/
+def opS : Sym := derefAt 1 mcS 0
+
+/-- The bounds' window at segment `lo` (RSI): `bp + 8 lo`. -/
+def bwinS : Sym := .bin .add .W64 (dcW 0) (.bin .mul .W64 (.var Reg64.rsi.idx) (.lit 8))
+
+/-- The head's ghosts at the entry's edge: `c = lo`, the closures (`mcS`, `dcS`, the prediction,
+the bounds' window, the outputs' pointer, `par_lo`, the streams' and the counts' `Vec`s), the
+dispatch closure's words, the bounds `bounds[lo]`, `bounds[lo + 1]`, the outputs' base. -/
+def σEnt : List (Nat × Sym) :=
+  [(26, .var Reg64.rsi.idx), (120, mcS), (23, dcS), (24, dcW 16), (25, bwinS), (27, opS),
+    (33, dcW 32), (35, dcW 48), (36, dcW 56), (28, dcW 0), (29, dcW 8), (32, dcW 24),
+    (34, dcW 40), (37, dcW 64), (30, derefAt 1 bwinS 0), (31, derefAt 1 bwinS 8),
+    (38, derefAt 1 opS 0)]
+
+/-- The head's ghosts at the last cut's edge: `c + 1`, the bounds' window `8` bytes on, its words
+`bounds[c + 1]` (the last cut's second) and `bounds[c + 2]`. -/
+def σLoop : List (Nat × Sym) :=
+  [(26, inc 26), (25, .bin .add .W64 (.var 25) (.lit 8)), (30, .load 10 8 8), (31, .load 10 16 8)]
+
+end
+
+public section
+
+theorem ok_head :
+    edgeOk2 (σHeadNone ++ σWords preArgs wHead.S3) head preArgs 15 wHead.S3 lim0 = true ∧
+    (head.dirty ++ lim0).all (covered (σHeadNone ++ σWords preArgs wHead.S3) [] head preArgs) =
+      true ∧
+    callOk2 (σHead ++ σWords alloc1 wHead.S4) [(.rax, 40)] [] head alloc1 15 wHead.S4 lim0 [] [] =
+      true ∧
+    (head.dirty ++ lim0 ++ []).all
+      (covered (σHead ++ σWords alloc1 wHead.S4) (exOf [(.rax, 40)] []) head alloc1) = true ∧
+    wHead.S4.reg .rsp = some (.ptr 0 0) ∧
+    wHead.S4.reg .rdi = some (.bin .mul .W64 nMinS (.lit 8)) := by
+  heavy_decide
+
+theorem ok_alloc1 :
+    edgeOk2 ((41, .var 40) :: byteσ (.lit 0)) alloc1 vec1 15 wAlloc1.S1 lim0 = true ∧
+    (alloc1.dirty ++ lim0).all (covered ((41, .var 40) :: byteσ (.lit 0)) [] alloc1 vec1) = true ∧
+    edgeOk2 ((41, .var 40) :: (49, .lit 0) :: winσ (.var 47) (.var 48) (.var 40) 50 (.lit 0))
+      alloc1 one1 15 wAlloc1.S2 lim0 = true ∧
+    (alloc1.dirty ++ lim0).all (covered ((41, .var 40) :: (49, .lit 0) ::
+      winσ (.var 47) (.var 48) (.var 40) 50 (.lit 0)) [] alloc1 one1) = true := by
+  heavy_decide
+
+theorem ok_vec1 :
+    edgeOk2 (byteσ (.bin .add .W64 (.lit 64) (.var 43))) vec1 vec1 15 wVec1.S0 (limW 64) = true ∧
+    lim0.all (covered (byteσ (.bin .add .W64 (.lit 64) (.var 43))) [] vec1 vec1) = true ∧
+    edgeOk2 ((49, nFloorS) :: win1 50 nFloorS) vec1 one1 15 wVec1.S1 (limW 64) = true ∧
+    lim0.all (covered ((49, nFloorS) :: win1 50 nFloorS) [] vec1 one1) = true ∧
+    callOk2 (σWords alloc2 wVec1.S2) [(.rax, 42)] [] vec1 alloc2 15 wVec1.S2 (limW 64) [] [] =
+      true ∧
+    lim0.all (covered (σWords alloc2 wVec1.S2) (exOf [(.rax, 42)] []) vec1 alloc2) = true ∧
+    wVec1.S2.reg .rsp = some (.ptr 0 0) ∧ wVec1.S2.reg .rdi = some n8S := by
+  heavy_decide
+
+theorem ok_one1 :
+    edgeOk2 ((49, inc 49) :: win1 50 (inc 49)) one1 one1 15 wOne1.S0 (limW 8) = true ∧
+    lim0.all (covered ((49, inc 49) :: win1 50 (inc 49)) [] one1 one1) = true ∧
+    callOk2 (σWords alloc2 wOne1.S1) [(.rax, 42)] [] one1 alloc2 15 wOne1.S1 (limW 8) [] [] =
+      true ∧
+    lim0.all (covered (σWords alloc2 wOne1.S1) (exOf [(.rax, 42)] []) one1 alloc2) = true ∧
+    wOne1.S1.reg .rsp = some (.ptr 0 0) ∧ wOne1.S1.reg .rdi = some n8S := by
+  heavy_decide
+
+theorem ok_alloc2 :
+    edgeOk2 ((53, .lit 0) :: win2 54 (.lit 0)) alloc2 vec2 15 wAlloc2.S1 lim0 = true ∧
+    (alloc2.dirty ++ lim0).all (covered ((53, .lit 0) :: win2 54 (.lit 0)) [] alloc2 vec2) = true ∧
+    edgeOk2 ((57, .lit 0) :: win2 58 (.lit 0)) alloc2 one2 15 wAlloc2.S2 lim0 = true ∧
+    (alloc2.dirty ++ lim0).all (covered ((57, .lit 0) :: win2 58 (.lit 0)) [] alloc2 one2) =
+      true := by
+  heavy_decide
+
+theorem ok_vec2 :
+    edgeOk2 ((53, .bin .add .W64 (.lit 8) (.var 53)) :: win2 54 (.bin .add .W64 (.lit 8) (.var 53)))
+      vec2 vec2 15 wVec2.S0 (limW 64) = true ∧
+    lim0.all (covered ((53, .bin .add .W64 (.lit 8) (.var 53)) ::
+      win2 54 (.bin .add .W64 (.lit 8) (.var 53))) [] vec2 vec2) = true ∧
+    edgeOk2 [] vec2 preArgs 15 wVec2.S1 (limW 64) = true ∧
+    lim0.all (covered [] [] vec2 preArgs) = true ∧
+    edgeOk2 ((57, nFloorS) :: win2 58 nFloorS) vec2 one2 15 wVec2.S2 (limW 64) = true ∧
+    lim0.all (covered ((57, nFloorS) :: win2 58 nFloorS) [] vec2 one2) = true := by
+  heavy_decide
+
+/-- `Prediction::args`' results: the seeds' table's four words at frame offset 192. -/
+def argsRes : List (Nat × Nat × Nat) := [(0, 192, 61), (0, 200, 62), (0, 208, 63), (0, 216, 64)]
+
+/-- The bytes `Prediction::args` writes: its result. -/
+def argsLim : List (Nat × Nat × Nat) := [(0, 192, 224)]
+
+theorem ok_preArgs :
+    callOk2 [] [] argsRes preArgs postArgs 15 wPreArgs.S0 lim0 argsLim [] = true ∧
+    (preArgs.dirty ++ lim0 ++ argsLim).all (covered [] (exOf [] argsRes) preArgs postArgs) = true ∧
+    wPreArgs.S0.reg .rsp = some (.ptr 0 0) ∧ wPreArgs.S0.reg .rdi = some (.ptr 0 192) ∧
+    wPreArgs.S0.reg .rsi = some (.ptr 9 0) ∧ wPreArgs.S0.reg .rdx = some (.var 30) := by
+  heavy_decide
+
+theorem ok_postArgs : loopEdge postArgs group0 wPostArgs.S1 = true := by
+  heavy_decide
+
+theorem ok_own :
+    callEdge postArgs postOwn wPostArgs.S0 [] ownRes ownLim &&
+      callEdge bucketA postOwn wBucketA.S0 [] ownRes ownLim &&
+      callEdge mirA postOwn wMirA.S0 [] ownRes ownLim &&
+      callEdge bucketB postOwn wBucketB.S0 [] ownRes ownLim &&
+      callEdge mirB postOwn wMirB.S0 [] ownRes ownLim = true := by
+  heavy_decide
+
+theorem ok_seg :
+    callEdge postOwn postWalk wPostOwn.S1 [] walkRes walkLim &&
+      callEdge postOwn callocC wPostOwn.S2 [(.rax, 133)] [] [] &&
+      callEdge postOwn mallocS wPostOwn.S3 [(.rax, 121)] [] [] &&
+      callEdge postOwn postWalk wPostOwn.S5 [] walkRes walkLim &&
+      callEdge postOwn callocC wPostOwn.S6 [(.rax, 133)] [] [] &&
+      callEdge postOwn mallocS wPostOwn.S7 [(.rax, 121)] [] [] &&
+      loopEdge mallocS copyS wMallocS.S1 &&
+      loopEdge copyS copyS wCopyS.S0 &&
+      callEdge copyS postWalk wCopyS.S1 [] walkRes walkLim &&
+      callEdge copyS callocC wCopyS.S2 [(.rax, 133)] [] [] &&
+      callEdge callocC postWalk wCallocC.S1 [] walkRes walkLim = true := by
+  heavy_decide
+
+theorem ok_out :
+    callEdge postWalk mcE1 wPostWalk.S0 [] [] (memcpyLim 483) &&
+      callEdge postWalk mcE1 wPostWalk.S1 [] [] (memcpyLim 483) &&
+      callEdge postWalk mc1 wPostWalk.S2 [] [] (memcpyLim 459) &&
+      callEdge mc1 mc2 wMc1.S0 [] [] (memcpyLim 464) &&
+      callEdge mc2 mc3 wMc2.S0 [] [] (memcpyLim 520) &&
+      callEdge mc2 dropOk wMc2.S1 [] [] [] &&
+      callEdge dropOk free1 wDropOk.S0 [] [] [] &&
+      loopEdge dropOk free2 wDropOk.S1 &&
+      loopEdge mc3 free2 wMc3.S0 &&
+      callEdge mc3 free1 wMc3.S1 [] [] [] &&
+      callEdge mcE1 mcE2 wMcE1.S0 [] [] (memcpyLim 489) &&
+      callEdge mcE2 dropE wMcE2.S0 [] [] [] &&
+      callEdge dropE free1 wDropE.S0 [] [] [] &&
+      loopEdge dropE free2 wDropE.S1 &&
+      loopEdge dropE fE1 wDropE.S2 &&
+      callEdge dropE fE1 wDropE.S3 [] [] [] &&
+      loopEdge fE1 free2 wFE1.S0 &&
+      callEdge fE1 free1 wFE1.S1 [] [] [] &&
+      callEdge fE1 fE2 wFE1.S2 [] [] [] &&
+      callEdge fE2 free1 wFE2.S0 [] [] [] &&
+      loopEdge fE2 free2 wFE2.S1 &&
+      callEdge free1 free2 wFree1.S0 [] [] [] &&
+      loopEdge free2 slot wFree2.S0 &&
+      callEdge slot outW wSlot.S0 [] [] (memcpyLim 539) = true := by
+  heavy_decide
+
+theorem ok_retainA :
+    loopEdge group0 headA wGroup0.S1 && loopEdge headA bucketA wHeadA.S0 &&
+      loopEdge headA groupA wHeadA.S1 && loopEdge groupA groupA wGroupA.S0 &&
+      loopEdge groupA bucketA wGroupA.S1 && loopEdge bucketA headA wBucketA.S1 &&
+      loopEdge bucketA slotA wBucketA.S3 && loopEdge slotA copyA wSlotA.S0 &&
+      loopEdge copyA eraseA wCopyA.S0 && loopEdge eraseA delA wEraseA.S0 &&
+      loopEdge delA mirA wDelA.S0 && loopEdge mirA headA wMirA.S1 = true := by
+  heavy_decide
+
+theorem ok_retainB :
+    loopEdge group0 headB wGroup0.S0 && loopEdge headB groupB wHeadB.S0 &&
+      loopEdge headB bucketB wHeadB.S1 && loopEdge groupB groupB wGroupB.S0 &&
+      loopEdge groupB bucketB wGroupB.S1 && loopEdge bucketB headB wBucketB.S1 &&
+      loopEdge bucketB eraseB wBucketB.S2 && loopEdge eraseB delB wEraseB.S0 &&
+      loopEdge delB mirB wDelB.S0 && loopEdge mirB headB wMirB.S1 = true := by
+  heavy_decide
+
+/-- **The edges into the head**: from the entry when `lo < hi`, from the last cut when `c + 1 < hi`;
+the closures' regions new (from 7), the frame's range covered (the other dirty ranges of the last
+cut, the output slot and the page pointers' `Vec`, are the proof's). -/
+theorem ok_heads :
+    edgeOk2 σEnt entry head0 7 wEnt.S1 lim0 = true ∧
+    (entry.dirty ++ lim0).all (covered σEnt [] entry head0) = true ∧
+    edgeOk2 σLoop outW head0 7 wOutW.S0 [] = true ∧
+    lim0.all (covered σLoop [] outW head0) = true := by
+  heavy_decide
+
+theorem ok_one2 :
+    edgeOk2 ((57, inc 57) :: win2 58 (inc 57)) one2 one2 15 wOne2.S0 (limW 8) = true ∧
+    lim0.all (covered ((57, inc 57) :: win2 58 (inc 57)) [] one2 one2) = true ∧
+    edgeOk2 [] one2 preArgs 15 wOne2.S1 (limW 8) = true ∧
+    lim0.all (covered [] [] one2 preArgs) = true := by
+  heavy_decide
+
+end
+
+end ProverX64V3Clmul.Execute.SegRun.Worker
