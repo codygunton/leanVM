@@ -206,6 +206,45 @@ theorem On.leaf (h : On c s L m) {ex : List Region} {ro : List Nat}
     fun p hp ↦ hs p fun hw ↦ (hok' p hw).2 hp,
     Step.of_fixed h hk hs fun p hp ↦ c.frame_or_name (hok' p hp).1.1⟩
 
+/-- **An environment whose extra regions are all read-only is well formed**: each mapped, not
+wrapping and apart from the fixed regions (read-only regions may overlap). -/
+theorem On.env_wf_ro (h : On c s L m) {ex : List Region} {ro : List Nat} {ret : BitVec 64}
+    (hex : ∀ e ∈ ex, (Mapped m.dmem e.1 e.2 ∧ NoWrap e.1 e.2) ∧
+      ∀ r ∈ c.fixedRegs, Apart e.1 e.2 r.1 r.2)
+    (hro : ∀ j < ex.length, 5 + j ∈ ro) : (c.env m ex ro ret).WFRo :=
+  h.env_wf (fun e he ↦ (hex e he).1) (fun e he ↦ (hex e he).2) fun j j' _ _ _ hnro he he' ↦
+    absurd (hro j (List.getElem?_eq_some_iff.mp he).1)
+      (hnro.resolve_right (not_not.mpr (hro j' (List.getElem?_eq_some_iff.mp he').1)))
+
+/-- **A walk's leaf that wrote nothing**, RSP `R`: memory, RSP and the direction flag as at the
+walk's start, the loop's state still held. -/
+theorem On.leaf_quiet (h : On c s L m) {ex : List Region} {ro : List Nat} {ret : BitVec 64}
+    (hwf : (c.env m ex ro ret).WFRo) {S : SState} (hm : Match (c.env m ex ro ret) S m')
+    (hmem : S.mem = []) (hrsp : S.reg .rsp = some (.ptr 0 8)) :
+    m'.dmem = m.dmem ∧ rspOf m' = rspOf m ∧ m'.df = m.df ∧ On c s L m' := by
+  have hd : m'.dmem = m.dmem := hm.dmem_eq_ro hwf hmem
+  have hb0 : (c.env m ex ro ret).regions[0]? = some (c.R - 8#64, frameBytes) := rfl
+  have hr : rspOf m' = rspOf m := by
+    show m'.regs.get64 .rsp = _
+    rw [hm.regs .rsp _ hrsp, h.rsp]
+    exact (eval_ptr hb0 8).trans (BitVec.sub_add_cancel _ _)
+  exact ⟨hd, hr, hm.df, h.congr hd hr hm.df⟩
+
+omit [Host] in
+/-- **A frame slot a leaf wrote**: its newest writes to region `0`'s bytes `o + 8` to `o + 16`
+are the bytes of `e`; the slot `o` holds `e`'s value. -/
+theorem Match.slotWord {env : Env} {S : SState} (hm : Match env S m')
+    (hb0 : env.regions[0]? = some (c.R - 8#64, frameBytes)) {o : Nat} (ho : o + 16 ≤ frameBytes)
+    {e : Sym} (hw : ∀ i < 8, findWrite 0 (o + 8 + i) S.mem = some (e, i)) :
+    WordAt m'.dmem (c.slot o) 8 (e.eval env).toNat := by
+  have hB := hm.bytesAt_write hb0 (o := o + 8) (n := 8) (by omega) hw
+  have e0 : c.R - 8#64 + BitVec.ofNat 64 (o + 8) = c.slot o := by
+    simpa using (c.slot_add o 0).symm
+  rw [e0] at hB
+  exact ProverAsm.Runtime.X64.Reserve.wordAt_of_bytes fun i hi ↦ by
+    have := hB i (by simpa using hi)
+    simpa using this
+
 /-- **A step at another machine** of the same memory and RSP. -/
 theorem Step.congr {eb : List Region} {s' : LS} {m1 m' : MachineData}
     (h : Step c s s' eb m m') (hd : m1.dmem = m.dmem) (hr : rspOf m1 = rspOf m) :

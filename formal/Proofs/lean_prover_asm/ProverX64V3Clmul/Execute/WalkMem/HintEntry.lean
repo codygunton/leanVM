@@ -44,6 +44,24 @@ theorem HintPre.hint_apart (H : HintPre c s L i n hp sp h sid m) :
   refine apart_of_forall H.hintReads.1 (H.on.fixed_noWrap hr) (by decide) (c.fixedRegs_pos r hr)
     fun j hj hin ↦ H.on.held.reads _ ⟨r, List.mem_append_left _ hr, hin⟩ (H.hintReads.2 j hj)
 
+/-- **The hint as a walk's extra region**: mapped, not wrapping, apart from the fixed regions. -/
+theorem HintPre.hint_ok (H : HintPre c s L i n hp sp h sid m) :
+    (Mapped m.dmem (hintAt hp i) 40 ∧ NoWrap (hintAt hp i) 40) ∧
+      ∀ r ∈ c.fixedRegs, Apart (hintAt hp i) 40 r.1 r.2 :=
+  ⟨⟨H.hintMapped, H.hintReads.1⟩, H.hint_apart⟩
+
+/-- **Read-only data as a walk's extra region**: mapped, not wrapping, apart from the fixed
+regions. -/
+theorem On.roData_ok (h : On c s L m) {q : Region}
+    (hq : q ∈ roData) : (Mapped m.dmem q.1 q.2 ∧ NoWrap q.1 q.2) ∧
+      ∀ r ∈ c.fixedRegs, Apart q.1 q.2 r.1 r.2 :=
+  ⟨⟨(h.held.roOk q hq).1, (h.held.roOk q hq).2.1⟩, fun r hr ↦
+    (h.held.ro r (List.mem_append_left _ hr) q hq).symm⟩
+
+/-- `Cell::UNWRITTEN`'s 24 bytes are read-only data. -/
+theorem zeroWord_mem_roData : (addrOf zeroWordLabel, 24) ∈ roData := by
+  simp [roData, keccakRoLabels]
+
 /-- **The entry's environment is well formed.** -/
 theorem HintPre.entry_wf (H : HintPre c s L i n hp sp h sid m) (ret : BitVec 64) :
     (c.env m (hintEx hp i) [5] ret).WFRo := by

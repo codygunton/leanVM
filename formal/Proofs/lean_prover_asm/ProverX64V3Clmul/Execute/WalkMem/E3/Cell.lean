@@ -169,16 +169,8 @@ theorem On.cell_wf_ro (h : On c s L m) {a : Nat} (ha : a < pageCells * s.mem.pag
     (hro : ∀ j < 2 + ex.length, 5 + j ∈ ro) (ret : BitVec 64) :
     (c.env m (cellEx s.hm a ++ ex) ro ret).WFRo := by
   obtain ⟨hok, -, -⟩ := h.cellEx_ok ha
-  have hall : ∀ e ∈ cellEx s.hm a ++ ex, (Mapped m.dmem e.1 e.2 ∧ NoWrap e.1 e.2) ∧
-      ∀ r ∈ c.fixedRegs, Apart e.1 e.2 r.1 r.2 := fun e he ↦
-    (List.mem_append.mp he).elim (hok e) (hex e)
-  refine h.env_wf (fun e he ↦ (hall e he).1) (fun e he ↦ (hall e he).2)
-    (fun j j' e e' _ hnro he he' ↦ ?_)
-  have h1 := (List.getElem?_eq_some_iff.mp he).1
-  have h2 := (List.getElem?_eq_some_iff.mp he').1
-  have hl : (cellEx s.hm a ++ ex).length = 2 + ex.length := by simp [cellEx]
-  rw [hl] at h1 h2
-  exact absurd (hro _ h1) (hnro.resolve_right (not_not.mpr (hro _ h2)))
+  refine h.env_wf_ro (fun e he ↦ (List.mem_append.mp he).elim (hok e) (hex e)) fun j hj ↦ hro j ?_
+  simp [cellEx] at hj; omega
 
 theorem cellEx_base5 (m : MachineData) (a : Nat) (ro : List Nat) (ret : BitVec 64) :
     (c.env m (cellEx s.hm a) ro ret).base 5 = s.hm.pt.ptr + BitVec.ofNat 64 (8 * (a / pageCells)) :=
