@@ -94,10 +94,10 @@ structure Entry [Kraken.Labels] (c : Ctx) : Prop where
   hdrGot : GotApart c.hdr 32
 
 theorem Entry.of [Kraken.Labels] {c : Ctx}
-    (h : TablePre 32 enc32 foldHash32 linksPools (fun _ ↦ True) c.rt c.n c.σ c.ctrl c.t c.mp c.m0) :
+    (h : TablePre 32 (bytesE enc32) foldHash32 linksPools (fun _ ↦ True) c.rt c.n c.σ c.ctrl c.t c.mp c.m0) :
     Entry c :=
   let ⟨hdf, ⟨hs, hi, hl, hscr, hgot, hgo⟩, htab, hrep, hlive, hpool, hdisj, hown, hhg, _⟩ := h
-  ⟨hdf, hs, hi, hl, hscr, hgot, hgo, htab, hrep, hlive, hpool, hdisj, hown, hhg⟩
+  ⟨hdf, hs, hi, hl, hscr, hgot, hgo, htab.toAt, hrep, hlive, hpool, hdisj, hown, hhg⟩
 
 end
 

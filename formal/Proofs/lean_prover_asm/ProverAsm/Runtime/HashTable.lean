@@ -23,11 +23,12 @@ buckets, rounded up to 16 bytes, then its control bytes (`fallible_with_capacity
   `reserve_rehash` keep (the mirror, the counts, `growth_left`).
 - `RawTable.find`: hashbrown's `find`, on groups of 16 control bytes.
 - `RawTableAt size enc d a ctrl t`: memory `d` holds `t` at `a`, each full bucket's entry as the bytes
-  `enc k v` of the copy's `T`.
+  `enc k v` of the copy's `T`; `RawTableAtBy size E d a ctrl t`, each full bucket's entry as `E`
+  says (for entries with padding the code leaves unknown), `RawTableAt` its case `bytesE enc`.
 - `RehashSpecFor`, `InsertSpecFor`: the contracts of a copy of `reserve_rehash` and of
-  `HashMap::insert`, over the entry's size, encoding and hasher; the constant pools the copy reads
-  (`ps`, `PoolsAt`) and its own facts (how its arguments sit in registers, what its hasher reads)
-  are the `ps`, `extra` and `args` parameters.
+  `HashMap::insert`, over the entry's size, its predicate `E` and the hasher; the constant pools
+  the copy reads (`ps`, `PoolsAt`) and its own facts (how its arguments sit in registers, what its
+  hasher reads) are the `ps`, `extra` and `args` parameters.
 
 `ProverAsm.Model.Segments.RawTable` is the `u32`-keyed, `Fold`-hashed instance this generalizes.
 -/
@@ -169,6 +170,34 @@ structure RawTableAt {K V : Type} (size : Nat) (enc : K → V → List UInt8) (d
   ctrlBytes : ∀ j < ctrlLen t.mask, d.get? (ctrl + BitVec.ofNat 64 j) = some (t.ctrl j)
   elems : ∀ i ≤ t.mask, t.Full i → BytesAt d (bucketAt ctrl size i) (enc (t.key i) (t.val i))
 
+/-- **Memory `d` holds the `RawTable` `t` at `a`**, its control bytes at `ctrl`, each full bucket's
+entry as `E` says of the bucket's `size` bytes (its address, key and value): `RawTableAt` for
+entries whose bytes are not all determined (padding the code leaves unknown). -/
+structure RawTableAtBy {K V : Type} (size : Nat) (E : DataMem → BitVec 64 → K → V → Prop)
+    (d : DataMem) (a ctrl : BitVec 64) (t : RawTable K V) : Prop where
+  ptr : WordAt d a 8 ctrl.toNat
+  mask : WordAt d (a + 8#64) 8 t.mask
+  growth : WordAt d (a + 16#64) 8 t.growth
+  items : WordAt d (a + 24#64) 8 t.items
+  align : ctrl.toNat % 16 = 0
+  ctrlBytes : ∀ j < ctrlLen t.mask, d.get? (ctrl + BitVec.ofNat 64 j) = some (t.ctrl j)
+  elems : ∀ i ≤ t.mask, t.Full i → E d (bucketAt ctrl size i) (t.key i) (t.val i)
+
+/-- An entry given as its bytes `enc k v`. -/
+def bytesE {K V : Type} (enc : K → V → List UInt8) (d : DataMem) (b : BitVec 64) (k : K) (v : V) :
+    Prop :=
+  BytesAt d b (enc k v)
+
+theorem RawTableAt.toBy {K V : Type} {size : Nat} {enc : K → V → List UInt8} {d : DataMem}
+    {a ctrl : BitVec 64} {t : RawTable K V} (h : RawTableAt size enc d a ctrl t) :
+    RawTableAtBy size (bytesE enc) d a ctrl t :=
+  ⟨h.ptr, h.mask, h.growth, h.items, h.align, h.ctrlBytes, h.elems⟩
+
+theorem RawTableAtBy.toAt {K V : Type} {size : Nat} {enc : K → V → List UInt8} {d : DataMem}
+    {a ctrl : BitVec 64} {t : RawTable K V} (h : RawTableAtBy size (bytesE enc) d a ctrl t) :
+    RawTableAt size enc d a ctrl t :=
+  ⟨h.ptr, h.mask, h.growth, h.items, h.align, h.ctrlBytes, h.elems⟩
+
 /-! ## Contracts -/
 
 /-- `hashbrown::raw::RawTableInner::fallible_with_capacity::<Global>`, `lean_vm_core`'s copy: every
@@ -218,12 +247,12 @@ bytes of stack: the direction flag clear; the runtime's precondition; the table'
 map; its block live; the constant pools `ps` the copy reads at their labels; the header, the
 stack, what the table reads and the pools pairwise apart; the header and the pools not the
 runtime's, the header apart from its GOT slots; and the copy's own facts `extra`. -/
-def TablePre [Kraken.Labels] (size : Nat) (enc : K → V → List UInt8) (hash : K → Nat)
+def TablePre [Kraken.Labels] (size : Nat) (E : DataMem → BitVec 64 → K → V → Prop) (hash : K → Nat)
     (ps : List (Label × List UInt8)) (extra : MachineData → Prop) (rt : Runtime) (S : Nat)
     (σ : RtState) (ctrl : BitVec 64) (t : RawTable K V) (mp : K → Option V) (m : MachineData) :
     Prop :=
   let a := reg m .rdi
-  m.df = false ∧ RtPre rt S σ m ∧ RawTableAt size enc m.dmem a ctrl t ∧ t.Rep hash mp ∧
+  m.df = false ∧ RtPre rt S σ m ∧ RawTableAtBy size E m.dmem a ctrl t ∧ t.Rep hash mp ∧
     BlocksLive σ m.dmem (block size ctrl t.mask) ∧ PoolsAt m.dmem ps ∧
     Disjoint ((a, 32) :: stackRegion m S :: regions size ctrl t.mask ++ poolRegions ps) ∧
     NotOwned σ ((a, 32) :: poolRegions ps) ∧ GotApart a 32 ∧ extra m
@@ -235,14 +264,15 @@ block; the header's table `t'` holds `mp'`; its block is live, the old one or on
 out (`Moved`), and replaces the old one among the live blocks; what a next call on the table needs
 again holds (the header not the runtime's, the header, the stack and the table apart); the
 direction flag is clear. -/
-def TablePost [Kraken.Labels] (size : Nat) (enc : K → V → List UInt8) (hash : K → Nat) (add : Nat)
+def TablePost [Kraken.Labels] (size : Nat) (E : DataMem → BitVec 64 → K → V → Prop) (hash : K → Nat)
+    (add : Nat)
     (rt : Runtime) (S : Nat) (σ : RtState) (ctrl : BitVec 64) (t : RawTable K V)
     (mp' : K → Option V) (m m' : MachineData) : Prop :=
   let a := reg m .rdi
   m'.df = false ∧ ∃ σ' ctrl', ∃ t' : RawTable K V,
     RtPost rt S σ σ' (fun p ↦ InRange a 32 p ∨ InRegions (block size ctrl t.mask) p) m m' ∧
     (∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ InRegions (block size ctrl t.mask) p) ∧
-    RawTableAt size enc m'.dmem a ctrl' t' ∧ t'.Rep hash mp' ∧ add ≤ t'.growth ∧
+    RawTableAtBy size E m'.dmem a ctrl' t' ∧ t'.Rep hash mp' ∧ add ≤ t'.growth ∧
     BlocksLive σ' m'.dmem (block size ctrl' t'.mask) ∧
     σ'.live = block size ctrl' t'.mask ++ (block size ctrl t.mask).foldl List.erase σ.live ∧
     Moved S σ σ' m m' (block size ctrl t.mask) (block size ctrl' t'.mask) ∧
@@ -252,20 +282,21 @@ def TablePost [Kraken.Labels] (size : Nat) (enc : K → V → List UInt8) (hash 
 hasher, Infallible)`, `add` folded into the copy): for entries of `size` bytes encoded by `enc`,
 hashed by `hash`, the table at RDI grown or rehashed in place to hold the same map with room for
 `add` more entries. If the size overflows or the allocation fails, the run reaches a stop entry. -/
-def RehashSpecFor [Host] (sym : Label) (size add : Nat) (enc : K → V → List UInt8)
+def RehashSpecFor [Host] (sym : Label) (size add : Nat) (E : DataMem → BitVec 64 → K → V → Prop)
     (hash : K → Nat) (ps : List (Label × List UInt8)) (extra : MachineData → Prop) (rt : Runtime)
     (S : Nat) : Prop :=
   ∀ σ ctrl (t : RawTable K V) mp, SpecOrStop (Kraken.label! sym)
-    (TablePre size enc hash ps extra rt S σ ctrl t mp) (TablePost size enc hash add rt S σ ctrl t mp)
+    (TablePre size E hash ps extra rt S σ ctrl t mp) (TablePost size E hash add rt S σ ctrl t mp)
 
 /-- **The contract of `HashMap::insert`'s copy `sym`**: the key and value `args m` (as the copy
 takes them) inserted into the table at RDI, the old value, if any, returned as `ret` says. -/
-def InsertSpecFor [Host] (sym : Label) (size : Nat) (enc : K → V → List UInt8) (hash : K → Nat)
+def InsertSpecFor [Host] (sym : Label) (size : Nat) (E : DataMem → BitVec 64 → K → V → Prop)
+    (hash : K → Nat)
     (ps : List (Label × List UInt8)) (extra : MachineData → Prop) (args : MachineData → K × V)
     (ret : Option V → MachineData → Prop) (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ ctrl (t : RawTable K V) mp, SpecOrStop (Kraken.label! sym)
-    (TablePre size enc hash ps extra rt S σ ctrl t mp)
-    (fun m m' ↦ TablePost size enc hash 0 rt S σ ctrl t
+    (TablePre size E hash ps extra rt S σ ctrl t mp)
+    (fun m m' ↦ TablePost size E hash 0 rt S σ ctrl t
       (fun k ↦ if k = (args m).1 then some (args m).2 else mp k) m m' ∧ ret (mp (args m).1) m')
 
 /-! ## The `Fold`-hashed tables of `u32` keys -/
@@ -295,7 +326,7 @@ def linksPools : List (Label × List UInt8) := [(linksPoolLabel, List.replicate 
 /-- **The links' `reserve_rehash` contract**: one more entry, for the 32-byte entries of
 `(u32, Vec<u32>)` hashed by `Fold`. -/
 def LinksRehashSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  RehashSpecFor (K := UInt32) (V := Vector UInt8 28) linksRehashLabel 32 1 enc32 foldHash32
+  RehashSpecFor (K := UInt32) (V := Vector UInt8 28) linksRehashLabel 32 1 (bytesE enc32) foldHash32
     linksPools (fun _ ↦ True) rt S
 
 end

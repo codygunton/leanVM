@@ -472,7 +472,7 @@ def μ (_ : Ctx) : Nat → (Nat → BitVec 64) → MachineData → Nat
 /-- The return `LinksRehashSpec` asks for, or a stop. -/
 def Q (c : Ctx) (st : MachineState) : Prop :=
   (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
-    TablePost 32 enc32 foldHash32 1 c.rt c.n c.σ c.ctrl c.t c.mp c.m0 st.data) ∨ AtStop st
+    TablePost 32 (bytesE enc32) foldHash32 1 c.rt c.n c.σ c.ctrl c.t c.mp c.m0 st.data) ∨ AtStop st
 
 end
 
