@@ -10,7 +10,8 @@ public import ProverX64V3Clmul.Execute.WalkMem.ErrCopy
 A handler that fails calls `ExecError::new(out, program, pc, &fault)` with `out` and the fault in
 its frame. The call leaves the `Mem`: `MemCallPost.of_keep` states its postcondition
 (`ErrNewPost`) as a call on the `Mem` that writes only `out`, and `On.of_memCall` puts the loop's
-state back together. `On.of_errNew`: from the loop's state at `m0`, spills and the call, the loop
+state back together. `On.errNewPre`: the call's precondition (`ExecErrorNewSpec`'s), `out` and the
+fault in the frame. `On.of_errNew`: from the loop's state at `m0`, spills and the call, the loop
 holds the state with the runtime's new state and `TABLE`'s, a `Step` handing out the error's
 blocks, and the error at `out`.
 -/
@@ -20,11 +21,81 @@ namespace ProverX64V3Clmul.Execute.WalkMem
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Hints (GPowHdr TableMem)
 open ProverAsm.Model.Hints (babyTable)
-open ProverX64V3Clmul.Execute.SegWalk (ErrNewPost NewErrAt errBytes u32Arg)
+open ProverX64V3Clmul.KeccakGkr (toNat_sub_of_le)
+open ProverX64V3Clmul.Runtime (inRange_iff)
+open ProverX64V3Clmul.Execute.SegWalk (ErrNewPost NewErrAt errBytes faultBytes u32Arg OutOk)
 
 @[expose] public section
 
 variable [Host] {c : Ctx} {s : LS} {L : Nat}
+
+omit [Host] in
+/-- A frame slot's address, as region `0`'s offset `o + 8`. -/
+theorem slot_toNat (hnw : NoWrap (c.R - 8#64) frameBytes) {o : Nat} (ho : o + 8 < frameBytes) :
+    (c.slot o).toNat = (c.R - 8#64).toNat + (o + 8) := by
+  have ha : c.slot o = c.R - 8#64 + BitVec.ofNat 64 (o + 8) := by simpa using c.slot_add o 0
+  have hF : frameBytes = 2696 := rfl
+  unfold NoWrap at hnw
+  rw [ha, BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (a := o + 8) (by omega),
+    Nat.mod_eq_of_lt (by omega)]
+
+/-- **`ExecError::new`'s precondition from the loop**: from the loop's state `s` at `m0`, the
+handler spills frame bytes and the hint name (`W0`, off what `Held` reads) and calls
+`ExecError::new` (RSP `R - 8`) with `out` (RDI) the frame slot `oo` and the fault (RCX) the slot
+`of`, apart, and the program (RSI) the plan's. -/
+theorem On.errNewPre {m0 m : MachineData} (h : On c s L m0)
+    (hrsp : rspOf m = c.R - 8#64) (hdf : m.df = false) (hk0 : Kept m0.dmem m.dmem)
+    {W0 : BitVec 64 → Prop} (hs0 : SameOutside m0.dmem m.dmem W0)
+    (hW0 : ∀ p, W0 p → (InRange (c.R - 8#64) frameBytes p ∨ InRange c.hintName.1 c.hintName.2 p) ∧
+      ¬ HeldReads c s p)
+    {oo of : Nat} (hrdi : reg m .rdi = c.slot oo) (hoo : oo + 8 + errBytes ≤ frameBytes)
+    (hrcx : reg m .rcx = c.slot of) (hof : of + 8 + faultBytes ≤ frameBytes)
+    (hap : oo + errBytes ≤ of ∨ of + faultBytes ≤ oo) (hrsi : reg m .rsi = c.ph.program) :
+    RtPre c.rt c.S s.σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
+      OutOk s.σ m c.S (reg m .rdi) errBytes ∧ Mapped m.dmem (reg m .rcx) faultBytes ∧
+      Apart (reg m .rcx) faultBytes (reg m .rdi) errBytes ∧ SegWalk.SitesAt m.dmem (reg m .rsi) := by
+  have P := h.memCallPre hrsp hdf hk0 hs0 hW0
+  have H1 : Held c s m.dmem := h.held.of_agree hk0 fun p hp ↦ hs0 p fun hw ↦ (hW0 p hw).2 hp
+  have hnw := h.frame_noWrap
+  obtain ⟨hS, hR⟩ := h.stackN
+  have hF : frameBytes = 2696 := rfl
+  have hE : errBytes = 104 := rfl
+  have hFa : faultBytes = 72 := rfl
+  have hR8 : (c.R - 8#64).toNat = c.R.toNat - 8 := toNat_sub_of_le (S := 8) (by omega)
+  have hFr : c.frameReg ∈ s.regions c := List.mem_append_left _ (by simp [Ctx.fixedRegs])
+  -- A slot's bytes are frame bytes.
+  have inF : ∀ {o n : Nat}, o + 8 + n ≤ frameBytes → 0 < n → ∀ p, InRange (c.slot o) n p →
+      InRange (c.R - 8#64) frameBytes p := by
+    intro o n hle hn p hp
+    have ht := slot_toNat hnw (o := o) (by omega)
+    unfold NoWrap at hnw
+    rw [inRange_iff (by rw [ht]; omega), ht] at hp
+    rw [inRange_iff hnw]
+    omega
+  have mapped : ∀ {o n : Nat}, o + 8 + n ≤ frameBytes → Mapped m.dmem (c.slot o) n := by
+    intro o n hle i hi
+    rw [c.slot_add]
+    exact hk0 _ (h.held.mapped c.frameReg (by simp [Ctx.fixedRegs]) _ (by
+      show o + 8 + i < frameBytes; omega))
+  have hto := slot_toNat hnw (o := oo) (by omega)
+  have htf := slot_toNat hnw (o := of) (by omega)
+  have hstk : (rspOf m - BitVec.ofNat 64 c.S).toNat = c.R.toNat - 8 - c.S := by
+    rw [hrsp, toNat_sub_of_le (by rw [hR8]; omega), hR8]
+  refine ⟨P.rt, hdf, P.align, ⟨?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_⟩
+  · rw [hrdi]; exact mapped hoo
+  · rw [hrdi]; unfold NoWrap at hnw ⊢; rw [hto]; omega
+  · rintro p ⟨r, hr, hp⟩
+    simp only [List.mem_singleton] at hr
+    subst hr
+    rw [hrdi] at hp
+    exact h.held.notOwned p ⟨c.frameReg, hFr, inF hoo (by decide) p hp⟩
+  · intro l hl i hi hp
+    rw [hrdi] at hp
+    exact h.held.got c.frameReg hFr l hl i hi (inF hoo (by decide) _ hp)
+  · rw [hrdi]; unfold Apart; rw [hto, hstk]; omega
+  · rw [hrcx]; exact mapped hof
+  · rw [hrcx, hrdi]; unfold Apart; rw [hto, htf]; omega
+  · rw [hrsi]; exact c.K.shared_sites _ _ _ _ _ H1.shared
 
 /-- **The loop after `ExecError::new`**: from the loop's state `s` at `m0`, the handler spills
 frame bytes and the hint name (`W0`, off what `Held` reads and the fixed locals) and calls
