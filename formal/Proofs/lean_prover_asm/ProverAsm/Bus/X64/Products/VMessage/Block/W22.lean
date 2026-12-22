@@ -2,6 +2,8 @@ module
 
 public import ProverAsm.Bus.X64.Products.VMessage.Block.DefsB
 public import ProverAsm.Heavy
+public import ProverAsm.Bus.X64.Products.VMessage.Step
+public meta import ProverAsm.Bus.X64.Products.VMessage.Step
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Products.VMessage.Block.DefsB
@@ -23,6 +25,18 @@ public section
 theorem edge22 : edgeOk2 (σAt w22.S0 c22 880) c21 c22 9 w22.S0 dirtyB = true := by heavy_decide
 
 theorem facts22 : factsOk Rz (σAt w22.S0 c22 880) F21 F22 (fun _ _ _ => []) = true := by heavy_decide
+
+theorem keep22 : accKeep (σAt w22.S0 c22 880) F21 F22 = true := by heavy_decide
+
+variable [Host] {k : Nat} {m0 : MachineData} {Out : BitVec 64 → Prop}
+  {Q : (Nat → BitVec 64) → MachineData → Prop} {G : ProverAsm.Model.Gkr.Vertical.Group}
+  {e : Fin 8 → LeanVM.Parameters.E} {S : Nat → LeanVM.Parameters.E}
+
+/-- **Walk 22**, a step of the block keeping the accumulators. -/
+theorem bs22 (hp : Placed code k) (hQ : QKeep k Q) (hload : LoadsOk k Q G e) :
+    BStep k m0 Out Q G e c21 c22 F21 F22 S S :=
+  bstepK (A := c21) (B := c22) hp rfl rfl rfl rfl rfl rfl hQ hload (by decide) w22 rfl edge22 facts22
+    keep22
 
 end
 
