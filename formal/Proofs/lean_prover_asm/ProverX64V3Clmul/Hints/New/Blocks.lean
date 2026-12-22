@@ -149,13 +149,15 @@ theorem q2_vregs : q2.out.vregs = vL.map fun p ↦ if p.1 = .mm1 then (p.1, [.lo
 /-! ### The powers' loop -/
 
 /-- The registers the loop's blocks keep. -/
-def loopKept : List Reg64 := [.rax, .rbx, .rsp, .rbp, .r12, .r13, .r14, .r15]
+@[expose] def loopKept : List Reg64 := [.rax, .rbx, .rsp, .rbp, .r12, .r13, .r14, .r15]
 
 theorem q4_exit : q4.exit =
     .cond (.cmp .eq .W64 (.bin .add .W64 (.reg .rax) (.lit 1)) (.lit 64)) label_23 := by decide +kernel
 theorem q4_mem : q4.out.mem = [⟨1, 0, 8, .reg .rcx⟩] := by decide +kernel
+theorem q4_word : ∀ i < 8, findWrite 1 (0 + i) q4.out.mem = some (.reg .rcx, i) := by decide +kernel
 theorem q4_regs : q4.out.reg .rax = some (.bin .add .W64 (.reg .rax) (.lit 1)) ∧
-    ∀ r ∈ loopKept.erase .rax, q4.out.reg r = some (.reg r) := by decide +kernel
+    ∀ r ∈ [Reg64.rbx, .rsp, .rbp, .r12, .r13, .r14, .r15], q4.out.reg r = some (.reg r) := by
+  decide +kernel
 theorem q4_vregs : ∀ p ∈ vL, q4.out.vreg p.1 = some p.2 := by decide +kernel
 
 theorem q5_exit : q5.exit = .cond (.cmp .eq .W8 (.bin .and .W8 (.reg .rax) (.lit 1)) (.lit 0)) label_4 := by
@@ -165,7 +167,7 @@ theorem q6_exit : q6.exit = .fall := by decide +kernel
 theorem q6_rcx : q6.out.reg .rcx = some (mulTS (.lit 1) (.lit 2) (.lit 27)) := by decide +kernel
 
 /-- What a block of the loop keeps: the memory, the registers but RCX, the vector registers. -/
-def Keeps (S : SState) : Prop :=
+@[expose] def Keeps (S : SState) : Prop :=
   S.mem = [] ∧ (∀ r ∈ loopKept, S.reg r = some (.reg r)) ∧ ∀ p ∈ vL, S.vreg p.1 = some p.2
 
 instance (S : SState) : Decidable (Keeps S) :=
