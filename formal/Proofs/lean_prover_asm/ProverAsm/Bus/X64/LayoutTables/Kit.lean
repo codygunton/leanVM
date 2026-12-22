@@ -406,6 +406,12 @@ theorem NewBlk.kept {b : BitVec 64} {n : Nat} (h : NewBlk σ0 m0 σ d b n)
   ⟨fun i hi => hk _ (h.1 i hi), h.2.1, h.2.2⟩
 
 omit [Kraken.Labels] in
+/-- A part of a block the runtime handed out. -/
+theorem NewBlk.sub {b : BitVec 64} {n o n' : Nat} (h : NewBlk σ0 m0 σ d b n) (hle : o + n' ≤ n) (hn : 0 < n') :
+    NewBlk σ0 m0 σ d (b + BitVec.ofNat 64 o) n' :=
+  ⟨h.1.shift hle, h.2.1.shift hle hn, fun i hi => by rw [addr_add]; exact h.2.2 _ (by omega)⟩
+
+omit [Kraken.Labels] in
 /-- `NewBlk` across a call that keeps data memory and owns only what its caller's runtime owned and what was
 not data memory. -/
 theorem NewBlk.step {σ' : RtState} {b : BitVec 64} {n : Nat} (h : NewBlk σ0 m0 σ d b n) (hk : Kept d.dmem d'.dmem)
