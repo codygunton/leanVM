@@ -48,10 +48,23 @@ namespace RL
 
 open R BIN
 
-/-- A cut of `RL`: `BIN.cutB`'s, the loop's words, the `ProverState`, then `rs` from own region 1. -/
+/-- The directive the calls of the walk from RL's cut at `i` return to (`Cut2.ret`; `0` where the
+walk makes no call). -/
+def retOf (i : Nat) : Nat :=
+  ([(5277, 5391), (5391, 5394), (5394, 5397), (5397, 5400), (5400, 5414), (5414, 5420), (5420, 5454),
+    (5454, 5468), (5485, 5495), (5495, 5514), (5532, 5546), (5556, 5590), (5591, 5595), (5616, 5658),
+    (5769, 5772), (5840, 5887), (5897, 6062), (5914, 6062), (6062, 6077), (6087, 6105), (6106, 6108),
+    (6109, 6111), (6112, 6114), (6115, 6118), (6122, 6124), (6130, 6133), (6137, 6139), (6144, 6152),
+    (6156, 6164), (6168, 6171), (6176, 6179), (6228, 6237), (6237, 6359), (6359, 6361), (6361, 6363),
+    (8350, 8356), (8356, 8362), (8362, 8368), (8368, 8374), (8374, 8388), (8388, 8398), (8398, 8402),
+    (8402, 8421), (8421, 8431), (8431, 8435), (8435, 8454), (8454, 8464), (8464, 8468), (8474, 8480),
+    (8480, 8486), (8486, 8492), (8643, 8650), (8650, 8658)] : List (Nat × Nat)).lookup i |>.getD 0
+
+/-- A cut of `RL`: `BIN.cutB`'s, the loop's words, the `ProverState`, then `rs` from own region 1;
+its calls return to `retOf i`. -/
 def cutL (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write := []) (rs : List (Nat × Nat) := [])
     (al : List (Sym × Nat × Int) := []) (ro born : List Nat := []) : Cut2 :=
-  cutB i regs (wLoop ++ words) (psR ++ rs) (psA ++ al) ro born
+  { cutB i regs (wLoop ++ words) (psR ++ rs) (psA ++ al) ro born with ret := retOf i }
 
 /-- The round, in RBX. -/
 def rd : Reg64 × Sym := (.rbx, v 280)
@@ -100,8 +113,8 @@ def tb (t : Nat) : Nat := 1808 + 104 * t
 def tp (t : Nat) : Sym := .ptr 8 (tb t)
 
 /-- The offsets of a tree's state's words that the round's message carries: the values' `Vec`, the
-runs' `Vec`, the width. -/
-def stOffs : List Nat := [0, 8, 16, 72, 80, 88, 96]
+runs' `Vec`, the width, the groups' `Vec`'s capacity and pointer. -/
+def stOffs : List Nat := [0, 8, 16, 72, 80, 88, 96, 48, 56]
 
 /-- The states of trees `k` to 2: tree `t`'s word at `tb t + o` the ghost `1700 + 10 t + i`, `i` the
 index of `o` in `stOffs`. -/
