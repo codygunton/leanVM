@@ -1093,7 +1093,6 @@ theorem ring_pre : RingPre rt S0 σ0 1 0x4000 0x5000 0x6000 tlsW scW openRingLoc
     refine ⟨by decide, (by show rspF.toNat + 18008 ≤ 2 ^ 64; decide), hfm,
       fun j hj ↦ ⟨fun h ↦ h, regionsApart_of [(rspOf mG - BitVec.ofNat 64 8, 18016)] (scW.regions 1) (by decide) _
         ⟨_, List.mem_singleton_self _, ?_⟩⟩,
-      by rw [addr_topology]; unfold NoWrap; decide,
       sharedApart_w S0 mG rfl _ (by decide +kernel) (by decide +kernel),
       ProverAsm.Witness.Commit.gotApart_at (g := 0x6500) (by decide +kernel) (by decide) (by decide)
         (Or.inl (by decide)),
