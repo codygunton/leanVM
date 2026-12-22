@@ -119,6 +119,11 @@ def head : Cut2 where
   dirty := [(0, 0, frameSize)]
   ret := 62
 
+/-- **The head, as an edge reaches it**: the closures' regions (7 to 14) new, their words not yet
+known. The entry's walk reaches them through loads of loads, the last cut's at the next segment's
+bounds; the proof adds their words from the environment's (`At2.reshape`). -/
+def head0 : Cut2 := { head with words := frameWords ++ gotWs }
+
 /-- `x - 2` as `leaq -2(%x)` computes it. -/
 def sub2 (x : Sym) : Sym := mkAdd64 x (.lit (2 ^ 64 - 2))
 

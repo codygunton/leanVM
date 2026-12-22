@@ -223,6 +223,45 @@ def memcpyLim : Nat → List (Nat × Nat × Nat)
 /-- The frame and a loop's block window of `sz` bytes. -/
 def limW (sz : Nat) : List (Nat × Nat × Nat) := [(0, 0, frameSize), (17, 0, sz)]
 
+/-! ### The edges into the head
+
+The head's closures (regions 7 to 14) are new at both edges into it (`head0`, region `7` on). From
+the entry their bases and words are loads of loads from the environment's word (region 1):
+`derefAt 1 a o`, the word at `a + o`, names one. From the last cut they are its own, but for the
+bounds' window, which moves to the next segment's. -/
+
+/-- The word at the address `a + o`, read through region `r`: `o + (a - base r)` bytes into it. -/
+def derefAt (r : Nat) (a : Sym) (o : Nat) : Sym := .loadx r o (.bin .sub .W64 a (.ptr r 0)) 8
+
+/-- The `map_collect` closure: the environment's word. -/
+def mcS : Sym := .load 1 0 8
+
+/-- The dispatch closure. -/
+def dcS : Sym := derefAt 1 mcS 8
+
+/-- The dispatch closure's word at `o`. -/
+def dcW (o : Nat) : Sym := derefAt 1 dcS o
+
+/-- The outputs' pointer's address. -/
+def opS : Sym := derefAt 1 mcS 0
+
+/-- The bounds' window at segment `lo` (RSI): `bp + 8 lo`. -/
+def bwinS : Sym := .bin .add .W64 (dcW 0) (.bin .mul .W64 (.var Reg64.rsi.idx) (.lit 8))
+
+/-- The head's ghosts at the entry's edge: `c = lo`, the closures (`mcS`, `dcS`, the prediction,
+the bounds' window, the outputs' pointer, `par_lo`, the streams' and the counts' `Vec`s), the
+dispatch closure's words, the bounds `bounds[lo]`, `bounds[lo + 1]`, the outputs' base. -/
+def σEnt : List (Nat × Sym) :=
+  [(26, .var Reg64.rsi.idx), (120, mcS), (23, dcS), (24, dcW 16), (25, bwinS), (27, opS),
+    (33, dcW 32), (35, dcW 48), (36, dcW 56), (28, dcW 0), (29, dcW 8), (32, dcW 24),
+    (34, dcW 40), (37, dcW 64), (30, derefAt 1 bwinS 0), (31, derefAt 1 bwinS 8),
+    (38, derefAt 1 opS 0)]
+
+/-- The head's ghosts at the last cut's edge: `c + 1`, the bounds' window `8` bytes on, its words
+`bounds[c + 1]` (the last cut's second) and `bounds[c + 2]`. -/
+def σLoop : List (Nat × Sym) :=
+  [(26, inc 26), (25, .bin .add .W64 (.var 25) (.lit 8)), (30, .load 10 8 8), (31, .load 10 16 8)]
+
 end
 
 public section
@@ -367,6 +406,16 @@ theorem ok_retainB :
       loopEdge groupB bucketB wGroupB.S1 && loopEdge bucketB headB wBucketB.S1 &&
       loopEdge bucketB eraseB wBucketB.S2 && loopEdge eraseB delB wEraseB.S0 &&
       loopEdge delB mirB wDelB.S0 && loopEdge mirB headB wMirB.S1 = true := by
+  heavy_decide
+
+/-- **The edges into the head**: from the entry when `lo < hi`, from the last cut when `c + 1 < hi`;
+the closures' regions new (from 7), the frame's range covered (the other dirty ranges of the last
+cut, the output slot and the page pointers' `Vec`, are the proof's). -/
+theorem ok_heads :
+    edgeOk2 σEnt entry head0 7 wEnt.S1 lim0 = true ∧
+    (entry.dirty ++ lim0).all (covered σEnt [] entry head0) = true ∧
+    edgeOk2 σLoop outW head0 7 wOutW.S0 [] = true ∧
+    lim0.all (covered σLoop [] outW head0) = true := by
   heavy_decide
 
 theorem ok_one2 :
