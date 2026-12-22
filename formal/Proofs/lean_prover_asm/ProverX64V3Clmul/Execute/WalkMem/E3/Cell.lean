@@ -153,7 +153,7 @@ theorem On.cellEx_ok (h : On c s L m) {a : Nat} (ha : a < pageCells * s.mem.page
 cell of the pages, are mapped, apart from the loop's fixed regions and from each other. -/
 theorem On.cell_wf (h : On c s L m) {a : Nat} (ha : a < pageCells * s.mem.pages)
     (ret : BitVec 64) : (c.env m (cellEx s.hm a) [5] ret).WFRo := by
-  obtain ⟨hok, hap, -⟩ := h.cellEx_ok ha
+  obtain ⟨hok, hap, -⟩ := On.cellEx_ok h ha
   refine h.env_wf (fun e he ↦ (hok e he).1) (fun e he ↦ (hok e he).2)
     (fun j j' e e' hj hro he he' ↦ ?_)
   simp only [cellEx] at he he'
@@ -168,7 +168,7 @@ theorem On.cell_wf_ro (h : On c s L m) {a : Nat} (ha : a < pageCells * s.mem.pag
       ∀ r ∈ c.fixedRegs, Apart e.1 e.2 r.1 r.2) {ro : List Nat}
     (hro : ∀ j < 2 + ex.length, 5 + j ∈ ro) (ret : BitVec 64) :
     (c.env m (cellEx s.hm a ++ ex) ro ret).WFRo := by
-  obtain ⟨hok, -, -⟩ := h.cellEx_ok ha
+  obtain ⟨hok, -, -⟩ := On.cellEx_ok h ha
   refine h.env_wf_ro (fun e he ↦ (List.mem_append.mp he).elim (hok e) (hex e)) fun j hj ↦ hro j ?_
   simp [cellEx] at hj; omega
 
