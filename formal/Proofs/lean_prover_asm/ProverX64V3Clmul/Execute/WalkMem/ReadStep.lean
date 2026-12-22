@@ -248,17 +248,18 @@ theorem On.read_step (hpl : Placed ExecuteMem.code k) (hgo : ReadsGrowOneSpec c.
       (fun r hr ↦ (hr3 r hr).trans (hkr r hr))
       (fun p hp ↦ (hfr3 p (E2.frame_of_walk hnwF hp)).trans (hfa p hp)) hfr1
   subst hst
-  refine walk_cases hpl hwR hwf (fun lf hlf ↦ ?_) hpc hm fun lf hlf st1 ⟨hm1, hc1, hpc1⟩ ↦ ?_
-  · have hb := List.all_eq_true.mp hlv lf hlf
+  have hat : ∀ lf ∈ lv, ∃ i, lf.stop = .at i := fun lf hlf ↦ by
+    have hb := List.all_eq_true.mp hlv lf hlf
     unfold readLeafB at hb
-    cases hs : lf.stop <;> simp [hs] at hb ⊢
+    revert hb; cases lf.stop <;> simp
+  refine walk_cases hpl hwR hwf (fun lf hlf ↦ ?_) hpc hm fun lf hlf st1 ⟨hm1, hc1, hpc1⟩ ↦ ?_
+  · obtain ⟨i, hs⟩ := hat lf hlf
+    rw [hs]; trivial
   have hb := List.all_eq_true.mp hlv lf hlf
   unfold readLeafB at hb
-  obtain ⟨i, hs⟩ : ∃ i, lf.stop = .at i := by
-    revert hb; cases lf.stop <;> simp
+  obtain ⟨i, hs⟩ := hat lf hlf
   · rw [hs] at hb hpc1
-    simp only [Bool.and_eq_true, decide_eq_true_eq] at hb
-    split_ifs at hb with h1 h2 h3 h4
+    split_ifs at hb with h1 h2 h3 h4 <;> simp only [Bool.and_eq_true, decide_eq_true_eq] at hb
     · -- The page past the table: excluded.
       have hp : pageC.eval env = true := mem_of_allOf hc1 hb
       rw [hpage] at hp
@@ -328,7 +329,6 @@ theorem On.read_step (hpl : Placed ExecuteMem.code k) (hgo : ReadsGrowOneSpec c.
         (fun p hp ↦ (hfa p (E3.local_above (hl := false) hnwF (.inl hp))).trans (hkeep1 p hp)) hpc3
         ((hcs rl List.mem_cons_self).trans ((hm1.regs rl _ hrl).trans hl40)) hlt
         (fun r hr ↦ hcs r (List.mem_cons_of_mem _ hr)) hfa
-    · exact absurd hb (by simp)
 
 end
 
