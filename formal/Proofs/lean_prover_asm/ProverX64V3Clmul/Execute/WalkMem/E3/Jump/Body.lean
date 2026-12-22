@@ -36,18 +36,7 @@ open ProverAsm.Model.Hints (GPow)
 
 @[expose] public section
 
-/-! ## The model's reads -/
-
-/-- `d`'s read, after `c`'s. -/
-abbrev readD (x : Mem GPow) (ac ad : Nat) : LeanVM.Parameters.E × Nat × Mem GPow :=
-  (x.read ac).2.2.read ad
-
-/-- `f`'s read, after `c`'s and `d`'s. -/
-abbrev readF (x : Mem GPow) (ac ad af : Nat) : LeanVM.Parameters.E × Nat × Mem GPow :=
-  (readD x ac ad).2.2.read af
-
-/-- A word in `K`: its upper limbs zero. -/
-def InK (v : LeanVM.Parameters.E) : Prop := v.c1 = 0 ∧ v.c2 = 0
+/-! ## The words -/
 
 /-- A `K` limb is zero exactly when its lane is. -/
 theorem K_eq_zero_iff (x : LeanVM.Parameters.K) : x = 0 ↔ x.lane.toNat = 0 := by
@@ -140,6 +129,7 @@ structure AtRow (c : Ctx) (s0 : LS) (L : Nat) (m0 : MachineData) (oc od of : Nat
 
 variable {k : Nat} {c : Ctx} {s0 : LS} {L : Nat} {m0 : MachineData}
 
+omit [Host] in
 /-- A slot's bytes miss a list of frame ranges each below or above it. -/
 theorem slot_not_limW {env : Env} (hb0 : env.regions[0]? = some (c.R - 8#64, frameBytes))
     (hnw : NoWrap (c.R - 8#64) frameBytes) {lim : List (Nat × Nat × Nat)} {o n : Nat}
@@ -185,23 +175,41 @@ theorem spill_through {m1' m1 st : MachineData} {ex : List Region} {ro : List Na
   rw [hv, E1.toNat_ofNat_lt hx] at this
   exact wordAt_keep this fun p hp ↦ h3 p (E3.slot_above hnw hle (by decide) hp)
 
+omit [Host] in
 /-- A `u32` register's truncation. -/
 theorem trunc_eval [Kraken.Labels] {env : Env} {r : Reg64} {a : Nat}
     (h : env.regs r = BitVec.ofNat 64 a) (ha : a < 2 ^ 32) :
-    (Sym.un .trunc .W32 (.reg r)).eval env = BitVec.ofNat 64 a :=
-  E4.Deref.trunc32_ofNat h ha
+    (Sym.un .trunc .W32 (.reg r)).eval env = BitVec.ofNat 64 a := by
+  apply BitVec.eq_of_toNat_eq
+  show (UnOp.apply .trunc .W32 (env.regs r)).toNat = _
+  rw [h]
+  simp only [UnOp.apply, low, ext, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_ofNat]
+  omega
 
+omit [Host] in
+/-- Two 64-bit numbers' `or` is zero exactly when both are. -/
+theorem or_ofNat_zero {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
+    (BitVec.ofNat 64 a ||| BitVec.ofNat 64 b = 0#64) ↔ (a = 0 ∧ b = 0) := by
+  rw [BitVec.or_eq_zero_iff]
+  constructor
+  · rintro ⟨h1, h2⟩
+    have h1' := congrArg BitVec.toNat h1
+    have h2' := congrArg BitVec.toNat h2
+    simp [Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb] at h1' h2'
+    exact ⟨h1', h2'⟩
+  · rintro ⟨rfl, rfl⟩
+    exact ⟨rfl, rfl⟩
+
+omit [Host] in
 /-- **The `K` test's value**: `(x ∨ y) = 0` of two lanes. -/
 theorem orZero_eval [Kraken.Labels] {env : Env} {a b : Sym} {x y : LeanVM.Parameters.K}
     (ha : a.eval env = BitVec.ofNat 64 x.lane.toNat) (hb : b.eval env = BitVec.ofNat 64 y.lane.toNat) :
     (SBool.cmp .eq .W64 (.bin .or .W64 a b) (.lit 0)).eval env = decide (x = 0 ∧ y = 0) := by
   show CmpOp.apply .eq .W64 (BinOp.apply .or .W64 (a.eval env) (b.eval env)) (BitVec.ofNat 64 0) = _
-  rw [ha, hb, K_eq_zero_iff, K_eq_zero_iff]
-  simp only [CmpOp.apply, BinOp.apply, low_W64, ext_W64]
-  rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff, BitVec.or_eq_zero_iff,
-    ← BitVec.toNat_inj, ← BitVec.toNat_inj, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
-    BitVec.toNat_ofNat, Nat.mod_eq_of_lt x.lane.toNat_lt, Nat.mod_eq_of_lt y.lane.toNat_lt]
-  rfl
+  rw [ha, hb]
+  simp only [K_eq_zero_iff, CmpOp.apply, BinOp.apply, low_W64, ext_W64]
+  rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff, show BitVec.ofNat 64 0 = 0#64 from rfl,
+    or_ofNat_zero x.lane.toNat_lt y.lane.toNat_lt]
 
 /-! ## The `K` test -/
 
@@ -235,7 +243,7 @@ theorem k_test (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.S)
         KeepsSlots c m0 st1.data := by
     intro st1 hm1
     have hd : st1.data.dmem = m.dmem := hm1.dmem_eq_ro hwf hS0.1
-    have hon1 : On c s L st1.data := hon.congr hd (E3.Set.rsp_R hm1 hS0.2 |>.trans hon.rsp.symm) hm1.df
+    have hon1 : On c s L st1.data := hon.congr hd (E4.Deref.Tail.rsp_R hm1 hS0.2 |>.trans hon.rsp.symm) hm1.df
     refine ⟨hon1, hd, Step.trans h0 hon hst (Step.of_fixed hon (fun p hp ↦ by rw [hd]; exact hp)
       (W := fun _ ↦ False) (fun p _ ↦ by rw [hd]) (fun _ hp ↦ hp.elim)), fun p hp ↦ ?_⟩
     rw [hd]; exact hk p hp
