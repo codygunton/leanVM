@@ -50,13 +50,68 @@ theorem slice_fail_call (hp : Placed code k) {F : BitVec 64} {st : MachineState}
   exact hpc2.1
 
 omit [Host] in
-/-- `malloc`'s GOT slot's bytes, from the word `GotSlots` gives. -/
-theorem got_bytes [Kraken.Labels] {env : Env} {r : Nat} (hb : env.base r = gotAddr "malloc")
-    (h : WordAt env.mem0 (gotAddr "malloc") 8 (Kraken.label! "malloc").toBitVec.toNat) :
+/-- A C function's GOT slot's bytes, from the word `GotSlots` gives. -/
+theorem got_bytes [Kraken.Labels] {env : Env} {r : Nat} {f : Label} (hb : env.base r = gotAddr f)
+    (h : WordAt env.mem0 (gotAddr f) 8 (Kraken.label! f).toBitVec.toNat) :
     ∀ i < 8, env.mem0.get? (env.base r + BitVec.ofNat 64 (0 + i)) =
-      some (Sym.byteOf ((Sym.label "malloc").eval env) i) := fun i hi ↦ by
+      some (Sym.byteOf ((Sym.label f).eval env) i) := fun i hi ↦ by
   rw [hb, Nat.zero_add, WordAt.byte h hi, Sym.byteOf, Nat.pow_mul]
   rfl
+
+/-- The environment of a block from `callS f`: the frame's `33896` bytes from `F - 8` and `f`'s GOT
+slot, read-only; the return address `ret`. -/
+@[expose] def callEnv [Kraken.Labels] (m : MachineData) (F : BitVec 64) (f : Label) (ret : Int64) :
+    Env :=
+  { Env.ofMachine m [(F - 8#64, 33896), (gotAddr f, 8)] (fun _ ↦ 0) ret.toBitVec with
+    roRegions := [1] }
+
+omit [Host] in
+theorem callEnv_wf [Kraken.Labels] {m : MachineData} {F : BitVec 64} {f : Label} {ret : Int64}
+    (hfrM : Mapped m.dmem (F - 8#64) 33896) (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64)
+    (hgM : Mapped m.dmem (gotAddr f) 8) (hgN : NoWrap (gotAddr f) 8)
+    (hap : Apart (F - 8#64) 33896 (gotAddr f) 8) : (callEnv m F f ret).WFRo := by
+  refine Env.wf_of_ro ⟨⟨hfrM, show NoWrap (F - 8#64) 33896 from hfrN⟩, ⟨hgM, hgN⟩, trivial⟩ ?_
+  intro r r' b b' n n' hro hne h1 h2
+  have hr : r < 2 := (List.getElem?_eq_some_iff.mp h1).1
+  have hr' : r' < 2 := (List.getElem?_eq_some_iff.mp h2).1
+  have hr0 : r = 0 := by simp only [callEnv, List.mem_singleton] at hro; omega
+  subst hr0
+  have hr1 : r' = 1 := by omega
+  subst hr1
+  simp only [callEnv, Env.ofMachine_regions, List.getElem?_cons_zero, List.getElem?_cons_succ,
+    Option.some.injEq, Prod.mk.injEq] at h1 h2
+  obtain ⟨rfl, rfl⟩ := h1
+  obtain ⟨rfl, rfl⟩ := h2
+  exact hap
+
+omit [Host] in
+theorem callS_match [Kraken.Labels] {m : MachineData} {F : BitVec 64} {f : Label} {ret : Int64}
+    (hrsp : rspOf m = F) (hgot : WordAt m.dmem (gotAddr f) 8 (Kraken.label! f).toBitVec.toNat) :
+    Match (callEnv m F f ret) (callS f) m := by
+  have hb := match_ofMachine_ro (m := m)
+    (regions := [(F - 8#64, 33896), (gotAddr f, 8)]) (vars := fun _ ↦ 0)
+    (ret := ret.toBitVec) (ro := [1]) (sregions := [33896, 8])
+    (known := [(.rsp, .ptr 0 8)]) (labels := []) (bounds := [])
+    (aliases := [(.label (f ++ "@GOTPCREL"), 1, 0)]) ⟨rfl, rfl, trivial⟩ ⟨?_, trivial⟩
+    trivial trivial ⟨(BitVec.add_zero _).symm, trivial⟩
+  · exact hb.withKnownBytes (r := 1) (off := 0) (n := 8) (v := .label f) (got_bytes rfl hgot)
+  · show reg m .rsp = F - 8#64 + BitVec.ofInt 64 8
+    rw [show BitVec.ofInt 64 8 = 8#64 from BitVec.ofInt_natCast 64 8, BitVec.sub_add_cancel]
+    exact hrsp
+
+omit [Host] in
+/-- **What a block's writes leave**: from `m`, with its writes all in region 0 of its environment,
+from `G`, memory changed only in their byte ranges. -/
+theorem sameOutside_of_match [Kraken.Labels] {env : Env} {S : SState} {m m' : MachineData}
+    {G : BitVec 64} {sz : Nat} (hwf : env.WFRo) (hm : Match env S m') (hd : env.mem0 = m.dmem)
+    (hb : env.regions[0]? = some (G, sz)) (hr : ∀ w ∈ S.mem, w.r = 0) :
+    SameOutside m.dmem m'.dmem
+      (fun p ↦ ∃ w ∈ S.mem, G.toNat + w.off ≤ p.toNat ∧ p.toNat < G.toNat + w.off + w.n) :=
+  fun p hp ↦ by
+    rw [hm.get?_mem0_ro hwf fun ⟨w, hw, b, s, hb', h1, h2⟩ ↦ hp ⟨w, hw, by
+      rw [hr w hw, hb] at hb'
+      obtain ⟨rfl, -⟩ := Option.some.inj hb' |> Prod.mk.inj
+      exact ⟨h1, h2⟩⟩, hd]
 
 /-- **The weights' length and the first `malloc`** (`b7`, `b8`): from `b7`, RSP `F`, RCX `run`
 whose word `0` is the closure `initS` holding the weights `W` and their count `n`: fewer than `1600`
@@ -273,36 +328,9 @@ theorem hdr_call {blk : List Directive} {kb o : Nat} {S' : SState}
         (fun p ↦ InRange (F - 8#64) 8 p ∨ InRange (F - 8#64 + BitVec.ofNat 64 o) 24 p) ∧
       st'.data.df = st.data.df) st := by
   have hz : ∀ n : Nat, BitVec.ofInt 64 (n : Int) = BitVec.ofNat 64 n := fun n ↦ BitVec.ofInt_natCast 64 n
-  let ret := (Host.addrOf (kb + blk.length)).toBitVec
-  let env : Env := { Env.ofMachine st.data [(F - 8#64, 33896), (gotAddr "malloc", 8)]
-    (fun _ ↦ 0) ret with roRegions := [1] }
-  have hwf : env.WFRo := by
-    refine Env.wf_of_ro
-      ⟨⟨hfrM, show NoWrap (F - 8#64) 33896 from hfrN⟩, ⟨hgot.1, hgotN⟩, trivial⟩ ?_
-    intro r r' b b' n n' hro hne h1 h2
-    have hr : r < 2 := (List.getElem?_eq_some_iff.mp h1).1
-    have hr' : r' < 2 := (List.getElem?_eq_some_iff.mp h2).1
-    have hr0 : r = 0 := by simp only [env, List.mem_singleton] at hro; omega
-    subst hr0
-    have hr1 : r' = 1 := by omega
-    subst hr1
-    simp only [env, Env.ofMachine_regions, List.getElem?_cons_zero, List.getElem?_cons_succ,
-      Option.some.injEq, Prod.mk.injEq] at h1 h2
-    obtain ⟨rfl, rfl⟩ := h1
-    obtain ⟨rfl, rfl⟩ := h2
-    exact hapG
-  have hm : Match env mallocS st.data := by
-    have hb := match_ofMachine_ro (m := st.data)
-      (regions := [(F - 8#64, 33896), (gotAddr "malloc", 8)]) (vars := fun _ ↦ 0)
-      (ret := ret) (ro := [1]) (sregions := [33896, 8])
-      (known := [(.rsp, .ptr 0 8)]) (labels := []) (bounds := [])
-      (aliases := [(.label "malloc@GOTPCREL", 1, 0)]) ⟨rfl, rfl, trivial⟩ ⟨?_, trivial⟩
-      trivial trivial ⟨(BitVec.add_zero _).symm, trivial⟩
-    · exact hb.withKnownBytes (r := 1) (off := 0) (n := 8) (v := .label "malloc")
-        (got_bytes rfl hgot)
-    · show reg st.data .rsp = F - 8#64 + BitVec.ofInt 64 8
-      rw [show BitVec.ofInt 64 8 = 8#64 from hz 8, BitVec.sub_add_cancel]
-      exact hrsp
+  let env := callEnv st.data F "malloc" (Host.addrOf (kb + blk.length))
+  have hwf : env.WFRo := callEnv_wf hfrM hfrN hgot.1 hgotN hapG
+  have hm : Match env mallocS st.data := callS_match hrsp hgot
   refine exec_at_ro hk hx hwf (fun _ _ ↦ rfl) hpc hm fun st2 hm2 hpc2 ↦
     .done _ ⟨hpc2.1, hpc2.2, ?_, ?_, fun r h1 h2 ↦ ?_, fun t ht ↦ ?_, hm2.kept_ro hwf, ?_, hm2.df⟩
   · show reg st2.data .rsp = F - 8#64
@@ -324,12 +352,7 @@ theorem hdr_call {blk : List Directive} {kb o : Nat} {S' : SState}
       · rfl
     rwa [hv] at hw
   · intro p hp'
-    refine hm2.get?_mem0_ro hwf fun hW ↦ hp' ?_
-    obtain ⟨w, hw, b, sz, hb, h1, h2⟩ := hW
-    rw [(hwr w hw).1] at hb
-    simp only [env, Env.ofMachine_regions, List.getElem?_cons_zero, Option.some.injEq,
-      Prod.mk.injEq] at hb
-    obtain ⟨rfl, rfl⟩ := hb
+    refine sameOutside_of_match hwf hm2 rfl rfl (fun w hw ↦ (hwr w hw).1) p fun ⟨w, hw, h1, h2⟩ ↦ hp' ?_
     rcases (hwr w hw).2 with ⟨ho1, ho2⟩ | ⟨ho1, ho2⟩
     · left
       rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega)]

@@ -28,13 +28,6 @@ theorem copy0_goal (hp : Placed code k) : CopyGoal 0 (k + b9Offset) (k + b17Offs
   refine h.imp id fun ⟨h1, h2, h3, h4, h5, h6, h7⟩ ↦ ⟨h1, h2, h3, h4, h5, fun e he ↦ ?_, h7⟩
   simpa only [Nat.mul_zero, Nat.zero_add] using h6 e he
 
-omit [Host] in
-/-- A byte of the `n` from `a` is `a` plus its offset. -/
-theorem eq_add_of_inRange {a p : BitVec 64} {n : Nat} (h : InRange a n p) :
-    ∃ i < n, p = a + BitVec.ofNat 64 i :=
-  ⟨(p - a).toNat, h, by
-    rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]⟩
-
 /-- **An allocation and a weight copy**: from `malloc`'s entry, with RDI `12800`, the frame's
 return address at RSP `F - 8` returning to copy `c`'s null test at `kT`, and RBX the weights `W`,
 whose `38400` bytes are data memory off the runtime's and off the call's scratch stack: a stop, or

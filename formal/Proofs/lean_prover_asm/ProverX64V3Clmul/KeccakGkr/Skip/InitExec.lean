@@ -39,8 +39,11 @@ def i7S : SState :=
 /-- At `b8`: the frame and `initS` (RAX). -/
 def i8S : SState := gotS "malloc" [33896, 16] [1] [(.rax, .ptr 1 0), (.rsp, .ptr 0 8)]
 
+/-- The frame and the GOT slot of the C function `f`. -/
+def callS (f : Label) : SState := gotS f [33896] [] [(.rsp, .ptr 0 8)]
+
 /-- The frame and `malloc`'s GOT slot. -/
-def mallocS : SState := gotS "malloc" [33896] [] [(.rsp, .ptr 0 8)]
+def mallocS : SState := callS "malloc"
 
 /-- No region. -/
 def noS : SState := init []
