@@ -17,7 +17,9 @@ construction (each check still decided).
 
 `deriveFacts` gives the new ghosts their facts (`Fact`): an accumulator's word by its place, an
 unreduced product's word by its network, a limb by its leaves; the kept ghosts' facts carried. The
-edge checks them (`factsOk`), so that the derivation is only an oracle.
+edge checks them (`factsOk`), so that the derivation is only an oracle: a closure's module states
+its cuts and facts as literals, generated from these, so that a walk from a cut and its checks do
+not reduce the derivation.
 -/
 
 namespace ProverAsm.Bus.X64.Products.Closure
@@ -30,6 +32,8 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 def simpleS : Sym → Bool
   | .var _ | .lit _ | .ptr _ _ | .label _ => true
   | .bin .xor .W64 a b | .bin .clmul .W64 a b | .bin .clmulhi .W64 a b => simpleS a && simpleS b
+  | .bin .or .W64 (.un .trunc .W32 x) (.bin .shl .W64 (.bin .shr .W64 x' (.lit 32)) (.lit 32)) =>
+    x == x' && simpleS x
   | _ => false
 
 /-- A location whose lanes become ghosts: a vector register, or a word of a region. -/
@@ -98,6 +102,22 @@ def absCut (A : Cut2) (S : SState) (i : Nat) (regs : List Reg64) (vregs : List R
   let (ws, st3) := absWords force words S st2
   ({ A with i := i, regs := rs, vregs := vs, words := ws }, st3.2)
 
+/-- **The edge's `σ` from a leaf**: each ghost from `fresh` on that `B` holds in a register, a vector
+lane or a word, the leaf's value there (what `absCut` gives it, without the derivation). -/
+def σAt (S : SState) (B : Cut2) (fresh : Nat) : List (Nat × Sym) :=
+  (B.regs.filterMap fun p => match p.2 with
+    | .var g => if fresh ≤ g then (S.reg p.1).map (g, ·) else none
+    | _ => none) ++
+  (B.vregs.flatMap fun p => p.2.zipIdx.filterMap fun q => match q.1 with
+    | .var g => if fresh ≤ g then some (g, vlaneAt ((S.vreg p.1).getD []) q.2) else none
+    | _ => none) ++
+  B.words.filterMap fun w => match w.v with
+    | .var g => if fresh ≤ g then
+        (match findWrite w.r w.off (S.mem ++ S.known) with
+          | some (v, 0) => some (g, v)
+          | _ => none) else none
+    | _ => none
+
 /-- The ghosts a cut's values name. -/
 def symVars : Sym → List Nat
   | .var j => [j]
@@ -111,7 +131,8 @@ def cutVars (B : Cut2) : List Nat :=
     B.words.flatMap fun w => symVars w.v
 
 /-- The facts of `B`'s ghosts: the source's kept, each new one by its value in `σ` (an accumulator's
-word by its place `accAt`, a product's unreduced word among `prods`, a limb by its leaves). -/
+word by its place `accAt`, a product's unreduced word among `prods`, a limb or a XOR of limbs by its
+leaves). -/
 def deriveFacts {A : Type} [DecidableEq A] (R : Arith A) (prods : List A) (F : List (Nat × Fact A))
     (σ : List (Nat × Sym)) (B : Cut2) (accAt : Nat → Nat → Option (Nat × Nat × Nat)) : List (Nat × Fact A) :=
   let vs := cutVars B
@@ -134,7 +155,11 @@ def deriveFacts {A : Type} [DecidableEq A] (R : Arith A) (prods : List A) (F : L
         let as := l.filterMap fun d => match d with
           | .at b m' i' => if m' == m && i' == i then some b else none
           | .word _ => none
-        if as.length == l.length then some (p.1, Fact.lim (a :: as) m i) else none
+        if as.length == l.length then some (p.1, Fact.lim (a :: as) m i) else
+        let xs := l.filterMap fun d => match d with
+          | .at b m' i' => some (b, m', i')
+          | .word _ => none
+        if xs.length == l.length then some (p.1, Fact.xs ((a, m, i) :: xs)) else none
       | _ => none
   kept ++ acc ++ rest
 
