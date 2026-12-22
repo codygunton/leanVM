@@ -361,7 +361,7 @@ variable [Kraken.Labels]
 the header's length `len`, in memory `d`: what the resize keeps; the frame from `F` as at the start; the
 header; room for `end`'s chunks; the buffer live; the chunks below `j`, the new ones (from `c0`)
 `{2^14, cp c, 0}`, each a live block of `cb` bytes; every block live at the start but the
-buffer still live, apart from the buffer, with its bytes. -/
+buffer still live, apart from the buffer, with its bytes; the new chunks none of those blocks'. -/
 structure AState (rt : Runtime) (S : Nat) (m0 : MachineData) (K : BitVec 64 → Prop) (X : RCtx)
     (σ : RtState) (hc : VecHdr) (cp : Nat → BitVec 64) (j len : Nat) (d : DataMem) : Prop where
   rs : RsRt rt S m0 X.F K X.hb σ d
@@ -379,6 +379,8 @@ structure AState (rt : Runtime) (S : Nat) (m0 : MachineData) (K : BitVec 64 → 
   chunks : ∀ c < j, (cp c, X.cb) ∈ σ.live
   fixed : ∀ q, InLive X.σ0 q → ¬ InRegions (X.hc0.block 24) q →
     InLive σ q ∧ ¬ InRegions (hc.block 24) q ∧ d.get? q = X.d0.get? q
+  new : ∀ c, X.c0 ≤ c → c < j → ∀ q, InRange (cp c) X.cb q → InLive X.σ0 q →
+    InRegions (X.hc0.block 24) q
 
 end
 
@@ -507,7 +509,7 @@ theorem AState.of_low {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVec 64
     fun b hb ↦ ⟨(hs.live b hb).1, fun i hi ↦ hk _ ((hs.live b hb).2.1 i hi), (hs.live b hb).2.2⟩,
     hs.old, fun c hcj ↦ hbw (fun i hi ↦ ?_) (hs.ptrs c hcj),
     fun c h0 hcj ↦ ⟨hbw (fun i hi ↦ ?_) (hs.fresh c h0 hcj).1, hbw (fun i hi ↦ ?_) (hs.fresh c h0 hcj).2⟩,
-    hs.chunks, fun q h1 h2 ↦ ?_⟩
+    hs.chunks, fun q h1 h2 ↦ ?_, hs.new⟩
   · rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, add_ofNat_add_ofNat]
     exact centry_inBlock (by omega) (by omega) hcap
   · rw [← add_ofNat_zero (centry hc.ptr c), add_ofNat_add_ofNat]
@@ -555,7 +557,7 @@ theorem AState.malloc {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVec 64
       (hs.live b hb).2.2⟩,
     hs.old, fun c hcj ↦ hbw (fun i hi ↦ ?_) (hs.ptrs c hcj),
     fun c h0 hcj ↦ ⟨hbw (fun i hi ↦ ?_) (hs.fresh c h0 hcj).1, hbw (fun i hi ↦ ?_) (hs.fresh c h0 hcj).2⟩,
-    fun c hcj ↦ hsub _ (hs.chunks c hcj), fun q h1 h2 ↦ ?_⟩, hnew⟩
+    fun c hcj ↦ hsub _ (hs.chunks c hcj), fun q h1 h2 ↦ ?_, hs.new⟩, hnew⟩
   · rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, add_ofNat_add_ofNat]
     exact centry_inBlock (by omega) (by omega) hcap
   · rw [← add_ofNat_zero (centry hc.ptr c), add_ofNat_add_ofNat]
@@ -802,7 +804,8 @@ theorem mal_step {k k1 : Nat} (hT : T.RszOk) (hp : Placed T.seg k) (hp1 : Placed
     refine ⟨hs2.rs.of_agree hy hkept fun q _ hh hl ↦ hag q (hnE q hl) (hnL q hh),
       fun q hq ↦ ?_, ⟨?_, ?_⟩, hlen, hs2.capC, by omega, hs2.cap63,
       fun b hb ↦ ⟨(hs2.live b hb).1, fun i hi ↦ hkept _ ((hs2.live b hb).2.1 i hi), (hs2.live b hb).2.2⟩,
-      fun c hc0 ↦ ?_, fun c hcj ↦ ?_, fun c h0 hcj ↦ ?_, fun c hcj ↦ ?_, fun q h1 h2 ↦ ?_⟩
+      fun c hc0 ↦ ?_, fun c hcj ↦ ?_, fun c h0 hcj ↦ ?_, fun c hcj ↦ ?_, fun q h1 h2 ↦ ?_,
+      fun c h0 hcj q hq hl ↦ ?_⟩
     · have hl := hF.low_of_frame (frame_of_inRange hF hq)
       have h3 := (hs2.rs.lowOk q hl).2.2
       rw [hag q (hnE q h3) (hnL q fun hh ↦ hy.hdrLow q hh hl)]
@@ -862,6 +865,16 @@ theorem mal_step {k k1 : Nat} (hT : T.RszOk) (hp : Placed T.seg k) (hp1 : Placed
       refine hag q (fun hin ↦ h4 ?_) (hnL q fun hh ↦ (hs2.rs.hdrOk q hh).2.2 h3)
       rw [addr_of_sub (centry hc.ptr j) q]
       exact hEin _ hin
+    · by_cases hcj' : c = j
+      · subst hcj'
+        simp only [cp', ↓reduceIte] at hq
+        by_contra hb
+        have := hpn (q - p).toNat hq
+        rw [← addr_of_sub p q] at this
+        exact this.2.2.2 (hs1.fixed q hl hb).1
+      · have hne : c ≠ j := hcj'
+        simp only [cp', hne, ↓reduceIte] at hq
+        exact hs2.new c h0 (by omega) q hq hl
   have hregs : ∀ {S' : SState} {d : MachineData}, Match env2 S' d → S'.reg .rsp = some (.ptr 0 8) →
       S'.reg .r14 = some (.label "malloc") → S'.reg .rbp = some (.reg .rbp) →
       S'.reg .r12 = some (.reg .r12) →
@@ -1100,7 +1113,8 @@ theorem RInit.astate {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVec 64 
     (h : RInit rt S m0 K X X.d0) (hx : RFacts T X) (hC : chunksOf X.E ≤ X.hc0.cap.toNat) :
     AState rt S m0 K X X.σ0 X.hc0 X.cp0 X.c0 X.c0 X.d0 :=
   ⟨h.rs, fun _ _ ↦ rfl, h.vec, h.len, hC, hx.c0le, h.cap63, h.live, fun _ _ ↦ rfl, h.ptrs,
-    fun _ h1 h2 ↦ absurd h2 (by omega), h.chunks, fun _ h1 h2 ↦ ⟨h1, h2, rfl⟩⟩
+    fun _ h1 h2 ↦ absurd h2 (by omega), h.chunks, fun _ h1 h2 ↦ ⟨h1, h2, rfl⟩,
+    fun _ h1 h2 ↦ absurd h2 (by omega)⟩
 
 /-- **The state with the header's length changed**, its word now `len'`. -/
 theorem AState.setLen {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVec 64 → Prop}
@@ -1142,7 +1156,7 @@ theorem AState.setLen {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVec 64
     fun b hb ↦ ⟨(hs.live b hb).1, fun i hi ↦ hk _ ((hs.live b hb).2.1 i hi), (hs.live b hb).2.2⟩,
     hs.old, fun c hcj ↦ hbw (fun i hi ↦ ?_) (hs.ptrs c hcj),
     fun c h0 hcj ↦ ⟨hbw (fun i hi ↦ ?_) (hs.fresh c h0 hcj).1, hbw (fun i hi ↦ ?_) (hs.fresh c h0 hcj).2⟩,
-    hs.chunks, fun q h1 h2 ↦ ?_⟩
+    hs.chunks, fun q h1 h2 ↦ ?_, hs.new⟩
   · rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, add_ofNat_add_ofNat]
     exact centry_inBlock (by omega) (by omega) hcap
   · rw [← add_ofNat_zero (centry hc.ptr c), add_ofNat_add_ofNat]
@@ -1468,8 +1482,8 @@ theorem AState.of_reserve {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVe
   have e80 : X.hb + 16#64 = X.hb + BitVec.ofNat 64 16 := rfl
   refine ⟨σ', h', ⟨⟨⟨hinv, hla, hgs⟩, fun q hq ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ ?_,
     fun q hq ↦ hsv.2 q (hi.rs.kept q hq)⟩, fun q hq ↦ ?_, hraw, ?_, by omega, by omega, hc63, hbl,
-    fun _ _ ↦ rfl, fun c hc ↦ ?_, fun _ h1 h2 ↦ absurd h2 (by omega), fun c hc ↦ ?_, fun q h1 h2 ↦ ?_⟩,
-    hdf, hsv⟩
+    fun _ _ ↦ rfl, fun c hc ↦ ?_, fun _ h1 h2 ↦ absurd h2 (by omega), fun c hc ↦ ?_, fun q h1 h2 ↦ ?_,
+    fun _ h1 h2 ↦ absurd h2 (by omega)⟩, hdf, hsv⟩
   · obtain ⟨h1, h2, h3⟩ := hi.rs.lowOk q hq
     exact ⟨hsv.2 q h1, hown' q h1 h2 (fun hh ↦ hy.hdrLow q hh hq) h3, hnl q h1 h2 h3⟩
   · obtain ⟨h1, h2, h3⟩ := hi.rs.hdrOk q hq

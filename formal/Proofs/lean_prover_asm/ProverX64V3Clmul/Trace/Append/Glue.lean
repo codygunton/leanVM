@@ -10,6 +10,15 @@ The tasks (`Tasks.lean`) end at `.LBB507_222` (`TEnd`), where the resize (`Resiz
 chunks as the dispatch's entry `m0` holds them (`RTab`): the bytes the resize keeps `Kr` and the
 table's header are among the bytes `Z` in no live block, the table's buffer and chunks among the
 blocks `B` that stay live.
+
+At `drain`'s call, `set_appendInv` builds the job's invariant (`AppendInv`) for its layout
+`setLayout` (task `t` the chunk `Parts.task t`, from row `Parts.tpos`): the tasks as the tasks' loop
+left them (`DoneAt`), which the resize and the copy keep (`AState.fixed`); the chunks' pointers
+(`CState`); the frame's words; the parts' sources as at the dispatch's entry (`JobSrc`). The rows
+are apart from what the trampoline reads: the frame is in no live block, `dst` is no chunk
+(`CState.dstNew`), a new chunk none of the blocks live at the tasks' end but the chunks' buffer
+(`AState.new`), an old chunk a block of `B` apart from the tasks and the sources. `set_job_drain`
+is `set_drain` with that invariant.
 -/
 
 namespace ProverX64V3Clmul.Trace.Append
@@ -122,6 +131,555 @@ theorem tend_rstart {k k' : Nat} (hp : Placed setSeg k) (hps : Placed setTab.seg
 
 end
 
+/-! ## The tasks, in order -/
+
+namespace Parts
+
+variable (Q : Parts)
+
+/-- Every task below part `p`'s is some chunk's. -/
+theorem idx_surj {t : Nat} : ∀ {p : Nat}, t < Q.chunksBefore p →
+    ∃ p' c', p' < p ∧ c' < Q.nc p' ∧ Q.idx p' c' = t
+  | 0, h => by simp [chunksBefore] at h
+  | p + 1, h => by
+    rw [chunksBefore_succ] at h
+    by_cases h' : t < Q.chunksBefore p
+    · obtain ⟨p', c', h1, h2, h3⟩ := idx_surj h'
+      exact ⟨p', c', by omega, h2, h3⟩
+    · exact ⟨p, t - Q.chunksBefore p, by omega, by omega, by unfold idx; omega⟩
+
+/-- Two chunks' tasks are different. -/
+theorem idx_inj {p c p' c' : Nat} (hc : c < Q.nc p) (hc' : c' < Q.nc p') (h : Q.idx p c = Q.idx p' c') :
+    p = p' ∧ c = c' := by
+  rcases Nat.lt_trichotomy p p' with hp | rfl | hp
+  · exact absurd h (Nat.ne_of_lt (Q.idx_lt_of_before hc (.inl hp)))
+  · unfold idx at h
+    exact ⟨rfl, by omega⟩
+  · exact absurd h (Nat.ne_of_gt (Q.idx_lt_of_before hc' (.inl hp)))
+
+open Classical in
+/-- Task `t`'s part and chunk. -/
+noncomputable def task (t : Nat) : Nat × Nat :=
+  if h : ∃ pc : Nat × Nat, pc.1 < Q.P ∧ pc.2 < Q.nc pc.1 ∧ Q.idx pc.1 pc.2 = t then Classical.choose h
+  else (0, 0)
+
+theorem task_idx {p c : Nat} (hp : p < Q.P) (hc : c < Q.nc p) : Q.task (Q.idx p c) = (p, c) := by
+  have h : ∃ pc : Nat × Nat, pc.1 < Q.P ∧ pc.2 < Q.nc pc.1 ∧ Q.idx pc.1 pc.2 = Q.idx p c :=
+    ⟨(p, c), hp, hc, rfl⟩
+  unfold task
+  split
+  · next h' =>
+    obtain ⟨-, h2, h3⟩ := Classical.choose_spec h'
+    obtain ⟨e1, e2⟩ := Q.idx_inj h2 hc h3
+    exact Prod.ext e1 e2
+  · next h' => exact absurd h h'
+
+/-- A task below the tasks' count is its chunk's. -/
+theorem task_ok {t : Nat} (ht : t < Q.idx Q.P 0) :
+    (Q.task t).1 < Q.P ∧ (Q.task t).2 < Q.nc (Q.task t).1 ∧ Q.idx (Q.task t).1 (Q.task t).2 = t := by
+  obtain ⟨p, c, hp, hc, rfl⟩ := Q.idx_surj (show t < Q.chunksBefore Q.P from ht)
+  rw [Q.task_idx hp hc]
+  exact ⟨hp, hc, rfl⟩
+
+/-- Task `t`'s rows, none past the last task. -/
+noncomputable def tlen (t : Nat) : Nat :=
+  if t < Q.idx Q.P 0 then Q.cl (Q.task t).1 (Q.task t).2 else 0
+
+/-- Task `t`'s first row, from `start`. -/
+noncomputable def tpos (start t : Nat) : Nat := start + ((List.range t).map Q.tlen).sum
+
+theorem tlen_idx {p c : Nat} (hp : p < Q.P) (hc : c < Q.nc p) : Q.tlen (Q.idx p c) = Q.cl p c := by
+  have h : Q.idx p c < Q.idx Q.P 0 := Q.idx_lt hp hc
+  unfold tlen
+  simp only [h, ↓reduceIte, Q.task_idx hp hc]
+
+theorem tpos_consecutive (start : Nat) : Consecutive (Q.tpos start) Q.tlen := fun t ↦ by
+  unfold tpos
+  rw [List.range_succ, List.map_append, List.sum_append]
+  simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil]
+  omega
+
+theorem tpos_chunk (start : Nat) {p : Nat} (hp : p < Q.P)
+    (h0 : Q.tpos start (Q.idx p 0) = start + Q.rowsBefore p 0) :
+    ∀ c ≤ Q.nc p, Q.tpos start (Q.idx p c) = start + Q.rowsBefore p c
+  | 0, _ => h0
+  | c + 1, hc => by
+    rw [Q.idx_succ, Q.tpos_consecutive start, tpos_chunk start hp h0 c (by omega),
+      Q.tlen_idx hp (by omega), Q.rowsBefore_succ]
+    omega
+
+/-- **A chunk's task starts at its rows**: `tpos` agrees with `rowsBefore`. -/
+theorem tpos_idx0 (start : Nat) : ∀ p ≤ Q.P, Q.tpos start (Q.idx p 0) = start + Q.rowsBefore p 0
+  | 0, _ => by simp [tpos, idx, chunksBefore, rowsBefore]
+  | p + 1, hp => by
+    rw [← Q.idx_last, ← Q.rowsBefore_last]
+    exact Q.tpos_chunk start (by omega) (tpos_idx0 start p (by omega)) _ (Nat.le_refl _)
+
+theorem tpos_idx (start : Nat) {p c : Nat} (hp : p < Q.P) (hc : c ≤ Q.nc p) :
+    Q.tpos start (Q.idx p c) = start + Q.rowsBefore p c :=
+  Q.tpos_chunk start hp (Q.tpos_idx0 start p (Nat.le_of_lt hp)) c hc
+
+end Parts
+
+/-! ## The job's layout and invariant -/
+
+/-- **The `SET` job's layout** at `drain`'s call: the environment at `F + 96`, its chain through the
+frame (the tasks' `Vec` at `F + 56`, `dst`'s at `F + 104`); the tasks' buffer `tp`, task `t` the
+chunk `Q.task t` of its part, from row `tpos`; `dst` at `dp`, the table's `C` chunks at `cp`; the
+source chunks' rows at `src p c`; the rows' bytes `bytes`. -/
+noncomputable def setLayout (F : BitVec 64) (Q : Parts) (start : Nat) (tp dp : BitVec 64) (C : Nat)
+    (cp : Nat → BitVec 64) (src : Nat → Nat → BitVec 64) (bytes : Nat → Nat → UInt8) : AppendLayout where
+  data := slot F 96
+  e := slot F 136
+  tv := slot F 56
+  dv := slot F 104
+  tp := tp
+  dp := dp
+  cv t := Q.vec (Q.task t).1 (Q.task t).2
+  n := Q.idx Q.P 0
+  pos := Q.tpos start
+  len := Q.tlen
+  src t := src (Q.task t).1 (Q.task t).2
+  offs t := Q.op (Q.task t).1
+  m t := Q.ol (Q.task t).1
+  chunks := C
+  chunkPtr := cp
+  bytes := bytes
+
+/-- The source bytes the job reads of chunk `c` of part `p`: its `Vec`'s pointer and length, its
+rows, its part's offsets. -/
+def SrcBytes (Q : Parts) (src : Nat → Nat → BitVec 64) (q : BitVec 64) : Prop :=
+  ∃ p < Q.P, ∃ c < Q.nc p, InRange (Q.vec p c + 8#64) 16 q ∨ InRange (src p c) (16 * Q.cl p c) q ∨
+    InRange (Q.op p) (4 * Q.ol p) q
+
+/-- Row `j` of chunk `c` of part `p`, as the trampoline reads it in memory `d`: its pc, its
+`bytecode_read` and its offset, the pc below the part's offsets' count, and the bytes `bytes`
+of the table's row `start + rowsBefore p c + j` (`AppendEnvAt.rows`). -/
+def SrcRow (Q : Parts) (start : Nat) (src : Nat → Nat → BitVec 64) (bytes : Nat → Nat → UInt8)
+    (d : DataMem) (p c j : Nat) : Prop :=
+  ∃ pc br off : Nat,
+    WordAt d (src p c + BitVec.ofNat 64 (RowKind.srow.size * j) + BitVec.ofNat 64 RowKind.srow.pcOff) 4 pc ∧
+    WordAt d (src p c + BitVec.ofNat 64 (RowKind.srow.size * j) + BitVec.ofNat 64 RowKind.srow.brOff) 4 br ∧
+    pc < Q.ol p ∧ WordAt d (Q.op p + BitVec.ofNat 64 (4 * pc)) 4 off ∧
+    ∀ b < RowKind.srow.size, bytes (start + Q.rowsBefore p c + j) b =
+      if RowKind.srow.brOff ≤ b ∧ b < RowKind.srow.brOff + 4 then
+        u32Byte ((br + off) % 2 ^ 32) (b - RowKind.srow.brOff)
+      else (d.get? (src p c + BitVec.ofNat 64 (RowKind.srow.size * j) + BitVec.ofNat 64 b)).getD 0
+
+/-- **The parts' sources at the dispatch's entry** `m0`: chunk `c` of part `p` holding its rows at
+`src p c`, each row read as `SrcRow` with the bytes `bytes`; its `Vec`'s words, its rows and its
+part's offsets in blocks of `B` (which the tasks' loop keeps live), none of their bytes the table's
+chunks' buffer's or one of its `c0` chunks'. -/
+structure JobSrc [Kraken.Labels] (m0 : MachineData) (B : List (BitVec 64 × Nat)) (Q : Parts) (start : Nat)
+    (hc0 : VecHdr) (c0 : Nat) (cp0 : Nat → BitVec 64) (src : Nat → Nat → BitVec 64)
+    (bytes : Nat → Nat → UInt8) : Prop where
+  srcW : ∀ p < Q.P, ∀ c < Q.nc p, WordAt m0.dmem (Q.vec p c + 8#64) 8 (src p c).toNat
+  rows : ∀ p < Q.P, ∀ c < Q.nc p, ∀ j < Q.cl p c, SrcRow Q start src bytes m0.dmem p c j
+  vecB : ∀ p < Q.P, ∀ c < Q.nc p, ∃ b ∈ B, InBlock b (Q.vec p c + 8#64) 16
+  srcB : ∀ p < Q.P, ∀ c < Q.nc p, ∃ b ∈ B, InBlock b (src p c) (16 * Q.cl p c)
+  offsB : ∀ p < Q.P, ∀ c < Q.nc p, ∃ b ∈ B, InBlock b (Q.op p) (4 * Q.ol p)
+  notBuf : ∀ q, SrcBytes Q src q → ¬ InRegions (hc0.block 24) q
+  notOld : ∀ q, SrcBytes Q src q → ∀ c < c0, ¬ InRange (cp0 c) setTab.cb q
+
+theorem inBlock_inRange {b : BitVec 64 × Nat} {a q : BitVec 64} {n : Nat} (h : InBlock b a n)
+    (hw : NoWrap b.1 b.2) (hq : InRange a n q) : InRange b.1 b.2 q := by
+  unfold InBlock at h
+  unfold NoWrap at hw
+  rw [ProverX64V3Clmul.Runtime.inRange_iff (show a.toNat + n ≤ 2 ^ 64 by omega)] at hq
+  rw [ProverX64V3Clmul.Runtime.inRange_iff hw]
+  omega
+
+theorem slot_add_eq (F : BitVec 64) (o i : Nat) : slot F o + BitVec.ofNat 64 i = slot F (o + i) := by
+  unfold slot
+  rw [add_ofNat_add_ofNat]
+
+/-- The frame's words from `F + 32` to `F + 96` are none the publication writes. -/
+theorem not_frameW {S : Nat} {F : BitVec 64} (hF : FrameFit S F) {o i : Nat} (h1 : 32 ≤ o + i)
+    (h2 : o + i < 96) : ¬ frameW F (slot F o + BitVec.ofNat 64 i) := by
+  have e : ∀ o', o' < 176 → (slot F o').toNat = F.toNat + o' := fun o' h ↦ hF.slot_toNat h
+  have hh := hF.hi
+  rw [slot_add_eq]
+  unfold frameW
+  rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [e 24 (by omega)]; omega), ProverX64V3Clmul.Runtime.inRange_iff (by rw [e 96 (by omega)]; omega),
+    ProverX64V3Clmul.Runtime.inRange_iff (by rw [e 160 (by omega)]; omega), e 24 (by omega), e 96 (by omega), e 160 (by omega),
+    e _ (by omega)]
+  omega
+
+theorem inRange_shift {a q : BitVec 64} {o n N : Nat} (h : InRange (a + BitVec.ofNat 64 o) n q)
+    (hon : o + n ≤ N) (hN : N < 2 ^ 64) : InRange a N q := by
+  have hk : (q - (a + BitVec.ofNat 64 o)).toNat < n := h
+  rw [← addr_of_sub' (a + BitVec.ofNat 64 o) q, add_ofNat_add_ofNat]
+  exact inRange_off0 (by omega) hN
+
+theorem add8_eq (a : BitVec 64) (o : Nat) : a + BitVec.ofNat 64 o + 8#64 = a + BitVec.ofNat 64 (o + 8) := by
+  rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, add_ofNat_add_ofNat]
+
+theorem add16_eq (a : BitVec 64) : a + 16#64 = a + 8#64 + BitVec.ofNat 64 8 := by
+  rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, add_ofNat_add_ofNat]
+
+section
+variable [Kraken.Labels]
+
+/-- **The `SET` job's invariant at `drain`'s call**: from the tasks' end (`LoopRt`, `TFrame`,
+`DoneAt` at `dT`), the resize and the copy (`CState` at `dC`, from `X` the resize's start at `dT`),
+the publication (`PCall`, writing at `dC` only bytes `pubW` in no live block and, below `F + 168`,
+only its own frame words and the futex wake's stack), and the parts' sources at the entry
+(`JobSrc`), the job's layout `setLayout` satisfies `AppendInv` in `drain`'s call's memory. -/
+theorem set_appendInv {rt : Runtime} {S Sw : Nat} {m0 : MachineData} {F : BitVec 64}
+    {K Z Kr : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {Q : Parts} {start : Nat}
+    {tls sf : BitVec 64} {c0 : Nat} {cp0 : Nat → BitVec 64} {hc0 : VecHdr}
+    {src : Nat → Nat → BitVec 64} {bytes : Nat → Nat → UInt8}
+    (hy : THyp S m0 F K Z B Q start) (ht : RTab m0 Kr Z B start (sf + BitVec.ofNat 64 setTab.H) c0 cp0 hc0)
+    (hj : JobSrc m0 B Q start hc0 c0 cp0 src bytes) {σT : RtState} {hv : VecHdr} {dT : DataMem}
+    (hl : LoopRt rt S m0 F K Z B σT hv dT)
+    (hfr : WordAt dT (slot F 64) 8 hv.ptr.toNat ∧ WordAt dT (slot F 72) 8 (Q.idx Q.P 0) ∧
+      Q.idx Q.P 0 ≤ hv.cap.toNat)
+    (hdone : DoneAt dT hv.ptr Q start Q.P 0)
+    {σ : RtState} {hc : VecHdr} {cp : Nat → BitVec 64} {dp : BitVec 64} {dC : DataMem}
+    (hcs : CState rt S m0 Kr (RTabCtx F sf tls (start + Q.rowsBefore Q.P 0) c0 cp0 σT dT hc0) σ hc cp dp
+      (chunksOf (start + Q.rowsBefore Q.P 0)) dC)
+    {W : BitVec 64 → Prop} (hW : ∀ q, W q → ¬ InLive σ q ∧ (low F S q → frameW F q ∨ wakeSt F Sw q))
+    (hsw : Sw ≤ S) {dP : DataMem} (hso : SameOutside dC dP W) (hrt : RtAt rt σ dP)
+    (hpf : PFrame F (Q.idx Q.P 0) (chunksOf (start + Q.rowsBefore Q.P 0)) dp dP) :
+    AppendInv .srow (setLayout F Q start hv.ptr dp (chunksOf (start + Q.rowsBefore Q.P 0)) cp src bytes) dP := by
+  set E := start + Q.rowsBefore Q.P 0 with hE
+  set C := chunksOf E with hC
+  have hF := hy.frame
+  have hs := hcs.ast
+  obtain ⟨hpfr, hnfr, hnle⟩ := hfr
+  have hlmT : LiveMapped σT dT := hl.rt.2.1.2.2
+  have hlaP : LiveApart σ dP := hrt.2.1
+  have hcap := hl.cap
+  have hEn : E < 2 ^ 64 := hy.fit.rows
+  have hC64 : C < 2 ^ 64 := by unfold chunksOf at hC; omega
+  -- What `drain`'s call keeps of the copy's memory: the live blocks' bytes.
+  have hP : ∀ q, InLive σ q → dP.get? q = dC.get? q := fun q h ↦ hso q fun hw ↦ (hW q hw).1 h
+  -- What the resize and the copy keep of the tasks' end: the blocks live then, but the chunks' buffer.
+  have hfix : ∀ q, InLive σT q → ¬ InRegions (hc0.block 24) q → InLive σ q ∧ dP.get? q = dT.get? q :=
+    fun q h1 h2 ↦ have h := hs.fixed q h1 h2; ⟨h.1, (hP q h.1).trans h.2.2⟩
+  -- A block of `B`: kept bytes, live at the tasks' end.
+  have hBin : ∀ {a : BitVec 64} {n : Nat} {q : BitVec 64}, (∃ b ∈ B, InBlock b a n) → InRange a n q →
+      K q ∧ InLive σT q := fun ⟨b, hb, hi⟩ hq ↦
+    have hq' := inBlock_inRange hi (hlmT b (hl.bLive b hb)).2.1 hq
+    ⟨hy.k_of_B hb hq', ⟨b, hl.bLive b hb, hq'⟩⟩
+  have hBlt : ∀ {a : BitVec 64} {n : Nat}, (∃ b ∈ B, InBlock b a n) → n < 2 ^ 64 ∧ NoWrap a n :=
+    fun ⟨b, hb, hi⟩ ↦ ⟨hi.lt (hlmT b (hl.bLive b hb)).2.1 (hlmT b (hl.bLive b hb)).2.2.1,
+      hi.noWrap (hlmT b (hl.bLive b hb)).2.1⟩
+  -- The sources: as at the entry, live at the tasks' end.
+  have hsrc : ∀ q, SrcBytes Q src q → dP.get? q = m0.dmem.get? q ∧ InLive σT q := fun q hq ↦ by
+    have hK : K q ∧ InLive σT q := by
+      obtain ⟨p, hp, c, hc, h | h | h⟩ := hq
+      · exact hBin (hj.vecB p hp c hc) h
+      · exact hBin (hj.srcB p hp c hc) h
+      · exact hBin (hj.offsB p hp c hc) h
+    exact ⟨(hfix q hK.2 (hj.notBuf q hq)).2.trans (hl.keep q hK.1).1, hK.2⟩
+  have hsw' : ∀ {a : BitVec 64} {n v : Nat}, (∀ i < n, SrcBytes Q src (a + BitVec.ofNat 64 i)) →
+      WordAt m0.dmem a n v → WordAt dP a n v := fun ha hv ↦ hv.of_agree fun i hi ↦ (hsrc _ (ha i hi)).1
+  -- The tasks' block: live at the tasks' end, not the chunks' buffer nor an old chunk.
+  have hcap0 : ∀ {t : Nat}, t < Q.idx Q.P 0 → hv.cap ≠ 0 := fun ht e ↦ by
+    rw [e] at hnle; simp at hnle; omega
+  have htb : ∀ q, InRegions (hv.block 32) q → InLive σT q ∧ ¬ InRegions (hc0.block 24) q ∧
+      ∀ c < c0, ¬ InRange (cp0 c) setTab.cb q := fun q hq ↦
+    ⟨inLive_of_block hl.live hq, fun ⟨b, hb, hin⟩ ↦ (hl.keep q (hy.k_of_B (ht.bBuf b hb) hin)).2.2 hq,
+      fun c hc hin ↦ (hl.keep q (hy.k_of_B (b := (cp0 c, setTab.cb)) (ht.bChunks c hc) hin)).2.2 hq⟩
+  have htask : ∀ {t : Nat}, t < Q.idx Q.P 0 → ∀ {q : BitVec 64}, InRange hv.ptr (32 * hv.cap.toNat) q →
+      InRegions (hv.block 32) q := fun {t} ht {q} hq ↦
+    ⟨(hv.ptr, 32 * hv.cap.toNat), by simp only [VecHdr.block, hcap0 ht, ↓reduceIte, List.mem_singleton], hq⟩
+  have htw : ∀ {t o v : Nat}, t < Q.idx Q.P 0 → o + 8 ≤ 32 →
+      WordAt dT (hv.ptr + BitVec.ofNat 64 (32 * t + o)) 8 v →
+      WordAt dP (hv.ptr + BitVec.ofNat 64 (32 * t + o)) 8 v := fun {t o v} ht ho hw ↦
+    hw.of_agree fun i hi ↦ by
+      have hq := htask ht (inRange_shift (o := 32 * t + o) (n := 8) (inRange_off0 hi (by decide))
+        (by omega) (by omega))
+      exact (hfix _ (htb _ hq).1 (htb _ hq).2.1).2
+  -- The frame's words from `F + 32` to `F + 96`: as at the tasks' end.
+  have hfw : ∀ {o v : Nat}, 32 ≤ o → o + 8 ≤ 96 → WordAt dT (slot F o) 8 v → WordAt dP (slot F o) 8 v :=
+    fun {o v} ho1 ho2 hw ↦ (hs.word hF (by omega) hw).of_agree fun i hi ↦ hso _ fun hw' ↦ by
+      rcases (hW _ hw').2 (hF.slot_low (by omega)) with h | h
+      · exact not_frameW hF (by omega) (by omega) h
+      · exact slot_not_wakeSt hF hsw (by omega) h
+  -- The rows: in the table's chunks, live.
+  have hpos0 : Q.tpos start 0 = start := by simp [Parts.tpos]
+  have hposn : Q.tpos start (Q.idx Q.P 0) = E := Q.tpos_idx0 start Q.P (Nat.le_refl _)
+  have hrowc : ∀ i, Q.tpos start 0 ≤ i → i < Q.tpos start (Q.idx Q.P 0) → i / 16384 < C := by
+    intro i _ hi
+    rw [hposn] at hi
+    rw [hC]
+    unfold chunksOf
+    omega
+  have hcb : setTab.cb = RowKind.srow.size * 16384 := rfl
+  have hchunk : ∀ c < C, (cp c, RowKind.srow.size * 16384) ∈ σ.live := fun c hc ↦ hcb ▸ hs.chunks c hc
+  have hrowIn : ∀ i, Q.tpos start 0 ≤ i → i < Q.tpos start (Q.idx Q.P 0) →
+      InBlock (cp (i / 16384), RowKind.srow.size * 16384) (rowAddr .srow cp i) RowKind.srow.size :=
+    fun i h0 hi ↦ row_inBlock .srow cp i (hlaP.2.2 _ (hchunk _ (hrowc i h0 hi))).2.1
+  -- No byte the job reads is a row's.
+  have hnotrow : ∀ q, ((InLive σT q ∧ ¬ InRegions (hc0.block 24) q ∧ ∀ c < c0, ¬ InRange (cp0 c) setTab.cb q) ∨
+      InRange dp (8 * C) q ∨ low F S q) → ∀ c < C, ¬ InRange (cp c) setTab.cb q := by
+    intro q hq c hc hin
+    rcases hq with ⟨h1, h2, h3⟩ | h | h
+    · by_cases hc0 : c0 ≤ c
+      · exact h2 (hs.new c hc0 hc q hin h1)
+      · have e : cp c = cp0 c := hs.old c (by simp only [RTabCtx]; omega)
+        rw [e] at hin
+        exact h3 c (by omega) hin
+    · exact hcs.dstNew q h c hc hin
+    · exact (hs.rs.lowOk q h).2.2 ⟨_, hs.chunks c hc, hin⟩
+  have hfrl : ∀ {o n : Nat} {q : BitVec 64}, o + n ≤ 168 → InRange (slot F o) n q → low F S q :=
+    fun hon hq ↦ hF.low_of_frame (frame_of_inRange hF (inRange_shift hq hon (by decide)))
+  have hdst := hcs.noWrap
+  have hdlt : 8 * C < 2 ^ 64 := by
+    have : 8 * C < 2 ^ 63 := (hlaP.2.2 _ hcs.dst).2.2.2
+    omega
+  -- The tasks, each its chunk's.
+  have hent : ∀ {t : Nat}, t < Q.idx Q.P 0 →
+      ∃ p c, p < Q.P ∧ c < Q.nc p ∧ t = Q.idx p c ∧ Q.task t = (p, c) := fun ht ↦ by
+    obtain ⟨p, c, hp, hc, rfl⟩ := Q.idx_surj (show _ < Q.chunksBefore Q.P from ht)
+    exact ⟨p, c, hp, hc, rfl, Q.task_idx hp hc⟩
+  have hsfit : ∀ {p c : Nat}, p < Q.P → c < Q.nc p → 16 * Q.cl p c < 2 ^ 64 := fun hp hc ↦
+    (hBlt (hj.srcB _ hp _ hc)).1
+  have hofit : ∀ {p c : Nat}, p < Q.P → c < Q.nc p → 4 * Q.ol p < 2 ^ 64 := fun hp hc ↦
+    (hBlt (hj.offsB _ hp _ hc)).1
+  have hvb : ∀ {p c i : Nat}, p < Q.P → c < Q.nc p → i < 16 →
+      SrcBytes Q src (Q.vec p c + 8#64 + BitVec.ofNat 64 i) := fun hp hc hi ↦
+    ⟨_, hp, _, hc, .inl (inRange_off0 hi (by decide))⟩
+  have hsrw : ∀ {p c o i : Nat}, p < Q.P → c < Q.nc p → ∀ {j : Nat}, j < Q.cl p c → o + i < 16 →
+      SrcBytes Q src (src p c + BitVec.ofNat 64 (RowKind.srow.size * j) + BitVec.ofNat 64 o +
+        BitVec.ofNat 64 i) := fun {p c o i} hp hc {j} hj hoi ↦ by
+    refine ⟨_, hp, _, hc, .inr (.inl ?_)⟩
+    rw [add_ofNat_add_ofNat, add_ofNat_add_ofNat]
+    exact inRange_off0 (by rw [show RowKind.srow.size = 16 from rfl]; omega) (hsfit hp hc)
+  have henv : AppendEnvAt .srow (setLayout F Q start hv.ptr dp C cp src bytes) dP := by
+    refine
+      { data := hpf.data
+        tasks := hpf.tasks
+        dst := by
+          show WordAt dP (slot F 136 + 8#64) 8 (slot F 104).toNat
+          rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, slot_add_eq]
+          exact hpf.dst
+        tasksBuf := by
+          show WordAt dP (slot F 56 + 8#64) 8 hv.ptr.toNat
+          rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, slot_add_eq]
+          exact hfw (by omega) (by omega) hpfr
+        tasksLen := by
+          show WordAt dP (slot F 56 + 16#64) 8 (Q.idx Q.P 0)
+          rw [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, slot_add_eq]
+          exact hfw (by omega) (by omega) hnfr
+        dstBuf := by
+          show WordAt dP (slot F 104 + 8#64) 8 dp.toNat
+          rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, slot_add_eq]
+          exact hpf.dptr
+        dstLen := by
+          show WordAt dP (slot F 104 + 16#64) 8 C
+          rw [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, slot_add_eq]
+          exact hpf.dlen
+        chunk := fun c hc ↦ (hcs.copied c hc).of_agree fun i hi ↦
+          hP _ ⟨_, hcs.dst, inRange_shift (o := 8 * c) (n := 8) (inRange_off0 hi (by decide))
+            (by have hc' : c < C := hc
+                have e : chunksOf (RTabCtx F sf tls E c0 cp0 σT dT hc0).E = C := rfl
+                omega) hdlt⟩
+        taskChunk := fun t ht ↦ by
+          obtain ⟨p, c, hp, hc, rfl, htk⟩ := hent ht
+          obtain ⟨e0, -, -, -⟩ := hdone p c hc (.inl hp)
+          simp only [setLayout, AppendLayout.te, htk]
+          have := htw (o := 0) ht (by omega) (by rwa [Nat.add_zero])
+          rwa [Nat.add_zero] at this
+        taskOffs := fun t ht ↦ by
+          obtain ⟨p, c, hp, hc, rfl, htk⟩ := hent ht
+          obtain ⟨-, e8, -, -⟩ := hdone p c hc (.inl hp)
+          simp only [setLayout, AppendLayout.te, htk]
+          rw [add8_eq]
+          exact htw ht (by omega) e8
+        taskM := fun t ht ↦ by
+          obtain ⟨p, c, hp, hc, rfl, htk⟩ := hent ht
+          obtain ⟨-, -, e16, -⟩ := hdone p c hc (.inl hp)
+          simp only [setLayout, AppendLayout.te, htk]
+          rw [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, add_ofNat_add_ofNat]
+          exact htw ht (by omega) e16
+        taskPos := fun t ht ↦ by
+          obtain ⟨p, c, hp, hc, rfl, -⟩ := hent ht
+          obtain ⟨-, -, -, e24⟩ := hdone p c hc (.inl hp)
+          simp only [setLayout, AppendLayout.te]
+          rw [show (24#64 : BitVec 64) = BitVec.ofNat 64 24 from rfl, add_ofNat_add_ofNat,
+            Q.tpos_idx start hp (Nat.le_of_lt hc)]
+          exact htw ht (by omega) e24
+        srcBuf := fun t ht ↦ by
+          obtain ⟨p, c, hp, hc, rfl, htk⟩ := hent ht
+          simp only [setLayout, htk]
+          exact hsw' (fun i hi ↦ hvb hp hc (by omega)) (hj.srcW _ hp _ hc)
+        srcLen := fun t ht ↦ by
+          obtain ⟨p, c, hp, hc, rfl, htk⟩ := hent ht
+          simp only [setLayout, htk, Q.tlen_idx hp hc]
+          refine hsw' (fun i hi ↦ ?_) ((hy.parts).cl _ hp _ hc)
+          rw [add16_eq, add_ofNat_add_ofNat]
+          exact hvb hp hc (by omega)
+        rows := fun t ht j hj' ↦ ?_ }
+    obtain ⟨p, c, hp, hc, rfl, htk⟩ := hent ht
+    simp only [setLayout, AppendLayout.srcRow, htk, Q.tlen_idx hp hc, Q.tpos_idx start hp (Nat.le_of_lt hc)] at hj' ⊢
+    obtain ⟨pc, br, off, hpc, hbr, hlt, hoff, hb⟩ := hj.rows _ hp _ hc j hj'
+    refine ⟨pc, br, off, hsw' (fun i hi ↦ hsrw hp hc hj' (by show 0 + i < 16; omega)) hpc,
+      hsw' (fun i hi ↦ hsrw hp hc hj' (by show 12 + i < 16; omega)) hbr, hlt,
+      hsw' (fun i hi ↦ ⟨_, hp, _, hc, .inr (.inr ?_)⟩) hoff, fun b hb' ↦ ?_⟩
+    · rw [add_ofNat_add_ofNat]
+      exact inRange_off0 (by omega) (hofit hp hc)
+    · rw [hb b hb']
+      have hq := hsrw hp hc hj' (o := b) (i := 0) (by have : b < 16 := hb'; omega)
+      rw [add_ofNat_zero] at hq
+      rw [(hsrc _ hq).1]
+  have hS : ∀ q, SrcBytes Q src q → InLive σ q := fun q hq ↦ (hfix q (hsrc q hq).2 (hj.notBuf q hq)).1
+  have hfit : ∀ {o n : Nat}, o + n ≤ 176 → o < 176 → NoWrap (slot F o) n := fun {o n} h h' ↦ by
+    unfold NoWrap
+    rw [hF.slot_toNat (by omega)]
+    have := hF.hi
+    omega
+  have e8 : (8#64 : BitVec 64) = BitVec.ofNat 64 8 := rfl
+  have e16 : (16#64 : BitVec 64) = BitVec.ofNat 64 16 := rfl
+  have e24 : (24#64 : BitVec 64) = BitVec.ofNat 64 24 := rfl
+  have hrowLive : ∀ i, Q.tpos start 0 ≤ i → i < Q.tpos start (Q.idx Q.P 0) → ∀ q,
+      rowReg .srow cp i q → InRange (cp (i / 16384)) setTab.cb q := fun i h0 hi q hq ↦
+    inBlock_inRange (hrowIn i h0 hi) (hlaP.2.2 _ (hchunk _ (hrowc i h0 hi))).2.1 hq
+  have hte : ∀ {t o : Nat}, t < Q.idx Q.P 0 → o + 8 ≤ 32 → ∀ {q : BitVec 64},
+      InRange (hv.ptr + BitVec.ofNat 64 (32 * t + o)) 8 q →
+      (InLive σT q ∧ ¬ InRegions (hc0.block 24) q ∧ ∀ c < c0, ¬ InRange (cp0 c) setTab.cb q) :=
+    fun {t o} ht ho {q} hq ↦ htb q (htask ht (inRange_shift hq (by omega) (by omega)))
+  refine ⟨henv, fun i h0 hi ↦ ?_, fun t ht ↦ ?_, fun t ht ↦ ?_, fun t ht ↦ ?_, ?_, ?_⟩
+  · exact (hrowIn i h0 hi).mapped (hlaP.2.2 _ (hchunk _ (hrowc i h0 hi))).1
+  · obtain ⟨p, c, hp, hc, rfl, htk⟩ := hent ht
+    simp only [setLayout, htk, Q.tlen_idx hp hc]
+    intro i hi
+    exact (hS _ ⟨_, hp, _, hc, .inr (.inl (inRange_off0 hi (hsfit hp hc)))⟩).mapped hlaP
+  · obtain ⟨p, c, hp, hc, rfl, htk⟩ := hent ht
+    simp only [setLayout, Q.tlen_idx hp hc]
+    exact hsfit hp hc
+  · obtain ⟨p, c, hp, hc, rfl, htk⟩ := hent ht
+    simp only [setLayout, htk]
+    exact hofit hp hc
+  · refine ⟨hfit (by omega) (by omega), hfit (by omega) (by omega), ?_, ?_, fun t ht ↦ ?_, fun t ht ↦ ?_, fun c hc ↦ ?_,
+      fun t ht ↦ ?_, fun t ht ↦ ?_, fun i h0 hi ↦ ?_, hrowc, ?_⟩
+    · show NoWrap (slot F 56 + 8#64) 16
+      rw [e8, slot_add_eq]
+      exact hfit (by omega) (by omega)
+    · show NoWrap (slot F 104 + 8#64) 16
+      rw [e8, slot_add_eq]
+      exact hfit (by omega) (by omega)
+    · exact (block_slot hl.live (show t < hv.cap.toNat by have : t < Q.idx Q.P 0 := ht; omega)).2.1
+    · obtain ⟨p, c, hp, hc, rfl, htk⟩ := hent ht
+      simp only [setLayout, htk]
+      exact (hBlt (hj.vecB _ hp _ hc)).2
+    · have hc' : c < C := hc
+      have hw : dp.toNat + 8 * C ≤ 2 ^ 64 := hdst.2.1
+      show (dp + BitVec.ofNat 64 (8 * c)).toNat + 8 ≤ 2 ^ 64
+      rw [toNat_add_ofNat _ _ (by omega)]
+      omega
+    · obtain ⟨p, c, hp, hc, rfl, htk⟩ := hent ht
+      simp only [setLayout, htk, Q.tlen_idx hp hc]
+      exact (hBlt (hj.srcB _ hp _ hc)).2
+    · obtain ⟨p, c, hp, hc, rfl, htk⟩ := hent ht
+      simp only [setLayout, htk]
+      exact (hBlt (hj.offsB _ hp _ hc)).2
+    · exact (hrowIn i h0 hi).noWrap (hlaP.2.2 _ (hchunk _ (hrowc i h0 hi))).2.1
+    · show Q.tpos start (Q.idx Q.P 0) < 2 ^ 64
+      rw [hposn]
+      exact hEn
+  · intro q hq i h0 hi hr
+    have hin := hrowLive i h0 hi q hr
+    refine hnotrow q ?_ _ (hrowc i h0 hi) hin
+    have hsF : SrcBytes Q src q → (InLive σT q ∧ ¬ InRegions (hc0.block 24) q ∧
+        ∀ c < c0, ¬ InRange (cp0 c) setTab.cb q) ∨ InRange dp (8 * C) q ∨ low F S q :=
+      fun h ↦ .inl ⟨(hsrc q h).2, hj.notBuf q h, hj.notOld q h⟩
+    rcases hq with ⟨a, ha, hqa⟩ | ⟨t, ht, hq | hq⟩
+    · rcases ha with rfl | rfl | rfl | rfl | rfl | rfl | rfl | ⟨c, hc, rfl⟩ | ⟨t, ht, ha⟩
+      · exact .inr (.inr (hfrl (o := 96) (by omega) hqa))
+      · exact .inr (.inr (hfrl (o := 136) (by omega) hqa))
+      · have h' : InRange (slot F 136 + 8#64) 8 q := hqa
+        rw [e8, slot_add_eq] at h'
+        exact .inr (.inr (hfrl (by omega) h'))
+      · have h' : InRange (slot F 56 + 8#64) 8 q := hqa
+        rw [e8, slot_add_eq] at h'
+        exact .inr (.inr (hfrl (by omega) h'))
+      · have h' : InRange (slot F 56 + 16#64) 8 q := hqa
+        rw [e16, slot_add_eq] at h'
+        exact .inr (.inr (hfrl (by omega) h'))
+      · have h' : InRange (slot F 104 + 8#64) 8 q := hqa
+        rw [e8, slot_add_eq] at h'
+        exact .inr (.inr (hfrl (by omega) h'))
+      · have h' : InRange (slot F 104 + 16#64) 8 q := hqa
+        rw [e16, slot_add_eq] at h'
+        exact .inr (.inr (hfrl (by omega) h'))
+      · have hc' : c < C := hc
+        exact .inr (.inl (inRange_shift (o := 8 * c) (n := 8) hqa (by omega) hdlt))
+      · obtain ⟨p, c, hp, hc, rfl, htk⟩ := hent ht
+        rcases ha with rfl | rfl | rfl | rfl | rfl | rfl
+        · have h' : InRange (hv.ptr + BitVec.ofNat 64 (32 * Q.idx p c + 0)) 8 q := by
+            rw [Nat.add_zero]; exact hqa
+          exact .inl (hte ht (by omega) h')
+        · have h' : InRange (hv.ptr + BitVec.ofNat 64 (32 * Q.idx p c) + 8#64) 8 q := hqa
+          rw [add8_eq] at h'
+          exact .inl (hte ht (by omega) h')
+        · have h' : InRange (hv.ptr + BitVec.ofNat 64 (32 * Q.idx p c) + 16#64) 8 q := hqa
+          rw [e16, add_ofNat_add_ofNat] at h'
+          exact .inl (hte ht (by omega) h')
+        · have h' : InRange (hv.ptr + BitVec.ofNat 64 (32 * Q.idx p c) + 24#64) 8 q := hqa
+          rw [e24, add_ofNat_add_ofNat] at h'
+          exact .inl (hte ht (by omega) h')
+        · simp only [setLayout, htk] at hqa
+          refine hsF ⟨p, hp, c, hc, .inl (inRange_shift (o := 0) (by rwa [add_ofNat_zero]) (by omega)
+            (by decide))⟩
+        · simp only [setLayout, htk] at hqa
+          rw [add16_eq] at hqa
+          exact hsF ⟨p, hp, c, hc, .inl (inRange_shift hqa (by omega) (by decide))⟩
+    · obtain ⟨p, c, hp, hc, rfl, htk⟩ := hent ht
+      simp only [setLayout, htk, Q.tlen_idx hp hc] at hq
+      exact hsF ⟨p, hp, c, hc, .inr (.inl hq)⟩
+    · obtain ⟨p, c, hp, hc, rfl, htk⟩ := hent ht
+      simp only [setLayout, htk] at hq
+      exact hsF ⟨p, hp, c, hc, .inr (.inr hq)⟩
+
+end
+
+
+section
+variable [Host]
+
+/-- **`drain`'s call for the `SET` job, its invariant discharged**: `set_drain` with the job's layout
+`setLayout`, its invariant from the tasks' end, the copy and the publication (`set_appendInv`). -/
+theorem set_job_drain {kp : Nat} {rt : Runtime} {Sd off : Nat} {cell : BitVec 64}
+    (hd : DrainSpecRaceFree rt Sd cell off) {S Sw : Nat} {m0 : MachineData} {F : BitVec 64}
+    {K Z Kr : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {Q : Parts} {start : Nat}
+    {tls sf : BitVec 64} {c0 : Nat} {cp0 : Nat → BitVec 64} {hc0 : VecHdr}
+    {src : Nat → Nat → BitVec 64} {bytes : Nat → Nat → UInt8}
+    (hy : THyp S m0 F K Z B Q start) (ht : RTab m0 Kr Z B start (sf + BitVec.ofNat 64 setTab.H) c0 cp0 hc0)
+    (hj : JobSrc m0 B Q start hc0 c0 cp0 src bytes) {σT : RtState} {hv : VecHdr} {dT : DataMem}
+    (hl : LoopRt rt S m0 F K Z B σT hv dT)
+    (hfr : WordAt dT (slot F 64) 8 hv.ptr.toNat ∧ WordAt dT (slot F 72) 8 (Q.idx Q.P 0) ∧
+      Q.idx Q.P 0 ≤ hv.cap.toNat)
+    (hdone : DoneAt dT hv.ptr Q start Q.P 0)
+    {σ : RtState} {hc : VecHdr} {cp : Nat → BitVec 64} {dp : BitVec 64} {dC : DataMem}
+    (hcs : CState rt S m0 Kr (RTabCtx F sf tls (start + Q.rowsBefore Q.P 0) c0 cp0 σT dT hc0) σ hc cp dp
+      (chunksOf (start + Q.rowsBefore Q.P 0)) dC)
+    {tbs : Nat → BitVec 64} {lines : Nat → BitVec 64 × Nat} {p wp : BitVec 64} {T w0 : Nat}
+    (hr : RowsApart .srow cp (Q.tpos start (Q.idx Q.P 0)) cell)
+    (hjob : JobSpec rt Sd T tbs off (appendJob .srow (slot F 96) setVt (Q.idx Q.P 0)) cell
+      (AppendInv .srow (setLayout F Q start hv.ptr dp (chunksOf (start + Q.rowsBefore Q.P 0)) cp src bytes))
+      ((setLayout F Q start hv.ptr dp (chunksOf (start + Q.rowsBefore Q.P 0)) cp src bytes).J .srow)
+      (fun _ _ ↦ True) (appendEff .srow cp bytes (Q.tpos start) Q.tlen (Q.idx Q.P 0)) Eq (fun _ ↦ []))
+    (hsw : Sw ≤ S)
+    (hoff : ∀ q, pubW F Sw tls p wp T dC q → ¬ InLive σ q ∧ (low F S q → frameW F q ∨ wakeSt F Sw q))
+    {st : MachineState}
+    (h : PCall kp Sd rt σ F tls cell (Q.idx Q.P 0) (chunksOf (start + Q.rowsBefore Q.P 0)) dp p wp T w0 Sw dC st)
+    (htls : TlsScratch σ T tbs off lines st.data.dmem)
+    (hoffRt : ∀ q, (setLayout F Q start hv.ptr dp (chunksOf (start + Q.rowsBefore Q.P 0)) cp src bytes).J .srow q ∨
+      scratchRet st.data (Sd + drainFrame) q → OffRt σ T tbs off lines q)
+    (hJ : ∀ q, scratchRet st.data (Sd + drainFrame) q →
+      ¬ (setLayout F Q start hv.ptr dp (chunksOf (start + Q.rowsBefore Q.P 0)) cp src bytes).J .srow q) :
+    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (kp + 68) ∧ reg st'.data .rsp = F ∧
+      AppendPost .srow cp bytes (Q.tpos start) (Q.idx Q.P 0) Sd σ T lines st.data st'.data) ∨
+      AtStop st') st :=
+  set_drain hd (L := setLayout F Q start hv.ptr dp (chunksOf (start + Q.rowsBefore Q.P 0)) cp src bytes)
+    (Q.tpos_consecutive start) hr hjob rfl rfl h
+    (set_appendInv hy ht hj hl hfr hdone hcs hoff hsw h.2.2.2.2.2.2.2.2.2 h.2.2.2.2.2.1 h.2.2.2.2.2.2.1)
+    htls hoffRt hJ
+
+end
 end
 
 end ProverX64V3Clmul.Trace.Append

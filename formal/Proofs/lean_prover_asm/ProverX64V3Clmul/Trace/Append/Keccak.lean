@@ -295,7 +295,8 @@ theorem kmal_step {k k1 : Nat} (hp : Placed kecTab.seg k) (hp1 : Placed kecTab.f
     refine ⟨hs2.rs.of_agree hy hkept fun q _ hh hl ↦ hag q (hnE q hl) (hnL q hh),
       fun q hq ↦ ?_, ⟨?_, ?_⟩, hlen, hs2.capC, by omega, hs2.cap63,
       fun b hb ↦ ⟨(hs2.live b hb).1, fun i hi ↦ hkept _ ((hs2.live b hb).2.1 i hi), (hs2.live b hb).2.2⟩,
-      fun c hc0 ↦ ?_, fun c hcj ↦ ?_, fun c h0 hcj ↦ ?_, fun c hcj ↦ ?_, fun q h1 h2 ↦ ?_⟩
+      fun c hc0 ↦ ?_, fun c hcj ↦ ?_, fun c h0 hcj ↦ ?_, fun c hcj ↦ ?_, fun q h1 h2 ↦ ?_,
+      fun c h0 hcj q hq hl ↦ ?_⟩
     · have hl := hF.low_of_frame (frame_of_inRange hF hq)
       have h3 := (hs2.rs.lowOk q hl).2.2
       rw [hag q (hnE q h3) (hnL q fun hh ↦ hy.hdrLow q hh hl)]
@@ -355,6 +356,16 @@ theorem kmal_step {k k1 : Nat} (hp : Placed kecTab.seg k) (hp1 : Placed kecTab.f
       refine hag q (fun hin ↦ h4 ?_) (hnL q fun hh ↦ (hs2.rs.hdrOk q hh).2.2 h3)
       rw [addr_of_sub (centry hc.ptr j) q]
       exact hEin _ hin
+    · by_cases hcj' : c = j
+      · subst hcj'
+        simp only [cp', ↓reduceIte] at hq
+        by_contra hb
+        have := hpn (q - p).toNat hq
+        rw [← addr_of_sub p q] at this
+        exact this.2.2.2 (hs1.fixed q hl hb).1
+      · have hne : c ≠ j := hcj'
+        simp only [cp', hne, ↓reduceIte] at hq
+        exact hs2.new c h0 (by omega) q hq hl
   have hregs : ∀ {S' : SState} {d : MachineData}, Match env2 S' d → S'.reg .rsp = some (.ptr 0 8) →
       S'.reg .rbp = some (.label "malloc") → S'.reg .r12 = some (.reg .r12) →
       reg d .rsp = X.F ∧ reg d .rbp = (Kraken.label! "malloc").toBitVec ∧ reg d .r12 = hc.ptr :=

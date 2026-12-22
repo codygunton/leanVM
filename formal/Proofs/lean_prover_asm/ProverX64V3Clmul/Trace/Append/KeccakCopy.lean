@@ -631,10 +631,13 @@ theorem kdst_spec {k k3 : Nat} (hp : Placed kecTab.seg k) (hp3 : Placed kecTab.f
     rw [hdm]
     have hcap := hs1.cap63
     have hcC := hs1.capC
-    refine ⟨hs2, hpl, fun q hq ↦ ?_, fun c hc' ↦ absurd hc' (by omega)⟩
-    have hq' := (hpn (q - p).toNat hq).2.2.2
-    rw [← addr_of_sub p q] at hq'
-    refine ⟨fun hb ↦ hq' (inLive_of_block hs1.live hb), fun ⟨h1, h2⟩ ↦ hq' (hs1.fixed q h1 h2).1⟩
+    refine ⟨hs2, hpl, fun q hq ↦ ?_, fun q hq c hc hin ↦ ?_, fun c hc' ↦ absurd hc' (by omega)⟩
+    · have hq' := (hpn (q - p).toNat hq).2.2.2
+      rw [← addr_of_sub p q] at hq'
+      exact ⟨fun hb ↦ hq' (inLive_of_block hs1.live hb), fun ⟨h1, h2⟩ ↦ hq' (hs1.fixed q h1 h2).1⟩
+    · have hq' := (hpn (q - p).toNat hq).2.2.2
+      rw [← addr_of_sub p q] at hq'
+      exact hq' ⟨_, hs1.chunks c hc, hin⟩
   have hregs : ∀ {S' : SState} {d : MachineData}, Match env2 S' d →
       (∀ r ∈ [Reg64.rax, .rbx, .r12, .r13], S'.reg r = some (.reg r)) → S'.reg .rsp = some (.ptr 0 8) →
       reg d .rsp = X.F ∧ d.df = false ∧ reg d .rax = p ∧ reg d .rbx = BitVec.ofNat 64 (chunksOf X.E) ∧

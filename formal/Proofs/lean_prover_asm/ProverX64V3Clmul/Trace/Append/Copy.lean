@@ -170,7 +170,7 @@ theorem AState.of_live {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVec 6
     fun b hb ↦ ⟨(hs.live b hb).1, fun i hi ↦ hk _ ((hs.live b hb).2.1 i hi), (hs.live b hb).2.2⟩,
     hs.old, fun c hcj ↦ hbw (fun i hi ↦ ?_) (hs.ptrs c hcj),
     fun c h0 hcj ↦ ⟨hbw (fun i hi ↦ ?_) (hs.fresh c h0 hcj).1, hbw (fun i hi ↦ ?_) (hs.fresh c h0 hcj).2⟩,
-    hs.chunks, fun q h1 h2 ↦ ?_⟩
+    hs.chunks, fun q h1 h2 ↦ ?_, hs.new⟩
   · rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, add_ofNat_add_ofNat]
     exact centry_inBlock (by omega) (by omega) hcap
   · rw [← add_ofNat_zero (centry hc.ptr c), add_ofNat_add_ofNat]
@@ -181,8 +181,8 @@ theorem AState.of_live {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVec 6
     exact ⟨h3, h4, (hag q fun h ↦ (hD q h).2.2 ⟨h1, h2⟩).trans h5⟩
 
 /-- **The copy's state**, `i` pointers copied: the resize done (`C` chunks of pointers `cp`), `dst` a
-live block of `8 C` bytes at `p`, none of them the buffer's or, but the old buffer's, a block of
-the start's; `dst[c] = cp c` for `c < i`. -/
+live block of `8 C` bytes at `p`, none of them the buffer's, a chunk's or, but the old buffer's, a
+block of the start's; `dst[c] = cp c` for `c < i`. -/
 structure CState (rt : Runtime) (S : Nat) (m0 : MachineData) (K : BitVec 64 → Prop) (X : RCtx)
     (σ : RtState) (hc : VecHdr) (cp : Nat → BitVec 64) (p : BitVec 64) (i : Nat) (d : DataMem) :
     Prop where
@@ -190,6 +190,7 @@ structure CState (rt : Runtime) (S : Nat) (m0 : MachineData) (K : BitVec 64 → 
   dst : (p, 8 * chunksOf X.E) ∈ σ.live
   dstOk : ∀ q, InRange p (8 * chunksOf X.E) q → ¬ InRegions (hc.block 24) q ∧
     ¬ (InLive X.σ0 q ∧ ¬ InRegions (X.hc0.block 24) q)
+  dstNew : ∀ q, InRange p (8 * chunksOf X.E) q → ∀ c < chunksOf X.E, ¬ InRange (cp c) X.cb q
   copied : ∀ c < i, WordAt d (p + BitVec.ofNat 64 (8 * c)) 8 (cp c).toNat
 
 theorem CState.noWrap {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx}
@@ -293,7 +294,7 @@ theorem CState.step {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVec 64 �
     rw [inRange_iff (by omega)]
     omega
   refine ⟨hs.of_live hy (hm.kept_ro hwf) hag fun q hq ↦ ⟨⟨_, h.dst, hsub q hq⟩, h.dstOk q (hsub q hq)⟩,
-    h.dst, h.dstOk, fun c hc' ↦ ?_⟩
+    h.dst, h.dstOk, h.dstNew, fun c hc' ↦ ?_⟩
   by_cases hci : c < i
   · refine (h.copied c hci).of_agree fun t ht ↦ hag _ fun hin' ↦ ?_
     rw [inRange_iff (by omega), hdst, add_ofNat_add_ofNat, toNat_add_ofNat _ _ (by omega)] at hin'
@@ -1113,10 +1114,13 @@ theorem dst_spec {k k3 : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) (hp3 : Place
     rw [hdm]
     have hcap := hs1.cap63
     have hcC := hs1.capC
-    refine ⟨hs2, hpl, fun q hq ↦ ?_, fun c hc' ↦ absurd hc' (by omega)⟩
-    have hq' := (hpn (q - p).toNat hq).2.2.2
-    rw [← addr_of_sub p q] at hq'
-    refine ⟨fun hb ↦ hq' (inLive_of_block hs1.live hb), fun ⟨h1, h2⟩ ↦ hq' (hs1.fixed q h1 h2).1⟩
+    refine ⟨hs2, hpl, fun q hq ↦ ?_, fun q hq c hc hin ↦ ?_, fun c hc' ↦ absurd hc' (by omega)⟩
+    · have hq' := (hpn (q - p).toNat hq).2.2.2
+      rw [← addr_of_sub p q] at hq'
+      exact ⟨fun hb ↦ hq' (inLive_of_block hs1.live hb), fun ⟨h1, h2⟩ ↦ hq' (hs1.fixed q h1 h2).1⟩
+    · have hq' := (hpn (q - p).toNat hq).2.2.2
+      rw [← addr_of_sub p q] at hq'
+      exact hq' ⟨_, hs1.chunks c hc, hin⟩
   have hregs : ∀ {S' : SState} {d : MachineData}, Match env2 S' d →
       (∀ r ∈ [Reg64.rax, .r13, .rbp, .r12], S'.reg r = some (.reg r)) → S'.reg .rsp = some (.ptr 0 8) →
       reg d .rsp = X.F ∧ d.df = false ∧ reg d .rax = p ∧ reg d .r13 = BitVec.ofNat 64 (chunksOf X.E) ∧
