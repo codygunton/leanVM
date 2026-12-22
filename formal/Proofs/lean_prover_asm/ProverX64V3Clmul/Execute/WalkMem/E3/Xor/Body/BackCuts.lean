@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.WalkMem.E3.Xor.Body.Common
+public import ProverX64V3Clmul.Execute.SegWalk.Callees
 import ProverAsm.Heavy
 
 /-!
@@ -11,7 +12,10 @@ import ProverAsm.Heavy
 | piece | from | to |
 |---|---|---|
 | the tests (`TestsOk`) | `3342` | the first read `5400` (no back-solve), `Mul`'s back-solve `5384` (`AtSolve`), a stop |
-| the back-solve (`SolveOk`) | `5384` (`.LBB484_809`) | the first read past its cover test `5403` or at it `6335`→`5403`, the error exit, a stop |
+| the back-solve (`SolveOk`) | `5384` (`.LBB484_809`) | the first read past its cover test `5403`, the error exit, a stop |
+
+The back-solve in two: the quotient (`QuotOk`, `5384` to the put `6292`, `AtQPut`, or the zero's
+error) and its put (`QPutOk`, `6292` to `5403` or the put's error); `solveOk_of_pieces`.
 
 The tests: `Xor` (R15B `0`), or `ac` not covered (`used ≤ ac`), go to `5400`; else the state byte of
 `ac`, then of `aa` and `ab` (each when covered: a cell past `used` reads unwritten). `ac` written
@@ -98,6 +102,72 @@ def SolveOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
     AtSolve c s0 L m0 a b cc m →
     Eventually (step1 Host.exe) (BackPost c k s0 L m0 false a b cc) ⟨m, Host.addrOf (k + 5384)⟩
 
+/-- The back-solve's quotient: `ac`'s word over the known operand's. -/
+def quotOf (x : Mem GPow) (aa ab ac : Nat) : LeanVM.Parameters.E :=
+  x.word ac * (x.word (knownOf x aa ab))⁻¹
+
+/-- **At the quotient's put** (`6292`, `.LBB484_912`), the unknown operand `t` covered: the loop at
+`s` whose `Mem` is the entry's covering `t` (`Mem::grow` at `.LBB484_1011`); the known operand's
+word not zero; the quotient at `1024(%rsp)` (the put's word) and in `720(%rsp)`, `728(%rsp)`, RBX
+(the lookup's comparands); `t` at `48(%rsp)` and its `u32` at `96(%rsp)`; RBP and R14 `aa`, R12 and
+R13 `ab`, R15 the tag; `ac` at `112(%rsp)` and `128(%rsp)`. -/
+structure AtQPut (c : Ctx) (s0 : LS) (L : Nat) (m0 : MachineData) (a b cc : Nat) (s : LS)
+    (m : MachineData) : Prop where
+  run : XRun c s0 L m0 s m
+  op : XOp c s0 false a b cc
+  same : SameRun s0 s
+  mem : s.mem = s0.mem.ensure (unknownOf s0.mem (s0.r.fp + a) (s0.r.fp + b))
+  wc : s0.mem.isWritten (s0.r.fp + cc) = true
+  wne : s0.mem.isWritten (s0.r.fp + a) ≠ s0.mem.isWritten (s0.r.fp + b)
+  nz : s0.mem.word (knownOf s0.mem (s0.r.fp + a) (s0.r.fp + b)) ≠ 0
+  q : SegWalk.WordE m.dmem (c.slot 1024)
+    (quotOf s0.mem (s0.r.fp + a) (s0.r.fp + b) (s0.r.fp + cc))
+  q0 : WordAt m.dmem (c.slot 720) 8
+    (quotOf s0.mem (s0.r.fp + a) (s0.r.fp + b) (s0.r.fp + cc)).c0.lane.toNat
+  q1 : WordAt m.dmem (c.slot 728) 8
+    (quotOf s0.mem (s0.r.fp + a) (s0.r.fp + b) (s0.r.fp + cc)).c1.lane.toNat
+  q2 : reg m .rbx =
+    BitVec.ofNat 64 (quotOf s0.mem (s0.r.fp + a) (s0.r.fp + b) (s0.r.fp + cc)).c2.lane.toNat
+  t48 : WordAt m.dmem (c.slot 48) 8 (unknownOf s0.mem (s0.r.fp + a) (s0.r.fp + b))
+  t96 : WordAt m.dmem (c.slot 96) 4 (unknownOf s0.mem (s0.r.fp + a) (s0.r.fp + b))
+  rbp : reg m .rbp = BitVec.ofNat 64 (s0.r.fp + a)
+  r14 : reg m .r14 = BitVec.ofNat 64 (s0.r.fp + a)
+  r12 : reg m .r12 = BitVec.ofNat 64 (s0.r.fp + b)
+  r13 : reg m .r13 = BitVec.ofNat 64 (s0.r.fp + b)
+  tag : TagR15 false m
+  c128 : WordAt m.dmem (c.slot 128) 8 (s0.r.fp + cc)
+  c112 : WordAt m.dmem (c.slot 112) 8 (s0.r.fp + cc)
+
+/-- **The quotient**: from `AtSolve` at `5384`, the known word's zero error (the error exit),
+the quotient's put (`AtQPut` at `6292`), or a stop. -/
+def QuotOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
+  ∀ k, Placed ExecuteMem.code k → ∀ (c : Ctx) s0 L a b cc m0 m,
+    c.K = K → c.rt = rt → c.S = S → OpPre c s0 L (arithOp false a b cc) m0 →
+    AtSolve c s0 L m0 a b cc m →
+    Eventually (step1 Host.exe) (fun st' ↦ XErr c k s0 L m0 false a b cc st' ∨
+      (st'.pc = Host.addrOf (k + 6292) ∧ ∃ s, AtQPut c s0 L m0 a b cc s st'.data) ∨ AtStop st')
+      ⟨m, Host.addrOf (k + 5384)⟩
+
+/-- **The quotient's put**: from `AtQPut` at `6292`, `BackPost` of `Mul` (the put's error, or
+`aa`'s cover test and the first read at `5403`). -/
+def QPutOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
+  ∀ k, Placed ExecuteMem.code k → ∀ (c : Ctx) s0 L a b cc m0 s m,
+    c.K = K → c.rt = rt → c.S = S → OpPre c s0 L (arithOp false a b cc) m0 →
+    AtQPut c s0 L m0 a b cc s m →
+    Eventually (step1 Host.exe) (BackPost c k s0 L m0 false a b cc) ⟨m, Host.addrOf (k + 6292)⟩
+
+/-- **The quotient and its put make `SolveOk`.** -/
+theorem solveOk_of_pieces {K : MemWalkKit} {rt : Runtime} {S : Nat} (hQ : QuotOk K rt S)
+    (hP : QPutOk K rt S) : SolveOk K rt S := by
+  intro k hp c s0 L a b cc m0 m hK hrt hSS hpre hA
+  refine (hQ k hp c s0 L a b cc m0 m hK hrt hSS hpre hA).bind ?_
+  rintro ⟨d, pc⟩ (herr | ⟨hpc', s, hQP⟩ | hstop)
+  · exact .done _ (.inr (.inl herr))
+  · change pc = _ at hpc'
+    subst hpc'
+    exact hP k hp c s0 L a b cc m0 s d hK hrt hSS hpre hQP
+  · exact .done _ (.inr (.inr hstop))
+
 /-- **The two pieces make `BackOk`.** -/
 theorem backOk_of_pieces {K : MemWalkKit} {rt : Runtime} {S : Nat} (hT : TestsOk K rt S)
     (hS : SolveOk K rt S) : BackOk K rt S := by
@@ -113,5 +183,6 @@ theorem backOk_of_pieces {K : MemWalkKit} {rt : Runtime} {S : Nat} (hT : TestsOk
 end
 
 #guard_axioms backOk_of_pieces
+#guard_axioms solveOk_of_pieces
 
 end ProverX64V3Clmul.Execute.WalkMem.E3.Xor
