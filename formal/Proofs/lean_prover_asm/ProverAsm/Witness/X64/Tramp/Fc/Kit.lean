@@ -248,7 +248,8 @@ ranges `[lo, hi)` of the frame's region `L`, which the words of region `4` avoid
 theorem Ok.wordsAvoid (hx : Ok x) (hA : At2 k x.m0 48 x.Out H c P g st) (hrs : c.rs.take 9 = rs9)
     (hl : c.labels = labs) (hborn : c.born = []) (hro : 4 ∉ c.ro) (hb : BaseG x g)
     {W : BitVec 64 → Prop} {L : List (Nat × Nat)} (hL : ∀ q ∈ L, q.1 < q.2 ∧ q.2 ≤ 1416)
-    (hW : ∀ p, W p → x.Out p ∨ Unm x.m0 p ∨
+    {X : BitVec 64 → Prop} (hX : ∀ p, X p → ¬ FixedByte x p)
+    (hW : ∀ p, W p → x.Out p ∨ Unm x.m0 p ∨ X p ∨
       ∃ q ∈ L, InRange (g 20 + BitVec.ofNat 64 q.1) (q.2 - q.1) p)
     {w : Write} (hr9 : w.r < 9) (hfit : w.off + w.n ≤ sizeAt c.toCut w.r)
     (h4 : w.r = 4 → ∀ q ∈ L, w.off + w.n ≤ q.1 ∨ q.2 ≤ w.off) :
@@ -261,10 +262,11 @@ theorem Ok.wordsAvoid (hx : Ok x) (hA : At2 k x.m0 48 x.Out H c P g st) (hrs : c
   have hb4 := region4At (k := k) (g := g) (d := st.data) hrs
   have nw4 := hA.wf.noWrap 4 _ _ hb4
   have nwr := hA.wf.noWrap w.r _ _ hb''
-  rcases hW _ hw with h | h | ⟨q, hq, h⟩
+  rcases hW _ hw with h | h | h | ⟨q, hq, h⟩
   · exact hA.outer w.r b sz hb' (by rw [hborn]; exact List.not_mem_nil) _ hj h
   · have := (hx.fixed_off (regions_fixed9 hx hA hrs hl hb hr9 hb' hj)).2.1
     exact this h
+  · exact hX _ h (regions_fixed9 hx hA hrs hl hb hr9 hb' hj)
   · obtain ⟨hq1, hq2⟩ := hL q hq
     unfold InRange at h
     have e2 := toNat_add_ofNat (g 20) q.1 (by omega)
@@ -328,6 +330,94 @@ theorem rtNow_apart3 {a b c' : BitVec 64} {n : Nat} {d : DataMem}
   rw [hlive] at hp
   simp only [List.cons_append, List.pairwise_cons] at hp
   exact ⟨hp.1 (b, n) (by simp), hp.1 (c', n) (by simp), hp.2.1 (c', n) (by simp)⟩
+
+/-- A byte of the extent is no fixed byte. -/
+theorem Ok.extNotFixed (hx : Ok x) {p : BitVec 64} (hp : InRange x.ext (extBytes x) p) :
+    ¬ FixedByte x p := by
+  rintro (⟨hs, -⟩ | ⟨q, hq, i, hi, rfl⟩ | ⟨l, hl, i, hi, rfl⟩)
+  · exact (hx.extOff p hp).1 hs
+  · exact hx.wordsExt q hq i hi hp
+  · exact (hx.extOff _ hp).2.2.1 l hl i hi (Tramp.inRange_one.mpr rfl)
+
+/-- A word's value reads only ghosts below `n`, literals and labels. -/
+def pureLt (n : Nat) : Sym → Bool
+  | .var j => decide (j < n)
+  | .lit _ => true
+  | .label _ => true
+  | _ => false
+
+theorem eval_pureLt {n : Nat} {E E' : Env} (hv : ∀ j < n, E.vars j = E'.vars j) :
+    ∀ v : Sym, pureLt n v = true → v.eval E = v.eval E'
+  | .var j, h => by simp only [pureLt, decide_eq_true_eq] at h; simp only [Sym.eval, hv j h]
+  | .lit _, _ => rfl
+  | .label _, _ => rfl
+
+/-- **A piece between two cuts from the gather on**, by its contract: the piece writes only the
+outer memory, what was not data memory, the heap part's bytes in the extent, or ranges `L` of the
+frame's region; `B` has `A`'s regions, the ghosts below `n` kept (`g'`), and its words are `A`'s
+(of values that read ghosts below `n` only, their bytes avoiding `L`) or hold in memory after the
+piece. -/
+theorem Ok.piece (hx : Ok x) (hA : At2 k x.m0 48 x.Out H c P g st) {B : Cut2}
+    {H' : (Nat → BitVec 64) → BitVec 64 → Prop} {P' : (Nat → BitVec 64) → MachineData → Prop}
+    {g' : Nat → BitVec 64} {st' : MachineState} {n : Nat} (hn : 29 ≤ n) (hg : ∀ j < n, g' j = g j)
+    (hrs : c.rs = rs9) (hl : c.labels = labs) (hborn : c.born = []) (hro : 4 ∉ c.ro)
+    (hd : c.dirty = [(0, 0, 48), (4, 0, 1416)]) (hb : BaseG x g)
+    (hBrs : B.rs = c.rs) (hBro : B.ro = c.ro) (hBborn : B.born = c.born) (hBd : B.dirty = c.dirty)
+    (hBl : B.labels = c.labels) (hBal : B.aliases = baseAliases ++ [])
+    (hBbd : B.bounds = [frameAlign]) (hBv : B.vregs = []) (hpc : st'.pc = Host.addrOf (k + B.i))
+    (hHH : ∀ a, H g a → H' g' a) (hHx : ∀ a, H' g' a → InRange x.ext (extBytes x) a)
+    (hkept : Kept st.data.dmem st'.data.dmem) {W : BitVec 64 → Prop}
+    (hframe : SameOutside st.data.dmem st'.data.dmem W) {L : List (Nat × Nat)}
+    (hL : ∀ q ∈ L, q.1 < q.2 ∧ q.2 ≤ 1416)
+    (hW : ∀ p, W p → x.Out p ∨ Unm x.m0 p ∨ H' g' p ∨
+      ∃ q ∈ L, InRange (g 20 + BitVec.ofNat 64 q.1) (q.2 - q.1) p)
+    (hregs : ∀ p ∈ B.regs, st'.data.regs.get64 p.1 = p.2.eval (B.envAt k g' st'.data))
+    (hwords : ∀ w ∈ B.words, (w ∈ c.words ∧ pureLt n w.v = true ∧ w.r < 9 ∧
+      w.off + w.n ≤ sizeAt c.toCut w.r ∧ (w.r = 4 → ∀ q ∈ L, w.off + w.n ≤ q.1 ∨ q.2 ≤ w.off)) ∨
+      ∀ i < w.n, st'.data.dmem.get? ((B.envAt k g' st'.data).base w.r + BitVec.ofNat 64 (w.off + i)) =
+        some (Sym.byteOf (w.v.eval (B.envAt k g' st'.data)) i))
+    (hP : P' g' st'.data) : At2 k x.m0 48 x.Out H' B P' g' st' := by
+  have f20 := hb.1.1
+  have hnw : NoWrap (g 20) 1416 := by rw [f20]; exact hx.frameNoWrap
+  have hrs9 : c.rs.take 9 = rs9 := by rw [hrs]; rfl
+  have hgr : ∀ q ∈ c.rs, g' q.1 = g q.1 := fun q hq ↦ hg _ (by
+    rw [hrs] at hq; simp only [rs9, rs6, List.mem_append, List.mem_cons, List.not_mem_nil,
+      or_false] at hq; rcases hq with ((rfl | rfl | rfl | rfl | rfl | rfl) | rfl | rfl | rfl) <;>
+      simp <;> omega)
+  have hb' : BaseG x g' := by
+    obtain ⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩ := hb
+    exact ⟨⟨(hg 20 (by omega)).trans f20, (hg 21 (by omega)).trans f21⟩, (hg 26 (by omega)).trans f26,
+      (hg 22 (by omega)).trans f22, (hg 23 (by omega)).trans f23, (hg 24 (by omega)).trans f24,
+      (hg 28 (by omega)).trans f28⟩
+  have hab := base_aliases_bounds (k := k) (d := st'.data) (B := B) hx
+    (by rw [hBrs]; exact hrs9) hBal hBbd hb' fun q hq ↦ by cases hq
+  have hreg : B.regions g' = c.regions g := regions_same hBrs hgr
+  have hbase : ∀ r, (B.envAt k g' st'.data).base r = (c.envAt k g st.data).base r := fun r ↦ by
+    show (((B.regions g')[r]?).map (·.1)).getD 0 = (((c.regions g)[r]?).map (·.1)).getD 0
+    rw [hreg]
+  refine hA.ofRange hpc hBrs hBro hBborn hgr (fun j hj ↦ hg j (by omega))
+    (fun q hq ↦ by rw [hBd]; exact hq) hHH hkept hframe (fun a h ↦ ?_)
+    (Cut2.match_of hregs (fun w hw i hi ↦ ?_) (fun p hp ↦ ?_) hab.1
+      (fun p hp ↦ by rw [hBv] at hp; cases hp) hab.2) hP
+  · rcases hW a h with h | h | h | ⟨q, hq, h⟩
+    · exact .inr (.inr (.inl h))
+    · exact .inr (.inr (.inr h))
+    · exact .inr (.inl h)
+    · refine .inl (inLimFrame (c := B) (g := g') (by rw [hBrs]; exact hrs9) (by rw [hBd, hd]; simp)
+        (by rw [hg 20 (by omega)]; exact hnw) (hL q hq).1 (hL q hq).2 ?_)
+      rw [hg 20 (by omega)]; exact h
+  · rcases hwords w hw with ⟨hwA, hpure, hr9, hfit, h4⟩ | hnew
+    · show st'.data.dmem.get? ((B.envAt k g' st'.data).base w.r + _) = _
+      rw [hbase, hframe _ (hx.wordsAvoid hA hrs9 hl hborn hro hb hL (X := H' g')
+          (fun p hp ↦ hx.extNotFixed (hHx p hp)) hW hr9 hfit h4 i hi),
+        eval_pureLt (E' := c.envAt k g st.data) (fun j hj ↦ hg j hj) _ hpure]
+      exact hA.m.known w hwA i hi
+    · exact hnew i hi
+  · show (B.envAt k g' st'.data).base p.2 = _
+    rw [hbase]
+    exact hA.m.labels p.1 p.2 (by
+      show List.lookup p.1 c.labels = _
+      rw [hBl, hl] at hp; rw [hl]; revert hp; decide +revert)
 
 /-- A byte of a block the trampoline allocated, as `RtNow` has it. -/
 theorem rtNow_block {bs : List (BitVec 64 × Nat)} {d : DataMem} (h : x.RtNow bs d)

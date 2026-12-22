@@ -183,7 +183,8 @@ theorem c150_step (hx : Ok x) (hspec : FcSliceSpec k) {g : Nat → BitVec 64} {s
         rfl
     · obtain ⟨-, hr9, hfit, h4⟩ := c150_words w hw
       exact hx.wordsAvoid hA (by rfl) rfl rfl (by decide) hb (L := sliceL) (by decide)
-        (fun p h ↦ hWW p h) hr9 hfit h4
+        (X := fun _ ↦ False) (fun _ h ↦ h.elim)
+        (fun p h ↦ (hWW p h).imp_right fun h ↦ h.imp_right .inr) hr9 hfit h4
     · exact hext.frame (Nat.le_of_lt htw) hs' fun a h hin ↦ by
         rcases hWW a h with h' | h' | ⟨q, hq, h'⟩
         · rcases h' with h' | h'
