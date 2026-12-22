@@ -634,7 +634,7 @@ memory as at `vac`'s but for the leaf's bytes and the stack; the leaf's keys at 
 and parent link kept. -/
 def Fit (mk mv : Bool) (g' : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ t h k kb m c T H cx a ks d0, LeafAt rt σ0 m0 f g tf tg t h k kb m c T H cx a ks g' d0 ∧
-    ks.length < 11 ∧ Kept d0.dmem d.dmem ∧ d.df = false ∧
+    ks.length < 11 ∧ Kept m0.dmem d0.dmem ∧ Kept d0.dmem d.dmem ∧ d.df = false ∧
     SameOutside d0.dmem d.dmem (fun p => InRange a 544 p ∨ scratchRet m0 S p) ∧
     Gap d.dmem a ks (g' 49).toNat mk mv ∧ WordAt d.dmem (off a 538) 2 ks.length ∧ ParAt d.dmem a (parOf cx)
 
@@ -663,6 +663,35 @@ def PLs0 (g' : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ t h k kb m c T H cx a ks, LeafAt rt σ0 m0 f g tf tg t h k kb m c T H cx a ks g' d ∧ ks.length = 11 ∧
     (g' 63).toNat = midOld (g' 49).toNat ∧ g' 64 = (if (g' 49).toNat ≤ 5 then 0#64 else 1#64) ∧
     (g' 62).toNat = (if (g' 49).toNat ≤ 5 then (g' 49).toNat else (g' 49).toNat - (midOld (g' 49).toNat + 1))
+
+end
+
+/-- The ghosts the leaf's facts read: the search's (22 to 30), the length (40), the edge (49), the keys (56). -/
+def LeafG (j : Nat) : Prop := (22 ≤ j ∧ j ≤ 30) ∨ j = 40 ∨ j = 49 ∨ j = 56
+
+section
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData} {f g : FormRs}
+  {tf tg : Option Node}
+
+theorem leafAt_congr {t : Node} {h k : Nat} {kb : Buf} {m : List Nat} {c : E} {T : Node} {H : Nat} {cx : Path}
+    {a : BitVec 64} {ks : List KV} {g' g'' : Nat → BitVec 64} {d0 : MachineData}
+    (hL : LeafAt rt σ0 m0 f g tf tg t h k kb m c T H cx a ks g' d0) (hg : ∀ j, LeafG j → g'' j = g' j) :
+    LeafAt rt σ0 m0 f g tf tg t h k kb m c T H cx a ks g'' d0 := by
+  obtain ⟨hs, hf, h40, h56⟩ := hL
+  refine ⟨search_congr hs rfl rfl fun j h1 h2 => hg j (by unfold LeafG; omega), ?_, ?_, ?_⟩
+  · rw [hg 49 (by unfold LeafG; omega)]; exact hf
+  · rw [hg 40 (by unfold LeafG; omega)]; exact h40
+  · rw [hg 56 (by unfold LeafG; omega), hg 30 (by unfold LeafG; omega)]; exact h56
+
+/-- **`Fit` with other ghosts** that agree on the ones it reads, in the same memory. -/
+theorem fit_congr {mk mv : Bool} {g' g'' : Nat → BitVec 64} {d d' : MachineData}
+    (hF : Fit rt S σ0 m0 f g tf tg mk mv g' d) (hg : ∀ j, LeafG j → g'' j = g' j) (hd : d'.dmem = d.dmem)
+    (hdf : d'.df = d.df) : Fit rt S σ0 m0 f g tf tg mk mv g'' d' := by
+  obtain ⟨t, h, k, kb, m, c, T, H, cx, a, ks, d0, hL, hl, hk0, hk, hdf0, hs, hgap, hlen, hpar⟩ := hF
+  refine ⟨t, h, k, kb, m, c, T, H, cx, a, ks, d0, leafAt_congr hL hg, hl, hk0, by rw [hd]; exact hk,
+    by rw [hdf]; exact hdf0, by rw [hd]; exact hs, ?_, by rw [hd]; exact hlen, by rw [hd]; exact hpar⟩
+  rw [hd, hg 49 (by unfold LeafG; omega)]
+  exact hgap
 
 end
 
