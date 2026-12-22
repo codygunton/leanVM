@@ -2,7 +2,7 @@ module
 
 public import ProverX64V3Clmul.Trace.Append.Model
 public import ProverX64V3Clmul.Trace.Append.Epilogue
-public import ProverX64V3Clmul.Trace.Append.XorDispatch
+public import ProverX64V3Clmul.Trace.Append.Links
 public import ProverAsm.Model.Trace.Trace
 
 /-!
@@ -218,104 +218,10 @@ end
 
 /-! ## The six tables, chained -/
 
-namespace Tbl
-
-@[expose] public section
-
-/-- The table's step from its join to the next table (`KECCAK`'s none: its tail is the function's). -/
-def bt : Tbl → BTab
-  | xor => xorBT | mul => mulBT | set => setBT | deref => derefBT | jump => jumpBT | kec => setBT
-
-/-- Where the table's join ends (`.LBB507_311` for `SET`, `.LBB507_634` for `KECCAK`). -/
-def jOff : Tbl → Nat
-  | xor => b119Offset | mul => b250Offset | set => b381Offset | deref => b511Offset | jump => b641Offset
-  | kec => b773Offset
-
-end
-
-theorem bt_ok : ∀ tb : Tbl, tb ≠ kec → tb.bt.Ok
-  | xor, _ => xorBT_ok | mul, _ => mulBT_ok | set, _ => setBT_ok | deref, _ => derefBT_ok
-  | jump, _ => jumpBT_ok | kec, h => absurd rfl h
-
-theorem bt_H : ∀ tb : Tbl, tb ≠ kec → tb.bt.H = tb.H
-  | xor, _ => rfl | mul, _ => rfl | set, _ => rfl | deref, _ => rfl | jump, _ => rfl | kec, h => absurd rfl h
-
-theorem bt_off : ∀ tb : Tbl, tb ≠ kec → tb.bt.off = tb.jOff
-  | xor, _ => rfl | mul, _ => rfl | set, _ => rfl | deref, _ => rfl | jump, _ => rfl | kec, h => absurd rfl h
-
-end Tbl
-
 @[expose] public section
 
 section
 variable [Host] {K0 : Nat} {rt : Runtime} {S Sw Sd : Nat}
-
-/-- **At a table's join's end** (`Tbl.jOff`): what `between_spec` takes (`BHyp`) for the table's
-`Rows`. -/
-def BJoin (tb : Tbl) (K0 : Nat) (rt : Runtime) (S : Nat) (st : MachineState) : Prop :=
-  st.pc = Host.addrOf (K0 + tb.jOff) ∧ ∃ σ X, X.H = tb.H ∧ BHyp rt S σ X st.data
-
-/-- **At the next table's dispatch**, after `between_spec`: from the join's end `m` (`BHyp`), the
-step's memory and runtime (`BAt`). -/
-def BNext (tb : Tbl) (K0 : Nat) (rt : Runtime) (S : Nat) (st : MachineState) : Prop :=
-  st.pc = Host.addrOf (K0 + tb.bt.nxt) ∧ ∃ σ X m, X.H = tb.H ∧ BHyp rt S σ X m ∧
-    BAt rt S σ X m X.Freed (X.liveAfter σ.live) st.data
-
-/-- A table's dispatch's ghosts: what `TableDispatch` quantifies over. -/
-structure DGhost where
-  m0 : MachineData
-  F : BitVec 64
-  K : BitVec 64 → Prop
-  Z : BitVec 64 → Prop
-  Kr : BitVec 64 → Prop
-  B : List (BitVec 64 × Nat)
-  Q : Parts
-  start : Nat
-  tls : BitVec 64
-  sf : BitVec 64
-  c0 : Nat
-  cp0 : Nat → BitVec 64
-  hc0 : VecHdr
-  src : Nat → Nat → BitVec 64
-  bytes : Nat → Nat → UInt8
-  cell : BitVec 64
-  T : Nat
-  w0 : Nat
-  σE : RtState
-
-/-- **At a table's dispatch's entry** (`TEntry`), with `TableDispatch`'s hypotheses about the entry
-`g.m0`. -/
-def DEntry (tb : Tbl) (K0 : Nat) (rt : Runtime) (S Sw Sd : Nat) (g : DGhost) (st : MachineState) : Prop :=
-  THyp tb.H S g.m0 g.F g.K g.Z g.B g.Q g.start ∧
-    RTab tb g.m0 g.Kr g.Z g.B g.start (g.sf + BitVec.ofNat 64 tb.H) g.c0 g.cp0 g.hc0 ∧
-    JobSrc tb g.m0 g.B g.Q g.start g.hc0 g.c0 g.cp0 g.src g.bytes ∧
-    PubEntry tb S Sw Sd g.F g.tls g.cell g.T g.w0 g.σE g.Kr g.m0.dmem ∧
-    TEntry tb (K0 + tb.tOff) rt S g.m0 g.F g.K g.Z g.B g.Q g.start g.tls g.sf st
-
-/-- **From a dispatch's end to its join's end** (`drain`'s run and the join, `set_after_drain` for
-`SET`; or the inline path, `set_inline`). -/
-def HJoin (tb : Tbl) (K0 : Nat) (rt : Runtime) (S Sw Sd : Nat) : Prop :=
-  ∀ (g : DGhost) (st : MachineState), DEnd tb K0 rt S Sw Sd g.m0 g.F g.K g.Z g.Kr g.B g.Q g.start g.tls g.sf g.c0 g.cp0 g.hc0 g.src g.bytes
-    g.cell g.T g.w0 st → Eventually (step1 Host.exe) (fun st' ↦ BJoin tb K0 rt S st' ∨ AtStop st') st
-
-/-- **The next table's dispatch's hypotheses** from the step's end. -/
-def HLink (tb tb' : Tbl) (K0 : Nat) (rt : Runtime) (S Sw Sd : Nat) : Prop :=
-  ∀ st, BNext tb K0 rt S st → ∃ g : DGhost, DEntry tb' K0 rt S Sw Sd g st
-
-/-- **A table's join's end to the next table's**: `between_spec`, the next table's dispatch
-(`TableDispatch`), its end to its join's end (`HJoin`). -/
-theorem join_next (hcode : Placed code K0) (hfree : FreeSpec rt S)
-    (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) (hmal : MallocSpec rt S)
-    (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) (hwake : FutexWakeSpec Sw)
-    {tb tb' : Tbl} (hk : tb ≠ .kec) (hdisp : TableDispatch tb')
-    (hlink : HLink tb tb' K0 rt S Sw Sd) (hjoin : HJoin tb' K0 rt S Sw Sd) {st : MachineState}
-    (h : BJoin tb K0 rt S st) :
-    Eventually (step1 Host.exe) (fun st' ↦ BJoin tb' K0 rt S st' ∨ AtStop st') st := by
-  obtain ⟨hpc, σ, X, hH, hb⟩ := h
-  refine Eventually.bind (between_spec hfree (tb.bt_ok hk) hcode (by rw [hH, tb.bt_H hk]) hb
-    (by rw [hpc, tb.bt_off hk])) fun st1 ⟨hpc1, hat⟩ ↦ ?_
-  obtain ⟨g, hy, ht, hj, he, hen⟩ := hlink st1 ⟨hpc1, σ, X, st.data, hH, hb, hat⟩
-  exact Eventually.bind (hdisp hcode hgrow hmal hres hwake hy ht hj he hen) fun st2 h2 ↦ hjoin g st2 h2
 
 /-- `Eventually`, a stop kept. -/
 theorem stop_bind {P R : MachineState → Prop} {st : MachineState}
@@ -324,57 +230,47 @@ theorem stop_bind {P R : MachineState → Prop} {st : MachineState}
     Eventually (step1 Host.exe) (fun st' ↦ R st' ∨ AtStop st') st :=
   Eventually.bind h fun st' h' ↦ h'.elim (k st') fun hs ↦ .done _ (.inr hs)
 
-/-- **What the epilogue takes at the `KECCAK` join's end**: its `BHyp` (from `BJoin`), the entry
-`m0`'s saved words in the frame at bytes the step keeps, the frame through the return address not
-wrapping, RSP at `m0` the return address's slot. -/
-def HTail (K0 : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) : Prop :=
-  ∀ st, BJoin .kec K0 rt S st → ∃ σ X, X.H = 160 ∧ BHyp rt S σ X st.data ∧ PSaved X.F m0 st.data.dmem ∧
-    (∀ q, upper X.F q → BKeep σ X S st.data q ∧ ¬ X.W q) ∧ X.F.toNat + 224 ≤ 2 ^ 64 ∧
-    rspOf m0 = slot X.F 216
-
-/-- **`RowSet::append`, whole**: from the function's entry `m0` (`ProHyp`), with the `XOR` table's
-dispatch's hypotheses about `m0`, under the runtime's contracts the dispatches call (`grow_one`,
-`malloc`, `do_reserve_and_handle`, the futex wake, `__tls_get_addr`, `free`), the prologue, the six
-dispatches (`xor_dispatch`, `mul_dispatch`, ..., `kec_dispatch`), the steps between them
-(`between_spec`) and the epilogue (`epilogue_spec`) take the machine to `m0`'s return address, RSP 8
-above `m0`'s, the callee-saved registers `m0`'s; or to a stop. The named hypotheses `HJoinX`, `HJoin`
-(each dispatch's end to its join's end), `HLink` (the next dispatch's hypotheses) and `HTail` (the
-epilogue's) are the parts not yet proved here. -/
-theorem append_chain (hcode : Placed code K0) {tbk : BitVec 64}
+/-- **A table's join's end to the next table's**: `link_next`, the next table's dispatch
+(`TableDispatch`), its end to its join's end (`HJoin`). -/
+theorem join_next (hcode : Placed code K0) (hfree : FreeSpec rt S)
     (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) (hmal : MallocSpec rt S)
     (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) (hwake : FutexWakeSpec Sw)
-    (htls : TlsGetAddrSpec rt Sw tbk) (hplt : PltJmp "__tls_get_addr") (hfree : FreeSpec rt S)
-    {m0 : MachineData} {σ : RtState} {F sf : BitVec 64} {Q : Parts} {start : Nat}
-    {K Z Kr : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {c0 : Nat} {cp0 : Nat → BitVec 64}
-    {hc0 : VecHdr} {src : Nat → Nat → BitVec 64} {bytes : Nat → Nat → UInt8} {cell : BitVec 64}
-    {T w0 : Nat} {σE : RtState}
-    (hpro : ProHyp rt S σ F sf Q start K Z B m0)
-    (hy : THyp Tbl.xor.H S m0 F K Z B Q start)
-    (ht : RTab .xor m0 Kr Z B start (sf + BitVec.ofNat 64 Tbl.xor.H) c0 cp0 hc0)
-    (hj : JobSrc .xor m0 B Q start hc0 c0 cp0 src bytes)
-    (he : PubEntry .xor S Sw Sd F (xorIt tbk) cell T w0 σE Kr m0.dmem) (hx : XTls Kr m0.dmem)
-    (hJoinX : ∀ st, XEnd K0 rt S Sw Sd m0 F K Z Kr B Q start (ProHyp.tls0 F m0) sf tbk c0 cp0 hc0 src bytes
-      cell T w0 st → Eventually (step1 Host.exe) (fun st' ↦ BJoin .xor K0 rt S st' ∨ AtStop st') st)
-    (hJ : ∀ tb, tb ≠ .xor → HJoin tb K0 rt S Sw Sd)
-    (hL1 : HLink .xor .mul K0 rt S Sw Sd) (hL2 : HLink .mul .set K0 rt S Sw Sd)
-    (hL3 : HLink .set .deref K0 rt S Sw Sd) (hL4 : HLink .deref .jump K0 rt S Sw Sd)
-    (hL5 : HLink .jump .kec K0 rt S Sw Sd) (hTail : HTail K0 rt S m0)
+    {A : AGhost} {m0 : MachineData} (hpre : AppendPre rt S Sw Sd A m0)
+    {tb : Tbl} (hk : tb ≠ .kec) (hdisp : TableDispatch tb.next)
+    (hjoin : HJoin tb.next K0 rt S Sw Sd A m0) {st : MachineState} (h : BJoin tb K0 rt S A m0 st) :
+    Eventually (step1 Host.exe) (fun st' ↦ BJoin tb.next K0 rt S A m0 st' ∨ AtStop st') st :=
+  Eventually.bind (link_next hcode hfree hpre hk h) fun st1 ⟨σ, hl, hy, ht, hj, he, hen⟩ ↦
+    Eventually.bind (hdisp hcode hgrow hmal hres hwake hy ht hj he hen) fun st2 h2 ↦
+      hjoin hpre σ st1 st2 hl ⟨hy, ht, hj, he, hen⟩ h2
+
+/-- **`RowSet::append`, whole**: from the function's entry `m0` with its precondition (`AppendPre`),
+under the runtime's contracts the dispatches call (`grow_one`, `malloc`, `do_reserve_and_handle`, the
+futex wake, `__tls_get_addr`, `free`) and each dispatch's end to its join's end (`HJoinX`, `HJoin`),
+the prologue, the six dispatches (`xor_dispatch`, `mul_dispatch`, ..., `kec_dispatch`), the steps
+between them (`link_next`) and the epilogue (`epilogue_spec`) take the machine to `m0`'s return
+address, RSP 8 above `m0`'s, the callee-saved registers `m0`'s; or to a stop. -/
+theorem append_chain (hcode : Placed code K0)
+    (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) (hmal : MallocSpec rt S)
+    (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) (hwake : FutexWakeSpec Sw)
+    {A : AGhost} (htls : TlsGetAddrSpec rt Sw A.tbk) (hplt : PltJmp "__tls_get_addr") (hfree : FreeSpec rt S)
+    {m0 : MachineData} (hpre : AppendPre rt S Sw Sd A m0)
+    (hJoinX : HJoinX K0 rt S Sw Sd A m0) (hJ : ∀ tb, tb ≠ .xor → HJoin tb K0 rt S Sw Sd A m0)
     {st : MachineState} (hst : st.data = m0) (hpc : st.pc = Host.addrOf (K0 + Tbl.xor.tOff + 0)) :
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       (∀ r, calleeSaved r = true → reg st'.data r = reg m0 r) ∧ st'.data.df = false) ∨ AtStop st') st := by
-  have step : ∀ {tb tb' : Tbl}, tb ≠ .kec → tb' ≠ .xor → TableDispatch tb' →
-      HLink tb tb' K0 rt S Sw Sd → ∀ st, BJoin tb K0 rt S st →
-      Eventually (step1 Host.exe) (fun st' ↦ BJoin tb' K0 rt S st' ∨ AtStop st') st :=
-    fun hk hx' hd hl st h ↦ join_next hcode hfree hgrow hmal hres hwake hk hd hl (hJ _ hx') h
-  refine Eventually.bind (prologue_spec hcode hpro hst hpc) fun st1 h1 ↦ ?_
-  refine stop_bind (Eventually.bind (xor_dispatch hcode hgrow hmal hres hwake htls hplt hy ht hj he hx h1.1)
-    hJoinX) fun st2 h2 ↦ ?_
-  refine stop_bind (step (by decide) (by decide) mul_dispatch hL1 st2 h2) fun st3 h3 ↦ ?_
-  refine stop_bind (step (by decide) (by decide) set_dispatch hL2 st3 h3) fun st4 h4 ↦ ?_
-  refine stop_bind (step (by decide) (by decide) deref_dispatch hL3 st4 h4) fun st5 h5 ↦ ?_
-  refine stop_bind (step (by decide) (by decide) jump_dispatch hL4 st5 h5) fun st6 h6 ↦ ?_
-  refine stop_bind (step (by decide) (by decide) kec_dispatch hL5 st6 h6) fun st7 h7 ↦ ?_
-  obtain ⟨σ7, X7, hH7, hb7, hsv7, hup7, hFn7, hrsp7⟩ := hTail st7 h7
+  have step : ∀ {tb : Tbl}, tb ≠ .kec → TableDispatch tb.next → ∀ st, BJoin tb K0 rt S A m0 st →
+      Eventually (step1 Host.exe) (fun st' ↦ BJoin tb.next K0 rt S A m0 st' ∨ AtStop st') st :=
+    fun {tb} hk hd st h ↦ join_next hcode hfree hgrow hmal hres hwake hpre hk hd
+      (hJ _ (by cases tb <;> simp_all [Tbl.next])) h
+  refine Eventually.bind (prologue_spec hcode hpre.pro hst hpc) fun st1 h1 ↦ ?_
+  refine stop_bind (Eventually.bind (xor_dispatch hcode hgrow hmal hres hwake htls hplt (hpre.thyp .xor)
+    (hpre.rtab .xor) (hpre.job .xor) (hpre.pub .xor) hpre.xtls h1.1) (hJoinX hpre)) fun st2 h2 ↦ ?_
+  refine stop_bind (step (tb := .xor) (by decide) mul_dispatch st2 h2) fun st3 h3 ↦ ?_
+  refine stop_bind (step (tb := .mul) (by decide) set_dispatch st3 h3) fun st4 h4 ↦ ?_
+  refine stop_bind (step (tb := .set) (by decide) deref_dispatch st4 h4) fun st5 h5 ↦ ?_
+  refine stop_bind (step (tb := .deref) (by decide) jump_dispatch st5 h5) fun st6 h6 ↦ ?_
+  refine stop_bind (step (tb := .jump) (by decide) kec_dispatch st6 h6) fun st7 h7 ↦ ?_
+  obtain ⟨σ7, X7, hH7, hb7, hsv7, hup7, hFn7, hrsp7⟩ := link_tail hpre h7
   exact (epilogue_spec hfree hcode hH7 hb7 h7.1 hrsp7 hsv7 hup7 hFn7).mono fun st8 h8 ↦
     .inl ⟨h8.1, h8.2.1, h8.2.2.1, h8.2.2.2.1⟩
 

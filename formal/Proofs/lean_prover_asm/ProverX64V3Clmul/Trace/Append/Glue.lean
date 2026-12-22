@@ -786,14 +786,16 @@ def TasksAt (F : BitVec 64) (hv : VecHdr) (n : Nat) (d : DataMem) : Prop :=
   WordAt d (slot F 56) 8 hv.cap.toNat ∧ WordAt d (slot F 64) 8 hv.ptr.toNat ∧ WordAt d (slot F 72) 8 n
 
 /-- What a table's dispatch leaves for what follows `drain` or the inline path: the tasks' end
-(`LoopRt` at `σT`, memory `dT`, the tasks' `Vec` `hv`), the resize's and the copy's state (`AState`
-at `σ`, memory `dC`, the chunks' `Vec` `hc`, chunk `c` at `cp c`), `dst` at `dp` (`DstAt`), and the
-tasks' `Vec`'s words in memory `d`. -/
+(`LoopRt` at `σT`, memory `dT`, the tasks' `Vec` `hv`, its frame's words `TFrame`), the resize's and
+the copy's state (`AState` at `σ`, memory `dC`, the chunks' `Vec` `hc`, chunk `c` at `cp c`), `dst` at
+`dp` (`DstAt`), and the tasks' `Vec`'s words in memory `d`. -/
 structure DState (tb : Tbl) (rt : Runtime) (S : Nat) (m0 : MachineData) (F : BitVec 64)
     (K Z Kr : BitVec 64 → Prop) (B : List (BitVec 64 × Nat)) (Q : Parts) (start : Nat) (tls sf : BitVec 64)
     (c0 : Nat) (cp0 : Nat → BitVec 64) (hc0 : VecHdr) (σT : RtState) (hv : VecHdr) (dT : DataMem)
     (σ : RtState) (hc : VecHdr) (cp : Nat → BitVec 64) (dp : BitVec 64) (dC d : DataMem) : Prop where
   loop : LoopRt rt S m0 F K Z B σT hv dT
+  tfr : ∃ m : MachineData, m.dmem = dT ∧
+    TFrame Q F tls sf hv (Q.idx Q.P 0) (start + Q.rowsBefore Q.P 0) m
   done : DoneAt dT hv.ptr Q start Q.P 0
   ast : AState rt S m0 Kr (RTabCtx tb F sf tls (start + Q.rowsBefore Q.P 0) c0 cp0 σT dT hc0) σ hc cp
     (chunksOf (start + Q.rowsBefore Q.P 0)) (chunksOf (start + Q.rowsBefore Q.P 0)) dC
@@ -885,8 +887,8 @@ theorem table_dispatch (tb : Tbl) (htb : tb ≠ .xor) {K0 : Nat} (hcode : Placed
     · exact .inl ⟨σT, hv, st1.data.dmem, σ, hc, cp, dp, p, wp, _, hpc,
         table_appendInv tb hy ht hj hl hfr3 hdone hs hd hoff he.sw hpc.2.2.2.2.2.2.2.2.2.1 hpc.2.2.2.2.2.1.2.1
           hpc.2.2.2.2.2.2.1, hoff,
-        ⟨hl, hdone, hs, hd, ht3.of_pub hy.frame he.sw (fun q hq ↦ (hoff q hq).2) hpc.2.2.2.2.2.2.2.2.2.1,
-          hfr.le⟩⟩
+        ⟨hl, ⟨_, rfl, hfr⟩, hdone, hs, hd,
+          ht3.of_pub hy.frame he.sw (fun q hq ↦ (hoff q hq).2) hpc.2.2.2.2.2.2.2.2.2.1, hfr.le⟩⟩
     · -- The inline path: the publication wrote only its frame words and `IN_TASK`.
       have hW : ∀ q, (frameW tb F q ∨ InRange tls 1 q ∨ False) →
           ¬ InLive σ q ∧ (low F S q → frameW tb F q ∨ wakeSt F Sw q) := fun q hq ↦ by
@@ -898,7 +900,7 @@ theorem table_dispatch (tb : Tbl) (htb : tb ≠ .xor) {K0 : Nat} (hcode : Placed
       refine .inr (.inl ⟨σT, hv, st1.data.dmem, σ, hc, cp, dp, _, hin,
         table_appendInv tb hy ht hj hl hfr3 hdone hs hd hW he.sw hin.2.2.1.2.2.2.2.2
           (LiveApart.of_kept hs.rs.rt.2.1 hin.2.2.1.2.2.2.2.1) hin.2.2.1.2.2.1,
-        hl, hdone, hs, hd, ?_, hfr.le⟩)
+        hl, ⟨_, rfl, hfr⟩, hdone, hs, hd, ?_, hfr.le⟩)
       refine ht3.of_pub (tb := tb) (W := fun q ↦ frameW tb F q ∨ InRange tls 1 q ∨ False) hy.frame he.sw
         (fun q hq hlq ↦ ?_) hin.2.2.1.2.2.2.2.2
       rcases hq with hq | hq | hq

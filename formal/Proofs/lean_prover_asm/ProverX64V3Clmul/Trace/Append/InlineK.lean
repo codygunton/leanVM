@@ -85,6 +85,8 @@ sym_walk kecINextW := run kecISeg (jumpTable kecISeg) cutsKI 7 frameI
 
 end
 
+public section
+
 /-! ## The loop's states -/
 
 theorem spillM_scratchRet0 {F : BitVec 64} {m : MachineData} {q : BitVec 64} :
@@ -592,6 +594,8 @@ theorem kec_inline {K0 : Nat} (hcode : Placed code K0) {F it : BitVec 64} {n C :
     fun q hq ↦ (hab q id).2 hq
   exact ⟨hpc', hrsp', hdf', hab, hk, PoolAt.of_agree hpool hk (fun q hq ↦ hag q (hpr q (.inl hq)))
     (fun q hq ↦ hag q (hpr q (.inr (.inl hq)))) (fun q hq ↦ hag q (hpr q (.inr (.inr hq))))⟩
+
+end
 
 end
 
