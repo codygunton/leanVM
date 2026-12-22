@@ -243,6 +243,13 @@ name = "ProverX64V3ClmulField"
 roots = []
 globs = ["ProverX64V3Clmul.Field.+"]
 
+# `g_powers`'s seed loop's model on the `x86v3clmul` prover pin: the square and the product as the assembly writes them
+# (`mulAsm_eq`), which `standard`'s rows reuse.
+[[lean_lib]]
+name = "ProverX64V3ClmulPool"
+roots = []
+globs = ["ProverX64V3Clmul.Pool.+"]
+
 # The NTT's contracts on x86-64 (`Bridge.ProverAsm.Statement.Commit.X64`): `AdditiveNttF64::standard`.
 [[lean_lib]]
 name = "ProverAsmCommitX64"
