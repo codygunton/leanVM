@@ -155,27 +155,30 @@ theorem hint_step {K : MemWalkKit} {rt : Runtime} {S : Nat} (hok : ∀ t : Fin 1
 theorem hints_run {K : MemWalkKit} {rt : Runtime} {S : Nat} (hP : Pieces K rt S k)
     (hok : ∀ t : Fin 16, HintOk K rt S t) (hpl : Placed ExecuteMem.code k) (hK : c.K = K)
     (hrt : c.rt = rt) (hS : c.S = S) {s0 : LS} :
-    ∀ f i st, (c.plan.hintsAt s0.r.pc).length ≤ i + f → HintSt k c a L s0 i st →
+    ∀ f i st, (c.plan.hintsAt s0.r.pc).length ≤ i + f → TopSt k c a L s0 i st →
       Eventually (step1 Host.exe)
         (fun st ↦ DispSt k c a L s0 st ∨ ErrSt k c a L st ∨ AtStop st) st := by
   intro f
   induction f with
   | zero =>
     intro i st hf hH
-    obtain ⟨-, l, -, -, -, -, hi, -, hl, -⟩ := hH
+    obtain ⟨-, -, l, -, -, hi, -, hl, -⟩ := hH
     rw [hintsAt_of hl] at hf
     omega
   | succ f ih =>
     intro i st hf hH
-    refine (hint_step hok hpl hK hrt hS hH).bind fun st1 h1 ↦ ?_
-    rcases h1 with h1 | h1 | h1
-    · refine (hP.next c a L s0 i st1 hK hrt hS h1).bind fun st2 h2 ↦ ?_
-      rcases h2 with h2 | h2 | h2
-      · exact ih (i + 1) st2 (by omega) h2
-      · exact .done _ (.inl h2)
-      · exact .done _ (.inr (.inr h2))
-    · exact .done _ (.inr (.inl h1))
-    · exact .done _ (.inr (.inr h1))
+    refine (hP.top c a L s0 i st hK hrt hS hH).bind fun st0 h0 ↦ ?_
+    rcases h0 with h0 | h0
+    · refine (hint_step hok hpl hK hrt hS h0).bind fun st1 h1 ↦ ?_
+      rcases h1 with h1 | h1 | h1
+      · refine (hP.next c a L s0 i st1 hK hrt hS h1).bind fun st2 h2 ↦ ?_
+        rcases h2 with h2 | h2 | h2
+        · exact ih (i + 1) st2 (by omega) h2
+        · exact .done _ (.inl h2)
+        · exact .done _ (.inr (.inr h2))
+      · exact .done _ (.inr (.inl h1))
+      · exact .done _ (.inr (.inr h1))
+    · exact .done _ (.inr (.inr h0))
 
 /-- **An op handler**: from its entry, the back edge, the head or the error exit. -/
 theorem op_step {K : MemWalkKit} {rt : Runtime} {S : Nat} (hok : ∀ t : Fin 6, OpOk K rt S t)
@@ -234,10 +237,10 @@ theorem head_run {K : MemWalkKit} {rt : Runtime} {S : Nat} (hP : Pieces K rt S k
     intro n st hf hH
     refine (hP.head c a L n st hK hrt hS hH).bind fun st1 h1 ↦ ?_
     rcases h1 with h1 | h1 | h1 | ⟨s0, hn, h1 | h1⟩
-    · exact .done _ (.inl h1)
+    · exact hP.exit c a L st1 hK hrt hS h1
     · exact hP.err c a L st1 hK hrt hS h1
     · exact .done _ (.inr h1)
-    · obtain ⟨-, -, -, -, -, -, -, pass, -⟩ := h1
+    · obtain ⟨-, -, -, -, -, -, pass, -⟩ := h1
       have := pass.lim.1; omega
     · obtain ⟨-, -, pass, -⟩ := h1
       have := pass.lim.1; omega
@@ -261,7 +264,7 @@ theorem head_run {K : MemWalkKit} {rt : Runtime} {S : Nat} (hP : Pieces K rt S k
         · exact .done _ (.inr h4)
       · exact .done _ (.inr h3)
     rcases h1 with h1 | h1 | h1 | ⟨s0, hn, h1 | h1⟩
-    · exact .done _ (.inl h1)
+    · exact hP.exit c a L st1 hK hrt hS h1
     · exact hP.err c a L st1 hK hrt hS h1
     · exact .done _ (.inr h1)
     · refine (hints_run hP hh hpl hK hrt hS (c.plan.hintsAt s0.r.pc).length 0 st1 (by omega) h1).bind fun st2 h2 ↦ ?_
