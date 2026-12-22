@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.WalkMem.ErrCall
 public import ProverX64V3Clmul.Execute.WalkMem.ErrCopy
+public import ProverX64V3Clmul.Execute.WalkMem.ErrExit
 public import ProverX64V3Clmul.Execute.WalkMem.E3.Set.States
 public import ProverX64V3Clmul.Execute.WalkMem.Jt
 public meta import ProverX64V3Clmul.Execute.WalkMem.E3.Set.States
@@ -108,7 +109,7 @@ theorem byteOf_rdxS {i : Nat} (hi : i < 3) :
     Sym.byteOf (rdxS.eval env) i = Sym.byteOf (env.load 0 (161 + i) 1) 0 := by
   have e01 : ∀ t < 2, Sym.byteOf (env.load 0 161 2) t = Sym.byteOf (env.load 0 (161 + t) 1) 0 := by
     intro t ht
-    rw [byteOf_load ht (by decide), byteOf_load (by decide) (by decide)]
+    rw [byteOf_load ht (by decide), byteOf_load (by decide) (by decide), Nat.add_zero]
   rcases (by omega : i = 0 ∨ i = 1 ∨ i = 2) with rfl | rfl | rfl
   · rw [← e01 0 (by decide)]
     apply byteOf_eq_of_getLsbD
@@ -176,7 +177,7 @@ theorem ErrStagedE.of_leaf {m m' : MachineData} (h : On c s L m) {ret : BitVec 6
     exact hbyte (9 + i) (by omega) (by decide) (by decide) (by omega)
   · have := Match.copy_bytes hm hcp hb0 (by omega) (fun j hj ↦ by
       have := hmap (12 + j) (by omega); rwa [show 152 + (12 + j) = 164 + j by omega] at this) i hi
-    rw [this, show 164 + i = 152 + (12 + i) by omega, ← hslot] <;> rfl
+    rw [this, show 164 + i = 152 + (12 + i) by omega, ← hslot]; rfl
 
 /-- **The conflict's second staging** (8094): from the loop at `s` with the error staged at `472`,
 it staged at `760` at 8113, the loop still at `s`, the locals kept. -/
@@ -248,7 +249,6 @@ theorem exit_8113 (hpl : Placed ExecuteMem.code k) {st : MachineState} (h : On c
     rw [hm'.mem 1 c.res walkResBytes hb1 (8 + i) (by have : walkResBytes = 104 := rfl; omega)]
     unfold memByte
     rw [hlow i hi]
-    rfl
   have hres : ∀ i < 104, st'.data.dmem.get? (c.res + BitVec.ofNat 64 i) =
       d0.get? (c.slot 144 + BitVec.ofNat 64 i) := by
     intro i hi
@@ -264,7 +264,9 @@ theorem exit_8113 (hpl : Placed ExecuteMem.code k) {st : MachineState} (h : On c
     · have e := hlowB (i - 8) (by omega)
       rw [show 8 + (i - 8) = i by omega, show i - 8 = (i - 9) + 1 by omega,
         byteOf_lowS (by omega)] at e
-      rw [e, hE9 (i - 9) (by omega), show 9 + (i - 9) = i by omega]; rfl
+      have e9 := hE9 (i - 9) (by omega)
+      rw [show 9 + (i - 9) = i by omega] at e9
+      rw [e, e9]; rfl
     · have := Match.copy_bytes hm' hcp hb1 (by decide) hmap (i - 12) (by omega)
       rw [show 12 + (i - 12) = i by omega] at this
       rw [this, Env.base_eq hb0]
