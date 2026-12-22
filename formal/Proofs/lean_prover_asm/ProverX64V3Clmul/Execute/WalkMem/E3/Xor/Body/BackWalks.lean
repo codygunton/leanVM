@@ -44,9 +44,6 @@ def sTb : SState :=
   handlerS [8, 32] [5, 6] [(.rdi, .load 2 8 8)] []
     [(E4.Deref.entryOf (.reg .r12), 5, 0), (E4.Deref.cellOf 5 (.reg .r12), 6, 0)]
 
-/-- The tag's test: R15's low byte zero (`Xor`). -/
-def tagC : SBool := .cmp .eq .W8 (.bin .and .W8 (.reg .r15) (.reg .r15)) (.lit 0)
-
 /-- `x ≤ y`, unsigned (`jbe`). -/
 def leC (x y : Sym) : SBool := .or (.cmp .ult .W64 x y) (.cmp .eq .W64 x y)
 

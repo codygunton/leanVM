@@ -54,6 +54,16 @@ theorem pageA_false {a n : Nat} (hr : env.regs .rbp = BitVec.ofNat 64 a) (ha : a
   rw [E4.Deref.Tail.pageLt_eval hr ha hn hn64]
   simpa using hlt
 
+/-- **The tag's test**: R15's low byte zero iff `Xor`. -/
+theorem tag_eval {isXor : Bool} {m : MachineData} (h : TagR15 isXor m)
+    (hr : env.regs .r15 = reg m .r15) : tagC.eval env = isXor := by
+  show CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (env.regs .r15) (env.regs .r15))
+    (BitVec.ofNat 64 0) = _
+  unfold TagR15 at h
+  rw [hr]
+  simp only [CmpOp.apply, BinOp.apply, low, ext, Width.bits, BitVec.and_self, h]
+  cases isXor <;> decide
+
 /-- `a` in 32 bits, truncated, is `a`. -/
 theorem trunc_eval {r : Reg64} {a : Nat} (hr : env.regs r = BitVec.ofNat 64 a) (ha : a < 2 ^ 32) :
     (Sym.un .trunc .W32 (.reg r)).eval env = BitVec.ofNat 64 a := by

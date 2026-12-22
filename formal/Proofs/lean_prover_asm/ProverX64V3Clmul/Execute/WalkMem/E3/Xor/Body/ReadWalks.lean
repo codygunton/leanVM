@@ -25,6 +25,9 @@ open ProverX64V3Clmul.Execute.ExecuteMem ProverX64V3Clmul.Execute.WalkMem
 
 @[expose] public section
 
+/-- The op's tag test: R15's low byte zero (`Xor`). -/
+def tagC : SBool := .cmp .eq .W8 (.bin .and .W8 (.reg .r15) (.reg .r15)) (.lit 0)
+
 /-- RAX `used` (the `Mem`'s `736`). -/
 def sUsed : SState := handlerS [] [] [(.rax, .load 2 736 8)] []
 

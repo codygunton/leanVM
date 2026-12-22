@@ -6,6 +6,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.E3.Xor.Body.Reads
 public import ProverX64V3Clmul.Execute.WalkMem.E3.Xor.Body.Value
 public import ProverX64V3Clmul.Execute.WalkMem.E3.Xor.Body.Put
 public import ProverX64V3Clmul.Execute.WalkMem.E3.Xor.Body.Row
+public import ProverX64V3Clmul.Execute.WalkMem.E3.Xor.Body.BackTests
 import ProverAsm.Heavy
 
 /-!
@@ -106,8 +107,18 @@ theorem opOk_xorMul_of {K : MemWalkKit} {rt : Runtime} {S : Nat} (hB : BackOk K 
   opOk_xorMul_of_segs hB (readsOk hg hgo hbaby) (valueOk hg hbaby) (putOk hX) (rowOk hnc) hS
     hbaby
 
+/-- **`Xor`'s and `Mul`'s handler meets `OpOk 0` and `OpOk 1`** with the back-solve's tests
+proved (`testsOk`): from `Mul`'s quotient (`QuotOk`) and its put (`QPutOk`), the result's put's
+cell (`XPutOk`) and the row's new chunk (`NewChunkXOk`). -/
+theorem opOk_xorMul_of_pieces {K : MemWalkKit} {rt : Runtime} {S : Nat} (hQ : QuotOk K rt S)
+    (hQP : QPutOk K rt S) (hX : XPutOk K rt S) (hnc : NewChunkXOk K rt S) (hg : MemGrowSpec rt S)
+    (hgo : ReadsGrowOneSpec rt S) (hS : ExecErrorNewSpec rt S) (hbaby : BabyBlocksPos) :
+    OpOk K rt S 0 ∧ OpOk K rt S 1 :=
+  opOk_xorMul_of (backOk_of_pieces testsOk (solveOk_of_pieces hQ hQP)) hX hnc hg hgo hS hbaby
+
 end
 
+#guard_axioms opOk_xorMul_of_pieces
 #guard_axioms bodyOk_of_segs
 #guard_axioms opOk_xorMul_of_segs
 #guard_axioms opOk_xorMul_of

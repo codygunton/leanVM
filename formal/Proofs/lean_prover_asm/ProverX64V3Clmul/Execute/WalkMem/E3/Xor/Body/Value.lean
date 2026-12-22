@@ -84,17 +84,6 @@ theorem On.val_match {s : LS} {m : MachineData} (h : On c s L m) (ret : BitVec 6
       rw [hW.2.2.1 (8 + i) (by simp [lcpi0Bytes]; omega)]
       interval_cases i <;> rfl
 
-/-- **The tag test** is `Xor`'s. -/
-theorem tagC_eval {env : Env} {isXor : Bool} {m : MachineData} (hr : env.regs .r15 = reg m .r15)
-    (ht : TagR15 isXor m) : tagC.eval env = isXor := by
-  unfold TagR15 at ht
-  show CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (env.regs .r15) (env.regs .r15))
-    (BitVec.ofNat 64 0) = isXor
-  rw [hr]
-  simp only [CmpOp.apply, BinOp.apply, low, ext, Width.bits, BitVec.and_self]
-  rw [BitVec.setWidth_setWidth_of_le _ (by decide), ht]
-  cases isXor <;> decide
-
 /-! ## `ac`'s cover -/
 
 /-- **`ac`'s cover test** (`5545`), `ac` at `128(%rsp)`: `Mem::grow(ma, ac)` when `used ≤ ac`
@@ -287,10 +276,10 @@ theorem valueOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hg : MemGrowSpec rt S
         c112 := carry (by decide) (by decide) (kept (by decide) (by decide) (by decide) hV.c112) }
   refine walk_then hpl vW_leaves hwf ⟨trivial, trivial, trivial⟩ rfl hm
     ⟨fun st1 ⟨hm1, hc, hpc1⟩ ↦ ?_, fun st1 ⟨hm1, hc, hpc1⟩ ↦ ?_, trivial⟩
-  · have ht : isXor = true := (tagC_eval (env := env) rfl hV.tag).symm.trans hc.1
+  · have ht : isXor = true := (tag_eval (env := env) hV.tag rfl).symm.trans hc.1
     subst ht
     exact after _ st1 xorVal_leaf hm1 hpc1
-  · have ht : isXor = false := (tagC_eval (env := env) rfl hV.tag).symm.trans hc.1
+  · have ht : isXor = false := (tag_eval (env := env) hV.tag rfl).symm.trans hc.1
     subst ht
     exact after _ st1 mulVal_leaf hm1 hpc1
 

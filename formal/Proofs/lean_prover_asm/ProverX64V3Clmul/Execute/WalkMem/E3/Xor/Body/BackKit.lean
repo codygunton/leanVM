@@ -98,16 +98,6 @@ theorem gtC_eval {x y : Sym} {u v : Nat} (hx : x.eval env = BitVec.ofNat 64 u)
     · subst h2; simp
     · simp [h1, h2, show v < u by omega]
 
-/-- **The tag's test**: R15's low byte zero iff `Xor`. -/
-theorem tag_eval {isXor : Bool} {m : MachineData} (h : TagR15 isXor m)
-    (hr : env.regs .r15 = reg m .r15) : tagC.eval env = isXor := by
-  show CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (env.regs .r15) (env.regs .r15))
-    (BitVec.ofNat 64 0) = _
-  unfold TagR15 at h
-  rw [hr]
-  simp only [CmpOp.apply, BinOp.apply, low, ext, Width.bits, BitVec.and_self, h]
-  cases isXor <;> decide
-
 /-- **A state byte against `2`**. -/
 theorem wr_eval {n : Nat} (h : env.load 6 28 1 = BitVec.ofNat 64 n) (hn : n < 256) :
     wrC.eval env = decide (n = 2) := by
