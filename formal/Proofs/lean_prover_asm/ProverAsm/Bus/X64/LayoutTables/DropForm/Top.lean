@@ -25,11 +25,6 @@ open ProverX64V3Clmul.Verifier.LayoutFormForm
 
 set_option Elab.async false
 
-/-- **`dying_next`'s contract, returning.** Its run never stops (`dyingNext_spec` reaches no stop
-entry), so lane A's `DyingNextSpec` states it as `Spec`. -/
-def DnSpec [Host] (rt : Runtime) (Sd : Nat) : Prop :=
-  ∀ σ fr, Spec (Kraken.label! dyingNextLabel) (DyingNextPre rt Sd σ fr) (DyingNextPost rt Sd σ fr)
-
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sd : Nat} {σ0 : RtState} {t : Option Node} {h : Nat}
   {m0 : MachineData}
@@ -51,7 +46,7 @@ theorem word_usize {d : DataMem} {a : BitVec 64} {v : Nat} (hv : UsizeAt d a v) 
   word_of_usizeAt hv
 
 /-- **From the loop's head, `dying_next`**: after it the step taken, the measure smaller. -/
-theorem top_step (hp : Placed code k) (C : Ctx rt S σ0 (formBlocks t) m0) (hdn : DnSpec rt Sd)
+theorem top_step (hp : Placed code k) (C : Ctx rt S σ0 (formBlocks t) m0) (hdn : LayoutOf.DyingNext.DyingNextSpec rt Sd)
     (hSd : Sd + 128 ≤ S) (hN : ∀ n, t = some n → NodeAt m0.dmem h none n) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 128 (Out σ0 S m0 (formBlocks t)) Hn top (fact rt σ0 t h m0 0) g st) :
