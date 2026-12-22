@@ -1,7 +1,7 @@
 module
 
-public import ProverAsm.Commit.X64.StandardEntry
-public meta import ProverAsm.Commit.X64.StandardEntry
+public import ProverAsm.Commit.X64.StandardFrame
+public meta import ProverAsm.Commit.X64.StandardFrame
 
 /-!
 # `standard`'s basis, run by the symbolic executor
@@ -30,9 +30,6 @@ def vin (r : RegMm) (S : SState) : SState := S.setVReg r (mkLanes 8 (Sym.vreg r)
 /-- The known words `ws` of region `r`. -/
 def kw (r : Nat) (ws : List Nat) (S : SState) : SState :=
   ws.zipIdx.foldl (fun S (w, j) => S.withKnownBytes r (8 * j) 8 (.lit w)) S
-
-/-- At a block that reads only the frame: region 0 from 8 below RSP. -/
-def frameS : SState := init [6648] [(.rsp, .ptr 0 8)]
 
 /-- The powers `2^(4j) .. 2^(4j+3)`. -/
 def pow4 (j : Nat) : List Nat := (List.range 4).map fun t => 2 ^ (4 * j + t)
