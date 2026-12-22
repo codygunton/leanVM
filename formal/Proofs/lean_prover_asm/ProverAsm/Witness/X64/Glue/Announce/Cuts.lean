@@ -140,13 +140,15 @@ def dirtyF : List (Nat × Nat × Nat) :=
 def keptW : List Write := [fw 192 (.var 28)]
 
 /-- **The chain's start**, `.LBB325_466` (2950): R8 `committed_size` (ghost 51), R9 the public input, RBP the
-`Program` (as at the entry, the IV `184` bytes on); the seed's `duplex` returns to 2982. -/
+`Program` (as at the entry, the IV `184` bytes on); `192(%rsp)` dirty (the vector loop's constant); the seed's
+`duplex` returns to 2982. -/
 def c0 : Cut2 where
   i := 2950
   rs := rs0
   regs := [(.rsp, .ptr 0 8), (.rbp, .var Reg64.rbp.idx), (.r8, .var 51), (.r9, .ptr 1 0)]
   words := inW
   aliases := [(.var Reg64.rbp.idx, 2, -184)]
+  dirty := [(0, 200, 232)]
   ret := 2982
 
 /-- **After the seed's `duplex`**, as the call leaves it (2982): the state at `480(%rsp)` its ghosts from 64. -/
