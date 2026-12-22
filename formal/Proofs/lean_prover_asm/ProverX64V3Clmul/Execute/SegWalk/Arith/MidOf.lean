@@ -442,4 +442,14 @@ theorem Mid.of_step (M : Mid c isXor ac s m)
 
 end
 
+/-- **The program's sites between the pieces**: in memory that agrees with `Mid`'s machine outside
+what the handler writes (`c.W`: the callees' stack, the frame), as at `ExecError::new`'s call
+after the error's arguments are stored. The entry's `SitesFoot` across `Mid`'s step. -/
+theorem Mid.sitesAt [Kraken.Labels] {c : OpCtx} {isXor : Bool} {ac : Nat} {s : SegMem GPow}
+    {m : MachineData} (H : OpPre c) (M : Mid c isXor ac s m) {d : DataMem}
+    (hd : ∀ p, ¬ c.W p → d.get? p = m.dmem.get? p) : SitesAt d (BitVec.ofNat 64 c.prog) :=
+  have ⟨_, hP⟩ := H.sites
+  have ⟨_, _, _, hs, _⟩ := M.step
+  hP.sitesAt_step hP.w hs fun p hp ↦ hd p (hP.w p hp)
+
 end ProverX64V3Clmul.Execute.SegWalk.Arith
