@@ -21,6 +21,7 @@ namespace ProverX64V3Clmul.BitFold
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverX64V3Clmul.Field.BitFoldNew (code)
+open ProverAsm.Commit.X64 (unm_of_kept)
 
 set_option Elab.async false
 

@@ -3,6 +3,7 @@ module
 public import ProverAsm.Transcript.X64Tier.IntoProof.Static
 public import ProverAsm.Runtime.LibcWitness.Common
 public import ProverAsm.Transcript.X64Tier.Grown
+public import ProverAsm.Commit.X64.Mem
 
 /-!
 # `into_proof`: the heap across the function's steps
@@ -18,6 +19,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.TranscriptTier ProverAsm.Statement.Transcript
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.KeccakHash
+open ProverAsm.Commit.X64 (unm_of_kept)
 
 @[expose] public section
 
@@ -140,17 +142,6 @@ theorem inRegions_cases {bs : List Region} {p : BitVec 64} (hin : InRegions bs p
   rw [inRange_iff hn] at hr
   exact ⟨c, hc, p.toNat - c.1.toNat, by omega, by
     apply BitVec.eq_of_toNat_eq; rw [toNat_add_ofNat _ _ (by omega)]; omega⟩
-
-omit [Kraken.Labels] in
-theorem unm_of_kept {m0 m1 : MachineData} (hk : Kept m0.dmem m1.dmem) {p : BitVec 64}
-    (h : (m1.dmem.get? p).isNone) : Unm m0 p := by
-  unfold Unm
-  cases h0 : m0.dmem.get? p with
-  | none => rfl
-  | some _ =>
-    have := hk p (by rw [h0]; rfl)
-    rw [Option.isNone_iff_eq_none.mp h] at this
-    cases this
 
 theorem HeapAt.blockNw (hH : HeapAt rt σ0 h m0 freed d a bytes σ' hp) :
     ∀ c ∈ hp.block 1, NoWrap c.1 c.2 := fun c hc => (hH.vec.2.1 c hc).2.2

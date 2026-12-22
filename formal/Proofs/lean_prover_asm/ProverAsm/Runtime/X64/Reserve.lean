@@ -27,6 +27,7 @@ namespace ProverAsm.Runtime.X64.Reserve
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.Runtime.ReserveCore ProverAsm.Runtime.X64.FinishGrow
+open ProverAsm.Commit.X64 (toNat_sub_ofNat add_ofNat_sub unm_of_kept wfro_of word_of_bytes)
 
 set_option Elab.async false
 
@@ -214,7 +215,7 @@ theorem stack_okR (hpre : ReservePreFor size align la rt S σ0 h m0) {a : BitVec
     (h1 : (rspOf m0).toNat - S ≤ a.toNat) (h2 : a.toNat < (rspOf m0).toNat + 8) :
     (m0.dmem.get? a).isSome ∧ ¬σ0.own a ∧ ¬InRegions (h.block size) a := by
   obtain ⟨-, ⟨⟨hS0, hS1, hmap⟩, -, -, hscr, -⟩, -⟩ := id hpre
-  have hlo := rsp_sub (x := rspOf m0) hS0
+  have hlo := toNat_sub_ofNat (x := rspOf m0) hS0
   obtain ⟨-, -, -, -, hold, -⟩ := pre_parts hpre
   obtain ⟨i, hi, rfl⟩ := addr_of_range (b := rspOf m0 - BitVec.ofNat 64 S) (a := a) (n := S + 8)
     (by omega) (by omega)
@@ -233,8 +234,8 @@ theorem frame_factsR (hpre : ReservePreFor size align la rt S σ0 h m0) (hS : 48
     (∀ x ∈ frameR m0, NoWrap x.1 x.2 ∧ ∀ i < x.2, EntR σ0 S size h m0 (x.1 + BitVec.ofNat 64 i)) ∧
       (frameR m0).Pairwise fun x y => Apart x.1 x.2 y.1 y.2 := by
   obtain ⟨hS1, hS0, hnwa, hapa, hold, -⟩ := pre_parts hpre
-  have hlo := rsp_sub (x := rspOf m0) hS0
-  have h48 := rsp_sub (x := rspOf m0) (n := 48) (by omega)
+  have hlo := toNat_sub_ofNat (x := rspOf m0) hS0
+  have h48 := toNat_sub_ofNat (x := rspOf m0) (n := 48) (by omega)
   have hraw := hpre.2.2.1
   have hno := hpre.2.2.2.2.2.2.2.1
   unfold Apart at hapa
@@ -415,7 +416,7 @@ theorem inLim_frame (hS0 : 48 ≤ (rspOf m0).toNat) {env : Env} (he : env.region
   rw [he] at hb
   simp only [frameR, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
   obtain ⟨rfl, rfl⟩ := hb
-  have := rsp_sub (x := rspOf m0) (n := 48) hS0
+  have := toNat_sub_ofNat (x := rspOf m0) (n := 48) hS0
   simp only at h1 h2
   omega
 
@@ -428,7 +429,7 @@ theorem not_got_stackR (hpre : ReservePreFor size align la rt S σ0 h m0) {a : B
   refine hoff l hl i hi ?_
   rw [← ha]
   unfold scratchRet
-  rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+  rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0]
   omega
 
 /-- A write to the frame's first 48 bytes is no byte of the runtime's GOT slots. -/
@@ -460,14 +461,14 @@ theorem rtpre_calleeR (hpre : ReservePreFor size align la rt S σ0 h m0) (hS : S
     {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 48) (hk : Kept m0.dmem d.dmem)
     (hinv : rt.Inv σ0 d.dmem) (hgs : GotSlots σ0 d.dmem) : RtPre rt Sf σ0 d := by
   obtain ⟨-, ⟨⟨hS0, hS1, hmap⟩, -, hla, -⟩, -⟩ := id hpre
-  have hlo := rsp_sub (x := rspOf m0) hS0
-  have h48 := rsp_sub (x := rspOf m0) (n := 48) (by omega)
+  have hlo := toNat_sub_ofNat (x := rspOf m0) hS0
+  have h48 := toNat_sub_ofNat (x := rspOf m0) (n := 48) (by omega)
   have hin : ∀ a, scratchRet d Sf a →
       (rspOf m0).toNat - S ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat + 8 := fun a ha => by
     unfold scratchRet at ha
     rw [hd] at ha
     have h3 : (rspOf m0 - BitVec.ofNat 64 48 - BitVec.ofNat 64 Sf).toNat =
-        (rspOf m0).toNat - 48 - Sf := by rw [rsp_sub (by omega), h48]
+        (rspOf m0).toNat - 48 - Sf := by rw [toNat_sub_ofNat (by omega), h48]
     rw [inRange_iff (by omega), h3] at ha
     omega
   refine ⟨⟨by rw [hd, h48]; omega, by rw [hd, h48]; omega, fun i hi => ?_⟩, hinv,
@@ -477,7 +478,7 @@ theorem rtpre_calleeR (hpre : ReservePreFor size align la rt S σ0 h m0) (hS : S
     have he : rspOf m0 - BitVec.ofNat 64 48 - BitVec.ofNat 64 Sf + BitVec.ofNat 64 i =
         rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 48 - Sf + i) := by
       apply BitVec.eq_of_toNat_eq
-      rw [toNat_add_ofNat _ _ (by rw [rsp_sub (by omega), h48]; omega), rsp_sub (by omega), h48,
+      rw [toNat_add_ofNat _ _ (by rw [toNat_sub_ofNat (by omega), h48]; omega), toNat_sub_ofNat (by omega), h48,
         toNat_add_ofNat _ _ (by omega), hlo]
       omega
     rw [hd, he]
@@ -485,7 +486,7 @@ theorem rtpre_calleeR (hpre : ReservePreFor size align la rt S σ0 h m0) (hS : S
   · unfold scratchRet at ha
     rw [hd] at ha
     have h3 : (rspOf m0 - BitVec.ofNat 64 48 - BitVec.ofNat 64 Sf).toNat =
-        (rspOf m0).toNat - 48 - Sf := by rw [rsp_sub (by omega), h48]
+        (rspOf m0).toNat - 48 - Sf := by rw [toNat_sub_ofNat (by omega), h48]
     rw [inRange_iff (by omega), h3] at ha
     exact (stack_okR hpre (a := a) (by omega) (by omega)).2.1 ho
 
@@ -504,8 +505,8 @@ theorem entry_stepR (hp : Placed code k) (hfg : FgSpec FinishGrow.fgSym rt Sf si
   obtain ⟨hg4, hg3, hg2, hg8, -⟩ := ghostsR hpre hA.fixed
   have hreg : (entry.envAt k (g0R m0) m0).regions = frameR m0 :=
     cut_regionsR (c := entry) rfl hA.fixed
-  have hlo := rsp_sub (x := rspOf m0) hS0
-  have h48 := rsp_sub (x := rspOf m0) (n := 48) (by omega)
+  have hlo := toNat_sub_ofNat (x := rspOf m0) hS0
+  have h48 := toNat_sub_ofNat (x := rspOf m0) (n := 48) (by omega)
   refine At2.walk hp hA (cuts := [33]) (jt := jumpTable code) wEntry ⟨trivial, rfl, trivial⟩ ?_
   refine ⟨?_, ?_, trivial⟩
   · intro st' ⟨hm, hc, hpc⟩
@@ -579,7 +580,7 @@ theorem entry_stepR (hp : Placed code k) (hfg : FgSpec FinishGrow.fgSym rt Sf si
     · exact Nat.le_trans (by decide : 8 ≤ 2 * 4) (Nat.mul_le_mul (by omega) hn4)
   have hFg : FgPre rt Sf size σ0 st1.data := by
     have hrsf : (rspOf st1.data - BitVec.ofNat 64 Sf).toNat = (rspOf m0).toNat - 48 - Sf := by
-      rw [hrsp, rsp_sub (by rw [h48]; omega), h48]
+      rw [hrsp, toNat_sub_ofNat (by rw [h48]; omega), h48]
     refine ⟨hm.df.trans hA.p, hPc, hr8, hr9, hnb, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · rw [hold1]
       exact fun b hb => ⟨(hpre.2.2.2.2.1 b hb).1, fun i hi => hk1 _ ((hpre.2.2.2.2.1 b hb).2.1 i hi),
@@ -614,7 +615,7 @@ theorem entry_stepR (hp : Placed code k) (hfg : FgSpec FinishGrow.fgSym rt Sf si
     unfold scratch at ha
     rw [hrsp] at ha
     have h3 : (rspOf m0 - BitVec.ofNat 64 48 - BitVec.ofNat 64 Sf).toNat =
-        (rspOf m0).toNat - 48 - Sf := by rw [rsp_sub (by omega), h48]
+        (rspOf m0).toNat - 48 - Sf := by rw [toNat_sub_ofNat (by omega), h48]
     rw [inRange_iff (by omega), h3] at ha
     rw [inRange_iff (by rw [hlo]; omega), hlo]
     omega
@@ -732,13 +733,13 @@ theorem inLim_outR (hS0 : S ≤ (rspOf m0).toNat) (hS : 48 ≤ S)
     {a : BitVec 64} (hin : InLim env L a) : scratch m0 S a ∨ InRange (reg m0 .rdi) 16 a := by
   obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := hin
   have hq' := List.all_eq_true.mp hL q hq
-  have h48 := rsp_sub (x := rspOf m0) (n := 48) (by omega)
+  have h48 := toNat_sub_ofNat (x := rspOf m0) (n := 48) (by omega)
   rw [he] at hb
   rcases q with ⟨_ | _ | r, lo, hi⟩ <;> simp at hq' <;> simp [frameR] at hb
   · obtain ⟨rfl, rfl⟩ := hb
     refine .inl ?_
     unfold scratch
-    rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+    rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0]
     simp only at h1 h2
     rw [h48] at h1 h2
     omega
@@ -757,7 +758,7 @@ theorem post_stepR (hp : Placed code k) (hpre : ReservePreFor size 8 true rt S �
       rspOf st'.data = rspOf m0 + 8#64 ∧ ReservePostFor size 8 rt S σ0 h m0 st'.data) ∨
       AtStop st') st := by
   obtain ⟨hS1, hS0, hnwa, hapa, holdp, -⟩ := pre_parts hpre
-  have hlo := rsp_sub (x := rspOf m0) hS0
+  have hlo := toNat_sub_ofNat (x := rspOf m0) hS0
   have hreg : (post.envAt k g st.data).regions = frameR m0 := cut_regionsR (c := post) rfl hA.fixed
   have hb1 : (post.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 16) := by rw [hreg]; rfl
   refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wPost ⟨rfl, trivial, trivial⟩ ?_

@@ -15,7 +15,7 @@ namespace ProverAsm.Commit.X64.Finish
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverAsm.Bus.X64 (unm_of_kept)
+open ProverAsm.Commit.X64 (unm_of_kept)
 
 set_option Elab.async false
 

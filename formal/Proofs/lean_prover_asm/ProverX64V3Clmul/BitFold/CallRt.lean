@@ -20,6 +20,7 @@ outer memory below the frame:
 namespace ProverX64V3Clmul.BitFold
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
+open ProverAsm.Commit.X64 (unm_of_kept)
 
 public section
 
@@ -94,16 +95,6 @@ theorem rtPre_call {σ' : RtState} {bl : List (BitVec 64 × Nat)} {d : MachineDa
     exact hk _ (he.stack.2.2 i (by omega))
 
 end Entry
-
-omit [Kraken.Labels] in
-theorem unm_of_kept {d0 d1 : DataMem} (hk : Kept d0 d1) {a : BitVec 64} (h : (d1.get? a).isNone) :
-    (d0.get? a).isNone := by
-  cases h0 : d0.get? a with
-  | none => rfl
-  | some _ =>
-    have := hk a (by rw [h0]; rfl)
-    rw [Option.isNone_iff_eq_none.mp h] at this
-    cases this
 
 omit [Kraken.Labels] in
 /-- The bytes of a block handed out from the entry are heapish. -/

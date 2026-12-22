@@ -20,6 +20,7 @@ open ProverAsm.Runtime ProverAsm.Statement.TranscriptTier ProverAsm.Statement.Tr
 open ProverAsm.Statement.RawVec
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.KeccakHash
+open ProverAsm.Commit.X64 (unm_of_kept)
 open ProverX64V3Clmul.Transcript.ProverStateIntoProof
 
 -- One declaration at a time, to bound the memory of this module's kernel checks.

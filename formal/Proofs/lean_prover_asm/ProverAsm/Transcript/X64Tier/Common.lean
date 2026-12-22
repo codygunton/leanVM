@@ -29,6 +29,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg NativeRustcX64.Has
 open ProverAsm.Statement.Transcript ProverAsm.Statement.TranscriptTier
 open NativeRustcProverX64.Transcript NativeRustcProverX64.Transcript.Observe NativeProver.Transcript
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open ProverAsm.Commit.X64 (inRange_add)
 
 public section
 
@@ -132,12 +133,6 @@ theorem InRange.of_off {b p : BitVec 64} {o n m : Nat} (h : InRange (b + BitVec.
   rw [BitVec.toNat_sub, toNat_add_ofNat b o (by omega)] at h
   rw [BitVec.toNat_sub]
   omega
-
-/-- The byte at offset `j < n` of `n` bytes is one of them. -/
-theorem inRange_add (b : BitVec 64) {j n : Nat} (h : j < n) : InRange b n (b + BitVec.ofNat 64 j) := by
-  show (b + BitVec.ofNat 64 j - b).toNat < n
-  rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
-  exact lt_of_le_of_lt (Nat.mod_le _ _) h
 
 /-- A byte at offset `j` of `m` bytes, outside the `n` bytes from offset `o`, is not one of
 them. -/

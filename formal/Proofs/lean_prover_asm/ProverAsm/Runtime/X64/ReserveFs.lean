@@ -53,8 +53,8 @@ sym_walk wPost := run code (jumpTable code) [] post.i post.S
 end
 
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
-open ProverAsm.Runtime.X64.FinishGrow (rsp_sub add_ofNat_sub inRange_nat toNat_off unm_of_kept
-  wfro_of NoH bytesOf_congr)
+open ProverAsm.Runtime.X64.FinishGrow (inRange_nat toNat_off NoH bytesOf_congr)
+open ProverAsm.Commit.X64 (toNat_sub_ofNat add_ofNat_sub unm_of_kept wfro_of)
 open ProverAsm.Runtime.X64.Reserve (OutR EntR frameR pre_parts stack_okR frame_factsR cut_regionsR
   regions_entR okq inLim_entR not_entR RtAtR bytesAt_prefix apart_of wordAt_at load_wordAt
   inLim_frame rtpre_calleeR inLim_outR entry_atR g0R sumS dblS m1S max_ite ult_eq cOvf
@@ -129,8 +129,8 @@ theorem entry_step (hp : Placed code k) (hfg : FinishGrowFs.FgSpecFs rt Sf size)
   have hg3 : g0R m0 3 = reg m0 .rdx := hA.fixed.regs .rdx
   have hreg : (entry.envAt k (g0R m0) m0).regions = frameR m0 :=
     cut_regionsR (c := entry) rfl hA.fixed
-  have hlo := rsp_sub (x := rspOf m0) hS0
-  have h48 := rsp_sub (x := rspOf m0) (n := 48) (by omega)
+  have hlo := toNat_sub_ofNat (x := rspOf m0) hS0
+  have h48 := toNat_sub_ofNat (x := rspOf m0) (n := 48) (by omega)
   refine At2.walk hp hA (cuts := [28]) (jt := jumpTable code) wEntry ⟨trivial, rfl, trivial⟩ ?_
   refine ⟨?_, ?_, trivial⟩
   · intro st' ⟨hm, hc, hpc⟩
@@ -195,7 +195,7 @@ theorem entry_step (hp : Placed code k) (hfg : FinishGrowFs.FgSpecFs rt Sf size)
     exact Nat.mul_pos hsize (by omega)
   have hFg : FinishGrowFs.FgPreFs rt Sf size σ0 st1.data := by
     have hrsf : (rspOf st1.data - BitVec.ofNat 64 Sf).toNat = (rspOf m0).toNat - 48 - Sf := by
-      rw [hrsp, rsp_sub (by rw [h48]; omega), h48]
+      rw [hrsp, toNat_sub_ofNat (by rw [h48]; omega), h48]
     refine ⟨hm.df.trans hA.p, hPc, hnb, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · rw [hold1]
       exact fun b hb => ⟨(hpre.2.2.2.2.1 b hb).1, fun i hi => hk1 _ ((hpre.2.2.2.2.1 b hb).2.1 i hi),
@@ -230,7 +230,7 @@ theorem entry_step (hp : Placed code k) (hfg : FinishGrowFs.FgSpecFs rt Sf size)
     unfold scratch at ha
     rw [hrsp] at ha
     have h3 : (rspOf m0 - BitVec.ofNat 64 48 - BitVec.ofNat 64 Sf).toNat =
-        (rspOf m0).toNat - 48 - Sf := by rw [rsp_sub (by omega), h48]
+        (rspOf m0).toNat - 48 - Sf := by rw [toNat_sub_ofNat (by omega), h48]
     rw [inRange_iff (by omega), h3] at ha
     rw [inRange_iff (by rw [hlo]; omega), hlo]
     omega
@@ -347,7 +347,7 @@ theorem post_step (hp : Placed code k) (hpre : ReservePreFor size 1 false rt S �
       rspOf st'.data = rspOf m0 + 8#64 ∧ ReservePostFor size 1 rt S σ0 h m0 st'.data) ∨
       AtStop st') st := by
   obtain ⟨hS1, hS0, hnwa, hapa, holdp, -⟩ := pre_parts hpre
-  have hlo := rsp_sub (x := rspOf m0) hS0
+  have hlo := toNat_sub_ofNat (x := rspOf m0) hS0
   have hreg : (post.envAt k g st.data).regions = frameR m0 := cut_regionsR (c := post) rfl hA.fixed
   have hb1 : (post.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 16) := by rw [hreg]; rfl
   refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wPost ⟨rfl, trivial, trivial⟩ ?_

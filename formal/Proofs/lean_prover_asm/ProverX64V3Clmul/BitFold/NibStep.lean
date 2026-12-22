@@ -17,6 +17,7 @@ namespace ProverX64V3Clmul.BitFold
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverAsm.Mle
 open ProverAsm.Statement.Commit (off)
 open ProverX64V3Clmul.Field.BitFoldNew (code)
+open ProverAsm.Commit.X64 (Apart.symm)
 
 public section
 
@@ -181,9 +182,9 @@ theorem nib_fresh (he : Entry c) {g : Nat → BitVec 64} {d : MachineData} {jj e
       exact Apart.sub (he.apart_frame he.woff) hwc.1 (by omega) (by omega)
     · rw [nib_regions] at hb2; cases hb2
       rw [h5]
-      exact Apart.sub (Apart.symm' he.outW) hwc.1 (by omega) (by omega)
+      exact Apart.sub (Apart.symm he.outW) hwc.1 (by omega) (by omega)
     · rw [nib_regions] at hb2; cases hb2
-      exact Apart.symm' (apart_of_heapish (by decide) (by decide) hblke hcw)
+      exact Apart.symm (apart_of_heapish (by decide) (by decide) hblke hcw)
   · rw [nib_regions] at hbn
     cases hbn
     refine ⟨fun i hi => ?_, ?_, fun r2 b2 n2 hne hb2 _ => ?_, fun h => absurd (by simp [nib]) h,

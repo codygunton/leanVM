@@ -17,6 +17,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime 
 open ProverAsm.Statement.Commit (off)
 open LeanVM.Parameters
 open ProverX64V3Clmul.Field.BitFoldNew (code)
+open ProverAsm.Commit.X64 (Apart.symm)
 
 public section
 
@@ -135,9 +136,9 @@ theorem tab_fresh (he : Entry c) {g : Nat → BitVec 64} {d : MachineData} {j : 
       exact Apart.sub (he.apart_frame he.woff) hwc.1 (by omega) (by omega)
     · rw [tab_regions] at hb2; cases hb2
       rw [h5]
-      exact Apart.sub (Apart.symm' he.outW) hwc.1 (by omega) (by omega)
+      exact Apart.sub (Apart.symm he.outW) hwc.1 (by omega) (by omega)
     · rw [tab_regions] at hb2; cases hb2
-      exact Apart.symm' (apart_of_heapish (by decide) (by decide) hblkj hcw)
+      exact Apart.symm (apart_of_heapish (by decide) (by decide) hblkj hcw)
   · rw [tab_regions] at hbn
     cases hbn
     have hmapT := hH.1

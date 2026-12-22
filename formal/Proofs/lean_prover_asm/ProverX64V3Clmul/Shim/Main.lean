@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Shim.Started
 import ProverAsm.Heavy
+import ProverAsm.Commit.X64.Mem
 public meta import Elf.X64.Sym.Cfg.EdgeFast
 public meta import ProverX64V3Clmul.Shim.Cuts
 public meta import ProverX64V3Clmul.Shim.Contracts
@@ -37,6 +38,7 @@ set_option linter.unusedSectionVars false
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverAsm.Model.End
 open ProverAsm.Statement LeanVM LeanVM.Prover ProverAsm.Model.Orch
+open ProverAsm.Commit.X64 (Apart.symm)
 
 @[expose] public section
 
@@ -134,8 +136,6 @@ theorem apart_frame (he : EntryHyp c x R) {o n : Nat} (hn : 0 < n) (hon : o + n 
   rw [toNat_add_ofNat _ _ (by omega)]
   omega
 
-theorem Apart.symm' {a b : BitVec 64} {n m : Nat} (h : Apart a n b m) : Apart b m a n := Or.symm h
-
 /-- **The entry's regions**: not wrapping, data memory, the writable ones apart from the others. -/
 theorem entry_wf (he : EntryHyp c x R) :
     (entry.envAt c.k (gE c) c.m0).WFRo := by
@@ -169,9 +169,9 @@ theorem entry_wf (he : EntryHyp c x R) :
       | exact hF0 hsi | exact hF0 hso | exact hF0 hsj
       | exact hF0 (apart_got (by omega) hnwS hgS hfree hnwg1)
       | exact hF0 (apart_got (by omega) hnwS hgS hmemcpy hnwg2)
-      | exact Apart.symm' (hF0 hsi) | exact hio | exact hij
+      | exact Apart.symm (hF0 hsi) | exact hio | exact hij
       | exact apart_got (by omega) hnwi hgI hfree hnwg1 | exact apart_got (by omega) hnwi hgI hmemcpy hnwg2
-      | exact Apart.symm' (hF0 hso) | exact Apart.symm' hio | exact hoj
+      | exact Apart.symm (hF0 hso) | exact Apart.symm hio | exact hoj
       | exact apart_got (by omega) hnwo hgO hfree hnwg1 | exact apart_got (by omega) hnwo hgO hmemcpy hnwg2
   have hreg : ∀ r b n, (entry.envAt c.k (gE c) c.m0).regions[r]? = some (b, n) →
       r < 6 ∧ (entry.regions (gE c))[r]?.getD (0, 0) = (b, n) := fun r b n h ↦ by
@@ -362,7 +362,7 @@ theorem entry_final (G : Hyps PR C c x R) :
       exact InputAt.congr he.input fun p hp ↦ hframe p (he.areas p hp).2.2.1
     · rw [hrdx]
       refine OutputAt.congr he.output hk1 fun i hi ↦ hframe _ ?_
-      exact not_inRange_of_apart (Apart.symm' hso) hnwo hnwS (by omega)
+      exact not_inRange_of_apart (Apart.symm hso) hnwo hnwS (by omega)
     · rw [hrdi, hrdx] at hq
       simp only [List.mem_cons, List.mem_nil_iff, or_false] at hq
       rcases hq with rfl | rfl
@@ -370,7 +370,7 @@ theorem entry_final (G : Hyps PR C c x R) :
           (by omega) _ (List.mem_singleton_self _)
       · refine ⟨fun i hi ↦ hk1 _ (held_outp he hi).1, he.noWrap (c.outp, 32) (by simp [Ctx.objs]),
           fun i hi ↦ ⟨fun h ↦ (held_outp he hi).not_fresh (hn1.2.2.2 _ h), fun h ↦ ?_⟩⟩
-        exact not_inRange_of_apart (Apart.symm' hso) hnwo hnwS hi (hscr _ h)
+        exact not_inRange_of_apart (Apart.symm hso) hnwo hnwS hi (hscr _ h)
     · rw [hrdi, hrdx]
       exact apart_frame he (o := 48) (n := 296) (by omega) (by omega) hso
     · obtain ⟨h1, -, h3, h4⟩ := he.areas p hp

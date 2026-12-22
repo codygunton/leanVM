@@ -5,6 +5,7 @@ public import Elf.X64.Sym.Cfg.Rt
 public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Relabel
 public import ProverAsm.Heavy
+public import ProverAsm.Commit.X64.Mem
 public meta import ProverAsm.Heavy
 public meta import Elf.X64.Sym.Cfg.Got
 public meta import Elf.X64.Sym.WalkCmd
@@ -42,6 +43,7 @@ namespace ProverAsm.Runtime.X64.FinishGrow
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.Runtime.FinishGrowCore
+open ProverAsm.Commit.X64 (toNat_sub_ofNat add_ofNat_sub unm_of_kept wfro_of word_of_bytes)
 
 set_option Elab.async false
 
@@ -235,16 +237,6 @@ end
 
 /-! ## Arithmetic -/
 
-theorem rsp_sub {x : BitVec 64} {n : Nat} (h : n ≤ x.toNat) :
-    (x - BitVec.ofNat 64 n).toNat = x.toNat - n := by
-  have : n < 2 ^ 64 := by have := x.isLt; omega
-  rw [BitVec.toNat_sub, BitVec.toNat_ofNat, Nat.mod_eq_of_lt this]
-  omega
-
-theorem add_ofNat_sub (b : BitVec 64) (i : Nat) :
-    (b + BitVec.ofNat 64 i - b).toNat = i % 2 ^ 64 := by
-  rw [show b + BitVec.ofNat 64 i - b = BitVec.ofNat 64 i by bv_omega, BitVec.toNat_ofNat]
-
 /-- An address in a range that does not wrap. -/
 theorem inRange_nat {b a : BitVec 64} {n : Nat} (hb : NoWrap b n) :
     InRange b n a ↔ b.toNat ≤ a.toNat ∧ a.toNat < b.toNat + n := inRange_iff hb
@@ -254,48 +246,6 @@ theorem toNat_off {b : BitVec 64} {n i : Nat} (hb : NoWrap b n) (hi : i < n) :
     (b + BitVec.ofNat 64 i).toNat = b.toNat + i := by
   unfold NoWrap at hb
   exact toNat_add_ofNat b i (by omega)
-
-/-- What is not data memory later was not at the entry. -/
-theorem unm_of_kept {m0 : MachineData} {d : DataMem} (hk : Kept m0.dmem d) {a : BitVec 64}
-    (h : (d.get? a).isNone) : Unm m0 a := by
-  unfold Unm
-  cases h0 : m0.dmem.get? a with
-  | none => rfl
-  | some _ =>
-    have := hk a (by rw [h0]; rfl)
-    rw [Option.isNone_iff_eq_none.mp h] at this
-    cases this
-
-/-- Regions that do not wrap, are data memory and are pairwise apart are well formed. -/
-theorem wfro_of {env : Env} (hn : ∀ x ∈ env.regions, NoWrap x.1 x.2)
-    (hm : ∀ x ∈ env.regions, Mapped env.mem0 x.1 x.2)
-    (hp : env.regions.Pairwise fun x y => Apart x.1 x.2 y.1 y.2) : env.WFRo where
-  noWrap r b n h := hn _ (List.mem_of_getElem? h)
-  mapped r b n h := hm _ (List.mem_of_getElem? h)
-  disjointOf r r' b b' n n' _ hne h h' := by
-    obtain ⟨hr, hx⟩ := List.getElem?_eq_some_iff.mp h
-    obtain ⟨hr', hx'⟩ := List.getElem?_eq_some_iff.mp h'
-    rw [List.pairwise_iff_getElem] at hp
-    rcases Nat.lt_or_gt_of_ne hne with hlt | hlt
-    · have := hp r r' hr hr' hlt
-      rw [hx, hx'] at this
-      exact this
-    · have := hp r' r hr' hr hlt
-      rw [hx, hx'] at this
-      unfold Apart at this
-      simp only at this
-      omega
-
-/-- The word whose bytes are `x`'s is `x`. -/
-theorem word_of_bytes {d : DataMem} {a x : BitVec 64}
-    (h : ∀ i < 8, d.get? (a + BitVec.ofNat 64 i) = some (byteOf x i)) : word d a = x := by
-  unfold word
-  rw [loadInt_of_get? d a 8 (byteOf x) h]
-  have := ofBytes_byteOf x 0 8
-  simp only [Nat.zero_add, Nat.mul_zero, Nat.pow_zero, Nat.div_one] at this
-  simp only [Option.getD_some, this]
-  apply BitVec.eq_of_toNat_eq
-  simp [Nat.mod_eq_of_lt x.isLt]
 
 /-- A word a leaf wrote. -/
 theorem word_at [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
@@ -360,7 +310,7 @@ theorem ent_of (hpre : FgPre rt S size σ0 m0) {a : BitVec 64} (hmap : (m0.dmem.
     Ent σ0 S size m0 a := by
   have hS0 := hpre.2.1.1.1
   refine ⟨hmap, fun h => h.elim hown fun h => h.elim (fun hb => hst ?_) fun ⟨r, hr, hin⟩ => ?_⟩
-  · rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0] at hb
+  · rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0] at hb
     omega
   · exact hold r hr ((inRange_nat (old_noWrap hpre hr)).mp hin)
 
@@ -371,7 +321,7 @@ theorem stack_not_old (hpre : FgPre rt S size σ0 m0) {a : BitVec 64}
   intro r hr ha
   have hap := (hpre.2.2.2.2.2.2.2.2.2.2.1 r hr).1
   unfold Apart at hap
-  rw [rsp_sub hpre.2.1.1.1] at hap
+  rw [toNat_sub_ofNat hpre.2.1.1.1] at hap
   omega
 
 /-- The stack's bytes, the return address's included, are data memory and not the runtime's. -/
@@ -379,7 +329,7 @@ theorem stack_ok (hpre : FgPre rt S size σ0 m0) {a : BitVec 64}
     (h1 : (rspOf m0).toNat - S ≤ a.toNat) (h2 : a.toNat < (rspOf m0).toNat + 8) :
     (m0.dmem.get? a).isSome ∧ ¬σ0.own a := by
   obtain ⟨⟨hS0, hS1, hmap⟩, -, -, hscr, -⟩ := hpre.2.1
-  have hlo := rsp_sub (x := rspOf m0) hS0
+  have hlo := toNat_sub_ofNat (x := rspOf m0) hS0
   obtain ⟨i, hi, rfl⟩ := addr_of_range (b := rspOf m0 - BitVec.ofNat 64 S) (a := a) (n := S + 8)
     (by omega) (by omega)
   refine ⟨hmap i hi, hscr _ ?_⟩
@@ -393,8 +343,8 @@ theorem frame_facts (hpre : FgPre rt S size σ0 m0) (hS : 80 ≤ S) :
       (frameRs m0).Pairwise fun x y => Apart x.1 x.2 y.1 y.2 := by
   obtain ⟨-, ⟨⟨hS0, hS1, -⟩, -⟩, -, -, -, -, hmo, hnwo, hapo, hono, -⟩ := id hpre
   obtain ⟨⟨hgot, hgown⟩, hgold⟩ := got hpre
-  have hlo := rsp_sub (x := rspOf m0) hS0
-  have hlo80 := rsp_sub (x := rspOf m0) (n := 80) (by omega)
+  have hlo := toNat_sub_ofNat (x := rspOf m0) hS0
+  have hlo80 := toNat_sub_ofNat (x := rspOf m0) (n := 80) (by omega)
   obtain ⟨hbm, hnwm, hapm, harm⟩ := hgot.1 "malloc" (by simp)
   obtain ⟨hbr, hnwr, hapr, harr⟩ := hgot.1 "realloc" (by simp)
   have hmr := hgot.2
@@ -563,15 +513,15 @@ theorem rtpre_callee (hpre : FgPre rt S size σ0 m0) (hS : Sr + 80 ≤ S) {d : M
     (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 80) (hk : Kept m0.dmem d.dmem)
     (hinv : rt.Inv σ0 d.dmem) (hgs : GotSlots σ0 d.dmem) : RtPre rt Sr σ0 d := by
   obtain ⟨⟨hS0, hS1, hmap⟩, -, hla, -, -, hoff⟩ := hpre.2.1
-  have hlo := rsp_sub (x := rspOf m0) hS0
-  have h80 := rsp_sub (x := rspOf m0) (n := 80) (by omega)
+  have hlo := toNat_sub_ofNat (x := rspOf m0) hS0
+  have h80 := toNat_sub_ofNat (x := rspOf m0) (n := 80) (by omega)
   have hin : ∀ a, scratchRet d Sr a → scratchRet m0 S a := fun a ha => by
     unfold scratchRet at ha ⊢
     rw [hd] at ha
     have h3 : (rspOf m0 - BitVec.ofNat 64 80 - BitVec.ofNat 64 Sr).toNat =
-        (rspOf m0).toNat - 80 - Sr := by rw [rsp_sub (by omega), h80]
+        (rspOf m0).toNat - 80 - Sr := by rw [toNat_sub_ofNat (by omega), h80]
     rw [inRange_iff (by omega), h3] at ha
-    rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+    rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0]
     omega
   refine ⟨⟨by rw [hd, h80]; omega, by rw [hd, h80]; omega, fun i hi => ?_⟩, hinv,
     ProverX64V3Clmul.Runtime.LiveApart.of_kept hla hk, fun a ha ho => ?_, hgs, fun l hl i hi h => hoff l hl i hi (hin _ h)⟩
@@ -579,7 +529,7 @@ theorem rtpre_callee (hpre : FgPre rt S size σ0 m0) (hS : Sr + 80 ≤ S) {d : M
     have he : rspOf m0 - BitVec.ofNat 64 80 - BitVec.ofNat 64 Sr + BitVec.ofNat 64 i =
         rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 80 - Sr + i) := by
       apply BitVec.eq_of_toNat_eq
-      rw [toNat_add_ofNat _ _ (by rw [rsp_sub (by omega), h80]; omega), rsp_sub (by omega), h80,
+      rw [toNat_add_ofNat _ _ (by rw [toNat_sub_ofNat (by omega), h80]; omega), toNat_sub_ofNat (by omega), h80,
         toNat_add_ofNat _ _ (by omega), hlo]
       omega
     rw [hd, he]
@@ -587,7 +537,7 @@ theorem rtpre_callee (hpre : FgPre rt S size σ0 m0) (hS : Sr + 80 ≤ S) {d : M
   · unfold scratchRet at ha
     rw [hd] at ha
     have h3 : (rspOf m0 - BitVec.ofNat 64 80 - BitVec.ofNat 64 Sr).toNat =
-        (rspOf m0).toNat - 80 - Sr := by rw [rsp_sub (by omega), h80]
+        (rspOf m0).toNat - 80 - Sr := by rw [toNat_sub_ofNat (by omega), h80]
     rw [inRange_iff (by omega), h3] at ha
     exact (stack_ok hpre (a := a) (by omega) (by omega)).2 ho
 
@@ -596,14 +546,14 @@ theorem scratch_out (hpre : FgPre rt S size σ0 m0) (hS : Sr + 80 ≤ S) {d : Ma
     (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 80) {a : BitVec 64} (ha : scratch d Sr a) :
     Out σ0 S size m0 a := by
   have hS0 := hpre.2.1.1.1
-  have h80 := rsp_sub (x := rspOf m0) (n := 80) (by omega)
+  have h80 := toNat_sub_ofNat (x := rspOf m0) (n := 80) (by omega)
   unfold scratch at ha
   rw [hd] at ha
   have h3 : (rspOf m0 - BitVec.ofNat 64 80 - BitVec.ofNat 64 Sr).toNat =
-      (rspOf m0).toNat - 80 - Sr := by rw [rsp_sub (by omega), h80]
+      (rspOf m0).toNat - 80 - Sr := by rw [toNat_sub_ofNat (by omega), h80]
   rw [inRange_iff (by omega), h3] at ha
   refine .inr (.inl ?_)
-  rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+  rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0]
   omega
 
 /-- **A block an allocator handed out** to a callee entered 80 bytes below is one handed out to
@@ -622,7 +572,7 @@ theorem handed_up (hpre : FgPre rt S size σ0 m0) {G : BitVec 64 → Prop}
   have hS0 := hpre.2.1.1.1
   have hS1 := hpre.2.1.1.2.1
   unfold scratchRet at hs
-  rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0] at hs
+  rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0] at hs
   exact not_stack hpre h1' (by omega) (by omega)
 
 /-- `RtPost` with a larger gift. -/
@@ -659,13 +609,13 @@ theorem inLim_out (hS0 : S ≤ (rspOf m0).toNat) (hS : 80 ≤ S) (hS1 : (rspOf m
     {a : BitVec 64} (h : InLim env L a) : scratch m0 S a ∨ InRange (reg m0 .rdi) 24 a := by
   obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
   have hq' := List.all_eq_true.mp hL q hq
-  have h80 := rsp_sub (x := rspOf m0) (n := 80) (by omega)
+  have h80 := toNat_sub_ofNat (x := rspOf m0) (n := 80) (by omega)
   rw [he] at hb
   rcases q with ⟨_ | _ | r, lo, hi⟩ <;> simp at hq' <;> simp [frameRs] at hb
   · obtain ⟨rfl, rfl⟩ := hb
     refine .inl ?_
     unfold scratch
-    rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+    rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0]
     simp only at h1 h2
     rw [h80] at h1 h2
     omega
@@ -683,13 +633,13 @@ theorem inLim_ret (hS0 : S ≤ (rspOf m0).toNat) (hS : 80 ≤ S) (hS1 : (rspOf m
     scratchRet m0 S a ∨ InRange (reg m0 .rdi) 24 a := by
   obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
   have hq' := List.all_eq_true.mp hL q hq
-  have h80 := rsp_sub (x := rspOf m0) (n := 80) (by omega)
+  have h80 := toNat_sub_ofNat (x := rspOf m0) (n := 80) (by omega)
   rw [he] at hb
   rcases q with ⟨_ | _ | r, lo, hi⟩ <;> simp [okq] at hq' <;> simp [frameRs] at hb
   · obtain ⟨rfl, rfl⟩ := hb
     refine .inl ?_
     unfold scratchRet
-    rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+    rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0]
     simp only at h1 h2
     rw [h80] at h1 h2
     omega
@@ -776,7 +726,7 @@ theorem exit_rt (hpre : FgPre rt S size σ0 m0) (hS : 80 ≤ S) {c : Cut2}
       · exact .inl h
       · refine .inr (.inl ?_)
         unfold scratch
-        rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0] at h ⊢
+        rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0] at h ⊢
         omega
       · exact .inr (.inr (.inl (.inr h)))
     · exact .inr (.inr (.inr h))
