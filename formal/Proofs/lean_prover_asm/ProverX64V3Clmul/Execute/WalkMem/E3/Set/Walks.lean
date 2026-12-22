@@ -200,4 +200,29 @@ sym_walk wHdr := run code jt [3976] 3968 s3968
 sym_walk wLast := run code jt [3981] 3976 sNone
 sym_walk wRow := run code jt [3984, 5720] 3981 s3981
 
+/-- The last chunk's header (3976 to 3981): RBX the header `24` below `R12 + 8 · 3 RBX` (the
+chunks' count nonzero), R13 `3 RBX`; no store. -/
+public theorem last_leaf : wLast.S0.mem = [] ∧ wLast.S0.reg .rsp = some (.ptr 0 8) ∧
+    wLast.S0.reg .rbx = some (.ite (.not (.cmp .eq .W64 (.bin .and .W64 (.reg .rbx) (.reg .rbx)) (.lit 0)))
+      (.bin .add .W64 (.bin .add .W64 (.reg .r12) (.bin .mul .W64
+        (.bin .add .W64 (.reg .rbx) (.bin .mul .W64 (.reg .rbx) (.lit 2))) (.lit 8)))
+        (.lit 18446744073709551592)) (.reg .rbx)) ∧
+    wLast.S0.reg .r13 = some (.bin .add .W64 (.reg .rbx) (.bin .mul .W64 (.reg .rbx) (.lit 2))) ∧
+    wLast.S0.reg .r12 = some (.reg .r12) ∧ wLast.S0.reg .r14 = some (.reg .r14) := by
+  decide +kernel
+
+/-- **The row** (3981 to 5720, the last chunk not full): the row count (`1576(%rsp)`) and the
+chunk's length one more; the row's `pc` (`20(%rsp)`), `fp` (`92(%rsp)`), R14 the cell's count,
+the bytecode count before (`1264(%rsp)`); EDI the pc. -/
+public theorem row_leaf : writesWithin wRow.S0 [(0, 1584, 1592), (5, 16, 24), (6, 0, 16)] = true ∧
+    (∀ i < 8, findWrite 0 (1584 + i) wRow.S0.mem =
+      some (.bin .add .W64 (.load 0 1584 8) (.lit 1), i)) ∧
+    (∀ i < 8, findWrite 5 (16 + i) wRow.S0.mem = some (.bin .add .W64 (.load 5 16 8) (.lit 1), i)) ∧
+    (∀ i < 4, findWrite 6 (0 + i) wRow.S0.mem = some (.load 0 28 4, i)) ∧
+    (∀ i < 4, findWrite 6 (4 + i) wRow.S0.mem = some (.load 0 100 4, i)) ∧
+    (∀ i < 4, findWrite 6 (8 + i) wRow.S0.mem = some (.un .trunc .W32 (.reg .r14), i)) ∧
+    (∀ i < 4, findWrite 6 (12 + i) wRow.S0.mem = some (.un .trunc .W32 (.load 0 1272 8), i)) ∧
+    wRow.S0.reg .rsp = some (.ptr 0 8) ∧ wRow.S0.reg .rdi = some (.load 0 28 4) := by
+  decide +kernel
+
 end ProverX64V3Clmul.Execute.WalkMem.E3.Set
