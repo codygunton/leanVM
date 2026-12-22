@@ -13,7 +13,9 @@ hint loop's next hint (242), at the error exit, or at a stop (`len > 3`'s bounds
 
 - `limb_put`: one limb's `put_cell`, its stop and error ends as `HintPost`.
 - `LimbInv`: the state at limb `1`'s and `2`'s start (1827, 1870).
-- `limb2_step`, `limb1_step`, `limb0_step`: from each limb's start, `HintPost`.
+- `limb_done`: `HintPost` at 242 after `len` limbs.
+
+The chain from each limb's start to `HintPost` is `FieldLimbs/Chain.lean`.
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem.E2.FieldLimbs
