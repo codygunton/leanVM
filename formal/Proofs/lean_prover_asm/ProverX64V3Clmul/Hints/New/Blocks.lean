@@ -77,9 +77,6 @@ def mulTS (a b c : Sym) : Sym :=
     (shufLaneSym lkLanes [maskT (.bin .clmulhi .W64 (.bin .clmulhi .W64 a b) c),
       maskT (.bin .clmulhi .W64 (.bin .clmulhi .W64 a b) c)] 0)
 
-def indexNewSym : Label := "_RNvMNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5hintsNtB2_5Index3new"
-def insertSym : Label := "_RNvMNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5hintsNtB2_5Index6insert"
-def extendSym : Label := "_RNvMs_NtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5hintsNtB4_4GPow6extend"
 def allocErr : Label := "_RNvNtCsgFX3jaOk65H_5alloc5alloc18handle_alloc_error"
 
 /-- The pushed registers, by their offsets in region 0. -/
@@ -209,12 +206,12 @@ theorem kt_rcx : k1.out.reg .rcx = some (.reg .rcx) ∧ t1.out.reg .rcx = some (
 
 /-! ### The tail -/
 
-theorem q25_exit : q25.exit = .call indexNewSym := by decide +kernel
+theorem q25_exit : q25.exit = .call indexNewLabel := by decide +kernel
 theorem q25_mem : q25.out.mem = [⟨0, 0, 8, .retAddr⟩] := by decide +kernel
 theorem q25_regs : q25.out.reg .rsp = some (.ptr 0 0) ∧ q25.out.reg .rdi = some (.ptr 0 16) ∧
     ∀ r ∈ [Reg64.rbx, .r14, .r15, .rbp, .r12, .r13], q25.out.reg r = some (.reg r) := by
   decide +kernel
-theorem q26_exit : q26.exit = .call indexNewSym := by decide +kernel
+theorem q26_exit : q26.exit = .call indexNewLabel := by decide +kernel
 theorem q26_mem : q26.out.mem = [⟨0, 0, 8, .retAddr⟩] := by decide +kernel
 theorem q26_regs : q26.out.reg .rsp = some (.ptr 0 0) ∧ q26.out.reg .rdi = some (.ptr 0 72) ∧
     ∀ r ∈ [Reg64.rbx, .r14, .r15, .rbp, .r12, .r13], q26.out.reg r = some (.reg r) := by
@@ -229,7 +226,10 @@ theorem q27_regs : q27.out.reg .rsp = some (.ptr 0 0) ∧ q27.out.reg .rdi = som
     ∀ r ∈ [Reg64.rbx, .r14, .rbp, .r12, .r13], q27.out.reg r = some (.reg r) := by
   decide +kernel
 
-theorem q28_exit : q28.exit = .call insertSym := by decide +kernel
+theorem q27_w : (∀ i < 8, findWrite 0 (128 + i) q27.out.mem = some (.lit 1, i)) ∧
+    (∀ i < 8, findWrite 0 (136 + i) q27.out.mem = some (.var 20, i)) ∧
+    ∀ i < 8, findWrite 0 (144 + i) q27.out.mem = some (.lit 1, i) := by decide +kernel
+theorem q28_exit : q28.exit = .call indexInsertLabel := by decide +kernel
 /-- The two `Index`es copied: byte `j` of `144 + j` from `8 + j`, as RSP has them. -/
 theorem q28_copy : ∀ j < 112,
     findWrite 0 (152 + j) q28.out.mem = some (.load 0 (16 + 8 * (j / 8)) 8, j % 8) := by
@@ -262,7 +262,7 @@ theorem q31_regs : q31.out.reg .rsp = some (.ptr 0 1320) ∧
     ∀ r ∈ [Reg64.rbp, .r12, .r13], q31.out.reg r = some (.reg r) := by decide +kernel
 
 theorem q32_exit : q32.exit = .call allocErr := by decide +kernel
-theorem q33_exit : q33.exit = .call extendSym := by decide +kernel
+theorem q33_exit : q33.exit = .call gpowExtendLabel := by decide +kernel
 theorem q33_mem : q33.out.mem = [⟨0, 0, 8, .retAddr⟩] := by decide +kernel
 theorem q33_regs : q33.out.reg .rsp = some (.ptr 0 0) ∧ q33.out.reg .rdi = some (.ptr 0 128) ∧
     q33.out.reg .rsi = some (.reg .r14) ∧

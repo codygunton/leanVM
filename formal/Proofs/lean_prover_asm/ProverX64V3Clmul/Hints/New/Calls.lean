@@ -123,7 +123,8 @@ theorem index_call (C : NCtx c) (hidx : IndexNewSpec c.rt (c.T + 80)) {o : Nat} 
       st'.data.df = false → NCarry c σ' (B ++ h.blocks 16) st'.data →
       IndexAt st'.data.dmem (c.base + BitVec.ofNat 64 o) h Index.new →
       (∀ r, calleeSaved r = true → st'.data.regs.get64 r = st.data.regs.get64 r) →
-      (∀ q, FrameByte c q ∨ InRegions B q → ¬ InRange (c.base + BitVec.ofNat 64 o) indexBytes q →
+      (∀ q, FrameByte c q ∨ InRegions B q →
+        (c.base.toNat + o ≤ q.toNat → q.toNat < c.base.toNat + o + 56 → False) →
         st'.data.dmem.get? q = st.data.dmem.get? q) →
       Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
@@ -147,7 +148,13 @@ theorem index_call (C : NCtx c) (hidx : IndexNewSpec c.rt (c.T + 80)) {o : Nat} 
       omega, hown q ⟨_, List.mem_singleton_self _, hq⟩⟩) (by simp) hlive (by simpa using hswap)
     (.inr fun b hb ↦ handed_mono (hhand b hb) fun _ h ↦ h.elim) hNp hNpos
   exact cont st' σ' h hpc' (by rw [hrsp', hr]) hdf' (by simpa using this) hix hrt.1.1
-    fun q hq hq' ↦ cr.agree C hr hrt hq hq'
+    fun q hq hq' ↦ cr.agree C hr hrt hq fun hin ↦ by
+      obtain ⟨i, hi, rfl⟩ := inRange_elim hin
+      have := (frame_byte C (j := o + i) (by simp only [indexBytes] at hi; omega)).2
+      rw [add_off] at hq'
+      rw [this] at hq'
+      simp only [indexBytes] at hi
+      exact hq' (by omega) (by omega)
 
 /-- **`memcpy(dst, src, n)`** from the frame's base. -/
 theorem memcpy_call (C : NCtx c) (hcpy : MemcpySpec c.S) {σ : RtState} {B : List Region}
