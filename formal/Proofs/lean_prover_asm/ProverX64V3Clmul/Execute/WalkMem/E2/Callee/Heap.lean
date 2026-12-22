@@ -49,13 +49,20 @@ theorem heapG_inv {x : Mem GPow} (h : x.g.Inv) (c : Nat) : (heapG x c).Inv := by
   · rw [heapG, hk, gAfter, GPow.log]
     exact (h.logBelow y (by decide)).2.1
 
+/-- `heap_base`'s match on `in_k`, its logarithm `L` abstracted, is `gAfter`. -/
+theorem match_gAfter (L : LeanVM.Parameters.K → Option Nat × GPow) (g : GPow)
+    (e : Except Fault LeanVM.Parameters.K) :
+    (match e with | .ok y => (L y).2 | .error _ => g) = gAfter L g e := by
+  cases e <;> rfl
+
 /-- `heapMem` is the `Mem` with `heap_base`'s table. -/
 theorem heapMem_eq (x : Mem GPow) (c : Nat) : heapMem x c = { x with g := heapG x c } := by
-  -- The logarithm abstracted, so that the kernel does not unfold `GPow.log`.
-  unfold heapMem heapG
-  generalize x.g.log = L
-  generalize inK (x.word c) = e
-  cases e <;> rfl
+  -- Step by step: a single `rfl` sends the kernel into a deep recursion.
+  have h1 : heapMem x c = { x with g := (heapMem x c).g } := rfl
+  have h2 : (heapMem x c).g =
+      (match inK (x.word c) with | .ok y => (x.g.log y).2 | .error _ => x.g) := rfl
+  have h3 : heapG x c = gAfter x.g.log x.g (inK (x.word c)) := rfl
+  rw [h1, h2, h3, match_gAfter]
 
 /-- `Cell::UNWRITTEN`'s 24 bytes are mapped. -/
 theorem zero_mapped {d : DataMem} {a : BitVec 64} (h : ∀ i < 3, WordAt d (a + BitVec.ofNat 64 (8 * i)) 8 0) :
