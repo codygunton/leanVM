@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.WalkMem.E3.Common
+public import ProverX64V3Clmul.Execute.WalkMem.HintEntry
 
 /-!
 # `heap_base::<Mem>` as a call on the `Mem` (x86-64)
@@ -8,12 +9,13 @@ public import ProverX64V3Clmul.Execute.WalkMem.E3.Common
 `bits_base`'s heap run (`execute.rs:748`) calls `heap_base::<Mem>(out, m, cell, what)`
 (`execute.rs:726`, `.LBB484_1734`'s call at `1742` in `walk::<Mem>`): RDI the
 `Result<u32, Fault>`'s 48 bytes (a frame slot), RSI the `Mem`, EDX the cell, RCX:R8 `what`.
-`MemHeapBaseSpec` states it by the `Mem`'s call contracts (`WalkMem/Callees.lean`): from
+`MemHeapBaseSpec` states it by the `Mem`'s call contracts (and `Cell::UNWRITTEN`'s copy,
+`UnwrittenOk`) (`WalkMem/Callees.lean`): from
 `MemCallPre` and the result's slot (`OutArgs`), `MemCallPost` into the model's `heapBase`'s `Mem`,
 the result `Ok k` (the niche `-1` at `0`, `k` at `4`) or an error's tag (`u32` at `0`, neither
 `Stop`'s `5` nor the niche). `HeapBase.lean`'s `HeapFullSpec` is the function's own contract.
 
-`On.outArgs` gives `OutArgs` for a frame slot from the loop's state.
+`On.outArgs` and `On.unwrittenOk` give them for a frame slot from the loop's state.
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem.E2.BitsBase
@@ -46,6 +48,15 @@ def OutArgs [Kraken.Labels] (σ : RtState) (S : Nat) (ma : BitVec 64) (hm : MemH
   OutOk σ m S out n ∧ (∀ r ∈ memRegions ma hm x, Apart out n r.1 r.2) ∧ OffTable tb [(out, n)] ∧
     (hm.t.mask = 0 → Apart hm.ctrl 16 out n)
 
+/-- **`Cell::UNWRITTEN`'s copy** (`zeroWordLabel`, the `24` bytes `heap_base` reads past `used`):
+not wrapping, apart from the call's stack and the result's `48` bytes at RDI, its three words
+zero. -/
+def UnwrittenOk [Kraken.Labels] (S : Nat) (m : MachineData) : Prop :=
+  NoWrap (addrOf zeroWordLabel) 24 ∧
+    Apart (addrOf zeroWordLabel) 24 (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧
+    Apart (addrOf zeroWordLabel) 24 (reg m .rdi) 48 ∧
+    ∀ i < 3, WordAt m.dmem (addrOf zeroWordLabel + BitVec.ofNat 64 (8 * i)) 8 0
+
 /-- **`heap_base::<Mem>(out, self, cell, what)`** (RDI, RSI, EDX, RCX:R8): the model's
 `heapBase` of the cell. `Ok (k, x')`: the `Mem` `x'`, at `out` the niche `-1` (`u32`) and `k` at
 `4`; an error: the `Mem` `heapMem`, at `out` the fault's tag (`u32`), neither `Stop`'s `5` nor the
@@ -53,7 +64,7 @@ niche. Only the result's 48 bytes are written in the frame. -/
 def MemHeapBaseSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ hm (x : Mem GPow) tb, SpecOrStop (Kraken.label! heapBaseLabel)
     (fun m ↦ MemCallPre rt S σ (reg m .rsi) hm x tb m ∧
-      OutArgs σ S (reg m .rsi) hm x tb (reg m .rdi) 48 m)
+      OutArgs σ S (reg m .rsi) hm x tb (reg m .rdi) 48 m ∧ UnwrittenOk S m)
     (fun m m' ↦ let out := reg m .rdi
       match heapBase x (u32Arg m .rdx) with
       | .ok (k, x') => MemCallPost rt S σ (reg m .rsi) hm x tb x' (InRange out 48) []
@@ -95,6 +106,26 @@ public theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.outArgs {m0 : MachineD
     rw [e, hm0] at hmask
     obtain ⟨-, -, -, -, hapE⟩ := H1.empty.1 s.hm.ctrl H1.mem.mem.links.hdr.ptr hmask
     exact (subAp (hapE _ hFr).symm).symm
+
+/-- **`Cell::UNWRITTEN`'s copy at a call** (`UnwrittenOk`): from the loop's state at `m0`, at the
+call's entry `m` (RSP `R - 8`, memory kept but frame bytes `W0` off what `Held` reads), the result
+a frame slot. -/
+public theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.unwrittenOk {m0 : MachineData}
+    (h : On c s L m0) (hrsp : rspOf m = c.R - 8#64) (hk0 : Kept m0.dmem m.dmem)
+    {W0 : BitVec 64 → Prop} (hs0 : SameOutside m0.dmem m.dmem W0)
+    (hW0 : ∀ p, W0 p → ¬ HeldReads c s p) {o : Nat} (hle : o + 8 + 48 ≤ frameBytes)
+    (hrdi : reg m .rdi = c.slot o) : UnwrittenOk c.S m := by
+  have H := h.held
+  have H1 : Held c s m.dmem := H.of_agree hk0 fun p hp ↦ hs0 p fun hw ↦ hW0 p hw hp
+  have hnw := h.frame_noWrap
+  have hq := zeroWord_mem_roData
+  have hFr : c.frameReg ∈ s.regions c := List.mem_append_left _ (by simp [Ctx.fixedRegs])
+  have e8 : rspOf m - BitVec.ofNat 64 c.S = c.R - BitVec.ofNat 64 (c.S + 8) := by
+    rw [hrsp, BitVec.ofNat_add]; abel
+  have hsl : c.slot o = c.R - 8#64 + BitVec.ofNat 64 (o + 8) := by simpa using c.slot_add o 0
+  refine ⟨(H.roOk _ hq).2.1, by rw [e8]; exact H.stack.2.2 _ hq, ?_, H1.wconsts.2.2.2.2.2.2⟩
+  rw [hrdi, hsl]
+  exact (E3.sub_apart hnw (by omega) (by decide) (H.ro _ hFr _ hq)).symm
 
 end
 
