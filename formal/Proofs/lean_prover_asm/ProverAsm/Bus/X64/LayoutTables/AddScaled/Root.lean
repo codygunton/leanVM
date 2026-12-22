@@ -12,7 +12,9 @@ public meta import Bridge.ProverX64V3Clmul.Code.Verifier.FormAddScaled
 # `Form::add_scaled`: the search's start
 
 With the key's clone made (`kc3`, `k0`), `self`'s root: a tree's starts the search at its root
-(`to_sn`).
+(`to_sn`); an empty `self` asks `malloc(544)` for one (`to_er`). The steps `kc3_step` (after the key's
+`memcpy`; a key of length `2^64 - 1`, which no `Vec` has, never reaches `v`) and `k0_step` (an empty key,
+the clone the dangling `8`).
 -/
 
 namespace ProverAsm.Bus.X64.LayoutTables.AddScaled
@@ -32,6 +34,9 @@ def σroot (σ28 : List (Nat × Sym)) : List (Nat × Sym) := (30, .load 5 0 8) :
 
 /-- `self`'s root word nonzero. -/
 def cRoot : SBool := .cmp .eq .W64 (.bin .and .W64 (.load 5 0 8) (.load 5 0 8)) (.lit 0)
+
+sym_walk wKc3 := run code jt cuts kc3.i kc3.S
+sym_walk wK0 := run code jt cuts k0.i k0.S
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
@@ -247,6 +252,58 @@ theorem to_er {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr : Sr + 368 ≤ S) (hpre 
       σ', by rw [g39]; exact hW2, hCl', fun b hb => ?_⟩⟩
     rw [g39] at hb
     exact (List.mem_cons.mp hb).elim (fun e => e ▸ hnb) (hxs b)
+
+/-- **After the key's `memcpy`**: `self`'s root starts the search, or an empty `self` asks
+`malloc(544)` for one. -/
+theorem kc3_step (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr : Sr + 368 ≤ S)
+    (hpre : AddScaledPre rt S σ0 f g tf tg m0)
+    (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) kc3 (PCl rt σ0 m0 f g tf tg) g' st) :
+    Eventually (step1 Host.exe) (fun st' =>
+      (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) er (PEr rt σ0 m0 f g tf tg false) g'' st') ∨
+      ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (sn 544) (PSn rt σ0 m0 f g tf tg) g'' st') st := by
+  have hS : 368 ≤ S := by omega
+  have hc : Std0 kc3 = true := by decide +kernel
+  refine At2.walk hp hA (cuts := cuts) (jt := jt) wKc3 ⟨trivial, rfl, trivial, trivial⟩ ?_
+  refine ⟨fun st' ⟨_, hcd, _⟩ => ?_, fun st' ⟨hm, hcd, hpc⟩ => ?_, fun st' ⟨hm, hcd, hpc⟩ => ?_, trivial⟩
+  · -- the key's length `2^64 - 1`: more than its buffer's capacity
+    exfalso
+    obtain ⟨_, _, _, kb, m, _, _, _, _, hG, _, hCl, _⟩ := hA.p
+    have hV := hG.2.2.2.1.1.1
+    have h1 : CmpOp.apply .eq .W64 (g' 29) (BitVec.ofNat 64 18446744073709551615) = true := hcd.1
+    rw [eq64, beq_iff_eq] at h1
+    have hlen : m.length = 18446744073709551615 := by rw [← hCl.1, h1]; rfl
+    have hlt : m.length < 2 ^ 63 := Nat.lt_of_le_of_lt hV.2.2.2.1 hV.2.2.2.2.1
+    rw [hlen] at hlt
+    exact absurd hlt (by decide)
+  · exact (to_er hmal hSr hpre hA hc rfl hA.p (σ28 := []) (fun q hq => by cases hq) rfl hm hpc
+      (by heavy_decide) (by heavy_decide) (by heavy_decide) (by heavy_decide) (by heavy_decide) hcd.2.1).mono
+      fun _ h => .inl h
+  · exact .done _ (.inr ⟨_, to_sn hpre hS hA hc hA.p (σ28 := []) (fun q hq => by cases hq) rfl hm hpc
+      (by heavy_decide) (by heavy_decide) (by heavy_decide) hcd.1⟩)
+
+/-- **An empty key**: the clone the dangling `8` (28); `self`'s root starts the search, or an empty
+`self` asks `malloc(544)` for one. -/
+theorem k0_step (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr : Sr + 368 ≤ S)
+    (hpre : AddScaledPre rt S σ0 f g tf tg m0)
+    (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) k0 (PK0 rt σ0 m0 f g tf tg) g' st) :
+    Eventually (step1 Host.exe) (fun st' =>
+      (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) er (PEr rt σ0 m0 f g tf tg false) g'' st') ∨
+      ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (sn 544) (PSn rt σ0 m0 f g tf tg) g'' st') st := by
+  have hS : 368 ≤ S := by omega
+  have hc : Std0 k0 = true := by decide +kernel
+  obtain ⟨hP, h29⟩ := hA.p
+  -- the key empty: its clone the dangling `8`
+  have h8 : g' 28 = 8#64 := by
+    obtain ⟨_, _, _, _, m, _, _, _, _, _, _, hCl, _⟩ := hP
+    have hm : m.length = 0 := by rw [← hCl.1, h29]; rfl
+    exact hCl.2.2.2.1 (List.eq_nil_of_length_eq_zero hm)
+  refine At2.walk hp hA (cuts := cuts) (jt := jt) wK0 ⟨rfl, trivial, trivial⟩ ?_
+  refine ⟨fun st' ⟨hm, hcd, hpc⟩ => ?_, fun st' ⟨hm, hcd, hpc⟩ => ?_, trivial⟩
+  · exact (to_er hmal hSr hpre hA hc rfl hP (σ28 := [(28, .lit 8)]) (fun q hq => by rw [List.mem_singleton.mp hq])
+      ((show gOf _ _ 28 = 8#64 from rfl).trans h8.symm) hm hpc (by heavy_decide) (by heavy_decide) (by heavy_decide) (by heavy_decide) (by heavy_decide)
+      hcd.1).mono fun _ h => .inl h
+  · exact .done _ (.inr ⟨_, to_sn hpre hS hA hc hP (σ28 := [(28, .lit 8)]) (fun q hq => by rw [List.mem_singleton.mp hq])
+      ((show gOf _ _ 28 = 8#64 from rfl).trans h8.symm) hm hpc (by heavy_decide) (by heavy_decide) (by heavy_decide) hcd.1⟩)
 
 end
 

@@ -11,7 +11,8 @@ public meta import Bridge.ProverX64V3Clmul.Code.Verifier.FormAddScaled
 # `Form::add_scaled`: the key scan's walks
 
 The walks of `sk i` (`i ≤ 11`) and `sw i` (`i ≤ 10`), and their steps: `Keys`' `sk_gen` and `sw_gen`,
-their edge checks decided on the walk here. (`sw 11` is never reached: `PSw 11` asks for a twelfth key.)
+their edge checks decided on the walk here. `sk 12` and `sw 11` are never reached (`no_sk12`, `no_sw11`):
+they ask for a twelfth key, and a node has at most eleven (`keys_le`).
 -/
 
 namespace ProverAsm.Bus.X64.LayoutTables.AddScaled
@@ -52,6 +53,28 @@ sym_walk wSw10 := run code jt cuts (sw 544 10).i (sw 544 10).S
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
   {m0 : MachineData} {g' : Nat → BitVec 64} {st : MachineState}
+
+/-- **A node of the search has at most eleven keys.** -/
+theorem keys_le {t : Node} {h kk : Nat} {kb : Buf} {m : List Nat} {c : LeanVM.Parameters.E} {T : Node} {H : Nat}
+    {ctx : Path} {nd : Node} {hl : Nat} {d : MachineData}
+    (hs : Search rt σ0 m0 f g tf tg t h kk kb m c T H ctx nd hl g' d) : nd.keys.length ≤ 11 := by
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, hn, -⟩ := hs
+  obtain ⟨a, ks, es⟩ := nd
+  rw [NodeAt.eq_def] at hn
+  exact hn.1
+
+/-- `sk 12` is never reached: its key twelve is past a node's eleven. -/
+theorem no_sk12 {d : MachineData} : ¬PSk rt σ0 m0 f g tf tg 12 g' d := by
+  rintro ⟨_, _, _, _, _, _, _, _, _, _, hs, hsc⟩
+  have := keys_le hs
+  have := hsc.1
+  omega
+
+/-- `sw 11` is never reached: its key eleven is past a node's eleven. -/
+theorem no_sw11 {d : MachineData} : ¬PSw rt σ0 m0 f g tf tg 11 g' d := by
+  rintro ⟨_, _, _, _, _, _, _, _, _, _, hs, -, hi, -⟩
+  have := keys_le hs
+  omega
 
 theorem sk0_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (sk 544 0) (PSk rt σ0 m0 f g tf tg 0) g' st) :
