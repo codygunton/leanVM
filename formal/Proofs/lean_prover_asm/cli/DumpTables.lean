@@ -1,5 +1,6 @@
 import Bridge.ProverAsm.Statement.Keccak.Contracts
 import Bridge.ProverAsm.Statement.Commit.X64
+import Bridge.ProverAsm.Statement.Glue.Announce
 import Bridge.ProverAsm.Statement.Whir.X64
 import Bridge.ProverAsm.Statement.Bus.Layout
 
@@ -33,6 +34,7 @@ def main : IO UInt32 := do
   dump "transformTables" Commit.X64.transformTables
   dump "commitTables" Commit.X64.commitTables
   dump "oodTables" Commit.X64.oodTables
+  dump "announceTables" Glue.announceTables
   dump "foldRowsTables" Whir.X64.foldRowsTables
   dump "recTables" Whir.X64.recTables
   dump "openTables" Whir.X64.openTables
