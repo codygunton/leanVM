@@ -10,7 +10,8 @@ public import ProverAsm.Model.KeccakGkr.Clmul.Words
 The vector kernels' lanes are `xor`s of carry-less products (`clmul`, the low word, and
 `clmulhi`, the high word) of the loaded words and of such products: Karatsuba's products of sums,
 a reduction's product of a product. Both products are linear in each factor and symmetric, so a
-value is a `xor` of products of atoms (`form`): `form` distributes the products over the `xor`s and
+value is a `xor` of products of atoms (`form`; `checkA`'s `atoms` are kept whole, so that a run's
+shared intermediate values need not be expanded again): `form` distributes the products over the `xor`s and
 cancels equal terms (`toggle`, up to the order of a product's factors, `teq`). `check a b`: the
 forms of `a` and `b` cancel, so the values agree in every environment (`eval_eq_of_check`). It
 turns a symbolic run's lanes, in the order the compiler computes them, into the model's, in its
@@ -52,20 +53,32 @@ def xorF (f g : Form) : Form := g.foldl (fun acc t ↦ toggle t acc) f
 def mulF (o : BinOp) (f g : Form) : Form :=
   f.foldl (fun acc t ↦ g.foldl (fun acc u ↦ toggle (.bin o .W64 t u) acc) acc) []
 
-/-- **A value's form**: `xor`s and products distributed, zero the empty form; a word rebuilt from
-its two dwords (`join32` of `halfLane`s, as `vpshufd` leaves a whole qword) is the word. -/
-def form : Sym → Form
+/-- **A value's form**, the terms in `atoms` kept whole: `xor`s and products distributed, zero the
+empty form; a word rebuilt from its two dwords (`join32` of `halfLane`s, as `vpshufd` leaves a whole
+qword) is the word. -/
+def form (atoms : List Sym) : Sym → Form
   | .lit 0 => []
-  | .bin .xor .W64 a b => xorF (form a) (form b)
-  | .bin .clmul .W64 a b => mulF .clmul (form a) (form b)
-  | .bin .clmulhi .W64 a b => mulF .clmulhi (form a) (form b)
+  | .bin .xor .W64 a b =>
+    xorF (if a ∈ atoms then [a] else form atoms a) (if b ∈ atoms then [b] else form atoms b)
+  | .bin .clmul .W64 a b =>
+    mulF .clmul (if a ∈ atoms then [a] else form atoms a) (if b ∈ atoms then [b] else form atoms b)
+  | .bin .clmulhi .W64 a b =>
+    mulF .clmulhi (if a ∈ atoms then [a] else form atoms a)
+      (if b ∈ atoms then [b] else form atoms b)
   | .bin .or .W64 (.un .trunc .W32 a) (.bin .shl .W64 (.bin .shr .W64 b (.lit 32)) (.lit 32)) =>
-    if a = b then form a
+    if a = b then (if a ∈ atoms then [a] else form atoms a)
     else [.bin .or .W64 (.un .trunc .W32 a) (.bin .shl .W64 (.bin .shr .W64 b (.lit 32)) (.lit 32))]
   | s => [s]
 
+/-- A value's form, itself an atom when it is one. -/
+def formTop (atoms : List Sym) (s : Sym) : Form := if s ∈ atoms then [s] else form atoms s
+
+/-- **The check**, the terms in `atoms` kept whole: the two forms cancel. -/
+def checkA (atoms : List Sym) (a b : Sym) : Bool :=
+  (xorF (formTop atoms a) (formTop atoms b)).isEmpty
+
 /-- **The check**: the two forms cancel. -/
-def check (a b : Sym) : Bool := (xorF (form a) (form b)).isEmpty
+def check (a b : Sym) : Bool := checkA [] a b
 
 /-! ## Soundness -/
 
@@ -193,30 +206,54 @@ theorem fval_mulF {o : BinOp} (ho : isMul o = true) (f g : Form) :
       rw [List.foldl_cons, ih, inner, fval_cons, apply_mul_xor_left ho, BitVec.xor_assoc]
   rw [mulF, outer, show fval env [] = 0#64 from rfl, BitVec.zero_xor]
 
+theorem fval_single (s : Sym) : fval env [s] = s.eval env := by
+  rw [fval_cons, show fval env [] = 0#64 from rfl, BitVec.xor_zero]
+
 /-- **A value's form has its value.** -/
-theorem fval_form (s : Sym) : fval env (form s) = s.eval env := by
-  induction s using form.induct with
+theorem fval_form (atoms : List Sym) (s : Sym) : fval env (form atoms s) = s.eval env := by
+  have top : ∀ x, fval env (form atoms x) = x.eval env →
+      fval env (if x ∈ atoms then [x] else form atoms x) = x.eval env := fun x h ↦ by
+    split
+    · exact fval_single env x
+    · exact h
+  induction s using form.induct atoms with
   | case1 => rfl
-  | case2 a b iha ihb => rw [form, fval_xorF, iha, ihb]; rfl
-  | case3 a b iha ihb => rw [form, fval_mulF env rfl, iha, ihb]; rfl
-  | case4 a b iha ihb => rw [form, fval_mulF env rfl, iha, ihb]; rfl
-  | case5 b ih =>
-    simp only [form, ↓reduceIte]
+  | case2 a b iha ihb => rw [form, fval_xorF, top a iha, top b ihb]; rfl
+  | case3 a b iha ihb => rw [form, fval_mulF env rfl, top a iha, top b ihb]; rfl
+  | case4 a b iha ihb => rw [form, fval_mulF env rfl, top a iha, top b ihb]; rfl
+  | case5 b hb =>
+    simp only [form, hb, ↓reduceIte]
+    rw [fval_single, Sym.eval, Sym.eval, Sym.eval, Sym.eval, Sym.eval, Sym.eval]
+    exact (join_halves _).symm
+  | case6 b hb ih =>
+    simp only [form, hb, ↓reduceIte]
     rw [ih, Sym.eval, Sym.eval, Sym.eval, Sym.eval, Sym.eval, Sym.eval]
     exact (join_halves _).symm
-  | case6 a b h =>
+  | case7 a b h =>
     simp only [form, h, ↓reduceIte]
-    rw [fval_cons, show fval env [] = 0#64 from rfl, BitVec.xor_zero]
-  | case7 s h1 h2 h3 h4 h5 =>
-    rw [form.eq_6 s h1 h2 h3 h4 h5, fval_cons, show fval env [] = 0#64 from rfl, BitVec.xor_zero]
+    exact fval_single env _
+  | case8 s h1 h2 h3 h4 h5 =>
+    rw [form.eq_6 atoms s h1 h2 h3 h4 h5]
+    exact fval_single env s
+
+theorem fval_formTop (atoms : List Sym) (s : Sym) : fval env (formTop atoms s) = s.eval env := by
+  unfold formTop
+  split
+  · exact fval_single env s
+  · exact fval_form env atoms s
 
 /-- **A successful check makes the values equal.** -/
-theorem eval_eq_of_check {a b : Sym} (h : check a b = true) : a.eval env = b.eval env := by
-  have h0 : fval env (xorF (form a) (form b)) = 0#64 := by
+theorem eval_eq_of_checkA {atoms : List Sym} {a b : Sym} (h : checkA atoms a b = true) :
+    a.eval env = b.eval env := by
+  have h0 : fval env (xorF (formTop atoms a) (formTop atoms b)) = 0#64 := by
     rw [List.isEmpty_iff.1 h]; rfl
-  rw [fval_xorF, fval_form, fval_form] at h0
+  rw [fval_xorF, fval_formTop, fval_formTop] at h0
   have := congrArg (· ^^^ b.eval env) h0
   simpa only [BitVec.xor_assoc, BitVec.xor_self, BitVec.xor_zero, BitVec.zero_xor] using this
+
+/-- **A successful check makes the values equal.** -/
+theorem eval_eq_of_check {a b : Sym} (h : check a b = true) : a.eval env = b.eval env :=
+  eval_eq_of_checkA env h
 
 end
 
