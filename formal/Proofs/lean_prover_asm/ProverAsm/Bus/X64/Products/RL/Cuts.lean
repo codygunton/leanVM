@@ -48,8 +48,8 @@ open R BIN
 
 /-- A cut of `RL`: `BIN.cutB`'s, the loop's words, the `ProverState`, then `rs` from own region 1. -/
 def cutL (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write := []) (rs : List (Nat × Nat) := [])
-    (al : List (Sym × Nat × Int) := []) (born : List Nat := []) : Cut2 :=
-  cutB i regs (wLoop ++ words) (psR ++ rs) (psA ++ al) (born := born)
+    (al : List (Sym × Nat × Int) := []) (ro born : List Nat := []) : Cut2 :=
+  cutB i regs (wLoop ++ words) (psR ++ rs) (psA ++ al) ro born
 
 /-- The round, in RBX. -/
 def rd : Reg64 × Sym := (.rbx, v 280)
@@ -72,7 +72,7 @@ def dx : Cut2 := cutL 5414 [rd]
 /-- The round point's pointer and length (`2192`, `2200`), the slot at its end (own region 1, born). -/
 def pu : Cut2 :=
   cutL 5420 [rd, (.r14, v 290)] [⟨8, 2192, 8, v 291⟩, ⟨8, 2200, 8, v 290⟩] [(292, 24)]
-    [(LayoutTables.Pair.slotAt 291 290, own 1, 0)] [own 1]
+    [(LayoutTables.Pair.slotAt 291 290, own 1, 0)] (born := [own 1])
 
 /-- After `eq_table` of the point's tail: R12 the tail, R14 its length, R15 `loBits`. -/
 def eqr : Cut2 := cutL 5454 [(.r12, v 293), (.r14, v 294), (.r15, v 295)]
@@ -82,6 +82,150 @@ def ft (t : Nat) : Cut2 := cutL 5485 [(.rbx, .lit (104 * t))]
 
 /-- The transcript part's stops: its cuts, the next ones, the panic `.LBB384_1109` (9091). -/
 def stopsA : List Nat := [5159, 5277, 5391, 5394, 5397, 5400, 5414, 5420, 5454, 5468, 5485, 6184, 9091]
+
+/-! ### The last round's fold of tree `t` (`tree.fold(challenge)`, `gkr.rs:911`)
+
+`leave_groups`, the new values' block (`__rust_alloc`, 24 bytes a value, `8` when empty), the
+identity's runs halved (`(lo - lo / 2, hi / 2)`, the empty ones dropped: a first loop to the first
+kept run, `malloc(64)`, a second loop pushing onto the `Vec` at `1472`, through
+`__rust_realloc`/`__rust_alloc` when full), `fold_scalar`'s windows (serial below `16384` values,
+else the `chunks_mut` job's dispatch), the four values left over, the old values' and runs' frees. -/
+
+/-- Tree `t`'s state's offset in the local area (`1808 + 104 t`). -/
+def tb (t : Nat) : Nat := 1808 + 104 * t
+
+/-- Tree `t`'s state. -/
+def tp (t : Nat) : Sym := .ptr 8 (tb t)
+
+/-- The values' length after `leave_groups` (304). -/
+def n : Sym := v 304
+
+/-- The values left over, `n & 4` (as the code computes it: on the low 32 bits). -/
+def rem : Sym := .bin .and .W32 (.un .trunc .W32 n) (.lit 4)
+
+/-- The groups of eight, `n / 8`. -/
+def q8 : Sym := .bin .shr .W64 n (.lit 3)
+
+/-- The folded values of the groups, `4 (n / 8)`. -/
+def half : Sym := .bin .mul .W64 q8 (.lit 4)
+
+/-- The folded values, `4 (n / 8) + (n & 4)`. -/
+def nn : Sym := .bin .add .W64 rem half
+
+/-- The new block's bytes, `24 nn` as `8 nn + 16 nn`. -/
+def nnB : Sym := .bin .add .W64 (.bin .mul .W64 nn (.lit 8)) (.bin .mul .W64 (.bin .mul .W64 nn (.lit 8)) (.lit 2))
+
+/-- The challenge's copy at 1216 (300 to 302). -/
+def wCh : List Write := [⟨8, 1216, 8, v 300⟩, ⟨8, 1224, 8, v 301⟩, ⟨8, 1232, 8, v 302⟩]
+
+/-- The state's values after `leave_groups`: capacity (327), pointer (326), length. -/
+def wV (t : Nat) : List Write := [⟨8, tb t, 8, v 327⟩, ⟨8, tb t + 8, 8, v 326⟩, ⟨8, tb t + 16, 8, n⟩]
+
+/-- The fold's words from the new block's size on. -/
+def wF (t : Nat) : List Write :=
+  wCh ++ wV t ++ [⟨8, 40, 8, rem⟩, ⟨8, 96, 8, nn⟩, ⟨8, 464, 8, half⟩, ⟨8, 128, 8, q8⟩, ⟨8, 160, 8, n⟩,
+    ⟨8, 56, 8, .lit (104 * t)⟩]
+
+/-- From the runs' loops on: the runs' `Vec`'s address, the state, the new block (303). -/
+def wFj (t : Nat) : List Write :=
+  wF t ++ [⟨8, 1440, 8, .ptr 8 (tb t + 72)⟩, ⟨8, 224, 8, tp t⟩, ⟨8, 48, 8, v 303⟩]
+
+/-- From the fold on: the halved runs' `Vec` at 1472 (317, 315, 316: capacity, pointer, length) and
+`fold_scalar`'s environment (2128: the runs and the state with the challenge; 2448 its address). -/
+def wJ (t : Nat) : List Write :=
+  wFj t ++ [⟨8, 1472, 8, v 317⟩, ⟨8, 1480, 8, v 315⟩, ⟨8, 1488, 8, v 316⟩, ⟨8, 1680, 8, tp t⟩,
+    ⟨8, 1688, 8, .ptr 8 1216⟩, ⟨8, 2128, 8, .ptr 8 1472⟩, ⟨8, 2136, 8, .ptr 8 1680⟩,
+    ⟨8, 2448, 8, .ptr 8 2128⟩]
+
+/-- After `leave_groups`: R14 the state. -/
+def lg (t : Nat) : Cut2 := cutL 5495 [(.rbx, .lit (104 * t)), (.r14, tp t)] (wCh ++ wV t)
+
+/-- After `__rust_alloc` of the new block: RAX it (303), R15 its bytes. -/
+def al (t : Nat) : Cut2 := cutL 5514 [(.rax, v 303), (.r14, tp t), (.r15, nnB)] (wF t)
+
+/-- The block (303, or the dangling `8`) in R12. -/
+def j613 (t : Nat) : Cut2 := cutL 5520 [(.r12, v 303), (.r14, tp t)] (wF t)
+
+/-- The first runs' loop's head (`.LBB384_614`): RAX the bytes left (305), RCX the run (306), RDX
+the end (307). -/
+def h1 (t : Nat) : Cut2 := cutL 5529 [(.rax, v 305), (.rcx, v 306), (.rdx, v 307), (.r12, v 303)] (wFj t)
+
+/-- Its body: the run (own region 1, read-only). -/
+def b1 (t : Nat) : Cut2 :=
+  cutL 5532 [(.rax, v 305), (.rcx, .ptr (own 1) 0), (.rdx, v 307), (.r12, v 303)] (wFj t) [(306, 16)]
+    (ro := [own 1])
+
+/-- The first kept run (311, 312) and the next (313), the end at 336 (314). -/
+def kR : List (Reg64 × Sym) := [(.r14, v 311), (.r15, v 312), (.rbx, v 313), (.r12, v 303)]
+
+/-- After `malloc(64)`: RAX the runs' block (310). -/
+def pm (t : Nat) : Cut2 := cutL 5546 ((.rax, v 310) :: kR) (wFj t ++ [⟨8, 336, 8, v 314⟩])
+
+/-- The block (own region 1, born). -/
+def bk (t : Nat) : Cut2 :=
+  cutL 5548 ((.rax, .ptr (own 1) 0) :: kR) (wFj t ++ [⟨8, 336, 8, v 314⟩]) [(310, 64)] (born := [own 1])
+
+/-- The runs' `Vec` being built: RAX its pointer (315), RDI its length (316), RSI its capacity (317). -/
+def vR : List (Reg64 × Sym) := [(.rax, v 315), (.rdi, v 316), (.rsi, v 317), (.rdx, v 314)]
+
+/-- The second runs' loop's head (`.LBB384_618`): RBX the run (318). -/
+def h2 (t : Nat) : Cut2 := cutL 5553 ((.rbx, v 318) :: vR) (wFj t ++ [⟨8, 336, 8, v 314⟩])
+
+/-- Its body: the run (own region 1, read-only). -/
+def b2 (t : Nat) : Cut2 :=
+  cutL 5556 ((.rbx, .ptr (own 1) 0) :: vR) (wFj t ++ [⟨8, 336, 8, v 314⟩]) [(318, 16)] (ro := [own 1])
+
+/-- The run to push (321, 322) and the next (323). -/
+def pR : List (Reg64 × Sym) := [(.r12, v 321), (.r15, v 322), (.r14, v 323)]
+
+/-- After the growth (`__rust_realloc` back at 5590, `__rust_alloc` at 5595): RAX the new pointer
+(319), RBX the new capacity (320); the old pointer, capacity, length and the new size kept. -/
+def gr (t i : Nat) : Cut2 :=
+  cutL i ([(.rax, v 319), (.rbx, v 320)] ++ pR)
+    (wFj t ++ [⟨8, 336, 8, v 314⟩, ⟨8, 2856, 8, v 315⟩, ⟨8, 2872, 8, v 317⟩, ⟨8, 2848, 8, v 316⟩,
+      ⟨8, 2840, 8, .bin .shl .W64 (v 320) (.lit 4)⟩])
+
+/-- The push (`.LBB384_627`): the slot at the pointer plus `16 ·` the length (own region 1, born). -/
+def st (t : Nat) : Cut2 :=
+  cutL 5601 (vR ++ pR) (wFj t ++ [⟨8, 336, 8, v 314⟩]) [(324, 16)]
+    [(.bin .add .W64 (v 315) (.bin .shl .W64 (v 316) (.lit 4)), own 1, 0)] (born := [own 1])
+
+/-- The runs' join (`.LBB384_630`). -/
+def jn (t : Nat) : Cut2 := cutL 5616 [(.rax, v 315), (.rsi, v 317), (.rdi, v 316), (.r12, v 303)] (wFj t)
+
+/-- The fold's registers: the state, the block, the folded values of the groups, `n`. -/
+def fR (t : Nat) : List (Reg64 × Sym) := [(.rbx, tp t), (.r12, v 303), (.r14, half), (.r15, n)]
+
+/-- After the serial `fold_scalar` window (5658), and the fold's join (`.LBB384_679`, 5897). -/
+def sr (t i : Nat) : Cut2 := cutL i (fR t) (wJ t)
+
+/-- The values left over's index, `n & !7` (as the code computes it, by `2^59 - 8`). -/
+def idx : Sym := .bin .and .W64 n (.lit 576460752303423480)
+
+/-- `3 x`, as the code computes it. -/
+def x3 (x : Sym) : Sym := .bin .add .W64 x (.bin .mul .W64 x (.lit 2))
+
+/-- The four values left over (`.LBB384_679`'s tail, 5914): the old ones at `idx` (own region 1,
+read-only), the new ones' slots at `half` (own region 2, born); RDI, RDX, RAX the next indices. -/
+def vt (t : Nat) : Cut2 :=
+  cutL 5914 (fR t |>.filter (·.1 != .r15) |>.append [(.r15, idx), (.rdi, .bin .add .W64 idx (.lit 1)),
+      (.rdx, .bin .add .W64 idx (.lit 2)), (.rax, .bin .add .W64 idx (.lit 3))]) (wJ t) [(328, 96), (329, 96)]
+    [(.bin .add .W64 (v 326) (.bin .mul .W64 (x3 idx) (.lit 8)), own 1, 0),
+      (.bin .add .W64 (v 303) (.bin .mul .W64 (x3 half) (.lit 8)), own 2, 0)] [own 1] [own 2]
+
+/-- After the old values' `free` (`.LBB384_690`, 6062). -/
+def fr1 (t : Nat) : Cut2 := cutL 6062 [(.rbx, tp t), (.r12, v 303)] (wJ t)
+
+/-- After the old runs' `free` (6077): the new values' header and the runs' `Vec` at 672. -/
+def fr2 (t : Nat) : Cut2 :=
+  cutL 6077 [] ((wJ t).filter (fun w => w.off != tb t && w.off != tb t + 8 && w.off != tb t + 16) ++ [⟨8, tb t, 8, nn⟩, ⟨8, tb t + 8, 8, v 303⟩, ⟨8, tb t + 16, 8, nn⟩,
+    ⟨8, 672, 8, v 317⟩, ⟨8, 680, 8, v 315⟩, ⟨8, 688, 8, v 316⟩])
+
+/-- The fold's stops: its cuts, the next tree's, `RL`'s head, `CH`'s entry, the panics. -/
+def stopsF : List Nat :=
+  [5159, 2689, 5485, 5495, 5514, 5520, 5529, 5532, 5546, 5548, 5553, 5556, 5590, 5595, 5601, 5616, 5658,
+    5897, 5914, 6062, 6077, 9046, 9063, 9074, 9081, 9175, 9190, 9203, 9208, 9211, 9214, 9216, 9221, 9225, 9228,
+    9230, 9241, 9276, 8794]
 
 /-- `CH`'s round point's block and length (`2192(%rsp)` and `2200(%rsp)`; ghosts 281, 282). -/
 def rpR : List (Reg64 × Sym) := [(.rbx, v 281), (.r14, v 282)]
