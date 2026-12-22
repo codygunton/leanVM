@@ -88,25 +88,40 @@ theorem page_mem {pg : Nat → BitVec 64} {n k : Nat} (hk : k < pageCells * n) :
 place in `d'`: the `Mem` with those cells. -/
 theorem MemFullAt.agree_cells (H : MemFullAt d ma h x) (hD : Disjoint ((ma, memBytes) :: h.blocks x))
     (hE : h.t.mask = 0 → NoWrap h.ctrl 16 ∧ BytesAt d h.ctrl (List.replicate 16 0xFF))
-    (hEp : h.t.mask = 0 → ∀ q ∈ pageRegs h.pg x.pages, Apart h.ctrl 16 q.1 q.2)
-    (hag : ∀ p, memFoot ma h x p → ¬ InRegions (pageRegs h.pg x.pages) p → d'.get? p = d.get? p)
+    (hEp : h.t.mask = 0 → ∀ q ∈ (ma, memBytes) :: pageRegs h.pg x.pages, Apart h.ctrl 16 q.1 q.2)
+    (hag : ∀ p, memFoot ma h x p → ¬ InRegions (pageRegs h.pg x.pages) p →
+      ¬ InRange (ma + 760#64) 4 p → d'.get? p = d.get? p)
     {cells' : Nat → Cell}
     (hcells : ∀ k < pageCells * x.pages, CellAt d' (cellAddr h.pg k) (cells' k))
     (hfresh : ∀ k, pageCells * x.pages ≤ k → cells' k = Cell.unwritten)
-    (hlinked : ∀ k, (cells' k).state = .linked → k < x.used) :
-    MemFullAt d' ma h { x with cells := cells' } := by
-  -- A region of the `Mem` but its pages agrees.
-  have agR : ∀ r ∈ (ma, memBytes) :: h.rest x, AgreeAt d d' r.1 r.2 := fun r hr ↦
-    AgreeAt.of_inRange fun p hp ↦ by
-      have hr' : r ∈ (ma, memBytes) :: h.blocks x := by
-        rcases List.mem_cons.mp hr with rfl | hr
-        · exact List.mem_cons_self
-        · exact List.mem_cons_of_mem _ ((h.blocks_perm x).mem_iff.mpr (List.mem_append_right _ hr))
-      refine hag p (.inl ⟨r, hr', hp⟩) fun ⟨q, hq, hpq⟩ ↦ ?_
-      exact not_inRange_of_apart' (hD.1 q (List.mem_cons_of_mem _ ((h.blocks_perm x).mem_iff.mpr
-        (List.mem_append_left _ hq)))) (hD.1 r hr') (pages_apart hD hq hr) hpq hp
-  have agM : AgreeAt d d' ma memBytes := agR _ List.mem_cons_self
-  have agB : ∀ b ∈ h.rest x, AgreeAt d d' b.1 b.2 := fun b hb ↦ agR b (List.mem_cons_of_mem _ hb)
+    (hlinked : ∀ k, (cells' k).state = .linked → k < x.used)
+    {cnt : Nat} (hcnt : WordAt d' (ma + 760#64) 4 cnt) :
+    MemFullAt d' ma h { x with cells := cells', counts := cnt } := by
+  have hnwM : NoWrap ma memBytes := hD.1 _ List.mem_cons_self
+  have restB : ∀ {r}, r ∈ h.rest x → r ∈ h.blocks x := fun hr ↦
+    (h.blocks_perm x).mem_iff.mpr (List.mem_append_right _ hr)
+  have pageB : ∀ {q}, q ∈ pageRegs h.pg x.pages → q ∈ (ma, memBytes) :: h.blocks x := fun hq ↦
+    List.mem_cons_of_mem _ ((h.blocks_perm x).mem_iff.mpr (List.mem_append_left _ hq))
+  -- A byte of a region of the `Mem` but its pages is not a page's.
+  have notPage : ∀ r ∈ (ma, memBytes) :: h.rest x, ∀ p, InRange r.1 r.2 p →
+      ¬ InRegions (pageRegs h.pg x.pages) p := fun r hr p hp ⟨q, hq, hpq⟩ ↦
+    not_inRange_of_apart' (hD.1 q (pageB hq)) (hD.1 r (by
+      rcases List.mem_cons.mp hr with rfl | hr
+      · exact List.mem_cons_self
+      · exact List.mem_cons_of_mem _ (restB hr))) (pages_apart hD hq hr) hpq hp
+  have hc760 : ∀ {p}, InRange (ma + 760#64) 4 p → InRange ma memBytes p := fun hc ↦
+    inRange_of_off (o := 760) (k := 4) hnwM (by decide) hc
+  have agB : ∀ b ∈ h.rest x, AgreeAt d d' b.1 b.2 := fun b hb ↦ AgreeAt.of_inRange fun p hp ↦
+    hag p (.inl ⟨b, List.mem_cons_of_mem _ (restB hb), hp⟩)
+      (notPage b (List.mem_cons_of_mem _ hb) p hp) fun hc ↦
+      not_inRange_of_apart' hnwM (hD.1 b (List.mem_cons_of_mem _ (restB hb)))
+        ((List.pairwise_cons.mp hD.2).1 b (restB hb)) (hc760 hc) hp
+  have agM : AgreeAt d d' ma 760 := AgreeAt.of_inRange fun p hp ↦ by
+    have hp' : InRange ma memBytes p := inRange_of_off (o := 0) (k := 760) hnwM (by decide)
+      (by simpa using hp)
+    exact hag p (.inl ⟨_, List.mem_cons_self, hp'⟩) (notPage _ List.mem_cons_self p hp') fun hc ↦
+      not_both_off (o := 0) (k := 760) (o' := 760) (k' := 4) hnwM (by decide) (by decide)
+        (.inl le_rfl) (by simpa using hp) hc
   have hM := H.mem
   -- The links' control bytes and full buckets.
   have tLinks : AgreeAt d d' h.ctrl (h.t.mask + 16) ∧
@@ -116,10 +131,10 @@ theorem MemFullAt.agree_cells (H : MemFullAt d ma h x) (hD : Disjoint ((ma, memB
         32 * (h.t.mask + 1) + h.t.mask + 1 + 16) (by
         simp [MemHdrs.rest, ProverAsm.Runtime.HashTable.block, hm, ctrlOff_of_dvd (show 32 % 16 = 0
           by decide)]))
-      fun hm ↦ ⟨AgreeAt.of_inRange fun p hp ↦ hag p (.inr ⟨hm, hp⟩) fun ⟨q, hq, hpq⟩ ↦
-          not_inRange_of_apart' (hE hm).1
-            (hD.1 q (List.mem_cons_of_mem _ ((h.blocks_perm x).mem_iff.mpr
-              (List.mem_append_left _ hq)))) (hEp hm q hq) hp hpq,
+      fun hm ↦ ⟨AgreeAt.of_inRange fun p hp ↦ hag p (.inr ⟨hm, hp⟩)
+          (fun ⟨q, hq, hpq⟩ ↦ not_inRange_of_apart' (hE hm).1 (hD.1 q (pageB hq))
+            (hEp hm q (List.mem_cons_of_mem _ hq)) hp hpq)
+          fun hc ↦ not_inRange_of_apart' (hE hm).1 hnwM (hEp hm _ List.mem_cons_self) hp (hc760 hc),
         static_ctrl (hE hm).2 hM.links.hdr.ctrlBytes⟩
   obtain ⟨lvh, hlv, hlvh⟩ := H.linkVecs
   have hvecs : VecsAgree d d' h.ctrl h.t := fun i hi hf v hv ↦ by
@@ -143,7 +158,7 @@ theorem MemFullAt.agree_cells (H : MemFullAt d ma h x) (hD : Disjoint ((ma, memB
         hvecs
       used := wAgreeLit 736 hM.used agM (by decide)
       usedLe := hM.usedLe
-      counts := wAgreeLit 760 hM.counts agM (by decide) }
+      counts := hcnt }
     fresh := hfresh
     linkedLt := hlinked
     linksGen := SegWalk.GenTableAt.agree H.linksGen
@@ -166,7 +181,7 @@ theorem MemFullAt.agree_cells (H : MemFullAt d ma h x) (hD : Disjoint ((ma, memB
 with cell `c` `y`. -/
 theorem MemFullAt.setCell (H : MemFullAt d ma h x) (hD : Disjoint ((ma, memBytes) :: h.blocks x))
     (hE : h.t.mask = 0 → NoWrap h.ctrl 16 ∧ BytesAt d h.ctrl (List.replicate 16 0xFF))
-    (hEp : h.t.mask = 0 → ∀ q ∈ pageRegs h.pg x.pages, Apart h.ctrl 16 q.1 q.2)
+    (hEp : h.t.mask = 0 → ∀ q ∈ (ma, memBytes) :: pageRegs h.pg x.pages, Apart h.ctrl 16 q.1 q.2)
     {c : Nat} (hc : c < pageCells * x.pages)
     (hag : ∀ p, ¬ InRange (cellAddr h.pg c) 32 p → d'.get? p = d.get? p)
     {y : Cell} (hy : CellAt d' (cellAddr h.pg c) y) (hyl : y.state = .linked → c < x.used) :
@@ -174,8 +189,14 @@ theorem MemFullAt.setCell (H : MemFullAt d ma h x) (hD : Disjoint ((ma, memBytes
   have hnwP : ∀ k < pageCells * x.pages, NoWrap (h.pg (k / pageCells)) pageBytes := fun k hk ↦
     hD.1 _ (List.mem_cons_of_mem _ ((h.blocks_perm x).mem_iff.mpr
       (List.mem_append_left _ (page_mem hk))))
-  refine H.agree_cells hD hE hEp (fun p _ hp ↦ hag p fun hc' ↦ hp
+  have hnwM : NoWrap ma memBytes := hD.1 _ List.mem_cons_self
+  have hcnt : WordAt d' (ma + 760#64) 4 x.counts := wAgree0 H.mem.counts (AgreeAt.of_inRange
+    fun p hp ↦ hag p fun hc' ↦ not_inRange_of_apart' (hnwP c hc) hnwM
+      (pages_apart hD (page_mem hc) List.mem_cons_self) (cell_in_page (hnwP c hc) hc')
+      (inRange_of_off (o := 760) (k := 4) hnwM (by decide) hp)) le_rfl
+  refine H.agree_cells hD hE hEp (fun p _ hp _ ↦ hag p fun hc' ↦ hp
     ⟨_, page_mem hc, cell_in_page (hnwP c hc) hc'⟩) (fun k hk' ↦ ?_) (fun k hk ↦ ?_) (fun k hk ↦ ?_)
+    hcnt
   rotate_left
   · have hkc : k ≠ c := by omega
     simp only [hkc, ↓reduceIte]
