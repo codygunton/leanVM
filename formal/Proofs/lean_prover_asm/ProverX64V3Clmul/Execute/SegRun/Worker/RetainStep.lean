@@ -246,7 +246,7 @@ theorem blk_live {cc : Nat} {σ' : RtState} {bl : Nat → List Region} {cb sb : 
       NoWrap (cellTableBlock ctrl t0.mask).1 (cellTableBlock ctrl t0.mask).2 ∧
       (cellTableBlock ctrl t0.mask).2 < 2 ^ 63 := by
   have hsb : sb = [cellTableBlock ctrl t0.mask] := by
-    rcases hs with ⟨-, h0, -⟩ | h
+    rcases hs with ⟨-, h0, -⟩ | ⟨-, h⟩
     · exact absurd h0 hi
     · exact h
   have hm : cellTableBlock ctrl t0.mask ∈ sb ++ cb := by rw [hsb]; simp
