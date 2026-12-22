@@ -55,6 +55,17 @@ theorem wN_ok : callOk2 [] [] [] cN cT 6 wN.S0 limT [] [] = true ∧
     wN.S0.reg .rsp = some (.ptr 0 0) ∧ wN.S0.reg .rdi = some (.label inTaskLd) := by
   decide +kernel
 
+/-- **`wT`'s leaves**: the panics' calls (`S0` at 3866, `S2` at 3872) with RSP as at the start; the claim's own
+fold at 177 (`S1`), when the slices' capacity is `2^64 - 1`; `memcpy` of the slices to `cS` (`S3`): no result,
+the walk's writes in `dirtyC`, the callee's the slices' copy. RSP the callees' return slot, RDI `10280(%rsp)`,
+RSI the slices' buffer (ghost 25), RDX `1536`. -/
+theorem wT_ok : callOk2 [] [] [] cT cS 6 wT.S3 dirtyC [(0, 10288, 11824)] [] = true ∧
+    (cT.dirty ++ dirtyC ++ [(0, 10288, 11824)]).all (covered [] [] cT cS) = true ∧
+    writesWithin wT.S3 dirtyC = true ∧ wT.S3.reg .rsp = some (.ptr 0 0) ∧
+    wT.S3.reg .rdi = some (.ptr 0 10288) ∧ wT.S3.reg .rsi = some (.var 25) ∧
+    wT.S3.reg .rdx = some (.lit 1536) ∧ wT.S0.reg .rsp = some (.ptr 0 8) ∧ wT.S2.reg .rsp = some (.ptr 0 8) := by
+  decide +kernel
+
 end
 
 end ProverAsm.Whir.X64.Ring
