@@ -85,7 +85,7 @@ theorem HeapCore.ret_run (H : HeapCore rt S σ0 h t tb m0) {st : MachineState} (
     ⟨fun r hr ↦ H.constsOff r (List.mem_cons_of_mem _ hr),
       fun r hr ↦ H.heap.2.2.1.1 r (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hr)),
       (List.pairwise_cons.1 (List.pairwise_cons.1 H.heap.2.2.1.2).2).2⟩⟩, ?_, fun _ ↦ rfl,
-    fun p hp ↦ .inl hp⟩
+    H.offTable, fun p hp ↦ .inl hp⟩
   · refine ProverX64V3Clmul.Hints.IndexNewProof.rtPost_of_frame R.saved
       (F.mono (fun _ h ↦ h) fun _ h ↦ h.elim) fun p hp ↦ ?_
     rcases hp with hp | hp

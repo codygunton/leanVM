@@ -160,13 +160,14 @@ def FaultOut (d : DataMem) (out wp wl : BitVec 64) : Fault → Prop
   | _ => False
 
 /-- **The run's effect from the entry**, the `GPow` from `t` to `t'`: `GPowPost` with the budget's
-stack and the result's 48 bytes written, `bounded_dlog`'s table built at most, the runtime owning
-none of the run's writes but the `GPow`'s old blocks. -/
+stack and the result's 48 bytes written, `bounded_dlog`'s table built at most, the `GPow` and its
+blocks apart from the table and its blocks (`OffTable`), the runtime owning none of the run's writes
+but the `GPow`'s old blocks. -/
 def HeapRun [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (h : GPowHdr) (t t' : GPow)
     (tb : Option GPowHdr) (m m' : MachineData) : Prop :=
   ∃ σ' h' tb', GPowPost rt (budget S) σ σ' (gpOf m) h h' t t'
       (fun p ↦ InRange (reg m .rdi) 48 p ∨ TableMem tb' p) tb tb' m m' ∧
-    DlogTableAt σ' m'.dmem tb' ∧ TableStep tb tb' ∧
+    DlogTableAt σ' m'.dmem tb' ∧ TableStep tb tb' ∧ OffTable tb' ((gpOf m, gpowBytes) :: h'.blocks t') ∧
     ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ InRegions (h.blocks t) p
 
 open ProverAsm.Model.Execute (Mem heapBase) in
