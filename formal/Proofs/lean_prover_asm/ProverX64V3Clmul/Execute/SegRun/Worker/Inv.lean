@@ -35,8 +35,18 @@ def SegW (c : Call T) (c' : Nat) (q : BitVec 64) : Prop :=
 def doneBlocks (bl : Nat → List Region) (lo cc : Nat) : List Region :=
   (List.range' lo (cc - lo)).flatMap bl
 
-/-- **Between two segments**: segments `lo` to `cc - 1` done (`SegDone`), each `Some` output owning
-`bl c'`; the runtime at `σ'` with their blocks live; memory as at the entry but in `Heapish`, the
+/-- The cells segment `c'` owns (`Prediction.Owns`, `SegDone`'s), as bytes. -/
+def OwnedCells (c : Call T) (c' : Nat) (q : BitVec 64) : Prop :=
+  ∃ k, c.p.Owns (c.bs.getD c' 0) (c.bs.getD (c' + 1) 0) k ∧ InRange (cellAddr c.pg k) cellBytes q
+
+/-- **What the done segments' results read**: their slots and owned cells, their outs' blocks, the
+shared reads. A write elsewhere keeps them (`Between.keep`). -/
+def DoneFoot (c : Call T) (cc : Nat) (bl : Nat → List Region) (q : BitVec 64) : Prop :=
+  (∃ c', c.lo ≤ c' ∧ c' < cc ∧ (InRange (SegRun.slot c.E.base c') outBytes q ∨ OwnedCells c c' q)) ∨
+    InRegions (doneBlocks bl c.lo cc) q ∨ c.K.reads q
+
+/-- **Between two segments**: segments `lo` to `cc - 1` done, each `Some` output owning `bl c'`
+(`SegRan`); the runtime at `σ'` with their blocks live; memory as at the entry but in `Heapish`, the
 stack below the entry's RSP and the done segments' writes. -/
 structure Between [GPowTable T] [SharedGPowTable T] [Kraken.Labels] (c : Call T) (cc : Nat)
     (σ' : RtState) (bl : Nat → List Region) (d : MachineData) : Prop where
@@ -44,16 +54,23 @@ structure Between [GPowTable T] [SharedGPowTable T] [Kraken.Labels] (c : Call T)
   kept : Kept c.m0.dmem d.dmem
   frame : SameOutside c.m0.dmem d.dmem fun q =>
     c.fr.Heapish q ∨ scratch c.m0 (c.S + workerFrame) q ∨ ∃ c', c.lo ≤ c' ∧ c' < cc ∧ SegW c c' q
-  done : ∀ c', c.lo ≤ c' → c' < cc → SegDone c.plan c.s c.p c.bs c' c.E.base c.pg d.dmem
-  heap : ∀ c', c.lo ≤ c' → c' < cc → ∀ g : SegOut, SlotAt d.dmem (SegRun.slot c.E.base c') (some g) →
-    c.K.Heap d.dmem (SegRun.slot c.E.base c') (SegRun.slot c.E.base c' + 288#64) (SegRun.slot c.E.base c' + 560#64)
-      g.1 g.2.1 g.2.2 (bl c')
+  done : ∀ c', c.lo ≤ c' → c' < cc → SegRan c.K c.plan c.s c.p c.bs c' c.E.base c.pg (bl c') d.dmem
 
 end
 
 public section
 
 variable {T : Type}
+
+/-- A word whose bytes are unchanged. -/
+theorem wordAt_of_same {d d' : DataMem} {a : BitVec 64} {n v : Nat} (h : WordAt d a n v)
+    (he : ∀ i < n, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) :
+    WordAt d' a n v := by
+  refine ⟨fun i hi ↦ by rw [he i hi]; exact h.1 i hi, ?_⟩
+  rw [← h.2]
+  unfold wordOf
+  congr 1
+  exact List.map_congr_left fun i hi ↦ by rw [he i (List.mem_range.mp hi)]
 
 theorem mem_doneBlocks {bl : Nat → List Region} {lo cc : Nat} {b : Region} :
     b ∈ doneBlocks bl lo cc ↔ ∃ c', lo ≤ c' ∧ c' < cc ∧ b ∈ bl c' := by
@@ -81,7 +98,6 @@ theorem Between.start (he : c.Entry) : Between c c.lo c.σ (fun _ ↦ []) c.m0 w
   kept := Kept.refl _
   frame := SameOutside.refl _ _
   done _ h1 h2 := absurd h2 (by omega)
-  heap _ h1 h2 := absurd h2 (by omega)
 
 /-- **A byte the worker reads is as at the entry.** -/
 theorem Between.read (he : c.Entry) {cc : Nat} (hcc : cc ≤ c.hi) {σ' : RtState}
@@ -100,6 +116,61 @@ theorem Between.read (he : c.Entry) {cc : Nat} (hcc : cc ≤ c.hi) {σ' : RtStat
     unfold scratchRet InRange at *
     omega
   · exact (he.wOk q (segW_workerW h1 (by omega) h)).1 hq
+
+omit [GPowTable T] [SharedGPowTable T] [Kraken.Labels] in
+/-- A cell whose bytes are unchanged. -/
+theorem cellAt_of_same {d d' : DataMem} {a : BitVec 64} {x : ProverAsm.Model.Execute.Cell}
+    (h : CellAt d a x) (he : ∀ i < cellBytes, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) :
+    CellAt d' a x := by
+  have w : ∀ (o n v : Nat), o + n ≤ cellBytes → WordAt d (a + BitVec.ofNat 64 o) n v →
+      WordAt d' (a + BitVec.ofNat 64 o) n v := fun o n v ho hw ↦ by
+    refine ⟨fun i hi ↦ ?_, ?_⟩
+    · rw [addr_add, he _ (by omega), ← addr_add]; exact hw.1 i hi
+    · rw [← hw.2]
+      unfold wordOf
+      congr 1
+      exact List.map_congr_left fun i hi ↦ by
+        rw [addr_add, he _ (by have := List.mem_range.mp hi; omega), ← addr_add]
+  have z : ∀ (n v : Nat), WordAt d a n v → WordAt d (a + BitVec.ofNat 64 0) n v := fun _ _ h ↦ by
+    rwa [BitVec.add_zero]
+  have z' : ∀ (n v : Nat), WordAt d' (a + BitVec.ofNat 64 0) n v → WordAt d' a n v := fun _ _ h ↦ by
+    rwa [BitVec.add_zero] at h
+  exact ⟨z' _ _ (w 0 8 _ (by decide) (z _ _ h.c0)), w 8 8 _ (by decide) h.c1, w 16 8 _ (by decide) h.c2,
+    w 24 4 _ (by decide) h.count, w 28 1 _ (by decide) h.state⟩
+
+/-- **The done segments' results stay** under writes off their footprint (`DoneFoot`). -/
+theorem Between.keep_done {cc : Nat} {σ' : RtState} {bl : Nat → List Region} {d d' : MachineData}
+    (hb : Between c cc σ' bl d) {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
+    (hR : ∀ q, R q → ¬DoneFoot c cc bl q) :
+    ∀ c', c.lo ≤ c' → c' < cc → SegRan c.K c.plan c.s c.p c.bs c' c.E.base c.pg (bl c') d'.dmem := by
+  intro c' h1 h2
+  have eq : ∀ q, DoneFoot c cc bl q → d'.dmem.get? q = d.dmem.get? q := fun q hq ↦
+    hs q fun h ↦ hR q h hq
+  have sl : ∀ q, InRange (SegRun.slot c.E.base c') outBytes q → d'.dmem.get? q = d.dmem.get? q :=
+    fun q hq ↦ eq q (.inl ⟨c', h1, h2, .inl hq⟩)
+  have blk : ∀ q, InRegions (bl c') q → d'.dmem.get? q = d.dmem.get? q := fun q ⟨b, hb', hq⟩ ↦
+    eq q (.inr (.inl ⟨b, mem_doneBlocks.mpr ⟨c', h1, h2, hb'⟩, hq⟩))
+  obtain ⟨r, hw, hsl, hcells, hheap⟩ := hb.done c' h1 h2
+  refine ⟨r, hw, ?_, fun x g hxg k hk ↦ cellAt_of_same (hcells x g hxg k hk) fun i hi ↦
+      eq _ (.inl ⟨c', h1, h2, .inr ⟨k, hk, inRange_of_lt _ hi⟩⟩), fun g hg ↦ ?_⟩
+  · revert hheap hsl
+    generalize (ProverAsm.Model.Segments.segOut (ProverAsm.Model.Segments.segMachine c.plan) r).map
+      (·.2) = o
+    intro hsl hheap
+    match o, hsl with
+    | none, hsl => exact wordAt_of_same hsl fun i hi ↦ sl _ (inRange_of_lt _ (by
+        simp only [outBytes]; omega))
+    | some g, ⟨x, hx⟩ =>
+      exact ⟨x, c.K.out_frame _ _ _ x g (bl c') (hheap g rfl) hx fun p hp ↦ by
+        rcases hp with hp | hp | hp
+        · exact sl p hp
+        · exact blk p hp
+        · exact eq p (.inr (.inr hp))⟩
+  · refine c.K.heap_move _ _ _ _ _ _ _ _ _ _ _ _ (hheap g hg) (fun i hi ↦ sl _ ?_)
+      (fun i hi ↦ sl _ ?_) (fun i hi ↦ sl _ ?_) blk
+    · exact inRange_of_lt _ (by simp only [runBytes, outBytes] at hi ⊢; omega)
+    · rw [addr_add]; exact inRange_of_lt _ (by simp only [segBytes, outBytes] at hi ⊢; omega)
+    · rw [addr_add]; exact inRange_of_lt _ (by simp only [outBytes] at hi ⊢; omega)
 
 end
 

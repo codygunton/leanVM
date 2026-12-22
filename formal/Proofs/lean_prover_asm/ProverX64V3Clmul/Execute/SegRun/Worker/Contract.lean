@@ -41,7 +41,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open LeanVM.Parameters
 open ProverAsm.Model.Execute (Cell Mem Run Plan WalkState ExecError GPowTable)
 open ProverX64V3Clmul.Execute.SegRun.Args (cellTableBlock)
-open ProverAsm.Model.Segments (Prediction Arg Segment SegOut SharedGPowTable segMachine segInterp
+open ProverAsm.Model.Segments (Prediction Arg Segment SegOut SharedGPowTable segMachine segInterp segOut
   segInit Walk Stop inRange low parLo predArgs)
 
 @[expose] public section
@@ -67,6 +67,12 @@ def OwnCells (g : Segment) (pg : Nat → BitVec 64) (n : Nat) (p : BitVec 64) : 
   ∃ k < pageCells * n, segOwn g k = true ∧ InRange (cellAddr pg k) cellBytes p
 
 /-! ## What `walk::<Segment>` keeps abstract -/
+
+/-- hashbrown's empty `RawTable<T>` (`RawTable::NEW`), which `HashMap::default()` copies. -/
+def emptyTableLabel : Label := ".Lanon.607ba1a7bd7acfc380732952602b524f.15"
+
+/-- hashbrown's static empty group (`Group::static_empty`). -/
+def emptyGroupLabel : Label := ".Lanon.607ba1a7bd7acfc380732952602b524f.14"
 
 /-- A segment's bytes. -/
 def segBytes : Nat := 272
@@ -104,7 +110,9 @@ with the laws the worker needs:
   rows, its profile, the segment's cache, pending counts and `nbump`, the steps' lanes), and own
   exactly the heap blocks `bl`. It reads only their 288, 272, 24 bytes and the blocks, wherever
   they are (`heap_move`); and it holds for the fresh objects the worker builds, which own the
-  streams', the counts' and the seeds' blocks (`heap_init`). -/
+  streams', the counts' and the seeds' blocks (`heap_init`). An out's representation (`OutAt`)
+  whose objects own `bl` reads only the out's bytes, the blocks and the shared reads (hashbrown's
+  static empty group among them) (`out_frame`). -/
 structure WalkKit (T : Type) where
   Shared : DataMem → BitVec 64 → BitVec 64 → Plan → T → Prop
   Entries : DataMem → BitVec 64 × Nat → ProverAsm.Model.Execute.Stream → Prop
@@ -124,6 +132,10 @@ structure WalkKit (T : Type) where
   heap_init : ∀ d ra sa la (r : Run) (g : Segment) hs es hc pcs x, RunAt d ra hs es hc pcs r →
     SegAt d sa x g → FreshAt d ra sa la → g.cache = (fun _ ↦ none) → g.pending = #[] →
     g.nbump = 0 → Heap d ra sa la r g #[] (hs.block 40 ++ hc.block 4 ++ seedBlock x)
+  out_frame : ∀ d d' o x (g : SegOut) bl,
+    Heap d o (o + 288#64) (o + 560#64) g.1 g.2.1 g.2.2 bl → OutAt d o x g →
+    (∀ p, InRange o outBytes p ∨ InRegions bl p ∨ reads p → d'.get? p = d.get? p) →
+    OutAt d' o x g
 
 /-! ## `walk::<Segment>` -/
 
@@ -302,12 +314,6 @@ def WorkerW {T : Type} (s : WalkState T) (p : Prediction Arg) (bs : List Nat) (b
     (lo hi : Nat) (pg : Nat → BitVec 64) (n : Nat) (q : BitVec 64) : Prop :=
   Slots base lo hi q ∨ ∃ c, lo ≤ c ∧ c < hi ∧ OwnCells (seg0 s p bs c) pg n q
 
-/-- hashbrown's empty `RawTable<T>` (`RawTable::NEW`), which `HashMap::default()` copies. -/
-def emptyTableLabel : Label := ".Lanon.607ba1a7bd7acfc380732952602b524f.15"
-
-/-- hashbrown's static empty group (`Group::static_empty`). -/
-def emptyGroupLabel : Label := ".Lanon.607ba1a7bd7acfc380732952602b524f.14"
-
 /-- The regions the worker reads outside its frame: the environment's words, the bounds, the
 prediction and its `Vec`s, the page pointers, `par_lo`, the streams and the counts' `Vec`s, and
 `emptyTable`. -/
@@ -335,7 +341,8 @@ bounds `bs` from the run `s` (at the first segment's start), on the plan `plan`:
 - `hi < bs.length` (each segment's bounds are in the slice), the bounds increasing;
 - the environment (`WorkerEnvAt`), the bounds, the prediction (`PredAt`, `ArgsAt`, its offsets
   distinct and below the stride, the predicted frames and heaps below `2 ^ 32`), the `n` page
-  pointers `pg` (memory's pages, `s.1.pages = n`), `par_lo` (`parLo p bs`), the run's streams
+  pointers `pg` (memory's pages, `s.1.pages = n`, holding every cell a segment owns), `par_lo`
+  (`parLo p bs`), the run's streams
   (`StreamAt`, `es`; their first 16 bytes the worker copies), its `pcs` bytecode counts' `Vec`,
   the shared reads (`Shared`);
 - every cell segment `c` reads holds `s`'s memory's;
@@ -366,6 +373,8 @@ structure WorkerPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (S
     (p.start (bs.getD i 0)).nextFree < 2 ^ 32
   pages : VecHdrAt m.dmem E.pv hp n
   pageCount : s.1.pages = n
+  owned : ∀ c, (reg m .rsi).toNat ≤ c → c < (reg m .rdx).toNat → ∀ k,
+    p.Owns (bs.getD c 0) (bs.getD (c + 1) 0) k → k < pageCells * n
   page : ∀ i < n, WordAt m.dmem (hp.ptr + BitVec.ofNat 64 (8 * i)) 8 (pg i).toNat
   parLo : ParLoAt m.dmem E.plo (parLo p bs)
   streams : VecHdrAt m.dmem E.sv hs s.2.1.streams.size
@@ -398,10 +407,30 @@ structure WorkerPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (S
     ¬ WorkerW s p bs E.base (reg m .rsi).toNat (reg m .rdx).toNat pg n (gotAddr l + BitVec.ofNat 64 i)
   slotsLow : E.base.toNat + outBytes * bs.length < 2 ^ 63
 
+/-- **Segment `c` ran** (`SegDone`), its walk ending in `r`, and its output, if `Some`, owns the
+blocks `bl` (`Heap`). -/
+def SegRan {T : Type} [GPowTable T] [SharedGPowTable T] (K : WalkKit T) (plan : Plan)
+    (s : WalkState T) (p : Prediction Arg) (bs : List Nat) (c : Nat) (base : BitVec 64)
+    (pg : Nat → BitVec 64) (bl : List Region) (d : DataMem) : Prop :=
+  ∃ r, Walk (segMachine plan).interp (p.stop (bs.getD (c + 1) 0)) ((segMachine plan).init s p bs c)
+      r ∧
+    SlotAt d (slot base c) ((segOut (segMachine plan) r).map (·.2)) ∧
+    (∀ x g, segOut (segMachine plan) r = some (x, g) →
+      ∀ k, p.Owns (bs.getD c 0) (bs.getD (c + 1) 0) k → CellAt d (cellAddr pg k) (x.1.cells k)) ∧
+    ∀ g, (segOut (segMachine plan) r).map (·.2) = some g →
+      K.Heap d (slot base c) (slot base c + 288#64) (slot base c + 560#64) g.1 g.2.1 g.2.2 bl
+
+theorem SegRan.done {T : Type} [GPowTable T] [SharedGPowTable T] {K : WalkKit T} {plan : Plan}
+    {s : WalkState T} {p : Prediction Arg} {bs : List Nat} {c : Nat} {base : BitVec 64}
+    {pg : Nat → BitVec 64} {bl : List Region} {d : DataMem}
+    (h : SegRan K plan s p bs c base pg bl d) : SegDone plan s p bs c base pg d :=
+  let ⟨r, h1, h2, h3, _⟩ := h
+  ⟨r, h1, h2, h3⟩
+
 /-- **The worker's postcondition**: the runtime goes to `σ'`, memory changing only in what it writes
 (`WorkerW`), the runtime owning no byte it did not own but unmapped ones (the worker frees only
-blocks it took); each segment `c` of `lo..hi` ran (`SegDone`) and, if output `c` is `Some`, owns the
-new live blocks `bl c` (`Heap`); the other live blocks stay; the direction flag stays clear. -/
+blocks it took); each segment `c` of `lo..hi` ran (`SegRan`: `SegDone`, and output `c`, if `Some`,
+owns the new live blocks `bl c`); the other live blocks stay; the direction flag stays clear. -/
 def WorkerPost [Kraken.Labels] {T : Type} [GPowTable T] [SharedGPowTable T] (K : WalkKit T)
     (rt : Runtime) (S : Nat) (σ : RtState) (plan : Plan) (s : WalkState T) (p : Prediction Arg)
     (bs : List Nat) (E : WorkerEnv) (pg : Nat → BitVec 64) (n : Nat) (m m' : MachineData) :
@@ -411,10 +440,7 @@ def WorkerPost [Kraken.Labels] {T : Type} [GPowTable T] [SharedGPowTable T] (K :
   ∃ (σ' : RtState) (bl : Nat → List Region),
     RtPost rt (S + workerFrame) σ σ' (WorkerW s p bs E.base lo hi pg n) m m' ∧ m'.df = false ∧
     (∀ q, σ'.own q → σ.own q ∨ (m.dmem.get? q).isNone) ∧
-    (∀ c, lo ≤ c → c < hi → SegDone plan s p bs c E.base pg m'.dmem) ∧
-    (∀ c, lo ≤ c → c < hi → ∀ g : SegOut, SlotAt m'.dmem (slot E.base c) (some g) →
-      K.Heap m'.dmem (slot E.base c) (slot E.base c + 288#64) (slot E.base c + 560#64)
-        g.1 g.2.1 g.2.2 (bl c)) ∧
+    (∀ c, lo ≤ c → c < hi → SegRan K plan s p bs c E.base pg (bl c) m'.dmem) ∧
     (∀ b, b ∈ σ'.live ↔ b ∈ σ.live ∨ ∃ c, lo ≤ c ∧ c < hi ∧ b ∈ bl c)
 
 /-- **The contract of the segment worker**, at its entry. -/

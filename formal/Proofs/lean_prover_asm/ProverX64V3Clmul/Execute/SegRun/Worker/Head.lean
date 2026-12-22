@@ -86,16 +86,6 @@ theorem wordAt_lt8 {d : DataMem} {a : BitVec 64} {v : Nat} (h : WordAt d a 8 v) 
   rw [← h.2]
   exact digitSum_lt _ (fun _ ↦ UInt8.toNat_lt _) 8
 
-/-- A word whose bytes are unchanged. -/
-theorem wordAt_of_same {d d' : DataMem} {a : BitVec 64} {n v : Nat} (h : WordAt d a n v)
-    (he : ∀ i < n, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) :
-    WordAt d' a n v := by
-  refine ⟨fun i hi ↦ by rw [he i hi]; exact h.1 i hi, ?_⟩
-  rw [← h.2]
-  unfold wordOf
-  congr 1
-  exact List.map_congr_left fun i hi ↦ by rw [he i (List.mem_range.mp hi)]
-
 section
 variable [GPowTable T] [SharedGPowTable T] [Kraken.Labels] {c : Call T}
 
