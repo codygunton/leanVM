@@ -525,6 +525,9 @@ lean_prover_asm() {
   step "lean_prover_asm: Keccak-f's tables are the crates' (gen-rust-tables.py --check)"
   python3 -I Proofs/lean_prover_asm/scripts/gen-rust-tables.py --check ||
     fail "lean_prover_asm: RustTables.lean is stale (gen-rust-tables.py)"
+  step "lean_prover_asm: the transposes' source tables are their walks' (transpose-tables.lean --check)"
+  (cd Proofs/lean_prover_asm && capped lake env lean --run scripts/transpose-tables.lean --check) ||
+    fail "lean_prover_asm: a SrcTables.lean is stale (scripts/transpose-tables.lean)"
   step "lean_prover_asm: the alignment files, the shared functions and the assembly's faithfulness"
   Proofs/lean_prover_asm/ingest/aligns.sh --check || fail "lean_prover_asm: an alignment file is stale (aligns.sh)"
   Proofs/lean_prover_asm/ingest/shared.sh || fail "lean_prover_asm: a shared function is not lean_sig_asm's (shared.sh)"
