@@ -109,11 +109,11 @@ def NewErrAt (d : DataMem) (out : BitVec 64) (f : Nat → Option UInt8) (pc : Na
     WordAt d (out + 96#64) 4 pc
 
 /-- **`ExecError::new`'s postcondition**, the fault's bytes `f`: memory changed only in the
-result; the new site `String`'s block `eb` handed out and live. -/
+result, which the runtime does not take; the new site `String`'s block `eb` handed out and live. -/
 def ErrNewPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (f : Nat → Option UInt8)
     (m m' : MachineData) : Prop :=
   m'.df = false ∧ ∃ σ' eb, RtPost rt S σ σ' (InRange (reg m .rdi) errBytes) m m' ∧
-    NewErrAt m'.dmem (reg m .rdi) f (u32Arg m .rdx) eb ∧ LiveSwap σ σ' [] eb ∧
+    NotOwned σ' [(reg m .rdi, errBytes)] ∧ NewErrAt m'.dmem (reg m .rdi) f (u32Arg m .rdx) eb ∧ LiveSwap σ σ' [] eb ∧
     HandedAll S σ σ' m m' eb
 
 /-! ## `ExecError::new` and `KECCAK`'s fault -/
@@ -143,7 +143,8 @@ def SitesOffStack (m : MachineData) (S : Nat) (p : BitVec 64) : Prop :=
 
 /-- **`{closure#20}(out, program, pc, &cells, c)`** (RDI, RSI, EDX, RCX, R8; `execute.rs:1427`):
 the error of `KeccakInput { cell: cells[c] }` (`cells` 17 `u32`s), as `ExecError::new` makes it;
-`c ≤ 16`, the cell's 4 bytes apart from the stack. Only the fault's first 8 bytes are stated. -/
+`c ≤ 16`, the cell's 4 bytes apart from the stack; the result not the runtime's after. Only the
+fault's first 8 bytes are stated. -/
 def KeccakFaultSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ (cell : Nat), SpecOrStop (Kraken.label! keccakFaultLabel)
     (fun m ↦ RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
@@ -154,7 +155,7 @@ def KeccakFaultSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
         (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧
       SitesOffStack m S (reg m .rsi))
     (fun m m' ↦ m'.df = false ∧ ∃ σ' eb f, RtPost rt S σ σ' (InRange (reg m .rdi) errBytes) m m' ∧
-      NewErrAt m'.dmem (reg m .rdi) f (u32Arg m .rdx) eb ∧
+      NotOwned σ' [(reg m .rdi, errBytes)] ∧ NewErrAt m'.dmem (reg m .rdi) f (u32Arg m .rdx) eb ∧
       (∀ i < 8, f i = keccakFaultBytes cell i) ∧ LiveSwap σ σ' [] eb ∧ HandedAll S σ σ' m m' eb)
 
 /-! ## The segment's functions -/
