@@ -773,6 +773,157 @@ theorem next_or_end (he : c.Entry) (hfree : FreeSpec c.rt (c.S + outsFrame))
     rw [g32, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
     omega
 
+
+omit [Host] in
+/-- The test whether output `i` is the last. -/
+theorem cond_last [Kraken.Labels] {E : Env} {g : Nat → BitVec 64} (hv : E.vars 32 = g 32)
+    {i : Nat} (hg : LoopG c g i) (hn : c.n < 2 ^ 64) {b : Bool}
+    (h : (SBool.cmp .eq .W64 (.bin .sub .W64 (.var 32) (.lit 1)) (.lit 0)).eval E = b) :
+    c.n = i + 1 ↔ b = true := by
+  rw [← cond_eq h, left_sub hv hg]
+  show _ ↔ BitVec.ofNat 64 (c.n - (i + 1)) = BitVec.ofNat 64 0
+  rw [ofNat_eq_zero (by omega)]
+  have := hg.lt
+  omega
+
+omit [Host] in
+/-- The test of the buffer's capacity. -/
+theorem cond_cap [Kraken.Labels] {E : Env} {b : Bool}
+    (h : (SBool.cmp .eq .W64 (.load 1 0 8) (.lit 0)).eval E = b) :
+    E.load 1 0 8 = 0#64 ↔ b = true := cond_eq h
+
+/-- **After the drop's call**: the next output or the end. -/
+theorem after_step (hp : Placed code k) (he : c.Entry) (hfree : FreeSpec c.rt (c.S + outsFrame))
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 frameSize c.Out (heap 2) after (Pa c) g st) : Goal k c 2 g st := by
+  obtain ⟨hokR, hokT, hrdiT, hokN, hcvN⟩ := ok_after
+  obtain ⟨i, σ', hg, hI⟩ := hA.p
+  have hn64 := he.n_lt
+  have h32 : (g 32).toNat = c.n - i := by
+    rw [hg.left, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  have hcl := cap_load he hA rfl (Nat.succ_le_of_lt hg.lt) hI
+  obtain ⟨eR, eT, eN⟩ := next_or_end he hfree hA rfl rfl hg hI
+    (show 2 * (c.n - i) ≤ 2 * (g 32).toNat by rw [h32]) hokR hokT hrdiT hokN hcvN
+    (fun q hq ↦ by simp only [after, List.mem_singleton] at hq; subst hq; exact ⟨rfl, le_rfl⟩)
+    rfl rfl rfl
+  refine At2.walk hp hA wAfter ⟨trivial, trivial, trivial, trivial⟩
+    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  · exact .done _ (.inl (eR st' hm hpc ((cond_cap hc.1).mpr rfl)
+      ((cond_last rfl hg hn64 hc.2.1).mpr rfl)))
+  · have hcap : c.h.cap ≠ 0 := fun h ↦ absurd ((cond_cap hc.1).mp (hcl.trans h)) (by decide)
+    exact (eT st' hm hpc hcap ((cond_last rfl hg hn64 hc.2.1).mpr rfl)).mono fun _ h ↦ .inl h
+  · have hlt : i + 1 < c.n := by
+      have := (cond_last rfl hg hn64 hc.1).not.mpr (by decide); have := hg.lt; omega
+    obtain ⟨g', hB, hμ⟩ := eN st' hm hpc hlt
+    exact .done _ (.inr ⟨1, g', hB, hμ⟩)
+
+/-- **At the loop**: the drop of output `i` if `Some`, else the next output or the end. -/
+theorem loop_step (hp : Placed code k) (he : c.Entry) (hfree : FreeSpec c.rt (c.S + outsFrame))
+    (hdrop : OutDropSpec c.K c.rt c.S) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 frameSize c.Out (heap 1) loop (Pl c) g st) : Goal k c 1 g st := by
+  obtain ⟨hokR, hokT, hrdiT, hokN, hcvN, hokC, hcvC, hrspC, hrdiC⟩ := ok_loop
+  obtain ⟨i, σ', hg, hI⟩ := hA.p
+  have hi := hg.lt
+  have hn64 := he.n_lt
+  set E := loop.envAt k g st.data with hE
+  have h32 : (g 32).toNat = c.n - i := by
+    rw [hg.left, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  have hword : ∀ {b : Bool}, (SBool.cmp .eq .W64 (.load 3 0 8) (.lit 18446744073709551615)).eval E
+      = b → (c.os[i]'hi = none ↔ b = true) := fun h ↦ by
+    rw [← out_word he hg hI, ← cond_eq h]; rfl
+  -- a `None` output: past it
+  have hnone : c.os[i]'hi = none → Inv c (i + 1) σ' st.data := fun h ↦
+    hI.skip (he.noneBl i hi h)
+  refine At2.walk hp hA wLoop ⟨trivial, trivial, trivial, rfl, trivial⟩
+    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
+      fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  · have hI' := hnone ((hword hc.2.2.1).mpr rfl)
+    obtain ⟨eR, -, -⟩ := next_or_end he hfree hA rfl rfl hg hI'
+      (show 2 * (c.n - i) ≤ 2 * (g 32).toNat + 1 by rw [h32]; omega) hokR hokT hrdiT hokN hcvN
+      (fun q hq ↦ by simp only [loop, List.mem_singleton] at hq; subst hq; exact ⟨rfl, le_rfl⟩)
+      rfl rfl rfl
+    exact .done _ (.inl (eR st' hm hpc ((cond_cap hc.1).mpr rfl)
+      ((cond_last rfl hg hn64 hc.2.1).mpr rfl)))
+  · have hI' := hnone ((hword hc.2.2.1).mpr rfl)
+    obtain ⟨-, eT, -⟩ := next_or_end he hfree hA rfl rfl hg hI'
+      (show 2 * (c.n - i) ≤ 2 * (g 32).toNat + 1 by rw [h32]; omega) hokR hokT hrdiT hokN hcvN
+      (fun q hq ↦ by simp only [loop, List.mem_singleton] at hq; subst hq; exact ⟨rfl, le_rfl⟩)
+      rfl rfl rfl
+    have hcl := cap_load he hA rfl (Nat.succ_le_of_lt hi) hI'
+    have hcap : c.h.cap ≠ 0 := fun h ↦ absurd ((cond_cap hc.1).mp (hcl.trans h)) (by decide)
+    exact (eT st' hm hpc hcap ((cond_last rfl hg hn64 hc.2.1).mpr rfl)).mono fun _ h ↦ .inl h
+  · have hI' := hnone ((hword hc.2.1).mpr rfl)
+    obtain ⟨-, -, eN⟩ := next_or_end he hfree hA rfl rfl hg hI'
+      (show 2 * (c.n - i) ≤ 2 * (g 32).toNat + 1 by rw [h32]; omega) hokR hokT hrdiT hokN hcvN
+      (fun q hq ↦ by simp only [loop, List.mem_singleton] at hq; subst hq; exact ⟨rfl, le_rfl⟩)
+      rfl rfl rfl
+    have hlt : i + 1 < c.n := by
+      have := (cond_last rfl hg hn64 hc.1).not.mpr (by decide); omega
+    obtain ⟨g', hB, hμ⟩ := eN st' hm hpc hlt
+    exact .done _ (.inr ⟨1, g', hB, hμ⟩)
+  · -- `Some`: `drop_glue::<Out>` of output `i`
+    have hm : Match E wLoop.S3 st1.data := hm
+    have hne : c.os[i]'hi ≠ none := fun h ↦ absurd ((hword hc.1).mp h) (by decide)
+    obtain ⟨og, ho⟩ := Option.ne_none_iff_exists'.mp hne
+    have h0 := region0 (B := loop) rfl hA
+    have hW := Own.callOk2_within hokC
+    have hI1 : Inv c i σ' st1.data := hI.keep he hi.le (hm.sameOutside_within hA.wf hW)
+      (hm.kept_ro hA.wf) (fun q hq ↦ frame_write he h0 (by
+        obtain ⟨p, hp', b, sz, hb, q1, q2⟩ := hq
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hp'
+        rcases hp' with rfl | rfl <;>
+          refine ⟨(0, 0, frameSize), List.mem_singleton_self _, b, sz, hb, ?_, ?_⟩ <;>
+          simp only [frameSize] at q1 q2 ⊢ <;> omega)) (hm.df.trans hI.df)
+    have hd1 : rspOf st1.data = c.fr.base := by
+      rw [show rspOf st1.data = _ from hm.regs .rsp _ hrspC,
+        show (Sym.ptr 0 0 : Sym) = Sym.ptr 0 ((0 : Nat) : Int) from rfl, eval_ptr h0]
+      exact BitVec.add_zero _
+    have hrdi : reg st1.data .rdi = slot c.h.ptr i := by
+      show st1.data.regs.get64 .rdi = _
+      rw [hm.regs .rdi _ hrdiC]; exact hg.out
+    obtain ⟨hout, hheap⟩ := out_at he hi ho hI1
+    have hPc : RtPre c.rt c.S σ' st1.data ∧ st1.data.df = false ∧
+        (∃ x, OutAt st1.data.dmem (reg st1.data .rdi) x og) ∧
+        c.K.Heap st1.data.dmem (reg st1.data .rdi) (reg st1.data .rdi + 288#64)
+          (reg st1.data .rdi + 560#64) og.1 og.2.1 og.2.2 (c.bl i) ∧
+        BlocksLive σ' st1.data.dmem (c.bl i) ∧ Disjoint (c.bl i) := by
+      rw [hrdi]
+      exact ⟨Inv.rtPre he hi.le hI1 hd1, hI1.df, hout, hheap, he.bl_live hi hI1, bl_disj he hi⟩
+    have hpc' : Stop.Ok E k st1 (.call ExecuteRunVec2.entryLabel 23) := hpc
+    have hspec := hdrop σ' og (c.bl i)
+    unfold SpecOrStop at hspec
+    refine (At2.callS (Stp := AtStop) (B := after) (P' := Pa c) (H' := heap 2) hA hm hpc'
+      (Pc := fun m ↦ RtPre c.rt c.S σ' m ∧ m.df = false ∧
+        (∃ x, OutAt m.dmem (reg m .rdi) x og) ∧
+        c.K.Heap m.dmem (reg m .rdi) (reg m .rdi + 288#64) (reg m .rdi + 560#64)
+          og.1 og.2.1 og.2.2 (c.bl i) ∧ BlocksLive σ' m.dmem (c.bl i) ∧ Disjoint (c.bl i))
+      (Qc := fun m m' ↦ ∃ σ'', RtPost c.rt c.S σ' σ'' (InRegions (c.bl i)) m m' ∧
+        LiveSwap σ' σ'' (c.bl i) [] ∧ m'.df = false)
+      hspec hPc rfl (σ := []) (res := []) (resM := []) (p := 3)
+      (lim := [(0, 0, 8), (0, 0, frameSize)]) (clim := []) (cp := [])
+      (Rc := foot c i σ' st1.data) hokC fun st2 ⟨σ'', hpost, hsw, hdf2⟩ ↦ ?_).mono
+      fun st2 h ↦ h.elim (fun h ↦ .inr ⟨2, _, h, ?_⟩) fun h ↦ .inl (.inr h)
+    · have hgg : ∀ j, gC [] [] [] E st2.data j = g j := fun _ ↦ rfl
+      refine ⟨⟨hpost.2.2.2.1.mono fun a h ↦ .inr (.inl h), fun a h ↦ foot_out he hi hI1 hd1 h,
+          fun r b n hr t ht h ↦ ?_, hpost.1.2, hpost.1.1⟩,
+        (fun x hx ↦ by cases hx), fresh2_none (by decide), (fun q hq ↦ by cases hq),
+        (fun q hq ↦ by cases hq), fun a h ↦ ?_,
+        ⟨i, σ'', ⟨hi, (hgg 31).trans hg.ptr, (hgg 32).trans hg.left, (hgg 33).trans hg.out⟩,
+          hI1.drop he hd1 hpost hsw hdf2⟩⟩
+      · have hno := hA.outer r b n hr (by simp [loop]) t ht
+        have hmap := loop_mapped he hA hg hr t ht
+        rcases foot_out he hi hI1 hd1 h with h | h
+        · exact hno h
+        · unfold Unm at h; rw [Option.isNone_iff_eq_none] at h; rw [h] at hmap
+          exact absurd hmap (by decide)
+      · rw [List.append_nil] at h
+        rcases h with h | h
+        · exact .inl (covered_all (gC_gok _ _ _ _ _) hcvC h)
+        · exact h.elim
+    · show 2 * (gC [] [] [] E _ 32).toNat < 2 * (g 32).toNat + 1
+      show 2 * (g 32).toNat < _
+      omega
+
 end
 
 end
