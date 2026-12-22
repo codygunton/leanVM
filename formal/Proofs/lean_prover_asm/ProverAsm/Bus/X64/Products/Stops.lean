@@ -10,11 +10,12 @@ public meta import Bridge.ProverX64V3Clmul.Code.Bus.GkrProveProductsWith
 /-!
 # `gkr::prove_products_with`'s calls of stop entries
 
-The panics' calls of stop entries (`panicSites`) are stops of the walks of `R`, `BIN` and `CH`,
-since their return addresses are not the cuts' `ret`: `slice_index_fail` (8792, 8740, 8823, 8925),
-`assert_failed` (8809), `panic_fmt` (8816, 8749, 8771), `panic_bounds_check` (9061, 8938) and
-`handle_alloc_error` (8785, 8930). From a state at one of them whose 8 bytes below RSP are data
-memory, the call's own walk from `stopS` reaches the stop entry (`panic_site`).
+The panics' calls of stop entries (`panicSites`) are stops of the walks of `R`, `BIN`, `CH` and
+`RL`, since their return addresses are not the cuts' `ret`: `slice_index_fail` (8792, 8740, 8823,
+8925, 9251), `assert_failed` (8809), `panic_fmt` (8816, 8749, 8771, 9239), `panic_bounds_check`
+(9061, 8938) and `handle_alloc_error` (8785, 8930); in `RL`'s part e `handle_error` (8951),
+`unwrap_failed` (9264, 9274) and `resume_unwind` (9327). From a state at one of them whose 8 bytes
+below RSP are data memory, the call's own walk from `stopS` reaches the stop entry (`panic_site`).
 -/
 
 namespace ProverAsm.Bus.X64.Products
@@ -27,7 +28,9 @@ set_option Elab.async false
 @[expose] public section
 
 /-- The panics' calls of stop entries in `R`, `BIN` and `CH`. -/
-def panicSites : List Nat := [8792, 8809, 8816, 9061, 8740, 8749, 8771, 8785, 8938, 8823, 8925, 8930]
+def panicSites : List Nat :=
+  [8792, 8809, 8816, 9061, 8740, 8749, 8771, 8785, 8938, 8823, 8925, 8930, 8951, 9239, 9251, 9264,
+    9274, 9327]
 
 sym_walk wStop8792 := run code jumpTargets [] 8792 stopS
 sym_walk wStop8809 := run code jumpTargets [] 8809 stopS
@@ -41,6 +44,12 @@ sym_walk wStop8938 := run code jumpTargets [] 8938 stopS
 sym_walk wStop8823 := run code jumpTargets [] 8823 stopS
 sym_walk wStop8925 := run code jumpTargets [] 8925 stopS
 sym_walk wStop8930 := run code jumpTargets [] 8930 stopS
+sym_walk wStop8951 := run code jumpTargets [] 8951 stopS
+sym_walk wStop9239 := run code jumpTargets [] 9239 stopS
+sym_walk wStop9251 := run code jumpTargets [] 9251 stopS
+sym_walk wStop9264 := run code jumpTargets [] 9264 stopS
+sym_walk wStop9274 := run code jumpTargets [] 9274 stopS
+sym_walk wStop9327 := run code jumpTargets [] 9327 stopS
 
 end
 
@@ -55,7 +64,8 @@ theorem panic_site (hp : Placed code k) {d : Nat} (hd : d ∈ panicSites) {st : 
     (hmap : Mapped st.data.dmem (rspOf st.data - 8#64) 8) :
     Eventually (step1 Host.exe) AtStop st := by
   simp only [panicSites, List.mem_cons, List.not_mem_nil, or_false] at hd
-  rcases hd with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  rcases hd with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+    rfl | rfl | rfl | rfl
   · exact stop_call hp wStop8792 (fun lf hlf => by
       simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap
   · exact stop_call hp wStop8809 (fun lf hlf => by
@@ -79,6 +89,18 @@ theorem panic_site (hp : Placed code k) {d : Nat} (hd : d ∈ panicSites) {st : 
   · exact stop_call hp wStop8925 (fun lf hlf => by
       simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap
   · exact stop_call hp wStop8930 (fun lf hlf => by
+      simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap
+  · exact stop_call hp wStop8951 (fun lf hlf => by
+      simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap
+  · exact stop_call hp wStop9239 (fun lf hlf => by
+      simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap
+  · exact stop_call hp wStop9251 (fun lf hlf => by
+      simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap
+  · exact stop_call hp wStop9264 (fun lf hlf => by
+      simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap
+  · exact stop_call hp wStop9274 (fun lf hlf => by
+      simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap
+  · exact stop_call hp wStop9327 (fun lf hlf => by
       simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap
 
 end

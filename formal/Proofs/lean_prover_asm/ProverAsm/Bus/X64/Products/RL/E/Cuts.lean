@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.Products.RL.CD.Cuts
 public import ProverAsm.Bus.X64.Products.WalkOk
+public import ProverAsm.Bus.X64.Products.Stops
 
 /-!
 # `gkr::prove_products_with`'s cuts: `RL`'s part e, the vertical fold's `map_reduce`
@@ -22,8 +23,9 @@ mutex at 536 (`lock_contended` and the panic count's slow path out of line), the
 `IN_TASK` cleared (`.LBB384_969`), the slots' results added into the accumulators
 (`.LBB384_972`, the slots whose tag is `1`), the slots freed).
 
-Every cut is `cutD`'s (`IN_TASK` own region 1, then from own region 2), from `POOL`'s load to the
-mutex's release `cutP`'s (the `Pool` own region 2, then from own region 3).
+Every cut is `cutL`'s (`IN_TASK`'s byte `cut3`'s region 24: `0` in `cutE`'s, `1` from its setting
+(8007) to its clearing (8132) in `cutT`'s), from `POOL`'s load to the mutex's release `cutP`'s (the
+`Pool` own region 1, born and dirty); each with the directive its walk's calls return to.
 Ghosts: 1400 R13 before the slots, 1401 the chunks (`664(%rsp)`), 1402 the serial chunk, 1403 to
 1408 the slots (their count at 128, `TOPOLOGY`'s counts at 160 and 224, `posix_memalign`'s status,
 the block, its capacity at 96), 1409 to 1414 the tags' loops (1412 the tags' region), 1415 to
@@ -46,6 +48,21 @@ at 672, the `Vec`s' copy at 992, `TOPOLOGY`'s counts at 160 and 224, the slots a
 at 96, the serial environment at 1344. -/
 def clob : List (Nat × Nat) := [(672, 960), (992, 1064), (160, 168), (224, 232), (128, 144), (96, 104),
   (1344, 1400)]
+
+/-- A cut of part e with `IN_TASK`'s byte `0`, its walk's calls returning to `ret`. -/
+def cutE (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (rs : List (Nat × Nat) := [])
+    (al : List (Sym × Nat × Int) := []) (ro born : List Nat := []) (dirty : List (Nat × Nat × Nat) := [])
+    (ret : Nat := 0) : Cut2 :=
+  { cutL i regs words rs al ro born dirty with ret := ret }
+
+/-- A cut of part e with `IN_TASK`'s byte set. -/
+def cutT (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (ret : Nat := 0) : Cut2 :=
+  { cutL i regs words (task := .lit 1) with ret := ret }
+
+/-- A cut of part e from `POOL`'s load on (`cutP`). -/
+def cutQ (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (rs : List (Nat × Nat) := [])
+    (al : List (Sym × Nat × Int) := []) (ro born : List Nat := []) (ret : Nat := 0) : Cut2 :=
+  { cutP i regs words rs al ro born with ret := ret }
 
 /-- `ve`'s words (`CD.wVe`) that part e keeps. -/
 def wIn : List Write :=
@@ -88,10 +105,10 @@ def w1344 : List Write :=
 def sR : List (Reg64 × Sym) := [(.rbx, v 1402), (.r14, v 1401), (.r13, v 1400)]
 
 /-- The serial loop's head (`.LBB384_928`, 7774). -/
-def sl : Cut2 := { cutD 7774 sR (w0 ++ w1344 ++ wAcc) with ret := 7780 }
+def sl : Cut2 := cutE 7774 sR (w0 ++ w1344 ++ wAcc) (ret := 7780)
 
 /-- After the closure (7780): its results at 672. -/
-def sf : Cut2 := cutD 7780 sR (w0 ++ w1344 ++ wAcc ++ wOut)
+def sf : Cut2 := cutE 7780 sR (w0 ++ w1344 ++ wAcc ++ wOut)
 
 /-! ### `map_reduce` (more than 256 values)
 
@@ -104,16 +121,16 @@ def w2448 : List Write := [⟨8, 2448, 8, .ptr 8 2128⟩, ⟨8, 2456, 8, .ptr 8 
 def kR : List (Reg64 × Sym) := [(.r13, v 1400), (.r14, v 1401)]
 
 /-- After `TOPOLOGY`'s initialization (8531). -/
-def ti0 : Cut2 := cutD 8531 kR (w0 ++ w2448)
+def ti0 : Cut2 := cutE 8531 kR (w0 ++ w2448)
 
 /-- `TOPOLOGY` ready (`.LBB384_922`, 7692). -/
-def tq : Cut2 := { cutD 7692 kR (w0 ++ w2448) with ret := 7714 }
+def tq : Cut2 := cutE 7692 kR (w0 ++ w2448) (ret := 7714)
 
 /-- The slots' count (1403) at 128, `TOPOLOGY`'s counts at 160 and 224. -/
 def wN : List Write := [⟨8, 128, 8, v 1403⟩, ⟨8, 160, 8, v 1404⟩, ⟨8, 224, 8, v 1405⟩]
 
 /-- After the slots' `posix_memalign` (7714): EAX its status (1406), the block (1407) at 672. -/
-def pm : Cut2 := cutD 7714 ((.rax, v 1406) :: kR) (w0 ++ w2448 ++ wN ++ [⟨8, 672, 8, v 1407⟩])
+def pm : Cut2 := cutE 7714 ((.rax, v 1406) :: kR) (w0 ++ w2448 ++ wN ++ [⟨8, 672, 8, v 1407⟩])
 
 /-- R13 the block (1407, or the dangling `128`), R14 the chunks. -/
 def bR : List (Reg64 × Sym) := [(.r13, v 1407), (.r14, v 1401)]
@@ -122,40 +139,40 @@ def bR : List (Reg64 × Sym) := [(.r13, v 1407), (.r14, v 1401)]
 def wB : List Write := w0 ++ w2448 ++ wN ++ [⟨8, 96, 8, v 1408⟩]
 
 /-- The tags' setup (`.LBB384_934`, 7952). -/
-def zs : Cut2 := cutD 7952 bR wB
+def zs : Cut2 := cutE 7952 bR wB
 
-/-- Four tags at once (`.LBB384_938`, 7971): RSI the first slot's (own region 2, born, four slots'
+/-- Four tags at once (`.LBB384_938`, 7971): RSI the first slot's (own region 1, born and dirty, four slots'
 tags), RCX the slots done (1409), RDX the slots to do so (1410), RAX the slots left over (1411). -/
 def z4 : Cut2 :=
-  cutD 7971 (bR ++ [(.rsi, .ptr (own 2) 0), (.rcx, v 1409), (.rdx, v 1410), (.rax, v 1411)]) wB
-    [(1412, 1160)] (born := [own 2])
+  cutE 7971 (bR ++ [(.rsi, .ptr (own 1) 0), (.rcx, v 1409), (.rdx, v 1410), (.rax, v 1411)]) wB
+    [(1412, 1160)] (born := [own 1]) (dirty := [(own 1, 0, 1160)])
 
-/-- One tag (`.LBB384_941`, 7989): at RCX plus RDX (own region 2, born, 8 bytes), RAX the end. -/
+/-- One tag (`.LBB384_941`, 7989): at RCX plus RDX (own region 1, born and dirty, 8 bytes), RAX the end. -/
 def z1 : Cut2 :=
-  cutD 7989 (bR ++ [(.rcx, v 1413), (.rdx, v 1414), (.rax, v 1411)]) wB [(1412, 8)]
-    [(.bin .add .W64 (v 1413) (v 1414), own 2, 0)] (born := [own 2])
+  cutE 7989 (bR ++ [(.rcx, v 1413), (.rdx, v 1414), (.rax, v 1411)]) wB [(1412, 8)]
+    [(.bin .add .W64 (v 1413) (v 1414), own 1, 0)] (born := [own 1]) (dirty := [(own 1, 0, 8)])
 
 /-- The tags cleared (`.LBB384_942`, 7994). -/
-def zj : Cut2 := { cutD 7994 bR wB with ret := 8535 }
+def zj : Cut2 := cutE 7994 bR wB (ret := 8535)
 
-/-- The job (`IN_TASK` set): the slots' view at 672 (the block, `1`, the slots), the job at 1680. -/
+/-- The job: the slots' view at 672 (the block, `1`, the slots), the job at 1680. -/
 def wQ : List Write :=
   wB ++ [⟨8, 672, 8, v 1407⟩, ⟨8, 680, 8, .lit 1⟩, ⟨8, 688, 8, v 1403⟩, ⟨8, 1680, 8, .ptr 8 672⟩,
-    ⟨8, 1688, 8, .ptr 8 2448⟩, ⟨own 1, 0, 1, .lit 1⟩]
+    ⟨8, 1688, 8, .ptr 8 2448⟩]
 
 /-- After `TOPOLOGY`'s (8535) or `POOL`'s (8539) initialization. -/
-def ti (i : Nat) : Cut2 := cutD i bR wQ
+def ti (i : Nat) : Cut2 := cutT i bR wQ
 
 /-- `TOPOLOGY` ready (`.LBB384_944`, 8011). -/
-def c944 : Cut2 := { cutD 8011 bR wQ with ret := 8539 }
+def c944 : Cut2 := cutT 8011 bR wQ (ret := 8539)
 
 /-- One chunk or one thread (`.LBB384_967`, 8122): `drain_into_slots` here. -/
-def c967 : Cut2 := { cutD 8122 bR wQ with ret := 8130 }
+def c967 : Cut2 := cutT 8122 bR wQ (ret := 8130)
 
 /-- `POOL` ready (`.LBB384_947`, 8021). -/
-def c947 : Cut2 := cutD 8021 bR wQ
+def c947 : Cut2 := cutT 8021 bR wQ
 
-/-- R15 the `Pool` (own region 2). -/
+/-- R15 the `Pool` (own region 1). -/
 def pR : List (Reg64 × Sym) := [(.r13, v 1407), (.r15, pool)]
 
 /-- From the lock on: the mutex's address at 48. -/
@@ -163,95 +180,93 @@ def wL : List Write := wQ ++ [⟨8, 48, 8, m536⟩]
 
 /-- After the mutex's `lock_contended` (8544), the panic count's slow path (`.LBB384_1019`, 8548),
 the mutex held (`.LBB384_949`, 8033). -/
-def lk (i : Nat) : Cut2 := cutP i ((.r14, v 1401) :: pR) wL
+def lk (i : Nat) : Cut2 := cutQ i ((.r14, v 1401) :: pR) wL
 
-/-- After `POOL`'s load (8023): R15 the `Pool` (own region 2, its base the loaded word). -/
-def pb : Cut2 := { cutP 8023 ((.r14, v 1401) :: pR) wQ with ret := 8544 }
+/-- After `POOL`'s load (8023): R15 the `Pool` (own region 1, its base the loaded word). -/
+def pb : Cut2 := cutQ 8023 ((.r14, v 1401) :: pR) wQ (ret := 8544)
 
-def c1019 : Cut2 := { lk 8548 with ret := 8551 }
+def c1019 : Cut2 := cutQ 8548 ((.r14, v 1401) :: pR) wL (ret := 8551)
 
 /-- After the panic count's slow path (8551): AL its result (1425). -/
-def pz1 : Cut2 := cutP 8551 ((.r14, v 1401) :: (.rax, v 1425) :: pR) wL
+def pz1 : Cut2 := cutQ 8551 ((.r14, v 1401) :: (.rax, v 1425) :: pR) wL
 
 /-- From the poison's test on: the panicking flag (1415) at 40. -/
 def wF : List Write := wL ++ [⟨8, 40, 4, v 1415⟩]
 
 /-- The sleepers' loop (`.LBB384_1011`, 8508): R12 the sleepers (1416), RBX the offset (1417), R14
-the last's (1418); the sleeper (own region 3, read-only, 24 bytes from `R12 + RBX + 24`) and its
-thread (own region 4, 48 bytes). -/
+the last's (1418); the sleeper (own region 2, read-only, 24 bytes from `R12 + RBX + 24`) and its
+thread (own region 3, 48 bytes). -/
 def sk : Cut2 :=
-  { cutP 8508 (pR ++ [(.r12, v 1416), (.rbx, v 1417), (.r14, v 1418)]) wF [(1419, 24), (1420, 48)]
-      [(.bin .add .W64 (v 1416) (v 1417), own 3, -24), (.load (own 3) 0 8, own 4, 0)] [own 3] with
-    ret := 8527 }
+  cutQ 8508 (pR ++ [(.r12, v 1416), (.rbx, v 1417), (.r14, v 1418)]) wF [(1419, 24), (1420, 48)]
+      [(.bin .add .W64 (v 1416) (v 1417), own 2, -24), (.load (own 2) 0 8, own 3, 0)] [own 2] (ret := 8527)
 
 /-- After a sleeper's `futex` wake (8527). -/
-def sk2 : Cut2 := cutP 8527 (pR ++ [(.r12, v 1416), (.rbx, v 1417), (.r14, v 1418)]) wF
+def sk2 : Cut2 := cutQ 8527 (pR ++ [(.r12, v 1416), (.rbx, v 1417), (.r14, v 1418)]) wF
 
 /-- `drain` (`.LBB384_952`, 8055). -/
-def c952 : Cut2 := { cutP 8055 pR wF with ret := 8059 }
+def c952 : Cut2 := cutQ 8055 pR wF (ret := 8059)
 
 /-- After `drain` (8059). -/
-def drn : Cut2 := cutP 8059 pR wF
+def drn : Cut2 := cutQ 8059 pR wF
 
 /-- The workers' count's `cmpxchg` loop (`.LBB384_954`, 8061): RAX the count (1421). -/
-def cx : Cut2 := cutP 8061 (pR ++ [(.rax, v 1421), (.rdx, .lit 9223372036854775808)]) wF
+def cx : Cut2 := cutQ 8061 (pR ++ [(.rax, v 1421), (.rdx, .lit 9223372036854775808)]) wF
 
 /-- The wait for the workers (`.LBB384_956`, 8071): RAX the count (1422). -/
-def wt : Cut2 := cutP 8071 (pR ++ [(.rax, v 1422)]) wF
+def wt : Cut2 := cutQ 8071 (pR ++ [(.rax, v 1422)]) wF
 
 /-- The workers done (`.LBB384_957`, 8076): the result's mutex. -/
-def c957 : Cut2 := { cutP 8076 pR wF with ret := 8560 }
+def c957 : Cut2 := cutQ 8076 pR wF (ret := 8560)
 
 /-- R12 the result's mutex. -/
 def mR : List (Reg64 × Sym) := pR ++ [(.r12, m544)]
 
 /-- After the result's mutex's `lock_contended` (8560), the result's mutex held (`.LBB384_959`,
 8086). -/
-def lk2 (i : Nat) : Cut2 := cutP i mR wF
+def lk2 (i : Nat) : Cut2 := cutQ i mR wF
 
 /-- The panic count's slow path (`.LBB384_1021`, 8564). -/
-def c1021 : Cut2 := { cutP 8564 mR wF with ret := 8566 }
+def c1021 : Cut2 := cutQ 8564 mR wF (ret := 8566)
 
 /-- After it (8566): AL its result. -/
-def pz2 : Cut2 := cutP 8566 ((.rax, v 1425) :: mR) wF
+def pz2 : Cut2 := cutQ 8566 ((.rax, v 1425) :: mR) wF
 
 /-- The payload: R14 its first word (1423), RBX its second (1424). -/
 def yR : List (Reg64 × Sym) := [(.r14, v 1423), (.rbx, v 1424)]
 
 /-- The panic count's slow path with the result's mutex held (`.LBB384_1024`, 8591). -/
-def c1024 : Cut2 := { cutP 8591 (mR ++ yR) wF with ret := 8593 }
+def c1024 : Cut2 := cutQ 8591 (mR ++ yR) wF (ret := 8593)
 
 /-- After it (8593). -/
-def pz3 : Cut2 := cutP 8593 ((.rax, v 1425) :: mR ++ yR) wF
+def pz3 : Cut2 := cutQ 8593 ((.rax, v 1425) :: mR ++ yR) wF
 
 /-- The result's mutex's release (`.LBB384_962`, 8101). -/
-def c962 : Cut2 := { cutP 8101 (mR ++ yR) wF with ret := 8578 }
+def c962 : Cut2 := cutQ 8101 (mR ++ yR) wF (ret := 8578)
 
 /-- After its `futex` wake (8578). -/
-def fw1 : Cut2 := cutP 8578 (mR ++ yR) wF
+def fw1 : Cut2 := cutQ 8578 (mR ++ yR) wF
 
 /-- The panic count's slow path before the mutex's release (`.LBB384_964`, 8108). -/
-def c964 : Cut2 := { cutP 8108 (pR ++ yR) wF with ret := 8599 }
+def c964 : Cut2 := cutQ 8108 (pR ++ yR) wF (ret := 8599)
 
 /-- After it (8599). -/
-def pz4 : Cut2 := cutP 8599 ((.rax, v 1425) :: pR ++ yR) wF
+def pz4 : Cut2 := cutQ 8599 ((.rax, v 1425) :: pR ++ yR) wF
 
 /-- The mutex's release (`.LBB384_965`, 8113). -/
-def c965 : Cut2 := { cutP 8113 ((.r13, v 1407) :: yR) wF with ret := 8588 }
+def c965 : Cut2 := cutQ 8113 ((.r13, v 1407) :: yR) wF (ret := 8588)
 
 /-- After its `futex` wake (8588). -/
-def fw2 : Cut2 := cutP 8588 ((.r13, v 1407) :: yR) wF
+def fw2 : Cut2 := cutQ 8588 ((.r13, v 1407) :: yR) wF
 
 /-- `IN_TASK` cleared (`.LBB384_969`, 8130; `drain_into_slots` returns here). -/
-def j969 : Cut2 := { cutD 8130 [(.r13, v 1407)] wQ with ret := 8350 }
+def j969 : Cut2 := cutT 8130 [(.r13, v 1407)] wQ (ret := 8350)
 
 /-- The slots' reduction (`.LBB384_972`, 8184): RCX the slot's offset (1426), RAX the end (1427);
-the slot (own region 2, read-only, 296 bytes at `R13 + RCX`), the accumulators. -/
+the slot (own region 1, read-only, 296 bytes at `R13 + RCX`), the accumulators. -/
 def rd : Cut2 :=
-  { cutD 8184 [(.r13, v 1407), (.rcx, v 1426), (.rax, v 1427)]
+  cutE 8184 [(.r13, v 1407), (.rcx, v 1426), (.rax, v 1427)]
       (w0 ++ w2448 ++ [⟨8, 96, 8, v 1408⟩] ++ wAcc) [(1429, 296)]
-      [(.bin .add .W64 (v 1407) (v 1426), own 2, 0)] [own 2] with
-    ret := 8350 }
+      [(.bin .add .W64 (v 1407) (v 1426), own 1, 0)] [own 1] (ret := 8350)
 
 /-- Part e's cuts. -/
 def eCuts : List Cut2 :=
@@ -260,8 +275,11 @@ def eCuts : List Cut2 :=
     pz4, c965, fw2, j969, rd]
 
 /-- The calls of stop entries part e's walks reach (`handle_error` at 8951, `panic_fmt` at 9239,
-`slice_index_fail` at 9251, `unwrap_failed` at 9264 and 9274, `resume_unwind` at 9327). -/
+`slice_index_fail` at 9251, `unwrap_failed` at 9264 and 9274, `resume_unwind` at 9327), each a
+`panic_site` (`Products/Stops`). -/
 def eStops : List Nat := [8951, 9239, 9251, 9264, 9274, 9327]
+
+theorem eStops_sub : ∀ d ∈ eStops, d ∈ panicSites := by decide
 
 /-- Part e's walks' stops: `ve`, its cuts, the teardown (part f's 8350), the calls of stop
 entries. -/
@@ -278,10 +296,10 @@ initialization, the `futex` wakes, `drain_into_slots`, `free`) write none of the
 def callee : Nat → Callee
   | 7714 => { res := [(.rax, 1406)], resM := [(8, 672, 1407)], clim := [(8, 672, 680)] }
   | 7780 => { resM := (List.range 36).map (fun k => (8, 672 + 8 * k, 1428 + k)), clim := [(8, 672, 960)] }
-  | 8544 => { clim := [(own 2, 536, 540)] }
-  | 8560 => { clim := [(own 2, 544, 548)] }
+  | 8544 => { clim := [(own 1, 536, 540)] }
+  | 8560 => { clim := [(own 1, 544, 548)] }
   | 8551 | 8566 | 8593 | 8599 => { res := [(.rax, 1425)] }
-  | 8059 => { clim := [(own 2, 0, 640)] }
+  | 8059 => { clim := [(own 1, 0, 640)] }
   | _ => {}
 
 end RL.E
