@@ -167,6 +167,8 @@ this tier, and `F192::frobenius` is a coefficient shuffle and one `xor`: neither
 | `parallel::for_each::… [pcs::whir_induce::induce_basis::{closure}]` | 1 | 1 | 297242–297294 ×2 |
 | `primitives::multilinear::mle_eval` | 1 | 1 | 312415–312465 ×2 |
 
+`pcs::ntt::twiddles::AdditiveNttF64::run_layers::{closure}`: The sites of `run_layers` multiply by twiddles, each against a broadcast twiddle, chained through the radix-4 and radix-8 butterflies and skipped where a twiddle is zero; the six of a radix-8 group are reduced one by one (`classify`), so they are `F64x4` products although their counts match `F192x4` shapes. Lane A's proofs of `run_layers` (`ProverAsm/Commit/X64/RunLayers/`: `Lone`, `Quad`, `Oct`) cover them; the field sites do not.
+
 ## F192x4 mul
 
 `F192x4 * F192x4` (`x4.rs`): Karatsuba, twelve ymm products.

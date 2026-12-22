@@ -69,6 +69,16 @@ SHAPES = [
 # products with the same immediates by that.
 KARATSUBA = ("E mul", "F192x4 mul", "mul_vec2")
 
+# Notes on a function's sites in a shape's table, by shape and function.
+FUNC_NOTES = {
+    ("F64x4 mul", "pcs::ntt::twiddles::AdditiveNttF64::run_layers::{closure}"):
+        "The sites of `run_layers` multiply by twiddles, each against a broadcast twiddle, chained through the "
+        "radix-4 and radix-8 butterflies and skipped where a twiddle is zero; the six of a radix-8 group are reduced "
+        "one by one (`classify`), so they are `F64x4` products although their counts match `F192x4` shapes. Lane A's "
+        "proofs of `run_layers` (`ProverAsm/Commit/X64/RunLayers/`: `Lone`, `Quad`, `Oct`) cover them; the field "
+        "sites do not.",
+}
+
 SQUARE_NOTE = (
     "`F192::square` and `F64::square` square each coefficient with `square_wide`, BMI2's `pdep` on\n"
     "this tier, and `F192::frobenius` is a coefficient shuffle and one `xor`: neither holds a\n"
@@ -683,6 +693,9 @@ def render(rows, specs, digest):
                 cells.append(cell)
             out.append(f"| `{func}` | {len(frs)} | {sum(r['reduced'] for r in frs)} | "
                        + ", ".join(cells) + " |")
+        notes = [f"`{func}`: {note}" for (shape, func), note in FUNC_NOTES.items() if shape == name and func in by_func]
+        if notes:
+            out += [""] + notes
     return "\n".join(out) + "\n"
 
 
