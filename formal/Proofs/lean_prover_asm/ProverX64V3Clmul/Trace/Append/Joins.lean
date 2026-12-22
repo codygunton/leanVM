@@ -296,7 +296,7 @@ theorem eq_off_of_inRange {a q : BitVec 64} {n : Nat} (h : InRange a n q) :
   ⟨(q - a).toNat, h, (addr_of_sub' a q).symm⟩
 
 /-- The bytes the step writes are bytes it reads. -/
-theorem BCtx.W_R {X : BCtx} (hnw : X.cp.toNat + 24 * X.C < 2 ^ 64) {q : BitVec 64} (h : X.W q) : X.R q := by
+theorem BCtx.W_R {X : BCtx} (hnw : X.cp.toNat + 24 * X.C ≤ 2 ^ 64) {q : BitVec 64} (h : X.W q) : X.R q := by
   rcases h with h | h | ⟨c, -, hc, h⟩
   · exact .inr (.inr (.inr (.inl h)))
   · exact .inr (.inr (.inl h))

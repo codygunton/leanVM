@@ -251,44 +251,53 @@ end
 section
 variable [Host]
 
-/-- **A table's dispatch's move**, from what it leaves (`DState`, the dispatch's entry `mE`, the
-runtime at its entry `σL`, at the copy's end memory `dC` and runtime `σ`) and the writes from `dC` to
-`d` (`W`: the frame and the stack below it, `IN_TASK`, with two threads the pool's memory, the
-runtime's memory and the unmapped), the workers' array as at the entry, to the runtime at `σd`
-(`σ`'s live blocks, owning only what `σ` owned or the unmapped: `XOR`'s `__tls_get_addr`). -/
-theorem dmove_of_dstate {tb : Tbl} {rt : Runtime} {S : Nat} {A : AGhost} {mE : MachineData}
+/-- **A table's dispatch's move**, from what it leaves (`DState`, the dispatch's entry `mE` with the
+same bytes mapped as `dS`, the memory the dispatch starts from, the runtime at its entry `σL`, at the
+copy's end memory `dC` and runtime `σ`) and the writes from `dC` to `d` (`W`: the frame and the stack
+below it, `IN_TASK`, with two threads the pool's memory, the runtime's memory and the unmapped), the
+workers' array as at the start, to the runtime at `σd` (`σ`'s live blocks, owning only what `σ` owned
+or the unmapped: `XOR`'s `__tls_get_addr`). -/
+theorem dmove_of_dstate {tb : Tbl} {rt : Runtime} {S : Nat} {A : AGhost} {mE : MachineData} {dS : DataMem}
     {σL σT σ : RtState} {K Z Kr : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {Q : Parts}
     {start : Nat} {tls : BitVec 64} {c0 : Nat} {cp0 : Nat → BitVec 64} {hv hc : VecHdr}
     {cp : Nat → BitVec 64} {dp : BitVec 64} {dT dC d d' : DataMem}
-    (hs : DState tb rt S mE σL mE.dmem A.F K Z Kr B Q start tls A.sf c0 cp0 (A.g tb).hc0 σT hv dT σ hc cp
+    (hs : DState tb rt S mE σL dS A.F K Z Kr B Q start tls A.sf c0 cp0 (A.g tb).hc0 σT hv dT σ hc cp
       dp dC d')
+    (hS : ∀ q, (dS.get? q).isSome ↔ (mE.dmem.get? q).isSome)
     (hpk : Kept dC d) {W : BitVec 64 → Prop} (hpw : SameOutside dC d W)
     (hW : ∀ q, W q → low A.F S q ∨ InRange A.it 1 q ∨ (2 ≤ A.T ∧ PoolMem A.p A.wp A.T dC q) ∨ σ.own q ∨
       (dC.get? q).isNone)
-    (hpa : 2 ≤ A.T → ∀ q, InRange A.wp (workerBytes * A.T) q → dC.get? q = mE.dmem.get? q) {σd : RtState}
+    (hpa : 2 ≤ A.T → ∀ q, InRange A.wp (workerBytes * A.T) q → dC.get? q = dS.get? q) {σd : RtState}
     (hσ : σd.live = σ.live ∧ ∀ q, σd.own q → σ.own q ∨ (dC.get? q).isNone) :
-    DMove S A tb σL mE.dmem σd d := by
+    DMove S A tb σL dS σd d := by
   have hl := hs.loop
   have ha := hs.ast
-  have hnone : ∀ {q : BitVec 64}, (mE.dmem.get? q).isSome → (mE.dmem.get? q).isNone → False := fun h1 h2 ↦ by
+  have hnone : ∀ {q : BitVec 64}, (dS.get? q).isSome → (dS.get? q).isNone → False := fun h1 h2 ↦ by
     rw [Option.isNone_iff_eq_none] at h2; rw [h2] at h1; cases h1
+  -- A byte unmapped at the entry is unmapped at the start.
+  have hnS : ∀ {q : BitVec 64}, (mE.dmem.get? q).isNone → (dS.get? q).isNone := fun {q} h ↦ by
+    cases e : dS.get? q with
+    | none => rfl
+    | some v =>
+      have := (hS q).mp (by rw [e]; rfl)
+      rw [Option.isNone_iff_eq_none] at h; rw [h] at this; cases this
   -- The runtime's bytes at the copy's end: its own at the entry, unmapped or the old buffer.
   have hownC : ∀ q, σ.own q ∨ (dC.get? q).isNone →
-      σL.own q ∨ (mE.dmem.get? q).isNone ∨ InRegions ((A.g tb).hc0.block 24) q := fun q h ↦ by
+      σL.own q ∨ (dS.get? q).isNone ∨ InRegions ((A.g tb).hc0.block 24) q := fun q h ↦ by
     rcases h with h | h
     · rcases ha.ownR q h with h | h | h
       · rcases hl.ownL q h with h | h
         · exact .inl h
-        · exact .inr (.inl h)
-      · exact .inr (.inl h)
+        · exact .inr (.inl (hnS h))
+      · exact .inr (.inl (hnS h))
       · exact .inr (.inr h)
-    · exact .inr (.inl (kept_isNone ha.rs.kept h))
-  refine ⟨fun q hq ↦ hpk q (ha.rs.kept q hq), fun q hq ↦ ?_, fun q ho ↦ ?_, fun b hb hn ↦ ?_,
+    · exact .inr (.inl (hnS (kept_isNone ha.rs.kept h)))
+  refine ⟨fun q hq ↦ hpk q (ha.rs.kept q ((hS q).mp hq)), fun q hq ↦ ?_, fun q ho ↦ ?_, fun b hb hn ↦ ?_,
     fun b hb hbL q hq ↦ ?_, fun q hq ↦ ⟨fun ho ↦ ?_, fun hl' ↦ (ha.rs.lowOk q hq).2.2
       ((inLive_congr hσ.1).mp hl')⟩⟩
   · -- Memory: the publication's, the resize's and the tasks' writes are `DW`'s.
-    have hm : (mE.dmem.get? q).isSome := by
-      cases e : mE.dmem.get? q with
+    have hm : (dS.get? q).isSome := by
+      cases e : dS.get? q with
       | some _ => rfl
       | none => exact absurd (.inr (.inr (.inl (by rw [e]; rfl)))) hq
     have h1 : d.get? q = dC.get? q := hpw q fun hw ↦ by
@@ -310,14 +319,14 @@ theorem dmove_of_dstate {tb : Tbl} {rt : Runtime} {S : Nat} {A : AGhost} {mE : M
       · exact hq (.inr (.inr (.inr (.inl h))))
       · rcases hl.ownL q h with h | h
         · exact hq (.inr (.inl h))
-        · exact hnone hm h
-      · exact hnone hm h
+        · exact hnone hm (hnS h)
+      · exact hnone hm (hnS h)
       · exact hq (.inr (.inr (.inr (.inr (.inl h)))))
     exact h1.trans (h2.trans (hl.same q fun h ↦ by
       rcases h with h | h | h
       · exact hq (.inl h)
       · exact hq (.inr (.inl h))
-      · exact hnone hm h))
+      · exact hnone hm (hnS h)))
   · rcases hσ.2 q ho with h | h
     · exact hownC q (.inl h)
     · exact hownC q (.inr h)
@@ -326,12 +335,12 @@ theorem dmove_of_dstate {tb : Tbl} {rt : Runtime} {S : Nat} {A : AGhost} {mE : M
     by_cases hbT : b ∈ σT.live
     · rcases hl.growL b hbT hbL q hq with h | h
       · exact .inl h
-      · exact .inr (.inl h)
+      · exact .inr (.inl (hnS h))
     · rcases ha.growR b hb hbT q hq with h | h | h
       · rcases hl.ownL q h with h | h
         · exact .inl h
-        · exact .inr (.inl h)
-      · exact .inr (.inl h)
+        · exact .inr (.inl (hnS h))
+      · exact .inr (.inl (hnS h))
       · exact .inr (.inr h)
   · rcases hσ.2 q ho with h | h
     · exact (ha.rs.lowOk q hq).2.1 h

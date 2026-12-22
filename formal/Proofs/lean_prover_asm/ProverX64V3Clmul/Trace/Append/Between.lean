@@ -500,14 +500,14 @@ structure BHyp (rt : Runtime) (S : Nat) (σ : RtState) (X : BCtx) (m : MachineDa
   hdrMapped : Mapped m.dmem X.r1 24
   tlsMapped : (m.dmem.get? X.tls).isSome
   tlsNw : X.tls.toNat + 1 ≤ 2 ^ 64
-  cpNw : X.cp.toNat + 24 * X.C < 2 ^ 64
+  cpNw : X.cp.toNat + 24 * X.C ≤ 2 ^ 64
   cpMapped : Mapped m.dmem X.cp (24 * X.C)
   apR1 : Apart (X.F - 8#64) 176 X.r1 24
   apTls : Apart (X.F - 8#64) 176 X.tls 1
-  apCp : Apart (X.F - 8#64) 176 X.cp (24 * X.C)
+  apCp : 0 < X.C → Apart (X.F - 8#64) 176 X.cp (24 * X.C)
   r1Tls : Apart X.r1 24 X.tls 1
-  r1Cp : Apart X.r1 24 X.cp (24 * X.C)
-  tlsCp : Apart X.tls 1 X.cp (24 * X.C)
+  r1Cp : 0 < X.C → Apart X.r1 24 X.cp (24 * X.C)
+  tlsCp : 0 < X.C → Apart X.tls 1 X.cp (24 * X.C)
   gotF : GotApart (X.F - 8#64) 176
   pre : RtPre rt (S + 8) σ m
   wKeep : ∀ q, X.W q → BKeep σ X S m q
@@ -640,13 +640,24 @@ theorem centry_toNat' {cp : BitVec 64} {C c : Nat} (hnw : cp.toNat + 24 * C < 2 
   unfold centry
   rw [toNat_add_ofNat _ _ (by omega)]
 
-theorem centry_eq_iff {cp : BitVec 64} {C i j : Nat} (hnw : cp.toNat + 24 * C < 2 ^ 64) (hi : i ≤ C)
-    (hj : j ≤ C) : centry cp i = centry cp j ↔ i = j := by
+theorem centry_eq_iff {cp : BitVec 64} {C i j : Nat} (hC : C ≤ 2 ^ 48) (hnw : cp.toNat + 24 * C ≤ 2 ^ 64)
+    (hi : i ≤ C) (hj : j ≤ C) : centry cp i = centry cp j ↔ i = j := by
   constructor
   · intro h
     have e := congrArg BitVec.toNat h
-    rw [centry_toNat' hnw hi, centry_toNat' hnw hj] at e
-    omega
+    unfold centry at e
+    rw [BitVec.toNat_add, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
+      Nat.mod_eq_of_lt (show 24 * i < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show 24 * j < 2 ^ 64 by omega)] at e
+    -- Each sum is at most `2^64`; its remainder is itself or `0`.
+    have hm : ∀ x, x ≤ 2 ^ 64 → x % 2 ^ 64 = if x = 2 ^ 64 then 0 else x := fun x hx ↦ by
+      split
+      · next h => rw [h, Nat.mod_self]
+      · next h => exact Nat.mod_eq_of_lt (Nat.lt_of_le_of_ne hx h)
+    have hi' : cp.toNat + 24 * i ≤ 2 ^ 64 := by omega
+    have hj' : cp.toNat + 24 * j ≤ 2 ^ 64 := by omega
+    rw [hm _ hi', hm _ hj'] at e
+    by_cases e1 : cp.toNat + 24 * i = 2 ^ 64 <;> by_cases e2 : cp.toNat + 24 * j = 2 ^ 64 <;>
+      simp only [e1, e2, if_true, if_false] at e <;> omega
   · intro h; rw [h]
 
 theorem centry_add24 (cp : BitVec 64) (c : Nat) : centry cp c + BitVec.ofNat 64 24 = centry cp (c + 1) := by
@@ -667,7 +678,7 @@ theorem lenW_ptr (X : BCtx) (c : Nat) : X.lenW c + BitVec.ofInt 64 (-16) = centr
   unfold BCtx.lenW
   rw [BitVec.add_assoc, show (16#64 : BitVec 64) + BitVec.ofInt 64 (-16) = 0#64 by decide, BitVec.add_zero]
 
-theorem lenW_toNat (X : BCtx) {c : Nat} (hc : c < X.C) (hnw : X.cp.toNat + 24 * X.C < 2 ^ 64) :
+theorem lenW_toNat (X : BCtx) {c : Nat} (hc : c < X.C) (hnw : X.cp.toNat + 24 * X.C ≤ 2 ^ 64) :
     (X.lenW c).toNat = X.cp.toNat + (24 * c + 16) := by
   unfold BCtx.lenW centry
   rw [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, add_ofNat_add_ofNat,
@@ -709,8 +720,12 @@ theorem toNat_of_inRange {b a : BitVec 64} {n : Nat} (hnw : b.toNat + n ≤ 2 ^ 
     b.toNat ≤ a.toNat ∧ a.toNat < b.toNat + n :=
   (ProverX64V3Clmul.Runtime.inRange_iff hnw).mp h
 
+/-- A byte of the chunks' `Vec`s: there is one. -/
+theorem cpos_of {a q : BitVec 64} {n : Nat} (h : InRange a (24 * n) q) : 0 < n := by
+  unfold InRange at h; omega
+
 /-- A chunk's length word is a byte of the chunks' `Vec`s. -/
-theorem lenW_in (X : BCtx) {c : Nat} (hc : c < X.C) (hnw : X.cp.toNat + 24 * X.C < 2 ^ 64) {q : BitVec 64}
+theorem lenW_in (X : BCtx) {c : Nat} (hc : c < X.C) (hnw : X.cp.toNat + 24 * X.C ≤ 2 ^ 64) {q : BitVec 64}
     (h : InRange (X.lenW c) 8 q) : InRange X.cp (24 * X.C) q := by
   have e := lenW_toNat X hc hnw
   have := toNat_of_inRange (by rw [e]; omega) h
@@ -719,7 +734,7 @@ theorem lenW_in (X : BCtx) {c : Nat} (hc : c < X.C) (hnw : X.cp.toNat + 24 * X.C
 
 /-- Two chunks' length words share no byte. -/
 theorem lenW_apart (X : BCtx) {c c' : Nat} (hc : c < X.C) (hc' : c' < X.C) (hne : c ≠ c')
-    (hnw : X.cp.toNat + 24 * X.C < 2 ^ 64) {q : BitVec 64} (h : InRange (X.lenW c) 8 q) :
+    (hnw : X.cp.toNat + 24 * X.C ≤ 2 ^ 64) {q : BitVec 64} (h : InRange (X.lenW c) 8 q) :
     ¬ InRange (X.lenW c') 8 q := fun h' ↦ by
   have e := lenW_toNat X hc hnw
   have e' := lenW_toNat X hc' hnw
@@ -729,7 +744,7 @@ theorem lenW_apart (X : BCtx) {c c' : Nat} (hc : c < X.C) (hc' : c' < X.C) (hne 
   rw [e'] at h2
   omega
 
-theorem lenW_noWrap (X : BCtx) {c : Nat} (hc : c < X.C) (hnw : X.cp.toNat + 24 * X.C < 2 ^ 64) :
+theorem lenW_noWrap (X : BCtx) {c : Nat} (hc : c < X.C) (hnw : X.cp.toNat + 24 * X.C ≤ 2 ^ 64) :
     (X.lenW c).toNat + 8 ≤ 2 ^ 64 := by
   rw [lenW_toNat X hc hnw]
   omega
@@ -833,7 +848,8 @@ theorem BHyp.notW_frame (h : BHyp rt S σ X m) {q : BitVec 64} (hq : InRange (X.
     have := h.apR1
     unfold Apart at this
     omega
-  · exact ProverX64V3Clmul.Runtime.not_inRange_of_apart h.apCp h.frameNw (by have := h.cpNw; unfold NoWrap; omega) h1 hq
+  · exact ProverX64V3Clmul.Runtime.not_inRange_of_apart (h.apCp (cpos_of h1)) h.frameNw
+      (by have := h.cpNw; unfold NoWrap; omega) h1 hq
 
 /-- No byte of the table's chunks' pointer and count is the step's. -/
 theorem BHyp.notW_hdr (h : BHyp rt S σ X m) {q : BitVec 64} (h1 : X.r1.toNat ≤ q.toNat)
@@ -845,7 +861,8 @@ theorem BHyp.notW_hdr (h : BHyp rt S σ X m) {q : BitVec 64} (h1 : X.r1.toNat �
   rcases h.W_in hw with h3 | h3 | h3
   · exact ProverX64V3Clmul.Runtime.not_inRange_of_apart (apart_symm h.r1Tls) h.tlsNw hnw hq h3
   · omega
-  · exact ProverX64V3Clmul.Runtime.not_inRange_of_apart h.r1Cp hnw (by have := h.cpNw; unfold NoWrap; omega) h3 hq
+  · exact ProverX64V3Clmul.Runtime.not_inRange_of_apart (h.r1Cp (cpos_of h3)) hnw
+      (by have := h.cpNw; unfold NoWrap; omega) h3 hq
 
 omit [Kraken.Labels] in
 /-- A word of `m` none of whose bytes the step writes, at a state `BMid` describes. -/
@@ -1069,8 +1086,10 @@ theorem BHyp.lenW_ok (h : BHyp rt S σ X m) {c : Nat} (hc : c < X.C) :
   have hin : ∀ q, InRange (X.lenW c) 8 q → InRange X.cp (24 * X.C) q := fun q hq ↦ lenW_in X hc hcp hq
   refine ⟨fun i hi ↦ mapped_of_inRange h.cpMapped (hin _ (inRange_off0 hi (by decide))),
     lenW_noWrap X hc hcp, apart_of_not (by decide) (fun q hq hq' ↦ ?_) (by decide) (by decide), fun hq ↦ ?_⟩
-  · exact ProverX64V3Clmul.Runtime.not_inRange_of_apart h.apCp h.frameNw (by unfold NoWrap; omega) (hin q hq') hq
-  · exact ProverX64V3Clmul.Runtime.not_inRange_of_apart h.tlsCp h.tlsNw (by unfold NoWrap; omega) (hin _ hq)
+  · exact ProverX64V3Clmul.Runtime.not_inRange_of_apart (h.apCp (by omega)) h.frameNw (by unfold NoWrap; omega)
+      (hin q hq') hq
+  · exact ProverX64V3Clmul.Runtime.not_inRange_of_apart (h.tlsCp (by omega)) h.tlsNw (by unfold NoWrap; omega)
+      (hin _ hq)
       (inRange_of_toNat (Nat.le_refl _) (by omega))
 
 /-- **A chunk set**: from `BMid0 .rbx X j` at `s`, memory `d` changed only at chunk `j`'s length word,
@@ -1164,7 +1183,7 @@ theorem b314_spec {T : BTab} (hT : T.Ok) {kb : Nat} (hp : Placed T.seg kb) (h : 
       decide (X.j0 + 1 = X.C) := by
     simp only [SBool.eval, Sym.eval]
     rw [hr8', hrcx', hrdx', centry_apply, add_apply, centry_add24, eqv_apply]
-    simp only [centry_eq_iff (by omega) (i := X.j0 + 1) (j := X.C) (by omega) (Nat.le_refl _)]
+    simp only [centry_eq_iff hCE hcp (i := X.j0 + 1) (j := X.C) (by omega) (Nat.le_refl _)]
   have hw := hT.w314
   unfold b314L at hw
   rw [wB314, Option.getD_some] at hw
@@ -1238,7 +1257,7 @@ theorem b316_spec {T : BTab} (hT : T.Ok) {kb : Nat} (hp : Placed T.seg kb) (h : 
       decide (j + 1 ≠ X.C) := by
     simp only [SBool.eval, Sym.eval]
     rw [hrsi', hrcx', add_apply, BitVec.add_comm, centry_add24, eqv_apply, decide_not]
-    simp only [centry_eq_iff (by omega) (i := j + 1) (j := X.C) (by omega) (Nat.le_refl _)]
+    simp only [centry_eq_iff hCE hcp (i := j + 1) (j := X.C) (by omega) (Nat.le_refl _)]
   have hw := hT.w316
   unfold b316L at hw
   rw [wB316, Option.getD_some] at hw
@@ -1507,11 +1526,12 @@ theorem BHyp.keep_out (h : BHyp rt S σ X m) {q : BitVec 64}
   · rcases hq with hq | rfl | ⟨c, hc, hq⟩
     · exact h.notW_frame (h.frame168 hq) (.inr (.inl h1))
     · exact ProverX64V3Clmul.Runtime.not_inRange_of_apart h.r1Tls hr1 h.tlsNw htls (h.lenA_r1 h1)
-    · exact ProverX64V3Clmul.Runtime.not_inRange_of_apart h.r1Cp hr1 hcp (lenW_in X hc h.cpNw hq) (h.lenA_r1 h1)
+    · exact ProverX64V3Clmul.Runtime.not_inRange_of_apart (h.r1Cp (by omega)) hr1 hcp (lenW_in X hc h.cpNw hq)
+        (h.lenA_r1 h1)
   · rcases hq with hq | rfl | ⟨c, hc, hq⟩
     · exact h.frame_notRet hq h1
     · exact ProverX64V3Clmul.Runtime.not_inRange_of_apart h.apTls h.frameNw h.tlsNw htls (h.ret_frame h1)
-    · exact ProverX64V3Clmul.Runtime.not_inRange_of_apart h.apCp h.frameNw hcp (lenW_in X hc h.cpNw hq)
+    · exact ProverX64V3Clmul.Runtime.not_inRange_of_apart (h.apCp (by omega)) h.frameNw hcp (lenW_in X hc h.cpNw hq)
         (h.ret_frame h1)
 
 /-- **The step's memory after `.LBB507_317`'s walk**: from `BMid0` with every chunk set, memory
