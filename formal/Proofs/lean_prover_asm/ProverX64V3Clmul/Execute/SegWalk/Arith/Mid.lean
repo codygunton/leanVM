@@ -39,7 +39,7 @@ open ProverAsm.Model.Hints (GPow)
 far (`OpEnd`); the machine stepped from the entry (`SegStep`: nothing before `row` touches the
 rows), the rows' tables in place, the machine on its segment at `m` (`SegOn`, for the next piece's
 calls), the frame apart from it (`FrameOk`) and the lookups apart from `TABLE`; the cell `ac`
-and the tag in the frame. -/
+and the tag in the frame; RSP's alignment and the segment's pointer at `0(%rsp)`. -/
 structure Mid [Kraken.Labels] (c : OpCtx) (isXor : Bool) (ac : Nat) (s : SegMem GPow)
     (m : MachineData) : Prop extends OpEnd c (fw c) m where
   step : ∃ σ' h' tb', SegStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W
@@ -47,6 +47,10 @@ structure Mid [Kraken.Labels] (c : OpCtx) (isXor : Bool) (ac : Nat) (s : SegMem 
     SegOn c.rt (c.S + 8) σ' c.sa h' s c.pg c.pgt c.ga c.n c.gh tb' m ∧
     FrameOk σ' m.dmem c.R c.sa h' s c.pg c.pgt c.ga c.n c.gh tb' ∧
     ∀ l ∈ lookupLabels, OffTable tb' [(addrOf l, 16)]
+  /-- RSP's alignment at the loop (a callee's `SegOn.call`). -/
+  align : c.R.toNat % 16 = 0
+  /-- The segment's pointer at `0(%rsp)`, which the pieces reload. -/
+  segW : WordAt m.dmem c.R 8 c.sa.toNat
   acW : WordAt m.dmem (c.R + 96#64) 8 ac
   acW48 : WordAt m.dmem (c.R + 48#64) 8 ac
   tag : WordAt m.dmem (c.R + 112#64) 1 (tagOf isXor)

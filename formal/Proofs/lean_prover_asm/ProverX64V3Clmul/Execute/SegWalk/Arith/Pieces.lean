@@ -17,8 +17,7 @@ the next piece's entry under the next precondition, along the model's `arithRun`
 | `put` (`PutSpec`) | 9167 | `PutPre` | 9257 | `RowPre` at `put` |
 | `row` (`RowSpec`) | 9257 | `RowPre` | 9534 | `OpNext` at `rowOut`, the pc advanced |
 
-Each may also end at a stop entry. Composed, they give the handler's `Spec` (with `arith_step` and `arithRun` split at `backRun`;
-not yet written).
+Each may also end at a stop entry. Composed, they give the handler's `Spec` (`Assemble.lean`).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.Arith
@@ -33,10 +32,11 @@ open ProverAsm.Model.Hints (GPow)
 @[expose] public section
 
 /-- **`back`'s contract**, the code placed at `k`: from `back`'s entry (directive 4567) under
-`BackPre`, the machine's counts `3` below `2^32`: `reads`' entry (8895) at the machine `backRun`
-leaves, the back-solve's error exit (`.LBB520_1575`, 9807) with its fault, or a stop entry. -/
+`BackPre`, the handler's entry under `OpPre`, the machine's counts `3` below `2^32`: `reads`'
+entry (8895) at the machine `backRun` leaves, the back-solve's error exit (`.LBB520_1575`, 9807)
+with its fault, or a stop entry. -/
 def BackSpec [Host] (k : Nat) (c : OpCtx) (isXor : Bool) : Prop :=
-  ∀ aa ab ac m, BackPre c isXor aa ab ac m → CountsFit 3 c.s →
+  ∀ aa ab ac m, OpPre c → BackPre c isXor aa ab ac m → CountsFit 3 c.s →
     Eventually (step1 Host.exe)
       (fun st ↦
         (st.pc = Host.addrOf (k + 8895) ∧ ∃ s1, backRun isXor aa ab ac c.s = .ok ((), s1) ∧
@@ -65,9 +65,10 @@ def PutSpec [Host] (k : Nat) (c : OpCtx) (isXor : Bool) : Prop :=
       ⟨m, Host.addrOf (k + 9167)⟩
 
 /-- **`row`'s contract**: from 9257 under `RowPre`, the back edge (9534) with `put_counted`'s
-count and the row done (`rowOut`), the pc advanced, `fp` kept, or a stop entry. -/
+count and the row done (`rowOut`), the pc advanced (below `2^32`, as the code's `u32`), `fp`
+kept, or a stop entry. -/
 def RowSpec [Host] (k : Nat) (c : OpCtx) (isXor : Bool) : Prop :=
-  ∀ ac s m, RowPre c isXor ac s m →
+  c.pc + 1 < 2 ^ 32 → ∀ ac s m, RowPre c isXor ac s m →
     Eventually (step1 Host.exe)
       (fun st ↦ (st.pc = Host.addrOf (k + 9534) ∧
         OpNext c (fw c) (rowOut isXor s ac) (c.pc + 1) c.fp st.data) ∨ AtStop st)
