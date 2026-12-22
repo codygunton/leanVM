@@ -47,11 +47,19 @@ public abbrev BumpLeaf (S : SState) : Prop :=
   writesWithin S bumpLim = true ∧ (∀ i < 4, findWrite 6 (24 + i) S.mem = some (E3.Set.cntS, i)) ∧
     ∀ i < 4, findWrite 2 (760 + i) S.mem = some (E3.Set.maxS, i)
 
+/-- The check `used ≤ a`, `a` in register `r`. -/
+@[expose] public def usedLe (r : Reg64) : SBool :=
+  .or (.cmp .ult .W64 (.load 2 736 8) (.reg r)) (.cmp .eq .W64 (.load 2 736 8) (.reg r))
+
+/-- The page check `a >> 16 < pages`, `a` in register `r`. -/
+@[expose] public def pageLt (r : Reg64) : SBool :=
+  .cmp .ult .W64 (.bin .shr .W32 (.un .trunc .W32 (.reg r)) (.lit 16)) (.load 2 16 8)
+
 sym_walk w5262 := run code jt [5265] 5262 s5262
 
 /-- `used ≤ a2`: `Mem::grow(self, a2)`, the return at `R - 8`; else on, nothing written. -/
 public theorem l5262 :
-    w5262.S0.mem = [⟨0, 0, 8, .retAddr⟩] ∧ w5262.S0.reg .rsp = some (.ptr 0 0) ∧
+    writesWithin w5262.S0 [(0, 0, 8)] = true ∧ w5262.S0.reg .rsp = some (.ptr 0 0) ∧
     w5262.S0.reg .rdi = some (.ptr 2 0) ∧ w5262.S0.reg .rsi = some (.reg .r13) ∧
     w5262.S0.reg .r13 = some (.reg .r13) ∧ w5262.S0.reg .r15 = some (.reg .r15) ∧
     w5262.S1.mem = [] ∧ w5262.S1.reg .rsp = some (.ptr 0 8) ∧
