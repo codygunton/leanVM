@@ -83,8 +83,8 @@ def Rel (c : Ctx) (a : Start) (s : LS) : Prop :=
 nothing. -/
 def Drained (s : LS) : Prop := s.mem.seg.pending = #[] ∧ s.mem.seg.nbump = 0
 
-/-- **The segment's state at the walk's entry** (`segInit`'s): no row recorded, no count pending.
-The prologue's `RowSet` is empty, which `RowsAt` ties to the rows. -/
+/-- **The segment's state at the walk's entry** (`segInit`'s, `SegWalkPre.fresh`): no row
+recorded, no count pending. The prologue's `RowSet` is empty, which `RowsAt` ties to the rows. -/
 def Fresh (x : WalkState GPow × SegOut) : Prop :=
   x.2.2.1.rows = (fun _ ↦ 0) ∧ x.2.2.1.pending = #[] ∧ x.2.2.1.nbump = 0
 
@@ -295,11 +295,14 @@ def DispSt (s0 : LS) (st : MachineState) : Prop :=
     HintRows s0 s ∧ On c s st.data ∧
     Acc c a s [] st.data ∧ IterLocals c s0.r.pc s0.r.fp st.data.dmem ∧ reg st.data .r10 = c.sa
 
-/-- **At op handler `opTag op`'s entry**: the hints of the pc run from `s0` to `(r1, m1)`, the op
-`op` the pc's, the loop in `s`, the op's state (`opFrom`). -/
+/-- **At op handler `opTag op`'s entry**: the hints of the pc run from `s0` to `(r1, m1)`, which
+keep the rows and the pending counts, the op `op` the pc's, the loop in `s`, the op's state
+(`opFrom`). -/
 def OpSt (s0 : LS) (st : MachineState) : Prop :=
   ∃ (s : LS) (m1 : SegMem GPow) (r1 : Run) (op : Op), Pass c a s0 ∧
     (c.plan.hintsAt s0.r.pc).foldlM hintStepS s0.r s0.mem = .ok (r1, m1) ∧
+    m1.seg.rows = s0.mem.seg.rows ∧ m1.seg.pending = s0.mem.seg.pending ∧
+    m1.seg.nbump = s0.mem.seg.nbump ∧
     c.plan.prog[r1.pc]! = op ∧ (s.mem, s.r) = opFrom m1 r1 ∧ s.ks = s0.ks ∧
     OpPre c s op st.data ∧ Acc c a s [] st.data ∧ st.pc = Host.addrOf (k + opEntry (opTag op))
 
@@ -346,7 +349,7 @@ slot in its stack, from `SegWalkPre`, the loop's head with the start's steps, th
 start the entry's. -/
 def EntryOk [Host] (K : WalkKit GPow) (LK : LoopKit) (rt : Runtime) (S : Nat) (k : Nat) : Prop :=
   walkFrame + 8 ≤ S →
-  ∀ σ plan x stop pg pgt ga n bl m, SegWalkPre K rt S σ plan x stop pg pgt ga n bl m → Fresh x →
+  ∀ σ plan x stop pg pgt ga n bl m, SegWalkPre K rt S σ plan x stop pg pgt ga n bl m →
     Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨ ∃ (c : Ctx) (tb : Option GPowHdr),
       c.Is K LK rt S ∧ c.m0 = m ∧ c.plan = plan ∧ c.stop = stop ∧ c.pg = pg ∧ c.pgt = pgt ∧
       c.ga = ga ∧ c.n = n ∧ HeadSt k c ⟨σ, x, bl, tb⟩ x.2.1.steps st) ⟨m, Host.addrOf k⟩
