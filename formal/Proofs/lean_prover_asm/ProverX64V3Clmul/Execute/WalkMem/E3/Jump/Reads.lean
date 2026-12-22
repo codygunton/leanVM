@@ -120,7 +120,7 @@ theorem read_c (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
   have hk' : KeepsSlots c m0 st'.data := fun p hp ↦ (hkeep p hp).trans (hk0 p hp)
   rw [show st' = ⟨st'.data, Host.addrOf (k + 3850)⟩ from by rw [← hpc']]
   refine (k_test hpl hS hbaby h0 hon' hst' hk' hmK wK1 ⟨k1m, k1r' (.rsp, .ptr 0 8) (by simp)⟩ wE1
-    (errCalls _ (by simp)) wE1r errRet1 (fun hc ↦ ?_) fun st1 hpc1 hc1 hm1 hon1 hd1 hst1 hk1 ↦ ?_)
+    (errCalls _ (by simp)) wE1r errRet1 (f := .notInK (s0.mem.read (s0.r.fp + oc)).1) (fun hc ↦ ?_) fun st1 hpc1 hc1 hm1 hon1 hd1 hst1 hk1 ↦ ?_)
   · -- Not in `K`.
     have h1 := hc.1
     rw [hzE] at h1
@@ -222,7 +222,7 @@ theorem read_d (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
     rw [← hA.mem, read_word]
   rw [show st' = ⟨st'.data, Host.addrOf (k + 3897)⟩ from by rw [← hpc']]
   refine (k_test hpl hS hbaby h0 hon' hst' hk' hmK wK2 ⟨k2m, k2r' (.rsp, .ptr 0 8) (by simp)⟩ wE2
-    (errCalls _ (by simp)) wE2r errRet2 (fun hc ↦ ?_) fun st1 hpc1 hc1 hm1 hon1 hd1 hst1 hk1 ↦ ?_)
+    (errCalls _ (by simp)) wE2r errRet2 (f := .notInK (readD s0.mem (s0.r.fp + oc) a).1) (fun hc ↦ ?_) fun st1 hpc1 hc1 hm1 hon1 hd1 hst1 hk1 ↦ ?_)
   · -- Not in `K`.
     have h1 := hc.1
     rw [hzE] at h1
@@ -335,7 +335,7 @@ theorem read_f (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
     rw [← hA.mem, read_word]
   rw [show st' = ⟨st'.data, Host.addrOf (k + 3945)⟩ from by rw [← hpc']]
   refine (k_test hpl hS hbaby h0 hon' hst' hk' hmK wK3 ⟨k3m, k3r' (.rsp, .ptr 0 8) (by simp)⟩ wE3
-    (errCalls _ (by simp)) wE3r errRet3 (fun hc ↦ ?_) fun st1 hpc1 hc1 hm1 hon1 hd1 hst1 hk1 ↦ ?_)
+    (errCalls _ (by simp)) wE3r errRet3 (f := .notInK (readF s0.mem (s0.r.fp + oc) (s0.r.fp + od) a).1) (fun hc ↦ ?_) fun st1 hpc1 hc1 hm1 hon1 hd1 hst1 hk1 ↦ ?_)
   · -- Not in `K`.
     have h1 := hc.1
     rw [hzE] at h1
