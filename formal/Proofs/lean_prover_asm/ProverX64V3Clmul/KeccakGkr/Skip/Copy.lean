@@ -32,7 +32,7 @@ theorem vv_eval [Kraken.Labels] (env : Env) {t : Nat} (ht : t < 16) :
 
 end
 
-section
+public section
 variable [Host] {k : Nat}
 
 omit [Host] in
