@@ -26,32 +26,6 @@ open ProverX64V3Clmul.KeccakGkr (toNat_add_of_lt)
 def cellEx (hm : MemHdrs) (a : Nat) : List Region :=
   [(hm.pt.ptr + BitVec.ofNat 64 (8 * (a / pageCells)), 8), (cellAddr hm.pg a, 32)]
 
-/-! ## Sub-ranges of a block -/
-
-section
-variable {b : BitVec 64} {N o n : Nat}
-
-/-- A sub-range's base, in numbers. -/
-theorem sub_toNat (hnw : NoWrap b N) (hle : o + n ≤ N) (hn : 0 < n) :
-    (b + BitVec.ofNat 64 o).toNat = b.toNat + o := by
-  unfold NoWrap at hnw; exact toNat_add_of_lt (by omega)
-
-theorem sub_noWrap (hnw : NoWrap b N) (hle : o + n ≤ N) (hn : 0 < n) :
-    NoWrap (b + BitVec.ofNat 64 o) n := by
-  have := sub_toNat hnw hle hn
-  unfold NoWrap at hnw ⊢; omega
-
-theorem sub_apart (hnw : NoWrap b N) (hle : o + n ≤ N) (hn : 0 < n) {a : BitVec 64} {k : Nat}
-    (hap : Apart b N a k) : Apart (b + BitVec.ofNat 64 o) n a k := by
-  have := sub_toNat hnw hle hn
-  unfold Apart at hap ⊢; omega
-
-theorem sub_mapped {d : DataMem} (hm : Mapped d b N) (hle : o + n ≤ N) :
-    Mapped d (b + BitVec.ofNat 64 o) n := fun i hi ↦ by
-  rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact hm (o + i) (by omega)
-
-end
-
 /-! ## The environment -/
 
 variable [Host] {c : Ctx} {s : LS} {L : Nat} {m : MachineData}

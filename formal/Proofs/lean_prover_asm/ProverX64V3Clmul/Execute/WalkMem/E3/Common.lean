@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.StepTrans
 public import ProverX64V3Clmul.Execute.WalkMem.Fields
 public import ProverX64V3Clmul.Execute.WalkMem.Leaf
 public import ProverX64V3Clmul.Execute.WalkMem.MemCall
+public import ProverX64V3Clmul.Execute.WalkMem.ErrCall
 public import ProverX64V3Clmul.Execute.WalkMem.E1.Arith
 
 /-!
@@ -389,6 +390,37 @@ theorem not_leafW_ret {ex : List Region} {ro : List Nat} {ret : BitVec 64}
   rw [Runtime.inRange_iff (by omega)] at hp
   omega
 
+/-! ## Sub-ranges of a block -/
+
+section
+variable {b : BitVec 64} {N o n : Nat}
+open ProverX64V3Clmul.KeccakGkr (toNat_add_of_lt)
+
+omit [Host] in
+/-- A sub-range's base, in numbers. -/
+theorem sub_toNat (hnw : NoWrap b N) (hle : o + n ≤ N) (hn : 0 < n) :
+    (b + BitVec.ofNat 64 o).toNat = b.toNat + o := by
+  unfold NoWrap at hnw; exact toNat_add_of_lt (by omega)
+
+omit [Host] in
+theorem sub_noWrap (hnw : NoWrap b N) (hle : o + n ≤ N) (hn : 0 < n) :
+    NoWrap (b + BitVec.ofNat 64 o) n := by
+  have := sub_toNat hnw hle hn
+  unfold NoWrap at hnw ⊢; omega
+
+omit [Host] in
+theorem sub_apart (hnw : NoWrap b N) (hle : o + n ≤ N) (hn : 0 < n) {a : BitVec 64} {k : Nat}
+    (hap : Apart b N a k) : Apart (b + BitVec.ofNat 64 o) n a k := by
+  have := sub_toNat hnw hle hn
+  unfold Apart at hap ⊢; omega
+
+omit [Host] in
+theorem sub_mapped {d : DataMem} (hm : Mapped d b N) (hle : o + n ≤ N) :
+    Mapped d (b + BitVec.ofNat 64 o) n := fun i hi ↦ by
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact hm (o + i) (by omega)
+
+end
+
 /-! ## A call's arguments in the frame -/
 
 /-- **A frame slot as a call's output** (`OutOk`): from the loop's state at `m0`, at the call's
@@ -425,15 +457,14 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.slotOut {m0 : MachineData} (h
 /-- **`Mem::conflict` and `Mem::spread`'s arguments** (`ErrArgs`): from the loop's state at `m0`,
 the handler spilled frame bytes (`W0`, off what `Held` reads) and calls (RSP `R - 8`) with `out`
 (RDI) the frame slot `oo` and the word `v` (RCX) at the slot `ov`, apart; the `Mem`'s program word
-the plan's. -/
+the plan's (`Held.prog`). -/
 theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.errArgs {m0 : MachineData} (h : On c s L m0)
     (hrsp : rspOf m = c.R - 8#64) (hk0 : Kept m0.dmem m.dmem) {W0 : BitVec 64 → Prop}
     (hs0 : SameOutside m0.dmem m.dmem W0) (hW0 : ∀ p, W0 p → ¬ HeldReads c s p)
     {oo ov : Nat} (hrdi : reg m .rdi = c.slot oo) (hoo : oo + 8 + SegWalk.errBytes ≤ frameBytes)
     (hrcx : reg m .rcx = c.slot ov) (hov : ov + 8 + 24 ≤ frameBytes)
     (hap : oo + SegWalk.errBytes ≤ ov ∨ ov + 24 ≤ oo) {v : LeanVM.Parameters.E}
-    (hv : SegWalk.WordE m.dmem (c.slot ov) v)
-    (hprog : WordAt m.dmem (c.ma + 728#64) 8 c.ph.program.toNat) :
+    (hv : SegWalk.WordE m.dmem (c.slot ov) v) :
     ErrArgs s.σ c.S c.ma s.hm s.mem s.tb v m := by
   have H := h.held
   have H1 : Held c s m.dmem := H.of_agree hk0 fun p hp ↦ hs0 p fun hw ↦ hW0 p hw hp
@@ -449,7 +480,8 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.errArgs {m0 : MachineData} (h
     simpa using c.slot_add o 0
   -- A slot is apart from what the frame is apart from.
   have subAp : ∀ {o n : Nat}, o + 8 + n ≤ frameBytes → 0 < n → ∀ {a : BitVec 64} {k : Nat},
-      Apart (c.R - 8#64) frameBytes a k → Apart (c.slot o) n a k := fun hle hn hap' ↦ by
+      Apart (c.R - 8#64) frameBytes a k → Apart (c.slot o) n a k := by
+    intro o n hle hn a k hap'
     rw [hsl]; exact sub_apart hnw (by omega) hn hap'
   have hsym : ∀ {a b : Region}, Apart a.1 a.2 b.1 b.2 → Apart b.1 b.2 a.1 a.2 := fun h ↦ h.symm
   obtain ⟨-, -, hcross⟩ := List.pairwise_append.1 (((regions_perm c s).pairwise_iff hsym).1 H.disj.2)
@@ -462,10 +494,11 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.errArgs {m0 : MachineData} (h
   have hR8 : (c.R - 8#64).toNat = c.R.toNat - 8 := KeccakGkr.toNat_sub_of_le (S := 8) (by omega)
   have e8 : rspOf m - BitVec.ofNat 64 c.S = c.R - BitVec.ofNat 64 (c.S + 8) := by
     rw [hrsp, BitVec.ofNat_add]; abel
+  unfold ErrArgs
   rw [hrdi, hrcx]
   refine ⟨h.slotOut hrsp hk0 hoo (by decide), h.slotOut hrsp hk0 hov (by decide),
     fun r hr ↦ ⟨subAp hoo (by decide) (hcross _ hFo _ hr), subAp hov (by decide) (hcross _ hFo _ hr)⟩,
-    fun r hr ↦ ?_, fun hm0 ↦ ?_, ?_, hv, c.K.reads, ⟨c.ph.program, hprog, fun d' hag ↦
+    fun r hr ↦ ?_, fun hm0 ↦ ?_, ?_, hv, c.K.reads, ⟨c.ph.program, H1.prog, fun d' hag ↦
       c.K.shared_sites _ _ _ _ _ (c.K.shared_frame _ d' _ _ _ _ H1.shared hag)⟩, fun q hq ↦ ?_⟩
   · simp only [List.mem_singleton] at hr
     subst hr
@@ -482,9 +515,10 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.errArgs {m0 : MachineData} (h
       have := hk0 q hmap; exact this, fun hin ↦ H.reads q ?_ hq, fun hin ↦ H.reads q
         (inF hoo (by decide) q hin) hq, fun hin ↦ hst ?_⟩
     · exact inRegions_mono (fun r hr ↦ (regions_perm c s).mem_iff.mpr (List.mem_append_right _ hr)) hin
-    · unfold scratchRet at hin
-      rw [e8] at hin
-      exact inRange_mono (by omega) hin
+    · show InRange _ _ q
+      have hin' : InRange (rspOf m - BitVec.ofNat 64 c.S) (c.S + 8) q := hin
+      rw [e8] at hin'
+      exact inRange_mono (by omega) hin'
 
 /-! ## A call on the `Mem` from a walk's leaf -/
 
