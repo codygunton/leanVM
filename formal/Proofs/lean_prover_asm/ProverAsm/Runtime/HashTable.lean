@@ -169,6 +169,35 @@ structure RawTableAt {K V : Type} (size : Nat) (enc : K → V → List UInt8) (d
 
 /-! ## Contracts -/
 
+/-- `hashbrown::raw::RawTableInner::fallible_with_capacity::<Global>`, `lean_vm_core`'s copy: every
+`reserve_rehash` copy's new table. -/
+def fallibleCapLabel : Label :=
+  "_RINvMsa_NtCs3BTM885nGDo_9hashbrown3rawNtB6_13RawTableInner22fallible_with_capacityNtNtCsgFX3jaOk65H_5alloc5alloc6GlobalECsfRVUItdVKpH_23lean_vm_core_x86v3clmul"
+
+/-- **`fallible_with_capacity(out, size, capacity)`** (RDI, RSI, RDX; `Infallible`, the control
+bytes' alignment 16 folded), its capacity at least one, `out` 32 bytes the caller's: the table at
+`out` (`ctrl`, `bucket_mask`, `growth_left`, `items`) is a new one of `EMPTY` bytes, its buckets a
+power of two of at least 4 holding the capacity, its block handed out by `malloc` (the runtime
+owned it or it was unmapped) and now live; or the run stops (a size overflow's panic,
+`handle_alloc_error`). -/
+def FallibleCapSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ, SpecOrStop (Kraken.label! fallibleCapLabel)
+    (fun m ↦ let out := reg m .rdi
+      m.df = false ∧ RtPre rt S σ m ∧ Mapped m.dmem out 32 ∧ NoWrap out 32 ∧
+        (∀ p, InRange out 32 p → ¬ σ.own p ∧ ¬ scratchRet m S p) ∧ GotApart out 32 ∧
+        1 ≤ (reg m .rdx).toNat)
+    (fun m m' ↦ let out := reg m .rdi; let size := (reg m .rsi).toNat
+      m'.df = false ∧ ∃ σ', ∃ ctrl : BitVec 64, ∃ mask : Nat,
+        let blk : Region := (ctrl - BitVec.ofNat 64 (ctrlOff size (mask + 1)),
+          ctrlOff size (mask + 1) + mask + 1 + 16)
+        RtPost rt S σ σ' (InRange out 32) m m' ∧
+        WordAt m'.dmem out 8 ctrl.toNat ∧ WordAt m'.dmem (out + 8#64) 8 mask ∧
+        WordAt m'.dmem (out + 16#64) 8 (capOf mask) ∧ WordAt m'.dmem (out + 24#64) 8 0 ∧
+        (∃ b, mask + 1 = 2 ^ b) ∧ 3 ≤ mask ∧ (reg m .rdx).toNat ≤ capOf mask ∧
+        ctrl.toNat % 16 = 0 ∧
+        (∀ j < mask + 1 + 16, m'.dmem.get? (ctrl + BitVec.ofNat 64 j) = some ctrlEmpty) ∧
+        Handed S σ σ' (fun _ ↦ False) m m' blk.1 blk.2 ∧ σ'.live = blk :: σ.live)
+
 variable {K V : Type} [DecidableEq K]
 
 /-- **A table a call may grow**, at RDI, holding `mp` under `hash`, with the runtime at `σ` and `S`
