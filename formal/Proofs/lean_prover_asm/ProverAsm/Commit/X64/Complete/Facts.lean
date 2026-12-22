@@ -14,8 +14,8 @@ contract's `CompletePre` at the tier's batch width `4`):
 
 - `X`: the builder's buffers (the nodes, the counters' boxes), which the callees and the `lock xadd` write,
   and the function's outer memory `Out`: the stack below the frame and `X`;
-- `Fr stc d`: memory as at the entry but on the scratch stack and in `BuilderWrites` of the model's state
-  `stc` (its written nodes' slots, the counters), which grows along the run;
+- `Fr stc d`: memory as at the entry but on the scratch stack, in the slots of the nodes the model's state
+  `stc` holds (which grow along the run) and in the counters;
 - `Mem stc d`: the nodes and the counters of the model's state `stc` in memory `d`, the rest of `stc` the
   entry's; `builderAt_of`: with `Fr`, the builder of the model's state `stc` (`BuilderAt`).
 -/
@@ -68,10 +68,13 @@ abbrev target : Builder := complete keccakF1600 64 c.st c.level c.first c.n
 /-- The outer memory: the stack below the frame and the builder's buffers. -/
 def Out (a : BitVec 64) : Prop := InRange (rspOf c.m0 - BitVec.ofNat 64 c.S) (c.S - fsz) a ∨ c.X a
 
-/-- **Memory as at the entry but on the scratch stack and in the builder's bytes the model's state `stc`
-allows** (`BuilderWrites`: the slots of its written nodes, the counters). -/
+/-- The counters' bytes (each level's box, not the outer box). -/
+def Ctr (a : BitVec 64) : Prop := ∃ j < c.ups.length, InRange (c.ups.getD j 0) (8 * unitCount c.st j) a
+
+/-- **Memory as at the entry but on the scratch stack, in the slots of the nodes the model's state `stc`
+holds and in the counters** (within `BuilderWrites` of `stc`). -/
 def Fr (stc : Builder) (d : MachineData) : Prop :=
-  SameOutside c.m0.dmem d.dmem fun a => scratch c.m0 c.S a ∨ BuilderWrites c.p c.np c.up c.ups stc a
+  SameOutside c.m0.dmem d.dmem fun a => scratch c.m0 c.S a ∨ NodeSlots c.np stc a ∨ c.Ctr a
 
 /-- Node `i` of level `j` at its place in the nodes' buffer. -/
 abbrev nodeAddr (j i : Nat) : BitVec 64 := off c.np (32 * (flatStart c.N j - flatStart c.N c.cut + i))
@@ -106,7 +109,7 @@ theorem df : c.m0.df = false := h.pre.2.1
 theorem b : BuilderAt c.m0.dmem c.p 4 c.st c.np c.up c.ups c.fp := h.pre.2.2.1
 theorem pmap : Mapped c.m0.dmem c.p builderBytes := h.pre.2.2.2.1
 theorem nodesBound : NodesBound c.st := h.pre.2.2.2.2.1
-theorem off : ∀ r ∈ c.rs, OffStack c.m0 c.S r.1 r.2 := h.pre.2.2.2.2.2.1
+theorem offRs : ∀ r ∈ c.rs, OffStack c.m0 c.S r.1 r.2 := h.pre.2.2.2.2.2.1
 theorem pw : c.rs.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2 := h.pre.2.2.2.2.2.2.1
 theorem rsi : (reg c.m0 .rsi).toNat = c.level := h.pre.2.2.2.2.2.2.2.1
 theorem rdx : (reg c.m0 .rdx).toNat = c.first := h.pre.2.2.2.2.2.2.2.2.1

@@ -215,11 +215,8 @@ theorem out_slot (hN : c.N = 2 ^ h) (hnw : NoWrap c.np (32 * c.len)) {st' : Buil
 
 /-- A counter's byte is a byte of the counters' regions. -/
 theorem ctr_byte {j u t : Nat} (hj : j < c.ups.length) (hu : u < unitCount c.st j) (ht : t < 8) :
-    InRegions (builderRegions c.p c.np c.up c.ups none c.st).tail.tail
-      (off (c.ups.getD j 0) (8 * u) + BitVec.ofNat 64 t) := by
-  refine ⟨(c.ups.getD j 0, 8 * unitCount c.st j), ?_, ?_⟩
-  · simp only [builderRegions, List.tail_cons, Option.toList_none, List.append_nil]
-    exact List.mem_cons_of_mem _ (List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩)
+    c.Ctr (off (c.ups.getD j 0) (8 * u) + BitVec.ofNat 64 t) := by
+  refine ⟨j, hj, ?_⟩
   · show ((off (c.ups.getD j 0) (8 * u) + BitVec.ofNat 64 t) - c.ups.getD j 0).toNat < 8 * unitCount c.st j
     rw [addr_add, BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
     exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) (by omega)
@@ -228,8 +225,7 @@ theorem ctr_byte {j u t : Nat} (hj : j < c.ups.length) (hu : u < unitCount c.st 
 from `f` into their parents' slots leaves the model's `climbLevel` in memory, every slot it wrote one the
 climbed state holds. -/
 theorem climb_mem (hN : c.N = 2 ^ h) (hnw : NoWrap c.np (32 * c.len))
-    (hctr : ∀ a, InRegions (builderRegions c.p c.np c.up c.ups none c.st).tail.tail a →
-      ¬scratch c.m0 c.S a ∧ ¬InRange c.np (32 * c.len) a)
+    (hctr : ∀ a, c.Ctr a → ¬scratch c.m0 c.S a ∧ ¬InRange c.np (32 * c.len) a)
     (hnps : ∀ a, InRange c.np (32 * c.len) a → ¬scratch c.m0 c.S a)
     {stc : Builder} {d d' : MachineData} (hM : c.Mem stc d) (hF : c.Fr stc d)
     {j f m : Nat} (hc : c.cut ≤ j) (hj : j + 1 ≤ h) (hm : m % 2 = 0) (hm0 : 0 < m) (hf : f % 2 = 0)
@@ -364,9 +360,7 @@ theorem climb_mem (hN : c.N = 2 ^ h) (hnw : NoWrap c.np (32 * c.len))
         unfold Builder.Written at hg
         rw [he] at hg ⊢
         exact .inr (.inl ⟨j', i', hc', hj', hi', hg, hr⟩)
-      · obtain ⟨nd, us, rfl⟩ := hst
-        obtain ⟨nd', us', he⟩ := hst'
-        exact .inr (.inr (by rw [he]; exact h))
+      · exact .inr (.inr h)
 
 end Call
 
