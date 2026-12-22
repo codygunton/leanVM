@@ -3,6 +3,8 @@ module
 public import ProverAsm.Model.OrchA.Pcs
 public import ProverAsm.Model.OrchA.Shape
 public import ProverAsm.Model.Whir.StackOpen.Full
+import ProverAsm.Heavy
+public meta import Spec.Verifier.Parameters
 
 /-!
 # The stacked opening's contract, from `open_batch_mixed_whir_stacked`'s model
@@ -106,6 +108,19 @@ theorem minLogStack_le {prog : LeanIsaProgram} {input : PublicInput}
     {t : LeanVM.Semantics.Execution prog} {W : LeanVM.Prover.Witness}
     (hW : witness? prog input t = some W) : Whir.minLogStack ≤ W.layout.stackLog :=
   minLogStack_le_of_buildLayout (witness_buildLayout hW)
+
+/-- **The WHIR ladder is defined on its whole window**: every stack of `2^16` to `2^30` words at
+every rate exponent `1` to `4` has its tabulated query counts, one per level. -/
+theorem ladder_some {μ ρ : Nat} (hμ1 : Whir.minLogStack ≤ μ) (hμ2 : μ ≤ Whir.maxLogStack)
+    (hρ1 : 1 ≤ ρ) (hρ4 : ρ ≤ 4) : ∃ config, Whir.ladder μ ρ = some config := by
+  have hall : ((List.range 15).all fun i ↦ (List.range 4).all fun j ↦
+      (Whir.ladder (16 + i) (1 + j)).isSome) = true := by heavy_decide
+  have h := List.all_eq_true.1 (List.all_eq_true.1 hall (μ - 16)
+    (List.mem_range.2 (by unfold Whir.maxLogStack at hμ2; omega))) (ρ - 1)
+    (List.mem_range.2 (by omega))
+  rw [show 16 + (μ - 16) = μ by unfold Whir.minLogStack at hμ1; omega,
+    show 1 + (ρ - 1) = ρ by omega] at h
+  exact Option.isSome_iff_exists.1 h
 
 /-! ## The contract -/
 

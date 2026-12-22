@@ -56,26 +56,25 @@ structure ModelsA (C : Callees T) (blk : Layout.Block → T.Block)
   open_ : C.openBatch = openBatchA threads nLanes chunkOf
 
 /-- **The run's facts and the open models' statements** for the run `exec` of `program`, whose
-`KECCAK` steps read `blocks`, against the specification's witness `W` of `t`, at the rate `ρ`: the
-executor's sizes (`logBytecode`, `logMem`, `rows`); the run's data and the tables' fill agreeing
-with `W`'s rows (`build`); the program's stacked bytecode; the WHIR ladder of the stack; and the
-statement of the model still open (the verifier's forms' degree). -/
+`KECCAK` steps read `blocks`, against the specification's witness `W` of `t`: the executor's sizes
+(`logBytecode`, `logMem`, `rows`); the run's data and the tables' fill agreeing with `W`'s rows
+(`build`); the program's stacked bytecode; and the statement of the model still open (the
+verifier's forms' degree). -/
 structure RunA (C : Callees T) (stacked : T.Program → Array K) (threads : Nat)
     (run : T.Program → Orch.Execution T → Blocks → Witness.Columns.Run)
     (fill : T.Program → Orch.Execution T → Nat → Nat → Array K)
     (prog : LeanIsaProgram) (t : LeanVM.Semantics.Execution prog) (W : LeanVM.Prover.Witness)
-    (program : T.Program) (exec : Orch.Execution T) (blocks : Blocks) (ρ : Nat) : Prop where
+    (program : T.Program) (exec : Orch.Execution T) (blocks : Blocks) : Prop where
   logBytecode : C.logBytecode program = prog.logSize
   logMem : C.logMemLen exec.mem = t.logMemorySize
   rows : C.rowCounts exec.trace = W.rows
   build : BuildRunA run fill program exec blocks prog t W
   bytecode : stacked program = W.layout.bytecode.toArray
-  ladder : ∃ config, Whir.ladder W.layout.stackLog ρ = some config
   deg : BusFormsDeg2 W
 
 /-- **Lane A's stages** (`LaneAStages` at `busRelA`) of the witness `prove_execution` builds, from
 lane A's models (`ModelsA`), the run's facts and the open models' statements (`RunA`), the stack's
-bound (`LayoutFits`) and a rate of at most `4`. -/
+bound (`LayoutFits`) and a rate exponent from `1` to `4`. -/
 theorem laneAStages_of (C : Callees T) {blk : Layout.Block → T.Block}
     {toBal : T.Block → Bus.Balance.Block} {stacked : T.Program → Array K}
     {mle : Array K → List E → E} {threads nLanes : Nat} {chunkOf : Nat → Nat} {chunk : Nat}
@@ -84,10 +83,11 @@ theorem laneAStages_of (C : Callees T) {blk : Layout.Block → T.Block}
     (hM : ModelsA C blk toBal stacked mle threads nLanes chunkOf chunk run fill)
     {prog : LeanIsaProgram} {input : PublicInput} {t : LeanVM.Semantics.Execution prog}
     {W : LeanVM.Prover.Witness} (hW : witness? prog input t = some W) {program : T.Program}
-    {hints : T.Hints} {publicInput : E × E} {exec : Orch.Execution T} {ρ : Nat} (hρ : ρ ≤ 4)
+    {hints : T.Hints} {publicInput : E × E} {exec : Orch.Execution T} {ρ : Nat} (hρ1 : 1 ≤ ρ)
+    (hρ : ρ ≤ 4)
     (hfit : LayoutFits C program exec)
     (hR : RunA C stacked threads run fill prog t W program exec
-      (C.executeWith program hints publicInput).2 ρ) :
+      (C.executeWith program hints publicInput).2) :
     LaneAStages C (C.logBytecode program) program (witnessOfRun C program hints publicInput exec) W
       ρ busRelA := by
   have hw : witnessOfRun C program hints publicInput exec = C.build program exec
@@ -122,7 +122,7 @@ theorem laneAStages_of (C : Callees T) {blk : Layout.Block → T.Block}
       tableMoves := htm
       tableFollows := htf
       openBatch := openBatch_of C threads nLanes chunkOf hM.open_ hW hstack
-        (layoutAligned_of_witness hW) hR.ladder }
+        (layoutAligned_of_witness hW) (ladder_some (minLogStack_le hW) hμ hρ1 hρ) }
 
 /-- **The witness build's Keccak data** (`KeccakWitnessEnds` at `W`'s `KECCAK` rows): lane A's
 half, `q_keccak`'s window and the reduction's data, from `build_of`; B's half, the input states
@@ -135,9 +135,9 @@ theorem keccakWitnessEnds_of (C : Callees T) {blk : Layout.Block → T.Block}
     (hM : ModelsA C blk toBal stacked mle threads nLanes chunkOf chunk run fill)
     {prog : LeanIsaProgram} {input : PublicInput} {t : LeanVM.Semantics.Execution prog}
     {W : LeanVM.Prover.Witness} (hW : witness? prog input t = some W) {program : T.Program}
-    {hints : T.Hints} {publicInput : E × E} {exec : Orch.Execution T} {ρ : Nat}
+    {hints : T.Hints} {publicInput : E × E} {exec : Orch.Execution T}
     (hR : RunA C stacked threads run fill prog t W program exec
-      (C.executeWith program hints publicInput).2 ρ) {inputs : Array KeccakState}
+      (C.executeWith program hints publicInput).2) {inputs : Array KeccakState}
     (hsize : inputs.size = W.rows.getD opKeccak 0)
     (hwritten : ProverAsm.Model.KeccakGkr.Witness.WrittenBy
       (ProverAsm.Model.KeccakGkr.Stage.packLog (W.rows.getD opKeccak 0)) inputs
