@@ -214,6 +214,12 @@ def rrSymOk (P : PutCode) : Sym → Bool
       (decide (o + n ≤ 152) || decide (256 ≤ o)) && decide (o + n ≤ frameBytes)
   | _ => false
 
+/-- The registers `rk` hold their values (`rk`'s `Sym`s). -/
+def rkSet (P : PutCode) (S : SState) : Bool := P.rk.all fun p ↦ S.reg p.1 == some p.2
+
+/-- The registers `rk` kept. -/
+def rkKept (P : PutCode) (S : SState) : Bool := keepsRegs (P.rk.map (·.1)) S
+
 /-- **The lookup's leaves**: a panic; another word written in the cell (`iC`, nothing stored); or
 the store (`iA`): the word's lanes from the frame's `q`, the state `2`, the count untouched, CL the
 old state's `linked`. -/
@@ -270,12 +276,6 @@ def stagedOkE (hl : Bool) (o : Nat) (S : SState) : Bool :=
 /-- The error staged at `o` in the copy's shape (`eShape`). -/
 def stagedAt (P : PutCode) (hl : Bool) (o : Nat) (S : SState) : Bool :=
   if P.eShape then stagedOkE hl o S else stagedOk P hl o S
-
-/-- The registers `rk` hold their values (`rk`'s `Sym`s). -/
-def rkSet (P : PutCode) (S : SState) : Bool := P.rk.all fun p ↦ S.reg p.1 == some p.2
-
-/-- The registers `rk` kept. -/
-def rkKept (P : PutCode) (S : SState) : Bool := keepsRegs (P.rk.map (·.1)) S
 
 /-- **After the store** (`iA`): CL `1`, `Mem::spread`'s call; else the continuation `iN`. -/
 def afterLeafOk (P : PutCode) (hl : Bool) (lf : Leaf) : Bool :=

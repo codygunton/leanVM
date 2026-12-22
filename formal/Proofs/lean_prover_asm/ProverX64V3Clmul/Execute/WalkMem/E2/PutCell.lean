@@ -424,9 +424,11 @@ structure PutLookWalksE (P : PutCode) (hl : Bool) : Prop extends PutCore P hl wh
   iSt : P.iSt = 8094
   iE : P.iE = 8113
 
+omit [Host] in
 theorem PutLookWalks.tail {P : PutCode} {hl : Bool} (h : PutLookWalks P hl) : PutTail P :=
   .inl ⟨h.dShape, h.stage, h.exit⟩
 
+omit [Host] in
 theorem PutLookWalksE.tail {P : PutCode} {hl : Bool} (h : PutLookWalksE P hl) : PutTail P :=
   .inr ⟨h.eShape, h.iSt, h.iE⟩
 
