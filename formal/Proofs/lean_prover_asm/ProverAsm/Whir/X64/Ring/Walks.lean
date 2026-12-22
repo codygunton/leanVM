@@ -66,6 +66,32 @@ theorem wT_ok : callOk2 [] [] [] cT cS 6 wT.S3 dirtyC [(0, 10288, 11824)] [] = t
     wT.S3.reg .rdx = some (.lit 1536) ∧ wT.S0.reg .rsp = some (.ptr 0 8) ∧ wT.S2.reg .rsp = some (.ptr 0 8) := by
   decide +kernel
 
+/-- **`wS`'s leaves**: an empty point jumps to the slices' second copy (`cJ`, `S0`), its copy's buffer `8`
+(ghost 27); else `malloc` of `24 len` bytes for the point's copy to `cP` (`S1`): RAX the block (ghost 27), the walk
+writes the return slot. -/
+theorem wS_ok : edgeOk2 [(27, .lit 8)] cS cJ 6 wS.S0 [] = true ∧
+    (cS.dirty ++ []).all (covered [(27, .lit 8)] [] cS cJ) = true ∧
+    writesWithin wS.S0 [] = true ∧
+    callOk2 [] [(.rax, 27)] [] cS cP 6 wS.S1 [(0, 0, 8)] [] [] = true ∧
+    (cS.dirty ++ [(0, 0, 8)] ++ []).all (covered [] (exOf [(.rax, 27)] []) cS cP) = true ∧
+    writesWithin wS.S1 [(0, 0, 8)] = true ∧ wS.S1.reg .rsp = some (.ptr 0 0) ∧ wS.S1.reg .rdi = some sz24 := by
+  decide +kernel
+
+/-- **`wP`'s leaves**: a null copy ends at `handle_error`'s call (`S0`); else `memcpy` of the point into its copy to
+`cQ` (`S1`): no result, the walk writes the return slot. RDI the copy (ghost 27), RSI the point's buffer (ghost 22),
+RDX `sz24`. -/
+theorem wP_ok : callOk2 [] [] [] cP cQ 6 wP.S1 [(0, 0, 8)] [] [] = true ∧
+    (cP.dirty ++ [(0, 0, 8)] ++ []).all (covered [] [] cP cQ) = true ∧
+    writesWithin wP.S1 [(0, 0, 8)] = true ∧ wP.S1.reg .rsp = some (.ptr 0 0) ∧
+    wP.S1.reg .rdi = some (.var 27) ∧ wP.S1.reg .rsi = some (.var 22) ∧ wP.S1.reg .rdx = some sz24 ∧
+    wP.S0.reg .rsp = some (.ptr 0 8) := by
+  decide +kernel
+
+/-- **`wQ`'s leaf**: to the slices' second copy (`cJ`), writing nothing. -/
+theorem wQ_ok : edgeOk2 [] cQ cJ 6 wQ.S0 [] = true ∧ (cQ.dirty ++ []).all (covered [] [] cQ cJ) = true ∧
+    writesWithin wQ.S0 [] = true := by
+  decide +kernel
+
 end
 
 end ProverAsm.Whir.X64.Ring

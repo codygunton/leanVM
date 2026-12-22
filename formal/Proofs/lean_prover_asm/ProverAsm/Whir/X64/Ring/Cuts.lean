@@ -151,13 +151,17 @@ def cS : Cut2 where
   born := [5]
   ret := 167
 
+/-- The point's copy's size `24 len` as the code computes it, `8 len + 2 (8 len)`. -/
+def sz24 : Sym :=
+  .bin .add .W64 (.bin .mul .W64 (.var 23) (.lit 8)) (.bin .mul .W64 (.bin .mul .W64 (.var 23) (.lit 8)) (.lit 2))
+
 /-- **After `malloc` of the point's copy** (167): RAX the block (ghost 27), R13 its size `24 len`; `memcpy` of the
 point returns to 174. -/
 def cP : Cut2 :=
   { cS with
     i := 167
     regs := [(.rsp, .ptr 0 8), (.rax, .var 27), (.rbx, .label "memcpy"), (.rbp, .ptr 3 0), (.r12, .var 22),
-      (.r13, .bin .add .W64 (.bin .mul .W64 (.var 23) (.lit 8)) (.bin .mul .W64 (.bin .mul .W64 (.var 23) (.lit 8)) (.lit 2))),
+      (.r13, sz24),
       (.r15, .var 23)]
     ret := 174 }
 
