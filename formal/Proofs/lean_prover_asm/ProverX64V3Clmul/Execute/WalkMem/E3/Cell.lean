@@ -56,28 +56,44 @@ end
 
 variable [Host] {c : Ctx} {s : LS} {L : Nat} {m : MachineData}
 
+omit [Host] in
+/-- A `Vec` of capacity not `0` owns one block. -/
+theorem pt_block_eq {h : VecHdr} (hc : h.cap ≠ 0) : h.block 8 = [(h.ptr, 8 * h.cap.toNat)] := by
+  unfold VecHdr.block
+  split
+  · contradiction
+  · rfl
+
 /-- The page table's block, its entries' `8 · cap` bytes. -/
 theorem pt_block {a : Nat} (H : Held c s m.dmem) (ha : a < pageCells * s.mem.pages) :
     (s.hm.pt.ptr, 8 * s.hm.pt.cap.toNat) ∈ s.blocks ∧ a / pageCells < s.hm.pt.cap.toNat := by
   have hle := H.mem.mem.pages.le
   have hpg : a / pageCells < s.mem.pages := by
     rw [Nat.div_lt_iff_lt_mul (by decide), Nat.mul_comm]; exact ha
-  have hcap : s.hm.pt.cap ≠ 0 := fun h0 ↦ by rw [h0] at hle; simp at hle; omega
+  have hcap : s.hm.pt.cap ≠ 0 := fun h0 ↦ by
+    rw [h0] at hle
+    have h0' : s.mem.pages = 0 := by simpa using hle
+    rw [h0'] at ha
+    simp at ha
   refine ⟨LS.mem_blocks.1 (mem_blocks_pt (x := s.mem) ?_), by omega⟩
-  simp [VecHdr.block, hcap]
+  rw [pt_block_eq hcap]
+  exact List.mem_singleton_self _
 
+omit [Host] in
 /-- Cell `a`'s page's block. -/
 theorem page_block {a : Nat} (ha : a < pageCells * s.mem.pages) :
     (s.hm.pg (a / pageCells), pageBytes) ∈ s.blocks :=
   LS.mem_blocks.1 (mem_blocks_page (by rw [Nat.div_lt_iff_lt_mul (by decide), Nat.mul_comm]; exact ha))
 
+omit [Host] in
 /-- The cell's bytes in its page. -/
 theorem cell_off (a : Nat) : cellAddr s.hm.pg a =
     s.hm.pg (a / pageCells) + BitVec.ofNat 64 (cellBytes * (a % pageCells)) := rfl
 
+omit [Host] in
 theorem cell_le (a : Nat) : cellBytes * (a % pageCells) + 32 ≤ pageBytes := by
   have := Nat.mod_lt a (show 0 < pageCells by decide)
-  unfold cellBytes pageCells pageBytes at *; omega
+  simp only [pageBytes, cellBytes, pageCells] at this ⊢; omega
 
 /-- **A cell access's environment is well formed**: the page table's entry and the cell, of a
 cell of the pages, are mapped, apart from the loop's fixed regions and from each other. -/
@@ -89,7 +105,7 @@ theorem On.cell_wf (h : On c s L m) {a : Nat} (ha : a < pageCells * s.mem.pages)
   have hlivePt := H.live _ hpt
   have hlivePg := H.live _ hpg
   have hle8 : 8 * (a / pageCells) + 8 ≤ 8 * s.hm.pt.cap.toNat := by omega
-  have hleC := cell_le (s := s) a
+  have hleC := cell_le a
   -- Each region is in a block apart from the fixed regions.
   have hfixB : ∀ {bl : Region}, bl ∈ s.blocks → ∀ r ∈ c.fixedRegs, Apart bl.1 bl.2 r.1 r.2 := by
     intro bl hbl r hr
@@ -99,21 +115,16 @@ theorem On.cell_wf (h : On c s L m) {a : Nat} (ha : a < pageCells * s.mem.pages)
   refine h.env_wf (fun e he ↦ ?_) (fun e he r hr ↦ ?_) (fun j j' e e' hj hro he he' ↦ ?_)
   · simp only [cellEx, List.mem_cons, List.not_mem_nil, or_false] at he
     rcases he with rfl | rfl
-    · exact ⟨sub_mapped hlivePt.2.1 hle8, sub_noWrap hlivePt.2.2 hle8 (by decide)⟩
+    · exact ⟨sub_mapped hlivePt.2.1 hle8, sub_noWrap hlivePt.2.2 hle8 (Nat.succ_pos _)⟩
     · rw [cell_off]
-      exact ⟨sub_mapped hlivePg.2.1 hleC, sub_noWrap hlivePg.2.2 hleC (by decide)⟩
+      exact ⟨sub_mapped hlivePg.2.1 hleC, sub_noWrap hlivePg.2.2 hleC (Nat.succ_pos _)⟩
   · simp only [cellEx, List.mem_cons, List.not_mem_nil, or_false] at he
     rcases he with rfl | rfl
-    · exact sub_apart hlivePt.2.2 hle8 (by decide) (hfixB hpt r hr)
-    · rw [cell_off]; exact sub_apart hlivePg.2.2 hleC (by decide) (hfixB hpg r hr)
+    · exact sub_apart hlivePt.2.2 hle8 (Nat.succ_pos _) (hfixB hpt r hr)
+    · rw [cell_off]; exact sub_apart hlivePg.2.2 hleC (Nat.succ_pos _) (hfixB hpg r hr)
   · -- The entry (`5`, read-only) and the cell (`6`): in the page table's and the page's blocks.
     have hD := H.memHeld.disj
-    have hptM : (s.hm.pt.ptr, 8 * s.hm.pt.cap.toNat) ∈ s.hm.blocks s.mem :=
-      mem_blocks_pt (by
-        have hc : s.hm.pt.cap ≠ 0 := fun h0 ↦ by rw [h0] at hcap; simp at hcap
-        simp [VecHdr.block, hc])
-    have hpgM : (s.hm.pg (a / pageCells), pageBytes) ∈ s.hm.blocks s.mem :=
-      mem_blocks_page (by rw [Nat.div_lt_iff_lt_mul (by decide), Nat.mul_comm]; exact ha)
+    have hc : s.hm.pt.cap ≠ 0 := fun h0 ↦ by rw [h0] at hcap; simp at hcap
     have hap : Apart s.hm.pt.ptr (8 * s.hm.pt.cap.toNat) (s.hm.pg (a / pageCells)) pageBytes := by
       have hP := (s.hm.blocks_perm s.mem).pairwise (List.pairwise_cons.mp hD.2).2
         fun hab ↦ KeccakGkr.apart_symm hab
@@ -121,8 +132,7 @@ theorem On.cell_wf (h : On c s L m) {a : Nat} (ha : a < pageCells * s.mem.pages)
         List.mem_map.mpr ⟨_, List.mem_range.mpr (by
           rw [Nat.div_lt_iff_lt_mul (by decide), Nat.mul_comm]; exact ha), rfl⟩
       have hptR : (s.hm.pt.ptr, 8 * s.hm.pt.cap.toNat) ∈ s.hm.rest s.mem := by
-        have hc : s.hm.pt.cap ≠ 0 := fun h0 ↦ by rw [h0] at hcap; simp at hcap
-        simp [MemHdrs.rest, VecHdr.block, hc]
+        simp only [MemHdrs.rest, pt_block_eq hc, List.mem_append, List.mem_singleton, true_or]
       exact ((List.pairwise_append.mp hP).2.2 _ hpgR _ hptR).symm
     have hcellAp : Apart (s.hm.pt.ptr + BitVec.ofNat 64 (8 * (a / pageCells))) 8
         (cellAddr s.hm.pg a) 32 := by
@@ -141,6 +151,57 @@ theorem cellEx_base5 (m : MachineData) (a : Nat) (ro : List Nat) (ret : BitVec 6
 theorem cellEx_base6 (m : MachineData) (a : Nat) (ro : List Nat) (ret : BitVec 64) :
     (c.env m (cellEx s.hm a) ro ret).base 6 = cellAddr s.hm.pg a :=
   Env.base_eq (show (c.fixedRegs ++ cellEx s.hm a)[6]? = some _ from rfl)
+
+/-! ## The addresses the code forms -/
+
+section
+variable [Kraken.Labels] {env : Env} {a : Nat}
+
+omit [Host] in
+/-- `a >> 16` in 32 bits, of R15 `a`. -/
+theorem pageS_eval (h : env.regs .r15 = BitVec.ofNat 64 a) (ha : a < 2 ^ 32) :
+    (Sym.bin .shr .W32 (.un .trunc .W32 (.reg .r15)) (.lit 16)).eval env =
+      BitVec.ofNat 64 (a / pageCells) := by
+  apply BitVec.eq_of_toNat_eq
+  simp [Sym.eval, BinOp.apply, UnOp.apply, low, ext, Width.bits, shiftCount, shiftMask, h,
+    Nat.shiftRight_eq_div_pow, pageCells]
+  omega
+
+omit [Host] in
+/-- `a & 0xffff` in 32 bits (`movzwl %r15w`), of R15 `a`. -/
+theorem low16_eval (h : env.regs .r15 = BitVec.ofNat 64 a) (ha : a < 2 ^ 32) :
+    (Sym.un (.zext .W16) .W32 (.reg .r15)).eval env = BitVec.ofNat 64 (a % pageCells) := by
+  apply BitVec.eq_of_toNat_eq
+  simp [Sym.eval, UnOp.apply, low, ext, Width.bits, h, pageCells]
+
+omit [Host] in
+/-- **The page table's entry**: the table's pointer plus `8 · page`. -/
+theorem entry_eval {ptr : BitVec 64} {i : Nat} {e : Sym} (hp : env.load 2 8 8 = ptr)
+    (he : e.eval env = BitVec.ofNat 64 i) :
+    (Sym.bin .add .W64 (.load 2 8 8) (.bin .mul .W64 e (.lit 8))).eval env =
+      ptr + BitVec.ofNat 64 (8 * i) := by
+  show BinOp.apply .add .W64 (env.load 2 8 8)
+    (BinOp.apply .mul .W64 (e.eval env) (BitVec.ofNat 64 8)) = _
+  rw [hp, he]
+  simp only [BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq]
+  rw [← BitVec.ofNat_mul, Nat.mul_comm]
+
+omit [Host] in
+/-- **The cell**: the page's pointer plus `32 · (a & 0xffff)`. -/
+theorem cell_eval {pgp : BitVec 64} {j : Nat} {e : Sym} (hp : env.load 5 0 8 = pgp)
+    (he : e.eval env = BitVec.ofNat 64 j) (hj : j < pageCells) :
+    (Sym.bin .add .W64 (.load 5 0 8) (.bin .shl .W32 e (.lit 5))).eval env =
+      pgp + BitVec.ofNat 64 (cellBytes * j) := by
+  show BinOp.apply .add .W64 (env.load 5 0 8)
+    (BinOp.apply .shl .W32 (e.eval env) (BitVec.ofNat 64 5)) = _
+  rw [hp, he]
+  congr 1
+  apply BitVec.eq_of_toNat_eq
+  simp [BinOp.apply, low, ext, Width.bits, shiftCount, shiftMask, Nat.shiftLeft_eq, cellBytes]
+  simp only [pageCells] at hj
+  omega
+
+end
 
 end
 
