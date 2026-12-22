@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Prefix.Entry
-public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Prefix.ReadMem
+public import ProverX64V3Clmul.Execute.WalkMem.ReadLeaf
 public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Prefix.WalkRead
 public import ProverX64V3Clmul.Execute.WalkMem.E3.Cell
 public import ProverX64V3Clmul.Execute.WalkMem.E3.Set.Look
@@ -211,7 +211,7 @@ theorem read_store {s : LS} {m : MachineData} (h : AtRead c s0 L m0 o1 o3 mode s
     · exact List.mem_append_right _ (LS.mem_blocks.1 hq)
   have hFr : c.frameReg ∈ s.regions c := List.mem_append_left _ (by simp [Ctx.fixedRegs])
   have hfull : MemFullAt m'.dmem c.ma s.hm (readMid x a) := by
-    rw [readMid_eq (a := a) h.used]
+    rw [readMid_of_lt (a := a) h.used]
     refine H.mem.agree_cells hD hE (fun hm0 q hq ↦ hEall hm0 q (inRegs (by
         rcases List.mem_cons.mp hq with rfl | hq
         · exact List.mem_cons_self
@@ -245,7 +245,7 @@ theorem read_store {s : LS} {m : MachineData} (h : AtRead c s0 L m0 o1 o3 mode s
       · subst hka; simp at hkk
       · simp only [hka, ↓reduceIte] at hkk; exact H.mem.linkedLt kk hkk
   -- The loop at the new `Mem`, a step to it, the locals kept.
-  have hblk : s.hm.blocks (readMid x a) = s.hm.blocks x := by rw [readMid_eq h.used]; rfl
+  have hblk : s.hm.blocks (readMid x a) = s.hm.blocks x := by rw [readMid_of_lt h.used]; rfl
   have hrsp' : rspOf m' = c.R := by
     show m'.regs.get64 .rsp = c.R
     rw [hm'.regs .rsp _ hL.rsp]
