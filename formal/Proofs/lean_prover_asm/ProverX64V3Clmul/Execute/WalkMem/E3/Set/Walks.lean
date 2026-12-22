@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.WalkMem.E3.Set.States
 public import ProverX64V3Clmul.Execute.WalkMem.Jt
 public import ProverX64V3Clmul.Execute.WalkMem.E3.Common
+public import ProverX64V3Clmul.Execute.WalkMem.E3.ErrExit
 public meta import ProverX64V3Clmul.Execute.WalkMem.E3.Set.States
 public meta import ProverX64V3Clmul.Execute.WalkMem.Jt
 public import Elf.X64.Sym.WalkCmd
@@ -81,6 +82,11 @@ public theorem look_store : writesWithin wLook.S1 [(6, 0, 32)] = true ∧
     wLook.S1.reg .rcx = some lkRcx := by
   decide +kernel
 
+/-- The lookup's store leaves: R12 `a`'s page, R13 `a`'s index in it, as the bump reads them. -/
+public theorem look_page : wLook.S1.reg .r12 = some pageS ∧
+    wLook.S1.reg .r13 = some (.un (.zext .W16) .W32 (.reg .r15)) := by
+  decide +kernel
+
 /-- The lookup's conflict leaves (`S2`, `S3`, `S4`): no store; RSP, R15 and `k`'s lanes kept. -/
 public theorem look_conf : ∀ S ∈ [wLook.S2, wLook.S3, wLook.S4], S.mem = [] ∧
     S.reg .rsp = some (.ptr 0 8) ∧ S.reg .r15 = some (.reg .r15) ∧
@@ -89,24 +95,74 @@ public theorem look_conf : ∀ S ∈ [wLook.S2, wLook.S3, wLook.S4], S.mem = [] 
   decide +kernel
 
 sym_walk wConf := run code jt [] 6689 sNone
-sym_walk wConfRet := run code jt [3703, 7658] 6696 sNone
+sym_walk wConfRet := run code jt [3703, 8094] 6696 sNone
 sym_walk wPost := run code jt [6722, 6734, 3709] 3703 sNone
 sym_walk wSpread := run code jt [] 6722 sNone
-sym_walk wSpreadRet := run code jt [7658, 3709, 6734] 6728 sNone
-sym_walk wGrow2 := run code jt [] 6734 sNone
-sym_walk wGrow2Ret := run code jt [3709] 6739 sNone
+sym_walk wSpreadRet := run code jt [8113, 3709, 6734] 6728 sNone
 
-/-- `Mem::grow(ma, a)`'s calls (6716, 6734): the return address at `R - 8`; RDI the `Mem`, RSI R15
-`a`, R15 and `k`'s lanes kept. -/
-public theorem grow_leaf : ∀ S ∈ [wGrow.S0, wGrow2.S0], writesWithin S [(0, 0, 8)] = true ∧
+/-- `Mem::conflict(144(%rsp), ma, a, &k)` and `Mem::spread`'s call (6689, 6722): the return address
+at `R - 8`; RDI `144(%rsp)`, EDX R15 `a`, RCX `1024(%rsp)` (`k`'s spill); R12, R13, R15 and `k`'s
+lanes kept. RSI is `ma` at `Mem::conflict`'s call and kept at `Mem::spread`'s. -/
+public theorem errCall_leaf : ∀ S ∈ [wConf.S0, wSpread.S0],
+    writesWithin S [(0, 0, 8)] = true ∧ frameFree false [] [(0, 0, 8)] = true ∧
+    S.reg .rsp = some (.ptr 0 0) ∧ S.reg .rdi = some (.ptr 0 152) ∧
+    S.reg .rdx = some (.un .trunc .W32 (.reg .r15)) ∧ S.reg .rcx = some (.ptr 0 1032) ∧
+    S.reg .r15 = some (.reg .r15) ∧ S.reg .rbx = some (.reg .rbx) ∧
+    S.reg .rbp = some (.reg .rbp) ∧ S.reg .r14 = some (.reg .r14) ∧
+    S.reg .r12 = some (.reg .r12) ∧ S.reg .r13 = some (.reg .r13) := by
+  decide +kernel
+
+/-- RSI at the two calls: `ma` at `Mem::conflict`'s, kept at `Mem::spread`'s. -/
+public theorem errCall_rsi : wConf.S0.reg .rsi = some (.ptr 2 0) ∧
+    wSpread.S0.reg .rsi = some (.reg .rsi) := by
+  decide +kernel
+
+/-- **The errors staged** (`wConfRet` at 8094, `wSpreadRet` at 8113): RAX the result's first word,
+RCX its byte `8`, RDX `rdxS`. -/
+public theorem errStage_leaf : ∀ S ∈ [wConfRet.S1, wSpreadRet.S0],
+    S.reg .rax = some (.load 0 152 8) ∧ S.reg .rcx = some (.un (.zext .W8) .W32 (.load 0 160 1)) ∧
+    S.reg .rdx = some E3.rdxS ∧ S.reg .rsp = some (.ptr 0 8) := by
+  decide +kernel
+
+/-- The conflict's staging at `464(%rsp)` (region `0`'s `472`). -/
+public theorem confStage_leaf : copiesAt wConfRet.S1.mem 0 472 92 164 = true ∧
+    writesWithin wConfRet.S1 [(0, 472, 564)] = true ∧ frameFree true [] [(0, 472, 564)] = true := by
+  decide +kernel
+
+/-- The spread's error staged at `752(%rsp)` (region `0`'s `760`). -/
+public theorem spreadStage_leaf : copiesAt wSpreadRet.S0.mem 0 760 92 164 = true ∧
+    writesWithin wSpreadRet.S0 [(0, 760, 852)] = true ∧ frameFree true [] [(0, 760, 852)] = true := by
+  decide +kernel
+
+/-- `Mem::spread`'s `Ok` (3709, 6734): no store; RSP `R`, RSI `ma`; R12, R13, R15 and `k`'s
+lanes kept. -/
+public theorem spreadOk_leaf : wSpreadRet.S1.mem = [] ∧ wSpreadRet.S1.reg .rsp = some (.ptr 0 8) ∧
+    wSpreadRet.S1.reg .rsi = some (.ptr 2 0) ∧ wSpreadRet.S1.reg .r15 = some (.reg .r15) ∧
+    wSpreadRet.S1.reg .rbx = some (.reg .rbx) ∧ wSpreadRet.S1.reg .rbp = some (.reg .rbp) ∧
+    wSpreadRet.S1.reg .r14 = some (.reg .r14) ∧ wSpreadRet.S1.reg .r12 = some (.reg .r12) ∧
+    wSpreadRet.S1.reg .r13 = some (.reg .r13) := by
+  decide +kernel
+
+/-- After the store (3703 to 6722, 6734, 3709): no store; RSP `R`, RSI `ma`; RCX, R12, R13, R15
+and `k`'s lanes kept. -/
+public theorem post_leaf : ∀ S ∈ [wPost.S0, wPost.S1], S.mem = [] ∧ S.reg .rsp = some (.ptr 0 8) ∧
+    S.reg .rsi = some (.ptr 2 0) ∧ S.reg .r15 = some (.reg .r15) ∧
+    S.reg .rbx = some (.reg .rbx) ∧ S.reg .rbp = some (.reg .rbp) ∧
+    S.reg .r14 = some (.reg .r14) ∧ S.reg .r12 = some (.reg .r12) ∧
+    S.reg .r13 = some (.reg .r13) ∧ S.reg .rcx = some (.reg .rcx) := by
+  decide +kernel
+
+/-- `Mem::grow(ma, a)`'s call (6716): the return address at `R - 8`; RDI the `Mem`, RSI R15 `a`,
+R15 and `k`'s lanes kept. (The other call, 6734, is not reached: `a < used` after the store.) -/
+public theorem grow_leaf : ∀ S ∈ [wGrow.S0], writesWithin S [(0, 0, 8)] = true ∧
     frameFree false [] [(0, 0, 8)] = true ∧ S.reg .rsp = some (.ptr 0 0) ∧
     S.reg .rdi = some (.ptr 2 0) ∧ S.reg .rsi = some (.reg .r15) ∧
     S.reg .r15 = some (.reg .r15) ∧ S.reg .rbx = some (.reg .rbx) ∧
     S.reg .rbp = some (.reg .rbp) ∧ S.reg .r14 = some (.reg .r14) := by
   decide +kernel
 
-/-- The returns from `Mem::grow` (6721, 6739): no store, RSP `R`, R15 and `k`'s lanes kept. -/
-public theorem growRet_leaf : ∀ S ∈ [wGrowRet.S0, wGrow2Ret.S0], S.mem = [] ∧
+/-- The return from `Mem::grow` (6721): no store, RSP `R`, R15 and `k`'s lanes kept. -/
+public theorem growRet_leaf : ∀ S ∈ [wGrowRet.S0], S.mem = [] ∧
     S.reg .rsp = some (.ptr 0 8) ∧ S.reg .r15 = some (.reg .r15) ∧
     S.reg .rbx = some (.reg .rbx) ∧ S.reg .rbp = some (.reg .rbp) ∧
     S.reg .r14 = some (.reg .r14) := by
@@ -143,5 +199,30 @@ sym_walk wOuter := run code jt [] 3966 sNone
 sym_walk wHdr := run code jt [3976] 3968 s3968
 sym_walk wLast := run code jt [3981] 3976 sNone
 sym_walk wRow := run code jt [3984, 5720] 3981 s3981
+
+/-- The last chunk's header (3976 to 3981): RBX the header `24` below `R12 + 8 · 3 RBX` (the
+chunks' count nonzero), R13 `3 RBX`; no store. -/
+public theorem last_leaf : wLast.S0.mem = [] ∧ wLast.S0.reg .rsp = some (.ptr 0 8) ∧
+    wLast.S0.reg .rbx = some (.ite (.not (.cmp .eq .W64 (.bin .and .W64 (.reg .rbx) (.reg .rbx)) (.lit 0)))
+      (.bin .add .W64 (.bin .add .W64 (.reg .r12) (.bin .mul .W64
+        (.bin .add .W64 (.reg .rbx) (.bin .mul .W64 (.reg .rbx) (.lit 2))) (.lit 8)))
+        (.lit 18446744073709551592)) (.reg .rbx)) ∧
+    wLast.S0.reg .r13 = some (.bin .add .W64 (.reg .rbx) (.bin .mul .W64 (.reg .rbx) (.lit 2))) ∧
+    wLast.S0.reg .r12 = some (.reg .r12) ∧ wLast.S0.reg .r14 = some (.reg .r14) := by
+  decide +kernel
+
+/-- **The row** (3981 to 5720, the last chunk not full): the row count (`1576(%rsp)`) and the
+chunk's length one more; the row's `pc` (`20(%rsp)`), `fp` (`92(%rsp)`), R14 the cell's count,
+the bytecode count before (`1264(%rsp)`); EDI the pc. -/
+public theorem row_leaf : writesWithin wRow.S0 [(0, 1584, 1592), (5, 16, 24), (6, 0, 16)] = true ∧
+    (∀ i < 8, findWrite 0 (1584 + i) wRow.S0.mem =
+      some (.bin .add .W64 (.load 0 1584 8) (.lit 1), i)) ∧
+    (∀ i < 8, findWrite 5 (16 + i) wRow.S0.mem = some (.bin .add .W64 (.load 5 16 8) (.lit 1), i)) ∧
+    (∀ i < 4, findWrite 6 (0 + i) wRow.S0.mem = some (.load 0 28 4, i)) ∧
+    (∀ i < 4, findWrite 6 (4 + i) wRow.S0.mem = some (.load 0 100 4, i)) ∧
+    (∀ i < 4, findWrite 6 (8 + i) wRow.S0.mem = some (.un .trunc .W32 (.reg .r14), i)) ∧
+    (∀ i < 4, findWrite 6 (12 + i) wRow.S0.mem = some (.un .trunc .W32 (.load 0 1272 8), i)) ∧
+    wRow.S0.reg .rsp = some (.ptr 0 8) ∧ wRow.S0.reg .rdi = some (.load 0 28 4) := by
+  decide +kernel
 
 end ProverX64V3Clmul.Execute.WalkMem.E3.Set

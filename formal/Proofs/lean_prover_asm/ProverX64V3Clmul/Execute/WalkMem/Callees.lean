@@ -17,6 +17,7 @@ The contracts of the functions `walk::<Mem>` calls on its `Mem`, as its handlers
 | `GPow::extend(self.g, upto)` | `MemExtendSpec` | `Mem.gGrow`, the stride uncovered |
 | `GPow::log_miss(self.g, x, bound)` | `MemLogMissSpec` | `GPow.logMiss` |
 | `Index::insert(self.g.index, g^k, k)` | `MemNoteSpec` | `Mem.gNote`, `g^k` covered and not indexed |
+| `RawVec<u32>::grow_one(self.unwritten_reads)` | `ReadsGrowOneSpec` | the `Mem` unchanged, the `Vec` not full |
 | `walk::<Mem>::{closure#20}` | `SegWalk.KeccakFaultSpec` | shared with `walk::<Segment>` |
 
 A call on the `Mem` at `ma` (`MemCallPre`, `MemCallPost`) steps the model's `Mem GPow`, held in
@@ -210,6 +211,18 @@ def MemLinkSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
     (fun m ↦ MemCallPre rt S σ (reg m .rdi) hm x tb m)
     (fun m m' ↦ MemCallPost rt S σ (reg m .rdi) hm x tb (x.link (u32Arg m .rsi) (u32Arg m .rdx))
       (fun _ ↦ False) [] (fun _ _ ↦ True) m m')
+
+/-! ## The unwritten reads -/
+
+/-- **`RawVec<u32>::grow_one(&mut self.unwritten_reads)`** (RDI `ma + 24`), as `Machine::read`
+calls it on a full `Vec` (`execute.rs:674`): the model's `Mem` unchanged, its unwritten reads in
+the new header `hm'.rd`, below its capacity. -/
+def ReadsGrowOneSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ hm (x : Mem GPow) tb ma, SpecOrStop (Kraken.label! u32GrowOneLabel)
+    (fun m ↦ MemCallPre rt S σ ma hm x tb m ∧ reg m .rdi = ma + 24#64 ∧
+      x.unwrittenReads.size = hm.rd.cap.toNat)
+    (fun m m' ↦ MemCallPost rt S σ ma hm x tb x (fun _ ↦ False) []
+      (fun hm' _ ↦ x.unwrittenReads.size < hm'.rd.cap.toNat) m m')
 
 /-! ## The g-power table -/
 

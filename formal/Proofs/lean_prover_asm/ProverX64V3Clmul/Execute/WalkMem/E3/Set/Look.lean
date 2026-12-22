@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.WalkMem.E3.Set.Entry
 public import ProverX64V3Clmul.Execute.WalkMem.E3.Cell
 public import ProverX64V3Clmul.Execute.WalkMem.E2.Put
+public import ProverX64V3Clmul.Execute.WalkMem.E2.Store
 
 /-!
 # `walk::<Mem>`'s `Set` handler (x86-64): the cell's lookup and store
@@ -145,45 +146,6 @@ theorem word_eq {x y : E} (h0 : x.c0.lane.toNat = y.c0.lane.toNat)
   E.ext_c (K.lane_injective (UInt64.toNat_inj.mp h0)) (K.lane_injective (UInt64.toNat_inj.mp h1))
     (K.lane_injective (UInt64.toNat_inj.mp h2))
 
-/-! ## A store to a cell of the `Mem` -/
-
-/-- **A store to the `Mem`'s blocks is a step**: memory changed only in fixed regions and the
-`Mem`'s blocks, which stay the blocks. -/
-theorem Step.of_mem {m m' : MachineData} (h : On c s L m) (hk : Kept m.dmem m'.dmem)
-    {W : BitVec 64 → Prop} (hs : SameOutside m.dmem m'.dmem W)
-    (hW : ∀ p, W p → InRegions (s.regions c) p) {x : ProverAsm.Model.Execute.Mem GPow}
-    (hb : s.hm.blocks x = s.hm.blocks s.mem) : Step c s { s with mem := x } [] m m' := by
-  have hbl : ({ s with mem := x } : LS).blocks = s.blocks := by
-    rw [LS.blocks_eq, LS.blocks_eq]; exact congrArg (· ++ _) hb
-  have hr := Step.refl h
-  have ht : Hints.tableNew s.tb s.tb = [] := by cases s.tb <;> rfl
-  refine ⟨(h.frame_of_same hk fun p hp ↦ hs p fun hw ↦ hp (hW p hw)).mono
-    (fun p hp ↦ .inl hp) fun p hp ↦ hp, ?_, fun b hb' ↦ .inl ?_, hr.table, hr.g⟩
-  · rw [hbl]; exact hr.live
-  · rw [hbl] at hb'; simpa only [ht, List.append_nil] using hb'
-
-/-- **A cell stored, in the `Mem`'s `MemFullAt`**: memory changed only in cell `a`'s 32 bytes,
-which hold `y`. -/
-theorem Held.setCell {d d' : DataMem} (H : Held c s d) {a : Nat} (ha : a < pageCells * s.mem.pages)
-    (hag : ∀ p, ¬ InRange (cellAddr s.hm.pg a) 32 p → d'.get? p = d.get? p)
-    {y : Cell} (hy : CellAt d' (cellAddr s.hm.pg a) y) (hyl : y.state = .linked → a < s.mem.used) :
-    MemFullAt d' c.ma s.hm (s.mem.setCell a y) := by
-  have hD := H.memHeld.disj
-  have e : c.ma + 696#64 + 8#64 = c.ma + 704#64 := by rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-  refine H.mem.setCell hD (fun hm0 ↦ ?_) (fun hm0 q hq ↦ ?_) ha hag hy hyl
-  · have hmask := H.mem.mem.links.hdr.mask
-    rw [e, hm0] at hmask
-    obtain ⟨hnw, hbt, -⟩ := H.empty.1 s.hm.ctrl H.mem.mem.links.hdr.ptr hmask
-    exact ⟨hnw, hbt⟩
-  · have hmask := H.mem.mem.links.hdr.mask
-    rw [e, hm0] at hmask
-    obtain ⟨-, -, -, -, hapE⟩ := H.empty.1 s.hm.ctrl H.mem.mem.links.hdr.ptr hmask
-    apply hapE
-    rcases List.mem_cons.mp hq with rfl | hq
-    · exact List.mem_append_left _ (by simp [Ctx.fixedRegs])
-    · exact List.mem_append_right _ (LS.mem_blocks.1
-        ((s.hm.blocks_perm s.mem).mem_iff.mpr (List.mem_append_left _ hq)))
-
 omit [Host] in
 /-- `Mem::ensure` of a covered cell. -/
 theorem ensure_of_lt {x : ProverAsm.Model.Execute.Mem GPow} {a : Nat} (h : a < x.used) :
@@ -196,7 +158,8 @@ theorem ensure_of_lt {x : ProverAsm.Model.Execute.Mem GPow} {a : Nat} (h : a < x
 /-! ## The lookup -/
 
 /-- **The lookup and the store** (3673): `a < used`, the cell read; written with another word:
-`Mem::conflict`'s call (6689); else the cell holds `k`, written (3703), CL `1` if it was linked. -/
+`Mem::conflict`'s call (6689); else the cell holds `k`, written (3703), CL `1` if it was linked,
+R12 and R13 the cell's page and index in it. -/
 theorem set_look (hpl : Placed ExecuteMem.code k) {m0 m : MachineData} {a : Nat} {s' : LS}
     (h : SetSt c s L m0 a kv s' m) (hlt : a < s'.mem.used) {R : MachineState → Prop}
     (hconf : ∀ st : MachineState, st.pc = Host.addrOf (k + 6689) → SetSt c s L m0 a kv s' st.data →
@@ -208,6 +171,8 @@ theorem set_look (hpl : Placed ExecuteMem.code k) {m0 m : MachineData} {a : Nat}
       ¬ ((s'.mem.cells a).state = .written ∧ (s'.mem.cells a).word ≠ kv) →
       CmpOp.apply .eq .W8 (reg st.data .rcx) (BitVec.ofNat 64 1) =
         decide ((s'.mem.cells a).state = .linked) →
+      reg st.data .r12 = BitVec.ofNat 64 (a / pageCells) →
+      reg st.data .r13 = BitVec.ofNat 64 (a % pageCells) →
       Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + 3673)⟩ := by
   have H := h.on.held
@@ -356,7 +321,8 @@ theorem set_look (hpl : Placed ExecuteMem.code k) {m0 m : MachineData} {a : Nat}
       ⟨wordAt_keep h.spills.1 fun p hp ↦ hframe p (slotF (by decide) (by decide) hp),
         wordAt_keep h.spills.2.1 fun p hp ↦ hframe p (slotF (by decide) (by decide) hp),
         wordAt_keep h.spills.2.2 fun p hp ↦ hframe p (slotF (by decide) (by decide) hp)⟩,
-      h.same⟩ hnc ?_
+      h.same⟩ hnc ?_ ((hm1.regs .r12 _ look_page.1).trans (pageS_eval h15 ha32))
+      ((hm1.regs .r13 _ look_page.2).trans (low16_eval h15))
     rw [show reg st1.data .rcx = lkRcx.eval (c.env m (cellEx s'.hm a) [5] 0) from hm1.regs .rcx _ hrcx,
       lkRcx_eval hld28 hsc]
     exact decide_eq_decide.mpr (stateCode_eq_one _)
