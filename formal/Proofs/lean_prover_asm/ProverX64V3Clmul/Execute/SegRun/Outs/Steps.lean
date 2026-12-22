@@ -729,6 +729,50 @@ theorem foot_out (he : c.Entry) {i : Nat} (hi : i < c.n) {σ' : RtState} {d : Ma
       (inRegions_mono (fun b hb ↦ by rw [outsBlocks_succ]; exact List.mem_append_right _ hb) h))
   · exact .inr (unm_of_kept hI.kept h)
 
+
+/-! ## The loop's and the call's steps -/
+
+/-- **The next output or the end**, outputs `0` to `i` dropped, from a leaf of the loop or after
+the call: the return or the tail call of `free` when `i` was the last, else output `i + 1`. -/
+theorem next_or_end (he : c.Entry) (hfree : FreeSpec c.rt (c.S + outsFrame))
+    {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {j : Nat} {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k c.m0 frameSize c.Out (heap j) A P g st)
+    (hA0 : A.rs.take 1 = [(17, frameSize + 8)]) (hA1 : A.rs[1]? = some (Reg64.rdi.idx, 24))
+    {i : Nat} (hg : LoopG c g i) {σ' : RtState} (hI : Inv c (i + 1) σ' st.data)
+    (hμ : 2 * (c.n - i) ≤ μ j g st.data)
+    {S0 S1 S2 : SState}
+    (hokR : exitOk frameSize A.toCut S0 (.var 16) lim0 = true)
+    (hokT : tailOk frameSize A.toCut S1 lim0 = true) (hrdiT : S1.reg .rdi = some (.var 31))
+    (hokN : edgeOk2 σNext A loop 3 S2 lim0 = true)
+    (hcvN : (A.dirty ++ lim0).all (covered σNext [] A loop) = true)
+    (hdirty : ∀ q ∈ A.dirty, q.1 = 0 ∧ q.2.2 ≤ frameSize)
+    (h32 : (A.envAt k g st.data).vars 32 = g 32) (h33 : (A.envAt k g st.data).vars 33 = g 33)
+    (h31 : (A.envAt k g st.data).vars 31 = g 31) :
+    (∀ st', Match (A.envAt k g st.data) S0 st'.data →
+      st'.pc = Int64.ofBitVec ((Sym.var 16).eval (A.envAt k g st.data)) →
+      (A.envAt k g st.data).load 1 0 8 = 0#64 → c.n = i + 1 → Q c st') ∧
+    (∀ st', Match (A.envAt k g st.data) S1 st'.data → st'.pc = Kraken.label! "free" →
+      c.h.cap ≠ 0 → c.n = i + 1 → Eventually (step1 Host.exe) (Q c) st') ∧
+    (∀ st', Match (A.envAt k g st.data) S2 st'.data → st'.pc = Host.addrOf (k + loop.i) →
+      i + 1 < c.n → ∃ g', At2 k c.m0 frameSize c.Out (heap 1) loop (Pl c) g' st' ∧
+        μ 1 g' st'.data < μ j g st.data) := by
+  have hn64 := he.n_lt
+  refine ⟨fun st' hm hpc hcap hlast ↦ ?_, fun st' hm hpc hcap hlast ↦ ?_,
+    fun st' hm hpc hlt ↦ ?_⟩
+  · have hcap' : c.h.cap = 0 := by rw [← cap_load he hA hA1 (by omega) hI]; exact hcap
+    have hI' : Inv c c.n σ' st.data := by rw [hlast]; exact hI
+    exact exit_ret he hA hA0 hm hpc hokR hI' hcap'
+  · have hI' : Inv c c.n σ' st.data := by rw [hlast]; exact hI
+    exact exit_free he hfree hA hA0 hdirty hm hpc hokT hrdiT (h31.trans hg.ptr)
+      hI' hcap
+  · have g32 : gOf σNext (A.envAt k g st.data) 32 = BitVec.ofNat 64 (c.n - (i + 1)) :=
+      left_sub h32 hg
+    refine ⟨_, loop_at he hA hA0 hm hpc hokN hcvN hlt hI (h31.trans hg.ptr) g32
+      (out_next h33 hg), ?_⟩
+    show 2 * (gOf σNext (A.envAt k g st.data) 32).toNat + 1 < _
+    rw [g32, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+    omega
+
 end
 
 end
