@@ -14,7 +14,8 @@ public import ProverX64V3Clmul.Runtime.Common
   `SegStep.of_writes_hdrs`, in new tables of the same blocks;
 - `SegStep.mono`: a step's writes grow;
 - `SegOn.call`: at a call from the handler, RSP `R - 8`, its frame written, the callee's
-  `SegCallPre` with `S` of the handler's `S + 8` bytes of stack.
+  `SegCallPre` with `S` of the handler's `S + 8` bytes of stack;
+- `SegOn.of_frame`: after the handler's writes to its frame, still on the segment.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk
@@ -215,7 +216,8 @@ theorem SegOn.call {m0 m1 : MachineData} {R : BitVec 64}
       (by omega) (by rw [hR]; omega) (by rw [hR]; omega),
     ⟨⟨hvt.1.of_agree fun i hi ↦ hag0 _ fun hq ↦ ?_, hvnw⟩, ?_⟩, H.constsOff,
     ⟨hwin H.tableOff.1, fun hb e b hbb ↦ hwin (H.tableOff.2 hb e b hbb)⟩,
-    fun r hr ↦ hwin (H.stack r hr), fun e he ↦ hwin (H.emptyStack e he), ?_, ?_⟩, by omega⟩
+    fun r hr ↦ hwin (H.stack r hr), fun e he ↦ hwin (H.emptyStack e he), ?_, ?_, ?_, H.poolsOff⟩,
+    by omega⟩
   · exact ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart' hnwF hvnw hF.vtable.symm hq
       (ProverX64V3Clmul.Hints.inRange_off0 hi)
   · exact H.vtable.2.of_stack (by rw [hR]; omega) (by omega) (by rw [hR]; omega) (by rw [hR]; omega)
@@ -247,7 +249,96 @@ theorem SegOn.call {m0 m1 : MachineData} {R : BitVec 64}
         (hF.pools _ (List.mem_append_right _ hr)).symm hq
         (ProverX64V3Clmul.Hints.inRange_off0 (n := p.2.length) hi)]
     exact (hpa p hp).1 i hi
+  · -- `walk::<Segment>`'s own constants, likewise.
+    obtain ⟨hpa, hca⟩ := H.segConsts
+    refine ⟨fun p hp ↦ ⟨fun i hi ↦ ?_, (hpa p hp).2⟩, fun r hr ↦
+      ⟨(hca r hr).1.of_stack (by rw [hR]; omega) (by omega) (by rw [hR]; omega) (by rw [hR]; omega),
+        (hca r hr).2⟩⟩
+    have hr : ((Kraken.label! p.1).toBitVec, p.2.length) ∈
+        HashTable.poolRegions SegWalk.segConsts := List.mem_map.2 ⟨p, hp, rfl⟩
+    rw [hag0 ((Kraken.label! p.1).toBitVec + BitVec.ofNat 64 i) fun hq ↦
+      ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart' hnwF (hca _ hr).1.1
+        (hF.segConsts _ hr).symm hq
+        (ProverX64V3Clmul.Hints.inRange_off0 (n := p.2.length) hi)]
+    exact (hpa p hp).1 i hi
 
+/-- **The handler's own writes to its frame**: memory changed only in the frame (`FrameOk`), RSP
+and the direction flag as at `m0`: the machine is still on its segment. -/
+theorem SegOn.of_frame {m0 m1 : MachineData} {R : BitVec 64}
+    (H : SegOn rt S σ sa h s pg pgt ga n gh tb m0)
+    (hF : FrameOk σ m0.dmem R sa h s pg pgt ga n gh tb)
+    (hr : rspOf m1 = rspOf m0) (hdf : m1.df = false) (hk : Kept m0.dmem m1.dmem)
+    (hw : SameOutside m0.dmem m1.dmem (InRange (frameReg R).1 (frameReg R).2)) :
+    SegOn rt S σ sa h s pg pgt ga n gh tb m1 := by
+  have hT := H.rt.1.1
+  have hnwF : NoWrap (frameReg R).1 (frameReg R).2 := hF.noWrap
+  -- A byte apart from the frame is the entry's.
+  have hag : ∀ {a : BitVec 64} {k : Nat}, NoWrap a k → Apart (frameReg R).1 (frameReg R).2 a k →
+      ∀ p, InRange a k p → m1.dmem.get? p = m0.dmem.get? p := fun hnw hap p hp ↦
+    hw p fun hq ↦ ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart' hnwF hnw hap hq hp
+  have hfr : Frame rt σ σ (InRange (frameReg R).1 (frameReg R).2) (fun _ ↦ False) m0 m1 :=
+    Frame.of_safe H.rt.2.1 H.rt.2.2.1 H.rt.2.2.2.2.1 hk hw
+      (fun p hp ho ↦ hF.notOwned p ⟨_, List.mem_singleton_self _, hp⟩ ho)
+      fun l hl i hi hp ↦ hF.got l hl i hi hp
+  have hrt : RtPre rt S σ m1 :=
+    ProverX64V3Clmul.KeccakGkr.RtPre.at_frame (j := 0) H.rt hfr (fun _ h ↦ h.elim)
+      (by rw [hr]; exact (BitVec.sub_zero _).symm)
+  have h1 : (rspOf m1).toNat = (rspOf m0).toNat := by rw [hr]
+  have hwin : ∀ {a : BitVec 64} {k : Nat}, Apart a k (rspOf m0 - BitVec.ofNat 64 S) (S + 8) →
+      Apart a k (rspOf m1 - BitVec.ofNat 64 S) (S + 8) := fun hap ↦ by rw [hr]; exact hap
+  have hag0 : ∀ p, ¬ InRange (frameReg R).1 (frameReg R).2 p → m1.dmem.get? p = m0.dmem.get? p :=
+    fun p hp ↦ hw p hp
+  have hvt := H.vtable.1
+  have hvnw : NoWrap (addrOf vtableLabel + 32#64) 8 := hvt.2
+  refine ⟨hrt, hdf, H.held.agree hk fun p hp ↦ hag0 p (foot_not_frame H.held hF hp),
+    H.consts.of_agree (fun p hp ↦ hag0 p (const_not_frame H.consts hF hp)) hT
+      (by omega) (by omega) (by omega),
+    ⟨⟨hvt.1.of_agree fun i hi ↦ hag0 _ fun hq ↦ ?_, hvnw⟩, ?_⟩, H.constsOff,
+    ⟨hwin H.tableOff.1, fun hb e b hbb ↦ hwin (H.tableOff.2 hb e b hbb)⟩,
+    fun r hr ↦ hwin (H.stack r hr), fun e he ↦ hwin (H.emptyStack e he), ?_, ?_, ?_, H.poolsOff⟩
+  · exact ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart' hnwF hvnw hF.vtable.symm hq
+      (ProverX64V3Clmul.Hints.inRange_off0 hi)
+  · exact H.vtable.2.of_stack hT (by omega) (by omega) (by omega)
+  · -- The pools: read-only data apart from the frame, so their bytes are the entry's.
+    have hbytes : ∀ {a : BitVec 64} {k : Nat} {bs : List UInt8}, (a, k) ∈ poolRegions →
+        NoWrap a k → bs.length = k → BytesAt m0.dmem a bs → BytesAt m1.dmem a bs :=
+      fun hmem hnw hl hb i hi ↦ by
+        rw [hag0 _ fun hq ↦ ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart' hnwF hnw
+          (hF.pools _ (List.mem_append_left _ hmem)).symm hq
+          (ProverX64V3Clmul.Hints.inRange_off0 (hl ▸ hi))]
+        exact hb i hi
+    have hca : ∀ {a : BitVec 64} {k : Nat}, ConstArea σ m0 S a k → ConstArea σ m1 S a k :=
+      fun h ↦ h.of_stack hT (by omega) (by omega) (by omega)
+    obtain ⟨hl, hu, hua, hur⟩ := H.pools
+    refine ⟨fun l hlm ↦ ?_, hbytes (by simp [poolRegions]) hua.1 (by simp) hu, hca hua, hur⟩
+    obtain ⟨hb, hal16, hcl, hrl⟩ := hl l hlm
+    refine ⟨hbytes ?_ hcl.1 (by simp [poolBytes]) hb, hal16, hca hcl, hrl⟩
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hlm
+    rcases hlm with rfl | rfl <;> simp [poolRegions]
+  · -- The cache insert's pools, likewise.
+    obtain ⟨hpa, hdj, hca⟩ := H.cachePools
+    refine ⟨fun p hp ↦ ⟨fun i hi ↦ ?_, (hpa p hp).2⟩, hdj, fun r hr ↦
+      ⟨(hca r hr).1.of_stack hT (by omega) (by omega) (by omega),
+        (hca r hr).2⟩⟩
+    have hr : ((Kraken.label! p.1).toBitVec, p.2.length) ∈
+        HashTable.poolRegions SegWalk.cachePools := List.mem_map.2 ⟨p, hp, rfl⟩
+    rw [hag0 ((Kraken.label! p.1).toBitVec + BitVec.ofNat 64 i) fun hq ↦
+      ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart' hnwF (hca _ hr).1.1
+        (hF.pools _ (List.mem_append_right _ hr)).symm hq
+        (ProverX64V3Clmul.Hints.inRange_off0 (n := p.2.length) hi)]
+    exact (hpa p hp).1 i hi
+
+  · -- `walk::<Segment>`'s own constants, likewise.
+    obtain ⟨hpa, hca⟩ := H.segConsts
+    refine ⟨fun p hp ↦ ⟨fun i hi ↦ ?_, (hpa p hp).2⟩, fun r hr ↦
+      ⟨(hca r hr).1.of_stack hT (by omega) (by omega) (by omega), (hca r hr).2⟩⟩
+    have hr : ((Kraken.label! p.1).toBitVec, p.2.length) ∈
+        HashTable.poolRegions SegWalk.segConsts := List.mem_map.2 ⟨p, hp, rfl⟩
+    rw [hag0 ((Kraken.label! p.1).toBitVec + BitVec.ofNat 64 i) fun hq ↦
+      ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart' hnwF (hca _ hr).1.1
+        (hF.segConsts _ hr).symm hq
+        (ProverX64V3Clmul.Hints.inRange_off0 (n := p.2.length) hi)]
+    exact (hpa p hp).1 i hi
 end
 
 end ProverX64V3Clmul.Execute.SegWalk

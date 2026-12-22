@@ -61,19 +61,6 @@ def cacheInsertLabel : Label :=
 def cacheArgs (m : MachineData) : UInt64 × UInt32 :=
   (UInt64.ofBitVec (reg m .rsi), UInt32.ofBitVec ((reg m .rdx).setWidth 32))
 
-/-- The cache insert's constant pool, `.LCPI530_0` (`.zero 8; .quad -1`), its `vmovdqa` of
-`growth_left` and `items`. -/
-def cachePoolLabel : Label := ".LCPI530_0"
-
-/-- The cache's `reserve_rehash` constant pool, `.LCPI278_0`: sixteen `DELETED` bytes, which its
-in-place rehash ors into the control bytes. -/
-def cacheRehashPoolLabel : Label := ".LCPI278_0"
-
-/-- The constant pools the cache insert and its `reserve_rehash` read. -/
-def cachePools : List (Label × List UInt8) :=
-  [(cachePoolLabel, List.replicate 8 0 ++ List.replicate 8 0xFF),
-    (cacheRehashPoolLabel, List.replicate 16 HashTable.ctrlDeleted)]
-
 /-- **The cache insert's contract** (`HashTable.InsertSpecFor`): `insert(self, key, exponent)`
 (RDI, RSI, EDX), reading the pools `cachePools`; the old value, which `walk::<Segment>` drops, is
 not stated. -/
@@ -232,20 +219,6 @@ structure SegHeld [Kraken.Labels] (σ : RtState) (d : DataMem) (sa : BitVec 64) 
 
 /-! ## A call on the segment -/
 
-/-- `Segment::over`'s growth/items lookup (`.zero 8; .quad -1`). -/
-def overPoolLabel : Label := ".LCPI522_0"
-/-- `Segment::link`'s, the same 16 bytes. -/
-def linkPoolLabel : Label := ".LCPI531_0"
-/-- `Cell::UNWRITTEN` (32 zero bytes), which `over` copies for a cell past the pages. -/
-def unwrittenLabel : Label := ".Lanon.fa7bb112913a791c48da4d7d7df50f96.178"
-
-/-- The lookups' 16 bytes: 8 zero bytes, then `-1`. -/
-def poolBytes : List UInt8 := List.replicate 8 0 ++ List.replicate 8 0xFF
-
-/-- The rodata constants `over` and `link` read: the two lookups and `Cell::UNWRITTEN`. -/
-def poolRegions [Kraken.Labels] : List Region :=
-  [(addrOf overPoolLabel, 16), (addrOf linkPoolLabel, 16), (addrOf unwrittenLabel, 32)]
-
 /-- **The rodata constants `over` and `link` read**, for a call with `S` bytes of stack on the
 regions `rs`: the two lookups (16-aligned, `vmovdqa`) and `Cell::UNWRITTEN`, each its bytes, not the
 runtime's, apart from the stack and from `rs`. -/
@@ -279,6 +252,13 @@ structure SegOn [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sa : Bi
   cachePools : HashTable.PoolsAt m.dmem cachePools ∧ Disjoint (HashTable.poolRegions cachePools) ∧
     ∀ r ∈ HashTable.poolRegions cachePools, ConstArea σ m S r.1 r.2 ∧
       ∀ r' ∈ segRegions sa ga pgt n pg h gh s.mem.g, Apart r.1 r.2 r'.1 r'.2
+  /-- `walk::<Segment>`'s own constants (`segConsts`): their bytes, 16-aligned, read-only data off
+  the stack, apart from the machine's regions. -/
+  segConsts : HashTable.PoolsAt m.dmem SegWalk.segConsts ∧
+    ∀ r ∈ HashTable.poolRegions SegWalk.segConsts, ConstArea σ m S r.1 r.2 ∧
+      ∀ r' ∈ segRegions sa ga pgt n pg h gh s.mem.g, Apart r.1 r.2 r'.1 r'.2
+  /-- The pools apart from `TABLE` and its blocks, which a call on the segment may write. -/
+  poolsOff : OffTable tb segPoolRegions
 
 /-- **A call on the segment's machine `s` at `sa`** (`SegOn`), RSP `8` modulo `16`. -/
 structure SegCallPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sa : BitVec 64)

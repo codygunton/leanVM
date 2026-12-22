@@ -32,11 +32,11 @@ sym_walk wAfter := run code (jumpTable code) cuts after.i after.S
 @[expose] public section
 
 /-- A tail call's leaf (`jmpq *free@GOTPCREL`): RSP back at the entry's, the callee-saved registers
-the caller's, the writes in `lim`, none of them at the return address. -/
+the caller's, the writes in `lim`, in the frame below the return address. -/
 def tailOk (fsz : Nat) (A : Cut) (S : SState) (lim : List (Nat × Nat × Nat)) : Bool :=
   S.reg .rsp == some (.ptr 0 fsz) && (A.rs[0]?.map (·.1)) == some 17 &&
     [Reg64.rbx, .rbp, .r12, .r13, .r14, .r15].all (fun q => S.reg q == some (.var q.idx)) &&
-    writesWithin S lim && lim.all fun q => q.1 != 0 || decide (q.2.2 ≤ fsz)
+    writesWithin S lim && lim.all fun q => q.1 == 0 && decide (q.2.2 ≤ fsz)
 
 /-- The frame's range a leaf writes. -/
 def lim0 : List (Nat × Nat × Nat) := [(0, 0, frameSize)]
