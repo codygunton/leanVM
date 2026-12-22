@@ -32,7 +32,7 @@ def tjt : List (Nat × Nat) :=
     (4676, 4679)]
 
 /-- The tail's cuts. -/
-def tailCuts : List Nat := [4591, 4584, 4609, 4613, 4621, 4639, 4654, 4663, 4669, 4674, 4679, 5174]
+def tailCuts : List Nat := [4576, 4584, 4591, 4601, 4609, 4613, 4621, 4639, 4654, 4663, 4669, 4674, 4679, 5174]
 
 /-- `RowSet::append`'s label. -/
 def rowSetAppendL : Label :=
@@ -42,11 +42,11 @@ def rowSetAppendL : Label :=
 def tail0S : SState := initRo [] [2456, 1, 24] [(.rsp, .ptr 0 8), (.rax, .ptr 1 0)] [] []
   [(.load 0 280 8, 2, 0)]
 
-/-- At `L735`: the frame, `steps`' header, output `R15` (read-only). -/
-def tailLS : SState := (initRo [2, 3] [2456, 24, 584, 8] [(.rsp, .ptr 0 8), (.r15, .ptr 2 0)] [] []
-  [(.load 0 280 8, 1, 0), (.label "memcpy@GOTPCREL", 3, 0)]).withKnownBytes 3 0 8 (.label "memcpy")
+/-- At `L735`: the frame, output `R15` (read-only). -/
+def tailLS : SState := initRo [1] [2456, 584] [(.rsp, .ptr 0 8), (.r15, .ptr 1 0)]
 
-/-- After `do_reserve_and_handle` and `memcpy`: the frame, `steps`' header. -/
+/-- After `do_reserve_and_handle`, at `memcpy`'s call and after it: the frame, `steps`' header, `memcpy`'s
+GOT slot. -/
 def tailHS : SState := (initRo [2] [2456, 24, 8] [(.rsp, .ptr 0 8)] [] []
   [(.load 0 280 8, 1, 0), (.label "memcpy@GOTPCREL", 2, 0)]).withKnownBytes 2 0 8 (.label "memcpy")
 
@@ -69,7 +69,9 @@ set_option Elab.async false
 
 sym_walk t0 := run code tjt tailCuts 4567 tail0S
 sym_walk tL := run code tjt tailCuts 4591 tailLS
+sym_walk tV := run code tjt tailCuts 4601 scanFr
 sym_walk tR := run code tjt tailCuts 4609 tailHS
+sym_walk tY := run code tjt tailCuts 4576 tailHS
 sym_walk tM := run code tjt tailCuts 4584 tailHS
 sym_walk tB := run code tjt tailCuts 4613 scanFr
 sym_walk tA := run code tjt tailCuts 4621 scanFr
@@ -86,7 +88,7 @@ def coreReserveL : Label :=
   "_RINvNvMs2_NtCsgFX3jaOk65H_5alloc7raw_vecINtB8_11RawVecInnerpE7reserve21do_reserve_and_handleNtNtBa_5alloc6GlobalECsfRVUItdVKpH_23lean_vm_core_x86v3clmul"
 
 /-- Output `R15`'s lanes' count (its word at `576`). -/
-def nL : Sym := .load 2 576 8
+def nL : Sym := .load 1 576 8
 
 /-- `steps`' room: its capacity (R13) less its length (RBX). -/
 def room : Sym := .bin .sub .W64 (.reg .r13) (.reg .rbx)
@@ -117,13 +119,18 @@ theorem t0_eq : run code tjt tailCuts 4567 tail0S = some
   rw [t0]; rfl
 
 theorem tL_eq : run code tjt tailCuts 4591 tailLS = some
-    [⟨[(cShort, true)], tL.S0, .call coreReserveL 4609⟩,
-     ⟨[(cSome, true), (cShort, false)], tL.S1, .call "memcpy" 4584⟩,
-     ⟨[(cSome, false), (cShort, false)], tL.S2, .at 4584⟩] := by
+    [⟨[(cShort, true)], tL.S0, .at 4601⟩, ⟨[(cSome, true), (cShort, false)], tL.S1, .at 4576⟩,
+     ⟨[(cSome, false), (cShort, false)], tL.S1, .at 4584⟩] := by
   rw [tL]; rfl
 
-theorem tR_eq : run code tjt tailCuts 4609 tailHS = some [⟨[], tR.S0, .call "memcpy" 4584⟩] := by
+theorem tV_eq : run code tjt tailCuts 4601 scanFr = some [⟨[], tV.S0, .call coreReserveL 4609⟩] := by
+  rw [tV]; rfl
+
+theorem tR_eq : run code tjt tailCuts 4609 tailHS = some [⟨[], tR.S0, .at 4576⟩] := by
   rw [tR]
+
+theorem tY_eq : run code tjt tailCuts 4576 tailHS = some [⟨[], tY.S0, .call "memcpy" 4584⟩] := by
+  rw [tY]
 
 theorem tM_eq : run code tjt tailCuts 4584 tailHS = some
     [⟨[(cLastO, true)], tM.S0, .at 4613⟩, ⟨[(cLastO, false)], tM.S0, .at 4591⟩] := by
@@ -156,6 +163,44 @@ theorem tF1_eq : run code tjt tailCuts 4669 tailFS = some
 theorem tF2_eq : run code tjt tailCuts 4674 tailFS = some
     [⟨[(cNoBuf, true)], tF2.S0, .at 4679⟩, ⟨[(cNoBuf, false)], tF2.S1, .call "free" 4679⟩] := by
   rw [tF2]; rfl
+
+
+/-- At `L735`: R12 output `R15`'s lanes, R14 their count; memory as it was. -/
+theorem tL_S : tL.S0.reg .rsp = some (.ptr 0 8) ∧ tL.S0.reg .r12 = some (.load 1 568 8) ∧
+    tL.S0.reg .r14 = some (.load 1 576 8) ∧ tL.S0.reg .r15 = some (.ptr 1 0) ∧ tL.S0.mem = [] ∧
+    keepsAll tL.S0 [.rbx, .rbp, .r13] = true ∧
+    tL.S1.reg .rsp = some (.ptr 0 8) ∧ tL.S1.reg .r12 = some (.load 1 568 8) ∧
+    tL.S1.reg .r14 = some (.load 1 576 8) ∧ tL.S1.reg .r15 = some (.ptr 1 0) ∧ tL.S1.mem = [] ∧
+    keepsAll tL.S1 [.rbx, .rbp, .r13] = true := by
+  heavy_decide
+
+/-- `do_reserve_and_handle(steps, len, n, 8, 200)`. -/
+theorem tV_S : tV.S0.reg .rsp = some (.ptr 0 0) ∧ tV.S0.reg .rdi = some (.load 0 280 8) ∧
+    tV.S0.reg .rsi = some (.reg .rbx) ∧ tV.S0.reg .rdx = some (.reg .r14) ∧
+    tV.S0.reg .rcx = some (.lit 8) ∧ tV.S0.reg .r8 = some (.lit 200) ∧
+    tV.S0.mem = [⟨0, 0, 8, .retAddr⟩] ∧ keepsAll tV.S0 [.rbx, .rbp, .r12, .r13, .r14, .r15] = true := by
+  heavy_decide
+
+/-- After the reserve: `steps`' capacity in R13, its length in RBX. -/
+theorem tR_S : tR.S0.reg .rsp = some (.ptr 0 8) ∧ tR.S0.reg .rbx = some (.load 1 16 8) ∧
+    tR.S0.reg .r13 = some (.load 1 0 8) ∧ tR.S0.mem = [] ∧
+    keepsAll tR.S0 [.rbp, .r12, .r14, .r15] = true := by
+  heavy_decide
+
+/-- `memcpy(steps.ptr + 200 len, lanes, 200 n)`. -/
+theorem tY_S : tY.S0.reg .rsp = some (.ptr 0 0) ∧
+    tY.S0.reg .rdi = some (.bin .add .W64 (.load 1 8 8) (.bin .mul .W64 (.reg .rbx) (.lit 200))) ∧
+    tY.S0.reg .rsi = some (.reg .r12) ∧ tY.S0.reg .rdx = some (.bin .mul .W64 (.reg .r14) (.lit 200)) ∧
+    tY.S0.mem = [⟨0, 0, 8, .retAddr⟩] ∧ keepsAll tY.S0 [.rbx, .rbp, .r12, .r13, .r14, .r15] = true := by
+  heavy_decide
+
+/-- The next output: the length `len + n` written, R15 the next output. -/
+theorem tM_S : tM.S0.reg .rsp = some (.ptr 0 8) ∧
+    tM.S0.reg .rbx = some (.bin .add .W64 (.reg .r14) (.reg .rbx)) ∧
+    tM.S0.reg .r15 = some (.bin .add .W64 (.lit 584) (.reg .r15)) ∧
+    tM.S0.mem = [⟨1, 16, 8, .bin .add .W64 (.reg .r14) (.reg .rbx)⟩] ∧
+    keepsAll tM.S0 [.rbp, .r12, .r13, .r14] = true := by
+  heavy_decide
 
 end
 
