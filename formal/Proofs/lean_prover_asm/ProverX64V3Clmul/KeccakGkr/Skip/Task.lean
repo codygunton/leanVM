@@ -15,6 +15,9 @@ Each task `t` of a claim (`prover.rs:379`) takes its segment `t / written` and i
 
 - `task_call`: from `b44` to `Witness::layer`'s entry, the frame's words written (the totals'
   buffer, the row, the next task, the totals' length).
+- `task_run`: from `b44` to `b51` (`SkipBlock::run`'s start, `StageSpec`), through
+  `Witness::layer` (`LayerSpec`) and the `memset` of the box's sums, as a `Frame` from Closure1's
+  entry.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Skip
@@ -367,6 +370,337 @@ theorem task_call (hp : Placed code k) {F fc slot wp nbp lay rnds wit box buf : 
   · rw [e488]
     have h := hwr0 (o := 496) (by decide) fun i hi ↦ (t49_find i hi).2.2.2
     rwa [show (Sym.load 3 24 8).eval env = 65#64 from hl324] at h
+
+/-- **A task's head** (`b44` to `b51`), from Closure1's entry `m0`: `task_call`'s inputs at `b44`,
+after a run from `m0` whose gifts are in `posix_memalign`'s out word at `F + 536`; the frame on
+`m0`'s stack, `j` bytes below its RSP; the witness's invariant `WitInv` (reading only `WitFp`, off
+`m0`'s stack) and `Witness::layer`'s contract; the box's sums (`16640` bytes) not the runtime's, off
+`m0`'s stack, the GOT slots and `WitFp`. A stop, or `b51` with the block `blk` at `F + 528`, its
+words `blocks round (t % written)` inside `WitFp`, the sums zero, the invariant kept; RSP, R15 the
+box, RBX, RBP and R12 to R14 kept; the run's effect a `Frame` writing `m0`'s stack and the sums;
+the frame's bytes from `F` kept but for the words `task_call` writes and the block's. -/
+theorem task_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : MemsetSpec S')
+    {WitInv : DataMem → Prop} {WitFp : BitVec 64 → Prop} {blocks : ℕ → ℕ → ℕ → BitVec 64}
+    {F fc slot wp nbp lay rnds wit box buf : BitVec 64} {written nb len t round : Nat}
+    (hlay : LayerSpec S' wit WitInv WitFp written blocks) (hwfr : WitFrame WitInv WitFp)
+    {σ0 σ : RtState} {m0 : MachineData} {W G : BitVec 64 → Prop} (h0 : RtPre rt S σ0 m0)
+    {st : MachineState} (hf : Frame rt σ0 σ W G m0 st.data)
+    (hG : ∀ p, G p → InRange (F + 536#64) 8 p)
+    (hpc : st.pc = Host.addrOf (k + b44Offset)) (hrsp : rspOf st.data = F)
+    (hj : (F - 8#64).toNat + j = (rspOf m0).toNat) (hS : S' + j ≤ S)
+    (hfr : ∀ p, InRange (F - 8#64) 33896 p → scratchRet m0 S p)
+    (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64)
+    (hr13 : reg st.data .r13 = fc) (hr12 : reg st.data .r12 = slot)
+    (hrdi : reg st.data .rdi = BitVec.ofNat 64 t) (ht : t < len * written) (ht64 : t < 2 ^ 64)
+    (hfc0 : WordAt st.data.dmem fc 8 wp.toNat) (hfc8 : WordAt st.data.dmem (fc + 8#64) 8 nbp.toNat)
+    (hfc16 : WordAt st.data.dmem (fc + 16#64) 8 lay.toNat)
+    (hfcM : Mapped st.data.dmem fc 32) (hfcN : NoWrap fc 32)
+    (hwr : WordAt st.data.dmem wp 8 written) (hwrN : NoWrap wp 8)
+    (hnb : WordAt st.data.dmem nbp 8 nb) (hnbN : NoWrap nbp 8)
+    (hl8 : WordAt st.data.dmem (lay + 8#64) 8 rnds.toNat)
+    (hl16 : WordAt st.data.dmem (lay + 16#64) 8 len)
+    (hl24 : WordAt st.data.dmem (lay + 24#64) 8 wit.toNat)
+    (hlM : Mapped st.data.dmem lay 32) (hlN : NoWrap lay 32)
+    (hrd : WordAt st.data.dmem (rnds + BitVec.ofNat 64 (8 * (t / written))) 8 round)
+    (hrdN : NoWrap (rnds + BitVec.ofNat 64 (8 * (t / written))) 8)
+    (hs0 : WordAt st.data.dmem slot 8 box.toNat) (hs16 : WordAt st.data.dmem (slot + 16#64) 8 buf.toNat)
+    (hs24 : WordAt st.data.dmem (slot + 24#64) 8 65)
+    (hslM : Mapped st.data.dmem slot 32) (hslN : NoWrap slot 32)
+    (hap : ∀ p, InRange (F - 8#64) 33896 p → ¬ InRange fc 32 p ∧ ¬ InRange wp 8 p ∧
+      ¬ InRange slot 32 p ∧ ¬ InRange lay 32 p ∧ ¬ InRange nbp 8 p ∧
+      ¬ InRange (rnds + BitVec.ofNat 64 (8 * (t / written))) 8 p)
+    (hwit : WitInv st.data.dmem) (hwS : ∀ p, scratchRet m0 S p → ¬ WitFp p)
+    (hbM : Mapped st.data.dmem box 16640) (hbN : NoWrap box 16640)
+    (hbS : ∀ i < 16640, ¬ scratchRet m0 S (box + BitVec.ofNat 64 i))
+    (hbO : ∀ i < 16640, ¬ σ.own (box + BitVec.ofNat 64 i))
+    (hbG : GotApart box 16640) (hbW : ∀ i < 16640, ¬ WitFp (box + BitVec.ofNat 64 i))
+    (hwO : ∀ p, WitFp p → ¬ σ.own p ∧ (st.data.dmem.get? p).isSome)
+    (hdf : st.data.df = false) :
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ ∃ blk : BitVec 64,
+      st'.pc = Host.addrOf (k + b51Offset) ∧ rspOf st'.data = F ∧ reg st'.data .r15 = box ∧
+      (∀ r ∈ [Reg64.rbx, .rbp, .r12, .r13, .r14], reg st'.data r = reg st.data r) ∧
+      st'.data.df = false ∧
+      Frame rt σ σ (fun p ↦ scratchRet m0 S p ∨ InRange box 16640 p) (fun _ ↦ False)
+        st.data st'.data ∧
+      WitInv st'.data.dmem ∧
+      WordAt st'.data.dmem (F + 16#64) 8 buf.toNat ∧
+      WordAt st'.data.dmem (F + 472#64) 8
+        (BitVec.ofNat 64 (t % written + nb * (t / written))).toNat ∧
+      WordAt st'.data.dmem (F + 480#64) 8 (BitVec.ofNat 64 (t + 1)).toNat ∧
+      WordAt st'.data.dmem (F + 488#64) 8 65 ∧ WordAt st'.data.dmem (F + 528#64) 8 blk.toNat ∧
+      (∀ i < blockWords, WordAt st'.data.dmem (blk + BitVec.ofNat 64 (8 * i)) 8
+        (blocks round (t % written) i).toNat) ∧
+      NoWrap blk (8 * blockWords) ∧ (∀ i < 8 * blockWords, WitFp (blk + BitVec.ofNat 64 i)) ∧
+      BytesAt st'.data.dmem box (List.replicate 16640 0) ∧
+      ∀ p, InRange (F - 8#64) 33896 p → F.toNat ≤ p.toNat → ¬ InRange (F + 16#64) 8 p →
+        ¬ InRange (F + 472#64) 24 p → ¬ InRange (F + 528#64) 16 p →
+        st'.data.dmem.get? p = st.data.dmem.get? p) st := by
+  have hz : ∀ n : Nat, BitVec.ofInt 64 (n : Int) = BitVec.ofNat 64 n := fun n ↦ BitVec.ofInt_natCast 64 n
+  have hF8 : (F - 8#64).toNat + 8 = F.toNat := by bv_omega
+  have hFr : ∀ {p : BitVec 64}, InRange (F - 8#64) 33896 p ↔
+      (F - 8#64).toNat ≤ p.toNat ∧ p.toNat < (F - 8#64).toNat + 33896 :=
+    ProverX64V3Clmul.Runtime.inRange_iff hfrN
+  have hS0 := h0.1.1
+  have hw64 : written < 2 ^ 64 := hwr.2 ▸ ProverX64V3Clmul.Pool.GPowers.wordOf_lt _ _ 8
+  have hr64 : round < 2 ^ 64 := hrd.2 ▸ ProverX64V3Clmul.Pool.GPowers.wordOf_lt _ _ 8
+  have hGF : ∀ p, G p → (F - 8#64).toNat + 544 ≤ p.toNat ∧ p.toNat < (F - 8#64).toNat + 552 :=
+    fun p h ↦ by
+      have h' := hG p h
+      rw [show F + 536#64 = F - 8#64 + BitVec.ofNat 64 544 by bv_omega,
+        inRange_win (by omega) (by decide)] at h'
+      exact h'
+  have hwin : ∀ {o l : Nat} {p : BitVec 64}, o + l ≤ 33896 → 0 < l →
+      (InRange (F - 8#64 + BitVec.ofNat 64 o) l p ↔
+        (F - 8#64).toNat + o ≤ p.toNat ∧ p.toNat < (F - 8#64).toNat + o + l) :=
+    fun h hl ↦ inRange_win (by omega) hl
+  have e16 : F + 16#64 = F - 8#64 + BitVec.ofNat 64 24 := by bv_omega
+  have e472 : F + 472#64 = F - 8#64 + BitVec.ofNat 64 480 := by bv_omega
+  have e528 : F + 528#64 = F - 8#64 + BitVec.ofNat 64 536 := by bv_omega
+  have e480 : F + 480#64 = F - 8#64 + BitVec.ofNat 64 488 := by bv_omega
+  have e488 : F + 488#64 = F - 8#64 + BitVec.ofNat 64 496 := by bv_omega
+  -- `b44` to `b49`.
+  refine (task_call hp hpc hrsp (fun i hi ↦ hf.1 _ (RtPre.scratchRet_mapped h0 (hfr _
+      (inRange_add (by decide) hi)))) hfrN hr13 hr12 hrdi ht ht64 hfc0 hfc8 hfc16 hfcM hfcN hwr hwrN
+    hnb hnbN hl8 hl16 hl24 hlM hlN hrd hrdN hs0 hs16 hs24 hslM hslN hap hdf).bind
+    fun s1 ⟨hpc1, hret1, hrsp1, hrdi1, hrsi1, hrdx1, hr151, hreg1, hdf1, hk1, hso1, hbuf1, hrow1,
+      hnext1, hlen1⟩ ↦ ?_
+  have hV1 : ∀ p, (InRange (F - 8#64) 8 p ∨ InRange (F + 16#64) 8 p ∨ InRange (F + 472#64) 24 p) →
+      InRange (F - 8#64) 33896 p := fun p h ↦ by
+    rw [e16, e472, hwin (by decide) (by decide), hwin (by decide) (by decide),
+      ProverX64V3Clmul.Runtime.inRange_iff (a := F - 8#64) (n := 8) (by omega)] at h
+    exact hFr.2 (by omega)
+  have hF1 := Frame.stack_writes h0 hf hk1 hso1 (fun p h ↦ hfr p (hV1 p h)) fun p hg hv ↦ by
+    have := hGF p hg
+    rw [e16, e472, hwin (by decide) (by decide), hwin (by decide) (by decide),
+      ProverX64V3Clmul.Runtime.inRange_iff (a := F - 8#64) (n := 8) (by omega)] at hv
+    omega
+  have hF01 := hf.trans hF1
+  have hpre1 : RtPre rt S' σ s1.data :=
+    RtPre.of_frame_below h0 hF01 (by rw [hrsp1]; exact hj) hS fun p h hs ↦ by
+      rcases h with h | h
+      · have := hGF p h
+        rw [scratchRet_iff (by rw [hrsp1]; omega) (by rw [hrsp1]; omega), hrsp1] at hs
+        omega
+      · exact h
+  have hsb1 : ∀ p, scratchRet s1.data S' p → scratchRet m0 S p := fun p h ↦ by
+    rw [scratchRet_iff (by rw [hrsp1]; omega) (by rw [hrsp1]; omega), hrsp1] at h
+    rw [scratchRet_iff hS0 h0.1.2.1]
+    omega
+  -- `Witness::layer`.
+  have hwit1 : WitInv s1.data.dmem := hwfr _ _ hwit fun p hp ↦ hso1 p fun h ↦
+    hwS p (hfr p (hV1 p h)) hp
+  obtain ⟨d1, pc1⟩ := s1
+  simp only at hpc1
+  subst hpc1
+  have hg64 : t % written < 2 ^ 64 := Nat.lt_of_le_of_lt (Nat.mod_le t written) ht64
+  have hwpos : 0 < written := Nat.pos_of_ne_zero fun h ↦ by rw [h, Nat.mul_zero] at ht; omega
+  have hrdxlt : (reg d1 .rdx).toNat < written := by
+    rw [hrdx1, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hg64]
+    exact Nat.mod_lt _ hwpos
+  refine (hlay d1 ⟨hpre1.1, hrdi1, hrdxlt, hwit1, fun p h ↦ hwS p (hsb1 p h), hdf1⟩).bind
+    fun s2 h2 ↦ ?_
+  rcases h2 with ⟨hpc2, hrsp2, hb2, hbN2, hbW2, ⟨hso2, hsv2⟩, hk2, hdf2⟩ | h2
+  swap
+  · exact .done _ (.inl h2)
+  rw [hret1] at hpc2
+  rw [hrsp1, BitVec.sub_add_cancel] at hrsp2
+  rw [hrsi1, hrdx1, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hr64,
+    Nat.mod_eq_of_lt hg64] at hb2
+  have hF2 : Frame rt σ σ (scratch d1 S') (fun _ ↦ False) d1 s2.data :=
+    Frame.of_writes hpre1 hk2 hso2 fun p h ↦ scratchRet_of_scratch h
+  have hF02 := hF01.trans hF2
+  have hsc1 : ∀ p, scratch d1 S' p → p.toNat < (F - 8#64).toNat := fun p h ↦ by
+    rw [scratch_iff (by rw [hrsp1]; omega), hrsp1] at h
+    omega
+  have hwit2 : WitInv s2.data.dmem := hwfr _ _ hwit1 fun p hp ↦ hso2 p fun h ↦
+    hwS p (hsb1 p (scratchRet_of_scratch h)) hp
+  -- `b50`: the block's address to the frame, `memset(box, 0, 16640)`.
+  have hpc2' : s2.pc = Host.addrOf (k + b50Offset) := hpc2
+  have hms_ : "memset" ∈ runtimeSyms := by simp [runtimeSyms]
+  have hfM2 : Mapped s2.data.dmem (F - 8#64) 33896 := fun i hi ↦
+    hF02.1 _ (RtPre.scratchRet_mapped h0 (hfr _ (inRange_add (by decide) hi)))
+  have hapG : Apart (F - 8#64) 33896 (gotAddr "memset") 8 :=
+    apart_of_not_inRange hfrN (by decide) (by decide) fun i hi h ↦
+      h0.2.2.2.2.2 _ hms_ i hi (hfr _ h)
+  let env3 := callEnv s2.data F "memset" (Host.addrOf (k + b50Offset + b50.length))
+  have hwf3 : env3.WFRo := callEnv_wf hfM2 hfrN (hF02.2.2.2.2.2.1 _ hms_).1.1
+    (hF02.2.2.2.2.2.1 _ hms_).2.1 hapG
+  obtain ⟨hx50, hm50, hrdi50, hrsi50, hrdx50, hrsp50, hk50⟩ := t50_out
+  refine exec_at_ro (b50_in_code.trans hp.1 (by decide)) (hx50 ▸ t50.run) hwf3 (fun _ _ ↦ rfl)
+    hpc2' (callS_match hrsp2 (hF02.2.2.2.2.2.1 _ hms_).1) fun s3 hm3 hpc3 ↦ ?_
+  have hreg3 : ∀ {r : Reg64} {v : Sym}, t50.out.reg r = some v → reg s3.data r = v.eval env3 :=
+    fun h ↦ hm3.regs _ _ h
+  have hrsp3 : rspOf s3.data = F - 8#64 := by
+    show reg s3.data .rsp = _
+    rw [hreg3 hrsp50]
+    show F - 8#64 + BitVec.ofInt 64 0 = F - 8#64
+    rw [show BitVec.ofInt 64 0 = 0#64 from hz 0, BitVec.add_zero]
+  have hkeep3 : ∀ r, [Reg64.rdi, .rsi, .rdx, .rsp].all (· != r) = true → reg s3.data r = reg s2.data r :=
+    fun r h ↦ by rw [hreg3 (hk50 r (mem_allRegs r) h)]; rfl
+  have hs3 : SameOutside s2.data.dmem s3.data.dmem (fun p ↦
+      (F - 8#64).toNat ≤ p.toNat ∧ p.toNat < (F - 8#64).toNat + 8 ∨
+      (F - 8#64).toNat + 536 ≤ p.toNat ∧ p.toNat < (F - 8#64).toNat + 544) :=
+    fun p hp ↦ sameOutside_of_match hwf3 hm3 rfl rfl
+      (fun w hw ↦ by
+        rw [hm50] at hw
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
+        rcases hw with rfl | rfl <;> rfl) p
+      fun ⟨w, hw, h1, h2⟩ ↦ hp (by
+        rw [hm50] at hw
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
+        rcases hw with rfl | rfl <;> simp only at h1 h2 <;> omega)
+  have hF3 := Frame.stack_writes h0 hF02 (hm3.kept_ro hwf3) hs3
+    (fun p h ↦ hfr p (hFr.2 (by omega))) fun p hg hv ↦ by
+      rcases hg with (h | h) | h
+      · have := hGF p h; omega
+      · exact h.elim
+      · exact h.elim
+  have hF03 := hF02.trans hF3
+  have hpre3 : RtPre rt S' σ s3.data :=
+    RtPre.of_frame_below h0 hF03 (by rw [hrsp3]; exact hj) hS fun p h hs ↦ by
+      rcases h with ((h | h) | h) | h
+      · have := hGF p h
+        rw [scratchRet_iff (by rw [hrsp3]; omega) (by rw [hrsp3]; omega), hrsp3] at hs
+        omega
+      · exact h
+      · exact h
+      · exact h
+  have hrdi3 : reg s3.data .rdi = box := by
+    rw [hreg3 hrdi50]
+    show reg s2.data .r15 = box
+    rw [NativeRustcX64.reg, hsv2.1 .r15 rfl]
+    exact hr151
+  have hrdx3 : reg s3.data .rdx = 16640#64 := by rw [hreg3 hrdx50]; rfl
+  have hrsi3 : reg s3.data .rsi = 0#64 := by rw [hreg3 hrsi50]; rfl
+  have hk03 : Kept st.data.dmem s3.data.dmem := fun p h ↦ hF3.1 _ (hF2.1 _ (hF1.1 _ h))
+  have hbS3 : ∀ i < 16640, ¬ scratchRet s3.data S' (box + BitVec.ofNat 64 i) := fun i hi h ↦ by
+    refine hbS i hi ?_
+    rw [scratchRet_iff (by rw [hrsp3]; omega) (by rw [hrsp3]; omega), hrsp3] at h
+    rw [scratchRet_iff hS0 h0.1.2.1]
+    omega
+  refine memset_call hms hpc3.1 hpre3 (hm3.df.trans hdf2)
+    (by rw [hrdi3, hrdx3]; exact fun i hi ↦ hk03 _ (hbM i hi))
+    (by rw [hrdi3, hrdx3]; exact hbN) (by rw [hrdx3]; decide)
+    (by rw [hrdi3, hrdx3]; exact hbS3) (by rw [hrdi3, hrdx3]; exact hbO)
+    (by rw [hrdi3, hrdx3]; exact hbG) fun s4 hpc4 hrsp4 hsv4 hdf4 hF4 hz4 ↦ ?_
+  rw [hrdi3, hrdx3] at hF4
+  rw [hrdi3, hrdx3, hrsi3] at hz4
+  rw [hpc3.2, Nat.add_assoc, b50_next] at hpc4
+  rw [hrsp3, BitVec.sub_add_cancel] at hrsp4
+  -- Bytes of the frame are not the runtime's; nor the block's.
+  have hnoF : ∀ p, InRange (F - 8#64) 33896 p → ¬ G p → ¬ σ.own p := fun p hp hg ho ↦ by
+    rcases hf.2.2.2.2.1 p ho with h | h | h
+    · exact h0.2.2.2.1 p (hfr p hp) h
+    · exact not_isNone_of_isSome (RtPre.scratchRet_mapped h0 (hfr p hp)) h
+    · exact hg h
+  have hsc3 : ∀ p, scratch s3.data S' p → p.toNat < (F - 8#64).toNat := fun p h ↦ by
+    rw [scratch_iff (by rw [hrsp3]; omega), hrsp3] at h
+    omega
+  have hsb3 : ∀ p, scratch s3.data S' p → scratchRet m0 S p := fun p h ↦ by
+    rw [scratch_iff (by rw [hrsp3]; omega), hrsp3] at h
+    rw [scratchRet_iff hS0 h0.1.2.1]
+    omega
+  have hboxF : ∀ p, InRange box 16640 p → ¬ InRange (F - 8#64) 33896 p := fun p h hF ↦ by
+    obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange h
+    exact hbS i hi (hfr _ hF)
+  -- From `s3` to `s4`, a mapped byte off the runtime, the callee's stack and the box is kept.
+  have hk34 : ∀ p, ¬ σ.own p → p.toNat ≥ (F - 8#64).toNat → ¬ InRange box 16640 p →
+      (s3.data.dmem.get? p).isSome → s4.data.dmem.get? p = s3.data.dmem.get? p :=
+    fun p ho hge hb hm ↦ hF4.get_eq ho (fun h ↦ by
+      rcases h with h | h
+      · have := hsc3 p h; omega
+      · exact hb h) id hm
+  -- The frame's bytes from `F`, but the written words, the out word and the block's word.
+  have hkeepF : ∀ p, InRange (F - 8#64) 33896 p → F.toNat ≤ p.toNat → ¬ InRange (F + 16#64) 8 p →
+      ¬ InRange (F + 472#64) 24 p → ¬ InRange (F + 528#64) 8 p → ¬ G p →
+      s4.data.dmem.get? p = st.data.dmem.get? p := fun p hp hF h16 h472 h528 hg ↦ by
+    have hpF := hFr.1 hp
+    rw [e528, hwin (by decide) (by decide)] at h528
+    rw [hk34 p (hnoF p hp hg) (by omega) (fun h ↦ hboxF p h hp) (hk03 _ (hf.1 _
+        (RtPre.scratchRet_mapped h0 (hfr p hp)))),
+      hs3 p (by omega), hso2 p (fun h ↦ by have := hsc1 p h; omega),
+      hso1 p (fun h ↦ by
+        rcases h with h | h | h
+        · rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega)] at h; omega
+        · exact h16 h
+        · exact h472 h)]
+  -- A frame word written at `s1`, kept to `s4`.
+  have hw14 : ∀ {o : Nat} {v : Nat}, 24 ≤ o → o + 8 ≤ 504 →
+      WordAt d1.dmem (F - 8#64 + BitVec.ofNat 64 o) 8 v →
+      WordAt s4.data.dmem (F - 8#64 + BitVec.ofNat 64 o) 8 v := fun {o v} h1 h2 hw ↦
+    hw.of_agree fun i hi ↦ by
+      have hin : (F - 8#64 + BitVec.ofNat 64 o + BitVec.ofNat 64 i).toNat = (F - 8#64).toNat + o + i := by
+        rw [toNat_add_ofNat _ _ (by rw [toNat_add_ofNat _ _ (by omega)]; omega),
+          toNat_add_ofNat _ _ (by omega)]
+      have hp : InRange (F - 8#64) 33896 (F - 8#64 + BitVec.ofNat 64 o + BitVec.ofNat 64 i) :=
+        hFr.2 (by omega)
+      rw [hk34 _ (hnoF _ hp fun hg ↦ by have := hGF _ hg; omega) (by omega)
+          (fun h ↦ hboxF _ h hp) (hk03 _ (hf.1 _ (RtPre.scratchRet_mapped h0 (hfr _ hp)))),
+        hs3 _ (by omega), hso2 _ (fun h ↦ by have := hsc1 _ h; omega)]
+  have hblk3 : WordAt s3.data.dmem (F - 8#64 + BitVec.ofNat 64 536) 8 (reg s2.data .rax).toNat :=
+    ProverX64V3Clmul.Pool.GPowers.wordAt_of_bytesAt
+      (hm3.bytesAt_write (r := 0) (o := 536) (n := 8) rfl (by decide) t50_find)
+  refine .done _ (.inr ⟨reg s2.data .rax, hpc4, hrsp4, ?_, ?_, hdf4, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
+    hbN2, hbW2, by rw [show UInt8.ofNat (0#64 : BitVec 64).toNat = 0 from rfl] at hz4; exact hz4,
+    fun p hp hF h16 h472 h528 ↦ hkeepF p hp hF h16 h472 (fun h ↦ h528 (by
+      rw [e528, hwin (by decide) (by decide)] at h ⊢; omega)) fun hg ↦ h528 (by
+        have := hGF p hg
+        rw [e528, hwin (by decide) (by decide)]
+        omega)⟩)
+  · rw [hsv4 .r15 rfl, hkeep3 .r15 (by decide)]
+    show s2.data.regs.get64 .r15 = box
+    rw [hsv2.1 .r15 rfl]
+    exact hr151
+  · intro r hr
+    have hcs : calleeSaved r = true ∧ [Reg64.rdi, .rsi, .rdx, .rsp].all (· != r) = true := by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+      rcases hr with rfl | rfl | rfl | rfl | rfl <;> decide
+    rw [hsv4 r hcs.1, hkeep3 r hcs.2]
+    show s2.data.regs.get64 r = _
+    rw [hsv2.1 r hcs.1]
+    exact hreg1 r hr
+  · refine (((hF1.trans hF2).trans hF3).trans hF4).mono (fun p h ↦ ?_) fun _ h ↦ ?_
+    · rcases h with ((h | h) | h) | h | h
+      · exact .inl (hfr p (hV1 p h))
+      · exact .inl (hsb1 p (scratchRet_of_scratch h))
+      · exact .inl (hfr p (hFr.2 (by omega)))
+      · exact .inl (hsb3 p h)
+      · exact .inr h
+    · rcases h with ((h | h) | h) | h <;> exact h
+  · refine hwfr _ _ hwit2 fun p hp ↦ ?_
+    rw [hF4.get_eq (hwO p hp).1 (fun h ↦ by
+        rcases h with h | h
+        · exact hwS p (hsb3 p h) hp
+        · obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange h
+          exact hbW i hi hp) id (hk03 _ (hwO p hp).2)]
+    exact hs3 p fun h ↦ hwS p (hfr p (hFr.2 (by omega))) hp
+  · rw [e16]; exact hw14 (by decide) (by decide) (by rw [← e16]; exact hbuf1)
+  · rw [e472]; exact hw14 (by decide) (by decide) (by rw [← e472]; exact hrow1)
+  · rw [e480]; exact hw14 (by decide) (by decide) (by rw [← e480]; exact hnext1)
+  · rw [e488]; exact hw14 (by decide) (by decide) (by rw [← e488]; exact hlen1)
+  · rw [e528]
+    refine hblk3.of_agree fun i hi ↦ ?_
+    have hin : (F - 8#64 + BitVec.ofNat 64 536 + BitVec.ofNat 64 i).toNat =
+        (F - 8#64).toNat + 536 + i := by
+      rw [toNat_add_ofNat _ _ (by rw [toNat_add_ofNat _ _ (by omega)]; omega),
+        toNat_add_ofNat _ _ (by omega)]
+    have hp' : InRange (F - 8#64) 33896 (F - 8#64 + BitVec.ofNat 64 536 + BitVec.ofNat 64 i) :=
+      hFr.2 (by omega)
+    exact hk34 _ (hnoF _ hp' fun hg ↦ by have := hGF _ hg; omega) (by omega)
+      (fun h ↦ hboxF _ h hp') (hblk3.1 i hi)
+  · intro i hi
+    refine (hb2 i hi).of_agree fun i' hi' ↦ ?_
+    have hq : reg s2.data .rax + BitVec.ofNat 64 (8 * i) + BitVec.ofNat 64 i' =
+        reg s2.data .rax + BitVec.ofNat 64 (8 * i + i') := by
+      rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+    have hW : WitFp (reg s2.data .rax + BitVec.ofNat 64 (8 * i) + BitVec.ofNat 64 i') := by
+      rw [hq]; exact hbW2 _ (by have : blockWords = 12800 := rfl; omega)
+    rw [hF4.get_eq (hwO _ hW).1 (fun h ↦ by
+        rcases h with h | h
+        · exact hwS _ (hsb3 _ h) hW
+        · obtain ⟨i2, hi2, he⟩ := eq_add_of_inRange h
+          exact hbW i2 hi2 (he ▸ hW)) id (hF3.1 _ ((hb2 i hi).1 i' hi'))]
+    exact hs3 _ fun h ↦ hwS _ (hfr _ (hFr.2 (by omega))) hW
 
 end
 

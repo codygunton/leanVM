@@ -9,7 +9,16 @@ public meta import ProverX64V3Clmul.Pool.GPowers.Exec
 /-!
 # A claim's task head, run by the symbolic executor (x86-64)
 
-TODO doc
+The claim loop's blocks before `SkipBlock::run`: `b43` (the masks at `RSP + 3680`, `3712` from
+`.LCPI236_10`, `.LCPI236_5`; the slot and the task closure saved), and per task `b44` to `b50`:
+`written` against zero (`b44`), `t / written` and `t % written` by a 32- or 64-bit `div` (`b45`, then
+`b47` or `b46`, `step_div` between the executor's slices), the segment against the rounds' count
+(`b48`), the row and the call of `Witness::layer` (`b49`), the block's address saved and the
+`memset` of the sums (`b50`).
+
+`b44` to `b49` run in one environment (`t44S`): region 0 the frame (`8` below RSP), read-only the
+task closure, `written`, the slot, the layer, `n_blocks` and the round, variables `0` and `1` the
+quotient and the remainder.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Skip
@@ -51,8 +60,6 @@ sym_part t50 := exec b50 (callS "memset")
 
 @[expose] public section
 
-/-- The label of `Witness::layer`'s call's panics: the division by zero (`b160`), the round's index
-(`b149`). -/
 theorem t44_out : t44.exit = .cond (.cmp .eq .W64 (.bin .and .W64 (.load 2 0 8) (.load 2 0 8)) (.lit 0))
       ".LSkipClmulSkipBlockClosure1_160" ∧ t44.out.mem = [] ∧
     t44.out.reg .rcx = some (.load 2 0 8) := by decide +kernel
@@ -84,6 +91,8 @@ theorem t49_find : ∀ i < 8, findWrite 0 (24 + i) t49.out.mem = some (.load 3 1
       some (.bin .add .W64 (.var 1) (.bin .mul .W64 (.load 5 0 8) (.var 0)), i) ∧
     findWrite 0 (488 + i) t49.out.mem = some (.bin .add .W64 (.reg .rdi) (.lit 1), i) ∧
     findWrite 0 (496 + i) t49.out.mem = some (.load 3 24 8, i) := by decide +kernel
+theorem t50_find : ∀ i < 8, findWrite 0 (536 + i) t50.out.mem = some (.reg .rax, i) := by
+  decide +kernel
 theorem t50_out : t50.exit = .call "memset" ∧
     t50.out.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 536, 8, .reg .rax⟩] ∧
     t50.out.reg .rdi = some (.reg .r15) ∧ t50.out.reg .rsi = some (.lit 0) ∧
