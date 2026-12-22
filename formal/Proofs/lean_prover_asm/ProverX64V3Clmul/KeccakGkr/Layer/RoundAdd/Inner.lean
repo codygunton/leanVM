@@ -82,7 +82,7 @@ end
 public section
 
 /-- The loop's condition: R11, the positions' counter, not down to zero. -/
-def innerCond : SBool := (SBool.cmp .eq .W64 (.bin .sub .W64 (.reg .r11) (.lit 1)) (.lit 0)).not
+@[expose] def innerCond : SBool := (SBool.cmp .eq .W64 (.bin .sub .W64 (.reg .r11) (.lit 1)) (.lit 0)).not
 
 theorem inner_leaves : run code (jumpTable code) [289, 653] 289 innerS =
     some [⟨[(innerCond, true)], wInner.S0, .at 289⟩, ⟨[(innerCond, false)], wInner.S0, .at 653⟩] :=
