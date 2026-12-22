@@ -351,7 +351,7 @@ pushes in place; the runtime's effect a `Frame` from the entry on its stack, the
 unchanged. -/
 theorem entry_run (hp : Placed code k) {rt : Runtime} {S S' : Nat} {tb : BitVec 64}
     (htls : TlsGetAddrSpec rt S' tb)
-    (hplt : Kraken.label! "__tls_get_addr@PLT" = Kraken.label! "__tls_get_addr")
+    (hplt : PltJmp "__tls_get_addr")
     (hS : closure1Frame + S' ≤ S) {E : SkipEnv} {σ : RtState} {m : MachineData}
     (hst : StackOk m S) (hal : (rspOf m).toNat % 16 = 8) (hrdi : reg m .rdi = E.env)
     (hview : WordAt m.dmem E.env 8 E.view.toNat) (henvM : Mapped m.dmem E.env 16)
@@ -472,14 +472,7 @@ theorem entry_run (hp : Placed code k) {rt : Runtime} {S S' : Nat} {tb : BitVec 
       · rw [scratchRet_iff (by omega) htop] at hp ⊢; omega
     · rw [hrsp3]
       bv_omega
-  have hspec : Spec (Kraken.label! "__tls_get_addr@PLT")
-      (fun m ↦ RtPre rt S' σ m ∧ Mapped m.dmem (reg m .rdi) 16 ∧ NoWrap (reg m .rdi) 16 ∧
-        m.df = false)
-      (fun m m' ↦ (∃ σ', RtPost rt S' σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧
-        reg m' .rax = tb + BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8)) ∧
-        m'.df = false) := by
-    rw [hplt]
-    exact htls σ
+  have hspec := ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt htls hplt σ
   have hdf3 : st3.data.df = false := hm3.df.trans (hdf2.trans (hdf1.trans hdf))
   refine call_then hpc3 hspec ⟨hpre3, by rw [hrdi3]; exact mapped_congr' hk13 htlsM,
     by rw [hrdi3]; exact htlsN, hdf3⟩ fun st4 hpc4 hrsp4 ⟨⟨σ', hpost, hkl, hrax⟩, hdf4⟩ ↦ ?_

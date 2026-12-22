@@ -333,9 +333,9 @@ abbrev closure1Frame : Nat := 48 + 24 + 32 + 32768 + 1088 + 8
 /-- **What is to be proved of Closure1**: placed at `k` in a host whose steps keep the direction
 flag, with `S` bytes of stack for its frame and its callees' `S'`, the C library's contracts, the
 loader's `__tls_get_addr` on the dispatcher's block `tbs 0` with `WORKER_ID` at
-`E.cell = tbs 0 + WORKER_ID@DTPOFF` (its procedure linkage table entry its label), and
-`Witness::layer`'s contract on the witness `E.wit` whose
-invariant reads only `WitFp`, Closure1 meets its contract. It calls `malloc`, `calloc`,
+`E.cell = tbs 0 + WORKER_ID@DTPOFF`, called through its procedure linkage table entry (`PltJmp`),
+and `Witness::layer`'s contract on the witness `E.wit` whose invariant reads only `WitFp`, Closure1
+meets its contract. It calls `malloc`, `calloc`,
 `posix_memalign`, `memset` and `memcpy`; `free` only from its unwinding paths, which a panic's stop
 never reaches. -/
 def Closure1Statement [Host] (k : Nat) (rt : Runtime) (S S' : Nat) (tbs : Nat → BitVec 64)
@@ -344,7 +344,7 @@ def Closure1Statement [Host] (k : Nat) (rt : Runtime) (S S' : Nat) (tbs : Nat �
   Placed SkipClmulSkipBlockClosure1.code k → DfKept → closure1Frame + S' ≤ S →
     MallocSpec rt S' → CallocSpec rt S' → PosixMemalignSpec rt S' →
     MemsetSpec S' → MemcpySpec S' → TlsGetAddrSpec rt S' (tbs 0) →
-    Kraken.label! "__tls_get_addr@PLT" = Kraken.label! "__tls_get_addr" →
+    PltJmp "__tls_get_addr" →
     E.cell = tbs 0 + (Kraken.label! (workerId ++ "@DTPOFF")).toBitVec →
     E.tlsIndex = (Kraken.label! (workerId ++ "@TLSLD")).toBitVec →
     LayerSpec S' E.wit WitInv WitFp M.W.written M.blocks → WitFrame WitInv WitFp →
