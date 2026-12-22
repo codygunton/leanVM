@@ -92,6 +92,36 @@ theorem wQ_ok : edgeOk2 [] cQ cJ 6 wQ.S0 [] = true ∧ (cQ.dirty ++ []).all (cov
     writesWithin wQ.S0 [] = true := by
   decide +kernel
 
+/-- **`wJ`'s leaf**: `memcpy` of the slices' copy at `10280(%rsp)` to `5248(%rsp)`, to `cK`: no result, the walk
+writes the return slot, the callee the copy. -/
+theorem wJ_ok : callOk2 [] [] [] cJ cK 6 wJ.S0 [(0, 0, 8)] [(0, 5256, 6792)] [] = true ∧
+    (cJ.dirty ++ [(0, 0, 8)] ++ [(0, 5256, 6792)]).all (covered [] [] cJ cK) = true ∧
+    writesWithin wJ.S0 [(0, 0, 8)] = true ∧ wJ.S0.reg .rsp = some (.ptr 0 0) ∧
+    wJ.S0.reg .rdi = some (.ptr 0 5256) ∧ wJ.S0.reg .rsi = some (.ptr 0 10288) ∧
+    wJ.S0.reg .rdx = some (.lit 1536) := by
+  decide +kernel
+
+/-- The writes of `wK`'s path to `memcpy` into the states' buffer: the return slot, the states' buffer at
+`192(%rsp)`, the state's point's `Vec`. -/
+def limK : List (Nat × Nat × Nat) := [(0, 0, 8), (0, 200, 208), (5, 0, 24)]
+
+/-- **`wK`'s leaf**: the states' `Vec` has room (index `0`, capacity `1`), so to `.LBB648_12` and `memcpy` of
+the copy at `5248(%rsp)` to the state's slices (`states + 24`), to `cB`: no result. The frame's writes are
+covered; those of region 5 are the born block's. -/
+theorem wK_ok : callOk2 [] [] [] cK cB 6 wK.S0 limK [(5, 24, 1560)] [] = true ∧
+    (cK.dirty ++ [(0, 0, 8), (0, 200, 208)]).all (covered [] [] cK cB) = true ∧
+    writesWithin wK.S0 limK = true ∧ wK.S0.reg .rsp = some (.ptr 0 0) ∧
+    wK.S0.reg .rdi = some (.ptr 5 24) ∧ wK.S0.reg .rsi = some (.ptr 0 5256) ∧
+    wK.S0.reg .rdx = some (.lit 1536) := by
+  decide +kernel
+
+/-- **`wB`'s leaf**: the claims' loop ends (RBP the claims' end), to the samples' entry `cE`, the walk writing
+the index and the states' length. -/
+theorem wB_ok : edgeOk2 [] cB cE 6 wB.S0 [(0, 40, 48), (0, 256, 264)] = true ∧
+    (cB.dirty ++ [(0, 40, 48), (0, 256, 264)]).all (covered [] [] cB cE) = true ∧
+    writesWithin wB.S0 [(0, 40, 48), (0, 256, 264)] = true := by
+  decide +kernel
+
 end
 
 end ProverAsm.Whir.X64.Ring
