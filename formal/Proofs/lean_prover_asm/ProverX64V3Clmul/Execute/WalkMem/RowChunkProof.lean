@@ -1,22 +1,25 @@
 module
 
 public import ProverX64V3Clmul.Execute.WalkMem.RowSwap
+import ProverAsm.Heavy
 
 /-!
 # `Rows::push` into a new chunk (x86-64): the proof
 
 `newChunkPushOk : NewChunkPushOk rt S` (`RowChunk.lean`): the loop's state after the push into a
-new chunk. The calls' returns, from the loop's state `On c s L m`:
+new chunk. The run from the loop's state `On c s L m` is a runtime frame (`KeccakGkr.Frame`) from
+`m`, stage by stage (`frame_cat`):
 
-- `On.malloc_ret`: after the handler's spills and `malloc`'s return (`Allocated`, a block handed
-  out): the run's `Frame` from `m` (writes in the spills and the callees' stack, nothing given),
-  the locals kept, the chunk live, mapped, apart from the loop's regions and the callees' stack.
-- `On.grow_ret`: after more spills and `grow_one`'s return (`GrowOnePostFor`): the run's `Frame`
-  from `m` (the table's bytes written too, the old chunks' `Vec`'s block given), the locals kept,
-  the new block live, mapped, apart from the callees' stack, the old block or fresh, holding the
-  old block's bytes.
+- the handler's spills (`On.spill_frame`): nothing given, the runtime's state unchanged;
+- `malloc`'s return (`Allocated`): the callees' stack written, the chunk handed out, fresh (the
+  runtime's or unmapped bytes), apart from the callees' stack and from the loop's blocks;
+- `grow_one`'s return (`GrowOnePostFor`), if the chunks' `Vec` was full: the table's first 16
+  bytes written (`frame_gift_writes`), the old block `Ob` given, the new one `Ob` or fresh;
 - `On.newChunk_finish`: the push's writes after the calls; the loop's state by `On.of_rowBlocks`
   (`RowSwap.lean`), the rows pushed by `RowPushed.of_newChunk` (`RowPush.lean`).
+
+`grow_one`'s precondition at its call is `rtPre_call` (the runtime's precondition 8 bytes below
+the loop's RSP) and the table's header, kept by the spills and `malloc`.
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem
@@ -514,8 +517,495 @@ theorem On.newChunk_finish {L : Nat} {m m5 m' : MachineData} (h : On c s L m) {j
     · exact hO'S b hb
     · rw [List.mem_singleton.1 hb]; exact hcS
 
+
+/-! ## The calls -/
+
+/-- The calls' writes before the push's: the callees' stack and the handler's spills. -/
+def CallW (c : Ctx) (s : LS) (p : BitVec 64) : Prop :=
+  InRange (c.R - BitVec.ofNat 64 (c.S + 8)) (c.S + 8) p ∨ OpScratch c s p
+
+omit [Host] in
+/-- **The runtime's precondition at a call** (RSP 8 below `m0`'s), after a run from `m0`, with `S`
+of `m0`'s `T` bytes of stack, the gifts off `m0`'s stack. -/
+theorem rtPre_call [Kraken.Labels] {rt : Runtime} {σ σ' : RtState} {W G : BitVec 64 → Prop}
+    {m0 m : MachineData} {T S : Nat} (h : RtPre rt T σ m0) (hf : KeccakGkr.Frame rt σ σ' W G m0 m)
+    (hr : rspOf m = rspOf m0 - 8#64) (hS : S + 8 ≤ T) (hG : ∀ p, G p → ¬ scratchRet m0 T p) :
+    RtPre rt S σ' m := by
+  obtain ⟨⟨hT, htop, hmap⟩, -, -, hsc, -, hgo⟩ := h
+  obtain ⟨hk, hinv, hla, -, ho, hgs⟩ := hf
+  have hr8 : (rspOf m).toNat = (rspOf m0).toNat - 8 := by
+    rw [hr]; exact toNat_sub_of_le (S := 8) (by omega)
+  have hin : ∀ p, scratchRet m S p → scratchRet m0 T p := fun p hp ↦ by
+    rw [KeccakGkr.scratchRet_iff (by omega) (by omega)] at hp
+    rw [KeccakGkr.scratchRet_iff hT htop]
+    omega
+  have hmap0 : ∀ p, scratchRet m0 T p → (m0.dmem.get? p).isSome = true := fun p hp ↦ by
+    unfold scratchRet InRange at hp
+    have := hmap _ hp
+    rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at this
+  refine ⟨⟨by omega, by omega, fun i hi ↦ hk _ (hmap0 _ (hin _ (inRange_off0 hi)))⟩, hinv, hla,
+    fun p hp ho' ↦ ?_, hgs, fun l hl i hi hp ↦ hgo l hl i hi (hin _ hp)⟩
+  have hp0 := hin p hp
+  rcases ho p ho' with h | h | h
+  · exact hsc p hp0 h
+  · exact not_isNone_of_isSome (hmap0 p hp0) h
+  · exact hG p h hp0
+
+omit [Host] in
+/-- Two runs in turn, with the same writes and gifts. -/
+theorem frame_cat [Kraken.Labels] {rt : Runtime} {σ σ1 σ2 : RtState} {W G : BitVec 64 → Prop}
+    {m m1 m2 : MachineData} (h1 : KeccakGkr.Frame rt σ σ1 W G m m1)
+    (h2 : KeccakGkr.Frame rt σ1 σ2 W G m1 m2) : KeccakGkr.Frame rt σ σ2 W G m m2 :=
+  (h1.trans h2).mono (fun _ hp ↦ hp.elim id id) (fun _ hp ↦ hp.elim id id)
+
+omit [Host] in
+/-- **Two `Vec` headers read from the same words are one.** -/
+theorem vecHdr_eq_of_words {d : DataMem} {a : BitVec 64} {o o' : VecHdr}
+    (hc : WordAt d a 8 o.cap.toNat) (hp : WordAt d (a + 8#64) 8 o.ptr.toNat)
+    (hc' : WordAt d a 8 o'.cap.toNat) (hp' : WordAt d (a + 8#64) 8 o'.ptr.toNat) : o' = o := by
+  have e1 := wordAt_unique hc' hc
+  have e2 := wordAt_unique hp' hp
+  cases o; cases o'
+  simp only [VecHdr.mk.injEq]
+  exact ⟨BitVec.eq_of_toNat_eq e1, BitVec.eq_of_toNat_eq e2⟩
+
+omit [Host] in
+/-- The two words of a `Vec` header where memory agrees on its first 16 bytes. -/
+theorem words_of_agree {d d' : DataMem} {a : BitVec 64} {o : VecHdr}
+    (hc : WordAt d a 8 o.cap.toNat) (hp : WordAt d (a + 8#64) 8 o.ptr.toNat)
+    (hag : ∀ i < 16, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) :
+    WordAt d' a 8 o.cap.toNat ∧ WordAt d' (a + 8#64) 8 o.ptr.toNat :=
+  ⟨hc.of_agree fun i hi ↦ hag i (by omega), hp.of_agree fun i hi ↦ by
+    rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, add_ofNat_ofNat]
+    exact hag _ (by omega)⟩
+
+/-- **A handler's spills after a run from the loop's state**: a runtime frame with nothing given,
+for the run's runtime state, its gifts among the loop's blocks. -/
+theorem On.spill_frame {L : Nat} {m mA mB : MachineData} (h : On c s L m) {σ : RtState}
+    {W G : BitVec 64 → Prop} (hF : KeccakGkr.Frame c.rt s.σ σ W G m mA)
+    (hG : ∀ p, G p → InRegions s.blocks p) (hsl : SpillLeaf c s mA mB) :
+    ∃ W', KeccakGkr.Frame c.rt σ σ W' (fun _ ↦ False) mA mB ∧ ∀ p, W' p → OpScratch c s p := by
+  obtain ⟨hk, W', hs, hW⟩ := hsl
+  obtain ⟨-, hinv, hla, -, ho, hgs⟩ := hF
+  refine ⟨W', frame_of_safe hinv hla hgs hk hs (fun p hp hown ↦ ?_) (fun l hl i hi hp ↦ ?_), hW⟩
+  · obtain ⟨hm, hno, hnb, -⟩ := h.spill_facts (hW p hp)
+    rcases ho p hown with h' | h' | h'
+    · exact hno h'
+    · exact not_isNone_of_isSome hm h'
+    · exact hnb (hG p h')
+  · exact h.held.got c.frameReg (List.mem_append_left _ List.mem_cons_self) l hl i hi (hW _ hp).1
+
+/-- Table `j`'s address as a number: `R + 1488 + 32 j`. -/
+theorem On.tableAddr_toNat {L : Nat} {m : MachineData} (h : On c s L m) {j : Nat} (hj : j < 6) :
+    (tableAddr c j).toNat = c.R.toNat + (1488 + 32 * j) := by
+  obtain ⟨-, hR⟩ := h.stackN
+  show (c.slot 1488 + BitVec.ofNat 64 (32 * j)).toNat = _
+  unfold Ctx.slot
+  rw [add_ofNat_ofNat]
+  exact toNat_add_of_lt (a := c.R) (i := 1488 + 32 * j) (by omega)
+
+/-- **A frame byte at `R` or above**: a frame byte off the callees' stack. -/
+theorem On.above_R {L : Nat} {m : MachineData} (h : On c s L m) {p : BitVec 64}
+    (hp : InRange c.R walkFrame p) :
+    InRange (c.R - 8#64) frameBytes p ∧ ¬ InRange (c.R - BitVec.ofNat 64 (c.S + 8)) (c.S + 8) p := by
+  obtain ⟨hS, hR⟩ := h.stackN
+  obtain ⟨-, hN1⟩ := h.stack_noWrap
+  have hN2 : (c.R - 8#64).toNat = c.R.toNat - 8 := toNat_sub_of_le (S := 8) (by omega)
+  have hfb : frameBytes = 2696 := rfl
+  have hwf : walkFrame = 2688 := rfl
+  have hRR : c.R.toNat = c.R.toNat := rfl
+  rw [KeccakGkr.inRange_num (n := walkFrame) hRR (by omega)] at hp
+  rw [KeccakGkr.inRange_num (n := frameBytes) hN2 (by omega),
+    KeccakGkr.inRange_num (n := c.S + 8) hN1 (by omega)]
+  omega
+
+/-- **`malloc`'s return, null or not** (for a walk past it): after the handler's spills (`m1`, the
+call) and `malloc`'s return `m2`: mapped memory kept, the frame above `R` as at the call. -/
+theorem On.malloc_frame {L : Nat} {m m1 m2 : MachineData} (h : On c s L m) (hsl : SpillLeaf c s m m1)
+    (hce : CallEntry c m1) {σ1 : RtState} (hpost : RtPost c.rt c.S s.σ σ1 (fun _ ↦ False) m1 m2) :
+    Kept m.dmem m2.dmem ∧ (∀ p, InRange c.R walkFrame p → m2.dmem.get? p = m1.dmem.get? p) := by
+  have H := h.held
+  obtain ⟨W1, F1, -⟩ := h.spill_frame
+    (KeccakGkr.Frame.refl (W := fun _ ↦ False) (G := fun _ ↦ False) h.rt) (fun _ h ↦ h.elim) hsl
+  have F2 := KeccakGkr.Frame.of_post hpost
+  refine ⟨fun p hp ↦ F2.1 p (F1.1 p hp), fun p hp ↦ ?_⟩
+  obtain ⟨hf, hnS⟩ := h.above_R hp
+  obtain ⟨hm, ho⟩ := H.frame_mapped hf
+  exact F2.get_eq ho (fun hw ↦ hnS (scratch_callee' hce.1 hw)) id (F1.1 p hm)
+
+/-- **`malloc`'s return, from the loop's state** (for a walk past it): after the handler's spills
+(`m1`, the call) and `malloc`'s return `m2` with a block `cp ≠ 0` of `n` bytes: mapped memory
+kept, the frame above `R` as at the call, the block mapped, not wrapping, apart from the loop's
+regions and from the callees' stack. -/
+theorem On.malloc_ret {L : Nat} {m m1 m2 : MachineData} (h : On c s L m) (hsl : SpillLeaf c s m m1)
+    (hce : CallEntry c m1) {σ1 : RtState} {n : Nat} {al : BitVec 64 → Prop}
+    (hal : Allocated c.rt c.S s.σ σ1 m1 m2 (reg m2 .rax) n al) (hrax : reg m2 .rax ≠ 0)
+    (hn : 0 < n) :
+    Kept m.dmem m2.dmem ∧
+      (∀ p, InRange c.R walkFrame p → m2.dmem.get? p = m1.dmem.get? p) ∧
+      Mapped m2.dmem (reg m2 .rax) n ∧ NoWrap (reg m2 .rax) n ∧
+      (∀ r ∈ s.regions c, Apart (reg m2 .rax) n r.1 r.2) ∧
+      Apart (reg m2 .rax) n (c.R - BitVec.ofNat 64 (c.S + 8)) (c.S + 8) := by
+  have H := h.held
+  obtain ⟨hpost, hal'⟩ := hal
+  obtain ⟨-, hhand, -, -⟩ := hal'.resolve_left fun h0 ↦ hrax h0.1
+  obtain ⟨W1, F1, hW1⟩ := h.spill_frame
+    (KeccakGkr.Frame.refl (W := fun _ ↦ False) (G := fun _ ↦ False) h.rt) (fun _ h ↦ h.elim) hsl
+  have hk1 := F1.1
+  obtain ⟨hnwS, -⟩ := h.stack_noWrap
+  obtain ⟨hk, hfr⟩ := h.malloc_frame hsl hce hpost
+  refine ⟨hk, hfr, hhand.1, hhand.2.1, fun r hr ↦ ?_,
+    (Hints.apart_of_notIn (by omega) hn hnwS
+      fun i hi hin ↦ (hhand.2.2 i hi).2.2 ((scratch_callee hce.1).2 hin)).symm⟩
+  · -- A region's bytes are mapped at the call and not the runtime's: the block's were not.
+    have hrpos : 0 < r.2 := by
+      rcases List.mem_append.1 hr with hr | hr
+      · exact c.fixedRegs_pos r hr
+      · exact H.pos r hr
+    have hrm : Mapped m.dmem r.1 r.2 := by
+      rcases List.mem_append.1 hr with hr | hr
+      · exact H.mapped r hr
+      · exact (H.live r hr).2.1
+    refine apart_of_fresh (d := m1.dmem) (G := fun _ ↦ False) (fun i hi ↦ (hhand.2.2 i hi).1) hn
+      ⟨H.disj.1 r hr, hrpos, fun q hq ↦ ⟨hk1 q (mapped_byte hrm hq), H.notOwned q ⟨r, hr, hq⟩, id⟩⟩
+
+/-- **`grow_one`'s return, from the loop's state** (for a walk past it): after `malloc`'s return
+`m2`, the handler's spills (`m3`, the call, RDI table `j`'s address) and `grow_one`'s return `m5`
+(`GrowOnePostFor`): the frame above `R` as at the call but the table's first 16 bytes; the table's
+`RawVecInner` the grown one `o'`, of capacity `max (2 cap) 4`, its block mapped and not wrapping. -/
+theorem On.grow_ret {L : Nat} {m m1 m2 m3 m5 : MachineData} (h : On c s L m)
+    (hsl1 : SpillLeaf c s m m1) {σ1 : RtState} {n : Nat} {al : BitVec 64 → Prop}
+    (hal : Allocated c.rt c.S s.σ σ1 m1 m2 (reg m2 .rax) n al) (hrax : reg m2 .rax ≠ 0)
+    (hn : 0 < n) (hsl3 : SpillLeaf c s m2 m3)
+    (hce3 : CallEntry c m3) {j : Nat} (hrdi3 : reg m3 .rdi = tableAddr c j)
+    (hpost : GrowOnePostFor 24 8 c.rt c.S σ1 (tableHdr s.rh j).outer m3 m5) :
+    (∀ p, InRange c.R walkFrame p → ¬ InRange (tableAddr c j) 16 p →
+      m5.dmem.get? p = m3.dmem.get? p) ∧
+    ∃ o' : VecHdr, RawVecAt m5.dmem (tableAddr c j) o' ∧
+      o'.cap.toNat = max (2 * (tableHdr s.rh j).outer.cap.toNat) 4 ∧
+      Mapped m5.dmem o'.ptr (24 * o'.cap.toNat) ∧ NoWrap o'.ptr (24 * o'.cap.toNat) ∧
+      (∀ r ∈ c.fixedRegs, Apart o'.ptr (24 * o'.cap.toNat) r.1 r.2) ∧
+      Apart o'.ptr (24 * o'.cap.toNat) (reg m2 .rax) n := by
+  have H := h.held
+  obtain ⟨W1, F1, hW1⟩ := h.spill_frame
+    (KeccakGkr.Frame.refl (W := fun _ ↦ False) (G := fun _ ↦ False) h.rt) (fun _ h ↦ h.elim) hsl1
+  have F2 := KeccakGkr.Frame.of_post hal.1
+  obtain ⟨W3, F3, hW3⟩ := h.spill_frame (F1.trans F2)
+    (fun _ h ↦ by rcases h with h | h <;> exact h.elim) hsl3
+  obtain ⟨σ2, o', hrt2, hraw, hcap, -, -, hbl, -, hlive2, hmoved, -, -, -⟩ := hpost
+  -- Table `j`'s chunks' `Vec`'s block is one of the loop's.
+  have hObB : ∀ {b}, b ∈ (tableHdr s.rh j).outer.block 24 → b ∈ s.blocks := fun {b} hb ↦ by
+    have hj6 : j < s.rh.length := by
+      by_contra hj
+      have : tableHdr s.rh j = ⟨⟨0, 8⟩, []⟩ := by
+        simp [tableHdr, List.getD_eq_getElem?_getD, show s.rh.length ≤ j by omega]
+      rw [this] at hb; simp [VecHdr.block] at hb
+    have hT : tableHdr s.rh j = s.rh[j] := by simp [tableHdr, List.getD_eq_getElem?_getD, hj6]
+    exact LS.mem_blocks.2.2.2.1 (mem_rowSetBlocks H.rows.1 (by rw [H.rows.1] at hj6; exact hj6)
+      (by rw [← hT]; exact List.mem_append_left _ hb))
+  have hc0 : o'.cap ≠ 0 := fun h0 ↦ by rw [h0] at hcap; simp at hcap; omega
+  have hOB : o'.block 24 = [(o'.ptr, 24 * o'.cap.toNat)] := VecHdr.block_of_ne hc0
+  have hOin : (o'.ptr, 24 * o'.cap.toNat) ∈ o'.block 24 := by rw [hOB]; exact List.mem_singleton_self _
+  have hk3 : Kept m.dmem m3.dmem := fun p hp ↦ F3.1 p (F2.1 p (F1.1 p hp))
+  obtain ⟨-, hhand, -, hlive1⟩ := hal.2.resolve_left fun h0 ↦ hrax h0.1
+  have hla1 : LiveApart σ1 m2.dmem := hal.1.2.2.1
+  have hpw1 : ((reg m2 .rax, n) :: s.σ.live).Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2 := by
+    have := hla1.2.1; unfold LiveDisjoint at this; rwa [hlive1] at this
+  have hCnOb : ((reg m2 .rax, n) : Region) ∉ (tableHdr s.rh j).outer.block 24 := fun hb ↦ by
+    have := (List.pairwise_cons.1 hpw1).1 _ (H.live _ (hObB hb)).1
+    unfold Apart at this; dsimp only at this; omega
+  refine ⟨fun p hp hnt ↦ ?_, o', by rw [← hrdi3]; exact hraw, hcap, ?_, ?_, fun r hr ↦ ?_, ?_⟩
+  · obtain ⟨hf, hnS⟩ := h.above_R hp
+    obtain ⟨hm, ho⟩ := H.frame_mapped hf
+    have hm3 : (m3.dmem.get? p).isSome := F3.1 p (F2.1 p (F1.1 p hm))
+    refine (KeccakGkr.Frame.of_post hrt2).get_eq (fun ho1 ↦ ?_)
+      (fun hw ↦ hnS (scratch_callee' hce3.1 hw)) (fun hg ↦ ?_) hm3
+    · rcases hal.1.2.2.2.2.1 p ho1 with h' | h' | h'
+      · exact ho h'
+      · exact not_isNone_of_isSome (F1.1 p hm) h'
+      · exact h'
+    · rcases hg with hg | ⟨b, hb, hpb⟩
+      · rw [hrdi3] at hg; exact hnt hg
+      · have hbB : b ∈ s.blocks := LS.mem_blocks.2.2.2.1 (mem_rowSetBlocks H.rows.1
+          (show j < 6 by
+            by_contra hj
+            have : tableHdr s.rh j = ⟨⟨0, 8⟩, []⟩ := by
+              simp [tableHdr, List.getD_eq_getElem?_getD, H.rows.1, show 6 ≤ j by omega]
+            rw [this] at hb; simp [VecHdr.block] at hb)
+          (by
+            have hj6 : j < s.rh.length := by
+              by_contra hj
+              have : tableHdr s.rh j = ⟨⟨0, 8⟩, []⟩ := by
+                simp [tableHdr, List.getD_eq_getElem?_getD, show s.rh.length ≤ j by omega]
+              rw [this] at hb; simp [VecHdr.block] at hb
+            have hT : tableHdr s.rh j = s.rh[j] := by
+              simp [tableHdr, List.getD_eq_getElem?_getD, hj6]
+            rw [← hT]; exact List.mem_append_left _ hb))
+        exact H.frame_not_block hf ⟨b, hbB, hpb⟩
+  · exact (hbl _ hOin).2.1
+  · exact (hbl _ hOin).2.2
+  · -- The new block is the old one, apart from the fixed regions, or fresh.
+    have hrR : r ∈ s.regions c := List.mem_append_left _ hr
+    rcases hmoved with he | hd
+    · rw [he] at hOin
+      exact ((List.pairwise_append.1 H.disj.2).2.2 r hr _ (hObB hOin)).symm
+    · refine apart_of_fresh (d := m3.dmem) (σ := σ1) (fun i hi ↦ ((hd _ hOin).2.2 i hi).1)
+        (by omega) ⟨H.disj.1 r hrR, c.fixedRegs_pos r hr, fun q hq ↦ ?_⟩
+      have hm := mapped_byte (H.mapped r hr) hq
+      refine ⟨hk3 q hm, fun ho1 ↦ ?_, fun hob ↦ ?_⟩
+      · rcases hal.1.2.2.2.2.1 q ho1 with h' | h' | h'
+        · exact H.notOwned q ⟨r, hrR, hq⟩ h'
+        · exact not_isNone_of_isSome (F1.1 q hm) h'
+        · exact h'
+      · obtain ⟨b, hb, hqb⟩ := hob
+        exact H.fixed_not_block hr hq ⟨b, hObB hb, hqb⟩
+  · -- The new block and the chunk are both live after `grow_one`.
+    have hpw2 := hrt2.2.2.1.2.1
+    unfold LiveDisjoint at hpw2
+    rw [hlive2] at hpw2
+    exact pairwise_of_sublist hpw2 (sublist_pair_append hOin
+      ((mem_foldl_erase_block (by decide) hla1.2.1).2
+        ⟨by rw [hlive1]; exact List.mem_cons_self, hCnOb⟩))
+
+/-- **`Rows::push` into a new chunk keeps the loop's state** (`NewChunkPushOk`), for every runtime
+and callees' stack. -/
+theorem newChunkPushOk (rt : Runtime) (S : Nat) : NewChunkPushOk rt S := by
+  intro c s L m m1 j n e cs br hrt hS h hj htab hcs hrows hmod hsl1 hce1 hrdi1
+  subst hrt hS
+  have H := h.held
+  obtain ⟨hS8, hRtop⟩ := h.stackN
+  obtain ⟨hnwS, hN1⟩ := h.stack_noWrap
+  have hTN := h.tableAddr_toNat hj
+  have hfb : frameBytes = 2696 := rfl
+  have hl : s.rh.length = 6 := H.rows.1
+  have hj' : j < s.rh.length := by omega
+  have hT : tableHdr s.rh j = s.rh[j] := by simp [tableHdr, List.getD_eq_getElem?_getD, hj']
+  have hObB : ∀ {b}, b ∈ (tableHdr s.rh j).outer.block 24 → b ∈ s.blocks := fun hb ↦
+    LS.mem_blocks.2.2.2.1 (mem_rowSetBlocks hl hj (by rw [← hT]; exact List.mem_append_left _ hb))
+  have hsz : 16 ≤ rowBytes.getD j 0 := by interval_cases j <;> decide
+  -- Table `j`'s bytes: frame bytes `Held` reads, off the callees' stack.
+  have tabF : ∀ {q}, InRange (tableAddr c j) 32 q → InRange (c.R - 8#64) frameBytes q :=
+    fun hq ↦ (rows_frame (c := c) h.frame_noWrap (tableAddr_rows hj hq)).1
+  have tabNW : ∀ {q}, InRange (tableAddr c j) 32 q → ¬ CallW c s q := fun hq hw ↦ by
+    rcases hw with hw | hw
+    · exact h.slot_not_stack (o := 1488) (n := 192) (by decide) (tableAddr_rows hj hq) hw
+    · exact hw.2.1 (.inr (.inr (.inl (tableAddr_rows hj hq))))
+  -- A byte of `Ob`'s: a block's, off the calls' writes.
+  have obFacts : ∀ {q}, InRegions ((tableHdr s.rh j).outer.block 24) q →
+      (m.dmem.get? q).isSome ∧ ¬ s.σ.own q ∧ ¬ CallW c s q := by
+    rintro q ⟨b, hb, hqb⟩
+    have hbB := hObB hb
+    refine ⟨mapped_byte (H.live b hbB).2.1 hqb,
+      H.notOwned q ⟨b, List.mem_append_right _ hbB, hqb⟩, fun hw ↦ ?_⟩
+    rcases hw with hw | hw
+    · exact not_inRange_of_apart (H.stack.1 b (List.mem_append_left _ hbB))
+        (H.disj.1 b (List.mem_append_right _ hbB)) hnwS hqb hw
+    · exact H.frame_not_block hw.1 ⟨b, hbB, hqb⟩
+  -- **`malloc`'s call.**
+  obtain ⟨W1, F1, hW1⟩ := h.spill_frame
+    (KeccakGkr.Frame.refl (W := fun _ ↦ False) (G := fun _ ↦ False) h.rt) (fun _ h ↦ h.elim) hsl1
+  have F1' : KeccakGkr.Frame c.rt s.σ s.σ (CallW c s) (fun _ ↦ False) m m1 :=
+    F1.mono (fun p hp ↦ .inr (hW1 p hp)) fun _ h ↦ h
+  refine ⟨⟨rtPre_call h.rt F1' (by rw [hce1.1, h.rsp]) (le_refl _) (fun _ h ↦ h.elim), hce1.2⟩, ?_⟩
+  intro σ1 m2 hal hrax hrsp2 hdf2
+  obtain ⟨hpost1, hal'⟩ := hal
+  obtain ⟨-, hhand, -, hlive1⟩ := hal'.resolve_left fun h0 ↦ hrax h0.1
+  have F2 : KeccakGkr.Frame c.rt s.σ σ1 (CallW c s) (fun _ ↦ False) m1 m2 :=
+    (KeccakGkr.Frame.of_post hpost1).mono (fun p hp ↦ .inl (scratch_callee' hce1.1 hp)) fun _ h ↦ h
+  have F12 := frame_cat F1' F2
+  have hla1 : LiveApart σ1 m2.dmem := hpost1.2.2.1
+  -- The chunk: fresh, apart from the callees' stack and from `Ob`.
+  have hcfresh : ∀ i < rowBytes.getD j 0 * chunkRows, s.σ.own (reg m2 .rax + BitVec.ofNat 64 i) ∨
+      (m.dmem.get? (reg m2 .rax + BitVec.ofNat 64 i)).isNone := fun i hi ↦ by
+    rcases (hhand.2.2 i hi).1 with h' | h' | h'
+    · exact .inl h'
+    · exact .inr (isNone_of_kept F1.1 h')
+    · exact h'.elim
+  have hcS : Apart (reg m2 .rax) (rowBytes.getD j 0 * chunkRows)
+      (c.R - BitVec.ofNat 64 (c.S + 8)) (c.S + 8) :=
+    (Hints.apart_of_notIn (by omega) (Nat.mul_pos (by omega) (by decide)) hnwS
+      fun i hi hin ↦ (hhand.2.2 i hi).2.2 ((scratch_callee hce1.1).2 hin)).symm
+  have hpw1 : ((reg m2 .rax, rowBytes.getD j 0 * chunkRows) :: s.σ.live).Pairwise
+      fun b b' ↦ Apart b.1 b.2 b'.1 b'.2 := by
+    have := hla1.2.1; unfold LiveDisjoint at this; rwa [hlive1] at this
+  have hCOb : ∀ b ∈ (tableHdr s.rh j).outer.block 24,
+      Apart (reg m2 .rax) (rowBytes.getD j 0 * chunkRows) b.1 b.2 := fun b hb ↦
+    (List.pairwise_cons.1 hpw1).1 b (H.live b (hObB hb)).1
+  have hCnOb : ((reg m2 .rax, rowBytes.getD j 0 * chunkRows) : Region) ∉
+      (tableHdr s.rh j).outer.block 24 := fun hb ↦ by
+    have := hCOb _ hb
+    unfold Apart at this
+    dsimp only at this
+    have : 0 < rowBytes.getD j 0 * chunkRows := Nat.mul_pos (by omega) (by decide)
+    omega
+  have hObLive : ∀ b ∈ (tableHdr s.rh j).outer.block 24, b ∈ s.σ.live := fun b hb ↦
+    (H.live b (hObB hb)).1
+  -- `Ob`'s bytes up to its capacity, kept by the calls before `grow_one`.
+  have obByte : ∀ i < 24 * (tableHdr s.rh j).outer.cap.toNat,
+      InRegions ((tableHdr s.rh j).outer.block 24)
+        ((tableHdr s.rh j).outer.ptr + BitVec.ofNat 64 i) := fun i hi ↦ by
+    have hc0 : (tableHdr s.rh j).outer.cap ≠ 0 := fun h0 ↦ by simp [h0] at hi
+    rw [VecHdr.block_of_ne hc0]
+    exact ⟨_, List.mem_singleton_self _, inRange_off0 hi⟩
+  have hlenCap : (tableHdr s.rh j).chunks.length ≤ (tableHdr s.rh j).outer.cap.toNat :=
+    hrows.1.2.2.2
+  refine ⟨fun m3 hsl3 hce3 hrdi3 hfull ↦ ?_, fun m5 m' hm5 hrsp' hdf' hk' o' hout' h16 hhdr hcnt hfs
+    hdiff ↦ ?_⟩
+  · -- **`grow_one`'s precondition.**
+    obtain ⟨W3, F3, hW3⟩ := h.spill_frame F12 (fun _ h ↦ h.elim) hsl3
+    have F123 := frame_cat F12 (F3.mono (fun p hp ↦ .inr (hW3 p hp)) fun _ h ↦ h)
+    have tabKeep : ∀ q, InRange (tableAddr c j) 32 q → m3.dmem.get? q = m.dmem.get? q :=
+      fun q hq ↦ F123.get_eq (H.frame_mapped (tabF hq)).2 (tabNW hq) id (H.frame_mapped (tabF hq)).1
+    have e8 : rspOf m3 - BitVec.ofNat 64 c.S = c.R - BitVec.ofNat 64 (c.S + 8) := by
+      rw [hce3.1, BitVec.ofNat_add]; abel
+    refine ⟨hce3.2, rtPre_call h.rt F123 (by rw [hce3.1, h.rsp]) (le_refl _) (fun _ h ↦ h.elim),
+      ?_, ?_, fun b hb ↦ ?_, ?_, fun q hq hown ↦ ?_, fun l hl i hi hq ↦ ?_⟩
+    · rw [hrdi3]
+      exact words_of_agree hrows.1.1 hrows.1.2.1 fun i hi ↦ tabKeep _ (inRange_off0 (by omega))
+    · by_cases hc0 : (tableHdr s.rh j).outer.cap = 0
+      · simp [hc0]
+      · have hb : ((tableHdr s.rh j).outer.ptr, 24 * (tableHdr s.rh j).outer.cap.toNat) ∈
+            (tableHdr s.rh j).outer.block 24 := by
+          rw [VecHdr.block_of_ne hc0]; exact List.mem_singleton_self _
+        exact (h.rt.2.2.1.2.2 _ (hObLive _ hb)).2.2.2
+    · refine ⟨by rw [hlive1]; exact List.mem_cons_of_mem _ (hObLive b hb),
+        fun i hi ↦ F123.1 _ ((H.live b (hObB hb)).2.1 i hi), (H.live b (hObB hb)).2.2⟩
+    · rw [hrdi3]
+      unfold stackRegion
+      rw [e8]
+      have hFd := H.disj
+      rw [regions_cons] at hFd
+      have hFb := (List.pairwise_cons.1 hFd.2).1
+      refine ⟨fun r hr ↦ ?_, List.pairwise_cons.2 ⟨fun r hr ↦ ?_,
+        List.pairwise_cons.2 ⟨fun r hr ↦ ?_, VecHdr.block_pairwise⟩⟩⟩
+      · rcases List.mem_cons.1 hr with rfl | hr
+        · unfold NoWrap; dsimp only; rw [hTN]; omega
+        rcases List.mem_cons.1 hr with rfl | hr
+        · exact hnwS
+        · exact H.disj.1 r (List.mem_append_right _ (hObB hr))
+      · rcases List.mem_cons.1 hr with rfl | hr
+        · unfold Apart; dsimp only; rw [hTN, hN1]; omega
+        · have hap := hFb r (List.mem_append_right _ (hObB hr))
+          unfold Apart at hap ⊢
+          simp only [Ctx.frameReg] at hap
+          rw [toNat_sub_of_le (S := 8) (by omega)] at hap
+          dsimp only
+          rw [hTN]
+          have : walkFrame = 2688 := rfl
+          omega
+      · exact (H.stack.1 r (List.mem_append_left _ (hObB hr))).symm
+    · obtain ⟨r, hr, hq⟩ := hq
+      rw [List.mem_singleton.1 hr, hrdi3] at hq
+      have hq32 := inRange_mono (show 16 ≤ 32 by decide) hq
+      rcases F123.2.2.2.2.1 q hown with h' | h' | h'
+      · exact (H.frame_mapped (tabF hq32)).2 h'
+      · exact not_isNone_of_isSome (H.frame_mapped (tabF hq32)).1 h'
+      · exact h'
+    · rw [hrdi3] at hq
+      exact H.got c.frameReg (List.mem_append_left _ List.mem_cons_self) l hl i hi
+        (tabF (inRange_mono (show 16 ≤ 32 by decide) hq))
+  · -- **The push's end**, after `malloc` alone or `grow_one` too.
+    rcases hm5 with rfl | ⟨m3, hsl3, hce3, hrdi3, hfull, hpost, hrsp5⟩
+    · -- `malloc` alone: the chunks' `Vec` as it was.
+      have tabKeep : ∀ q, InRange (tableAddr c j) 32 q → m5.dmem.get? q = m.dmem.get? q :=
+        fun q hq ↦ F12.get_eq (H.frame_mapped (tabF hq)).2 (tabNW hq) id (H.frame_mapped (tabF hq)).1
+      have hw := words_of_agree hrows.1.1 hrows.1.2.1 (d' := m'.dmem) fun i hi ↦
+        (h16 i hi).trans (tabKeep _ (inRange_off0 (by omega)))
+      have ho' : o' = (tableHdr s.rh j).outer := vecHdr_eq_of_words hw.1 hw.2 hout'.1 hout'.2.1
+      subst ho'
+      refine ⟨σ1, h.newChunk_finish hj htab hcs hrows hmod
+        (F12.mono (fun p hp ↦ hp.elim .inl fun hp ↦ .inr (.inl hp)) fun _ h ↦ h.elim)
+        (fun b ↦ ?_) (fun b hb ↦ (hCOb b hb).symm) (.inl rfl)
+        (fun b hb ↦ H.stack.1 b (List.mem_append_left _ (hObB hb))) (fun i hi ↦ ?_) hcfresh hcS
+        hrsp' hdf' hk' hout' hhdr hcnt hfs hdiff⟩
+      · rw [hlive1, List.mem_cons]
+        constructor
+        · rintro (rfl | hb)
+          · exact .inr (.inr rfl)
+          · by_cases hbO : b ∈ (tableHdr s.rh j).outer.block 24
+            · exact .inr (.inl hbO)
+            · exact .inl ⟨hb, hbO⟩
+        · rintro (⟨hb, -⟩ | hb | rfl)
+          · exact .inr hb
+          · exact .inr (hObLive b hb)
+          · exact .inl rfl
+      · obtain ⟨hm, ho, hw⟩ := obFacts (obByte i (by omega))
+        exact F12.get_eq ho hw id hm
+    · -- `grow_one`: the chunks' `Vec` grown.
+      obtain ⟨W3, F3, hW3⟩ := h.spill_frame F12 (fun _ h ↦ h.elim) hsl3
+      have F123 := frame_cat F12 (F3.mono (fun p hp ↦ .inr (hW3 p hp)) fun _ h ↦ h)
+      obtain ⟨σ2, h', hrt2, hraw5, -, -, -, -, hbytes, hlive2, hmoved, hno2, hdisj2, -⟩ := hpost
+      have F4 := frame_gift_writes (KeccakGkr.Frame.of_post hrt2)
+        (G' := InRegions ((tableHdr s.rh j).outer.block 24)) (W' := InRange (tableAddr c j) 32)
+        fun p hp ↦ hp.elim (fun hq ↦ .inr ⟨inRange_mono (show 16 ≤ 32 by decide) (hrdi3 ▸ hq),
+          hno2 p ⟨_, List.mem_singleton_self _, hq⟩⟩) .inl
+      have hF5 := frame_cat
+        (F123.mono (W' := NewChunkW c s j (h'.block 24 ++
+            [(reg m2 .rax, rowBytes.getD j 0 * chunkRows)]))
+          (fun p hp ↦ hp.elim .inl fun hp ↦ .inr (.inl hp)) fun _ h ↦ h.elim)
+        (F4.mono (fun p hp ↦ hp.elim (fun hp ↦ .inl (scratch_callee' hce3.1 hp))
+          fun hp ↦ .inr (.inr (.inl hp))) fun _ h ↦ h)
+      have hw := words_of_agree hraw5.1 hraw5.2 (d' := m'.dmem) fun i hi ↦ by
+        rw [hrdi3]; exact h16 i hi
+      rw [hrdi3] at hw
+      have ho' : o' = h' := vecHdr_eq_of_words hw.1 hw.2 hout'.1 hout'.2.1
+      subst ho'
+      have hla2 : LiveApart σ2 m5.dmem := hrt2.2.2.1
+      have hmemE : ∀ b, b ∈ σ2.live ↔ b ∈ o'.block 24 ∨
+          ((b = (reg m2 .rax, rowBytes.getD j 0 * chunkRows) ∨ b ∈ s.σ.live) ∧
+            b ∉ (tableHdr s.rh j).outer.block 24) := fun b ↦ by
+        rw [hlive2, List.mem_append, mem_foldl_erase_block (by decide) hla1.2.1, hlive1,
+          List.mem_cons]
+      refine ⟨σ2, h.newChunk_finish hj htab hcs hrows hmod hF5 (fun b ↦ ?_) (fun b hb ↦ ?_) ?_
+        (fun b hb ↦ ?_) (fun i hi ↦ ?_) hcfresh hcS hrsp' hdf' hk' hout' hhdr hcnt hfs hdiff⟩
+      · rw [hmemE]
+        constructor
+        · rintro (hb | ⟨rfl | hb, hbO⟩)
+          · exact .inr (.inl hb)
+          · exact .inr (.inr rfl)
+          · exact .inl ⟨hb, hbO⟩
+        · rintro (⟨hb, hbO⟩ | hb | rfl)
+          · exact .inr ⟨.inr hb, hbO⟩
+          · exact .inl hb
+          · exact .inr ⟨.inl rfl, hCnOb⟩
+      · have hpw2 := hla2.2.1
+        unfold LiveDisjoint at hpw2
+        rw [hlive2] at hpw2
+        exact pairwise_of_sublist hpw2 (sublist_pair_append hb
+          ((mem_foldl_erase_block (by decide) hla1.2.1).2
+            ⟨by rw [hlive1]; exact List.mem_cons_self, hCnOb⟩))
+      · rcases hmoved with he | hd
+        · exact .inl he
+        · refine .inr fun b hb i hi ↦ ?_
+          rcases ((hd b hb).2.2 i hi).1 with h' | h' | h'
+          · rcases F12.2.2.2.2.1 _ h' with h'' | h'' | h''
+            · exact .inl h''
+            · exact .inr (.inl h'')
+            · exact h''.elim
+          · exact .inr (.inl (isNone_of_kept F123.1 h'))
+          · exact .inr (.inr h')
+      · have hst := (List.pairwise_cons.1 (List.pairwise_cons.1 hdisj2.2).2).1 b hb
+        unfold stackRegion at hst
+        have e8 : rspOf m3 - BitVec.ofNat 64 c.S = c.R - BitVec.ofNat 64 (c.S + 8) := by
+          rw [hce3.1, BitVec.ofNat_add]; abel
+        rw [e8] at hst
+        exact hst.symm
+      · have hi' : i < 24 * (tableHdr s.rh j).outer.cap.toNat := by omega
+        have hlenB : i < (bytesOf m3.dmem (tableHdr s.rh j).outer.ptr
+            (24 * (tableHdr s.rh j).outer.cap.toNat)).length := by simpa [bytesOf] using hi'
+        rw [hbytes i hlenB]
+        obtain ⟨hm, ho, hw⟩ := obFacts (obByte i hi')
+        have hk3 := F123.get_eq ho hw id hm
+        simp only [bytesOf, List.getElem_map, List.getElem_range]
+        rw [hk3]
+        obtain ⟨v, hv⟩ := Option.isSome_iff_exists.1 hm
+        rw [hv]
+        rfl
+
 end
 
 end
+
+#guard_axioms newChunkPushOk
 
 end ProverX64V3Clmul.Execute.WalkMem
