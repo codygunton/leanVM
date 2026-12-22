@@ -185,30 +185,29 @@ def copyRegs : List (Reg64 × Sym) :=
 /-- **After column `c`'s first `memcpy`** (`r1At c`). -/
 def cR1 (c : Nat) : Cut2 := base (r1At c) rsB copyRegs copyWords (al := aliasesB)
 
-/-- **Column `c`'s non-temporal copy** (`nAt c`): the line's 64 bytes of the column, region `9`
-(born, 32-aligned); the source at `41 + 42`, the frame word `160`; RDX the frame word `8`. Column `0`'s
-destination is R13 and RCX, RBP `0`; the others' R14 and RCX, R13 `0`. Column `3`'s source base is RBP
-(the line's), the others' RSI. -/
+/-- **Column `c`'s non-temporal copy** (`nAt c`): RCX the line's 64 bytes of the column, region `9`
+(32-aligned, born: the columns are the closure's outer memory), reached when the first `memcpy` copied nothing (its count `45` for column `0`, `47` for the
+others, is `0`); the source at `41 + 42`, the line buffer (frame word `160`); RDX the frame word `8`.
+Column `3`'s source base is RBP, the others' RSI. -/
 def cN (c : Nat) : Cut2 :=
   base (nAt c) (rsB ++ [(26, 64)])
-    ((if c = 0 then [(.r13, .ptr 9 0), (.rbp, .lit 0), (.r14, .var 48)]
-      else if c = 3 then [(.r14, .ptr 9 0), (.r13, .lit 0)]
-      else [(.r14, .ptr 9 0), (.r13, .lit 0), (.rbp, .var 45)]) ++
-      [(.rcx, .ptr 9 0), (.rbx, .var 44), (.r12, .var 46), (.r15, .var 49), (.rdx, .var 30),
-        (if c = 3 then .rbp else .rsi, .var 41), (.rax, .var 42)])
+    ([(.rcx, .ptr 9 0), (.rbx, .var 44), (.r12, .var 46), (.r13, .var 47), (.r14, .var 48),
+        (.r15, .var 49), (.rdx, .var 30), (.rax, .var 42)] ++
+      if c = 3 then [(.rbp, .var 41)] else [(.rbp, .var 45), (.rsi, .var 41)])
     copyWords (al := aliasesB ++ [(.bin .add .W64 (.var 41) (.var 42), 0, 168)])
-    (dirty := [(9, 0, 64)]) (born := [9]) (bounds := [alignFact 9 32])
+    (born := [9]) (bounds := [alignFact 9 32])
 
-/-- **Column `c`'s tail** (`tAt c`). -/
+/-- **Column `c`'s tail** (`tAt c`): RSI the line's RBP (frame word `40`) for columns `1` and `2`. -/
 def cT (c : Nat) : Cut2 :=
-  base (tAt c) rsB (copyRegs ++ [(.rdx, .var 30)] ++ if c = 0 then [] else [(.rsi, .var 41)]) copyWords
-    (al := aliasesB)
+  base (tAt c) rsB (copyRegs ++ [(.rdx, .var 30)] ++ if c = 1 ∨ c = 2 then [(.rsi, .var 41)] else [])
+    copyWords (al := aliasesB)
 
 /-- **After column `c`'s second `memcpy`** (`r2At c`). -/
 def cR2 (c : Nat) : Cut2 := base (r2At c) rsB copyRegs copyWords (al := aliasesB)
 
-/-- **A block's end** (directive `38`). -/
-def c38 : Cut2 := base 38 rsB [] (blockWords ++ [fw 8 30, fw 128 28])
+/-- **A block's end** (directive `38`): R9 the pair, R10 `Cell::UNWRITTEN`. -/
+def c38 : Cut2 :=
+  base 38 rsB [(.r9, .var 22), (.r10, .label unwrittenCellLabel)] (blockWords ++ [fw 8 30, fw 128 28])
 
 /-- **The epilogue** (directive `519`). -/
 def c519 : Cut2 := base 519 (rsB.take 4) [] [] (ro := [1, 2, 3])
