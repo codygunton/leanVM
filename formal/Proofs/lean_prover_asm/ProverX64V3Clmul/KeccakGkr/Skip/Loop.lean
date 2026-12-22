@@ -383,7 +383,9 @@ theorem task_step (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S S' j : N
   have hin1 : StageIn s1.data F A.box blk A.wb sb (blocks (rounds (t / written)) (t % written)) :=
     { rsp := hrsp1, frAl := hal, frM := hfrM1, frN := hfrN, r15 := hr151,
       r14 := (hreg1 .r14 (by simp)).trans hr14, boxAl := hbAl,
-      boxM := fun i hi ↦ hF1.1 _ (hbM i hi), boxN := hw.box, hdr := hE1.hdr, w := hE1.w,
+      boxM := fun i hi ↦ hF1.1 _ (hbM i hi), boxN := hw.box,
+      acc0 := fun i hi ↦ (hz1 i (by rw [List.length_replicate]; exact hi)).trans
+        (by rw [List.getElem_replicate]), hdr := hE1.hdr, w := hE1.w,
       wM := fun c hc ↦ ⟨hE1.wM c hc, hw.wb c hc⟩, masks := hmask1, blkW := hblkw1,
       block := hblk1, blkM := hblkM, blkN := hblkN', consts := hE1.consts,
       frBox := apart_of_off hfrNw hw.box (by decide) (by decide) fun p h1 h2 ↦

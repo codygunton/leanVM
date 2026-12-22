@@ -77,10 +77,10 @@ def maskBytes : List UInt8 :=
   (List.replicate 16 [0, 255]).flatten ++ (List.replicate 16 [255, 0]).flatten
 
 /-- **The state at `b51`**: RSP `F` (`32`-aligned, the frame's `33896` bytes from `F - 8`), R15 the
-box `box` (`32`-aligned, `30112` bytes), R14 `F + 3816`; the masks at `F + 3680`; the box's vector
-headers at `30016` pointing to the weights `wb c` (`1600` words, `sb`'s weights); the block `blk`
-at `F + 528`, its `12800` words `block`; the constants; the regions apart where the run writes;
-the direction flag clear. -/
+box `box` (`32`-aligned, `30112` bytes, its sums' `16640` zero), R14 `F + 3816`; the masks at
+`F + 3680`; the box's vector headers at `30016` pointing to the weights `wb c` (`1600` words,
+`sb`'s weights); the block `blk` at `F + 528`, its `12800` words `block`; the constants; the
+regions apart where the run writes; the direction flag clear. -/
 structure StageIn [Kraken.Labels] (m : MachineData) (F box blk : BitVec 64) (wb : ℕ → BitVec 64)
     (sb : SkipBlock) (block : ℕ → BitVec 64) : Prop where
   rsp : rspOf m = F
@@ -92,6 +92,7 @@ structure StageIn [Kraken.Labels] (m : MachineData) (F box blk : BitVec 64) (wb 
   boxAl : box.toNat % 32 = 0
   boxM : Mapped m.dmem box 30112
   boxN : NoWrap box 30112
+  acc0 : ∀ i < 16640, m.dmem.get? (box + BitVec.ofNat 64 i) = some 0
   hdr : ∀ c < 3, WordAt m.dmem (hdrAddr box c 1) 8 (wb c).toNat ∧ WordAt m.dmem (hdrAddr box c 2) 8 1600
   w : ∀ c < 3, ∀ j < 1600,
     WordAt m.dmem (wb c + BitVec.ofNat 64 (8 * j)) 8 ((sb.weights c).getD j 0).toNat
