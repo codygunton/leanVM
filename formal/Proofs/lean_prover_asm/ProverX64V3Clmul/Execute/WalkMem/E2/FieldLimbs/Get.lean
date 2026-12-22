@@ -80,7 +80,8 @@ theorem nullC_eval {a : BitVec 64} (h : (cellA 5 .rax).eval env = a) (ha : a ≠
   show CmpOp.apply .eq .W64 (BinOp.apply .and .W64 ((cellA 5 .rax).eval env)
     ((cellA 5 .rax).eval env)) (BitVec.ofNat 64 0) = false
   rw [h]
-  simp [CmpOp.apply, BinOp.apply, ha]
+  simp [CmpOp.apply, BinOp.apply]
+  exact ha
 
 /-- The `cmove`'s value, the cell's address not null. -/
 theorem sel_eval {x y : Sym} (h : nullC.eval env = false) :
@@ -169,7 +170,7 @@ theorem got_leaf {ex : List Region} {ro : List Nat} {ret : BitVec 64} {m1 : Mach
   · rw [show reg st.data .r14 = _ from hm.regs .r14 _ h14, v14]
   · rw [show reg st.data .rbp = _ from hm.regs .rbp _ hBp, vBp]
   · rw [show reg st.data .rbx = _ from hm.regs .rbx _ hBx, vBx]
-  · have := hm.slotWord hb0 (o := 112) (by decide) h112
+  · have := Match.slotWord hm hb0 (o := 112) (by decide) h112
     rwa [v112] at this
 
 /-- **`Mem::get` and `run`'s check**: from `AtCell` at 914, the cell below `MAX_CELLS`, a stop
@@ -360,8 +361,8 @@ theorem get_step (hpl : Placed ExecuteMem.code k) {value base len : Nat}
     have hlane : ∀ {o w : Nat}, WordAt m.dmem (cellAddr s.hm.pg a + BitVec.ofNat 64 o) 8 w →
         env2.load 6 o 8 = BitVec.ofNat 64 w := fun hw ↦
       load_of_wordAt (Env.base_eq hb26) (by show WordAt st1.data.dmem _ _ _; rw [hd1m]; exact hw)
-    have hl0 := hlane (o := 0) (by rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
-      exact hcell.c0)
+    have hl0 := hlane (o := 0) (by
+      rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]; exact hcell.c0)
     have hl8 := hlane (o := 8) hcell.c1
     have hl16 := hlane (o := 16) hcell.c2
     have hL64 : ∀ q : K, q.lane.toNat < 2 ^ 64 := fun q ↦ q.lane.toNat_lt
