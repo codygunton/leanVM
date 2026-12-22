@@ -94,7 +94,8 @@ RSP the return slot, R13 `0`, the `Pool` as the join reads it (`JoinAt`), what
 `finishFixups_site_env` takes (`FixupsPre`), the lock's address in the
 frame at `80` and `IN_TASK`'s at `64`; memory kept from the cut's `d0`, changed only in the stack,
 `IN_TASK` and the pool's memory, the `Pool` only at the publication's offsets, the workers' array
-not; the pool's facts at the cut (`PPool`), off the runtime's state and apart from the job's bytes. -/
+not; the pool's facts at the cut (`PPool`), off the runtime's state and apart from the job's bytes;
+the frame's words `finOs` kept. -/
 def FixDrain (k S Sd : Nat) (rt : Runtime) (σ : RtState) (R it cell base : BitVec 64) (L T w0 : Nat)
     (tbs : Nat → BitVec 64) (off : Nat) (lines : Nat → BitVec 64 × Nat)
     (fx : Nat → List (BitVec 64 × Nat)) (sb : BitVec 64 → Prop) (p wp : BitVec 64) (d0 : DataMem)
@@ -109,19 +110,20 @@ def FixDrain (k S Sd : Nat) (rt : Runtime) (σ : RtState) (R it cell base : BitV
       st.data.dmem.get? (p + BitVec.ofNat 64 i) = d0.get? (p + BitVec.ofNat 64 i)) ∧
     (∀ q, InRange wp (workerBytes * T) q → st.data.dmem.get? q = d0.get? q) ∧
     PPool fixVt S R it cell p wp T σ d0 ∧ (∀ q, PoolMem p wp T d0 q → OffRt σ T tbs off lines q) ∧
-    ∀ q, FixFar fx base L sb q → ¬ PoolMem p wp T d0 q
+    (∀ q, FixFar fx base L sb q → ¬ PoolMem p wp T d0 q) ∧ FWords finOs R d0 st.data.dmem
 
 /-- **The fixups' inline path**, with fewer than two tasks or threads: with no outputs, at `L608`
 (`3849`); else at the trampoline, called on `[0, n)` (RDI the environment `R + 704`, RSI `0`, RDX
 `n`) with the return address directive `3847`, the job's invariant (`FixupsInv`), the runtime's
 state and the workers' scratches in memory. Memory kept from the cut's `d0`, changed only in the
-stack and `IN_TASK`. -/
+stack and `IN_TASK`, the frame's words `finOs` kept. -/
 def FixInline (k S : Nat) (rt : Runtime) (σ : RtState) (R it base : BitVec 64) (L T : Nat)
     (tbs : Nat → BitVec 64) (off : Nat) (lines : Nat → BitVec 64 × Nat)
     (fx : Nat → List (BitVec 64 × Nat)) (sb : BitVec 64 → Prop) (d0 : DataMem) (st : MachineState) :
     Prop :=
   (nTasksOf L T < 2 ∨ T < 2) ∧ Kept d0 st.data.dmem ∧
-    SameOutside d0 st.data.dmem (fun q ↦ stk R S q ∨ InRange it 1 q) ∧ st.data.df = false ∧
+    SameOutside d0 st.data.dmem (fun q ↦ stk R S q ∨ InRange it 1 q) ∧
+    FWords finOs R d0 st.data.dmem ∧ st.data.df = false ∧
     ((st.pc = Host.addrOf (k + 3849) ∧ L = 0 ∧ reg st.data .rsp = R) ∨
      (st.pc = Kraken.label! finishFixupsTrampoline ∧ 0 < L ∧ retOf st.data = Host.addrOf (k + 3847) ∧
       reg st.data .rsp = R - 8#64 ∧ reg st.data .rdi = R + 704#64 ∧ reg st.data .rsi = 0#64 ∧
@@ -292,6 +294,58 @@ theorem TlsScratch.of_off [Kraken.Labels] {σ : RtState} {T : Nat} {tbs : Nat �
       (hC _ hc).2.2 i hi (.inl (inRange_add (by decide) hj)),
     (h i hi).2.1, (h i hi).2.2.1, (h i hi).2.2.2⟩
 
+/-! ## The frame's words -/
+
+/-- A frame byte is the stack's. -/
+theorem frame_byte_stk {S : Nat} {R : BitVec 64} (hF : FrameFit S R) {o : Nat} (ho : o < 2448) :
+    stk R S (R + BitVec.ofNat 64 o) :=
+  hF.win_stk (lo := o) (n := 1) (by omega) (by decide)
+    (by have := inRange_add (a := R + BitVec.ofNat 64 o) (n := 1) (i := 0) (by decide) (by decide)
+        rwa [BitVec.add_zero] at this)
+
+theorem finOs_cases {o i : Nat} (ho : o ∈ finOs) (hi : i < 8) :
+    o + i < 80 ∨ (88 ≤ o + i ∧ o + i < 448) ∨ (984 ≤ o + i ∧ o + i < 1000) := by
+  simp only [finOs, List.mem_cons, List.not_mem_nil, or_false] at ho
+  rcases ho with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> omega
+
+/-- Frame offset `o` in the frame's `[984, 1000)`. -/
+theorem rm_of {R : BitVec 64} {o : Nat} (h1 : 984 ≤ o) (h2 : o < 1000) :
+    InRange (R + 984#64) 16 (R + BitVec.ofNat 64 o) := by
+  have e : R + BitVec.ofNat 64 o = R + 984#64 + BitVec.ofNat 64 (o - 984) := by
+    rw [ProverAsm.Runtime.add_ofNat_add_ofNat, show 984 + (o - 984) = o by omega]
+  rw [e]
+  exact inRange_add (by decide) (by omega)
+
+/-- **The head keeps the frame's words `finOs`.** -/
+theorem fwords_head {S : Nat} {R it : BitVec 64} (hF : FrameFit S R) (hit : ¬ stk R S it)
+    {d d' : DataMem}
+    (hout : ∀ q, ¬ InRange (R + 448#64) 600 q → ¬ InRange it 1 q → d'.get? q = d.get? q)
+    (hrm : ∀ q, InRange (R + 984#64) 16 q → d'.get? q = d.get? q) : FWords finOs R d d' := by
+  intro o ho i hi
+  have hs := frame_byte_stk hF (o := o + i) (by rcases finOs_cases ho hi with h | h | h <;> omega)
+  have hnit : ¬ InRange it 1 (R + BitVec.ofNat 64 (o + i)) := fun hin ↦
+    hit (eq_of_inRange_one hin ▸ hs)
+  rcases finOs_cases ho hi with h | h | h
+  · exact hout _ (hF.not_win_lt (lo := 448) (n := 600) (by decide) (by omega)) hnit
+  · exact hout _ (hF.not_win_lt (lo := 448) (n := 600) (by decide) (by omega)) hnit
+  · exact hrm _ (rm_of h.1 h.2)
+
+/-- **The publication keeps the frame's words `finOs`.** -/
+theorem fwords_pub {S Sw : Nat} {R p wp : BitVec 64} {T : Nat} {d d' : DataMem} (hF : FrameFit S R)
+    (hsw : Sw ≤ S) (hlow : ∀ q, PoolMem p wp T d q → ¬ stk R S q)
+    (hs : SameOutside d d' (pubW 80 R Sw p wp T d)) : FWords finOs R d d' := by
+  refine FWords.of_same hs fun o ho i hi hw ↦ ?_
+  have hlt : o + i < 2448 := by rcases finOs_cases ho hi with h | h | h <;> omega
+  have hst := frame_byte_stk hF hlt
+  rcases hw with hw | hw | hw | hw
+  · rcases finOs_cases ho hi with h | h | h
+    · exact hF.not_win_lt (lo := 80) (n := 8) (by decide) h hw
+    · exact hF.not_win (lo := 80) (n := 8) (by omega) hlt hw
+    · exact hF.not_win (lo := 80) (n := 8) (by omega) hlt hw
+  · exact hlow _ (.inl hw) hst
+  · exact hlow _ hw.poolMem hst
+  · exact not_wakeSt_off hF hsw hlt hw
+
 /-! ## From the cut -/
 
 section
@@ -368,6 +422,7 @@ theorem fixups_site {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {rt : Run
     (hF.win_ge (lo := 704) (n := 344) (by decide) (by decide) hq).1
   have hCoff : ∀ q, stk R S q ∨ InRange it 1 q → OffRt σ T tbs off lines q := fun q hq ↦
     h.rtOff q (hq.elim .inl fun hi ↦ .inr (.inl hi))
+  have hfwH : FWords finOs R d0 dH := fwords_head hF h.itLow ho.out ho.rm
   have hLw : L + chunkW L T - 1 < 2 ^ 64 := by omega
   refine Eventually.bind (pub_spec hp hy (Q := fun p wp ↦ PPool fixVt S R it cell p wp T σ d0 ∧
       (∀ q, PoolMem p wp T d0 q → OffRt σ T tbs off lines q) ∧
@@ -409,7 +464,8 @@ theorem fixups_site {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {rt : Run
           hq.elim (fun hs ↦ hCoff q (.inl hs)) fun hq ↦ hq.elim (fun hi ↦ hCoff q (.inr hi)) (hppOff q),
         fixupsOff h hrsp2⟩, hla2, ?_, hkm, hsm,
       fun i hi hP ↦ (hpk2 i hi hP).trans (hagP _ (.inl (inRange_add (by decide) hi))),
-      fun q hq ↦ (harr2 q hq).trans (hagP q (.inr (.inl hq))), hpp, hppOff, hppFar⟩))
+      fun q hq ↦ (harr2 q hq).trans (hagP q (.inr (.inl hq))), hpp, hppOff, hppFar,
+      hfwH.trans (fwords_pub hF h.sw (fun q hq ↦ hpp.lowPool q ((hiff q).mp hq)) hs2)⟩))
     · rcases hc with hc | hc | hc
       · exact (h.far q hq).1 hc
       · exact (h.far q hq).2 hc
@@ -440,12 +496,15 @@ theorem fixups_site {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {rt : Run
     rcases hi with ⟨hpc2, hL0, hd2, hrsp2, hdf2⟩ | ⟨hpc2, hL0, hret2, hrsp2, hrdi2, hrsi2, hrdx2, hdf2,
       hk2, hs2⟩
     · refine .done _ (.inr (.inr ⟨hlt, fun q hq ↦ by rw [hd2]; exact ho.kept q hq,
-        fun q hq ↦ by rw [hd2]; exact hsH q hq, hdf2, .inl ⟨hpc2, hL0, hrsp2⟩⟩))
+        fun q hq ↦ by rw [hd2]; exact hsH q hq, by rw [hd2]; exact hfwH, hdf2, .inl ⟨hpc2, hL0, hrsp2⟩⟩))
     · have hsm : SameOutside d0 m (fun q ↦ stk R S q ∨ InRange it 1 q) := fun q hq ↦ by
         rw [hs2 q fun hr ↦ hq (.inl (hret q hr).1)]
         exact hsH q hq
       have hkm : Kept d0 m := fun q hq ↦ hk2 q (ho.kept q hq)
-      refine .done _ (.inr (.inr ⟨hlt, hkm, hsm, hdf2, .inr ⟨hpc2, hL0, hret2, hrsp2, hrdi2, hrsi2, hrdx2,
+      refine .done _ (.inr (.inr ⟨hlt, hkm, hsm,
+        hfwH.trans (FWords.of_same hs2 fun o ho i hi ↦ hF.not_ret (by
+          rcases finOs_cases ho hi with h | h | h <;> omega)),
+        hdf2, .inr ⟨hpc2, hL0, hret2, hrsp2, hrdi2, hrsi2, hrdx2,
         fixupsInv_at h (ho.env sb) hkm (fun q hq ↦ hsm q fun hc ↦ hc.elim (h.far q hq).1 (h.far q hq).2)
           (fun q hq ↦ hs2 q fun hr ↦ by
             have := hchainGe q hq

@@ -119,12 +119,15 @@ theorem SMem.callPre (h : SFix rt C) {len : Nat} {B : List UInt8} {σ : RtState}
   exact hk _ (hs.kept _ (h.stkM _ hq))
 
 /-- **The loop's memory after a call into the runtime** that gives it nothing (`RtPost` with `G`
-false) and keeps the live blocks live, the walk to the call having written only the return slot. -/
+false), keeps the live blocks live and makes new ones of `Born` bytes only, the walk to the call
+having written only the return slot. -/
 theorem SMem.rtPost (h : SFix rt C) {len : Nat} {B : List UInt8} {σ σ' : RtState} {hh : VecHdr}
     {d : DataMem} (hs : SMem rt C len B σ hh d) {m1 m2 : MachineData} (hrsp1 : rspOf m1 = C.R - 8#64)
     (hk : Kept d m1.dmem) (hso : SameOutside d m1.dmem (InRange (C.R - 8#64) 8)) {Sx : Nat}
     (hsx : Sx ≤ C.S) (hp : RtPost rt Sx σ σ' (fun _ ↦ False) m1 m2)
-    (hlive : ∀ b ∈ σ.live, b ∈ σ'.live) : SMem rt C len B σ' hh m2.dmem := by
+    (hlive : ∀ b ∈ σ.live, b ∈ σ'.live)
+    (hnew : ∀ b ∈ σ'.live, b ∈ σ.live ∨ ∀ i < b.2, C.Born (b.1 + BitVec.ofNat 64 i)) :
+    SMem rt C len B σ' hh m2.dmem := by
   have hF := h.frame
   obtain ⟨hsv, hinv, hla, hso2, hown, hgs⟩ := hp
   have hk2 : Kept d m2.dmem := fun q hq ↦ hsv.2 q (hk q hq)
@@ -173,7 +176,8 @@ theorem SMem.rtPost (h : SFix rt C) {len : Nat} {B : List UInt8} {σ σ' : RtSta
   refine ⟨⟨hinv, hla, hgs⟩, fun q ho ↦ ?_, fun b hb hn ↦ hlive b (hs.live b hb hn),
     ⟨?_, ?_, ?_, hs.hdr.2.2.2⟩,
     fun b hb ↦ ⟨hlive b (hs.blk b hb).1, fun i hi ↦ hk2 _ ((hs.blk b hb).2.1 i hi), (hs.blk b hb).2.2⟩,
-    hs.cap63, hs.born, fun i hi ↦ ?_, hs.blen, fun q hq ↦ hk2 q (hs.kept q hq), fun q hq ↦ ?_⟩
+    hs.cap63, hs.born, fun i hi ↦ ?_, hs.blen, fun q hq ↦ hk2 q (hs.kept q hq), fun q hq ↦ ?_,
+    fun b hb ↦ (hnew b hb).elim (hs.liveIn b) .inr⟩
   · rcases hown q ho with ho | hu | hf
     · exact hs.own q ho
     · exact hunm q hu
@@ -222,7 +226,7 @@ theorem PMem.write (h : SFix rt C) {σ : RtState} {hh : VecHdr} {pp : BitVec 64}
         hs.hdr.2.2.2⟩,
       fun b hb ↦ ⟨(hs.blk b hb).1, fun i hi ↦ hk _ ((hs.blk b hb).2.1 i hi), (hs.blk b hb).2.2⟩,
       hs.cap63, hs.born, fun i hi ↦ ?_, hs.blen, fun q hq ↦ hk q (hs.kept q hq),
-      fun q hq ↦ (hso q fun hp ↦ hq (.inl (hin q hp).1)).trans (hs.same q hq)⟩,
+      fun q hq ↦ (hso q fun hp ↦ hq (.inl (hin q hp).1)).trans (hs.same q hq), hs.liveIn⟩,
     hm.live, hm.nw, hm.born, hm.own, hm.notSteps, hok⟩
   rw [hso _ fun hp ↦ (hin _ hp).2.2 (hs.inBlock hi)]
   exact hs.bytes i hi
@@ -706,7 +710,19 @@ theorem parts_spec (hp : Placed code k) (hdk : DfKept) (h : SFix rt C) {Sa : Nat
     rcases hres.2 with ⟨-, e⟩ | ⟨-, -, -, e⟩
     · rw [e]; exact hb
     · rw [e]; exact List.mem_cons_of_mem _ hb
-  have hs2 := hs.rtPost h hrsp1 hk01 hso1 pf.sa hres.1 hlive
+  have hnew : ∀ b ∈ σ'.live, b ∈ σ.live ∨ ∀ i < b.2, C.Born (b.1 + BitVec.ofNat 64 i) := by
+    intro b hb
+    rcases hres.2 with ⟨-, e⟩ | ⟨-, hhand, -, e⟩
+    · rw [e] at hb; exact .inl hb
+    · rw [e, List.mem_cons] at hb
+      rcases hb with rfl | hb
+      · refine .inr fun i hi ↦ ?_
+        rcases (hhand.2.2 i hi).1 with ho | hu | hf
+        · exact hs.own _ ho
+        · exact C.born_of_unmapped (fun q hq ↦ hk01 q (hs.kept q hq)) hu
+        · exact hf.elim
+      · exact .inl hb
+  have hs2 := hs.rtPost h hrsp1 hk01 hso1 pf.sa hres.1 hlive hnew
   set pp := reg st2.data .rax
   -- After the allocation.
   let env2 : Env := renv C.R st2.data [] []

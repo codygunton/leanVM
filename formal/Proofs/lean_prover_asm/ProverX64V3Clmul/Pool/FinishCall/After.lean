@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Pool.FinishCall.Site
 public import ProverX64V3Clmul.Pool.FinishCall.Tail
+public import ProverX64V3Clmul.Pool.FinishCall.Join
 
 /-!
 # The fixups' dispatch in `segments::run`, from `drain`'s return to `L608` (x86-64)
@@ -83,7 +84,8 @@ theorem fixups_join {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {rt : Run
       reg st'.data .rax = it ∧ st'.data.df = false ∧ Kept m'.dmem st'.data.dmem ∧
       SameOutside m'.dmem st'.data.dmem (InRange p poolBytes) ∧ PoolAt p wp T st'.data.dmem)
       ⟨m', Host.addrOf (k + 3776)⟩ := by
-  obtain ⟨-, -, hrsp, hrdi, hr13, hrbp, hjoin, -, hla, hit, hk0, hs0, hpk0, harr0, hpp, hppOff, hppFar⟩ := hc
+  obtain ⟨-, -, hrsp, hrdi, hr13, hrbp, hjoin, -, hla, hit, hk0, hs0, hpk0, harr0, hpp, hppOff, hppFar,
+    -⟩ := hc
   obtain ⟨hbytes, ⟨hsv, hkm⟩, hdf'⟩ := hpost
   have hF := h.frame
   have hpre := hpp.pre

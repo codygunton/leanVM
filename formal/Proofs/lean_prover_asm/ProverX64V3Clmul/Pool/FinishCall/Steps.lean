@@ -101,7 +101,7 @@ structure SFix (rt : Runtime) (C : SCtx) : Prop where
 /-- **The loop's memory** with `steps` of length `len` holding `B`, the runtime at `σ`, `steps`'
 header `h`: the runtime's state; the runtime owning only `Born` bytes; the live blocks of the start
 but `steps`' still live; `steps`' header, its block live and `Born`, its bytes; memory kept, changed
-only in `Chg`. -/
+only in `Chg`; every live block live at the start or made of `Born` bytes. -/
 structure SMem (rt : Runtime) (C : SCtx) (len : Nat) (B : List UInt8) (σ : RtState) (h : VecHdr)
     (d : DataMem) : Prop where
   rt : RtAt rt σ d
@@ -115,6 +115,7 @@ structure SMem (rt : Runtime) (C : SCtx) (len : Nat) (B : List UInt8) (σ : RtSt
   blen : B.length ≤ 200 * h.cap.toNat
   kept : Kept C.d0 d
   same : SameOutside C.d0 d C.Chg
+  liveIn : ∀ b ∈ σ.live, b ∈ C.σ0.live ∨ ∀ i < b.2, C.Born (b.1 + BitVec.ofNat 64 i)
 
 end
 
@@ -358,7 +359,8 @@ theorem mid_next (hp : Placed code k) (h : SFix rt C) {j : Nat} (hj : j < C.L) {
           exact hd _ (hdr_lo h.svNw (show 8 + i < 16 by omega)),
         hlw, hcap⟩,
       fun b hb ↦ ⟨(hs.blk b hb).1, fun i hi ↦ hk2 _ ((hs.blk b hb).2.1 i hi), (hs.blk b hb).2.2⟩,
-      hs.cap63, hs.born, fun i hi ↦ ?_, hs.blen, fun q hq ↦ hk2 q (hs.kept q hq), fun q hq ↦ ?_⟩
+      hs.cap63, hs.born, fun i hi ↦ ?_, hs.blen, fun q hq ↦ hk2 q (hs.kept q hq), fun q hq ↦ ?_,
+      hs.liveIn⟩
     · rw [hd _ fun hin ↦ hnot _ hin (hs.born _ (hs.inBlock hi))]
       exact hs.bytes i hi
     · rw [hd q fun hin ↦ hq (.inr (.inl (hdr_sub hin)))]
@@ -581,7 +583,7 @@ theorem mid_copy (hp : Placed code k) (h : SFix rt C) (hcpy : MemcpySpec C.Sm) {
       hs.hdr.2.2.1.of_agree fun i hi ↦ hso _ (hsvW _ (inRange_sub (m := 16)
         (inRange_add (a := C.sv + 16#64) (by decide) hi) (by decide) (by decide))), hs.hdr.2.2.2⟩,
     fun b hb ↦ ⟨(hs.blk b hb).1, fun i hi ↦ hk2 _ ((hs.blk b hb).2.1 i hi), (hs.blk b hb).2.2⟩,
-    hs.cap63, hs.born, ?_, ?_, fun q hq ↦ hk2 q (hs.kept q hq), fun q hq ↦ ?_⟩
+    hs.cap63, hs.born, ?_, ?_, fun q hq ↦ hk2 q (hs.kept q hq), fun q hq ↦ ?_, hs.liveIn⟩
   · rw [hB']
     refine bytesAt_append (fun i hi ↦ ?_) ?_
     · have hin := hs.inBlock hi
@@ -672,6 +674,13 @@ variable [Host] {k : Nat} {rt : Runtime} {C : SCtx}
 
 omit [Host] in
 theorem coreReserveL_eq : coreReserveL = coreReserveSym := rfl
+
+omit [Host] in
+/-- A block left after erasing some is one of the start's. -/
+theorem mem_of_mem_foldl_erase {α : Type} [BEq α] [LawfulBEq α] {b : α} :
+    ∀ {l s : List α}, b ∈ l.foldl List.erase s → b ∈ s
+  | [], _, h => h
+  | _ :: l, _, h => List.mem_of_mem_erase (mem_of_mem_foldl_erase (l := l) h)
 
 /-- **`steps` grown** (`L737`, `4601`, to `L733`, `4576`): `do_reserve_and_handle(steps, len, n)`
 makes room for output `j`'s lanes, or stops. -/
@@ -928,9 +937,24 @@ theorem steps_reserve (hp : Placed code k) (h : SFix rt C)
     rw [show (reg st1.data .rsi).toNat = len by rw [hrsi, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlen64],
       ← hBl, bytesOf_eq_of_bytesAt hB1] at this
     exact this
+  -- A block live after the reserve: the new block, of `Born` bytes, or one live before it.
+  have hliveIn : ∀ b ∈ σ'.live, b ∈ C.σ0.live ∨ ∀ i < b.2, C.Born (b.1 + BitVec.ofNat 64 i) := by
+    intro b hb
+    rw [hlv, List.mem_append] at hb
+    rcases hb with hb | hb
+    · rcases hmv with he | hhd
+      · rw [he] at hb
+        exact hs.liveIn b (hs.blk b hb).1
+      · refine .inr fun i hi ↦ ?_
+        rcases ((hhd b hb).2.2 i hi).1 with ho | hu | hg
+        · exact hs.own _ ho
+        · exact .inr (.inl (hunm0 _ (hunm _ hu)))
+        · exact hs.born _ hg
+    · exact hs.liveIn b (mem_of_mem_foldl_erase hb)
   have hs2 : SMem rt C len B σ' h' st2.data.dmem :=
     ⟨⟨hinv, hla, hgs⟩, hBorn', hlive', ⟨hrw.1, hrw.2, hlen16, by omega⟩, hbl', h63', hborn',
-      hbytes', by omega, fun q hq ↦ hk2 q (hs.kept q hq), fun q hq ↦ (hkeep q hq).trans (hs.same q hq)⟩
+      hbytes', by omega, fun q hq ↦ hk2 q (hs.kept q hq), fun q hq ↦ (hkeep q hq).trans (hs.same q hq),
+      hliveIn⟩
   -- `L737`'s end: `steps`' length and capacity reloaded.
   set ret2 : BitVec 64 := 0
   have hwf2 := (hs_wf h hs2 ret2).toWFRo
