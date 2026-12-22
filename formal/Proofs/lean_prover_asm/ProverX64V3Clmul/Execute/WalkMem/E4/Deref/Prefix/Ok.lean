@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Prefix.Log
+public import ProverX64V3Clmul.Execute.WalkMem.BabyBlocks
 import ProverAsm.Heavy
 
 /-!
@@ -23,10 +24,11 @@ variable [Host]
 
 /-- **`Deref`'s prefix meets `PrefixOk`**, from its callees' contracts. -/
 theorem prefixOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hS : ExecErrorNewSpec rt S)
-    (hg : MemGrowSpec rt S) (hgo : ReadsGrowOneSpec rt S) (hlm : MemLogMissSpec rt S)
-    (hbaby : BabyBlocksPos) : PrefixOk K rt S := by
+    (hg : MemGrowSpec rt S) (hgo : ReadsGrowOneSpec rt S) (hlm : MemLogMissSpec rt S) :
+    PrefixOk K rt S := by
   intro k hpl c s0 L o1 o2 o3 mode m0 _ hrt hSc h
   subst hrt hSc
+  have hbaby := babyBlocksPos
   have hstop : ∀ st, AtStop st → Eventually (step1 Host.exe) (fun st ↦
       (st.pc = Host.addrOf (k + 4854) ∧ ∃ s a2, AtMode c s0 L m0 o1 o2 o3 mode a2 s st.data) ∨
       E3.OpErr c k s0 L (.deref o1 o2 o3 mode) m0 st ∨ AtStop st) st :=
