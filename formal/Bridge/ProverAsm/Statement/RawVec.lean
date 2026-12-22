@@ -5,6 +5,8 @@ public import Bridge.ProverAsm.Statement.TranscriptTier.Layout
 /-!
 # The growth of a `Vec`
 
+A copy of lane A's `RawVec.lean` (a-reserve): drop it at the union.
+
 A `Vec` grows through `RawVecInner::reserve::do_reserve_and_handle::<Global>`, called as
 `do_reserve_and_handle(&mut vec.buf, len, additional)` (RDI, RSI, RDX) when fewer than `additional`
 elements are free, or through `RawVec<T>::grow_one(&mut vec.buf)` (RDI) when a push finds it full
