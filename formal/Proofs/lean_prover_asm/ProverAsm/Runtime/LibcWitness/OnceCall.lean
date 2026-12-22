@@ -54,7 +54,7 @@ theorem onceCall_spec (hp : Placed libc k) (hdf : DfKept) {rt : Runtime} {S : Na
   have hstk0 := stackOk_zero hpre.1
   have hwm : Mapped m.dmem (reg m .rdi) 4 := by
     rcases hw with hw | hw <;> exact hw.1
-  rw [show Kraken.label! onceCallLabel = Host.addrOf (k + off 57) from lbl hp rfl]
+  rw [show Kraken.label! onceCallLabel = Host.addrOf (k + off 58) from lbl hp rfl]
   -- `oc0`: the test of the word.
   let env0 := Env.ofMachine m [(reg m .rdi, 4)]
   have hwf0 : env0.WF := Env.wf_of ⟨⟨hwm, hnw⟩, trivial⟩ (List.pairwise_singleton _ _)
@@ -71,7 +71,7 @@ theorem onceCall_spec (hp : Placed libc k) (hdf : DfKept) {rt : Runtime} {S : Na
       (st.pc = f ∧ rspOf st.data = rspOf m ∧ reg st.data .rdi = reg m .rsi ∧ Saved m st.data ∧
         Kept m.dmem st.data.dmem ∧ SameOutside m.dmem st.data.dmem (InRange (reg m .rdi) 4) ∧
         WordAt st.data.dmem (reg m .rdi) 4 0 ∧ WordAt m.dmem (reg m .rdi) 4 3))
-      ⟨m, Host.addrOf (k + off 57)⟩ by
+      ⟨m, Host.addrOf (k + off 58)⟩ by
     refine Eventually.bind (h.dfKept hdf) fun st ⟨h, hd⟩ => ?_
     have hd' : st.data.df = false := hd.trans hdf0
     rcases h with ⟨h1, h2, h3, h4, h5⟩ | ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩
@@ -104,14 +104,14 @@ theorem onceCall_spec (hp : Placed libc k) (hdf : DfKept) {rt : Runtime} {S : Na
     simp only [Width.bits, BitVec.toNat_setWidth, BitVec.toNat_ofNat]
     omega)
   by_cases h0 : wordOf m.dmem (reg m .rdi) 4 = 0
-  · rw [ite_eq_left h0, lbl hp (i := 61) rfl] at hpc1
+  · rw [ite_eq_left h0, lbl hp (i := 62) rfl] at hpc1
     exact Eventually.mono (ret0 hp rfl (by simp [oc4]) e_oc4 rfl rfl rfl (by decide) hpc1 hstk0 hsp1 hd1)
       fun st' ⟨g1, g2, g3, _, g5⟩ => .inl ⟨g1, g2, g3, hs1.trans g5, ⟨hwm, h0⟩⟩
   have hw3 : WordAt m.dmem (reg m .rdi) 4 3 := by
     rcases hw with hw | hw
     · exact hw
     · exact absurd hw.2 h0
-  rw [ite_eq_right h0, nxt (i := 57) rfl] at hpc1
+  rw [ite_eq_right h0, nxt (i := 58) rfl] at hpc1
   -- `oc1`: the closure's `call_mut` word.
   let env1 := Env.ofMachine st1.data [(reg m .rdx + 32#64, 8)]
   have hwf1 : env1.WF := Env.wf_of ⟨⟨by rw [Env.ofMachine_mem0, hd1]; exact hf.1, hnwf⟩, trivial⟩
@@ -125,7 +125,7 @@ theorem onceCall_spec (hp : Placed libc k) (hdf : DfKept) {rt : Runtime} {S : Na
   refine exec_at (blk hp rfl (by simp [oc1])) e_oc1 hwf1 (fun _ h => nomatch h) hpc1 hm1'
     fun st2 hm2 hpc2 => ?_
   simp only [PcOk] at hpc2
-  rw [nxt (i := 58) rfl] at hpc2
+  rw [nxt (i := 59) rfl] at hpc2
   have hd2 : st2.data.dmem = m.dmem := (hm2.dmem_eq hwf1 rfl).trans hd1
   have hs2 : Saved m st2.data := hs1.trans (Match.saved hm1' hm2 hwf1 rfl (by decide))
   have hsp2 : reg st2.data .rsp = rspOf m := (Match.reg_eq hm1' hm2 rfl rfl).trans hsp1
@@ -152,7 +152,7 @@ theorem onceCall_spec (hp : Placed libc k) (hdf : DfKept) {rt : Runtime} {S : Na
   refine exec_at (blk hp rfl (by simp [oc2])) e_oc2 hwf2 (fun _ h => nomatch h) hpc2 hm2'
     fun st3 hm3 hpc3 => ?_
   simp only [PcOk] at hpc3
-  rw [nxt (i := 59) rfl] at hpc3
+  rw [nxt (i := 60) rfl] at hpc3
   have hk3 : Kept m.dmem st3.data.dmem := hd2 ▸ hm3.kept hwf2
   have w3 : WordAt st3.data.dmem (reg m .rdi) 4 0 := by
     have := wordAt_of_write hm3 (r := 0) (o := 0) (n := 4) (v := .lit 0) rfl (by decide)
@@ -169,7 +169,7 @@ theorem onceCall_spec (hp : Placed libc k) (hdf : DfKept) {rt : Runtime} {S : Na
   obtain ⟨d3, pc3⟩ := st3
   simp only at hpc3
   subst hpc3
-  refine jmp_rax (blk hp (i := 60) rfl (by simp [dr3])) d3 (.inr ⟨?_,
+  refine jmp_rax (blk hp (i := 61) rfl (by simp [dr3])) d3 (.inr ⟨?_,
     (Match.reg_eq hm2' hm3 rfl rfl).trans hsp2, ?_, hs2.trans (Match.saved hm2' hm3 hwf2 rfl (by decide)),
     hk3, hout, w3, hw3⟩)
   · show Int64.ofBitVec (reg d3 .rax) = _
