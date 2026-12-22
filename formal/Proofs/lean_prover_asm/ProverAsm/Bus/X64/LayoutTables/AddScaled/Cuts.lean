@@ -18,8 +18,8 @@ the return address, so the body's RSP is the frame's offset 8 and a local at `n(
 5 `self`'s 24 bytes (RDI). `self` and its tree at the entry are outer memory
 (`Frame.Out 368 ((reg m0 .rdi, 24) :: formBlocks tf)`, as `drop_glue::<[Form]>` has its trees), so every
 region of them is born and dirty whole: the root, the height, the length and the nodes change. At the
-entry region 1 is `other`'s 24 bytes (RSI) and the slots are 2 to 5 (`Cut2.entryGot`; the entry's walk
-does not touch `self`). Regions from 6 on are the cut's own: a node of `other` (read-only), or memory of
+entry region 1 is `other`'s 24 bytes (RSI) and the slots are 2 to 5, all read-only (the entry's walk does
+not touch `self`). Regions from 6 on are the cut's own: a node of `other` (read-only), or memory of
 `self`'s tree or a block allocated here (born).
 
 A cut's walks reach at most one call (its `ret`): a cut follows each call and each null test of an
@@ -97,8 +97,9 @@ def cuts : List Nat :=
 /-- The GOT slots. -/
 def syms : List Label := ["malloc", "memcpy", "free", "memmove"]
 
-/-- The entry: the frame, `other`'s 24 bytes (RSI), the GOT slots. -/
-def entry : Cut2 := Cut2.entryGot 368 [(4, 24)] syms
+/-- The entry: the frame, `other`'s 24 bytes (RSI), the GOT slots; `other` read-only too, as the
+precondition does not set it apart from the GOT slots. -/
+def entry : Cut2 := Cut2.entry 368 [(4, 24)] (gotLabs syms) (gotWords 1 syms) 0 [1, 2, 3, 4, 5]
 
 /-- The pushed callee-saved registers and the return address, in the frame. -/
 def pushW : List Write :=

@@ -87,25 +87,31 @@ theorem fresh_other (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     rw [← addr_add] at this
     exact this.not_out hC
 
+omit [Host] in
+/-- A `Std0` cut's region 0 is the frame's. -/
+theorem rs0_of_std {c : Cut2} (hc : Std0 c = true) : c.rs[0]? = some (17, 376) := by
+  rw [rs_get hc (by decide)]; rfl
+
 /-- A byte of a leaf's ranges on the frame is a frame byte. -/
 theorem frame_of_lim (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) A P g' st)
-    (hc : Std0 A = true) (hS : 368 ≤ S) (hC : Ctx rt 368 S (xs0 m0 tf) σ0 m0) {lim : List (Nat × Nat × Nat)}
-    (hl : lim.all (fun q => q.1 == 0 && decide (q.2.2 ≤ 376)) = true) {a : BitVec 64}
-    (ha : InLim (A.envAt k g' st.data) lim a) :
+    (hc : A.rs[0]? = some (17, 376)) (hS : 368 ≤ S) (hC : Ctx rt 368 S (xs0 m0 tf) σ0 m0)
+    {lim : List (Nat × Nat × Nat)} (hl : lim.all (fun q => q.1 == 0 && decide (q.2.2 ≤ 376)) = true)
+    {a : BitVec 64} (ha : InLim (A.envAt k g' st.data) lim a) :
     (rspOf m0).toNat - 368 ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat + 8 := by
   obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := ha
   have hq' := List.all_eq_true.mp hl q hq
   simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hq'
-  rw [hq'.1, region_get hc (by decide)] at hb
-  simp only [rs0, List.getElem?_cons_zero, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hb
-  obtain ⟨rfl, rfl⟩ := hb
+  have hb' : (A.regions g')[q.1]? = some (b, sz) := hb
+  rw [hq'.1, Cut.regions_get, hc] at hb'
+  simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at hb'
+  obtain ⟨rfl, rfl⟩ := hb'
   obtain ⟨hS0, -⟩ := hC.stack
   rw [base17 hA, rsp_sub (by omega)] at h1 h2
   omega
 
-/-- **The world across a leaf** whose writes are on the frame. -/
-theorem world_leaf (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
-    (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) A P g' st) (hc : Std0 A = true)
+/-- **The world across a leaf** whose writes are on the frame, from a cut whose region 0 is the frame. -/
+theorem world_leaf0 (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
+    (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) A P g' st) (hc : A.rs[0]? = some (17, 376))
     {Sy : SState} (hm : Match (A.envAt k g' st.data) Sy st'.data) {lim : List (Nat × Nat × Nat)}
     (hw : writesWithin Sy lim = true) (hl : lim.all (fun q => q.1 == 0 && decide (q.2.2 ≤ 376)) = true)
     {σ : RtState} {fc : FormRs} {n : Option Node} {xs : List (BitVec 64 × Nat)}
@@ -140,6 +146,15 @@ theorem world_leaf (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
   obtain ⟨v, hv, hle⟩ := h i hi
   obtain rfl : i = 0 := by omega
   exact ⟨v, Clone.usizeAt_congr hs hv fun j hj hr => hself _ hr (word_in (by omega) hj), hle⟩
+
+/-- **The world across a leaf** whose writes are on the frame. -/
+theorem world_leaf (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
+    (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) A P g' st) (hc : Std0 A = true)
+    {Sy : SState} (hm : Match (A.envAt k g' st.data) Sy st'.data) {lim : List (Nat × Nat × Nat)}
+    (hw : writesWithin Sy lim = true) (hl : lim.all (fun q => q.1 == 0 && decide (q.2.2 ≤ 376)) = true)
+    {σ : RtState} {fc : FormRs} {n : Option Node} {xs : List (BitVec 64 × Nat)}
+    (hW : World rt σ0 m0 tf σ fc n xs st.data) : World rt σ0 m0 tf σ fc n xs st'.data :=
+  world_leaf0 hpre hS hA (rs0_of_std hc) hm hw hl hW
 
 /-- A byte of a range of `other`'s tree's blocks is the entry's at every cut. -/
 theorem other_bytes (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
