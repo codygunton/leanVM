@@ -29,9 +29,10 @@ old state in R13. Directives of `ProverX64V3Clmul.Execute.SegmentsSegment.code`:
 - `8895` (`exit`): `reads`' entry, R10 the segment.
 
 Region 0 is the frame below the loop's RSP `R` (ghost 17), region 1 the segment (ghost 20).
-Ghosts: the value's lanes `30`, `31`, `32`; `t` (`33`, RBX); the not-own flag (`34`, the byte at
-`144(%rsp)`); the page's offset and index (`36`, `37`); the old state (R13, `48`); the events'
-length and pointer (`38`, `39`); R12 and RBP the cells `aa`, `ab` (`12`, `7`), kept.
+Ghosts: the value's lanes `30`, `31`, `32`; `t` (`33`, RBX; `49`, its low half in RAX); the
+not-own flag (`34`, the byte at `144(%rsp)`); the page's offset and index (`36`, `37`); the old
+state (R13, `48`); the events' length and pointer (`38`, `39`); R12 and RBP the cells `aa`, `ab`
+(`12`, `7`), kept.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.Arith.Back.Put
@@ -93,10 +94,10 @@ def entry : Cut2 :=
 /-- `ensure(t)`'s `used`, ghost 47. -/
 def usedW : Write := ⟨1, 248, 8, .var 47⟩
 
-/-- Directive 8813, after `ensure`: RDI the segment, RAX `t`, lane 2 at `208(%rsp)`; `over`
-returns to 8844. -/
+/-- Directive 8813, after `ensure`: RDI the segment, RAX `t` (`movl %ebx, %eax`, ghost 49), lane 2
+at `208(%rsp)`; `over` returns to 8844. -/
 def ens : Cut2 :=
-  mkCut 8813 rs (baseRegs ++ [(.rdi, .ptr 1 0), (.r14, .var 32)])
+  mkCut 8813 rs (baseRegs ++ [(.rdi, .ptr 1 0), (.r14, .var 32), (.rax, .var 49)])
     (frameWords ++ lane2W :: usedW :: segWords) (ret := 8844)
 
 /-- The registers after the own test: R14 the value's lane 2. -/
