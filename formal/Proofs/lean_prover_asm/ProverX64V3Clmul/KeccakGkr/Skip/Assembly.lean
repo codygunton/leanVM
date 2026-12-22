@@ -2,14 +2,16 @@ module
 
 public import ProverX64V3Clmul.KeccakGkr.Skip.AssemblyClaim
 public import ProverX64V3Clmul.KeccakGkr.Skip.Slot
+public import ProverX64V3Clmul.KeccakGkr.Skip.Stage.Run
+import ProverAsm.Heavy
 
 /-!
 # Closure1's run on a claim (x86-64)
 
 `closure1_run`: from Closure1's entry on a claim, its entry (`entry_run`), the worker's slot
 (`slot_run`), on an empty slot the new blocks (`empty_run`), then the claim to the return
-(`claim_run`): `Closure1RunStatement`. `closure1_contract`: with `closure1_contract_of_run`,
-Closure1's contract, `SkipBlock::run`'s (`StageSpec`) a hypothesis.
+(`claim_run`): `Closure1RunStatement`. `closure1_contract`: with `closure1_contract_of_run` and
+`SkipBlock::run`'s contract (`Stage.stageSpec`), Closure1's contract.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Skip
@@ -433,11 +435,14 @@ theorem closure1_run : Closure1RunStatement k rt S S' tbs off E M vt WitInv WitF
     · simp only [claimModel, slotAbs_full hfm]
       exact htot' i hi
 
-/-- **Closure1 meets its contract**, `SkipBlock::run`'s contract (`StageSpec`) assumed. -/
-theorem closure1_contract (hstg : StageSpec k) :
-    Closure1Statement k rt S S' tbs off E M vt WitInv WitFp Keep :=
-  closure1_contract_of_run closure1_run hstg
+/-- **Closure1 meets its contract**: its run (`closure1_run`) and `SkipBlock::run`'s contract
+(`Stage.stageSpec`). -/
+theorem closure1_contract : Closure1Statement k rt S S' tbs off E M vt WitInv WitFp Keep :=
+  fun hp ↦ closure1_contract_of_run closure1_run (Stage.stageSpec hp) hp
 
 end
 
 end ProverX64V3Clmul.KeccakGkr.Skip
+
+#guard_axioms ProverX64V3Clmul.KeccakGkr.Skip.Stage.stageSpec
+#guard_axioms ProverX64V3Clmul.KeccakGkr.Skip.closure1_contract

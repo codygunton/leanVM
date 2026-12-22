@@ -155,7 +155,7 @@ theorem geoOk_of {m0 : MachineData} {F box blk : BitVec 64} {wb : ℕ → BitVec
   have hjt : ∀ t < 2, Apart F 6304 (jtAddr t) 16 ∧ Apart box 30112 (jtAddr t) 16 := fun t ht ↦ by
     have hN := (hin.consts.2.2 t ht).2
     have hfp : ∀ i < 16, SkipConstFp (jtAddr t + BitVec.ofNat 64 i) := fun i hi ↦ .inr ⟨t, ht, by
-      unfold InRange; rw [add_sub_cancel_left, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; exact hi⟩
+      unfold InRange; rw [addrOf_skipJt, add_sub_cancel_left, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; exact hi⟩
     exact ⟨apart_of_notIn (by norm_num) (by norm_num) fun i hi h ↦ (hin.constFr _ (hfp i hi)).1 (inRange_frame hin.frN hin.frAl h),
       apart_of_notIn (by norm_num) (by norm_num) fun i hi h ↦ (hin.constFr _ (hfp i hi)).2 h⟩
   have hboxN := hin.boxN
@@ -213,7 +213,7 @@ theorem geoOk_of {m0 : MachineData} {F box blk : BitVec 64} {wb : ℕ → BitVec
     unfold NoWrap at hN
     refine ⟨v, WordAt.of_agree hw fun i hi ↦ SKept.const hs hin.constFr (.inr ⟨t, ht, ?_⟩), he⟩
     unfold InRange
-    rw [addr_add, add_sub_cancel_left, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+    rw [addrOf_skipJt, addr_add, add_sub_cancel_left, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
     omega
 
 end
