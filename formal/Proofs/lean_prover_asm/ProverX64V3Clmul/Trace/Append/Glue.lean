@@ -888,16 +888,6 @@ theorem table_dispatch (tb : Tbl) (htb : tb ≠ .xor) {K0 : Nat} (hcode : Placed
         ⟨hl, hdone, hs, hd, ht3.of_pub hy.frame he.sw (fun q hq ↦ (hoff q hq).2) hpc.2.2.2.2.2.2.2.2.2.1,
           hfr.le⟩⟩
     · -- The inline path: the publication wrote only its frame words and `IN_TASK`.
-      obtain ⟨hy', -⟩ := he.phyp hry hs.rs
-      have hWl : ∀ q, (frameW tb F q ∨ InRange tls 1 q ∨ False) → low F S q ∨ InRange tls 1 q :=
-        fun q hq ↦ hq.elim (fun h ↦ .inl (frameW_low hy.frame h)) fun h ↦ .inr (h.resolve_right id)
-      have hrt : RtAt rt σ st'.data.dmem := RtAt.of_same hy'.rt hin.2.2.1.2.2.2.2.1 hin.2.2.1.2.2.2.2.2
-        (fun q hq ↦ (hWl q hq).elim (fun hl ↦ (hy'.lowOk q hl).2) fun hi ↦
-          eq_of_inRange_one hi ▸ hy'.pub.itOwn)
-        (fun l hl i hi hq ↦ (hWl _ hq).elim (fun hl' ↦ hy'.got l hl i hi hl') fun hit ↦
-          hy'.pub.itGot l hl i hi (by
-            rw [eq_of_inRange_one hit]; exact inRange_off0 (n := 1) (i := 0) (by decide) (by decide) |>
-              fun h ↦ by rwa [add_ofNat_zero] at h))
       have hW : ∀ q, (frameW tb F q ∨ InRange tls 1 q ∨ False) →
           ¬ InLive σ q ∧ (low F S q → frameW tb F q ∨ wakeSt F Sw q) := fun q hq ↦ by
         rcases hq with hq | hq | hq
@@ -906,7 +896,8 @@ theorem table_dispatch (tb : Tbl) (htb : tb ≠ .xor) {K0 : Nat} (hcode : Placed
             fun hlq ↦ absurd hlq (hry.keepLow _ (he.pubK _ (.inr (.inl hq))))⟩
         · exact hq.elim
       refine .inr (.inl ⟨σT, hv, st1.data.dmem, σ, hc, cp, dp, _, hin,
-        table_appendInv tb hy ht hj hl hfr3 hdone hs hd hW he.sw hin.2.2.1.2.2.2.2.2 hrt hin.2.2.1.2.2.1,
+        table_appendInv tb hy ht hj hl hfr3 hdone hs hd hW he.sw hin.2.2.1.2.2.2.2.2
+          (LiveApart.of_kept hs.rs.rt.2.1 hin.2.2.1.2.2.2.2.1) hin.2.2.1.2.2.1,
         hl, hdone, hs, hd, ?_, hfr.le⟩)
       refine ht3.of_pub (tb := tb) (W := fun q ↦ frameW tb F q ∨ InRange tls 1 q ∨ False) hy.frame he.sw
         (fun q hq hlq ↦ ?_) hin.2.2.1.2.2.2.2.2
