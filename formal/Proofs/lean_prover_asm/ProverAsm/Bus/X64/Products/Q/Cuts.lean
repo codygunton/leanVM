@@ -40,12 +40,44 @@ namespace Q
 /-- The first of a cut's own regions after the `ProverState` (`R.psR`, region 24). -/
 def o0 : Nat := 25
 
+/-- The directive each cut's calls return to, for the cuts whose walks call (a walk whose calls
+return to two places stops at each call's directive instead, at a `snap` cut). -/
+def retT : List (Nat × Nat) :=
+  [(2053, 8612), (2149, 8625), (2241, 8639), (2310, 2332), (2344, 2358), (2449, 2463), (2559, 2573),
+    (2648, 2674), (2773, 2792), (3110, 3155), (3242, 3267), (3283, 4890), (3321, 3327), (3438, 3444),
+    (3574, 3578), (3679, 3776), (3890, 3893), (3993, 4091), (4094, 4830), (4622, 4830), (4840, 4859),
+    (4869, 4887), (4897, 3410), (3512, 4901), (3651, 3776), (3827, 4904), (3965, 4091), (4913, 4920), (4932, 4938), (5041, 4994), (5061, 5021), (5145, 5151),
+    (5151, 5157)]
+
 /-- A cut of `Q` (`BIN.cutB`): R13 the constant `2^59` throughout (`RL`'s head needs it), the
 layers' loop's words (`BIN.wLoop`: `ps`, `D` (ghost 26), the result, the layers' `Vec`s at 2624, ghosts
-120 to 128) and the `ProverState` (`R.psR`), then the cut's own regions from `o0`. -/
+120 to 128) and the `ProverState` (`R.psR`), then the cut's own regions from `o0`; its calls return to
+`retT`'s directive. -/
 def qcut (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (rs : List (Nat × Nat) := [])
     (al : List (Sym × Nat × Int) := []) (ro born : List Nat := []) : Cut2 :=
-  BIN.cutB i regs (BIN.wLoop ++ words) (R.psR ++ rs) (R.psA ++ al) ro born
+  { BIN.cutB i regs (BIN.wLoop ++ words) (R.psR ++ rs) (R.psA ++ al) ro born with
+    ret := (retT.lookup i).getD 0 }
+
+/-- **A cut at a call** (directive `i`, returning to `i + 1`), on a walk from `A` whose leaf there is
+`S`: `A`'s regions and facts, and the registers, vector registers and words of `S` that `A`'s ghosts and
+regions state (those an edge from `A` with no new ghost checks). -/
+def snap (A : Cut2) (S : SState) (i : Nat) : Cut2 :=
+  { A with
+    i := i
+    ret := i + 1
+    regs := allRegs.filterMap fun r => (S.reg r).bind fun v =>
+      if regOk [] [] A.toCut A.toCut S (r, v) then some (r, v) else none
+    vregs := S.vregs.filter (vregOk [] [] A.toCut A.toCut S)
+    words := ((A.words ++ S.mem).map fun w => (w.r, w.off, w.n)).eraseDups.filterMap fun q =>
+      let w : Write := ⟨q.1, q.2.1, q.2.2, loadSym (S.mem ++ S.known) q.1 q.2.1 q.2.2⟩
+      if wordOk [] [] A.toCut A.toCut S w then some w else none }
+
+/-- The calls' directives in `Q`'s range: the walks whose calls return to two places stop there. -/
+def calls : List Nat :=
+  [2331, 2357, 2401, 2406, 2462, 2510, 2515, 2572, 2621, 2626, 2673, 2791, 2806, 3154, 3266, 3282, 3326,
+    3409, 3443, 3577, 3650, 3775, 3892, 3964, 4090, 4829, 4858, 4886, 4889, 4893, 4896, 4900, 4903, 4907,
+    4912, 4919, 4927, 4931, 4937, 4946, 4952, 4960, 4966, 4980, 4993, 5007, 5020, 5030, 5040, 5050, 5060,
+    5144, 5150, 5156]
 
 end Q
 
@@ -461,10 +493,13 @@ def vd (k : Nat) : Disp :=
     pub := [⟨8, 992, 8, .ptr 8 1472⟩, ⟨8, 1000, 8, .ptr 8 2128⟩] ++ wPub0,
     regs := [(.r8, .var 645), (.r14, thr), (.rbx, .var 259), (.r12, tasks)] }
 
-/-- A cut of the dispatch after the job's publication. -/
+/-- A cut of the dispatch after the job's publication, the words `w` over the dispatch's; `clr`: after
+the join, `IN_TASK` clear. -/
 def pcut (d : Disp) (i : Nat) (regs : List (Reg64 × Sym)) (w : List Write := []) (rs : List (Nat × Nat) := [])
-    (al : List (Sym × Nat × Int) := []) (ro born : List Nat := []) : Cut2 :=
-  dcut i regs (d.w ++ d.pub ++ w) rs al ro born
+    (al : List (Sym × Nat × Int) := []) (ro born : List Nat := []) (clr : Bool := false) : Cut2 :=
+  dcut i regs ((d.w ++ d.pub.map (fun x ↦ if clr ∧ x.r = o0 then { x with v := .lit 0 } else x)).filter
+    (fun x ↦ !w.any fun y ↦ y.r == x.r && decide (y.off < x.off + x.n) && decide (x.off < y.off + y.n)) ++ w)
+    rs al ro born
 
 /-- The `Pool`'s address (229) plus `n`. -/
 def pool (n : Nat) : Sym := if n = 0 then .var 229 else .bin .add .W64 (.var 229) (.lit n)
@@ -510,8 +545,8 @@ def Disp.cs (d : Disp) (D : Nat → Nat) : List Cut2 :=
         (.rdi, .var 208), (.r11, .var 210), (.r9, .var 211), (.rdx, .var 212), (.r8, .var 214),
         (.r14, .var 215), (.rsi, .var 216), (.r15, .var 217)])
       [⟨8, 160, 8, .var 209⟩, ⟨8, 128, 8, .var 213⟩] (rs := [(241, 104)]) (ro := [(o0 + 2)])
-      (al := [(.bin .add .W64 (.var 645) (.var 239), (o0 + 2), 0)]),
-    pcut d (D 3776) []]
+      (al := [(.bin .add .W64 (.var 645) (.var 239), (o0 + 2), 0)]) (clr := true),
+    pcut d (D 3776) [] (clr := true)]
 
 /-- The tree's turn's end (`.LBB384_402`, directive 3192): its message at 1120, 1088, 1152. -/
 def tn (k : Nat) : Cut2 := qcut 3192 [(.r14, loM)] (wM ++ wTurn k)
@@ -590,11 +625,12 @@ its offset 239 and end 240, the slot 241. -/
 def sdCs (k : Nat) : List Cut2 :=
   let d := sd k
   let w216 : List Write := [⟨8, 216, 8, vl k⟩]
+  let w40 : List Write := w216 ++ [⟨8, 40, 4, .var 268⟩]
   let wL : List Write := w216 ++ [⟨8, 1440, 8, pool 536⟩, ⟨8, 464, 8, .var 259⟩, ⟨8, 40, 4, .var 268⟩]
   let r14 : Reg64 × Sym := (.r14, .var 259)
   [pcut d 3843 d.regs, pcut d 4904 d.regs, pcut d 4928 d.regs w216,
-    pcut d 4932 (d.regs.filter (·.1 != .r15) ++ [p15, (.r12, pool 536)]) w216,
-    pcut d 4938 (d.regs.filter (·.1 != .r15) ++ [p15, (.r12, pool 536)]) w216,
+    pcut d 4932 (d.regs.filter (fun q ↦ q.1 != .r15 && q.1 != .r12) ++ [p15, (.r12, pool 536)]) w216,
+    pcut d 4938 (d.regs.filter (fun q ↦ q.1 != .r15 && q.1 != .r12) ++ [p15, (.r12, pool 536)]) w216,
     pcut d 3890 [p15] wL,
     pcut d 4869 [p15, (.r14, .var 269), (.rbx, .var 270), (.r12, .var 271)] wL
       (rs := [(272, 24), (273, 48)]) (ro := [o0 + 2])
@@ -609,13 +645,13 @@ def sdCs (k : Nat) : List Cut2 :=
     pcut d 5008 [p15, (.r12, .var 276), r14] (wL ++ wPay 128),
     pcut d 5061 [p15, (.r12, .var 276), r14] (wL ++ wPay 128),
     pcut d 5021 [(.r12, .var 276), (.r15, .var 277), r14] wL,
-    pcut d 3965 [r14, (.r15, thr)] w216,
+    pcut d 3965 [r14, (.r15, thr)] w40,
     pcut d 3993 [(.r15, .var 239), (.rcx, .var 240), (.r11, .var 206), (.r10, .var 207),
         (.rdi, .var 208), (.r12, .var 210), (.r8, .var 211), (.rdx, .var 212), (.r9, .var 214),
         (.rbx, .var 215), (.r14, .var 216), (.rsi, .var 217)]
-      (w216 ++ [⟨8, 160, 8, .var 209⟩, ⟨8, 128, 8, .var 213⟩]) (rs := [(241, 104)]) (ro := [o0 + 2])
-      (al := [(.bin .add .W64 (.var 645) (.var 239), o0 + 2, 0)]),
-    pcut d 4091 [] w216]
+      (w40 ++ [⟨8, 160, 8, .var 209⟩, ⟨8, 128, 8, .var 213⟩]) (rs := [(241, 104)]) (ro := [o0 + 2])
+      (al := [(.bin .add .W64 (.var 645) (.var 239), o0 + 2, 0)]) (clr := true),
+    pcut d 4091 [] (w40 ++ [⟨8, 160, 8, .var 209⟩]) (clr := true)]
 
 /-! ### The odd tail: `eq.sum(full_pairs..full_pairs + 1, …)` (ghosts 600 on) -/
 

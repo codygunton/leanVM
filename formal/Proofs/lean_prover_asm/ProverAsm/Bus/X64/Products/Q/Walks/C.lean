@@ -1,0 +1,332 @@
+module
+
+public import ProverAsm.Bus.X64.Products.Q.Cuts
+public import ProverAsm.Bus.X64.Products.RL.Cuts
+public import ProverAsm.Bus.X64.Products.Ghosts
+public import ProverAsm.Heavy
+public import Elf.X64.Sym.WalkCmd
+public import Elf.X64.Sym.Cfg.Call2
+public meta import Elf.X64.Sym.WalkCmd
+public meta import ProverAsm.Bus.X64.Products.Q.Cuts
+public meta import ProverAsm.Bus.X64.Products.RL.Cuts
+public meta import ProverAsm.Bus.X64.Products.Ghosts
+public meta import Bridge.ProverX64V3Clmul.Code.Bus.GkrProveProductsWith
+
+/-!
+# `gkr::prove_products_with`: `Q`'s walks, the three inlined `coarsen`
+
+A walk from each cut, and each leaf at a cut checked (`edgeOk2`, the next cut's ghosts read off the
+leaf, `srcσ`; the leaf's writes' ranges). A walk whose calls return to two places stops at each call
+(`Q.calls`), at a cut `snap` of its leaf there, whose walk is the call. A leaf at a panic label is not
+checked here; the calls' leaves are checked against their callees' contracts.
+-/
+
+namespace ProverAsm.Bus.X64.Products.Q
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverX64V3Clmul.Bus.GkrProveProductsWith
+
+set_option Elab.async false
+
+sym_walk wkC0 := run code jumpTargets stops c0.a1C.i c0.a1C.S
+sym_walk wkC1 := run code jumpTargets stops c0.b1C.i c0.b1C.S
+sym_walk wkC2 := run code jumpTargets stops c0.pmC.i c0.pmC.S
+sym_walk wkC3 := run code jumpTargets stops c0.bkC.i c0.bkC.S
+sym_walk wkC4 := run code jumpTargets stops c0.a2C.i c0.a2C.S
+sym_walk wkC5 := run code jumpTargets (stops ++ calls) c0.b2C.i c0.b2C.S
+@[expose] public section
+
+def snC5_3 : Cut2 := snap c0.b2C wkC5.S3 2406
+
+end
+
+sym_walk wkC5_3 := run code jumpTargets stops snC5_3.i snC5_3.S
+@[expose] public section
+
+def snC5_4 : Cut2 := snap c0.b2C wkC5.S4 2401
+
+end
+
+sym_walk wkC5_4 := run code jumpTargets stops snC5_4.i snC5_4.S
+sym_walk wkC6 := run code jumpTargets stops (c0.grow c0.ra).i (c0.grow c0.ra).S
+sym_walk wkC7 := run code jumpTargets stops (c0.grow c0.rb).i (c0.grow c0.rb).S
+sym_walk wkC8 := run code jumpTargets stops c0.stC.i c0.stC.S
+sym_walk wkC9 := run code jumpTargets stops c0.jnC.i c0.jnC.S
+sym_walk wkC10 := run code jumpTargets stops c1.a1C.i c1.a1C.S
+sym_walk wkC11 := run code jumpTargets stops c1.b1C.i c1.b1C.S
+sym_walk wkC12 := run code jumpTargets stops c1.pmC.i c1.pmC.S
+sym_walk wkC13 := run code jumpTargets stops c1.bkC.i c1.bkC.S
+sym_walk wkC14 := run code jumpTargets stops c1.a2C.i c1.a2C.S
+sym_walk wkC15 := run code jumpTargets (stops ++ calls) c1.b2C.i c1.b2C.S
+@[expose] public section
+
+def snC15_3 : Cut2 := snap c1.b2C wkC15.S3 2515
+
+end
+
+sym_walk wkC15_3 := run code jumpTargets stops snC15_3.i snC15_3.S
+@[expose] public section
+
+def snC15_4 : Cut2 := snap c1.b2C wkC15.S4 2510
+
+end
+
+sym_walk wkC15_4 := run code jumpTargets stops snC15_4.i snC15_4.S
+sym_walk wkC16 := run code jumpTargets stops (c1.grow c1.ra).i (c1.grow c1.ra).S
+sym_walk wkC17 := run code jumpTargets stops (c1.grow c1.rb).i (c1.grow c1.rb).S
+sym_walk wkC18 := run code jumpTargets stops c1.stC.i c1.stC.S
+sym_walk wkC19 := run code jumpTargets stops c1.jnC.i c1.jnC.S
+sym_walk wkC20 := run code jumpTargets stops c2.a1C.i c2.a1C.S
+sym_walk wkC21 := run code jumpTargets stops c2.b1C.i c2.b1C.S
+sym_walk wkC22 := run code jumpTargets stops c2.pmC.i c2.pmC.S
+sym_walk wkC23 := run code jumpTargets stops c2.bkC.i c2.bkC.S
+sym_walk wkC24 := run code jumpTargets stops c2.a2C.i c2.a2C.S
+sym_walk wkC25 := run code jumpTargets (stops ++ calls) c2.b2C.i c2.b2C.S
+@[expose] public section
+
+def snC25_3 : Cut2 := snap c2.b2C wkC25.S3 2626
+
+end
+
+sym_walk wkC25_3 := run code jumpTargets stops snC25_3.i snC25_3.S
+@[expose] public section
+
+def snC25_4 : Cut2 := snap c2.b2C wkC25.S4 2621
+
+end
+
+sym_walk wkC25_4 := run code jumpTargets stops snC25_4.i snC25_4.S
+sym_walk wkC26 := run code jumpTargets stops (c2.grow c2.ra).i (c2.grow c2.ra).S
+sym_walk wkC27 := run code jumpTargets stops (c2.grow c2.rb).i (c2.grow c2.rb).S
+sym_walk wkC28 := run code jumpTargets stops c2.stC.i c2.stC.S
+sym_walk wkC29 := run code jumpTargets stops c2.jnC.i c2.jnC.S
+
+public section
+
+theorem okC0_0 :
+    edgeOk2 (srcσ wkC0.S0 [(239, (.reg .rax)), (240, (.reg .r8)), (241, (.reg .r9))]) c0.a1C c0.jnC 25 wkC0.S0
+      [] = true := by
+  heavy_decide
+
+theorem okC0_1 :
+    edgeOk2 (srcσ wkC0.S1 [(234, (.lit (.var 234)))]) c0.a1C c0.b1C 25 wkC0.S1
+      [] = true := by
+  heavy_decide
+
+theorem okC1_0 :
+    edgeOk2 (srcσ wkC1.S0 [(233, (.reg .rax)), (234, (.reg .rcx))]) c0.b1C c0.a1C 25 wkC1.S0
+      [] = true := by
+  heavy_decide
+
+theorem okC2_1 :
+    edgeOk2 (srcσ wkC2.S0 [(235, (.lit (.var 235)))]) c0.pmC c0.bkC 25 wkC2.S0
+      [] = true := by
+  heavy_decide
+
+theorem okC3_0 :
+    edgeOk2 (srcσ wkC3.S0 [(239, (.reg .rax)), (240, (.reg .r8)), (241, (.reg .r9))]) c0.bkC c0.a2C 25 wkC3.S0
+      [(25, 0, 16)] = true := by
+  heavy_decide
+
+theorem okC4_0 :
+    edgeOk2 (srcσ wkC4.S0 []) c0.a2C c0.jnC 25 wkC4.S0
+      [] = true := by
+  heavy_decide
+
+theorem okC4_1 :
+    edgeOk2 (srcσ wkC4.S0 [(238, (.lit (.var 238)))]) c0.a2C c0.b2C 25 wkC4.S0
+      [] = true := by
+  heavy_decide
+
+theorem okC5_0 :
+    edgeOk2 (srcσ wkC5.S0 [(238, (.reg .r15))]) c0.b2C c0.a2C 25 wkC5.S0
+      [] = true := by
+  heavy_decide
+
+theorem okC5_1 :
+    edgeOk2 (srcσ wkC5.S1 [(238, (.reg .r14)), (236, (.reg .rbx)), (237, (.reg .r12)), (242, (.lit (.bin .add .W64 (.var 239) (.bin .shl .W64 (.var 241) (.lit 4)))))]) c0.b2C c0.stC 25 wkC5.S1
+      [] = true := by
+  heavy_decide
+
+theorem okC5_3 :
+    edgeOk2 [] c0.b2C snC5_3 26 wkC5.S3 [(8, 40, 104)] = true := by
+  heavy_decide
+
+theorem okC5_4 :
+    edgeOk2 [] c0.b2C snC5_4 26 wkC5.S4 [(8, 40, 104)] = true := by
+  heavy_decide
+
+theorem okC6_0 :
+    edgeOk2 (srcσ wkC6.S0 []) (c0.grow c0.ra) (c0.grow c0.rb) 25 wkC6.S0
+      [] = true := by
+  heavy_decide
+
+theorem okC7_1 :
+    edgeOk2 (srcσ wkC7.S1 [(239, (.reg .rax)), (240, (.reg .r8)), (242, (.lit (.bin .add .W64 (.var 243) (.bin .shl .W64 (.var 241) (.lit 4)))))]) (c0.grow c0.rb) c0.stC 25 wkC7.S1
+      [] = true := by
+  heavy_decide
+
+theorem okC8_0 :
+    edgeOk2 (srcσ wkC8.S0 [(241, (.reg .r9))]) c0.stC c0.a2C 25 wkC8.S0
+      [(25, 0, 16)] = true := by
+  heavy_decide
+
+theorem okC9_0 :
+    edgeOk2 (srcσ wkC9.S0 [(233, (.reg .rax)), (234, (.reg .rcx)), (680, (.word 1880)), (681, (.word 1888)), (682, (.word 1896))]) c0.jnC c1.a1C 25 wkC9.S0
+      [(8, 1880, 1904)] = true := by
+  heavy_decide
+
+theorem okC10_0 :
+    edgeOk2 (srcσ wkC10.S0 [(239, (.reg .rax)), (240, (.reg .r8)), (241, (.reg .r9)), (245, (.reg .rcx))]) c1.a1C c1.jnC 25 wkC10.S0
+      [] = true := by
+  heavy_decide
+
+theorem okC10_1 :
+    edgeOk2 (srcσ wkC10.S1 [(234, (.lit (.var 234)))]) c1.a1C c1.b1C 25 wkC10.S1
+      [] = true := by
+  heavy_decide
+
+theorem okC11_0 :
+    edgeOk2 (srcσ wkC11.S0 [(233, (.reg .rax)), (234, (.reg .rcx))]) c1.b1C c1.a1C 25 wkC11.S0
+      [] = true := by
+  heavy_decide
+
+theorem okC12_1 :
+    edgeOk2 (srcσ wkC12.S0 [(235, (.lit (.var 235)))]) c1.pmC c1.bkC 25 wkC12.S0
+      [] = true := by
+  heavy_decide
+
+theorem okC13_0 :
+    edgeOk2 (srcσ wkC13.S0 [(239, (.reg .rax)), (240, (.reg .r8)), (241, (.reg .r9)), (245, (.reg .rcx))]) c1.bkC c1.a2C 25 wkC13.S0
+      [(25, 0, 16)] = true := by
+  heavy_decide
+
+theorem okC14_0 :
+    edgeOk2 (srcσ wkC14.S0 []) c1.a2C c1.jnC 25 wkC14.S0
+      [] = true := by
+  heavy_decide
+
+theorem okC14_1 :
+    edgeOk2 (srcσ wkC14.S0 [(238, (.lit (.var 238)))]) c1.a2C c1.b2C 25 wkC14.S0
+      [] = true := by
+  heavy_decide
+
+theorem okC15_0 :
+    edgeOk2 (srcσ wkC15.S0 [(238, (.reg .r14))]) c1.b2C c1.a2C 25 wkC15.S0
+      [] = true := by
+  heavy_decide
+
+theorem okC15_1 :
+    edgeOk2 (srcσ wkC15.S1 [(238, (.reg .r15)), (236, (.reg .rbx)), (237, (.reg .r12)), (242, (.lit (.bin .add .W64 (.var 239) (.bin .shl .W64 (.var 241) (.lit 4)))))]) c1.b2C c1.stC 25 wkC15.S1
+      [] = true := by
+  heavy_decide
+
+theorem okC15_3 :
+    edgeOk2 [] c1.b2C snC15_3 26 wkC15.S3 [(8, 40, 104)] = true := by
+  heavy_decide
+
+theorem okC15_4 :
+    edgeOk2 [] c1.b2C snC15_4 26 wkC15.S4 [(8, 40, 104)] = true := by
+  heavy_decide
+
+theorem okC16_0 :
+    edgeOk2 (srcσ wkC16.S0 []) (c1.grow c1.ra) (c1.grow c1.rb) 25 wkC16.S0
+      [] = true := by
+  heavy_decide
+
+theorem okC17_1 :
+    edgeOk2 (srcσ wkC17.S1 [(239, (.reg .rax)), (240, (.reg .r8)), (245, (.reg .rcx)), (242, (.lit (.bin .add .W64 (.var 243) (.bin .shl .W64 (.var 241) (.lit 4)))))]) (c1.grow c1.rb) c1.stC 25 wkC17.S1
+      [] = true := by
+  heavy_decide
+
+theorem okC18_0 :
+    edgeOk2 (srcσ wkC18.S0 [(241, (.reg .r9))]) c1.stC c1.a2C 25 wkC18.S0
+      [(25, 0, 16)] = true := by
+  heavy_decide
+
+theorem okC19_0 :
+    edgeOk2 (srcσ wkC19.S0 [(233, (.reg .rax)), (234, (.reg .rcx)), (683, (.word 1984)), (684, (.word 1992)), (685, (.word 2000))]) c1.jnC c2.a1C 25 wkC19.S0
+      [(8, 1984, 2008)] = true := by
+  heavy_decide
+
+theorem okC20_0 :
+    edgeOk2 (srcσ wkC20.S0 [(239, (.reg .rax)), (240, (.reg .r8)), (241, (.reg .rdi)), (246, (.reg .rsi))]) c2.a1C c2.jnC 25 wkC20.S0
+      [] = true := by
+  heavy_decide
+
+theorem okC20_1 :
+    edgeOk2 (srcσ wkC20.S1 [(234, (.lit (.var 234)))]) c2.a1C c2.b1C 25 wkC20.S1
+      [] = true := by
+  heavy_decide
+
+theorem okC21_0 :
+    edgeOk2 (srcσ wkC21.S0 [(233, (.reg .rax)), (234, (.reg .rcx))]) c2.b1C c2.a1C 25 wkC21.S0
+      [] = true := by
+  heavy_decide
+
+theorem okC22_1 :
+    edgeOk2 (srcσ wkC22.S0 [(235, (.lit (.var 235)))]) c2.pmC c2.bkC 25 wkC22.S0
+      [] = true := by
+  heavy_decide
+
+theorem okC23_0 :
+    edgeOk2 (srcσ wkC23.S0 [(239, (.reg .rax)), (240, (.reg .r8)), (241, (.reg .rdi)), (246, (.reg .rsi))]) c2.bkC c2.a2C 25 wkC23.S0
+      [(25, 0, 16)] = true := by
+  heavy_decide
+
+theorem okC24_0 :
+    edgeOk2 (srcσ wkC24.S0 []) c2.a2C c2.jnC 25 wkC24.S0
+      [] = true := by
+  heavy_decide
+
+theorem okC24_1 :
+    edgeOk2 (srcσ wkC24.S0 [(238, (.lit (.var 238)))]) c2.a2C c2.b2C 25 wkC24.S0
+      [] = true := by
+  heavy_decide
+
+theorem okC25_0 :
+    edgeOk2 (srcσ wkC25.S0 [(238, (.reg .r14)), (246, (.reg .rsi))]) c2.b2C c2.a2C 25 wkC25.S0
+      [] = true := by
+  heavy_decide
+
+theorem okC25_1 :
+    edgeOk2 (srcσ wkC25.S1 [(238, (.reg .r15)), (236, (.reg .rbx)), (237, (.reg .r12)), (246, (.reg .rsi)), (242, (.lit (.bin .add .W64 (.var 239) (.bin .shl .W64 (.var 241) (.lit 4)))))]) c2.b2C c2.stC 25 wkC25.S1
+      [] = true := by
+  heavy_decide
+
+theorem okC25_3 :
+    edgeOk2 [] c2.b2C snC25_3 26 wkC25.S3 [(8, 40, 104)] = true := by
+  heavy_decide
+
+theorem okC25_4 :
+    edgeOk2 [] c2.b2C snC25_4 26 wkC25.S4 [(8, 40, 104)] = true := by
+  heavy_decide
+
+theorem okC26_0 :
+    edgeOk2 (srcσ wkC26.S0 []) (c2.grow c2.ra) (c2.grow c2.rb) 25 wkC26.S0
+      [] = true := by
+  heavy_decide
+
+theorem okC27_1 :
+    edgeOk2 (srcσ wkC27.S1 [(239, (.reg .rax)), (240, (.reg .r8)), (246, (.reg .rsi)), (242, (.lit (.bin .add .W64 (.var 243) (.bin .shl .W64 (.var 241) (.lit 4)))))]) (c2.grow c2.rb) c2.stC 25 wkC27.S1
+      [] = true := by
+  heavy_decide
+
+theorem okC28_0 :
+    edgeOk2 (srcσ wkC28.S0 [(241, (.reg .rdi)), (246, (.reg .rsi))]) c2.stC c2.a2C 25 wkC28.S0
+      [(25, 0, 16)] = true := by
+  heavy_decide
+
+theorem okC29_1 :
+    edgeOk2 (srcσ wkC29.S1 [(686, (.word 2088)), (687, (.word 2096)), (688, (.word 2104)), (689, (.word 2184)), (247, (.word 2192))]) c2.jnC se 25 wkC29.S1
+      [(8, 1192, 2208)] = true := by
+  heavy_decide
+
+theorem okC29_2 :
+    edgeOk2 (srcσ wkC29.S1 []) c2.jnC ch 25 wkC29.S1
+      [(8, 1192, 2208)] = true := by
+  heavy_decide
+
+end
+
+end ProverAsm.Bus.X64.Products.Q
