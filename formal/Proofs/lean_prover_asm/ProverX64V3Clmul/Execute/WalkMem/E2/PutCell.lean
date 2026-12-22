@@ -211,7 +211,8 @@ structure PutSt (c : Ctx) (hl : Bool) (s0 : LS) (L : Nat) (m0 : MachineData) (rs
 
 /-- **Past a put** of `v` at cell `a`, the loop at `s` at the put's start `m1`: a stop; the error
 exit (7658) with the error at the result, its blocks new and none of the loop's, `put` failing; or
-a continuation (`iN`, `iN2`) with the loop at `put`'s `Mem`, the registers `rm` the `Mem`'s. -/
+a continuation (`iN`, `iN2`) with the loop at `put`'s `Mem`, the registers `rm` the `Mem`'s, at
+`iN` the registers `ld` their frame slots' words. -/
 def PutPost (c : Ctx) (k : Nat) (hl : Bool) (s0 : LS) (L : Nat) (m0 : MachineData) (P : PutCode)
     (m1 : MachineData) (s : LS) (a : Nat) (v : E) (st : MachineState) : Prop :=
   AtStop st ∨
@@ -221,7 +222,10 @@ def PutPost (c : Ctx) (k : Nat) (hl : Bool) (s0 : LS) (L : Nat) (m0 : MachineDat
       s'.ks = s0.ks ∧ s'.es = s0.es) ∨
   ((st.pc = Host.addrOf (k + P.iN) ∨ st.pc = Host.addrOf (k + P.iN2)) ∧
     ∃ s' : LS, PutSt c hl s0 L m0 P.rs m1 s' st.data ∧ s.mem.put a v = .ok s'.mem ∧
-      ∀ x ∈ P.rm, reg st.data x = c.ma)
+      (∀ x ∈ P.rm, reg st.data x = c.ma) ∧
+      ((st.pc = Host.addrOf (k + P.iN) ∧ ∀ p ∈ P.ld, ∀ w : Nat,
+        WordAt st.data.dmem (c.slot p.2) 8 w → reg st.data p.1 = BitVec.ofNat 64 w) ∨
+        st.pc = Host.addrOf (k + P.iN2)))
 
 /-! ## Moves between the cuts -/
 

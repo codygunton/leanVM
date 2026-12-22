@@ -322,7 +322,7 @@ omit [Host] in
 theorem afterLeafOk_stop {P : PutCode} {lf : Leaf} (h : afterLeafOk P hl lf = true) :
     lf.stop = .call memSpreadLabel P.jS ∨ lf.stop = .at P.iN := by
   simp only [afterLeafOk, isStop, hasC, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at h
-  rcases h with ⟨⟨⟨h, -⟩, -⟩, -⟩ | ⟨⟨⟨h, -⟩, -⟩, -⟩
+  rcases h with ⟨⟨⟨h, -⟩, -⟩, -⟩ | ⟨⟨⟨⟨h, -⟩, -⟩, -⟩, -⟩
   · exact .inl h
   · exact .inr h
 
@@ -370,7 +370,7 @@ theorem put_after (hpl : Placed ExecuteMem.code k) (hSp : MemSpreadSpec c.rt c.S
     fun lf hlf st1 ⟨hm1, hcnd, hpc1⟩ ↦ ?_
   have hlf' := hokA lf hlf
   simp only [afterLeafOk, isStop, hasC, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hlf'
-  rcases hlf' with ⟨⟨⟨hstop, hc⟩, hcall⟩, -⟩ | ⟨⟨⟨hstop, hc⟩, hq'⟩, hrm⟩
+  rcases hlf' with ⟨⟨⟨hstop, hc⟩, hcall⟩, -⟩ | ⟨⟨⟨⟨hstop, hc⟩, hq'⟩, hrm⟩, hld⟩
   rotate_left
   · -- Not linked: the continuation `iN`, the put `s1`'s `Mem`.
     have hl0 := cond_of hcnd hc
@@ -378,8 +378,18 @@ theorem put_after (hpl : Placed ExecuteMem.code k) (hSp : MemSpreadSpec c.rt c.S
     simp only at hl0
     rw [hstop] at hpc1
     obtain ⟨hst1, -⟩ := h.quiet hwf hm1 hq' (fun x hx ↦ hx)
-    refine .done _ (.inr (.inr ⟨.inl hpc1, s1, hst1, ?_, memRegs_spec hm1 hrm fun _ ↦ hmr⟩))
-    rw [hput, hl0]; rfl
+    have hd1 : st1.data.dmem = m.dmem := by
+      have hq0 := hq'
+      simp only [quietLeaf, Bool.and_eq_true, beq_iff_eq] at hq0
+      exact hm1.dmem_eq_ro hwf hq0.1.1
+    refine .done _ (.inr (.inr ⟨.inl hpc1, s1, hst1, ?_, memRegs_spec hm1 hrm fun _ ↦ hmr,
+      .inl ⟨hpc1, fun p hp w hw ↦ ?_⟩⟩))
+    · rw [hput, hl0]; rfl
+    · have hx := List.all_eq_true.mp hld p hp
+      rw [beq_iff_eq] at hx
+      rw [show reg st1.data p.1 = _ from hm1.regs p.1 _ hx]
+      rw [hd1] at hw
+      exact E3.slot_load hw
   -- Linked: `Mem::spread`.
   have hl0 := cond_of hcnd hc
   rw [hlink] at hl0
@@ -441,7 +451,7 @@ theorem put_after (hpl : Placed ExecuteMem.code k) (hSp : MemSpreadSpec c.rt c.S
         hcsr hon hstep ⟨rfl, rfl, rfl, rfl, rfl⟩ hkeep hsv hfrm (fun p hp ↦ hp) hs
       obtain ⟨hst3, -⟩ := hst2.quiet hwf2 hm3 hq3 (fun x hx ↦ hx)
       exact .done _ (.inr (.inr ⟨.inr hpc3, _, hst3, hput.trans hsp,
-        memRegs_spec hm3 hrm fun hk ↦ (hreg2 _ (memR_iff.mp hk)).trans hmr⟩))
+        memRegs_spec hm3 hrm fun hk ↦ (hreg2 _ (memR_iff.mp hk)).trans hmr, .inr hpc3⟩))
     · rw [okC_of_err hnew] at hokT
       cases hokT
   · -- An error: staged at `752(%rsp)`, then the exit.
