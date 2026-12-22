@@ -49,7 +49,7 @@ structure ErrCallLeaf (S : SState) (q t : Nat) (lim : List (Nat × Nat × Nat)) 
 /-- **A return walk's leaf**: at the error exit, slot `144`'s 104 bytes copied to the result (its
 only writes), RSP `R`; or at a cut on the niche's branch. -/
 def errRetLeaf (lf : Leaf) : Bool :=
-  (decide (lf.stop = .at 7658) && copiesFrom lf.S.mem 1 104 152 &&
+  (decide (lf.stop = .at 7658) && copiesAt lf.S.mem 1 0 104 152 &&
     writesWithin lf.S [(1, 0, 104)] && decide (lf.S.reg .rsp = some (.ptr 0 8))) ||
   ((match lf.stop with | .at _ => true | _ => false) && decide ((nicheC, false) ∈ lf.conds))
 
@@ -278,8 +278,9 @@ theorem err_exit (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.
     hstep2.then_fixed hon2 hk3 hs3 (fun p hp ↦ ⟨_, hmemR, hres p hp⟩),
     ErrAt.of_copy hnew (by rw [hrdi]; exact htag2) ht5 fun i hi ↦ ?_, hfresh,
     rfl, rfl, rfl, rfl, rfl, rfl⟩)
-  rw [Match.copy_bytes hm3 hcopy hb1₂ (by decide) hmap i hi, hrdi, c.slot_add 144 i,
-    Env.base_eq hb0₂]
+  have hcp := Match.copy_bytes hm3 hcopy hb1₂ (by decide) hmap i hi
+  rw [Nat.zero_add] at hcp
+  rw [hcp, hrdi, c.slot_add 144 i, Env.base_eq hb0₂]
   rfl
 
 end

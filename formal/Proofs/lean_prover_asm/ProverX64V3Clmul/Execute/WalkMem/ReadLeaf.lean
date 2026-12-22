@@ -19,7 +19,8 @@ unwritten reads. Between them the `Mem` is `readMid x a` (`read_eq_readMid`).
   store's push).
 - `On.read_leaf`: a leaf of any walk from `E3.cellEx`'s environment (regions `5`, the page's
   entry, and `6`, the cell) that made the first store and spilled only frame bytes off what `Held`
-  reads and off the locals (`frameFree`) holds the loop with the `Mem` `readMid`. The handlers'
+  reads and off the fixed locals (`slotFree`: the iteration's locals an op handler may reuse)
+  holds the loop with the `Mem` `readMid`. The handlers'
   reads (`Xor`/`Mul`'s two, `Jump`'s three, `Deref`'s) each give their leaf's facts.
 -/
 
@@ -271,16 +272,17 @@ variable [Host] {c : Ctx} {s : LS} {L : Nat}
 
 /-- **The read's first store, from a leaf**: from the loop at `s` at `m`, the cell `a` below `used`
 (its count below `u32::MAX`), a leaf of a walk from `E3.cellEx`'s environment, RSP back at `R`,
-whose writes lie in frame ranges `lim` (off what `Held` reads and off the locals: `frameFree`) and
-in the cell's count and state and `counts`: the count `tc` (one more, as `htc` evaluates it), the
-state `2`, `counts` `tm` (their maximum, `htm`). The loop holds the `Mem` `readMid`; a step; the
-locals kept; the frame off `lim` kept. -/
+whose writes lie in frame ranges `lim` (off what `Held` reads and off the fixed locals: `slotFree`;
+the iteration's locals an op handler may reuse) and in the cell's count and state and `counts`:
+the count `tc` (one more, as `htc` evaluates it), the state `2`, `counts` `tm` (their maximum,
+`htm`). The loop holds the `Mem` `readMid`; a step; the fixed locals kept; the frame off `lim`
+kept. -/
 theorem On.read_leaf {m m' : MachineData} (h : On c s L m) {a : Nat} (ha : a < s.mem.used)
     (hcnt : (s.mem.cells a).count + 1 < 2 ^ 32) {ret : BitVec 64} {S : SState}
     (hm : Match (c.env m (E3.cellEx s.hm a) [5] ret) S m')
     (hrsp : S.reg .rsp = some (.ptr 0 8)) {lim : List (Nat × Nat × Nat)}
     (hww : writesWithin S (lim ++ [(2, 760, 764), (6, 24, 29)]) = true)
-    (hok : frameFree false [5] lim = true) (hfr : lim.all (fun q ↦ q.1 == 0) = true)
+    (hok : slotFree [5] lim = true) (hfr : lim.all (fun q ↦ q.1 == 0) = true)
     {tc tm : Sym}
     (hwc : ∀ i < 4, findWrite 6 (24 + i) S.mem = some (tc, i))
     (htc : ∀ {env : Env} {u : Nat}, env.load 6 24 4 = BitVec.ofNat 64 u → u + 1 < 2 ^ 32 →
@@ -291,7 +293,7 @@ theorem On.read_leaf {m m' : MachineData} (h : On c s L m) {a : Nat} (ha : a < s
       env.load 2 760 4 = BitVec.ofNat 64 v → v < 2 ^ 32 →
       tm.eval env = BitVec.ofNat 64 (max v (u + 1))) :
     On c { s with mem := readMid s.mem a } L m' ∧
-      Step c s { s with mem := readMid s.mem a } [] m m' ∧ KeepsLocals c false m m' ∧
+      Step c s { s with mem := readMid s.mem a } [] m m' ∧ KeepsSlots c m m' ∧
       ∀ p, InRange (c.R - 8#64) frameBytes p → ¬ limW (c.env m (E3.cellEx s.hm a) [5] ret) lim p →
         m'.dmem.get? p = m.dmem.get? p := by
   have H := h.held
@@ -330,14 +332,14 @@ theorem On.read_leaf {m m' : MachineData} (h : On c s L m) {a : Nat} (ha : a < s
       rw [htm hcnt4 hcnt hmax4 hcs32, E1.toNat_ofNat_lt (by omega)]; omega)
     rwa [htm hcnt4 hcnt hmax4 hcs32, E1.toNat_ofNat_lt (by omega)] at this
   -- The frame ranges of `lim`.
-  have hspill := h.spills_ok (ex := E3.cellEx s.hm a) (ret := ret) hok
+  have hspill := h.spills_okS (ex := E3.cellEx s.hm a) (ret := ret) hok
   have hlimF : ∀ p, limW env lim p → InRange (c.R - 8#64) frameBytes p := by
     rintro p ⟨q, hq, b, sz, hb, h1, h2⟩
     have hq0 : q.1 = 0 := by
       have := List.all_eq_true.mp hfr q hq
       simpa using this
     have hqF : q.2.2 ≤ frameBytes := by
-      simp only [frameFree, Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true, beq_iff_eq,
+      simp only [slotFree, Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true, beq_iff_eq,
         decide_eq_true_eq] at hok
       rcases hok.2 q hq with ⟨⟨-, hF⟩, -⟩ | ⟨⟨h2', -⟩, -⟩
       · exact hF
@@ -438,7 +440,7 @@ theorem On.read_leaf {m m' : MachineData} (h : On c s L m) {a : Nat} (ha : a < s
       (InRange (c.R - 8#64) frameBytes p ∧ ¬ HeldReads c s p ∧ ¬ slotBytes c p) ∨
         InRegions ((c.ma, memBytes) :: s.hm.blocks s.mem) p := fun p hw ↦ by
     rcases hinW p hw with hw | hw
-    · exact .inl ⟨hlimF p hw, (hspill p hw).1.2⟩
+    · exact .inl ⟨hlimF p hw, (hspill p hw).2⟩
     · exact .inr (hInM p hw)
   have hon1 := On.of_mem h hrsp1 hdf1 hk1 hs hW hM hblk fun p hp ↦ hs p fun hw ↦ by
     have hpM : InRange c.ma memBytes p := inRange_sub (o := 728) (N := 8) (M := memBytes) (by decide) hp
@@ -460,10 +462,10 @@ theorem On.read_leaf {m m' : MachineData} (h : On c s L m) {a : Nat} (ha : a < s
     · exact frameNotM p hp (hInM p hw)
   refine ⟨hon1, hstep1, fun p hp ↦ hs p fun hw ↦ ?_, hframe⟩
   rcases hinW p hw with hw | hw
-  · exact (hspill p hw).2 hp
+  · exact (hspill p hw).2.2 hp
   · have hnw' := hnw
     have hpF : InRange (c.R - 8#64) frameBytes p := by
-      have := E3.local_above (hl := false) hnw hp
+      have := E3.local_above (hl := false) hnw (.inl hp)
       obtain ⟨hS8, hR⟩ := h.stackN
       have hR8 : (c.R - 8#64).toNat = c.R.toNat - 8 := KeccakGkr.toNat_sub_of_le (S := 8) (by omega)
       unfold NoWrap at hnw'
