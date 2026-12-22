@@ -223,6 +223,9 @@ structure SegWalkPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (
   /-- The segment's `Vec`s below `2^63` bytes (`RawVec`'s `isize::MAX` bound), which `grow_one`
   asks. -/
   caps : ∀ xt, SegAt m.dmem (reg m .rdx) xt x.2.2.1 → xt.CapsOk
+  /-- The segment fresh, as `segInit` builds it: no rows recorded (the prologue's empty `RowSet`
+  matches it), no pending counts, no bump. -/
+  fresh : x.2.2.1.rows = (fun _ ↦ 0) ∧ x.2.2.1.pending = #[] ∧ x.2.2.1.nbump = 0
   live : BlocksLive σ m.dmem bl
   disj : Disjoint ([(reg m .rdi, walkResBytes), (reg m .rdx, segBytes), (reg m .rcx, runBytes),
     (reg m .r8, 24)] ++ bl)
