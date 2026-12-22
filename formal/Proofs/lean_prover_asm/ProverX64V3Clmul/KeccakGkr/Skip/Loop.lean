@@ -217,7 +217,7 @@ theorem apart_of_off {a b : BitVec 64} {n l : Nat} (ha : NoWrap a n) (hb : NoWra
 abbrev taskRow (written nb t : Nat) : Nat := t % written + nb * (t / written)
 
 /-- **One task** (`b44` to the next task's `b44` or `b135`), from Closure1's entry `m0`, the
-runtime at `σ` after a run whose gifts are `posix_memalign`'s out word: at `b44`, RSP `F`, RDI the
+runtime at `σ` after a run with no gifts: at `b44`, RSP `F`, RDI the
 task `t`, R12 the slot, R13 the task closure, R14 `F + 3816`; the tasks' memory (`TaskEnv`, its
 bytes `TaskFp` off the runtime, `m0`'s stack, the sums and the totals), the box and the totals off
 the runtime, `m0`'s stack and the witness; the frame's words the task closure (`F + 240`), the
@@ -230,9 +230,8 @@ theorem task_step (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S S' j : N
     {blocks : ℕ → ℕ → ℕ → BitVec 64} {A : TaskAddrs} {written nb len nG : Nat} {rounds : ℕ → ℕ}
     {sb : SkipBlock} {gs : ℕ → ℕ → BitVec 64} {tot : ℕ → ℕ → BitVec 64} {F stop : BitVec 64}
     {t : Nat} (hlay : LayerSpec S' A.wit WitInv WitFp written blocks) (hwfr : WitFrame WitInv WitFp)
-    (hstg : StageSpec k) {σ0 σ : RtState} {m0 : MachineData} {W G : BitVec 64 → Prop}
-    (h0 : RtPre rt S σ0 m0) {st : MachineState} (hf : Frame rt σ0 σ W G m0 st.data)
-    (hG : ∀ p, G p → InRange (F + 536#64) 8 p)
+    (hstg : StageSpec k) {σ0 σ : RtState} {m0 : MachineData} {W : BitVec 64 → Prop}
+    (h0 : RtPre rt S σ0 m0) {st : MachineState} (hf : Frame rt σ0 σ W (fun _ ↦ False) m0 st.data)
     (hpc : st.pc = Host.addrOf (k + b44Offset)) (hrsp : rspOf st.data = F)
     (hj : (F - 8#64).toNat + j = (rspOf m0).toNat) (hS : S' + j ≤ S)
     (hfr : ∀ p, InRange (F - 8#64) 33896 p → scratchRet m0 S p)
@@ -250,7 +249,7 @@ theorem task_step (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S S' j : N
     (hbM : Mapped st.data.dmem A.box 30112) (hbufM : Mapped st.data.dmem A.buf 3640)
     (hr13 : reg st.data .r13 = A.fc) (hr12 : reg st.data .r12 = A.slot)
     (hr14 : reg st.data .r14 = F + 3816#64) (hrdi : reg st.data .rdi = BitVec.ofNat 64 t)
-    (ht : t < len * written) (ht64 : t < 2 ^ 64) (hrow : 2 * taskRow written nb t + 1 < nG)
+    (ht : t < len * written) (ht64 : t < 2 ^ 64) (hrow : 2 * taskRow written nb t + 1 < 2 ^ 64)
     (hfc240 : WordAt st.data.dmem (F + 240#64) 8 A.fc.toNat)
     (hstop : WordAt st.data.dmem (F + 248#64) 8 stop.toNat)
     (hs464 : WordAt st.data.dmem (F + 464#64) 8 A.slot.toNat)
@@ -311,7 +310,7 @@ theorem task_step (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S S' j : N
     fun hi ↦ hbx _ (.inl (inRange_of_add' hw.box hi))
   have hrd := hE.rd _ hseg
   -- `b44` to `b51`.
-  refine (task_run hp hms hlay hwfr h0 hf hG hpc hrsp hj hS hfr hfrN hr13 hr12 hrdi ht ht64
+  refine (task_run hp hms hlay hwfr h0 hf hpc hrsp hj hS hfr hfrN hr13 hr12 hrdi ht ht64
     hE.fc0 hE.fc8 hE.fc16 hE.fcM hw.fc hE.wr hw.wp hE.nb hw.nbp hE.l8 hE.l16 hE.l24 hE.lM hw.lay
     hrd hrdN hE.s0 hE.s16 hE.s24 hE.slM hw.slot
     (fun p h ↦ ⟨fun h' ↦ hfS p h (.inl h'), fun h' ↦ hfS p h (.inr (.inl h')),
@@ -504,8 +503,22 @@ theorem task_step (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S S' j : N
     fun p h1 h2 ↦ hfS p (hFin (by decide) h1) (.inl h2)
   have hsb : Apart A.buf 3640 F 512 := apart_of_off hw.buf (hFN (by decide)) (by decide) (by decide)
     fun p h1 h2 ↦ (hbx p (.inr h1)).2.1 (hfr p (hFin (by decide) h2))
-  refine (Eventually.dfKept hdk (reduce_task hp s2 hpc2 (hRedIn _ (by omega)) (hRedIn _ hrow) hr152
-    (by omega) (by rw [hrsp2']; exact hstkM (by decide)) (by rw [hrsp2']; exact hFN (by decide))
+  have hFin8 : ∀ {p : BitVec 64}, InRange (F - 8#64) 16 p → InRange (F - 8#64) 33896 p := fun h ↦ by
+    unfold InRange at h ⊢; omega
+  have hfN16 : NoWrap (F - 8#64) 16 := by unfold NoWrap; omega
+  refine (Eventually.dfKept hdk (reduce_task hp s2 hpc2 hE2.gvn (fun h ↦ hRedIn _ h)
+    (fun h ↦ hRedIn _ h) hE2.gvM hw.gv
+    (by
+      rw [hrsp2']
+      exact apart_of_off (hFN (by decide)) hw.gv (by decide) (by decide) fun p h1 h2 ↦
+        hfS p (hFin (by decide) h1) (hgvT p h2))
+    hw.buf hr152 hrow (by rw [hrsp2']; exact hstkM (by decide))
+    (by rw [hrsp2']; exact hFN (by decide)) (by rw [hrsp2']; exact fun i hi ↦ hfrM2 i (by omega))
+    (by rw [hrsp2']; exact hfN16)
+    (by
+      rw [hrsp2']
+      exact apart_of_off hw.buf hfN16 (by decide) (by decide) fun p h1 h2 ↦
+        (hbx p (.inr h1)).2.1 (hfr p (hFin8 h2)))
     hE2.fcM hw.fc
     (by rw [hrsp2']; exact hsf) (by rw [hrsp2']; exact hsb)
     (by rw [hrsp2']; exact hw2 (o := 488) (by decide) hlen1) hrw2
@@ -513,14 +526,16 @@ theorem task_step (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S S' j : N
     (by rw [hrsp2']; exact hw2 (o := 240) (by decide) hfc1) hE2.fc24
     (by rw [hrsp2']; exact hw2 (o := 480) (by decide) hnext1)
     (by rw [hrsp2']; exact hw2 (o := 248) (by decide) hstop1) htot2)).mono fun s3 h3 ↦ ?_
-  obtain ⟨⟨hpc3, hrdi3, hr133, hr123, hreg3, hr143, htot3, hkeep3, hk3⟩, hdf3⟩ := h3
+  obtain ⟨h3, hdf3⟩ := h3
+  rcases h3 with h3 | ⟨hpc3, hrdi3, hr133, hr123, hreg3, hr143, htot3, hkeep3, hk3⟩
+  · exact .inl h3
   rw [hrsp2'] at hr123 hr143 hkeep3
   have hnoF : ∀ p, InRange (F - 8#64) 33896 p → ¬ InRange (F + 536#64) 8 p → ¬ σ.own p :=
     fun p hp hg ho ↦ by
       rcases hf.2.2.2.2.1 p ho with h | h | h
       · exact h0.2.2.2.1 p (hfr p hp) h
       · exact not_isNone_of_isSome (RtPre.scratchRet_mapped h0 (hfr p hp)) h
-      · exact hg (hG p h)
+      · exact h.elim
   have hbox30 : ∀ {p : BitVec 64}, InRange A.box 30016 p → InRange A.box 30112 p := fun h ↦ by
     unfold InRange at h ⊢; omega
   have hF2 : Frame rt σ σ (fun p ↦ InRange A.box 30016 p ∨
@@ -618,9 +633,8 @@ theorem claim_loop (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S S' j : 
     {blocks : ℕ → ℕ → ℕ → BitVec 64} {A : TaskAddrs} {Wt : Layer.LayerWitness} {step nG : Nat}
     {ws : ℕ → Array (BitVec 64)} {gs : ℕ → ℕ → BitVec 64} {F rbp0 : BitVec 64} {stopN : Nat}
     (hlay : LayerSpec S' A.wit WitInv WitFp Wt.written blocks) (hwfr : WitFrame WitInv WitFp)
-    (hstg : StageSpec k) {σ0 σ : RtState} {m0 : MachineData} {W G : BitVec 64 → Prop}
-    (h0 : RtPre rt S σ0 m0) {s0 : MachineState} (hf0 : Frame rt σ0 σ W G m0 s0.data)
-    (hG : ∀ p, G p → InRange (F + 536#64) 8 p)
+    (hstg : StageSpec k) {σ0 σ : RtState} {m0 : MachineData} {W : BitVec 64 → Prop}
+    (h0 : RtPre rt S σ0 m0) {s0 : MachineState} (hf0 : Frame rt σ0 σ W (fun _ ↦ False) m0 s0.data)
     (hj : (F - 8#64).toNat + j = (rspOf m0).toNat) (hS : S' + j ≤ S)
     (hfr : ∀ p, InRange (F - 8#64) 33896 p → scratchRet m0 S p)
     (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64) (hal : F.toNat % 32 = 0)
@@ -637,7 +651,7 @@ theorem claim_loop (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S S' j : 
     (hbG : GotApart A.box 30112) (hbufG : GotApart A.buf 3640)
     (hbM : Mapped s0.data.dmem A.box 30112) (hbufM : Mapped s0.data.dmem A.buf 3640)
     (hstopN : stopN ≤ (Wt.rounds step).length * Wt.written) (hstop64 : stopN < 2 ^ 64)
-    (hrows : ∀ t < stopN, 2 * taskRow Wt.written Wt.shape.nBlocks t + 1 < nG) :
+    (hrows : ∀ t < stopN, 2 * taskRow Wt.written Wt.shape.nBlocks t + 1 < 2 ^ 64) :
     ∀ n t (st : MachineState) (mst : SkipBlock × (ℕ → ℕ → BitVec 64)), stopN = t + n + 1 →
       mst.1.weights = ws → st.pc = Host.addrOf (k + b44Offset) → rspOf st.data = F →
       reg st.data .rdi = BitVec.ofNat 64 t → reg st.data .r12 = A.slot →
@@ -667,8 +681,8 @@ theorem claim_loop (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S S' j : 
       exact hE.congr hw hwfr fun p hp hm ↦ hFl.get_eq (hFp p hp).1 (fun h ↦ by
         rcases h with h | h | h
         exacts [(hFp p hp).2.1 h, (hFp p hp).2.2.1 h, (hFp p hp).2.2.2 h]) id hm
-    refine (task_step hp hdk hms hlay hwfr hstg h0 (hf0.trans hFl)
-      (fun p h ↦ h.elim (hG p) False.elim) hpc hrsp hj hS hfr hfrN hal hE' hw hFp hbx hbW hcB hbb
+    refine (task_step hp hdk hms hlay hwfr hstg h0
+      ((hf0.trans hFl).mono (fun _ h ↦ h) fun _ h ↦ h.elim id id) hpc hrsp hj hS hfr hfrN hal hE' hw hFp hbx hbW hcB hbb
       hbAl hbG hbufG (fun i hi ↦ hFl.1 _ (hbM i hi)) (fun i hi ↦ hFl.1 _ (hbufM i hi)) hr13 hr12
       hr14 hrdi (by omega) (by omega) (hrows t (by omega)) hfc hstop hs hmask htot hdf).mono
       fun s' h ↦ ?_
@@ -687,8 +701,8 @@ theorem claim_loop (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S S' j : 
       exact hE.congr hw hwfr fun p hp hm ↦ hFl.get_eq (hFp p hp).1 (fun h ↦ by
         rcases h with h | h | h
         exacts [(hFp p hp).2.1 h, (hFp p hp).2.2.1 h, (hFp p hp).2.2.2 h]) id hm
-    refine (task_step hp hdk hms hlay hwfr hstg h0 (hf0.trans hFl)
-      (fun p h ↦ h.elim (hG p) False.elim) hpc hrsp hj hS hfr hfrN hal hE' hw hFp hbx hbW hcB hbb
+    refine (task_step hp hdk hms hlay hwfr hstg h0
+      ((hf0.trans hFl).mono (fun _ h ↦ h) fun _ h ↦ h.elim id id) hpc hrsp hj hS hfr hfrN hal hE' hw hFp hbx hbW hcB hbb
       hbAl hbG hbufG (fun i hi ↦ hFl.1 _ (hbM i hi)) (fun i hi ↦ hFl.1 _ (hbufM i hi)) hr13 hr12
       hr14 hrdi (by omega) (by omega) (hrows t (by omega)) hfc hstop hs hmask htot hdf).bind
       fun s' h ↦ ?_

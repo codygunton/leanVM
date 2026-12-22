@@ -86,9 +86,6 @@ macro "word_at" : tactic => `(tactic| repeat (first
   | exact wordAt_store_self _ _ (by decide) (by decide)
   | refine wordAt_store_other (by decide) (by decide) ?_))
 
-/-- The labels of the runtime's GOT slots (`gotLabel`). -/
-def gotLabels : List Label := runtimeSyms.map gotLabel
-
 /-- Every label at `0x3000`, `TOPOLOGY` and `POOL` there, but the runtime's GOT slots: the `j`-th
 at `8 j`. -/
 def labelAddr (l : Label) : Int64 :=

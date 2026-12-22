@@ -23,7 +23,7 @@ open ProverX64V3Clmul.KeccakGkr.SkipClmulSkipBlockClosure1
 `m0` (the runtime in `σ0`, its stack of `S` bytes): the three weight vectors (`NewVec`, word `c` of
 the weights `W`'s entries); the box `BoxAt`, nonzero, `32`-aligned; the totals `3640` zero bytes,
 nonzero; each block data memory not wrapping around, its bytes the runtime's or unmapped in `m0`
-(the totals' also possibly on `m0`'s stack) and not the runtime's now; the blocks pairwise apart;
+and not the runtime's now; the blocks pairwise apart;
 the slot's words the box, `65`, the totals and `65`. -/
 structure NewSlot (σ0 σ : RtState) (m0 : MachineData) (S : Nat) (W slot : BitVec 64) (pl : Place)
     (d : DataMem) : Prop where
@@ -40,8 +40,7 @@ structure NewSlot (σ0 σ : RtState) (m0 : MachineData) (S : Nat) (W slot : BitV
   bufN : NoWrap pl.buf 3640
   bufM : Mapped d pl.buf 3640
   bufFresh : ∀ i < 3640, (σ0.own (pl.buf + BitVec.ofNat 64 i) ∨
-    (m0.dmem.get? (pl.buf + BitVec.ofNat 64 i)).isNone ∨ scratchRet m0 S (pl.buf + BitVec.ofNat 64 i)) ∧
-    ¬ σ.own (pl.buf + BitVec.ofNat 64 i)
+    (m0.dmem.get? (pl.buf + BitVec.ofNat 64 i)).isNone) ∧ ¬ σ.own (pl.buf + BitVec.ofNat 64 i)
   apart : pl.blocks.Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2)
   slotW : WordsAt d slot 4 (fun t ↦ [pl.box, 65#64, pl.buf, 65#64].getD t 0)
 
@@ -58,7 +57,7 @@ the frame's `33896` bytes from `F - 8` on `m0`'s stack, `j` bytes below `m0`'s R
 bytes data memory off it and not the runtime's at `m0`. A stop, or `1600 ≤ n` and the slot's new
 blocks at a placement `pl` (`NewSlot`), live; RDI the claim's start (R14), to `b43` when it is
 below `stop` and to `b135` when not; the claim's end kept; the run's effect a `Frame` that writes
-`m0`'s stack, the new blocks and the slot, and gives the runtime `posix_memalign`'s out word. -/
+`m0`'s stack, the new blocks and the slot, and gives the runtime nothing. -/
 theorem empty_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hmal : MallocSpec rt S')
     (hms : MemsetSpec S') (hmc : MemcpySpec S') (hpm : PosixMemalignSpec rt S')
     (hca : CallocSpec rt S') {σ0 σ : RtState} {m0 : MachineData} {V : BitVec 64 → Prop}
@@ -89,16 +88,13 @@ theorem empty_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hmal : Mal
       (∀ r, calleeSaved r = true → r ≠ .rbx → r ≠ .r15 → reg st'.data r = reg st.data r) ∧
       st'.data.df = false ∧
       Frame rt σ0 σ' (fun p ↦ V p ∨ scratchRet m0 S p ∨ (∃ b ∈ pl.blocks, InRange b.1 b.2 p) ∨
-          InRange slot 32 p) (InRange (F - 8#64 + 544#64) 8) m0 st'.data ∧
+          InRange slot 32 p) (fun _ ↦ False) m0 st'.data ∧
       σ'.live = (pl.buf, 3640) :: (pl.box, 30112) :: (pl.wb 2, 12800) :: (pl.wb 1, 12800) ::
         (pl.wb 0, 12800) :: σ.live ∧
       NewSlot σ0 σ' m0 S W slot pl st'.data.dmem ∧ WordAt st'.data.dmem (F + 248#64) 8 stop) st := by
   have hFr : ∀ {p : BitVec 64}, InRange (F - 8#64) 33896 p ↔
       (F - 8#64).toNat ≤ p.toNat ∧ p.toNat < (F - 8#64).toNat + 33896 :=
     ProverX64V3Clmul.Runtime.inRange_iff hfrN
-  have hout : ∀ p, InRange (F - 8#64 + 544#64) 8 p → scratchRet m0 S p := fun p h ↦ by
-    rw [inRange_win (by omega) (by decide)] at h
-    exact hfr p (hFr.2 (by omega))
   -- `b7` to `b34`: the weight vectors.
   refine (init_run hp hmal h0 hf hV hpc hrsp hj hS hfr hfrN hrcx hrunM hrunN hiM hiN hrun hWa hn
     hapR hapI hWN hW hdf).bind fun s1 h1 ↦ ?_
@@ -125,7 +121,7 @@ theorem empty_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hmal : Mal
       (by rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega)]; omega)
       (by rw [inRange_win (by omega) (by decide)]; omega)]
   -- `b40` to `b42`: the totals and the slot.
-  refine (box_run hp hca h0 hF12 (fun p h ↦ by rcases h with h | h; exact h.elim; exact h) hpc2
+  refine (box_run hp hca h0 hF12 (fun p h ↦ by rcases h with h | h <;> exact h.elim) hpc2
     hrsp2 hj hS hfr hfrN hr12' hslN hsl hslG hstop2 hdf2).mono fun s3 h3 ↦ ?_
   rcases h3 with h3 | ⟨σ3, tot, hpc3, hrsp3, hrdi3, hcs3, hdf3, hF3, hl3, ht0, htN, htM, htf, htz,
     hslw, hfk3⟩
@@ -180,7 +176,7 @@ theorem empty_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hmal : Mal
   have hv3 : ∀ c < 3, NewVec σ0 σ3 m0 W c (wb c) s3.data.dmem := fun c hc ↦ by
     have hv := hv1 c hc
     have hv2 := hv.of_frame hF2 (fun i hi h ↦ h.elim (hv.not_scratchRet h0 i hi)
-      (hv.not_inRange hqf1 i hi)) fun i hi h ↦ hv.not_scratchRet h0 i hi (hout _ h)
+      (hv.not_inRange hqf1 i hi)) fun _ _ h ↦ h
     exact hv2.of_frame hF3 (fun i hi h ↦ by
       rcases h with h | h | h
       · exact hv2.not_scratchRet h0 i hi h
@@ -193,7 +189,7 @@ theorem empty_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hmal : Mal
     apart_of_not_inRange hqN (by decide) (by decide) ((hv1 c hc).not_inRange hqf1)
   have htwb : ∀ c < 3, Apart (wb c) 12800 tot 3640 := fun c hc ↦ by
     have hv2 := (hv1 c hc).of_frame hF2 (fun i hi h ↦ h.elim ((hv1 c hc).not_scratchRet h0 i hi)
-      ((hv1 c hc).not_inRange hqf1 i hi)) fun i hi h ↦ (hv1 c hc).not_scratchRet h0 i hi (hout _ h)
+      ((hv1 c hc).not_inRange hqf1 i hi)) fun _ _ h ↦ h
     have h := apart_of_not_inRange htN (by decide) (by decide) (hv2.not_inRange htf2)
     unfold Apart at h ⊢
     exact h.symm
@@ -220,10 +216,7 @@ theorem empty_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hmal : Mal
       · exact .inr (.inl h)
       · exact .inr (.inr (.inl ⟨(tot, 3640), by simp [Place.blocks], h⟩))
       · exact .inr (.inr (.inr h))
-    · rcases h with (h | h) | h
-      · exact h.elim
-      · exact h
-      · exact h.elim
+    · rcases h with (h | h) | h <;> exact h.elim
   · rw [hl3, hl2, hl1]
   · refine (hbox.2 t ht).of_agree fun i hi ↦ ?_
     rw [BitVec.add_assoc, ← BitVec.ofNat_add, BitVec.add_assoc, ← BitVec.ofNat_add]
@@ -242,10 +235,10 @@ theorem empty_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hmal : Mal
   · rcases htf2 i hi with h | h
     · rcases hF12.2.2.2.2.1 _ h with h' | h' | h' | h'
       · exact .inl h'
-      · exact .inr (.inl h')
+      · exact .inr h'
       · exact h'.elim
-      · exact .inr (.inr (hout _ h'))
-    · exact .inr (.inl (isNone_of_kept hF12.1 h))
+      · exact h'.elim
+    · exact .inr (isNone_of_kept hF12.1 h)
   · simp only [Place.blocks, List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false,
       forall_eq_or_imp, forall_eq, List.Pairwise.nil, and_true]
     refine ⟨⟨hqwb 0 (by decide), hqwb 1 (by decide), hqwb 2 (by decide), hqt⟩,

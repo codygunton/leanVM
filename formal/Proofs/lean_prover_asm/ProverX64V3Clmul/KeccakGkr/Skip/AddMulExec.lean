@@ -111,6 +111,10 @@ def b128S : SState := initRo [1] [512, 32] [(.rsp, .ptr 0 0)] [] [] [(.load 0 24
 def chk0S : SState := initRo [0, 1] [40, 24] [(.rsp, .ptr 0 0)] [] [] [(.load 0 32 8, 1, 0)]
 def chk1S : SState := initRo [0, 1] [40, 24] [(.rsp, .ptr 0 0)] [] [] [(.reg .rax, 1, 0)]
 
+/-- At `b172` and `b173`, the bounds checks' panics: region 0 the call's return address and the
+word above, RSP at its offset `8`. -/
+def bndS : SState := init [16] [(.rsp, .ptr 0 8)]
+
 end
 
 set_option Elab.async false
@@ -121,6 +125,8 @@ sym_part rd131 := exec b131 stkS
 sym_part rd134 := exec b134 stkS
 sym_part chk0 := exec b129 chk0S
 sym_part chk1 := exec b132 chk1S
+sym_part bnd0 := exec b172 bndS
+sym_part bnd1 := exec b173 bndS
 sym_part red0 := exec b130 red0S
 sym_part red1 := exec b133 red1S
 
@@ -191,6 +197,12 @@ theorem red1_out : red1.exit = .cond (.not (.cmp .eq .W64 (.bin .add .W64 (.lit 
     red1.out.reg .rbx = some (.bin .add .W64 (.lit 56) (.load 1 16 8)) ∧
     ∀ r ∈ [.rax, .rcx, .rsp, .rbp, .r12, .r13, .r14, .r15],
       red1.out.reg r = some ((red1S.reg r).getD (.reg r)) := by
+  decide +kernel
+
+theorem bnd0_out : bnd0.exit = .call "_RNvNtCskADBYZwJmSU_4core9panicking18panic_bounds_check" := by
+  decide +kernel
+
+theorem bnd1_out : bnd1.exit = .call "_RNvNtCskADBYZwJmSU_4core9panicking18panic_bounds_check" := by
   decide +kernel
 
 /-- The initial states' registers: RSP the stack, the others themselves. -/

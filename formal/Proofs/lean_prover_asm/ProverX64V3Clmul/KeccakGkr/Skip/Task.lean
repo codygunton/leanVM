@@ -372,7 +372,7 @@ theorem task_call (hp : Placed code k) {F fc slot wp nbp lay rnds wit box buf : 
     rwa [show (Sym.load 3 24 8).eval env = 65#64 from hl324] at h
 
 /-- **A task's head** (`b44` to `b51`), from Closure1's entry `m0`: `task_call`'s inputs at `b44`,
-after a run from `m0` whose gifts are in `posix_memalign`'s out word at `F + 536`; the frame on
+after a run from `m0` with no gifts; the frame on
 `m0`'s stack, `j` bytes below its RSP; the witness's invariant `WitInv` (reading only `WitFp`, off
 `m0`'s stack) and `Witness::layer`'s contract; the box's sums (`16640` bytes) not the runtime's, off
 `m0`'s stack, the GOT slots and `WitFp`. A stop, or `b51` with the block `blk` at `F + 528`, its
@@ -383,9 +383,8 @@ theorem task_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : Memse
     {WitInv : DataMem → Prop} {WitFp : BitVec 64 → Prop} {blocks : ℕ → ℕ → ℕ → BitVec 64}
     {F fc slot wp nbp lay rnds wit box buf : BitVec 64} {written nb len t round : Nat}
     (hlay : LayerSpec S' wit WitInv WitFp written blocks) (hwfr : WitFrame WitInv WitFp)
-    {σ0 σ : RtState} {m0 : MachineData} {W G : BitVec 64 → Prop} (h0 : RtPre rt S σ0 m0)
-    {st : MachineState} (hf : Frame rt σ0 σ W G m0 st.data)
-    (hG : ∀ p, G p → InRange (F + 536#64) 8 p)
+    {σ0 σ : RtState} {m0 : MachineData} {W : BitVec 64 → Prop} (h0 : RtPre rt S σ0 m0)
+    {st : MachineState} (hf : Frame rt σ0 σ W (fun _ ↦ False) m0 st.data)
     (hpc : st.pc = Host.addrOf (k + b44Offset)) (hrsp : rspOf st.data = F)
     (hj : (F - 8#64).toNat + j = (rspOf m0).toNat) (hS : S' + j ≤ S)
     (hfr : ∀ p, InRange (F - 8#64) 33896 p → scratchRet m0 S p)
@@ -443,12 +442,6 @@ theorem task_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : Memse
   have hS0 := h0.1.1
   have hw64 : written < 2 ^ 64 := hwr.2 ▸ ProverX64V3Clmul.Pool.GPowers.wordOf_lt _ _ 8
   have hr64 : round < 2 ^ 64 := hrd.2 ▸ ProverX64V3Clmul.Pool.GPowers.wordOf_lt _ _ 8
-  have hGF : ∀ p, G p → (F - 8#64).toNat + 544 ≤ p.toNat ∧ p.toNat < (F - 8#64).toNat + 552 :=
-    fun p h ↦ by
-      have h' := hG p h
-      rw [show F + 536#64 = F - 8#64 + BitVec.ofNat 64 544 by bv_omega,
-        inRange_win (by omega) (by decide)] at h'
-      exact h'
   have hwin : ∀ {o l : Nat} {p : BitVec 64}, o + l ≤ 33896 → 0 < l →
       (InRange (F - 8#64 + BitVec.ofNat 64 o) l p ↔
         (F - 8#64).toNat + o ≤ p.toNat ∧ p.toNat < (F - 8#64).toNat + o + l) :=
@@ -469,19 +462,11 @@ theorem task_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : Memse
     rw [e16, e472, hwin (by decide) (by decide), hwin (by decide) (by decide),
       ProverX64V3Clmul.Runtime.inRange_iff (a := F - 8#64) (n := 8) (by omega)] at h
     exact hFr.2 (by omega)
-  have hF1 := Frame.stack_writes h0 hf hk1 hso1 (fun p h ↦ hfr p (hV1 p h)) fun p hg hv ↦ by
-    have := hGF p hg
-    rw [e16, e472, hwin (by decide) (by decide), hwin (by decide) (by decide),
-      ProverX64V3Clmul.Runtime.inRange_iff (a := F - 8#64) (n := 8) (by omega)] at hv
-    omega
+  have hF1 := Frame.stack_writes h0 hf hk1 hso1 (fun p h ↦ hfr p (hV1 p h)) fun _ hg _ ↦ hg
   have hF01 := hf.trans hF1
   have hpre1 : RtPre rt S' σ s1.data :=
     RtPre.of_frame_below h0 hF01 (by rw [hrsp1]; exact hj) hS fun p h hs ↦ by
-      rcases h with h | h
-      · have := hGF p h
-        rw [scratchRet_iff (by rw [hrsp1]; omega) (by rw [hrsp1]; omega), hrsp1] at hs
-        omega
-      · exact h
+      rcases h with h | h <;> exact h
   have hsb1 : ∀ p, scratchRet s1.data S' p → scratchRet m0 S p := fun p h ↦ by
     rw [scratchRet_iff (by rw [hrsp1]; omega) (by rw [hrsp1]; omega), hrsp1] at h
     rw [scratchRet_iff hS0 h0.1.2.1]
@@ -551,20 +536,11 @@ theorem task_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : Memse
         rcases hw with rfl | rfl <;> simp only at h1 h2 <;> omega)
   have hF3 := Frame.stack_writes h0 hF02 (hm3.kept_ro hwf3) hs3
     (fun p h ↦ hfr p (hFr.2 (by omega))) fun p hg hv ↦ by
-      rcases hg with (h | h) | h
-      · have := hGF p h; omega
-      · exact h.elim
-      · exact h.elim
+      rcases hg with (h | h) | h <;> exact h.elim
   have hF03 := hF02.trans hF3
   have hpre3 : RtPre rt S' σ s3.data :=
     RtPre.of_frame_below h0 hF03 (by rw [hrsp3]; exact hj) hS fun p h hs ↦ by
-      rcases h with ((h | h) | h) | h
-      · have := hGF p h
-        rw [scratchRet_iff (by rw [hrsp3]; omega) (by rw [hrsp3]; omega), hrsp3] at hs
-        omega
-      · exact h
-      · exact h
-      · exact h
+      rcases h with ((h | h) | h) | h <;> exact h
   have hrdi3 : reg s3.data .rdi = box := by
     rw [hreg3 hrdi50]
     show reg s2.data .r15 = box
@@ -588,7 +564,7 @@ theorem task_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : Memse
   rw [hpc3.2, Nat.add_assoc, b50_next] at hpc4
   rw [hrsp3, BitVec.sub_add_cancel] at hrsp4
   -- Bytes of the frame are not the runtime's; nor the block's.
-  have hnoF : ∀ p, InRange (F - 8#64) 33896 p → ¬ G p → ¬ σ.own p := fun p hp hg ho ↦ by
+  have hnoF : ∀ p, InRange (F - 8#64) 33896 p → ¬ False → ¬ σ.own p := fun p hp hg ho ↦ by
     rcases hf.2.2.2.2.1 p ho with h | h | h
     · exact h0.2.2.2.1 p (hfr p hp) h
     · exact not_isNone_of_isSome (RtPre.scratchRet_mapped h0 (hfr p hp)) h
@@ -612,7 +588,7 @@ theorem task_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : Memse
       · exact hb h) id hm
   -- The frame's bytes from `F`, but the written words, the out word and the block's word.
   have hkeepF : ∀ p, InRange (F - 8#64) 33896 p → F.toNat ≤ p.toNat → ¬ InRange (F + 16#64) 8 p →
-      ¬ InRange (F + 472#64) 24 p → ¬ InRange (F + 528#64) 8 p → ¬ G p →
+      ¬ InRange (F + 472#64) 24 p → ¬ InRange (F + 528#64) 8 p → ¬ False →
       s4.data.dmem.get? p = st.data.dmem.get? p := fun p hp hF h16 h472 h528 hg ↦ by
     have hpF := hFr.1 hp
     rw [e528, hwin (by decide) (by decide)] at h528
@@ -634,7 +610,7 @@ theorem task_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : Memse
           toNat_add_ofNat _ _ (by omega)]
       have hp : InRange (F - 8#64) 33896 (F - 8#64 + BitVec.ofNat 64 o + BitVec.ofNat 64 i) :=
         hFr.2 (by omega)
-      rw [hk34 _ (hnoF _ hp fun hg ↦ by have := hGF _ hg; omega) (by omega)
+      rw [hk34 _ (hnoF _ hp id) (by omega)
           (fun h ↦ hboxF _ h hp) (hk03 _ (hf.1 _ (RtPre.scratchRet_mapped h0 (hfr _ hp)))),
         hs3 _ (by omega), hso2 _ (fun h ↦ by have := hsc1 _ h; omega)]
   have hblk3 : WordAt s3.data.dmem (F - 8#64 + BitVec.ofNat 64 536) 8 (reg s2.data .rax).toNat :=
@@ -643,10 +619,7 @@ theorem task_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : Memse
   refine .done _ (.inr ⟨reg s2.data .rax, hpc4, hrsp4, ?_, ?_, hdf4, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
     hbN2, hbW2, by rw [show UInt8.ofNat (0#64 : BitVec 64).toNat = 0 from rfl] at hz4; exact hz4,
     fun p hp hF h16 h472 h528 ↦ hkeepF p hp hF h16 h472 (fun h ↦ h528 (by
-      rw [e528, hwin (by decide) (by decide)] at h ⊢; omega)) fun hg ↦ h528 (by
-        have := hGF p hg
-        rw [e528, hwin (by decide) (by decide)]
-        omega)⟩)
+      rw [e528, hwin (by decide) (by decide)] at h ⊢; omega)) id⟩)
   · rw [hsv4 .r15 rfl, hkeep3 .r15 (by decide)]
     show s2.data.regs.get64 .r15 = box
     rw [hsv2.1 .r15 rfl]
@@ -686,7 +659,7 @@ theorem task_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : Memse
         toNat_add_ofNat _ _ (by omega)]
     have hp' : InRange (F - 8#64) 33896 (F - 8#64 + BitVec.ofNat 64 536 + BitVec.ofNat 64 i) :=
       hFr.2 (by omega)
-    exact hk34 _ (hnoF _ hp' fun hg ↦ by have := hGF _ hg; omega) (by omega)
+    exact hk34 _ (hnoF _ hp' id) (by omega)
       (fun h ↦ hboxF _ h hp') (hblk3.1 i hi)
   · intro i hi
     refine (hb2 i hi).of_agree fun i' hi' ↦ ?_
