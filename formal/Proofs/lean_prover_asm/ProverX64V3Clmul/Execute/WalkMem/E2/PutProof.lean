@@ -55,18 +55,61 @@ theorem laneSym_eval {P : PutCode} {e : Sym} (hok : laneSymOk P e = true) {m1 m 
   · rename_i x
     exact hreg x (memR_iff.mp hok)
   · rfl
-  · rename_i o
-    simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at hok
+  · simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at hok
     obtain ⟨⟨h0, h1⟩, h2⟩ := hok
-    show (c.env m ex ro ret).load 0 o 8 = (c.env m1 [] [] 0).load 0 o 8
-    unfold Env.load
-    rw [E1.env_base0, E1.env_base0]
-    congr 2
-    refine List.map_congr_left fun i hi ↦ ?_
-    have hi' := List.mem_range.mp hi
-    obtain ⟨hp, hn⟩ := frame_off hnw (o := o + i) (by omega) (by omega) (by omega)
-    exact congrArg (·.getD 0) (hfr _ hp hn)
+    exact frameLoad_eval hfr hnw h0 h1 h2
   · cases hok
+
+section
+variable [Kraken.Labels] {env : Env} {a : Nat}
+
+omit [Host] in
+/-- `a >> 16` in 32 bits (`movl; shrl $16`), of a value `a < 2^32`: its page. -/
+theorem pageS_evalS {e : Sym} (h : e.eval env = BitVec.ofNat 64 a) (ha : a < 2 ^ 32) :
+    (Sym.bin .shr .W32 (.un .trunc .W32 e) (.lit 16)).eval env =
+      BitVec.ofNat 64 (a / pageCells) := by
+  apply BitVec.eq_of_toNat_eq
+  simp [Sym.eval, BinOp.apply, UnOp.apply, low, ext, Width.bits, shiftCount, shiftMask, h,
+    Nat.shiftRight_eq_div_pow, pageCells]
+  omega
+
+omit [Host] in
+/-- `a & 0xffff` in 32 bits (`movzwl`), of a value `a`: its index in its page. -/
+theorem low16_evalS {e : Sym} (h : e.eval env = BitVec.ofNat 64 a) :
+    (Sym.un (.zext .W16) .W32 e).eval env = BitVec.ofNat 64 (a % pageCells) := by
+  apply BitVec.eq_of_toNat_eq
+  simp [Sym.eval, UnOp.apply, low, ext, Width.bits, h, pageCells]
+
+end
+
+/-- **A frame slot `16`-aligned** (`alignFactAt`): region `0`'s `o`, `o ≡ 8 (mod 16)`, is
+`R + (o - 8)`, `R` `16`-aligned (`On`). -/
+theorem On.alignAt {s : LS} {m : MachineData} (h : On c s L m) {ex : List Region} {ro : List Nat}
+    {ret : BitVec 64} {o : Nat} (ho : o % 16 = 8) (hle : o ≤ frameBytes) :
+    ((alignFactAt 0 o 16).1.eval (c.env m ex ro ret)).toNat < (alignFactAt 0 o 16).2 := by
+  have hb0 : (c.env m ex ro ret).regions[0]? = some (c.R - 8#64, frameBytes) := rfl
+  have hal := h.align
+  obtain ⟨hS, hR⟩ := h.stackN
+  have hR8 : (c.R - 8#64).toNat = c.R.toNat - 8 :=
+    ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (S := 8) (by omega)
+  have hF : frameBytes = 2696 := rfl
+  simp only [alignFactAt, Sym.eval, BinOp.apply, low_W64, ext_W64, BitVec.toNat_and]
+  rw [Env.base_eq hb0, show (BitVec.ofNat 64 (16 - 1)).toNat = 2 ^ 4 - 1 from rfl,
+    Nat.and_two_pow_sub_one_eq_mod, BitVec.toNat_add, hR8, BitVec.ofInt_natCast,
+    BitVec.toNat_ofNat, Nat.mod_eq_of_lt (n := o) (by omega),
+    Nat.mod_mod_of_dvd _ (by decide : 2 ^ 4 ∣ 2 ^ 64)]
+  omega
+
+/-- **`mr` holds the `Mem`** at a lookup's leaf (`memAt`), from the lookup's start `m` where the
+lookup takes it there (`mrPre`). -/
+theorem memAt_spec {P : PutCode} {m : MachineData} {ex : List Region} {ro : List Nat}
+    {ret : BitVec 64} {S : SState} {st : MachineData} (hm : Match (c.env m ex ro ret) S st)
+    (hS : memAt P S = true) (hpre : P.mrPre = true → reg m P.mr = c.ma) : reg st P.mr = c.ma := by
+  have hb2 : (c.env m ex ro ret).regions[2]? = some (c.ma, memBytes) := rfl
+  simp only [memAt, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hS
+  rcases hS with h1 | ⟨hp, h1⟩
+  · exact (hm.regs _ _ h1).trans ((eval_ptr hb2 0).trans (BitVec.add_zero _))
+  · exact (hm.regs _ _ h1).trans (hpre hp)
 
 omit [Host] in
 /-- `c.slot o` plus `n`. -/
@@ -104,14 +147,15 @@ theorem put_look (hpl : Placed ExecuteMem.code k) (hC : MemConflictSpec c.rt c.S
     {s0 s : LS} {m0 m1 m : MachineData} (h : PutSt c hl s0 L m0 P.rs m1 s m) {a : Nat} {v : E}
     (ha : a < maxCells) (hlt : a < s.mem.used)
     (hreg : ∀ x ∈ P.rs ++ P.rl, reg m x = reg m1 x)
-    (hr : reg m1 P.r = BitVec.ofNat 64 a) (hrr : reg m1 P.rr = BitVec.ofNat 64 a)
-    (hmr : reg m1 P.mr = c.ma) (hv : WordE m1.dmem (c.slot P.q) v)
+    (hr : P.r.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 a)
+    (hrr : P.rr.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 a)
+    (hmr : P.mrPre = true → reg m1 P.mr = c.ma) (hv : WordE m1.dmem (c.slot P.q) v)
     (he0 : P.e0.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c0.lane.toNat)
     (he8 : P.e8.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c1.lane.toNat)
     (he16 : P.e16.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c2.lane.toNat) :
     Eventually (step1 Host.exe) (PutPost c k hl s0 L m0 P m1 s a v)
       ⟨m, Host.addrOf (k + P.iL)⟩ := by
-  obtain ⟨hmrR, hrR, -, hq, hqF, hl0, hl8, hl16, -, -⟩ := PutCode.wf_spec hW.wf
+  obtain ⟨hmrR, hrR, -, hal, hq, hqF, hl0, hl8, hl16, -, -⟩ := PutCode.wf_spec hW.wf
   obtain ⟨lvL, hwL, hcL⟩ := hW.look
   have H := h.on.held
   have hnw := h.on.frame_noWrap
@@ -123,7 +167,13 @@ theorem put_look (hpl : Placed ExecuteMem.code k) (hC : MemConflictSpec c.rt c.S
   have hb6 := E3.cellEx_base6 (c := c) (s := s) m a [5] (Host.addrOf (k + P.jP)).toBitVec
   have hb6r : env.regions[6]? = some (cellAddr s.hm.pg a, 32) := rfl
   have hb2 : env.regions[2]? = some (c.ma, memBytes) := rfl
-  have hrA : env.regs P.r = BitVec.ofNat 64 a := (hreg _ hrR).trans hr
+  have hE : ∀ {e : Sym}, laneSymOk P e = true → e.eval env = e.eval (c.env m1 [] [] 0) :=
+    fun hok ↦ laneSym_eval hok hreg h.frame hnw
+  have hrA : P.r.eval env = BitVec.ofNat 64 a := (hE hrR).trans hr
+  -- The `Mem` in `mr` at the lookup's start, where the lookup takes it there.
+  have hpre : P.mrPre = true → reg m P.mr = c.ma := fun hp ↦ (hreg _ (hmrR.mp hp)).trans (hmr hp)
+  have hmrK : ∀ {rs' : List Reg64}, (∀ x ∈ rs', x ∈ P.rs ++ P.rl) → P.mr ∈ rs' →
+      reg m P.mr = c.ma := fun hsub hx ↦ hpre (hmrR.mpr (hsub _ hx))
   have hptr : env.load 2 8 8 = s.hm.pt.ptr :=
     (E3.mem_load (o := 8) H.mem.mem.pages.hdr.2).trans (by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq])
   have hpgi : a / pageCells < s.mem.pages := by
@@ -133,21 +183,26 @@ theorem put_look (hpl : Placed ExecuteMem.code k) (hC : MemConflictSpec c.rt c.S
     rw [hb5, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
     exact H.mem.mem.pages.ptr _ hpgi
   have hz : ∀ b : BitVec 64, b + BitVec.ofInt 64 0 = b := fun b ↦ BitVec.add_zero b
-  have hm : Match env (lookS P.mr P.r) m := by
-    refine h.on.handler_match (regs := [(P.mr, .ptr 2 0)]) (ws := []) (labs := []) (bd := [])
-      (al := [(ptA P.r, 5, 0), (cellA 5 P.r, 6, 0)]) (by simp) (by simp) (fun p hp ↦ ?_) (by simp)
-      (fun p hp ↦ ?_)
-    · simp only [List.mem_singleton] at hp
-      subst hp
-      exact ((hreg _ hmrR).trans hmr).trans ((eval_ptr hb2 0).trans (BitVec.add_zero _)).symm
+  have hm : Match env P.lookS m := by
+    refine h.on.handler_match (regs := if P.mrPre then [(P.mr, .ptr 2 0)] else []) (ws := [])
+      (labs := []) (bd := P.al.map (alignFactAt 0 · 16))
+      (al := [(ptAS P.r, 5, 0), (cellAS 5 P.r, 6, 0)]) (by simp) (fun q hq ↦ ?_) (fun p hp ↦ ?_)
+      (by simp) (fun p hp ↦ ?_)
+    · obtain ⟨o, ho, rfl⟩ := List.mem_map.mp hq
+      exact h.on.alignAt (hal o ho).1 (hal o ho).2
+    · cases hp' : P.mrPre
+      · simp [hp'] at hp
+      · simp only [hp', ↓reduceIte, List.mem_singleton] at hp
+        subst hp
+        exact (hpre hp').trans ((eval_ptr hb2 0).trans (BitVec.add_zero _)).symm
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
       rcases hp with rfl | rfl
-      · show (ptA P.r).eval env = env.base 5 + BitVec.ofInt 64 0
+      · show (ptAS P.r).eval env = env.base 5 + BitVec.ofInt 64 0
         rw [hb5, hz]
-        exact E3.entry_eval hptr (E3.pageS_eval hrA ha32)
-      · show (cellA 5 P.r).eval env = env.base 6 + BitVec.ofInt 64 0
+        exact E3.entry_eval hptr (pageS_evalS hrA ha32)
+      · show (cellAS 5 P.r).eval env = env.base 6 + BitVec.ofInt 64 0
         rw [hb6, hz]
-        exact E3.cell_eval hpgp (E3.low16_eval hrA) (Nat.mod_lt _ (by decide))
+        exact E3.cell_eval hpgp (low16_evalS hrA) (Nat.mod_lt _ (by decide))
   -- The cell's words, as the walk loads them.
   have hcell := H.mem.mem.pages.cell a hpg
   have hld28 : env.load 6 28 1 = BitVec.ofNat 64 (stateCode (s.mem.cells a).state) := by
@@ -161,8 +216,6 @@ theorem put_look (hpl : Placed ExecuteMem.code k) (hC : MemConflictSpec c.rt c.S
   have hld16 := hlane (off := 16) hcell.c2
   have hsc := E3.Set.stateCode_lt (s.mem.cells a).state
   have hL : ∀ q : K, q.lane.toNat < 2 ^ 64 := fun q ↦ q.lane.toNat_lt
-  have hE : ∀ {e : Sym}, laneSymOk P e = true → e.eval env = e.eval (c.env m1 [] [] 0) :=
-    fun hok ↦ laneSym_eval hok hreg h.frame hnw
   have hL0 := laneC_eval (o := 0) (e := P.e0) hld0 (hL _) ((hE hl0).trans he0) (hL _)
   have hL8 := laneC_eval (o := 8) (e := P.e8) hld8 (hL _) ((hE hl8).trans he8) (hL _)
   have hL16 := laneC_eval (o := 16) (e := P.e16) hld16 (hL _) ((hE hl16).trans he16) (hL _)
@@ -175,7 +228,7 @@ theorem put_look (hpl : Placed ExecuteMem.code k) (hC : MemConflictSpec c.rt c.S
   have hlf' := hokL lf hlf
   unfold lookLeafOk at hlf'
   simp only [Bool.or_eq_true, Bool.and_eq_true, isStop, hasC, decide_eq_true_eq] at hlf'
-  rcases hlf' with (hstop | ⟨⟨⟨hstop, hns⟩, hany⟩, hq'⟩) | hstore
+  rcases hlf' with (hstop | ⟨⟨⟨⟨hstop, hns⟩, hany⟩, hq'⟩, hmA⟩) | hstore
   · -- The page's bound's panic: a stop.
     unfold stopLeaf at hstop
     split at hstop
@@ -206,11 +259,12 @@ theorem put_look (hpl : Placed ExecuteMem.code k) (hC : MemConflictSpec c.rt c.S
         simp only [SBool.eval, Bool.not_eq_true'] at this
         rw [hL16] at this; simp at this
     obtain ⟨fl, hput⟩ := put_conflict s.mem hlt ⟨hw, hne⟩
-    obtain ⟨hst1, -⟩ := h.quietM (E3.On.cell_wf h.on hpg _) hm1 hq' ((hreg _ hmrR).trans hmr)
+    obtain ⟨hst1, -⟩ := h.quietM (E3.On.cell_wf h.on hpg _) hm1 hq' (hmrK fun _ hx ↦ hx)
       (fun x hx ↦ List.mem_append_left _ hx)
-    exact ev_at hpc1 (put_conf hpl hC hW hst1 ha hlt hrr hmr hv hput)
+    exact ev_at hpc1 (put_conf hpl hC hW hst1 ha hlt hrr (memAt_spec hm1 hmA hpre) hv hput)
   · -- The store.
-    obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hstop, hnc⟩, hww⟩, h0⟩, h8⟩, h16⟩, hcnt⟩, hst⟩, hrsp⟩, hlk⟩, hk⟩ := hstore
+    obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hstop, hnc⟩, hww⟩, h0⟩, h8⟩, h16⟩, hcnt⟩, hst⟩, hrsp⟩, hlk⟩, hk⟩, hmA⟩ :=
+      hstore
     rw [hstop] at hpc1
     have hnot : ¬ ((s.mem.cells a).state = .written ∧ (s.mem.cells a).word ≠ v) := by
       rintro ⟨hw, hne⟩
@@ -240,7 +294,7 @@ theorem put_look (hpl : Placed ExecuteMem.code k) (hC : MemConflictSpec c.rt c.S
     set s1 : LS := { s with mem := s.mem.setCell a { s.mem.cells a with word := v, state := .written } }
       with hs1
     have hreg1 : ∀ x ∈ P.rs, reg st1.data x = reg m x := fun x hx ↦
-      keeps_regM hm1 hk ((hreg _ hmrR).trans hmr) hx
+      keeps_regM hm1 hk (hmrK fun _ hx' ↦ List.mem_append_left _ hx') hx
     have hst1 : PutSt c hl s0 L m0 P.rs m1 s1 st1.data :=
       ⟨h.on0, hon1, Step.trans h.on0 h.on h.step hstep1, h.keeps.trans (KeepsLocals.of_true kl1),
         h.same, fun x hx ↦ (hreg1 x hx).trans (h.regs x hx),
@@ -256,7 +310,7 @@ theorem put_look (hpl : Placed ExecuteMem.code k) (hC : MemConflictSpec c.rt c.S
         decide ((s.mem.cells a).state = .linked) := by
       rw [show reg st1.data P.lk = x.eval env from hm1.regs _ _ hx, lk_eval hld28 hsc hlk hx]
       exact decide_eq_decide.mpr (E3.Set.stateCode_eq_one _)
-    refine ev_at hpc1 (put_after hpl hSp hW hst1 ha hrr hmr hv hlk' ?_)
+    refine ev_at hpc1 (put_after hpl hSp hW hst1 ha hrr (memAt_spec hm1 hmA hpre) hv hlk' ?_)
     rw [put_store s.mem hlt hnot]
     by_cases hl2 : (s.mem.cells a).state = .linked
     · simp only [hl2, ↓reduceIte, decide_true]; rfl
@@ -266,9 +320,10 @@ omit [Host] in
 /-- `growOk`, as propositions. -/
 theorem growOk_spec {P : PutCode} {hl : Bool} {S : SState} (h : growOk P hl S = true) :
     writesWithin S [(0, 0, 8)] = true ∧ frameFree hl [] [(0, 0, 8)] = true ∧
-      S.reg .rsp = some (.ptr 0 0) ∧ S.reg .rdi = some (.reg P.mr) ∧
-      S.reg .rsi = some (.reg P.r) ∧ keepsRegs (P.rs ++ P.rl) S = true := by
-  simp only [growOk, Bool.and_eq_true, beq_iff_eq] at h
+      S.reg .rsp = some (.ptr 0 0) ∧
+      (S.reg .rdi = some (.ptr 2 0) ∨ (P.mrPre = true ∧ S.reg .rdi = some (.reg P.mr))) ∧
+      S.reg .rsi = some P.r ∧ keepsRegs (P.rs ++ P.rl) S = true := by
+  simp only [growOk, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at h
   obtain ⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩ := h
   exact ⟨h1, h2, h3, h4, h5, h6⟩
 
@@ -279,14 +334,15 @@ theorem put_growCall (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S
     {P : PutCode} (hW : PutWalks P hl)
     {s0 s : LS} {m0 m1 : MachineData} (h : PutSt c hl s0 L m0 P.rs m1 s m1) {a : Nat} {v : E}
     (ha : a < maxCells) (hge : s.mem.used ≤ a)
-    (hr : reg m1 P.r = BitVec.ofNat 64 a) (hrr : reg m1 P.rr = BitVec.ofNat 64 a)
-    (hmr : reg m1 P.mr = c.ma) (hv : WordE m1.dmem (c.slot P.q) v)
+    (hr : P.r.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 a)
+    (hrr : P.rr.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 a)
+    (hmr : P.mrPre = true → reg m1 P.mr = c.ma) (hv : WordE m1.dmem (c.slot P.q) v)
     (he0 : P.e0.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c0.lane.toNat)
     (he8 : P.e8.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c1.lane.toNat)
     (he16 : P.e16.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c2.lane.toNat) :
     Eventually (step1 Host.exe) (PutPost c k hl s0 L m0 P m1 s a v)
       ⟨m1, Host.addrOf (k + P.iG)⟩ := by
-  obtain ⟨hmrR, hrR, -, -, -, -, -, -, hcs, -⟩ := PutCode.wf_spec hW.wf
+  obtain ⟨-, hrR, -, -, -, -, -, -, -, hcs, -⟩ := PutCode.wf_spec hW.wf
   obtain ⟨SG, hwG, hcG⟩ := hW.grow
   obtain ⟨SGR, hwGR, hcGR⟩ := hW.growRet
   have ha32 : a < 2 ^ 32 := by unfold maxCells at ha; omega
@@ -299,11 +355,17 @@ theorem put_growCall (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S
       (fun _ h ↦ absurd h List.not_mem_nil)
   obtain ⟨hw1, hff1, hrsp1, hrdi1, hrsi1, hk1⟩ := growOk_spec hcG
   refine walk_then hpl hwG hwf ⟨rfl, trivial⟩ rfl hm ⟨fun st1 ⟨hm1, _, hpc1⟩ ↦ ?_, trivial⟩
-  have hrdi : reg st1.data .rdi = c.ma := (hm1.regs .rdi _ hrdi1).trans hmr
+  have hb2 : (c.env m1 [] [] (Host.addrOf (k + P.jG)).toBitVec).regions[2]? =
+    some (c.ma, memBytes) := rfl
+  have hrdi : reg st1.data .rdi = c.ma := by
+    rcases hrdi1 with h1 | ⟨hp, h1⟩
+    · exact (hm1.regs .rdi _ h1).trans ((eval_ptr hb2 0).trans (BitVec.add_zero _))
+    · exact (hm1.regs .rdi _ h1).trans (hmr hp)
+  have hrJ : P.r.eval (c.env m1 [] [] (Host.addrOf (k + P.jG)).toBitVec) =
+      P.r.eval (c.env m1 [] [] 0) :=
+    laneSym_eval hrR (fun _ _ ↦ rfl) (fun _ _ _ ↦ rfl) h.on.frame_noWrap
   have hrsiN : (reg st1.data .rsi).toNat = a := by
-    rw [show reg st1.data .rsi = _ from hm1.regs .rsi _ hrsi1]
-    show (reg m1 P.r).toNat = a
-    rw [hr, E1.toNat_ofNat_lt (by omega)]
+    rw [hm1.regs .rsi _ hrsi1, hrJ, hr, E1.toNat_ofNat_lt (by omega)]
   refine memCallE h.on hwf hm1 hrsp1 hw1 hff1 hpc1 (hG s.σ s.hm s.mem s.tb)
     (fun _ _ _ _ hP ↦ ⟨by rw [hrdi]; exact hP, by rw [hrsiN]; exact ha32, by rw [hrsiN]; exact hge⟩)
     (ret' := fun x' eb _ _ ↦ x' = s.mem.grow a ∧ eb = []) (Wc := fun _ ↦ False)

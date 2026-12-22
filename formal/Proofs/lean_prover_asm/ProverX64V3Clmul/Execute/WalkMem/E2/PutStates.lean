@@ -171,10 +171,11 @@ def laneSymOk (P : PutCode) : Sym → Bool
       decide (o + 8 ≤ frameBytes)
   | _ => false
 
-/-- The registers of the `Mem` at a continuation: the `Mem`'s pointer, or `mr` kept by every walk. -/
-def memRegs (P : PutCode) (S : SState) : Bool :=
+/-- The registers of the `Mem` at a continuation: the `Mem`'s pointer, or `mr` kept since the
+walk's start, where `kept` says `mr` holds the `Mem` there. -/
+def memRegs (P : PutCode) (kept : Bool) (S : SState) : Bool :=
   P.rm.all fun x ↦ S.reg x == some (.ptr 2 0) ||
-    (S.reg x == some (.reg x) && decide (x = P.mr) && memR P.mr (P.rs))
+    (S.reg x == some (.reg x) && decide (x = P.mr) && kept)
 
 /-- The state keeps the registers `rs`, or holds the `Mem`'s pointer in `mr` (the lookup's state
 `lookS` sets `mr` to it). -/
@@ -250,7 +251,8 @@ def stagedOk (P : PutCode) (hl : Bool) (o : Nat) (S : SState) : Bool :=
 def afterLeafOk (P : PutCode) (hl : Bool) (lf : Leaf) : Bool :=
   (isStop lf (.call memSpreadLabel P.jS) && hasC lf.conds (linkC P.lk, true) && errCallOk P hl lf.S &&
     lf.S.mem == [⟨0, 0, 8, .retAddr⟩]) ||
-  (isStop lf (.at P.iN) && hasC lf.conds (linkC P.lk, false) && quietLeaf P.rs lf.S && memRegs P lf.S)
+  (isStop lf (.at P.iN) && hasC lf.conds (linkC P.lk, false) && quietLeaf P.rs lf.S &&
+    memRegs P true lf.S)
 
 /-- **Back from `Mem::conflict`**: its `Ok`, never; else the error staged at `464(%rsp)`, then
 `iSt`. -/
@@ -258,18 +260,21 @@ def confRetOk (P : PutCode) (hl : Bool) (lf : Leaf) : Bool :=
   (isStop lf (.at P.iCok) && hasC lf.conds (okC, true)) ||
   (isStop lf (.at P.iSt) && stagedOk P hl 472 lf.S)
 
-/-- **Back from `Mem::spread`**: its `Ok`, the continuation `iN2`; else the error staged at
-`752(%rsp)`, then `iE`. -/
+/-- **Back from `Mem::spread`**: its `Ok`, the continuation `iN2` (`mr` holds the `Mem` there if
+the call kept it, `mr` in `rs`); else the error staged at `752(%rsp)`, then `iE`. -/
 def spreadRetOk (P : PutCode) (hl : Bool) (lf : Leaf) : Bool :=
   (isStop lf (.at P.iN2) && (hasC lf.conds (okC, true) || hasC lf.conds (.not okC, false)) &&
-    quietLeaf P.rs lf.S && memRegs P lf.S) ||
+    quietLeaf P.rs lf.S && memRegs P (memR P.mr P.rs) lf.S) ||
   (isStop lf (.at P.iE) && (hasC lf.conds (okC, false) || hasC lf.conds (.not okC, true)) &&
     stagedOk P hl 760 lf.S)
 
-/-- **The put's registers and slot**: the lookup's and the calls' registers kept as they need,
-the word's slot past `144(%rsp)`'s result and in the frame, its lanes' comparands well formed. -/
+/-- **The put's registers and slot**: the lookup's and the calls' registers kept as they need (`mr`
+kept exactly when the lookup takes the `Mem` there, `mrPre`), the aligned offsets `16`-aligned
+slots in the frame, the word's slot past `144(%rsp)`'s result and in the frame, its lanes'
+comparands well formed. -/
 def PutCode.wf (P : PutCode) : Bool :=
-  (!P.mrPre || memR P.mr (P.rs ++ P.rl)) && laneSymOk P P.r && rrSymOk P P.rr &&
+  (if P.mrPre then memR P.mr (P.rs ++ P.rl) else !memR P.mr (P.rs ++ P.rl)) &&
+    laneSymOk P P.r && rrSymOk P P.rr &&
     P.al.all (fun o ↦ decide (o % 16 = 8) && decide (o ≤ frameBytes)) &&
     decide (248 ≤ P.q) && decide (P.q + 32 ≤ frameBytes) &&
     laneSymOk P P.e0 && laneSymOk P P.e8 && laneSymOk P P.e16 &&
