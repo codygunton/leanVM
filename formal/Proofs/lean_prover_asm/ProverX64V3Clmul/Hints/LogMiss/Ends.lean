@@ -35,6 +35,21 @@ structure At [Host] (k : Nat) (c : Call) (σ : RtState) (h : GPowHdr) (t : GPow)
   df : st.data.df = false
   cr : Carry c σ h t tb st.data
 
+/-- **A state of the run's tail**, after RBX is overwritten (`b12` on): `At` but RBX. -/
+structure AtT [Host] (k : Nat) (c : Call) (σ : RtState) (h : GPowHdr) (t : GPow)
+    (tb : Option GPowHdr) (o : Nat) (st : MachineState) : Prop where
+  pc : st.pc = Host.addrOf (k + o)
+  rsp : rspOf st.data = c.F + 8#64
+  r12 : reg st.data .r12 = reg c.m0 .r12
+  r13 : reg st.data .r13 = reg c.m0 .r13
+  df : st.data.df = false
+  cr : Carry c σ h t tb st.data
+
+theorem At.tail [Host] {k : Nat} {c : Call} {σ : RtState} {h : GPowHdr} {t : GPow}
+    {tb : Option GPowHdr} {o : Nat} {st : MachineState} (ha : At k c σ h t tb o st) :
+    AtT k c σ h t tb o st :=
+  ⟨ha.pc, ha.rsp, ha.r12, ha.r13, ha.df, ha.cr⟩
+
 end
 
 public section
@@ -255,7 +270,7 @@ theorem callFind (C : Ctx c) (hfind : FindSpec c.rt (c.S + 32))
 /-- **`b15`**: the pops and `ret` to the caller, the callee-saved registers restored. -/
 theorem exit15 (hp : Placed code k) (hdk : DfKept) (C : Ctx c) {σ : RtState} {h : GPowHdr}
     {t : GPow} {tb : Option GPowHdr} {R : MachineState → Prop} {st : MachineState}
-    (hst : At k c σ h t tb b15Offset st)
+    (hst : AtT k c σ h t tb b15Offset st)
     (cont : ∀ st', st'.pc = retOf c.m0 → rspOf st'.data = rspOf c.m0 + 8#64 →
       (∀ r, calleeSaved r = true → st'.data.regs.get64 r = c.m0.regs.get64 r) →
       st'.data.dmem = st.data.dmem → st'.data.df = false →
