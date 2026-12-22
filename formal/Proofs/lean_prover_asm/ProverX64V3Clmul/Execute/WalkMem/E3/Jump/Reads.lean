@@ -59,13 +59,14 @@ theorem read_c (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
     wordAt_keep hpre.iter.2.2.2.1 fun p hp ↦ hR.keeps p (.inr (.inl (.inr (.inr (.inr (.inl hp))))))
   have hk0 : KeepsSlots c m0 m := fun p hp ↦ hR.keeps p (.inl hp)
   -- The store leaves' facts.
-  have store : ∀ S, (∃ lf ∈ _, lf.S = S ∧ lf.stop ≠ .at 8083) →
+  have store : ∀ lv : List Leaf, run code jt [3841, 3844, 3850, 8083] 3811 (E4.Deref.sCell .r15) = some lv →
+      ∀ S, (∃ lf ∈ lv, lf.S = S ∧ lf.stop ≠ .at 8083) →
       (∀ q ∈ [((.r12 : Reg64), (.load 6 16 8 : Sym)), (.r15, .load 6 8 8), (.rbx, .reg .rbx),
         (.r14, .reg .r14)], S.reg q.1 = some q.2) ∧
       (∀ w ∈ [((56 : Nat), (.load 6 24 4 : Sym)), (104, .load 6 0 8)], ∀ i < 8,
         findWrite 0 (w.1 + i) S.mem = some (w.2, i)) := by
-    rintro S ⟨lf, hlf, rfl, hst⟩
-    have hb := (rdC _ wR1).2 lf hlf hst
+    rintro lv hw S ⟨lf, hlf, rfl, hst⟩
+    have hb := (rdC _ hw).2 lf hlf hst
     simp only [storeC, Bool.and_eq_true] at hb
     exact ⟨leafRegs_spec hb.1, leafSpills_spec hb.2⟩
   refine hon.read_cell hpl hg hgo hbaby ha32 hcnt haS (r := .r15) (by decide) (rs := rsC)
@@ -74,12 +75,12 @@ theorem read_c (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
     (fun st h ↦ .done _ (.inr h)) ?_
   · -- The push's slot: `ac`, R14 through the store and the ensure.
     intro hm' m1' S m1 m' ex ret hlS hmS hrs _ _ hk _
-    have hsR := (store S hlS).1
+    have hsR := (store _ wR1 S hlS).1
     exact trunc_eval ((hk .r14 (by decide)).trans ((reg_kept hmS (hsR (.r14, .reg .r14) (by decide))).trans
       ((hrs .r14 (by decide)).trans h14))) ha32
   intro st' s' hm' m1' m1 S hpc' hmem hr hks hes hrh hhk hon' hstep hkeep hlS hmS hloads hrs hfr
     hfr1 hkr hrm hfa
-  obtain ⟨hsR, hsW⟩ := store S hlS
+  obtain ⟨hsR, hsW⟩ := store _ wR1 S hlS
   obtain ⟨l0, l8, l16, l24⟩ := hloads
   set env1 := c.env m1' (E3.cellEx hm' a) [5] 0 with henv1
   have hb0 : env1.regions[0]? = some (c.R - 8#64, frameBytes) := rfl
@@ -158,13 +159,14 @@ theorem read_d (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
       (by have := Xor.counts_le_read hop.cnt.1 (s0.r.fp + oc); have := hop.cnt.2.1; omega) (by decide)
       hop.cnt.2.2.2 a
   have haS : aD.eval (c.env m [] [] 0) = BitVec.ofNat 64 a := trunc_eval hA.rbx ha32
-  have store : ∀ S, (∃ lf ∈ _, lf.S = S ∧ lf.stop ≠ .at 8083) →
+  have store : ∀ lv : List Leaf, run code jt [3888, 3891, 3897, 8083] 3857 (E4.Deref.sCell .r15) = some lv →
+      ∀ S, (∃ lf ∈ lv, lf.S = S ∧ lf.stop ≠ .at 8083) →
       (∀ q ∈ [((.rbp : Reg64), (.load 6 0 8 : Sym)), (.r12, .load 6 16 8), (.r15, .load 6 8 8),
         (.rbx, .reg .rbx)], S.reg q.1 = some q.2) ∧
       (∀ w ∈ [((456 : Nat), (.load 6 24 4 : Sym))], ∀ i < 8,
         findWrite 0 (w.1 + i) S.mem = some (w.2, i)) := by
-    rintro S ⟨lf, hlf, rfl, hst⟩
-    have hb := (rdD _ wR2).2 lf hlf hst
+    rintro lv hw S ⟨lf, hlf, rfl, hst⟩
+    have hb := (rdD _ hw).2 lf hlf hst
     simp only [storeD, Bool.and_eq_true] at hb
     exact ⟨leafRegs_spec hb.1, leafSpills_spec hb.2⟩
   refine hon.read_cell hpl hg hgo hbaby ha32 hcnt haS (r := .r15) (by decide) (rs := rsD)
@@ -173,12 +175,12 @@ theorem read_d (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
     pushD.1 wP2 pushD.2 ?_ (fun st h ↦ .done _ (.inr h)) ?_
   · -- The push's slot: `ad`, RBX through the store and the ensure.
     intro hm' m1' S m1 m' ex ret hlS hmS hrs _ _ hk _
-    have hsR := (store S hlS).1
+    have hsR := (store _ wR2 S hlS).1
     exact trunc_eval ((hk .rbx (by decide)).trans ((reg_kept hmS (hsR (.rbx, .reg .rbx)
       (by decide))).trans ((hrs .rbx (by decide)).trans hA.rbx))) ha32
   intro st' s' hm' m1' m1 S hpc' hmem hr hks hes hrh hhk hon' hstep hkeep hlS hmS hloads hrs hfr
     hfr1 hkr hrm hfa
-  obtain ⟨hsR, hsW⟩ := store S hlS
+  obtain ⟨hsR, hsW⟩ := store _ wR2 S hlS
   obtain ⟨l0, l8, l16, l24⟩ := hloads
   set env1 := c.env m1' (E3.cellEx hm' a) [5] 0 with henv1
   have hb0 : env1.regions[0]? = some (c.R - 8#64, frameBytes) := rfl
@@ -264,13 +266,14 @@ theorem read_f (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
     have := E3.wordAt_low (n := 4) (m := 4) hA.w112
     rwa [Nat.mod_eq_of_lt (by omega)] at this
   have haS : aF.eval (c.env m [] [] 0) = BitVec.ofNat 64 a := E3.slot_load (o := 112) w112'
-  have store : ∀ S, (∃ lf ∈ _, lf.S = S ∧ lf.stop ≠ .at 8083) →
+  have store : ∀ lv : List Leaf, run code jt [3935, 3938, 3945, 8083] 3905 (E4.Deref.sCell .r15) = some lv →
+      ∀ S, (∃ lf ∈ lv, lf.S = S ∧ lf.stop ≠ .at 8083) →
       (∀ q ∈ [((.rbx : Reg64), (.load 6 8 8 : Sym)), (.r15, .load 6 16 8), (.r12, .load 6 24 4),
         (.rbp, .reg .rbp)], S.reg q.1 = some q.2) ∧
       (∀ w ∈ [((136 : Nat), (.load 6 0 8 : Sym))], ∀ i < 8,
         findWrite 0 (w.1 + i) S.mem = some (w.2, i)) := by
-    rintro S ⟨lf, hlf, rfl, hst⟩
-    have hb := (rdF _ wR3).2 lf hlf hst
+    rintro lv hw S ⟨lf, hlf, rfl, hst⟩
+    have hb := (rdF _ hw).2 lf hlf hst
     simp only [storeF, Bool.and_eq_true] at hb
     exact ⟨leafRegs_spec hb.1, leafSpills_spec hb.2⟩
   have hm0 : Match (c.env m [] [] 0) sNone m :=
@@ -286,7 +289,7 @@ theorem read_f (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
     exact truncS_eval (E3.slot_load (o := 112) hW) ha32
   intro st' s' hm' m1' m1 S hpc' hmem hr hks hes hrh hhk hon' hstep hkeep hlS hmS hloads hrs hfr
     hfr1 hkr hrm hfa
-  obtain ⟨hsR, hsW⟩ := store S hlS
+  obtain ⟨hsR, hsW⟩ := store _ wR3 S hlS
   obtain ⟨l0, l8, l16, l24⟩ := hloads
   set env1 := c.env m1' (E3.cellEx hm' a) [5] 0 with henv1
   have hb0 : env1.regions[0]? = some (c.R - 8#64, frameBytes) := rfl
