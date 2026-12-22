@@ -87,11 +87,11 @@ theorem pageC_eval {r : Reg64} (h : env.regs r = BitVec.ofNat 64 a) (ha : a < 2 
     E1.toNat_ofNat_lt hp, E1.toNat_ofNat_lt hn64]
 
 omit [Host] in
-/-- A cell's lane against the word's lane at a frame slot. -/
-theorem lane2_eval {off o w w' : Nat} (h : env.load 6 off 8 = BitVec.ofNat 64 w)
-    (h' : env.load 0 o 8 = BitVec.ofNat 64 w') (hw : w < 2 ^ 64) (hw' : w' < 2 ^ 64) :
-    (SBool.cmp .eq .W64 (.load 6 off 8) (.load 0 o 8)).eval env = decide (w = w') := by
-  show CmpOp.apply .eq .W64 (env.load 6 off 8) (env.load 0 o 8) = _
+/-- A cell's lane against the word's lane `t`. -/
+theorem lane2_eval {off w w' : Nat} {t : Sym} (h : env.load 6 off 8 = BitVec.ofNat 64 w)
+    (h' : t.eval env = BitVec.ofNat 64 w') (hw : w < 2 ^ 64) (hw' : w' < 2 ^ 64) :
+    (SBool.cmp .eq .W64 (.load 6 off 8) t).eval env = decide (w = w') := by
+  show CmpOp.apply .eq .W64 (env.load 6 off 8) (t.eval env) = _
   rw [h, h']
   simp only [CmpOp.apply, low, Width.bits, BitVec.setWidth_eq]
   rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff]

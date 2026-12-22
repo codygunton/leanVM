@@ -161,7 +161,7 @@ theorem cell_read {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0)
     (hwG : NativeRustcX64.Sym.run ExecuteMem.code jt cG (jG + 1) sNone = some lvG)
     (hkG : growLeaves ro jP lvG = true)
     (hwP : NativeRustcX64.Sym.run ExecuteMem.code jt cP jP (sPut ro) = some lvP)
-    (hkP : putLeaves ri jSp jCf lvP = true)
+    (hkP : putLeaves cellKind ri jSp jCf lvP = true)
     (hwSp : NativeRustcX64.Sym.run ExecuteMem.code jt [] jSp sNone =
       some [⟨[], Ssp, .call memSpreadLabel iSp⟩]) (hSsp : callLeaf Ssp = true)
     (hwS : NativeRustcX64.Sym.run ExecuteMem.code jt cS iSp sNone = some lvS)

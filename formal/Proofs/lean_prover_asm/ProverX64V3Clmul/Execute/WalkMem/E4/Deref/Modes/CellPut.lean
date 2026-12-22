@@ -22,13 +22,14 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.Tra
 open ProverX64V3Clmul.Execute.ExecuteMem ProverX64V3Clmul.Execute.WalkMem
 open ProverX64V3Clmul.Execute.SegRun (CellAt cellAddr pageCells cellBytes stateCode ErrAt walkResBytes)
 open ProverX64V3Clmul.Execute.SegWalk (NewErrAt errBytes u32Arg WordE)
-open ProverX64V3Clmul.Execute.WalkMem.E3.Set (lkRcx state_eval lkRcx_eval stateCode_lt stateCode_eq_two
+open ProverX64V3Clmul.Execute.WalkMem.E3.Set (state_eval low8_replaceLow stateCode_lt stateCode_eq_two
   stateCode_eq_one word_eq out_free slots_of_out out_not_local not_out KeepsLocals.slots
   KeepsSlots.trans newErr_pos)
 open ProverX64V3Clmul.Hints (GPowHdr inRange_off0)
 open ProverAsm.Model.Execute (maxCells Cell CellState Mem derefMode Fault)
 open ProverAsm.Model.Hints (GPow)
 open LeanVM.Parameters (E K)
+open LeanVM.Semantics (DerefMode)
 
 @[expose] public section
 
@@ -97,44 +98,54 @@ theorem cSt_eval {n : Nat} (h : env.load 6 28 1 = BitVec.ofNat 64 n) (hn : n < 2
   rw [state_eval h hn (by decide)]
 
 /-- A lane's test. -/
-theorem cLane_eval {off o w w' : Nat} (h : env.load 6 off 8 = BitVec.ofNat 64 w)
-    (h' : env.load 0 o 8 = BitVec.ofNat 64 w') (hw : w < 2 ^ 64) (hw' : w' < 2 ^ 64) (b : Bool) :
-    (cLane off o b).1.eval env = !decide (w = w') := by
-  show (!(SBool.cmp .eq .W64 (.load 6 off 8) (.load 0 o 8)).eval env) = _
+theorem cLane_eval {off w w' : Nat} {t : Sym} (h : env.load 6 off 8 = BitVec.ofNat 64 w)
+    (h' : t.eval env = BitVec.ofNat 64 w') (hw : w < 2 ^ 64) (hw' : w' < 2 ^ 64) (b : Bool) :
+    (cLane off t b).1.eval env = !decide (w = w') := by
+  show (!(SBool.cmp .eq .W64 (.load 6 off 8) t).eval env) = _
   rw [lane2_eval h h' hw hw']
 
-/-- The linked test. -/
-theorem cLink_eval {n : Nat} (h : env.load 6 28 1 = BitVec.ofNat 64 n) (hn : n < 256) (b : Bool) :
-    (cLink b).1.eval env = !decide (n = 1) := by
-  show (!(CmpOp.apply .eq .W8 (lkRcx.eval env) (BitVec.ofNat 64 1))) = _
-  rw [lkRcx_eval h hn]
+/-- The linked test, whatever the merge's target `x`. -/
+theorem cLink_eval {n : Nat} (h : env.load 6 28 1 = BitVec.ofNat 64 n) (hn : n < 256) (x : Sym)
+    (b : Bool) : (cLink x b).1.eval env = !decide (n = 1) := by
+  have hc := state_eval h hn (v := 1) (by decide)
+  show (!(low .W8 (BinOp.apply .merge .W8 _ _) == low .W8 (BitVec.ofNat 64 1))) = _
+  simp only [BinOp.apply, low, Width.bits, low8_replaceLow]
+  rw [← hc]
+  show (!(BitVec.setWidth 8 (if SBool.eval env _ then BitVec.ofNat 64 1 else BitVec.ofNat 64 0) ==
+    BitVec.setWidth 8 (BitVec.ofNat 64 1))) = _
+  cases SBool.eval env _ <;> rfl
 
-/-- **The cell and the word, as the put reads them**: the cell's state and lanes, the word's lanes at
-`1024(%rsp)`. -/
-structure PutVals (env : Env) (x : Cell) (v : E) : Prop where
+/-- **The word's lanes as the put reads them** (`t`, a `PutKind`'s `lanes`): `v`'s. -/
+abbrev LanesAre (env : Env) (t : Sym × Sym × Sym) (v : E) : Prop :=
+  t.1.eval env = BitVec.ofNat 64 v.c0.lane.toNat ∧ t.2.1.eval env = BitVec.ofNat 64 v.c1.lane.toNat ∧
+    t.2.2.eval env = BitVec.ofNat 64 v.c2.lane.toNat
+
+/-- **The cell and the word, as the put reads them**: the cell's state and lanes, the word's lanes
+`t`. -/
+structure PutVals (env : Env) (t : Sym × Sym × Sym) (x : Cell) (v : E) : Prop where
   st : env.load 6 28 1 = BitVec.ofNat 64 (stateCode x.state)
   c0 : env.load 6 0 8 = BitVec.ofNat 64 x.word.c0.lane.toNat
   c1 : env.load 6 8 8 = BitVec.ofNat 64 x.word.c1.lane.toNat
   c2 : env.load 6 16 8 = BitVec.ofNat 64 x.word.c2.lane.toNat
-  v0 : env.load 0 1032 8 = BitVec.ofNat 64 v.c0.lane.toNat
-  v1 : env.load 0 1040 8 = BitVec.ofNat 64 v.c1.lane.toNat
-  v2 : env.load 0 1048 8 = BitVec.ofNat 64 v.c2.lane.toNat
+  v : LanesAre env t v
 
-theorem PutVals.lane0 {x : Cell} {v : E} (P : PutVals env x v) (b : Bool) :
-    (cLane 0 1032 b).1.eval env = !decide (x.word.c0.lane.toNat = v.c0.lane.toNat) :=
-  cLane_eval P.c0 P.v0 (UInt64.toNat_lt _) (UInt64.toNat_lt _) b
+variable {t : Sym × Sym × Sym}
 
-theorem PutVals.lane1 {x : Cell} {v : E} (P : PutVals env x v) (b : Bool) :
-    (cLane 8 1040 b).1.eval env = !decide (x.word.c1.lane.toNat = v.c1.lane.toNat) :=
-  cLane_eval P.c1 P.v1 (UInt64.toNat_lt _) (UInt64.toNat_lt _) b
+theorem PutVals.lane0 {x : Cell} {v : E} (P : PutVals env t x v) (b : Bool) :
+    (cLane 0 t.1 b).1.eval env = !decide (x.word.c0.lane.toNat = v.c0.lane.toNat) :=
+  cLane_eval P.c0 P.v.1 (UInt64.toNat_lt _) (UInt64.toNat_lt _) b
 
-theorem PutVals.lane2 {x : Cell} {v : E} (P : PutVals env x v) (b : Bool) :
-    (cLane 16 1048 b).1.eval env = !decide (x.word.c2.lane.toNat = v.c2.lane.toNat) :=
-  cLane_eval P.c2 P.v2 (UInt64.toNat_lt _) (UInt64.toNat_lt _) b
+theorem PutVals.lane1 {x : Cell} {v : E} (P : PutVals env t x v) (b : Bool) :
+    (cLane 8 t.2.1 b).1.eval env = !decide (x.word.c1.lane.toNat = v.c1.lane.toNat) :=
+  cLane_eval P.c1 P.v.2.1 (UInt64.toNat_lt _) (UInt64.toNat_lt _) b
+
+theorem PutVals.lane2 {x : Cell} {v : E} (P : PutVals env t x v) (b : Bool) :
+    (cLane 16 t.2.2 b).1.eval env = !decide (x.word.c2.lane.toNat = v.c2.lane.toNat) :=
+  cLane_eval P.c2 P.v.2.2 (UInt64.toNat_lt _) (UInt64.toNat_lt _) b
 
 /-- **No conflict**: not written, or written with the word. -/
-theorem noConf_sem {x : Cell} {v : E} (P : PutVals env x v) (h : CondsOk env cs)
-    (hc : noConf cs = true) : ¬ (x.state = .written ∧ x.word ≠ v) := by
+theorem noConf_sem {x : Cell} {v : E} (P : PutVals env t x v) (h : CondsOk env cs)
+    (hc : noConf t cs = true) : ¬ (x.state = .written ∧ x.word ≠ v) := by
   rintro ⟨hw, hne⟩
   unfold noConf at hc
   rcases Bool.or_eq_true_iff.mp hc with h1 | h1
@@ -154,8 +165,8 @@ theorem noConf_sem {x : Cell} {v : E} (P : PutVals env x v) (h : CondsOk env cs)
     exact hne (word_eq e0 e8 e16)
 
 /-- **A conflict**: written with another word. -/
-theorem conf_sem {x : Cell} {v : E} (P : PutVals env x v) (h : CondsOk env cs)
-    (hc : conf cs = true) : x.state = .written ∧ x.word ≠ v := by
+theorem conf_sem {x : Cell} {v : E} (P : PutVals env t x v) (h : CondsOk env cs)
+    (hc : conf t cs = true) : x.state = .written ∧ x.word ≠ v := by
   unfold conf at hc
   simp only [Bool.and_eq_true, Bool.or_eq_true] at hc
   obtain ⟨hs, hl⟩ := hc
@@ -170,8 +181,8 @@ theorem conf_sem {x : Cell} {v : E} (P : PutVals env x v) (h : CondsOk env cs)
   · have := condC_of h h16; rw [P.lane2] at this; simp [cLane] at this
 
 /-- **Linked**, by CL. -/
-theorem link_sem {x : Cell} {v : E} (P : PutVals env x v) (h : CondsOk env cs) {b : Bool}
-    (hc : hasC cs (cLink b) = true) : (x.state = .linked ↔ b = false) := by
+theorem link_sem {x : Cell} {v : E} (P : PutVals env t x v) (h : CondsOk env cs) {lk : Sym}
+    {b : Bool} (hc : hasC cs (cLink lk b) = true) : (x.state = .linked ↔ b = false) := by
   have e := condC_of h hc
   rw [cLink_eval P.st (stateCode_lt _)] at e
   rw [← stateCode_eq_one]
@@ -461,15 +472,18 @@ theorem errCall_regs {ex : List Region} {ro : List Nat} {ret : BitVec 64} {S : S
     (hm.regs .rcx _ hcx).trans (ptr0_slot ov), hm.regs .r13 _ (hk .r13 (by simp)),
     hm.regs .r15 _ (hk .r15 (by simp))⟩
 
-/-- **The put** (`5007`: `a3`, R15; `5216`: `a2`, R13), from its cut: the cell `a` below `used` (R12
-its page, `ra` and `ri` the cell), the word `v` at `1024(%rsp)` and `1680(%rsp)`; stored and not
-linked: the bumps (`5246`); linked: `Mem::spread` (`jSp`); written with another word:
-`Mem::conflict` (`jCf`). The modes' end with `derefMode` the put's (`hmode`). -/
-theorem cell_put {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {st : MachineState}
-    (H : ModeRun c s0 L m0 o1 a2 a3 s st.data) {j jSp iSp jCf iCf : Nat} {ra ri : Reg64}
-    {cP cS cC c46 : List Nat} {lv lvS lvC lv46 : List Leaf} {Ssp Scf : SState}
-    (hw : NativeRustcX64.Sym.run ExecuteMem.code jt cP j (sPut ra) = some lv)
-    (hcls : putLeaves ri jSp jCf lv = true)
+/-- **A put** (`Machine::put(a, v)` inlined, laid out as `pk`), from its cut `j` in the state
+`S0`: the cell `a` below `used` (`ri` the cell), the word `v` at `1024(%rsp)` and
+`pk.ovS(%rsp)`, its lanes as the put compares them `pk.lanes`; stored and not linked: `pk.jOk`,
+on to the bumps by `hok`; linked: `Mem::spread` (`jSp`); written with another word:
+`Mem::conflict` (`jCf`); the bounds panic, a stop. The modes' end with `derefMode` the put's
+(`hmode`). -/
+theorem put_run {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {st : MachineState}
+    (H : ModeRun c s0 L m0 o1 a2 a3 s st.data) {j jSp iSp jCf iCf : Nat} {ri : Reg64}
+    {pk : PutKind} {S0 : SState}
+    {cP cS cC : List Nat} {lv lvS lvC : List Leaf} {Ssp Scf : SState}
+    (hw : NativeRustcX64.Sym.run ExecuteMem.code jt cP j S0 = some lv)
+    (hcls : putLeaves pk ri jSp jCf lv = true)
     (hwSp : NativeRustcX64.Sym.run ExecuteMem.code jt [] jSp sNone =
       some [⟨[], Ssp, .call memSpreadLabel iSp⟩]) (hSsp : callLeaf Ssp = true)
     (hwS : NativeRustcX64.Sym.run ExecuteMem.code jt cS iSp sNone = some lvS)
@@ -478,43 +492,45 @@ theorem cell_put {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) 
       some [⟨[], Scf, .call memConflictLabel iCf⟩]) (hScf : callLeaf Scf = true)
     (hwC : NativeRustcX64.Sym.run ExecuteMem.code jt cC iCf sNone = some lvC)
     (hkC : errLeaves (.load 0 152 8) lvC = true)
-    (hw46 : NativeRustcX64.Sym.run ExecuteMem.code jt c46 5246 sNone = some lv46)
-    (hk46 : okLeaves (.reg .rax) lv46 = true)
     (hpc : st.pc = Host.addrOf (k + j)) {a : Nat} (hlt : a < s.mem.used) (ha : a < 2 ^ 32)
-    (hra : reg st.data ra = BitVec.ofNat 64 a) (hri : reg st.data ri = BitVec.ofNat 64 a)
-    (h11 : reg st.data .r11 = c.ma) (h12 : reg st.data .r12 = BitVec.ofNat 64 (a / pageCells))
+    (hm : Match (c.env st.data (E3.cellEx s.hm a) [5] 0) S0 st.data)
+    (hri : reg st.data ri = BitVec.ofNat 64 a)
     (h13 : reg st.data .r13 = BitVec.ofNat 64 a2) (h15 : reg st.data .r15 = BitVec.ofNat 64 a3)
-    {v : E} (hv1 : WordE st.data.dmem (c.slot 1024) v) (hv2 : WordE st.data.dmem (c.slot 1680) v)
+    {v : E} (hv1 : WordE st.data.dmem (c.slot 1024) v)
+    (hv2 : WordE st.data.dmem (c.slot pk.ovS) v)
+    (hov : pk.ovS + 8 + 24 ≤ frameBytes ∧ 256 ≤ pk.ovS + 8)
+    (ht : LanesAre (c.env st.data (E3.cellEx s.hm a) [5] 0) pk.lanes v)
     (hconf : MemConflictSpec c.rt c.S) (hspread : MemSpreadSpec c.rt c.S) (hbaby : BabyBlocksPos)
-    {x : Mem GPow} (hmode : derefMode x s0.r a2 a3 .cell = s.mem.put a v) :
-    Eventually (step1 Host.exe) (ModesPost c k s0 L m0 o1 .cell a2 a3 x) st := by
+    {x : Mem GPow} {mode : DerefMode} (hmode : derefMode x s0.r a2 a3 mode = s.mem.put a v)
+    (hok : ∀ st' : MachineState, st'.pc = Host.addrOf (k + pk.jOk) →
+      ModeRun c s0 L m0 o1 a2 a3 { s with mem := stored s.mem a v } st'.data →
+      reg st'.data pk.okR.1 = pk.okR.2.eval (c.env st.data (E3.cellEx s.hm a) [5] 0) →
+      reg st'.data .r13 = BitVec.ofNat 64 a2 → reg st'.data .r15 = BitVec.ofNat 64 a3 →
+      (∀ st'' : MachineState, st''.pc = Host.addrOf (k + 5262) →
+        AtTail c s0 L m0 o1 a2 a3 { s with mem := stored s.mem a v } st''.data →
+        Eventually (step1 Host.exe) (ModesPost c k s0 L m0 o1 mode a2 a3 x) st'') →
+      Eventually (step1 Host.exe) (ModesPost c k s0 L m0 o1 mode a2 a3 x) st') :
+    Eventually (step1 Host.exe) (ModesPost c k s0 L m0 o1 mode a2 a3 x) st := by
   have hon := H.run.on
   have E := hon.cellEnv hlt 0
-  have hm := hon.putMatch hlt hra h11 h12
-  have hri' : (c.env st.data (E3.cellEx s.hm a) [5] 0).regs ri = BitVec.ofNat 64 a := hri
-  obtain ⟨w0, w8, w16⟩ := wordE_lanes hv1
-  have P : PutVals (c.env st.data (E3.cellEx s.hm a) [5] 0) (s.mem.cells a) v :=
-    ⟨E.state, E.l0, E.l8, E.l16, E3.slot_load (o := 1024) w0, E3.slot_load (o := 1024 + 8) w8,
-      E3.slot_load (o := 1024 + 16) w16⟩
+  have P : PutVals (c.env st.data (E3.cellEx s.hm a) [5] 0) pk.lanes (s.mem.cells a) v :=
+    ⟨E.state, E.l0, E.l8, E.l16, ht⟩
   have hex : (E3.cellEx s.hm a).map (·.2) = [8, 32] := rfl
   have hall := List.all_eq_true.mp hcls
   refine walk_cases hpl hw E.wf (fun lf hlf ↦ retOk_at (Bool.and_eq_true_iff.mp (hall lf hlf)).1)
     hpc hm fun lf hlf st' ⟨hm', hc, hpc'⟩ ↦ ?_
   have hk := (Bool.and_eq_true_iff.mp (hall lf hlf)).2
   simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hk
-  -- The word's second copy, at `1680(%rsp)`, kept by a store.
-  have keptE : storeLeaf lf.S → WordE st'.data.dmem (c.slot 1680) v := fun hS ↦
-    wordE_kept hon E.wf hm' hS.2.1 (by simp) (by decide) (fun j hj ↦ by
-      rw [hex]; simp only [List.mem_cons, List.not_mem_nil, or_false] at hj
-      rcases hj with rfl | rfl | rfl <;> decide) hv2
-  rcases hk with (⟨⟨⟨⟨⟨hst, hS⟩, hrax⟩, hkp⟩, hnc⟩, hl⟩ | ⟨⟨⟨⟨hst, hS⟩, hec⟩, hnc⟩, hl⟩) |
-    ⟨⟨⟨⟨hst, hmem⟩, hrsp⟩, hec⟩, hcf⟩
-  · -- Stored, not linked: the bumps.
+  -- The word's copy at `ovS(%rsp)`, kept by a store.
+  have keptE : storeLeaf lf.S → WordE st'.data.dmem (c.slot pk.ovS) v := fun hS ↦
+    wordE_kept hon E.wf hm' hS.2.1 (by simp) hov.1 (fun _ _ ↦ by rw [hex]; rfl) hv2
+  rcases hk with ((⟨⟨⟨⟨⟨hst, hS⟩, hokR⟩, hkp⟩, hnc⟩, hl⟩ | ⟨⟨⟨⟨hst, hS⟩, hec⟩, hnc⟩, hl⟩) |
+    ⟨⟨⟨⟨hst, hmem⟩, hrsp⟩, hec⟩, hcf⟩) | ⟨⟨hst, hmem⟩, hrsp⟩
+  · -- Stored, not linked: on to the bumps.
     have hput := put_store hlt (noConf_sem P hc hnc)
       (fun hlk ↦ absurd ((link_sem P hc hl).mp hlk) (by decide))
     rw [hst] at hpc'
-    refine retOk hpl (H.store h0 hlt hm' hS hv1) hw46 hk46 hpc'
-      (show reg st'.data .rax = _ from hm'.regs .rax _ hrax)
+    exact hok st' hpc' (H.store h0 hlt hm' hS hv1) (hm'.regs _ _ hokR)
       ((hm'.regs .r13 _ (hkp .r13 (by simp))).trans h13)
       ((hm'.regs .r15 _ (hkp .r15 (by simp))).trans h15)
       fun st'' hpc'' hT ↦ .done _ (.inl ⟨hpc'', _, hT, hmode.trans hput⟩)
@@ -523,7 +539,7 @@ theorem cell_put {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) 
     rw [hst] at hpc'
     have H' := H.store h0 hlt hm' hS hv1
     obtain ⟨hrdi, hrsi, hu, hrcx, k13, k15⟩ := errCall_regs hm' hec hri ha
-    refine H'.errCallE hpl h0 hwSp hSsp hpc' hrdi hrsi hu hrcx (ov := 1680) ⟨by decide, by decide⟩
+    refine H'.errCallE hpl h0 hwSp hSsp hpc' hrdi hrsi hu hrcx (ov := pk.ovS) hov
       (keptE hS) (hspread _ _ _ _ v)
       (fun m1 hrsi1 hu1 hpre hargs ↦ ⟨by rw [hrsi1]; exact hpre, by rw [hrsi1]; exact hargs⟩)
       (ret' := fun x' eb hm' m' ↦
@@ -580,6 +596,44 @@ theorem cell_put {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) 
       fun st3 hpc3 hon3 kl3 hlift herr ↦ .done _ (.inr (.inl ⟨KeepsSlots.trans hks2
         (KeepsLocals.slots kl3), hpc3, _, eb, _, hon3, hlift hstep2, herr, hfresh,
         hmode.trans hput⟩))
+  · -- The bounds panic: a stop.
+    rw [hst] at hpc'
+    have hww : writesWithin lf.S [] = true := by simp [writesWithin, hmem]
+    exact (H.leaf E.wf hm' hrsp hww (by decide) (by simp) rfl rfl).run.on.panic hpl wC8085
+      boundsCheck_stop hpc' ModesPost.stop
+
+/-- **The `Cell` put** (`5007`: `a3`, R15; `5216`: `a2`, R13), from its cut (`sPut ra`): the cell
+`a` below `used` (R12 its page, `ra` and `ri` the cell), the word `v` at `1024(%rsp)` and
+`1680(%rsp)`; `put_run`. -/
+theorem cell_put {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {st : MachineState}
+    (H : ModeRun c s0 L m0 o1 a2 a3 s st.data) {j jSp iSp jCf iCf : Nat} {ra ri : Reg64}
+    {cP cS cC c46 : List Nat} {lv lvS lvC lv46 : List Leaf} {Ssp Scf : SState}
+    (hw : NativeRustcX64.Sym.run ExecuteMem.code jt cP j (sPut ra) = some lv)
+    (hcls : putLeaves cellKind ri jSp jCf lv = true)
+    (hwSp : NativeRustcX64.Sym.run ExecuteMem.code jt [] jSp sNone =
+      some [⟨[], Ssp, .call memSpreadLabel iSp⟩]) (hSsp : callLeaf Ssp = true)
+    (hwS : NativeRustcX64.Sym.run ExecuteMem.code jt cS iSp sNone = some lvS)
+    (hkS : okLeaves (.load 0 152 8) lvS = true ∧ errLeaves (.load 0 152 8) lvS = true)
+    (hwCf : NativeRustcX64.Sym.run ExecuteMem.code jt [] jCf sNone =
+      some [⟨[], Scf, .call memConflictLabel iCf⟩]) (hScf : callLeaf Scf = true)
+    (hwC : NativeRustcX64.Sym.run ExecuteMem.code jt cC iCf sNone = some lvC)
+    (hkC : errLeaves (.load 0 152 8) lvC = true)
+    (hw46 : NativeRustcX64.Sym.run ExecuteMem.code jt c46 5246 sNone = some lv46)
+    (hk46 : okLeaves (.reg .rax) lv46 = true)
+    (hpc : st.pc = Host.addrOf (k + j)) {a : Nat} (hlt : a < s.mem.used) (ha : a < 2 ^ 32)
+    (hra : reg st.data ra = BitVec.ofNat 64 a) (hri : reg st.data ri = BitVec.ofNat 64 a)
+    (h11 : reg st.data .r11 = c.ma) (h12 : reg st.data .r12 = BitVec.ofNat 64 (a / pageCells))
+    (h13 : reg st.data .r13 = BitVec.ofNat 64 a2) (h15 : reg st.data .r15 = BitVec.ofNat 64 a3)
+    {v : E} (hv1 : WordE st.data.dmem (c.slot 1024) v) (hv2 : WordE st.data.dmem (c.slot 1680) v)
+    (hconf : MemConflictSpec c.rt c.S) (hspread : MemSpreadSpec c.rt c.S) (hbaby : BabyBlocksPos)
+    {x : Mem GPow} (hmode : derefMode x s0.r a2 a3 .cell = s.mem.put a v) :
+    Eventually (step1 Host.exe) (ModesPost c k s0 L m0 o1 .cell a2 a3 x) st := by
+  obtain ⟨w0, w8, w16⟩ := wordE_lanes hv1
+  exact put_run hpl h0 H hw hcls hwSp hSsp hwS hkS hwCf hScf hwC hkC hpc hlt ha
+    (H.run.on.putMatch hlt hra h11 h12) hri h13 h15 hv1 hv2 ⟨by decide, by decide⟩
+    ⟨E3.slot_load (o := 1024) w0, E3.slot_load (o := 1024 + 8) w8, E3.slot_load (o := 1024 + 16) w16⟩
+    hconf hspread hbaby hmode fun st' hpc' H' hrax h13' h15' cont ↦
+      retOk hpl H' hw46 hk46 hpc' hrax h13' h15' cont
 
 end
 

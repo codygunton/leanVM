@@ -32,7 +32,6 @@ namespace ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Modes
 
 open NativeRustcX64 NativeRustcX64.Sym
 open ProverX64V3Clmul.Execute.ExecuteMem ProverX64V3Clmul.Execute.WalkMem
-open ProverX64V3Clmul.Execute.WalkMem.E3.Set (lkRcx)
 
 set_option Elab.async false
 
@@ -165,35 +164,65 @@ def errLeaves (t : Sym) (lv : List Leaf) : Bool :=
 /-- The cell's state against `2` (written), as the put tests it. -/
 def cSt (b : Bool) : SBool × Bool := (.not (.cmp .eq .W8 (.un (.zext .W8) .W32 (.load 6 28 1)) (.lit 2)), b)
 
-/-- The cell's lane at `off` against the word's at region `0`'s `o`. -/
-def cLane (off o : Nat) (b : Bool) : SBool × Bool :=
-  (.not (.cmp .eq .W64 (.load 6 off 8) (.load 0 o 8)), b)
+/-- The cell's lane at `off` against the word's lane `t`. -/
+def cLane (off : Nat) (t : Sym) (b : Bool) : SBool × Bool :=
+  (.not (.cmp .eq .W64 (.load 6 off 8) t), b)
 
-/-- Whether the cell was linked (`lkRcx`, CL after the store). -/
-def cLink (b : Bool) : SBool × Bool := (.not (.cmp .eq .W8 lkRcx (.lit 1)), b)
+/-- The linked test's value: the low byte of a merge into `x` of the old state's `linked`
+(`lkRcx` for `x` the state, CL; `Pc`'s and `Fp`'s put merge into the cell's address, AL). -/
+def lkOf (x : Sym) : Sym :=
+  .bin .merge .W8 x
+    (.ite (.cmp .eq .W8 (.un (.zext .W8) .W32 (.load 6 28 1)) (.lit 1)) (.lit 1) (.lit 0))
 
-/-- The conditions say the cell is not written, or holds the word at `1024(%rsp)`. -/
-def noConf (cs : List (SBool × Bool)) : Bool :=
+/-- Whether the cell was linked. -/
+def cLink (x : Sym) (b : Bool) : SBool × Bool := (.not (.cmp .eq .W8 (lkOf x) (.lit 1)), b)
+
+/-- **How a put's code is laid out**: the word's lanes as it compares them (`lanes`), the merge
+its linked test reads (`lk`), where it goes stored and not linked (`jOk`, a register's value
+there `okR`), and the word's slot `Mem::spread` takes (`ovS`). -/
+structure PutKind where
+  lanes : Sym × Sym × Sym
+  lk : Sym
+  jOk : Nat
+  okR : Reg64 × Sym
+  ovS : Nat
+
+/-- `Cell`'s put (`5007`, `5216`): the word at `1024(%rsp)` (region `0`'s `1032`), CL; stored and
+not linked, the join `5246` with RAX `Ok`'s niche; the word for `Mem::spread` at `1680(%rsp)`. -/
+def cellKind : PutKind :=
+  ⟨(.load 0 1032 8, .load 0 1040 8, .load 0 1048 8), .un (.zext .W8) .W32 (.load 6 28 1), 5246,
+    (.rax, .lit nicheM), 1680⟩
+
+/-- `Pc`'s and `Fp`'s put (`5074`, `5143`): `g^k` at `112(%rsp)` (region `0`'s `120`), then `0`,
+`0`; AL; stored and not linked, the bumps (`5262`) with RSI the `Mem`; the word for
+`Mem::spread` at `1024(%rsp)`. -/
+def powKind : PutKind :=
+  ⟨(.load 0 120 8, .lit 0, .lit 0), cellOf 5 (.reg .r13), 5262, (.rsi, .ptr 2 0), 1024⟩
+
+/-- The conditions say the cell is not written, or holds the word whose lanes are `t`. -/
+def noConf (t : Sym × Sym × Sym) (cs : List (SBool × Bool)) : Bool :=
   hasC cs (cSt true) ||
-    (hasC cs (cLane 0 1032 false) && hasC cs (cLane 8 1040 false) &&
-      hasC cs (cLane 16 1048 false))
+    (hasC cs (cLane 0 t.1 false) && hasC cs (cLane 8 t.2.1 false) &&
+      hasC cs (cLane 16 t.2.2 false))
 
 /-- The conditions say the cell is written with another word. -/
-def conf (cs : List (SBool × Bool)) : Bool :=
-  hasC cs (cSt false) && (hasC cs (cLane 0 1032 true) ||
-    hasC cs (cLane 8 1040 true) || hasC cs (cLane 16 1048 true))
+def conf (t : Sym × Sym × Sym) (cs : List (SBool × Bool)) : Bool :=
+  hasC cs (cSt false) && (hasC cs (cLane 0 t.1 true) ||
+    hasC cs (cLane 8 t.2.1 true) || hasC cs (cLane 16 t.2.2 true))
 
-/-- **A put's leaves** (`5007`, `5216`), `ri` the cell's register for the calls: stored and not
-linked (the join `5246`, RAX `Ok`'s niche); stored and linked (`Mem::spread`'s call `jSp`, the
-word at `1680(%rsp)`); a conflict (`Mem::conflict`'s call `jCf`, no store). -/
-def putLeaves (ri : Reg64) (jSp jCf : Nat) (lv : List Leaf) : Bool :=
+/-- **A put's leaves** (`pk`), `ri` the cell's register for the calls: stored and not linked
+(`pk.jOk`); stored and linked (`Mem::spread`'s call `jSp`); a conflict (`Mem::conflict`'s call
+`jCf`, no store, the word at `1024(%rsp)`); or the bounds panic (`8085`), no store. -/
+def putLeaves (pk : PutKind) (ri : Reg64) (jSp jCf : Nat) (lv : List Leaf) : Bool :=
   lv.all fun lf ↦ atStop lf.stop && (
-    (lf.stop == .at 5246 && decide (storeLeaf lf.S) && lf.S.reg .rax == some (.lit nicheM) &&
-      decide (keeps lf.S [.r13, .r15]) && noConf lf.conds && hasC lf.conds (cLink true)) ||
-    (lf.stop == .at jSp && decide (storeLeaf lf.S) && decide (errCall lf.S ri 1680) &&
-      noConf lf.conds && hasC lf.conds (cLink false)) ||
+    (lf.stop == .at pk.jOk && decide (storeLeaf lf.S) && lf.S.reg pk.okR.1 == some pk.okR.2 &&
+      decide (keeps lf.S [.r13, .r15]) && noConf pk.lanes lf.conds &&
+      hasC lf.conds (cLink pk.lk true)) ||
+    (lf.stop == .at jSp && decide (storeLeaf lf.S) && decide (errCall lf.S ri pk.ovS) &&
+      noConf pk.lanes lf.conds && hasC lf.conds (cLink pk.lk false)) ||
     (lf.stop == .at jCf && lf.S.mem == [] && lf.S.reg .rsp == some (.ptr 0 8) &&
-      decide (errCall lf.S ri 1024) && conf lf.conds))
+      decide (errCall lf.S ri 1024) && conf pk.lanes lf.conds) ||
+    (lf.stop == .at 8085 && lf.S.mem == [] && lf.S.reg .rsp == some (.ptr 0 8)))
 
 /-! ## The reads' leaves -/
 
@@ -263,9 +292,9 @@ public theorem read_kinds :
 
 /-- The puts' leaves. -/
 public theorem put_kinds : (∀ lv, run code jt [5246, 5262, 7658, 5043, 5050, 5112, 5119, 5181, 5259, 6775, 6796, 6816, 6826, 6836, 6842, 6868, 6913, 6937, 6949, 6969, 8085, 8376] 5007 (sPut .r15) = some lv →
-      putLeaves .rbx 5043 6868 lv = true) ∧
+      putLeaves cellKind .rbx 5043 6868 lv = true) ∧
     (∀ lv, run code jt [5246, 5262, 7658, 5043, 5050, 5112, 5119, 5181, 5259, 6775, 6796, 6816, 6826, 6836, 6842, 6868, 6913, 6937, 6949, 6969, 8085, 8376] 5216 (sPut .r13) = some lv →
-      putLeaves .r14 6969 6913 lv = true) := by
+      putLeaves cellKind .r14 6969 6913 lv = true) := by
   refine ⟨fun lv h ↦ ?_, fun lv h ↦ ?_⟩
   · obtain rfl := Option.some.inj (w5007.symm.trans h); decide +kernel
   · obtain rfl := Option.some.inj (w5216.symm.trans h); decide +kernel
