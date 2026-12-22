@@ -530,8 +530,8 @@ bounds `bs` from the run `s` (at the first segment's start), on the plan `plan`:
   the shared reads (`Shared`);
 - every cell segment `c` reads holds `s`'s memory's;
 - what it reads (`WorkerR`) data memory, none of it the runtime's or on the stack, its regions
-  (`workerReads`) not wrapping; `emptyTable` holding the static empty group's address and zeros,
-  the constants their bytes (`workerConsts`), `Prediction::args`' 16-aligned, the static empty
+  (`workerReads`) not wrapping and apart from `TABLE`; `emptyTable` holding the static empty
+  group's address and zeros, the constants their bytes (`workerConsts`), `Prediction::args`' 16-aligned, the static empty
   group apart from the seeds' rehash's pool;
 - what it writes (`WorkerW`) data memory, not wrapping, apart from what it reads (`WorkerR`),
   the stack, the runtime's memory, its GOT slots and the live blocks but the pages; a segment's
@@ -598,6 +598,10 @@ structure WorkerPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (S
   rOk : ∀ q, WorkerR K s p bs E hc hd ha hp hs (reg m .rsi).toNat (reg m .rdx).toNat pg n q →
     (m.dmem.get? q).isSome ∧ ¬ σ.own q ∧ ¬ scratchRet m (S + workerFrame) q
   rNoWrap : ∀ r ∈ workerReads s p bs E hc hd ha hp hs n, NoWrap r.1 r.2
+  /-- Its regions (`workerReads`) apart from `TABLE` and the table built in it (`OffTable`): the
+  walk may write `TABLE`, and the worker reads these again after it. -/
+  readsTable : ∀ tb, Hints.DlogTableAt σ m.dmem tb →
+    Hints.OffTable tb (workerReads s p bs E hc hd ha hp hs n)
   empty : WordAt m.dmem (addrOf emptyTableLabel) 8 (addrOf emptyGroupLabel).toNat ∧
     WordAt m.dmem (addrOf emptyTableLabel + 8#64) 8 0 ∧
     WordAt m.dmem (addrOf emptyTableLabel + 16#64) 8 0 ∧
@@ -740,21 +744,28 @@ theorem SegRan.done {T : Type} [GPowTable T] [SharedGPowTable T] {K : WalkKit T}
   let ⟨r, h1, h2, h3, _, _, _⟩ := h
   ⟨r, h1, h2, h3⟩
 
-/-- **The worker's postcondition**: the runtime goes to `σ'`, memory changing only in what it writes
-(`WorkerW`), the runtime owning no byte it did not own but unmapped ones (the worker frees only
-blocks it took); each segment `c` of `lo..hi` ran (`SegRan`: `SegDone`, and output `c`, if `Some`,
-owns the new live blocks `bl c`); the other live blocks stay; the direction flag stays clear. -/
+/-- **The worker's postcondition**: `bounded_dlog`'s `TABLE` goes from its state `tb` at the entry
+to `tb'` (`DlogTableAt`, `TableStep`: kept if built, perhaps built); the runtime goes to `σ'`,
+memory changing only in what it writes (`WorkerW`) and `TABLE`'s memory (`TableMem tb'`), the
+runtime owning no byte it did not own but unmapped ones (the worker frees only blocks it took);
+each segment `c` of `lo..hi` ran (`SegRan`: `SegDone`, and output `c`, if `Some`, owns the new live
+blocks `bl c`); the other live blocks stay, and the blocks of the table built (`tableNew tb tb'`)
+are live too; the direction flag stays clear. -/
 def WorkerPost [Kraken.Labels] {T : Type} [GPowTable T] [SharedGPowTable T] (K : WalkKit T)
     (rt : Runtime) (S : Nat) (σ : RtState) (plan : Plan) (s : WalkState T) (p : Prediction Arg)
     (bs : List Nat) (E : WorkerEnv) (pg : Nat → BitVec 64) (n : Nat) (m m' : MachineData) :
     Prop :=
   let lo := (reg m .rsi).toNat
   let hi := (reg m .rdx).toNat
-  ∃ (σ' : RtState) (bl : Nat → List Region),
-    RtPost rt (S + workerFrame) σ σ' (WorkerW s p bs E.base lo hi pg n) m m' ∧ m'.df = false ∧
+  ∃ (σ' : RtState) (bl : Nat → List Region) (tb tb' : Option Hints.GPowHdr),
+    Hints.DlogTableAt σ m.dmem tb ∧ Hints.DlogTableAt σ' m'.dmem tb' ∧ Hints.TableStep tb tb' ∧
+    RtPost rt (S + workerFrame) σ σ'
+      (fun q ↦ WorkerW s p bs E.base lo hi pg n q ∨ Hints.TableMem tb' q) m m' ∧
+    m'.df = false ∧
     (∀ q, σ'.own q → σ.own q ∨ (m.dmem.get? q).isNone) ∧
     (∀ c, lo ≤ c → c < hi → SegRan K plan s p bs c E.base pg (bl c) m'.dmem) ∧
-    (∀ b, b ∈ σ'.live ↔ b ∈ σ.live ∨ ∃ c, lo ≤ c ∧ c < hi ∧ b ∈ bl c)
+    (∀ b, b ∈ σ'.live ↔ b ∈ σ.live ∨ (∃ c, lo ≤ c ∧ c < hi ∧ b ∈ bl c) ∨
+      b ∈ Hints.tableNew tb tb')
 
 /-- **The contract of the segment worker**, at its entry. -/
 def WorkerSpec [Host] {T : Type} [GPowTable T] [SharedGPowTable T] (K : WalkKit T)
