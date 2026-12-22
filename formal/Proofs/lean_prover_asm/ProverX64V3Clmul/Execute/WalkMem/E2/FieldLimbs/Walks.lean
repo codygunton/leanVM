@@ -27,7 +27,7 @@ sym_walk w914 := run code jt [918, 1752] 914 sEnt
 sym_walk w918 := run code jt [1768, 1781] 918 s918
 sym_walk w1752 := run code jt [1768, 1781] 1752 s1752
 sym_walk wErr2 := run code jt [] 1768 sNone
-sym_walk wErr2Ret := run code jt [7658, 1781] 1775 s1775
+sym_walk wErr2Ret := run code jt [7658, 1780] 1775 sNone
 sym_walk w1781 := run code jt [242, 1793] 1781 sNone
 sym_walk wGrow0 := run code jt [1793] 3160 sNone
 sym_walk w1793 := run code jt [242, 1827] 1793 s1793
@@ -66,8 +66,62 @@ theorem err_leaf : wErr.S0.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 472, 4, .lit 6�
 
 /-- **`wErrRet`'s error leaf** (7658): the result's 104 bytes copied from slot `144` (region `0`'s
 `152`); RSP back. -/
-theorem errRet_leaf : copiesFrom wErrRet.S0.mem 1 104 152 = true ∧
+theorem errRet_leaf : copiesAt wErrRet.S0.mem 1 0 104 152 = true ∧
     writesWithin wErrRet.S0 [(1, 0, 104)] = true ∧ wErrRet.S0.reg .rsp = some (.ptr 0 8) := by
+  decide +kernel
+
+/-- **`wErr2`'s leaf**: as `wErr`'s, the program from slot `40`. -/
+theorem err2_leaf : wErr2.S0.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 472, 4, .lit 6⟩] ∧
+    wErr2.S0.reg .rdi = some (.ptr 0 152) ∧ wErr2.S0.reg .rcx = some (.ptr 0 472) ∧
+    wErr2.S0.reg .rsi = some (.load 0 48 8) ∧ wErr2.S0.reg .rsp = some (.ptr 0 0) ∧
+    writesWithin wErr2.S0 [(0, 0, 8), (0, 472, 476)] = true ∧
+    frameFree true [] [(0, 0, 8), (0, 472, 476)] = true := by decide +kernel
+
+/-- **`wErr2Ret`'s error leaf** (7658), as `wErrRet`'s. -/
+theorem errRet2_leaf : copiesAt wErr2Ret.S0.mem 1 0 104 152 = true ∧
+    writesWithin wErr2Ret.S0 [(1, 0, 104)] = true ∧ wErr2Ret.S0.reg .rsp = some (.ptr 0 8) := by
+  decide +kernel
+
+/-! ### `Mem::get` (914, 918, 1752) and `run`'s check -/
+
+/-- `used ≤ cell`, the cell in EAX: `Mem::get`'s test (914). -/
+@[expose] def usedC : SBool :=
+  .or (.cmp .ult .W64 (.load 2 736 8) (.un .trunc .W32 (.reg .rax)))
+    (.cmp .eq .W64 (.load 2 736 8) (.un .trunc .W32 (.reg .rax)))
+
+/-- `fp + base + len < MAX_CELLS + 1`, the hint in region `h`: `run`'s check. -/
+@[expose] def runC (h : Nat) : SBool :=
+  .cmp .ult .W64 (.bin .add .W64 (.bin .add .W64 (.load 0 56 8) (.load h 8 4)) (.load h 12 4))
+    (.lit 268435457)
+
+/-- The cell's address is null: the `cmove`'s test at 918 (never, the cell in a live page). -/
+@[expose] def nullC : SBool := .cmp .eq .W64 (.bin .and .W64 (cellA 5 .rax) (cellA 5 .rax)) (.lit 0)
+
+/-- **`w914`'s leaves** (918 and 1752): nothing written; EAX the cell, truncated; RBP, R14, RSP
+kept. -/
+theorem w914_leaf : w914.S0.mem = [] ∧ w914.S0.reg .rax = some (.un .trunc .W32 (.reg .rax)) ∧
+    w914.S0.reg .rbp = some (.ptr 2 0) ∧ w914.S0.reg .r14 = some (.ptr 5 0) ∧
+    w914.S0.reg .rsp = some (.ptr 0 8) := by decide +kernel
+
+/-- **`w918`'s leaves** (1781 and 1768): R15 `fp + base`, R14 `len`, RBP, RBX and slot `112`
+(region `0`'s `120`) the cell's lanes (region `6`; `Cell::UNWRITTEN`'s, region `8`, at a null
+cell). -/
+theorem w918_leaf : w918.S1.reg .r15 = some (.bin .add .W64 (.load 0 56 8) (.load 7 8 4)) ∧
+    w918.S1.reg .r14 = some (.load 7 12 4) ∧
+    w918.S1.reg .rbp = some (.ite nullC (.load 8 0 8) (.load 6 0 8)) ∧
+    w918.S1.reg .rbx = some (.ite nullC (.load 8 8 8) (.load 6 8 8)) ∧
+    w918.S1.reg .rsp = some (.ptr 0 8) ∧
+    (∀ i < 8, findWrite 0 (120 + i) w918.S1.mem = some (.ite nullC (.load 8 16 8) (.load 6 16 8), i)) ∧
+    writesWithin w918.S1 [(0, 120, 128)] = true ∧ frameFree true [5, 6, 7, 8] [(0, 120, 128)] = true := by
+  decide +kernel
+
+/-- **`w1752`'s leaves** (1781 and 1768): as `w918`'s, the lanes `Cell::UNWRITTEN`'s (region `6`),
+the hint region `5`. -/
+theorem w1752_leaf : w1752.S0.reg .r15 = some (.bin .add .W64 (.load 0 56 8) (.load 5 8 4)) ∧
+    w1752.S0.reg .r14 = some (.load 5 12 4) ∧ w1752.S0.reg .rbp = some (.load 6 0 8) ∧
+    w1752.S0.reg .rbx = some (.load 6 8 8) ∧ w1752.S0.reg .rsp = some (.ptr 0 8) ∧
+    (∀ i < 8, findWrite 0 (120 + i) w1752.S0.mem = some (.load 6 16 8, i)) ∧
+    writesWithin w1752.S0 [(0, 120, 128)] = true ∧ frameFree true [5, 6] [(0, 120, 128)] = true := by
   decide +kernel
 
 end

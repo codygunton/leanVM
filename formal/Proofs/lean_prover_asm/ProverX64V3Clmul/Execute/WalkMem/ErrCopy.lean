@@ -66,9 +66,9 @@ def copyByteOk (x : Option (Sym × Nat)) (o i : Nat) : Bool :=
   | some (.load r' o' n', t) => r' == 0 && o' + t == o + i && decide (t < n') && decide (n' ≤ 8)
   | _ => false
 
-/-- **A walk copied `n` bytes** of region `0` from `o` to region `r` from `0`. -/
-def copiesFrom (mem : List Write) (r n o : Nat) : Bool :=
-  (List.range n).all fun i ↦ copyByteOk (findWrite r i mem) o i
+/-- **A walk copied `n` bytes** of region `0` from `o` to region `r` from `d`. -/
+def copiesAt (mem : List Write) (r d n o : Nat) : Bool :=
+  (List.range n).all fun i ↦ copyByteOk (findWrite r (d + i) mem) o i
 
 theorem copyByteOk_spec {x : Option (Sym × Nat)} {o i : Nat} (h : copyByteOk x o i = true) :
     ∃ o' n' t, x = some (.load 0 o' n', t) ∧ o' + t = o + i ∧ t < n' ∧ n' ≤ 8 := by
@@ -80,18 +80,18 @@ theorem copyByteOk_spec {x : Option (Sym × Nat)} {o i : Nat} (h : copyByteOk x 
     exact ⟨o', n', t, rfl, h1, h2, h3⟩
   · cases h
 
-/-- **The copied bytes**: a leaf that `copiesFrom` region `0` holds, at region `r`'s first `n`
-bytes, region `0`'s bytes from `o` as they were (mapped). -/
+/-- **The copied bytes**: a leaf that `copiesAt` region `r` from `d` holds there region `0`'s
+bytes from `o` as they were (mapped). -/
 theorem Match.copy_bytes [Kraken.Labels] {env : Env} {S : SState} {m' : MachineData}
-    (hm : Match env S m') {r n o : Nat} (hok : copiesFrom S.mem r n o = true) {b : BitVec 64}
-    {sz : Nat} (hb : env.regions[r]? = some (b, sz)) (hn : n ≤ sz)
+    (hm : Match env S m') {r d n o : Nat} (hok : copiesAt S.mem r d n o = true) {b : BitVec 64}
+    {sz : Nat} (hb : env.regions[r]? = some (b, sz)) (hn : d + n ≤ sz)
     (hmap : ∀ i < n, (env.mem0.get? (env.base 0 + BitVec.ofNat 64 (o + i))).isSome) :
-    ∀ i < n, m'.dmem.get? (b + BitVec.ofNat 64 i) =
+    ∀ i < n, m'.dmem.get? (b + BitVec.ofNat 64 (d + i)) =
       env.mem0.get? (env.base 0 + BitVec.ofNat 64 (o + i)) := by
   intro i hi
   obtain ⟨o', n', t, hf, hot, ht, hn8⟩ :=
     copyByteOk_spec (List.all_eq_true.mp hok i (List.mem_range.mpr hi))
-  rw [hm.mem r b sz hb i (by omega)]
+  rw [hm.mem r b sz hb (d + i) (by omega)]
   unfold memByte
   rw [hf]
   show some (Sym.byteOf (env.load 0 o' n') t) = _
@@ -99,6 +99,18 @@ theorem Match.copy_bytes [Kraken.Labels] {env : Env} {S : SState} {m' : MachineD
   obtain ⟨x, hx⟩ := Option.isSome_iff_exists.mp (hmap i hi)
   rw [hx]; rfl
 
+/-- **A register's bytes written**: a leaf whose newest writes to region `r`'s bytes `d + i` are
+register `x`'s byte `i` holds them. -/
+theorem Match.reg_bytes [Kraken.Labels] {env : Env} {S : SState} {m' : MachineData}
+    (hm : Match env S m') {r d n : Nat} {x : Reg64} {b : BitVec 64} {sz : Nat}
+    (hb : env.regions[r]? = some (b, sz)) (hn : d + n ≤ sz)
+    (hw : ∀ i < n, findWrite r (d + i) S.mem = some (.reg x, i)) :
+    ∀ i < n, m'.dmem.get? (b + BitVec.ofNat 64 (d + i)) = some (Sym.byteOf (env.regs x) i) := by
+  intro i hi
+  rw [hm.mem r b sz hb (d + i) (by omega)]
+  unfold memByte
+  rw [hw i hi]
+  rfl
 end
 
 end ProverX64V3Clmul.Execute.WalkMem

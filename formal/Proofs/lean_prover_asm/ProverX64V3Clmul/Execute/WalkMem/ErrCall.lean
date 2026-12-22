@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.WalkMem.MemCall
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Held
 public import ProverX64V3Clmul.Execute.WalkMem.ErrCopy
+public import ProverX64V3Clmul.Execute.WalkMem.Leaf
 
 /-!
 # `walk::<Mem>`'s handlers: the loop's state after `ExecError::new` (x86-64)
@@ -19,11 +20,13 @@ blocks, and the error at `out`.
 namespace ProverX64V3Clmul.Execute.WalkMem
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
+open NativeRustcX64.Sym (Env SState Match writesWithin eval_ptr)
 open ProverX64V3Clmul.Hints (GPowHdr TableMem)
 open ProverAsm.Model.Hints (babyTable)
 open ProverX64V3Clmul.KeccakGkr (toNat_sub_of_le not_isNone_of_isSome)
 open ProverX64V3Clmul.Runtime (inRange_iff)
 open ProverX64V3Clmul.Execute.SegWalk (ErrNewPost NewErrAt errBytes faultBytes u32Arg OutOk)
+open ProverX64V3Clmul.Execute.SegRun (ErrAt walkResBytes)
 
 @[expose] public section
 
@@ -187,6 +190,94 @@ theorem On.of_errNew {m0 m m' : MachineData} (h : On c s L m0)
   obtain ⟨σ'', hm', tb', hon, hstep, ⟨rfl, hE⟩, -⟩ :=
     h.of_memCall hrsp hk0 hs0 hW0 hmc (fun p hp ↦ hout p hp) hrsp' hbaby
   exact ⟨σ'', tb', eb, hon, hstep, hE, hfresh, hkeep⟩
+
+omit [Host] in
+/-- Region `0`'s byte `o + 8` is the slot `o`'s. -/
+theorem slot_eq (c : Ctx) (o : Nat) : c.R - 8#64 + BitVec.ofNat 64 (o + 8) = c.slot o := by
+  simpa using (c.slot_add o 0).symm
+
+omit [Host] in
+/-- A local's byte is a frame byte. -/
+theorem local_inFrame (hnw : NoWrap (c.R - 8#64) frameBytes) {hl : Bool} {p : BitVec 64}
+    (hp : slotBytes c p ∨ iterBytes c p ∨ (hl ∧ hintLoopBytes c p)) :
+    InRange (c.R - 8#64) frameBytes p := by
+  obtain ⟨r, hr, h1, h2⟩ := local_range hnw hp
+  have hle := localRanges_le hl r hr
+  have hnw' := hnw
+  unfold NoWrap at hnw'
+  rw [inRange_iff hnw']
+  omega
+
+omit [Host] in
+/-- A slot's `n` bytes are a range of region `0` in `limW`. -/
+theorem limW_of_slot {env : Env} (hb0 : env.regions[0]? = some (c.R - 8#64, frameBytes))
+    (hnw : NoWrap (c.R - 8#64) frameBytes) {o n : Nat} (hle : o + 8 + n ≤ frameBytes) (hn : 0 < n)
+    {p : BitVec 64} (hp : InRange (c.slot o) n p) : limW env [(0, o + 8, o + 8 + n)] p := by
+  obtain ⟨h1, h2⟩ := slot_range hnw hle hn hp
+  exact ⟨(0, o + 8, o + 8 + n), List.mem_singleton_self _, c.R - 8#64, frameBytes, hb0, h1, by
+    simp only; omega⟩
+
+/-! ## The error's exit -/
+
+omit [Host] in
+/-- **The fault's tag from its bytes**: a `NewErrAt` whose fault bytes `f` hold the `u32` `t` has
+`t` at `24`. -/
+theorem NewErrAt.tag {d : DataMem} {out : BitVec 64} {f : Nat → Option UInt8} {pc : Nat}
+    {eb : List Region} (h : NewErrAt d out f pc eb) {t : Nat} (ht : t < 256 ^ 4)
+    (hf : ∀ i < 4, f i = some (UInt8.ofNat (t / 256 ^ i))) : WordAt d (out + 24#64) 4 t := by
+  obtain ⟨-, -, -, -, -, -, hb, -⟩ := h
+  refine wordAt_of_digits ht fun i hi ↦ ?_
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+  exact (hb i (by have : faultBytes = 72 := rfl; omega)).trans (hf i hi)
+
+/-- **The error written to the result**: from the loop at `s` at `m`, a walk's leaf (from
+`sNone`'s environment) whose RSP is `R` and which wrote only the result's 104 bytes, holding the
+bytes of the `NewErrAt` at slot `144` of the memory `d0` (its tag not `5`): the loop still at `s`,
+the locals kept, every step to `m` a step to the leaf, and the error at the result. -/
+theorem On.err_exit {m m' : MachineData} (h : On c s L m) {ret : BitVec 64} {S : SState}
+    (hm : Match (c.env m [] [] ret) S m') (hrsp : S.reg .rsp = some (.ptr 0 8))
+    (hww : writesWithin S [(1, 0, 104)] = true) {d0 : DataMem} {f : Nat → Option UInt8}
+    {pc t : Nat} {eb : List Region} (hnew : NewErrAt d0 (c.slot 144) f pc eb)
+    (ht : WordAt d0 (c.slot 144 + 24#64) 4 t) (h5 : t ≠ 5)
+    (hres : ∀ i < 104, m'.dmem.get? (c.res + BitVec.ofNat 64 i) =
+      d0.get? (c.slot 144 + BitVec.ofNat 64 i)) :
+    On c s L m' ∧ KeepsLocals c true m m' ∧
+      (∀ {s0 : LS} {eb0 : List Region} {m0 : MachineData}, Step c s0 s eb0 m0 m →
+        Step c s0 s eb0 m0 m') ∧ ErrAt m'.dmem c.res eb := by
+  set env := c.env m [] [] ret with henv
+  have hb0 : env.regions[0]? = some (c.R - 8#64, frameBytes) := rfl
+  have hb1 : env.regions[1]? = some (c.res, walkResBytes) := rfl
+  have hwf : env.WFRo := h.env_wf (fun _ h ↦ absurd h List.not_mem_nil)
+    (fun _ h ↦ absurd h List.not_mem_nil) fun _ _ _ _ _ _ hj _ ↦ by simp at hj
+  have hnw := h.frame_noWrap
+  have hk : Kept m.dmem m'.dmem := hm.kept_ro hwf
+  have hs : SameOutside m.dmem m'.dmem (limW env [(1, 0, 104)]) := hm.sameOutside_within hwf hww
+  have hmemR : (c.res, walkResBytes) ∈ c.fixedRegs := by simp [Ctx.fixedRegs]
+  have hnwR : NoWrap c.res walkResBytes := h.fixed_noWrap hmemR
+  have hres' : ∀ p, limW env [(1, 0, 104)] p → InRange c.res walkResBytes p := by
+    rintro p ⟨q, hq, b, sz, hb, h1, h2⟩
+    rw [List.mem_singleton.mp hq] at hb h1 h2
+    have hb' : (c.res, walkResBytes) = (b, sz) := Option.some.inj (hb1.symm.trans hb)
+    have hbr : b = c.res := (congrArg Prod.fst hb').symm
+    rw [hbr] at h1 h2
+    have hnwR' := hnwR
+    unfold NoWrap at hnwR'
+    rw [inRange_iff hnwR']
+    have : walkResBytes = 104 := rfl
+    simp only at h1 h2
+    omega
+  have hapRF : Apart (c.R - 8#64) frameBytes c.res walkResBytes :=
+    h.fixed_apart (i := 0) (j := 1) (a := c.frameReg) (b := (c.res, walkResBytes)) (by decide)
+      rfl rfl
+  have hrsp' : rspOf m' = c.R := by
+    show m'.regs.get64 .rsp = _
+    rw [hm.regs .rsp _ hrsp]
+    exact (eval_ptr hb0 8).trans (BitVec.sub_add_cancel _ _)
+  have hdf : m'.df = false := hm.df.trans h.df
+  refine ⟨h.of_res hrsp' hdf hk (hs.mono hres'), fun p hp ↦ hs p fun hw ↦
+      not_inRange_of_apart hapRF hnw hnwR (local_inFrame hnw hp) (hres' p hw),
+    fun hst ↦ hst.then_fixed h hk hs fun p hp ↦ ⟨_, hmemR, hres' p hp⟩,
+    ErrAt.of_copy hnew ht h5 fun i hi ↦ hres i hi⟩
 
 end
 
