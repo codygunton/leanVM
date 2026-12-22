@@ -79,4 +79,26 @@ sym_walk wE1r := run code jt [7658] 7374 (E4.Deref.errRetS true)
 sym_walk wE2r := run code jt [7658] 7389 (E4.Deref.errRetS true)
 sym_walk wE3r := run code jt [7658] 7485 (E4.Deref.errRetS true)
 
+#print wU1.S0
+#print wU2.S0
+#print wU3.S0
+#print wK1.S0
+#print wK1.S1
+#print wK2.S0
+#print wK2.S1
+#print wK3.S0
+#print wK3.S1
+#print wK3.S2
+#print wR1.S0
+#print wR1.S1
+#print wR1.S2
+#print wR2.S0
+#print wR2.S1
+#print wR2.S2
+#print wR3.S0
+#print wR3.S1
+#print wR3.S2
+#print wJ2.S0
+#print wE2r.S0
+
 end ProverX64V3Clmul.Execute.WalkMem.E3.Jump
