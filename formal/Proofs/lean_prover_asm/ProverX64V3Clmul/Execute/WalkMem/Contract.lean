@@ -133,7 +133,8 @@ structure MemFullAt (d : DataMem) (a : BitVec 64) (h : MemHdrs) (x : Mem GPow) :
 - `Shared d pl plan prog ph`: the plan at `pl` is `plan`, its program `prog`, its layout `ph`,
   reading only `reads`; it gives the layout (`PlanAt`, each hint's and op's fields `hintFields`,
   `opFields`) and the program's sites (`SitesAt`, which `ExecError::new` reads); each hint's 40
-  bytes, what its fields point to (`hintRefs`) and each op's 48 are among `reads`;
+  bytes and stream index, what its fields point to (`hintRefs`), each op's 48, each `at` entry's 4
+  and each list's first 28 (its hints' pointer and length, first stream, mark) are among `reads`;
 - `Entries d e st`: the entries' slice `e` of a stream holds `st`'s entries, reading only `reads`
   and not the cursor;
 - `Held d rw la es ks hb`: the `RowSet` at `rw` holds the rows of the steps `es`, the `Vec<Lanes>`
@@ -152,12 +153,22 @@ structure MemWalkKit where
   shared_hints : ∀ d pl plan prog ph, Shared d pl plan prog ph → ∀ pc l, plan.lists pc = some l →
     ∀ i < l.hints.length, NoWrap (ph.lhp (ph.atv pc - 1) + BitVec.ofNat 64 (40 * i)) 40 ∧
       ∀ j < 40, reads (ph.lhp (ph.atv pc - 1) + BitVec.ofNat 64 (40 * i) + BitVec.ofNat 64 j)
+  shared_sids : ∀ d pl plan prog ph, Shared d pl plan prog ph → ∀ pc l, plan.lists pc = some l →
+    ∀ i < l.hints.length,
+      NoWrap (ph.streams + BitVec.ofNat 64 (4 * (ph.lfirst (ph.atv pc - 1) + i))) 4 ∧ ∀ j < 4,
+        reads (ph.streams + BitVec.ofNat 64 (4 * (ph.lfirst (ph.atv pc - 1) + i)) + BitVec.ofNat 64 j)
   shared_refs : ∀ d pl plan prog ph, Shared d pl plan prog ph → ∀ pc l, plan.lists pc = some l →
     ∀ i (hi : i < l.hints.length) p,
       hintRefs d (ph.lhp (ph.atv pc - 1) + BitVec.ofNat 64 (40 * i)) l.hints[i].1 p → reads p
   shared_ops : ∀ d pl plan prog ph, Shared d pl plan prog ph → ∀ i < plan.prog.size,
     NoWrap (ph.ops + BitVec.ofNat 64 (48 * i)) 48 ∧
       ∀ j < 48, reads (ph.ops + BitVec.ofNat 64 (48 * i) + BitVec.ofNat 64 j)
+  shared_at : ∀ d pl plan prog ph, Shared d pl plan prog ph → ∀ pc < plan.prog.size,
+    NoWrap (ph.atp + BitVec.ofNat 64 (4 * pc)) 4 ∧
+      ∀ j < 4, reads (ph.atp + BitVec.ofNat 64 (4 * pc) + BitVec.ofNat 64 j)
+  shared_lists : ∀ d pl plan prog ph, Shared d pl plan prog ph → ∀ i < ph.nLists,
+    NoWrap (ph.lists + BitVec.ofNat 64 (32 * i)) 28 ∧
+      ∀ j < 28, reads (ph.lists + BitVec.ofNat 64 (32 * i) + BitVec.ofNat 64 j)
   entries_frame : ∀ d d' e st, Entries d e st → (∀ p, reads p → d'.get? p = d.get? p) →
     Entries d' e st
   entries_next : ∀ d e st k, Entries d e st → Entries d e { st with next := k }
@@ -276,6 +287,28 @@ range). -/
 def PlanWF (plan : Plan) : Prop :=
   ∀ pc l, plan.lists pc = some l → ∀ x ∈ l.hints, hintWF x.1
 
+/-- An op against the program's instruction: the same kind (which picks the step's table and its
+row's shape, `tableOf`, `countsOf`, `rowFields`). -/
+def OpIns : ProverAsm.Model.Execute.Op → LeanIsaInstruction → Prop
+  | .xor .., .xor .. => True
+  | .mul .., .mulNative .. => True
+  | .set .., .setConstant .. => True
+  | .deref .., .deref .. => True
+  | .jump .., .jump .. => True
+  | .keccak .., .keccak .. => True
+  | _, _ => False
+
+/-- **The plan's ops are the program's instructions' kinds** (`PlanRel.ops` and `Exec.Ctx.of_ops`
+give it). -/
+def InsMatch (plan : Plan) (prog : LeanIsaProgram) : Prop :=
+  ∀ i (h : i < plan.prog.size), OpIns plan.prog[i] (ProverAsm.Model.Trace.insAt prog i)
+
+/-- The module's read-only constants the hints' callees read: each lookup's 16 bytes, `FROBENIUS`'
+6144, the closure's vtable word. -/
+def constRegs [Kraken.Labels] : List Region :=
+  lookupLabels.map (fun l ↦ (addrOf l, 16)) ++
+    [(addrOf Field.Inv.frobLabel, 6144), (addrOf vtableLabel + 32#64, 8)]
+
 /-- The regions a walk from `m` writes: the result, its objects and their blocks. -/
 def WalkW (m : MachineData) (bl : List Region) (p : BitVec 64) : Prop :=
   InRegions ([(reg m .rdi, walkResBytes), (reg m .rdx, memBytes), (reg m .rcx, runBytes),
@@ -295,10 +328,12 @@ structure WalkMemPre [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : RtSt
   df : m.df = false
   align : (rspOf m).toNat % 16 = 8
   stop : StopAtE m.dmem (reg m .r9) stop
-  shared : ∃ ph, K.Shared m.dmem (reg m .rsi) plan prog ph
+  shared : ∃ ph, K.Shared m.dmem (reg m .rsi) plan prog ph ∧
+    WordAt m.dmem (reg m .rdx + 728#64) 8 ph.program.toNat
   planWF : PlanWF plan
+  ins : InsMatch plan prog
   readsOk : ∀ p, K.reads p → (m.dmem.get? p).isSome ∧ ¬ σ.own p ∧
-    ¬ scratchRet m (S + walkFrame) p ∧ ¬ InRange (addrOf tableLabel) tableBytes p
+    ¬ scratchRet m (S + walkFrame) p ∧ ¬ TableMem tb p
   counts : CountsOk x.1 x.2.1
   empty : EmptyGroupOk σ m.dmem (reg m .rdx) ([(reg m .rdi, walkResBytes), (reg m .rdx, memBytes),
     (reg m .rcx, runBytes), (reg m .r8, 24), (rspOf m - BitVec.ofNat 64 (S + walkFrame),
@@ -312,6 +347,7 @@ structure WalkMemPre [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : RtSt
   jt : ∀ k, Placed ExecuteMem.code k → JtAt m.dmem k
   wconsts : WalkConsts m.dmem
   roTable : OffTable tb roData
+  constsTable : OffTable tb constRegs
   ro : ∀ r ∈ roData, Mapped m.dmem r.1 r.2 ∧ NoWrap r.1 r.2
   consts : HintsConsts σ m (S + walkFrame) ∧ VtableAt m.dmem ∧ ConstsOffTable
   table : DlogTableAt σ m.dmem tb ∧ TableOffStack m (S + walkFrame) ∧

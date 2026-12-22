@@ -94,6 +94,8 @@ structure ListAt (HintAt : DataMem → BitVec 64 → RHint → Prop) (d : DataMe
     HintAt d (hp + BitVec.ofNat 64 (40 * i)) l.hints[i].1 ∧ Mapped d (hp + BitVec.ofNat 64 (40 * i)) 40 ∧
     WordAt d (sp + BitVec.ofNat 64 (4 * (first + i))) 4 l.hints[i].2
   mark : WordAt d (a + 24#64) 4 (markWord l.mark)
+  /-- A mark is a `u32` below `u32::MAX`, which encodes `None`. -/
+  markLt : ∀ m, l.mark = some m → m < 2 ^ 32 - 1
 
 /-- **The `Plan` at `a` is `plan`** (`ph` its pointers): `at` of one entry per op (`ph.atv`), `0`
 where the pc has no hint list, else one past its list's index `j`, that list `ListAt` (its hints at

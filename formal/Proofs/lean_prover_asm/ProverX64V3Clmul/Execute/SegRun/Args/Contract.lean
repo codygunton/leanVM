@@ -1,0 +1,129 @@
+module
+
+public import ProverX64V3Clmul.Execute.SegRun.Contract
+public import Bridge.ProverX64V3Clmul.Code.Execute.PredictionArgs
+public import ProverAsm.Runtime.HashTableEraseMem
+public import ProverAsm.Runtime.HashTableSeg
+
+/-!
+# `Prediction::args`' contract (x86-64)
+
+`Prediction::args(&self, k)` (`segments.rs:99`), ingested as
+`ProverX64V3Clmul.Execute.PredictionArgs`, returns iteration `k`'s argument cells as a
+`HashMap<u32, Cell>` (`BuildHasherDefault<Fold>`, a zero-sized hasher, so the map is its
+`RawTable`'s 32 bytes). For each argument `(o, cell, ratio)` it inserts the key
+`start(k).fp + o` (`u32` arithmetic) with the cell's word times `ratio ^ (k - 2)`: `F64::pow` is
+inlined, square-and-multiply on the exponent low bit first, its product and square `F64::inv`'s
+(`Args.Pow`). The table is reserved for the arguments' count first (`reserve_rehash`), so an insert
+never grows it; hashbrown's static empty table (no block) stays when there are no arguments.
+
+`ArgsPre rt S σ p hc hd ha`: the runtime with `S` bytes for `reserve_rehash` below the function's
+own `argsFrame`; the direction flag clear and RSP `8` modulo `16`; the prediction at RSI
+(`PredAt`) with its arguments' `Vec` at `+ 56` (`ArgsAt`, header `ha`); RDI the result's 32 bytes,
+data memory apart from the stack, the runtime's memory, its GOT slots and the live blocks; the
+prediction's 96 bytes and the arguments' `48 len` bytes read-only areas (`OwnArea`'s shape) apart
+from the result; `k` (RDX) at least `2`; the arguments' offsets distinct and their cells below
+`2 ^ 32`, so that the `u32` keys are the model's (`predArgs`) and distinct.
+
+`ArgsPost`: memory changes as `RtPost` allows with the result given; the result is a
+`RawTable<(u32, Cell)>`, the generic table (`ProverAsm.Runtime.HashTable.RawTable Nat Cell`, so
+that `retain`'s erase lemmas apply) holding `seedMap (predArgs p k)` under `Fold`'s hash, in memory
+as `RawTableAtBy` with 40-byte buckets (`seedEntryAt`), its control bytes 16-aligned; its block
+(`cellTableBlock`) handed out and live, or hashbrown's static empty table (mask and items `0`) and
+the live blocks unchanged. `SeedTableAt.toCell`: such a table is the segments' `CellTableAt` of
+`t.toSeg`.
+
+The contract is a `SpecOrStop`: `capacity_overflow` (more than `2 ^ 60` cursors) and a failed
+allocation in `reserve_rehash` stop.
+-/
+
+namespace ProverX64V3Clmul.Execute.SegRun.Args
+
+open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
+open ProverAsm.Model.Execute (Cell)
+open ProverAsm.Model.Segments (Prediction Arg predArgs foldHash)
+open ProverAsm.Runtime.HashTable (RawTable RawTableAtBy)
+
+@[expose] public section
+
+/-- `Prediction::args`' frame: six pushes, 168 bytes of locals, the return slot of its calls. -/
+def argsFrame : Nat := 224
+
+/-- An `Arg`'s bytes in the arguments' `Vec` (`(u32, Cell, F64)`). -/
+def argBytes : Nat := 48
+
+/-- hashbrown's `RawTable<(u32, Cell)>`'s block for a table of `mask + 1` buckets at `ctrl`: the
+40-byte buckets below the control bytes, the control bytes and the trailing group. -/
+def cellTableBlock (ctrl : BitVec 64) (mask : Nat) : Region :=
+  (ctrl - BitVec.ofNat 64 (40 * (mask + 1)), 40 * (mask + 1) + mask + 1 + 16)
+
+/-- A seeds' bucket's entry: the key (`u32`) at `0`, the cell at `8`; the padding unknown. -/
+def seedEntryAt (d : DataMem) (b : BitVec 64) (k : Nat) (c : Cell) : Prop :=
+  WordAt d b 4 k ∧ CellAt d (b + 8#64) c
+
+/-- **The seeds' table at `a` holds `mp`**: the generic `RawTable<(u32, Cell)>` `t`, 40-byte
+buckets, holding `mp` under `Fold`'s hash. -/
+def SeedTableAt (d : DataMem) (a ctrl : BitVec 64) (t : RawTable Nat Cell)
+    (mp : Nat → Option Cell) : Prop :=
+  RawTableAtBy 40 seedEntryAt d a ctrl t ∧ t.Rep foldHash mp
+
+/-- **A seeds' table is the segments' `CellTableAt`** of its `toSeg`. -/
+theorem SeedTableAt.toCell {d : DataMem} {a ctrl : BitVec 64} {t : RawTable Nat Cell}
+    {mp : Nat → Option Cell} (h : SeedTableAt d a ctrl t mp) : CellTableAt d a ctrl t.toSeg mp where
+  hdr := ⟨h.1.ptr, h.1.mask, h.1.items, h.1.ctrlBytes⟩
+  full i hi hf := h.1.elems i hi hf
+  rep := h.2.toSeg
+
+/-- `n` bytes at `a` that `Prediction::args` reads, for a call with `S` bytes of stack below its
+frame: data memory, not wrapping, apart from the stack and none of them the runtime's. -/
+def ArgsArea [Kraken.Labels] (S : Nat) (σ : RtState) (m : MachineData) (a : BitVec 64) (n : Nat) :
+    Prop :=
+  Mapped m.dmem a n ∧ NoWrap a n ∧
+    Apart (rspOf m - BitVec.ofNat 64 (S + argsFrame)) (S + argsFrame + 8) a n ∧
+    ∀ i < n, ¬ σ.own (a + BitVec.ofNat 64 i)
+
+/-- **`Prediction::args`' precondition**, iteration `k` (RDX) of the prediction `p` at RSI. -/
+structure ArgsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (p : Prediction Arg)
+    (hc hd ha : VecHdr) (m : MachineData) : Prop where
+  rt : RtPre rt (S + argsFrame) σ m
+  df : m.df = false
+  align : (rspOf m).toNat % 16 = 8
+  pred : PredAt m.dmem (reg m .rsi) hc hd p
+  args : ArgsAt m.dmem (reg m .rsi + 56#64) ha p.args
+  predArea : ArgsArea S σ m (reg m .rsi) predBytes
+  argsArea : ArgsArea S σ m ha.ptr (argBytes * p.args.length)
+  out : Mapped m.dmem (reg m .rdi) 32
+  outNoWrap : NoWrap (reg m .rdi) 32
+  outStack : Apart (reg m .rdi) 32 (rspOf m - BitVec.ofNat 64 (S + argsFrame)) (S + argsFrame + 8)
+  outOwn : NotOwned σ [(reg m .rdi, 32)]
+  outGot : GotApart (reg m .rdi) 32
+  outLive : ∀ b ∈ σ.live, Apart b.1 b.2 (reg m .rdi) 32
+  outPred : Apart (reg m .rdi) 32 (reg m .rsi) predBytes
+  outArgs : Apart (reg m .rdi) 32 ha.ptr (argBytes * p.args.length)
+  k2 : 2 ≤ (reg m .rdx).toNat
+  nodup : (p.args.map (·.1)).Nodup
+  fits : ∀ a ∈ p.args, (p.start (reg m .rdx).toNat).fp + a.1 < 2 ^ 32
+
+/-- **`Prediction::args`' postcondition**: the result a `RawTable<(u32, Cell)>` holding iteration
+`k`'s arguments (`SeedTableAt`), its control bytes 16-aligned, its block handed out and live
+unless it is hashbrown's static empty table; memory changed as `RtPost` allows with the result
+given, the runtime owning no byte it did not own but unmapped ones (it frees nothing). -/
+def ArgsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (p : Prediction Arg)
+    (m m' : MachineData) : Prop :=
+  ∃ (σ' : RtState) (ctrl : BitVec 64) (t : RawTable Nat Cell),
+    RtPost rt (S + argsFrame) σ σ' (InRange (reg m .rdi) 32) m m' ∧ m'.df = false ∧
+    (∀ q, σ'.own q → σ.own q ∨ (m.dmem.get? q).isNone) ∧
+    SeedTableAt m'.dmem (reg m .rdi) ctrl t (seedMap (predArgs p (reg m .rdx).toNat)) ∧
+    ((t.mask = 0 ∧ t.items = 0 ∧ σ'.live = σ.live) ∨
+      (σ'.live = cellTableBlock ctrl t.mask :: σ.live ∧
+        Handed (S + argsFrame) σ σ' (InRange (reg m .rdi) 32) m m' (cellTableBlock ctrl t.mask).1
+          (cellTableBlock ctrl t.mask).2))
+
+/-- **The contract of `Prediction::args`**, given `reserve_rehash`'s. -/
+def ArgsSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ (p : Prediction Arg) hc hd ha, SpecOrStop (Kraken.label! PredictionArgs.entryLabel)
+    (ArgsPre rt S σ p hc hd ha) (ArgsPost rt S σ p)
+
+end
+
+end ProverX64V3Clmul.Execute.SegRun.Args

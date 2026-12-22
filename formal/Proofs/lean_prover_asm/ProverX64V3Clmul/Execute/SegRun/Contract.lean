@@ -77,12 +77,26 @@ theorem own32_eq {A : Type} (p : Prediction A) (a b : Nat) (hfa : (p.start a).fp
 /-- `Prediction::own`'s frame: six pushes, 72 bytes of locals, the return slot of its calls. -/
 def ownFrame : Nat := 128
 
+/-- `Prediction::own`'s constant `.LCPI496_0`: `LOW`, the `u32` `65536`, read by `vpbroadcastd`. -/
+def ownLowLabel : Label := ".LCPI496_0"
+
+/-- `n` bytes at `a` that `Prediction::own` reads, for a call with `S` bytes of stack below its
+frame: data memory, not wrapping, apart from the stack (`S + ownFrame` bytes below RSP and the
+return address) and none of them the runtime's. -/
+def OwnArea [Kraken.Labels] (S : Nat) (σ : RtState) (m : MachineData) (a : BitVec 64) (n : Nat) :
+    Prop :=
+  Mapped m.dmem a n ∧ NoWrap a n ∧
+    Apart (rspOf m - BitVec.ofNat 64 (S + ownFrame)) (S + ownFrame + 8) a n ∧
+    ∀ i < n, ¬ σ.own (a + BitVec.ofNat 64 i)
+
 /-- **`Prediction::own`'s precondition**, the runtime at `σ`, the prediction `p` (its cursors'
 `Vec`s `hc`, `hd`): the runtime's precondition with `S` bytes for the callees (`malloc`, `free`)
 below the frame; the direction flag clear and RSP `8` modulo `16` (the System V ABI at a call; the
 code spills to its locals by `vmovdqa`); RSI the prediction (`PredAt`) and RDI the result's 16
 bytes, data memory that does not wrap, apart from the stack, the runtime's memory, its GOT slots
-and the live blocks; RDX `a` and RCX `b`, at least `2`; the cursors fewer than `2 ^ 60`. -/
+and the live blocks; the prediction's 96 bytes, the two cursor arrays and `LOW` (holding `65536`)
+read-only areas (`OwnArea`) apart from the result; RDX `a` and RCX `b`, at least `2`; the cursors
+fewer than `2 ^ 60`. -/
 structure OwnPre [Kraken.Labels] {A : Type} (rt : Runtime) (S : Nat) (σ : RtState)
     (p : Prediction A) (hc hd : VecHdr) (m : MachineData) : Prop where
   rt : RtPre rt (S + ownFrame) σ m
@@ -95,16 +109,27 @@ structure OwnPre [Kraken.Labels] {A : Type} (rt : Runtime) (S : Nat) (σ : RtSta
   outOwn : NotOwned σ [(reg m .rdi, 16)]
   outGot : GotApart (reg m .rdi) 16
   outLive : ∀ b ∈ σ.live, Apart b.1 b.2 (reg m .rdi) 16
+  predArea : OwnArea S σ m (reg m .rsi) predBytes
+  cursArea : OwnArea S σ m hc.ptr (8 * p.at2.cursors.length)
+  dcurArea : OwnArea S σ m hd.ptr (8 * p.dcur.length)
+  low : OwnArea S σ m (addrOf ownLowLabel) 4
+  lowBytes : BytesAt m.dmem (addrOf ownLowLabel) [0, 0, 1, 0]
+  outPred : Apart (reg m .rdi) 16 (reg m .rsi) predBytes
+  outCurs : Apart (reg m .rdi) 16 hc.ptr (8 * p.at2.cursors.length)
+  outDcur : Apart (reg m .rdi) 16 hd.ptr (8 * p.dcur.length)
+  outLow : Apart (reg m .rdi) 16 (addrOf ownLowLabel) 4
   a2 : 2 ≤ (reg m .rdx).toNat
   b2 : 2 ≤ (reg m .rcx).toNat
   cursors : min p.at2.cursors.length p.dcur.length < 2 ^ 60
 
 /-- **`Prediction::own`'s postcondition**: the runtime goes to `σ'` with the same live blocks
 (the cursors' scratch `Vec`s are freed), memory changes only in the result's 16 bytes (`RtPost`),
-which hold `own32 p a b`, and the direction flag stays clear. -/
+which hold `own32 p a b` and which the runtime does not own (it owns only what it owned or what
+was not data memory), and the direction flag stays clear. -/
 def OwnPost [Kraken.Labels] {A : Type} (rt : Runtime) (S : Nat) (σ : RtState) (p : Prediction A)
     (m m' : MachineData) : Prop :=
   ∃ σ' : RtState, RtPost rt (S + ownFrame) σ σ' (InRange (reg m .rdi) 16) m m' ∧
+    (∀ a, σ'.own a → σ.own a ∨ (m.dmem.get? a).isNone) ∧
     (∀ b, b ∈ σ'.live ↔ b ∈ σ.live) ∧
     (∀ i (hi : i < 4), WordAt m'.dmem (reg m .rdi + BitVec.ofNat 64 (4 * i)) 4
       ((own32 p (reg m .rdx).toNat (reg m .rcx).toNat)[i]'(by simp [own32]; omega))) ∧

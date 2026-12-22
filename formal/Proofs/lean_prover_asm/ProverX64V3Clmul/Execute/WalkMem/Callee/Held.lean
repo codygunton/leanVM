@@ -86,11 +86,14 @@ theorem memFoot_of_regions {p : BitVec 64} (hp : InRegions (memRegions ma hm x) 
     memFoot ma hm x p := .inl hp
 
 /-- **The `Mem` held after a run that left it**: memory kept mapped, the same on the `Mem`'s
-footprint and `TABLE`'s memory; every live block still live; the runtime owning only what it
-owned, what was unmapped and `G`, which misses the footprint and `TABLE`'s memory. -/
+footprint and `TABLE`'s memory; every live block still live, a new one holding no byte of the
+`Mem`; the runtime owning only what it owned, what was unmapped and `G`, which misses the footprint
+and `TABLE`'s memory. -/
 theorem MemHeld.frame (H : MemHeld σ d ma hm x tb) (hk : Kept d d')
     (hag : ∀ p, memFoot ma hm x p ∨ TableMem tb p → d'.get? p = d.get? p)
-    (hlive : ∀ b ∈ σ.live, b ∈ σ'.live) {G : BitVec 64 → Prop}
+    (hlive : ∀ b ∈ σ.live, b ∈ σ'.live)
+    (hnew : ∀ b ∈ σ'.live, b ∉ σ.live → ∀ p, InRange b.1 b.2 p → ¬ InRange ma memBytes p)
+    {G : BitVec 64 → Prop}
     (hown : ∀ p, σ'.own p → σ.own p ∨ (d.get? p).isNone ∨ G p)
     (hG : ∀ p, G p → ¬ memFoot ma hm x p ∧ ¬ TableMem tb p) : MemHeld σ' d' ma hm x tb := by
   -- A byte the runtime did not own, mapped and off `G`, it does not own now.
@@ -137,9 +140,10 @@ theorem MemHeld.frame (H : MemHeld σ d ma hm x tb) (hk : Kept d d')
     notOwned := hreg
     got := H.got
     offTable := H.offTable
-    lookups := H.lookups
     consts := H.consts
+    vtable := H.vtable
     pos := H.pos
+    liveOff := fun b hb ↦ if h : b ∈ σ.live then H.liveOff b h else hnew b hb h
     empty := ⟨fun ctrl hc h0 ↦ ?_, H.empty.2⟩ }
   · -- `TABLE`: its bytes agree, are not the runtime's; its blocks stay live.
     refine DlogTableAt.of_rt (Hints.DlogTableAt.of_agree H.table hk fun p hp ↦ hag p (.inr hp)) ?_ ?_
@@ -182,7 +186,7 @@ end
 
 /-! ## A call that leaves the `Mem` -/
 
-section
+public section
 variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {ma : BitVec 64} {hm : MemHdrs}
   {x : Mem GPow} {tb : Option GPowHdr} {m m' : MachineData}
 
@@ -228,6 +232,26 @@ theorem MemCallPre.foot_ok (P : MemCallPre rt S σ ma hm x tb m) {p : BitVec 64}
       refine ⟨fun ho ↦ P.rt.2.2.1.1 b hl _ hpb (by rwa [add_sub_toNat']),
         not_in_of_apart hbnw hsnw (P.tableOff.2 g rfl b hb) hpb, isSome_of_mapped' hbm hpb⟩
 
+/-- **A result apart from the `Mem` and `TABLE`**: the `n` bytes at `out`, apart from the `Mem`'s
+regions, its links' static empty group and `TABLE` and its blocks, miss the `Mem`'s footprint and
+`TABLE`'s memory. -/
+theorem MemHeld.out_off {d : DataMem} (H : MemHeld σ d ma hm x tb) {out : BitVec 64} {n : Nat}
+    (hnw : NoWrap out n) (hreg : ∀ r ∈ memRegions ma hm x, Apart out n r.1 r.2)
+    (hemp : hm.t.mask = 0 → Apart hm.ctrl 16 out n) (hoff : OffTable tb [(out, n)]) :
+    ∀ p, InRange out n p → ¬ memFoot ma hm x p ∧ ¬ TableMem tb p := by
+  intro p hp
+  refine ⟨?_, ?_⟩
+  · rintro (⟨r, hr, hpr⟩ | ⟨h0, hpr⟩)
+    · exact not_in_of_apart hnw (H.disj.1 r hr) (hreg r hr) hp hpr
+    · obtain ⟨hw1, hw2⟩ := links_words H.full
+      obtain ⟨hnwc, -⟩ := H.empty.1 hm.ctrl hw1 (by rw [← h0]; exact hw2)
+      exact not_in_of_apart hnwc hnw (hemp h0) hpr hp
+  · have ht := H.table
+    rcases hoff _ List.mem_cons_self with ⟨hT, hB⟩
+    rintro (hpr | ⟨g, rfl, b, hb, hpb⟩)
+    · exact not_in_of_apart hnw ht.2.1 hT hp hpr
+    · exact not_in_of_apart hnw (ht.2.2.2.2.2.2.2.1 b hb).2.2 (hB g rfl b hb) hp hpb
+
 omit [Kraken.Labels] in
 theorem tableNew_self (tb : Option GPowHdr) : tableNew tb tb = [] := by
   cases tb <;> rfl
@@ -259,8 +283,24 @@ theorem MemCallPost.of_keep (P : MemCallPre rt S σ ma hm x tb m) {out : BitVec 
     · exact .inr h
     · exact absurd ho (hno p ⟨_, List.mem_singleton_self _, h⟩)
   have hlive : ∀ b ∈ σ.live, b ∈ σ'.live := fun b hb ↦ (hswap b).2 (.inl ⟨hb, by simp⟩)
+  -- A new block was the runtime's or unmapped: none of the `Mem`'s bytes, mapped and not the
+  -- runtime's.
+  have hnew : ∀ b ∈ σ'.live, b ∉ σ.live → ∀ p, InRange b.1 b.2 p → ¬ InRange ma memBytes p := by
+    intro b hb hb0 p hp hpm
+    have heb : b ∈ eb := by
+      rcases (hswap b).1 hb with ⟨h, -⟩ | h
+      · exact absurd h hb0
+      · exact h
+    obtain ⟨-, -, h3⟩ := hhand b heb
+    have hpq := (h3 (p - b.1).toNat hp).1
+    rw [add_sub_toNat'] at hpq
+    have hok := P.foot_ok (p := p) (.inl (.inl ⟨_, List.mem_cons_self, hpm⟩))
+    rcases hpq with h | h | h
+    · exact hok.1 h
+    · exact not_isNone_of_isSome hok.2.2 h
+    · exact h
   refine ⟨hdf, σ', hm, tb, ?_, ?_, fun p ho ↦ (hown p ho).elim .inl fun h ↦ .inr (.inl h),
-    H.frame hF.1 hkeep hlive (G := fun _ ↦ False) (fun p ho ↦ (hown p ho).elim .inl
+    H.frame hF.1 hkeep hlive hnew (G := fun _ ↦ False) (fun p ho ↦ (hown p ho).elim .inl
       fun h ↦ .inr (.inl h)) (fun _ h ↦ h.elim), fun _ ↦ rfl, fun h ↦ ⟨h, rfl⟩, ?_, ?_,
     by simp [tableNew_self], hret⟩
   · exact KeccakGkr.RtPost.of_frame hsv.1 (hF.mono (fun _ h ↦ h) fun _ h ↦ .inr (.inl h)) fun _ h ↦ h

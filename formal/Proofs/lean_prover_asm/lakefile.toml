@@ -266,14 +266,14 @@ globs = ["ProverAsm.Runtime.Order", "ProverAsm.Runtime.Reduce", "ProverAsm.Runti
 [[lean_lib]]
 name = "ProverAsmRuntime"
 roots = []
-globs = ["ProverAsm.Runtime.Bytes", "ProverAsm.Runtime.HashTable", "ProverAsm.Runtime.HashTableProbe", "ProverAsm.Runtime.HashTableInsert", "ProverAsm.Runtime.HashTableRehash", "ProverAsm.Runtime.HashTableErase", "ProverAsm.Runtime.HashTableSeg", "ProverAsm.Runtime.Drain", "ProverAsm.Runtime.Footprint",
+globs = ["ProverAsm.Runtime.Bytes", "ProverAsm.Runtime.HashTable", "ProverAsm.Runtime.HashTableProbe", "ProverAsm.Runtime.HashTableInsert", "ProverAsm.Runtime.HashTableRehash", "ProverAsm.Runtime.HashTableErase", "ProverAsm.Runtime.HashTableEraseMem", "ProverAsm.Runtime.HashTableSeg", "ProverAsm.Runtime.Drain", "ProverAsm.Runtime.Footprint",
   "ProverAsm.Runtime.GPowersSite", "ProverAsm.Runtime.MerkleSite", "ProverAsm.Runtime.Witness",
   "ProverAsm.Runtime.FirstDispatch", "ProverAsm.Runtime.LibcWitness.+",
   "ProverAsm.Runtime.Sites.BlocksLink", "ProverAsm.Runtime.Sites.FillEqTableSite", "ProverAsm.Runtime.Sites.MleEvalParSite",
   "ProverAsm.Runtime.Sites.FillEqTableModel", "ProverAsm.Runtime.Sites.MleEvalParModel",
   "ProverAsm.Runtime.TaskRegions", "ProverAsm.Runtime.TraceAppendSite", "ProverAsm.Runtime.FinishSite",
   "ProverAsm.Runtime.FixupsTable",
-  "ProverAsm.Runtime.BlocksSite",
+  "ProverAsm.Runtime.BlocksSite", "ProverAsm.Runtime.Ranges",
   "ProverX64V3Clmul.Runtime.+"]
 
 # `F64`'s algebra: Kraken's carry-less product as the product in `GF(2)[x]`, and the reductions of

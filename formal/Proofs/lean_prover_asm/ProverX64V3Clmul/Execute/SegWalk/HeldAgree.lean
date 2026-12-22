@@ -252,7 +252,7 @@ theorem SegHeld.scalars (H : SegHeld σ d sa h s pg pgt ga n gh tb) (hk : Kept d
   have hA := hF.seg
   -- The tables.
   have tSeeds := tab 40 h.x.seedCtrl h.x.seeds
-    (fun hm ↦ by simp [SegHdrs.blocks, seedBlock, hm, cellTableBlock])
+    (fun hm ↦ by simp [SegHdrs.blocks, seedBlock, hm, Args.cellTableBlock])
     (fun hm ↦ by simp [emptyCtrls, hm]) hA.seeds.hdr.ctrlBytes
   have tOver := tab 48 h.x.overCtrl h.x.over
     (fun hm ↦ by simp [SegHdrs.blocks, hblk 48 _ _ (by decide) hm])
@@ -319,6 +319,8 @@ theorem SegHeld.scalars (H : SegHeld σ d sa h s pg pgt ga n gh tb) (hk : Kept d
     abandoned := hsc.abandoned }
   have full : SegFullAt d' sa h g' pgt ga n := {
     seg := seg
+    seedsGen := GenTableAt.agree hF.seedsGen (fun _ _ ↦ by simp [encSeed, HashTable.u32Bytes])
+      (agS 88 32 (by decide)) tSeeds.1 tSeeds.2
     overGen := GenTableAt.agree hF.overGen (fun _ _ ↦ by simp [encOver, HashTable.u32Bytes])
       (agS 120 32 (by decide)) tOver.1 tOver.2
     linksGen := GenTableAt.agree hF.linksGen
@@ -375,13 +377,12 @@ theorem SegHeld.scalars (H : SegHeld σ d sa h s pg pgt ga n gh tb) (hk : Kept d
       rcases hp with hp | ⟨x, hx, b, hb', hp⟩
       · exact notSc hT.2.1 hTA hp hs
       · subst hx
-        obtain ⟨-, -, -, -, -, -, -, -, hdj⟩ := hT
+        obtain ⟨-, -, -, -, -, -, -, -, hdj, -⟩ := hT
         exact notSc (hdj.1 b (List.mem_cons_of_mem _ hb')) (hTB x rfl b hb') hp hs
     disj := H.disj
     notOwned := H.notOwned
     got := H.got
     offTable := H.offTable
-    lookups := H.lookups
     empty := fun c hc ↦ by
       obtain ⟨hnw, hm, ho, hgt, hap, hot, hby⟩ := H.empty c hc
       exact ⟨hnw, fun i hi ↦ hk _ (hm i hi), ho, hgt, hap, hot,
@@ -389,6 +390,7 @@ theorem SegHeld.scalars (H : SegHeld σ d sa h s pg pgt ga n gh tb) (hk : Kept d
     pos := H.pos
     pagesPos := H.pagesPos
     consts := H.consts
+    vtable := H.vtable
     vtableOff := H.vtableOff }
 
 omit [Kraken.Labels] in
