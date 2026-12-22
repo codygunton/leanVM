@@ -62,8 +62,7 @@ theorem entry_step (hpl : Placed ExecuteMem.code k) {value base len : Nat}
       BitVec.ofNat 64 (s.r.fp + value) := by
     show BinOp.apply .add .W64 (env.load 0 56 8) (env.load 5 4 4) = _
     rw [hFp, hVal]
-    simp only [BinOp.apply, low_W64, ext_W64, BitVec.ofNat_toNat, BitVec.setWidth_eq,
-      BitVec.ofNat_add]
+    simp only [BinOp.apply, low_W64, ext_W64, BitVec.ofNat_add]
   have hCellN : (BitVec.ofNat 64 (s.r.fp + value)).toNat = s.r.fp + value := by
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   have hlt : (SBool.cmp .ult .W64 (.bin .add .W64 (.load 0 56 8) (.load 5 4 4))
@@ -74,26 +73,27 @@ theorem entry_step (hpl : Placed ExecuteMem.code k) {value base len : Nat}
     rfl
   have hpc0 : (⟨m, Host.addrOf (k + 893)⟩ : MachineState).pc = Host.addrOf (k + 893) := rfl
   refine walk_then hpl wEnt hwf ⟨rfl, trivial, trivial, trivial⟩ hpc0 hm
-    ⟨fun st ⟨_, _, hpc⟩ ↦ .done _ (.inl ⟨_, by decide, hpc.1⟩),
+    ⟨fun st ⟨_, _, hpc⟩ ↦ .done _ (.inl ⟨_, by simp [stopEntries], hpc.1⟩),
       fun st ⟨hm', ⟨hc, _⟩, hpc⟩ ↦ .done _ (.inr ?_),
       fun st ⟨hm', ⟨hc, _⟩, hpc⟩ ↦ .done _ (.inr ?_), trivial⟩
   all_goals
-    have hd : st.data.dmem = m.dmem := hm'.dmem_eq_ro hwf rfl
+    obtain ⟨hmem, hrax, hrbx, hrbp, hr14, hrsp⟩ := ent_leaf
+    have hd : st.data.dmem = m.dmem := hm'.dmem_eq_ro hwf hmem
     have hr : ∀ r v, wEnt.S1.reg r = some v → reg st.data r = v.eval env := hm'.regs
     refine ⟨hd, ?_, hm'.df, ?_, ?_, ?_, ?_, ?_⟩
-    · rw [show rspOf st.data = reg st.data .rsp from rfl, hr .rsp _ rfl, H.on.rsp]
+    · rw [show rspOf st.data = reg st.data .rsp from rfl, hr .rsp _ hrsp, H.on.rsp]
       exact (eval_ptr (c.env_base_fixed _ _ _ _ c.fixedRegs_frame) 8).trans
         (BitVec.sub_add_cancel _ _)
-    · exact hr .rbx _ rfl
-    · rw [hr .rbp _ rfl, H.rbp]
+    · exact hr .rbx _ hrbx
+    · rw [hr .rbp _ hrbp, H.rbp]
       have e := eval_ptr (env := env) (c.env_base_fixed m (hintEx hp i) [5] (entRet k) (j := 2) rfl) 0
       simp only [Nat.cast_zero] at e
       rw [e]; simp
-    · rw [hr .r14 _ rfl, H.r14]
+    · rw [hr .r14 _ hr14, H.r14]
       have e := eval_ptr (env := env) hr5 0
       simp only [Nat.cast_zero] at e
       rw [e]; simp [hintAt]
-    · rw [hr .rax _ rfl]; exact hCell
+    · rw [hr .rax _ hrax]; exact hCell
   · rw [hlt] at hc
     exact .inl ⟨hpc, of_decide_eq_true hc⟩
   · rw [hlt] at hc

@@ -43,4 +43,15 @@ sym_walk wConf2 := run code jt [7658, 1908] 3221 sNone
 sym_walk wSpread2 := run code jt [7658, 1911] 3246 sNone
 sym_walk w1911 := run code jt [242, 8381] 1911 sNone
 
+public section
+
+/-- **`wEnt`'s cells' leaf** (914 and 902): nothing written; RAX the cell `fp + value`, RBX, RBP,
+R14 and RSP kept. -/
+theorem ent_leaf : wEnt.S1.mem = [] ∧
+    wEnt.S1.reg .rax = some (.bin .add .W64 (.load 0 56 8) (.load 5 4 4)) ∧
+    wEnt.S1.reg .rbx = some (.reg .rbx) ∧ wEnt.S1.reg .rbp = some (.ptr 2 0) ∧
+    wEnt.S1.reg .r14 = some (.ptr 5 0) ∧ wEnt.S1.reg .rsp = some (.ptr 0 8) := by decide +kernel
+
+end
+
 end ProverX64V3Clmul.Execute.WalkMem.E2.FieldLimbs
