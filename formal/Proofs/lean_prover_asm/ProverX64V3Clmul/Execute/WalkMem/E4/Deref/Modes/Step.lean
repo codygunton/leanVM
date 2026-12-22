@@ -30,8 +30,7 @@ variable [Host] {c : Ctx} {s0 s : LS} {L : Nat} {m0 m : MachineData} {o1 o2 o3 a
 /-- **The modes**, from the dispatch (`4854`). -/
 theorem modes_step {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0)
     (hA : AtMode c s0 L m0 o1 o2 o3 mode a2 s m)
-    (hlink : MemLinkSpec c.rt c.S) (hgrow : MemGrowSpec c.rt c.S) (hspread : MemSpreadSpec c.rt c.S)
-    (hconf : MemConflictSpec c.rt c.S) (hext : MemExtendSpec c.rt c.S) (hnote : MemNoteSpec c.rt c.S)
+    (hlink : MemLinkSpec c.rt c.S) (hext : MemExtendSpec c.rt c.S)
     (hbaby : BabyBlocksPos) (cell2_step : Cell2Ok c) (cell3_step : Cell3Ok c) (hpow : PowOk c) :
     Eventually (step1 Host.exe) (ModesPost c k s0 L m0 o1 mode a2 (s0.r.fp + o3) s.mem)
       ⟨m, Host.addrOf (k + 4854)⟩ := by
@@ -95,8 +94,9 @@ theorem modes_step {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0
   have shrFp : (Sym.bin .shr .W32 (.load 0 56 8) (.lit 6)).eval (c.env m [] [] 0) =
       BitVec.ofNat 64 (s0.r.fp / 64) := by
     apply BitVec.eq_of_toNat_eq
-    simp [Sym.eval, BinOp.apply, low, ext, Width.bits, shiftCount, shiftMask, hfp,
-      Nat.shiftRight_eq_div_pow]
+    show (BinOp.apply .shr .W32 ((c.env m [] [] 0).load 0 56 8) (BitVec.ofNat 64 6)).toNat = _
+    rw [hfp]
+    simp [BinOp.apply, low, ext, Width.bits, shiftCount, shiftMask, Nat.shiftRight_eq_div_pow]
     omega
   have shrPc : (Sym.bin .shr .W64 (.reg .r13) (.lit 6)).eval (c.env m [] [] 0) =
       BitVec.ofNat 64 ((s0.r.pc + 2) / 64) := by
@@ -232,16 +232,16 @@ theorem modes_step {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0
     exact hpow (by decide) hpl h0 H' hpc' r11 r13 r14 r15 hpcI ((s.mem.g.covers_iff _).mpr hcv)
 
 /-- **`ModesOk`** from the callees' contracts and `PowOk` (the `Pc` and `Fp` modes' code from
-`4870`, `4926`). -/
+`4870`, `4926`, whose own callees, `Index::insert` among them, are `PowOk`'s). -/
 theorem modesOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hlink : MemLinkSpec rt S)
     (hgrow : MemGrowSpec rt S) (hspread : MemSpreadSpec rt S) (hconf : MemConflictSpec rt S)
-    (hext : MemExtendSpec rt S) (hnote : MemNoteSpec rt S) (hbaby : BabyBlocksPos)
+    (hext : MemExtendSpec rt S) (hbaby : BabyBlocksPos)
     (hpow : ∀ c : Ctx, c.K = K → c.rt = rt → c.S = S → PowOk c) : ModesOk K rt S := by
   intro k hpl c s0 L o1 o2 o3 mode m0 a2 s m hK hrt hS h0 hA
   subst hK hrt hS
-  have c3 := cell3_ok (c := c) hgrow hlink hconf hspread hbaby
-  exact modes_step hpl h0 hA hlink hgrow hspread hconf hext hnote hbaby
-    (cell2_ok (c := c) hgrow hlink hconf hspread hbaby c3) c3 (hpow c rfl rfl rfl)
+  have c3 : Cell3Ok c := cell3_ok hgrow hlink hconf hspread hbaby
+  exact modes_step hpl h0 hA hlink hext hbaby
+    (cell2_ok hgrow hlink hconf hspread hbaby c3) c3 (hpow c rfl rfl rfl)
 
 end
 
