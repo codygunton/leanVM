@@ -592,6 +592,15 @@ theorem ok_retainLeaves :
     wBucketA.S2.reg .rsp = some (.ptr 0 8) := by
   heavy_decide
 
+/-- **The `retain` loops' call leaves' writes** (to `Prediction::own`, after the last full bucket):
+a bucket's the frame's; a mirror's the frame's and the control byte (region 16). -/
+theorem ok_ownLeaves :
+    (writesWithin wBucketA.S0 lim0 && writesWithin wMirA.S0 (lim0 ++ [(16, 0, 1)]) &&
+      writesWithin wBucketB.S0 lim0 && writesWithin wMirB.S0 (lim0 ++ [(16, 0, 1)])) = true ∧
+    wMirA.S0.mem.filter (·.r == 16) = [⟨16, 0, 1, .un .trunc .W8 (.var 92)⟩] ∧
+    wMirB.S0.mem.filter (·.r == 16) = [⟨16, 0, 1, .un .trunc .W8 (.var 92)⟩] := by
+  heavy_decide
+
 /-- **The edges into the head**: from the entry when `lo < hi`, from the last cut when `c + 1 < hi`;
 the closures' regions new (from 7), the frame's range covered (the last cut's other dirty range,
 the output slot, is the proof's). -/
