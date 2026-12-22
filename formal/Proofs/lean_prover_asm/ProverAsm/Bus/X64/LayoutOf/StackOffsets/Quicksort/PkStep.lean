@@ -41,10 +41,10 @@ theorem LF.ghosts {ℓ : Nat} {A cur B : List Nat} {g g' : Nat → BitVec 64} {d
     by rw [f 25 (by simp)]; exact e25, hℓ, hℓL, ?_⟩
   unfold Anc; rw [f 24 (by simp)]; exact hanc
 
-/-- An edge's ghosts outside `σ'` kept, on `lfJ`. -/
+/-- An edge's ghosts outside `σ'` kept, on `J`. -/
 theorem fix_of {σ' : List (Nat × Sym)} {B : Cut2} {g : Nat → BitVec 64} {d : MachineData}
-    (h : lfJ.all (fun j => decide (sv σ' j = .var j)) = true) :
-    ∀ j, j ∈ lfJ → gOf σ' (B.envAt k g d) j = g j := fun j hj => by
+    {J : List Nat} (h : J.all (fun j => decide (sv σ' j = .var j)) = true) :
+    ∀ j, j ∈ J → gOf σ' (B.envAt k g d) j = g j := fun j hj => by
   have := List.all_eq_true.mp h j hj
   simp only [decide_eq_true_eq] at this
   show (sv σ' j).eval _ = _
