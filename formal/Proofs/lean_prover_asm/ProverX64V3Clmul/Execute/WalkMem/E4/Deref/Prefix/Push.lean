@@ -269,7 +269,7 @@ theorem push_step (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
       fun p hp ↦ keepMa (o := 728) (len := 8) (by decide) (.inl (by decide)) p hp
   have hstep : Step c s { s with mem := { x with unwrittenReads := x.unwrittenReads.push a } } []
       m st1.data :=
-    E3.Set.Step.of_mem hon hk hs (fun p hw ↦ by
+    Step.of_mem hon hk hs (fun p hw ↦ by
       obtain ⟨q, hq, hpq⟩ := inMem p hw
       exact ⟨q, inRegs hq, hpq⟩) rfl
   have slotF : ∀ {o n : Nat} {p : BitVec 64}, o + 8 + n ≤ frameBytes → 0 < n →

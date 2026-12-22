@@ -264,7 +264,7 @@ theorem read_store {s : LS} {m : MachineData} (h : AtRead c s0 L m0 o1 o3 mode s
           (by decide) (by decide) hp h7
       · exact page_not_mem hD ⟨_, page_mem (by simpa using hpg), cellInPg hc⟩ hpM
   have hstep : Step c s { s with mem := readMid x a } [] m m' :=
-    E3.Set.Step.of_mem hon hk hs (fun p hw ↦ by
+    Step.of_mem hon hk hs (fun p hw ↦ by
       rcases cls p hw with ⟨hf, -⟩ | h7 | hc
       · exact ⟨_, hFr, hf⟩
       · exact ⟨_, inRegs List.mem_cons_self, m760 h7⟩
