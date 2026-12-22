@@ -199,15 +199,27 @@ theorem sliced_bufOf {d : DataMem} {st : BitVec 64} (hm : Mapped d st 102400) :
     show (64 * w + b) / 64 = w by omega, show (64 * w + b) % 64 = b by omega,
     ← BitVec.testBit_toNat, UInt64.toNat_toBitVec]
 
-/-- **What `positions::linear` writes**: the bytes of `linearSliced` of a state's bytes are, word
-`k` by word, those of `linearB` of the state's words (any buffer `B` that has them), whatever `u`
-held. -/
-theorem linear_wordBytes {d d' : DataMem} {st u : BitVec 64} (hm : Mapped d st 102400)
-    (h : BytesAt d' u (linearSliced (bytesOf d st 102400))) {B : Model.KeccakGkr.Witness.Buf}
-    (hB : ∀ k < 12800, B k = bufOf d st k) (v : Model.KeccakGkr.Witness.Buf) {k : Nat}
-    (hk : k < 12800) :
-    WordBytes d' (u + BitVec.ofNat 64 (8 * k)) (linearB B v k).toBitVec := by
-  intro t ht
+/-- A concatenation of `n` lists of length `L`. -/
+theorem length_flatMap_range {f : Nat → List UInt8} {L : Nat} (hf : ∀ i, (f i).length = L) :
+    ∀ n, ((List.range n).flatMap f).length = L * n
+  | 0 => rfl
+  | n + 1 => by
+    rw [List.range_succ, List.flatMap_append, List.length_append, length_flatMap_range hf n,
+      List.flatMap_singleton, hf, Nat.mul_succ]
+
+/-- `linearSliced`'s bytes: 64 per position. -/
+theorem linearSliced_length (bytes : List UInt8) : (linearSliced bytes).length = 102400 := by
+  have h8 : ∀ j : Nat, ((List.range 8).flatMap fun w ↦ wordBytes (wordOfBits fun t ↦
+      bitOf (Keccak.linear (unslice bytes (64 * w + t))) j)).length = 64 := fun _ ↦ by
+    rw [length_flatMap_range (L := 8) (fun _ ↦ by simp [wordBytes]) 8]
+  rw [linearSliced, slice, length_flatMap_range h8 1600]
+
+/-- **The bytes of `linearSliced`** of a state's bytes are, word `k` by word, those of `linearB`
+of the state's words (any buffer `B` that has them), whatever `u` held. -/
+theorem linearSliced_getElem? {d : DataMem} {st : BitVec 64} (hm : Mapped d st 102400)
+    {B : Model.KeccakGkr.Witness.Buf} (hB : ∀ k < 12800, B k = bufOf d st k)
+    (v : Model.KeccakGkr.Witness.Buf) {k t : Nat} (hk : k < 12800) (ht : t < 8) :
+    (linearSliced (bytesOf d st 102400))[8 * k + t]? = some (Sym.byteOf (linearB B v k).toBitVec t) := by
   let bytes := NativeRustcX64.bytesOf d st 102400
   -- The word `slice` writes at position `k / 8`, word `k % 8`.
   let W : UInt64 := wordOfBits fun b ↦ bitOf (Keccak.linear (unslice bytes (64 * (k % 8) + b))) (k / 8)
@@ -223,13 +235,22 @@ theorem linear_wordBytes {d d' : DataMem} {st u : BitVec 64} (hm : Mapped d st 1
       bitOf (Keccak.linear (unslice bytes (64 * w + t))) j)).length = 64 := fun j ↦ by
     simp [List.length_flatMap, wordBytes]
     rfl
-  have e : (linearSliced bytes)[8 * k + t]? = some (Sym.byteOf W.toBitVec t) := by
-    rw [linearSliced, slice, show 8 * k + t = 64 * (k / 8) + (8 * (k % 8) + t) by omega,
-      getElem_flatMap_range hl8 1600 _ _ (by omega) (by omega),
-      getElem_flatMap_range (fun _ ↦ by simp [wordBytes]) 8 _ _ (by omega) ht,
-      wordBytes_getElem? _ ht]
-  obtain ⟨hlt, heq⟩ := List.getElem?_eq_some_iff.mp e
-  rw [addr_add, h _ hlt, heq, hw]
+  rw [← hw, linearSliced, slice, show 8 * k + t = 64 * (k / 8) + (8 * (k % 8) + t) by omega,
+    getElem_flatMap_range hl8 1600 _ _ (by omega) (by omega),
+    getElem_flatMap_range (fun _ ↦ by simp [wordBytes]) 8 _ _ (by omega) ht,
+    wordBytes_getElem? _ ht]
+
+/-- **What `positions::linear` writes**: the bytes of `linearSliced` of a state's bytes are, word
+`k` by word, those of `linearB` of the state's words (any buffer `B` that has them), whatever `u`
+held. -/
+theorem linear_wordBytes {d d' : DataMem} {st u : BitVec 64} (hm : Mapped d st 102400)
+    (h : BytesAt d' u (linearSliced (bytesOf d st 102400))) {B : Model.KeccakGkr.Witness.Buf}
+    (hB : ∀ k < 12800, B k = bufOf d st k) (v : Model.KeccakGkr.Witness.Buf) {k : Nat}
+    (hk : k < 12800) :
+    WordBytes d' (u + BitVec.ofNat 64 (8 * k)) (linearB B v k).toBitVec := by
+  intro t ht
+  obtain ⟨hlt, heq⟩ := List.getElem?_eq_some_iff.mp (linearSliced_getElem? hm hB v hk ht)
+  rw [addr_add, h _ hlt, heq]
 
 end
 
