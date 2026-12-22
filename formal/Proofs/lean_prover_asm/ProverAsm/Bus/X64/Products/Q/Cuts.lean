@@ -37,8 +37,8 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 
 namespace Q
 
-/-- The first of a cut's own regions after the `ProverState` (`R.psR`, region 24). -/
-def o0 : Nat := 25
+/-- The first of a cut's own regions after the `ProverState` (`R.psR`, `own 0`). -/
+def o0 : Nat := own 1
 
 /-- The directive each cut's calls return to, for the cuts whose walks call (a walk whose calls
 return to two places stops at each call's directive instead, at a `snap` cut). -/
@@ -54,9 +54,9 @@ layers' loop's words (`BIN.wLoop`: `ps`, `D` (ghost 26), the result, the layers'
 120 to 128) and the `ProverState` (`R.psR`), then the cut's own regions from `o0`; its calls return to
 `retT`'s directive. -/
 def qcut (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (rs : List (Nat × Nat) := [])
-    (al : List (Sym × Nat × Int) := []) (ro born : List Nat := []) : Cut2 :=
-  { BIN.cutB i regs (BIN.wLoop ++ words) (R.psR ++ rs) (R.psA ++ al) ro born with
-    ret := (retT.lookup i).getD 0 }
+    (al : List (Sym × Nat × Int) := []) (ro born : List Nat := []) (task : Sym := .lit 0) : Cut2 :=
+  let c := BIN.cutB i regs (BIN.wLoop ++ words) (R.psR ++ rs) (R.psA ++ al) ro born
+  { c with ret := (retT.lookup i).getD 0, words := c.words.map fun w ↦ if w.r = 24 then { w with v := task } else w }
 
 /-- **A cut at a call** (directive `i`, returning to `i + 1`), on a walk from `A` whose leaf there is
 `S`: `A`'s regions and facts, and the registers, vector registers and words of `S` that `A`'s ghosts and
@@ -71,6 +71,51 @@ def snap (A : Cut2) (S : SState) (i : Nat) : Cut2 :=
     words := ((A.words ++ S.mem).map fun w => (w.r, w.off, w.n)).eraseDups.filterMap fun q =>
       let w : Write := ⟨q.1, q.2.1, q.2.2, loadSym (S.mem ++ S.known) q.1 q.2.1 q.2.2⟩
       if wordOk [] [] A.toCut A.toCut S w then some w else none }
+
+/-- `e` is at most `n` deep and built of literals, ghosts below 700 (not a `gcut`'s), pointers, labels and
+operations: a term a cut can state. -/
+def small : Nat → Sym → Bool
+  | 0, _ => false
+  | _ + 1, .var j => decide (j < 700)
+  | _ + 1, .lit _ | _ + 1, .ptr _ _ | _ + 1, .label _ => true
+  | n + 1, .bin _ _ a b => small n a && small n b
+  | n + 1, .un _ _ a => small n a
+  | _, _ => false
+
+/-- The terms `xs` of a leaf as a cut states them: the small ones kept, the others ghosts from `g`. -/
+def ghosts (g : Nat) : List Sym → List Sym
+  | [] => []
+  | x :: xs => if small 6 x then x :: ghosts g xs else .var g :: ghosts (g + 1) xs
+
+/-- How many of `xs` `ghosts` makes ghosts. -/
+def nGhosts (xs : List Sym) : Nat := (xs.filter fun x ↦ !small 6 x).length
+
+/-- **A cut in the middle of arithmetic** (directive `i`), on a walk from `A` whose leaf there is
+`S`: `A`'s regions and facts, the registers, the vector registers' lanes and the words `S` holds
+(those of `A`'s positions and those `S` wrote, eight bytes or fewer), each large or unstatable term
+a ghost from `g` on (registers, then lanes, then words); a `gcut`'s ghosts (700 on) never kept, so
+that two `gcut`s in a row alternate between 700 and 800 on. -/
+def gcut (A : Cut2) (S : SState) (i g : Nat) : Cut2 :=
+  let rs := allRegs.filterMap fun r ↦ (S.reg r).map (r, ·)
+  let rv := ghosts g (rs.map (·.2))
+  let g1 := g + nGhosts (rs.map (·.2))
+  let ls := S.vregs.flatMap (·.2)
+  let lv := ghosts g1 ls
+  let g2 := g1 + nGhosts ls
+  let pos := ((A.words ++ S.mem).filter (fun w ↦ decide (w.n ≤ 8) && decide (w.r < A.rs.length))).map
+    (fun w ↦ (w.r, w.off, w.n)) |>.eraseDups
+  let ws := pos.filterMap fun q ↦ match findWrite q.1 q.2.1 (S.mem ++ S.known) with
+    | some (v, 0) => some (q, v)
+    | _ => none
+  let wv := ghosts g2 (ws.map (·.2))
+  let (vr, _) := S.vregs.foldl (fun (acc : List (RegMm × List Sym) × List Sym) p ↦
+    (acc.1 ++ [(p.1, acc.2.take p.2.length)], acc.2.drop p.2.length)) ([], lv)
+  { A with
+    i := i
+    ret := 0
+    regs := (rs.map (·.1)).zip rv
+    vregs := vr
+    words := (ws.map (·.1)).zip wv |>.map fun (q, v) ↦ ⟨q.1, q.2.1, q.2.2, v⟩ }
 
 /-- The calls' directives in `Q`'s range: the walks whose calls return to two places stop there. -/
 def calls : List Nat :=
@@ -441,13 +486,11 @@ def vpm (k : Nat) : Cut2 :=
 
 /-! ### A dispatch: `map_reduce`'s slots, `IN_TASK`, the pool -/
 
-/-- A cut of a dispatch: `IN_TASK`'s byte (region `o0`, ghost 228, at `E`'s `__tls_get_addr` result (ghost
-40) plus its `@DTPOFF`) and the `Pool` (region `o0 + 1`, ghost 229, `poolBytes`, its address read from
-`POOL`'s word), then the regions `rs` (from `o0 + 2`). -/
+/-- A cut of a dispatch: `IN_TASK`'s byte `task` (shared region 24), the `Pool` (region `o0`, ghost 229,
+`poolBytes`, its address read from `POOL`'s word), then the regions `rs` (from `o0 + 1`). -/
 def dcut (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (rs : List (Nat × Nat) := [])
-    (al : List (Sym × Nat × Int) := []) (ro born : List Nat := []) : Cut2 :=
-  qcut i regs words ([(228, 1), (229, 640)] ++ rs)
-    ([(.bin .add .W64 (.var 40) (.label E.dtp), o0, 0), (.var 229, o0 + 1, 0)] ++ al) ro born
+    (al : List (Sym × Nat × Int) := []) (ro born : List Nat := []) (task : Sym := .lit 0) : Cut2 :=
+  qcut i regs words ((229, 640) :: rs) ((.var 229, o0, 0) :: al) ro born task
 
 /-- The slots' words: the block (645) at 224, its capacity at 96 (261), the first count at 128. -/
 def wSl : List Write := [⟨8, 224, 8, .var 645⟩, ⟨8, 96, 8, .var 261⟩, ⟨8, 128, 8, .var 260⟩]
@@ -468,24 +511,23 @@ structure Disp where
 
 def Disp.zC (d : Disp) : Cut2 := dcut d.z d.zr d.w
 
-/-- Four tags at once: RSI the fourth slot's (region `o0 + 2`, born, four slots), RCX the slots done
+/-- Four tags at once: RSI the fourth slot's (region `o0 + 1`, born, four slots), RCX the slots done
 (646), RDX the slots to do so (647), RAX the slots left over (648). -/
 def Disp.z4C (d : Disp) : Cut2 :=
-  dcut d.z4 (d.regs ++ [(.rsi, .ptr (o0 + 2) 384), (.rcx, .var 646), (.rdx, .var 647), (.rax, .var 648)])
-    d.w (rs := [(649, 512)]) (born := [o0 + 2])
+  dcut d.z4 (d.regs ++ [(.rsi, .ptr (o0 + 1) 384), (.rcx, .var 646), (.rdx, .var 647), (.rax, .var 648)])
+    d.w (rs := [(649, 512)]) (born := [o0 + 1])
 
-/-- One tag: at RCX plus RDX (region `o0 + 2`, born, 8 bytes), RAX the end (648). -/
+/-- One tag: at RCX plus RDX (region `o0 + 1`, born, 8 bytes), RAX the end (648). -/
 def Disp.z1C (d : Disp) : Cut2 :=
   dcut d.z1 (d.regs ++ [(.rcx, .var 650), (.rdx, .var 651), (.rax, .var 648)]) d.w (rs := [(649, 8)])
-    (born := [o0 + 2]) (al := [(.bin .add .W64 (.var 650) (.var 651), o0 + 2, 0)])
+    (born := [o0 + 1]) (al := [(.bin .add .W64 (.var 650) (.var 651), o0 + 1, 0)])
 
 def Disp.zjC (d : Disp) : Cut2 := dcut d.zj d.regs d.w
 
 /-- The job published (`IN_TASK` set): the slots' view at 1472 (the block, `1`, the slots), the block
 at 224. -/
 def wPub0 : List Write :=
-  [⟨8, 1472, 8, .var 645⟩, ⟨8, 1480, 8, .lit 1⟩, ⟨8, 1488, 8, thr⟩, ⟨8, 224, 8, .var 645⟩,
-    ⟨o0, 0, 1, .lit 1⟩]
+  [⟨8, 1472, 8, .var 645⟩, ⟨8, 1480, 8, .lit 1⟩, ⟨8, 1488, 8, thr⟩, ⟨8, 224, 8, .var 645⟩]
 
 /-- `vertical::message`'s dispatch of tree `k`: the job at 992 (the view, the environment at 2128). -/
 def vd (k : Nat) : Disp :=
@@ -497,9 +539,9 @@ def vd (k : Nat) : Disp :=
 the join, `IN_TASK` clear. -/
 def pcut (d : Disp) (i : Nat) (regs : List (Reg64 × Sym)) (w : List Write := []) (rs : List (Nat × Nat) := [])
     (al : List (Sym × Nat × Int) := []) (ro born : List Nat := []) (clr : Bool := false) : Cut2 :=
-  dcut i regs ((d.w ++ d.pub.map (fun x ↦ if clr ∧ x.r = o0 then { x with v := .lit 0 } else x)).filter
+  dcut i regs ((d.w ++ d.pub).filter
     (fun x ↦ !w.any fun y ↦ y.r == x.r && decide (y.off < x.off + x.n) && decide (x.off < y.off + y.n)) ++ w)
-    rs al ro born
+    rs al ro born (task := .lit (if clr then 0 else 1))
 
 /-- The `Pool`'s address (229) plus `n`. -/
 def pool (n : Nat) : Sym := if n = 0 then .var 229 else .bin .add .W64 (.var 229) (.lit n)
@@ -522,14 +564,14 @@ def r2 : List (Reg64 × Sym) := [(.rbx, .var 259), (.r14, thr)]
 
 /-- The dispatch's cuts from `IN_TASK`'s test (`.LBB384_446`, `TOPOLOGY` ready) to the free of the
 slots, `D` the directives of `vertical::message`'s. The accumulators of the slots' reduction are
-ghosts 206 to 217, its offset 239 and end 240, the slot 241 (region `o0 + 2`, read-only, 104 bytes). -/
+ghosts 206 to 217, its offset 239 and end 240, the slot 241 (region `o0 + 1`, read-only, 104 bytes). -/
 def Disp.cs (d : Disp) (D : Nat → Nat) : List Cut2 :=
   [pcut d (D 3528) d.regs, pcut d (D 4901) d.regs, pcut d (D 4908) d.regs,
     pcut d (D 4913) (d.regs ++ [p15]) w160, pcut d (D 4920) (d.regs ++ [p15]) w160,
     pcut d (D 3574) [p15] wLk,
     pcut d (D 4840) [p15, (.r12, .var 269), (.r14, .var 270), (.rbx, .var 271)] wLk
-      (rs := [(272, 24), (273, 48)]) (ro := [(o0 + 2)])
-      (al := [(.bin .add .W64 (.var 269) (.var 270), (o0 + 2), -24), (.load (o0 + 2) 0 8, (o0 + 3), 0)]),
+      (rs := [(272, 24), (273, 48)]) (ro := [(o0 + 1)])
+      (al := [(.bin .add .W64 (.var 269) (.var 270), (o0 + 1), -24), (.load (o0 + 1) 0 8, (o0 + 2), 0)]),
     pcut d (D 4859) [p15, (.r12, .var 269), (.r14, .var 270), (.rbx, .var 271)] wLk,
     pcut d (D 3578) [p15] wLk,
     pcut d (D 3581) [p15, (.rax, .var 274), (.rdx, .lit 9223372036854775808), (.rbx, .var 259)] wLk,
@@ -544,8 +586,8 @@ def Disp.cs (d : Disp) (D : Nat → Nat) : List Cut2 :=
     pcut d (D 3679) ([(.r12, .var 239), (.rcx, .var 240), (.rbx, .var 206), (.r10, .var 207),
         (.rdi, .var 208), (.r11, .var 210), (.r9, .var 211), (.rdx, .var 212), (.r8, .var 214),
         (.r14, .var 215), (.rsi, .var 216), (.r15, .var 217)])
-      [⟨8, 160, 8, .var 209⟩, ⟨8, 128, 8, .var 213⟩] (rs := [(241, 104)]) (ro := [(o0 + 2)])
-      (al := [(.bin .add .W64 (.var 645) (.var 239), (o0 + 2), 0)]) (clr := true),
+      [⟨8, 160, 8, .var 209⟩, ⟨8, 128, 8, .var 213⟩] (rs := [(241, 104)]) (ro := [(o0 + 1)])
+      (al := [(.bin .add .W64 (.var 645) (.var 239), (o0 + 1), 0)]) (clr := true),
     pcut d (D 3776) [] (clr := true)]
 
 /-- The tree's turn's end (`.LBB384_402`, directive 3192): its message at 1120, 1088, 1152. -/
@@ -633,8 +675,8 @@ def sdCs (k : Nat) : List Cut2 :=
     pcut d 4938 (d.regs.filter (fun q ↦ q.1 != .r15 && q.1 != .r12) ++ [p15, (.r12, pool 536)]) w216,
     pcut d 3890 [p15] wL,
     pcut d 4869 [p15, (.r14, .var 269), (.rbx, .var 270), (.r12, .var 271)] wL
-      (rs := [(272, 24), (273, 48)]) (ro := [o0 + 2])
-      (al := [(.bin .add .W64 (.var 269) (.var 270), o0 + 2, -24), (.load (o0 + 2) 0 8, o0 + 3, 0)]),
+      (rs := [(272, 24), (273, 48)]) (ro := [o0 + 1])
+      (al := [(.bin .add .W64 (.var 269) (.var 270), o0 + 1, -24), (.load (o0 + 1) 0 8, o0 + 2, 0)]),
     pcut d 4887 [p15, (.r14, .var 269), (.rbx, .var 270), (.r12, .var 271)] wL,
     pcut d 3893 [p15] wL,
     pcut d 3895 [p15, (.rax, .var 274), (.rdx, .lit 9223372036854775808)] wL,
@@ -649,8 +691,8 @@ def sdCs (k : Nat) : List Cut2 :=
     pcut d 3993 [(.r15, .var 239), (.rcx, .var 240), (.r11, .var 206), (.r10, .var 207),
         (.rdi, .var 208), (.r12, .var 210), (.r8, .var 211), (.rdx, .var 212), (.r9, .var 214),
         (.rbx, .var 215), (.r14, .var 216), (.rsi, .var 217)]
-      (w40 ++ [⟨8, 160, 8, .var 209⟩, ⟨8, 128, 8, .var 213⟩]) (rs := [(241, 104)]) (ro := [o0 + 2])
-      (al := [(.bin .add .W64 (.var 645) (.var 239), o0 + 2, 0)]) (clr := true),
+      (w40 ++ [⟨8, 160, 8, .var 209⟩, ⟨8, 128, 8, .var 213⟩]) (rs := [(241, 104)]) (ro := [o0 + 1])
+      (al := [(.bin .add .W64 (.var 645) (.var 239), o0 + 1, 0)]) (clr := true),
     pcut d 4091 [] (w40 ++ [⟨8, 160, 8, .var 209⟩]) (clr := true)]
 
 /-! ### The odd tail: `eq.sum(full_pairs..full_pairs + 1, …)` (ghosts 600 on) -/
@@ -662,9 +704,9 @@ def ta (k : Nat) : Cut2 := qcut 4094 [(.rbx, vl k), (.r14, loM)] (wSk k)
 def lanes (g n : Nat) : List Sym := (List.range n).map fun j ↦ .var (g + j)
 
 /-- The tail's words: the values' pointer plus 88 at 408, the values' length at 216, the range's end
-at 424. -/
+at 424; the state's address at 96 overwritten (the block's sums). -/
 def wTa (k : Nat) : List Write :=
-  wSk k ++ [⟨8, 408, 8, .bin .add .W64 (vp k) (.lit 88)⟩, ⟨8, 216, 8, vl k⟩,
+  (wSk k).filter (·.off != 96) ++ [⟨8, 408, 8, .bin .add .W64 (.lit 88) (vp k)⟩, ⟨8, 216, 8, vl k⟩,
     ⟨8, 424, 8, .bin .add .W64 (fp k) (.lit 1)⟩]
 
 /-- The blocks' loop (`.LBB384_529`): RDX the block's first pair (612), RCX the range's end; YMM4,
