@@ -36,7 +36,7 @@ abbrev sb : BitVec 64 := 0x40000
 abbrev ob : BitVec 64 := 0x50000
 
 /-- The regions: the GOT slots, the stack and the return address, the state's thirteen words (`values`' capacity,
-pointer and length, `groups`', `spare`'s, `ones`', `logical_rows`), the three blocks, the run's two words. -/
+pointer and length, `groups`', `spare`'s, `ones`', `logical_rows`), the three blocks, the run's two words, `F192::ONE` at its label. -/
 def ents : List Ent := [
   (0, 104, z 104), (rsp - BitVec.ofNat 64 64, 72, z 72),
   (sa, 8, w 1), (off sa 8, 8, w 0x20000), (off sa 16, 8, w 0),
@@ -44,7 +44,8 @@ def ents : List Ent := [
   (off sa 48, 8, w 1), (off sa 56, 8, w 0x40000), (off sa 64, 8, w 0),
   (off sa 72, 8, w 1), (off sa 80, 8, w 0x50000), (off sa 88, 8, w 1),
   (off sa 96, 8, w 32),
-  (vb, 24, z 24), (gb, 3072, z 3072), (sb, 1536, z 1536), (ob, 8, w 0), (off ob 8, 8, w 16)]
+  (vb, 24, z 24), (gb, 3072, z 3072), (sb, 1536, z 1536), (ob, 8, w 0), (off ob 8, 8, w 16),
+  (0x80370, 24, wordsLE [1, 0, 0])]
 
 theorem layOk : LayOk (ents.map fun e ↦ (e.1, e.2.1)) := by decide +kernel
 
@@ -128,8 +129,26 @@ theorem groupAt_zero : GroupAt lanes dm (off gb 1536) (some zeroGroup) := fun j 
     rw [BitVec.add_assoc, BitVec.add_assoc, ← BitVec.ofNat_add, ← BitVec.ofNat_add]
     exact zeros_gb (by omega)
 
-/-- The state's regions. -/
-abbrev regs : List (BitVec 64 × Nat) := [(sa, 104), (ob, 16), (vb, 24), (gb, 3072), (sb, 1536)]
+/-- The state's regions, after the constant's. -/
+abbrev regs : List (BitVec 64 × Nat) := [(0x80370, 24), (sa, 104), (ob, 16), (vb, 24), (gb, 3072), (sb, 1536)]
+
+theorem addr_one : (Kraken.label! oneLabel).toBitVec = 0x80370 := by decide
+
+theorem tableRegions_eq : Statement.tableRegions leaveGroupsRodata ++ (reg m0 .rdi, 104) ::
+    (bufs.op, 16 * st.ones.length) :: bufs.blocks = regs := by
+  simp only [Statement.tableRegions, leaveGroupsRodata, List.map_cons, List.map_nil, addr_one]; rfl
+
+/-- `F192::ONE` at its label. -/
+theorem tablesAt : Statement.TablesAt m0 64 leaveGroupsRodata := by
+  intro t ht
+  simp only [leaveGroupsRodata, List.mem_singleton] at ht
+  subst ht
+  refine ⟨?_, ⟨?_, ?_, ?_⟩, ?_⟩ <;> rw [addr_one]
+  · exact hold 20 (by decide)
+  · exact mapped_of (hold 20 (by decide)) 24 (by decide)
+  · exact noWrap_of (by decide)
+  · unfold Apart Statement.stackOf; decide
+  · decide
 
 /-- **`leave_groups`' precondition holds**, at the field library's lanes, with 64 bytes of stack. -/
 theorem leaveGroups_pre : LeaveGroupsPre lanes rt 64 σ st bufs m0 := by
@@ -146,7 +165,7 @@ theorem leaveGroups_pre : LeaveGroupsPre lanes rt 64 σ st bufs m0 := by
     ⟨usize 2 (by decide) rfl rfl (by decide), usize 3 (by decide) rfl rfl (by decide),
       usize 5 (by decide) rfl rfl (by decide), usize 6 (by decide) rfl rfl (by decide),
       usize 8 (by decide) rfl rfl (by decide), usize 9 (by decide) rfl rfl (by decide),
-      usize 12 (by decide) rfl rfl (by decide)⟩, ?_, by decide, ?_,
+      usize 12 (by decide) rfl rfl (by decide)⟩, ?_, by decide, tablesAt, ?_,
     ⟨List.pairwise_singleton _ _, by simp [st]⟩, fun i hi hn ↦ ?_⟩
   · have hi : i < 2 := hi
     interval_cases i
@@ -158,7 +177,8 @@ theorem leaveGroups_pre : LeaveGroupsPre lanes rt 64 σ st bufs m0 := by
   · intro x hx
     rw [blocks_eq] at hx
     exact hx
-  · refine ⟨fun r hr ↦ ⟨⟨noWrap_of ?_, ?_⟩, fun _ _ h ↦ h, gotApart_at gotAddr_dm ?_ (by decide) ?_⟩, ?_⟩
+  · rw [tableRegions_eq]
+    refine ⟨fun r hr ↦ ⟨⟨noWrap_of ?_, ?_⟩, fun _ _ h ↦ h, gotApart_at gotAddr_dm ?_ (by decide) ?_⟩, ?_⟩
     · change r ∈ regs at hr
       revert r; decide
     · change r ∈ regs at hr
