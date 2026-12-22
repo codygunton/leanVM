@@ -6,6 +6,7 @@ public import ProverAsm.Model.Execute.Emit
 public import ProverAsm.Model.Execute.GPow
 public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteMem
 public import ProverX64V3Clmul.Execute.WalkMem.Fields
+public import ProverX64V3Clmul.Execute.WalkMem.KeccakData
 public import ProverX64V3Clmul.Execute.SegWalk.Callees
 public import ProverAsm.Runtime.HashTable
 public import ProverX64V3Clmul.Execute.WalkMem.Rows
@@ -120,7 +121,8 @@ structure MemFullAt (d : DataMem) (a : BitVec 64) (h : MemHdrs) (x : Mem GPow) :
 - `Held d rw la es ks hb`: the `RowSet` at `rw` holds the rows of the steps `es`, the `Vec<Lanes>`
   at `la` the Keccak steps `ks`, in the blocks `hb`; it reads only the `RowSet`'s 192 bytes, the
   `Vec`'s 24 and `hb`, and moves with the `RowSet`'s bytes (`walk` takes the rows into its frame and
-  puts them back). -/
+  puts them back); a step's rows pushed (`RowsPushed`) and its Keccak lanes, if any (`LanesPushed`),
+  extend it (`held_push`). -/
 structure MemWalkKit where
   Shared : DataMem → BitVec 64 → Plan → LeanIsaProgram → PlanHdr → Prop
   Entries : DataMem → BitVec 64 × Nat → ProverAsm.Model.Execute.Stream → Prop
@@ -137,6 +139,10 @@ structure MemWalkKit where
   held_move : ∀ d d' rw rw' la es ks hb, Held d rw la es ks hb →
     (∀ i < 192, d'.get? (rw' + BitVec.ofNat 64 i) = d.get? (rw + BitVec.ofNat 64 i)) →
     (∀ p, InRange la 24 p ∨ InRegions hb p → d'.get? p = d.get? p) → Held d' rw' la es ks hb
+  held_push : ∀ d d' rw la es ks ks' rh rh' hk hk' e,
+    Held d rw la es ks (rowSetBlocks rh ++ hk.block lanesBytes) → RowsPushed d d' rw rh rh' e →
+    LanesPushed d d' la hk hk' ks ks' →
+    Held d' rw la (es ++ [e]) ks' (rowSetBlocks rh' ++ hk'.block lanesBytes)
 
 /-- **The objects at `ma`, `ra`, `la` hold the walk's state `x`**, owning the blocks `bl`: the `Mem`
 (`MemFullAt`, blocks `hm`), the `Run` (`RunAt`, its streams' entries `Entries`, its profile `None`,
@@ -201,10 +207,27 @@ def hintNamesLabel : Label :=
 def hintNamesRelLabel : Label :=
   ".Lswitch.table._RINvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu7execute4walkNtB2_3MemEB6_.717.rel"
 
-/-- The read-only data the walk reads besides the plan: the jump tables, the hints' names' tables. -/
+/-- The inlined `F64` product's lookups in the walk: `.LCPI484_1` (`G_SPILL`'s 16 bytes,
+`Field.Inv.spillBytes`) and `.LCPI484_0`. -/
+def lcpi0Label : Label := ".LCPI484_0"
+
+def lcpi1Label : Label := ".LCPI484_1"
+
+/-- `.LCPI484_0`'s bytes. -/
+def lcpi0Bytes : List UInt8 := [0, 27, 45, 54, 90, 65, 119, 108, 175, 180, 130, 153, 245, 238, 216, 195]
+
+/-- The read-only data the walk reads besides the plan: the jump tables, the hints' names' tables,
+the product's lookups, the Keccak handler's tables (`keccakRoLabels`). -/
 def roData [Kraken.Labels] : List Region :=
   (List.range 3).map (fun t ↦ (addrOf (jtLabel t), 4 * jtSize t)) ++
-    [(addrOf hintNamesLabel, 16), (addrOf hintNamesRelLabel, 64)]
+    [(addrOf hintNamesLabel, 16), (addrOf hintNamesRelLabel, 64), (addrOf lcpi0Label, 16),
+      (addrOf lcpi1Label, 16)] ++ keccakRoLabels.map fun q ↦ (addrOf q.1, q.2)
+
+/-- **The walk's own read-only data's bytes**: the product's lookups (16-aligned) and the Keccak
+handler's tables. -/
+def WalkConsts [Kraken.Labels] (d : DataMem) : Prop :=
+  BytesAt d (addrOf lcpi1Label) Field.Inv.spillBytes ∧ (addrOf lcpi1Label).toNat % 16 = 0 ∧
+    BytesAt d (addrOf lcpi0Label) lcpi0Bytes ∧ (addrOf lcpi0Label).toNat % 16 = 0 ∧ KeccakConsts d
 
 /-- **The links' table's static empty group**, where the table is empty (`mask = 0`, its control
 pointer at `696`): hashbrown's 16 `EMPTY` bytes, read-only data the runtime does not own, apart from
@@ -251,6 +274,7 @@ structure WalkMemPre [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : RtSt
     (reg m .r8, 24)] ++ bl)
   res : Mapped m.dmem (reg m .rdi) walkResBytes
   jt : ∀ k, Placed ExecuteMem.code k → JtAt m.dmem k
+  wconsts : WalkConsts m.dmem
   ro : ∀ r ∈ roData, Mapped m.dmem r.1 r.2 ∧ NoWrap r.1 r.2
   consts : HintsConsts σ m (S + walkFrame) ∧ VtableAt m.dmem ∧ ConstsOffTable
   table : DlogTableAt σ m.dmem tb ∧ TableOffStack m (S + walkFrame) ∧
