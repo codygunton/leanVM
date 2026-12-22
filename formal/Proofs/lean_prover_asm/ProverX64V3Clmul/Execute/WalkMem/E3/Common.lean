@@ -538,9 +538,32 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.errArgs {m0 : MachineData} (h
 
 /-! ## A call on the `Mem` from a walk's leaf -/
 
+omit [Host] in
+/-- A call's new blocks: each an old one of the `Mem`'s or handed out. -/
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.MemCallPost.eb_handed [Kraken.Labels]
+    {rt : Runtime} {S : Nat} {σ : RtState} {ma : BitVec 64} {hm : MemHdrs}
+    {x x' : ProverAsm.Model.Execute.Mem GPow} {tb : Option Hints.GPowHdr} {W : BitVec 64 → Prop}
+    {eb : List Region} {ret : MemHdrs → MachineData → Prop} {m m' : MachineData}
+    (h : MemCallPost rt S σ ma hm x tb x' W eb ret m m') :
+    ∃ σ' : RtState, ∀ b ∈ eb, b ∈ hm.blocks x ∨ Handed S σ σ' (InRegions (hm.blocks x)) m m' b.1 b.2 := by
+  obtain ⟨_, σ', hm', tb', _, _, _, _, _, _, _, hhd, _, _⟩ := h
+  exact ⟨σ', fun b hb ↦ hhd b (List.mem_append_right _ hb)⟩
+
+omit [Host] in
+/-- A call's result, weakened. -/
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.MemCallPost.ret_mono [Kraken.Labels]
+    {rt : Runtime} {S : Nat} {σ : RtState} {ma : BitVec 64} {hm : MemHdrs}
+    {x x' : ProverAsm.Model.Execute.Mem GPow} {tb : Option Hints.GPowHdr} {W : BitVec 64 → Prop}
+    {eb : List Region} {ret ret2 : MemHdrs → MachineData → Prop} {m m' : MachineData}
+    (h : MemCallPost rt S σ ma hm x tb x' W eb ret m m')
+    (hr : ∀ hm' m', ret hm' m' → ret2 hm' m') : MemCallPost rt S σ ma hm x tb x' W eb ret2 m m' := by
+  obtain ⟨hdf, σ', hm', tb', h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ := h
+  exact ⟨hdf, σ', hm', tb', h1, h2, h3, h4, h5, h6, h7, h8, h9, hr _ _ h10⟩
+
 /-- **A walk's call leaf on the `Mem`**: from the loop's state `s` at `m`, a leaf (RSP `R - 8`, its
 writes `lim` spills and the return address, `frameFree`) that calls a callee whose contract
-(`SpecOrStop`) takes `MemCallPre` (and what `hP` adds) to `MemCallPost` into `x'`, writing `Wc` frame
+(`SpecOrStop`) takes `MemCallPre` (and what `hP` adds) to `MemCallPost` into some `x'` with new
+blocks `eb` (the result `ret' x' eb`), writing `Wc` frame
 bytes off what `Held` reads and the fixed locals. At the return, the loop holds the callee's state,
 a step from `m`, the call's result, the frame above `R` kept but `Wc`, the locals kept by the leaf;
 or a stop. -/
@@ -553,17 +576,19 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.memCall_leaf {k : Nat} (h : O
     (hpc : Stop.Ok (c.env m ex ro ret) k st1 (.call l i)) {P : MachineData → Prop}
     {Q : MachineData → MachineData → Prop} (hspec : SpecOrStop (Kraken.label! l) P Q)
     (hP : MemCallPre c.rt c.S s.σ c.ma s.hm s.mem s.tb st1.data → P st1.data)
-    {x' : ProverAsm.Model.Execute.Mem GPow} {Wc : BitVec 64 → Prop} {eb : List Region}
-    {ret' : MemHdrs → MachineData → Prop}
-    (hQ : ∀ m', Q st1.data m' → MemCallPost c.rt c.S s.σ c.ma s.hm s.mem s.tb x' Wc eb ret' st1.data m')
+    {Wc : BitVec 64 → Prop}
+    {ret' : ProverAsm.Model.Execute.Mem GPow → List Region → MemHdrs → MachineData → Prop}
+    (hQ : ∀ m', Q st1.data m' → ∃ (x' : ProverAsm.Model.Execute.Mem GPow) (eb : List Region),
+      MemCallPost c.rt c.S s.σ c.ma s.hm s.mem s.tb x' Wc eb (ret' x' eb) st1.data m')
     (hWc : ∀ p, Wc p → InRange (c.R - 8#64) frameBytes p ∧ ¬ HeldReads c s p ∧ ¬ slotBytes c p)
     (hbaby : BabyBlocksPos) {R : MachineState → Prop}
     (hstop : ∀ st, AtStop st → Eventually (step1 Host.exe) R st)
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + i) →
-      ∀ (σ' : RtState) (hm' : MemHdrs) (tb' : Option Hints.GPowHdr),
+      ∀ (x' : ProverAsm.Model.Execute.Mem GPow) (eb : List Region)
+        (σ' : RtState) (hm' : MemHdrs) (tb' : Option Hints.GPowHdr),
       On c { s with σ := σ', mem := x', hm := hm', tb := tb' } L st2.data →
       Step c s { s with σ := σ', mem := x', hm := hm', tb := tb' } eb m st2.data →
-      ret' hm' st2.data → KeepsLocals c hl m st1.data → Saved st1.data st2.data →
+      ret' x' eb hm' st2.data → KeepsLocals c hl m st1.data → Saved st1.data st2.data →
       (∀ p, InRange c.R walkFrame p → ¬ Wc p → st2.data.dmem.get? p = st1.data.dmem.get? p) →
       SameOutside m.dmem st1.data.dmem (LeafW c m ex ro ret lim) →
       Eventually (step1 Host.exe) R st2) :
@@ -579,13 +604,61 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.memCall_leaf {k : Nat} (h : O
   have hpre := h.memCallPre hrsp hdf hk hs fun p hp ↦ ⟨(hW p hp).1, (hW p hp).2.1⟩
   refine call_leafS hpc hspec (hP hpre) (fun st2 hpc2 hrsp2 hQ2 ↦ ?_) hstop
   have hrsp2' : rspOf st2.data = c.R := by rw [hrsp2, hrsp]; exact BitVec.sub_add_cancel _ _
-  have hpost := hQ _ hQ2
+  obtain ⟨x', eb, hpost⟩ := hQ _ hQ2
   have hsv : Saved st1.data st2.data := by
     obtain ⟨-, σ'', hm'', tb'', hrp, -⟩ := hpost
     exact hrp.1
   obtain ⟨σ', hm', tb', hon, hstep, hret, hfr⟩ :=
     h.of_memCall hrsp hk hs hW hpost hWc hrsp2' hbaby
-  exact cont st2 hpc2 σ' hm' tb' hon hstep hret hkeep hsv hfr hs
+  exact cont st2 hpc2 x' eb σ' hm' tb' hon hstep hret hkeep hsv hfr hs
+
+/-! ## A call's new blocks -/
+
+/-- **A block a call hands out is none of the other blocks**: from `Held` at the call's entry, a
+block (not empty) that was one of the `Mem`'s, or whose first byte was the runtime's, unmapped or
+in a `Mem` block, is not among the blocks besides the `Mem`'s. -/
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.Held.not_other {d : DataMem} (H : Held c s d)
+    {b : Region} (hpos : 0 < b.2)
+    (hsrc : b ∈ s.hm.blocks s.mem ∨ s.σ.own (b.1 + BitVec.ofNat 64 0) ∨
+      (d.get? (b.1 + BitVec.ofNat 64 0)).isNone ∨ InRegions (s.hm.blocks s.mem) (b.1 + BitVec.ofNat 64 0)) :
+    b ∉ s.otherBlocks := by
+  intro hbo
+  have hbs : b ∈ s.blocks := by rw [LS.blocks_eq]; exact List.mem_append_right _ hbo
+  have hsym : ∀ {a b : Region}, Apart a.1 a.2 b.1 b.2 → Apart b.1 b.2 a.1 a.2 := fun h ↦ h.symm
+  obtain ⟨-, -, hcross⟩ := List.pairwise_append.1 (((regions_perm c s).pairwise_iff hsym).1 H.disj.2)
+  have hbO : b ∈ others c s := List.mem_append_right _ hbo
+  have h0 : InRange b.1 b.2 (b.1 + BitVec.ofNat 64 0) := Hints.inRange_off0 hpos
+  obtain ⟨-, hmap, hnw⟩ := H.live b hbs
+  rcases hsrc with hm | ho | hu | ⟨r, hr, hp⟩
+  · have h1 := hcross b hbO b (List.mem_cons_of_mem _ hm)
+    unfold Apart at h1
+    omega
+  · exact H.notOwned _ ⟨b, List.mem_append_right _ hbs, h0⟩ ho
+  · exact KeccakGkr.not_isNone_of_isSome (hmap 0 hpos) hu
+  · have hrs : r ∈ s.blocks := LS.mem_blocks.1 hr
+    exact not_inRange_of_apart (hcross b hbO r (List.mem_cons_of_mem _ hr)) hnw
+      (H.live r hrs).2.2 h0 hp
+
+/-- **A call's error blocks are new**: blocks the call handed out (`Handed` from `m`) or of the
+`Mem`'s, none of its new blocks, are none of the loop's blocks after it. -/
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.Held.fresh_of_call {d : DataMem} (H : Held c s d)
+    {eb : List Region} (hpos : ∀ b ∈ eb, 0 < b.2) {S : Nat} {σ' : RtState} {m m' : MachineData}
+    (hd : m.dmem = d)
+    (hhd : ∀ b ∈ eb, b ∈ s.hm.blocks s.mem ∨
+      Handed S s.σ σ' (InRegions (s.hm.blocks s.mem)) m m' b.1 b.2)
+    {x' : ProverAsm.Model.Execute.Mem GPow} {hm' : MemHdrs} (hnot : ∀ b ∈ eb, b ∉ hm'.blocks x') :
+    ∀ b ∈ eb, b ∉ ({ s with mem := x', hm := hm' } : LS).blocks := by
+  intro b hb hin
+  rw [LS.blocks_eq, List.mem_append] at hin
+  rcases hin with hin | hin
+  · exact hnot b hb hin
+  · refine H.not_other (hpos b hb) ?_ hin
+    rcases hhd b hb with h | h
+    · exact .inl h
+    · rcases ((h.2.2 0 (hpos b hb)).1) with h1 | h1 | h1
+      · exact .inr (.inl h1)
+      · exact .inr (.inr (.inl (hd ▸ h1)))
+      · exact .inr (.inr (.inr h1))
 
 /-! ## The error exit -/
 
