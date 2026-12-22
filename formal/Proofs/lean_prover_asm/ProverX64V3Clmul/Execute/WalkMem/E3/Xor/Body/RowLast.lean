@@ -122,7 +122,7 @@ theorem push_last (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {isXor : 
   have hOr : O ∈ rowSetBlocks s.rh := mem_rowSetBlocks hl hj (List.mem_append_left _ hOx)
   have hCr : C ∈ rowSetBlocks s.rh := mem_rowSetBlocks hl hj (List.mem_append_right _ hCx)
   have hrpw : (rowSetBlocks s.rh).Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2 :=
-    H.disj.2.sublist (rowSetBlocks_sublist s)
+    H.disj.2.sublist (E3.rowSet_sublist c s)
   have hOC : Apart O.1 O.2 C.1 C.2 := rowSet_apart hl hrpw hj hj hOx (.inr hCx)
   have hfixB : ∀ {bl : Region}, bl ∈ rowSetBlocks s.rh → ∀ r ∈ c.fixedRegs,
       Apart bl.1 bl.2 r.1 r.2 := by
@@ -328,10 +328,10 @@ theorem push_last (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {isXor : 
     · have := wordAt_of_write hm3 hb6r (o := 4) (n := 4) (by decide) hw4
         (by rw [hv4, E1.toNat_ofNat_lt (by omega)]; exact hfp32)
       rwa [hv4, E1.toNat_ofNat_lt (by omega), ← hefp] at this
-    · exact wordAt_of_write hm3 hb6r (o := 8) (n := 4) (by decide) h8 (trunc_lt _)
-    · exact wordAt_of_write hm3 hb6r (o := 12) (n := 4) (by decide) h12 (trunc_lt _)
-    · exact wordAt_of_write hm3 hb6r (o := 16) (n := 4) (by decide) h16 (trunc_lt _)
-    · exact wordAt_of_write hm3 hb6r (o := 20) (n := 4) (by decide) h20 (trunc_lt _)
+    · exact wordAt_of_write hm3 hb6r (o := 8) (n := 4) (by decide) h8 (Set.trunc_lt _)
+    · exact wordAt_of_write hm3 hb6r (o := 12) (n := 4) (by decide) h12 (Set.trunc_lt _)
+    · exact wordAt_of_write hm3 hb6r (o := 16) (n := 4) (by decide) h16 (Set.trunc_lt _)
+    · exact wordAt_of_write hm3 hb6r (o := 20) (n := 4) (by decide) h20 (Set.trunc_lt _)
   -- What the leaf wrote: the row count, the chunk's length, the row.
   have hk3 : Kept st2.data.dmem st3.data.dmem := hm3.kept_ro hwf2
   have hs3 := hm3.sameOutside_within hwf2 hw3
@@ -371,11 +371,11 @@ theorem push_last (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {isXor : 
   have hRB : ∀ bl ∈ rowSetBlocks s.rh, Apart c.rows 192 bl.1 bl.2 := fun bl hbl ↦ by
     rw [hrows]; exact sub_apart hnwF (by decide) (by decide) (hfixB hbl _ hF).symm
   have hdisj : Disjoint ((c.rows, 192) :: rowSetBlocks s.rh) := by
-    refine ⟨fun r hr ↦ ?_, List.Pairwise.cons hRB (H2.disj.2.sublist (rowSetBlocks_sublist s))⟩
+    refine ⟨fun r hr ↦ ?_, List.Pairwise.cons hRB (H2.disj.2.sublist (E3.rowSet_sublist c s))⟩
     rcases List.mem_cons.mp hr with rfl | hr
     · show NoWrap c.rows 192
       rw [hrows]; exact sub_noWrap hnwF (by decide) (by decide)
-    · exact H2.disj.1 r ((rowSetBlocks_sublist s).subset hr)
+    · exact H2.disj.1 r ((E3.rowSet_sublist c s).subset hr)
   have hrp : RowPushed st2.data.dmem st3.data.dmem c.rows s.rh s.rh j (rowFields e cs br) :=
     RowPushed.of_inChunk H2.rows hj (by rw [hdm]; exact hn0) hmod hdisj
       (by rw [hA1]; exact hcntW) hclenW hfs

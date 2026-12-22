@@ -9,6 +9,8 @@ public import ProverAsm.Heavy
 `memExtend_spec`: `GPow::extend`'s contract (`Hints.ExtendSpec`) on the `Mem`'s g-power table gives
 `MemExtendSpec`, with `extendFrame` bytes more of stack. `extend` does not touch `bounded_dlog`'s
 table (its contract writes no `TABLE` memory), so `TABLE` stays as it was (`table_kept`).
+`MemExtendSpec` asks no bound on `upto` (the dispatch's `max(pc + 2, fp)` has none): at or past
+`MAX_INDEX`, `extend`'s assertion stops the run (`ExtendStopSpec`).
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem.E2.Callee
@@ -108,9 +110,23 @@ end
 
 variable [Host] {rt : Runtime} {S : Nat}
 
-/-- **`GPow::extend` as a call on the `Mem`.** -/
-theorem memExtend_spec (hex : ExtendSpec rt S) : MemExtendSpec rt (S + extendFrame) := by
-  intro σ hm x tb ma m ⟨P, hdi, hsz, hlt⟩
+/-- **`GPow::extend`'s assertion** (`assert!(upto < MAX_INDEX)`): with `upto` (RSI) at or past
+`MAX_INDEX`, the run stops. -/
+def ExtendStopSpec (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ h t, SpecOrStop (Kraken.label! gpowExtendLabel)
+    (fun m ↦ GPowPre rt (S + extendFrame) σ h t m ∧
+      ProverAsm.Model.Hints.maxIndex ≤ (reg m .rsi).toNat)
+    (fun _ _ ↦ False)
+
+/-- **`GPow::extend` as a call on the `Mem`**: below `MAX_INDEX` its contract, at or past it its
+assertion's stop. -/
+theorem memExtend_spec (hex : ExtendSpec rt S) (hstop : ExtendStopSpec rt S) :
+    MemExtendSpec rt (S + extendFrame) := by
+  intro σ hm x tb ma m ⟨P, hdi, hsz⟩
+  by_cases hlt : (reg m .rsi).toNat < ProverAsm.Model.Hints.maxIndex
+  swap
+  · exact (hstop σ hm.gh x.g m ⟨P.gpowPre hdi, Nat.le_of_not_lt hlt⟩).mono fun st hs ↦
+      hs.imp_left fun ⟨_, _, h⟩ ↦ h.elim
   refine (hex σ hm.gh x.g m (P.gpowPre hdi)).mono fun st hs ↦
     hs.imp_left fun ⟨h1, h2, hQ⟩ ↦ ⟨h1, h2, ?_⟩
   obtain ⟨σ', h', hP⟩ := hQ

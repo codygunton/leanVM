@@ -51,6 +51,7 @@ variable [Host]
 below a call from the loop. A callee entered through its bridge has the stack its frame leaves:
 `Mem::conflict` (80), `GPow::extend` (`extendFrame`), `GPow::log_miss` (`logMissFrame`),
 `bounded_dlog` (`dlogFrame`), `heap_base::<Mem>` (`budget`); the bridged code placed somewhere.
+`GPow::extend` comes with its assertion's stop past `MAX_INDEX` (`ExtendStopSpec`).
 `HeapModelFacts` is the model's `heap_base` facts, `heap_base::<Mem>`'s open hypothesis. -/
 structure WalkMemCallees (rt : Runtime) (S : Nat) : Prop where
   execErrorNew : ExecErrorNewSpec rt S
@@ -65,7 +66,7 @@ structure WalkMemCallees (rt : Runtime) (S : Nat) : Prop where
   rowSetDrop : Glue.RowSetDropSpec rt S
   conflict : ∃ k Sc, Placed ProverX64V3Clmul.Execute.MemConflict.code k ∧ Sc + 80 = S ∧
     ExecErrorNewSpec rt Sc
-  extend : ∃ Sx, Sx + extendFrame = S ∧ ExtendSpec rt Sx
+  extend : ∃ Sx, Sx + extendFrame = S ∧ ExtendSpec rt Sx ∧ E2.Callee.ExtendStopSpec rt Sx
   logMiss : ∃ Sl, Sl + logMissFrame = S ∧ LogMissSpec rt Sl
   dlog : ∃ Sd, Sd + dlogFrame = S ∧ DlogSpec rt Sd
   heapBase : ∃ k Sh, Placed ExecuteMem2.code k ∧ budget Sh = S ∧ LogMissSpec rt Sh ∧
@@ -81,8 +82,8 @@ theorem memConflict : MemConflictSpec rt S := by
   exact Conflict.memConflict_spec hp he
 
 theorem memExtend : MemExtendSpec rt S := by
-  obtain ⟨Sx, rfl, hx⟩ := C.extend
-  exact E2.Callee.memExtend_spec hx
+  obtain ⟨Sx, rfl, hx, hs⟩ := C.extend
+  exact E2.Callee.memExtend_spec hx hs
 
 theorem memLogMiss : MemLogMissSpec rt S := by
   obtain ⟨Sl, rfl, hl⟩ := C.logMiss
