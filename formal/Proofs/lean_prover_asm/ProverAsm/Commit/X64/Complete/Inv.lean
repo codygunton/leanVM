@@ -59,7 +59,68 @@ def P2 (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ g 42 = BitVec.ofNat 64 c.N ∧
     ∃ stc, c.Mem stc d ∧ c.Fr stc d ∧ c.Whole stc (g 21).toNat (g 20).toNat
 
+/-- **A group's climb, `t` levels up**: the group `n`, `level`, `first` (ghosts 20, 21, 22) from `stc`, its
+height `H` (ghost 23) and `level + H` (24); memory holds `stc` climbed `t ≤ H` levels. -/
+def Core (g : Nat → BitVec 64) (d : MachineData) (t : Nat) : Prop :=
+  d.df = false ∧ g 42 = BitVec.ofNat 64 c.N ∧
+    ∃ fuel stc, c.Group fuel stc (g 21).toNat (g 22).toNat (g 20).toNat ∧
+      (g 23).toNat = climbHeight 4 (g 20).toNat ∧ (g 24).toNat = (g 21).toNat + (g 23).toNat ∧
+      t ≤ (g 23).toNat ∧ c.Mem (stc.climb keccakF1600 (g 21).toNat (g 22).toNat (g 20).toNat t) d ∧
+      c.Fr (stc.climb keccakF1600 (g 21).toNat (g 22).toNat (g 20).toNat t) d
+
+/-- A climb's loop `t` levels up from `n` nodes of `level`: the nodes' buffer (ghost 43), `(2N) >> cut` (25),
+`2N` (30), the level (26) and its count (28). -/
+def Loop (g : Nat → BitVec 64) (level n t : Nat) : Prop :=
+  g 43 = c.np ∧ (g 25).toNat = (2 * c.N) >>> c.cut ∧ g 30 = BitVec.ofNat 64 (2 * c.N) ∧
+    (g 26).toNat = level + t ∧ (g 28).toNat = n >>> t
+
+/-- At the climb's loop head: `t` levels done, `g 29 > 0` left, the level's first node (27). -/
+def P10 (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ t, c.Core g d t ∧ c.Loop g (g 21).toNat (g 20).toNat t ∧ (g 27).toNat = (g 22).toNat >>> t ∧
+    t + (g 29).toNat = (g 23).toNat ∧ 0 < (g 29).toNat
+
+/-- After a level of the climb: `t + 1` levels done, `g 29` not yet counted down. -/
+def P10r (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ t, c.Core g d (t + 1) ∧ c.Loop g (g 21).toNat (g 20).toNat (t + 1) ∧
+    (g 27).toNat = (g 22).toNat >>> (t + 1) ∧ t + (g 29).toNat = (g 23).toNat ∧ 0 < (g 29).toNat
+
+/-- After the climb. -/
+def P12 (g : Nat → BitVec 64) (d : MachineData) : Prop := c.Core g d (g 23).toNat
+
+/-- After the division: the unit (ghost 31), `level + H` (24, its low six bits 32), `first >> H` (33), its
+quotient (40) and remainder (41) by the unit, the counters' outer box (34) and the level's entry (36). -/
+def P15 (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  c.P12 g d ∧ (g 31).toNat = min unitNodes (c.N >>> (g 24).toNat) ∧ (g 32).toNat = (g 24).toNat ∧
+    (g 33).toNat = (g 22).toNat >>> (g 23).toNat ∧ (g 40).toNat = (g 33).toNat / (g 31).toNat ∧
+    (g 41).toNat = (g 33).toNat % (g 31).toNat ∧ g 34 = c.up ∧ (g 35).toNat = 16 * (g 24).toNat ∧
+    g 36 = off c.up (16 * (g 24).toNat)
+
+/-- At the `lock xadd`: the level's counters (37), `n >> H` (38), the unit's counter (39), in bounds. -/
+def PX (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  c.P15 g d ∧ g 37 = c.ups.getD (g 24).toNat 0 ∧ (g 38).toNat = (g 20).toNat >>> (g 23).toNat ∧
+    (g 40).toNat < unitCount c.st (g 24).toNat ∧ g 39 = off (c.ups.getD (g 24).toNat 0) (8 * (g 40).toNat)
+
+/-- **The whole level's climb, `t` levels up.** -/
+def WCore (g : Nat → BitVec 64) (d : MachineData) (t : Nat) : Prop :=
+  d.df = false ∧ g 42 = BitVec.ofNat 64 c.N ∧
+    ∃ stc, c.Whole stc (g 21).toNat (g 20).toNat ∧ t ≤ Nat.log2 (g 20).toNat ∧
+      c.Mem (stc.climb keccakF1600 (g 21).toNat 0 (g 20).toNat t) d ∧
+      c.Fr (stc.climb keccakF1600 (g 21).toNat 0 (g 20).toNat t) d
+
+/-- At the whole level's loop head. -/
+def P5 (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ t, c.WCore g d t ∧ c.Loop g (g 21).toNat (g 20).toNat t ∧ t + (g 29).toNat = Nat.log2 (g 20).toNat ∧
+    0 < (g 29).toNat
+
+/-- After a level of the whole level's climb. -/
+def P5r (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ t, c.WCore g d (t + 1) ∧ c.Loop g (g 21).toNat (g 20).toNat (t + 1) ∧
+    t + (g 29).toNat = Nat.log2 (g 20).toNat ∧ 0 < (g 29).toNat
+
 end Call
+
+/-- The ghosts the measure reads (`n`, `level`, `N`) kept. -/
+abbrev Keep (g g' : Nat → BitVec 64) : Prop := g' 20 = g 20 ∧ g' 21 = g 21 ∧ g' 42 = g 42
 
 section
 variable [Host] {k : Nat} {c : Call}
