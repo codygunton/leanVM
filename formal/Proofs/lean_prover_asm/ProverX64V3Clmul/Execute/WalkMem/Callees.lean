@@ -211,12 +211,13 @@ def MemLinkSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 /-! ## The g-power table -/
 
 /-- **`GPow::extend(&mut self.g, upto)`** (RDI `ma + 48`, RSI), as `Machine::g_grow` calls it
-when `upto`'s stride is not covered: the model's `gGrow`. -/
+when `upto`'s stride is not covered: the model's `gGrow`. `upto` past `MAX_INDEX` fails
+`extend`'s assertion, a stop (`Hints.ExtendSpec` asks no bound): the dispatch's
+`max(pc + 2, fp)` has none. -/
 def MemExtendSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ hm (x : Mem GPow) tb ma, SpecOrStop (Kraken.label! gpowExtendLabel)
     (fun m ↦ MemCallPre rt S σ ma hm x tb m ∧ reg m .rdi = ma + 48#64 ∧
-      x.g.strides.size ≤ (reg m .rsi).toNat / ProverAsm.Model.Hints.stride ∧
-      (reg m .rsi).toNat < ProverAsm.Model.Hints.maxIndex)
+      x.g.strides.size ≤ (reg m .rsi).toNat / ProverAsm.Model.Hints.stride)
     (fun m m' ↦ MemCallPost rt S σ ma hm x tb (x.gGrow (reg m .rsi).toNat) (fun _ ↦ False) []
       (fun _ _ ↦ True) m m')
 
