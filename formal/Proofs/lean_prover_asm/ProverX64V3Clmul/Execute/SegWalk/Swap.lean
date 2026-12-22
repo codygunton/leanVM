@@ -127,7 +127,8 @@ variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {sa : BitVe
 (`FreshIn`); the runtime's live blocks `o` swapped for `nw`, its memory what it owned, what was
 unmapped and `o`; the empty tables' static groups among the old ones; the new contents (`full`,
 `cells`) and the rest of the footprint (`hag`) given. -/
-theorem SegHeld.swap (O : SegOn rt S σ sa h s pg pgt ga n gh tb m) {A C o nw : List Region}
+theorem SegHeld.swap (O : SegOn rt S σ sa h s pg pgt ga n gh tb m) (hcaps : h'.x.CapsOk)
+    {A C o nw : List Region}
     (hb : h.blocks = A ++ o ++ C) (hb' : h'.blocks = A ++ nw ++ C)
     (hnwD : Disjoint nw) (hnwP : ∀ b ∈ nw, 0 < b.2)
     (hfr : nw = o ∨ ∀ b ∈ nw, FreshIn σ m.dmem o b)
@@ -359,6 +360,7 @@ theorem SegHeld.swap (O : SegOn rt S σ sa h s pg pgt ga n gh tb m) {A C o nw : 
       · exact H.pos b (by rw [hb]; simp [hbm])
       · exact hnwP b hbm
       · exact H.pos b (by rw [hb]; simp [hbm])
+    caps := hcaps
     pagesPos := H.pagesPos
     consts := fun x hx ↦ by
       rcases memR' x hx with hx | hx

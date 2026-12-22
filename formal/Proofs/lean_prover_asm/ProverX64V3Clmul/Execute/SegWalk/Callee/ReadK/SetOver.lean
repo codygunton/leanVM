@@ -346,7 +346,7 @@ theorem SegHeld.setOver (H : SegHeld σ d sa h s pg pgt ga n gh tb) (hk : Kept d
     simp only [SegMem.setSlot, hc, Bool.false_eq_true, ↓reduceIte, hmi]
     rfl
   rw [hset]
-  refine H.of_full hk rfl rfl (fun p hp ↦ ?_) (SegFullAt.of_over H agS agB agE hO' hOG') rfl rfl
+  refine H.of_full H.caps hk rfl rfl (fun p hp ↦ ?_) (SegFullAt.of_over H agS agB agE hO' hOG') rfl rfl
     fun k hk' hr ↦ ?_
   · -- The page table, the g-power table and its blocks, `TABLE` and the static groups.
     rcases hp with hp | hp | ⟨r, hr, hp⟩ | hp | ⟨e, he, hp⟩
