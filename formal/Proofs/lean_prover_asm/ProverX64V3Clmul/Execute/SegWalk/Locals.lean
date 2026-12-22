@@ -56,7 +56,7 @@ structure FrameOk [Kraken.Labels] (σ : RtState) (d : DataMem) (R sa : BitVec 64
   seg : ∀ r ∈ segRegions sa ga pgt n pg h gh s.mem.g, Apart (frameReg R).1 (frameReg R).2 r.1 r.2
   empty : ∀ c ∈ emptyCtrls h, Apart (frameReg R).1 (frameReg R).2 c 16
   table : OffTable tb [frameReg R]
-  lookups : LookupsOff [frameReg R]
+  lookups : ∀ l ∈ lookupLabels, ∀ r ∈ [frameReg R], Apart (addrOf l) 16 r.1 r.2
   frob : Apart (addrOf Field.Inv.frobLabel) 6144 (frameReg R).1 (frameReg R).2
   vtable : Apart (addrOf vtableLabel + 32#64) 8 (frameReg R).1 (frameReg R).2
   pools : ∀ r ∈ poolRegions ++ HashTable.poolRegions cachePools,

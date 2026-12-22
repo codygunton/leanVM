@@ -180,7 +180,7 @@ theorem entry_wf (H : HandlerPre c) {g : Nat → BitVec 64} (hg : Gh c o g) :
   have A12 := (apart_shrink (H.hint.seg (c.sa, segBytes) List.mem_cons_self) (n' := 8)
     (by decide)).symm
   have A13 := (List.pairwise_cons.1 H.on.held.disj.2).1 (c.ga, gpowBytes) List.mem_cons_self
-  have A14 := (H.on.held.lookups spillLabel hl (c.sa, segBytes) List.mem_cons_self).symm
+  have A14 := ((H.on.held.consts (c.sa, segBytes) List.mem_cons_self).1 spillLabel hl).symm
   refine Env.wf_of_ro (by rw [hreg]; exact entry_regions_ok H) ?_
   intro r r' b b' n n' hr hne h1 h2
   rw [hreg] at h1 h2
@@ -396,8 +396,8 @@ theorem out_lookup (H : HandlerPre c) :
   have hl : spillLabel ∈ lookupLabels := by simp [lookupLabels, spillLabel]
   obtain ⟨-, -, hnw, hst, hown⟩ := H.on.consts.1 spillLabel hl
   exact not_out H hnw hown (below_of_window H (by rw [H.rsp] at hst ⊢; exact hst))
-    (fun r hr ↦ (H.on.held.lookups spillLabel hl r (by
-      rcases List.mem_append.1 hr with h | h <;> simp [segRegions, h])))
+    (fun r hr ↦ (H.on.held.consts r (by
+      rcases List.mem_append.1 hr with h | h <;> simp [segRegions, h])).1 spillLabel hl)
     (H.lookupsOff spillLabel hl)
 
 /-- **The entry is at the cut `entry`**, the ghosts `gE`. -/

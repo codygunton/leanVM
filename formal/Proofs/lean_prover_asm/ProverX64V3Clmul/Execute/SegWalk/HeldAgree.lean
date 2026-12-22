@@ -383,7 +383,6 @@ theorem SegHeld.scalars (H : SegHeld σ d sa h s pg pgt ga n gh tb) (hk : Kept d
     notOwned := H.notOwned
     got := H.got
     offTable := H.offTable
-    lookups := H.lookups
     empty := fun c hc ↦ by
       obtain ⟨hnw, hm, ho, hgt, hap, hot, hby⟩ := H.empty c hc
       exact ⟨hnw, fun i hi ↦ hk _ (hm i hi), ho, hgt, hap, hot,
@@ -391,6 +390,7 @@ theorem SegHeld.scalars (H : SegHeld σ d sa h s pg pgt ga n gh tb) (hk : Kept d
     pos := H.pos
     pagesPos := H.pagesPos
     consts := H.consts
+    vtable := H.vtable
     vtableOff := H.vtableOff }
 
 omit [Kraken.Labels] in
