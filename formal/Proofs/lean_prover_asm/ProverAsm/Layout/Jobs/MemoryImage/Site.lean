@@ -42,7 +42,7 @@ theorem inRange_add_add (b : BitVec 64) {o i n : Nat} (h : o + i < n) (hn : n �
 theorem inRange_add (b : BitVec 64) {i n : Nat} (h : i < n) (hn : n ≤ 2 ^ 64) :
     InRange b n (b + BitVec.ofNat 64 i) := by
   have := inRange_add_add b (o := 0) (i := i) (by omega) hn
-  rwa [Nat.zero_add, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
+  rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
 
 theorem bytesAt_of_agree {d d' : DataMem} {a : BitVec 64} {bs : List UInt8} (h : BytesAt d a bs)
     (he : ∀ i < bs.length, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) :
@@ -104,7 +104,7 @@ theorem memoryImage_invFrame [Kraken.Labels] (y : MemoryImageEnv) (mem : Memory)
     fun hb hn h ↦ bytesAt_of_agree h (hreg hb hn)
   have usize : ∀ {b : BitVec 64} {sz o v : Nat}, (b, sz) ∈ memoryImageReads y mem gpow →
       o + 8 ≤ sz → UsizeAt d (b + BitVec.ofNat 64 o) v → UsizeAt d' (b + BitVec.ofNat 64 o) v :=
-    fun hb hn h ↦ ⟨h.1, bytes hb (by simpa [wordBytes] using hn) h.2⟩
+    fun hb hn h ↦ ⟨h.1, bytes hb (by simpa [LeanVM.Protocol.KeccakHash.wordBytes] using hn) h.2⟩
   have vec : ∀ {a ptr : BitVec 64} {sz len : Nat}, (a, sz) ∈ memoryImageReads y mem gpow → 24 ≤ sz →
       VecAt d a ptr len → VecAt d' a ptr len := by
     intro a ptr sz len ha hsz ⟨cap, hc, hp, hl, h1, h2, h3, h4⟩
@@ -129,8 +129,9 @@ theorem memoryImage_invFrame [Kraken.Labels] (y : MemoryImageEnv) (mem : Memory)
       refine ⟨bytes (o := 32 * i) (rPage p hp) (by rw [hlen]; simp only [pageLog]; omega) hb, ?_⟩
       refine ProverAsm.Runtime.WordAt.of_agree hc fun j hj ↦ ?_
       have := hreg (o := 32 * i) (n := 32) (rPage p hp) (by simp only [pageLog]; omega) (24 + j) (by omega)
-      simp only [off, BitVec.add_assoc, ← BitVec.ofNat_add] at this ⊢
-      exact this
+      show d'.get? (y.pages p + BitVec.ofNat 64 (32 * i) + BitVec.ofNat 64 24 + BitVec.ofNat 64 j) =
+        d.get? (y.pages p + BitVec.ofNat 64 (32 * i) + BitVec.ofNat 64 24 + BitVec.ofNat 64 j)
+      rwa [BitVec.add_assoc (y.pages p + _), ← BitVec.ofNat_add]
   exact ⟨wb rData (by decide) h0, w0 rData (by decide) h1, w0 rData (by decide) h2, w0 rData (by decide) h3,
     wb rPl (by decide) hpl, wb rQ (by decide) hq0, w0 rQ (by decide) hq8, hlen,
     fun c hc ↦ w0 rCp (by omega) (hcp c hc), hcells', vec rGp (by decide) hvec, hks', hunw',
