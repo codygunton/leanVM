@@ -83,6 +83,54 @@ theorem wP_ok : edgeOk2 σP pG sG 8 wP.S0 [] = true ∧ pG.dirty.all (covered σ
     writesWithin wP.S0 [] = true := by
   decide +kernel
 
+sym_walk wS := run code jtL cutsL sG.i sG.S
+
+/-! ## `v`'s square -/
+
+/-- A spread high word folded once, as the vector code computes it: `h ^ (h >> 61 | h >> 60)`. -/
+def uX (h : Sym) : Sym := xo (.bin .or .W64 (.bin .shr .W64 h (.lit 61)) (.bin .shr .W64 h (.lit 60))) h
+
+/-- The same, as the scalar code computes it: `h ^ (h >> 60 | h >> 61)`. -/
+def uR (h : Sym) : Sym := xo (.bin .or .W64 (.bin .shr .W64 h (.lit 60)) (.bin .shr .W64 h (.lit 61))) h
+
+/-- A lane of `vpshufd $238` of a vector whose high lane is `x`: `x` rebuilt from its dwords. -/
+def dwS (x : Sym) : Sym := .bin .or .W64 (.un .trunc .W32 x) (.bin .shl .W64 (.bin .shr .W64 x (.lit 32)) (.lit 32))
+
+/-- `vpsllvq`'s lane: `u` shifted by the count `c` (`.LCPI648_1`'s word), `0` past `63`. -/
+def sllvS (u c : Sym) : Sym := .ite (.cmp .ult .W64 c (.lit 64)) (.bin .shl .W64 u c) (.lit 0)
+
+/-- `v0²` (the low halves' spread 148, the high halves' 149, `.LCPI648_1`'s first word 113). -/
+def sq0 : Sym :=
+  xo (xo (xo (xo (.var 148) (.bin .add .W64 (uX (.var 149)) (uX (.var 149)))) (.bin .shl .W64 (uX (.var 149)) (.lit 4)))
+    (uX (.var 149))) (sllvS (uX (.var 149)) (.var 113))
+
+/-- `v2²`, the square's limb 1 (152, 153, `.LCPI648_1`'s second word 114). -/
+def sq1 : Sym :=
+  xo (xo (xo (xo (.bin .shl .W64 (dwS (uX (.var 153))) (.lit 3)) (.bin .add .W64 (uX (.var 153)) (uX (.var 153))))
+    (.var 152)) (uX (.var 153))) (sllvS (uX (.var 153)) (.var 114))
+
+/-- `v1² + v2²`, the square's limb 2 (150 to 153). -/
+def sq2 : Sym :=
+  let u := uR (xo (.var 151) (.var 153))
+  xo (xo (xo (.bin .shl .W64 u (.lit 4)) (.bin .mul .W64 u (.lit 8)))
+    (xo (.bin .add .W64 u u) (xo (.var 150) (.var 152)))) u
+
+/-- The edge from `sG` back to `Ψ`'s head: the square, R9 past the next challenge. -/
+def σS : List (Nat × Sym) :=
+  [(115, .bin .add .W64 (.lit 24) (.var 115)), (116, .var 145), (117, .var 146), (118, .var 147), (119, sq2),
+    (120, sq0), (121, sq1)]
+
+/-- The edge from `sG` to `Φ`'s head: `Ψ`'s sum the stage's value, the sum and R9 `0`. -/
+def σF : List (Nat × Sym) :=
+  [(115, .lit 0), (116, .var 145), (117, .var 146), (118, .var 147), (119, .lit 0), (120, .lit 0), (121, .lit 0)]
+
+
+/-- **`v`'s square**, to `Ψ`'s next step (`S0`) or, after the last, to `Φ` (`S1`): no write. -/
+theorem wS_ok : edgeOk2 σS sG hG 8 wS.S0 [] = true ∧ sG.dirty.all (covered σS [] sG hG) = true ∧
+    writesWithin wS.S0 [] = true ∧ edgeOk2 σF sG hF 8 wS.S1 [] = true ∧
+    sG.dirty.all (covered σF [] sG hF) = true ∧ writesWithin wS.S1 [] = true := by
+  decide +kernel
+
 /-! ## `Ψ`'s product -/
 
 /-- Limb `j` of `g_b`, at `10080 + 8 j + 24 b(%rsp)` (`10088 + 8 j` in the frame), R9 `24 b` (ghost 115). -/
