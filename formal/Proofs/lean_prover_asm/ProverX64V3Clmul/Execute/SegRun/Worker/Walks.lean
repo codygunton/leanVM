@@ -449,8 +449,8 @@ theorem ok_retainB :
   heavy_decide
 
 /-- **The edges into the head**: from the entry when `lo < hi`, from the last cut when `c + 1 < hi`;
-the closures' regions new (from 7), the frame's range covered (the other dirty ranges of the last
-cut, the output slot and the page pointers' `Vec`, are the proof's). -/
+the closures' regions new (from 7), the frame's range covered (the last cut's other dirty range,
+the output slot, is the proof's). -/
 theorem ok_heads :
     edgeOk2 σEnt entry head0 7 wEnt.S1 lim0 = true ∧
     (entry.dirty ++ lim0).all (covered σEnt [] entry head0) = true ∧
