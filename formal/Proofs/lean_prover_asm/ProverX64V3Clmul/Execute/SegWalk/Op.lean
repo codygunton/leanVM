@@ -42,9 +42,17 @@ abbrev opBytes : Nat := 48
 
 /-! ## The rows -/
 
-/-- Table `t`'s offset in the frame: `RowSet`'s six tables (`XOR`, `MUL`, `SET`, `DEREF`, `JUMP`,
-`KECCAK`), 32 bytes each from `1152(%rsp)`. -/
-def rowsOff (t : Nat) : Nat := 1152 + 32 * t
+/-- The frame offsets of `RowSet`'s six tables (`XOR`, `MUL`, `SET`, `DEREF`, `JUMP`, `KECCAK`), 32
+bytes each: the prologue moves the `Run`'s tables there (directives 46 to 57), each handler bumps
+its table's count at `+ 24` (`XOR` 9530 at `1176`, `MUL` 9478 at `1208`, `SET` 5681 at `1240`,
+`DEREF` 8539 at `1272`, `JUMP` 5152 at `1304`, `KECCAK` 8255 at `1448`; `KECCAK`'s header read at
+8144 and 8216 to 8221), the write-back copies them back (10016 to 10026) and the error exit frees
+their blocks (10251 to 10400). `KECCAK`'s is not after `JUMP`'s: `1312` to `1424` hold other locals
+(`1312`, `1320`, read at 5686 and 6771; the fixed locals from `1328`). -/
+def rowsOffs : List Nat := [1152, 1184, 1216, 1248, 1280, 1424]
+
+/-- Table `t`'s offset in the frame (`rowsOffs`). -/
+def rowsOff (t : Nat) : Nat := rowsOffs.getD t 0
 
 /-- Table `t`'s row bytes: `Srow` 16, `Krow` 176, the others 24. -/
 def rowBytes : Nat → Nat

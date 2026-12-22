@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegRun.Worker.Cuts
+public import ProverX64V3Clmul.Execute.SegRun.Worker.RetainSyms
+public meta import ProverX64V3Clmul.Execute.SegRun.Worker.RetainSyms
 public meta import ProverX64V3Clmul.Execute.SegRun.Worker.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteRunClosure0
 public import Elf.X64.Sym.WalkCmd
@@ -193,10 +195,13 @@ def winσ (s c b : Sym) (w : Nat) (i : Sym) : List (Nat × Sym) :=
     (w + 1, .bin .add .W64 c (.bin .mul .W64 i (.lit 8))),
     (w + 2, .bin .add .W64 b (.bin .mul .W64 i (.lit 8)))]
 
-/-- The first vector loop's offset `x` and its windows. -/
-def byteσ (x : Sym) : List (Nat × Sym) :=
+/-- The first vector loop's offset `x` and its windows, the block at ghost `blk`. -/
+def byteσB (blk : Nat) (x : Sym) : List (Nat × Sym) :=
   [(43, x), (44, .bin .add .W64 (.var 47) x), (45, .bin .add .W64 (.var 48) x),
-    (46, .bin .add .W64 (.var 41) x)]
+    (46, .bin .add .W64 (.var blk) x)]
+
+/-- The first vector loop's offset `x` and its windows. -/
+def byteσ (x : Sym) : List (Nat × Sym) := byteσB 41 x
 
 /-- `i + 1`, the next entry. -/
 def inc (j : Nat) : Sym := .bin .add .W64 (.var j) (.lit 1)
@@ -229,7 +234,7 @@ def σCall (B : Cut2) (S : SState) (res : List (Reg64 × Nat)) (resM : List (Nat
 callee's in `B`'s. -/
 def callEdge (A B : Cut2) (S : SState) (res : List (Reg64 × Nat))
     (resM clim : List (Nat × Nat × Nat)) : Bool :=
-  callOk2 (σCall B S res resM) res resM A B 15 S (limOf A) clim [] &&
+  callOk2 (σCall B S res resM) res resM A B 16 S (limOf A) clim [] &&
     (A.dirty ++ clim).all (covered (σCall B S res resM) (exOf res resM) A B)
 
 /-- The bytes `Prediction::own` writes: its result. -/
@@ -314,8 +319,9 @@ theorem ok_head2 :
   heavy_decide
 
 theorem ok_alloc1 :
-    edgeOk2 ((41, .var 40) :: byteσ (.lit 0)) alloc1 vec1 15 wAlloc1.S1 lim0 = true ∧
-    (alloc1.dirty ++ lim0).all (covered ((41, .var 40) :: byteσ (.lit 0)) [] alloc1 vec1) = true ∧
+    edgeOk2 ((41, .var 40) :: byteσB 40 (.lit 0)) alloc1 vec1 15 wAlloc1.S1 lim0 = true ∧
+    (alloc1.dirty ++ lim0).all (covered ((41, .var 40) :: byteσB 40 (.lit 0)) [] alloc1 vec1) =
+      true ∧
     edgeOk2 ((41, .var 40) :: (49, .lit 0) :: winσ (.var 47) (.var 48) (.var 40) 50 (.lit 0))
       alloc1 one1 15 wAlloc1.S2 lim0 = true ∧
     (alloc1.dirty ++ lim0).all (covered ((41, .var 40) :: (49, .lit 0) ::
@@ -342,6 +348,48 @@ theorem ok_one1 :
     wOne1.S1.reg .rsp = some (.ptr 0 0) ∧ wOne1.S1.reg .rdi = some n8S := by
   heavy_decide
 
+/-- `k - 2` (ghost 30 `k = a`), as the loops compute it. -/
+@[expose] public def kS : Sym := .bin .add .W64 (.var 30) (.lit 18446744073709551614)
+
+/-- A 64-bit word's low 32 bits. -/
+@[expose] public def mask32 (x : Sym) : Sym := .bin .and .W64 x (.lit 4294967295)
+
+/-- **A vector lane's cursor**: `cursors[i] + steps[i] (k - 2)` at byte `o` of the windows, the
+product from its 32-bit halves. -/
+@[expose] public def laneW (o : Nat) : Sym :=
+  .bin .add .W64
+    (.bin .add .W64 (.bin .mul .W64 (mask32 (.load 15 o 8)) (mask32 kS))
+      (.bin .shl .W64
+        (.bin .add .W64 (.bin .mul .W64 (mask32 (.load 15 o 8)) (mask32 (.bin .shr .W64 kS (.lit 32))))
+          (.bin .mul .W64 (mask32 (.bin .shr .W64 (.load 15 o 8) (.lit 32))) (mask32 kS)))
+        (.lit 32)))
+    (.load 16 o 8)
+
+/-- **A scalar loop's cursor**: `cursors[i] + steps[i] (k - 2)`. -/
+@[expose] public def oneW : Sym := .bin .add .W64 (.load 16 0 8) (.bin .mul .W64 (.load 15 0 8) kS)
+
+/-- The frame's words at `alloc2` from the first block's loops. -/
+@[expose] public def σAlloc2 : List (Nat × Sym) :=
+  [(38, .var 38), (26, .var 26), (30, .var 30), (31, .var 31), (108, .var 108), (109, .var 109),
+    (110, .var 110), (111, .var 111), (106, .load 9 24 4), (107, .load 9 88 4)]
+
+/-- **The first block's loops' leaves**: what they write in the block's window, RSP at the stop,
+the frame's words at the second `malloc`. -/
+theorem ok_loop1 :
+    wAlloc1.S0.reg .rsp = some (.ptr 0 8) ∧
+    (∀ j < 8, ∀ i < 8, findWrite 17 (8 * j + i) wVec1.S0.mem = some (laneW (8 * j), i)) ∧
+    (∀ j < 8, ∀ i < 8, findWrite 17 (8 * j + i) wVec1.S1.mem = some (laneW (8 * j), i)) ∧
+    (∀ j < 8, ∀ i < 8, findWrite 17 (8 * j + i) wVec1.S2.mem = some (laneW (8 * j), i)) ∧
+    (∀ i < 8, findWrite 17 i wOne1.S0.mem = some (oneW, i)) ∧
+    (∀ i < 8, findWrite 17 i wOne1.S1.mem = some (oneW, i)) ∧
+    σWords alloc2 wVec1.S2 = σAlloc2 ∧ σWords alloc2 wOne1.S1 = σAlloc2 ∧
+    writesWithin wVec1.S2 (limW 64) = true ∧ writesWithin wOne1.S1 (limW 8) = true := by
+  heavy_decide
+
+/-- RSP at `alloc2`'s stop call. -/
+theorem ok_loop2 : wAlloc2.S0.reg .rsp = some (.ptr 0 8) := by
+  heavy_decide
+
 theorem ok_alloc2 :
     edgeOk2 ((53, .lit 0) :: win2 54 (.lit 0)) alloc2 vec2 15 wAlloc2.S1 lim0 = true ∧
     (alloc2.dirty ++ lim0).all (covered ((53, .lit 0) :: win2 54 (.lit 0)) [] alloc2 vec2) = true ∧
@@ -362,16 +410,17 @@ theorem ok_vec2 :
   heavy_decide
 
 /-- `Prediction::args`' results: the seeds' table's four words at frame offset 192. -/
-def argsRes : List (Nat × Nat × Nat) := [(0, 192, 61), (0, 200, 62), (0, 208, 63), (0, 216, 64)]
+@[expose] def argsRes : List (Nat × Nat × Nat) := [(0, 192, 61), (0, 200, 62), (0, 208, 63), (0, 216, 64)]
 
 /-- The bytes `Prediction::args` writes: its result. -/
-def argsLim : List (Nat × Nat × Nat) := [(0, 192, 224)]
+@[expose] def argsLim : List (Nat × Nat × Nat) := [(0, 192, 224)]
 
 theorem ok_preArgs :
-    callOk2 [] [] argsRes preArgs postArgs 15 wPreArgs.S0 lim0 argsLim [] = true ∧
+    callOk2 [] [] argsRes preArgs postArgs 16 wPreArgs.S0 lim0 argsLim [] = true ∧
     (preArgs.dirty ++ lim0 ++ argsLim).all (covered [] (exOf [] argsRes) preArgs postArgs) = true ∧
     wPreArgs.S0.reg .rsp = some (.ptr 0 0) ∧ wPreArgs.S0.reg .rdi = some (.ptr 0 192) ∧
-    wPreArgs.S0.reg .rsi = some (.ptr 9 0) ∧ wPreArgs.S0.reg .rdx = some (.var 30) := by
+    wPreArgs.S0.reg .rsi = some (.ptr 9 0) ∧ wPreArgs.S0.reg .rdx = some (.var 30) ∧
+    writesWithin wPreArgs.S0 lim0 = true := by
   heavy_decide
 
 theorem ok_postArgs : loopEdge postArgs group0 wPostArgs.S1 = true := by
@@ -383,6 +432,44 @@ theorem ok_own :
       callEdge mirA postOwn wMirA.S0 [] ownRes ownLim &&
       callEdge bucketB postOwn wBucketB.S0 [] ownRes ownLim &&
       callEdge mirB postOwn wMirB.S0 [] ownRes ownLim = true := by
+  heavy_decide
+
+/-- The ghosts at `Prediction::own`'s call edges, the table's `growth_left` `gr` and `items` `it`
+(`σCall` of each). -/
+@[expose] def σOwn (gr it : Sym) : List (Nat × Sym) :=
+  [(39, .var 39), (42, .var 42), (100, .load 15 8 8), (101, .load 15 16 8), (61, .var 61),
+    (38, .var 38), (26, .var 26), (30, .var 30), (31, .var 31), (108, .var 108), (109, .var 109),
+    (110, .var 110), (111, .var 111), (106, .var 106), (107, .var 107), (61, .var 61),
+    (62, .var 62), (102, gr), (103, it), (42, .var 42), (41, .var 41), (62, .var 62)]
+
+/-- `Prediction::own`'s arguments at a call leaf: RSP the frame's base, RDI the result's slot at
+frame 888, RSI the prediction, RDX `a`, RCX `b`. -/
+@[expose] def ownArgs (S : SState) : Bool :=
+  S.reg .rsp == some (.ptr 0 0) && S.reg .rdi == some (.ptr 0 888) &&
+    S.reg .rsi == some (.ptr 9 0) && S.reg .rdx == some (.var 30) && S.reg .rcx == some (.var 31)
+
+/-- **`Prediction::own`'s call leaves**: their ghosts (`σOwn`) and arguments. -/
+theorem ok_own2 :
+    σCall postOwn wPostArgs.S0 [] ownRes = σOwn (.var 63) (.var 64) ∧
+    σCall postOwn wBucketA.S0 [] ownRes = σOwn (.var 71) (.var 70) ∧
+    σCall postOwn wMirA.S0 [] ownRes = σOwn (.var 93) (.bin .sub .W64 (.var 70) (.lit 1)) ∧
+    σCall postOwn wBucketB.S0 [] ownRes = σOwn (.var 71) (.var 70) ∧
+    σCall postOwn wMirB.S0 [] ownRes = σOwn (.var 93) (.bin .sub .W64 (.var 70) (.lit 1)) ∧
+    (ownArgs wPostArgs.S0 && ownArgs wBucketA.S0 && ownArgs wMirA.S0 && ownArgs wBucketB.S0 &&
+      ownArgs wMirB.S0) = true ∧
+    writesWithin wPostArgs.S0 lim0 = true := by
+  heavy_decide
+
+/-- The ghosts at `postArgs`' edge to `group0`: the first group's window (ghost 98) at the control
+bytes, the others kept. -/
+@[expose] def σGroup0 : List (Nat × Sym) :=
+  [(41, .var 41), (39, .var 39), (61, .var 61), (62, .var 62), (64, .var 64), (32, .var 32),
+    (42, .var 42), (38, .var 38), (26, .var 26), (30, .var 30), (31, .var 31), (108, .var 108),
+    (109, .var 109), (110, .var 110), (111, .var 111), (106, .var 106), (107, .var 107),
+    (61, .var 61), (62, .var 62), (63, .var 63), (64, .var 64), (42, .var 42), (62, .var 62),
+    (98, .var 61)]
+
+theorem ok_postArgs2 : σOf postArgs group0 wPostArgs.S1 = σGroup0 := by
   heavy_decide
 
 theorem ok_retainA :
@@ -402,9 +489,121 @@ theorem ok_retainB :
       loopEdge delB mirB wDelB.S0 && loopEdge mirB headB wMirB.S1 = true := by
   heavy_decide
 
+/-! ### The `retain` loops' ghosts
+
+Each edge's ghosts (`σOf`) are its `σ` list's changes (`SigIs`): every other ghost it maps to
+itself. The values are `Worker.RetainSyms`'. -/
+
+/-- **`σ` changes exactly the ghosts `ch` gives**, to their values: every other entry of `σ` maps a
+ghost to itself. -/
+@[expose] def SigIs (σ ch : List (Nat × Sym)) : Bool :=
+  σ.all (fun p ↦ p.2 == .var p.1 || ch.contains p) && ch.all fun q ↦ σ.lookup q.1 == some q.2
+
+/-- The next group's pointer (ghost 75) and its buckets' base (76): `+ 16`, `- 640`. -/
+@[expose] def nextPtrS : Sym := .bin .add .W64 (.lit 16) (.var 75)
+@[expose] def nextBaseS : Sym := .bin .add .W64 (.lit 18446744073709550976) (.var 76)
+
+/-- A bucket's window (ghost 80): 40 bytes below its end `base - 40 j` (`bucketEnd`). -/
+@[expose] def bucketWinS (base x : Sym) : Sym :=
+  .bin .add .W64 (.bin .add .W64 base (.bin .mul .W64 (step79S x) (.lit 8)))
+    (.lit 18446744073709551576)
+
+/-- A bucket's end from ghosts 76 and 79 (`bucketEnd 76 79`). -/
+@[expose] def bendS : Sym := .bin .add .W64 (.var 76) (.bin .mul .W64 (.var 79) (.lit 8))
+
+/-- The seed's key (`u32`) and page (`key >> 16`). -/
+@[expose] def keyS : Sym := .load 16 0 4
+@[expose] def pageS : Sym := .bin .shr .W32 keyS (.lit 16)
+
+/-- A cell's offset in its page: `(key & 0xFFFF) << 5`. -/
+@[expose] def offS : Sym := .bin .shl .W32 (.un (.zext .W16) .W32 (.var 81)) (.lit 5)
+
+@[expose] def σG0A : List (Nat × Sym) :=
+  [(70, .var 64), (71, .var 63), (72, .var 64), (73, .load 15 16 8),
+    (75, .bin .add .W64 (.var 61) (.lit 16)), (76, .var 61), (77, notGrpS 16), (74, .load 15 8 8)]
+@[expose] def σG0B : List (Nat × Sym) :=
+  [(70, .var 64), (71, .var 63), (72, .var 64), (75, .bin .add .W64 (.var 61) (.lit 16)),
+    (76, .var 61), (77, notGrpS 16)]
+@[expose] def σHB : List (Nat × Sym) :=
+  [(79, step79S (.var 77)), (80, bucketWinS (.var 76) (.var 77))]
+@[expose] def σHG : List (Nat × Sym) := [(78, .var 75)]
+@[expose] def σGG : List (Nat × Sym) :=
+  [(75, nextPtrS), (76, nextBaseS), (77, mergeGrpS 16), (78, nextPtrS)]
+@[expose] def σGB : List (Nat × Sym) :=
+  [(79, step79S (mergeGrpS 16)), (75, nextPtrS), (76, nextBaseS), (77, mergeGrpS 16),
+    (80, bucketWinS nextBaseS (mergeGrpS 16))]
+@[expose] def σBH : List (Nat × Sym) :=
+  [(72, .bin .sub .W64 (.var 72) (.lit 1)), (77, blsrS (.var 77))]
+@[expose] def σBS : List (Nat × Sym) :=
+  [(81, keyS), (82, pageS), (83, .bin .add .W64 (.var 74) (.bin .mul .W64 pageS (.lit 8)))]
+@[expose] def σSC : List (Nat × Sym) :=
+  [(84, bendS), (85, .load 16 0 8), (86, offS),
+    (87, .bin .add .W64 bendS (.lit 18446744073709551584)),
+    (90, .bin .add .W64 (.load 16 0 8) offS)]
+/-- To `erase`'s group loads from the bucket's end `e`. -/
+@[expose] def σE (e : Sym) : List (Nat × Sym) :=
+  [(88, idxS e), (89, beforeS e), (94, .bin .add .W64 (.var 61) (beforeS e)),
+    (95, .bin .add .W64 (.var 61) (idxS e))]
+@[expose] def σED : List (Nat × Sym) :=
+  [(92, ctrlS 16 17), (93, growS 16 17 (.var 71)), (96, .bin .add .W64 (.var 61) (.var 88))]
+@[expose] def σDM : List (Nat × Sym) :=
+  [(97, .bin .add .W64 (.bin .add .W64 (.var 61) (.var 89)) (.lit 16))]
+@[expose] def σMH : List (Nat × Sym) :=
+  [(70, .bin .sub .W64 (.var 70) (.lit 1)), (71, .var 93), (72, .bin .sub .W64 (.var 72) (.lit 1)),
+    (77, blsrS (.var 77))]
+
+/-- **The `retain` loops' ghosts**, edge by edge. -/
+theorem ok_retainσ :
+    (SigIs (σOf group0 headA wGroup0.S1) σG0A && SigIs (σOf group0 headB wGroup0.S0) σG0B &&
+      SigIs (σOf headA bucketA wHeadA.S0) σHB && SigIs (σOf headA groupA wHeadA.S1) σHG &&
+      SigIs (σOf groupA groupA wGroupA.S0) σGG && SigIs (σOf groupA bucketA wGroupA.S1) σGB &&
+      SigIs (σOf bucketA headA wBucketA.S1) σBH && SigIs (σOf bucketA slotA wBucketA.S3) σBS &&
+      SigIs (σOf slotA copyA wSlotA.S0) σSC && SigIs (σOf copyA eraseA wCopyA.S0) (σE (.var 84)) &&
+      SigIs (σOf eraseA delA wEraseA.S0) σED && SigIs (σOf delA mirA wDelA.S0) σDM &&
+      SigIs (σOf mirA headA wMirA.S1) σMH &&
+      SigIs (σOf headB bucketB wHeadB.S1) σHB && SigIs (σOf headB groupB wHeadB.S0) σHG &&
+      SigIs (σOf groupB groupB wGroupB.S0) σGG && SigIs (σOf groupB bucketB wGroupB.S1) σGB &&
+      SigIs (σOf bucketB headB wBucketB.S1) σBH && SigIs (σOf bucketB eraseB wBucketB.S2) (σE bendS) &&
+      SigIs (σOf eraseB delB wEraseB.S0) σED && SigIs (σOf delB mirB wDelB.S0) σDM &&
+      SigIs (σOf mirB headB wMirB.S1) σMH) = true := by
+  heavy_decide
+
+/-- **The `retain` loops' leaves' writes**: the frame's; `copyA`'s the cell (region 17), the
+control byte's stores the byte (region 16). -/
+theorem ok_retainLeaves :
+    (writesWithin wGroup0.S0 lim0 && writesWithin wGroup0.S1 lim0 &&
+      writesWithin wHeadA.S0 lim0 && writesWithin wHeadA.S1 lim0 &&
+      writesWithin wGroupA.S0 lim0 && writesWithin wGroupA.S1 lim0 &&
+      writesWithin wBucketA.S1 lim0 && writesWithin wBucketA.S3 lim0 &&
+      writesWithin wSlotA.S0 lim0 && writesWithin wCopyA.S0 [(17, 0, 32)] &&
+      writesWithin wEraseA.S0 lim0 && writesWithin wDelA.S0 [(16, 0, 1)] &&
+      writesWithin wMirA.S1 [(16, 0, 1)] &&
+      writesWithin wHeadB.S0 lim0 && writesWithin wHeadB.S1 lim0 &&
+      writesWithin wGroupB.S0 lim0 && writesWithin wGroupB.S1 lim0 &&
+      writesWithin wBucketB.S1 lim0 && writesWithin wBucketB.S2 lim0 &&
+      writesWithin wEraseB.S0 lim0 && writesWithin wDelB.S0 [(16, 0, 1)] &&
+      writesWithin wMirB.S1 [(16, 0, 1)]) = true ∧
+    wCopyA.S0.mem = [⟨17, 24, 8, .load 16 24 8⟩, ⟨17, 16, 8, .load 16 16 8⟩,
+      ⟨17, 8, 8, .load 16 8 8⟩, ⟨17, 0, 8, .load 16 0 8⟩] ∧
+    wDelA.S0.mem = [⟨16, 0, 1, .un .trunc .W8 (.var 92)⟩] ∧
+    wMirA.S1.mem = [⟨16, 0, 1, .un .trunc .W8 (.var 92)⟩] ∧
+    wDelB.S0.mem = [⟨16, 0, 1, .un .trunc .W8 (.var 92)⟩] ∧
+    wMirB.S1.mem = [⟨16, 0, 1, .un .trunc .W8 (.var 92)⟩] ∧
+    wBucketA.S2.reg .rsp = some (.ptr 0 8) := by
+  heavy_decide
+
+/-- **The `retain` loops' call leaves' writes** (to `Prediction::own`, after the last full bucket):
+a bucket's the frame's; a mirror's the frame's and the control byte (region 16). -/
+theorem ok_ownLeaves :
+    (writesWithin wBucketA.S0 lim0 && writesWithin wMirA.S0 (lim0 ++ [(16, 0, 1)]) &&
+      writesWithin wBucketB.S0 lim0 && writesWithin wMirB.S0 (lim0 ++ [(16, 0, 1)])) = true ∧
+    wMirA.S0.mem.filter (·.r == 16) = [⟨16, 0, 1, .un .trunc .W8 (.var 92)⟩] ∧
+    wMirB.S0.mem.filter (·.r == 16) = [⟨16, 0, 1, .un .trunc .W8 (.var 92)⟩] := by
+  heavy_decide
+
 /-- **The edges into the head**: from the entry when `lo < hi`, from the last cut when `c + 1 < hi`;
-the closures' regions new (from 7), the frame's range covered (the other dirty ranges of the last
-cut, the output slot and the page pointers' `Vec`, are the proof's). -/
+the closures' regions new (from 7), the frame's range covered (the last cut's other dirty range,
+the output slot, is the proof's). -/
 theorem ok_heads :
     edgeOk2 σEnt entry head0 7 wEnt.S1 lim0 = true ∧
     (entry.dirty ++ lim0).all (covered σEnt [] entry head0) = true ∧
@@ -575,6 +774,19 @@ theorem ok_outs :
     callL [] slot outW 17 wSlot.S0 [] [] (retLim ++ [(16, 0, 8)]) (memcpyLim 539) = true := by
   heavy_decide
 
+/-- **The Keccak steps' `Vec` copied** (frame 96 to frame 1448) by the leaves of `mc2` and `mcE2`:
+byte `i` of the 24 the newest write of a word of frame `96 + 8 (i / 8)`. -/
+theorem ok_lanes :
+    (∀ i < 24, findWrite 0 (1448 + i) wMc2.S0.mem = some (.load 0 (96 + 8 * (i / 8)) 8, i % 8)) ∧
+    (∀ i < 24, findWrite 0 (1448 + i) wMc2.S1.mem = some (.load 0 (96 + 8 * (i / 8)) 8, i % 8)) ∧
+    (∀ i < 24, findWrite 0 (1448 + i) wMcE2.S0.mem =
+      some (.load 0 (96 + 8 * (i / 8)) 8, i % 8)) := by
+  heavy_decide
+
+/-- **Output `c`'s tag written** by `slot`'s leaf: the slot's first word the tag (ghost 165). -/
+theorem ok_slotW : ∀ i < 8, findWrite 16 i wSlot.S0.mem = some (.var 165, i) := by
+  heavy_decide
+
 /-- The output's calls' registers: RSP the frame's base; `memcpy`'s and the drops' and `free`'s
 arguments. -/
 theorem ok_outs_regs :
@@ -597,6 +809,19 @@ theorem ok_outs_regs :
     wSlot.S0.reg .rsp = some (.ptr 0 0) ∧
     wSlot.S0.reg .rdi = some (.bin .add .W64 (.lit 8) slotAddr) ∧
     wSlot.S0.reg .rsi = some (.ptr 0 1472) ∧ wSlot.S0.reg .rdx = some (.lit 576) := by
+  heavy_decide
+
+
+/-- **The streams' copy's leaves**, their writes bounded by the copy's window alone (region 17):
+the next stream, or the end (`cntS`); the window's words, its entries' slice from the run's stream
+(region 16) and its `next` the cursor (region 18). -/
+theorem ok_copyS :
+    edgeOk2 ((131, inc 131) :: cpWin (inc 131)) copyS copyS 16 wCopyS.S0 (limW 40) = true ∧
+    edgeOk2 [(134, .var 121)] copyS cntS 16 wCopyS.S1 (limW 40) = true ∧
+    (∀ o ∈ [16, 24], ∀ i < 8, findWrite 17 (o + i) wCopyS.S0.mem = some (.load 16 o 8, i)) ∧
+    (∀ i < 8, findWrite 17 (32 + i) wCopyS.S0.mem = some (.load 18 0 8, i)) ∧
+    (∀ o ∈ [16, 24], ∀ i < 8, findWrite 17 (o + i) wCopyS.S1.mem = some (.load 16 o 8, i)) ∧
+    (∀ i < 8, findWrite 17 (32 + i) wCopyS.S1.mem = some (.load 18 0 8, i)) := by
   heavy_decide
 
 end
