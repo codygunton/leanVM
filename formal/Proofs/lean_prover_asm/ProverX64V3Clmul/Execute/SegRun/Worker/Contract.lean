@@ -272,6 +272,9 @@ structure SegWalkPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (
     (∀ k < pageCells * n, segReads x.2.2.1 k = true → segOwn x.2.2.1 k = false →
       ¬ InRange (cellAddr pg k) cellBytes p)
   wGot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ WalkW m bl x.2.2.1 pg n (gotAddr l + BitVec.ofNat 64 i)
+  /-- Each op's bytecode count at most the steps: the dispatch's `incl` on the `u32` count
+  (`bytecode_count[pc] += 1`, directives 4478 to 4486) does not wrap (`ModelOk.counts`). -/
+  countsLe : ∀ i, x.2.1.bytecodeCount i ≤ x.2.1.steps
   /-- The stop's 24 bytes: data memory, not wrapping, none of what the walk writes or of the stack.
   The prologue reads them (directives 77 to 83) as a read-only region of its walk. -/
   stopOk : Mapped m.dmem (reg m .r9) 24 ∧ NoWrap (reg m .r9) 24 ∧
