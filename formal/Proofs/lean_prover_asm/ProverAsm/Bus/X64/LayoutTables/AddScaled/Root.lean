@@ -234,7 +234,7 @@ theorem to_er {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr : Sr + 368 ≤ S) (hpre 
           rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]; exact Clone.inRange_add (by omega)⟩
       have h1 : UsizeAt st'.data.dmem (off (g' 28) (8 * i)) m[i] :=
         Clone.usizeAt_congr (hm.sameOutside_within hA.wf hw) (hcw i hi) fun j hj hR => by
-          have hf := frame_of_lim hA hc hS hC (lim := [(0, 0, 8)]) (by decide) hR
+          have hf := frame_of_lim hA (rs0_of_std hc) hS hC (lim := [(0, 0, 8)]) (by decide) hR
           exact (world_byte hpre hS hA.kept hW (.inr (hin j hj))).2.2 (frame_stack hC hf.1 hf.2)
       refine Clone.usizeAt_congr hpost.2.2.2.1 h1 fun j hj hR => ?_
       obtain ⟨hmm, hno, hsr⟩ := world_byte hpre hS hk01 hW1 (.inr (hin j hj))
