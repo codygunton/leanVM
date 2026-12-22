@@ -386,15 +386,15 @@ theorem set_after_drain {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {S Sw
     {tbs : Nat → BitVec 64} {off : Nat} {lines : Nat → BitVec 64 × Nat} {cp : Nat → BitVec 64}
     {bytes : Nat → Nat → UInt8} {pos : Nat → Nat} {N : Nat} (hF : FrameFit S F) (hsd : Sd + drainFrame ≤ S)
     (hpool : PoolAt p wp T d0) {st : MachineState}
-    (hc : PCall (K0 + b305Offset) Sd rt σ F it cell n C dp p wp T w0 Sw d0 st)
+    (hc : PCall .set (K0 + b305Offset) Sd rt σ F it cell n C dp p wp T w0 Sw d0 st)
     (hd : DrainOff σ T tbs off lines S F p wp cp pos N st.data.dmem) {m' : MachineData}
-    (hpost : AppendPost .srow cp bytes pos N Sd σ T lines st.data m') (hrsp' : reg m' .rsp = F)
+    (hpost : AppendPost Tbl.set.kind cp bytes pos N Sd σ T lines st.data m') (hrsp' : reg m' .rsp = F)
     (hdf' : m'.df = false) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Kraken.label! ".LRowSetAppend_311" ∧
       reg st'.data .rsp = F ∧ st'.data.df = false ∧ Kept m'.dmem st'.data.dmem ∧
       SameOutside m'.dmem st'.data.dmem (InRange p poolBytes) ∧ PoolAt p wp T st'.data.dmem)
-      ⟨m', Host.addrOf (K0 + b305Offset + 68)⟩ := by
-  obtain ⟨-, -, hrsp, hrdi, hr13c, -, -, -, -, hk0, -, hlk, hjoin, hpk0, harr0, hst0⟩ := hc
+      ⟨m', Host.addrOf (K0 + b305Offset + Tbl.set.pRet)⟩ := by
+  obtain ⟨-, -, hrsp, hrdi, -, -, -, -, hk0, -, hlk, hr13c, hjoin, hpk0, harr0, hst0⟩ := hc
   obtain ⟨hbytes, ⟨hsv, hkm⟩, -⟩ := hpost
   set m := st.data with hm
   have hrspm : rspOf m = F - 8#64 := hrsp
@@ -425,17 +425,18 @@ theorem set_after_drain {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {S Sw
   have hjoin' : JoinAt p m'.dmem := hjoin.of_agree hkm
     (fun i hi1 hi2 ↦ keepP i hi2 (by unfold poolEntry at hi1; omega)) (fun i hi ↦ keepS _ (hGS i hi))
   -- The frame's word at `F + 160`: no `Pool` byte, off `drain`'s stack.
+  have hlk0 : WordAt m.dmem (slot F 160) 8 (p + BitVec.ofNat 64 poolDispatchLock).toNat := hlk
   have hlk' : WordAt m'.dmem (slot F 160) 8 (p + BitVec.ofNat 64 poolDispatchLock).toNat :=
-    hlk.of_agree fun i hi ↦ by
+    hlk0.of_agree fun i hi ↦ by
       have hfr : InRange (F - 8#64) 176 (slot F 160 + BitVec.ofNat 64 i) :=
         frame_of_inRange hF (slot_inRange (by omega) hF.hi)
       refine keep _ (.inr (.inr (.inr (inRange_off0 hi (by decide))))) (slot_not_wakeSt hF hsd (by omega))
         (hnc _ fun h ↦ not_inRange_of_apart hd.frameP hF.noWrap hpb.2 h hfr)
   have hrsp'' : reg m' .rsp = F := hrsp'
   have hr13 : reg m' .r13 = p := (hsv .r13 rfl).trans hr13c
-  have hpc : Host.addrOf (K0 + b305Offset + 68) = Host.addrOf (K0 + b316Offset + 0) := by
+  have hpc : Host.addrOf (K0 + b305Offset + Tbl.set.pRet) = Host.addrOf (K0 + b316Offset + 0) := by
     congr 1
-  refine Eventually.mono (set_join (joinSeg_placed hcode) (st := ⟨m', Host.addrOf (K0 + b305Offset + 68)⟩)
+  refine Eventually.mono (set_join (joinSeg_placed hcode) (st := ⟨m', Host.addrOf (K0 + b305Offset + Tbl.set.pRet)⟩)
       hpc hrsp'' hdf' hr13 ⟨hjoin', fun i hi ↦ hkm _ (hd.frameMapped i hi), hF.noWrap, hlk', hd.frameP,
         hd.poolG, hd.frameG⟩)
     fun st' ⟨hpc', hrsp2, hdf2, hjp⟩ ↦ ⟨hpc', hrsp2, hdf2, hjp.kept, fun q hq ↦ hjp.same q fun ⟨i, hi, _, e⟩ ↦
