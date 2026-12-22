@@ -148,11 +148,11 @@ theorem rd128_out : rd128.exit = .fall ∧ rd128.out.mem = [⟨0, 32, 8, .load 1
       rd128.out.reg r = some ((b128S.reg r).getD (.reg r)) := by
   decide +kernel
 
-/-- `b131`: R12 the next group's index, RDX zero, RAX `&groups` (`RSP + 32`). -/
+/-- `b131`: R12 the next group's index, RDX zero, RAX `&groups` (`RSP + 32`), R14 `RSP + 3816`. -/
 theorem rd131_out : rd131.exit = .fall ∧ rd131.out.mem = [] ∧
     rd131.out.reg .rax = some (.load 0 32 8) ∧ rd131.out.reg .rdx = some (.lit 0) ∧
     rd131.out.reg .r12 = some (.bin .add .W64 (.reg .rax) (.lit 1)) ∧
-    ∀ r ∈ allRegs, r ≠ .rax → r ≠ .rdx → r ≠ .r12 → r ≠ .r14 →
+    rd131.out.reg .r14 = some (.ptr 0 3816) ∧ ∀ r ∈ allRegs, r ≠ .rax → r ≠ .rdx → r ≠ .r12 → r ≠ .r14 →
       rd131.out.reg r = some ((stkS.reg r).getD (.reg r)) := by
   decide +kernel
 
