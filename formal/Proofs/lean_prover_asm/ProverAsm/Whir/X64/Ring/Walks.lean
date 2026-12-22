@@ -44,6 +44,17 @@ theorem wM_ok : edgeOk2 [] cM cN 5 wM.S1 [] = true ∧ (cM.dirty ++ []).all (cov
     writesWithin wM.S1 [] = true ∧ wM.S0.reg .rsp = some (.ptr 0 8) := by
   decide +kernel
 
+/-- The writes of `wN`'s path to `__tls_get_addr`'s call: the return slot, the claims' end, the sizes, the states'
+`Vec` and its buffer. -/
+def limT : List (Nat × Nat × Nat) := [(0, 0, 8), (0, 104, 112), (0, 160, 184), (0, 200, 208), (0, 240, 264)]
+
+/-- **`__tls_get_addr`'s call to `cT`** (`wN`'s one leaf, through its PLT entry): no result; RDI the
+`tls_index` of `IN_TASK`, RSP the callees' return slot. -/
+theorem wN_ok : callOk2 [] [] [] cN cT 6 wN.S0 limT [] [] = true ∧
+    (cN.dirty ++ limT ++ []).all (covered [] [] cN cT) = true ∧ writesWithin wN.S0 limT = true ∧
+    wN.S0.reg .rsp = some (.ptr 0 0) ∧ wN.S0.reg .rdi = some (.label inTaskLd) := by
+  decide +kernel
+
 end
 
 end ProverAsm.Whir.X64.Ring

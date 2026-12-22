@@ -48,6 +48,9 @@ def jt : List (Nat × Nat) :=
     (168, 4447), (175, 241), (249, 118), (253, 118), (3867, 4490), (3873, 4490), (4428, 4490), (4451, 4490),
     (4457, 4490)]
 
+/-- The `tls_index` of the local-dynamic access to `IN_TASK` the fragment hands to `__tls_get_addr`. -/
+def inTaskLd : Label := "_RNvNCNKNvCsbEINLP2WzYj_8parallel7IN_TASK0s_023___RUST_STD_INTERNAL_VAL@TLSLD"
+
 /-- The calls of stop entries: `assert_failed` (3866), `panic_fmt` (3872), `unwrap_failed` (4427),
 `handle_error` (4450, 4456). -/
 def stopSites : List Nat := [3866, 3872, 4427, 4450, 4456]
