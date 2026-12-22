@@ -34,7 +34,7 @@ variable [Host]
 `drain`'s call (`PCall` at `σ'`, from `d2`), the job's invariant (`AppendInv`) for its layout
 `tblLayout`, the publication's writes after the call (`pubW`) in no live block and, below `F + 168`,
 in its frame words and the futex wake's stack, what the dispatch leaves (`DState`); or the inline
-path (`PInline`, from `d2`) with what the dispatch leaves; or a stop. -/
+path (`PInline`, from `d2`) with the job's invariant and what the dispatch leaves; or a stop. -/
 def XEnd (K0 : Nat) (rt : Runtime) (S Sw Sd : Nat) (m0 : MachineData) (F : BitVec 64)
     (K Z Kr : BitVec 64 → Prop) (B : List (BitVec 64 × Nat)) (Q : Parts) (start : Nat) (tls sf tb : BitVec 64)
     (c0 : Nat) (cp0 : Nat → BitVec 64) (hc0 : VecHdr) (src : Nat → Nat → BitVec 64)
@@ -49,6 +49,8 @@ def XEnd (K0 : Nat) (rt : Runtime) (S Sw Sd : Nat) (m0 : MachineData) (F : BitVe
     DState .xor rt S m0 F K Z Kr B Q start tls sf c0 cp0 hc0 σT hv dT σ hc cp dp dC st.data.dmem) ∨
   (∃ σT hv dT σ hc cp dp dC σ' d2, XCall F Sw σ σ' dC d2 ∧
     PInline .xor F (xorIt tb) (Q.idx Q.P 0) (chunksOf (start + Q.rowsBefore Q.P 0)) dp T d2 st ∧
+    AppendInv Tbl.xor.kind
+      (tblLayout F Q start hv.ptr dp (chunksOf (start + Q.rowsBefore Q.P 0)) cp src bytes) st.data.dmem ∧
     DState .xor rt S m0 F K Z Kr B Q start tls sf c0 cp0 hc0 σT hv dT σ hc cp dp dC st.data.dmem) ∨
   AtStop st
 
@@ -126,13 +128,21 @@ theorem xor_dispatch {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {S Sw Sd
     · have hso : SameOutside dC st'.data.dmem (fun q ↦ (frameW .xor F q ∨ wakeSt F Sw q ∨ σ.own q ∨
           (dC.get? q).isNone) ∨ (frameW .xor F q ∨ InRange (xorIt tb) 1 q ∨ False)) := fun q hq ↦
         (hin.2.2.1.2.2.2.2.2 q fun h ↦ hq (.inr h)).trans (hxc.2.2.2 q fun h ↦ hq (.inl h))
-      refine .inr (.inl ⟨σT, hv, st1.data.dmem, σ, hc, cp, dp, dC, σ', d2, hxc, hin,
-        hl, hdone, hs, hd, ht3.of_pub (tb := .xor) hF hsw (fun q hq hlq ↦ ?_) hso, hfr.le⟩)
-      rcases hq with hq | hq | hq | hq
-      · exact (hxw q hq).2 hlq
-      · exact .inl hq
-      · exact absurd hlq (hry.keepLow _ (he.pubK _ (.inr (.inl hq))))
-      · exact hq.elim
+      -- The call's and the publication's writes: in no live block, below `F + 168` the frame's.
+      have hW : ∀ q, ((frameW .xor F q ∨ wakeSt F Sw q ∨ σ.own q ∨ (dC.get? q).isNone) ∨
+          (frameW .xor F q ∨ InRange (xorIt tb) 1 q ∨ False)) →
+          ¬ InLive σ q ∧ (low F S q → frameW .xor F q ∨ wakeSt F Sw q) := fun q hq ↦ by
+        rcases hq with hq | hq | hq | hq
+        · exact hxw q hq
+        · exact ⟨(hs.rs.lowOk q (frameW_low hF hq)).2.2, fun _ ↦ .inl hq⟩
+        · exact ⟨(hs.rs.keep q (he.pubK q (.inr (.inl hq)))).2.2.2,
+            fun hlq ↦ absurd hlq (hry.keepLow _ (he.pubK _ (.inr (.inl hq))))⟩
+        · exact hq.elim
+      have hk : Kept dC st'.data.dmem := fun q hq ↦ hin.2.2.1.2.2.2.2.1 q (hxc.2.2.1 q hq)
+      exact .inr (.inl ⟨σT, hv, st1.data.dmem, σ, hc, cp, dp, dC, σ', d2, hxc, hin,
+        table_appendInv .xor hy ht hj hl hfr3 hdone hs hd hW hsw hso (LiveApart.of_kept hs.rs.rt.2.1 hk)
+          hin.2.2.1.2.2.1,
+        hl, hdone, hs, hd, ht3.of_pub hF hsw (fun q hq ↦ (hW q hq).2) hso, hfr.le⟩)
   have hpcJ : ∀ {st3 : MachineState}, st3.pc = Host.addrOf (ks + Tbl.xor.tab.iJob) →
       st3.pc = Host.addrOf (K0 + Tbl.xor.pOff + 0) := fun h3 ↦ by
     obtain ⟨l, hl1, hl2⟩ := Tbl.job_at .xor
