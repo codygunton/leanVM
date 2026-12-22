@@ -294,15 +294,17 @@ variable [Host]
 /-- **At table `tb`'s join's end** (`Tbl.jOff`): `between_spec`'s hypotheses (`BHyp`) for the
 table's `Rows`, the frame `A.F`, the `RowSet` `A.sf`, `IN_TASK` at `A.it`; the link after the table;
 the bytes the step writes but `IN_TASK` and those it frees off the saved registers' words, none a later
-table keeps, in no worker's scratch. -/
+table keeps, in no worker's scratch; the bytes it writes ones the run may write (`AppMay`), those it
+frees the runtime's or unmapped at the entry (blocks the run handed out). -/
 def BJoin (tb : Tbl) (K0 : Nat) (rt : Runtime) (S : Nat) (A : AGhost) (m0 : MachineData)
     (st : MachineState) : Prop :=
   st.pc = Host.addrOf (K0 + tb.jOff) ∧ ∃ σ X, X.H = tb.H ∧ X.F = A.F ∧ X.sf = A.sf ∧ X.tls = A.it ∧
     BHyp rt S σ X st.data ∧ Link rt S (tb.idx + 1) A m0 σ st.data.dmem ∧
-    ∀ q, (X.W q ∧ ¬ InRange A.it 1 q) ∨ X.Freed q → ¬ upper A.F q ∧
+    (∀ q, (X.W q ∧ ¬ InRange A.it 1 q) ∨ X.Freed q → ¬ upper A.F q ∧
       (∀ t, tb.idx < t.idx → ¬ (A.g t).K q) ∧
       ∀ lines, TlsScratch σ A.T A.tbs A.off lines st.data.dmem → ∀ i < A.T,
-        ¬ InScratch (scratchCell (A.tbs i) A.off) (lines i) q
+        ¬ InScratch (scratchCell (A.tbs i) A.off) (lines i) q) ∧
+    (∀ q, X.W q → AppMay S A m0 q) ∧ ∀ q, X.Freed q → A.σ0.own q ∨ (m0.dmem.get? q).isNone
 
 /-- **At a table's dispatch's entry** (`TEntry`), with `TableDispatch`'s hypotheses about the entry
 `g.m0`. -/
