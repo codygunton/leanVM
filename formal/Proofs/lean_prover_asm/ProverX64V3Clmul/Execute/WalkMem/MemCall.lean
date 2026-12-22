@@ -816,7 +816,7 @@ theorem On.of_memCall {L : Nat} {m0 m m' : MachineData} (h : On c s L m0)
         hpb h1
     · exact H.frame_not_block h1 hp
   · -- The hints' constants.
-    obtain ⟨hl, hf, hfa⟩ := Hints.HintsConsts.of_agree hcs0
+    obtain ⟨hl, hf, hfa⟩ := Hints.HintsConsts.of_agree (m' := m') (n' := c.S + 8) hcs0
       (fun p hp ↦ by
         rcases hp with ⟨l, hl, hp⟩ | hp
         · exact (keepC _ (hLk l hl) p hp).1
@@ -829,6 +829,7 @@ theorem On.of_memCall {L : Nat} {m0 m m' : MachineData} (h : On c s L m0)
   · refine ⟨hvo0.1, by rw [hr]; exact hvo0.2.1, fun i hi ↦ (keepC _ hVt _ (inRange_off0 hi)).2⟩
   · unfold Hints.TableOffStack; rw [hr]; exact h.tableOff.1
   · intro x hx b hb
+    change tb' = some x at hx
     rw [hr]
     cases hs0' : s.tb with
     | some x0 =>
