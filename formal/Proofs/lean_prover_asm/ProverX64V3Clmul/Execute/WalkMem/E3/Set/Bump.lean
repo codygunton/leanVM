@@ -83,7 +83,7 @@ theorem maxS_eval (h : env.load 6 24 4 = BitVec.ofNat 64 u) (hu : u + 1 < 2 ^ 32
 
 /-- **The last chunk's test** (`testl $16383` of the row count's low 16 bits): the count `n` a
 multiple of `CHUNK`. -/
-theorem chunkTest_eval {n : Nat} (h : env.load 0 1584 2 = BitVec.ofNat 64 (n % 65536)) :
+theorem srowTest_eval {n : Nat} (h : env.load 0 1584 2 = BitVec.ofNat 64 (n % 65536)) :
     (SBool.cmp .eq .W32 (.bin .and .W32 (.un (.zext .W16) .W32 (.load 0 1584 2)) (.lit 16383))
       (.lit 0)).eval env = decide (n % chunkRows = 0) := by
   show CmpOp.apply .eq .W32 (BinOp.apply .and .W32 (UnOp.apply (.zext .W16) .W32
@@ -306,7 +306,7 @@ theorem set_bump (hpl : Placed ExecuteMem.code k) {m0 m : MachineData} {a : Nat}
   have htest : ∀ n, WordAt m.dmem (c.slot 1576) 8 n →
       (SBool.cmp .eq .W32 (.bin .and .W32 (.un (.zext .W16) .W32 (.load 0 1584 2)) (.lit 16383))
         (.lit 0)).eval (c.env m (cellEx s'.hm a) [5] 0) = decide (n % chunkRows = 0) :=
-    fun n hn ↦ chunkTest_eval (slot_load (o := 1576) (wordAt_low (n := 2) (m := 6) hn))
+    fun n hn ↦ srowTest_eval (slot_load (o := 1576) (wordAt_low (n := 2) (m := 6) hn))
   obtain hP := bump_panic
   refine walk_then hpl wBump hwf ⟨trivial, trivial, trivial, trivial⟩ rfl hm
     ⟨fun st1 ⟨_, hc, _⟩ ↦ ?_, fun st1 ⟨hm1, hc, hpc1⟩ ↦ ?_, fun st1 ⟨hm1, hc, hpc1⟩ ↦ ?_, trivial⟩

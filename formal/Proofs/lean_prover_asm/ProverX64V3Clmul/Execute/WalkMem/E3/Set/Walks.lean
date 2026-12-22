@@ -57,6 +57,21 @@ public theorem err_leaf : writesWithin wErr.S0 [(0, 0, 8), (0, 472, 476)] = true
     wErr.S0.reg .rdx = some (.load 0 88 4) := by
   decide +kernel
 
+/-- **`wErr`'s leaf, as `WalkMem.oom_exit` takes it**: the call of `ExecError::new` into slot `144`
+with the fault at slot `464` (its tag `6`), the program from slot `72`; the return address pushed. -/
+public theorem oom_leaf : wErr.S0.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 472, 4, .lit 6⟩] ∧
+    wErr.S0.reg .rdi = some (.ptr 0 152) ∧ wErr.S0.reg .rcx = some (.ptr 0 472) ∧
+    wErr.S0.reg .rsi = some (.load 0 80 8) ∧ wErr.S0.reg .rsp = some (.ptr 0 0) ∧
+    writesWithin wErr.S0 [(0, 0, 8), (0, 472, 476)] = true ∧
+    frameFree true [] [(0, 0, 8), (0, 472, 476)] = true := by
+  decide +kernel
+
+/-- **`wErrRet`'s error leaf, as `WalkMem.oom_exit` takes it** (7658): the result's 104 bytes copied
+from slot `144`; RSP back. -/
+public theorem oomRet_leaf : copiesAt wErrRet.S0.mem 1 0 104 152 = true ∧
+    writesWithin wErrRet.S0 [(1, 0, 104)] = true ∧ wErrRet.S0.reg .rsp = some (.ptr 0 8) := by
+  decide +kernel
+
 /-- The error's copy to the result (`.LBB484_1048`): its 104 bytes from `144(%rsp)`. -/
 public theorem errRet_leaf : writesWithin wErrRet.S0 [(1, 0, 104)] = true ∧
     copyOk wErrRet.S0 1 0 152 104 = true ∧ wErrRet.S0.reg .rsp = some (.ptr 0 8) := by
@@ -194,8 +209,7 @@ public theorem bump_last : wBump.S2.reg .rbx = some (.load 0 1576 8) ∧
 public theorem bump_panic : wBump.S0.mem = [] := by decide +kernel
 
 sym_walk wMalloc := run code jt [] 3955 s3955
-sym_walk wMallocRet := run code jt [8304, 3966, 3968] 3960 sNone
-sym_walk wOuter := run code jt [] 3966 sNone
+sym_walk wMallocRet := run code jt [3968] 3960 sNone
 sym_walk wHdr := run code jt [3976] 3968 s3968
 sym_walk wLast := run code jt [3981] 3976 sNone
 sym_walk wRow := run code jt [3984, 5720] 3981 s3981
