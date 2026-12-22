@@ -119,8 +119,8 @@ theorem e1965b : callOk2 [(103, regOf w1954.S0 .r14)] [(.rax, 80)] [] c1954 c196
 theorem e1965b_cov : (c1954.dirty ++ lim0 ++ [cstk]).all
     (covered [(103, regOf w1954.S0 .r14)] (exOf [(.rax, 80)] []) c1954 c1965) = true := by
   heavy_decide
-theorem e1992 : edgeOkF 18 (σ1992 w1965.S1) c1965 c1992 8 w1965.S1 lim0 = true := by heavy_decide
-theorem e1992_cov : (c1965.dirty ++ lim0).all (covered (σ1992 w1965.S1) [] c1965 c1992) = true := by
+theorem e1992m : edgeOkF 18 (σ1992 w1965.S1) c1965 c1992 8 w1965.S1 lim0 = true := by heavy_decide
+theorem e1992m_cov : (c1965.dirty ++ lim0).all (covered (σ1992 w1965.S1) [] c1965 c1992) = true := by
   heavy_decide
 
 

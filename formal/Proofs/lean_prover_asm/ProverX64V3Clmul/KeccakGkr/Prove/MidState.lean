@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.WalksMidP
+public import ProverX64V3Clmul.KeccakGkr.Prove.WalksMid
 public import ProverX64V3Clmul.KeccakGkr.Prove.TailLoopExit
 public import ProverX64V3Clmul.Mle.EqTab.Contract
 
@@ -145,6 +146,89 @@ def AllocNullStmt [Kraken.Labels] : Prop :=
     Entry c → RunT c lines bl sp pf pv σc d → rspOf d = rspOf c.m0 - BitVec.ofNat 64 2000 →
     RtPost c.rt c.S σc σ2 (fun _ ↦ False) d d' → σ2.live = σc.live →
     RunT c lines bl sp pf pv σ2 d'
+
+end
+
+/-! ## The interface cuts' states and the steps between them -/
+
+@[expose] public section
+
+variable [Kraken.Labels]
+
+/-- The first claim's value (ghosts `96`, `97`, `98`, code `1536`): `claim0M`'s. -/
+def Val (c : Call) (g : Nat → BitVec 64) : Prop :=
+  (g 96).toNat = (claim0M c).value.c0.lane.toNat ∧ (g 97).toNat = (claim0M c).value.c1.lane.toNat ∧
+    (g 98).toNat = (claim0M c).value.c2.lane.toNat
+
+/-- **After `eq`'s buffer's drop** (`c1727`): the run as at `1658`, the first claim's value. -/
+structure P1727 (c : Call)
+    (pl : ProverAsm.Model.KeccakGkr.Witness.WitnessM → Nat → LeanVM.Protocol.Verifier.KeccakClaim →
+      LeanVM.Prover.Script LeanVM.Protocol.Verifier.KeccakClaim)
+    (g : Nat → BitVec 64) (d : MachineData) : Prop where
+  pb : PB c pl (fun _ ↦ []) g d
+  val : Val c g
+
+/-- The clone's blocks: the weights' copy (`73`, `38400` bytes), the point's (`71`, `24 L`). -/
+def cloneBl (c : Call) (g : Nat → BitVec 64) : List Region :=
+  [(g 73, 38400), (g 71, 24 * ptLen c)]
+
+/-- **The first claim cloned** (`c1765`): the clone's blocks new blocks of the run, nonzero and
+`8`-aligned, holding the point (`71`) and the weights (`73`); its `mu` at code offset `1104`
+(directive `1764`'s `memcpy`); its value in the cut's words (code `1080`, `cloneVal`). -/
+structure P1765 (c : Call)
+    (pl : ProverAsm.Model.KeccakGkr.Witness.WitnessM → Nat → LeanVM.Protocol.Verifier.KeccakClaim →
+      LeanVM.Prover.Script LeanVM.Protocol.Verifier.KeccakClaim)
+    (g : Nat → BitVec 64) (d : MachineData) : Prop where
+  pb : PB c pl (cloneBl c) g d
+  val : Val c g
+  ne71 : g 71 ≠ 0 ∧ (g 71).toNat % 8 = 0
+  ne73 : g 73 ≠ 0 ∧ (g 73).toNat % 8 = 0
+  ptCopy : SliceAt 24 8 (F192At (fun _ ↦ True)) d.dmem (g 71).toNat (pointM c)
+  wCopy : SliceAt 24 8 (F192At (fun _ ↦ True)) d.dmem (g 73).toNat c.output.weights
+  muCopy : SliceAt 24 8 (F192At (fun _ ↦ True)) d.dmem (fr c 1104) (firstM c).mu
+
+/-- **(S2) From `c1664` to `c1727`**: the bound check of `segments - 1` (a stop past it), the
+product into the first claim's value (`ValStmt`), `eq_table(&segment)`'s block freed. Walks
+`w1664`, `w1669` and their checks (`WalksMidP`); `c1669e`/`c1669` (`RedConst.At2.withRed`). -/
+def S2Stmt [Host] : Prop :=
+  ∀ {k : Nat} {c : Call}
+    {pl : ProverAsm.Model.KeccakGkr.Witness.WitnessM → Nat → LeanVM.Protocol.Verifier.KeccakClaim →
+      LeanVM.Prover.Script LeanVM.Protocol.Verifier.KeccakClaim}
+    {g : Nat → BitVec 64} {st : MachineState},
+    Placed WitnessProve.code k → Entry c → FreeSpec c.rt c.S → ValStmt →
+    At2 k c.m0 2008 (OutT c) NoH c1664 (P1664 c pl) g st →
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+      ∃ g', At2 k c.m0 2008 (OutT c) NoH c1727 (P1727 c pl) g' st') st
+
+/-- **(S3) From `c1727` to `c1765`**: `first.clone()`: the point's and the weights' `malloc` (a stop
+on a null block) and `memcpy`, then the value moved and `mu`'s `memcpy`. Walks `w1727` to `w1757`
+(`WalksMid`). -/
+def S3Stmt [Host] : Prop :=
+  ∀ {k : Nat} {c : Call}
+    {pl : ProverAsm.Model.KeccakGkr.Witness.WitnessM → Nat → LeanVM.Protocol.Verifier.KeccakClaim →
+      LeanVM.Prover.Script LeanVM.Protocol.Verifier.KeccakClaim}
+    {g : Nat → BitVec 64} {st : MachineState},
+    Placed WitnessProve.code k → Entry c → MallocSpec c.rt c.S → MemcpySpec c.S → AllocStmt →
+    AllocNullStmt →
+    At2 k c.m0 2008 (OutT c) NoH c1727 (P1727 c pl) g st →
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+      ∃ g', At2 k c.m0 2008 (OutT c) NoH c1765 (P1765 c pl) g' st') st
+
+/-- **(S4) From `c1765` to the layer loop's head**: `Scratch::new`: `24 / depth` (`divb`, directives
+`1780`, `1953`, `div_step`), the table's `__rust_alloc` and the pads' `__rust_alloc_zeroed` (a stop
+on a null block or an overflow), then the loop's state (`LoopH`, step `0`): the claim at code
+`1032` (`ClaimAt` from `cloneWords`, `cloneVal`, the copies), the scratch at `240` (`ScratchAt`).
+Walks `w1765` to `w1965` (`WalksMid`). -/
+def S4Stmt [Host] : Prop :=
+  ∀ {k : Nat} {c : Call}
+    {pl : ProverAsm.Model.KeccakGkr.Witness.WitnessM → Nat → LeanVM.Protocol.Verifier.KeccakClaim →
+      LeanVM.Prover.Script LeanVM.Protocol.Verifier.KeccakClaim}
+    {g : Nat → BitVec 64} {st : MachineState},
+    Placed WitnessProve.code k → Entry c → RustAllocSpec c.rt c.S → RustAllocZeroedSpec c.rt c.S →
+    AllocStmt → AllocNullStmt →
+    At2 k c.m0 2008 (OutT c) NoH c1765 (P1765 c pl) g st →
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+      ∃ g', At2 k c.m0 2008 (OutT c) NoH c1992 (LoopH c pl) g' st') st
 
 end
 

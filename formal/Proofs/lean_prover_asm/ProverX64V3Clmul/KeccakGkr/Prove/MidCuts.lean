@@ -81,8 +81,14 @@ def c1757 : Cut2 :=
   base 1757 [(.rbx, .var 73), (.r14, .var 71), (.r13, .var 31), (.r15, .ptr 0 1576),
     (.rbp, .label "memcpy")] wordsV 1765
 
+/-- The clone's value (code `1080`), moved from code `1536` at directives `1757` to `1760`. -/
+def cloneVal : List Write := [⟨0, 1096, 8, .var 96⟩, ⟨0, 1104, 8, .var 97⟩, ⟨0, 1112, 8, .var 98⟩]
+
+/-- The words from the clone's value on. -/
+def wordsM : List Write := wordsV ++ cloneVal
+
 /-- **After `mu`'s `memcpy`** (directive `1765`). -/
-def c1765 : Cut2 := base 1765 [(.rbx, .var 73), (.r14, .var 71), (.r13, .var 31)] wordsV 1817
+def c1765 : Cut2 := base 1765 [(.rbx, .var 73), (.r14, .var 71), (.r13, .var 31)] wordsM 1817
 
 /-- The clone's `Vec`s (code `1032`): the point's (capacity and length `L`, the copy `71`) and the
 weights' (`1600`, the copy `73`), written at directives `1766` to `1771`. -/
@@ -91,7 +97,7 @@ def cloneWords : List Write :=
     ⟨0, 1080, 8, .var 73⟩, ⟨0, 1088, 8, .lit 1600⟩]
 
 /-- The words from the clone's `Vec`s on. -/
-def wordsC : List Write := wordsV ++ cloneWords
+def wordsC : List Write := wordsM ++ cloneWords
 
 /-- **Before the first division** (directive `1780`): AX `99`, DL `depth`. -/
 def c1780 : Cut2 :=
