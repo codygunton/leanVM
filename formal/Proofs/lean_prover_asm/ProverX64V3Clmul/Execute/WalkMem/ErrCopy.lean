@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.WalkMem.Handler
 public import ProverX64V3Clmul.Execute.WalkMem.Callees
 public import ProverAsm.Runtime.Bytes
+public import Elf.X64.Sym.Cfg.Frame
 
 /-!
 # `walk::<Mem>`'s handlers: the error copied to the result (x86-64)
@@ -16,7 +17,7 @@ an `ErrAt`.
 
 namespace ProverX64V3Clmul.Execute.WalkMem
 
-open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
+open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.SegRun (ErrAt)
 open ProverX64V3Clmul.Execute.SegWalk (NewErrAt errBytes)
 
@@ -55,6 +56,48 @@ theorem ErrAt.of_copy {d d' : DataMem} {out res : BitVec 64} {f : Nat → Option
   rcases heb with ⟨rfl, rfl⟩ | ⟨hc, rfl⟩
   · simp
   · simp [hc]
+
+/-! ## A walk's copy of frame bytes -/
+
+/-- A written byte is region `0`'s byte at `o + i`: the write is a load of region `0` at `o'`, its
+byte `t` of `n' ≤ 8`, `o' + t = o + i`. -/
+def copyByteOk (x : Option (Sym × Nat)) (o i : Nat) : Bool :=
+  match x with
+  | some (.load r' o' n', t) => r' == 0 && o' + t == o + i && decide (t < n') && decide (n' ≤ 8)
+  | _ => false
+
+/-- **A walk copied `n` bytes** of region `0` from `o` to region `r` from `0`. -/
+def copiesFrom (mem : List Write) (r n o : Nat) : Bool :=
+  (List.range n).all fun i ↦ copyByteOk (findWrite r i mem) o i
+
+theorem copyByteOk_spec {x : Option (Sym × Nat)} {o i : Nat} (h : copyByteOk x o i = true) :
+    ∃ o' n' t, x = some (.load 0 o' n', t) ∧ o' + t = o + i ∧ t < n' ∧ n' ≤ 8 := by
+  unfold copyByteOk at h
+  split at h
+  · rename_i r' o' n' t
+    simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h
+    obtain ⟨⟨⟨rfl, h1⟩, h2⟩, h3⟩ := h
+    exact ⟨o', n', t, rfl, h1, h2, h3⟩
+  · cases h
+
+/-- **The copied bytes**: a leaf that `copiesFrom` region `0` holds, at region `r`'s first `n`
+bytes, region `0`'s bytes from `o` as they were (mapped). -/
+theorem Match.copy_bytes [Kraken.Labels] {env : Env} {S : SState} {m' : MachineData}
+    (hm : Match env S m') {r n o : Nat} (hok : copiesFrom S.mem r n o = true) {b : BitVec 64}
+    {sz : Nat} (hb : env.regions[r]? = some (b, sz)) (hn : n ≤ sz)
+    (hmap : ∀ i < n, (env.mem0.get? (env.base 0 + BitVec.ofNat 64 (o + i))).isSome) :
+    ∀ i < n, m'.dmem.get? (b + BitVec.ofNat 64 i) =
+      env.mem0.get? (env.base 0 + BitVec.ofNat 64 (o + i)) := by
+  intro i hi
+  obtain ⟨o', n', t, hf, hot, ht, hn8⟩ :=
+    copyByteOk_spec (List.all_eq_true.mp hok i (List.mem_range.mpr hi))
+  rw [hm.mem r b sz hb i (by omega)]
+  unfold memByte
+  rw [hf]
+  show some (byteOf (env.load 0 o' n') t) = _
+  rw [byteOf_load ht hn8, hot]
+  obtain ⟨x, hx⟩ := Option.isSome_iff_exists.mp (hmap i hi)
+  rw [hx]; rfl
 
 end
 

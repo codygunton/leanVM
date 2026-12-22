@@ -6,6 +6,8 @@ public meta import ProverX64V3Clmul.Execute.WalkMem.E2.FieldLimbs.States
 public meta import ProverX64V3Clmul.Execute.WalkMem.Jt
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
+public import ProverX64V3Clmul.Execute.WalkMem.ErrCopy
+public import ProverX64V3Clmul.Execute.WalkMem.Leaf
 
 /-!
 # `walk::<Mem>`'s `FieldLimbs` handler (x86-64): the walks (`FieldLimbs.States`)
@@ -51,6 +53,22 @@ theorem ent_leaf : wEnt.S1.mem = [] ∧
     wEnt.S1.reg .rax = some (.bin .add .W64 (.load 0 56 8) (.load 5 4 4)) ∧
     wEnt.S1.reg .rbx = some (.reg .rbx) ∧ wEnt.S1.reg .rbp = some (.ptr 2 0) ∧
     wEnt.S1.reg .r14 = some (.ptr 5 0) ∧ wEnt.S1.reg .rsp = some (.ptr 0 8) := by decide +kernel
+
+/-- **`wErr`'s leaf**: the call of `ExecError::new` into slot `144` (region `0`'s `152`) with the
+fault at slot `464` (its tag `6`), the program from slot `72` and the pc from slot `80`; the
+return address pushed. -/
+theorem err_leaf : wErr.S0.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 472, 4, .lit 6⟩] ∧
+    wErr.S0.reg .rdi = some (.ptr 0 152) ∧ wErr.S0.reg .rcx = some (.ptr 0 472) ∧
+    wErr.S0.reg .rsi = some (.load 0 80 8) ∧ wErr.S0.reg .rdx = some (.load 0 88 4) ∧
+    wErr.S0.reg .rsp = some (.ptr 0 0) ∧
+    writesWithin wErr.S0 [(0, 0, 8), (0, 472, 476)] = true ∧
+    frameFree true [] [(0, 0, 8), (0, 472, 476)] = true := by decide +kernel
+
+/-- **`wErrRet`'s error leaf** (7658): the result's 104 bytes copied from slot `144` (region `0`'s
+`152`); RSP back. -/
+theorem errRet_leaf : copiesFrom wErrRet.S0.mem 1 104 152 = true ∧
+    writesWithin wErrRet.S0 [(1, 0, 104)] = true ∧ wErrRet.S0.reg .rsp = some (.ptr 0 8) := by
+  decide +kernel
 
 end
 
