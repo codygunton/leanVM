@@ -183,12 +183,12 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {f g : For
 local notation "Out0" => Out 368 (xs0 m0 tf) σ0 S m0
 
 omit [Host] in
-/-- The lazy root's node at height `r + 1`: its block, its first child at 544, a descent's node at
+/-- A descent's node in `other`'s tree at height `r + 1`: its block, its first child at 544, a descent's node at
 height `r`, the child's block. -/
-theorem lazy_child {t : Node} {r : Nat} {a : BitVec 64}
-    (hND : NodeD m0.dmem (nodeBlocks t) [] (frontEdge t 0) (r + 1) a) :
+theorem lazy_child {t : Node} {tgt : BitVec 64 × Nat} {r : Nat} {a : BitVec 64}
+    (hND : NodeD m0.dmem (nodeBlocks t) [] tgt (r + 1) a) :
     (a, 640) ∈ nodeBlocks t ∧ ∃ a', UsizeAt m0.dmem (off a 544) a'.toNat ∧
-      NodeD m0.dmem (nodeBlocks t) [] (frontEdge t 0) r a' ∧ (a', if r = 0 then 544 else 640) ∈ nodeBlocks t := by
+      NodeD m0.dmem (nodeBlocks t) [] tgt r a' ∧ (a', if r = 0 then 544 else 640) ∈ nodeBlocks t := by
   obtain ⟨hL, a', h544, hND', hL'⟩ := nodeD_succ hND
   exact ⟨hL.1, a', h544, hND', hL'.1⟩
 
