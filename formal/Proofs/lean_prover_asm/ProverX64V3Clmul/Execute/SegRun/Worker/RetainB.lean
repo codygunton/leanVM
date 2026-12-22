@@ -8,6 +8,10 @@ public import ProverX64V3Clmul.Execute.SegRun.Worker.RetainEdge
 
 The `retain` loop of the first segment (`LoopB`, `cc = 0`), whose own cells `retain` leaves:
 
+- `headB_step` (node 19): no full bucket left in the group, the next (`groupB`); else the first
+  left (`bucketB`);
+- `groupB_step` (node 20): the next group's load; no full bucket in it, the one after; else its
+  first;
 - `eraseB_step` (node 22): `erase`'s group loads, to the control byte's store (`delB`) with the
   byte and the `growth_left` after (`RtDel`).
 -/
@@ -40,6 +44,14 @@ theorem RtErase.congr {i : Nat} (h : RtErase t0 g i) (h88 : g' 88 = g 88) (h89 :
 
 end
 
+/-- `inner`'s step from loop B's head to its next group. -/
+theorem inner_grpB (a x : Nat) : a + 4 * 2 ^ 68 + (2 ^ 64 - x) < a + 5 * 2 ^ 68 := by
+  have h : (2 : Nat) ^ 64 < 2 ^ 68 := Nat.pow_lt_pow_right (by decide) (by decide)
+  have := Nat.sub_le (2 ^ 64) x
+  generalize (2 : Nat) ^ 68 = P at *
+  generalize (2 : Nat) ^ 64 = Q at *
+  omega
+
 /-- `beforeOf` is a bucket. -/
 theorem beforeOf_le (m i : Nat) : RawTable.beforeOf m i ≤ m := by
   unfold RawTable.beforeOf
@@ -47,6 +59,190 @@ theorem beforeOf_le (m i : Nat) : RawTable.beforeOf m i ≤ m := by
 
 section
 variable {T : Type} [GPowTable T] [SharedGPowTable T] {c : Call T} [Host] {k : Nat}
+
+/-- **Loop B's head** (node 19): no full bucket left in the group, the next (`groupB`); else
+the first left (`bucketB`). -/
+theorem headB_step (hp : Placed code k) (he : c.Entry) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 frameSize c.Out (heap c 19) headB (LoopB (Prt c)) g st) :
+    Goal k c 19 g st := by
+  obtain ⟨⟨cc, cb, sb, t0, G, j0, v, hR⟩, h26⟩ := hA.p
+  set E := headB.envAt k g st.data with hE
+  have h0 := region0 (B := headB) rfl hA
+  have hbg : BaseG c g := base_of rfl rfl he hA
+  have hsrc : ∀ r, 16 ≤ r → ∀ b n, (headB.regions g)[r]? = some (b, n) →
+      Within b n (cellTableBlock (g 61) t0.mask) := fun r hr b n hb ↦
+    absurd (regions_lt16 (B := headB) rfl hb) (by simp only [List.length_nil]; omega)
+  -- the loop's facts after either leaf, which writes only the frame
+  have hleaf : ∀ {S : SState} {st1 : MachineState}, writesWithin S lim0 = true →
+      Match E S st1.data → Rt c g cc cb sb t0 G j0 v (retainTo t0 v).ctrl (retCells c cc t0 v)
+        st1.data := fun hwr hm ↦
+    Rt.leaf he hR (fun _ _ ↦ rfl) (hm.kept_ro hA.wf) h0 (hm.sameOutside_within hA.wf hwr) hm.df
+  refine At2.walk hp hA wHeadB ⟨trivial, trivial, trivial⟩
+    ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  · -- the group done: the next
+    have hm : Match E wHeadB.S0 st1.data := hm
+    have hpc : st1.pc = Host.addrOf (k + groupB.i) := hpc
+    have hz : (g 77).toNat % 2 ^ 16 = 0 := (cond_eq16 hc.1).mpr rfl
+    set g' := gOf (σOf headB groupB wHeadB.S0) E with hg'
+    have hid : ∀ j ∈ rtIdx ++ [77], g' j = g j := gOf_ids (l := rtIdx ++ [77]) sig_hBgB (by decide)
+    have hid' : ∀ j ∈ rtIdx, g' j = g j := fun j hj ↦ hid j (List.mem_append_left _ hj)
+    have hR1 := (hleaf wr_hBS0 hm).ghosts (fun j hj ↦ hid' j (rtIdx0_sub j hj))
+      (hR.iter.congr fun j hj ↦ hid' j (iterIdx_sub j hj)) rfl
+    have hB := to_group (B := groupB) (j' := 20) (L := (· = 0#64)) he rfl rfl rfl rfl rfl hA rfl hm hpc edge_hBgB (hbg.keep fun j hj ↦ hid' j (keepIdx_sub j hj)) hR1
+      (show (g' 77).toNat % 2 ^ 16 = 0 by rw [hid 77 (by decide)]; exact hz) (show g' 26 = 0#64 by rw [hid 26 (by decide)]; exact h26)
+      (show g' 78 = g' 75 by
+        rw [hid 75 (by decide), hg', gOf_ch sig_hBgB (show σHG.lookup 78 = some (.var 75) from rfl)]
+        rfl)
+      (hid 61 (by decide)) hsrc
+    refine .done _ (.inr ⟨20, g', hB, μ_inner (by decide) (by decide) (by decide) (by decide)
+      (phOf_B (by decide) (by decide))
+      (hid 26 (by decide)) ?_⟩)
+    rw [(inner_B g').2.2.2.2.2, (inner_B g).1, hid 72 (by decide)]
+    exact inner_grpB _ _
+  · -- a full bucket left in the group: the first
+    have hm : Match E wHeadB.S1 st1.data := hm
+    have hpc : st1.pc = Host.addrOf (k + bucketB.i) := hpc
+    have h77 : (g 77).toNat % 2 ^ 16 ≠ 0 := fun h ↦ absurd ((cond_eq16 hc.1).mp h) (by decide)
+    obtain ⟨b, hb0, hb16, hbit, hfirst, h79, hend, -⟩ :=
+      iter_eval (env := E) (x := .var 77) hR.iter.bits h77
+    set g' := gOf (σOf headB bucketB wHeadB.S1) E with hg'
+    have hid : ∀ j ∈ rtIdx, g' j = g j := gOf_ids (l := rtIdx) sig_hBbB (by decide)
+    have hR1 := (hleaf wr_hBS1 hm).ghosts (fun j hj ↦ hid j (rtIdx0_sub j hj))
+      (hR.iter.congr fun j hj ↦ hid j (iterIdx_sub j hj)) rfl
+    have hcur : RtCur t0 g' G j0 v b := cur_of hR.iter hb0 hb16 hbit hfirst
+      (by rw [hg', gOf_ch sig_hBbB (show σHB.lookup 79 = some (step79S (.var 77)) from rfl)]; exact h79)
+    have e80 : g' 80 = g' 76 - BitVec.ofNat 64 (40 * b) + BitVec.ofNat 64 18446744073709551576 := by
+      rw [hid 76 (by decide), hg', gOf_ch sig_hBbB (show σHB.lookup 80 = some (bucketWinS (.var 76) (.var 77)) from rfl)]
+      show BinOp.apply .add .W64 ((Sym.bin .add .W64 (.var 76)
+        (.bin .mul .W64 (step79S (.var 77)) (.lit 8))).eval E) (BitVec.ofNat 64 18446744073709551576) = _
+      rw [hend (.var 76), add_W64]
+      rfl
+    have hB := to_bucket (B := bucketB) (j' := 21) (L := (· = 0#64)) he rfl rfl rfl rfl rfl hA rfl hm hpc edge_hBbB (hbg.keep fun j hj ↦ hid j (keepIdx_sub j hj)) hR1 hcur
+      (show g' 26 = 0#64 by rw [hid 26 (by decide)]; exact h26) e80 (hid 61 (by decide)) hsrc
+    refine .done _ (.inr ⟨21, g', hB, μ_inner (by decide) (by decide) (by decide) (by decide)
+      (phOf_B (by decide) (by decide))
+      (hid 26 (by decide)) ?_⟩)
+    rw [(inner_B g').2.1, (inner_B g).1, hid 72 (by decide)]
+    exact Nat.add_lt_add_left (by norm_num) _
+
+/-- **Loop B's next group** (node 20): its load; no full bucket in it, the one after (`groupB`);
+else its first (`bucketB`). -/
+theorem groupB_step (hp : Placed code k) (he : c.Entry) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 frameSize c.Out (heap c 20) groupB (LoopB (PrG c)) g st) :
+    Goal k c 20 g st := by
+  obtain ⟨⟨⟨cc, cb, sb, t0, G, j0, v, hR⟩, hz⟩, h26⟩ := hA.p
+  set E := groupB.envAt k g st.data with hE
+  have h0 := region0 (B := groupB) rfl hA
+  have hbg : BaseG c g := base_of rfl rfl he hA
+  have hI := hR.iter
+  have hrep := hR.rep
+  have hj0 := hI.j0le
+  have hz' : fullBits t0 G >>> j0 <<< j0 = 0 := by rw [← hI.bits]; exact hz
+  have hng := next_grp hI hrep hz'
+  obtain ⟨-, hhi, -, -, σ', bl, hmid⟩ := hR.seg
+  obtain ⟨-, -, hnw, -⟩ := blk_live hmid hR.seeds.blk (hI.items_ne hrep)
+  obtain ⟨b1, b2, -⟩ := Args.blk_bounds hnw
+  -- the next group's window: `t0`'s control bytes, not yet visited
+  have h16 : E.regions[16]? = some (g 78, 16) := by
+    show (groupB.regions g)[16]? = _
+    rw [Cut.regions_get]; rfl
+  have hb16 : E.base 16 = g 61 + BitVec.ofNat 64 (16 * (G + 1)) := by
+    have := hA.m.aliases (.var 75) 16 0 rfl
+    simp only [Sym.eval] at this
+    rw [show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero] at this
+    rw [← this]
+    exact hI.next
+  have h78 : g 78 = g 61 + BitVec.ofNat 64 (16 * (G + 1)) := by rw [← hb16, Env.base_eq h16]
+  have hctrl : CtrlAt E 16 t0 (16 * (G + 1)) :=
+    ctrlAt_of hb16 hR.body (by rw [(retainTo_rep hrep v).2.2.2]; simp only [ctrlLen]; omega)
+      fun j hj ↦ retainTo_ctrl hrep (by omega) (not_mem_take hI.vis (by omega))
+  have hm16 : ((mergeGrpS 16).eval E).toNat % 2 ^ 16 = fullBits t0 (G + 1) :=
+    mergeGrp_low16 hrep.shape (by omega) hctrl
+  have hsrc : ∀ r, 16 ≤ r → ∀ b n, (groupB.regions g)[r]? = some (b, n) →
+      Within b n (cellTableBlock (g 61) t0.mask) := fun r hr b n hb ↦ by
+    obtain ⟨p, hp, rfl, rfl⟩ := win_of (B := groupB) rfl hr hb
+    rw [List.mem_singleton] at hp
+    subst hp
+    rw [h78]
+    exact Args.blk_ctrl hnw (by omega) (by decide)
+  have h75 : (g 75).toNat = (g 61).toNat + 16 * (G + 1) := by
+    rw [hI.next]; exact toNat_add_ofNat _ _ (by omega)
+  have hleaf : ∀ {S : SState} {st1 : MachineState}, writesWithin S lim0 = true →
+      Match E S st1.data → Rt c g cc cb sb t0 G j0 v (retainTo t0 v).ctrl (retCells c cc t0 v)
+        st1.data := fun hwr hm ↦
+    Rt.leaf he hR (fun _ _ ↦ rfl) (hm.kept_ro hA.wf) h0 (hm.sameOutside_within hA.wf hwr) hm.df
+  refine At2.walk hp hA wGroupB ⟨trivial, trivial, trivial⟩
+    ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  · -- no full bucket in the next group: the one after
+    have hm : Match E wGroupB.S0 st1.data := hm
+    have hpc : st1.pc = Host.addrOf (k + groupB.i) := hpc
+    have hz1 : fullBits t0 (G + 1) = 0 := by rw [← hm16]; exact (cond_merge16 hc.1).mpr rfl
+    set g' := gOf (σOf groupB groupB wGroupB.S0) E with hg'
+    have hid : ∀ j ∈ grpIdx, g' j = g j := gOf_ids (l := grpIdx) sig_gBgB (by decide)
+    have e75 : g' 75 = BitVec.ofNat 64 16 + g 75 := by
+      rw [hg', gOf_ch sig_gBgB (show σGG.lookup 75 = some nextPtrS from rfl)]
+      exact add_W64 _ _
+    have e76 : g' 76 = BitVec.ofNat 64 18446744073709550976 + g 76 := by
+      rw [hg', gOf_ch sig_gBgB (show σGG.lookup 76 = some nextBaseS from rfl)]
+      exact add_W64 _ _
+    have e77 : (g' 77).toNat % 2 ^ 16 = fullBits t0 (G + 1) := by
+      rw [hg', gOf_ch sig_gBgB (show σGG.lookup 77 = some (mergeGrpS 16) from rfl)]
+      exact hm16
+    have hI1 := iter_next hI hrep hz' e77 e75 e76 (hid 72 (by decide)) (hid 70 (by decide))
+      (hid 71 (by decide))
+    have hR1 := (hleaf wr_gBS0 hm).ghosts (fun j hj ↦ hid j (grpIdx_sub0 j hj)) hI1 rfl
+    have hB := to_group (B := groupB) (j' := 20) (L := (· = 0#64)) he rfl rfl rfl rfl rfl hA rfl hm hpc edge_gBgB (hbg.keep fun j hj ↦ hid j (grpIdx_keep j hj))
+      hR1 (show (g' 77).toNat % 2 ^ 16 = 0 by rw [e77, hz1]) (show g' 26 = 0#64 by rw [hid 26 (by decide)]; exact h26)
+      (show g' 78 = g' 75 by
+        rw [hg', gOf_ch sig_gBgB (show σGG.lookup 78 = some nextPtrS from rfl),
+          gOf_ch sig_gBgB (show σGG.lookup 75 = some nextPtrS from rfl)])
+      (hid 61 (by decide)) hsrc
+    refine .done _ (.inr ⟨20, g', hB, μ_inner (by decide) (by decide) (by decide) (by decide)
+      (phOf_B (by decide) (by decide))
+      (hid 26 (by decide)) ?_⟩)
+    have hng2 := next_grp hI1 hrep (by rw [hz1]; rfl)
+    have h75' : (g' 75).toNat = (g 75).toNat + 16 := by
+      rw [e75, BitVec.add_comm, toNat_add_ofNat _ _ (by omega)]
+    rw [(inner_B g').2.2.2.2.2, (inner_B g).2.2.2.2.2, hid 72 (by decide), h75']
+    have := (g' 75).isLt
+    omega
+  · -- a full bucket in the next group: its first
+    have hm : Match E wGroupB.S1 st1.data := hm
+    have hpc : st1.pc = Host.addrOf (k + bucketB.i) := hpc
+    have hnz : fullBits t0 (G + 1) ≠ 0 := fun h ↦
+      absurd ((cond_merge16 hc.1).mp (hm16.trans h)) (by decide)
+    obtain ⟨b, -, hb16', hbit, hfirst, h79, hend, -⟩ :=
+      iter_eval (env := E) (x := mergeGrpS 16) (F := fullBits t0 (G + 1)) (j0 := 0)
+        (by rw [hm16]; simp) (by rw [hm16]; exact hnz)
+    set g' := gOf (σOf groupB bucketB wGroupB.S1) E with hg'
+    have hid : ∀ j ∈ grpIdx, g' j = g j := gOf_ids (l := grpIdx) sig_gBbB (by decide)
+    have e75 : g' 75 = BitVec.ofNat 64 16 + g 75 := by
+      rw [hg', gOf_ch sig_gBbB (show σGB.lookup 75 = some nextPtrS from rfl)]
+      exact add_W64 _ _
+    have e76 : g' 76 = nextBaseS.eval E := gOf_ch sig_gBbB (show σGB.lookup 76 = some nextBaseS from rfl)
+    have e77 : (g' 77).toNat % 2 ^ 16 = fullBits t0 (G + 1) := by
+      rw [hg', gOf_ch sig_gBbB (show σGB.lookup 77 = some (mergeGrpS 16) from rfl)]
+      exact hm16
+    have hI1 := iter_next hI hrep hz' e77 e75 (e76.trans (add_W64 _ _)) (hid 72 (by decide))
+      (hid 70 (by decide)) (hid 71 (by decide))
+    have hR1 := (hleaf wr_gBS1 hm).ghosts (fun j hj ↦ hid j (grpIdx_sub0 j hj)) hI1 rfl
+    have hcur : RtCur t0 g' (G + 1) 0 v b := cur_of hI1 (Nat.zero_le _) hb16' hbit hfirst (by
+      rw [hg', gOf_ch sig_gBbB (show σGB.lookup 79 = some (step79S (mergeGrpS 16)) from rfl)]
+      exact h79)
+    have e80 : g' 80 = g' 76 - BitVec.ofNat 64 (40 * b) + BitVec.ofNat 64 18446744073709551576 := by
+      rw [e76, hg', gOf_ch sig_gBbB (show σGB.lookup 80 = some (bucketWinS nextBaseS (mergeGrpS 16)) from rfl)]
+      show BinOp.apply .add .W64 ((Sym.bin .add .W64 nextBaseS
+        (.bin .mul .W64 (step79S (mergeGrpS 16)) (.lit 8))).eval E)
+          (BitVec.ofNat 64 18446744073709551576) = _
+      rw [hend nextBaseS, add_W64]
+    have hB := to_bucket (B := bucketB) (j' := 21) (L := (· = 0#64)) he rfl rfl rfl rfl rfl hA rfl hm hpc edge_gBbB (hbg.keep fun j hj ↦ hid j (grpIdx_keep j hj))
+      hR1 hcur (show g' 26 = 0#64 by rw [hid 26 (by decide)]; exact h26) e80 (hid 61 (by decide)) hsrc
+    refine .done _ (.inr ⟨21, g', hB, μ_inner (by decide) (by decide) (by decide) (by decide)
+      (phOf_B (by decide) (by decide))
+      (hid 26 (by decide)) ?_⟩)
+    rw [(inner_B g').2.1, (inner_B g).2.2.2.2.2, hid 72 (by decide)]
+    have : (4 : Nat) * 2 ^ 68 = 3 * 2 ^ 68 + 2 ^ 68 := by norm_num
+    omega
 
 /-- **`erase`'s group loads** (node 22): the group before bucket `i` (region 16) and the group at
 it (17) give the byte `erase` writes (ghost 92) and the `growth_left` after (93), to the control
