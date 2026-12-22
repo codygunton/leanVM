@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.WalkMem.E2.BitDecompose.Body
 public import ProverX64V3Clmul.Execute.WalkMem.E2.BitDecompose.Heap
 public import ProverX64V3Clmul.Execute.WalkMem.E2.PutProof
+public import ProverX64V3Clmul.Execute.WalkMem.BabyBlocks
 
 /-!
 # `walk::<Mem>`'s `BitDecompose` handler (x86-64): `HintOk`
@@ -106,8 +107,8 @@ theorem start_step (hpl : Placed ExecuteMem.code k) (hon0 : On c s L m) {x0 : Me
 /-- **`BitDecompose`'s handler** (`RHint`'s tag `9`), given the callees' contracts. -/
 theorem hintOk_bitDecompose {K : MemWalkKit} {rt : Runtime} {S : Nat}
     (hG : MemGrowSpec rt S) (hC : MemConflictSpec rt S) (hSp : MemSpreadSpec rt S)
-    (hE : ExecErrorNewSpec rt S) (hH : MemHeapBaseSpec rt S) (hbaby : BabyBlocksPos) :
-    HintOk K rt S 9 := by
+    (hE : ExecErrorNewSpec rt S) (hH : MemHeapBaseSpec rt S) : HintOk K rt S 9 := by
+  have hbaby := babyBlocksPos
   intro k hpl c s L i n hp sp h sid m hK hrt hS ht H
   subst hrt hS
   obtain ⟨value, bits, nbits, rfl⟩ : ∃ value bits nbits, h = .bitDecompose value bits nbits := by
