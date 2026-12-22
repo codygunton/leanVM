@@ -203,7 +203,7 @@ theorem err_at (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : Handle
     rw [hrdi1, hrcx1, hrsi1]
     refine ⟨hPc.rt, hPc.df, hPc.align, ⟨hmapE inE, nwE, fun p ⟨r, hr, hin⟩ ho ↦ ?_,
       fun l hl i hi hin ↦ H.frame.got l hl i hi (inE _ hin), ?_⟩, hmapE inF, ?_,
-      H.sites st1.data.dmem hk01 fun p hp ↦ hw01 p hp⟩
+      H.toHCore.sitesAt_off st1.data.dmem fun p hp ↦ hw01 p hp⟩
     · rw [List.mem_singleton.1 hr] at hin
       exact (frame_byte H.toHFrame (inE p hin)).2.1 ho
     · rw [hr1]
