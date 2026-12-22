@@ -330,7 +330,7 @@ theorem known_frame {B : Cut2} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
 
 /-- The seeds' table's header words: `ctrl` (ghost 61), the mask (62), `growth_left` (102),
 `items` (103), at frame 192. -/
-def hdrWords : List Write :=
+@[expose] def hdrWords : List Write :=
   [⟨0, 192, 8, .var 61⟩, ⟨0, 200, 8, .var 62⟩, ⟨0, 208, 8, .var 102⟩, ⟨0, 216, 8, .var 103⟩]
 
 omit [Host] in
