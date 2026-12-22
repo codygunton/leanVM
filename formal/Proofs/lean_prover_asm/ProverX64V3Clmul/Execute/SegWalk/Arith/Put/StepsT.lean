@@ -38,15 +38,6 @@ theorem flag_eval [Kraken.Labels] {env : Env} (h : Flag X env.vars) :
   rw [hm, hl]
   cases X.s.own X.t <;> decide
 
-omit [Host] in
-/-- **The events' block**: its capacity's elements from its pointer, a block of the machine. -/
-theorem ev_block {h : SegHdrs} {len : Nat} (hlt : len < h.x.events.cap.toNat) :
-    (h.x.events.ptr, 32 * h.x.events.cap.toNat) ∈ h.blocks := by
-  have hcap : h.x.events.cap ≠ 0 := fun e0 ↦ by rw [e0] at hlt; simp at hlt
-  rw [blocks_eq]
-  refine List.mem_append_left _ ?_
-  simp only [VecHdr.block, hcap, ↓reduceIte, List.mem_singleton]
-
 /-- The events' words: capacity, pointer, length. -/
 theorem ev_words {σ : RtState} {d : DataMem} {h : SegHdrs} {s : SegMem GPow} {tb : Option GPowHdr}
     (H : SegHeld σ d X.c.sa h s X.c.pg X.c.pgt X.c.ga X.c.n X.c.gh tb) {env : Env}
@@ -191,7 +182,7 @@ theorem grow_next (hp : Placed code k) (H : PPre X) {g : Nat → BitVec 64} {st 
   have hb1 : (grow.envAt k g st.data).base 1 = X.c.sa :=
     Env.base_eq (by rw [regions_eq (B := grow) (rest := []) rfl hg]; rfl)
   obtain ⟨-, eptr, -, -⟩ := ev_words hs.held hb1 rfl
-  have hblk := ev_block hlt
+  have hblk := events_block hlt
   have hnwB : NoWrap h2.x.events.ptr (32 * h2.x.events.cap.toNat) :=
     hs.held.disj.1 _ (mem_segRegions hblk)
   have hoff : 32 * (s2 X).seg.events.size + 32 ≤ 32 * h2.x.events.cap.toNat := by omega
@@ -232,7 +223,8 @@ theorem grow_next (hp : Placed code k) (H : PPre X) {g : Nat → BitVec 64} {st 
         (apart_symm ((List.pairwise_cons.1 hs.held.disj.2).1
           (h2.x.events.ptr, 32 * h2.x.events.cap.toNat) (by simp [hblk])))
     · intro _ i hi
-      exact blocks_out hs ⟨_, hblk, inRange_sub hnwB hoff (inRange_add hi)⟩
+      exact (blocks_out hs ⟨_, hblk, inRange_sub hnwB hoff (inRange_add hi)⟩).imp_right
+        Option.isNone_iff_eq_none.mp
   have hstep := stepped_keep H (Q := fun h ↦ h = h2) (Q' := fun h ↦ X.s.own X.t = false ∧
       (cx X).state ≠ .written ∧
       gOf (σV wG.S0) (grow.envAt k g st.data) 48 = BitVec.ofNat 64 (stateCode (cx X).state) ∧
@@ -276,7 +268,7 @@ theorem ev_next (H : PPre X) (ht : X.t = X.ac) {g : Nat → BitVec 64} {st : Mac
   have hreg := regions_eq (k := k) (B := evSlot) (rest := [(23, 32)]) rfl hg (d := st.data)
   have hb1 : (evSlot.envAt k g st.data).regions[1]? = some (X.c.sa, 272) := by rw [hreg]; rfl
   have hb2 : (evSlot.envAt k g st.data).regions[2]? = some (g 23, 32) := by rw [hreg]; rfl
-  have hblk := ev_block hlt
+  have hblk := events_block hlt
   have hnwB : NoWrap h2.x.events.ptr (32 * h2.x.events.cap.toNat) :=
     hs.held.disj.1 _ (mem_segRegions hblk)
   have hsz : 32 * (s2 X).seg.events.size + 32 ≤ 32 * h2.x.events.cap.toNat := by omega

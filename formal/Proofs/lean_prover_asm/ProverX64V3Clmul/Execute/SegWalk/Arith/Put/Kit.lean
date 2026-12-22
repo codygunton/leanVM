@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Execute.SegWalk.Arith.Put.Glue
+public import ProverX64V3Clmul.Execute.SegWalk.Arith.Put.Shared
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Put.Eval
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Slot
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Stop
@@ -15,12 +15,9 @@ What the steps from one cut to the next share:
 - ranges: `mapped_sub`, `noWrap_sub`, `apart_sub` (a sub-range of a range), `base2` (a cut's third
   region's base);
 - `stepped_keep`: `Stepped` across a walk that wrote nothing;
-- `blocks_out`: a block of the tables after a step is the callees' outer memory or was not data
-  memory at the entry; `out_pgt`: the page table's bytes are not;
 - `fresh3`: a cut's third region, new;
-- `overCell_in`: an overlay bucket's cell lies in the overlay's block;
 - `Gh.of_eq`: the kept ghosts carried over;
-- `own_iff`: the own test in numbers; `putFr_in`: the piece's frame ranges lie in the frame;
+- `putFr_in`: the piece's frame ranges lie in the frame;
 - `panic_leaf`: a leaf at the bounds panic reaches a stop entry.
 -/
 
@@ -97,34 +94,6 @@ theorem same_of_nil {A : Cut2} {g : Nat → BitVec 64} {d d' : MachineData} {S :
     (hw : writesWithin S [] = true) : ∀ p, d'.dmem.get? p = d.dmem.get? p := fun p ↦
   hm.sameOutside_within hwf hw p fun ⟨_, hq, _⟩ ↦ by cases hq
 
-/-- **A block of the tables after a step from the entry**: the callees' outer memory, or not data
-memory at the entry. -/
-theorem blocks_out {W : BitVec 64 → Prop} {σ2 : RtState} {h2 : SegHdrs} {s' : SegMem GPow}
-    {tb2 : Option GPowHdr} {d : MachineData}
-    (hs : SegStep X.c.rt (X.c.S + 8) X.σ1 X.c.sa X.h1 X.s X.c.pg X.c.pgt X.c.ga X.c.n X.c.gh
-      X.tb1 W σ2 h2 s' tb2 X.m d) {p : BitVec 64} (hp : InRegions h2.blocks p) :
-    Out (pctx X) p ∨ X.m.dmem.get? p = none := by
-  obtain ⟨b, hb, hpb⟩ := hp
-  rcases hs.handed b hb with h | hd
-  · exact .inl (.inr (.inr (.inl ⟨b, h, hpb⟩)))
-  · rcases (handed_byte hd hpb).1 with h | h | h
-    · exact .inl (.inl h)
-    · exact .inr (Option.isNone_iff_eq_none.mp h)
-    · exact .inl (.inr (.inr (.inl h)))
-
-/-- **The page table's bytes are not the callees' outer memory.** -/
-theorem out_pgt (H : PPre X) : ∀ i < 8 * X.c.n, ¬ Out (pctx X) (X.c.pgt + BitVec.ofNat 64 i) := by
-  have Hf := hframe H
-  have hmem : (X.c.pgt, 8 * X.c.n) ∈
-      segRegions X.c.sa X.c.ga X.c.pgt X.c.n X.c.pg X.h1 X.c.gh X.s.mem.g := by
-    simp [segRegions]
-  exact FrameAddress.not_out Hf (H.on.held.disj.1 _ hmem)
-    (fun i hi ho ↦ H.on.held.notOwned _ ⟨_, hmem, inRange_off0 hi⟩ ho)
-    (FrameAddress.below_of_window Hf (H.on.stack _ hmem))
-    (fun r hr ↦ (List.pairwise_cons.1 (List.pairwise_cons.1 (List.pairwise_cons.1
-      H.on.held.disj.2).2).2).1 r (List.mem_append_left _ hr))
-    (fun r hr ↦ H.on.held.offTable r (by rw [List.mem_singleton.1 hr]; exact hmem))
-
 /-- **A cut's third region new**: the frame, the segment, then `(g j, n)`, data memory, not
 wrapping, apart from both; the callees' outer memory or not data memory at the entry if born, not
 outer memory else. -/
@@ -160,27 +129,6 @@ theorem fresh3 {B : Cut2} {j n : Nat} (hrs : B.rs = rs ++ [(j, n)]) {g' : Nat �
     · simp at h2
   · simp at hb'
 
-/-- **An overlay bucket's cell lies in the overlay's block**: bucket `i` full, its 32 bytes from
-`8` are the block's from `o`. -/
-theorem overCell_in {σ : RtState} {d : DataMem} {sa : BitVec 64} {h : SegHdrs} {s : SegMem GPow}
-    {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat} {gh : GPowHdr} {tb : Option GPowHdr}
-    (H : SegHeld σ d sa h s pg pgt ga n gh tb) {i : Nat} (hi : i ≤ h.x.over.mask)
-    (hf : (h.x.over.ctrl i).toNat < 0x80) :
-    ∃ b ∈ h.blocks, ∃ o, o + 32 ≤ b.2 ∧ bucketAt h.x.overCtrl i + 8#64 = b.1 + BitVec.ofNat 64 o := by
-  obtain ⟨g, _, hgm, _, hgc, _, _, mp, hrep, _⟩ := H.full.overGen
-  have hm0 : h.x.over.mask ≠ 0 := fun h0 ↦ by
-    have e := (hrep.empty (by rw [hgm]; exact h0)).2.2 i (by omega)
-    rw [hgc] at e
-    rw [e] at hf
-    exact absurd hf (by decide)
-  have hblk : overBlock h = [(h.x.overCtrl - BitVec.ofNat 64 (48 * (h.x.over.mask + 1)),
-      48 * (h.x.over.mask + 1) + h.x.over.mask + 1 + 16)] := block_of_dvd (by decide) hm0
-  refine ⟨(h.x.overCtrl - BitVec.ofNat 64 (48 * (h.x.over.mask + 1)),
-      48 * (h.x.over.mask + 1) + h.x.over.mask + 1 + 16), ?_, 48 * (h.x.over.mask - i) + 8,
-    by dsimp only; omega, bucket_off hi 8⟩
-  rw [blocks_over h, hblk]
-  simp
-
 omit [Host] in
 /-- **The kept ghosts carried over**: ghosts equal to `g`'s at the kept ones. -/
 theorem Gh.of_eq {g g' : Nat → BitVec 64} (hg : Gh X g) (he : ∀ j ∈ keptGh, g' j = g j) :
@@ -192,19 +140,6 @@ theorem Gh.of_eq {g g' : Nat → BitVec 64} (hg : Gh X g) (he : ∀ j ∈ keptGh
     (he 42 (by decide)).trans hg.own2, (he 43 (by decide)).trans hg.own3,
     (he 44 (by decide)).trans hg.used, (he 45 (by decide)).trans hg.pgt,
     (he 46 (by decide)).trans hg.n⟩
-
-omit [Host] in
-/-- **The own test** in numbers. -/
-theorem own_iff {s : SegMem GPow} {c : Nat} : s.own c = true ↔
-    (s.seg.own.1.1 ≤ c ∧ c < s.seg.own.1.2) ∨ (s.seg.own.2.1 ≤ c ∧ c < s.seg.own.2.2) := by
-  simp [SegMem.own, ProverAsm.Model.Segments.inRange]
-
-omit [Host] in
-theorem own_false {s : SegMem GPow} {c : Nat} (h1 : ¬ (s.seg.own.1.1 ≤ c ∧ c < s.seg.own.1.2))
-    (h2 : ¬ (s.seg.own.2.1 ≤ c ∧ c < s.seg.own.2.2)) : s.own c = false := by
-  cases h : s.own c
-  · rfl
-  · exact absurd (own_iff.1 h) (by tauto)
 
 /-- **The piece's frame ranges lie in the frame.** -/
 theorem putFr_in (H : PPre X) : FrIn X putFr := by

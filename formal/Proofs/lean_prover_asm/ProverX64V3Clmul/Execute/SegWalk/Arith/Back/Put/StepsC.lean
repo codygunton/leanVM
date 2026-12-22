@@ -21,6 +21,10 @@ open ProverX64V3Clmul.Execute.SegmentsSegment (code)
 open ProverX64V3Clmul.Execute.SegWalk.FrameAddress (Out NoH toNat_ofNat_lt)
 open ProverX64V3Clmul.Execute.SegWalk.Arith.Put (PCtx PPre pctx Gh Stepped s0 s1 s2 cx newCell
   base_rs regions_rs cut_rsp lim1_in stepped_write)
+open ProverX64V3Clmul.Execute.SegWalk.Arith.Put (own_false own_true1 own_true2 setSlot_g
+  setSlot_ownR s1_slot s1_seg_own put_s3 wordAt_of_bytes toBitVec_eq_ofNat word_eq load_word
+  cellAt_written linked_eval events_block stepped_withQ stepped_same blocks_out out_pgt
+  stepped_setSlot)
 open ProverAsm.Model.Segments (SegMem)
 open ProverAsm.Model.Hints (GPow)
 
@@ -28,14 +32,7 @@ public section
 
 variable [Host] {k : Nat} {X : PCtx}
 
-omit [Host] in
-/-- `put`'s slot: the slot's cell and machine after `ensure`. -/
-theorem slot_ens : (X.s.ensure X.t).slot X.t = (cx X, s1 X) := rfl
 
-omit [Host] in
-/-- The slot keeps the own ranges. -/
-theorem s1_own : (s1 X).seg.own = X.s.seg.own :=
-  SegMem.slot_ownR (s0 X) X.t
 
 /-- **The store's tests**: from the slot's cell, not written: the cell stored (`stored`); written,
 `put` done (`exit`): another word abandons the segment, the same word leaves it. -/
@@ -52,7 +49,7 @@ theorem cell_next (hp : Placed code k) (H : PPre X) {g : Nat → BitVec 64} {st 
   have hr2 : E.regions[2]? = some (g 22, 32) := by rw [hreg]; rfl
   have b2 : E.base 2 = g 22 := Env.base_eq hr2
   have hrsp : rspOf st.data = X.c.R := cut_rsp (B := cell) (rest := [(22, 32)]) rfl rfl hA hg
-  have hown1 := s1_own (X := X)
+  have hown1 := s1_seg_own (X := X)
   have hnwS : NoWrap X.c.sa segBytes := H.on.held.disj.1 _ List.mem_cons_self
   -- The cell's words as the code loads them, the value's lanes.
   have l0 : (Sym.load 2 0 8).eval E = BitVec.ofNat 64 (cx X).word.c0.lane.toNat :=
@@ -147,7 +144,7 @@ theorem cell_next (hp : Placed code k) (H : PPre X) {g : Nat → BitVec 64} {st 
               (H.on.held.disj.1 _ List.mem_cons_self) (H.frame.seg _ List.mem_cons_self) hf)⟩)
         (fun _ _ _ hs _ ↦ ⟨hs.held.abandon hk hw h1b, trivial⟩) rfl hown1
     have hput : X.s.put X.t X.v = (s1 X).abandon :=
-      SegMem.put_conflict X.s X.t X.v slot_ens hwr hne
+      SegMem.put_conflict X.s X.t X.v s1_slot hwr hne
     have hv : GOk [] [] E (gOf [] E) := fun _ _ ↦ rfl
     have hg' : Gh X (gOf [] E) := Gh.of_gok hg hv (keys_ok (ks := []) rfl (by decide))
     exact ⟨_, hA.next (B := exit) (σ := []) (p := 2) (lim := Arith.Put.limAb) hm hpc hok
@@ -250,7 +247,7 @@ theorem cell_next (hp : Placed code k) (H : PPre X) {g : Nat → BitVec 64} {st 
       stepped_setSlot H hst hrsp hk (fun p _ ↦ hsame p)
         (CellAt.agree hcell (AgreeAt.of_inRange fun p _ ↦ hsame p)) (fun _ hq ↦ hq.2.1) hown1
     have hput : X.s.put X.t X.v = (s1 X).setSlot X.t (cx X) :=
-      SegMem.put_same X.s X.t X.v slot_ens (written _ c4 rfl) heq
+      SegMem.put_same X.s X.t X.v s1_slot (written _ c4 rfl) heq
     have hv : GOk [] [] E (gOf [] E) := fun _ _ ↦ rfl
     have hg' : Gh X (gOf [] E) := Gh.of_gok hg hv (keys_ok (ks := []) rfl (by decide))
     exact .done _ (.inr ⟨_, hA.next (B := exit) (σ := []) (p := 2) (lim := []) hm hpc ok_CX3

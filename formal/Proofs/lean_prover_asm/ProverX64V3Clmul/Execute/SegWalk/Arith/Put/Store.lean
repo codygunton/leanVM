@@ -8,9 +8,8 @@ public import ProverX64V3Clmul.Execute.SegWalk.Arith.Put.Keeps
 
 - `stepped_write'`: `Stepped` over the machine's own writes to the machine's memory, in tables
   with the same blocks (a write to an overlay bucket changes the tables' values);
-- `load_word`, `lane_eval`, `eq64_eval`, `word_eq_iff`: a cell's words as the code reads them;
+- `lane_eval`, `eq64_eval`, `word_eq_iff`: a cell's words as the code reads them;
 - `inLim_range`: a byte of a cut's range `(r, lo, hi)`, in the bytes from `b + lo`;
-- `slot_in`: where the slot's cell lies, in a region of the machine.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.Arith.Put
@@ -28,13 +27,6 @@ open LeanVM.Parameters (E K)
 public section
 
 /-! ## A cell's words -/
-
-/-- A word of region `r` at `o`, `n` bytes, holding `v`. -/
-theorem load_word [Kraken.Labels] {env : Env} {r o n v : Nat} {a : BitVec 64} (hb : env.base r = a)
-    (hw : WordAt env.mem0 (a + BitVec.ofNat 64 o) n v) :
-    (Sym.load r o n).eval env = BitVec.ofNat 64 v := by
-  show env.load r o n = _
-  rw [ProverX64V3Clmul.Pool.load_eq_wordOf, hb, hw.2]
 
 theorem lane_eval (x : UInt64) : BitVec.ofNat 64 x.toNat = x.toBitVec := by
   rw [show x.toNat = x.toBitVec.toNat from rfl, BitVec.ofNat_toNat, BitVec.setWidth_eq]
@@ -96,22 +88,11 @@ theorem inLim_range [Kraken.Labels] {env : Env} {r lo hi sz : Nat} {b : BitVec 6
 variable [Host] {k : Nat} {X : PCtx}
 
 omit [Host] in
-theorem s1_seg_own : (s1 X).seg.own = X.s.seg.own :=
-  (ProverAsm.Model.Segments.SegMem.keeps_slot (s0 X) X.t).1
-
-omit [Host] in
 /-- The slot's machine keeps the own ranges. -/
 theorem s1_own : (s1 X).own = X.s.own := by
   funext c
   unfold SegMem.own
   rw [s1_seg_own]
-
-omit [Host] in
-theorem s1_slot : (s0 X).slot X.t = (cx X, s1 X) := rfl
-
-omit [Host] in
-theorem setSlot_g (s : SegMem GPow) (c : Nat) (x : Cell) : (s.setSlot c x).mem.g = s.mem.g := by
-  unfold SegMem.setSlot; split <;> rfl
 
 omit [Host] in
 /-- The not-own flag across ghosts that keep RBP's. -/
@@ -146,28 +127,6 @@ theorem stepped_write' (H : PPre X) {fr : List (Nat × Nat)} {s' s'' : SegMem GP
     fun p h1 h2 ↦ absurd ?_ h2).mono fun p hp ↦ hp.elim id id, hq'⟩
   unfold scratchRet at h1 ⊢
   rwa [hr, ← H.mid.rsp]
-
-/-- **Where the slot's cell lies**: its 32 bytes in a region of the machine. -/
-theorem slot_in {σ2 : RtState} {d : DataMem} {h2 : SegHdrs} {s' : SegMem GPow}
-    {tb2 : Option GPowHdr}
-    (hH : SegHeld σ2 d X.c.sa h2 s' X.c.pg X.c.pgt X.c.ga X.c.n X.c.gh tb2) {a : BitVec 64}
-    (hp : SlotPlace X h2 a) :
-    ∃ r ∈ segRegions X.c.sa X.c.ga X.c.pgt X.c.n X.c.pg h2 X.c.gh s'.mem.g,
-      ∀ p, InRange a 32 p → InRange r.1 r.2 p := by
-  rcases hp with ⟨-, rfl, hlt⟩ | ⟨-, i, hi, hf, -, rfl⟩
-  · have hj : X.t / pageCells < X.c.n := by
-      rw [Nat.div_lt_iff_lt_mul (by decide)]; rw [Nat.mul_comm]; exact hlt
-    have hmem := page_mem (pg := X.c.pg) (sa := X.c.sa) (ga := X.c.ga) (pgt := X.c.pgt) (h := h2)
-      (gh := X.c.gh) hj s'.mem.g
-    refine ⟨_, hmem, fun p hp ↦ inRange_of_off (hH.disj.1 _ hmem) (o := cellBytes * (X.t % pageCells))
-      (k := 32) ?_ hp⟩
-    show 32 * (X.t % 65536) + 32 ≤ 32 * 65536
-    have := Nat.mod_lt X.t (show 0 < 65536 by decide)
-    omega
-  · obtain ⟨b, hb, o, ho32, hbo⟩ := overCell_in hH hi hf
-    refine ⟨b, mem_segRegions hb, fun p hp ↦ ?_⟩
-    rw [hbo] at hp
-    exact inRange_sub (hH.disj.1 _ (mem_segRegions hb)) ho32 hp
 
 end
 

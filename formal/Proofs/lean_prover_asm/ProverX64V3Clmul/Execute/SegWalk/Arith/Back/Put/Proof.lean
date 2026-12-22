@@ -23,6 +23,10 @@ open ProverX64V3Clmul.Execute.SegmentsSegment (code)
 open ProverX64V3Clmul.Execute.SegWalk.FrameAddress (Out NoH out_frame)
 open ProverX64V3Clmul.Execute.SegWalk.Arith.Put (PCtx PPre pctx Gh Stepped WP exists_ppre
   regions_rs base_rs cut_rsp hframe slot_frame WP_ro)
+open ProverX64V3Clmul.Execute.SegWalk.Arith.Put (own_false own_true1 own_true2 setSlot_g
+  setSlot_ownR s1_slot s1_seg_own put_s3 wordAt_of_bytes toBitVec_eq_ofNat word_eq load_word
+  cellAt_written linked_eval events_block stepped_withQ stepped_same blocks_out out_pgt
+  stepped_setSlot)
 open ProverAsm.Model.Segments (SegMem)
 open ProverAsm.Model.Hints (GPow)
 

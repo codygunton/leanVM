@@ -25,25 +25,10 @@ public section
 variable [Host] {k : Nat} {X : PCtx}
 
 omit [Host] in
-/-- **`put` from the cell stored and the event**: `spread` if the cell was linked. -/
-theorem put_s3 (hw : (cx X).state ≠ .written) :
-    X.s.put X.t X.v = if (cx X).state = .linked then (s3 X).spread X.t X.v else s3 X :=
-  ProverAsm.Model.Segments.SegMem.put_new X.s X.t X.v s1_slot hw
-
-omit [Host] in
 theorem s3_seg_own : (s3 X).seg.own = X.s.seg.own := by
   unfold s3; split
   · exact s2_seg_own
   · exact s2_seg_own
-
-omit [Host] in
-/-- **The old state's test** (`cmpb $1, %r12b`): the cell was linked. -/
-theorem linked_eval [Kraken.Labels] {env : Env}
-    (h : env.vars 48 = BitVec.ofNat 64 (stateCode (cx X).state)) :
-    (SBool.cmp .eq .W8 (.var 48) (.lit 1)).eval env = decide ((cx X).state = .linked) := by
-  show CmpOp.apply .eq .W8 (env.vars 48) (BitVec.ofNat 64 1) = _
-  rw [h]
-  cases (cx X).state <;> decide
 
 /-- **`put` done** at a cut over the frame and the segment `B`, from `A`, no writes. -/
 theorem keep_leaf (H : PPre X) {A B : Cut2} (hArs : A.rs = rs) (hBrs : B.rs = rs)
@@ -201,7 +186,7 @@ theorem linked_next (hp : Placed code k) (hSp : SpreadSpec X.c.rt X.c.S) (H : PP
     (hA : At2 k X.m 8 (Out (pctx X)) NoH linked (PL X) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtP k X exit (PX X) st' ∨ AtStop st') st := by
   obtain ⟨hg, -, -, -, -, -, hw, h48⟩ := hA.p
-  have eL := linked_eval (X := X) (env := linked.envAt k g st.data) h48
+  have eL := linked_eval (E := linked.envAt k g st.data) h48
   refine hA.walk hp wL ⟨rfl, trivial, trivial⟩ ⟨?_, ?_, trivial⟩ <;>
     intro st' ⟨hm, hcd, hpc⟩ <;> simp only [CondsOk, AllOf, eL, and_true] at hcd
   · refine (spread_leaf hSp H ht hA (by simpa using hcd) hm hpc).bind fun st'' h ↦ ?_

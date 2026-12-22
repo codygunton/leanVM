@@ -7,48 +7,10 @@ public import ProverX64V3Clmul.Execute.SegWalk.Callee.ReadK.SetOver
 /-!
 # `walk::<Segment>`'s `Xor`/`Mul` handler (x86-64), `back`'s `put`: the slot through `over`
 
-- `SegHeld.overCell_at`: a full overlay bucket's cell lies in the overlay's block;
 - `ens_over`: any other cell, `Segment::over`'s call (`OverSpec`), to `cell` with the cell in its
   bucket, or a stop entry in `over`;
 - `ens_next`: the own test's outcomes, from `ens`.
 -/
-
-namespace ProverX64V3Clmul.Execute.SegWalk
-
-open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
-open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
-open ProverAsm.Model.Segments (SegMem)
-open ProverAsm.Model.Hints (GPow)
-
-public section
-
-variable [Kraken.Labels] {σ : RtState} {d : DataMem} {sa : BitVec 64} {h : SegHdrs}
-  {s : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat} {gh : GPowHdr}
-  {tb : Option GPowHdr}
-
-/-- **A full overlay bucket's cell lies in the overlay's block**: bucket `i`'s cell (its `8` to
-`40`) at `o` of a block of the tables. -/
-theorem SegHeld.overCell_at (H : SegHeld σ d sa h s pg pgt ga n gh tb) {i : Nat}
-    (hi : i ≤ h.x.over.mask) (hf : (h.x.over.ctrl i).toNat < 0x80) :
-    ∃ b ∈ h.blocks, ∃ o, o + 32 ≤ b.2 ∧ bucketAt h.x.overCtrl i + 8#64 = b.1 + BitVec.ofNat 64 o := by
-  obtain ⟨g, -, hgm, -, hgc, -, -, mp, hrep, -⟩ := H.full.overGen
-  have hm0 : h.x.over.mask ≠ 0 := fun h0 ↦ by
-    have e := (hrep.empty (by rw [hgm]; exact h0)).2.2 i (by omega)
-    rw [hgc] at e
-    rw [e] at hf
-    exact absurd hf (by decide)
-  have hblk := block_of_dvd (ctrl := h.x.overCtrl) (show 48 % 16 = 0 by decide) hm0
-  have hqB : (h.x.overCtrl - BitVec.ofNat 64 (48 * (h.x.over.mask + 1)),
-      48 * (h.x.over.mask + 1) + h.x.over.mask + 1 + 16) ∈ h.blocks := by
-    rw [blocks_over h]
-    show _ ∈ overBefore h ++ HashTable.block 48 h.x.overCtrl h.x.over.mask ++ overAfter h
-    rw [hblk]
-    simp
-  exact ⟨_, hqB, 48 * (h.x.over.mask - i) + 8, by dsimp only; omega, bucket_off hi 8⟩
-
-end
-
-end ProverX64V3Clmul.Execute.SegWalk
 
 namespace ProverX64V3Clmul.Execute.SegWalk.Arith.Back.Put
 
@@ -60,6 +22,10 @@ open ProverX64V3Clmul.Execute.SegWalk.FrameAddress (Out NoH RcIns rc_frame inLim
   apart_sub')
 open ProverX64V3Clmul.Execute.SegWalk.Arith.Put (PCtx PPre pctx Gh Stepped WP s0 s1 cx base_rs
   regions_rs cut_rsp lim0_in hframe slot_frame stepped_call)
+open ProverX64V3Clmul.Execute.SegWalk.Arith.Put (own_false own_true1 own_true2 setSlot_g
+  setSlot_ownR s1_slot s1_seg_own put_s3 wordAt_of_bytes toBitVec_eq_ofNat word_eq load_word
+  cellAt_written linked_eval events_block stepped_withQ stepped_same blocks_out out_pgt
+  stepped_setSlot)
 open ProverAsm.Model.Segments (SegMem)
 open ProverAsm.Model.Hints (GPow)
 

@@ -79,8 +79,6 @@ theorem store_leaf (H : PPre X) {g : Nat → BitVec 64} {st : MachineState}
   obtain ⟨hg, hdf, σ2, h2, tb2, hs, hcell, hplace, hflag⟩ := hA.p
   have hreg := cell_regions (k := k) hg (d := st.data)
   have hb2 : (cell.envAt k g st.data).regions[2]? = some (g 22, 32) := by rw [hreg]; rfl
-  obtain ⟨r, hr, hrin⟩ := slot_in hs.held hplace
-  have hnwr : NoWrap r.1 r.2 := hs.held.disj.1 r hr
   have hnw22 : NoWrap (g 22) 32 := hA.wf.noWrap 2 (g 22) 32 hb2
   have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
   -- The walk wrote the cell alone.
@@ -109,36 +107,12 @@ theorem store_leaf (H : PPre X) {g : Nat → BitVec 64} {st : MachineState}
   have hstep : Stepped X putFr (s2 X) (fun _ ↦ (cx X).state ≠ .written ∧
       gOf (σT wC.S0) (cell.envAt k g st.data) 48 = BitVec.ofNat 64 (stateCode (cx X).state) ∧
       Flag X (gOf (σT wC.S0) (cell.envAt k g st.data))) st'.data := by
-    refine stepped_write' H (Q := fun h ↦ h = h2) ⟨σ2, h2, tb2, hs, rfl⟩
-      (cut_rsp (B := cell) (rest := [(22, 32)]) rfl rfl hA hg) hk hwY ?_ (setSlot_g _ _ _)
-      s1_seg_own
-    rintro σ3 h3 tb3 hs3 rfl
-    refine ⟨fun p hp ↦ .inl ?_, fun p hp ↦ hs3.held.notOwned p ⟨r, hr, hrin p hp⟩,
-      fun l hl i hi hp ↦ hs3.held.got r hr l hl i hi (hrin _ hp), ?_⟩
-    · rcases hplace with ⟨ho, he, hlt⟩ | ⟨-, i, hi, hf, -, he⟩
-      · refine .inr (.inr ⟨X.t, hlt, ?_, he ▸ hp⟩)
-        have : (s1 X).own X.t = true := by rw [s1_own]; exact ho
-        exact this
-      · obtain ⟨b, hb, o, ho32, hbo⟩ := overCell_in hs3.held hi hf
-        refine .inr (.inl ⟨b, hb, ?_⟩)
-        rw [he, hbo] at hp
-        exact inRange_sub (hs3.held.disj.1 _ (mem_segRegions hb)) ho32 hp
-    have hQ : (cx X).state ≠ .written ∧
-        gOf (σT wC.S0) (cell.envAt k g st.data) 48 = BitVec.ofNat 64 (stateCode (cx X).state) ∧
-        Flag X (gOf (σT wC.S0) (cell.envAt k g st.data)) := by
-      refine ⟨hw, ?_, hflag.of_eq rfl⟩
-      show (rg wC.S0 .r12).eval _ = _
-      rw [ok_C_r12]
-      exact stateReg_eval (Env.base_eq hb2) hcell
-    rcases hplace with ⟨ho, he, hlt⟩ | ⟨ho, i, hi, hf, hkey, he⟩
-    · refine ⟨h3, rfl, fun _ h ↦ h, ?_, hQ⟩
-      rw [he] at hnc
-      exact hs3.held.setOwn hk (by rw [s1_own]; exact ho) hlt
-        (fun p _ hp ↦ hwY p (by rw [he]; exact hp)) hnc
-    · refine ⟨h3.setOver i (newCell X), rfl, fun _ h ↦ h, ?_, hQ⟩
-      rw [he] at hnc hwY
-      exact hs3.held.setOver hk (by rw [s1_own]; exact ho) hi hf hkey
-        (fun p _ hp ↦ hwY p hp) hnc
+    refine stepped_withQ (stepped_setSlot H (Q := fun h ↦ SlotPlace X h (g 22))
+      ⟨σ2, h2, tb2, hs, hplace⟩ (cut_rsp (B := cell) (rest := [(22, 32)]) rfl rfl hA hg) hk hwY hnc
+      (fun _ h ↦ h) s1_seg_own) fun _ _ ↦ ⟨hw, ?_, hflag.of_eq rfl⟩
+    show (rg wC.S0 .r12).eval _ = _
+    rw [ok_C_r12]
+    exact stateReg_eval (Env.base_eq hb2) hcell
   have hg' : Gh X (gOf (σT wC.S0) (cell.envAt k g st.data)) :=
     hg.over (lookup_none (ks := [48]) rfl (by simp [keptGh]))
   exact ⟨_, at2_nextO (B := stored) (P' := PT X) (H' := NoH) hA hm hpc ok_CT.1

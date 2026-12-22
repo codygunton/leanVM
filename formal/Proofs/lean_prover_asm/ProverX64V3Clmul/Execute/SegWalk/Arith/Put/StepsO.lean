@@ -121,7 +121,7 @@ theorem over_leaf (hO : OverSpec X.c.rt X.c.S) (H : PPre X) (ht : X.t = X.ac)
   have g22 : gC (σO wN.S0) resOver [] (ens.envAt k g st.data) st2.data 22 = reg st2.data .rax :=
     rfl
   -- The overlay bucket's cell, in a block of the tables after `over`.
-  obtain ⟨b, hb, o, ho32, hbo⟩ := overCell_in hs3.held hi hfull
+  obtain ⟨b, hb, o, ho32, hbo⟩ := hs3.held.overCell_at hi hfull
   have hnwb : NoWrap b.1 b.2 := hs3.held.disj.1 _ (mem_segRegions hb)
   have hcellA : reg st2.data .rax = b.1 + BitVec.ofNat 64 o := hrax.trans hbo
   have hF3 := (FrameOk.of_step H.on H.frame H.lk hs3).1
@@ -136,7 +136,8 @@ theorem over_leaf (hO : OverSpec X.c.rt X.c.S) (H : PPre X) (ht : X.t = X.ac)
     · exact apart_sub hnwb ho32 (by decide)
         (apart_symm ((List.pairwise_cons.1 hs3.held.disj.2).1 b (by simp [hb])))
     · intro _ j hj
-      exact blocks_out hs3 ⟨b, hb, inRange_sub hnwb ho32 (inRange_add hj)⟩
+      exact (blocks_out hs3 ⟨b, hb, inRange_sub hnwb ho32 (inRange_add hj)⟩).imp_right
+        Option.isNone_iff_eq_none.mp
   have chg : ∀ a, st2.data.dmem.get? a ≠ st1.data.dmem.get? a →
       InLim (ens.envAt k g st.data) climSeg a ∨ Out (pctx X) a ∨ Unm X.m a := fun a hne ↦ by
     rcases hchg a hne with h | h | h
@@ -220,7 +221,7 @@ theorem ens_next (hp : Placed code k) (hO : OverSpec X.c.rt X.c.S) (H : PPre X)
   have fl4 : ((rg wN.S4 .rbp).eval (ens.envAt k g st.data)).setWidth 8 = 0#8 := by
     rw [ok_N_regs.2.2.2.2.1]
     rfl
-  have over_ : ∀ st', ¬ (X.s.seg.own.1.1 ≤ X.t ∧ X.t < X.s.seg.own.1.2) →
+  have over_ : ∀ st', (X.t < X.s.seg.own.1.1 ∨ X.s.seg.own.1.2 ≤ X.t) →
       ¬ (X.s.seg.own.2.1 ≤ X.t ∧ X.t < X.s.seg.own.2.2) →
       Match (ens.envAt k g st.data) wN.S0 st'.data →
       Stop.Ok (ens.envAt k g st.data) k st' (.call overLabel 9209) →
@@ -236,16 +237,16 @@ theorem ens_next (hp : Placed code k) (hO : OverSpec X.c.rt X.c.S) (H : PPre X)
   · exact panic_leaf hp H (B := ens) (rest := []) rfl hA hg ok_Npanic.1 hm hpc
       fun _ h ↦ .inr (.inr h)
   · exact .done _ (.inl (pg_leaf H ht hA ok_NP2 ok_N_regs.2.2.1 ok_N_regs.2.2.2.1
-      (own_iff.2 (.inr (by omega))) (by omega) (fl0 (by omega)) hm hpc))
+      (own_true2 (by omega)) (by omega) (fl0 (by omega)) hm hpc))
   · exact over_ st' (by omega) (by omega) hm hpc
   · exact panic_leaf hp H (B := ens) (rest := []) rfl hA hg ok_Npanic.1 hm hpc
       fun _ h ↦ .inr (.inr h)
   · exact .done _ (.inl (pg_leaf H ht hA ok_NP2 ok_N_regs.2.2.1 ok_N_regs.2.2.2.1
-      (own_iff.2 (.inr (by omega))) (by omega) (fl0 (by omega)) hm hpc))
+      (own_true2 (by omega)) (by omega) (fl0 (by omega)) hm hpc))
   · exact panic_leaf hp H (B := ens) (rest := []) rfl hA hg ok_Npanic.2 hm hpc
       fun _ h ↦ .inr (.inr h)
   · exact .done _ (.inl (pg_leaf H ht hA ok_NP4 ok_N_regs.2.2.2.2.2.1
-      ok_N_regs.2.2.2.2.2.2 (own_iff.2 (.inl (by omega))) (by omega) fl4 hm hpc))
+      ok_N_regs.2.2.2.2.2.2 (own_true1 (by omega)) (by omega) fl4 hm hpc))
 
 end
 

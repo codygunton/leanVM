@@ -21,26 +21,19 @@ open ProverX64V3Clmul.Execute.SegWalk.FrameAddress (Out NoH RcIns rc_frame inLim
   nw_sub apart_sub')
 open ProverX64V3Clmul.Execute.SegWalk.Arith.Put (PCtx PPre pctx Gh Stepped WP s2 s3 cx base_rs
   regions_rs cut_rsp cut_word slot_frame stepped_call hframe)
+open ProverX64V3Clmul.Execute.SegWalk.Arith.Put (own_false own_true1 own_true2 setSlot_g
+  setSlot_ownR s1_slot s1_seg_own put_s3 wordAt_of_bytes toBitVec_eq_ofNat word_eq load_word
+  cellAt_written linked_eval events_block stepped_withQ stepped_same blocks_out out_pgt
+  stepped_setSlot)
 open ProverAsm.Model.Segments (SegMem)
 open ProverAsm.Model.Execute (CellState)
 open ProverAsm.Model.Hints (GPow)
 
 public section
 
-/-- **A cell not written**: `put` is `s3`, then `spread` if the cell was linked. -/
-theorem put_s3 {X : PCtx} (h : (cx X).state ≠ .written) :
-    X.s.put X.t X.v = if (cx X).state = .linked then (s3 X).spread X.t X.v else s3 X := by
-  rw [SegMem.put_new X.s X.t X.v slot_ens h]
-  rfl
 
 variable [Host] {k : Nat} {X : PCtx}
 
-/-- The old state's test (`cmpb $1, %r13b`): linked. -/
-theorem linked_eval {E : Env} {cs : CellState} (h : E.vars 48 = BitVec.ofNat 64 (stateCode cs)) :
-    (SBool.cmp .eq .W8 (.var 48) (.lit 1)).eval E = decide (cs = .linked) := by
-  show CmpOp.apply .eq .W8 (E.vars 48) (BitVec.ofNat 64 1) = _
-  rw [h]
-  cases cs <;> decide
 
 /-- **After `spread`**: to `exit`. -/
 theorem afterSpread_exit (hp : Placed code k) (H : PPre X) {g : Nat → BitVec 64}
@@ -80,7 +73,7 @@ theorem linked_next (hp : Placed code k) (hSp : SpreadSpec X.c.rt X.c.S) (H : PP
   have hrsp : rspOf st.data = X.c.R := cut_rsp (B := linked) (rest := []) rfl rfl hA hg
   have hput := put_s3 hnw
   have hown3 : (s3 X).seg.own = X.s.seg.own := by
-    have e2 : (s2 X).seg.own = X.s.seg.own := by unfold s2; rw [setSlot_ownR]; exact s1_own
+    have e2 : (s2 X).seg.own = X.s.seg.own := by unfold s2; rw [setSlot_ownR]; exact s1_seg_own
     unfold s3; split
     · exact e2
     · exact e2
