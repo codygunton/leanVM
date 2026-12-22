@@ -157,9 +157,9 @@ and two zeros. -/
   iN := 2266
   iN2 := 2266
   q := 1024
-  r := .r15
+  r := .reg .r15
   mr := .rbp
-  rr := .rbx
+  rr := .reg .rbx
   lk := .rax
   ra := .rcx
   rb := .rax
