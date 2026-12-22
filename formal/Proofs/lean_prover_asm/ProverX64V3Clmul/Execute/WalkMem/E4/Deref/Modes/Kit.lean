@@ -45,12 +45,12 @@ theorem IterLocals.of_keep {pc steps fp : Nat} {d d' : DataMem} (h : IterLocals 
 
 /-- The frame slot `o`'s `n` bytes (region `0`'s `[o + 8, o + 8 + n)`) off a leaf's writes `lim`,
 the other ranges in their regions: `On.slot_kept`'s check. -/
-def slotFree (o n : Nat) (lim : List (Nat × Nat × Nat)) (exs : List Nat) : Bool :=
+def slotOff (o n : Nat) (lim : List (Nat × Nat × Nat)) (exs : List Nat) : Bool :=
   lim.all fun q ↦ if q.1 = 0 then decide (q.2.2 ≤ o + 8) || decide (o + 8 + n ≤ q.2.1)
     else decide (q.2.2 ≤ ((fixedSizes ++ exs)[q.1]?).getD 0)
 
 /-- The bytecode count's slot (`1264`) off a leaf's writes. -/
-abbrev countFree (lim : List (Nat × Nat × Nat)) (exs : List Nat) : Bool := slotFree 1264 8 lim exs
+abbrev countFree (lim : List (Nat × Nat × Nat)) (exs : List Nat) : Bool := slotOff 1264 8 lim exs
 
 /-- **A leaf keeps the cut**: from `OpRun` at `m`, a leaf of a walk in `c.env m ex ro ret` whose
 writes `lim` are frame bytes off the locals (`frameFree`) and off the bytecode count's slot

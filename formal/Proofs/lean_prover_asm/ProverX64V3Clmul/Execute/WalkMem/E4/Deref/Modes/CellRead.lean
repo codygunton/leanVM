@@ -235,7 +235,7 @@ theorem cell_read {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0)
     have := condC_of hc h1; rw [hge] at this; simp at this; omega
   have spillRun : ∀ {lim : List (Nat × Nat × Nat)}, spillLeaf lf.S lim →
       frameFree false [5] lim = true → countFree lim [8, 32] = true →
-      slotFree 720 8 lim [8, 32] = true → ModeRun c s0 L m0 o1 a2 a3 s st'.data :=
+      slotOff 720 8 lim [8, 32] = true → ModeRun c s0 L m0 o1 a2 a3 s st'.data :=
     fun hS hff hcnt h720 ↦ H.leaf E.wf hm' hS.1 hS.2.1 hff (by simp) (by rw [hex]; exact hcnt)
       (by rw [hex]; exact h720)
   have hR4 : ∀ {S : SState}, keeps S cellRegs4 →

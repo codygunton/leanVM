@@ -160,7 +160,10 @@ theorem On.read_step (hpl : Placed ExecuteMem.code k) (hgo : ReadsGrowOneSpec c.
     (hP : pushLeafB rl keep rm ta SP = true)
     (hta : ∀ (S : SState) (m1 m' : MachineData) (ex : List Region) (ret : BitVec 64),
       (∃ lf ∈ lv, lf.S = S ∧ lf.stop ≠ .at 8083) →
-      Match (c.env m (E3.cellEx s.hm a) [5] 0) S m1 → (∀ r ∈ keep, reg m' r = reg m1 r) →
+      Match (c.env m (E3.cellEx s.hm a) [5] 0) S m1 →
+      (∀ p, InRange (c.R - 8#64) frameBytes p →
+        ¬ limW (c.env m (E3.cellEx s.hm a) [5] 0) lim p → m1.dmem.get? p = m.dmem.get? p) →
+      (∀ r ∈ keep, reg m' r = reg m1 r) →
       (∀ p, InRange c.R walkFrame p → m'.dmem.get? p = m1.dmem.get? p) →
       ta.eval (c.env m' ex [] ret) = BitVec.ofNat 64 a)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + i1)) (hst : st.data = m)
@@ -245,7 +248,7 @@ theorem On.read_step (hpl : Placed ExecuteMem.code k) (hgo : ReadsGrowOneSpec c.
       simp only [BinOp.apply, low_W64, ext_W64]
       rw [BitVec.ofNat_add]
     obtain ⟨hon3, hstep3, hfr3⟩ := hon2.push_leaf (hsz ▸ hlt) ha32 hm3 hwf2 prsp pw pwl htl pws
-      (hta S m1 st2.data _ 0 hlS hm1 hkr hfa)
+      (hta S m1 st2.data _ 0 hlS hm1 hfr1 hkr hfa)
     have hr3 : ∀ r ∈ keep, reg st3.data r = reg st2.data r := fun r hr ↦ hm3.regs r _ (pregs r hr)
     refine cont st3 { s2 with mem := { s2.mem with unwrittenReads := s2.mem.unwrittenReads.push a } }
       m1 S hpc3 (by rw [hs2]; exact hNW hnw) hr hks hes hrh hhk hon3

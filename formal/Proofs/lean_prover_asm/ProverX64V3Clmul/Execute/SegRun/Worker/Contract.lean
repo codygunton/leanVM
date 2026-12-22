@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegRun.Contract
+public import ProverX64V3Clmul.Execute.SegRun.Worker.Pools
 public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteRunClosure0.Names
 public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment.Names
 public import ProverX64V3Clmul.Execute.SegRun.Args.Contract
@@ -191,9 +192,10 @@ def WalkW (m : MachineData) (bl : List Region) (g : Segment) (pg : Nat → BitVe
 state `x` to `stop`: RDI the result's bytes, RSI the plan, RDX the segment, RCX the run, R8 the
 Keccak steps, R9 the stop (`StopAt`); the objects hold `x` (`ObjsAt`) and own the live blocks
 `bl`; the `n` page pointers `pg` at `pgt`, memory's pages; every cell the segment reads holds
-`x`'s memory's; what it writes (`WalkW`) is data memory that does not wrap, apart from the stack,
-the runtime's memory, its GOT slots, the shared reads, the cells it only reads and the other live
-blocks, and the objects and blocks are pairwise apart. -/
+`x`'s memory's; the segment's `Vec`s below `2^63` bytes; the read-only data its callees read off
+`TABLE` (`roOff`); what it writes (`WalkW`) is data memory
+that does not wrap, apart from the stack, the runtime's memory, its GOT slots, the shared reads,
+the cells it only reads and the other live blocks, and the objects and blocks are pairwise apart. -/
 structure SegWalkPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (S : Nat)
     (σ : RtState) (plan : Plan) (x : WalkState T × SegOut) (stop : Stop) (pg : Nat → BitVec 64)
     (pgt ga : BitVec 64) (n : Nat) (bl : List Region) (m : MachineData) : Prop where
@@ -203,6 +205,9 @@ structure SegWalkPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (
   stop : StopAt m.dmem (reg m .r9) stop
   shared : K.Shared m.dmem (reg m .rsi) ga plan x.1.1.g
   objs : ObjsAt K m.dmem (reg m .rcx) (reg m .rdx) (reg m .r8) pgt ga n x bl
+  /-- The segment's `Vec`s below `2^63` bytes (`RawVec`'s `isize::MAX` bound), which `grow_one`
+  asks. -/
+  caps : ∀ xt, SegAt m.dmem (reg m .rdx) xt x.2.2.1 → xt.CapsOk
   live : BlocksLive σ m.dmem bl
   disj : Disjoint ([(reg m .rdi, walkResBytes), (reg m .rdx, segBytes), (reg m .rcx, runBytes),
     (reg m .r8, 24)] ++ bl)
@@ -216,6 +221,15 @@ structure SegWalkPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (
     (∀ k < pageCells * n, segReads x.2.2.1 k = true → segOwn x.2.2.1 k = false →
       ¬ InRange (cellAddr pg k) cellBytes p)
   wGot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ WalkW m bl x.2.2.1 pg n (gotAddr l + BitVec.ofNat 64 i)
+  /-- The read-only data the walk's callees read lies off `bounded_dlog`'s `TABLE` and the table
+  built in it, which a call on the segment may write: the lookups and `FROBENIUS`
+  (`ConstsOffTable`), the vtable's word and the pools (`walkRo`), for `TABLE` in either state. -/
+  roOff : Hints.ConstsOffTable ∧ ∀ tb, Hints.DlogTableAt σ m.dmem tb → Hints.OffTable tb SegWalk.walkRo
+  /-- `walk::<Segment>`'s own constants (`segConsts`): their bytes, 16-aligned, read-only data off
+  the stack, none of them what the walk writes or the shared reads. -/
+  segConsts : HashTable.PoolsAt m.dmem SegWalk.segConsts ∧
+    ∀ r ∈ HashTable.poolRegions SegWalk.segConsts, Hints.ConstArea σ m S r.1 r.2 ∧
+      ∀ p, InRange r.1 r.2 p → ¬ WalkW m bl x.2.2.1 pg n p ∧ ¬ K.reads p
 
 /-- **`walk::<Segment>`'s postcondition**: the model's walk from `x` to `stop` ends in `r`; the
 runtime goes to `σ'`, memory changing only in what the walk writes (`WalkW`), the runtime owning
