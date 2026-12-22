@@ -61,6 +61,9 @@ structure GeoOk [Kraken.Labels] (G : Geo) (d : DataMem) : Prop where
   consts : ∀ n ∈ lcpiNs, BytesAt d (addrOf (lcpi n)) (lcpiBytes n) ∧
     ((lcpiBytes n).length = 32 → (addrOf (lcpi n)).toNat % 32 = 0)
   hdr : ∀ c < 3, WordAt d (hdrAddr G.box c 1) 8 (G.wb c).toNat ∧ WordAt d (hdrAddr G.box c 2) 8 1600
+  jt : ∀ t < 2, Mapped d (jtAddr t) 16 ∧ NoWrap (jtAddr t) 16 ∧ Apart G.F 6304 (jtAddr t) 16 ∧
+    Apart G.box 30112 (jtAddr t) 16
+  jtAt : JtAt d
 
 end
 
