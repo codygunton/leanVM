@@ -689,6 +689,11 @@ def Pdec (cbOf : Nat → BitVec 64 → List Region → List Region) (c : Call T)
   ∃ cc cb r y bo dw, InSeg c g cc (bo ++ cbOf c.nn (g 41) cb) y.1.1.cells d ∧
     PostG c g cb ∧ Decided c g cc r y bo dw d
 
+/-- At `fr1` and `free1`, reached only when `n ≠ 0`: `Pdec`, and `n` not `0`. -/
+def PdecN (cbOf : Nat → BitVec 64 → List Region → List Region) (c : Call T)
+    (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  Pdec cbOf c g d ∧ 0 < c.nn
+
 /-- The cursors' blocks left at `fr1` (all), `free1` (`start(a)`'s), `free2` and `slot` (none). -/
 def cbAll (_ : Nat) (_ : BitVec 64) (cb : List Region) : List Region := cb
 def cbA (nn : Nat) (a : BitVec 64) (_ : List Region) : List Region :=
@@ -802,8 +807,8 @@ def fact (c : Call T) : Nat → (Nat → BitVec 64) → MachineData → Prop
   | 39 => PmcE2 c
   | 41 => PfE1 c
   | 42 => PfE2 c
-  | 43 => Pdec cbAll c
-  | 44 => Pdec cbA c
+  | 43 => PdecN cbAll c
+  | 44 => PdecN cbA c
   | 45 | 46 => Pdec cbNone c
   | 47 => PoutW c
   | _ => Pfin c
