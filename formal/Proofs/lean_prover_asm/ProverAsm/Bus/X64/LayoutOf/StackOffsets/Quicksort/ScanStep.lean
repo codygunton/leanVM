@@ -60,18 +60,23 @@ abbrev PB1 [Kraken.Labels] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : 
 /-- At the single-word loop's store (`q5`): the scan's facts after `i` words with RCX one word lower
 (ghost 31); the word (ghost 35), its side (ghost 55, `is_less(word, pivot)`), the store's base (ghost
 54, the scratch or RCX) and its slot (ghost 57). -/
-def PQ5 [Kraken.Labels] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
+def PQ5W [Kraken.Labels] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
     (e c sp : BitVec 64) (pp i t : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   LF L ℓ m0 sizes xs A cur B e c g d ∧ 1 ≤ ℓ ∧ Piv cur pp g ∧
     g 28 = BitVec.ofNat 64 (cur.getD pp 0) ∧ g 43 = sp ∧ g 44 = BitVec.ofNat 64 sizes.length ∧
     g 30 = g 22 + BitVec.ofNat 64 (8 * i) ∧
     g 31 = reg m0 .rdx + BitVec.ofNat 64 (8 * (cur.length - (i + 1))) ∧
-    g 32 = BitVec.ofNat 64 ((cur.take i).filter (qP sizes cur pp)).length ∧
+    g 32 = BitVec.ofNat 64 ((cur.take i).filter q).length ∧
     g 34 = BitVec.ofNat 64 t ∧ i < t ∧ (t = pp ∨ t = cur.length ∧ pp < i) ∧
-    Parts m0 (qP sizes cur pp) cur.length (cur.take i) d ∧ g 33 = g 22 + BitVec.ofNat 64 (8 * t) ∧
+    Parts m0 q cur.length (cur.take i) d ∧ g 33 = g 22 + BitVec.ofNat 64 (8 * t) ∧
     g 35 = BitVec.ofNat 64 (cur.getD i 0) ∧ g 36 = szA sp (cur.getD i 0) ∧
-    g 40 = szA sp (cur.getD pp 0) ∧ g 55 = Sort4.bitv (qP sizes cur pp (cur.getD i 0)) ∧
-    g 57 = reg m0 .rdx + BitVec.ofNat 64 (8 * slot (qP sizes cur pp) cur.length (cur.take i) (cur.getD i 0))
+    g 40 = szA sp (cur.getD pp 0) ∧ g 55 = Sort4.bitv (q (cur.getD i 0)) ∧
+    g 57 = reg m0 .rdx + BitVec.ofNat 64 (8 * slot q cur.length (cur.take i) (cur.getD i 0))
+
+/-- At the first partition's single-word loop's store (`q5`). -/
+abbrev PQ5 [Kraken.Labels] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
+    (e c sp : BitVec 64) (pp i t : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  PQ5W (qP sizes cur pp) L ℓ m0 sizes xs A cur B e c sp pp i t g d
 
 /-- A word of `cur` read from a region at `cur`'s word `i`, at the offset of word `i + j`. -/
 theorem load_cur [Kraken.Labels] {E : Env} {r n : Nat} {v : BitVec 64} {cur : List Nat} {i j : Nat}
