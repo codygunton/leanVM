@@ -12,10 +12,11 @@ The cuts (`node`): the entry (0), the loop (1, output `i`'s first word), after t
 outputs `0` to `i - 1` (or `i`) dropped and the ghosts of the buffer (31), the outputs left (32)
 and output `i` (33). The measure `μ`: twice the outputs left, one more at the loop.
 
-- `slot_in`, `slot_word`: output `i`'s bytes in the buffer's block, its first word at the loop;
-- `next_at`: the loop's edge to output `i + 1`;
+- `out_word`: output `i`'s first word at the loop, `-1` exactly for `None`;
+- `loop_at`: a leaf's edge to the loop at output `i`;
 - `exit_ret`, `exit_free`: the ends from a leaf with every output dropped;
-- `entry_at`, `entry_step`, `loop_step`, `after_step`.
+- `next_or_end`: the next output or one of the ends, from the loop or after the call;
+- `entry_at`, `entry_step`, `loop_step` (the drop's call by `OutDropSpec`), `after_step`.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Outs
