@@ -202,9 +202,10 @@ def co2 : Cut2 :=
 def wVe : List Write :=
   wE ++ vecW 672 1300 ++ vecW 696 1303 ++ vecW 720 1306 ++ vecW 992 1306 ++ vecW 1344 1306
 
-/-- **Part e's entry** (7659): `IN_TASK` own region 1 (`cutD`), R13 the chunks' loop's left-over
-(1309); its walk's call, `TOPOLOGY`'s initialization, returns to 8531. -/
-def ve : Cut2 := withRet (cutD 7659 [(.r13, v 1309)] wVe) 8531
+/-- **Part e's entry** (7659): `IN_TASK`'s byte clear (`cutD`'s, `task` `0`: the dispatch has not
+begun), R13 the chunks' loop's left-over (1309); its walk's call, `TOPOLOGY`'s initialization,
+returns to 8531. -/
+def ve : Cut2 := withRet (cutD 7659 [(.r13, v 1309)] wVe (task := .lit 0)) 8531
 
 /-! ### The edges' ghosts, read off a leaf (`srcσ`) -/
 
@@ -239,9 +240,6 @@ def gsCo : List (Nat × Src) :=
 
 /-- Into `cc0`: the runs. -/
 def gsCc : List (Nat × Src) := gsCo ++ [(1316, .reg .rsi), (1317, .reg .rdx)]
-
-/-- Into `ve`: `IN_TASK`'s region at its address. -/
-def gsVe : List (Nat × Src) := [(330, .lit inTask)]
 
 /-- The ranges the leaves write: the local area, its return slot, a chunk's slot. -/
 def lims : List (Nat × Nat × Nat) := [(8, 0, 3072), (9, 0, 8), (own 1, 0, 16)]
