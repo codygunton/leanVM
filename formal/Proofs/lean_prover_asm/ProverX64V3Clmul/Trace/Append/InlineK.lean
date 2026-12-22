@@ -85,6 +85,8 @@ sym_walk kecINextW := run kecISeg (jumpTable kecISeg) cutsKI 7 frameI
 
 end
 
+public section
+
 /-! ## The loop's states -/
 @[expose] public section
 
