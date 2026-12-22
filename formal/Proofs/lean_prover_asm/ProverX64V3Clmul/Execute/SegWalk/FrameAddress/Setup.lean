@@ -339,7 +339,7 @@ theorem not_out (H : HandlerPre c) {b : BitVec 64} {len : Nat} (hnw : NoWrap b l
   · have ht := H.on.held.table
     rw [hx] at ht
     exact ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart' hnw
-      (ht.2.2.2.2.2.2.2.2.1 r (List.mem_cons_of_mem _ hr))
+      (ht.2.2.2.2.2.2.2.2.1.1 r (List.mem_cons_of_mem _ hr))
       ((htab _ List.mem_cons_self).2 x hx r hr) hq hin
 
 /-- A region the precondition puts apart from the callees' window and the return slot. -/

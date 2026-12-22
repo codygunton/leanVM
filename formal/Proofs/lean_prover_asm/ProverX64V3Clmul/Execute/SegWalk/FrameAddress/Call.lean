@@ -16,7 +16,7 @@ namespace ProverX64V3Clmul.Execute.SegWalk.FrameAddress
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
-open ProverX64V3Clmul.KeccakGkr (toNat_sub_of_le toNat_add_of_lt not_inRange_of_apart'
+open ProverX64V3Clmul.KeccakGkr (toNat_add_of_lt not_inRange_of_apart'
   not_isNone_of_isSome)
 
 public section
@@ -30,10 +30,10 @@ theorem window_iff {R p : BitVec 64} {S : Nat} (h1 : S + 8 ≤ R.toNat) (h2 : R.
       R.toNat - 8 - S ≤ p.toNat ∧ p.toNat < R.toNat - 8) ∧
     (InRange (R - 8#64 - BitVec.ofNat 64 S) (S + 8) p ↔
       R.toNat - 8 - S ≤ p.toNat ∧ p.toNat < R.toNat) := by
-  have e1 : (R - BitVec.ofNat 64 (S + 8)).toNat = R.toNat - (S + 8) := toNat_sub_of_le h1
-  have e8 : (R - 8#64).toNat = R.toNat - 8 := toNat_sub_of_le (S := 8) (by omega)
+  have e1 : (R - BitVec.ofNat 64 (S + 8)).toNat = R.toNat - (S + 8) := ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le h1
+  have e8 : (R - 8#64).toNat = R.toNat - 8 := ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (S := 8) (by omega)
   have e2 : (R - 8#64 - BitVec.ofNat 64 S).toNat = R.toNat - 8 - S := by
-    rw [toNat_sub_of_le (by rw [e8]; omega), e8]
+    rw [ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (by rw [e8]; omega), e8]
   refine ⟨?_, ?_, ?_⟩
   · rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [e1]; omega), e1]
     constructor <;> intro h <;> omega
@@ -61,18 +61,20 @@ theorem frame_of (H : HandlerPre c) {p : BitVec 64} (h1 : c.R.toNat - 8 ≤ p.to
     InRange (frameReg c.R).1 (frameReg c.R).2 p := by
   show InRange (c.R - 8#64) frameRegBytes p
   have hnw : NoWrap (c.R - 8#64) frameRegBytes := H.frame.noWrap
-  rw [ProverX64V3Clmul.Runtime.inRange_iff hnw, toNat_sub_of_le (S := 8) h8]
+  rw [ProverX64V3Clmul.Runtime.inRange_iff hnw, ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (S := 8) h8]
   exact ⟨h1, h2⟩
 
 /-- What the cache insert may write outside the cut `cov`'s regions: the callees' outer memory or
 memory unmapped at the entry. -/
 def RcIns (E : Env) (c : HCtx) (a : BitVec 64) : Prop :=
   (Out c a ∨ Unm c.m0 a) ∧
-    ∀ r b n, E.regions[r]? = some (b, n) → ∀ i < n, b + BitVec.ofNat 64 i ≠ a
+    ∀ (r : Nat) (b : BitVec 64) (n : Nat), E.regions[r]? = some (b, n) →
+      ∀ i < n, b + BitVec.ofNat 64 i ≠ a
 
 
 /-- **A sub-range of the frame**, from `R + (j - 8)` (region 0's offset `j`), `n` bytes. -/
-theorem frame_sub (H : HandlerPre c) {j n : Nat} (hj : 8 ≤ j) (hn : j + n ≤ frameRegBytes) :
+theorem frame_sub (H : HandlerPre c) {j n : Nat} (hj : 8 ≤ j) (hn : j + n ≤ frameRegBytes)
+    (h0 : 0 < n) :
     NoWrap (c.R + BitVec.ofNat 64 (j - 8)) n ∧
       (c.R + BitVec.ofNat 64 (j - 8)).toNat = c.R.toNat - 8 + j ∧
       ∀ p, InRange (c.R + BitVec.ofNat 64 (j - 8)) n p →
@@ -83,7 +85,7 @@ theorem frame_sub (H : HandlerPre c) {j n : Nat} (hj : 8 ≤ j) (hn : j + n ≤ 
     omega
   have hnwF : NoWrap (c.R - 8#64) frameRegBytes := H.frame.noWrap
   unfold NoWrap at hnwF
-  rw [toNat_sub_of_le (S := 8) h8] at hnwF
+  rw [ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (S := 8) h8] at hnwF
   have e : (c.R + BitVec.ofNat 64 (j - 8)).toNat = c.R.toNat - 8 + j := by
     rw [toNat_add_of_lt (by simp only [frameRegBytes] at hnwF hn; omega)]
     omega
@@ -141,7 +143,7 @@ theorem rc_frame {B : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {
   by_contra hne
   rcases chg a hne with hL | hOU
   · exact ha (.inl hL)
-  · by_cases hr : ∃ r b n, (B.envAt k g st.data).regions[r]? = some (b, n) ∧
+  · by_cases hr : ∃ (r : Nat) (b : BitVec 64) (n : Nat), (B.envAt k g st.data).regions[r]? = some (b, n) ∧
         ∃ i < n, b + BitVec.ofNat 64 i = a
     · obtain ⟨r, b, n, hb, i, hi, rfl⟩ := hr
       have hnot := hA.outer r b n hb (fun h ↦ by rw [hborn] at h; cases h) i hi
@@ -152,6 +154,17 @@ theorem rc_frame {B : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {
       · exact not_isNone_of_isSome hmap h
     · exact ha (.inr (.inl ⟨hOU, fun r b n hb i hi he ↦ hr ⟨r, b, n, hb, i, hi, he⟩⟩))
 
+theorem RcIns.out {E : Env} {a : BitVec 64} (h : RcIns E c a) : Out c a ∨ Unm c.m0 a := by
+  unfold RcIns at h
+  exact h.1
+
+theorem RcIns.apart {E : Env} {r : Nat} {b : BitVec 64} {n i : Nat}
+    (hb : E.regions[r]? = some (b, n)) (hi : i < n) : ¬ RcIns E c (b + BitVec.ofNat 64 i) :=
+  fun h ↦ by
+    unfold RcIns at h
+    exact h.2 r b n hb i hi rfl
+
+omit [Host] in
 /-- A byte of the cut's region `r` (base `b`, `sz` bytes) at offsets `[lo, hi)` is in the range
 `(r, lo, hi)`. -/
 theorem inLim_of {E : Env} {r lo hi sz : Nat} {b a : BitVec 64} (hb : E.regions[r]? = some (b, sz))
