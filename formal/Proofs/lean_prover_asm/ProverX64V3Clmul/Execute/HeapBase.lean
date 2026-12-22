@@ -132,7 +132,9 @@ structure HeapPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (pp pg
 
 /-- **`heap_base::<Mem>`'s postcondition**: the result `Ok k`, `k` the word's logarithm, and the
 `GPow` the model's new table, as `GPow::log_miss`'s contract leaves it (`GPowPost`, with the budget's
-stack and the result's first 8 bytes given). -/
+stack and the result's first 8 bytes written). `GPowPost`'s `RtPost` lists what the run writes,
+the `GPow` and the result among them, as what the runtime may come to own; the last clause says
+the runtime comes to own none of them, only the `GPow`'s old blocks it freed. -/
 def HeapPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (x : BitVec 64) (h : GPowHdr)
     (t : GPow) (tb : Option GPowHdr) (m m' : MachineData) : Prop :=
   let r := t.log (kOf x)
@@ -140,7 +142,8 @@ def HeapPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (x : BitVec
     WordAt m'.dmem (reg m .rdi + 4#64) 4 k ∧
     GPowPost rt (budget S) σ σ' (gpOf m) h h' t r.2
       (fun p ↦ InRange (reg m .rdi) 8 p ∨ TableMem tb' p) tb tb' m m' ∧
-    DlogTableAt σ' m'.dmem tb' ∧ TableStep tb tb'
+    DlogTableAt σ' m'.dmem tb' ∧ TableStep tb tb' ∧
+    ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ InRegions (h.blocks t) p
 
 /-- **The contract of `heap_base::<Mem>`**, given `GPow::log_miss`'s. -/
 def HeapSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
@@ -236,6 +239,20 @@ theorem l_ok : wLoop.S2.mem = [⟨2, 0, 4, .lit 4294967295⟩, ⟨2, 4, 4, .load
     wLoop.S2.reg .r12 = some (.load 0 24 8) ∧ wLoop.S2.reg .r14 = some (.load 0 32 8) ∧
     wLoop.S2.reg .r15 = some (.load 0 40 8) ∧ wLoop.S2.reg .rbp = some (.reg .rbp) ∧
     wLoop.S2.reg .r13 = some (.reg .r13) := by decide +kernel
+
+/-- At the call of `GPow::log_miss`. -/
+theorem miss_leaf : wMiss.S0.mem = [⟨0, 0, 8, .retAddr⟩] ∧ wMiss.S0.reg .rsp = some (.ptr 0 0) ∧
+    wMiss.S0.reg .rdi = some (.bin .add .W64 (.lit 48) (.reg .rsi)) ∧
+    wMiss.S0.reg .rsi = some (.reg .rbx) ∧ wMiss.S0.reg .rdx = some (.lit 268435456) ∧
+    wMiss.S0.reg .r14 = some (.reg .rdi) ∧ wMiss.S0.reg .rbp = some (.reg .rbp) ∧
+    wMiss.S0.reg .r13 = some (.reg .r13) := by decide +kernel
+
+/-- The return after `GPow::log_miss`'s `Some`. -/
+theorem ret_leaf : wRet.S0.mem = [⟨2, 0, 4, .lit 4294967295⟩, ⟨2, 4, 4, .un .trunc .W32 (.reg .rdx)⟩] ∧
+    wRet.S0.reg .rsp = some (.ptr 0 56) ∧ wRet.S0.reg .rbx = some (.load 0 16 8) ∧
+    wRet.S0.reg .r12 = some (.load 0 24 8) ∧ wRet.S0.reg .r14 = some (.load 0 32 8) ∧
+    wRet.S0.reg .r15 = some (.load 0 40 8) ∧ wRet.S0.reg .rbp = some (.reg .rbp) ∧
+    wRet.S0.reg .r13 = some (.reg .r13) := by decide +kernel
 
 end
 

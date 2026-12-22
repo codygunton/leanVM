@@ -120,7 +120,7 @@ end
 
 public section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {pp pg x : BitVec 64}
-  {h : GPowHdr} {t : GPow} {tb : Option GPowHdr} {m0 : MachineData}
+  {h : GPowHdr} {t : GPow} {tb : Option GPowHdr} {m0 : MachineData} {d : DataMem}
 
 /-- The index's words and blocks, as the probe reads them from the `Mem`, in memory `d`. -/
 structure Idx (m0 : MachineData) (h : GPowHdr) (t : GPow) (d : DataMem) : Prop where
