@@ -28,32 +28,6 @@ open ProverAsm.Model.Execute (RHint maxCells Fault runHint)
 variable [Host] {k : Nat} {c : Ctx} {s : LS} {L i n : Nat} {hp sp : BitVec 64} {sid : Nat}
   {m : MachineData}
 
-omit [Host] in
-/-- Region `0`'s byte `o + 8` is the slot `o`'s. -/
-theorem slot_eq (c : Ctx) (o : Nat) : c.R - 8#64 + BitVec.ofNat 64 (o + 8) = c.slot o := by
-  simpa using (c.slot_add o 0).symm
-
-omit [Host] in
-/-- A local's byte is a frame byte. -/
-theorem local_inFrame (hnw : NoWrap (c.R - 8#64) frameBytes) {hl : Bool} {p : BitVec 64}
-    (hp : slotBytes c p ∨ iterBytes c p ∨ (hl ∧ hintLoopBytes c p)) :
-    InRange (c.R - 8#64) frameBytes p := by
-  obtain ⟨r, hr, h1, h2⟩ := local_range hnw hp
-  have hle := localRanges_le hl r hr
-  have hnw' := hnw
-  unfold NoWrap at hnw'
-  rw [inRange_iff hnw']
-  omega
-
-omit [Host] in
-/-- A slot's `n` bytes are a range of region `0` in `limW`. -/
-theorem limW_of_slot {env : Env} (hb0 : env.regions[0]? = some (c.R - 8#64, frameBytes))
-    (hnw : NoWrap (c.R - 8#64) frameBytes) {o n : Nat} (hle : o + 8 + n ≤ frameBytes) (hn : 0 < n)
-    {p : BitVec 64} (hp : InRange (c.slot o) n p) : limW env [(0, o + 8, o + 8 + n)] p := by
-  obtain ⟨h1, h2⟩ := slot_range hnw hle hn hp
-  exact ⟨(0, o + 8, o + 8 + n), List.mem_singleton_self _, c.R - 8#64, frameBytes, hb0, h1, by
-    simp only; omega⟩
-
 /-- The `Ok` niche's test after `ExecError::new`: slot `144`'s first word is not `-1`. -/
 def nicheC : SBool := .not (.cmp .eq .W64 (.load 0 152 8) (.lit 18446744073709551615))
 
@@ -74,7 +48,7 @@ theorem oom_exit (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.
       frameFree true [] [(0, 0, 8), (0, 472, 476)] = true)
     (hw2 : run ExecuteMem.code jt [7658, j] i1 sNone =
       some [⟨[(nicheC, true)], S3, .at 7658⟩, ⟨[(nicheC, false)], S4, .at j⟩])
-    (h3 : copiesFrom S3.mem 1 104 152 = true ∧ writesWithin S3 [(1, 0, 104)] = true ∧
+    (h3 : copiesAt S3.mem 1 0 104 152 = true ∧ writesWithin S3 [(1, 0, 104)] = true ∧
       S3.reg .rsp = some (.ptr 0 8))
     {st0 : MachineState} (hon0 : On c s L st0.data) (hpc : st0.pc = Host.addrOf (k + i0))
     (hprog : WordAt st0.data.dmem (c.slot q) 8 c.ph.program.toNat) :
@@ -177,7 +151,7 @@ theorem oom_exit (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.
     load_of_wordAt (o := 152) (Env.base_eq hb0₂) (by rw [slot_eq c 144, ← hrdi]; exact hcap)
   obtain ⟨hcopy, hww3, hrsp3⟩ := h3
   refine walk_then hpl hw2 hwf2 ⟨trivial, trivial, trivial⟩ hpc2 hm2
-    ⟨fun st3 ⟨hm3, ⟨hc3, _⟩, hpc3⟩ ↦ .done _ (.inl ⟨hpc3, ?_, ?_⟩),
+    ⟨fun st3 ⟨hm3, ⟨hc3, _⟩, hpc3⟩ ↦ .done _ (.inl ⟨hpc3, ?_⟩),
       fun st3 ⟨_, ⟨hc3, _⟩, _⟩ ↦ ?_, trivial⟩
   rotate_right
   · -- `j`: `ExecError::new`'s `Ok` niche, which its error's capacity below `2^63` rules out.
@@ -190,46 +164,20 @@ theorem oom_exit (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.
     rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at this
     omega
   -- 7658: the result written, the locals kept, the loop's state the call's.
-  all_goals
-    have hk3 : Kept st2.data.dmem st3.data.dmem := hm3.kept_ro hwf2
-    have hs3 : SameOutside st2.data.dmem st3.data.dmem (limW env2 [(1, 0, 104)]) :=
-      hm3.sameOutside_within hwf2 hww3
-    have hmemR : (c.res, walkResBytes) ∈ c.fixedRegs := by simp [Ctx.fixedRegs]
-    have hnwR : NoWrap c.res walkResBytes := hon2.fixed_noWrap hmemR
-    have hres : ∀ p, limW env2 [(1, 0, 104)] p → InRange c.res walkResBytes p := by
-      rintro p ⟨q, hq, b, sz, hb, h1, h2⟩
-      rw [List.mem_singleton.mp hq] at hb h1 h2
-      have hb' : (c.res, walkResBytes) = (b, sz) := Option.some.inj (hb1₂.symm.trans hb)
-      have hbr : b = c.res := (congrArg Prod.fst hb').symm
-      rw [hbr] at h1 h2
-      have hnwR' := hnwR
-      unfold NoWrap at hnwR'
-      rw [inRange_iff hnwR']
-      have : walkResBytes = 104 := rfl
-      simp only at h1 h2
-      omega
-    have hapRF : Apart (c.R - 8#64) frameBytes c.res walkResBytes :=
-      hon2.fixed_apart (i := 0) (j := 1) (a := c.frameReg) (b := (c.res, walkResBytes)) (by decide)
-        rfl rfl
-    have kl3 : KeepsLocals c true st2.data st3.data := fun p hp ↦ hs3 p fun hw ↦
-      not_inRange_of_apart hapRF hnw hnwR (local_inFrame hnw hp) (hres p hw)
-  · exact KeepsLocals.trans kl1 (KeepsLocals.trans kl2 kl3)
-  · have hrsp3' : rspOf st3.data = c.R := by
-      show st3.data.regs.get64 .rsp = _
-      rw [hm3.regs .rsp _ hrsp3]
-      exact (eval_ptr hb0₂ 8).trans (BitVec.sub_add_cancel _ _)
-    have hdf3 : st3.data.df = false := hm3.df.trans hon2.df
-    have hmap : ∀ i < 104,
-        (env2.mem0.get? (env2.base 0 + BitVec.ofNat 64 (152 + i))).isSome := fun i hi ↦ by
-      rw [Env.base_eq hb0₂]
-      exact (hon2.held.frame_mapped (Hints.inRange_off0 (b := c.R - 8#64) (n := frameBytes)
-        (by have : frameBytes = 2696 := rfl; omega))).1
-    refine ⟨s2, eb, hon2.of_res hrsp3' hdf3 hk3 (hs3.mono hres),
-      hstep2.then_fixed hon2 hk3 hs3 (fun p hp ↦ ⟨_, hmemR, hres p hp⟩),
-      ErrAt.of_copy hnew (by rw [hrdi]; exact htag2) (by decide) fun i hi ↦ ?_, hfresh, rfl, rfl⟩
-    rw [Match.copy_bytes hm3 hcopy hb1₂ (by decide) hmap i hi, hrdi, c.slot_add 144 i,
-      Env.base_eq hb0₂]
+  have hmap : ∀ i < 104,
+      (env2.mem0.get? (env2.base 0 + BitVec.ofNat 64 (152 + i))).isSome := fun i hi ↦ by
+    rw [Env.base_eq hb0₂]
+    exact (hon2.held.frame_mapped (Hints.inRange_off0 (b := c.R - 8#64) (n := frameBytes)
+      (by have : frameBytes = 2696 := rfl; omega))).1
+  have hres : ∀ i < 104, st3.data.dmem.get? (c.res + BitVec.ofNat 64 i) =
+      st2.data.dmem.get? (c.slot 144 + BitVec.ofNat 64 i) := fun i hi ↦ by
+    have := Match.copy_bytes hm3 hcopy hb1₂ (by decide) hmap i hi
+    rw [Nat.zero_add] at this
+    rw [this, c.slot_add 144 i, Env.base_eq hb0₂]
     rfl
+  rw [hrdi] at hnew
+  obtain ⟨hon3, kl3, hlift, herr⟩ := hon2.err_exit hm3 hrsp3 hww3 hnew htag2 (by decide) hres
+  exact ⟨kl1.trans (kl2.trans kl3), s2, eb, hon3, hlift hstep2, herr, hfresh, rfl, rfl⟩
 
 /-- **The cell past `MAX_CELLS`**: from `AtCell` at 902, the error exit with `ExecError::new`'s
 `OutOfMemory` at the result, or a stop. -/
