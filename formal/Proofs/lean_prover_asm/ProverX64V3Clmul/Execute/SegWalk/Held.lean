@@ -97,6 +97,10 @@ def LinkVecsIn (d : DataMem) (x : SegTables) (lv : List Region) : Prop :=
 def encOver (k : Nat) (v : Vector UInt8 44) : List UInt8 :=
   HashTable.u32Bytes (UInt32.ofNat k) ++ v.toList
 
+/-- A seed's 36 bytes after its key (`(u32, Cell)`, 40 bytes: padding, the cell). -/
+def encSeed (k : Nat) (v : Vector UInt8 36) : List UInt8 :=
+  HashTable.u32Bytes (UInt32.ofNat k) ++ v.toList
+
 /-- **The table at `a` as the generic model** (`HashTable.RawTableAt`: with `growth_left`, the
 control bytes 16-aligned) of the segments' table `t` (`SegRun`'s `RawTable`, keys `key`): the same
 buckets, control bytes and keys, holding under `hash` a map whose keys are the full buckets'. The
@@ -123,13 +127,15 @@ def SegHdrs.blocks (h : SegHdrs) : List Region :=
     HashTable.block 48 h.x.overCtrl h.x.over.mask ++ HashTable.block 32 h.x.linkCtrl h.x.links.mask ++
     HashTable.block 16 h.cx.ctrl h.cx.t.mask ++ h.lv
 
-/-- **The segment at `sa` holds `g`, in full**, its tables `h`: `SegAt`, its overlay and links as
+/-- **The segment at `sa` holds `g`, in full**, its tables `h`: `SegAt`, its seeds, overlay and links as
 the generic model (`GenTableAt`, which `Segment::over` and `link` insert into), the cache, the
 pending counts, `nbump`, the links' `Vec`s in `h.lv`, the page table's slice (the `n` page
 pointers at `pgt`) and the g-power table's pointer `ga`. -/
 structure SegFullAt (d : DataMem) (sa : BitVec 64) (h : SegHdrs) (g : Segment) (pgt ga : BitVec 64)
     (n : Nat) : Prop where
   seg : SegAt d sa h.x g
+  seedsGen : GenTableAt 40 encSeed ProverAsm.Model.Segments.foldHash id d (sa + 88#64) h.x.seedCtrl
+    h.x.seeds
   overGen : GenTableAt 48 encOver ProverAsm.Model.Segments.foldHash id d (sa + 120#64) h.x.overCtrl
     h.x.over
   linksGen : GenTableAt 32 HashTable.enc32 HashTable.foldHash32 UInt32.toNat d (sa + 152#64)
@@ -196,6 +202,29 @@ structure SegHeld [Kraken.Labels] (σ : RtState) (d : DataMem) (sa : BitVec 64) 
 
 /-! ## A call on the segment -/
 
+/-- `Segment::over`'s growth/items lookup (`.zero 8; .quad -1`). -/
+def overPoolLabel : Label := ".LCPI522_0"
+/-- `Segment::link`'s, the same 16 bytes. -/
+def linkPoolLabel : Label := ".LCPI531_0"
+/-- `Cell::UNWRITTEN` (32 zero bytes), which `over` copies for a cell past the pages. -/
+def unwrittenLabel : Label := ".Lanon.fa7bb112913a791c48da4d7d7df50f96.178"
+
+/-- The lookups' 16 bytes: 8 zero bytes, then `-1`. -/
+def poolBytes : List UInt8 := List.replicate 8 0 ++ List.replicate 8 0xFF
+
+/-- The rodata constants `over` and `link` read: the two lookups and `Cell::UNWRITTEN`. -/
+def poolRegions [Kraken.Labels] : List Region :=
+  [(addrOf overPoolLabel, 16), (addrOf linkPoolLabel, 16), (addrOf unwrittenLabel, 32)]
+
+/-- **The rodata constants `over` and `link` read**, for a call with `S` bytes of stack on the
+regions `rs`: the two lookups (16-aligned, `vmovdqa`) and `Cell::UNWRITTEN`, each its bytes, not the
+runtime's, apart from the stack and from `rs`. -/
+def SegPools [Kraken.Labels] (σ : RtState) (m : MachineData) (S : Nat) (rs : List Region) : Prop :=
+  (∀ l ∈ [overPoolLabel, linkPoolLabel], BytesAt m.dmem (addrOf l) poolBytes ∧
+    (addrOf l).toNat % 16 = 0 ∧ ConstArea σ m S (addrOf l) 16 ∧ ∀ r ∈ rs, Apart (addrOf l) 16 r.1 r.2) ∧
+  BytesAt m.dmem (addrOf unwrittenLabel) (List.replicate 32 0) ∧
+    ConstArea σ m S (addrOf unwrittenLabel) 32 ∧ ∀ r ∈ rs, Apart (addrOf unwrittenLabel) 32 r.1 r.2
+
 /-- **Code on the segment's machine `s` at `sa`**, the runtime at `σ`, with `S` bytes of stack
 below RSP (and the 8 at RSP): the runtime's precondition, the direction flag clear; the machine in
 memory (`SegHeld`); the module's constants, `TABLE`'s closure and its vtable (as `GPow::find`'s
@@ -214,6 +243,7 @@ structure SegOn [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sa : Bi
   stack : ∀ r ∈ segRegions sa ga pgt n pg h gh s.mem.g,
     Apart r.1 r.2 (rspOf m - BitVec.ofNat 64 S) (S + 8)
   emptyStack : ∀ c ∈ emptyCtrls h, Apart c 16 (rspOf m - BitVec.ofNat 64 S) (S + 8)
+  pools : SegPools σ m S (segRegions sa ga pgt n pg h gh s.mem.g)
 
 /-- **A call on the segment's machine `s` at `sa`** (`SegOn`), RSP `8` modulo `16`. -/
 structure SegCallPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sa : BitVec 64)
