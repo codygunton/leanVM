@@ -174,6 +174,78 @@ theorem ok_A_B : edgeOk2 σA A B 3 wA.S0 A.dirty = true ∧ dirtyRs.all (covered
 theorem ok_B_X : edgeOk2 σB B X 3 wB.S0 B.dirty = true ∧ dirtyRs.all (covered σB [] B X) = true := by
   heavy_decide
 
+
+end
+
+@[expose] public section
+
+/-! ## The leaves' writes -/
+
+/-- The abandoned flag or'ed with `state ≠ written` of the cell at region `r` (`orb`). -/
+def abS (r : Nat) : Sym :=
+  .bin .or .W8 (.load 1 264 1) (.bin .merge .W8 (.ptr r 0)
+    (.ite (.not (.cmp .eq .W8 (.load r 28 1) (.lit 2))) (.lit 1) (.lit 0)))
+
+/-- The count of the cell at region `r` plus one (`u32`). -/
+def cnt1 (r : Nat) : Sym := .bin .add .W32 (.load r 24 4) (.lit 1)
+
+/-- `counts = max(counts, count + 1)` (`cmova`). -/
+def ctsS (r : Nat) : Sym :=
+  .un .trunc .W32 (.ite (.and (.not (.cmp .ult .W32 (cnt1 r) (.load 1 260 4)))
+    (.not (.cmp .eq .W32 (cnt1 r) (.load 1 260 4)))) (cnt1 r) (.load 1 260 4))
+
+/-- `nbump + 1` (`incb`). -/
+def nbS : Sym := .bin .add .W8 (.load 1 265 1) (.lit 1)
+
+/-- A leaf's writes: exactly the list `ws`, each where it is. -/
+def wrOk (S : SState) (ws : List Write) : Bool :=
+  writesWithin S (ws.map fun w ↦ (w.r, w.off, w.off + w.n)) &&
+    ws.all fun w ↦ (List.range w.n).all fun i ↦ findWrite w.r (w.off + i) S.mem == some (w.v, i)
+
+/-- `ensure`'s `used`, for the cell the ghost `v` holds. -/
+def wEns (v : Nat) : List Write := [⟨1, 248, 8, usedS v⟩]
+
+/-- The copy of a cell (region `r`) to the frame at `o` (`a`'s `72`, `b`'s `40`), `used` again,
+the abandoned flag. -/
+def wCopy (r u o : Nat) : List Write :=
+  [⟨1, 248, 8, .var u⟩, ⟨1, 264, 1, abS r⟩, ⟨0, o + 8, 8, .load r 8 8⟩, ⟨0, o, 8, .load r 0 8⟩]
+
+/-- An own cell's count (region 4), `counts`, the old count kept in the frame at `o`. -/
+def wOwnCnt (o : Nat) : List Write :=
+  [⟨1, 260, 4, ctsS 4⟩, ⟨4, 24, 4, cnt1 4⟩, ⟨0, o, 8, .load 4 24 4⟩]
+
+/-- An overlay cell's count (region 3), the old count kept in the frame at `o`. -/
+def wOverCnt (o : Nat) : List Write := [⟨3, 24, 4, cnt1 3⟩, ⟨0, o, 8, .load 3 24 4⟩]
+
+/-- The pending count's push (region 3): the length, the cell (R12/RBP `c`), `nbump`. -/
+def wPush (c : Nat) : List Write :=
+  [⟨1, 64, 8, .bin .add .W64 (.var 48) (.lit 1)⟩, ⟨3, 4, 4, .un .trunc .W32 (.var c)⟩,
+    ⟨3, 0, 1, .un .trunc .W8 (.var 47)⟩]
+
+/-- `nbump + 1`. -/
+def wNb : List Write := [⟨1, 265, 1, nbS⟩]
+
+end
+
+public section
+
+theorem wr_E : wrOk wE.S0 (wEns 56) = true ∧ wrOk wE.S1 (wEns 56) = true ∧
+    wrOk wE.S2 (wEns 56) = true := by heavy_decide
+theorem wr_C1o : wrOk wC1o.S3 (wOwnCnt 152 ++ wCopy 4 44 72) = true := by heavy_decide
+theorem wr_C1v : wrOk wC1v.S0 (wCopy 3 44 72) = true ∧ wrOk wC1v.S1 (wCopy 3 44 72) = true := by
+  heavy_decide
+theorem wr_O2 : wrOk wO2.S0 (wOverCnt 152) = true := by heavy_decide
+theorem wr_H1 : wrOk wH1.S0 (wPush 12) = true := by heavy_decide
+theorem wr_J : wrOk wJ.S0 (wEns 57 ++ wNb) = true ∧ wrOk wJ.S1 (wEns 57 ++ wNb) = true ∧
+    wrOk wJ.S2 (wEns 57 ++ wNb) = true := by heavy_decide
+theorem wr_C2o : wrOk wC2o.S3 (wNb ++ wOwnCnt 32 ++ wCopy 4 45 40) = true ∧
+    wrOk wC2o.S4 (wNb ++ wOwnCnt 32 ++ wCopy 4 45 40) = true := by heavy_decide
+theorem wr_C2v : wrOk wC2v.S0 (wCopy 3 45 40) = true ∧ wrOk wC2v.S1 (wCopy 3 45 40) = true := by
+  heavy_decide
+theorem wr_O4 : wrOk wO4.S0 (wOverCnt 32) = true := by heavy_decide
+theorem wr_H2 : wrOk wH2.S0 (wNb ++ wPush 7) = true ∧ wrOk wH2.S1 (wNb ++ wPush 7) = true := by
+  heavy_decide
+
 end
 
 end ProverX64V3Clmul.Execute.SegWalk.Arith.Reads

@@ -280,8 +280,8 @@ theorem entry_match (M : Mid c isXor ac s m) (H : HFrame (pctx c σ' h' s tb' m)
 theorem entry_at (M : Mid c isXor ac s m) (H : HFrame (pctx c σ' h' s tb' m))
     (hr10 : reg m .r10 = c.sa) (haa : WordAt m.dmem (c.R + 32#64) 8 aa)
     (hab : WordAt m.dmem (c.R + 24#64) 8 ab) {P : (Nat → BitVec 64) → MachineData → Prop}
-    (hP : P (gE c isXor aa ab ac m) m) :
-    At2 k m 8 (Out c σ' h' s tb' m) NoH E P (gE c isXor aa ab ac m)
+    {Hp : (Nat → BitVec 64) → BitVec 64 → Prop} (hP : P (gE c isXor aa ab ac m) m) :
+    At2 k m 8 (Out c σ' h' s tb' m) Hp E P (gE c isXor aa ab ac m)
       ⟨m, Host.addrOf (k + 8895)⟩ where
   pc := rfl
   fixed := gE_fixed M
