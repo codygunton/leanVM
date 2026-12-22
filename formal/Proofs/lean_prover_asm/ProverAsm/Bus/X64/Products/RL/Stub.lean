@@ -43,7 +43,7 @@ theorem okMcCh368 :
 
 /-- Back at `CH`'s `.LBB384_369`: no block to free. -/
 theorem okMcCh369 :
-    edgeOk2 (srcσ wkMc1034.S1 [(151, .reg .r12)]) mc1034 ch369 24 wkMc1034.S1 stubLims = true := by
+    edgeOk2 (srcσ wkMc1034.S0 [(151, .reg .r12)]) mc1034 ch369 24 wkMc1034.S0 stubLims = true := by
   heavy_decide
 
 end
