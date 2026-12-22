@@ -168,7 +168,7 @@ theorem PB.congr {g g' : Nat → BitVec 64} (he : ∀ j < 38, g' j = g j) {d : M
 theorem c653_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hh x) c653 (P653 x) g st) :
     Eventually (step1 Host.exe)
-      (fun st' ↦ ∃ g', At2 k x.m0 48 x.Out (Hh x) c654 (P653 x) g' st') st := by
+      (fun st' ↦ ∃ g', At2 k x.m0 48 x.Out (Hh x) c654 (P653 x) g' st' ∧ g' 25 = g 25) st := by
   obtain ⟨hB, hst⟩ := hA.p
   have hb := hB.1.1
   have f20 := hb.1.1
@@ -187,7 +187,7 @@ theorem c653_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
     (covered_cov (ex := []) (fun _ _ ↦ rfl) w653_cov (H' := Hh x (gOf [] env)) fun a h ↦ h)
     ⟨hB.frame hx hk1 hW hWs hdf, hst.frame hW
       (fun p hw hin ↦ hB.notStack hx (b := (g 33, 102400)) (by simp) hin (hWs p hw))
-      (fun p hw hin ↦ hB.notStack hx (b := (g 34, 102400)) (by simp) hin (hWs p hw))⟩⟩
+      (fun p hw hin ↦ hB.notStack hx (b := (g 34, 102400)) (by simp) hin (hWs p hw))⟩, rfl⟩
 
 /-- **The first `lanes` call**: from `c694`, the call reaches `c696`; the closure changes only its
 stack. -/
@@ -195,7 +195,7 @@ theorem c694_step (hp : Placed code k) (hx : Ok x) (hlanes : FcLanesSpec x.S')
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hb x) c694 (P694 x) g st) :
     Eventually (step1 Host.exe)
-      (fun st' ↦ ∃ g', At2 k x.m0 48 x.Out (Hb x) c696 (P694 x) g' st') st := by
+      (fun st' ↦ ∃ g', At2 k x.m0 48 x.Out (Hb x) c696 (P694 x) g' st' ∧ g' 25 = g 25) st := by
   have hP := hA.p
   obtain ⟨hB, hst, hsl⟩ := hA.p
   have hb := hB.1.1
@@ -238,7 +238,7 @@ theorem c694_step (hp : Placed code k) (hx : Ok x) (hlanes : FcLanesSpec x.S')
   refine (At2.call hA hm hpc' (B := c696) (hlanes (g 33)) hpre rfl (σ := []) (res := [])
     (resM := []) (p := 9) (lim := [(4, 0, 8)]) (clim := []) (cp := [])
     (Rc := scratch st1.data x.S') w694_call fun st2 ⟨hsame, hsv, hdf2⟩ ↦ ?_).mono
-    fun st2 h ↦ ⟨_, h⟩
+    fun st2 h ↦ ⟨_, h, rfl⟩
   have hs2 : ∀ a, scratch st1.data x.S' a → scratchRet x.m0 x.S a := fun a h ↦
     hx.calleeRet hrsp (by simp only [scratch, scratchRet, InRange] at h ⊢; omega)
   refine ⟨⟨hsame.mono fun a h ↦ .inr (.inl h), fun a h ↦ .inl (.inl (hx.callee_out hrsp h).2),
@@ -257,7 +257,7 @@ its first round (`c725`). -/
 theorem c696_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hb x) c696 (P694 x) g st) :
     Eventually (step1 Host.exe)
-      (fun st' ↦ ∃ g', At2 k x.m0 48 x.Out (Hb x) c725 (P725 x) g' st') st := by
+      (fun st' ↦ ∃ g', At2 k x.m0 48 x.Out (Hb x) c725 (P725 x) g' st' ∧ g' 25 = g 25) st := by
   have hP := hA.p
   have hB := hP.1
   have hb := hB.1.1
@@ -287,7 +287,7 @@ theorem c696_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
     ⟨PB.congr e hB1, ⟨by rw [e38]; decide, by rw [e38]; decide, ?_, ?_, ?_, ?_, ?_, ?_⟩,
       by rw [e38]; unfold RoundSt; rw [e 33 (by decide), e 34 (by decide), e 25 (by decide)]
          exact hst1,
-      by rw [e38, e 25 (by decide)]; exact hsl1⟩⟩
+      by rw [e38, e 25 (by decide)]; exact hsl1⟩, rfl⟩
   · show 63#64 + (g 35 + g 36 * 8#64) = _
     rw [e38, e 25 (by decide), s35, s36, slotBase_eq, slotRound_succ]
   · show g 34 - (g 35 + g 36 * 8#64) = gOf σ725 env 34 - _

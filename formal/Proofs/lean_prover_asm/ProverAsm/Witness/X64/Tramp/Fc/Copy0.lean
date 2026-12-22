@@ -290,7 +290,7 @@ theorem c654_step (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec x.S')
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hh x) c654 (P653 x) g st) :
     Eventually (step1 Host.exe)
-      (fun st' ↦ ∃ g', At2 k x.m0 48 x.Out (Hb x) c694 (P694 x) g' st') st := by
+      (fun st' ↦ ∃ g', At2 k x.m0 48 x.Out (Hb x) c694 (P694 x) g' st' ∧ g' 25 = g 25) st := by
   have hz := hx.z0Ok hA
   obtain ⟨hB, hst⟩ := hA.p
   have hb := hB.1.1
@@ -314,7 +314,7 @@ theorem c654_step (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec x.S')
   have hpc := hA.pc
   simp only at hpc hrsp hz hst
   subst hpc
-  refine (copy0_spec hp hcpy hz).mono fun st' ⟨hpc', hpost⟩ ↦ ⟨g, ?_⟩
+  refine (copy0_spec hp hcpy hz).mono fun st' ⟨hpc', hpost⟩ ↦ ⟨g, ?_, rfl⟩
   have hs0 : SameOutside d.dmem st'.data.dmem
       (fun p ↦ InRange (x.slotBase (g 25).toNat) 102400 p ∨ scratchRet x.m0 x.S p) :=
     hpost.same.mono hWs

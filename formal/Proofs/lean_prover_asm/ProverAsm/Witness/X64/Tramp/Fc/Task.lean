@@ -69,7 +69,7 @@ theorem gC_other {env : Env} {d : MachineData} {j i : Nat} (h : i ≠ j) :
 theorem head_c49 (hp : Placed code k) (hx : Ok x) (hcal : CallocSpec x.rt x.S')
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k x.m0 48 x.Out (Hh x) head (Ph x) g st) :
     Eventually (step1 Host.exe)
-      (fun st' ↦ ∃ g', At2 k x.m0 48 x.Out (Hh x) c49 (P49 x) g' st') st := by
+      (fun st' ↦ ∃ g', At2 k x.m0 48 x.Out (Hh x) c49 (P49 x) g' st' ∧ g' 25 = g 25) st := by
   obtain ⟨hb, ht, hrt, hext, hdf⟩ := hA.p
   have f20 := hb.1.1
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wHead ⟨rfl, trivial⟩ ?_
@@ -94,7 +94,7 @@ theorem head_c49 (hp : Placed code k) (hx : Ok x) (hcal : CallocSpec x.rt x.S')
     (S := wHead.S0) (H' := Hh x) (P' := P49 x) hx hcal hA
     (fun r b n hr i hi ↦ regions_fixed hx hA rfl rfl hb hr hi) hb hm hpc' hrsp hrdi hrsi hrt1
     (hm.df.trans hdf) wHead_call rfl rfl rfl (by decide) (fun _ _ ↦ rfl) (fun d a h ↦ ?_)
-    fun st2 hres ↦ ?_).mono fun st2 h ↦ ⟨_, h⟩
+    fun st2 hres ↦ ?_).mono fun st2 h ↦ ⟨_, h, rfl⟩
   · rcases h with h | h
     · exact .inl (covered_all (gC_gok _ _ _ _ _) wHead_cov h)
     · refine .inr (.inl ?_)
@@ -223,7 +223,8 @@ reaches `c52`. -/
 theorem c49_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hh x) c49 (P49 x) g st) :
     Eventually (step1 Host.exe)
-      (fun st' ↦ (∃ g', At2 k x.m0 48 x.Out (Hh x) c52 (P52 x) g' st') ∨ AtStop st') st := by
+      (fun st' ↦ (∃ g', At2 k x.m0 48 x.Out (Hh x) c52 (P52 x) g' st' ∧ g' 25 = g 25) ∨
+        AtStop st') st := by
   obtain ⟨hb, ht, hext, hdf, halloc⟩ := hA.p
   have f20 := hb.1.1
   have hwr : (g 25).toNat ≤ x.written := by have := ht.2.1; have := hx.inside; omega
@@ -335,7 +336,7 @@ theorem c49_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
       w49_edge hfr hab.1 hab.2
       (covered_cov (ex := []) (fun _ _ ↦ rfl) w49_cov (H' := Hh x (gOf σ52 env)) fun a h ↦ by
         show x.Exts x.start (gOf σ52 env 25).toNat a
-        rw [eg 25 (by simp)]; exact h) ?_⟩)
+        rw [eg 25 (by simp)]; exact h) ?_, rfl⟩)
     have hk : Kept st.data.dmem st1.data.dmem := hk1
     refine ⟨hb', by rw [TaskG, eg 25 (by simp), eg 29 (by simp)]; exact ht, ?_,
       hm.df.trans hdf, e30, by rw [eg 32 (by simp)]; exact hne, ?_, ?_, ?_,

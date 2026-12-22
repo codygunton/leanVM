@@ -103,7 +103,8 @@ theorem c120_step (hp : Placed code k) (hx : Ok x) (hcal : CallocSpec x.rt x.S')
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hh x) c120 (P120 x) g st) :
     Eventually (step1 Host.exe)
-      (fun st' ↦ (∃ g', At2 k x.m0 48 x.Out (Hh x) c141 (P141 x) g' st') ∨ AtStop st') st := by
+      (fun st' ↦ (∃ g', At2 k x.m0 48 x.Out (Hh x) c141 (P141 x) g' st' ∧ g' 25 = g 25) ∨
+        AtStop st') st := by
   obtain ⟨⟨hb, ht, hext, hdf, h30, h32, hmap, hnw, hrt, h39⟩, hinp⟩ := hA.p
   have f20 := hb.1.1
   have htw : (g 25).toNat < x.written := by have := ht.2.1; have := hx.inside; omega
@@ -145,7 +146,7 @@ theorem c120_step (hp : Placed code k) (hx : Ok x) (hcal : CallocSpec x.rt x.S')
   refine (calloc_call (A := c120) (B := c141) (σc := σ141) (j := 33)
     (lim := [(4, 0, 8), (4, 56, 64), (4, 88, 104)]) (S := w120.S1) (H' := Hh x) (P' := P141 x)
     hx hcal hA hfix hb hm hpc' hrsp hrdi hrsi hrt1 (hm.df.trans hdf) w120_call rfl rfl rfl
-    (by decide) (by decide) (fun d a h ↦ ?_) fun st2 hres ↦ ?_).mono fun st2 h ↦ .inl ⟨_, h⟩
+    (by decide) (by decide) (fun d a h ↦ ?_) fun st2 hres ↦ ?_).mono fun st2 h ↦ .inl ⟨_, h, rfl⟩
   · rcases h with h | h
     · exact .inl (covered_all (gC_gok _ _ _ _ _) w120_cov h)
     · refine .inr (.inl ?_)
@@ -250,7 +251,8 @@ theorem c141_step (hp : Placed code k) (hx : Ok x) (hcal : CallocSpec x.rt x.S')
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hh x) c141 (P141 x) g st) :
     Eventually (step1 Host.exe)
-      (fun st' ↦ (∃ g', At2 k x.m0 48 x.Out (Hh x) c147 (P147 x) g' st') ∨ AtStop st') st := by
+      (fun st' ↦ (∃ g', At2 k x.m0 48 x.Out (Hh x) c147 (P147 x) g' st' ∧ g' 25 = g 25) ∨
+        AtStop st') st := by
   obtain ⟨hT, halloc⟩ := hA.p
   have hb := hT.1
   have f20 := hb.1.1
@@ -281,7 +283,7 @@ theorem c141_step (hp : Placed code k) (hx : Ok x) (hcal : CallocSpec x.rt x.S')
     (lim := [(4, 0, 8), (4, 48, 56)]) (S := w141.S1) (H' := Hh x) (P' := P147 x)
     hx hcal hA (fun r b n hr i hi ↦ regions_fixed hx hA rfl rfl hb hr hi) hb hm hpc' hrsp hrdi
     hrsi hrt1 (hm.df.trans hT.2.2.2.1) w141_call rfl rfl rfl (by decide) (fun _ _ ↦ rfl)
-    (fun d a h ↦ ?_) fun st2 hres ↦ ?_).mono fun st2 h ↦ .inl ⟨_, h⟩
+    (fun d a h ↦ ?_) fun st2 hres ↦ ?_).mono fun st2 h ↦ .inl ⟨_, h, rfl⟩
   · rcases h with h | h
     · exact .inl (covered_all (gC_gok _ _ _ _ _) w141_cov h)
     · refine .inr (.inl ?_)
@@ -312,7 +314,8 @@ reaches `c150`. -/
 theorem c147_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hh x) c147 (P147 x) g st) :
     Eventually (step1 Host.exe)
-      (fun st' ↦ (∃ g', At2 k x.m0 48 x.Out (Hh x) c150 (P150 x) g' st') ∨ AtStop st') st := by
+      (fun st' ↦ (∃ g', At2 k x.m0 48 x.Out (Hh x) c150 (P150 x) g' st' ∧ g' 25 = g 25) ∨
+        AtStop st') st := by
   obtain ⟨hT, h33, hmap33, hnw33, halloc, hz⟩ := hA.p
   have hb := hT.1
   have f20 := hb.1.1
@@ -342,7 +345,7 @@ theorem c147_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
     ⟨⟨hb', ht, hext.frame hwr hW fun a h hin ↦ (hx.extOff a hin).1 (hWs a h), hm.df.trans hdf,
       hslot, h32, fun j hj ↦ hk1 _ (hmap j hj), hnw, hinp.of_same (blk (g 32, 102400) (by simp))⟩, h33,
       fun j hj ↦ hk1 _ (hmap33 j hj), hnw33, h34, fun j hj ↦ hk1 _ (hmap34 j hj), hnw34, ?_,
-      hrt1⟩⟩)
+      hrt1⟩, rfl⟩)
   refine Run.bufIs_zero fun i hi ↦ ?_
   have hi' : i < 102400 := by rw [List.length_replicate] at hi; exact hi
   show st1.data.dmem.get? (g 34 + BitVec.ofNat 64 i) = _

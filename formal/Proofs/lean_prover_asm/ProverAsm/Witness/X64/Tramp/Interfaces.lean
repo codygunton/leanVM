@@ -266,15 +266,18 @@ def PadSpec [Host] (k S : Nat) : Prop := CodeRange k 749 34 (PadPre S) (PadPost 
 
 /-! ## `from_committed`'s trampoline (item 5) -/
 
-/-- **`from_committed`'s trampoline's contract** (item 5): `fromCommitted_site`'s `hjob`, for the job of `written` tasks at `data` with the vtable `vt`, the environment's words
-`ws` (`fromCommittedWords …`) and read regions `rs` (the committed column's `25·n` words and the
-trampoline's constants), the extent at `ext`, and a heap scratch `H` holding every byte off the
-job's (`SiteJ`). -/
+/-- **`from_committed`'s trampoline's contract** (item 5): the pool's contract for the job of
+`written` tasks at `data` with the vtable `vt`, the environment's words `ws` (`fromCommittedWords
+…`) and read regions `rs` (the committed column's `25·n` words and the constants), the extent at
+`ext`, and a heap scratch `H`. The job's invariant is `SiteInv` with the constants `tabs` at their
+labels, as `run`'s job has it: the trampoline and its callees read the constants' bytes. -/
 def FcJobTarget [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
-    (data vt : BitVec 64) (cell : BitVec 64) (ws rs : List (BitVec 64 × Nat)) (ext : BitVec 64)
-    (written : Nat) (committed : BitVec 64) (n : Nat) (H : BitVec 64 → Prop) : Prop :=
+    (data vt : BitVec 64) (cell : BitVec 64) (ws rs : List (BitVec 64 × Nat)) (tabs : List Table)
+    (ext : BitVec 64) (written : Nat) (committed : BitVec 64) (n : Nat) (H : BitVec 64 → Prop) :
+    Prop :=
   JobSpec rt S T tbs off (forEachJob fromCommittedTrampoline data vt written) cell
-    (SiteInv ws rs [extBuf ext written]) (SiteJ ws rs [extBuf ext written]) (fun _ _ ↦ True)
+    (fun d ↦ SiteInv ws rs [extBuf ext written] d ∧ TablesIn d tabs)
+    (SiteJ ws rs [extBuf ext written]) (fun _ _ ↦ True)
     (blocksEff (bufsRanges [extBuf ext written]) (decodeCommitted committed (25 * n))
       (fromCommittedVal n written ext))
     (sameOff H) (fun _ ↦ [])
