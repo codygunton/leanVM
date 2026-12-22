@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.EndsDrop
 public import ProverX64V3Clmul.Execute.WalkMem.Jt
 public meta import ProverX64V3Clmul.Execute.WalkMem.EndsDrop
 public meta import ProverX64V3Clmul.Execute.Ends.Drop
+public meta import ProverX64V3Clmul.Execute.Ends.Basic
 public meta import ProverX64V3Clmul.Execute.WalkMem.Jt
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteMem
 public import Elf.X64.Sym.WalkCmd

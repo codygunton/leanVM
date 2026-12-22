@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.EndsDrop
 public import ProverX64V3Clmul.Execute.WalkMem.ErrCopy
 public import ProverX64V3Clmul.Execute.WalkMem.EndsGlue
 public meta import ProverX64V3Clmul.Execute.WalkMem.ErrCopy
+public meta import ProverX64V3Clmul.Execute.Ends.Basic
 public import ProverX64V3Clmul.Execute.WalkMem.Jt
 public meta import ProverX64V3Clmul.Execute.WalkMem.Bridge
 public meta import ProverX64V3Clmul.Execute.WalkMem.Jt

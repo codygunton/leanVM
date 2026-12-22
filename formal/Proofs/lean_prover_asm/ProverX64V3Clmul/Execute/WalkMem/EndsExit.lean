@@ -28,7 +28,7 @@ open ProverX64V3Clmul.Hints (GPowHdr tableNew TableMem)
 open ProverX64V3Clmul.Execute.SegRun (walkResBytes runBytes RunAt)
 open ProverX64V3Clmul.KeccakGkr (Frame eraseAll InBlocks not_inRange_of_apart')
 open ProverX64V3Clmul.Execute.WalkMem.Glue (rowSetFree rowSetReads RowSetOk)
-open ProverX64V3Clmul.Execute.Ends (Match.word_written wordAt_move wordAt_moveOff vecHdrAt_move
+open ProverX64V3Clmul.Execute.Ends (LimW limMisses Match.word_written wordAt_move wordAt_moveOff vecHdrAt_move
   inRange_shift frame_extend setWidth_replaceLow)
 
 public section
@@ -80,15 +80,12 @@ theorem placeholder_drop {d : DataMem} {a : BitVec 64}
     · exact hv.2.2.1.2
   exact Glue.rowSet_empty hz
 
+end
+
 /-! ## The fixed regions' environment -/
 
-/-- A walk's write ranges `lim` lie in their regions. -/
-@[expose] public def limFits (lim : List (Nat × Nat × Nat)) : Bool :=
-  lim.all fun q ↦ decide (q.2.2 ≤ (fixedSizes[q.1]?).getD 0)
-
-/-- A walk's write ranges `lim` miss bytes `[lo, hi)` of region `j`. -/
-@[expose] public def limMisses (lim : List (Nat × Nat × Nat)) (j lo hi : Nat) : Bool :=
-  lim.all fun q ↦ q.1 != j || decide (q.2.2 ≤ lo) || decide (hi ≤ q.2.1)
+/-- A walk's write ranges `lim` lie in the fixed regions. -/
+public abbrev limFits (lim : List (Nat × Nat × Nat)) : Bool := Ends.limFits fixedSizes lim
 
 /-- A walk's write ranges `lim` are an exit's (`Ctx.ExitW`): the frame below `R + 2632`, the
 result, the `Run`. -/
@@ -96,20 +93,8 @@ result, the `Run`. -/
   lim.all fun q ↦ (q.1 == 0 && decide (q.2.2 ≤ 2640)) || (q.1 == 1 && decide (q.2.2 ≤ walkResBytes)) ||
     (q.1 == 3 && decide (q.2.2 ≤ runBytes))
 
-/-- The bytes a walk writes in the ranges `lim` of the fixed regions. -/
-@[expose] public def LimW [Kraken.Labels] (env : Env) (lim : List (Nat × Nat × Nat)) (p : BitVec 64) :
-    Prop :=
-  ∃ q ∈ lim, ∃ b sz, env.regions[q.1]? = some (b, sz) ∧ b.toNat + q.2.1 ≤ p.toNat ∧
-    p.toNat < b.toNat + q.2.2
-
 public section
 variable [Host] {c : Ctx} {s : LS} {L : Nat} {me : MachineData}
-
-theorem Ctx.env_regions {m : MachineData} {ro : List Nat} {ret : BitVec 64} {j : Nat}
-    {b : BitVec 64} {sz : Nat} (h : (c.env m [] ro ret).regions[j]? = some (b, sz)) :
-    c.fixedRegs[j]? = some (b, sz) := by
-  change (c.fixedRegs ++ [])[j]? = _ at h
-  simpa using h
 
 theorem Ctx.env_ptr {m : MachineData} {ro : List Nat} {ret : BitVec 64} {j : Nat} {r : Region}
     (hj : c.fixedRegs[j]? = some r) (n : Nat) :
@@ -127,7 +112,7 @@ theorem On.env_wf' (h : On c s L me) {m : MachineData} (hk : Kept me.dmem m.dmem
   · change e ∈ c.fixedRegs ++ [] at he
     rw [List.append_nil] at he
     exact ⟨fun i hi ↦ hk _ (h.held.mapped e he i hi), h.fixed_noWrap he⟩
-  · exact h.fixed_apart hne (Ctx.env_regions hb) (Ctx.env_regions hb')
+  · exact h.fixed_apart hne (Ends.env_regions hb) (Ends.env_regions hb')
 
 /-- **A written byte of fixed region `j`** at offset `t` is in one of `lim`'s ranges of region
 `j`. -/
@@ -135,30 +120,9 @@ theorem On.lim_off (h : On c s L me) {m : MachineData} {ro : List Nat} {ret : Bi
     {lim : List (Nat × Nat × Nat)} (hlim : limFits lim = true) {j t : Nat} {r : Region}
     (hj : c.fixedRegs[j]? = some r) (ht : t < r.2)
     (hp : LimW (c.env m [] ro ret) lim (r.1 + BitVec.ofNat 64 t)) :
-    ∃ q ∈ lim, q.1 = j ∧ q.2.1 ≤ t ∧ t < q.2.2 := by
-  obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := hp
-  have hf := Ctx.env_regions hb
-  have hnwr : NoWrap r.1 r.2 := h.fixed_noWrap (List.mem_of_getElem? hj)
-  have hpt : (r.1 + BitVec.ofNat 64 t).toNat = r.1.toNat + t :=
-    KeccakGkr.toNat_add_of_lt (by unfold NoWrap at hnwr; omega)
-  by_cases hq1 : q.1 = j
-  · rw [hq1, hj, Option.some.injEq, Prod.mk.injEq] at hf
-    obtain ⟨rfl, rfl⟩ := hf
-    exact ⟨q, hq, hq1, by omega, by omega⟩
-  · exfalso
-    have hsz : q.2.2 ≤ sz := by
-      have := List.all_eq_true.mp hlim q hq
-      simp only [decide_eq_true_eq] at this
-      have e : fixedSizes = c.fixedRegs.map (·.2) := rfl
-      rw [e, List.getElem?_map, hf] at this
-      simpa using this
-    have hnwb : NoWrap b sz := h.fixed_noWrap (List.mem_of_getElem? hf)
-    have hin : InRange b sz (r.1 + BitVec.ofNat 64 t) := by
-      unfold NoWrap at hnwb
-      rw [ProverX64V3Clmul.Runtime.inRange_iff hnwb]
-      omega
-    have hin' : InRange r.1 r.2 (r.1 + BitVec.ofNat 64 t) := ProverX64V3Clmul.Hints.inRange_off0 ht
-    exact not_inRange_of_apart (h.fixed_apart hq1 hf hj) hnwb hnwr hin hin'
+    ∃ q ∈ lim, q.1 = j ∧ q.2.1 ≤ t ∧ t < q.2.2 :=
+  Ends.lim_off (fun _ hr ↦ h.fixed_noWrap hr) (fun _ _ _ _ hij ha hb ↦ h.fixed_apart hij ha hb) hlim
+    hj ht hp
 
 /-- **A walk that writes only `lim` keeps** bytes `[lo, hi)` of fixed region `j` that `lim`
 misses. -/
@@ -168,18 +132,15 @@ theorem On.lim_keeps (h : On c s L me) {m m' : MachineData} {ro : List Nat} {ret
     (hj : c.fixedRegs[j]? = some r) (hmiss : limMisses lim j lo hi = true) (hhi : hi ≤ r.2)
     {t : Nat} (h1 : lo ≤ t) (h2 : t < hi) :
     m'.dmem.get? (r.1 + BitVec.ofNat 64 t) = m.dmem.get? (r.1 + BitVec.ofNat 64 t) :=
-  hs _ fun hp ↦ by
-    obtain ⟨q, hq, hqj, hq1, hq2⟩ := h.lim_off hlim hj (by omega) hp
-    have := List.all_eq_true.mp hmiss q hq
-    simp only [Bool.or_eq_true, bne_iff_ne, ne_eq, decide_eq_true_eq] at this
-    omega
+  Ends.lim_keeps (fun _ hr ↦ h.fixed_noWrap hr) (fun _ _ _ _ hij ha hb ↦ h.fixed_apart hij ha hb) hlim
+    hs hj hmiss hhi h1 h2
 
 /-- **A walk that writes only an exit's ranges** writes what `Ctx.ExitW` allows. -/
 theorem On.lim_exitW (h : On c s L me) {m : MachineData} {ro : List Nat} {ret : BitVec 64}
     {lim : List (Nat × Nat × Nat)} (hlim : limExit lim = true) {p : BitVec 64}
     (hp : LimW (c.env m [] ro ret) lim p) : c.ExitW p := by
   obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := hp
-  have hf := Ctx.env_regions hb
+  have hf := Ends.env_regions hb
   have hq' := List.all_eq_true.mp hlim q hq
   simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hq'
   have hin : ∀ {j : Nat} {r : Region}, c.fixedRegs[j]? = some r → q.1 = j → q.2.2 ≤ r.2 →
