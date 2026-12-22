@@ -142,7 +142,6 @@ theorem formsOk_of_busRelA {W : LeanVM.Prover.Witness} (hdeg : BusFormsDeg2 W) {
   · rw [formsTab_getD, ← busFormEval_eq]
     exact hab.2.2.1 s hs t (by omega) col
 
-set_option maxRecDepth 10000 in
 /-- Every table has a push block. -/
 theorem tables_push : (tables.all fun t ↦ !t.flushes.push.isEmpty) = true := by heavy_decide
 
