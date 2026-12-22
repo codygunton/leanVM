@@ -218,7 +218,7 @@ theorem branch (hpl : Placed ExecuteMem.code k) {oc od of : Nat}
     have hop := hA.op
     have hrun := runOp_jump_go c.plan s0.ks s0.mem s0.r oc od of hop.lt.1 hop.lt.2.1 hop.lt.2.2
       hA.kc hA.kd hA.kf
-    rw [ite_cond_eq_false _ _ (by simpa using hz)] at hrun
+    rw [ite_eq_right_of_eq_false _ _ (by simpa using hz)] at hrun
     obtain ⟨hle', hc'⟩ := counts_read3 hop.cnt.1 (s0.r.fp + oc) (s0.r.fp + od) (s0.r.fp + of)
     have hfp : s0.r.fp < 2 ^ 32 := E1.wordAt_lt hpre.on.held.fp
     refine .done _ (.inl ⟨hk1, .inl ⟨{ s' with r := { s'.r with pc := s0.r.pc + 1 } },
