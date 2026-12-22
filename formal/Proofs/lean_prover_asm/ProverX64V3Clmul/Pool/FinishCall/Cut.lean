@@ -48,6 +48,20 @@ end
 
 public section
 
+/-- The outputs at the cut survive a change of memory that keeps the bytes the fixups read
+(`segBytes`) and keeps mapped memory mapped. -/
+theorem FixOuts.of_agree {fx : Nat → List (BitVec 64 × Nat)} {base : BitVec 64} {L : Nat}
+    {segBytes : BitVec 64 → Prop} {d d' : DataMem} (h : FixOuts fx base L segBytes d)
+    (hk : Kept d d') (hag : ∀ p, segBytes p → d'.get? p = d.get? p) : FixOuts fx base L segBytes d' where
+  segs k hk' := by
+    obtain ⟨s, fp, ctrl, t, cp, nch, addr, hs, hr⟩ := h.segs k hk'
+    exact ⟨s, fp, ctrl, t, cp, nch, addr, hs.of_agree fun p hp ↦ hag p (hr p hp), hr⟩
+  mapped k hk' x hx i hi := hk _ (h.mapped k hk' x hx i hi)
+  apart := h.apart
+  outs i hi := hk _ (h.outs i hi)
+  outLow := h.outLow
+  low := h.low
+
 open ProverAsm.Runtime (FixupsLayout FixupsInv FinishFixupsEnvAt JTEntryAt fixupsJT addrOf)
 
 /-- **The fixups' invariant at the dispatch**: from the outputs at the cut (`FixOuts`), the

@@ -10,7 +10,7 @@ public import ProverX64V3Clmul.Pool.FinishCall.Wake
 - `pub_inline`: the inline path (`L606`, `3839`): the trampoline called on `[0, n)`, or, with no
   chunks, on to `L608` (`3849`).
 - `pub_spec`: from the publication (`L583`, `3728`), under `PHyp` and, for two threads or more, a
-  pool (`PPool`), and `syscall`'s futex wake: `drain`'s call (`DCall`) or the inline path
+  pool (`PPool`, with any further facts `Q` of it), and `syscall`'s futex wake: `drain`'s call (`DCall`) or the inline path
   (`PInline`).
 -/
 
@@ -264,13 +264,14 @@ R15 `w`: with two tasks and two threads or more, the job in the pool, the worker
 theorem pub_spec {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {rt : Runtime} {S Sw Sd : Nat}
     {R it cell : BitVec 64} {T w0 : Nat} {σ : RtState} {d : DataMem}
     (hy : PHyp rt S Sw Sd R it cell T w0 σ d)
-    (hpool : 2 ≤ T → ∃ p wp, PPool S R it cell p wp T σ d) (hwake : FutexWakeSpec Sw)
+    {Q : BitVec 64 → BitVec 64 → Prop}
+    (hpool : 2 ≤ T → ∃ p wp, PPool S R it cell p wp T σ d ∧ Q p wp) (hwake : FutexWakeSpec Sw)
     {w L : Nat} (hw : 0 < w) (hw64 : w < 2 ^ 64) (hLw : L + w - 1 < 2 ^ 64) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 3728)) (hrsp : reg st.data .rsp = R) (hdf : st.data.df = false)
     (hd : st.data.dmem = d) (hrbx : reg st.data .rbx = BitVec.ofNat 64 ((L + w - 1) / w))
     (hr14 : reg st.data .r14 = BitVec.ofNat 64 (L + w - 1)) (hr15 : reg st.data .r15 = BitVec.ofNat 64 w) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ p wp, DCall k Sd rt σ R cell w L p wp T w0 Sw d st') ∨
+      (∃ p wp, Q p wp ∧ DCall k Sd rt σ R cell w L p wp T w0 Sw d st') ∨
       (((L + w - 1) / w < 2 ∨ T < 2) ∧ PInline k R ((L + w - 1) / w) L d st')) st := by
   have hF := hy.frame
   have hn : (L + w - 1) / w < 2 ^ 64 := Nat.lt_of_le_of_lt (Nat.div_le_self _ _) hLw
@@ -281,7 +282,7 @@ theorem pub_spec {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {rt : Runtim
   refine Eventually.bind (pub_head hp hF hpc hrsp hrbx hn hfm hy.topo hy.topoNw hTap hy.tlt)
     fun st1 ⟨h1, hd1, hrsp1, hdf1, hk1⟩ ↦ ?_
   rcases h1 with ⟨hpc1, hn2, hT2⟩ | ⟨hpc1, hlt⟩
-  · obtain ⟨p, wp, hpp⟩ := hpool hT2
+  · obtain ⟨p, wp, hpp, hQ⟩ := hpool hT2
     refine Eventually.bind (pub_lock hp hy hpp hT2 hn hpc1 hrsp1 (hdf1.trans hdf) hd1
       ((hk1 .rbx (by simp [pubKeep])).trans hrbx)) fun st2 ⟨hpc2, hl⟩ ↦ ?_
     obtain ⟨-, hc⟩ := wctx_of (Sw := Sw) hy hpp hl
@@ -289,7 +290,7 @@ theorem pub_spec {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {rt : Runtim
       ⟨fun i hi ↦ hl.kept _ ((PoolAt.bytes hpp.pre.pool).1 i hi), (PoolAt.bytes hpp.pre.pool).2⟩
     refine Eventually.bind (wake0 hp hT2 hpc2 hl hc hpm) fun st3 h3 ↦ ?_
     refine Eventually.bind (wake_loop hp hc hwake _ 0 rfl st3 h3) fun st4 h4 ↦ ?_
-    exact Eventually.mono (pub_call hp hy hpp hl h4) fun st5 h5 ↦ .inl ⟨p, wp, h5⟩
+    exact Eventually.mono (pub_call hp hy hpp hl h4) fun st5 h5 ↦ .inl ⟨p, wp, hQ, h5⟩
   · refine Eventually.mono (pub_inline hp hF hLw hw64 hpc1 hrsp1 (hdf1.trans hdf) (hd1 ▸ hfm)
       ((hk1 .r14 (by simp [pubKeep])).trans hr14) ((hk1 .r15 (by simp [pubKeep])).trans hr15))
       fun st' h' ↦ .inr ⟨hlt, ?_⟩
