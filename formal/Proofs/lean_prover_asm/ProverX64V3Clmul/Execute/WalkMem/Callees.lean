@@ -90,7 +90,7 @@ structure MemHeld [Kraken.Labels] (σ : RtState) (d : DataMem) (ma : BitVec 64) 
 /-- **A call on the `Mem` `x` at `ma`**, the runtime at `σ`, with `S` bytes of stack below RSP
 (and the 8 at RSP): the runtime's precondition, the direction flag clear, RSP `8` modulo `16`; the
 `Mem` in memory (`MemHeld`); the module's constants, `TABLE`'s closure and its vtable (as the
-g-power table's callees ask them); the stack apart from the `Mem`'s regions and its links' empty
+g-power table's callees ask them), the vtable's word off `TABLE`'s memory; the stack apart from the `Mem`'s regions and its links' empty
 group. -/
 structure MemCallPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (ma : BitVec 64)
     (hm : MemHdrs) (x : Mem GPow) (tb : Option GPowHdr) (m : MachineData) : Prop where
@@ -102,6 +102,7 @@ structure MemCallPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (ma
   vtable : VtableAt m.dmem ∧ VtableOffStack σ m S
   constsOff : ConstsOffTable
   tableOff : TableOffStack m S ∧ TableBlocksOffStack tb m S
+  vtableTable : OffTable tb [(addrOf vtableLabel + 32#64, 8)]
   stack : ∀ r ∈ memRegions ma hm x, Apart r.1 r.2 (rspOf m - BitVec.ofNat 64 S) (S + 8)
   emptyStack : hm.t.mask = 0 → Apart hm.ctrl 16 (rspOf m - BitVec.ofNat 64 S) (S + 8)
 
