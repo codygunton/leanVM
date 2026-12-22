@@ -361,6 +361,16 @@ class Machine:
             self.wg(greg(d), self.dom.const(imm(s) & M64))
         elif mem(s) and greg(d):
             self.wg(greg(d), self.load(s, 1)[0])
+        elif greg(s) and mem(d) and not self.forward:
+            # A general register stored to the stack: a qword slot the program owns.
+            m = mem(d)
+            if m[1] != "rsp" or m[2] is not None:
+                raise Unhandled("a store through a pointer")
+            key, disp = self.address(d)
+            self.stores.append((disp, 1, [self.rg(greg(s))]))
+            self.store_aligned.append(False)
+            self.store_keys.append(key)
+            self.store_steps.append(self.step)
         else:
             raise Unhandled("movq operands")
 
@@ -1248,18 +1258,26 @@ def render(site, data, ns_prefix):
         else:
             lows = [f"v.lane 64 {i}" for i in (0, 1)]
             binders += " (v : BitVec 128)"
-        k = len(stores) - (kind == "m")
+        # The other stored values: `w` of the vector registers', `g` of the general registers'.
+        k = sum(1 for i, st in enumerate(stores) if st[1] == 2 and not (kind == "m" and i == where))
+        k8 = sum(1 for st in stores if st[1] == 1)
         if k:
             binders += f" (w : Fin {k} → BitVec 128)"
-        dm, j = "s.dmem", 0
-        for i, (off, _, _) in enumerate(stores):
+        if k8:
+            binders += f" (g : Fin {k8} → BitVec 64)"
+        dm, j, j8 = "s.dmem", 0, 0
+        for i, (off, nq, _) in enumerate(stores):
             if kind == "m" and i == where:
                 val = "v.toInt"
+            elif nq == 1:
+                val, j8 = f"(g {j8}).toInt", j8 + 1
             else:
                 val, j = f"(w {j}).toInt", j + 1
-            dm = f"Mem.storeInt {dm if dm == 's.dmem' else '(' + dm + ')'} (s.regs.rsp.toBitVec + {off}) 16 {val}"
+            dm = (f"Mem.storeInt {dm if dm == 's.dmem' else '(' + dm + ')'} (s.regs.rsp.toBitVec + {off}) {8 * nq} "
+                  f"{val}")
         if stores:
-            thm.append("    (hmem : OwnedL [" + ", ".join(f"(16, s.regs.rsp.toBitVec + {o})" for o, _, _ in stores)
+            thm.append("    (hmem : OwnedL [" + ", ".join(f"({8 * nq}, s.regs.rsp.toBitVec + {o})"
+                                                     for o, nq, _ in stores)
                        + f"] {frame} s.dmem)\n")
         thm.append(f"    (hpost : ∀ {binders},\n"
            f"      (∀ r : Reg64, {gl} → regs.get64 r = s.regs.get64 r) →\n"
@@ -1270,7 +1288,8 @@ def render(site, data, ns_prefix):
            "        { s with regs, zmms := z, status := st"
            + (f", dmem := ({dm}) }}).All post) :\n" if stores else " }).All post) :\n"))
         if stores:
-            call = f"  field_es {pname} hpost hmem hal {int(kind == 'm')} {k} [{', '.join(hn)}]\n"
+            call = (f"  field_es {pname} hpost hmem hal {int(kind == 'm')} {k}{f' {k8}' if k8 else ''} "
+                    f"[{', '.join(hn)}]\n")
         else:
             call = f"  {tac} {pname} hpost {'hal ' if data['hal'] else ''}[{', '.join(hn)}]\n"
     thm.append(f"    (Directives.interp (List.zipWith Kraken.Sized.mk {pname} (List.ofFn n)) s pc ret).All post := by\n")

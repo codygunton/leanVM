@@ -137,6 +137,26 @@ theorem All_storeAvx_ownedL {w : AvxWidth} {n : Nat} {s : MachineData} {p : BitV
   rw [← OwnedL_rotate]
   exact Owned.intro (Mem.storeInt_sep p _ bs _ _ ⟨hs, hl⟩ _) (Int.toBytes_length _ _)
 
+/-- A store of a general register (`n` bytes) to the first of the owned slots. -/
+theorem All_store_ownedL {w : Width} {n : Nat} {s : MachineData} {p : BitVec 64}
+    {ps : List (Nat × BitVec 64)} {R : Mem 64 → Prop} {v : w.type} {ret : MachineData → Effects}
+    {post : MachineState → Prop}
+    (h : OwnedL ((n, p) :: ps) R s.dmem)
+    (hk : OwnedL (ps ++ [(n, p)]) R (Mem.storeInt s.dmem p n v.toInt) →
+      (ret { s with dmem := Mem.storeInt s.dmem p n v.toInt }).All post)
+    (hw : w.bytes = n := by rfl) :
+    (s.store p v ret).All post := by
+  subst hw
+  have h' : (Owned w.bytes p ⋆ OwnedL ps R) s.dmem := h
+  obtain ⟨bs, hl, hs⟩ := Owned.elim h'
+  have hload := Mem.loadInt_sep bs p _ _ _ hs hl (by cases w <;> decide)
+  unfold MachineData.store
+  rw [Kraken.Effects.All_require_write_access]
+  simp only [hload]
+  refine hk ?_
+  rw [← OwnedL_rotate]
+  exact Owned.intro (Mem.storeInt_sep p _ bs _ _ ⟨hs, hl⟩ _) (Int.toBytes_length _ _)
+
 /-- A slot of the list, wherever it is, apart from the others. -/
 theorem OwnedL_pick {n : Nat} {p : BitVec 64} :
     ∀ {ps : List (Nat × BitVec 64)}, (n, p) ∈ ps →
@@ -518,8 +538,15 @@ elab "field_guard_forall" : tactic => withMainContext do
 /-- Fail unless the main goal is `Effects.All` of a store of a vector register. -/
 elab "field_guard_store" : tactic => withMainContext do
   let t ← fieldTarget
-  unless t.isAppOf ``Kraken.Effects.All && t.getAppArgs.back!.isAppOf ``MachineData.storeAvx do
+  unless t.isAppOf ``Kraken.Effects.All && (t.getAppArgs.back!.isAppOf ``MachineData.storeAvx ||
+      t.getAppArgs.back!.isAppOf ``MachineData.store) do
     throwError "field_guard_store: not a store"
+
+/-- Fail unless the main goal is `Effects.All` of a store of a general register. -/
+elab "field_guard_gstore" : tactic => withMainContext do
+  let t ← fieldTarget
+  unless t.isAppOf ``Kraken.Effects.All && t.getAppArgs.back!.isAppOf ``MachineData.store do
+    throwError "field_guard_gstore: not a store of a general register"
 
 /-- Fail unless the main goal is `Effects.All` of a nonempty list of instructions. -/
 elab "field_guard_step" : tactic => withMainContext do
@@ -740,11 +767,12 @@ macro_rules
 
 /-- `field_e` for a site that also stores `xmm` registers to the stack: `hmem` owns the slots of all its stores,
 in order, and the table (`Holds`) in its frame; `hal` is the alignment of `rsp`. `hpost` takes `r` values stored
-as the result's low two coefficients (`0` or `1`) and then the `k` other stored values. A load after a store reads
-the table through `hmem`, and a stack slot past the stores to other slots. -/
-syntax "field_es" ident ident ident ident num num "[" ident,* "]" : tactic
+as the result's low two coefficients (`0` or `1`), then the `k` other stored `xmm` values, then the `k8` stored
+general registers' values, if any (`movq %r, m`, `All_store_ownedL`). A load after a store reads the table through
+`hmem`, and a stack slot past the stores to other slots. -/
+syntax "field_es" ident ident ident ident num num (num)? "[" ident,* "]" : tactic
 macro_rules
-  | `(tactic| field_es $prog $hpost $hmem $hal $r $k [$hs,*]) => do
+  | `(tactic| field_es $prog $hpost $hmem $hal $r $k $[$k8]? [$hs,*]) => do
     let all : Array Term := hs.getElems.map (⟨·.raw⟩) ++ #[← `(isAligned_add_of16 $hal),
       ← `(isAligned_lit16), ← `(isAligned_zero16), ← `(Nat.reducePow), ← `(Nat.reduceMod),
       ← `(beq_self_eq_true), ← `(zeroExtend_64_self), ← `(loadInt_storeInt_apart), ← `(add_sub_add), ← `(add_sub_sub), ← `(sub_sub_add), ← `(sub_sub_sub), ← `(BitVec.reduceAdd), ← `(BitVec.toNat_neg), ← `(Nat.reduceSub),
@@ -755,6 +783,9 @@ macro_rules
     let args : Array Term ← (Array.range r.getNat).mapM fun _ => `(_)
     let w ← `(![$holes,*])
     let args := if holes.isEmpty then args else args.push w
+    let holes8 : Array Term ← (Array.range (k8.map (·.getNat) |>.getD 0)).mapM fun _ => `(_)
+    let g ← `(![$holes8,*])
+    let args := if holes8.isEmpty then args else args.push g
     `(tactic| set_option maxRecDepth 8000 in (
     simp -failIfUnchanged only [RegZmms.get, RegZmms.get512, AvxReg.base, AvxWidth.bits,
       Reg64s.get, Reg64s.get64, Reg.base, Reg.offset, Width.bits, take_drop_zero, addrIdx] at $[$hs:ident]*
@@ -762,7 +793,9 @@ macro_rules
       List.zipWith_nil_left]
     simp only [List.ofFn_succ, List.ofFn_zero, List.foldl_cons, List.foldl_nil] at $hpost:ident
     field_loop
-      (refine All_storeAvx_ownedL $hmem (by rw [isAligned_add_of16 $hal]; decide) (fun $hmem ↦ ?_))
+      (first
+        | (field_guard_gstore; refine All_store_ownedL $hmem (fun $hmem ↦ ?_))
+        | refine All_storeAvx_ownedL $hmem (by rw [isAligned_add_of16 $hal]; decide) (fun $hmem ↦ ?_))
       (first | field_step_e [$all,*, loadInt_ownedL $hmem] | field_step_e [$all,*])
     rw [Directives.interp]
     refine $hpost _ _ _ $args* ?_ ?_ ?_
