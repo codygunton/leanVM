@@ -63,18 +63,31 @@ the same of `next_free`, the four `u32` in order. -/
 def own32 {A : Type} (p : Prediction A) (a b : Nat) : List Nat :=
   [max (fp32 p a) low, max (fp32 p b) low, max (nf32 p a) low, max (nf32 p b) low]
 
+/-- **`own32` is the model's ownership** (`Prediction.Owns`, `segInit`'s `own`) where the predicted
+frames and heaps of iterations `a` and `b` fit in a `u32`, as `reach < MAX_CELLS` and the reserved
+frames give at a dispatch. -/
+theorem own32_eq {A : Type} (p : Prediction A) (a b : Nat) (hfa : (p.start a).fp < 2 ^ 32)
+    (hfb : (p.start b).fp < 2 ^ 32) (hna : (p.start a).nextFree < 2 ^ 32)
+    (hnb : (p.start b).nextFree < 2 ^ 32) :
+    own32 p a b = [max (p.start a).fp low, max (p.start b).fp low,
+      max (p.start a).nextFree low, max (p.start b).nextFree low] := by
+  simp only [own32, fp32, nf32, Prediction.start] at hfa hfb hna hnb ⊢
+  rw [Nat.mod_eq_of_lt hfa, Nat.mod_eq_of_lt hfb, Nat.mod_eq_of_lt hna, Nat.mod_eq_of_lt hnb]
+
 /-- `Prediction::own`'s frame: six pushes, 72 bytes of locals, the return slot of its calls. -/
 def ownFrame : Nat := 128
 
 /-- **`Prediction::own`'s precondition**, the runtime at `σ`, the prediction `p` (its cursors'
 `Vec`s `hc`, `hd`): the runtime's precondition with `S` bytes for the callees (`malloc`, `free`)
-below the frame; the direction flag clear; RSI the prediction (`PredAt`) and RDI the result's 16
+below the frame; the direction flag clear and RSP `8` modulo `16` (the System V ABI at a call; the
+code spills to its locals by `vmovdqa`); RSI the prediction (`PredAt`) and RDI the result's 16
 bytes, data memory that does not wrap, apart from the stack, the runtime's memory, its GOT slots
 and the live blocks; RDX `a` and RCX `b`, at least `2`; the cursors fewer than `2 ^ 60`. -/
 structure OwnPre [Kraken.Labels] {A : Type} (rt : Runtime) (S : Nat) (σ : RtState)
     (p : Prediction A) (hc hd : VecHdr) (m : MachineData) : Prop where
   rt : RtPre rt (S + ownFrame) σ m
   df : m.df = false
+  align : (rspOf m).toNat % 16 = 8
   pred : PredAt m.dmem (reg m .rsi) hc hd p
   out : Mapped m.dmem (reg m .rdi) 16
   outNoWrap : NoWrap (reg m .rdi) 16
@@ -121,7 +134,11 @@ def SlotAt (d : DataMem) (o : BitVec 64) : Option SegOut → Prop
 segment's start, as the model's segment machine runs it: the walk of `segMachine plan` from its
 start (`segInit`) to the stop of iteration `bs[c+1]` ends in `r`; output `c` holds `segOut r`; and
 if the segment ran to its stop, every cell the segment owns (`Owns`), in the pages `pg`, holds the
-cell of the walk's memory. -/
+cell of the walk's memory.
+
+The worker's precondition (stated with its proof) allows the reads of `cpu::hints`' `TABLE`: a
+segment's `g_log_below` reaches `bounded_dlog`, which reads `TABLE`'s `Once` word and, once built,
+its table (`agent://CpuHints2`'s `TableBuilt`, `DlogSpec`; std's `Once::call` is `OnceCallSpec`). -/
 def SegDone (plan : Plan) (s : WalkState T) (p : Prediction Arg) (bs : List Nat) (c : Nat)
     (base : BitVec 64) (pg : Nat → BitVec 64) (d' : DataMem) : Prop :=
   ∃ r, Walk (segMachine plan).interp (p.stop (bs.getD (c + 1) 0)) ((segMachine plan).init s p bs c)
