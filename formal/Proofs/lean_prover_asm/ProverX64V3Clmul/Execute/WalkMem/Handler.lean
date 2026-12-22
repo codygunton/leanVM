@@ -231,7 +231,8 @@ def TakenAt (c : Ctx) (s : LS) (d : DataMem) : Prop :=
 `next_free`, the taken streams and counts, the `RowSet` in the frame (`RowSetAt`), the
 `Vec<Lanes>`, the steps (`Held`), the run's parts taken (`RunTaken`); the plan (`Shared`, whose layout is `c.ph`'s: `PlanAt`); `TABLE`; the blocks live, the regions
 pairwise apart, none the runtime's or a GOT slot, apart from `TABLE`, the constants, the read-only
-data (the jump tables, `JtAt`) and the plan's reads. -/
+data (the jump tables, `JtAt`) and the plan's reads; all but the frame apart from the callees'
+stack below it (`stack`). -/
 structure Held [Host] (c : Ctx) (s : LS) (d : DataMem) : Prop where
   mem : MemFullAt d c.ma s.hm s.mem
   fp : WordAt d (c.slot 92) 4 s.r.fp
@@ -261,12 +262,17 @@ structure Held [Host] (c : Ctx) (s : LS) (d : DataMem) : Prop where
   roOk : ∀ q ∈ roData, Mapped d q.1 q.2 ∧ NoWrap q.1 q.2 ∧ ∀ i < q.2, ¬ s.σ.own (q.1 + BitVec.ofNat 64 i)
   pos : ∀ b ∈ s.blocks, 0 < b.2
   empty : EmptyGroupOk s.σ d c.ma (s.regions c) ∧ (s.hm.t.mask = 0 → OffTable s.tb [(s.hm.ctrl, 16)])
+  stack : (∀ r ∈ s.blocks ++ c.fixedRegs.tail,
+      Apart r.1 r.2 (c.R - BitVec.ofNat 64 (c.S + 8)) (c.S + 8)) ∧
+    (s.hm.t.mask = 0 → Apart s.hm.ctrl 16 (c.R - BitVec.ofNat 64 (c.S + 8)) (c.S + 8)) ∧
+    ∀ q ∈ roData, Apart q.1 q.2 (c.R - BitVec.ofNat 64 (c.S + 8)) (c.S + 8)
 
 /-- **At a state of the loop**: RSP `R`, the direction flag clear, the runtime's precondition for
 calls with `S` bytes of stack (and the return slot), the constants the hints' callees read
 (`HintsConsts`, the vtable, `TABLE` off the stack), the objects (`Held`), the fixed locals. -/
 structure On [Host] (c : Ctx) (s : LS) (L : Nat) (m : MachineData) : Prop where
   rsp : rspOf m = c.R
+  align : c.R.toNat % 16 = 0
   df : m.df = false
   rt : RtPre c.rt (c.S + 8) s.σ m
   consts : HintsConsts s.σ m (c.S + 8) ∧ VtableAt m.dmem ∧ VtableOffStack s.σ m (c.S + 8) ∧
