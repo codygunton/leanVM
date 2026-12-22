@@ -321,6 +321,11 @@ structure Rt (c : Call T) (g : Nat → BitVec 64) (cc : Nat) (cb sb : List Regio
 def Prt (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ cc cb sb t0 G j0 v, Rt c g cc cb sb t0 G j0 v (retainTo t0 v).ctrl (retCells c cc t0 v) d
 
+/-- At a loop's next group (`groupA`, `groupB`): no full bucket left in the iterator's group (its
+bitmask's low 16 bits, ghost 77, zero). -/
+def PrG (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  Prt c g d ∧ (g 77).toNat % 2 ^ 16 = 0
+
 /-- **The bucket the iterator is at**: bit `j ≥ j0` of group `G` the first full one from `j0`,
 bucket `i = 16 G + j`, the `v`-th full bucket; ghost 79 `-5 j`. -/
 structure RtCur (t0 : RawTable Nat Cell) (g : Nat → BitVec 64) (G j0 v j : Nat) : Prop where
@@ -394,6 +399,16 @@ def PrM (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
     RtCur t0 g G j0 v j ∧ RtErase t0 g (16 * G + j) ∧ RtDel t0 g v (16 * G + j)
 
 end
+
+/-- **Loop A's cuts**: a segment but the first (ghost 26, `cc`, not `0`). -/
+def LoopA (P : (Nat → BitVec 64) → MachineData → Prop) (g : Nat → BitVec 64) (d : MachineData) :
+    Prop :=
+  P g d ∧ g 26 ≠ 0#64
+
+/-- **Loop B's cuts**: the first segment (ghost 26, `cc`, `0`). -/
+def LoopB (P : (Nat → BitVec 64) → MachineData → Prop) (g : Nat → BitVec 64) (d : MachineData) :
+    Prop :=
+  P g d ∧ g 26 = 0#64
 
 /-! ## `Prediction::own` -/
 
@@ -752,13 +767,20 @@ def fact (c : Call T) : Nat → (Nat → BitVec 64) → MachineData → Prop
   | 8 => PpA c
   | 9 => PpB c
   | 10 => Pg0 c
-  | 11 | 12 | 19 | 20 => Prt c
-  | 13 | 21 => PrB c
-  | 14 => PrS c
-  | 15 => PrC c
-  | 16 | 22 => PrE c
-  | 17 | 23 => PrD c
-  | 18 | 24 => PrM c
+  | 11 => LoopA (Prt c)
+  | 12 => LoopA (PrG c)
+  | 13 => LoopA (PrB c)
+  | 14 => LoopA (PrS c)
+  | 15 => LoopA (PrC c)
+  | 16 => LoopA (PrE c)
+  | 17 => LoopA (PrD c)
+  | 18 => LoopA (PrM c)
+  | 19 => LoopB (Prt c)
+  | 20 => LoopB (PrG c)
+  | 21 => LoopB (PrB c)
+  | 22 => LoopB (PrE c)
+  | 23 => LoopB (PrD c)
+  | 24 => LoopB (PrM c)
   | 25 => PpO c
   | 26 => PmS c
   | 27 => PcS c
