@@ -135,6 +135,8 @@ def hdrWords (pl : Place) (k : Nat) : ℕ → BitVec 64 := fun j ↦ [1600#64, p
 /-- The slot's words: the box, `65`, the totals, `65`. -/
 def slotWords (pl : Place) : ℕ → BitVec 64 := fun j ↦ [pl.box, 65#64, pl.buf, 65#64].getD j 0
 
+theorem slotWords_cap (pl : Place) : slotWords pl 1 = 65#64 ∧ slotWords pl 3 = 65#64 := ⟨rfl, rfl⟩
+
 theorem writeSlot_eq (d : DataMem) (E : SkipEnv) (i : Nat) (pl : Place) (v : SlotVal) :
     writeSlot d E i pl v =
       putWords (putWords (putWords (putWords (putWords (putWords (putWords (putWords d
@@ -373,7 +375,7 @@ theorem inRange_off {a : BitVec 64} {n o x : Nat} (h : o + x < n) (hn : n ≤ 2 
     Nat.mod_eq_of_lt (by omega : x < 2 ^ 64), Nat.mod_eq_of_lt (by omega)]
   exact h
 
-theorem wordAt_congr {d d' : DataMem} {a : BitVec 64}
+theorem wordAt_eq_of_agree {d d' : DataMem} {a : BitVec 64}
     (h : ∀ x < 8, d'.get? (a + BitVec.ofNat 64 x) = d.get? (a + BitVec.ofNat 64 x)) :
     wordAt d' a = wordAt d a := by
   unfold wordAt
@@ -390,7 +392,7 @@ theorem slot_congr {d d' : DataMem} {E : SkipEnv} {i : Nat}
       slotAbs d' E i = slotAbs d E i := by
   have hw : ∀ o, o + 8 ≤ 32 → wordAt d' (slotAddr E i + BitVec.ofNat 64 o) =
       wordAt d (slotAddr E i + BitVec.ofNat 64 o) := fun o ho ↦
-    wordAt_congr fun x hx ↦ hs _ (inRange_off (by omega) (by decide))
+    wordAt_eq_of_agree fun x hx ↦ hs _ (inRange_off (by omega) (by decide))
   have hfull : SlotFull d' E i ↔ SlotFull d E i := by
     unfold SlotFull
     rw [show slotAddr E i + 8#64 = slotAddr E i + BitVec.ofNat 64 8 from rfl, hw 8 (by decide)]
@@ -401,7 +403,7 @@ theorem slot_congr {d d' : DataMem} {E : SkipEnv} {i : Nat}
   have hbuf : (slotPlace d' E i).buf = (slotPlace d E i).buf := hw 16 (by decide)
   have hmem : ∀ q n, SlotFull d E i → (q, n) ∈ (slotPlace d E i).blocks → ∀ o, o + 8 ≤ n →
       wordAt d' (q + BitVec.ofNat 64 o) = wordAt d (q + BitVec.ofNat 64 o) :=
-    fun q n hf hq o ho ↦ wordAt_congr fun x hx ↦ hb hf _ hq _ (inRange_off (by omega) (by
+    fun q n hf hq o ho ↦ wordAt_eq_of_agree fun x hx ↦ hb hf _ hq _ (inRange_off (by omega) (by
       simp only [slotPlace, Place.blocks, List.mem_cons, Prod.mk.injEq, List.not_mem_nil,
         or_false] at hq
       rcases hq with ⟨-, rfl⟩ | ⟨-, rfl⟩ | ⟨-, rfl⟩ | ⟨-, rfl⟩ | ⟨-, rfl⟩ <;>
