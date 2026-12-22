@@ -773,6 +773,90 @@ theorem cE_step (hp : Placed code k)
           | 1, _ => exact e 1 rfl (by decide) (hbase.2.2.2.2 31 (by simp))
           | 2, _ => exact e 2 rfl (by decide) (hbase.2.2.2.2 32 (by simp))
 
+omit [Host] in
+/-- **The samples' `duplex` walks**, each to its call with its edge check. -/
+theorem wD_all : ∀ j < 16, ∃ (cs : List (SBool × Bool)) (S' : SState),
+    run code jtS cutsS (dC j).i (dC j).S =
+      some [⟨cs, S', .call Statement.TranscriptTier.duplexSym (rIdx j)⟩] ∧ dOk j S' = true
+  | 0, _ => ⟨_, _, wD0, wD_ok.1⟩
+  | 1, _ => ⟨_, _, wD1, wD_ok.2.1⟩
+  | 2, _ => ⟨_, _, wD2, wD_ok.2.2.1⟩
+  | 3, _ => ⟨_, _, wD3, wD_ok.2.2.2.1⟩
+  | 4, _ => ⟨_, _, wD4, wD_ok.2.2.2.2.1⟩
+  | 5, _ => ⟨_, _, wD5, wD_ok.2.2.2.2.2.1⟩
+  | 6, _ => ⟨_, _, wD6, wD_ok.2.2.2.2.2.2.1⟩
+  | 7, _ => ⟨_, _, wD7, wD_ok.2.2.2.2.2.2.2.1⟩
+  | 8, _ => ⟨_, _, wD8, wD_ok.2.2.2.2.2.2.2.2.1⟩
+  | 9, _ => ⟨_, _, wD9, wD_ok.2.2.2.2.2.2.2.2.2.1⟩
+  | 10, _ => ⟨_, _, wD10, wD_ok.2.2.2.2.2.2.2.2.2.2.1⟩
+  | 11, _ => ⟨_, _, wD11, wD_ok.2.2.2.2.2.2.2.2.2.2.2.1⟩
+  | 12, _ => ⟨_, _, wD12, wD_ok.2.2.2.2.2.2.2.2.2.2.2.2.1⟩
+  | 13, _ => ⟨_, _, wD13, wD_ok.2.2.2.2.2.2.2.2.2.2.2.2.2.1⟩
+  | 14, _ => ⟨_, _, wD14, wD_ok.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1⟩
+  | 15, _ => ⟨_, _, wD15, wD_ok.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2⟩
+  | _ + 16, h => absurd h (by omega)
+
+omit [Host] in
+/-- **The samples' return walks**, each to the next sample with its edge check, and to a grounding challenge. -/
+theorem wR_all : ∀ j < 15, ∃ (cs0 : List (SBool × Bool)) (S0 S1 : SState) (i1 : Nat),
+    run code jtS cutsS (rC j).i (rC j).S =
+      some [⟨cs0, S0, .at (dIdx (j + 1))⟩, ⟨[(.not (.cmp .eq .W64 (.var (90 + j)) (.lit 1)), false)], S1, .at i1⟩] ∧
+      rOk j S0 = true
+  | 0, _ => ⟨_, _, _, _, wR0, wR_ok.1⟩
+  | 1, _ => ⟨_, _, _, _, wR1, wR_ok.2.1⟩
+  | 2, _ => ⟨_, _, _, _, wR2, wR_ok.2.2.1⟩
+  | 3, _ => ⟨_, _, _, _, wR3, wR_ok.2.2.2.1⟩
+  | 4, _ => ⟨_, _, _, _, wR4, wR_ok.2.2.2.2.1⟩
+  | 5, _ => ⟨_, _, _, _, wR5, wR_ok.2.2.2.2.2.1⟩
+  | 6, _ => ⟨_, _, _, _, wR6, wR_ok.2.2.2.2.2.2.1⟩
+  | 7, _ => ⟨_, _, _, _, wR7, wR_ok.2.2.2.2.2.2.2.1⟩
+  | 8, _ => ⟨_, _, _, _, wR8, wR_ok.2.2.2.2.2.2.2.2.1⟩
+  | 9, _ => ⟨_, _, _, _, wR9, wR_ok.2.2.2.2.2.2.2.2.2.1⟩
+  | 10, _ => ⟨_, _, _, _, wR10, wR_ok.2.2.2.2.2.2.2.2.2.2.1⟩
+  | 11, _ => ⟨_, _, _, _, wR11, wR_ok.2.2.2.2.2.2.2.2.2.2.2.1⟩
+  | 12, _ => ⟨_, _, _, _, wR12, wR_ok.2.2.2.2.2.2.2.2.2.2.2.2.1⟩
+  | 13, _ => ⟨_, _, _, _, wR13, wR_ok.2.2.2.2.2.2.2.2.2.2.2.2.2.1⟩
+  | 14, _ => ⟨_, _, _, _, wR14, wR_ok.2.2.2.2.2.2.2.2.2.2.2.2.2.2⟩
+  | _ + 15, h => absurd h (by omega)
+
+/-- **From sample `15 - n`'s `duplex` to the last sample's return.** -/
+theorem draws_from (hp : Placed code k)
+    (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0)
+    (hDS : duplexStack + 8 ≤ S) (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) (hDup : DuplexSpec) :
+    ∀ n ≤ 15, ∀ {g : Nat → BitVec 64} {st : MachineState},
+      At2 k m0 8 (OutR S σ0 pool wp T sc b point.length m0) (fun _ _ => False) (dC (15 - n))
+        (PD rt σ0 T sc m0 sHat point sponge (15 - n)) g st →
+      Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 pool wp T sc b point.length m0)
+        (fun _ _ => False) (rC 15) (PR rt σ0 T sc m0 sHat point sponge 15) g' st') st
+  | 0, _, _, _, hA => by
+    obtain ⟨cs, S', hw, hok⟩ := wD_all 15 (by decide)
+    exact dC_call hp h hDS hoff hDup (by decide) hw hok hA
+  | n + 1, hn, _, _, hA => by
+    have hS8 : 8 ≤ S := by simp only [duplexStack] at hDS; omega
+    have hj : 15 - (n + 1) < 15 := by omega
+    obtain ⟨cs, S', hw, hok⟩ := wD_all (15 - (n + 1)) (by omega)
+    refine Eventually.bind (dC_call hp h hDS hoff hDup (by omega) hw hok hA) fun st1 ⟨g1, hA1⟩ => ?_
+    obtain ⟨cs0, S0, S1, i1, hw', hok'⟩ := wR_all (15 - (n + 1)) hj
+    refine Eventually.bind (rC_step hp h hS8 hoff hj hw' hok' hA1) fun st2 ⟨g2, hA2⟩ => ?_
+    have e : 15 - (n + 1) + 1 = 15 - n := by omega
+    rw [e] at hA2
+    exact draws_from hp h hDS hoff hDup n (by omega) hA2
+
+/-- **The samples**: from their entry, sixteen challenges drawn, to the last sample's return. -/
+theorem draws (hp : Placed code k)
+    (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0)
+    (hDS : duplexStack + 8 ≤ S) (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) (hDup : DuplexSpec)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 8 (OutR S σ0 pool wp T sc b point.length m0) (fun _ _ => False) cE
+      (PC rt σ0 T sc m0 sHat point) g st) :
+    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 pool wp T sc b point.length m0)
+      (fun _ _ => False) (rC 15) (PR rt σ0 T sc m0 sHat point sponge 15) g' st') st := by
+  have hS8 : 8 ≤ S := by simp only [duplexStack] at hDS; omega
+  refine Eventually.bind (cE_step (sponge := sponge) hp h hS8 hoff hA) fun st1 h1 => ?_
+  rcases h1 with ⟨g1, hA1⟩ | ⟨g1, hA1⟩
+  · exact draws_from hp h hDS hoff hDup 15 (le_refl _) hA1
+  · exact draws_from hp h hDS hoff hDup 14 (by decide) hA1
+
 end
 
 end
