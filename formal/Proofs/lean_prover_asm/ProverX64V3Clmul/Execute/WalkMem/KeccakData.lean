@@ -4,6 +4,7 @@ public import Bridge.ProverAsm.Statement.TranscriptTier.Layout
 public import Bridge.ProverAsm.Statement.Runtime.Pool
 public import Spec.Keccak
 public import ProverX64V3Clmul.Execute.WalkMem.Rows
+public import ProverAsm.Model.Execute.Model
 
 /-!
 # `walk::<Mem>`'s `KECCAK` handler: its read-only data and its lanes' push (x86-64)
@@ -27,6 +28,7 @@ namespace ProverX64V3Clmul.Execute.WalkMem
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open LeanVM.Semantics (KeccakState)
 open LeanVM.Parameters (keccakRC)
+open ProverAsm.Model.Execute (keccakCells)
 
 @[expose] public section
 
@@ -43,19 +45,12 @@ def zeroWordLabel : Label := ".Lanon.fa7bb112913a791c48da4d7d7df50f96.58"
 def keccakRoLabels : List (Label × Nat) :=
   [(cellPartsLabel, 272), (keccakRcLabel, 192), (zeroWordLabel, 24)]
 
-/-- `cell_parts`' entries, `(operand index, step)` for each read cell (`isa::KeccakOp::cell_parts`):
-the four message operands, the tail's four cells, the rate-8 cell, the capacity's four, the two
-value slots' two cells each. -/
-def cellParts : List (Nat × Nat) :=
-  [(0, 0), (1, 0), (2, 0), (3, 0), (4, 0), (4, 1), (4, 2), (4, 3), (5, 0), (6, 0), (6, 1), (6, 2),
-    (6, 3), (8, 0), (8, 1), (9, 0), (9, 1)]
-
-/-- **The handler's read-only data in `d`**: `cell_parts`' 17 entries (each its operand's index
-and its step as 8-byte words), the 24 round constants, the absent cell's 24 zero bytes. -/
+/-- **The handler's read-only data in `d`**: `cell_parts`' 17 entries (`keccakCells`: each its
+operand's index and its step as 8-byte words), the 24 round constants, the absent cell's 24 zero bytes. -/
 def KeccakConsts [Kraken.Labels] (d : DataMem) : Prop :=
-  (∀ c (hc : c < cellParts.length),
-    WordAt d (addrOf cellPartsLabel + BitVec.ofNat 64 (16 * c)) 8 cellParts[c].1 ∧
-      WordAt d (addrOf cellPartsLabel + BitVec.ofNat 64 (16 * c + 8)) 8 cellParts[c].2) ∧
+  (∀ c (hc : c < keccakCells.length),
+    WordAt d (addrOf cellPartsLabel + BitVec.ofNat 64 (16 * c)) 8 keccakCells[c].1 ∧
+      WordAt d (addrOf cellPartsLabel + BitVec.ofNat 64 (16 * c + 8)) 8 keccakCells[c].2) ∧
     (∀ i (hi : i < keccakRC.length),
       WordAt d (addrOf keccakRcLabel + BitVec.ofNat 64 (8 * i)) 8 keccakRC[i].toNat) ∧
     ∀ i < 3, WordAt d (addrOf zeroWordLabel + BitVec.ofNat 64 (8 * i)) 8 0
