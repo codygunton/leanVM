@@ -56,7 +56,7 @@ def powS : SState :=
 def tagA : Sym := .bin .add .W64 (.load 0 56 8) (.reg .rdi)
 def tagS : SState := init [136, 1] [] [] [] [(.reg .rbx, 0, 0), (tagA, 1, 0)]
 def slotS : SState :=
-  init [8] [] [] [] [(.bin .add .W64 (.reg .rax) (.bin .shl .W64 (.reg .rdi) (.lit 4)), 0, 0)]
+  init [12] [] [] [] [(.bin .add .W64 (.reg .rax) (.bin .shl .W64 (.reg .rdi) (.lit 4)), 0, 0)]
 /-- The product of `a` and `b` with the lookup in the lanes `ls`. -/
 def mulL (ls : List Sym) (a b : Sym) : Sym :=
   .bin .xor .W64
@@ -117,7 +117,7 @@ theorem p1_regs : ∀ r ∈ regs16, p1.out.reg r = some (.reg r) := by decide +k
 theorem p1_mem : p1.out.mem = [] := by decide +kernel
 
 /-- `k / 64`, from EDX. -/
-def kHi : Sym := .bin .shr .W32 (.un .trunc .W32 (.reg .rdx)) (.lit 6)
+@[expose] def kHi : Sym := .bin .shr .W32 (.un .trunc .W32 (.reg .rdx)) (.lit 6)
 
 theorem p2_exit : p2.exit = .cond (.not (.cmp .ult .W64 kHi (.load 0 16 8))) label_4 := by
   decide +kernel
@@ -141,7 +141,7 @@ theorem p4_regs : p4.out.reg .rsi = some powV ∧ p4.out.reg .rdi = some idxL �
 theorem p4_mem : p4.out.mem = [] := by decide +kernel
 
 /-- The tag test of `b5`. -/
-def tagL : SBool :=
+@[expose] def tagL : SBool :=
   .cmp .bit .W32 (.un (.zext .W8) .W32 (.load 1 0 1))
     (.bin .and .W32 (.bin .shr .W64 (.reg .r9) (.un .ctz .W64 (.reg .r8))) (.lit 7))
 

@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Heavy
 public import ProverX64V3Clmul.Hints.Find.Call
 
 /-!
@@ -260,5 +261,7 @@ theorem find_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Sd : Nat}
     · simp only [GPow.findBelow, hres, Option.orElse_none]
 
 end
+
+#guard_axioms ProverX64V3Clmul.Hints.FindProof.find_spec
 
 end ProverX64V3Clmul.Hints.FindProof
