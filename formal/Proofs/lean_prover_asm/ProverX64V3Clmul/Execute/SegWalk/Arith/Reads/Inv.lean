@@ -70,10 +70,10 @@ structure Pre [Kraken.Labels] (r : RC) : Prop where
   off : RowsOff r.c r.h r.s r.tb
 
 /-- **The machine at `d` on its segment as `sc`**: a step from the piece's entry, the own ranges
-kept. -/
-def Seg [Kraken.Labels] (r : RC) (sc : SegMem GPow) (d : MachineData) : Prop :=
+kept, its tables `X`. -/
+def Seg [Kraken.Labels] (r : RC) (sc : SegMem GPow) (X : SegHdrs → Prop) (d : MachineData) : Prop :=
   sc.seg.own = r.s.seg.own ∧ ∃ σc hc tbc, SegStep r.c.rt (r.c.S + 8) r.σ r.c.sa r.h r.s r.c.pg
-    r.c.pgt r.c.ga r.c.n r.c.gh r.tb r.W σc hc sc tbc r.m d
+    r.c.pgt r.c.ga r.c.n r.c.gh r.tb r.W σc hc sc tbc r.m d ∧ X hc
 
 end RC
 
@@ -149,17 +149,17 @@ theorem segW_regions {sa : BitVec 64} {h : SegHdrs} {g : ProverAsm.Model.Segment
 memory changed only in `X` (what a call on the segment writes) and frame bytes off the rows'
 area, RSP and the direction flag kept, the machine `sc'` held after: the machine at `d'` is on
 its segment as `sc'`. -/
-theorem Seg.write (P : r.Pre) (hS : r.Seg sc d) (hr : rspOf d = r.c.R) (hdf : d.df = false)
-    {X : BitVec 64 → Prop} (hk : Kept d.dmem d'.dmem)
-    (hw : SameOutside d.dmem d'.dmem fun p ↦ X p ∨
+theorem Seg.write (P : r.Pre) {X : SegHdrs → Prop} (hS : r.Seg sc X d) (hr : rspOf d = r.c.R) (hdf : d.df = false)
+    {Y : BitVec 64 → Prop} (hk : Kept d.dmem d'.dmem)
+    (hw : SameOutside d.dmem d'.dmem fun p ↦ Y p ∨
       (InRange (frameReg r.c.R).1 (frameReg r.c.R).2 p ∧ ¬ rowsArea r.c.R p))
     (hown : sc'.seg.own = sc.seg.own) (hg : sc'.mem.g = sc.mem.g)
     (hX : ∀ {σc hc tbc}, SegStep r.c.rt (r.c.S + 8) r.σ r.c.sa r.h r.s r.c.pg r.c.pgt r.c.ga
       r.c.n r.c.gh r.tb r.W σc hc sc tbc r.m d →
-      (∀ p, X p → SegW r.c.sa hc sc.seg r.c.pg r.c.n p) ∧
+      (∀ p, Y p → SegW r.c.sa hc sc.seg r.c.pg r.c.n p) ∧
       SegHeld σc d'.dmem r.c.sa hc sc' r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh tbc) :
-    r.Seg sc' d' := by
-  obtain ⟨hown0, σc, hc, tbc, hs⟩ := hS
+    r.Seg sc' X d' := by
+  obtain ⟨hown0, σc, hc, tbc, hs, hXc⟩ := hS
   obtain ⟨hXw, hH⟩ := hX hs
   have O := Seg.on P hs hr hdf
   have F := (Seg.frameOk P hs).1
@@ -184,7 +184,7 @@ theorem Seg.write (P : r.Pre) (hS : r.Seg sc d) (hr : rspOf d = r.c.R) (hdf : d.
       hH hg
   refine ⟨hown.trans hown0, σc, hc, tbc, (SegStep.trans P.on.rt.2.2.1 P.on.held.live hs hs2 hown0
     fun p h1 h2 ↦ absurd (by unfold scratchRet at h1 ⊢; rw [hr, ← P.pre.rsp]; exact h1) h2).mono
-    fun p hp ↦ hp.elim id id⟩
+    fun p hp ↦ hp.elim id id, hXc⟩
 
 end RC
 
