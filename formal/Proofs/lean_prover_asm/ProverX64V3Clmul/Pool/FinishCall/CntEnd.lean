@@ -132,7 +132,7 @@ theorem counts_site (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S Sw Sd 
     have e3 : s3 = ⟨s3.data, Kraken.label! drainLabel⟩ := by rw [← hcd.pc]
     rw [← e3] at hdrain
     refine Eventually.bind hdrain fun s4 h4 ↦ ?_
-    rcases h4 with ⟨hpc4, hrsp4, hpost⟩ | hs
+    rcases h4 with ⟨hpc4, hrsp4, hpost, -⟩ | hs
     swap
     · exact .done _ (.inl hs)
     obtain ⟨m4, pc4⟩ := s4

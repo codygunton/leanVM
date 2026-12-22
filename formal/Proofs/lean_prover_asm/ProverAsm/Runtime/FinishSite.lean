@@ -282,13 +282,14 @@ theorem finishFixups_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
         RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
         (∀ p, J p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
         ∀ p, scratchRet m (S + drainFrame) p → ¬ J p)
-      (FinishFixupsPost fx L S σ T lines) := by
+      (fun m m' ↦ FinishFixupsPost fx L S σ T lines m m' ∧
+        ∃ σ' lines', RtStep rt T tbs off σ lines σ' lines' m m') := by
   have ht := (segs_taskRegions hf).ranges (chunks_disjoint w L) ((L + w - 1) / w)
   intro m hP
-  refine (regions_site hd rfl ht hinv hjob m hP).mono ?_
+  refine (regions_site_rt hd rfl ht hinv hjob m hP).mono ?_
   refine fun _ hpo ↦ hpo.imp_left ?_
-  rintro ⟨hpc, hsp, hpost, hsv⟩
-  exact ⟨hpc, hsp, fixupsBytes_of_tasksRun hw hf hpost, hsv⟩
+  rintro ⟨hpc, hsp, ⟨hpost, hsv⟩, hrt⟩
+  exact ⟨hpc, hsp, ⟨fixupsBytes_of_tasksRun hw hf hpost, hsv⟩, hrt⟩
 
 /-- **The fixups' inline path**: with fewer than two tasks or threads, `for_each_mut` runs the
 closure in the dispatcher; where that run meets the closure's contract on all the tasks, it leaves
@@ -381,7 +382,8 @@ theorem finishFixups_site_env [Host] {rt : Runtime} {S off : Nat} {cell : BitVec
         FixupsInv fx F m.dmem ∧ RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
         (∀ p, F.J fx p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
         ∀ p, scratchRet m (S + drainFrame) p → ¬ F.J fx p)
-      (FinishFixupsPost fx F.L S σ T lines) :=
+      (fun m m' ↦ FinishFixupsPost fx F.L S σ T lines m m' ∧
+        ∃ σ' lines', RtStep rt T tbs off σ lines σ' lines' m m') :=
   finishFixups_site hd hw hf (fixupsInv_frame fx F) hjob
 
 /-- **The fixups are the model's**: a segment's word after the dispatch is its value after the
@@ -533,13 +535,14 @@ theorem finishCounts_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
         RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
         (∀ p, J p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
         ∀ p, scratchRet m (S + drainFrame) p → ¬ J p)
-      (FinishCountsPost tot seg K P S σ T lines) := by
+      (fun m m' ↦ FinishCountsPost tot seg K P S σ T lines m m' ∧
+        ∃ σ' lines', RtStep rt T tbs off σ lines σ' lines' m m') := by
   have ht := (slots_taskRegions hc).ranges (chunks_disjoint 4096 P) ((P + 4096 - 1) / 4096)
   intro m hP
-  refine (regions_site hd rfl ht hinv hjob m hP).mono ?_
+  refine (regions_site_rt hd rfl ht hinv hjob m hP).mono ?_
   refine fun _ hpo ↦ hpo.imp_left ?_
-  rintro ⟨hpc, hsp, hpost, hsv⟩
-  exact ⟨hpc, hsp, countsBytes_of_tasksRun hc hpost, hsv⟩
+  rintro ⟨hpc, hsp, ⟨hpost, hsv⟩, hrt⟩
+  exact ⟨hpc, hsp, ⟨countsBytes_of_tasksRun hc hpost, hsv⟩, hrt⟩
 
 /-- **The count pass's inline path**: with fewer than two tasks or threads, `chunks_mut` runs the
 closure in the dispatcher; where that run meets the closure's contract on all the tasks, it makes
@@ -622,7 +625,8 @@ theorem finishCounts_site_env [Host] {rt : Runtime} {S off : Nat} {cell : BitVec
         RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
         (∀ p, C.J p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
         ∀ p, scratchRet m (S + drainFrame) p → ¬ C.J p)
-      (FinishCountsPost C.tot C.seg C.K C.P S σ T lines) :=
+      (fun m m' ↦ FinishCountsPost C.tot C.seg C.K C.P S σ T lines m m' ∧
+        ∃ σ' lines', RtStep rt T tbs off σ lines σ' lines' m m') :=
   finishCounts_site hd hc (countsInv_frame C) hjob
 
 /-- **A count after the pass**: word `q` of pc `j` holds its serial value modulo `2^32`, where its
