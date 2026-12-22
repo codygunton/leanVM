@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Modes.States
 public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Modes.CellCopy
 public import ProverX64V3Clmul.Execute.WalkMem.Jt
 public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Modes.Kit
+public import ProverX64V3Clmul.Execute.WalkMem.E3.Set.Walks
 public meta import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Modes.States
 public meta import ProverX64V3Clmul.Execute.WalkMem.Jt
 public import Elf.X64.Sym.WalkCmd
@@ -31,6 +32,7 @@ namespace ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Modes
 
 open NativeRustcX64 NativeRustcX64.Sym
 open ProverX64V3Clmul.Execute.ExecuteMem ProverX64V3Clmul.Execute.WalkMem
+open ProverX64V3Clmul.Execute.WalkMem.E3.Set (lkRcx)
 
 set_option Elab.async false
 
@@ -117,58 +119,170 @@ abbrev errLeaf (S : SState) : Prop :=
     frameFree false [] errLim = true ∧ copiesAt' S.mem 1 0 104 152 = true
 
 
+/-! ## The leaves by kind
+
+A walk's leaves are checked by kind, whatever their order: after a call that returns a
+`Result<(), ExecError>` at `144(%rsp)` (`Ok` its niche `2^64 - 1` in the first word), every leaf
+either says which way the niche went (`saysEq`, `saysNe`) and is excluded, or is the bumps (the
+niche `Ok`) or the error exit (an error). -/
+
+/-- `Ok`'s niche, the first word `2^64 - 1`. -/
+abbrev nicheM : Nat := 18446744073709551615
+
+/-- The niche's test on `t`. -/
+def eqM (t : Sym) : SBool := .cmp .eq .W64 t (.lit nicheM)
+
+/-- The conditions say `t` is the niche. -/
+def saysEq (t : Sym) (cs : List (SBool × Bool)) : Bool :=
+  cs.contains (eqM t, true) || cs.contains (.not (eqM t), false)
+
+/-- The conditions say `t` is not the niche. -/
+def saysNe (t : Sym) (cs : List (SBool × Bool)) : Bool :=
+  cs.contains (eqM t, false) || cs.contains (.not (eqM t), true)
+
+/-- A leaf at a cut (no call, no return). -/
+def atStop : Stop → Bool
+  | .at _ => true
+  | _ => false
+
+/-- **`t` the niche**: every leaf is the bumps or says `t` is not the niche. -/
+def okLeaves (t : Sym) (lv : List Leaf) : Bool :=
+  lv.all fun lf ↦ atStop lf.stop && ((lf.stop == .at 5262 && decide (tailLeaf lf.S) &&
+    saysEq t lf.conds) || saysNe t lf.conds)
+
+/-- **`t` not the niche**: every leaf is the error exit or says `t` is the niche. -/
+def errLeaves (t : Sym) (lv : List Leaf) : Bool :=
+  lv.all fun lf ↦ atStop lf.stop && ((lf.stop == .at 7658 && decide (errLeaf lf.S) &&
+    saysNe t lf.conds) || saysEq t lf.conds)
+
+/-- The cell's state against `2` (written), as the put tests it. -/
+def cSt (b : Bool) : SBool × Bool := (.not (.cmp .eq .W8 (.un (.zext .W8) .W32 (.load 6 28 1)) (.lit 2)), b)
+
+/-- The cell's lane at `off` against the word's at region `0`'s `o`. -/
+def cLane (off o : Nat) (b : Bool) : SBool × Bool :=
+  (.not (.cmp .eq .W64 (.load 6 off 8) (.load 0 o 8)), b)
+
+/-- Whether the cell was linked (`lkRcx`, CL after the store). -/
+def cLink (b : Bool) : SBool × Bool := (.not (.cmp .eq .W8 lkRcx (.lit 1)), b)
+
+/-- The conditions say the cell is not written, or holds the word at `1024(%rsp)`. -/
+def noConf (cs : List (SBool × Bool)) : Bool :=
+  cs.contains (cSt true) ||
+    (cs.contains (cLane 0 1032 false) && cs.contains (cLane 8 1040 false) &&
+      cs.contains (cLane 16 1048 false))
+
+/-- The conditions say the cell is written with another word. -/
+def conf (cs : List (SBool × Bool)) : Bool :=
+  cs.contains (cSt false) && (cs.contains (cLane 0 1032 true) ||
+    cs.contains (cLane 8 1040 true) || cs.contains (cLane 16 1048 true))
+
+/-- **A put's leaves** (`5007`, `5216`), `ri` the cell's register for the calls: stored and not
+linked (the join `5246`, RAX `Ok`'s niche); stored and linked (`Mem::spread`'s call `jSp`, the
+word at `1680(%rsp)`); a conflict (`Mem::conflict`'s call `jCf`, no store). -/
+def putLeaves (ri : Reg64) (jSp jCf : Nat) (lv : List Leaf) : Bool :=
+  lv.all fun lf ↦ atStop lf.stop && (
+    (lf.stop == .at 5246 && decide (storeLeaf lf.S) && lf.S.reg .rax == some (.lit nicheM) &&
+      decide (keeps lf.S [.r13, .r15]) && noConf lf.conds && lf.conds.contains (cLink true)) ||
+    (lf.stop == .at jSp && decide (storeLeaf lf.S) && decide (errCall lf.S ri 1680) &&
+      noConf lf.conds && lf.conds.contains (cLink false)) ||
+    (lf.stop == .at jCf && lf.S.mem == [] && lf.S.reg .rsp == some (.ptr 0 8) &&
+      decide (errCall lf.S ri 1024) && conf lf.conds))
+
+/-! ## The reads' leaves -/
+
+/-- The page test of the cell in `r`: `a >> 16` below the page table's length. -/
+def pgS (r : Reg64) : SBool :=
+  .cmp .ult .W64 (.bin .shr .W32 (.un .trunc .W32 (.reg r)) (.lit 16)) (.load 2 16 8)
+
+/-- The cover test of the cell in `r`: `used` (RAX) at most it. -/
+def geS (r : Reg64) : SBool :=
+  .or (.cmp .ult .W64 (.reg .rax) (.reg r)) (.cmp .eq .W64 (.reg .rax) (.reg r))
+
+/-- The read cell's state against `2` (written). -/
+def wrS : SBool := .cmp .eq .W8 (.load 6 28 1) (.lit 2)
+
+/-- **At `Mem::link`'s call** (`5259`): RDI the `Mem`, ESI `a2` (R14), EDX `a3` (RBX), R13 and R15
+kept, no store. -/
+abbrev linkLeaf (S : SState) : Prop :=
+  spillLeaf S [] ∧ S.reg .rdi = some (.ptr 2 0) ∧ S.reg .rsi = some (.un .trunc .W32 (.reg .r14)) ∧
+    S.reg .rdx = some (.un .trunc .W32 (.reg .rbx)) ∧ keeps S [.r13, .r15]
+
+/-- **A read's leaves** (from `4981`, `two`, or `5190`), the read cell in `rr`, the other in `ro`:
+the page of either cell past the table (excluded, the read cell below `used`, the other when
+below it); not written, `Mem::link` (from `4981` the other not covered); from `4981`, not written
+and the other covered, its read (`5190`); written and the other not covered, `Mem::grow` (`jG`);
+written and the other covered, the put (`jP`). -/
+def readLeaves (two : Bool) (rr ro : Reg64) (jG jP : Nat) (lv : List Leaf) : Bool :=
+  lv.all fun lf ↦ atStop lf.stop && (
+    lf.conds.contains (.not (pgS rr), true) ||
+    (lf.conds.contains (.not (pgS ro), true) && lf.conds.contains (geS ro, false)) ||
+    (lf.stop == .at 5259 && lf.conds.contains (.not wrS, true) &&
+      (!two || lf.conds.contains (geS ro, true)) && decide (linkLeaf lf.S)) ||
+    (two && lf.stop == .at 5190 && lf.conds.contains (.not wrS, true) &&
+      lf.conds.contains (geS ro, false) &&
+      decide (spillLeaf lf.S [] ∧ cellKept lf.S ∧ keeps lf.S [.rax])) ||
+    (lf.stop == .at jG && lf.conds.contains (.not wrS, false) && lf.conds.contains (geS ro, true) &&
+      decide (spillLeaf lf.S spillLim ∧ spills lf.S ∧ cellKept lf.S ∧
+        lf.S.reg .rdi = some (.ptr 2 0) ∧ lf.S.reg .rsi = some (.reg ro))) ||
+    (lf.stop == .at jP && lf.conds.contains (.not wrS, false) &&
+      lf.conds.contains (geS ro, false) &&
+      decide (spillLeaf lf.S spillLim ∧ spills lf.S ∧ putRegs lf.S ro)))
+
+/-- **Back from `Mem::grow`** (`6938`, `6950`): the cell in `ro`'s page past the table (excluded), or
+the put (`jP`). -/
+def growLeaves (ro : Reg64) (jP : Nat) (lv : List Leaf) : Bool :=
+  lv.all fun lf ↦ atStop lf.stop && (lf.conds.contains (pgS ro, false) ||
+    (lf.stop == .at jP && lf.conds.contains (pgS ro, true) &&
+      decide (spillLeaf lf.S [] ∧ putRegs lf.S ro)))
+
 /-! ## The leaves' facts -/
 
-/-- `w4981`: `Mem::link` (`S1`), `a3`'s read (`S2`), `Mem::grow` (`S3`), the put (`S5`). -/
-public theorem w4981_leaves :
-    (spillLeaf w4981.S1 [] ∧ w4981.S1.reg .rdi = some (.ptr 2 0) ∧
-      w4981.S1.reg .rsi = some (.un .trunc .W32 (.reg .r14)) ∧
-      w4981.S1.reg .rdx = some (.un .trunc .W32 (.reg .rbx)) ∧ keeps w4981.S1 [.r13, .r15]) ∧
-    (spillLeaf w4981.S2 [] ∧ cellKept w4981.S2 ∧ keeps w4981.S2 [.rax]) ∧
-    (spillLeaf w4981.S3 spillLim ∧ spills w4981.S3 ∧ cellKept w4981.S3 ∧
-      w4981.S3.reg .rdi = some (.ptr 2 0) ∧ w4981.S3.reg .rsi = some (.reg .r15)) ∧
-    (spillLeaf w4981.S5 spillLim ∧ spills w4981.S5 ∧ putRegs w4981.S5 .r15) := by
-  decide +kernel
+/-- The reads' and `Mem::grow`'s returns' leaves. -/
+public theorem read_kinds :
+    (∀ lv, run code jt [5007, 5190, 5043, 5050, 5112, 5119, 5181, 5259, 6775, 6796, 6816, 6826, 6836, 6842, 6868, 6913, 6937, 6949, 6969, 8085, 8376] 4981 (sRead .r13) = some lv →
+      readLeaves true .r13 .r15 6937 5007 lv = true) ∧
+    (∀ lv, run code jt [5216, 5043, 5050, 5112, 5119, 5181, 5259, 6775, 6796, 6816, 6826, 6836, 6842, 6868, 6913, 6937, 6949, 6969, 8085, 8376] 5190 (sRead .r15) = some lv →
+      readLeaves false .r15 .r13 6949 5216 lv = true) ∧
+    (∀ lv, run code jt [5007, 5043, 5050, 5112, 5119, 5181, 5259, 6775, 6796, 6816, 6826, 6836, 6842, 6868, 6913, 6937, 6949, 6969, 8085, 8376] 6938 sNone = some lv →
+      growLeaves .r15 5007 lv = true) ∧
+    (∀ lv, run code jt [5216, 5043, 5050, 5112, 5119, 5181, 5259, 6775, 6796, 6816, 6826, 6836, 6842, 6868, 6913, 6937, 6949, 6969, 8085, 8376] 6950 sNone = some lv →
+      growLeaves .r13 5216 lv = true) := by
+  refine ⟨fun lv h ↦ ?_, fun lv h ↦ ?_, fun lv h ↦ ?_, fun lv h ↦ ?_⟩
+  · obtain rfl := Option.some.inj (w4981.symm.trans h); decide +kernel
+  · obtain rfl := Option.some.inj (w5190.symm.trans h); decide +kernel
+  · obtain rfl := Option.some.inj (w6938.symm.trans h); decide +kernel
+  · obtain rfl := Option.some.inj (w6950.symm.trans h); decide +kernel
 
-/-- `w5190`: `Mem::link` (`S1`), `Mem::grow` (`S2`), the put (`S4`). -/
-public theorem w5190_leaves :
-    (spillLeaf w5190.S1 [] ∧ w5190.S1.reg .rdi = some (.ptr 2 0) ∧
-      w5190.S1.reg .rsi = some (.un .trunc .W32 (.reg .r14)) ∧
-      w5190.S1.reg .rdx = some (.un .trunc .W32 (.reg .rbx)) ∧ keeps w5190.S1 [.r13, .r15]) ∧
-    (spillLeaf w5190.S2 spillLim ∧ spills w5190.S2 ∧ cellKept w5190.S2 ∧
-      w5190.S2.reg .rdi = some (.ptr 2 0) ∧ w5190.S2.reg .rsi = some (.reg .r13)) ∧
-    (spillLeaf w5190.S4 spillLim ∧ spills w5190.S4 ∧ putRegs w5190.S4 .r13) := by
-  decide +kernel
 
-/-- After `Mem::grow`: the put. -/
-public theorem grow_leaves : (spillLeaf w6938.S0 [] ∧ putRegs w6938.S0 .r15) ∧
-    (spillLeaf w6950.S0 [] ∧ putRegs w6950.S0 .r13) := by
-  decide +kernel
+/-- The puts' leaves. -/
+public theorem put_kinds : (∀ lv, run code jt [5246, 5262, 7658, 5043, 5050, 5112, 5119, 5181, 5259, 6775, 6796, 6816, 6826, 6836, 6842, 6868, 6913, 6937, 6949, 6969, 8085, 8376] 5007 (sPut .r15) = some lv →
+      putLeaves .rbx 5043 6868 lv = true) ∧
+    (∀ lv, run code jt [5246, 5262, 7658, 5043, 5050, 5112, 5119, 5181, 5259, 6775, 6796, 6816, 6826, 6836, 6842, 6868, 6913, 6937, 6949, 6969, 8085, 8376] 5216 (sPut .r13) = some lv →
+      putLeaves .r14 6969 6913 lv = true) := by
+  refine ⟨fun lv h ↦ ?_, fun lv h ↦ ?_⟩
+  · obtain rfl := Option.some.inj (w5007.symm.trans h); decide +kernel
+  · obtain rfl := Option.some.inj (w5216.symm.trans h); decide +kernel
 
-/-- `w5007`: stored (`S0`, RAX `-1`), stored and `Mem::spread` (`S1`), `Mem::conflict` (`S2`–`S4`). -/
-public theorem w5007_leaves :
-    (storeLeaf w5007.S0 ∧ w5007.S0.reg .rax = some (.lit 18446744073709551615) ∧
-      keeps w5007.S0 [.r13, .r15]) ∧
-    (storeLeaf w5007.S1 ∧ errCall w5007.S1 .rbx 1680) ∧
-    (∀ S ∈ [w5007.S2, w5007.S3, w5007.S4], spillLeaf S [] ∧ errCall S .rbx 1024) := by
-  decide +kernel
+/-- The returns' leaves: after `Mem::conflict` (`6869`, `6914`) and `Mem::spread` (`5044`,
+`6970`), by the result's first word; the join `5246`, by RAX. -/
+public theorem ret_kinds :
+    (∀ lv, run code jt [5262, 7658, 5043, 5050, 5112, 5119, 5181, 5259, 6775, 6796, 6816, 6826, 6836, 6842, 6868, 6913, 6937, 6949, 6969, 8085, 8376] 6869 sNone = some lv →
+      errLeaves (.load 0 152 8) lv = true) ∧
+    (∀ lv, run code jt [5262, 7658, 5043, 5050, 5112, 5119, 5181, 5259, 6775, 6796, 6816, 6826, 6836, 6842, 6868, 6913, 6937, 6949, 6969, 8085, 8376] 6914 sNone = some lv →
+      errLeaves (.load 0 152 8) lv = true) ∧
+    (∀ lv, run code jt [5262, 7658, 5043, 5050, 5112, 5119, 5181, 5259, 6775, 6796, 6816, 6826, 6836, 6842, 6868, 6913, 6937, 6949, 6969, 8085, 8376] 5044 sNone = some lv →
+      okLeaves (.load 0 152 8) lv = true ∧ errLeaves (.load 0 152 8) lv = true) ∧
+    (∀ lv, run code jt [5262, 7658, 5043, 5050, 5112, 5119, 5181, 5259, 6775, 6796, 6816, 6826, 6836, 6842, 6868, 6913, 6937, 6949, 6969, 8085, 8376] 6970 sNone = some lv →
+      okLeaves (.load 0 152 8) lv = true ∧ errLeaves (.load 0 152 8) lv = true) ∧
+    (∀ lv, run code jt [5262, 7658, 5043, 5050, 5112, 5119, 5181, 5259, 6775, 6796, 6816, 6826, 6836, 6842, 6868, 6913, 6937, 6949, 6969, 8085, 8376] 5246 sNone = some lv →
+      okLeaves (.reg .rax) lv = true) := by
+  refine ⟨fun lv h ↦ ?_, fun lv h ↦ ?_, fun lv h ↦ ?_, fun lv h ↦ ?_, fun lv h ↦ ?_⟩
+  · obtain rfl := Option.some.inj (w6869.symm.trans h); decide +kernel
+  · obtain rfl := Option.some.inj (w6914.symm.trans h); decide +kernel
+  · obtain rfl := Option.some.inj (w5044.symm.trans h); decide +kernel
+  · obtain rfl := Option.some.inj (w6970.symm.trans h); decide +kernel
+  · obtain rfl := Option.some.inj (w5246.symm.trans h); decide +kernel
 
-/-- `w5216`: as `w5007`, `Mem::spread` `S0`, stored `S1`. -/
-public theorem w5216_leaves :
-    (storeLeaf w5216.S1 ∧ w5216.S1.reg .rax = some (.lit 18446744073709551615) ∧
-      keeps w5216.S1 [.r13, .r15]) ∧
-    (storeLeaf w5216.S0 ∧ errCall w5216.S0 .r14 1680) ∧
-    (∀ S ∈ [w5216.S2, w5216.S3, w5216.S4], spillLeaf S [] ∧ errCall S .r14 1024) := by
-  decide +kernel
-
-/-- `w5246`: the bumps. -/
-public theorem w5246_leaf : tailLeaf w5246.S0 := by
-  decide +kernel
-
-/-- The error exits after `Mem::conflict` and `Mem::spread`, and the bumps after `Mem::spread`. -/
-public theorem cellRet_leaves : errLeaf w6869.S0 ∧ errLeaf w6914.S2 ∧
-    tailLeaf w5044.S0 ∧ errLeaf w5044.S1 ∧ tailLeaf w6970.S0 ∧ errLeaf w6970.S1 := by
-  decide +kernel
 
 end
 

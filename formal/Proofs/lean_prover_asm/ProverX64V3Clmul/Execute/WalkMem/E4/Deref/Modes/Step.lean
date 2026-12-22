@@ -23,15 +23,6 @@ open ProverAsm.Model.Execute (maxCells)
 variable [Host] {c : Ctx} {s0 s : LS} {L : Nat} {m0 m : MachineData} {o1 o2 o3 a2 : Nat}
   {mode : DerefMode}
 
-omit [Host] in
-/-- A `u32` register's argument. -/
-theorem u32Arg_of {m : MachineData} {r : Reg64} {a : Nat} (h : reg m r = BitVec.ofNat 64 a)
-    (ha : a < 2 ^ 32) : u32Arg m r = a := by
-  unfold u32Arg
-  rw [h]
-  simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat]
-  omega
-
 /-- **The modes**, from the dispatch (`4854`). -/
 theorem modes_step {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0)
     (hA : AtMode c s0 L m0 o1 o2 o3 mode a2 s m)

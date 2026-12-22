@@ -35,6 +35,14 @@ open LeanVM.Parameters (E K)
 
 @[expose] public section
 
+/-- A `u32` register's argument. -/
+theorem u32Arg_of {m : MachineData} {r : Reg64} {a : Nat} (h : reg m r = BitVec.ofNat 64 a)
+    (ha : a < 2 ^ 32) : u32Arg m r = a := by
+  unfold u32Arg
+  rw [h]
+  simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat]
+  omega
+
 /-! ## The frame's alignment -/
 
 /-- **A spill aligned to 16**: region `0` at `R - 8`, `R` 16-aligned, its offset `o ≡ 8 (16)`. -/
@@ -225,18 +233,14 @@ theorem ModeRun.store (h0 : On c s0 L m0) (h : ModeRun c s0 L m0 o1 a2 a3 s m) {
   obtain ⟨hon, hstep, kl⟩ := h.run.on.store_leaf hlt hm hrsp hww (q0 := 1024) (q8 := 1032)
     (q16 := 1040) hw0 hw8 hw16 hcnt hst v0 v8 v16
   have E := h.run.on.cellEnv hlt 0
-  have hmiss : ∀ o n, o + 8 + n ≤ frameBytes →
-      ([(6, 0, 24), (6, 28, 29)] : List (Nat × Nat × Nat)).all (fun q ↦
-        if q.1 = 0 then decide (q.2.2 ≤ o + 8) || decide (o + 8 + n ≤ q.2.1)
-        else decide (q.2.2 ≤ ((fixedSizes ++ (E3.cellEx s.hm a).map (·.2))[q.1]?).getD 0)) = true :=
-    fun _ _ _ ↦ by simp only [E3.cellEx, List.map]; decide
+  have hex : (E3.cellEx s.hm a).map (·.2) = [8, 32] := rfl
   exact ⟨⟨hon, Step.trans h0 h.run.on h.run.step hstep,
     fun p hp ↦ (kl p (.inl hp)).trans (h.run.keeps p hp),
     h.run.iter.of_keep fun p hp ↦ kl p (.inr (.inl hp)),
-    h.run.on.slot_kept E.wf hm hww (by simp) (by decide) (by decide) (hmiss 1264 8 (by decide))
+    h.run.on.slot_kept E.wf hm hww (by simp) (by decide) (by decide) (by rw [hex]; decide)
       h.run.count⟩,
     h.lt2, h.lt3, h.same,
-    h.run.on.slot_kept E.wf hm hww (by simp) (by decide) (by decide) (hmiss 720 8 (by decide)) h.r1⟩
+    h.run.on.slot_kept E.wf hm hww (by simp) (by decide) (by decide) (by rw [hex]; decide) h.r1⟩
 
 /-! ## The bumps -/
 
