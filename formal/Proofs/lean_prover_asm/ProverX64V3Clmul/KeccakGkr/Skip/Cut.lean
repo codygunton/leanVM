@@ -40,16 +40,19 @@ def closedB : Sym → Bool
 
 /-! ## Layouts and templates -/
 
-/-- Where a region lies: at a register's value at the cut, or at a label. -/
+/-- Where a region lies: at a register's value at the cut, at a label, or at a variable's value
+(a region behind a pointer the cut's memory holds, the pointer's word a template's `.ptr`). -/
 inductive Base
   | reg (r : Reg64)
   | label (l : Label)
+  | var (i : Nat)
   deriving DecidableEq
 
-/-- The address of a base in a machine state. -/
-def Base.addr [Kraken.Labels] (m : MachineData) : Base → BitVec 64
+/-- The address of a base in a machine state, with the variables `V`. -/
+def Base.addr [Kraken.Labels] (m : MachineData) (V : Nat → BitVec 64) : Base → BitVec 64
   | .reg r => m.regs.get64 r
   | .label l => (Kraken.Labels.label! l).toBitVec
+  | .var i => V i
 
 /-- The regions of a stretch of code (each its base and size), the read-only ones, the regions'
 alignments `(r, n)` (`n` a power of two) and the candidate words `(r, off, n)` of a projection. -/
@@ -59,19 +62,20 @@ structure Layout where
   aligns : List (Nat × Nat)
   cands : List (Nat × Nat × Nat)
 
-/-- The regions placed in a machine state. -/
-def Layout.at [Kraken.Labels] (L : Layout) (m : MachineData) : List (BitVec 64 × Nat) :=
-  L.regions.map fun p => (p.1.addr m, p.2)
+/-- The regions placed in a machine state, with the variables `V`. -/
+def Layout.at [Kraken.Labels] (L : Layout) (m : MachineData) (V : Nat → BitVec 64) :
+    List (BitVec 64 × Nat) :=
+  L.regions.map fun p => (p.1.addr m V, p.2)
 
 /-- The environment of a cut: the machine `m`, the regions placed in it, the variables `V`. -/
 def Layout.env [Kraken.Labels] (L : Layout) (m : MachineData) (V : Nat → BitVec 64) : Env :=
-  { Env.ofMachine m (L.at m) V with roRegions := L.ro }
+  { Env.ofMachine m (L.at m V) V with roRegions := L.ro }
 
 /-- The labels at regions' bases. -/
 def Layout.labels (L : Layout) : List (Label × Nat) :=
   L.regions.zipIdx.filterMap fun p => match p.1.1 with
     | .label l => some (l, p.2)
-    | .reg _ => none
+    | _ => none
 
 /-- What a cut knows: registers, memory words and vector registers, their values closed. -/
 structure CutT where
@@ -96,7 +100,7 @@ base. -/
 def Layout.basesOk (L : Layout) (B : CutT) : Bool :=
   L.regions.zipIdx.all fun p => match p.1.1 with
     | .reg r => B.regs.lookup r == some (.ptr p.2 0)
-    | .label _ => true
+    | _ => true
 
 /-- A register of a template at a leaf: closed, and the leaf's. -/
 def regOk (S : SState) (p : Reg64 × Sym) : Bool := closedB p.2 && S.reg p.1 == some p.2
@@ -357,7 +361,7 @@ variable [Kraken.Labels] {L : Layout} {A B T : CutT} {V : Nat → BitVec 64} {S 
   {mA mB : MachineData}
 
 theorem Layout.env_regions (L : Layout) (m : MachineData) (V : Nat → BitVec 64) :
-    (L.env m V).regions = L.at m := rfl
+    (L.env m V).regions = L.at m V := rfl
 
 theorem Layout.env_vars (L : Layout) (m : MachineData) (V : Nat → BitVec 64) :
     (L.env m V).vars = V := rfl
@@ -368,6 +372,7 @@ theorem Layout.base_label (L : Layout) {m : MachineData} {V : Nat → BitVec 64}
   obtain ⟨⟨⟨b, n⟩, i⟩, hmem, hq⟩ := List.mem_filterMap.mp hp
   cases b with
   | reg r => cases hq
+  | var i => cases hq
   | label l =>
     cases hq
     have hi := List.mem_zipIdx_iff_getElem?.mp hmem
@@ -376,7 +381,7 @@ theorem Layout.base_label (L : Layout) {m : MachineData} {V : Nat → BitVec 64}
 
 /-- At a leaf where the template's bases hold, the regions are where they were. -/
 theorem Layout.at_eq (hm : Match (L.env mA V) S mB) (hb : L.basesOk B = true)
-    (hr : B.regs.all (regOk S) = true) : L.at mB = L.at mA := by
+    (hr : B.regs.all (regOk S) = true) : L.at mB V = L.at mA V := by
   unfold Layout.at
   refine List.ext_getElem (by simp) fun i h1 h2 ↦ ?_
   simp only [List.getElem_map]
@@ -387,6 +392,7 @@ theorem Layout.at_eq (hm : Match (L.env mA V) S mB) (hb : L.basesOk B = true)
   obtain ⟨b, n⟩ := p
   cases b with
   | label l => rfl
+  | var j => rfl
   | reg r =>
     simp only [beq_iff_eq] at hb'
     have hmem : (r, Sym.ptr i 0) ∈ B.regs := mem_of_lookup (fun _ _ ↦ Reg64.eq_of_beq) hb'
@@ -411,7 +417,7 @@ theorem AtCut.of {T : CutT} {m : MachineData} (hwf : (L.env m V).WFRo)
       (L.aligns.map fun p => alignFact p.1 p.2)) m := by
     refine match_ofMachine_ro ?_ (Cfg.allOf_of_forall hreg)
       (Cfg.allOf_of_forall fun p hp ↦ L.base_label hp) (Cfg.allOf_of_forall fun p hp ↦ ?_) trivial
-    · show RegionsOk (L.regions.map (·.2)) (L.at m)
+    · show RegionsOk (L.regions.map (·.2)) (L.at m V)
       unfold Layout.at
       generalize L.regions = rs
       induction rs with
@@ -450,7 +456,7 @@ theorem AtCut.align {T : CutT} {m : MachineData} (h : AtCut L T V m) {q : Nat ×
   h.2.bounds _ _ (List.mem_map.mpr ⟨q, hq, rfl⟩)
 
 /-- Two machines whose regions are at the same places: closed values are the same in both. -/
-theorem eval_closed_at {m m' : MachineData} (hat : L.at m' = L.at m) {s : Sym}
+theorem eval_closed_at {m m' : MachineData} (hat : L.at m' V = L.at m V) {s : Sym}
     (hs : closedB s = true) : s.eval (L.env m' V) = s.eval (L.env m V) :=
   eval_closed (e1 := L.env m' V) (e2 := L.env m V) rfl hat s hs
 
@@ -493,7 +499,7 @@ theorem AtCut.edge (hA : AtCut L A V mA) (hm : Match (L.env mA V) S mB)
     | some p =>
     obtain ⟨bs, sz⟩ := p
     simp only [hrw, Option.any_some, decide_eq_true_eq] at hreg'
-    have hR : (L.env mA V).regions[w.r]? = some (bs.addr mA, sz) := by
+    have hR : (L.env mA V).regions[w.r]? = some (bs.addr mA V, sz) := by
       simp only [Layout.env_regions, Layout.at, List.getElem?_map, hrw, Option.map_some]
     show mB.dmem.get? _ = _
     rw [hbase, Env.base_eq hR, hmK.mem w.r _ sz hR (w.off + i) (by omega),
@@ -515,7 +521,7 @@ variable [Host] {code : List Directive} {k : Nat} {jt : List (Nat × Nat)} {cuts
 
 /-- What a chain keeps from `m` to `m'`: the regions where they were, the memory outside them. -/
 @[expose] def Keeps (L : Layout) (V : Nat → BitVec 64) (m m' : MachineData) : Prop :=
-  L.at m' = L.at m ∧ ∀ a, (L.env m V).Outside a → m'.dmem.get? a = m.dmem.get? a
+  L.at m' V = L.at m V ∧ ∀ a, (L.env m V).Outside a → m'.dmem.get? a = m.dmem.get? a
 
 theorem Keeps.trans {m m' m'' : MachineData} (h : Keeps L V m m') (h' : Keeps L V m' m'') :
     Keeps L V m m'' := by

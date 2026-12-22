@@ -170,7 +170,7 @@ theorem cof_step (hp : Placed code k) (hh : half < 2) (st : MachineState)
   refine (cof_loop hp st hpc hin hrax).mono fun st' ⟨hpc', hrax', hregs, h12, h14, hmem⟩ ↦
     ⟨hpc', ?_⟩
   obtain ⟨hnw0, hnw1, hap, hmap0, hmap1⟩ := lay_facts hA
-  have hat : lay.at st'.data = lay.at st.data := by
+  have hat : lay.at st'.data V = lay.at st.data V := by
     have h1 := hregs .rsp (by decide)
     have h2 := hregs .r15 (by decide)
     simp only [NativeRustcX64.reg] at h1 h2
