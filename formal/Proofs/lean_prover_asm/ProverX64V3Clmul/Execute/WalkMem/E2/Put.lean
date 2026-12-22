@@ -383,6 +383,110 @@ theorem Held.readsX_not_mem (H : Held c s d) {p : BitVec 64} (hp : HeldReadsX c 
         (hTb hb htb b hbm) hpx hp
   · exact not_inRange_of_apart' hnwx (H.roOk q hq).2.1 (H.ro x hxR q hq) hpx hp
 
+
+/-- What `Held` reads besides the `Mem` is among what it reads. -/
+theorem heldReadsX_sub {p : BitVec 64} (hp : HeldReadsX c s p) : HeldReads c s p := by
+  unfold HeldReadsX at hp
+  unfold HeldReads
+  rcases hp with hp | hp | hp | hp | hp | ⟨b, hb, hpb⟩ | ⟨hm0, hp⟩ | hp | hp | hp
+  · exact .inl hp
+  · exact .inr (.inl hp)
+  · exact .inr (.inr (.inl hp))
+  · exact .inr (.inr (.inr (.inr (.inl hp))))
+  · exact .inr (.inr (.inr (.inr (.inr (.inl hp)))))
+  · exact .inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨b, by
+      rw [LS.blocks_eq]; exact List.mem_append_right _ hb, hpb⟩))))))
+  · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl (by rw [hm0]; exact hp))))))))
+  · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl hp)))))))))
+  · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl hp))))))))))
+  · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr hp))))))))))
+
+/-- A byte of the `Mem`'s regions is in none of the frame's locals. -/
+theorem Held.mem_not_slot (H : Held c s d) {p : BitVec 64}
+    (hp : InRegions ((c.ma, memBytes) :: s.hm.blocks s.mem) p) : ¬ slotBytes c p := by
+  intro hs
+  obtain ⟨x, hx, hpx⟩ := hp
+  have hnwF : NoWrap (c.R - 8#64) frameBytes := H.disj.1 c.frameReg (List.mem_append_left _
+    List.mem_cons_self)
+  obtain ⟨r, hr, h1, h2⟩ := local_range (hl := false) hnwF (.inl hs)
+  have hle := localRanges_le false r hr
+  have hpf : InRange (c.R - 8#64) frameBytes p := by
+    rw [ProverX64V3Clmul.Runtime.inRange_iff hnwF]; omega
+  exact not_inRange_of_apart' (H.disj.1 x (LS.mem_regions_of_mem hx)) hnwF
+    (H.mem_other_apart hx (List.mem_append_left _ List.mem_cons_self)) hpx hpf
+
+/-- **The loop's state with a new `Mem` value** in the same blocks: memory changed only in frame
+bytes off what `Held` reads and off the locals, and in the `Mem`'s regions, which hold `x`. -/
+theorem On.of_mem {L : Nat} {m m' : MachineData} (h : On c s L m) (hrsp : rspOf m' = c.R)
+    (hdf : m'.df = false) (hk : Kept m.dmem m'.dmem) {W : BitVec 64 → Prop}
+    (hs : SameOutside m.dmem m'.dmem W)
+    (hW : ∀ p, W p → (InRange (c.R - 8#64) frameBytes p ∧ ¬ HeldReads c s p ∧ ¬ slotBytes c p) ∨
+      InRegions ((c.ma, memBytes) :: s.hm.blocks s.mem) p)
+    {x : ProverAsm.Model.Execute.Mem GPow} (hM : MemFullAt m'.dmem c.ma s.hm x)
+    (hb : s.hm.blocks x = s.hm.blocks s.mem) :
+    On c { s with mem := x } L m' := by
+  have H := h.held
+  have hr : rspOf m' = rspOf m := hrsp.trans h.rsp.symm
+  have hfrR : c.frameReg ∈ s.regions c := List.mem_append_left _ List.mem_cons_self
+  have hreg : ∀ p, W p → InRegions (s.regions c) p := fun p hw ↦ by
+    rcases hW p hw with ⟨hf, -⟩ | ⟨x, hx, hpx⟩
+    · exact ⟨_, hfrR, hf⟩
+    · exact ⟨x, LS.mem_regions_of_mem hx, hpx⟩
+  have hf := h.frame_of_same hk fun p hp ↦ hs p fun hw ↦ hp (hreg p hw)
+  -- A range apart from the loop's regions agrees.
+  have hfr : ∀ (a : BitVec 64) (n : Nat), (∀ r ∈ s.regions c, Apart a n r.1 r.2) → NoWrap a n →
+      ∀ p, InRange a n p → m'.dmem.get? p = m.dmem.get? p := fun a n hap hnw p hp ↦
+    hs p fun hw ↦ by
+      obtain ⟨r, hr', hpr⟩ := hreg p hw
+      exact not_inRange_of_apart' hnw (H.disj.1 r hr') (hap r hr') hp hpr
+  -- The blocks are off the callees' stack.
+  have hG : ∀ p, InRegions s.blocks p → ¬ scratchRet m (c.S + 8) p := by
+    rintro p ⟨b, hbm, hpb⟩ hsc
+    have hT := h.rt.1
+    rw [ProverX64V3Clmul.KeccakGkr.scratchRet_iff hT.1 hT.2.1, h.rsp] at hsc
+    have hbR : b ∈ s.regions c := List.mem_append_right _ hbm
+    have hnwb := H.disj.1 b hbR
+    have hap1 := H.stack.1 b (List.mem_append_left _ hbm)
+    have hap2 := H.disj.2
+    have hapF : Apart b.1 b.2 c.frameReg.1 c.frameReg.2 := by
+      have := (List.pairwise_cons.mp (show List.Pairwise _ (c.frameReg :: (c.fixedRegs.tail ++
+        s.blocks)) from hap2)).1 b (List.mem_append_right _ hbm)
+      exact Hints.apart_symm this
+    have hnwF : NoWrap (c.R - 8#64) frameBytes := H.disj.1 c.frameReg hfrR
+    unfold NoWrap at hnwb hnwF
+    unfold Apart at hap1 hapF
+    rw [ProverX64V3Clmul.Runtime.inRange_iff hnwb] at hpb
+    have hS : c.S + 8 ≤ c.R.toNat := by rw [← h.rsp]; exact hT.1
+    have e1 : (c.R - BitVec.ofNat 64 (c.S + 8)).toNat = c.R.toNat - (c.S + 8) :=
+      ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le hS
+    have e2 : (c.R - 8#64).toNat = c.R.toNat - 8 :=
+      ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (S := 8) (by omega)
+    simp only [Ctx.frameReg] at hapF hnwF
+    rw [e1] at hap1
+    rw [e2] at hapF hnwF
+    have : frameBytes = walkFrame + 8 := rfl
+    have : walkFrame = 2688 := rfl
+    omega
+  obtain ⟨hc, hv, hvo, hco⟩ := h.consts
+  refine ⟨hrsp, h.align, hdf, ProverX64V3Clmul.KeccakGkr.RtPre.of_frame h.rt hf hr (le_refl _) hG,
+    ⟨?_, ?_, ?_, hco⟩, ?_, H.of_mem hk hM hb fun p hp ↦ hs p fun hw ↦ ?_,
+    h.slots.of_agree fun p hp ↦ hs p fun hw ↦ ?_⟩
+  · exact Hints.HintsConsts.of_agree hc (fun p hp ↦ by
+      rcases hp with ⟨l, hl, hp⟩ | hp
+      · exact hfr _ _ (fun r hr ↦ H.lookups l hl r hr) (hc.1 l hl).2.2.1 p hp
+      · exact hfr _ _ (fun r hr ↦ (H.consts r hr).1) hc.2.2.1 p hp)
+      h.rt.1.1 (by rw [hr]; exact h.rt.1.1) (by rw [hr]) (by rw [hr])
+  · exact ⟨hv.1.of_agree fun i hi ↦ hfr _ _ (fun r hr ↦ (H.consts r hr).2) hv.2 _
+      (Hints.inRange_off0 hi), hv.2⟩
+  · unfold Hints.VtableOffStack Hints.ConstArea; rw [hr]; exact hvo
+  · unfold Hints.TableOffStack Hints.TableBlocksOffStack; rw [hr]; exact h.tableOff
+  · rcases hW p hw with ⟨-, hn, -⟩ | hmr
+    · exact hn (heldReadsX_sub hp)
+    · exact H.readsX_not_mem hp hmr
+  · rcases hW p hw with ⟨-, -, hn⟩ | hmr
+    · exact hn hp
+    · exact H.mem_not_slot hmr hp
+
 end loop
 
 end ProverX64V3Clmul.Execute.WalkMem
