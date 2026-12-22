@@ -40,11 +40,14 @@ theorem length_proofBytes (x : Ctx) {n : Nat} (hn : n ≤ 8) : (x.proofBytes n).
 theorem proofBytes_succ (x : Ctx) {j : Nat} (hj1 : 1 ≤ j) (hj8 : j ≤ 8) :
     x.proofBytes j = x.proofBytes (j - 1) ++ (eOfNat (x.words.getD (j - 1) 0)).toBytes := by
   obtain ⟨n, rfl⟩ : ∃ n, j = n + 1 := ⟨j - 1, by omega⟩
-  have hn : n < x.xs.length := by rw [length_xs]; omega
-  simp only [Ctx.proofBytes, Nat.add_sub_cancel, List.take_add_one, List.getElem?_eq_getElem hn,
-    Option.toList_some, List.flatMap_append, List.flatMap_singleton]
-  have hw : n < x.words.length := by simpa [Ctx.xs] using hn
-  simp [Ctx.xs, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hw]
+  have hl : x.words.length = 8 := by rw [Ctx.words, List.length_map]; rfl
+  show ((x.words.map eOfNat).take (n + 1)).flatMap E.toBytes =
+    ((x.words.map eOfNat).take (n + 1 - 1)).flatMap E.toBytes ++ (eOfNat (x.words.getD (n + 1 - 1) 0)).toBytes
+  generalize x.words = ws at hl ⊢
+  have hn : n < ws.length := by omega
+  rw [Nat.add_sub_cancel, List.take_add_one, List.flatMap_append, List.getElem?_map, List.getElem?_eq_getElem hn,
+    List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hn]
+  simp
 
 /-! ## Facts at the cuts across ghosts -/
 
@@ -116,26 +119,27 @@ theorem bytes_keep (hx : Ok x) {n : Nat} {g : Nat → BitVec 64} {d d' : Machine
     (hb : BytesAt d.dmem (g 21) (x.proofBytes n)) (hroom : 24 * n ≤ (g 50).toNat)
     (hr : RtB x σc ⟨g 50, g 21⟩ d) (hn : n ≤ 8) {R : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem R)
-    (hR : ∀ a, R a → Near x a ∨ InRange (g 21 + BitVec.ofNat 64 (24 * n)) 24 a) :
+    (hR : ∀ a, R a → Near x a ∨ (24 * n + 24 ≤ (g 50).toNat ∧ InRange (g 21 + BitVec.ofNat 64 (24 * n)) 24 a)) :
     BytesAt d'.dmem (g 21) (x.proofBytes n) := by
   intro i hi
   rw [length_proofBytes x hn] at hi
   have hbb := hr.blk_byte (i := i) (by omega)
   rw [hs _ fun hR' ↦ ?_]
   · exact hb i (by rw [length_proofBytes x hn]; exact hi)
-  · rcases hR _ hR' with h | h
+  · rcases hR _ hR' with h | ⟨hroom', h⟩
     · exact hx.near_not_old h hbb.1
     · have hnw := hbb.2.2
-      have hl := (g 21).isLt
-      have hn' : 24 * n ≤ 192 := by omega
-      simp only [InRange, BitVec.toNat_sub, BitVec.toNat_add, BitVec.toNat_ofNat] at h
+      have hs1 : (g 21 + BitVec.ofNat 64 (24 * n)).toNat = (g 21).toNat + 24 * n := toNat_add_ofNat _ _ (by omega)
+      have hs2 : (g 21 + BitVec.ofNat 64 i).toNat = (g 21).toNat + i := toNat_add_ofNat _ _ (by omega)
+      rw [inRange_iff (by rw [hs1]; omega), hs1, hs2] at h
       omega
 
 theorem Prf.keep (hx : Ok x) {n : Nat} {g : Nat → BitVec 64} {d d' : MachineData} {σc : RtState}
     (hP : Prf x n g d) (hr : RtB x σc ⟨g 50, g 21⟩ d) (hn : n ≤ 8) {R : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem R)
     (hR : ∀ a, R a → Near x a ∨ InRange (g 21 + BitVec.ofNat 64 (24 * n)) 24 a) : Prf x n g d' :=
-  ⟨bytes_keep hx hP.1 (by have := hP.2; omega) hr hn hs hR, hP.2⟩
+  ⟨bytes_keep hx hP.1 (by have := hP.2; omega) hr hn hs fun a h ↦ (hR a h).imp_right fun h ↦ ⟨by
+    have := hP.2; omega, h⟩, hP.2⟩
 
 /-- The slot's bytes are `Old`: the block's, `24 (j - 1)` bytes on. -/
 theorem slot_old {σc : RtState} {d : MachineData} {g : Nat → BitVec 64} (hr : RtB x σc ⟨g 50, g 21⟩ d)

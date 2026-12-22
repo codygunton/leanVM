@@ -128,8 +128,12 @@ theorem stSyms_four {i : Nat} (hi : i < 30) :
 theorem lanes4 (x : Ctx) {j : Nat} (hj : j < 16) :
     (pendingLanes ((x.xs.take 4).map (·, dsObserve))).getD j 0 =
       if j % 4 = 0 then UInt64.ofNat (x.words.getD (j / 4) 0) else if j % 4 = 3 then 1 else 0 := by
-  interval_cases j <;> simp [pendingLanes, Ctx.xs, Ctx.words, Ctx.scalarOffs, LeanVM.Protocol.Verifier.eOfNat, ofK, E.limb, dsObserve] <;>
-    rfl
+  have hl : x.words.length = 8 := by rw [Ctx.words, List.length_map]; rfl
+  show (pendingLanes (((x.words.map LeanVM.Protocol.Verifier.eOfNat).take 4).map (·, dsObserve))).getD j 0 = _
+  generalize x.words = ws at hl ⊢
+  match ws, hl with
+  | [_, _, _, _, _, _, _, _], _ =>
+    interval_cases j <;> simp [pendingLanes, LeanVM.Protocol.Verifier.eOfNat, ofK, E.limb, dsObserve] <;> rfl
 
 section
 variable [Kraken.Labels]
