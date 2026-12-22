@@ -15,11 +15,11 @@ dispatch, whose entry is the prologue: the tasks' `Vec` empty (`F + 56` to `F + 
 `end` the `XOR` table's length (`F + 16`). With parts, it goes to the parts' loop (`Tbl.iOut`,
 `.LBB507_3`), else to the tasks' end (`Tbl.iEnd`, `.LBB507_9`).
 
-**`prologue_spec`**: from the function's entry with what the prologue reads (`PHyp`), the machine
+**`prologue_spec`**: from the function's entry with what the prologue reads (`ProHyp`), the machine
 reaches the `XOR` table's parts' loop at part `0` (`TOut`) or, with no parts, its tasks' end
 (`TEnd`), with the entry's registers saved (`PSaved`) and the frame's words for later tables
 (`PWords`). `IN_TASK`'s TLS address is not in the frame yet (the `XOR` table's publication stores it):
-`TFrame`'s word at `F + 8` is whatever the stack held (`PHyp.tls0`).
+`TFrame`'s word at `F + 8` is whatever the stack held (`ProHyp.tls0`).
 -/
 
 namespace ProverX64V3Clmul.Trace.Append
@@ -31,13 +31,13 @@ open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Cl
 
 /-- The prologue's start: region 0 the frame from `F - 8` through the return address (232 bytes, RSP
 at its end), region 1 the `XOR` table's length (RDI the `RowSet`). -/
-def proS : SState := init [232, 8] [(.rsp, .ptr 0 224)] [] [] [(.reg .rdi, 1, -24)]
+def appProS : SState := init [232, 8] [(.rsp, .ptr 0 224)] [] [] [(.reg .rdi, 1, -24)]
 
 end
 
 set_option Elab.async false
 
-sym_walk wPro := run Tbl.xor.tseg (jumpTable Tbl.xor.tseg) Tbl.xor.cutsT 0 proS
+sym_walk wPro := run Tbl.xor.tseg (jumpTable Tbl.xor.tseg) Tbl.xor.cutsT 0 appProS
 
 @[expose] public section
 
@@ -45,7 +45,7 @@ sym_walk wPro := run Tbl.xor.tseg (jumpTable Tbl.xor.tseg) Tbl.xor.cutsT 0 proS
 def xorLen (sf : BitVec 64) : BitVec 64 := sf + BitVec.ofNat 64 (Tbl.xor.H + 24)
 
 /-- The word the stack held at `F + 8` at the entry `m`. -/
-def PHyp.tls0 (F : BitVec 64) (m : MachineData) : BitVec 64 := BitVec.ofNat 64 (wordOf m.dmem (slot F 8) 8)
+def ProHyp.tls0 (F : BitVec 64) (m : MachineData) : BitVec 64 := BitVec.ofNat 64 (wordOf m.dmem (slot F 8) 8)
 
 section
 variable [Kraken.Labels]
@@ -55,7 +55,7 @@ variable [Kraken.Labels]
 `start`; the frame through the return address and the length data memory that does not wrap, apart;
 the runtime's precondition for a call with `S` bytes below `F - 8`; the stack in no live block; the
 kept bytes `K` off the stack, not the runtime's; the bytes `Z` in no live block; the blocks `B` live. -/
-structure PHyp (rt : Runtime) (S : Nat) (σ : RtState) (F sf : BitVec 64) (Q : Parts) (start : Nat)
+structure ProHyp (rt : Runtime) (S : Nat) (σ : RtState) (F sf : BitVec 64) (Q : Parts) (start : Nat)
     (K Z : BitVec 64 → Prop) (B : List (BitVec 64 × Nat)) (m : MachineData) : Prop where
   rsp : reg m .rsp = slot F 216
   rdi : reg m .rdi = sf
@@ -139,16 +139,16 @@ section
 variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {F sf : BitVec 64} {Q : Parts} {start : Nat}
   {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)}
 
-/-- **The prologue**: from the function's entry with what it reads (`PHyp`), the machine reaches the
+/-- **The prologue**: from the function's entry with what it reads (`ProHyp`), the machine reaches the
 `XOR` table's parts' loop at part `0` (with parts) or its tasks' end (without), the tasks' `Vec`
 empty, the runtime at the entry's `σ`, the bytes `K` as at the entry; the entry's callee-saved
 registers and return address in the frame (`PSaved`), the parts' words (`PWords`). -/
 theorem prologue_spec {K0 : Nat} (hcode : Placed code K0) {m : MachineData}
-    (h : PHyp rt S σ F sf Q start K Z B m) {st : MachineState} (hst : st.data = m)
+    (h : ProHyp rt S σ F sf Q start K Z B m) {st : MachineState} (hst : st.data = m)
     (hpc : st.pc = Host.addrOf (K0 + Tbl.xor.tOff + 0)) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (TOut .xor (K0 + Tbl.xor.tOff) rt S m F K Z B Q start (PHyp.tls0 F m) sf 0 st' ∨
-        TEnd .xor (K0 + Tbl.xor.tOff) rt S m F K Z B Q start (PHyp.tls0 F m) sf st') ∧
+      (TOut .xor (K0 + Tbl.xor.tOff) rt S m F K Z B Q start (ProHyp.tls0 F m) sf 0 st' ∨
+        TEnd .xor (K0 + Tbl.xor.tOff) rt S m F K Z B Q start (ProHyp.tls0 F m) sf st') ∧
       PSaved F m st'.data.dmem ∧ PWords F Q st'.data.dmem) st := by
   obtain ⟨d0, pc0⟩ := st
   simp only at hst hpc
@@ -175,7 +175,7 @@ theorem prologue_spec {K0 : Nat} (hcode : Placed code K0) {m : MachineData}
   let env : Env := Env.ofMachine d0 [(F - 8#64, 232), (xorLen sf, 8)]
   have hwf : env.WF := Env.wf_of ⟨⟨fun i hi ↦ hmap0 _ (hstk _ (inRange_off0 hi (by decide))), hfn⟩,
     ⟨h.len.1, h.lenNw⟩, trivial⟩ (List.Pairwise.cons (by simpa using h.apart) (List.pairwise_singleton _ _))
-  have hm0 : Match env proS d0 := by
+  have hm0 : Match env appProS d0 := by
     refine match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨?_, trivial⟩ trivial trivial ⟨?_, trivial⟩
     · show reg d0 .rsp = F - 8#64 + BitVec.ofInt 64 224
       rw [h.rsp, slot, show BitVec.ofInt 64 224 = 8#64 + BitVec.ofNat 64 216 by decide, ← BitVec.add_assoc,
@@ -203,7 +203,7 @@ theorem prologue_spec {K0 : Nat} (hcode : Placed code K0) {m : MachineData}
       wroteAt 0 208 8 (.reg .r15) S'.mem = true → wroteAt 0 216 8 (.reg .rbp) S'.mem = true →
       S'.reg .rsp = some (.ptr 0 8) →
       (∃ σ', LoopRt rt S d0 F K Z B σ' ⟨0#64, 8#64⟩ d.dmem) ∧
-        (∀ n e : Nat, n = 0 → e = start → TFrame Q F (PHyp.tls0 F d0) sf ⟨0#64, 8#64⟩ n e d) ∧
+        (∀ n e : Nat, n = 0 → e = start → TFrame Q F (ProHyp.tls0 F d0) sf ⟨0#64, 8#64⟩ n e d) ∧
         PSaved F d0 d.dmem ∧ PWords F Q d.dmem := by
     intro S' d hm' hwi hlo24 hhi224 h64 h72 h80 h24 h136 h88 h96 h160 h176 h184 h192 h200 h208 h216 hsp
     have hW : ∀ {o x : Nat} {v : Sym}, o + 8 ≤ 168 → wroteAt 0 (o + 8) 8 v S'.mem = true →
@@ -250,11 +250,11 @@ theorem prologue_spec {K0 : Nat} (hcode : Placed code K0) {m : MachineData}
         rw [h.rsi, h.rdx, mul_apply, add_ofNat_apply, mul_apply, add_apply, ofNat_toNat', Parts.ent]
         congr 2
         omega
-      · have hw0 : WordAt d0.dmem (slot F 8) 8 (PHyp.tls0 F d0).toNat := by
+      · have hw0 : WordAt d0.dmem (slot F 8) 8 (ProHyp.tls0 F d0).toNat := by
           refine ⟨fun i hi ↦ hmap0 _ (hstk _ ?_), ?_⟩
           · rw [← slot_region]
             exact inRange_off (by omega) (by decide)
-          · rw [PHyp.tls0, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by
+          · rw [ProHyp.tls0, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by
               have := wordOf_lt' d0.dmem (slot F 8) 8; simpa using this)]
         refine hw0.of_agree fun i hi ↦ ?_
         rw [← slot_region, add_ofNat_add_ofNat]
