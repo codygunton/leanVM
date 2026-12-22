@@ -20,8 +20,8 @@ address, RSP 8 above its base. The local area's words (offsets of RSP): 8 the st
 `1360 + 1536 g`, 40 `64 g`, 48 the block plus `1536 g`, 56 the groups' end, 64 and 72 the `ones`' length and
 buffer; 80 to 192 a group's spilled words.
 
-Regions every cut has: 0 the frame, 1 the state (104 bytes, at RDI), 2 to 4 the GOT slots of `malloc`, `memset`
-and `free`, 5 `F192::ONE` (24 bytes, read-only, at its label); a cut's own from 6.
+Regions every cut has: 0 the frame, 1 the state (104 bytes, at RDI), 2 to 4 the GOT slots of `malloc`, `free`
+and `memset`, 5 `F192::ONE` (24 bytes, read-only, at its label); a cut's own from 6.
 
 The cuts, with their directives:
 
@@ -50,7 +50,7 @@ open ProverX64V3Clmul.Bus.QuaternaryLayerStateLeaveGroups
 @[expose] public section
 
 /-- The runtime's functions the code calls through their GOT slots. -/
-def gots : List Label := ["malloc", "memset", "free"]
+def gots : List Label := ["malloc", "free", "memset"]
 
 /-- The label regions: the GOT slots and `F192::ONE`. -/
 def labRs : List (Label × Nat) := gotLabs gots ++ [(ProverAsm.Statement.Bus.oneLabel, 24)]
@@ -74,7 +74,7 @@ def baseRs : List (Nat × Nat) := [(17, 264), (5, 104), (18, 8), (19, 8), (20, 8
 
 /-- The label regions' indices. -/
 def labs : List (Label × Nat) :=
-  [(gotLabel "malloc", 2), (gotLabel "memset", 3), (gotLabel "free", 4), (ProverAsm.Statement.Bus.oneLabel, 5)]
+  [(gotLabel "malloc", 2), (gotLabel "free", 3), (gotLabel "memset", 4), (ProverAsm.Statement.Bus.oneLabel, 5)]
 
 /-- The state and the `ones`, in the local area. -/
 def stW : List Write := [⟨0, 16, 8, .ptr 1 0⟩, ⟨0, 72, 8, .var 25⟩, ⟨0, 80, 8, .var 24⟩]

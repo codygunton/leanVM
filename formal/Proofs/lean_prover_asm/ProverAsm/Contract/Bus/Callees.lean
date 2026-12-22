@@ -395,13 +395,14 @@ def LayerBufs.At (d : DataMem) (a : BitVec 64) (b : LayerBufs) : Prop :=
 def leaveGroupsRodata : List (Label × List UInt8) := [(oneLabel, wordsLE [1, 0, 0])]
 
 /-- `leave_groups`' entry state, with the lanes' meaning `R`: the runtime at `σ`, the direction flag clear; the
-state `st` at RDI with the buffers `b`, its blocks live; the groups' bytes below `2^63` (the rows' block, which
+state `st` at RDI with the buffers `b`, its 104 bytes data memory, its blocks live; the groups' bytes below `2^63` (the rows' block, which
 `malloc` takes unchecked); its constant in place (`TablesAt`); the constant, the state, the `ones` and the blocks
 apart, off the stack, none of the runtime's; the `ones` sorted, and every group the fold left unwritten covered
 by them (the Rust reads only written groups, `assume_init`'s obligation): the model's layers have both (`Model.Gkr.Vertical.sorted_ones`, `none_covered`). -/
 def LeaveGroupsPre [Kraken.Labels] (R : LaneReps) (rt : Runtime) (S : Nat) (σ : RtState) (st : Layer)
     (b : LayerBufs) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ m.df = false ∧ LayerAt R m.dmem (reg m .rdi) b.vp b.vcap st ∧ b.At m.dmem (reg m .rdi) ∧
+    Mapped m.dmem (reg m .rdi) 104 ∧
     (∀ x ∈ b.blocks, x ∈ σ.live) ∧ 1536 * st.groups.size < 2 ^ 63 ∧ Statement.TablesAt m S leaveGroupsRodata ∧
     Regions σ m S (Statement.tableRegions leaveGroupsRodata ++
       (reg m .rdi, 104) :: (b.op, 16 * st.ones.length) :: b.blocks) ∧

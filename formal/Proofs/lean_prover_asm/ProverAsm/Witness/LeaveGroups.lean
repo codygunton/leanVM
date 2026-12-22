@@ -35,16 +35,16 @@ abbrev gb : BitVec 64 := 0x30000
 abbrev sb : BitVec 64 := 0x40000
 abbrev ob : BitVec 64 := 0x50000
 
-/-- The regions: the GOT slots, the stack and the return address, the state's thirteen words (`values`' capacity,
-pointer and length, `groups`', `spare`'s, `ones`', `logical_rows`), the three blocks, the run's two words, `F192::ONE` at its label. -/
+/-- The state's thirteen words: `values`' capacity, pointer and length, `groups`', `spare`'s, `ones`',
+`logical_rows`. -/
+def stateBytes : List UInt8 :=
+  [1, 0x20000, 0, 2, 0x30000, 2, 1, 0x40000, 0, 1, 0x50000, 1, 32].flatMap w
+
+/-- The regions: the GOT slots, the stack and the return address, the state, the three blocks, the run, `F192::ONE`
+at its label. -/
 def ents : List Ent := [
-  (0, 104, z 104), (rsp - BitVec.ofNat 64 64, 72, z 72),
-  (sa, 8, w 1), (off sa 8, 8, w 0x20000), (off sa 16, 8, w 0),
-  (off sa 24, 8, w 2), (off sa 32, 8, w 0x30000), (off sa 40, 8, w 2),
-  (off sa 48, 8, w 1), (off sa 56, 8, w 0x40000), (off sa 64, 8, w 0),
-  (off sa 72, 8, w 1), (off sa 80, 8, w 0x50000), (off sa 88, 8, w 1),
-  (off sa 96, 8, w 32),
-  (vb, 24, z 24), (gb, 3072, z 3072), (sb, 1536, z 1536), (ob, 8, w 0), (off ob 8, 8, w 16),
+  (0, 104, z 104), (rsp - BitVec.ofNat 64 64, 72, z 72), (sa, 104, stateBytes),
+  (vb, 24, z 24), (gb, 3072, z 3072), (sb, 1536, z 1536), (ob, 16, w 0 ++ w 16),
   (0x80370, 24, wordsLE [1, 0, 0])]
 
 theorem layOk : LayOk (ents.map fun e ↦ (e.1, e.2.1)) := by decide +kernel
@@ -58,14 +58,28 @@ def dm : DataMem := storeAll {} ents
 theorem hold (i : Nat) (h : i < ents.length) : HoldsAt dm ents[i].1 ents[i].2.2 :=
   holdsAt_storeAll ents {} ents_len layOk _ (List.getElem_mem h)
 
-/-- The word of region `i`. -/
-theorem usize (i : Nat) (h : i < ents.length) {a : BitVec 64} {n : Nat} (ha : ents[i].1 = a)
-    (hb : ents[i].2.2 = w n) (hn : n < 2 ^ 64) : UsizeAt dm a n :=
-  usizeAt_of (by have := hold i h; rw [ha, hb] at this; exact this) hn
+theorem hState : HoldsAt dm sa stateBytes := hold 2 (by decide)
+theorem hValues : HoldsAt dm vb (z 24) := hold 3 (by decide)
+theorem hGroups : HoldsAt dm gb (z 3072) := hold 4 (by decide)
+theorem hSpare : HoldsAt dm sb (z 1536) := hold 5 (by decide)
+theorem hOnes : HoldsAt dm ob (w 0 ++ w 16) := hold 6 (by decide)
 
-theorem hValues : HoldsAt dm vb (z 24) := hold 15 (by decide)
-theorem hGroups : HoldsAt dm gb (z 3072) := hold 16 (by decide)
-theorem hSpare : HoldsAt dm sb (z 1536) := hold 17 (by decide)
+/-- The word `j` bytes into a region. -/
+theorem usize {a : BitVec 64} {bs : List UInt8} (h : HoldsAt dm a bs) (j : Nat) (hj : j + 8 ≤ bs.length) {n : Nat}
+    (hb : (bs.drop j).take 8 = w n) (hn : n < 2 ^ 64) : UsizeAt dm (off a j) n :=
+  usizeAt_of (fun i hi ↦ by
+    have hi' : i < 8 := by simp only [← hb, List.length_take, List.length_drop] at hi; omega
+    rw [off, BitVec.add_assoc, ← BitVec.ofNat_add, h (j + i) (by omega)]
+    simp only [← hb, List.getElem_take, List.getElem_drop]) hn
+
+/-- The state's word `j`. -/
+theorem sw (j : Nat) {n : Nat} (hj : j + 8 ≤ 104 := by decide) (hb : (stateBytes.drop j).take 8 = w n := by decide)
+    (hn : n < 2 ^ 64 := by decide) : UsizeAt dm (off sa j) n :=
+  usize hState j (by rw [show stateBytes.length = 104 by decide]; exact hj) hb hn
+
+theorem sw0 {n : Nat} (hb : (stateBytes.take 8) = w n := by decide) (hn : n < 2 ^ 64 := by decide) :
+    UsizeAt dm sa n := by
+  simpa [off] using sw 0 (n := n) (by decide) (by simpa using hb) hn
 
 /-- Zero bytes within the groups' block. -/
 theorem zeros_gb {j : Nat} (hj : j + 96 ≤ 3072) : BytesAt dm (gb + BitVec.ofNat 64 j) (z 96) := fun i hi ↦ by
@@ -129,6 +143,9 @@ theorem groupAt_zero : GroupAt lanes dm (off gb 1536) (some zeroGroup) := fun j 
     rw [BitVec.add_assoc, BitVec.add_assoc, ← BitVec.ofNat_add, ← BitVec.ofNat_add]
     exact zeros_gb (by omega)
 
+/-- The state's 104 bytes. -/
+theorem mapped_sa : Mapped dm sa 104 := mapped_of hState 104 (by decide)
+
 /-- The state's regions, after the constant's. -/
 abbrev regs : List (BitVec 64 × Nat) := [(0x80370, 24), (sa, 104), (ob, 16), (vb, 24), (gb, 3072), (sb, 1536)]
 
@@ -144,36 +161,37 @@ theorem tablesAt : Statement.TablesAt m0 64 leaveGroupsRodata := by
   simp only [leaveGroupsRodata, List.mem_singleton] at ht
   subst ht
   refine ⟨?_, ⟨?_, ?_, ?_⟩, ?_⟩ <;> rw [addr_one]
-  · exact hold 20 (by decide)
-  · exact mapped_of (hold 20 (by decide)) 24 (by decide)
+  · exact hold 7 (by decide)
+  · exact mapped_of (hold 7 (by decide)) 24 (by decide)
   · exact noWrap_of (by decide)
   · unfold Apart Statement.stackOf; decide
   · decide
 
 /-- **`leave_groups`' precondition holds**, at the field library's lanes, with 64 bytes of stack. -/
 theorem leaveGroups_pre : LeaveGroupsPre lanes rt 64 σ st bufs m0 := by
-  refine ⟨rtPre, rfl, ⟨⟨⟨1, usize 2 (by decide) rfl rfl (by decide), usize 3 (by decide) rfl rfl (by decide),
-      usize 4 (by decide) rfl rfl (by decide), by decide, by decide, by decide, by decide⟩,
+  refine ⟨rtPre, rfl, ⟨⟨⟨1, sw0, sw 8,
+      sw 16, by decide, by decide, by decide, by decide⟩,
       noWrap_of (by decide), fun i h ↦ absurd h (by simp [st])⟩,
-      usize 2 (by decide) rfl rfl (by decide),
-      ⟨gb, ⟨2, usize 5 (by decide) rfl rfl (by decide), usize 6 (by decide) rfl rfl (by decide),
-        usize 7 (by decide) rfl rfl (by decide), le_rfl, by decide, by decide, by decide⟩, fun i hi ↦ ?_⟩,
-      ⟨ob, ⟨1, usize 11 (by decide) rfl rfl (by decide), usize 12 (by decide) rfl rfl (by decide),
-        usize 13 (by decide) rfl rfl (by decide), le_rfl, by decide, by decide, by decide⟩,
+      sw0,
+      ⟨gb, ⟨2, sw 24, sw 32,
+        sw 40, le_rfl, by decide, by decide, by decide⟩, fun i hi ↦ ?_⟩,
+      ⟨ob, ⟨1, sw 72, sw 80,
+        sw 88, le_rfl, by decide, by decide, by decide⟩,
         ⟨noWrap_of (by decide), fun i hi ↦ ?_⟩⟩,
-      usize 14 (by decide) rfl rfl (by decide)⟩,
-    ⟨usize 2 (by decide) rfl rfl (by decide), usize 3 (by decide) rfl rfl (by decide),
-      usize 5 (by decide) rfl rfl (by decide), usize 6 (by decide) rfl rfl (by decide),
-      usize 8 (by decide) rfl rfl (by decide), usize 9 (by decide) rfl rfl (by decide),
-      usize 12 (by decide) rfl rfl (by decide)⟩, ?_, by decide, tablesAt, ?_,
+      sw 96⟩,
+    ⟨sw0, sw 8,
+      sw 24, sw 32,
+      sw 48, sw 56,
+      sw 80⟩, mapped_sa, ?_, by decide, tablesAt, ?_,
     ⟨List.pairwise_singleton _ _, by simp [st]⟩, fun i hi hn ↦ ?_⟩
   · have hi : i < 2 := hi
     interval_cases i
-    · exact mapped_of (hold 16 (by decide)) 1536 (by decide)
+    · exact mapped_of hGroups 1536 (by decide)
     · exact groupAt_zero
   · have hi : i < 1 := hi
     interval_cases i
-    exact ⟨usize 18 (by decide) rfl rfl (by simp [st]), usize 19 (by decide) rfl rfl (by simp [st])⟩
+    exact ⟨show UsizeAt dm (off ob 0) 0 from usize hOnes 0 (by decide) (by decide) (by decide),
+      show UsizeAt dm (off ob 8) 16 from usize hOnes 8 (by decide) (by decide) (by decide)⟩
   · intro x hx
     rw [blocks_eq] at hx
     exact hx
