@@ -212,11 +212,11 @@ the resize's and the copy's at `σ`, `C` chunks at `cp`, `dst` at `dp`) and its 
 runtime at `σd`, live as `σ`, owning only what `σ` owns or the unmapped), the step's context `X` the
 dispatch's. -/
 theorem drows (tb : Tbl) {mE : MachineData} {dS : DataMem} {σL σT σ σd : RtState} {hv hc : VecHdr}
-    {cp : Nat → BitVec 64} {dp : BitVec 64} {dT dC d : DataMem} {C : Nat} {X : BCtx}
+    {cp : Nat → BitVec 64} {dp : BitVec 64} {dT dC d : DataMem} {C : Nat} {X : BCtx} {tls : BitVec 64}
     (hC : C = chunksOf ((A.g tb).start + (A.g tb).Q.rowsBefore (A.g tb).Q.P 0))
     (hl : Link rt S tb.idx A m0 σL dS)
     (hs : DState tb rt S mE σL dS A.F (A.Kd tb) (A.Zd tb) (A.Krd tb) (A.Bd tb) (A.g tb).Q
-      (A.g tb).start A.it A.sf (A.g tb).c0 (A.g tb).cp0 (A.g tb).hc0 σT hv dT σ hc cp dp dC d)
+      (A.g tb).start tls A.sf (A.g tb).c0 (A.g tb).cp0 (A.g tb).hc0 σT hv dT σ hc cp dp dC d)
     (hm : DMove S A tb σL dS σd d) (hS : ∀ q, (mE.dmem.get? q).isNone → (dS.get? q).isNone)
     (gsL : GotSlots σL dS)
     (hσ : σd.live = σ.live ∧ ∀ q, σd.own q → σ.own q ∨ (dC.get? q).isNone)
