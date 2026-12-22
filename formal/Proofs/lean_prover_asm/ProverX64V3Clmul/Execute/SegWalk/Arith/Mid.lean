@@ -81,10 +81,12 @@ structure Mid [Kraken.Labels] (c : OpCtx) (isXor : Bool) (ac : Nat) (s : SegMem 
 
 /-- **The frame's words the handler reads beside `OpPre`'s**, at the entry and kept (outside
 `fw`): the pending counts' `RawVec` (`176(%rsp)`, the segment's `48`) and the fixups' (`488`, the
-segment's `24`), as the loop's prologue stores them. -/
+segment's `24`), and the program (`88`, `ExecError::new`'s site at 10501), as the loop's prologue
+stores them (directive 12, `movq %rax, 88(%rsp)`; 183 copies it to `128`). -/
 def ArithFrame (c : OpCtx) : Prop :=
   WordAt c.m0.dmem (c.R + 176#64) 8 (c.sa + 48#64).toNat ∧
-    WordAt c.m0.dmem (c.R + 488#64) 8 (c.sa + 24#64).toNat
+    WordAt c.m0.dmem (c.R + 488#64) 8 (c.sa + 24#64).toNat ∧
+    WordAt c.m0.dmem (c.R + 88#64) 8 c.prog
 
 /-- **The counts fit**: every cell's count (`(s.slot k).1`, its own or its overlay cell) is at
 least `j` below `2^32`, so `j` more bumps do not wrap the code's `u32`. -/

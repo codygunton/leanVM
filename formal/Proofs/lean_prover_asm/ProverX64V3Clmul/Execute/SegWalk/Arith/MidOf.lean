@@ -158,7 +158,7 @@ theorem mid_of_frame (H : OpPre c) (hF : ArithFrame c) {m : MachineData}
     align := H.align
     segW := h0 H.locals.seg (by decide) (by decide)
     pendW := word_kept HF hs hX (o := 176) (by decide) (by decide) (by decide) hF.1
-    fixW := word_kept HF hs hX (o := 488) (by decide) (by decide) (by decide) hF.2
+    fixW := word_kept HF hs hX (o := 488) (by decide) (by decide) (by decide) hF.2.1
     acLt := hac
     acW := hacW
     acW48 := hacW48
