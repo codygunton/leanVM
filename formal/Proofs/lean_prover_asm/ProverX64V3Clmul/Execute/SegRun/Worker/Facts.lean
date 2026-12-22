@@ -205,14 +205,15 @@ end
 /-- The frame's seeds' table (body offset 184, frame 192). -/
 abbrev Call.seedsA (c : Call T) : BitVec 64 := c.fr.base + 192#64
 
-/-- **The seeds' table `t`'s block `sb`**: hashbrown's static empty table (no block), or its
-allocated block. -/
-def SeedBlk (ctrl : BitVec 64) (t : RawTable Nat Cell) (sb : List Region) : Prop :=
-  (t.mask = 0 ∧ t.items = 0 ∧ sb = []) ∨ sb = [cellTableBlock ctrl t.mask]
+/-- **The seeds' table `t`'s block `sb`**: hashbrown's static empty table (its control bytes the
+static empty group, no block), or its allocated block. -/
+def SeedBlk [Kraken.Labels] (ctrl : BitVec 64) (t : RawTable Nat Cell) (sb : List Region) : Prop :=
+  (t.mask = 0 ∧ t.items = 0 ∧ ctrl = addrOf Args.emptyGroupLabel ∧ sb = []) ∨
+    sb = [cellTableBlock ctrl t.mask]
 
 /-- **The seeds' table's ghosts**: its mask (ghost 62), `growth_left` (63) and `items` (64) as
 `Prediction::args` returned them (`argsRes`), its block `sb`. -/
-structure SeedsG (g : Nat → BitVec 64) (t : RawTable Nat Cell) (sb : List Region) : Prop where
+structure SeedsG [Kraken.Labels] (g : Nat → BitVec 64) (t : RawTable Nat Cell) (sb : List Region) : Prop where
   mask : g 62 = BitVec.ofNat 64 t.mask
   growth : g 63 = BitVec.ofNat 64 t.growth
   items : g 64 = BitVec.ofNat 64 t.items
@@ -220,7 +221,7 @@ structure SeedsG (g : Nat → BitVec 64) (t : RawTable Nat Cell) (sb : List Regi
 
 /-- **The seeds' table at the frame holds `mp`**: `SeedTableAt` at frame 192, its control bytes ghost
 61, its ghosts `SeedsG`. -/
-structure SeedsAt (c : Call T) (g : Nat → BitVec 64) (t : RawTable Nat Cell)
+structure SeedsAt [Kraken.Labels] (c : Call T) (g : Nat → BitVec 64) (t : RawTable Nat Cell)
     (mp : Nat → Option Cell) (sb : List Region) (d : DataMem) : Prop where
   at' : SeedTableAt d c.seedsA (g 61) t mp
   g : SeedsG g t sb
