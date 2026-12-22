@@ -5,7 +5,8 @@ public import ProverX64V3Clmul.Hints.Contract
 public import ProverAsm.Model.Execute.Emit
 public import ProverAsm.Model.Execute.GPow
 public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteMem
-public import ProverX64V3Clmul.Execute.WalkMem.Plan
+public import ProverX64V3Clmul.Execute.WalkMem.Fields
+public import ProverX64V3Clmul.Execute.SegWalk.Callees
 public import ProverAsm.Runtime.HashTable
 public import ProverX64V3Clmul.Execute.WalkMem.Rows
 
@@ -111,8 +112,9 @@ structure MemFullAt (d : DataMem) (a : BitVec 64) (h : MemHdrs) (x : Mem GPow) :
 
 /-- **What `walk::<Mem>`'s representation keeps abstract**, with its frame laws:
 
-- `Shared d pl plan prog`: the plan at `pl` is `plan`, its program `prog`, reading only `reads`;
-  it gives the plan's layout (`PlanAt`) with each hint's and op's fields `HintAt`, `OpAt`;
+- `Shared d pl plan prog ph`: the plan at `pl` is `plan`, its program `prog`, its layout `ph`,
+  reading only `reads`; it gives the layout (`PlanAt`, each hint's and op's fields `hintFields`,
+  `opFields`) and the program's sites (`SitesAt`, which `ExecError::new` reads);
 - `Entries d e st`: the entries' slice `e` of a stream holds `st`'s entries, reading only `reads`
   and not the cursor;
 - `Held d rw la es ks hb`: the `RowSet` at `rw` holds the rows of the steps `es`, the `Vec<Lanes>`
@@ -120,14 +122,13 @@ structure MemFullAt (d : DataMem) (a : BitVec 64) (h : MemHdrs) (x : Mem GPow) :
   `Vec`'s 24 and `hb`, and moves with the `RowSet`'s bytes (`walk` takes the rows into its frame and
   puts them back). -/
 structure MemWalkKit where
-  Shared : DataMem → BitVec 64 → Plan → LeanIsaProgram → Prop
-  HintAt : DataMem → BitVec 64 → ProverAsm.Model.Execute.RHint → Prop
-  OpAt : DataMem → BitVec 64 → ProverAsm.Model.Execute.Op → Prop
+  Shared : DataMem → BitVec 64 → Plan → LeanIsaProgram → PlanHdr → Prop
   Entries : DataMem → BitVec 64 × Nat → ProverAsm.Model.Execute.Stream → Prop
   reads : BitVec 64 → Prop
-  shared_frame : ∀ d d' pl plan prog, Shared d pl plan prog →
-    (∀ p, reads p → d'.get? p = d.get? p) → Shared d' pl plan prog
-  shared_plan : ∀ d pl plan prog, Shared d pl plan prog → ∃ ph, PlanAt HintAt OpAt d pl ph plan
+  shared_frame : ∀ d d' pl plan prog ph, Shared d pl plan prog ph →
+    (∀ p, reads p → d'.get? p = d.get? p) → Shared d' pl plan prog ph
+  shared_plan : ∀ d pl plan prog ph, Shared d pl plan prog ph → PlanAt hintFields opFields d pl ph plan
+  shared_sites : ∀ d pl plan prog ph, Shared d pl plan prog ph → SegWalk.SitesAt d ph.program
   entries_frame : ∀ d d' e st, Entries d e st → (∀ p, reads p → d'.get? p = d.get? p) →
     Entries d' e st
   entries_next : ∀ d e st k, Entries d e st → Entries d e { st with next := k }
@@ -152,6 +153,15 @@ structure ObjsAt (K : MemWalkKit) (d : DataMem) (ma ra la : BitVec 64)
     VecHdrAt d la hk x.2.2.size ∧
     K.Held d (ra + 48#64) la es x.2.2 (rowSetBlocks rh ++ hk.block lanesBytes) ∧
     bl = hm.blocks x.1 ++ hs.block 40 ++ hc.block 4 ++ rowSetBlocks rh ++ hk.block lanesBytes
+
+/-- **The `Run` at `ra` with its parts taken**: empty streams and bytecode counts (`Vec`s of
+capacity `0`, dangling pointers `8` and `4`), an empty `RowSet`, the profile `None`: what the walk
+leaves there while it runs, and after an error. -/
+def RunTaken (d : DataMem) (ra : BitVec 64) : Prop :=
+  VecHdrAt d ra ⟨0, 8⟩ 0 ∧ VecHdrAt d (ra + 24#64) ⟨0, 4⟩ 0 ∧
+    RowSetAt d (ra + 48#64) (List.replicate 6 ⟨⟨0, 8⟩, []⟩) ∧
+    (∀ j < 6, WordAt d (ra + BitVec.ofNat 64 (72 + 32 * j)) 8 0) ∧
+    WordAt d (ra + 240#64) 8 (2 ^ 64 - 1)
 
 /-! ## The jump tables -/
 
@@ -196,13 +206,27 @@ def roData [Kraken.Labels] : List Region :=
   (List.range 3).map (fun t ↦ (addrOf (jtLabel t), 4 * jtSize t)) ++
     [(addrOf hintNamesLabel, 16), (addrOf hintNamesRelLabel, 64)]
 
+/-- **The links' table's static empty group**, where the table is empty (`mask = 0`, its control
+pointer at `696`): hashbrown's 16 `EMPTY` bytes, read-only data the runtime does not own, apart from
+its GOT slots and from the regions `rs`. -/
+def EmptyGroupOk [Kraken.Labels] (σ : RtState) (d : DataMem) (ma : BitVec 64) (rs : List Region) :
+    Prop :=
+  ∀ ctrl : BitVec 64, WordAt d (ma + 696#64) 8 ctrl.toNat → WordAt d (ma + 704#64) 8 0 →
+    NoWrap ctrl 16 ∧ BytesAt d ctrl (List.replicate 16 0xFF) ∧ NotOwned σ [(ctrl, 16)] ∧
+    GotApart ctrl 16 ∧ ∀ r ∈ rs, Apart ctrl 16 r.1 r.2
+
+/-- **The plan's hints are ones the code computes as the model does** (`hintWF`: the shifts in
+range). -/
+def PlanWF (plan : Plan) : Prop :=
+  ∀ pc l, plan.lists pc = some l → ∀ x ∈ l.hints, hintWF x.1
+
 /-- The regions a walk from `m` writes: the result, its objects and their blocks. -/
 def WalkW (m : MachineData) (bl : List Region) (p : BitVec 64) : Prop :=
   InRegions ([(reg m .rdi, walkResBytes), (reg m .rdx, memBytes), (reg m .rcx, runBytes),
     (reg m .r8, 24)] ++ bl) p
 
 /-- **`walk::<Mem>`'s precondition**, the runtime at `σ` with `S` bytes of stack for its callees:
-RDI the result's bytes, RSI the plan (`Shared`, program `prog`), RDX, RCX, R8 the objects
+RDI the result's bytes, RSI the plan (`Shared`, program `prog`, its hints `PlanWF`), RDX, RCX, R8 the objects
 (`ObjsAt`, owning the live blocks `bl`), R9 the stop; the module's constants (as the hints' callees
 ask them), `bounded_dlog`'s table (`tb` its blocks once built), the jump tables; what the walk writes (`WalkW`) is data
 memory apart from the stack, the runtime's memory, its GOT slots, the shared reads, the read-only
@@ -215,7 +239,12 @@ structure WalkMemPre [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : RtSt
   df : m.df = false
   align : (rspOf m).toNat % 16 = 8
   stop : StopAtE m.dmem (reg m .r9) stop
-  shared : K.Shared m.dmem (reg m .rsi) plan prog
+  shared : ∃ ph, K.Shared m.dmem (reg m .rsi) plan prog ph
+  planWF : PlanWF plan
+  empty : EmptyGroupOk σ m.dmem (reg m .rdx) ([(reg m .rdi, walkResBytes), (reg m .rdx, memBytes),
+    (reg m .rcx, runBytes), (reg m .r8, 24), (rspOf m - BitVec.ofNat 64 (S + walkFrame),
+      S + walkFrame + 8)] ++ bl) ∧ ∀ ctrl : BitVec 64, WordAt m.dmem (reg m .rdx + 696#64) 8 ctrl.toNat →
+    WordAt m.dmem (reg m .rdx + 704#64) 8 0 → OffTable tb [(ctrl, 16)]
   objs : ObjsAt K m.dmem (reg m .rdx) (reg m .rcx) (reg m .r8) x es bl
   live : BlocksLive σ m.dmem bl
   disj : Disjoint ([(reg m .rdi, walkResBytes), (reg m .rdx, memBytes), (reg m .rcx, runBytes),
@@ -237,8 +266,8 @@ goes to `σ'`, memory changing only in what the walk writes and `TABLE`'s memory
 own only blocks of `bl` (the ones the walk freed); the live blocks `bl` swapped for `bl'` and the
 error's `eb`, each new one handed out (or `TABLE`'s, which a hint may build). On `Ok(b)` (`-1`, then
 `b`) the objects hold the state `y` the model ends in, with the steps `walkEmits` appended, owning
-`bl'`; on an error (`ErrAt`, owning `eb`) the walk has freed the run's taken parts, and `bl'` are
-blocks of `bl` the objects keep. -/
+`bl'`; on an error (`ErrAt`, owning `eb`) the walk has freed the run's taken parts (`RunTaken`),
+and `bl'` are the blocks of the `Mem` and of the `Vec<Lanes>`, which the caller drops. -/
 def WalkMemPost [Kraken.Labels] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : RtState)
     (plan : Plan) (prog : LeanIsaProgram) (x : Mem GPow × Run × Array KeccakState)
     (es : List ProverAsm.Model.Trace.Emit) (stop : Stop) (bl : List Region)
@@ -254,7 +283,10 @@ def WalkMemPost [Kraken.Labels] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : 
             (es ++ walkEmits plan prog stop x.2.2 x.1 x.2.1) bl' ∧
           WordAt m'.dmem (reg m .rdi) 8 (2 ^ 64 - 1) ∧
           WordAt m'.dmem (reg m .rdi + 8#64) 1 (if b then 1 else 0)
-      | .error _ => ErrAt m'.dmem (reg m .rdi) eb ∧ ∀ b ∈ bl', b ∈ bl)
+      | .error _ => ErrAt m'.dmem (reg m .rdi) eb ∧ RunTaken m'.dmem (reg m .rcx) ∧
+          ∃ (hm : MemHdrs) (y : Mem GPow) (hk : VecHdr) (n : Nat),
+            MemFullAt m'.dmem (reg m .rdx) hm y ∧ VecHdrAt m'.dmem (reg m .r8) hk n ∧
+            bl' = hm.blocks y ++ hk.block lanesBytes)
 
 /-- **The contract of `walk::<Mem>`**, at its entry. -/
 def WalkMemSpec [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
