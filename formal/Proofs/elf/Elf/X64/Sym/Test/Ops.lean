@@ -768,4 +768,77 @@ example : ((exec [vins (w := .W128) (.vpalignr (X .mm3) (X .mm0) (X .mm1) (.int6
     (·.1.vreg .mm3)) = some (some [.lit 0x3344444444111111, .lit 0x6789abcdef333333]) := by
   decide +kernel
 
+/-- A shift by whole qwords moves the lanes as they are: the source lane expressions, no byte
+extracts and `or`s, for the normalizer to see through. -/
+def alnS : SState :=
+  ((init [] []).setVReg .mm0 [.var 0, .var 1, .var 2, .var 3]).setVReg .mm1 [.var 4, .var 5, .var 6, .var 7]
+
+example : ((exec [vins (.vpsrldq (Y .mm3) (Y .mm0) (.int64 8))] alnS).map (·.1.vreg .mm3)) =
+    some (some [.var 1, .lit 0, .var 3, .lit 0]) := by
+  decide +kernel
+
+example : ((exec [vins (w := .W128) (.vpsrldq (X .mm3) (X .mm0) (.int64 8))] alnS).map
+    (·.1.vreg .mm3)) = some (some [.var 1, .lit 0]) := by
+  decide +kernel
+
+example : ((exec [vins (.vpsrldq (Y .mm3) (Y .mm0) (.int64 16))] alnS).map (·.1.vreg .mm3)) =
+    some (some [.lit 0, .lit 0, .lit 0, .lit 0]) := by
+  decide +kernel
+
+/-- `VPALIGNR $8`: the high qword of each block of `src2`, then the low of `src1`. -/
+example : ((exec [vins (.vpalignr (Y .mm3) (Y .mm0) (Y .mm1) (.int64 8))] alnS).map
+    (·.1.vreg .mm3)) = some (some [.var 5, .var 0, .var 7, .var 2]) := by
+  decide +kernel
+
+example : ((exec [vins (.vpalignr (Y .mm3) (Y .mm0) (Y .mm1) (.int64 16))] alnS).map
+    (·.1.vreg .mm3)) = some (some [.var 0, .var 1, .var 2, .var 3]) := by
+  decide +kernel
+
+example : ((exec [vins (.vpalignr (Y .mm3) (Y .mm0) (Y .mm1) (.int64 24))] alnS).map
+    (·.1.vreg .mm3)) = some (some [.var 1, .lit 0, .var 3, .lit 0]) := by
+  decide +kernel
+
+example : ((exec [vins (.vpalignr (Y .mm3) (Y .mm0) (Y .mm1) (.int64 0))] alnS).map
+    (·.1.vreg .mm3)) = some (some [.var 4, .var 5, .var 6, .var 7]) := by
+  decide +kernel
+
+/-! ## `VPUNPCKLBW`, `VPUNPCKHBW`, `VPUNPCKLDQ` and `VPUNPCKHDQ` -/
+example : ((exec [vins (.vpunpckl .W8 (Y .mm3) (Y .mm0) (Y .mm1))] startLit).map (·.1.vreg .mm3)) =
+    some (some [.lit 0x228922ab22cd22ef, .lit 0x1101112311451167, .lit 0x664b665a66696678, .lit 0x550f551e552d553c]) := by
+  decide +kernel
+
+example : ((exec [vins (w := .W128) (.vpunpckl .W8 (X .mm3) (X .mm0) (X .mm1))] startLit).map
+    (·.1.vreg .mm3)) = some (some [.lit 0x228922ab22cd22ef, .lit 0x1101112311451167]) := by
+  decide +kernel
+
+example : ((exec [vins (.vpunpckh .W8 (Y .mm3) (Y .mm0) (Y .mm1))] startLit).map (·.1.vreg .mm3)) =
+    some (some [.lit 0x4476445444324410, .lit 0x33fe33dc33ba3398, .lit 0x8844883388228811, .lit 0x7788777777667755]) := by
+  decide +kernel
+
+example : ((exec [vins (w := .W128) (.vpunpckh .W8 (X .mm3) (X .mm0) (X .mm1))] startLit).map
+    (·.1.vreg .mm3)) = some (some [.lit 0x4476445444324410, .lit 0x33fe33dc33ba3398]) := by
+  decide +kernel
+
+example : ((exec [vins (.vpunpckl .W32 (Y .mm3) (Y .mm0) (Y .mm1))] startLit).map (·.1.vreg .mm3)) =
+    some (some [.lit 0x2222222289abcdef, .lit 0x1111111101234567, .lit 0x666666664b5a6978, .lit 0x555555550f1e2d3c]) := by
+  decide +kernel
+
+example : ((exec [vins (w := .W128) (.vpunpckl .W32 (X .mm3) (X .mm0) (X .mm1))] startLit).map
+    (·.1.vreg .mm3)) = some (some [.lit 0x2222222289abcdef, .lit 0x1111111101234567]) := by
+  decide +kernel
+
+example : ((exec [vins (.vpunpckh .W32 (Y .mm3) (Y .mm0) (Y .mm1))] startLit).map (·.1.vreg .mm3)) =
+    some (some [.lit 0x4444444476543210, .lit 0x33333333fedcba98, .lit 0x8888888844332211, .lit 0x7777777788776655]) := by
+  decide +kernel
+
+example : ((exec [vins (w := .W128) (.vpunpckh .W32 (X .mm3) (X .mm0) (X .mm1))] startLit).map
+    (·.1.vreg .mm3)) = some (some [.lit 0x4444444476543210, .lit 0x33333333fedcba98]) := by
+  decide +kernel
+
+/-- Dwords unpack as dword values of the source lanes: symbolic lanes give `dword` expressions. -/
+example : ((exec [vins (w := .W128) (.vpunpckl .W32 (X .mm3) (X .mm0) (X .mm1))] alnS).map
+    (·.1.vreg .mm3)) = some (some [join32 (dword [.var 0, .var 1] 0) (dword [.var 4, .var 5] 0),
+      join32 (dword [.var 0, .var 1] 1) (dword [.var 4, .var 5] 1)]) := by
+  decide +kernel
+
 end NativeRustcX64.Sym.Test.Ops

@@ -681,6 +681,48 @@ theorem vecOk_unpackW16 {w : AvxWidth} {high : Bool} {la lb r : List Sym}
   · exact eval_laneByte ha hs
   · exact eval_laneByte hb hs
 
+/-- `VPUNPCKLBW`'s and `VPUNPCKHBW`'s lanes. -/
+theorem vecOk_unpackW8 {w : AvxWidth} {high : Bool} {la lb r : List Sym}
+    {a b : BitVec w.bits} (hF : unpackLanes high .W8 (vlanes w) la lb = some r)
+    (ha : VecOk env la a) (hb : VecOk env lb b) (h : Width.W8.toLaneWidth.bits ≤ w.bits) :
+    VecOk env r (BitVec.unpack Width.W8.toLaneWidth high a b h) := by
+  simp only [unpackLanes, Option.some.injEq] at hF
+  subst hF
+  have hw128 : w.bits % 128 = 0 := by cases w <;> rfl
+  refine vecOk_assemble fun p hp => ?_
+  rw [BitVec.unpack, lane_ofLanes w .W8 _ h p (by simp only [LaneWidth.bits]; omega), unpackBByte]
+  simp only [LaneWidth.bits, beq_iff_eq, Nat.reduceDiv, Nat.reduceMul]
+  have hs : 8 * (16 * (p / 16) + (if high then 8 else 0) + p % 16 / 2) + 8 ≤ w.bits := by
+    cases high <;> simp only [Bool.false_eq_true, ↓reduceIte] <;> omega
+  by_cases h2 : p % 2 = 0
+  · simp only [h2, ↓reduceIte]
+    rw [eval_laneByte ha hs]
+  · simp only [h2, ↓reduceIte]
+    rw [eval_laneByte hb hs]
+
+/-- `VPUNPCKLDQ`'s and `VPUNPCKHDQ`'s lanes. -/
+theorem vecOk_unpackW32 {w : AvxWidth} {high : Bool} {la lb r : List Sym}
+    {a b : BitVec w.bits} (hF : unpackLanes high .W32 (vlanes w) la lb = some r)
+    (ha : VecOk env la a) (hb : VecOk env lb b) (h : Width.W32.toLaneWidth.bits ≤ w.bits) :
+    VecOk env r (BitVec.unpack Width.W32.toLaneWidth high a b h) := by
+  simp only [unpackLanes, Option.some.injEq] at hF
+  subst hF
+  have hw128 : w.bits % 128 = 0 := by cases w <;> rfl
+  have hk := bits_eq_lanes w
+  refine VecOk.ofDwords (vlanes w) hk fun i hi => ?_
+  rw [dw32_eq_lane, BitVec.unpack, lane_ofLanes w .W32 _ h i (by simp only [LaneWidth.bits]; omega),
+    unpackDWord]
+  simp only [LaneWidth.bits, beq_iff_eq, Nat.reduceDiv, Nat.reduceMul]
+  have hs : 32 * (4 * (i / 4) + (if high then 2 else 0) + i % 4 / 2) + 32 ≤ w.bits := by
+    cases high <;> simp only [Bool.false_eq_true, ↓reduceIte] <;> omega
+  by_cases h2 : i % 2 = 0
+  · simp only [h2, ↓reduceIte]
+    rw [← ha.dw32 hs] 
+    cases high <;> rfl
+  · simp only [h2, ↓reduceIte]
+    rw [← hb.dw32 hs]
+    cases high <;> rfl
+
 /-- `VPUNPCKLQDQ`'s and `VPUNPCKHQDQ`'s lanes. -/
 theorem vecOk_unpackLanes {w : AvxWidth} {high : Bool} {n : Width} {la lb r : List Sym}
     {a b : BitVec w.bits} (hF : unpackLanes high n (vlanes w) la lb = some r)
@@ -691,8 +733,14 @@ theorem vecOk_unpackLanes {w : AvxWidth} {high : Bool} {n : Width} {la lb r : Li
   by_cases h16 : n = .W16
   · subst h16
     exact vecOk_unpackW16 hF ha hb h
-  cases n <;> first | exact absurd rfl h16 | skip
-  all_goals simp only [unpackLanes, Option.some.injEq, reduceCtorEq] at hF
+  by_cases h8 : n = .W8
+  · subst h8
+    exact vecOk_unpackW8 hF ha hb h
+  by_cases h32 : n = .W32
+  · subst h32
+    exact vecOk_unpackW32 hF ha hb h
+  cases n <;> first | exact absurd rfl h16 | exact absurd rfl h8 | exact absurd rfl h32 | skip
+  all_goals simp only [unpackLanes, Option.some.injEq] at hF
   subst hF
   refine VecOk.mkLanes (vlanes w) hk fun i hi => ?_
   rw [lane64_eq_lane, BitVec.unpack, lane_ofLanes w .W64 _ _ i (lt_lanes hi)]
@@ -1119,12 +1167,65 @@ theorem lane8_alignBytes {w : AvxWidth} (hi lo : BitVec w.bits) (imm : BitVec 8)
   rw [BitVec.alignBytes, lane_ofLanes w .W8 _ (by cases w <;> decide) p
     (by simp only [LaneWidth.bits]; omega)]
 
+omit [Kraken.Labels] in
+/-- Qword `j` of `BitVec.alignBytes` by whole qwords. -/
+theorem lane64_alignBytes {w : AvxWidth} (hi lo : BitVec w.bits) (imm : BitVec 8) (h8 : imm.toNat % 8 = 0)
+    {j : Nat} (hj : 64 * j + 64 ≤ w.bits) :
+    lane64 (BitVec.alignBytes hi lo imm) j =
+      if j % 2 + imm.toNat / 8 < 2 then lane64 lo (2 * (j / 2) + (j % 2 + imm.toNat / 8))
+      else if j % 2 + imm.toNat / 8 < 4 then
+        lane64 hi (2 * (j / 2) + (j % 2 + imm.toNat / 8) - 2)
+      else 0 := by
+  have hw128 : w.bits % 128 = 0 := by cases w <;> rfl
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi'
+  have hb := lane8_alignBytes hi lo imm (p := 8 * j + i / 8) (by omega)
+  have hbit := congrArg (fun z => z.getLsbD (i % 8)) hb
+  simp only [BitVec.lane, BitVec.getLsbD_extractLsb', show i % 8 < 8 by omega, decide_true,
+    Bool.true_and] at hbit
+  rw [getLsbD_lane64, decide_eq_true hi', Bool.true_and,
+    show 64 * j + i = 8 * (8 * j + i / 8) + i % 8 by omega, hbit]
+  have e1 : (8 * j + i / 8) % 16 = 8 * (j % 2) + i / 8 := by omega
+  have e2 : (8 * j + i / 8) / 16 = j / 2 := by omega
+  rw [e1, e2]
+  by_cases h1 : j % 2 + imm.toNat / 8 < 2
+  · have h1' : 8 * (j % 2) + i / 8 + imm.toNat < 16 := by omega
+    simp only [h1, h1', ↓reduceIte, getLsbD_lane64, decide_eq_true hi', Bool.true_and]
+    rw [BitVec.getLsbD_extractLsb', decide_eq_true (by omega), Bool.true_and]
+    congr 1
+    omega
+  · by_cases h2 : j % 2 + imm.toNat / 8 < 4
+    · have h1' : ¬ 8 * (j % 2) + i / 8 + imm.toNat < 16 := by omega
+      have h2' : 8 * (j % 2) + i / 8 + imm.toNat < 32 := by omega
+      simp only [h1, h2, h1', h2', ↓reduceIte, getLsbD_lane64, decide_eq_true hi', Bool.true_and]
+      rw [BitVec.getLsbD_extractLsb', decide_eq_true (by omega), Bool.true_and]
+      congr 1
+      omega
+    · have h1' : ¬ 8 * (j % 2) + i / 8 + imm.toNat < 16 := by omega
+      have h2' : ¬ 8 * (j % 2) + i / 8 + imm.toNat < 32 := by omega
+      simp only [h1, h2, h1', h2', ↓reduceIte]
+      simp
+
 /-- `VPALIGNR`'s and `VPSRLDQ`'s lanes. -/
 theorem vecOk_alignB {w : AvxWidth} {lh ll : List Sym} {hi lo : BitVec w.bits}
     (hh : VecOk env lh hi) (hl : VecOk env ll lo) (imm : BitVec 8) :
     VecOk env (alignBLanes (vlanes w) lh ll imm.toNat) (BitVec.alignBytes hi lo imm) := by
   have hb := bits_eq_lanes w
   have hw128 : w.bits % 128 = 0 := by cases w <;> rfl
+  unfold alignBLanes
+  by_cases h8 : imm.toNat % 8 = 0
+  · simp only [h8, ↓reduceIte]
+    refine VecOk.mkLanes (vlanes w) hb fun j hj => ?_
+    rw [lane64_alignBytes hi lo imm h8 (by omega), alignQLane]
+    by_cases h1 : j % 2 + imm.toNat / 8 < 2
+    · simp only [h1, ↓reduceIte]
+      exact (hl (2 * (j / 2) + (j % 2 + imm.toNat / 8)) (by omega))
+    · by_cases h2 : j % 2 + imm.toNat / 8 < 4
+      · simp only [h1, h2, ↓reduceIte]
+        exact (hh (2 * (j / 2) + (j % 2 + imm.toNat / 8) - 2) (by omega))
+      · simp only [h1, h2, ↓reduceIte]
+        rfl
+  simp only [h8, ↓reduceIte]
   refine vecOk_assemble fun p hp => ?_
   rw [lane8_alignBytes hi lo imm hp, alignByteSym]
   by_cases h1 : p % 16 + imm.toNat < 16
