@@ -250,7 +250,7 @@ theorem fixups_cnt (hp : Placed code k) {rt : Runtime} {S Sw Sd Sa : Nat}
         ¬ InRange p poolBytes q → (∀ k < L, ¬ segReg fx k q) → m3.dmem.get? q = st2.data.dmem.get? q :=
       fun q hoff hm hns hnp hn ↦ (hpost.1 q (not_drainFrame hrspm hrdi2 hoff (hk2 q hm)
         (fun hw ↦ hns (wakeSt_stk hF hf.sd hw)) fun hc' ↦ hnp (counter_pool hc'))).2 hn
-    refine (fixups_join hp hf hc2 hpost.1 hrsp3).mono fun s4 ⟨hpc4, hrsp4, hrax4, hdf4, hk4, hs4, hpa4⟩ ↦ .inr ?_
+    refine (fixups_join hp hf hc2 hpost hrsp3).mono fun s4 ⟨hpc4, hrsp4, hrax4, hdf4, hk4, hs4, hpa4⟩ ↦ .inr ?_
     have r2 : RtReach T σ lines d σ' lines' m3.dmem :=
       (RtReach.of_kept hk2).trans (RtReach.of_rtStep hstep hk23) hLA hlv
     have hr : RtReach T σ lines d σ' lines' s4.data.dmem := r2.trans (RtReach.of_kept hk4) hLA hlv
@@ -340,13 +340,13 @@ theorem fixups_cnt (hp : Placed code k) {rt : Runtime} {S Sw Sd Sa : Nat}
           hf.pub.cellW.of_agree fun i hi ↦ hs2 _ ?_, hinv2, trivial, hdf2⟩
         · rw [hrspm]
           have hw : wakeSt R (Sd + drainFrame) (R - 8#64 - BitVec.ofNat 64 (Sd + drainFrame) +
-              BitVec.ofNat 64 i) := inRange_add (by unfold drainFrame; omega) hi
+              BitVec.ofNat 64 i) := inRange_add (by have := hf.sd; have := R.isLt; unfold drainFrame at *; omega) hi
           exact hk2 _ (hf.lowOk _ (wakeSt_stk hF hf.sd hw)).1
         · rintro (hs | hin)
           · exact hf.cellLow i hi hs
           · exact hf.pub.itCell (eq_of_inRange_one hin ▸ inRange_add (by decide) hi)
       have hj := hjob c ⟨hn0, Nat.le_refl _, hf.pub.w0⟩ σ lines st2.data
-        ⟨hpre, ⟨fun _ h ↦ nomatch h, fun _ h ↦ nomatch h⟩, hrt2, htls2, (fixupsOff hf hrspm).1⟩
+        ⟨hpre, ⟨fun _ h ↦ (nomatch h), fun _ h ↦ (nomatch h)⟩, hrt2, htls2, (fixupsOff hf hrspm).1⟩
       have e2 : st2 = ⟨st2.data, Kraken.label! finishFixupsTrampoline⟩ := by rw [← hpc2]
       have hj' : Eventually (step1 Host.exe) _ st2 := by rw [e2]; exact hj
       refine Eventually.bind hj' fun s3 h3 ↦ ?_
