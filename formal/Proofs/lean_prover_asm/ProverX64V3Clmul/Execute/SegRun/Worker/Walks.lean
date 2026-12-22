@@ -232,7 +232,7 @@ def σCall (B : Cut2) (S : SState) (res : List (Reg64 × Nat)) (resM : List (Nat
 callee's in `B`'s. -/
 def callEdge (A B : Cut2) (S : SState) (res : List (Reg64 × Nat))
     (resM clim : List (Nat × Nat × Nat)) : Bool :=
-  callOk2 (σCall B S res resM) res resM A B 15 S (limOf A) clim [] &&
+  callOk2 (σCall B S res resM) res resM A B 16 S (limOf A) clim [] &&
     (A.dirty ++ clim).all (covered (σCall B S res resM) (exOf res resM) A B)
 
 /-- The bytes `Prediction::own` writes: its result. -/
@@ -414,7 +414,7 @@ def argsRes : List (Nat × Nat × Nat) := [(0, 192, 61), (0, 200, 62), (0, 208, 
 def argsLim : List (Nat × Nat × Nat) := [(0, 192, 224)]
 
 theorem ok_preArgs :
-    callOk2 [] [] argsRes preArgs postArgs 15 wPreArgs.S0 lim0 argsLim [] = true ∧
+    callOk2 [] [] argsRes preArgs postArgs 16 wPreArgs.S0 lim0 argsLim [] = true ∧
     (preArgs.dirty ++ lim0 ++ argsLim).all (covered [] (exOf [] argsRes) preArgs postArgs) = true ∧
     wPreArgs.S0.reg .rsp = some (.ptr 0 0) ∧ wPreArgs.S0.reg .rdi = some (.ptr 0 192) ∧
     wPreArgs.S0.reg .rsi = some (.ptr 9 0) ∧ wPreArgs.S0.reg .rdx = some (.var 30) := by
