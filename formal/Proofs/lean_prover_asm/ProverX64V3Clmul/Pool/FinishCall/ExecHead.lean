@@ -22,10 +22,11 @@ sym_walk hB64 := run code jt headCuts 3706 (afterDiv hB.S1)
 
 public section
 
+/-- The registers the head keeps. -/
+@[expose] def headKeep : List Reg64 := [.rsi, .rdi, .rbp, .r8, .r9, .r10, .r11, .r12, .r13]
+
 theorem hA_eq : run code jt headCuts 3625 headS = some
-    [⟨[(cTopo, true)], hA.S0, .call ProverAsm.Runtime.topologyInitLabel 4447⟩,
-     ⟨[(cT0, true), (cTopo, false)], hA.S1,
-       .call "_RNvNtNtCskADBYZwJmSU_4core9panicking11panic_const23panic_const_div_by_zero" 5183⟩,
+    [⟨[(cTopo, true)], hA.S0, .at 4444⟩, ⟨[(cT0, true), (cTopo, false)], hA.S1, .at 5179⟩,
      ⟨[(cSmall, true), (cT0, false), (cTopo, false)], hA.S2, .stuck 3673⟩,
      ⟨[(cSmall, false), (cT0, false), (cTopo, false)], hA.S2, .stuck 3640⟩] := by
   rw [hA]; rfl
@@ -34,11 +35,21 @@ theorem hA_S2 : hA.S2.reg .rax = some LS ∧ hA.S2.reg .rcx = some tS ∧
     hA.S2.reg .rdx = some (.lit 0) ∧ hA.S2.reg .rsp = some (.ptr 0 8) ∧ hA.S2.mem = [] := by
   heavy_decide
 
+theorem aD1 : (afterDiv hA.S2).reg .rsp = some (.ptr 0 8) ∧ (afterDiv hA.S2).mem = [] ∧
+    keepsAll (afterDiv hA.S2) headKeep = true ∧ (afterDiv hA.S2).reg .rax = some (.var 0) ∧
+    (afterDiv hA.S2).reg .rdx = some (.var 1) := by
+  heavy_decide
+
 theorem hA64_eq : run code jt headCuts 3641 (afterDiv hA.S2) = some
     [⟨[], hA64.S0, .at 3674⟩] := by
   rw [hA64]
 
-theorem hA64_S0 : hA64.S0.reg .rsp = some (.ptr 0 8) ∧ hA64.S0.mem = [] := by heavy_decide
+theorem hA_keep : keepsAll hA.S2 headKeep = true := by heavy_decide
+
+theorem hA64_S0 : hA64.S0.reg .rsp = some (.ptr 0 8) ∧ hA64.S0.mem = [] ∧
+    hA64.S0.reg .rax = some (.var 0) ∧ hA64.S0.reg .rdx = some (.var 1) ∧
+    keepsAll hA64.S0 headKeep = true := by
+  heavy_decide
 
 theorem hB_eq : run code jt headCuts 3674 headS = some
     [⟨[(cSmall2, true)], hB.S0, .stuck 3711⟩, ⟨[(cSmall2, false)], hB.S1, .stuck 3705⟩] := by
@@ -62,22 +73,33 @@ theorem hB64_eq : run code jt headCuts 3706 (afterDiv hB.S1) = some
 
 /-- At `L581`: RBX the task count, R15 the width, the chain's first words. -/
 theorem hB32_S0 : hB32.S0.reg .rbx = some (.un .trunc .W32 (.var 0)) ∧
-    hB32.S0.reg .r15 = some wS ∧ hB32.S0.reg .rsp = some (.ptr 0 8) ∧ hB32.S0.mem = chainA := by
+    hB32.S0.reg .r15 = some wS ∧ hB32.S0.reg .rsp = some (.ptr 0 8) ∧ hB32.S0.mem = chainA ∧
+    keepsAll hB32.S0 headKeep = true := by
   heavy_decide
 
 theorem hB64_S0 : hB64.S0.reg .rbx = some (.var 0) ∧
-    hB64.S0.reg .r15 = some wS ∧ hB64.S0.reg .rsp = some (.ptr 0 8) ∧ hB64.S0.mem = chainA := by
+    hB64.S0.reg .r15 = some wS ∧ hB64.S0.reg .rsp = some (.ptr 0 8) ∧ hB64.S0.mem = chainA ∧
+    keepsAll hB64.S0 headKeep = true := by
+  heavy_decide
+
+/-- The `div`s. -/
+theorem div1_32 : Execute.SegmentsRun.code[3673]? = some (divDir .W32 .rcx) := by
+  heavy_decide
+theorem div1_64 : Execute.SegmentsRun.code[3640]? = some (divDir .W64 .rcx) := by
+  heavy_decide
+theorem div2_32 : Execute.SegmentsRun.code[3711]? = some (divDir .W32 .r15) := by
+  heavy_decide
+theorem div2_64 : Execute.SegmentsRun.code[3705]? = some (divDir .W64 .r15) := by
   heavy_decide
 
 theorem hC_eq : run code jt headCuts 3713 headS = some
-    [⟨[(cIn, true)], hC.S0, .call "_RNvNtCskADBYZwJmSU_4core9panicking9panic_fmt" 5190⟩,
-     ⟨[(cTopo, true), (cIn, false)], hC.S1, .call ProverAsm.Runtime.topologyInitLabel 4451⟩,
-     ⟨[(cTopo, false), (cIn, false)], hC.S2, .at 3728⟩] := by
+    [⟨[(cIn, true)], hC.S0, .at 5184⟩, ⟨[(cTopo, true), (cIn, false)], hC.S1, .at 4448⟩,
+     ⟨[(cTopo, false), (cIn, false)], hC.S1, .at 3728⟩] := by
   rw [hC]; rfl
 
 /-- At `L583`: the chain's last words, `IN_TASK` set, the registers but RAX kept. -/
-theorem hC_S2 : hC.S2.reg .rsp = some (.ptr 0 8) ∧ hC.S2.mem = chainB ∧
-    keepsAll hC.S2 [.rbx, .rcx, .rdx, .rsi, .rdi, .rbp, .r8, .r9, .r10, .r11, .r12, .r13, .r14,
+theorem hC_S2 : hC.S1.reg .rsp = some (.ptr 0 8) ∧ hC.S1.mem = chainB ∧
+    keepsAll hC.S1 [.rbx, .rcx, .rdx, .rsi, .rdi, .rbp, .r8, .r9, .r10, .r11, .r12, .r13, .r14,
       .r15] = true := by
   heavy_decide
 

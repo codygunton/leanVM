@@ -41,8 +41,12 @@ def jt : List (Nat × Nat) :=
     (3841, 3847), (4195, 4200), (4199, 3772), (4203, 4196), (4206, 4196), (4211, 4196),
     (4219, 4196)]
 
+/-- The blocks that call a stop entry or a `OnceLock`'s setup, which the walks stop at: under the
+cut's facts none is reached. -/
+def stopBlocks : List Nat := [4444, 4448, 4456, 4460, 4468, 5099, 5111, 5179, 5184]
+
 /-- The head's cuts: `L578`, `L581`, `L583`. -/
-def headCuts : List Nat := [3674, 3713, 3728]
+def headCuts : List Nat := [3674, 3713, 3728] ++ stopBlocks
 
 /-- The frame (RSP at its offset 8), `TOPOLOGY` and the `IN_TASK` byte. -/
 def headS : SState :=

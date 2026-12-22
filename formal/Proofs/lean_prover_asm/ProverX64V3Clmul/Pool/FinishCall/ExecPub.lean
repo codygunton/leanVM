@@ -36,7 +36,7 @@ open ProverAsm.Runtime (topologyLabel poolLabel globalPanicCountLabel)
 @[expose] public section
 
 /-- The publication's cuts. -/
-def pubCuts : List Nat := [3738, 3750, 3755, 3772, 3839, 4191, 4196, 4200]
+def pubCuts : List Nat := [3738, 3750, 3755, 3772, 3839, 4191, 4196, 4200] ++ stopBlocks
 
 /-- The frame, `TOPOLOGY`, `POOL`, `GLOBAL_PANIC_COUNT` and the pool. -/
 def pubS : SState :=
@@ -85,9 +85,8 @@ def cPool : SBool := (SBool.cmp .eq .W32 (.bin .and .W32 (.load 2 8 4) (.load 2 
 
 theorem pA_eq : run code jt pubCuts 3728 pubS = some
     [⟨[(cN2, true)], pA.S0, .at 3839⟩, ⟨[(cT1, true), (cN2, false)], pA.S1, .at 3839⟩,
-     ⟨[(cPool, true), (cT1, false), (cN2, false)], pA.S2,
-       .call ProverAsm.Runtime.poolInitLabel 4459⟩,
-     ⟨[(cPool, false), (cT1, false), (cN2, false)], pA.S3, .at 3738⟩] := by
+     ⟨[(cPool, true), (cT1, false), (cN2, false)], pA.S2, .at 4456⟩,
+     ⟨[(cPool, false), (cT1, false), (cN2, false)], pA.S2, .at 3738⟩] := by
   rw [pA]; rfl
 
 theorem pA_S : pA.S0.reg .rsp = some (.ptr 0 8) ∧ pA.S0.mem = [] ∧
@@ -96,8 +95,8 @@ theorem pA_S : pA.S0.reg .rsp = some (.ptr 0 8) ∧ pA.S0.mem = [] ∧
     pA.S1.reg .rsp = some (.ptr 0 8) ∧ pA.S1.mem = [] ∧
     keepsAll pA.S1 [.rbx, .rcx, .rdx, .rsi, .rdi, .rbp, .r8, .r9, .r10, .r11, .r12, .r13, .r14,
       .r15] = true ∧
-    pA.S3.reg .rsp = some (.ptr 0 8) ∧ pA.S3.mem = [] ∧
-    keepsAll pA.S3 [.rbx, .rcx, .rdx, .rsi, .rdi, .rbp, .r8, .r9, .r10, .r11, .r12, .r13, .r14,
+    pA.S2.reg .rsp = some (.ptr 0 8) ∧ pA.S2.mem = [] ∧
+    keepsAll pA.S2 [.rbx, .rcx, .rdx, .rsi, .rdi, .rbp, .r8, .r9, .r10, .r11, .r12, .r13, .r14,
       .r15] = true := by
   heavy_decide
 
@@ -109,18 +108,14 @@ def cGpc : SBool :=
     (.bin .shl .W64 (.load 3 0 8) (.lit 1))) (.lit 0)).not
 
 theorem pB_eq : run code jt pubCuts 3738 pubS = some
-    [⟨[(cGpc, true), (cLock, true)], pB.S0,
-       .call "_RNvNtNtCs8ZKwes1zzDd_3std9panicking11panic_count17is_zero_slow_path" 4471⟩,
-     ⟨[(cGpc, false), (cLock, true)], pB.S1, .at 3750⟩,
-     ⟨[(cLock, false)], pB.S2,
-       .call "_RNvMNtNtNtNtCs8ZKwes1zzDd_3std3sys4sync5mutex5futexNtB2_5Mutex14lock_contended"
-         4464⟩] := by
+    [⟨[(cGpc, true), (cLock, true)], pB.S0, .at 4468⟩, ⟨[(cGpc, false), (cLock, true)], pB.S0, .at 3750⟩,
+     ⟨[(cLock, false)], pB.S1, .at 4460⟩] := by
   rw [pB]; rfl
 
 /-- The lock taken; RBP the pool; the frame's `80` the lock's address. -/
-theorem pB_S1 : pB.S1.reg .rsp = some (.ptr 0 8) ∧ pB.S1.reg .rbp = some (.load 2 0 8) ∧
-    pB.S1.mem = [⟨4, 536, 4, .lit 1⟩, ⟨0, 88, 8, .bin .add .W64 (.load 2 0 8) (.lit 536)⟩] ∧
-    keepsAll pB.S1 [.rbx, .rdx, .rsi, .rdi, .r8, .r9, .r10, .r11, .r12, .r14, .r15] = true := by
+theorem pB_S0 : pB.S0.reg .rsp = some (.ptr 0 8) ∧ pB.S0.reg .rbp = some (.load 2 0 8) ∧
+    pB.S0.mem = [⟨4, 536, 4, .lit 1⟩, ⟨0, 88, 8, .bin .add .W64 (.load 2 0 8) (.lit 536)⟩] ∧
+    keepsAll pB.S0 [.rbx, .rdx, .rsi, .rdi, .r8, .r9, .r10, .r11, .r12, .r14, .r15] = true := by
   heavy_decide
 
 /-- The lock poisoned. -/
@@ -129,13 +124,12 @@ def cPoison : SBool :=
     (.un (.zext .W8) .W32 (.load 4 540 1))) (.lit 0)).not
 
 theorem pC_eq : run code jt pubCuts 3750 pubR = some
-    [⟨[(cPoison, true)], pC.S0, .call "_RNvNtCskADBYZwJmSU_4core6result13unwrap_failed" 5110⟩,
-     ⟨[(cPoison, false)], pC.S1, .at 3755⟩] := by
+    [⟨[(cPoison, true)], pC.S0, .at 5099⟩, ⟨[(cPoison, false)], pC.S0, .at 3755⟩] := by
   rw [pC]; rfl
 
-theorem pC_S1 : pC.S1.reg .rsp = some (.ptr 0 8) ∧ pC.S1.reg .rbp = some (.ptr 4 0) ∧
-    pC.S1.mem = [] ∧
-    keepsAll pC.S1 [.rbx, .rcx, .rdx, .rsi, .rdi, .r8, .r9, .r10, .r11, .r12, .r14, .r15] =
+theorem pC_S1 : pC.S0.reg .rsp = some (.ptr 0 8) ∧ pC.S0.reg .rbp = some (.ptr 4 0) ∧
+    pC.S0.mem = [] ∧
+    keepsAll pC.S0 [.rbx, .rcx, .rdx, .rsi, .rdi, .r8, .r9, .r10, .r11, .r12, .r14, .r15] =
       true := by
   heavy_decide
 
@@ -149,8 +143,7 @@ def wBytes : Sym :=
 def cMany : SBool := (SBool.cmp .eq .W64 wBytes (.lit 24)).not
 
 theorem pD_eq : run code jt pubCuts 3755 pubR = some
-    [⟨[(cW0, true)], pD.S0,
-       .call "_RNvNtNtCskADBYZwJmSU_4core5slice5index16slice_index_fail" 5118⟩,
+    [⟨[(cW0, true)], pD.S0, .at 5111⟩,
      ⟨[(cMany, true), (cW0, false)], pD.S1, .at 4191⟩,
      ⟨[(cMany, false), (cW0, false)], pD.S1, .at 3772⟩] := by
   rw [pD]; rfl
