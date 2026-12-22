@@ -58,7 +58,7 @@ theorem newHdrA_eval {P : BitVec 64} {n : Nat} (hp : env.load 0 1600 8 = P)
     (hbx : env.regs .rbx = BitVec.ofNat 64 n) :
     newHdrA.eval env = P + BitVec.ofNat 64 (24 * n) + BitVec.ofInt 64 0 := by
   simp only [newHdrA, Sym.eval, BinOp.apply, low_W64, ext_W64, hp, hbx]
-  rw [ofNat_24, show BitVec.ofInt 64 0 = 0 by decide,
+  rw [Set.ofNat_24, show BitVec.ofInt 64 0 = 0 by decide,
     show BitVec.ofNat 64 2 = 2 from rfl, show BitVec.ofNat 64 8 = 8 from rfl]
   ring
 
