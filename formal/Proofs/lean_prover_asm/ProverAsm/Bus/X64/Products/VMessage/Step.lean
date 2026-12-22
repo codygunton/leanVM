@@ -13,7 +13,8 @@ aliases and the bounds follow (`blk_alias`, `blk_bounds`); the ghosts' facts (`F
 accumulators (`AccInv`).
 
 `bstep`: a walk with one leaf at the next cut, its edge and facts checked, keeps `PB`, the
-accumulators the same (`accKeep`) or increased by `formula`'s products (`accNew`, `accHas`).
+accumulators the same (`accKeep`, `bstepK`) or increased by `formula`'s products (`accNew`,
+`accHas`, `bstepN`). `BStep.trans` chains the steps.
 -/
 
 namespace ProverAsm.Bus.X64.Products.VMessage
@@ -55,50 +56,29 @@ def accHas (F' : List (Nat × Fact At)) : Bool :=
   (List.range 4).all fun k => (List.range 3).all fun c => (List.range 4).all fun w =>
     (ghostOf F' (.acc k c w)).isSome
 
+/-- `Q` survives a step of the block: the ghosts below `400` kept, the memory outside the dirty
+ranges the same. -/
+def QKeep [Host] (k : Nat) (Q : (Nat → BitVec 64) → MachineData → Prop) : Prop :=
+  ∀ g g' d d', (∀ j < 400, g' j = g j) → SameOutside d.dmem d'.dmem (InLim (k0.envAt k g d) dirtyB) →
+    Q g d → Q g' d'
+
+/-- Under `Q`, the `eq` factors' words (region 8) are `e`'s limbs. -/
+def LoadsOk [Host] (k : Nat) (Q : (Nat → BitVec 64) → MachineData → Prop)
+    (G : ProverAsm.Model.Gkr.Vertical.Group) (e : Fin 8 → E) : Prop :=
+  ∀ g d, Q g d → ∀ r off q, (arith 8 G e).load r off = some q →
+    (k0.envAt k g d).load r off 8 = lwk q.2.1 ((arith 8 G e).val q.1 q.2.2)
+
+/-- A step of the block, from `A` to `B` with the accumulators' sums `S` to `S'`. -/
+def BStep [Host] (k : Nat) (m0 : MachineData) (Out : BitVec 64 → Prop)
+    (Q : (Nat → BitVec 64) → MachineData → Prop) (G : ProverAsm.Model.Gkr.Vertical.Group) (e : Fin 8 → E)
+    (A B : Cut2) (F F' : List (Nat × Fact At)) (S S' : Nat → E) : Prop :=
+  ∀ g st, At2 k m0 48 Out (fun _ _ => False) A (PB Q G e F S) g st →
+    Eventually (step1 Host.exe) (fun st' => ∃ g', (∀ j < 400, g' j = g j) ∧
+      At2 k m0 48 Out (fun _ _ => False) B (PB Q G e F' S') g' st') st
+
 end
 
 public section
-
-theorem gOf_of_lookup_none [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {j : Nat}
-    (h : σ.lookup j = none) : gOf σ env j = env.vars j := by
-  simp [gOf, sv, h, Sym.eval]
-
-/-- The ghosts `σAt` gives are from `fresh` on. -/
-theorem σAt_keys {S : SState} {B : Cut2} {fresh : Nat} :
-    ∀ q ∈ σAt S B fresh, fresh ≤ q.1 := by
-  intro q hq
-  simp only [σAt, List.mem_append, List.mem_filterMap, List.mem_flatMap] at hq
-  rcases hq with (⟨p, -, h⟩ | ⟨p, -, x, -, h⟩) | ⟨w, -, h⟩
-  · split at h
-    · split at h
-      · obtain ⟨v, -, rfl⟩ := Option.map_eq_some_iff.mp h
-        assumption
-      · cases h
-    · cases h
-  · split at h
-    · split at h
-      · cases h; assumption
-      · cases h
-    · cases h
-  · split at h
-    · split at h
-      · split at h
-        · cases h; assumption
-        · cases h
-      · cases h
-    · cases h
-
-theorem lookup_none_of_keys {σ : List (Nat × Sym)} {fresh j : Nat} (hk : ∀ q ∈ σ, fresh ≤ q.1)
-    (hj : j < fresh) : σ.lookup j = none := by
-  induction σ with
-  | nil => rfl
-  | cons q σ ih =>
-    obtain ⟨a, s⟩ := q
-    have ha : (j == a) = false := by
-      have := hk (a, s) List.mem_cons_self
-      simp only [beq_eq_false_iff_ne]; omega
-    simp only [List.lookup, ha]
-    exact ih fun q hq => hk q (List.mem_cons_of_mem _ hq)
 
 /-- **The accumulators kept.** -/
 theorem accInv_keep [Kraken.Labels] {σ : List (Nat × Sym)} {F F' : List (Nat × Fact At)} {env : Env}
@@ -113,7 +93,7 @@ theorem accInv_keep [Kraken.Labels] {σ : List (Nat × Sym)} {F F' : List (Nat �
     obtain ⟨he, hs⟩ := this k hk c hc w hw
     split at hs
     · rename_i j hj
-      exact ⟨j, hj, he ▸ hj, gOf_of_lookup_none (Option.isNone_iff_eq_none.mp hs)⟩
+      exact ⟨j, hj, he ▸ hj, gOf_none (Option.isNone_iff_eq_none.mp hs)⟩
     · cases hs
   obtain ⟨j0, j1, j2, j3, e0, e1, e2, e3, hv⟩ := hI k hk c hc
   obtain ⟨n0, f0, d0, v0⟩ := get 0 (by decide)
@@ -123,6 +103,18 @@ theorem accInv_keep [Kraken.Labels] {σ : List (Nat × Sym)} {F F' : List (Nat �
   rw [e0] at d0; rw [e1] at d1; rw [e2] at d2; rw [e3] at d3
   cases d0; cases d1; cases d2; cases d3
   exact ⟨j0, j1, j2, j3, f0, f1, f2, f3, by rw [v0, v1, v2, v3]; exact hv⟩
+
+theorem accNew_sound {σ : List (Nat × Sym)} {F' : List (Nat × Fact At)} (h : accNew σ F' = true) :
+    ∀ q ∈ F', ∀ k c w, q.2 = .acc k c w → (σ.lookup q.1).isSome := by
+  intro q hq k c w he
+  have := List.all_eq_true.mp h q hq
+  rw [he] at this
+  exact this
+
+theorem accHas_sound {F' : List (Nat × Fact At)} (h : accHas F' = true) :
+    ∀ k < 4, ∀ c < 3, ∀ w < 4, (ghostOf F' (.acc k c w)).isSome := by
+  simp only [accHas, List.all_eq_true, List.mem_range] at h
+  exact h
 
 section
 variable [Host] {k : Nat}
@@ -139,6 +131,20 @@ theorem blk_base {c : Cut2} (hc : c.rs = blockRs) (g : Nat → BitVec 64) (d : M
   have : (c.envAt k g d).regions[r]? = some (g p.1, p.2) := by
     rw [blk_regions hc, List.getElem?_map, hr]; rfl
   exact Env.base_eq this
+
+/-- A block cut's loads are `k0`'s. -/
+theorem blk_load {c : Cut2} (hc : c.rs = blockRs) (g : Nat → BitVec 64) (d : MachineData) (r off n : Nat) :
+    (c.envAt k g d).load r off n = (k0.envAt k g d).load r off n := by
+  unfold Env.load Env.base
+  rw [blk_regions hc, blk_regions (c := k0) rfl]
+  rfl
+
+/-- A block cut's dirty bytes are `k0`'s. -/
+theorem blk_inLim {c : Cut2} (hc : c.rs = blockRs) (g : Nat → BitVec 64) (d : MachineData) :
+    InLim (c.envAt k g d) dirtyB = InLim (k0.envAt k g d) dirtyB := by
+  funext a
+  unfold InLim
+  rw [blk_regions hc, blk_regions (c := k0) rfl]
 
 /-- The block cuts' aliases. -/
 theorem blk_alias {c : Cut2} (hc : c.rs = blockRs)
@@ -190,11 +196,7 @@ theorem bstep (hp : Placed ProverX64V3Clmul.Bus.MessageClosure0.code k) {m0 : Ma
     (hAd : A.dirty = dirtyB) (hBd : B.dirty = dirtyB)
     (hBa : B.aliases = [(.ptr 6 (-8), 7, 0), (.bin .add .W64 (.var 33) (.var 34), 8, 0)])
     (hBb : B.bounds = alignE)
-    (hQ : ∀ g g' d d', (∀ j < 400, g' j = g j) →
-      SameOutside d.dmem d'.dmem (InLim (A.envAt k g d) dirtyB) → Q g d → Q g' d')
-    (hload : ∀ g d, Q g d → ∀ r off q, (arith 8 G e).load r off = some q →
-      (A.envAt k g d).load r off 8 = lwk q.2.1 ((arith 8 G e).val q.1 q.2.2))
-    {F F' : List (Nat × Fact At)} {S S' : Nat → E} {spec : Nat → Nat → Nat → List (TermD (Lf At))}
+    (hQ : QKeep k Q) (hload : LoadsOk k Q G e) {F F' : List (Nat × Fact At)} {S S' : Nat → E} {spec : Nat → Nat → Nat → List (TermD (Lf At))}
     {lf : Leaf} {fresh : Nat} (hfresh : 400 ≤ fresh)
     (hw : run ProverX64V3Clmul.Bus.MessageClosure0.code VMessage.jt [B.i] A.i A.S = some [lf])
     (hstop : lf.stop = .at B.i)
@@ -214,7 +216,7 @@ theorem bstep (hp : Placed ProverX64V3Clmul.Bus.MessageClosure0.code k) {m0 : Ma
   set σ := σAt lf.S B fresh
   set env := A.envAt k g st.data
   have hlow : ∀ j < 400, gOf σ env j = g j := fun j hj =>
-    gOf_of_lookup_none (lookup_none_of_keys (fun q hq => le_trans hfresh (σAt_keys q hq)) hj)
+    gOf_none (lookup_none_of_keys (fun q hq => le_trans hfresh (σAt_keys q hq)) hj)
   have hg' : BlkG (gOf σ env) := by
     obtain ⟨a, b, c, d, f⟩ := hg
     refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> simp only [hlow _ (by decide : (22 : Nat) < 400), hlow _ (by decide : (21 : Nat) < 400),
@@ -232,10 +234,12 @@ theorem bstep (hp : Placed ProverX64V3Clmul.Bus.MessageClosure0.code k) {m0 : Ma
       hlow _ (by decide : (19 : Nat) < 400), hlow _ (by decide : (20 : Nat) < 400),
       hlow _ (by decide : (21 : Nat) < 400), hlow _ (by decide : (22 : Nat) < 400),
       hlow _ (by decide : (35 : Nat) < 400)]
-  have hl := hload g st.data hq
+  have hl : ∀ r off q, (arith 8 G e).load r off = some q →
+      env.load r off 8 = lwk q.2.1 ((arith 8 G e).val q.1 q.2.2) := fun r off q h => by
+    rw [blk_load hAr]; exact hload g st.data hq r off q h
   refine .done _ ⟨_, hlow, hA.next hm hpc hok (fresh2_none (by rw [hBr]; decide))
     (blk_alias hBr hBa hg' _) (blk_bounds hBr hBb hg' _) (fun a h => ?_)
-    ⟨hQ g _ st.data st'.data hlow hso hq, hg',
+    ⟨hQ g _ st.data st'.data hlow (blk_inLim hAr g st.data ▸ hso) hq, hg',
       factsOk_inv (arith_ok 8 G e) ((factsOk_arith G e σ F F' spec).trans hf) hF hl, hacc env hF hI hl⟩⟩
   rcases h with h | h
   · left
@@ -245,6 +249,50 @@ theorem bstep (hp : Placed ProverX64V3Clmul.Bus.MessageClosure0.code k) {m0 : Ma
     rcases List.mem_append.mp hq' with hq' | hq' <;>
       exact ⟨q, hq', b, sz, by rw [hreg]; exact hb, h1, h2⟩
   · exact h.elim
+
+/-- **A step of the block keeping the accumulators.** -/
+theorem bstepK (hp : Placed ProverX64V3Clmul.Bus.MessageClosure0.code k) {m0 : MachineData}
+    {Out : BitVec 64 → Prop} {Q : (Nat → BitVec 64) → MachineData → Prop}
+    {G : ProverAsm.Model.Gkr.Vertical.Group} {e : Fin 8 → E} {A B : Cut2} (hAr : A.rs = blockRs)
+    (hBr : B.rs = blockRs) (hAd : A.dirty = dirtyB) (hBd : B.dirty = dirtyB)
+    (hBa : B.aliases = [(.ptr 6 (-8), 7, 0), (.bin .add .W64 (.var 33) (.var 34), 8, 0)])
+    (hBb : B.bounds = alignE) (hQ : QKeep k Q) (hload : LoadsOk k Q G e)
+    {F F' : List (Nat × Fact At)} {S : Nat → E} {lf : Leaf} {fresh : Nat} (hfresh : 400 ≤ fresh)
+    (hw : run ProverX64V3Clmul.Bus.MessageClosure0.code VMessage.jt [B.i] A.i A.S = some [lf])
+    (hstop : lf.stop = .at B.i)
+    (hok : edgeOk2 (σAt lf.S B fresh) A B 9 lf.S dirtyB = true)
+    (hf : factsOk Rz (σAt lf.S B fresh) F F' (fun _ _ _ => []) = true)
+    (hk : accKeep (σAt lf.S B fresh) F F' = true) : BStep k m0 Out Q G e A B F F' S S :=
+  fun _ _ hA => bstep hp hAr hBr hAd hBd hBa hBb hQ hload hfresh hw hstop hok hf
+    (fun _ _ hI _ => accInv_keep hI hk) hA
+
+/-- **A step of the block adding `formula`'s products to the accumulators.** -/
+theorem bstepN (hp : Placed ProverX64V3Clmul.Bus.MessageClosure0.code k) {m0 : MachineData}
+    {Out : BitVec 64 → Prop} {Q : (Nat → BitVec 64) → MachineData → Prop}
+    {G : ProverAsm.Model.Gkr.Vertical.Group} {e : Fin 8 → E} {A B : Cut2} (hAr : A.rs = blockRs)
+    (hBr : B.rs = blockRs) (hAd : A.dirty = dirtyB) (hBd : B.dirty = dirtyB)
+    (hBa : B.aliases = [(.ptr 6 (-8), 7, 0), (.bin .add .W64 (.var 33) (.var 34), 8, 0)])
+    (hBb : B.bounds = alignE) (hQ : QKeep k Q) (hload : LoadsOk k Q G e)
+    {F F' : List (Nat × Fact At)} {S : Nat → E} {formula : Nat → List (List At × List At)} {lf : Leaf}
+    {fresh : Nat} (hfresh : 400 ≤ fresh)
+    (hw : run ProverX64V3Clmul.Bus.MessageClosure0.code VMessage.jt [B.i] A.i A.S = some [lf])
+    (hstop : lf.stop = .at B.i)
+    (hok : edgeOk2 (σAt lf.S B fresh) A B 9 lf.S dirtyB = true)
+    (hf : factsOk Rz (σAt lf.S B fresh) F F' (mulSumSpec Rz formula) = true)
+    (hn : accNew (σAt lf.S B fresh) F' = true) (hh : accHas F' = true) :
+    BStep k m0 Out Q G e A B F F' S (fun j => S j + mulSumVal (arith 8 G e) formula j) :=
+  fun _ _ hA => bstep hp hAr hBr hAd hBd hBa hBb hQ hload hfresh hw hstop hok hf
+    (fun _ hF hI hl => accInv_step (arith_ok 8 G e)
+      (by rw [factsOk_arith, mulSumSpec_arith]; exact hf) hF hl hI (accNew_sound hn) (accHas_sound hh)) hA
+
+/-- Two steps of the block. -/
+theorem BStep.trans {m0 : MachineData} {Out : BitVec 64 → Prop} {Q : (Nat → BitVec 64) → MachineData → Prop}
+    {G : ProverAsm.Model.Gkr.Vertical.Group} {e : Fin 8 → E} {A B C : Cut2} {F F' F'' : List (Nat × Fact At)}
+    {S S' S'' : Nat → E} (h1 : BStep k m0 Out Q G e A B F F' S S') (h2 : BStep k m0 Out Q G e B C F' F'' S' S'') :
+    BStep k m0 Out Q G e A C F F'' S S'' := fun g st hA =>
+  Eventually.bind (h1 g st hA) fun _ ⟨g', hl, hB⟩ =>
+    Eventually.mono (h2 g' _ hB) fun _ ⟨g'', hl', hC⟩ =>
+      ⟨g'', fun j hj => (hl' j hj).trans (hl j hj), hC⟩
 
 end
 
