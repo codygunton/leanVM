@@ -113,9 +113,6 @@ theorem wordNe_eval [Kraken.Labels] {env : Env} {v : Nat}
 
 end
 
-theorem nw656 {t : Nat} (h : t + 664 ≤ 18446744073709551616) : t + (giantOff + 8) ≤ 2 ^ 64 := by
-  simp only [giantOff]; omega
-
 /-! ## Numbers
 
 The closure's stack (`Sc + closureFrame` bytes below RSP `r0 - 48 - j`, `j ≤ onceFrame`), the slot
@@ -140,7 +137,7 @@ theorem stack_data_num {r0 j Sc : Nat} (hT : Sc + 1536 ≤ r0) (hj : j ≤ 112) 
 which reaches the maximum recursion depth. -/
 theorem stack_table_num {r0 j a t : Nat} (hT : a + 160 ≤ r0) (hj : j ≤ 112)
     (hTap : t + 664 ≤ r0 - (a + 160) ∨ r0 + 8 ≤ t) :
-    r0 - 48 - j - a + (a + 8) ≤ t ∨ t + 656 ≤ r0 - 48 - j - a := by
+    r0 - 48 - j - a + (a + 8) ≤ t ∨ t + 664 ≤ r0 - 48 - j - a := by
   omega
 
 theorem sub_sub_self64 (x y : BitVec 64) : x - (x - y) = y := by
@@ -412,12 +409,10 @@ theorem table_init_spec (hp : Placed code k) (hdk : DfKept)
           fun p ⟨r, hr, hin⟩ ↦ by
             rw [List.mem_singleton] at hr; subst hr; exact hsown p (hslotR p hin),
           fun l hl i hi hin ↦ hrt.2.2.2.2.2 l hl i hi (hslotR _ hin)⟩,
-        fun i hi ↦ hk21 _ (hk02 _ (hTmap i (by simp only [giantOff, tableBytes] at hi ⊢; omega))),
+        fun i hi ↦ hk21 _ (hk02 _ (hTmap i hi)),
         ⟨?_, ?_⟩, fun p ⟨r, hr, hin⟩ ↦ by
           rw [List.mem_singleton] at hr; subst hr
-          refine hTown' p ?_
-          simp only at hin; rw [← hTdef] at hin
-          unfold InRange at hin ⊢; simp only [giantOff, tableBytes] at hin ⊢; omega,
+          exact hTown' p hin,
         fun l hl i hi hin ↦ hTgot l hl i hi (by
           rw [← hTdef] at hin
           unfold InRange at hin ⊢; simp only [giantOff, tableBytes] at hin ⊢; omega), ?_⟩
@@ -435,7 +430,7 @@ theorem table_init_spec (hp : Placed code k) (hdk : DfKept)
         · unfold NoWrap; rw [hstk1]; clear * - htop hT hj hTap' hof; omega
         · unfold NoWrap; rw [hrdi1, e_rsi, hdataN]; clear * - htop hT hj hTap' hof; omega
         · unfold NoWrap; rw [hslotN]; clear * - htop hT hj hTap' hof; omega
-        · unfold NoWrap; rw [← hTdef, ht]; exact nw656 hTnw'
+        · exact hTnw
       · simp only [tableBytes] at hTap
         have hdN : (reg m1 .rdi).toNat = r0 - 24 := by rw [hrdi1, e_rsi, hdataN]
         refine .cons (fun e he ↦ ?_) (.cons (fun e he ↦ ?_) (.cons (fun e he ↦ ?_)
@@ -448,9 +443,9 @@ theorem table_init_spec (hp : Placed code k) (hdk : DfKept)
         · simp only [List.mem_cons, List.not_mem_nil, or_false] at he
           rcases he with rfl | rfl
           · unfold Apart; rw [hdN, hslotN]; clear * - htop hT hj hTap' hof; omega
-          · unfold Apart; rw [hdN, ← hTdef, ht]; simp only [giantOff]; clear * - htop hT hj hTap' hof; omega
+          · unfold Apart; rw [hdN, ← hTdef, ht]; simp only [tableBytes]; clear * - htop hT hj hTap' hof; omega
         · rw [List.mem_singleton] at he; subst he
-          unfold Apart; rw [hslotN, ← hTdef, ht]; simp only [giantOff]; clear * - htop hT hj hTap' hof; omega
+          unfold Apart; rw [hslotN, ← hTdef, ht]; simp only [tableBytes]; clear * - htop hT hj hTap' hof; omega
       · -- The constants: apart from the slot (on the entry's stack) and from `TABLE`.
         have hoff : ∀ (a : BitVec 64) (n : Nat), 0 < n → NoWrap a n →
             (∀ q, InRange a n q → ConstByte q) →
