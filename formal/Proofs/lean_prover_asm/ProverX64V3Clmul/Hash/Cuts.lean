@@ -214,7 +214,7 @@ def c150 : Cut2 where
   words := frameW ++ lw
   labels := labsI
   ro := [2,3,4]
-  dirty := [(0,0,112)]
+  dirty := [(0,0,112), (1,0,32)]
 
 
 

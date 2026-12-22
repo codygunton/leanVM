@@ -151,7 +151,8 @@ theorem cur_succ (t : Tab) (mask : Nat) {nx : Nat} (hf : t.Full nx) (hm : nx ≤
       (((cur t mask nx).findInsertSlot (foldHash32 (t.key nx))).getD 0) (t.key nx) (t.val nx)
       (h2 (foldHash32 (t.key nx))) := by
   unfold cur
-  rw [done_succ, if_pos (c := t.Full nx ∧ nx ≤ t.mask) (show t.Full nx ∧ nx ≤ t.mask from ⟨hf, hm⟩), insertFrom_append]
+  rw [done_succ]
+  simp only [hf, hm, and_self, ↓reduceIte, insertFrom_append]
   rfl
 
 /-- **Past the last bucket**: the new table holds `t`'s map, its `growth_left` the capacity less
