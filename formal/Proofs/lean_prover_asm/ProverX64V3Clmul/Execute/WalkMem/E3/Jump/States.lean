@@ -36,10 +36,6 @@ def sNone : SState := handlerS [] [] [] []
 /-- No extra region, RDI the `Mem` (after a read, at its `K` test). -/
 def sMa : SState := handlerS [] [] [(.rdi, .ptr 2 0)] []
 
-/-- No extra region, the error's slot `144` 16-aligned (`vmovaps`, after `ExecError::new`); as
-`E4.Deref.errRetS true`. -/
-def sAl : SState := handlerS [] [] [] [] [] [] [alignFactAt 0 152 16]
-
 end
 
 end ProverX64V3Clmul.Execute.WalkMem.E3.Jump
