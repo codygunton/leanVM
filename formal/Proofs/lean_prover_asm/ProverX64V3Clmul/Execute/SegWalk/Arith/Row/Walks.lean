@@ -144,7 +144,7 @@ theorem ok_entryPage : edgeOk2 σPage entry pageCut 3 wEntry.S2 [(1, 248, 256)] 
   heavy_decide
 
 /-- The over call's leaves' checks: `Segment::over(self, ac)`, the overlay cell in RAX. -/
-def overLeafOk (S : SState) : Bool :=
+@[expose] def overLeafOk (S : SState) : Bool :=
   callOk2 [] [(.rax, 23)] [] entry overRet 3 S [(0, 0, 8), (1, 248, 256)] [(1, 0, 272)] [] &&
     writesWithin S [(0, 0, 8), (1, 248, 256)] &&
     (low (entry.dirty ++ [(0, 0, 8), (1, 248, 256)] ++ [(1, 0, 272)])).all
@@ -204,7 +204,7 @@ theorem ok_pendTag : ∀ T ∈ [mulT, xorT],
   [(0, T.off + 32, T.off + 40), (3, 16, 24), (4, 0, 24)]
 
 /-- The drain's and the row's push's checks for table `T`, its walks `w*`. -/
-def drainChecks (T : Tbl) (tag0 tag1 loop0 loop1 grown body drained0 drained1 mret1 mret2 pushed
+@[expose] def drainChecks (T : Tbl) (tag0 tag1 loop0 loop1 grown body drained0 drained1 mret1 mret2 pushed
     hdrS hdr0 row : SState) : List Bool := [
   -- the drain's start: nothing to drain, or the head
   edgeOk2 (σTagDone T) (tagCut T) (drainedCut T) 3 tag0 limTag &&
@@ -255,7 +255,7 @@ def drainChecks (T : Tbl) (tag0 tag1 loop0 loop1 grown body drained0 drained1 mr
     (low ((rowCut T).dirty ++ limRow T)).all (covered [] [] (rowCut T) endCut)]
 
 /-- All of `drainChecks`. -/
-def drainOk (T : Tbl) (tag0 tag1 loop0 loop1 grown body drained0 drained1 mret1 mret2 pushed
+@[expose] def drainOk (T : Tbl) (tag0 tag1 loop0 loop1 grown body drained0 drained1 mret1 mret2 pushed
     hdrS hdr0 row : SState) : Bool :=
   (drainChecks T tag0 tag1 loop0 loop1 grown body drained0 drained1 mret1 mret2 pushed hdrS hdr0
     row).all id

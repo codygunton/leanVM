@@ -118,9 +118,11 @@ theorem Seg.write (P : r.Pre) (hS : r.Seg σc hc sc tbc d) (hr : rspOf d = r.c.R
     (hw : SameOutside d.dmem d'.dmem fun p ↦ X p ∨
       (InRange (frameReg r.c.R).1 (frameReg r.c.R).2 p ∧ ¬ rowsArea r.c.R p))
     (hown : sc'.seg.own = sc.seg.own) (hg : sc'.mem.g = sc.mem.g)
-    (hX : ∀ p, X p → SegW r.c.sa hc sc.seg r.c.pg r.c.n p)
-    (hH : SegHeld σc d'.dmem r.c.sa hc sc' r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh tbc) :
-    r.Seg σc hc sc' tbc d' := by
+    (hX : ∀ p, X p → SegW r.c.sa hc sc.seg r.c.pg r.c.n p) {hc' : SegHdrs}
+    (hH : SegHeld σc d'.dmem r.c.sa hc' sc' r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh tbc)
+    (hb : hc'.blocks = hc.blocks := by rfl)
+    (he : ∀ c ∈ emptyCtrls hc', c ∈ emptyCtrls hc := by exact fun _ h ↦ h) :
+    r.Seg σc hc' sc' tbc d' := by
   have O := Seg.on P hS hr hdf
   have F := (Seg.frameOk P hS).1
   have H := O.held
@@ -129,8 +131,8 @@ theorem Seg.write (P : r.Pre) (hS : r.Seg σc hc sc tbc d) (hr : rspOf d = r.c.R
       simp only [segRegions, List.cons_append, List.mem_cons, List.mem_append]
       exact .inr (.inr (.inr (.inl (.inl (List.mem_map.2 ⟨_, List.mem_range.2 hi, rfl⟩))))))
   have hs2 : SegStep r.c.rt (r.c.S + 8) σc r.c.sa hc sc r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh tbc
-      r.W σc hc sc' tbc d d' :=
-    SegStep.of_writes O.rt.2.1 O.rt.2.2.1 O.rt.2.2.2.2.1 H.live hk hw
+      r.W σc hc' sc' tbc d d' :=
+    SegStep.of_writes_hdrs O.rt.2.1 O.rt.2.2.1 O.rt.2.2.2.2.1 H.live hk hw
       (fun p hp ↦ hp.elim (fun h ↦ .inl (hX p h)) fun h ↦ .inr (.inr h))
       (fun p hp ho ↦ hp.elim
         (fun h ↦ H.notOwned p (Reads.RC.segW_regions (hX p h) hnwP) ho)
@@ -141,7 +143,7 @@ theorem Seg.write (P : r.Pre) (hS : r.Seg σc hc sc tbc d) (hr : rspOf d = r.c.R
             (gh := r.c.gh) (t := sc.mem.g) (hX _ h) hnwP
           exact H.got x hx l hl i hi hin)
         fun h ↦ F.got l hl i hi h.1)
-      hH hg
+      hb he hH hg
   exact ⟨hown.trans hS.own, (SegStep.trans P.on.rt.2.2.1 P.on.held.live hS.step hs2 hS.own
     fun p h1 h2 ↦ absurd (by unfold scratchRet at h1 ⊢; rw [hr, ← P.pre.rsp]; exact h1) h2).mono
     fun p hp ↦ hp.elim id id⟩

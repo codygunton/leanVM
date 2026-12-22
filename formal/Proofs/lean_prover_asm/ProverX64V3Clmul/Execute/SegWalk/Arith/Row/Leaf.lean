@@ -66,14 +66,16 @@ theorem leaf_seg (P : r.Pre) {A B : Cut2} {more : List (Nat × Nat)} (hrs : A.rs
     {lim : List (Nat × Nat × Nat)} (hok : edgeOk2 σ A B p S lim = true) (hl : limOk lim = true)
     (hhi : ∀ a, InLim (A.envAt k g st.data) (lim.filter (3 ≤ ·.1)) a →
       SegW r.c.sa hc sc.seg r.c.pg r.c.n a)
-    (hown : sc'.seg.own = sc.seg.own) (hg : sc'.mem.g = sc.mem.g)
-    (hH : SegHeld σc d'.dmem r.c.sa hc sc' r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh tbc) :
-    r.Seg σc hc sc' tbc d' := by
+    (hown : sc'.seg.own = sc.seg.own) (hg : sc'.mem.g = sc.mem.g) {hc' : SegHdrs}
+    (hH : SegHeld σc d'.dmem r.c.sa hc' sc' r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh tbc)
+    (hb : hc'.blocks = hc.blocks := by rfl)
+    (he : ∀ c ∈ emptyCtrls hc', c ∈ emptyCtrls hc := by exact fun _ h ↦ h) :
+    r.Seg σc hc' sc' tbc d' := by
   obtain ⟨hg0, hdf, -⟩ := hA.p
   obtain ⟨h0, h1, -, -, -⟩ := env_gh (k := k) hrs hg0 (d := st.data)
   obtain ⟨hk, hso⟩ := leaf_same hA hm hok
   refine Seg.write P hS (rsp_at hrs hrsp hA) hdf (X := fun a ↦ InRange r.c.sa 272 a ∨
-    InLim (A.envAt k g st.data) (lim.filter (3 ≤ ·.1)) a) hk (hso.mono fun a ha ↦ ?_) hown hg ?_ hH
+    InLim (A.envAt k g st.data) (lim.filter (3 ≤ ·.1)) a) hk (hso.mono fun a ha ↦ ?_) hown hg ?_ hH hb he
   · rcases inLim_cls P h0 h1 hl ha with h | h | h
     · exact .inl (.inl h)
     · exact .inl (.inr h)

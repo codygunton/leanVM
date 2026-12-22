@@ -184,11 +184,13 @@ theorem callSeg (P : r.Pre) {A B : Cut2} {more : List (Nat × Nat)} (hrs : A.rs 
     (hhi : ∀ a, InLim (A.envAt k g st.data) (lim.filter (3 ≤ ·.1)) a →
       SegW r.c.sa hc sc.seg r.c.pg r.c.n a)
     {sc1 : SegMem GPow} (hown1 : sc1.seg.own = sc.seg.own) (hg1 : sc1.mem.g = sc.mem.g)
-    (hH1 : SegHeld σc st1.data.dmem r.c.sa hc sc1 r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh tbc)
+    {hc1 : SegHdrs}
+    (hH1 : SegHeld σc st1.data.dmem r.c.sa hc1 sc1 r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh tbc)
+    (hb1 : hc1.blocks = hc.blocks) (he1 : ∀ c ∈ emptyCtrls hc1, c ∈ emptyCtrls hc)
     {Pc : MachineData → Prop} {sc' : SegMem GPow} {ret : MachineData → SegHdrs → MachineData → Prop}
-    (hspec : SpecOrStop (Kraken.label! l) Pc (fun m m' ↦ SegCallPost r.c.rt r.c.S σc r.c.sa hc sc1
+    (hspec : SpecOrStop (Kraken.label! l) Pc (fun m m' ↦ SegCallPost r.c.rt r.c.S σc r.c.sa hc1 sc1
       r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh tbc sc' (fun _ ↦ False) (ret m) m m'))
-    (hPc : SegCallPre r.c.rt r.c.S σc r.c.sa hc sc1 r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh tbc
+    (hPc : SegCallPre r.c.rt r.c.S σc r.c.sa hc1 sc1 r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh tbc
       st1.data → Pc st1.data)
     (hown' : sc'.seg.own = sc1.seg.own)
     (hseg : ∀ a, InRange r.c.sa 272 a → InLim (A.envAt k g st.data) clim a)
@@ -223,9 +225,9 @@ theorem callSeg (P : r.Pre) {A B : Cut2} {more : List (Nat × Nat)} (hrs : A.rs 
     exact BitVec.add_zero _
   have hdf1 : st1.data.df = false := hm.df.trans hdf
   -- The walk's writes: a step to the machine at the call.
-  have hS1 : r.Seg σc hc sc1 tbc st1.data := by
+  have hS1 : r.Seg σc hc1 sc1 tbc st1.data := by
     refine Seg.write P hS (rsp_at hrs hrsp hA) hdf (X := fun a ↦ InRange r.c.sa 272 a ∨
-      InLim E (lim.filter (3 ≤ ·.1)) a) hk1 (hso1.mono fun a ha ↦ ?_) hown1 hg1 ?_ hH1
+      InLim E (lim.filter (3 ≤ ·.1)) a) hk1 (hso1.mono fun a ha ↦ ?_) hown1 hg1 ?_ hH1 hb1 he1
     · rcases inLim_cls P h0 h1 hl ha with h | h | h
       · exact .inl (.inl h)
       · exact .inl (.inr h)

@@ -135,7 +135,7 @@ theorem entry_page (P : r.Pre) {g : Nat → BitVec 64} {st st' : MachineState}
   have hw : SameOutside st.data.dmem st'.data.dmem (InRange (r.c.sa + 248#64) 8) :=
     hso.mono fun a ha ↦ inLim_one (j := 1) (lo := 248) (hi := 256) h1 hnwS (by decide) ha
   have hSeg : r.Seg σc hc r.s1 tbc st'.data :=
-    leaf_seg P hrs (rsp_cuts _ (by simp [cuts])) hA hS hm hok (by decide)
+    leaf_seg (sc' := r.s1) P hrs (rsp_cuts _ (by simp [cuts])) hA hS hm hok (by decide)
       (fun a ⟨q, hq, _⟩ ↦ by simp at hq) rfl rfl (H.ensure hk hw hu)
   -- The page's slot.
   have hslot : gOf σPage (entry.envAt k g st.data) 21 =
@@ -318,7 +318,7 @@ theorem cell_tag (P : r.Pre) {g : Nat → BitVec 64} {st st' : MachineState}
     · rw [Env.base_eq h1] at hin; exact hn3 hin
     · rw [Env.base_eq h3] at hin; exact hn1 hin
   have hSeg : r.Seg σc hc r.sB tbc st'.data :=
-    leaf_seg P hrs (rsp_cuts _ (by simp [cuts])) hA hS hm hok (by decide)
+    leaf_seg (sc' := r.sB) P hrs (rsp_cuts _ (by simp [cuts])) hA hS hm hok (by decide)
       (fun a ha ↦ by
         obtain ⟨q, hq, b, sz, hb, hlo, hhi⟩ := ha
         have hq' : q = (3, 24, 28) := by simpa [limCell] using hq
