@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.StepTrans
 public import ProverX64V3Clmul.Execute.WalkMem.Fields
 public import ProverX64V3Clmul.Execute.WalkMem.Leaf
 public import ProverX64V3Clmul.Execute.WalkMem.MemCall
+public import ProverX64V3Clmul.Execute.WalkMem.ErrCall
 public import ProverX64V3Clmul.Execute.WalkMem.E1.Arith
 
 /-!
@@ -388,6 +389,152 @@ theorem not_leafW_ret {ex : List Region} {ro : List Nat} {ret : BitVec 64}
     exact this
   rw [Runtime.inRange_iff (by omega)] at hp
   omega
+
+/-! ## Sub-ranges of a block -/
+
+section
+variable {b : BitVec 64} {N o n : Nat}
+open ProverX64V3Clmul.KeccakGkr (toNat_add_of_lt)
+
+omit [Host] in
+/-- A sub-range's base, in numbers. -/
+theorem sub_toNat (hnw : NoWrap b N) (hle : o + n ≤ N) (hn : 0 < n) :
+    (b + BitVec.ofNat 64 o).toNat = b.toNat + o := by
+  unfold NoWrap at hnw; exact toNat_add_of_lt (by omega)
+
+omit [Host] in
+theorem sub_noWrap (hnw : NoWrap b N) (hle : o + n ≤ N) (hn : 0 < n) :
+    NoWrap (b + BitVec.ofNat 64 o) n := by
+  have := sub_toNat hnw hle hn
+  unfold NoWrap at hnw ⊢; omega
+
+omit [Host] in
+theorem sub_apart (hnw : NoWrap b N) (hle : o + n ≤ N) (hn : 0 < n) {a : BitVec 64} {k : Nat}
+    (hap : Apart b N a k) : Apart (b + BitVec.ofNat 64 o) n a k := by
+  have := sub_toNat hnw hle hn
+  unfold Apart at hap ⊢; omega
+
+omit [Host] in
+theorem sub_mapped {d : DataMem} (hm : Mapped d b N) (hle : o + n ≤ N) :
+    Mapped d (b + BitVec.ofNat 64 o) n := fun i hi ↦ by
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact hm (o + i) (by omega)
+
+end
+
+/-! ## A leaf's word -/
+
+omit [Host] in
+/-- **A leaf's word**: where the leaf's newest writes to the `n` bytes at `o` of region `r` are
+`v`'s low bytes, and `v` fits them, they hold `v`. -/
+theorem wordAt_of_write [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
+    (hm : Match env S m) {r o n : Nat} {b : BitVec 64} {sz : Nat}
+    (hb : env.regions[r]? = some (b, sz)) (hle : o + n ≤ sz) {v : Sym}
+    (hw : ∀ i < n, findWrite r (o + i) S.mem = some (v, i)) (hv : (v.eval env).toNat < 256 ^ n) :
+    WordAt m.dmem (b + BitVec.ofNat 64 o) n (v.eval env).toNat := by
+  have hB := hm.bytesAt_write hb hle hw
+  refine ProverAsm.Runtime.wordAt_of_digits hv fun i hi ↦ ?_
+  have := hB i (by simpa using hi)
+  rw [this]
+  simp [Hints.byteOf_eq']
+
+/-! ## A call's arguments in the frame -/
+
+/-- **A frame slot as a call's output** (`OutOk`): from the loop's state at `m0`, at the call's
+entry `m` (RSP `R - 8`, memory kept), the slot's `n` bytes are data memory not wrapping, not the
+runtime's nor a GOT slot's, apart from the call's stack. -/
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.slotOut {m0 : MachineData} (h : On c s L m0)
+    (hrsp : rspOf m = c.R - 8#64) (hk0 : Kept m0.dmem m.dmem) {o n : Nat}
+    (hle : o + 8 + n ≤ frameBytes) (hn : 0 < n) :
+    SegWalk.OutOk s.σ m c.S (c.slot o) n := by
+  have hnw := h.frame_noWrap
+  obtain ⟨hS, hR⟩ := h.stackN
+  have hF : frameBytes = 2696 := rfl
+  have hR8 : (c.R - 8#64).toNat = c.R.toNat - 8 := KeccakGkr.toNat_sub_of_le (S := 8) (by omega)
+  have hFr : c.frameReg ∈ s.regions c := List.mem_append_left _ (by simp [Ctx.fixedRegs])
+  have ht := slot_toNat hnw (o := o) (by omega)
+  have inF : ∀ p, InRange (c.slot o) n p → InRange (c.R - 8#64) frameBytes p := fun p hp ↦ by
+    have := slot_range hnw hle hn hp
+    have hnw' := hnw
+    unfold NoWrap at hnw'
+    rw [Runtime.inRange_iff hnw']; omega
+  have hstk : (rspOf m - BitVec.ofNat 64 c.S).toNat = c.R.toNat - 8 - c.S := by
+    rw [hrsp, KeccakGkr.toNat_sub_of_le (by rw [hR8]; omega), hR8]
+  refine ⟨fun i hi ↦ ?_, ?_, ?_, fun l hl i hi hp ↦ h.held.got c.frameReg hFr l hl i hi (inF _ hp), ?_⟩
+  · rw [c.slot_add]
+    exact hk0 _ (h.held.mapped c.frameReg (by simp [Ctx.fixedRegs]) _ (by
+      show o + 8 + i < frameBytes; omega))
+  · unfold NoWrap at hnw ⊢; rw [ht]; omega
+  · rintro p ⟨r, hr, hp⟩
+    simp only [List.mem_singleton] at hr
+    subst hr
+    exact h.held.notOwned p ⟨c.frameReg, hFr, inF p hp⟩
+  · unfold Apart; rw [ht, hstk]; omega
+
+/-- **`Mem::conflict` and `Mem::spread`'s arguments** (`ErrArgs`): from the loop's state at `m0`,
+the handler spilled frame bytes (`W0`, off what `Held` reads) and calls (RSP `R - 8`) with `out`
+(RDI) the frame slot `oo` and the word `v` (RCX) at the slot `ov`, apart; the `Mem`'s program word
+the plan's (`Held.prog`). -/
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.errArgs {m0 : MachineData} (h : On c s L m0)
+    (hrsp : rspOf m = c.R - 8#64) (hk0 : Kept m0.dmem m.dmem) {W0 : BitVec 64 → Prop}
+    (hs0 : SameOutside m0.dmem m.dmem W0) (hW0 : ∀ p, W0 p → ¬ HeldReads c s p)
+    {oo ov : Nat} (hrdi : reg m .rdi = c.slot oo) (hoo : oo + 8 + SegWalk.errBytes ≤ frameBytes)
+    (hrcx : reg m .rcx = c.slot ov) (hov : ov + 8 + 24 ≤ frameBytes)
+    (hap : oo + SegWalk.errBytes ≤ ov ∨ ov + 24 ≤ oo) {v : LeanVM.Parameters.E}
+    (hv : SegWalk.WordE m.dmem (c.slot ov) v) :
+    ErrArgs s.σ c.S c.ma s.hm s.mem s.tb v m := by
+  have H := h.held
+  have H1 : Held c s m.dmem := H.of_agree hk0 fun p hp ↦ hs0 p fun hw ↦ hW0 p hw hp
+  have hnw := h.frame_noWrap
+  obtain ⟨hS, hR⟩ := h.stackN
+  have hF : frameBytes = 2696 := rfl
+  have hE : SegWalk.errBytes = 104 := rfl
+  have hFr : c.frameReg ∈ s.regions c := List.mem_append_left _ (by simp [Ctx.fixedRegs])
+  have hFo : c.frameReg ∈ others c s := by simp [others]
+  have hto := slot_toNat hnw (o := oo) (by omega)
+  have htv := slot_toNat hnw (o := ov) (by omega)
+  have hsl : ∀ o, c.slot o = c.R - 8#64 + BitVec.ofNat 64 (o + 8) := fun o ↦ by
+    simpa using c.slot_add o 0
+  -- A slot is apart from what the frame is apart from.
+  have subAp : ∀ {o n : Nat}, o + 8 + n ≤ frameBytes → 0 < n → ∀ {a : BitVec 64} {k : Nat},
+      Apart (c.R - 8#64) frameBytes a k → Apart (c.slot o) n a k := by
+    intro o n hle hn a k hap'
+    rw [hsl]; exact sub_apart hnw (by omega) hn hap'
+  have hsym : ∀ {a b : Region}, Apart a.1 a.2 b.1 b.2 → Apart b.1 b.2 a.1 a.2 := fun h ↦ h.symm
+  obtain ⟨-, -, hcross⟩ := List.pairwise_append.1 (((regions_perm c s).pairwise_iff hsym).1 H.disj.2)
+  have inF : ∀ {o n : Nat}, o + 8 + n ≤ frameBytes → 0 < n → ∀ p, InRange (c.slot o) n p →
+      InRegions (s.regions c) p := fun hle hn p hp ↦ by
+    have := slot_range hnw hle hn hp
+    have hnw' := hnw
+    unfold NoWrap at hnw'
+    exact ⟨c.frameReg, hFr, by show InRange (c.R - 8#64) frameBytes p; rw [Runtime.inRange_iff hnw']; omega⟩
+  have hR8 : (c.R - 8#64).toNat = c.R.toNat - 8 := KeccakGkr.toNat_sub_of_le (S := 8) (by omega)
+  have e8 : rspOf m - BitVec.ofNat 64 c.S = c.R - BitVec.ofNat 64 (c.S + 8) := by
+    rw [hrsp, BitVec.ofNat_add]; abel
+  unfold ErrArgs
+  rw [hrdi, hrcx]
+  refine ⟨h.slotOut hrsp hk0 hoo (by decide), h.slotOut hrsp hk0 hov (by decide),
+    fun r hr ↦ ⟨subAp hoo (by decide) (hcross _ hFo _ hr), subAp hov (by decide) (hcross _ hFo _ hr)⟩,
+    fun r hr ↦ ?_, fun hm0 ↦ ?_, ?_, hv, c.K.reads, ⟨c.ph.program, H1.prog, fun d' hag ↦
+      c.K.shared_sites _ _ _ _ _ (c.K.shared_frame _ d' _ _ _ _ H1.shared hag)⟩, fun q hq ↦ ?_⟩
+  · simp only [List.mem_singleton] at hr
+    subst hr
+    obtain ⟨hT, hTb⟩ := H.offTable _ hFr
+    exact ⟨subAp hoo (by decide) hT, fun hb htb b hb' ↦ subAp hoo (by decide) (hTb hb htb b hb')⟩
+  · have e : c.ma + 696#64 + 8#64 = c.ma + 704#64 := by rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+    have hmask := H1.mem.mem.links.hdr.mask
+    rw [e, hm0] at hmask
+    obtain ⟨-, -, -, -, hapE⟩ := H1.empty.1 s.hm.ctrl H1.mem.mem.links.hdr.ptr hmask
+    exact (subAp hoo (by decide) (hapE _ hFr).symm).symm
+  · unfold Apart; rw [hto, htv]; omega
+  · obtain ⟨ho, hmap, -, hst⟩ := H.readsOk q hq
+    refine ⟨ho, by
+      have := hk0 q hmap; exact this, fun hin ↦ H.reads q ?_ hq, fun hin ↦ H.reads q
+        (inF hoo (by decide) q hin) hq, fun hin ↦ hst ?_⟩
+    · exact inRegions_mono (fun r hr ↦ (regions_perm c s).mem_iff.mpr (List.mem_append_right _ hr)) hin
+    · show InRange _ _ q
+      have hin' : InRange (rspOf m - BitVec.ofNat 64 c.S) (c.S + 8) q := hin
+      rw [e8] at hin'
+      exact inRange_mono (by omega) hin'
 
 /-! ## A call on the `Mem` from a walk's leaf -/
 
