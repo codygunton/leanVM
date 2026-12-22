@@ -621,6 +621,70 @@ theorem out_word (he : c.Entry) {g : Nat → BitVec 64} {st : MachineState} {i :
       Nat.mod_eq_of_lt (by decide)] at this
     omega
 
+
+/-! ## The drop's call -/
+
+/-- **The runtime's precondition at a call** from the frame's base, outputs `0` to `i - 1` dropped. -/
+theorem Inv.rtPre (he : c.Entry) {i : Nat} (hi : i ≤ c.n) {σ' : RtState} {d : MachineData}
+    (hI : Inv c i σ' d) (hd : rspOf d = c.fr.base) : RtPre c.rt c.S σ' d := by
+  obtain ⟨h1, h2, h3, h4⟩ := he.ok.rsp_toNat
+  have h1' : c.S + outsFrame ≤ (rspOf c.m0).toNat := h1
+  have h2' : (rspOf c.m0).toNat + 8 ≤ 2 ^ 64 := h2
+  have h4' : c.fr.base.toNat = (rspOf c.m0).toNat - outsFrame := h4
+  refine ⟨⟨?_, ?_, fun t ht ↦ ?_⟩, hI.inv, hI.apart, fun p hp ↦
+    he.scratch_not_own hi hI.own (he.ok.scratch_sub hd hp), hI.got,
+    fun l hl t ht h ↦ he.rt.2.2.2.2.2 l hl t ht (he.ok.scratch_sub hd h)⟩
+  · rw [hd, h4']; omega
+  · rw [hd, h4']; omega
+  · rw [hd, he.ok.base_sub]
+    exact hI.kept _ (he.rt.1.2.2 t (by omega))
+
+/-- A byte the drop of output `i` reads is as at the entry. -/
+theorem out_same (he : c.Entry) {i : Nat} (hi : i < c.n) {σ' : RtState} {d : MachineData}
+    (hI : Inv c i σ' d) {p : BitVec 64}
+    (hp : InRange (slot c.h.ptr i) outBytes p ∨ InRegions (c.bl i) p ∨ c.K.reads p) :
+    d.dmem.get? p = c.m0.dmem.get? p := by
+  refine hI.same p ?_
+  rcases hp with hp | ⟨b, hb, hp⟩ | hp
+  · obtain ⟨t, ht, rfl⟩ := inRange_addr hp
+    exact he.slot_same hi ht hi.le
+  · exact he.bl_same hi hb hp
+  · obtain ⟨hm, hown, hscr, hall⟩ := he.reads p hp
+    rintro (h | h | h | h)
+    · exact hown h
+    · exact hscr (Call.scratch_ret h)
+    · exact hall (inRegions_mono (fun b hb ↦ Call.outs_sub_all hi.le hb) h)
+    · unfold Unm at h; rw [Option.isNone_iff_eq_none] at h; rw [h] at hm
+      exact absurd hm (by decide)
+
+/-- **Output `i` at `d`**: an out holding `og` (`OutAt`) owning its blocks (`Heap`). -/
+theorem out_at (he : c.Entry) {i : Nat} (hi : i < c.n) {og : ProverAsm.Model.Segments.SegOut}
+    (ho : c.os[i]'hi = some og) {σ' : RtState} {d : MachineData} (hI : Inv c i σ' d) :
+    (∃ x, OutAt d.dmem (slot c.h.ptr i) x og) ∧
+      c.K.Heap d.dmem (slot c.h.ptr i) (slot c.h.ptr i + 288#64) (slot c.h.ptr i + 560#64)
+        og.1 og.2.1 og.2.2 (c.bl i) := by
+  have hs := he.slots i hi
+  rw [ho] at hs
+  obtain ⟨x, hx⟩ := hs
+  have hh := he.heap i hi og ho
+  have same := fun p hp ↦ out_same he hi hI (p := p) hp
+  refine ⟨⟨x, c.K.out_frame _ _ _ x og (c.bl i) hh hx fun p hp ↦ same p hp⟩, ?_⟩
+  refine c.K.heap_move _ _ _ _ _ _ _ _ _ _ _ _ hh (fun t ht ↦ same _ (.inl (inRange_of_lt _ ?_)))
+    (fun t ht ↦ ?_) (fun t ht ↦ ?_) fun p hp ↦ same p (.inr (.inl hp))
+  · unfold runBytes at ht; unfold outBytes; omega
+  · rw [show slot c.h.ptr i + 288#64 = slot c.h.ptr i + BitVec.ofNat 64 288 from rfl, addr_add]
+    exact same _ (.inl (inRange_of_lt _ (by unfold segBytes at ht; unfold outBytes; omega)))
+  · rw [show slot c.h.ptr i + 560#64 = slot c.h.ptr i + BitVec.ofNat 64 560 from rfl, addr_add]
+    exact same _ (.inl (inRange_of_lt _ (by unfold outBytes; omega)))
+
+/-- Output `i`'s blocks are pairwise apart, not wrapping. -/
+theorem bl_disj (he : c.Entry) {i : Nat} (hi : i < c.n) : Disjoint (c.bl i) := by
+  have hsub : (c.bl i).Sublist c.all := by
+    refine List.Sublist.trans ?_ (List.sublist_append_right _ _)
+    refine List.Sublist.trans ?_ (outsBlocks_sublist c.bl (Nat.succ_le_of_lt hi))
+    rw [outsBlocks_succ]; exact List.sublist_append_right _ _
+  exact ⟨fun b hb ↦ he.disj.1 b (hsub.subset hb), he.disj.2.sublist hsub⟩
+
 end
 
 end
