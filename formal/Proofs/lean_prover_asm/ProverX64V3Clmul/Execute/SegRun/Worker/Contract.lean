@@ -394,6 +394,11 @@ structure WorkerPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (S
   owned : ∀ c, (reg m .rsi).toNat ≤ c → c < (reg m .rdx).toNat → ∀ k,
     p.Owns (bs.getD c 0) (bs.getD (c + 1) 0) k → k < pageCells * n
   page : ∀ i < n, WordAt m.dmem (hp.ptr + BitVec.ofNat 64 (8 * i)) 8 (pg i).toNat
+  /-- The pages do not wrap and are pairwise apart (`SegHeld`'s `pages_apart`): the `retain` loops
+  write one cell without touching another. -/
+  pageNoWrap : ∀ i < n, NoWrap (pg i) (cellBytes * pageCells)
+  pagesApart : ∀ i < n, ∀ j < n, i ≠ j →
+    Apart (pg i) (cellBytes * pageCells) (pg j) (cellBytes * pageCells)
   parLo : ParLoAt m.dmem E.plo (parLo p bs)
   streams : VecHdrAt m.dmem E.sv hs s.2.1.streams.size
   stream : ∀ i (hi : i < s.2.1.streams.size),
@@ -428,6 +433,44 @@ structure WorkerPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (S
     ¬ WorkerW s p bs E.base (reg m .rsi).toNat (reg m .rdx).toNat pg n (gotAddr l + BitVec.ofNat 64 i)
   slotsLow : E.base.toNat + outBytes * bs.length < 2 ^ 63
   liveOff : ∀ b ∈ σ.live, ∀ i < b.2, ¬ scratchRet m (S + workerFrame) (b.1 + BitVec.ofNat 64 i)
+
+/-- **Two cells of non-wrapping, pairwise apart pages are apart.** -/
+theorem cellsApart_of_pages {pg : Nat → BitVec 64} {n : Nat}
+    (hnw : ∀ i < n, NoWrap (pg i) (cellBytes * pageCells))
+    (hap : ∀ i < n, ∀ j < n, i ≠ j →
+      Apart (pg i) (cellBytes * pageCells) (pg j) (cellBytes * pageCells))
+    {k k' : Nat} (hk : k < pageCells * n) (hk' : k' < pageCells * n) (hne : k ≠ k') :
+    Apart (cellAddr pg k) cellBytes (cellAddr pg k') cellBytes := by
+  have addr : ∀ x, x < pageCells * n → (cellAddr pg x).toNat =
+      (pg (x / pageCells)).toNat + cellBytes * (x % pageCells) ∧
+      (pg (x / pageCells)).toNat + cellBytes * pageCells ≤ 2 ^ 64 ∧ x / pageCells < n := by
+    intro x hx
+    have hj : x / pageCells < n := by
+      rw [Nat.div_lt_iff_lt_mul (by decide), Nat.mul_comm]; exact hx
+    have h1 := hnw _ hj
+    unfold NoWrap at h1
+    have hm := Nat.mod_lt x (show 0 < pageCells by decide)
+    have : cellBytes * (x % pageCells) < cellBytes * pageCells := by unfold cellBytes; omega
+    refine ⟨?_, h1, hj⟩
+    unfold cellAddr
+    rw [BitVec.toNat_add, BitVec.toNat_ofNat,
+      Nat.mod_eq_of_lt (show cellBytes * (x % pageCells) < 2 ^ 64 by omega),
+      Nat.mod_eq_of_lt (by omega)]
+  obtain ⟨e1, n1, j1⟩ := addr k hk
+  obtain ⟨e2, n2, j2⟩ := addr k' hk'
+  have m1 := Nat.mod_lt k (show 0 < pageCells by decide)
+  have m2 := Nat.mod_lt k' (show 0 < pageCells by decide)
+  have d1 := Nat.div_add_mod k pageCells
+  have d2 := Nat.div_add_mod k' pageCells
+  unfold Apart
+  rw [e1, e2]
+  by_cases hp : k / pageCells = k' / pageCells
+  · rw [hp]
+    have : k % pageCells ≠ k' % pageCells := fun e ↦ hne (by rw [← d1, ← d2, hp, e])
+    unfold cellBytes; omega
+  · have := hap _ j1 _ j2 hp
+    unfold Apart at this
+    unfold cellBytes at *; omega
 
 /-- **Segment `c` ran** (`SegDone`), its walk ending in `r`, and its output, if `Some`, owns the
 blocks `bl` (`Heap`). -/
