@@ -123,8 +123,12 @@ theorem PSt.memCall {s : LS} {m : MachineData}
       Eventually (step1 Host.exe) R st2) :
     Eventually (step1 Host.exe) R st1 := by
   have hnw := h.on.frame_noWrap
-  refine h.on.memCall_leaf (k := k) hwf hm1 hrsp1 hw (hl := false) (by decide) hpc hspec hP hQ
-    (fun _ hp ↦ hp.elim) hbaby hstop fun st2 hpc2 σ' hm' tb' hon hstep hret hkeep hsv hfr hs ↦ ?_
+  refine h.on.memCall_leaf (k := k) hwf hm1 hrsp1 hw (hl := false) (by decide) hpc hspec hP
+    (ret' := fun x'' eb hm' m' ↦ x'' = x' ∧ eb = [] ∧ ret' hm' m')
+    (fun m' hq ↦ ⟨x', [], (hQ m' hq).ret_mono fun _ _ hr ↦ ⟨rfl, rfl, hr⟩⟩) (Wc := fun _ ↦ False)
+    (fun _ hp ↦ hp.elim) hbaby hstop
+    fun st2 hpc2 x'' eb σ' hm' tb' hon hstep hret hkeep hsv hfr hs ↦ ?_
+  obtain ⟨rfl, rfl, hret⟩ := hret
   have hkeepF : ∀ p, InRange c.R walkFrame p → st2.data.dmem.get? p = m.dmem.get? p := fun p hp ↦
     (hfr p hp id).trans (hs p (E3.not_leafW_ret hnw hp))
   have wk : ∀ {o n v : Nat}, o + 8 + n ≤ frameBytes → 0 < n → WordAt m.dmem (c.slot o) n v →
