@@ -16,7 +16,7 @@ and a word `v` staged in the frame (`q(%rsp)`, three lanes), as in `FieldLimbs`'
 |---|---|
 | `3155` (`.LBB484_529`) | `iG`: `Mem::grow(ma, a)` (`3159`), back at `jG = 3160`, then the lookup |
 | `1793` (`.LBB484_288`) | `iL`: the page's entry (its bound's panic), the cell's state byte; written: the word compared (`cmpq %rbp, (%rax)`, `cmpq $0, 8(%rax)`, `cmpq $0, 16(%rax)`), another one `iC`; else the store (`1813`) |
-| `1821` | `iA`: the cell written, CL whether it was linked |
+| `1821` | `iA`: the cell written, CL (`lk`) whether it was linked |
 | `1822`–`1824` | CL `1`: `Mem::spread(144(%rsp), ma, a, q(%rsp))` (`.LBB484_530`, `3167`), back at `jS = 3168`; else `iN = 1825` |
 | `3168`–`3170` | the spread's `Ok` (`-1` at `144(%rsp)`): `iN2 = 3171`; else `.LBB484_1185` stages the error at `752(%rsp)` and falls into `iE = 8144` |
 | `3135` (`.LBB484_527`) | `iC`: `Mem::conflict(144(%rsp), ma, a, q(%rsp))` (`3142`), back at `jC = 3143`, the error's bytes `9` on staged at `464(%rsp)`; its `Ok`, never, `iCok = 1822`; else `iSt = 8118` (`.LBB484_1179`) |
@@ -81,6 +81,8 @@ structure PutCode where
   mr : Reg64
   /-- The calls' cell register: EDX its low half. -/
   rr : Reg64
+  /-- The register of the store's `linked` flag (its low byte `state == 1`). -/
+  lk : Reg64
   /-- The staged error's registers: its first word, its byte `8`. -/
   ra : Reg64
   rb : Reg64
@@ -103,16 +105,20 @@ def stateC : SBool := .cmp .eq .W8 (.un (.zext .W8) .W32 (.load 6 28 1)) (.lit 2
 /-- The cell's lane at `o` is `e`. -/
 def laneC (o : Nat) (e : Sym) : SBool := .cmp .eq .W64 (.load 6 o 8) e
 
-/-- CL is `1`: the cell was linked. -/
-def linkC : SBool := .cmp .eq .W8 (.reg .rcx) (.lit 1)
+/-- The `linked` flag's low byte is `1`: the cell was linked. -/
+def linkC (lk : Reg64) : SBool := .cmp .eq .W8 (.reg lk) (.lit 1)
 
 /-- Slot `144`'s first word is `-1`: the call's `Ok`. -/
 def okC : SBool := .cmp .eq .W64 (.load 0 152 8) (.lit 18446744073709551615)
 
-/-- The `linked` flag the store leaves in CL: the state byte, its low byte `state == 1`. -/
-def lkRcx : Sym :=
-  .bin .merge .W8 (.un (.zext .W8) .W32 (.load 6 28 1))
-    (.ite (.cmp .eq .W8 (.un (.zext .W8) .W32 (.load 6 28 1)) (.lit 1)) (.lit 1) (.lit 0))
+/-- The old state is `1` (linked). -/
+def state1C : SBool := .cmp .eq .W8 (.un (.zext .W8) .W32 (.load 6 28 1)) (.lit 1)
+
+/-- The `linked` flag the store leaves (`cmpb $1, %cl; sete`): any high bytes, its low byte
+`state == 1`. -/
+def lkSymOk : Option Sym → Bool
+  | some (.bin .merge .W8 _ (.ite c (.lit 1) (.lit 0))) => c == state1C
+  | _ => false
 
 /-! ## The checks -/
 
@@ -158,7 +164,7 @@ def lookLeafOk (P : PutCode) (lf : Leaf) : Bool :=
     ((List.range 8).all fun i ↦ findWrite 6 (16 + i) lf.S.mem == some (.load 0 (P.q + 24) 8, i)) &&
     ((List.range 4).all fun i ↦ findWrite 6 (24 + i) lf.S.mem == none) &&
     findWrite 6 28 lf.S.mem == some (.lit 2, 0) &&
-    lf.S.reg .rsp == some (.ptr 0 8) && lf.S.reg .rcx == some lkRcx && keepsRegs P.rs lf.S)
+    lf.S.reg .rsp == some (.ptr 0 8) && lkSymOk (lf.S.reg P.lk) && keepsRegs P.rs lf.S)
 
 /-- **A call of `Mem::conflict` or `Mem::spread`** (`out`, `self`, `c`, `&v`): the return address
 the only write; RDI `144(%rsp)`, RSI the `Mem`, EDX `rr`'s low half, RCX the word's slot. -/
@@ -183,9 +189,9 @@ def stagedOk (P : PutCode) (hl : Bool) (o : Nat) (S : SState) : Bool :=
 
 /-- **After the store** (`iA`): CL `1`, `Mem::spread`'s call; else the continuation `iN`. -/
 def afterLeafOk (P : PutCode) (hl : Bool) (lf : Leaf) : Bool :=
-  (lf.stop == .call memSpreadLabel P.jS && lf.conds.contains (linkC, true) && errCallOk P hl lf.S &&
+  (lf.stop == .call memSpreadLabel P.jS && lf.conds.contains (linkC P.lk, true) && errCallOk P hl lf.S &&
     lf.S.mem == [⟨0, 0, 8, .retAddr⟩]) ||
-  (lf.stop == .at P.iN && lf.conds.contains (linkC, false) && quietLeaf P.rs lf.S && memRegs P lf.S)
+  (lf.stop == .at P.iN && lf.conds.contains (linkC P.lk, false) && quietLeaf P.rs lf.S && memRegs P lf.S)
 
 /-- **Back from `Mem::conflict`**: its `Ok`, never; else the error staged at `464(%rsp)`, then
 `iSt`. -/
@@ -207,7 +213,7 @@ def PutCode.wf (P : PutCode) : Bool :=
   (P.rs ++ P.rl).contains P.mr && (P.rs ++ P.rl).contains P.r && P.rs.contains P.rr &&
     decide (248 ≤ P.q) && decide (P.q + 32 ≤ frameBytes) &&
     laneSymOk P P.e0 && laneSymOk P P.e8 && laneSymOk P P.e16 &&
-    (P.rs ++ P.rl).all (fun x ↦ calleeSaved x) && P.rs.all (fun x ↦ x != .rsp)
+    (P.rs ++ P.rl).all (fun x ↦ calleeSaved x) && !(P.rs ++ P.rl).contains P.lk
 
 end
 
