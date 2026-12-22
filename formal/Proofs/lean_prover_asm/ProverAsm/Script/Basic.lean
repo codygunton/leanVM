@@ -5,15 +5,19 @@ public import Spec.Prover.Script
 /-!
 # Scripts: results, sequencing and the verifier beside the prover
 
-The orchestration's model (`ProverAsm.Model.Orch.Model`) runs the prover's stages as scripts
-(`LeanVM.Prover.Script`), each returning the Rust's boundary value, where the honest script
-(`honestScript`) takes the verifier's value from each phase (`Script.alongside`). This module holds
-what relates the two:
+The prover's models run as scripts (`LeanVM.Prover.Script`, the statement's prover language); the
+statement's honest prover takes the verifier's value from each phase (`Script.alongside`). This
+module holds the lemmas about scripts that the models share:
 
 * `Script.Returns S a`: `a` is a value `S` can return, for some challenges and opened rows;
+* `Script.bind_assoc`, `Script.bind_ret`, `Script.bind_ret_unit`: scripts are a monad; `Script.ret_bind` by `rfl`;
 * `Script.bind_congr`: two continuations that agree on what `S` can return give the same script;
+* `Script.returns_bind`, `Script.returns_map`: what a sequence can return;
 * `Script.map` and its results;
-* `alongside` over a run of samples (`alongside_sampleChallenges`, `follow_sampleChallenges`).
+* `Script.vbind_assoc`: verifier programs sequence associatively;
+* `alongside` over a run of samples (`alongside_sampleChallenges`, `follow_sampleChallenges`);
+* `Follows f P M`: the script `M` makes the moves the verifier's program `P` reads and returns `f`
+  of `P`'s result; then `M` is `P`'s result beside `M`'s moves (`map_alongside_of_follows`).
 -/
 
 namespace LeanVM.Prover.Script
@@ -57,6 +61,10 @@ theorem bind_ret (S : Script α) : S.bind Script.ret = S := by
   | grind k ih => exact congrArg Script.grind ih
   | commit w k ih => exact congrArg (Script.commit w) ih
   | query k ih => exact congrArg Script.query (funext ih)
+
+theorem bind_ret_unit (S : Script Unit) : S.bind (fun _ ↦ .ret ()) = S := by
+  rw [show (fun _ : Unit ↦ (Script.ret () : Script Unit)) = Script.ret from funext fun _ ↦ rfl,
+    bind_ret]
 
 /-- **Continuations that agree on what `S` can return** give the same script. -/
 theorem bind_congr {S : Script α} {f g : α → Script β} (h : ∀ a, Returns S a → f a = g a) :
@@ -105,6 +113,12 @@ theorem map_bind (S : Script α) (f : α → β) (g : β → Script γ) :
 
 open LeanVM.Protocol.Compile.VerifierProgram (sampleChallenges sampleChallenge)
 
+@[simp] theorem vret_bind (a : α) (f : α → VerifierProgram β) :
+    (VerifierProgram.ret a).bind f = f a := rfl
+
+@[simp] theorem vpure_bind (a : α) (f : α → VerifierProgram β) :
+    (pure a : VerifierProgram α).bind f = f a := rfl
+
 /-- Sequencing of verifier programs is associative. -/
 theorem vbind_assoc (P : VerifierProgram α) (f : α → VerifierProgram β)
     (g : β → VerifierProgram γ) : (P.bind f).bind g = P.bind fun a ↦ (f a).bind g := by
@@ -116,6 +130,21 @@ theorem vbind_assoc (P : VerifierProgram α) (f : α → VerifierProgram β)
   | grind b k ih => exact congrArg (VerifierProgram.grind b) ih
   | commit h w r k ih => exact congrArg (VerifierProgram.commit h w r) ih
   | query i ps k ih => exact congrArg (VerifierProgram.query i ps) (funext ih)
+
+theorem vbind_ret (P : VerifierProgram α) : P.bind VerifierProgram.ret = P := by
+  induction P with
+  | ret a => rfl
+  | fail => rfl
+  | read k ih => exact congrArg VerifierProgram.read (funext ih)
+  | sample k ih => exact congrArg VerifierProgram.sample (funext ih)
+  | grind b k ih => exact congrArg (VerifierProgram.grind b) ih
+  | commit h w r k ih => exact congrArg (VerifierProgram.commit h w r) ih
+  | query i ps k ih => exact congrArg (VerifierProgram.query i ps) (funext ih)
+
+/-- `vbind_assoc` with the outer sequencing written `>>=`, as `do` blocks write it. -/
+theorem vbind_assoc' (P : VerifierProgram α) (f : α → VerifierProgram β)
+    (g : β → VerifierProgram γ) : (P.bind f >>= g) = P.bind fun a ↦ (f a).bind g :=
+  vbind_assoc P f g
 
 theorem sampleChallenges_succ_bind (n : Nat) (k : List E → VerifierProgram α) :
     (sampleChallenges (n + 1)).bind k =
@@ -151,6 +180,40 @@ theorem follow_sampleChallenges [Inhabited α] (n : Nat) (f : List E → α) :
   | succ n ih =>
     rw [sampleChallenges_succ_bind, sampleN_succ_bind]
     exact congrArg Script.sample (funext fun x ↦ ih _)
+
+/-! ## A script that returns the verifier's value -/
+
+/-- **`M` follows the verifier's program `P` and returns `f` of its result**: a send where `P`
+reads, a sample where it samples, and so on, never where `P` fails, and at each leaf of `P`'s
+`ret a`, `ret (f a)`. -/
+inductive Follows {α β : Type} (f : α → β) : VerifierProgram α → Script β → Prop
+  | ret (a : α) : Follows f (.ret a) (.ret (f a))
+  | send {k : E → VerifierProgram α} {x : E} {S : Script β} :
+      Follows f (k x) S → Follows f (.read k) (.send x S)
+  | sample {k : E → VerifierProgram α} {S : E → Script β} :
+      (∀ c, Follows f (k c) (S c)) → Follows f (.sample k) (.sample S)
+  | grind {bits : Nat} {k : VerifierProgram α} {S : Script β} :
+      Follows f k S → Follows f (.grind bits k) (.grind S)
+  | commit {height width row : Nat} {k : VerifierProgram α} {w : Word} {S : Script β} :
+      Follows f k S → Follows f (.commit height width row k) (.commit w S)
+  | query {i : Nat} {ps : List Nat} {k : List (List K) → VerifierProgram α}
+      {S : List (List K) → Script β} :
+      (∀ rows, Follows f (k rows) (S rows)) → Follows f (.query i ps k) (.query S)
+
+theorem map_map (S : Script α) (f : α → β) (g : β → γ) : (S.map f).map g = S.map (g ∘ f) := by
+  rw [map, map, map, bind_assoc]; rfl
+
+/-- **A script that follows `P`** is `P`'s result, mapped, beside its own moves: whatever it
+returns, the verifier's value gives it back. -/
+theorem map_alongside_of_follows [Inhabited α] {f : α → β} {P : VerifierProgram α} {M : Script β}
+    (h : Follows f P M) (g : β → γ) : (alongside P (M.map g)).map f = M := by
+  induction h with
+  | ret a => rfl
+  | send _ ih => exact congrArg (Script.send _) ih
+  | sample _ ih => exact congrArg Script.sample (funext ih)
+  | grind _ ih => exact congrArg Script.grind ih
+  | commit _ ih => exact congrArg (Script.commit _) ih
+  | query _ ih => exact congrArg Script.query (funext ih)
 
 end
 
