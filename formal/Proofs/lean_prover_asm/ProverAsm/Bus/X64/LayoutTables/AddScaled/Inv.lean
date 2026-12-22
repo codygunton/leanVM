@@ -136,14 +136,14 @@ def PKv (g' : Nat → BitVec 64) (d : MachineData) : Prop :=
 
 /-! ## The entry's key -/
 
-/-- **The entry `k` handed out**: its key `m` in the buffer `b` (`kb`), its coefficient `c`, `g`'s term
-`k`; the coefficient's limbs at `288(%rsp)` (25, 26, 27), the front after it (23, 24), the entries left
-(22) `count t - k`. -/
+/-- **The entry `k` handed out**: its key `m` in the buffer `kb` (a block of `other`'s tree), its
+coefficient `c`, `g`'s term `k`; the coefficient's limbs at `288(%rsp)` (25, 26, 27), the front after it
+(23, 24), the entries left (22) `count t - k`. -/
 def Got (t : Node) (h k : Nat) (kb : Buf) (m : List Nat) (c : E) (g' : Nat → BitVec 64) : Prop :=
   OtherAt m0 g tg t h ∧ k < count t ∧ g.terms[k]? = some (m, c) ∧
-    UsizesAt m0.dmem (off (kvAt t h k).1 (8 + 24 * (kvAt t h k).2.2)) kb m ∧
-    Limbs c (g' 25) (g' 26) (g' 27) ∧ frontEdge t (k + 1) = (g' 23, (g' 24).toNat) ∧
-    g' 22 = BitVec.ofNat 64 (count t - k)
+    (UsizesAt m0.dmem (off (kvAt t h k).1 (8 + 24 * (kvAt t h k).2.2)) kb m ∧
+      (kb.cap ≠ 0 → (kb.ptr, 8 * kb.cap) ∈ formBlocks tg)) ∧ Limbs c (g' 25) (g' 26) (g' 27) ∧
+    frontEdge t (k + 1) = (g' 23, (g' 24).toNat) ∧ g' 22 = BitVec.ofNat 64 (count t - k)
 
 /-- The spare blocks `xs`, each handed out since the entry. -/
 def Spare (σ : RtState) (xs : List (BitVec 64 × Nat)) (d : MachineData) : Prop :=
@@ -164,10 +164,14 @@ def Clone (m : List Nat) (xs : List (BitVec 64 × Nat)) (g' : Nat → BitVec 64)
   (g' 29).toNat = m.length ∧ (∀ i (hi : i < m.length), UsizeAt d.dmem (off (g' 28) (8 * i)) m[i]) ∧
     xs = (Buf.mk m.length (g' 28)).block 8 ∧ (m = [] → g' 28 = 8#64) ∧ (g' 28).toNat % 8 = 0
 
-/-- `kc3`, `k0`: the key's clone (28) made; `self` holds `fk f g k`, the clone a spare block. -/
+/-- `kc3` (and `k0`, `PK0`): the key's clone (28) made; `self` holds `fk f g k`, the clone a spare block. -/
 def PCl (g' : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ t h k kb m c σ n xs, Got m0 g tg t h k kb m c g' ∧ World rt σ0 m0 tf σ (fk f g k) n xs d ∧
     Clone m xs g' d ∧ Spare σ0 m0 σ xs d
+
+/-- `k0`: an empty key (29), its clone the dangling `8`. -/
+def PK0 (g' : Nat → BitVec 64) (d : MachineData) : Prop :=
+  PCl rt σ0 m0 f g tf tg g' d ∧ g' 29 = 0
 
 /-- `er`, `er2`: `self` empty, after `malloc(544)` (39) for its root: null, or (`er2`: always) a new
 block, with the clone the world's spare ones. -/
