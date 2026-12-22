@@ -44,8 +44,11 @@ def lim0 : List (Nat × Nat × Nat) := [(0, 0, frameSize)]
 /-- The frame and the result. -/
 def limF : List (Nat × Nat × Nat) := [(0, 0, frameSize), (1, 0, 32)]
 
-/-- The frame and the insert's windows: the control byte, its mirror, the bucket. -/
-def limI : List (Nat × Nat × Nat) := [(0, 0, frameSize), (7, 0, 1), (8, 0, 1), (9, 0, 40)]
+/-- The frame and the slot's control byte. -/
+def limI : List (Nat × Nat × Nat) := [(0, 0, frameSize), (7, 0, 1)]
+
+/-- The frame, the mirror's byte and the bucket. -/
+def limM : List (Nat × Nat × Nat) := [(0, 0, frameSize), (7, 0, 1), (8, 0, 40)]
 
 /-! ### The entry -/
 
@@ -209,9 +212,14 @@ def σInsert : List (Nat × Sym) := [(57, .var 55), (58, byteT)]
 /-- The fix-up's slot. -/
 def σInsertFix : List (Nat × Sym) := [(57, .var 56), (58, byteT)]
 
+/-- The old byte's low bit. -/
+def lowBitT : Sym := .un (.zext .W8) .W32 (.bin .merge .W8 (.var 58) (.bin .and .W8 (.var 58) (.lit 1)))
+
+/-- To the mirror's store. -/
+def σMirror : List (Nat × Sym) := [(59, lowBitT)]
+
 /-- `growth_left` less one for an `EMPTY` slot, `items` plus one. -/
-def growthT : Sym :=
-  .bin .sub .W64 (.var 36) (.un (.zext .W8) .W32 (.bin .merge .W8 (.var 58) (.bin .and .W8 (.var 58) (.lit 1))))
+def growthT : Sym := .bin .sub .W64 (.var 36) (.var 59)
 def itemsT : Sym := .bin .sub .W64 (.var 37) (.lit 18446744073709551615)
 
 /-- The last argument done. -/
@@ -239,6 +247,7 @@ sym_walk wSpecial := run code (jumpTable code) cuts special.i special.S
 sym_walk wSlot := run code (jumpTable code) cuts slot.i slot.S
 sym_walk wFixup := run code (jumpTable code) cuts fixup.i fixup.S
 sym_walk wInsert := run code (jumpTable code) cuts insert.i insert.S
+sym_walk wMirror := run code (jumpTable code) cuts mirror.i mirror.S
 sym_walk wFinish := run code (jumpTable code) cuts finish.i finish.S
 sym_walk wStop14 := run code (jumpTable code) [] 14 stopS
 
@@ -339,10 +348,15 @@ theorem ok_fixup :
   heavy_decide
 
 theorem ok_insert :
-    edgeOk2 σDone insert finish 7 wInsert.S0 limI = true ∧
-    ([(0, 0, frameSize)]).all (covered σDone [] insert finish) = true ∧
-    edgeOk2 σNext insert head 7 wInsert.S0 limI = true ∧
-    ([(0, 0, frameSize)]).all (covered σNext [] insert head) = true := by
+    edgeOk2 σMirror insert mirror 7 wInsert.S0 limI = true ∧
+    ([(0, 0, frameSize)]).all (covered σMirror [] insert mirror) = true := by
+  heavy_decide
+
+theorem ok_mirror :
+    edgeOk2 σDone mirror finish 7 wMirror.S0 limM = true ∧
+    ([(0, 0, frameSize)]).all (covered σDone [] mirror finish) = true ∧
+    edgeOk2 σNext mirror head 7 wMirror.S0 limM = true ∧
+    ([(0, 0, frameSize)]).all (covered σNext [] mirror head) = true := by
   heavy_decide
 
 theorem ok_finish :

@@ -33,7 +33,7 @@ scaled cell's lanes, 45 its count, 46 its state byte; 70, 71 the cell's first tw
 carry-less product of its third lane and the power, 74, 75 the hash's halves; the probe: 47 the group's position (before
 the mask), 48 the stride, 49 whether an insert slot was found (RSI), 50 that slot, 51 the group's
 matches left, 52 and 53 the group's bytes, 54 its position, 55 the insert slot, 56 the slot of the
-first group's fix-up, 57 the slot, 58 its control byte, 62 the key's `h2` in each byte; 60, 61,
+first group's fix-up, 57 the slot, 58 its control byte, 59 that byte's low bit, 62 the key's `h2` in each byte; 60, 61,
 63 to 67 the windows' bases.
 
 - `entry` (0): `capacity_overflow` (14) past `2 ^ 60` cursors; the empty table in the frame; the
@@ -50,8 +50,9 @@ first group's fix-up, 57 the slot, 58 its control byte, 62 the key's `h2` in eac
   `.LBB502_16`): the group's `EMPTY` or `DELETED` bytes, then the next group or the insert;
 - `slot` (226, `.LBB502_22`): the insert slot, `find_insert_slot`'s fix-up (`fixup`, 260) when its
   byte is full;
-- `insert` (231, `.LBB502_24`): the control byte and its mirror, `growth_left`, `items`, the bucket;
-  then the next argument or the result;
+- `insert` (231, `.LBB502_24`): the slot's control byte; `mirror` (237): its mirror, `growth_left`,
+  `items`, the bucket; then the next argument or the result (a cut between the two stores, as the
+  mirror is the slot itself in a table of 16 buckets or more);
 - `finish` (28, `.LBB502_26`): the table's 32 bytes to the result, the return.
 -/
 
@@ -349,19 +350,32 @@ def bucketEndS : Sym :=
 def mirrorS : Sym := .bin .and .W64 (.bin .add .W64 (.var 57) (.lit 18446744073709551600)) (.var 35)
 
 /-- `.LBB502_24`: the slot (ghost 57) and its old control byte (ghost 58); region 7 its control
-byte, region 8 its mirror, region 9 its bucket. -/
+byte. -/
 def insert : Cut2 where
   i := 231
-  rs := baseRs ++ [(65, 1), (66, 1), (67, 40)]
+  rs := baseRs ++ [(65, 1)]
   regs := (.rsi, .var 35) :: (.r8, .var 58) :: slotRegs (.var 57)
   vregs := [(.mm0, [.var 42, .var 43])]
   words := probeWords
   bounds := baseBounds
-  aliases := [(.bin .add .W64 (.var 34) (.var 57), 7, 0),
-    (.bin .add .W64 (.var 34) mirrorS, 8, -16), (bucketEndS, 9, 40)]
+  aliases := [(.bin .add .W64 (.var 34) (.var 57), 7, 0)]
   labels := baseLabels
   ro := baseRo
-  born := [7, 8, 9]
+  born := [7]
+  dirty := [(0, 0, frameSize)]
+
+/-- The old control byte's low bit, `1` for `EMPTY` (ghost 59). -/
+def mirror : Cut2 where
+  i := 237
+  rs := baseRs ++ [(66, 1), (67, 40)]
+  regs := (.rsi, .var 35) :: (.r8, .var 59) :: (.r9, mirrorS) :: slotRegs (.var 57)
+  vregs := [(.mm0, [.var 42, .var 43])]
+  words := probeWords
+  bounds := baseBounds
+  aliases := [(.bin .add .W64 (.var 34) mirrorS, 7, -16), (bucketEndS, 8, 40)]
+  labels := baseLabels
+  ro := baseRo
+  born := [7, 8]
   dirty := [(0, 0, frameSize)]
 
 /-- `.LBB502_26`: the table's 32 bytes to the result. -/
@@ -376,7 +390,7 @@ def finish : Cut2 where
   dirty := [(0, 0, frameSize)]
 
 /-- The cuts of the walks: the cuts above, `capacity_overflow`'s call (14) and the hit (104). -/
-def cuts : List Nat := [14, 28, 46, 52, 56, 60, 77, 104, 119, 131, 154, 168, 187, 226, 231, 260]
+def cuts : List Nat := [14, 28, 46, 52, 56, 60, 77, 104, 119, 131, 154, 168, 187, 226, 231, 237, 260]
 
 end
 
