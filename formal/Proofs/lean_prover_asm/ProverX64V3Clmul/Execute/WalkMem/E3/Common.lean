@@ -401,7 +401,8 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.memCall_leaf {k : Nat} (h : O
     {ex : List Region} {ro : List Nat} {ret : BitVec 64} (hwf : (c.env m ex ro ret).WFRo)
     {S : SState} {st1 : MachineState} (hm1 : Match (c.env m ex ro ret) S st1.data)
     (hrsp1 : S.reg .rsp = some (.ptr 0 0)) {lim : List (Nat × Nat × Nat)}
-    (hw : writesWithin S lim = true) (hok : frameFree false ro lim = true) {l : Label} {i : Nat}
+    (hw : writesWithin S lim = true) {hl : Bool} (hok : frameFree hl ro lim = true) {l : Label}
+    {i : Nat}
     (hpc : Stop.Ok (c.env m ex ro ret) k st1 (.call l i)) {P : MachineData → Prop}
     {Q : MachineData → MachineData → Prop} (hspec : SpecOrStop (Kraken.label! l) P Q)
     (hP : MemCallPre c.rt c.S s.σ c.ma s.hm s.mem s.tb st1.data → P st1.data)
@@ -415,7 +416,7 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.memCall_leaf {k : Nat} (h : O
       ∀ (σ' : RtState) (hm' : MemHdrs) (tb' : Option Hints.GPowHdr),
       On c { s with σ := σ', mem := x', hm := hm', tb := tb' } L st2.data →
       Step c s { s with σ := σ', mem := x', hm := hm', tb := tb' } eb m st2.data →
-      ret' hm' st2.data → KeepsLocals c false m st1.data → Saved st1.data st2.data →
+      ret' hm' st2.data → KeepsLocals c hl m st1.data → Saved st1.data st2.data →
       (∀ p, InRange c.R walkFrame p → ¬ Wc p → st2.data.dmem.get? p = st1.data.dmem.get? p) →
       SameOutside m.dmem st1.data.dmem (LeafW c m ex ro ret lim) →
       Eventually (step1 Host.exe) R st2) :
