@@ -441,7 +441,8 @@ theorem memcpy_call [Host] {S : Nat} (hmc : MemcpySpec S) {st : MachineState}
 
 /-- **A call of `posix_memalign`** with the out word at RDI off the runtime's memory, the callee's
 stack and the GOT slots, an alignment `2 ^ k`, `k ≥ 3`: it returns, the callee-saved registers and
-the direction flag kept, its effect a `Frame` from the entry with the out word given; EAX `0`, the
+the direction flag kept, its effect a `Frame` from the entry that writes the out word and gives the
+runtime nothing (`NoGift`); EAX `0`, the
 out word a block of RDX's bytes handed out, aligned and live, or EAX not `0` and the live blocks
 unchanged. -/
 theorem posix_memalign_call [Host] {S : Nat} (hpm : PosixMemalignSpec rt S) {st : MachineState}
@@ -454,7 +455,8 @@ theorem posix_memalign_call [Host] {S : Nat} (hpm : PosixMemalignSpec rt S) {st 
     (hgot : GotApart (reg st.data .rdi) 8)
     (cont : ∀ st' σ', st'.pc = retOf st.data → rspOf st'.data = rspOf st.data + 8#64 →
       Saved st.data st'.data → st'.data.df = false →
-      Frame rt σ σ' (scratch st.data S) (InRange (reg st.data .rdi) 8) st.data st'.data →
+      Frame rt σ σ' (fun p ↦ scratch st.data S p ∨ InRange (reg st.data .rdi) 8 p) (fun _ ↦ False)
+        st.data st'.data →
       ((reg st'.data .rax).setWidth 32 = 0 ∧ ∃ q : BitVec 64,
           WordAt st'.data.dmem (reg st.data .rdi) 8 q.toNat ∧
           Handed S σ σ' (fun _ ↦ False) st.data st'.data q (reg st.data .rdx).toNat ∧
@@ -465,9 +467,20 @@ theorem posix_memalign_call [Host] {S : Nat} (hpm : PosixMemalignSpec rt S) {st 
     Eventually (step1 Host.exe) R st :=
   Eventually.bind (Spec.apply (hpm σ) hpc ⟨hpre, hal, hM, hN, hout, hgot, hdf⟩)
     fun st' ⟨h1, h2, ⟨σ', ha⟩, h4⟩ ↦ by
-      rcases ha with ⟨he, q, hpost, hw, hh, hq, hl⟩ | ⟨he, hpost, hl⟩
-      · exact cont st' σ' h1 h2 hpost.1 h4 (Frame.of_post hpost) (.inl ⟨he, q, hw, hh, hq, hl⟩)
-      · exact cont st' σ' h1 h2 hpost.1 h4 ((Frame.of_post hpost).mono (fun _ h ↦ h)
+      rcases ha with ⟨he, q, hpost, hng, hw, hh, hq, hl⟩ | ⟨he, hpost, hl⟩
+      · have hf := Frame.of_post hpost
+        refine cont st' σ' h1 h2 hpost.1 h4 ⟨hf.1, hf.2.1, hf.2.2.1, fun p hp ↦
+          hf.2.2.2.1 p fun h ↦ hp (by
+            rcases h with h | h | h | h
+            · exact .inl h
+            · exact .inr (.inl (.inl h))
+            · exact .inr (.inl (.inr h))
+            · exact .inr (.inr (.inr h))), fun p hp ↦ ?_, hf.2.2.2.2.2⟩
+          (.inl ⟨he, q, hw, hh, hq, hl⟩)
+        rcases hng p hp with h | h
+        · exact .inl h
+        · exact .inr (.inl h)
+      · exact cont st' σ' h1 h2 hpost.1 h4 ((Frame.of_post hpost).mono (fun _ h ↦ .inl h)
           fun _ h ↦ h.elim) (.inr ⟨he, hl⟩)
 
 /-- **A call of `calloc`**: from `calloc`'s entry with the runtime's precondition, `calloc`

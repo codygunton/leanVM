@@ -118,8 +118,8 @@ RAX the third weight vector `b2`, the first two vectors' headers at `F - 8 + 544
 `F - 8 + 568`, after a run from `m0` with no gifts, the frame's `33896` bytes from `F - 8` on `m0`'s
 stack, `j` bytes below `m0`'s RSP. A stop, or at `b40` a live block `q` of `30112` bytes,
 `32`-aligned, the runtime's or unmapped at `b35`, holding the box (`BoxAt`); R15 `q`; the run's
-effect a `Frame` that writes `m0`'s stack and `q` and gives the runtime the out word at
-`F - 8 + 544`; the frame's other bytes kept (`FrameKept`). -/
+effect a `Frame` that writes `m0`'s stack and `q` and gives the runtime nothing; the frame's other
+bytes kept (`FrameKept`). -/
 theorem box_copy (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : MemsetSpec S')
     (hmc : MemcpySpec S') (hpm : PosixMemalignSpec rt S') {σ0 σ : RtState} {m0 : MachineData}
     {V : BitVec 64 → Prop} (h0 : RtPre rt S σ0 m0) {F b0 b1 b2 : BitVec 64} {st : MachineState}
@@ -136,8 +136,7 @@ theorem box_copy (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : Memse
       st'.pc = Host.addrOf (k + b40Offset) ∧ rspOf st'.data = F ∧ reg st'.data .r15 = q ∧
       (∀ r, calleeSaved r = true → r ≠ .r15 → reg st'.data r = reg st.data r) ∧
       st'.data.df = false ∧
-      Frame rt σ σ1 (fun p ↦ scratchRet m0 S p ∨ InRange q 30112 p)
-        (InRange (F - 8#64 + 544#64) 8) st.data st'.data ∧
+      Frame rt σ σ1 (fun p ↦ scratchRet m0 S p ∨ InRange q 30112 p) (fun _ ↦ False) st.data st'.data ∧
       σ1.live = (q, 30112) :: σ.live ∧ q ≠ 0 ∧ q.toNat % 32 = 0 ∧ NoWrap q 30112 ∧
       Mapped st'.data.dmem q 30112 ∧
       (∀ i < 30112, (σ.own (q + BitVec.ofNat 64 i) ∨
@@ -495,8 +494,7 @@ theorem box_copy (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : Memse
       · exact h
       · exact h
       · exact h
-      · have := hout p h
-        omega
+      · exact h.elim
   have hF07 := hF06.trans hF7
   have hscr7 : ∀ p, scratchRet s7.data S' p ↔ scratchRet s3.data S' p := fun p ↦ by
     unfold scratchRet
@@ -508,9 +506,7 @@ theorem box_copy (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : Memse
       · exact h
       · exact h
       · exact h
-      · have := hout p h
-        have := hscr3 p ((hscr7 p).1 hs)
-        omega
+      · exact h
       · exact h
   -- The block's bytes were the runtime's or unmapped at `posix_memalign`'s call.
   have hqf : ∀ i < 30112, σ.own (q + BitVec.ofNat 64 i) ∨
@@ -589,8 +585,9 @@ theorem box_copy (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : Memse
   have hkeep27 : ∀ p, InRange (F - 8#64) 33896 p → (F - 8#64).toNat + 8 ≤ p.toNat →
       ¬ ((F - 8#64).toNat + 544 ≤ p.toNat ∧ p.toNat < (F - 8#64).toNat + 552) →
       s7.data.dmem.get? p = s2.data.dmem.get? p := fun p hp h8 hno ↦ by
-    rw [hs7 p (by omega), hd6, hF4.get_eq (hown3 p hp) (fun h ↦ by have := hscF hrsp3 h; omega)
-      (fun h ↦ hno (hout p h)) (hmap3 p hp), hs3 p (by omega)]
+    rw [hs7 p (by omega), hd6, hF4.get_eq (hown3 p hp)
+      (fun h ↦ h.elim (fun h ↦ by have := hscF hrsp3 h; omega) fun h ↦ hno (hout p h)) id
+      (hmap3 p hp), hs3 p (by omega)]
   -- From `b35`'s writes to `memcpy`'s call: also `memset`'s bytes.
   have hkeep17 : ∀ p, InRange (F - 8#64) 33896 p → (F - 8#64).toNat + 8 ≤ p.toNat →
       ¬ ((F - 8#64).toNat + 544 ≤ p.toNat ∧ p.toNat < (F - 8#64).toNat + 552) →
@@ -629,22 +626,17 @@ theorem box_copy (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : Memse
       ((hreg3 r h1 h2 h3 h4).trans ((hcs2 r hr).trans (hreg1 r h1 h3 h2 h4))))))
   · refine (((((hF1.trans hF2).trans hF3).trans hF4).congr hd6).trans hF7).trans hF8 |>.mono
       (fun p h ↦ ?_) fun p h ↦ ?_
-    · rcases h with ((((h | h | h) | h) | h) | h) | h | h
+    · rcases h with ((((h | h | h) | h) | h | h) | h) | h | h
       · exact .inl (hfr p (hFr.2 (by omega)))
       · exact .inl (hsb hrsp1 p h)
       · exact .inl (hfr p (hsub (by decide) (by decide) h))
       · exact .inl (hfr p (hFr.2 (by omega)))
       · exact .inl (hsb hrsp3 p h)
+      · exact .inl (hfr p (hFr.2 (by have := hout p h; omega)))
       · exact .inl (hfr p (hFr.2 (by omega)))
       · exact .inl (hsb hrsp7 p h)
       · exact .inr h
-    · rcases h with ((((h | h) | h) | h) | h) | h
-      · exact h.elim
-      · exact h.elim
-      · exact h.elim
-      · exact h
-      · exact h.elim
-      · exact h.elim
+    · rcases h with ((((h | h) | h) | h) | h) | h <;> exact h.elim
   · intro i hi
     rw [hcp i (by omega), hkeep27 _ (by rw [hsrc]; exact hfrIn _ (by omega))
       (by rw [hsrc, hfa _ (by omega)]; omega) (by rw [hsrc, hfa _ (by omega)]; omega),
@@ -666,11 +658,9 @@ theorem box_copy (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : Memse
     have hnq : ¬ InRange q 30112 p := fun h ↦ by
       obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange h
       exact hqfr i hi hp
-    have hno' : ¬ InRange (F - 8#64 + 544#64) 8 p := fun h ↦ hno (by have := hout p h; omega)
     have hpM7 : (s7.data.dmem.get? p).isSome = true := hk07 _ (RtPre.scratchRet_mapped h0 (hfr p hp))
     rw [hF8.get_eq (hnown hF07 p (hfr p hp) fun h ↦ by
-        rcases h with ((((h | h) | h) | h) | h) | h
-        all_goals first | exact h | exact hno' h) (fun h ↦ h.elim (fun h ↦ by
+        rcases h with ((((h | h) | h) | h) | h) | h <;> exact h) (fun h ↦ h.elim (fun h ↦ by
           have := hscF hrsp7 h
           omega) hnq) id hpM7,
       hkeep17 p hp h8 (by omega) (by omega), hs1 p (by omega)]
