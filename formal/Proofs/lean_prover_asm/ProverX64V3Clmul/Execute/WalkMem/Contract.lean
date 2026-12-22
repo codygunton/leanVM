@@ -132,7 +132,8 @@ structure MemFullAt (d : DataMem) (a : BitVec 64) (h : MemHdrs) (x : Mem GPow) :
 
 - `Shared d pl plan prog ph`: the plan at `pl` is `plan`, its program `prog`, its layout `ph`,
   reading only `reads`; it gives the layout (`PlanAt`, each hint's and op's fields `hintFields`,
-  `opFields`) and the program's sites (`SitesAt`, which `ExecError::new` reads);
+  `opFields`) and the program's sites (`SitesAt`, which `ExecError::new` reads); each hint's 40
+  bytes and each op's 48 are among `reads`;
 - `Entries d e st`: the entries' slice `e` of a stream holds `st`'s entries, reading only `reads`
   and not the cursor;
 - `Held d rw la es ks hb`: the `RowSet` at `rw` holds the rows of the steps `es`, the `Vec<Lanes>`
@@ -148,6 +149,12 @@ structure MemWalkKit where
     (∀ p, reads p → d'.get? p = d.get? p) → Shared d' pl plan prog ph
   shared_plan : ∀ d pl plan prog ph, Shared d pl plan prog ph → PlanAt hintFields opFields d pl ph plan
   shared_sites : ∀ d pl plan prog ph, Shared d pl plan prog ph → SegWalk.SitesAt d ph.program
+  shared_hints : ∀ d pl plan prog ph, Shared d pl plan prog ph → ∀ pc l, plan.lists pc = some l →
+    ∀ i < l.hints.length, NoWrap (ph.lhp (ph.atv pc - 1) + BitVec.ofNat 64 (40 * i)) 40 ∧
+      ∀ j < 40, reads (ph.lhp (ph.atv pc - 1) + BitVec.ofNat 64 (40 * i) + BitVec.ofNat 64 j)
+  shared_ops : ∀ d pl plan prog ph, Shared d pl plan prog ph → ∀ i < plan.prog.size,
+    NoWrap (ph.ops + BitVec.ofNat 64 (48 * i)) 48 ∧
+      ∀ j < 48, reads (ph.ops + BitVec.ofNat 64 (48 * i) + BitVec.ofNat 64 j)
   entries_frame : ∀ d d' e st, Entries d e st → (∀ p, reads p → d'.get? p = d.get? p) →
     Entries d' e st
   entries_next : ∀ d e st k, Entries d e st → Entries d e { st with next := k }
