@@ -80,7 +80,7 @@ theorem err_call (hE : ExecErrorNewSpec c.rt c.S) (H : OpPre c)
   have hw01 : SameOutside c.m0.dmem st1.data.dmem
       (InRange (frameReg c.R).1 (frameReg c.R).2) := fun p hp ↦
     ((hm.sameOutside_within hwf hlim) p fun hq ↦ hp (inLim_frame H hreg hlF hq)).trans
-      (hsame p hp)
+      (hsame p fun hc ↦ hp (cellsW_frame H hc))
   have hPc : SegCallPre c.rt c.S c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb st1.data :=
     SegOn.call H.on H.frame H.rsp H.align hr1 (hm.df.trans hdf) hk01 hw01
   have hrdi1 : reg st1.data .rdi = c.R + 192#64 := by
@@ -122,7 +122,7 @@ theorem err_call (hE : ExecErrorNewSpec c.rt c.S) (H : OpPre c)
     rw [hrdi1, hrcx1, hrsi1]
     refine ⟨hPc.rt, hPc.df, hPc.align, ⟨hmapE inE, nwE, fun p ⟨r, hr, hin⟩ ho ↦ ?_,
       fun l hl i hi hin ↦ H.frame.got l hl i hi (inE _ hin), ?_⟩, hmapE inF, ?_,
-      H.sites st1.data.dmem hk01 fun p hp ↦ hw01 p hp⟩
+      H.toHCore.sitesAt_off st1.data.dmem fun p hp ↦ hw01 p hp⟩
     · rw [List.mem_singleton.1 hr] at hin
       exact (frame_byte H.toHFrame (inE p hin)).2.1 ho
     · rw [hr1]

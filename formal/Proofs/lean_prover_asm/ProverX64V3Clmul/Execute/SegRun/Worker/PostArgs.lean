@@ -55,7 +55,7 @@ theorem BodyAt.leaf (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List
     {env : Env} (h0 : env.regions[0]? = some (c.fr.base, frameSize + 8))
     (hsame : SameOutside d.dmem d'.dmem (InLim env lim0)) {cf : Nat → UInt8}
     (hb : BodyAt d.dmem (g 61) T cf) : BodyAt d'.dmem (g 61) T cf := by
-  rcases hs.blk with ⟨hm0, hi0, hctrl, rfl⟩ | hsb1
+  rcases hs.blk with ⟨hm0, hi0, hctrl, rfl⟩ | ⟨-, hsb1⟩
   · have hnil := fullList_nil hrep hi0
     have hT' := hT rfl
     subst hT'
@@ -177,7 +177,7 @@ theorem postArgs_step (hp : Placed code k) (he : c.Entry) (hS : ownFrame ≤ c.S
     have hg2 : Ghosts c g' cc := hg.keep hkeep
     have hbg2 : BaseG c g' := hbg.keep hkeep
     have hblk : sb = [cellTableBlock (g 61) t0.mask] := by
-      rcases hseed.g.blk with ⟨-, h, -⟩ | h
+      rcases hseed.g.blk with ⟨-, h, -⟩ | ⟨-, h⟩
       · exact absurd h hi0
       · exact h
     have hbm : cellTableBlock (g 61) t0.mask ∈ (sb ++ cb) ++ doneBlocks bl c.lo cc := by

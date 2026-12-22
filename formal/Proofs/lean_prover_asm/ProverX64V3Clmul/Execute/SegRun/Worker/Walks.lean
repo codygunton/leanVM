@@ -774,6 +774,15 @@ theorem ok_outs :
     callL [] slot outW 17 wSlot.S0 [] [] (retLim ++ [(16, 0, 8)]) (memcpyLim 539) = true := by
   heavy_decide
 
+/-- **The Keccak steps' `Vec` copied** (frame 96 to frame 1448) by the leaves of `mc2` and `mcE2`:
+byte `i` of the 24 the newest write of a word of frame `96 + 8 (i / 8)`. -/
+theorem ok_lanes :
+    (∀ i < 24, findWrite 0 (1448 + i) wMc2.S0.mem = some (.load 0 (96 + 8 * (i / 8)) 8, i % 8)) ∧
+    (∀ i < 24, findWrite 0 (1448 + i) wMc2.S1.mem = some (.load 0 (96 + 8 * (i / 8)) 8, i % 8)) ∧
+    (∀ i < 24, findWrite 0 (1448 + i) wMcE2.S0.mem =
+      some (.load 0 (96 + 8 * (i / 8)) 8, i % 8)) := by
+  heavy_decide
+
 /-- The output's calls' registers: RSP the frame's base; `memcpy`'s and the drops' and `free`'s
 arguments. -/
 theorem ok_outs_regs :
@@ -796,6 +805,19 @@ theorem ok_outs_regs :
     wSlot.S0.reg .rsp = some (.ptr 0 0) ∧
     wSlot.S0.reg .rdi = some (.bin .add .W64 (.lit 8) slotAddr) ∧
     wSlot.S0.reg .rsi = some (.ptr 0 1472) ∧ wSlot.S0.reg .rdx = some (.lit 576) := by
+  heavy_decide
+
+
+/-- **The streams' copy's leaves**, their writes bounded by the copy's window alone (region 17):
+the next stream, or the end (`cntS`); the window's words, its entries' slice from the run's stream
+(region 16) and its `next` the cursor (region 18). -/
+theorem ok_copyS :
+    edgeOk2 ((131, inc 131) :: cpWin (inc 131)) copyS copyS 16 wCopyS.S0 (limW 40) = true ∧
+    edgeOk2 [(134, .var 121)] copyS cntS 16 wCopyS.S1 (limW 40) = true ∧
+    (∀ o ∈ [16, 24], ∀ i < 8, findWrite 17 (o + i) wCopyS.S0.mem = some (.load 16 o 8, i)) ∧
+    (∀ i < 8, findWrite 17 (32 + i) wCopyS.S0.mem = some (.load 18 0 8, i)) ∧
+    (∀ o ∈ [16, 24], ∀ i < 8, findWrite 17 (o + i) wCopyS.S1.mem = some (.load 16 o 8, i)) ∧
+    (∀ i < 8, findWrite 17 (32 + i) wCopyS.S1.mem = some (.load 18 0 8, i)) := by
   heavy_decide
 
 end

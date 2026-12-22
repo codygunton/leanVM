@@ -70,7 +70,8 @@ theorem RowTableAt.agree {t : Nat} (ht : t < 6)
           List.mem_singleton, true_or])
     refine hag p (.inr ⟨_, hmem, inRange_sub (o := 24 * i) (N := 24) (by omega) hp⟩)
   · -- the count, the frame's
-    rw [show (24#64 : BitVec 64) = BitVec.ofNat 64 24 from rfl, BitVec.add_assoc _ (BitVec.ofNat 64 24),
+    rw [show (24#64 : BitVec 64) = BitVec.ofNat 64 24 from rfl,
+      BitVec.add_assoc _ (BitVec.ofNat 64 24),
       ← BitVec.ofNat_add]
     exact hhdr _ (by omega)
 

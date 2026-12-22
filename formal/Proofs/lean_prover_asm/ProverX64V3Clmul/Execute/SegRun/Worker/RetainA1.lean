@@ -840,4 +840,9 @@ end
 
 end
 
+#guard_axioms ProverX64V3Clmul.Execute.SegRun.Worker.headA_step
+#guard_axioms ProverX64V3Clmul.Execute.SegRun.Worker.groupA_step
+#guard_axioms ProverX64V3Clmul.Execute.SegRun.Worker.bucketA_step
+#guard_axioms ProverX64V3Clmul.Execute.SegRun.Worker.slotA_step
+
 end ProverX64V3Clmul.Execute.SegRun.Worker

@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegRun.Contract
+public import ProverX64V3Clmul.Execute.SegRun.Worker.Pools
+public import ProverX64V3Clmul.Execute.SegWalk.Sites
 public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteRunClosure0.Names
 public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment.Names
 public import ProverX64V3Clmul.Execute.SegRun.Args.Contract
@@ -161,12 +163,13 @@ def ErrAt (d : DataMem) (a : BitVec 64) (eb : List Region) : Prop :=
     eb = (if cap = 0 then [] else [(BitVec.ofNat 64 ptr, cap)]) ++
       (if tag = 5 ∧ cap' ≠ 0 then [(BitVec.ofNat 64 ptr', cap')] else [])
 
-/-- The objects of a walk at `ra`, `sa`, `la` hold the run (its streams' entries `Entries`), the
+/-- The objects of a walk at `ra`, `sa`, `la` hold the run (its streams' entries `Entries`, its
+streams' `Vec`'s capacity below `2^63`, `RawVec`'s `isize::MAX` bound), the
 segment and the steps of `y`, own `bl`, and the segment's pages are the `n` pages at `pgt`, the
 g-power table at `ga`. -/
 structure ObjsAt {T : Type} (K : WalkKit T) (d : DataMem) (ra sa la pgt ga : BitVec 64) (n : Nat)
     (y : WalkState T × SegOut) (bl : List Region) : Prop where
-  run : ∃ hs es hc pcs, RunAt d ra hs es hc pcs y.2.1 ∧
+  run : ∃ hs es hc pcs, RunAt d ra hs es hc pcs y.2.1 ∧ hs.cap.toNat < 2 ^ 63 ∧
     ∀ i (hi : i < y.2.1.streams.size), K.Entries d (es i) y.2.1.streams[i]
   seg : ∃ x, SegAt d sa x y.2.2.1
   lanes : ∃ h, VecHdrAt d la h y.2.2.2.size
@@ -181,11 +184,26 @@ def WalkW (m : MachineData) (bl : List Region) (g : Segment) (pg : Nat → BitVe
   InRegions ([(reg m .rdi, walkResBytes), (reg m .rdx, segBytes), (reg m .rcx, runBytes),
     (reg m .r8, 24)] ++ bl) p ∨ OwnCells g pg n p
 
+/-- The bytes a walk from `m` writes (`WalkW`), or reads beside the shared reads: the page
+pointers at `pgt`, the `n` pages. -/
+def WalkT (m : MachineData) (bl : List Region) (g : Segment) (pg : Nat → BitVec 64) (pgt : BitVec 64)
+    (n : Nat) (p : BitVec 64) : Prop :=
+  WalkW m bl g pg n p ∨ InRange pgt (8 * n) p ∨ ∃ i < n, InRange (pg i) (cellBytes * pageCells) p
+
+/-- **The read-only data a walk's callees read** (all in `.rodata`): `cpu::hints`' lookups
+(`lookupLabels`, 16 bytes each), `FROBENIUS` (6144 bytes), `TABLE`'s closure's vtable word (the 8
+bytes at 32), the pools (`segPoolRegions`), hashbrown's static empty group (16 bytes). -/
+def walkConsts [Kraken.Labels] : List Region :=
+  Hints.lookupLabels.map (fun l ↦ (addrOf l, 16)) ++
+    [(addrOf Field.Inv.frobLabel, 6144), (addrOf Hints.vtableLabel + 32#64, 8)] ++
+    SegWalk.segPoolRegions ++ [(addrOf emptyGroupLabel, 16)]
+
 /-- **`walk::<Segment>`'s precondition**, the runtime at `σ` with `S` bytes of stack, from the
 state `x` to `stop`: RDI the result's bytes, RSI the plan, RDX the segment, RCX the run, R8 the
 Keccak steps, R9 the stop (`StopAt`); the objects hold `x` (`ObjsAt`) and own the live blocks
 `bl`; the `n` page pointers `pg` at `pgt`, memory's pages; every cell the segment reads holds
-`x`'s memory's; the segment's `Vec`s below `2^63` bytes; what it writes (`WalkW`) is data memory
+`x`'s memory's; the segment's `Vec`s below `2^63` bytes; the read-only data its callees read off
+`TABLE` (`roOff`); what it writes (`WalkW`) is data memory
 that does not wrap, apart from the stack, the runtime's memory, its GOT slots, the shared reads,
 the cells it only reads and the other live blocks, and the objects and blocks are pairwise apart. -/
 structure SegWalkPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (S : Nat)
@@ -213,6 +231,50 @@ structure SegWalkPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (
     (∀ k < pageCells * n, segReads x.2.2.1 k = true → segOwn x.2.2.1 k = false →
       ¬ InRange (cellAddr pg k) cellBytes p)
   wGot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ WalkW m bl x.2.2.1 pg n (gotAddr l + BitVec.ofNat 64 i)
+  /-- The read-only data the walk's callees read lies off `bounded_dlog`'s `TABLE` and the table
+  built in it, which a call on the segment may write: the lookups and `FROBENIUS`
+  (`ConstsOffTable`), the vtable's word and the pools (`walkRo`), for `TABLE` in either state. -/
+  roOff : Hints.ConstsOffTable ∧ ∀ tb, Hints.DlogTableAt σ m.dmem tb → Hints.OffTable tb SegWalk.walkRo
+  /-- `walk::<Segment>`'s own constants (`segConsts`): their bytes, 16-aligned, read-only data off
+  the stack, none of them what the walk writes or the shared reads. -/
+  segConsts : HashTable.PoolsAt m.dmem SegWalk.segConsts ∧
+    ∀ r ∈ HashTable.poolRegions SegWalk.segConsts, Hints.ConstArea σ m S r.1 r.2 ∧
+      ∀ p, InRange r.1 r.2 p → ¬ WalkW m bl x.2.2.1 pg n p ∧ ¬ K.reads p
+  /-- `bounded_dlog`'s `TABLE` in a state `tb` (`DlogTableAt`): off the stack, the built table's
+  blocks not empty, apart from the static empty group, its bytes and blocks none of what the walk
+  writes, the page pointers or the pages (`WalkT`). -/
+  table : ∃ tb, Hints.DlogTableAt σ m.dmem tb ∧ Hints.TableOffStack m S ∧
+    Hints.TableBlocksOffStack tb m S ∧
+    (∀ hb, tb = some hb → ∀ b ∈ hb.blocks ProverAsm.Model.Hints.babyTable, 0 < b.2) ∧
+    Hints.OffTable tb [(addrOf emptyGroupLabel, 16)] ∧
+    ∀ p, Hints.TableMem tb p → ¬ WalkT m bl x.2.2.1 pg pgt n p
+  /-- `cpu::hints`' constants (`HintsConsts`) and `TABLE`'s closure's vtable (`VtableAt`), read-only
+  data off the stack. -/
+  hints : Hints.HintsConsts σ m S ∧ Hints.VtableAt m.dmem ∧ Hints.VtableOffStack σ m S
+  /-- The pools `over` and `link` read (`poolRegions`) and the cache insert's (`cachePools`): their
+  bytes, the lookups 16-aligned, read-only data off the stack; the static empty group's 16 `EMPTY`
+  bytes, read-only data off the stack, not a GOT slot. -/
+  pools : (∀ l ∈ [SegWalk.overPoolLabel, SegWalk.linkPoolLabel],
+      BytesAt m.dmem (addrOf l) SegWalk.poolBytes ∧ (addrOf l).toNat % 16 = 0) ∧
+    BytesAt m.dmem (addrOf SegWalk.unwrittenLabel) (List.replicate 32 0) ∧
+    HashTable.PoolsAt m.dmem SegWalk.cachePools ∧
+    Disjoint (HashTable.poolRegions SegWalk.cachePools) ∧
+    (∀ r ∈ SegWalk.poolRegions ++ HashTable.poolRegions SegWalk.cachePools,
+      Hints.ConstArea σ m S r.1 r.2) ∧
+    BytesAt m.dmem (addrOf emptyGroupLabel) (List.replicate 16 HashTable.ctrlEmpty) ∧
+    Hints.ConstArea σ m S (addrOf emptyGroupLabel) 16 ∧ GotApart (addrOf emptyGroupLabel) 16
+  /-- The read-only data (`walkConsts`) is none of what the walk writes, the page pointers, the
+  pages (`WalkT`) or the shared reads. -/
+  roApart : ∀ r ∈ walkConsts, ∀ p, InRange r.1 r.2 p → ¬ WalkT m bl x.2.2.1 pg pgt n p ∧ ¬ K.reads p
+  /-- The program's address `prog`, the plan's word at `72` (the prologue copies it to
+  `88(%rsp)`), and the program's sites (`SitesAt`, which `ExecError::new` reads), their bytes
+  (`sitesFoot`) none of the runtime's, of what the walk writes (`WalkW`), of `TABLE`'s memory in
+  either state, or of the stack. -/
+  sites : ∃ prog : Nat, WordAt m.dmem (reg m .rsi + 72#64) 8 prog ∧
+    SegWalk.SitesAt m.dmem (BitVec.ofNat 64 prog) ∧
+    ∀ p, SegWalk.sitesFoot m.dmem (BitVec.ofNat 64 prog) p → ¬ σ.own p ∧
+      ¬ WalkW m bl x.2.2.1 pg n p ∧ (∀ tb, Hints.DlogTableAt σ m.dmem tb → ¬ Hints.TableMem tb p) ∧
+      ¬ scratchRet m S p
 
 /-- **`walk::<Segment>`'s postcondition**: the model's walk from `x` to `stop` ends in `r`; the
 runtime goes to `σ'`, memory changing only in what the walk writes (`WalkW`), the runtime owning
@@ -346,6 +408,13 @@ def WorkerR [Kraken.Labels] {T : Type} (K : WalkKit T) (s : WalkState T) (p : Pr
   ∃ c, lo ≤ c ∧ c < hi ∧ ∃ k < pageCells * n, segReads (seg0 s p bs c) k = true ∧
     segOwn (seg0 s p bs c) k = false ∧ InRange (cellAddr pg k) cellBytes q
 
+/-- What the worker writes (`WorkerW`) and the page pointers' and the pages' bytes, which its
+segments' walks read. -/
+def WorkerT {T : Type} (s : WalkState T) (p : Prediction Arg) (bs : List Nat) (base : BitVec 64)
+    (lo hi : Nat) (pg : Nat → BitVec 64) (n : Nat) (pgt : BitVec 64) (q : BitVec 64) : Prop :=
+  WorkerW s p bs base lo hi pg n q ∨ InRange pgt (8 * n) q ∨
+    ∃ i < n, InRange (pg i) (cellBytes * pageCells) q
+
 /-- **The worker's precondition**, the runtime at `σ` with `S` bytes below its frame for the
 callees, for the segments `lo..hi` (RSI, RDX) of the dispatch of the loop predicted by `p` with
 bounds `bs` from the run `s` (at the first segment's start), on the plan `plan`:
@@ -405,6 +474,9 @@ structure WorkerPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (S
     StreamAt m.dmem (hs.ptr + BitVec.ofNat 64 (40 * i)) (es i) s.2.1.streams[i] ∧
       K.Entries m.dmem (es i) s.2.1.streams[i]
   counts : VecHdrAt m.dmem E.cv hcv pcs
+  /-- The counts' bytes below `2 ^ 63` (`RawVec`'s `isize::MAX` bound of a live `Vec<u32>`): the
+  worker's `calloc(4 n_c, 1)` computes its size modulo `2 ^ 64` and does not check it. -/
+  countsLow : 4 * pcs < 2 ^ 63
   shared : K.Shared m.dmem E.pl E.ga plan s.1.g
   cells : ∀ c, (reg m .rsi).toNat ≤ c → c < (reg m .rdx).toNat → ∀ k < pageCells * n,
     segReads (seg0 s p bs c) k = true → CellAt m.dmem (cellAddr pg k) (s.1.cells k)
@@ -433,6 +505,53 @@ structure WorkerPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (S
     ¬ WorkerW s p bs E.base (reg m .rsi).toNat (reg m .rdx).toNat pg n (gotAddr l + BitVec.ofNat 64 i)
   slotsLow : E.base.toNat + outBytes * bs.length < 2 ^ 63
   liveOff : ∀ b ∈ σ.live, ∀ i < b.2, ¬ scratchRet m (S + workerFrame) (b.1 + BitVec.ofNat 64 i)
+  /-- `bounded_dlog`'s `TABLE` in a state `tb` (`DlogTableAt`): off the stack, the built table's
+  blocks not empty, apart from the static empty group; its bytes and blocks none of what the
+  worker writes, the page pointers or the pages (`WorkerT`). -/
+  table : ∃ tb, Hints.DlogTableAt σ m.dmem tb ∧ Hints.TableOffStack m (S + workerFrame) ∧
+    Hints.TableBlocksOffStack tb m (S + workerFrame) ∧
+    (∀ hb, tb = some hb → ∀ b ∈ hb.blocks ProverAsm.Model.Hints.babyTable, 0 < b.2) ∧
+    Hints.OffTable tb [(addrOf emptyGroupLabel, 16)] ∧
+    ∀ q, Hints.TableMem tb q →
+      ¬ WorkerT s p bs E.base (reg m .rsi).toNat (reg m .rdx).toNat pg n hp.ptr q
+  /-- `cpu::hints`' constants (`HintsConsts`) and `TABLE`'s closure's vtable (`VtableAt`), read-only
+  data off the stack. -/
+  hints : Hints.HintsConsts σ m (S + workerFrame) ∧ Hints.VtableAt m.dmem ∧
+    Hints.VtableOffStack σ m (S + workerFrame)
+  /-- The pools `over` and `link` read and the cache insert's: their bytes, the lookups 16-aligned,
+  read-only data off the stack; the static empty group read-only data off the stack, not a GOT
+  slot. -/
+  pools : (∀ l ∈ [SegWalk.overPoolLabel, SegWalk.linkPoolLabel],
+      BytesAt m.dmem (addrOf l) SegWalk.poolBytes ∧ (addrOf l).toNat % 16 = 0) ∧
+    BytesAt m.dmem (addrOf SegWalk.unwrittenLabel) (List.replicate 32 0) ∧
+    HashTable.PoolsAt m.dmem SegWalk.cachePools ∧
+    Disjoint (HashTable.poolRegions SegWalk.cachePools) ∧
+    (∀ r ∈ SegWalk.poolRegions ++ HashTable.poolRegions SegWalk.cachePools,
+      Hints.ConstArea σ m (S + workerFrame) r.1 r.2) ∧
+    Hints.ConstArea σ m (S + workerFrame) (addrOf emptyGroupLabel) 16 ∧
+    GotApart (addrOf emptyGroupLabel) 16
+  /-- The read-only data the walks' callees read lies off `TABLE` and the table built in it
+  (`ConstsOffTable`, `walkRo`), for `TABLE` in either state. -/
+  roOff : Hints.ConstsOffTable ∧ ∀ tb, Hints.DlogTableAt σ m.dmem tb →
+    Hints.OffTable tb SegWalk.walkRo
+  /-- `walk::<Segment>`'s own constants (`segConsts`): their bytes, 16-aligned, read-only data off
+  the stack. -/
+  segConsts : HashTable.PoolsAt m.dmem SegWalk.segConsts ∧
+    ∀ r ∈ HashTable.poolRegions SegWalk.segConsts, Hints.ConstArea σ m (S + workerFrame) r.1 r.2
+  /-- The read-only data (`walkConsts`, `segConsts`) is none of what the worker writes, the page
+  pointers, the pages (`WorkerT`) or the shared reads. -/
+  roApart : ∀ r ∈ walkConsts ++ HashTable.poolRegions SegWalk.segConsts, ∀ q, InRange r.1 r.2 q →
+    ¬ WorkerT s p bs E.base (reg m .rsi).toNat (reg m .rdx).toNat pg n hp.ptr q ∧ ¬ K.reads q
+  /-- The program's address `prog`, the plan's word at `72`, and the program's sites (`SitesAt`,
+  which the walks' `ExecError::new` reads): the word's and the sites' bytes (`sitesFoot`) none of
+  the runtime's, of what the worker writes, the page pointers or the pages (`WorkerT`), of
+  `TABLE`'s memory in either state, or of the stack. -/
+  sites : ∃ prog : Nat, WordAt m.dmem (E.pl + 72#64) 8 prog ∧
+    SegWalk.SitesAt m.dmem (BitVec.ofNat 64 prog) ∧
+    ∀ q, (InRange (E.pl + 72#64) 8 q ∨ SegWalk.sitesFoot m.dmem (BitVec.ofNat 64 prog) q) →
+      ¬ σ.own q ∧ ¬ WorkerT s p bs E.base (reg m .rsi).toNat (reg m .rdx).toNat pg n hp.ptr q ∧
+      (∀ tb, Hints.DlogTableAt σ m.dmem tb → ¬ Hints.TableMem tb q) ∧
+      ¬ scratchRet m (S + workerFrame) q
 
 /-- **Two cells of non-wrapping, pairwise apart pages are apart.** -/
 theorem cellsApart_of_pages {pg : Nat → BitVec 64} {n : Nat}
@@ -472,8 +591,10 @@ theorem cellsApart_of_pages {pg : Nat → BitVec 64} {n : Nat}
     unfold Apart at this
     unfold cellBytes at *; omega
 
-/-- **Segment `c` ran** (`SegDone`), its walk ending in `r`, and its output, if `Some`, owns the
-blocks `bl` (`Heap`). -/
+/-- **Segment `c` ran** (`SegDone`), its walk ending in `r`; its output, if `Some`, owns the
+blocks `bl` (`Heap`) and its first word (the run's streams' capacity) is below `2^63`; if `None`,
+`bl` is empty; `bl`'s blocks are not empty. The last three are what the outputs' drop asks of an
+output (`OutsDropPre`'s `cap`, `noneBl`, `pos`). -/
 def SegRan {T : Type} [GPowTable T] [SharedGPowTable T] (K : WalkKit T) (plan : Plan)
     (s : WalkState T) (p : Prediction Arg) (bs : List Nat) (c : Nat) (base : BitVec 64)
     (pg : Nat → BitVec 64) (bl : List Region) (d : DataMem) : Prop :=
@@ -482,14 +603,16 @@ def SegRan {T : Type} [GPowTable T] [SharedGPowTable T] (K : WalkKit T) (plan : 
     SlotAt d (slot base c) ((segOut (segMachine plan) r).map (·.2)) ∧
     (∀ x g, segOut (segMachine plan) r = some (x, g) →
       ∀ k, p.Owns (bs.getD c 0) (bs.getD (c + 1) 0) k → CellAt d (cellAddr pg k) (x.1.cells k)) ∧
-    ∀ g, (segOut (segMachine plan) r).map (·.2) = some g →
-      K.Heap d (slot base c) (slot base c + 288#64) (slot base c + 560#64) g.1 g.2.1 g.2.2 bl
+    (∀ g, (segOut (segMachine plan) r).map (·.2) = some g →
+      K.Heap d (slot base c) (slot base c + 288#64) (slot base c + 560#64) g.1 g.2.1 g.2.2 bl ∧
+        ∃ v, WordAt d (slot base c) 8 v ∧ v < 2 ^ 63) ∧
+    ((segOut (segMachine plan) r).map (·.2) = none → bl = []) ∧ ∀ b ∈ bl, 0 < b.2
 
 theorem SegRan.done {T : Type} [GPowTable T] [SharedGPowTable T] {K : WalkKit T} {plan : Plan}
     {s : WalkState T} {p : Prediction Arg} {bs : List Nat} {c : Nat} {base : BitVec 64}
     {pg : Nat → BitVec 64} {bl : List Region} {d : DataMem}
     (h : SegRan K plan s p bs c base pg bl d) : SegDone plan s p bs c base pg d :=
-  let ⟨r, h1, h2, h3, _⟩ := h
+  let ⟨r, h1, h2, h3, _, _, _⟩ := h
   ⟨r, h1, h2, h3⟩
 
 /-- **The worker's postcondition**: the runtime goes to `σ'`, memory changing only in what it writes
