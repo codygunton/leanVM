@@ -89,19 +89,27 @@ theorem Scan.ghosts {ℓ pp i t : Nat} {A cur B : List Nat} {g g' : Nat → BitV
     by rw [f 30 (by decide), f 22 (by decide)]; exact e30, by rw [f 31 (by decide)]; exact e31,
     by rw [f 32 (by decide)]; exact e32, by rw [f 34 (by decide)]; exact e34, rest⟩
 
-/-- **The scratch's parts across a change of memory** that keeps `v` and the scratch. -/
-theorem Parts.keep (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {q : Nat → Bool} {n : Nat}
+/-- **The scratch's parts across a change of memory** that keeps the scratch. -/
+theorem Parts.keepS (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {q : Nat → Bool} {n : Nat}
     {ys : List Nat} {d d' : MachineData} (h : Parts m0 q n ys d) (hys : ys.length ≤ n)
-    (hn : n ≤ (reg m0 .rcx).toNat) (hk : ∀ a, VS m0 a → d'.dmem.get? a = d.dmem.get? a) :
+    (hn : n ≤ (reg m0 .rcx).toNat)
+    (hk : ∀ a, InRange (reg m0 .rdx) (8 * (reg m0 .rcx).toNat) a → d'.dmem.get? a = d.dmem.get? a) :
     Parts m0 q n ys d' := by
   have hlr := List.length_eq_length_filter_add (l := ys) q
   have hrl : (ys.filter fun y => !q y).reverse.length = (ys.filter fun y => !q y).length :=
     List.length_reverse
   exact ⟨StackOffsets.UsizesAt.of_eq h.1 fun i hi =>
-      hk _ (piece_vs hpre (o := 0) (m := (ys.filter q).length) (by omega) hi),
+      hk _ (piece_s hpre (o := 0) (m := (ys.filter q).length) (by omega) hi),
     StackOffsets.UsizesAt.of_eq h.2 fun i hi =>
-      hk _ (piece_vs hpre (o := n - (ys.filter fun y => !q y).length)
+      hk _ (piece_s hpre (o := n - (ys.filter fun y => !q y).length)
         (m := (ys.filter fun y => !q y).reverse.length) (by omega) hi)⟩
+
+/-- **The scratch's parts across a change of memory** that keeps `v` and the scratch. -/
+theorem Parts.keep (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {q : Nat → Bool} {n : Nat}
+    {ys : List Nat} {d d' : MachineData} (h : Parts m0 q n ys d) (hys : ys.length ≤ n)
+    (hn : n ≤ (reg m0 .rcx).toNat) (hk : ∀ a, VS m0 a → d'.dmem.get? a = d.dmem.get? a) :
+    Parts m0 q n ys d' :=
+  h.keepS hpre hys hn fun a ha => hk a (.inr ha)
 
 /-- **The scan's facts across a change of memory** that keeps `v` and the scratch. -/
 theorem Scan.keep (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {ℓ pp i t : Nat}

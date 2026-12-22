@@ -99,6 +99,19 @@ theorem okPvB0 : edgeOkF 18 σPvB0 pv b0 5 wPv.S3 (writable pv) = true := by
 theorem okPvA0 : edgeOkF 18 σPvA0 pv a0 5 wPv.S5 (writable pv) = true := by
   decide +kernel
 
+/-! ## The calls of `memcpy`: the left part to `cur`'s start -/
+
+theorem argsQ4Cp1 :
+    CpyArgs wQ4.S1 (.var 22) (mul8 (add64 (.var 32) (.un (.zext .W8) .W32 (.var 55)))) := by
+  decide +kernel
+
+theorem argsQ5Cp1 :
+    CpyArgs wQ5.S1 (.var 22) (mul8 (add64 (.un (.zext .W8) .W32 (.var 55)) (.var 32))) := by
+  decide +kernel
+
+theorem argsPvCp1 : CpyArgs wPv.S0 (.var 22) (mul8 (.var 32)) := by
+  decide +kernel
+
 /-! ## The leaves' writes: the frame and the regions each writes, and each store's word -/
 
 theorem wrA0 : writesWithin wA0.S0 [(0, 0, 128)] = true := by

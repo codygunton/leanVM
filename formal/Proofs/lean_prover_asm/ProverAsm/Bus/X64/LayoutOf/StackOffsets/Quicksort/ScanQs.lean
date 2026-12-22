@@ -95,6 +95,44 @@ theorem LF.store (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 �
   · exact v_not_piece hpre (o' := w) (m' := 1) (by decide) hw (by rw [← hlen]; exact ht) (by simpa using h)
   · exact (VS.ok hpre (v_vs hpre (by omega))).2.1 (h.ok hpre hS).1
 
+/-- **A scan's store**: the leaf wrote the word `x` (`s`) at its slot (region `rs`) and the frame
+only; `v` is kept and the parts take `x`. -/
+theorem q_store (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S) {A' : Cut2}
+    {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
+    {Sy : SState} (hA : At2 k m0 128 (Out σ S m0) (Hv m0) A' (Pq rt σ S m0 A' Q) g st)
+    (hcA : FrameCut A') (hm : Match (A'.envAt k g st.data) Sy st'.data) {rs : Nat} {s : Sym}
+    (hww : writesWithin Sy [(0, 0, 128), (rs, 0, 8)] = true) (hW : WritesW Sy rs 0 s)
+    {L' ℓ : Nat} {A cur B : List Nat} {q : Nat → Bool} {ys : List Nat} {x : Nat}
+    (hlf : LF L' ℓ m0 sizes xs A cur B e c g st.data) (hparts : Parts m0 q cur.length ys st.data)
+    (hys : ys.length < cur.length) (hslot : slot q cur.length ys x < cur.length)
+    (hrs : (A'.envAt k g st.data).regions[rs]? =
+      some (reg m0 .rdx + BitVec.ofNat 64 (8 * slot q cur.length ys x), 8))
+    (hs : s.eval (A'.envAt k g st.data) = BitVec.ofNat 64 x) (hx : x < 2 ^ 64) :
+    LF L' ℓ m0 sizes xs A cur B e c g st'.data ∧ Parts m0 q cur.length (ys ++ [x]) st'.data := by
+  have hperm := hlf.2.1.2.2.2.1
+  have hlen : (A ++ cur ++ B).length = xs.length := hperm.length_eq
+  simp only [List.length_append] at hlen
+  have hrcx := (pre_parts hpre).2.2.2.2.2.2.1
+  have hso := hm.sameOutside_within hA.wf hww
+  have hR : ∀ a, (∃ p ∈ [((0 : Nat), (0 : Nat), (128 : Nat)), (rs, 0, 8)], ∃ b sz,
+      (A'.envAt k g st.data).regions[p.1]? = some (b, sz) ∧ b.toNat + p.2.1 ≤ a.toNat ∧
+        a.toNat < b.toNat + p.2.2) →
+      InRange (reg m0 .rdx + BitVec.ofNat 64 (8 * slot q cur.length ys x)) 8 a ∨ FrameByte m0 a := by
+    rintro a ⟨p, hp, rest⟩
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+    rcases hp with rfl | rfl
+    · exact .inr (dirty_frame hA hcA ⟨_, List.mem_singleton_self _, rest⟩)
+    · have := inLim_word hpre (r := rs) (lo := 0) (b := slot q cur.length ys x) (by decide)
+        (by omega) hrs ⟨_, List.mem_singleton_self _, rest⟩
+      rw [Nat.zero_div, Nat.add_zero] at this
+      exact .inl this
+  have hv' : UsizeAt st'.data.dmem
+      (reg m0 .rdx + BitVec.ofNat 64 (8 * slot q cur.length ys x)) x := by
+    have := Coarsen.usize_leaf (off := 0) hm hrs (by decide) hW
+    rwa [hs, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hx, BitVec.add_zero] at this
+  exact ⟨hlf.store hpre hS hso fun a h => (hR a h).imp_left fun h => ⟨_, by omega, h⟩,
+    parts_store hpre hS hso (by omega) hys hparts hR hv'⟩
+
 /-- The bounds check of a store's next word: `cur[i + j]` an index of `sizes`. -/
 theorem q_bound (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {iA : Nat} {ℓ pp i t j : Nat}
     {A cur B : List Nat} {g : Nat → BitVec 64} {st : MachineState}
@@ -153,9 +191,6 @@ theorem q_next (hS : 128 ≤ S) (hpre : QuicksortPre rt S σ L sizes xs e c sp m
     e37, e38, e39, e40, e56, e55, e57⟩ := hP
   have htn : t ≤ cur.length := by have := hpv.1; rcases ht with h | ⟨h, -⟩ <;> omega
   obtain ⟨hclo, ⟨e22, -, hv, hperm, -⟩, -⟩ := _root_.id hlf
-  have hlen : (A ++ cur ++ B).length = xs.length := hperm.length_eq
-  simp only [List.length_append] at hlen
-  have hrcx := (pre_parts hpre).2.2.2.2.2.2.1
   have hkeep := keeps_at hpre hS hA frameCut_sCut
   set E := (sCut iA .r12 .r13 .rbp).envAt k g st.data with hE
   set q := qP sizes cur pp
@@ -221,29 +256,11 @@ theorem q_next (hS : 128 ≤ S) (hpre : QuicksortPre rt S σ L sizes xs e c sp m
     unfold slot; split <;> omega
   have hslot : slot q cur.length (cur.take (i + j)) x' < cur.length := by
     unfold slot; split <;> omega
-  have hso := hm.sameOutside_within hA.wf hww
-  have hR : ∀ a, (∃ p ∈ [((0 : Nat), (0 : Nat), (128 : Nat)), (11, 0, 8)], ∃ b sz,
-      E.regions[p.1]? = some (b, sz) ∧ b.toNat + p.2.1 ≤ a.toNat ∧ a.toNat < b.toNat + p.2.2) →
-      InRange (reg m0 .rdx + BitVec.ofNat 64 (8 * slot q cur.length (cur.take w) x)) 8 a ∨
-        FrameByte m0 a := by
-    rintro a ⟨p, hp, rest⟩
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
-    rcases hp with rfl | rfl
-    · exact .inr (dirty_frame hA frameCut_sCut ⟨_, List.mem_singleton_self _, rest⟩)
-    · have := inLim_word hpre (r := 11) (lo := 0) (b := slot q cur.length (cur.take w) x) (by decide)
-        (by omega) (show E.regions[11]? = some (_, 8) by rw [← e57]; rfl)
-        ⟨_, List.mem_singleton_self _, rest⟩
-      rw [Nat.zero_div, Nat.add_zero] at this
-      exact .inl this
-  have hv' : UsizeAt st'.data.dmem
-      (reg m0 .rdx + BitVec.ofNat 64 (8 * slot q cur.length (cur.take w) x)) x := by
-    have := Coarsen.usize_leaf (off := 0) hm (show E.regions[11]? = some (g 57, 8) from rfl)
-      (by decide) hW
-    rwa [show (Sym.var 35).eval E = g 35 from rfl, e35, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hwx.2, e57,
-      BitVec.add_zero] at this
-  have hparts' := parts_store hpre hS hso (by omega) (by simp only [List.length_take]; omega) hparts hR hv'
+  obtain ⟨hlfs, hparts'⟩ := q_store hpre hS hA frameCut_sCut hm hww hW hlf hparts
+    (by simp only [List.length_take]; omega) hslot0 (show E.regions[11]? = some (_, 8) by rw [← e57]; rfl)
+    e35 hwx.2
   rw [← htake] at hparts'
-  have hlf' := (hlf.store hpre hS hso fun a h => (hR a h).imp_left fun h => ⟨_, by omega, h⟩).ghosts fl
+  have hlf' := hlfs.ghosts fl
   have hP' : PQ L ℓ m0 sizes xs A cur B e c sp pp i t (j + 1) g' st'.data := by
     unfold PQ
     rw [show i + (j + 1) - 1 = i + j by omega]

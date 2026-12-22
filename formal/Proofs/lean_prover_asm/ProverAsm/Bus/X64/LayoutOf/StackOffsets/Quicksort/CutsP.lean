@@ -204,6 +204,15 @@ def q5 : Cut2 := scanCut 246 [(30, 8), (36, 8), (40, 8), (57, 8)]
   ((scanR.filter fun q => q.1 != .r13) ++ [(.rax, .var 35), (.r15, .var 54), (.r13, .var 32), (.r12, .var 55)]) [5, 8] [6, 7]
   [(.var 30, 5, 0), (sizeAt (.var 35), 6, 0), (sizeAt (.var 28), 7, 0), dAl (.var 54) (.var 32) 8 0]
 
+/-- A call of `memcpy` from `v`'s word at `rdi` from the scratch (ghost 3), `rdx` bytes; RSP the
+frame's base. -/
+def CpyArgs (S : SState) (rdi rdx : Sym) : Prop :=
+  S.reg .rsp = some (.ptr 0 0) ∧ S.reg .rdi = some rdi ∧ S.reg .rsi = some (.var 3) ∧
+    S.reg .rdx = some rdx
+
+instance (S : SState) (rdi rdx : Sym) : Decidable (CpyArgs S rdi rdx) :=
+  inferInstanceAs (Decidable (_ ∧ _))
+
 /-- The pivot's turn (directive 255): its word (region 5), its slot below the reversed output (region 6). -/
 def pv : Cut2 := scanCut 255 [(30, 8), (57, 8)] (scanR.filter fun q => q.1 != .rsi && q.1 != .r11) [5, 6] [] [(.var 30, 5, 0), dAl (.var 31) (.var 32) 6 8]
 
