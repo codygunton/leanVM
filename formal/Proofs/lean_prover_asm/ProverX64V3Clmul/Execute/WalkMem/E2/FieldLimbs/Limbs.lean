@@ -13,7 +13,9 @@ hint loop's next hint (242), at the error exit, or at a stop (`len > 3`'s bounds
 
 - `limb_put`: one limb's `put_cell`, its stop and error ends as `HintPost`.
 - `LimbInv`: the state at limb `1`'s and `2`'s start (1827, 1870).
-- `limb2_step`, `limb1_step`, `limb0_step`: from each limb's start, `HintPost`.
+- `limb_done`: `HintPost` at 242 after `len` limbs.
+
+The chain from each limb's start to `HintPost` is `FieldLimbs/Chain.lean`.
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem.E2.FieldLimbs
@@ -143,7 +145,8 @@ theorem limb_put (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S)
     (hj : j < len) {s1 : LS} {m1 : MachineData} (h : PutSt c true s L m P.rs m1 s1 m1)
     (hpe : putEach s.mem (s.r.fp + base) j (fl s value) = .ok s1.mem) {a : Nat}
     (ha : a = s.r.fp + base + j)
-    (hr : reg m1 P.r = BitVec.ofNat 64 a) (hrr : reg m1 P.rr = BitVec.ofNat 64 a)
+    (hr : P.r.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 a)
+    (hrr : P.rr.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 a)
     (hmr : reg m1 P.mr = c.ma) (hv : WordE m1.dmem (c.slot P.q) (fl s value j))
     (he0 : P.e0.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 (fl s value j).c0.lane.toNat)
     (he8 : P.e8.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 (fl s value j).c1.lane.toNat)
@@ -158,8 +161,8 @@ theorem limb_put (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S)
   have hstep : ∀ {r}, putEach s.mem (s.r.fp + base) (j + 1) (fl s value) = r ↔
       s1.mem.put a (fl s value j) = r := by
     intro r; rw [putEach_succ, hpe, ha]; rfl
-  refine (put_cell k hpl c hG hC hSp P true hW s s1 L m m1 h a (fl s value j) ha' hr hrr hmr
-    hv he0 he8 he16 i hi).mono fun st hp ↦ ?_
+  refine (put_cell k hpl c hG hC hSp P true hW.toPutLookWalks s s1 L m m1 h a (fl s value j) ha' hr
+    hrr (fun _ ↦ hmr) hv he0 he8 he16 i (hi.imp_right fun h ↦ ⟨h.1, h.2, hW⟩)).mono fun st hp ↦ ?_
   rcases hp with hstop | ⟨hpc, kl, s', eb, f, hon, hst, herr, hfresh, hput, hks, hes⟩ |
     ⟨hpc, s', hst, hput, hrm⟩
   · exact .inl (.inr hstop)
