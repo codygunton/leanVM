@@ -476,10 +476,14 @@ def Q (c : Ctx) (st : MachineState) : Prop :=
 
 end
 
+@[expose] public section
+
 /-- From cut `j` at `st`: the return, a stop, or a cut of lower measure. -/
 def Goal [Host] (k : Nat) (c : Ctx) (j : Nat) (g : Nat → BitVec 64) (st : MachineState) : Prop :=
   Eventually (step1 Host.exe) (fun st' ↦ Q c st' ∨ ∃ j' g',
     At2 k c.m0 frameSize (Out c) (heap c j') (node j') (fact c j') g' st' ∧
       μ c j' g' st'.data < μ c j g st.data) st
+
+end
 
 end ProverX64V3Clmul.Hash
