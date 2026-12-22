@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Modes.PowLoads
 public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Modes.PowWalks
+public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Modes.CellKit
 public import ProverX64V3Clmul.Hints.Dlog.Ends
 
 /-!
@@ -56,16 +57,17 @@ omit [Host] in
 theorem lcpi_ro [Kraken.Labels] : (addrOf lcpiLabel, 16) ∈ roData := by
   simp [roData, lcpi1Label, lcpiLabel]
 
-/-- **`g^k`'s walk** (`4870` or `4926`, from `sPowK iS`): its environment's regions, the stride
-`strides[K / 64]` and the lookup, are well formed, and the machine matches. -/
+/-- **`g^k`'s walk** (`4870` or `4926` from `sPowK iS`; `5053`, `5122` from `sPowB`, the frame's
+`al` aligned): its environment's regions, the stride `strides[K / 64]` and the lookup, are well
+formed, and the machine matches. -/
 theorem pow_env {st : MachineState} (h : ModeRun c s0 L m0 o1 a2 a3 s st.data) {K : Nat}
     (hcov : K / 64 < s.mem.g.strides.size) (h11 : reg st.data .r11 = c.ma)
     (h12 : reg st.data .r12 = BitVec.ofNat 64 (K / 64)) {iS : Sym}
     (hiS : ∀ ex ro ret, iS.eval (c.env st.data ex ro ret) = BitVec.ofNat 64 (K % 64))
-    (ret : BitVec 64) :
+    {al : List Nat} (hal : ∀ o ∈ al, o % 16 = 8) (ret : BitVec 64) :
     let env := c.env st.data [(s.hm.gh.strides + BitVec.ofNat 64 (8 * (K / 64)), 8),
       (addrOf lcpiLabel, 16)] [5, 6] ret
-    env.WFRo ∧ Match env (sPowK iS) st.data := by
+    env.WFRo ∧ Match env { sPow iS al with known := (sPow iS al).known ++ c27Words } st.data := by
   intro env
   have hon := h.run.on
   have H := hon.held
@@ -107,20 +109,22 @@ theorem pow_env {st : MachineState} (h : ModeRun c s0 L m0 o1 a2 a3 s st.data) {
   have hm := hon.handler_match (ex := [(s.hm.gh.strides + BitVec.ofNat 64 (8 * j), 8),
       (addrOf lcpiLabel, 16)]) (ro := [5, 6]) (ret := ret) (regs := [(.r11, .ptr 2 0)])
     (ws := spillWords 6 ++ c27Words) (al := [(strideA, 5, 0)]) (labs := [(lcpiLabel, 6)])
-    (bd := [(iS, 64), alignFact 6 16])
+    (bd := (iS, 64) :: alignFact 6 16 :: al.map fun o ↦ alignFactAt 0 o 16)
     (fun l hl ↦ by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hl
       subst hl; exact hb6)
     (fun q hq ↦ by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
-      rcases hq with rfl | rfl
+      simp only [List.mem_cons, List.mem_map] at hq
+      rcases hq with rfl | rfl | ⟨o, ho, rfl⟩
       · exact hiN
       · show (BinOp.apply .and .W64 (env.base 6 + BitVec.ofInt 64 0) (BitVec.ofNat 64 15)).toNat < 1
         rw [hz, hb6]
         have h16 : (addrOf lcpiLabel).toNat % 16 = 0 := hwc.2.1
         simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_and, BitVec.toNat_ofNat]
         rw [show (15 : Nat) % 2 ^ 64 = 2 ^ 4 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
-        omega)
+        omega
+      · exact align_ok (show env.regions[0]? = some (c.R - 8#64, frameBytes) from rfl) hon.align
+          (hal o ho))
     (fun p hp ↦ by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
       subst hp
@@ -148,6 +152,23 @@ theorem pow_env {st : MachineState} (h : ModeRun c s0 L m0 o1 a2 a3 s st.data) {
       rw [← BitVec.ofNat_mul, Nat.mul_comm])
   exact hm
 
+/-- **`g^K`** in `pow_env`'s environment: the stride times the first power. -/
+theorem powS_at {st : MachineState} (h : ModeRun c s0 L m0 o1 a2 a3 s st.data) {K : Nat}
+    (hcov : K / 64 < s.mem.g.strides.size) {iS : Sym} {ret : BitVec 64}
+    (hiS : iS.eval (c.env st.data [(s.hm.gh.strides + BitVec.ofNat 64 (8 * (K / 64)), 8),
+      (addrOf lcpiLabel, 16)] [5, 6] ret) = BitVec.ofNat 64 (K % 64)) :
+    (powS iS).eval (c.env st.data [(s.hm.gh.strides + BitVec.ofNat 64 (8 * (K / 64)), 8),
+      (addrOf lcpiLabel, 16)] [5, 6] ret) = (s.mem.g.pow K).lane.toBitVec := by
+  set env := c.env st.data [(s.hm.gh.strides + BitVec.ofNat 64 (8 * (K / 64)), 8),
+    (addrOf lcpiLabel, 16)] [5, 6] ret
+  have l5 : env.load 5 0 8 = (s.mem.g.strides[K / 64]!).lane.toBitVec := by
+    have hsw := h.run.on.held.gp.2.2.1 (K / 64) hcov
+    rw [E1.load_of_wordAt (env := env) (r := 5) (off := 0)
+      (by rw [show env.base 5 = _ from Env.base_eq (show (c.fixedRegs ++ _)[5]? = some _ from rfl),
+            show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]; exact hsw),
+      getElem!_pos s.mem.g.strides (K / 64) hcov, lane_ofNat]
+  exact powS_eval l5 hiS (h.run.on.lFirst (Nat.mod_lt _ (by decide)))
+
 /-- **`g^K` and its home slot**: from the walk `hw` (`4870` or `4926`, from `sPowK iS`, `iS` the
 walk's `K % 64`), whose leaves are the bounds panic (`8376`) and the tag test (`j`): `TagRegs` at
 the tag test, RSI and R12 to R15 kept, the cut kept; or a stop. -/
@@ -166,13 +187,11 @@ theorem pow_start {k : Nat} (hpl : Placed ExecuteMem.code k) {cuts : List Nat} {
       (∀ r ∈ [Reg64.rsi, .r12, .r13, .r14, .r15], reg st'.data r = reg st.data r) →
       Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
-  obtain ⟨hwf, hm⟩ := pow_env h hcov h11 h12 hiS 0
+  obtain ⟨hwf, hm⟩ := pow_env h hcov h11 h12 hiS (al := []) (by simp) 0
   set env := c.env st.data [(s.hm.gh.strides + BitVec.ofNat 64 (8 * (K / 64)), 8),
     (addrOf lcpiLabel, 16)] [5, 6] 0 with henv
   have hon := h.run.on
-  have H := hon.held
-  have gp := H.gp
-  have hco := H.co
+  have hco := hon.held.co
   refine walk_then hpl hw hwf ⟨trivial, trivial, trivial⟩ hpc hm
     ⟨fun st1 ⟨hm1, _, hpc1⟩ ↦ ?_, fun st1 ⟨hm1, _, hpc1⟩ ↦ ?_, trivial⟩
   · exact (h.leaf hwf hm1 hS0.1 hS0.2 (by decide) (by simp) rfl rfl).run.on.panic
@@ -180,16 +199,7 @@ theorem pow_start {k : Nat} (hpl : Placed ExecuteMem.code k) {cuts : List Nat} {
   obtain ⟨hrsp, hmem, hrax, hrbx, hrcx, hrdx, hrdi, hr8, hr9, hr11, hkeep⟩ := hS1
   have H1 := h.leaf hwf hm1 hrsp (lim := []) (by simp [writesWithin, hmem]) (by decide) (by simp)
     rfl rfl
-  -- The loads.
-  have hj : K / 64 < s.mem.g.strides.size := hcov
-  have l5 : env.load 5 0 8 = (s.mem.g.strides[K / 64]!).lane.toBitVec := by
-    have hsw := gp.2.2.1 (K / 64) hj
-    rw [E1.load_of_wordAt (env := env) (r := 5) (off := 0)
-      (by rw [show env.base 5 = _ from Env.base_eq (show (c.fixedRegs ++ _)[5]? = some _ from rfl),
-            show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]; exact hsw),
-      getElem!_pos s.mem.g.strides (K / 64) hj, lane_ofNat]
-  have hy := powS_eval (env := env) (t := s.mem.g) l5 (hiS _ _ _)
-    (hon.lFirst (Nat.mod_lt _ (by decide)))
+  have hy := powS_at h hcov (hiS _ _ _) (ret := 0)
   have hn : env.load 2 88 8 = BitVec.ofNat 64 (2 ^ (idxOf s.hm.gh s.mem.g).e) := by
     rw [hon.l88, ← hco.pow]; rfl
   have he := hco.e_lt

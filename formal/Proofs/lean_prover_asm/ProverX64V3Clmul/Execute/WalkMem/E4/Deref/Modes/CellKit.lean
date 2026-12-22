@@ -87,11 +87,11 @@ theorem pageC_eval {r : Reg64} (h : env.regs r = BitVec.ofNat 64 a) (ha : a < 2 
     E1.toNat_ofNat_lt hp, E1.toNat_ofNat_lt hn64]
 
 omit [Host] in
-/-- A cell's lane against the word's lane at a frame slot. -/
-theorem lane2_eval {off o w w' : Nat} (h : env.load 6 off 8 = BitVec.ofNat 64 w)
-    (h' : env.load 0 o 8 = BitVec.ofNat 64 w') (hw : w < 2 ^ 64) (hw' : w' < 2 ^ 64) :
-    (SBool.cmp .eq .W64 (.load 6 off 8) (.load 0 o 8)).eval env = decide (w = w') := by
-  show CmpOp.apply .eq .W64 (env.load 6 off 8) (env.load 0 o 8) = _
+/-- A cell's lane against the word's lane `t`. -/
+theorem lane2_eval {off w w' : Nat} {t : Sym} (h : env.load 6 off 8 = BitVec.ofNat 64 w)
+    (h' : t.eval env = BitVec.ofNat 64 w') (hw : w < 2 ^ 64) (hw' : w' < 2 ^ 64) :
+    (SBool.cmp .eq .W64 (.load 6 off 8) t).eval env = decide (w = w') := by
+  show CmpOp.apply .eq .W64 (env.load 6 off 8) (t.eval env) = _
   rw [h, h']
   simp only [CmpOp.apply, low, Width.bits, BitVec.setWidth_eq]
   rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff]
@@ -230,7 +230,7 @@ theorem ModeRun.store (h0 : On c s0 L m0) (h : ModeRun c s0 L m0 o1 a2 a3 s m) {
     ModeRun c s0 L m0 o1 a2 a3 { s with mem := stored s.mem a v } m' := by
   obtain ⟨hrsp, hww, hw0, hw8, hw16, hcnt, hst⟩ := hS
   obtain ⟨v0, v8, v16⟩ := wordE_lanes hv
-  obtain ⟨hon, hstep, kl⟩ := h.run.on.store_leaf hlt hm hrsp hww (q0 := 1024) (q8 := 1032)
+  obtain ⟨hon, hstep, kl, -⟩ := h.run.on.store_leaf hlt hm hrsp hww (q0 := 1024) (q8 := 1032)
     (q16 := 1040) hw0 hw8 hw16 hcnt hst v0 v8 v16
   have E := h.run.on.cellEnv hlt 0
   have hex : (E3.cellEx s.hm a).map (·.2) = [8, 32] := rfl

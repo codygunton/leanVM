@@ -159,15 +159,16 @@ def ProgSitesAt (d : DataMem) (ma : BitVec 64) (R : BitVec 64 → Prop) : Prop :
 
 /-- **The arguments of a call that may report a conflict**: the result's 104 bytes at RDI (`OutOk`)
 and the word's 24 bytes at RCX (`OutOk`'s conditions: data memory apart from the stack, none the
-runtime's or a GOT slot), each apart from the `Mem`'s regions, the result apart from the word,
-from `TABLE` and its blocks and from the links' static empty group;
+runtime's or a GOT slot), each apart from the `Mem`'s regions and from `TABLE` and its blocks (`Mem::spread`
+reads the word again after `Mem::grow`, which may write `TABLE`'s memory), the result apart from the
+word and from the links' static empty group;
 the word `v`; the program's sites (`ProgSitesAt`), whose reads `R` are mapped, none of the
 runtime's, and apart from the `Mem`'s regions, the result and the stack. -/
 def ErrArgs [Kraken.Labels] (σ : RtState) (S : Nat) (ma : BitVec 64) (hm : MemHdrs) (x : Mem GPow)
     (tb : Option GPowHdr) (v : E) (m : MachineData) : Prop :=
   OutOk σ m S (reg m .rdi) errBytes ∧ OutOk σ m S (reg m .rcx) 24 ∧
     (∀ r ∈ memRegions ma hm x, Apart (reg m .rdi) errBytes r.1 r.2 ∧ Apart (reg m .rcx) 24 r.1 r.2) ∧
-    OffTable tb [(reg m .rdi, errBytes)] ∧
+    OffTable tb [(reg m .rdi, errBytes)] ∧ OffTable tb [(reg m .rcx, 24)] ∧
     (hm.t.mask = 0 → Apart hm.ctrl 16 (reg m .rdi) errBytes) ∧
     Apart (reg m .rdi) errBytes (reg m .rcx) 24 ∧ WordE m.dmem (reg m .rcx) v ∧
     ∃ R : BitVec 64 → Prop, ProgSitesAt m.dmem ma R ∧ ∀ q, R q → ¬ σ.own q ∧ (m.dmem.get? q).isSome ∧

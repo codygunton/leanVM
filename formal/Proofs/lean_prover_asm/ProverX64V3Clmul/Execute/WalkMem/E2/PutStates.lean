@@ -144,11 +144,13 @@ def stopLeaf (j : Nat) (lf : Leaf) : Bool :=
   | .call l i => ProverAsm.Runtime.stopEntries.contains l && i == j
   | _ => false
 
-/-- What a lane's comparand may be: a kept register, a literal, a frame word past slot `248`. -/
+/-- What a lane's comparand may be: a kept register, a literal, a frame word above `R` off
+`144(%rsp)`'s result (region `0`'s `[152, 256)`). -/
 def laneSymOk (P : PutCode) : Sym → Bool
   | .reg x => memR x (P.rs ++ P.rl)
   | .lit _ => true
-  | .load 0 o 8 => decide (256 ≤ o) && decide (o + 8 ≤ frameBytes)
+  | .load 0 o 8 => decide (8 ≤ o) && (decide (o + 8 ≤ 152) || decide (256 ≤ o)) &&
+      decide (o + 8 ≤ frameBytes)
   | _ => false
 
 /-- The registers of the `Mem` at a continuation: the `Mem`'s pointer, or `mr` kept by every walk. -/

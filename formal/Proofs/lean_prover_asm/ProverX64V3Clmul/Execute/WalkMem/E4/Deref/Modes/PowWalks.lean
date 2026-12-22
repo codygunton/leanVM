@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Modes.Walks
 public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Modes.PowSyms
+public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Modes.CellWalks
 public meta import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Modes.Walks
 public meta import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Modes.PowSyms
 
@@ -208,6 +209,29 @@ public theorem store_leaves : StoreLeaf w5074.S1 ∧ StoreLeaf w5074.S2 ∧ Stor
 public theorem conf_leaves : (∀ S ∈ [w5074.S3, w5074.S4, w5074.S5, w5143.S3, w5143.S4, w5143.S5],
     S.mem = [] ∧ ErrCallLeaf S) := by
   decide +kernel
+
+/-- The puts' leaves by kind (`5074`, `5143`: `powKind`), and the returns' by the result's first
+word: from `Mem::spread` (`5113`, `5182`) and `Mem::conflict` (`6776`, `6797`). -/
+public theorem put_pow_kinds :
+    (∀ lv, run code jt [5262, 5043, 5050, 5112, 5119, 5181, 5259, 6775, 6796, 6816, 6826, 6836, 6842, 6868, 6913, 6937, 6949, 6969, 8085, 8376] 5074 sPutA2 = some lv →
+      putLeaves powKind .r14 5112 6775 lv = true) ∧
+    (∀ lv, run code jt [5262, 5043, 5050, 5112, 5119, 5181, 5259, 6775, 6796, 6816, 6826, 6836, 6842, 6868, 6913, 6937, 6949, 6969, 8085, 8376] 5143 sPutA2 = some lv →
+      putLeaves powKind .r14 5181 6796 lv = true) ∧
+    (∀ lv, run code jt [5262, 7658, 5043, 5050, 5112, 5119, 5181, 5259, 6775, 6796, 6816, 6826, 6836, 6842, 6868, 6913, 6937, 6949, 6969, 8085, 8376] 5113 sNone = some lv →
+      okLeaves (.load 0 152 8) lv = true ∧ errLeaves (.load 0 152 8) lv = true) ∧
+    (∀ lv, run code jt [5262, 7658, 5043, 5050, 5112, 5119, 5181, 5259, 6775, 6796, 6816, 6826, 6836, 6842, 6868, 6913, 6937, 6949, 6969, 8085, 8376] 5182 sNone = some lv →
+      okLeaves (.load 0 152 8) lv = true ∧ errLeaves (.load 0 152 8) lv = true) ∧
+    (∀ lv, run code jt [5262, 7658, 5043, 5050, 5112, 5119, 5181, 5259, 6775, 6796, 6816, 6826, 6836, 6842, 6868, 6913, 6937, 6949, 6969, 8085, 8376] 6776 sNone = some lv →
+      errLeaves (.load 0 152 8) lv = true) ∧
+    (∀ lv, run code jt [5262, 7658, 5043, 5050, 5112, 5119, 5181, 5259, 6775, 6796, 6816, 6826, 6836, 6842, 6868, 6913, 6937, 6949, 6969, 8085, 8376] 6797 sNone = some lv →
+      errLeaves (.load 0 152 8) lv = true) := by
+  refine ⟨fun lv h ↦ ?_, fun lv h ↦ ?_, fun lv h ↦ ?_, fun lv h ↦ ?_, fun lv h ↦ ?_, fun lv h ↦ ?_⟩
+  · obtain rfl := Option.some.inj (w5074.symm.trans h); decide +kernel
+  · obtain rfl := Option.some.inj (w5143.symm.trans h); decide +kernel
+  · obtain rfl := Option.some.inj (w5113.symm.trans h); decide +kernel
+  · obtain rfl := Option.some.inj (w5182.symm.trans h); decide +kernel
+  · obtain rfl := Option.some.inj (w6776.symm.trans h); decide +kernel
+  · obtain rfl := Option.some.inj (w6797.symm.trans h); decide +kernel
 
 /-- Back from `GPow::extend` (`6817`, `6827`): at the start (`S0`) R11 the `Mem`, the registers but
 R11, RSI and RSP kept, no store; at the panic (`S1`) the panic's slot at `960(%rsp)`. -/
