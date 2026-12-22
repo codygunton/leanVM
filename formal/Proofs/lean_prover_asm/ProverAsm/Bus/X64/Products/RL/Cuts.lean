@@ -61,10 +61,11 @@ def retOf (i : Nat) : Nat :=
     (8480, 8486), (8486, 8492), (8643, 8650), (8650, 8658)] : List (Nat × Nat)).lookup i |>.getD 0
 
 /-- A cut of `RL`: `BIN.cutB`'s, the loop's words, the `ProverState`, then `rs` from own region 1;
-its calls return to `retOf i`. -/
+its calls return to `retOf i`; `IN_TASK`'s byte `task`. -/
 def cutL (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write := []) (rs : List (Nat × Nat) := [])
-    (al : List (Sym × Nat × Int) := []) (ro born : List Nat := []) : Cut2 :=
-  { cutB i regs (wLoop ++ words) (psR ++ rs) (psA ++ al) ro born with ret := retOf i }
+    (al : List (Sym × Nat × Int) := []) (ro born : List Nat := []) (dirty : List (Nat × Nat × Nat) := [])
+    (task : Sym := .lit 0) : Cut2 :=
+  cutB i regs (wLoop ++ words) (psR ++ rs) (psA ++ al) ro born (retOf i) dirty task
 
 /-- The round, in RBX. -/
 def rd : Reg64 × Sym := (.rbx, v 280)
@@ -271,21 +272,17 @@ published at 512, the sleepers woken (`.LBB384_694`, `futex` wakes), `drain`, th
 (`.LBB384_655`, `_657`), the result's mutex at 544, its payload taken (552, 560; `resume_unwind`
 unless empty), both mutexes released (`futex` wakes out of line), `IN_TASK` cleared (`.LBB384_678`). -/
 
-/-- `IN_TASK`'s byte's address, the word at `72(%rsp)` (`BIN.wTask`). -/
-def inTask : Sym := .bin .add .W64 (v 40) (.label E.dtp)
-
-/-- A cut of the dispatch before `POOL`'s load: `IN_TASK`'s byte (own region 1, ghost 330, at
-`inTask`), then `rs` from own region 2. -/
+/-- A cut of the dispatch: `IN_TASK`'s byte (`cut3`'s region 24) `task`, set (`1`) from 5721 on. -/
 def cutD (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (rs : List (Nat × Nat) := [])
-    (al : List (Sym × Nat × Int) := []) (ro born : List Nat := []) : Cut2 :=
-  cutL i regs words ((330, 1) :: rs) ((inTask, own 1, 0) :: al) ro born
+    (al : List (Sym × Nat × Int) := []) (ro born : List Nat := []) (task : Sym := .lit 1) : Cut2 :=
+  cutL i regs words rs al ro born (task := task)
 
-/-- A cut of the dispatch from `POOL`'s load on: also the `Pool` (own region 2, ghost 331, 640
-bytes, born throughout: an inherited region's born flag is the source's; its base the loaded word,
-which the edge into `pb` sets), then `rs` from own region 3. -/
+/-- A cut of the dispatch from `POOL`'s load on: also the `Pool` (own region 1, ghost 331, 640
+bytes, born and dirty throughout: an inherited region's born flag is the source's; its base the
+loaded word, which the edge into `pb` sets), then `rs` from own region 2. -/
 def cutP (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (rs : List (Nat × Nat) := [])
     (al : List (Sym × Nat × Int) := []) (ro born : List Nat := []) : Cut2 :=
-  cutD i regs words ((331, 640) :: rs) al ro (own 2 :: born)
+  cutL i regs words ((331, 640) :: rs) al ro (own 1 :: born) [(own 1, 0, 640)] (.lit 1)
 
 /-- The job's words: the chunk's size (332) at 1416 and its address at 1352, the environment's at
 1344 and 2312, the slices (the block, `4 ·` the size (333), the folded values of the groups) at
@@ -297,32 +294,32 @@ def wDj (t : Nat) : List Write :=
 def wD0 (t : Nat) : List Write :=
   wDj t ++ [⟨8, 992, 8, .ptr 8 2312⟩, ⟨8, 1000, 8, .ptr 8 672⟩, ⟨8, 648, 8, .ptr 8 992⟩]
 
-/-- With `IN_TASK` set. -/
-def wD (t : Nat) : List Write := wD0 t ++ [⟨own 1, 0, 1, .lit 1⟩]
+/-- The job's words from `IN_TASK`'s test on. -/
+def wD (t : Nat) : List Write := wD0 t
 
 /-- From the mutex on: the panic flag (344, 4 bytes) over the groups at 128. -/
 def wP (t : Nat) : List Write := (wD t).filter (fun w => !(w.r == 8 && w.off == 128)) ++ [⟨8, 128, 4, v 344⟩]
 
 /-- The `Pool`, its mutex, its result's mutex. -/
-def pool : Sym := .ptr (own 2) 0
-def m536 : Sym := .ptr (own 2) 536
-def m544 : Sym := .ptr (own 2) 544
+def pool : Sym := .ptr (own 1) 0
+def m536 : Sym := .ptr (own 1) 536
+def m544 : Sym := .ptr (own 1) 544
 
 /-- The dispatch's start (5635), and after `TOPOLOGY`'s initialization (6108): R12 the block, R14
 the folded values of the groups. -/
-def dp (t i : Nat) : Cut2 := cutD i [(.r12, v 303), (.r14, half)] (wJ t)
+def dp (t i : Nat) : Cut2 := cutD i [(.r12, v 303), (.r14, half)] (wJ t) (task := .lit 0)
 
 /-- The divisions' joins (a walk reaches each through a division, `afterDiv`): `.LBB384_637`
 (5664), the threads' quotient (RCX, 346) and remainder (RDX, 347); `.LBB384_640` (5697), the chunks
 so far (R12, 348), the chunk's size (RCX) and `4 ·` it (RSI); `.LBB384_643` (5709), the remainder
 (RDX, 349). -/
 def d637 (t : Nat) : Cut2 :=
-  cutD 5664 [(.rcx, v 346), (.rdx, v 347), (.rdi, q8), (.r12, v 303), (.r14, half)] (wJ t)
-def d640 (t : Nat) : Cut2 := cutD 5697 [(.r12, v 348), (.rcx, v 332), (.rsi, v 333), (.r14, half)] (wDj t)
-def d643 (t : Nat) : Cut2 := cutD 5709 [(.r12, v 348), (.rdx, v 349)] (wDj t)
+  cutD 5664 [(.rcx, v 346), (.rdx, v 347), (.rdi, q8), (.r12, v 303), (.r14, half)] (wJ t) (task := .lit 0)
+def d640 (t : Nat) : Cut2 := cutD 5697 [(.r12, v 348), (.rcx, v 332), (.rsi, v 333), (.r14, half)] (wDj t) (task := .lit 0)
+def d643 (t : Nat) : Cut2 := cutD 5709 [(.r12, v 348), (.rdx, v 349)] (wDj t) (task := .lit 0)
 
 /-- After the divisions (5718, before `IN_TASK`'s test): R12 the chunks (334). -/
-def dj (t : Nat) : Cut2 := cutD 5718 [(.r12, v 334)] (wD0 t)
+def dj (t : Nat) : Cut2 := cutD 5718 [(.r12, v 334)] (wD0 t) (task := .lit 0)
 
 /-- After `POOL`'s load (5737): RBX the `Pool`. -/
 def pb (t : Nat) : Cut2 := cutP 5737 [(.r12, v 334), (.rbx, pool)] (wD t)
@@ -359,11 +356,11 @@ def dv (t : Nat) : Cut2 := cutP 6179 [(.r12, v 341), (.rbx, pool), (.r14, m536),
 def dz (t : Nat) : Cut2 := cutP 6164 [(.rbx, v 341), (.r15, v 340)] (wP t)
 
 /-- The sleepers' loop (`.LBB384_694`, 6087): R15 the sleepers (335), R12 the offset (336), R14 the
-last's (337); the sleeper (own region 3, read-only, 24 bytes from `R15 + R12 + 24`) and its thread
-(own region 4, 48 bytes). -/
+last's (337); the sleeper (own region 2, read-only, 24 bytes from `R15 + R12 + 24`) and its thread
+(own region 3, 48 bytes). -/
 def dk (t : Nat) : Cut2 :=
   cutP 6087 [(.rbx, pool), (.r15, v 335), (.r12, v 336), (.r14, v 337)] (wP t) [(338, 24), (339, 48)]
-    [(.bin .add .W64 (v 335) (v 336), own 3, -24), (.load (own 3) 0 8, own 4, 0)] [own 3]
+    [(.bin .add .W64 (v 335) (v 336), own 2, -24), (.load (own 2) 0 8, own 3, 0)] [own 2]
 
 /-- After a sleeper's `futex` wake (6105). -/
 def dk2 (t : Nat) : Cut2 := cutP 6105 [(.rbx, pool), (.r15, v 335), (.r12, v 336), (.r14, v 337)] (wP t)
