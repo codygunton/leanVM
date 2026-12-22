@@ -68,6 +68,7 @@ defaultTargets = [
   "ProverAsmBusCoarsen",
   "ProverAsmBusProductsInto",
   "ProverAsmBusProducts",
+  "ProverAsmBusRms",
   "ProverAsmRuntimeX64",
   "ProverAsmMerkleFinishX64",
   "ProverAsmMerkleAbsorbX64",
@@ -289,6 +290,13 @@ globs = ["ProverAsm.Bus.X64.ProductsInto.+"]
 name = "ProverAsmBusProducts"
 roots = []
 globs = ["ProverAsm.Bus.X64.Products.+"]
+
+# `round_message_scalar`'s window's machine code against its contract (`ProverAsm/Bus/X64/Rms*`), through
+# the symbolic executor's cuts.
+[[lean_lib]]
+name = "ProverAsmBusRms"
+roots = []
+globs = ["ProverAsm.Bus.X64.Rms.+"]
 
 # `whir_lanes::fold_rows`'s machine code against its contract (`ProverAsm/Whir/X64/FoldRows*`), through the symbolic
 # executor's cuts.
@@ -671,3 +679,18 @@ globs = ["ProverAsm.Contract.Bus.+"]
 name = "ProverAsmContractLayout"
 roots = []
 globs = ["ProverAsm.Contract.Layout.+"]
+
+# `vertical::fold`'s task closure (`folds2_0`) against `VFoldSpec` (`ProverAsm/Bus/X64/VFold*`), through the
+# symbolic executor's cuts.
+[[lean_lib]]
+name = "ProverAsmBusVFold"
+roots = []
+globs = ["ProverAsm.Bus.X64.VFold.+"]
+
+# The scalar closures of `QuaternaryLayerState` (`fold_scalar`'s window, `round_message_scalar`'s window,
+# `fold_and_message_scalar`'s task) against their contracts (`ProverAsm/Bus/X64/{FoldWindow,Rms,Fams}*`),
+# through the symbolic executor's cuts.
+[[lean_lib]]
+name = "ProverAsmBusScalarClosures"
+roots = []
+globs = ["ProverAsm.Bus.X64.FoldWindow.+", "ProverAsm.Bus.X64.Rms.+", "ProverAsm.Bus.X64.Fams.+"]
