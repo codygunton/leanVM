@@ -48,7 +48,7 @@ variable [Host] {k : Nat} {c : Ctx} {s : LS} {L : Nat} {m : MachineData}
 the read `i1`; `wG` calls `Mem::grow(ma, r)`, `wR` returns to `i1`. Each keeps `r` (after `w0`) and
 the callee-saved registers `rs`. -/
 theorem On.ensure_step (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
-    (hbaby : BabyBlocksPos) (h : On c s L m) {aS : Sym} {a : Nat} (ha : a < 2 ^ 32)
+    (h : On c s L m) {aS : Sym} {a : Nat} (ha : a < 2 ^ 32)
     (haS : aS.eval (c.env m [] [] 0) = BitVec.ofNat 64 a) {r : Reg64} (hcr : calleeSaved r = true)
     {rs : List Reg64} (hcs : ∀ x ∈ rs, calleeSaved x = true)
     {i0 iG jG i1 : Nat} {S0 Sl SG SR : SState}

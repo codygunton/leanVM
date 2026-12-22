@@ -180,7 +180,7 @@ theorem On.read_cell (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + i0)⟩ := by
   have hnw := h.frame_noWrap
   obtain ⟨hq0, hqG, hqR⟩ := ensureLeafB_spec hens
-  refine h.ensure_step hpl hg hbaby ha32 haS hcr hcs w0 hm0 wG wR hq0 hqG hqR hstop
+  refine h.ensure_step hpl hg ha32 haS hcr hcs w0 hm0 wG wR hq0 hqG hqR hstop
     fun st hpc σ' hm' tb' hon hst hlt hr hrs hfr ↦ ?_
   set s1 : LS := { s with σ := σ', mem := s.mem.ensure a, hm := hm', tb := tb' } with hs1
   have H1 := hon.held
