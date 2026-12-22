@@ -181,7 +181,7 @@ theorem vac_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec Sr) (hSr : S
   have h49 : g' 49 = BitVec.ofNat 64 i := ofNat_toNat_eq rfl
   have h40v : g' 40 = BitVec.ofNat 64 ks.length := ofNat_toNat_eq h40'
   have h29 : (g' 29).toNat = m.length := hCl.1
-  have hcap : m.length < 2 ^ 63 := Nat.lt_of_le_of_lt hG.2.2.2.1.1.2.2.2.1 hG.2.2.2.1.1.2.2.2.2.1
+  have hcap : m.length < 2 ^ 63 := Nat.lt_of_le_of_lt hG.2.2.2.1.1.1.2.2.2.1 hG.2.2.2.1.1.1.2.2.2.2.1
   have hblk := leaf_blk hAr.1 hPS.ok
   have hnw : NoWrap a 544 := world_nowrap hpre hW (List.mem_append_left _ hblk)
   have hnw' := hnw

@@ -140,15 +140,15 @@ theorem memmove_pre (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
   · unfold NoWrap; rw [e o' ho1']; omega
   · unfold Apart at hap ⊢; rw [e o ho1]; omega
 
-/-- **`memmove` within the leaf, from the frame: what it leaves.** The destination holds the source's
-bytes; memory changes only there and on the callee's stack. -/
+/-- **`memmove` (or `memcpy`) into a block of the world, from the frame: what it leaves.** The
+destination holds the source's bytes; memory changes only there and on the callee's stack. -/
 theorem memmove_post (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {Sr : Nat} (hSr : Sr + 368 ≤ S)
     {d d' : MachineData} (hrsp : rspOf d = rspOf m0 - BitVec.ofNat 64 368) {a : BitVec 64}
     (hwb : ∀ x < 544, ¬scratchRet m0 S (a + BitVec.ofNat 64 x))
-    {o o' n : Nat} (ho : o + n ≤ 544) (hrdi : reg d .rdi = off a o)
-    (hrsi : reg d .rsi = off a o') (hrdx : (reg d .rdx).toNat = n)
+    {o n : Nat} {s : BitVec 64} (ho : o + n ≤ 544) (hrdi : reg d .rdi = off a o)
+    (hrsi : reg d .rsi = s) (hrdx : (reg d .rdx).toNat = n)
     (hq : UpToScratch Sr MemmovePost d d') :
-    BytesAt d'.dmem (off a o) (NativeRustcX64.bytesOf d.dmem (off a o') n) ∧
+    BytesAt d'.dmem (off a o) (NativeRustcX64.bytesOf d.dmem s n) ∧
       SameOutside d.dmem d'.dmem (fun p => scratch d Sr p ∨ InRange (off a o) n p) ∧
       Kept d.dmem d'.dmem ∧ (∀ r, calleeSaved r = true → d'.regs.get64 r = d.regs.get64 r) := by
   have hC := ctx hpre hS
