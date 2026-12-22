@@ -88,19 +88,19 @@ theorem readB_seg (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
   obtain ⟨hlv, hO, hP⟩ := readB_step
   have hpg : s0.r.fp + b < pageCells * s1.mem.pages := Nat.lt_of_lt_of_le hlt H1.mem.mem.usedLe
   have hcell := H1.mem.mem.pages.cell _ hpg
-  refine On.read_step hpl hgo hbaby hon1 hlt hb32 hcnt hm rB (hlv _ rB) hpage
+  refine On.read_step hpl hgo hbaby hon1 hlt hb32 hcnt hm rdB (hlv _ rdB) hpage
     (fun h hu ↦ Set.cntS_eval h hu) (fun h hu hv hv32 ↦ Set.maxS_eval h hu hv hv32)
     rGOB hO rPushB hP ?_ hpc1 rfl hstop ?_
   · -- The push's slot: R13's low half, `ab`.
     intro S m1 m' ex ret hlS hm1 hkr _
     obtain ⟨lf, hlf, rfl, hne⟩ := hlS
-    obtain ⟨-, -, -, -, -, -, -, -, -, -, hk⟩ := readB_leaves lf.S (read_states.2 _ rB lf hlf hne)
+    obtain ⟨-, -, -, -, -, -, -, -, -, -, hk⟩ := readB_leaves lf.S (read_states.2 _ rdB lf hlf hne)
     exact trunc_eval (r := .r13) ((hkr .r13 (by simp [keepB])).trans
       ((reg_kept hm1 (hk .r13 (by simp))).trans (h131.trans h.r13))) hb32
   intro st' s' m1 S hpc' hmem hr hks hes hrh hhk hon' hstep hkeep hlS hm1 hkr _ hfa hfr
   obtain ⟨lf, hlf, rfl, hne⟩ := hlS
   obtain ⟨-, -, -, -, -, w56, w64, -, hrbx, hr14, hk⟩ :=
-    readB_leaves lf.S (read_states.2 _ rB lf hlf hne)
+    readB_leaves lf.S (read_states.2 _ rdB lf hlf hne)
   have above : ∀ {o n v : Nat}, o + 8 + n ≤ frameBytes → 0 < n → WordAt m1.dmem (c.slot o) n v →
       WordAt st'.data.dmem (c.slot o) n v := fun hle hn hw ↦
     wordAt_keep hw fun p hp ↦ hfa p (slot_above hnw1 hle hn hp)

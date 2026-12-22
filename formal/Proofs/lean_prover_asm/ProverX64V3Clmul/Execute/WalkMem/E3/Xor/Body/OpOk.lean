@@ -2,6 +2,10 @@ module
 
 public import ProverX64V3Clmul.Execute.WalkMem.E3.Xor.Body.Common
 public import ProverX64V3Clmul.Execute.WalkMem.E3.Xor.OpOk
+public import ProverX64V3Clmul.Execute.WalkMem.E3.Xor.Body.Reads
+public import ProverX64V3Clmul.Execute.WalkMem.E3.Xor.Body.Value
+public import ProverX64V3Clmul.Execute.WalkMem.E3.Xor.Body.Put
+public import ProverX64V3Clmul.Execute.WalkMem.E3.Xor.Body.Row
 import ProverAsm.Heavy
 
 /-!
@@ -9,7 +13,9 @@ import ProverAsm.Heavy
 
 `bodyOk_of_segs`: the back-solve, the reads, the value, the put and the row (`Xor.Body.Common`)
 make the body's obligation `BodyOk`; `opOk_xorMul_of_segs`, with `opOk_xorMul`, handlers `0` and
-`1`'s. The back edge's model step is `finish` (`finish_eq`) from the back-solve's `Mem`, the
+`1`'s. `opOk_xorMul_of`: with the reads (`readsOk`), the value (`valueOk`), the put (`putOk`) and
+the row (`rowOk`) proved, from the back-solve, the put's cell and a new chunk's push. The back
+edge's model step is `finish` (`finish_eq`) from the back-solve's `Mem`, the
 counts `runArith_counts`.
 -/
 
@@ -91,9 +97,19 @@ theorem opOk_xorMul_of_segs {K : MemWalkKit} {rt : Runtime} {S : Nat} (hB : Back
     (hS : ExecErrorNewSpec rt S) (hbaby : BabyBlocksPos) : OpOk K rt S 0 ∧ OpOk K rt S 1 :=
   opOk_xorMul (bodyOk_of_segs hB hR hV hP hW) hS hbaby
 
+/-- **`Xor`'s and `Mul`'s handler meets `OpOk 0` and `OpOk 1`**, from the back-solve, the put's
+cell (`XPutOk`) and the row's new chunk (`NewChunkXOk`), with the callees' specifications. -/
+theorem opOk_xorMul_of {K : MemWalkKit} {rt : Runtime} {S : Nat} (hB : BackOk K rt S)
+    (hX : XPutOk K rt S) (hnc : NewChunkXOk K rt S) (hg : MemGrowSpec rt S)
+    (hgo : ReadsGrowOneSpec rt S) (hS : ExecErrorNewSpec rt S) (hbaby : BabyBlocksPos) :
+    OpOk K rt S 0 ∧ OpOk K rt S 1 :=
+  opOk_xorMul_of_segs hB (readsOk hg hgo hbaby) (valueOk hg hbaby) (putOk hX) (rowOk hnc) hS
+    hbaby
+
 end
 
 #guard_axioms bodyOk_of_segs
 #guard_axioms opOk_xorMul_of_segs
+#guard_axioms opOk_xorMul_of
 
 end ProverX64V3Clmul.Execute.WalkMem.E3.Xor

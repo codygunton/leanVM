@@ -85,7 +85,7 @@ theorem On.val_match {s : LS} {m : MachineData} (h : On c s L m) (ret : BitVec 6
       interval_cases i <;> rfl
 
 /-- **The tag test** is `Xor`'s. -/
-theorem tag_eval {env : Env} {isXor : Bool} {m : MachineData} (hr : env.regs .r15 = reg m .r15)
+theorem tagC_eval {env : Env} {isXor : Bool} {m : MachineData} (hr : env.regs .r15 = reg m .r15)
     (ht : TagR15 isXor m) : tagC.eval env = isXor := by
   unfold TagR15 at ht
   show CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (env.regs .r15) (env.regs .r15))
@@ -286,10 +286,10 @@ theorem valueOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hg : MemGrowSpec rt S
         c128 := carry (by decide) (by decide) (kept (by decide) (by decide) (by decide) hV.c128) }
   refine walk_then hpl vW_leaves hwf ⟨trivial, trivial, trivial⟩ rfl hm
     ⟨fun st1 ⟨hm1, hc, hpc1⟩ ↦ ?_, fun st1 ⟨hm1, hc, hpc1⟩ ↦ ?_, trivial⟩
-  · have ht : isXor = true := (tag_eval (env := env) rfl hV.tag).symm.trans hc.1
+  · have ht : isXor = true := (tagC_eval (env := env) rfl hV.tag).symm.trans hc.1
     subst ht
     exact after _ st1 xorVal_leaf hm1 hpc1
-  · have ht : isXor = false := (tag_eval (env := env) rfl hV.tag).symm.trans hc.1
+  · have ht : isXor = false := (tagC_eval (env := env) rfl hV.tag).symm.trans hc.1
     subst ht
     exact after _ st1 mulVal_leaf hm1 hpc1
 

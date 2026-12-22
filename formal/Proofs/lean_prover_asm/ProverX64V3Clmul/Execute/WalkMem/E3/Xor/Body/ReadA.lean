@@ -154,19 +154,19 @@ theorem readA_seg (hpl : Placed ExecuteMem.code k) (hgo : ReadsGrowOneSpec c.rt 
   obtain ⟨hlv, hO, hP⟩ := readA_step
   have hpg : s0.r.fp + a < pageCells * s.mem.pages := Nat.lt_of_lt_of_le hlt H.mem.mem.usedLe
   have hcell := H.mem.mem.pages.cell _ hpg
-  refine On.read_step hpl hgo hbaby hon hlt ha32 hcnt hm rA (hlv _ rA) hpage
+  refine On.read_step hpl hgo hbaby hon hlt ha32 hcnt hm rdA (hlv _ rdA) hpage
     (fun h hu ↦ E4.Deref.cntS_eval h hu) (fun h hu hv hv32 ↦ E4.Deref.maxS_eval h hu hv hv32)
     rGOA hO rPushA hP ?_ rfl rfl hstop ?_
   · -- The push's slot: R14's low half, `aa`.
     intro S m1 m' ex ret hlS hm1 hkr _
     obtain ⟨lf, hlf, rfl, hne⟩ := hlS
-    obtain ⟨-, -, -, -, -, -, -, -, -, -, -, hk⟩ := readA_leaves lf.S (read_states.1 _ rA lf hlf hne)
+    obtain ⟨-, -, -, -, -, -, -, -, -, -, -, hk⟩ := readA_leaves lf.S (read_states.1 _ rdA lf hlf hne)
     exact trunc_eval (r := .r14)
       ((hkr .r14 (by simp [keepA])).trans ((reg_kept hm1 (hk .r14 (by simp))).trans h14)) ha32
   intro st' s' m1 S hpc' hmem hr hks hes hrh hhk hon' hstep hkeep hlS hm1 hkr hrm hfa hfr
   obtain ⟨lf, hlf, rfl, hne⟩ := hlS
   obtain ⟨-, -, -, -, -, w104, w112, w456, -, hrbp, -, hk⟩ :=
-    readA_leaves lf.S (read_states.1 _ rA lf hlf hne)
+    readA_leaves lf.S (read_states.1 _ rdA lf hlf hne)
   -- A frame slot past the leaf: the leaf's spill, or the word at the entry off `limA`.
   have above : ∀ {o n v : Nat}, o + 8 + n ≤ frameBytes → 0 < n → WordAt m1.dmem (c.slot o) n v →
       WordAt st'.data.dmem (c.slot o) n v := fun hle hn hw ↦
