@@ -89,10 +89,10 @@ public theorem look_conf : ∀ S ∈ [wLook.S2, wLook.S3, wLook.S4], S.mem = [] 
   decide +kernel
 
 sym_walk wConf := run code jt [] 6689 sNone
-sym_walk wConfRet := run code jt [3703, 7658] 6696 sNone
+sym_walk wConfRet := run code jt [3703, 8118] 6696 sNone
 sym_walk wPost := run code jt [6722, 6734, 3709] 3703 sNone
 sym_walk wSpread := run code jt [] 6722 sNone
-sym_walk wSpreadRet := run code jt [7658, 3709, 6734] 6728 sNone
+sym_walk wSpreadRet := run code jt [8144, 3709, 6734] 6728 sNone
 sym_walk wGrow2 := run code jt [] 6734 sNone
 sym_walk wGrow2Ret := run code jt [3709] 6739 sNone
 

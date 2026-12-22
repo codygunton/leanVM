@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.WalkMem.E3.Set.Entry
 public import ProverX64V3Clmul.Execute.WalkMem.E3.Cell
 public import ProverX64V3Clmul.Execute.WalkMem.E2.Put
+public import ProverX64V3Clmul.Execute.WalkMem.E2.Store
 
 /-!
 # `walk::<Mem>`'s `Set` handler (x86-64): the cell's lookup and store
@@ -144,45 +145,6 @@ theorem word_eq {x y : E} (h0 : x.c0.lane.toNat = y.c0.lane.toNat)
     (h1 : x.c1.lane.toNat = y.c1.lane.toNat) (h2 : x.c2.lane.toNat = y.c2.lane.toNat) : x = y :=
   E.ext_c (K.lane_injective (UInt64.toNat_inj.mp h0)) (K.lane_injective (UInt64.toNat_inj.mp h1))
     (K.lane_injective (UInt64.toNat_inj.mp h2))
-
-/-! ## A store to a cell of the `Mem` -/
-
-/-- **A store to the `Mem`'s blocks is a step**: memory changed only in fixed regions and the
-`Mem`'s blocks, which stay the blocks. -/
-theorem Step.of_mem {m m' : MachineData} (h : On c s L m) (hk : Kept m.dmem m'.dmem)
-    {W : BitVec 64 → Prop} (hs : SameOutside m.dmem m'.dmem W)
-    (hW : ∀ p, W p → InRegions (s.regions c) p) {x : ProverAsm.Model.Execute.Mem GPow}
-    (hb : s.hm.blocks x = s.hm.blocks s.mem) : Step c s { s with mem := x } [] m m' := by
-  have hbl : ({ s with mem := x } : LS).blocks = s.blocks := by
-    rw [LS.blocks_eq, LS.blocks_eq]; exact congrArg (· ++ _) hb
-  have hr := Step.refl h
-  have ht : Hints.tableNew s.tb s.tb = [] := by cases s.tb <;> rfl
-  refine ⟨(h.frame_of_same hk fun p hp ↦ hs p fun hw ↦ hp (hW p hw)).mono
-    (fun p hp ↦ .inl hp) fun p hp ↦ hp, ?_, fun b hb' ↦ .inl ?_, hr.table, hr.g⟩
-  · rw [hbl]; exact hr.live
-  · rw [hbl] at hb'; simpa only [ht, List.append_nil] using hb'
-
-/-- **A cell stored, in the `Mem`'s `MemFullAt`**: memory changed only in cell `a`'s 32 bytes,
-which hold `y`. -/
-theorem Held.setCell {d d' : DataMem} (H : Held c s d) {a : Nat} (ha : a < pageCells * s.mem.pages)
-    (hag : ∀ p, ¬ InRange (cellAddr s.hm.pg a) 32 p → d'.get? p = d.get? p)
-    {y : Cell} (hy : CellAt d' (cellAddr s.hm.pg a) y) (hyl : y.state = .linked → a < s.mem.used) :
-    MemFullAt d' c.ma s.hm (s.mem.setCell a y) := by
-  have hD := H.memHeld.disj
-  have e : c.ma + 696#64 + 8#64 = c.ma + 704#64 := by rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-  refine H.mem.setCell hD (fun hm0 ↦ ?_) (fun hm0 q hq ↦ ?_) ha hag hy hyl
-  · have hmask := H.mem.mem.links.hdr.mask
-    rw [e, hm0] at hmask
-    obtain ⟨hnw, hbt, -⟩ := H.empty.1 s.hm.ctrl H.mem.mem.links.hdr.ptr hmask
-    exact ⟨hnw, hbt⟩
-  · have hmask := H.mem.mem.links.hdr.mask
-    rw [e, hm0] at hmask
-    obtain ⟨-, -, -, -, hapE⟩ := H.empty.1 s.hm.ctrl H.mem.mem.links.hdr.ptr hmask
-    apply hapE
-    rcases List.mem_cons.mp hq with rfl | hq
-    · exact List.mem_append_left _ (by simp [Ctx.fixedRegs])
-    · exact List.mem_append_right _ (LS.mem_blocks.1
-        ((s.hm.blocks_perm s.mem).mem_iff.mpr (List.mem_append_left _ hq)))
 
 omit [Host] in
 /-- `Mem::ensure` of a covered cell. -/
