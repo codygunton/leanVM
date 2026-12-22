@@ -239,4 +239,11 @@ public theorem row_leaf : writesWithin wRow.S0 [(0, 1584, 1592), (5, 16, 24), (6
     wRow.S0.reg .rsp = some (.ptr 0 8) ∧ wRow.S0.reg .rdi = some (.load 0 28 4) := by
   decide +kernel
 
+/-- **`malloc`'s call leaf** (3955 to the call, back at 3960): RSP `R - 8`, only the return
+address written, RDI `Srow`'s chunk bytes `16 · 16384`. -/
+public theorem malloc_leaf : wMalloc.S0.reg .rsp = some (.ptr 0 0) ∧
+    writesWithin wMalloc.S0 [(0, 0, 8)] = true ∧ frameFree false [5] [(0, 0, 8)] = true ∧
+    wMalloc.S0.reg .rdi = some (.lit 262144) := by
+  decide +kernel
+
 end ProverX64V3Clmul.Execute.WalkMem.E3.Set

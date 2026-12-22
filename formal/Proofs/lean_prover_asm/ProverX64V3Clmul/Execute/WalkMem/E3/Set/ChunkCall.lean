@@ -9,8 +9,9 @@ public import ProverX64V3Clmul.Execute.WalkMem.RowChunkProof
 `NewChunkPushOk` (`WalkMem/RowChunk.lean`) takes, at `malloc`'s call, a spill leaf from the loop's
 state (`SpillLeaf`), the call's entry (`CallEntry`, RSP `R - 8`) and RDI the chunk's bytes
 (`rowBytes[j] · CHUNK`). This module shows that `Set`'s call at 3955–3959 meets them
-(`malloc_call_premises`), so the hypothesis is not vacuous there: `Set`'s table is `2`, `Srow`'s
-16 bytes, `16 · 16384 = 262144` the code's `movl $262144, %edi`.
+(`malloc_call_premises`, from the walk's leaf `malloc_leaf` in `Walks.lean`), so the hypothesis is
+not vacuous there: `Set`'s table is `2`, `Srow`'s 16 bytes, `16 · 16384 = 262144` the code's
+`movl $262144, %edi`.
 
 `On.spillLeaf_of_match`, for any handler's call leaf: a walk's leaf from a machine of the loop's
 frame (`c.env m2 …`, the loop at `s` at `m`), writing only region `0`'s ranges that `frameFree`
@@ -57,14 +58,6 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.spillLeaf_of_match {m m2 m3 :
 omit [Host] in
 /-- `Set`'s table and its chunk's bytes: `Srow` (16 bytes) times `CHUNK`. -/
 theorem set_chunkBytes : rowBytes.getD 2 0 * chunkRows = 262144 := rfl
-
-omit [Host] in
-/-- **`malloc`'s call leaf** (3955 to the call, back at 3960): RSP `R - 8`, only the return
-address written, RDI `262144`. -/
-theorem malloc_leaf : wMalloc.S0.reg .rsp = some (.ptr 0 0) ∧
-    writesWithin wMalloc.S0 [(0, 0, 8)] = true ∧ frameFree false [5] [(0, 0, 8)] = true ∧
-    wMalloc.S0.reg .rdi = some (.lit 262144) := by
-  decide +kernel
 
 /-- **`NewChunkPushOk`'s call premises at `Set`'s `malloc`** (the witness): from the loop's state at
 `m` (the walk's entry at 3955, region `5` `malloc`'s GOT slot), the state `m1` the walk reaches at
