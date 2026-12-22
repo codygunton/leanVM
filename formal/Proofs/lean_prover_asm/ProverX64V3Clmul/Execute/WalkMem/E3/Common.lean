@@ -514,22 +514,26 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.errArgs {m0 : MachineData} (h
   rw [hrdi, hrcx]
   refine ⟨h.slotOut hrsp hk0 hoo (by decide), h.slotOut hrsp hk0 hov (by decide),
     fun r hr ↦ ⟨subAp hoo (by decide) (hcross _ hFo _ hr), subAp hov (by decide) (hcross _ hFo _ hr)⟩,
-    fun r hr ↦ ?_, fun hm0 ↦ ?_, ?_, hv, c.K.reads, ⟨c.ph.program, H1.prog, fun d' hag ↦
+    fun r hr ↦ ?_, fun r hr ↦ ?_, fun hm0 ↦ ?_, ?_, hv, c.K.reads, ⟨c.ph.program, H1.prog, fun d' hag ↦
       c.K.shared_sites _ _ _ _ _ (c.K.shared_frame _ d' _ _ _ _ H1.shared hag)⟩, fun q hq ↦ ?_⟩
   · simp only [List.mem_singleton] at hr
     subst hr
     obtain ⟨hT, hTb⟩ := H.offTable _ hFr
     exact ⟨subAp hoo (by decide) hT, fun hb htb b hb' ↦ subAp hoo (by decide) (hTb hb htb b hb')⟩
+  · simp only [List.mem_singleton] at hr
+    subst hr
+    obtain ⟨hT, hTb⟩ := H.offTable _ hFr
+    exact ⟨subAp hov (by decide) hT, fun hb htb b hb' ↦ subAp hov (by decide) (hTb hb htb b hb')⟩
   · have e : c.ma + 696#64 + 8#64 = c.ma + 704#64 := by rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     have hmask := H1.mem.mem.links.hdr.mask
     rw [e, hm0] at hmask
     obtain ⟨-, -, -, -, hapE⟩ := H1.empty.1 s.hm.ctrl H1.mem.mem.links.hdr.ptr hmask
     exact (subAp hoo (by decide) (hapE _ hFr).symm).symm
   · unfold Apart; rw [hto, htv]; omega
-  · obtain ⟨ho, hmap, -, hst⟩ := H.readsOk q hq
+  · obtain ⟨ho, hmap, hT, hst⟩ := H.readsOk q hq
     refine ⟨ho, by
       have := hk0 q hmap; exact this, fun hin ↦ H.reads q ?_ hq, fun hin ↦ H.reads q
-        (inF hoo (by decide) q hin) hq, fun hin ↦ hst ?_⟩
+        (inF hoo (by decide) q hin) hq, fun hin ↦ hst ?_, hT⟩
     · exact inRegions_mono (fun r hr ↦ (regions_perm c s).mem_iff.mpr (List.mem_append_right _ hr)) hin
     · show InRange _ _ q
       have hin' : InRange (rspOf m - BitVec.ofNat 64 c.S) (c.S + 8) q := hin
