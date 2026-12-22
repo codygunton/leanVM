@@ -36,6 +36,18 @@ theorem runOp_mul [GPowTable T] (plan : Plan) (ks : Array KeccakState) (x : Mem 
   simp only [runOp, bind, Except.bind, pure, Except.pure]
   cases runArith false x r a b c <;> rfl
 
+/-- The op the shared handler runs: `Xor` or `Mul`. -/
+def arithOp (isXor : Bool) (a b c : Nat) : Op := if isXor then .xor a b c else .mul a b c
+
+/-- **The shared handler's step** is `runArith`'s, the Keccak steps kept. -/
+theorem runOp_arith [GPowTable T] (plan : Plan) (ks : Array KeccakState) (x : Mem T) (r : Run)
+    (isXor : Bool) (a b c : Nat) :
+    runOp plan ks x r (arithOp isXor a b c) =
+      (runArith isXor x r a b c).map fun p ↦ (p.1, p.2, ks) := by
+  cases isXor
+  · exact runOp_mul plan ks x r a b c
+  · exact runOp_xor plan ks x r a b c
+
 /-- **`a`'s cell out of range**: `OutOfMemory`. -/
 theorem runArith_oomA (isXor : Bool) (x : Mem T) (r : Run) (a b c : Nat)
     (h : maxCells ≤ r.fp + a) : runArith isXor x r a b c = .error .outOfMemory := by

@@ -51,4 +51,21 @@ sym_walk wErrBRet := run code jt [7658, 3326] 3322 sNone
 sym_walk wErrC := run code jt [] 3333 sNone
 sym_walk wErrCRet := run code jt [7658, 3342] 3338 sNone
 
+/-- `ExecError::new(144(%rsp), program, pc, &OutOfMemory)` (3297, 3316, 3333): the return address
+at `R - 8`, the fault's tag `6` at `464(%rsp)`; RDI `144(%rsp)`, RCX `464(%rsp)`, RSI as at the
+leaf's start (the entry loaded the program). -/
+public theorem err_leaves : ∀ S ∈ [wErrA.S0, wErrB.S0, wErrC.S0],
+    S.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 472, 4, .lit 6⟩] ∧ S.reg .rdi = some (.ptr 0 152) ∧
+    S.reg .rcx = some (.ptr 0 472) ∧ S.reg .rsi = some (.reg .rsi) ∧
+    S.reg .rsp = some (.ptr 0 0) ∧ writesWithin S [(0, 0, 8), (0, 472, 476)] = true ∧
+    frameFree true [] [(0, 0, 8), (0, 472, 476)] = true := by
+  decide +kernel
+
+/-- The errors' copies to the result (`.LBB484_1068`, `_1041`/`_1066`, `_1070`): its 104 bytes from
+`144(%rsp)`, then the error exit. -/
+public theorem errRet_leaves : ∀ S ∈ [wErrARet.S0, wErrBRet.S0, wErrCRet.S0],
+    copiesAt S.mem 1 0 104 152 = true ∧ writesWithin S [(1, 0, 104)] = true ∧
+    S.reg .rsp = some (.ptr 0 8) := by
+  decide +kernel
+
 end ProverX64V3Clmul.Execute.WalkMem.E3.Xor
