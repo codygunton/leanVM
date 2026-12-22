@@ -142,28 +142,6 @@ theorem sub_sub_self64 (x y : BitVec 64) : x - (x - y) = y := by
   have h := BitVec.add_sub_cancel y (x - y)
   rwa [BitVec.add_comm, BitVec.sub_add_cancel] at h
 
-/-- A `Frame` whose gifts move to the writes `W'` (bytes the runtime does not own after it) or to
-the gifts `G'`. -/
-theorem frame_shift [Kraken.Labels] {rt : Runtime} {σ σ' : RtState}
-    {W G W' G' : BitVec 64 → Prop} {m m' : MachineData} (h : Frame rt σ σ' W G m m')
-    (hW : ∀ p, W p → W' p) (hG : ∀ p, G p → (¬ σ'.own p ∧ W' p) ∨ G' p) :
-    Frame rt σ σ' W' G' m m' := by
-  obtain ⟨hk, hinv, hla, hs, ho, hgs⟩ := h
-  refine ⟨hk, hinv, hla, fun p hp ↦ hs p fun h ↦ hp ?_, fun p hp ↦ ?_, hgs⟩
-  · rcases h with h | h | h | h
-    · exact .inl h
-    · exact .inr (.inl (hW p h))
-    · rcases hG p h with ⟨-, h⟩ | h
-      · exact .inr (.inl h)
-      · exact .inr (.inr (.inl h))
-    · exact .inr (.inr (.inr h))
-  · rcases ho p hp with h | h | h
-    · exact .inl h
-    · exact .inr (.inl h)
-    · rcases hG p h with ⟨h', -⟩ | h
-      · exact absurd hp h'
-      · exact .inr (.inr h)
-
 /-! ## The proof -/
 
 public section

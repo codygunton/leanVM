@@ -113,12 +113,13 @@ theorem pE_regs : pE.out.reg .rsp = some (.ptr 0 8) ∧ pE.out.reg .rbx = some (
     pE.out.reg .r9 = some (.bin .and .W32 (.un .ctz .W64 (.load 1 96 8)) (.lit 63)) ∧
     pE.out.reg .rax = some (.load 1 120 8) ∧ pE.out.reg .r10 = some (.load 1 112 8) ∧
     pE.out.reg .r11 = some (.bin .sub .W64 (.load 1 96 8) (.lit 1)) ∧
-    pE.out.reg .rsi = some (.reg .rsi) ∧ pE.out.reg .rdi = some (.ptr 1 0) := by decide +kernel
+    pE.out.reg .rsi = some (.reg .rsi) ∧ pE.out.reg .rdi = some (.ptr 1 0) ∧
+    pE.out.reg .r13 = some (.reg .r13) := by decide +kernel
 
 theorem p7_exit : p7.exit = .jump label_2 := by decide +kernel
 theorem p7_regs : p7.out.reg .r14 = some (.load 0 88 8) ∧ p7.out.reg .rdx = some (.lit 0) ∧
     p7.out.reg .r15 = some (.reg .rsi) ∧
-    ∀ r ∈ [Reg64.rax, .rbx, .rcx, .rsi, .rsp, .r8, .r9, .r10, .r11], p7.out.reg r = some (.reg r) := by
+    ∀ r ∈ [Reg64.rax, .rbx, .rcx, .rsi, .rsp, .r8, .r9, .r10, .r11, .r13], p7.out.reg r = some (.reg r) := by
   decide +kernel
 theorem p7_mem : p7.out.mem = [] := by decide +kernel
 
@@ -178,12 +179,12 @@ theorem p5_exit : p5.exit = .call dlogLabel := by decide +kernel
 theorem p5_mem : p5.out.mem = [⟨0, 0, 8, .retAddr⟩] := by decide +kernel
 theorem p5_regs : p5.out.reg .rdx = some nbitsS ∧ p5.out.reg .rdi = some (.ptr 0 8) ∧
     p5.out.reg .rsi = some (.reg .rsi) ∧ p5.out.reg .rsp = some (.ptr 0 0) ∧
-    p5.out.reg .rbx = some (.reg .rbx) := by decide +kernel
+    p5.out.reg .rbx = some (.reg .rbx) ∧ p5.out.reg .r13 = some (.reg .r13) := by decide +kernel
 
 theorem p6_exit : p6.exit = .jump label_16 := by decide +kernel
 theorem p6_regs : p6.out.reg .rax = some (.un (.zext .W8) .W32 (.load 0 8 1)) ∧
     p6.out.reg .rdx = some (.load 0 24 8) ∧ p6.out.reg .rbx = some (.reg .rbx) ∧
-    p6.out.reg .rsp = some (.ptr 0 8) := by decide +kernel
+    p6.out.reg .rsp = some (.ptr 0 8) ∧ p6.out.reg .r13 = some (.reg .r13) := by decide +kernel
 theorem p6_mem : p6.out.mem = [] := by decide +kernel
 
 theorem p17_exit : p17.exit = .ret (.load 0 80 8) := by decide +kernel
