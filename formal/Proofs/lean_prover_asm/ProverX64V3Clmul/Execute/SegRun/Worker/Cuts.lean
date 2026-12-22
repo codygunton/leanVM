@@ -162,17 +162,17 @@ def alloc1 : Cut2 where
 
 /-- `.LBB499_12`, before `Prediction::args(a)`: RBX `start(a)`'s cursors' block (ghost 41), R13
 `start(b)`'s (ghost 42), RBP `b - 2`, RSI the prediction, R14 the dispatch closure; the call
-returns to directive 122. -/
+returns to directive 122. Region 15 is the page pointers' `Vec` (ghost 32), read-only. -/
 def preArgs : Cut2 where
   i := 117
-  rs := entryRs ++ envRs
+  rs := entryRs ++ envRs ++ [(32, 24)]
   regs := [(.rsp, .ptr 0 8), (.rbx, .var 41), (.r13, .var 42), (.rbp, sub2 (.var 31)),
     (.rsi, .ptr 9 0), (.r14, .ptr 8 0), (.r12, .var 39)]
   words := frameWords ++ gotWs ++ envWords ++ segWords ++ spillWords
-  aliases := [bwinA, bwinA1]
+  aliases := [bwinA, bwinA1, (.var 32, 15, 0)]
   bounds := [(.var 39, 1152921504606846976)]
   labels := gotLs
-  ro := roRs
+  ro := roRs ++ [15]
   dirty := [(0, 0, frameSize)]
   ret := 122
 
@@ -299,7 +299,7 @@ def one2 : Cut2 where
 
 /-- After `Prediction::args(a)`: the seeds' table at body offset 184 (frame 192): its control bytes'
 pointer (ghost 61), mask (62), `growth_left` (63) and `items` (64). Region 15 is the page pointers'
-`Vec` (ghost 32, 24 bytes). -/
+`Vec` (ghost 32, 24 bytes), read-only. -/
 def postArgs : Cut2 where
   i := 122
   rs := entryRs ++ envRs ++ [(32, 24)]
@@ -310,8 +310,8 @@ def postArgs : Cut2 where
   aliases := [bwinA, bwinA1, (.var 32, 15, 0)]
   bounds := [(nS, 1152921504606846976)]
   labels := gotLs
-  ro := roRs
-  dirty := [(0, 0, frameSize), (15, 0, 24)]
+  ro := roRs ++ [15]
+  dirty := [(0, 0, frameSize)]
   ret := 285
 
 /-! ### The `retain` loops
@@ -357,9 +357,9 @@ def rcut (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (win : List
   aliases := [bwinA, bwinA1, (.var 32, 15, 0)] ++ al
   bounds := (nS, 1152921504606846976) :: bounds
   labels := gotLs
-  ro := roRs ++ ro
+  ro := roRs ++ 15 :: ro
   born := born
-  dirty := [(0, 0, frameSize), (15, 0, 24)]
+  dirty := [(0, 0, frameSize)]
   ret := 285
 
 /-- Before the first group's load (`items ≠ 0`): the group (region 16, ghost 98, 16 bytes at the
@@ -477,8 +477,8 @@ def postOwn : Cut2 where
   aliases := [bwinA, bwinA1, (.var 32, 15, 0)]
   bounds := [(nS, 1152921504606846976)]
   labels := gotLs
-  ro := roRs
-  dirty := [(0, 0, frameSize), (15, 0, 24)]
+  ro := roRs ++ [15]
+  dirty := [(0, 0, frameSize)]
   ret := 343
 
 /-! ### The segment, the streams, the counts, `walk::<Segment>` -/
@@ -510,14 +510,16 @@ def mallocS : Cut2 where
   aliases := [bwinA, bwinA1, (.var 32, 15, 0)]
   bounds := [(nS, 1152921504606846976)]
   labels := gotLs
-  ro := roRs
-  dirty := [(0, 0, frameSize), (15, 0, 24)]
+  ro := roRs ++ [15]
+  dirty := [(0, 0, frameSize)]
 
 /-- `rax = 24 + 40 i`, the copy's offset of stream `i`'s `next`. -/
 def copyOff (i : Sym) : Sym := .bin .add .W64 (.lit 24) (.bin .mul .W64 i (.lit 40))
 
 /-- `.LBB499_38`: stream `i` (ghost 131) copied with `next = start(a).cursors[i]`: the run's stream
-(region 16, ghost 144, 40 bytes), the copy (17, 145), the cursor (18, 146, 8 bytes). -/
+(region 16, ghost 144, 40 bytes), the copy (17, 145), the cursor (18, 146, 8 bytes). The copy and the
+cursor are windows into heap blocks the segment allocated, born (their bytes may have been the
+runtime's at the entry). -/
 def copyS : Cut2 where
   i := 350
   rs := entryRs ++ envRs ++ [(32, 24), (144, 40), (145, 40), (146, 8)]
@@ -530,9 +532,9 @@ def copyS : Cut2 where
     (.bin .add .W64 (.var 41) (.bin .mul .W64 (.var 131) (.lit 8)), 18, 0)]
   bounds := [(nS, 1152921504606846976)]
   labels := gotLs
-  ro := roRs ++ [16, 18]
-  born := [17]
-  dirty := [(0, 0, frameSize), (15, 0, 24)]
+  ro := roRs ++ [15, 16, 18]
+  born := [17, 18]
+  dirty := [(0, 0, frameSize)]
 
 /-- `.LBB499_41`, the streams copied (or none): R14 the copy (ghost 134, or the dangling `8`), R15
 their count (128), R8 the prediction. Its walk reaches the counts' `calloc`, or with no counts
@@ -546,8 +548,8 @@ def cntS : Cut2 where
   aliases := [bwinA, bwinA1, (.var 32, 15, 0)]
   bounds := [(nS, 1152921504606846976)]
   labels := gotLs
-  ro := roRs
-  dirty := [(0, 0, frameSize), (15, 0, 24)]
+  ro := roRs ++ [15]
+  dirty := [(0, 0, frameSize)]
   ret := 380
 
 /-- The frame's words past the counts' length's spill: `postOwn`'s but the mask's (frame 32) and
@@ -567,8 +569,8 @@ def callocC : Cut2 where
   aliases := [bwinA, bwinA1, (.var 32, 15, 0)]
   bounds := [(nS, 1152921504606846976)]
   labels := gotLs
-  ro := roRs
-  dirty := [(0, 0, frameSize), (15, 0, 24)]
+  ro := roRs ++ [15]
+  dirty := [(0, 0, frameSize)]
 
 /-- `Run::new`'s words (body 488, frame 496, 288 bytes): the streams' copy's `Vec` (capacity and
 length `n_s`, ghost 128, pointer 134), the counts' (`n_c`, ghost 129, pointer 148: the `calloc`'d
@@ -605,8 +607,8 @@ def atW : Cut2 where
   aliases := [bwinA, bwinA1, (.var 32, 15, 0)]
   bounds := [(nS, 1152921504606846976)]
   labels := gotLs
-  ro := roRs
-  dirty := [(0, 0, frameSize), (15, 0, 24)]
+  ro := roRs ++ [15]
+  dirty := [(0, 0, frameSize)]
   ret := 448
 
 /-- `walk::<Segment>`'s result (body 776, frame 784, 104 bytes): thirteen words, ghosts 150 on. -/
@@ -627,8 +629,8 @@ def postWalk : Cut2 where
   aliases := [bwinA, bwinA1, (.var 32, 15, 0)]
   bounds := [(nS, 1152921504606846976)]
   labels := gotLs
-  ro := roRs
-  dirty := [(0, 0, frameSize), (15, 0, 24)]
+  ro := roRs ++ [15]
+  dirty := [(0, 0, frameSize)]
   ret := 459
 
 /-! ### The output
@@ -646,8 +648,8 @@ def ocut (i : Nat) (regs : List (Reg64 × Sym)) (ret : Nat := 0) (win : List (Na
   aliases := [bwinA, bwinA1, (.var 32, 15, 0)] ++ al
   bounds := [(nS, 1152921504606846976)]
   labels := gotLs
-  ro := roRs
-  dirty := [(0, 0, frameSize), (15, 0, 24)] ++ (win.zipIdx 16).map fun p ↦ (p.2, 0, p.1.2)
+  ro := roRs ++ [15]
+  dirty := [(0, 0, frameSize)] ++ (win.zipIdx 16).map fun p ↦ (p.2, 0, p.1.2)
   ret := ret
 
 /-- The registers past the walk: `start(a)`'s and `start(b)`'s cursors' blocks, `n`. -/

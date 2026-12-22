@@ -136,7 +136,7 @@ theorem mid_of_frame (H : OpPre c) (hF : ArithFrame c) {m : MachineData}
     refine H.rows.agree (fun p hp ↦ hs p fun hx ↦ ?_) fun b hb ↦ (H.rows.live b hb).1
     have hin := frontW_in HF (hX p hx)
     rcases hp with hp | ⟨b, hb, hpb⟩
-    · have := frame_in HF (o := 1152) (k := 192) (by decide) (by decide) hp
+    · have := frame_in HF (o := 1152) (k := 304) (by decide) (by decide) (rowsArea_wide hp)
       omega
     · exact ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart' (H.rows.live b hb).2.2 H.frame.noWrap
         (H.rows.frame b hb) hpb (frontW_frame HF (hX p hx))
@@ -203,7 +203,8 @@ omit [Kraken.Labels] in
 /-- The rows' area is the frame's. -/
 theorem rowsArea_frame {R p : BitVec 64} (hp : rowsArea R p) :
     InRange (frameReg R).1 (frameReg R).2 p := by
-  unfold rowsArea InRange at hp
+  have hp := rowsArea_wide hp
+  unfold InRange at hp
   show (p - (R - 8#64)).toNat < frameRegBytes
   have e : p - (R - 8#64) = (p - (R + 1152#64)) + 1160#64 := by
     show p - (R - (8 : BitVec 64)) = (p - (R + (1152 : BitVec 64))) + (1160 : BitVec 64)
@@ -415,7 +416,7 @@ theorem Mid.of_step (M : Mid c isXor ac s m)
       rw [e8] at hnwF
       have e2 : (c.R + 1152#64).toNat = c.R.toNat + 1152 := by
         rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
-      have h2 := (ProverX64V3Clmul.Runtime.inRange_iff (by rw [e2]; omega)).1 ha
+      have h2 := (ProverX64V3Clmul.Runtime.inRange_iff (by rw [e2]; omega)).1 (rowsArea_wide ha)
       rw [e2] at h2
       omega
     · exact ⟨hna, fun ⟨b, hb, hpb⟩ ↦ ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart'

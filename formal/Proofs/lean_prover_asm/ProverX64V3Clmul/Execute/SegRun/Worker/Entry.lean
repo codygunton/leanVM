@@ -14,6 +14,7 @@ namespace ProverX64V3Clmul.Execute.SegRun.Worker
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverX64V3Clmul.Execute.SegRun
+open ProverX64V3Clmul.Execute.SegRun.Args (emptyTableLabel emptyGroupLabel)
 
 @[expose] public section
 

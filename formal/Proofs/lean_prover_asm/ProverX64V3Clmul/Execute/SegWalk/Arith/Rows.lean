@@ -7,7 +7,8 @@ public import ProverX64V3Clmul.Hints.Words
 # `walk::<Segment>`'s rows across a change of memory
 
 `RowsAt.agree`: the frame's `RowSet` (`RowsAt`, `SegWalk/Op.lean`) reads only its six tables'
-headers and counts in the frame (`rowsArea`, 192 bytes from `R + 1152`) and the chunks' headers
+headers and counts in the frame (`rowsArea`: `R + 1152` to `R + 1312` and `R + 1424` to
+`R + 1456`) and the chunks' headers
 in each table's outer block; where memory agrees on those and on the rows' blocks, and the blocks
 are still live, the rows are in place. A call that writes only its own ranges, its scratch stack
 and the runtime's memory keeps them so (the opcode handlers' pieces, `Arith/`).
@@ -21,20 +22,41 @@ open ProverAsm.Model.Segments (Segment)
 
 @[expose] public section
 
-/-- The frame's bytes of the `RowSet`: the six tables' headers and counts, from `R + 1152`. -/
-def rowsArea (R : BitVec 64) : BitVec 64 → Prop := InRange (R + 1152#64) 192
+/-- The frame's bytes of the `RowSet`: the six tables' headers and counts (`rowsOff`), the first
+five from `R + 1152`, `KECCAK`'s from `R + 1424`. -/
+def rowsArea (R : BitVec 64) (p : BitVec 64) : Prop :=
+  InRange (R + 1152#64) 160 p ∨ InRange (R + 1424#64) 32 p
 
 end
 
 public section
 
+/-- The rows' area lies in the 304 bytes from `R + 1152`. -/
+theorem rowsArea_wide {R p : BitVec 64} (hp : rowsArea R p) : InRange (R + 1152#64) 304 p := by
+  unfold InRange
+  rcases hp with hp | hp
+  · unfold InRange at hp; omega
+  · unfold InRange at hp
+    have e : p - (R + 1152#64) = (p - (R + 1424#64)) + 272#64 := by
+      show p - (R + (1152 : BitVec 64)) = (p - (R + (1424 : BitVec 64))) + (272 : BitVec 64)
+      ring
+    rw [e, BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+    omega
+
 /-- A byte of table `t`'s 32 frame bytes is in the rows' area. -/
 theorem rowsArea_of {R p : BitVec 64} {t o : Nat} (ht : t < 6) (ho : o < 32)
     (hp : p = R + BitVec.ofNat 64 (rowsOff t) + BitVec.ofNat 64 o) : rowsArea R p := by
   subst hp
-  unfold rowsArea rowsOff
-  have := inRange_off (b := R + 1152#64) (n := 192) (o := 32 * t) (i := o) (by omega)
-  rwa [BitVec.add_assoc R, ← BitVec.ofNat_add] at this
+  unfold rowsArea
+  rcases (show t < 5 ∨ t = 5 by omega) with h5 | rfl
+  · have hk : rowsOff t = 1152 + 32 * t := by
+      rcases (show t = 0 ∨ t = 1 ∨ t = 2 ∨ t = 3 ∨ t = 4 by omega) with rfl | rfl | rfl | rfl | rfl <;>
+        rfl
+    rw [hk]
+    have := inRange_off (b := R + 1152#64) (n := 160) (o := 32 * t) (i := o) (by omega)
+    exact .inl (by rwa [BitVec.add_assoc R, ← BitVec.ofNat_add] at this)
+  · have := inRange_off0 (b := R + 1424#64) (n := 32) (i := o) ho
+    exact .inr this
 
 /-- A table's block is a row block. -/
 theorem mem_rowBlocks {rs : Nat → RowTable} {t : Nat} (ht : t < 6) {b : Region}
