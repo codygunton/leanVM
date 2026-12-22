@@ -159,7 +159,7 @@ theorem err_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.
   have hm2 : Match env2 sNone st2.data := hon2.handler_match (fun _ h ↦ absurd h List.not_mem_nil)
     (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil)
     (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil)
-  obtain ⟨cap, ptr, hcap, hcap63, -⟩ := hnew
+  obtain ⟨cap, ptr, hcap, hcap63, -⟩ := id hnew
   have hload : env2.load 0 152 8 = BitVec.ofNat 64 cap :=
     load_of_wordAt (o := 152) (Env.base_eq hb0₂) (by rw [slot_eq c 144, ← hrdi]; exact hcap)
   obtain ⟨hcopy, hww3, hrsp3⟩ := errRet_leaf
@@ -176,7 +176,47 @@ theorem err_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.
     have := congrArg BitVec.toNat (beq_iff_eq.mp hc)
     rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at this
     omega
-  all_goals sorry
+  -- 7658: the result written, the locals kept, the loop's state the call's.
+  all_goals
+    have hk3 : Kept st2.data.dmem st3.data.dmem := hm3.kept_ro hwf2
+    have hs3 : SameOutside st2.data.dmem st3.data.dmem (limW env2 [(1, 0, 104)]) :=
+      hm3.sameOutside_within hwf2 hww3
+    have hmemR : (c.res, walkResBytes) ∈ c.fixedRegs := by simp [Ctx.fixedRegs]
+    have hnwR := hon2.fixed_noWrap hmemR
+    have hres : ∀ p, limW env2 [(1, 0, 104)] p → InRange c.res walkResBytes p := by
+      rintro p ⟨q, hq, b, sz, hb, h1, h2⟩
+      rw [List.mem_singleton.mp hq] at hb h1 h2
+      rw [hb1₂, Option.some.injEq, Prod.mk.injEq] at hb
+      obtain ⟨rfl, rfl⟩ := hb
+      have hnwR' := hnwR
+      unfold NoWrap at hnwR'
+      rw [inRange_iff hnwR']
+      have : walkResBytes = 104 := rfl
+      simp only at h1 h2
+      omega
+    have hapRF : Apart (c.R - 8#64) frameBytes c.res walkResBytes :=
+      hon2.fixed_apart (i := 0) (j := 1) (a := c.frameReg) (b := (c.res, walkResBytes)) (by decide)
+        rfl rfl
+    have kl3 : KeepsLocals c true st2.data st3.data := fun p hp ↦ hs3 p fun hw ↦
+      not_inRange_of_apart hapRF hnw hnwR (local_inFrame hnw hp) (hres p hw)
+  · exact kl0.trans (kl1.trans (kl2.trans kl3))
+  · have hrsp3' : rspOf st3.data = c.R := by
+      show st3.data.regs.get64 .rsp = _
+      rw [hm3.regs .rsp _ hrsp3]
+      exact (eval_ptr hb0₂ 8).trans (BitVec.sub_add_cancel _ _)
+    have hdf3 : st3.data.df = false := hm3.df.trans hon2.df
+    have hmap : ∀ i < 104,
+        (env2.mem0.get? (env2.base 0 + BitVec.ofNat 64 (152 + i))).isSome := fun i hi ↦ by
+      rw [Env.base_eq hb0₂]
+      exact (hon2.held.frame_mapped (Hints.inRange_off0 (b := c.R - 8#64) (n := frameBytes)
+        (by have : frameBytes = 2696 := rfl; omega))).1
+    refine ⟨s2, eb, .outOfMemory, hon2.of_res hrsp3' hdf3 hk3 (hs3.mono hres),
+      (hstep2.then_fixed hon2 hk3 hs3 fun p hp ↦ ⟨_, hmemR, hres p hp⟩).congr hd0.symm hrsp0.symm,
+      ErrAt.of_copy hnew (by rw [hrdi]; exact htag2) (by decide) fun i hi ↦ ?_, hfresh, hrun,
+      rfl, rfl⟩
+    rw [Match.copy_bytes hm3 hcopy hb1₂ (by decide) hmap i hi, hrdi, c.slot_add 144 i,
+      Env.base_eq hb0₂]
+    rfl
 
 end
 
