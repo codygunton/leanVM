@@ -1,0 +1,659 @@
+module
+
+public import ProverX64V3Clmul.Execute.SegRun.Worker.Ends
+public import ProverAsm.Runtime.HashTableErase
+public import ProverAsm.Runtime.HashTableRehash
+
+/-!
+# The segment worker (x86-64): what each cut carries
+
+The worker as a table of cuts (`Cfg.spec2`): `node j` the cut, `fact c j` its facts, `μ c j` the
+measure each edge lowers. Every cut's heap part is `Call.H` (what the runtime may hand out, the page
+pointers' `Vec`, the slots).
+
+Inside segment `cc` (from its head to `outW`) every fact has `InSeg c g cc xb F d`: `lo ≤ cc < hi`,
+the closures' ghosts (`Ghosts`), the direction flag clear, and `Mid`: the done segments as
+`Between` has them, the runtime with the segment's own live blocks `xb` too, memory as at the entry
+but in `Heapish`, the stack, and the writes of segments `lo` to `cc` (`SegW`), and segment `cc`'s
+own cells holding `F`'s values.
+
+The facts, by phase:
+
+- the head (`Ph`, `Head.lean`);
+- the cursors (`PredG`: `n`, the prediction's `u32` words; `LoopG`: the steps' and cursors'
+  pointers; `WinG`: a loop's windows; `Filled`: a block holds iteration `k`'s first cursors):
+  `Pa1`, `Pv1`, `Po1` for `start(a)`'s block, `Pa2`, `Pv2`, `Po2` for `start(b)`'s;
+- `Prediction::args` (`Curs`: both blocks filled, or none; `SeedsAt`: the seeds' table):
+  `PpA` before, `PpB` after;
+- the `retain` loops (`Iter`: hashbrown's full-bucket iterator after `v` full buckets of the
+  table `t0`; `BodyAt`: the table's control bytes and entries; `retainTo`; `retCells`): `Pg0` at
+  the first group, `Prt`, its per-cut extras `RtCur`, `RtKey`, `RtCopy`, `RtErase`, `RtDel`,
+  `RtMir`;
+- `Prediction::own`: `PpO`;
+- the streams, the counts, `walk::<Segment>`: `PmS`, `PcS`, `PcC`, `PpW`;
+- the output: `Pout` at each cut of the output path, `PoutW` at `outW` (`Between` at `cc + 1`).
+
+`μ`: `(hi - c) · 2 ^ 160` for the segments left, the phase `(60 - j) · 2 ^ 150` (one phase per
+`retain` loop), and in a loop the entries left (`2 ^ 64 - i`) or, in a `retain` loop, the full
+buckets left (`2 ^ 80` each), the step in the loop's cycle (`2 ^ 68` each) and the groups left.
+-/
+
+namespace ProverX64V3Clmul.Execute.SegRun.Worker
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
+open ProverAsm.Statement.TranscriptTier (VecHdr InRegions Region)
+open ProverAsm.Model.Execute (Plan WalkState GPowTable Cell)
+open ProverAsm.Model.Segments (Prediction Arg SegOut SharedGPowTable predArgs foldHash)
+open ProverAsm.Runtime.HashTable (RawTable RawTableAtBy ctrlLen bucketAt)
+open ProverX64V3Clmul.Execute.SegRun
+open ProverX64V3Clmul.Execute.SegRun.Args (SeedTableAt cellTableBlock)
+
+@[expose] public section
+
+variable {T : Type}
+
+/-! ## The segment's values -/
+
+namespace Call
+
+/-- `n`, the cursors' count: `min(start(a).cursors.len(), steps.len())`. -/
+abbrev nn (c : Call T) : Nat := min c.p.at2.cursors.length c.p.dcur.length
+
+/-- A cursors' block's bytes. -/
+abbrev blk (c : Call T) : Nat := 8 * c.nn
+
+/-- Segment `cc`'s first iteration `a = bounds[cc]`. -/
+abbrev ka (c : Call T) (cc : Nat) : Nat := c.bs.getD cc 0
+
+/-- Segment `cc`'s stop `b = bounds[cc + 1]`. -/
+abbrev kb (c : Call T) (cc : Nat) : Nat := c.bs.getD (cc + 1) 0
+
+/-- The run's streams the worker copies: `run.streams.iter().zip(&start.cursors)`. -/
+abbrev ns (c : Call T) : Nat := min c.s.2.1.streams.size c.nn
+
+end Call
+
+/-- Iteration `k`'s cursor `i`, as the code computes it: `cursors[i] + (k - 2) steps[i]`, modulo
+`2 ^ 64`. -/
+def curAt (c : Call T) (k i : Nat) : BitVec 64 :=
+  BitVec.ofNat 64 (c.p.at2.cursors.getD i 0 + (k - 2) * c.p.dcur.getD i 0)
+
+/-- **The block at `b` holds iteration `k`'s first `m` cursors.** -/
+def Filled (c : Call T) (d : DataMem) (b : BitVec 64) (k m : Nat) : Prop :=
+  ∀ i < m, WordAt d (b + BitVec.ofNat 64 (8 * i)) 8 (curAt c k i).toNat
+
+/-! ## Inside a segment -/
+
+/-- **Inside segment `cc`**: segments `lo` to `cc - 1` done (`SegRan`, their outputs owning
+`bl c'`); the runtime at `σ'` with their blocks and the segment's own blocks `xb` live; memory as at
+the entry but in `Heapish`, the stack below the entry's RSP and the writes of segments `lo` to `cc`;
+segment `cc`'s own cells holding `F`; the segment's blocks off the done segments' footprint. -/
+structure Mid [GPowTable T] [SharedGPowTable T] [Kraken.Labels] (c : Call T) (cc : Nat)
+    (σ' : RtState) (bl : Nat → List Region) (xb : List Region) (F : Nat → Cell)
+    (d : MachineData) : Prop where
+  rt : c.fr.RtNow σ' (xb ++ doneBlocks bl c.lo cc) d
+  kept : Kept c.m0.dmem d.dmem
+  frame : SameOutside c.m0.dmem d.dmem fun q =>
+    c.fr.Heapish q ∨ scratch c.m0 (c.S + workerFrame) q ∨ ∃ c', c.lo ≤ c' ∧ c' ≤ cc ∧ SegW c c' q
+  done : ∀ c', c.lo ≤ c' → c' < cc → SegRan c.K c.plan c.s c.p c.bs c' c.E.base c.pg (bl c') d.dmem
+  cells : ∀ k < pageCells * c.n, segOwn (seg0 c.s c.p c.bs cc) k = true →
+    CellAt d.dmem (cellAddr c.pg k) (F k)
+  xbFoot : ∀ b ∈ xb, ∀ i < b.2, ¬DoneFoot c cc bl (b.1 + BitVec.ofNat 64 i)
+
+/-- **At a cut of segment `cc`**: `lo ≤ cc < hi`, the closures' ghosts, the direction flag clear,
+`Mid` with the segment's blocks `xb` and its own cells `F`. -/
+structure InSeg [GPowTable T] [SharedGPowTable T] [Kraken.Labels] (c : Call T)
+    (g : Nat → BitVec 64) (cc : Nat) (xb : List Region) (F : Nat → Cell) (d : MachineData) :
+    Prop where
+  lo : c.lo ≤ cc
+  hi : cc < c.hi
+  gh : Ghosts c g cc
+  df : d.df = false
+  mid : ∃ σ' bl, Mid c cc σ' bl xb F d
+
+/-- The cells before the `retain` loops: the run's. -/
+abbrev F0 (c : Call T) : Nat → Cell := c.s.1.cells
+
+/-- **The head's prediction ghosts**: `n` (below `2 ^ 60`), the prediction's `next_free`, `dnf`,
+`fp` and `stride` (`segWords`). -/
+structure PredG (c : Call T) (g : Nat → BitVec 64) : Prop where
+  n : g 39 = BitVec.ofNat 64 c.nn
+  nlt : c.nn < 2 ^ 60
+  nf : g 108 = BitVec.ofNat 64 c.p.at2.nextFree
+  dnf : g 109 = BitVec.ofNat 64 c.p.dnf
+  fp : g 110 = BitVec.ofNat 64 c.p.at2.fp
+  stride : g 111 = BitVec.ofNat 64 c.p.stride
+
+/-- The cursors' loops' pointers: the steps' (ghost 47) and the cursors' (48). -/
+structure LoopG (c : Call T) (g : Nat → BitVec 64) : Prop where
+  steps : g 47 = c.hd.ptr
+  curs : g 48 = c.hc.ptr
+
+/-- `fp` and `stride` spilled again (`spillWords`). -/
+structure SpillG (c : Call T) (g : Nat → BitVec 64) : Prop where
+  fp : g 106 = BitVec.ofNat 64 c.p.at2.fp
+  stride : g 107 = BitVec.ofNat 64 c.p.stride
+
+/-- **A cursor loop's windows** at ghosts `w`, `w + 1`, `w + 2`: offset `o` of the steps, the
+cursors and the block at `b`. -/
+structure WinG (c : Call T) (g : Nat → BitVec 64) (w : Nat) (b : BitVec 64) (o : Nat) : Prop where
+  steps : g w = c.hd.ptr + BitVec.ofNat 64 o
+  curs : g (w + 1) = c.hc.ptr + BitVec.ofNat 64 o
+  blk : g (w + 2) = b + BitVec.ofNat 64 o
+
+/-! ## The cursors -/
+
+section
+variable [GPowTable T] [SharedGPowTable T] [Kraken.Labels]
+
+/-- After `malloc` of `start(a)`'s block: the block (ghost 40) handed out, or a null pointer. -/
+def Pa1 (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ cc xb, InSeg c g cc xb (F0 c) d ∧ PredG c g ∧ LoopG c g ∧ 0 < c.nn ∧
+    ((g 40 = 0 ∧ xb = []) ∨ (g 40 ≠ 0 ∧ xb = [(g 40, c.blk)]))
+
+/-- `start(a)`'s vector loop at byte offset `x` (ghost 43): entries below `x / 8` filled. -/
+def Pv1 (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ cc, InSeg c g cc [(g 41, c.blk)] (F0 c) d ∧ PredG c g ∧ LoopG c g ∧ 8 ≤ c.nn ∧ g 41 ≠ 0 ∧
+    (g 43).toNat % 64 = 0 ∧ (g 43).toNat + 64 ≤ 64 * (c.nn / 8) ∧
+    WinG c g 44 (g 41) (g 43).toNat ∧ Filled c d.dmem (g 41) (c.ka cc) ((g 43).toNat / 8)
+
+/-- `start(a)`'s scalar loop at entry `i` (ghost 49). -/
+def Po1 (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ cc, InSeg c g cc [(g 41, c.blk)] (F0 c) d ∧ PredG c g ∧ LoopG c g ∧ g 41 ≠ 0 ∧
+    (g 49).toNat < c.nn ∧ WinG c g 50 (g 41) (8 * (g 49).toNat) ∧
+    Filled c d.dmem (g 41) (c.ka cc) (g 49).toNat
+
+/-- After `malloc` of `start(b)`'s block (ghost 42): `start(a)`'s filled. -/
+def Pa2 (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ cc xb, InSeg c g cc xb (F0 c) d ∧ PredG c g ∧ LoopG c g ∧ SpillG c g ∧ 0 < c.nn ∧
+    g 41 ≠ 0 ∧ Filled c d.dmem (g 41) (c.ka cc) c.nn ∧
+    ((g 42 = 0 ∧ xb = [(g 41, c.blk)]) ∨ (g 42 ≠ 0 ∧ xb = [(g 42, c.blk), (g 41, c.blk)]))
+
+/-- `start(b)`'s vector loop at entry `i` (ghost 53). -/
+def Pv2 (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ cc, InSeg c g cc [(g 42, c.blk), (g 41, c.blk)] (F0 c) d ∧ PredG c g ∧ LoopG c g ∧
+    SpillG c g ∧ 8 ≤ c.nn ∧ g 41 ≠ 0 ∧ g 42 ≠ 0 ∧ Filled c d.dmem (g 41) (c.ka cc) c.nn ∧
+    (g 53).toNat % 8 = 0 ∧ (g 53).toNat + 8 ≤ 8 * (c.nn / 8) ∧
+    WinG c g 54 (g 42) (8 * (g 53).toNat)
+
+/-- `start(b)`'s scalar loop at entry `i` (ghost 57). -/
+def Po2 (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ cc, InSeg c g cc [(g 42, c.blk), (g 41, c.blk)] (F0 c) d ∧ PredG c g ∧ LoopG c g ∧
+    SpillG c g ∧ g 41 ≠ 0 ∧ g 42 ≠ 0 ∧ Filled c d.dmem (g 41) (c.ka cc) c.nn ∧
+    (g 57).toNat < c.nn ∧ WinG c g 58 (g 42) (8 * (g 57).toNat)
+
+/-- **The cursors' blocks `cb`**: none (`n = 0`, both the dangling `8`), or both live, `start(a)`'s
+(ghost 41) holding its cursors and `start(b)`'s (42), whose cursors the segment does not read. -/
+def Curs (c : Call T) (g : Nat → BitVec 64) (cc : Nat) (cb : List Region) (d : DataMem) : Prop :=
+  (c.nn = 0 ∧ g 41 = 8#64 ∧ g 42 = 8#64 ∧ cb = []) ∨
+    (0 < c.nn ∧ g 41 ≠ 0 ∧ g 42 ≠ 0 ∧ cb = [(g 42, c.blk), (g 41, c.blk)] ∧
+      Filled c d (g 41) (c.ka cc) c.nn)
+
+/-- Before `Prediction::args(a)`. -/
+def PpA (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ cc cb, InSeg c g cc cb (F0 c) d ∧ PredG c g ∧ SpillG c g ∧ Curs c g cc cb d.dmem
+
+end
+
+/-! ## The seeds -/
+
+/-- The frame's seeds' table (body offset 184, frame 192). -/
+abbrev Call.seedsA (c : Call T) : BitVec 64 := c.fr.base + 192#64
+
+/-- **The seeds' table `t`'s block `sb`**: hashbrown's static empty table (no block), or its
+allocated block. -/
+def SeedBlk (ctrl : BitVec 64) (t : RawTable Nat Cell) (sb : List Region) : Prop :=
+  (t.mask = 0 ∧ t.items = 0 ∧ sb = []) ∨ sb = [cellTableBlock ctrl t.mask]
+
+/-- **The seeds' table's ghosts**: its mask (ghost 62), `growth_left` (63) and `items` (64) as
+`Prediction::args` returned them (`argsRes`), its block `sb`. -/
+structure SeedsG (g : Nat → BitVec 64) (t : RawTable Nat Cell) (sb : List Region) : Prop where
+  mask : g 62 = BitVec.ofNat 64 t.mask
+  growth : g 63 = BitVec.ofNat 64 t.growth
+  items : g 64 = BitVec.ofNat 64 t.items
+  blk : SeedBlk (g 61) t sb
+
+/-- **The seeds' table at the frame holds `mp`**: `SeedTableAt` at frame 192, its control bytes ghost
+61, its ghosts `SeedsG`. -/
+structure SeedsAt (c : Call T) (g : Nat → BitVec 64) (t : RawTable Nat Cell)
+    (mp : Nat → Option Cell) (sb : List Region) (d : DataMem) : Prop where
+  at' : SeedTableAt d c.seedsA (g 61) t mp
+  g : SeedsG g t sb
+
+/-- Segment `cc`'s seeds as `Prediction::args(a)` returns them. -/
+abbrev Call.args0 (c : Call T) (cc : Nat) : Nat → Option Cell := seedMap (predArgs c.p (c.ka cc))
+
+section
+variable [GPowTable T] [SharedGPowTable T] [Kraken.Labels]
+
+/-- After `Prediction::args(a)`: the seeds' table `t0` at the frame, its block `sb` live. -/
+def PpB (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ cc cb sb t0, InSeg c g cc (sb ++ cb) (F0 c) d ∧ PredG c g ∧ SpillG c g ∧
+    Curs c g cc cb d.dmem ∧ SeedsAt c g t0 (c.args0 cc) sb d.dmem
+
+/-- Before the first group's load: as after `Prediction::args`, the table not empty. -/
+def Pg0 (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ cc cb sb t0, InSeg c g cc (sb ++ cb) (F0 c) d ∧ PredG c g ∧ SpillG c g ∧
+    Curs c g cc cb d.dmem ∧ SeedsAt c g t0 (c.args0 cc) sb d.dmem ∧ t0.items ≠ 0
+
+end
+
+/-! ## The `retain` loops -/
+
+/-- `retain`'s predicate: keep the seeds below `LOW`. -/
+def keepSeed (k : Nat) (_ : Cell) : Bool := decide (k < ProverAsm.Model.Segments.low)
+
+/-- `retain`'s step on full bucket `i`. -/
+def retainStep (t : RawTable Nat Cell) (i : Nat) : RawTable Nat Cell :=
+  if keepSeed (t.key i) (t.val i) then t else t.erase i
+
+/-- **The table after `retain` visited the first `v` full buckets of `t0`.** -/
+def retainTo (t0 : RawTable Nat Cell) (v : Nat) : RawTable Nat Cell :=
+  (t0.fullList.take v).foldl retainStep t0
+
+/-- **Segment `cc`'s own cells after `retain` visited `v` full buckets of `t0`**: a segment but the
+first wrote each visited seed at or above `LOW` to its cell. -/
+def retCells (c : Call T) (cc : Nat) (t0 : RawTable Nat Cell) (v : Nat) (k : Nat) : Cell :=
+  if cc = 0 then c.s.1.cells k else
+    match (t0.fullList.take v).find? (fun i ↦ t0.key i == k && decide (ProverAsm.Model.Segments.low ≤ k)) with
+    | some i => t0.val i
+    | none => c.s.1.cells k
+
+/-- Group `G`'s full buckets, as hashbrown's `match_full` bitmask: bit `j` for bucket `16 G + j`. -/
+def fullBits (t : RawTable Nat Cell) (G : Nat) : Nat :=
+  ((List.range 16).map fun j ↦
+    if 16 * G + j ≤ t.mask ∧ t.Full (16 * G + j) then 2 ^ j else 0).sum
+
+/-- **hashbrown's full-bucket iterator** over `t0` (control bytes at `ctrl`) after `v` full
+buckets: in group `G`, below bit `j0` done; ghost 77 the group's bitmask from `j0` (its low 16
+bits), 75 the next group's control bytes, 76 the group's buckets' end, 72 the full buckets left;
+70 and 71 the table's `items` and `growth_left`. -/
+structure Iter (t0 : RawTable Nat Cell) (ctrl : BitVec 64) (g : Nat → BitVec 64) (G j0 v : Nat) :
+    Prop where
+  j0le : j0 ≤ 16
+  grp : 16 * G ≤ t0.mask
+  vis : v = (t0.fullList.filter (· < 16 * G + j0)).length
+  bits : (g 77).toNat % 2 ^ 16 = fullBits t0 G >>> j0 <<< j0
+  next : g 75 = ctrl + BitVec.ofNat 64 (16 * (G + 1))
+  base : g 76 = ctrl - BitVec.ofNat 64 (640 * G)
+  left : (g 72).toNat = t0.items - v
+  items : (g 70).toNat = (retainTo t0 v).items
+  growth : (g 71).toNat = (retainTo t0 v).growth
+
+/-- **The table's body in memory**: its control bytes as `cf` says, each full bucket of `t`
+holding its entry (`RawTableAtBy` without the header, which the loops keep in registers). -/
+structure BodyAt (d : DataMem) (ctrl : BitVec 64) (t : RawTable Nat Cell) (cf : Nat → UInt8) :
+    Prop where
+  align : ctrl.toNat % 16 = 0
+  ctrlBytes : ∀ j < ctrlLen t.mask, d.get? (ctrl + BitVec.ofNat 64 j) = some (cf j)
+  elems : ∀ i ≤ t.mask, t.Full i → Args.seedEntryAt d (bucketAt ctrl 40 i) (t.key i) (t.val i)
+
+section
+variable [GPowTable T] [SharedGPowTable T] [Kraken.Labels]
+
+/-- **In a `retain` loop**, `v` full buckets of the table `t0` visited (`Iter` at group `G`, from
+bit `j0`); the table `retainTo t0 v` in memory (control bytes `cf`, which an erase in progress
+changes; its header `t0`'s, the loops keep the new one in registers), the own cells `F`. Loop A (`cc ≠ 0`) has the pages: their count
+(ghost 73) and pointer (74). -/
+structure Rt (c : Call T) (g : Nat → BitVec 64) (cc : Nat) (cb sb : List Region)
+    (t0 : RawTable Nat Cell) (G j0 v : Nat) (cf : Nat → UInt8) (F : Nat → Cell)
+    (d : MachineData) : Prop where
+  seg : InSeg c g cc (sb ++ cb) F d
+  pred : PredG c g
+  spill : SpillG c g
+  curs : Curs c g cc cb d.dmem
+  seeds : SeedsG g t0 sb
+  rep : t0.Rep foldHash (c.args0 cc)
+  iter : Iter t0 (g 61) g G j0 v
+  body : BodyAt d.dmem (g 61) (retainTo t0 v) cf
+  pages : cc ≠ 0 → g 73 = BitVec.ofNat 64 c.n ∧ g 74 = c.hp.ptr
+
+/-- At a loop's head or its next group (`headA`, `groupA`, `headB`, `groupB`). -/
+def Prt (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ cc cb sb t0 G j0 v, Rt c g cc cb sb t0 G j0 v (retainTo t0 v).ctrl (retCells c cc t0 v) d
+
+/-- **The bucket the iterator is at**: bit `j ≥ j0` of group `G` the first full one from `j0`,
+bucket `i = 16 G + j`, the `v`-th full bucket; ghost 79 `-5 j`. -/
+structure RtCur (t0 : RawTable Nat Cell) (g : Nat → BitVec 64) (G j0 v j : Nat) : Prop where
+  ge : j0 ≤ j
+  lt : j < 16
+  bit : (fullBits t0 G).testBit j = true
+  first : ∀ j' , j0 ≤ j' → j' < j → (fullBits t0 G).testBit j' = false
+  nth : t0.fullList[v]? = some (16 * G + j)
+  g79 : g 79 = 0#64 - BitVec.ofNat 64 (5 * j)
+
+/-- At a bucket (`bucketA`, `bucketB`). -/
+def PrB (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ cc cb sb t0 G j0 v j, Rt c g cc cb sb t0 G j0 v (retainTo t0 v).ctrl (retCells c cc t0 v) d ∧
+    RtCur t0 g G j0 v j
+
+/-- **Bucket `i`'s seed is at or above `LOW`**: its cell (ghost 81) in page `82`, below the pages'
+count. -/
+structure RtKey (c : Call T) (t0 : RawTable Nat Cell) (g : Nat → BitVec 64) (i : Nat) : Prop where
+  key : g 81 = BitVec.ofNat 64 (t0.key i)
+  ge : ProverAsm.Model.Segments.low ≤ t0.key i
+  page : g 82 = BitVec.ofNat 64 (t0.key i / pageCells)
+  pageLt : t0.key i / pageCells < c.n
+
+/-- Before the page's pointer (`slotA`). -/
+def PrS (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ cc cb sb t0 G j0 v j, Rt c g cc cb sb t0 G j0 v (retainTo t0 v).ctrl (retCells c cc t0 v) d ∧
+    RtCur t0 g G j0 v j ∧ RtKey c t0 g (16 * G + j)
+
+/-- **Before the seed's copy**: the bucket's end (ghost 84), the page's pointer (85) and the cell's
+offset in it (86). -/
+structure RtCopy (c : Call T) (t0 : RawTable Nat Cell) (g : Nat → BitVec 64) (ctrl : BitVec 64)
+    (i : Nat) : Prop where
+  bend : g 84 = ctrl - BitVec.ofNat 64 (40 * i)
+  page : g 85 = c.pg (t0.key i / pageCells)
+  off : g 86 = BitVec.ofNat 64 (cellBytes * (t0.key i % pageCells))
+
+/-- Before the seed's copy (`copyA`). -/
+def PrC (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ cc cb sb t0 G j0 v j, Rt c g cc cb sb t0 G j0 v (retainTo t0 v).ctrl (retCells c cc t0 v) d ∧
+    RtCur t0 g G j0 v j ∧ RtKey c t0 g (16 * G + j) ∧ RtCopy c t0 g (g 61) (16 * G + j)
+
+/-- **Before `erase(i)`**: the index (ghost 88), `(i - 16) & mask` (89). -/
+structure RtErase (t0 : RawTable Nat Cell) (g : Nat → BitVec 64) (i : Nat) : Prop where
+  idx : g 88 = BitVec.ofNat 64 i
+  before : g 89 = BitVec.ofNat 64 (RawTable.beforeOf t0.mask i)
+  drop : keepSeed (t0.key i) (t0.val i) = false
+
+/-- Before `erase`'s group loads (`eraseA`, `eraseB`): the seed written (`retCells` at `v + 1`). -/
+def PrE (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ cc cb sb t0 G j0 v j, Rt c g cc cb sb t0 G j0 v (retainTo t0 v).ctrl
+      (retCells c cc t0 (v + 1)) d ∧
+    RtCur t0 g G j0 v j ∧ RtErase t0 g (16 * G + j)
+
+/-- **`erase`'s values**: the control byte it writes (ghost 92) and the `growth_left` after (93). -/
+structure RtDel (t0 : RawTable Nat Cell) (g : Nat → BitVec 64) (v i : Nat) : Prop where
+  byte : g 92 = BitVec.ofNat 64 ((retainTo t0 v).eraseCtrl i).toNat
+  growth : (g 93).toNat = ((retainTo t0 v).erase i).growth
+
+/-- Before bucket `i`'s control byte (`delA`, `delB`). -/
+def PrD (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ cc cb sb t0 G j0 v j, Rt c g cc cb sb t0 G j0 v (retainTo t0 v).ctrl
+      (retCells c cc t0 (v + 1)) d ∧
+    RtCur t0 g G j0 v j ∧ RtErase t0 g (16 * G + j) ∧ RtDel t0 g v (16 * G + j)
+
+/-- Before its mirror (`mirA`, `mirB`): bucket `i`'s control byte written. -/
+def PrM (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ cc cb sb t0 G j0 v j, Rt c g cc cb sb t0 G j0 v
+      (Function.update (retainTo t0 v).ctrl (16 * G + j) ((retainTo t0 v).eraseCtrl (16 * G + j)))
+      (retCells c cc t0 (v + 1)) d ∧
+    RtCur t0 g G j0 v j ∧ RtErase t0 g (16 * G + j) ∧ RtDel t0 g v (16 * G + j)
+
+end
+
+/-! ## `Prediction::own` -/
+
+/-- Two `u32` as a word: `lo`, then `hi`. -/
+def pack32 (lo hi : Nat) : BitVec 64 := BitVec.ofNat 64 (lo + 2 ^ 32 * hi)
+
+/-- **The cells of segment `cc`'s memory at its start** (`segInit`'s): `retCells` after every full
+bucket. -/
+abbrev Call.F1 (c : Call T) (cc : Nat) (t0 : RawTable Nat Cell) : Nat → Cell :=
+  retCells c cc t0 t0.fullList.length
+
+section
+variable [GPowTable T] [SharedGPowTable T] [Kraken.Labels]
+
+/-- **After `Prediction::own(a, b)`**: the seeds' table `retain`ed (its header's `growth_left` and
+`items` ghosts 102, 103), the pages' pointer and count (100, 101), `own32`'s four `u32` (104,
+105). -/
+def PpO (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ cc cb sb t0, InSeg c g cc (sb ++ cb) (c.F1 cc t0) d ∧ PredG c g ∧ SpillG c g ∧
+    Curs c g cc cb d.dmem ∧ SeedsG g t0 sb ∧ t0.Rep foldHash (c.args0 cc) ∧
+    SeedTableAt d.dmem c.seedsA (g 61) (t0.retain keepSeed)
+      (fun k ↦ (c.args0 cc k).filter (keepSeed k)) ∧
+    g 102 = BitVec.ofNat 64 (t0.retain keepSeed).growth ∧
+    g 103 = BitVec.ofNat 64 (t0.retain keepSeed).items ∧
+    g 100 = c.hp.ptr ∧ g 101 = BitVec.ofNat 64 c.n ∧
+    g 104 = pack32 ((own32 c.p (c.ka cc) (c.kb cc))[0]'(by simp [own32]))
+      ((own32 c.p (c.ka cc) (c.kb cc))[1]'(by simp [own32])) ∧
+    g 105 = pack32 ((own32 c.p (c.ka cc) (c.kb cc))[2]'(by simp [own32]))
+      ((own32 c.p (c.ka cc) (c.kb cc))[3]'(by simp [own32]))
+
+/-! ## The streams, the counts, `walk::<Segment>` -/
+
+/-- **The segment's words** (`segInitWords`' ghosts): `next` (140, 141), `par_lo` (142). -/
+structure SegG (c : Call T) (g : Nat → BitVec 64) (cc : Nat) : Prop where
+  next0 : g 140 = BitVec.ofNat 64 (max (fp32 c.p (c.kb cc)) ProverAsm.Model.Segments.low)
+  next1 : g 141 = BitVec.ofNat 64 ((fp32 c.p (c.kb cc) + c.p.stride) % 2 ^ 32)
+  parLo : g 142 = BitVec.ofNat 64 (ProverAsm.Model.Segments.parLo c.p c.bs)
+
+/-- The facts past `Prediction::own`: `PpO`'s, the segment's words, the run's streams' pointer
+(ghost 130) and the streams copied (128). -/
+structure Own1 (c : Call T) (g : Nat → BitVec 64) (cc : Nat) (cb sb : List Region)
+    (t0 : RawTable Nat Cell) (d : MachineData) : Prop where
+  pred : PredG c g
+  spill : SpillG c g
+  curs : Curs c g cc cb d.dmem
+  seeds0 : SeedsG g t0 sb
+  rep : t0.Rep foldHash (c.args0 cc)
+  seeds : SeedTableAt d.dmem c.seedsA (g 61) (t0.retain keepSeed)
+    (fun k ↦ (c.args0 cc k).filter (keepSeed k))
+  seg : SegG c g cc
+  sv : g 130 = c.hs.ptr
+  ns : g 128 = BitVec.ofNat 64 c.ns
+
+/-- After the streams' `malloc` (`40 n_s` bytes): the buffer (ghost 121) handed out, or a null
+pointer. -/
+def PmS (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ cc cb sb t0 xb, InSeg c g cc (xb ++ sb ++ cb) (c.F1 cc t0) d ∧ Own1 c g cc cb sb t0 d ∧
+    0 < c.ns ∧ ((g 121 = 0 ∧ xb = []) ∨ (g 121 ≠ 0 ∧ xb = [(g 121, 40 * c.ns)]))
+
+/-- **The copy's first `m` streams**: the run's, their `next` the cursors of `start(a)`. -/
+def Copied (c : Call T) (d : DataMem) (b : BitVec 64) (cc m : Nat) : Prop :=
+  ∀ i (hi : i < m) (hs : i < c.s.2.1.streams.size),
+    StreamAt d (b + BitVec.ofNat 64 (40 * i)) (c.es i)
+      { c.s.2.1.streams[i] with next := (curAt c (c.ka cc) i).toNat }
+
+/-- The streams' copy at stream `i` (ghost 131). -/
+def PcS (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ cc cb sb t0, InSeg c g cc ((g 121, 40 * c.ns) :: sb ++ cb) (c.F1 cc t0) d ∧
+    Own1 c g cc cb sb t0 d ∧ g 121 ≠ 0 ∧ (g 131).toNat < c.ns ∧
+    Copied c d.dmem (g 121) cc (g 131).toNat
+
+/-- After the counts' `calloc` (`4 n_c` bytes, `n_c` ghost 129): the buffer (ghost 133) handed
+out zeroed, or a null pointer; the streams' copy (134, or the dangling `8`) complete; `next_free`
+spilled (147). -/
+def PcC (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ cc cb sb t0 sx xb, InSeg c g cc (xb ++ sx ++ sb ++ cb) (c.F1 cc t0) d ∧
+    Own1 c g cc cb sb t0 d ∧ 0 < c.pcs ∧ g 129 = BitVec.ofNat 64 c.pcs ∧
+    g 147 = BitVec.ofNat 64 (nf32 c.p (c.ka cc)) ∧
+    ((c.ns = 0 ∧ g 134 = 8#64 ∧ sx = []) ∨
+      (0 < c.ns ∧ g 134 ≠ 0 ∧ sx = [(g 134, 40 * c.ns)] ∧ Copied c d.dmem (g 134) cc c.ns)) ∧
+    ((g 133 = 0 ∧ xb = []) ∨
+      (g 133 ≠ 0 ∧ xb = [(g 133, 4 * c.pcs)] ∧ ∀ i < 4 * c.pcs,
+        d.dmem.get? (g 133 + BitVec.ofNat 64 i) = some 0))
+
+/-- The frame's objects a walk ends with: the Keccak steps' `Vec` (frame 96), the segment (224),
+the run (496), the result (784). -/
+abbrev Call.lanesF (c : Call T) : BitVec 64 := c.fr.base + 96#64
+abbrev Call.segF (c : Call T) : BitVec 64 := c.fr.base + 224#64
+abbrev Call.runF (c : Call T) : BitVec 64 := c.fr.base + 496#64
+abbrev Call.resF (c : Call T) : BitVec 64 := c.fr.base + 784#64
+
+/-- Segment `cc`'s walk's start. -/
+abbrev Call.x0 (c : Call T) (cc : Nat) : WalkState T × SegOut :=
+  (ProverAsm.Model.Segments.segMachine c.plan).init c.s c.p c.bs cc
+
+/-- **The walk of segment `cc` ended** in `r`, its objects at `ra`, `sa`, `la` holding `y` and
+owning `bo`, the error's blocks `eb`; the own cells holding `y`'s memory's; the result's words
+(ghosts 150 on, `walkRes`) `Ok(b)` or the error (`ErrAt` at `res`). -/
+structure Walked (c : Call T) (g : Nat → BitVec 64) (cc : Nat)
+    (r : Except ProverAsm.Model.Execute.ExecError (Bool × (WalkState T × SegOut)))
+    (y : WalkState T × SegOut) (bo eb : List Region) (ra sa la res : BitVec 64) (d : DataMem) :
+    Prop where
+  walk : ProverAsm.Model.Segments.Walk (ProverAsm.Model.Segments.segMachine c.plan).interp
+    (c.p.stop (c.kb cc)) (c.x0 cc) r
+  objs : ObjsAt c.K d ra sa la c.hp.ptr c.E.ga c.n y bo
+  res : match r with
+    | .ok (b, y') => y = y' ∧ eb = [] ∧ g 150 = BitVec.ofNat 64 (2 ^ 64 - 1) ∧
+        (g 151).toNat % 256 = (if b then 1 else 0)
+    | .error _ => ErrAt d res eb
+
+/-- After `walk::<Segment>`: the cursors' blocks, the walk's end in the frame's objects. -/
+def PpW (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ cc cb r y bo eb, InSeg c g cc (bo ++ eb ++ cb) y.1.1.cells d ∧ Curs c g cc cb d.dmem ∧
+    PredG c g ∧ Walked c g cc r y bo eb c.runF c.segF c.lanesF c.resF d.dmem
+
+/-! ## The output -/
+
+/-- **On the output path**: the walk ended as `Walked` says, the out's objects at `ra`, `sa`, `la`
+(the frame's or its copies), the cursors' blocks `cb` or freed. Each cut of the path picks its
+objects' addresses and blocks. -/
+def Pout (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ cc xb r y bo eb ra sa la, InSeg c g cc xb y.1.1.cells d ∧ PredG c g ∧
+    Walked c g cc r y bo eb ra sa la c.resF d.dmem
+
+/-- **Output `c` written** (`outW`): segment `cc` done, `Between` at `cc + 1`. -/
+def PoutW (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ cc σ' bl, c.lo ≤ cc ∧ cc < c.hi ∧ Ghosts c g cc ∧ Between c (cc + 1) σ' bl d ∧ d.df = false
+
+end
+
+/-! ## The table of cuts -/
+
+/-- The return's node: every node from it on is the return. -/
+abbrev finIdx : Nat := 48
+
+/-- The cuts, by number, in the order of the segment's path: the entry, the head, the cursors' (2
+to 7), `Prediction::args`' (8, 9), the `retain` loops' (10, A 11 to 18, B 19 to 24), after
+`Prediction::own` (25), the streams and the counts (26 to 29), `walk::<Segment>`'s call (30) and
+after it (31), the output's (32 to 46), output `c` written (47), the return (`finIdx`). -/
+def node : Nat → Cut2
+  | 0 => entry
+  | 1 => head
+  | 2 => alloc1
+  | 3 => vec1
+  | 4 => one1
+  | 5 => alloc2
+  | 6 => vec2
+  | 7 => one2
+  | 8 => preArgs
+  | 9 => postArgs
+  | 10 => group0
+  | 11 => headA
+  | 12 => groupA
+  | 13 => bucketA
+  | 14 => slotA
+  | 15 => copyA
+  | 16 => eraseA
+  | 17 => delA
+  | 18 => mirA
+  | 19 => headB
+  | 20 => groupB
+  | 21 => bucketB
+  | 22 => eraseB
+  | 23 => delB
+  | 24 => mirB
+  | 25 => postOwn
+  | 26 => mallocS
+  | 27 => copyS
+  | 28 => cntS
+  | 29 => callocC
+  | 30 => atW
+  | 31 => postWalk
+  | 32 => mc1
+  | 33 => mc2
+  | 34 => someO
+  | 35 => mc3
+  | 36 => dropOk
+  | 37 => errO
+  | 38 => mcE1
+  | 39 => mcE2
+  | 40 => dropE
+  | 41 => fE1
+  | 42 => fE2
+  | 43 => fr1
+  | 44 => free1
+  | 45 => free2
+  | 46 => slot
+  | 47 => outW
+  | _ => fin
+
+section
+variable [GPowTable T] [SharedGPowTable T] [Kraken.Labels]
+
+/-- Each cut's facts. -/
+def fact (c : Call T) : Nat → (Nat → BitVec 64) → MachineData → Prop
+  | 0 => Pe c
+  | 1 => Ph c
+  | 2 => Pa1 c
+  | 3 => Pv1 c
+  | 4 => Po1 c
+  | 5 => Pa2 c
+  | 6 => Pv2 c
+  | 7 => Po2 c
+  | 8 => PpA c
+  | 9 => PpB c
+  | 10 => Pg0 c
+  | 11 | 12 | 19 | 20 => Prt c
+  | 13 | 21 => PrB c
+  | 14 => PrS c
+  | 15 => PrC c
+  | 16 | 22 => PrE c
+  | 17 | 23 => PrD c
+  | 18 | 24 => PrM c
+  | 25 => PpO c
+  | 26 => PmS c
+  | 27 => PcS c
+  | 28 | 29 | 30 => PcC c
+  | 31 => PpW c
+  | 32 | 33 | 34 | 35 | 36 | 37 | 38 | 39 | 40 | 41 | 42 | 43 | 44 | 45 | 46 => Pout c
+  | 47 => PoutW c
+  | _ => Pfin c
+
+end
+
+/-- Every cut's heap part: `Call.H`. -/
+def heap (c : Call T) (_ : Nat) : (Nat → BitVec 64) → BitVec 64 → Prop := c.H
+
+/-- A phase's weight. -/
+abbrev ph (j : Nat) : Nat := (60 - j) * 2 ^ 150
+
+/-- The `retain` loops' phases: loop A's cuts weigh as its head (11), loop B's as its (19). -/
+def phOf (j : Nat) : Nat :=
+  if 11 ≤ j ∧ j ≤ 18 then ph 11 else if 19 ≤ j ∧ j ≤ 24 then ph 19 else ph j
+
+/-- Within a phase: the entries left in a cursor loop or the streams' copy; in a `retain` loop the
+full buckets left, the step in the cycle (`18 - j` in A, `24 - j` in B), the groups left. -/
+def inner (j : Nat) (g : Nat → BitVec 64) : Nat :=
+  match j with
+  | 3 => 2 ^ 64 - (g 43).toNat
+  | 4 => 2 ^ 64 - (g 49).toNat
+  | 6 => 2 ^ 64 - (g 53).toNat
+  | 7 => 2 ^ 64 - (g 57).toNat
+  | 27 => 2 ^ 64 - (g 131).toNat
+  | 12 | 20 => (g 72).toNat * 2 ^ 80 + (if j = 12 then 6 else 4) * 2 ^ 68 + (2 ^ 64 - (g 75).toNat)
+  | j => if 11 ≤ j ∧ j ≤ 18 then (g 72).toNat * 2 ^ 80 + (18 - j) * 2 ^ 68
+    else if 19 ≤ j ∧ j ≤ 24 then (g 72).toNat * 2 ^ 80 + (24 - j) * 2 ^ 68 else 0
+
+/-- **The measure**: the segments left (`hi - c`, ghost 26 `c`), the phase, the step within it;
+the entry above all, the return below all. -/
+def μ (c : Call T) (j : Nat) (g : Nat → BitVec 64) (_ : MachineData) : Nat :=
+  if j = 0 then 2 ^ 230 else if finIdx ≤ j then 0 else
+    (c.hi - (g 26).toNat) * 2 ^ 160 + phOf j + inner j g
+
+/-- The return `WorkerSpec` asks for, or a stop. -/
+def Q [GPowTable T] [SharedGPowTable T] [Kraken.Labels] (c : Call T) (st : MachineState) : Prop :=
+  (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
+    WorkerPost c.K c.rt c.S c.σ c.plan c.s c.p c.bs c.E c.pg c.n c.m0 st.data) ∨ AtStop st
+
+end
+
+@[expose] public section
+
+variable {T : Type} [GPowTable T] [SharedGPowTable T] [Host]
+
+/-- **From cut `j` at `st`**: the return, a stop, or a cut of lower measure. -/
+def Goal (k : Nat) (c : Call T) (j : Nat) (g : Nat → BitVec 64) (st : MachineState) : Prop :=
+  Eventually (step1 Host.exe) (fun st' ↦ Q c st' ∨ ∃ j' g',
+    At2 k c.m0 frameSize c.Out (heap c j') (node j') (fact c j') g' st' ∧
+      μ c j' g' st'.data < μ c j g st.data) st
+
+end
+
+end ProverX64V3Clmul.Execute.SegRun.Worker
