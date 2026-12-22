@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.Leaf
+public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.Bumps
 import Mathlib.Tactic.IntervalCases
 
 /-!
@@ -249,6 +249,88 @@ theorem page_cell (P : r.Pre) {g : Nat → BitVec 64} {st st' : MachineState}
     rw [cellAddr_eval (env := cellCut.envAt k g' st'.data) (pg := r.c.pg) (x := pageS) hg2.ac h31,
       Env.base_eq (by rw [hreg']; rfl), ← h22, show BitVec.ofInt 64 0 = 0#64 from rfl,
       BitVec.add_zero]
+
+/-- **`cellCut` to the op's table's drain**: the cell's count, `counts` and `nbump` raised,
+`bump(ac)` done (`bump_own`). -/
+theorem cell_tag (P : r.Pre) {g : Nat → BitVec 64} {st st' : MachineState}
+    (hA : r.At k cellCut r.qCell g st) (hm : Match (cellCut.envAt k g st.data) wCell.S0 st'.data)
+    (hpc : st'.pc = Host.addrOf (k + (tagCut r.T).i)) :
+    r.At k (tagCut r.T) r.qTag (gOf [] (cellCut.envAt k g st.data)) st' := by
+  obtain ⟨hg, hdf, hown, hpg, ⟨σc, hc, tbc, hS, -⟩, -, h22⟩ := hA.p
+  have hrs : cellCut.rs = rs0 ++ [(22, 32)] := rfl
+  have hreg := regions_gh (k := k) hrs hg (d := st.data)
+  obtain ⟨h0, h1, -, -, -⟩ := env_gh (k := k) hrs hg (d := st.data)
+  have h3 : (cellCut.envAt k g st.data).regions[3]? = some (cellAddr r.c.pg r.ac, 32) := by
+    rw [hreg, ← h22]; rfl
+  have hT : r.T ∈ [mulT, xorT] := by unfold RC.T tblOf; split <;> simp
+  obtain ⟨hok, hcov⟩ := ok_cellTag r.T hT
+  have H := hS.step.held
+  have L : SegLoads (cellCut.envAt k g st.data) hc r.s1 r.c.pgt r.c.n := loads hrs hg H
+  have hacn : r.ac < pageCells * r.c.n := by
+    rw [Nat.div_lt_iff_lt_mul (by decide)] at hpg; rw [Nat.mul_comm]; exact hpg
+  have hcell : CellAt st.data.dmem (cellAddr r.c.pg r.ac) (r.s1.mem.cells r.ac) :=
+    H.cells r.ac hacn (by simp only [segReads, Bool.or_eq_true]; exact .inl hown)
+  have hfit : (r.s.mem.cells r.ac).count + 1 < 2 ^ 32 := by
+    have := P.pre.fit r.ac
+    simp only [SegMem.slot, hown, ↓reduceIte] at this
+    exact this
+  have hload : (Sym.load 3 24 4).eval (cellCut.envAt k g st.data) =
+      BitVec.ofNat 64 (r.s.mem.cells r.ac).count :=
+    Reads.load_of (Env.base_eq h3) hcell.count
+  have hnb2 : r.s1.seg.nbump = 2 := P.pre.nbump
+  obtain ⟨hk, hso⟩ := leaf_same hA hm hok
+  have hnwS : NoWrap r.c.sa 272 := H.disj.1 _ List.mem_cons_self
+  have hnw3 : NoWrap (cellAddr r.c.pg r.ac) 32 := hA.wf.noWrap 3 _ _ h3
+  have wCnt : WordAt st'.data.dmem (cellAddr r.c.pg r.ac + BitVec.ofNat 64 24) 4
+      ((r.s1.mem.cells r.ac).count + 1) :=
+    Pool.Fixups.wordAt_of_write hm h3 (r := 3) (off := 24) (n := 4) (by decide) (v := cntS)
+      (fun i hi ↦ by rw [mem_cell]; revert i; decide) (cntS_eval hload hfit)
+      (by show (r.s.mem.cells r.ac).count + 1 < 256 ^ 4; omega) (by decide)
+  have wCts : WordAt st'.data.dmem (r.c.sa + BitVec.ofNat 64 260) 4
+      (max r.s1.seg.counts ((r.s1.mem.cells r.ac).count + 1)) :=
+    Pool.Fixups.wordAt_of_write hm h1 (r := 1) (off := 260) (n := 4) (by decide)
+      (v := .un .trunc .W32 countsS) (fun i hi ↦ by rw [mem_cell]; revert i; decide)
+      (countsS_eval hload L.counts hfit L.lt.2.2.2.2.2.2.1)
+      (by have := L.lt.2.2.2.2.2.2.1
+          show max r.s1.seg.counts ((r.s.mem.cells r.ac).count + 1) < 256 ^ 4
+          simp only [Nat.max_def]; split <;> omega) (by decide)
+  have wNb : WordAt st'.data.dmem (r.c.sa + BitVec.ofNat 64 265) 1 (r.s1.seg.nbump + 1) :=
+    Pool.Fixups.wordAt_of_write hm h1 (r := 1) (off := 265) (n := 1) (by decide) (v := nbumpW.v)
+      (fun i hi ↦ by rw [mem_cell]; revert i; decide) (nbumpS_eval L.nbump (by rw [hnb2]; decide))
+      (by rw [hnb2]; decide) (by decide)
+  have hF := (Seg.frameOk P hS).1
+  have e : r.sB = { r.s1 with
+      mem := r.s1.mem.setCell r.ac
+        { r.s1.mem.cells r.ac with count := (r.s1.mem.cells r.ac).count + 1 }
+      seg.counts := max r.s1.seg.counts ((r.s1.mem.cells r.ac).count + 1)
+      seg.nbump := r.s1.seg.nbump + 1 } := by
+    rw [RC.sB, SegMem.bump_own _ _ hown]; rfl
+  have hH : SegHeld σc st'.data.dmem r.c.sa hc r.sB r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh tbc := by
+    rw [e]
+    refine H.bumpOwn hk hown hacn (fun p hf hn1 hn2 hn3 ↦ hso p fun hin ↦ ?_) wCnt wCts wNb
+    obtain ⟨q, hq, hin⟩ := inLim_range hin
+    simp only [limCell, List.mem_cons, List.not_mem_nil, or_false] at hq
+    rcases hq with rfl | rfl | rfl | rfl
+    · rw [Env.base_eq h0] at hin
+      exact foot_not_frame H hF hf (inRange_of_off hF.noWrap (o := 40) (k := 8)
+        (by show 40 + 8 ≤ frameRegBytes; decide) hin)
+    · rw [Env.base_eq h1] at hin; exact hn2 hin
+    · rw [Env.base_eq h1] at hin; exact hn3 hin
+    · rw [Env.base_eq h3] at hin; exact hn1 hin
+  have hSeg : r.Seg σc hc r.sB tbc st'.data :=
+    leaf_seg P hrs (rsp_cuts _ (by simp [cuts])) hA hS hm hok (by decide)
+      (fun a ha ↦ by
+        obtain ⟨q, hq, b, sz, hb, hlo, hhi⟩ := ha
+        have hq' : q = (3, 24, 28) := by simpa [limCell] using hq
+        subst hq'
+        rw [h3] at hb
+        obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
+        dsimp only at hlo hhi
+        refine .inr (.inr ⟨r.ac, hacn, hown, (inRange_toNat hnw3).2
+          ⟨by omega, by show a.toNat < _ + cellBytes; unfold cellBytes; omega⟩⟩))
+      (by rw [e]) (by rw [e]; rfl) hH
+  refine next hA hm hpc hok hcov (by decide) (by decide) (fresh2_none (by simp [tagCut, mkCut, rs0]))
+    (fun q hq ↦ by simp [tagCut, mkCut] at hq) rfl ⟨σc, hc, tbc, hSeg, trivial⟩
 
 end RC
 

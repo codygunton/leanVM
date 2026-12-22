@@ -158,14 +158,14 @@ theorem ok_entryOver1 : overLeafOk wEntry.S1 = true := by heavy_decide
 theorem ok_pageCell : edgeOk2 σCell pageCut cellCut 3 wPage.S0 [] = true ∧
     (low pageCut.dirty).all (covered σCell [] pageCut cellCut) = true := by heavy_decide
 
-def limCell : List (Nat × Nat × Nat) := [(0, 40, 48), (1, 260, 264), (1, 265, 266), (3, 24, 28)]
+@[expose] def limCell : List (Nat × Nat × Nat) := [(0, 40, 48), (1, 260, 264), (1, 265, 266), (3, 24, 28)]
 
 theorem ok_cellTag : ∀ T ∈ [mulT, xorT],
     edgeOk2 [] cellCut (tagCut T) 3 wCell.S0 limCell = true ∧
     (low (cellCut.dirty ++ limCell)).all (covered [] [] cellCut (tagCut T)) = true := by
   heavy_decide
 
-def limOver : List (Nat × Nat × Nat) := [(0, 40, 48), (3, 24, 28)]
+@[expose] def limOver : List (Nat × Nat × Nat) := [(0, 40, 48), (3, 24, 28)]
 
 theorem ok_overPend : edgeOk2 σPend overRet pendCut 3 wOver.S0 limOver = true ∧
     (low (overRet.dirty ++ limOver)).all (covered σPend [] overRet pendCut) = true := by
@@ -182,7 +182,7 @@ theorem ok_pendStore : edgeOk2 σPendS pendCut pendStore 3 wPend.S0 [] = true �
     (low pendCut.dirty).all (covered σPendS [] pendCut pendStore) = true := by
   heavy_decide
 
-def limPendS : List (Nat × Nat × Nat) := [(1, 64, 72), (1, 265, 266), (3, 0, 1), (3, 4, 8)]
+@[expose] def limPendS : List (Nat × Nat × Nat) := [(1, 64, 72), (1, 265, 266), (3, 0, 1), (3, 4, 8)]
 
 theorem ok_pendTag : ∀ T ∈ [mulT, xorT],
     edgeOk2 [] pendStore (tagCut T) 3 wPendS.S0 limPendS = true ∧
@@ -191,16 +191,16 @@ theorem ok_pendTag : ∀ T ∈ [mulT, xorT],
 
 /-! ## The drain, per table -/
 
-def limTag : List (Nat × Nat × Nat) :=
+@[expose] def limTag : List (Nat × Nat × Nat) :=
   [(0, 56, 64), (0, 104, 112), (0, 208, 240), (1, 64, 72)]
 
-def limBody : List (Nat × Nat × Nat) := [(1, 40, 48), (4, 0, 10)]
+@[expose] def limBody : List (Nat × Nat × Nat) := [(1, 40, 48), (4, 0, 10)]
 
-def limDrained : List (Nat × Nat × Nat) := [(0, 56, 64), (1, 265, 266)]
+@[expose] def limDrained : List (Nat × Nat × Nat) := [(0, 56, 64), (1, 265, 266)]
 
-def limHdrS (T : Tbl) : List (Nat × Nat × Nat) := [(0, T.off + 24, T.off + 32), (3, 0, 24)]
+@[expose] def limHdrS (T : Tbl) : List (Nat × Nat × Nat) := [(0, T.off + 24, T.off + 32), (3, 0, 24)]
 
-def limRow (T : Tbl) : List (Nat × Nat × Nat) :=
+@[expose] def limRow (T : Tbl) : List (Nat × Nat × Nat) :=
   [(0, T.off + 32, T.off + 40), (3, 16, 24), (4, 0, 24)]
 
 /-- The drain's and the row's push's checks for table `T`, its walks `w*`. -/
