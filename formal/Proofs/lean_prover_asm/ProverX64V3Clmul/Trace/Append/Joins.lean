@@ -67,7 +67,7 @@ structure LinkNP (rt : Runtime) (S n : Nat) (A : AGhost) (m0 : MachineData) (σ 
   wP : WordAt d (slot A.F 152) 8 A.Q0.P
   scratch : Scratches S n A m0 σ d
   same : SameOutside m0.dmem d (AppMay S A m0)
-  ownSub : ∀ q, σ.own q → A.Fresh m0 q
+  ownSub : ∀ q, σ.own q → A.FreshN n m0 q
   liveKeep : ∀ b ∈ A.σ0.live, A.KeepBlk b → b ∈ σ.live
 
 /-- `LinkNP` and the pool: `Link`. -/
@@ -447,18 +447,19 @@ theorem bjoin_post {K0 : Nat} {rt : Runtime} {S Sd : Nat} {tb : Tbl} {A : AGhost
         obtain ⟨j, hjl, rfl⟩ := eq_off_of_inRange h
         exact hj.lowMay _ (hF.slot_low (by omega))
       · exact .inr (.inr (.inr (.inl (.inr (.inl ⟨h.1, .inl h.2⟩)))))
-      · rcases hlk.ownSub q h with h | h | h
+      · rcases hlk.ownSub q h with (h | h | h) | ⟨t, -, h⟩
         · exact .inl h
         · exact .inr (.inl h)
         · obtain ⟨h2, i, hi, hq'⟩ := h
           exact .inr (.inr (.inr (.inl (.inr (.inr ⟨h2, i, hi, .inr hq'⟩)))))
+        · exact .inr (.inr (.inr (.inl (.inl ⟨t, .inr (.inl h)⟩))))
       · exact .inr (.inl (hunm h))
       · exact (hLine q h).2.2.2.2.2.2.1
     · -- ownSub
       rcases hmv.own q hq with h | h | h
       · exact hlk.ownSub q h
-      · exact .inr (.inl (hunm h))
-      · exact (hLine q h).2.2.2.2.2.2.2
+      · exact .inl (.inr (.inl (hunm h)))
+      · exact .inl (hLine q h).2.2.2.2.2.2.2
     · -- liveKeep
       refine hmv.live b (hlk.liveKeep b hb0 hkb) fun hbl ↦ ?_
       obtain ⟨i, hi, rfl, h2⟩ := hLbB b hbl

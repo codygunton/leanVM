@@ -100,10 +100,11 @@ theorem xor_dispatch {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {S Sw Sd
       AState rt S m0 Kr (RTabCtx .xor F sf tls (start + Q.rowsBefore Q.P 0) c0 cp0 σT st1.data.dmem hc0)
         σ hc cp C C st3.data.dmem →
       DstAt .xor σ dp C cp st3.data.dmem →
+      (∀ q, InRange dp (8 * C) q → σT.own q ∨ (m0.dmem.get? q).isNone ∨ InRegions (hc0.block 24) q) →
       PStart .xor (K0 + Tbl.xor.pOff) F (xorIt tb) (Q.idx Q.P 0) C dp st3.data.dmem st3 →
       Eventually (step1 Host.exe)
         (XEnd K0 rt S Sw Sd m0 σL F K Z Kr B Q start tls sf tb c0 cp0 hc0 src bytes cell T w0) st3 := by
-    intro st3 σ hc cp dp hs hd hst
+    intro st3 σ hc cp dp hs hd hdF hst
     set dC := st3.data.dmem
     have ht3 : TasksAt F hv (Q.idx Q.P 0) dC :=
       ⟨hs.word hF (by omega) hfr.cap, hs.word hF (by omega) hfr.ptr, hs.word hF (by omega) hfr.wn⟩
@@ -126,7 +127,7 @@ theorem xor_dispatch {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {S Sw Sd
         ⟨hs.rs.rt.2.1.1, hs.rs.rt.2.1.2.1, fun b hb ↦ hrt'.2.1.2.2 b (by rw [hxc.1]; exact hb)⟩
       exact .inl ⟨σT, hv, st1.data.dmem, σ, hc, cp, dp, dC, σ', d2, p, wp, hxc, hpc, hpA,
         table_appendInv .xor hy ht hj hl hfr3 hdone hs hd hW hsw hso hla hpc.2.2.2.2.2.2.1, hoff,
-        ⟨hl, ⟨_, rfl, hfr⟩, hdone, hs, hd, ht3.of_pub hF hsw (fun q hq ↦ (hW q hq).2) hso, hfr.le⟩⟩
+        ⟨hl, ⟨_, rfl, hfr⟩, hdone, hs, hd, ht3.of_pub hF hsw (fun q hq ↦ (hW q hq).2) hso, hfr.le, hdF⟩⟩
     · have hso : SameOutside dC st'.data.dmem (fun q ↦ (frameW .xor F q ∨ wakeSt F Sw q ∨ σ.own q ∨
           (dC.get? q).isNone) ∨ (frameW .xor F q ∨ InRange (xorIt tb) 1 q ∨ False)) := fun q hq ↦
         (hin.2.2.1.2.2.2.2.2 q fun h ↦ hq (.inr h)).trans (hxc.2.2.2 q fun h ↦ hq (.inl h))
@@ -144,7 +145,7 @@ theorem xor_dispatch {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {S Sw Sd
       exact .inr (.inl ⟨σT, hv, st1.data.dmem, σ, hc, cp, dp, dC, σ', d2, hxc, hin,
         table_appendInv .xor hy ht hj hl hfr3 hdone hs hd hW hsw hso (LiveApart.of_kept hs.rs.rt.2.1 hk)
           hin.2.2.1.2.2.1,
-        hl, ⟨_, rfl, hfr⟩, hdone, hs, hd, ht3.of_pub hF hsw (fun q hq ↦ (hW q hq).2) hso, hfr.le⟩)
+        hl, ⟨_, rfl, hfr⟩, hdone, hs, hd, ht3.of_pub hF hsw (fun q hq ↦ (hW q hq).2) hso, hfr.le, hdF⟩)
   have hpcJ : ∀ {st3 : MachineState}, st3.pc = Host.addrOf (ks + Tbl.xor.tab.iJob) →
       st3.pc = Host.addrOf (K0 + Tbl.xor.pOff + 0) := fun h3 ↦ by
     obtain ⟨l, hl1, hl2⟩ := Tbl.job_at .xor
@@ -163,7 +164,7 @@ theorem xor_dispatch {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {S Sw Sd
         have := hc.cap.isLt
         have : C ≤ hc.cap.toNat := hcs.ast.capC
         omega
-      exact fin hcs.ast.ofTls (hcs.dstAt rfl)
+      exact fin hcs.ast.ofTls (hcs.dstAt rfl) (fun q hq ↦ hcs.dstFresh hq)
         ⟨hpcJ hpc, hrsp, hdf, ItAt.xor, hr13, hC64, hrax, rfl, hwn rfl rfl hcs.ast⟩
     · exact .done _ (.inr (.inr h3))
   · obtain ⟨hpc, hC0, σ, hc, cp, hs, hrsp, hdf, hrax, hr13, -⟩ := h2
@@ -175,7 +176,7 @@ theorem xor_dispatch {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {S Sw Sd
     have hd : DstAt .xor σ (BitVec.ofNat 64 8) C cp st2.data.dmem := by
       rw [hC0']
       exact DstAt.zero (tb := .xor)
-    exact fin hs' hd ⟨hpcJ hpc, hrsp, hdf, ItAt.xor, by rw [hC0']; exact hr13, by omega, hrax,
+    exact fin hs' hd (fun q hq ↦ absurd hq (by rw [hC0']; unfold InRange; omega)) ⟨hpcJ hpc, hrsp, hdf, ItAt.xor, by rw [hC0']; exact hr13, by omega, hrax,
       rfl, hwn rfl rfl hs⟩
   · exact .done _ (.inr (.inr h2))
 

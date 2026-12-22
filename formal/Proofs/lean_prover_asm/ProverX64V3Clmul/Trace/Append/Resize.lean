@@ -361,7 +361,10 @@ variable [Kraken.Labels]
 the header's length `len`, in memory `d`: what the resize keeps; the frame from `F` as at the start; the
 header; room for `end`'s chunks; the buffer live; the chunks below `j`, the new ones (from `c0`)
 `{2^14, cp c, 0}`, each a live block of `cb` bytes; every block live at the start but the
-buffer still live, apart from the buffer, with its bytes; the new chunks none of those blocks'. -/
+buffer still live, apart from the buffer, with its bytes; the new chunks none of those blocks'.
+Against the start's runtime `σ0`, with `m0`'s unmapped bytes and the old buffer as fresh: every block
+live at the start but the buffer still live (`blk`); the runtime owning only bytes it owned, fresh ones
+(`ownR`), and a block live since made of such bytes (`growR`). -/
 structure AState (rt : Runtime) (S : Nat) (m0 : MachineData) (K : BitVec 64 → Prop) (X : RCtx)
     (σ : RtState) (hc : VecHdr) (cp : Nat → BitVec 64) (j len : Nat) (d : DataMem) : Prop where
   rs : RsRt rt S m0 X.F K X.hb σ d
@@ -381,8 +384,35 @@ structure AState (rt : Runtime) (S : Nat) (m0 : MachineData) (K : BitVec 64 → 
     InLive σ q ∧ ¬ InRegions (hc.block 24) q ∧ d.get? q = X.d0.get? q
   new : ∀ c, X.c0 ≤ c → c < j → ∀ q, InRange (cp c) X.cb q → InLive X.σ0 q →
     InRegions (X.hc0.block 24) q
+  blk : ∀ b ∈ X.σ0.live, b ∉ X.hc0.block 24 → b ∈ σ.live
+  ownR : ∀ q, σ.own q → X.σ0.own q ∨ (m0.dmem.get? q).isNone ∨ InRegions (X.hc0.block 24) q
+  growR : ∀ b ∈ σ.live, b ∉ X.σ0.live → ∀ q, InRange b.1 b.2 q →
+    X.σ0.own q ∨ (m0.dmem.get? q).isNone ∨ InRegions (X.hc0.block 24) q
 
 end
+
+/-- **Fresh bytes across a runtime call**: if the runtime at `σ` owns only bytes `Fr` and every block
+live since `σ0` is made of them, and the call from `σ` to `σ'` owns only what `σ` owned or `Fr`, and
+hands out only blocks of such bytes, then the same holds at `σ'`. -/
+theorem fresh_step {σ0 σ σ' : RtState} {Fr : BitVec 64 → Prop} (hown : ∀ q, σ.own q → Fr q)
+    (hgrow : ∀ b ∈ σ.live, b ∉ σ0.live → ∀ q, InRange b.1 b.2 q → Fr q)
+    (hown' : ∀ q, σ'.own q → σ.own q ∨ Fr q)
+    (hnew : ∀ b ∈ σ'.live, b ∉ σ.live → ∀ q, InRange b.1 b.2 q → σ.own q ∨ Fr q) :
+    (∀ q, σ'.own q → Fr q) ∧ ∀ b ∈ σ'.live, b ∉ σ0.live → ∀ q, InRange b.1 b.2 q → Fr q :=
+  ⟨fun q h ↦ (hown' q h).elim (hown q) id, fun b hb hb0 q hq ↦ by
+    by_cases hbs : b ∈ σ.live
+    · exact hgrow b hbs hb0 q hq
+    · exact (hnew b hb hbs q hq).elim (hown q) id⟩
+
+/-- A byte unmapped after a change of memory that keeps data memory was unmapped before. -/
+theorem kept_isNone {d d' : DataMem} (hk : Kept d d') {q : BitVec 64} (h : (d'.get? q).isNone) :
+    (d.get? q).isNone := by
+  cases e : d.get? q with
+  | none => rfl
+  | some v =>
+    have := hk q (by rw [e]; rfl)
+    rw [Option.isNone_iff_eq_none] at h
+    rw [h] at this; cases this
 
 section
 variable [Host]
@@ -509,7 +539,7 @@ theorem AState.of_low {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVec 64
     fun b hb ↦ ⟨(hs.live b hb).1, fun i hi ↦ hk _ ((hs.live b hb).2.1 i hi), (hs.live b hb).2.2⟩,
     hs.old, fun c hcj ↦ hbw (fun i hi ↦ ?_) (hs.ptrs c hcj),
     fun c h0 hcj ↦ ⟨hbw (fun i hi ↦ ?_) (hs.fresh c h0 hcj).1, hbw (fun i hi ↦ ?_) (hs.fresh c h0 hcj).2⟩,
-    hs.chunks, fun q h1 h2 ↦ ?_, hs.new⟩
+    hs.chunks, fun q h1 h2 ↦ ?_, hs.new, hs.blk, hs.ownR, hs.growR⟩
   · rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, add_ofNat_add_ofNat]
     exact centry_inBlock (by omega) (by omega) hcap
   · rw [← add_ofNat_zero (centry hc.ptr c), add_ofNat_add_ofNat]
@@ -532,6 +562,24 @@ theorem AState.malloc {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVec 64
         ¬ hdr X.hb (p + BitVec.ofNat 64 i) ∧ ¬ K (p + BitVec.ofNat 64 i) ∧
         ¬ InLive σ (p + BitVec.ofNat 64 i)) := by
   have hsv : Saved m m' := ha.1.1
+  have hfs := fresh_step (σ0 := X.σ0) (σ' := σ')
+    (Fr := fun q ↦ X.σ0.own q ∨ (m0.dmem.get? q).isNone ∨ InRegions (X.hc0.block 24) q) hs.ownR hs.growR
+    (fun q h ↦ by
+      rcases ha.1.2.2.2.2.1 q h with h | h | h
+      · exact .inl h
+      · exact .inr (.inr (.inl (kept_isNone hs.rs.kept h)))
+      · exact h.elim)
+    (fun b hb hbs q hq ↦ by
+      rcases ha.2 with ⟨-, e⟩ | ⟨-, hh, -, e⟩
+      · rw [e] at hb; exact absurd hb hbs
+      · rw [e, List.mem_cons] at hb
+        rcases hb with rfl | hb
+        · rw [addr_of_sub p q]
+          rcases (hh.2.2 _ hq).1 with h | h | h
+          · exact .inl h
+          · exact .inr (.inr (.inl (kept_isNone hs.rs.kept h)))
+          · exact h.elim
+        · exact absurd hb hbs)
   obtain ⟨hrs', hkeep, hfr, hhd, hsub, hnew⟩ := hs.rs.malloc hy hrsp ha
   have hF := hy.frame
   have hla := hs.rs.rt.2.1
@@ -557,7 +605,8 @@ theorem AState.malloc {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVec 64
       (hs.live b hb).2.2⟩,
     hs.old, fun c hcj ↦ hbw (fun i hi ↦ ?_) (hs.ptrs c hcj),
     fun c h0 hcj ↦ ⟨hbw (fun i hi ↦ ?_) (hs.fresh c h0 hcj).1, hbw (fun i hi ↦ ?_) (hs.fresh c h0 hcj).2⟩,
-    fun c hcj ↦ hsub _ (hs.chunks c hcj), fun q h1 h2 ↦ ?_, hs.new⟩, hnew⟩
+    fun c hcj ↦ hsub _ (hs.chunks c hcj), fun q h1 h2 ↦ ?_, hs.new, fun b hb hn ↦ hsub _ (hs.blk b hb hn),
+    hfs.1, hfs.2⟩, hnew⟩
   · rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, add_ofNat_add_ofNat]
     exact centry_inBlock (by omega) (by omega) hcap
   · rw [← add_ofNat_zero (centry hc.ptr c), add_ofNat_add_ofNat]
@@ -805,7 +854,7 @@ theorem mal_step {k k1 : Nat} (hT : T.RszOk) (hp : Placed T.seg k) (hp1 : Placed
       fun q hq ↦ ?_, ⟨?_, ?_⟩, hlen, hs2.capC, by omega, hs2.cap63,
       fun b hb ↦ ⟨(hs2.live b hb).1, fun i hi ↦ hkept _ ((hs2.live b hb).2.1 i hi), (hs2.live b hb).2.2⟩,
       fun c hc0 ↦ ?_, fun c hcj ↦ ?_, fun c h0 hcj ↦ ?_, fun c hcj ↦ ?_, fun q h1 h2 ↦ ?_,
-      fun c h0 hcj q hq hl ↦ ?_⟩
+      fun c h0 hcj q hq hl ↦ ?_, hs2.blk, hs2.ownR, hs2.growR⟩
     · have hl := hF.low_of_frame (frame_of_inRange hF hq)
       have h3 := (hs2.rs.lowOk q hl).2.2
       rw [hag q (hnE q h3) (hnL q fun hh ↦ hy.hdrLow q hh hl)]
@@ -1114,7 +1163,7 @@ theorem RInit.astate {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVec 64 
     AState rt S m0 K X X.σ0 X.hc0 X.cp0 X.c0 X.c0 X.d0 :=
   ⟨h.rs, fun _ _ ↦ rfl, h.vec, h.len, hC, hx.c0le, h.cap63, h.live, fun _ _ ↦ rfl, h.ptrs,
     fun _ h1 h2 ↦ absurd h2 (by omega), h.chunks, fun _ h1 h2 ↦ ⟨h1, h2, rfl⟩,
-    fun _ h1 h2 ↦ absurd h2 (by omega)⟩
+    fun _ h1 h2 ↦ absurd h2 (by omega), fun _ h _ ↦ h, fun _ h ↦ .inl h, fun _ h hn ↦ absurd h hn⟩
 
 /-- **The state with the header's length changed**, its word now `len'`. -/
 theorem AState.setLen {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVec 64 → Prop}
@@ -1156,7 +1205,7 @@ theorem AState.setLen {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVec 64
     fun b hb ↦ ⟨(hs.live b hb).1, fun i hi ↦ hk _ ((hs.live b hb).2.1 i hi), (hs.live b hb).2.2⟩,
     hs.old, fun c hcj ↦ hbw (fun i hi ↦ ?_) (hs.ptrs c hcj),
     fun c h0 hcj ↦ ⟨hbw (fun i hi ↦ ?_) (hs.fresh c h0 hcj).1, hbw (fun i hi ↦ ?_) (hs.fresh c h0 hcj).2⟩,
-    hs.chunks, fun q h1 h2 ↦ ?_, hs.new⟩
+    hs.chunks, fun q h1 h2 ↦ ?_, hs.new, hs.blk, hs.ownR, hs.growR⟩
   · rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, add_ofNat_add_ofNat]
     exact centry_inBlock (by omega) (by omega) hcap
   · rw [← add_ofNat_zero (centry hc.ptr c), add_ofNat_add_ofNat]
@@ -1483,7 +1532,7 @@ theorem AState.of_reserve {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVe
   refine ⟨σ', h', ⟨⟨⟨hinv, hla, hgs⟩, fun q hq ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ ?_,
     fun q hq ↦ hsv.2 q (hi.rs.kept q hq)⟩, fun q hq ↦ ?_, hraw, ?_, by omega, by omega, hc63, hbl,
     fun _ _ ↦ rfl, fun c hc ↦ ?_, fun _ h1 h2 ↦ absurd h2 (by omega), fun c hc ↦ ?_, fun q h1 h2 ↦ ?_,
-    fun _ h1 h2 ↦ absurd h2 (by omega)⟩, hdf, hsv⟩
+    fun _ h1 h2 ↦ absurd h2 (by omega), hstay, fun q ho ↦ ?_, fun b hb hb0 q hq ↦ ?_⟩, hdf, hsv⟩
   · obtain ⟨h1, h2, h3⟩ := hi.rs.lowOk q hq
     exact ⟨hsv.2 q h1, hown' q h1 h2 (fun hh ↦ hy.hdrLow q hh hq) h3, hnl q h1 h2 h3⟩
   · obtain ⟨h1, h2, h3⟩ := hi.rs.hdrOk q hq
@@ -1560,6 +1609,24 @@ theorem AState.of_reserve {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVe
       · exact (hi.rs.hdrOk q (hdr_of_vec h)).2.2 hil
       · exact hl2 h
     · exact isSome_not_isNone hmq h
+  · -- The runtime owns only fresh bytes, the old buffer among them.
+    rcases hown q ho with h | h | h | h
+    · exact .inl h
+    · exact .inr (.inl (kept_isNone hi.rs.kept h))
+    · exact absurd ho (hno q ⟨_, List.mem_singleton_self _, h⟩)
+    · exact .inr (.inr h)
+  · -- A block live since the start: the new buffer, of fresh bytes or the old buffer.
+    rw [hlive, List.mem_append] at hb
+    rcases hb with hb | hb
+    · rcases hmv with e | hh
+      · rw [e] at hb; exact .inr (.inr ⟨b, hb, hq⟩)
+      · obtain ⟨-, -, hby⟩ := hh b hb
+        rw [addr_of_sub b.1 q]
+        rcases (hby _ hq).1 with h | h | h
+        · exact .inl h
+        · exact .inr (.inl (kept_isNone hi.rs.kept h))
+        · exact .inr (.inr h)
+    · exact absurd (mem_of_foldl_erase hb) hb0
 
 end
 

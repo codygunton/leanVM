@@ -213,6 +213,12 @@ def AGhost.Fresh (A : AGhost) (m0 : MachineData) (q : BitVec 64) : Prop :=
   A.σ0.own q ∨ (m0.dmem.get? q).isNone ∨
     (2 ≤ A.T ∧ ∃ i < A.T, InRange (lineBlock (A.lines0 i)).1 (lineBlock (A.lines0 i)).2 q)
 
+/-- A byte the runtime may own after `n` tables, from the entry `m0`: one it may hand out
+(`AGhost.Fresh`), or one of the first `n` tables' old chunks' buffers (the resize's `realloc` gives a
+moved buffer back). -/
+def AGhost.FreshN (A : AGhost) (n : Nat) (m0 : MachineData) (q : BitVec 64) : Prop :=
+  A.Fresh m0 q ∨ ∃ t : Tbl, t.idx < n ∧ InRegions ((A.g t).hc0.block 24) q
+
 /-- A block live at the entry that the run keeps live: none of the tables' old chunks' buffers and
 none of the workers' lines at the entry. -/
 def AGhost.KeepBlk (A : AGhost) (b : BitVec 64 × Nat) : Prop :=
@@ -233,7 +239,7 @@ and its length `start`, its chunks' pointers, the sources, the statics, `WORKER_
 vtable's slot), among its kept bytes and, for each earlier table's dispatch, among those its resize
 keeps or in a block it keeps live (not the table's own: its chunks' header is in neither), apart from
 what the earlier tables write (`TG.Wr`), from `IN_TASK` and from the pool; the workers' scratches
-(`Scratches`). -/
+(`Scratches`); each table's rows after the append below `2^62` (`rows`). -/
 structure AppendPre (rt : Runtime) (S Sw Sd : Nat) (A : AGhost) (m0 : MachineData) : Prop where
   pro : ProHyp rt S A.σ0 A.F A.sf A.Q0 (A.g .xor).start (A.Kd .xor) (A.Zd .xor) (A.Bd .xor) m0
   thyp : ∀ tb, THyp tb.H S m0 A.F (A.Kd tb) (A.Zd tb) (A.Bd tb) (A.g tb).Q (A.g tb).start
@@ -265,6 +271,8 @@ structure AppendPre (rt : Runtime) (S Sw Sd : Nat) (A : AGhost) (m0 : MachineDat
   fpPool : 2 ≤ A.T → ∀ tb q, (A.g tb).FP q → ¬ PoolMem A.p A.wp A.T m0.dmem q
   scratch : 2 ≤ A.T → TlsScratch A.σ0 A.T A.tbs A.off A.lines0 m0.dmem ∧
     ∀ i < A.T, ∀ q, InScratch (scratchCell (A.tbs i) A.off) (A.lines0 i) q → LineOff S 0 A m0 q
+  rows : ∀ tb, (A.g tb).start + (A.g tb).Q.rowsBefore (A.g tb).Q.P 0 < 2 ^ 62
+  kBuf : ∀ tb t q, tb.idx < t.idx → (A.g t).K q → ¬ InRegions ((A.g tb).hc0.block 24) q
 
 /-- **After `n` tables**, the runtime at `σ`, memory `d`, from the entry `m0`: data memory kept; the
 later tables' footprints as at the entry, their kept bytes not the runtime's, their bytes in no live
@@ -274,7 +282,8 @@ dispatches, its workers' array as at the entry; the entry's saved registers and 
 the frame (`PSaved`); the frame's words the later tables read: the parts at `F + 88` (`KECCAK`'s
 dispatch reuses the word), their end at `F + 128`, their count at `F + 152`; the workers' scratches
 (`Scratches`); memory changed only where the run may (`AppMay`); the runtime owning only bytes it may
-have handed out (`AGhost.Fresh`); the blocks live at the entry that the run keeps (`KeepBlk`) live. -/
+have handed out or taken back (`AGhost.FreshN`); the blocks live at the entry that the run keeps
+(`KeepBlk`) live. -/
 structure Link (rt : Runtime) (S n : Nat) (A : AGhost) (m0 : MachineData) (σ : RtState) (d : DataMem) :
     Prop where
   kept : Kept m0.dmem d
@@ -291,7 +300,7 @@ structure Link (rt : Runtime) (S n : Nat) (A : AGhost) (m0 : MachineData) (σ : 
   wP : WordAt d (slot A.F 152) 8 A.Q0.P
   scratch : Scratches S n A m0 σ d
   same : SameOutside m0.dmem d (AppMay S A m0)
-  ownSub : ∀ q, σ.own q → A.Fresh m0 q
+  ownSub : ∀ q, σ.own q → A.FreshN n m0 q
   liveKeep : ∀ b ∈ A.σ0.live, A.KeepBlk b → b ∈ σ.live
 
 end

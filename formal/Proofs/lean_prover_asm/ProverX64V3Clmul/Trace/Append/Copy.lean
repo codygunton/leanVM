@@ -170,7 +170,7 @@ theorem AState.of_live {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVec 6
     fun b hb ↦ ⟨(hs.live b hb).1, fun i hi ↦ hk _ ((hs.live b hb).2.1 i hi), (hs.live b hb).2.2⟩,
     hs.old, fun c hcj ↦ hbw (fun i hi ↦ ?_) (hs.ptrs c hcj),
     fun c h0 hcj ↦ ⟨hbw (fun i hi ↦ ?_) (hs.fresh c h0 hcj).1, hbw (fun i hi ↦ ?_) (hs.fresh c h0 hcj).2⟩,
-    hs.chunks, fun q h1 h2 ↦ ?_, hs.new⟩
+    hs.chunks, fun q h1 h2 ↦ ?_, hs.new, hs.blk, hs.ownR, hs.growR⟩
   · rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, add_ofNat_add_ofNat]
     exact centry_inBlock (by omega) (by omega) hcap
   · rw [← add_ofNat_zero (centry hc.ptr c), add_ofNat_add_ofNat]
@@ -199,6 +199,16 @@ theorem CState.noWrap {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVec 64
     Mapped d p (8 * chunksOf X.E) ∧ NoWrap p (8 * chunksOf X.E) ∧ p ≠ 0 :=
   let h' := h.ast.rs.rt.2.1.2.2 _ h.dst
   ⟨h'.1, h'.2.1, h'.2.2.1⟩
+
+/-- **`dst`'s bytes are fresh** since the resize's start: the runtime's then, unmapped at `m0`, or the
+old buffer's (a block live at the start holds only the old buffer's bytes of `dst`, by `dstOk`). -/
+theorem CState.dstFresh {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx}
+    {σ : RtState} {hc : VecHdr} {cp : Nat → BitVec 64} {p : BitVec 64} {i : Nat} {d : DataMem}
+    (h : CState rt S m0 K X σ hc cp p i d) {q : BitVec 64} (hq : InRange p (8 * chunksOf X.E) q) :
+    X.σ0.own q ∨ (m0.dmem.get? q).isNone ∨ InRegions (X.hc0.block 24) q := by
+  by_cases hb : (p, 8 * chunksOf X.E) ∈ X.σ0.live
+  · exact .inr (.inr (Classical.byContradiction fun hn ↦ (h.dstOk q hq).2 ⟨⟨_, hb, hq⟩, hn⟩))
+  · exact h.ast.growR _ h.dst hb q hq
 
 /-- A copying walk's regions: the frame, `n` entries' pointers from entry `i` (read only), `dst`'s
 words `i` to `i + n`. -/
