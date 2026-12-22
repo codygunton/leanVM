@@ -279,6 +279,8 @@ structure SegOn [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sa : Bi
   cachePools : HashTable.PoolsAt m.dmem cachePools ∧ Disjoint (HashTable.poolRegions cachePools) ∧
     ∀ r ∈ HashTable.poolRegions cachePools, ConstArea σ m S r.1 r.2 ∧
       ∀ r' ∈ segRegions sa ga pgt n pg h gh s.mem.g, Apart r.1 r.2 r'.1 r'.2
+  /-- The pools apart from `TABLE` and its blocks, which a call on the segment may write. -/
+  poolsOff : OffTable tb (poolRegions ++ HashTable.poolRegions SegWalk.cachePools)
 
 /-- **A call on the segment's machine `s` at `sa`** (`SegOn`), RSP `8` modulo `16`. -/
 structure SegCallPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sa : BitVec 64)
