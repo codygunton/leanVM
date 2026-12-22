@@ -9,7 +9,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Worker.Streams
 (`mallocS`, its result `PmS`) or, with no streams to copy, `cntS` (`PcN`). Both write the
 segment's words (`SegG`: `next` and `par_lo`) and the streams' count (`n_s`).
 
-- `seg_base`, `seg_clean16`: the later cuts' closures' regions and their cleanliness;
+- `seg_base`, `seg_clean16R`: the later cuts' closures' regions and their cleanliness;
 - `run_loads`, `ns_eval`, `plo_val`, `segG_of`: what the leaves read and compute.
 -/
 
@@ -40,7 +40,7 @@ theorem seg_base {B : Cut2} (hrs : B.rs.take 16 = segRs) (g : Nat → BitVec 64)
 variable [Kraken.Labels] {c : Call T}
 
 /-- **A later cut's regions are clean**: the head's and the page pointers' `Vec`. -/
-theorem seg_clean16 (he : c.Entry) {B : Cut2} (hrs : B.rs = segRs) {g : Nat → BitVec 64}
+theorem seg_clean16R (he : c.Entry) {B : Cut2} (hrs : B.rs = segRs) {g : Nat → BitVec 64}
     (hb : BaseG c g) {cc : Nat} (hg : Ghosts c g cc) (hcc : cc < c.hi) {d : MachineData} :
     ∀ (r : Nat) (b : BitVec 64) (n : Nat), (B.envAt k g d).regions[r]? = some (b, n) →
       c.fr.Clean b n := fun r b n hr ↦ by
@@ -382,7 +382,7 @@ theorem postOwn_step (hp : Placed code k) (he : c.Entry) (hmal : MallocSpec c.rt
       (clean_call he hmid1.rt hbase hmid1.kept hal.1 (he.read_clean Call.group_mem) hi id).trans
         (leaf_off he h0 hs (read_off he Call.group_mem hi))
     refine ⟨callEff_seg he hmid1.rt hbase hmid1.kept (fun _ h ↦ h.elim) hal.1
-        (fun r b n hr ↦ .inl (seg_clean16 he rfl hbg hg hhi r b n hr)) (fun _ _ _ _ h ↦ h)
+        (fun r b n hr ↦ .inl (seg_clean16R he rfl hbg hg hhi r b n hr)) (fun _ _ _ _ h ↦ h)
         (fun r b n hr i hi ↦ hm.kept_ro hA.wf _ (hA.wf.mapped r b n hr i hi)),
       ?_, fresh2_none (by decide), ?_, ?_, ?_, fun hhdr ↦ ?_⟩
     · intro q hq; cases hq
