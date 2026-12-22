@@ -49,11 +49,11 @@ def sEnt : SState := handlerS [40] [5] [(.r14, .ptr 5 0), (.rbp, .ptr 2 0)] []
 /-- The fixed regions alone. -/
 def sNone : SState := handlerS [] [] [] []
 
-/-- At `918`, the cell below `used`: region `5` the hint, `6` the page's entry, `7` the cell's 24
-bytes, `8` `Cell::UNWRITTEN`'s (the `cmove`'s other side). -/
+/-- At `918`, the cell below `used`: region `5` the page's entry, `6` the cell (`E3.cellEx`), `7`
+the hint, `8` `Cell::UNWRITTEN`'s 24 bytes (the `cmove`'s other side); all read-only. -/
 def s918 : SState :=
-  handlerS [40, 8, 24, 24] [5, 6, 7, 8] [(.r14, .ptr 5 0), (.rbp, .ptr 2 0)] []
-    [(ptA .rax, 6, 0), (cellA 6 .rax, 7, 0)] [(WalkMem.zeroWordLabel, 8)]
+  handlerS [8, 32, 40, 24] [5, 6, 7, 8] [(.r14, .ptr 7 0), (.rbp, .ptr 2 0)] []
+    [(ptA .rax, 5, 0), (cellA 5 .rax, 6, 0)] [(WalkMem.zeroWordLabel, 8)]
 
 /-- At `1752`, the cell past `used`: region `5` the hint, `6` `Cell::UNWRITTEN`'s 24 bytes. -/
 def s1752 : SState :=
