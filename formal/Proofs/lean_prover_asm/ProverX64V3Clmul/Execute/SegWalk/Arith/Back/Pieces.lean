@@ -102,14 +102,14 @@ structure InvPre [Kraken.Labels] (c : OpCtx) (aa ab ac : Nat) (s : SegMem GPow) 
   code : ∃ b : Nat, WordAt m.dmem (c.R + 64#64) 1 b ∧ (b = 2 ↔ ha = true)
 
 /-- **At `put`'s entry in `back`** (8805): `MulMid`; the quotient `v` at `64(%rsp)` and
-`192(%rsp)` (lanes 0, 1) and in R14 (lane 2); EBX the cell `t`. -/
+`192(%rsp)` (lanes 0, 1) and in R14 (lane 2); RBX the cell `t` (zero-extended by `cmovel`). -/
 structure BPutPre [Kraken.Labels] (c : OpCtx) (aa ab ac : Nat) (s : SegMem GPow) (t : Nat) (v : E)
     (m : MachineData) : Prop extends MulMid c aa ab ac s m where
   v64 : WordAt m.dmem (c.R + 64#64) 8 v.c0.lane.toNat ∧ WordAt m.dmem (c.R + 72#64) 8 v.c1.lane.toNat
   v192 : WordAt m.dmem (c.R + 192#64) 8 v.c0.lane.toNat ∧
     WordAt m.dmem (c.R + 200#64) 8 v.c1.lane.toNat
   v2 : reg m .r14 = v.c2.lane.toBitVec
-  rbx : ((reg m .rbx).setWidth 32).toNat = t
+  rbx : (reg m .rbx).toNat = t
   tLt : t < maxCells
 
 /-- **At the zero's error path** (10497): `Mid` at the machine after `get(k)`. -/
