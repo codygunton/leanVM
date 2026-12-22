@@ -57,16 +57,31 @@ def rs : List (Nat × Nat) := [(17, frameBytes + 8), (20, 272), (21, 8), (22, 64
 blocks once the cover test passed. -/
 def covRs : List (Nat × Nat) := rs ++ [(24, 8), (25, 8)]
 
-/-- The loop's locals the handler reads: the segment (`0(%rsp)`), `fp` (`64`), the constant `27`
-(`96`, the product's reduction), the program (`128`) and the pc (`136`), the cache's address
-(`496`); the segment's g-power table (`184`); the hint's offset; the table's strides' count and
-pointer (`16`, `8`); the lookup's words. -/
-def words : List Write :=
+/-- The loop's locals the handler reads (`HintLocals`): the segment (`0(%rsp)`), `fp` (`64`), the
+constant `27` (`96`, the product's reduction), the program (`128`) and the pc (`136`), the cache's
+address (`496`). -/
+def frameWords : List Write :=
   [⟨0, 8, 8, .ptr 1 0⟩, ⟨0, 72, 8, .var 30⟩, ⟨0, 104, 8, .lit 27⟩, ⟨0, 112, 8, .lit 0⟩,
-    ⟨0, 136, 8, .var 31⟩, ⟨0, 144, 4, .var 32⟩, ⟨0, 504, 8, .ptr 1 192⟩, ⟨1, 184, 8, .ptr 3 0⟩,
-    ⟨2, 4, 4, .var 33⟩, ⟨3, 16, 8, .var 34⟩, ⟨3, 8, 8, .var 35⟩,
+    ⟨0, 136, 8, .var 31⟩, ⟨0, 144, 4, .var 32⟩, ⟨0, 504, 8, .ptr 1 192⟩]
+
+/-- The read-only words: the hint's offset; the table's strides' count and pointer (`16`, `8`); the
+lookup's words. -/
+def roWords : List Write :=
+  [⟨2, 4, 4, .var 33⟩, ⟨3, 16, 8, .var 34⟩, ⟨3, 8, 8, .var 35⟩,
     ⟨4, 0, 8, .lit ProverX64V3Clmul.Field.Inv.spillLo⟩,
     ⟨4, 8, 8, .lit ProverX64V3Clmul.Field.Inv.spillHi⟩]
+
+/-- The words up to the cache's insert: the frame's, the segment's g-power table (`184`), the
+read-only ones. -/
+def words : List Write := frameWords ++ ⟨1, 184, 8, .ptr 3 0⟩ :: roWords
+
+/-- The callee-saved registers, kept from the handler's entry (ghosts `0` to `15`). -/
+def savedRegs : List (Reg64 × Sym) :=
+  [Reg64.rbx, .rbp, .r12, .r13, .r14, .r15].map fun r ↦ (r, .var r.idx)
+
+/-- Where the handler writes: a callee's return slot (`R - 8`), the error at `192(%rsp)`, the
+fault's tag at `528(%rsp)`, the segment. -/
+def dirtyRs : List (Nat × Nat × Nat) := [(0, 0, 8), (0, 200, 304), (0, 536, 540), (1, 0, 272)]
 
 /-- The stride's and the first power's addresses as the code forms them. -/
 def covAliases : List (Sym × Nat × Int) :=
@@ -92,13 +107,13 @@ def mkCut (i : Nat) (r : List (Nat × Nat)) (regs : List (Reg64 × Sym)) (ws : L
     (al : List (Sym × Nat × Int) := []) (ret : Nat := 0) : Cut2 where
   i := i
   rs := r
-  regs := regs
+  regs := regs ++ savedRegs
   words := ws
   aliases := al
   bounds := [alignFact 4 16]
   labels := [(spillLabel, 4)]
   ro := [2, 3, 4, 5, 6]
-  dirty := [(0, 0, frameBytes)]
+  dirty := dirtyRs
   ret := ret
 
 /-- `.LBB520_32`, the handler's entry: RDI the hint, R10 the segment. -/
@@ -114,8 +129,18 @@ def cov : Cut2 :=
 /-- After `ExecError::new`: the error's site capacity (ghost 40) at `192(%rsp)`. -/
 def afterErr : Cut2 := mkCut 281 rs [(.rsp, .ptr 0 8)] (words ++ [⟨0, 200, 8, .var 40⟩])
 
-/-- After the cache's `insert`. -/
-def afterIns : Cut2 := mkCut 309 rs [(.rsp, .ptr 0 8)] words
+/-- After the cache's `insert`, which may have written the whole segment. -/
+def afterIns : Cut2 := mkCut 309 rs [(.rsp, .ptr 0 8)] (frameWords ++ roWords)
+
+/-- The handler's exit to the hint loop's next hint. -/
+def exitNext : Cut2 := mkCut 250 rs [(.rsp, .ptr 0 8)] frameWords
+
+/-- The handler's exit to the error exit, the error at `192(%rsp)`. -/
+def exitErr : Cut2 := mkCut 9716 rs [(.rsp, .ptr 0 8)] (frameWords ++ [⟨0, 200, 8, .var 40⟩])
+
+/-- The stride's and the first power's addresses, the new regions' ghosts at the cover test's
+edge. -/
+def σCov : List (Nat × Sym) := covAliases.mapIdx fun j q ↦ (24 + j, q.1)
 
 end
 
