@@ -48,6 +48,11 @@ def sPowB : SState := { s5053 with known := s5053.known ++ c27Words }
 def sSlotM (p i : Reg64) : SState :=
   handlerS [16] [5] [(.r11, .ptr 2 0)] [] [(slotOf p i, 5, 0)]
 
+/-- **A call's walk** (from the `call`): the return address pushed, the registers but RSP kept. -/
+def callLeaf (S : SState) : Bool :=
+  S.reg .rsp == some (.ptr 0 0) && writesWithin S [(0, 0, 8)] &&
+    allRegs.all fun r ↦ decide (r = .rsp) || S.reg r == some (.reg r)
+
 end
 
 end ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Modes

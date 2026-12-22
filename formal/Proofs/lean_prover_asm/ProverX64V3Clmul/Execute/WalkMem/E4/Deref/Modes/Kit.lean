@@ -43,11 +43,14 @@ theorem IterLocals.of_keep {pc steps fp : Nat} {d d' : DataMem} (h : IterLocals 
   · exact .inr (.inr (.inr (.inr (.inr (.inr (.inl (inRange_off0 hi)))))))
   · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (inRange_off0 hi)))))))
 
-/-- The bytecode count's slot (`1264`, region `0`'s `[1272, 1280)`) off a leaf's writes `lim`, the
-other ranges in their regions: `On.slot_kept`'s check. -/
-def countFree (lim : List (Nat × Nat × Nat)) (exs : List Nat) : Bool :=
-  lim.all fun q ↦ if q.1 = 0 then decide (q.2.2 ≤ 1272) || decide (1280 ≤ q.2.1)
+/-- The frame slot `o`'s `n` bytes (region `0`'s `[o + 8, o + 8 + n)`) off a leaf's writes `lim`,
+the other ranges in their regions: `On.slot_kept`'s check. -/
+def slotFree (o n : Nat) (lim : List (Nat × Nat × Nat)) (exs : List Nat) : Bool :=
+  lim.all fun q ↦ if q.1 = 0 then decide (q.2.2 ≤ o + 8) || decide (o + 8 + n ≤ q.2.1)
     else decide (q.2.2 ≤ ((fixedSizes ++ exs)[q.1]?).getD 0)
+
+/-- The bytecode count's slot (`1264`) off a leaf's writes. -/
+abbrev countFree (lim : List (Nat × Nat × Nat)) (exs : List Nat) : Bool := slotFree 1264 8 lim exs
 
 /-- **A leaf keeps the cut**: from `OpRun` at `m`, a leaf of a walk in `c.env m ex ro ret` whose
 writes `lim` are frame bytes off the locals (`frameFree`) and off the bytecode count's slot
@@ -89,15 +92,15 @@ theorem locals_walkFrame (hnw : NoWrap (c.R - 8#64) frameBytes) {p : BitVec 64}
   rw [Runtime.inRange_iff (by omega)]; omega
 
 omit [Host] in
-/-- The bytecode count's slot is above `R`. -/
-theorem count_walkFrame (hnw : NoWrap (c.R - 8#64) frameBytes) {p : BitVec 64}
-    (hp : InRange (c.slot 1264) 8 p) : InRange c.R walkFrame p := by
+/-- **A frame slot is above `R`**, in the frame the loop's callees keep. -/
+theorem slot_walkFrame (hnw : NoWrap (c.R - 8#64) frameBytes) {o n : Nat} (hle : o + n ≤ walkFrame)
+    (hn : 0 < n) {p : BitVec 64} (hp : InRange (c.slot o) n p) : InRange c.R walkFrame p := by
   have hF : frameBytes = 2696 := rfl
   have hW : walkFrame = 2688 := rfl
-  have ha : c.slot 1264 = c.R - 8#64 + BitVec.ofNat 64 1272 := by simpa using c.slot_add 1264 0
+  have ha : c.slot o = c.R - 8#64 + BitVec.ofNat 64 (o + 8) := by simpa using c.slot_add o 0
   unfold NoWrap at hnw
-  have hta : (c.slot 1264).toNat = (c.R - 8#64).toNat + 1272 := by
-    rw [ha, BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (a := 1272) (by omega),
+  have hta : (c.slot o).toNat = (c.R - 8#64).toNat + (o + 8) := by
+    rw [ha, BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (a := o + 8) (by omega),
       Nat.mod_eq_of_lt (by omega)]
   have hR8 : (c.R - 8#64).toNat + 8 = c.R.toNat := by
     have : c.R = c.R - 8#64 + 8#64 := (BitVec.sub_add_cancel _ _).symm
@@ -170,7 +173,7 @@ theorem E3.OpRun.memCall (h0 : On c s0 L m0) (h : E3.OpRun c s0 L m0 s m) {k : N
   refine cont st2 hpc2 σ' hm' tb' hon2 (Step.trans h0 h.on h.step hstep2)
     (fun p hp ↦ (hloc p (.inl hp) fun hc ↦ (hWc p hc).2.2.1 hp).trans (h.keeps p hp))
     (h.iter.of_keep fun p hp ↦ hloc p (.inr (.inl hp)) fun hc ↦ (hWc p hc).2.2.2.1 hp)
-    (hcount1.of_agree fun j hj ↦ hkeep _ (count_walkFrame hnw (inRange_off0 hj))
+    (hcount1.of_agree fun j hj ↦ hkeep _ (slot_walkFrame hnw (by decide) (by decide) (inRange_off0 hj))
       fun hc ↦ (hWc _ hc).2.2.2.2 (inRange_off0 hj)) hret hkeep hsaved
 
 /-- **A call of a stop entry** (`panic_bounds_check`) is at a stop. -/
