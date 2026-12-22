@@ -6,7 +6,7 @@ public import ProverAsm.Bus.X64.LayoutTables.AddScaled.Inv
 /-!
 # `Form::add_scaled`: `other`'s entry `k` in memory
 
-`entry_at`: the entry `k` of a tree (counted from `0`) is the key at its index in the node `kvAt`
+`kv_entry`: the entry `k` of a tree (counted from `0`) is the key at its index in the node `kvAt`
 names: its buffer and monomial a `Vec<usize>` there, its coefficient the value. As DropForms'
 `key_at`, on `Node.entries` in place of the keys' buffers.
 -/
@@ -21,7 +21,7 @@ open ProverAsm.Bus.X64.LayoutOf.DropForms (weave_getElem?)
 
 /-- **The entry `k`** (counted from `0`) is the key at its index in the node `kvAt` names, a node of
 at most eleven keys: its buffer and monomial, its coefficient. -/
-theorem entry_at {d : DataMem} : ∀ (n : Node) (h : Nat) (par : Option (BitVec 64 × Nat)) (k : Nat),
+theorem kv_entry {d : DataMem} : ∀ (n : Node) (h : Nat) (par : Option (BitVec 64 × Nat)) (k : Nat),
     NodeAt d h par n → k < count n →
     ∃ kv : KV, n.entries[k]? = some kv.2 ∧ (kvAt n h k).2.2 < 11 ∧
       UsizesAt d (off (kvAt n h k).1 (8 + 24 * (kvAt n h k).2.2)) kv.1 kv.2.1 ∧
@@ -59,7 +59,7 @@ theorem entry_at {d : DataMem} : ∀ (n : Node) (h : Nat) (par : Option (BitVec 
       by_cases hr : r < count edges[i]
       · have hr' : r < edges[i].entries.length := hr
         simp only [hr, hr', ↓reduceIte]
-        exact entry_at edges[i] (h - 1) (some (a, i)) r (hj i hp).2 hr
+        exact kv_entry edges[i] (h - 1) (some (a, i)) r (hj i hp).2 hr
       · have hr' : ¬r < edges[i].entries.length := hr
         simp only [hr, hr', ↓reduceIte]
         have hi : i < keys.length := by omega
