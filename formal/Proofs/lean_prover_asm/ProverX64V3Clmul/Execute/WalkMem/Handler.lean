@@ -321,6 +321,9 @@ structure HintPre [Host] (c : Ctx) (s : LS) (L : Nat) (i n : Nat) (hp sp : BitVe
   hint : hintFields m.dmem (hp + BitVec.ofNat 64 (40 * i)) h ∧
     WordAt m.dmem (hp + BitVec.ofNat 64 (40 * i)) 4 (hintTag h)
   hintMapped : Mapped m.dmem (hp + BitVec.ofNat 64 (40 * i)) 40
+  hintReads : NoWrap (hp + BitVec.ofNat 64 (40 * i)) 40 ∧
+    ∀ j < 40, c.K.reads (hp + BitVec.ofNat 64 (40 * i) + BitVec.ofNat 64 j)
+  refReads : ∀ p, hintRefs m.dmem (hp + BitVec.ofNat 64 (40 * i)) h p → c.K.reads p
 
 /-- **A hint handler's end**: at the hint loop's next hint (`.LBB484_26`, 242) with RSP `R`, the
 loop in a state `s'` whose model is `runHint`'s, the Keccak steps, the steps handed and the rows'
@@ -367,6 +370,8 @@ structure OpPre [Host] (c : Ctx) (s : LS) (L : Nat) (op : Op) (m : MachineData) 
   pcLt : s.r.pc < c.plan.prog.size
   op : c.plan.prog[s.r.pc]? = some op
   regs : OpRegs m.dmem c.ph.ops s.r.pc m
+  opReads : NoWrap (c.ph.ops + BitVec.ofNat 64 (48 * s.r.pc)) 48 ∧
+    ∀ j < 48, c.K.reads (c.ph.ops + BitVec.ofNat 64 (48 * s.r.pc) + BitVec.ofNat 64 j)
   count : WordAt m.dmem (c.slot 1264) 8 (s.r.bytecodeCount s.r.pc - 1)
   cnt : s.mem.CountsLe ∧ s.mem.counts ≤ 30 * s.r.steps ∧ (∀ i, s.r.bytecodeCount i ≤ s.r.steps + 1) ∧
     s.r.steps < ProverAsm.Model.Execute.maxSteps
