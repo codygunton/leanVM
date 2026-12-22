@@ -161,6 +161,16 @@ theorem mul8_eval (p : Nat) :
 theorem add64_eval (x y : BitVec 64) : BinOp.apply .add .W64 x y = x + y := by
   simp only [BinOp.apply, low_W64, ext_W64]
 
+/-- Two words below `2 ^ 64` are equal as bit vectors exactly when they are equal. -/
+theorem ofNat_inj {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
+    BitVec.ofNat 64 a = BitVec.ofNat 64 b ↔ a = b := by
+  constructor
+  · intro h
+    have := congrArg BitVec.toNat h
+    rwa [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb] at this
+  · rintro rfl
+    rfl
+
 section
 variable [Kraken.Labels]
 

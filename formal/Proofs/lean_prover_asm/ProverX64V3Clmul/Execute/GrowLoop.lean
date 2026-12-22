@@ -30,16 +30,6 @@ open ProverAsm.Runtime.LibcWitness (wordAt_of_byteOf)
 
 public section
 
-/-- Two words below `2 ^ 64` are equal as bit vectors exactly when they are equal. -/
-theorem ofNat_inj {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
-    BitVec.ofNat 64 a = BitVec.ofNat 64 b ↔ a = b := by
-  constructor
-  · intro h
-    have := congrArg BitVec.toNat h
-    rwa [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb] at this
-  · rintro rfl
-    rfl
-
 /-- A table's block list holds at most one block, so it is pairwise anything. -/
 theorem block_pairwise {hv : VecHdr} {R : Region → Region → Prop} : (hv.block 8).Pairwise R := by
   unfold VecHdr.block
