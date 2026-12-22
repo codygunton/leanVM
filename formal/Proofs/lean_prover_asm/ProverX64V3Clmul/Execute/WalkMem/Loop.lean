@@ -158,14 +158,15 @@ def BackSt (s0 : LS) (st : MachineState) : Prop :=
     CountsOk s.mem { s.r with steps := s0.r.steps + 1 }
 
 /-- **At the halt's or the stop's write-back**: the model's walk from the loop's state `s` returns
-`b` there, handing nothing more; at `.LBB484_1075` (7396) EDX the pc, EAX `fp`, RCX the step count,
+`b` there, handing nothing more, the step count a `u64`; at `.LBB484_1075` (7396) EDX the pc,
+EAX `fp`, RCX the step count,
 R14 the `Run`, BL `b`; or at `.LBB484_1073` (7390), the stop `Stop::At` reached, RCX the step
 count. -/
 def ExitSt (st : MachineState) : Prop :=
   ∃ (s : LS) (b : Bool), On c s L st.data ∧ Acc c a s [] st.data ∧ Rel c a s ∧
     walk c.plan c.stop s.ks s.mem s.r = .ok (b, s.mem, s.r, s.ks) ∧
     walkEmits c.plan c.prog c.stop s.ks s.mem s.r = [] ∧ s.r.pc < 2 ^ 32 ∧ s.r.fp < 2 ^ 32 ∧
-    reg st.data .rcx = BitVec.ofNat 64 s.r.steps ∧
+    s.r.steps < 2 ^ 64 ∧ reg st.data .rcx = BitVec.ofNat 64 s.r.steps ∧
     ((st.pc = Host.addrOf (k + 7396) ∧ reg st.data .rdx = BitVec.ofNat 64 s.r.pc ∧
         (reg st.data .rax).setWidth 32 = BitVec.ofNat 32 s.r.fp ∧ reg st.data .r14 = c.ra ∧
         (reg st.data .rbx).setWidth 8 = (if b then 1#8 else 0#8)) ∨

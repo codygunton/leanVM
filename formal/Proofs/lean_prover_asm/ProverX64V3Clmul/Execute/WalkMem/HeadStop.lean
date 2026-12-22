@@ -329,7 +329,7 @@ theorem head_C2 (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
       simp [Plan.reached, hl, hst, hmkv, hget, hc]
     obtain ⟨hw, he⟩ := walk_reached (prog := c.prog) (ks := s.ks) (m := s.mem) hhd hreach
     have H' := H.leaf hwf hm' r1sp r1bp r114 w1 (by decide)
-    refine .done _ (.inl ⟨s, true, H'.on, H'.acc, H.rel, hw, he, H.pcLt, H.fpLt,
+    refine .done _ (.inl ⟨s, true, H'.on, H'.acc, H.rel, hw, he, H.pcLt, H.fpLt, H.stepsLt,
       by rw [rg hm' c1]; exact hrdx, .inl ⟨hpc', ?_, ?_, H'.r14, ?_⟩⟩)
     · rw [rg hm' d1]
       show env.load 0 (20 + 8) 4 = _
@@ -464,7 +464,7 @@ theorem head_D2 (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
       simp [Plan.reached, hl, hst, hget, hc]
     obtain ⟨hw, he⟩ := walk_reached (prog := c.prog) (ks := s.ks) (m := s.mem) A.head hreach
     have H' := H.leaf hwf hm' r0sp r0bp r014 w0 (by decide)
-    exact .done _ (.inl ⟨s, true, H'.on, H'.acc, H.rel, hw, he, H.pcLt, H.fpLt,
+    exact .done _ (.inl ⟨s, true, H'.on, H'.acc, H.rel, hw, he, H.pcLt, H.fpLt, H.stepsLt,
       by rw [rg hm' c0]; exact hrcx, .inr ⟨hpc', rfl, q, pops, hst⟩⟩)
   · -- not the stop's pops
     have H' := H.leaf hwf hm' r0sp r0bp r014 w0 (by decide)
