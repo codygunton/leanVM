@@ -203,12 +203,15 @@ def HeapBaseSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 /-- **`{closure#17}(out, self, what, cell)`** (RDI, RSI, RDX:ECX, R8D; `execute.rs:1373`),
 `JUMP`'s read into the `Result<(F64, u32), Fault>` at `out` (32 bytes stated: the tag at `0`, the
 value at `8`, the count at `16`): the model's `read` of the cell, then `inK`; `Ok` is the niche
-`u32::MAX`, an error the fault `NotInK` (`2`). -/
+`u32::MAX`, an error the fault `NotInK` (`2`). The read's count (`u32`) and `nbump` (`u8`) do not
+wrap: the model's are `Nat`s. -/
 def ReadKSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ h (s : SegMem GPow) pg pgt ga n gh tb, SpecOrStop (Kraken.label! readKLabel)
     (fun m ↦ SegCallPre rt S σ (reg m .rsi) h s pg pgt ga n gh tb m ∧
       OutOk σ m S (reg m .rdi) faultBytes ∧
-      ∀ r ∈ segRegions (reg m .rsi) ga pgt n pg h gh s.mem.g, Apart (reg m .rdi) faultBytes r.1 r.2)
+      (∀ r ∈ segRegions (reg m .rsi) ga pgt n pg h gh s.mem.g,
+        Apart (reg m .rdi) faultBytes r.1 r.2) ∧
+      s.seg.nbump + 1 < 2 ^ 8 ∧ (s.slot (u32Arg m .r8)).1.count + 1 < 2 ^ 32)
     (fun m m' ↦ let r := s.read (u32Arg m .r8)
       SegCallPost rt S σ (reg m .rsi) h s pg pgt ga n gh tb r.2.2 (InRange (reg m .rdi) faultBytes)
         (fun _ m' ↦ match inK r.1 with
