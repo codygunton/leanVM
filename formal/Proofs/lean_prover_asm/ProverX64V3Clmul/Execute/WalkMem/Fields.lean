@@ -12,7 +12,8 @@ definition of its own. An `RHint` is 40 bytes, its tag a `u32` at `0`; an `Off` 
 its offset at `4`. The offsets are the pinned assembly's, read off each handler's loads from the hint
 (R14 at the handler's entry).
 
-An arm stated `True` is a variant whose handler's group has not stated its fields yet.
+The `String`s (`WitnessStack`'s and `WitnessHeap`'s names, `Print`'s label) are not stated: the
+handlers' success paths do not read them (`Print`'s `eprint` does, a runtime contract of its own).
 
 `hintWF` is what the model needs of a hint for the code to compute it: the shifts the Rust does
 in `u128` or `usize` (which wrap in the release build, the model's `Nat` does not) below the
@@ -87,16 +88,65 @@ def windowsExpFields (d : DataMem) (a : BitVec 64) (value : Nat) (dest : Exec.Bi
 def fieldLimbsFields (d : DataMem) (a : BitVec 64) (value base len : Nat) : Prop :=
   WordAt d (a + 4#64) 4 value ∧ WordAt d (a + 8#64) 4 base ∧ WordAt d (a + 12#64) 4 len
 
+/-- `FrameAddress { offset }` (`.LBB484_50`): `offset` at `4`. -/
+def frameAddressFields (d : DataMem) (a : BitVec 64) (offset : Nat) : Prop :=
+  WordAt d (a + 4#64) 4 offset
+
+/-- `AllocFrames { ptr, size, end, start_inverse, tail }` (`.LBB484_28`, `.LBB484_29`): `ptr` at
+`4`, `size` at `8`, `end` at `12`, `tail` at `16`, `start_inverse`'s lane at `24`. -/
+def allocFramesFields (d : DataMem) (a : BitVec 64) (ptr size stop : Nat)
+    (startInverse : LeanVM.Parameters.K) (tail : Nat) : Prop :=
+  WordAt d (a + 4#64) 4 ptr ∧ WordAt d (a + 8#64) 4 size ∧ WordAt d (a + 12#64) 4 stop ∧
+    WordAt d (a + 16#64) 4 tail ∧ WordAt d (a + 24#64) 8 startInverse.lane.toNat
+
+/-- `Alloc { ptr, size }` (`.LBB484_28`): `ptr` at `4`, `size` at `8`. -/
+def allocFields (d : DataMem) (a : BitVec 64) (ptr size : Nat) : Prop :=
+  WordAt d (a + 4#64) 4 ptr ∧ WordAt d (a + 8#64) 4 size
+
+/-- `AllocDyn { ptr, size }`: as `Alloc`'s. -/
+def allocDynFields (d : DataMem) (a : BitVec 64) (ptr size : Nat) : Prop :=
+  allocFields d a ptr size
+
+/-- `AllocArm { ptr, sel, sizes }` (`.LBB484_28`, `.LBB484_93`): `ptr` at `4`, `sel` at `8`, the
+sizes' slice (pointer at `24`, length at `32`), each size a `u32`. -/
+def allocArmFields (d : DataMem) (a : BitVec 64) (ptr sel : Nat) (sizes : List Nat) : Prop :=
+  WordAt d (a + 4#64) 4 ptr ∧ WordAt d (a + 8#64) 4 sel ∧ ∃ p : BitVec 64,
+    WordAt d (a + 24#64) 8 p.toNat ∧ WordAt d (a + 32#64) 8 sizes.length ∧
+    Mapped d p (4 * sizes.length) ∧
+    ∀ i (hi : i < sizes.length), WordAt d (p + BitVec.ofNat 64 (4 * i)) 4 sizes[i]
+
+/-- `CellAddress { ptr, cell }` (`.LBB484_128`): `ptr` at `4`, `cell` at `8`. -/
+def cellAddressFields (d : DataMem) (a : BitVec 64) (ptr cell : Nat) : Prop :=
+  WordAt d (a + 4#64) 4 ptr ∧ WordAt d (a + 8#64) 4 cell
+
+/-- `WitnessStack { name, base, len }` (`.LBB484_154`): `base` at `4`, `len` at `8`. -/
+def witnessStackFields (d : DataMem) (a : BitVec 64) (base len : Nat) : Prop :=
+  WordAt d (a + 4#64) 4 base ∧ WordAt d (a + 8#64) 4 len
+
+/-- `WitnessHeap { name, ptr, lo, len }` (`.LBB484_100`): `ptr` at `4`, `lo` at `8`, `len` at
+`12`. -/
+def witnessHeapFields (d : DataMem) (a : BitVec 64) (ptr lo len : Nat) : Prop :=
+  WordAt d (a + 4#64) 4 ptr ∧ WordAt d (a + 8#64) 4 lo ∧ WordAt d (a + 12#64) 4 len
+
+/-- `Inverse { value, dst }` (`.LBB484_36`): `value` at `4`, `dst` at `8`. -/
+def inverseFields (d : DataMem) (a : BitVec 64) (value dst : Nat) : Prop :=
+  WordAt d (a + 4#64) 4 value ∧ WordAt d (a + 8#64) 4 dst
+
+/-- `Print { label, cell }` (`.LBB484_83`): `cell` at `4`. -/
+def printFields (d : DataMem) (a : BitVec 64) (cell : Nat) : Prop :=
+  WordAt d (a + 4#64) 4 cell
+
 /-- **The hint at `a` is `h`**, its fields past the tag. -/
 def hintFields (d : DataMem) (a : BitVec 64) : RHint → Prop
-  | .frameAddress .. => True
-  | .allocFrames .. => True
-  | .alloc .. => True
-  | .allocDyn .. => True
-  | .allocArm .. => True
-  | .cellAddress .. => True
-  | .witnessStack .. => True
-  | .witnessHeap .. => True
+  | .frameAddress offset => frameAddressFields d a offset
+  | .allocFrames ptr size stop startInverse tail =>
+      allocFramesFields d a ptr size stop startInverse tail
+  | .alloc ptr size => allocFields d a ptr size
+  | .allocDyn ptr size => allocDynFields d a ptr size
+  | .allocArm ptr sel sizes => allocArmFields d a ptr sel sizes
+  | .cellAddress ptr cell => cellAddressFields d a ptr cell
+  | .witnessStack _ base len => witnessStackFields d a base len
+  | .witnessHeap _ ptr lo len => witnessHeapFields d a ptr lo len
   | .log2Ceil bits dst nbits floor => log2CeilFields d a bits dst nbits floor
   | .bitDecompose value bits nbits => bitDecomposeFields d a value bits nbits
   | .bitDecomposeExp value bits nbits => bitDecomposeExpFields d a value bits nbits
@@ -105,8 +155,8 @@ def hintFields (d : DataMem) (a : BitVec 64) : RHint → Prop
   | .windowsExp value dest pos start width count =>
       windowsExpFields d a value dest pos start width count
   | .fieldLimbs value base len => fieldLimbsFields d a value base len
-  | .inverse .. => True
-  | .print .. => True
+  | .inverse value dst => inverseFields d a value dst
+  | .print cell => printFields d a cell
 
 /-- **A hint the model computes as the code does**: `Log2Ceil`'s word and `BitDecomposeExp`'s bits
 are `u128` shifts (`nbits ≤ 128`), `DigitDecomposeExp`'s digit a `u128` mask cast to `usize`
@@ -120,7 +170,8 @@ def hintWF : RHint → Prop
 
 /-! ## The ops -/
 
-/-- **The op at `a` is `op`**, its fields past the tag. -/
+/-- **The op at `a` is `op`**, its fields past the tag. An arm `True` is one its handler's group
+(B-E3 to B-E5) has not stated yet. -/
 def opFields (_d : DataMem) (_a : BitVec 64) : Op → Prop
   | .xor .. => True
   | .mul .. => True
