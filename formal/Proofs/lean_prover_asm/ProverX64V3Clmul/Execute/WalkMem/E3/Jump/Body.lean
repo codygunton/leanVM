@@ -145,6 +145,7 @@ theorem slot_not_limW {env : Env} (hb0 : env.regions[0]? = some (c.R - 8#64, fra
   have := slot_range hnw hle hn hp
   omega
 
+omit [Host] in
 /-- **A frame word through a read**: a slot off the read's spills `lim`, kept by the ensure (`m`
 to `m1'`, above `R`), the store (`m1'` to `m1`, off `lim`) and the rest (`m1` to `st`, above
 `R`). -/
@@ -195,7 +196,8 @@ theorem or_ofNat_zero {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
   · rintro ⟨h1, h2⟩
     have h1' := congrArg BitVec.toNat h1
     have h2' := congrArg BitVec.toNat h2
-    simp [Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb] at h1' h2'
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha] at h1'
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hb] at h2'
     exact ⟨h1', h2'⟩
   · rintro ⟨rfl, rfl⟩
     exact ⟨rfl, rfl⟩
