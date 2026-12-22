@@ -4,7 +4,6 @@ public import ProverAsm.Witness.X64.Transpose.Stage
 public meta import ProverAsm.Witness.X64.Transpose.Stage
 public import ProverAsm.Witness.X64.Lanes.LoopWalks
 public meta import ProverAsm.Witness.X64.Lanes.LoopWalks
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.Closure0Closure12
@@ -141,34 +140,34 @@ public theorem wP_leaf : wP.S0.reg .rsp = some subF ∧
     wP.S0.reg .rdi = some (.var 80) ∧ wP.S0.reg .rbp = some (.ptr 1 8) ∧
     wP.S0.reg .r9 = some (.lit 1) ∧ wP.S0.reg .r10 = some (.lit 0) ∧ wP.S0.reg .r11 = some (.lit 0) ∧
     Transpose.Keeps wP.S0 [.r12, .r13, .r14, .r15] = true ∧
-    writesWithin wP.S0 [(1, 0, 16)] = true := by heavy_decide
+    writesWithin wP.S0 [(1, 0, 16)] = true := by decide +kernel
 
 /-- The prologue's pushes: RBX at `0` and RBP at `8` of region 1. -/
 public theorem wP_pushes : (∀ i < 8, findWrite 1 (0 + i) wP.S0.mem = some (.reg .rbx, i)) ∧
-    (∀ i < 8, findWrite 1 (8 + i) wP.S0.mem = some (.reg .rbp, i)) := by heavy_decide
+    (∀ i < 8, findWrite 1 (8 + i) wP.S0.mem = some (.reg .rbp, i)) := by decide +kernel
 
 /-- The gather and the swap loop for `j = 8`: the next stage's start, RDI, R10 the ghosts, R11 the
 next word, RBP, R9 and R12 to R15 kept. -/
 public theorem wW_leaf : Transpose.NextOk fcT wW.S0 ptrRegs [] 0 640 = true ∧
     wW.S0.reg .rdi = some (.var 18) ∧ wW.S0.reg .r10 = some (.var 19) ∧
     wW.S0.reg .r11 = some (.bin .add .W64 (.var 20) (.lit 1)) ∧
-    Transpose.Keeps wW.S0 [.rbp, .r9, .r12, .r13, .r14, .r15] = true := by heavy_decide
+    Transpose.Keeps wW.S0 [.rbp, .r9, .r12, .r13, .r14, .r15] = true := by decide +kernel
 
 /-- The swap loops for `j = 4, 2, 1`: each the next stage's start, `fcKeep` kept. -/
 public theorem wS4_leaf : Transpose.NextOk fcT wS4.S0 ptrRegs [] 0 640 = true ∧
-    Transpose.Keeps wS4.S0 fcKeep = true := by heavy_decide
+    Transpose.Keeps wS4.S0 fcKeep = true := by decide +kernel
 
 public theorem wS2_leaf : Transpose.NextOk fcT wS2.S0 ptrRegs [] 0 640 = true ∧
-    Transpose.Keeps wS2.S0 fcKeep = true := by heavy_decide
+    Transpose.Keeps wS2.S0 fcKeep = true := by decide +kernel
 
 public theorem wS1_leaf : Transpose.NextOk fcT wS1.S0 ptrRegs [] 0 640 = true ∧
-    Transpose.Keeps wS1.S0 fcKeep = true := by heavy_decide
+    Transpose.Keeps wS1.S0 fcKeep = true := by decide +kernel
 
 /-- The return's leaf: RBX and RBP popped, RSP past the return address, R12 to R15 kept, no
 writes. -/
 public theorem wB_ret : wB.S0.reg .rsp = some (.ptr 1 24) ∧ wB.S0.reg .rbx = some (.load 1 0 8) ∧
     wB.S0.reg .rbp = some (.load 1 8 8) ∧ Transpose.Keeps wB.S0 [.r12, .r13, .r14, .r15] = true ∧
-    writesWithin wB.S0 [] = true := by heavy_decide
+    writesWithin wB.S0 [] = true := by decide +kernel
 
 /-- The back edge to the next lane: R9 stepped, R10 its rows' offset, R11 `0`, the rest kept, no
 writes. -/
@@ -177,12 +176,12 @@ public theorem wB_lane : wB.S1.reg .rsp = some (.ptr 0 0) ∧ wB.S1.reg .rbp = s
     wB.S1.reg .r10 = some (.bin .shl .W64 (.bin .shl .W64 (.reg .r9) (.lit 6)) (.lit 6)) ∧
     wB.S1.reg .r11 = some (.lit 0) ∧
     Transpose.Keeps wB.S1 [.rdi, .rcx, .rdx, .rsi, .r8, .r12, .r13, .r14, .r15] = true ∧
-    writesWithin wB.S1 [] = true := by heavy_decide
+    writesWithin wB.S1 [] = true := by decide +kernel
 
 /-- The back edge to the next word: every register but RSP and RBP kept, no writes. -/
 public theorem wB_word : wB.S2.reg .rsp = some (.ptr 0 0) ∧ wB.S2.reg .rbp = some (.ptr 1 8) ∧
     Transpose.Keeps wB.S2 [.rdi, .rcx, .rdx, .rsi, .r8, .r9, .r10, .r11, .r12, .r13, .r14, .r15] =
       true ∧
-    writesWithin wB.S2 [] = true := by heavy_decide
+    writesWithin wB.S2 [] = true := by decide +kernel
 
 end ProverAsm.Witness.X64.FcLanes
