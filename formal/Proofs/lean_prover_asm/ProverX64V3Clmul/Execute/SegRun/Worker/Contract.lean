@@ -400,6 +400,9 @@ structure WorkerPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (S
     StreamAt m.dmem (hs.ptr + BitVec.ofNat 64 (40 * i)) (es i) s.2.1.streams[i] ∧
       K.Entries m.dmem (es i) s.2.1.streams[i]
   counts : VecHdrAt m.dmem E.cv hcv pcs
+  /-- The counts' bytes below `2 ^ 63` (`RawVec`'s `isize::MAX` bound of a live `Vec<u32>`): the
+  worker's `calloc(4 n_c, 1)` computes its size modulo `2 ^ 64` and does not check it. -/
+  countsLow : 4 * pcs < 2 ^ 63
   shared : K.Shared m.dmem E.pl E.ga plan s.1.g
   cells : ∀ c, (reg m .rsi).toNat ≤ c → c < (reg m .rdx).toNat → ∀ k < pageCells * n,
     segReads (seg0 s p bs c) k = true → CellAt m.dmem (cellAddr pg k) (s.1.cells k)
