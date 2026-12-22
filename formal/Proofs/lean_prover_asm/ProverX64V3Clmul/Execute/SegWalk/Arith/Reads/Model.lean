@@ -194,6 +194,17 @@ theorem afterOver_over (s : SegMem T) (c : Nat) :
     (afterOver s c).over c = (((s.ensure c).over c).1, afterOver s c) :=
   over_again (s.ensure c) c _
 
+/-- A read keeps the own ranges. -/
+theorem own_read (s : SegMem T) (c : Nat) : (s.read c).2.2.seg.own = s.seg.own := by
+  cases hc : s.own c
+  · rw [read_not_own hc]
+    have hA : (afterOver s c).seg.own = s.seg.own := (afterOver_fields s c).2.2.1
+    have hS : ∀ (t : SegMem T) x, (t.setSlot c x).seg.own = t.seg.own := fun t x ↦ by
+      unfold SegMem.setSlot; split <;> rfl
+    simp only [readOver, hS, hA]
+  · rw [read_own hc]
+    rfl
+
 /-- **Two reads keep the rows.** -/
 theorem readsOut_rows (s : SegMem GPow) (aa ab : Nat) :
     (readsOut s aa ab).2.2.seg.rows = s.seg.rows := by

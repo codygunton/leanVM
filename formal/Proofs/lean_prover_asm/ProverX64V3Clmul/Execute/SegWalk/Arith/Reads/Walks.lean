@@ -246,6 +246,15 @@ theorem wr_O4 : wrOk wO4.S0 (wOverCnt 32) = true := by heavy_decide
 theorem wr_H2 : wrOk wH2.S0 (wNb ++ wPush 7) = true ∧ wrOk wH2.S1 (wNb ++ wPush 7) = true := by
   heavy_decide
 
+/-- The leaves of `P1`, `O1`, `G1` and `b`'s write no memory. -/
+theorem nw_reads : writesWithin wP1.S0 [] = true ∧ writesWithin wO1.S0 [] = true ∧
+    writesWithin wG1.S0 [] = true ∧ writesWithin wP2.S0 [] = true ∧
+    writesWithin wO3.S0 [] = true ∧ writesWithin wG2.S0 [] = true := by heavy_decide
+
+/-- RSP at the leaves of `P1` and `P2`: the frame's `8`. -/
+theorem rsp_P : wP1.S0.reg .rsp = some (.ptr 0 8) ∧ wP2.S0.reg .rsp = some (.ptr 0 8) := by
+  heavy_decide
+
 /-- The product's leaves write no memory. -/
 theorem nw_MAB : writesWithin wM.S0 [] = true ∧ writesWithin wA.S0 [] = true ∧
     writesWithin wB.S0 [] = true := by heavy_decide

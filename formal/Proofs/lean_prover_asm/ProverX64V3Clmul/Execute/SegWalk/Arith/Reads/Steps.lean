@@ -45,9 +45,6 @@ theorem from_O3 (H : r.Hyp k) (hC2v : r.From k C2v r.qC2v) : r.From k O3 r.qO3 :
 theorem from_C2o (H : r.Hyp k) (hM : r.From k M r.qM) (hX : r.From k X r.qX) : r.From k C2o r.qC2o := by
   sorry
 
-theorem from_P2 (H : r.Hyp k) (hC2o : r.From k C2o r.qC2o) : r.From k P2 r.qP2 := by
-  sorry
-
 theorem from_J (H : r.Hyp k) (hP2 : r.From k P2 r.qP2) (hV2 : r.From k V2 r.qV2) : r.From k J r.qJ := by
   sorry
 
@@ -70,9 +67,6 @@ theorem from_O1 (H : r.Hyp k) (hC1v : r.From k C1v r.qC1v) : r.From k O1 r.qO1 :
   sorry
 
 theorem from_C1o (H : r.Hyp k) (hJ : r.From k J r.qJ) : r.From k C1o r.qC1o := by
-  sorry
-
-theorem from_P1 (H : r.Hyp k) (hC1o : r.From k C1o r.qC1o) : r.From k P1 r.qP1 := by
   sorry
 
 theorem from_E (H : r.Hyp k) (hP1 : r.From k P1 r.qP1) (hV1 : r.From k V1 r.qV1) : r.From k E r.qE := by

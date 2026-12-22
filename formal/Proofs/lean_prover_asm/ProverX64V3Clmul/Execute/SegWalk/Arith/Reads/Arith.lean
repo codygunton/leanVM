@@ -227,6 +227,24 @@ theorem slotA_eval {v : Nat} {pgt : BitVec 64} (hv : env.vars v = BitVec.ofNat 6
     omega
   rw [this, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
 
+/-- **A cell's offset in its page**, `32 (c % 2^16)`. -/
+theorem offS_eval {v : Nat} (hv : env.vars v = BitVec.ofNat 64 c) :
+    (offS v).eval env = BitVec.ofNat 64 (cellBytes * (c % pageCells)) := by
+  apply BitVec.eq_of_toNat_eq
+  have hm := Nat.mod_lt c (show 0 < 65536 by decide)
+  simp only [offS, Sym.eval, hv, UnOp.apply, BinOp.apply, Sym.bytesOf, ext, low, Width.bits,
+    shiftCount, shiftMask, BitVec.toNat_setWidth, BitVec.toNat_ofNat, BitVec.toNat_shiftLeft,
+    cellBytes, pageCells]
+  norm_num
+  omega
+
+/-- **An own cell's address**: its page's pointer plus its offset. -/
+theorem cellS_eval {v : Nat} {pg : Nat → BitVec 64} (hv : env.vars v = BitVec.ofNat 64 c)
+    (hp : (Sym.load 3 0 8).eval env = pg (c / pageCells)) :
+    (cellS v).eval env = cellAddr pg c := by
+  simp only [cellS, Sym.eval]
+  rw [show env.load 3 0 8 = pg (c / pageCells) from hp, offS_eval hv]
+  rfl
 
 end
 
