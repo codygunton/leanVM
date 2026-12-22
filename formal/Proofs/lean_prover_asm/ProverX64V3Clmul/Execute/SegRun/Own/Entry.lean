@@ -120,8 +120,8 @@ theorem entry_at0 (he : Entry c) :
     rw [entry_regions] at hr hr'
     have hro' : r ∉ ([2, 3, 4, 5] : List Nat) := by exact hro
     have fo := he.out_frame
-    have fp := he.area_frame he.predArea
-    have fl := he.area_frame he.low
+    have fp := he.area_frame he.predArea (by decide)
+    have fl := he.area_frame he.low (by decide)
     have fg1 := he.frame_got hmal
     have fg2 := he.frame_got hfree
     have op := he.outPred
