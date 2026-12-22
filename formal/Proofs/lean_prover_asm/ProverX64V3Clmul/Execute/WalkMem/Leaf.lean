@@ -63,6 +63,13 @@ theorem Step.of_fixed (h : On c s L m) (hk : Kept m.dmem m'.dmem) {W : BitVec 64
     exact .inl hb
 
 omit [Host] in
+/-- The fixed regions are not empty. -/
+theorem Ctx.fixedRegs_pos (c : Ctx) : ∀ r ∈ c.fixedRegs, 0 < r.2 := by
+  intro r hr
+  simp only [Ctx.fixedRegs, List.mem_cons, List.not_mem_nil, or_false] at hr
+  rcases hr with rfl | rfl | rfl | rfl | rfl <;> dsimp only [Ctx.frameReg] <;> decide
+
+omit [Host] in
 /-- A byte of the slot `o`'s `n` bytes is region `0`'s, at the offsets `[o + 8, o + 8 + n)`. -/
 theorem slot_range (hnw : NoWrap (c.R - 8#64) frameBytes) {o n : Nat} (hle : o + 8 + n ≤ frameBytes)
     (hn : 0 < n) {p : BitVec 64} (h : InRange (c.slot o) n p) :
