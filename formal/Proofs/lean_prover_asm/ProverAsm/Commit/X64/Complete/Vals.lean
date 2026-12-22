@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.Complete.Cuts
-public import ProverAsm.Commit.X64.Complete.Arith
+public import ProverAsm.Commit.X64.Arith
 public import ProverAsm.Model.Merkle.Complete.Stage
 public import ProverAsm.Bus.X64.Coarsen.Exit
 
@@ -21,6 +21,21 @@ open ProverAsm.Statement.Commit ProverAsm.Model.Merkle ProverAsm.Model.Merkle.Bu
 open ProverAsm.Bus.X64.Coarsen (bytes_of_usizeAt)
 
 @[expose] public section
+
+/-- `max(x >> 2, 1)`, by `cmp $1` and `adc $0`. -/
+theorem max_eq (x : BitVec 64) :
+    (BinOp.apply .add .W64 (BinOp.apply .shr .W64 x (BitVec.ofNat 64 2))
+      (if CmpOp.apply .ult .W64 (BinOp.apply .shr .W64 x (BitVec.ofNat 64 2)) (BitVec.ofNat 64 1) = true
+        then BitVec.ofNat 64 1 else BitVec.ofNat 64 0)).toNat = max (x.toNat / 4) 1 := by
+  have hs : (BinOp.apply .shr .W64 x (BitVec.ofNat 64 2)).toNat = x.toNat / 4 := by
+    rw [shr_toNat x (by decide), Nat.shiftRight_eq_div_pow]; rfl
+  have hx := x.isLt
+  rw [ult_toNat, hs]
+  by_cases h : x.toNat / 4 < 1
+  · rw [ite_eq_left (by simpa using h), add_toNat (by rw [hs]; simp; omega), hs]
+    simp; omega
+  · rw [ite_eq_right (by simpa using h), add_toNat (by rw [hs]; simp; omega), hs]
+    simp; omega
 
 section
 variable [Kraken.Labels] {env : Env}

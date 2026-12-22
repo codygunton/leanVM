@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.Complete.Climb
+public import ProverAsm.Commit.X64.Mem
 
 /-!
 # `MerkleBuilder::complete`: the builder at the return
@@ -56,30 +57,6 @@ theorem length_stateBytes (s : KeccakState) : (stateBytes s).length = 200 := by
         List.length_cons]; omega
   rw [this, Vector.length_toList]
 
-/-- A byte at an offset below `n` is in the `n` bytes. -/
-theorem inRange_off (b : BitVec 64) {k i n : Nat} (h : k + i < n) :
-    InRange b n (b + BitVec.ofNat 64 k + BitVec.ofNat 64 i) := by
-  show (b + BitVec.ofNat 64 k + BitVec.ofNat 64 i - b).toNat < n
-  rw [addr_add, BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
-  exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) h
-
-theorem inRange_off0 (b : BitVec 64) {i n : Nat} (h : i < n) : InRange b n (b + BitVec.ofNat 64 i) := by
-  have := inRange_off b (k := 0) (i := i) (n := n) (by omega)
-  rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
-
-theorem Apart.symm' {a b : BitVec 64} {n m : Nat} (h : Apart a n b m) : Apart b m a n := by
-  unfold Apart at *; omega
-
-/-- Two ranges apart, neither wrapping, share no byte. -/
-theorem not_both {a b x : BitVec 64} {n m : Nat} (hap : Apart a n b m) (ha : NoWrap a n) (hb : NoWrap b m)
-    (h1 : InRange a n x) : ¬InRange b m x := by
-  intro h2
-  unfold NoWrap at ha hb
-  unfold Apart at hap
-  rw [inRange_iff ha] at h1
-  rw [inRange_iff hb] at h2
-  omega
-
 /-! ## The builder's regions -/
 
 namespace Call
@@ -125,8 +102,8 @@ theorem offStack {r : BitVec 64 × Nat} (hr : r ∈ c.rs) : NoWrap r.1 r.2 ∧ �
   have hs := hp.stackOk
   unfold scratch at h2
   have hS : (rspOf c.m0 - BitVec.ofNat 64 c.S).toNat + (c.S + 8) ≤ 2 ^ 64 := by
-    rw [ProverAsm.Bus.X64.Coarsen.rsp_sub hs.1]; have := hs.1; have := hs.2.1; omega
-  have := not_both hap hnw hS h1
+    rw [toNat_sub_ofNat hs.1]; have := hs.1; have := hs.2.1; omega
+  have := not_inRange_of_apart' hap hnw hS h1
   apply this
   unfold InRange at h2 ⊢
   omega
@@ -175,8 +152,8 @@ theorem ro_kept {h : Nat} (hN : c.N = 2 ^ h) {stc : Builder}
     obtain ⟨hnw, hsc⟩ := hp.offStack hr
     rcases hw with hw | hw | ⟨j, hj, hw⟩
     · exact hsc x hin hw
-    · exact not_both hapn hnw hnwn hin (hp.slot_in hN hst hw)
-    · exact not_both (haps j hj (hne j hj)) hnw (hp.offStack (mem _ (hctr j hj))).1 hin hw
+    · exact not_inRange_of_apart' hapn hnw hnwn hin (hp.slot_in hN hst hw)
+    · exact not_inRange_of_apart' (haps j hj (hne j hj)) hnw (hp.offStack (mem _ (hctr j hj))).1 hin hw
   rcases hx with hx | hx | ⟨f, n, he, hx⟩
   · refine key _ _ (by rw [Call.rs_eq]; exact List.mem_cons_self) hx (hpnp _ List.mem_cons_self)
       (fun j hj _ => hpnp _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (hctr j hj)))) fun j hj he' => ?_
@@ -187,7 +164,7 @@ theorem ro_kept {h : Nat} (hN : c.N = 2 ^ h) {stc : Builder}
       simp only [builderBytes] at this hx
       omega
   · refine key _ _ (by rw [Call.rs_eq]; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)) hx
-      (Apart.symm' (hnpr _ List.mem_cons_self)) (fun j hj _ => hupr _ (hctr j hj)) fun j hj he' => ?_
+      (Apart.symm (hnpr _ List.mem_cons_self)) (fun j hj _ => hupr _ (hctr j hj)) fun j hj he' => ?_
     have := hupr _ (hctr j hj)
     rw [← he'] at this
     simp only at this
@@ -195,9 +172,9 @@ theorem ro_kept {h : Nat} (hN : c.N = 2 ^ h) {stc : Builder}
     unfold InRange at hx
     omega
   · have hr := hfp f n he
-    refine key _ _ (mem _ hr) hx (Apart.symm' (hnpr _ (List.mem_cons_of_mem _ hr))) (fun j hj hne => ?_) fun j hj he' => ?_
+    refine key _ _ (mem _ hr) hx (Apart.symm (hnpr _ (List.mem_cons_of_mem _ hr))) (fun j hj hne => ?_) fun j hj he' => ?_
     · have hpa := List.pairwise_append.mp hrest
-      exact Apart.symm' (hpa.2.2 _ (List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩) _ (hfpl f n he))
+      exact Apart.symm (hpa.2.2 _ (List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩) _ (hfpl f n he))
     · -- the flags are not a counters' box: they are apart from each, and nonempty
       have hpa := List.pairwise_append.mp hrest
       have := hpa.2.2 _ (List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩) _ (hfpl f n he)
@@ -228,12 +205,12 @@ theorem builderAt_of {h : Nat} (hN : c.N = 2 ^ h) {stc : Builder} {d : MachineDa
     refine ⟨u8 (by decide) hrb, ?_⟩
     split at hif
     · rw [ite_eq_left (by assumption)]
-      refine ⟨usize_tr hR hif.1 fun i hi => .inl (inRange_off0 c.p (by simp [builderBytes]; omega)),
+      refine ⟨usize_tr hR hif.1 fun i hi => .inl (inRange_add c.p (by simp [builderBytes]; omega)),
         bytes_tr hR hif.2 fun i hi => c.ro_p ?_⟩
       rw [length_stateBytes] at *
       simp only [builderBytes]; omega
     · rw [ite_eq_right (by assumption)]
-      refine ⟨usize_tr hR hif.1 fun i hi => .inl (inRange_off0 c.p (by simp [builderBytes]; omega)),
+      refine ⟨usize_tr hR hif.1 fun i hi => .inl (inRange_add c.p (by simp [builderBytes]; omega)),
         u8 (by decide) hif.2.1, bytes_tr hR hif.2.2 fun i hi => c.ro_p ?_⟩
       rw [length_stateBytes] at *
       simp only [builderBytes]; omega

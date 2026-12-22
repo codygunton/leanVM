@@ -18,7 +18,6 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Keccak
 open ProverAsm.Model.Merkle ProverAsm.Model.Merkle.Builder ProverAsm.Contract.Commit.Merkle
-open ProverAsm.Bus.X64.Coarsen (rsp_sub)
 
 @[expose] public section
 
@@ -49,8 +48,8 @@ theorem not_scratch {x : BitVec 64} {n i : Nat} (hnw : NoWrap x n)
     ¬scratch c.m0 c.S (x + BitVec.ofNat 64 i) := by
   obtain ⟨hs1, hs2, -⟩ := hp.stackOk
   unfold scratch
-  refine fun h => not_both hap hnw ?_ (inRange_off0 x hi) ?_
-  · unfold NoWrap; rw [rsp_sub hs1]; omega
+  refine fun h => not_inRange_of_apart' hap hnw ?_ (inRange_add x hi) ?_
+  · unfold NoWrap; rw [toNat_sub_ofNat hs1]; omega
   · unfold InRange at h ⊢; omega
 
 /-- A table's byte is the entry's. -/
@@ -61,37 +60,7 @@ theorem table_keep {stc : Builder} (hst : ∃ nodes units, stc = { c.st with nod
       c.m0.dmem.get? ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i) := by
   obtain ⟨-, ⟨-, hnw, hap⟩, -⟩ := hp.tables t ht
   refine hp.fr_keep hst hN hF (hp.not_scratch hnw hap hi) fun r hr hin => ?_
-  exact not_both (hp.apartTables r hr t ht) (hp.offRs r hr).1 hnw hin (inRange_off0 _ hi)
-
-/-- The callee's stack: below the frame, inside `complete`'s. -/
-theorem callee_apart {d : MachineData} (hrsp : rspOf d = rspOf c.m0 - BitVec.ofNat 64 fsz) {x : BitVec 64}
-    {n : Nat} (hap : Apart x n (rspOf c.m0 - BitVec.ofNat 64 c.S) (c.S + 8)) :
-    Apart x n (stackOf d (hashManyStack c.S0)) (hashManyStack c.S0 + 8) := by
-  obtain ⟨hs1, hs2, -⟩ := hp.stackOk
-  have := hp.stack
-  have hf : fsz = 112 := rfl
-  have hd : (rspOf d).toNat = (rspOf c.m0).toNat - fsz := by rw [hrsp, rsp_sub (by omega)]
-  unfold Apart stackOf at *
-  rw [rsp_sub (by omega), hd]
-  rw [rsp_sub hs1] at hap
-  omega
-
-/-- **`hash_many_from_state_uninit`'s stack**, from the frame's base. -/
-theorem callee_stack {d : MachineData} (hk : Kept c.m0.dmem d.dmem)
-    (hrsp : rspOf d = rspOf c.m0 - BitVec.ofNat 64 fsz) : StackOk d (hashManyStack c.S0) := by
-  obtain ⟨hs1, hs2, hs3⟩ := hp.stackOk
-  have := hp.stack
-  have hf : fsz = 112 := rfl
-  have hd : (rspOf d).toNat = (rspOf c.m0).toNat - fsz := by rw [hrsp, rsp_sub (by omega)]
-  refine ⟨by omega, by omega, fun i hi => hk _ ?_⟩
-  have e : rspOf d - BitVec.ofNat 64 (hashManyStack c.S0) + BitVec.ofNat 64 i =
-      rspOf c.m0 - BitVec.ofNat 64 c.S + BitVec.ofNat 64 (c.S - fsz - hashManyStack c.S0 + i) := by
-    apply BitVec.eq_of_toNat_eq
-    rw [toNat_add_ofNat _ _ (by rw [rsp_sub (by omega)]; omega), rsp_sub (by omega),
-      toNat_add_ofNat _ _ (by rw [rsp_sub hs1]; omega), rsp_sub hs1]
-    omega
-  rw [e]
-  exact hs3 _ (by omega)
+  exact not_inRange_of_apart' (hp.apartTables r hr t ht) (hp.offRs r hr).1 hnw hin (inRange_add _ hi)
 
 /-- The nodes' buffer's facts. -/
 theorem np_facts : NoWrap c.np (32 * c.len) ∧ Apart c.np (32 * c.len) (rspOf c.m0 - BitVec.ofNat 64 c.S) (c.S + 8) ∧
@@ -136,19 +105,6 @@ theorem slots_in {h : Nat} (hN : c.N = 2 ^ h) {j i q : Nat} (hc : c.cut ≤ j) (
   rw [inRange_iff hnw]
   omega
 
-/-- The callee's stack is `complete`'s, below the frame. -/
-theorem callee_in {d : MachineData} (hrsp : rspOf d = rspOf c.m0 - BitVec.ofNat 64 fsz) {a : BitVec 64}
-    (ha : InRange (stackOf d (hashManyStack c.S0)) (hashManyStack c.S0) a) :
-    InRange (rspOf c.m0 - BitVec.ofNat 64 c.S) (c.S - fsz) a := by
-  obtain ⟨hs1, hs2, -⟩ := hp.stackOk
-  have := hp.stack
-  have hf : fsz = 112 := rfl
-  have hd : (rspOf d).toNat = (rspOf c.m0).toNat - fsz := by rw [hrsp, rsp_sub (by omega)]
-  unfold stackOf at ha
-  rw [inRange_iff (by rw [rsp_sub (by omega), hd]; omega), rsp_sub (by omega), hd] at ha
-  rw [inRange_iff (by rw [rsp_sub hs1]; omega), rsp_sub hs1]
-  omega
-
 /-- **`hash_many_from_state_uninit`'s precondition** on `m` nodes of level `j` from `f`, into their
 parents' slots, `ZERO_STATE` the state. -/
 theorem call_pre {h : Nat} (hN : c.N = 2 ^ h) {stc : Builder} (hst : ∃ nodes units, stc = { c.st with nodes, units })
@@ -181,11 +137,13 @@ theorem call_pre {h : Nat} (hN : c.N = 2 ^ h) {stc : Builder} (hst : ∃ nodes u
   obtain ⟨-, ⟨zmap, znw, zap⟩, -⟩ := hp.tables _ hz
   have hNB := hp.nodesBound
   have hnb : 32 * c.len < 2 ^ 63 := hNB
-  refine ⟨hdf, hp.callee_stack hk hrsp, fun t ht => ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨hdf, callee_stackOk hp.stackOk hp.stack hrsp hk, fun t ht => ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
+    ?_⟩
   · -- the tables, as at the entry
     have ht' : t ∈ absorbTables := List.mem_cons_of_mem _ ht
     obtain ⟨tb, ⟨tmap, tnw, tap⟩, tal⟩ := hp.tables t ht'
-    refine ⟨fun i hi => ?_, ⟨fun i hi => hk _ (tmap i hi), tnw, hp.callee_apart hrsp tap⟩, tal⟩
+    refine ⟨fun i hi => ?_, ⟨fun i hi => hk _ (tmap i hi), tnw, callee_apart hp.stackOk hp.stack hrsp tap⟩,
+      tal⟩
     rw [hp.table_keep hst hN hF ht' hi]
     exact tb i hi
   · show (reg d .r9).toNat % 32 = 0
@@ -196,13 +154,13 @@ theorem call_pre {h : Nat} (hN : c.N = 2 ^ h) {stc : Builder} (hst : ∃ nodes u
     rw [hrsi, hr9, hrdx]; omega
   · show BufAt d _ (reg d .rdi) (reg d .rsi).toNat
     rw [hrdi, hrsi]
-    exact ⟨fun i hi => hk _ (dmap i hi), dnw, hp.callee_apart hrsp dap⟩
+    exact ⟨fun i hi => hk _ (dmap i hi), dnw, callee_apart hp.stackOk hp.stack hrsp dap⟩
   · show BufAt d _ (reg d .rcx) 200
     rw [hrcx]
-    exact ⟨fun i hi => hk _ (zmap i hi), znw, hp.callee_apart hrsp zap⟩
+    exact ⟨fun i hi => hk _ (zmap i hi), znw, callee_apart hp.stackOk hp.stack hrsp zap⟩
   · show BufAt d _ (reg d .r8) (reg d .r9).toNat
     rw [hr8, hr9]
-    exact ⟨fun i hi => hk _ (omap i hi), onw, hp.callee_apart hrsp oap⟩
+    exact ⟨fun i hi => hk _ (omap i hi), onw, callee_apart hp.stackOk hp.stack hrsp oap⟩
   · show Apart (reg d .r8) (reg d .r9).toNat (reg d .rdi) (reg d .rsi).toNat
     rw [hr8, hr9, hrdi, hrsi]
     unfold Apart
@@ -220,9 +178,9 @@ theorem call_pre {h : Nat} (hN : c.N = 2 ^ h) {stc : Builder} (hst : ∃ nodes u
     · obtain rfl : l = "memcpy" := by simpa using hl
       obtain ⟨-, snw, sap, sar⟩ := hg.1 _ hl
       exact hp.fr_keep hst hN hF (hp.not_scratch snw sap hi) fun r hr hin =>
-        not_both (sar r hr) snw (hp.offRs r hr).1 (inRange_off0 _ hi) hin
+        not_inRange_of_apart' (sar r hr) snw (hp.offRs r hr).1 (inRange_add _ hi) hin
     · obtain rfl : l = "memcpy" := by simpa using hl
-      exact hp.callee_apart hrsp (hg.1 _ hl).2.2.1
+      exact callee_apart hp.stackOk hp.stack hrsp (hg.1 _ hl).2.2.1
     · obtain rfl : l = "memcpy" := by simpa using hl
       obtain rfl : a = _ := by simpa using ha
       exact og

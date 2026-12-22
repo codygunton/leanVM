@@ -23,7 +23,7 @@ open ProverAsm.Model.Merkle ProverAsm.Model.Merkle.Builder ProverAsm.Contract.Co
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open ProverX64V3Clmul.Commit.MerkleBuilderComplete
 open ProverAsm.Commit.X64.Finish (shift_pow)
-open ProverAsm.Bus.X64.Coarsen (rsp_sub df_leaf)
+open ProverAsm.Bus.X64.Coarsen (df_leaf)
 
 set_option Elab.async false
 
@@ -138,7 +138,7 @@ theorem ctr : ∀ a, c.Ctr a → ¬scratch c.m0 c.S a ∧ ¬InRange c.np (32 * c
     List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩))
   have hr' : (c.ups.getD j 0, 8 * unitCount c.st j) ∈ c.rs := by
     rw [Call.rs_eq]; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hr)
-  exact not_both (hp.pw'.2.1 _ hr) (hp.np_facts.1) (hp.offStack hr').1 hin hc
+  exact not_inRange_of_apart' (hp.pw'.2.1 _ hr) (hp.np_facts.1) (hp.offStack hr').1 hin hc
 
 end Pre
 
@@ -229,7 +229,7 @@ theorem c10_step (hk : Placed code k) (hp : Pre c) (hHM : HashManySpec c.S0) {g 
   have hpre := hp.call_pre hN hst hF1 hk1 hdf1 hrsp (j := L + t) (by omega) hj1 hmev hm0 hfm' hrdi hrsi hrdx
     hrcx hr8 hr9
   have hstk : ∀ a, InRange (stackOf s.data (hashManyStack c.S0)) (hashManyStack c.S0) a →
-      InRange (rspOf c.m0 - BitVec.ofNat 64 c.S) (c.S - fsz) a := fun a h => hp.callee_in hrsp h
+      InRange (rspOf c.m0 - BitVec.ofNat 64 c.S) (c.S - fsz) a := fun a h => callee_in hp.stackOk hp.stack hrsp h
   -- The parents' slots, in the buffer.
   have hOin : ∀ a, InRange (c.nodeAddr (L + t + 1) ((F >>> t) / 2)) (32 * ((n >>> t) / 2)) a →
       InRange c.np (32 * c.len) a := fun a ha =>
@@ -257,7 +257,7 @@ theorem c10_step (hk : Placed code k) (hp : Pre c) (hHM : HashManySpec c.S0) {g 
     intro r b nn hr i hi hrc
     obtain ⟨hs1, hs2, -⟩ := hp.stackOk
     have hstn : NoWrap (rspOf c.m0 - BitVec.ofNat 64 c.S) (c.S + 8) := by
-      unfold NoWrap; rw [rsp_sub hs1]; omega
+      unfold NoWrap; rw [toNat_sub_ofNat hs1]; omega
     have hnpS := hp.np_facts.2.1
     have hreg : (c10.envAt k g st.data).regions = [(g 17, fsz + 8), (g 5, 328)] := rfl
     rw [hreg] at hr
@@ -268,13 +268,13 @@ theorem c10_step (hk : Placed code k) (hp : Pre c) (hHM : HashManySpec c.S0) {g 
     · simp only [List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hr
       obtain ⟨rfl, rfl⟩ := hr
       have hx : (g 17 + BitVec.ofNat 64 i).toNat = (rspOf c.m0).toNat - fsz + i := by
-        rw [h17, toNat_add_ofNat _ _ (by rw [rsp_sub (by omega)]; omega), rsp_sub (by omega)]
+        rw [h17, toNat_add_ofNat _ _ (by rw [toNat_sub_ofNat (by omega)]; omega), toNat_sub_ofNat (by omega)]
       rcases hrc with h | h
-      · refine not_both hnpS hnw hstn (hOin _ h) ?_
-        rw [inRange_iff hstn, rsp_sub hs1, hx]
+      · refine not_inRange_of_apart' hnpS hnw hstn (hOin _ h) ?_
+        rw [inRange_iff hstn, toNat_sub_ofNat hs1, hx]
         omega
       · have h' := hstk _ h
-        rw [inRange_iff (by rw [rsp_sub hs1]; omega), rsp_sub hs1, hx] at h'
+        rw [inRange_iff (by rw [toNat_sub_ofNat hs1]; omega), toNat_sub_ofNat hs1, hx] at h'
         omega
     · simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hr
       obtain ⟨rfl, rfl⟩ := hr
@@ -283,9 +283,9 @@ theorem c10_step (hk : Placed code k) (hp : Pre c) (hHM : HashManySpec c.S0) {g 
       have hpr : (c.p, builderBytes) ∈ c.rs := by rw [Call.rs_eq]; simp
       obtain ⟨hpnw, hpS⟩ := hp.offRs _ hpr
       rcases hrc with h | h
-      · exact not_both (hp.pw'.1 _ List.mem_cons_self) hpnw hnw (inRange_off0 c.p (n := builderBytes) hi) (hOin _ h)
+      · exact not_inRange_of_apart' (hp.pw'.1 _ List.mem_cons_self) hpnw hnw (inRange_add c.p (n := builderBytes) hi) (hOin _ h)
       · have h' := hstk _ h
-        refine not_both hpS hpnw hstn (inRange_off0 c.p (n := builderBytes) hi) ?_
+        refine not_inRange_of_apart' hpS hpnw hstn (inRange_add c.p (n := builderBytes) hi) ?_
         unfold InRange at h' ⊢
         omega
     · simp at hr

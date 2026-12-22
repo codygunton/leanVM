@@ -21,7 +21,7 @@ open ProverAsm.Model.Merkle ProverAsm.Model.Merkle.Builder ProverAsm.Contract.Co
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open ProverX64V3Clmul.Commit.MerkleBuilderComplete
 open ProverAsm.Commit.X64.Absorb (div32_apply div64_apply low32_ne ofNat_ne)
-open ProverAsm.Bus.X64.Coarsen (df_leaf rsp_sub)
+open ProverAsm.Bus.X64.Coarsen (df_leaf)
 
 set_option Elab.async false
 
@@ -172,8 +172,8 @@ theorem c12_step (hk : Placed code k) (hp : Pre c) {g : Nat → BitVec 64} {st :
           exact hA.fixed.base_eq
         rw [g36, h17]
         unfold Apart at uap ⊢
-        rw [rsp_sub hs1] at uap
-        rw [rsp_sub (by omega), hb16]
+        rw [toNat_sub_ofNat hs1] at uap
+        rw [toNat_sub_ofNat (by omega), hb16]
         omega
       · exact absurd hro (by decide)
       · rcases r2 with _ | r2

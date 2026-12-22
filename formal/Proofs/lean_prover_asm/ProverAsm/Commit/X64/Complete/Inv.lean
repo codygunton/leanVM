@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.Complete.Post
-public import ProverAsm.Commit.X64.Complete.Arith
+public import ProverAsm.Commit.X64.Arith
 public import ProverAsm.Bus.X64.Coarsen.Kit
 
 /-!
@@ -25,7 +25,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Model.Merkle ProverAsm.Model.Merkle.Builder ProverAsm.Contract.Commit.Merkle
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open ProverAsm.Bus.X64.Coarsen (rsp_sub wfro_of)
+open ProverAsm.Bus.X64.Coarsen (wfro_of)
 
 set_option Elab.async false
 
@@ -153,7 +153,7 @@ theorem frame_toNat {i : Nat} (hi : i < fsz + 8) :
     (rspOf c.m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 i).toNat = (rspOf c.m0).toNat - fsz + i := by
   obtain ⟨hS0, hS1⟩ := hp.stack_facts
   have := hp.stack
-  rw [toNat_add_ofNat _ _ (by rw [rsp_sub (by omega)]; omega), rsp_sub (by omega)]
+  rw [toNat_add_ofNat _ _ (by rw [toNat_sub_ofNat (by omega)]; omega), toNat_sub_ofNat (by omega)]
 
 /-- The builder's buffers are off the stack. -/
 theorem x_off {a : BitVec 64} (ha : c.X a) :
@@ -174,8 +174,8 @@ theorem x_off {a : BitVec 64} (ha : c.X a) :
   intro hs
   obtain ⟨hS0, hS1⟩ := hp.stack_facts
   have hS : (rspOf c.m0 - BitVec.ofNat 64 c.S).toNat + (c.S + 8) ≤ 2 ^ 64 := by
-    rw [rsp_sub hS0]; omega
-  exact not_both hap hnw hS hin hs
+    rw [toNat_sub_ofNat hS0]; omega
+  exact not_inRange_of_apart' hap hnw hS hin hs
 
 /-- The outer memory is the stack below the frame or the builder's buffers: not the frame, not the
 builder. -/
@@ -184,7 +184,7 @@ theorem out_cases {a : BitVec 64} (h : c.Out a) :
   obtain ⟨hS0, hS1⟩ := hp.stack_facts
   have := hp.stack
   refine h.imp (fun h => ?_) id
-  rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0] at h
+  rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0] at h
   omega
 
 /-- A node slot of a state of the call is in the nodes' buffer, off the stack. -/
@@ -212,7 +212,7 @@ theorem mem_tr {h : Nat} (hN : c.N = 2 ^ h) {stc : Builder} {d d' : MachineData}
     · exact hj
     · exact hi
     · rw [hv]; rfl
-    · exact inRange_off0 _ (by rwa [ProverAsm.Commit.X64.Finish.length_digestBytes] at ht)
+    · exact inRange_add _ (by rwa [ProverAsm.Commit.X64.Finish.length_digestBytes] at ht)
   · rw [hs _ (hp.ctr_off (Call.ctr_byte hj hu (by simpa [NativeRustc.length_wordBytes] using ht)))]
     exact (hUA j hj u hu).2 t ht
 
@@ -238,8 +238,8 @@ theorem entry_facts :
   intro rs
   obtain ⟨hS0, hS1⟩ := hp.stack_facts
   have hst := hp.stack
-  have hlo := rsp_sub (x := rspOf c.m0) hS0
-  have hf := rsp_sub (x := rspOf c.m0) (n := fsz) (by omega)
+  have hlo := toNat_sub_ofNat (x := rspOf c.m0) hS0
+  have hf := toNat_sub_ofNat (x := rspOf c.m0) (n := fsz) (by omega)
   have hpr : (c.p, builderBytes) ∈ c.rs := by rw [Call.rs_eq]; simp
   obtain ⟨hnwp, happ⟩ := hp.offRs _ hpr
   unfold Apart at happ
@@ -261,7 +261,7 @@ theorem entry_facts :
       · apply hp.x_off h
         rw [inRange_iff (by rw [hlo]; omega), hlo, hp.frame_toNat hi]
         omega
-    · have hx : InRange c.p builderBytes (c.p + BitVec.ofNat 64 i) := inRange_off0 _ hi
+    · have hx : InRange c.p builderBytes (c.p + BitVec.ofNat 64 i) := inRange_add _ hi
       rcases hp.out_cases hout with h | ⟨r, hr, hin⟩
       · rw [toNat_add_ofNat _ _ (by omega)] at h; omega
       · -- the builder is apart from its buffers
@@ -274,7 +274,7 @@ theorem entry_facts :
           · simp
           exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_left _ hr))
         have hnr := (hp.offStack (r := r) (by rw [Call.rs_eq]; exact List.mem_cons_of_mem _ hr')).1
-        exact not_both (hpnp r hr') (by unfold NoWrap; omega) hnr hx hin
+        exact not_inRange_of_apart' (hpnp r hr') (by unfold NoWrap; omega) hnr hx hin
   · simp only [rs, List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false, forall_eq, Apart,
       List.Pairwise.nil, and_true]
     rw [hf]
@@ -312,9 +312,9 @@ theorem frame_leaf {c' : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop
     rw [← hA.fixed.base, BitVec.add_sub_cancel]
   obtain ⟨hS0, hS1⟩ := hp.stack_facts
   have := hp.stack
-  rw [h17, rsp_sub (by omega)] at h1 h2
+  rw [h17, toNat_sub_ofNat (by omega)] at h1 h2
   unfold scratch
-  rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+  rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0]
   simp only at h1 h2
   omega
 

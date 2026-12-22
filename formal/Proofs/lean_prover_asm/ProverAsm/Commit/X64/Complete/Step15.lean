@@ -21,17 +21,11 @@ open ProverAsm.Model.Merkle ProverAsm.Model.Merkle.Builder ProverAsm.Contract.Co
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open ProverX64V3Clmul.Commit.MerkleBuilderComplete
 open ProverAsm.Commit.X64.Absorb (mul_apply_toNat)
-open ProverAsm.Bus.X64.Coarsen (load_usize df_leaf rsp_sub bytes_of_usizeAt)
+open ProverAsm.Bus.X64.Coarsen (load_usize df_leaf bytes_of_usizeAt)
 
 set_option Elab.async false
 
 @[expose] public section
-
-/-- Ranges inside ranges apart are apart. -/
-theorem Apart.sub {a b a' b' : BitVec 64} {n m n' m' : Nat} (h : Apart a n b m) (h1 : a.toNat ≤ a'.toNat)
-    (h2 : a'.toNat + n' ≤ a.toNat + n) (h3 : b.toNat ≤ b'.toNat) (h4 : b'.toNat + m' ≤ b.toNat + m) :
-    Apart a' n' b' m' := by
-  unfold Apart at *; omega
 
 /-- A counter's byte is a byte of the builder's buffers. -/
 theorem Call.ctr_X {c : Call} {a : BitVec 64} (h : c.Ctr a) : c.X a := by
@@ -64,16 +58,16 @@ theorem ctr_facts {L u : Nat} (hL : L < c.ups.length) (hu : u < unitCount c.st L
     rw [Call.rs_eq]; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hr))
   obtain ⟨hnw, hap⟩ := hp.offRs _ hrs
   obtain ⟨hpb, -, hupb, -⟩ := hp.pw'
-  have hp1 := Apart.symm' (hpb _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hr)))
-  have hu1 := Apart.symm' (hupb _ hr)
+  have hp1 := Apart.symm (hpb _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hr)))
+  have hu1 := Apart.symm (hupb _ hr)
   dsimp only at hap hp1 hu1
   have hnw' : (c.ups.getD L 0).toNat + 8 * unitCount c.st L ≤ 2 ^ 64 := hnw
   have ht : (off (c.ups.getD L 0) (8 * u)).toNat = (c.ups.getD L 0).toNat + 8 * u :=
     toNat_add_ofNat _ _ (by omega)
   refine ⟨ht, by unfold NoWrap; omega, ?_, ?_, ?_, hnw'⟩
-  · exact Apart.sub hap (by rw [ht]; omega) (by rw [ht]; omega) (Nat.le_refl _) (Nat.le_refl _)
-  · exact Apart.sub hp1 (by rw [ht]; omega) (by rw [ht]; omega) (Nat.le_refl _) (Nat.le_refl _)
-  · exact Apart.sub hu1 (by rw [ht]; omega) (by rw [ht]; omega) (Nat.le_refl _) (Nat.le_refl _)
+  · exact Apart.sub hap (by rw [ht]; omega) (by rw [ht]; omega)
+  · exact Apart.sub hp1 (by rw [ht]; omega) (by rw [ht]; omega)
+  · exact Apart.sub hu1 (by rw [ht]; omega) (by rw [ht]; omega)
 
 /-- A byte of unit `u`'s counter at level `L` is a counter's byte. -/
 theorem ctr_in {L u : Nat} (hL : L < c.ups.length) (hu : u < unitCount c.st L) {a : BitVec 64}
@@ -163,10 +157,10 @@ theorem c15_step (hk : Placed code k) (hp : Pre c) {g : Nat → BitVec 64} {st :
         obtain ⟨hs1, hs2, -⟩ := hp.stackOk
         have := hp.stack
         have hf : fsz = 112 := rfl
-        have e1 := rsp_sub (x := rspOf c.m0) hs1
-        have e2 := rsp_sub (x := rspOf c.m0) (n := fsz) (by omega)
+        have e1 := toNat_sub_ofNat (x := rspOf c.m0) hs1
+        have e2 := toNat_sub_ofNat (x := rspOf c.m0) (n := fsz) (by omega)
         rw [h17]
-        refine Apart.sub hapS (Nat.le_refl _) (Nat.le_refl _) ?_ ?_ <;> omega
+        exact (Apart.sub hapS.symm (by omega) (by omega)).symm
       · simp only [cX, rs2, List.cons_append, List.getElem?_cons_succ, List.getElem?_cons_zero,
           Option.map_some, Option.some.injEq, Prod.mk.injEq] at hr2'
         obtain ⟨rfl, rfl⟩ := hr2'
@@ -175,8 +169,9 @@ theorem c15_step (hk : Placed code k) (hp : Pre c) {g : Nat → BitVec 64} {st :
       · simp only [cX, rs2, List.cons_append, List.getElem?_cons_succ] at hr2'
         obtain ⟨rfl, rfl⟩ := hr2'
         rw [show gOf σ15 (c15.envAt k g st.data) 36 = g 36 from rfl, h36]
-        refine Apart.sub hapU (Nat.le_refl _) (Nat.le_refl _) ?_ ?_ <;>
-          rw [toNat_add_ofNat _ _ (by omega)] <;> omega
+        have : (off c.up (16 * (g 24).toNat)).toNat = c.up.toNat + 16 * (g 24).toNat :=
+          toNat_add_ofNat _ _ (by omega)
+        exact (Apart.sub hapU.symm (by omega) (by omega)).symm
       · rcases r2 with _ | r2
         · exact absurd rfl hne
         · simp [cX, rs2] at hr2'

@@ -103,10 +103,6 @@ theorem slot_toNat (hN : c.N = 2 ^ h) (hnw : NoWrap c.np (32 * c.len)) {j i s : 
   unfold NoWrap at hnw
   rw [toNat_add_ofNat _ _ (by rw [nodeAddr_toNat hN hnw hc hj hi]; omega), nodeAddr_toNat hN hnw hc hj hi]
 
-/-- `InRange` of a range that does not wrap, by `toNat`s. -/
-theorem inRange_toNat {b a : BitVec 64} {n : Nat} (hb : b.toNat + n ≤ 2 ^ 64) :
-    InRange b n a ↔ b.toNat ≤ a.toNat ∧ a.toNat < b.toNat + n := inRange_iff hb
-
 /-- The climbed state's fields but its nodes are the call's. -/
 theorem climbLevel_shape {stc : Builder} (hst : ∃ nodes units, stc = { c.st with nodes, units }) (j f m : Nat) :
     ∃ nodes units, stc.climbLevel keccakF1600 j f m = { c.st with nodes, units } := by
@@ -131,7 +127,7 @@ theorem out_slot (hN : c.N = 2 ^ h) (hnw : NoWrap c.np (32 * c.len)) {st' : Buil
   have hidx : ∀ x, idx c.N c.cut (j + 1) x = flatStart c.N (j + 1) - flatStart c.N c.cut + x := fun _ => rfl
   rw [hidx] at hlast hO
   unfold NoWrap at hnw
-  rw [inRange_toNat (by rw [hO]; omega), hO] at ha
+  rw [inRange_iff (by rw [hO]; omega), hO] at ha
   have hlog : Nat.log2 c.N = h := by rw [hN, Nat.log2_two_pow]
   refine ⟨j + 1, f / 2 + (a.toNat - (c.nodeAddr (j + 1) (f / 2)).toNat) / 32, hc.trans (by omega),
     by simp only [hlog]; omega, ?_, hw _ (by omega) ?_, ?_⟩
@@ -145,7 +141,7 @@ theorem out_slot (hN : c.N = 2 ^ h) (hnw : NoWrap c.np (32 * c.len)) {st' : Buil
       (i := f / 2 + (a.toNat - (c.nodeAddr (j + 1) (f / 2)).toNat) / 32) (by rw [hO]; omega)
     rw [hidx, hO] at hs
     show InRange (c.nodeAddr (j + 1) _) 32 a
-    rw [hO, inRange_toNat (by rw [hs]; omega), hs]
+    rw [hO, inRange_iff (by rw [hs]; omega), hs]
     omega
 
 /-- A counter's byte is a byte of the counters' regions. -/
@@ -199,8 +195,8 @@ theorem climb_mem (hN : c.N = 2 ^ h) (hnw : NoWrap c.np (32 * c.len))
   have hOin : ∀ a, InRange (c.nodeAddr (j + 1) (f / 2)) (32 * (m / 2)) a → InRange c.np (32 * c.len) a := by
     intro a ha
     unfold NoWrap at hnw
-    rw [inRange_toNat hOn, hO] at ha
-    rw [inRange_toNat hnw]
+    rw [inRange_iff hOn, hO] at ha
+    rw [inRange_iff hnw]
     rw [hidx] at hlast
     rw [hidx] at ha
     omega
@@ -210,7 +206,7 @@ theorem climb_mem (hN : c.N = 2 ^ h) (hnw : NoWrap c.np (32 * c.len))
       d'.dmem.get? (c.nodeAddr j' i' + BitVec.ofNat 64 s) = d.dmem.get? (c.nodeAddr j' i' + BitVec.ofNat 64 s) := by
     intro j' i' s hc' hj' hi' hs hne
     refine hsame _ fun hx => hx.elim (fun hx => ?_) fun hx => hnps _ ?_ hx
-    · rw [inRange_toNat hOn, hO, slot_toNat hN hnw hc' hj' hi' hs] at hx
+    · rw [inRange_iff hOn, hO, slot_toNat hN hnw hc' hj' hi' hs] at hx
       rcases Nat.lt_trichotomy j' (j + 1) with hlt | heq | hgt
       · have := idx_lt_of_lt (i' := f / 2) hN hc' hlt (by omega) hi'
         omega
@@ -222,7 +218,7 @@ theorem climb_mem (hN : c.N = 2 ^ h) (hnw : NoWrap c.np (32 * c.len))
         unfold idx at this hx
         omega
     · unfold NoWrap at hnw
-      rw [inRange_toNat hnw, slot_toNat hN hnw hc' hj' hi' hs]
+      rw [inRange_iff hnw, slot_toNat hN hnw hc' hj' hi' hs]
       have := idx_lt_len hN hc' hj' hi'
       omega
   refine ⟨⟨hst', fun j' i' v hc' hj' hi' hv => ?_, fun j' hj' u hu => ?_⟩, fun a ha => ?_, hpar'⟩

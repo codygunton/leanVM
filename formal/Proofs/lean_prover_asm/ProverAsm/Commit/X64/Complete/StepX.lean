@@ -21,7 +21,7 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Model.Merkle ProverAsm.Model.Merkle.Builder ProverAsm.Contract.Commit.Merkle
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open ProverX64V3Clmul.Commit.MerkleBuilderComplete
-open ProverAsm.Bus.X64.Coarsen (load_usize df_leaf rsp_sub usizeAt_of_bytes word_at)
+open ProverAsm.Bus.X64.Coarsen (load_usize df_leaf usizeAt_of_bytes word_at)
 
 set_option Elab.async false
 
@@ -90,7 +90,7 @@ theorem boxes_apart {j L : Nat} (hj : j < c.ups.length) (hL : L < c.ups.length) 
   · have := hpa j L (by simpa using hj) (by simpa using hL) hlt
     simp only [List.getElem_range] at this
     exact this
-  · have := Apart.symm' (hpa L j (by simpa using hL) (by simpa using hj) hlt)
+  · have := Apart.symm (hpa L j (by simpa using hL) (by simpa using hj) hlt)
     simp only [List.getElem_range] at this
     exact this
 
@@ -113,7 +113,7 @@ theorem xadd_mem {h : Nat} (hN : c.N = 2 ^ h) {stc : Builder} {d d' : MachineDat
   · refine bytes_tr hR (hNA j i w hc hj hi hw) fun t ht' => ?_
     have hnp := hp.slot_in hN ⟨nd, us, rfl⟩ (x := c.nodeAddr j i + BitVec.ofNat 64 t)
       ⟨j, i, hc, hj, hi, by rw [hw]; rfl,
-        inRange_off0 _ (by rwa [ProverAsm.Commit.X64.Finish.length_digestBytes] at ht')⟩
+        inRange_add _ (by rwa [ProverAsm.Commit.X64.Finish.length_digestBytes] at ht')⟩
     exact ⟨hp.nps _ hnp, fun h' => (hp.ctr _ (hp.ctr_in hL hu h')).2 hnp⟩
   · by_cases hq : j = L ∧ w = u
     · obtain ⟨rfl, rfl⟩ := hq
@@ -168,10 +168,10 @@ theorem Pre.frame_leafX (hp : Pre c) {P : (Nat → BitVec 64) → MachineData �
       rw [← hA.fixed.base, BitVec.add_sub_cancel]
     obtain ⟨hS0, hS1⟩ := hp.stack_facts
     have := hp.stack
-    rw [h17, rsp_sub (by omega)] at h1 h2
+    rw [h17, toNat_sub_ofNat (by omega)] at h1 h2
     apply ha
     unfold scratch
-    rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+    rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0]
     simp only at h1 h2
     omega
   · simp [cX, rs2] at hb'
