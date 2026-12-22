@@ -604,6 +604,48 @@ theorem world_out (hW : World rt σ0 m0 tf σ fc n xs d) {a : BitVec 64}
   · exact .inl (.inr (.inr ⟨b, List.mem_cons_of_mem _ hbt, Clone.inRange_add hi⟩))
   · exact .inr (hnb.2.2 i hi).1
 
+/-- **The leaf's keys' buffers**: bytes of the world's blocks, off the leaf's block. -/
+theorem leaf_bufs (hpre : AddScaledPre rt S σ0 f g tf tg m0) {T : Node} (hW : World rt σ0 m0 tf σ fc (some T) xs d)
+    {cx : Path} {a : BitVec 64} {ks : List KV} (hT : plug cx (.mk a ks []) = T) (hok : PathOk cx)
+    {par : Option (BitVec 64 × Nat)} (hn : NodeAt d.dmem 0 par (.mk a ks [])) {p : BitVec 64}
+    (hp : InBufs ks p) : ¬InRange a 544 p ∧ InRegions (formBlocks (some T) ++ xs) p := by
+  obtain ⟨j, hj, hr⟩ := hp
+  have hk := (gap_leaf hn 0 j hj).1
+  rw [slot_false] at hk
+  have hcap : ks[j].2.1.length ≤ ks[j].1.cap := hk.1.2.2.2.1
+  have hpos : 0 < ks[j].2.1.length := by unfold InRange at hr; omega
+  have hr' : InRange ks[j].1.ptr (8 * ks[j].1.cap) p := by unfold InRange at hr ⊢; omega
+  -- the key's block, of the leaf's blocks after its own
+  have hin : (ks[j].1.ptr, 8 * ks[j].1.cap) ∈ ks.flatMap (·.1.block 8) := by
+    refine List.mem_flatMap.mpr ⟨ks[j], List.getElem_mem hj, ?_⟩
+    simp [Buf.block, show ks[j].1.cap ≠ 0 by omega]
+  have hblk : (ks[j].1.ptr, 8 * ks[j].1.cap) ∈ formBlocks (some T) := by
+    show _ ∈ T.blocks
+    rw [← hT]
+    exact blocks_plug cx _ hok _ (by
+      rw [blocks_mk]; exact List.mem_append_left _ (List.mem_cons_of_mem _ hin))
+  obtain ⟨Rb, hRb⟩ := blocks_plug_perm cx hok
+  have hpw : (Node.mk a ks []).blocks.Pairwise (fun b b' => Apart b.1 b.2 b'.1 b'.2) := by
+    have h := (List.pairwise_append.mp hW.2.2.2.2.2.2.1).1
+    change T.blocks.Pairwise _ at h
+    rw [← hT] at h
+    exact (List.pairwise_append.mp (((hRb _).pairwise_iff fun {_ _} h => apart_symm h).mp h)).1
+  rw [blocks_mk] at hpw
+  have hap := (List.pairwise_cons.mp (List.pairwise_append.mp hpw).1).1 _ hin
+  have hna := world_nowrap hpre hW (List.mem_append_left _ (show (a, 544) ∈ formBlocks (some T) by
+    show _ ∈ T.blocks
+    rw [← hT]
+    exact blocks_plug cx _ hok _ (by rw [blocks_mk]; exact List.mem_cons_self)))
+  have hnb := world_nowrap hpre hW (List.mem_append_left _ hblk)
+  refine ⟨fun ha => ?_, ⟨_, List.mem_append_left _ hblk, hr'⟩⟩
+  unfold InRange at ha hr'
+  unfold NoWrap at hna hnb
+  unfold Apart at hap
+  change a.toNat + 544 ≤ _ ∨ _ at hap
+  rw [BitVec.toNat_sub] at ha hr'
+  dsimp only at hna hnb hap
+  omega
+
 omit [Host] in
 /-- `Fresh2` across memory that keeps data memory. -/
 theorem fresh2_kept {m0 d d' : MachineData} {O : BitVec 64 → Prop} {B : Cut2} {gB : Nat → BitVec 64} {p : Nat}

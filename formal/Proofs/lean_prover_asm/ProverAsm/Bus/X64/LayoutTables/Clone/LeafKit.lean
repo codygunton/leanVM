@@ -39,17 +39,6 @@ theorem size_leaf' {d : DataMem} {par : Option (BitVec 64 × Nat)} {a : BitVec 6
   rw [NodeAt.eq_def] at hn
   exact hn.2.2.2.2.1 rfl
 
-/-- A word of two bytes from its bytes. -/
-theorem word16_of_bytes {d : DataMem} {a : BitVec 64} {v : Nat} (hv : v < 2 ^ 16)
-    (h : ∀ t < 2, d.get? (a + BitVec.ofNat 64 t) = some (byteOf (BitVec.ofNat 64 v) t)) :
-    WordAt d a 2 v := by
-  refine ⟨fun t ht => by rw [h t ht]; rfl, ?_⟩
-  unfold wordOf
-  rw [show List.range 2 = [0, 1] from rfl]
-  simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, h 0 (by decide),
-    h 1 (by decide), Option.getD_some, byteOf, BitVec.toNat_ofNat, UInt8.toNat_ofNat']
-  omega
-
 /-- **A two-byte word a leaf wrote**: the literal `v` at `o` of region `r`. -/
 theorem word16_wrote [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
     {r : Nat} {b : BitVec 64} {n o v : Nat} (hb : env.regions[r]? = some (b, n)) (hoff : o + 2 ≤ n)
