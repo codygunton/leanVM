@@ -18,7 +18,8 @@ the bytes from an address (`chunk_bytesOf`, `bytesOf_split`), the digest at `i` 
 
 namespace ProverAsm.Commit.X64
 
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash ProverAsm.Statement.Keccak ProverAsm.Model.Merkle
+open NativeRustcX64 LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash ProverAsm.Statement.Keccak
+open ProverAsm.Model.Merkle
 
 @[expose] public section
 
