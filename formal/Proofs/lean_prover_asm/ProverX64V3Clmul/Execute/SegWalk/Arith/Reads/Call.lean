@@ -417,6 +417,29 @@ theorem grow_call (H : r.Hyp k) {A B : Cut2} {Q Q' : (Nat → BitVec 64) → Mac
       obtain ⟨hown, σ3, h3, tb3, hs3, h0, y, rfl, -, hlt⟩ := hS'
       exact ⟨hown, σ3, _, tb3, hs3, by simpa [SegVec.setHdr, SegVec.len] using hlt⟩)
 
+/-- **On to a cut's goal**: from the machine at `B` under `Q`, or a stop entry. -/
+theorem cont {B : Cut2} {Q : (Nat → BitVec 64) → MachineData → Prop} (hB : r.From k B Q)
+    {st1 : MachineState}
+    (h : Eventually (step1 Host.exe) (fun st2 ↦ (∃ g', r.At k B Q g' st2) ∨ AtStop st2) st1) :
+    Eventually (step1 Host.exe) (r.Goal k) st1 :=
+  h.bind fun st2 h ↦ h.elim (fun ⟨g', h⟩ ↦ hB g' st2 h) fun h ↦ .done _ (.inr h)
+
+/-- The cell `aa` in R12D's ghost. -/
+theorem ghost_aa (P : r.Pre) {B : Cut2} {Q : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st : MachineState} (hA : r.At k B Q g st) :
+    ((g 12).setWidth 32).toNat = r.aa := by
+  have h : g 12 = reg r.m .r12 := hA.fixed.regs .r12
+  rw [h]
+  exact P.pre.r12
+
+/-- The cell `ab` in EBP's ghost. -/
+theorem ghost_ab (P : r.Pre) {B : Cut2} {Q : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st : MachineState} (hA : r.At k B Q g st) :
+    ((g 7).setWidth 32).toNat = r.ab := by
+  have h : g 7 = reg r.m .rbp := hA.fixed.regs .rbp
+  rw [h]
+  exact P.pre.rbp
+
 end RC
 
 end

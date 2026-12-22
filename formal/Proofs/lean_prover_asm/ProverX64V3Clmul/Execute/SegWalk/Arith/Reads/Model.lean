@@ -189,6 +189,11 @@ theorem readsOut_snd_fst (s : SegMem GPow) (aa ab : Nat) :
     (readsOut s aa ab).2.1 = ((s.read aa).2.2.read ab).1 := by
   simp only [readsOut]
 
+/-- **`over` after `afterOver`** finds the cell and changes nothing. -/
+theorem afterOver_over (s : SegMem T) (c : Nat) :
+    (afterOver s c).over c = (((s.ensure c).over c).1, afterOver s c) :=
+  over_again (s.ensure c) c _
+
 /-- **Two reads keep the rows.** -/
 theorem readsOut_rows (s : SegMem GPow) (aa ab : Nat) :
     (readsOut s aa ab).2.2.seg.rows = s.seg.rows := by
