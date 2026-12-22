@@ -107,11 +107,10 @@ theorem test_step (hp : Placed code k) (hpre : ColsPre S cs ns pc pn m0) (hF : F
   have hk : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have := List.all_eq_true.mp hok lf hlf
   simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at this
-  rcases this with (⟨hcd, hrest⟩ | ⟨⟨hcd, hst⟩, hed⟩) | ⟨hcd, hstk⟩
+  rcases this with (⟨hcd, hrest⟩ | ⟨⟨⟨hcd, hcd'⟩, hst⟩, hed⟩) | ⟨⟨hcd, hcd'⟩, hstk⟩
   · -- the name found
-    rw [hcd] at hc
     have hfound : colOf cs g = ns.getD s "" := by
-      have : (tEq s).eval env = true := hc.1
+      have : (tEq s).eval env = true := hasC_eval hc hcd
       rw [hT] at this
       exact of_decide_eq_true this
     have hci : colIndex cs (ns.getD s "") = i := colIndex_eq hi hfound hsr.2.2
@@ -213,10 +212,9 @@ theorem test_step (hp : Placed code k) (hpre : ColsPre S cs ns pc pn m0) (hF : F
           rw [inRange_iff (by rw [hn]; omega), hn]
           omega
   · -- the next column
-    rw [hcd] at hc
     rw [hst] at hpc
     have hne : colOf cs g ≠ ns.getD s "" := by
-      have : (tEq s).eval env = false := hc.2.1
+      have : (tEq s).eval env = false := hasC_eval hc hcd
       rw [hT] at this
       exact of_decide_eq_false this
     have hi1 := hnext hne
@@ -265,13 +263,12 @@ theorem test_step (hp : Placed code k) (hpre : ColsPre S cs ns pc pn m0) (hF : F
         exact hne
     · rw [e51, e50, hi1', show gOf σTN env 3 = g 3 from rfl, hg3]
   · -- past the last column: no run reaches it
-    rw [hcd] at hc
     have hne : colOf cs g ≠ ns.getD s "" := by
-      have : (tEq s).eval env = false := hc.2.1
+      have : (tEq s).eval env = false := hasC_eval hc hcd
       rw [hT] at this
       exact of_decide_eq_false this
     have hlast : i + 1 = cs.length := by
-      have : neI.eval env = false := hc.1
+      have : neI.eval env = false := hasC_eval hc hcd'
       rw [hI] at this
       simpa using this
     exact absurd (hnext hne) (by omega)

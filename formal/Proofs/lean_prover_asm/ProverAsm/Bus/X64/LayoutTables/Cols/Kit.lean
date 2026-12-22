@@ -116,6 +116,28 @@ omit [Kraken.Labels] in
 theorem ult64' (x y : BitVec 64) : CmpOp.apply .ult .W64 x y = decide (x.toNat < y.toNat) := by
   simp [CmpOp.apply, low, BitVec.ult]
 
+theorem normC_eval (c : SBool) (b : Bool) : c.eval env = b ↔ (normC c b).1.eval env = (normC c b).2 := by
+  cases c <;> try exact Iff.rfl
+  rename_i c
+  show (!c.eval env) = b ↔ c.eval env = !b
+  cases c.eval env <;> cases b <;> simp
+
+omit [Kraken.Labels] in
+theorem allOf_mem {α : Type} {P : α → Prop} : ∀ {l : List α}, AllOf P l → ∀ x ∈ l, P x
+  | [], _, _, h => absurd h List.not_mem_nil
+  | _ :: _, ⟨h1, h2⟩, _, h => by
+    rcases List.mem_cons.mp h with rfl | h
+    · exact h1
+    · exact allOf_mem h2 _ h
+
+/-- **A condition of the leaf's**, up to negation. -/
+theorem hasC_eval {cs : List (SBool × Bool)} {c : SBool} {b : Bool} (hc : CondsOk env cs)
+    (h : hasC cs c b = true) : c.eval env = b := by
+  obtain ⟨p, hp, he⟩ := List.any_eq_true.mp h
+  rw [beq_iff_eq] at he
+  rw [normC_eval, ← he, ← normC_eval]
+  exact allOf_mem hc p hp
+
 /-- The shorter length. -/
 theorem minS_eval {s lc ln : Nat} (hc : env.load 2 8 8 = BitVec.ofNat 64 lc) (hn : env.vars (nameL s) =
     BitVec.ofNat 64 ln) (hlc : lc < 2 ^ 64) (hln : ln < 2 ^ 64) :

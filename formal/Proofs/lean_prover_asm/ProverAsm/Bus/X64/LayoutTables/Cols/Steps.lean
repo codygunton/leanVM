@@ -185,10 +185,9 @@ theorem head_step (hp : Placed code k) (hpre : ColsPre S cs ns pc pn m0) (hF : F
   simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at this
   rcases this with ⟨⟨hcd, hst⟩, hed⟩ | ⟨⟨hcd, hst⟩, hed⟩
   · -- the shorter length zero: the test
-    rw [hcd] at hc
     rw [hst] at hpc
     have hz : min (colOf cs g).utf8ByteSize (ns.getD s "").utf8ByteSize = 0 := by
-      have : (zMin s).eval env = true := hc.1
+      have : (zMin s).eval env = true := hasC_eval hc hcd
       rw [zMin_eval hmin hmin'] at this
       exact of_decide_eq_true this
     have hso := same_leaf hA hm (edgeOk2_within hed)
@@ -211,10 +210,9 @@ theorem head_step (hp : Placed code k) (hpre : ColsPre S cs ns pc pn m0) (hF : F
         simp only [Nat.min_self] at hz
         exact ⟨hz.symm, hz⟩
   · -- the byte loop
-    rw [hcd] at hc
     rw [hst] at hpc
     have hz : min (colOf cs g).utf8ByteSize (ns.getD s "").utf8ByteSize ≠ 0 := by
-      have : (zMin s).eval env = false := hc.1
+      have : (zMin s).eval env = false := hasC_eval hc hcd
       rw [zMin_eval hmin hmin'] at this
       exact of_decide_eq_false this
     have hso := same_leaf hA hm (edgeOk2_within hed)
@@ -354,18 +352,17 @@ theorem bytes_step (hp : Placed code k) (hpre : ColsPre S cs ns pc pn m0) (hF : 
   refine At2.walk hp hA hw (allOf_of_forall fun lf hlf => ?_) (allOf_of_forall fun lf hlf st' hH => ?_)
   · have := List.all_eq_true.mp hok lf hlf
     simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at this
-    rcases this with (⟨⟨-, hst⟩, -⟩ | ⟨⟨-, hst⟩, -⟩) | ⟨⟨-, hst⟩, -⟩ <;> rw [hst] <;> trivial
+    rcases this with (⟨⟨-, hst⟩, -⟩ | ⟨⟨⟨-, -⟩, hst⟩, -⟩) | ⟨⟨⟨-, -⟩, hst⟩, -⟩ <;> rw [hst] <;> trivial
   obtain ⟨hm, hc, hpc⟩ := hH
   have hk : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have := List.all_eq_true.mp hok lf hlf
   simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at this
   have e53 : st.data.dmem = st.data.dmem := rfl
-  rcases this with (⟨⟨hcd, hst⟩, hed⟩ | ⟨⟨hcd, hst⟩, hed⟩) | ⟨⟨hcd, hst⟩, hed⟩
+  rcases this with (⟨⟨hcd, hst⟩, hed⟩ | ⟨⟨⟨hcd, hcd'⟩, hst⟩, hed⟩) | ⟨⟨⟨hcd, hcd'⟩, hst⟩, hed⟩
   · -- a byte that differs: the test, the prefix `j`
-    rw [hcd] at hc
     rw [hst] at hpc
     have hne : vc ≠ vn := by
-      have : neB.eval env = true := hc.1
+      have : neB.eval env = true := hasC_eval hc hcd
       rw [hB] at this
       exact of_decide_eq_true this
     have hso := same_leaf hA hm (edgeOk2_within hed)
@@ -380,14 +377,13 @@ theorem bytes_step (hp : Placed code k) (hpre : ColsPre S cs ns pc pn m0) (hF : 
     rw [he] at hvc'
     exact Option.some.inj (hvc'.symm.trans hvn)
   · -- after the last byte: the test, the prefix the shorter length
-    rw [hcd] at hc
     rw [hst] at hpc
     have hlast : L = j + 1 := by
-      have : neJ.eval env = false := hc.1
+      have : neJ.eval env = false := hasC_eval hc hcd'
       rw [hJ] at this
       simpa using this
     have heq : vc = vn := by
-      have : neB.eval env = false := hc.2.1
+      have : neB.eval env = false := hasC_eval hc hcd
       rw [hB] at this
       simpa using this
     have hso := same_leaf hA hm (edgeOk2_within hed)
@@ -409,14 +405,13 @@ theorem bytes_step (hp : Placed code k) (hpre : ColsPre S cs ns pc pn m0) (hF : 
       rw [hL, he, Nat.min_self]
       exact ⟨rfl, rfl⟩
   · -- the next byte
-    rw [hcd] at hc
     rw [hst] at hpc
     have hnl : L ≠ j + 1 := by
-      have : neJ.eval env = true := hc.1
+      have : neJ.eval env = true := hasC_eval hc hcd'
       rw [hJ] at this
       exact of_decide_eq_true this
     have heq : vc = vn := by
-      have : neB.eval env = false := hc.2.1
+      have : neB.eval env = false := hasC_eval hc hcd
       rw [hB] at this
       simpa using this
     have hj1 : j + 1 < L := by omega

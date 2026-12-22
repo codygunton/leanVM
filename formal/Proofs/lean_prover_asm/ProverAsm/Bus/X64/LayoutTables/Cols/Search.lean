@@ -20,31 +20,12 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- An instance's searches: the frame's size, the names' count, each search's cuts' directives, registers and
-words. -/
-structure Inst where
-  F : Nat
-  n : Nat
-  hI : Nat → Nat
-  bI : Nat → Nat
-  tI : Nat → Nat
-  hR : Nat → List (Reg64 × Sym)
-  bR : Nat → List (Reg64 × Sym)
-  tR : Nat → List (Reg64 × Sym)
-  hW : Nat → List Write
-  bW : Nat → List Write
-  tW : Nat → List Write
-
-/-- Search `s`'s head, byte loop and test. -/
-def Inst.H (I : Inst) (s : Nat) : Cut2 := headC I.F I.n (I.hI s) (I.hR s) (I.hW s)
-def Inst.B (I : Inst) (s : Nat) : Cut2 := bytesC I.F I.n (I.bI s) s (I.bR s) (I.bW s)
-def Inst.T (I : Inst) (s : Nat) : Cut2 := testC I.F I.n (I.tI s) (I.tR s) (I.tW s)
-
 /-- Each search's walks and their checks. -/
 def Walks (I : Inst) (code : List Directive) (jt : List (Nat × Nat)) (cuts : List Nat) : Prop :=
-  ∀ s < I.n, (∃ lv, run code jt cuts (I.hI s) (I.H s).S = some lv ∧ headOk s (I.H s) (I.B s) (I.T s) lv = true) ∧
+  ∀ s < I.n, (∃ lv, run code jt cuts (I.hI s) (I.H s).S = some lv ∧ headOk s (I.H s) (I.B s) (I.Z s) lv = true) ∧
     (∃ lv, run code jt cuts (I.bI s) (I.B s).S = some lv ∧ bytesOk s (I.B s) (I.B s) (I.T s) lv = true) ∧
-    ∃ lv, run code jt cuts (I.tI s) (I.T s).S = some lv ∧ testOk I.F I.n s (I.T s) (I.H s) (I.H (s + 1)) lv = true
+    (∃ lv, run code jt cuts (I.tI s) (I.T s).S = some lv ∧ testOk I.F I.n s (I.T s) (I.H s) (I.H (s + 1)) lv = true) ∧
+    ∃ lv, run code jt cuts (I.zI s) (I.Z s).S = some lv ∧ testOk I.F I.n s (I.Z s) (I.H s) (I.H (s + 1)) lv = true
 
 section
 variable [Host] {k S : Nat} {cs ns : List String} {pc pn : List (BitVec 64)} {m0 : MachineData}
@@ -89,12 +70,16 @@ theorem search (hp : Placed code k) (hpre : ColsPre S cs ns pc pn m0) (hF : I.F 
   induction m using Nat.strong_induction_on with
   | _ m ih =>
     intro g st hm hA
-    obtain ⟨⟨lh, hwh, hokh⟩, ⟨lb, hwb, hokb⟩, ⟨lt, hwt, hokt⟩⟩ := hW s hs
+    obtain ⟨⟨lh, hwh, hokh⟩, ⟨lb, hwb, hokb⟩, ⟨lt, hwt, hokt⟩, ⟨lz, hwz, hokz⟩⟩ := hW s hs
     have hi := hA.p.2.1.2.1
-    -- from the test, with column `g 50`
-    have hT : ∀ g' st', g' 50 = g 50 → At2 k m0 I.F NoOut NoH (I.T s) (PT I.F cs ns pn m0 s) g' st' →
+    -- from a test, with column `g 50`
+    have hT : ∀ {it : Nat} {rT : List (Reg64 × Sym)} {wT : List Write} {lt : List Leaf},
+        run code jt cuts it (testC I.F I.n it rT wT).S = some lt →
+        testOk I.F I.n s (testC I.F I.n it rT wT) (I.H s) (I.H (s + 1)) lt = true →
+        ∀ g' st', g' 50 = g 50 → At2 k m0 I.F NoOut NoH (testC I.F I.n it rT wT) (PT I.F cs ns pn m0 s) g' st' →
         Eventually (step1 Host.exe) (fun st' => Done S cs ns m0 st' ∨ ∃ g', s + 1 < I.n ∧
-          At2 k m0 I.F NoOut NoH (I.H (s + 1)) (PH I.F cs ns pn m0 (s + 1)) g' st') st' := fun g' st' h50 hA' =>
+          At2 k m0 I.F NoOut NoH (I.H (s + 1)) (PH I.F cs ns pn m0 (s + 1)) g' st') st' :=
+      fun hwt hokt g' st' h50 hA' =>
       Eventually.bind (test_step hp hpre hF hn hn9 hwt hokt hA') fun st'' h => by
         rcases h with h | ⟨g'', ⟨hA'', h50''⟩ | ⟨hs1, hA''⟩⟩
         · exact .done _ (.inl h)
@@ -105,8 +90,8 @@ theorem search (hp : Placed code k) (hpre : ColsPre S cs ns pc pn m0) (hF : I.F 
     refine Eventually.bind (head_step hp hpre hF hn hn9 hwh hokh hA) fun st' ⟨g', h50, h⟩ => ?_
     rcases h with ⟨hA', -⟩ | hA'
     · exact Eventually.bind (bytes_loop hp hpre hF hn hn9 hW hs _ g' st' rfl hA') fun st'' ⟨g'', h50', hA''⟩ =>
-        hT g'' st'' (h50'.trans h50) hA''
-    · exact hT g' st' h50 hA'
+        hT hwt hokt g'' st'' (h50'.trans h50) hA''
+    · exact hT hwz hokz g' st' h50 hA'
 
 /-- **The searches end** at the return. -/
 theorem searches (hp : Placed code k) (hpre : ColsPre S cs ns pc pn m0) (hF : I.F ≤ S) (hn : ns.length = I.n)

@@ -68,6 +68,30 @@ def testC (F n i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) : Cut2
   words := words
   dirty := [(0, 0, F)]
 
+/-- An instance's searches: the frame's size, the names' count, each search's cuts' directives, registers and
+words. -/
+structure Inst where
+  F : Nat
+  n : Nat
+  hI : Nat → Nat
+  bI : Nat → Nat
+  tI : Nat → Nat
+  zI : Nat → Nat
+  hR : Nat → List (Reg64 × Sym)
+  bR : Nat → List (Reg64 × Sym)
+  tR : Nat → List (Reg64 × Sym)
+  zR : Nat → List (Reg64 × Sym)
+  hW : Nat → List Write
+  bW : Nat → List Write
+  tW : Nat → List Write
+  zW : Nat → List Write
+
+/-- Search `s`'s head, byte loop and test. -/
+def Inst.H (I : Inst) (s : Nat) : Cut2 := headC I.F I.n (I.hI s) (I.hR s) (I.hW s)
+def Inst.B (I : Inst) (s : Nat) : Cut2 := bytesC I.F I.n (I.bI s) s (I.bR s) (I.bW s)
+def Inst.T (I : Inst) (s : Nat) : Cut2 := testC I.F I.n (I.tI s) (I.tR s) (I.tW s)
+def Inst.Z (I : Inst) (s : Nat) : Cut2 := testC I.F I.n (I.zI s) (I.zR s) (I.zW s)
+
 /-! ## The leaves' conditions and edges -/
 
 /-- The shorter of the column's length and name `s`'s. -/
@@ -119,33 +143,41 @@ def isStuck : Stop → Bool
   | .stuck _ => true
   | _ => false
 
+/-- A condition with its negation taken off. -/
+def normC : SBool → Bool → SBool × Bool
+  | .not c, b => (c, !b)
+  | c, b => (c, b)
+
+/-- A leaf's conditions say `c` is `b` (the branch `je` or `jne`). -/
+def hasC (cs : List (SBool × Bool)) (c : SBool) (b : Bool) : Bool := cs.any fun p => normC p.1 p.2 == normC c b
+
 /-- Each leaf of the head's walk: to the test (the shorter length zero) or the byte loop. -/
 def headOk (s : Nat) (A Bb Bt : Cut2) (lv : List Leaf) : Bool :=
   lv.all fun lf =>
-    (lf.conds == [(zMin s, true)] && lf.stop == .at Bt.i && edgeOk2 σHT A Bt 2 lf.S []) ||
-    (lf.conds == [(zMin s, false)] && lf.stop == .at Bb.i && edgeOk2 (σHB s) A Bb 2 lf.S [])
+    (hasC lf.conds (zMin s) true && lf.stop == .at Bt.i && edgeOk2 σHT A Bt 2 lf.S []) ||
+    (hasC lf.conds (zMin s) false && lf.stop == .at Bb.i && edgeOk2 (σHB s) A Bb 2 lf.S [])
 
 /-- Each leaf of the byte loop's walk: to the test at a byte that differs (prefix `j`) or after the last (prefix the
 shorter length), or the next byte. -/
 def bytesOk (s : Nat) (A Bb Bt : Cut2) (lv : List Leaf) : Bool :=
   lv.all fun lf =>
-    (lf.conds == [(neB, true)] && lf.stop == .at Bt.i && edgeOk2 [(58, .var 55)] A Bt 2 lf.S []) ||
-    (lf.conds == [(neJ, false), (neB, false)] && lf.stop == .at Bt.i &&
+    (hasC lf.conds neB true && lf.stop == .at Bt.i && edgeOk2 [(58, .var 55)] A Bt 2 lf.S []) ||
+    (hasC lf.conds neB false && hasC lf.conds neJ false && lf.stop == .at Bt.i &&
       edgeOk2 [(58, .var 54)] A Bt 2 lf.S []) ||
-    (lf.conds == [(neJ, true), (neB, false)] && lf.stop == .at Bb.i && edgeOk2 (σBB s) A Bb 2 lf.S [])
+    (hasC lf.conds neB false && hasC lf.conds neJ true && lf.stop == .at Bb.i && edgeOk2 (σBB s) A Bb 2 lf.S [])
 
 /-- Each leaf of the test's walk: the name found (to the next search `next`, or the return writing the result's `n`
 words, the last search's column ghost 50), the next column, or past the last column (stuck: `panic_bounds_check`). -/
 def testOk (F n s : Nat) (A Bh Bn : Cut2) (lv : List Leaf) : Bool :=
   lv.all fun lf =>
-    (lf.conds == [(tEq s, true)] &&
+    (hasC lf.conds (tEq s) true &&
       (if s + 1 < n then lf.stop == .at Bn.i && edgeOk2 (σTS s) A Bn 2 lf.S []
        else lf.stop == .ret (.var 16) && exitOk F A.toCut lf.S (.var 16) [(1, 0, 8 * n)] &&
         (List.range n).all fun j =>
           (List.range 8).all fun b => findWrite 1 (8 * j + b) lf.S.mem ==
             some (if j + 1 < n then .var (40 + j) else .var 50, b))) ||
-    (lf.conds == [(neI, true), (tEq s, false)] && lf.stop == .at Bh.i && edgeOk2 σTN A Bh 2 lf.S []) ||
-    (lf.conds == [(neI, false), (tEq s, false)] && isStuck lf.stop)
+    (hasC lf.conds (tEq s) false && hasC lf.conds neI true && lf.stop == .at Bh.i && edgeOk2 σTN A Bh 2 lf.S []) ||
+    (hasC lf.conds (tEq s) false && hasC lf.conds neI false && isStuck lf.stop)
 
 end
 
