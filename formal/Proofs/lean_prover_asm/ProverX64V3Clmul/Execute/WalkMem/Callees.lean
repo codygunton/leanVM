@@ -117,7 +117,8 @@ def MemKept (ma : BitVec 64) (m m' : MachineData) : Prop :=
     m'.dmem.get? (ma + BitVec.ofNat 64 i) = m.dmem.get? (ma + BitVec.ofNat 64 i)
 
 /-- **A call on the `Mem`, returned**: the `Mem` `x'` in memory in the headers `hm'` and
-`bounded_dlog`'s table `tb'` (`MemHeld`); memory changed only in the `Mem` and its blocks (`MemW`),
+`bounded_dlog`'s table `tb'` (`MemHeld`), the links' table empty only if it was, at the same static
+group; memory changed only in the `Mem` and its blocks (`MemW`),
 in `W` and in `TABLE`'s memory, the `Mem`'s program and conflict site kept (`MemKept`); the runtime
 owns only what it owned, what was unmapped and the `Mem`'s old blocks; the `Mem`'s blocks swapped
 for `hm'`'s, `TABLE`'s if built and the new blocks `eb` (an error's), each new one handed out; the
@@ -129,6 +130,7 @@ def MemCallPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (ma : Bi
     RtPost rt S σ σ' (fun p ↦ MemW ma hm x p ∨ W p ∨ TableMem tb' p) m m' ∧ MemKept ma m m' ∧
     (∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ InRegions (hm.blocks x) p) ∧
     MemHeld σ' m'.dmem ma hm' x' tb' ∧ TableStep tb tb' ∧
+    (hm'.t.mask = 0 → hm.t.mask = 0 ∧ hm'.ctrl = hm.ctrl) ∧
     LiveSwap σ σ' (hm.blocks x) (hm'.blocks x' ++ tableNew tb tb' ++ eb) ∧
     (∀ b ∈ hm'.blocks x' ++ eb, b ∈ hm.blocks x ∨
       Handed S σ σ' (InRegions (hm.blocks x)) m m' b.1 b.2) ∧
