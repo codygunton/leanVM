@@ -85,12 +85,21 @@ end
 
 variable [GPowTable T] [SharedGPowTable T] {c : Call T} [Host] {k : Nat}
 
+omit [Host] in
 theorem vec2_ro : vec2.ro = roRs ++ [15, 16] := rfl
+omit [Host] in
 theorem one2_ro : one2.ro = roRs ++ [15, 16] := rfl
 
+omit [GPowTable T] [SharedGPowTable T] [Host] in
+/-- An equality test (`cmp`, `je`). -/
+theorem cond_eqf [Kraken.Labels] {E : Env} {a b : Sym} {bb : Bool}
+    (h : (SBool.cmp .eq .W64 a b).eval E = bb) : a.eval E = b.eval E ↔ bb = true := by
+  simp only [SBool.eval, CmpOp.apply, low_W64] at h
+  subst h
+  simp
+
 /-- **`PpA` from the second block's loops' end**: both blocks live, `start(a)`'s filled. -/
-theorem ppA_of (he : c.Entry) {A : Cut2} {w sz : Nat}
-    (hrs : A.rs = entryRs ++ envRs ++ winRs w sz) (hdir : A.dirty = lim0) {j : Nat}
+theorem ppA_of {A : Cut2} {sz : Nat} (hdir : A.dirty = lim0) {j : Nat}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k c.m0 frameSize c.Out (heap c j) A P g st) {cc : Nat} (hlo : c.lo ≤ cc)
     (hhi : cc < c.hi) (hg : Ghosts c g cc) (hdf : st.data.df = false) {σ' : RtState}
@@ -119,6 +128,7 @@ theorem ppA_of (he : c.Entry) {A : Cut2} {w sz : Nat}
   exact hB
 
 
+omit [GPowTable T] [SharedGPowTable T] in
 /-- The ghosts an edge into one of `start(b)`'s loops keeps. -/
 theorem keep_b {σ : List (Nat × Sym)} {E : Env} {g : Nat → BitVec 64} (hv : E.vars = g)
     (h : ∀ j ∈ [39, 41, 42, 47, 48, 106, 107, 108, 109, 110, 111], σ.lookup j = none)
@@ -134,6 +144,7 @@ theorem keep_b {σ : List (Nat × Sym)} {E : Env} {g : Nat → BitVec 64} (hv : 
     ⟨(k 106 (by simp)).trans hsp.fp, (k 107 (by simp)).trans hsp.stride⟩,
     k 41 (by simp), k 42 (by simp)⟩
 
+omit [GPowTable T] [SharedGPowTable T] in
 /-- **The aliases of `start(b)`'s loops**: the windows at entry ghost `ix` of the steps, the
 cursors and the block (ghost 42). -/
 theorem aliases_b {B : Cut2} {w sz ix : Nat} (hrs : B.rs = entryRs ++ envRs ++ winRs w sz)
@@ -143,7 +154,9 @@ theorem aliases_b {B : Cut2} {w sz ix : Nat} (hrs : B.rs = entryRs ++ envRs ++ w
     (h3 : g (w + 2) = g 42 + g ix * 8#64) :
     ∀ q ∈ B.aliases, q.1.eval (B.envAt k g d) =
       (B.envAt k g d).base q.2.1 + BitVec.ofInt 64 q.2.2 := by
-  refine aliases_loop hal hg rfl (fun _ ↦ rfl) fun q hq ↦ ?_
+  refine aliases_loop hal hg (by
+    show (B.regions g)[10]? = _
+    rw [seg_regions (win_take hrs) g (by decide)]; rfl) (fun _ ↦ rfl) fun q hq ↦ ?_
   simp only [winAl, List.mem_cons, List.not_mem_nil, or_false] at hq
   have z : BitVec.ofInt 64 0 = 0#64 := rfl
   rcases hq with rfl | rfl | rfl
@@ -169,7 +182,7 @@ theorem alloc2_step (hp : Placed code k) (he : c.Entry) {g : Nat → BitVec 64}
   have hn64 : c.nn < 2 ^ 64 := by omega
   have hk : ∀ {d : MachineData} {S : SState}, Match E S d → Kept st.data.dmem d.dmem :=
     fun hm ↦ hm.kept_ro hA.wf
-  refine At2.walk hp hA wAlloc2 ⟨trivial, trivial, trivial⟩
+  refine At2.walk hp hA wAlloc2 ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · exact (stop_leaf hp (B := alloc2) rfl hA hm ok_loop2 (by decide) hpc).mono
       fun _ h ↦ .inl (.inr h)
@@ -187,8 +200,8 @@ theorem alloc2_step (hp : Placed code k) (he : c.Entry) {g : Nat → BitVec 64}
     set σ := ((53, .lit 0) :: win2 54 (.lit 0) : List (Nat × Sym)) with hσ
     have hK : KeepsG σ = true := rfl
     have hkeep := gOf_keep hK E
-    set g' := gOf σ E with hg'
     obtain ⟨hpg', hlg', hsp', g41, g42⟩ := keep_b (σ := σ) (E := E) rfl (by decide) hpg hlg hsp
+    set g' := gOf σ E with hg'
     have g53 : g' 53 = 0#64 := rfl
     have g54 : g' 54 = c.hd.ptr + BitVec.ofNat 64 (8 * 0) := by
       show E.vars 47 + 0#64 * 8#64 = _; rw [show E.vars 47 = g 47 from rfl, hlg.steps]; rfl
@@ -206,11 +219,11 @@ theorem alloc2_step (hp : Placed code k) (he : c.Entry) {g : Nat → BitVec 64}
     have hP : Pv2 c g' st'.data :=
       ⟨cc, ⟨hlo, hhi, hg2, hm.df.trans hdf, σ', bl, by rw [g41, g42]; exact hmid'⟩, hpg', hlg',
         hsp', h8, by rw [g41]; exact h41, by rw [g42]; exact h42, by rw [g41, g42]; exact hap,
-        by rw [g41]; exact filled_frame he hmid (by simp) h0 hs (Nat.le_refl _) hfil,
+        by rw [g41]; exact filled_frame he hmid (List.mem_cons_of_mem _ (List.mem_singleton_self _)) h0 hs (Nat.le_refl _) hfil,
         by rw [g53]; rfl, by rw [g53]; simp; omega, by rw [g53]; exact hw.win⟩
     have hB : At2 k c.m0 frameSize c.Out (heap c 6) vec2 (Pv2 c) g' st' :=
       hA.next hm hpc hokV
-        (fresh_win he vec2_rs vec2_ro rfl hbg2 hg2 hhi hw hmid'.rt (by rw [g42]; simp)
+        (fresh_win he vec2_rs vec2_ro rfl hbg2 hg2 hhi hw hmid'.rt (by rw [g42]; exact List.mem_cons_self ..)
           hmid'.kept)
         (aliases_b vec2_rs rfl hg2 (by rw [g53, g54, hlg'.steps]; rfl) (by rw [g53, g55, hlg'.curs]; rfl)
           (by rw [g53, g56]; rfl))
@@ -229,8 +242,8 @@ theorem alloc2_step (hp : Placed code k) (he : c.Entry) {g : Nat → BitVec 64}
     set σ := ((57, .lit 0) :: win2 58 (.lit 0) : List (Nat × Sym)) with hσ
     have hK : KeepsG σ = true := rfl
     have hkeep := gOf_keep hK E
-    set g' := gOf σ E with hg'
     obtain ⟨hpg', hlg', hsp', g41, g42⟩ := keep_b (σ := σ) (E := E) rfl (by decide) hpg hlg hsp
+    set g' := gOf σ E with hg'
     have g57 : g' 57 = 0#64 := rfl
     have g58 : g' 58 = c.hd.ptr + BitVec.ofNat 64 (8 * 0) := by
       show E.vars 47 + 0#64 * 8#64 = _; rw [show E.vars 47 = g 47 from rfl, hlg.steps]; rfl
@@ -249,11 +262,11 @@ theorem alloc2_step (hp : Placed code k) (he : c.Entry) {g : Nat → BitVec 64}
     have hP : Po2 c g' st'.data :=
       ⟨cc, ⟨hlo, hhi, hg2, hm.df.trans hdf, σ', bl, by rw [g41, g42]; exact hmid'⟩, hpg', hlg',
         hsp', by rw [g41]; exact h41, by rw [g42]; exact h42, by rw [g41, g42]; exact hap,
-        by rw [g41]; exact filled_frame he hmid (by simp) h0 hs (Nat.le_refl _) hfil,
+        by rw [g41]; exact filled_frame he hmid (List.mem_cons_of_mem _ (List.mem_singleton_self _)) h0 hs (Nat.le_refl _) hfil,
         by rw [g57]; simpa using hpos, by rw [g57]; exact hw.win⟩
     have hB : At2 k c.m0 frameSize c.Out (heap c 7) one2 (Po2 c) g' st' :=
       hA.next hm hpc hokO
-        (fresh_win he one2_rs one2_ro rfl hbg2 hg2 hhi hw hmid'.rt (by rw [g42]; simp)
+        (fresh_win he one2_rs one2_ro rfl hbg2 hg2 hhi hw hmid'.rt (by rw [g42]; exact List.mem_cons_self ..)
           hmid'.kept)
         (aliases_b one2_rs rfl hg2 (by rw [g57, g58, hlg'.steps]; rfl) (by rw [g57, g59, hlg'.curs]; rfl)
           (by rw [g57, g60]; rfl))
@@ -306,7 +319,7 @@ theorem vec2_step (hp : Placed code k) (he : c.Entry) {g : Nat → BitVec 64}
     exact ⟨hmid.leaf_win he hlo hhi (hk hm) h0 h17 hq
       (fun j hj ↦ ⟨8 * i + j, by simp only [Call.blk]; omega, addr_add _ _ _⟩) hs,
       filled_apart he hmid hap h0 h17 hwo.le hs hfil⟩
-  refine At2.walk hp hA wVec2 ⟨trivial, trivial, trivial⟩
+  refine At2.walk hp hA wVec2 ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- the next eight
     have hm : Match E wVec2.S0 st'.data := hm
@@ -320,8 +333,8 @@ theorem vec2_step (hp : Placed code k) (he : c.Entry) {g : Nat → BitVec 64}
       List (Nat × Sym)) with hσ
     have hK : KeepsG σ = true := rfl
     have hkeep := gOf_keep hK E
-    set g' := gOf σ E with hg'
     obtain ⟨hpg', hlg', hsp', g41, g42⟩ := keep_b (σ := σ) (E := E) rfl (by decide) hpg hlg hsp
+    set g' := gOf σ E with hg'
     have hm8 : BitVec.ofNat 64 (i + 8) * 8#64 = BitVec.ofNat 64 (8 * (i + 8)) :=
       ofNat_mul8 (by omega)
     have g53 : g' 53 = BitVec.ofNat 64 (i + 8) := e8
@@ -352,7 +365,7 @@ theorem vec2_step (hp : Placed code k) (he : c.Entry) {g : Nat → BitVec 64}
         by rw [g53n]; exact hw.win⟩
     have hB : At2 k c.m0 frameSize c.Out (heap c 6) vec2 (Pv2 c) g' st' :=
       hA.next hm hpc hokV
-        (fresh_win he vec2_rs vec2_ro rfl hbg2 hg2 hhi hw hmid'.rt (by rw [g42]; simp)
+        (fresh_win he vec2_rs vec2_ro rfl hbg2 hg2 hhi hw hmid'.rt (by rw [g42]; exact List.mem_cons_self ..)
           hmid'.kept)
         (aliases_b vec2_rs rfl hg2 (by rw [g53, hm8, g54, hlg'.steps])
           (by rw [g53, hm8, g55, hlg'.curs]) (by rw [g53, hm8, g56]))
@@ -372,7 +385,7 @@ theorem vec2_step (hp : Placed code k) (he : c.Entry) {g : Nat → BitVec 64}
     have hm : Match E wVec2.S1 st'.data := hm
     have hpc : st'.pc = Host.addrOf (k + preArgs.i) := hpc
     obtain ⟨hmid', hfil'⟩ := after hm (edgeOk2_within hokA)
-    exact .done _ (.inr ⟨8, _, ppA_of he vec2_rs rfl hA hlo hhi hg hdf hmid' hpg hsp (by omega)
+    exact .done _ (.inr ⟨8, _, ppA_of rfl hA hlo hhi hg hdf hmid' hpg hsp (by omega)
       h41 h42 hfil' hm hpc hokA hcvA hwin', μ_lt (by decide) (by decide) (by decide) (by decide)
       (by decide) rfl⟩)
   · -- the scalar loop from `8 ⌊n / 8⌋`
@@ -385,16 +398,16 @@ theorem vec2_step (hp : Placed code k) (he : c.Entry) {g : Nat → BitVec 64}
       rwa [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega),
         Nat.mod_eq_of_lt (by omega), eq_comm] at this
     have hfl : 8 * (c.nn / 8) ≠ c.nn := fun h ↦ by
-      have := (cond_neq hc.1).mp
-        (by rw [eFl, show (Sym.var 39).eval E = E.vars 39 from rfl, e39, h])
+      have := (cond_eqf hc.1).mp
+        (by show E.vars 39 = _; rw [e39, eFl, h])
       exact absurd this (by decide)
     obtain ⟨hmid', hfil'⟩ := after hm (edgeOk2_within hokO)
     set j := 8 * (c.nn / 8) with hj
     set σ := ((57, nFloorS) :: win2 58 nFloorS : List (Nat × Sym)) with hσ
     have hK : KeepsG σ = true := rfl
     have hkeep := gOf_keep hK E
-    set g' := gOf σ E with hg'
     obtain ⟨hpg', hlg', hsp', g41, g42⟩ := keep_b (σ := σ) (E := E) rfl (by decide) hpg hlg hsp
+    set g' := gOf σ E with hg'
     have hm8 : BitVec.ofNat 64 j * 8#64 = BitVec.ofNat 64 (8 * j) := ofNat_mul8 (by omega)
     have g57 : g' 57 = BitVec.ofNat 64 j := eFl
     have g57n : (g' 57).toNat = j := by
@@ -407,7 +420,7 @@ theorem vec2_step (hp : Placed code k) (he : c.Entry) {g : Nat → BitVec 64}
       rw [eFl, hm8, show E.vars 48 = g 48 from rfl, hlg.curs]
     have g60 : g' 60 = g' 42 + BitVec.ofNat 64 (8 * j) := by
       show E.vars 42 + (Sym.bin .and .W64 (.var 39) (.lit 1152921504606846968)).eval E * 8#64 = _
-      rw [eFl, hm8, g42]; rfl
+      rw [eFl, hm8, g42]
     have hg2 : Ghosts c g' cc := hg.keep hkeep
     have hbg2 : BaseG c g' := hbg.keep hkeep
     have hw : WinOk c g' 58 8 (g' 42) (8 * j) :=
@@ -418,7 +431,7 @@ theorem vec2_step (hp : Placed code k) (he : c.Entry) {g : Nat → BitVec 64}
         by rw [g41]; exact hfil', by rw [g57n]; omega, by rw [g57n]; exact hw.win⟩
     have hB : At2 k c.m0 frameSize c.Out (heap c 7) one2 (Po2 c) g' st' :=
       hA.next hm hpc hokO
-        (fresh_win he one2_rs one2_ro rfl hbg2 hg2 hhi hw hmid'.rt (by rw [g42]; simp)
+        (fresh_win he one2_rs one2_ro rfl hbg2 hg2 hhi hw hmid'.rt (by rw [g42]; exact List.mem_cons_self ..)
           hmid'.kept)
         (aliases_b one2_rs rfl hg2 (by rw [g57, hm8, g58, hlg'.steps])
           (by rw [g57, hm8, g59, hlg'.curs]) (by rw [g57, hm8, g60]))
@@ -467,7 +480,7 @@ theorem one2_step (hp : Placed code k) (he : c.Entry) {g : Nat → BitVec 64}
     exact ⟨hmid.leaf_win he hlo hhi (hk hm) h0 h17 hq
       (fun j hj ↦ ⟨8 * i + j, by simp only [Call.blk]; omega, addr_add _ _ _⟩) hs,
       filled_apart he hmid hap h0 h17 hwo.le hs hfil⟩
-  refine At2.walk hp hA wOne2 ⟨trivial, trivial⟩
+  refine At2.walk hp hA wOne2 ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- the next cursor
     have hm : Match E wOne2.S0 st'.data := hm
@@ -479,8 +492,8 @@ theorem one2_step (hp : Placed code k) (he : c.Entry) {g : Nat → BitVec 64}
     set σ := ((57, inc 57) :: win2 58 (inc 57) : List (Nat × Sym)) with hσ
     have hK : KeepsG σ = true := rfl
     have hkeep := gOf_keep hK E
-    set g' := gOf σ E with hg'
     obtain ⟨hpg', hlg', hsp', g41, g42⟩ := keep_b (σ := σ) (E := E) rfl (by decide) hpg hlg hsp
+    set g' := gOf σ E with hg'
     have hm8 : BitVec.ofNat 64 (i + 1) * 8#64 = BitVec.ofNat 64 (8 * (i + 1)) :=
       ofNat_mul8 (by omega)
     have g57 : g' 57 = BitVec.ofNat 64 (i + 1) := e1
@@ -510,7 +523,7 @@ theorem one2_step (hp : Placed code k) (he : c.Entry) {g : Nat → BitVec 64}
         by rw [g41]; exact hfil', by rw [g57n]; omega, by rw [g57n]; exact hw.win⟩
     have hB : At2 k c.m0 frameSize c.Out (heap c 7) one2 (Po2 c) g' st' :=
       hA.next hm hpc hokO
-        (fresh_win he one2_rs one2_ro rfl hbg2 hg2 hhi hw hmid'.rt (by rw [g42]; simp)
+        (fresh_win he one2_rs one2_ro rfl hbg2 hg2 hhi hw hmid'.rt (by rw [g42]; exact List.mem_cons_self ..)
           hmid'.kept)
         (aliases_b one2_rs rfl hg2 (by rw [g57, hm8, g58, hlg'.steps])
           (by rw [g57, hm8, g59, hlg'.curs]) (by rw [g57, hm8, g60]))
@@ -530,7 +543,7 @@ theorem one2_step (hp : Placed code k) (he : c.Entry) {g : Nat → BitVec 64}
     have hm : Match E wOne2.S1 st'.data := hm
     have hpc : st'.pc = Host.addrOf (k + preArgs.i) := hpc
     obtain ⟨hmid', hfil'⟩ := after hm (edgeOk2_within hokA)
-    exact .done _ (.inr ⟨8, _, ppA_of he one2_rs rfl hA hlo hhi hg hdf hmid' hpg hsp (by omega)
+    exact .done _ (.inr ⟨8, _, ppA_of rfl hA hlo hhi hg hdf hmid' hpg hsp (by omega)
       h41 h42 hfil' hm hpc hokA hcvA hwin', μ_lt (by decide) (by decide) (by decide) (by decide)
       (by decide) rfl⟩)
 

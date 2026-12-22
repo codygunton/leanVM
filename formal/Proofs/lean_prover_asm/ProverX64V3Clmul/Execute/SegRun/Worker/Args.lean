@@ -21,6 +21,7 @@ public section
 
 variable {T : Type} [GPowTable T] [SharedGPowTable T] [Kraken.Labels] {c : Call T}
 
+omit [GPowTable T] [SharedGPowTable T] in
 theorem Call.ha_mem : (c.ha.ptr, 48 * c.p.args.length) ∈ c.reads := by
   simp [Call.reads, workerReads]
 
@@ -50,14 +51,14 @@ theorem Mid.vecHdr {R : Region} (hR : R ∈ c.reads) {a : BitVec 64} {o : Nat}
 theorem Mid.predAt : PredAt d.dmem c.E.pr c.hc c.hd c.p := by
   have hP := he.pred
   have z : c.E.pr = c.E.pr + BitVec.ofNat 64 0 := (BitVec.add_zero _).symm
-  refine ⟨h.vecHdr he h2 Call.pr_mem z (by decide) hP.cursors, fun i hi ↦ ?_,
-    h.wordAt he h2 Call.pr_mem (o := 24) rfl (by decide) hP.fp,
-    h.wordAt he h2 Call.pr_mem (o := 28) rfl (by decide) hP.nextFree,
-    h.vecHdr he h2 Call.pr_mem (o := 32) rfl (by decide) hP.dcurs, fun i hi ↦ ?_,
-    h.wordAt he h2 Call.pr_mem (o := 80) rfl (by decide) hP.pc,
-    h.wordAt he h2 Call.pr_mem (o := 84) rfl (by decide) hP.stream,
-    h.wordAt he h2 Call.pr_mem (o := 88) rfl (by decide) hP.stride,
-    h.wordAt he h2 Call.pr_mem (o := 92) rfl (by decide) hP.dnf⟩
+  refine ⟨h.vecHdr he h2 Call.pr_mem z (by simp [predBytes]) hP.cursors, fun i hi ↦ ?_,
+    h.wordAt he h2 Call.pr_mem (o := 24) rfl (by simp [predBytes]) hP.fp,
+    h.wordAt he h2 Call.pr_mem (o := 28) rfl (by simp [predBytes]) hP.nextFree,
+    h.vecHdr he h2 Call.pr_mem (o := 32) rfl (by simp [predBytes]) hP.dcurs, fun i hi ↦ ?_,
+    h.wordAt he h2 Call.pr_mem (o := 80) rfl (by simp [predBytes]) hP.pc,
+    h.wordAt he h2 Call.pr_mem (o := 84) rfl (by simp [predBytes]) hP.stream,
+    h.wordAt he h2 Call.pr_mem (o := 88) rfl (by simp [predBytes]) hP.stride,
+    h.wordAt he h2 Call.pr_mem (o := 92) rfl (by simp [predBytes]) hP.dnf⟩
   · exact h.wordAt he h2 Call.hc_mem (o := 8 * i) rfl (by simp only; omega) (hP.cursor i hi)
   · exact h.wordAt he h2 Call.hd_mem (o := 8 * i) rfl (by simp only; omega) (hP.dcur i hi)
 
@@ -71,7 +72,7 @@ theorem Mid.cellAt {R : Region} (hR : R ∈ c.reads) {o : Nat} (ho : o + 32 ≤ 
 /-- **The prediction's arguments are as at the entry.** -/
 theorem Mid.argsAt : ArgsAt d.dmem (c.E.pr + 56#64) c.ha c.p.args := by
   have hA := he.args
-  refine ⟨h.vecHdr he h2 Call.pr_mem (o := 56) rfl (by decide) hA.hdr, fun i hi ↦ ?_,
+  refine ⟨h.vecHdr he h2 Call.pr_mem (o := 56) rfl (by simp [predBytes]) hA.hdr, fun i hi ↦ ?_,
     fun i hi ↦ ?_, fun i hi ↦ ?_⟩
   · exact h.cellAt he h2 Call.ha_mem (o := 48 * i) (by simp only; omega) (hA.cell i hi)
   · exact h.wordAt he h2 Call.ha_mem (o := 48 * i + 32) rfl (by simp only; omega) (hA.off i hi)

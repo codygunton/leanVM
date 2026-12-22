@@ -81,7 +81,7 @@ window. -/
 def Out (c : Call T) (q : BitVec 64) : Prop := c.fr.Out q ∨ c.Cells q
 
 /-- **What a cut's memory may differ in** beyond its dirty ranges: what the runtime may hand out,
-the page pointers' `Vec` (a dirty range of the cuts from `Prediction::args` on) and the slots. -/
+the page pointers' `Vec` and the slots. -/
 def H (c : Call T) (_ : Nat → BitVec 64) (q : BitVec 64) : Prop :=
   c.fr.Heapish q ∨ InRange c.E.pv 24 q ∨ Slots c.E.base c.lo c.hi q
 
