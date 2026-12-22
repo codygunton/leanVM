@@ -16,7 +16,7 @@ code offset `1536` (`1552` to `1568` in the frame). `w1669_val`: at its leaf (`c
 stored words are `valC 0`, `valC 1` and `valC2`: `cv`'s limbs `xor` the reduction of the
 unreduced coefficients' qwords `valD`. `eval_valD`: those are `mulUnreduced e v`'s
 (`mulUnreduced_eq`); `eval_valC`, `eval_valC2`: the reductions are `gf2_64::reduce`'s
-(`Powers.reduce_asm`). So the stored element is `cv + e · v` (`valStmt`, `ValStmt`).
+(`Powers.reduce_asm`). So the stored element is `cv + e · v` (`val_ok`, `ValStmt`).
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Prove
@@ -182,7 +182,7 @@ public section
 
 /-- **(b) The first claim's value**: the words `w1669` stores at code offset `1536` are
 `cv + e · v`'s limbs. -/
-theorem valStmt [Kraken.Labels] : ValStmt := by
+theorem val_ok [Kraken.Labels] : ValStmt := by
   intro env e v cv he0 he8 he16 hv0 hv8 hv16 hc0 hc1 hc2 S hS
   have hE : eL env = ProverAsm.Mle.F192.ofE e := by
     simp only [eL, ProverAsm.Mle.F192.ofE, ldE, bv_of_toNat he0, bv_of_toNat he8,
@@ -208,6 +208,6 @@ theorem valStmt [Kraken.Labels] : ValStmt := by
 
 end
 
-#guard_axioms valStmt
+#guard_axioms val_ok
 
 end ProverX64V3Clmul.KeccakGkr.Prove
