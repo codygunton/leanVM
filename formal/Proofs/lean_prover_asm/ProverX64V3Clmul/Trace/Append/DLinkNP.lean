@@ -155,7 +155,7 @@ theorem linkNP_of_move (tb : Tbl) {σL σd : RtState} {dE d : DataMem}
   refine ⟨fun q hq ↦ hm.kept q (hl.kept q hq), fun t ht q hq ↦ ?_, fun t ht q hq ho ↦ ?_,
     fun t ht q hq ↦ ?_, fun t ht b hb ↦ ?_, fun q hq ↦ ?_, hpa,
     hl.saved.of_agree fun q hq ↦ hupd q hq, hwpp, hwlast, hwP, fun h2 ↦ ?_, fun q hq ↦ ?_,
-    fun q ho ↦ ?_, fun b hb hk ↦ hm.live b (hl.liveKeep b hb hk) (hk.1 tb)⟩
+    fun q ho ↦ ?_, fun b hb hk ↦ hm.live b (hl.liveKeep b hb hk) (hk.2.1 tb)⟩
   · -- fp
     have hK := hpre.fpK t q hq
     refine (hnDW q (hKlow t q hK) (hl.own t (by omega) q hK) (hKdE t q hK)
@@ -185,7 +185,7 @@ theorem linkNP_of_move (tb : Tbl) {σL σd : RtState} {dE d : DataMem}
       have h := hoff q hfr.1 (hupm q hq) fun h ↦ hfr.2 (hbuf q h)
       exact ⟨h.1, h.2 hfr.2⟩
   · -- scratch
-    obtain ⟨lines, hts, hlo'⟩ := hl.scratch h2
+    obtain ⟨lines, hts, hlo', hfr'⟩ := hl.scratch h2
     -- A scratch's bytes are none of `DW`'s.
     have hsc : ∀ i < A.T, ∀ q, InScratch (scratchCell (A.tbs i) A.off) (lines i) q →
         ¬ low A.F S q ∧ ¬ InRange A.it 1 q ∧ ¬ PoolMem A.p A.wp A.T m0.dmem q ∧
@@ -196,7 +196,7 @@ theorem linkNP_of_move (tb : Tbl) {σL σd : RtState} {dE d : DataMem}
       · obtain ⟨t, ht, hK⟩ := hbufK q h; exact h3 t ht hK
     refine ⟨lines, fun i hi ↦ ⟨(hts i hi).1.of_sameOutside hm.kept hm.same fun j hj hmj ↦ ?_,
       fun hpos ↦ hm.live _ ((hts i hi).2.1 hpos) fun hb0 ↦ ?_, (hts i hi).2.2.1, fun q hq ↦ ?_⟩,
-      fun i hi q hq ↦ (hlo' i hi q hq).succ⟩
+      fun i hi q hq ↦ (hlo' i hi q hq).succ, fun i hi q hq ↦ (hfr' i hi q hq).succ⟩
     · have hin : InScratch (scratchCell (A.tbs i) A.off) (lines i) (scratchCell (A.tbs i) A.off +
           BitVec.ofNat 64 j) := .inl (inRange_off0 hj (by simp only [scratchCellBytes]; omega))
       obtain ⟨a1, a2, a3, a4, a5⟩ := hsc i hi _ hin

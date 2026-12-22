@@ -71,7 +71,8 @@ theorem AppendPre.link0 (hpre : AppendPre rt S Sw Sd A m0) {d : DataMem} (hk : K
       fun q hq ↦ hkr q ((hpre.pub .xor).pubK q (.inl hq))
   · -- The workers' scratches, off the frame.
     obtain ⟨hts, hoff⟩ := hpre.scratch h2
-    refine ⟨A.lines0, TlsScratch.keep hts hk hso fun i hi q hq hin ↦ ?_, hoff⟩
+    refine ⟨A.lines0, TlsScratch.keep hts hk hso fun i hi q hq hin ↦ ?_, hoff,
+      fun i hi q hq ↦ .inl (.inr (.inr ⟨h2, i, hi, hq⟩))⟩
     obtain ⟨h1, h2', -⟩ := hoff i hi q (.inl hq)
     rcases low_or_upper hFF hF224 hin with h | h
     · exact h1 h
