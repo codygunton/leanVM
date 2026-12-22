@@ -804,7 +804,8 @@ structure DState (tb : Tbl) (rt : Runtime) (S : Nat) (m0 : MachineData) (F : Bit
 /-- **Where table `tb`'s dispatch ends**, from the entry `m0`: `drain`'s call (`PCall`), the job's
 invariant (`AppendInv`) for its layout `tblLayout`, the publication's writes (`pubW`) in no live
 block and, below `F + 168`, in its frame words and the futex wake's stack only, what the dispatch
-leaves (`DState`); or the inline path (`PInline`) with what the dispatch leaves; or a stop. -/
+leaves (`DState`); or the inline path (`PInline`) with the job's invariant and what the dispatch
+leaves; or a stop. -/
 def DEnd (tb : Tbl) (K0 : Nat) (rt : Runtime) (S Sw Sd : Nat) (m0 : MachineData) (F : BitVec 64)
     (K Z Kr : BitVec 64 → Prop) (B : List (BitVec 64 × Nat)) (Q : Parts) (start : Nat) (tls sf : BitVec 64)
     (c0 : Nat) (cp0 : Nat → BitVec 64) (hc0 : VecHdr) (src : Nat → Nat → BitVec 64)
@@ -816,6 +817,8 @@ def DEnd (tb : Tbl) (K0 : Nat) (rt : Runtime) (S Sw Sd : Nat) (m0 : MachineData)
     (∀ q, pubW tb F Sw tls p wp T dC q → ¬ InLive σ q ∧ (low F S q → frameW tb F q ∨ wakeSt F Sw q)) ∧
     DState tb rt S m0 F K Z Kr B Q start tls sf c0 cp0 hc0 σT hv dT σ hc cp dp dC st.data.dmem) ∨
   (∃ σT hv dT σ hc cp dp dC, PInline tb F tls (Q.idx Q.P 0) (chunksOf (start + Q.rowsBefore Q.P 0)) dp T dC st ∧
+    AppendInv tb.kind (tblLayout F Q start hv.ptr dp (chunksOf (start + Q.rowsBefore Q.P 0)) cp src bytes)
+      st.data.dmem ∧
     DState tb rt S m0 F K Z Kr B Q start tls sf c0 cp0 hc0 σT hv dT σ hc cp dp dC st.data.dmem) ∨
   AtStop st
 
@@ -884,7 +887,27 @@ theorem table_dispatch (tb : Tbl) (htb : tb ≠ .xor) {K0 : Nat} (hcode : Placed
           hpc.2.2.2.2.2.2.1, hoff,
         ⟨hl, hdone, hs, hd, ht3.of_pub hy.frame he.sw (fun q hq ↦ (hoff q hq).2) hpc.2.2.2.2.2.2.2.2.2.1,
           hfr.le⟩⟩
-    · refine .inr (.inl ⟨σT, hv, st1.data.dmem, σ, hc, cp, dp, _, hin, hl, hdone, hs, hd, ?_, hfr.le⟩)
+    · -- The inline path: the publication wrote only its frame words and `IN_TASK`.
+      obtain ⟨hy', -⟩ := he.phyp hry hs.rs
+      have hWl : ∀ q, (frameW tb F q ∨ InRange tls 1 q ∨ False) → low F S q ∨ InRange tls 1 q :=
+        fun q hq ↦ hq.elim (fun h ↦ .inl (frameW_low hy.frame h)) fun h ↦ .inr (h.resolve_right id)
+      have hrt : RtAt rt σ st'.data.dmem := RtAt.of_same hy'.rt hin.2.2.1.2.2.2.2.1 hin.2.2.1.2.2.2.2.2
+        (fun q hq ↦ (hWl q hq).elim (fun hl ↦ (hy'.lowOk q hl).2) fun hi ↦
+          eq_of_inRange_one hi ▸ hy'.pub.itOwn)
+        (fun l hl i hi hq ↦ (hWl _ hq).elim (fun hl' ↦ hy'.got l hl i hi hl') fun hit ↦
+          hy'.pub.itGot l hl i hi (by
+            rw [eq_of_inRange_one hit]; exact inRange_off0 (n := 1) (i := 0) (by decide) (by decide) |>
+              fun h ↦ by rwa [add_ofNat_zero] at h))
+      have hW : ∀ q, (frameW tb F q ∨ InRange tls 1 q ∨ False) →
+          ¬ InLive σ q ∧ (low F S q → frameW tb F q ∨ wakeSt F Sw q) := fun q hq ↦ by
+        rcases hq with hq | hq | hq
+        · exact ⟨(hs.rs.lowOk q (frameW_low hy.frame hq)).2.2, fun _ ↦ .inl hq⟩
+        · exact ⟨(hs.rs.keep q (he.pubK q (.inr (.inl hq)))).2.2.2,
+            fun hlq ↦ absurd hlq (hry.keepLow _ (he.pubK _ (.inr (.inl hq))))⟩
+        · exact hq.elim
+      refine .inr (.inl ⟨σT, hv, st1.data.dmem, σ, hc, cp, dp, _, hin,
+        table_appendInv tb hy ht hj hl hfr3 hdone hs hd hW he.sw hin.2.2.1.2.2.2.2.2 hrt hin.2.2.1.2.2.1,
+        hl, hdone, hs, hd, ?_, hfr.le⟩)
       refine ht3.of_pub (tb := tb) (W := fun q ↦ frameW tb F q ∨ InRange tls 1 q ∨ False) hy.frame he.sw
         (fun q hq hlq ↦ ?_) hin.2.2.1.2.2.2.2.2
       rcases hq with hq | hq | hq
