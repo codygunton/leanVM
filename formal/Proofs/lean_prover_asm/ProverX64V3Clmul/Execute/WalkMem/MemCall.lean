@@ -456,11 +456,11 @@ frame bytes and the hint name (`W0`, off what `Held` reads and the fixed locals)
 `Mem`'s callee (RSP `R - 8`); the callee returns in `MemCallPost`, its own writes `Wc` frame bytes
 off what `Held` reads and the fixed locals, RSP back at `R`. Then the loop holds the state with the
 callee's runtime, `Mem`, headers and `TABLE`, a `Step` from `m0` handing out the call's `eb`, and the
-call's result. -/
+call's result; the frame above `R` as at the call but for the callee's own writes `Wc`. -/
 theorem On.of_memCall {L : Nat} {m0 m m' : MachineData} (h : On c s L m0)
     (hrsp : rspOf m = c.R - 8#64) (hk0 : Kept m0.dmem m.dmem) {W0 : BitVec 64 → Prop}
     (hs0 : SameOutside m0.dmem m.dmem W0)
-    (hW0 : ∀ p, W0 p → (InRange (c.R - 8#64) frameBytes p ∨ InRange c.hintName.1 c.hintName.2 p) ∧
+    (hW0 : ∀ p, W0 p → (InRange (c.R - 8#64) frameBytes p ∨ c.memScratch p) ∧
       ¬ HeldReads c s p ∧ ¬ slotBytes c p)
     {x' : ProverAsm.Model.Execute.Mem GPow} {Wc : BitVec 64 → Prop} {eb : List Region}
     {ret : MemHdrs → MachineData → Prop}
@@ -469,7 +469,8 @@ theorem On.of_memCall {L : Nat} {m0 m m' : MachineData} (h : On c s L m0)
     (hrsp' : rspOf m' = c.R) (hbaby : BabyBlocksPos) :
     ∃ (σ' : RtState) (hm' : MemHdrs) (tb' : Option GPowHdr),
       On c { s with σ := σ', mem := x', hm := hm', tb := tb' } L m' ∧
-      Step c s { s with σ := σ', mem := x', hm := hm', tb := tb' } eb m0 m' ∧ ret hm' m' := by
+      Step c s { s with σ := σ', mem := x', hm := hm', tb := tb' } eb m0 m' ∧ ret hm' m' ∧
+      ∀ p, InRange c.R walkFrame p → ¬ Wc p → m'.dmem.get? p = m.dmem.get? p := by
   obtain ⟨hdf', σ', hm', tb', ⟨hsv, hinv, hla, hso, -, hgs⟩, -, hown, hM, hts, hemp, hls, hhd, hth,
     hret⟩ := hpost
   have H := h.held
@@ -806,8 +807,19 @@ theorem On.of_memCall {L : Nat} {m0 m m' : MachineData} (h : On c s L m0)
     rcases hp with ⟨w, hw, h1⟩ | h1 | h1 | h1 | h1 | h1 | h1
     · exact slotK (hso8 w hw).1 (hso8 w hw).2 h1
     all_goals exact slotK (by decide) (by decide) h1
+  -- The frame above `R` is kept but for the callee's own writes.
+  have hframe : ∀ p, InRange c.R walkFrame p → ¬ Wc p → m'.dmem.get? p = m.dmem.get? p := by
+    intro p hp hnc
+    have hR : c.R.toNat = c.R.toNat := rfl
+    rw [KeccakGkr.inRange_num (n := walkFrame) hR (by simp only [walkFrame]; omega)] at hp
+    have hf : InRange (c.R - 8#64) frameBytes p := by
+      rw [KeccakGkr.inRange_num (n := frameBytes) hN2 (by omega)]; simp only [walkFrame] at hp; omega
+    have hnS : ¬ InRange (c.R - BitVec.ofNat 64 (c.S + 8)) (c.S + 8) p := by
+      rw [KeccakGkr.inRange_num (n := c.S + 8) hN1 (by omega)]; omega
+    obtain ⟨a1, a2, a3, a4, a5⟩ := frameOk p hf
+    exact (keep p a1 a2 a3 a4 hnS a5 hnc).1
   refine ⟨σ', hm', tb', ⟨hrsp', h.align, hdf', ?_, ⟨?_, ?_, ?_, hcot⟩, ⟨?_, ?_⟩, hheld,
-    h.slots.of_agree hslots⟩, hstep, hret⟩
+    h.slots.of_agree hslots⟩, hstep, hret, hframe⟩
   · -- The runtime's precondition.
     refine ProverX64V3Clmul.KeccakGkr.RtPre.of_frame h.rt hF hr (le_refl _) fun p hp hsc ↦ ?_
     rcases h.scratch_split hsc with h1 | h1

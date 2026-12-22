@@ -178,8 +178,8 @@ theorem On.leaf (h : On c s L m) {ex : List Region} {ro : List Nat}
       exact hnf (by rw [inRange_iff hnw']; omega)
   have hW : ∀ p, (∃ q ∈ lim, ∃ b sz, (c.env m ex ro ret).regions[q.1]? = some (b, sz) ∧
       b.toNat + q.2.1 ≤ p.toNat ∧ p.toNat < b.toNat + q.2.2) →
-      InRange (c.R - 8#64) frameBytes p ∨ InRange c.hintName.1 c.hintName.2 p := fun p hp ↦
-    (hin p hp).imp (·.1) (·.1)
+      InRange (c.R - 8#64) frameBytes p ∨ c.memScratch p := fun p hp ↦
+    (hin p hp).imp (·.1) (fun h ↦ .inl h.1)
   refine ⟨h.of_spills hrs hdf hk hs fun p hp ↦ ?_, ?_,
     Step.of_fixed h hk hs fun p hp ↦ c.frame_or_name (hW p hp)⟩
   · refine ⟨hW p hp, fun h1 ↦ ?_, fun h1 ↦ ?_, fun h1 ↦ ?_, fun h1 ↦ ?_⟩
