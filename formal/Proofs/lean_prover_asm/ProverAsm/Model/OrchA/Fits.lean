@@ -133,7 +133,7 @@ theorem placementsOf_stackLog (m lb : Nat) (hs : List Nat) :
       (log2Ceil (blockCols.map fun c ↦ 2 ^ (columnKappas m lb hs).getD c 0).sum) := by
   unfold placementsOf
   dsimp only
-  rw [stackOffsets_snd, columnKappas_length, List.map_map]
+  rw [BusFollows.stackOffsets_snd, Bus.Leaves.total, columnKappas_length, List.map_map]
   rfl
 
 /-- The tables' log-heights, one a table. -/
