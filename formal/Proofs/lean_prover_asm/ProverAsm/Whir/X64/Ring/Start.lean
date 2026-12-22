@@ -5,6 +5,7 @@ public import ProverAsm.Commit.X64.Keep.Start
 public import ProverAsm.Contract.Whir.X64
 public import ProverAsm.Bus.X64.Kit
 public import NativeProver.Transcript.Bytes
+public import ProverAsm.Runtime.FragmentCall
 
 /-!
 # The ring switch's start: `RingPre` is at the cut `c0`
@@ -341,6 +342,33 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell
     have hn : n ≤ 18016 := by
       rcases hreg5 r a n hr with ⟨-, -, rfl⟩ | ⟨-, -, rfl⟩ | ⟨-, -, rfl⟩ | ⟨-, -, -, -, rfl⟩ <;> omega
     exact hOut _ hO ⟨(a, n), List.mem_of_getElem? hr, inRange_add a hi (by omega)⟩
+
+
+/-- **The start's regions are off the callees' footprint** (`RegionsOff`): the frame, the GOT slots, the claim
+and the sponge's first 240 bytes, mapped at the start by `start_at`'s cut. -/
+theorem ring_off {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell tlsIndex : BitVec 64}
+    {sc : Scratches} {sponge : Sponge} {b : RingBufs} {offset : Nat} {point sHat : List E} {m : MachineData}
+    {k : Nat} (h : RingPre rt S σ T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m)
+    (hS : 8 ≤ S) {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {pc : Int64}
+    (hA : At2 k m 8 Out H c0 P (startG m) ⟨m, pc⟩) : Fragment.RegionsOff σ S m (ringRegions m) := by
+  have hcl := claimOf_eq h
+  obtain ⟨hRt, -, -, -, -, -, -, -, -, -, -, hreg, hF, -⟩ := h
+  have hmap : ∀ r a n, (ringRegions m)[r]? = some (a, n) → Mapped m.dmem a n := fun r a n hr i hi =>
+    hA.wf.mapped r a n (by rw [c0_env_regions]; exact hr) i hi
+  have hps : (openRingLoc.ps m, proverStateBytes) ∈ openRingLoc.regions b point sHat m := by
+    simp [RingLoc.regions, RingLoc.args]
+  have hcm : (b.claims, ringClaimBytes) ∈ openRingLoc.regions b point sHat m := by
+    simp [RingLoc.regions, RingLoc.args]
+  have e : ringRegions m = [(Fragment.fragBase m, 18008 + 8)] ++ [(gotAddr "malloc", 8)] ++
+      [(gotAddr "memcpy", 8)] ++ [(claimOf m, 48)] ++ [(openRingLoc.ps m, 240)] := rfl
+  rw [e]
+  refine ((((Fragment.regionsOff_frame hF hRt.1 hS).append
+    (Fragment.regionsOff_got hRt (by simp [runtimeSyms]))).append
+    (Fragment.regionsOff_got hRt (by simp [runtimeSyms]))).append ?_).append
+    (Fragment.regionsOff_sub hRt.1 hreg hps (show 240 ≤ proverStateBytes by decide) (hmap 4 _ _ rfl))
+  have := Fragment.regionsOff_sub hRt.1 hreg hcm (Nat.le_refl _) (by rw [← hcl]; exact hmap 3 _ _ rfl)
+  rwa [← hcl] at this
 
 end
 

@@ -28,6 +28,16 @@ sym_walk wJ := run code jt cuts cJ.i cJ.S
 sym_walk wK := run code jt cuts cK.i cK.S
 sym_walk wB := run code jt cuts cB.i cB.S
 
+/-! ## The edge checks, each in the module of its walk -/
+
+/-- **`malloc`'s call to `cM`** (`w0`'s one leaf): RAX its result (ghost 26), no memory result; the walk writes
+the return slot. RSP the callees' return slot, RDI the states' buffer's `1560` bytes. -/
+theorem w0_malloc_ok : callOk2 [] [(.rax, 26)] [] c0 cM 5 w0.S0 [(0, 0, 8)] [] [] = true ∧
+    ([(0, 0, 8)] : List (Nat × Nat × Nat)).all (covered [] (exOf [(.rax, 26)] []) c0 cM) = true ∧
+    writesWithin w0.S0 [(0, 0, 8)] = true ∧ w0.S0.reg .rsp = some (.ptr 0 0) ∧
+    w0.S0.reg .rdi = some (.lit 1560) := by
+  decide +kernel
+
 end
 
 end ProverAsm.Whir.X64.Ring
