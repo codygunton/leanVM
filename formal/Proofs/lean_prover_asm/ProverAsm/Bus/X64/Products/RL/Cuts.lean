@@ -197,6 +197,12 @@ def gr (t i : Nat) : Cut2 :=
     (wFj t ++ [⟨8, 336, 8, v 314⟩, ⟨8, 2856, 8, v 315⟩, ⟨8, 2872, 8, v 317⟩, ⟨8, 2848, 8, v 316⟩,
       ⟨8, 2840, 8, .bin .shl .W64 (v 320) (.lit 4)⟩])
 
+/-- `__rust_alloc`'s block (`.LBB384_624`, 5591), the first growth: RCX the new size. -/
+def ga (t : Nat) : Cut2 :=
+  cutL 5591 ([(.rbx, v 320), (.rcx, .bin .shl .W64 (v 320) (.lit 4))] ++ pR)
+    (wFj t ++ [⟨8, 336, 8, v 314⟩, ⟨8, 2856, 8, v 315⟩, ⟨8, 2872, 8, v 317⟩, ⟨8, 2848, 8, v 316⟩,
+      ⟨8, 2840, 8, .bin .shl .W64 (v 320) (.lit 4)⟩])
+
 /-- The push (`.LBB384_627`): the slot at the pointer plus `16 ·` the length (own region 1, born). -/
 def st (t : Nat) : Cut2 :=
   cutL 5601 (vR ++ pR) (wFj t ++ [⟨8, 336, 8, v 314⟩]) [(324, 16)]
@@ -262,11 +268,11 @@ def cutD (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (rs : List 
   cutL i regs words ((330, 1) :: rs) ((inTask, own 1, 0) :: al) ro born
 
 /-- A cut of the dispatch from `POOL`'s load on: also the `Pool` (own region 2, ghost 331, 640
-bytes; born at `pb`, its base the loaded word, which the edge into `pb` sets), then `rs` from own
-region 3. -/
+bytes, born throughout: an inherited region's born flag is the source's; its base the loaded word,
+which the edge into `pb` sets), then `rs` from own region 3. -/
 def cutP (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (rs : List (Nat × Nat) := [])
     (al : List (Sym × Nat × Int) := []) (ro born : List Nat := []) : Cut2 :=
-  cutD i regs words ((331, 640) :: rs) al ro born
+  cutD i regs words ((331, 640) :: rs) al ro (own 2 :: born)
 
 /-- The job's words: the chunk's size (332) at 1416 and its address at 1352, the environment's at
 1344 and 2312, the slices (the block, `4 ·` the size (333), the folded values of the groups) at
@@ -305,8 +311,8 @@ def d643 (t : Nat) : Cut2 := cutD 5709 [(.r12, v 348), (.rdx, v 349)] (wDj t)
 /-- After the divisions (5718, before `IN_TASK`'s test): R12 the chunks (334). -/
 def dj (t : Nat) : Cut2 := cutD 5718 [(.r12, v 334)] (wD0 t)
 
-/-- After `POOL`'s load (5737): RBX the `Pool` (own region 2, born). -/
-def pb (t : Nat) : Cut2 := cutP 5737 [(.r12, v 334), (.rbx, pool)] (wD t) (born := [own 2])
+/-- After `POOL`'s load (5737): RBX the `Pool`. -/
+def pb (t : Nat) : Cut2 := cutP 5737 [(.r12, v 334), (.rbx, pool)] (wD t)
 
 /-- After `TOPOLOGY`'s (6111) or `POOL`'s (6114) initialization: R12 the chunks (334). -/
 def dq (t i : Nat) : Cut2 := cutD i [(.r12, v 334)] (wD t)
@@ -314,8 +320,8 @@ def dq (t i : Nat) : Cut2 := cutD i [(.r12, v 334)] (wD t)
 /-- After the mutex's `lock_contended` (6118) or the panic count's slow path (6124). -/
 def dlk (t i : Nat) : Cut2 := cutP i [(.r12, v 334), (.rbx, pool), (.r14, m536)] (wD t)
 
-/-- After `drain` (5772). -/
-def dr (t : Nat) : Cut2 := cutP 5772 [(.rbx, pool)] (wP t)
+/-- Before (5769) and after (5772) `drain`. -/
+def dr (t i : Nat) : Cut2 := cutP i [(.rbx, pool)] (wP t)
 
 /-- The workers' count's `cmpxchg` loop (`.LBB384_655`, 5775): RAX the count (342). -/
 def dcx (t : Nat) : Cut2 :=
@@ -353,19 +359,43 @@ def dk2 (t : Nat) : Cut2 := cutP 6105 [(.rbx, pool), (.r15, v 335), (.r12, v 336
 (345), R12 the chunks. -/
 def ds (t i : Nat) : Cut2 := cutD i [(.rbx, .ptr 8 992), (.r14, v 345), (.r12, v 334)] (wD t)
 
+/-! The out-of-line calls' blocks, each a cut of its own so that a walk's calls return to one place
+(`Cut2.ret`): `TOPOLOGY`'s (`.LBB384_698`, `_699`) and `POOL`'s (`_700`) initializations, the
+mutexes' `lock_contended` (`_701`, `_703`) and `futex` wakes (`_705`, `_706`), the panic count's slow
+paths (`_702`, `_704`, `_707`, `_709`), `drain` (`.LBB384_653`). Each states its return cut's
+registers, the payload's second word in RSI before the call keeps it. -/
+
+/-- The payload's second word in RSI, before the call that keeps it. -/
+def rsiP : Reg64 × Sym := (.rsi, v 341)
+
+/-- The stub at directive `i`. -/
+def dStub (t i : Nat) : Cut2 :=
+  match i with
+  | 6106 => dp t 6106 | 6109 => dq t 6109 | 6112 => dq t 6112 | 6115 => dlk t 6115
+  | 6122 => dlk t 6122 | 5769 => dr t 5769 | 6130 => dm t 6130 | 6137 => dm t 6137
+  | 6144 => cutP 6144 [(.r12, m544), (.rbx, pool), (.r14, m536), (.r15, v 340), rsiP] (wP t)
+  | 6156 => cutP 6156 [(.r14, m536), (.r15, v 340), rsiP] (wP t)
+  | 6168 => cutP 6168 [(.r12, m544), (.rbx, pool), (.r14, m536), (.r15, v 340), rsiP] (wP t)
+  | _ => cutP i [(.rbx, pool), (.r14, m536), (.r15, v 340), rsiP] (wP t)
+
+/-- The stubs' directives. -/
+def dStubSites : List Nat := [6106, 6109, 6112, 6115, 6122, 5769, 6130, 6137, 6144, 6156, 6168, 6176]
+
+def dStubs (t : Nat) : List Cut2 := dStubSites.map (dStub t)
+
 /-- The dispatch's cuts. -/
 def dCuts (t : Nat) : List Cut2 :=
-  [dp t 5635, dp t 6108, d637 t, d640 t, d643 t, dj t, dq t 6111, dq t 6114, pb t, dlk t 6118, dlk t 6124, dr t, dcx t, dw t, dm t 6133,
-    dm t 6139, du t 6152, du t 6171, dv t, dz t, dk t, dk2 t, ds t 5840, ds t 5887]
+  [dp t 5635, dp t 6108, d637 t, d640 t, d643 t, dj t, dq t 6111, dq t 6114, pb t, dlk t 6118, dlk t 6124, dr t 5772, dcx t, dw t, dm t 6133,
+    dm t 6139, du t 6152, du t 6171, dv t, dz t, dk t, dk2 t, ds t 5840, ds t 5887] ++ dStubs t
 
 /-- The dispatch's stops: its cuts, the fold's join, the panics. -/
 def stopsD : List Nat :=
   [5635, 6108, 5664, 5697, 5709, 5718, 6111, 6114, 5737, 6118, 6124, 5772, 5775, 5785, 6133, 6139, 6152, 6171, 6179, 6164, 6087, 6105,
-    5840, 5887, 5897, 9046, 9063, 9074, 9081, 9175, 9221, 9241]
+    5840, 5887, 5897, 9046, 9063, 9074, 9081, 9175, 9221, 9241] ++ dStubSites
 
 /-- The fold's stops: its cuts, the next tree's, `RL`'s head, `CH`'s entry, the panics. -/
 def stopsF : List Nat :=
-  [5159, 2689, 5485, 5495, 5514, 5520, 5529, 5532, 5546, 5548, 5553, 5556, 5590, 5595, 5601, 5616, 5635, 5658,
+  [5159, 2689, 5485, 5495, 5514, 5520, 5529, 5532, 5546, 5548, 5553, 5556, 5590, 5591, 5595, 5601, 5616, 5635, 5658,
     5897, 5914, 6062, 6077, 9046, 9063, 9074, 9081, 9175, 9190, 9203, 9208, 9211, 9214, 9216, 9221, 9225, 9228,
     9230, 9241, 9276, 8794]
 
