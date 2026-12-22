@@ -1,0 +1,149 @@
+module
+
+public import ProverX64V3Clmul.KeccakGkr.SlotFold.FoldMalloc
+public meta import ProverX64V3Clmul.KeccakGkr.SlotFold.FoldExec
+
+/-!
+# `slot_sumcheck`'s `fold`: the block and the first entry stored
+
+- `blockFresh`: a born region after the base ones (the block, a slot of it), new at an edge.
+- `edgeM`: from `mC`, `handle_error` for the null pointer, else the block (`bC`).
+- `edgeB`: from `bC`, the first entry stored, the `Vec` `(64, ptr, 1)`, the iterator copied to
+  `232`, to the loop's head (`hC`).
+-/
+
+namespace ProverX64V3Clmul.KeccakGkr.SlotFold.Fold
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters ProverAsm.Runtime
+open ProverX64V3Clmul.Runtime ProverX64V3Clmul.KeccakGkr
+open ProverX64V3Clmul.Mle.EqEval (EAt EsAt spillWord)
+open ProverX64V3Clmul.KeccakGkr.SlotFold (FoldPre Area item pairAt FmAt NextPre NextPost NextSpec
+  nextTable)
+
+set_option Elab.async false
+
+public section
+
+variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T cp : BitVec 64}
+  {tab : List E} {c : E} {m0 d : MachineData}
+
+/-- **A byte of a base region is no block's.** -/
+theorem base_not_born (hpre : FoldPre rt S σ T cp tab c m0) {r : Nat} {b : BitVec 64} {n : Nat}
+    (hb : [(Fb m0, 408), (reg m0 .rdi, 24), (gotAddr "malloc", 8)][r]? = some (b, n)) {i : Nat}
+    (hi : i < n) : ¬ Born σ m0 (b + BitVec.ofNat 64 i) := by
+  have hn := hpre.nums
+  have hr : r < 3 := by
+    by_contra hc
+    rw [List.getElem?_eq_none (by simp; omega)] at hb
+    cases hb
+  interval_cases r <;>
+    simp only [List.getElem?_cons_zero, List.getElem?_cons_succ, Option.some.injEq,
+      Prod.mk.injEq] at hb <;> obtain ⟨rfl, rfl⟩ := hb
+  · refine stack_not_born hpre ?_
+    have h1 := fb_add' hn hi
+    have h2 := fb_eq hn
+    rw [scratchRet_num hn, h1]
+    have h3 := bot_eq hn
+    have := hn.top
+    omega
+  · exact Area.not_born hpre.out (inRange_add (by have := hpre.out.2.1; unfold NoWrap at this; omega) hi)
+  · rintro (h | h)
+    · exact (hpre.rt.2.2.2.2.1.1 "malloc" (by simp [runtimeSyms])).2.2 i hi h
+    · exact not_isNone_of_isSome ((hpre.rt.2.2.2.2.1.1 "malloc" (by simp [runtimeSyms])).1.1 i hi) h
+
+/-- **A born region after the base ones**, new at an edge: data memory, not wrapping, each byte
+born, so apart from the base regions. -/
+theorem blockFresh (hpre : FoldPre rt S σ T cp tab c m0) {B : Cut2} {g' : Nat → BitVec 64}
+    {b : BitVec 64} {n : Nat}
+    (hr : B.regions g' = [(Fb m0, 408), (reg m0 .rdi, 24), (gotAddr "malloc", 8)] ++ [(b, n)])
+    (hborn : B.born = [3]) (hn0 : 0 < n) (hmap : Mapped d.dmem b n) (hnw : NoWrap b n)
+    (hb : ∀ i < n, Born σ m0 (b + BitVec.ofNat 64 i)) :
+    Fresh2 m0 d (Out S σ m0) B g' 3 := by
+  intro r hr3 b1 n1 hb1
+  rw [hr] at hb1
+  have hr' : r = 3 := by
+    by_contra hc
+    rw [List.getElem?_eq_none (by simp; omega)] at hb1
+    cases hb1
+  subst hr'
+  simp only [List.cons_append, List.nil_append, List.getElem?_cons_succ, List.getElem?_cons_zero,
+    Option.some.injEq, Prod.mk.injEq] at hb1
+  obtain ⟨rfl, rfl⟩ := hb1
+  refine ⟨hmap, hnw, fun r2 b2 n2 hne hb2 _ ↦ ?_, fun h ↦ absurd (by rw [hborn]; simp) h,
+    fun _ i hi ↦ ?_⟩
+  · rw [hr] at hb2
+    have hr2 : r2 < 3 := by
+      by_contra hc
+      have : r2 = 3 ∨ 3 < r2 := by omega
+      rcases this with rfl | h
+      · exact hne rfl
+      · rw [List.getElem?_eq_none (by simp; omega)] at hb2; cases hb2
+    rw [List.getElem?_append_left (by simp; omega)] at hb2
+    have hn2 : 0 < n2 := by
+      interval_cases r2 <;>
+        simp only [List.getElem?_cons_zero, List.getElem?_cons_succ, Option.some.injEq,
+          Prod.mk.injEq] at hb2 <;> omega
+    refine ProverX64V3Clmul.Field.Powers.apart_of_ne hn0 hn2 hnw fun i hi j hj he ↦ ?_
+    exact base_not_born hpre hb2 hj (he ▸ hb i hi)
+  · rcases hb i hi with h | h
+    · exact .inl (.inl h)
+    · exact .inr (Option.isNone_iff_eq_none.mp h)
+
+end
+
+public section
+
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {T cp : BitVec 64}
+  {tab : List E} {c : E} {m0 : MachineData}
+
+/-- **From `malloc`'s return**: `handle_error` for the null pointer, else the block. -/
+theorem edgeM (hpre : FoldPre rt S σ T cp tab c m0) (hp : Placed KeccakGkr.SlotSumcheckClosure0.code k)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 400 (Out S σ m0) (HB σ m0) mC (PM rt S σ m0 T cp tab c) g st) :
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+      ∃ g', At2 k m0 400 (Out S σ m0) (HB σ m0) bC (PB rt S σ m0 T cp tab c) g' st') st := by
+  obtain ⟨h1, hdf, h20, hres⟩ := hA.p
+  let E := mC.envAt k g st.data
+  have hv : E.vars = g := rfl
+  refine At2.walk hp hA wM ⟨trivial, rfl, trivial⟩
+    ⟨?_, fun st' ⟨_, _, hpc⟩ ↦ .done _ (.inl ⟨_, by simp [stopEntries], hpc.1⟩), trivial⟩
+  rintro st' ⟨hm, ⟨hc, -⟩, hpc⟩
+  have hc' : (SBool.not (.cmp .eq .W64 (.bin .and .W64 (.var 19) (.var 19)) (.lit 0))).eval E =
+    true := hc
+  simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, hv,
+    BitVec.and_self, Bool.not_eq_true', beq_eq_false_iff_ne] at hc'
+  have hrun : Run rt S σ m0 [(g 19, 1536)] st.data := by
+    rcases hres with ⟨h0, -⟩ | ⟨-, h⟩
+    · exact absurd h0 hc'
+    · exact h
+  obtain ⟨hok, hcov, hmem⟩ := ok_m
+  have hgo : ∀ j, gOf [] E j = g j := fun _ ↦ rfl
+  have hrun' : Run rt S σ m0 [(g 19, 1536)] st'.data :=
+    Run.step hpre hrun (hm.kept_ro hA.wf)
+      (hm.sameOutside_within hA.wf (ProverX64V3Clmul.Field.Powers.edgeOkF_writes hok))
+      fun p hp ↦ absurd hp (by rintro ⟨q, hq, -⟩; cases hq)
+  obtain ⟨σc, hf, hbl⟩ := hrun'
+  have hblk := hbl _ List.mem_cons_self
+  obtain ⟨hmap, hnw, -, -⟩ := hf.2.2.1.2.2 _ hblk.1
+  refine .done _ (.inr ⟨_, hA.nextF (B := bC) (σ := []) (p := 3) hm hpc hok ?_ ?_
+    (fun q hq ↦ by cases hq) (fun a h ↦ ?_) ⟨h1, hm.df.trans hdf, h20, hc', ⟨σc, hf, hbl⟩⟩⟩)
+  · refine blockFresh hpre (b := g 19) (n := 1536) ?_ rfl (by decide) hmap hnw fun i hi ↦
+      hblk.2 _ (inRange_add (n := 1536) (by decide) hi)
+    have := regions_base (A := bC.toCut) (l := [(19, 1536)]) rfl
+      (show Fixed m0 400 (gOf [] E) from hA.fixed) h1.labs
+    rw [show bC.regions (gOf [] E) = bC.toCut.regions (gOf [] E) from rfl, this]
+    rfl
+  · intro q hq
+    simp only [bC, List.mem_singleton] at hq
+    subst hq
+    show g 19 = (bC.envAt k (gOf [] E) st'.data).base 3 + BitVec.ofInt 64 0
+    rw [show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+    simp [Env.base, Cut.envAt, Cut.env, Env.ofMachine, Cut.regions, bC, baseRs]
+    rfl
+  · rcases h with h | h
+    · exact .inl (covered_all (ex := []) (fun _ _ ↦ rfl) hcov h)
+    · exact .inr h
+
+end
+
+end ProverX64V3Clmul.KeccakGkr.SlotFold.Fold

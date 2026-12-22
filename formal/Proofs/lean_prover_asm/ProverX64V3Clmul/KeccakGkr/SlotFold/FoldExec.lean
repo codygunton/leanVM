@@ -89,13 +89,24 @@ def f1C : Cut2 where
   labels := labels
   ro := [2]
 
+/-- The iterator at `48` after the first entry, its range `[1, 64)` and its back none as
+literals. -/
+def it1Lits : List Write :=
+  [⟨0, 48, 8, .var 25⟩, ⟨0, 56, 8, .var 33⟩, ⟨0, 64, 8, .var 34⟩, ⟨0, 72, 8, .var 35⟩,
+    ⟨0, 80, 8, .lit 1⟩, ⟨0, 88, 8, .lit 64⟩, ⟨0, 96, 8, .lit 0⟩, ⟨0, 144, 8, .var 36⟩,
+    ⟨0, 152, 8, .var 37⟩, ⟨0, 160, 8, .var 38⟩]
+
+/-- `f1C` with the facts the walk branches on as literals: `Some`, the iterator's. -/
+def f1R : Cut2 :=
+  { f1C with words := ⟨0, 168, 8, .lit 1⟩ :: e1Words ++ it1Lits ++ frameWords ++ labWords }
+
 /-- After `malloc`: RAX the block (ghost 19), RBX the capacity (20). -/
 def mC : Cut2 where
   i := 63
   ret := 69
   rs := baseRs
   regs := [(.rsp, .ptr 0 8), (.rax, .var 19), (.rbx, .var 20)]
-  words := outWord :: e1Words ++ it1Words ++ frameWords ++ labWords
+  words := outWord :: e1Words ++ it1Lits ++ frameWords ++ labWords
   dirty := [(0, 0, 400)]
   labels := labels
   ro := [2]
@@ -107,7 +118,7 @@ def bC : Cut2 where
   rs := baseRs ++ [(19, 1536)]
   born := [3]
   regs := [(.rsp, .ptr 0 8), (.r13, .var 19), (.rbx, .var 20)]
-  words := outWord :: e1Words ++ it1Words ++ frameWords ++ labWords
+  words := outWord :: e1Words ++ it1Lits ++ frameWords ++ labWords
   aliases := [(.var 19, 3, 0)]
   dirty := [(0, 0, 400)]
   labels := labels
@@ -157,6 +168,15 @@ def lC : Cut2 where
   labels := labels
   ro := [2]
 
+/-- `lC` after a `Some`: the tag, the front's end and the back none as literals. -/
+def lS : Cut2 :=
+  { lC with words := ⟨0, 200, 8, .lit 1⟩ :: eWords ++
+    [⟨0, 232, 8, .var 25⟩, ⟨0, 264, 8, .var 26⟩, ⟨0, 272, 8, .lit 64⟩, ⟨0, 280, 8, .lit 0⟩] ++
+    loopWords }
+
+/-- `lC` after a `None`: the tag `0`. -/
+def lN : Cut2 := { lC with words := ⟨0, 200, 8, .lit 0⟩ :: loopWords }
+
 /-- After `do_reserve_and_handle`: the capacity and the pointer its results. -/
 def rC : Cut2 where
   i := 143
@@ -184,11 +204,12 @@ def sC : Cut2 where
 end
 
 sym_walk wEntry := run code jt [] entryC.i entryC.S
-sym_walk wF := run code jt [] f1C.i f1C.S
+sym_walk wF := run code jt [] f1R.i f1R.S
 sym_walk wM := run code jt [77] mC.i mC.S
 sym_walk wB := run code jt [109] bC.i bC.S
 sym_walk wH := run code jt [] hC.i hC.S
-sym_walk wL := run code jt [101] lC.i lC.S
+sym_walk wL := run code jt [101] lS.i lS.S
+sym_walk wN := run code jt [] lN.i lN.S
 sym_walk wR := run code jt [101] rC.i rC.S
 sym_walk wS := run code jt [109] sC.i sC.S
 
@@ -213,7 +234,7 @@ def climR : List (Nat × Nat × Nat) := [(0, 16, 32)]
 def resR : List (Nat × Nat × Nat) := [(0, 16, 20), (0, 24, 19)]
 
 /-- The capacity, at `malloc`'s call. -/
-def σM : List (Nat × Sym) := [(20, regOf wF.S6 .rbx)]
+def σM : List (Nat × Sym) := [(20, regOf wF.S1 .rbx)]
 
 /-- Into the loop: one entry stored. -/
 def σB : List (Nat × Sym) := [(21, .lit 2), (22, .lit 0), (23, .lit 1)]
@@ -232,8 +253,8 @@ def lastS : Sym :=
 
 /-- The hint plus one, at the loop's reserve. -/
 def hintS : Sym :=
-  .ite (.not (.cmp .ult .W64 (.var 28) (.var 26)))
-    (.bin .add .W64 (.bin .sub .W64 (.var 28) (.var 26)) (.lit 1)) (.bin .add .W64 (.lit 0) (.lit 1))
+  .ite (.not (.cmp .ult .W64 (.lit 64) (.var 26)))
+    (.bin .add .W64 (.bin .sub .W64 (.lit 64) (.var 26)) (.lit 1)) (.bin .add .W64 (.lit 0) (.lit 1))
 
 end
 
@@ -249,10 +270,11 @@ theorem ok_entry : callOk2 [] [] res1 entryC f1C 3 wEntry.S0 lim0 clim1 [] = tru
       ⟨0, 392, 8, .var 7⟩] := by
   heavy_decide
 
-theorem ok_f : callOk2 σM [(.rax, 19)] [] f1C mC 3 wF.S6 lim0 [] [] = true ∧
-    (f1C.dirty ++ lim0 ++ []).all (covered σM (exOf [(.rax, 19)] []) f1C mC) = true ∧
-    wF.S6.reg .rsp = some (.ptr 0 0) ∧ wF.S6.reg .rdi = some (regOf wF.S6 .rdi) ∧
-    wF.S6.reg .rbx = some (regOf wF.S6 .rbx) ∧ writesWithin wF.S6 lim0 = true := by
+
+theorem ok_f : callOk2 σM [(.rax, 19)] [] f1R mC 3 wF.S1 lim0 [] [] = true ∧
+    (f1R.dirty ++ lim0 ++ []).all (covered σM (exOf [(.rax, 19)] []) f1R mC) = true ∧
+    wF.S1.reg .rsp = some (.ptr 0 0) ∧ wF.S1.reg .rdi = some (.lit 1536) ∧
+    wF.S1.reg .rbx = some (.lit 64) ∧ writesWithin wF.S1 lim0 = true := by
   heavy_decide
 
 theorem ok_m : edgeOkF 18 [] mC bC 3 wM.S0 [] = true ∧
@@ -263,8 +285,8 @@ theorem ok_b : edgeOkF 18 σB bC hC 3 wB.S0 (lim0 ++ [(3, 0, 24)]) = true ∧
     bC.dirty.all (covered σB [] bC hC) = true ∧
     lim0.all (covered σB [] bC hC) = true ∧
     wB.S0.mem = [⟨0, 256, 8, .var 35⟩, ⟨0, 248, 8, .var 34⟩, ⟨0, 240, 8, .var 33⟩,
-      ⟨0, 232, 8, .var 25⟩, ⟨0, 288, 8, .load 0 104 8⟩, ⟨0, 280, 8, .var 29⟩,
-      ⟨0, 272, 8, .var 28⟩, ⟨0, 264, 8, .var 26⟩, ⟨0, 320, 8, .load 0 136 8⟩,
+      ⟨0, 232, 8, .var 25⟩, ⟨0, 288, 8, .load 0 104 8⟩, ⟨0, 280, 8, .lit 0⟩,
+      ⟨0, 272, 8, .lit 64⟩, ⟨0, 264, 8, .lit 1⟩, ⟨0, 320, 8, .load 0 136 8⟩,
       ⟨0, 312, 8, .load 0 128 8⟩, ⟨0, 304, 8, .load 0 120 8⟩, ⟨0, 296, 8, .load 0 112 8⟩,
       ⟨0, 344, 8, .var 38⟩, ⟨0, 336, 8, .var 37⟩, ⟨0, 328, 8, .var 36⟩, ⟨0, 32, 8, .lit 1⟩,
       ⟨0, 24, 8, .var 19⟩, ⟨0, 16, 8, .var 20⟩, ⟨3, 8, 8, .var 31⟩, ⟨3, 0, 8, .var 30⟩,
@@ -277,19 +299,28 @@ theorem ok_h : callOk2 [] [] resL hC lC 3 wH.S0 lim0 climL [] = true ∧
     wH.S0.reg .rsp = some (.ptr 0 0) ∧ writesWithin wH.S0 [(0, 0, 8)] = true := by
   heavy_decide
 
-theorem ok_l_ret : exitOk 400 lC.toCut wL.S0 (.var 16) (lim0 ++ [(1, 0, 24)]) = true ∧
-    wL.S0.mem = [⟨1, 8, 8, .var 19⟩, ⟨1, 0, 8, .var 20⟩, ⟨1, 16, 8, .var 23⟩] := by
+
+
+
+theorem ok_n : exitOk 400 lN.toCut wN.S0 (.var 16) (lim0 ++ [(1, 0, 24)]) = true ∧
+    wN.S0.mem = [⟨1, 8, 8, .var 19⟩, ⟨1, 0, 8, .var 20⟩, ⟨1, 16, 8, .var 23⟩] := by
   heavy_decide
 
-theorem ok_l_s : edgeOkF 18 σS lC sC 3 wL.S1 lim0 = true ∧
-    (lC.dirty ++ lim0).all (covered σS [] lC sC) = true ∧ wL.S1.mem = [] := by
+theorem ok_l_s : edgeOkF 18 σS lS sC 3 wL.S0 lim0 = true ∧
+    (lS.dirty ++ lim0).all (covered σS [] lS sC) = true ∧ wL.S0.mem = [] := by
   heavy_decide
 
-theorem ok_l_r : callOk2 [] [] resR lC rC 3 wL.S6 lim0 climR [] = true ∧
-    (lC.dirty ++ lim0 ++ climR).all (covered [] (exOf [] resR) lC rC) = true ∧
-    wL.S6.reg .rdi = some (.ptr 0 16) ∧ wL.S6.reg .rsp = some (.ptr 0 0) ∧
-    wL.S6.reg .rsi = some (.bin .add .W64 (.var 21) (.lit 18446744073709551615)) ∧
-    wL.S6.reg .rdx = some hintS ∧ writesWithin wL.S6 [(0, 0, 8)] = true := by
+/-- The loop's reserve leaves: the `RawVecInner` at `16`, the length, the hint plus one. -/
+theorem ok_l_r : ∀ S' ∈ [wL.S1, wL.S2, wL.S3],
+    callOk2 [] [] resR lS rC 3 S' lim0 climR [] = true ∧
+    (lS.dirty ++ lim0 ++ climR).all (covered [] (exOf [] resR) lS rC) = true ∧
+    S'.reg .rdi = some (.ptr 0 16) ∧ S'.reg .rsp = some (.ptr 0 0) ∧
+    S'.reg .rsi = some (.bin .add .W64 (.var 21) (.lit 18446744073709551615)) ∧
+    writesWithin S' [(0, 0, 8)] = true := by
+  heavy_decide
+
+theorem ok_l_rdx : wL.S1.reg .rdx = some (.lit 1) ∧ wL.S2.reg .rdx = some (.lit 18446744073709551615) ∧
+    wL.S3.reg .rdx = some hintS := by
   heavy_decide
 
 theorem ok_r : edgeOkF 18 σS rC sC 3 wR.S0 lim0 = true ∧
