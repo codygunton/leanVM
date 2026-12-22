@@ -49,6 +49,13 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.MemHdrs.blocks_eq (h : MemHdrs) 
 theorem not_apart_self {b : Region} (hb : 0 < b.2) (h : Apart b.1 b.2 b.1 b.2) : False := by
   unfold Apart at h; omega
 
+/-- The byte at offset `i < n` of a range. -/
+theorem inRange_add_ofNat {a : BitVec 64} {n i : Nat} (hi : i < n) :
+    InRange a n (a + BitVec.ofNat 64 i) := by
+  show (a + BitVec.ofNat 64 i - a).toNat < n
+  rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
+  exact lt_of_le_of_lt (Nat.mod_le _ _) hi
+
 /-- **Two nonempty ranges without a common byte are apart.** -/
 theorem apart_of_bytes {a b : BitVec 64} {n k : Nat} (ha : NoWrap a n) (hb : NoWrap b k)
     (hn : 0 < n) (hk : 0 < k) (h : ∀ p, InRange a n p → ¬ InRange b k p) : Apart a n b k := by
@@ -192,11 +199,7 @@ theorem MemHeld.struct_off (H : MemHeld σ d ma hm x tb) {i : Nat} (hi : i < mem
     (hio : i < 48 ∨ 696 ≤ i) : ¬ InRange (ma + 48#64) gpowBytes (ma + BitVec.ofNat 64 i) ∧
       ¬ InRegions (hm.gh.blocks x.g) (ma + BitVec.ofNat 64 i) := by
   have hnwM := H.disj.1 _ List.mem_cons_self
-  have hin : InRange ma memBytes (ma + BitVec.ofNat 64 i) := by
-    show (ma + BitVec.ofNat 64 i - ma).toNat < memBytes
-    rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
-    unfold memBytes at hi ⊢
-    omega
+  have hin : InRange ma memBytes (ma + BitVec.ofNat 64 i) := inRange_add_ofNat hi
   refine ⟨not_both_off (o := i) (k := 1) (o' := 48) (k' := gpowBytes) hnwM (by omega)
     (by decide) (by unfold gpowBytes; omega) (by simp [InRange]), fun ⟨b, hb, hpb⟩ ↦ ?_⟩
   exact ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart'
