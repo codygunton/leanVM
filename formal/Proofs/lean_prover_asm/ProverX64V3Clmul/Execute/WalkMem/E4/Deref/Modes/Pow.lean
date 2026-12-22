@@ -62,15 +62,16 @@ theorem growTo_covers (t : GPow) (k : Nat) : k / ProverAsm.Model.Hints.stride < 
 
 theorem growTo_growTo (t : GPow) (k : Nat) : (t.growTo k).growTo k = t.growTo k := by
   have h := growTo_covers t k
-  conv_lhs => unfold GPow.growTo
-  rw [if_neg (by omega)]
+  show (if (t.growTo k).strides.size ≤ k / ProverAsm.Model.Hints.stride then _ else _) = _
+  exact ite_eq_right_iff.mpr fun h' ↦ absurd h' (by omega)
 
 /-- **`gGrow k` before the mode's write** changes nothing: `g_note(k)` grows to `k` first. -/
 theorem derefMode_gGrow (x : Mem GPow) (r : Run) (a2 a3 : Nat) {mode : DerefMode}
     (hm : mode ≠ .cell) :
     derefMode (x.gGrow (powK r mode)) r a2 a3 mode = derefMode x r a2 a3 mode := by
   have e : ∀ k, (x.gGrow k).gNote k = x.gNote k := fun k ↦ by
-    simp only [Mem.gNote, Mem.gGrow, GPowTable.note, GPowTable.growTo, GPow.note, growTo_growTo]
+    show ({ x with g := GPow.note (GPow.growTo x.g k) k } : Mem GPow) = { x with g := GPow.note x.g k }
+    simp only [GPow.note, growTo_growTo]
   cases mode with
   | cell => exact absurd rfl hm
   | pc => simp only [derefMode, powK, e]
@@ -108,7 +109,7 @@ def extendRet : DerefMode → Nat
 
 /-- **`k`'s stride not covered**: at `GPow::extend`'s call (`extendAt`), RDI `ma + 48`, RSI `k`;
 the call's return covers `k`, then `PowOk`. -/
-theorem extend_step {k : Nat} (hpl : Placed ExecuteMem.code k) {s0 s : LS} {L : Nat}
+theorem extend_step {c : Ctx} {k : Nat} (hpl : Placed ExecuteMem.code k) {s0 s : LS} {L : Nat}
     {m0 : MachineData} {o1 a2 a3 : Nat} {mode : DerefMode} (hc : mode ≠ .cell)
     (h0 : On c s0 L m0) {st : MachineState} (h : ModeRun c s0 L m0 o1 a2 a3 s st.data)
     (hpc : st.pc = Host.addrOf (k + extendAt mode)) (hrdi : reg st.data .rdi = c.ma + 48#64)
@@ -148,8 +149,8 @@ theorem extend_step {k : Nat} (hpl : Placed ExecuteMem.code k) {s0 s : LS} {L : 
     exact decide_eq_true (growTo_covers _ _)
   -- The walk back: `k`'s stride against the strides' count, now covered.
   have hcont : ∀ st3 : MachineState, st3.pc = Host.addrOf (k + powAt mode) →
-      ModeRun c s0 L m0 o1 a2 a3 { s with σ := σ', mem := s.mem.gGrow (powK s0.r mode), hm := hm',
-        tb := tb' } st3.data → reg st3.data .r11 = c.ma →
+      ModeRun c s0 L m0 o1 a2 a3 { s with σ := σ', mem := s.mem.gGrow (powK s0.r mode), hm := hm', tb := tb' } st3.data →
+      reg st3.data .r11 = c.ma →
       (∀ r, r ≠ .r11 → r ≠ .rsi → r ≠ .rsp → reg st3.data r = reg st2.data r) →
       Eventually (step1 Host.exe) (ModesPost c k s0 L m0 o1 mode a2 a3 s.mem) st3 := by
     intro st3 hpc3 H3 h11 hr3
