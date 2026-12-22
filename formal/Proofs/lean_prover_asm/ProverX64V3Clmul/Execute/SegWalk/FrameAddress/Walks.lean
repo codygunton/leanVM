@@ -78,6 +78,10 @@ theorem ok_entryErr : callOk2 [] [] resErr entry afterErr 5 wEntry.S2 limErr cli
     wEntry.S2.reg .rcx = some (.ptr 0 536) ∧ wEntry.S2.reg .rsi = some (.var 31) ∧
     wEntry.S2.reg .rdx = some (.un (.bytes 0 4) .W64 (.var 32)) := by heavy_decide
 
+/-- The leaf to `ExecError::new` stores `Fault::OutOfMemory`'s tag `6` at `528(%rsp)`. -/
+theorem ok_entryErr_tag : ∀ i < 4, findWrite 0 (536 + i) wEntry.S2.mem = some (.lit 6, i) := by
+  heavy_decide
+
 theorem ok_errExit : edgeOk2 [] afterErr exitErr 5 wAfterErr.S0 [] = true ∧
     afterErr.dirty.all (covered [] [] afterErr exitErr) = true := by heavy_decide
 

@@ -166,13 +166,14 @@ theorem RawTableAt.agree {K V : Type} {size : Nat} {enc : K → V → List UInt8
 
 theorem GenTableAt.agree {K V W : Type} [DecidableEq K] {size : Nat} {enc : K → V → List UInt8}
     {hash : K → Nat} {key : K → Nat} {a ctrl : BitVec 64} {t : ProverAsm.Model.Segments.RawTable W}
-    (h : GenTableAt size enc hash key d a ctrl t) (henc : ∀ k v, (enc k v).length ≤ size)
+    {val : V → W → Prop}
+    (h : GenTableAt size enc hash key d a ctrl t val) (henc : ∀ k v, (enc k v).length ≤ size)
     (ha : AgreeAt d d' a 32) (hc : AgreeAt d d' ctrl (t.mask + 16))
     (hb : FullAgree d d' t (HashTable.bucketAt ctrl size) size) :
-    GenTableAt size enc hash key d' a ctrl t := by
-  obtain ⟨g, hg, hm, hi, hcj, hk, hrep⟩ := h
+    GenTableAt size enc hash key d' a ctrl t val := by
+  obtain ⟨g, hg, hm, hi, hcj, hk, hv, hrep⟩ := h
   refine ⟨g, RawTableAt.agree hg henc ha (by simpa [HashTable.ctrlLen, hm] using hc) fun i hi' hf ↦ ?_,
-    hm, hi, hcj, hk, hrep⟩
+    hm, hi, hcj, hk, hv, hrep⟩
   exact hb i (hm ▸ hi') (by rw [← hcj]; exact hf)
 
 theorem CacheAt.agree {a : BitVec 64} {cx : CacheHdr} {c : K → Option Nat} (h : CacheAt d a cx c)

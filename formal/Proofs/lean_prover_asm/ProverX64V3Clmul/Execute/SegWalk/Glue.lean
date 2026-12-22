@@ -75,6 +75,56 @@ theorem SegStep.mono (hs : SegStep rt S σ sa h s pg pgt ga n gh tb W σ' h' s' 
     frame := hs.frame.mono (fun p hp ↦ hp.elim .inl fun h ↦ h.elim (.inr ∘ .inl) (.inr ∘ .inr ∘ hW p))
       fun _ h ↦ h }
 
+/-- **A step to memory that reads the same**: a step to `m1` is one to `m2`, whose bytes are
+`m1`'s. -/
+theorem SegStep.of_same {m1 : MachineData} (hs : SegStep rt S σ sa h s pg pgt ga n gh tb W σ' h' s' tb' m m1)
+    {m2 : MachineData} (he : ∀ p, m2.dmem.get? p = m1.dmem.get? p) :
+    SegStep rt S σ sa h s pg pgt ga n gh tb W σ' h' s' tb' m m2 := by
+  obtain ⟨⟨hk, hinv, hla, hso, hown, hgs⟩, hheld, hg, hts, hlv, hhd, hth, hem⟩ := hs
+  have hk12 : Kept m1.dmem m2.dmem := fun p hp ↦ by rw [he]; exact hp
+  have hhand : ∀ {b : Region}, Handed S σ σ' (InRegions h.blocks) m m1 b.1 b.2 →
+      Handed S σ σ' (InRegions h.blocks) m m2 b.1 b.2 :=
+    fun hd ↦ ⟨fun i hi ↦ by rw [he]; exact hd.1 i hi, hd.2⟩
+  exact ⟨⟨fun p hp ↦ hk12 p (hk p hp), rt.inv_frame σ' _ _ hinv fun p _ ↦ he p,
+    ProverX64V3Clmul.Runtime.LiveApart.of_kept hla hk12, fun p hp ↦ (he p).trans (hso p hp), hown,
+    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside (W := fun _ ↦ False) hgs (fun p _ ↦ he p)
+      fun _ _ _ _ h ↦ h⟩,
+    hheld.agree hk12 fun p _ ↦ he p, hg, hts, hlv, fun b hb ↦ (hhd b hb).imp_right hhand,
+    fun b hb ↦ hhand (hth b hb), hem⟩
+
+/-- **`bounded_dlog`'s table under a runtime that keeps the live blocks** and owns none of
+`TABLE`'s bytes it did not. -/
+theorem DlogTableAt.rt {σ' : RtState} {d : DataMem} (ht : DlogTableAt σ d tb)
+    (hlive : ∀ b ∈ σ.live, b ∈ σ'.live)
+    (hown : ∀ p, InRange (addrOf tableLabel) tableBytes p → σ'.own p → σ.own p) :
+    DlogTableAt σ' d tb := by
+  have hno : NotOwned σ' [(addrOf tableLabel, tableBytes)] := fun p ⟨r, hr, hin⟩ ho ↦ by
+    rw [List.mem_singleton.1 hr] at hin
+    exact ht.2.2.1 p ⟨_, List.mem_singleton_self _, hin⟩ (hown p hin ho)
+  cases tb with
+  | none => exact ⟨ht.1, ht.2.1, hno, ht.2.2.2.1, ht.2.2.2.2⟩
+  | some x =>
+    obtain ⟨hm, hnw, -, hgot, hw, hg, hw2, hbl, hdj⟩ := ht
+    exact ⟨hm, hnw, hno, hgot, hw, hg, hw2,
+      fun b hb ↦ ⟨hlive _ (hbl b hb).1, (hbl b hb).2⟩, hdj⟩
+
+/-- **The machine under a runtime that keeps the live blocks** and owns no byte of the machine's
+footprint it did not own (a call into the runtime given only memory apart from it). -/
+theorem SegHeld.rt {σ' : RtState} {d : DataMem} (H : SegHeld σ d sa h s pg pgt ga n gh tb)
+    (hlive : ∀ b ∈ σ.live, b ∈ σ'.live)
+    (hown : ∀ p, Foot sa h s pg pgt ga n gh tb p → σ'.own p → σ.own p) :
+    SegHeld σ' d sa h s pg pgt ga n gh tb :=
+  { H with
+    live := fun b hb ↦ ⟨hlive _ (H.live b hb).1, (H.live b hb).2⟩
+    gLive := fun b hb ↦ ⟨hlive _ (H.gLive b hb).1, (H.gLive b hb).2⟩
+    table := H.table.rt hlive fun p hp ↦ hown p (.inr (.inl (.inl hp)))
+    notOwned := fun p hp ho ↦ H.notOwned p hp (hown p (.inl hp) ho)
+    empty := fun c hc ↦ by
+      obtain ⟨h1, h2, h3, h4⟩ := H.empty c hc
+      refine ⟨h1, h2, fun p ⟨r, hr, hin⟩ ho ↦ ?_, h4⟩
+      rw [List.mem_singleton.1 hr] at hin
+      exact h3 p ⟨_, List.mem_singleton_self _, hin⟩ (hown p (.inr (.inr ⟨c, hc, hin⟩)) ho) }
+
 /-- **What the machine reads is apart from the frame**: `SegHeld`'s footprint and the frame
 (`FrameOk`) share no byte. -/
 theorem foot_not_frame {d d0 : DataMem} {R : BitVec 64} (H : SegHeld σ d sa h s pg pgt ga n gh tb)
