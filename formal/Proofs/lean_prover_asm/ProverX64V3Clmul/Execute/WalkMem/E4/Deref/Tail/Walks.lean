@@ -22,8 +22,9 @@ leaves' facts (each checked in this module, standing rule 14):
   `760`), then `used ≤ a3` (R15) calls `Mem::grow` (6762) before the bump of `a3` (`5285`).
 - `w5285`: the bump of `a3`; the row count's low 14 bits zero: a new chunk (`5309`); else the
   chunks' pointer (R13) and count (RBX) loaded (`5330`).
-- `w5309`, `w5314`, `w5322`: `malloc(CHUNK · 24)`; null: `handle_error` (8304); the chunks' `Vec`
-  full: `grow_one` (5321); the new chunk's header and the chunks' count.
+- `w5309`, `w5314`, `w5322`: `malloc(CHUNK · 24)`; null: on to `handle_error`'s call (8304, `Set`'s
+  `wNull`); the chunks' `Vec` full: `grow_one` (back at 5322); the new chunk's header and the
+  chunks' count.
 - `w5330`, `w5335`, `w5340`: the last chunk's header, its length against its capacity, the row.
 -/
 
@@ -156,6 +157,45 @@ public theorem l5340 :
     (∀ i < 4, findWrite 6 (12 + i) w5340.S0.mem = some (.un .trunc .W32 (.reg .r14), i)) ∧
     (∀ i < 4, findWrite 6 (16 + i) w5340.S0.mem = some (.un .trunc .W32 (.reg .r12), i)) ∧
     (∀ i < 4, findWrite 6 (20 + i) w5340.S0.mem = some (.un .trunc .W32 (.load 0 1272 8), i)) := by
+  decide +kernel
+
+/-! ## A new chunk -/
+
+sym_walk w5309 := run code jt [5314] 5309 s5309
+
+/-- `malloc(CHUNK · 24)`: the return slot written. -/
+public theorem l5309 : writesWithin w5309.S0 [(0, 0, 8)] = true ∧
+    w5309.S0.reg .rsp = some (.ptr 0 0) ∧ w5309.S0.reg .rdi = some (.lit 393216) := by
+  decide +kernel
+
+sym_walk w5314 := run code jt [8304, 5322] 5314 sNone
+
+/-- `malloc`'s result: null, on to `handle_error`'s call (S0, 8304); the chunks' `Vec` not full, on
+(S1); full, `grow_one` of the chunks' `RawVecInner` at `1584(%rsp)` (S2, back at 5322). RBX the
+chunks' count, R15 the chunk. -/
+public theorem l5314 :
+    w5314.S0.mem = [] ∧ w5314.S0.reg .rsp = some (.ptr 0 8) ∧
+    w5314.S1.mem = [] ∧ w5314.S1.reg .rsp = some (.ptr 0 8) ∧
+    w5314.S1.reg .rbx = some (.load 0 1608 8) ∧ w5314.S1.reg .r15 = some (.reg .rax) ∧
+    writesWithin w5314.S2 [(0, 0, 8)] = true ∧ w5314.S2.reg .rsp = some (.ptr 0 0) ∧
+    w5314.S2.reg .rdi = some (.ptr 0 1592) ∧ w5314.S2.reg .rbx = some (.load 0 1608 8) ∧
+    w5314.S2.reg .r15 = some (.reg .rax) := by
+  decide +kernel
+
+sym_walk w5322 := run code jt [5330] 5322 s5322
+
+/-- **The new chunk's header** (`5322`): `(CHUNK, R15, 0)` at the end of the chunks' headers, the
+chunks' count RBX one more (also in RBX); R13 the chunks' pointer. -/
+public theorem l5322 :
+    writesWithin w5322.S0 [(0, 1608, 1616), (5, 0, 24)] = true ∧
+    w5322.S0.reg .rsp = some (.ptr 0 8) ∧
+    (∀ i < 8, findWrite 0 (1608 + i) w5322.S0.mem =
+      some (.bin .add .W64 (.reg .rbx) (.lit 1), i)) ∧
+    (∀ i < 8, findWrite 5 (0 + i) w5322.S0.mem = some (.lit 16384, i)) ∧
+    (∀ i < 8, findWrite 5 (8 + i) w5322.S0.mem = some (.reg .r15, i)) ∧
+    (∀ i < 8, findWrite 5 (16 + i) w5322.S0.mem = some (.lit 0, i)) ∧
+    w5322.S0.reg .rbx = some (.bin .add .W64 (.reg .rbx) (.lit 1)) ∧
+    w5322.S0.reg .r13 = some (.load 0 1600 8) := by
   decide +kernel
 
 
