@@ -75,13 +75,15 @@ structure PlanHdr where
   program : BitVec 64
   ops : BitVec 64
 
-/-- **The hint list at `a` is `l`**, its stream indices from `sp`: the hints' slice (each hint's
-tag, and its fields by `HintAt`), the first stream's index `first` (the hints' streams are
-`streams[first + i]`), the mark. -/
+/-- **The hint list at `a` is `l`**, its stream indices the `ns` from `sp`: the hints' slice (each
+hint's tag, and its fields by `HintAt`), the first stream's index `first` (the hints' streams are
+`streams[first + i]`, all of them indices: the code zips the hints with `streams[first..]`), the
+mark. -/
 structure ListAt (HintAt : DataMem → BitVec 64 → RHint → Prop) (d : DataMem) (a sp : BitVec 64)
-    (l : HintList) : Prop where
+    (ns : Nat) (l : HintList) : Prop where
   hints : ∃ (hp : BitVec 64) (first : Nat), WordAt d a 8 hp.toNat ∧
     WordAt d (a + 8#64) 8 l.hints.length ∧ WordAt d (a + 16#64) 8 first ∧
+    first + l.hints.length ≤ ns ∧
     ∀ i (hi : i < l.hints.length),
       WordAt d (hp + BitVec.ofNat 64 (40 * i)) 4 (hintTag l.hints[i].1) ∧
       HintAt d (hp + BitVec.ofNat 64 (40 * i)) l.hints[i].1 ∧
@@ -108,7 +110,7 @@ structure PlanAt (HintAt : DataMem → BitVec 64 → RHint → Prop)
       match plan.lists pc with
       | none => j = 0
       | some l => 0 < j ∧ j ≤ ph.nLists ∧
-          ListAt HintAt d (ph.lists + BitVec.ofNat 64 (32 * (j - 1))) ph.streams l
+          ListAt HintAt d (ph.lists + BitVec.ofNat 64 (32 * (j - 1))) ph.streams ph.nStreams l
   ops : ∀ i (hi : i < plan.prog.size),
     WordAt d (ph.ops + BitVec.ofNat 64 (48 * i)) 1 (opTag plan.prog[i]) ∧
       OpAt d (ph.ops + BitVec.ofNat 64 (48 * i)) plan.prog[i]
