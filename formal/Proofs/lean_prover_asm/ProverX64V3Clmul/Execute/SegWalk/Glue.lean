@@ -138,7 +138,7 @@ theorem foot_not_frame {d d0 : DataMem} {R : BitVec 64} (H : SegHeld σ d sa h s
   · have ht := H.table
     rw [hx] at ht
     exact ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart' hnwF
-      (ht.2.2.2.2.2.2.2.2.1 b (List.mem_cons_of_mem _ hb))
+      (ht.2.2.2.2.2.2.2.2.1.1 b (List.mem_cons_of_mem _ hb))
       ((hF.table _ List.mem_cons_self).2 x hx b hb) hq hin
   · exact ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart' hnwF (H.empty e he).1 (hF.empty e he) hq hin
 
