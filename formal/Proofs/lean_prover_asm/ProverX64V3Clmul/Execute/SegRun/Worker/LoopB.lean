@@ -99,10 +99,11 @@ theorem cond_eqf [Kraken.Labels] {E : Env} {a b : Sym} {bb : Bool}
   simp
 
 /-- **`PpA` from the second block's loops' end**: both blocks live, `start(a)`'s filled. -/
-theorem ppA_of {A : Cut2} {sz : Nat} (hdir : A.dirty = lim0) {j : Nat}
+theorem ppA_of (he : c.Entry) {A : Cut2} {sz : Nat} (hdir : A.dirty = lim0) {j : Nat}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k c.m0 frameSize c.Out (heap c j) A P g st) {cc : Nat} (hlo : c.lo ≤ cc)
-    (hhi : cc < c.hi) (hg : Ghosts c g cc) (hdf : st.data.df = false) {σ' : RtState}
+    (hhi : cc < c.hi) (hg : Ghosts c g cc) (hbg : BaseG c g) (hdf : st.data.df = false)
+    {σ' : RtState}
     {bl : Nat → List Region}
     (hmid : Mid c cc σ' bl [(g 42, c.blk), (g 41, c.blk)] (F0 c) st'.data) (hpg : PredG c g)
     (hsp : SpillG c g) (hpos : 0 < c.nn) (h41 : g 41 ≠ 0) (h42 : g 42 ≠ 0)
@@ -114,8 +115,10 @@ theorem ppA_of {A : Cut2} {sz : Nat} (hdir : A.dirty = lim0) {j : Nat}
     At2 k c.m0 frameSize c.Out (heap c 8) preArgs (PpA c) g st' := by
   have hgg : gOf [] (A.envAt k g st.data) = g := rfl
   have hB := hA.next (B := preArgs) (σ := []) (P' := PpA c) (H' := heap c 8) hm hpc hok
-    (fresh2_none (by decide))
-    (fun q hq ↦ aliases_head hg rfl (fun _ ↦ rfl) q hq)
+    (fresh_pv he rfl rfl rfl hbg hg hmid.kept)
+    (aliases_preArgs hg rfl (by
+      show (preArgs.regions g)[15]? = _
+      rw [Cut.regions_get]; rfl) (fun _ ↦ rfl))
     (fun q hq ↦ by
       simp only [preArgs, List.mem_singleton] at hq
       subst hq
@@ -385,7 +388,7 @@ theorem vec2_step (hp : Placed code k) (he : c.Entry) {g : Nat → BitVec 64}
     have hm : Match E wVec2.S1 st'.data := hm
     have hpc : st'.pc = Host.addrOf (k + preArgs.i) := hpc
     obtain ⟨hmid', hfil'⟩ := after hm (edgeOk2_within hokA)
-    exact .done _ (.inr ⟨8, _, ppA_of rfl hA hlo hhi hg hdf hmid' hpg hsp (by omega)
+    exact .done _ (.inr ⟨8, _, ppA_of he rfl hA hlo hhi hg hbg hdf hmid' hpg hsp (by omega)
       h41 h42 hfil' hm hpc hokA hcvA hwin', μ_lt (by decide) (by decide) (by decide) (by decide)
       (by decide) rfl⟩)
   · -- the scalar loop from `8 ⌊n / 8⌋`
@@ -543,7 +546,7 @@ theorem one2_step (hp : Placed code k) (he : c.Entry) {g : Nat → BitVec 64}
     have hm : Match E wOne2.S1 st'.data := hm
     have hpc : st'.pc = Host.addrOf (k + preArgs.i) := hpc
     obtain ⟨hmid', hfil'⟩ := after hm (edgeOk2_within hokA)
-    exact .done _ (.inr ⟨8, _, ppA_of rfl hA hlo hhi hg hdf hmid' hpg hsp (by omega)
+    exact .done _ (.inr ⟨8, _, ppA_of he rfl hA hlo hhi hg hbg hdf hmid' hpg hsp (by omega)
       h41 h42 hfil' hm hpc hokA hcvA hwin', μ_lt (by decide) (by decide) (by decide) (by decide)
       (by decide) rfl⟩)
 
