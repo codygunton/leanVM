@@ -30,7 +30,9 @@ aligned 4-byte word: `lock cmpxchgl`, `xchgl`, a plain `movl` acquire load) and 
 one step. A vector read of the word after its final value `0` (as `bounded_dlog`'s `vmovdqu` of the
 giant step, which covers it) is allowed (`TCB-runtime.md`, the ownership discipline). This holds because no other code reads the `OnceLock`'s value but
 after an acquire load of the word `0`, and the closure's other effects are the allocator's, which
-is thread-safe.
+is thread-safe. The step may also take the claim's accesses after the call to bytes of the value
+that no other claim touches (the Merkle sink's flag `xchgb`: `TCB-runtime.md`, under "`Once::call`
+linearizes").
 -/
 
 namespace ProverAsm.Runtime
