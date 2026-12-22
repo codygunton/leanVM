@@ -109,19 +109,67 @@ def wordOk (L : Layout) (S : SState) (w : Write) : Bool :=
 /-- A vector register of a template at a leaf: its lanes closed, and the leaf's. -/
 def vregOk (S : SState) (p : RegMm × List Sym) : Bool := p.2.all closedB && S.vreg p.1 == some p.2
 
+/-! A word check reads the leaf's memory (`loadSym`), a search of its writes and known words: on
+thousands of words, quadratic. A word of eight bytes that the leaf knows (`S.known`) and that no
+write of the walk overlaps holds without the search when the known words are in order and apart
+(`before`): it is the first known word that overlaps it. `wordsOk` finds such words by one merge
+of the template's words with the known ones, both in the layout's order, and checks the others by
+`wordOk`. -/
+
+/-- `a` ends before `b` starts: in an earlier region, or below it in the same one. -/
+def before (a b : Write) : Bool := a.r < b.r || (a.r == b.r && decide (a.off + a.n ≤ b.off))
+
+/-- The words in order and apart, each before the next. -/
+def sortedB : List Write → Bool
+  | a :: b :: l => before a b && sortedB (b :: l)
+  | _ => true
+
+/-- A word of a template, but its value: closed, of at most eight bytes, inside its region. -/
+def wordBasic (L : Layout) (w : Write) : Bool :=
+  closedB w.v && decide (w.n ≤ 8) && (L.regions[w.r]?.any fun p => decide (w.off + w.n ≤ p.2))
+
+/-- The words `ws` at a leaf `S`, merged with the known words `ks` from the first that may be one
+of them: a word that is the next known one, of eight bytes, that no write overlaps, holds;
+another is checked by `wordOk`. -/
+def fastWords (L : Layout) (S : SState) : List Write → List Write → Bool
+  | [], _ => true
+  | w :: ws, [] => wordOk L S w && fastWords L S ws []
+  | w :: ws, k :: ks =>
+    if k.r < w.r || (k.r == w.r && k.off < w.off) then fastWords L S (w :: ws) ks
+    else if k == w && w.n == 8 && (firstOverlap w.r w.off 8 S.mem).isNone && wordBasic L w then
+      fastWords L S ws ks
+    else wordOk L S w && fastWords L S ws (k :: ks)
+termination_by ws ks => ws.length + ks.length
+
+/-- The words `ws` hold at the leaf `S`. -/
+def wordsOk (L : Layout) (S : SState) (ws : List Write) : Bool :=
+  if sortedB S.known then fastWords L S ws S.known else ws.all (wordOk L S)
+
 /-- **Template `B` holds at a leaf `S`.** -/
 def edgeOk (L : Layout) (S : SState) (B : CutT) : Bool :=
-  L.basesOk B && B.regs.all (regOk S) && B.words.all (wordOk L S) && B.vregs.all (vregOk S)
+  L.basesOk B && B.regs.all (regOk S) && wordsOk L S B.words && B.vregs.all (vregOk S)
+
+/-- The value of candidate `c` at a leaf `S`, the known words `ks` from the first that may be at
+`c`: the known word's when it is at `c`, both of eight bytes, and no write overlaps `c`, else what
+the leaf loads. -/
+def projWords (S : SState) : List (Nat × Nat × Nat) → List Write → List Write
+  | [], _ => []
+  | c :: cs, ks =>
+    let ks := ks.dropWhile fun k => k.r < c.1 || (k.r == c.1 && k.off < c.2.1)
+    let v := match ks with
+      | k :: _ =>
+        if k.r == c.1 && k.off == c.2.1 && k.n == 8 && c.2.2 == 8 && (firstOverlap c.1 c.2.1 8 S.mem).isNone
+        then k.v else loadSym (S.mem ++ S.known) c.1 c.2.1 c.2.2
+      | [] => loadSym (S.mem ++ S.known) c.1 c.2.1 c.2.2
+    (if closedB v then [⟨c.1, c.2.1, c.2.2, v⟩] else []) ++ projWords S cs ks
 
 /-- A leaf's state projected on the layout: its closed registers, candidate words and vector
-registers. -/
+registers. Only an oracle: `edgeOk` checks it. -/
 def proj (L : Layout) (S : SState) : CutT where
   regs := allRegs.filterMap fun r => match S.reg r with
     | some v => if closedB v then some (r, v) else none
     | none => none
-  words := L.cands.filterMap fun c =>
-    let v := loadSym (S.mem ++ S.known) c.1 c.2.1 c.2.2
-    if closedB v then some ⟨c.1, c.2.1, c.2.2, v⟩ else none
+  words := projWords S L.cands S.known
   vregs := S.vregs.filter fun p => p.2.all closedB
 
 /-- How a walk of a chain ends: at a cut, or in a jump through the value `t`, to label `l` at
@@ -202,6 +250,107 @@ theorem vlaneAt_closed {ls : List Sym} (h : ls.all closedB = true) (j : Nat) :
   cases hj : ls[j]? with
   | none => rfl
   | some v => exact List.all_eq_true.mp h v (List.mem_of_getElem? hj)
+
+/-! ## The merged word check -/
+
+theorem before_trans {a b c : Write} (h1 : before a b = true) (h2 : before b c = true) :
+    before a c = true := by
+  simp only [before, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at *
+  omega
+
+theorem sortedB_pairwise : ∀ {l : List Write}, sortedB l = true →
+    l.Pairwise (fun a b ↦ before a b = true)
+  | [], _ => .nil
+  | [_], _ => List.pairwise_singleton _ _
+  | a :: b :: l, h => by
+    simp only [sortedB, Bool.and_eq_true] at h
+    have ih := sortedB_pairwise h.2
+    refine List.Pairwise.cons (fun c hc ↦ ?_) ih
+    rcases List.mem_cons.mp hc with rfl | hc
+    · exact h.1
+    · exact before_trans h.1 (List.rel_of_pairwise_cons ih hc)
+
+/-- In words in order and apart, a nonempty word is the first that overlaps it. -/
+theorem firstOverlap_of_mem {w : Write} (hn : 0 < w.n) : ∀ {l : List Write},
+    l.Pairwise (fun a b ↦ before a b = true) → w ∈ l → firstOverlap w.r w.off w.n l = some w
+  | h :: l, hp, hw => by
+    simp only [firstOverlap]
+    rcases List.mem_cons.mp hw with rfl | hw
+    · rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨rfl, by omega, by omega⟩)]
+    · have hb := List.rel_of_pairwise_cons hp hw
+      simp only [before, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hb
+      rw [ite_eq_right_of_eq_false _ _ (eq_false (by omega))]
+      exact firstOverlap_of_mem hn (List.Pairwise.of_cons hp) hw
+
+theorem firstOverlap_append_none {r o n : Nat} {ks : List Write} :
+    ∀ {ws : List Write}, firstOverlap r o n ws = none →
+      firstOverlap r o n (ws ++ ks) = firstOverlap r o n ks
+  | [], _ => rfl
+  | w :: ws, h => by
+    simp only [firstOverlap] at h
+    split at h
+    · cases h
+    · rename_i hc
+      simp only [List.cons_append, firstOverlap, ite_eq_right_of_eq_false _ _ (eq_false hc)]
+      exact firstOverlap_append_none h
+
+theorem bytesOf_08 (x : BitVec 64) : Sym.bytesOf x 0 8 = x := by
+  unfold Sym.bytesOf
+  rw [Nat.mul_zero, Nat.pow_zero, Nat.div_one, Nat.mod_eq_of_lt x.isLt, BitVec.ofNat_toNat,
+    BitVec.setWidth_eq]
+
+/-- A known word of eight bytes that no write overlaps is what the leaf loads there. -/
+theorem loadSym_known {mem known : List Write} {w : Write} (hov : firstOverlap w.r w.off 8 mem = none)
+    (hk : w ∈ known) (h8 : w.n = 8) (hs : sortedB known = true) :
+    loadSym (mem ++ known) w.r w.off w.n = mkBytes w.v 0 8 := by
+  have h1 := firstOverlap_of_mem (by omega) (sortedB_pairwise hs) hk
+  rw [h8] at h1 ⊢
+  unfold loadSym
+  rw [firstOverlap_append_none hov, h1]
+  simp only [Nat.le_refl, h8, and_self, ite_true, Nat.sub_self]
+
+theorem fastWords_sound {L : Layout} {S : SState} : ∀ (ws ks : List Write),
+    fastWords L S ws ks = true → ∀ w ∈ ws, wordOk L S w = true ∨
+      (w ∈ ks ∧ w.n = 8 ∧ firstOverlap w.r w.off 8 S.mem = none ∧ wordBasic L w = true)
+  | [], _, _, _, hw => absurd hw List.not_mem_nil
+  | w :: ws, [], h, x, hx => by
+    simp only [fastWords, Bool.and_eq_true] at h
+    rcases List.mem_cons.mp hx with rfl | hx
+    · exact .inl h.1
+    · exact fastWords_sound ws [] h.2 x hx
+  | w :: ws, k :: ks, h, x, hx => by
+    simp only [fastWords] at h
+    split at h
+    · rcases fastWords_sound (w :: ws) ks h x hx with h' | ⟨hm, h'⟩
+      · exact .inl h'
+      · exact .inr ⟨List.mem_cons_of_mem _ hm, h'⟩
+    · split at h
+      · rename_i hc
+        simp only [Bool.and_eq_true, beq_iff_eq, Option.isNone_iff_eq_none] at hc
+        obtain ⟨⟨⟨rfl, h8⟩, hov⟩, hb⟩ := hc
+        rcases List.mem_cons.mp hx with rfl | hx
+        · exact .inr ⟨List.mem_cons_self, h8, hov, hb⟩
+        · rcases fastWords_sound ws ks h x hx with h' | ⟨hm, h'⟩
+          · exact .inl h'
+          · exact .inr ⟨List.mem_cons_of_mem _ hm, h'⟩
+      · simp only [Bool.and_eq_true] at h
+        rcases List.mem_cons.mp hx with rfl | hx
+        · exact .inl h.1
+        · exact fastWords_sound ws (k :: ks) h.2 x hx
+termination_by ws ks _ _ _ => ws.length + ks.length
+
+/-- The words that `wordsOk` accepts: checked by `wordOk`, or known, of eight bytes, overlapped by
+no write, the known words in order and apart. -/
+theorem wordsOk_sound {L : Layout} {S : SState} {ws : List Write} (h : wordsOk L S ws = true)
+    {w : Write} (hw : w ∈ ws) : wordOk L S w = true ∨ (w ∈ S.known ∧ w.n = 8 ∧
+      firstOverlap w.r w.off 8 S.mem = none ∧ wordBasic L w = true ∧ sortedB S.known = true) := by
+  unfold wordsOk at h
+  split at h
+  · rename_i hs
+    rcases fastWords_sound _ _ h w hw with h' | ⟨h1, h2, h3, h4⟩
+    · exact .inl h'
+    · exact .inr ⟨h1, h2, h3, h4, hs⟩
+  · exact .inl (List.all_eq_true.mp h w hw)
 
 section
 variable [Kraken.Labels] {L : Layout} {A B T : CutT} {V : Nat → BitVec 64} {S : SState}
@@ -329,9 +478,16 @@ theorem AtCut.edge (hA : AtCut L A V mA) (hm : Match (L.env mA V) S mB)
     simp only [regOk, Bool.and_eq_true, beq_iff_eq] at hok
     rw [hm.regs _ _ hok.2]
     exact (htr _ hok.1).symm
-  · have hok := List.all_eq_true.mp hw w hwm
-    simp only [wordOk, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hok
-    obtain ⟨⟨⟨hc, hn⟩, hreg'⟩, hl⟩ := hok
+  · obtain ⟨hc, hn, hreg', hl⟩ : closedB w.v = true ∧ w.n ≤ 8 ∧
+        (L.regions[w.r]?.any fun p => decide (w.off + w.n ≤ p.2)) = true ∧
+        ∀ env : Env, (loadSym (S.mem ++ S.known) w.r w.off w.n).eval env = w.v.eval env := by
+      rcases wordsOk_sound hw hwm with hok | ⟨hk, h8, hov, hb, hs⟩
+      · simp only [wordOk, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hok
+        obtain ⟨⟨⟨hc, hn⟩, hreg'⟩, hl⟩ := hok
+        exact ⟨hc, hn, hreg', fun _ ↦ by rw [hl]⟩
+      · simp only [wordBasic, Bool.and_eq_true, decide_eq_true_eq] at hb
+        obtain ⟨⟨hc, hn⟩, hreg'⟩ := hb
+        exact ⟨hc, hn, hreg', fun _ ↦ by rw [loadSym_known hov hk h8 hs, eval_mkBytes, bytesOf_08]⟩
     cases hrw : L.regions[w.r]? with
     | none => simp [hrw] at hreg'
     | some p =>
