@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Heavy
 public import ProverX64V3Clmul.KeccakGkr.Frame
 public import ProverX64V3Clmul.KeccakGkr.DropSkipBlock
 public import NativeRustcX64.KeccakF.Bytes
@@ -916,8 +917,6 @@ end
 
 end
 
-/-- info: 'ProverX64V3Clmul.Hints.DropIndex.drop_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms drop_spec
+#guard_axioms ProverX64V3Clmul.Hints.DropIndex.drop_spec
 
 end ProverX64V3Clmul.Hints.DropIndex
