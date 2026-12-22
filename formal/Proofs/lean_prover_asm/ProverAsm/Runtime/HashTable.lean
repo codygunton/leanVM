@@ -179,7 +179,8 @@ def fallibleCapLabel : Label :=
 bytes' alignment 16 folded), its capacity at least one, `out` 32 bytes the caller's: the table at
 `out` (`ctrl`, `bucket_mask`, `growth_left`, `items`) is a new one of `EMPTY` bytes, its buckets a
 power of two of at least 4 holding the capacity, its block handed out by `malloc` (the runtime
-owned it or it was unmapped) and now live; or the run stops (a size overflow's panic,
+owned it or it was unmapped) and now live, the runtime owning afterwards no data memory it did not
+own (never `out`); or the run stops (a size overflow's panic,
 `handle_alloc_error`). -/
 def FallibleCapSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, SpecOrStop (Kraken.label! fallibleCapLabel)
@@ -192,6 +193,7 @@ def FallibleCapSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
         let blk : Region := (ctrl - BitVec.ofNat 64 (ctrlOff size (mask + 1)),
           ctrlOff size (mask + 1) + mask + 1 + 16)
         RtPost rt S σ σ' (InRange out 32) m m' ∧
+        (∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone) ∧
         WordAt m'.dmem out 8 ctrl.toNat ∧ WordAt m'.dmem (out + 8#64) 8 mask ∧
         WordAt m'.dmem (out + 16#64) 8 (capOf mask) ∧ WordAt m'.dmem (out + 24#64) 8 0 ∧
         (∃ b, mask + 1 = 2 ^ b) ∧ 3 ≤ mask ∧ (reg m .rdx).toNat ≤ capOf mask ∧
@@ -216,8 +218,10 @@ def TablePre [Kraken.Labels] (size : Nat) (enc : K → V → List UInt8) (hash :
 
 /-- **The table at RDI, regrown or rehashed, holds `mp'`** from `m` to `m'`, with at least `add`
 entries to grow into: the runtime goes to some `σ'`, memory changes only in the header and the old
-block (`RtPost`); the header's table `t'` holds `mp'`; its block is live, the old one or one handed
-out (`Moved`), and replaces the old one among the live blocks; what a next call on the table needs
+block (`RtPost`), and the runtime owns afterwards only what it owned, what was not data memory and
+the old block (never the header); the header's table `t'` holds `mp'`; its block is live, the old
+one or one handed out (`Moved`), and replaces the old one among the live blocks; what a next call on
+the table needs
 again holds (the header not the runtime's, the header, the stack and the table apart); the
 direction flag is clear. -/
 def TablePost [Kraken.Labels] (size : Nat) (enc : K → V → List UInt8) (hash : K → Nat) (add : Nat)
@@ -226,6 +230,7 @@ def TablePost [Kraken.Labels] (size : Nat) (enc : K → V → List UInt8) (hash 
   let a := reg m .rdi
   m'.df = false ∧ ∃ σ' ctrl', ∃ t' : RawTable K V,
     RtPost rt S σ σ' (fun p ↦ InRange a 32 p ∨ InRegions (block size ctrl t.mask) p) m m' ∧
+    (∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ InRegions (block size ctrl t.mask) p) ∧
     RawTableAt size enc m'.dmem a ctrl' t' ∧ t'.Rep hash mp' ∧ add ≤ t'.growth ∧
     BlocksLive σ' m'.dmem (block size ctrl' t'.mask) ∧
     σ'.live = block size ctrl' t'.mask ++ (block size ctrl t.mask).foldl List.erase σ.live ∧
