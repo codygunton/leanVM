@@ -43,6 +43,61 @@ theorem base_inv : base.Inv := by
     · exact absurd h (hm0 y k)
     · simp [base]
 
+theorem place_size (t : Index) (x : K) (k : Nat) : (t.place x k).slots.size = t.slots.size := by
+  simp [Index.place]
+
+/-- `insert` never shrinks the slots. -/
+theorem insert_size (t : Index) (x : K) (k : Nat) : t.slots.size ≤ (t.insert x k).slots.size := by
+  have hf : ∀ (l : List (K × Nat)) (t0 : Index),
+      (l.foldl (fun t e ↦ t.place e.1 e.2) t0).slots.size = t0.slots.size := by
+    intro l
+    induction l with
+    | nil => intro _; rfl
+    | cons e l ih => intro t0; rw [List.foldl_cons, ih, place_size]
+  unfold Index.insert
+  rw [place_size]
+  split
+  · rw [← Array.foldl_toList, hf]
+    simp only [Array.size_replicate]
+    omega
+  · exact Nat.le_refl _
+
+/-- **`extend` keeps `index`** and never shrinks `coarse`'s slots. -/
+theorem extendLoop_sizes (step : K) : ∀ (n : Nat) (t : GPow),
+    (GPow.extendLoop step n t).index = t.index ∧
+      t.coarse.slots.size ≤ (GPow.extendLoop step n t).coarse.slots.size
+  | 0, _ => ⟨rfl, Nat.le_refl _⟩
+  | n + 1, t => by
+    rw [GPow.extendLoop]
+    obtain ⟨h1, h2⟩ := extendLoop_sizes step n
+      { t with strides := t.strides.push (t.strides[t.strides.size - 1]! * step),
+               coarse := t.coarse.insert (t.strides[t.strides.size - 1]! * step)
+                 (t.strides.size * stride) }
+    exact ⟨h1, Nat.le_trans (insert_size _ _ _) h2⟩
+
+/-- A table's blocks are not empty, its strides' capacity and both indices' slots not zero. -/
+theorem blocks_pos' {h : GPowHdr} {t : GPow} {d : DataMem} {a : BitVec 64} (hg : GPowAt d a h t)
+    (h1 : 0 < t.index.slots.size) (h2 : 0 < t.coarse.slots.size) {b : Region}
+    (hb : b ∈ h.blocks t) : 0 < b.2 := by
+  have hc : h.cap ≠ 0 := hg.2.1
+  have hcap : 0 < h.cap.toNat := by
+    rcases Nat.eq_zero_or_pos h.cap.toNat with h0 | h0
+    · exact absurd (BitVec.eq_of_toNat_eq (by simpa using h0)) hc
+    · exact h0
+  simp [GPowHdr.blocks, IndexHdr.blocks] at hb
+  rcases hb with rfl | rfl | rfl | rfl | rfl <;> dsimp only <;> omega
+
+/-- **`GPow::new`'s table, grown, has blocks not empty.** -/
+theorem growTo_pos {h : GPowHdr} {d : DataMem} {a : BitVec 64} {u : Nat}
+    (hg : GPowAt d a h (base.extend u)) {b : Region} (hb : b ∈ h.blocks (base.extend u)) : 0 < b.2 := by
+  obtain ⟨e1, e2⟩ := extendLoop_sizes (g ^ stride) (u / stride + 1 - base.strides.size) base
+  refine blocks_pos' hg ?_ ?_ hb
+  · show 0 < (GPow.extendLoop _ _ base).index.slots.size
+    rw [e1]; decide
+  · have : 16 ≤ base.coarse.slots.size := insert_size Index.new 1 0
+    show 0 < (GPow.extendLoop _ _ base).coarse.slots.size
+    omega
+
 /-- **Part of a copy** is a copy. -/
 theorem bytes_sub {d d' : DataMem} {a a' : BitVec 64} {N o n : Nat}
     (hc : BytesAt d' a' (bytesOf d a N)) (h : o + n ≤ N) :
@@ -53,13 +108,12 @@ theorem bytes_sub {d d' : DataMem} {a a' : BitVec 64} {N o n : Nat}
   rw [add_off, this]
   simp only [bytesOf, List.getElem_map, List.getElem_range, add_off]
 
-/-- **An `Index` copied**, its blocks kept. -/
-theorem IndexAt.of_copy {d d' : DataMem} {a a' : BitVec 64} {hd : IndexHdr} {t : Index}
-    (h : IndexAt d a hd t) (hc : BytesAt d' a' (bytesOf d a indexBytes))
+/-- **An `Index` whose words are copied**, its blocks kept. -/
+theorem IndexAt.of_words {d d' : DataMem} {a a' : BitVec 64} {hd : IndexHdr} {t : Index}
+    (h : IndexAt d a hd t) (w : ∀ o v, o + 8 ≤ indexBytes → WordAt d (a + BitVec.ofNat 64 o) 8 v →
+      WordAt d' (a' + BitVec.ofNat 64 o) 8 v)
     (hb : ∀ p, InRegions (hd.blocks t.slots.size) p → d'.get? p = d.get? p) : IndexAt d' a' hd t := by
   obtain ⟨⟨s0, s8, s16, sl⟩, ⟨t0, t8, t16, tl⟩, hl, hsl, hts, htb⟩ := h
-  have w : ∀ o v, o + 8 ≤ indexBytes → WordAt d (a + BitVec.ofNat 64 o) 8 v →
-      WordAt d' (a' + BitVec.ofNat 64 o) 8 v := fun o v ho hw ↦ wordAt_of_copy hc hw ho
   have e0 : ∀ x : BitVec 64, x = x + BitVec.ofNat 64 0 := fun x ↦ (BitVec.add_zero x).symm
   refine ⟨⟨?_, w 8 _ (by decide) s8, w 16 _ (by decide) s16, sl⟩, ⟨?_, ?_, ?_, tl⟩,
     w 48 _ (by decide) hl, fun i hi ↦ ?_, hts, fun i hi ↦ ?_⟩
@@ -79,6 +133,12 @@ theorem IndexAt.of_copy {d d' : DataMem} {a a' : BitVec 64} {hd : IndexHdr} {t :
     rw [← htb i (by simpa using hi)]
     exact hb _ (InRegions.of_mem (r := (hd.tags, t.slots.size)) (by simp [IndexHdr.blocks])
       (inRange_off0 (by omega)))
+
+/-- **An `Index` copied**, its blocks kept. -/
+theorem IndexAt.of_copy {d d' : DataMem} {a a' : BitVec 64} {hd : IndexHdr} {t : Index}
+    (h : IndexAt d a hd t) (hc : BytesAt d' a' (bytesOf d a indexBytes))
+    (hb : ∀ p, InRegions (hd.blocks t.slots.size) p → d'.get? p = d.get? p) : IndexAt d' a' hd t :=
+  h.of_words (fun _ _ ho hw ↦ wordAt_of_copy hc hw ho) hb
 
 /-- **A `GPow` copied**, its blocks kept. -/
 theorem GPowAt.of_copy {d d' : DataMem} {a a' : BitVec 64} {hd : GPowHdr} {t : GPow}

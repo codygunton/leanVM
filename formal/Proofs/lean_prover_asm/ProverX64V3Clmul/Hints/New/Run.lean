@@ -64,8 +64,8 @@ def Fresh0 (c : NCall) (p : BitVec 64) : Prop := c.σ0.own p ∨ (c.m0.dmem.get?
 /-- Where the run writes: the entry's stack and fresh bytes. -/
 def Wn (c : NCall) (p : BitVec 64) : Prop := scratch c.m0 c.N p ∨ Fresh0 c p
 
-/-- The locals and the calls' return slot: region 0's first 1288 bytes. -/
-def InLoc (c : NCall) (p : BitVec 64) : Prop := InRange c.base 1288 p
+/-- The entry's stack below the pushes: the callees' stacks, the calls' return slot, the locals. -/
+def InLoc (c : NCall) (p : BitVec 64) : Prop := InRange (stackRegion c.m0 c.N).1 (c.N - 24) p
 
 /-- **What the run keeps**, the blocks `B` handed out. -/
 structure NCarry (c : NCall) (σ : RtState) (B : List Region) (d : MachineData) : Prop where
@@ -135,10 +135,16 @@ theorem out_apart : c.out.toNat + gpowBytes ≤ (rspOf c.m0).toNat - c.N ∨
   omega
 
 /-- A byte of the locals is on the entry's stack. -/
+theorem inLoc_iff {q : BitVec 64} :
+    InLoc c q ↔ (rspOf c.m0).toNat - c.N ≤ q.toNat ∧ q.toNat < c.base.toNat + 1288 := by
+  have := C.base_toNat; have := C.T; have := C.top; have := c.N_eq
+  unfold InLoc
+  rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [C.stk_toNat]; omega), C.stk_toNat]
+  omega
+
 theorem loc_scratch {q : BitVec 64} (hq : InLoc c q) : scratch c.m0 c.N q := by
   have := C.base_toNat; have := C.T; have := C.top; have := c.N_eq; have := c.S_eq
-  unfold InLoc at hq
-  rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega), C.base_toNat] at hq
+  rw [C.inLoc_iff] at hq
   rw [C.scr_iff]
   omega
 
@@ -286,8 +292,7 @@ theorem write (C : NCtx c) (cr : NCarry c σ B d) {d' : MachineData} (hk : Kept 
     fun _ h ↦ h
   obtain ⟨hs, hr⟩ := cr.keep_top C (d' := d') fun q hq hq' ↦ hso q fun h ↦ h.elim
     (fun h ↦ by
-      unfold InLoc at h
-      rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega)] at h
+      rw [C.inLoc_iff] at h
       omega)
     fun h ↦ cr.blk_not_stk C h hq
   exact ⟨hfr, hs, hr, fun b hb' ↦ ⟨(cr.live b hb').1, fun i hi ↦ hk _ ((cr.live b hb').2.1 i hi),
@@ -355,8 +360,7 @@ theorem call (C : NCtx c) (cr : NCarry c σ B d) (hr : rspOf d = c.base) {σ' : 
       · rw [scratch_iff (by omega), hrd] at h'
         omega
       · rcases hG q h' with ⟨h1, -⟩ | h1
-        · unfold InLoc at h1
-          rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega)] at h1
+        · rw [C.inLoc_iff] at h1
           omega
         · exact C.stk_not_fresh hq (hOf q h1)
       · exact not_isNone_of_isSome (cr.stk_mapped C hq) h'
