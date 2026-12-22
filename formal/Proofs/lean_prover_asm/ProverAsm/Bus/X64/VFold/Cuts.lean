@@ -159,6 +159,10 @@ def e1 : Cut2 :=
   mk 120 [(44, 8)] (hRegs ++ [(.rax, .var 37), (.rcx, .var 38), (.rdx, .var 43)]) [⟨8, 560, 8, .var 35⟩]
     [(.bin .add .W64 (.bin .add .W64 (.var 37) (.var 43)) (.lit 18446744073709551608), 15, 0)] 381
 
+/-- The group not covered by the tree's runs (directive 122, `.LBB400_9`): R12 the group, RBX
+`3072 g + 1360`. -/
+def n9 : Cut2 := mk 122 [] [(.r12, .var 31), (.rbx, .var 34)] [⟨8, 560, 8, .var 35⟩] [] 381
+
 /-- The second search's registers: R14 `2 g` (ghost 47), RBX the runs (37), R12 their count (46). -/
 def g2Regs : List (Reg64 × Sym) := [(.r14, .var 47), (.rbx, .var 37), (.r12, .var 46)]
 
@@ -337,7 +341,7 @@ def p37 : Cut2 := pnc 3065 3069
 def p64 : Cut2 := pnc 3070 3076
 def p12 : Cut2 := pnc 3076 3081
 
-def cuts : List Nat := [9, 21, 88, 105, 114, 120, 199, 208, 214, 231, 264, 320, 381, 448, 457, 463, 480, 486, 569, 629, 660, 1044, 1055, 1057, 1065, 2863, 3016, 3034, 3036, 3057, 3065, 3070, 3076]
+def cuts : List Nat := [9, 21, 88, 105, 114, 120, 122, 199, 208, 214, 231, 264, 320, 381, 448, 457, 463, 480, 486, 569, 629, 660, 1044, 1055, 1057, 1065, 2863, 3016, 3034, 3036, 3057, 3065, 3070, 3076]
 
 end
 

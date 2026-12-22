@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Bus.X64.VFold.Ft
+public import ProverAsm.Bus.X64.VFold.Loop
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.VFold.Cuts
@@ -62,19 +62,14 @@ def σH : List (Nat × Sym) :=
    (30, t17), (31, f17), (32, endS), (33, blkS), (34, .bin .add .W64 (.lit 1360) g3k),
    (35, .bin .add .W64 g3k (.lit 2896)), (36, t3S), (99, .load 5 0 8)] ++ msg0
 
-/-- At the loop's head: `Base`; the tree `t` (ghost 30), the group `g` (31) from the task's first,
-below the end (32, `min (n_out t) (first + 32)`); `3072 g + 1360` (34), `3072 g + 2896` (35),
-`3 t` (36), `1` (99); the regions 10 to 14 the `SplitEq`'s header, the challenge, the outputs'
-addresses, tree `t`'s runs and its input. -/
-structure Ph [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
+/-- What the loop keeps, whatever the group: `Base`; the tree `t` (ghost 30), the task's end (32,
+`min (n_out t) (first + 32)`), `3 t` (36), `1` (99); the regions 10 to 14 the `SplitEq`'s header,
+the challenge, the outputs' addresses, tree `t`'s runs and its input. -/
+structure Pl [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
     (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends Base S inputs dst i m0 g d where
   t : (g 30).toNat = (task inputs i).1
-  first : (task inputs i).2 ≤ (g 31).toNat
-  lt : (g 31).toNat < (g 32).toNat
   en : (g 32).toNat = min (vNOut inputs (task inputs i).1) ((task inputs i).2 + 32)
-  r34 : g 34 = BitVec.ofNat 64 (3072 * (g 31).toNat + 1360)
-  r35 : g 35 = BitVec.ofNat 64 (3072 * (g 31).toNat + 2896)
   t3 : g 36 = BitVec.ofNat 64 (3 * (g 30).toNat)
   one : g 99 = 1#64
   eqh : g 25 = envW m0 1
@@ -82,6 +77,16 @@ structure Ph [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst 
   outs : g 27 = envW m0 6
   runs : g 28 = off (envW m0 3) (24 * (g 30).toNat)
   inpt : g 29 = off (envW m0 4) (40 * (g 30).toNat)
+
+/-- At the loop's head: `Pl`; the group `g` (ghost 31) from the task's first, below the end;
+`3072 g + 1360` (34), `3072 g + 2896` (35). -/
+structure Ph [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
+    (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop
+    extends Pl S inputs dst i m0 g d where
+  first : (task inputs i).2 ≤ (g 31).toNat
+  lt : (g 31).toNat < (g 32).toNat
+  r34 : g 34 = BitVec.ofNat 64 (3072 * (g 31).toNat + 1360)
+  r35 : g 35 = BitVec.ofNat 64 (3072 * (g 31).toNat + 2896)
 
 /-! ## Arithmetic -/
 
@@ -170,13 +175,6 @@ theorem vNOut_lt (hpre : VFoldPre R S inputs r eq dst i inp m0) (t : Nat) : vNOu
   split
   · exact nOut_lt hpre _
   · omega
-
-/-- The challenge is 32-aligned. -/
-theorem chal_align (hpre : VFoldPre R S inputs r eq dst i inp m0) : (envW m0 5).toNat % 32 = 0 := by
-  obtain ⟨tv, e, n, o, i', x, q, tp, -, -, -, -, -, h5, -, -, -, -, -, -, -, -, -, -, hal, -⟩ :=
-    env_m0 hpre
-  rw [envW, word_of_usizeAt h5, BitVec.ofNat_toNat, BitVec.setWidth_eq]
-  exact hal
 
 /-- The output counts: tree `t`'s a `usize` at `8 t`. -/
 theorem nout_usize (hpre : VFoldPre R S inputs r eq dst i inp m0) (t : Fin 3) :
@@ -352,48 +350,18 @@ theorem ft_step (hp : Placed code k) (hpre : VFoldPre R S inputs r eq dst i inp 
     have ht32 : (G 32).toNat = min (vNOut inputs (task inputs i).1) ((task inputs i).2 + 32) := by
       rw [G32]; exact toNat_small (by omega)
     -- the new regions' facts
-    have hsf := stack_facts hpre
     have h17 : g 17 = rspOf m0 - BitVec.ofNat 64 48 := hA.fixed.base_eq
     have h5 : g 5 = reg m0 .rdi := hA.fixed.regs .rdi
     have obj : ∀ j < 7, NoWrap (envW m0 j) envSz[j]! ∧ Mapped m0.dmem (envW m0 j) envSz[j]! ∧
         Within inp (envW m0 j) envSz[j]! := fun j hj => env_objs hpre hj
-    have fr : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (h.regions G)[r]? = some (b, n) → 10 ≤ r →
-        0 < n → (NoWrap b n ∧ Mapped m0.dmem b n ∧ Within inp b n) →
-        Mapped st'.data.dmem b n ∧ NoWrap b n ∧
-          (∀ r2 b2 n2, r2 ≠ r → (h.regions G)[r2]? = some (b2, n2) → (r ∉ h.ro ∨ r2 ∉ h.ro) →
-            Apart b n b2 n2) ∧
-          (r ∉ h.born → ∀ j < n, ¬Out S m0 (b + BitVec.ofNat 64 j)) ∧
-          (r ∈ h.born → ∀ j < n, Out S m0 (b + BitVec.ofNat 64 j) ∨ m0.dmem.get? (b + BitVec.ofNat 64 j) = none) := by
-      intro r b n hb hr hn ho
-      have hr15 : r < 15 := by
-        have := (List.getElem?_eq_some_iff.mp hb).1
-        simpa [Cut.regions, h, mk, loopRs, baseRs] using this
-      have hro : r ∈ h.ro := by
-        have : ∀ x, 10 ≤ x → x < 15 → x ∈ h.ro := by decide
-        exact this r hr hr15
-      obtain ⟨n1, n2, n3, n4, n5, n6, n7⟩ := ro_new hpre hS hk hB.loc ho hn
-      refine ⟨n1, n2, fun r2 b2 n2' hne hb2 hro2 => ?_, fun _ => n7,
-        fun hb' => absurd hb' (by simp [h, mk]; omega)⟩
-      have h15 : r2 < 15 := by
-        have := (List.getElem?_eq_some_iff.mp hb2).1
-        simpa [Cut.regions, h, mk, loopRs, baseRs] using this
-      have key : ∀ x < 15, x ∉ h.ro → x = 0 ∨ x = 1 ∨ x = 8 ∨ x = 9 := by decide
-      rcases key r2 h15 (hro2.resolve_left (not_not.mpr hro)) with rfl | rfl | rfl | rfl
-      · rw [show (h.regions G)[0]? = some (g 17, 56) from rfl] at hb2
-        cases hb2; rw [h17]; exact n3
-      · rw [show (h.regions G)[1]? = some (g 5, 288) from rfl] at hb2
-        cases hb2; rw [h5]; exact n4
-      · rw [show (h.regions G)[8]? = some (g 23, 8768) from rfl] at hb2
-        cases hb2; exact n5
-      · rw [show (h.regions G)[9]? = some (g 24, 8) from rfl] at hb2
-        cases hb2; rw [hB.ret]; exact n6
     refine .done _ ⟨_, hA.next (B := h) hm hpc (σ := σH) (p := 10) (lim := dirtyB)
       (by decide +kernel) ?_ ?_ ?_
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
-      ⟨⟨hM', (hm.df).trans hB.df, hB.loc, hB.ret⟩, ht30, by rw [ht31], by rw [ht31, ht32]; omega, ht32,
-        by show G 34 = _; rw [G34, ht31], by show G 35 = _; rw [G35, ht31],
+      ⟨⟨⟨hM', (hm.df).trans hB.df, hB.loc, hB.ret⟩, ht30, ht32,
         by show G 36 = _; rw [G36, ht30], G99, G25, G26, G27,
-        by show G 28 = _; rw [G28, ht30], by show G 29 = _; rw [G29, ht30]⟩⟩
+        by show G 28 = _; rw [G28, ht30], by show G 29 = _; rw [G29, ht30]⟩,
+        by rw [ht31], by rw [ht31, ht32]; omega,
+        by show G 34 = _; rw [G34, ht31], by show G 35 = _; rw [G35, ht31]⟩⟩
     · -- the new regions
       intro r hr b n hb
       have hr15 : r < 15 := by
@@ -402,51 +370,33 @@ theorem ft_step (hp : Placed code k) (hpre : VFoldPre R S inputs r eq dst i inp 
       match r, hr15, hb with
       | 10, _, hb =>
         rw [show (h.regions G)[10]? = some (G 25, 80) from rfl, G25] at hb
-        cases hb; exact fr 10 _ _ (by rw [show (h.regions G)[10]? = some (G 25, 80) from rfl, G25]) le_rfl
-          (by decide) (obj 1 (by decide))
+        cases hb; exact fresh_ro (c := h) (G := G) hpre hS rfl rfl (by decide) hk hB.loc hB.ret h17 h5
+          (rg := 10) le_rfl (by decide) (by decide) (obj 1 (by decide))
       | 11, _, hb =>
         rw [show (h.regions G)[11]? = some (G 26, 192) from rfl, G26] at hb
-        cases hb; exact fr 11 _ _ (by rw [show (h.regions G)[11]? = some (G 26, 192) from rfl, G26]) (by omega)
-          (by decide) (obj 5 (by decide))
+        cases hb; exact fresh_ro (c := h) (G := G) hpre hS rfl rfl (by decide) hk hB.loc hB.ret h17 h5
+          (rg := 11) (by omega) (by decide) (by decide) (obj 5 (by decide))
       | 12, _, hb =>
         rw [show (h.regions G)[12]? = some (G 27, 24) from rfl, G27] at hb
-        cases hb; exact fr 12 _ _ (by rw [show (h.regions G)[12]? = some (G 27, 24) from rfl, G27]) (by omega)
-          (by decide) (obj 6 (by decide))
+        cases hb; exact fresh_ro (c := h) (G := G) hpre hS rfl rfl (by decide) hk hB.loc hB.ret h17 h5
+          (rg := 12) (by omega) (by decide) (by decide) (obj 6 (by decide))
       | 13, _, hb =>
         rw [show (h.regions G)[13]? = some (G 28, 24) from rfl, G28] at hb
-        cases hb; exact fr 13 _ _ (by rw [show (h.regions G)[13]? = some (G 28, 24) from rfl, G28]) (by omega)
-          (by decide) (obj_sub (obj 3 (by decide)) (show 24 * (task inputs i).1 + 24 ≤ 72 by omega) (by decide))
+        cases hb; exact fresh_ro (c := h) (G := G) hpre hS rfl rfl (by decide) hk hB.loc hB.ret h17 h5
+          (rg := 13) (by omega) (by decide) (by decide) (obj_sub (obj 3 (by decide)) (show 24 * (task inputs i).1 + 24 ≤ 72 by omega) (by decide))
       | 14, _, hb =>
         rw [show (h.regions G)[14]? = some (G 29, 40) from rfl, G29] at hb
-        cases hb; exact fr 14 _ _ (by rw [show (h.regions G)[14]? = some (G 29, 40) from rfl, G29]) (by omega)
-          (by decide) (obj_sub (obj 4 (by decide)) (show 40 * (task inputs i).1 + 40 ≤ 120 by omega) (by decide))
+        cases hb; exact fresh_ro (c := h) (G := G) hpre hS rfl rfl (by decide) hk hB.loc hB.ret h17 h5
+          (rg := 14) (by omega) (by decide) (by decide) (obj_sub (obj 4 (by decide)) (show 40 * (task inputs i).1 + 40 ≤ 120 by omega) (by decide))
     · -- the return slot's alias
       intro q hq
       simp only [h, mk, List.mem_singleton] at hq
       subst hq
       exact alias_ret (k := k) (c := h) (g := G) rfl hB.ret st'.data
     · -- the bounds
-      intro q hq
-      simp only [h, mk, List.append_nil, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hq
-      have hb11 : (h.envAt k G st'.data).base 11 = envW m0 5 := by
-        rw [Env.base_eq (show (h.envAt k G st'.data).regions[11]? = some (G 26, 192) from rfl), G26]
-      have hal := chal_align hpre
-      rcases hq with hq | rfl | rfl | rfl
-      · exact alignB_ok hpre (c := h) (g := G) rfl hB.loc h21 _ q hq
-      · show (BinOp.apply .and .W64 ((h.envAt k G st'.data).base 11 + BitVec.ofInt 64 0)
-          (BitVec.ofNat 64 (32 - 1))).toNat < 1
-        rw [hb11, ProverAsm.Bus.X64.ProductsInto.band, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero,
-          BitVec.toNat_and, show (BitVec.ofNat 64 (32 - 1)).toNat = 2 ^ 5 - 1 from rfl,
-          Nat.and_two_pow_sub_one_eq_mod]
-        omega
-      · show (BinOp.apply .and .W64 ((h.envAt k G st'.data).base 11 + BitVec.ofInt 64 0)
-          (BitVec.ofNat 64 (16 - 1))).toNat < 1
-        rw [hb11, ProverAsm.Bus.X64.ProductsInto.band, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero,
-          BitVec.toNat_and, show (BitVec.ofNat 64 (16 - 1)).toNat = 2 ^ 4 - 1 from rfl,
-          Nat.and_two_pow_sub_one_eq_mod]
-        omega
-      · show (G 30).toNat < 3
-        rw [ht30]; exact ht3
+      exact bounds_loop hpre (c := h) (k := k) (G := G) (d := st'.data) rfl rfl hB.loc h21
+        (by rw [Env.base_eq (show (h.envAt k G st'.data).regions[11]? = some (G 26, 192) from rfl), G26])
+        (by rw [ht30]; exact ht3)
 
 end
 
