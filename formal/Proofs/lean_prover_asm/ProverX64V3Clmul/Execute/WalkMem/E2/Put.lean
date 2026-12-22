@@ -1,7 +1,8 @@
 module
 
-public import ProverX64V3Clmul.Execute.WalkMem.Handler
+public import ProverX64V3Clmul.Execute.WalkMem.Bridge
 public import ProverX64V3Clmul.Execute.SegWalk.HeldAgree
+public import ProverAsm.Runtime.X64.Reserve
 
 /-!
 # `walk::<Mem>`'s inlined `Machine::put` (x86-64)
@@ -25,7 +26,7 @@ namespace ProverX64V3Clmul.Execute.WalkMem
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
 open LeanVM LeanVM.Parameters
 open ProverX64V3Clmul.Execute.SegRun (MemAt PagesAt LinksAt CellAt cellAddr cellBytes pageCells
-  linkBucket)
+  linkBucket runBytes walkResBytes)
 open ProverX64V3Clmul.Execute.SegWalk (AgreeAt AgreeAt.of_inRange AgreeAt.get wAgree0 wAgreeLit
   wAgreeOff vec_agree vec_elem_agree vecHdr_unique ctrlOff_of_dvd table_agree static_ctrl
   inRange_of_off not_both_off VecsAgree)
@@ -49,7 +50,7 @@ def MemHdrs.rest (h : MemHdrs) (x : ProverAsm.Model.Execute.Mem GPow) : List Reg
 
 end
 
-section
+public section
 variable {d d' : DataMem} {ma : BitVec 64} {h : MemHdrs} {x : ProverAsm.Model.Execute.Mem GPow}
 
 /-- The blocks are the pages and the rest. -/
@@ -88,25 +89,40 @@ theorem page_mem {pg : Nat → BitVec 64} {n k : Nat} (hk : k < pageCells * n) :
 place in `d'`: the `Mem` with those cells. -/
 theorem MemFullAt.agree_cells (H : MemFullAt d ma h x) (hD : Disjoint ((ma, memBytes) :: h.blocks x))
     (hE : h.t.mask = 0 → NoWrap h.ctrl 16 ∧ BytesAt d h.ctrl (List.replicate 16 0xFF))
-    (hEp : h.t.mask = 0 → ∀ q ∈ pageRegs h.pg x.pages, Apart h.ctrl 16 q.1 q.2)
-    (hag : ∀ p, memFoot ma h x p → ¬ InRegions (pageRegs h.pg x.pages) p → d'.get? p = d.get? p)
+    (hEp : h.t.mask = 0 → ∀ q ∈ (ma, memBytes) :: pageRegs h.pg x.pages, Apart h.ctrl 16 q.1 q.2)
+    (hag : ∀ p, memFoot ma h x p → ¬ InRegions (pageRegs h.pg x.pages) p →
+      ¬ InRange (ma + 760#64) 4 p → d'.get? p = d.get? p)
     {cells' : Nat → Cell}
     (hcells : ∀ k < pageCells * x.pages, CellAt d' (cellAddr h.pg k) (cells' k))
     (hfresh : ∀ k, pageCells * x.pages ≤ k → cells' k = Cell.unwritten)
-    (hlinked : ∀ k, (cells' k).state = .linked → k < x.used) :
-    MemFullAt d' ma h { x with cells := cells' } := by
-  -- A region of the `Mem` but its pages agrees.
-  have agR : ∀ r ∈ (ma, memBytes) :: h.rest x, AgreeAt d d' r.1 r.2 := fun r hr ↦
-    AgreeAt.of_inRange fun p hp ↦ by
-      have hr' : r ∈ (ma, memBytes) :: h.blocks x := by
-        rcases List.mem_cons.mp hr with rfl | hr
-        · exact List.mem_cons_self
-        · exact List.mem_cons_of_mem _ ((h.blocks_perm x).mem_iff.mpr (List.mem_append_right _ hr))
-      refine hag p (.inl ⟨r, hr', hp⟩) fun ⟨q, hq, hpq⟩ ↦ ?_
-      exact not_inRange_of_apart' (hD.1 q (List.mem_cons_of_mem _ ((h.blocks_perm x).mem_iff.mpr
-        (List.mem_append_left _ hq)))) (hD.1 r hr') (pages_apart hD hq hr) hpq hp
-  have agM : AgreeAt d d' ma memBytes := agR _ List.mem_cons_self
-  have agB : ∀ b ∈ h.rest x, AgreeAt d d' b.1 b.2 := fun b hb ↦ agR b (List.mem_cons_of_mem _ hb)
+    (hlinked : ∀ k, (cells' k).state = .linked → k < x.used)
+    {cnt : Nat} (hcnt : WordAt d' (ma + 760#64) 4 cnt) :
+    MemFullAt d' ma h { x with cells := cells', counts := cnt } := by
+  have hnwM : NoWrap ma memBytes := hD.1 _ List.mem_cons_self
+  have restB : ∀ {r}, r ∈ h.rest x → r ∈ h.blocks x := fun hr ↦
+    (h.blocks_perm x).mem_iff.mpr (List.mem_append_right _ hr)
+  have pageB : ∀ {q}, q ∈ pageRegs h.pg x.pages → q ∈ (ma, memBytes) :: h.blocks x := fun hq ↦
+    List.mem_cons_of_mem _ ((h.blocks_perm x).mem_iff.mpr (List.mem_append_left _ hq))
+  -- A byte of a region of the `Mem` but its pages is not a page's.
+  have notPage : ∀ r ∈ (ma, memBytes) :: h.rest x, ∀ p, InRange r.1 r.2 p →
+      ¬ InRegions (pageRegs h.pg x.pages) p := fun r hr p hp ⟨q, hq, hpq⟩ ↦
+    not_inRange_of_apart' (hD.1 q (pageB hq)) (hD.1 r (by
+      rcases List.mem_cons.mp hr with rfl | hr
+      · exact List.mem_cons_self
+      · exact List.mem_cons_of_mem _ (restB hr))) (pages_apart hD hq hr) hpq hp
+  have hc760 : ∀ {p}, InRange (ma + 760#64) 4 p → InRange ma memBytes p := fun hc ↦
+    inRange_of_off (o := 760) (k := 4) hnwM (by decide) hc
+  have agB : ∀ b ∈ h.rest x, AgreeAt d d' b.1 b.2 := fun b hb ↦ AgreeAt.of_inRange fun p hp ↦
+    hag p (.inl ⟨b, List.mem_cons_of_mem _ (restB hb), hp⟩)
+      (notPage b (List.mem_cons_of_mem _ hb) p hp) fun hc ↦
+      not_inRange_of_apart' hnwM (hD.1 b (List.mem_cons_of_mem _ (restB hb)))
+        ((List.pairwise_cons.mp hD.2).1 b (restB hb)) (hc760 hc) hp
+  have agM : AgreeAt d d' ma 760 := AgreeAt.of_inRange fun p hp ↦ by
+    have hp' : InRange ma memBytes p := inRange_of_off (o := 0) (k := 760) hnwM (by decide)
+      (by simpa using hp)
+    exact hag p (.inl ⟨_, List.mem_cons_self, hp'⟩) (notPage _ List.mem_cons_self p hp') fun hc ↦
+      not_both_off (o := 0) (k := 760) (o' := 760) (k' := 4) hnwM (by decide) (by decide)
+        (.inl le_rfl) (by simpa using hp) hc
   have hM := H.mem
   -- The links' control bytes and full buckets.
   have tLinks : AgreeAt d d' h.ctrl (h.t.mask + 16) ∧
@@ -116,10 +132,10 @@ theorem MemFullAt.agree_cells (H : MemFullAt d ma h x) (hD : Disjoint ((ma, memB
         32 * (h.t.mask + 1) + h.t.mask + 1 + 16) (by
         simp [MemHdrs.rest, ProverAsm.Runtime.HashTable.block, hm, ctrlOff_of_dvd (show 32 % 16 = 0
           by decide)]))
-      fun hm ↦ ⟨AgreeAt.of_inRange fun p hp ↦ hag p (.inr ⟨hm, hp⟩) fun ⟨q, hq, hpq⟩ ↦
-          not_inRange_of_apart' (hE hm).1
-            (hD.1 q (List.mem_cons_of_mem _ ((h.blocks_perm x).mem_iff.mpr
-              (List.mem_append_left _ hq)))) (hEp hm q hq) hp hpq,
+      fun hm ↦ ⟨AgreeAt.of_inRange fun p hp ↦ hag p (.inr ⟨hm, hp⟩)
+          (fun ⟨q, hq, hpq⟩ ↦ not_inRange_of_apart' (hE hm).1 (hD.1 q (pageB hq))
+            (hEp hm q (List.mem_cons_of_mem _ hq)) hp hpq)
+          fun hc ↦ not_inRange_of_apart' (hE hm).1 hnwM (hEp hm _ List.mem_cons_self) hp (hc760 hc),
         static_ctrl (hE hm).2 hM.links.hdr.ctrlBytes⟩
   obtain ⟨lvh, hlv, hlvh⟩ := H.linkVecs
   have hvecs : VecsAgree d d' h.ctrl h.t := fun i hi hf v hv ↦ by
@@ -143,7 +159,7 @@ theorem MemFullAt.agree_cells (H : MemFullAt d ma h x) (hD : Disjoint ((ma, memB
         hvecs
       used := wAgreeLit 736 hM.used agM (by decide)
       usedLe := hM.usedLe
-      counts := wAgreeLit 760 hM.counts agM (by decide) }
+      counts := hcnt }
     fresh := hfresh
     linkedLt := hlinked
     linksGen := SegWalk.GenTableAt.agree H.linksGen
@@ -166,7 +182,7 @@ theorem MemFullAt.agree_cells (H : MemFullAt d ma h x) (hD : Disjoint ((ma, memB
 with cell `c` `y`. -/
 theorem MemFullAt.setCell (H : MemFullAt d ma h x) (hD : Disjoint ((ma, memBytes) :: h.blocks x))
     (hE : h.t.mask = 0 → NoWrap h.ctrl 16 ∧ BytesAt d h.ctrl (List.replicate 16 0xFF))
-    (hEp : h.t.mask = 0 → ∀ q ∈ pageRegs h.pg x.pages, Apart h.ctrl 16 q.1 q.2)
+    (hEp : h.t.mask = 0 → ∀ q ∈ (ma, memBytes) :: pageRegs h.pg x.pages, Apart h.ctrl 16 q.1 q.2)
     {c : Nat} (hc : c < pageCells * x.pages)
     (hag : ∀ p, ¬ InRange (cellAddr h.pg c) 32 p → d'.get? p = d.get? p)
     {y : Cell} (hy : CellAt d' (cellAddr h.pg c) y) (hyl : y.state = .linked → c < x.used) :
@@ -174,8 +190,14 @@ theorem MemFullAt.setCell (H : MemFullAt d ma h x) (hD : Disjoint ((ma, memBytes
   have hnwP : ∀ k < pageCells * x.pages, NoWrap (h.pg (k / pageCells)) pageBytes := fun k hk ↦
     hD.1 _ (List.mem_cons_of_mem _ ((h.blocks_perm x).mem_iff.mpr
       (List.mem_append_left _ (page_mem hk))))
-  refine H.agree_cells hD hE hEp (fun p _ hp ↦ hag p fun hc' ↦ hp
+  have hnwM : NoWrap ma memBytes := hD.1 _ List.mem_cons_self
+  have hcnt : WordAt d' (ma + 760#64) 4 x.counts := wAgree0 H.mem.counts (AgreeAt.of_inRange
+    fun p hp ↦ hag p fun hc' ↦ not_inRange_of_apart' (hnwP c hc) hnwM
+      (pages_apart hD (page_mem hc) List.mem_cons_self) (cell_in_page (hnwP c hc) hc')
+      (inRange_of_off (o := 760) (k := 4) hnwM (by decide) hp)) le_rfl
+  refine H.agree_cells hD hE hEp (fun p _ hp _ ↦ hag p fun hc' ↦ hp
     ⟨_, page_mem hc, cell_in_page (hnwP c hc) hc'⟩) (fun k hk' ↦ ?_) (fun k hk ↦ ?_) (fun k hk ↦ ?_)
+    hcnt
   rotate_left
   · have hkc : k ≠ c := by omega
     simp only [hkc, ↓reduceIte]
@@ -221,5 +243,146 @@ theorem MemFullAt.setCell (H : MemFullAt d ma h x) (hD : Disjoint ((ma, memBytes
         (cell_in_page (hnwP c hc) hpc)
 
 end
+
+
+/-! ## The store's bytes -/
+
+public section store
+variable [Kraken.Labels] {env : NativeRustcX64.Sym.Env} {S : NativeRustcX64.Sym.SState}
+  {m : MachineData}
+
+open NativeRustcX64.Sym in
+/-- **The store's bytes**: a walk's leaf whose newest writes to the cell (region `rc`, at `a`) are
+the word's three lanes, loaded from the frame (region `0`, offsets `o0`, `o8`, `o16`), and the
+state `2` at `28`, its count untouched: the cell holds the word, its count, written. -/
+theorem Match.storeCell (hm : Match env S m) {rc : Nat} {a : BitVec 64}
+    (hb : env.regions[rc]? = some (a, 32)) {o0 o8 o16 : Nat}
+    (h0 : ∀ i < 8, findWrite rc (0 + i) S.mem = some (.load 0 o0 8, i))
+    (h8 : ∀ i < 8, findWrite rc (8 + i) S.mem = some (.load 0 o8 8, i))
+    (h16 : ∀ i < 8, findWrite rc (16 + i) S.mem = some (.load 0 o16 8, i))
+    (hcnt : ∀ i < 4, findWrite rc (24 + i) S.mem = none)
+    (hst : findWrite rc 28 S.mem = some (.lit 2, 0))
+    {v : E} {x : Cell} (hx : CellAt env.mem0 a x)
+    (hv0 : WordAt env.mem0 (env.base 0 + BitVec.ofNat 64 o0) 8 v.c0.lane.toNat)
+    (hv8 : WordAt env.mem0 (env.base 0 + BitVec.ofNat 64 o8) 8 v.c1.lane.toNat)
+    (hv16 : WordAt env.mem0 (env.base 0 + BitVec.ofNat 64 o16) 8 v.c2.lane.toNat) :
+    CellAt m.dmem a { x with word := v, state := .written } := by
+  have lane : ∀ {o : Nat} {k : K} (hw : WordAt env.mem0 (env.base 0 + BitVec.ofNat 64 o) 8 k.lane.toNat)
+      {off : Nat} (hoff : off + 8 ≤ 32)
+      (hf : ∀ i < 8, findWrite rc (off + i) S.mem = some (.load 0 o 8, i)),
+      WordAt m.dmem (a + BitVec.ofNat 64 off) 8 k.lane.toNat := by
+    intro o k hw off hoff hf
+    have hB := hm.bytesAt_write hb hoff hf
+    have hl : (Sym.load 0 o 8).eval env = BitVec.ofNat 64 k.lane.toNat :=
+      ProverAsm.Runtime.X64.Reserve.load_wordAt hw
+    rw [hl] at hB
+    have := ProverAsm.Runtime.X64.Reserve.wordAt_of_bytes (a := a + BitVec.ofNat 64 off)
+      (x := BitVec.ofNat 64 k.lane.toNat) fun i hi ↦ by
+        have := hB i (by simpa using hi)
+        simpa using this
+    rwa [BitVec.toNat_ofNat, Nat.mod_eq_of_lt k.lane.toNat_lt] at this
+  have h00 : a + BitVec.ofNat 64 0 = a := BitVec.add_zero a
+  refine ⟨?_, lane hv8 (by decide) h8, lane hv16 (by decide) h16, ?_, ?_⟩
+  · have := lane hv0 (off := 0) (by decide) h0
+    rwa [h00] at this
+  · refine ProverAsm.Runtime.WordAt.of_agree hx.count fun i hi ↦ ?_
+    rw [addr_add, hm.mem rc a 32 hb (24 + i) (by omega)]
+    unfold memByte
+    rw [hcnt i hi]
+  · have h28 : m.dmem.get? (a + 28#64) = some 2 := by
+      have := hm.mem rc a 32 hb 28 (by decide)
+      unfold memByte at this
+      rw [hst] at this
+      rw [this]
+      simp [Sym.eval, Sym.byteOf]
+    exact SegWalk.wordAt1_of h28
+
+end store
+
+
+/-! ## The `Mem`'s regions among the loop's -/
+
+public section loop
+variable [Host] {c : Ctx} {s : LS} {d : DataMem}
+
+/-- The loop's regions but the `Mem`'s. -/
+def LS.otherRegs (c : Ctx) (s : LS) : List Region :=
+  [c.frameReg, (c.res, walkResBytes), (c.ra, runBytes), (c.la, 24)] ++ s.otherBlocks
+
+omit [Host] in
+/-- The loop's regions are the `Mem`'s and the others. -/
+theorem LS.regions_perm (c : Ctx) (s : LS) :
+    List.Perm (s.regions c) (((c.ma, memBytes) :: s.hm.blocks s.mem) ++ LS.otherRegs c s) := by
+  rw [LS.regions, LS.blocks_eq]
+  exact List.perm_iff_count.mpr fun a ↦ by
+    simp only [Ctx.fixedRegs, LS.otherRegs, List.count_append, List.count_cons, List.cons_append,
+      List.nil_append]
+    omega
+
+/-- **A region of the `Mem` and another of the loop's are apart.** -/
+theorem Held.mem_other_apart (H : Held c s d) {x o : Region}
+    (hx : x ∈ (c.ma, memBytes) :: s.hm.blocks s.mem) (ho : o ∈ LS.otherRegs c s) :
+    Apart x.1 x.2 o.1 o.2 :=
+  (List.pairwise_append.mp ((LS.regions_perm c s).pairwise H.disj.2 fun h ↦ Hints.apart_symm h)).2.2
+    x hx o ho
+
+omit [Host] in
+/-- A region of the `Mem` is one of the loop's. -/
+theorem LS.mem_regions_of_mem {x : Region} (hx : x ∈ (c.ma, memBytes) :: s.hm.blocks s.mem) :
+    x ∈ s.regions c :=
+  (LS.regions_perm c s).mem_iff.mpr (List.mem_append_left _ hx)
+
+omit [Host] in
+/-- Another region is one of the loop's. -/
+theorem LS.mem_regions_of_other {o : Region} (ho : o ∈ LS.otherRegs c s) : o ∈ s.regions c :=
+  (LS.regions_perm c s).mem_iff.mpr (List.mem_append_right _ ho)
+
+/-- **What `Held` reads besides the `Mem` is off the `Mem`'s regions.** -/
+theorem Held.readsX_not_mem (H : Held c s d) {p : BitVec 64} (hp : HeldReadsX c s p) :
+    ¬ InRegions ((c.ma, memBytes) :: s.hm.blocks s.mem) p := by
+  rintro ⟨x, hx, hpx⟩
+  have hxR := LS.mem_regions_of_mem hx
+  have hnwx := H.disj.1 x hxR
+  have other : ∀ o ∈ LS.otherRegs c s, ¬ InRange o.1 o.2 p := fun o ho hpo ↦
+    not_inRange_of_apart' hnwx (H.disj.1 o (LS.mem_regions_of_other ho)) (H.mem_other_apart hx ho)
+      hpx hpo
+  have hfr : c.frameReg ∈ LS.otherRegs c s := List.mem_append_left _ List.mem_cons_self
+  have slot : ∀ {o n : Nat}, o + 8 + n ≤ frameBytes → InRange (c.slot o) n p → False := by
+    intro o n hon hp'
+    have e := c.slot_add o 0
+    rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero, Nat.add_zero] at e
+    exact other _ hfr (Hints.inRange_sub (o := o + 8) hon (e ▸ hp'))
+  unfold HeldReadsX at hp
+  rcases hp with hp | hp | hp | hp | hp | hp | ⟨hm0, hp⟩ | hp | hp | ⟨q, hq, hp⟩
+  · exact slot (o := 92) (n := 4) (by decide) hp
+  · exact slot (o := 956) (n := 4) (by decide) hp
+  · have hle : 1488 + 8 + 192 ≤ frameBytes := by unfold frameBytes walkFrame; omega
+    have hr : c.rows = c.slot 1488 := rfl
+    rw [hr] at hp
+    exact slot hle hp
+  · exact other (c.ra, runBytes) (List.mem_append_left _ (List.mem_cons_of_mem _
+      (List.mem_cons_of_mem _ List.mem_cons_self))) hp
+  · exact other (c.la, 24) (List.mem_append_left _ (List.mem_cons_of_mem _
+      (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))) hp
+  · obtain ⟨b, hb, hpb⟩ := hp
+    exact other b (List.mem_append_right _ hb) hpb
+  · have hl := H.mem.mem.links.hdr
+    have e : c.ma + 696#64 + 8#64 = c.ma + 704#64 := by
+      rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+    have hmask := hl.mask
+    rw [e, hm0] at hmask
+    obtain ⟨hnw, -, -, -, hap⟩ := H.empty.1 s.hm.ctrl hl.ptr hmask
+    exact not_inRange_of_apart' hnw hnwx (hap x hxR) hp hpx
+  · exact H.reads p ⟨x, hxR, hpx⟩ hp
+  · obtain ⟨hT, hTb⟩ := H.offTable x hxR
+    rcases hp with hp | ⟨hb, htb, b, hbm, hp⟩
+    · exact not_inRange_of_apart' hnwx H.table.2.1 hT hpx hp
+    · have hT := H.table.2.2.2.2
+      rw [htb] at hT
+      exact not_inRange_of_apart' hnwx (hT.2.2.2.2.1 b (List.mem_cons_of_mem _ hbm))
+        (hTb hb htb b hbm) hpx hp
+  · exact not_inRange_of_apart' hnwx (H.roOk q hq).2.1 (H.ro x hxR q hq) hpx hp
+
+end loop
 
 end ProverX64V3Clmul.Execute.WalkMem

@@ -353,7 +353,7 @@ end
 
 /-! ## The objects where memory agrees -/
 
-public section
+@[expose] public section
 open ProverX64V3Clmul.Hints (inRange_off inRange_off0 inRange_sub WordAt.of_agreeIn VecHdrAt.of_agree
   GPowAt.of_agree)
 open ProverX64V3Clmul.Execute.SegRun (CellAt PagesAt LinksAt MemAt TableHdrAt StreamAt cellAddr
