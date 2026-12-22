@@ -502,7 +502,7 @@ theorem newChunk (hpl : Placed ExecuteMem.code k) (hmal : MallocSpec c.rt c.S)
     have hcapB : len < T.outer.cap.toNat := lt_of_le_of_ne hvO.2.2.2 hne
     have hc0 : T.outer.cap ≠ 0 := fun h0 ↦ by rw [h0] at hcapB; simp at hcapB
     have hOb : (T.outer.ptr, 24 * T.outer.cap.toNat) ∈ s'.blocks := by
-      have hj : 3 < s'.rh.length := by rw [H.rows.1]; decide
+      have hj : 4 < s'.rh.length := by rw [H.rows.1]; decide
       have hT3 : T = s'.rh[4] := by simp [hT, tableHdr, List.getD_eq_getElem?_getD, hj]
       exact LS.mem_blocks.2.2.2.1 (mem_rowSetBlocks H.rows.1 (j := 4) (by decide)
         (by rw [← hT3]; exact List.mem_append_left _ (by
