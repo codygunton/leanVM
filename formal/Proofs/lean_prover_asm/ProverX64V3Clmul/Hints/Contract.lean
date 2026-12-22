@@ -19,7 +19,7 @@ on the table its arguments point to. `GPow::pow`, `note`, `grow_to`, `lookup`, `
 | --- | --- | --- |
 | `Index::new` | 69 | `malloc`, `calloc`, `handle_error` (stop) |
 | `Index::insert` | 172 | `malloc`, `calloc`, `free`, itself (re-insertion, no growth), stops |
-| `drop_glue::<Index>` | 13 | `free` |
+| `drop_glue::<Index>` | 13 | `free` (only on unwinding; `DropIndex.drop_spec`) |
 | `GPow::new` | 180 | `malloc`, `Index::new`, `Index::insert`, `GPow::extend`, `memcpy`, stops |
 | `GPow::extend` | 79 | `RawVec<F64>::grow_one`, `Index::insert`, stops |
 | `drop_glue::<GPow>` | 25 | `free` |
@@ -98,6 +98,9 @@ def tableClosureLabel : Label :=
   "_RNCINvMs0_NtNtCs8ZKwes1zzDd_3std4sync4onceNtB8_4Once15call_once_forceNCINvMNtBa_9once_lockINtB1b_8OnceLockTNtNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5hints4GPowNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field6gf2_643F64EE10initializeNCINvB1a_11get_or_initNCNvB1J_12bounded_dlog0E0zE0E0B1N_"
 def growOneLabel : Label :=
   "_RNvMs4_NtCsgFX3jaOk65H_5alloc7raw_vecINtB5_6RawVecNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field6gf2_643F64E8grow_oneCs1Q7I9Pn6ABD_14pcs_x86v3clmul"
+/-- The `dyn FnMut` vtable of `call_once_force`'s closure: drop, size `8`, align `8`, the `FnOnce`
+shim, and `call_mut` (the closure) at `32`. -/
+def vtableLabel : Label := ".Lanon.fa7bb112913a791c48da4d7d7df50f96.49"
 /-- The static `bounded_dlog::TABLE`. -/
 def tableLabel : Label := "_RNvNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5hints12bounded_dlog5TABLE"
 
@@ -197,6 +200,15 @@ def DlogTableAt [Kraken.Labels] (σ : RtState) (d : DataMem) (tb : Option GPowHd
     | none => WordAt d (a + BitVec.ofNat 64 onceOff) 4 3
     | some h => WordAt d (a + BitVec.ofNat 64 onceOff) 4 0 ∧ TableBuilt σ d h
 
+/-- `TABLE` is apart from a call's `n` bytes of stack and its return address. -/
+def TableOffStack [Kraken.Labels] (m : MachineData) (n : Nat) : Prop :=
+  Apart (addrOf tableLabel) tableBytes (rspOf m - BitVec.ofNat 64 n) (n + 8)
+
+/-- The closure's vtable holds the closure at `call_mut`, not wrapping around. -/
+def VtableAt [Kraken.Labels] (d : DataMem) : Prop :=
+  WordAt d (addrOf vtableLabel + 32#64) 8 (Kraken.label! tableClosureLabel).toBitVec.toNat ∧
+    NoWrap (addrOf vtableLabel + 32#64) 8
+
 /-- The table's blocks a call built: those of `tb'` if `tb` had none. -/
 def tableNew (tb tb' : Option GPowHdr) : List Region :=
   match tb, tb' with
@@ -268,20 +280,9 @@ def InsertPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (h : Inde
 def InsertSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ h t, SpecOrStop (Kraken.label! indexInsertLabel) (InsertPre rt S σ h t) (InsertPost rt S σ h t)
 
-/-- `drop_glue::<Index>(self)` (RDI). -/
-def IndexDropPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (h : IndexHdr) (t : Index)
-    (m : MachineData) : Prop :=
-  RtPre rt (S + dropFrame) σ m ∧ m.df = false ∧ IndexAt m.dmem (reg m .rdi) h t ∧
-    0 < t.slots.size ∧ HeapOk σ m (S + dropFrame) (reg m .rdi, indexBytes) (h.blocks t.slots.size)
-
-/-- The drop gives both blocks back. -/
-def IndexDropPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (h : IndexHdr) (t : Index)
-    (m m' : MachineData) : Prop :=
-  m'.df = false ∧ ∃ σ', RtPost rt (S + dropFrame) σ σ' (InRegions (h.blocks t.slots.size)) m m' ∧
-    LiveSwap σ σ' (h.blocks t.slots.size) []
-
-def IndexDropSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ h t, Spec (Kraken.label! indexDropLabel) (IndexDropPre rt S σ h t) (IndexDropPost rt S σ h t)
+/- `drop_glue::<Index>` is reached only from `GPow::new`'s unwinding (a landing pad after a callee
+unwinds, which the callees' contracts state as a stop), so no contract here takes it; its machine
+proof is `DropIndex.drop_spec`, on the two vectors as `KeccakGkr.DropSkipBlock.VecBuf`s. -/
 
 /-! ## `GPow` -/
 
@@ -335,7 +336,7 @@ memory changes only on the stack and in the table, which it may build. -/
 def FindSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ h t tb, SpecOrStop (Kraken.label! gpowFindLabel)
     (fun m ↦ GPowPre rt (S + findFrame) σ h t m ∧ (reg m .rdx).toNat ≤ maxIndex ∧
-      DlogTableAt σ m.dmem tb)
+      DlogTableAt σ m.dmem tb ∧ TableOffStack m (S + findFrame) ∧ VtableAt m.dmem)
     (fun m m' ↦ ∃ σ' tb', GPowPost rt (S + findFrame) σ σ' (reg m .rdi) h h t t (TableMem tb') tb tb'
       m m' ∧ DlogTableAt σ' m'.dmem tb' ∧ TableStep tb tb' ∧
       OptU32 m' (t.findBelow ⟨UInt64.ofBitVec (reg m .rsi)⟩ (reg m .rdx).toNat))
@@ -345,7 +346,7 @@ logarithm in EAX:EDX and its table at `self`. -/
 def LogMissSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ h t tb, SpecOrStop (Kraken.label! gpowLogMissLabel)
     (fun m ↦ GPowPre rt (S + logMissFrame) σ h t m ∧ (reg m .rdx).toNat ≤ maxIndex ∧
-      DlogTableAt σ m.dmem tb)
+      DlogTableAt σ m.dmem tb ∧ TableOffStack m (S + logMissFrame) ∧ VtableAt m.dmem)
     (fun m m' ↦ let r := t.logMiss ⟨UInt64.ofBitVec (reg m .rsi)⟩ (reg m .rdx).toNat
       ∃ σ' h' tb', GPowPost rt (S + logMissFrame) σ σ' (reg m .rdi) h h' t r.2 (TableMem tb') tb tb'
         m m' ∧ DlogTableAt σ' m'.dmem tb' ∧ TableStep tb tb' ∧ OptU32 m' r.1)
@@ -357,7 +358,8 @@ def DlogPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (tb : Option
     (m : MachineData) : Prop :=
   RtPre rt (S + dlogFrame) σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
     HeapOk σ m (S + dlogFrame) (reg m .rdi, 32) [] ∧
-    Apart (reg m .rdi) 32 (addrOf tableLabel) tableBytes ∧ DlogTableAt σ m.dmem tb
+    Apart (reg m .rdi) 32 (addrOf tableLabel) tableBytes ∧ DlogTableAt σ m.dmem tb ∧
+    TableOffStack m (S + dlogFrame) ∧ VtableAt m.dmem
 
 /-- `bounded_dlog`'s postcondition: `out` is `boundedDlog x nbits` (the tag word `1` and the
 `u128` at `16` for `Some`, `0` for `None`), and the table is built. -/
@@ -406,7 +408,7 @@ not. -/
 def TableInitSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ tb, SpecOrStop (Kraken.label! tableInitLabel)
     (fun m ↦ RtPre rt (S + initFrame) σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
-      DlogTableAt σ m.dmem tb)
+      DlogTableAt σ m.dmem tb ∧ TableOffStack m (S + initFrame) ∧ VtableAt m.dmem)
     (fun m m' ↦ m'.df = false ∧ ∃ σ' h, RtPost rt (S + initFrame) σ σ' (TableMem (some h)) m m' ∧
       DlogTableAt σ' m'.dmem (some h) ∧ TableStep tb (some h) ∧
       LiveSwap σ σ' [] (tableNew tb (some h)) ∧
