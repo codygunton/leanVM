@@ -223,6 +223,28 @@ def PutPost (c : Ctx) (k : Nat) (hl : Bool) (s0 : LS) (L : Nat) (m0 : MachineDat
     ∃ s' : LS, PutSt c hl s0 L m0 P.rs m1 s' st.data ∧ s.mem.put a v = .ok s'.mem ∧
       ∀ x ∈ P.rm, reg st.data x = c.ma)
 
+/-- **Past a put, with `rk`**: `PutPost`, the registers `rk` at a continuation their values at the
+put's start `m1`. -/
+def PutPostK (c : Ctx) (k : Nat) (hl : Bool) (s0 : LS) (L : Nat) (m0 : MachineData) (P : PutCode)
+    (m1 : MachineData) (s : LS) (a : Nat) (v : E) (st : MachineState) : Prop :=
+  AtStop st ∨
+  (st.pc = Host.addrOf (k + 7658) ∧ KeepsLocals c hl m0 st.data ∧
+    ∃ (s' : LS) (eb : List Region) (f : Fault), On c s' L st.data ∧ Step c s0 s' eb m0 st.data ∧
+      ErrAt st.data.dmem c.res eb ∧ (∀ b ∈ eb, b ∉ s'.blocks) ∧ s.mem.put a v = .error f ∧
+      s'.ks = s0.ks ∧ s'.es = s0.es) ∨
+  ((st.pc = Host.addrOf (k + P.iN) ∨ st.pc = Host.addrOf (k + P.iN2)) ∧
+    ∃ s' : LS, PutSt c hl s0 L m0 P.rs m1 s' st.data ∧ s.mem.put a v = .ok s'.mem ∧
+      (∀ x ∈ P.rm, reg st.data x = c.ma) ∧
+      ∀ p ∈ P.rk, reg st.data p.1 = p.2.eval (c.env m1 [] [] 0))
+
+theorem PutPostK.toPutPost {P : PutCode} {s0 s : LS} {m0 m1 : MachineData} {a : Nat} {v : E}
+    {st : MachineState} (h : PutPostK c k hl s0 L m0 P m1 s a v st) :
+    PutPost c k hl s0 L m0 P m1 s a v st := by
+  rcases h with h | h | ⟨hpc, s', hst, hput, hrm, -⟩
+  · exact .inl h
+  · exact .inr (.inl h)
+  · exact .inr (.inr ⟨hpc, s', hst, hput, hrm⟩)
+
 /-! ## Moves between the cuts -/
 
 /-- **A leaf that wrote nothing** and keeps the registers `rs'` keeps `PutSt`. -/
@@ -355,33 +377,69 @@ theorem PutSt.of_call {s0 s : LS} {m0 m1 m : MachineData} {rs rs' : List Reg64}
 `Mem::conflict`'s call (`iC`) and its return (`jC`); the error's staging (`iSt`) and exit (`iE`);
 the store's cut (`iA`) to `Mem::spread`'s call or the continuation `iN`; `Mem::spread`'s return
 (`jS`). -/
-structure PutLookWalks (P : PutCode) (hl : Bool) : Prop where
+structure PutCore (P : PutCode) (hl : Bool) : Prop where
   wf : P.wf = true
   look : ∃ lv, run code jt [P.iA, P.iC] P.iL P.lookS = some lv ∧
     lv.all (lookLeafOk P) = true
   conf : ∃ S, run code jt [] P.iC putS0 = some [⟨[], S, .call memConflictLabel P.jC⟩] ∧
     errCallOk P hl S = true
   confRet : ∃ lv, run code jt [P.iCok, P.iSt] P.jC putS0 = some lv ∧ lv.all (confRetOk P hl) = true
-  stage : ∃ S, run code jt [P.iE] P.iSt putS0 = some [⟨[], S, .at P.iE⟩] ∧
-    (copiesAt S.mem 0 760 95 472 = true ∧
-      writesWithin S [(0, 760, 855)] = true ∧ frameFree true [] [(0, 760, 855)] = true ∧
-      S.reg P.ra = some (.reg P.ra) ∧ S.reg P.rb = some (.reg P.rb) ∧ S.reg .rsp = some (.ptr 0 8))
-  exit : ∃ S, run code jt [7658] P.iE putS0 = some [⟨[], S, .at 7658⟩] ∧
-    ((∀ i < 8, findWrite 1 (0 + i) S.mem = some (.reg P.ra, i)) ∧
-      findWrite 1 8 S.mem = some (.un .trunc .W8 (.reg P.rb), 0) ∧
-      copiesAt S.mem 1 9 95 760 = true ∧ writesWithin S [(1, 0, 104)] = true ∧
-      S.reg .rsp = some (.ptr 0 8))
   after : ∃ lv, run code jt [P.iN] P.iA putS0 = some lv ∧ lv.all (afterLeafOk P hl) = true
   spreadRet : ∃ lv, run code jt [P.iE, P.iN2] P.jS putS0 = some lv ∧
     lv.all (spreadRetOk P hl) = true
 
-/-- **One inlined put's walks**: those from its lookup (`PutLookWalks`), and `Mem::grow`'s call
-(`iG`) and its return (`jG`) to the lookup. -/
-structure PutWalks (P : PutCode) (hl : Bool) : Prop extends PutLookWalks P hl where
+/-- `.LBB484_1179`'s staging (`iSt` to `iE`): the error's bytes `9` on copied from `464(%rsp)` to
+`752(%rsp)`. -/
+abbrev StageWalk (P : PutCode) : Prop :=
+  ∃ S, run code jt [P.iE] P.iSt putS0 = some [⟨[], S, .at P.iE⟩] ∧
+    (copiesAt S.mem 0 760 95 472 = true ∧
+      writesWithin S [(0, 760, 855)] = true ∧ frameFree true [] [(0, 760, 855)] = true ∧
+      S.reg P.ra = some (.reg P.ra) ∧ S.reg P.rb = some (.reg P.rb) ∧ S.reg .rsp = some (.ptr 0 8))
+
+/-- `.LBB484_1186`'s exit (`iE` to `7658`): the error written to the result. -/
+abbrev ExitWalk (P : PutCode) : Prop :=
+  ∃ S, run code jt [7658] P.iE putS0 = some [⟨[], S, .at 7658⟩] ∧
+    ((∀ i < 8, findWrite 1 (0 + i) S.mem = some (.reg P.ra, i)) ∧
+      findWrite 1 8 S.mem = some (.un .trunc .W8 (.reg P.rb), 0) ∧
+      copiesAt S.mem 1 9 95 760 = true ∧ writesWithin S [(1, 0, 104)] = true ∧
+      S.reg .rsp = some (.ptr 0 8))
+
+/-- **The error tail**: `.LBB484_1179`'s and `.LBB484_1186`'s walks, or `E3/ErrExit`'s
+(`eShape`, `iSt = 8094`, `iE = 8113`). -/
+def PutTail (P : PutCode) : Prop :=
+  (P.eShape = false ∧ StageWalk P ∧ ExitWalk P) ∨ (P.eShape = true ∧ P.iSt = 8094 ∧ P.iE = 8113)
+
+/-- **One inlined put's walks from its lookup**: the lookup (`iL`); `Mem::conflict`'s call (`iC`)
+and its return (`jC`); the error's staging (`iSt`) and exit (`iE`); the store's cut (`iA`) to
+`Mem::spread`'s call or the continuation `iN`; `Mem::spread`'s return (`jS`). -/
+structure PutLookWalks (P : PutCode) (hl : Bool) : Prop extends PutCore P hl where
+  dShape : P.eShape = false := by decide
+  stage : StageWalk P
+  exit : ExitWalk P
+
+/-- **An op handler's put's walks from its lookup** (`eShape`): `PutCore`, the error tail
+`E3/ErrExit`'s. -/
+structure PutLookWalksE (P : PutCode) (hl : Bool) : Prop extends PutCore P hl where
+  eShape : P.eShape = true
+  iSt : P.iSt = 8094
+  iE : P.iE = 8113
+
+theorem PutLookWalks.tail {P : PutCode} {hl : Bool} (h : PutLookWalks P hl) : PutTail P :=
+  .inl ⟨h.dShape, h.stage, h.exit⟩
+
+theorem PutLookWalksE.tail {P : PutCode} {hl : Bool} (h : PutLookWalksE P hl) : PutTail P :=
+  .inr ⟨h.eShape, h.iSt, h.iE⟩
+
+/-- **`Mem::grow`'s walks**: its call (`iG`) and its return (`jG`) to the lookup. -/
+structure PutGrowWalks (P : PutCode) (hl : Bool) : Prop where
   grow : ∃ S, run code jt [] P.iG putS0 = some [⟨[], S, .call memGrowLabel P.jG⟩] ∧
     growOk P hl S = true
   growRet : ∃ S, run code jt [P.iL] P.jG putS0 = some [⟨[], S, .at P.iL⟩] ∧
     quietLeaf (P.rs ++ P.rl) S = true
+
+/-- **One inlined put's walks**: those from its lookup (`PutLookWalks`), and `Mem::grow`'s call
+(`iG`) and its return (`jG`) to the lookup. -/
+structure PutWalks (P : PutCode) (hl : Bool) : Prop extends PutLookWalks P hl, PutGrowWalks P hl
 
 /-- **One inlined put** (`PutCode` `P`, its walks `PutLookWalks`): from its lookup with the cell
 `a` below `used`, or from its `Mem::grow` block with `a` at or past it (its walks `PutWalks`), the
@@ -401,6 +459,21 @@ def PutCellOk : Prop :=
     P.e16.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c2.lane.toNat →
     ∀ i, (i = P.iL ∧ a < s.mem.used) ∨ (i = P.iG ∧ s.mem.used ≤ a ∧ PutWalks P hl) →
     Eventually (step1 Host.exe) (PutPost c k hl s0 L m0 P m1 s a v) ⟨m1, Host.addrOf (k + i)⟩
+
+/-- **One inlined put, with `rk`** (`PutCode` `P`, its walks `PutCore`, its error tail `PutTail`,
+`Mem::grow`'s `PutGrowWalks`): as `PutCellOk`, to `PutPostK`. (`put_cellK`.) -/
+def PutCellKOk : Prop :=
+  ∀ k, Placed ExecuteMem.code k → ∀ c : Ctx, MemGrowSpec c.rt c.S → MemConflictSpec c.rt c.S →
+    MemSpreadSpec c.rt c.S → ∀ (P : PutCode) (hl : Bool), PutCore P hl → PutTail P →
+    ∀ (s0 s : LS) (L : Nat) (m0 m1 : MachineData), PutSt c hl s0 L m0 P.rs m1 s m1 →
+    ∀ (a : Nat) (v : E), a < maxCells → P.r.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 a →
+    P.rr.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 a → (P.mrPre → reg m1 P.mr = c.ma) →
+    WordE m1.dmem (c.slot P.q) v →
+    P.e0.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c0.lane.toNat →
+    P.e8.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c1.lane.toNat →
+    P.e16.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c2.lane.toNat →
+    ∀ i, (i = P.iL ∧ a < s.mem.used) ∨ (i = P.iG ∧ s.mem.used ≤ a ∧ PutGrowWalks P hl) →
+    Eventually (step1 Host.exe) (PutPostK c k hl s0 L m0 P m1 s a v) ⟨m1, Host.addrOf (k + i)⟩
 
 end
 

@@ -29,15 +29,16 @@ theorem PutCode.wf_spec {P : PutCode} (h : P.wf = true) :
     (P.mrPre = true ↔ P.mr ∈ P.rs ++ P.rl) ∧ laneSymOk P P.r = true ∧ rrSymOk P P.rr = true ∧
       (∀ o ∈ P.al, o % 16 = 8 ∧ o ≤ frameBytes) ∧ 248 ≤ P.q ∧ P.q + 32 ≤ frameBytes ∧
       laneSymOk P P.e0 = true ∧ laneSymOk P P.e8 = true ∧ laneSymOk P P.e16 = true ∧
-      (∀ x ∈ P.rs ++ P.rl, calleeSaved x = true) ∧ P.lk ∉ P.rs ++ P.rl := by
-  simp only [PutCode.wf, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true,
+      (∀ x ∈ P.rs ++ P.rl, calleeSaved x = true) ∧ P.lk ∉ P.rs ++ P.rl ∧
+      ∀ p ∈ P.rk, calleeSaved p.1 = true ∧ rkSymOk P p.2 = true := by
+  simp only [PutCode.wf, PutCode.rkOk, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true,
     Bool.not_eq_true'] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, h11⟩ := h
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, h11⟩, h12⟩ := h
   have hm : P.mrPre = true ↔ P.mr ∈ P.rs ++ P.rl := by
     rw [← memR_iff]
     revert h1
     cases P.mrPre <;> simp
-  refine ⟨hm, h2, h3, h4, h5, h6, h7, h8, h9, h10, fun hl ↦ ?_⟩
+  refine ⟨hm, h2, h3, h4, h5, h6, h7, h8, h9, h10, fun hl ↦ ?_, h12⟩
   rw [memR_iff.mpr hl] at h11
   cases h11
 
@@ -238,19 +239,17 @@ theorem fresh_blocks {s : LS} {σ' : RtState} {x' : ProverAsm.Model.Execute.Mem 
 /-- **`Mem::conflict`** (from `iC`, the `Mem` in `mr`): the cell `a` below `used` written with
 another word, the put failing: the error exit, or a stop. -/
 theorem put_conf (hpl : Placed ExecuteMem.code k) (hC : MemConflictSpec c.rt c.S)
-    {P : PutCode} (hW : PutLookWalks P hl)
+    {P : PutCode} (hW : PutCore P hl) (hT : PutTail P)
     {s0 s : LS} {m0 m1 m : MachineData} (h : PutSt c hl s0 L m0 P.rs m1 s m) {a : Nat} {v : E}
     (ha : a < maxCells) (hlt : a < s.mem.used)
     (hrr : P.rr.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 a)
     (hmr : reg m P.mr = c.ma) (hv : WordE m1.dmem (c.slot P.q) v) {fl : Fault}
     (hput : s.mem.put a v = .error fl) :
-    Eventually (step1 Host.exe) (PutPost c k hl s0 L m0 P m1 s a v)
+    Eventually (step1 Host.exe) (PutPostK c k hl s0 L m0 P m1 s a v)
       ⟨m, Host.addrOf (k + P.iC)⟩ := by
   obtain ⟨-, -, hrrOk, -, hq, hqF, -⟩ := PutCode.wf_spec hW.wf
   obtain ⟨SC, hwC, hcC⟩ := hW.conf
   obtain ⟨lvCR, hwCR, hcCR⟩ := hW.confRet
-  obtain ⟨SSt, hwSt, hcSt⟩ := hW.stage
-  obtain ⟨SE, hwE, hcE⟩ := hW.exit
   have hnw := h.on.frame_noWrap
   have ha32 : a < 2 ^ 32 := by unfold maxCells at ha; omega
   have hvm : WordE m.dmem (c.slot P.q) v := h.frame.wordE hnw (by omega) hqF hv
@@ -298,11 +297,23 @@ theorem put_conf (hpl : Placed ExecuteMem.code k) (hC : MemConflictSpec c.rt c.S
     rw [okC_of_err hnew] at this
     cases this
   · rw [hstop] at hpc3
-    obtain ⟨hon3, kl3, hlift3, hE3⟩ := staged_leaf hon hm3 hst (by decide)
-    exact err_472 hpl hwSt hcSt hwE hcE hput hpc3 hon3
-      (hlift3 (Step.trans h.on0 h.on h.step hstep))
-      ((h.keeps.trans hkeep).trans ((keeps_call h.on (fun p hp ↦ hp) hfrm).trans kl3))
-      (fresh_blocks hfr hfo) h.same.2.1 h.same.2.2.1 hE3 hnew htag
+    unfold stagedAt at hst
+    rcases hT with ⟨hd, ⟨SSt, hwSt, hcSt⟩, ⟨SE, hwE, hcE⟩⟩ | ⟨he, hiSt, -⟩
+    · rw [hd] at hst
+      simp only [Bool.false_eq_true, ↓reduceIte] at hst
+      obtain ⟨hon3, kl3, hlift3, hE3⟩ := staged_leaf hon hm3 hst (by decide)
+      exact err_472 hpl hwSt hcSt hwE hcE hput hpc3 hon3
+        (hlift3 (Step.trans h.on0 h.on h.step hstep))
+        ((h.keeps.trans hkeep).trans ((keeps_call h.on (fun p hp ↦ hp) hfrm).trans kl3))
+        (fresh_blocks hfr hfo) h.same.2.1 h.same.2.2.1 hE3 hnew htag
+    · rw [he] at hst
+      simp only [↓reduceIte] at hst
+      rw [hiSt] at hpc3
+      obtain ⟨hon3, kl3, hlift3, hE3⟩ := staged_leafE hon hm3 hst (by decide)
+      exact err_472E hpl hput hpc3 hon3
+        (hlift3 (Step.trans h.on0 h.on h.step hstep))
+        ((h.keeps.trans hkeep).trans ((keeps_call h.on (fun p hp ↦ hp) hfrm).trans kl3))
+        (fresh_blocks hfr hfo) h.same.2.1 h.same.2.2.1 hE3 hnew htag
 
 /-- **The registers of the `Mem`** at a continuation (`memRegs`), `mr` holding it at the walk's
 start `m` where `kept` says so. -/
@@ -339,18 +350,18 @@ theorem spreadRetOk_at {P : PutCode} {lf : Leaf} (h : spreadRetOk P hl lf = true
 the `linked` flag `lkd`; the put `Mem::spread` of `s1`'s `Mem` if linked, else `s1`'s `Mem`. Then a
 stop, the error exit, or a continuation with `PutPost`. -/
 theorem put_after (hpl : Placed ExecuteMem.code k) (hSp : MemSpreadSpec c.rt c.S)
-    {P : PutCode} (hW : PutLookWalks P hl)
+    {P : PutCode} (hW : PutCore P hl) (hT : PutTail P)
     {s0 s s1 : LS} {m0 m1 m : MachineData} (h : PutSt c hl s0 L m0 P.rs m1 s1 m) {a : Nat} {v : E}
     (ha : a < maxCells) (hrr : P.rr.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 a)
-    (hmr : reg m P.mr = c.ma) (hv : WordE m1.dmem (c.slot P.q) v) {lkd : Bool}
+    (hmr : reg m P.mr = c.ma) (hv : WordE m1.dmem (c.slot P.q) v)
+    (hrk : ∀ p ∈ P.rk, reg m p.1 = p.2.eval (c.env m1 [] [] 0)) {lkd : Bool}
     (hlk : CmpOp.apply .eq .W8 (reg m P.lk) (BitVec.ofNat 64 1) = lkd)
     (hput : s.mem.put a v = if lkd then s1.mem.spread a v else .ok s1.mem) :
-    Eventually (step1 Host.exe) (PutPost c k hl s0 L m0 P m1 s a v)
+    Eventually (step1 Host.exe) (PutPostK c k hl s0 L m0 P m1 s a v)
       ⟨m, Host.addrOf (k + P.iA)⟩ := by
-  obtain ⟨-, -, hrrOk, -, hq, hqF, -, -, -, hcs, -⟩ := PutCode.wf_spec hW.wf
+  obtain ⟨-, -, hrrOk, -, hq, hqF, -, -, -, hcs, -, hrkOk⟩ := PutCode.wf_spec hW.wf
   obtain ⟨lvA, hwA, hcA⟩ := hW.after
   obtain ⟨lvSR, hwSR, hcSR⟩ := hW.spreadRet
-  obtain ⟨SE, hwE, hcE⟩ := hW.exit
   have hnw := h.on.frame_noWrap
   have ha32 : a < 2 ^ 32 := by unfold maxCells at ha; omega
   have hvm : WordE m.dmem (c.slot P.q) v := h.frame.wordE hnw (by omega) hqF hv
@@ -370,7 +381,7 @@ theorem put_after (hpl : Placed ExecuteMem.code k) (hSp : MemSpreadSpec c.rt c.S
     fun lf hlf st1 ⟨hm1, hcnd, hpc1⟩ ↦ ?_
   have hlf' := hokA lf hlf
   simp only [afterLeafOk, isStop, hasC, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hlf'
-  rcases hlf' with ⟨⟨⟨hstop, hc⟩, hcall⟩, -⟩ | ⟨⟨⟨hstop, hc⟩, hq'⟩, hrm⟩
+  rcases hlf' with ⟨⟨⟨⟨hstop, hc⟩, hcall⟩, -⟩, hkrS⟩ | ⟨⟨⟨⟨hstop, hc⟩, hq'⟩, hrm⟩, hkr⟩
   rotate_left
   · -- Not linked: the continuation `iN`, the put `s1`'s `Mem`.
     have hl0 := cond_of hcnd hc
@@ -378,7 +389,8 @@ theorem put_after (hpl : Placed ExecuteMem.code k) (hSp : MemSpreadSpec c.rt c.S
     simp only at hl0
     rw [hstop] at hpc1
     obtain ⟨hst1, -⟩ := h.quiet hwf hm1 hq' (fun x hx ↦ hx)
-    refine .done _ (.inr (.inr ⟨.inl hpc1, s1, hst1, ?_, memRegs_spec hm1 hrm fun _ ↦ hmr⟩))
+    refine .done _ (.inr (.inr ⟨.inl hpc1, s1, hst1, ?_, memRegs_spec hm1 hrm fun _ ↦ hmr,
+      fun p hp ↦ (keeps_reg hm1 hkr (List.mem_map_of_mem hp)).trans (hrk p hp)⟩))
     rw [hput, hl0]; rfl
   -- Linked: `Mem::spread`.
   have hl0 := cond_of hcnd hc
@@ -428,7 +440,7 @@ theorem put_after (hpl : Placed ExecuteMem.code k) (hSp : MemSpreadSpec c.rt c.S
     fun lf hlf st3 ⟨hm3, hcs3, hpc3⟩ ↦ ?_
   have hlf' := hokS lf hlf
   simp only [spreadRetOk, isStop, hasC, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hlf'
-  rcases hlf' with ⟨⟨⟨hstop, hcok⟩, hq3⟩, hrm⟩ | ⟨⟨hstop, hcok⟩, hst⟩
+  rcases hlf' with ⟨⟨⟨⟨hstop, hcok⟩, hq3⟩, hrm⟩, hkr3⟩ | ⟨⟨hstop, hcok⟩, hst⟩
   · -- `Ok`: the continuation `iN2`.
     have hokT : okC.eval (c.env st2.data [] [] 0) = true := by
       rcases hcok with hc' | hc'
@@ -441,7 +453,10 @@ theorem put_after (hpl : Placed ExecuteMem.code k) (hSp : MemSpreadSpec c.rt c.S
         hcsr hon hstep ⟨rfl, rfl, rfl, rfl, rfl⟩ hkeep hsv hfrm (fun p hp ↦ hp) hs
       obtain ⟨hst3, -⟩ := hst2.quiet hwf2 hm3 hq3 (fun x hx ↦ hx)
       exact .done _ (.inr (.inr ⟨.inr hpc3, _, hst3, hput.trans hsp,
-        memRegs_spec hm3 hrm fun hk ↦ (hreg2 _ (memR_iff.mp hk)).trans hmr⟩))
+        memRegs_spec hm3 hrm fun hk ↦ (hreg2 _ (memR_iff.mp hk)).trans hmr,
+        fun p hp ↦ (keeps_reg hm3 hkr3 (List.mem_map_of_mem hp)).trans
+          ((hsv.1 p.1 (hrkOk p hp).1).trans
+            ((keeps_reg hm1 hkrS (List.mem_map_of_mem hp)).trans (hrk p hp)))⟩))
     · rw [okC_of_err hnew] at hokT
       cases hokT
   · -- An error: staged at `752(%rsp)`, then the exit.
@@ -454,11 +469,23 @@ theorem put_after (hpl : Placed ExecuteMem.code k) (hSp : MemSpreadSpec c.rt c.S
     · rw [okC_of_ok hok1] at hokF
       cases hokF
     · rw [hstop] at hpc3
-      obtain ⟨hon3, kl3, hlift3, hE3⟩ := staged_leaf hon hm3 hst (by decide)
-      exact err_760 hpl hwE hcE (hput.trans hsp) hpc3 hon3
-        (hlift3 (Step.trans h.on0 h.on h.step hstep))
-        ((h.keeps.trans hkeep).trans ((keeps_call h.on (fun p hp ↦ hp) hfrm).trans kl3))
-        (fresh_blocks hfr hfo) h.same.2.1 h.same.2.2.1 hE3 hnew htag
+      unfold stagedAt at hst
+      rcases hT with ⟨hd, -, ⟨SE, hwE, hcE⟩⟩ | ⟨he, -, hiE⟩
+      · rw [hd] at hst
+        simp only [Bool.false_eq_true, ↓reduceIte] at hst
+        obtain ⟨hon3, kl3, hlift3, hE3⟩ := staged_leaf hon hm3 hst (by decide)
+        exact err_760 hpl hwE hcE (hput.trans hsp) hpc3 hon3
+          (hlift3 (Step.trans h.on0 h.on h.step hstep))
+          ((h.keeps.trans hkeep).trans ((keeps_call h.on (fun p hp ↦ hp) hfrm).trans kl3))
+          (fresh_blocks hfr hfo) h.same.2.1 h.same.2.2.1 hE3 hnew htag
+      · rw [he] at hst
+        simp only [↓reduceIte] at hst
+        rw [hiE] at hpc3
+        obtain ⟨hon3, kl3, hlift3, hE3⟩ := staged_leafE hon hm3 hst (by decide)
+        exact err_760E hpl (hput.trans hsp) hpc3 hon3
+          (hlift3 (Step.trans h.on0 h.on h.step hstep))
+          ((h.keeps.trans hkeep).trans ((keeps_call h.on (fun p hp ↦ hp) hfrm).trans kl3))
+          (fresh_blocks hfr hfo) h.same.2.1 h.same.2.2.1 hE3 hnew htag
 
 end
 
