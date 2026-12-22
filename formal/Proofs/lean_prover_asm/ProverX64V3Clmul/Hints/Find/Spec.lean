@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Heavy
 public import ProverX64V3Clmul.Hints.Find.Call
+public import ProverX64V3Clmul.Hints.Dlog.Ends
 
 /-!
 # `GPow::find` meets `FindSpec`
@@ -64,11 +65,13 @@ theorem add_sub_toNat (b p : BitVec 64) : b + BitVec.ofNat 64 (p - b).toNat = p 
 variable [Host] {k : Nat}
 
 /-- **The postcondition at the return**, from the state at `b17` (`AtRet`) and the run's effect
-from the entry: the `GPow` unchanged, the table as `bounded_dlog` left it, `findBelow` in EAX:EDX. -/
+from the entry: the `GPow` unchanged, the table as `bounded_dlog` left it, the `GPow` and its blocks
+apart from the table's new blocks (the runtime's or unmapped at the entry), `findBelow` in
+EAX:EDX. -/
 theorem finish (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Nat} {σ σ' : RtState}
     {h : GPowHdr} {t : GPow} {tb tb' : Option GPowHdr} {m0 : MachineData} {st : MachineState}
     {r : Option Nat}
-    (hrt : RtPre rt (S + findFrame) σ m0) (hg : GPowAt m0.dmem (reg m0 .rdi) h t)
+    (hrt : RtPre rt (S + findFrame) σ m0) (hg : GPowAt m0.dmem (reg m0 .rdi) h t) (hinv : t.Inv)
     (hheap : HeapOk σ m0 (S + findFrame) (reg m0 .rdi, gpowBytes) (h.blocks t))
     (hofft : OffTable tb ((reg m0 .rdi, gpowBytes) :: h.blocks t))
     (hlk : ConstsOff ((reg m0 .rdi, gpowBytes) :: h.blocks t))
@@ -82,6 +85,7 @@ theorem finish (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Nat} {σ 
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       ∃ σ' tb', GPowPost rt (S + findFrame) σ σ' (reg m0 .rdi) h h t t (TableMem tb') tb tb' m0
         st'.data ∧ DlogTableAt σ' st'.data.dmem tb' ∧ TableStep tb tb' ∧
+        OffTable tb' ((reg m0 .rdi, gpowBytes) :: h.blocks t) ∧
         OptU32 st'.data (t.findBelow ⟨UInt64.ofBitVec (reg m0 .rsi)⟩ (reg m0 .rdx).toNat)) ∨
       AtStop st') st := by
   set n := S + findFrame
@@ -136,10 +140,37 @@ theorem finish (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Nat} {σ 
         · exact hown h'
         · exact not_isNone_of_isSome hmap h'
         · exact h'
+  -- The `GPow` and its blocks: apart from `TABLE` and the blocks it had (`hofft`), and from the
+  -- ones it gained, whose bytes were the runtime's or unmapped.
+  have hofft' : OffTable tb' ((a, gpowBytes) :: h.blocks t) := by
+    intro R hR
+    refine ⟨(hofft R hR).1, fun g hg' b hb ↦ ?_⟩
+    cases tb with
+    | some g0 =>
+      obtain rfl : g = g0 := Option.some.inj (hg'.symm.trans (hstep rfl))
+      exact (hofft R hR).2 _ rfl b hb
+    | none =>
+      subst hg'
+      have hRpos : 0 < R.2 := by
+        rcases List.mem_cons.mp hR with rfl | hR'
+        · show 0 < gpowBytes; decide
+        · exact hg.blocks_pos hinv hR'
+      refine apart_of_notIn hRpos (htab'.2.2.2.2.2.blocks_pos hb)
+        (hdis.1 R (List.mem_cons_of_mem _ hR)) fun j hj hin ↦ ?_
+      have hin' : InRange a gpowBytes (b.1 + BitVec.ofNat 64 j) ∨
+          InRegions (h.blocks t) (b.1 + BitVec.ofNat 64 j) := by
+        rcases List.mem_cons.mp hR with rfl | hR'
+        · exact .inl hin
+        · exact .inr ⟨R, hR', hin⟩
+      obtain ⟨hown, hmap, -⟩ := hobj _ hin'
+      rcases ((hhand b hb).2.2 j hj).1 with h' | h' | h'
+      · exact hown h'
+      · exact not_isNone_of_isSome hmap h'
+      · exact h'
   refine exit17 hp hdk (StackOk.mono hrt.1 (by simp only [n, findFrame]; omega)) hat.pc hat.rsp
     hat.map hat.pushed hat.r13 fun st' hpc' hrsp' hsv hd hdf hrax hrdx ↦
       .done _ (.inl ⟨hpc', hrsp', σ', tb', ⟨hdf.trans hat.df, ?_, ?_, ?_, ?_, .inl rfl, ?_⟩,
-        hd ▸ htab', hstep, ?_⟩)
+        hd ▸ htab', hstep, hofft', ?_⟩)
   · exact RtPost.of_frame hsv ((hF.congr hd).mono (fun _ h ↦ h) fun _ h ↦ .inr (.inr h))
       fun _ h ↦ h
   · rintro p ⟨R, hR, hin⟩ ho
@@ -241,7 +272,7 @@ theorem find_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Sd : Nat}
       ((Frame.of_writes hrt hk01 hs01 fun p hp ↦ by
         have := hW p hp; rw [scratch_iff hT] at this; rw [hsr]; omega).congr hf.mem).mono hW
         fun _ h ↦ h.elim
-    refine finish (r := some r) hp hdk hrt hg hheap hofft hlk hF
+    refine finish (r := some r) hp hdk hrt hg hinv hheap hofft hlk hF
       (DlogTableAt.of_agree htab (hf.mem ▸ hk01) fun p hp ↦ by
         rw [hf.mem]
         exact hs01 p fun h ↦ hTo p hp (by
@@ -254,7 +285,7 @@ theorem find_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Sd : Nat}
   · -- A miss: `bounded_dlog`.
     refine call_dlog hp hdk hdlog hrt h16 hcs htab htoff hvt hvoff hct htboff hin' hpu hs01 hk01
       (fun st h ↦ .inr h) fun st'' σ' g hF htab' hstep hswap hhand hat ↦ ?_
-    refine finish hp hdk hrt hg hheap hofft hlk hF htab' hstep hswap hhand hat ?_ ?_
+    refine finish hp hdk hrt hg hinv hheap hofft hlk hF htab' hstep hswap hhand hat ?_ ?_
     · intro v hv
       obtain ⟨w, -, rfl⟩ := Option.map_eq_some_iff.mp hv
       exact Nat.mod_lt _ (by decide)

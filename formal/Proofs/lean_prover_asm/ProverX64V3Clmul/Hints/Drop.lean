@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Heavy
 public import ProverX64V3Clmul.Hints.Words
 public import ProverX64V3Clmul.KeccakGkr.DropSkipBlock
 public meta import ProverX64V3Clmul.KeccakGkr.DropSkipBlock
@@ -1072,5 +1073,7 @@ theorem gpow_drop_spec [Host] {k : Nat} {rt : Runtime} {S : Nat} (hp : Placed co
     rw [hl', mem_liveAfter_iff hrt.2.2.1.2.1 5 hpos, ← done_bufsOf]
     simp only [done, List.mem_map, List.mem_range, List.not_mem_nil, or_false, not_exists, not_and]
     exact ⟨fun ⟨h1, h2⟩ ↦ ⟨h1, fun j hj e ↦ h2 j hj e.symm⟩, fun ⟨h1, h2⟩ ↦ ⟨h1, fun j hj e ↦ h2 j hj e.symm⟩⟩
+
+#guard_axioms ProverX64V3Clmul.Hints.Drop.gpow_drop_spec
 
 end ProverX64V3Clmul.Hints.Drop

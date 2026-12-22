@@ -4,7 +4,7 @@ public import ProverX64V3Clmul.Execute.Word
 public import ProverX64V3Clmul.Hints.Contract
 public import ProverX64V3Clmul.Hints.Find.Facts
 public import ProverX64V3Clmul.Execute.SegRun.Repr
-public import ProverAsm.Model.Execute.GPow
+public import ProverX64V3Clmul.Execute.HeapBaseModel
 public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteMem2
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteMem2
 public meta import Elf.X64.Sym.WalkCmd
@@ -130,7 +130,11 @@ open ProverAsm.Model.Execute (Mem Fault heapBase inK) in
 pages at `pg` and the `GPow`'s blocks `h`: the machine (`HeapCore`); the pages (`PagesAt`), `used`
 (at `736`, at most the pages' cells); `Cell::UNWRITTEN`'s 24 bytes zero; a covered cell's page entry
 and 24 bytes apart from the stack and the result, the cell not at address zero. The cell is EDX
-(`cellOf`). -/
+(`cellOf`). The layout is the code's: `used` at `736` (directive 7, `cmpq %rdx, 736(%rsi)`), the
+table's length at `16` (11), its pointer at `8` (15), the entry `8` bytes per page of `2^16` cells
+(10, 17), the cell `32` bytes at `32·(c mod 2^16)` (14, 16), its limbs at `0`, `8`, `16` (25-27),
+`Cell::UNWRITTEN`'s 24 bytes (23); the walk keeps it as `SegRun.MemAt` and `KeccakConsts`
+(`HeapFullPre.of_mem`). -/
 structure HeapFullPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (pt : VecHdr)
     (pg : Nat → BitVec 64) (mm : Mem GPow) (h : GPowHdr) (tb : Option GPowHdr) (m : MachineData) :
     Prop extends HeapCore rt S σ h mm.g tb m where
@@ -142,17 +146,11 @@ structure HeapFullPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (p
     Away m S (pt.ptr + BitVec.ofNat 64 (8 * (cellOf m / SegRun.pageCells))) 8 ∧
       Away m S (SegRun.cellAddr pg (cellOf m)) 24 ∧ SegRun.cellAddr pg (cellOf m) ≠ 0
 
-open ProverAsm.Model.Execute (Mem inK) in
-/-- The `GPow` after `heap_base` on cell `c`: `GPow::log`'s on a word in `K`, else unchanged. -/
-def heapG (mm : Mem GPow) (c : Nat) : GPow :=
-  match inK (mm.word c) with
-  | .ok y => (mm.g.log y).2
-  | .error _ => mm.g
-
 open ProverAsm.Model.Execute (Fault) in
 /-- **A fault as `heap_base` writes it** at `out`, `what` (RCX, R8) its message: `NotInK` the tag
-`2` (`u32`), the word's limbs at `8`, `16`, `24`, `what` at `32`, `40`; `NotAGPower` the tag `3`,
-the word at `8`, `what` at `16`, `24`. -/
+`2` (`u32`), the word's limbs at `8`, `16`, `24`, `what` at `32`, `40` (directives 31-36);
+`NotAGPower` the tag `3`, the word at `8`, `what` at `16`, `24` (98-101). Bytes `4..8` are padding,
+which the callers copy into `ExecError::new` and do not read. -/
 def FaultOut (d : DataMem) (out wp wl : BitVec 64) : Fault → Prop
   | .notInK v => WordAt d out 4 2 ∧ WordAt d (out + 8#64) 8 v.c0.lane.toNat ∧
       WordAt d (out + 16#64) 8 v.c1.lane.toNat ∧ WordAt d (out + 24#64) 8 v.c2.lane.toNat ∧
@@ -162,13 +160,15 @@ def FaultOut (d : DataMem) (out wp wl : BitVec 64) : Fault → Prop
   | _ => False
 
 /-- **The run's effect from the entry**, the `GPow` from `t` to `t'`: `GPowPost` with the budget's
-stack and the result's 48 bytes written, `bounded_dlog`'s table built at most, the runtime owning
-none of the run's writes but the `GPow`'s old blocks. -/
+stack and the result's 48 bytes written, `bounded_dlog`'s table built at most, the new `GPow` and its
+blocks apart from the table and its blocks (`OffTable`), the runtime owning none of the run's writes
+but the `GPow`'s old blocks. -/
 def HeapRun [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (h : GPowHdr) (t t' : GPow)
     (tb : Option GPowHdr) (m m' : MachineData) : Prop :=
   ∃ σ' h' tb', GPowPost rt (budget S) σ σ' (gpOf m) h h' t t'
       (fun p ↦ InRange (reg m .rdi) 48 p ∨ TableMem tb' p) tb tb' m m' ∧
     DlogTableAt σ' m'.dmem tb' ∧ TableStep tb tb' ∧
+    OffTable tb' ((gpOf m, gpowBytes) :: h'.blocks t') ∧
     ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ InRegions (h.blocks t) p
 
 open ProverAsm.Model.Execute (Mem heapBase) in

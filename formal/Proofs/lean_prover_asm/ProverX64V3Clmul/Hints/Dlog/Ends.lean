@@ -65,6 +65,12 @@ theorem babyTable_inv : babyTable.Inv := by
   rw [babyTable_def]
   exact (GPow.dense_spec (by decide)).1
 
+/-- The blocks of the table built hold bytes. -/
+theorem _root_.ProverX64V3Clmul.Hints.TableBuilt.blocks_pos [Kraken.Labels] {σ : RtState}
+    {d : DataMem} {g : GPowHdr} (h : TableBuilt σ d g) {b : Region} (hb : b ∈ g.blocks babyTable) :
+    0 < b.2 :=
+  h.1.blocks_pos babyTable_inv hb
+
 end
 
 /-! ## The setup -/
