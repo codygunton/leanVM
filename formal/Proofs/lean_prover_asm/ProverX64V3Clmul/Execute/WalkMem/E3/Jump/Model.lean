@@ -61,12 +61,12 @@ theorem runOp_jump_ok (hc : r.fp + oc < maxCells) (hd : r.fp + od < maxCells)
 /-- `inK`'s failure: a word with a high limb is not in `K`. -/
 theorem inK_error {v : LeanVM.Parameters.E} (h : ¬ (v.c1 = 0 ∧ v.c2 = 0)) :
     inK v = .error (.notInK v) := by
-  simp [inK, h]
+  rw [inK, if_neg h]
   rfl
 
 /-- `inK`'s success: a word in `K` is its low limb. -/
 theorem inK_ok {v : LeanVM.Parameters.E} (h : v.c1 = 0 ∧ v.c2 = 0) : inK v = .ok v.c0 := by
-  simp [inK, h]
+  rw [inK, if_pos h]
   rfl
 
 end
