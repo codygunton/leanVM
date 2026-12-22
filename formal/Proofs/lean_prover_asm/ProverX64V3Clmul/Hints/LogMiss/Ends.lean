@@ -304,7 +304,7 @@ theorem exit15 (hp : Placed code k) (hdk : DfKept) (C : Ctx c) {σ : RtState} {h
 /-! ## `find`'s flag -/
 
 /-- **`b1`**: `find`'s flag in EAX; `None` through `b11` to `b15` with EAX `0`, else on to `b2`. -/
-theorem step1 (hp : Placed code k) (hdk : DfKept) (C : Ctx c) {σ : RtState} {h : GPowHdr}
+theorem flag (hp : Placed code k) (hdk : DfKept) (C : Ctx c) {σ : RtState} {h : GPowHdr}
     {t : GPow} {tb : Option GPowHdr} {R : MachineState → Prop} {st : MachineState}
     {r : Option Nat} (hst : At k c σ h t tb b1Offset st) (hopt : OptU32 st.data r)
     (hnone : ∀ st', At k c σ h t tb b15Offset st' → r = none → (reg st'.data .rax).setWidth 32 = 0 →
