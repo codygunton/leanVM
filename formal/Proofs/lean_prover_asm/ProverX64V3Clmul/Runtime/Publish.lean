@@ -583,11 +583,11 @@ theorem cnt_next [Kraken.Labels] {env : Env} {r : Reg64} {t : Nat} (h : env.regs
   congr 1
   omega
 
-/-- The wake loop's end test, RBX `24 (T - 1)` against the next counter: past the last worker. -/
-theorem end_eval [Kraken.Labels] {env : Env} {r : Reg64} {t T : Nat} (h24 : 24 * T < 2 ^ 64) (ht : t + 1 < T)
-    (hrbx : env.regs .rbx = BitVec.ofNat 64 (24 * (T - 1))) (hr : env.regs r = BitVec.ofNat 64 (24 * t)) :
-    (SBool.cmp .eq .W64 (.reg .rbx) (.bin .add .W64 (.lit 24) (.reg r))).eval env = decide (t + 2 = T) := by
-  show CmpOp.apply .eq .W64 (env.regs .rbx) ((Sym.bin .add .W64 (.lit 24) (.reg r)).eval env) = _
+/-- The wake loop's end test, the end `e` `24 (T - 1)` against the next counter: past the last worker. -/
+theorem end_eval [Kraken.Labels] {env : Env} {e r : Reg64} {t T : Nat} (h24 : 24 * T < 2 ^ 64) (ht : t + 1 < T)
+    (hrbx : env.regs e = BitVec.ofNat 64 (24 * (T - 1))) (hr : env.regs r = BitVec.ofNat 64 (24 * t)) :
+    (SBool.cmp .eq .W64 (.reg e) (.bin .add .W64 (.lit 24) (.reg r))).eval env = decide (t + 2 = T) := by
+  show CmpOp.apply .eq .W64 (env.regs e) ((Sym.bin .add .W64 (.lit 24) (.reg r)).eval env) = _
   rw [cnt_next hr, hrbx, eq_apply (by omega) (by omega)]
   simp only [decide_eq_decide]
   omega

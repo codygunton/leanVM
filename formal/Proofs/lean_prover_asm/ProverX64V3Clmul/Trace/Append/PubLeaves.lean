@@ -1593,6 +1593,403 @@ abbrev jumpPub.L4 : Leaf where
   S := jumpPub.S3
   stop := NativeRustcX64.Sym.Stop.at 24
 
+abbrev kecPub.S0 : SState :=
+  { regs := [some (NativeRustcX64.Sym.ptr 0 144),
+               some (NativeRustcX64.Sym.reg (Reg64.rbx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rcx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rsi)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdi)),
+               some (NativeRustcX64.Sym.ptr 0 8),
+               some (NativeRustcX64.Sym.reg (Reg64.rbp)),
+               some (NativeRustcX64.Sym.reg (Reg64.r8)),
+               some (NativeRustcX64.Sym.reg (Reg64.r9)),
+               some (NativeRustcX64.Sym.reg (Reg64.r10)),
+               some (NativeRustcX64.Sym.reg (Reg64.r11)),
+               some (NativeRustcX64.Sym.reg (Reg64.r12)),
+               some (NativeRustcX64.Sym.reg (Reg64.r13)),
+               some (NativeRustcX64.Sym.reg (Reg64.r14)),
+               some (NativeRustcX64.Sym.load 0 16 8)],
+      flags := { cf := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.ult)
+                         (Width.W8)
+                         (NativeRustcX64.Sym.load 1 0 1)
+                         (NativeRustcX64.Sym.lit 0)),
+                 zf := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.eq)
+                         (Width.W8)
+                         (NativeRustcX64.Sym.load 1 0 1)
+                         (NativeRustcX64.Sym.lit 0)),
+                 sf := some (NativeRustcX64.SBool.msb
+                         (Width.W8)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.sub)
+                           (Width.W8)
+                           (NativeRustcX64.Sym.load 1 0 1)
+                           (NativeRustcX64.Sym.lit 0))),
+                 of := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.subV)
+                         (Width.W8)
+                         (NativeRustcX64.Sym.load 1 0 1)
+                         (NativeRustcX64.Sym.lit 0)) },
+      mem := [{ r := 0, off := 104, n := 8, v := NativeRustcX64.Sym.ptr 0 144 },
+              { r := 0, off := 152, n := 8, v := NativeRustcX64.Sym.ptr 0 112 },
+              { r := 0, off := 144, n := 8, v := NativeRustcX64.Sym.ptr 0 64 },
+              { r := 0, off := 136, n := 8, v := NativeRustcX64.Sym.load 0 80 8 },
+              { r := 0, off := 128, n := 8, v := NativeRustcX64.Sym.reg (Reg64.rbx) },
+              { r := 0, off := 120, n := 8, v := NativeRustcX64.Sym.reg (Reg64.rax) },
+              { r := 0, off := 112, n := 8, v := NativeRustcX64.Sym.reg (Reg64.rbx) }],
+      regions := [176, 1, 20],
+      labels := [("_RNvNtCsbEINLP2WzYj_8parallel8topology8TOPOLOGY", 2)],
+      bounds := [],
+      aliases := [(NativeRustcX64.Sym.load 0 16 8, 1, 0)],
+      known := [],
+      roRegions := [2],
+      vregs := [] }
+
+abbrev kecPub.S1 : SState :=
+  { regs := [some (NativeRustcX64.Sym.load 2 16 4),
+               some (NativeRustcX64.Sym.reg (Reg64.rbx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rcx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rsi)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdi)),
+               some (NativeRustcX64.Sym.ptr 0 8),
+               some (NativeRustcX64.Sym.reg (Reg64.rbp)),
+               some (NativeRustcX64.Sym.reg (Reg64.r8)),
+               some (NativeRustcX64.Sym.reg (Reg64.r9)),
+               some (NativeRustcX64.Sym.reg (Reg64.r10)),
+               some (NativeRustcX64.Sym.reg (Reg64.r11)),
+               some (NativeRustcX64.Sym.reg (Reg64.r12)),
+               some (NativeRustcX64.Sym.reg (Reg64.r13)),
+               some (NativeRustcX64.Sym.reg (Reg64.r14)),
+               some (NativeRustcX64.Sym.load 0 16 8)],
+      flags := { cf := some (NativeRustcX64.SBool.lit false),
+                 zf := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.eq)
+                         (Width.W32)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.and)
+                           (Width.W32)
+                           (NativeRustcX64.Sym.load 2 16 4)
+                           (NativeRustcX64.Sym.load 2 16 4))
+                         (NativeRustcX64.Sym.lit 0)),
+                 sf := some (NativeRustcX64.SBool.msb
+                         (Width.W32)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.and)
+                           (Width.W32)
+                           (NativeRustcX64.Sym.load 2 16 4)
+                           (NativeRustcX64.Sym.load 2 16 4))),
+                 of := some (NativeRustcX64.SBool.lit false) },
+      mem := [{ r := 1, off := 0, n := 1, v := NativeRustcX64.Sym.lit 1 },
+              { r := 0, off := 104, n := 8, v := NativeRustcX64.Sym.ptr 0 144 },
+              { r := 0, off := 152, n := 8, v := NativeRustcX64.Sym.ptr 0 112 },
+              { r := 0, off := 144, n := 8, v := NativeRustcX64.Sym.ptr 0 64 },
+              { r := 0, off := 136, n := 8, v := NativeRustcX64.Sym.load 0 80 8 },
+              { r := 0, off := 128, n := 8, v := NativeRustcX64.Sym.reg (Reg64.rbx) },
+              { r := 0, off := 120, n := 8, v := NativeRustcX64.Sym.reg (Reg64.rax) },
+              { r := 0, off := 112, n := 8, v := NativeRustcX64.Sym.reg (Reg64.rbx) }],
+      regions := [176, 1, 20],
+      labels := [("_RNvNtCsbEINLP2WzYj_8parallel8topology8TOPOLOGY", 2)],
+      bounds := [],
+      aliases := [(NativeRustcX64.Sym.load 0 16 8, 1, 0)],
+      known := [],
+      roRegions := [2],
+      vregs := [] }
+
+abbrev kecPub.S2 : SState :=
+  { regs := [some (NativeRustcX64.Sym.load 2 16 4),
+               some (NativeRustcX64.Sym.reg (Reg64.rbx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rcx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rsi)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdi)),
+               some (NativeRustcX64.Sym.ptr 0 8),
+               some (NativeRustcX64.Sym.reg (Reg64.rbp)),
+               some (NativeRustcX64.Sym.reg (Reg64.r8)),
+               some (NativeRustcX64.Sym.reg (Reg64.r9)),
+               some (NativeRustcX64.Sym.reg (Reg64.r10)),
+               some (NativeRustcX64.Sym.reg (Reg64.r11)),
+               some (NativeRustcX64.Sym.reg (Reg64.r12)),
+               some (NativeRustcX64.Sym.reg (Reg64.r13)),
+               some (NativeRustcX64.Sym.reg (Reg64.r14)),
+               some (NativeRustcX64.Sym.load 0 16 8)],
+      flags := { cf := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.ult)
+                         (Width.W64)
+                         (NativeRustcX64.Sym.load 0 80 8)
+                         (NativeRustcX64.Sym.lit 2)),
+                 zf := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.eq)
+                         (Width.W64)
+                         (NativeRustcX64.Sym.load 0 80 8)
+                         (NativeRustcX64.Sym.lit 2)),
+                 sf := some (NativeRustcX64.SBool.msb
+                         (Width.W64)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.sub)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.load 0 80 8)
+                           (NativeRustcX64.Sym.lit 2))),
+                 of := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.subV)
+                         (Width.W64)
+                         (NativeRustcX64.Sym.load 0 80 8)
+                         (NativeRustcX64.Sym.lit 2)) },
+      mem := [{ r := 1, off := 0, n := 1, v := NativeRustcX64.Sym.lit 1 },
+              { r := 0, off := 104, n := 8, v := NativeRustcX64.Sym.ptr 0 144 },
+              { r := 0, off := 152, n := 8, v := NativeRustcX64.Sym.ptr 0 112 },
+              { r := 0, off := 144, n := 8, v := NativeRustcX64.Sym.ptr 0 64 },
+              { r := 0, off := 136, n := 8, v := NativeRustcX64.Sym.load 0 80 8 },
+              { r := 0, off := 128, n := 8, v := NativeRustcX64.Sym.reg (Reg64.rbx) },
+              { r := 0, off := 120, n := 8, v := NativeRustcX64.Sym.reg (Reg64.rax) },
+              { r := 0, off := 112, n := 8, v := NativeRustcX64.Sym.reg (Reg64.rbx) }],
+      regions := [176, 1, 20],
+      labels := [("_RNvNtCsbEINLP2WzYj_8parallel8topology8TOPOLOGY", 2)],
+      bounds := [],
+      aliases := [(NativeRustcX64.Sym.load 0 16 8, 1, 0)],
+      known := [],
+      roRegions := [2],
+      vregs := [] }
+
+abbrev kecPub.S3 : SState :=
+  { regs := [some (NativeRustcX64.Sym.bin
+                 (NativeRustcX64.BinOp.add)
+                 (Width.W64)
+                 (NativeRustcX64.Sym.load 2 8 8)
+                 (NativeRustcX64.Sym.load 2 0 8)),
+               some (NativeRustcX64.Sym.reg (Reg64.rbx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rcx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rsi)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdi)),
+               some (NativeRustcX64.Sym.ptr 0 8),
+               some (NativeRustcX64.Sym.reg (Reg64.rbp)),
+               some (NativeRustcX64.Sym.reg (Reg64.r8)),
+               some (NativeRustcX64.Sym.reg (Reg64.r9)),
+               some (NativeRustcX64.Sym.reg (Reg64.r10)),
+               some (NativeRustcX64.Sym.reg (Reg64.r11)),
+               some (NativeRustcX64.Sym.reg (Reg64.r12)),
+               some (NativeRustcX64.Sym.reg (Reg64.r13)),
+               some (NativeRustcX64.Sym.reg (Reg64.r14)),
+               some (NativeRustcX64.Sym.load 0 16 8)],
+      flags := { cf := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.ult)
+                         (Width.W64)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.add)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.load 2 8 8)
+                           (NativeRustcX64.Sym.load 2 0 8))
+                         (NativeRustcX64.Sym.lit 1)),
+                 zf := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.eq)
+                         (Width.W64)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.add)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.load 2 8 8)
+                           (NativeRustcX64.Sym.load 2 0 8))
+                         (NativeRustcX64.Sym.lit 1)),
+                 sf := some (NativeRustcX64.SBool.msb
+                         (Width.W64)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.sub)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.bin
+                             (NativeRustcX64.BinOp.add)
+                             (Width.W64)
+                             (NativeRustcX64.Sym.load 2 8 8)
+                             (NativeRustcX64.Sym.load 2 0 8))
+                           (NativeRustcX64.Sym.lit 1))),
+                 of := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.subV)
+                         (Width.W64)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.add)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.load 2 8 8)
+                           (NativeRustcX64.Sym.load 2 0 8))
+                         (NativeRustcX64.Sym.lit 1)) },
+      mem := [{ r := 1, off := 0, n := 1, v := NativeRustcX64.Sym.lit 1 },
+              { r := 0, off := 104, n := 8, v := NativeRustcX64.Sym.ptr 0 144 },
+              { r := 0, off := 152, n := 8, v := NativeRustcX64.Sym.ptr 0 112 },
+              { r := 0, off := 144, n := 8, v := NativeRustcX64.Sym.ptr 0 64 },
+              { r := 0, off := 136, n := 8, v := NativeRustcX64.Sym.load 0 80 8 },
+              { r := 0, off := 128, n := 8, v := NativeRustcX64.Sym.reg (Reg64.rbx) },
+              { r := 0, off := 120, n := 8, v := NativeRustcX64.Sym.reg (Reg64.rax) },
+              { r := 0, off := 112, n := 8, v := NativeRustcX64.Sym.reg (Reg64.rbx) }],
+      regions := [176, 1, 20],
+      labels := [("_RNvNtCsbEINLP2WzYj_8parallel8topology8TOPOLOGY", 2)],
+      bounds := [],
+      aliases := [(NativeRustcX64.Sym.load 0 16 8, 1, 0)],
+      known := [],
+      roRegions := [2],
+      vregs := [] }
+
+abbrev kecPub.L0 : Leaf where
+  conds :=
+    [(NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W8)
+          (NativeRustcX64.Sym.load 1 0 1)
+          (NativeRustcX64.Sym.lit 0)),
+      true)]
+  S := kecPub.S0
+  stop := NativeRustcX64.Sym.Stop.out ".LRowSetAppend_620"
+
+abbrev kecPub.L1 : Leaf where
+  conds :=
+    [(NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W32)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.and)
+            (Width.W32)
+            (NativeRustcX64.Sym.load 2 16 4)
+            (NativeRustcX64.Sym.load 2 16 4))
+          (NativeRustcX64.Sym.lit 0)),
+      true),
+     (NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W8)
+          (NativeRustcX64.Sym.load 1 0 1)
+          (NativeRustcX64.Sym.lit 0)),
+      false)]
+  S := kecPub.S1
+  stop := NativeRustcX64.Sym.Stop.out ".LRowSetAppend_621"
+
+abbrev kecPub.L2 : Leaf where
+  conds :=
+    [(NativeRustcX64.SBool.cmp
+        (NativeRustcX64.CmpOp.ult)
+        (Width.W64)
+        (NativeRustcX64.Sym.load 0 80 8)
+        (NativeRustcX64.Sym.lit 2),
+      true),
+     (NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W32)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.and)
+            (Width.W32)
+            (NativeRustcX64.Sym.load 2 16 4)
+            (NativeRustcX64.Sym.load 2 16 4))
+          (NativeRustcX64.Sym.lit 0)),
+      false),
+     (NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W8)
+          (NativeRustcX64.Sym.load 1 0 1)
+          (NativeRustcX64.Sym.lit 0)),
+      false)]
+  S := kecPub.S2
+  stop := NativeRustcX64.Sym.Stop.out ".LRowSetAppend_603"
+
+abbrev kecPub.L3 : Leaf where
+  conds :=
+    [(NativeRustcX64.SBool.or
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.ult)
+          (Width.W64)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.add)
+            (Width.W64)
+            (NativeRustcX64.Sym.load 2 8 8)
+            (NativeRustcX64.Sym.load 2 0 8))
+          (NativeRustcX64.Sym.lit 1))
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W64)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.add)
+            (Width.W64)
+            (NativeRustcX64.Sym.load 2 8 8)
+            (NativeRustcX64.Sym.load 2 0 8))
+          (NativeRustcX64.Sym.lit 1)),
+      true),
+     (NativeRustcX64.SBool.cmp
+        (NativeRustcX64.CmpOp.ult)
+        (Width.W64)
+        (NativeRustcX64.Sym.load 0 80 8)
+        (NativeRustcX64.Sym.lit 2),
+      false),
+     (NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W32)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.and)
+            (Width.W32)
+            (NativeRustcX64.Sym.load 2 16 4)
+            (NativeRustcX64.Sym.load 2 16 4))
+          (NativeRustcX64.Sym.lit 0)),
+      false),
+     (NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W8)
+          (NativeRustcX64.Sym.load 1 0 1)
+          (NativeRustcX64.Sym.lit 0)),
+      false)]
+  S := kecPub.S3
+  stop := NativeRustcX64.Sym.Stop.out ".LRowSetAppend_603"
+
+abbrev kecPub.L4 : Leaf where
+  conds :=
+    [(NativeRustcX64.SBool.or
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.ult)
+          (Width.W64)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.add)
+            (Width.W64)
+            (NativeRustcX64.Sym.load 2 8 8)
+            (NativeRustcX64.Sym.load 2 0 8))
+          (NativeRustcX64.Sym.lit 1))
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W64)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.add)
+            (Width.W64)
+            (NativeRustcX64.Sym.load 2 8 8)
+            (NativeRustcX64.Sym.load 2 0 8))
+          (NativeRustcX64.Sym.lit 1)),
+      false),
+     (NativeRustcX64.SBool.cmp
+        (NativeRustcX64.CmpOp.ult)
+        (Width.W64)
+        (NativeRustcX64.Sym.load 0 80 8)
+        (NativeRustcX64.Sym.lit 2),
+      false),
+     (NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W32)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.and)
+            (Width.W32)
+            (NativeRustcX64.Sym.load 2 16 4)
+            (NativeRustcX64.Sym.load 2 16 4))
+          (NativeRustcX64.Sym.lit 0)),
+      false),
+     (NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W8)
+          (NativeRustcX64.Sym.load 1 0 1)
+          (NativeRustcX64.Sym.lit 0)),
+      false)]
+  S := kecPub.S3
+  stop := NativeRustcX64.Sym.Stop.at 26
+
 /-- The job's head. Leaf 0. -/
 def Tbl.pub0 : Tbl → Leaf
   | .xor => noLeaf
@@ -1600,7 +1997,7 @@ def Tbl.pub0 : Tbl → Leaf
   | .set => setPub.L0
   | .deref => derefPub.L0
   | .jump => jumpPub.L0
-  | .kec => noLeaf
+  | .kec => kecPub.L0
 
 /-- The job's head. Leaf 1. -/
 def Tbl.pub1 : Tbl → Leaf
@@ -1609,7 +2006,7 @@ def Tbl.pub1 : Tbl → Leaf
   | .set => setPub.L1
   | .deref => derefPub.L1
   | .jump => jumpPub.L1
-  | .kec => noLeaf
+  | .kec => kecPub.L1
 
 /-- The job's head. Leaf 2. -/
 def Tbl.pub2 : Tbl → Leaf
@@ -1618,7 +2015,7 @@ def Tbl.pub2 : Tbl → Leaf
   | .set => setPub.L2
   | .deref => derefPub.L2
   | .jump => jumpPub.L2
-  | .kec => noLeaf
+  | .kec => kecPub.L2
 
 /-- The job's head. Leaf 3. -/
 def Tbl.pub3 : Tbl → Leaf
@@ -1627,7 +2024,7 @@ def Tbl.pub3 : Tbl → Leaf
   | .set => setPub.L3
   | .deref => derefPub.L3
   | .jump => jumpPub.L3
-  | .kec => noLeaf
+  | .kec => kecPub.L3
 
 /-- The job's head. Leaf 4. -/
 def Tbl.pub4 : Tbl → Leaf
@@ -1636,10 +2033,1393 @@ def Tbl.pub4 : Tbl → Leaf
   | .set => setPub.L4
   | .deref => derefPub.L4
   | .jump => jumpPub.L4
-  | .kec => noLeaf
+  | .kec => kecPub.L4
 
 /-- The job's head. -/
 def Tbl.pub (t : Tbl) : List Leaf := [t.pub0, t.pub1, t.pub2, t.pub3, t.pub4]
+
+abbrev xorXpre.S0 : SState :=
+  { regs := [some (NativeRustcX64.Sym.ptr 0 144),
+               some (NativeRustcX64.Sym.reg (Reg64.rbx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rcx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rsi)),
+               some (NativeRustcX64.Sym.label
+                 "_RNvNCNKNvCsbEINLP2WzYj_8parallel7IN_TASK0s_023___RUST_STD_INTERNAL_VAL@TLSLD"),
+               some (NativeRustcX64.Sym.ptr 0 0),
+               some (NativeRustcX64.Sym.reg (Reg64.rbp)),
+               some (NativeRustcX64.Sym.reg (Reg64.r8)),
+               some (NativeRustcX64.Sym.reg (Reg64.r9)),
+               some (NativeRustcX64.Sym.reg (Reg64.r10)),
+               some (NativeRustcX64.Sym.reg (Reg64.r11)),
+               some (NativeRustcX64.Sym.reg (Reg64.r12)),
+               some (NativeRustcX64.Sym.reg (Reg64.r13)),
+               some (NativeRustcX64.Sym.reg (Reg64.r14)),
+               some (NativeRustcX64.Sym.load 0 80 8)],
+      flags := { cf := some (NativeRustcX64.SBool.flagCF),
+                 zf := some (NativeRustcX64.SBool.flagZF),
+                 sf := some (NativeRustcX64.SBool.flagSF),
+                 of := some (NativeRustcX64.SBool.flagOF) },
+      mem := [{ r := 0, off := 0, n := 8, v := NativeRustcX64.Sym.retAddr },
+              { r := 0, off := 104, n := 8, v := NativeRustcX64.Sym.ptr 0 144 },
+              { r := 0, off := 152, n := 8, v := NativeRustcX64.Sym.ptr 0 112 },
+              { r := 0, off := 144, n := 8, v := NativeRustcX64.Sym.ptr 0 64 },
+              { r := 0, off := 128, n := 8, v := NativeRustcX64.Sym.reg (Reg64.r13) },
+              { r := 0, off := 120, n := 8, v := NativeRustcX64.Sym.reg (Reg64.rax) },
+              { r := 0, off := 112, n := 8, v := NativeRustcX64.Sym.reg (Reg64.r13) }],
+      regions := [176],
+      labels := [],
+      bounds := [],
+      aliases := [],
+      known := [],
+      roRegions := [],
+      vregs := [] }
+
+abbrev xorXpre.L0 : Leaf where
+  conds :=
+    []
+  S := xorXpre.S0
+  stop := NativeRustcX64.Sym.Stop.call "__tls_get_addr@PLT" 13
+
+/-- `XOR`'s job's head, to `__tls_get_addr`. Leaf 0. -/
+def Tbl.xpre0 : Tbl → Leaf
+  | .xor => xorXpre.L0
+  | .mul => noLeaf
+  | .set => noLeaf
+  | .deref => noLeaf
+  | .jump => noLeaf
+  | .kec => noLeaf
+
+/-- `XOR`'s job's head, to `__tls_get_addr`. -/
+def Tbl.xpre (t : Tbl) : List Leaf := [t.xpre0]
+
+abbrev xorXpost.S0 : SState :=
+  { regs := [some (NativeRustcX64.Sym.reg (Reg64.rax)),
+               some (NativeRustcX64.Sym.reg (Reg64.rbx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rcx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rsi)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdi)),
+               some (NativeRustcX64.Sym.ptr 0 8),
+               some (NativeRustcX64.Sym.reg (Reg64.rbp)),
+               some (NativeRustcX64.Sym.reg (Reg64.r8)),
+               some (NativeRustcX64.Sym.reg (Reg64.r9)),
+               some (NativeRustcX64.Sym.reg (Reg64.r10)),
+               some (NativeRustcX64.Sym.reg (Reg64.r11)),
+               some (NativeRustcX64.Sym.reg (Reg64.r12)),
+               some (NativeRustcX64.Sym.reg (Reg64.r13)),
+               some (NativeRustcX64.Sym.reg (Reg64.r14)),
+               some (NativeRustcX64.Sym.reg (Reg64.r15))],
+      flags := { cf := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.ult)
+                         (Width.W8)
+                         (NativeRustcX64.Sym.load 1 0 1)
+                         (NativeRustcX64.Sym.lit 0)),
+                 zf := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.eq)
+                         (Width.W8)
+                         (NativeRustcX64.Sym.load 1 0 1)
+                         (NativeRustcX64.Sym.lit 0)),
+                 sf := some (NativeRustcX64.SBool.msb
+                         (Width.W8)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.sub)
+                           (Width.W8)
+                           (NativeRustcX64.Sym.load 1 0 1)
+                           (NativeRustcX64.Sym.lit 0))),
+                 of := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.subV)
+                         (Width.W8)
+                         (NativeRustcX64.Sym.load 1 0 1)
+                         (NativeRustcX64.Sym.lit 0)) },
+      mem := [],
+      regions := [176, 1, 20],
+      labels := [("_RNvNtCsbEINLP2WzYj_8parallel8topology8TOPOLOGY", 2)],
+      bounds := [],
+      aliases := [(NativeRustcX64.Sym.bin
+                     (NativeRustcX64.BinOp.add)
+                     (Width.W64)
+                     (NativeRustcX64.Sym.reg (Reg64.rax))
+                     (NativeRustcX64.Sym.label
+                       "_RNvNCNKNvCsbEINLP2WzYj_8parallel7IN_TASK0s_023___RUST_STD_INTERNAL_VAL@DTPOFF"),
+                   1,
+                   0)],
+      known := [],
+      roRegions := [2],
+      vregs := [] }
+
+abbrev xorXpost.S1 : SState :=
+  { regs := [some (NativeRustcX64.Sym.load 2 16 4),
+               some (NativeRustcX64.Sym.bin
+                 (NativeRustcX64.BinOp.add)
+                 (Width.W64)
+                 (NativeRustcX64.Sym.reg (Reg64.rax))
+                 (NativeRustcX64.Sym.label
+                   "_RNvNCNKNvCsbEINLP2WzYj_8parallel7IN_TASK0s_023___RUST_STD_INTERNAL_VAL@DTPOFF")),
+               some (NativeRustcX64.Sym.reg (Reg64.rcx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rsi)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdi)),
+               some (NativeRustcX64.Sym.ptr 0 8),
+               some (NativeRustcX64.Sym.reg (Reg64.rbp)),
+               some (NativeRustcX64.Sym.reg (Reg64.r8)),
+               some (NativeRustcX64.Sym.reg (Reg64.r9)),
+               some (NativeRustcX64.Sym.reg (Reg64.r10)),
+               some (NativeRustcX64.Sym.reg (Reg64.r11)),
+               some (NativeRustcX64.Sym.reg (Reg64.r12)),
+               some (NativeRustcX64.Sym.reg (Reg64.r13)),
+               some (NativeRustcX64.Sym.reg (Reg64.r14)),
+               some (NativeRustcX64.Sym.reg (Reg64.r15))],
+      flags := { cf := some (NativeRustcX64.SBool.lit false),
+                 zf := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.eq)
+                         (Width.W32)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.and)
+                           (Width.W32)
+                           (NativeRustcX64.Sym.load 2 16 4)
+                           (NativeRustcX64.Sym.load 2 16 4))
+                         (NativeRustcX64.Sym.lit 0)),
+                 sf := some (NativeRustcX64.SBool.msb
+                         (Width.W32)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.and)
+                           (Width.W32)
+                           (NativeRustcX64.Sym.load 2 16 4)
+                           (NativeRustcX64.Sym.load 2 16 4))),
+                 of := some (NativeRustcX64.SBool.lit false) },
+      mem := [{ r := 1, off := 0, n := 1, v := NativeRustcX64.Sym.lit 1 }],
+      regions := [176, 1, 20],
+      labels := [("_RNvNtCsbEINLP2WzYj_8parallel8topology8TOPOLOGY", 2)],
+      bounds := [],
+      aliases := [(NativeRustcX64.Sym.bin
+                     (NativeRustcX64.BinOp.add)
+                     (Width.W64)
+                     (NativeRustcX64.Sym.reg (Reg64.rax))
+                     (NativeRustcX64.Sym.label
+                       "_RNvNCNKNvCsbEINLP2WzYj_8parallel7IN_TASK0s_023___RUST_STD_INTERNAL_VAL@DTPOFF"),
+                   1,
+                   0)],
+      known := [],
+      roRegions := [2],
+      vregs := [] }
+
+abbrev xorXpost.S2 : SState :=
+  { regs := [some (NativeRustcX64.Sym.load 2 16 4),
+               some (NativeRustcX64.Sym.bin
+                 (NativeRustcX64.BinOp.add)
+                 (Width.W64)
+                 (NativeRustcX64.Sym.reg (Reg64.rax))
+                 (NativeRustcX64.Sym.label
+                   "_RNvNCNKNvCsbEINLP2WzYj_8parallel7IN_TASK0s_023___RUST_STD_INTERNAL_VAL@DTPOFF")),
+               some (NativeRustcX64.Sym.reg (Reg64.rcx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rsi)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdi)),
+               some (NativeRustcX64.Sym.ptr 0 8),
+               some (NativeRustcX64.Sym.reg (Reg64.rbp)),
+               some (NativeRustcX64.Sym.reg (Reg64.r8)),
+               some (NativeRustcX64.Sym.reg (Reg64.r9)),
+               some (NativeRustcX64.Sym.reg (Reg64.r10)),
+               some (NativeRustcX64.Sym.reg (Reg64.r11)),
+               some (NativeRustcX64.Sym.reg (Reg64.r12)),
+               some (NativeRustcX64.Sym.reg (Reg64.r13)),
+               some (NativeRustcX64.Sym.reg (Reg64.r14)),
+               some (NativeRustcX64.Sym.reg (Reg64.r15))],
+      flags := { cf := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.ult)
+                         (Width.W64)
+                         (NativeRustcX64.Sym.reg (Reg64.r15))
+                         (NativeRustcX64.Sym.lit 2)),
+                 zf := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.eq)
+                         (Width.W64)
+                         (NativeRustcX64.Sym.reg (Reg64.r15))
+                         (NativeRustcX64.Sym.lit 2)),
+                 sf := some (NativeRustcX64.SBool.msb
+                         (Width.W64)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.sub)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.reg (Reg64.r15))
+                           (NativeRustcX64.Sym.lit 2))),
+                 of := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.subV)
+                         (Width.W64)
+                         (NativeRustcX64.Sym.reg (Reg64.r15))
+                         (NativeRustcX64.Sym.lit 2)) },
+      mem := [{ r := 0,
+                off := 16,
+                n := 8,
+                v := NativeRustcX64.Sym.bin
+                       (NativeRustcX64.BinOp.add)
+                       (Width.W64)
+                       (NativeRustcX64.Sym.reg (Reg64.rax))
+                       (NativeRustcX64.Sym.label
+                         "_RNvNCNKNvCsbEINLP2WzYj_8parallel7IN_TASK0s_023___RUST_STD_INTERNAL_VAL@DTPOFF") },
+              { r := 1, off := 0, n := 1, v := NativeRustcX64.Sym.lit 1 }],
+      regions := [176, 1, 20],
+      labels := [("_RNvNtCsbEINLP2WzYj_8parallel8topology8TOPOLOGY", 2)],
+      bounds := [],
+      aliases := [(NativeRustcX64.Sym.bin
+                     (NativeRustcX64.BinOp.add)
+                     (Width.W64)
+                     (NativeRustcX64.Sym.reg (Reg64.rax))
+                     (NativeRustcX64.Sym.label
+                       "_RNvNCNKNvCsbEINLP2WzYj_8parallel7IN_TASK0s_023___RUST_STD_INTERNAL_VAL@DTPOFF"),
+                   1,
+                   0)],
+      known := [],
+      roRegions := [2],
+      vregs := [] }
+
+abbrev xorXpost.S3 : SState :=
+  { regs := [some (NativeRustcX64.Sym.bin
+                 (NativeRustcX64.BinOp.add)
+                 (Width.W64)
+                 (NativeRustcX64.Sym.load 2 8 8)
+                 (NativeRustcX64.Sym.load 2 0 8)),
+               some (NativeRustcX64.Sym.bin
+                 (NativeRustcX64.BinOp.add)
+                 (Width.W64)
+                 (NativeRustcX64.Sym.reg (Reg64.rax))
+                 (NativeRustcX64.Sym.label
+                   "_RNvNCNKNvCsbEINLP2WzYj_8parallel7IN_TASK0s_023___RUST_STD_INTERNAL_VAL@DTPOFF")),
+               some (NativeRustcX64.Sym.reg (Reg64.rcx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rsi)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdi)),
+               some (NativeRustcX64.Sym.ptr 0 8),
+               some (NativeRustcX64.Sym.reg (Reg64.rbp)),
+               some (NativeRustcX64.Sym.reg (Reg64.r8)),
+               some (NativeRustcX64.Sym.reg (Reg64.r9)),
+               some (NativeRustcX64.Sym.reg (Reg64.r10)),
+               some (NativeRustcX64.Sym.reg (Reg64.r11)),
+               some (NativeRustcX64.Sym.reg (Reg64.r12)),
+               some (NativeRustcX64.Sym.reg (Reg64.r13)),
+               some (NativeRustcX64.Sym.reg (Reg64.r14)),
+               some (NativeRustcX64.Sym.reg (Reg64.r15))],
+      flags := { cf := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.ult)
+                         (Width.W64)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.add)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.load 2 8 8)
+                           (NativeRustcX64.Sym.load 2 0 8))
+                         (NativeRustcX64.Sym.lit 1)),
+                 zf := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.eq)
+                         (Width.W64)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.add)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.load 2 8 8)
+                           (NativeRustcX64.Sym.load 2 0 8))
+                         (NativeRustcX64.Sym.lit 1)),
+                 sf := some (NativeRustcX64.SBool.msb
+                         (Width.W64)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.sub)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.bin
+                             (NativeRustcX64.BinOp.add)
+                             (Width.W64)
+                             (NativeRustcX64.Sym.load 2 8 8)
+                             (NativeRustcX64.Sym.load 2 0 8))
+                           (NativeRustcX64.Sym.lit 1))),
+                 of := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.subV)
+                         (Width.W64)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.add)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.load 2 8 8)
+                           (NativeRustcX64.Sym.load 2 0 8))
+                         (NativeRustcX64.Sym.lit 1)) },
+      mem := [{ r := 0,
+                off := 16,
+                n := 8,
+                v := NativeRustcX64.Sym.bin
+                       (NativeRustcX64.BinOp.add)
+                       (Width.W64)
+                       (NativeRustcX64.Sym.reg (Reg64.rax))
+                       (NativeRustcX64.Sym.label
+                         "_RNvNCNKNvCsbEINLP2WzYj_8parallel7IN_TASK0s_023___RUST_STD_INTERNAL_VAL@DTPOFF") },
+              { r := 1, off := 0, n := 1, v := NativeRustcX64.Sym.lit 1 }],
+      regions := [176, 1, 20],
+      labels := [("_RNvNtCsbEINLP2WzYj_8parallel8topology8TOPOLOGY", 2)],
+      bounds := [],
+      aliases := [(NativeRustcX64.Sym.bin
+                     (NativeRustcX64.BinOp.add)
+                     (Width.W64)
+                     (NativeRustcX64.Sym.reg (Reg64.rax))
+                     (NativeRustcX64.Sym.label
+                       "_RNvNCNKNvCsbEINLP2WzYj_8parallel7IN_TASK0s_023___RUST_STD_INTERNAL_VAL@DTPOFF"),
+                   1,
+                   0)],
+      known := [],
+      roRegions := [2],
+      vregs := [] }
+
+abbrev xorXpost.L0 : Leaf where
+  conds :=
+    [(NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W8)
+          (NativeRustcX64.Sym.load 1 0 1)
+          (NativeRustcX64.Sym.lit 0)),
+      true)]
+  S := xorXpost.S0
+  stop := NativeRustcX64.Sym.Stop.out ".LRowSetAppend_81"
+
+abbrev xorXpost.L1 : Leaf where
+  conds :=
+    [(NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W32)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.and)
+            (Width.W32)
+            (NativeRustcX64.Sym.load 2 16 4)
+            (NativeRustcX64.Sym.load 2 16 4))
+          (NativeRustcX64.Sym.lit 0)),
+      true),
+     (NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W8)
+          (NativeRustcX64.Sym.load 1 0 1)
+          (NativeRustcX64.Sym.lit 0)),
+      false)]
+  S := xorXpost.S1
+  stop := NativeRustcX64.Sym.Stop.out ".LRowSetAppend_82"
+
+abbrev xorXpost.L2 : Leaf where
+  conds :=
+    [(NativeRustcX64.SBool.cmp
+        (NativeRustcX64.CmpOp.ult)
+        (Width.W64)
+        (NativeRustcX64.Sym.reg (Reg64.r15))
+        (NativeRustcX64.Sym.lit 2),
+      true),
+     (NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W32)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.and)
+            (Width.W32)
+            (NativeRustcX64.Sym.load 2 16 4)
+            (NativeRustcX64.Sym.load 2 16 4))
+          (NativeRustcX64.Sym.lit 0)),
+      false),
+     (NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W8)
+          (NativeRustcX64.Sym.load 1 0 1)
+          (NativeRustcX64.Sym.lit 0)),
+      false)]
+  S := xorXpost.S2
+  stop := NativeRustcX64.Sym.Stop.out ".LRowSetAppend_66"
+
+abbrev xorXpost.L3 : Leaf where
+  conds :=
+    [(NativeRustcX64.SBool.or
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.ult)
+          (Width.W64)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.add)
+            (Width.W64)
+            (NativeRustcX64.Sym.load 2 8 8)
+            (NativeRustcX64.Sym.load 2 0 8))
+          (NativeRustcX64.Sym.lit 1))
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W64)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.add)
+            (Width.W64)
+            (NativeRustcX64.Sym.load 2 8 8)
+            (NativeRustcX64.Sym.load 2 0 8))
+          (NativeRustcX64.Sym.lit 1)),
+      true),
+     (NativeRustcX64.SBool.cmp
+        (NativeRustcX64.CmpOp.ult)
+        (Width.W64)
+        (NativeRustcX64.Sym.reg (Reg64.r15))
+        (NativeRustcX64.Sym.lit 2),
+      false),
+     (NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W32)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.and)
+            (Width.W32)
+            (NativeRustcX64.Sym.load 2 16 4)
+            (NativeRustcX64.Sym.load 2 16 4))
+          (NativeRustcX64.Sym.lit 0)),
+      false),
+     (NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W8)
+          (NativeRustcX64.Sym.load 1 0 1)
+          (NativeRustcX64.Sym.lit 0)),
+      false)]
+  S := xorXpost.S3
+  stop := NativeRustcX64.Sym.Stop.out ".LRowSetAppend_66"
+
+abbrev xorXpost.L4 : Leaf where
+  conds :=
+    [(NativeRustcX64.SBool.or
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.ult)
+          (Width.W64)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.add)
+            (Width.W64)
+            (NativeRustcX64.Sym.load 2 8 8)
+            (NativeRustcX64.Sym.load 2 0 8))
+          (NativeRustcX64.Sym.lit 1))
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W64)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.add)
+            (Width.W64)
+            (NativeRustcX64.Sym.load 2 8 8)
+            (NativeRustcX64.Sym.load 2 0 8))
+          (NativeRustcX64.Sym.lit 1)),
+      false),
+     (NativeRustcX64.SBool.cmp
+        (NativeRustcX64.CmpOp.ult)
+        (Width.W64)
+        (NativeRustcX64.Sym.reg (Reg64.r15))
+        (NativeRustcX64.Sym.lit 2),
+      false),
+     (NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W32)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.and)
+            (Width.W32)
+            (NativeRustcX64.Sym.load 2 16 4)
+            (NativeRustcX64.Sym.load 2 16 4))
+          (NativeRustcX64.Sym.lit 0)),
+      false),
+     (NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W8)
+          (NativeRustcX64.Sym.load 1 0 1)
+          (NativeRustcX64.Sym.lit 0)),
+      false)]
+  S := xorXpost.S3
+  stop := NativeRustcX64.Sym.Stop.at 28
+
+/-- `XOR`'s job's head, from `__tls_get_addr`. Leaf 0. -/
+def Tbl.xpost0 : Tbl → Leaf
+  | .xor => xorXpost.L0
+  | .mul => noLeaf
+  | .set => noLeaf
+  | .deref => noLeaf
+  | .jump => noLeaf
+  | .kec => noLeaf
+
+/-- `XOR`'s job's head, from `__tls_get_addr`. Leaf 1. -/
+def Tbl.xpost1 : Tbl → Leaf
+  | .xor => xorXpost.L1
+  | .mul => noLeaf
+  | .set => noLeaf
+  | .deref => noLeaf
+  | .jump => noLeaf
+  | .kec => noLeaf
+
+/-- `XOR`'s job's head, from `__tls_get_addr`. Leaf 2. -/
+def Tbl.xpost2 : Tbl → Leaf
+  | .xor => xorXpost.L2
+  | .mul => noLeaf
+  | .set => noLeaf
+  | .deref => noLeaf
+  | .jump => noLeaf
+  | .kec => noLeaf
+
+/-- `XOR`'s job's head, from `__tls_get_addr`. Leaf 3. -/
+def Tbl.xpost3 : Tbl → Leaf
+  | .xor => xorXpost.L3
+  | .mul => noLeaf
+  | .set => noLeaf
+  | .deref => noLeaf
+  | .jump => noLeaf
+  | .kec => noLeaf
+
+/-- `XOR`'s job's head, from `__tls_get_addr`. Leaf 4. -/
+def Tbl.xpost4 : Tbl → Leaf
+  | .xor => xorXpost.L4
+  | .mul => noLeaf
+  | .set => noLeaf
+  | .deref => noLeaf
+  | .jump => noLeaf
+  | .kec => noLeaf
+
+/-- `XOR`'s job's head, from `__tls_get_addr`. -/
+def Tbl.xpost (t : Tbl) : List Leaf := [t.xpost0, t.xpost1, t.xpost2, t.xpost3, t.xpost4]
+
+abbrev xorLock.S0 : SState :=
+  { regs := [some (NativeRustcX64.Sym.load 1 8 4),
+               some (NativeRustcX64.Sym.reg (Reg64.rbx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rcx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rsi)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdi)),
+               some (NativeRustcX64.Sym.ptr 0 8),
+               some (NativeRustcX64.Sym.reg (Reg64.rbp)),
+               some (NativeRustcX64.Sym.reg (Reg64.r8)),
+               some (NativeRustcX64.Sym.reg (Reg64.r9)),
+               some (NativeRustcX64.Sym.reg (Reg64.r10)),
+               some (NativeRustcX64.Sym.reg (Reg64.r11)),
+               some (NativeRustcX64.Sym.reg (Reg64.r12)),
+               some (NativeRustcX64.Sym.reg (Reg64.r13)),
+               some (NativeRustcX64.Sym.reg (Reg64.r14)),
+               some (NativeRustcX64.Sym.reg (Reg64.r15))],
+      flags := { cf := some (NativeRustcX64.SBool.lit false),
+                 zf := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.eq)
+                         (Width.W32)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.and)
+                           (Width.W32)
+                           (NativeRustcX64.Sym.load 1 8 4)
+                           (NativeRustcX64.Sym.load 1 8 4))
+                         (NativeRustcX64.Sym.lit 0)),
+                 sf := some (NativeRustcX64.SBool.msb
+                         (Width.W32)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.and)
+                           (Width.W32)
+                           (NativeRustcX64.Sym.load 1 8 4)
+                           (NativeRustcX64.Sym.load 1 8 4))),
+                 of := some (NativeRustcX64.SBool.lit false) },
+      mem := [],
+      regions := [176, 12, 8, 640],
+      labels := [("_RNvNvCsbEINLP2WzYj_8parallel4pool4POOL", 1),
+                 ("_RNvNtNtCs8ZKwes1zzDd_3std9panicking11panic_count18GLOBAL_PANIC_COUNT", 2)],
+      bounds := [],
+      aliases := [(NativeRustcX64.Sym.load 1 0 8, 3, 0)],
+      known := [],
+      roRegions := [1, 2],
+      vregs := [] }
+
+abbrev xorLock.S1 : SState :=
+  { regs := [some (NativeRustcX64.Sym.bin
+                 (NativeRustcX64.BinOp.shl)
+                 (Width.W64)
+                 (NativeRustcX64.Sym.load 2 0 8)
+                 (NativeRustcX64.Sym.lit 1)),
+               some (NativeRustcX64.Sym.reg (Reg64.rbx)),
+               some (NativeRustcX64.Sym.lit 1),
+               some (NativeRustcX64.Sym.reg (Reg64.rdx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rsi)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdi)),
+               some (NativeRustcX64.Sym.ptr 0 8),
+               some (NativeRustcX64.Sym.reg (Reg64.rbp)),
+               some (NativeRustcX64.Sym.reg (Reg64.r8)),
+               some (NativeRustcX64.Sym.reg (Reg64.r9)),
+               some (NativeRustcX64.Sym.reg (Reg64.r10)),
+               some (NativeRustcX64.Sym.reg (Reg64.r11)),
+               some (NativeRustcX64.Sym.reg (Reg64.r12)),
+               some (NativeRustcX64.Sym.load 1 0 8),
+               some (NativeRustcX64.Sym.bin
+                 (NativeRustcX64.BinOp.add)
+                 (Width.W64)
+                 (NativeRustcX64.Sym.load 1 0 8)
+                 (NativeRustcX64.Sym.lit 536)),
+               some (NativeRustcX64.Sym.reg (Reg64.r15))],
+      flags := { cf := some (NativeRustcX64.SBool.lit false),
+                 zf := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.eq)
+                         (Width.W64)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.and)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.bin
+                             (NativeRustcX64.BinOp.shl)
+                             (Width.W64)
+                             (NativeRustcX64.Sym.load 2 0 8)
+                             (NativeRustcX64.Sym.lit 1))
+                           (NativeRustcX64.Sym.bin
+                             (NativeRustcX64.BinOp.shl)
+                             (Width.W64)
+                             (NativeRustcX64.Sym.load 2 0 8)
+                             (NativeRustcX64.Sym.lit 1)))
+                         (NativeRustcX64.Sym.lit 0)),
+                 sf := some (NativeRustcX64.SBool.msb
+                         (Width.W64)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.and)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.bin
+                             (NativeRustcX64.BinOp.shl)
+                             (Width.W64)
+                             (NativeRustcX64.Sym.load 2 0 8)
+                             (NativeRustcX64.Sym.lit 1))
+                           (NativeRustcX64.Sym.bin
+                             (NativeRustcX64.BinOp.shl)
+                             (Width.W64)
+                             (NativeRustcX64.Sym.load 2 0 8)
+                             (NativeRustcX64.Sym.lit 1)))),
+                 of := some (NativeRustcX64.SBool.lit false) },
+      mem := [{ r := 0,
+                off := 32,
+                n := 8,
+                v := NativeRustcX64.Sym.bin
+                       (NativeRustcX64.BinOp.add)
+                       (Width.W64)
+                       (NativeRustcX64.Sym.load 1 0 8)
+                       (NativeRustcX64.Sym.lit 536) },
+              { r := 3, off := 536, n := 4, v := NativeRustcX64.Sym.lit 1 }],
+      regions := [176, 12, 8, 640],
+      labels := [("_RNvNvCsbEINLP2WzYj_8parallel4pool4POOL", 1),
+                 ("_RNvNtNtCs8ZKwes1zzDd_3std9panicking11panic_count18GLOBAL_PANIC_COUNT", 2)],
+      bounds := [],
+      aliases := [(NativeRustcX64.Sym.load 1 0 8, 3, 0)],
+      known := [],
+      roRegions := [1, 2],
+      vregs := [] }
+
+abbrev xorLock.S2 : SState :=
+  { regs := [some (NativeRustcX64.Sym.un
+                 (NativeRustcX64.UnOp.zext (Width.W8))
+                 (Width.W32)
+                 (NativeRustcX64.Sym.load 3 540 1)),
+               some (NativeRustcX64.Sym.reg (Reg64.rbx)),
+               some (NativeRustcX64.Sym.lit 1),
+               some (NativeRustcX64.Sym.reg (Reg64.rdx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rsi)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdi)),
+               some (NativeRustcX64.Sym.ptr 0 8),
+               some (NativeRustcX64.Sym.lit 0),
+               some (NativeRustcX64.Sym.reg (Reg64.r8)),
+               some (NativeRustcX64.Sym.reg (Reg64.r9)),
+               some (NativeRustcX64.Sym.reg (Reg64.r10)),
+               some (NativeRustcX64.Sym.reg (Reg64.r11)),
+               some (NativeRustcX64.Sym.reg (Reg64.r12)),
+               some (NativeRustcX64.Sym.load 1 0 8),
+               some (NativeRustcX64.Sym.bin
+                 (NativeRustcX64.BinOp.add)
+                 (Width.W64)
+                 (NativeRustcX64.Sym.load 1 0 8)
+                 (NativeRustcX64.Sym.lit 536)),
+               some (NativeRustcX64.Sym.reg (Reg64.r15))],
+      flags := { cf := some (NativeRustcX64.SBool.lit false),
+                 zf := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.eq)
+                         (Width.W8)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.and)
+                           (Width.W8)
+                           (NativeRustcX64.Sym.un
+                             (NativeRustcX64.UnOp.zext (Width.W8))
+                             (Width.W32)
+                             (NativeRustcX64.Sym.load 3 540 1))
+                           (NativeRustcX64.Sym.un
+                             (NativeRustcX64.UnOp.zext (Width.W8))
+                             (Width.W32)
+                             (NativeRustcX64.Sym.load 3 540 1)))
+                         (NativeRustcX64.Sym.lit 0)),
+                 sf := some (NativeRustcX64.SBool.msb
+                         (Width.W8)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.and)
+                           (Width.W8)
+                           (NativeRustcX64.Sym.un
+                             (NativeRustcX64.UnOp.zext (Width.W8))
+                             (Width.W32)
+                             (NativeRustcX64.Sym.load 3 540 1))
+                           (NativeRustcX64.Sym.un
+                             (NativeRustcX64.UnOp.zext (Width.W8))
+                             (Width.W32)
+                             (NativeRustcX64.Sym.load 3 540 1)))),
+                 of := some (NativeRustcX64.SBool.lit false) },
+      mem := [{ r := 0,
+                off := 32,
+                n := 8,
+                v := NativeRustcX64.Sym.bin
+                       (NativeRustcX64.BinOp.add)
+                       (Width.W64)
+                       (NativeRustcX64.Sym.load 1 0 8)
+                       (NativeRustcX64.Sym.lit 536) },
+              { r := 3, off := 536, n := 4, v := NativeRustcX64.Sym.lit 1 }],
+      regions := [176, 12, 8, 640],
+      labels := [("_RNvNvCsbEINLP2WzYj_8parallel4pool4POOL", 1),
+                 ("_RNvNtNtCs8ZKwes1zzDd_3std9panicking11panic_count18GLOBAL_PANIC_COUNT", 2)],
+      bounds := [],
+      aliases := [(NativeRustcX64.Sym.load 1 0 8, 3, 0)],
+      known := [],
+      roRegions := [1, 2],
+      vregs := [] }
+
+abbrev xorLock.S3 : SState :=
+  { regs := [some (NativeRustcX64.Sym.load 3 584 8),
+               some (NativeRustcX64.Sym.reg (Reg64.rbx)),
+               some (NativeRustcX64.Sym.lit 1),
+               some (NativeRustcX64.Sym.reg (Reg64.rdx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rsi)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdi)),
+               some (NativeRustcX64.Sym.ptr 0 8),
+               some (NativeRustcX64.Sym.lit 0),
+               some (NativeRustcX64.Sym.reg (Reg64.r8)),
+               some (NativeRustcX64.Sym.reg (Reg64.r9)),
+               some (NativeRustcX64.Sym.reg (Reg64.r10)),
+               some (NativeRustcX64.Sym.reg (Reg64.r11)),
+               some (NativeRustcX64.Sym.reg (Reg64.r12)),
+               some (NativeRustcX64.Sym.load 1 0 8),
+               some (NativeRustcX64.Sym.bin
+                 (NativeRustcX64.BinOp.add)
+                 (Width.W64)
+                 (NativeRustcX64.Sym.load 1 0 8)
+                 (NativeRustcX64.Sym.lit 536)),
+               some (NativeRustcX64.Sym.reg (Reg64.r15))],
+      flags := { cf := some (NativeRustcX64.SBool.lit false),
+                 zf := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.eq)
+                         (Width.W64)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.and)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.load 3 584 8)
+                           (NativeRustcX64.Sym.load 3 584 8))
+                         (NativeRustcX64.Sym.lit 0)),
+                 sf := some (NativeRustcX64.SBool.msb
+                         (Width.W64)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.and)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.load 3 584 8)
+                           (NativeRustcX64.Sym.load 3 584 8))),
+                 of := some (NativeRustcX64.SBool.lit false) },
+      mem := [{ r := 3,
+                off := 0,
+                n := 8,
+                v := NativeRustcX64.Sym.bin
+                       (NativeRustcX64.BinOp.add)
+                       (Width.W64)
+                       (NativeRustcX64.Sym.load 3 0 8)
+                       (NativeRustcX64.Sym.lit 1) },
+              { r := 3, off := 256, n := 8, v := NativeRustcX64.Sym.lit 0 },
+              { r := 3, off := 384, n := 8, v := NativeRustcX64.Sym.lit 0 },
+              { r := 3, off := 128, n := 8, v := NativeRustcX64.Sym.lit 0 },
+              { r := 3, off := 528, n := 8, v := NativeRustcX64.Sym.reg (Reg64.r15) },
+              { r := 3,
+                off := 520,
+                n := 8,
+                v := NativeRustcX64.Sym.label ".Lanon.fa7bb112913a791c48da4d7d7df50f96.27" },
+              { r := 3, off := 512, n := 8, v := NativeRustcX64.Sym.ptr 0 104 },
+              { r := 0,
+                off := 32,
+                n := 8,
+                v := NativeRustcX64.Sym.bin
+                       (NativeRustcX64.BinOp.add)
+                       (Width.W64)
+                       (NativeRustcX64.Sym.load 1 0 8)
+                       (NativeRustcX64.Sym.lit 536) },
+              { r := 3, off := 536, n := 4, v := NativeRustcX64.Sym.lit 1 }],
+      regions := [176, 12, 8, 640],
+      labels := [("_RNvNvCsbEINLP2WzYj_8parallel4pool4POOL", 1),
+                 ("_RNvNtNtCs8ZKwes1zzDd_3std9panicking11panic_count18GLOBAL_PANIC_COUNT", 2)],
+      bounds := [],
+      aliases := [(NativeRustcX64.Sym.load 1 0 8, 3, 0)],
+      known := [],
+      roRegions := [1, 2],
+      vregs := [] }
+
+abbrev xorLock.S4 : SState :=
+  { regs := [some (NativeRustcX64.Sym.bin
+                 (NativeRustcX64.BinOp.shl)
+                 (Width.W64)
+                 (NativeRustcX64.Sym.load 3 584 8)
+                 (NativeRustcX64.Sym.lit 3)),
+               some (NativeRustcX64.Sym.bin
+                 (NativeRustcX64.BinOp.add)
+                 (Width.W64)
+                 (NativeRustcX64.Sym.bin
+                   (NativeRustcX64.BinOp.shl)
+                   (Width.W64)
+                   (NativeRustcX64.Sym.load 3 584 8)
+                   (NativeRustcX64.Sym.lit 3))
+                 (NativeRustcX64.Sym.bin
+                   (NativeRustcX64.BinOp.mul)
+                   (Width.W64)
+                   (NativeRustcX64.Sym.bin
+                     (NativeRustcX64.BinOp.shl)
+                     (Width.W64)
+                     (NativeRustcX64.Sym.load 3 584 8)
+                     (NativeRustcX64.Sym.lit 3))
+                   (NativeRustcX64.Sym.lit 2))),
+               some (NativeRustcX64.Sym.lit 1),
+               some (NativeRustcX64.Sym.reg (Reg64.rdx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rsi)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdi)),
+               some (NativeRustcX64.Sym.ptr 0 8),
+               some (NativeRustcX64.Sym.lit 0),
+               some (NativeRustcX64.Sym.reg (Reg64.r8)),
+               some (NativeRustcX64.Sym.reg (Reg64.r9)),
+               some (NativeRustcX64.Sym.reg (Reg64.r10)),
+               some (NativeRustcX64.Sym.reg (Reg64.r11)),
+               some (NativeRustcX64.Sym.reg (Reg64.r12)),
+               some (NativeRustcX64.Sym.load 1 0 8),
+               some (NativeRustcX64.Sym.bin
+                 (NativeRustcX64.BinOp.add)
+                 (Width.W64)
+                 (NativeRustcX64.Sym.load 1 0 8)
+                 (NativeRustcX64.Sym.lit 536)),
+               some (NativeRustcX64.Sym.reg (Reg64.r15))],
+      flags := { cf := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.ult)
+                         (Width.W64)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.add)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.bin
+                             (NativeRustcX64.BinOp.shl)
+                             (Width.W64)
+                             (NativeRustcX64.Sym.load 3 584 8)
+                             (NativeRustcX64.Sym.lit 3))
+                           (NativeRustcX64.Sym.bin
+                             (NativeRustcX64.BinOp.mul)
+                             (Width.W64)
+                             (NativeRustcX64.Sym.bin
+                               (NativeRustcX64.BinOp.shl)
+                               (Width.W64)
+                               (NativeRustcX64.Sym.load 3 584 8)
+                               (NativeRustcX64.Sym.lit 3))
+                             (NativeRustcX64.Sym.lit 2)))
+                         (NativeRustcX64.Sym.lit 24)),
+                 zf := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.eq)
+                         (Width.W64)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.add)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.bin
+                             (NativeRustcX64.BinOp.shl)
+                             (Width.W64)
+                             (NativeRustcX64.Sym.load 3 584 8)
+                             (NativeRustcX64.Sym.lit 3))
+                           (NativeRustcX64.Sym.bin
+                             (NativeRustcX64.BinOp.mul)
+                             (Width.W64)
+                             (NativeRustcX64.Sym.bin
+                               (NativeRustcX64.BinOp.shl)
+                               (Width.W64)
+                               (NativeRustcX64.Sym.load 3 584 8)
+                               (NativeRustcX64.Sym.lit 3))
+                             (NativeRustcX64.Sym.lit 2)))
+                         (NativeRustcX64.Sym.lit 24)),
+                 sf := some (NativeRustcX64.SBool.msb
+                         (Width.W64)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.sub)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.bin
+                             (NativeRustcX64.BinOp.add)
+                             (Width.W64)
+                             (NativeRustcX64.Sym.bin
+                               (NativeRustcX64.BinOp.shl)
+                               (Width.W64)
+                               (NativeRustcX64.Sym.load 3 584 8)
+                               (NativeRustcX64.Sym.lit 3))
+                             (NativeRustcX64.Sym.bin
+                               (NativeRustcX64.BinOp.mul)
+                               (Width.W64)
+                               (NativeRustcX64.Sym.bin
+                                 (NativeRustcX64.BinOp.shl)
+                                 (Width.W64)
+                                 (NativeRustcX64.Sym.load 3 584 8)
+                                 (NativeRustcX64.Sym.lit 3))
+                               (NativeRustcX64.Sym.lit 2)))
+                           (NativeRustcX64.Sym.lit 24))),
+                 of := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.subV)
+                         (Width.W64)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.add)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.bin
+                             (NativeRustcX64.BinOp.shl)
+                             (Width.W64)
+                             (NativeRustcX64.Sym.load 3 584 8)
+                             (NativeRustcX64.Sym.lit 3))
+                           (NativeRustcX64.Sym.bin
+                             (NativeRustcX64.BinOp.mul)
+                             (Width.W64)
+                             (NativeRustcX64.Sym.bin
+                               (NativeRustcX64.BinOp.shl)
+                               (Width.W64)
+                               (NativeRustcX64.Sym.load 3 584 8)
+                               (NativeRustcX64.Sym.lit 3))
+                             (NativeRustcX64.Sym.lit 2)))
+                         (NativeRustcX64.Sym.lit 24)) },
+      mem := [{ r := 3,
+                off := 0,
+                n := 8,
+                v := NativeRustcX64.Sym.bin
+                       (NativeRustcX64.BinOp.add)
+                       (Width.W64)
+                       (NativeRustcX64.Sym.load 3 0 8)
+                       (NativeRustcX64.Sym.lit 1) },
+              { r := 3, off := 256, n := 8, v := NativeRustcX64.Sym.lit 0 },
+              { r := 3, off := 384, n := 8, v := NativeRustcX64.Sym.lit 0 },
+              { r := 3, off := 128, n := 8, v := NativeRustcX64.Sym.lit 0 },
+              { r := 3, off := 528, n := 8, v := NativeRustcX64.Sym.reg (Reg64.r15) },
+              { r := 3,
+                off := 520,
+                n := 8,
+                v := NativeRustcX64.Sym.label ".Lanon.fa7bb112913a791c48da4d7d7df50f96.27" },
+              { r := 3, off := 512, n := 8, v := NativeRustcX64.Sym.ptr 0 104 },
+              { r := 0,
+                off := 32,
+                n := 8,
+                v := NativeRustcX64.Sym.bin
+                       (NativeRustcX64.BinOp.add)
+                       (Width.W64)
+                       (NativeRustcX64.Sym.load 1 0 8)
+                       (NativeRustcX64.Sym.lit 536) },
+              { r := 3, off := 536, n := 4, v := NativeRustcX64.Sym.lit 1 }],
+      regions := [176, 12, 8, 640],
+      labels := [("_RNvNvCsbEINLP2WzYj_8parallel4pool4POOL", 1),
+                 ("_RNvNtNtCs8ZKwes1zzDd_3std9panicking11panic_count18GLOBAL_PANIC_COUNT", 2)],
+      bounds := [],
+      aliases := [(NativeRustcX64.Sym.load 1 0 8, 3, 0)],
+      known := [],
+      roRegions := [1, 2],
+      vregs := [] }
+
+abbrev xorLock.S5 : SState :=
+  { regs := [some (NativeRustcX64.Sym.load 3 536 4),
+               some (NativeRustcX64.Sym.reg (Reg64.rbx)),
+               some (NativeRustcX64.Sym.lit 1),
+               some (NativeRustcX64.Sym.reg (Reg64.rdx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rsi)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdi)),
+               some (NativeRustcX64.Sym.ptr 0 8),
+               some (NativeRustcX64.Sym.reg (Reg64.rbp)),
+               some (NativeRustcX64.Sym.reg (Reg64.r8)),
+               some (NativeRustcX64.Sym.reg (Reg64.r9)),
+               some (NativeRustcX64.Sym.reg (Reg64.r10)),
+               some (NativeRustcX64.Sym.reg (Reg64.r11)),
+               some (NativeRustcX64.Sym.reg (Reg64.r12)),
+               some (NativeRustcX64.Sym.load 1 0 8),
+               some (NativeRustcX64.Sym.bin
+                 (NativeRustcX64.BinOp.add)
+                 (Width.W64)
+                 (NativeRustcX64.Sym.load 1 0 8)
+                 (NativeRustcX64.Sym.lit 536)),
+               some (NativeRustcX64.Sym.reg (Reg64.r15))],
+      flags := { cf := none, zf := some (NativeRustcX64.SBool.lit false), sf := none, of := none },
+      mem := [],
+      regions := [176, 12, 8, 640],
+      labels := [("_RNvNvCsbEINLP2WzYj_8parallel4pool4POOL", 1),
+                 ("_RNvNtNtCs8ZKwes1zzDd_3std9panicking11panic_count18GLOBAL_PANIC_COUNT", 2)],
+      bounds := [],
+      aliases := [(NativeRustcX64.Sym.load 1 0 8, 3, 0)],
+      known := [],
+      roRegions := [1, 2],
+      vregs := [] }
+
+abbrev xorLock.L0 : Leaf where
+  conds :=
+    [(NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W32)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.and)
+            (Width.W32)
+            (NativeRustcX64.Sym.load 1 8 4)
+            (NativeRustcX64.Sym.load 1 8 4))
+          (NativeRustcX64.Sym.lit 0)),
+      true)]
+  S := xorLock.S0
+  stop := NativeRustcX64.Sym.Stop.out ".LRowSetAppend_85"
+
+abbrev xorLock.L1 : Leaf where
+  conds :=
+    [(NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W64)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.and)
+            (Width.W64)
+            (NativeRustcX64.Sym.bin
+              (NativeRustcX64.BinOp.shl)
+              (Width.W64)
+              (NativeRustcX64.Sym.load 2 0 8)
+              (NativeRustcX64.Sym.lit 1))
+            (NativeRustcX64.Sym.bin
+              (NativeRustcX64.BinOp.shl)
+              (Width.W64)
+              (NativeRustcX64.Sym.load 2 0 8)
+              (NativeRustcX64.Sym.lit 1)))
+          (NativeRustcX64.Sym.lit 0)),
+      true),
+     (NativeRustcX64.SBool.cmp
+        (NativeRustcX64.CmpOp.eq)
+        (Width.W32)
+        (NativeRustcX64.Sym.lit 0)
+        (NativeRustcX64.Sym.load 3 536 4),
+      true),
+     (NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W32)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.and)
+            (Width.W32)
+            (NativeRustcX64.Sym.load 1 8 4)
+            (NativeRustcX64.Sym.load 1 8 4))
+          (NativeRustcX64.Sym.lit 0)),
+      false)]
+  S := xorLock.S1
+  stop := NativeRustcX64.Sym.Stop.out ".LRowSetAppend_87"
+
+abbrev xorLock.L2 : Leaf where
+  conds :=
+    [(NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W8)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.and)
+            (Width.W8)
+            (NativeRustcX64.Sym.un
+              (NativeRustcX64.UnOp.zext (Width.W8))
+              (Width.W32)
+              (NativeRustcX64.Sym.load 3 540 1))
+            (NativeRustcX64.Sym.un
+              (NativeRustcX64.UnOp.zext (Width.W8))
+              (Width.W32)
+              (NativeRustcX64.Sym.load 3 540 1)))
+          (NativeRustcX64.Sym.lit 0)),
+      true),
+     (NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W64)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.and)
+            (Width.W64)
+            (NativeRustcX64.Sym.bin
+              (NativeRustcX64.BinOp.shl)
+              (Width.W64)
+              (NativeRustcX64.Sym.load 2 0 8)
+              (NativeRustcX64.Sym.lit 1))
+            (NativeRustcX64.Sym.bin
+              (NativeRustcX64.BinOp.shl)
+              (Width.W64)
+              (NativeRustcX64.Sym.load 2 0 8)
+              (NativeRustcX64.Sym.lit 1)))
+          (NativeRustcX64.Sym.lit 0)),
+      false),
+     (NativeRustcX64.SBool.cmp
+        (NativeRustcX64.CmpOp.eq)
+        (Width.W32)
+        (NativeRustcX64.Sym.lit 0)
+        (NativeRustcX64.Sym.load 3 536 4),
+      true),
+     (NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W32)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.and)
+            (Width.W32)
+            (NativeRustcX64.Sym.load 1 8 4)
+            (NativeRustcX64.Sym.load 1 8 4))
+          (NativeRustcX64.Sym.lit 0)),
+      false)]
+  S := xorLock.S2
+  stop := NativeRustcX64.Sym.Stop.out ".LRowSetAppend_88"
+
+abbrev xorLock.L3 : Leaf where
+  conds :=
+    [(NativeRustcX64.SBool.cmp
+        (NativeRustcX64.CmpOp.eq)
+        (Width.W64)
+        (NativeRustcX64.Sym.bin
+          (NativeRustcX64.BinOp.and)
+          (Width.W64)
+          (NativeRustcX64.Sym.load 3 584 8)
+          (NativeRustcX64.Sym.load 3 584 8))
+        (NativeRustcX64.Sym.lit 0),
+      true),
+     (NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W8)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.and)
+            (Width.W8)
+            (NativeRustcX64.Sym.un
+              (NativeRustcX64.UnOp.zext (Width.W8))
+              (Width.W32)
+              (NativeRustcX64.Sym.load 3 540 1))
+            (NativeRustcX64.Sym.un
+              (NativeRustcX64.UnOp.zext (Width.W8))
+              (Width.W32)
+              (NativeRustcX64.Sym.load 3 540 1)))
+          (NativeRustcX64.Sym.lit 0)),
+      false),
+     (NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W64)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.and)
+            (Width.W64)
+            (NativeRustcX64.Sym.bin
+              (NativeRustcX64.BinOp.shl)
+              (Width.W64)
+              (NativeRustcX64.Sym.load 2 0 8)
+              (NativeRustcX64.Sym.lit 1))
+            (NativeRustcX64.Sym.bin
+              (NativeRustcX64.BinOp.shl)
+              (Width.W64)
+              (NativeRustcX64.Sym.load 2 0 8)
+              (NativeRustcX64.Sym.lit 1)))
+          (NativeRustcX64.Sym.lit 0)),
+      false),
+     (NativeRustcX64.SBool.cmp
+        (NativeRustcX64.CmpOp.eq)
+        (Width.W32)
+        (NativeRustcX64.Sym.lit 0)
+        (NativeRustcX64.Sym.load 3 536 4),
+      true),
+     (NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W32)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.and)
+            (Width.W32)
+            (NativeRustcX64.Sym.load 1 8 4)
+            (NativeRustcX64.Sym.load 1 8 4))
+          (NativeRustcX64.Sym.lit 0)),
+      false)]
+  S := xorLock.S3
+  stop := NativeRustcX64.Sym.Stop.out ".LRowSetAppend_89"
+
+abbrev xorLock.L4 : Leaf where
+  conds :=
+    [(NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W64)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.add)
+            (Width.W64)
+            (NativeRustcX64.Sym.bin
+              (NativeRustcX64.BinOp.shl)
+              (Width.W64)
+              (NativeRustcX64.Sym.load 3 584 8)
+              (NativeRustcX64.Sym.lit 3))
+            (NativeRustcX64.Sym.bin
+              (NativeRustcX64.BinOp.mul)
+              (Width.W64)
+              (NativeRustcX64.Sym.bin
+                (NativeRustcX64.BinOp.shl)
+                (Width.W64)
+                (NativeRustcX64.Sym.load 3 584 8)
+                (NativeRustcX64.Sym.lit 3))
+              (NativeRustcX64.Sym.lit 2)))
+          (NativeRustcX64.Sym.lit 24)),
+      true),
+     (NativeRustcX64.SBool.cmp
+        (NativeRustcX64.CmpOp.eq)
+        (Width.W64)
+        (NativeRustcX64.Sym.bin
+          (NativeRustcX64.BinOp.and)
+          (Width.W64)
+          (NativeRustcX64.Sym.load 3 584 8)
+          (NativeRustcX64.Sym.load 3 584 8))
+        (NativeRustcX64.Sym.lit 0),
+      false),
+     (NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W8)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.and)
+            (Width.W8)
+            (NativeRustcX64.Sym.un
+              (NativeRustcX64.UnOp.zext (Width.W8))
+              (Width.W32)
+              (NativeRustcX64.Sym.load 3 540 1))
+            (NativeRustcX64.Sym.un
+              (NativeRustcX64.UnOp.zext (Width.W8))
+              (Width.W32)
+              (NativeRustcX64.Sym.load 3 540 1)))
+          (NativeRustcX64.Sym.lit 0)),
+      false),
+     (NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W64)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.and)
+            (Width.W64)
+            (NativeRustcX64.Sym.bin
+              (NativeRustcX64.BinOp.shl)
+              (Width.W64)
+              (NativeRustcX64.Sym.load 2 0 8)
+              (NativeRustcX64.Sym.lit 1))
+            (NativeRustcX64.Sym.bin
+              (NativeRustcX64.BinOp.shl)
+              (Width.W64)
+              (NativeRustcX64.Sym.load 2 0 8)
+              (NativeRustcX64.Sym.lit 1)))
+          (NativeRustcX64.Sym.lit 0)),
+      false),
+     (NativeRustcX64.SBool.cmp
+        (NativeRustcX64.CmpOp.eq)
+        (Width.W32)
+        (NativeRustcX64.Sym.lit 0)
+        (NativeRustcX64.Sym.load 3 536 4),
+      true),
+     (NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W32)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.and)
+            (Width.W32)
+            (NativeRustcX64.Sym.load 1 8 4)
+            (NativeRustcX64.Sym.load 1 8 4))
+          (NativeRustcX64.Sym.lit 0)),
+      false)]
+  S := xorLock.S4
+  stop := NativeRustcX64.Sym.Stop.out ".LRowSetAppend_75"
+
+abbrev xorLock.L5 : Leaf where
+  conds :=
+    [(NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W64)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.add)
+            (Width.W64)
+            (NativeRustcX64.Sym.bin
+              (NativeRustcX64.BinOp.shl)
+              (Width.W64)
+              (NativeRustcX64.Sym.load 3 584 8)
+              (NativeRustcX64.Sym.lit 3))
+            (NativeRustcX64.Sym.bin
+              (NativeRustcX64.BinOp.mul)
+              (Width.W64)
+              (NativeRustcX64.Sym.bin
+                (NativeRustcX64.BinOp.shl)
+                (Width.W64)
+                (NativeRustcX64.Sym.load 3 584 8)
+                (NativeRustcX64.Sym.lit 3))
+              (NativeRustcX64.Sym.lit 2)))
+          (NativeRustcX64.Sym.lit 24)),
+      false),
+     (NativeRustcX64.SBool.cmp
+        (NativeRustcX64.CmpOp.eq)
+        (Width.W64)
+        (NativeRustcX64.Sym.bin
+          (NativeRustcX64.BinOp.and)
+          (Width.W64)
+          (NativeRustcX64.Sym.load 3 584 8)
+          (NativeRustcX64.Sym.load 3 584 8))
+        (NativeRustcX64.Sym.lit 0),
+      false),
+     (NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W8)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.and)
+            (Width.W8)
+            (NativeRustcX64.Sym.un
+              (NativeRustcX64.UnOp.zext (Width.W8))
+              (Width.W32)
+              (NativeRustcX64.Sym.load 3 540 1))
+            (NativeRustcX64.Sym.un
+              (NativeRustcX64.UnOp.zext (Width.W8))
+              (Width.W32)
+              (NativeRustcX64.Sym.load 3 540 1)))
+          (NativeRustcX64.Sym.lit 0)),
+      false),
+     (NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W64)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.and)
+            (Width.W64)
+            (NativeRustcX64.Sym.bin
+              (NativeRustcX64.BinOp.shl)
+              (Width.W64)
+              (NativeRustcX64.Sym.load 2 0 8)
+              (NativeRustcX64.Sym.lit 1))
+            (NativeRustcX64.Sym.bin
+              (NativeRustcX64.BinOp.shl)
+              (Width.W64)
+              (NativeRustcX64.Sym.load 2 0 8)
+              (NativeRustcX64.Sym.lit 1)))
+          (NativeRustcX64.Sym.lit 0)),
+      false),
+     (NativeRustcX64.SBool.cmp
+        (NativeRustcX64.CmpOp.eq)
+        (Width.W32)
+        (NativeRustcX64.Sym.lit 0)
+        (NativeRustcX64.Sym.load 3 536 4),
+      true),
+     (NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W32)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.and)
+            (Width.W32)
+            (NativeRustcX64.Sym.load 1 8 4)
+            (NativeRustcX64.Sym.load 1 8 4))
+          (NativeRustcX64.Sym.lit 0)),
+      false)]
+  S := xorLock.S4
+  stop := NativeRustcX64.Sym.Stop.at 65
+
+abbrev xorLock.L6 : Leaf where
+  conds :=
+    [(NativeRustcX64.SBool.cmp
+        (NativeRustcX64.CmpOp.eq)
+        (Width.W32)
+        (NativeRustcX64.Sym.lit 0)
+        (NativeRustcX64.Sym.load 3 536 4),
+      false),
+     (NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W32)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.and)
+            (Width.W32)
+            (NativeRustcX64.Sym.load 1 8 4)
+            (NativeRustcX64.Sym.load 1 8 4))
+          (NativeRustcX64.Sym.lit 0)),
+      false)]
+  S := xorLock.S5
+  stop := NativeRustcX64.Sym.Stop.out ".LRowSetAppend_86"
 
 abbrev mulLock.S0 : SState :=
   { regs := [some (NativeRustcX64.Sym.load 1 8 4),
@@ -5021,71 +6801,927 @@ abbrev jumpLock.L6 : Leaf where
   S := jumpLock.S5
   stop := NativeRustcX64.Sym.Stop.out ".LRowSetAppend_518"
 
+abbrev kecLock.S0 : SState :=
+  { regs := [some (NativeRustcX64.Sym.load 1 8 4),
+               some (NativeRustcX64.Sym.reg (Reg64.rbx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rcx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rsi)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdi)),
+               some (NativeRustcX64.Sym.ptr 0 8),
+               some (NativeRustcX64.Sym.reg (Reg64.rbp)),
+               some (NativeRustcX64.Sym.reg (Reg64.r8)),
+               some (NativeRustcX64.Sym.reg (Reg64.r9)),
+               some (NativeRustcX64.Sym.reg (Reg64.r10)),
+               some (NativeRustcX64.Sym.reg (Reg64.r11)),
+               some (NativeRustcX64.Sym.reg (Reg64.r12)),
+               some (NativeRustcX64.Sym.reg (Reg64.r13)),
+               some (NativeRustcX64.Sym.reg (Reg64.r14)),
+               some (NativeRustcX64.Sym.reg (Reg64.r15))],
+      flags := { cf := some (NativeRustcX64.SBool.lit false),
+                 zf := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.eq)
+                         (Width.W32)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.and)
+                           (Width.W32)
+                           (NativeRustcX64.Sym.load 1 8 4)
+                           (NativeRustcX64.Sym.load 1 8 4))
+                         (NativeRustcX64.Sym.lit 0)),
+                 sf := some (NativeRustcX64.SBool.msb
+                         (Width.W32)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.and)
+                           (Width.W32)
+                           (NativeRustcX64.Sym.load 1 8 4)
+                           (NativeRustcX64.Sym.load 1 8 4))),
+                 of := some (NativeRustcX64.SBool.lit false) },
+      mem := [],
+      regions := [176, 12, 8, 640],
+      labels := [("_RNvNvCsbEINLP2WzYj_8parallel4pool4POOL", 1),
+                 ("_RNvNtNtCs8ZKwes1zzDd_3std9panicking11panic_count18GLOBAL_PANIC_COUNT", 2)],
+      bounds := [],
+      aliases := [(NativeRustcX64.Sym.load 1 0 8, 3, 0)],
+      known := [],
+      roRegions := [1, 2],
+      vregs := [] }
+
+abbrev kecLock.S1 : SState :=
+  { regs := [some (NativeRustcX64.Sym.bin
+                 (NativeRustcX64.BinOp.shl)
+                 (Width.W64)
+                 (NativeRustcX64.Sym.load 2 0 8)
+                 (NativeRustcX64.Sym.lit 1)),
+               some (NativeRustcX64.Sym.bin
+                 (NativeRustcX64.BinOp.add)
+                 (Width.W64)
+                 (NativeRustcX64.Sym.load 1 0 8)
+                 (NativeRustcX64.Sym.lit 536)),
+               some (NativeRustcX64.Sym.lit 1),
+               some (NativeRustcX64.Sym.reg (Reg64.rdx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rsi)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdi)),
+               some (NativeRustcX64.Sym.ptr 0 8),
+               some (NativeRustcX64.Sym.reg (Reg64.rbp)),
+               some (NativeRustcX64.Sym.reg (Reg64.r8)),
+               some (NativeRustcX64.Sym.reg (Reg64.r9)),
+               some (NativeRustcX64.Sym.reg (Reg64.r10)),
+               some (NativeRustcX64.Sym.reg (Reg64.r11)),
+               some (NativeRustcX64.Sym.load 1 0 8),
+               some (NativeRustcX64.Sym.reg (Reg64.r13)),
+               some (NativeRustcX64.Sym.reg (Reg64.r14)),
+               some (NativeRustcX64.Sym.reg (Reg64.r15))],
+      flags := { cf := some (NativeRustcX64.SBool.lit false),
+                 zf := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.eq)
+                         (Width.W64)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.and)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.bin
+                             (NativeRustcX64.BinOp.shl)
+                             (Width.W64)
+                             (NativeRustcX64.Sym.load 2 0 8)
+                             (NativeRustcX64.Sym.lit 1))
+                           (NativeRustcX64.Sym.bin
+                             (NativeRustcX64.BinOp.shl)
+                             (Width.W64)
+                             (NativeRustcX64.Sym.load 2 0 8)
+                             (NativeRustcX64.Sym.lit 1)))
+                         (NativeRustcX64.Sym.lit 0)),
+                 sf := some (NativeRustcX64.SBool.msb
+                         (Width.W64)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.and)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.bin
+                             (NativeRustcX64.BinOp.shl)
+                             (Width.W64)
+                             (NativeRustcX64.Sym.load 2 0 8)
+                             (NativeRustcX64.Sym.lit 1))
+                           (NativeRustcX64.Sym.bin
+                             (NativeRustcX64.BinOp.shl)
+                             (Width.W64)
+                             (NativeRustcX64.Sym.load 2 0 8)
+                             (NativeRustcX64.Sym.lit 1)))),
+                 of := some (NativeRustcX64.SBool.lit false) },
+      mem := [{ r := 3, off := 536, n := 4, v := NativeRustcX64.Sym.lit 1 }],
+      regions := [176, 12, 8, 640],
+      labels := [("_RNvNvCsbEINLP2WzYj_8parallel4pool4POOL", 1),
+                 ("_RNvNtNtCs8ZKwes1zzDd_3std9panicking11panic_count18GLOBAL_PANIC_COUNT", 2)],
+      bounds := [],
+      aliases := [(NativeRustcX64.Sym.load 1 0 8, 3, 0)],
+      known := [],
+      roRegions := [1, 2],
+      vregs := [] }
+
+abbrev kecLock.S2 : SState :=
+  { regs := [some (NativeRustcX64.Sym.un
+                 (NativeRustcX64.UnOp.zext (Width.W8))
+                 (Width.W32)
+                 (NativeRustcX64.Sym.load 3 540 1)),
+               some (NativeRustcX64.Sym.bin
+                 (NativeRustcX64.BinOp.add)
+                 (Width.W64)
+                 (NativeRustcX64.Sym.load 1 0 8)
+                 (NativeRustcX64.Sym.lit 536)),
+               some (NativeRustcX64.Sym.lit 1),
+               some (NativeRustcX64.Sym.reg (Reg64.rdx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rsi)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdi)),
+               some (NativeRustcX64.Sym.ptr 0 8),
+               some (NativeRustcX64.Sym.reg (Reg64.rbp)),
+               some (NativeRustcX64.Sym.reg (Reg64.r8)),
+               some (NativeRustcX64.Sym.reg (Reg64.r9)),
+               some (NativeRustcX64.Sym.reg (Reg64.r10)),
+               some (NativeRustcX64.Sym.reg (Reg64.r11)),
+               some (NativeRustcX64.Sym.load 1 0 8),
+               some (NativeRustcX64.Sym.reg (Reg64.r13)),
+               some (NativeRustcX64.Sym.reg (Reg64.r14)),
+               some (NativeRustcX64.Sym.reg (Reg64.r15))],
+      flags := { cf := some (NativeRustcX64.SBool.lit false),
+                 zf := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.eq)
+                         (Width.W8)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.and)
+                           (Width.W8)
+                           (NativeRustcX64.Sym.un
+                             (NativeRustcX64.UnOp.zext (Width.W8))
+                             (Width.W32)
+                             (NativeRustcX64.Sym.load 3 540 1))
+                           (NativeRustcX64.Sym.un
+                             (NativeRustcX64.UnOp.zext (Width.W8))
+                             (Width.W32)
+                             (NativeRustcX64.Sym.load 3 540 1)))
+                         (NativeRustcX64.Sym.lit 0)),
+                 sf := some (NativeRustcX64.SBool.msb
+                         (Width.W8)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.and)
+                           (Width.W8)
+                           (NativeRustcX64.Sym.un
+                             (NativeRustcX64.UnOp.zext (Width.W8))
+                             (Width.W32)
+                             (NativeRustcX64.Sym.load 3 540 1))
+                           (NativeRustcX64.Sym.un
+                             (NativeRustcX64.UnOp.zext (Width.W8))
+                             (Width.W32)
+                             (NativeRustcX64.Sym.load 3 540 1)))),
+                 of := some (NativeRustcX64.SBool.lit false) },
+      mem := [{ r := 0, off := 96, n := 4, v := NativeRustcX64.Sym.lit 0 },
+              { r := 3, off := 536, n := 4, v := NativeRustcX64.Sym.lit 1 }],
+      regions := [176, 12, 8, 640],
+      labels := [("_RNvNvCsbEINLP2WzYj_8parallel4pool4POOL", 1),
+                 ("_RNvNtNtCs8ZKwes1zzDd_3std9panicking11panic_count18GLOBAL_PANIC_COUNT", 2)],
+      bounds := [],
+      aliases := [(NativeRustcX64.Sym.load 1 0 8, 3, 0)],
+      known := [],
+      roRegions := [1, 2],
+      vregs := [] }
+
+abbrev kecLock.S3 : SState :=
+  { regs := [some (NativeRustcX64.Sym.load 3 584 8),
+               some (NativeRustcX64.Sym.bin
+                 (NativeRustcX64.BinOp.add)
+                 (Width.W64)
+                 (NativeRustcX64.Sym.load 1 0 8)
+                 (NativeRustcX64.Sym.lit 536)),
+               some (NativeRustcX64.Sym.lit 1),
+               some (NativeRustcX64.Sym.reg (Reg64.rdx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rsi)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdi)),
+               some (NativeRustcX64.Sym.ptr 0 8),
+               some (NativeRustcX64.Sym.reg (Reg64.rbp)),
+               some (NativeRustcX64.Sym.reg (Reg64.r8)),
+               some (NativeRustcX64.Sym.reg (Reg64.r9)),
+               some (NativeRustcX64.Sym.reg (Reg64.r10)),
+               some (NativeRustcX64.Sym.reg (Reg64.r11)),
+               some (NativeRustcX64.Sym.load 1 0 8),
+               some (NativeRustcX64.Sym.reg (Reg64.r13)),
+               some (NativeRustcX64.Sym.reg (Reg64.r14)),
+               some (NativeRustcX64.Sym.reg (Reg64.r15))],
+      flags := { cf := some (NativeRustcX64.SBool.lit false),
+                 zf := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.eq)
+                         (Width.W64)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.and)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.load 3 584 8)
+                           (NativeRustcX64.Sym.load 3 584 8))
+                         (NativeRustcX64.Sym.lit 0)),
+                 sf := some (NativeRustcX64.SBool.msb
+                         (Width.W64)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.and)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.load 3 584 8)
+                           (NativeRustcX64.Sym.load 3 584 8))),
+                 of := some (NativeRustcX64.SBool.lit false) },
+      mem := [{ r := 3,
+                off := 0,
+                n := 8,
+                v := NativeRustcX64.Sym.bin
+                       (NativeRustcX64.BinOp.add)
+                       (Width.W64)
+                       (NativeRustcX64.Sym.load 3 0 8)
+                       (NativeRustcX64.Sym.lit 1) },
+              { r := 3, off := 256, n := 8, v := NativeRustcX64.Sym.lit 0 },
+              { r := 3, off := 384, n := 8, v := NativeRustcX64.Sym.lit 0 },
+              { r := 3, off := 128, n := 8, v := NativeRustcX64.Sym.lit 0 },
+              { r := 3, off := 528, n := 8, v := NativeRustcX64.Sym.load 0 136 8 },
+              { r := 3,
+                off := 520,
+                n := 8,
+                v := NativeRustcX64.Sym.label ".Lanon.fa7bb112913a791c48da4d7d7df50f96.25" },
+              { r := 3, off := 512, n := 8, v := NativeRustcX64.Sym.ptr 0 104 },
+              { r := 0, off := 96, n := 4, v := NativeRustcX64.Sym.lit 0 },
+              { r := 3, off := 536, n := 4, v := NativeRustcX64.Sym.lit 1 }],
+      regions := [176, 12, 8, 640],
+      labels := [("_RNvNvCsbEINLP2WzYj_8parallel4pool4POOL", 1),
+                 ("_RNvNtNtCs8ZKwes1zzDd_3std9panicking11panic_count18GLOBAL_PANIC_COUNT", 2)],
+      bounds := [],
+      aliases := [(NativeRustcX64.Sym.load 1 0 8, 3, 0)],
+      known := [],
+      roRegions := [1, 2],
+      vregs := [] }
+
+abbrev kecLock.S4 : SState :=
+  { regs := [some (NativeRustcX64.Sym.bin
+                 (NativeRustcX64.BinOp.shl)
+                 (Width.W64)
+                 (NativeRustcX64.Sym.load 3 584 8)
+                 (NativeRustcX64.Sym.lit 3)),
+               some (NativeRustcX64.Sym.bin
+                 (NativeRustcX64.BinOp.add)
+                 (Width.W64)
+                 (NativeRustcX64.Sym.load 1 0 8)
+                 (NativeRustcX64.Sym.lit 536)),
+               some (NativeRustcX64.Sym.lit 1),
+               some (NativeRustcX64.Sym.reg (Reg64.rdx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rsi)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdi)),
+               some (NativeRustcX64.Sym.ptr 0 8),
+               some (NativeRustcX64.Sym.reg (Reg64.rbp)),
+               some (NativeRustcX64.Sym.reg (Reg64.r8)),
+               some (NativeRustcX64.Sym.reg (Reg64.r9)),
+               some (NativeRustcX64.Sym.reg (Reg64.r10)),
+               some (NativeRustcX64.Sym.reg (Reg64.r11)),
+               some (NativeRustcX64.Sym.load 1 0 8),
+               some (NativeRustcX64.Sym.reg (Reg64.r13)),
+               some (NativeRustcX64.Sym.bin
+                 (NativeRustcX64.BinOp.add)
+                 (Width.W64)
+                 (NativeRustcX64.Sym.bin
+                   (NativeRustcX64.BinOp.shl)
+                   (Width.W64)
+                   (NativeRustcX64.Sym.load 3 584 8)
+                   (NativeRustcX64.Sym.lit 3))
+                 (NativeRustcX64.Sym.bin
+                   (NativeRustcX64.BinOp.mul)
+                   (Width.W64)
+                   (NativeRustcX64.Sym.bin
+                     (NativeRustcX64.BinOp.shl)
+                     (Width.W64)
+                     (NativeRustcX64.Sym.load 3 584 8)
+                     (NativeRustcX64.Sym.lit 3))
+                   (NativeRustcX64.Sym.lit 2))),
+               some (NativeRustcX64.Sym.reg (Reg64.r15))],
+      flags := { cf := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.ult)
+                         (Width.W64)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.add)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.bin
+                             (NativeRustcX64.BinOp.shl)
+                             (Width.W64)
+                             (NativeRustcX64.Sym.load 3 584 8)
+                             (NativeRustcX64.Sym.lit 3))
+                           (NativeRustcX64.Sym.bin
+                             (NativeRustcX64.BinOp.mul)
+                             (Width.W64)
+                             (NativeRustcX64.Sym.bin
+                               (NativeRustcX64.BinOp.shl)
+                               (Width.W64)
+                               (NativeRustcX64.Sym.load 3 584 8)
+                               (NativeRustcX64.Sym.lit 3))
+                             (NativeRustcX64.Sym.lit 2)))
+                         (NativeRustcX64.Sym.lit 24)),
+                 zf := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.eq)
+                         (Width.W64)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.add)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.bin
+                             (NativeRustcX64.BinOp.shl)
+                             (Width.W64)
+                             (NativeRustcX64.Sym.load 3 584 8)
+                             (NativeRustcX64.Sym.lit 3))
+                           (NativeRustcX64.Sym.bin
+                             (NativeRustcX64.BinOp.mul)
+                             (Width.W64)
+                             (NativeRustcX64.Sym.bin
+                               (NativeRustcX64.BinOp.shl)
+                               (Width.W64)
+                               (NativeRustcX64.Sym.load 3 584 8)
+                               (NativeRustcX64.Sym.lit 3))
+                             (NativeRustcX64.Sym.lit 2)))
+                         (NativeRustcX64.Sym.lit 24)),
+                 sf := some (NativeRustcX64.SBool.msb
+                         (Width.W64)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.sub)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.bin
+                             (NativeRustcX64.BinOp.add)
+                             (Width.W64)
+                             (NativeRustcX64.Sym.bin
+                               (NativeRustcX64.BinOp.shl)
+                               (Width.W64)
+                               (NativeRustcX64.Sym.load 3 584 8)
+                               (NativeRustcX64.Sym.lit 3))
+                             (NativeRustcX64.Sym.bin
+                               (NativeRustcX64.BinOp.mul)
+                               (Width.W64)
+                               (NativeRustcX64.Sym.bin
+                                 (NativeRustcX64.BinOp.shl)
+                                 (Width.W64)
+                                 (NativeRustcX64.Sym.load 3 584 8)
+                                 (NativeRustcX64.Sym.lit 3))
+                               (NativeRustcX64.Sym.lit 2)))
+                           (NativeRustcX64.Sym.lit 24))),
+                 of := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.subV)
+                         (Width.W64)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.add)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.bin
+                             (NativeRustcX64.BinOp.shl)
+                             (Width.W64)
+                             (NativeRustcX64.Sym.load 3 584 8)
+                             (NativeRustcX64.Sym.lit 3))
+                           (NativeRustcX64.Sym.bin
+                             (NativeRustcX64.BinOp.mul)
+                             (Width.W64)
+                             (NativeRustcX64.Sym.bin
+                               (NativeRustcX64.BinOp.shl)
+                               (Width.W64)
+                               (NativeRustcX64.Sym.load 3 584 8)
+                               (NativeRustcX64.Sym.lit 3))
+                             (NativeRustcX64.Sym.lit 2)))
+                         (NativeRustcX64.Sym.lit 24)) },
+      mem := [{ r := 3,
+                off := 0,
+                n := 8,
+                v := NativeRustcX64.Sym.bin
+                       (NativeRustcX64.BinOp.add)
+                       (Width.W64)
+                       (NativeRustcX64.Sym.load 3 0 8)
+                       (NativeRustcX64.Sym.lit 1) },
+              { r := 3, off := 256, n := 8, v := NativeRustcX64.Sym.lit 0 },
+              { r := 3, off := 384, n := 8, v := NativeRustcX64.Sym.lit 0 },
+              { r := 3, off := 128, n := 8, v := NativeRustcX64.Sym.lit 0 },
+              { r := 3, off := 528, n := 8, v := NativeRustcX64.Sym.load 0 136 8 },
+              { r := 3,
+                off := 520,
+                n := 8,
+                v := NativeRustcX64.Sym.label ".Lanon.fa7bb112913a791c48da4d7d7df50f96.25" },
+              { r := 3, off := 512, n := 8, v := NativeRustcX64.Sym.ptr 0 104 },
+              { r := 0, off := 96, n := 4, v := NativeRustcX64.Sym.lit 0 },
+              { r := 3, off := 536, n := 4, v := NativeRustcX64.Sym.lit 1 }],
+      regions := [176, 12, 8, 640],
+      labels := [("_RNvNvCsbEINLP2WzYj_8parallel4pool4POOL", 1),
+                 ("_RNvNtNtCs8ZKwes1zzDd_3std9panicking11panic_count18GLOBAL_PANIC_COUNT", 2)],
+      bounds := [],
+      aliases := [(NativeRustcX64.Sym.load 1 0 8, 3, 0)],
+      known := [],
+      roRegions := [1, 2],
+      vregs := [] }
+
+abbrev kecLock.S5 : SState :=
+  { regs := [some (NativeRustcX64.Sym.load 3 536 4),
+               some (NativeRustcX64.Sym.bin
+                 (NativeRustcX64.BinOp.add)
+                 (Width.W64)
+                 (NativeRustcX64.Sym.load 1 0 8)
+                 (NativeRustcX64.Sym.lit 536)),
+               some (NativeRustcX64.Sym.lit 1),
+               some (NativeRustcX64.Sym.reg (Reg64.rdx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rsi)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdi)),
+               some (NativeRustcX64.Sym.ptr 0 8),
+               some (NativeRustcX64.Sym.reg (Reg64.rbp)),
+               some (NativeRustcX64.Sym.reg (Reg64.r8)),
+               some (NativeRustcX64.Sym.reg (Reg64.r9)),
+               some (NativeRustcX64.Sym.reg (Reg64.r10)),
+               some (NativeRustcX64.Sym.reg (Reg64.r11)),
+               some (NativeRustcX64.Sym.load 1 0 8),
+               some (NativeRustcX64.Sym.reg (Reg64.r13)),
+               some (NativeRustcX64.Sym.reg (Reg64.r14)),
+               some (NativeRustcX64.Sym.reg (Reg64.r15))],
+      flags := { cf := none, zf := some (NativeRustcX64.SBool.lit false), sf := none, of := none },
+      mem := [],
+      regions := [176, 12, 8, 640],
+      labels := [("_RNvNvCsbEINLP2WzYj_8parallel4pool4POOL", 1),
+                 ("_RNvNtNtCs8ZKwes1zzDd_3std9panicking11panic_count18GLOBAL_PANIC_COUNT", 2)],
+      bounds := [],
+      aliases := [(NativeRustcX64.Sym.load 1 0 8, 3, 0)],
+      known := [],
+      roRegions := [1, 2],
+      vregs := [] }
+
+abbrev kecLock.L0 : Leaf where
+  conds :=
+    [(NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W32)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.and)
+            (Width.W32)
+            (NativeRustcX64.Sym.load 1 8 4)
+            (NativeRustcX64.Sym.load 1 8 4))
+          (NativeRustcX64.Sym.lit 0)),
+      true)]
+  S := kecLock.S0
+  stop := NativeRustcX64.Sym.Stop.out ".LRowSetAppend_624"
+
+abbrev kecLock.L1 : Leaf where
+  conds :=
+    [(NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W64)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.and)
+            (Width.W64)
+            (NativeRustcX64.Sym.bin
+              (NativeRustcX64.BinOp.shl)
+              (Width.W64)
+              (NativeRustcX64.Sym.load 2 0 8)
+              (NativeRustcX64.Sym.lit 1))
+            (NativeRustcX64.Sym.bin
+              (NativeRustcX64.BinOp.shl)
+              (Width.W64)
+              (NativeRustcX64.Sym.load 2 0 8)
+              (NativeRustcX64.Sym.lit 1)))
+          (NativeRustcX64.Sym.lit 0)),
+      true),
+     (NativeRustcX64.SBool.cmp
+        (NativeRustcX64.CmpOp.eq)
+        (Width.W32)
+        (NativeRustcX64.Sym.lit 0)
+        (NativeRustcX64.Sym.load 3 536 4),
+      true),
+     (NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W32)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.and)
+            (Width.W32)
+            (NativeRustcX64.Sym.load 1 8 4)
+            (NativeRustcX64.Sym.load 1 8 4))
+          (NativeRustcX64.Sym.lit 0)),
+      false)]
+  S := kecLock.S1
+  stop := NativeRustcX64.Sym.Stop.out ".LRowSetAppend_626"
+
+abbrev kecLock.L2 : Leaf where
+  conds :=
+    [(NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W8)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.and)
+            (Width.W8)
+            (NativeRustcX64.Sym.un
+              (NativeRustcX64.UnOp.zext (Width.W8))
+              (Width.W32)
+              (NativeRustcX64.Sym.load 3 540 1))
+            (NativeRustcX64.Sym.un
+              (NativeRustcX64.UnOp.zext (Width.W8))
+              (Width.W32)
+              (NativeRustcX64.Sym.load 3 540 1)))
+          (NativeRustcX64.Sym.lit 0)),
+      true),
+     (NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W64)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.and)
+            (Width.W64)
+            (NativeRustcX64.Sym.bin
+              (NativeRustcX64.BinOp.shl)
+              (Width.W64)
+              (NativeRustcX64.Sym.load 2 0 8)
+              (NativeRustcX64.Sym.lit 1))
+            (NativeRustcX64.Sym.bin
+              (NativeRustcX64.BinOp.shl)
+              (Width.W64)
+              (NativeRustcX64.Sym.load 2 0 8)
+              (NativeRustcX64.Sym.lit 1)))
+          (NativeRustcX64.Sym.lit 0)),
+      false),
+     (NativeRustcX64.SBool.cmp
+        (NativeRustcX64.CmpOp.eq)
+        (Width.W32)
+        (NativeRustcX64.Sym.lit 0)
+        (NativeRustcX64.Sym.load 3 536 4),
+      true),
+     (NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W32)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.and)
+            (Width.W32)
+            (NativeRustcX64.Sym.load 1 8 4)
+            (NativeRustcX64.Sym.load 1 8 4))
+          (NativeRustcX64.Sym.lit 0)),
+      false)]
+  S := kecLock.S2
+  stop := NativeRustcX64.Sym.Stop.out ".LRowSetAppend_627"
+
+abbrev kecLock.L3 : Leaf where
+  conds :=
+    [(NativeRustcX64.SBool.cmp
+        (NativeRustcX64.CmpOp.eq)
+        (Width.W64)
+        (NativeRustcX64.Sym.bin
+          (NativeRustcX64.BinOp.and)
+          (Width.W64)
+          (NativeRustcX64.Sym.load 3 584 8)
+          (NativeRustcX64.Sym.load 3 584 8))
+        (NativeRustcX64.Sym.lit 0),
+      true),
+     (NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W8)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.and)
+            (Width.W8)
+            (NativeRustcX64.Sym.un
+              (NativeRustcX64.UnOp.zext (Width.W8))
+              (Width.W32)
+              (NativeRustcX64.Sym.load 3 540 1))
+            (NativeRustcX64.Sym.un
+              (NativeRustcX64.UnOp.zext (Width.W8))
+              (Width.W32)
+              (NativeRustcX64.Sym.load 3 540 1)))
+          (NativeRustcX64.Sym.lit 0)),
+      false),
+     (NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W64)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.and)
+            (Width.W64)
+            (NativeRustcX64.Sym.bin
+              (NativeRustcX64.BinOp.shl)
+              (Width.W64)
+              (NativeRustcX64.Sym.load 2 0 8)
+              (NativeRustcX64.Sym.lit 1))
+            (NativeRustcX64.Sym.bin
+              (NativeRustcX64.BinOp.shl)
+              (Width.W64)
+              (NativeRustcX64.Sym.load 2 0 8)
+              (NativeRustcX64.Sym.lit 1)))
+          (NativeRustcX64.Sym.lit 0)),
+      false),
+     (NativeRustcX64.SBool.cmp
+        (NativeRustcX64.CmpOp.eq)
+        (Width.W32)
+        (NativeRustcX64.Sym.lit 0)
+        (NativeRustcX64.Sym.load 3 536 4),
+      true),
+     (NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W32)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.and)
+            (Width.W32)
+            (NativeRustcX64.Sym.load 1 8 4)
+            (NativeRustcX64.Sym.load 1 8 4))
+          (NativeRustcX64.Sym.lit 0)),
+      false)]
+  S := kecLock.S3
+  stop := NativeRustcX64.Sym.Stop.out ".LRowSetAppend_628"
+
+abbrev kecLock.L4 : Leaf where
+  conds :=
+    [(NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W64)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.add)
+            (Width.W64)
+            (NativeRustcX64.Sym.bin
+              (NativeRustcX64.BinOp.shl)
+              (Width.W64)
+              (NativeRustcX64.Sym.load 3 584 8)
+              (NativeRustcX64.Sym.lit 3))
+            (NativeRustcX64.Sym.bin
+              (NativeRustcX64.BinOp.mul)
+              (Width.W64)
+              (NativeRustcX64.Sym.bin
+                (NativeRustcX64.BinOp.shl)
+                (Width.W64)
+                (NativeRustcX64.Sym.load 3 584 8)
+                (NativeRustcX64.Sym.lit 3))
+              (NativeRustcX64.Sym.lit 2)))
+          (NativeRustcX64.Sym.lit 24)),
+      true),
+     (NativeRustcX64.SBool.cmp
+        (NativeRustcX64.CmpOp.eq)
+        (Width.W64)
+        (NativeRustcX64.Sym.bin
+          (NativeRustcX64.BinOp.and)
+          (Width.W64)
+          (NativeRustcX64.Sym.load 3 584 8)
+          (NativeRustcX64.Sym.load 3 584 8))
+        (NativeRustcX64.Sym.lit 0),
+      false),
+     (NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W8)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.and)
+            (Width.W8)
+            (NativeRustcX64.Sym.un
+              (NativeRustcX64.UnOp.zext (Width.W8))
+              (Width.W32)
+              (NativeRustcX64.Sym.load 3 540 1))
+            (NativeRustcX64.Sym.un
+              (NativeRustcX64.UnOp.zext (Width.W8))
+              (Width.W32)
+              (NativeRustcX64.Sym.load 3 540 1)))
+          (NativeRustcX64.Sym.lit 0)),
+      false),
+     (NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W64)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.and)
+            (Width.W64)
+            (NativeRustcX64.Sym.bin
+              (NativeRustcX64.BinOp.shl)
+              (Width.W64)
+              (NativeRustcX64.Sym.load 2 0 8)
+              (NativeRustcX64.Sym.lit 1))
+            (NativeRustcX64.Sym.bin
+              (NativeRustcX64.BinOp.shl)
+              (Width.W64)
+              (NativeRustcX64.Sym.load 2 0 8)
+              (NativeRustcX64.Sym.lit 1)))
+          (NativeRustcX64.Sym.lit 0)),
+      false),
+     (NativeRustcX64.SBool.cmp
+        (NativeRustcX64.CmpOp.eq)
+        (Width.W32)
+        (NativeRustcX64.Sym.lit 0)
+        (NativeRustcX64.Sym.load 3 536 4),
+      true),
+     (NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W32)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.and)
+            (Width.W32)
+            (NativeRustcX64.Sym.load 1 8 4)
+            (NativeRustcX64.Sym.load 1 8 4))
+          (NativeRustcX64.Sym.lit 0)),
+      false)]
+  S := kecLock.S4
+  stop := NativeRustcX64.Sym.Stop.out ".LRowSetAppend_612"
+
+abbrev kecLock.L5 : Leaf where
+  conds :=
+    [(NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W64)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.add)
+            (Width.W64)
+            (NativeRustcX64.Sym.bin
+              (NativeRustcX64.BinOp.shl)
+              (Width.W64)
+              (NativeRustcX64.Sym.load 3 584 8)
+              (NativeRustcX64.Sym.lit 3))
+            (NativeRustcX64.Sym.bin
+              (NativeRustcX64.BinOp.mul)
+              (Width.W64)
+              (NativeRustcX64.Sym.bin
+                (NativeRustcX64.BinOp.shl)
+                (Width.W64)
+                (NativeRustcX64.Sym.load 3 584 8)
+                (NativeRustcX64.Sym.lit 3))
+              (NativeRustcX64.Sym.lit 2)))
+          (NativeRustcX64.Sym.lit 24)),
+      false),
+     (NativeRustcX64.SBool.cmp
+        (NativeRustcX64.CmpOp.eq)
+        (Width.W64)
+        (NativeRustcX64.Sym.bin
+          (NativeRustcX64.BinOp.and)
+          (Width.W64)
+          (NativeRustcX64.Sym.load 3 584 8)
+          (NativeRustcX64.Sym.load 3 584 8))
+        (NativeRustcX64.Sym.lit 0),
+      false),
+     (NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W8)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.and)
+            (Width.W8)
+            (NativeRustcX64.Sym.un
+              (NativeRustcX64.UnOp.zext (Width.W8))
+              (Width.W32)
+              (NativeRustcX64.Sym.load 3 540 1))
+            (NativeRustcX64.Sym.un
+              (NativeRustcX64.UnOp.zext (Width.W8))
+              (Width.W32)
+              (NativeRustcX64.Sym.load 3 540 1)))
+          (NativeRustcX64.Sym.lit 0)),
+      false),
+     (NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W64)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.and)
+            (Width.W64)
+            (NativeRustcX64.Sym.bin
+              (NativeRustcX64.BinOp.shl)
+              (Width.W64)
+              (NativeRustcX64.Sym.load 2 0 8)
+              (NativeRustcX64.Sym.lit 1))
+            (NativeRustcX64.Sym.bin
+              (NativeRustcX64.BinOp.shl)
+              (Width.W64)
+              (NativeRustcX64.Sym.load 2 0 8)
+              (NativeRustcX64.Sym.lit 1)))
+          (NativeRustcX64.Sym.lit 0)),
+      false),
+     (NativeRustcX64.SBool.cmp
+        (NativeRustcX64.CmpOp.eq)
+        (Width.W32)
+        (NativeRustcX64.Sym.lit 0)
+        (NativeRustcX64.Sym.load 3 536 4),
+      true),
+     (NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W32)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.and)
+            (Width.W32)
+            (NativeRustcX64.Sym.load 1 8 4)
+            (NativeRustcX64.Sym.load 1 8 4))
+          (NativeRustcX64.Sym.lit 0)),
+      false)]
+  S := kecLock.S4
+  stop := NativeRustcX64.Sym.Stop.at 63
+
+abbrev kecLock.L6 : Leaf where
+  conds :=
+    [(NativeRustcX64.SBool.cmp
+        (NativeRustcX64.CmpOp.eq)
+        (Width.W32)
+        (NativeRustcX64.Sym.lit 0)
+        (NativeRustcX64.Sym.load 3 536 4),
+      false),
+     (NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W32)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.and)
+            (Width.W32)
+            (NativeRustcX64.Sym.load 1 8 4)
+            (NativeRustcX64.Sym.load 1 8 4))
+          (NativeRustcX64.Sym.lit 0)),
+      false)]
+  S := kecLock.S5
+  stop := NativeRustcX64.Sym.Stop.out ".LRowSetAppend_625"
+
 /-- The dispatch lock and the job's words. Leaf 0. -/
 def Tbl.lock0 : Tbl → Leaf
-  | .xor => noLeaf
+  | .xor => xorLock.L0
   | .mul => mulLock.L0
   | .set => setLock.L0
   | .deref => derefLock.L0
   | .jump => jumpLock.L0
-  | .kec => noLeaf
+  | .kec => kecLock.L0
 
 /-- The dispatch lock and the job's words. Leaf 1. -/
 def Tbl.lock1 : Tbl → Leaf
-  | .xor => noLeaf
+  | .xor => xorLock.L1
   | .mul => mulLock.L1
   | .set => setLock.L1
   | .deref => derefLock.L1
   | .jump => jumpLock.L1
-  | .kec => noLeaf
+  | .kec => kecLock.L1
 
 /-- The dispatch lock and the job's words. Leaf 2. -/
 def Tbl.lock2 : Tbl → Leaf
-  | .xor => noLeaf
+  | .xor => xorLock.L2
   | .mul => mulLock.L2
   | .set => setLock.L2
   | .deref => derefLock.L2
   | .jump => jumpLock.L2
-  | .kec => noLeaf
+  | .kec => kecLock.L2
 
 /-- The dispatch lock and the job's words. Leaf 3. -/
 def Tbl.lock3 : Tbl → Leaf
-  | .xor => noLeaf
+  | .xor => xorLock.L3
   | .mul => mulLock.L3
   | .set => setLock.L3
   | .deref => derefLock.L3
   | .jump => jumpLock.L3
-  | .kec => noLeaf
+  | .kec => kecLock.L3
 
 /-- The dispatch lock and the job's words. Leaf 4. -/
 def Tbl.lock4 : Tbl → Leaf
-  | .xor => noLeaf
+  | .xor => xorLock.L4
   | .mul => mulLock.L4
   | .set => setLock.L4
   | .deref => derefLock.L4
   | .jump => jumpLock.L4
-  | .kec => noLeaf
+  | .kec => kecLock.L4
 
 /-- The dispatch lock and the job's words. Leaf 5. -/
 def Tbl.lock5 : Tbl → Leaf
-  | .xor => noLeaf
+  | .xor => xorLock.L5
   | .mul => mulLock.L5
   | .set => setLock.L5
   | .deref => derefLock.L5
   | .jump => jumpLock.L5
-  | .kec => noLeaf
+  | .kec => kecLock.L5
 
 /-- The dispatch lock and the job's words. Leaf 6. -/
 def Tbl.lock6 : Tbl → Leaf
-  | .xor => noLeaf
+  | .xor => xorLock.L6
   | .mul => mulLock.L6
   | .set => setLock.L6
   | .deref => derefLock.L6
   | .jump => jumpLock.L6
-  | .kec => noLeaf
+  | .kec => kecLock.L6
 
 /-- The dispatch lock and the job's words. -/
 def Tbl.lock (t : Tbl) : List Leaf := [t.lock0, t.lock1, t.lock2, t.lock3, t.lock4, t.lock5, t.lock6]
+
+abbrev xorCall.S0 : SState :=
+  { regs := [some (NativeRustcX64.Sym.reg (Reg64.rax)),
+               some (NativeRustcX64.Sym.load 0 16 8),
+               some (NativeRustcX64.Sym.reg (Reg64.rcx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rsi)),
+               some (NativeRustcX64.Sym.reg (Reg64.r13)),
+               some (NativeRustcX64.Sym.ptr 0 0),
+               some (NativeRustcX64.Sym.reg (Reg64.rbp)),
+               some (NativeRustcX64.Sym.reg (Reg64.r8)),
+               some (NativeRustcX64.Sym.reg (Reg64.r9)),
+               some (NativeRustcX64.Sym.reg (Reg64.r10)),
+               some (NativeRustcX64.Sym.reg (Reg64.r11)),
+               some (NativeRustcX64.Sym.reg (Reg64.r12)),
+               some (NativeRustcX64.Sym.reg (Reg64.r13)),
+               some (NativeRustcX64.Sym.reg (Reg64.r14)),
+               some (NativeRustcX64.Sym.reg (Reg64.r15))],
+      flags := { cf := some (NativeRustcX64.SBool.flagCF),
+                 zf := some (NativeRustcX64.SBool.flagZF),
+                 sf := some (NativeRustcX64.SBool.flagSF),
+                 of := some (NativeRustcX64.SBool.flagOF) },
+      mem := [{ r := 0, off := 0, n := 8, v := NativeRustcX64.Sym.retAddr }],
+      regions := [176],
+      labels := [],
+      bounds := [],
+      aliases := [],
+      known := [],
+      roRegions := [],
+      vregs := [] }
+
+abbrev xorCall.L0 : Leaf where
+  conds :=
+    []
+  S := xorCall.S0
+  stop := NativeRustcX64.Sym.Stop.call "_RNvCsbEINLP2WzYj_8parallel5drain" 70
 
 abbrev mulCall.S0 : SState :=
   { regs := [some (NativeRustcX64.Sym.reg (Reg64.rax)),
@@ -5231,17 +7867,93 @@ abbrev jumpCall.L0 : Leaf where
   S := jumpCall.S0
   stop := NativeRustcX64.Sym.Stop.call "_RNvCsbEINLP2WzYj_8parallel5drain" 66
 
+abbrev kecCall.S0 : SState :=
+  { regs := [some (NativeRustcX64.Sym.reg (Reg64.rax)),
+               some (NativeRustcX64.Sym.reg (Reg64.rbx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rcx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rsi)),
+               some (NativeRustcX64.Sym.reg (Reg64.r12)),
+               some (NativeRustcX64.Sym.ptr 0 0),
+               some (NativeRustcX64.Sym.reg (Reg64.rbp)),
+               some (NativeRustcX64.Sym.reg (Reg64.r8)),
+               some (NativeRustcX64.Sym.reg (Reg64.r9)),
+               some (NativeRustcX64.Sym.reg (Reg64.r10)),
+               some (NativeRustcX64.Sym.reg (Reg64.r11)),
+               some (NativeRustcX64.Sym.reg (Reg64.r12)),
+               some (NativeRustcX64.Sym.lit 9223372036854775808),
+               some (NativeRustcX64.Sym.reg (Reg64.r14)),
+               some (NativeRustcX64.Sym.reg (Reg64.r15))],
+      flags := { cf := some (NativeRustcX64.SBool.flagCF),
+                 zf := some (NativeRustcX64.SBool.flagZF),
+                 sf := some (NativeRustcX64.SBool.flagSF),
+                 of := some (NativeRustcX64.SBool.flagOF) },
+      mem := [{ r := 0, off := 0, n := 8, v := NativeRustcX64.Sym.retAddr }],
+      regions := [176],
+      labels := [],
+      bounds := [],
+      aliases := [],
+      known := [],
+      roRegions := [],
+      vregs := [] }
+
+abbrev kecCall.L0 : Leaf where
+  conds :=
+    []
+  S := kecCall.S0
+  stop := NativeRustcX64.Sym.Stop.call "_RNvCsbEINLP2WzYj_8parallel5drain" 68
+
 /-- `drain`'s call. Leaf 0. -/
 def Tbl.call0 : Tbl → Leaf
-  | .xor => noLeaf
+  | .xor => xorCall.L0
   | .mul => mulCall.L0
   | .set => setCall.L0
   | .deref => derefCall.L0
   | .jump => jumpCall.L0
-  | .kec => noLeaf
+  | .kec => kecCall.L0
 
 /-- `drain`'s call. -/
 def Tbl.call (t : Tbl) : List Leaf := [t.call0]
+
+abbrev xorWset.S0 : SState :=
+  { regs := [some (NativeRustcX64.Sym.reg (Reg64.rax)),
+               some (NativeRustcX64.Sym.bin
+                 (NativeRustcX64.BinOp.add)
+                 (Width.W64)
+                 (NativeRustcX64.Sym.lit 18446744073709551592)
+                 (NativeRustcX64.Sym.reg (Reg64.rbx))),
+               some (NativeRustcX64.Sym.reg (Reg64.rcx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rsi)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdi)),
+               some (NativeRustcX64.Sym.reg (Reg64.rsp)),
+               some (NativeRustcX64.Sym.reg (Reg64.rbp)),
+               some (NativeRustcX64.Sym.reg (Reg64.r8)),
+               some (NativeRustcX64.Sym.reg (Reg64.r9)),
+               some (NativeRustcX64.Sym.reg (Reg64.r10)),
+               some (NativeRustcX64.Sym.reg (Reg64.r11)),
+               some (NativeRustcX64.Sym.lit 0),
+               some (NativeRustcX64.Sym.ptr 0 0),
+               some (NativeRustcX64.Sym.load 0 576 8),
+               some (NativeRustcX64.Sym.load 1 0 8)],
+      flags := { cf := some (NativeRustcX64.SBool.lit false),
+                 zf := some (NativeRustcX64.SBool.lit true),
+                 sf := some (NativeRustcX64.SBool.lit false),
+                 of := some (NativeRustcX64.SBool.lit false) },
+      mem := [],
+      regions := [640, 8],
+      labels := [("syscall@GOTPCREL", 1)],
+      bounds := [],
+      aliases := [],
+      known := [],
+      roRegions := [0, 1],
+      vregs := [] }
+
+abbrev xorWset.L0 : Leaf where
+  conds :=
+    []
+  S := xorWset.S0
+  stop := NativeRustcX64.Sym.Stop.at 11
 
 abbrev mulWset.S0 : SState :=
   { regs := [some (NativeRustcX64.Sym.reg (Reg64.rax)),
@@ -5403,17 +8115,436 @@ abbrev jumpWset.L0 : Leaf where
   S := jumpWset.S0
   stop := NativeRustcX64.Sym.Stop.at 11
 
+abbrev kecWset.S0 : SState :=
+  { regs := [some (NativeRustcX64.Sym.reg (Reg64.rax)),
+               some (NativeRustcX64.Sym.reg (Reg64.rbx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rcx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rsi)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdi)),
+               some (NativeRustcX64.Sym.reg (Reg64.rsp)),
+               some (NativeRustcX64.Sym.lit 0),
+               some (NativeRustcX64.Sym.reg (Reg64.r8)),
+               some (NativeRustcX64.Sym.reg (Reg64.r9)),
+               some (NativeRustcX64.Sym.reg (Reg64.r10)),
+               some (NativeRustcX64.Sym.reg (Reg64.r11)),
+               some (NativeRustcX64.Sym.ptr 0 0),
+               some (NativeRustcX64.Sym.load 1 0 8),
+               some (NativeRustcX64.Sym.bin
+                 (NativeRustcX64.BinOp.add)
+                 (Width.W64)
+                 (NativeRustcX64.Sym.lit 18446744073709551592)
+                 (NativeRustcX64.Sym.reg (Reg64.r14))),
+               some (NativeRustcX64.Sym.load 0 576 8)],
+      flags := { cf := some (NativeRustcX64.SBool.lit false),
+                 zf := some (NativeRustcX64.SBool.lit true),
+                 sf := some (NativeRustcX64.SBool.lit false),
+                 of := some (NativeRustcX64.SBool.lit false) },
+      mem := [],
+      regions := [640, 8],
+      labels := [("syscall@GOTPCREL", 1)],
+      bounds := [],
+      aliases := [],
+      known := [],
+      roRegions := [0, 1],
+      vregs := [] }
+
+abbrev kecWset.L0 : Leaf where
+  conds :=
+    []
+  S := kecWset.S0
+  stop := NativeRustcX64.Sym.Stop.at 11
+
 /-- The wake loop's setup. Leaf 0. -/
 def Tbl.wset0 : Tbl → Leaf
-  | .xor => noLeaf
+  | .xor => xorWset.L0
   | .mul => mulWset.L0
   | .set => setWset.L0
   | .deref => derefWset.L0
   | .jump => jumpWset.L0
-  | .kec => noLeaf
+  | .kec => kecWset.L0
 
 /-- The wake loop's setup. -/
 def Tbl.wset (t : Tbl) : List Leaf := [t.wset0]
+
+abbrev xorWake.S0 : SState :=
+  { regs := [some (NativeRustcX64.Sym.un
+                 (NativeRustcX64.UnOp.zext (Width.W8))
+                 (Width.W32)
+                 (NativeRustcX64.Sym.load 0 16 1)),
+               some (NativeRustcX64.Sym.reg (Reg64.rbx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rcx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rsi)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdi)),
+               some (NativeRustcX64.Sym.reg (Reg64.rsp)),
+               some (NativeRustcX64.Sym.reg (Reg64.rbp)),
+               some (NativeRustcX64.Sym.reg (Reg64.r8)),
+               some (NativeRustcX64.Sym.reg (Reg64.r9)),
+               some (NativeRustcX64.Sym.reg (Reg64.r10)),
+               some (NativeRustcX64.Sym.reg (Reg64.r11)),
+               some (NativeRustcX64.Sym.bin
+                 (NativeRustcX64.BinOp.add)
+                 (Width.W64)
+                 (NativeRustcX64.Sym.lit 24)
+                 (NativeRustcX64.Sym.reg (Reg64.r12))),
+               some (NativeRustcX64.Sym.reg (Reg64.r13)),
+               some (NativeRustcX64.Sym.reg (Reg64.r14)),
+               some (NativeRustcX64.Sym.reg (Reg64.r15))],
+      flags := { cf := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.ult)
+                         (Width.W64)
+                         (NativeRustcX64.Sym.reg (Reg64.rbx))
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.add)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.lit 24)
+                           (NativeRustcX64.Sym.reg (Reg64.r12)))),
+                 zf := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.eq)
+                         (Width.W64)
+                         (NativeRustcX64.Sym.reg (Reg64.rbx))
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.add)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.lit 24)
+                           (NativeRustcX64.Sym.reg (Reg64.r12)))),
+                 sf := some (NativeRustcX64.SBool.msb
+                         (Width.W64)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.sub)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.reg (Reg64.rbx))
+                           (NativeRustcX64.Sym.bin
+                             (NativeRustcX64.BinOp.add)
+                             (Width.W64)
+                             (NativeRustcX64.Sym.lit 24)
+                             (NativeRustcX64.Sym.reg (Reg64.r12))))),
+                 of := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.subV)
+                         (Width.W64)
+                         (NativeRustcX64.Sym.reg (Reg64.rbx))
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.add)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.lit 24)
+                           (NativeRustcX64.Sym.reg (Reg64.r12)))) },
+      mem := [],
+      regions := [24],
+      labels := [],
+      bounds := [],
+      aliases := [(NativeRustcX64.Sym.bin
+                     (NativeRustcX64.BinOp.add)
+                     (Width.W64)
+                     (NativeRustcX64.Sym.reg (Reg64.r14))
+                     (NativeRustcX64.Sym.reg (Reg64.r12)),
+                   0,
+                   -24)],
+      known := [],
+      roRegions := [0],
+      vregs := [] }
+
+abbrev xorWake.S1 : SState :=
+  { regs := [some (NativeRustcX64.Sym.load 0 8 4),
+               some (NativeRustcX64.Sym.reg (Reg64.rbx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rcx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rsi)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdi)),
+               some (NativeRustcX64.Sym.reg (Reg64.rsp)),
+               some (NativeRustcX64.Sym.reg (Reg64.rbp)),
+               some (NativeRustcX64.Sym.reg (Reg64.r8)),
+               some (NativeRustcX64.Sym.reg (Reg64.r9)),
+               some (NativeRustcX64.Sym.reg (Reg64.r10)),
+               some (NativeRustcX64.Sym.reg (Reg64.r11)),
+               some (NativeRustcX64.Sym.bin
+                 (NativeRustcX64.BinOp.add)
+                 (Width.W64)
+                 (NativeRustcX64.Sym.lit 24)
+                 (NativeRustcX64.Sym.reg (Reg64.r12))),
+               some (NativeRustcX64.Sym.reg (Reg64.r13)),
+               some (NativeRustcX64.Sym.reg (Reg64.r14)),
+               some (NativeRustcX64.Sym.reg (Reg64.r15))],
+      flags := { cf := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.ult)
+                         (Width.W64)
+                         (NativeRustcX64.Sym.reg (Reg64.rbx))
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.add)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.lit 24)
+                           (NativeRustcX64.Sym.reg (Reg64.r12)))),
+                 zf := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.eq)
+                         (Width.W64)
+                         (NativeRustcX64.Sym.reg (Reg64.rbx))
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.add)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.lit 24)
+                           (NativeRustcX64.Sym.reg (Reg64.r12)))),
+                 sf := some (NativeRustcX64.SBool.msb
+                         (Width.W64)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.sub)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.reg (Reg64.rbx))
+                           (NativeRustcX64.Sym.bin
+                             (NativeRustcX64.BinOp.add)
+                             (Width.W64)
+                             (NativeRustcX64.Sym.lit 24)
+                             (NativeRustcX64.Sym.reg (Reg64.r12))))),
+                 of := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.subV)
+                         (Width.W64)
+                         (NativeRustcX64.Sym.reg (Reg64.rbx))
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.add)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.lit 24)
+                           (NativeRustcX64.Sym.reg (Reg64.r12)))) },
+      mem := [],
+      regions := [24],
+      labels := [],
+      bounds := [],
+      aliases := [(NativeRustcX64.Sym.bin
+                     (NativeRustcX64.BinOp.add)
+                     (Width.W64)
+                     (NativeRustcX64.Sym.reg (Reg64.r14))
+                     (NativeRustcX64.Sym.reg (Reg64.r12)),
+                   0,
+                   -24)],
+      known := [],
+      roRegions := [0],
+      vregs := [] }
+
+abbrev xorWake.S2 : SState :=
+  { regs := [some (NativeRustcX64.Sym.load 0 8 4),
+               some (NativeRustcX64.Sym.reg (Reg64.rbx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rcx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rsi)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdi)),
+               some (NativeRustcX64.Sym.reg (Reg64.rsp)),
+               some (NativeRustcX64.Sym.reg (Reg64.rbp)),
+               some (NativeRustcX64.Sym.reg (Reg64.r8)),
+               some (NativeRustcX64.Sym.reg (Reg64.r9)),
+               some (NativeRustcX64.Sym.reg (Reg64.r10)),
+               some (NativeRustcX64.Sym.reg (Reg64.r11)),
+               some (NativeRustcX64.Sym.reg (Reg64.r12)),
+               some (NativeRustcX64.Sym.reg (Reg64.r13)),
+               some (NativeRustcX64.Sym.reg (Reg64.r14)),
+               some (NativeRustcX64.Sym.reg (Reg64.r15))],
+      flags := { cf := some (NativeRustcX64.SBool.lit false),
+                 zf := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.eq)
+                         (Width.W32)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.and)
+                           (Width.W32)
+                           (NativeRustcX64.Sym.load 0 8 4)
+                           (NativeRustcX64.Sym.load 0 8 4))
+                         (NativeRustcX64.Sym.lit 0)),
+                 sf := some (NativeRustcX64.SBool.msb
+                         (Width.W32)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.and)
+                           (Width.W32)
+                           (NativeRustcX64.Sym.load 0 8 4)
+                           (NativeRustcX64.Sym.load 0 8 4))),
+                 of := some (NativeRustcX64.SBool.lit false) },
+      mem := [],
+      regions := [24],
+      labels := [],
+      bounds := [],
+      aliases := [(NativeRustcX64.Sym.bin
+                     (NativeRustcX64.BinOp.add)
+                     (Width.W64)
+                     (NativeRustcX64.Sym.reg (Reg64.r14))
+                     (NativeRustcX64.Sym.reg (Reg64.r12)),
+                   0,
+                   -24)],
+      known := [],
+      roRegions := [0],
+      vregs := [] }
+
+abbrev xorWake.L0 : Leaf where
+  conds :=
+    [(NativeRustcX64.SBool.cmp
+        (NativeRustcX64.CmpOp.eq)
+        (Width.W64)
+        (NativeRustcX64.Sym.reg (Reg64.rbx))
+        (NativeRustcX64.Sym.bin
+          (NativeRustcX64.BinOp.add)
+          (Width.W64)
+          (NativeRustcX64.Sym.lit 24)
+          (NativeRustcX64.Sym.reg (Reg64.r12))),
+      true),
+     (NativeRustcX64.SBool.cmp
+        (NativeRustcX64.CmpOp.eq)
+        (Width.W8)
+        (NativeRustcX64.Sym.bin
+          (NativeRustcX64.BinOp.and)
+          (Width.W8)
+          (NativeRustcX64.Sym.un
+            (NativeRustcX64.UnOp.zext (Width.W8))
+            (Width.W32)
+            (NativeRustcX64.Sym.load 0 16 1))
+          (NativeRustcX64.Sym.un
+            (NativeRustcX64.UnOp.zext (Width.W8))
+            (Width.W32)
+            (NativeRustcX64.Sym.load 0 16 1)))
+        (NativeRustcX64.Sym.lit 0),
+      true)]
+  S := xorWake.S0
+  stop := NativeRustcX64.Sym.Stop.out ".LRowSetAppend_50"
+
+abbrev xorWake.L1 : Leaf where
+  conds :=
+    [(NativeRustcX64.SBool.cmp
+        (NativeRustcX64.CmpOp.eq)
+        (Width.W64)
+        (NativeRustcX64.Sym.reg (Reg64.rbx))
+        (NativeRustcX64.Sym.bin
+          (NativeRustcX64.BinOp.add)
+          (Width.W64)
+          (NativeRustcX64.Sym.lit 24)
+          (NativeRustcX64.Sym.reg (Reg64.r12))),
+      false),
+     (NativeRustcX64.SBool.cmp
+        (NativeRustcX64.CmpOp.eq)
+        (Width.W8)
+        (NativeRustcX64.Sym.bin
+          (NativeRustcX64.BinOp.and)
+          (Width.W8)
+          (NativeRustcX64.Sym.un
+            (NativeRustcX64.UnOp.zext (Width.W8))
+            (Width.W32)
+            (NativeRustcX64.Sym.load 0 16 1))
+          (NativeRustcX64.Sym.un
+            (NativeRustcX64.UnOp.zext (Width.W8))
+            (Width.W32)
+            (NativeRustcX64.Sym.load 0 16 1)))
+        (NativeRustcX64.Sym.lit 0),
+      true)]
+  S := xorWake.S0
+  stop := NativeRustcX64.Sym.Stop.at 11
+
+abbrev xorWake.L2 : Leaf where
+  conds :=
+    [(NativeRustcX64.SBool.cmp
+        (NativeRustcX64.CmpOp.eq)
+        (Width.W64)
+        (NativeRustcX64.Sym.reg (Reg64.rbx))
+        (NativeRustcX64.Sym.bin
+          (NativeRustcX64.BinOp.add)
+          (Width.W64)
+          (NativeRustcX64.Sym.lit 24)
+          (NativeRustcX64.Sym.reg (Reg64.r12))),
+      true),
+     (NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W32)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.and)
+            (Width.W32)
+            (NativeRustcX64.Sym.load 0 8 4)
+            (NativeRustcX64.Sym.load 0 8 4))
+          (NativeRustcX64.Sym.lit 0)),
+      true),
+     (NativeRustcX64.SBool.cmp
+        (NativeRustcX64.CmpOp.eq)
+        (Width.W8)
+        (NativeRustcX64.Sym.bin
+          (NativeRustcX64.BinOp.and)
+          (Width.W8)
+          (NativeRustcX64.Sym.un
+            (NativeRustcX64.UnOp.zext (Width.W8))
+            (Width.W32)
+            (NativeRustcX64.Sym.load 0 16 1))
+          (NativeRustcX64.Sym.un
+            (NativeRustcX64.UnOp.zext (Width.W8))
+            (Width.W32)
+            (NativeRustcX64.Sym.load 0 16 1)))
+        (NativeRustcX64.Sym.lit 0),
+      false)]
+  S := xorWake.S1
+  stop := NativeRustcX64.Sym.Stop.out ".LRowSetAppend_50"
+
+abbrev xorWake.L3 : Leaf where
+  conds :=
+    [(NativeRustcX64.SBool.cmp
+        (NativeRustcX64.CmpOp.eq)
+        (Width.W64)
+        (NativeRustcX64.Sym.reg (Reg64.rbx))
+        (NativeRustcX64.Sym.bin
+          (NativeRustcX64.BinOp.add)
+          (Width.W64)
+          (NativeRustcX64.Sym.lit 24)
+          (NativeRustcX64.Sym.reg (Reg64.r12))),
+      false),
+     (NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W32)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.and)
+            (Width.W32)
+            (NativeRustcX64.Sym.load 0 8 4)
+            (NativeRustcX64.Sym.load 0 8 4))
+          (NativeRustcX64.Sym.lit 0)),
+      true),
+     (NativeRustcX64.SBool.cmp
+        (NativeRustcX64.CmpOp.eq)
+        (Width.W8)
+        (NativeRustcX64.Sym.bin
+          (NativeRustcX64.BinOp.and)
+          (Width.W8)
+          (NativeRustcX64.Sym.un
+            (NativeRustcX64.UnOp.zext (Width.W8))
+            (Width.W32)
+            (NativeRustcX64.Sym.load 0 16 1))
+          (NativeRustcX64.Sym.un
+            (NativeRustcX64.UnOp.zext (Width.W8))
+            (Width.W32)
+            (NativeRustcX64.Sym.load 0 16 1)))
+        (NativeRustcX64.Sym.lit 0),
+      false)]
+  S := xorWake.S1
+  stop := NativeRustcX64.Sym.Stop.at 11
+
+abbrev xorWake.L4 : Leaf where
+  conds :=
+    [(NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W32)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.and)
+            (Width.W32)
+            (NativeRustcX64.Sym.load 0 8 4)
+            (NativeRustcX64.Sym.load 0 8 4))
+          (NativeRustcX64.Sym.lit 0)),
+      false),
+     (NativeRustcX64.SBool.cmp
+        (NativeRustcX64.CmpOp.eq)
+        (Width.W8)
+        (NativeRustcX64.Sym.bin
+          (NativeRustcX64.BinOp.and)
+          (Width.W8)
+          (NativeRustcX64.Sym.un
+            (NativeRustcX64.UnOp.zext (Width.W8))
+            (Width.W32)
+            (NativeRustcX64.Sym.load 0 16 1))
+          (NativeRustcX64.Sym.un
+            (NativeRustcX64.UnOp.zext (Width.W8))
+            (Width.W32)
+            (NativeRustcX64.Sym.load 0 16 1)))
+        (NativeRustcX64.Sym.lit 0),
+      false)]
+  S := xorWake.S2
+  stop := NativeRustcX64.Sym.Stop.at 18
 
 abbrev mulWake.S0 : SState :=
   { regs := [some (NativeRustcX64.Sym.un
@@ -6931,53 +10062,605 @@ abbrev jumpWake.L4 : Leaf where
   S := jumpWake.S2
   stop := NativeRustcX64.Sym.Stop.at 18
 
+abbrev kecWake.S0 : SState :=
+  { regs := [some (NativeRustcX64.Sym.un
+                 (NativeRustcX64.UnOp.zext (Width.W8))
+                 (Width.W32)
+                 (NativeRustcX64.Sym.load 0 16 1)),
+               some (NativeRustcX64.Sym.reg (Reg64.rbx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rcx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rsi)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdi)),
+               some (NativeRustcX64.Sym.reg (Reg64.rsp)),
+               some (NativeRustcX64.Sym.bin
+                 (NativeRustcX64.BinOp.add)
+                 (Width.W64)
+                 (NativeRustcX64.Sym.lit 24)
+                 (NativeRustcX64.Sym.reg (Reg64.rbp))),
+               some (NativeRustcX64.Sym.reg (Reg64.r8)),
+               some (NativeRustcX64.Sym.reg (Reg64.r9)),
+               some (NativeRustcX64.Sym.reg (Reg64.r10)),
+               some (NativeRustcX64.Sym.reg (Reg64.r11)),
+               some (NativeRustcX64.Sym.reg (Reg64.r12)),
+               some (NativeRustcX64.Sym.reg (Reg64.r13)),
+               some (NativeRustcX64.Sym.reg (Reg64.r14)),
+               some (NativeRustcX64.Sym.reg (Reg64.r15))],
+      flags := { cf := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.ult)
+                         (Width.W64)
+                         (NativeRustcX64.Sym.reg (Reg64.r14))
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.add)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.lit 24)
+                           (NativeRustcX64.Sym.reg (Reg64.rbp)))),
+                 zf := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.eq)
+                         (Width.W64)
+                         (NativeRustcX64.Sym.reg (Reg64.r14))
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.add)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.lit 24)
+                           (NativeRustcX64.Sym.reg (Reg64.rbp)))),
+                 sf := some (NativeRustcX64.SBool.msb
+                         (Width.W64)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.sub)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.reg (Reg64.r14))
+                           (NativeRustcX64.Sym.bin
+                             (NativeRustcX64.BinOp.add)
+                             (Width.W64)
+                             (NativeRustcX64.Sym.lit 24)
+                             (NativeRustcX64.Sym.reg (Reg64.rbp))))),
+                 of := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.subV)
+                         (Width.W64)
+                         (NativeRustcX64.Sym.reg (Reg64.r14))
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.add)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.lit 24)
+                           (NativeRustcX64.Sym.reg (Reg64.rbp)))) },
+      mem := [],
+      regions := [24],
+      labels := [],
+      bounds := [],
+      aliases := [(NativeRustcX64.Sym.bin
+                     (NativeRustcX64.BinOp.add)
+                     (Width.W64)
+                     (NativeRustcX64.Sym.reg (Reg64.r15))
+                     (NativeRustcX64.Sym.reg (Reg64.rbp)),
+                   0,
+                   -24)],
+      known := [],
+      roRegions := [0],
+      vregs := [] }
+
+abbrev kecWake.S1 : SState :=
+  { regs := [some (NativeRustcX64.Sym.load 0 8 4),
+               some (NativeRustcX64.Sym.reg (Reg64.rbx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rcx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rsi)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdi)),
+               some (NativeRustcX64.Sym.reg (Reg64.rsp)),
+               some (NativeRustcX64.Sym.bin
+                 (NativeRustcX64.BinOp.add)
+                 (Width.W64)
+                 (NativeRustcX64.Sym.lit 24)
+                 (NativeRustcX64.Sym.reg (Reg64.rbp))),
+               some (NativeRustcX64.Sym.reg (Reg64.r8)),
+               some (NativeRustcX64.Sym.reg (Reg64.r9)),
+               some (NativeRustcX64.Sym.reg (Reg64.r10)),
+               some (NativeRustcX64.Sym.reg (Reg64.r11)),
+               some (NativeRustcX64.Sym.reg (Reg64.r12)),
+               some (NativeRustcX64.Sym.reg (Reg64.r13)),
+               some (NativeRustcX64.Sym.reg (Reg64.r14)),
+               some (NativeRustcX64.Sym.reg (Reg64.r15))],
+      flags := { cf := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.ult)
+                         (Width.W64)
+                         (NativeRustcX64.Sym.reg (Reg64.r14))
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.add)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.lit 24)
+                           (NativeRustcX64.Sym.reg (Reg64.rbp)))),
+                 zf := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.eq)
+                         (Width.W64)
+                         (NativeRustcX64.Sym.reg (Reg64.r14))
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.add)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.lit 24)
+                           (NativeRustcX64.Sym.reg (Reg64.rbp)))),
+                 sf := some (NativeRustcX64.SBool.msb
+                         (Width.W64)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.sub)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.reg (Reg64.r14))
+                           (NativeRustcX64.Sym.bin
+                             (NativeRustcX64.BinOp.add)
+                             (Width.W64)
+                             (NativeRustcX64.Sym.lit 24)
+                             (NativeRustcX64.Sym.reg (Reg64.rbp))))),
+                 of := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.subV)
+                         (Width.W64)
+                         (NativeRustcX64.Sym.reg (Reg64.r14))
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.add)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.lit 24)
+                           (NativeRustcX64.Sym.reg (Reg64.rbp)))) },
+      mem := [],
+      regions := [24],
+      labels := [],
+      bounds := [],
+      aliases := [(NativeRustcX64.Sym.bin
+                     (NativeRustcX64.BinOp.add)
+                     (Width.W64)
+                     (NativeRustcX64.Sym.reg (Reg64.r15))
+                     (NativeRustcX64.Sym.reg (Reg64.rbp)),
+                   0,
+                   -24)],
+      known := [],
+      roRegions := [0],
+      vregs := [] }
+
+abbrev kecWake.S2 : SState :=
+  { regs := [some (NativeRustcX64.Sym.load 0 8 4),
+               some (NativeRustcX64.Sym.reg (Reg64.rbx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rcx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rsi)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdi)),
+               some (NativeRustcX64.Sym.reg (Reg64.rsp)),
+               some (NativeRustcX64.Sym.reg (Reg64.rbp)),
+               some (NativeRustcX64.Sym.reg (Reg64.r8)),
+               some (NativeRustcX64.Sym.reg (Reg64.r9)),
+               some (NativeRustcX64.Sym.reg (Reg64.r10)),
+               some (NativeRustcX64.Sym.reg (Reg64.r11)),
+               some (NativeRustcX64.Sym.reg (Reg64.r12)),
+               some (NativeRustcX64.Sym.reg (Reg64.r13)),
+               some (NativeRustcX64.Sym.reg (Reg64.r14)),
+               some (NativeRustcX64.Sym.reg (Reg64.r15))],
+      flags := { cf := some (NativeRustcX64.SBool.lit false),
+                 zf := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.eq)
+                         (Width.W32)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.and)
+                           (Width.W32)
+                           (NativeRustcX64.Sym.load 0 8 4)
+                           (NativeRustcX64.Sym.load 0 8 4))
+                         (NativeRustcX64.Sym.lit 0)),
+                 sf := some (NativeRustcX64.SBool.msb
+                         (Width.W32)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.and)
+                           (Width.W32)
+                           (NativeRustcX64.Sym.load 0 8 4)
+                           (NativeRustcX64.Sym.load 0 8 4))),
+                 of := some (NativeRustcX64.SBool.lit false) },
+      mem := [],
+      regions := [24],
+      labels := [],
+      bounds := [],
+      aliases := [(NativeRustcX64.Sym.bin
+                     (NativeRustcX64.BinOp.add)
+                     (Width.W64)
+                     (NativeRustcX64.Sym.reg (Reg64.r15))
+                     (NativeRustcX64.Sym.reg (Reg64.rbp)),
+                   0,
+                   -24)],
+      known := [],
+      roRegions := [0],
+      vregs := [] }
+
+abbrev kecWake.L0 : Leaf where
+  conds :=
+    [(NativeRustcX64.SBool.cmp
+        (NativeRustcX64.CmpOp.eq)
+        (Width.W64)
+        (NativeRustcX64.Sym.reg (Reg64.r14))
+        (NativeRustcX64.Sym.bin
+          (NativeRustcX64.BinOp.add)
+          (Width.W64)
+          (NativeRustcX64.Sym.lit 24)
+          (NativeRustcX64.Sym.reg (Reg64.rbp))),
+      true),
+     (NativeRustcX64.SBool.cmp
+        (NativeRustcX64.CmpOp.eq)
+        (Width.W8)
+        (NativeRustcX64.Sym.bin
+          (NativeRustcX64.BinOp.and)
+          (Width.W8)
+          (NativeRustcX64.Sym.un
+            (NativeRustcX64.UnOp.zext (Width.W8))
+            (Width.W32)
+            (NativeRustcX64.Sym.load 0 16 1))
+          (NativeRustcX64.Sym.un
+            (NativeRustcX64.UnOp.zext (Width.W8))
+            (Width.W32)
+            (NativeRustcX64.Sym.load 0 16 1)))
+        (NativeRustcX64.Sym.lit 0),
+      true)]
+  S := kecWake.S0
+  stop := NativeRustcX64.Sym.Stop.out ".LRowSetAppend_587"
+
+abbrev kecWake.L1 : Leaf where
+  conds :=
+    [(NativeRustcX64.SBool.cmp
+        (NativeRustcX64.CmpOp.eq)
+        (Width.W64)
+        (NativeRustcX64.Sym.reg (Reg64.r14))
+        (NativeRustcX64.Sym.bin
+          (NativeRustcX64.BinOp.add)
+          (Width.W64)
+          (NativeRustcX64.Sym.lit 24)
+          (NativeRustcX64.Sym.reg (Reg64.rbp))),
+      false),
+     (NativeRustcX64.SBool.cmp
+        (NativeRustcX64.CmpOp.eq)
+        (Width.W8)
+        (NativeRustcX64.Sym.bin
+          (NativeRustcX64.BinOp.and)
+          (Width.W8)
+          (NativeRustcX64.Sym.un
+            (NativeRustcX64.UnOp.zext (Width.W8))
+            (Width.W32)
+            (NativeRustcX64.Sym.load 0 16 1))
+          (NativeRustcX64.Sym.un
+            (NativeRustcX64.UnOp.zext (Width.W8))
+            (Width.W32)
+            (NativeRustcX64.Sym.load 0 16 1)))
+        (NativeRustcX64.Sym.lit 0),
+      true)]
+  S := kecWake.S0
+  stop := NativeRustcX64.Sym.Stop.at 11
+
+abbrev kecWake.L2 : Leaf where
+  conds :=
+    [(NativeRustcX64.SBool.cmp
+        (NativeRustcX64.CmpOp.eq)
+        (Width.W64)
+        (NativeRustcX64.Sym.reg (Reg64.r14))
+        (NativeRustcX64.Sym.bin
+          (NativeRustcX64.BinOp.add)
+          (Width.W64)
+          (NativeRustcX64.Sym.lit 24)
+          (NativeRustcX64.Sym.reg (Reg64.rbp))),
+      true),
+     (NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W32)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.and)
+            (Width.W32)
+            (NativeRustcX64.Sym.load 0 8 4)
+            (NativeRustcX64.Sym.load 0 8 4))
+          (NativeRustcX64.Sym.lit 0)),
+      true),
+     (NativeRustcX64.SBool.cmp
+        (NativeRustcX64.CmpOp.eq)
+        (Width.W8)
+        (NativeRustcX64.Sym.bin
+          (NativeRustcX64.BinOp.and)
+          (Width.W8)
+          (NativeRustcX64.Sym.un
+            (NativeRustcX64.UnOp.zext (Width.W8))
+            (Width.W32)
+            (NativeRustcX64.Sym.load 0 16 1))
+          (NativeRustcX64.Sym.un
+            (NativeRustcX64.UnOp.zext (Width.W8))
+            (Width.W32)
+            (NativeRustcX64.Sym.load 0 16 1)))
+        (NativeRustcX64.Sym.lit 0),
+      false)]
+  S := kecWake.S1
+  stop := NativeRustcX64.Sym.Stop.out ".LRowSetAppend_587"
+
+abbrev kecWake.L3 : Leaf where
+  conds :=
+    [(NativeRustcX64.SBool.cmp
+        (NativeRustcX64.CmpOp.eq)
+        (Width.W64)
+        (NativeRustcX64.Sym.reg (Reg64.r14))
+        (NativeRustcX64.Sym.bin
+          (NativeRustcX64.BinOp.add)
+          (Width.W64)
+          (NativeRustcX64.Sym.lit 24)
+          (NativeRustcX64.Sym.reg (Reg64.rbp))),
+      false),
+     (NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W32)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.and)
+            (Width.W32)
+            (NativeRustcX64.Sym.load 0 8 4)
+            (NativeRustcX64.Sym.load 0 8 4))
+          (NativeRustcX64.Sym.lit 0)),
+      true),
+     (NativeRustcX64.SBool.cmp
+        (NativeRustcX64.CmpOp.eq)
+        (Width.W8)
+        (NativeRustcX64.Sym.bin
+          (NativeRustcX64.BinOp.and)
+          (Width.W8)
+          (NativeRustcX64.Sym.un
+            (NativeRustcX64.UnOp.zext (Width.W8))
+            (Width.W32)
+            (NativeRustcX64.Sym.load 0 16 1))
+          (NativeRustcX64.Sym.un
+            (NativeRustcX64.UnOp.zext (Width.W8))
+            (Width.W32)
+            (NativeRustcX64.Sym.load 0 16 1)))
+        (NativeRustcX64.Sym.lit 0),
+      false)]
+  S := kecWake.S1
+  stop := NativeRustcX64.Sym.Stop.at 11
+
+abbrev kecWake.L4 : Leaf where
+  conds :=
+    [(NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W32)
+          (NativeRustcX64.Sym.bin
+            (NativeRustcX64.BinOp.and)
+            (Width.W32)
+            (NativeRustcX64.Sym.load 0 8 4)
+            (NativeRustcX64.Sym.load 0 8 4))
+          (NativeRustcX64.Sym.lit 0)),
+      false),
+     (NativeRustcX64.SBool.cmp
+        (NativeRustcX64.CmpOp.eq)
+        (Width.W8)
+        (NativeRustcX64.Sym.bin
+          (NativeRustcX64.BinOp.and)
+          (Width.W8)
+          (NativeRustcX64.Sym.un
+            (NativeRustcX64.UnOp.zext (Width.W8))
+            (Width.W32)
+            (NativeRustcX64.Sym.load 0 16 1))
+          (NativeRustcX64.Sym.un
+            (NativeRustcX64.UnOp.zext (Width.W8))
+            (Width.W32)
+            (NativeRustcX64.Sym.load 0 16 1)))
+        (NativeRustcX64.Sym.lit 0),
+      false)]
+  S := kecWake.S2
+  stop := NativeRustcX64.Sym.Stop.at 18
+
 /-- A worker's head. Leaf 0. -/
 def Tbl.wake0 : Tbl → Leaf
-  | .xor => noLeaf
+  | .xor => xorWake.L0
   | .mul => mulWake.L0
   | .set => setWake.L0
   | .deref => derefWake.L0
   | .jump => jumpWake.L0
-  | .kec => noLeaf
+  | .kec => kecWake.L0
 
 /-- A worker's head. Leaf 1. -/
 def Tbl.wake1 : Tbl → Leaf
-  | .xor => noLeaf
+  | .xor => xorWake.L1
   | .mul => mulWake.L1
   | .set => setWake.L1
   | .deref => derefWake.L1
   | .jump => jumpWake.L1
-  | .kec => noLeaf
+  | .kec => kecWake.L1
 
 /-- A worker's head. Leaf 2. -/
 def Tbl.wake2 : Tbl → Leaf
-  | .xor => noLeaf
+  | .xor => xorWake.L2
   | .mul => mulWake.L2
   | .set => setWake.L2
   | .deref => derefWake.L2
   | .jump => jumpWake.L2
-  | .kec => noLeaf
+  | .kec => kecWake.L2
 
 /-- A worker's head. Leaf 3. -/
 def Tbl.wake3 : Tbl → Leaf
-  | .xor => noLeaf
+  | .xor => xorWake.L3
   | .mul => mulWake.L3
   | .set => setWake.L3
   | .deref => derefWake.L3
   | .jump => jumpWake.L3
-  | .kec => noLeaf
+  | .kec => kecWake.L3
 
 /-- A worker's head. Leaf 4. -/
 def Tbl.wake4 : Tbl → Leaf
-  | .xor => noLeaf
+  | .xor => xorWake.L4
   | .mul => mulWake.L4
   | .set => setWake.L4
   | .deref => derefWake.L4
   | .jump => jumpWake.L4
-  | .kec => noLeaf
+  | .kec => kecWake.L4
 
 /-- A worker's head. -/
 def Tbl.wake (t : Tbl) : List Leaf := [t.wake0, t.wake1, t.wake2, t.wake3, t.wake4]
+
+abbrev xorPark.S0 : SState :=
+  { regs := [some (NativeRustcX64.Sym.load 2 0 4),
+               some (NativeRustcX64.Sym.reg (Reg64.rbx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rcx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdx)),
+               some (NativeRustcX64.Sym.load 1 0 8),
+               some (NativeRustcX64.Sym.reg (Reg64.rdi)),
+               some (NativeRustcX64.Sym.ptr 0 8),
+               some (NativeRustcX64.Sym.reg (Reg64.rbp)),
+               some (NativeRustcX64.Sym.reg (Reg64.r8)),
+               some (NativeRustcX64.Sym.reg (Reg64.r9)),
+               some (NativeRustcX64.Sym.reg (Reg64.r10)),
+               some (NativeRustcX64.Sym.reg (Reg64.r11)),
+               some (NativeRustcX64.Sym.bin
+                 (NativeRustcX64.BinOp.add)
+                 (Width.W64)
+                 (NativeRustcX64.Sym.lit 24)
+                 (NativeRustcX64.Sym.reg (Reg64.r12))),
+               some (NativeRustcX64.Sym.reg (Reg64.r13)),
+               some (NativeRustcX64.Sym.reg (Reg64.r14)),
+               some (NativeRustcX64.Sym.reg (Reg64.r15))],
+      flags := { cf := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.ult)
+                         (Width.W64)
+                         (NativeRustcX64.Sym.reg (Reg64.rbx))
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.add)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.lit 24)
+                           (NativeRustcX64.Sym.reg (Reg64.r12)))),
+                 zf := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.eq)
+                         (Width.W64)
+                         (NativeRustcX64.Sym.reg (Reg64.rbx))
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.add)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.lit 24)
+                           (NativeRustcX64.Sym.reg (Reg64.r12)))),
+                 sf := some (NativeRustcX64.SBool.msb
+                         (Width.W64)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.sub)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.reg (Reg64.rbx))
+                           (NativeRustcX64.Sym.bin
+                             (NativeRustcX64.BinOp.add)
+                             (Width.W64)
+                             (NativeRustcX64.Sym.lit 24)
+                             (NativeRustcX64.Sym.reg (Reg64.r12))))),
+                 of := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.subV)
+                         (Width.W64)
+                         (NativeRustcX64.Sym.reg (Reg64.rbx))
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.add)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.lit 24)
+                           (NativeRustcX64.Sym.reg (Reg64.r12)))) },
+      mem := [{ r := 2, off := 0, n := 4, v := NativeRustcX64.Sym.lit 1 }],
+      regions := [176, 24, 4],
+      labels := [],
+      bounds := [],
+      aliases := [(NativeRustcX64.Sym.bin
+                     (NativeRustcX64.BinOp.add)
+                     (Width.W64)
+                     (NativeRustcX64.Sym.reg (Reg64.r14))
+                     (NativeRustcX64.Sym.reg (Reg64.r12)),
+                   1,
+                   -24),
+                  (NativeRustcX64.Sym.load 1 0 8, 2, -40)],
+      known := [],
+      roRegions := [1],
+      vregs := [] }
+
+abbrev xorPark.S1 : SState :=
+  { regs := [some (NativeRustcX64.Sym.lit 0),
+               some (NativeRustcX64.Sym.reg (Reg64.rbx)),
+               some (NativeRustcX64.Sym.lit 1),
+               some (NativeRustcX64.Sym.lit 129),
+               some (NativeRustcX64.Sym.bin
+                 (NativeRustcX64.BinOp.add)
+                 (Width.W64)
+                 (NativeRustcX64.Sym.lit 40)
+                 (NativeRustcX64.Sym.load 1 0 8)),
+               some (NativeRustcX64.Sym.lit 202),
+               some (NativeRustcX64.Sym.ptr 0 0),
+               some (NativeRustcX64.Sym.reg (Reg64.rbp)),
+               some (NativeRustcX64.Sym.reg (Reg64.r8)),
+               some (NativeRustcX64.Sym.reg (Reg64.r9)),
+               some (NativeRustcX64.Sym.reg (Reg64.r10)),
+               some (NativeRustcX64.Sym.reg (Reg64.r11)),
+               some (NativeRustcX64.Sym.reg (Reg64.r12)),
+               some (NativeRustcX64.Sym.reg (Reg64.r13)),
+               some (NativeRustcX64.Sym.reg (Reg64.r14)),
+               some (NativeRustcX64.Sym.reg (Reg64.r15))],
+      flags := { cf := some (NativeRustcX64.SBool.lit false),
+                 zf := some (NativeRustcX64.SBool.lit true),
+                 sf := some (NativeRustcX64.SBool.lit false),
+                 of := some (NativeRustcX64.SBool.lit false) },
+      mem := [{ r := 0, off := 0, n := 8, v := NativeRustcX64.Sym.retAddr },
+              { r := 2, off := 0, n := 4, v := NativeRustcX64.Sym.lit 1 }],
+      regions := [176, 24, 4],
+      labels := [],
+      bounds := [],
+      aliases := [(NativeRustcX64.Sym.bin
+                     (NativeRustcX64.BinOp.add)
+                     (Width.W64)
+                     (NativeRustcX64.Sym.reg (Reg64.r14))
+                     (NativeRustcX64.Sym.reg (Reg64.r12)),
+                   1,
+                   -24),
+                  (NativeRustcX64.Sym.load 1 0 8, 2, -40)],
+      known := [],
+      roRegions := [1],
+      vregs := [] }
+
+abbrev xorPark.L0 : Leaf where
+  conds :=
+    [(NativeRustcX64.SBool.cmp
+        (NativeRustcX64.CmpOp.eq)
+        (Width.W64)
+        (NativeRustcX64.Sym.reg (Reg64.rbx))
+        (NativeRustcX64.Sym.bin
+          (NativeRustcX64.BinOp.add)
+          (Width.W64)
+          (NativeRustcX64.Sym.lit 24)
+          (NativeRustcX64.Sym.reg (Reg64.r12))),
+      true),
+     (NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W32)
+          (NativeRustcX64.Sym.load 2 0 4)
+          (NativeRustcX64.Sym.lit 18446744073709551615)),
+      true)]
+  S := xorPark.S0
+  stop := NativeRustcX64.Sym.Stop.out ".LRowSetAppend_50"
+
+abbrev xorPark.L1 : Leaf where
+  conds :=
+    [(NativeRustcX64.SBool.cmp
+        (NativeRustcX64.CmpOp.eq)
+        (Width.W64)
+        (NativeRustcX64.Sym.reg (Reg64.rbx))
+        (NativeRustcX64.Sym.bin
+          (NativeRustcX64.BinOp.add)
+          (Width.W64)
+          (NativeRustcX64.Sym.lit 24)
+          (NativeRustcX64.Sym.reg (Reg64.r12))),
+      false),
+     (NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W32)
+          (NativeRustcX64.Sym.load 2 0 4)
+          (NativeRustcX64.Sym.lit 18446744073709551615)),
+      true)]
+  S := xorPark.S0
+  stop := NativeRustcX64.Sym.Stop.at 11
+
+abbrev xorPark.L2 : Leaf where
+  conds :=
+    [(NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W32)
+          (NativeRustcX64.Sym.load 2 0 4)
+          (NativeRustcX64.Sym.lit 18446744073709551615)),
+      false)]
+  S := xorPark.S1
+  stop := NativeRustcX64.Sym.Stop.callAt (NativeRustcX64.Sym.reg (Reg64.r15)) 30
 
 abbrev mulPark.S0 : SState :=
   { regs := [some (NativeRustcX64.Sym.load 2 0 4),
@@ -7671,35 +11354,306 @@ abbrev jumpPark.L2 : Leaf where
   S := jumpPark.S1
   stop := NativeRustcX64.Sym.Stop.callAt (NativeRustcX64.Sym.reg (Reg64.r15)) 30
 
+abbrev kecPark.S0 : SState :=
+  { regs := [some (NativeRustcX64.Sym.load 2 0 4),
+               some (NativeRustcX64.Sym.reg (Reg64.rbx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rcx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdx)),
+               some (NativeRustcX64.Sym.load 1 0 8),
+               some (NativeRustcX64.Sym.reg (Reg64.rdi)),
+               some (NativeRustcX64.Sym.ptr 0 8),
+               some (NativeRustcX64.Sym.bin
+                 (NativeRustcX64.BinOp.add)
+                 (Width.W64)
+                 (NativeRustcX64.Sym.lit 24)
+                 (NativeRustcX64.Sym.reg (Reg64.rbp))),
+               some (NativeRustcX64.Sym.reg (Reg64.r8)),
+               some (NativeRustcX64.Sym.reg (Reg64.r9)),
+               some (NativeRustcX64.Sym.reg (Reg64.r10)),
+               some (NativeRustcX64.Sym.reg (Reg64.r11)),
+               some (NativeRustcX64.Sym.reg (Reg64.r12)),
+               some (NativeRustcX64.Sym.reg (Reg64.r13)),
+               some (NativeRustcX64.Sym.reg (Reg64.r14)),
+               some (NativeRustcX64.Sym.reg (Reg64.r15))],
+      flags := { cf := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.ult)
+                         (Width.W64)
+                         (NativeRustcX64.Sym.reg (Reg64.r14))
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.add)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.lit 24)
+                           (NativeRustcX64.Sym.reg (Reg64.rbp)))),
+                 zf := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.eq)
+                         (Width.W64)
+                         (NativeRustcX64.Sym.reg (Reg64.r14))
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.add)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.lit 24)
+                           (NativeRustcX64.Sym.reg (Reg64.rbp)))),
+                 sf := some (NativeRustcX64.SBool.msb
+                         (Width.W64)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.sub)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.reg (Reg64.r14))
+                           (NativeRustcX64.Sym.bin
+                             (NativeRustcX64.BinOp.add)
+                             (Width.W64)
+                             (NativeRustcX64.Sym.lit 24)
+                             (NativeRustcX64.Sym.reg (Reg64.rbp))))),
+                 of := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.subV)
+                         (Width.W64)
+                         (NativeRustcX64.Sym.reg (Reg64.r14))
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.add)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.lit 24)
+                           (NativeRustcX64.Sym.reg (Reg64.rbp)))) },
+      mem := [{ r := 2, off := 0, n := 4, v := NativeRustcX64.Sym.lit 1 }],
+      regions := [176, 24, 4],
+      labels := [],
+      bounds := [],
+      aliases := [(NativeRustcX64.Sym.bin
+                     (NativeRustcX64.BinOp.add)
+                     (Width.W64)
+                     (NativeRustcX64.Sym.reg (Reg64.r15))
+                     (NativeRustcX64.Sym.reg (Reg64.rbp)),
+                   1,
+                   -24),
+                  (NativeRustcX64.Sym.load 1 0 8, 2, -40)],
+      known := [],
+      roRegions := [1],
+      vregs := [] }
+
+abbrev kecPark.S1 : SState :=
+  { regs := [some (NativeRustcX64.Sym.lit 0),
+               some (NativeRustcX64.Sym.reg (Reg64.rbx)),
+               some (NativeRustcX64.Sym.lit 1),
+               some (NativeRustcX64.Sym.lit 129),
+               some (NativeRustcX64.Sym.bin
+                 (NativeRustcX64.BinOp.add)
+                 (Width.W64)
+                 (NativeRustcX64.Sym.lit 40)
+                 (NativeRustcX64.Sym.load 1 0 8)),
+               some (NativeRustcX64.Sym.lit 202),
+               some (NativeRustcX64.Sym.ptr 0 0),
+               some (NativeRustcX64.Sym.reg (Reg64.rbp)),
+               some (NativeRustcX64.Sym.reg (Reg64.r8)),
+               some (NativeRustcX64.Sym.reg (Reg64.r9)),
+               some (NativeRustcX64.Sym.reg (Reg64.r10)),
+               some (NativeRustcX64.Sym.reg (Reg64.r11)),
+               some (NativeRustcX64.Sym.reg (Reg64.r12)),
+               some (NativeRustcX64.Sym.reg (Reg64.r13)),
+               some (NativeRustcX64.Sym.reg (Reg64.r14)),
+               some (NativeRustcX64.Sym.reg (Reg64.r15))],
+      flags := { cf := some (NativeRustcX64.SBool.lit false),
+                 zf := some (NativeRustcX64.SBool.lit true),
+                 sf := some (NativeRustcX64.SBool.lit false),
+                 of := some (NativeRustcX64.SBool.lit false) },
+      mem := [{ r := 0, off := 0, n := 8, v := NativeRustcX64.Sym.retAddr },
+              { r := 2, off := 0, n := 4, v := NativeRustcX64.Sym.lit 1 }],
+      regions := [176, 24, 4],
+      labels := [],
+      bounds := [],
+      aliases := [(NativeRustcX64.Sym.bin
+                     (NativeRustcX64.BinOp.add)
+                     (Width.W64)
+                     (NativeRustcX64.Sym.reg (Reg64.r15))
+                     (NativeRustcX64.Sym.reg (Reg64.rbp)),
+                   1,
+                   -24),
+                  (NativeRustcX64.Sym.load 1 0 8, 2, -40)],
+      known := [],
+      roRegions := [1],
+      vregs := [] }
+
+abbrev kecPark.L0 : Leaf where
+  conds :=
+    [(NativeRustcX64.SBool.cmp
+        (NativeRustcX64.CmpOp.eq)
+        (Width.W64)
+        (NativeRustcX64.Sym.reg (Reg64.r14))
+        (NativeRustcX64.Sym.bin
+          (NativeRustcX64.BinOp.add)
+          (Width.W64)
+          (NativeRustcX64.Sym.lit 24)
+          (NativeRustcX64.Sym.reg (Reg64.rbp))),
+      true),
+     (NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W32)
+          (NativeRustcX64.Sym.load 2 0 4)
+          (NativeRustcX64.Sym.lit 18446744073709551615)),
+      true)]
+  S := kecPark.S0
+  stop := NativeRustcX64.Sym.Stop.out ".LRowSetAppend_587"
+
+abbrev kecPark.L1 : Leaf where
+  conds :=
+    [(NativeRustcX64.SBool.cmp
+        (NativeRustcX64.CmpOp.eq)
+        (Width.W64)
+        (NativeRustcX64.Sym.reg (Reg64.r14))
+        (NativeRustcX64.Sym.bin
+          (NativeRustcX64.BinOp.add)
+          (Width.W64)
+          (NativeRustcX64.Sym.lit 24)
+          (NativeRustcX64.Sym.reg (Reg64.rbp))),
+      false),
+     (NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W32)
+          (NativeRustcX64.Sym.load 2 0 4)
+          (NativeRustcX64.Sym.lit 18446744073709551615)),
+      true)]
+  S := kecPark.S0
+  stop := NativeRustcX64.Sym.Stop.at 11
+
+abbrev kecPark.L2 : Leaf where
+  conds :=
+    [(NativeRustcX64.SBool.not
+        (NativeRustcX64.SBool.cmp
+          (NativeRustcX64.CmpOp.eq)
+          (Width.W32)
+          (NativeRustcX64.Sym.load 2 0 4)
+          (NativeRustcX64.Sym.lit 18446744073709551615)),
+      false)]
+  S := kecPark.S1
+  stop := NativeRustcX64.Sym.Stop.callAt (NativeRustcX64.Sym.reg (Reg64.r13)) 30
+
 /-- A parked started worker. Leaf 0. -/
 def Tbl.park0 : Tbl → Leaf
-  | .xor => noLeaf
+  | .xor => xorPark.L0
   | .mul => mulPark.L0
   | .set => setPark.L0
   | .deref => derefPark.L0
   | .jump => jumpPark.L0
-  | .kec => noLeaf
+  | .kec => kecPark.L0
 
 /-- A parked started worker. Leaf 1. -/
 def Tbl.park1 : Tbl → Leaf
-  | .xor => noLeaf
+  | .xor => xorPark.L1
   | .mul => mulPark.L1
   | .set => setPark.L1
   | .deref => derefPark.L1
   | .jump => jumpPark.L1
-  | .kec => noLeaf
+  | .kec => kecPark.L1
 
 /-- A parked started worker. Leaf 2. -/
 def Tbl.park2 : Tbl → Leaf
-  | .xor => noLeaf
+  | .xor => xorPark.L2
   | .mul => mulPark.L2
   | .set => setPark.L2
   | .deref => derefPark.L2
   | .jump => jumpPark.L2
-  | .kec => noLeaf
+  | .kec => kecPark.L2
 
 /-- A parked started worker. -/
 def Tbl.park (t : Tbl) : List Leaf := [t.park0, t.park1, t.park2]
+
+abbrev xorWoke.S0 : SState :=
+  { regs := [some (NativeRustcX64.Sym.reg (Reg64.rax)),
+               some (NativeRustcX64.Sym.reg (Reg64.rbx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rcx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rsi)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdi)),
+               some (NativeRustcX64.Sym.reg (Reg64.rsp)),
+               some (NativeRustcX64.Sym.reg (Reg64.rbp)),
+               some (NativeRustcX64.Sym.reg (Reg64.r8)),
+               some (NativeRustcX64.Sym.reg (Reg64.r9)),
+               some (NativeRustcX64.Sym.reg (Reg64.r10)),
+               some (NativeRustcX64.Sym.reg (Reg64.r11)),
+               some (NativeRustcX64.Sym.bin
+                 (NativeRustcX64.BinOp.add)
+                 (Width.W64)
+                 (NativeRustcX64.Sym.lit 24)
+                 (NativeRustcX64.Sym.reg (Reg64.r12))),
+               some (NativeRustcX64.Sym.reg (Reg64.r13)),
+               some (NativeRustcX64.Sym.reg (Reg64.r14)),
+               some (NativeRustcX64.Sym.reg (Reg64.r15))],
+      flags := { cf := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.ult)
+                         (Width.W64)
+                         (NativeRustcX64.Sym.reg (Reg64.rbx))
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.add)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.lit 24)
+                           (NativeRustcX64.Sym.reg (Reg64.r12)))),
+                 zf := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.eq)
+                         (Width.W64)
+                         (NativeRustcX64.Sym.reg (Reg64.rbx))
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.add)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.lit 24)
+                           (NativeRustcX64.Sym.reg (Reg64.r12)))),
+                 sf := some (NativeRustcX64.SBool.msb
+                         (Width.W64)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.sub)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.reg (Reg64.rbx))
+                           (NativeRustcX64.Sym.bin
+                             (NativeRustcX64.BinOp.add)
+                             (Width.W64)
+                             (NativeRustcX64.Sym.lit 24)
+                             (NativeRustcX64.Sym.reg (Reg64.r12))))),
+                 of := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.subV)
+                         (Width.W64)
+                         (NativeRustcX64.Sym.reg (Reg64.rbx))
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.add)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.lit 24)
+                           (NativeRustcX64.Sym.reg (Reg64.r12)))) },
+      mem := [],
+      regions := [],
+      labels := [],
+      bounds := [],
+      aliases := [],
+      known := [],
+      roRegions := [],
+      vregs := [] }
+
+abbrev xorWoke.L0 : Leaf where
+  conds :=
+    [(NativeRustcX64.SBool.cmp
+        (NativeRustcX64.CmpOp.eq)
+        (Width.W64)
+        (NativeRustcX64.Sym.reg (Reg64.rbx))
+        (NativeRustcX64.Sym.bin
+          (NativeRustcX64.BinOp.add)
+          (Width.W64)
+          (NativeRustcX64.Sym.lit 24)
+          (NativeRustcX64.Sym.reg (Reg64.r12))),
+      true)]
+  S := xorWoke.S0
+  stop := NativeRustcX64.Sym.Stop.out ".LRowSetAppend_50"
+
+abbrev xorWoke.L1 : Leaf where
+  conds :=
+    [(NativeRustcX64.SBool.cmp
+        (NativeRustcX64.CmpOp.eq)
+        (Width.W64)
+        (NativeRustcX64.Sym.reg (Reg64.rbx))
+        (NativeRustcX64.Sym.bin
+          (NativeRustcX64.BinOp.add)
+          (Width.W64)
+          (NativeRustcX64.Sym.lit 24)
+          (NativeRustcX64.Sym.reg (Reg64.r12))),
+      false)]
+  S := xorWoke.S0
+  stop := NativeRustcX64.Sym.Stop.at 11
 
 abbrev mulWoke.S0 : SState :=
   { regs := [some (NativeRustcX64.Sym.reg (Reg64.rax)),
@@ -8093,23 +12047,121 @@ abbrev jumpWoke.L1 : Leaf where
   S := jumpWoke.S0
   stop := NativeRustcX64.Sym.Stop.at 11
 
+abbrev kecWoke.S0 : SState :=
+  { regs := [some (NativeRustcX64.Sym.reg (Reg64.rax)),
+               some (NativeRustcX64.Sym.reg (Reg64.rbx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rcx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdx)),
+               some (NativeRustcX64.Sym.reg (Reg64.rsi)),
+               some (NativeRustcX64.Sym.reg (Reg64.rdi)),
+               some (NativeRustcX64.Sym.reg (Reg64.rsp)),
+               some (NativeRustcX64.Sym.bin
+                 (NativeRustcX64.BinOp.add)
+                 (Width.W64)
+                 (NativeRustcX64.Sym.lit 24)
+                 (NativeRustcX64.Sym.reg (Reg64.rbp))),
+               some (NativeRustcX64.Sym.reg (Reg64.r8)),
+               some (NativeRustcX64.Sym.reg (Reg64.r9)),
+               some (NativeRustcX64.Sym.reg (Reg64.r10)),
+               some (NativeRustcX64.Sym.reg (Reg64.r11)),
+               some (NativeRustcX64.Sym.reg (Reg64.r12)),
+               some (NativeRustcX64.Sym.reg (Reg64.r13)),
+               some (NativeRustcX64.Sym.reg (Reg64.r14)),
+               some (NativeRustcX64.Sym.reg (Reg64.r15))],
+      flags := { cf := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.ult)
+                         (Width.W64)
+                         (NativeRustcX64.Sym.reg (Reg64.r14))
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.add)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.lit 24)
+                           (NativeRustcX64.Sym.reg (Reg64.rbp)))),
+                 zf := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.eq)
+                         (Width.W64)
+                         (NativeRustcX64.Sym.reg (Reg64.r14))
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.add)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.lit 24)
+                           (NativeRustcX64.Sym.reg (Reg64.rbp)))),
+                 sf := some (NativeRustcX64.SBool.msb
+                         (Width.W64)
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.sub)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.reg (Reg64.r14))
+                           (NativeRustcX64.Sym.bin
+                             (NativeRustcX64.BinOp.add)
+                             (Width.W64)
+                             (NativeRustcX64.Sym.lit 24)
+                             (NativeRustcX64.Sym.reg (Reg64.rbp))))),
+                 of := some (NativeRustcX64.SBool.cmp
+                         (NativeRustcX64.CmpOp.subV)
+                         (Width.W64)
+                         (NativeRustcX64.Sym.reg (Reg64.r14))
+                         (NativeRustcX64.Sym.bin
+                           (NativeRustcX64.BinOp.add)
+                           (Width.W64)
+                           (NativeRustcX64.Sym.lit 24)
+                           (NativeRustcX64.Sym.reg (Reg64.rbp)))) },
+      mem := [],
+      regions := [],
+      labels := [],
+      bounds := [],
+      aliases := [],
+      known := [],
+      roRegions := [],
+      vregs := [] }
+
+abbrev kecWoke.L0 : Leaf where
+  conds :=
+    [(NativeRustcX64.SBool.cmp
+        (NativeRustcX64.CmpOp.eq)
+        (Width.W64)
+        (NativeRustcX64.Sym.reg (Reg64.r14))
+        (NativeRustcX64.Sym.bin
+          (NativeRustcX64.BinOp.add)
+          (Width.W64)
+          (NativeRustcX64.Sym.lit 24)
+          (NativeRustcX64.Sym.reg (Reg64.rbp))),
+      true)]
+  S := kecWoke.S0
+  stop := NativeRustcX64.Sym.Stop.out ".LRowSetAppend_587"
+
+abbrev kecWoke.L1 : Leaf where
+  conds :=
+    [(NativeRustcX64.SBool.cmp
+        (NativeRustcX64.CmpOp.eq)
+        (Width.W64)
+        (NativeRustcX64.Sym.reg (Reg64.r14))
+        (NativeRustcX64.Sym.bin
+          (NativeRustcX64.BinOp.add)
+          (Width.W64)
+          (NativeRustcX64.Sym.lit 24)
+          (NativeRustcX64.Sym.reg (Reg64.rbp))),
+      false)]
+  S := kecWoke.S0
+  stop := NativeRustcX64.Sym.Stop.at 11
+
 /-- After the futex wake. Leaf 0. -/
 def Tbl.woke0 : Tbl → Leaf
-  | .xor => noLeaf
+  | .xor => xorWoke.L0
   | .mul => mulWoke.L0
   | .set => setWoke.L0
   | .deref => derefWoke.L0
   | .jump => jumpWoke.L0
-  | .kec => noLeaf
+  | .kec => kecWoke.L0
 
 /-- After the futex wake. Leaf 1. -/
 def Tbl.woke1 : Tbl → Leaf
-  | .xor => noLeaf
+  | .xor => xorWoke.L1
   | .mul => mulWoke.L1
   | .set => setWoke.L1
   | .deref => derefWoke.L1
   | .jump => jumpWoke.L1
-  | .kec => noLeaf
+  | .kec => kecWoke.L1
 
 /-- After the futex wake. -/
 def Tbl.woke (t : Tbl) : List Leaf := [t.woke0, t.woke1]

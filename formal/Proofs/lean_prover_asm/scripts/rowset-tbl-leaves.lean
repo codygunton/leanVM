@@ -30,17 +30,22 @@ def tasksWalks : List (String × (Tbl → Option (Option (List Leaf))) × String
   ("post", fun t ↦ some (run t.tseg (jumpTable t.tseg) t.cutsT t.iPost headS), "After `grow_one`."),
   ("body", fun t ↦ some (run t.tseg (jumpTable t.tseg) t.cutsT t.iBody t.bodyS), "A chunk's body.")]
 
-/-- The publication's walks, of the tables with the `SET` table's publication. -/
+/-- The publication's walks. `XOR`'s job's head is other code (`__tls_get_addr`): two walks, to the
+call (`xpre`) and from its return (`xpost`). -/
 def pubWalks : List (String × (Tbl → Option (Option (List Leaf))) × String) :=
-  let pw (f : Tbl → Option (List Leaf)) (t : Tbl) : Option (Option (List Leaf)) :=
-    if t.PubStd then some (f t) else none
-  [("pub", pw fun t ↦ run t.pseg (jumpTable t.pseg) t.cutsP 0 pubS, "The job's head."),
-   ("lock", pw fun t ↦ run t.pseg (jumpTable t.pseg) t.cutsP t.pPool lockS, "The dispatch lock and the job's words."),
-   ("call", pw fun t ↦ run t.pseg (jumpTable t.pseg) t.cutsP t.pCall headS, "`drain`'s call."),
-   ("wset", pw fun t ↦ run t.wseg (jumpTable t.wseg) cutsW 0 wake0S, "The wake loop's setup."),
-   ("wake", pw fun t ↦ run t.wseg (jumpTable t.wseg) cutsW 11 wakeS, "A worker's head."),
-   ("park", pw fun t ↦ run t.wseg (jumpTable t.wseg) cutsW 18 parkS, "A parked started worker."),
-   ("woke", pw fun t ↦ run t.wseg (jumpTable t.wseg) cutsW 30 (init []), "After the futex wake.")]
+  let all (f : Tbl → Option (List Leaf)) (t : Tbl) : Option (Option (List Leaf)) := some (f t)
+  [("pub", fun t ↦ if t = .xor then none else some (run t.pseg (jumpTable t.pseg) t.cutsP 0 (pubS t)),
+      "The job's head."),
+   ("xpre", fun t ↦ if t = .xor then some (run t.pseg (jumpTable t.pseg) t.cutsP 0 headS) else none,
+      "`XOR`'s job's head, to `__tls_get_addr`."),
+   ("xpost", fun t ↦ if t = .xor then some (run t.pseg (jumpTable t.pseg) t.cutsP Tbl.xTls (pubS t))
+      else none, "`XOR`'s job's head, from `__tls_get_addr`."),
+   ("lock", all fun t ↦ run t.pseg (jumpTable t.pseg) t.cutsP t.pPool lockS, "The dispatch lock and the job's words."),
+   ("call", all fun t ↦ run t.pseg (jumpTable t.pseg) t.cutsP t.pCall headS, "`drain`'s call."),
+   ("wset", all fun t ↦ run t.wseg (jumpTable t.wseg) cutsW 0 (wake0S t), "The wake loop's setup."),
+   ("wake", all fun t ↦ run t.wseg (jumpTable t.wseg) cutsW 11 (wakeS t), "A worker's head."),
+   ("park", all fun t ↦ run t.wseg (jumpTable t.wseg) cutsW 18 (parkS t), "A parked started worker."),
+   ("woke", all fun t ↦ run t.wseg (jumpTable t.wseg) cutsW 30 (init []), "After the futex wake.")]
 
 /-- A value as Lean source, its lines indented. -/
 def src {α : Type} [Repr α] (a : α) : String :=
