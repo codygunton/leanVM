@@ -70,8 +70,8 @@ theorem w8113_leaf : (∀ i < 8, findWrite 1 (0 + i) w8113.S0.mem = some (.reg .
 
 /-- Two bytes of values are equal when their bits are. -/
 theorem byteOf_eq_of_getLsbD {x y : BitVec 64} {t u : Nat}
-    (h : ∀ j < 8, x.getLsbD (8 * t + j) = y.getLsbD (8 * u + j)) : byteOf x t = byteOf y u := by
-  unfold byteOf
+    (h : ∀ j < 8, x.getLsbD (8 * t + j) = y.getLsbD (8 * u + j)) : Sym.byteOf x t = Sym.byteOf y u := by
+  unfold Sym.byteOf
   apply UInt8.toNat.inj
   simp only [UInt8.toNat_ofNat']
   apply Nat.eq_of_testBit_eq
@@ -89,7 +89,7 @@ section
 variable [Kraken.Labels] {env : Env}
 
 /-- `lowS`'s byte `0`: CL. -/
-theorem byteOf_lowS0 : byteOf (lowS.eval env) 0 = byteOf (env.regs .rcx) 0 := by
+theorem byteOf_lowS0 : Sym.byteOf (lowS.eval env) 0 = Sym.byteOf (env.regs .rcx) 0 := by
   apply byteOf_eq_of_getLsbD
   intro j hj
   simp only [lowS, Sym.eval, BinOp.apply, UnOp.apply, low, ext, Width.bits, shiftCount, shiftMask]
@@ -97,7 +97,7 @@ theorem byteOf_lowS0 : byteOf (lowS.eval env) 0 = byteOf (env.regs .rcx) 0 := by
 
 /-- `lowS`'s bytes `1` to `3`: EDX's `0` to `2`. -/
 theorem byteOf_lowS {i : Nat} (hi : i < 3) :
-    byteOf (lowS.eval env) (i + 1) = byteOf (env.regs .rdx) i := by
+    Sym.byteOf (lowS.eval env) (i + 1) = Sym.byteOf (env.regs .rdx) i := by
   apply byteOf_eq_of_getLsbD
   intro j hj
   simp only [lowS, Sym.eval, BinOp.apply, UnOp.apply, low, ext, Width.bits, shiftCount, shiftMask]
@@ -105,8 +105,8 @@ theorem byteOf_lowS {i : Nat} (hi : i < 3) :
 
 /-- `rdxS`'s bytes: region `0`'s `161`, `162`, `163`. -/
 theorem byteOf_rdxS {i : Nat} (hi : i < 3) :
-    byteOf (rdxS.eval env) i = byteOf (env.load 0 (161 + i) 1) 0 := by
-  have e01 : ∀ t < 2, byteOf (env.load 0 161 2) t = byteOf (env.load 0 (161 + t) 1) 0 := by
+    Sym.byteOf (rdxS.eval env) i = Sym.byteOf (env.load 0 (161 + i) 1) 0 := by
+  have e01 : ∀ t < 2, Sym.byteOf (env.load 0 161 2) t = Sym.byteOf (env.load 0 (161 + t) 1) 0 := by
     intro t ht
     rw [byteOf_load ht (by decide), byteOf_load (by decide) (by decide)]
   rcases (by omega : i = 0 ∨ i = 1 ∨ i = 2) with rfl | rfl | rfl
@@ -135,9 +135,9 @@ variable [Host] {k : Nat} {c : Ctx} {s : LS} {L : Nat}
 in RAX, its byte `8` in CL, its bytes `9` to `11` in EDX, its bytes `12` to `104` at region `0`'s
 `o`. -/
 def ErrStagedE (c : Ctx) (d0 : DataMem) (o : Nat) (m : MachineData) : Prop :=
-  (∀ i < 8, d0.get? (c.slot 144 + BitVec.ofNat 64 i) = some (byteOf (reg m .rax) i)) ∧
-    d0.get? (c.slot 144 + BitVec.ofNat 64 8) = some (byteOf (reg m .rcx) 0) ∧
-    (∀ i < 3, d0.get? (c.slot 144 + BitVec.ofNat 64 (9 + i)) = some (byteOf (reg m .rdx) i)) ∧
+  (∀ i < 8, d0.get? (c.slot 144 + BitVec.ofNat 64 i) = some (Sym.byteOf (reg m .rax) i)) ∧
+    d0.get? (c.slot 144 + BitVec.ofNat 64 8) = some (Sym.byteOf (reg m .rcx) 0) ∧
+    (∀ i < 3, d0.get? (c.slot 144 + BitVec.ofNat 64 (9 + i)) = some (Sym.byteOf (reg m .rdx) i)) ∧
     ∀ i < 92, m.dmem.get? (c.R - 8#64 + BitVec.ofNat 64 (o + i)) =
       d0.get? (c.slot 144 + BitVec.ofNat 64 (12 + i))
 
@@ -160,7 +160,7 @@ theorem ErrStagedE.of_leaf {m m' : MachineData} (h : On c s L m) {ret : BitVec 6
   have hslot : ∀ j, c.slot 144 + BitVec.ofNat 64 j = env.base 0 + BitVec.ofNat 64 (152 + j) :=
     fun j ↦ by rw [hb0', c.slot_add 144 j]
   have hbyte : ∀ j < 104, ∀ {off n t : Nat}, t < n → n ≤ 8 → off + t = 152 + j →
-      m.dmem.get? (c.slot 144 + BitVec.ofNat 64 j) = some (byteOf (env.load 0 off n) t) := by
+      m.dmem.get? (c.slot 144 + BitVec.ofNat 64 j) = some (Sym.byteOf (env.load 0 off n) t) := by
     intro j hj off n t ht hn he
     rw [byteOf_load ht hn, he, hslot]
     obtain ⟨x, hx⟩ := Option.isSome_iff_exists.mp (hmap j hj)
@@ -169,7 +169,7 @@ theorem ErrStagedE.of_leaf {m m' : MachineData} (h : On c s L m) {ret : BitVec 6
   · rw [show reg m' .rax = _ from hm.regs .rax _ hrax]
     exact hbyte i (by omega) hi (by decide) rfl
   · rw [show reg m' .rcx = _ from hm.regs .rcx _ hrcx]
-    show _ = some (byteOf (UnOp.apply (.zext .W8) .W32 (env.load 0 160 1)) 0)
+    show _ = some (Sym.byteOf (UnOp.apply (.zext .W8) .W32 (env.load 0 160 1)) 0)
     rw [byteOf_zext8]
     exact hbyte 8 (by decide) (by decide) (by decide) rfl
   · rw [show reg m' .rdx = _ from hm.regs .rdx _ hrdx, byteOf_rdxS hi]
@@ -244,7 +244,7 @@ theorem exit_8113 (hpl : Placed ExecuteMem.code k) {st : MachineState} (h : On c
       exact (h.held.frame_mapped (Hints.inRange_off0 (b := c.R - 8#64) (n := frameBytes)
         (by have : frameBytes = 2696 := rfl; omega))).1
   have hlowB : ∀ i < 4, st'.data.dmem.get? (c.res + BitVec.ofNat 64 (8 + i)) =
-      some (byteOf (lowS.eval env) i) := fun i hi ↦ by
+      some (Sym.byteOf (lowS.eval env) i) := fun i hi ↦ by
     rw [hm'.mem 1 c.res walkResBytes hb1 (8 + i) (by have : walkResBytes = 104 := rfl; omega)]
     unfold memByte
     rw [hlow i hi]
@@ -267,7 +267,8 @@ theorem exit_8113 (hpl : Placed ExecuteMem.code k) {st : MachineState} (h : On c
       rw [e, hE9 (i - 9) (by omega), show 9 + (i - 9) = i by omega]; rfl
     · have := Match.copy_bytes hm' hcp hb1 (by decide) hmap (i - 12) (by omega)
       rw [show 12 + (i - 12) = i by omega] at this
-      rw [this, Env.base_eq hb0, hE12 (i - 12) (by omega), show 12 + (i - 12) = i by omega]
+      rw [this, Env.base_eq hb0]
+      exact (hE12 (i - 12) (by omega)).trans (by rw [show 12 + (i - 12) = i by omega])
   obtain ⟨hon', kl, hlift, herr⟩ := h.err_exit hm' hrsp hww hnew ht h5 hres
   exact ⟨hpc', hon', kl, hlift, herr⟩
 
