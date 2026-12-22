@@ -88,8 +88,6 @@ end
 public section
 
 /-! ## The loop's states -/
-@[expose] public section
-
 
 theorem spillM_scratchRet0 {F : BitVec 64} {m : MachineData} {q : BitVec 64} :
     scratchRet (spillM F m) 0 q ↔ InRange (F + 48#64) 8 q := by
