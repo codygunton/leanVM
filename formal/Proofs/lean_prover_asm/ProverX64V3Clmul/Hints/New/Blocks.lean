@@ -189,11 +189,11 @@ theorem t_exits : t1.exit = .cond (.cmp .eq .W8 (.bin .and .W8 (.reg .rax) (.lit
   decide +kernel
 theorem m_exits : m1.exit = .fall ∧ m2.exit = .fall ∧ m3.exit = .fall ∧ m4.exit = .fall ∧
     m5.exit = .fall := by decide +kernel
-theorem m_rcx : m1.out.reg .rcx = some (mulTS (.reg .rcx) (.lit 4) (.lit 27)) ∧
-    m2.out.reg .rcx = some (mulTS (.reg .rcx) (.lit 16) (.lit 27)) ∧
-    m3.out.reg .rcx = some (mulTS (.reg .rcx) (.lit 256) (.lit 27)) ∧
-    m4.out.reg .rcx = some (mulTS (.reg .rcx) (.lit 65536) (.lit 27)) ∧
-    m5.out.reg .rcx = some (mulTS (.reg .rcx) (.lit 4294967296) (.lit 27)) := by decide +kernel
+theorem m_rcx : m1.out.reg .rcx = some (ExtendProof.mulTG lkLanes (.reg .rcx) (.lit 4) (.lit 27)) ∧
+    m2.out.reg .rcx = some (ExtendProof.mulTG lkLanes (.reg .rcx) (.lit 16) (.lit 27)) ∧
+    m3.out.reg .rcx = some (ExtendProof.mulTG lkLanes (.reg .rcx) (.lit 256) (.lit 27)) ∧
+    m4.out.reg .rcx = some (ExtendProof.mulTG lkLanes (.reg .rcx) (.lit 65536) (.lit 27)) ∧
+    m5.out.reg .rcx = some (ExtendProof.mulTG lkLanes (.reg .rcx) (.lit 4294967296) (.lit 27)) := by decide +kernel
 theorem loop_keeps : Keeps k1.out ∧ Keeps t1.out ∧ Keeps m1.out ∧ Keeps k2.out ∧ Keeps t2.out ∧
     Keeps m2.out ∧ Keeps k3.out ∧ Keeps t3.out ∧ Keeps m3.out ∧ Keeps k4.out ∧ Keeps t4.out ∧
     Keeps m4.out ∧ Keeps k5.out ∧ Keeps t5.out ∧ Keeps m5.out ∧ Keeps k6.out := by decide +kernel

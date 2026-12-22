@@ -290,7 +290,7 @@ theorem bit_step (hdk : DfKept) (hL : L.Ok) (h22 : Kraken.label! label_22 = Host
     (hTk : Keeps ST) (hTc : ST.reg .rcx = some (.reg .rcx)) (hTn : oT + Tb.length = oM)
     (hlT : Kraken.label! lT = Host.addrOf (k + oN))
     (hMin : Mb.IsInfixAt Host.prog (k + oM)) (hMx : exec Mb loopS = some (SM, .fall))
-    (hMk : Keeps SM) (hMc : SM.reg .rcx = some (mulTS (.reg .rcx) (.lit c) (.lit 27)))
+    (hMk : Keeps SM) (hMc : SM.reg .rcx = some (mulTG lkLanes (.reg .rcx) (.lit c) (.lit 27)))
     (hMn : oM + Mb.length = oN)
     (hp : p ≤ 32) (hc : kOf (BitVec.ofNat 64 c) = g ^ p)
     (hbits : ∀ i < 64, CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (BitVec.ofNat 64 i) (BitVec.ofNat 64 p))
@@ -327,7 +327,7 @@ theorem bit_step (hdk : DfKept) (hL : L.Ok) (h22 : Kraken.label! label_22 = Host
   refine run_blk hdk hMin hMx (envL_wf hL h2) (fun _ h ↦ by cases h) h2.pc (loop_match hL h2)
     fun st3 hm3 hpc3 hdf3 ↦ ?_
   refine .done _ (.inr (keeps_next hL h2 hMk hm3 hdf3 (hpc3.trans (by rw [Nat.add_assoc, hMn])) ?_))
-  rw [show reg st3.data .rcx = _ from hm3.regs _ _ hMc, eval_mulTS _ (lk_ok hL h2) _ _ _ rfl,
+  rw [show reg st3.data .rcx = _ from hm3.regs _ _ hMc, eval_mulTG _ (lk_ok hL h2) _ _ _ rfl,
     kOf_mul64]
   simp only [Sym.eval]
   rw [show kOf ((envL L i st2.data).regs .rcx) = _ from h2.rcx, hc, ← pow_add, hset i h.lt hb]
