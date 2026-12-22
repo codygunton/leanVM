@@ -89,7 +89,8 @@ context `X`, the job's layout `L`:
   the entry that the run keeps;
 - `lineSrc`: the bytes the runtime may hand out as a new line (its own, the unmapped) `LineOff`;
 - `keepRt`: what is kept off the runtime and data memory; `got`: what the job, the step, the frame and
-  the pool read off the GOT; `jOwn`, `jStack`: the job's bytes off the runtime and `drain`'s stack;
+  the pool read off the GOT; `jOwn`, `jStack`, `jSpill`: the job's bytes off the runtime, `drain`'s
+  stack and the inline path's spill bytes (`F + 32` to `F + 56`);
 - `sd`, `lowMay`, `lowKeep`, `frameMapped`, `fn`: `drain`'s stack within the frame's, the frame and the
   stack below it ones the run may write, `drain`'s stack and the spill slot off what is kept, the frame,
   the stack below it and the saved registers' words data memory, not wrapping;
@@ -120,6 +121,7 @@ structure JPre (rt : Runtime) (S Sd : Nat) (tb : Tbl) (A : AGhost) (m0 : Machine
     GotApart q 1
   jOwn : ∀ q, L.J tb.kind q → ¬ σd.own q
   jStack : ∀ q, wakeSt A.F (Sd + drainFrame) q → ¬ L.J tb.kind q
+  jSpill : ∀ q, InRange (slot A.F 32) 24 q → ¬ L.J tb.kind q
   sd : Sd + drainFrame ≤ S
   lowMay : ∀ q, low A.F S q → AppMay S A m0 q
   lowKeep : ∀ q, wakeSt A.F (Sd + drainFrame) q ∨ tb.spill A.F q → ¬ JKeep (tb.idx + 1) A X q
@@ -626,6 +628,95 @@ theorem hjoin_drain (tb : Tbl) {K0 : Nat} (hcode : Placed code K0) {rt : Runtime
       · exact hq (.inr (.inr (.inr (.inr (.inr (.inr hd))))))
   · refine ⟨lines', TlsScratch.keep hstep.2.1 hk2 hs2 fun i hi q hq hp ↦ ?_, fun i hi q hq ↦ hstep.2.2.1 i hi q hq⟩
     exact ((hli i hi).1 q (.inl hq)).2.2.2.2.1 (.inl hp)
+
+end
+
+/-! ## The inline path, and both -/
+
+section
+variable [Host]
+
+/-- **The inline path to the join's end**: from `DLink`'s second case, the row-copy loops
+(`tbl_inline`) reach the join's end, `BJoin` (`bjoin_post`, the runtime unchanged). -/
+theorem hjoin_inline (tb : Tbl) {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {S Sd : Nat}
+    {A : AGhost} {m0 : MachineData} (halign : A.F.toNat % 16 = 0)
+    (hfpK : ∀ t q, (A.g t).FP q → (A.g t).K q)
+    (hzK : ∀ t q, (A.g t).Z q → ∃ t', t.idx ≤ t'.idx ∧ (A.g t').K q)
+    {σd : RtState} {X : BCtx} {L : AppendLayout} {N C : Nat} {dp : BitVec 64} {d0 : DataMem}
+    {st : MachineState} (hL : L.data = slot A.F 96) (hLn : L.n = N)
+    (hin : PInline tb A.F A.it N C dp A.T d0 st) (hpool : 2 ≤ A.T → PoolAt A.p A.wp A.T st.data.dmem)
+    (hinv : AppendInv tb.kind L st.data.dmem) (hj : JPre rt S Sd tb A m0 σd X L st.data.dmem) :
+    Eventually (step1 Host.exe) (fun st' ↦ BJoin tb K0 rt S A m0 st' ∨ AtStop st') st := by
+  obtain ⟨m, hmd, hb⟩ := hj.bhyp
+  obtain ⟨-, hXF, -, -⟩ := hj.hX
+  have hF : FrameFit S A.F := hXF ▸ hb.frame
+  have hfm : Mapped st.data.dmem (A.F - 8#64) 176 := by rw [← hmd, ← hXF]; exact hb.frameMapped
+  obtain ⟨lines, hl⟩ : ∃ lines, 2 ≤ A.T → TlsScratch σd A.T A.tbs A.off lines st.data.dmem := by
+    by_cases h2 : 2 ≤ A.T
+    · obtain ⟨lines, h, -⟩ := hj.link.scratch h2
+      exact ⟨lines, fun _ ↦ h⟩
+    · exact ⟨fun _ ↦ (0#64, 0), fun h ↦ absurd h h2⟩
+  have hspillLow : ∀ q, tb.spill A.F q → low A.F S q := fun q hq ↦ by
+    obtain ⟨-, h⟩ := hq
+    obtain ⟨j, hjl, rfl⟩ := eq_off_of_inRange h
+    exact hF.slot_low (by omega)
+  have hrowJ : ∀ q, L.Rows tb.kind q → L.J tb.kind q := fun q h ↦ .inr h
+  refine Eventually.mono (tbl_inline tb hcode hj.hc hj.apart hL hLn hin hinv hfm hF halign
+    (fun q hq i h0 hi hr ↦ (hj.rows q ⟨i, h0, hi, hr⟩).2.2.1 (hF.low_of_frame hq)) hj.jSpill)
+    fun st' ⟨hpc', hrsp', hdf', hab, hk⟩ ↦ .inl ?_
+  -- Memory changed only in the rows and the spill slot.
+  have hW : SameOutside st.data.dmem st'.data.dmem (fun q ↦ L.Rows tb.kind q ∨ tb.spill A.F q) :=
+    fun q hq ↦ (hab q fun h ↦ hq (.inr h)).2 fun i h0 hi hr ↦ hq (.inl ⟨i, h0, hi, hr⟩)
+  have hWo : ∀ q, L.Rows tb.kind q ∨ tb.spill A.F q → ¬ σd.own q ∧ GotApart q 1 := by
+    rintro q (h | h)
+    · exact ⟨hj.jOwn q (hrowJ q h), hj.got q (.inr (.inl (hrowJ q h)))⟩
+    · have hl := hspillLow q h
+      exact ⟨(hj.link.frame q (.inl hl)).1, hj.got q (.inr (.inr (.inl hl)))⟩
+  have hin1 : ∀ x : BitVec 64, InRange x 1 x := fun x ↦ inRange_self (by omega)
+  have hrt0 : RtAt rt σd st.data.dmem := by
+    have hpre := hb.pre
+    rw [← hmd]
+    exact ⟨hpre.2.1, hpre.2.2.1, hpre.2.2.2.2.1⟩
+  have hrt : RtAt rt σd st'.data.dmem :=
+    ⟨rt.inv_frame σd _ _ hrt0.1 fun q hq ↦ hW q fun h ↦ (hWo q h).1 hq, LiveApart.of_kept hrt0.2.1 hk,
+      GotSlots.of_sameOutside hrt0.2.2 hW fun l hl i hi h ↦ (hWo _ h).2 l hl i hi (hin1 _)⟩
+  have hmv : RtMove σd σd (fun _ ↦ False)
+      (fun q ↦ 2 ≤ A.T ∧ ∃ i < A.T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q)
+      st.data.dmem := ⟨fun _ h ↦ .inl h, fun _ hb _ ↦ hb, fun _ hb hn ↦ absurd hb hn⟩
+  -- The pool's memory is neither a row nor the spill slot.
+  have hPW : ∀ q, InRange A.p poolBytes q ∨ InRange A.wp (workerBytes * A.T) q ∨ Statics q →
+      ¬ (L.Rows tb.kind q ∨ tb.spill A.F q) := fun q hq h ↦ by
+    rcases h with h | h
+    · obtain ⟨a1, a2, -⟩ := hj.rows q h
+      rcases hq with hq | hq | hq
+      · exact a2 (.inl hq)
+      · exact a2 (.inr (.inl hq))
+      · exact a1 (.inr (.inr (.inr (.inr (.inr (.inr hq))))))
+    · exact (hj.poolOff q hq).2.2 (hspillLow q h)
+  refine bjoin_post hj hfpK hzK hl hmv (fun q h ↦ h) (fun b h ↦ h.elim) hrt hrsp'
+    hdf' hk (fun q hq ↦ hW q fun h ↦ hq (h.elim .inl fun h ↦ .inr (.inr (.inl h))))
+    (fun h2 ↦ PoolAt.of_agree (hpool h2) hk (fun q hq ↦ hW q (hPW q (.inl hq)))
+      (fun q hq ↦ hW q (hPW q (.inr (.inl hq)))) (fun q hq ↦ hW q (hPW q (.inr (.inr hq)))))
+    (fun h2 ↦ ⟨lines, TlsScratch.keep (hl h2) hk hW fun i hi q hq hw ↦ ?_, fun i hi q hq ↦
+      .inr (.inr ⟨h2, i, hi, hq⟩)⟩) rfl (hpc'.trans (Tbl.lJ_addr hcode tb))
+  have hc := (hj.lines lines (hl h2) i hi).1 q (.inl hq)
+  rcases hw with hw | hw
+  · exact hc.1 (hrowJ q hw)
+  · exact hc.2.2.2.1 (hspillLow q hw)
+
+/-- **From a table's dispatch's end to its join's end** (`DLink`): `drain`'s path (`hjoin_drain`) or
+the inline path (`hjoin_inline`), or a stop. -/
+theorem hjoin_of (tb : Tbl) {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {S Sw Sd : Nat}
+    {A : AGhost} {m0 : MachineData} (hdr : DrainSpecRaceFree rt Sd A.cell A.off) (hjob : TblJob rt Sd A tb)
+    (halign : A.F.toNat % 16 = 0) (hfpK : ∀ t q, (A.g t).FP q → (A.g t).K q)
+    (hzK : ∀ t q, (A.g t).Z q → ∃ t', t.idx ≤ t'.idx ∧ (A.g t').K q) {st : MachineState}
+    (h : DLink tb K0 rt S Sw Sd A m0 st) :
+    Eventually (step1 Host.exe) (fun st' ↦ BJoin tb K0 rt S A m0 st' ∨ AtStop st') st := by
+  rcases h with ⟨σd, X, L, N, C, dp, dC, hL, hLn, h2, hc, h13, hp, hinv, hj⟩ |
+    ⟨σd, X, L, N, C, dp, d0, hL, hLn, hin, hp, hinv, hj⟩ | hs
+  · exact hjoin_drain tb hcode hdr hjob hfpK hzK hL hLn h2 hc h13 hp hinv hj
+  · exact hjoin_inline tb hcode halign hfpK hzK hL hLn hin hp hinv hj
+  · exact .done _ (.inr hs)
 
 end
 

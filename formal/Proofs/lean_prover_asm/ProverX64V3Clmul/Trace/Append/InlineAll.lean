@@ -40,7 +40,8 @@ variable [Host]
 
 /-- **A table's inline path** (`PInline`): with the job's layout `L` (its environment at `F + 96`,
 its `n` tasks) and its invariant in memory, the tasks' ranges consecutive and the rows apart, the
-frame data memory, not wrapping, 16-aligned and none of the job's bytes, the row-copy loops reach
+frame data memory, not wrapping, 16-aligned and in no row, its spill bytes (`F + 32` to `F + 56`) none
+of the job's bytes, the row-copy loops reach
 the table's join's end `Tbl.lJ`: RSP `F`, the direction flag clear, the table's rows their bytes
 and every other byte as before but the spill slot's (`AppendBytes`), data memory kept. -/
 theorem tbl_inline (t : Tbl) {K0 : Nat} (hcode : Placed code K0) {F it : BitVec 64} {n C : Nat}
@@ -49,7 +50,8 @@ theorem tbl_inline (t : Tbl) {K0 : Nat} (hcode : Placed code K0) {F it : BitVec 
     (hL : L.data = slot F 96) (hLn : L.n = n) {st : MachineState}
     (h : PInline t F it n C dp T d0 st) (hinv : AppendInv t.kind L st.data.dmem)
     (hfm : Mapped st.data.dmem (F - 8#64) 176) {S : Nat} (hF : FrameFit S F) (hal : F.toNat % 16 = 0)
-    (hfr : ∀ q, InRange (F - 8#64) 176 q → ¬ L.J t.kind q) :
+    (hfr : ∀ q, InRange (F - 8#64) 176 q → OffRows t.kind L q)
+    (hsp : ∀ q, InRange (slot F 32) 24 q → ¬ L.J t.kind q) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Kraken.label! t.lJ ∧
       reg st'.data .rsp = F ∧ st'.data.df = false ∧
       AppendBytes t.kind L.chunkPtr L.bytes L.pos L.n (t.spill F) st.data.dmem st'.data.dmem ∧
@@ -59,9 +61,9 @@ theorem tbl_inline (t : Tbl) {K0 : Nat} (hcode : Placed code K0) {F it : BitVec 
   rcases t.d_or with htb | rfl | rfl
   · obtain ⟨hr15, hn64⟩ := Tbl.pnAt_d htb hpn
     have hk := t.kind_d htb
-    rw [hk] at hr hinv hfr ⊢
+    rw [hk] at hr hinv hsp ⊢
     have hp := t.iseg_placed htb hcode
-    have hx : InCtxD L F st.data := ⟨hc, hinv, hL, hfm, hfnw, hal, hfr⟩
+    have hx : InCtxD L F st.data := ⟨hc, hinv, hL, hfm, hfnw, hal, hsp⟩
     refine Eventually.mono (ind_loop htb hp hx (hpc.trans (hp.label (t.iseg_label htb))) hrsp hdf
       (hLn ▸ hr15) (hLn ▸ hn64) rfl) fun st' ⟨hpc', hrsp', hdf', hk', hm⟩ ↦ ?_
     have hrun : ∀ q, ¬ t.spill F q → st'.data.dmem.get? q =
@@ -70,8 +72,7 @@ theorem tbl_inline (t : Tbl) {K0 : Nat} (hcode : Placed code K0) {F it : BitVec 
         rw [hm q (fun h ↦ hq ⟨htb, spillM_scratch.mp h⟩), doneTo_eff 0 L.n 0, appendEff, regionsEff_whole]
     exact ⟨hpc'.trans (by rw [t.lJ_d htb]), hrsp', hdf', appendBytes_of_tasksRun hc hr hrun, hk'⟩
   · have hp := inlineSeg_placed hcode
-    have hoff : ∀ q, InRange (F - 8#64) 176 q → OffRows .srow L q := fun q hq i h0 hi hrow ↦
-      hfr q hq (.inr ⟨i, h0, hi, hrow⟩)
+    have hoff : ∀ q, InRange (F - 8#64) 176 q → OffRows .srow L q := hfr
     have hfr24 : ∀ i < 8, OffRows .srow L (slot F 24 + BitVec.ofNat 64 i) := fun i hi ↦
       hoff _ (frame_of_inRange hF (slot_inRange (by omega) hF.hi))
     have hx : InCtx L F st.data := ⟨hc, hinv, hL, hfm, hfnw, hLn ▸ hpn, hfr24⟩
@@ -85,7 +86,7 @@ theorem tbl_inline (t : Tbl) {K0 : Nat} (hcode : Placed code K0) {F it : BitVec 
     rw [hm q (not_scratch_zero _ _)]
     exact doneTo_kept 0 L.n 0 _ q hq
   · have hp := kecISeg_placed hcode
-    have hx : InCtxK L F st.data := ⟨hc, hinv, hL, hfm, hfnw, hfr, hLn ▸ hpn⟩
+    have hx : InCtxK L F st.data := ⟨hc, hinv, hL, hfm, hfnw, hfr, hsp, hLn ▸ hpn⟩
     refine Eventually.mono (kin_loop hp hx (hpc.trans (hp.label (j := 0) rfl)) hrsp hdf rfl)
       fun st' ⟨hpc', hrsp', hdf', hk, hm⟩ ↦ ?_
     have hrun : ∀ q, ¬ Tbl.kec.spill F q → st'.data.dmem.get? q =
