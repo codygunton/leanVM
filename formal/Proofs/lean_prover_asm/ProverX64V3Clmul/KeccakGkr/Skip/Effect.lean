@@ -734,7 +734,7 @@ theorem closure1_effect [Host] {rt : Runtime} {S : Nat} {tbs : Nat → BitVec 64
 
 /-- **What `closure1_run` proves**: under `Closure1Statement`'s hypotheses, with `SkipBlock::run`'s
 contract (`StageSpec`), Closure1's run on every claim (`Closure1Run`). -/
-def Closure1RunStatement [Host] (k : Nat) (rt : Runtime) (S S' : Nat) (tbs : Nat → BitVec 64)
+@[expose] def Closure1RunStatement [Host] (k : Nat) (rt : Runtime) (S S' : Nat) (tbs : Nat → BitVec 64)
     (off : Nat) (E : SkipEnv) (M : SkipModel) (vt : BitVec 64) (WitInv : DataMem → Prop)
     (WitFp Keep : BitVec 64 → Prop) : Prop :=
   Placed SkipClmulSkipBlockClosure1.code k → DfKept → closure1Frame + S' ≤ S →

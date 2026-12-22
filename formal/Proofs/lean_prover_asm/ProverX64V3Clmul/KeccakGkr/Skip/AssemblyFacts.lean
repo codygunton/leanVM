@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.KeccakGkr.Skip.Loop
 public import ProverX64V3Clmul.KeccakGkr.Skip.Empty
+public import ProverX64V3Clmul.KeccakGkr.Skip.EffectWrite
 
 /-!
 # Closure1's assembly: what the pieces need, from the contract (x86-64)
@@ -79,6 +80,15 @@ theorem RtPre.belowPushes {rt : Runtime} {S : Nat} {σ σ' : RtState} {m m' : Ma
 
 variable {E : SkipEnv} {M : SkipModel} {WitFp Keep : BitVec 64 → Prop} {p : BitVec 64}
 
+theorem SkipRd.env (h : InRange E.env 16 p) : SkipRd E M WitFp Keep p := .inl h
+theorem SkipRd.view (h : InRange E.view 24 p) : SkipRd E M WitFp Keep p := .inr <| .inl h
+theorem SkipRd.run (h : InRange E.run 24 p) : SkipRd E M WitFp Keep p := .inr <| .inr <| .inl h
+theorem SkipRd.initS (h : InRange E.initS 16 p) : SkipRd E M WitFp Keep p :=
+  .inr <| .inr <| .inr <| .inl h
+theorem SkipRd.tls (h : InRange E.tlsIndex 16 p) : SkipRd E M WitFp Keep p :=
+  .inr <| .inr <| .inr <| .inr <| .inr <| .inr <| .inr <| .inr <| .inr <| .inl h
+theorem SkipRd.cell (h : InRange E.cell 8 p) : SkipRd E M WitFp Keep p :=
+  .inr <| .inr <| .inr <| .inr <| .inr <| .inr <| .inr <| .inr <| .inr <| .inr <| .inl h
 theorem SkipRd.fold (h : InRange E.fold 32 p) : SkipRd E M WitFp Keep p :=
   .inr <| .inr <| .inr <| .inr <| .inl h
 theorem SkipRd.writtenP (h : InRange E.writtenP 8 p) : SkipRd E M WitFp Keep p :=
@@ -106,19 +116,12 @@ theorem SkipRd.wit (h : WitFp p) : SkipRd E M WitFp Keep p :=
     .inr <| .inr <| .inr <| .inl h
 
 omit [Kraken.Labels] in
-/-- `a + o + i` is in the `n` bytes at `a`. -/
-theorem inRange_off {a : BitVec 64} {n o i : Nat} (hn : n ≤ 2 ^ 64) (h : o + i < n) :
-    InRange a n (a + BitVec.ofNat 64 o + BitVec.ofNat 64 i) := by
-  rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-  exact inRange_ofNat h hn
-
-omit [Kraken.Labels] in
 /-- A word of a region `R` reads in a memory that agrees on `R`. -/
 theorem WordAt.of_region {d d' : DataMem} {R : BitVec 64 → Prop}
     (hag : ∀ p, R p → d'.get? p = d.get? p) {a : BitVec 64} {n o v : Nat} (hn : n ≤ 2 ^ 64)
     (ho : o + 8 ≤ n) (hR : ∀ p, InRange a n p → R p) (h : WordAt d (a + BitVec.ofNat 64 o) 8 v) :
     WordAt d' (a + BitVec.ofNat 64 o) 8 v :=
-  h.of_agree fun i hi ↦ hag _ (hR _ (inRange_off hn (by omega)))
+  h.of_agree fun i hi ↦ hag _ (hR _ (inRange_off (by omega) hn))
 
 omit [Kraken.Labels] in
 theorem Mapped.of_region {d d' : DataMem} {R : BitVec 64 → Prop}

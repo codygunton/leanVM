@@ -28,7 +28,7 @@ through the GOT
 (`callq *SYM@GOTPCREL(%rip)`), an indirect call and a call to a symbol the assembly does not define stop there: the
 runtime's. `--fnptr` also follows a function whose address a `lea` takes (a closure or a function pointer).
 
-The Lean side: `def <name> ... : List (Label × List UInt8) := ...` in `Statement/**/*.lean` (a table list's labels are
+The Lean side: `def <name> ... : List (Label × List UInt8) := ...` in `Statement/**/*.lean` and `EXTRA_LEAN` (a table list's labels are
 its string literals, its label constants and the lists it names), and `tableAlign`'s two lists in `Statement/Tables.lean`.
 
 With `--tables DUMP` (the output of `lake exe dump-tables`, `Proofs/lean_prover_asm/cli/DumpTables.lean`: list, label,
@@ -56,6 +56,9 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_LEAN = os.path.join(HERE, "..", "..", "ProverAsm", "Statement")
+# Table lists of runtime sites' contracts outside the statement, read with it.
+EXTRA_LEAN = [os.path.join(HERE, "..", "..", "..", "Proofs", "lean_prover_asm", "ProverX64V3Clmul", "KeccakGkr", "Skip",
+                           "Tables.lean")]
 
 LABEL = re.compile(r"(\.L(?:CPI\d+_\d+|anon\.[0-9a-f]+\.\d+))(?:[+-]\d+)?\(%rip\)")
 FUNC_REF = re.compile(r"(_R[A-Za-z0-9_$.]+)(?:[+-]\d+)?\(%rip\)")
@@ -390,6 +393,8 @@ class Lean:
         for dp, _, fs in os.walk(root):
             files += [os.path.join(dp, f) for f in fs if f.endswith(".lean")]
         for p in sorted(files):
+            self._file(p, os.path.relpath(p, root))
+        for p in EXTRA_LEAN:
             self._file(p, os.path.relpath(p, root))
         self._table_align(os.path.join(root, "Tables.lean"))
 

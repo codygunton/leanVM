@@ -135,7 +135,7 @@ theorem claim_tail (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S S' j : 
     (by rw [hr13', hr13]) hr140 (by rw [hreg0 .rbp (by decide) (by decide), hrbp])
     (hdf0.trans hdf) hFl
     (fun i hi t ht ↦ (htot i hi t ht).of_agree fun y hy ↦ hso0' _ (hbx' (.inr
-      (inRange_off (by decide) (by omega)))))
+      (inRange_off (by omega) (by decide)))))
     (by rw [← hr13]; exact hfc0) hF248 (by rw [← hr12]; exact hs0) hmask0).bind fun s1 h1 ↦ ?_
   rcases h1 with h1 | ⟨hpc1, hrsp1, hrbp1, hdf1, hF1, htot1⟩
   · exact .done _ (.inl h1)
