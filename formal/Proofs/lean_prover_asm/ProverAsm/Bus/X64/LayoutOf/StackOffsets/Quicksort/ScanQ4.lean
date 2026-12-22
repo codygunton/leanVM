@@ -54,15 +54,20 @@ def SubW (m0 : MachineData) (sizes xs A cur B w : List Nat) (g : Nat → BitVec 
 abbrev lcopy (q : Nat → Bool) (cur : List Nat) : List Nat :=
   cur.filter q ++ cur.drop (cur.filter q).length
 
-/-- **After the left part's copy** (`cp1`): the loop's facts with `cur`'s start the left part, the
-scan of `cur` done (the scratch's parts), the left part's length (ghost 32). -/
-def PCP1 [Kraken.Labels] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
+/-- **After a partition's left part's copy**, with the side `q`: the loop's facts with `cur`'s start
+the left part, the scan of `cur` done (the scratch's parts), the left part's length (ghost 32). -/
+def PCPW [Kraken.Labels] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
     (e c : BitVec 64) (pp : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  Clo m0 e c g ∧ SubW m0 sizes xs A cur B (lcopy (qP sizes cur pp) cur) g d ∧ 33 ≤ cur.length ∧
+  Clo m0 e c g ∧ SubW m0 sizes xs A cur B (lcopy q cur) g d ∧ 33 ≤ cur.length ∧
     g 25 = BitVec.ofNat 64 ℓ ∧ ℓ < 2 ^ 32 ∧ ℓ ≤ L ∧ Anc m0 sizes cur g ∧ 1 ≤ ℓ ∧ Piv cur pp g ∧
     g 28 = BitVec.ofNat 64 (cur.getD pp 0) ∧
-    g 32 = BitVec.ofNat 64 (cur.filter (qP sizes cur pp)).length ∧
-    Parts m0 (qP sizes cur pp) cur.length cur d
+    g 32 = BitVec.ofNat 64 (cur.filter q).length ∧
+    Parts m0 q cur.length cur d
+
+/-- **After the first partition's left part's copy** (`cp1`). -/
+abbrev PCP1 [Kraken.Labels] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
+    (e c : BitVec 64) (pp : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  PCPW (qP sizes cur pp) L ℓ m0 sizes xs A cur B e c pp g d
 
 section
 variable [Host] {rt : Runtime} {S L : Nat} {σ : RtState} {sizes xs : List Nat}
@@ -158,35 +163,36 @@ theorem Parts.keep_v (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {q : Nat
       d'.dmem.get? a = d.dmem.get? a) : Parts m0 q n ys d' :=
   h.keepS hpre hys hn fun a ha => hk a (.inr ha) (s_not_vw hpre how ha)
 
-/-- **The left part's copy**: from a leaf of the scan at its end that calls `memcpy` with the left
-part, `cur`'s first `l` words, to `cp1`. -/
-theorem to_cp1 (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S)
-    (hcpy : MemcpySpec (S - 128)) {A' : Cut2} {Q : (Nat → BitVec 64) → MachineData → Prop}
+/-- **A partition's left part's copy**: from a leaf of the scan at its end that calls `memcpy` with
+the left part (side `q`), `cur`'s first `l` words, to the cut after the call (`Bc`, `cp1` or `cp2`,
+with the loop's regions and aliases only) with facts `Q'` that follow from `PCPW`. -/
+theorem to_cp (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S)
+    (hcpy : MemcpySpec (S - 128)) {A' Bc : Cut2} {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st1 : MachineState} {Sy : SState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) A' (Pq rt σ S m0 A' Q) g st) (hcA : FrameCut A')
+    (hcB : FrameCut Bc) (hrsB : Bc.rs = rs0) (halB : Bc.aliases = clos2 ++ []) (hbB : Bc.born = [])
+    (hroB : 0 ∉ Bc.ro ∧ 1 ∈ Bc.ro ∧ 2 ∈ Bc.ro ∧ 3 ∈ Bc.ro ∧ 4 ∈ Bc.ro)
+    (hdB : (0, 0, 128) ∈ Bc.dirty) (hbdB : Bc.bounds = []) {ic : Nat} (hiB : Bc.i = ic)
     (hm : Match (A'.envAt k g st.data) Sy st1.data)
-    (hpc : Stop.Ok (A'.envAt k g st.data) k st1 (.call "memcpy" 270))
+    (hpc : Stop.Ok (A'.envAt k g st.data) k st1 (.call "memcpy" ic))
     {σ' : List (Nat × Sym)} {clim : List (Nat × Nat × Nat)}
-    (hok : callOk2 σ' [] [] A' cp1 5 Sy (writable A') clim [] = true)
+    (hok : callOk2 σ' [] [] A' Bc 5 Sy (writable A') clim [] = true)
     (hcl : ∀ r ∈ A'.born, ∃ n, (r, 0, n) ∈ clim ∧ Cfg.sizeAt A'.toCut r ≤ n)
     (hclv : ∀ q ∈ clim, q.1 ∈ A'.born ∧ q.2.2 ≤ Cfg.sizeAt A'.toCut q.1)
     {rdx : Sym} (hargs : CpyArgs Sy (.var 22) rdx)
-    {ℓ pp : Nat} {A cur B : List Nat}
+    {ℓ pp : Nat} {A cur B : List Nat} {q : Nat → Bool}
     (hlf : LF L ℓ m0 sizes xs A cur B e c g st1.data) (hℓ0 : 1 ≤ ℓ) (hpv : Piv cur pp g)
     (e28 : g 28 = BitVec.ofNat 64 (cur.getD pp 0))
-    (hparts : Parts m0 (qP sizes cur pp) cur.length cur st1.data)
+    (hparts : Parts m0 q cur.length cur st1.data)
     (hfix : (lfJ ++ [28]).all (fun j => decide (sv σ' j = Sym.var j)) = true)
-    (h32 : gOf σ' (A'.envAt k g st.data) 32 =
-      BitVec.ofNat 64 (cur.filter (qP sizes cur pp)).length)
-    (hrdx : rdx.eval (A'.envAt k g st.data) =
-      BitVec.ofNat 64 (8 * (cur.filter (qP sizes cur pp)).length)) :
+    (h32 : gOf σ' (A'.envAt k g st.data) 32 = BitVec.ofNat 64 (cur.filter q).length)
+    (hrdx : rdx.eval (A'.envAt k g st.data) = BitVec.ofNat 64 (8 * (cur.filter q).length))
+    (hQ' : ∀ g' d, PCPW q L ℓ m0 sizes xs A cur B e c pp g' d → Q' g' d) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g', At2 k m0 128 (Out σ S m0) (Hv m0) cp1
-        (Pq rt σ S m0 cp1 (PCP1 L ℓ m0 sizes xs A cur B e c pp)) g' st2) ∨ AtStop st2) st1 := by
+      (∃ g', At2 k m0 128 (Out σ S m0) (Hv m0) Bc (Pq rt σ S m0 Bc Q') g' st2) ∨ AtStop st2) st1 := by
   obtain ⟨-, -, hregA, -, -⟩ := hA.p
   obtain ⟨a1, a2, a3, a4⟩ := hargs
   set E := A'.envAt k g st.data with hE
-  set q := qP sizes cur pp
   set l := cur.filter q
   have hperm := hlf.2.1.2.2.2.1
   have hlen : (A ++ cur ++ B).length = xs.length := hperm.length_eq
@@ -205,18 +211,18 @@ theorem to_cp1 (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ 
     rfl
   have hlf' := hlf.ghosts fl
   obtain ⟨hclo', ⟨e22', e23', -, -, hks⟩, h33, e25', hℓ, hℓL, hanc'⟩ := hlf'
-  obtain ⟨hreg', hba'⟩ := rs0_regsOk hpre (B := cp1) rfl (by decide) rfl e17' hclo'
+  obtain ⟨hreg', hba'⟩ := rs0_regsOk hpre hrsB hroB hbB e17' hclo'
   have hys : UsizesAt st1.data.dmem (reg m0 .rdx) l := by
     have := hparts.1; unfold Piece at this; rwa [Nat.mul_zero, BitVec.add_zero] at this
-  refine memcpy_at hpre hS hcpy hA hcA frameCut_cp1 (by decide) rfl hm a1 hpc rfl hok
+  refine memcpy_at hpre hS hcpy hA hcA hcB hdB hbdB hm a1 hpc hiB hok
     (fun r b n hr hb i hi => inLim_born hA.wf hcl hr hb hi)
     (fun a h => inLim_vs hA.wf hregA.bornVS hclv h) (o := A.length) rfl (by omega) (by omega)
     ((hm.regs .rdi _ a2).trans hlf.2.1.1) ((hm.regs .rsi _ a3).trans (hA.fixed.regs .rdx))
     ((hm.regs .rdx _ a4).trans hrdx) hys hreg' hba'
-    (fun d2 hk2 q hq => clos2_al hpre (B := cp1) rfl e17' hclo' hk2 q
-      (by change q ∈ clos2 ++ [] at hq; rwa [List.append_nil] at hq))
-    fun d2 hnew hout hkeep2 => ⟨hclo', ⟨e22', e23', ?_, hperm, hks⟩, h33, e25', hℓ, hℓL, hanc', hℓ0,
-      hpv.ghosts fl, (f 28 (by decide)).trans e28, h32,
+    (fun d2 hk2 a ha => clos2_al hpre (B := Bc) (by rw [hrsB]; rfl) e17' hclo' hk2 a
+      (by rw [halB] at ha; rwa [List.append_nil] at ha))
+    fun d2 hnew hout hkeep2 => hQ' _ _ ⟨hclo', ⟨e22', e23', ?_, hperm, hks⟩, h33, e25', hℓ, hℓL,
+      hanc', hℓ0, hpv.ghosts fl, (f 28 (by decide)).trans e28, h32,
       hparts.keep_v hpre (by omega) (by omega) (o := A.length) (w := l.length) (by omega) hout⟩
   have hsplit : A ++ cur ++ B = A ++ cur.take l.length ++ (cur.drop l.length ++ B) := by
     conv_lhs => rw [← List.take_append_drop l.length cur]
@@ -315,10 +321,11 @@ theorem q4_step (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec (S - 12
       rcases hr with rfl | rfl
       · exact ⟨32, by decide, by decide⟩
       · exact ⟨8, by decide, by decide⟩
-    refine Eventually.mono (to_cp1 hpre hS hcpy hA frameCut_q4 hm hpc okQ4Cp1 hcl (by decide)
+    refine Eventually.mono (to_cp hpre hS hcpy hA frameCut_q4 frameCut_cp1 rfl rfl rfl (by decide)
+      (by decide) rfl rfl hm hpc okQ4Cp1 hcl (by decide)
       argsQ4Cp1 hlfs hℓ0 hpv e28 hparts' (by decide)
       (by rw [gOf_sv (σ' := σQ4Cp1) (j := 32) (s := add64 (.var 32) (.un (.zext .W8) .W32 (.var 55))) rfl, hcnt])
-      (by rw [ev_mul8, hcnt, ofNat_mul8'])) fun st2 h =>
+      (by rw [ev_mul8, hcnt, ofNat_mul8']) fun _ _ h => h) fun st2 h =>
       h.elim (fun h => .inr (.inr (.inr (.inl h)))) fun h => .inr (.inr (.inr (.inr h)))
   · -- the pivot next: its turn (`pv`)
     have h3 : (SBool.cmp .eq .W64 (.var 34) (.var 23)).eval E = false := hc.1

@@ -173,11 +173,12 @@ theorem q5_step (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec (S - 12
       rcases hr with rfl | rfl
       · exact ⟨8, by decide, by decide⟩
       · exact ⟨8, by decide, by decide⟩
-    refine Eventually.mono (to_cp1 hpre hS hcpy hA frameCut_q5 hm hpc okQ5Cp1 hcl (by decide)
+    refine Eventually.mono (to_cp hpre hS hcpy hA frameCut_q5 frameCut_cp1 rfl rfl rfl (by decide)
+      (by decide) rfl rfl hm hpc okQ5Cp1 hcl (by decide)
       argsQ5Cp1 hlfs hℓ0 hpv e28 hparts' (by decide)
       (by rw [gOf_sv (σ' := σQ5Cp1) (j := 32)
         (s := add64 (.un (.zext .W8) .W32 (.var 55)) (.var 32)) rfl, hcnt])
-      (by rw [ev_mul8, hcnt, ofNat_mul8'])) fun st2 h =>
+      (by rw [ev_mul8, hcnt, ofNat_mul8']) fun _ _ h => h) fun st2 h =>
       h.elim (fun h => .inr (.inr (.inl h))) fun h => .inr (.inr (.inr h))
   · -- the pivot next: its turn (`pv`)
     have h3 : (SBool.cmp .eq .W64 (.var 34) (.var 23)).eval E = false := hc.1
@@ -340,13 +341,14 @@ theorem pv_step (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec (S - 12
       rcases hr with rfl | rfl
       · exact ⟨8, by decide, by decide⟩
       · exact ⟨8, by decide, by decide⟩
-    refine Eventually.mono (to_cp1 hpre hS hcpy hA frameCut_pv hm hpc okPvCp1 hcl (by decide)
+    refine Eventually.mono (to_cp hpre hS hcpy hA frameCut_pv frameCut_cp1 rfl rfl rfl (by decide)
+      (by decide) rfl rfl hm hpc okPvCp1 hcl (by decide)
       argsPvCp1 hlfs hℓ0 hpv e28 hparts' (by decide)
       (by rw [hcnt]; exact (gOf_sv (σ' := []) (j := 32) (s := .var 32) rfl).trans e32)
       (by
         rw [ev_mul8, hcnt]
         show g 32 * BitVec.ofNat 64 8 = _
-        rw [e32, ofNat_mul8'])) fun st2 h =>
+        rw [e32, ofNat_mul8']) fun _ _ h => h) fun st2 h =>
       h.elim (fun h => .inr (.inr (.inl h))) fun h => .inr (.inr (.inr h))
   · -- the turn again: refuted, `n = n`
     have h1 : (SBool.cmp .eq .W64 (.var 23) (.var 23)).eval E = false := hc.1

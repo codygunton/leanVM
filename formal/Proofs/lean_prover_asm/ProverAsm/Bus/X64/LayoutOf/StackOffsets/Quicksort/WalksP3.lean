@@ -113,7 +113,13 @@ theorem okEpF0 : edgeOkF 18 σEpF0 ep f0 6 wEp.S3 (writable ep) = true := by
 theorem okEpE0 : edgeOkF 18 σEpE0 ep e0 6 wEp.S5 (writable ep) = true := by
   decide +kernel
 
-/-! ## The leaves' writes: the frame and the regions each writes -/
+/-! ## The calls of `memcpy`: the left part to `cur`'s start -/
+
+theorem argsR4Cp2 :
+    CpyArgs wR4.S1 (.var 22) (mul8 (add64 (.var 32) (.un (.zext .W8) .W32 (.var 55)))) := by
+  decide +kernel
+
+/-! ## The leaves' writes: the frame and the regions each writes, and each store's word -/
 
 theorem wrEq0 : writesWithin wEq0.S0 [(0, 0, 128)] = true ∧
     writesWithin wEq0.S1 [(0, 0, 128)] = true ∧
