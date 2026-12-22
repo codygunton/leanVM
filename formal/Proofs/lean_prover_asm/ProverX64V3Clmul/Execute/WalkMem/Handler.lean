@@ -256,7 +256,7 @@ structure Held [Host] (c : Ctx) (s : LS) (d : DataMem) : Prop where
   ro : ∀ r ∈ s.regions c, ∀ q ∈ roData, Apart r.1 r.2 q.1 q.2
   reads : ∀ p, InRegions (s.regions c) p → ¬ c.K.reads p
   readsOk : ∀ p, c.K.reads p → ¬ s.σ.own p ∧ (d.get? p).isSome ∧
-    ¬ InRange (addrOf tableLabel) tableBytes p ∧ ¬ InRange (c.R - BitVec.ofNat 64 (c.S + 8)) (c.S + 16) p
+    ¬ TableMem s.tb p ∧ ¬ InRange (c.R - BitVec.ofNat 64 (c.S + 8)) (c.S + 16) p
   jt : ∀ k, Placed ExecuteMem.code k → JtAt d k
   wconsts : WalkConsts d
   roTable : OffTable s.tb roData

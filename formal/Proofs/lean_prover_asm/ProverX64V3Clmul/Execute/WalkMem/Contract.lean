@@ -308,7 +308,7 @@ structure WalkMemPre [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : RtSt
   shared : ∃ ph, K.Shared m.dmem (reg m .rsi) plan prog ph
   planWF : PlanWF plan
   readsOk : ∀ p, K.reads p → (m.dmem.get? p).isSome ∧ ¬ σ.own p ∧
-    ¬ scratchRet m (S + walkFrame) p ∧ ¬ InRange (addrOf tableLabel) tableBytes p
+    ¬ scratchRet m (S + walkFrame) p ∧ ¬ TableMem tb p
   counts : CountsOk x.1 x.2.1
   empty : EmptyGroupOk σ m.dmem (reg m .rdx) ([(reg m .rdi, walkResBytes), (reg m .rdx, memBytes),
     (reg m .rcx, runBytes), (reg m .r8, 24), (rspOf m - BitVec.ofNat 64 (S + walkFrame),
