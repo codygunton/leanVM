@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Bus.X64.Products.E.Cuts
+public import ProverAsm.Bus.X64.Products.BIN.Cuts
 
 /-!
 # `gkr::prove_products_with`'s cuts: `Q`, the quaternary layer's setup
@@ -19,8 +19,8 @@ Ghosts 200 to 279. R13 holds `2^59` throughout. At `qs`: 200 the point's length 
 (R14). From `h0` on: 202
 the current tree's layers' pointer (`2632`, `2656`, `2680(%rsp)`), 204, 205 the point's capacity and
 pointer, 206 `3 (layer - 2)` (R15, the index of `layers[t][layer - 2]`'s header in words), 207 the
-header's address, 227 `D` (`120(%rsp)`); in a tree's padding 208 its values' length, 209, 210 their
-capacity and pointer, 211 the slots the fill writes (region 10, born), 212, 213 the fill loops'
+header's address; in a tree's padding 208 its values' length, 209, 210 their
+capacity and pointer, 211 the slots the fill writes (region `o0`, born), 212, 213 the fill loops'
 counters, 214 the last slot's index, 216 the padded length; 218 to 226 the three trees' values' capacity, pointer and length.
 
 The local area's words (offsets of `(%rsp)`): the point's `Vec` at 488, the layer at 128,
@@ -35,9 +35,23 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 
 @[expose] public section
 
+namespace Q
+
+/-- The first of a cut's own regions after the `ProverState` (`R.psR`, region 24). -/
+def o0 : Nat := 25
+
+/-- A cut of `Q` (`BIN.cutB`): R13 the constant `2^59` throughout (`RL`'s head needs it), the
+layers' loop's words (`BIN.wLoop`: `ps`, `D` (ghost 26), the result, the layers' `Vec`s at 2624, ghosts
+120 to 128) and the `ProverState` (`R.psR`), then the cut's own regions from `o0`. -/
+def qcut (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (rs : List (Nat × Nat) := [])
+    (al : List (Sym × Nat × Int) := []) (ro born : List Nat := []) : Cut2 :=
+  BIN.cutB i regs (BIN.wLoop ++ words) (R.psR ++ rs) (R.psA ++ al) ro born
+
+end Q
+
 /-- **The quaternary layer's start** (`.LBB384_242`, directive 2039), `Q`'s entry: RBX the point's
 length (200), R14 the layer (201). -/
-def qs : Cut2 := cut2 2039 [(.rbx, .var 200), (.r14, .var 201), (.r13, .lit 576460752303423488)] []
+def qs : Cut2 := Q.qcut 2039 [(.rbx, .var 200), (.r14, .var 201)] []
 
 /-- The panics `Q` reaches: the layers' index out of bounds (`.LBB384_1121` to `_1123`), an
 allocation's failure (`_1040`, `_1053`, `_1119`, `_1131`, `_1132`), the point's slice (`_1085`). -/
@@ -47,27 +61,19 @@ def qPanics : List Nat :=
 
 namespace Q
 
-/-- The first of a cut's own regions. -/
-def o0 : Nat := 10
-
-/-- A cut of `Q` (`cut2`): R13 the constant `2^59` throughout (`RL`'s head needs it). -/
-def qcut (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (rs : List (Nat × Nat) := [])
-    (al : List (Sym × Nat × Int) := []) (ro born : List Nat := []) : Cut2 :=
-  cut2 i ((.r13, .lit 576460752303423488) :: regs) words rs al ro born
-
 /-- `layer - 2`. -/
 def lm2 : Sym := .bin .add .W64 (.var 201) (.lit 18446744073709551614)
 
 /-- `round_count = D - layer`. -/
-def rc : Sym := .bin .sub .W64 (.var 227) (.var 201)
+def rc : Sym := .bin .sub .W64 (.var 26) (.var 201)
 
 /-- The width, `1 << round_count`. -/
 def width : Sym := .bin .shl .W64 (.lit 1) rc
 
-/-- The words from `h0` on: the point's `Vec`, the layer, `layer - 2`, `D`. -/
+/-- The words from `h0` on: the point's `Vec`, the layer, `layer - 2`. -/
 def wQ : List Write :=
   [⟨8, 488, 8, .var 204⟩, ⟨8, 496, 8, .var 205⟩, ⟨8, 504, 8, .var 200⟩, ⟨8, 128, 8, .var 201⟩,
-    ⟨8, 2584, 8, lm2⟩, ⟨8, 120, 8, .var 227⟩]
+    ⟨8, 2584, 8, lm2⟩]
 
 /-- Tree `t`'s `QuaternaryLayerState` (at `672 + 104 t`): its values (ghosts `218 + 3 t` to `220 + 3 t`,
 the capacity, pointer and length), empty `groups` and `spare` (dangling `64`), empty `ones`
@@ -119,7 +125,7 @@ structure New where
 def New.pad (n : New) : List (Reg64 × Sym) :=
   [(n.rR, rnd len), (n.rX, .bin .sub .W64 (rnd len) len)] ++ n.keep
 
-/-- The header: region 10. -/
+/-- The header: region `o0`. -/
 def New.hC (n : New) : Cut2 :=
   qcut n.h ((.rax, .var 202) :: (.r15, .var 206) :: n.keep.filter (·.1 != .r15)) (wQ ++ wBefore n.t) (rs := [(207, 24)]) (al := [hdrAl o0])
 
@@ -132,17 +138,17 @@ def New.rvC (n : New) : Cut2 :=
 def New.fC (n : New) : Cut2 :=
   qcut n.f ((.rax, len) :: (.r12, len) :: n.pad) (wQ ++ wBefore n.t ++ wV)
 
-/-- The four-slot body: RCX the slots (region 10, 96 bytes, born), R12 and RDX the counters. -/
+/-- The four-slot body: RCX the slots (region `o0`, 96 bytes, born), R12 and RDX the counters. -/
 def New.l4C (n : New) : Cut2 :=
   qcut n.l4 ((.rax, len) :: (.rcx, .ptr o0 0) :: (.rdx, .var 213) :: (.r12, .var 212) :: n.pad)
     (wQ ++ wBefore n.t ++ wV) (rs := [(211, 96)]) (born := [o0])
 
-/-- The one-slot body: RCX the slot (region 10, 24 bytes, born), RDX the counter. -/
+/-- The one-slot body: RCX the slot (region `o0`, 24 bytes, born), RDX the counter. -/
 def New.l1C (n : New) : Cut2 :=
   qcut n.l1 ((.rax, len) :: (.rcx, .ptr o0 0) :: (.rdx, .var 213) :: n.pad) (wQ ++ wBefore n.t ++ wV)
     (rs := [(211, 24)]) (born := [o0])
 
-/-- The last slot: RCX it (region 10, 24 bytes, born), RAX its index (214). -/
+/-- The last slot: RCX it (region `o0`, 24 bytes, born), RAX its index (214). -/
 def New.l0C (n : New) : Cut2 :=
   qcut n.l0 ((.rax, .var 214) :: (.rcx, .ptr o0 0) :: n.keep) (wQ ++ wBefore n.t ++ wV)
     (rs := [(211, 24)]) (born := [o0])
@@ -182,11 +188,11 @@ def wC (k : Nat) : List Write :=
       else w
 
 /-- One inlined `coarsen` (`k` the tree): the first loop's head (`a1`, RAX the bytes left (233),
-RCX the run (234)) and body (`b1`, the run region 10, read-only); after `malloc` (`pm`, RAX the
-block (235)); the block (`bk`, region 10, born, 64 bytes); the second loop's head (`a2`, `cur` the
+RCX the run (234)) and body (`b1`, the run region `o0`, read-only); after `malloc` (`pm`, RAX the
+block (235)); the block (`bk`, region `o0`, born, 64 bytes); the second loop's head (`a2`, `cur` the
 run (238), RAX, R8 and `lenR` the `Vec`'s pointer, capacity and length (239, 240, 241)) and body
 (`b2`); after the reallocation (`ra`, `rb`, RAX the new pointer (243), `capR` the new capacity
-(244)); the store (`st`, the slot region 10, born, at the pointer plus `16 ·` the length); the join
+(244)); the store (`st`, the slot region `o0`, born, at the pointer plus `16 ·` the length); the join
 (`jn`). `lo`, `hi` (R12) the coarsened run (236, 237), `nxt` the next run (238); `shR`, `mkR` the
 shift's and mask's registers in the second loop; `keep` the second loop's other registers. -/
 structure Co where
@@ -319,8 +325,8 @@ def pa : Cut2 :=
   qcut 2807 ((.rax, .var 251) :: (.r14, n8) :: rE)
     (wE' ++ [⟨8, 160, 8, .bin .mul .W64 n8 (.lit 192)⟩, ⟨8, 672, 8, .var 252⟩])
 
-/-- `lo8`'s loop (`.LBB384_398`): eight entries of `lo` (region 10, 192 bytes, read-only, at `lo`'s
-pointer plus RAX less 160) to one `F192x8` (region 11, born, at the block plus RAX less 160), RAX
+/-- `lo8`'s loop (`.LBB384_398`): eight entries of `lo` (region `o0`, 192 bytes, read-only, at `lo`'s
+pointer plus RAX less 160) to one `F192x8` (region `o0 + 1`, born, at the block plus RAX less 160), RAX
 the offset (253), RCX the turns left (254). -/
 def l8 : Cut2 :=
   let c := qcut 3110 ([(.rax, .var 253), (.rcx, .var 254), (.rdx, .var 249), (.r15, .var 252)] ++ rE)
@@ -402,13 +408,13 @@ def vpm (k : Nat) : Cut2 :=
 
 /-! ### A dispatch: `map_reduce`'s slots, `IN_TASK`, the pool -/
 
-/-- A cut of a dispatch: `IN_TASK`'s byte (region 10, ghost 228, its address the word at `72(%rsp)`)
-and the `Pool` (region 11, ghost 229, `poolBytes`, its address `POOL`'s word), then the regions
-`rs` (from 12). -/
+/-- A cut of a dispatch: `IN_TASK`'s byte (region `o0`, ghost 228, its address the word at `72(%rsp)`)
+and the `Pool` (region `o0 + 1`, ghost 229, `poolBytes`, its address `POOL`'s word, region 22), then the regions
+`rs` (from `o0 + 2`). -/
 def dcut (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (rs : List (Nat × Nat) := [])
     (al : List (Sym × Nat × Int) := []) (ro born : List Nat := []) : Cut2 :=
   qcut i regs (⟨8, 72, 8, .var 228⟩ :: words) ([(228, 1), (229, 640)] ++ rs)
-    ([(.var 228, o0, 0), (.load (o0 + 2 + rs.length + 12) 0 8, (o0 + 1), 0)] ++ al) ro born
+    ([(.var 228, o0, 0), (.load 22 0 8, (o0 + 1), 0)] ++ al) ro born
 
 /-- The slots' words: the block (645) at 224, its capacity at 96 (261), the first count at 128. -/
 def wSl : List Write := [⟨8, 224, 8, .var 645⟩, ⟨8, 96, 8, .var 261⟩, ⟨8, 128, 8, .var 260⟩]
@@ -475,7 +481,7 @@ def r2 : List (Reg64 × Sym) := [(.rbx, .var 259), (.r14, thr)]
 
 /-- The dispatch's cuts from `IN_TASK`'s test (`.LBB384_446`, `TOPOLOGY` ready) to the free of the
 slots, `D` the directives of `vertical::message`'s. The accumulators of the slots' reduction are
-ghosts 206 to 217, its offset 239 and end 240, the slot 241 (region 12, read-only, 104 bytes). -/
+ghosts 206 to 217, its offset 239 and end 240, the slot 241 (region `o0 + 2`, read-only, 104 bytes). -/
 def Disp.cs (d : Disp) (D : Nat → Nat) : List Cut2 :=
   [pcut d (D 3528) d.regs, pcut d (D 4901) d.regs, pcut d (D 4908) d.regs,
     pcut d (D 4913) (d.regs ++ [p15]) w160, pcut d (D 4920) (d.regs ++ [p15]) w160,
@@ -646,7 +652,8 @@ def tp (k : Nat) : Cut2 :=
       (.rdi, .var 618), (.r8, .var 619), (.r9, .var 620), (.r10, .var 621), (.r11, .var 622),
       (.r12, .var 623), (.r14, .var 624), (.r15, .var 625)]
       (wTb k ++ [⟨8, 40, 8, .var 626⟩, ⟨8, 48, 8, .var 627⟩, ⟨8, 96, 8, .var 628⟩, ⟨8, 104, 8, .var 629⟩,
-        ⟨8, 224, 8, .var 630⟩, ⟨8, 232, 8, .var 631⟩]) (rs := [(652, 24)]) (ro := [o0]) (al := [(loAt, o0, 0)]) with
+        ⟨8, 224, 8, .var 630⟩, ⟨8, 232, 8, .var 631⟩]) (rs := [(652, 24), (653, 96)]) (ro := [o0, o0 + 1])
+        (al := [(loAt, o0, 0), (.var 622, o0 + 1, 88)]) with
     vregs := [(.mm14, lanes 632 2), (.mm7, lanes 634 2), (.mm8, lanes 636 2), (.mm12, lanes 638 2),
       (.mm9, lanes 640 4)] }
 
