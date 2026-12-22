@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Hints.Extend.Ctx
+public import ProverX64V3Clmul.Field.Inv.Call
 
 /-!
 # `GPow::extend`: the entry's facts, and the stack and constants along the run
@@ -57,7 +58,11 @@ theorem consts : HintsConsts c.σ0 c.m0 c.N := C.pre.2.2.2.1
 theorem gp0 : GPowAt c.m0.dmem c.a c.h0 c.t0 := C.pre.2.2.2.2.1
 theorem inv0 : c.t0.Inv := C.pre.2.2.2.2.2.1
 theorem heap : HeapOk c.σ0 c.m0 c.N (c.a, gpowBytes) c.old := C.pre.2.2.2.2.2.2.1
-theorem lk : LookupsOff ((c.a, gpowBytes) :: c.old) := C.pre.2.2.2.2.2.2.2
+theorem coff : ConstsOff ((c.a, gpowBytes) :: c.old) := C.pre.2.2.2.2.2.2.2
+theorem lk (l : Label) (hl : l ∈ lookupLabels) :
+    ∀ r ∈ (c.a, gpowBytes) :: c.old, Apart (addrOf l) 16 r.1 r.2 := fun r hr ↦ (C.coff r hr).1 l hl
+theorem frob : ∀ r ∈ (c.a, gpowBytes) :: c.old, Apart (addrOf Field.Inv.frobLabel) 6144 r.1 r.2 :=
+  fun r hr ↦ (C.coff r hr).2
 
 theorem T : c.N ≤ (rspOf c.m0).toNat := C.rtpre.1.1
 theorem top : (rspOf c.m0).toNat + 8 ≤ 2 ^ 64 := C.rtpre.1.2.1
@@ -123,6 +128,17 @@ theorem lk_not_gg {l : Label} (hl : l ∈ lookupLabels) {q : BitVec 64}
     rw [Option.isNone_iff_eq_none.mp h] at this
     cases this
   · exact not_inRange_of_apart hnw (C.heap.1 b hb).2.2 (hlk b (List.mem_cons_of_mem _ hb)) hq h
+
+/-- **No byte of `FROBENIUS` was given to the runtime.** -/
+theorem frob_not_gg {q : BitVec 64} (hq : InRange (addrOf Field.Inv.frobLabel) 6144 q) : ¬ Gg c q := by
+  obtain ⟨hnw, -, hown⟩ := C.consts.2.2
+  have hmap := Field.Inv.frob_mapped C.consts.2.1
+  obtain ⟨i, hi, rfl⟩ := inRange_elim hq
+  rintro (h | h | h | ⟨b, hb, h⟩)
+  · exact not_inRange_of_apart hnw C.a_noWrap (C.frob _ List.mem_cons_self) hq h
+  · exact hown i hi h
+  · exact not_isNone_of_isSome (hmap i hi) h
+  · exact not_inRange_of_apart hnw (C.heap.1 b hb).2.2 (C.frob b (List.mem_cons_of_mem _ hb)) hq h
 
 end Ctx
 

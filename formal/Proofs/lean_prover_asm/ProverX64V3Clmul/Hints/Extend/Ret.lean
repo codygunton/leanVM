@@ -73,7 +73,7 @@ theorem post (C : Ctx c) (cr : Carry c σ h t d)
       · exact .inr (.inr (.inr (.inl h')))
   refine ⟨hdf, IndexNewProof.rtPost_of_frame hsv hf fun p hp ↦ ?_, cr.own, cr.gp,
     by rw [show tableNew none none = [] from rfl, List.append_nil]; exact cr.swap, .inr fun b hb ↦ ?_,
-    fun b hb ↦ by simp [tableNew] at hb, fun l hl b hb ↦ ?_⟩
+    fun b hb ↦ by simp [tableNew] at hb, fun b hb ↦ ?_⟩
   · rcases hp with hp | hp | hp | hp | hp
     · exact .inl hp
     · exact .inr (.inr (.inr (.inl hp)))
@@ -90,9 +90,12 @@ theorem post (C : Ctx c) (cr : Carry c σ h t d)
         List.rel_of_pairwise_cons cr.disj.2 (List.mem_cons_of_mem _ hb)
       exact not_inRange_of_apart (cr.disj.1 _ List.mem_cons_self) hnw hap hs
         (inRange_off0 hi)
-  · obtain ⟨-, -, hnw, -, -⟩ := C.lookupOf hl
-    exact apart_of_pred (by decide) (blocks_pos cr.gp cr.inv hb) hnw (P := FreshB c)
-      (fun i hi hq ↦ (C.lk_not_gg hl (inRange_off0 hi)).1 (.inr hq)) (cr.fresh b hb)
+  · refine ⟨fun l hl ↦ ?_, ?_⟩
+    · obtain ⟨-, -, hnw, -, -⟩ := C.lookupOf hl
+      exact apart_of_pred (by decide) (blocks_pos cr.gp cr.inv hb) hnw (P := FreshB c)
+        (fun i hi hq ↦ (C.lk_not_gg hl (inRange_off0 hi)).1 (.inr hq)) (cr.fresh b hb)
+    · exact apart_of_pred (by decide) (blocks_pos cr.gp cr.inv hb) C.consts.2.2.1 (P := FreshB c)
+        (fun i hi hq ↦ C.frob_not_gg (inRange_off0 hi) (.inr hq)) (cr.fresh b hb)
 
 /-- What the run keeps, at memory equal. -/
 theorem congr (cr : Carry c σ h t d) {d' : MachineData} (hd : d'.dmem = d.dmem) :
