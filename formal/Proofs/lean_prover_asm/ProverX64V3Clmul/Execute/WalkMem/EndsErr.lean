@@ -26,58 +26,8 @@ open ProverAsm.Model.Execute (walk walkEmits)
 open ProverX64V3Clmul.Hints (GPowHdr tableNew TableMem)
 open ProverX64V3Clmul.Execute.SegRun (walkResBytes runBytes ErrAt)
 open ProverX64V3Clmul.KeccakGkr (Frame eraseAll InBlocks not_inRange_of_apart')
-
-public section
-
-/-! ## Conditions -/
-
-theorem cZ_eval [Kraken.Labels] (env : Env) (x : Sym) : (cZ x).eval env = decide (x.eval env = 0) := by
-  simp only [cZ, SBool.eval, CmpOp.apply, Sym.eval, low_W64]
-  exact beq_eq_decide _ _
-
-theorem cT_eval [Kraken.Labels] (env : Env) (x : Sym) : (cT x).eval env = decide (x.eval env = 0) := by
-  simp only [cT, SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, low_W64, ext_W64, BitVec.and_self]
-  exact beq_eq_decide _ _
-
-/-- `ofNat v = 0` for `v < 2 ^ 64` is `v = 0`. -/
-theorem ofNat_eq_zero {v : Nat} (hv : v < 2 ^ 64) : BitVec.ofNat 64 v = 0 ↔ v = 0 := by
-  constructor
-  · intro h
-    have := congrArg BitVec.toNat h
-    rwa [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hv] at this
-  · rintro rfl; rfl
-
-/-! ## Walks by their leaves' shapes -/
-
-/-- **A walk whose leaves have the shapes `sps`**, its calls returning to `r`, run from a machine
-state: `cont` from each leaf by its shape. -/
-theorem walk_meets [Host] {k : Nat} (hpl : Placed ExecuteMem.code k) {cuts : List Nat} {i r : Nat}
-    {S : SState} {sps : List LSpec}
-    (hw : ∃ lv, run ExecuteMem.code jt cuts i S = some lv ∧ meets lv sps = true) {env : Env}
-    (hwf : env.WFRo) (hret : env.ret = (Host.addrOf (k + r)).toBitVec) (hc : callsTo r sps = true)
-    {st : MachineState} (hpc : st.pc = Host.addrOf (k + i)) (hm : Match env S st.data)
-    {R : MachineState → Prop}
-    (cont : ∀ sp ∈ sps, ∀ (lf : Leaf) st', LeafIs lf sp → lf.Holds env k st' →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
-  obtain ⟨lv, hrun, hmt⟩ := hw
-  exact walk_cases hpl hrun hwf (retOk_of_meets hret hmt hc) hpc hm fun lf hlf st' h ↦
-    let ⟨sp, hsp, his⟩ := meets_mem hmt lf hlf
-    cont sp hsp lf st' his h
-
-/-- A leaf's conditions, from its shape's. -/
-theorem LeafIs.conds [Kraken.Labels] {env : Env} {lf : Leaf} {sp : LSpec} (h : LeafIs lf sp)
-    (hc : CondsOk env lf.conds) : CondsOk env sp.conds := by
-  unfold LeafIs at h; rw [← h.1]; exact hc
-
-/-- A leaf's register, from its shape's. -/
-theorem LeafIs.reg [Kraken.Labels] {env : Env} {lf : Leaf} {sp : LSpec} (h : LeafIs lf sp)
-    {m : MachineData} (hm : Match env lf.S m) {r : Reg64} {v : Sym} (hr : (r, v) ∈ sp.regs) :
-    reg m r = v.eval env := by
-  unfold LeafIs at h
-  exact hm.regs r v (h.2.2.2 (r, v) hr)
-
-end
+open ProverX64V3Clmul.Execute.Ends (LSpec LeafIs meets callsTo cZ cT cDec cZ_eval cT_eval ofNat_eq_zero
+  walk_meets leaf_pc cond1 cond2 wordAt_ofNat_zero errAt_of_agree not_mem_of_prefix NoX denv_load)
 
 /-! ## The blocks the exit frees -/
 
@@ -108,13 +58,6 @@ theorem preFree_prefix (s : LS) {a : Nat} : ∀ {b : Nat}, a ≤ b → preFree s
     · rw [preFree_succ]
       exact (preFree_prefix s (Nat.lt_succ_iff.mp h)).trans (List.prefix_append _ _)
     · exact List.prefix_refl _
-
-/-- In a list without repeats, a block after a prefix is not in it. -/
-theorem not_mem_of_prefix {F d e : List Region} (hF : F.Nodup) (h : d ++ e <+: F) {x : Region}
-    (hx : x ∈ e) : x ∉ d := by
-  obtain ⟨t, rfl⟩ := h
-  have hn : (d ++ e).Nodup := hF.sublist (List.sublist_append_left _ _)
-  exact fun hd ↦ List.disjoint_of_nodup_append hn hd hx
 
 /-- **The error exit's blocks**: without repeats, the loop's, and the loop's others are the
 `Mem`'s and the `Vec<Lanes>`'. -/
@@ -150,18 +93,8 @@ end
 
 /-! ## Words in the exit's environment -/
 
-/-- The error exit writes nothing but its calls' return slot. -/
-public abbrev NoX : BitVec 64 → Prop := fun _ ↦ False
-
 public section
 variable [Host] {c : Ctx} {s : LS} {L : Nat} {me m : MachineData} {d : List Region} {σ' : RtState}
-
-/-- A slot's word at `me`, as the exit's load at `m`. -/
-theorem Dropping.load_slot (D : Dropping c s NoX me d σ' m) (h : On c s L me)
-    (hd : ∀ x ∈ d, x ∈ s.blocks) {o n v : Nat} (hon : o + n ≤ 2688)
-    (hw : WordAt me.dmem (c.slot o) n v) {ex : List Region} {ret : BitVec 64} :
-    (Sym.load 0 (o + 8) n).eval (c.denv m ex ret) = BitVec.ofNat 64 v :=
-  denv_load_slot (D.slot h hd hon hw fun _ _ h ↦ h)
 
 omit [Host] in
 /-- A `Rows`' word, as a frame slot. -/
@@ -170,60 +103,6 @@ theorem rows_slot (c : Ctx) (j t : Nat) :
   unfold Ctx.rows Ctx.slot
   rw [BitVec.add_assoc, BitVec.add_assoc, show (1488#64 : BitVec 64) = BitVec.ofNat 64 1488 from rfl,
     ← BitVec.ofNat_add, ← BitVec.ofNat_add, Nat.add_assoc]
-
-end
-
-/-! ## Steps of the exit -/
-
-public section
-variable [Host] {k : Nat} {c : Ctx} {s : LS} {L : Nat} {me m : MachineData} {d : List Region}
-  {σ' : RtState}
-
-/-- RSP at a leaf whose RSP is `.ptr 0 8`: `R`. -/
-theorem denv_rsp {ex : List Region} {ret : BitVec 64} :
-    (Sym.ptr 0 8).eval (c.denv m ex ret) = c.R := by
-  show (c.denv m ex ret).base 0 + BitVec.ofInt 64 8 = c.R
-  rw [show (c.denv m ex ret).base 0 = c.R - 8#64 from Env.base_eq rfl]
-  exact R_sub_add c
-
-/-- **A leaf that wrote nothing**, RSP `R`: the exit's run at it. -/
-theorem Dropping.of_leaf (D : Dropping c s NoX me d σ' m) {ex : List Region} {ret : BitVec 64}
-    (hwf : (c.denv m ex ret).WFRo) {lf : Leaf} {sp : LSpec} (his : LeafIs lf sp) {m' : MachineData}
-    (hm' : Match (c.denv m ex ret) lf.S m') (hmem : sp.mem = []) (hrsp : (.rsp, .ptr 0 8) ∈ sp.regs) :
-    Dropping c s NoX me d σ' m' :=
-  D.congr (hm'.dmem_eq_ro hwf (his.2.2.1.trans hmem))
-    ((his.reg hm' hrsp).trans (denv_rsp.trans D.rsp.symm)) hm'.df
-
-/-- A leaf at a directive. -/
-theorem leaf_pc {env : Env} {lf : Leaf} {sp : LSpec} (his : LeafIs lf sp) {i : Nat}
-    (hs : sp.stop = .at i) {st : MachineState} (h : lf.stop.Ok env k st) :
-    st.pc = Host.addrOf (k + i) := by
-  have e := his.2.1
-  rw [e, hs] at h
-  exact h
-
-omit [Host] in
-/-- A shape's single condition. -/
-theorem cond1 [Kraken.Labels] {env : Env} {lf : Leaf} {sp : LSpec} (his : LeafIs lf sp)
-    (hc : CondsOk env lf.conds) {b : SBool} {v : Bool} (hsp : sp.conds = [(b, v)]) : b.eval env = v := by
-  have := his.conds hc
-  rw [hsp] at this
-  exact this.1
-
-omit [Host] in
-/-- A shape's two conditions. -/
-theorem cond2 [Kraken.Labels] {env : Env} {lf : Leaf} {sp : LSpec} (his : LeafIs lf sp)
-    (hc : CondsOk env lf.conds) {b b' : SBool} {v v' : Bool} (hsp : sp.conds = [(b, v), (b', v')]) :
-    b.eval env = v ∧ b'.eval env = v' := by
-  have := his.conds hc
-  rw [hsp] at this
-  exact ⟨this.1, this.2.1⟩
-
-omit [Host] in
-/-- A word below `2 ^ 64`'s `ofNat` is `0` iff it is. -/
-theorem wordAt_ofNat_zero {d : DataMem} {a : BitVec 64} {v : Nat} (h : WordAt d a 8 v) :
-    BitVec.ofNat 64 v = 0 ↔ v = 0 :=
-  ofNat_eq_zero (by have := lt_of_wordAt h; simpa using this)
 
 end
 
@@ -284,9 +163,9 @@ theorem group_run (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S)
     intro st σ'' hpc D hrbx
     have hd : ∀ x ∈ preFree s g ++ h.chunks.flatMap (·.block sz), x ∈ s.blocks :=
       hmemF _ (hpre _ (by rw [hgf]; exact List.prefix_append _ _))
-    have hwf := D.wf hon (ex := []) (ret := (Host.addrOf (k + errN g)).toBitVec) (by simp) (by simp)
+    have hwf := D.wf hon.base (ex := []) (ret := (Host.addrOf (k + errN g)).toBitVec) (by simp) (by simp)
     have hm := D.dmatch (ret := (Host.addrOf (k + errN g)).toBitVec) (ws := []) (by simp)
-    have hcap := D.load_slot hon hd (o := errSlot g) (by omega) wcap'
+    have hcap := D.load_slot hon.base hd (o := errSlot g) (by omega) wcap'
       (ex := []) (ret := (Host.addrOf (k + errN g)).toBitVec)
     refine walk_meets hpl GW.outer hwf rfl (by simp [callsTo, outerSp]) hpc hm
       fun sp hsp lf st' his hl ↦ ?_
@@ -308,7 +187,7 @@ theorem group_run (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S)
       have hobd : ob ∉ preFree s g ++ h.chunks.flatMap (·.block sz) :=
         not_mem_of_prefix hF (e := [ob]) (by
           rw [List.append_assoc, ← hblk, ← hgf]; exact hpre _ (List.prefix_refl _)) (by simp)
-      refine D.free_leaf hfree hon hd hwf ⟨hm', hc, hst⟩ his.2.1 his.2.2.1
+      refine D.free_leaf hfree hon.base hd hwf ⟨hm', hc, hst⟩ his.2.1 D.free_got his.2.2.1
         (his.2.2.2 (.rsp, .ptr 0 0) (by simp)) (his.2.2.2 (.rdi, .reg .rbx) (by simp))
         (x := .reg .rbx) (b := ob) hrbx
         (by rw [D.live]; exact KeccakGkr.mem_eraseAll (hon.held.live ob hobm).1 hobd)
@@ -367,7 +246,7 @@ theorem group_run (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S)
       ProverX64V3Clmul.Hints.inRange_off (by show 24 * i + u < 24 * h.outer.cap.toNat; omega)
     have hkeep : ∀ u < 16, st.data.dmem.get? (hdr + BitVec.ofNat 64 u) =
         me.dmem.get? (hdr + BitVec.ofNat 64 u) := fun u hu ↦
-      D.block_eq hon hd hobm hobd (hin u hu)
+      D.block_eq hon.base hd hobm hobd (hin u hu) id
     have wc' : WordAt st.data.dmem hdr 8 ch.cap.toNat := wc.of_agree fun u hu ↦ hkeep u (by omega)
     have wp' : WordAt st.data.dmem (hdr + 8#64) 8 ch.ptr.toNat := wp.of_agree fun u hu ↦ by
       rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact hkeep _ (by omega)
@@ -376,7 +255,7 @@ theorem group_run (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S)
       KeccakGkr.toNat_add_of_lt (by omega)
     have hap := (List.pairwise_append.mp hon.held.disj.2).2.2 c.frameReg
       (by simp [Ctx.fixedRegs]) ob hobm
-    have hwf := D.wf hon (ex := [(hdr, 16)]) (ret := (Host.addrOf (k + (errB g + 6))).toBitVec)
+    have hwf := D.wf hon.base (ex := [(hdr, 16)]) (ret := (Host.addrOf (k + (errB g + 6))).toBitVec)
       (by simp) fun e he ↦ by
         simp only [List.mem_singleton] at he
         subst he
@@ -409,7 +288,7 @@ theorem group_run (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S)
     rcases hsp with rfl | rfl | rfl
     · exact absurd (cond2 his hc rfl).2 hcap0
     · exact absurd (cond2 his hc rfl).2 hcap0
-    · refine D.free_leaf hfree hon hd hwf ⟨hm', hc, hst⟩ his.2.1 his.2.2.1
+    · refine D.free_leaf hfree hon.base hd hwf ⟨hm', hc, hst⟩ his.2.1 D.free_got his.2.2.1
         (his.2.2.2 (.rsp, .ptr 0 0) (by simp)) (his.2.2.2 (.rdi, .load 2 8 8) (by simp))
         (b := b) hptrE
         (by rw [D.live]; exact KeccakGkr.mem_eraseAll (hon.held.live b hbm).1 hbnd)
@@ -443,7 +322,7 @@ theorem group_run (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S)
       exact (List.prefix_append_of_prefix (by
         conv_rhs => rw [← List.take_append_drop (i + 1) h.chunks]
         rw [List.flatMap_append]; exact List.prefix_append _ _))
-    have hwf := D.wf hon (ex := []) (ret := (Host.addrOf (k + 0)).toBitVec) (by simp) (by simp)
+    have hwf := D.wf hon.base (ex := []) (ret := (Host.addrOf (k + 0)).toBitVec) (by simp) (by simp)
     have hm := D.dmatch (ret := (Host.addrOf (k + 0)).toBitVec) (ws := []) (by simp)
     have hlt : h.chunks.length < 2 ^ 64 := by have := lt_of_wordAt wlen; simpa using this
     have hr14E : (Sym.bin .sub .W64 (.reg .r14) (.lit 1)).eval
@@ -500,11 +379,11 @@ theorem group_run (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S)
           fun _ st'' σ4 hpc'' D'' r1 r2 r3 ↦ ih (i + 1) st'' σ4 (by omega) hpc'' D'' r1 r2 r3
   -- **The head.**
   have hd0 : ∀ x ∈ preFree s g, x ∈ s.blocks := hmemF _ ((List.prefix_append _ _).trans (hpre _ (List.prefix_refl _)))
-  have hwf := D.wf hon (ex := []) (ret := (Host.addrOf (k + 0)).toBitVec) (by simp) (by simp)
+  have hwf := D.wf hon.base (ex := []) (ret := (Host.addrOf (k + 0)).toBitVec) (by simp) (by simp)
   have hm := D.dmatch (ret := (Host.addrOf (k + 0)).toBitVec) (ws := []) (by simp)
-  have hlen := D.load_slot hon hd0 (o := errSlot g + 16) (by omega) wlen
+  have hlen := D.load_slot hon.base hd0 (o := errSlot g + 16) (by omega) wlen
     (ex := []) (ret := (Host.addrOf (k + 0)).toBitVec)
-  have hptr := D.load_slot hon hd0 (o := errSlot g + 8) (by omega) wptr
+  have hptr := D.load_slot hon.base hd0 (o := errSlot g + 8) (by omega) wptr
     (ex := []) (ret := (Host.addrOf (k + 0)).toBitVec)
   rw [show errSlot g + 16 + 8 = errSlot g + 24 by omega] at hlen
   rw [show errSlot g + 8 + 8 = errSlot g + 16 by omega, BitVec.ofNat_toNat, BitVec.setWidth_eq] at hptr
@@ -548,18 +427,6 @@ public section
 theorem countsSp_eq : countsSp = optSp 1432 1376 7817 := rfl
 theorem streamsSp_eq : streamsSp = optSp 1440 1272 7823 := rfl
 
-/-- The error's bytes where memory agrees on its 104. -/
-theorem errAt_of_agree {d d' : DataMem} {a : BitVec 64} {eb : List Region} (h : ErrAt d a eb)
-    (hag : ∀ p, InRange a walkResBytes p → d'.get? p = d.get? p) : ErrAt d' a eb := by
-  obtain ⟨cap, ptr, tag, cap', ptr', h0, hlt, h8, h24, h5, heb⟩ := h
-  have hw : walkResBytes = 104 := rfl
-  refine ⟨cap, ptr, tag, cap', ptr', wordAt_of_agree0 h0 (by omega) hag, hlt,
-    ProverX64V3Clmul.Hints.WordAt.of_agreeIn (o := 8) h8 (by omega) hag,
-    ProverX64V3Clmul.Hints.WordAt.of_agreeIn (o := 24) h24 (by omega) hag, fun ht ↦ ?_, heb⟩
-  obtain ⟨h32, h40⟩ := h5 ht
-  exact ⟨ProverX64V3Clmul.Hints.WordAt.of_agreeIn (o := 32) h32 (by omega) hag,
-    ProverX64V3Clmul.Hints.WordAt.of_agreeIn (o := 40) h40 (by omega) hag⟩
-
 variable [Host] {k : Nat} {c : Ctx} {s : LS} {L : Nat} {me : MachineData}
 
 /-- **A tail free**: the `Vec` `v` (capacity at slot `o`, pointer at `p`) freed if it owns a block,
@@ -577,10 +444,10 @@ theorem tail_free (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S)
     Eventually (step1 Host.exe) R st := by
   obtain ⟨hF, hFs, -⟩ := errFree_facts hon.held
   have hd : ∀ x ∈ d, x ∈ s.blocks := fun x hx ↦ hFs x (hpre.subset (List.mem_append_left _ hx))
-  have hwf := D.wf hon (ex := []) (ret := (Host.addrOf (k + nxt)).toBitVec) (by simp) (by simp)
+  have hwf := D.wf hon.base (ex := []) (ret := (Host.addrOf (k + nxt)).toBitVec) (by simp) (by simp)
   have hm := D.dmatch (ret := (Host.addrOf (k + nxt)).toBitVec) (ws := []) (by simp)
-  have hcap := D.load_slot hon hd ho wo (ex := []) (ret := (Host.addrOf (k + nxt)).toBitVec)
-  have hptr := D.load_slot hon hd hp wp (ex := []) (ret := (Host.addrOf (k + nxt)).toBitVec)
+  have hcap := D.load_slot hon.base hd (by omega) wo (ex := []) (ret := (Host.addrOf (k + nxt)).toBitVec)
+  have hptr := D.load_slot hon.base hd (by omega) wp (ex := []) (ret := (Host.addrOf (k + nxt)).toBitVec)
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq] at hptr
   refine walk_meets hpl hw hwf rfl (by simp [callsTo, optSp]) hpc hm fun sp hsp lf st' his hl ↦ ?_
   obtain ⟨hm', hc, hst⟩ := hl
@@ -600,7 +467,7 @@ theorem tail_free (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S)
     have hbm : (v.ptr, size * v.cap.toNat) ∈ s.blocks :=
       hFs _ (hpre.subset (List.mem_append_right _ (by rw [hblk]; simp)))
     have hbd : (v.ptr, size * v.cap.toNat) ∉ d := not_mem_of_prefix hF hpre (by rw [hblk]; simp)
-    refine D.free_leaf hfree hon hd hwf ⟨hm', hc, hst⟩ his.2.1 his.2.2.1
+    refine D.free_leaf hfree hon.base hd hwf ⟨hm', hc, hst⟩ his.2.1 D.free_got his.2.2.1
       (his.2.2.2 (.rsp, .ptr 0 0) (by simp)) (his.2.2.2 (.rdi, .load 0 (p + 8) 8) (by simp))
       hptr (by rw [D.live]; exact KeccakGkr.mem_eraseAll (hon.held.live _ hbm).1 hbd)
       fun st'' σ''' hpc'' D'' _ ↦ cont st'' σ''' hpc'' (by rw [hblk]; exact D'')
@@ -647,12 +514,12 @@ theorem err_piece {K : MemWalkKit} {rt : Runtime} {S : Nat} (hpl : Placed Execut
   obtain ⟨hF, hFs, hbl⟩ := errFree_facts hon.held
   have hP6 : preFree s 6 <+: errFree s := (List.prefix_append _ _).trans (List.prefix_append _ _)
   have hss := hon.slots
-  refine groups_run hpl hfree hon 6 0 st s.σ rfl hpc (hon.dropping) fun st1 σ1 hpc1 D1 ↦ ?_
+  refine groups_run hpl hfree hon 6 0 st s.σ rfl hpc hon.base.dropping fun st1 σ1 hpc1 D1 ↦ ?_
   -- The profile: `None`, nothing freed.
   have hd6 : ∀ x ∈ preFree s 6, x ∈ s.blocks := fun x hx ↦ hFs x (hP6.subset hx)
-  have hwf1 := D1.wf hon (ex := []) (ret := (Host.addrOf (k + 7811)).toBitVec) (by simp) (by simp)
+  have hwf1 := D1.wf hon.base (ex := []) (ret := (Host.addrOf (k + 7811)).toBitVec) (by simp) (by simp)
   have hm1 := D1.dmatch (ret := (Host.addrOf (k + 7811)).toBitVec) (ws := []) (by simp)
-  have hprof := D1.load_slot hon hd6 (o := 1384) (n := 8) (v := 2 ^ 64 - 1) (by omega)
+  have hprof := D1.load_slot hon.base hd6 (o := 1384) (n := 8) (v := 2 ^ 64 - 1) (by omega)
     (hon.slot (w := (1384, 8, 2 ^ 64 - 1)) (by simp [slotWords]))
     (ex := []) (ret := (Host.addrOf (k + 7811)).toBitVec)
   refine walk_meets hpl profWalk hwf1 rfl (by simp [callsTo, profSp]) hpc1 hm1
@@ -680,7 +547,7 @@ theorem err_piece {K : MemWalkKit} {rt : Runtime} {S : Nat} (hpl : Placed Execut
     hpc3 D3 fun st4 σ4 hpc4 D4 ↦ ?_
   -- The epilogue.
   have hdA : ∀ x ∈ errFree s, x ∈ s.blocks := hFs
-  have hwf4 := D4.wf hon (ex := []) (ret := (Host.addrOf (k + 0)).toBitVec) (by simp) (by simp)
+  have hwf4 := D4.wf hon.base (ex := []) (ret := (Host.addrOf (k + 0)).toBitVec) (by simp) (by simp)
   have hm4 := D4.dmatch (ret := (Host.addrOf (k + 0)).toBitVec) (ws := []) (by simp)
   refine walk_meets (r := 0) hpl epiWalk hwf4 rfl (by simp [callsTo, epiSp]) hpc4 hm4
     fun sp hsp lf st5 his hl ↦ ?_
@@ -699,7 +566,7 @@ theorem err_piece {K : MemWalkKit} {rt : Runtime} {S : Nat} (hpl : Placed Execut
       WordAt st.data.dmem (c.slot o) 8 x.toNat → o + 8 ≤ 2688 → st5.data.regs.get64 r = x := by
     intro o x r hr hw ho
     refine (hreg5 hr).trans ?_
-    rw [D4.load_slot hon hdA ho hw, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+    rw [D4.load_slot hon.base hdA (by omega) hw, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   have hsv : ∀ r, calleeSaved r = true → st5.data.regs.get64 r = c.m0.regs.get64 r := by
     have h1 := hsaved (o := 2632) (r := .rbx) (by simp) hss.2.2.1 (by omega)
     have h2 := hsaved (o := 2640) (r := .r12) (by simp) hss.2.2.2.1 (by omega)
@@ -725,7 +592,7 @@ theorem err_piece {K : MemWalkKit} {rt : Runtime} {S : Nat} (hpl : Placed Execut
   · rw [his.2.1] at hst5
     rw [hst5]
     show Int64.ofBitVec ((Sym.load 0 (2680 + 8) 8).eval (c.denv st4.data [] (Host.addrOf (k + 0)).toBitVec)) = _
-    rw [D4.load_slot hon hdA (by omega) hss.2.2.2.2.2.2.2.2, BitVec.ofNat_toNat, BitVec.setWidth_eq,
+    rw [D4.load_slot hon.base hdA (by omega) hss.2.2.2.2.2.2.2.2, BitVec.ofNat_toNat, BitVec.setWidth_eq,
       Int64.ofBitVec_toBitVec]
   · show reg st5.data .rsp = _
     rw [hreg5 (r := .rsp) (v := .ptr 0 2696) (by simp),

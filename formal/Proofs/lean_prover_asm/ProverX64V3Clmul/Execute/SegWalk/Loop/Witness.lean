@@ -39,15 +39,16 @@ theorem modelOk_entry {c : Ctx} {a : Start} {s : LS} (hm : s.mem = ⟨a.x0.1.1, 
     have hx : xOf a s = a.x0 := by unfold xOf; rw [hm, hr, hk]
     rwa [hx] at h
   own := by rw [hm]
-  rows t := by rw [hm, hf.1]; exact Nat.zero_le _
-  drained := by rw [Drained, hm]; exact hf.2
+  rows t := by rw [hm, hf.1.1]; exact Nat.zero_le _
+  drained := by rw [Drained, hm]; exact hf.1.2
   pcLt := by rw [hr]; exact lt_of_wordAt4 hrun.pc
   fpLt := by rw [hr]; exact lt_of_wordAt4 hrun.fp
+  counts i := by rw [hr, hf.2]; exact Nat.zero_le _
 
-/-- `segInit`'s segment is fresh. -/
+/-- `segInit`'s start is fresh: its segment and its run's counts. -/
 theorem fresh_segInit (x : WalkState GPow) (p : Prediction Arg) (bs : List Nat) (i : Nat) :
     Fresh (segInit x p bs i) :=
-  ⟨rfl, rfl, rfl⟩
+  ⟨⟨rfl, rfl, rfl⟩, rfl⟩
 
 /-- **A concrete witness**: the loop's state of `segInit`'s start on any run, its pc and `fp` in
 `u32`s, meets the model part. -/
@@ -62,10 +63,11 @@ theorem modelOk_segInit (c : Ctx) (σ : RtState) (x : WalkState GPow) (p : Predi
       unfold xOf; rw [hm, hr, hk]
     rwa [hx] at h
   own := by rw [hm]
-  rows t := by rw [hm, (fresh_segInit x p bs i).1]; exact Nat.zero_le _
-  drained := by rw [Drained, hm]; exact (fresh_segInit x p bs i).2
+  rows t := by rw [hm, (fresh_segInit x p bs i).1.1]; exact Nat.zero_le _
+  drained := by rw [Drained, hm]; exact (fresh_segInit x p bs i).1.2
   pcLt := by rw [hr]; exact hpc
   fpLt := by rw [hr]; exact hfp
+  counts j := by rw [hr, (fresh_segInit x p bs i).2]; exact Nat.zero_le _
 
 end
 
