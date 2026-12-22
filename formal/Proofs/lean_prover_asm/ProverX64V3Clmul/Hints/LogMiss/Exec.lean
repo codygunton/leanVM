@@ -42,6 +42,8 @@ def lookupL : Label := ".LCPI551_0"
 def findL : Label := "_RNvMs_NtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5hintsNtB4_4GPow4find"
 def extendL : Label := "_RNvMs_NtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5hintsNtB4_4GPow6extend"
 def insertL : Label := "_RNvMNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5hintsNtB2_5Index6insert"
+/-- `panic_bounds_check`, which `b18` to `b20` call. -/
+def panicL : Label := "_RNvNtCskADBYZwJmSU_4core9panicking18panic_bounds_check"
 def entryS : SState := init [56, 648] [(.rsp, .ptr 0 48), (.rdi, .ptr 1 0)]
 def regS : SState := init []
 def gpS : SState := init [136] [] [] [] [(.reg .rbx, 0, 0)]
@@ -96,6 +98,9 @@ sym_part p14 := exec b14 regS
 sym_part p15 := exec b15 stkS
 sym_part p16 := exec b16 call12S
 sym_part p17 := exec b17 gpS
+sym_part p18 := exec b18 stkS
+sym_part p19 := exec b19 stkS
+sym_part p20 := exec b20 stkS
 
 public section
 
@@ -216,6 +221,10 @@ theorem p17_regs : p17.out.reg .rdx = some (.un .trunc .W32 (.reg .rbp)) ∧
     ∀ r ∈ regs16.removeAll [.rdx, .rsi], p17.out.reg r = some (.reg r) := by decide +kernel
 theorem p17_mem : p17.out.mem = [] := by decide +kernel
 
+theorem p18_exit : p18.exit = .call panicL := by decide +kernel
+theorem p19_exit : p19.exit = .call panicL := by decide +kernel
+theorem p20_exit : p20.exit = .call panicL := by decide +kernel
+
 theorem entry_eq : entryOffset = b0Offset := by decide +kernel
 theorem label_1_eq : label_1Offset = b11Offset := by decide +kernel
 theorem label_2_eq : label_2Offset = b15Offset := by decide +kernel
@@ -224,6 +233,9 @@ theorem label_6_eq : label_6Offset = b4Offset := by decide +kernel
 theorem label_10_eq : label_10Offset = b8Offset := by decide +kernel
 theorem label_13_eq : label_13Offset = b12Offset := by decide +kernel
 theorem label_14_eq : label_14Offset = b14Offset := by decide +kernel
+theorem label_15_eq : label_15Offset = b19Offset := by decide +kernel
+theorem label_16_eq : label_16Offset = b20Offset := by decide +kernel
+theorem label_17_eq : label_17Offset = b18Offset := by decide +kernel
 
 end
 

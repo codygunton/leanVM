@@ -164,7 +164,9 @@ theorem finish (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Nat} {σ 
       · exact .inl h'
       · exact .inl (hlive b h').1
       · exact .inr h'
-  · refine ⟨fun b hb ↦ ?_, fun R hR ↦ hlk R (List.mem_cons_of_mem _ hR)⟩
+  · refine ⟨fun b hb ↦ ?_, fun R hR ↦ hlk R (List.mem_cons_of_mem _ hR),
+      fun R hR ↦ hdis.1 R (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hR)),
+      hdis.2.of_cons.of_cons⟩
     obtain ⟨h1, h2, h3⟩ := hhand b hb
     exact ⟨by rw [hd]; exact h1, h2, h3⟩
   · -- `findBelow` in EAX:EDX.

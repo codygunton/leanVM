@@ -365,8 +365,8 @@ def GPowPre [Kraken.Labels] (rt : Runtime) (n : Nat) (σ : RtState) (h : GPowHdr
     ConstsOff ((reg m .rdi, gpowBytes) :: h.blocks t)
 
 /-- After a call on the `GPow` at `a` in the blocks `h`, holding `t` before: it holds `t'` in the
-blocks `h'`, memory changed only in the structure, its old blocks and `W`, and the table's blocks
-went from `tb` to `tb'`. -/
+blocks `h'`, pairwise apart, memory changed only in the structure, its old blocks and `W`, and the
+table's blocks went from `tb` to `tb'`. -/
 def GPowPost [Kraken.Labels] (rt : Runtime) (n : Nat) (σ σ' : RtState) (a : BitVec 64)
     (h h' : GPowHdr) (t t' : GPow) (W : BitVec 64 → Prop) (tb tb' : Option GPowHdr)
     (m m' : MachineData) : Prop :=
@@ -375,7 +375,7 @@ def GPowPost [Kraken.Labels] (rt : Runtime) (n : Nat) (σ σ' : RtState) (a : Bi
     NotOwned σ' [(a, gpowBytes)] ∧ GPowAt m'.dmem a h' t' ∧
     LiveSwap σ σ' (h.blocks t) (h'.blocks t' ++ tableNew tb tb') ∧
     Moved n σ σ' m m' (h.blocks t) (h'.blocks t') ∧ HandedAll n σ σ' m m' (tableNew tb tb') ∧
-    ConstsOff (h'.blocks t')
+    ConstsOff (h'.blocks t') ∧ Disjoint (h'.blocks t')
 
 /-- `GPow::extend(self, upto)` (RDI, RSI). -/
 def ExtendSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
