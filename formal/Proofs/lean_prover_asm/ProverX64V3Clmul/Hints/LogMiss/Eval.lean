@@ -84,20 +84,24 @@ theorem mixL_eval : mixL.eval env = mixB (powV.eval env) := by
   rw [BitVec.mul_comm]
   rfl
 
+/-- The index's mask `n - 1`, its count `2 ^ e` at `40` in region 0. -/
+theorem maskL_eval {e : Nat} (hn : env.load 0 40 8 = BitVec.ofNat 64 (2 ^ e)) :
+    maskL.eval env = BitVec.ofNat 64 (2 ^ e - 1) := by
+  simp only [maskL, Sym.eval, BinOp.apply, low_W64, ext_W64, hn]
+  have h2 : 1 ≤ 2 ^ e := Nat.one_le_two_pow
+  have e1 : 2 ^ e + 18446744073709551615 = (2 ^ e - 1) + 2 ^ 64 := by
+    generalize 2 ^ e = N at *
+    omega
+  rw [← BitVec.ofNat_add, e1]
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.add_mod_right]
+
 /-- **The home slot** in an index of `2 ^ e` slots, its count at `40` in region 0. -/
 theorem idxL_eval {e : Nat} (he64 : e < 64)
     (hn : env.load 0 40 8 = BitVec.ofNat 64 (2 ^ e)) :
     (idxL.eval env).toNat = (mixB (powV.eval env)).toNat &&& (2 ^ e - 1) := by
   rw [← idx_eq _ e he64]
-  have hm : maskL.eval env = BitVec.ofNat 64 (2 ^ e - 1) := by
-    simp only [maskL, Sym.eval, BinOp.apply, low_W64, ext_W64, hn]
-    have h2 : 1 ≤ 2 ^ e := Nat.one_le_two_pow
-    have e1 : 2 ^ e + 18446744073709551615 = (2 ^ e - 1) + 2 ^ 64 := by
-      generalize 2 ^ e = N at *
-      omega
-    rw [← BitVec.ofNat_add, e1]
-    apply BitVec.eq_of_toNat_eq
-    rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.add_mod_right]
+  have hm := maskL_eval hn
   rw [show idxL.eval env = BinOp.apply .and .W32 (UnOp.apply .trunc .W32 (maskL.eval env))
     (mixL.eval env) from rfl, hm, mixL_eval]
   generalize mixB (powV.eval env) = M
