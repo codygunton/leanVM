@@ -956,10 +956,10 @@ theorem red1_loop (hp : Placed code k) {sb : SkipBlock} {box buf gv gp : BitVec 
 `RSP + 488`, the row at `RSP + 472`, the totals' buffer `buf` at `RSP + 16`, the task closure `fc`
 at `RSP + 240` (`&groups` at `fc + 24`), the next task at `RSP + 480` and the claim's end at
 `RSP + 248`, and both groups' weights readable (`RedIn` at `2 row` and `2 row + 1`), the machine
-reaches the next task's `b44` (or the return, `b135`, after the claim's last task) with total
+reaches the next task's `b44` (or the return, `b135`, after the claim's last task), R14 `RSP + 3816`, with total
 `i < 65` `add_mul` of slot `slot 0 i`'s `get` times group `2 row`'s weight, then of slot
 `slot 1 i`'s times group `2 row + 1`'s; RDI the next task, R12 and R13 reloaded, RSP, RBP and R15
-kept; every byte outside the totals, `RSP + 32` and `RSP + 16` kept. -/
+kept; every byte outside the totals, `RSP + 32` and `RSP + 16` kept, and mapped memory mapped. -/
 theorem reduce_task (hp : Placed code k) {sb : SkipBlock} {box buf gv gp fc next stop : BitVec 64}
     {row : Nat} {gs : ℕ → ℕ → BitVec 64} {tot : ℕ → ℕ → BitVec 64} (st : MachineState)
     (hpc : st.pc = Host.addrOf (k + b127Offset))
@@ -982,11 +982,13 @@ theorem reduce_task (hp : Placed code k) {sb : SkipBlock} {box buf gv gp fc next
       reg st'.data .rdi = next ∧ reg st'.data .r13 = fc ∧
       reg st'.data .r12 = BitVec.ofNat 64 (wordOf st.data.dmem (reg st.data .rsp + 464#64) 8) ∧
       (∀ r ∈ [Reg64.rsp, .rbp, .r15], reg st'.data r = reg st.data r) ∧
+      reg st'.data .r14 = reg st.data .rsp + 3816#64 ∧
       (∀ i < 65, TotAt st'.data.dmem buf i
         (addMul 4 3 (addMul 4 3 (tot i) (getW sb (slot 0 i)) (gs (2 * row)))
           (getW sb (slot 1 i)) (gs (2 * row + 1)))) ∧
-      ∀ a, ¬ InRange buf 3640 a → ¬ InRange (reg st.data .rsp + 32#64) 8 a →
-        ¬ InRange (reg st.data .rsp + 16#64) 8 a → st'.data.dmem.get? a = st.data.dmem.get? a) st := by
+      (∀ a, ¬ InRange buf 3640 a → ¬ InRange (reg st.data .rsp + 32#64) 8 a →
+        ¬ InRange (reg st.data .rsp + 16#64) 8 a → st'.data.dmem.get? a = st.data.dmem.get? a) ∧
+      Kept st.data.dmem st'.data.dmem) st := by
   set m := st.data with hm
   set sp := reg m .rsp with hsp
   have hsnw := hsN
@@ -1155,7 +1157,7 @@ theorem reduce_task (hp : Placed code k) {sb : SkipBlock} {box buf gv gp fc next
     bv_omega
   -- `b131`: the second group's index in R12, `&groups` in RAX.
   have hwf3 := stkEnv_wf (m := st3.data) (by rw [hrsp3]; exact hsM3) (by rw [hrsp3]; exact hsN)
-  obtain ⟨hx4, hmem4, hrax4, hrdx4, hr124, hk4⟩ := rd131_out
+  obtain ⟨hx4, hmem4, hrax4, hrdx4, hr124, hr144, hk4⟩ := rd131_out
   have hl32 : (stkEnv st3.data).load 0 32 8 = gv := by
     refine load_of_wordAt (env := stkEnv st3.data) rfl ?_
     show WordAt st3.data.dmem (reg st3.data .rsp + BitVec.ofNat 64 32) 8 gv.toNat
@@ -1240,7 +1242,7 @@ theorem reduce_task (hp : Placed code k) {sb : SkipBlock} {box buf gv gp fc next
     exact hF5 _ h1 h2 h3
   obtain ⟨hx6, hmem6, hrdi6, hr126, hr136, hk6⟩ := rd134_out
   refine exec_at_ro (b134_at hp) rd134.run hwf5 (fun _ h ↦ by rw [hx6] at h; cases h) hpc5
-    (stkEnv_match st5.data) fun st6 hm6 hpc6 ↦ .done _ ⟨?_, ?_, ?_, ?_, fun r hr ↦ ?_, ?_, ?_⟩
+    (stkEnv_match st5.data) fun st6 hm6 hpc6 ↦ .done _ ⟨?_, ?_, ?_, ?_, fun r hr ↦ ?_, ?_, ?_, ?_, ?_⟩
   all_goals obtain ⟨hmem6', hreg6'⟩ := stk_after hwf5 hm6 hmem6
   -- On to the next task's `b44`, or to the return after the claim's last.
   · rw [hx6] at hpc6
@@ -1266,9 +1268,33 @@ theorem reduce_task (hp : Placed code k) {sb : SkipBlock} {box buf gv gp fc next
     obtain ⟨h1, h2, h3, h4, h5, h6, h7, -, h8, h9⟩ := hr'
     rw [hreg6' r (hk6 r (mem_allRegs r) h1 h2 h3), hk5 r h8, hreg4 r h4 h5 h2 h6, hk3 r h9,
       hreg2 r h4 h7 h5 h1 h3]
+  · have hr144' : reg st4.data .r14 = sp + 3816#64 := by
+      rw [NativeRustcX64.reg, hm4.regs .r14 _ hr144]
+      show (stkEnv st3.data).base 0 + BitVec.ofInt 64 3816 = sp + 3816#64
+      rw [show (stkEnv st3.data).base 0 = sp by simp [Env.base, Env.ofMachine, hrsp3]]
+      rfl
+    rw [hreg6' .r14 (hk6 .r14 (mem_allRegs _) (by decide) (by decide) (by decide)),
+      hk5 .r14 (by simp), hr144']
   · exact fun i hi t ht ↦ wordAt_congr (fun _ _ ↦ hmem6' _) (htot5 i hi t ht)
   · intro a h1 h2 h3
     exact (hmem6' a).trans (hF5 a h1 h2 h3)
+  -- Mapped bytes stay mapped: the totals', the stack's, and the rest kept.
+  · intro a ha
+    rw [hmem6' a]
+    by_cases h1 : InRange buf 3640 a
+    · have e : a = buf + BitVec.ofNat 64 (a - buf).toNat := by
+        rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
+      rw [e]
+      exact mapped_of_totAt htot5 _ h1
+    by_cases h2 : InRange sp 512 a
+    · have e : a = sp + BitVec.ofNat 64 (a - sp).toNat := by
+        rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
+      rw [e]
+      exact hsM5 _ h2
+    have h3 : ¬ InRange (sp + 32#64) 8 a := fun h ↦ h2 (by unfold InRange at h ⊢; bv_omega)
+    have h4 : ¬ InRange (sp + 16#64) 8 a := fun h ↦ h2 (by unfold InRange at h ⊢; bv_omega)
+    rw [hF5 a h1 h3 h4]
+    exact ha
 
 end
 
