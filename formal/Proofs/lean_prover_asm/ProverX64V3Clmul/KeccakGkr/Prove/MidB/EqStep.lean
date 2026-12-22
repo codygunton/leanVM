@@ -533,6 +533,7 @@ theorem eq_step : EqStepStmt := by
       exact hA.fixed.base_eq) st2.data)
   refine { pb := { df := hdf2, g30 := by rw [hk 30 (by decide) (by decide) (by decide)]; exact h30,
       g31 := by rw [hk 31 (by decide) (by decide) (by decide)]; exact h31,
+      g37 := by rw [hk 37 (by decide) (by decide) (by decide)]; exact hsegLen,
       run := ⟨a, l', pv, σ2, sp, pf, haeq, haai, by rw [hsb, hbl']; exact hR,
         by rw [hsb, hbl']; exact hpos2, by rw [hsb, hbl']; exact hdisj2,
         movedAt_held (F := fun p ↦ InRange (fa c 512) 24 p ∨ InRange (fa c 360) 72 p) hmv
