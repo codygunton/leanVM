@@ -61,11 +61,25 @@ def cacheInsertLabel : Label :=
 def cacheArgs (m : MachineData) : UInt64 × UInt32 :=
   (UInt64.ofBitVec (reg m .rsi), UInt32.ofBitVec ((reg m .rdx).setWidth 32))
 
+/-- The cache insert's constant pool, `.LCPI530_0` (`.zero 8; .quad -1`), its `vmovdqa` of
+`growth_left` and `items`. -/
+def cachePoolLabel : Label := ".LCPI530_0"
+
+/-- The cache's `reserve_rehash` constant pool, `.LCPI278_0`: sixteen `DELETED` bytes, which its
+in-place rehash ors into the control bytes. -/
+def cacheRehashPoolLabel : Label := ".LCPI278_0"
+
+/-- The constant pools the cache insert and its `reserve_rehash` read. -/
+def cachePools : List (Label × List UInt8) :=
+  [(cachePoolLabel, List.replicate 8 0 ++ List.replicate 8 0xFF),
+    (cacheRehashPoolLabel, List.replicate 16 HashTable.ctrlDeleted)]
+
 /-- **The cache insert's contract** (`HashTable.InsertSpecFor`): `insert(self, key, exponent)`
-(RDI, RSI, EDX); the old value, which `walk::<Segment>` drops, is not stated. -/
+(RDI, RSI, EDX), reading the pools `cachePools`; the old value, which `walk::<Segment>` drops, is
+not stated. -/
 def CacheInsertSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  HashTable.InsertSpecFor cacheInsertLabel 16 enc64 foldHash64 (fun _ ↦ True) cacheArgs
-    (fun _ _ ↦ True) rt S
+  HashTable.InsertSpecFor cacheInsertLabel 16 (HashTable.bytesE enc64) foldHash64 cachePools
+    (fun _ ↦ True) cacheArgs (fun _ _ ↦ True) rt S
 
 /-- The cache's control bytes and values. -/
 structure CacheHdr where
@@ -244,6 +258,11 @@ structure SegOn [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sa : Bi
     Apart r.1 r.2 (rspOf m - BitVec.ofNat 64 S) (S + 8)
   emptyStack : ∀ c ∈ emptyCtrls h, Apart c 16 (rspOf m - BitVec.ofNat 64 S) (S + 8)
   pools : SegPools σ m S (segRegions sa ga pgt n pg h gh s.mem.g)
+  /-- The cache insert's pools: their bytes, read-only data off the stack, apart from each other
+  and from the machine's regions. -/
+  cachePools : HashTable.PoolsAt m.dmem cachePools ∧ Disjoint (HashTable.poolRegions cachePools) ∧
+    ∀ r ∈ HashTable.poolRegions cachePools, ConstArea σ m S r.1 r.2 ∧
+      ∀ r' ∈ segRegions sa ga pgt n pg h gh s.mem.g, Apart r.1 r.2 r'.1 r'.2
 
 /-- **A call on the segment's machine `s` at `sa`** (`SegOn`), RSP `8` modulo `16`. -/
 structure SegCallPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sa : BitVec 64)
