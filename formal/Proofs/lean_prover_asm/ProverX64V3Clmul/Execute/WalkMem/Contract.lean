@@ -311,6 +311,7 @@ structure WalkMemPre [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : RtSt
   res : Mapped m.dmem (reg m .rdi) walkResBytes
   jt : ∀ k, Placed ExecuteMem.code k → JtAt m.dmem k
   wconsts : WalkConsts m.dmem
+  roTable : OffTable tb roData
   ro : ∀ r ∈ roData, Mapped m.dmem r.1 r.2 ∧ NoWrap r.1 r.2
   consts : HintsConsts σ m (S + walkFrame) ∧ VtableAt m.dmem ∧ ConstsOffTable
   table : DlogTableAt σ m.dmem tb ∧ TableOffStack m (S + walkFrame) ∧
