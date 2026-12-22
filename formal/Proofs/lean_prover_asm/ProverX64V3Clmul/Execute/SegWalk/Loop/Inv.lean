@@ -83,21 +83,35 @@ def Rel (c : Ctx) (a : Start) (s : LS) : Prop :=
 nothing. -/
 def Drained (s : LS) : Prop := s.mem.seg.pending = #[] ∧ s.mem.seg.nbump = 0
 
-/-- **The loop's invariant at its head**. -/
-structure LoopInv [Kraken.Labels] (c : Ctx) (a : Start) (s : LS) (m : MachineData) : Prop where
-  on : On c s m
-  acc : Acc c a s [] m
+/-- **The segment's state at the walk's entry** (`segInit`'s): no row recorded, no count pending.
+The prologue's `RowSet` is empty, which `RowsAt` ties to the rows. -/
+def Fresh (x : WalkState GPow × SegOut) : Prop :=
+  x.2.2.1.rows = (fun _ ↦ 0) ∧ x.2.2.1.pending = #[] ∧ x.2.2.1.nbump = 0
+
+/-- **The model's part of the invariant**: the model's walk from `s` one from the start (`Rel`), the
+segment's own ranges the start's, its rows at most the steps, the pending counts drained, the pc
+and `fp` `u32`s. -/
+structure ModelOk (c : Ctx) (a : Start) (s : LS) : Prop where
   rel : Rel c a s
+  own : s.mem.seg.own = a.x0.2.2.1.own
   /-- Each step records at most one row, in its op's table. -/
   rows : ∀ t, s.mem.seg.rows t ≤ s.r.steps
   drained : Drained s
   pcLt : s.r.pc < 2 ^ 32
   fpLt : s.r.fp < 2 ^ 32
 
+/-- **The loop's invariant at its head**: the machine at the loop's state (`On`), the run since
+the entry (`Acc`), the model's part (`ModelOk`). -/
+structure LoopInv [Kraken.Labels] (c : Ctx) (a : Start) (s : LS) (m : MachineData) : Prop where
+  on : On c s m
+  acc : Acc c a s [] m
+  model : ModelOk c a s
+
 /-- **A pass from the head's state `s0`**: the head's tests passed (the model's head test, the
 stop test, the step limit, the segment not given up). -/
 structure Pass (c : Ctx) (a : Start) (s0 : LS) : Prop where
   rel : Rel c a s0
+  own : s0.mem.seg.own = a.x0.2.2.1.own
   head : walkHead c.plan s0.r = .ok false
   notReached : reached (segInterp c.plan) c.stop (xOf a s0) = false
   lim : s0.r.steps < maxSteps
@@ -136,15 +150,24 @@ structure HintPre [Kraken.Labels] (c : Ctx) (s : LS) (i n : Nat) (hp sp : BitVec
   hint : WordAt m.dmem (hintAddr hp i) 4 (hintTag h) ∧ c.LK.HintAt m.dmem (hintAddr hp i) h
   hintReads : NoWrap (hintAddr hp i) 40 ∧ ∀ j < 40, c.K.reads (hintAddr hp i + BitVec.ofNat 64 j)
 
+/-- A hint keeps the segment's rows and pending counts: it records no row and bumps no count (the
+handler's `RowsAt` in `On` and its machine trace show it). -/
+def HintRows (s s' : LS) : Prop :=
+  s'.mem.seg.rows = s.mem.seg.rows ∧ s'.mem.seg.pending = s.mem.seg.pending ∧
+    s'.mem.seg.nbump = s.mem.seg.nbump
+
+/-- An op records at most one row (its table's, `Machine::row`) and drains the pending counts. -/
+def OpRows (s s' : LS) : Prop := (∀ t, s'.mem.seg.rows t ≤ s.mem.seg.rows t + 1) ∧ Drained s'
+
 /-- **A hint handler's end**: at the hint loop's next hint (`.LBB520_30`, 250), the loop in a state
-`s'` whose model is `runHintS`'s, the Keccak steps kept; or at the error exit (`.LBB520_1616`,
-10251) with the error, owning `eb`, written to the result and `runHintS` failing; either way a
-`Step`, the locals kept. -/
+`s'` whose model is `runHintS`'s, the Keccak steps, the rows and the pending counts kept
+(`HintRows`); or at the error exit (`.LBB520_1616`, 10251) with the error, owning `eb`, written to
+the result and `runHintS` failing; either way a `Step`, the locals kept. -/
 def HintPost [Host] (c : Ctx) (k : Nat) (s : LS) (h : RHint) (sid : Nat) (m : MachineData)
     (st : MachineState) : Prop :=
   (KeepsLocals c true m st.data ∧
     ((st.pc = Host.addrOf (k + 250) ∧ ∃ s' : LS, On c s' st.data ∧ Step c s s' [] m st.data ∧
-        runHintS s.r h sid s.mem = .ok (s'.r, s'.mem) ∧ s'.ks = s.ks) ∨
+        runHintS s.r h sid s.mem = .ok (s'.r, s'.mem) ∧ s'.ks = s.ks ∧ HintRows s s') ∨
       (st.pc = Host.addrOf (k + 10251) ∧ ∃ (s' : LS) (eb : List Region) (f : Fault),
         On c s' st.data ∧ Step c s s' eb m st.data ∧ ErrAt st.data.dmem c.res eb ∧
         (∀ b ∈ eb, b ∉ s'.h.blocks ++ s'.blocks) ∧ runHintS s.r h sid s.mem = .error f))) ∨
@@ -174,7 +197,7 @@ structure OpPre [Kraken.Labels] (c : Ctx) (s : LS) (op : Op) (m : MachineData) :
   on : On c s m
   iter : IterLocals c s.r.pc s.r.fp m.dmem
   pcLt : s.r.pc < c.plan.prog.size
-  op : c.plan.prog[s.r.pc]? = some op
+  isOp : c.plan.prog[s.r.pc]? = some op
   regs : OpRegs (c.octx s (opAddr c s.r.pc) (s.r.bytecodeCount s.r.pc - 1) m)
   cnt : WordAt m.dmem (c.slot 816) 8 (s.r.bytecodeCount s.r.pc - 1)
   r10 : reg m .r10 = c.sa
@@ -183,15 +206,16 @@ structure OpPre [Kraken.Labels] (c : Ctx) (s : LS) (op : Op) (m : MachineData) :
     ∀ j < 48, c.K.reads (opAddr c s.r.pc + BitVec.ofNat 64 j)
 
 /-- **An op handler's end**, the op `op` run from `s`: at the back edge `.LBB520_1545` (9534), the
-loop in `s'` whose model is `runOpS`'s (the step not yet counted), EBP the next pc, the pc and `fp`
-`u32`s; or at the error exit with `runOpS` failing; each a `Step`, the fixed locals kept
-(`KeepsSlots`). -/
+loop in `s'` whose model is `runOpS`'s (the step not yet counted), at most one row recorded and the
+pending counts drained (`OpRows`), EBP the next pc, the pc and `fp` `u32`s; or at the error exit
+with `runOpS` failing; each a `Step`, the fixed locals kept (`KeepsSlots`). -/
 def OpPost [Host] (c : Ctx) (k : Nat) (s : LS) (op : Op) (m : MachineData) (st : MachineState) :
     Prop :=
   (KeepsSlots c m st.data ∧
     ((st.pc = Host.addrOf (k + 9534) ∧ ∃ s' : LS, On c s' st.data ∧ Step c s s' [] m st.data ∧
         runOpS c.plan s.ks s.r op s.mem = .ok ((s'.r, s'.ks), s'.mem) ∧
-        (reg st.data .rbp).toNat % 2 ^ 32 = s'.r.pc ∧ s'.r.pc < 2 ^ 32 ∧ s'.r.fp < 2 ^ 32) ∨
+        OpRows s s' ∧ (reg st.data .rbp).toNat % 2 ^ 32 = s'.r.pc ∧ s'.r.pc < 2 ^ 32 ∧
+        s'.r.fp < 2 ^ 32) ∨
       (st.pc = Host.addrOf (k + 10251) ∧ ∃ (s' : LS) (eb : List Region) (f : Fault),
         On c s' st.data ∧ Step c s s' eb m st.data ∧ ErrAt st.data.dmem c.res eb ∧
         (∀ b ∈ eb, b ∉ s'.h.blocks ++ s'.blocks) ∧
@@ -237,8 +261,8 @@ from `s0` to `s`: RSI `i`, R10 the segment; the list's count (`792`), its pointe
 def TopSt (s0 : LS) (i : Nat) (st : MachineState) : Prop :=
   st.pc = Host.addrOf (k + 256) ∧
   ∃ (s : LS) (l : HintList), i < l.hints.length ∧ Pass c a s0 ∧ c.plan.lists s0.r.pc = some l ∧
-    hintsUpTo l.hints i s0.r s0.mem = .ok (s.r, s.mem) ∧ s.ks = s0.ks ∧ On c s st.data ∧
-    Acc c a s [] st.data ∧ IterLocals c s0.r.pc s0.r.fp st.data.dmem ∧
+    hintsUpTo l.hints i s0.r s0.mem = .ok (s.r, s.mem) ∧ s.ks = s0.ks ∧ HintRows s0 s ∧
+    On c s st.data ∧ Acc c a s [] st.data ∧ IterLocals c s0.r.pc s0.r.fp st.data.dmem ∧
     WordAt st.data.dmem (c.slot 792) 8 l.hints.length ∧
     WordAt st.data.dmem (c.slot 472) 8 (c.lp s0.r.pc).1.toNat ∧
     WordAt st.data.dmem (c.slot 512) 8 (c.lp s0.r.pc).2.toNat ∧
@@ -249,7 +273,7 @@ first `i` run from `s0` to `s`. -/
 def HintSt (s0 : LS) (i : Nat) (st : MachineState) : Prop :=
   ∃ (s : LS) (l : HintList) (h : RHint) (sid : Nat) (hi : i < l.hints.length),
     Pass c a s0 ∧ c.plan.lists s0.r.pc = some l ∧ l.hints[i] = (h, sid) ∧
-    hintsUpTo l.hints i s0.r s0.mem = .ok (s.r, s.mem) ∧ s.ks = s0.ks ∧
+    hintsUpTo l.hints i s0.r s0.mem = .ok (s.r, s.mem) ∧ s.ks = s0.ks ∧ HintRows s0 s ∧
     HintPre c s i l.hints.length (c.lp s0.r.pc).1 (c.lp s0.r.pc).2 h sid st.data ∧
     Acc c a s [] st.data ∧ st.pc = Host.addrOf (k + hintEntry (hintTag h))
 
@@ -258,8 +282,8 @@ def HintSt (s0 : LS) (i : Nat) (st : MachineState) : Prop :=
 def NextSt (s0 : LS) (i : Nat) (st : MachineState) : Prop :=
   st.pc = Host.addrOf (k + 250) ∧
   ∃ (s : LS) (l : HintList), i < l.hints.length ∧ Pass c a s0 ∧ c.plan.lists s0.r.pc = some l ∧
-    hintsUpTo l.hints (i + 1) s0.r s0.mem = .ok (s.r, s.mem) ∧ s.ks = s0.ks ∧ On c s st.data ∧
-    Acc c a s [] st.data ∧ IterLocals c s0.r.pc s0.r.fp st.data.dmem ∧
+    hintsUpTo l.hints (i + 1) s0.r s0.mem = .ok (s.r, s.mem) ∧ s.ks = s0.ks ∧ HintRows s0 s ∧
+    On c s st.data ∧ Acc c a s [] st.data ∧ IterLocals c s0.r.pc s0.r.fp st.data.dmem ∧
     HintLoop c i l.hints.length (c.lp s0.r.pc).1 (c.lp s0.r.pc).2 st.data.dmem
 
 /-- **At the op's dispatch** (`.LBB520_806`, 4470), every hint of the pc run from `s0` to `s`
@@ -268,7 +292,7 @@ def DispSt (s0 : LS) (st : MachineState) : Prop :=
   st.pc = Host.addrOf (k + 4470) ∧
   ∃ s : LS, Pass c a s0 ∧
     (c.plan.hintsAt s0.r.pc).foldlM hintStepS s0.r s0.mem = .ok (s.r, s.mem) ∧ s.ks = s0.ks ∧
-    s.r.pc = s0.r.pc ∧ s.r.fp = s0.r.fp ∧ s.r.steps = s0.r.steps ∧ On c s st.data ∧
+    HintRows s0 s ∧ On c s st.data ∧
     Acc c a s [] st.data ∧ IterLocals c s0.r.pc s0.r.fp st.data.dmem ∧ reg st.data .r10 = c.sa
 
 /-- **At op handler `opTag op`'s entry**: the hints of the pc run from `s0` to `(r1, m1)`, the op
@@ -294,6 +318,7 @@ def BackSt (s0 : LS) (st : MachineState) : Prop :=
 def ExitSt (st : MachineState) : Prop :=
   st.pc = Host.addrOf (k + 9971) ∧
   ∃ (s : LS) (b : Bool), On c s st.data ∧ Acc c a s [] st.data ∧ Rel c a s ∧
+    s.mem.seg.own = a.x0.2.2.1.own ∧
     Walk (segInterp c.plan) c.stop (xOf a s) (.ok (b, xOf a s)) ∧ s.r.pc < 2 ^ 32 ∧
     s.r.fp < 2 ^ 32 ∧ (reg st.data .rax).toNat % 2 ^ 32 = s.r.pc ∧
     (reg st.data .rcx).toNat % 2 ^ 32 = s.r.fp ∧
@@ -319,7 +344,7 @@ end
 /-- **The prologue's obligation** (`Pieces.entry`): from `SegWalkPre`, the loop's head with the
 start's steps, the context and the start the entry's. -/
 def EntryOk [Host] (K : WalkKit GPow) (LK : LoopKit) (rt : Runtime) (S : Nat) (k : Nat) : Prop :=
-  ∀ σ plan x stop pg pgt ga n bl m, SegWalkPre K rt S σ plan x stop pg pgt ga n bl m →
+  ∀ σ plan x stop pg pgt ga n bl m, SegWalkPre K rt S σ plan x stop pg pgt ga n bl m → Fresh x →
     Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨ ∃ (c : Ctx) (tb : Option GPowHdr),
       c.Is K LK rt S ∧ c.m0 = m ∧ c.plan = plan ∧ c.stop = stop ∧ c.pg = pg ∧ c.pgt = pgt ∧
       c.ga = ga ∧ c.n = n ∧ HeadSt k c ⟨σ, x, bl, tb⟩ x.2.1.steps st) ⟨m, Host.addrOf k⟩
@@ -355,5 +380,7 @@ structure Pieces [Host] (K : WalkKit GPow) (LK : LoopKit) (rt : Runtime) (S : Na
     Eventually (step1 Host.exe) (fun st ↦ Ret c a st ∨ AtStop st) st
   err : ∀ (c : Ctx) a st, c.Is K LK rt S → ErrSt k c a st →
     Eventually (step1 Host.exe) (fun st ↦ Ret c a st ∨ AtStop st) st
+
+end
 
 end ProverX64V3Clmul.Execute.SegWalk.Loop

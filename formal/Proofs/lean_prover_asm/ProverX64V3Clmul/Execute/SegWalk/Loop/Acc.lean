@@ -7,12 +7,11 @@ public import ProverX64V3Clmul.Execute.SegWalk.Loop.State
 
 `Acc c a s eb m`: what the walk did from its entry (`c.m0`, the start `a`) to the loop's state `s`
 at `m`, the error's blocks `eb` handed out: memory changed only in the regions the loop writes
-(`Ctx.fixedRegs`), the segment's bytes and its own cells in the pages (`walkW`), `TABLE`'s memory
+(`Ctx.fixedRegs`), the segment's bytes and its own cells in the pages (`segW0`), `TABLE`'s memory
 and the callees' stack, besides the start's blocks; the runtime owns only what it owned, what was
 unmapped and the start's blocks; the start's live blocks swapped for the segment's and the loop's,
 the error's and `TABLE`'s new ones; each block held was the start's, or its bytes were the
-runtime's, unmapped or the start's blocks', off the walk's stack (`Origin`); the segment's own
-ranges the start's. It is
+runtime's, unmapped or the start's blocks', off the walk's stack (`Origin`). It is
 `walk::<Mem>`'s (`WalkMem/Acc.lean`) with the segment's machine beside the loop's objects.
 -/
 
@@ -68,8 +67,6 @@ structure Acc [Kraken.Labels] (c : Ctx) (a : Start) (s : LS) (eb : List Region) 
   table : TableStep a.tb0 s.tb
   live : LiveSwap a.σ0 s.σ a.bl0 (heldBlocks a s eb)
   src : ∀ b ∈ heldBlocks a s eb, b ∈ a.bl0 ∨ ∀ i < b.2, Origin c a (b.1 + BitVec.ofNat 64 i)
-  /-- The segment's own ranges the start's (no step changes them), so its own cells too. -/
-  own : s.mem.seg.own = a.x0.2.2.1.own
 
 end
 
