@@ -38,7 +38,8 @@ theorem limW_of_slot {env : Env} (hb0 : env.regions[0]? = some (c.R - 8#64, fram
     (hnw : NoWrap (c.R - 8#64) frameBytes) {o n : Nat} (hle : o + 8 + n ≤ frameBytes) (hn : 0 < n)
     {p : BitVec 64} (hp : InRange (c.slot o) n p) : limW env [(0, o + 8, o + 8 + n)] p := by
   obtain ⟨h1, h2⟩ := slot_range hnw hle hn hp
-  exact ⟨_, List.mem_singleton_self _, _, _, hb0, h1, by omega⟩
+  exact ⟨(0, o + 8, o + 8 + n), List.mem_singleton_self _, c.R - 8#64, frameBytes, hb0, h1, by
+    simp only; omega⟩
 
 /-- **The cell past `MAX_CELLS`**: from `AtCell` at 902, the error exit with `ExecError::new`'s
 `OutOfMemory` at the result, or a stop. -/
@@ -63,7 +64,8 @@ theorem err_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.
     (eval_ptr hb0 (o + 8)).trans (slot_eq c o)
   -- The model fails: the cell is past `MAX_CELLS`.
   have hrun : runHint s.mem s.r (.fieldLimbs value base len) sid = .error .outOfMemory := by
-    rw [runHint_fieldLimbs, if_neg (by omega)]
+    rw [runHint_fieldLimbs]
+    simp [show ¬ (s.r.fp + value < maxCells) by omega]
   obtain ⟨hmem1, hrdi1, hrcx1, hrsi1, hrdx1, hrsp1, hww1, hff1⟩ := err_leaf
   refine walk_then hpl wErr hwf ⟨rfl, trivial⟩ hpc hm ⟨fun st1 ⟨hm1, _, hpc1⟩ ↦ ?_, trivial⟩
   -- At `ExecError::new`'s call.
@@ -81,7 +83,8 @@ theorem err_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.
   have hrsi : reg st1.data .rsi = c.ph.program := by
     rw [show reg st1.data .rsi = _ from hm1.regs .rsi _ hrsi1]
     show env.load 0 80 8 = _
-    rw [load_of_wordAt (o := 80) hb0' (by rw [slot_eq c 72, hd0]; exact H.iter.2.2.2.2.2.1)]
+    rw [load_of_wordAt (o := 80) hb0' (by
+      rw [slot_eq c 72]; show WordAt st0.data.dmem _ 8 _; rw [hd0]; exact H.iter.2.2.2.2.2.1)]
     simp
   have P := hon0.errNewPre hrsp hdf1 hk1 hs1 (fun p hp ↦ ⟨(hok1 p hp).1.1, (hok1 p hp).1.2.1⟩)
     (oo := 144) (of := 464) hrdi (by decide) hrcx (by decide) (by decide) hrsi
