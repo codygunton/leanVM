@@ -296,8 +296,23 @@ class Machine:
         i, g, s1, d = ops
         n = self.width(d)
         lanes = [self.rv(vreg(s1)[1], k) for k in range(n)]
-        lanes[imm(i)] = self.rg(greg(g))
+        lanes[imm(i)] = self.rg(greg(g)) if greg(g) else self.load(g, 1)[0]
         self.wv(vreg(d)[1], lanes)
+
+    def i_vpermq(self, mn, ops):
+        k, src, d = ops
+        a = self.operand_lanes(src, 4)
+        self.wv(vreg(d)[1], [a[(imm(k) >> (2 * j)) & 3] for j in range(4)])
+
+    def i_vpblendd(self, mn, ops):
+        k, s2, s1, d = ops
+        n = self.width(d)
+        a = self.operand_lanes(s1, n)
+        b = self.operand_lanes(s2, n)
+        bits = [(imm(k) >> (2 * j)) & 3 for j in range(n)]
+        if any(x not in (0, 3) for x in bits):
+            raise Unhandled("vpblendd that splits a qword")
+        self.wv(vreg(d)[1], [b[j] if bits[j] else a[j] for j in range(n)])
 
     def i_vpextrq(self, mn, ops):
         i, s, g = ops
@@ -1320,7 +1335,7 @@ def render(site, data, ns_prefix):
                 hy.append(f"({nm} : s.zmms.get (⸨reg| %ymm{key[2]} ⸩) = {vec_str(mask, sd)})")
             else:
                 hy.append(f"({nm} : Mem.loadInt s.dmem ({addr_str(key[1], key[2])}) 32 = "
-                          f"some ({vec_str(mask, sd)}).toInt)")
+                          f"some (({vec_str(mask, sd)}).toNat : Int))")
             hn.append(nm)
         for r in data["tab_regs"]:
             nm = f"hT{r}" if len(data["tab_regs"]) > 1 else "hT"
@@ -1359,15 +1374,15 @@ def render(site, data, ns_prefix):
                     qs.append(coef_str(mk, sd, True))
             val = qs[0] if w == 8 else f"(pair {qs[0]} {qs[1]})"
             if (key, disp) in data["held"]:
-                holds.append(f"({w}, {addr_str(key, disp)}, {val}.toInt)")
+                holds.append(f"({w}, {addr_str(key, disp)}, ({val}.toNat : Int))")
             else:
-                add(f"Mem.loadInt s.dmem ({addr_str(key, disp)}) {w} = some {val}.toInt")
+                add(f"Mem.loadInt s.dmem ({addr_str(key, disp)}) {w} = some ({val}.toNat : Int)")
         for r in data["tab_regs"]:
             add(f"s.zmms.get (⸨reg| %xmm{r} ⸩) = FieldE.gSpill")
         for text in data.get("extra", []):
             add(text)
         for t, (label, val) in enumerate(data.get("rip_consts", [])):
-            hy.append(f"(hk{t} : Mem.loadInt s.dmem (Kraken.label! \"{label}\").toBitVec 16 = some ({val}).toInt)")
+            hy.append(f"(hk{t} : Mem.loadInt s.dmem (Kraken.label! \"{label}\").toBitVec 16 = some (({val}).toNat : Int))")
             hy.append(f"(hkal{t} : isAligned 16 (Kraken.label! \"{label}\").toBitVec = true)")
             hn += [f"hk{t}", f"hkal{t}"]
     # A site that spills owns its table in the frame of `hmem`, so that a load of it after a store reads it.
@@ -1377,10 +1392,10 @@ def render(site, data, ns_prefix):
         suf = "" if t == 0 else str(t + 1)
         gname = "(gSpillTable .W256)" if x4 else "FieldE.gSpill"
         if spill:
-            holds.append(f"({w}, (Kraken.label! \"{label}\").toBitVec, {gname}.toInt)")
+            holds.append(f"({w}, (Kraken.label! \"{label}\").toBitVec, ({gname}.toNat : Int))")
         else:
             hy.append(f"(ht{suf} : Mem.loadInt s.dmem (Kraken.label! \"{label}\").toBitVec {w} = "
-                      f"some {gname}.toInt)")
+                      f"some ({gname}.toNat : Int))")
             hn.append(f"ht{suf}")
         hy.append(f"(htal{suf} : isAligned {w} (Kraken.label! \"{label}\").toBitVec = true)")
         hn.append(f"htal{suf}")
@@ -1390,14 +1405,14 @@ def render(site, data, ns_prefix):
         if not x4 and key == ("rsp", None, 1) and disp in ptrs:
             # A pointer the program loads and then reads through.
             params += f"    (q{disp} : BitVec {bits})\n"
-            hy.append(f"(hq{disp} : Mem.loadInt s.dmem ({addr_str(key, disp)}) {bits // 8} = some q{disp}.toInt)")
+            hy.append(f"(hq{disp} : Mem.loadInt s.dmem ({addr_str(key, disp)}) {bits // 8} = some (q{disp}.toNat : Int))")
             hn.append(f"hq{disp}")
             continue
         params += f"    (d{i} : BitVec {bits})\n"
         if not x4 and (key, disp) in data["held"]:
-            holds.append(f"({bits // 8}, {addr_str(key, disp)}, d{i}.toInt)")
+            holds.append(f"({bits // 8}, {addr_str(key, disp)}, (d{i}.toNat : Int))")
             continue
-        hy.append(f"(hd{i} : Mem.loadInt s.dmem ({addr_str(key, disp)}) {bits // 8} = some d{i}.toInt)")
+        hy.append(f"(hd{i} : Mem.loadInt s.dmem ({addr_str(key, disp)}) {bits // 8} = some (d{i}.toNat : Int))")
         hn.append(f"hd{i}")
     mm_line = "(∀ r : RegMm, " + " → ".join(f"r ≠ .mm{v}" for v in vs) + " → z.get512 r = s.zmms.get512 r)"
     thm.append((f"set_option maxHeartbeats {HEARTBEATS} in\n" if n > LONG else "") + f"theorem {tname} [Kraken.Labels] (n : Fin {n} → Nat) (s : MachineData) (pc : Int64)\n"
@@ -1972,19 +1987,19 @@ def render_pair(site, data, ns_prefix):
             hy.append(f"({nm} : s.zmms.get (⸨reg| %ymm{key[2]} ⸩) = {val})")
             hn.append(nm)
         elif key[1] == STACK or key[1:] in data["owned"]:
-            hy.append(f"({nm} : Mem.loadInt s.dmem ({addr_str(key[1], key[2])}) 32 = some ({val}).toInt)")
+            hy.append(f"({nm} : Mem.loadInt s.dmem ({addr_str(key[1], key[2])}) 32 = some (({val}).toNat : Int))")
             hn.append(nm)
         else:
-            holds.append(f"(32, {addr_str(key[1], key[2])}, ({val}).toInt)")
+            holds.append(f"(32, {addr_str(key[1], key[2])}, (({val}).toNat : Int))")
     params = ""
     for i, (key, disp, bits) in enumerate(data["dead"]):
         params += f"    (d{i} : BitVec {bits})\n"
         if key == STACK or (key, disp) in data["owned"]:
             # `hl`, as the hypotheses of the fourth factor are `hd`.
-            hy.append(f"(hl{i} : Mem.loadInt s.dmem ({addr_str(key, disp)}) {bits // 8} = some d{i}.toInt)")
+            hy.append(f"(hl{i} : Mem.loadInt s.dmem ({addr_str(key, disp)}) {bits // 8} = some (d{i}.toNat : Int))")
             hn.append(f"hl{i}")
         else:
-            holds.append(f"({bits // 8}, {addr_str(key, disp)}, d{i}.toInt)")
+            holds.append(f"({bits // 8}, {addr_str(key, disp)}, (d{i}.toNat : Int))")
     if atom_params:
         params += "    (" + " ".join(names[a] for a in atom_params) + " : BitVec 256)\n"
     for a in atom_params:
@@ -1995,7 +2010,7 @@ def render_pair(site, data, ns_prefix):
         hy.append(f"(hT{r} : s.zmms.get (⸨reg| %ymm{r} ⸩) = gSpillTable .W256)")
         hn.append(f"hT{r}")
     for t in sorted(t[1] for t in data["tables"] if t[0] == "rip"):
-        holds.append(f"(32, (Kraken.label! \"{t}\").toBitVec, (gSpillTable .W256).toInt)")
+        holds.append(f"(32, (Kraken.label! \"{t}\").toBitVec, ((gSpillTable .W256).toNat : Int))")
         hy.append(f"(htal : isAligned 32 (Kraken.label! \"{t}\").toBitVec = true)")
         hn.append("htal")
     for i, (key, disp) in enumerate(sorted(k for k in m.aligned if k[0] != STACK)):
