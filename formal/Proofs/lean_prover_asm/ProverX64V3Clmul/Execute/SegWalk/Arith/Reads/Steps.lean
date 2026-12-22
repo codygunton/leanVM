@@ -1,7 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Execute.SegWalk.Arith.Reads.Plan
-public import ProverX64V3Clmul.Execute.SegWalk.Arith.Reads.Next
+public import ProverX64V3Clmul.Execute.SegWalk.Arith.Reads.Leaf
 
 /-!
 # `walk::<Segment>`'s `Xor`/`Mul` handler (x86-64), `reads`: the steps
@@ -16,15 +15,6 @@ namespace ProverX64V3Clmul.Execute.SegWalk.Arith.Reads
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 
-@[expose] public section
-
-/-- **The goal from cut `B`** under its facts `q`. -/
-def RC.From [Host] (k : Nat) (r : RC) (B : Cut2) (q : (Nat → BitVec 64) → MachineData → Prop) :
-    Prop :=
-  ∀ g st, r.At k B q g st → Eventually (step1 Host.exe) (r.Goal k) st
-
-end
-
 public section
 
 -- wip: the steps' sorries, removed with the last of them.
@@ -33,9 +23,6 @@ set_option warningAsError false
 variable [Host] {k : Nat} {r : RC}
 
 namespace RC
-
-theorem from_X (H : r.Hyp k)  : r.From k X r.qX := by
-  sorry
 
 theorem from_H2 (H : r.Hyp k) (hM : r.From k M r.qM) (hX : r.From k X r.qX) : r.From k H2 r.qH2 := by
   sorry

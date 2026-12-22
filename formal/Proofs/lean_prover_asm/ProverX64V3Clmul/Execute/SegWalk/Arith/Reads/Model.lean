@@ -10,7 +10,8 @@ public import ProverX64V3Clmul.Execute.SegWalk.Callee.ReadK.Model
 
 - `slot_count_read`: a read raises one cell's count by one and leaves every other slot's;
 - `readsOut_fit`: so two reads keep `CountsFit 1` from `CountsFit 3`;
-- `readsOut_nbump`: two reads bump twice.
+- `readsOut_nbump`: two reads bump twice;
+- `readsOut_rows`: two reads keep the rows.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.Arith.Reads
@@ -158,6 +159,40 @@ theorem nbump_read (s : SegMem T) (c : Nat) : (s.read c).2.2.seg.nbump = s.seg.n
 theorem readsOut_nbump {s : SegMem GPow} (h : s.seg.nbump = 0) (aa ab : Nat) :
     (readsOut s aa ab).2.2.seg.nbump = 2 := by
   simp only [readsOut, nbump_read, h]
+
+/-- `over` keeps the rows. -/
+theorem over_rows (s : SegMem T) (c : Nat) : (s.over c).2.seg.rows = s.seg.rows := by
+  by_cases hf : s.foreign c = true <;> cases ho : s.seg.overlay c <;>
+    simp [SegMem.over, hf, ho, SegMem.abandon]
+
+/-- A read keeps the rows. -/
+theorem rows_read (s : SegMem T) (c : Nat) : (s.read c).2.2.seg.rows = s.seg.rows := by
+  cases hc : s.own c
+  · rw [read_not_own hc]
+    have hA : (afterOver s c).seg.rows = s.seg.rows := by
+      unfold afterOver
+      dsimp only
+      split
+      · exact over_rows (s.ensure c) c
+      · exact over_rows (s.ensure c) c
+    have hS : ∀ (t : SegMem T) x, (t.setSlot c x).seg.rows = t.seg.rows := fun t x ↦ by
+      unfold SegMem.setSlot; split <;> rfl
+    simp only [readOver, hS, hA]
+  · rw [read_own hc]
+    rfl
+
+/-- `readsOut`'s words. -/
+theorem readsOut_fst (s : SegMem GPow) (aa ab : Nat) : (readsOut s aa ab).1 = (s.read aa).1 := by
+  simp only [readsOut]
+
+theorem readsOut_snd_fst (s : SegMem GPow) (aa ab : Nat) :
+    (readsOut s aa ab).2.1 = ((s.read aa).2.2.read ab).1 := by
+  simp only [readsOut]
+
+/-- **Two reads keep the rows.** -/
+theorem readsOut_rows (s : SegMem GPow) (aa ab : Nat) :
+    (readsOut s aa ab).2.2.seg.rows = s.seg.rows := by
+  simp only [readsOut, rows_read]
 
 end
 
