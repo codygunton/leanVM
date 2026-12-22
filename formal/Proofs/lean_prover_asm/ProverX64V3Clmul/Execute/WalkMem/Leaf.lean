@@ -206,6 +206,16 @@ theorem On.leaf (h : On c s L m) {ex : List Region} {ro : List Nat}
     fun p hp ↦ hs p fun hw ↦ (hok' p hw).2 hp,
     Step.of_fixed h hk hs fun p hp ↦ c.frame_or_name (hok' p hp).1.1⟩
 
+/-- **An environment whose extra regions are all read-only is well formed**: each mapped, not
+wrapping and apart from the fixed regions (read-only regions may overlap). -/
+theorem On.env_wf_ro (h : On c s L m) {ex : List Region} {ro : List Nat} {ret : BitVec 64}
+    (hex : ∀ e ∈ ex, (Mapped m.dmem e.1 e.2 ∧ NoWrap e.1 e.2) ∧
+      ∀ r ∈ c.fixedRegs, Apart e.1 e.2 r.1 r.2)
+    (hro : ∀ j < ex.length, 5 + j ∈ ro) : (c.env m ex ro ret).WFRo :=
+  h.env_wf (fun e he ↦ (hex e he).1) (fun e he ↦ (hex e he).2) fun j j' _ _ _ hnro he he' ↦
+    absurd (hro j (List.getElem?_eq_some_iff.mp he).1)
+      (hnro.resolve_right (not_not.mpr (hro j' (List.getElem?_eq_some_iff.mp he').1)))
+
 /-- **A step at another machine** of the same memory and RSP. -/
 theorem Step.congr {eb : List Region} {s' : LS} {m1 m' : MachineData}
     (h : Step c s s' eb m m') (hd : m1.dmem = m.dmem) (hr : rspOf m1 = rspOf m) :
