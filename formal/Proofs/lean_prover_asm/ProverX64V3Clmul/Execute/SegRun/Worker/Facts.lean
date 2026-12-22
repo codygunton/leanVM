@@ -401,11 +401,15 @@ abbrev Call.F1 (c : Call T) (cc : Nat) (t0 : RawTable Nat Cell) : Nat → Cell :
 section
 variable [GPowTable T] [SharedGPowTable T] [Kraken.Labels]
 
+/-- Segment `cc`'s walk's start. -/
+abbrev Call.x0 (c : Call T) (cc : Nat) : WalkState T × SegOut :=
+  (ProverAsm.Model.Segments.segMachine c.plan).init c.s c.p c.bs cc
+
 /-- **After `Prediction::own(a, b)`**: the seeds' table `retain`ed (its header's `growth_left` and
 `items` ghosts 102, 103), the pages' pointer and count (100, 101), `own32`'s four `u32` (104,
 105). -/
 def PpO (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ cc cb sb t0, InSeg c g cc (sb ++ cb) (c.F1 cc t0) d ∧ PredG c g ∧ SpillG c g ∧
+  ∃ cc cb sb t0, InSeg c g cc (sb ++ cb) (c.x0 cc).1.1.cells d ∧ PredG c g ∧ SpillG c g ∧
     Curs c g cc cb d.dmem ∧ SeedsG g t0 sb ∧ t0.Rep foldHash (c.args0 cc) ∧
     SeedTableAt d.dmem c.seedsA (g 61) (t0.retain keepSeed)
       (fun k ↦ (c.args0 cc k).filter (keepSeed k)) ∧
@@ -478,9 +482,6 @@ abbrev Call.segF (c : Call T) : BitVec 64 := c.fr.base + 224#64
 abbrev Call.runF (c : Call T) : BitVec 64 := c.fr.base + 496#64
 abbrev Call.resF (c : Call T) : BitVec 64 := c.fr.base + 784#64
 
-/-- Segment `cc`'s walk's start. -/
-abbrev Call.x0 (c : Call T) (cc : Nat) : WalkState T × SegOut :=
-  (ProverAsm.Model.Segments.segMachine c.plan).init c.s c.p c.bs cc
 
 /-- **The walk of segment `cc` ended** in `r`, its objects at `ra`, `sa`, `la` holding `y` and
 owning `bo`, the error's blocks `eb`; the own cells holding `y`'s memory's; the result's words
