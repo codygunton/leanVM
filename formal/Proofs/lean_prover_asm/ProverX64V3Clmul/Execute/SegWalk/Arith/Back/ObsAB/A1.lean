@@ -65,6 +65,24 @@ omit [Host] in
 theorem slot_own_fst {s : SegMem GPow} {c : Nat} (h : s.own c = true) :
     (s.slot c).1 = s.mem.cells c := by rw [slot_own_eq h]
 
+/-- **A leaf at `J`** (7620) from a cut over the frame, the segment and `more`, ghost 64 the
+value `v`: `MulMid` at `observe(aa)`'s machine and the code's low byte, given the leaf's RSP,
+direction flag and registers. -/
+theorem to_J {A : Cut2} {Q : (Nat → BitVec 64) → MachineData → Prop} {more : List (Nat × Nat)}
+    (hA : AtP k r A Q g st) (hAk : CutOk A more) (hg : r.Gh g) {S : SState} {st1 : MachineState}
+    (hm : Match (A.envAt k g st.data) S st1.data) (hpc : st1.pc = Host.addrOf (k + 7620))
+    {v : Sym} (hok : edgeOk2 [(64, v)] A J 2 S A.dirty = true)
+    (hQ : rspOf st1.data = r.c.R → st1.data.df = st.data.df →
+      reg st1.data .r12 = reg st.data .r12 → reg st1.data .rbp = reg st.data .rbp →
+      MulMid r.c r.aa r.ab r.ac (r.s.observe r.aa).2 st1.data ∧
+        (v.eval (A.envAt k g st.data)).toNat % 256 = stateCode (r.s.observe r.aa).1.state) :
+    TA k r st1 := by
+  have hg' : r.Gh (gOf [(64, v)] (A.envAt k g st.data)) := gh_of hg ⟨rfl, rfl, rfl, rfl⟩
+  refine .inl ⟨_, AtP.step (B := J) (σ := [(64, v)]) (p := 2) hA hm hpc hok hAk J_ok
+    (fresh_le (by decide)) (no_alias rfl) hg' fun hr hdf h12 hbp ↦ ?_⟩
+  obtain ⟨M, hc⟩ := hQ hr hdf h12 hbp
+  exact ⟨hg', M, hc⟩
+
 /-- **From `CA1`**: `a`'s cell's state decides; linked, the segment given up on. -/
 theorem from_CA1 (hp : Placed code k) (P : r.Pre) (hA : AtP k r CA1 (QCA1 r) g st) :
     Eventually (step1 Host.exe) (TA k r) st := by
@@ -85,15 +103,13 @@ theorem from_CA1 (hp : Placed code k) (P : r.Pre) (hA : AtP k r CA1 (QCA1 r) g s
         (CA1.envAt k g st.data) = true := hc.1
     rw [Get.st1b_eval hz] at h0
     have hlk : (r.s.slot r.aa).1.state = .linked := of_decide_eq_true h0
-    rw [ite_cond_eq_true _ _ (eq_true hlk)] at hobs
-    refine .done _ (.inl ⟨_, AtP.step hA hm hpc ok_CA1_J0.1 CA1_ok J_ok (fresh_le (by decide))
-      (no_alias rfl) (gh_of hg ⟨rfl, rfl, rfl, rfl⟩) fun hr hdf h12 hbp ↦ ⟨gh_of hg ⟨rfl, rfl, rfl, rfl⟩, ?_, ?_⟩⟩)
+    simp only [hlk, ↓reduceIte] at hobs
+    refine .done _ (to_J hA CA1_ok hg hm hpc ok_CA1_J0.1 fun hr hdf h12 hbp ↦ ⟨?_, ?_⟩)
     · rw [hobs]
       exact MulMid.abandon P.op M (leaf_kept' hA hm)
         ((flag_same hA hrs hg hm wr_ab.1.1).mono fun _ h ↦ .inr h)
         (flag_byte hrs hg hm wr_ab.1.2) hr (hdf.trans M.df) h12 hbp
     · rw [hobs, hlk]
-      show ((Sym.bin .merge .W8 (stS 2) (.lit 1)).eval (CA1.envAt k g st.data)).toNat % 256 = 1
       rw [mod256_low]
       show (low .W8 (BinOp.apply .merge .W8 _ (BitVec.ofNat 64 1))).toNat = 1
       rw [low8_merge]
@@ -104,14 +120,12 @@ theorem from_CA1 (hp : Placed code k) (P : r.Pre) (hA : AtP k r CA1 (QCA1 r) g s
         (CA1.envAt k g st.data) = false := hc.1
     rw [Get.st1b_eval hz] at h0
     have hlk : ¬ (r.s.slot r.aa).1.state = .linked := of_decide_eq_false h0
-    rw [ite_cond_eq_false _ _ (eq_false hlk)] at hobs
-    refine .done _ (.inl ⟨_, AtP.step hA hm hpc ok_CA1_J1.1 CA1_ok J_ok (fresh_le (by decide))
-      (no_alias rfl) (gh_of hg ⟨rfl, rfl, rfl, rfl⟩) fun hr hdf h12 hbp ↦ ⟨gh_of hg ⟨rfl, rfl, rfl, rfl⟩, ?_, ?_⟩⟩)
+    simp only [hlk, ↓reduceIte] at hobs
+    refine .done _ (to_J hA CA1_ok hg hm hpc ok_CA1_J1.1 fun hr hdf h12 hbp ↦ ⟨?_, ?_⟩)
     · rw [hobs]
       exact MulMid.frame P.op M (leaf_kept' hA hm) (fun p _ ↦ leaf_none hA hm wr_none.2.2.2.1 p)
         hr (hdf.trans M.df) h12 hbp
     · rw [hobs]
-      show ((stS 2).eval (CA1.envAt k g st.data)).toNat % 256 = _
       rw [show (stS 2).eval (CA1.envAt k g st.data) = _ from hz,
         toNat_ofNat_lt (by have := stateCode_lt (r.s.slot r.aa).1.state; omega)]
       exact Nat.mod_eq_of_lt (stateCode_lt _)
