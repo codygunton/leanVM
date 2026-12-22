@@ -642,6 +642,10 @@ blocks taken back: the error's blocks `eb` and the cursors' left. -/
 def Pdrop (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ cc cb r y eb, InSeg c g cc (eb ++ cb) y.1.1.cells d ∧ PostG c g cb ∧ Gone c g cc r y eb
 
+/-- **An abandoned `Ok(true)`'s out dropped** (`dropOk`): no error's blocks. -/
+def PdropOk (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ cc cb r y, InSeg c g cc cb y.1.1.cells d ∧ PostG c g cb ∧ Gone c g cc r y []
+
 /-- An error or `Ok(false)`, before its copies (`errO`); after the run's (`mcE1`); after the
 segment's (`mcE2`). -/
 def PerrO (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -791,7 +795,8 @@ def fact (c : Call T) : Nat → (Nat → BitVec 64) → MachineData → Prop
   | 33 => Pmc2 c
   | 34 => PsomeO c
   | 35 => Pmc3 c
-  | 36 | 40 => Pdrop c
+  | 36 => PdropOk c
+  | 40 => Pdrop c
   | 37 => PerrO c
   | 38 => PmcE1 c
   | 39 => PmcE2 c

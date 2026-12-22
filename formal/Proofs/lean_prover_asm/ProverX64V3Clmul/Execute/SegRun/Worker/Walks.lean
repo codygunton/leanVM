@@ -660,6 +660,15 @@ theorem ok_outs :
     callL [] slot outW 17 wSlot.S0 [] [] (retLim ++ [(16, 0, 8)]) (memcpyLim 539) = true := by
   heavy_decide
 
+/-- **The Keccak steps' `Vec` copied** (frame 96 to frame 1448) by the leaves of `mc2` and `mcE2`:
+byte `i` of the 24 the newest write of a word of frame `96 + 8 (i / 8)`. -/
+theorem ok_lanes :
+    (∀ i < 24, findWrite 0 (1448 + i) wMc2.S0.mem = some (.load 0 (96 + 8 * (i / 8)) 8, i % 8)) ∧
+    (∀ i < 24, findWrite 0 (1448 + i) wMc2.S1.mem = some (.load 0 (96 + 8 * (i / 8)) 8, i % 8)) ∧
+    (∀ i < 24, findWrite 0 (1448 + i) wMcE2.S0.mem =
+      some (.load 0 (96 + 8 * (i / 8)) 8, i % 8)) := by
+  heavy_decide
+
 /-- The output's calls' registers: RSP the frame's base; `memcpy`'s and the drops' and `free`'s
 arguments. -/
 theorem ok_outs_regs :
