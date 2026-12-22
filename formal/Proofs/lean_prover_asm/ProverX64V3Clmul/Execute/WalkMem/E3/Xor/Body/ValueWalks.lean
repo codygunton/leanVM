@@ -115,9 +115,6 @@ def mulT : Fin 3 → Sym
   | 1 => symSubst σM (cT 1 (.var 32) (.var 34))
   | 2 => symSubst σM c2T
 
-/-- The tag test: R15's low byte `0` (`Xor`). -/
-def tagC : SBool := .cmp .eq .W8 (.bin .and .W8 (.reg .r15) (.reg .r15)) (.lit 0)
-
 /-- `ac`'s cover test: `used ≤ ac`, `ac` at `128(%rsp)`. -/
 def usedC : SBool :=
   .or (.cmp .ult .W64 (.load 2 736 8) (.load 0 136 8)) (.cmp .eq .W64 (.load 2 736 8) (.load 0 136 8))

@@ -64,17 +64,6 @@ theorem chunkTest_at {o n : Nat} (h : env.load 0 o 2 = BitVec.ofNat 64 (n % 256 
     simp [UnOp.apply, BinOp.apply, low, ext, Width.bits, BitVec.toNat_setWidth]
     omega
 
-/-- **R15's tag** against `0`: `Xor`. -/
-theorem tag_eval {isXor : Bool} {m : MachineData} (h : TagR15 isXor m)
-    (hr : env.regs .r15 = reg m .r15) :
-    (SBool.cmp .eq .W8 (.bin .and .W8 (.reg .r15) (.reg .r15)) (.lit 0)).eval env = isXor := by
-  show CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (env.regs .r15) (env.regs .r15))
-    (BitVec.ofNat 64 0) = _
-  unfold TagR15 at h
-  rw [hr]
-  cases isXor <;> simp only [Bool.false_eq_true, ite_false, ite_true] at h <;>
-    simp [CmpOp.apply, BinOp.apply, low, ext, Width.bits, h]
-
 end
 
 /-! ## The table past the bump -/
