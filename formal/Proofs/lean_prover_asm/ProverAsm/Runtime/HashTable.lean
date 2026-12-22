@@ -1,6 +1,7 @@
 module
 
 public import Bridge.ProverAsm.Statement.TranscriptTier.Layout
+public import ProverAsm.Model.Segments.RawTable
 
 /-!
 # hashbrown's `RawTable`: the model, its bytes and its contracts
@@ -194,7 +195,7 @@ def FallibleCapSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
         WordAt m'.dmem out 8 ctrl.toNat ∧ WordAt m'.dmem (out + 8#64) 8 mask ∧
         WordAt m'.dmem (out + 16#64) 8 (capOf mask) ∧ WordAt m'.dmem (out + 24#64) 8 0 ∧
         (∃ b, mask + 1 = 2 ^ b) ∧ 3 ≤ mask ∧ (reg m .rdx).toNat ≤ capOf mask ∧
-        ctrl.toNat % 16 = 0 ∧
+        ctrl ≠ 0 ∧ ctrl.toNat % 16 = 0 ∧
         (∀ j < mask + 1 + 16, m'.dmem.get? (ctrl + BitVec.ofNat 64 j) = some ctrlEmpty) ∧
         Handed S σ σ' (fun _ ↦ False) m m' blk.1 blk.2 ∧ σ'.live = blk :: σ.live)
 
@@ -249,6 +250,29 @@ def InsertSpecFor [Host] (sym : Label) (size : Nat) (enc : K → V → List UInt
     (TablePre size enc hash extra rt S σ ctrl t mp)
     (fun m m' ↦ TablePost size enc hash 0 rt S σ ctrl t
       (fun k ↦ if k = (args m).1 then some (args m).2 else mp k) m m' ∧ ret (mp (args m).1) m')
+
+/-! ## The `Fold`-hashed tables of `u32` keys -/
+
+/-- A `u32` key's 4 bytes, little-endian. -/
+def u32Bytes (k : UInt32) : List UInt8 := (List.range 4).map fun i ↦ UInt8.ofNat (k.toNat / 256 ^ i)
+
+/-- `Fold`'s hash of a `u32` key (`ProverAsm.Model.Segments.foldHash`). -/
+def foldHash32 (k : UInt32) : Nat := ProverAsm.Model.Segments.foldHash k.toNat
+
+/-- An entry of 32 bytes keyed by a `u32` (at `0`): the key's bytes, then the 28 bytes of the
+value's part (padding and the value, as the copy moves them whole). -/
+def enc32 (k : UInt32) (v : Vector UInt8 28) : List UInt8 := u32Bytes k ++ v.toList
+
+/-- `RawTable<(u32, Vec<u32>)>::reserve_rehash::<make_hasher<u32, Vec<u32>, Fold>>` (`Mem`'s and
+`Segment`'s links), ingested as `ProverX64V3Clmul.Execute.ExecuteFoldClosure02`. -/
+def linksRehashLabel : Label :=
+  "_RINvMs6_NtCs3BTM885nGDo_9hashbrown3rawINtB6_8RawTableTmINtNtCsgFX3jaOk65H_5alloc3vec3VecmEEE14reserve_rehashNCINvNtB8_3map11make_hashermBR_INtNtCskADBYZwJmSU_4core4hash18BuildHasherDefaultNtNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu7execute4FoldEE0EB36_"
+
+/-- **The links' `reserve_rehash` contract**: one more entry, for the 32-byte entries of
+`(u32, Vec<u32>)` hashed by `Fold`. -/
+def LinksRehashSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
+  RehashSpecFor (K := UInt32) (V := Vector UInt8 28) linksRehashLabel 32 1 enc32 foldHash32
+    (fun _ ↦ True) rt S
 
 end
 
