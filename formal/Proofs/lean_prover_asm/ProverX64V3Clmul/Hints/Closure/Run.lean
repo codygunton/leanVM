@@ -309,6 +309,12 @@ theorem blk_not_stk (C : CCtx c) (cr : CCarry c σ B d) {q : BitVec 64} (hq : In
   obtain ⟨i, hi, rfl⟩ := inRange_elim hq
   exact C.stk_not_fresh hs (cr.fresh b hb i hi)
 
+/-- A byte of the slot or of `TABLE` is none of the blocks'. -/
+theorem g_not_blk (C : CCtx c) (cr : CCarry c σ B d) {q : BitVec 64} (hq : Gc c q) :
+    ¬ InRegions B q := fun ⟨b, hb, hq'⟩ ↦ by
+  obtain ⟨i, hi, rfl⟩ := inRange_elim hq'
+  exact C.g_not_fresh hq (cr.fresh b hb i hi)
+
 /-- **The frame above the locals** (the pushes, the return address), where memory agrees. -/
 theorem keep_top (C : CCtx c) (cr : CCarry c σ B d) {d' : MachineData}
     (hag : ∀ q, scratchRet c.m0 c.N q → c.base.toNat + 1328 ≤ q.toNat → d'.dmem.get? q = d.dmem.get? q) :
@@ -357,6 +363,11 @@ theorem write (C : CCtx c) (cr : CCarry c σ B d) {d' : MachineData} (hk : Kept 
     fun h ↦ h.elim (fun h ↦ cr.blk_not_stk C h hq) fun h ↦ C.g_not_stk h hq
   exact ⟨hfr, hs, hr, fun b hb' ↦ ⟨(cr.live b hb').1, fun i hi ↦ hk _ ((cr.live b hb').2.1 i hi),
     (cr.live b hb').2.2⟩, cr.disj, cr.swap, cr.fresh, cr.pos⟩
+
+/-- The run's facts at a state with the same memory. -/
+theorem congr (C : CCtx c) (cr : CCarry c σ B d) {d' : MachineData} (hd : d'.dmem = d.dmem) :
+    CCarry c σ B d' :=
+  cr.write C (fun p h ↦ by rw [hd]; exact h) fun p _ ↦ by rw [hd]
 
 /-- **The runtime's precondition at a call** from the frame's base. -/
 theorem rtPre (C : CCtx c) (cr : CCarry c σ B d) (hr : rspOf d = c.base) : RtPre c.rt c.S σ d := by

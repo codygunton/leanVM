@@ -8,7 +8,7 @@ public import ProverX64V3Clmul.Hints.LogMiss.Insert
 
 - `frEnv`: the frame as region 0, its 1384 bytes.
 - `CCarry.agree`: a byte of the frame above its base, or of the blocks, none of a callee's gifts,
-  is kept across the call.
+  is kept across the call; `CCarry.agree_g`: the slot and `TABLE`, none of its gifts.
 - `memcpy_call`: `memcpy` from the frame's base.
 - `insert_call`: `Index::insert` on the local `GPow`'s `index`: the `GPow` with the key inserted.
 -/
@@ -68,6 +68,25 @@ theorem agree (C : CCtx c) (cr : CCarry c σ B d) (hr : rspOf d = c.base) {σ' :
     · exact not_isNone_of_isSome (cr.stk_mapped C hq.1) h
     · obtain ⟨i, hi, rfl⟩ := inRange_elim hq
       exact not_isNone_of_isSome ((cr.live b hb').2.1 i hi) h
+
+/-- **The slot and `TABLE` kept across a call** from the frame's base that does not give them. -/
+theorem agree_g (C : CCtx c) (cr : CCarry c σ B d) (hr : rspOf d = c.base) {σ' : RtState}
+    {d' : MachineData} {G : BitVec 64 → Prop} (hpost : RtPost c.rt c.S σ σ' G d d') {q : BitVec 64}
+    (hq : Gc c q) (hG : ¬ G q) : d'.dmem.get? q = d.dmem.get? q := by
+  have hT := C.T; have htop := C.top; have hb := C.base_toNat; have := c.N_eq; have := c.S_eq
+  have hrd : (rspOf d).toNat = (rspOf c.m0).toNat - 1376 := by rw [hr, hb]
+  refine hpost.2.2.2.1 q fun h ↦ ?_
+  rcases h with h | h | h | h
+  · exact cr.g_not_own C hq h
+  · rw [scratch_iff (by omega), hrd] at h
+    exact C.g_not_stk hq (by rw [C.stk_iff]; omega)
+  · exact hG h
+  · rcases hq with hq | hq
+    · obtain ⟨i, hi, rfl⟩ := inRange_elim hq
+      exact not_isNone_of_isSome (cr.fr.1 _ (C.heap.2.1 i hi)) h
+    · obtain ⟨i, hi, rfl⟩ := inRange_elim hq
+      exact not_isNone_of_isSome
+        (cr.fr.1 _ (C.tab_map i (by simp only [giantOff, tableBytes] at hi ⊢; omega))) h
 
 end CCarry
 
@@ -172,6 +191,7 @@ theorem insert_call (C : CCtx c) (hins : InsertSpec c.rt (c.U + 1232)) {σ : RtS
       (∀ r, calleeSaved r = true → st'.data.regs.get64 r = st.data.regs.get64 r) →
       (∀ q, FrameByte c q → ¬ InRange c.idx indexBytes q →
         st'.data.dmem.get? q = st.data.dmem.get? q) →
+      (∀ q, Gc c q → st'.data.dmem.get? q = st.data.dmem.get? q) →
       Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   have hT := C.T; have htop := C.top; have hb := C.base_toNat; have := c.N_eq; have := c.S_eq
@@ -254,7 +274,9 @@ theorem insert_call (C : CCtx c) (hins : InsertSpec c.rt (c.U + 1232)) {σ : RtS
     · unfold NoWrap; rw [show c.loc.toNat = c.base.toNat + 32 from (frame_byte C (by decide)).2]
       simp only [gpowBytes]; omega
   exact cont st' σ' hi hpc' (by rw [hrsp', hr]) hdf2 cr2 hgp hrp.1.1
-    fun q hq hq' ↦ hkeep q (.inl hq) hq'
+    (fun q hq hq' ↦ hkeep q (.inl hq) hq') fun q hq ↦ cr.agree_g C hr hrp hq fun hG ↦
+      hG.elim (fun hG ↦ C.g_not_stk hq (hin q hG).2.1) fun ⟨b, hb', hqb⟩ ↦
+        cr.g_not_blk C hq ⟨b, hixb.subset hb', hqb⟩
 
 end
 
