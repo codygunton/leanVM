@@ -43,7 +43,7 @@ public section
 /-- **The leaves**: the dispatch where the next index is the count, else the body. -/
 theorem next_leaves : run ExecuteMem.code jt [3251, 249] 242 (handlerS [] [] [] []) =
     some [⟨[(nextC, true)], wNext.S0, .at 3251⟩, ⟨[(nextC, false)], wNext.S0, .at 249⟩] := by
-  rw [wNext]
+  rw [wNext]; rfl
 
 /-- The leaves' state: the name's pointer zeroed; RDX the next index, RBP the `Mem`. -/
 theorem next_leaf : wNext.S0.mem = [⟨2, 744, 8, .lit 0⟩] ∧ wNext.S0.reg .rdx = some nextI ∧
@@ -92,12 +92,13 @@ theorem next_step (hpl : Placed ExecuteMem.code k) {s0 : LS} {i : Nat} {st : Mac
     obtain ⟨hon', hkeep, hstep⟩ := hon.leaf hwf hm' hrsp next_lim.1 next_lim.2
     refine ⟨hon', hit.keep hkeep, HintLoop.keep ⟨w448, w1016, w744, w968⟩ hkeep,
       acc.step hon hstep, ?_, ?_⟩
-    · rw [show reg st'.data .rbp = _ from hm'.regs _ _ hrbp,
-        eval_ptr (c.env_base_fixed st.data [] [] 0 (j := 2) rfl) 0]
-      simp
+    · rw [show reg st'.data .rbp = _ from hm'.regs _ _ hrbp]
+      have h := eval_ptr (env := env) (c.env_base_fixed st.data [] [] 0 (j := 2) rfl) 0
+      simp only [Nat.cast_zero] at h
+      rw [h]; simp
     · rw [show reg st'.data .rdx = _ from hm'.regs _ _ hrdx, hI]
   refine walk_then hpl next_leaves hwf ⟨trivial, trivial, trivial⟩ hpc hm
-    ⟨fun st' ⟨hm', ⟨hc, -⟩, hpc'⟩ ↦ ?_, fun st' ⟨hm', ⟨hc, -⟩, hpc'⟩ ↦ ?_, trivial⟩
+    ⟨fun st' ⟨hm', ⟨hc, _⟩, hpc'⟩ ↦ ?_, fun st' ⟨hm', ⟨hc, _⟩, hpc'⟩ ↦ ?_, trivial⟩
   · -- the last hint: the dispatch
     have he : i + 1 = l.hints.length := of_decide_eq_true (hC.symm.trans hc)
     obtain ⟨hon', hit', -, acc', hrbp', -⟩ := common hm'

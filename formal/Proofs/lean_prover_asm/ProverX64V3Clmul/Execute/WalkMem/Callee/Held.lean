@@ -186,7 +186,7 @@ end
 
 /-! ## A call that leaves the `Mem` -/
 
-section
+public section
 variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {ma : BitVec 64} {hm : MemHdrs}
   {x : Mem GPow} {tb : Option GPowHdr} {m m' : MachineData}
 
