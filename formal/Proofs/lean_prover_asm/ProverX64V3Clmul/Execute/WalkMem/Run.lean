@@ -132,7 +132,7 @@ theorem hint_step {K : MemWalkKit} {rt : Runtime} {S : Nat} (hok : ∀ t : Fin 1
   obtain ⟨hkeep, hpost⟩ := hpost
   have hregs := hintsUpTo_regs hup
   rcases hpost with ⟨hpc', s', hon', hst, hrun, hks, hes, hrh, hhk⟩ |
-    ⟨hpc', s', eb, f, hon', hst, herr, hrun, -, -⟩ | hstop
+    ⟨hpc', s', eb, f, hon', hst, herr, heb, hrun, -, -⟩ | hstop
   · refine .inl ⟨hpc', s', l, hp, sp, hi, pass, hl, ?_, ?_, ptrs, hon', ?_,
       pre.loop.keep hkeep, acc.step pre.on hst⟩
     · rw [hintsUpTo_succ hi hup, hh]
@@ -148,7 +148,7 @@ theorem hint_step {K : MemWalkKit} {rt : Runtime} {S : Nat} (hok : ∀ t : Fin 1
       exact hrun
     obtain ⟨e, he⟩ := walk_hintErr pass.head pass.notReached
       (pass.lim.2 ▸ pass.lim.1) hf (ks := s0.ks)
-    exact ⟨e, pass.rel.1 ▸ he⟩
+    exact ⟨⟨e, pass.rel.1 ▸ he⟩, heb⟩
   · exact .inr (.inr hstop)
 
 /-- **The hint loop**, by induction on the hints left: the dispatch or the error exit. -/
@@ -198,7 +198,7 @@ theorem op_step {K : MemWalkKit} {rt : Runtime} {S : Nat} (hok : ∀ t : Fin 6, 
   have hlim : s0.r.steps < maxSteps := pass.lim.2 ▸ pass.lim.1
   rcases hpost with ⟨s', hon', hst, hrun, hes', hpc', hrdi, hpc1, hfp, h1232, hcnt⟩ |
     ⟨s', r', hon', hst, hrun, hsr, hes', hpc', hregs', hpclt, hfplt, hcnt⟩ |
-    ⟨hpc', s', eb, f, hon', hst, herr, hrun⟩ | hstop
+    ⟨hpc', s', eb, f, hon', hst, herr, heb, hrun⟩ | hstop
   · -- the back edge
     rw [hks, hm, hr] at hrun
     obtain ⟨hw, he⟩ := walk_pass (prog := c.prog) pass.head pass.notReached hlim hf hop hrun
@@ -222,7 +222,7 @@ theorem op_step {K : MemWalkKit} {rt : Runtime} {S : Nat} (hok : ∀ t : Fin 6, 
   · -- an error
     rw [hks, hm, hr] at hrun
     obtain ⟨e, he⟩ := walk_opErr pass.head pass.notReached hlim hf hop hrun
-    exact .inr (.inr (.inl ⟨hpc', s', eb, hon', acc.step pre.on hst, herr, e, pass.rel.1 ▸ he⟩))
+    exact .inr (.inr (.inl ⟨hpc', s', eb, hon', acc.step pre.on hst, herr, ⟨e, pass.rel.1 ▸ he⟩, heb⟩))
   · exact .inr (.inr (.inr hstop))
 
 /-- **The loop**, by induction on the steps left: from the head, the return. -/

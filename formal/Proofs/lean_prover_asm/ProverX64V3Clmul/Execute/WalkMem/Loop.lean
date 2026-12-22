@@ -169,12 +169,13 @@ def ExitSt (st : MachineState) : Prop :=
         (reg st.data .rbx).setWidth 8 = (if b then 1#8 else 0#8)) ∨
       (st.pc = Host.addrOf (k + 7390) ∧ b = true ∧ ∃ q n, c.stop = .at s.r.pc q n))
 
-/-- **At the error exit** (`.LBB484_1099`): the result an error owning `eb`, the model's walk
-failing. -/
+/-- **At the error exit** (`.LBB484_1099`): the result an error owning `eb`, none of the loop's
+blocks, the model's walk failing. -/
 def ErrSt (st : MachineState) : Prop :=
   st.pc = Host.addrOf (k + 7658) ∧
   ∃ (s : LS) (eb : List Region), On c s L st.data ∧ Acc c a s eb st.data ∧
-    ErrAt st.data.dmem c.res eb ∧ ∃ e, walk c.plan c.stop a.x0.2.2 a.x0.1 a.x0.2.1 = .error e
+    ErrAt st.data.dmem c.res eb ∧ (∃ e, walk c.plan c.stop a.x0.2.2 a.x0.1 a.x0.2.1 = .error e) ∧
+    ∀ b ∈ eb, b ∉ s.blocks
 
 /-- **Returned** from the walk, `WalkMemPost` holding. -/
 def Ret (st : MachineState) : Prop :=
