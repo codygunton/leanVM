@@ -123,6 +123,171 @@ theorem mem_leaf {env : Env} {Sy : SState} {d d' : MachineData} (hM : Mem S inpu
   rw [h0] at this
   exact (hM.trans this).mono fun a h => h.elim id (hW a)
 
+/-! ## The bytes the task reads -/
+
+omit [Host] in
+/-- Part of an object within the bytes the task reads. -/
+theorem within_sub {a : BitVec 64} {n o n' : Nat} (h : Within inp a n) (hle : o + n' ≤ n) :
+    Within inp (off a o) n' := fun j hj => by
+  show inp (a + BitVec.ofNat 64 o + BitVec.ofNat 64 j)
+  rw [addr_add]
+  exact h _ (by omega)
+
+/-- **A byte the task reads is as at the entry**, wherever `Mem` holds. -/
+theorem byte_now (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 48 ≤ S) {d : MachineData}
+    (hM : Mem S inputs dst i m0 d) {p : BitVec 64} (h : inp p) : d.dmem.get? p = m0.dmem.get? p := by
+  obtain ⟨h1, -, h3⟩ := inp_off hpre hS h
+  refine hM p fun hw => hw.elim (fun hs => h1 ?_) h3
+  unfold scratch InRange at hs
+  unfold scratchRet InRange
+  omega
+
+/-- A `usize` the task reads, wherever `Mem` holds. -/
+theorem usize_now (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 48 ≤ S) {d : MachineData}
+    (hM : Mem S inputs dst i m0 d) {a : BitVec 64} {n : Nat} (hu : UsizeAt m0.dmem a n)
+    (hw : Within inp a 8) : UsizeAt d.dmem a n :=
+  ProverAsm.Bus.X64.UsizeAt.of_eq hu fun t ht => byte_now hpre hS hM (hw t ht)
+
+/-- The environment block's words, `usize`s. -/
+theorem env_usize (hpre : VFoldPre R S inputs r eq dst i inp m0) {j : Nat} (hj : j < 7) :
+    UsizeAt m0.dmem (off (reg m0 .rsi) (8 * j)) (envW m0 j).toNat := by
+  obtain ⟨tv, e, n, o, i', x, q, tp, h0, h1, h2, h3, h4, h5, h6, -⟩ := env_m0 hpre
+  have hw : ∀ {j : Nat} {b : BitVec 64}, PtrAt m0.dmem (off (reg m0 .rsi) (8 * j)) b →
+      UsizeAt m0.dmem (off (reg m0 .rsi) (8 * j)) (envW m0 j).toNat := fun h => by
+    rw [envW, word_of_usizeAt h, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h.1]; exact h
+  match j, hj with
+  | 0, _ => exact hw (by rw [show off (reg m0 .rsi) (8 * 0) = reg m0 .rsi by simp [off]]; exact h0)
+  | 1, _ => exact hw h1
+  | 2, _ => exact hw h2
+  | 3, _ => exact hw h3
+  | 4, _ => exact hw h4
+  | 5, _ => exact hw h5
+  | 6, _ => exact hw h6
+
+/-- **The environment's words as its objects' bases** (`envAl`), at a cut that holds them. -/
+theorem envAl_ok {k : Nat} (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 48 ≤ S) {c : Cut2}
+    (hc : c.rs.take 17 = baseRs ++ envRs) {g : Nat → BitVec 64} {d : MachineData}
+    (hB : Base S inputs dst i m0 g d) (h4 : g 4 = reg m0 .rsi) :
+    ∀ q ∈ envAl, q.1.eval (c.envAt k g d) = (c.envAt k g d).base q.2.1 + BitVec.ofInt 64 q.2.2 := by
+  have e : ∀ r < 17, (c.envAt k g d).base r = g ((baseRs ++ envRs)[r]?.getD (0, 0)).1 := fun r hr => by
+    show (((c.regions g)[r]?).map (·.1)).getD 0 = _
+    rw [Cut.regions_get, ← List.getElem?_take_of_lt hr, hc, List.getElem?_eq_getElem (by simp [baseRs, envRs]; omega)]
+    rfl
+  intro q hq
+  obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hq
+  rw [List.mem_range] at hj
+  obtain ⟨-, -, hw⟩ := envblk_facts hpre
+  have hu := usize_now hpre hS hB.mem (env_usize hpre hj) (within_sub hw (by omega))
+  have hb2 : (c.envAt k g d).base 2 = reg m0 .rsi := (e 2 (by decide)).trans h4
+  have hbj : (c.envAt k g d).base (10 + j) = envW m0 j := by
+    rw [e _ (by omega), ← hB.env j hj]
+    interval_cases j <;> rfl
+  show (c.envAt k g d).load 2 (8 * j) 8 = _
+  rw [load_usize (by rw [hb2]; exact hu), hbj, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero,
+    BitVec.ofNat_toNat, BitVec.setWidth_eq]
+
+end
+
+/-! ## The cuts from `f` on -/
+
+/-- The ranges every cut from `f` on may have written: the frame's pushes, the local area. -/
+def dirtyB : List (Nat × Nat × Nat) := [(0, 0, 48), (8, 0, 8768)]
+
+section
+variable [Host] {R : LaneReps} {S k : Nat} {inputs : Fin 3 → Vertical.Input} {r : E} {eq : SplitEq}
+  {dst : Fin 3 → BitVec 64} {i : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData}
+
+/-- The base regions of a cut from `f` on. -/
+theorem regions_base {c : Cut2} (hc : c.rs.take 10 = baseRs) (g : Nat → BitVec 64) (d : MachineData) :
+    (c.envAt k g d).regions[0]? = some (g 17, 56) ∧ (c.envAt k g d).regions[6]? = some (g 21, 32) ∧
+      (c.envAt k g d).regions[8]? = some (g 23, 8768) ∧ (c.envAt k g d).regions[9]? = some (g 24, 8) := by
+  have e : ∀ r < 10, (c.envAt k g d).regions[r]? = (baseRs.map fun p => (g p.1, p.2))[r]? := by
+    intro r hr
+    show (c.regions g)[r]? = _
+    rw [Cut.regions_get, ← hc, List.getElem?_map, List.getElem?_take_of_lt hr]
+  exact ⟨e 0 (by decide), e 6 (by decide), e 8 (by decide), e 9 (by decide)⟩
+
+/-- **The writes of a walk from a cut from `f` on**, in its dirty ranges, are `W`. -/
+theorem W_dirty (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S) {c : Cut2}
+    (hc : c.rs.take 10 = baseRs) {g : Nat → BitVec 64} (hf : Fixed m0 48 g) (hl : LocOk m0 (g 23))
+    {d : MachineData} {a : BitVec 64} (h : InLim (c.envAt k g d) dirtyB a) : W S inputs dst i m0 a := by
+  obtain ⟨h0, -, h8, -⟩ := regions_base (k := k) hc g d
+  have hsf := stack_facts hpre
+  have h48 := rsp_sub_toNat hpre (n := 48) (by omega)
+  have h17 : g 17 = rspOf m0 - BitVec.ofNat 64 48 := hf.base_eq
+  obtain ⟨hr1, hr2, hr3⟩ := loc_range hpre hS hl
+  obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
+  simp only [dirtyB, List.mem_cons, List.not_mem_nil, or_false] at hq
+  rcases hq with rfl | rfl <;> dsimp only at hb h1 h2
+  · rw [h0] at hb; cases hb
+    rw [h17, h48] at h1 h2
+    exact w_of_stack hpre (by omega) (by omega)
+  · rw [h8] at hb; cases hb
+    exact w_of_stack hpre (by omega) (by omega)
+
+/-- **A leaf of a walk from a cut from `f` on keeps `Mem`.** -/
+theorem mem_dirty (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S) {c : Cut2}
+    (hc : c.rs.take 10 = baseRs) {Out' : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
+    {Sy : SState} (hA : At2 k m0 48 Out' H c P g st) (hB : Base S inputs dst i m0 g st.data)
+    (hm : Match (c.envAt k g st.data) Sy st'.data) (hlim : writesWithin Sy dirtyB = true) :
+    Mem S inputs dst i m0 st'.data :=
+  mem_leaf hB.mem rfl hm hA.wf hlim fun _ h => W_dirty hpre hS hc hA.fixed hB.loc h
+
+/-- The return slot's alias. -/
+theorem alias_ret {c : Cut2} (hc : c.rs.take 10 = baseRs) {g : Nat → BitVec 64}
+    (h24 : g 24 = g 23 - BitVec.ofNat 64 8) (d : MachineData) :
+    (Sym.ptr 8 (-8)).eval (c.envAt k g d) = (c.envAt k g d).base 9 + BitVec.ofInt 64 0 := by
+  obtain ⟨-, -, h8, h9⟩ := regions_base (k := k) hc g d
+  show (c.envAt k g d).base 8 + BitVec.ofInt 64 (-8) = _
+  rw [Env.base_eq h8, Env.base_eq h9, h24, show BitVec.ofInt 64 (-8) = -BitVec.ofNat 64 8 by decide,
+    BitVec.sub_eq_add_neg, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+
+/-- `.LCPI400_1`'s address, 32-aligned. -/
+theorem lcpi1_align (hpre : VFoldPre R S inputs r eq dst i inp m0) :
+    (Kraken.label! ".LCPI400_1").toBitVec.toNat % 32 = 0 := by
+  have h := (const_facts hpre (t := (".LCPI400_1", reduceNibbles ++ reduceNibbles))
+    (by simp [consts])).2.2.2.2.2
+  dsimp only at h
+  rwa [show tableAlign ".LCPI400_1" = 32 by decide] at h
+
+/-- **The local area's and `.LCPI400_1`'s alignment.** -/
+theorem alignB_ok (hpre : VFoldPre R S inputs r eq dst i inp m0) {c : Cut2} (hc : c.rs.take 10 = baseRs)
+    {g : Nat → BitVec 64} (hl : LocOk m0 (g 23)) (h21 : g 21 = (Kraken.label! ".LCPI400_1").toBitVec)
+    (d : MachineData) : ∀ q ∈ alignB, (q.1.eval (c.envAt k g d)).toNat < q.2 := by
+  obtain ⟨-, h6, h8, -⟩ := regions_base (k := k) hc g d
+  have htal := lcpi1_align hpre
+  have hal : ∀ (r : Nat) (b : BitVec 64) (sz n : Nat), (c.envAt k g d).regions[r]? = some (b, sz) →
+      b.toNat % 2 ^ n = 0 → n ≤ 6 →
+      ((Sym.bin .and .W64 (.ptr r 0) (.lit (2 ^ n - 1))).eval (c.envAt k g d)).toNat < 1 :=
+    fun r b sz n hb hbn hn => by
+      show (BinOp.apply .and .W64 ((c.envAt k g d).base r + BitVec.ofInt 64 0)
+        (BitVec.ofNat 64 (2 ^ n - 1))).toNat < 1
+      rw [Env.base_eq hb]
+      simp only [BinOp.apply, low, ext, BitVec.ofInt_ofNat, BitVec.add_zero, BitVec.setWidth_eq]
+      rw [BitVec.toNat_and, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by
+        have : 2 ^ n ≤ 2 ^ 64 := Nat.pow_le_pow_right (by decide) (by omega); omega),
+        Nat.and_two_pow_sub_one_eq_mod]
+      omega
+  obtain ⟨hl64, -, -⟩ := hl
+  intro q hq
+  simp only [alignB, alignFact, List.mem_cons, List.not_mem_nil, or_false] at hq
+  rcases hq with rfl | rfl | rfl | rfl | rfl
+  · exact hal 8 _ _ 6 h8 hl64 le_rfl
+  · exact hal 8 _ _ 5 h8 (by omega) (by omega)
+  · exact hal 8 _ _ 4 h8 (by omega) (by omega)
+  · exact hal 6 _ _ 5 h6 (by rw [h21]; exact htal) (by omega)
+  · exact hal 6 _ _ 4 h6 (by rw [h21]; omega) (by omega)
+
+/-- `.LCPI400_1`'s base ghost, at a cut from `f` on. -/
+theorem g21_of {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+    {st : MachineState} {Out' : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+    (hA : At2 k m0 48 Out' H c P g st) (hc : c.rs.take 10 = baseRs)
+    (hlab : c.S.labels.lookup ".LCPI400_1" = some 6) : g 21 = (Kraken.label! ".LCPI400_1").toBitVec := by
+  obtain ⟨-, h6, -, -⟩ := regions_base (k := k) hc g st.data
+  rw [← Env.base_eq h6]
+  exact hA.m.labels _ _ hlab
+
 end
 
 end

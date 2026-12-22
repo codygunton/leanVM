@@ -68,17 +68,17 @@ def f : Cut2 where
   born := [8, 9]
   dirty := [(0, 0, 48)]
 
-/-- The task's entry (directive 21): RAX the tasks' buffer, RDX `16 i`, RCX the tasks' `Vec`; the
-entry `(t, first)` (region 17, ghost 26), `t < 3`. -/
+/-- The task's entry (directive 21): RAX the tasks' buffer (ghost 33), RDX `16 i`; the entry
+`(t, first)` (region 17, ghost 26), `t < 3`. -/
 def ft : Cut2 where
   i := 21
   rs := baseRs ++ envRs ++ [(26, 16)]
-  regs := [(.rsp, .ptr 8 0), (.rbp, .ptr 0 40), (.rsi, .ptr 2 0), (.rcx, .ptr 10 0), (.rax, .load 10 8 8),
+  regs := [(.rsp, .ptr 8 0), (.rbp, .ptr 0 40), (.rsi, .ptr 2 0), (.rax, .var 33),
     (.rdx, .bin .shl .W64 (.var 3) (.lit 4))]
   words := pushW ++ gotW ++ [⟨8, 784, 8, .ptr 1 0⟩]
   labels := labs
   aliases := (.ptr 8 (-8), 9, 0) :: envAl ++
-    [(.bin .add .W64 (.load 10 8 8) (.bin .shl .W64 (.var 3) (.lit 4)), 17, 0)]
+    [(.bin .add .W64 (.var 33) (.bin .shl .W64 (.var 3) (.lit 4)), 17, 0)]
   bounds := alignB ++ [(.load 17 0 8, 3)]
   ro := [2, 3, 4, 5, 6, 7, 10, 11, 12, 13, 14, 15, 16, 17]
   born := [8, 9]
