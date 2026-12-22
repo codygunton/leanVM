@@ -454,6 +454,17 @@ theorem call (C : NCtx c) (cr : NCarry c σ B d) (hr : rspOf d = c.base) {σ' : 
         · exact cr.pos b (hbl ▸ hb1)
         · exact hNpos b hb1 }
 
+/-- **A lookup's 16 bytes stay** as at the entry. -/
+theorem lookup (C : NCtx c) (cr : NCarry c σ B d) {l : Label} (hl : l ∈ lookupLabels) :
+    BytesAt d.dmem (addrOf l) Field.Inv.spillBytes := by
+  obtain ⟨hbs, -, -⟩ := C.consts.1 l hl
+  refine BytesAt.of_agree hbs fun i hi ↦ ?_
+  have hp : ConstByte (addrOf l + BitVec.ofNat 64 i) :=
+    .inl ⟨l, hl, inRange_off0 (by simpa [Field.Inv.spillBytes] using hi)⟩
+  obtain ⟨ho, hm, hs⟩ := C.const_solid hp
+  exact cr.fr.get_eq ho (fun h ↦ h.elim (fun h ↦ hs (ExtendProof.scratchRet_of_scratch h))
+    (C.const_not_fresh hp)) id hm
+
 /-- **The module's constants**, for a call from the frame's base. -/
 theorem consts (C : NCtx c) (cr : NCarry c σ B d) (hr : rspOf d = c.base) :
     HintsConsts σ d c.S := by

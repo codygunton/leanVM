@@ -42,9 +42,9 @@ def entS : SState :=
 /-- At `malloc`'s test, and for the calls of the tail: the frame. -/
 def frS : SState := init [1320] [(.rsp, .ptr 0 8)]
 
-/-- Before the loop: the frame, the stride's block (RAX), the lookup. -/
+/-- Before the loop: the lookup, the frame, the stride's block (RAX). -/
 def setS : SState :=
-  init [1320, 8, 16] [(.rsp, .ptr 0 8), (.rax, .ptr 1 0)] [(lookupLabel, 2)] [alignFact 2 16]
+  init [16, 1320, 8] [(.rsp, .ptr 1 8), (.rax, .ptr 2 0)] [(lookupLabel, 0)] [alignFact 0 16]
 
 /-- The lookup's lanes in the loop (region 0). -/
 def lkLanes : List Sym := [.load 0 0 8, .load 0 8 8]
@@ -139,12 +139,13 @@ theorem q1_mem : q1.out.mem = [] := by decide +kernel
 theorem q1_regs : ∀ r ∈ allRegs, q1.out.reg r = some (.reg r) := by decide +kernel
 
 theorem q2_exit : q2.exit = .jump label_2 := by decide +kernel
-theorem q2_mem : q2.out.mem = [⟨0, 776, 8, .lit 1⟩, ⟨1, 0, 8, .lit 1⟩] := by decide +kernel
-theorem q2_regs : q2.out.reg .rsp = some (.ptr 0 8) ∧ q2.out.reg .rax = some (.lit 1) ∧
-    ∀ r ∈ [Reg64.rbx, .r14, .r15, .rbp, .r12, .r13], q2.out.reg r = some (.reg r) ∧
-    q2.out.reg .r15 = some (.ptr 1 0) := by decide +kernel
-theorem q2_vregs : q2.out.vregs = vL.map fun p ↦ if p.1 = .mm1 then (p.1, [.load 2 0 8, .load 2 8 8])
-    else p := by decide +kernel
+theorem q2_mem : q2.out.mem = [⟨1, 776, 8, .lit 1⟩, ⟨2, 0, 8, .lit 1⟩] := by decide +kernel
+theorem q2_w0 : ∀ i < 8, findWrite 1 (776 + i) q2.out.mem = some (.lit 1, i) := by decide +kernel
+theorem q2_w1 : ∀ i < 8, findWrite 2 (0 + i) q2.out.mem = some (.lit 1, i) := by decide +kernel
+theorem q2_regs : q2.out.reg .rsp = some (.ptr 1 8) ∧ q2.out.reg .rax = some (.lit 1) ∧
+    q2.out.reg .r15 = some (.ptr 2 0) ∧
+    ∀ r ∈ [Reg64.rbx, .r14, .rbp, .r12, .r13], q2.out.reg r = some (.reg r) := by decide +kernel
+theorem q2_vregs : ∀ p ∈ vL, q2.out.vreg p.1 = some p.2 := by decide +kernel
 
 /-! ### The powers' loop -/
 
