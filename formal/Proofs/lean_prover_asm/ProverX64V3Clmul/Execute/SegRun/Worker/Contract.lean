@@ -583,6 +583,14 @@ structure WorkerPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (S
   pointers, the pages (`WorkerT`) or the shared reads. -/
   roApart : ∀ r ∈ walkConsts ++ HashTable.poolRegions SegWalk.segConsts, ∀ q, InRange r.1 r.2 q →
     ¬ WorkerT s p bs E.base (reg m .rsi).toNat (reg m .rdx).toNat pg n hp.ptr q ∧ ¬ K.reads q
+  /-- `walk::<Segment>`'s jump tables (`SegJtAt`): read-only data off the stack, none of what the
+  worker writes, the page pointers, the pages (`WorkerT`) or the shared reads, off `TABLE` in
+  either state. -/
+  jt : SegJtAt m.dmem ∧ ∀ r ∈ segJtRegions, Hints.ConstArea σ m (S + workerFrame) r.1 r.2 ∧
+    GotApart r.1 r.2 ∧
+    (∀ q, InRange r.1 r.2 q →
+      ¬ WorkerT s p bs E.base (reg m .rsi).toNat (reg m .rdx).toNat pg n hp.ptr q ∧ ¬ K.reads q) ∧
+    ∀ tb, Hints.DlogTableAt σ m.dmem tb → Hints.OffTable tb [r]
   /-- The program's address `prog`, the plan's word at `72`, and the program's sites (`SitesAt`,
   which the walks' `ExecError::new` reads): the word's and the sites' bytes (`sitesFoot`) none of
   the runtime's, of what the worker writes, the page pointers or the pages (`WorkerT`), of
