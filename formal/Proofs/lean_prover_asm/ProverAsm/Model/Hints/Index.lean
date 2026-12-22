@@ -515,6 +515,115 @@ theorem Index.WF.new : Index.new.WF ∧ ∀ y j, ¬ Index.new.Mem y j := by
   obtain ⟨hs, hm⟩ := shape_empty (n := 16) ⟨4, by decide, rfl⟩
   exact ⟨⟨hs.pow, hs.tags, hs.len, by simp [Index.new], hs.inj, hs.chain⟩, hm⟩
 
+/-! ### The steps of `insert`, as the machine code takes them
+
+`Index::insert` grows by re-inserting the old slots one at a time, in order, skipping the empty
+ones (`Index.regrow`, its first `i` slots), then places the new key; it finds the empty slot by a
+probe from the home slot (`Index.vacant_eq`). -/
+
+/-- The empty table of `n` slots. -/
+def Index.empty (n : Nat) : Index := ⟨Array.replicate n (0, 0), Array.replicate n 0, 0⟩
+
+/-- The growth of `t` after its first `i` old slots: twice the slots, the nonzero keys among the
+first `i` placed in order. -/
+def Index.regrow (t : Index) (i : Nat) : Index :=
+  ((t.slots.toList.take i).filter fun e ↦ e.1 != 0).foldl (fun u e ↦ u.place e.1 e.2)
+    (Index.empty (2 * t.slots.size))
+
+/-- The home slot of a table of `n = 2^e` slots is a slot. -/
+theorem home_fst_lt {n : Nat} (hn : ∃ e, 0 < e ∧ n = 2 ^ e) (x : K) : (home n x).1 < n :=
+  home_lt hn x
+
+/-- The home slot is the mix modulo the slot count. -/
+theorem home_fst_eq {n : Nat} (hn : ∃ e, 0 < e ∧ n = 2 ^ e) (x : K) :
+    (home n x).1 = mix x % n := and_pred_eq_mod hn
+
+/-- **The probe for an empty slot**, from the home slot `h`: the first empty slot `(h + D) % n`,
+`D < n`, every slot before it from `h` full. -/
+theorem Index.vacant_eq {s : Array (K × Nat)} (hn : ∃ e, 0 < e ∧ s.size = 2 ^ e) {h D : Nat}
+    (hh : h < s.size) (hD : D < s.size) (h0 : (s[(h + D) % s.size]!).1 = 0)
+    (hfull : ∀ e < D, (s[(h + e) % s.size]!).1 ≠ 0) :
+    Index.vacant s s.size h = (h + D) % s.size := by
+  obtain ⟨D', -, hD', hv, h0', hf'⟩ := vacant_spec hn h0 s.size 0 (Nat.zero_le _) (by omega)
+  rw [Nat.add_zero, Nat.mod_eq_of_lt hh] at hv
+  rw [hv]
+  rcases Nat.lt_or_ge D' D with hlt | hge
+  · exact absurd h0' (hfull D' hlt)
+  · rw [show D' = D by omega]
+
+/-- A table with room for one more key: an empty slot. -/
+theorem Index.WF.has_empty {t : Index} (hwf : t.WF) (hroom : 2 * (t.len + 1) ≤ t.slots.size) :
+    ∃ j < t.slots.size, (t.slots[j]!).1 = 0 :=
+  exists_empty (by rw [← hwf.len]; omega)
+
+/-- Every slot is some offset from the home slot. -/
+theorem Index.offset_of {n : Nat} (hn : 0 < n) (h : Nat) {j : Nat} (hj : j < n) :
+    ∃ d < n, (h + d) % n = j := exists_offset hn h hj
+
+/-- The next slot of the probe. -/
+theorem Index.next_slot_eq {n : Nat} (hn : ∃ e, 0 < e ∧ n = 2 ^ e) (h d : Nat) :
+    ((h + d) % n + 1) &&& (n - 1) = (h + (d + 1)) % n := by
+  rw [and_pred_eq_mod hn, Nat.mod_add_mod, Nat.add_assoc]
+
+/-- `insert` with room places. -/
+theorem Index.insert_of_room {t : Index} (hroom : 2 * (t.len + 1) ≤ t.slots.size) (x : K)
+    (k : Nat) : t.insert x k = t.place x k := by
+  simp only [Index.insert]
+  rw [ite_eq_right (by omega)]
+
+/-- `insert` past half full places into the growth after all old slots. -/
+theorem Index.insert_of_grow {t : Index} (hgrow : t.slots.size < 2 * (t.len + 1)) (x : K)
+    (k : Nat) : t.insert x k = (t.regrow t.slots.size).place x k := by
+  simp only [Index.insert, Index.regrow, Index.empty]
+  rw [ite_eq_left hgrow, ← Array.foldl_toList, Array.toList_filter, List.take_of_length_le (by simp)]
+
+/-- The growth after one more old slot: its key placed when not zero. -/
+theorem Index.regrow_succ (t : Index) {i : Nat} (hi : i < t.slots.size) :
+    t.regrow (i + 1) = if t.slots[i].1 = 0 then t.regrow i
+      else (t.regrow i).place t.slots[i].1 t.slots[i].2 := by
+  simp only [Index.regrow]
+  rw [List.take_add_one, List.filter_append, List.foldl_append,
+    List.getElem?_eq_getElem (by simpa using hi)]
+  by_cases h0 : t.slots[i].1 = 0
+  · rw [ite_eq_left h0]
+    simp [h0]
+  · rw [ite_eq_right h0]
+    simp [h0]
+
+/-- **The growth so far** is well formed, of twice the slots, and holds the old entries among its
+first `i` slots. -/
+theorem Index.WF.regrow {t : Index} (hwf : t.WF) (i : Nat) :
+    (t.regrow i).WF ∧ (t.regrow i).slots.size = 2 * t.slots.size ∧
+      (t.regrow i).len = ((t.slots.toList.take i).filter fun e ↦ e.1 != 0).length ∧
+      ∀ y j, (t.regrow i).Mem y j ↔ y ≠ 0 ∧ (y, j) ∈ t.slots.toList.take i := by
+  obtain ⟨he, hpow⟩ := hwf.pow
+  obtain ⟨hs0, hm0⟩ := shape_empty (n := 2 * t.slots.size) ⟨he + 1, by omega, by
+    rw [hpow.2, Nat.pow_succ, Nat.mul_comm]⟩
+  have hsub : ((t.slots.toList.take i).filter fun e ↦ e.1 != 0).Sublist
+      (t.slots.filter fun e ↦ e.1 != 0).toList := by
+    rw [Array.toList_filter]
+    exact (List.take_sublist _ _).filter _
+  have hlen : (t.slots.filter fun e ↦ e.1 != 0).toList.length = t.len := by
+    rw [Array.toList_filter, ← List.countP_eq_length_filter, Array.countP_toList, hwf.len]
+  have hle := hsub.length_le
+  obtain ⟨r1, r2, r3, r4⟩ := shape_foldl_place _ (Index.empty (2 * t.slots.size)) hs0
+    (by simp only [Index.empty, Array.size_replicate]; have := hwf.load; omega)
+    (fun e he ↦ bne_iff_ne.mp (List.mem_filter.mp he).2)
+    ((pairwise_entries hwf.inj).sublist hsub) (fun y j h ↦ absurd h (hm0 y j))
+  have r2' : (t.regrow i).slots.size = 2 * t.slots.size := by
+    simp only [Index.regrow]; rw [r2]; simp [Index.empty]
+  have r3' : (t.regrow i).len = ((t.slots.toList.take i).filter fun e ↦ e.1 != 0).length := by
+    simp only [Index.regrow]; rw [r3]; simp [Index.empty]
+  refine ⟨⟨r1.pow, r1.tags, r1.len, ?_, r1.inj, r1.chain⟩, r2', r3', fun y j ↦ ?_⟩
+  · rw [r2', r3']
+    have := hwf.load
+    omega
+  · simp only [Index.regrow]
+    rw [r4]
+    simp only [List.mem_filter, bne_iff_ne, ne_eq]
+    exact ⟨fun h ↦ h.elim (fun h ↦ absurd h (hm0 y j)) fun h ↦ ⟨h.2, h.1⟩,
+      fun h ↦ Or.inr ⟨h.2, h.1⟩⟩
+
 end
 
 end ProverAsm.Model.Hints
