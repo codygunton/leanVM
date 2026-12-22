@@ -25,8 +25,8 @@ theorem frameCut_cp2 : FrameCut cp2 := ⟨rfl, fun q hq => by simpa [cp2, cpCut]
 
 /-- **After the equal partition's left part's copy** (`cp2`). -/
 abbrev PCP2 [Kraken.Labels] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
-    (e c : BitVec 64) (pp : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PCPW (qE sizes cur pp) L ℓ m0 sizes xs A cur B e c pp g d
+    (e c sp : BitVec 64) (pp : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  PCPW (qE sizes cur pp) L ℓ m0 sizes xs A cur B e c sp pp g d
 
 section
 variable [Host] {rt : Runtime} {S L : Nat} {σ : RtState} {sizes xs : List Nat}
@@ -117,7 +117,7 @@ theorem r4_step (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec (S - 12
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) ep
         (Pq rt σ S m0 ep (PEP L ℓ m0 sizes xs A cur B e c sp pp)) g st) ∨
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) cp2
-        (Pq rt σ S m0 cp2 (PCP2 L ℓ m0 sizes xs A cur B e c pp)) g st) ∨ AtStop st) st := by
+        (Pq rt σ S m0 cp2 (PCP2 L ℓ m0 sizes xs A cur B e c sp pp)) g st) ∨ AtStop st) st := by
   obtain ⟨-, -, hreg, -, hP⟩ := hA.p
   obtain ⟨hlf, hℓ0, hpv, e28, e43, e44, e30, e31, e32, e34, ht, -, e33, hi4, -⟩ := _root_.id hP
   simp only [↓reduceIte] at e31
@@ -188,7 +188,7 @@ theorem r4_step (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec (S - 12
       · exact ⟨32, by decide, by decide⟩
       · exact ⟨8, by decide, by decide⟩
     refine Eventually.mono (to_cp hpre hS hcpy hA frameCut_rCut frameCut_cp2 rfl rfl rfl (by decide)
-      (by decide) rfl rfl hm hpc okR4Cp2 hcl (by decide) argsR4Cp2 hlfs hℓ0 hpv e28 hparts'
+      (by decide) rfl rfl hm hpc okR4Cp2 hcl (by decide) argsR4Cp2 hlfs hℓ0 hpv e28 e43 e44 hparts'
       (by decide)
       (by rw [gOf_sv (σ' := σR4Cp2) (j := 32) (s := add64 (.var 32) (.un (.zext .W8) .W32 (.var 55)))
         rfl, hcnt])

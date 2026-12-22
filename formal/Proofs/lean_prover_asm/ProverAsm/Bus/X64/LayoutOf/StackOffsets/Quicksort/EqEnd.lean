@@ -111,9 +111,9 @@ theorem f2_step (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec (S - 12
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) ep
         (Pq rt σ S m0 ep (PEP L ℓ m0 sizes xs A cur B e c sp pp)) g st) ∨
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) cp2
-        (Pq rt σ S m0 cp2 (PCP2 L ℓ m0 sizes xs A cur B e c pp)) g st) ∨ AtStop st) st := by
+        (Pq rt σ S m0 cp2 (PCP2 L ℓ m0 sizes xs A cur B e c sp pp)) g st) ∨ AtStop st) st := by
   obtain ⟨-, -, hreg, -, hP⟩ := hA.p
-  obtain ⟨hlf, hℓ0, hpv, e28, -, -, e30, e31, -, e34, hit, ht, -, e33, -⟩ := _root_.id hP
+  obtain ⟨hlf, hℓ0, hpv, e28, e43, e44, e30, e31, -, e34, hit, ht, -, e33, -⟩ := _root_.id hP
   have htn : t ≤ cur.length := by have := hpv.1; rcases ht with h | ⟨h, -⟩ <;> omega
   obtain ⟨-, ⟨-, e23, -⟩, -⟩ := _root_.id hlf
   set E := f2.envAt k g st.data with hE
@@ -154,7 +154,7 @@ theorem f2_step (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec (S - 12
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
       rcases hr with rfl | rfl | rfl <;> exact ⟨8, by decide, by decide⟩
     refine Eventually.mono (to_cp hpre hS hcpy hA frameCut_f2 frameCut_cp2 rfl rfl rfl (by decide)
-      (by decide) rfl rfl hm hpc okF2Cp2 hcl (by decide) argsF2Cp2 hlfs hℓ0 hpv e28 hparts'
+      (by decide) rfl rfl hm hpc okF2Cp2 hcl (by decide) argsF2Cp2 hlfs hℓ0 hpv e28 e43 e44 hparts'
       (by decide)
       (by rw [gOf_sv (σ' := σF2Cp2) (j := 32) (s := add64 (.var 32) (.un (.zext .W8) .W32 (.var 55)))
         rfl, hcnt])
@@ -286,9 +286,9 @@ theorem ep_step (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec (S - 12
         (Pq rt σ S m0 f0 (PB0W (qE sizes cur pp) L ℓ m0 sizes xs A cur B e c sp pp (pp + 1)
           cur.length)) g st) ∨
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) cp2
-        (Pq rt σ S m0 cp2 (PCP2 L ℓ m0 sizes xs A cur B e c pp)) g st) ∨ AtStop st) st := by
+        (Pq rt σ S m0 cp2 (PCP2 L ℓ m0 sizes xs A cur B e c sp pp)) g st) ∨ AtStop st) st := by
   obtain ⟨-, -, hreg, -, hP⟩ := hA.p
-  obtain ⟨⟨hlf, hℓ0, hpv, e28, -, -, e30, -, e32, -, -, -, -⟩, -⟩ := _root_.id hP
+  obtain ⟨⟨hlf, hℓ0, hpv, e28, e43, e44, e30, -, e32, -, -, -, -⟩, -⟩ := _root_.id hP
   obtain ⟨hclo, ⟨e22, -, hv, hperm, -⟩, -⟩ := _root_.id hlf
   have hpp := hpv.1
   have hkeep := keeps_at hpre hS hA frameCut_ep
@@ -346,7 +346,7 @@ theorem ep_step (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec (S - 12
       show g 32 + BitVec.ofNat 64 1 = _
       rw [e32]
     refine Eventually.mono (to_cp hpre hS hcpy hA frameCut_ep frameCut_cp2 rfl rfl rfl (by decide)
-      (by decide) rfl rfl hm hpc okEpCp2 hcl (by decide) argsEpCp2 hlfs hℓ0 hpv e28 hparts'
+      (by decide) rfl rfl hm hpc okEpCp2 hcl (by decide) argsEpCp2 hlfs hℓ0 hpv e28 e43 e44 hparts'
       (by decide) ((gOf_sv (σ' := σEpCp2) (j := 32) (s := add64 (.var 32) (.lit 1)) rfl).trans h32')
       (by rw [ev_mul8, h32', ofNat_mul8']) fun _ _ h => h) fun st2 h =>
       h.elim (fun h => .inr (.inr (.inl h))) fun h => .inr (.inr (.inr h))

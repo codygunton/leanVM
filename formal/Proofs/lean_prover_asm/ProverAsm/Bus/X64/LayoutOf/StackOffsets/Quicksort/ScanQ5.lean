@@ -120,9 +120,9 @@ theorem q5_step (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec (S - 12
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) pv
         (Pq rt σ S m0 pv (PPV L ℓ m0 sizes xs A cur B e c sp pp)) g st) ∨
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) cp1
-        (Pq rt σ S m0 cp1 (PCP1 L ℓ m0 sizes xs A cur B e c pp)) g st) ∨ AtStop st) st := by
+        (Pq rt σ S m0 cp1 (PCP1 L ℓ m0 sizes xs A cur B e c sp pp)) g st) ∨ AtStop st) st := by
   obtain ⟨-, -, hreg, -, hP⟩ := hA.p
-  obtain ⟨hlf, hℓ0, hpv, e28, -, -, e30, e31, -, e34, hit, ht, -, e33, -⟩ := _root_.id hP
+  obtain ⟨hlf, hℓ0, hpv, e28, e43, e44, e30, e31, -, e34, hit, ht, -, e33, -⟩ := _root_.id hP
   have htn : t ≤ cur.length := by have := hpv.1; rcases ht with h | ⟨h, -⟩ <;> omega
   obtain ⟨-, ⟨-, e23, -⟩, -⟩ := _root_.id hlf
   set E := q5.envAt k g st.data with hE
@@ -175,7 +175,7 @@ theorem q5_step (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec (S - 12
       · exact ⟨8, by decide, by decide⟩
     refine Eventually.mono (to_cp hpre hS hcpy hA frameCut_q5 frameCut_cp1 rfl rfl rfl (by decide)
       (by decide) rfl rfl hm hpc okQ5Cp1 hcl (by decide)
-      argsQ5Cp1 hlfs hℓ0 hpv e28 hparts' (by decide)
+      argsQ5Cp1 hlfs hℓ0 hpv e28 e43 e44 hparts' (by decide)
       (by rw [gOf_sv (σ' := σQ5Cp1) (j := 32)
         (s := add64 (.un (.zext .W8) .W32 (.var 55)) (.var 32)) rfl, hcnt])
       (by rw [ev_mul8, hcnt, ofNat_mul8']) fun _ _ h => h) fun st2 h =>
@@ -291,9 +291,9 @@ theorem pv_step (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec (S - 12
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) b0
         (Pq rt σ S m0 b0 (PB0 L ℓ m0 sizes xs A cur B e c sp pp (pp + 1) cur.length)) g st) ∨
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) cp1
-        (Pq rt σ S m0 cp1 (PCP1 L ℓ m0 sizes xs A cur B e c pp)) g st) ∨ AtStop st) st := by
+        (Pq rt σ S m0 cp1 (PCP1 L ℓ m0 sizes xs A cur B e c sp pp)) g st) ∨ AtStop st) st := by
   obtain ⟨-, -, hreg, -, hP⟩ := hA.p
-  obtain ⟨⟨hlf, hℓ0, hpv, e28, -, -, e30, -, e32, -, -, -, -⟩, -⟩ := _root_.id hP
+  obtain ⟨⟨hlf, hℓ0, hpv, e28, e43, e44, e30, -, e32, -, -, -, -⟩, -⟩ := _root_.id hP
   obtain ⟨hclo, ⟨-, -, -, hperm, -⟩, -⟩ := _root_.id hlf
   have hpp := hpv.1
   have hkeep := keeps_at hpre hS hA frameCut_pv
@@ -343,7 +343,7 @@ theorem pv_step (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec (S - 12
       · exact ⟨8, by decide, by decide⟩
     refine Eventually.mono (to_cp hpre hS hcpy hA frameCut_pv frameCut_cp1 rfl rfl rfl (by decide)
       (by decide) rfl rfl hm hpc okPvCp1 hcl (by decide)
-      argsPvCp1 hlfs hℓ0 hpv e28 hparts' (by decide)
+      argsPvCp1 hlfs hℓ0 hpv e28 e43 e44 hparts' (by decide)
       (by rw [hcnt]; exact (gOf_sv (σ' := []) (j := 32) (s := .var 32) rfl).trans e32)
       (by
         rw [ev_mul8, hcnt]

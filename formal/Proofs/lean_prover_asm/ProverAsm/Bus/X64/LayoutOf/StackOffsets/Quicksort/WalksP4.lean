@@ -150,6 +150,31 @@ theorem okX1Ss : edgeOkF 18 σX1Ss x1 ss 5 wX1.S3 (writable x1) = true := by
 
 /-! ## The leaves' writes: the frame and the regions each writes -/
 
+/-- A copy's leaf wrote region 6's `w` words with region 5's in reverse order. -/
+def RevW (Sy : SState) (w : Nat) : Prop := ∀ j < w, WritesW Sy 6 (8 * j) (.load 5 (8 * (w - 1 - j)) 8)
+
+instance (Sy : SState) (w : Nat) : Decidable (RevW Sy w) := inferInstanceAs (Decidable (∀ j < w, _))
+
+theorem revW16 : RevW wW16.S0 16 ∧ RevW wW16.S1 16 ∧ RevW wW16.S2 16 ∧ RevW wW16.S3 16 ∧
+    RevW wW16.S4 16 ∧ RevW wW16.S5 16 := by
+  decide +kernel
+
+theorem revW4 : RevW wW4.S0 4 ∧ RevW wW4.S1 4 ∧ RevW wW4.S2 4 ∧ RevW wW4.S3 4 ∧ RevW wW4.S4 4 := by
+  decide +kernel
+
+theorem revW1 : RevW wW1.S0 1 ∧ RevW wW1.S1 1 ∧ RevW wW1.S2 1 ∧ RevW wW1.S3 1 := by
+  decide +kernel
+
+theorem revX16 : RevW wX16.S0 16 ∧ RevW wX16.S1 16 ∧ RevW wX16.S2 16 ∧ RevW wX16.S3 16 ∧
+    RevW wX16.S4 16 ∧ RevW wX16.S5 16 := by
+  decide +kernel
+
+theorem revX4 : RevW wX4.S0 4 ∧ RevW wX4.S1 4 ∧ RevW wX4.S2 4 ∧ RevW wX4.S3 4 ∧ RevW wX4.S4 4 := by
+  decide +kernel
+
+theorem revX1 : RevW wX1.S0 1 ∧ RevW wX1.S1 1 ∧ RevW wX1.S2 1 ∧ RevW wX1.S3 1 := by
+  decide +kernel
+
 theorem wrCp1 : writesWithin wCp1.S0 [(0, 0, 128)] = true ∧
     writesWithin wCp1.S1 [(0, 0, 128)] = true ∧
     writesWithin wCp1.S2 [(0, 0, 128)] = true ∧
