@@ -20,6 +20,7 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.Tra
 open ProverAsm.Model.Hints ProverX64V3Clmul.KeccakGkr ProverX64V3Clmul.Calib LeanVM.Parameters
 open ProverX64V3Clmul.Hints.ExtendProof (add_off inRange_elim not_inRange_of_apart apart_of_pred
   disjoint_replace not_mem_both LiveSwap.step)
+open ProverX64V3Clmul.Hints (ConstByte)
 
 @[expose] public section
 
@@ -155,6 +156,25 @@ theorem out_not_fresh {q : BitVec 64} (hq : InRange c.out gpowBytes q) : ¬ Fres
   · obtain ⟨i, hi, rfl⟩ := inRange_elim hq
     exact not_isNone_of_isSome (C.heap.2.1 i hi) h
 
+/-- A byte of the constants: not the runtime's, mapped, off the entry's stack. -/
+theorem const_solid {p : BitVec 64} (hp : ConstByte p) :
+    ¬ c.σ0.own p ∧ (c.m0.dmem.get? p).isSome ∧ ¬ scratchRet c.m0 c.N p := by
+  rcases hp with ⟨l, hl, hp⟩ | hp
+  · obtain ⟨hbytes, -, hnw, hap, hown⟩ := C.consts.1 l hl
+    obtain ⟨i, hi, rfl⟩ := inRange_elim hp
+    exact ⟨hown i hi, by rw [hbytes i (by simpa [Field.Inv.spillBytes] using hi)]; rfl,
+      fun hs ↦ not_inRange_of_apart hnw (C.disj0.1 _ List.mem_cons_self) hap hp hs⟩
+  · obtain ⟨hnw, hap, hown⟩ := C.consts.2.2
+    obtain ⟨i, hi, rfl⟩ := inRange_elim hp
+    exact ⟨hown i hi, Field.Inv.frob_mapped C.consts.2.1 i hi,
+      fun hs ↦ not_inRange_of_apart hnw (C.disj0.1 _ List.mem_cons_self) hap hp hs⟩
+
+theorem const_not_fresh {p : BitVec 64} (hp : ConstByte p) : ¬ Fresh0 c p := by
+  obtain ⟨ho, hm, -⟩ := C.const_solid hp
+  rintro (h | h)
+  · exact ho h
+  · exact not_isNone_of_isSome hm h
+
 end NCtx
 
 omit [Kraken.Labels] in
@@ -181,6 +201,14 @@ theorem Frame.absorb {rt : Runtime} {σ0 σ : RtState} {W G : BitVec 64 → Prop
       · exact .inl h
       · exact .inr (.inl h)
       · exact absurd hp h.2
+
+/-- The constants, for another runtime state that does not own them. -/
+theorem HintsConsts.re {σ σ' : RtState} {m : MachineData} {n : Nat} (h : HintsConsts σ m n)
+    (hown : ∀ p, ConstByte p → ¬ σ'.own p) : HintsConsts σ' m n := by
+  obtain ⟨hl, hf, hnw, hap, -⟩ := h
+  refine ⟨fun l hlm ↦ ?_, hf, hnw, hap, fun i _ ↦ hown _ (.inr (inRange_off0 (by omega)))⟩
+  obtain ⟨hb, hal, hnw', hap', -⟩ := hl l hlm
+  exact ⟨hb, hal, hnw', hap', fun i hi ↦ hown _ (.inl ⟨l, hlm, inRange_off0 hi⟩)⟩
 
 namespace NCarry
 
@@ -421,6 +449,81 @@ theorem call (C : NCtx c) (cr : NCarry c σ B d) (hr : rspOf d = c.base) {σ' : 
         rcases (hmem' b).1 hb' with ⟨hb1, -⟩ | hb1
         · exact cr.pos b (hbl ▸ hb1)
         · exact hNpos b hb1 }
+
+/-- **The module's constants**, for a call from the frame's base. -/
+theorem consts (C : NCtx c) (cr : NCarry c σ B d) (hr : rspOf d = c.base) :
+    HintsConsts σ d c.S := by
+  have hT := C.T; have htop := C.top; have hb := C.base_toNat
+  have := c.N_eq; have := c.S_eq
+  have hrd : (rspOf d).toNat = (rspOf c.m0).toNat - 1312 := by rw [hr, hb]
+  have h := C.consts.of_agree (m' := d) (n' := c.S) (fun p hp ↦ ?_) hT (by omega) (by omega) (by omega)
+  · exact HintsConsts.re h fun p hp ho ↦ C.const_not_fresh hp (cr.own_fresh ho)
+  · obtain ⟨ho, hm, hs⟩ := C.const_solid hp
+    exact cr.fr.get_eq ho (fun h ↦ h.elim (fun h ↦ hs (ExtendProof.scratchRet_of_scratch h))
+      (C.const_not_fresh hp)) id hm
+
+/-- **The constants are apart** from a region of the stack and the blocks. -/
+theorem constsOff (C : NCtx c) (cr : NCarry c σ B d) {o n : Nat} (hon : o + n ≤ 1320)
+    (hn : 0 < n) {L : List Region} (hL : ∀ b ∈ L, b ∈ B) :
+    ConstsOff ((c.base + BitVec.ofNat 64 o, n) :: L) := by
+  have hT := C.T; have htop := C.top; have hb := C.base_toNat
+  have := c.N_eq; have := c.S_eq
+  have hstk : ∀ (a : BitVec 64) (k : Nat), 0 < k → NoWrap a k → (∀ i < k, ConstByte (a + BitVec.ofNat 64 i)) →
+      ∀ r ∈ (c.base + BitVec.ofNat 64 o, n) :: L, Apart a k r.1 r.2 := by
+    intro a k hk hnw hc r hr
+    rcases List.mem_cons.mp hr with rfl | hr
+    · exact apart_of_pred hk hn hnw (P := fun q ↦ scratchRet c.m0 c.N q)
+        (fun i hi hq ↦ (C.const_solid (hc i hi)).2.2 hq) fun j hj ↦ by
+          rw [C.stk_iff, add_off, toNat_add_of_lt (by omega)]; omega
+    · exact apart_of_pred hk (cr.pos r (hL r hr)) hnw (P := Fresh0 c)
+        (fun i hi hq ↦ C.const_not_fresh (hc i hi) hq) (cr.fresh r (hL r hr))
+  intro r hr
+  refine ⟨fun l hl ↦ hstk _ 16 (by decide) (C.consts.1 l hl).2.2.1
+    (fun i hi ↦ .inl ⟨l, hl, inRange_off0 hi⟩) r hr, hstk _ 6144 (by decide) C.consts.2.2.1
+    (fun i hi ↦ .inr (inRange_off0 hi)) r hr⟩
+
+/-- **An object on the stack and some of the blocks, for a call from the frame's base.** -/
+theorem heapOk (C : NCtx c) (cr : NCarry c σ B d) (hr : rspOf d = c.base) {o n : Nat}
+    (ho : 8 ≤ o) (hon : o + n ≤ 1288) (hn : 0 < n) {L : List Region} (hL : L.Sublist B) :
+    HeapOk σ d c.S (c.base + BitVec.ofNat 64 o, n) L := by
+  have hT := C.T; have htop := C.top; have hb := C.base_toNat
+  have := c.N_eq; have := c.S_eq
+  have hrd : (rspOf d).toNat = (rspOf c.m0).toNat - 1312 := by rw [hr, hb]
+  have hob : (c.base + BitVec.ofNat 64 o).toNat = c.base.toNat + o := toNat_add_of_lt (by omega)
+  have hin : ∀ i < n, scratchRet c.m0 c.N (c.base + BitVec.ofNat 64 o + BitVec.ofNat 64 i) := fun i hi ↦ by
+    rw [C.stk_iff, add_off, toNat_add_of_lt (by omega)]; omega
+  have hsd : (stackRegion d c.S).1.toNat = (rspOf c.m0).toNat - c.N := by
+    simp only [stackRegion]
+    rw [KeccakGkr.toNat_sub_of_le (by omega), hrd]
+    omega
+  have hLB : ∀ b ∈ L, b ∈ B := fun b hb' ↦ hL.subset hb'
+  have hsL : ∀ b ∈ L, Apart (stackRegion d c.S).1 (stackRegion d c.S).2 b.1 b.2 := fun b hb' ↦ by
+    have h := cr.blk_stk (hLB b hb')
+    unfold Apart at h ⊢
+    rw [C.stk_toNat, show (stackRegion c.m0 c.N).2 = c.N + 8 from rfl] at h
+    rw [hsd, show (stackRegion d c.S).2 = c.S + 8 from rfl]
+    omega
+  have hoL : ∀ b ∈ L, Apart (c.base + BitVec.ofNat 64 o) n b.1 b.2 := fun b hb' ↦
+    apart_of_pred hn (cr.pos b (hLB b hb')) (by unfold NoWrap; omega) (P := Fresh0 c)
+      (fun i hi hq ↦ C.stk_not_fresh (hin i hi) hq) (cr.fresh b (hLB b hb'))
+  refine ⟨fun b hb' ↦ cr.live b (hLB b hb'), fun i hi ↦ cr.stk_mapped C (hin i hi),
+    ⟨fun r hr' ↦ ?_, ?_⟩, fun q ⟨r, hr', hq⟩ ↦ ?_, fun l hl i hi hq ↦ ?_⟩
+  · simp only [List.mem_cons] at hr'
+    rcases hr' with rfl | rfl | hr'
+    · unfold NoWrap; rw [hsd, show (stackRegion d c.S).2 = c.S + 8 from rfl]; omega
+    · show NoWrap (c.base + BitVec.ofNat 64 o) n; unfold NoWrap; omega
+    · exact cr.disj.1 r (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (hLB r hr')))
+  · refine List.Pairwise.cons (fun r hr' ↦ ?_) (List.Pairwise.cons hoL ?_)
+    · rcases List.mem_cons.mp hr' with rfl | hr'
+      · unfold Apart; rw [hsd, show (stackRegion d c.S).2 = c.S + 8 from rfl, hob]; omega
+      · exact hsL r hr'
+    · exact (List.pairwise_cons.mp (List.pairwise_cons.mp cr.disj.2).2).2.sublist hL
+  · rw [List.mem_singleton] at hr'
+    subst hr'
+    obtain ⟨i, hi, rfl⟩ := inRange_elim hq
+    exact cr.stk_not_own C (hin i hi)
+  · obtain ⟨j, hj, he⟩ := inRange_elim hq
+    exact C.rtpre.2.2.2.2.2 l hl i hi (he ▸ hin j hj)
 
 end NCarry
 
