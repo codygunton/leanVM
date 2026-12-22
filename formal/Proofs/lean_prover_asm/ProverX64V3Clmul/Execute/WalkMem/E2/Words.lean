@@ -47,7 +47,7 @@ variable [Host] {c : Ctx} {s s' : LS} {L : Nat} {m m' : MachineData} {eb : List 
 
 /-- **A step keeps the plan's bytes**: none is the runtime's, in a fixed region or a block, in
 `TABLE`'s memory after, or on the callees' stack, and each is data memory. -/
-theorem Step.reads_kept (h : On c s L m) (h' : On c s' L m') (hst : Step c s s' eb m m')
+theorem Step.reads_kept {L' : Nat} (hst : Step c s s' eb m m') (h : On c s L m) (h' : On c s' L' m')
     {p : BitVec 64} (hp : c.K.reads p) : m'.dmem.get? p = m.dmem.get? p := by
   obtain ⟨hno, hmap, -, hstk⟩ := h.held.readsOk p hp
   have hnr := h.held.reads p
@@ -62,7 +62,7 @@ theorem Step.reads_kept (h : On c s L m) (h' : On c s' L m') (hst : Step c s s' 
 theorem Step.reads_word (h : On c s L m) (h' : On c s' L m') (hst : Step c s s' eb m m')
     {a : BitVec 64} {n v : Nat} (hr : ∀ i < n, c.K.reads (a + BitVec.ofNat 64 i))
     (hw : WordAt m.dmem a n v) : WordAt m'.dmem a n v :=
-  hw.of_agree fun i hi ↦ Step.reads_kept h h' hst (hr i hi)
+  hw.of_agree fun i hi ↦ hst.reads_kept h h' (hr i hi)
 
 #guard_axioms WordAt.split
 #guard_axioms Step.reads_kept

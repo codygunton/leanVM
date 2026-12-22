@@ -299,7 +299,7 @@ public section
 variable [Host] {c : Ctx} {s : LS} {L : Nat}
 
 /-- `bounded_dlog`'s result `r` at `out`: the tag word, and the `u128` at `16` for `Some`. -/
-def DlogOut (d : DataMem) (out : BitVec 64) (r : Option Nat) : Prop :=
+@[expose] def DlogOut (d : DataMem) (out : BitVec 64) (r : Option Nat) : Prop :=
   WordAt d out 8 (if r.isSome then 1 else 0) ∧ ∀ k, r = some k → WordAt d (out + 16#64) 16 k
 
 omit [Host] in
