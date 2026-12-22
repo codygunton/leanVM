@@ -21,35 +21,253 @@ open ProverX64V3Clmul.Execute.SegmentsSegment
 
 set_option Elab.async false
 
-sym_walk wEntry := run code jt [pageCut.i, mulT.tag, xorT.tag, 9665] entry.i entry.S
+sym_walk wEntry := run code jt [pageCut.i, overRet.i, 9665] entry.i entry.S
 
 sym_walk wPage := run code jt [cellCut.i] pageCut.i pageCut.S
 
 sym_walk wCell := run code jt [mulT.tag, xorT.tag] cellCut.i cellCut.S
 
-sym_walk wOver := run code jt [pendCut.i, mulT.tag, xorT.tag] overRet.i overRet.S
+sym_walk wOver := run code jt [pendCut.i] overRet.i overRet.S
 
-sym_walk wPend := run code jt [mulT.tag, xorT.tag] pendCut.i pendCut.S
+sym_walk wPend := run code jt [pendStore.i] pendCut.i pendCut.S
 
+sym_walk wPendS := run code jt [mulT.tag, xorT.tag] pendStore.i pendStore.S
 
-sym_walk wTagM := run code jt [mulT.loop, mulT.drained] mulT.tag (tagCut mulT.tag).S
-sym_walk wLoopM := run code jt [mulT.body, mulT.drained] mulT.loop (loopCut mulT).S
+sym_walk wTagM := run code jt [mulT.loop, mulT.drained] mulT.tag (tagCut mulT).S
+sym_walk wLoopM := run code jt [mulT.body, mulT.grown] mulT.loop (loopCut mulT).S
 sym_walk wGrownM := run code jt [mulT.body] mulT.grown (grownCut mulT).S
 sym_walk wBodyM := run code jt [mulT.loop, mulT.drained] mulT.body (bodyCut mulT).S
 sym_walk wDrainedM := run code jt [mulT.mret, mulT.hdr] mulT.drained (drainedCut mulT).S
 sym_walk wMretM := run code jt [mulT.pushed, 10657] mulT.mret (mretCut mulT).S
-sym_walk wPushedM := run code jt [mulT.hdr] mulT.pushed (pushedCut mulT).S
+sym_walk wPushedM := run code jt [mulT.pushed + 4] mulT.pushed (pushedCut mulT).S
+sym_walk wHdrSM := run code jt [mulT.hdr] (mulT.pushed + 4) (hdrStore mulT).S
 sym_walk wHdrM := run code jt [mulT.row] mulT.hdr (hdrCut mulT).S
 sym_walk wRowM := run code jt [9534] mulT.row (rowCut mulT).S
 
-sym_walk wTagX := run code jt [xorT.loop, xorT.drained] xorT.tag (tagCut xorT.tag).S
-sym_walk wLoopX := run code jt [xorT.body, xorT.drained] xorT.loop (loopCut xorT).S
+sym_walk wTagX := run code jt [xorT.loop, xorT.drained] xorT.tag (tagCut xorT).S
+sym_walk wLoopX := run code jt [xorT.body, xorT.grown] xorT.loop (loopCut xorT).S
 sym_walk wGrownX := run code jt [xorT.body] xorT.grown (grownCut xorT).S
 sym_walk wBodyX := run code jt [xorT.loop, xorT.drained] xorT.body (bodyCut xorT).S
 sym_walk wDrainedX := run code jt [xorT.mret, xorT.hdr] xorT.drained (drainedCut xorT).S
 sym_walk wMretX := run code jt [xorT.pushed, 10657] xorT.mret (mretCut xorT).S
-sym_walk wPushedX := run code jt [xorT.hdr] xorT.pushed (pushedCut xorT).S
+sym_walk wPushedX := run code jt [xorT.pushed + 4] xorT.pushed (pushedCut xorT).S
+sym_walk wHdrSX := run code jt [xorT.hdr] (xorT.pushed + 4) (hdrStore xorT).S
 sym_walk wHdrX := run code jt [xorT.row] xorT.hdr (hdrCut xorT).S
 sym_walk wRowX := run code jt [9534] xorT.row (rowCut xorT).S
+
+@[expose] public section
+
+/-! ## The edges' ghosts -/
+
+/-- `pageCut`'s: the page's slot. -/
+def σPage : List (Nat × Sym) := [(21, slotAddr)]
+
+/-- `cellCut`'s: the page's pointer, the cell. -/
+def σCell : List (Nat × Sym) := [(31, .load 3 0 8), (22, cellAddrS (.load 3 0 8))]
+
+/-- `pendCut`'s: the pending counts' length, `nbump`. -/
+def σPend : List (Nat × Sym) := [(36, .load 1 64 8), (37, .load 1 265 1)]
+
+/-- `pendStore`'s: the pending counts' pointer, the count's slot. -/
+def σPendS : List (Nat × Sym) :=
+  [(39, .load 1 56 8), (24, mkAdd64 (.load 1 56 8) (mkBin .mul .W64 (.var 36) (.lit 8)))]
+
+/-- `3 n` as `leaq (%r,%r,2)` forms it. -/
+def n3Of (n : Sym) : Sym := .bin .add .W64 n (.bin .mul .W64 n (.lit 2))
+
+/-- The drain's end, `pending.ptr + 8 len`. -/
+def endS : Sym := .bin .add .W64 (.load 1 56 8) (.bin .mul .W64 (.load 1 64 8) (.lit 8))
+
+/-- The drain's start to its head: R13, R12, R14, the end, the row's index, pending count `0`. -/
+def σTagLoop (T : Tbl) : List (Nat × Sym) :=
+  [(41, mkAdd64 (.load 1 56 8) (.lit 8)), (42, .load 1 40 8),
+    (43, .bin .add .W64 (.bin .mul .W64 (n3Of (.load 1 40 8)) (.lit 4)) (.lit 9)),
+    (44, endS), (45, .load 0 (T.off + 32) 8), (25, .load 1 56 8)]
+
+/-- The drain's start to its end, nothing to drain: the row's index. -/
+def σTagDone (T : Tbl) : List (Nat × Sym) := [(45, .load 0 (T.off + 32) 8)]
+
+/-- The pending count's place and cell. -/
+def σPc : List (Nat × Sym) := [(46, .un (.zext .W8) .W32 (.load 3 0 1)), (47, .load 3 4 4)]
+
+/-- The fixup's slot. -/
+def σSlot : List (Nat × Sym) := [(26, fixSlotS)]
+
+/-- A fixup's store to the drain's head: the next pending count. -/
+def σNext : List (Nat × Sym) :=
+  [(41, .bin .add .W64 (.var 41) (.lit 8)), (42, .bin .add .W64 (.var 42) (.lit 1)),
+    (43, .bin .add .W64 (.var 43) (.lit 12)), (25, .var 41)]
+
+/-- The chunks' count after the new chunk's room. -/
+def σPushed (T : Tbl) : List (Nat × Sym) := [(49, .load 0 (T.off + 24) 8)]
+
+/-- The new chunk's header's slot. -/
+def σHdrS (T : Tbl) : List (Nat × Sym) :=
+  [(53, .load 0 (T.off + 16) 8), (28, mkAdd64 (.load 0 (T.off + 16) 8) (mkBin .mul .W64 n3S (.lit 8)))]
+
+
+/-- The last chunk's header, `P + 24 (n - 1)` for `n ≠ 0`, as `cmovne` forms it. -/
+def lastHdrOf (P n : Sym) : Sym :=
+  .ite (.not (.cmp .eq .W64 (.bin .and .W64 n n) (.lit 0)))
+    (.bin .add .W64 (.bin .add .W64 P (.bin .mul .W64 (n3Of n) (.lit 8))) (.lit (2 ^ 64 - 24))) n
+
+/-- The last chunk's header from the drain's end. -/
+def σHdr (T : Tbl) : List (Nat × Sym) :=
+  let n := .load 0 (T.off + 24) 8
+  let P := .load 0 (T.off + 16) 8
+  [(52, n3Of n), (53, P), (50, lastHdrOf P n), (29, lastHdrOf P n)]
+
+/-- The last chunk's header after the new chunk's push. -/
+def σHdrN : List (Nat × Sym) :=
+  let n := .bin .add .W64 (.var 49) (.lit 1)
+  [(52, n3Of n), (50, lastHdrOf (.var 53) n), (29, lastHdrOf (.var 53) n)]
+
+/-- The row's slot. -/
+def σRow : List (Nat × Sym) :=
+  [(51, .load 3 16 8),
+    (35, mkAdd64 (.load 3 8 8)
+      (mkBin .mul .W64 (.bin .add .W64 (.load 3 16 8) (.bin .mul .W64 (.load 3 16 8) (.lit 2)))
+        (.lit 8)))]
+
+/-- The ranges of the frame, the segment and the GOT slot among `l`: what `covered` checks (the
+born regions' are the callees', `Out`). -/
+def low (l : List (Nat × Nat × Nat)) : List (Nat × Nat × Nat) := l.filter (·.1 < 3)
+
+end
+
+public section
+
+/-! ## `bump` -/
+
+theorem ok_entryPage : edgeOk2 σPage entry pageCut 3 wEntry.S2 [(1, 248, 256)] = true ∧
+    (low (entry.dirty ++ [(1, 248, 256)])).all (covered σPage [] entry pageCut) = true := by
+  heavy_decide
+
+/-- The over call's leaves' checks: `Segment::over(self, ac)`, the overlay cell in RAX. -/
+def overLeafOk (S : SState) : Bool :=
+  callOk2 [] [(.rax, 23)] [] entry overRet 3 S [(0, 0, 8), (1, 248, 256)] [(1, 0, 272)] [] &&
+    writesWithin S [(0, 0, 8), (1, 248, 256)] &&
+    (low (entry.dirty ++ [(0, 0, 8), (1, 248, 256)] ++ [(1, 0, 272)])).all
+      (covered [] (exOf [(.rax, 23)] []) entry overRet) &&
+    S.reg .rsp == some (.ptr 0 0) && S.reg .rdi == some (.ptr 1 0) && S.reg .rsi == some acS
+
+theorem ok_entryOver0 : overLeafOk wEntry.S0 = true := by heavy_decide
+
+theorem ok_entryOver1 : overLeafOk wEntry.S1 = true := by heavy_decide
+
+theorem ok_pageCell : edgeOk2 σCell pageCut cellCut 3 wPage.S0 [] = true ∧
+    (low pageCut.dirty).all (covered σCell [] pageCut cellCut) = true := by heavy_decide
+
+def limCell : List (Nat × Nat × Nat) := [(0, 40, 48), (1, 260, 264), (1, 265, 266), (3, 24, 28)]
+
+theorem ok_cellTag : ∀ T ∈ [mulT, xorT],
+    edgeOk2 [] cellCut (tagCut T) 3 wCell.S0 limCell = true ∧
+    (low (cellCut.dirty ++ limCell)).all (covered [] [] cellCut (tagCut T)) = true := by
+  heavy_decide
+
+def limOver : List (Nat × Nat × Nat) := [(0, 40, 48), (3, 24, 28)]
+
+theorem ok_overPend : edgeOk2 σPend overRet pendCut 3 wOver.S0 limOver = true ∧
+    (low (overRet.dirty ++ limOver)).all (covered σPend [] overRet pendCut) = true := by
+  heavy_decide
+
+theorem ok_overGrow : callOk2 σPend [] [] overRet pendCut 3 wOver.S1 ((0, 0, 8) :: limOver)
+      [(1, 48, 64)] [] = true ∧
+    writesWithin wOver.S1 ((0, 0, 8) :: limOver) = true ∧
+    (low (overRet.dirty ++ (0, 0, 8) :: limOver ++ [(1, 48, 64)])).all
+      (covered σPend [] overRet pendCut) = true ∧
+    wOver.S1.reg .rdi = some (.ptr 1 48) ∧ wOver.S1.reg .rsp = some (.ptr 0 0) := by heavy_decide
+
+theorem ok_pendStore : edgeOk2 σPendS pendCut pendStore 3 wPend.S0 [] = true ∧
+    (low pendCut.dirty).all (covered σPendS [] pendCut pendStore) = true := by
+  heavy_decide
+
+def limPendS : List (Nat × Nat × Nat) := [(1, 64, 72), (1, 265, 266), (3, 0, 1), (3, 4, 8)]
+
+theorem ok_pendTag : ∀ T ∈ [mulT, xorT],
+    edgeOk2 [] pendStore (tagCut T) 3 wPendS.S0 limPendS = true ∧
+    (low (pendStore.dirty ++ limPendS)).all (covered [] [] pendStore (tagCut T)) = true := by
+  heavy_decide
+
+/-! ## The drain, per table -/
+
+def limTag : List (Nat × Nat × Nat) :=
+  [(0, 56, 64), (0, 104, 112), (0, 208, 240), (1, 64, 72)]
+
+def limBody : List (Nat × Nat × Nat) := [(1, 40, 48), (4, 0, 10)]
+
+def limDrained : List (Nat × Nat × Nat) := [(0, 56, 64), (1, 265, 266)]
+
+def limHdrS (T : Tbl) : List (Nat × Nat × Nat) := [(0, T.off + 24, T.off + 32), (3, 0, 24)]
+
+def limRow (T : Tbl) : List (Nat × Nat × Nat) :=
+  [(0, T.off + 32, T.off + 40), (3, 16, 24), (4, 0, 24)]
+
+/-- The drain's and the row's push's checks for table `T`, its walks `w*`. -/
+def drainChecks (T : Tbl) (tag0 tag1 loop0 loop1 grown body drained0 drained1 mret1 mret2 pushed
+    hdrS hdr0 row : SState) : List Bool := [
+  -- the drain's start: nothing to drain, or the head
+  edgeOk2 (σTagDone T) (tagCut T) (drainedCut T) 3 tag0 limTag &&
+    (low ((tagCut T).dirty ++ limTag)).all (covered (σTagDone T) [] (tagCut T) (drainedCut T)),
+  edgeOk2 (σTagLoop T) (tagCut T) (loopCut T) 3 tag1 limTag &&
+    (low ((tagCut T).dirty ++ limTag)).all (covered (σTagLoop T) [] (tagCut T) (loopCut T)),
+  -- the head: the fixup's room, or `grow_one<Fixup>`
+  edgeOk2 (σPc ++ σSlot) (loopCut T) (bodyCut T) 4 loop0 [] &&
+    (low (loopCut T).dirty).all (covered (σPc ++ σSlot) [] (loopCut T) (bodyCut T)),
+  callOk2 σPc [] [] (loopCut T) (grownCut T) 4 loop1 [(0, 0, 8)] [(1, 24, 40)] [] &&
+    writesWithin loop1 [(0, 0, 8)] &&
+    (low ((loopCut T).dirty ++ [(0, 0, 8)] ++ [(1, 24, 40)])).all
+      (covered σPc [] (loopCut T) (grownCut T)) &&
+    loop1.reg .rdi == some (.ptr 1 24) && loop1.reg .rsp == some (.ptr 0 0),
+  edgeOk2 σSlot (grownCut T) (bodyCut T) 4 grown [] &&
+    (low (grownCut T).dirty).all (covered σSlot [] (grownCut T) (bodyCut T)),
+  -- a fixup's store: the next count, or the end
+  edgeOk2 σNext (bodyCut T) (loopCut T) 3 body limBody &&
+    (low ((bodyCut T).dirty ++ limBody)).all (covered σNext [] (bodyCut T) (loopCut T)),
+  edgeOk2 [] (bodyCut T) (drainedCut T) 3 body limBody &&
+    (low ((bodyCut T).dirty ++ limBody)).all (covered [] [] (bodyCut T) (drainedCut T)),
+  -- the end: `malloc` of a chunk, or the last chunk
+  callOk2 [] [(.rax, 48)] [] (drainedCut T) (mretCut T) 3 drained0 ((0, 0, 8) :: limDrained) [] [] &&
+    writesWithin drained0 ((0, 0, 8) :: limDrained) &&
+    (low ((drainedCut T).dirty ++ (0, 0, 8) :: limDrained)).all
+      (covered [] (exOf [(.rax, 48)] []) (drainedCut T) (mretCut T)) &&
+    drained0.reg .rdi == some (.lit 393216) && drained0.reg .rsp == some (.ptr 0 0),
+  edgeOk2 (σHdr T) (drainedCut T) (hdrCut T) 3 drained1 limDrained &&
+    (low ((drainedCut T).dirty ++ limDrained)).all (covered (σHdr T) [] (drainedCut T) (hdrCut T)),
+  -- after `malloc`: the chunk's room, or `grow_one<Vec<Drow>>`
+  edgeOk2 (σPushed T) (mretCut T) (pushedCut T) 3 mret1 [] &&
+    (low (mretCut T).dirty).all (covered (σPushed T) [] (mretCut T) (pushedCut T)),
+  callOk2 (σPushed T) [] [] (mretCut T) (pushedCut T) 3 mret2 [(0, 0, 8)]
+      [(0, T.off + 8, T.off + 24)] [] &&
+    writesWithin mret2 [(0, 0, 8)] &&
+    (low ((mretCut T).dirty ++ [(0, 0, 8)] ++ [(0, T.off + 8, T.off + 24)])).all
+      (covered (σPushed T) [] (mretCut T) (pushedCut T)) &&
+    mret2.reg .rdi == some (.ptr 0 (T.off + 8)) && mret2.reg .rsp == some (.ptr 0 0),
+  -- the chunk's header
+  edgeOk2 (σHdrS T) (pushedCut T) (hdrStore T) 3 pushed [] &&
+    (low (pushedCut T).dirty).all (covered (σHdrS T) [] (pushedCut T) (hdrStore T)),
+  edgeOk2 σHdrN (hdrStore T) (hdrCut T) 3 hdrS (limHdrS T) &&
+    (low ((hdrStore T).dirty ++ limHdrS T)).all (covered σHdrN [] (hdrStore T) (hdrCut T)),
+  -- the row's room, its push
+  edgeOk2 σRow (hdrCut T) (rowCut T) 4 hdr0 [] &&
+    (low (hdrCut T).dirty).all (covered σRow [] (hdrCut T) (rowCut T)),
+  edgeOk2 [] (rowCut T) endCut 3 row (limRow T) &&
+    (low ((rowCut T).dirty ++ limRow T)).all (covered [] [] (rowCut T) endCut)]
+
+/-- All of `drainChecks`. -/
+def drainOk (T : Tbl) (tag0 tag1 loop0 loop1 grown body drained0 drained1 mret1 mret2 pushed
+    hdrS hdr0 row : SState) : Bool :=
+  (drainChecks T tag0 tag1 loop0 loop1 grown body drained0 drained1 mret1 mret2 pushed hdrS hdr0
+    row).all id
+
+theorem ok_drainM : drainOk mulT wTagM.S0 wTagM.S1 wLoopM.S0 wLoopM.S1 wGrownM.S0 wBodyM.S0
+    wDrainedM.S0 wDrainedM.S1 wMretM.S1 wMretM.S2 wPushedM.S0 wHdrSM.S0 wHdrM.S0 wRowM.S0 = true := by
+  heavy_decide
+
+theorem ok_drainX : drainOk xorT wTagX.S0 wTagX.S1 wLoopX.S0 wLoopX.S1 wGrownX.S0 wBodyX.S0
+    wDrainedX.S0 wDrainedX.S1 wMretX.S1 wMretX.S2 wPushedX.S0 wHdrSX.S0 wHdrX.S0 wRowX.S0 = true := by
+  heavy_decide
+
+end
 
 end ProverX64V3Clmul.Execute.SegWalk.Arith.Row
