@@ -44,6 +44,9 @@ structure SegStep [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sa : 
   live : LiveSwap σ σ' h.blocks (h'.blocks ++ tableNew tb tb')
   handed : ∀ b ∈ h'.blocks, b ∈ h.blocks ∨ Handed S σ σ' (InRegions h.blocks) m m' b.1 b.2
   tableHanded : ∀ b ∈ tableNew tb tb', Handed S σ σ' (InRegions h.blocks) m m' b.1 b.2
+  /-- An empty table stays at its static group or is allocated: the new tables' static groups are
+  old ones. -/
+  empty : ∀ c ∈ emptyCtrls h', c ∈ emptyCtrls h
 
 variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {sa : BitVec 64}
   {h h' : SegHdrs} {s s' : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat}
@@ -62,9 +65,9 @@ theorem SegStep.of_post {ret : SegHdrs → MachineData → Prop}
       SegStep rt S σ sa h s pg pgt ga n gh tb (fun p ↦ scratch m S p ∨ W p) σ' h' s' tb' m m' ∧
       ret h' m' := by
   obtain ⟨hdf, σ', h', tb', ⟨hsv, hinv, hla, hso, -, hgs⟩, hown, hheld, hg, hts, hlv, hhd, hth,
-    hret⟩ := hp
+    hem, hret⟩ := hp
   refine ⟨σ', h', tb', hsv, hdf, ⟨⟨hsv.2, hinv, hla, fun p hp ↦ hso p fun h ↦ hp ?_, hown, hgs⟩,
-    hheld, hg, hts, hlv, hhd, hth⟩, hret⟩
+    hheld, hg, hts, hlv, hhd, hth, hem⟩, hret⟩
   rcases h with h | h | h | h
   · exact .inl h
   · exact .inr (.inl (.inr (.inr (.inl h))))
@@ -80,9 +83,9 @@ theorem SegStep.post {W' : BitVec 64 → Prop} {ret : SegHdrs → MachineData �
     (hs : SegStep rt S σ sa h s pg pgt ga n gh tb W σ' h' s' tb' m m') (hsv : Saved m m')
     (hdf : m'.df = false) (hW : ∀ p, W p → scratch m S p ∨ W' p) (hret : ret h' m') :
     SegCallPost rt S σ sa h s pg pgt ga n gh tb s' W' ret m m' := by
-  obtain ⟨⟨-, hinv, hla, hso, hown, hgs⟩, hheld, hg, hts, hlv, hhd, hth⟩ := hs
+  obtain ⟨⟨-, hinv, hla, hso, hown, hgs⟩, hheld, hg, hts, hlv, hhd, hth, hem⟩ := hs
   refine ⟨hdf, σ', h', tb', ⟨hsv, hinv, hla, fun p hp ↦ hso p fun h ↦ hp ?_, fun p hp ↦ ?_, hgs⟩,
-    hown, hheld, hg, hts, hlv, hhd, hth, hret⟩
+    hown, hheld, hg, hts, hlv, hhd, hth, hem, hret⟩
   · rcases h with h | h | h | h
     · exact .inl h
     · rcases h with h | h | h
@@ -272,7 +275,8 @@ theorem SegStep.trans (hl : LiveApart σ m.dmem) (hb : BlocksLive σ m.dmem h.bl
     · exact .inr (.inl (hunm p hp))
     · exact hs1.src hp
   refine ⟨⟨fun p hp ↦ hs2.frame.1 p (hk1 p hp), hs2.frame.2.1, hs2.frame.2.2.1, ?_, ?_,
-    hs2.frame.2.2.2.2.2⟩, hs2.held, hs2.g.trans hs1.g, hts, ?_, ?_, ?_⟩
+    hs2.frame.2.2.2.2.2⟩, hs2.held, hs2.g.trans hs1.g, hts, ?_, ?_, ?_,
+    fun c hc ↦ hs1.empty c (hs2.empty c hc)⟩
   · -- memory
     intro p hp
     have hp' : ¬ (σ.own p ∨ (SegW sa h s.seg pg n p ∨ TableMem tb2 p ∨ W1 p ∨ W2 p) ∨
