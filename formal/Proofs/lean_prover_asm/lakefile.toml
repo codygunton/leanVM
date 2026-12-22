@@ -24,6 +24,8 @@ defaultTargets = [
   "ProverAsmModelGkr",
   "ProverAsmModelTable",
   "ProverAsmContractCommit",
+  "ProverAsmContractWhir",
+  "ProverAsmWhirX64",
 ]
 
 [leanOptions]
@@ -205,6 +207,17 @@ globs = ["ProverAsm.Model.Whir.+"]
 name = "ProverAsmContractCommit"
 roots = []
 globs = ["ProverAsm.Contract.Commit.+"]
+
+[[lean_lib]]
+name = "ProverAsmContractWhir"
+roots = []
+globs = ["ProverAsm.Contract.Whir.+"]
+
+# The opening's machine proofs on the x86v3clmul tier (`ProverAsm/Whir/X64`).
+[[lean_lib]]
+name = "ProverAsmWhirX64"
+roots = []
+globs = ["ProverAsm.Whir.X64.+"]
 
 # The runtime's lemmas: the thread pool's determinism schemas, their instance on `g_powers`, the dispatch sites'
 # determinism lemmas, and the witnesses that the contracts' hypotheses hold together.
