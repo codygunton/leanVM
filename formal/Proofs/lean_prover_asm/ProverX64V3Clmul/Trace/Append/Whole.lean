@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Trace.Append.Epilogue
 public import ProverX64V3Clmul.Trace.Append.Links
 public import ProverX64V3Clmul.Trace.Append.Contract
 public import ProverAsm.Model.Trace.Trace
+public import ProverAsm.Heavy
 
 /-!
 # `RowSet::append`, whole (x86-64)
@@ -321,5 +322,12 @@ theorem append_spec (hcode : Placed code K0)
 end
 
 end
+
+#guard_axioms link_next
+#guard_axioms run_step
+#guard_axioms tail_hyps
+#guard_axioms chain_spec
+#guard_axioms append_spec
+#guard_axioms srow_bytes_model
 
 end ProverX64V3Clmul.Trace.Append
