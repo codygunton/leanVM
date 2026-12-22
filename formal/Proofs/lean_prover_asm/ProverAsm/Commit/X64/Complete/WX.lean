@@ -1,14 +1,12 @@
 module
 
 public import ProverAsm.Commit.X64.Complete.Cuts
-public import ProverAsm.Commit.X64.Absorb.Div
-public import ProverAsm.Commit.X64.Absorb.Cuts
 public import Elf.X64.Sym.Cfg.EdgeFast
 public import Elf.X64.Sym.Cfg.Call2
+public import Elf.X64.Sym.Cfg.Div
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Commit.X64.Complete.Cuts
-public meta import ProverAsm.Commit.X64.Absorb.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Commit.MerkleBuilderComplete
 
 /-!
@@ -23,7 +21,6 @@ namespace ProverAsm.Commit.X64.Complete
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.Commit.MerkleBuilderComplete
-open ProverAsm.Commit.X64.Absorb (afterDiv stFree)
 
 set_option Elab.async false
 
@@ -35,8 +32,13 @@ sym_walk wX := run code (jumpTable code) cuts cX.i cX.S
 def limX : List (Nat × Nat × Nat) := limF ++ [(3, 0, 8)]
 
 /-- The counter's new value. -/
-theorem wX_mem : wX.S0.mem = [⟨3, 0, 8, .bin .add .W64 (.load 3 0 8) (.var 38)⟩] ∧
-    wX.S1.mem = [⟨3, 0, 8, .bin .add .W64 (.load 3 0 8) (.var 38)⟩] := by decide +kernel
+def xaddV : Sym := .bin .add .W64 (.load 3 0 8) (.var 38)
+
+/-- Each leaf writes the counter's new value, and only within `limX` (the climbs' leaves share `S1`). -/
+theorem wX_mem : (∀ t < 8, findWrite 3 (0 + t) wX.S0.mem = some (xaddV, t)) ∧
+    (∀ t < 8, findWrite 3 (0 + t) wX.S1.mem = some (xaddV, t)) := by decide +kernel
+
+theorem wX_ww : writesWithin wX.S0 limX = true ∧ writesWithin wX.S1 limX = true := by decide +kernel
 
 theorem eX_exit : exitOk fsz cX.toCut wX.S0 (.var 16) limX = true := by decide +kernel
 

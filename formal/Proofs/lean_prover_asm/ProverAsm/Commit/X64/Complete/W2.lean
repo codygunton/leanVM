@@ -1,14 +1,12 @@
 module
 
 public import ProverAsm.Commit.X64.Complete.Cuts
-public import ProverAsm.Commit.X64.Absorb.Div
-public import ProverAsm.Commit.X64.Absorb.Cuts
 public import Elf.X64.Sym.Cfg.EdgeFast
 public import Elf.X64.Sym.Cfg.Call2
+public import Elf.X64.Sym.Cfg.Div
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Commit.X64.Complete.Cuts
-public meta import ProverAsm.Commit.X64.Absorb.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Commit.MerkleBuilderComplete
 
 /-!
@@ -23,7 +21,6 @@ namespace ProverAsm.Commit.X64.Complete
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.Commit.MerkleBuilderComplete
-open ProverAsm.Commit.X64.Absorb (afterDiv stFree)
 
 set_option Elab.async false
 

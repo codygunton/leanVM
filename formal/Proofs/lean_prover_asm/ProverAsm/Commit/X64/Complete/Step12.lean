@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.Complete.Step8
 public import ProverAsm.Commit.X64.Complete.W12
+public import ProverAsm.Commit.X64.Absorb.Div
 
 /-!
 # `MerkleBuilder::complete`: the unit's division
@@ -19,7 +20,7 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Model.Merkle ProverAsm.Model.Merkle.Builder ProverAsm.Contract.Commit.Merkle
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open ProverX64V3Clmul.Commit.MerkleBuilderComplete
-open ProverAsm.Commit.X64.Absorb (afterDiv panic_walk div32_apply div64_apply low32_ne ofNat_ne)
+open ProverAsm.Commit.X64.Absorb (div32_apply div64_apply low32_ne ofNat_ne)
 open ProverAsm.Bus.X64.Coarsen (df_leaf rsp_sub)
 
 set_option Elab.async false
@@ -196,7 +197,8 @@ theorem c12_step (hk : Placed code k) (hp : Pre c) {g : Nat → BitVec 64} {st :
       by rw [g31, e24], by rw [g32, e24], by rw [g33, e22, e23], by rw [g40, g33, g31],
       by rw [g41, g33, g31], g34, by rw [g35, e24], by rw [g36, e24]⟩
   refine At2.walk hk hA1 (cuts := cuts) (jt := jumpTable code) w12 ⟨trivial, trivial, trivial, trivial⟩
-    ⟨fun s ⟨hm, _, hpc⟩ => panic_walk hk hA1.wf w12_noRet.1 w12P (by simp [stopEntries]) hpc hm,
+    ⟨fun s ⟨hm, _, hpc⟩ => (panic_walk hk hA1.wf w12_noRet.1 w12P hpc hm).mono
+      fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
       fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- `divl`: `x < 2^32`
     obtain ⟨d, pc⟩ := s
@@ -219,7 +221,8 @@ theorem c12_step (hk : Placed code k) (hp : Pre c) {g : Nat → BitVec 64} {st :
       (by show g1 40 = _; rw [hrax, hrsi, hq]; exact e40) (by show g1 41 = _; rw [hrax, hrsi, hr]; exact e41))
       fun s' ⟨hps, hms⟩ => ?_
     refine walk_then hk wD32 hA1.wf ⟨trivial, trivial, trivial⟩ (by rw [hps]) hms
-      ⟨fun s'' ⟨hm', _, hpc'⟩ => panic_walk hk hA1.wf w12_noRet.2.1 wD32P (by simp [stopEntries]) hpc' hm',
+      ⟨fun s'' ⟨hm', _, hpc'⟩ => (panic_walk hk hA1.wf w12_noRet.2.1 wD32P hpc' hm').mono
+        fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
         fun s'' ⟨hm', hc', hpc'⟩ => hnext hm' hpc' eD32_ok eD32_ww ?_, trivial⟩
     have hb : (!(CmpOp.apply .ult .W64 (g1 24) ((c12.envAt k g1 st.data).load 1 280 8))) = false := hc'.1
     rw [l280, ult_toNat, e 24 (by decide) (by decide), BitVec.toNat_ofNat] at hb
@@ -240,7 +243,8 @@ theorem c12_step (hk : Placed code k) (hp : Pre c) {g : Nat → BitVec 64} {st :
       fun s' ⟨hps, hms⟩ => ?_
     refine walk_then hk wD64 hA1.wf ⟨trivial, trivial, trivial⟩ (by rw [hps]) hms
       ⟨fun s'' ⟨hm', hc', hpc'⟩ => hnext hm' hpc' eD64_ok eD64_ww ?_,
-        fun s'' ⟨hm', _, hpc'⟩ => panic_walk hk hA1.wf w12_noRet.2.2 wD64P (by simp [stopEntries]) hpc' hm',
+        fun s'' ⟨hm', _, hpc'⟩ => (panic_walk hk hA1.wf w12_noRet.2.2 wD64P hpc' hm').mono
+          fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
         trivial⟩
     have hb : CmpOp.apply .ult .W64 (g1 24) ((c12.envAt k g1 st.data).load 1 280 8) = true := hc'.1
     rw [l280, ult_toNat, e 24 (by decide) (by decide), BitVec.toNat_ofNat] at hb
