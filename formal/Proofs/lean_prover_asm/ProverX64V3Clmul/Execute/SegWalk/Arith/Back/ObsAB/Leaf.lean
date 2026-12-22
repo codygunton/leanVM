@@ -113,25 +113,22 @@ flag and R12, RBP the cut's. -/
 theorem AtP.step (hA : AtP k r A Q g st) (hm : Match (A.envAt k g st.data) S st'.data)
     (hpc : st'.pc = Host.addrOf (k + B.i)) {σ : List (Nat × Sym)} {p : Nat}
     {lim : List (Nat × Nat × Nat)} (hok : edgeOk2 σ A B p S lim = true)
+    {moreA more : List (Nat × Nat)} (hAk : CutOk A moreA) (hBk : CutOk B more)
     (hfr : ∀ q, p ≤ q → ∀ b n, (B.regions (gOf σ (A.envAt k g st.data)))[q]? = some (b, n) →
       Mapped st'.data.dmem b n ∧ NoWrap b n ∧
       ∀ q2 b2 n2, q2 ≠ q → (B.regions (gOf σ (A.envAt k g st.data)))[q2]? = some (b2, n2) →
         (q ∉ B.ro ∨ q2 ∉ B.ro) → Apart b n b2 n2)
     (hal : ∀ q ∈ B.aliases, q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) =
       (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
-    (hbd : B.bounds = []) {more : List (Nat × Nat)} (hrs : B.rs = rsFS ++ more)
     (hg' : r.Gh (gOf σ (A.envAt k g st.data)))
-    (hB12 : B.S.reg .r12 = some (.var 12)) (hBbp : B.S.reg .rbp = some (.var 7))
-    (hBsp : B.S.reg .rsp = some (.ptr 0 8))
-    (hA12 : A.S.reg .r12 = some (.var 12)) (hAbp : A.S.reg .rbp = some (.var 7))
     (hQ : rspOf st'.data = r.c.R → st'.data.df = st.data.df →
       reg st'.data .r12 = reg st.data .r12 → reg st'.data .rbp = reg st.data .rbp →
       Q' (gOf σ (A.envAt k g st.data)) st'.data) :
     AtP k r B Q' (gOf σ (A.envAt k g st.data)) st' := by
-  have hB := AtP.next (Q' := fun _ _ ↦ True) hA hm hpc hok hfr hal hbd trivial
-  refine hB.withQ (hQ (hB.rsp hrs hg' hBsp) hm.df ?_ ?_)
-  · exact (hB.reg_eq (q := .r12) hB12).trans (hA.reg_eq (q := .r12) hA12).symm
-  · exact (hB.reg_eq (q := .rbp) hBbp).trans (hA.reg_eq (q := .rbp) hAbp).symm
+  have hB := AtP.next (Q' := fun _ _ ↦ True) hA hm hpc hok hfr hal hBk.bounds trivial
+  refine hB.withQ (hQ (hB.rsp hBk.rs hg' hBk.rsp) hm.df ?_ ?_)
+  · exact (hB.reg_eq (q := .r12) hBk.r12).trans (hA.reg_eq (q := .r12) hAk.r12).symm
+  · exact (hB.reg_eq (q := .rbp) hBk.rbp).trans (hA.reg_eq (q := .rbp) hAk.rbp).symm
 
 /-! ## A cut's new region -/
 
@@ -186,7 +183,7 @@ section
 variable {c : OpCtx} {aa ab ac : Nat} {s : SegMem GPow} {m : MachineData}
 
 /-- **The segment's machine at a cut** of `MulMid`: held, the frame apart from it. -/
-theorem MulMid.held (M : MulMid c aa ab ac s m) :
+theorem _root_.ProverX64V3Clmul.Execute.SegWalk.Arith.Back.MulMid.held (M : MulMid c aa ab ac s m) :
     ∃ σ1 h1 tb1, SegHeld σ1 m.dmem c.sa h1 s c.pg c.pgt c.ga c.n c.gh tb1 ∧
       FrameOk σ1 m.dmem c.R c.sa h1 s c.pg c.pgt c.ga c.n c.gh tb1 := by
   obtain ⟨σ1, h1, tb1, -, -, hOn, hF, -⟩ := M.step

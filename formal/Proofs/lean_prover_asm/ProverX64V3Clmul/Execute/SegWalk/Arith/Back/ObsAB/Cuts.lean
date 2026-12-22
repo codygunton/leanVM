@@ -217,6 +217,17 @@ def stS (r : Nat) : Sym := .un (.zext .W8) .W32 (.load r 28 1)
 /-- An own cell's address: the page's pointer in the slot (region 2) plus the offset. -/
 def cellA (v : Nat) : Sym := .bin .add .W64 (.load 2 0 8) (offS v)
 
+/-! ## What every cut keeps -/
+
+/-- **A cut of the piece's**: over the frame and the segment, then `more`; R12, RBP the entry's,
+RSP the frame's `8`; no bounds. -/
+structure CutOk (B : Cut2) (more : List (Nat × Nat)) : Prop where
+  rs : B.rs = rsFS ++ more
+  r12 : B.S.reg .r12 = some (.var 12)
+  rbp : B.S.reg .rbp = some (.var 7)
+  rsp : B.S.reg .rsp = some (.ptr 0 8)
+  bounds : B.bounds = []
+
 end
 
 end ProverX64V3Clmul.Execute.SegWalk.Arith.Back.ObsAB
