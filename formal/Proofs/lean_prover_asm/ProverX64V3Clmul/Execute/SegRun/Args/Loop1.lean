@@ -114,6 +114,67 @@ theorem load_ratio (he : Entry c) {A : Cut2} {more : List (Nat × Nat)} (hrs : A
     rw [argAddr, addr_add]; rfl, hw.2, hr]
   simp
 
+/-- **A frame-only leaf keeps an iteration's facts**: the ghosts it does not give, the block's bytes
+and the runtime. -/
+theorem Iter.leaf (he : Entry c) {A : Cut2} {more : List (Nat × Nat)} (hrs : A.rs = baseRs ++ more)
+    {j : Nat} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k c.m0 frameSize (Out c) (heap c j) A P g st) {S : SState}
+    {d' : MachineData} (hm : Match (A.envAt k g st.data) S d')
+    (hW : writesWithin S [(0, 0, frameSize)] = true) {i : Nat} {t : RawTable Nat Cell}
+    {σ' : RtState} (hit : Iter c g st.data i t σ') {g' : Nat → BitVec 64}
+    (hg : ∀ j ∈ [22, 23, 24, 25, 34, 35, 36, 37], g' j = g j) : Iter c g' d' i t σ' := by
+  have hrt := hit.tbl.rt
+  have hrt' : RtNow c σ' [cellTableBlock (g 34) t.mask] d' :=
+    RtNow.leaf7 he hrs hA hrt hm hW fun q hq => .inl (List.mem_singleton.mp hq)
+  exact hit.keep hg (hm.df.trans hit.base.df)
+    (fun a ha => frame_keeps he hrs hA hm hW (blk_heapish hrt ha)) hrt'
+
+omit [Host] in
+theorem gOf_keeps [Kraken.Labels] {σ : List (Nat × Sym)} {js : List Nat}
+    (h : js.all (fun j => σ.lookup j == none) = true) (env : Env) :
+    ∀ j ∈ js, gOf σ env j = env.vars j := fun j hj => by
+  have := List.all_eq_true.mp h j hj
+  exact gOf_keep' (by simpa using this)
+
+
+/-- **A frame-only leaf keeps the table.** -/
+theorem Tbl.leaf (he : Entry c) {A : Cut2} {more : List (Nat × Nat)} (hrs : A.rs = baseRs ++ more)
+    {j : Nat} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k c.m0 frameSize (Out c) (heap c j) A P g st) {S : SState}
+    {d' : MachineData} (hm : Match (A.envAt k g st.data) S d')
+    (hW : writesWithin S [(0, 0, frameSize)] = true) {i : Nat} {t : RawTable Nat Cell}
+    {σ' : RtState} (htb : Tbl c g st.data i t σ') {g' : Nat → BitVec 64}
+    (hg : ∀ j ∈ [34, 35, 36, 37], g' j = g j) : Tbl c g' d' i t σ' := by
+  have hrt := htb.rt
+  exact htb.keep hg (fun a ha => frame_keeps he hrs hA hm hW (blk_heapish hrt ha))
+    (RtNow.leaf7 he hrs hA hrt hm hW fun q hq => .inl (List.mem_singleton.mp hq))
+
+/-! ## The measure -/
+
+omit [Host] in
+theorem itW_eq : itW = 1024 * phW := by
+  show 2 ^ 210 = 1024 * 2 ^ 200
+  rw [show 210 = 10 + 200 from rfl, Nat.pow_add]
+
+omit [Host] in
+theorem phW_big : 2 ^ 66 < phW := Nat.pow_lt_pow_right (by decide) (by decide)
+
+omit [Host] in
+theorem mu_phase {a b x y base : Nat} (hab : a < b) (hx : x < 2 ^ 66) :
+    base + a * phW + x < base + b * phW + y := by
+  have := phW_big
+  have : a * phW + phW ≤ b * phW := by rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right _ hab
+  omega
+
+omit [Host] in
+theorem mu_iter {n i i' x y : Nat} (hi : i < i') (hi' : i' ≤ n) (hx : x < 1024 * phW) :
+    (n - i') * itW + x < (n - i) * itW + y := by
+  rw [itW_eq]
+  have : (n - i') * (1024 * phW) + 1024 * phW ≤ (n - i) * (1024 * phW) := by
+    rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right _ (by omega)
+  omega
+
+
 end
 
 end ProverX64V3Clmul.Execute.SegRun.Args

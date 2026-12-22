@@ -107,7 +107,7 @@ theorem baseList_clean : ∀ r < 7, ∀ b n, (baseList c)[r]? = some (b, n) → 
 
 /-- A window's kind: clean, read-only and apart from the frame and the result; or in the heap and
 born. -/
-def WinKind (B : Cut2) (r : Nat) (b : BitVec 64) (n : Nat) : Prop :=
+abbrev WinKind (B : Cut2) (r : Nat) (b : BitVec 64) (n : Nat) : Prop :=
   (Clean c b n ∧ Apart b n c.base (frameSize + 8) ∧ Apart b n c.out 32 ∧ r ∈ B.ro ∧ r ∉ B.born) ∨
     ((∀ i < n, Heapish c (b + BitVec.ofNat 64 i)) ∧ r ∈ B.born)
 
