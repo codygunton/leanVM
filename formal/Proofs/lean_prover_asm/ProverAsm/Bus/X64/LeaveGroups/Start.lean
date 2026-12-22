@@ -177,6 +177,47 @@ theorem Inp.entry_pairwise (hS : 256 ≤ S) :
     ⟨hg.2.1, (rg (one_mem m0 ly b) "free" (by simp [gots]) (by simp)).symm⟩,
     ⟨(rg (one_mem m0 ly b) "memset" (by simp [gots]) (by simp)).symm, fun _ h ↦ h.elim⟩⟩
 
+/-- **The entry's words**: the GOT slots hold their functions, `F192::ONE` its limbs. -/
+theorem Inp.entry_words : ∀ w ∈ labW, ∀ i < w.n,
+    m0.dmem.get? ((entry.envAt k (g0 m0) m0).base w.r + BitVec.ofNat 64 (w.off + i)) =
+      some (byteOf (w.v.eval (entry.envAt k (g0 m0) m0)) i) := by
+  have hb : ∀ r x, (baseRegs m0)[r]? = some x → (entry.envAt k (g0 m0) m0).base r = x.1 := fun r x h ↦ by
+    rw [Env.base_eq (n := x.2) (by show (entry.envAt k (g0 m0) m0).regions[r]? = _; rw [entry_regions, h])]
+  have hg : ∀ l ∈ runtimeSyms, ∀ i < 8, m0.dmem.get? (gotAddr l + BitVec.ofNat 64 i) =
+      some (byteOf (Kraken.label! l).toBitVec i) := fun l hl i hi ↦ GotSlots.byte I.rt.2.2.2.2.1 hl hi
+  have ho := I.one_bytes.1
+  intro w hw i hi
+  simp only [labW, gotWords, oneW, gots, List.mapIdx_cons, List.mapIdx_nil, List.cons_append, List.nil_append,
+    List.mem_cons, List.not_mem_nil, or_false] at hw
+  rcases hw with rfl | rfl | rfl | rfl | rfl | rfl
+  · rw [hb 2 _ rfl]; simpa [Sym.eval] using hg "malloc" (by decide) i hi
+  · rw [hb 3 _ rfl]; simpa [Sym.eval] using hg "free" (by decide) i hi
+  · rw [hb 4 _ rfl]; simpa [Sym.eval] using hg "memset" (by decide) i hi
+  all_goals
+    have hi' : i < 8 := hi
+    rw [hb 5 _ rfl, ho _ ?_, ← List.getElem?_eq_getElem]
+    · simp only [Sym.eval]
+      revert i
+      decide
+    · show _ < (wordsLE [1, 0, 0]).length
+      rw [show (wordsLE [1, 0, 0]).length = 24 by decide]
+      simp only at hi' ⊢
+      omega
+
+/-- **At the entry.** -/
+theorem Inp.entry_at (hS : 256 ≤ S) :
+    AtL k S σ0 b m0 entry (fun _ d ↦ d.df = false) (g0 m0) ⟨m0, Host.addrOf k⟩ := by
+  have hwf : (entry.envAt k (g0 m0) m0).WFRo := by
+    have h := entry_regions (k := k) (m0 := m0) (d := m0)
+    refine wfro_of (fun x hx ↦ ?_) (fun x hx ↦ ?_) ?_
+    · rw [h] at hx; exact (I.entry_region hS hx).1
+    · rw [h] at hx; exact (I.entry_region hS hx).2.1
+    · rw [h]; exact I.entry_pairwise hS
+  exact At2.entry2 hwf I.entry_words (fun r x n hr i hi ↦ by
+      have hr' : (entry.envAt k (g0 m0) m0).regions[r]? = some (x, n) := hr
+      rw [entry_regions] at hr'
+      exact (I.entry_region hS (List.mem_of_getElem? hr')).2.2 i hi) I.df
+
 end
 
 end
