@@ -239,10 +239,10 @@ theorem preArgs_step (hp : Placed code k) (he : c.Entry) (hS : argsFrame ≤ c.S
     exact hpg.nlt
   · exact fun a h ↦ h.elim (fun h ↦ .inl (covered_all (gC_gok _ _ _ _ _) hcv h))
       (fun h ↦ Or.inr (Or.inl h))
-  · rcases hblk with ⟨hm0, hi0, hlive⟩ | ⟨hlive, hH⟩
+  · rcases hblk with ⟨hm0, hi0, hctrl, hlive⟩ | ⟨hlive, hH⟩
     · exact ⟨cc, cb, [], t, hInS [] (Fr.RtNow.same_of hmid1.rt hmid1.kept hpost hown hlive)
         hmid1.xbFoot hmid1.xbDisj, hpg', hsp', hcurs',
-        ⟨g61 ▸ hseed, g62, g63, g64, .inl ⟨hm0, hi0, rfl⟩⟩⟩
+        ⟨g61 ▸ hseed, g62, g63, g64, .inl ⟨hm0, hi0, g61.trans hctrl, rfl⟩⟩⟩
     · have hrt := Fr.RtNow.alloc_of he.ok hmid1.rt hmid1.kept hpost hown hH hlive
       refine ⟨cc, cb, [cellTableBlock ctrl t.mask], t, hInS _ hrt ?_ ?_, hpg', hsp', hcurs',
         ⟨g61 ▸ hseed, g62, g63, g64, .inr (by rw [g61])⟩⟩
