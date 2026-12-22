@@ -7,12 +7,11 @@
 | Hypothesis | Definition | Statement | Owner | Branch |
 |---|---|---|---|---|
 | `ExecutesAs C₀ program hints pi (executeOnce …)` | `ProverAsm/Model/ExecOrch/Prove.lean:65` | `execute_with` is `execute_once`'s serial run (the parallel segments of `cpu/segments.rs`, the trace's rows) | ExecModel / ExecHints | `prover-fv/b-exec-orch` |
-| `KeccakStepsCount G plan hints pi t` | `ProverAsm/Model/End/Count.lean:104` | `execute_once`'s `keccak_steps` has one lane state per `KECCAK` step of `t` (`executeOnce_spec`'s relation extended by the lanes) | ExecModel / ExecHints | `prover-fv/b-exec-orch` |
-| `OpCountsAgree t` | `ProverAsm/Model/End/Count.lean:113` | the specification's replay (`runSteps`) of `t` has `t.opcodeCount .keccak` `KECCAK` steps; proved in `Proofs/lean_vm/LeanVM/Prover/Witness.lean` (`runSteps_eq`, `opCount_traceSteps`), which `lean_prover_asm` does not require | integration (Main) | none |
+| `OpCountsAgree prog input adv t` | `ProverAsm/Model/End/Count.lean:106` | the specification's replay (`runSteps`) of `t` has as many `KECCAK` steps as `Exec.execute prog input adv`'s loop (`Execute.execKeccaks`); a specification-level fact, kept a named hypothesis by decision (`lean_prover_asm` does not require `Proofs/lean_vm`) | integration, discharged in B2.8 | none |
 | `ModelsA C blk toBal stacked leaves mle threads nLanes chunkOf` | `ProverAsm/Model/OrchA/Stages.lean:33` | the callees are lane A's models; the obligations are `blocks`, `build : BuildKeepsLayout`, `mle : MleSpec` | lane A, OrchGlueA | `prover-fv/a-orchglue` |
 | `LayoutFits C program exec` | `ProverAsm/Model/End/Prove.lean:67` | `layout_of`'s stack has at most `2^maxLogStack` words | lane A, OrchGlueA | `prover-fv/a-orchglue` |
 | `RunA C stacked leaves threads prog t W program exec w ρ` | `ProverAsm/Model/OrchA/Stages.lean:52` | the run's sizes (`logBytecode`, `logMem`, `rows`), the witness build's columns and stack (`cols`, `stack`), `bytecode`, `ladder`, `aligned`, and the open models of lane A (`leaves`, `busFollows`, `deg`, `tableFollows`, `project`) | lane A, OrchGlueA | `prover-fv/a-orchglue` |
-| `KeccakBuildA C w blocks W steps` | `ProverAsm/Model/End/Count.lean:119` | `cpu::build`'s Keccak data: `steps_eq`, `reduction` (`keccak::shape` of the steps), `column` (the `q_keccak` window is `Blocks::place`'s column), `qKeccak` (that window is the specification's `qkeccak` column) | lane A, OrchGlueA | `prover-fv/a-orchglue` |
+| `KeccakBuildA C w blocks W steps` | `ProverAsm/Model/End/Count.lean:113` | `cpu::build`'s Keccak data: `steps_eq`, `reduction` (`keccak::shape` of the steps), `column` (the `q_keccak` window is `Blocks::place`'s column), `qKeccak` (that window is the specification's `qkeccak` column) | lane A, OrchGlueA | `prover-fv/a-orchglue` |
 | `LayerCalleeEnds layer steps col freshR` | `ProverAsm/Model/End/Keccak.lean:80` | the words-level `prove_layer` is the layer model's `stageLayer` on the rebuilt witness; it rests on `PowerBasis::new(s)` succeeding (`prover.rs:778`) | KgkrTail | `prover-fv/b-kgkr-layer` |
 
 ## Preconditions of a valid input
@@ -45,4 +44,4 @@ These are not hypotheses of the end theorem:
 - `KeccakCallees`: `keccakCallees_of`.
 - `KeccakWitnessEnds`, its `WrittenBy` part included: `keccakWitnessEnds_of`.
 - `LayerEnds`: `layerEnds_of`.
-- The lanes' count `KeccakBuildEnds.size`: `lanes_length_of`, from `KeccakStepsCount` and `OpCountsAgree`.
+- The lanes' count `KeccakBuildEnds.size`: `lanes_length_of`, from `Execute.executeOnce_keccaks` (`execute_once`'s `keccak_steps` are `Exec.execute`'s `KECCAK` steps, `ProverAsm/Model/Execute/Count.lean`) and `OpCountsAgree`.

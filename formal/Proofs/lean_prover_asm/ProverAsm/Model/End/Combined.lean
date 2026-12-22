@@ -29,7 +29,7 @@ GKR's and lane A's models. On a valid input whose `execute_with` is `execute_onc
 (`withKeccakModels`): `cpu::prove`'s model returns a transcript, and `LeanVM.Prover.prove` is that
 transcript run from the sponge's seed, given the open work: the stack's bound (`LayoutFits`),
 the run's facts and lane A's open models (`RunA`), `cpu::build`'s Keccak data (`KeccakBuildA`),
-the executor's lanes (`KeccakStepsCount`), the replay's counts (`OpCountsAgree`) and the
+the replay's `KECCAK` steps against the executor's (`OpCountsAgree`) and the
 words-level layer prover (`LayerCalleeEnds`). -/
 theorem modelProve_eq_specProve_all (C₀ : Callees (ModelTypes Program Trace Block))
     {layer : ProverAsm.Model.KeccakGkr.Witness.WitnessM → Nat → KeccakClaim → Script KeccakClaim}
@@ -63,8 +63,7 @@ theorem modelProve_eq_specProve_all (C₀ : Callees (ModelTypes Program Trace Bl
       (witnessOfRun (withKeccakModels C₀ layer committed len freshW freshR) program hints
         (input.word0, input.word1) exec)
       (C₀.executeWith program hints (input.word0, input.word1)).2 W steps)
-    (hcount : KeccakStepsCount G plan hints (input.word0, input.word1) t)
-    (hagree : OpCountsAgree t)
+    (hagree : OpCountsAgree prog input adv t)
     (hL : LayerCalleeEnds layer steps (W.cols.getD qkeccak #[]) freshR) :
     let C := withKeccakModels C₀ layer committed len freshW freshR
     let w := witnessOfRun C program hints (input.word0, input.word1) exec
@@ -74,13 +73,10 @@ theorem modelProve_eq_specProve_all (C₀ : Callees (ModelTypes Program Trace Bl
         spongeSeedWith F (bytecodeWords prog) (publicInputDigest input) >>= fun s ↦
           runScript F
             (verifyExecution computedBytecodeValue (bytecodeWords prog) (publicInputDigest input))
-            S s := by
-  have hspec := Execute.executeOnce_spec (T := G) (pi := input) hlog hC hP hstr hmf hw
-  rw [he] at hspec
-  obtain ⟨x, hx, -⟩ := hspec
-  exact modelProve_eq_specProve_models C₀ F hlog hC hP hstr hmf hw hex he hW hρ hrun hfit
+            S s :=
+  modelProve_eq_specProve_models C₀ F hlog hC hP hstr hmf hw hex he hW hρ hrun hfit
     (laneAStages_of _ hM hW hρ.2 hfit hR)
-    (keccakBuildEnds_of hB (lanes_length_of C₀ hx hex hW hcount hagree)) hL
+    (keccakBuildEnds_of hB (lanes_length_of C₀ hlog hC hP hstr hmf hw hex he hW hagree)) hL
 
 end
 
