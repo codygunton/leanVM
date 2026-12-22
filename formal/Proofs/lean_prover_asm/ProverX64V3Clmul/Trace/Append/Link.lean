@@ -341,9 +341,11 @@ def DEntry (tb : Tbl) (K0 : Nat) (rt : Runtime) (S Sw Sd : Nat) (g : DGhost) (σ
     TEntry tb (K0 + tb.tOff) rt S g.m0 σL g.F g.K g.Z g.B g.Q g.start g.tls g.sf st
 
 /-- **The `XOR` table's dispatch's end to its join's end**, under `RowSet::append`'s precondition,
-from the prologue's end (memory `dS`) with the link before the first table. -/
+from the prologue's end (memory `dS`, mapped where the entry is, the runtime's GOT slots in place)
+with the link before the first table. -/
 def HJoinX (K0 : Nat) (rt : Runtime) (S Sw Sd : Nat) (A : AGhost) (m0 : MachineData) : Prop :=
   AppendPre rt S Sw Sd A m0 → ∀ (dS : DataMem) st, Link rt S 0 A m0 A.σ0 dS →
+    (∀ q, (dS.get? q).isSome ↔ (m0.dmem.get? q).isSome) → GotSlots A.σ0 dS →
     XEnd K0 rt S Sw Sd m0 A.σ0 dS A.F (A.Kd .xor) (A.Zd .xor) (A.Krd .xor) (A.Bd .xor) A.Q0 (A.g .xor).start
       (ProHyp.tls0 A.F m0) A.sf A.tbk (A.g .xor).c0 (A.g .xor).cp0 (A.g .xor).hc0 (A.g .xor).src
       (A.g .xor).bytes A.cell A.T A.w0 st →
