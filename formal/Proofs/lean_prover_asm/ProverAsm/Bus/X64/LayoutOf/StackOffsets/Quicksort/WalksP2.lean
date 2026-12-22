@@ -157,7 +157,8 @@ theorem wrPv : writesWithin wPv.S0 [(0, 0, 128), (6, 0, 8)] = true ∧
     writesWithin wPv.S2 [(0, 0, 128), (6, 0, 8)] = true ∧
     writesWithin wPv.S3 [(0, 0, 128), (6, 0, 8)] = true ∧
     writesWithin wPv.S4 [(0, 0, 128), (6, 0, 8)] = true ∧
-    writesWithin wPv.S5 [(0, 0, 128), (6, 0, 8)] = true := by
+    writesWithin wPv.S5 [(0, 0, 128), (6, 0, 8)] = true ∧ WritesW wPv.S0 6 0 (.load 5 0 8) ∧
+    WritesW wPv.S3 6 0 (.load 5 0 8) ∧ WritesW wPv.S5 6 0 (.load 5 0 8) := by
   decide +kernel
 
 end
