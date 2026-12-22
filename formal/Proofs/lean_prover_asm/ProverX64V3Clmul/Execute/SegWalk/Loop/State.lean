@@ -51,6 +51,8 @@ structure LoopKit where
   Lanes : DataMem → BitVec 64 → Array KeccakState → List Region → Prop
   lanes_frame : ∀ d d' la ks bl, Lanes d la ks bl →
     (∀ p, (InRange la 24 p ∨ InRegions bl p) → d'.get? p = d.get? p) → Lanes d' la ks bl
+  /-- The steps' `Vec` header at `la`, its length the steps'. -/
+  lanes_hdr : ∀ d la ks bl, Lanes d la ks bl → ∃ h, VecHdrAt d la h ks.size
   HintAt : DataMem → BitVec 64 → RHint → Prop
   OpAt : DataMem → BitVec 64 → Op → Prop
   /-- A hint's fields lie in its 40 bytes. -/
@@ -307,6 +309,16 @@ def SitesOk [Kraken.Labels] (c : Ctx) (s : LS) (d : DataMem) : Prop :=
       ¬ InRegions (s.regions c) p ∧ ¬ TableMem s.tb p ∧
       ¬ InRange (c.R - BitVec.ofNat 64 (c.hS + 8)) (c.hS + 16) p
 
+/-- An empty table of rows, as `RowSet::new` leaves it: the chunks' `Vec` of capacity `0`, its
+dangling pointer `8`, no chunk, count `0`. -/
+def emptyRowTable : RowTable := ⟨⟨0#64, 8#64⟩, [], 0⟩
+
+/-- The regions of a state of the loop that the shared reads keep off: the fixed ones, the
+segment, the page pointers, the pages, the segment's blocks and the loop's (`LS.regions` but the
+g-power table and its blocks, which the shared reads hold). -/
+def LS.ownRegions (c : Ctx) (s : LS) : List Region :=
+  c.fixedRegs ++ (c.sa, segBytes) :: (c.pgt, 8 * c.n) :: pageRegs c.pg c.n ++ s.h.blocks ++ s.blocks
+
 /-- **The objects hold the loop's state `s`** in `d`: the segment's machine (`SegOn`'s `held`, as
 `On` states it), the frame apart from it (`FrameOk`), the lookups apart from `TABLE`; `fp`,
 `next_free` (`u32` at `124`, `524`) and the step count (`1384`); the taken streams and counts, the
@@ -328,8 +340,13 @@ structure Held [Kraken.Labels] (c : Ctx) (s : LS) (d : DataMem) : Prop where
   rowsEmpty : ∀ b ∈ rowBlocks s.rs, ∀ e ∈ emptyCtrls s.h, Apart b.1 b.2 e 16
   rowsTable : OffTable s.tb (rowBlocks s.rs)
   lanes : c.LK.Lanes d c.la s.ks s.lb
+  /-- The run's placeholders at `ra`, as the prologue leaves them: the taken streams' and counts'
+  `Vec`s empty (directives 27 to 29, 36 to 38), the profile `None` (`-1` at `240`, directive 45),
+  the `RowSet` six empty tables (directives 58 to 76). -/
   places : WordAt d c.ra 8 0 ∧ WordAt d (c.ra + 8#64) 8 8 ∧ WordAt d (c.ra + 16#64) 8 0 ∧
-    WordAt d (c.ra + 24#64) 8 0 ∧ WordAt d (c.ra + 32#64) 8 4 ∧ WordAt d (c.ra + 40#64) 8 0
+    WordAt d (c.ra + 24#64) 8 0 ∧ WordAt d (c.ra + 32#64) 8 4 ∧ WordAt d (c.ra + 40#64) 8 0 ∧
+    (∀ t < 6, RowTableAt d (c.ra + BitVec.ofNat 64 (48 + 32 * t)) emptyRowTable) ∧
+    WordAt d (c.ra + 240#64) 8 (2 ^ 64 - 1)
   shared : c.K.Shared d c.pl c.ga c.plan s.mem.mem.g
   /-- The plan at `pl` in the layout `ph`, the hints' and ops' fields by `LK`'s encodings. -/
   plan : PlanAt c.LK.HintAt c.LK.OpAt d c.pl c.ph c.plan
@@ -350,7 +367,8 @@ structure Held [Kraken.Labels] (c : Ctx) (s : LS) (d : DataMem) : Prop where
   notOwned : NotOwned s.σ (c.fixedRegs ++ s.blocks)
   got : ∀ r ∈ c.fixedRegs ++ s.blocks, GotApart r.1 r.2
   offTable : OffTable s.tb (c.fixedRegs ++ s.blocks)
-  reads : ∀ p, InRegions (s.regions c) p → ¬ c.K.reads p
+  /-- The shared reads none of the loop's regions but the g-power table's (`LS.ownRegions`). -/
+  reads : ∀ p, InRegions (s.ownRegions c) p → ¬ c.K.reads p
   readsOk : ∀ p, c.K.reads p → ¬ s.σ.own p ∧ (d.get? p).isSome ∧ ¬ TableMem s.tb p ∧
     ¬ InRange (c.R - BitVec.ofNat 64 (c.hS + 8)) (c.hS + 16) p
   pos : ∀ b ∈ s.blocks, 0 < b.2
