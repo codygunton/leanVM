@@ -98,8 +98,54 @@ def head : Cut2 where
   dirty := [(0, 0, frameSize)]
   ret := 62
 
-/-- The cuts: the segment's head, and the return. -/
-def cuts : List Nat := [15, 62, 117, 628]
+/-- `x - 2` as `leaq -2(%x)` computes it. -/
+def sub2 (x : Sym) : Sym := mkAdd64 x (.lit (2 ^ 64 - 2))
+
+/-- The segment's locals at its head's end (body offset `x`, frame offset `x + 8`): `hi`'s check's
+constant, `hi`, the `map_collect` closure, the outputs' base, `c`, `c + 1`, `a`, `a - 2`, `b`, the
+dispatch closure, the prediction, and the prediction's frame, stride, `next_free` and its step
+(`u32`, from the prediction). -/
+def segWords : List Write :=
+  [⟨0, 160, 8, .lit 1152921504606846975⟩, ⟨0, 176, 8, .var Reg64.rdx.idx⟩, ⟨0, 168, 8, .ptr 6 0⟩,
+    ⟨0, 144, 8, .var 38⟩, ⟨0, 128, 8, .var 26⟩, ⟨0, 152, 8, mkAdd64 (.var 26) (.lit 1)⟩,
+    ⟨0, 56, 8, .var 30⟩, ⟨0, 120, 8, sub2 (.var 30)⟩, ⟨0, 72, 8, .var 31⟩, ⟨0, 48, 8, .ptr 7 0⟩,
+    ⟨0, 40, 8, .ptr 8 0⟩]
+
+/-- After `malloc` of `start(a)`'s cursors: RAX the block (ghost 40) or null, R12 the cursors'
+count `n` (ghost 39), RBP `8 n`; R14 and R15 the steps' and the cursors' buffers. -/
+def alloc1 : Cut2 where
+  i := 62
+  rs := entryRs ++ envRs
+  regs := [(.rsp, .ptr 0 8), (.rax, .var 40), (.r12, .var 39),
+    (.rbp, .bin .mul .W64 (.var 39) (.lit 8)), (.r13, .label "malloc"),
+    (.r14, .load 8 40 8), (.r15, .load 8 8 8)]
+  words := frameWords ++ gotWs ++ envWords ++ segWords
+  aliases := [bwinA, bwinA1]
+  bounds := [(.var 39, 1152921504606846976)]
+  labels := gotLs
+  ro := roRs
+  dirty := [(0, 0, frameSize)]
+
+/-- `.LBB499_12`, before `Prediction::args(a)`: RBX `start(a)`'s cursors' block (ghost 41), R13
+`start(b)`'s (ghost 42), RBP `b - 2`, RSI the prediction, R14 the dispatch closure; the call
+returns to directive 122. -/
+def preArgs : Cut2 where
+  i := 117
+  rs := entryRs ++ envRs
+  regs := [(.rsp, .ptr 0 8), (.rbx, .var 41), (.r13, .var 42), (.rbp, sub2 (.var 31)),
+    (.rsi, .ptr 8 0), (.r14, .ptr 7 0), (.r12, .var 39)]
+  words := frameWords ++ gotWs ++ envWords ++ segWords
+  aliases := [bwinA, bwinA1]
+  bounds := [(.var 39, 1152921504606846976)]
+  labels := gotLs
+  ro := roRs
+  dirty := [(0, 0, frameSize)]
+  ret := 122
+
+/-- The cuts: the segment's head, after the first `malloc`, `start(a)`'s cursors' loops (eight at a
+time `.LBB499_11`, one at a time `.LBB499_61`), before `Prediction::args`, after it, and the
+return. -/
+def cuts : List Nat := [15, 62, 91, 117, 122, 555, 628]
 
 end
 

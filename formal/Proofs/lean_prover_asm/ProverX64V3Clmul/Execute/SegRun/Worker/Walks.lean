@@ -21,4 +21,8 @@ sym_walk wEnt := run code (jumpTable code) cuts 0 entry.S
 
 sym_walk wHead := run code (jumpTable code) cuts head.i head.S
 
+sym_walk wAlloc1 := run code (jumpTable code) cuts alloc1.i alloc1.S
+
+sym_walk wPreArgs := run code (jumpTable code) cuts preArgs.i preArgs.S
+
 end ProverX64V3Clmul.Execute.SegRun.Worker
