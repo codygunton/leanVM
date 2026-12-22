@@ -25,12 +25,14 @@ def slotRanges : List (Nat × Nat) :=
     [(1488, 4), (1364, 4), (1800, 8), (2120, 8), (2112, 8), (2640, 56)]
 
 /-- **A head's leaf's writes**: the frame is not read-only; each range of `lim` is in region `0`,
-inside the frame, off `spillRanges` and `slotRanges`, or in the `Mem`'s hint name. -/
+inside the frame, off `spillRanges` and `slotRanges`, or in the `Mem`'s hint name or pc
+(`Ctx.memScratch`). -/
 def headFree (ro : List Nat) (lim : List (Nat × Nat × Nat)) : Bool :=
   !ro.contains 0 && lim.all fun q ↦
     (q.1 == 0 && decide (q.2.2 ≤ frameBytes) &&
       (spillRanges ++ slotRanges).all fun r ↦ decide (q.2.2 ≤ r.1) || decide (r.1 + r.2 ≤ q.2.1)) ||
-    (q.1 == 2 && decide (744 ≤ q.2.1) && decide (q.2.2 ≤ 760))
+    (q.1 == 2 && (decide (744 ≤ q.2.1) && decide (q.2.2 ≤ 760) ||
+      decide (764 ≤ q.2.1) && decide (q.2.2 ≤ 768)))
 
 theorem slotRanges_le : ∀ r ∈ slotRanges, r.1 + r.2 ≤ frameBytes := by decide
 
@@ -77,9 +79,9 @@ theorem On.headLeaf (h : On c s L m) {ex : List Region} {ro : List Nat}
       b.toNat + q.2.1 ≤ p.toNat ∧ p.toNat < b.toNat + q.2.2) →
       (InRange (c.R - 8#64) frameBytes p ∧ ∀ r, r ∈ spillRanges ∨ r ∈ slotRanges →
         ¬ ((c.R - 8#64).toNat + r.1 ≤ p.toNat ∧ p.toNat < (c.R - 8#64).toNat + r.1 + r.2)) ∨
-      (InRange c.hintName.1 c.hintName.2 p ∧ ¬ InRange (c.R - 8#64) frameBytes p) := by
+      (c.memScratch p ∧ ¬ InRange (c.R - 8#64) frameBytes p) := by
     rintro p ⟨q, hq, b, sz, hb, h1, h2⟩
-    rcases hall q hq with ⟨⟨hq0, hqF⟩, hmiss⟩ | ⟨⟨hq2, hlo⟩, hhi⟩
+    rcases hall q hq with ⟨⟨hq0, hqF⟩, hmiss⟩ | ⟨hq2, ⟨hlo, hhi⟩ | ⟨hlo, hhi⟩⟩
     · rw [hq0, hb0, Option.some.injEq, Prod.mk.injEq] at hb
       obtain ⟨rfl, rfl⟩ := hb
       unfold NoWrap at hnw
@@ -94,7 +96,23 @@ theorem On.headLeaf (h : On c s L m) {ex : List Region} {ro : List Nat}
         rw [inRange_iff hnwM]
         have : memBytes = 768 := rfl
         omega
-      exact .inr ⟨hn, fun hf ↦ not_inRange_of_apart hap.symm hnwM hnw hpM hf⟩
+      exact .inr ⟨.inl hn, fun hf ↦ not_inRange_of_apart hap.symm hnwM hnw hpM hf⟩
+    · rw [hq2, hb2, Option.some.injEq, Prod.mk.injEq] at hb
+      obtain ⟨rfl, rfl⟩ := hb
+      have hM : memBytes = 768 := rfl
+      have hnwM' := hnwM
+      unfold NoWrap at hnwM'
+      rw [hM] at hnwM'
+      have h764 : (c.ma + 764#64).toNat = c.ma.toNat + 764 := by
+        rw [BitVec.toNat_add, show (764#64).toNat = 764 from rfl, Nat.mod_eq_of_lt (by omega)]
+      have hn : InRange (c.ma + 764#64) 4 p := by
+        rw [inRange_iff (by rw [h764]; omega), h764]
+        omega
+      have hpM : InRange c.ma memBytes p := by
+        unfold NoWrap at hnwM
+        rw [inRange_iff hnwM, hM]
+        omega
+      exact .inr ⟨.inr hn, fun hf ↦ not_inRange_of_apart hap.symm hnwM hnw hpM hf⟩
   have hdf : m'.df = false := hm.df.trans h.df
   have hrs : rspOf m' = c.R := by
     have := hm.regs .rsp _ hrsp
@@ -118,7 +136,7 @@ theorem On.headLeaf (h : On c s L m) {ex : List Region} {ro : List Nat}
       exact hnf (by rw [inRange_iff hnw']; omega)
   have hW : ∀ p, (∃ q ∈ lim, ∃ b sz, (c.env m ex ro ret).regions[q.1]? = some (b, sz) ∧
       b.toNat + q.2.1 ≤ p.toNat ∧ p.toNat < b.toNat + q.2.2) →
-      InRange (c.R - 8#64) frameBytes p ∨ InRange c.hintName.1 c.hintName.2 p := fun p hp ↦
+      InRange (c.R - 8#64) frameBytes p ∨ c.memScratch p := fun p hp ↦
     (hin p hp).imp (·.1) (·.1)
   refine ⟨h.of_spills hrs hdf hk hs fun p hp ↦ ?_,
     Step.of_fixed h hk hs fun p hp ↦ c.frame_or_name (hW p hp)⟩
