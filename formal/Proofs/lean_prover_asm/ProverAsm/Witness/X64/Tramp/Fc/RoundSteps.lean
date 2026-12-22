@@ -2,7 +2,7 @@ module
 
 public import ProverAsm.Witness.X64.Tramp.Fc.Round
 public import ProverAsm.Witness.X64.Tramp.Fc.RoundCopy
-public import ProverAsm.Model.KeccakGkr.Witness.Congr
+public import ProverAsm.Model.KeccakGkr.Witness.Rounds
 
 /-!
 # `from_committed`'s trampoline: a round's pieces
@@ -420,7 +420,7 @@ theorem c725_step (hx : Ok x) (hspec : FcLinearSpec k) {g : Nat → BitVec 64} {
       rw [hr'] at e e' ⊢
       rw [show r' + 1 - 1 = r' by omega] at e e'
       show WordAt _ _ 8 (ProverAsm.Model.KeccakGkr.Witness.linearB (states _ r').1 (states _ r').2 j).toNat
-      rw [← ProverAsm.Model.KeccakGkr.Witness.linearB_congr e e' j hj]
+      rw [← ProverAsm.Model.KeccakGkr.Witness.linearB_congr e _ _ hj]
       exact hbuf j hj
     · exact hsl.frame htw (by have := hG.2.1; omega) hs' fun p h hin ↦ by
         rcases h with h | h
@@ -735,8 +735,8 @@ theorem c774_step (hx : Ok x) (hspec : FcChiSpec k) {g : Nat → BitVec 64} {st 
       rw [show r' + 1 - 1 = r' by omega] at e
       show WordAt _ _ 8 (ProverAsm.Model.KeccakGkr.Witness.iota (r' + 1)
         (ProverAsm.Model.KeccakGkr.Witness.chi (states _ (r' + 1)).2 (states _ r').1) j).toNat
-      rw [← ProverAsm.Model.KeccakGkr.Witness.iota_congr (r' + 1)
-        (ProverAsm.Model.KeccakGkr.Witness.chi_congr e' e) j hj]
+      rw [← ProverAsm.Model.KeccakGkr.Witness.iota_congr
+        (fun k hk ↦ ProverAsm.Model.KeccakGkr.Witness.chi_congr e' _ _ hk) (r' + 1) hj]
       exact hbuf j hj
     · exact BufIs.frame hu hs fun p h hin ↦ not_both a43 hnw34 hnw33 hin h
     · exact hsl.frame htw (by omega) hs fun p h hin ↦

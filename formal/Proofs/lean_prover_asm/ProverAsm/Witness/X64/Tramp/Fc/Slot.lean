@@ -16,7 +16,7 @@ namespace ProverAsm.Witness.X64.Tramp.Fc
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverX64V3Clmul.KeccakGkr.WitnessWitnessClosure0
-open ProverAsm.Witness.X64.Tramp.Run (apart_of_ne knownWord wordAt_known eval_pure isPure)
+open ProverAsm.Witness.X64.Tramp.Run (apart_of_ne knownWord wordAt_known)
 open ProverAsm.Model.KeccakGkr.Witness (committedInputs)
 
 -- One declaration at a time, to bound the memory of this module's kernel checks.
@@ -72,7 +72,7 @@ theorem inputs_of_cells {d d0 d1 : DataMem} {inp cm : BitVec 64} {n t : Nat}
 def c52s : Cut2 := { c52 with words := c52.words ++ slotWords }
 
 theorem c120_words_sub : ∀ w ∈ c120.words, w ∈ c52s.words := by decide
-theorem c120_words_pure : ∀ w ∈ c120.words, isPure w.v = true := by decide
+theorem c120_words_pure : ∀ w ∈ c120.words, symAvoids [] w.v = true := by decide
 theorem c120_words_fit : ∀ w ∈ c120.words, w.r < 9 ∧ w.off + w.n ≤ sizeAt c52s.toCut w.r := by
   decide
 
@@ -171,7 +171,8 @@ theorem c52_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
   rcases h with ⟨hpc', hcells, hsame, hregs, hkept, hdf'⟩ | h
   · refine .inl (hA'.ofPiece (B := c120) hpc' rfl rfl rfl (fun _ h ↦ h) (fun _ h ↦ h) hkept hsame
       (fun a h ↦ (blk a h).elim (fun h ↦ .inr (.inr (.inl (.inr h)))) fun h ↦ .inr (.inr (.inr h)))
-      (fun p hp ↦ ?_) (fun w hw ↦ ⟨c120_words_sub w hw, eval_pure (env := c120.envAt k g st'.data) (env' := c52s.envAt k g d) rfl _
+      (fun p hp ↦ ?_) (fun w hw ↦ ⟨c120_words_sub w hw, eval_avoids (env := c120.envAt k g st'.data) (env' := c52s.envAt k g d)
+        (fun _ _ ↦ rfl) _
         (c120_words_pure w hw),
         fun i hi hin ↦ ?_⟩) (by decide)
       (base_aliases_bounds (k := k) (d := st'.data) (B := c120) hx (by rfl) rfl rfl hb

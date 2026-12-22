@@ -15,7 +15,7 @@ namespace ProverAsm.Witness.X64.Tramp.Fc
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverX64V3Clmul.KeccakGkr.WitnessWitnessClosure0
-open ProverAsm.Witness.X64.Tramp.Run (apart_of_ne eval_pure isPure)
+open ProverAsm.Witness.X64.Tramp.Run (apart_of_ne)
 open ProverAsm.Model.KeccakGkr.Witness (states sliceIn)
 
 -- One declaration at a time, to bound the memory of this module's kernel checks.
@@ -43,7 +43,7 @@ abbrev sliceL : List (Nat × Nat) := [(104, 168), (200, 1416)]
 
 theorem sliceL_ok : ∀ q ∈ sliceL, q.1 < q.2 ∧ q.2 ≤ 1416 := by decide
 
-theorem c150_words : ∀ w ∈ c150.words, isPure w.v = true ∧ w.r < 9 ∧
+theorem c150_words : ∀ w ∈ c150.words, symAvoids [] w.v = true ∧ w.r < 9 ∧
     w.off + w.n ≤ sizeAt c150.toCut w.r ∧
     (w.r = 4 → ∀ q ∈ sliceL, w.off + w.n ≤ q.1 ∨ q.2 ≤ w.off) := by decide
 
@@ -158,8 +158,8 @@ theorem c150_step (hx : Ok x) (hspec : FcSliceSpec k) {g : Nat → BitVec 64} {s
       · exact hs h
       · exact (hx.blockOff hb).2.2.2 (frR p h)
     refine .inl (hA.ofPiece (B := c653) hpc' rfl rfl rfl (fun _ h ↦ h) (fun _ h ↦ h) hkept hs'
-      (fun a h ↦ ?_) (fun p hp ↦ ?_) (fun w hw ↦ ⟨hw, eval_pure (env := c653.envAt k g st'.data)
-        (env' := c150.envAt k g d) rfl _ (c150_words w hw).1, ?_⟩) (by decide)
+      (fun a h ↦ ?_) (fun p hp ↦ ?_) (fun w hw ↦ ⟨hw, eval_avoids (env := c653.envAt k g st'.data)
+        (env' := c150.envAt k g d) (fun _ _ ↦ rfl) _ (c150_words w hw).1, ?_⟩) (by decide)
       (base_aliases_bounds (k := k) (d := st'.data) (B := c653) hx (by rfl) rfl rfl hb
         fun q hq ↦ by cases hq).1
       (base_aliases_bounds (k := k) (d := st'.data) (B := c653) hx (by rfl) rfl rfl hb
