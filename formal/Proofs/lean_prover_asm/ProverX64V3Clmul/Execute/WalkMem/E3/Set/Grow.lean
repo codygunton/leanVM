@@ -84,8 +84,12 @@ theorem SetSt.grow (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
   have hrsiN : (reg st1.data .rsi).toNat = a := by rw [hrsi, E1.toNat_ofNat_lt (by omega)]
   refine h.on.memCall_leaf hwf hm1 hrsp1 hw1 hok1 hpc1 (hg s'.σ s'.hm s'.mem s'.tb)
     (fun hP ↦ ⟨by rw [hrdi]; exact hP, by rw [hrsiN]; exact ha32, by rw [hrsiN]; exact hle⟩)
-    (x' := s'.mem.grow a) (fun m' hQ ↦ by rw [hrdi, hrsiN] at hQ; exact hQ) (Wc := fun _ ↦ False) (fun _ hp ↦ hp.elim)
-    hbaby hstop fun st2 hpc2 σ' hm' tb' hon hstep _ hkeep hsv hfr hs ↦ ?_
+    (ret' := fun x' eb _ _ ↦ x' = s'.mem.grow a ∧ eb = [])
+    (fun m' hQ ↦ ⟨s'.mem.grow a, [], by
+      rw [hrdi, hrsiN] at hQ
+      exact hQ.ret_mono fun _ _ _ ↦ ⟨rfl, rfl⟩⟩) (Wc := fun _ ↦ False) (fun _ hp ↦ hp.elim)
+    hbaby hstop fun st2 hpc2 x' eb σ' hm' tb' hon hstep hret hkeep hsv hfr hs ↦ ?_
+  obtain ⟨rfl, rfl⟩ := hret
   -- What the call keeps: the frame above `R` and the callee-saved registers.
   have hkeepF : ∀ p, InRange c.R walkFrame p → st2.data.dmem.get? p = m.dmem.get? p := fun p hp ↦
     (hfr p hp id).trans (hs p (not_leafW_ret hnw hp))

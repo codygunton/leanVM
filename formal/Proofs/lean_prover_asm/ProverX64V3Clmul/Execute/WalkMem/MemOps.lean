@@ -72,14 +72,14 @@ theorem cellAddr_noWrap {k : Nat} (hnw : NoWrap (h.pg (k / pageCells)) pageBytes
   simp only [pageBytes, cellBytes, pageCells] at hnw hm ⊢
   omega
 
-/-- **One cell bumped**: memory changed only in cell `c`'s count and the `Mem`'s largest count,
-which hold the new values, holds the `Mem` `bump` gives. -/
+/-- **One cell bumped**: memory changed, in the `Mem`'s footprint (`memFoot`), only in cell `c`'s
+count and the `Mem`'s largest count, which hold the new values, holds the `Mem` `bump` gives. -/
 theorem MemFullAt.bump (H : MemFullAt d ma h x) (hD : Disjoint ((ma, memBytes) :: h.blocks x))
     (hE : h.t.mask = 0 → NoWrap h.ctrl 16 ∧ BytesAt d h.ctrl (List.replicate 16 0xFF))
     (hEp : h.t.mask = 0 → ∀ q ∈ (ma, memBytes) :: pageRegs h.pg x.pages, Apart h.ctrl 16 q.1 q.2)
     {c : Nat} (hc : c < x.used)
-    (hag : ∀ p, ¬ InRange (cellAddr h.pg c + 24#64) 4 p → ¬ InRange (ma + 760#64) 4 p →
-      d'.get? p = d.get? p)
+    (hag : ∀ p, memFoot ma h x p → ¬ InRange (cellAddr h.pg c + 24#64) 4 p →
+      ¬ InRange (ma + 760#64) 4 p → d'.get? p = d.get? p)
     (hw : WordAt d' (cellAddr h.pg c + 24#64) 4 ((x.cells c).count + 1))
     (hmax : WordAt d' (ma + 760#64) 4 (max x.counts ((x.cells c).count + 1))) :
     MemFullAt d' ma h (x.bump c).2 := by
@@ -96,14 +96,18 @@ theorem MemFullAt.bump (H : MemFullAt d ma h x) (hD : Disjoint ((ma, memBytes) :
   have hcell : ∀ k < pageCells * x.pages, ∀ p, InRange (cellAddr h.pg k) 32 p →
       (k = c → ¬ InRange (cellAddr h.pg c + 24#64) 4 p) → d'.get? p = d.get? p := by
     intro k hk p hp hkc
-    refine hag p (fun h1 ↦ ?_) (fun h2 ↦ page_not_mem hD (cell_inPages hD hk hp) (hmaxIn p h2))
+    have hpg := cell_inPages hD hk hp
+    obtain ⟨q, hq, hpq⟩ := hpg
+    refine hag p (.inl ⟨q, List.mem_cons_of_mem _ ((h.blocks_perm x).mem_iff.mpr
+      (List.mem_append_left _ hq)), hpq⟩) (fun h1 ↦ ?_)
+      (fun h2 ↦ page_not_mem hD ⟨q, hq, hpq⟩ (hmaxIn p h2))
     by_cases he : k = c
     · exact hkc he h1
     · have hap := cells_apart (hm := h) (x := x) (pages_disjoint hD) hk hcp he
       exact KeccakGkr.not_inRange_of_apart' (cellAddr_noWrap (hnwP k hk) hk)
         (cellAddr_noWrap (hnwP c hcp) hcp) hap hp (hcntIn p h1)
   rw [bump_of_lt hc]
-  refine H.agree_cells hD hE hEp (fun p _ hp h2 ↦ hag p (fun h1 ↦ hp (cell_inPages hD hcp
+  refine H.agree_cells hD hE hEp (fun p hf hp h2 ↦ hag p hf (fun h1 ↦ hp (cell_inPages hD hcp
     (hcntIn p h1))) h2) (fun k hk ↦ ?_) (fun k hk ↦ ?_) (fun k hk ↦ ?_) hmax
   · by_cases he : k = c
     · subst he
