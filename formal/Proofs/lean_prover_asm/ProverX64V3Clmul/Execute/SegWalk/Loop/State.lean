@@ -339,6 +339,11 @@ structure Held [Kraken.Labels] (c : Ctx) (s : LS) (d : DataMem) : Prop where
   /-- The plan's ranges the loop reads: not wrapping, among the shared reads. -/
   planReads : ∀ q, PlanRange c q → NoWrap q.1 q.2 ∧ ∀ j < q.2, c.K.reads (q.1 + BitVec.ofNat 64 j)
   sites : SitesOk c s d
+  /-- The jump tables (`SegJtAt`): read-only data, none the runtime's or a GOT slot, apart from
+  the loop's regions, `TABLE` and its blocks, and the callees' stack. -/
+  jt : SegJtAt d ∧ ∀ r ∈ segJtRegions, NoWrap r.1 r.2 ∧ NotOwned s.σ [r] ∧ GotApart r.1 r.2 ∧
+    (∀ q ∈ s.regions c, Apart r.1 r.2 q.1 q.2) ∧ OffTable s.tb [r] ∧
+    Apart r.1 r.2 (c.R - 8#64 - BitVec.ofNat 64 c.hS) (c.hS + 16)
   live : BlocksLive s.σ d s.blocks
   mapped : ∀ r ∈ c.fixedRegs, Mapped d r.1 r.2
   disj : Disjoint (s.regions c)
