@@ -640,24 +640,22 @@ theorem centry_toNat' {cp : BitVec 64} {C c : Nat} (hnw : cp.toNat + 24 * C < 2 
   unfold centry
   rw [toNat_add_ofNat _ _ (by omega)]
 
-theorem centry_eq_iff {cp : BitVec 64} {C i j : Nat} (hC : C ≤ 2 ^ 48) (hnw : cp.toNat + 24 * C ≤ 2 ^ 64)
+theorem centry_eq_iff {cp : BitVec 64} {C i j : Nat} (hnw : cp.toNat + 24 * C ≤ 2 ^ 64)
     (hi : i ≤ C) (hj : j ≤ C) : centry cp i = centry cp j ↔ i = j := by
+  -- `24 * k ≤ 2^64` and `24 ∤ 2^64`, so the offsets do not wrap.
+  have hlt : ∀ k, k ≤ C → 24 * k < 2 ^ 64 := fun k hk ↦ by
+    have hle : 24 * k ≤ 24 * C := Nat.mul_le_mul_left 24 hk
+    have h3 : 24 * k % 3 = 0 := by rw [show 24 * k = 3 * (8 * k) by omega, Nat.mul_mod_right]
+    have h3' : (2 : Nat) ^ 64 % 3 = 1 := by rw [Nat.pow_mod]
+    refine Nat.lt_of_le_of_ne (Nat.le_trans hle (Nat.le_trans (Nat.le_add_left _ _) hnw)) fun e ↦ ?_
+    rw [e, h3'] at h3
+    exact absurd h3 (by decide)
+  unfold centry
   constructor
   · intro h
-    have e := congrArg BitVec.toNat h
-    unfold centry at e
-    rw [BitVec.toNat_add, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
-      Nat.mod_eq_of_lt (show 24 * i < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show 24 * j < 2 ^ 64 by omega)] at e
-    -- Each sum is at most `2^64`; its remainder is itself or `0`.
-    have hm : ∀ x, x ≤ 2 ^ 64 → x % 2 ^ 64 = if x = 2 ^ 64 then 0 else x := fun x hx ↦ by
-      split
-      · next h => rw [h, Nat.mod_self]
-      · next h => exact Nat.mod_eq_of_lt (Nat.lt_of_le_of_ne hx h)
-    have hi' : cp.toNat + 24 * i ≤ 2 ^ 64 := by omega
-    have hj' : cp.toNat + 24 * j ≤ 2 ^ 64 := by omega
-    rw [hm _ hi', hm _ hj'] at e
-    by_cases e1 : cp.toNat + 24 * i = 2 ^ 64 <;> by_cases e2 : cp.toNat + 24 * j = 2 ^ 64 <;>
-      simp only [e1, e2, if_true, if_false] at e <;> omega
+    have e := congrArg BitVec.toNat ((BitVec.add_right_inj cp).mp h)
+    rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (hlt i hi), Nat.mod_eq_of_lt (hlt j hj)] at e
+    exact Nat.eq_of_mul_eq_mul_left (by decide) e
   · intro h; rw [h]
 
 theorem centry_add24 (cp : BitVec 64) (c : Nat) : centry cp c + BitVec.ofNat 64 24 = centry cp (c + 1) := by
@@ -1183,7 +1181,7 @@ theorem b314_spec {T : BTab} (hT : T.Ok) {kb : Nat} (hp : Placed T.seg kb) (h : 
       decide (X.j0 + 1 = X.C) := by
     simp only [SBool.eval, Sym.eval]
     rw [hr8', hrcx', hrdx', centry_apply, add_apply, centry_add24, eqv_apply]
-    simp only [centry_eq_iff hCE hcp (i := X.j0 + 1) (j := X.C) (by omega) (Nat.le_refl _)]
+    simp only [centry_eq_iff hcp (i := X.j0 + 1) (j := X.C) (by omega) (Nat.le_refl _)]
   have hw := hT.w314
   unfold b314L at hw
   rw [wB314, Option.getD_some] at hw
@@ -1257,7 +1255,7 @@ theorem b316_spec {T : BTab} (hT : T.Ok) {kb : Nat} (hp : Placed T.seg kb) (h : 
       decide (j + 1 ≠ X.C) := by
     simp only [SBool.eval, Sym.eval]
     rw [hrsi', hrcx', add_apply, BitVec.add_comm, centry_add24, eqv_apply, decide_not]
-    simp only [centry_eq_iff hCE hcp (i := j + 1) (j := X.C) (by omega) (Nat.le_refl _)]
+    simp only [centry_eq_iff hcp (i := j + 1) (j := X.C) (by omega) (Nat.le_refl _)]
   have hw := hT.w316
   unfold b316L at hw
   rw [wB316, Option.getD_some] at hw

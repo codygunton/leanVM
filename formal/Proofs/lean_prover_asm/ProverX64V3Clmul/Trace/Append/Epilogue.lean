@@ -333,7 +333,7 @@ theorem kb314_spec {kb : Nat} (hp : Placed kecBSeg kb) (h : BHyp rt S σ X m)
       decide (X.j0 + 1 = X.C) := by
     simp only [SBool.eval, Sym.eval]
     rw [hr8', hrcx', hrdx', centry_apply, add_apply, centry_add24, eqv_apply]
-    simp only [centry_eq_iff hCE hcp (i := X.j0 + 1) (j := X.C) (by omega) (Nat.le_refl _)]
+    simp only [centry_eq_iff hcp (i := X.j0 + 1) (j := X.C) (by omega) (Nat.le_refl _)]
   have hw := kecW314
   refine walk_then hp hw hwf.toWFRo ⟨trivial, trivial, trivial⟩ (by rw [hpc]) hm0 ⟨?_, ?_, trivial⟩
   · -- The last chunk.
@@ -401,7 +401,7 @@ theorem kb316_spec {kb : Nat} (hp : Placed kecBSeg kb) (h : BHyp rt S σ X m) {j
       decide (j + 1 ≠ X.C) := by
     simp only [SBool.eval, Sym.eval]
     rw [hrsi', hrcx', add_apply, BitVec.add_comm, centry_add24, eqv_apply, decide_not]
-    simp only [centry_eq_iff hCE hcp (i := j + 1) (j := X.C) (by omega) (Nat.le_refl _)]
+    simp only [centry_eq_iff hcp (i := j + 1) (j := X.C) (by omega) (Nat.le_refl _)]
   have hw := kecW316
   have hm2 : ∀ {S' : SState} {d : MachineData}, Match env S' d →
       S'.mem = [{ r := 1, off := 0, n := 8, v := b316V }] → S'.reg .rsp = some (.ptr 0 8) → S'.reg .r10 = some (.reg .r10) →

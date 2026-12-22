@@ -79,8 +79,8 @@ theorem lenA_not_hdr {sf : BitVec 64} {H i : Nat} (h : sf.toNat + H + 32 ≤ 2 ^
     ¬ hdr (sf + BitVec.ofNat 64 H) (sf + BitVec.ofNat 64 (H + 24) + BitVec.ofNat 64 i) := by
   intro hq
   unfold hdr at hq
-  rw [add_ofNat_add_ofNat, Runtime.inRange_iff (by rw [sfH0_toNat h]; omega), sfH0_toNat h,
-    sfH_toNat h (by omega)] at hq
+  rw [add_ofNat_add_ofNat, show H + 24 + i = H + (24 + i) by omega,
+    Runtime.inRange_iff (by rw [sfH0_toNat h]; omega), sfH0_toNat h, sfH_toNat h (by omega)] at hq
   omega
 
 section
@@ -93,6 +93,11 @@ def AGhost.bctx (A : AGhost) (tb : Tbl) (pp : BitVec 64) (hv hc : VecHdr) (dp : 
   ⟨A.F, A.it, A.sf, pp, tb.H, (A.g tb).start + (A.g tb).Q.rowsBefore (A.g tb).Q.P 0, (A.g tb).start,
     hc.ptr, chunksOf ((A.g tb).start + (A.g tb).Q.rowsBefore (A.g tb).Q.P 0),
     chunksOf ((A.g tb).start + (A.g tb).Q.rowsBefore (A.g tb).Q.P 0), dp, hv.cap.toNat, hv.ptr⟩
+
+end
+
+section
+variable [Host]
 
 /-- **What table `tb`'s dispatch leaves at its end**, memory `d`, the runtime at `σd`, from the
 dispatch's entry `mE` and the memory `dS` it starts from (mapped where `mE` is; `dS` is `mE`'s but for
@@ -124,11 +129,6 @@ structure DFin (rt : Runtime) (S Sw : Nat) (A : AGhost) (m0 : MachineData) (tb :
   arr : 2 ≤ A.T → ∀ q, InRange A.wp (workerBytes * A.T) q → d.get? q = dC.get? q
   pfr : PFrame A.F (chunksOf ((A.g tb).start + (A.g tb).Q.rowsBefore (A.g tb).Q.P 0)) dp d
   it : ItSet tb A.F A.it d
-
-end
-
-section
-variable [Host]
 
 namespace AppendPre
 
@@ -265,7 +265,8 @@ theorem jpre (tb : Tbl) {mE : MachineData} {dS : DataMem} {σL : RtState} {tls :
   have hCcap : C ≤ hc.cap.toNat := ha.capC
   have hcpq : ∀ q, InRange hc.ptr (24 * C) q → InRegions (hc.block 24) q := fun q hq ↦ by
     have hcap : hc.cap ≠ 0 := fun e ↦ by unfold InRange at hq; rw [e] at hCcap; simp at hCcap; omega
-    exact ⟨(hc.ptr, 24 * hc.cap.toNat), by simp [VecHdr.block, hcap],
+    exact ⟨(hc.ptr, 24 * hc.cap.toNat), by
+        simp only [VecHdr.block, hcap, ↓reduceIte, List.mem_singleton],
       by unfold InRange at hq ⊢; exact Nat.lt_of_lt_of_le hq (by omega)⟩
   -- `dst`: live, the old buffer's or fresh, none of the buffer's, nor of a block of the tasks' end.
   have hdstq : ∀ q, InRange dp (8 * C) q → InLive σd q ∧
@@ -280,7 +281,7 @@ theorem jpre (tb : Tbl) {mE : MachineData} {dS : DataMem} {σL : RtState} {tls :
     · exact .inl h1
   -- The tasks' block: live at the tasks' end, none of the old buffer's, fresh.
   have hvb : hv.cap ≠ 0 → (hv.ptr, 32 * hv.cap.toNat) ∈ hv.block 32 := fun hcap ↦ by
-    simp [VecHdr.block, hcap]
+    simp only [VecHdr.block, hcap, ↓reduceIte, List.mem_singleton]
   have htq : hv.cap ≠ 0 → ∀ q, InRange hv.ptr (32 * hv.cap.toNat) q →
       InLive σT q ∧ ¬ InRegions old q ∧ (σL.own q ∨ (dS.get? q).isNone) := fun hcap q hq ↦ by
     have hfr' : σL.own q ∨ (mE.dmem.get? q).isNone := hlp.freshT q ⟨_, hvb hcap, hq⟩
@@ -374,7 +375,7 @@ theorem jpre (tb : Tbl) {mE : MachineData} {dS : DataMem} {σL : RtState} {tls :
     exact hOffLS q hmS hfr0.1 fun ho ↦ hfr0.2 (hbufL q ho)
   -- A byte of the chunks' `Vec`s: live, so off the runtime and data memory.
   have hcpLive : ∀ q, InRange X.cp (24 * X.C) q → InLive σd q := fun q hq ↦ (hbuf q (hcpq q hq)).1
-  have hr := hpre.drows tb (C := C) (X := X) rfl hl h.ds hm hnS h.gsL h.hσ ⟨rfl, rfl, rfl, rfl⟩
+  have hr := hpre.drows tb (C := C) (X := X) rfl hl h.ds hm (fun _ ↦ hnS) h.gsL h.hσ ⟨rfl, rfl, rfl, rfl⟩
     ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
   -- The pool's clauses.
   have hdp : 2 ≤ A.T → DPool S A σd d := fun h2 ↦ hpre.dpool tb h2 (fun q hq ↦
@@ -390,7 +391,8 @@ theorem jpre (tb : Tbl) {mE : MachineData} {dS : DataMem} {σL : RtState} {tls :
     (hlow _ (hF.slot_low h1)).2.2
   -- The machine at the join's end: RSP the frame, the direction flag clear.
   let m : MachineData := { md with regs := md.regs.set64 .rsp A.F, df := false }
-  have hrspm : rspOf m = A.F := get64_set64_self _ _ _
+  have hrspm : rspOf m = A.F := show (md.regs.set64 .rsp A.F).get64 .rsp = A.F from get64_set64_self _ _ _
+  have hrtm : RtAt rt σd m.dmem := by show RtAt rt σd md.dmem; rw [hmd]; exact h.rt
   have hscr : ∀ q, scratchRet m (S + 8) q → low A.F S q := fun q hq ↦ by
     unfold scratchRet at hq; rw [hrspm] at hq
     unfold low InRange at *; omega
@@ -429,14 +431,14 @@ theorem jpre (tb : Tbl) {mE : MachineData} {dS : DataMem} {σL : RtState} {tls :
           (hRows _ (hXr1 _ (inRange_off0 hi (by decide)))).2.1 hl'
         apTls := hF.apart (by decide) fun i hi hl' ↦
           hpre.krd_not_low tb ((hpre.pub tb).pubK _ (.inr (.inl (inRange_off0 hi (by decide))))) hl'
-        apCp := fun hC0 ↦ hF.apart (by show 0 < 24 * C; omega) fun i hi hl' ↦
-          (hlow _ hl').2.2.1 (hbuf _ (hcpq _ (inRange_off0 hi (by omega)))).1
+        apCp := fun hC0 ↦ hF.apart (Nat.mul_pos (by decide) hC0) fun i hi hl' ↦
+          (hlow _ hl').2.1 (hbuf _ (hcpq _ (inRange_off0 hi (by omega)))).1
         r1Tls := apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦
           hpre.fpIt tb _ (hRows _ (hXr1 _ hin)).1 (inRange_off0 hi (by decide))
-        r1Cp := fun hC0 ↦ apart_of_not_inRange (by decide) (by show 0 < 24 * C; omega) fun i hi hin ↦
+        r1Cp := fun hC0 ↦ apart_of_not_inRange (by decide) (Nat.mul_pos (by decide) hC0) fun i hi hin ↦
           (hRows _ (hXr1 _ hin)).2.2.2.1 (hbuf _ (hcpq _ (inRange_off0 hi (by omega)))).1
-        tlsCp := fun hC0 ↦ apart_of_not_inRange (by decide) (by show 0 < 24 * C; omega) fun i hi hin ↦ by
-          have e := eq_of_inRange_one hin
+        tlsCp := fun hC0 ↦ apart_of_not_inRange (by decide) (Nat.mul_pos (by decide) hC0) fun i hi hin ↦ by
+          have e : hc.ptr + BitVec.ofNat 64 i = A.it := eq_of_inRange_one hin
           exact (hKr _ (by rw [e]; exact (hpre.pub tb).pubK _ (.inr (.inl (inRange_self (by decide)))))).2.1
             (hbuf _ (hcpq _ (inRange_off0 hi (by omega)))).1
         gotF := fun l hl' i hi hin ↦ (hpre.thyp tb).got l hl' i hi (hF.low_of_frame hin)
@@ -459,7 +461,7 @@ theorem jpre (tb : Tbl) {mE : MachineData} {dS : DataMem} {σL : RtState} {tls :
     · have e16 : X.r1 + BitVec.ofNat 64 8 = A.sf + BitVec.ofNat 64 tb.H + 16#64 := by
         show A.sf + BitVec.ofNat 64 (tb.H + 8) + BitVec.ofNat 64 8 = _
         rw [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, add_ofNat_add_ofNat, add_ofNat_add_ofNat,
-          add_ofNat_add_ofNat]
+          show tb.H + 8 + 8 = tb.H + 16 by omega]
       rw [hmd, e16]
       exact ha.len.of_agree fun i hi ↦ hdrd _ (by
         rw [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, add_ofNat_add_ofNat]
@@ -472,8 +474,8 @@ theorem jpre (tb : Tbl) {mE : MachineData} {dS : DataMem} {σL : RtState} {tls :
     · -- The runtime's precondition, RSP the frame.
       have hlo := hF.lo
       have hhi := hF.hi
-      refine ⟨⟨by rw [hrspm]; omega, by rw [hrspm]; omega, fun i hi ↦ ?_⟩, h.rt.1, h.rt.2.1,
-        fun q hq ↦ (hlow q (hscr q hq)).1, h.rt.2.2, fun l hl' i hi hq ↦ ?_⟩
+      refine ⟨⟨by rw [hrspm]; omega, by rw [hrspm]; omega, fun i hi ↦ ?_⟩, hrtm.1, hrtm.2.1,
+        fun q hq ↦ (hlow q (hscr q hq)).1, hrtm.2.2, fun l hl' i hi hq ↦ ?_⟩
       · have hq : scratchRet m (S + 8) (rspOf m - BitVec.ofNat 64 (S + 8) + BitVec.ofNat 64 i) :=
           inRange_off0 hi (by omega)
         exact hmd ▸ (hlow _ (hscr _ hq)).2.2
@@ -504,10 +506,12 @@ theorem jpre (tb : Tbl) {mE : MachineData} {dS : DataMem} {σL : RtState} {tls :
       have hlq := hF.low_of_frame (frame_of_inRange hF hq)
       obtain ⟨a1, a2, a3⟩ := hlow q hlq
       refine ⟨a1, fun hf ↦ a2 (hFreed q hf).1, fun hs ↦ ?_, hmd ▸ a3⟩
-      unfold scratch at hs
+      unfold ProverAsm.Runtime.scratch at hs
       rw [hrspm] at hs
       have h1 := hF.lowBase
       have h2 := hF.hi
+      have h3 := hF.lo
+      replace hq : InRange A.F 168 q := hq
       rw [Runtime.inRange_iff (by omega)] at hq
       rw [Runtime.inRange_iff (by rw [h1]; omega), h1] at hs
       omega
@@ -632,7 +636,7 @@ theorem jpre (tb : Tbl) {mE : MachineData} {dS : DataMem} {σL : RtState} {tls :
     · have hk := hpre.pool_krd tb h2 (.inr (.inl h1)); exact ⟨(hKr q hk).1, (hKr q hk).2.2⟩
     · have hk := (hpre.pub tb).pubK q (.inl h1); exact ⟨(hKr q hk).1, (hKr q hk).2.2⟩
   · -- The frame and the stack below it: the call's stack.
-    obtain ⟨-, -, -, hrsp0⟩ := hpre.pro.nums
+    obtain ⟨-, -, hSF, hrsp0⟩ := hpre.pro.nums
     have := low_nums hF hq
     refine .inr (.inr (.inl ?_))
     rw [KeccakGkr.scratch_iff (by omega)]
