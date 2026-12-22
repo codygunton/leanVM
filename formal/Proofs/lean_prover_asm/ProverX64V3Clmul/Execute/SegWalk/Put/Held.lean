@@ -326,6 +326,7 @@ theorem SegHeld.event (H : SegHeld σ d sa h s pg pgt ga n gh tb) (hk : Kept d d
       exact ⟨hnw, fun i hi ↦ hk _ (hm i hi), ho, hgt, hap, hot,
         BytesAt.agree hby (by simpa using agE c hc)⟩
     pos := H.pos
+    caps := H.caps
     pagesPos := H.pagesPos
     consts := H.consts
     vtableOff := H.vtableOff }

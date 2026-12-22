@@ -230,7 +230,8 @@ theorem SegHeld.cell_apart (H : SegHeld σ d sa h s pg pgt ga n gh tb) {k c : Na
 table and its blocks, `TABLE`'s memory and the static groups; the segment `s'.seg` in full in the
 tables `h'`, of the same blocks and static groups; the cells the segment reads holding `s'`'s
 memory's, of the same pages and g-power table. -/
-theorem SegHeld.of_full {h' : SegHdrs} (H : SegHeld σ d sa h s pg pgt ga n gh tb) (hk : Kept d d')
+theorem SegHeld.of_full {h' : SegHdrs} (H : SegHeld σ d sa h s pg pgt ga n gh tb)
+    (hcaps : h'.x.CapsOk) (hk : Kept d d')
     (hb : h'.blocks = h.blocks) (he : emptyCtrls h' = emptyCtrls h)
     (hag : ∀ p, (InRange pgt (8 * n) p ∨ InRange ga gpowBytes p ∨
       InRegions (gh.blocks s.mem.g) p ∨ TableMem tb p ∨ ∃ c ∈ emptyCtrls h, InRange c 16 p) →
@@ -278,6 +279,7 @@ theorem SegHeld.of_full {h' : SegHdrs} (H : SegHeld σ d sa h s pg pgt ga n gh t
       exact ⟨hnw, fun i hi ↦ hk _ (hm i hi), ho, hgt, by rw [hR]; exact hap, hot,
         BytesAt.agree hby (by simpa using agE c hc)⟩
     pos := by rw [hb]; exact H.pos
+    caps := hcaps
     pagesPos := H.pagesPos
     consts := by rw [hR]; exact H.consts
     vtableOff := H.vtableOff }
@@ -341,7 +343,7 @@ theorem SegHeld.of_pages (H : SegHeld σ d sa h s pg pgt ga n gh tb) (hk : Kept 
   have full := SegFullAt.agree H agS agB agE
   have hpgt := agX (pgt, 8 * n) (.inl (by simp))
   have hga := agX (ga, gpowBytes) (.inl (by simp))
-  refine H.of_full hk rfl rfl (fun p hp ↦ ?_) (by rw [hseg]; exact full) hpages hg
+  refine H.of_full H.caps hk rfl rfl (fun p hp ↦ ?_) (by rw [hseg]; exact full) hpages hg
     fun k hk' hr ↦ hcells k hk' (by rwa [hseg] at hr)
   rcases hp with hp | hp | ⟨r, hr, hp⟩ | hp | ⟨c, hc, hp⟩
   · exact hpgt.get hp

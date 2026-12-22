@@ -417,7 +417,7 @@ theorem SegOn.cacheInsert_post (O : SegOn rt S σ sa h s pg pgt ga n gh tb m)
       ∀ b ∈ HashTable.block 16 ctrl' t'.mask, FreshIn σ m.dmem (cacheBlock h) b :=
     hmv.imp id fun hh b hb p hp ↦ (handed_byte (hh b hb) hp).1
   have held := SegHeld.swap (h' := { h with cx := ⟨ctrl', t'⟩ })
-    (s' := cacheNote s (cacheArgs m).1 (cacheArgs m).2) O hb hb'
+    (s' := cacheNote s (cacheArgs m).1 (cacheArgs m).2) O O.held.caps hb hb'
     ⟨fun b hb ↦ (hbl' b hb).2.2, block_pairwise⟩ (fun b hb ↦ block_pos hb) hfr hlive' hown
     hrt.2.2.1 hrt.2.2.2.2.2 hrt.1.2 hemp rfl full hcells fun p hp ↦ by
       rcases hp with hp | hp | hp | hp | ⟨c, hc, hp⟩
