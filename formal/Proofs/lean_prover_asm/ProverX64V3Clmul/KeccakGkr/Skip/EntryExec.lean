@@ -65,7 +65,7 @@ def slotA : Sym := .bin .add .W64 (.load 1 0 8) (.bin .shl .W64 (.reg .rax) (.li
 /-- At `b4`: the frame, the view (RBX), the closure (R15), the task's `map_reduce` closure `run`
 (its word `8`), the worker's slot's first `32` bytes. -/
 def b4S : SState :=
-  initRo [1, 2, 3] [33896, 24, 16, 24, 32] [(.rsp, .ptr 0 8), (.rbx, .ptr 1 0), (.r15, .ptr 2 0)] [] []
+  initRo [1, 2, 3, 4] [33896, 24, 16, 24, 32] [(.rsp, .ptr 0 8), (.rbx, .ptr 1 0), (.r15, .ptr 2 0)] [] []
     [(.load 2 8 8, 3, 0), (slotA, 4, 0)]
 
 /-- The frame alone. -/
