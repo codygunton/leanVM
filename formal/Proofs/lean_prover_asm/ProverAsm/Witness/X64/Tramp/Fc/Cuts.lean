@@ -164,6 +164,9 @@ def c120 : Cut2 :=
   base 120 ((.rbx, .var 25) :: swapRegs) (⟨4, 40, 8, .var 32⟩ :: slotWords) 141 rs10
     [(slotAddr, 9, 0)] [1, 2, 3, 5, 6, 7, 8, 9]
 
+/-- The edge to `c141`: the slot's base and stride, `depth`. -/
+def σ141 : List (Nat × Sym) := [(35, .load 9 0 8), (36, .load 9 8 8), (37, .load 7 0 8)]
+
 /-- The task's frame words after the slot's read: the inputs, `depth`, the slot's base and
 stride. -/
 def taskWords : List Write :=

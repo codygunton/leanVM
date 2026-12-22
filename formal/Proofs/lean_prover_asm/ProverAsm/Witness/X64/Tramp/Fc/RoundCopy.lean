@@ -63,11 +63,13 @@ def RcW (S : Nat) (F D : BitVec 64) (p : BitVec 64) : Prop :=
   InRange D 102400 p ∨ InRange (F - BitVec.ofNat 64 (S + 8)) (S + 8) p ∨ InRange (F + 256#64) 72 p
 
 /-- **After the round copy**: `D`'s 102400 bytes are `u`'s; memory changed only in `RcW`; RSP,
-RBP and R14 kept; the direction flag clear. -/
+RBP and R14 kept, the frame's word `256` R14 plus one; the direction flag clear. -/
 structure RcPost (S : Nat) (m m' : MachineData) (F u D : BitVec 64) : Prop where
   rsp : rspOf m' = F
   rbp : m'.regs.get64 .rbp = m.regs.get64 .rbp
   r14 : m'.regs.get64 .r14 = m.regs.get64 .r14
+  /-- The frame's word `256`: the next round. -/
+  f256 : WordAt m'.dmem (F + 256#64) 8 (m.regs.get64 .r14 + 1#64).toNat
   copied : ProverAsm.Witness.X64.Tramp.Copied m.dmem m'.dmem D u 102400
   same : SameOutside m.dmem m'.dmem (RcW S F D)
   kept : Kept m.dmem m'.dmem
@@ -181,6 +183,7 @@ public structure Rc1Done [Kraken.Labels] (S : Nat) (m d : MachineData) (F u D : 
   r14 : d.regs.get64 .r14 = m.regs.get64 .r14
   f320 : WordAt d.dmem (F + 320#64) 8 D.toNat
   f288 : WordAt d.dmem (F + 288#64) 8 (102400 - hOf D.toNat)
+  f256 : WordAt d.dmem (F + 256#64) 8 (m.regs.get64 .r14 + 1#64).toNat
   head : ∀ i < hOf D.toNat, d.dmem.get? (D + BitVec.ofNat 64 i) = m.dmem.get? (u + BitVec.ofNat 64 i)
   same : SameOutside m.dmem d.dmem (fun p ↦ InRange D (hOf D.toNat) p ∨
     InRange (F - BitVec.ofNat 64 (S + 8)) (S + 8) p ∨ InRange (F + 256#64) 72 p)
@@ -336,7 +339,7 @@ public theorem rc_part1 (hp : Placed code k) {S : Nat} (hcpy : MemcpySpec S) {m 
       rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
     rw [ProverAsm.Witness.X64.Lanes.and_m64, e1, e2, hOf_eq]
   refine ⟨hpc2.trans hret1, ?_, ?_, ?_, ?_, ?_, hregs .rbp rfl hrbp, hregs .r14 rfl hr14, ?_, ?_,
-    fun i hi ↦ ?_, ?_, fun p hp ↦ hk2 _ (hk1 _ hp), hdf2⟩
+    ?_, fun i hi ↦ ?_, ?_, fun p hp ↦ hk2 _ (hk1 _ hp), hdf2⟩
   · rw [hrsp2, e_rsp]; exact BitVec.sub_add_cancel F 8#64
   · rw [hr1 .rbx rfl, hm1.regs _ _ hrbx, eA]
   · rw [hr1 .r12 rfl, hm1.regs _ _ hr12]
@@ -351,6 +354,8 @@ public theorem rc_part1 (hp : Placed code k) {S : Nat} (hcpy : MemcpySpec S) {m 
     rw [eval_rtS hD hdnw, BitVec.toNat_ofNat,
       Nat.mod_eq_of_lt (show 102400 - hOf D.toNat < 2 ^ 64 by omega)] at this
     exact hw2 (by decide) this
+  · exact hw2 (by decide) (hwr (o := 256) (v := .bin .add .W64 (.reg .r14) (.lit 1))
+      (by simp [rfSize]) wR1_w264)
   · -- The destination's first bytes.
     have hDi : (D + BitVec.ofNat 64 i).toNat = D.toNat + i := by
       rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
@@ -396,6 +401,7 @@ public structure Rc2Done [Kraken.Labels] (S : Nat) (m d : MachineData) (F u D : 
   f24 : WordAt d.dmem (F + 24#64) 8 u.toNat
   f320 : WordAt d.dmem (F + 320#64) 8 D.toNat
   f288 : WordAt d.dmem (F + 288#64) 8 (102400 - hOf D.toNat)
+  f256 : WordAt d.dmem (F + 256#64) 8 (m.regs.get64 .r14 + 1#64).toNat
   head : ∀ i < hOf D.toNat + rbOf (hOf D.toNat), d.dmem.get? (D + BitVec.ofNat 64 i) =
     m.dmem.get? (u + BitVec.ofNat 64 i)
   same : SameOutside m.dmem d.dmem (RcW S F D)
@@ -563,7 +569,7 @@ public theorem rc_part2 (hp : Placed code k) {S : Nat} {m d : MachineData}
     · exact .inr (.inl h')
     · exact .inr (.inr h')
   refine ⟨hpc4, ?_, ?_, ?_, ?_, ?_, ?_, hfr (by decide) h1.f320, hfr (by decide) h1.f288,
-    fun i hi ↦ ?_, fun p hp' ↦ ?_, fun p hp' ↦ hk4 _ (by rw [hd3]; exact h1.kept _ hp'),
+    hfr (by decide) h1.f256, fun i hi ↦ ?_, fun p hp' ↦ ?_, fun p hp' ↦ hk4 _ (by rw [hd3]; exact h1.kept _ hp'),
     hdf4.trans (hm3.df.trans h1.df)⟩
   · rw [rspOf, hr4 .rsp (by decide) (by decide), hreg3' .rsp (by simp)]; exact h1.rsp
   · rw [hr4 .r13 (by decide) (by decide), hreg3' .r13 (by simp)]; exact h1.r13
@@ -764,11 +770,26 @@ public theorem rc_part3 (hp : Placed code k) {S : Nat} (hcpy : MemcpySpec S) {m 
     refine hp (.inr (.inl ?_))
     rw [inRange_iff (by rw [toNat_F8 h8]; omega), toNat_F8 h8] at hin
     rw [inRange_iff (by rw [toNat_FS hs]; omega), toNat_FS hs]; omega
-  refine ⟨hpc2.trans hret1, ⟨?_, ?_, ?_, fun i hi ↦ ?_, fun p hp' ↦ ?_,
+  refine ⟨hpc2.trans hret1, ⟨?_, ?_, ?_, ?_, fun i hi ↦ ?_, fun p hp' ↦ ?_,
     fun p hp' ↦ hk2 _ (hkm _ hp'), hdf2⟩⟩
   · rw [hrsp2, e_rsp]; exact BitVec.sub_add_cancel F 8#64
   · rw [hregs .rbp (by simp)]; exact h2.rbp
   · rw [hregs .r14 (by simp)]; exact h2.r14
+  · refine h2.f256.of_agree fun i hi ↦ ?_
+    have e : (F + 256#64 + BitVec.ofNat 64 i).toNat = F.toNat + 256 + i := by
+      rw [BitVec.toNat_add, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat]; omega
+    have n2 : ¬ (InRange (D + BitVec.ofNat 64 o) tl (F + 256#64 + BitVec.ofNat 64 i) ∨
+        InRange (F - BitVec.ofNat 64 (S + 8)) S (F + 256#64 + BitVec.ofNat 64 i)) := by
+      rintro (hin | hin)
+      · rw [inRange_iff (by rw [hDo o (by omega)]; omega), hDo o (by omega), e] at hin
+        have hfD := h.frameD
+        unfold Apart at hfD
+        rw [toNat_FS hs] at hfD
+        omega
+      · rw [inRange_iff (by rw [toNat_FS hs]; omega), toNat_FS hs, e] at hin; omega
+    have n1 : ¬ InRange (F - 8#64) 8 (F + 256#64 + BitVec.ofNat 64 i) := fun hin ↦ by
+      rw [inRange_iff (by rw [toNat_F8 h8]; omega), toNat_F8 h8, e] at hin; omega
+    rw [hso2 _ n2, hso1 _ n1]
   · by_cases hio : i < o
     · rw [hso2 _ (hnD i hio), hso1 _ fun hin ↦ by
         rw [inRange_iff (by rw [toNat_F8 h8]; omega), toNat_F8 h8, hDo i (by omega)] at hin; omega]

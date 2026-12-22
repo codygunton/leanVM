@@ -67,6 +67,35 @@ theorem w49_rsp : w49.S0.reg .rsp = some (.ptr 4 8) := by decide +kernel
 sym_walk w120 := run code (jumpTable code) cuts c120.i c120.S
 sym_walk w141 := run code (jumpTable code) cuts c141.i c141.S
 sym_walk w147 := run code (jumpTable code) cuts c147.i c147.S
+
+/-! The slot's read and the state's allocation (`w120`), `u`'s (`w141`), the check of `u`'s
+(`w147`). -/
+
+theorem w120_within : writesWithin w120.S1 [(4, 0, 8), (4, 56, 64), (4, 88, 104)] = true := by
+  decide +kernel
+theorem w120_call :
+    callOk2 σ141 [(.rax, 33)] [] c120 c141 9 w120.S1 [(4, 0, 8), (4, 56, 64), (4, 88, 104)] [] [] =
+      true := by decide +kernel
+theorem w120_cov : (c120.dirty ++ [(4, 0, 8), (4, 56, 64), (4, 88, 104)] ++ []).all
+    (covered σ141 (exOf [(.rax, 33)] []) c120 c141) = true := by decide +kernel
+theorem w120_regs : w120.S0.reg .rsp = some (.ptr 4 8) ∧ w120.S1.reg .rsp = some (.ptr 4 0) ∧
+    w120.S1.reg .rdi = some (.lit 102400) ∧ w120.S1.reg .rsi = some (.lit 1) := by decide +kernel
+
+theorem w141_within : writesWithin w141.S1 [(4, 0, 8), (4, 48, 56)] = true := by decide +kernel
+theorem w141_call :
+    callOk2 [] [(.rax, 34)] [] c141 c147 9 w141.S1 [(4, 0, 8), (4, 48, 56)] [] [] = true := by
+  decide +kernel
+theorem w141_cov : (c141.dirty ++ [(4, 0, 8), (4, 48, 56)] ++ []).all
+    (covered [] (exOf [(.rax, 34)] []) c141 c147) = true := by decide +kernel
+theorem w141_regs : w141.S0.reg .rsp = some (.ptr 4 8) ∧ w141.S1.reg .rsp = some (.ptr 4 0) ∧
+    w141.S1.reg .rdi = some (.lit 102400) ∧ w141.S1.reg .rsi = some (.lit 1) := by decide +kernel
+
+theorem w147_within : writesWithin w147.S1 [(4, 32, 40)] = true := by decide +kernel
+theorem w147_edge : edgeOkF 18 [] c147 c150 9 w147.S1 [(4, 32, 40)] = true := by decide +kernel
+theorem w147_cov : (c147.dirty ++ [(4, 32, 40)]).all (covered [] [] c147 c150) = true := by
+  decide +kernel
+theorem w147_rsp : w147.S0.reg .rsp = some (.ptr 4 8) := by decide +kernel
+
 sym_walk w653 := run code (jumpTable code) cuts c653.i c653.S
 sym_walk w694 := run code (jumpTable code) cuts c694.i c694.S
 sym_walk w696 := run code (jumpTable code) cuts c696.i c696.S

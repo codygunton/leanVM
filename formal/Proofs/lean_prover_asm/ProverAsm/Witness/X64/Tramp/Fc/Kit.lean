@@ -1,0 +1,252 @@
+module
+
+public import ProverAsm.Witness.X64.Tramp.Fc.Task
+public import ProverAsm.Witness.X64.Tramp.Run.Kit
+public import ProverAsm.Witness.X64.Tramp.Run.PadPiece
+public import ProverAsm.Witness.X64.Tramp.Run.Slice
+
+/-!
+# `from_committed`'s trampoline: facts at its cuts
+
+What the steps between the cuts from the gather on use, at a cut whose first nine regions are the
+head's (`rs9`) and whose dirty ranges are the pushes and the frame's region:
+
+- `fr_add`: the frame's offset `o` is the frame region's offset `o + 8`;
+- `regions_fixed9`: every byte of the first nine regions is fixed (`FixedByte`);
+- `Ok.dirtyIn`: the dirty ranges are on the claim's stack;
+- `Ok.sameAt`: a byte off the claim's stack, the runtime and the extent, data memory at the entry,
+  is as at the entry;
+- `Ok.rspAt`, `Ok.frameWordAt`: RSP the frame, and the frame's known words as words in memory;
+- `Ok.blockOff`: a byte of a block the trampoline allocated is no fixed byte, not the column's, not
+  the extent's.
+-/
+
+namespace ProverAsm.Witness.X64.Tramp.Fc
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
+open ProverAsm.Witness.X64.Tramp.Run (apart_of_ne knownWord wordAt_known)
+
+@[expose] public section
+
+/-- The extent's bytes. -/
+abbrev extBytes (x : Ctx) : Nat := 8 * (25 * (12800 * x.written))
+
+/-- The frame's offset `o` is the frame region's offset `o + 8`. -/
+theorem fr_add (x : Ctx) (o : Nat) :
+    x.fr - 8#64 + BitVec.ofNat 64 (o + 8) = x.fr + BitVec.ofNat 64 o := by
+  rw [BitVec.ofNat_add, BitVec.add_comm (BitVec.ofNat 64 o), ← BitVec.add_assoc,
+    BitVec.sub_add_cancel]
+
+/-- Two ranges apart share no byte. -/
+theorem not_both {a b p : BitVec 64} {n m : Nat} (hap : Apart a n b m) (ha : NoWrap a n)
+    (hb : NoWrap b m) (h1 : InRange a n p) (h2 : InRange b m p) : False := by
+  unfold InRange at h1 h2
+  unfold Apart at hap
+  unfold NoWrap at ha hb
+  rw [BitVec.toNat_sub] at h1 h2
+  have := p.isLt
+  omega
+
+/-- A region below `9` of a cut whose first nine regions are the head's is the head's. -/
+theorem regions_take9 {c : Cut2} (hc : c.rs.take 9 = rs9) {g : Nat → BitVec 64} {r : Nat}
+    {b : BitVec 64} {n : Nat} (hr : r < 9) (h : (c.regions g)[r]? = some (b, n)) :
+    (c49.regions g)[r]? = some (b, n) := by
+  rw [Cut.regions_get, ← List.getElem?_take_of_lt (j := 9) hr, hc] at h
+  rw [Cut.regions_get]
+  exact h
+
+section
+variable [Host] {k : Nat} {x : Ctx} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
+  {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+
+/-- **Every byte of the first nine regions is fixed**, at a cut whose first nine regions and labels
+are the head's, with the base ghosts' meanings. -/
+theorem regions_fixed9 (hx : Ok x) (hA : At2 k x.m0 48 x.Out H c P g st) (hc : c.rs.take 9 = rs9)
+    (hl : c.labels = labs) (hb : BaseG x g) {r : Nat} {b : BitVec 64} {n : Nat} (hr9 : r < 9)
+    (hr : (c.regions g)[r]? = some (b, n)) {i : Nat} (hi : i < n) :
+    FixedByte x (b + BitVec.ofNat 64 i) := by
+  have h4 : c.rs.take 4 = rs6.take 4 := by
+    rw [show c.rs.take 4 = (c.rs.take 9).take 4 by rw [List.take_take]; rfl, hc]; rfl
+  obtain ⟨g17, g5, g18, g19⟩ := base_ghosts hx hA h4 hl
+  obtain ⟨⟨g20, g21⟩, -, g22, g23, g24, -⟩ := hb
+  have word : ∀ q ∈ x.ws, ∀ i < 8, FixedByte x (q.1 + BitVec.ofNat 64 i) :=
+    fun q hq i hi ↦ .inr (.inl ⟨q, hq, i, hi, rfl⟩)
+  rcases regions_rs9 (c := c49) rfl (regions_take9 hc hr9 hr) with ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ |
+      ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ |
+      ⟨-, rfl, rfl⟩
+  · rw [g17]; exact hx.pushFixed hi
+  · rw [g5]; exact word _ data_mem i hi
+  · rw [g18]; exact .inr (.inr ⟨_, calloc_mem, i, hi, rfl⟩)
+  · rw [g19]; exact .inr (.inr ⟨_, free_mem, i, hi, rfl⟩)
+  · rw [g20]; exact .inl ⟨(hx.frameByte hi).2.1, (hx.frameByte hi).2.2⟩
+  · rw [g21]
+    obtain ⟨q, hq, j, hj, e⟩ := closureByte (x := x) hi
+    rw [e]; exact word q hq j hj
+  · rw [g22]; exact word _ np_mem i hi
+  · rw [g23]; exact word _ dp_mem i hi
+  · rw [g24]
+    obtain ⟨q, hq, j, hj, e⟩ := slByte (x := x) hi
+    rw [e]; exact word q hq j hj
+
+/-- **A known word's bytes are fixed**: a word of a region below `9` that fits in it. -/
+theorem wordFixed (hx : Ok x) (hA : At2 k x.m0 48 x.Out H c P g st) (hc : c.rs.take 9 = rs9)
+    (hl : c.labels = labs) (hb : BaseG x g) {w : Write} (hr9 : w.r < 9)
+    (hfit : w.off + w.n ≤ sizeAt c.toCut w.r) {d : MachineData} :
+    ∀ i < w.n, FixedByte x ((c.envAt k g d).base w.r + BitVec.ofNat 64 (w.off + i)) := by
+  intro i hi
+  obtain ⟨b, sz, hb', hsz⟩ := regions_of_sizeAt (A := c.toCut) (g := g) hfit (by omega)
+  have hb'' : (c.envAt k g d).regions[w.r]? = some (b, sz) := hb'
+  rw [Env.base_eq hb'']
+  exact regions_fixed9 hx hA hc hl hb hr9 hb' (by omega)
+
+/-- **The dirty ranges are on the claim's stack**: the pushes and the frame's region. -/
+theorem Ok.dirtyIn (hx : Ok x) (hA : At2 k x.m0 48 x.Out H c P g st) (hrs : c.rs.take 9 = rs9)
+    (hd : c.dirty = [(0, 0, 48), (4, 0, 1416)]) (h20 : g 20 = x.fr - 8#64) {d : MachineData}
+    {a : BitVec 64} (h : InLim (c.envAt k g d) c.dirty a) : scratchRet x.m0 x.S a := by
+  have g17 : g 17 = x.rsp0 - 48#64 := by
+    have := hA.fixed.base
+    simp only [Ctx.rsp0] at *
+    rw [← this]; exact (BitVec.add_sub_cancel _ _).symm
+  have reg : ∀ r < 9, ∀ b sz, (c.regions g)[r]? = some (b, sz) → b = g (rs9[r]!).1 :=
+    fun r hr b sz h ↦ by
+      rw [Cut.regions_get, ← List.getElem?_take_of_lt (j := 9) hr, hrs] at h
+      match r, hr with
+      | 0, _ | 1, _ | 2, _ | 3, _ | 4, _ | 5, _ | 6, _ | 7, _ | 8, _ =>
+        simp [rs9, rs6] at h
+        exact h.1.symm
+  obtain ⟨r, hr, b, sz, hb, h1, h2⟩ := h
+  rw [hd] at hr
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+  rcases hr with rfl | rfl
+  · have e := reg 0 (by decide) b sz hb
+    rw [e, show (rs9[0]!).1 = 17 from rfl, g17] at h1 h2
+    exact hx.pushIn (lo := 0) (hi := 48) (by decide) h1 h2
+  · have e := reg 4 (by decide) b sz hb
+    exact hx.frameIn (b := b) (by rw [e]; exact h20) (lo := 0) (hi := 1416) (by decide) h1 h2
+
+/-- **A byte off the claim's stack, the runtime and the extent**, data memory at the entry, is as at
+the entry. -/
+theorem Ok.sameAt (hx : Ok x) (hA : At2 k x.m0 48 x.Out H c P g st) (hrs : c.rs.take 9 = rs9)
+    (hd : c.dirty = [(0, 0, 48), (4, 0, 1416)]) (h20 : g 20 = x.fr - 8#64)
+    (hH : ∀ a, H g a → InRange x.ext (extBytes x) a) {p : BitVec 64}
+    (h1 : ¬ scratchRet x.m0 x.S p) (h2 : ¬ x.σ0.own p) (h3 : ¬ InRange x.ext (extBytes x) p)
+    (h4 : (x.m0.dmem.get? p).isSome) : st.data.dmem.get? p = x.m0.dmem.get? p :=
+  hA.frame p fun h ↦ by
+    rcases h with h | h | h | h
+    · exact h1 (hx.dirtyIn hA hrs hd h20 h)
+    · exact h3 (hH _ h)
+    · rcases h with h | h
+      · exact h1 (hx.outLow h)
+      · exact h2 h
+    · unfold Unm at h
+      rw [Option.isNone_iff_eq_none.mp h] at h4; cases h4
+
+/-- **A byte of the committed column is as at the entry.** -/
+theorem Ok.colSame (hx : Ok x) (hA : At2 k x.m0 48 x.Out H c P g st) (hrs : c.rs.take 9 = rs9)
+    (hd : c.dirty = [(0, 0, 48), (4, 0, 1416)]) (h20 : g 20 = x.fr - 8#64)
+    (hH : ∀ a, H g a → InRange x.ext (extBytes x) a) {j : Nat} (hj : j < 200 * x.n) :
+    st.data.dmem.get? (x.cm + BitVec.ofNat 64 j) = x.m0.dmem.get? (x.cm + BitVec.ofNat 64 j) := by
+  have hin : InRange x.cm (200 * x.n) (x.cm + BitVec.ofNat 64 j) := Run.inRange_add hj
+  have ho := hx.colOff _ hin
+  exact hx.sameAt hA hrs hd h20 hH ho.1 ho.2.1
+    (fun he ↦ not_both hx.colExt hx.colNoWrap hx.extNoWrap hin he) (hx.colMapped j hj)
+
+/-- RSP at a cut whose template has it at the frame region's offset `8`: the frame. -/
+theorem rspAt (hA : At2 k x.m0 48 x.Out H c P g st) (hrs : c.rs.take 9 = rs9)
+    (hr : c.S.reg .rsp = some (.ptr 4 8)) (h20 : g 20 = x.fr - 8#64) : rspOf st.data = x.fr := by
+  rw [show rspOf st.data = _ from hA.m.regs .rsp _ hr]
+  have hb : (c.envAt k g st.data).regions[4]? = some (g 20, 1416) := by
+    show (c.regions g)[4]? = _
+    rw [Cut.regions_get, ← List.getElem?_take_of_lt (j := 9) (by decide), hrs]; rfl
+  show (c.envAt k g st.data).base 4 + BitVec.ofInt 64 8 = _
+  rw [Env.base_eq hb, h20, show BitVec.ofInt 64 8 = 8#64 from rfl, BitVec.sub_add_cancel]
+
+/-- **A known word of the frame**, at the frame's offset `o` (the region's `o + 8`). -/
+theorem frameWordAt (hA : At2 k x.m0 48 x.Out H c P g st) (hrs : c.rs.take 9 = rs9)
+    (h20 : g 20 = x.fr - 8#64) {o : Nat} {v : Sym} (hw : (⟨4, o + 8, 8, v⟩ : Write) ∈ c.words) :
+    WordAt st.data.dmem (x.fr + BitVec.ofNat 64 o) 8 (v.eval (c.envAt k g st.data)).toNat := by
+  have h := knownWord hA hw rfl
+  have hb : (c.envAt k g st.data).regions[4]? = some (g 20, 1416) := by
+    show (c.regions g)[4]? = _
+    rw [Cut.regions_get, ← List.getElem?_take_of_lt (j := 9) (by decide), hrs]; rfl
+  rw [Env.base_eq hb, h20, fr_add] at h
+  exact h
+
+/-- **A byte of a block the trampoline allocated** (the runtime's or unmapped at the entry) is no
+fixed byte, not the column's and not the extent's. -/
+theorem Ok.blockOff (hx : Ok x) {p : BitVec 64} (hp : x.σ0.own p ∨ Unm x.m0 p) :
+    ¬ FixedByte x p ∧ ¬ InRange x.cm (200 * x.n) p ∧ ¬ InRange x.ext (extBytes x) p ∧
+      ¬ scratchRet x.m0 x.S p := by
+  have unm : ∀ {q : BitVec 64} {n : Nat}, Mapped x.m0.dmem q n → InRange q n p → ¬ Unm x.m0 p :=
+    fun hm hin hu ↦ by
+      obtain ⟨j, hj, e⟩ := Tramp.eq_add_of_inRange hin
+      unfold Unm at hu
+      have := hm j hj
+      rw [← e, Option.isNone_iff_eq_none.mp hu] at this; cases this
+  refine ⟨fun hf ↦ ?_, fun hc ↦ ?_, fun he ↦ ?_, fun hs ↦ ?_⟩
+  · have := hx.fixed_off hf
+    rcases hp with h | h
+    · exact this.1 h
+    · exact this.2.1 h
+  · rcases hp with h | h
+    · exact (hx.colOff p hc).2.1 h
+    · exact unm hx.colMapped hc h
+  · rcases hp with h | h
+    · exact (hx.extOff p he).2.1 h
+    · exact unm hx.extMapped he h
+  · rcases hp with h | h
+    · exact (hx.stackOff hs).1 h
+    · exact (hx.stackOff hs).2.1 h
+
+/-- **A byte a walk wrote in the frame's region** is on the claim's stack. -/
+theorem Ok.limIn (hx : Ok x) (hrs : c.rs.take 9 = rs9) (h20 : g 20 = x.fr - 8#64) {d : MachineData}
+    {l : List (Nat × Nat × Nat)} (hl : ∀ q ∈ l, q.1 = 4 ∧ q.2.2 ≤ 1416) {a : BitVec 64}
+    (h : InLim (c.envAt k g d) l a) : scratchRet x.m0 x.S a := by
+  obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
+  obtain ⟨h4, hhi⟩ := hl q hq
+  rw [h4] at hb
+  have hb4 : (c.envAt k g d).regions[4]? = some (g 20, 1416) := by
+    show (c.regions g)[4]? = _
+    rw [Cut.regions_get, ← List.getElem?_take_of_lt (j := 9) (by decide), hrs]; rfl
+  rw [hb4] at hb
+  cases hb
+  exact hx.frameIn (b := g 20) h20 hhi h1 h2
+
+/-- **A walk's leaf at a call of a stop entry**, RSP the frame: the machine reaches the stop entry. -/
+theorem stopLeaf (hp : Placed ProverX64V3Clmul.KeccakGkr.WitnessWitnessClosure0.code k) (hx : Ok x)
+    (hA : At2 k x.m0 48 x.Out H c P g st) (hrs : c.rs.take 9 = rs9) (h20 : g 20 = x.fr - 8#64)
+    {S : SState} {st1 : MachineState} (hm : Match (c.envAt k g st.data) S st1.data)
+    (hr : S.reg .rsp = some (.ptr 4 8)) {i : Nat} (hi : i ∈ stopSites)
+    (hpc : st1.pc = Host.addrOf (k + i)) : Eventually (step1 Host.exe) AtStop st1 := by
+  have hb4 : (c.envAt k g st.data).regions[4]? = some (g 20, 1416) := by
+    show (c.regions g)[4]? = _
+    rw [Cut.regions_get, ← List.getElem?_take_of_lt (j := 9) (by decide), hrs]; rfl
+  have hrsp : rspOf st1.data = x.fr := by
+    rw [show rspOf st1.data = _ from hm.regs .rsp _ hr]
+    show (c.envAt k g st.data).base 4 + BitVec.ofInt 64 8 = _
+    rw [Env.base_eq hb4, h20, show BitVec.ofInt 64 8 = 8#64 from rfl, BitVec.sub_add_cancel]
+  have hk := hm.kept_ro hA.wf
+  obtain ⟨d1, pc1⟩ := st1
+  simp only at hpc hrsp hk
+  subst hpc
+  have hnw := hx.frameNoWrap
+  refine stop_at hp hi (m := d1) ?_ ?_
+  · rw [hrsp]
+    exact fun j hj ↦ hk _ (hA.kept _ (hx.stackMapped (hx.frameByte (i := j) (by omega)).2.1))
+  · rw [hrsp]
+    unfold NoWrap at hnw ⊢
+    omega
+
+/-- A byte of a block the trampoline allocated, as `RtNow` has it. -/
+theorem rtNow_block {bs : List (BitVec 64 × Nat)} {d : DataMem} (h : x.RtNow bs d)
+    {b : BitVec 64 × Nat} (hb : b ∈ bs) {p : BitVec 64} (hp : InRange b.1 b.2 p) :
+    x.σ0.own p ∨ Unm x.m0 p := by
+  obtain ⟨-, -, -, -, -, hborn⟩ := h
+  obtain ⟨j, hj, e⟩ := Tramp.eq_add_of_inRange hp
+  rw [e]; exact hborn b hb j hj
+
+end
+
+end
+
+end ProverAsm.Witness.X64.Tramp.Fc
