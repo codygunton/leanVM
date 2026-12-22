@@ -126,12 +126,12 @@ theorem apart_of_outside {a b : BitVec 64} {n n' : Nat} (hn : 0 < n) (hn' : 0 < 
   apart_of_bytes hn hn' fun i hi hin ↦
     h i hi (by rwa [ProverX64V3Clmul.Runtime.inRange_iff han] at hin)
 
-/-- **A byte off the call's frame**: a byte neither of the call's stack (`scratchRet`) nor of its 16
-bytes of stack arguments is outside the `S` bytes below RSP to 24 above. -/
+/-- **A byte off the call's frame**: a byte neither of the call's stack (`scratchRet`) nor of its
+first stack argument is outside the `S` bytes below RSP to 16 above. -/
 theorem off_frame {m : MachineData} {S : Nat} (hst : StackOk m S)
     (h24 : (rspOf m).toNat + 24 ≤ 2 ^ 64) {p : BitVec 64} (h1 : ¬ scratchRet m S p)
-    (h2 : ¬ InRange (rspOf m + 8#64) 16 p) :
-    ¬ ((rspOf m).toNat - S ≤ p.toNat ∧ p.toNat < (rspOf m).toNat + 24) := by
+    (h2 : ¬ InRange (rspOf m + 8#64) 8 p) :
+    ¬ ((rspOf m).toNat - S ≤ p.toNat ∧ p.toNat < (rspOf m).toNat + 16) := by
   rintro ⟨hlo, hhi⟩
   by_cases h : p.toNat < (rspOf m).toNat + 8
   · exact h1 (by rw [KeccakGkr.scratchRet_iff hst.1 hst.2.1]; omega)
@@ -162,12 +162,12 @@ theorem frame_mapped {m0 : MachineData} {S F v : Nat} (hst : StackOk m0 S) (hF :
         addN (a := rspOf m0 - BitVec.ofNat 64 F) (by omega), hb]
       omega] at this
 
-/-- **A byte the call reads off the frame**: neither of the call's stack nor of the stack arguments,
-it is outside the frame `F` below RSP with the callee's `S'` bytes below it, to the first stack
-argument. -/
+/-- **A byte the call reads off the frame**: neither of the call's stack nor of the first stack
+argument, it is outside the frame `F` below RSP with the callee's `S'` bytes below it, to the first
+stack argument. -/
 theorem read_offF {m0 : MachineData} {S S' F : Nat} (hst : StackOk m0 S)
     (htop24 : (rspOf m0).toNat + 24 ≤ 2 ^ 64) (hFS : F + S' ≤ S) {p : BitVec 64}
-    (h1 : ¬ scratchRet m0 S p) (h2 : ¬ InRange (rspOf m0 + 8#64) 16 p) :
+    (h1 : ¬ scratchRet m0 S p) (h2 : ¬ InRange (rspOf m0 + 8#64) 8 p) :
     ¬ ((rspOf m0 - BitVec.ofNat 64 F).toNat - S' ≤ p.toNat ∧
       p.toNat < (rspOf m0 - BitVec.ofNat 64 F).toNat + (F + 16)) := by
   have := off_frame hst htop24 h1 h2

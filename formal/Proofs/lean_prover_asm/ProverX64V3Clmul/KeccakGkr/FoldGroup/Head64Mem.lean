@@ -64,22 +64,9 @@ theorem frame64_not_data {m0 : MachineData} {S : Nat} (hst : StackOk m0 S) (hS :
   · refine hrd p hd ?_
     rw [KeccakGkr.scratchRet_iff hrspS hst.2.1]
     omega
-  · refine hargD p (.inl ?_) hd
+  · refine hargD p (.inl (show InRange _ 16 _ from ?_)) hd
     rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hR8]; omega), hR8]
     omega
-
-/-- The `BitFold`'s words `32` to `56` are mapped. -/
-theorem bitFold_mapped {d : DataMem} {f : BitVec 64} {a b c : Nat} (h32 : UsizeAt d (off f 32) a)
-    (h40 : UsizeAt d (off f 40) b) (h48 : UsizeAt d (off f 48) c) :
-    Mapped d (f + 32#64) 24 := fun i hi ↦ by
-  rcases (show i < 8 ∨ (8 ≤ i ∧ i < 16) ∨ 16 ≤ i by omega) with h' | h' | h'
-  · exact UsizeAt.mapped h32 i h'
-  · have := UsizeAt.mapped h40 (i - 8) (by omega)
-    rwa [show off f 40 + BitVec.ofNat 64 (i - 8) = f + 32#64 + BitVec.ofNat 64 i by
-      simp only [off]; bv_omega] at this
-  · have := UsizeAt.mapped h48 (i - 16) (by omega)
-    rwa [show off f 48 + BitVec.ofNat 64 (i - 16) = f + 32#64 + BitVec.ofNat 64 i by
-      simp only [off]; bv_omega] at this
 
 variable [Host] {k S S' : Nat} {ws : List E} {cs : List K} {n : Nat} {slots : List Nat}
   {start : Nat} {out : BitVec 64} {m0 : MachineData}
@@ -93,7 +80,7 @@ theorem stepM64 (hp : Placed C64 k) (hdk : DfKept) (hS : frame 64 + S' ≤ S) (h
   obtain ⟨nib, hst, hdf, hwsl, hbf, hks, hrdx, hrcx, hargs, hslot, hmask, hgot, hgotN, houtM,
     houtN, houtAp, hrd, hargD, houtS⟩ := id h.pre
   obtain ⟨hlen, htop24, hr9, hnw, hsl, hstart, hout⟩ := hargs
-  obtain ⟨h32, h40, h48, hfN, hnibN, hnib⟩ := hbf
+  obtain ⟨h32, h40, h48, hfN, hnibN, hnib⟩ := id hbf
   have hS8 := frame64_le hS
   have hS58 := h.frameLe
   have hrspS : S ≤ (rspOf m0).toNat := hst.1
@@ -111,7 +98,7 @@ theorem stepM64 (hp : Placed C64 k) (hdk : DfKept) (hS : frame 64 + S' ≤ S) (h
   let env : Env := { Env.ofMachine st.data [(base64 m0, 5848), (f + 32#64, 24),
       (gotAddr "memset", 8)] (fun _ ↦ 0) (Host.addrOf (k + 283)).toBitVec with roRegions := [1, 2] }
   have hfrM : Mapped m0.dmem (base64 m0) 5848 := frame64_mapped hst hS58 hstart hout
-  have hbfM : Mapped m0.dmem (f + 32#64) 24 := bitFold_mapped h32 h40 h48
+  have hbfM : Mapped m0.dmem (f + 32#64) 24 := hbf.mapped
   have hBN : NoWrap (base64 m0) 5848 := by unfold NoWrap; omega
   have hwf : env.WFRo := by
     have hN1 : NoWrap (f + 32#64) 24 := by

@@ -13,7 +13,7 @@ public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.FoldGroup64
 /-!
 # `open::fold_group::<N>`'s contract (x86-64)
 
-`fold_group::<CHUNKS>(fold, committed, n, slots, start, out)` (`keccak_gkr/src/open.rs:105`), for
+`keccak_gkr`'s `open::fold_group::<CHUNKS>(fold, committed, n, slots, start, out)`, for
 `CHUNKS = N` one of `8`, `16`, `32`, `64`, ingested as `ProverX64V3Clmul.KeccakGkr.FoldGroup<N>`.
 It takes the `N / 8` slots' 64 words from `start` (`committed[slot * n + start..][..64]`), turns
 each into eight byte columns (`byte_columns`, a byte transpose), and folds the columns with the
@@ -89,9 +89,11 @@ def FoldArgs (N : Nat) (slots : List Nat) (start : Nat) (out : BitVec 64) (m : M
       (∀ i < slots.length, UsizeAt m.dmem (off (reg m .r8) (8 * i)) (slots.getD i 0)) ∧
       (reg m .r9).toNat = start ∧ WordAt m.dmem (rspOf m + 8#64) 8 out.toNat
 
-/-- The bytes the arguments occupy in memory: the stack arguments and the slots' array. -/
+/-- The bytes the arguments occupy in memory: the stack arguments (`start` and `out` for `N = 64`,
+`out` for the others) and the slots' array. -/
 def ArgsFp (N : Nat) (m : MachineData) (p : BitVec 64) : Prop :=
-  InRange (rspOf m + 8#64) 16 p ∨ (N ≠ 8 ∧ InRange (reg m .r8) (8 * (N / 8)) p)
+  InRange (rspOf m + 8#64) (if N = 64 then 16 else 8) p ∨
+    (N ≠ 8 ∧ InRange (reg m .r8) (8 * (N / 8)) p)
 
 /-- **The `BitFold` at `f`** for the weights `ws`: its nibble entries' address `nib` at `32`, their
 count `24 N` at `40`, `N` at `48`; byte `i` of table `h` of entry `e` at `nib + 64 e + 32 h + i`, as

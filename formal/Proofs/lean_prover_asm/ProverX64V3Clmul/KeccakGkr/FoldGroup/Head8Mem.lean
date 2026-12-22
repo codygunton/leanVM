@@ -104,7 +104,7 @@ theorem stepB (hp : Placed C8 k) (hdk : DfKept) (hS : frame 8 + S' ≤ S) (hset 
     · refine (hrd p (.inl hd)).1 ?_
       rw [KeccakGkr.scratchRet_iff hrspS hst.2.1]
       omega
-    · refine hargD p (.inl ?_) hd
+    · refine hargD p (.inl (show InRange _ 8 _ from ?_)) hd
       rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hR8]; omega), hR8]
       omega
   have hdat : ∀ p, DataFp 8 f nib cp cs.length p → st.data.dmem.get? p = m0.dmem.get? p :=

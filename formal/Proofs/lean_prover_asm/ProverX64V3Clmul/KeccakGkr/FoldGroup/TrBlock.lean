@@ -72,17 +72,17 @@ end
 
 public section
 
-/-- In writes of 8 aligned bytes, the write at byte `8 rr + b` is the one at `8 rr`. -/
-theorem findWrite_aligned {rr b : Nat} (hb : b < 8) : ∀ {ws : List Write},
-    (∀ w ∈ ws, w.r = 0 ∧ w.n = 8 ∧ w.off % 8 = 0) →
-    findWrite 0 (8 * rr + b) ws = (findWrite 0 (8 * rr) ws).map fun p ↦ (p.1, p.2 + b)
+/-- In writes of 8 aligned bytes in region `r`, the write at byte `8 q + b` is the one at `8 q`. -/
+theorem findWrite_aligned {r q b : Nat} (hb : b < 8) : ∀ {ws : List Write},
+    (∀ w ∈ ws, w.r = r ∧ w.n = 8 ∧ w.off % 8 = 0) →
+    findWrite r (8 * q + b) ws = (findWrite r (8 * q) ws).map fun p ↦ (p.1, p.2 + b)
   | [], _ => rfl
   | w :: ws, hws => by
     obtain ⟨hr, hn, ho⟩ := hws w List.mem_cons_self
     rw [findWrite_cons, findWrite_cons]
-    by_cases hc : w.off ≤ 8 * rr ∧ 8 * rr < w.off + w.n
+    by_cases hc : w.off ≤ 8 * q ∧ 8 * q < w.off + w.n
     · rw [ite_eq_left ⟨hr, by omega, by omega⟩, ite_eq_left ⟨hr, hc⟩]
-      show some (w.v, 8 * rr + b - w.off) = some (w.v, 8 * rr - w.off + b)
+      show some (w.v, 8 * q + b - w.off) = some (w.v, 8 * q - w.off + b)
       congr 2
       omega
     · rw [ite_eq_right (fun h ↦ hc ⟨by omega, by omega⟩), ite_eq_right (fun h ↦ hc h.2),

@@ -64,22 +64,6 @@ theorem f192Ok_spec {blk : List Directive} {fOff : Nat} {outR : Reg64} {lbl : La
         exact ⟨v, hv, by simpa using this⟩
       · cases this
 
-/-- In writes of 8 aligned bytes in region `r`, the write at byte `8 q + b` is the one at `8 q`. -/
-theorem findWrite_aligned' {r q b : Nat} (hb : b < 8) : ∀ {ws : List Write},
-    (∀ w ∈ ws, w.r = r ∧ w.n = 8 ∧ w.off % 8 = 0) →
-    findWrite r (8 * q + b) ws = (findWrite r (8 * q) ws).map fun p ↦ (p.1, p.2 + b)
-  | [], _ => rfl
-  | w :: ws, hws => by
-    obtain ⟨hr, hn, ho⟩ := hws w List.mem_cons_self
-    rw [findWrite_cons, findWrite_cons]
-    by_cases hc : w.off ≤ 8 * q ∧ 8 * q < w.off + w.n
-    · rw [ite_eq_left ⟨hr, by omega, by omega⟩, ite_eq_left ⟨hr, hc⟩]
-      show some (w.v, 8 * q + b - w.off) = some (w.v, 8 * q - w.off + b)
-      congr 2
-      omega
-    · rw [ite_eq_right (fun h ↦ hc ⟨by omega, by omega⟩), ite_eq_right (fun h ↦ hc h.2),
-        findWrite_aligned' hb fun w hw ↦ hws w (List.mem_cons_of_mem _ hw)]
-
 end
 
 public section
@@ -159,7 +143,7 @@ theorem f192_iter {blk : List Directive} {off fOff : Nat} {outR : Reg64} {lbl : 
         rw [ho, BitVec.ofNat_toNat, BitVec.setWidth_eq]; bv_omega
       obtain ⟨v, hv, hq⟩ := hf (o / 8) (by omega)
       rw [ha, hm'.mem 1 _ 96 rfl o hin, memByte, show o = 8 * (o / 8) + o % 8 by omega,
-        findWrite_aligned' (Nat.mod_lt _ (by decide)) hwW, hv]
+        findWrite_aligned (Nat.mod_lt _ (by decide)) hwW, hv]
       simp only [Option.map_some, Nat.zero_add]
       congr 1
       rw [← eval_qnorm (env := env) v, hq]

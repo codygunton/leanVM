@@ -12,9 +12,9 @@ The proof of each instance has two halves, which meet at one cut, the head of th
 - from the entry to the cut (`FoldGroup.Head`): the prologue, each slot's 64 words turned into
   eight byte columns on the stack (`byte_columns`), the `BitFold` checks, the `memset` of the
   words' buffer, the mask broadcast;
-- from the cut to the return (`FoldGroup.Tail`, agent FoldCols): `fold_columns` inlined (the
-  limbs' and halves' column loops, the transposes and stores into the words' buffer), then the
-  `F192`s assembled into `out`, the epilogue.
+- from the cut to the return (`FoldGroup.Tail`): `fold_columns` inlined (the limbs' and halves'
+  column loops, the transposes and stores into the words' buffer), then the `F192`s assembled into
+  `out`, the epilogue.
 
 `ColsAt`: the machine at the cut. The frame's base `F` is RSP there, `frameBytes N` below the
 entry's RSP: the columns at `F + colsOff N` (column `j`'s 64 bytes from `F + colsOff N + 64 j`,
@@ -126,8 +126,7 @@ structure ColsAt [Host] (N k S : Nat) (ws : List E) (cs : List K) (n : Nat) (slo
   mapped : Kept m0.dmem st.data.dmem
   df : st.data.df = false
 
-/-- **The tail's statement** (FoldCols): from the cut, the machine returns as the contract asks, or
-stops. -/
+/-- **The tail's statement**: from the cut, the machine returns as the contract asks, or stops. -/
 def TailSpec [Host] (N k S : Nat) : Prop :=
   ∀ ws cs n slots start out nib m0 st, ColsAt N k S ws cs n slots start out nib m0 st →
     Eventually (step1 Host.exe) (fun st' ↦

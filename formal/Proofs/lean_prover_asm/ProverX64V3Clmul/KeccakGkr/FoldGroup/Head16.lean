@@ -97,7 +97,7 @@ theorem frame_facts {S S' : Nat} (hS : frame 16 + S' ≤ S) {ws : List E} {cs : 
 /-- A byte the call reads and not of the arguments is off the frame and the stack arguments. -/
 theorem read_off {S S' : Nat} {m0 : MachineData} (hst : StackOk m0 S)
     (htop24 : (rspOf m0).toNat + 24 ≤ 2 ^ 64) (hS16 : 2784 + S' ≤ S) {p : BitVec 64}
-    (h1 : ¬ scratchRet m0 S p) (h2 : ¬ InRange (rspOf m0 + 8#64) 16 p) :
+    (h1 : ¬ scratchRet m0 S p) (h2 : ¬ InRange (rspOf m0 + 8#64) 8 p) :
     ¬ ((base m0).toNat - S' ≤ p.toNat ∧ p.toNat < (base m0).toNat + 2800) :=
   read_offF hst htop24 hS16 h1 h2
 
