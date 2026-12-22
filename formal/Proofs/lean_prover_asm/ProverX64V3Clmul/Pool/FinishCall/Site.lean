@@ -88,7 +88,8 @@ section
 variable [Host]
 
 /-- **At `drain`'s call for the fixups' job**: `drain(p)` with the return address directive `3776`,
-RSP the return slot, what `finishFixups_site_env` takes (`FixupsPre`), the lock's address in the
+RSP the return slot, R13 `0`, the `Pool` as the join reads it (`JoinAt`), what
+`finishFixups_site_env` takes (`FixupsPre`), the lock's address in the
 frame at `80`; memory kept from the cut's `d0`, changed only in the stack, `IN_TASK` and the pool's
 memory. -/
 def FixDrain (k S Sd : Nat) (rt : Runtime) (σ : RtState) (R it cell base : BitVec 64) (L T w0 : Nat)
@@ -96,8 +97,8 @@ def FixDrain (k S Sd : Nat) (rt : Runtime) (σ : RtState) (R it cell base : BitV
     (fx : Nat → List (BitVec 64 × Nat)) (sb : BitVec 64 → Prop) (p wp : BitVec 64) (d0 : DataMem)
     (st : MachineState) : Prop :=
   st.pc = Kraken.label! drainLabel ∧ retOf st.data = Host.addrOf (k + 3776) ∧
-    reg st.data .rsp = R - 8#64 ∧ reg st.data .rdi = p ∧
-    FixupsPre Sd T fixVtA cell w0 rt σ tbs off lines fx (fixLayout R base L T sb) st.data ∧
+    reg st.data .rsp = R - 8#64 ∧ reg st.data .rdi = p ∧ reg st.data .r13 = 0#64 ∧
+    JoinAt p st.data.dmem ∧ FixupsPre Sd T fixVtA cell w0 rt σ tbs off lines fx (fixLayout R base L T sb) st.data ∧
     WordAt st.data.dmem (R + 80#64) 8 (p + BitVec.ofNat 64 poolDispatchLock).toNat ∧
     Kept d0 st.data.dmem ∧ SameOutside d0 st.data.dmem (fun q ↦ stk R S q ∨ InRange it 1 q ∨ PoolMem p wp T d0 q)
 
@@ -291,7 +292,6 @@ theorem fixups_site {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {rt : Run
   set d0 := st.data.dmem with hd0
   have hF := h.frame
   have hpub := h.pub
-  have hT1 := (TopologyAt.counts hpub.topo).2.2.2.2
   have hT32 := h.head.T32
   have hL63 := h.head.L63
   have hw0 := chunkW_pos L T
@@ -357,7 +357,7 @@ theorem fixups_site {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {rt : Run
   set m := st2.data.dmem with hm
   rcases h2 with ⟨p, wp, ⟨hpp, hppOff, hppFar⟩, hc⟩ | ⟨hlt, hi⟩
   · -- `drain`'s call.
-    obtain ⟨hpc2, hret2, hrsp2, hrdi2, hpre2, hrt2, hla2, hk2, hs2⟩ := hc
+    obtain ⟨hpc2, hret2, hrsp2, hrdi2, hr132, hjoin2, hpre2, hrt2, hla2, hk2, hs2⟩ := hc
     obtain ⟨hagP, hiff, hppH⟩ := hpoolH p wp hpp
     have hW : ∀ q, pubW R Sw p wp T dH q → stk R S q ∨ PoolMem p wp T d0 q := by
       intro q hq
@@ -382,7 +382,7 @@ theorem fixups_site {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {rt : Run
       · exact hpp.lowPool q ((hiff q).mp hw.poolMem) (hchainS q hq)
       · have := wakeSt_lt hF h.sw hw
         omega
-    refine .done _ (.inr (.inl ⟨p, wp, hpc2, hret2, hrsp2, hrdi2,
+    refine .done _ (.inr (.inl ⟨p, wp, hpc2, hret2, hrsp2, hrdi2, hr132, hjoin2,
       ⟨hpre2, fixupsInv_at h (ho.env sb) hkm (fun q hq ↦ hsm q fun hc ↦ ?_) hchain, hrt2,
         TlsScratch.of_off h.tls hkm hsm fun q hq ↦
           hq.elim (fun hs ↦ hCoff q (.inl hs)) fun hq ↦ hq.elim (fun hi ↦ hCoff q (.inr hi)) (hppOff q),

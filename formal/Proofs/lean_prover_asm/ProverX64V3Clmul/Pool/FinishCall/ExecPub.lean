@@ -161,6 +161,10 @@ theorem pL_S4 : pL.S4.reg .rsp = some (.ptr 0 8) ∧ pL.S4.reg .rbp = some (.loa
     keepsAll pL.S4 [.rdx, .rsi, .rdi, .r8, .r9, .r10, .r11, .r12, .r14, .r15] = true := by
   heavy_decide
 
+/-- R13 the dispatch lock's "was panicking" flag, `0`. -/
+theorem pL_r13 : pL.S4.reg .r13 = some (.lit 0) := by
+  heavy_decide
+
 /-- The job's writes: the frame (its word at `80`) and the pool. -/
 theorem pL_W : ProverX64V3Clmul.Trace.writesIn [0, 3] pL.S4 = true := by
   heavy_decide

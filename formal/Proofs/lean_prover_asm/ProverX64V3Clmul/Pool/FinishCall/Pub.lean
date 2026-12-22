@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Pool.FinishCall.ExecPub
 public import ProverX64V3Clmul.Pool.FinishCall.Head
+public import ProverX64V3Clmul.Runtime.Join
 
 /-!
 # The fixups' job's publication in `segments::run`: the head and the lock (x86-64)
@@ -221,8 +222,10 @@ def JobWords (p data : BitVec 64) (n : Nat) (d : DataMem) : Prop :=
     WordAt d (p + BitVec.ofNat 64 (poolJob + 16)) 8 n ∧ WordAt d (p + BitVec.ofNat 64 poolCounter) 8 0
 
 /-- What the lock leaves, from memory `d`: RSP `R`, the direction flag clear, RBP the pool, RBX
-`24 T`; memory kept and changed only in the frame's word at `80` (the lock's address, now there) and
-the pool, where the job's words are; the workers' array's address. -/
+`24 T`, R13 the lock's "was panicking" flag `0`; memory kept and changed only in the frame's word at
+`80` (the lock's address, now there) and the pool, there only at the publication's offsets
+(`PubOff`), where the job's words are, `entry` and `exited` `0` and the lock taken; the workers'
+array's address. -/
 structure LockOut (R p wp : BitVec 64) (T n : Nat) (d : DataMem) (m : MachineData) : Prop where
   rsp : reg m .rsp = R
   df : m.df = false
@@ -233,6 +236,12 @@ structure LockOut (R p wp : BitVec 64) (T n : Nat) (d : DataMem) (m : MachineDat
   job : JobWords p (R + 704#64) n m.dmem
   lockAddr : WordAt m.dmem (R + 80#64) 8 (p + BitVec.ofNat 64 poolDispatchLock).toNat
   workers : WordAt m.dmem (p + BitVec.ofNat 64 poolWorkers) 8 wp.toNat
+  r13 : reg m .r13 = 0#64
+  entry : WordAt m.dmem (p + BitVec.ofNat 64 poolEntry) 8 0
+  exited : WordAt m.dmem (p + BitVec.ofNat 64 poolExited) 8 0
+  lock : WordAt m.dmem (p + BitVec.ofNat 64 poolDispatchLock) 4 1
+  poolKeep : ∀ i < poolBytes, ¬ PubOff i →
+    m.dmem.get? (p + BitVec.ofNat 64 i) = d.get? (p + BitVec.ofNat 64 i)
 
 end
 
@@ -444,7 +453,12 @@ theorem pub_lock {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {rt : Runtim
     refine .done _ ⟨hpc', (hm'.regs .rsp _ hs4).trans (rsp8 R), hm'.df.trans hdf,
       (hm'.regs .rbp _ hbp4).trans hLp, (hm'.regs .rbx _ hbx4).trans e24,
       fun q hq ↦ hm'.kept_ro hwf q hq,
-      fun q hq ↦ hsame q (fun h ↦ hq (.inl h)) fun h ↦ hq (.inr h), ⟨?_, ?_, ?_, ?_⟩, ?_, ?_⟩
+      fun q hq ↦ hsame q (fun h ↦ hq (.inl h)) fun h ↦ hq (.inr h), ⟨?_, ?_, ?_, ?_⟩, ?_, ?_,
+      hm'.regs .r13 _ pL_r13, hpw (o := 256) (v := .lit 0) (by decide) (by rw [hmem4]; decide),
+      hpw (o := 384) (v := .lit 0) (by decide) (by rw [hmem4]; decide),
+      ProverX64V3Clmul.Pool.Fixups.wordAt_of_write hm' hb3 (off := 536) (n := 4) (by decide)
+        (wroteAt_get (v := .lit 1) (by rw [hmem4]; decide)) rfl (by decide) (by decide),
+      fun i hi hP ↦ ?_⟩
     · have := hpw (o := 512) (v := .ptr 0 712) (by decide) (by rw [hmem4]; decide)
       rwa [show (Sym.ptr 0 712).eval env = R + 704#64 by
         show R - 8#64 + BitVec.ofInt 64 712 = R + 704#64
@@ -462,6 +476,15 @@ theorem pub_lock {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {rt : Runtim
         rw [hLp, add_apply, poolDispatchLock]] at hla
     · exact wordAt_untouched hm' hb3 (o := poolWorkers) (by decide) (by rw [hmem4]; decide)
         (PoolAt.workers hpa).1
+    · -- The pool's other bytes: the job's writes are at the publication's offsets.
+      have hw3 : ∀ w ∈ pL.S4.mem, w.r = 3 → w.off + w.n ≤ 8 ∨ (128 ≤ w.off ∧ w.off + w.n ≤ 136) ∨
+          (256 ≤ w.off ∧ w.off + w.n ≤ 264) ∨ (384 ≤ w.off ∧ w.off + w.n ≤ 392) ∨
+          (512 ≤ w.off ∧ w.off + w.n ≤ 540) := by
+        rw [hmem4]; decide
+      have := hm'.mem 3 p poolBytes hb3 i hi
+      unfold memByte at this
+      rw [findWrite_none fun w hw hr ↦ by have := hw3 w hw hr; unfold PubOff at hP; omega] at this
+      exact this
   · rintro st' ⟨-, ⟨hc1, -⟩, -⟩
     rw [c_many] at hc1
     simp only [Bool.not_eq_false', decide_eq_true_eq] at hc1
