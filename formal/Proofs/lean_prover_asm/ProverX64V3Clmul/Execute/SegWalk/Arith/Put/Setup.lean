@@ -33,7 +33,7 @@ open ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.SegmentsSegment (code)
 open ProverX64V3Clmul.Execute.SegWalk.FrameAddress (Out NoH known_of_wordAt toNat_ofNat_of_wordAt
-  out_frame out_seg frameW)
+  out_frame out_seg)
 open ProverAsm.Model.Segments (SegMem)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Execute (Cell)
@@ -257,7 +257,7 @@ theorem gE_base (H : PPre X) : Gh X (gE X) where
   pgt := rfl
   n := rfl
 
-theorem gE_fixed (H : PPre X) : Fixed X.m 8 (gE X) where
+theorem gE_fixed : Fixed X.m 8 (gE X) where
   regs r := by
     have : r.idx < 18 := by cases r <;> decide
     simp only [gE, this, ↓reduceIte]
@@ -298,13 +298,28 @@ theorem wf_rs (H : PPre X) {B : Cut2} (hrs : B.rs = rs) {g : Nat → BitVec 64} 
 16-aligned. -/
 theorem bounds_ok (hal : X.c.R.toNat % 16 = 0) {env : Env} (hb : env.base 0 = X.c.R - 8#64) :
     ∀ q ∈ frameAligned, (q.1.eval env).toNat < q.2 := by
+  -- `R + o` is 16-aligned for `o` a multiple of 16: `2^64` is one.
+  have al : ∀ o : Nat, o % 16 = 0 → (X.c.R + BitVec.ofNat 64 o).toNat % 2 ^ 4 = 0 := by
+    intro o ho
+    rw [BitVec.toNat_add, BitVec.toNat_ofNat,
+      Nat.mod_mod_of_dvd _ (show 2 ^ 4 ∣ 2 ^ 64 from Nat.pow_dvd_pow 2 (by decide)),
+      Nat.add_mod, Nat.mod_mod_of_dvd _ (show 2 ^ 4 ∣ 2 ^ 64 from Nat.pow_dvd_pow 2 (by decide))]
+    omega
   intro q hq
   simp only [frameAligned, List.mem_cons, List.not_mem_nil, or_false] at hq
-  rcases hq with rfl | rfl <;>
+  rcases hq with rfl | rfl
   · simp only [alignFactAt, Sym.eval, BinOp.apply, low_W64, ext_W64, hb, BitVec.toNat_and]
-    rw [show (BitVec.ofNat 64 (16 - 1)).toNat = 2 ^ 4 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
-    simp only [BitVec.toNat_add, BitVec.toNat_sub, BitVec.toNat_ofInt]
-    omega
+    rw [show (BitVec.ofNat 64 (16 - 1)).toNat = 2 ^ 4 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod,
+      show X.c.R - 8#64 + BitVec.ofInt 64 40 = X.c.R + BitVec.ofNat 64 32 by
+        rw [show BitVec.ofInt 64 40 = 8#64 + BitVec.ofNat 64 32 from rfl]; ring,
+      al 32 rfl]
+    decide
+  · simp only [alignFactAt, Sym.eval, BinOp.apply, low_W64, ext_W64, hb, BitVec.toNat_and]
+    rw [show (BitVec.ofNat 64 (16 - 1)).toNat = 2 ^ 4 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod,
+      show X.c.R - 8#64 + BitVec.ofInt 64 2056 = X.c.R + BitVec.ofNat 64 2048 by
+        rw [show BitVec.ofInt 64 2056 = 8#64 + BitVec.ofNat 64 2048 from rfl]; ring,
+      al 2048 rfl]
+    decide
 
 /-- **The machine at its own state is stepped to itself.** -/
 theorem stepped_refl (H : PPre X) : Stepped X X.s (fun _ ↦ True) X.m :=
@@ -315,7 +330,6 @@ theorem stepped_refl (H : PPre X) : Stepped X X.s (fun _ ↦ True) X.m :=
 /-- **The entry's state matches the cut `entry`.** -/
 theorem entry_match (H : PPre X) : Match (entry.envAt k (gE X) X.m) entry.S X.m := by
   have hg := gE_base H
-  have hfx := gE_fixed H
   have M := H.put
   have hS := H.on.held.full
   obtain ⟨b0, b1⟩ := base_rs (k := k) (B := entry) (rest := []) rfl (g := gE X) (d := X.m)
@@ -343,16 +357,16 @@ theorem entry_match (H : PPre X) : Match (entry.envAt k (gE X) X.m) entry.S X.m 
     rcases hw with (rfl | rfl | rfl) | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
       dsimp only at hi ⊢
     · rw [b0]
-      refine known_of_wordAt (frameW (o := 0) (by
+      refine known_of_wordAt (FrameAddress.frameW (o := 0) (by
         rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]; exact M.segW)) ?_ i hi
       show ((entry.envAt k _ X.m).base 1 + BitVec.ofInt 64 0).toNat = _
       rw [b1, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
     · rw [b0]
-      exact known_of_wordAt (frameW M.acW48)
+      exact known_of_wordAt (FrameAddress.frameW M.acW48)
         (by show (gE X 33).toNat = _; rw [hg.ac]
             exact toNat_ofNat_of_wordAt M.acW48 le_rfl) i hi
     · rw [b0]
-      exact known_of_wordAt (frameW M.acW)
+      exact known_of_wordAt (FrameAddress.frameW M.acW)
         (by show (gE X 33).toNat = _; rw [hg.ac]
             exact toNat_ofNat_of_wordAt M.acW le_rfl) i hi
     · rw [b1]
@@ -390,14 +404,16 @@ theorem entry_match (H : PPre X) : Match (entry.envAt k (gE X) X.m) entry.S X.m 
     rcases j with _ | _ | j
     · rw [l0]; exact hg.v0.symm
     · rw [l1]; exact hg.v1.symm
-    · rw [l2 (j + 2) (by omega) (by omega)]; rfl
+    · have hb : AvxWidth.W512.bits = 512 := rfl
+      rw [hb] at hj
+      rw [l2 (j + 2) (by omega) (by omega)]; rfl
   · exact bounds_ok M.align b0 p hp
 
 /-- **The entry is at the cut `entry`.** -/
 theorem entry_at (H : PPre X) :
     At2 k X.m 8 (Out (pctx X)) NoH entry (PE X) (gE X) ⟨X.m, Host.addrOf (k + 9167)⟩ where
   pc := rfl
-  fixed := gE_fixed H
+  fixed := gE_fixed
   wf := wf_rs H rfl (gE_base H) H.frame.mapped (H.on.held.mapped _ List.mem_cons_self)
   m := entry_match H
   kept := fun _ h ↦ h
