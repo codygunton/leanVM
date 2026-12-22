@@ -7,8 +7,8 @@ public import Bridge.ProverAsm.Statement.Runtime.Basic
 
 `writeBytes d a f n` writes the bytes `f 0, …, f (n - 1)` to the `n` addresses from `a`; a read of
 it is `f` at the offset inside them and `d` outside (`get?_writeBytes`). A word written
-little-endian reads back as itself (`digits_sum`, `wordOf_congr`), and a word's bytes are its
-digits (`WordAt.get`).
+little-endian reads back as itself (`digits_sum`, `wordOf_congr`), and byte `i` of a word is its
+digit `i` (`WordAt.byte`).
 -/
 
 namespace ProverAsm.Runtime
@@ -91,8 +91,20 @@ theorem wordAt_of_digits {d : DataMem} {a : BitVec 64} {v n : Nat} (hv : v < 256
   rw [List.map_congr_left (g := fun i ↦ v / 256 ^ i % 256 * 256 ^ i)
     (fun i hi ↦ by rw [h i (List.mem_range.mp hi)]; simp), digits_sum, Nat.mod_eq_of_lt hv]
 
+/-- **The runtime's GOT slots are pairwise apart** when the slot of the `j`-th of `runtimeSyms` is
+at `base + 8 j`, as a linker lays out a GOT. -/
+theorem gotPairwise_of [Kraken.Labels] {base : Nat}
+    (h : ∀ l ∈ runtimeSyms, (gotAddr l).toNat = base + 8 * runtimeSyms.idxOf l) :
+    runtimeSyms.Pairwise (fun l l' ↦ Apart (gotAddr l) 8 (gotAddr l') 8) := by
+  have hp : runtimeSyms.Pairwise (fun l l' ↦ runtimeSyms.idxOf l < runtimeSyms.idxOf l') := by
+    decide
+  refine hp.imp_of_mem fun {l l'} hl hl' hlt ↦ .inl ?_
+  rw [h l hl, h l' hl']
+  omega
+
+
 /-- Digit `i` of a little-endian sum of digits below `256`. -/
-theorem sum_digits_digit (f : Nat → Nat) (hf : ∀ j, f j < 256) : ∀ n, ∀ i < n,
+theorem digit_sum (f : Nat → Nat) (hf : ∀ j, f j < 256) : ∀ n, ∀ i < n,
     ((List.range n).map fun j ↦ f j * 256 ^ j).sum / 256 ^ i % 256 = f i
   | 0, _, hi => absurd hi (Nat.not_lt_zero _)
   | n + 1, i, hi => by
@@ -119,34 +131,23 @@ theorem sum_digits_digit (f : Nat → Nat) (hf : ∀ j, f j < 256) : ∀ n, ∀ 
       have hq : f n * 256 ^ n = 256 ^ i * (256 * (256 ^ e * f n)) := by
         rw [hp, he, Nat.pow_succ, Nat.mul_comm (256 ^ e) 256, Nat.mul_comm (f n), Nat.mul_assoc, Nat.mul_assoc 256]
       rw [hq, Nat.add_mul_div_left _ _ (Nat.pow_pos (n := i) (by decide : 0 < 256)), Nat.add_mul_mod_self_left]
-      exact sum_digits_digit f hf n i hi'
+      exact digit_sum f hf n i hi'
 
 /-- **A byte of a word**: byte `i` of a word `v` at `a` is digit `i` of `v`. -/
-theorem WordAt.get {d : DataMem} {a : BitVec 64} {n v : Nat} (h : WordAt d a n v) {i : Nat}
+theorem WordAt.byte {d : DataMem} {a : BitVec 64} {n v : Nat} (h : WordAt d a n v) {i : Nat}
     (hi : i < n) : d.get? (a + BitVec.ofNat 64 i) = some (UInt8.ofNat (v / 256 ^ i)) := by
   obtain ⟨b, hb⟩ := Option.isSome_iff_exists.mp (h.1 i hi)
   rw [hb]
   have hsum := h.2
   unfold wordOf at hsum
   have hf : ∀ j, ((d.get? (a + BitVec.ofNat 64 j)).getD 0).toNat < 256 := fun j ↦ UInt8.toNat_lt _
-  have hd := sum_digits_digit (fun j ↦ ((d.get? (a + BitVec.ofNat 64 j)).getD 0).toNat) hf n i hi
+  have hd := digit_sum (fun j ↦ ((d.get? (a + BitVec.ofNat 64 j)).getD 0).toNat) hf n i hi
   rw [hsum, hb] at hd
   simp only [Option.getD_some] at hd
   congr 1
   apply UInt8.toNat_inj.mp
   rw [← hd]
   simp
-
-/-- **The runtime's GOT slots are pairwise apart** when the slot of the `j`-th of `runtimeSyms` is
-at `base + 8 j`, as a linker lays out a GOT. -/
-theorem gotPairwise_of [Kraken.Labels] {base : Nat}
-    (h : ∀ l ∈ runtimeSyms, (gotAddr l).toNat = base + 8 * runtimeSyms.idxOf l) :
-    runtimeSyms.Pairwise (fun l l' ↦ Apart (gotAddr l) 8 (gotAddr l') 8) := by
-  have hp : runtimeSyms.Pairwise (fun l l' ↦ runtimeSyms.idxOf l < runtimeSyms.idxOf l') := by
-    decide
-  refine hp.imp_of_mem fun {l l'} hl hl' hlt ↦ .inl ?_
-  rw [h l hl, h l' hl']
-  omega
 
 end
 

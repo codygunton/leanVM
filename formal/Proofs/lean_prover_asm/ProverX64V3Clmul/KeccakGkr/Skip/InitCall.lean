@@ -10,6 +10,8 @@ public import ProverX64V3Clmul.KeccakGkr.Skip.Init
   the call of `malloc(12800)`, returning to `b9`.
 - `hdr_call`: `b17` and `b26`: the previous copy's vector header (capacity `1600`, the block, length
   `1600`) in the frame and the call of `malloc(12800)`.
+- `init_run`: `b7` to `b35`, the three allocations and copies, on the runtime's precondition at
+  Closure1's entry.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Skip
@@ -17,6 +19,7 @@ namespace ProverX64V3Clmul.KeccakGkr.Skip
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverX64V3Clmul.KeccakGkr.SkipClmulSkipBlockClosure1
 open ProverX64V3Clmul.Pool (exec_at_ro load_eq_wordOf pc_cond_false pc_cond_true)
+open NativeRustcX64.Sym (findWrite)
 
 public section
 variable [Host] {k : Nat}
@@ -52,13 +55,13 @@ theorem got_bytes [Kraken.Labels] {env : Env} {r : Nat} (hb : env.base r = gotAd
     (h : WordAt env.mem0 (gotAddr "malloc") 8 (Kraken.label! "malloc").toBitVec.toNat) :
     ∀ i < 8, env.mem0.get? (env.base r + BitVec.ofNat 64 (0 + i)) =
       some (Sym.byteOf ((Sym.label "malloc").eval env) i) := fun i hi ↦ by
-  rw [hb, Nat.zero_add, WordAt.get h hi, Sym.byteOf, Nat.pow_mul]
+  rw [hb, Nat.zero_add, WordAt.byte h hi, Sym.byteOf, Nat.pow_mul]
   rfl
 
 /-- **The weights' length and the first `malloc`** (`b7`, `b8`): from `b7`, RSP `F`, RCX `run`
 whose word `0` is the closure `initS` holding the weights `W` and their count `n`: fewer than `1600`
 panic; else at `malloc`'s entry with RDI `12800`, RBX `W`, RSP `F - 8` and the return to `b9`;
-memory changed only in the frame. -/
+memory changed only in the return address. -/
 theorem weights_call (hp : Placed code k) {F run initS W : BitVec 64} {n : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b7Offset)) (hrsp : rspOf st.data = F)
     (hfrM : Mapped st.data.dmem (F - 8#64) 33896) (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64)
@@ -76,7 +79,7 @@ theorem weights_call (hp : Placed code k) {F run initS W : BitVec 64} {n : Nat} 
       (∀ r, r ≠ .rax → r ≠ .rbx → r ≠ .rcx → r ≠ .rdx → r ≠ .rdi → r ≠ .rsp →
         reg st'.data r = reg st.data r) ∧
       Kept st.data.dmem st'.data.dmem ∧
-      SameOutside st.data.dmem st'.data.dmem (InRange (F - 8#64) 33896) ∧
+      SameOutside st.data.dmem st'.data.dmem (InRange (F - 8#64) 8) ∧
       st'.data.df = st.data.df)) st := by
   have hz : ∀ n : Nat, BitVec.ofInt 64 (n : Int) = BitVec.ofNat 64 n := fun n ↦ BitVec.ofInt_natCast 64 n
   have hn64 : n < 2 ^ 64 := by
@@ -200,24 +203,18 @@ theorem weights_call (hp : Placed code k) {F run initS W : BitVec 64} {n : Nat} 
     hpc1 hm8 fun st2 hm2 hpc2 ↦ .done _ (.inr ⟨by omega, ?_⟩)
   rw [hx8] at hpc2
   have hk2 : Kept st1.data.dmem st2.data.dmem := hm2.kept_ro hwf8
-  have hs2 : SameOutside st1.data.dmem st2.data.dmem (InRange (F - 8#64) 33896) := by
+  have hs2 : SameOutside st1.data.dmem st2.data.dmem (InRange (F - 8#64) 8) := by
     intro p hp'
     refine hm2.get?_mem0_ro hwf8 fun hWr ↦ hp' ?_
-    obtain ⟨w, hw, b, sz, hb, hin⟩ := written_in (fun w hw b sz hb ↦ by
-      rw [hmem8] at hw
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
-      subst hw
-      simp only [env8, Env.ofMachine_regions, List.getElem?_cons_zero, Option.some.injEq,
-        Prod.mk.injEq] at hb
-      obtain ⟨-, rfl⟩ := hb
-      decide) hWr
+    obtain ⟨w, hw, b, sz, hb, h1, h2⟩ := hWr
     rw [hmem8] at hw
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
     subst hw
     simp only [env8, Env.ofMachine_regions, List.getElem?_cons_zero, Option.some.injEq,
       Prod.mk.injEq] at hb
     obtain ⟨rfl, rfl⟩ := hb
-    exact hin
+    rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega)]
+    exact ⟨h1, h2⟩
   have hreg2 : ∀ r, r ≠ .rbx → r ≠ .rdi → r ≠ .rsp → r ≠ .rax → reg st2.data r = reg st1.data r :=
     fun r h1 h2 h3 h4 ↦ by
       rw [NativeRustcX64.reg, hm2.regs r _ (hk8 r (mem_allRegs r) (by
@@ -240,6 +237,106 @@ theorem weights_call (hp : Placed code k) {F run initS W : BitVec 64} {n : Nat} 
   · exact fun p hp' ↦ hk2 p (by rw [hd1]; exact hp')
   · intro p hp'
     rw [hs2 p hp', hd1]
+
+omit [Host] in
+/-- A window of `l` bytes `o` into the range from `G`, as numbers. -/
+theorem inRange_win {G p : BitVec 64} {o l : Nat} (h : G.toNat + o + l ≤ 2 ^ 64) (hl : 0 < l) :
+    InRange (G + BitVec.ofNat 64 o) l p ↔ G.toNat + o ≤ p.toNat ∧ p.toNat < G.toNat + o + l := by
+  rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega),
+    toNat_add_ofNat _ _ (by omega)]
+
+/-- **A vector's header and the next `malloc`** (`b17`, `b26`): from the block `blk` at `kb`, which
+stores the header `[1600, RAX, 1600]` at `o` in the frame and calls `malloc(12800)`; RSP `F`, RAX
+the previous copy's block `buf`: at `malloc`'s entry with RDI `12800`, RSP `F - 8` and the return
+past the block, the header's three words at `F - 8 + o`; memory changed only in the return address
+and the header. -/
+theorem hdr_call {blk : List Directive} {kb o : Nat} {S' : SState}
+    (hk : blk.IsInfixAt Host.prog kb) (hx : exec blk mallocS = some (S', .call "malloc"))
+    (hwr : ∀ w ∈ S'.mem, w.r = 0 ∧ (w.off = 0 ∧ w.n = 8 ∨ o ≤ w.off ∧ w.off + w.n ≤ o + 24))
+    (hhdr : ∀ t < 3, ∀ i < 8, findWrite 0 (o + 8 * t + i) S'.mem =
+      some ([Sym.lit 1600, .reg .rax, .lit 1600].getD t (.lit 0), i))
+    (ho : o + 24 ≤ 33896) (hrdi : S'.reg .rdi = some (.lit 12800))
+    (hrsp' : S'.reg .rsp = some (.ptr 0 0)) (hkeep : KeepsBut S' [.rdi, .rsp])
+    {F buf : BitVec 64} {st : MachineState} (hpc : st.pc = Host.addrOf kb)
+    (hrsp : rspOf st.data = F) (hrax : reg st.data .rax = buf)
+    (hfrM : Mapped st.data.dmem (F - 8#64) 33896) (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64)
+    (hgot : WordAt st.data.dmem (gotAddr "malloc") 8 (Kraken.label! "malloc").toBitVec.toNat)
+    (hgotN : NoWrap (gotAddr "malloc") 8) (hapG : Apart (F - 8#64) 33896 (gotAddr "malloc") 8) :
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Kraken.label! "malloc" ∧
+      retOf st'.data = Host.addrOf (kb + blk.length) ∧ rspOf st'.data = F - 8#64 ∧
+      reg st'.data .rdi = 12800#64 ∧
+      (∀ r, r ≠ .rdi → r ≠ .rsp → reg st'.data r = reg st.data r) ∧
+      WordsAt st'.data.dmem (F - 8#64 + BitVec.ofNat 64 o) 3
+        (fun t ↦ [1600#64, buf, 1600#64].getD t 0) ∧
+      Kept st.data.dmem st'.data.dmem ∧
+      SameOutside st.data.dmem st'.data.dmem
+        (fun p ↦ InRange (F - 8#64) 8 p ∨ InRange (F - 8#64 + BitVec.ofNat 64 o) 24 p) ∧
+      st'.data.df = st.data.df) st := by
+  have hz : ∀ n : Nat, BitVec.ofInt 64 (n : Int) = BitVec.ofNat 64 n := fun n ↦ BitVec.ofInt_natCast 64 n
+  let ret := (Host.addrOf (kb + blk.length)).toBitVec
+  let env : Env := { Env.ofMachine st.data [(F - 8#64, 33896), (gotAddr "malloc", 8)]
+    (fun _ ↦ 0) ret with roRegions := [1] }
+  have hwf : env.WFRo := by
+    refine Env.wf_of_ro
+      ⟨⟨hfrM, show NoWrap (F - 8#64) 33896 from hfrN⟩, ⟨hgot.1, hgotN⟩, trivial⟩ ?_
+    intro r r' b b' n n' hro hne h1 h2
+    have hr : r < 2 := (List.getElem?_eq_some_iff.mp h1).1
+    have hr' : r' < 2 := (List.getElem?_eq_some_iff.mp h2).1
+    have hr0 : r = 0 := by simp only [env, List.mem_singleton] at hro; omega
+    subst hr0
+    have hr1 : r' = 1 := by omega
+    subst hr1
+    simp only [env, Env.ofMachine_regions, List.getElem?_cons_zero, List.getElem?_cons_succ,
+      Option.some.injEq, Prod.mk.injEq] at h1 h2
+    obtain ⟨rfl, rfl⟩ := h1
+    obtain ⟨rfl, rfl⟩ := h2
+    exact hapG
+  have hm : Match env mallocS st.data := by
+    have hb := match_ofMachine_ro (m := st.data)
+      (regions := [(F - 8#64, 33896), (gotAddr "malloc", 8)]) (vars := fun _ ↦ 0)
+      (ret := ret) (ro := [1]) (sregions := [33896, 8])
+      (known := [(.rsp, .ptr 0 8)]) (labels := []) (bounds := [])
+      (aliases := [(.label "malloc@GOTPCREL", 1, 0)]) ⟨rfl, rfl, trivial⟩ ⟨?_, trivial⟩
+      trivial trivial ⟨(BitVec.add_zero _).symm, trivial⟩
+    · exact hb.withKnownBytes (r := 1) (off := 0) (n := 8) (v := .label "malloc")
+        (got_bytes rfl hgot)
+    · show reg st.data .rsp = F - 8#64 + BitVec.ofInt 64 8
+      rw [show BitVec.ofInt 64 8 = 8#64 from hz 8, BitVec.sub_add_cancel]
+      exact hrsp
+  refine exec_at_ro hk hx hwf (fun _ _ ↦ rfl) hpc hm fun st2 hm2 hpc2 ↦
+    .done _ ⟨hpc2.1, hpc2.2, ?_, ?_, fun r h1 h2 ↦ ?_, fun t ht ↦ ?_, hm2.kept_ro hwf, ?_, hm2.df⟩
+  · show reg st2.data .rsp = F - 8#64
+    rw [NativeRustcX64.reg, hm2.regs .rsp _ hrsp']
+    show F - 8#64 + BitVec.ofInt 64 0 = F - 8#64
+    rw [show BitVec.ofInt 64 0 = 0#64 from hz 0, BitVec.add_zero]
+  · rw [NativeRustcX64.reg, hm2.regs .rdi _ hrdi]
+    rfl
+  · rw [NativeRustcX64.reg, hm2.regs r _ (hkeep r (mem_allRegs r) (all_ne2 h1 h2))]
+    rfl
+  · have hw := ProverX64V3Clmul.Pool.GPowers.wordAt_of_bytesAt
+      (hm2.bytesAt_write (r := 0) (o := o + 8 * t) (n := 8) rfl (by omega) (hhdr t ht))
+    rw [BitVec.ofNat_add, ← BitVec.add_assoc] at hw
+    have hv : ([Sym.lit 1600, .reg .rax, .lit 1600].getD t (.lit 0)).eval env =
+        [1600#64, buf, 1600#64].getD t 0 := by
+      rcases (show t = 0 ∨ t = 1 ∨ t = 2 by omega) with rfl | rfl | rfl
+      · rfl
+      · exact hrax
+      · rfl
+    rwa [hv] at hw
+  · intro p hp'
+    refine hm2.get?_mem0_ro hwf fun hW ↦ hp' ?_
+    obtain ⟨w, hw, b, sz, hb, h1, h2⟩ := hW
+    rw [(hwr w hw).1] at hb
+    simp only [env, Env.ofMachine_regions, List.getElem?_cons_zero, Option.some.injEq,
+      Prod.mk.injEq] at hb
+    obtain ⟨rfl, rfl⟩ := hb
+    rcases (hwr w hw).2 with ⟨ho1, ho2⟩ | ⟨ho1, ho2⟩
+    · left
+      rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega)]
+      omega
+    · right
+      rw [inRange_win (by omega) (by omega)]
+      omega
 
 end
 

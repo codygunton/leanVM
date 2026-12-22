@@ -20,6 +20,7 @@ runtime is in state `σ'` in `m'`.
 - `Frame.get_eq`: a byte outside all of it keeps its value.
 - `RtPre.of_frame`: the runtime's precondition at a later state, with the same RSP;
   `RtPre.of_frame_below`: with RSP lower.
+- `Frame.stack_writes`: the caller's writes on its entry's stack, after a run from the entry.
 - `RtPost.of_frame`: at the function's return, its own `RtPost`.
 - `malloc_call`, `free_call`: a call of `malloc`, of `free` on a live block, as a `Frame` from the
   call's entry.
@@ -237,6 +238,38 @@ theorem RtPre.of_frame_below {T S j : Nat} (h : RtPre rt T σ m0) (hf : Frame rt
     · exact hsc p hp0 h
     · exact not_isNone_of_isSome (hmap0 p hp0) h
     · exact hG p h hp0
+
+/-- The bytes of the stack `RtPre` gives are data memory. -/
+theorem RtPre.scratchRet_mapped {T : Nat} (h : RtPre rt T σ m) {p : BitVec 64}
+    (hp : scratchRet m T p) : (m.dmem.get? p).isSome = true := by
+  obtain ⟨⟨-, -, hmap⟩, -⟩ := h
+  unfold scratchRet InRange at hp
+  have := hmap _ hp
+  rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at this
+
+omit [Kraken.Labels] in
+/-- A callee's scratch stack `j` bytes below `m0`'s RSP, of `S` of `m0`'s `T` bytes, is on `m0`'s
+stack. -/
+theorem scratch_below {T S j : Nat} (hT : T ≤ (rspOf m0).toNat)
+    (htop : (rspOf m0).toNat + 8 ≤ 2 ^ 64) (hr : (rspOf m).toNat + j = (rspOf m0).toNat)
+    (hS : S + j ≤ T) {p : BitVec 64} (h : scratch m S p) : scratchRet m0 T p := by
+  rw [scratch_iff (by omega)] at h
+  rw [scratchRet_iff hT htop]
+  omega
+
+/-- **The caller's writes on its entry's stack, after a run**: after a `Frame` from `m0`, writes in
+`V`, on `m0`'s stack, leave the runtime's state as it is. -/
+theorem Frame.stack_writes {T : Nat} {V : BitVec 64 → Prop} (h0 : RtPre rt T σ m0)
+    (hf : Frame rt σ σ1 W G m0 m) (hk : Kept m.dmem m'.dmem) (hw : SameOutside m.dmem m'.dmem V)
+    (hV : ∀ p, V p → scratchRet m0 T p) (hG : ∀ p, G p → ¬ scratchRet m0 T p) :
+    Frame rt σ1 σ1 V (fun _ ↦ False) m m' := by
+  have hown : ∀ p, V p → ¬ σ1.own p := fun p hp ho ↦ by
+    rcases hf.2.2.2.2.1 p ho with h | h | h
+    · exact h0.2.2.2.1 p (hV p hp) h
+    · exact not_isNone_of_isSome (RtPre.scratchRet_mapped h0 (hV p hp)) h
+    · exact hG p h (hV p hp)
+  exact Frame.of_heap_writes hf.2.1 hf.2.2.1 hf.2.2.2.2.2 hk hw hown
+    fun l hl i hi h ↦ h0.2.2.2.2.2 l hl i hi (hV _ h)
 
 /-- **At the function's return**: its `RtPost`, with the callee-saved registers kept and every write
 on its scratch stack. -/
