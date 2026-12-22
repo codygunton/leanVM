@@ -26,6 +26,13 @@ variable {K V : Type} [DecidableEq K] {hash : K → Nat} {t : RawTable K V} {m :
 def setVal (t : RawTable K V) (i : Nat) (v : V) : RawTable K V :=
   { t with val := fun j ↦ if j = i then v else t.val j }
 
+omit [DecidableEq K] in
+/-- The probe sequence reads only the mask, not the values. -/
+theorem probeAt_setVal (i : Nat) (v : V) (hh n : Nat) : (t.setVal i v).probeAt hh n = t.probeAt hh n := by
+  induction n with
+  | zero => rfl
+  | succ n ih => simp only [probeAt, ih]; rfl
+
 /-- **A full bucket's value rewritten**: the table holds the map with its key's value `v`. -/
 theorem Rep.setVal (hr : t.Rep hash m) {i : Nat} (hi : i ≤ t.mask) (hf : t.Full i) (v : V) :
     (t.setVal i v).Rep hash (fun k ↦ if k = t.key i then some v else m k) where
@@ -44,6 +51,7 @@ theorem Rep.setVal (hr : t.Rep hash m) {i : Nat} (hi : i ≤ t.mask) (hf : t.Ful
   h2Ok := hr.h2Ok
   uniq := hr.uniq
   reach k w hk := by
+    simp only [probeAt_setVal]
     by_cases hki : k = t.key i
     · subst hki; exact hr.reach _ _ (hr.full i hi hf)
     · simp only [hki, ↓reduceIte] at hk; exact hr.reach k w hk
@@ -60,6 +68,13 @@ namespace ProverAsm.Model.Segments.RawTable
 
 variable {V : Type} {t : RawTable V} {m : Nat → Option V}
 
+/-- The probe sequence reads only the mask, not the values. -/
+theorem probeAt_val (f : Nat → V) (hh n : Nat) :
+    ({ t with val := f } : RawTable V).probeAt hh n = t.probeAt hh n := by
+  induction n with
+  | zero => rfl
+  | succ n ih => simp only [probeAt, ih]
+
 /-- **A bucket's value rewritten**, the only full bucket of its key: the table holds the map with
 that key's value `v`. -/
 theorem Rep.setVal (hr : t.Rep m) {i : Nat} (v : V) (hmi : m (t.key i) = some (t.val i))
@@ -70,15 +85,16 @@ theorem Rep.setVal (hr : t.Rep m) {i : Nat} (v : V) (hmi : m (t.key i) = some (t
     show setAt m (t.key i) (some v) (t.key (j &&& t.mask)) = some (setAt t.val i v (j &&& t.mask))
     unfold setAt
     by_cases e : t.key (j &&& t.mask) = t.key i
-    · rw [if_pos e, if_pos (huniq j hj hf e)]
+    · simp only [huniq j hj hf e, ↓reduceIte]
     · have hne : j &&& t.mask ≠ i := fun h' ↦ e (by rw [h'])
-      rw [if_neg e, if_neg hne]
+      simp only [e, hne, ↓reduceIte]
       exact hr.full j hj hf
   reach k w hk := by
+    simp only [probeAt_val]
     unfold setAt at hk
     by_cases e : k = t.key i
     · subst e; exact hr.reach _ _ hmi
-    · rw [if_neg e] at hk; exact hr.reach k w hk
+    · simp only [e, ↓reduceIte] at hk; exact hr.reach k w hk
   items h0 k := absurd (hmi.symm.trans (hr.items h0 _)) (by simp)
 
 end
@@ -98,7 +114,7 @@ open ProverAsm.Model.Hints (GPow)
 
 /-- **The tables after a write to overlay bucket `i`'s cell**: its value with the cell `x`. -/
 def SegHdrs.setOver (h : SegHdrs) (i : Nat) (x : Cell) : SegHdrs :=
-  { h with x.over := { h.x.over with val := setAt h.x.over.val i { h.x.over.val i with cell := x } } }
+  { h with x.over := { h.x.over with val := ProverAsm.Model.Segments.setAt h.x.over.val i { h.x.over.val i with cell := x } } }
 
 theorem SegHdrs.setOver_blocks (h : SegHdrs) (i : Nat) (x : Cell) :
     (h.setOver i x).blocks = h.blocks := rfl
@@ -170,7 +186,7 @@ theorem SegHeld.setOver (H : SegHeld σ d sa h s pg pgt ga n gh tb) (hk : Kept d
   subst hkey
   have hF := H.full
   have hO := hF.seg.overlay
-  obtain ⟨g, hg, hgm, hgi, hgc, hgk, mp, hrep, hiff⟩ := hF.overGen
+  obtain ⟨g, hg, hgm, hgi, hgc, hgk, -, mp, hrep, hiff⟩ := hF.overGen
   have hand : ∀ y, y &&& h.x.over.mask = y % (h.x.over.mask + 1) := fun y ↦ by
     rw [← hgm]; exact hrep.shape.and_mask y
   have hgf : g.Full i := by show (g.ctrl i).toNat < 0x80; rw [hgc]; exact hf
@@ -259,19 +275,20 @@ theorem SegHeld.setOver (H : SegHeld σ d sa h s pg pgt ga n gh tb) (hk : Kept d
     exact hrep.uniq _ (by rw [hgm]; exact hle) i (by rw [hgm]; exact hi) hfull hgf hgkey
   -- The overlay in the segments' model.
   have hO' : OverTableAt d' (sa + 120#64) h.x.overCtrl (h.setOver i x).x.over
-      (setAt s.seg.overlay (h.x.over.key i) (some { h.x.over.val i with cell := x })) := {
-    hdr := TableHdrAt.agree hO.hdr agHdr agC
+      (ProverAsm.Model.Segments.setAt s.seg.overlay (h.x.over.key i) (some { h.x.over.val i with cell := x })) := {
+    hdr := TableHdrAt.agree (t := (h.setOver i x).x.over)
+      ⟨hO.hdr.ptr, hO.hdr.mask, hO.hdr.items, hO.hdr.ctrlBytes⟩ agHdr agC
     full := fun j hj hfj ↦ by
       by_cases hji : j = i
       · subst hji
         have hv : (h.setOver j x).x.over.val j = { h.x.over.val j with cell := x } := by
-          simp [SegHdrs.setOver, setAt]
+          simp [SegHdrs.setOver, ProverAsm.Model.Segments.setAt]
         rw [hv]
         obtain ⟨hk0, -, hin, hde⟩ := hO.full j hj hfj
         exact ⟨wAgree0 hk0 agKey (by decide), hx, wAgree0 hin agInit (by decide),
           wAgree0 hde agDelta (by decide)⟩
       · have hv : (h.setOver i x).x.over.val j = h.x.over.val j := by
-          simp [SegHdrs.setOver, setAt, hji]
+          simp [SegHdrs.setOver, ProverAsm.Model.Segments.setAt, hji]
         rw [hv]
         obtain ⟨hk0, hce, hin, hde⟩ := hO.full j hj hfj
         have ag := agBucket j hj hji
@@ -304,28 +321,30 @@ theorem SegHeld.setOver (H : SegHeld σ d sa h s pg pgt ga n gh tb) (hk : Kept d
       fun j hj ↦ by
         rw [agC j (by simpa [HashTable.ctrlLen, HashTable.RawTable.setVal, hgm] using hj)]
         exact hg.ctrlBytes j hj,
-      fun j hj hfj ↦ ?_⟩, hgm, hgi, hgc, hgk, _,
+      fun j hj hfj ↦ ?_⟩, hgm, hgi, hgc, hgk, fun _ _ _ ↦ trivial, _,
       hrep.setVal (by rw [hgm]; exact hi) hgf v', fun k ↦ ?_⟩
     · by_cases hji : j = i
       · rw [hji]
         show BytesAt d' (bucketAt h.x.overCtrl i) (encOver (g.key i) (if i = i then v' else g.val i))
-        rw [if_pos rfl]
+        simp only [↓reduceIte]
         exact hbytes
       · have hj' : j ≤ h.x.over.mask := by rw [← hgm]; exact hj
         show BytesAt d' _ (encOver (g.key j) (if j = i then v' else g.val j))
-        rw [if_neg hji]
+        simp only [hji, ↓reduceIte]
         exact BytesAt.agree (hg.elems j hj hfj)
           ((agBucket j hj' hji).sub0 (by simp [encOver, HashTable.u32Bytes]))
     · by_cases hki : k = g.key i
       · subst hki
         exact iff_of_true (by simp) ⟨i, hi, hf, rfl⟩
       · show (if k = g.key i then some v' else mp k).isSome ↔ _
-        rw [if_neg hki]
+        simp only [hki, ↓reduceIte]
         exact hiff k
   -- The machine.
-  have hset : s.setSlot (h.x.over.key i) x = { s with seg := { s.seg with overlay :=
-      setAt s.seg.overlay (h.x.over.key i) (some { h.x.over.val i with cell := x }) } } := by
-    simp only [SegMem.setSlot, hc, Bool.false_eq_true, ↓reduceIte, hmi] <;> rfl
+  have hset : s.setSlot (h.x.over.key i) x =
+      { s with seg.overlay := (ProverAsm.Model.Segments.setAt s.seg.overlay (h.x.over.key i)
+        (some { h.x.over.val i with cell := x })) } := by
+    simp only [SegMem.setSlot, hc, Bool.false_eq_true, ↓reduceIte, hmi]
+    rfl
   rw [hset]
   refine H.of_full hk rfl rfl (fun p hp ↦ ?_) (SegFullAt.of_over H agS agB agE hO' hOG') rfl rfl
     fun k hk' hr ↦ ?_
@@ -341,7 +360,7 @@ theorem SegHeld.setOver (H : SegHeld σ d sa h s pg pgt ga n gh tb) (hk : Kept d
         have hT := H.table
         rcases hp with hp | ⟨z, rfl, b, hb, hpb⟩
         · exact ⟨(addrOf tableLabel, tableBytes), hT.2.1, fun r hr ↦ (H.offTable r hr).1, hp⟩
-        · exact ⟨b, hT.2.2.2.2.2.2.2.2.1 b (List.mem_cons_of_mem _ hb),
+        · exact ⟨b, hT.2.2.2.2.2.2.2.2.1.1 b (List.mem_cons_of_mem _ hb),
             fun r hr ↦ (H.offTable r hr).2 z rfl b hb, hpb⟩
       exact not_inRange_of_apart' hynw hnwq (Hints.apart_symm (hyS _ hqR)) hpy hq
     · exact (agE e he).get hp

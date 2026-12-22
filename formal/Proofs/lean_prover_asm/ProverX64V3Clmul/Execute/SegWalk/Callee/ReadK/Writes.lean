@@ -25,7 +25,8 @@ namespace ProverX64V3Clmul.Execute.SegWalk
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
 open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.KeccakGkr (not_inRange_of_apart' toNat_add_of_lt)
-open ProverAsm.Model.Segments (Segment SegMem)
+open ProverAsm.Model.Segments (Segment SegMem Over)
+open ProverX64V3Clmul.Execute.SegRun.Args (cellTableBlock)
 open ProverAsm.Model.Hints (GPow)
 
 @[expose] public section
@@ -148,7 +149,9 @@ theorem SegFullAt.agree (H : SegHeld σ d sa h s pg pgt ga n gh tb)
     (hE : ∀ c ∈ emptyCtrls h, AgreeAt d d' c 16) : SegFullAt d' sa h s.seg pgt ga n := by
   have hO := H.full.seg.overlay
   have tOver := table_agree (size := 48) (ctrl := h.x.overCtrl) (mask := h.x.over.mask) (ctrlB := h.x.over.ctrl)
-    (fun hm ↦ hB _ (by simp [SegHdrs.blocks, block_of_dvd (show 48 % 16 = 0 by decide) hm]))
+    (fun hm ↦ hB _ (show (h.x.overCtrl - BitVec.ofNat 64 (48 * (h.x.over.mask + 1)),
+        48 * (h.x.over.mask + 1) + h.x.over.mask + 1 + 16) ∈ h.blocks by
+      rw [blocks_over, overBlock, block_of_dvd (show 48 % 16 = 0 by decide) hm]; simp))
     fun hm ↦ ⟨hE h.x.overCtrl (by simp [emptyCtrls, hm]),
       static_ctrl (H.empty h.x.overCtrl (by simp [emptyCtrls, hm])).2.2.2.2.2.2 hO.hdr.ctrlBytes⟩
   have hagO : AgreeAt d d' (sa + 120#64) 32 := hS.sub (o := 120) (by decide)
@@ -268,7 +271,7 @@ theorem SegHeld.of_full {h' : SegHdrs} (H : SegHeld σ d sa h s pg pgt ga n gh t
     notOwned := by rw [hR]; exact H.notOwned
     got := by rw [hR]; exact H.got
     offTable := by rw [hR]; exact H.offTable
-    lookups := by rw [hR]; exact H.lookups
+    vtable := by rw [hR]; exact H.vtable
     empty := fun c hc ↦ by
       rw [he] at hc
       obtain ⟨hnw, hm, ho, hgt, hap, hot, hby⟩ := H.empty c hc
@@ -331,7 +334,7 @@ theorem SegHeld.of_pages (H : SegHeld σ d sa h s pg pgt ga n gh tb) (hk : Kept 
           InRange x.1 x.2 p := by
       rcases hp with hp | ⟨y, rfl, b, hb, hpb⟩
       · exact ⟨(addrOf tableLabel, tableBytes), hT.2.1, fun r hr ↦ (H.offTable r hr).1, hp⟩
-      · exact ⟨b, hT.2.2.2.2.2.2.2.2.1 b (List.mem_cons_of_mem _ hb),
+      · exact ⟨b, hT.2.2.2.2.2.2.2.2.1.1 b (List.mem_cons_of_mem _ hb),
           fun r hr ↦ (H.offTable r hr).2 y rfl b hb, hpb⟩
     exact hag p (.inr (.inl hp)) (not_inRegions_of_apart hxnw pagesNW
       (fun q hq ↦ Hints.apart_symm (hxS q ((pageRegs_sublist _).subset hq))) hpx)

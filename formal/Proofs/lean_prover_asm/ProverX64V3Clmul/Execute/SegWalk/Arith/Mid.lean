@@ -29,7 +29,7 @@ namespace ProverX64V3Clmul.Execute.SegWalk.Arith
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
-open LeanVM.Semantics
+open LeanVM LeanVM.Parameters LeanVM.Semantics
 open ProverAsm.Model.Segments (SegMem)
 open ProverAsm.Model.Hints (GPow)
 
