@@ -88,7 +88,7 @@ theorem setup (hp : Placed code k) (hdk : DfKept) {σ : RtState} {h : GPowHdr} {
       reg st'.data .r14 = BitVec.ofNat 64 0 → reg st'.data .rsi = x →
       Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
-  obtain ⟨hTmap, hTnw, -, -, -, hg, hgiant, -, hdis⟩ := htab
+  obtain ⟨hTmap, hTnw, -, -, -, hg, hgiant, -, hdis, -⟩ := htab
   set T := addrOf tableLabel with hT
   set L := addrOf lookupL with hL
   have hinv := babyTable_inv
