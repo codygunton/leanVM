@@ -110,7 +110,8 @@ theorem tab_map : Mapped c.m0.dmem c.tab (giantOff + 8) := C.pre.2.2.2.2.2.2.2.1
 theorem disjAll : Disjoint [stackRegion c.m0 c.N, (reg c.m0 .rdi, 8), (c.slot, 8),
     (c.tab, giantOff + 8)] := C.pre.2.2.2.2.2.2.2.2.1
 theorem tab_own : NotOwned c.σ0 [(c.tab, giantOff + 8)] := C.pre.2.2.2.2.2.2.2.2.2.1
-theorem tab_got : GotApart c.tab (giantOff + 8) := C.pre.2.2.2.2.2.2.2.2.2.2
+theorem tab_got : GotApart c.tab (giantOff + 8) := C.pre.2.2.2.2.2.2.2.2.2.2.1
+theorem g_coff : ConstsOff [(c.slot, 8), (c.tab, giantOff + 8)] := C.pre.2.2.2.2.2.2.2.2.2.2.2
 
 theorem T : c.N ≤ (rspOf c.m0).toNat := C.rtpre.1.1
 theorem top : (rspOf c.m0).toNat + 8 ≤ 2 ^ 64 := C.rtpre.1.2.1
@@ -135,8 +136,9 @@ theorem disj0 : Disjoint [stackRegion c.m0 c.N, (c.slot, 8), (c.tab, giantOff + 
     forall_eq, List.Pairwise.nil, and_true, IsEmpty.forall_iff, implies_true] at hp ⊢
   exact ⟨⟨hp.1.2.1, hp.1.2.2⟩, hp.2.2⟩
 
-theorem slot_noWrap : NoWrap c.slot 8 := C.disj0.1 _ (by simp)
-theorem tab_noWrap : NoWrap c.tab (giantOff + 8) := C.disj0.1 _ (by simp)
+theorem slot_noWrap : NoWrap c.slot 8 := C.disj0.1 _ (List.mem_cons_of_mem _ List.mem_cons_self)
+theorem tab_noWrap : NoWrap c.tab (giantOff + 8) :=
+  C.disj0.1 _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
 
 theorem stk_toNat : (stackRegion c.m0 c.N).1.toNat = (rspOf c.m0).toNat - c.N := by
   simp only [stackRegion]
@@ -176,12 +178,13 @@ theorem g_not_fresh {q : BitVec 64} (hq : Gc c q) : ¬ Fresh0 c q := by
 /-- A byte of the slot or of `TABLE` is not on the entry's stack. -/
 theorem g_not_stk {q : BitVec 64} (hq : Gc c q) : ¬ scratchRet c.m0 c.N q := fun hs ↦ by
   have hst : InRange (stackRegion c.m0 c.N).1 (stackRegion c.m0 c.N).2 q := hs
-  have hsw : NoWrap (stackRegion c.m0 c.N).1 (stackRegion c.m0 c.N).2 := C.disj0.1 _ (by simp)
+  have hsw : NoWrap (stackRegion c.m0 c.N).1 (stackRegion c.m0 c.N).2 :=
+    C.disj0.1 _ List.mem_cons_self
   rcases hq with hq | hq
   · exact not_inRange_of_apart hsw C.slot_noWrap
-      (List.rel_of_pairwise_cons C.disj0.2 (by simp)) hst hq
+      (List.rel_of_pairwise_cons C.disj0.2 List.mem_cons_self) hst hq
   · exact not_inRange_of_apart hsw C.tab_noWrap
-      (List.rel_of_pairwise_cons C.disj0.2 (by simp)) hst hq
+      (List.rel_of_pairwise_cons C.disj0.2 (List.mem_cons_of_mem _ List.mem_cons_self)) hst hq
 
 /-- A byte of the constants: not the runtime's, mapped, off the entry's stack. -/
 theorem const_solid {p : BitVec 64} (hp : ConstByte p) :
@@ -201,6 +204,24 @@ theorem const_not_fresh {p : BitVec 64} (hp : ConstByte p) : ¬ Fresh0 c p := by
   rintro (h | h)
   · exact ho h
   · exact not_isNone_of_isSome hm h
+
+/-- A byte of the constants is neither the slot's nor `TABLE`'s. -/
+theorem const_not_g {p : BitVec 64} (hp : ConstByte p) : ¬ Gc c p := by
+  have hco := C.g_coff
+  have hs := hco _ List.mem_cons_self
+  have ht := hco _ (List.mem_cons_of_mem _ List.mem_cons_self)
+  rintro (hg | hg) <;> rcases hp with ⟨l, hl, hp⟩ | hp
+  · exact not_inRange_of_apart (C.consts.1 l hl).2.2.1 C.slot_noWrap (hs.1 l hl) hp hg
+  · exact not_inRange_of_apart C.consts.2.2.1 C.slot_noWrap hs.2 hp hg
+  · exact not_inRange_of_apart (C.consts.1 l hl).2.2.1 C.tab_noWrap (ht.1 l hl) hp hg
+  · exact not_inRange_of_apart C.consts.2.2.1 C.tab_noWrap ht.2 hp hg
+
+/-- A byte of the constants is none of the run's writes. -/
+theorem const_not_w {p : BitVec 64} (hp : ConstByte p) : ¬ Wn c p := by
+  rintro (h | h | h)
+  · exact (C.const_solid hp).2.2 (ExtendProof.scratchRet_of_scratch h)
+  · exact C.const_not_fresh hp h
+  · exact C.const_not_g hp h
 
 end CCtx
 
@@ -268,7 +289,7 @@ theorem blk_not_own (cr : CCarry c σ B d) {q : BitVec 64} (hq : InRegions B q) 
 theorem blk_stk (cr : CCarry c σ B d) {b : Region} (hb : b ∈ B) :
     Apart (stackRegion c.m0 c.N).1 (stackRegion c.m0 c.N).2 b.1 b.2 :=
   List.rel_of_pairwise_cons cr.disj.2
-    (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hb)))
+    (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hb))
 
 /-- A byte of the blocks is not on the entry's stack. -/
 theorem blk_not_stk (C : CCtx c) (cr : CCarry c σ B d) {q : BitVec 64} (hq : InRegions B q) :
@@ -369,7 +390,7 @@ theorem call (C : CCtx c) (cr : CCarry c σ B d) (hr : rspOf d = c.base) {σ' : 
   simp only [List.pairwise_cons, List.pairwise_append, List.mem_append, List.mem_cons] at hdp
   obtain ⟨hx, ⟨hy, ⟨⟨-, -, hPO⟩, -, hPOQ⟩⟩⟩ := hdp
   have hPO' : ∀ b ∈ P, b ∉ O := fun b hb hb' ↦
-    not_mem_both hPO (List.mem_cons_of_mem _ hb) hb' (cr.pos b (hO b hb'))
+    not_mem_both (P := P) (fun a ha ↦ hPO a (.inr ha)) hb hb' (cr.pos b (hO b hb'))
   have hQO : ∀ b ∈ Q, b ∉ O := fun b hb hb' ↦
     not_mem_both (fun a ha b hb ↦ (hPOQ a (.inr ha) b hb)) hb' hb (cr.pos b (hO b hb'))
   have hscr : ∀ q, scratch d c.S q → scratch c.m0 c.N q := fun q hq ↦ by
@@ -406,16 +427,16 @@ theorem call (C : CCtx c) (cr : CCarry c σ B d) (hr : rspOf d = c.base) {σ' : 
       simp only [List.mem_cons, List.mem_append] at hz ⊢; tauto)
     have hzO : ∀ b ∈ O, Apart z.1 z.2 b.1 b.2 := fun b hb' ↦ by
       simp only [List.cons_append, List.mem_cons, List.mem_append] at hz
-      rcases hz with rfl | rfl | (rfl | hz) | hz
+      rcases hz with rfl | rfl | rfl | hz | hz
       · exact hx b (.inr (.inl (.inr hb')))
       · exact hy b (.inl (.inr hb'))
-      · exact hPO _ List.mem_cons_self b hb'
-      · exact hPO z (List.mem_cons_of_mem _ hz) b hb'
+      · exact hPO _ (.inl rfl) b hb'
+      · exact hPO z (.inr hz) b hb'
       · exact apart_symm (hPOQ b (.inr hb') z hz)
     have hnO : ¬ InRegions O (z.1 + BitVec.ofNat 64 i) := fun ⟨b, hb', hq⟩ ↦
       not_inRange_of_apart hzw (hdisj.1 b (by simp [hb'])) (hzO b hb') (inRange_off0 hi) hq
     simp only [List.cons_append, List.mem_cons, List.mem_append] at hz
-    rcases hz with rfl | rfl | (rfl | hz) | hz
+    rcases hz with rfl | rfl | rfl | hz | hz
     · exact ⟨cr.stk_not_own C (inRange_off0 hi), cr.stk_mapped C (inRange_off0 hi), hnO⟩
     · exact ⟨cr.g_not_own C (.inl (inRange_off0 hi)), cr.fr.1 _ (C.heap.2.1 i hi), hnO⟩
     · exact ⟨cr.g_not_own C (.inr (inRange_off0 hi)), cr.fr.1 _ (C.tab_map i hi), hnO⟩
@@ -434,7 +455,7 @@ theorem call (C : CCtx c) (cr : CCarry c σ B d) (hr : rspOf d = c.base) {σ' : 
       apart_of_pred (P := fun q ↦ σ.own q ∨ (d.dmem.get? q).isNone ∨ InRegions O q)
         (by
           simp only [List.cons_append, List.mem_cons, List.mem_append] at hz
-          rcases hz with rfl | rfl | (rfl | hz) | hz
+          rcases hz with rfl | rfl | rfl | hz | hz
           · show 0 < c.N + 8; omega
           · show 0 < 8; decide
           · show 0 < giantOff + 8; decide
@@ -497,8 +518,7 @@ theorem lookup (C : CCtx c) (cr : CCarry c σ B d) {l : Label} (hl : l ∈ looku
   have hp : ConstByte (addrOf l + BitVec.ofNat 64 i) :=
     .inl ⟨l, hl, inRange_off0 (by simpa [Field.Inv.spillBytes] using hi)⟩
   obtain ⟨ho, hm, hs⟩ := C.const_solid hp
-  exact cr.fr.get_eq ho (fun h ↦ h.elim (fun h ↦ hs (ExtendProof.scratchRet_of_scratch h))
-    (C.const_not_fresh hp)) id hm
+  exact cr.fr.get_eq ho (C.const_not_w hp) id hm
 
 /-- **The module's constants**, for a call from the frame's base. -/
 theorem consts (C : CCtx c) (cr : CCarry c σ B d) (hr : rspOf d = c.base) :
@@ -509,8 +529,7 @@ theorem consts (C : CCtx c) (cr : CCarry c σ B d) (hr : rspOf d = c.base) :
   have h := C.consts.of_agree (m' := d) (n' := c.S) (fun p hp ↦ ?_) hT (by omega) (by omega) (by omega)
   · exact HintsConsts.re h fun p hp ho ↦ C.const_not_fresh hp (cr.own_fresh ho)
   · obtain ⟨ho, hm, hs⟩ := C.const_solid hp
-    exact cr.fr.get_eq ho (fun h ↦ h.elim (fun h ↦ hs (ExtendProof.scratchRet_of_scratch h))
-      (C.const_not_fresh hp)) id hm
+    exact cr.fr.get_eq ho (C.const_not_w hp) id hm
 
 /-- **The constants are apart** from a region of the stack and the blocks. -/
 theorem constsOff (C : CCtx c) (cr : CCarry c σ B d) {o n : Nat} (hon : o + n ≤ 1320)
