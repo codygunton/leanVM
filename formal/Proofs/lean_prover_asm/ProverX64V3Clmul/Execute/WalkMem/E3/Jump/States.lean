@@ -33,6 +33,9 @@ open NativeRustcX64 NativeRustcX64.Sym
 /-- No extra region. -/
 def sNone : SState := handlerS [] [] [] []
 
+/-- No extra region, RDI the `Mem` (after a read, at its `K` test). -/
+def sMa : SState := handlerS [] [] [(.rdi, .ptr 2 0)] []
+
 end
 
 end ProverX64V3Clmul.Execute.WalkMem.E3.Jump
