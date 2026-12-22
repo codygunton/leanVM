@@ -15,7 +15,7 @@ segment gets its `SegCallPre` from the first's `SegCallPost`.
 What the step did not write is kept; the read-only data the calls read (`RoByte`: the module's
 constants, `TABLE`'s closure's vtable word, `over`'s and `link`'s pools) must lie outside the
 step's own writes `W` and the table built before it. A new block (the segment's or `TABLE`'s) was
-handed out off the call's stack; an empty table's static group is an old one.
+handed out off the call's stack; an empty table's static group is an old one (`SegStep.empty`).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk
@@ -159,12 +159,11 @@ theorem apart_stack_of_bytes {m : MachineData} {b : Region} (hst : StackOk m S)
 
 /-- **Code on the machine after a step**, at the step's start's RSP: the same stack, the machine
 the step left. The read-only data lies outside the step's own writes `W` and the table built
-before it; the new tables' static empty groups are old ones. -/
+before it. -/
 theorem SegOn.of_step (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0)
     (hs : SegStep rt S σ sa h s pg pgt ga n gh tb W σ' h' s' tb' m0 m1)
     (hr : rspOf m1 = rspOf m0) (hdf : m1.df = false)
-    (hW : ∀ p, W p → ¬ RoByte p) (hT : ∀ p, RoByte p → ¬ TableMem tb p)
-    (hemp : ∀ c ∈ emptyCtrls h', c ∈ emptyCtrls h) :
+    (hW : ∀ p, W p → ¬ RoByte p) (hT : ∀ p, RoByte p → ¬ TableMem tb p) :
     SegOn rt S σ' sa h' s' pg pgt ga n gh tb' m1 := by
   have H := O.held
   have H' := hs.held
@@ -225,7 +224,7 @@ theorem SegOn.of_step (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0)
         fun p hp ↦ (handed_byte hd hp).2.2)
   refine ⟨hrt, hdf, H', consts,
     ⟨⟨⟨fun i hi ↦ ?_, ?_⟩, O.vtable.1.2⟩, hca O.vtable.2 rVt⟩, O.constsOff,
-    ⟨stk O.tableOff.1, tblk⟩, fun r hr ↦ ?_, fun c hc ↦ stk (O.emptyStack c (hemp c hc)), ?_⟩
+    ⟨stk O.tableOff.1, tblk⟩, fun r hr ↦ ?_, fun c hc ↦ stk (O.emptyStack c (hs.empty c hc)), ?_⟩
   · rw [(hro _ (rVt i hi)).2]; exact O.vtable.1.1.1 i hi
   · obtain ⟨hm, hw⟩ := O.vtable.1.1
     rw [← hw]
