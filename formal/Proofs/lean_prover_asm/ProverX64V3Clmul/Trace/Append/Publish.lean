@@ -1438,7 +1438,7 @@ theorem set_publish {k kp kw : Nat} (hps : Placed setTab.seg k) (hpp : Placed pu
     (hpw : Placed wakeSeg kw) {rt : Runtime} {S Sw Sd : Nat} {m0 : MachineData} {K : BitVec 64 → Prop}
     {X : RCtx} {cell : BitVec 64} {T w0 n : Nat} (hy : RHyp S X.F K X.hb)
     (he : PubEntry S Sw Sd X.F X.tls cell T w0 X.σ0 K m0.dmem) (hn : WordAt X.d0 (slot X.F 72) 8 n)
-    (hwake : FutexWakeSpec Sw) {p : BitVec 64} {st : MachineState} (h : CDone k rt S m0 K X p st) :
+    (hwake : FutexWakeSpec Sw) {p : BitVec 64} {st : MachineState} (h : CDone setTab k rt S m0 K X p st) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ σ hc cp, CState rt S m0 K X σ hc cp p (chunksOf X.E) st.data.dmem ∧
       ((∃ p' wp, PCall kp Sd rt σ X.F X.tls cell n (chunksOf X.E) p p' wp T w0 Sw st.data.dmem st') ∨
         PInline X.F X.tls n (chunksOf X.E) p T st.data.dmem st')) st := by

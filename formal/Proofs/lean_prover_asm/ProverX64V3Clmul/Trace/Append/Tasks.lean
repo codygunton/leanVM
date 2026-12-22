@@ -164,7 +164,7 @@ sym_walk wHead := run setSeg (jumpTable setSeg) cutsT 47 headS
 sym_walk wPost := run setSeg (jumpTable setSeg) cutsT 53 headS
 sym_walk wBody := run setSeg (jumpTable setSeg) cutsT 33 bodyS
 
-public section
+@[expose] public section
 
 /-! ## The parts' counts -/
 
@@ -478,8 +478,8 @@ structure THyp [Kraken.Labels] (S : Nat) (m0 : MachineData) (F : BitVec 64) (K :
   bKeep : ∀ b ∈ B, 0 < b.2 ∧ ∀ i < b.2, K (b.1 + BitVec.ofNat 64 i)
 
 /-- The frame's words at a cut: RSP `F`, the direction flag clear, the tasks' `Vec` (`h`, `n` tasks),
-`end`, the parts' end. -/
-structure TFrame (Q : Parts) (F : BitVec 64) (h : VecHdr) (n endv : Nat) (m : MachineData) : Prop where
+`end`, the parts' end, `IN_TASK`'s TLS address `tls` and the `RowSet` `sf`. -/
+structure TFrame (Q : Parts) (F tls sf : BitVec 64) (h : VecHdr) (n endv : Nat) (m : MachineData) : Prop where
   rsp : reg m .rsp = F
   df : m.df = false
   cap : WordAt m.dmem (slot F 56) 8 h.cap.toNat
@@ -487,6 +487,8 @@ structure TFrame (Q : Parts) (F : BitVec 64) (h : VecHdr) (n endv : Nat) (m : Ma
   wn : WordAt m.dmem (slot F 72) 8 n
   wend : WordAt m.dmem (slot F 16) 8 endv
   last : WordAt m.dmem (slot F 128) 8 (Q.ent Q.P).toNat
+  wtls : WordAt m.dmem (slot F 8) 8 tls.toNat
+  wsf : WordAt m.dmem (slot F 80) 8 sf.toNat
   le : n ≤ h.cap.toNat
 
 /-- The chunks' loop's registers and part word, at chunk `c` of part `p`. -/
@@ -503,44 +505,50 @@ structure TRegs (Q : Parts) (F : BitVec 64) (h : VecHdr) (p c : Nat) (m : Machin
 section
 variable [Host]
 
-/-- The dispatch's entry (`.LBB507_213`): RBX the `RowSet`, whose table's length at `sf + 88` is
-`start`, R14 the parts, the frame's parts' count and end; the runtime at some `σ`, no tasks'
-block yet. -/
+/-- The dispatch's entry (`.LBB507_213`): RBX the `RowSet` `sf`, whose table's length at `sf + 88` is
+`start`, R14 the parts, the frame's parts' count and end, `IN_TASK`'s TLS address `tls` and `sf`; the
+runtime at some `σ`, no tasks' block yet. -/
 def TEntry (k : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (F : BitVec 64)
-    (K Z : BitVec 64 → Prop) (B : List (BitVec 64 × Nat)) (Q : Parts) (start : Nat) (sf : BitVec 64) (st : MachineState) : Prop :=
+    (K Z : BitVec 64 → Prop) (B : List (BitVec 64 × Nat)) (Q : Parts) (start : Nat) (tls sf : BitVec 64)
+    (st : MachineState) : Prop :=
   st.pc = Host.addrOf (k + 0) ∧ reg st.data .rsp = F ∧ reg st.data .rbx = sf ∧
     reg st.data .r14 = Q.pp ∧ st.data.df = false ∧ WordAt st.data.dmem (sf + 88#64) 8 start ∧
     NoWrap (sf + 88#64) 8 ∧ (∀ i < 8, ¬ low F S (sf + 88#64 + BitVec.ofNat 64 i)) ∧
     WordAt st.data.dmem (slot F 152) 8 Q.P ∧ WordAt st.data.dmem (slot F 128) 8 (Q.ent Q.P).toNat ∧
+    WordAt st.data.dmem (slot F 8) 8 tls.toNat ∧ WordAt st.data.dmem (slot F 80) 8 sf.toNat ∧
     ∃ σ, LoopRt rt S m0 F K Z B σ ⟨0#64, 8#64⟩ st.data.dmem
 
 /-- Part `p`'s head (`.LBB507_216`). -/
 def TOut (k : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (F : BitVec 64)
-    (K Z : BitVec 64 → Prop) (B : List (BitVec 64 × Nat)) (Q : Parts) (start p : Nat) (st : MachineState) : Prop :=
+    (K Z : BitVec 64 → Prop) (B : List (BitVec 64 × Nat)) (Q : Parts) (start : Nat) (tls sf : BitVec 64) (p : Nat)
+    (st : MachineState) : Prop :=
   st.pc = Host.addrOf (k + 17) ∧ p < Q.P ∧ ∃ σ h, LoopRt rt S m0 F K Z B σ h st.data.dmem ∧
-    TFrame Q F h (Q.idx p 0) (start + Q.rowsBefore p 0) st.data ∧ reg st.data .rax = h.ptr ∧
+    TFrame Q F tls sf h (Q.idx p 0) (start + Q.rowsBefore p 0) st.data ∧ reg st.data .rax = h.ptr ∧
     reg st.data .rbp = BitVec.ofNat 64 (Q.idx p 0) ∧ reg st.data .r14 = Q.ent p ∧
     DoneAt st.data.dmem h.ptr Q start p 0
 
 /-- Chunk `c` of part `p`, at the push's capacity check (`.LBB507_219`). -/
 def THead (k : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (F : BitVec 64)
-    (K Z : BitVec 64 → Prop) (B : List (BitVec 64 × Nat)) (Q : Parts) (start p c : Nat) (st : MachineState) : Prop :=
+    (K Z : BitVec 64 → Prop) (B : List (BitVec 64 × Nat)) (Q : Parts) (start : Nat) (tls sf : BitVec 64)
+    (p c : Nat) (st : MachineState) : Prop :=
   st.pc = Host.addrOf (k + 47) ∧ p < Q.P ∧ c < Q.nc p ∧ ∃ σ h, LoopRt rt S m0 F K Z B σ h st.data.dmem ∧
-    TFrame Q F h (Q.idx p c) (start + Q.rowsBefore p c) st.data ∧ TRegs Q F h p c st.data ∧
+    TFrame Q F tls sf h (Q.idx p c) (start + Q.rowsBefore p c) st.data ∧ TRegs Q F h p c st.data ∧
     DoneAt st.data.dmem h.ptr Q start p c
 
 /-- Chunk `c` of part `p`, with room for its task (`.LBB507_218`). -/
 def TBody (k : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (F : BitVec 64)
-    (K Z : BitVec 64 → Prop) (B : List (BitVec 64 × Nat)) (Q : Parts) (start p c : Nat) (st : MachineState) : Prop :=
+    (K Z : BitVec 64 → Prop) (B : List (BitVec 64 × Nat)) (Q : Parts) (start : Nat) (tls sf : BitVec 64)
+    (p c : Nat) (st : MachineState) : Prop :=
   st.pc = Host.addrOf (k + 33) ∧ p < Q.P ∧ c < Q.nc p ∧ ∃ σ h, LoopRt rt S m0 F K Z B σ h st.data.dmem ∧
-    TFrame Q F h (Q.idx p c) (start + Q.rowsBefore p c) st.data ∧ TRegs Q F h p c st.data ∧
+    TFrame Q F tls sf h (Q.idx p c) (start + Q.rowsBefore p c) st.data ∧ TRegs Q F h p c st.data ∧
     DoneAt st.data.dmem h.ptr Q start p c ∧ Q.idx p c < h.cap.toNat
 
 /-- The tasks built (`.LBB507_222`). -/
 def TEnd (k : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (F : BitVec 64)
-    (K Z : BitVec 64 → Prop) (B : List (BitVec 64 × Nat)) (Q : Parts) (start : Nat) (st : MachineState) : Prop :=
+    (K Z : BitVec 64 → Prop) (B : List (BitVec 64 × Nat)) (Q : Parts) (start : Nat) (tls sf : BitVec 64)
+    (st : MachineState) : Prop :=
   st.pc = Host.addrOf (k + 55) ∧ ∃ σ h, LoopRt rt S m0 F K Z B σ h st.data.dmem ∧
-    TFrame Q F h (Q.idx Q.P 0) (start + Q.rowsBefore Q.P 0) st.data ∧
+    TFrame Q F tls sf h (Q.idx Q.P 0) (start + Q.rowsBefore Q.P 0) st.data ∧
     DoneAt st.data.dmem h.ptr Q start Q.P 0
 
 end
@@ -577,10 +585,10 @@ variable [Host]
 /-- **The entry**: to the parts' loop, or with no parts to the end, the tasks' `Vec` empty. -/
 theorem entry_spec {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
     {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {Q : Parts} {start : Nat} (hy : THyp S m0 F K Z B Q start)
-    {sf : BitVec 64} {st : MachineState} (h : TEntry k rt S m0 F K Z B Q start sf st) :
-    Eventually (step1 Host.exe) (fun st' ↦ TOut k rt S m0 F K Z B Q start 0 st' ∨
-      TEnd k rt S m0 F K Z B Q start st') st := by
-  obtain ⟨hpc, hrsp, hrbx, hr14, hdf, hstart, hnw, hsl, hP, hlast, σ, hl⟩ := h
+    {tls sf : BitVec 64} {st : MachineState} (h : TEntry k rt S m0 F K Z B Q start tls sf st) :
+    Eventually (step1 Host.exe) (fun st' ↦ TOut k rt S m0 F K Z B Q start tls sf 0 st' ∨
+      TEnd k rt S m0 F K Z B Q start tls sf st') st := by
+  obtain ⟨hpc, hrsp, hrbx, hr14, hdf, hstart, hnw, hsl, hP, hlast, htls, hsf, σ, hl⟩ := h
   have hF := hy.frame
   let env : Env := { Env.ofMachine st.data [(F - 8#64, 176), (sf + 88#64, 8)] with roRegions := [1] }
   have hwf : env.WFRo := by
@@ -619,13 +627,15 @@ theorem entry_spec {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0
       (∀ i < 8, findWrite 0 (72 + i) S'.mem = some (.lit 8, i)) →
       (∀ i < 8, findWrite 0 (80 + i) S'.mem = some (.lit 0, i)) →
       (∀ i < 8, findWrite 0 (24 + i) S'.mem = some (.load 1 0 8, i)) →
-      (∀ i < 8, findWrite 0 (136 + i) S'.mem = none) →
+      (∀ o ∈ [128, 8, 80], ∀ i < 8, findWrite 0 (o + 8 + i) S'.mem = none) →
       LoopRt rt S m0 F K Z B σ ⟨0#64, 8#64⟩ d.dmem ∧
-        TFrame Q F ⟨0#64, 8#64⟩ 0 start d := by
-    intro S' d hm' hwi hsp h64 h72 h80 h24 h136
+        TFrame Q F tls sf ⟨0#64, 8#64⟩ 0 start d := by
+    intro S' d hm' hwi hsp h64 h72 h80 h24 hno
     refine ⟨LoopRt.after_frame hy hl hm' hwf hb0 hwi, (hm'.regs .rsp _ hsp).trans (fb_add8 F),
       hm'.df.trans hdf, frame_write hm' hb0 (by omega) h64, frame_write hm' hb0 (by omega) h72,
-      ?_, ?_, frame_keep hm' hb0 (by omega) h136 hlast, Nat.le_refl _⟩
+      ?_, ?_, frame_keep hm' hb0 (by omega) (hno 128 (by simp)) hlast,
+      frame_keep hm' hb0 (by omega) (hno 8 (by simp)) htls,
+      frame_keep hm' hb0 (by omega) (hno 80 (by simp)) hsf, Nat.le_refl _⟩
     · have := frame_write hm' hb0 (o := 72) (by omega) h80
       exact this
     · have := frame_write hm' hb0 (o := 16) (by omega) h24
@@ -780,9 +790,9 @@ variable [Host]
 
 theorem out_spec {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
     {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {Q : Parts} {start : Nat} (hy : THyp S m0 F K Z B Q start)
-    {p : Nat} {st : MachineState} (h : TOut k rt S m0 F K Z B Q start p st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (if p + 1 = Q.P then TEnd k rt S m0 F K Z B Q start st'
-      else TOut k rt S m0 F K Z B Q start (p + 1) st') ∨ THead k rt S m0 F K Z B Q start p 0 st') st := by
+    {tls sf : BitVec 64} {p : Nat} {st : MachineState} (h : TOut k rt S m0 F K Z B Q start tls sf p st) :
+    Eventually (step1 Host.exe) (fun st' ↦ (if p + 1 = Q.P then TEnd k rt S m0 F K Z B Q start tls sf st'
+      else TOut k rt S m0 F K Z B Q start tls sf (p + 1) st') ∨ THead k rt S m0 F K Z B Q start tls sf p 0 st') st := by
   obtain ⟨hpc, hpP, σ, hv, hl, hfr, hrax, hrbp, hr14, hdone⟩ := h
   have hF := hy.frame
   have hf := hy.fit
@@ -849,8 +859,8 @@ theorem out_spec {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 :
   have hfr0 : ∀ {S' : SState} {d : MachineData}, Match env S' d → writesIn [0] S' = true →
       S'.reg .rsp = some (.ptr 0 8) →
       (∀ i < 8, findWrite 0 (32 + i) S'.mem = some (.ptr 1 0, i)) →
-      (∀ o ∈ [56, 64, 72, 16, 128], ∀ i < 8, findWrite 0 (o + 8 + i) S'.mem = none) →
-      LoopRt rt S m0 F K Z B σ hv d.dmem ∧ TFrame Q F hv (Q.idx p 0) (start + Q.rowsBefore p 0) d ∧
+      (∀ o ∈ [56, 64, 72, 16, 128, 8, 80], ∀ i < 8, findWrite 0 (o + 8 + i) S'.mem = none) →
+      LoopRt rt S m0 F K Z B σ hv d.dmem ∧ TFrame Q F tls sf hv (Q.idx p 0) (start + Q.rowsBefore p 0) d ∧
         WordAt d.dmem (slot F 24) 8 (Q.ent p).toNat := by
     intro S' d hm' hwi hsp h32 hno
     refine ⟨LoopRt.after_frame hy hl hm' hwf hb0 hwi, ⟨(hm'.regs .rsp _ hsp).trans (fb_add8 F),
@@ -858,7 +868,9 @@ theorem out_spec {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 :
       frame_keep hm' hb0 (by omega) (hno 64 (by simp)) hfr.ptr,
       frame_keep hm' hb0 (by omega) (hno 72 (by simp)) hfr.wn,
       frame_keep hm' hb0 (by omega) (hno 16 (by simp)) hfr.wend,
-      frame_keep hm' hb0 (by omega) (hno 128 (by simp)) hfr.last, hfr.le⟩, ?_⟩
+      frame_keep hm' hb0 (by omega) (hno 128 (by simp)) hfr.last,
+      frame_keep hm' hb0 (by omega) (hno 8 (by simp)) hfr.wtls,
+      frame_keep hm' hb0 (by omega) (hno 80 (by simp)) hfr.wsf, hfr.le⟩, ?_⟩
     have := frame_write hm' hb0 (o := 24) (by omega) h32
     rwa [show (Sym.ptr 1 0).eval env = Q.ent p from add_ofInt_zero _] at this
   refine walk_then hp wOut hwf ⟨trivial, trivial, trivial, trivial⟩ hpc hm0 ⟨?_, ?_, ?_, trivial⟩
@@ -970,10 +982,10 @@ variable [Host]
 
 theorem body_spec {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
     {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {Q : Parts} {start : Nat} (hy : THyp S m0 F K Z B Q start)
-    {p c : Nat} {st : MachineState} (h : TBody k rt S m0 F K Z B Q start p c st) :
+    {tls sf : BitVec 64} {p c : Nat} {st : MachineState} (h : TBody k rt S m0 F K Z B Q start tls sf p c st) :
     Eventually (step1 Host.exe) (fun st' ↦ if c + 1 = Q.nc p then
-      (if p + 1 = Q.P then TEnd k rt S m0 F K Z B Q start st' else TOut k rt S m0 F K Z B Q start (p + 1) st')
-      else THead k rt S m0 F K Z B Q start p (c + 1) st') st := by
+      (if p + 1 = Q.P then TEnd k rt S m0 F K Z B Q start tls sf st' else TOut k rt S m0 F K Z B Q start tls sf (p + 1) st')
+      else THead k rt S m0 F K Z B Q start tls sf p (c + 1) st') st := by
   obtain ⟨hpc, hpP, hcn, σ, hv, hl, hfr, hrg, hdone, hncap⟩ := h
   have hF := hy.frame
   have hf := hy.fit
@@ -1070,13 +1082,13 @@ theorem body_spec {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 
       S'.reg .rsp = some (.ptr 0 8) →
       (∀ i < 8, findWrite 0 (24 + i) S'.mem = some (.bin .add .W64 (.load 2 0 8) (.load 0 24 8), i)) →
       (∀ i < 8, findWrite 0 (80 + i) S'.mem = some (.bin .add .W64 (.reg .rbp) (.lit 1), i)) →
-      (∀ o ∈ [56, 64, 128, 24], ∀ i < 8, findWrite 0 (o + 8 + i) S'.mem = none) →
+      (∀ o ∈ [56, 64, 128, 24, 8, 80], ∀ i < 8, findWrite 0 (o + 8 + i) S'.mem = none) →
       (∀ i < 8, findWrite 1 (0 + i) S'.mem = some (.ptr 2 (-16), i)) →
       (∀ i < 8, findWrite 1 (8 + i) S'.mem = some (.reg .rbx, i)) →
       (∀ i < 8, findWrite 1 (16 + i) S'.mem = some (.reg .r14, i)) →
       (∀ i < 8, findWrite 1 (24 + i) S'.mem = some (.load 0 24 8, i)) →
       LoopRt rt S m0 F K Z B σ hv d.dmem ∧
-        TFrame Q F hv (Q.idx p (c + 1)) (start + Q.rowsBefore p (c + 1)) d ∧
+        TFrame Q F tls sf hv (Q.idx p (c + 1)) (start + Q.rowsBefore p (c + 1)) d ∧
         DoneAt d.dmem hv.ptr Q start p (c + 1) ∧ WordAt d.dmem (slot F 24) 8 (Q.ent p).toNat := by
     intro S' d hm' hwi hsp h24 h80 hno h0 h8 h16 h24'
     have hag : ∀ q, ¬ low F S q → ¬ InRegions (hv.block 32) q → d.dmem.get? q = st.data.dmem.get? q :=
@@ -1125,7 +1137,9 @@ theorem body_spec {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 
     refine ⟨hl.of_agree (hm'.kept_ro hwf) hy.got hy.keepLow hag, ⟨(hm'.regs .rsp _ hsp).trans (fb_add8 F),
       hm'.df.trans hfr.df, frame_keep hm' hb0 (by omega) (hno 56 (by simp)) hfr.cap,
       frame_keep hm' hb0 (by omega) (hno 64 (by simp)) hfr.ptr, ?_, ?_,
-      frame_keep hm' hb0 (by omega) (hno 128 (by simp)) hfr.last, by rw [Q.idx_succ]; omega⟩,
+      frame_keep hm' hb0 (by omega) (hno 128 (by simp)) hfr.last,
+      frame_keep hm' hb0 (by omega) (hno 8 (by simp)) hfr.wtls,
+      frame_keep hm' hb0 (by omega) (hno 80 (by simp)) hfr.wsf, by rw [Q.idx_succ]; omega⟩,
       hdone'.next_chunk hentry, frame_keep hm' hb0 (by omega) (hno 24 (by simp)) hrg.part⟩
     · have := frame_write hm' hb0 (o := 72) (by omega) h80
       rwa [show (Sym.bin .add .W64 (.reg .rbp) (.lit 1)).eval env = BitVec.ofNat 64 (n + 1) by
@@ -1472,10 +1486,11 @@ theorem grow_post {rt : Runtime} {S : Nat} {m0 : MachineData} {F : BitVec 64} {K
 
 /-! ## The chunks' head -/
 
-theorem TFrame.of_same {Q : Parts} {F : BitVec 64} {h : VecHdr} {n e : Nat} {m m' : MachineData}
-    (hf : TFrame Q F h n e m) (hd : m'.dmem = m.dmem) (hrsp : reg m' .rsp = F) (hdf : m'.df = m.df) :
-    TFrame Q F h n e m' :=
-  ⟨hrsp, hdf.trans hf.df, hd ▸ hf.cap, hd ▸ hf.ptr, hd ▸ hf.wn, hd ▸ hf.wend, hd ▸ hf.last, hf.le⟩
+theorem TFrame.of_same {Q : Parts} {F tls sf : BitVec 64} {h : VecHdr} {n e : Nat} {m m' : MachineData}
+    (hf : TFrame Q F tls sf h n e m) (hd : m'.dmem = m.dmem) (hrsp : reg m' .rsp = F) (hdf : m'.df = m.df) :
+    TFrame Q F tls sf h n e m' :=
+  ⟨hrsp, hdf.trans hf.df, hd ▸ hf.cap, hd ▸ hf.ptr, hd ▸ hf.wn, hd ▸ hf.wend, hd ▸ hf.last,
+    hd ▸ hf.wtls, hd ▸ hf.wsf, hf.le⟩
 
 theorem TRegs.of_same {Q : Parts} {F : BitVec 64} {h : VecHdr} {p c : Nat} {m m' : MachineData}
     (hr : TRegs Q F h p c m) (hd : m'.dmem = m.dmem)
@@ -1495,9 +1510,9 @@ variable [Host]
 one of its stops) to the body with the `Vec` grown. -/
 theorem head_spec {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
     {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {Q : Parts} {start : Nat} (hy : THyp S m0 F K Z B Q start)
-    (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) {p c : Nat} {st : MachineState}
-    (h : THead k rt S m0 F K Z B Q start p c st) :
-    Eventually (step1 Host.exe) (fun st' ↦ TBody k rt S m0 F K Z B Q start p c st' ∨ AtStop st') st := by
+    (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) {tls sf : BitVec 64} {p c : Nat} {st : MachineState}
+    (h : THead k rt S m0 F K Z B Q start tls sf p c st) :
+    Eventually (step1 Host.exe) (fun st' ↦ TBody k rt S m0 F K Z B Q start tls sf p c st' ∨ AtStop st') st := by
   obtain ⟨hpc, hpP, hcn, σ, hv, hl, hfr, hrg, hdone⟩ := h
   have hF := hy.frame
   set n := Q.idx p c with hn
@@ -1540,6 +1555,8 @@ theorem head_spec {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 
     have hwn1 := frame_keep hm' hb0 (o := 72) (by omega) (by decide) hfr.wn
     have hwend1 := frame_keep hm' hb0 (o := 16) (by omega) (by decide) hfr.wend
     have hlast1 := frame_keep hm' hb0 (o := 128) (by omega) (by decide) hfr.last
+    have htls1 := frame_keep hm' hb0 (o := 8) (by omega) (by decide) hfr.wtls
+    have hsf1 := frame_keep hm' hb0 (o := 80) (by omega) (by decide) hfr.wsf
     have hpart1 := frame_keep hm' hb0 (o := 24) (by omega) (by decide) hrg.part
     have hdone1 : DoneAt d.dmem hv.ptr Q start p c :=
       DoneAt.after_frame hy hdone hl hfr.le hm' hwf.toWFRo hb0 (by decide)
@@ -1579,6 +1596,7 @@ theorem head_spec {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 
       refine .done _ (.inl ⟨rfl, hpP, hcn, σ', h', hdm ▸ hl2, ⟨(hm3.regs .rsp _ rfl).trans (fb_add8 F),
         hm3.df.trans hdf2, hdm ▸ hraw.1, hdm ▸ hptr2, hdm ▸ hfw 72 _ (by omega) (by omega) hwn1,
         hdm ▸ hfw 16 _ (by omega) (by omega) hwend1, hdm ▸ hfw 128 _ (by omega) (by omega) hlast1,
+        hdm ▸ hfw 8 _ (by omega) (by omega) htls1, hdm ▸ hfw 80 _ (by omega) (by omega) hsf1,
         Nat.le_of_lt hle'⟩, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, hdm ▸ hfw 24 _ (by omega) (by omega) hpart1⟩,
         ?_, hle'⟩)
       · refine (hm3.regs .rax (.load 0 72 8) rfl).trans ?_
@@ -1608,10 +1626,10 @@ variable [Host]
 /-- **The chunks' loop** of part `p`, from chunk `c`: to the next part, or the end, or a stop. -/
 theorem chunk_loop {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
     {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {Q : Parts} {start : Nat} (hy : THyp S m0 F K Z B Q start)
-    (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) {p : Nat} :
-    ∀ j c, Q.nc p - c = j → ∀ st, THead k rt S m0 F K Z B Q start p c st →
-      Eventually (step1 Host.exe) (fun st' ↦ (if p + 1 = Q.P then TEnd k rt S m0 F K Z B Q start st'
-        else TOut k rt S m0 F K Z B Q start (p + 1) st') ∨ AtStop st') st := by
+    (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) {tls sf : BitVec 64} {p : Nat} :
+    ∀ j c, Q.nc p - c = j → ∀ st, THead k rt S m0 F K Z B Q start tls sf p c st →
+      Eventually (step1 Host.exe) (fun st' ↦ (if p + 1 = Q.P then TEnd k rt S m0 F K Z B Q start tls sf st'
+        else TOut k rt S m0 F K Z B Q start tls sf (p + 1) st') ∨ AtStop st') st := by
   intro j
   induction j with
   | zero => intro c hj st h; exact absurd h.2.2.1 (by omega)
@@ -1630,17 +1648,17 @@ theorem chunk_loop {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0
 /-- **The parts' loop**, from part `p`: to the end, or a stop. -/
 theorem part_loop {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
     {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {Q : Parts} {start : Nat} (hy : THyp S m0 F K Z B Q start)
-    (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) :
-    ∀ j p, Q.P - p = j → ∀ st, TOut k rt S m0 F K Z B Q start p st →
-      Eventually (step1 Host.exe) (fun st' ↦ TEnd k rt S m0 F K Z B Q start st' ∨ AtStop st') st := by
+    (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) {tls sf : BitVec 64} :
+    ∀ j p, Q.P - p = j → ∀ st, TOut k rt S m0 F K Z B Q start tls sf p st →
+      Eventually (step1 Host.exe) (fun st' ↦ TEnd k rt S m0 F K Z B Q start tls sf st' ∨ AtStop st') st := by
   intro j
   induction j with
   | zero => intro p hj st h; exact absurd h.2.1 (by omega)
   | succ j ih =>
     intro p hj st h
-    have next : ∀ st', (if p + 1 = Q.P then TEnd k rt S m0 F K Z B Q start st'
-        else TOut k rt S m0 F K Z B Q start (p + 1) st') →
-        Eventually (step1 Host.exe) (fun st' ↦ TEnd k rt S m0 F K Z B Q start st' ∨ AtStop st') st' :=
+    have next : ∀ st', (if p + 1 = Q.P then TEnd k rt S m0 F K Z B Q start tls sf st'
+        else TOut k rt S m0 F K Z B Q start tls sf (p + 1) st') →
+        Eventually (step1 Host.exe) (fun st' ↦ TEnd k rt S m0 F K Z B Q start tls sf st' ∨ AtStop st') st' :=
       fun st' h' ↦ by
         by_cases hl : p + 1 = Q.P
         · simp only [hl, ↓reduceIte] at h'
@@ -1660,9 +1678,9 @@ tasks of the parts' chunks in the tasks' `Vec`, `end` past their rows (`TEnd`), 
 (`grow_one`'s, its allocation failing). -/
 theorem tasks_spec {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
     {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {Q : Parts} {start : Nat} (hy : THyp S m0 F K Z B Q start)
-    (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) {sf : BitVec 64} {st : MachineState}
-    (h : TEntry k rt S m0 F K Z B Q start sf st) :
-    Eventually (step1 Host.exe) (fun st' ↦ TEnd k rt S m0 F K Z B Q start st' ∨ AtStop st') st := by
+    (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) {tls sf : BitVec 64} {st : MachineState}
+    (h : TEntry k rt S m0 F K Z B Q start tls sf st) :
+    Eventually (step1 Host.exe) (fun st' ↦ TEnd k rt S m0 F K Z B Q start tls sf st' ∨ AtStop st') st := by
   refine Eventually.bind (entry_spec hp hy h) fun st1 h1 ↦ ?_
   rcases h1 with h1 | h1
   · exact part_loop hp hy hgrow _ 0 rfl st1 h1
