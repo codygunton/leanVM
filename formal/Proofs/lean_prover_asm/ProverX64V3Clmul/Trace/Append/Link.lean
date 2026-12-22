@@ -203,8 +203,12 @@ def Scratches (S n : Nat) (A : AGhost) (m0 : MachineData) (σ : RtState) (d : Da
 /-- **`RowSet::append`'s precondition** at its entry `m0`, with the ghosts `A`: what the prologue
 reads (`ProHyp`); each table's dispatch's hypotheses (`THyp`, `RTab`, `JobSrc`, `PubEntry`; `XTls`
 for `XOR`), each keeping its bytes and the later tables' (`AGhost.dg`); the tables' parts one array;
-each table's footprint `FP` holding what its hypotheses read, among its kept bytes, apart from what
-the earlier tables write (`TG.Wr`), from `IN_TASK` and from the pool. -/
+the pool at `p` (`PoolPre`), its memory kept by every table, apart from the vtables' slots; each
+table's footprint `FP` holding what its hypotheses read (the parts' words, the table's `RowSet` words
+and its length `start`, its chunks' pointers, the sources, the statics, `WORKER_ID`'s cell, its
+vtable's slot), among its kept bytes, those the resize keeps or in a block it keeps live, apart from
+what the earlier tables write (`TG.Wr`), from `IN_TASK` and from the pool; the workers' scratches
+(`Scratches`). -/
 structure AppendPre (rt : Runtime) (S Sw Sd : Nat) (A : AGhost) (m0 : MachineData) : Prop where
   pro : ProHyp rt S A.σ0 A.F A.sf A.Q0 (A.g .xor).start (A.Kd .xor) (A.Zd .xor) (A.Bd .xor) m0
   thyp : ∀ tb, THyp tb.H S m0 A.F (A.Kd tb) (A.Zd tb) (A.Bd tb) (A.g tb).Q (A.g tb).start
@@ -217,7 +221,19 @@ structure AppendPre (rt : Runtime) (S Sw Sd : Nat) (A : AGhost) (m0 : MachineDat
   pp : ∀ tb, (A.g tb).Q.pp = A.Q0.pp
   P : ∀ tb, (A.g tb).Q.P = A.Q0.P
   pool : 2 ≤ A.T → PoolPre A.p A.wp A.T A.it A.cell A.σ0 m0.dmem
+  poolK : 2 ≤ A.T → ∀ tb q, PoolMem A.p A.wp A.T m0.dmem q → A.Krd tb q
+  poolVt : 2 ≤ A.T → ∀ tb : Tbl, ∀ i < 8, ¬ PoolMem A.p A.wp A.T m0.dmem
+    (tb.vt + BitVec.ofNat 64 vtableCall + BitVec.ofNat 64 i)
+  fpParts : ∀ tb q, PartsBytes tb.H (A.g tb).Q q → (A.g tb).FP q
+  fpHdr : ∀ tb q, InRange (A.sf + BitVec.ofNat 64 tb.H) 32 q → (A.g tb).FP q
+  fpPtrs : ∀ tb, ∀ c < (A.g tb).c0, ∀ i < 8,
+    (A.g tb).FP (centry (A.g tb).hc0.ptr c + 8#64 + BitVec.ofNat 64 i)
+  fpSrc : ∀ tb q, SrcBytes tb.kind (A.g tb).Q (A.g tb).src q → (A.g tb).FP q
+  fpPub : ∀ tb q, Statics q ∨ InRange A.cell 8 q → (A.g tb).FP q
+  fpVt : ∀ tb : Tbl, ∀ i < 8, (A.g tb).FP (tb.vt + BitVec.ofNat 64 vtableCall + BitVec.ofNat 64 i)
+  len : ∀ tb, WordAt m0.dmem (A.sf + BitVec.ofNat 64 (tb.H + 24)) 8 (A.g tb).start
   fpK : ∀ tb q, (A.g tb).FP q → (A.g tb).K q
+  fpKr : ∀ tb q, (A.g tb).FP q → (A.g tb).Kr q ∨ ∃ b ∈ (A.g tb).B, InRange b.1 b.2 q
   fpWr : ∀ tb t q, tb.idx < t.idx → (A.g t).FP q → ¬ (A.g tb).Wr tb A.sf q
   fpIt : ∀ tb q, (A.g tb).FP q → ¬ InRange A.it 1 q
   fpPool : ∀ tb q, (A.g tb).FP q → ¬ PoolMem A.p A.wp A.T m0.dmem q
@@ -227,9 +243,10 @@ structure AppendPre (rt : Runtime) (S Sw Sd : Nat) (A : AGhost) (m0 : MachineDat
 later tables' footprints as at the entry, their kept bytes not the runtime's, their bytes in no live
 block still in none, their blocks live; the frame and the stack below it (`low`) and the saved
 registers' words (`upper`) neither the runtime's nor in a live block; the pool between two
-dispatches; the entry's saved registers and return address in the frame (`PSaved`); the frame's words
-the later tables read: the parts at `F + 88` (`KECCAK`'s dispatch reuses the word), their end at
-`F + 128`, their count at `F + 152`; the workers' scratches (`Scratches`). -/
+dispatches, its workers' array as at the entry; the entry's saved registers and return address in
+the frame (`PSaved`); the frame's words the later tables read: the parts at `F + 88` (`KECCAK`'s
+dispatch reuses the word), their end at `F + 128`, their count at `F + 152`; the workers' scratches
+(`Scratches`). -/
 structure Link (rt : Runtime) (S n : Nat) (A : AGhost) (m0 : MachineData) (σ : RtState) (d : DataMem) :
     Prop where
   kept : Kept m0.dmem d
@@ -239,6 +256,7 @@ structure Link (rt : Runtime) (S n : Nat) (A : AGhost) (m0 : MachineData) (σ : 
   bLive : ∀ tb, n ≤ tb.idx → ∀ b ∈ (A.g tb).B, b ∈ σ.live
   frame : ∀ q, low A.F S q ∨ upper A.F q → ¬ σ.own q ∧ ¬ InLive σ q
   pool : 2 ≤ A.T → PoolAt A.p A.wp A.T d
+  poolArr : 2 ≤ A.T → ∀ q, InRange A.wp (workerBytes * A.T) q → d.get? q = m0.dmem.get? q
   saved : PSaved A.F m0 d
   wpp : n ≤ Tbl.kec.idx → WordAt d (slot A.F 88) 8 A.Q0.pp.toNat
   wlast : WordAt d (slot A.F 128) 8 (A.Q0.ent A.Q0.P).toNat
@@ -252,12 +270,16 @@ variable [Host]
 
 /-- **At table `tb`'s join's end** (`Tbl.jOff`): `between_spec`'s hypotheses (`BHyp`) for the
 table's `Rows`, the frame `A.F`, the `RowSet` `A.sf`, `IN_TASK` at `A.it`; the link after the table;
-the bytes the step writes or frees none a later table keeps. -/
+the bytes the step writes but `IN_TASK` and those it frees off the saved registers' words, none a later
+table keeps, in no worker's scratch. -/
 def BJoin (tb : Tbl) (K0 : Nat) (rt : Runtime) (S : Nat) (A : AGhost) (m0 : MachineData)
     (st : MachineState) : Prop :=
   st.pc = Host.addrOf (K0 + tb.jOff) ∧ ∃ σ X, X.H = tb.H ∧ X.F = A.F ∧ X.sf = A.sf ∧ X.tls = A.it ∧
     BHyp rt S σ X st.data ∧ Link rt S (tb.idx + 1) A m0 σ st.data.dmem ∧
-    ∀ q, X.W q ∨ X.Freed q → ∀ t, tb.idx < t.idx → ¬ (A.g t).K q
+    ∀ q, (X.W q ∧ ¬ InRange A.it 1 q) ∨ X.Freed q → ¬ upper A.F q ∧
+      (∀ t, tb.idx < t.idx → ¬ (A.g t).K q) ∧
+      ∀ lines, TlsScratch σ A.T A.tbs A.off lines st.data.dmem → ∀ i < A.T,
+        ¬ InScratch (scratchCell (A.tbs i) A.off) (lines i) q
 
 /-- **At a table's dispatch's entry** (`TEntry`), with `TableDispatch`'s hypotheses about the entry
 `g.m0`. -/
