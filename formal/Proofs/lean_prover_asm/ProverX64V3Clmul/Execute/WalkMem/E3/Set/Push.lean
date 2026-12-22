@@ -37,7 +37,7 @@ end
 
 /-! ## The addresses the row's walks form -/
 
-section
+public section
 variable [Kraken.Labels] {env : Env}
 
 omit [Kraken.Labels] in
@@ -48,14 +48,12 @@ omit [Kraken.Labels] in
 theorem ofNat_24 (x : Nat) : BitVec.ofNat 64 (24 * x) = 24 * BitVec.ofNat 64 x := by
   rw [BitVec.ofNat_mul]; rfl
 
-/-- `3 n`, as `wLast` leaves it in R13. -/
-def triple (x : Sym) : Sym := .bin .add .W64 x (.bin .mul .W64 x (.lit 2))
-
 /-- **The last chunk's header** (`3976`): with `kk + 1` chunks at `P`, RBX `P + 24 kk`. -/
 theorem lastHdr_eval {P : BitVec 64} {kk : Nat} (hk : kk + 1 < 2 ^ 64)
     (h12 : env.regs .r12 = P) (hbx : env.regs .rbx = BitVec.ofNat 64 (kk + 1)) :
     (Sym.ite (SBool.not (.cmp .eq .W64 (.bin .and .W64 (.reg .rbx) (.reg .rbx)) (.lit 0)))
-      (.bin .add .W64 (.bin .add .W64 (.reg .r12) (.bin .mul .W64 (triple (.reg .rbx)) (.lit 8)))
+      (.bin .add .W64 (.bin .add .W64 (.reg .r12) (.bin .mul .W64
+        (.bin .add .W64 (.reg .rbx) (.bin .mul .W64 (.reg .rbx) (.lit 2))) (.lit 8)))
         (.lit 18446744073709551592)) (.reg .rbx)).eval env = P + BitVec.ofNat 64 (24 * kk) := by
   have hne : BitVec.ofNat 64 (kk + 1) ≠ 0#64 := by
     intro h0
@@ -69,7 +67,7 @@ theorem lastHdr_eval {P : BitVec 64} {kk : Nat} (hk : kk + 1 < 2 ^ 64)
     simpa using hne
   show (if _ then _ else _) = _
   simp only [hc, ↓reduceIte]
-  simp only [triple, Sym.eval, BinOp.apply, low_W64, ext_W64, h12, hbx]
+  simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, h12, hbx]
   rw [ofNat_24, ofNat_succ, show BitVec.ofNat 64 18446744073709551592 = -24 by decide,
     show BitVec.ofNat 64 2 = 2 from rfl, show BitVec.ofNat 64 8 = 8 from rfl]
   ring
@@ -103,6 +101,8 @@ theorem trunc_lt (x : Sym) : ((Sym.un .trunc .W32 x).eval env).toNat < 256 ^ 4 :
 end
 
 /-! ## The push into the last chunk -/
+
+public section
 
 variable [Host] {k : Nat} {c : Ctx} {s s' : LS} {L : Nat} {m0 m : MachineData}
 
@@ -413,5 +413,7 @@ theorem set_push (hpl : Placed ExecuteMem.code k) (hP : PostSt c s L m0 s' m)
     (Step.trans h0 hon hP.step hst3).withR { s'.r with pc := s.r.pc + 1 },
     rfl, by rw [hr], hks, by rw [hes],
     (hm3.regs .rdi _ hrdi3).trans hv0, hit3⟩)
+
+end
 
 end ProverX64V3Clmul.Execute.WalkMem.E3.Set

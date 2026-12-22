@@ -65,13 +65,17 @@ theorem set_post (hpl : Placed ExecuteMem.code k) (hsp : MemSpreadSpec c.rt c.S)
   · -- Linked: `Mem::spread`.
     have hb : b = true := hcl.symm.trans hc.1
     obtain ⟨hS1, hrsi, h121, h131⟩ := leaf _ (by simp) st1 hm1
+    obtain ⟨d1, pc1⟩ := st1
+    dsimp only at hpc1 hS1 hrsi h121 h131
+    subst hpc1
     exact (set_spread hpl hsp hbaby ⟨hS1, hrsi, h121, h131⟩ hlt herr hstop (hrun hb)
       fun st s2 hpc hB hx ↦ hok st s2 hpc hB (by rw [hb]; exact hx))
   · -- `used ≤ a`: excluded.
     exfalso
     have hu64 : s'.mem.used < 2 ^ 64 := by
       have := E1.wordAt_lt h.on.held.mem.mem.used; simpa using this
-    have hg := grow_eval (t := .reg .r15) (mem_load (o := 736) h.on.held.mem.mem.used) h.r15 hu64
+    have hg := grow_eval (env := c.env m [] [] 0) (t := .reg .r15)
+      (mem_load (ex := []) (ro := []) (ret := 0) (o := 736) h.on.held.mem.mem.used) h.r15 hu64
       (by have := h.lt; unfold maxCells at this; omega)
     have h1 := hg.symm.trans hc.1
     simp only [decide_eq_true_eq] at h1
