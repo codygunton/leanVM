@@ -36,13 +36,6 @@ section
 variable [Host] {c : Ctx} {s : LS} {L i n : Nat} {hp sp : BitVec 64} {h : RHint} {sid : Nat}
   {m : MachineData}
 
-omit [Host] in
-/-- The fixed regions are not empty. -/
-theorem Ctx.fixedRegs_pos (c : Ctx) : ∀ r ∈ c.fixedRegs, 0 < r.2 := by
-  intro r hr
-  simp only [Ctx.fixedRegs, List.mem_cons, List.not_mem_nil, or_false] at hr
-  rcases hr with rfl | rfl | rfl | rfl | rfl <;> dsimp only [Ctx.frameReg] <;> decide
-
 /-- **The hint is apart from the fixed regions**: its bytes are the plan's reads, none in the
 loop's regions. -/
 theorem HintPre.hint_apart (H : HintPre c s L i n hp sp h sid m) :
