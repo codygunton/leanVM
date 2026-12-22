@@ -254,9 +254,6 @@ structure SegWalkPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (
   /-- The segment fresh, as `segInit` builds it: no rows recorded (the prologue's empty `RowSet`
   matches it), no pending counts, no bump. -/
   fresh : x.2.2.1.rows = (fun _ ↦ 0) ∧ x.2.2.1.pending = #[] ∧ x.2.2.1.nbump = 0
-  /-- The segment's run's bytecode counts zero, as `segInit` builds it: each stays at most the
-  steps, so the dispatch's `u32` increment does not wrap. -/
-  counts : x.2.1.bytecodeCount = fun _ ↦ 0
   live : BlocksLive σ m.dmem bl
   disj : Disjoint ([(reg m .rdi, walkResBytes), (reg m .rdx, segBytes), (reg m .rcx, runBytes),
     (reg m .r8, 24)] ++ bl)
