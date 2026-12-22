@@ -92,6 +92,22 @@ def LinkVecsIn (d : DataMem) (x : SegTables) (lv : List Region) : Prop :=
   ∀ i ≤ x.links.mask, (x.links.ctrl i).toNat < 0x80 → ∃ h : VecHdr,
     VecHdrAt d (linkBucket x.linkCtrl i + 8#64) h (x.links.val i).length ∧ ∀ b ∈ h.block 4, b ∈ lv
 
+/-- An overlay entry's 44 bytes after its key (`(u32, Over)`, 48 bytes: padding, the cell, `init`,
+`delta`), as `Segment::over`'s insert and the overlay's `reserve_rehash` move them whole. -/
+def encOver (k : Nat) (v : Vector UInt8 44) : List UInt8 :=
+  HashTable.u32Bytes (UInt32.ofNat k) ++ v.toList
+
+/-- **The table at `a` as the generic model** (`HashTable.RawTableAt`: with `growth_left`, the
+control bytes 16-aligned) of the segments' table `t` (`SegRun`'s `RawTable`, keys `key`): the same
+buckets, control bytes and keys, holding under `hash` a map whose keys are the full buckets'. The
+segments' table gives the values; this gives what an insert or a rehash moves. -/
+def GenTableAt {K V W : Type} [DecidableEq K] (size : Nat) (enc : K → V → List UInt8)
+    (hash : K → Nat) (key : K → Nat) (d : DataMem) (a ctrl : BitVec 64)
+    (t : ProverAsm.Model.Segments.RawTable W) : Prop :=
+  ∃ g : HashTable.RawTable K V, HashTable.RawTableAt size enc d a ctrl g ∧ g.mask = t.mask ∧
+    g.items = t.items ∧ (∀ j, g.ctrl j = t.ctrl j) ∧ (∀ i, key (g.key i) = t.key i) ∧
+    ∃ mp, g.Rep hash mp ∧ ∀ k, (mp k).isSome ↔ ∃ i ≤ t.mask, (t.ctrl i).toNat < 0x80 ∧ g.key i = k
+
 /-- A segment's tables and `Vec`s: `SegAt`'s, the cache's, and the blocks `lv` of the links'
 `Vec<u32>`s. -/
 structure SegHdrs where
@@ -107,12 +123,17 @@ def SegHdrs.blocks (h : SegHdrs) : List Region :=
     HashTable.block 48 h.x.overCtrl h.x.over.mask ++ HashTable.block 32 h.x.linkCtrl h.x.links.mask ++
     HashTable.block 16 h.cx.ctrl h.cx.t.mask ++ h.lv
 
-/-- **The segment at `sa` holds `g`, in full**, its tables `h`: `SegAt`, the cache, the pending
-counts, `nbump`, the links' `Vec`s in `h.lv`, the page table's slice (the `n` page pointers at
-`pgt`) and the g-power table's pointer `ga`. -/
+/-- **The segment at `sa` holds `g`, in full**, its tables `h`: `SegAt`, its overlay and links as
+the generic model (`GenTableAt`, which `Segment::over` and `link` insert into), the cache, the
+pending counts, `nbump`, the links' `Vec`s in `h.lv`, the page table's slice (the `n` page
+pointers at `pgt`) and the g-power table's pointer `ga`. -/
 structure SegFullAt (d : DataMem) (sa : BitVec 64) (h : SegHdrs) (g : Segment) (pgt ga : BitVec 64)
     (n : Nat) : Prop where
   seg : SegAt d sa h.x g
+  overGen : GenTableAt 48 encOver ProverAsm.Model.Segments.foldHash id d (sa + 120#64) h.x.overCtrl
+    h.x.over
+  linksGen : GenTableAt 32 HashTable.enc32 HashTable.foldHash32 UInt32.toNat d (sa + 152#64)
+    h.x.linkCtrl h.x.links
   cache : CacheAt d (sa + 192#64) h.cx g.cache
   pending : PendingAt d h.x.pending.ptr g.pending
   nbump : WordAt d (sa + 265#64) 1 g.nbump
@@ -130,12 +151,21 @@ def segRegions (sa ga pgt : BitVec 64) (n : Nat) (pg : Nat → BitVec 64) (h : S
     (t : GPow) : List Region :=
   (sa, segBytes) :: (ga, gpowBytes) :: (pgt, 8 * n) :: pageRegs pg n ++ h.blocks ++ gh.blocks t
 
+/-- The control pointers of the segment's tables of one bucket, hashbrown's static empty group
+(16 `EMPTY` bytes, owned by no table). -/
+def emptyCtrls (h : SegHdrs) : List (BitVec 64) :=
+  (if h.x.seeds.mask = 0 then [h.x.seedCtrl] else []) ++
+    (if h.x.over.mask = 0 then [h.x.overCtrl] else []) ++
+    (if h.x.links.mask = 0 then [h.x.linkCtrl] else []) ++
+    (if h.cx.t.mask = 0 then [h.cx.ctrl] else [])
+
 /-- **The segment's machine `s` in memory `d`**, the runtime at `σ`: the segment at `sa` in full
 (`SegFullAt`, tables `h`); the `n` page pointers `pg` at `pgt`, memory's pages, each data memory;
 every cell the segment reads holds `s`'s memory's; the segment's blocks live; the sound g-power
 table `s.mem.g` at `ga` in the blocks `gh`, live; `bounded_dlog`'s table (`tb`); the regions
 (`segRegions`) pairwise apart, apart from `TABLE` and its blocks and the module's constants, none
-the runtime's or a GOT slot. -/
+the runtime's or a GOT slot; an empty table's static group read-only data apart from them, none the
+runtime's or a GOT slot. -/
 structure SegHeld [Kraken.Labels] (σ : RtState) (d : DataMem) (sa : BitVec 64) (h : SegHdrs)
     (s : SegMem GPow) (pg : Nat → BitVec 64) (pgt ga : BitVec 64) (n : Nat) (gh : GPowHdr)
     (tb : Option GPowHdr) : Prop where
@@ -155,6 +185,8 @@ structure SegHeld [Kraken.Labels] (σ : RtState) (d : DataMem) (sa : BitVec 64) 
   got : ∀ r ∈ segRegions sa ga pgt n pg h gh s.mem.g, GotApart r.1 r.2
   offTable : OffTable tb (segRegions sa ga pgt n pg h gh s.mem.g)
   lookups : LookupsOff (segRegions sa ga pgt n pg h gh s.mem.g)
+  empty : ∀ c ∈ emptyCtrls h, NoWrap c 16 ∧ Mapped d c 16 ∧ NotOwned σ [(c, 16)] ∧ GotApart c 16 ∧
+    ∀ r ∈ segRegions sa ga pgt n pg h gh s.mem.g, Apart c 16 r.1 r.2
 
 /-! ## A call on the segment -/
 
@@ -175,6 +207,7 @@ structure SegCallPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sa
   tableOff : TableOffStack m S ∧ TableBlocksOffStack tb m S
   stack : ∀ r ∈ segRegions sa ga pgt n pg h gh s.mem.g,
     Apart r.1 r.2 (rspOf m - BitVec.ofNat 64 S) (S + 8)
+  emptyStack : ∀ c ∈ emptyCtrls h, Apart c 16 (rspOf m - BitVec.ofNat 64 S) (S + 8)
 
 /-- What a call on the segment writes beside the stack and the runtime's memory: the segment,
 its blocks, its own cells in the pages. -/
