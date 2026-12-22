@@ -1,0 +1,211 @@
+module
+
+public import ProverX64V3Clmul.Execute.SegRun.Outs.Fin
+public import ProverX64V3Clmul.Execute.SegRun.Worker.Kit
+
+/-!
+# The outputs' drop (x86-64): the table of cuts and its steps
+
+The cuts (`node`): the entry (0), the loop (1, output `i`'s first word), after the drop's call
+(2). Their facts (`fact`): at the entry its state; at the loop and after the call, `Inv` with
+outputs `0` to `i - 1` (or `i`) dropped and the ghosts of the buffer (31), the outputs left (32)
+and output `i` (33). The measure `μ`: twice the outputs left, one more at the loop.
+
+- `slot_in`, `slot_word`: output `i`'s bytes in the buffer's block, its first word at the loop;
+- `next_at`: the loop's edge to output `i + 1`;
+- `exit_ret`, `exit_free`: the ends from a leaf with every output dropped;
+- `entry_at`, `entry_step`, `loop_step`, `after_step`.
+-/
+
+namespace ProverX64V3Clmul.Execute.SegRun.Outs
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
+open ProverAsm.Statement.TranscriptTier (VecHdr InRegions Region Disjoint BlocksLive LiveSwap
+  VecHdrAt)
+open ProverX64V3Clmul.Execute.SegRun
+open ProverX64V3Clmul.Execute.ExecuteRunVec (code)
+
+@[expose] public section
+
+variable {T : Type}
+
+/-- The cuts. -/
+def node : Nat → Cut2
+  | 0 => entry
+  | 1 => loop
+  | _ => after
+
+/-- At the entry: the entry's state. -/
+def Pe (c : Call T) (_ : Nat → BitVec 64) (d : MachineData) : Prop := d = c.m0
+
+/-- The loop's and the call's ghosts at output `i`: the buffer, the outputs left, output `i`. -/
+structure LoopG (c : Call T) (g : Nat → BitVec 64) (i : Nat) : Prop where
+  lt : i < c.n
+  ptr : g 31 = c.h.ptr
+  left : g 32 = BitVec.ofNat 64 (c.n - i)
+  out : g 33 = slot c.h.ptr i
+
+/-- At the loop: output `i`, outputs `0` to `i - 1` dropped. -/
+def Pl [Kraken.Labels] (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ i σ', LoopG c g i ∧ Inv c i σ' d
+
+/-- After the drop's call: output `i` dropped too. -/
+def Pa [Kraken.Labels] (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ i σ', LoopG c g i ∧ Inv c (i + 1) σ' d
+
+/-- The cuts' facts. -/
+def fact [Kraken.Labels] (c : Call T) : Nat → (Nat → BitVec 64) → MachineData → Prop
+  | 0 => Pe c
+  | 1 => Pl c
+  | _ => Pa c
+
+/-- No heap part: what differs is the invariant's. -/
+def heap (_ : Nat) (_ : Nat → BitVec 64) (_ : BitVec 64) : Prop := False
+
+/-- The measure: twice the outputs left, one more at the loop; the entry above all. -/
+def μ (j : Nat) (g : Nat → BitVec 64) (_ : MachineData) : Nat :=
+  match j with
+  | 0 => 2 ^ 66
+  | 1 => 2 * (g 32).toNat + 1
+  | _ => 2 * (g 32).toNat
+
+/-- The return `OutsDropSpec` asks for, or a stop. -/
+def Q [Kraken.Labels] (c : Call T) (st : MachineState) : Prop :=
+  (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
+    OutsDropPost c.rt c.S c.σ c.h c.bl c.n c.m0 st.data) ∨ AtStop st
+
+/-- **From cut `j` at `st`**: the return, a stop, or a cut of lower measure. -/
+def Goal [Host] (k : Nat) (c : Call T) (j : Nat) (g : Nat → BitVec 64) (st : MachineState) :
+    Prop :=
+  Eventually (step1 Host.exe) (fun st' ↦ Q c st' ∨ ∃ j' g',
+    At2 k c.m0 frameSize c.Out (heap j') (node j') (fact c j') g' st' ∧
+      μ j' g' st'.data < μ j g st.data) st
+
+end
+
+public section
+
+variable {T : Type}
+
+/-! ## The blocks -/
+
+theorem outsBlocks_sublist (bl : Nat → List Region) {i j : Nat} (h : i ≤ j) :
+    (outsBlocks bl i).Sublist (outsBlocks bl j) := by
+  induction j with
+  | zero => rw [Nat.le_zero.mp h]
+  | succ j ih =>
+    rcases Nat.lt_or_ge i (j + 1) with hl | hl
+    · rw [outsBlocks_succ]; exact (ih (by omega)).trans (List.sublist_append_left _ _)
+    · rw [show i = j + 1 by omega]
+
+namespace Call
+
+variable [Kraken.Labels] {c : Call T}
+
+/-- The blocks given back are pairwise apart. -/
+theorem Entry.pairwise (he : c.Entry) :
+    c.all.Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2 := he.disj.2
+
+/-- The outputs' blocks are pairwise apart. -/
+theorem Entry.outs_pairwise (he : c.Entry) {j : Nat} (hj : j ≤ c.n) :
+    (outsBlocks c.bl j).Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2 :=
+  he.pairwise.sublist ((outsBlocks_sublist c.bl hj).trans (List.sublist_append_right _ _))
+
+/-- A block of output `i` is none of outputs `0` to `i - 1`'s. -/
+theorem Entry.bl_not_done (he : c.Entry) {i : Nat} (hi : i < c.n) {b : Region} (hb : b ∈ c.bl i) :
+    b ∉ outsBlocks c.bl i := fun hd ↦ by
+  have hp := he.outs_pairwise (j := i + 1) hi
+  rw [outsBlocks_succ, List.pairwise_append] at hp
+  exact not_apart_self (he.pos b (outs_sub_all (Nat.succ_le_of_lt hi)
+    (by rw [outsBlocks_succ]; exact List.mem_append_right _ hb))) (hp.2.2 b hd b hb)
+
+/-- A byte of output `i`'s blocks is in none of outputs `0` to `i - 1`'s. -/
+theorem Entry.bl_apart_done (he : c.Entry) {i : Nat} (hi : i < c.n) {b : Region} (hb : b ∈ c.bl i)
+    {q : BitVec 64} (hq : InRange b.1 b.2 q) : ¬InRegions (outsBlocks c.bl i) q := by
+  rintro ⟨b', hb', hq'⟩
+  have hp := he.outs_pairwise (j := i + 1) hi
+  rw [outsBlocks_succ, List.pairwise_append] at hp
+  have hap := hp.2.2 b' hb' b hb
+  have hin : b ∈ c.all := outs_sub_all (Nat.succ_le_of_lt hi)
+    (by rw [outsBlocks_succ]; exact List.mem_append_right _ hb)
+  have hin' : b' ∈ c.all := outs_sub_all (Nat.le_of_lt hi) hb'
+  obtain ⟨t, ht, rfl⟩ := inRange_addr hq
+  exact Apart.not_inRange (Apart.symm' hap) (he.all_live hin).2.2 (he.all_live hin').2.2 ht hq'
+
+/-- Output `i`'s blocks are live while outputs `0` to `i - 1` are dropped. -/
+theorem Entry.bl_live (he : c.Entry) {i : Nat} (hi : i < c.n) {σ' : RtState} {d : MachineData}
+    (hI : Inv c i σ' d) : BlocksLive σ' d.dmem (c.bl i) := fun b hb ↦ by
+  have hin : b ∈ c.all := outs_sub_all (Nat.succ_le_of_lt hi)
+    (by rw [outsBlocks_succ]; exact List.mem_append_right _ hb)
+  obtain ⟨hl, hm, hnw⟩ := he.all_live hin
+  exact ⟨(hI.live b).mpr (.inl ⟨hl, he.bl_not_done hi hb⟩), mapped_kept hI.kept hm, hnw⟩
+
+/-- A byte of output `i`'s blocks is as at the entry while outputs `0` to `i - 1` are dropped. -/
+theorem Entry.bl_same (he : c.Entry) {i : Nat} (hi : i < c.n) {b : Region} (hb : b ∈ c.bl i)
+    {q : BitVec 64} (hq : InRange b.1 b.2 q) : ¬c.Chg i q := by
+  have hin : b ∈ c.all := outs_sub_all (Nat.succ_le_of_lt hi)
+    (by rw [outsBlocks_succ]; exact List.mem_append_right _ hb)
+  exact he.chg_not hin (fun q' hq' hin' ↦ he.bl_apart_done hi hb hin' hq') hq
+
+/-- The buffer's capacity is not `0` when there are outputs. -/
+theorem Entry.cap_ne (he : c.Entry) (hn : 0 < c.n) : c.h.cap ≠ 0 := fun h ↦ by
+  have h1 : c.os.length ≤ c.h.cap.toNat := he.vec.2.2.2
+  have h2 : c.h.cap.toNat = 0 := by rw [h]; rfl
+  have hn' : 0 < c.os.length := hn
+  omega
+
+/-- The buffer's block is apart from the outputs'. -/
+theorem Entry.blk_apart (he : c.Entry) (hcap : c.h.cap ≠ 0) {b : Region}
+    (hb : b ∈ outsBlocks c.bl c.n) : Apart c.blk.1 c.blk.2 b.1 b.2 := by
+  have hd := he.pairwise
+  have hall : outsAll c.h c.bl c.os.length = c.blk :: outsBlocks c.bl c.n := c.all_cons hcap
+  rw [show c.all = outsAll c.h c.bl c.os.length from rfl, hall, List.pairwise_cons] at hd
+  exact hd.1 b hb
+
+/-- **Output `i`'s byte `j`**: byte `584 i + j` of the buffer's block. -/
+theorem Entry.slot_eq (he : c.Entry) {i j : Nat} (hi : i < c.n) (hj : j < outBytes) :
+    slot c.h.ptr i + BitVec.ofNat 64 j = c.blk.1 + BitVec.ofNat 64 (outBytes * i + j) ∧
+      outBytes * i + j < c.blk.2 := by
+  have hcap : c.os.length ≤ c.h.cap.toNat := he.vec.2.2.2
+  have hi' : i < c.os.length := hi
+  refine ⟨addr_add _ _ _, ?_⟩
+  show outBytes * i + j < outBytes * c.h.cap.toNat
+  have : outBytes * (i + 1) ≤ outBytes * c.h.cap.toNat := Nat.mul_le_mul_left _ (by omega)
+  rw [Nat.mul_succ] at this
+  omega
+
+/-- A byte of output `i` is none of what may have changed. -/
+theorem Entry.slot_same (he : c.Entry) {i j : Nat} (hi : i < c.n) (hj : j < outBytes) {j' : Nat}
+    (hj' : j' ≤ c.n) : ¬c.Chg j' (slot c.h.ptr i + BitVec.ofNat 64 j) := by
+  have hcap := he.cap_ne (by omega)
+  have hmem : c.blk ∈ c.all := by rw [c.all_cons hcap]; exact List.mem_cons_self ..
+  obtain ⟨e, hlt⟩ := he.slot_eq hi hj
+  rw [e]
+  refine he.chg_not hmem (fun q ⟨b, hb, hq⟩ hin ↦ ?_) (inRange_of_lt _ hlt)
+  have hb' := outsBlocks_mono hj' hb
+  obtain ⟨t, ht, rfl⟩ := inRange_addr hq
+  exact Apart.not_inRange (Apart.symm' (he.blk_apart hcap hb')) (he.all_live (outs_sub_all le_rfl hb')).2.2
+    (he.all_live hmem).2.2 ht hin
+
+/-- A byte of output `i` at the entry: data memory, none of the runtime's, off the stack, in none
+of the outputs' blocks. -/
+theorem Entry.slot_facts (he : c.Entry) {i j : Nat} (hi : i < c.n) (hj : j < outBytes) :
+    (c.m0.dmem.get? (slot c.h.ptr i + BitVec.ofNat 64 j)).isSome ∧
+      ¬c.σ.own (slot c.h.ptr i + BitVec.ofNat 64 j) ∧
+      ¬scratchRet c.m0 (c.S + outsFrame) (slot c.h.ptr i + BitVec.ofNat 64 j) ∧
+      ¬InRegions (outsBlocks c.bl c.n) (slot c.h.ptr i + BitVec.ofNat 64 j) := by
+  have hcap := he.cap_ne (by omega)
+  have hmem : c.blk ∈ c.all := by rw [c.all_cons hcap]; exact List.mem_cons_self ..
+  obtain ⟨e, hlt⟩ := he.slot_eq hi hj
+  rw [e]
+  obtain ⟨h1, h2, h3⟩ := he.all_byte hmem hlt
+  refine ⟨h1, h2, h3, fun ⟨b, hb, hq⟩ ↦ ?_⟩
+  obtain ⟨t, ht, ht'⟩ := inRange_addr hq
+  exact Apart.not_inRange (Apart.symm' (he.blk_apart hcap hb)) (he.all_live (outs_sub_all le_rfl hb)).2.2
+    (he.all_live hmem).2.2 ht (by rw [← ht']; exact inRange_of_lt _ hlt)
+
+end Call
+
+end
+
+end ProverX64V3Clmul.Execute.SegRun.Outs
