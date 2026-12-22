@@ -49,10 +49,6 @@ abbrev dropLabel : Label := ProverX64V3Clmul.Execute.TraceRowSetRowSet.entryLabe
 def writesWords (mem : List Write) (ws : List (Nat × Nat × Nat × Sym)) : Bool :=
   ws.all fun q ↦ (List.range q.2.2.1).all fun i ↦ findWrite q.1 (q.2.1 + i) mem == some (q.2.2.2, i)
 
-/-- **A walk copied `n` bytes** of region `0` from `o` to region `r` from `d`. -/
-def copiesAt (mem : List Write) (r d n o : Nat) : Bool :=
-  (List.range n).all fun i ↦ copyByteOk (findWrite r (d + i) mem) o i
-
 /-- The `Run`'s words the write-back writes before the drop. -/
 def ex1Words : List (Nat × Nat × Nat × Sym) :=
   [(3, 0, 8, .load 0 1448 8), (3, 8, 8, .load 0 1280 8), (3, 16, 8, .load 0 720 8),

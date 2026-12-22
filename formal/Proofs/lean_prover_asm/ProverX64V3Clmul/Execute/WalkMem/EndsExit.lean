@@ -64,24 +64,6 @@ theorem Match.word_written [Kraken.Labels] {env : Env} {S : SState} {m' : Machin
     WordAt m'.dmem (b + BitVec.ofNat 64 o) n ((v.eval env).toNat % 256 ^ n) :=
   wordAt_written (hm.bytesAt_write hb hle (writesWords_spec hws hq))
 
-/-- **The bytes a walk copied** from region `0` at `o` to region `r` at `d`, as they were. -/
-theorem Match.copy_at [Kraken.Labels] {env : Env} {S : SState} {m' : MachineData}
-    (hm : Match env S m') {r d n o : Nat} (hok : copiesAt S.mem r d n o = true) {b : BitVec 64}
-    {sz : Nat} (hb : env.regions[r]? = some (b, sz)) (hn : d + n ≤ sz)
-    (hmap : ∀ i < n, (env.mem0.get? (env.base 0 + BitVec.ofNat 64 (o + i))).isSome) :
-    ∀ i < n, m'.dmem.get? (b + BitVec.ofNat 64 (d + i)) =
-      env.mem0.get? (env.base 0 + BitVec.ofNat 64 (o + i)) := by
-  intro i hi
-  obtain ⟨o', n', t, hf, hot, ht, hn8⟩ :=
-    copyByteOk_spec (List.all_eq_true.mp hok i (List.mem_range.mpr hi))
-  rw [hm.mem r b sz hb (d + i) (by omega)]
-  unfold memByte
-  rw [hf]
-  show some (Sym.byteOf (env.load 0 o' n') t) = _
-  rw [byteOf_load ht hn8, hot]
-  obtain ⟨x, hx⟩ := Option.isSome_iff_exists.mp (hmap i hi)
-  rw [hx]; rfl
-
 /-- An address of a range, as its base plus an offset. -/
 theorem inRange_shift {a p : BitVec 64} {o n : Nat} (h : InRange (a + BitVec.ofNat 64 o) n p) :
     ∃ i < n, p = a + BitVec.ofNat 64 (o + i) := by
@@ -729,10 +711,10 @@ theorem exit_main (hpl : Placed ExecuteMem.code k) (hdrop : Glue.RowSetDropSpec 
   have hrowsMove : ∀ i < 192, st3.data.dmem.get? (c.ra + 48#64 + BitVec.ofNat 64 i) =
       me.dmem.get? (c.rows + BitVec.ofNat 64 i) := by
     intro i hi
-    have h3 := Match.copy_at hm3 hcopy2 (c.env_base_fixed _ _ _ _ hR3) (show 48 + 192 ≤ runBytes by decide)
+    have h3 := Match.copy_bytes hm3 hcopy2 (c.env_base_fixed _ _ _ _ hR3) (show 48 + 192 ≤ runBytes by decide)
       (fun j hj ↦ by
         rw [hb0]; exact hk2 _ (hk1 _ (hfmap (by show 152 + j < 2696; omega)))) i hi
-    have h1 := Match.copy_at hm1' hcopy1 (c.env_base_fixed _ _ _ _ hR0)
+    have h1 := Match.copy_bytes hm1' hcopy1 (c.env_base_fixed _ _ _ _ hR0)
       (show 152 + 192 ≤ frameBytes by decide)
       (fun j hj ↦ by rw [hb0']; exact hfmap (by show 1496 + j < 2696; omega)) i hi
     have e1 : c.ra + 48#64 + BitVec.ofNat 64 i = c.ra + BitVec.ofNat 64 (48 + i) := by
