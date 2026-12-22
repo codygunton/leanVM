@@ -19,6 +19,8 @@ in both, the worker's the claim's model (`claimVal`).
 
 - `claim_effect`: one claim, from `JobSpec`'s precondition and `ClaimOut`.
 - `closure1_effect`: `Closure1Run` gives `Closure1Contract`.
+- `closure1_contract_of_run`: `Closure1Statement` from the run's statement (`Closure1RunStatement`,
+  what `closure1_run` proves) and `SkipBlock::run`'s contract (`StageSpec`).
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Skip
@@ -119,16 +121,21 @@ theorem foldl_skipTask_weights (Wt : Layer.LayerWitness) (step : ℕ)
 
 
 /-- An entry of `Array.ofFn`. -/
-theorem getD_ofFn {f : Fin 1600 → BitVec 64} {j : Nat} (hj : j < 1600) :
-    (Array.ofFn f).getD j 0 = f ⟨j, hj⟩ := by
+theorem getD_ofFn {α : Type} {n : Nat} {f : Fin n → α} {j : Nat} (hj : j < n) (z : α) :
+    (Array.ofFn f).getD j z = f ⟨j, hj⟩ := by
   simp [Array.getD_eq_getD_getElem?, hj]
+
+/-- An entry of a prefix, mapped. -/
+theorem getD_map_extract {α β : Type} {ws : Array α} {g : α → β} {n j : Nat} (hj : j < n)
+    (hws : n ≤ ws.size) (z : β) (z' : α) :
+    ((ws.extract 0 n).map g).getD j z = g (ws.getD j z') := by
+  simp [Array.getD_eq_getD_getElem?, hj, show j < ws.size by omega]
 
 /-- An entry of `SkipBlock.new`'s weights. -/
 theorem getD_new_weights {ws : Array (ℕ → BitVec 64)} {k j : Nat} (hj : j < 1600)
     (hws : 1600 ≤ ws.size) :
-    ((SkipBlock.new ws).weights k).getD j 0 = (ws.getD j fun _ ↦ 0) k := by
-  simp [SkipBlock.new, Array.getD_eq_getD_getElem?, hj,
-    show j < ws.size by omega]
+    ((SkipBlock.new ws).weights k).getD j 0 = (ws.getD j fun _ ↦ 0) k :=
+  getD_map_extract hj hws _ _
 
 /-- A runtime state that owns no new mapped byte keeps a mapped byte off it. -/
 theorem OffRt.of_own [Kraken.Labels] {σ σ' : RtState} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
@@ -724,6 +731,30 @@ theorem closure1_effect [Host] {rt : Runtime} {S : Nat} {tbs : Nat → BitVec 64
   · obtain ⟨hcp, hheap, hrt, htls, hoff⟩ := hpre
     exact .inl ⟨hpc, hrsp, σ', lines, claim_effect hcl hcp hheap hrt htls hoff ho⟩
   · exact .inr hstop
+
+/-- **What `closure1_run` proves**: under `Closure1Statement`'s hypotheses, with `SkipBlock::run`'s
+contract (`StageSpec`), Closure1's run on every claim (`Closure1Run`). -/
+def Closure1RunStatement [Host] (k : Nat) (rt : Runtime) (S S' : Nat) (tbs : Nat → BitVec 64)
+    (off : Nat) (E : SkipEnv) (M : SkipModel) (vt : BitVec 64) (WitInv : DataMem → Prop)
+    (WitFp Keep : BitVec 64 → Prop) : Prop :=
+  Placed SkipClmulSkipBlockClosure1.code k → DfKept → closure1Frame + S' ≤ S →
+    MallocSpec rt S' → CallocSpec rt S' → PosixMemalignSpec rt S' →
+    MemsetSpec S' → MemcpySpec S' → TlsGetAddrSpec rt S' (tbs 0) →
+    PltJmp "__tls_get_addr" →
+    E.cell = tbs 0 + (Kraken.label! (workerId ++ "@DTPOFF")).toBitVec →
+    E.tlsIndex = (Kraken.label! (workerId ++ "@TLSLD")).toBitVec →
+    LayerSpec S' E.wit WitInv WitFp M.W.written M.blocks → WitFrame WitInv WitFp →
+    StageSpec k → ∀ Ready, Closure1Run rt S tbs off E M vt WitInv WitFp Keep Ready
+
+/-- **Closure1 meets its contract**, from its run (`Closure1RunStatement`) and `SkipBlock::run`'s
+contract: `closure1_effect` on every readiness. -/
+theorem closure1_contract_of_run [Host] {k : Nat} {rt : Runtime} {S S' : Nat}
+    {tbs : Nat → BitVec 64} {off : Nat} {E : SkipEnv} {M : SkipModel} {vt : BitVec 64}
+    {WitInv : DataMem → Prop} {WitFp Keep : BitVec 64 → Prop}
+    (hrun : Closure1RunStatement k rt S S' tbs off E M vt WitInv WitFp Keep) (hstg : StageSpec k) :
+    Closure1Statement k rt S S' tbs off E M vt WitInv WitFp Keep :=
+  fun hp hdk hS hmal hca hpm hms hmc htls hplt hcell htlsL hlay hwfr Ready ↦
+    closure1_effect (hrun hp hdk hS hmal hca hpm hms hmc htls hplt hcell htlsL hlay hwfr hstg Ready)
 
 end
 
