@@ -657,13 +657,31 @@ def tp (k : Nat) : Cut2 :=
     vregs := [(.mm14, lanes 632 2), (.mm7, lanes 634 2), (.mm8, lanes 636 2), (.mm12, lanes 638 2),
       (.mm9, lanes 640 4)] }
 
+/-- The block's `hi` row's address, `hi + 24 · block` (`hi`'s pointer 264, the block `pair >> lo_bits`). -/
+def hiAt : Sym :=
+  let b : Sym := .bin .shr .W64 (.var 612) loM
+  .bin .add .W64 (.var 264) (.bin .mul .W64 (.bin .add .W64 b (.bin .mul .W64 b (.lit 2))) (.lit 8))
+
+/-- The block's end (`.LBB384_538`, after `hi`'s bounds check, directive 4622): RDI the block; the
+block's sums in vector registers (654 to 673) and words (675 to 678, and 674 at 480); `hi`'s row
+(region `o0`, 24 bytes, read-only, ghost 679). -/
+def th (k : Nat) : Cut2 :=
+  { qcut 4622 [(.rbx, vl k), (.rdi, .bin .shr .W64 (.var 612) loM)]
+      (wTb k ++ [⟨8, 96, 8, .var 675⟩, ⟨8, 104, 8, .var 676⟩, ⟨8, 224, 8, .var 677⟩, ⟨8, 232, 8, .var 678⟩,
+        ⟨8, 480, 8, .var 674⟩]) (rs := [(679, 24)]) (ro := [o0]) (al := [(hiAt, o0, 0)]) with
+    vregs := [(.mm9, lanes 654 4), (.mm10, lanes 658 4), (.mm4, lanes 662 2), (.mm8, lanes 664 2),
+      (.mm12, lanes 666 2), (.mm11, lanes 668 2), (.mm14, lanes 670 2), (.mm7, lanes 672 2)] }
+
+/-- After the identity's `free` (directive 4830): R14 `lo_bits & 63`. -/
+def tf (k : Nat) : Cut2 := qcut 4830 [(.r14, loM)] (wM ++ wTurn k)
+
 /-- The messages kept and the `SplitEq` dropped (`.LBB384_582` on): after each `free`. -/
 def fin (i : Nat) : Cut2 := qcut i [] wM
 
 /-- Tree `k`'s turn's cuts. -/
 def turn (k : Nat) : List Cut2 :=
   [tl k, tn k] ++ vCuts k ++ [sc k 3283, sc k 4890, sp k, sp' k, ss k, sl k 3438, sl k 3444, spm k,
-    (sd k).zC, (sd k).z4C, (sd k).z1C, (sd k).zjC] ++ sdCs k
+    (sd k).zC, (sd k).z4C, (sd k).z1C, (sd k).zjC] ++ sdCs k ++ [ta k, tb k, tp k, th k, tf k]
 
 /-- `Q`'s cuts. -/
 def all : List Cut2 :=
@@ -671,9 +689,8 @@ def all : List Cut2 :=
     [c0, c1, c2].flatMap Co.cuts ++ [rp, se, et1, pa, l8, et2] ++ (List.range 3).flatMap turn ++
     [fin 5145, fin 5151, fin 5157]
 
-/-- `Q`'s walks' stops: its cuts' directives, `CH`'s entry (2689), the tail (4094), `RL`'s head
-(5159), the panics. -/
-def stops : List Nat := (all.map (fun c : Cut2 ↦ c.i) ++ [2689, 4094, 5159] ++ qPanics).dedup
+/-- `Q`'s walks' stops: its cuts' directives, `CH`'s entry (2689), `RL`'s head (5159), the panics. -/
+def stops : List Nat := (all.map (fun c : Cut2 ↦ c.i) ++ [2689, 5159] ++ qPanics).dedup
 
 end Q
 
