@@ -20,7 +20,8 @@ open ProverX64V3Clmul.Keccak.WitnessXor
 open ProverAsm.Witness.X64.Transpose (Keeps keeps_get)
 open ProverAsm.Witness.X64.Tramp.Round (WordBytes load_of_wordBytes eval_cmp_eq eval_add_lit
   eval_lit_add)
-open ProverAsm.Statement.Keccak (positionsBytes linearStack stackOf)
+open ProverAsm.Statement.Keccak (positionsBytes linearStack)
+open ProverAsm.Statement (stackOf)
 
 @[expose] public section
 

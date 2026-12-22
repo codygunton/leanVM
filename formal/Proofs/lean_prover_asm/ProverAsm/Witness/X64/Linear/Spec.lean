@@ -23,7 +23,8 @@ open ProverAsm.Witness.X64.Tramp (bufOf)
 open ProverAsm.Witness.X64.Tramp.Round (WordBytes load_of_wordBytes wordBytes_wordOf
   linearSliced_getElem? linearSliced_length)
 open ProverAsm.Statement.Keccak (LinearSpec LinearPre LinearPost linearSym positionsBytes linearStack
-  stackOf linearSliced)
+  linearSliced)
+open ProverAsm.Statement (stackOf)
 open ProverAsm.Model.KeccakGkr.Witness (rhoPiSrc rhoPiSrc_lt dst_rhoPiSrc)
 
 @[expose] public section

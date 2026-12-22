@@ -25,8 +25,8 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Witness.X64.Lanes
 open ProverX64V3Clmul.Keccak.WitnessXor
 open ProverAsm.Witness.X64.Transpose (Keeps keeps_get)
 open ProverAsm.Witness.X64.Tramp.Round (WordBytes load_of_wordBytes)
-open ProverAsm.Statement.Keccak (LinearPre linearStack linearTables positionsBytes stackOf
-  TablesAt BufAt)
+open ProverAsm.Statement.Keccak (LinearPre linearStack linearTables positionsBytes)
+open ProverAsm.Statement (stackOf TablesAt BufAt)
 
 @[expose] public section
 

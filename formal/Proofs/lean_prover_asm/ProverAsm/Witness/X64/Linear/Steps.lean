@@ -21,7 +21,8 @@ open ProverX64V3Clmul.Keccak.WitnessXor
 open ProverAsm.Witness.X64.Transpose (Keeps keeps_get)
 open ProverAsm.Witness.X64.Tramp (bufOf)
 open ProverAsm.Witness.X64.Tramp.Round (WordBytes wordBytes_wordOf bufOf_of_wordBytes)
-open ProverAsm.Statement.Keccak (LinearPre linearStack positionsBytes stackOf)
+open ProverAsm.Statement.Keccak (LinearPre linearStack positionsBytes)
+open ProverAsm.Statement (stackOf)
 open ProverAsm.Model.KeccakGkr.Witness (Buf)
 open LeanVM.Parameters (keccakRho keccakPi)
 

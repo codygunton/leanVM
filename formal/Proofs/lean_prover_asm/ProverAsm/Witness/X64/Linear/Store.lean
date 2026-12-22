@@ -19,8 +19,8 @@ open ProverX64V3Clmul.Keccak.WitnessXor
 open ProverAsm.Witness.X64.Transpose (Keeps keeps_get)
 open ProverAsm.Witness.X64.Tramp.Round (WordBytes load_of_wordBytes eval_cmp_eq eval_add_lit
   eval_lit_add)
-open ProverAsm.Statement.Keccak (positionsBytes linearStack stackOf linearTables rhoBytes piBytes
-  TableAt)
+open ProverAsm.Statement.Keccak (positionsBytes linearStack linearTables rhoBytes piBytes)
+open ProverAsm.Statement (stackOf TableAt)
 open LeanVM.Parameters (keccakRho keccakPi)
 open ProverAsm.Model.KeccakGkr.Witness (keccakPi_lt keccakRho_lt rhoPiSrc rhoPiSrc_dst)
 
