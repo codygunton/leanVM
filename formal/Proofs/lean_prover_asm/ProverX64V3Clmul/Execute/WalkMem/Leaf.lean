@@ -37,6 +37,9 @@ def frameFree (hl : Bool) (ro : List Nat) (lim : List (Nat × Nat × Nat)) : Boo
       (spillRanges ++ localRanges hl).all fun r ↦ decide (q.2.2 ≤ r.1) || decide (r.1 + r.2 ≤ q.2.1)) ||
     (q.1 == 2 && decide (744 ≤ q.2.1) && decide (q.2.2 ≤ 760))
 
+/-- The spill ranges lie in the frame. -/
+theorem spillRanges_le : ∀ r ∈ spillRanges, r.1 + r.2 ≤ frameBytes := by decide
+
 section
 variable [Host] {c : Ctx} {s : LS} {L : Nat} {m m' : MachineData}
 
@@ -161,7 +164,7 @@ theorem On.leaf (h : On c s L m) {ex : List Region} {ro : List Nat}
     · exact hmiss r hr hr'
     · have hle : r.1 + r.2 ≤ frameBytes := by
         rcases hr with hr | hr
-        · revert hr; revert r; decide
+        · exact spillRanges_le r hr
         · exact localRanges_le hl r hr
       have hnw' := hnw
       unfold NoWrap at hnw'
