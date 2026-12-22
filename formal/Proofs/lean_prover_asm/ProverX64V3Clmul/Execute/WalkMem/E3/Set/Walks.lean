@@ -95,6 +95,22 @@ sym_walk wSpread := run code jt [] 6722 sNone
 sym_walk wSpreadRet := run code jt [7658, 3709, 6734] 6728 sNone
 sym_walk wGrow2 := run code jt [] 6734 sNone
 sym_walk wGrow2Ret := run code jt [3709] 6739 sNone
+
+/-- `Mem::grow(ma, a)`'s calls (6716, 6734): the return address at `R - 8`; RDI the `Mem`, RSI R15
+`a`, R15 and `k`'s lanes kept. -/
+public theorem grow_leaf : ∀ S ∈ [wGrow.S0, wGrow2.S0], writesWithin S [(0, 0, 8)] = true ∧
+    frameFree false [] [(0, 0, 8)] = true ∧ S.reg .rsp = some (.ptr 0 0) ∧
+    S.reg .rdi = some (.ptr 2 0) ∧ S.reg .rsi = some (.reg .r15) ∧
+    S.reg .r15 = some (.reg .r15) ∧ S.reg .rbx = some (.reg .rbx) ∧
+    S.reg .rbp = some (.reg .rbp) ∧ S.reg .r14 = some (.reg .r14) := by
+  decide +kernel
+
+/-- The returns from `Mem::grow` (6721, 6739): no store, RSP `R`, R15 and `k`'s lanes kept. -/
+public theorem growRet_leaf : ∀ S ∈ [wGrowRet.S0, wGrow2Ret.S0], S.mem = [] ∧
+    S.reg .rsp = some (.ptr 0 8) ∧ S.reg .r15 = some (.reg .r15) ∧
+    S.reg .rbx = some (.reg .rbx) ∧ S.reg .rbp = some (.reg .rbp) ∧
+    S.reg .r14 = some (.reg .r14) := by
+  decide +kernel
 sym_walk wBump := run code jt [8083, 3955, 3976] 3709 s3709
 sym_walk wMalloc := run code jt [] 3955 s3955
 sym_walk wMallocRet := run code jt [8304, 3966, 3968] 3960 sNone

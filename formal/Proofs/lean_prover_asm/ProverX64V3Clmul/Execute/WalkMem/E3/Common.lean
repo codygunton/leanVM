@@ -24,6 +24,7 @@ namespace ProverX64V3Clmul.Execute.WalkMem.E3
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverAsm.Model.Execute (Op)
+open ProverAsm.Model.Hints (GPow)
 
 
 @[expose] public section
@@ -332,6 +333,111 @@ theorem copyOk_spec {S : SState} {r r0 off n : Nat} (h : copyOk S r r0 off n = t
     obtain ⟨⟨⟨rfl, h2⟩, h3⟩, h4⟩ := h1
     exact ⟨o, w, t, hf, h2, h3, h4⟩
   · exact absurd h1 (by simp)
+
+omit [Host] in
+/-- A local's byte is above `R`. -/
+theorem local_above {hl : Bool} (hnw : NoWrap (c.R - 8#64) frameBytes) {p : BitVec 64}
+    (hp : slotBytes c p ∨ iterBytes c p ∨ (hl ∧ hintLoopBytes c p)) : InRange c.R walkFrame p := by
+  obtain ⟨r, hr, h1, h2⟩ := local_range hnw hp
+  have hle := localRanges_le hl r hr
+  have h8 : ∀ r ∈ localRanges hl, 8 ≤ r.1 := by cases hl <;> decide
+  have h8r := h8 r hr
+  have hF : frameBytes = 2696 := rfl
+  have hW : walkFrame = 2688 := rfl
+  unfold NoWrap at hnw
+  have hR8 : (c.R - 8#64).toNat + 8 = c.R.toNat := by
+    have e : c.R - 8#64 + 8#64 = c.R := BitVec.sub_add_cancel _ _
+    have := congrArg BitVec.toNat e
+    rw [BitVec.toNat_add, show (8#64).toNat = 8 from rfl, Nat.mod_eq_of_lt (by omega)] at this
+    exact this
+  rw [Runtime.inRange_iff (by omega)]; omega
+
+omit [Host] in
+/-- A slot's byte (`o ≥ 0`, `n` bytes inside the frame) is above `R`. -/
+theorem slot_above (hnw : NoWrap (c.R - 8#64) frameBytes) {o n : Nat} (hle : o + 8 + n ≤ frameBytes)
+    (hn : 0 < n) {p : BitVec 64} (hp : InRange (c.slot o) n p) : InRange c.R walkFrame p := by
+  have := slot_range hnw hle hn hp
+  have hF : frameBytes = 2696 := rfl
+  have hW : walkFrame = 2688 := rfl
+  unfold NoWrap at hnw
+  have hR8 : (c.R - 8#64).toNat + 8 = c.R.toNat := by
+    have e : c.R - 8#64 + 8#64 = c.R := BitVec.sub_add_cancel _ _
+    have := congrArg BitVec.toNat e
+    rw [BitVec.toNat_add, show (8#64).toNat = 8 from rfl, Nat.mod_eq_of_lt (by omega)] at this
+    exact this
+  rw [Runtime.inRange_iff (by omega)]; omega
+
+/-- A byte above `R` is not the return address's (region `0`'s `[0, 8)`). -/
+theorem not_leafW_ret {ex : List Region} {ro : List Nat} {ret : BitVec 64}
+    (hnw : NoWrap (c.R - 8#64) frameBytes) {p : BitVec 64} (hp : InRange c.R walkFrame p) :
+    ¬ LeafW c m ex ro ret [(0, 0, 8)] p := by
+  rintro ⟨q, hq, b, sz, hb, h1, h2⟩
+  simp only [List.mem_singleton] at hq
+  subst hq
+  have hb0 : (c.env m ex ro ret).regions[0]? = some (c.R - 8#64, frameBytes) := rfl
+  rw [hb0, Option.some.injEq, Prod.mk.injEq] at hb
+  obtain ⟨rfl, rfl⟩ := hb
+  simp only at h1 h2
+  have hF : frameBytes = 2696 := rfl
+  have hW : walkFrame = 2688 := rfl
+  unfold NoWrap at hnw
+  have hR8 : (c.R - 8#64).toNat + 8 = c.R.toNat := by
+    have e : c.R - 8#64 + 8#64 = c.R := BitVec.sub_add_cancel _ _
+    have := congrArg BitVec.toNat e
+    rw [BitVec.toNat_add, show (8#64).toNat = 8 from rfl, Nat.mod_eq_of_lt (by omega)] at this
+    exact this
+  rw [Runtime.inRange_iff (by omega)] at hp
+  omega
+
+/-! ## A call on the `Mem` from a walk's leaf -/
+
+/-- **A walk's call leaf on the `Mem`**: from the loop's state `s` at `m`, a leaf (RSP `R - 8`, its
+writes `lim` spills and the return address, `frameFree`) that calls a callee whose contract
+(`SpecOrStop`) takes `MemCallPre` (and what `hP` adds) to `MemCallPost` into `x'`, writing `Wc` frame
+bytes off what `Held` reads and the fixed locals. At the return, the loop holds the callee's state,
+a step from `m`, the call's result, the frame above `R` kept but `Wc`, the locals kept by the leaf;
+or a stop. -/
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.memCall_leaf {k : Nat} (h : On c s L m)
+    {ex : List Region} {ro : List Nat} {ret : BitVec 64} (hwf : (c.env m ex ro ret).WFRo)
+    {S : SState} {st1 : MachineState} (hm1 : Match (c.env m ex ro ret) S st1.data)
+    (hrsp1 : S.reg .rsp = some (.ptr 0 0)) {lim : List (Nat × Nat × Nat)}
+    (hw : writesWithin S lim = true) (hok : frameFree false ro lim = true) {l : Label} {i : Nat}
+    (hpc : Stop.Ok (c.env m ex ro ret) k st1 (.call l i)) {P : MachineData → Prop}
+    {Q : MachineData → MachineData → Prop} (hspec : SpecOrStop (Kraken.label! l) P Q)
+    (hP : MemCallPre c.rt c.S s.σ c.ma s.hm s.mem s.tb st1.data → P st1.data)
+    {x' : ProverAsm.Model.Execute.Mem GPow} {Wc : BitVec 64 → Prop} {eb : List Region}
+    {ret' : MemHdrs → MachineData → Prop}
+    (hQ : ∀ m', Q st1.data m' → MemCallPost c.rt c.S s.σ c.ma s.hm s.mem s.tb x' Wc eb ret' st1.data m')
+    (hWc : ∀ p, Wc p → InRange (c.R - 8#64) frameBytes p ∧ ¬ HeldReads c s p ∧ ¬ slotBytes c p)
+    (hbaby : BabyBlocksPos) {R : MachineState → Prop}
+    (hstop : ∀ st, AtStop st → Eventually (step1 Host.exe) R st)
+    (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + i) →
+      ∀ (σ' : RtState) (hm' : MemHdrs) (tb' : Option Hints.GPowHdr),
+      On c { s with σ := σ', mem := x', hm := hm', tb := tb' } L st2.data →
+      Step c s { s with σ := σ', mem := x', hm := hm', tb := tb' } eb m st2.data →
+      ret' hm' st2.data → KeepsLocals c false m st1.data → Saved st1.data st2.data →
+      (∀ p, InRange c.R walkFrame p → ¬ Wc p → st2.data.dmem.get? p = st1.data.dmem.get? p) →
+      SameOutside m.dmem st1.data.dmem (LeafW c m ex ro ret lim) →
+      Eventually (step1 Host.exe) R st2) :
+    Eventually (step1 Host.exe) R st1 := by
+  have hb0 : (c.env m ex ro ret).regions[0]? = some (c.R - 8#64, frameBytes) := rfl
+  have hrsp : rspOf st1.data = c.R - 8#64 := by
+    show st1.data.regs.get64 .rsp = _
+    rw [hm1.regs .rsp _ hrsp1]
+    have := eval_ptr hb0 0
+    simpa using this
+  have hdf : st1.data.df = false := hm1.df.trans h.df
+  obtain ⟨hk, hs, hW, hkeep⟩ := h.leafW hwf hm1 hw hok
+  have hpre := h.memCallPre hrsp hdf hk hs fun p hp ↦ ⟨(hW p hp).1, (hW p hp).2.1⟩
+  refine call_leafS hpc hspec (hP hpre) (fun st2 hpc2 hrsp2 hQ2 ↦ ?_) hstop
+  have hrsp2' : rspOf st2.data = c.R := by rw [hrsp2, hrsp]; exact BitVec.sub_add_cancel _ _
+  have hpost := hQ _ hQ2
+  have hsv : Saved st1.data st2.data := by
+    obtain ⟨-, σ'', hm'', tb'', hrp, -⟩ := hpost
+    exact hrp.1
+  obtain ⟨σ', hm', tb', hon, hstep, hret, hfr⟩ :=
+    h.of_memCall hrsp hk hs hW hpost hWc hrsp2' hbaby
+  exact cont st2 hpc2 σ' hm' tb' hon hstep hret hkeep hsv hfr hs
 
 /-! ## The error exit -/
 
