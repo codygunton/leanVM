@@ -90,12 +90,15 @@ structure Ok (x : Ctx) : Prop where
   sr : x.Sr + 8 ≤ x.S
   sd : duplexStack + 8 ≤ x.S
 
-/-- The ghosts the cuts name from the start. -/
+/-- The ghosts the cuts name from the start: the scalars, the public input's and the IV's words, `committed_size`,
+the public input's and the IV's addresses. -/
 structure Base (x : Ctx) (g : Nat → BitVec 64) : Prop where
   scal : ∀ i < 8, g (22 + i) = BitVec.ofNat 64 (x.words.getD i 0)
   pi : ∀ i (hi : i < 4), g (30 + i) = x.pi[i].toBitVec
   iv : ∀ i (hi : i < 4), g (34 + i) = x.iv[i].toBitVec
   size : g 51 = BitVec.ofNat 64 (placedWords x.pl)
+  piA : g 18 = BitVec.ofNat 64 (x.fw0 472)
+  ivA : g 19 = reg x.m0 .rbp + 184#64
 
 /-- The capacity's lanes the seed's `duplex` leaves. -/
 def Sp1 (x : Ctx) (g : Nat → BitVec 64) : Prop := ∀ i < 9, g (84 + i) = (Keccak.lane x.K1 (16 + i)).toBitVec

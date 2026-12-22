@@ -83,16 +83,18 @@ def inW : List Write :=
     ⟨1, 40, 8, .lit 0⟩, ⟨2, 0, 8, .var 34⟩, ⟨2, 8, 8, .var 35⟩, ⟨2, 16, 8, .var 36⟩, ⟨2, 24, 8, .var 37⟩]
 
 /-- The slots the chain's first block writes that the code after the fragment reads: `committed_size` (R8 at the
-start) and the public input's words. -/
+start, ghost 51) and the public input's words. -/
 def slotW : List Write :=
-  [fw 896 (.var Reg64.r8.idx), fw 912 (.var 30), fw 1336 (.var 31), fw 128 (.var 32), fw 904 (.var 33)]
+  [fw 896 (.var 51), fw 912 (.var 30), fw 1336 (.var 31), fw 128 (.var 32), fw 904 (.var 33)]
 
-/-- A `FiatShamirState` at frame offset `o`: no grind's challenge, the spare words `spare`, the rate's lanes
-`rate`, then zeros, the capacity's lanes `cap`, `n` scalars waiting. -/
+/-- The 30 words of a `FiatShamirState`: no grind's challenge, the spare words `spare` (three), the rate's lanes
+`rate`, then zeros, the capacity's lanes `cap` (nine), `n` scalars waiting. -/
+def stSyms (spare : List Sym) (rate : List Sym) (cap : List Sym) (n : Nat) : List Sym :=
+  .lit 0 :: spare ++ (List.range 16).map (fun i ↦ rate.getD i (.lit 0)) ++ cap ++ [.lit n]
+
+/-- A `FiatShamirState` at frame offset `o`: its 30 words (`stSyms`). -/
 def stW (o : Nat) (spare : List Sym) (rate : List Sym) (cap : List Sym) (n : Nat) : List Write :=
-  fw o (.lit 0) :: (spare.mapIdx fun i v ↦ fw (o + 8 + 8 * i) v) ++
-    ((List.range 16).map fun i ↦ fw (o + 32 + 8 * i) (rate.getD i (.lit 0))) ++
-    (cap.mapIdx fun i v ↦ fw (o + 160 + 8 * i) v) ++ [fw (o + 232) (.lit n)]
+  (List.range 30).map fun i ↦ fw (o + 8 * i) ((stSyms spare rate cap n).getD i (.lit 0))
 
 /-- The ghosts `a`, `a + 1`, ..., `n` of them. -/
 def vars (a n : Nat) : List Sym := (List.range n).map fun i ↦ .var (a + i)
@@ -111,7 +113,7 @@ def psStW (j : Nat) : List Write :=
 
 /-- A `FiatShamirState` at frame offset `o` as a call left it: its 30 words the ghosts from `a` (`callOk2`'s memory
 results). -/
-def stRaw (o a : Nat) : List Write := (List.range 30).map fun i ↦ fw (o + 8 * i) (.var (a + i))
+def stRaw (o a : Nat) : List Write := (List.range 30).map fun i ↦ fw (o + 8 * i) ((vars a 30).getD i (.lit 0))
 
 /-- The memory results of a call that leaves a `FiatShamirState` at frame offset `o`: its words, ghosts from
 `a`. -/
@@ -137,12 +139,12 @@ def dirtyF : List (Nat × Nat × Nat) :=
 /-- The row count `2096(%rsp)` kept at `192(%rsp)` from the loads on. -/
 def keptW : List Write := [fw 192 (.var 28)]
 
-/-- **The start**, `.LBB325_466` (2950): R8 `committed_size` (its own ghost), R9 the public input, RBP the
-`Program` (its own ghost, the IV `184` bytes on); the seed's `duplex` returns to 2982. -/
+/-- **The chain's start**, `.LBB325_466` (2950): R8 `committed_size` (ghost 51), R9 the public input, RBP the
+`Program` (as at the entry, the IV `184` bytes on); the seed's `duplex` returns to 2982. -/
 def c0 : Cut2 where
   i := 2950
   rs := rs0
-  regs := [(.rsp, .ptr 0 8), (.rbp, .var Reg64.rbp.idx), (.r8, .var Reg64.r8.idx), (.r9, .ptr 1 0)]
+  regs := [(.rsp, .ptr 0 8), (.rbp, .var Reg64.rbp.idx), (.r8, .var 51), (.r9, .ptr 1 0)]
   words := inW
   aliases := [(.var Reg64.rbp.idx, 2, -184)]
   ret := 2982
