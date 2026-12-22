@@ -17,10 +17,12 @@ open ProverX64V3Clmul.Execute.SegmentsSegment
 
 set_option Elab.async false
 
-sym_walk wEntry := run code jt cuts entry.i entry.S
+sym_walk wEntry := run code jt entryCuts entry.i entry.S
+
+sym_walk wCov := run code jt exits cov.i cov.S
 
 sym_walk wAfterErr := run code jt errCuts afterErr.i afterErr.S
 
-sym_walk wAfterIns := run code jt cuts afterIns.i afterIns.S
+sym_walk wAfterIns := run code jt exits afterIns.i afterIns.S
 
 end ProverX64V3Clmul.Execute.SegWalk.FrameAddress
