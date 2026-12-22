@@ -67,18 +67,15 @@ theorem usizeAt_copied {d d' : DataMem} {s t : BitVec 64} {n o v : Nat}
     UsizeAt d' (off t o) v :=
   ⟨hb.1, bytesAt_copied hc hb.2 (by simpa [LeanVM.Protocol.KeccakHash.wordBytes] using h)⟩
 
-theorem off_off' (a : BitVec 64) (x y : Nat) : off (off a x) y = off a (x + y) := by
-  simp only [off, BitVec.add_assoc, BitVec.ofNat_add]
-
 /-- **A `Vec<usize>`'s header copied**, its buffer's words kept. -/
 theorem usizesAt_copied {d d' : DataMem} {s t : BitVec 64} {n o : Nat} {b : Buf} {xs : List Nat}
     (hc : BytesAt d' t (NativeRustcX64.bytesOf d s n)) (hb : UsizesAt d (off s o) b xs) (h : o + 24 ≤ n)
     (hw : ∀ j (hj : j < xs.length), UsizeAt d' (off b.ptr (8 * j)) xs[j]) : UsizesAt d' (off t o) b xs := by
   obtain ⟨⟨h0, h8, h16, hl⟩, -⟩ := hb
-  rw [off_off'] at h8 h16
+  rw [off_add] at h8 h16
   refine ⟨⟨usizeAt_copied hc h0 (by omega), ?_, ?_, hl⟩, hw⟩
-  · rw [off_off']; exact usizeAt_copied hc h8 (by omega)
-  · rw [off_off']; exact usizeAt_copied hc h16 (by omega)
+  · rw [off_add]; exact usizeAt_copied hc h8 (by omega)
+  · rw [off_add]; exact usizeAt_copied hc h16 (by omega)
 
 /-- **A value copied.** -/
 theorem esAt_copied {d d' : DataMem} {s t : BitVec 64} {n o : Nat} {x : E}
@@ -175,10 +172,10 @@ theorem gap_keys {d d' : DataMem} {a : BitVec 64} {ks : List KV} {i : Nat} (hL :
   by_cases hij : i ≤ j
   · rw [slot_true hij]
     have hk' : UsizesAt d (off (off a (8 + 24 * i)) (24 * (j - i))) ks[j].1 ks[j].2.1 := by
-      rw [off_off', show 8 + 24 * i + 24 * (j - i) = 8 + 24 * j by omega]; exact hk
+      rw [off_add, show 8 + 24 * i + 24 * (j - i) = 8 + 24 * j by omega]; exact hk
     have := usizesAt_copied hc hk' (by omega) fun u hu => usizeAt_congr hs (hk.2 u hu) fun t ht => by
       rw [off, addr_add]; exact hbufR j hj _ (by omega)
-    rw [off_off', show 32 + 24 * i + 24 * (j - i) = 8 + 24 * (j + 1) by omega] at this
+    rw [off_add, show 32 + 24 * i + 24 * (j - i) = 8 + 24 * (j + 1) by omega] at this
     exact this
   · rw [slot_true' (by omega)]
     exact usizesAt_congr hs hk (fun t ht => hkeep _ _ (by omega) (.inl (by omega))) (hbufR j hj)
@@ -212,11 +209,11 @@ theorem gap_vals {d d' : DataMem} {a : BitVec 64} {ks : List KV} {i : Nat} (hL :
   · rw [slot_true hij] at hk ⊢
     refine ⟨usizesAt_congr hs hk (fun t ht => hkeep _ _ (by omega) (.inl (by omega))) (hbufR j hj), ?_⟩
     have hv' : EsAt d (off (off a (272 + 24 * i)) (24 * (j - i))) [ks[j].2.2] := by
-      rw [off_off', show 272 + 24 * i + 24 * (j - i) = 272 + 24 * j by omega]; exact hv
+      rw [off_add, show 272 + 24 * i + 24 * (j - i) = 272 + 24 * j by omega]; exact hv
     show EsAt d' (off a (272 + 24 * (j + 1))) [ks[j].2.2]
-    rw [show 272 + 24 * (j + 1) = 296 + 24 * i + 24 * (j - i) by omega, ← off_off']
+    rw [show 272 + 24 * (j + 1) = 296 + 24 * i + 24 * (j - i) by omega, ← off_add]
     refine esAt_copied hc hv' (by omega) ?_
-    rw [off_off']; unfold NoWrap at hnw ⊢; rw [off, toNat_add_ofNat _ _ (by omega)]; omega
+    rw [off_add]; unfold NoWrap at hnw ⊢; rw [off, toNat_add_ofNat _ _ (by omega)]; omega
   · rw [slot_true' (by omega)] at hk ⊢
     exact ⟨usizesAt_congr hs hk (fun t ht => hkeep _ _ (by omega) (.inl (by omega))) (hbufR j hj),
       esAt_congr hs hv fun t ht => hkeep _ _ (by omega) (.inl (by omega))⟩

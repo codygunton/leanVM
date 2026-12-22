@@ -37,6 +37,55 @@ theorem slot_eq {g' : Nat → BitVec 64} (hs : SlotW g') (h56 : g' 56 = g' 30 + 
   rw [hs, h56, off, BitVec.ofNat_add, BitVec.ofNat_mul, BitVec.ofNat_toNat, BitVec.setWidth_eq, n2, n8, n24]
   ring
 
+section
+variable [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
+  {H H' : (Nat → BitVec 64) → BitVec 64 → Prop} {A B : Cut2}
+  {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
+  {Sy : SState}
+
+/-- **`At2.next` whose source's dirty bytes may be outer memory** at the target: a region of the outer
+memory written and not a region at the target (a node of `self`'s tree the target forgets). -/
+theorem At2.nextOut (hA : At2 k m0 fsz Out H A P g st)
+    (hm : Match (A.envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
+    {σ : List (Nat × Sym)} {p : Nat} {lim : List (Nat × Nat × Nat)}
+    (hok : edgeOk2 σ A B p Sy lim = true)
+    (hfr : Fresh2 m0 st'.data Out B (gOf σ (A.envAt k g st.data)) p)
+    (hal : ∀ q ∈ B.aliases, q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) =
+      (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
+    (hbd : ∀ q ∈ B.bounds,
+      (q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data)).toNat < q.2)
+    (hcov : ∀ a, InLim (A.envAt k g st.data) (A.dirty ++ lim) a ∨ H g a →
+      InLim (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) B.dirty a ∨
+        H' (gOf σ (A.envAt k g st.data)) a ∨ Out a ∨ Unm m0 a)
+    (hP : P' (gOf σ (A.envAt k g st.data)) st'.data) :
+    At2 k m0 fsz Out H' B P' (gOf σ (A.envAt k g st.data)) st' := by
+  simp only [edgeOk2, Bool.and_eq_true] at hok
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨hfx, hr⟩, hvr⟩, hw⟩, hinh⟩, hro⟩, hlim⟩, hbo⟩, hlo⟩ := hok
+  have hv : GOk σ [] (A.envAt k g st.data) (gOf σ (A.envAt k g st.data)) := fun _ _ => rfl
+  have hk := hm.kept_ro hA.wf
+  have hwf := hA.wf
+  refine ⟨hpc, hA.fixed.of_low fun j hj => by simp only [gOf, fixed_sv hfx hj]; rfl,
+    wf_inherit2 hv hA.wf hinh hro
+      (fun r' b nA hA' => .inr fun i hi => hk _ (hwf.mapped r' b nA hA' i hi)) hfr,
+    Cut2.match_of (fun q hq => regOk_eval hv hm (List.all_eq_true.mp hr q hq))
+      (fun w hw' i hi => by
+        obtain ⟨r', b, nA, -, -, -, hb, hby⟩ := wordOk_bytes hv hm (List.all_eq_true.mp hw w hw')
+        rw [hb]
+        exact hby i hi)
+      (labels_inherit hv (fun l r h => hA.m.labels l r h) hlo) hal
+      (fun p hp => vregOk_eval hv hm (List.all_eq_true.mp hvr p hp)) hbd,
+    hA.kept.trans hk, ?_, outer_inherit hv hA.outer hinh hbo hfr,
+    born_inherit hv hA.born hinh hbo hfr, hP⟩
+  refine (hA.frame.trans (hm.sameOutside_within hA.wf hlim)).mono fun a h => ?_
+  rcases h with (h | h | h | h) | h
+  · exact hcov a (.inl (inLim_append.mpr (.inl h)))
+  · exact hcov a (.inr h)
+  · exact .inr (.inr (.inl h))
+  · exact .inr (.inr (.inr h))
+  · exact hcov a (.inl (inLim_append.mpr (.inr h)))
+
+end
+
 /-- The ghosts `lf2 → lw` sets: three times the edge, the length word. -/
 abbrev σLw : List (Nat × Sym) :=
   [(50, .bin .add .W64 (.var 49) (.bin .mul .W64 (.var 49) (.lit 2))), (60, .bin .add .W64 (.var 30) (.lit 538))]
