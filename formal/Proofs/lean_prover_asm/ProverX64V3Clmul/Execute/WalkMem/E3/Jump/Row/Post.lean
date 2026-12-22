@@ -203,8 +203,7 @@ theorem branch (hpl : Placed ExecuteMem.code k) {oc od of : Nat}
       E1.toNat_ofNat_lt (UInt64.toNat_lt _)]
     rfl
   obtain ⟨bm, brsp, brdi, brbp⟩ := lBr
-  rw [state_eta hpc]
-  refine walk_then hpl wBr hwf ⟨trivial, trivial, trivial⟩ rfl hm
+  refine walk_then hpl wBr hwf ⟨trivial, trivial, trivial⟩ hpc hm
     ⟨fun st1 ⟨hm1, hc, hpc1⟩ ↦ ?_, fun st1 ⟨hm1, hc, hpc1⟩ ↦ ?_, trivial⟩
   all_goals
     have hd : st1.data.dmem = st.data.dmem := hm1.dmem_eq_ro hwf bm
