@@ -5,6 +5,7 @@ public import ProverAsm.Model.OrchA.Leaves
 public import ProverAsm.Model.OrchA.Build
 public import ProverAsm.Model.OrchA.Aligned
 public import ProverAsm.Model.OrchA.BusFollows
+public import ProverAsm.Model.OrchA.FormsDeg2
 public import ProverAsm.Model.End.Prove
 
 /-!
@@ -59,8 +60,7 @@ structure ModelsA (C : Callees T) (blk : Layout.Block → T.Block)
 `KECCAK` steps read `blocks`, against the specification's witness `W` of `t`: the executor's sizes
 (`logBytecode`, `logMem`, `rows`); the run's data and the tables' fill agreeing with `W`'s rows
 (`build`); the program's stacked bytecode (`bytecode`, owner: `isa::Program::new`,
-`crates/isa/src/program.rs`, against the specification's `bytecodeWords`); and the statement of
-the model still open (the verifier's forms' degree, `BusFormsDeg2`). -/
+`crates/isa/src/program.rs`, against the specification's `bytecodeWords`). -/
 structure RunA (C : Callees T) (stacked : T.Program → Array K) (threads : Nat)
     (run : T.Program → Orch.Execution T → Blocks → Witness.Columns.Run)
     (fill : T.Program → Orch.Execution T → Nat → Nat → Array K)
@@ -71,7 +71,6 @@ structure RunA (C : Callees T) (stacked : T.Program → Array K) (threads : Nat)
   rows : C.rowCounts exec.trace = W.rows
   build : BuildRunA run fill program exec blocks prog t W
   bytecode : stacked program = (bytecodeWords prog).toArray
-  deg : BusFormsDeg2 W
 
 /-- **Lane A's stages** (`LaneAStages` at `busRelA`) of the witness `prove_execution` builds, from
 lane A's models (`ModelsA`), the run's facts and the open models' statements (`RunA`), the stack's
@@ -109,7 +108,7 @@ theorem laneAStages_of (C : Callees T) {blk : Layout.Block → T.Block}
   have hbus := busMoves_of C blk toBal hM.blocks stacked leavesA hM.layout hkeep hM.balance hW
     hR.logBytecode hR.logMem hR.rows hw hcols hbc (leavesSpec_of_witness hW)
   obtain ⟨htm, htf⟩ := table_of C blk hM.layout hkeep hM.table hW hR.logBytecode hR.logMem
-    hR.rows hw hcols hR.deg (tableFollowsSpec_of_witness hW)
+    hR.rows hw hcols (verifyBusBalance_forms_deg2 hW) (tableFollowsSpec_of_witness hW)
   exact
     { logMem := hlogMem
       rows := hrows
