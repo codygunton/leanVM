@@ -99,22 +99,6 @@ frame. -/
 def HCtx.W (c : HCtx) (p : BitVec 64) : Prop :=
   scratchRet c.m0 (c.S + 8) p ∨ InRange (frameReg c.R).1 (frameReg c.R).2 p
 
-/-- **The bytes the program's sites at `p` occupy** in `d` (`SitesAt`'s reads): the four words at
-`32`, `40`, `56` and `64`; the functions' and the lines' slices; each function's name pointer and
-length words and the name's bytes. -/
-def sitesFoot (d : DataMem) (p q : BitVec 64) : Prop :=
-  (∃ j < 8, q = p + 32#64 + BitVec.ofNat 64 j) ∨ (∃ j < 8, q = p + 40#64 + BitVec.ofNat 64 j) ∨
-  (∃ j < 8, q = p + 56#64 + BitVec.ofNat 64 j) ∨ (∃ j < 8, q = p + 64#64 + BitVec.ofNat 64 j) ∨
-  ∃ fp fl lp ll : Nat, WordAt d (p + 32#64) 8 fp ∧ WordAt d (p + 40#64) 8 fl ∧
-    WordAt d (p + 56#64) 8 lp ∧ WordAt d (p + 64#64) 8 ll ∧
-    ((∃ j < 32 * fl, q = BitVec.ofNat 64 fp + BitVec.ofNat 64 j) ∨
-     (∃ j < 4 * ll, q = BitVec.ofNat 64 lp + BitVec.ofNat 64 j) ∨
-     ∃ i < fl, (∃ j < 8, q = BitVec.ofNat 64 (fp + 32 * i + 8) + BitVec.ofNat 64 j) ∨
-       (∃ j < 8, q = BitVec.ofNat 64 (fp + 32 * i + 16) + BitVec.ofNat 64 j) ∨
-       ∃ sp sl : Nat, WordAt d (BitVec.ofNat 64 (fp + 32 * i + 8)) 8 sp ∧
-         WordAt d (BitVec.ofNat 64 (fp + 32 * i + 16)) 8 sl ∧
-         ∃ j < sl, q = BitVec.ofNat 64 sp + BitVec.ofNat 64 j)
-
 /-- Two words read at the same address are the same. -/
 theorem wordAt_val_eq {d : DataMem} {a : BitVec 64} {n v v' : Nat} (h : WordAt d a n v)
     (h' : WordAt d a n v') : v = v' :=

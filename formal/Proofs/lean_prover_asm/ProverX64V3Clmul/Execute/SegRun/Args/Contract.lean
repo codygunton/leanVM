@@ -22,19 +22,24 @@ own `argsFrame`; the direction flag clear and RSP `8` modulo `16`; the predictio
 (`PredAt`) with its arguments' `Vec` at `+ 56` (`ArgsAt`, header `ha`); RDI the result's 32 bytes,
 data memory apart from the stack, the runtime's memory, its GOT slots and the live blocks; the
 prediction's 96 bytes and the arguments' `48 len` bytes read-only areas (`OwnArea`'s shape) apart
-from the result; `k` (RDX) at least `2`; the arguments' offsets distinct and their cells below
-`2 ^ 32`, so that the `u32` keys are the model's (`predArgs`) and distinct.
+from the result; the constants the code and the seeds' `reserve_rehash` read (`emptyTable`,
+hashbrown's empty table, which the function copies; `argsConsts`, 16-aligned: the static empty
+group, the products' lookups, `.LCPI502_2`, and the rehash's sixteen `DELETED` bytes) read-only
+areas holding their bytes, apart from the result; `k` (RDX) at least `2`; the arguments' offsets
+distinct and their cells below `2 ^ 32`, so that the `u32` keys are the model's (`predArgs`) and
+distinct.
 
 `ArgsPost`: memory changes as `RtPost` allows with the result given; the result is a
 `RawTable<(u32, Cell)>`, the generic table (`ProverAsm.Runtime.HashTable.RawTable Nat Cell`, so
 that `retain`'s erase lemmas apply) holding `seedMap (predArgs p k)` under `Fold`'s hash, in memory
 as `RawTableAtBy` with 40-byte buckets (`seedEntryAt`), its control bytes 16-aligned; its block
-(`cellTableBlock`) handed out and live, or hashbrown's static empty table (mask and items `0`) and
-the live blocks unchanged. `SeedTableAt.toCell`: such a table is the segments' `CellTableAt` of
+(`cellTableBlock`) handed out and live, or hashbrown's static empty table (mask and items `0`, its
+control bytes the static empty group) and the live blocks unchanged. `SeedTableAt.toCell`: such a table is the segments' `CellTableAt` of
 `t.toSeg`.
 
 The contract is a `SpecOrStop`: `capacity_overflow` (more than `2 ^ 60` cursors) and a failed
-allocation in `reserve_rehash` stop.
+allocation in `reserve_rehash` stop. The callee is the seeds' `reserve_rehash`
+(`SeedsRehashSpec`: `RehashSpecFor` over `seedEntryAt`, `add` its RSI).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Args
@@ -74,12 +79,54 @@ theorem SeedTableAt.toCell {d : DataMem} {a ctrl : BitVec 64} {t : RawTable Nat 
   full i hi hf := h.1.elems i hi hf
   rep := h.2.toSeg
 
+/-- hashbrown's empty `RawTable<T>` (`RawTable::NEW`): the static empty group's address, then
+`bucket_mask`, `growth_left` and `items` all `0`. -/
+def emptyTableLabel : Label := ".Lanon.607ba1a7bd7acfc380732952602b524f.15"
+
+/-- hashbrown's static empty group (`Group::static_empty`): sixteen `EMPTY` bytes. -/
+def emptyGroupLabel : Label := ".Lanon.607ba1a7bd7acfc380732952602b524f.14"
+
+/-- `.LCPI502_0`: `F64::inv`'s product's lookup (`Args.Pow`). -/
+def mulLookupLabel : Label := ".LCPI502_0"
+
+/-- `.LCPI502_1`: the scaled lanes' lookup (`gSpill`). -/
+def lanesLookupLabel : Label := ".LCPI502_1"
+
+/-- `.LCPI502_2`: the qwords `0` and `-1`, `vpsubq`'s operand for `growth_left -= x`,
+`items += 1`. -/
+def stepLabel : Label := ".LCPI502_2"
+
+/-- The seeds' `reserve_rehash`'s constant pool `.LCPI276_0`: sixteen `DELETED` bytes. -/
+def seedsPoolLabel : Label := ".LCPI276_0"
+
+/-- The seeds' constant pools, as `RehashSpecFor` takes them. -/
+def seedsPools : List (Label × List UInt8) := [(seedsPoolLabel, List.replicate 16 HashTable.ctrlDeleted)]
+
+/-- The 16-aligned constants of 16 bytes the code and the seeds' `reserve_rehash` read: the static
+empty group, the two lookups, `.LCPI502_2`, the rehash's pool. -/
+def argsConsts : List (Label × List UInt8) :=
+  [(emptyGroupLabel, List.replicate 16 HashTable.ctrlEmpty),
+    (mulLookupLabel, [0, 27, 54, 45, 108, 119, 90, 65, 216, 195, 238, 245, 180, 175, 130, 153]),
+    (lanesLookupLabel, [0, 27, 45, 54, 90, 65, 119, 108, 175, 180, 130, 153, 245, 238, 216, 195]),
+    (stepLabel, List.replicate 8 0 ++ List.replicate 8 255),
+    (seedsPoolLabel, List.replicate 16 HashTable.ctrlDeleted)]
+
+/-- `RawTable<(u32, Cell)>::reserve_rehash::<make_hasher<u32, Cell, Fold>>`, the seeds' copy. -/
+def seedsRehashLabel : Label :=
+  "_RINvMs6_NtCs3BTM885nGDo_9hashbrown3rawINtB6_8RawTableTmNtNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu7execute4CellEE14reserve_rehashNCINvNtB8_3map11make_hashermBR_INtNtCskADBYZwJmSU_4core4hash18BuildHasherDefaultNtBT_4FoldEE0EBX_"
+
+/-- **The seeds' `reserve_rehash` contract**: room for `add` (RSI) more entries, for the 40-byte
+entries of `(u32, Cell)` (`seedEntryAt`) hashed by `Fold`. -/
+def SeedsRehashSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ add, HashTable.RehashSpecFor (K := Nat) (V := Cell) seedsRehashLabel 40 add seedEntryAt
+    foldHash seedsPools (fun m ↦ (reg m .rsi).toNat = add) rt S
+
 /-- `n` bytes at `a` that `Prediction::args` reads, for a call with `S` bytes of stack below its
 frame: data memory, not wrapping, apart from the stack and none of them the runtime's. -/
 def ArgsArea [Kraken.Labels] (S : Nat) (σ : RtState) (m : MachineData) (a : BitVec 64) (n : Nat) :
     Prop :=
   Mapped m.dmem a n ∧ NoWrap a n ∧
-    Apart (rspOf m - BitVec.ofNat 64 (S + argsFrame)) (S + argsFrame + 8) a n ∧
+    (∀ i < n, ¬ scratchRet m (S + argsFrame) (a + BitVec.ofNat 64 i)) ∧
     ∀ i < n, ¬ σ.own (a + BitVec.ofNat 64 i)
 
 /-- **`Prediction::args`' precondition**, iteration `k` (RDX) of the prediction `p` at RSI. -/
@@ -97,16 +144,23 @@ structure ArgsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (p : P
   outStack : Apart (reg m .rdi) 32 (rspOf m - BitVec.ofNat 64 (S + argsFrame)) (S + argsFrame + 8)
   outOwn : NotOwned σ [(reg m .rdi, 32)]
   outGot : GotApart (reg m .rdi) 32
-  outLive : ∀ b ∈ σ.live, Apart b.1 b.2 (reg m .rdi) 32
   outPred : Apart (reg m .rdi) 32 (reg m .rsi) predBytes
-  outArgs : Apart (reg m .rdi) 32 ha.ptr (argBytes * p.args.length)
+  outArgs : ∀ i < argBytes * p.args.length, ¬ InRange (reg m .rdi) 32 (ha.ptr + BitVec.ofNat 64 i)
+  table : ArgsArea S σ m (addrOf emptyTableLabel) 32
+  tableWords : WordAt m.dmem (addrOf emptyTableLabel) 8 (addrOf emptyGroupLabel).toNat ∧
+    ∀ i < 3, WordAt m.dmem (addrOf emptyTableLabel + BitVec.ofNat 64 (8 * (i + 1))) 8 0
+  outTable : Apart (reg m .rdi) 32 (addrOf emptyTableLabel) 32
+  consts : ∀ q ∈ argsConsts, ArgsArea S σ m (addrOf q.1) 16 ∧ BytesAt m.dmem (addrOf q.1) q.2 ∧
+    (addrOf q.1).toNat % 16 = 0 ∧ Apart (reg m .rdi) 32 (addrOf q.1) 16
+  groupPool : Apart (addrOf emptyGroupLabel) 16 (addrOf seedsPoolLabel) 16
   k2 : 2 ≤ (reg m .rdx).toNat
   nodup : (p.args.map (·.1)).Nodup
   fits : ∀ a ∈ p.args, (p.start (reg m .rdx).toNat).fp + a.1 < 2 ^ 32
 
 /-- **`Prediction::args`' postcondition**: the result a `RawTable<(u32, Cell)>` holding iteration
-`k`'s arguments (`SeedTableAt`), its control bytes 16-aligned, its block handed out and live
-unless it is hashbrown's static empty table; memory changed as `RtPost` allows with the result
+`k`'s arguments (`SeedTableAt`), its control bytes 16-aligned, its block handed out (none of it
+the result's: `reserve_rehash`'s allocation, no gift) and live unless it is hashbrown's static
+empty table (`RawTable::NEW`, its control bytes the static empty group); memory changed as `RtPost` allows with the result
 given, the runtime owning no byte it did not own but unmapped ones (it frees nothing). -/
 def ArgsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (p : Prediction Arg)
     (m m' : MachineData) : Prop :=
@@ -114,12 +168,12 @@ def ArgsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (p : Predic
     RtPost rt (S + argsFrame) σ σ' (InRange (reg m .rdi) 32) m m' ∧ m'.df = false ∧
     (∀ q, σ'.own q → σ.own q ∨ (m.dmem.get? q).isNone) ∧
     SeedTableAt m'.dmem (reg m .rdi) ctrl t (seedMap (predArgs p (reg m .rdx).toNat)) ∧
-    ((t.mask = 0 ∧ t.items = 0 ∧ σ'.live = σ.live) ∨
+    ((t.mask = 0 ∧ t.items = 0 ∧ ctrl = addrOf emptyGroupLabel ∧ σ'.live = σ.live) ∨
       (σ'.live = cellTableBlock ctrl t.mask :: σ.live ∧
-        Handed (S + argsFrame) σ σ' (InRange (reg m .rdi) 32) m m' (cellTableBlock ctrl t.mask).1
+        Handed (S + argsFrame) σ σ' (fun _ ↦ False) m m' (cellTableBlock ctrl t.mask).1
           (cellTableBlock ctrl t.mask).2))
 
-/-- **The contract of `Prediction::args`**, given `reserve_rehash`'s. -/
+/-- **The contract of `Prediction::args`** (`SeedsRehashSpec` its callee's). -/
 def ArgsSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ (p : Prediction Arg) hc hd ha, SpecOrStop (Kraken.label! PredictionArgs.entryLabel)
     (ArgsPre rt S σ p hc hd ha) (ArgsPost rt S σ p)
