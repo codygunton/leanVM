@@ -242,7 +242,7 @@ theorem On.read_step (hpl : Placed ExecuteMem.code k) (hgo : ReadsGrowOneSpec c.
       (hta S m1 st2.data _ 0 hm1 hkr hfa)
     have hr3 : ∀ r ∈ keep, reg st3.data r = reg st2.data r := fun r hr ↦ hm3.regs r _ (pregs r hr)
     refine cont st3 { s2 with mem := { s2.mem with unwrittenReads := s2.mem.unwrittenReads.push a } }
-      m1 S hpc3 (by show { s2.mem with unwrittenReads := _ } = _; rw [hs2]; exact hNW hnw) hr hks hes hrh hhk hon3
+      m1 S hpc3 (by rw [hs2]; exact hNW hnw) hr hks hes hrh hhk hon3
       (Step.trans h hon2 hstep2 hstep3)
       (fun p hp ↦ (hfr3 p (local_inFrame hnwF (hl := false) (.inl hp))).trans (hkeep2 p hp)) hm1
       (fun r hr ↦ (hr3 r hr).trans (hkr r hr))
@@ -254,9 +254,9 @@ theorem On.read_step (hpl : Placed ExecuteMem.code k) (hgo : ReadsGrowOneSpec c.
     cases hs : lf.stop <;> simp [hs] at hb ⊢
   have hb := List.all_eq_true.mp hlv lf hlf
   unfold readLeafB at hb
-  cases hs : lf.stop with
-  | at i =>
-    rw [hs] at hb hpc1
+  obtain ⟨i, hs⟩ : ∃ i, lf.stop = .at i := by
+    revert hb; cases lf.stop <;> simp
+  · rw [hs] at hb hpc1
     simp only [Bool.and_eq_true, decide_eq_true_eq] at hb
     split_ifs at hb with h1 h2 h3 h4
     · -- The page past the table: excluded.
@@ -329,7 +329,6 @@ theorem On.read_step (hpl : Placed ExecuteMem.code k) (hgo : ReadsGrowOneSpec c.
         ((hcs rl List.mem_cons_self).trans ((hm1.regs rl _ hrl).trans hl40)) hlt
         (fun r hr ↦ hcs r (List.mem_cons_of_mem _ hr)) hfa
     · exact absurd hb (by simp)
-  | _ => simp [hs] at hb
 
 end
 
