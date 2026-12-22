@@ -744,8 +744,17 @@ theorem On.of_memCall {L : Nat} {m0 m m' : MachineData} (h : On c s L m0)
     · exact slotK (by decide) (by decide) h1
     · exact slotK (by decide) (by decide) h1
     · exact slotK (o := 1488) (by decide) (by decide) h1
-    · exact fixedK (by simp [Ctx.fixedRegs]) (by simp [others]) (by simp [Ctx.fixedRegs]) h1
-    · exact fixedK (by simp [Ctx.fixedRegs]) (by simp [others]) (by simp [Ctx.fixedRegs]) h1
+    · exact fixedK (r := (c.ra, runBytes))
+        (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
+        (List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
+        (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)) h1
+    · exact fixedK (r := (c.la, 24))
+        (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+          (List.mem_cons_of_mem _ List.mem_cons_self))))
+        (List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+          (List.mem_cons_of_mem _ List.mem_cons_self))))
+        (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
+        h1
     · -- A block besides the `Mem`'s.
       have hbs : b ∈ s.blocks := by rw [LS.blocks_eq]; exact List.mem_append_right _ hb
       have hbr : b ∈ s.regions c := List.mem_append_right _ hbs
