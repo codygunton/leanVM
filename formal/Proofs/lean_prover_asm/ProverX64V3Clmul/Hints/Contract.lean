@@ -180,14 +180,29 @@ bytes of stack. -/
 def HandedAll (n : Nat) (σ σ' : RtState) (m m' : MachineData) (bs : List Region) : Prop :=
   ∀ b ∈ bs, Handed n σ σ' (fun _ ↦ False) m m' b.1 b.2
 
+/-! ## Read-only constants -/
+
+/-- The labels of the inlined `F64` product's 16-byte lookup (`G_SPILL`'s first 16 bytes) that
+the module's functions and `F64::inv` read by `vmovdqa`: `GPow::new`, `GPow::extend`,
+`bounded_dlog`, the closure, `GPow::log_miss`, `F64::inv`. -/
+def lookupLabels : List Label :=
+  [".LCPI480_0", ".LCPI498_0", ".LCPI540_0", ".LCPI546_0", ".LCPI551_0", Field.Inv.spillLabel]
+
+/-- The module's read-only constants (each lookup's 16 bytes, `FROBENIUS`' 6144) are apart from
+the regions `rs`, which the functions write. -/
+def ConstsOff [Kraken.Labels] (rs : List Region) : Prop :=
+  ∀ r ∈ rs, (∀ l ∈ lookupLabels, Apart (addrOf l) 16 r.1 r.2) ∧
+    Apart (addrOf Field.Inv.frobLabel) 6144 r.1 r.2
+
 /-! ## `TABLE` -/
 
 /-- **The baby table built at `TABLE`** in the blocks `h`: `babyTable` at `TABLE`, the giant step
-at `648`, its blocks live and apart from `TABLE`. -/
+at `648`, its blocks live and apart from `TABLE` and from the read-only constants. -/
 def TableBuilt [Kraken.Labels] (σ : RtState) (d : DataMem) (h : GPowHdr) : Prop :=
   let a := addrOf tableLabel
   GPowAt d a h babyTable ∧ WordAt d (a + BitVec.ofNat 64 giantOff) 8 giantStep.lane.toNat ∧
-    BlocksLive σ d (h.blocks babyTable) ∧ Disjoint ((a, tableBytes) :: h.blocks babyTable)
+    BlocksLive σ d (h.blocks babyTable) ∧ Disjoint ((a, tableBytes) :: h.blocks babyTable) ∧
+    ConstsOff (h.blocks babyTable)
 
 /-- **`bounded_dlog`'s table**, `tb` its blocks once built: `none`, the `Once` word `3`
 (incomplete, no waiter); `some h`, the word `0` (complete) and the table built (`TableBuilt`).
@@ -200,14 +215,6 @@ def DlogTableAt [Kraken.Labels] (σ : RtState) (d : DataMem) (tb : Option GPowHd
     match tb with
     | none => WordAt d (a + BitVec.ofNat 64 onceOff) 4 3
     | some h => WordAt d (a + BitVec.ofNat 64 onceOff) 4 0 ∧ TableBuilt σ d h
-
-/-! ## Read-only constants -/
-
-/-- The labels of the inlined `F64` product's 16-byte lookup (`G_SPILL`'s first 16 bytes) that
-the module's functions and `F64::inv` read by `vmovdqa`: `GPow::new`, `GPow::extend`,
-`bounded_dlog`, the closure, `GPow::log_miss`, `F64::inv`. -/
-def lookupLabels : List Label :=
-  [".LCPI480_0", ".LCPI498_0", ".LCPI540_0", ".LCPI546_0", ".LCPI551_0", Field.Inv.spillLabel]
 
 /-- `n` bytes at `a` the functions read: data memory that does not wrap around, apart from a call's
 `S` bytes of stack and its return address, none the runtime's. -/
@@ -228,6 +235,12 @@ def HintsConsts [Kraken.Labels] (σ : RtState) (m : MachineData) (S : Nat) : Pro
 def TableOffStack [Kraken.Labels] (m : MachineData) (n : Nat) : Prop :=
   Apart (addrOf tableLabel) tableBytes (rspOf m - BitVec.ofNat 64 n) (n + 8)
 
+/-- The blocks of the table `tb` built are apart from a call's `n` bytes of stack and its return
+address. -/
+def TableBlocksOffStack [Kraken.Labels] (tb : Option GPowHdr) (m : MachineData) (n : Nat) : Prop :=
+  ∀ hb, tb = some hb → ∀ b ∈ hb.blocks babyTable,
+    Apart b.1 b.2 (rspOf m - BitVec.ofNat 64 n) (n + 8)
+
 /-- The closure's vtable holds the closure at `call_mut`, not wrapping around. -/
 def VtableAt [Kraken.Labels] (d : DataMem) : Prop :=
   WordAt d (addrOf vtableLabel + 32#64) 8 (Kraken.label! tableClosureLabel).toBitVec.toNat ∧
@@ -243,6 +256,12 @@ from `TABLE`, which the closure writes. -/
 def ConstsOffTable [Kraken.Labels] : Prop :=
   (∀ l ∈ lookupLabels, Apart (addrOf l) 16 (addrOf tableLabel) tableBytes) ∧
     Apart (addrOf Field.Inv.frobLabel) 6144 (addrOf tableLabel) tableBytes
+
+/-- The regions `rs` are apart from `TABLE` and from the blocks of the table `tb` built, which a
+call of `bounded_dlog` may write. -/
+def OffTable [Kraken.Labels] (tb : Option GPowHdr) (rs : List Region) : Prop :=
+  ∀ r ∈ rs, Apart r.1 r.2 (addrOf tableLabel) tableBytes ∧
+    ∀ hb, tb = some hb → ∀ b ∈ hb.blocks babyTable, Apart r.1 r.2 b.1 b.2
 
 /-- The table's blocks a call built: those of `tb'` if `tb` had none. -/
 def tableNew (tb tb' : Option GPowHdr) : List Region :=
@@ -325,7 +344,7 @@ proof is `DropIndex.drop_spec`, on the two vectors as `KeccakGkr.DropSkipBlock.V
 def GPowNewPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   RtPre rt (S + gpowNewFrame) σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
     HintsConsts σ m (S + gpowNewFrame) ∧
-    HeapOk σ m (S + gpowNewFrame) (reg m .rdi, gpowBytes) []
+    HeapOk σ m (S + gpowNewFrame) (reg m .rdi, gpowBytes) [] ∧ ConstsOff [(reg m .rdi, gpowBytes)]
 
 /-- `GPow::new`'s postcondition: `out` holds `GPow.new upto` in blocks the allocator handed out. -/
 def GPowNewPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
@@ -342,11 +361,12 @@ def GPowPre [Kraken.Labels] (rt : Runtime) (n : Nat) (σ : RtState) (h : GPowHdr
     (m : MachineData) : Prop :=
   RtPre rt n σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ HintsConsts σ m n ∧
     GPowAt m.dmem (reg m .rdi) h t ∧
-    t.Inv ∧ HeapOk σ m n (reg m .rdi, gpowBytes) (h.blocks t)
+    t.Inv ∧ HeapOk σ m n (reg m .rdi, gpowBytes) (h.blocks t) ∧
+    ConstsOff ((reg m .rdi, gpowBytes) :: h.blocks t)
 
 /-- After a call on the `GPow` at `a` in the blocks `h`, holding `t` before: it holds `t'` in the
-blocks `h'`, memory changed only in the structure, its old blocks and `W`, and the table's blocks
-went from `tb` to `tb'`. -/
+blocks `h'`, pairwise apart, memory changed only in the structure, its old blocks and `W`, and the
+table's blocks went from `tb` to `tb'`. -/
 def GPowPost [Kraken.Labels] (rt : Runtime) (n : Nat) (σ σ' : RtState) (a : BitVec 64)
     (h h' : GPowHdr) (t t' : GPow) (W : BitVec 64 → Prop) (tb tb' : Option GPowHdr)
     (m m' : MachineData) : Prop :=
@@ -354,7 +374,8 @@ def GPowPost [Kraken.Labels] (rt : Runtime) (n : Nat) (σ σ' : RtState) (a : Bi
     RtPost rt n σ σ' (fun p ↦ InRange a gpowBytes p ∨ InRegions (h.blocks t) p ∨ W p) m m' ∧
     NotOwned σ' [(a, gpowBytes)] ∧ GPowAt m'.dmem a h' t' ∧
     LiveSwap σ σ' (h.blocks t) (h'.blocks t' ++ tableNew tb tb') ∧
-    Moved n σ σ' m m' (h.blocks t) (h'.blocks t') ∧ HandedAll n σ σ' m m' (tableNew tb tb')
+    Moved n σ σ' m m' (h.blocks t) (h'.blocks t') ∧ HandedAll n σ σ' m m' (tableNew tb tb') ∧
+    ConstsOff (h'.blocks t') ∧ Disjoint (h'.blocks t')
 
 /-- `GPow::extend(self, upto)` (RDI, RSI). -/
 def ExtendSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
@@ -374,7 +395,8 @@ def FindSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ h t tb, SpecOrStop (Kraken.label! gpowFindLabel)
     (fun m ↦ GPowPre rt (S + findFrame) σ h t m ∧ (reg m .rdx).toNat ≤ maxIndex ∧
       DlogTableAt σ m.dmem tb ∧ TableOffStack m (S + findFrame) ∧ VtableAt m.dmem ∧
-      VtableOffStack σ m (S + findFrame) ∧ ConstsOffTable)
+      VtableOffStack σ m (S + findFrame) ∧ ConstsOffTable ∧
+      OffTable tb ((reg m .rdi, gpowBytes) :: h.blocks t) ∧ TableBlocksOffStack tb m (S + findFrame))
     (fun m m' ↦ ∃ σ' tb', GPowPost rt (S + findFrame) σ σ' (reg m .rdi) h h t t (TableMem tb') tb tb'
       m m' ∧ DlogTableAt σ' m'.dmem tb' ∧ TableStep tb tb' ∧
       OptU32 m' (t.findBelow ⟨UInt64.ofBitVec (reg m .rsi)⟩ (reg m .rdx).toNat))
@@ -385,7 +407,9 @@ def LogMissSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ h t tb, SpecOrStop (Kraken.label! gpowLogMissLabel)
     (fun m ↦ GPowPre rt (S + logMissFrame) σ h t m ∧ (reg m .rdx).toNat ≤ maxIndex ∧
       DlogTableAt σ m.dmem tb ∧ TableOffStack m (S + logMissFrame) ∧ VtableAt m.dmem ∧
-      VtableOffStack σ m (S + logMissFrame) ∧ ConstsOffTable)
+      VtableOffStack σ m (S + logMissFrame) ∧ ConstsOffTable ∧
+      OffTable tb ((reg m .rdi, gpowBytes) :: h.blocks t) ∧
+      TableBlocksOffStack tb m (S + logMissFrame))
     (fun m m' ↦ let r := t.logMiss ⟨UInt64.ofBitVec (reg m .rsi)⟩ (reg m .rdx).toNat
       ∃ σ' h' tb', GPowPost rt (S + logMissFrame) σ σ' (reg m .rdi) h h' t r.2 (TableMem tb') tb tb'
         m m' ∧ DlogTableAt σ' m'.dmem tb' ∧ TableStep tb tb' ∧ OptU32 m' r.1)
@@ -398,9 +422,9 @@ def DlogPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (tb : Option
   RtPre rt (S + dlogFrame) σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
     HintsConsts σ m (S + dlogFrame) ∧
     HeapOk σ m (S + dlogFrame) (reg m .rdi, 32) [] ∧
-    Apart (reg m .rdi) 32 (addrOf tableLabel) tableBytes ∧ DlogTableAt σ m.dmem tb ∧
+    OffTable tb [(reg m .rdi, 32)] ∧ DlogTableAt σ m.dmem tb ∧
     TableOffStack m (S + dlogFrame) ∧ VtableAt m.dmem ∧ VtableOffStack σ m (S + dlogFrame) ∧
-    ConstsOffTable
+    ConstsOffTable ∧ TableBlocksOffStack tb m (S + dlogFrame)
 
 /-- `bounded_dlog`'s postcondition: `out` is `boundedDlog x nbits` (the tag word `1` and the
 `u128` at `16` for `Some`, `0` for `None`), and the table is built. -/
