@@ -73,10 +73,10 @@ the 16-bit mask for `j = 8`. -/
 def blTables : List Table :=
   [(".LCPI209_4", [0, 1, 8, 9, 0, 1, 8, 9, 2, 3, 10, 11, 2, 3, 10, 11, 20, 21, 28, 29, 20, 21, 28,
       29, 22, 23, 30, 31, 22, 23, 30, 31], 32),
-    (".LCPI209_1", qwordBytes 1085102592571150095, 8),
-    (".LCPI209_2", qwordBytes 3689348814741910323, 8),
-    (".LCPI209_3", qwordBytes 6148914691236517205, 8),
-    (".LCPI209_5", [255, 0], 2)]
+    (".LCPI209_1", qwordBytes 1085102592571150095, 1),
+    (".LCPI209_2", qwordBytes 3689348814741910323, 1),
+    (".LCPI209_3", qwordBytes 6148914691236517205, 1),
+    (".LCPI209_5", [255, 0], 1)]
 
 /-- **The closure's transpose's setting.** -/
 def blT : Transpose.Setting where
