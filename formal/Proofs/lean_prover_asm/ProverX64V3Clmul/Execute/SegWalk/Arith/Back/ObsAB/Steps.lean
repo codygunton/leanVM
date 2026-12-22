@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Back.ObsAB.Frame
+public import ProverX64V3Clmul.Execute.SegWalk.Arith.Back.ObsAB.Eval
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Stop
 public import Bridge.ProverAsm.Statement.RawVec
 
@@ -26,6 +27,7 @@ open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
 open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.SegWalk.FrameAddress (Out NoH)
 open ProverX64V3Clmul.KeccakGkr (not_inRange_of_apart')
+open ProverAsm.Model.Execute (maxCells)
 open ProverAsm.Model.Segments (SegMem Event)
 open ProverAsm.Model.Hints (GPow)
 
@@ -159,6 +161,90 @@ theorem panic_leaf (hp : Placed ProverX64V3Clmul.Execute.SegmentsSegment.code k)
   have e : rspOf d - 8#64 = r.c.R - 8#64 := by rw [hr]
   exact stop898 hp (by rw [e]; exact fun i hi ↦ hk _ (P.fr.mapped i (by show i < 2808; omega)))
     (by rw [e]; unfold NoWrap at hnwF ⊢; omega)
+
+/-! ## The exit -/
+
+/-- **The frame bytes the observes write**: a call's return slot (`R - 8`) and `a`'s code at
+`64(%rsp)`. -/
+def FrW (r : PC) (p : BitVec 64) : Prop :=
+  (r.c.R.toNat - 8 ≤ p.toNat ∧ p.toNat < r.c.R.toNat) ∨
+    (r.c.R.toNat + 64 ≤ p.toNat ∧ p.toNat < r.c.R.toNat + 68)
+
+/-- The handler's context with the piece's entry. -/
+def ctxO (r : PC) : OpCtx := { r.c with toHCtx := r.ctx }
+
+theorem Pre.hfO (P : r.Pre) : HFrame r.ctxO.toHCtx := P.hf
+
+/-- **A frame word off `FrW`, kept** from the piece's entry. -/
+theorem word_kept (P : r.Pre)
+    (hfr : ∀ p, InRange (frameReg r.c.R).1 (frameReg r.c.R).2 p → ¬ r.FrW p →
+      d.dmem.get? p = r.m.dmem.get? p)
+    {o n v : Nat} (hn : 0 < n) (hon : o + n ≤ 2800) (hsep : o + n ≤ 64 ∨ 68 ≤ o)
+    (hw : WordAt r.m.dmem (r.c.R + BitVec.ofNat 64 o) n v) :
+    WordAt d.dmem (r.c.R + BitVec.ofNat 64 o) n v :=
+  hw.of_agree fun i hi ↦ by
+    have hp := inRange_off0 (b := r.c.R + BitVec.ofNat 64 o) hi
+    have h1 := frame_in (c := r.ctxO) P.hfO hn hon hp
+    refine hfr _ ((frame_range (c := r.ctxO) P.hfO hn hon).2.2 _ hp) fun h ↦ ?_
+    change r.c.R.toNat + o ≤ _ ∧ _ < r.c.R.toNat + o + n at h1
+    unfold FrW at h
+    omega
+
+/-- **`MulMid` at an exit**: the machine `sc` on its segment at `d`, RSP `R`, the frame kept but
+for `FrW`, `nbump` zero and the counts fitting, R12D, EBP the cells. -/
+theorem mulMid_of (P : r.Pre) (hS : r.SegH sc hc d) (hr : rspOf d = r.c.R) (hdf : d.df = false)
+    (hfr : ∀ p, InRange (frameReg r.c.R).1 (frameReg r.c.R).2 p → ¬ r.FrW p →
+      d.dmem.get? p = r.m.dmem.get? p)
+    (hrows : sc.seg.rows = r.s.seg.rows) (hnb : sc.seg.nbump = 0) (hfit : CountsFit 3 sc)
+    (h12 : Lo32 (reg d .r12) r.aa) (hbp : Lo32 (reg d .rbp) r.ab) :
+    MulMid r.c r.aa r.ab r.ac sc d := by
+  obtain ⟨hown, σc, tbc, hst⟩ := hS
+  have M := P.pre.toMid
+  have hR0 : rspOf r.c.m0 = r.c.R := M.entry.1
+  have hRm : rspOf r.m = r.c.R := P.pre.rsp
+  have wk := fun {o n v : Nat} ↦ word_kept (d := d) P hfr (o := o) (n := n) (v := v)
+  have hR8 : 8 ≤ r.c.R.toNat := by
+    have := P.on.rt.1.1
+    rw [hRm] at this
+    omega
+  refine { Mid.of_step M P.step P.rows P.on P.fr P.lk P.off hst (fun p hp ↦ ?_)
+      (fun _ h ↦ P.W_ro h) hown hrows hr hdf (fun p hp hfw ↦ hfr p hp fun h ↦ hfw ?_)
+      (wk (o := 96) (by decide) (by decide) (by decide) M.acW)
+      (wk (o := 48) (by decide) (by decide) (by decide) M.acW48)
+      (wk (o := 112) (by decide) (by decide) (by decide) M.tag)
+      (by
+        have := wk (o := 0) (n := 8) (by decide) (by decide) (by decide)
+          (by rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]; exact M.segW)
+        rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this)
+      (wk (o := 176) (by decide) (by decide) (by decide) M.pendW)
+      (wk (o := 488) (by decide) (by decide) (by decide) M.fixW) with
+    aaW := wk (o := 32) (by decide) (by decide) (by decide) P.pre.aaW
+    abW := wk (o := 24) (by decide) (by decide) (by decide) P.pre.abW
+    r12 := h12
+    rbp := hbp
+    aaLt := P.pre.aaLt
+    abLt := P.pre.abLt
+    nbump := hnb
+    fit := hfit }
+  · rcases hp with h | h
+    · left
+      unfold scratchRet at h ⊢
+      rwa [hR0, ← hRm]
+    · exact .inr h
+  · -- `FrW`'s bytes are `fw`'s.
+    have hFnw : NoWrap (r.c.R - 8#64) 2808 := P.fr.noWrap
+    unfold NoWrap at hFnw
+    have e8 : (r.c.R - 8#64).toNat = r.c.R.toNat - 8 :=
+      ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (S := 8) (by omega)
+    rcases h with h | h
+    · refine .inl ?_
+      rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [e8]; omega), e8]
+      omega
+    · refine .inr ⟨(64, 16), by simp, ?_⟩
+      have e : (r.c.R + BitVec.ofNat 64 64).toNat = r.c.R.toNat + 64 :=
+        ProverX64V3Clmul.KeccakGkr.toNat_add_of_lt (by omega)
+      rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [e]; omega), e]
+      omega
 
 end PC
 

@@ -22,7 +22,7 @@ namespace ProverX64V3Clmul.Execute.SegWalk.Arith.Back.ObsAB
 open NativeRustcX64 NativeRustcX64.Sym
 open ProverX64V3Clmul.Execute.SegWalk.FrameAddress (toNat_ofNat_lt ult_ofNat)
 
-public section
+@[expose] public section
 
 /-- A ghost's low `u32` is `c`. -/
 def Lo32 (v : BitVec 64) (c : Nat) : Prop := (v.setWidth 32).toNat = c
