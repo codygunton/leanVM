@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Heavy
 public import ProverX64V3Clmul.Hints.Words
 public import ProverX64V3Clmul.KeccakGkr.DropSkipBlock
 public meta import ProverX64V3Clmul.KeccakGkr.DropSkipBlock
@@ -405,10 +406,9 @@ theorem table_init_spec (hp : Placed code k) (hdk : DfKept)
           (by rw [hr1]; simp only [closureFrame]; omega)
           (by rw [hr1]; simp only [closureFrame, initFrame]; omega) (by rw [hr1]; omega),
         by rw [hrdi1, e_rsi]; exact hwd1, hws1,
-        ⟨fun b hb ↦ absurd hb List.not_mem_nil, hws1.1, ⟨?_, ?_⟩,
-          fun p ⟨r, hr, hin⟩ ↦ by
-            rw [List.mem_singleton] at hr; subst hr; exact hsown p (hslotR p hin),
-          fun l hl i hi hin ↦ hrt.2.2.2.2.2 l hl i hi (hslotR _ hin)⟩,
+        fun p ⟨r, hr, hin⟩ ↦ by
+          rw [List.mem_singleton] at hr; subst hr; exact hsown p (hslotR p hin),
+        fun l hl i hi hin ↦ hrt.2.2.2.2.2 l hl i hi (hslotR _ hin),
         fun i hi ↦ hk21 _ (hk02 _ (hTmap i hi)),
         ⟨?_, ?_⟩, fun p ⟨r, hr, hin⟩ ↦ by
           rw [List.mem_singleton] at hr; subst hr
@@ -416,14 +416,6 @@ theorem table_init_spec (hp : Placed code k) (hdk : DfKept)
         fun l hl i hi hin ↦ hTgot l hl i hi (by
           rw [← hTdef] at hin
           unfold InRange at hin ⊢; simp only [giantOff, tableBytes] at hin ⊢; omega), ?_⟩
-      · intro r hr
-        simp only [stackRegion, List.mem_cons, List.not_mem_nil, or_false] at hr
-        rcases hr with rfl | rfl
-        · unfold NoWrap; rw [hstk1]; clear * - htop hT hj hTap' hof; omega
-        · unfold NoWrap; rw [hslotN]; clear * - htop hT hj hTap' hof; omega
-      · refine .cons (fun e he ↦ ?_) (.cons (fun _ h ↦ absurd h List.not_mem_nil) .nil)
-        rw [List.mem_singleton] at he; subst he
-        exact apart_num hstk1 hslotN (stack_slot_num hT' hj)
       · intro r hr
         simp only [stackRegion, List.mem_cons, List.not_mem_nil, or_false] at hr
         rcases hr with rfl | rfl | rfl | rfl
@@ -729,3 +721,9 @@ theorem table_init_spec (hp : Placed code k) (hdk : DfKept)
       rcases h1' with h | h
       · exact hsown _ hs h
       · exact KeccakGkr.not_isNone_of_isSome (hsmap _ hs) h
+
+end
+
+#guard_axioms ProverX64V3Clmul.Hints.Init.table_init_spec
+
+end ProverX64V3Clmul.Hints.Init

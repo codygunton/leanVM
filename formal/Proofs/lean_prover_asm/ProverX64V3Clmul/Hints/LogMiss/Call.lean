@@ -25,18 +25,6 @@ public section
 
 /-! ## Blocks -/
 
-/-- The blocks of a `GPow` hold bytes. -/
-theorem blocks_pos {d : DataMem} {a : BitVec 64} {h : GPowHdr} {t : GPow} (hg : GPowAt d a h t)
-    (hinv : t.Inv) {b : Region} (hb : b ∈ h.blocks t) : 0 < b.2 := by
-  obtain ⟨e, he, hn⟩ := hinv.index_wf.pow
-  obtain ⟨e', he', hn'⟩ := hinv.coarse_wf.pow
-  have p1 : 0 < 2 ^ e := Nat.two_pow_pos e
-  have p2 : 0 < 2 ^ e' := Nat.two_pow_pos e'
-  have hc : h.cap.toNat ≠ 0 := fun h0 ↦ hg.2.1 (BitVec.eq_of_toNat_eq (by simpa using h0))
-  simp only [GPowHdr.blocks, IndexHdr.blocks, List.cons_append, List.nil_append, List.mem_cons,
-    List.not_mem_nil, or_false] at hb
-  rcases hb with rfl | rfl | rfl | rfl | rfl <;> simp only [hn, hn'] <;> omega
-
 /-- Two blocks of a disjoint list in two of its sublists: none, the blocks holding bytes. -/
 theorem not_mem_both {P O : List Region} (hPO : ∀ a ∈ P, ∀ b ∈ O, Apart a.1 a.2 b.1 b.2)
     {b : Region} (hb : b ∈ P) (hb' : b ∈ O) (hpos : 0 < b.2) : False := by
@@ -108,11 +96,6 @@ omit [Kraken.Labels] in
 theorem HandedAll.kept {S : Nat} {σ σ' : RtState} {m m1 m2 : MachineData} {bs : List Region}
     (h : HandedAll S σ σ' m m1 bs) (hk : Kept m1.dmem m2.dmem) : HandedAll S σ σ' m m2 bs :=
   fun b hb ↦ ⟨fun i hi ↦ hk _ ((h b hb).1 i hi), (h b hb).2.1, (h b hb).2.2⟩
-
-/-- `bounded_dlog`'s table built: its blocks hold bytes. -/
-theorem table_pos {σ : RtState} {d : DataMem} {g : GPowHdr} (h : TableBuilt σ d g) {b : Region}
-    (hb : b ∈ g.blocks babyTable) : 0 < b.2 :=
-  blocks_pos h.1 DlogProof.babyTable_inv hb
 
 end
 
@@ -361,7 +344,8 @@ theorem callFind (C : Ctx c) (cr : Carry c c.σ0 c.h0 c.t0 c.tb0 d) (hr : rspOf 
     (hown : NotOwned σ' [(c.a, gpowBytes)]) (hgp : GPowAt d'.dmem c.a c.h0 c.t0)
     (hswap : LiveSwap c.σ0 σ' c.old (c.old ++ tableNew c.tb0 tb'))
     (hhand : HandedAll c.n c.σ0 σ' d d' (tableNew c.tb0 tb'))
-    (htab : DlogTableAt σ' d'.dmem tb') (hstep : TableStep c.tb0 tb') :
+    (htab : DlogTableAt σ' d'.dmem tb') (hstep : TableStep c.tb0 tb')
+    (hofft : OffTable tb' ((c.a, gpowBytes) :: c.old)) :
     Carry c σ' c.h0 c.t0 tb' d' := by
   -- A byte of a block the table gained was the runtime's or unmapped.
   have hnew : ∀ g, tb' = some g → ∀ b ∈ g.blocks babyTable, c.tb0 = some g ∨
@@ -423,7 +407,7 @@ theorem callFind (C : Ctx c) (cr : Carry c c.σ0 c.h0 c.t0 c.tb0 d) (hr : rspOf 
       tab := htab
       step := hstep
       hand := fun b hb ↦ ⟨(hhand b hb).1, (hhand b hb).2.1, fun i hi ↦ ?_⟩
-      offt := fun r hr' ↦ ⟨(cr.offt r hr').1, fun g hg b hb ↦ ?_⟩
+      offt := hofft
       tbstk := fun g hg b hb ↦ ?_ }
   · exact (scratch_iff C.T).mpr (by
       have := C.in_stk hr (scratchRet_of_scratch hq)
@@ -451,29 +435,10 @@ theorem callFind (C : Ctx c) (cr : Carry c c.σ0 c.h0 c.t0 c.tb0 d) (hr : rspOf 
       · exact not_isNone_of_isSome hm h'
       · exact h'
   · by_cases hne : c.tb0 = some g
-    · exact (cr.offt r hr').2 g hne b hb
-    · have hrnw : NoWrap r.1 r.2 := cr.disj.1 r (List.mem_cons_of_mem _ hr')
-      have hrpos : 0 < r.2 := by
-        rcases List.mem_cons.mp hr' with rfl | hr''
-        · show 0 < gpowBytes; decide
-        · exact blocks_pos cr.gp cr.inv hr''
-      refine apart_of_pred hrpos (table_pos (DlogTableAt.built htab hg) hb) hrnw
-        (P := fun q ↦ c.σ0.own q ∨ (d.dmem.get? q).isNone) (fun i hi hq ↦ ?_)
-        ((hnew g hg b hb).resolve_left hne)
-      have hin : InRange c.a gpowBytes (r.1 + BitVec.ofNat 64 i) ∨
-          InRegions (c.h0.blocks c.t0) (r.1 + BitVec.ofNat 64 i) := by
-        rcases List.mem_cons.mp hr' with rfl | hr''
-        · exact .inl (inRange_off0 hi)
-        · exact .inr ⟨r, hr'', inRange_off0 hi⟩
-      obtain ⟨ho, hm, -⟩ := cr.obj_solid C hin
-      rcases hq with h' | h'
-      · exact ho h'
-      · exact not_isNone_of_isSome hm h'
-  · by_cases hne : c.tb0 = some g
     · exact cr.tbstk g hne b hb
     · have hbnw := ((DlogTableAt.built htab hg).2.2.1 b hb).2.2
       exact (apart_of_pred (by simp only [Call.N, extendFrame, logMissFrame]; omega)
-        (table_pos (DlogTableAt.built htab hg) hb) C.stk_noWrap
+        ((DlogTableAt.built htab hg).blocks_pos hb) C.stk_noWrap
         (P := fun q ↦ c.σ0.own q ∨ (d.dmem.get? q).isNone)
         (fun i hi hq ↦ by
           obtain ⟨-, ho, hm⟩ := cr.stk C (inRange_off0 hi)
@@ -495,8 +460,8 @@ theorem callBlocks (C : Ctx c) (cr : Carry c σ h t tb d) (hr : rspOf d = c.F) {
   have hPQ : ∀ b, b ∈ P ∨ b ∈ Q → b ∈ h.blocks t := fun b hb ↦ by
     rw [hbl]; rcases hb with hb | hb <;> simp [hb]
   have hNmem : ∀ b ∈ N, b ∈ h'.blocks t' := fun b hb ↦ by rw [hbl']; simp [hb]
-  have hpos : ∀ b ∈ h.blocks t, 0 < b.2 := fun b hb ↦ blocks_pos cr.gp cr.inv hb
-  have hpos' : ∀ b ∈ N, 0 < b.2 := fun b hb ↦ blocks_pos hgp hinv (hNmem b hb)
+  have hpos : ∀ b ∈ h.blocks t, 0 < b.2 := fun b hb ↦ cr.gp.blocks_pos cr.inv hb
+  have hpos' : ∀ b ∈ N, 0 < b.2 := fun b hb ↦ hgp.blocks_pos hinv (hNmem b hb)
   have hGobj : ∀ q, G q → InRange c.a gpowBytes q ∨ InRegions (h.blocks t) q := fun q hq ↦
     (hG q hq).imp_right fun ⟨b, hb, h1⟩ ↦ ⟨b, hO b hb, h1⟩
   -- The table's bytes: none given, not the runtime's after the call, unchanged.
@@ -523,8 +488,8 @@ theorem callBlocks (C : Ctx c) (cr : Carry c σ h t tb d) (hr : rspOf d = c.F) {
   -- A block of the table built is none of `O`.
   have hTblk : ∀ g, tb = some g → ∀ b ∈ g.blocks babyTable, b ∉ O := fun g hg b hb hbO ↦
     hTO (b.1 + BitVec.ofNat 64 0) (.inr ⟨g, hg, b, hb, inRange_off0
-      (table_pos (DlogTableAt.built cr.tab hg) hb)⟩) ⟨b, hbO, inRange_off0
-      (table_pos (DlogTableAt.built cr.tab hg) hb)⟩
+      ((DlogTableAt.built cr.tab hg).blocks_pos hb)⟩) ⟨b, hbO, inRange_off0
+      ((DlogTableAt.built cr.tab hg).blocks_pos hb)⟩
   -- The new blocks' bytes were the runtime's, unmapped, or `O`'s.
   have hNfresh : ∀ b ∈ N, ∀ i < b.2, σ.own (b.1 + BitVec.ofNat 64 i) ∨
       (d.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone ∨ InRegions O (b.1 + BitVec.ofNat 64 i) := by
@@ -700,7 +665,7 @@ theorem callBlocks (C : Ctx c) (cr : Carry c σ h t tb d) (hr : rspOf d = c.F) {
         (by decide) (hpos' r hr1) cr.tab.2.1 (fun i hi ↦ hT _ (.inl
         (inRange_off0 hi))) (hNfresh r hr1)).symm, fun g hg b hb ↦ ?_⟩
       exact (apart_of_pred (P := fun q ↦ σ.own q ∨ (d.dmem.get? q).isNone ∨ InRegions O q)
-        (table_pos (DlogTableAt.built cr.tab hg) hb) (hpos' r hr1)
+        ((DlogTableAt.built cr.tab hg).blocks_pos hb) (hpos' r hr1)
         ((DlogTableAt.built cr.tab hg).2.2.1 b hb).2.2
         (fun i hi ↦ hT _ (.inr ⟨g, hg, b, hb, inRange_off0 hi⟩)) (hNfresh r hr1)).symm
 

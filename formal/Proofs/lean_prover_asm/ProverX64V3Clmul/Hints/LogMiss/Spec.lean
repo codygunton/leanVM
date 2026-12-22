@@ -59,7 +59,8 @@ theorem log_miss_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Na
       (let r := t.logMiss ⟨UInt64.ofBitVec (reg m0 .rsi)⟩ (reg m0 .rdx).toNat
       ∃ σ' h' tb', GPowPost rt (S + extendFrame + logMissFrame) σ σ' (reg m0 .rdi) h h' t r.2
         (TableMem tb') tb tb' m0 st.data ∧ DlogTableAt σ' st.data.dmem tb' ∧ TableStep tb tb' ∧
-        OptU32 st.data r.1)) ∨ AtStop st) st := fun st h ↦ .inr h
+        OffTable tb' ((reg m0 .rdi, gpowBytes) :: h'.blocks r.2) ∧ OptU32 st.data r.1)) ∨
+        AtStop st) st := fun st h ↦ .inr h
   -- The return, from `b15` with the table `t'` and the result `r` in EAX:EDX.
   have hret : ∀ σ' h' t' tb' st, AtT k c σ' h' t' tb' b15Offset st →
       t' = (c.t0.logMiss c.x c.bound).2 → OptU32 st.data (c.t0.logMiss c.x c.bound).1 →
@@ -67,11 +68,12 @@ theorem log_miss_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Na
         (let r := t.logMiss ⟨UInt64.ofBitVec (reg m0 .rsi)⟩ (reg m0 .rdx).toNat
         ∃ σ' h' tb', GPowPost rt (S + extendFrame + logMissFrame) σ σ' (reg m0 .rdi) h h' t r.2
           (TableMem tb') tb tb' m0 st.data ∧ DlogTableAt σ' st.data.dmem tb' ∧ TableStep tb tb' ∧
-          OptU32 st.data r.1)) ∨ AtStop st) st := by
+          OffTable tb' ((reg m0 .rdi, gpowBytes) :: h'.blocks r.2) ∧ OptU32 st.data r.1)) ∨
+          AtStop st) st := by
     intro σ' h' t' tb' st hat ht' hopt
     subst ht'
     refine exit15 hp hdk C hat fun st' hpc' hrsp' hs hd hdf hrax hrdx ↦ .done _ (.inl ⟨hpc', hrsp',
-      σ', h', tb', ?_, ?_, hat.cr.step, ?_⟩)
+      σ', h', tb', ?_, ?_, hat.cr.step, hat.cr.offt, ?_⟩)
     · exact (hat.cr.frameWrite C (W := fun _ ↦ False) (fun _ h ↦ by rw [hd]; exact h)
         (fun q _ ↦ by rw [hd]) (fun _ h ↦ h.elim) (hd ▸ hat.cr.pu)).post hdf hs
     · rw [hd]; exact hat.cr.tab

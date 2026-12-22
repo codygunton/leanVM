@@ -64,9 +64,9 @@ is `TableClosureSpec` here. `RawVec<F64>::grow_one` is called by its contract
 `DlogTableAt` takes `TABLE`'s `Once` word `3` (never run) or `0` (complete), never `1` (running):
 the sequential view of `OnceCallSpec` (its module doc, "Concurrency"), where the calls on one `Once`
 are linearizable. That view is needed: `segments::run` runs `Segment::g_log_below` on the pool's
-workers (`parallel::map_collect`, `segments.rs:306`), which calls `GPow::find` on the shared table,
-which calls `bounded_dlog` whenever the coarse index misses; the serial path before the dispatch
-(`execute.rs:836-863`) need not have built `TABLE`. So the segments' job lists `TABLE`'s `Once` word
+workers (`parallel::map_collect`), which calls `GPow::find` on the shared table, which calls
+`bounded_dlog` whenever the coarse index misses; the serial path of `execute_once` before its call
+of `segments::run` need not have built `TABLE`. So the segments' job lists `TABLE`'s `Once` word
 among its atomic words. Recorded in `End/OPEN.md`.
 -/
 
@@ -391,7 +391,8 @@ def GPowDropSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
       LiveSwap σ σ' (h.blocks t) [])
 
 /-- `GPow::find(self, x, bound)` (RDI, RSI, RDX), `bound ≤ MAX_INDEX`: `findBelow` in EAX:EDX;
-memory changes only on the stack and in the table, which it may build. -/
+memory changes only on the stack and in the table, which it may build. The `GPow` and its blocks
+stay apart from the table and its blocks, the new ones included (`OffTable`). -/
 def FindSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ h t tb, SpecOrStop (Kraken.label! gpowFindLabel)
     (fun m ↦ GPowPre rt (S + findFrame) σ h t m ∧ (reg m .rdx).toNat ≤ maxIndex ∧
@@ -400,10 +401,12 @@ def FindSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
       OffTable tb ((reg m .rdi, gpowBytes) :: h.blocks t) ∧ TableBlocksOffStack tb m (S + findFrame))
     (fun m m' ↦ ∃ σ' tb', GPowPost rt (S + findFrame) σ σ' (reg m .rdi) h h t t (TableMem tb') tb tb'
       m m' ∧ DlogTableAt σ' m'.dmem tb' ∧ TableStep tb tb' ∧
+      OffTable tb' ((reg m .rdi, gpowBytes) :: h.blocks t) ∧
       OptU32 m' (t.findBelow ⟨UInt64.ofBitVec (reg m .rsi)⟩ (reg m .rdx).toNat))
 
 /-- `GPow::log_miss(self, x, bound)` (RDI, RSI, RDX), `bound ≤ MAX_INDEX`: `logMiss`, its
-logarithm in EAX:EDX and its table at `self`. -/
+logarithm in EAX:EDX and its table at `self`. The `GPow` and its blocks, the new ones included,
+are apart from the table and its blocks, the new ones included (`OffTable`). -/
 def LogMissSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ h t tb, SpecOrStop (Kraken.label! gpowLogMissLabel)
     (fun m ↦ GPowPre rt (S + logMissFrame) σ h t m ∧ (reg m .rdx).toNat ≤ maxIndex ∧
@@ -413,7 +416,8 @@ def LogMissSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
       TableBlocksOffStack tb m (S + logMissFrame))
     (fun m m' ↦ let r := t.logMiss ⟨UInt64.ofBitVec (reg m .rsi)⟩ (reg m .rdx).toNat
       ∃ σ' h' tb', GPowPost rt (S + logMissFrame) σ σ' (reg m .rdi) h h' t r.2 (TableMem tb') tb tb'
-        m m' ∧ DlogTableAt σ' m'.dmem tb' ∧ TableStep tb tb' ∧ OptU32 m' r.1)
+        m m' ∧ DlogTableAt σ' m'.dmem tb' ∧ TableStep tb tb' ∧
+        OffTable tb' ((reg m .rdi, gpowBytes) :: h'.blocks r.2) ∧ OptU32 m' r.1)
 
 /-! ## `bounded_dlog` -/
 
@@ -448,15 +452,17 @@ def DlogSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 points to the word `slot` (`OnceLock::initialize`'s `Option<F>`, in its frame), which holds the
 address of `TABLE`. It takes the `Option` (writes `0` to `slot`) and builds the table at `TABLE`,
 the `Once` word untouched. `data`'s word is apart from the closure's stack, which it pushes to
-before it reads `data`; the constants are apart from the slot and `TABLE`, which it writes.
-`TABLE`'s `Once` word (from `onceOff`) is data memory the runtime does not own, apart from the stack,
-`data` and the slot: no block the closure has handed out takes it. -/
+before it reads `data`; the constants are apart from the slot and `TABLE`, which it writes. The
+slot is not the runtime's, apart from its GOT slots. `TABLE`'s `Once` word (from
+`onceOff`) is data memory the runtime does not own, apart from the stack, `data` and the slot: no
+block the closure has handed out takes it. -/
 def TableClosurePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (slot : BitVec 64)
     (m : MachineData) : Prop :=
   RtPre rt (S + closureFrame) σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
     HintsConsts σ m (S + closureFrame) ∧
     WordAt m.dmem (reg m .rdi) 8 slot.toNat ∧ WordAt m.dmem slot 8 (addrOf tableLabel).toNat ∧
-    HeapOk σ m (S + closureFrame) (slot, 8) [] ∧ Mapped m.dmem (addrOf tableLabel) tableBytes ∧
+    NotOwned σ [(slot, 8)] ∧ GotApart slot 8 ∧
+    Mapped m.dmem (addrOf tableLabel) tableBytes ∧
     Disjoint [stackRegion m (S + closureFrame), (reg m .rdi, 8), (slot, 8),
       (addrOf tableLabel, tableBytes)] ∧
     NotOwned σ [(addrOf tableLabel, tableBytes)] ∧ GotApart (addrOf tableLabel) (giantOff + 8) ∧
