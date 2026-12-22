@@ -244,18 +244,20 @@ theorem fresh_not_out {R : List (BitVec 64 × Nat)} (hoff : RegionsOff σ0 S m0 
       rw [Option.isNone_iff_eq_none.mp hu] at hsome
       cases hsome
 
-/-- **An argument is apart from the frame** with its return slot. -/
+/-- **An argument or read-only data is apart from the frame** with its return slot. -/
 theorem arg_apart (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0)
-    (hS : 8 ≤ S) {r : BitVec 64 × Nat} (hx : r ∈ openRingLoc.args b point sHat m0) (hn : 0 < r.2) :
+    (hS : 8 ≤ S) {r : BitVec 64 × Nat} (hx : r ∈ openRingLoc.args b point sHat m0 ++ ringRodata) (hn : 0 < r.2) :
     (rspOf m0).toNat + 18008 ≤ r.1.toNat ∨ r.1.toNat + r.2 ≤ (rspOf m0).toNat - 8 := by
   obtain ⟨hRt, -, -, -, -, -, -, -, -, -, -, hreg, hF, hapF, -⟩ := h
   replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 (openRingLoc.regions b point sHat m0 ++ ringRodata) m0 := hF
   have hfs : Apart (rspOf m0 - BitVec.ofNat 64 8) (18008 + 8) r.1 r.2 :=
-    frame_apart hF hRt.1 hS hn (hreg.1 _ (List.mem_append_left _ (List.mem_append_left _ hx))).1 fun p h1 h2 => hapF p h1 (by
-      obtain ⟨_, hy, hin⟩ := h2
-      rw [List.mem_singleton] at hy
-      subst hy
-      exact ⟨_, List.mem_append_left _ hx, hin⟩)
+    frame_apart hF hRt.1 hS hn (hreg.1 _ ((List.mem_append.mp hx).elim
+      (fun h => List.mem_append_left _ (List.mem_append_left _ h)) (List.mem_append_right _))).1
+      fun p h1 h2 => hapF p h1 (by
+        obtain ⟨_, hy, hin⟩ := h2
+        rw [List.mem_singleton] at hy
+        subst hy
+        exact ⟨_, hx, hin⟩)
   unfold Apart at hfs
   rw [Fragment.sub_toNat hF.1] at hfs
   have := hF.1
@@ -274,7 +276,7 @@ theorem arg_walk (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sp
     (hw : writesWithin S' lim = true) : BytesAt d.dmem a (xs.flatMap E.toBytes) := fun i hi => by
   have hi' : i < 24 * xs.length := by rwa [ProverAsm.Bus.X64.LayoutTables.esBytes_length] at hi
   have hfs : (rspOf m0).toNat + 18008 ≤ a.toNat ∨ a.toNat + 24 * xs.length ≤ (rspOf m0).toNat - 8 :=
-    arg_apart h hS hx (show 0 < 24 * xs.length by omega)
+    arg_apart h hS (List.mem_append_left _ hx) (show 0 < 24 * xs.length by omega)
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, hreg, hF, -⟩ := h
   replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 (openRingLoc.regions b point sHat m0 ++ ringRodata) m0 := hF
   have hnw : a.toNat + 24 * xs.length ≤ 2 ^ 64 := (hreg.1 _ (List.mem_append_left _ (List.mem_append_left _ hx))).1.1
@@ -652,7 +654,7 @@ theorem cT_call (hp : Placed code k)
   have hslA : (b.slices, 24 * sHat.length) ∈ openRingLoc.args b point sHat m0 := by simp [RingLoc.args]
   have harg := arg_walk (k := k) h hS8 hslA
   have hfs : (rspOf m0).toNat + 18008 ≤ b.slices.toNat ∨ b.slices.toNat + 24 * sHat.length ≤ (rspOf m0).toNat - 8 :=
-    arg_apart h hS8 hslA (show 0 < 24 * sHat.length by rw [h.2.2.2.2.2.2.2.2.1]; decide)
+    arg_apart h hS8 (List.mem_append_left _ hslA) (show 0 < 24 * sHat.length by rw [h.2.2.2.2.2.2.2.2.1]; decide)
   obtain ⟨hRt, -, -, -, -, -, -, ⟨-, -, -, ⟨⟨cap, h24, h32, -, -, hcap, -⟩, hsl⟩⟩, hlen, -, -, -, hF, -⟩ := h
   replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 (openRingLoc.regions b point sHat m0 ++ ringRodata) m0 := hF
   have hstk : StackOk m0 S := hRt.1
