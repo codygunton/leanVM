@@ -94,7 +94,7 @@ theorem Match.copy_bytes [Kraken.Labels] {env : Env} {S : SState} {m' : MachineD
   rw [hm.mem r b sz hb i (by omega)]
   unfold memByte
   rw [hf]
-  show some (byteOf (env.load 0 o' n') t) = _
+  show some (Sym.byteOf (env.load 0 o' n') t) = _
   rw [byteOf_load ht hn8, hot]
   obtain ⟨x, hx⟩ := Option.isSome_iff_exists.mp (hmap i hi)
   rw [hx]; rfl
