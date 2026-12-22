@@ -79,27 +79,27 @@ theorem wR7_edge : edgeOkF 18 (σS 7) (cR 7) (cM 7) 3 wR7.S0 limW = true := by
   decide +kernel
 theorem wR8_edge : edgeOkF 18 (σS 8) (cR 8) (cM 8) 3 wR8.S0 limW = true := by
   decide +kernel
-theorem wM1_call : callOk2 [] [] resV (cM 1) (cR 2) 3 wM1.S0 limW [(0, 1208, 1224)] [] = true := by
+theorem wM1_call : callOk2 [] [] resV (cM 1) (cR 2) 3 wM1.S0 limW [(0, 1208, 1224), (3, 0, 24)] [] = true := by
   decide +kernel
 theorem wM1_edge : edgeOkF 18 (σS 2) (cM 1) (cM 2) 3 wM1.S1 limW = true := by
   decide +kernel
-theorem wM2_call : callOk2 [] [] resV (cM 2) (cR 3) 3 wM2.S0 limW [(0, 1208, 1224)] [] = true := by
+theorem wM2_call : callOk2 [] [] resV (cM 2) (cR 3) 3 wM2.S0 limW [(0, 1208, 1224), (3, 0, 24)] [] = true := by
   decide +kernel
 theorem wM2_edge : edgeOkF 18 (σS 3) (cM 2) (cM 3) 3 wM2.S1 limW = true := by
   decide +kernel
-theorem wM3_call : callOk2 [] [] resV (cM 3) (cR 4) 3 wM3.S0 limW [(0, 1208, 1224)] [] = true := by
+theorem wM3_call : callOk2 [] [] resV (cM 3) (cR 4) 3 wM3.S0 limW [(0, 1208, 1224), (3, 0, 24)] [] = true := by
   decide +kernel
 theorem wM3_edge : edgeOkF 18 (σS 4) (cM 3) (cM 4) 3 wM3.S1 limW = true := by
   decide +kernel
-theorem wM5_call : callOk2 [] [] resV (cM 5) (cR 6) 3 wM5.S0 limW [(0, 1208, 1224)] [] = true := by
+theorem wM5_call : callOk2 [] [] resV (cM 5) (cR 6) 3 wM5.S0 limW [(0, 1208, 1224), (3, 0, 24)] [] = true := by
   decide +kernel
 theorem wM5_edge : edgeOkF 18 (σS 6) (cM 5) (cM 6) 3 wM5.S1 limW = true := by
   decide +kernel
-theorem wM6_call : callOk2 [] [] resV (cM 6) (cR 7) 3 wM6.S0 limW [(0, 1208, 1224)] [] = true := by
+theorem wM6_call : callOk2 [] [] resV (cM 6) (cR 7) 3 wM6.S0 limW [(0, 1208, 1224), (3, 0, 24)] [] = true := by
   decide +kernel
 theorem wM6_edge : edgeOkF 18 (σS 7) (cM 6) (cM 7) 3 wM6.S1 limW = true := by
   decide +kernel
-theorem wM7_call : callOk2 [] [] resV (cM 7) (cR 8) 3 wM7.S0 limW [(0, 1208, 1224)] [] = true := by
+theorem wM7_call : callOk2 [] [] resV (cM 7) (cR 8) 3 wM7.S0 limW [(0, 1208, 1224), (3, 0, 24)] [] = true := by
   decide +kernel
 theorem wM7_edge : edgeOkF 18 (σS 8) (cM 7) (cM 8) 3 wM7.S1 limW = true := by
   decide +kernel
