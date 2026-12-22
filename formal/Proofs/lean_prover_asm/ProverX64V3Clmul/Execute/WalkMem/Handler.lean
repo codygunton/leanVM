@@ -264,13 +264,15 @@ structure Held [Host] (c : Ctx) (s : LS) (d : DataMem) : Prop where
   empty : EmptyGroupOk s.σ d c.ma (s.regions c) ∧ (s.hm.t.mask = 0 → OffTable s.tb [(s.hm.ctrl, 16)])
   stack : (∀ r ∈ s.blocks ++ c.fixedRegs.tail,
       Apart r.1 r.2 (c.R - BitVec.ofNat 64 (c.S + 8)) (c.S + 8)) ∧
-    (s.hm.t.mask = 0 → Apart s.hm.ctrl 16 (c.R - BitVec.ofNat 64 (c.S + 8)) (c.S + 8))
+    (s.hm.t.mask = 0 → Apart s.hm.ctrl 16 (c.R - BitVec.ofNat 64 (c.S + 8)) (c.S + 8)) ∧
+    ∀ q ∈ roData, Apart q.1 q.2 (c.R - BitVec.ofNat 64 (c.S + 8)) (c.S + 8)
 
 /-- **At a state of the loop**: RSP `R`, the direction flag clear, the runtime's precondition for
 calls with `S` bytes of stack (and the return slot), the constants the hints' callees read
 (`HintsConsts`, the vtable, `TABLE` off the stack), the objects (`Held`), the fixed locals. -/
 structure On [Host] (c : Ctx) (s : LS) (L : Nat) (m : MachineData) : Prop where
   rsp : rspOf m = c.R
+  align : c.R.toNat % 16 = 0
   df : m.df = false
   rt : RtPre c.rt (c.S + 8) s.σ m
   consts : HintsConsts s.σ m (c.S + 8) ∧ VtableAt m.dmem ∧ VtableOffStack s.σ m (c.S + 8) ∧
