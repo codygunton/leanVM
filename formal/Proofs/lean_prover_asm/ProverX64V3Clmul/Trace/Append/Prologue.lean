@@ -37,7 +37,7 @@ end
 
 set_option Elab.async false
 
-sym_walk wPro := run Tbl.xor.tseg (jumpTable Tbl.xor.tseg) Tbl.xor.cutsT 0 appProS
+sym_walk appWPro := run Tbl.xor.tseg (jumpTable Tbl.xor.tseg) Tbl.xor.cutsT 0 appProS
 
 @[expose] public section
 
@@ -277,7 +277,7 @@ theorem prologue_spec {K0 : Nat} (hcode : Placed code K0) {m : MachineData}
   have EP : (SBool.cmp .eq .W64 (.bin .and .W64 (.reg .rdx) (.reg .rdx)) (.lit 0)).eval env = decide (Q.P = 0) := by
     show CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (reg d0 .rdx) (reg d0 .rdx)) (BitVec.ofNat 64 0) = _
     rw [h.rdx, and_self_apply, eq_apply hP (by decide)]
-  refine walk_then hp wPro hwf.toWFRo ⟨trivial, trivial, trivial⟩ hpc hm0 ⟨?_, ?_, trivial⟩
+  refine walk_then hp appWPro hwf.toWFRo ⟨trivial, trivial, trivial⟩ hpc hm0 ⟨?_, ?_, trivial⟩
   · -- No parts: the tasks' end.
     refine fun st' ⟨hm', hc', hpc'⟩ ↦ .done _ ?_
     have e : Q.P = 0 := by

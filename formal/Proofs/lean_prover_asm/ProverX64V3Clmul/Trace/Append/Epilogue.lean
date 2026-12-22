@@ -51,7 +51,7 @@ theorem kecLSeg_in_code : kecLSeg.IsInfixAt code b784Offset :=
 
 /-- The cuts: the loop's first chunk, its next ones, the length's store, the second `free`, the
 return. -/
-def cutsK : List Nat := [15, 33, 41, 48, 54]
+def cutsKt : List Nat := [15, 33, 41, 48, 54]
 
 /-- `.LBB507_640`: region 1 the table's length (R10 the `RowSet`), region 2 `free`'s GOT slot. -/
 def k317S : SState :=
@@ -65,13 +65,13 @@ end
 
 set_option Elab.async false
 
-sym_walk kecW311 := run kecBSeg (jumpTable kecBSeg) cutsK 0 (b311S 160)
+sym_walk kecW311 := run kecBSeg (jumpTable kecBSeg) cutsKt 0 (b311S 160)
 sym_walk kecW403 := run kecLSeg (jumpTable kecLSeg) [] 0 b403S
-sym_walk kecW314 := run kecBSeg (jumpTable kecBSeg) cutsK 15 b314S
-sym_walk kecW316 := run kecBSeg (jumpTable kecBSeg) cutsK 33 b316S
-sym_walk kecW317 := run kecBSeg (jumpTable kecBSeg) cutsK 41 k317S
-sym_walk kecW319 := run kecBSeg (jumpTable kecBSeg) cutsK 48 b319S
-sym_walk kecW644 := run kecBSeg (jumpTable kecBSeg) cutsK 54 k644S
+sym_walk kecW314 := run kecBSeg (jumpTable kecBSeg) cutsKt 15 b314S
+sym_walk kecW316 := run kecBSeg (jumpTable kecBSeg) cutsKt 33 b316S
+sym_walk kecW317 := run kecBSeg (jumpTable kecBSeg) cutsKt 41 k317S
+sym_walk kecW319 := run kecBSeg (jumpTable kecBSeg) cutsKt 48 b319S
+sym_walk kecW644 := run kecBSeg (jumpTable kecBSeg) cutsKt 54 k644S
 
 @[expose] public section
 
@@ -677,7 +677,7 @@ end
 /-! ## The return -/
 
 /-- A loaded word is the word there, for mapped bytes. -/
-theorem load_eq_word [Kraken.Labels] {env : Env} {r off : Nat} {a : BitVec 64}
+theorem load_eq_word {env : Env} {r off : Nat} {a : BitVec 64}
     (ha : env.base r + BitVec.ofNat 64 off = a) (hmap : Mapped env.mem0 a 8) :
     env.load r off 8 = word env.mem0 a := by
   have hget : ∀ i < 8, env.mem0.get? (a + BitVec.ofNat 64 i) = some ((env.mem0.get? (a + BitVec.ofNat 64 i)).getD 0) :=
@@ -699,7 +699,7 @@ theorem retOf_of_word {m : MachineData} {d : DataMem} {a : BitVec 64} (hr : rspO
   unfold word
   rw [loadInt_congr h]
 
-section
+public section
 variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {X : BCtx} {m : MachineData}
 
 /-- **The entry's saved words survive the step**: bytes from `F + 168` to `F + 224` that the step
