@@ -37,14 +37,17 @@ abbrev tbl3 (c : Ctx) : BitVec 64 := c.slot 1584
 def FrameKept (c : Ctx) (x y : MachineData) : Prop :=
   ∀ p, InRange c.R walkFrame p → ¬ InRange (tbl3 c) 32 p → y.dmem.get? p = x.dmem.get? p
 
+omit [Host] in
 theorem FrameKept.refl (c : Ctx) (x : MachineData) : FrameKept c x x := fun _ _ _ ↦ rfl
 
+omit [Host] in
 theorem FrameKept.trans {z : MachineData} (h1 : FrameKept c x y) (h2 : FrameKept c y z) :
     FrameKept c x z := fun p hp ht ↦ (h2 p hp ht).trans (h1 p hp ht)
 
 theorem FrameAt.of_on (h : On c s L m) : FrameAt c s L m :=
-  ⟨h.rsp, h.held.mapped, fun w hw ↦ h.slot hw⟩
+  ⟨h.rsp, h.held.mapped, fun _ hw ↦ h.slot hw⟩
 
+omit [Host] in
 /-- The `Drow` table's bytes are the `RowSet`'s. -/
 theorem tbl3_rows {p : BitVec 64} (hp : InRange (tbl3 c) 32 p) : InRange c.rows 192 p := by
   have e : tbl3 c = c.rows + BitVec.ofNat 64 96 := by
@@ -95,6 +98,7 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.env_wf_at (h : On c s L m)
       exact hpair (r - 5) (r' - 5) _ _ (by omega)
         (.inl (by rw [show 5 + (r - 5) = r by omega]; exact hro)) hb hb'
 
+omit [Host] in
 /-- **`On.handler_match` from the frame alone.** -/
 theorem FrameAt.handler_match [Kraken.Labels] (h : FrameAt c s L m)
     {ex : List Region} {ro : List Nat} {ret : BitVec 64}

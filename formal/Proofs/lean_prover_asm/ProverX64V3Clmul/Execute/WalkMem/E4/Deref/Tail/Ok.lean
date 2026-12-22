@@ -25,7 +25,7 @@ loop after the bumps (`Bumped`); the back edge `5720` (`TailPost`) or a stop. -/
 def NewChunkOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
   ∀ k, Placed ExecuteMem.code k → ∀ (c : Ctx) s0 L m0 (s s' : LS) a2 a3 m n o1 o2 o3 mode,
     c.K = K → c.rt = rt → c.S = S → On c s0 L m0 →
-    Bumped c s0 L m0 (ProverAsm.Model.Execute.derefBumps s.mem a2 a3) s' m →
+    Bumped c s0 L m0 (derefBumps s.mem a2 a3) s' m →
     RowsAt m.dmem (c.slot 1584) (tableHdr s0.rh 3) n → n % chunkRows = 0 →
     OpIns (.deref o1 o2 o3 mode) (ProverAsm.Model.Trace.insAt c.prog s0.r.pc) →
     Eventually (step1 Host.exe) (fun st ↦
