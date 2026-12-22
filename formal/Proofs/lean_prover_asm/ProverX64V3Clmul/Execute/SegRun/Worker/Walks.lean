@@ -458,6 +458,18 @@ theorem ok_own2 :
     writesWithin wPostArgs.S0 lim0 = true := by
   heavy_decide
 
+/-- The ghosts at `postArgs`' edge to `group0`: the first group's window (ghost 98) at the control
+bytes, the others kept. -/
+@[expose] def σGroup0 : List (Nat × Sym) :=
+  [(41, .var 41), (39, .var 39), (61, .var 61), (62, .var 62), (64, .var 64), (32, .var 32),
+    (42, .var 42), (38, .var 38), (26, .var 26), (30, .var 30), (31, .var 31), (108, .var 108),
+    (109, .var 109), (110, .var 110), (111, .var 111), (106, .var 106), (107, .var 107),
+    (61, .var 61), (62, .var 62), (63, .var 63), (64, .var 64), (42, .var 42), (62, .var 62),
+    (98, .var 61)]
+
+theorem ok_postArgs2 : σOf postArgs group0 wPostArgs.S1 = σGroup0 := by
+  heavy_decide
+
 theorem ok_retainA :
     loopEdge group0 headA wGroup0.S1 && loopEdge headA bucketA wHeadA.S0 &&
       loopEdge headA groupA wHeadA.S1 && loopEdge groupA groupA wGroupA.S0 &&

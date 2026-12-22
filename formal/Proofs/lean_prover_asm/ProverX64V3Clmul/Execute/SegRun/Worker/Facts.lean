@@ -237,11 +237,6 @@ def PpB (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ cc cb sb t0, InSeg c g cc (sb ++ cb) (F0 c) d ∧ PredG c g ∧ SpillG c g ∧
     Curs c g cc cb d.dmem ∧ SeedsAt c g t0 (c.args0 cc) sb d.dmem
 
-/-- Before the first group's load: as after `Prediction::args`, the table not empty. -/
-def Pg0 (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ cc cb sb t0, InSeg c g cc (sb ++ cb) (F0 c) d ∧ PredG c g ∧ SpillG c g ∧
-    Curs c g cc cb d.dmem ∧ SeedsAt c g t0 (c.args0 cc) sb d.dmem ∧ t0.items ≠ 0
-
 end
 
 /-! ## The `retain` loops -/
@@ -296,6 +291,13 @@ structure BodyAt (d : DataMem) (ctrl : BitVec 64) (t : RawTable Nat Cell) (cf : 
 
 section
 variable [GPowTable T] [SharedGPowTable T] [Kraken.Labels]
+
+/-- **Before the first group's load**: as after `Prediction::args`, the table not empty; its body
+in memory (`BodyAt`), its header the cut's words. -/
+def Pg0 (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ cc cb sb t0, InSeg c g cc (sb ++ cb) (F0 c) d ∧ PredG c g ∧ SpillG c g ∧
+    Curs c g cc cb d.dmem ∧ SeedsG g t0 sb ∧ t0.Rep foldHash (c.args0 cc) ∧
+    BodyAt d.dmem (g 61) t0 t0.ctrl ∧ t0.items ≠ 0
 
 /-- **In a `retain` loop**, `v` full buckets of the table `t0` visited (`Iter` at group `G`, from
 bit `j0`); the table `retainTo t0 v` in memory (control bytes `cf`, which an erase in progress
