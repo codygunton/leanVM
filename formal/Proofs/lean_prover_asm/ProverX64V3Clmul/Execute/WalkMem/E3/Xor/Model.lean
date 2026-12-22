@@ -8,8 +8,8 @@ public import ProverX64V3Clmul.Execute.WalkMem.E3.Set.Model
 `runOp`'s `Op::Xor { a, b, c }` and `Op::Mul { a, b, c }` (`ProverAsm.Model.Execute.Model`, both
 `runArith`) in the order the shared handler takes its checks: the three cells `fp + a`, `fp + b`,
 `fp + c` against `MAX_CELLS` (`runArith_oomA`, `runArith_oomB`, `runArith_oomC`), then, the three in
-range, a `Mul`'s back-solve (`backSolve`), the two reads and the result's `put_counted`
-(`runArith_ok`).
+range, a `Mul`'s back-solve (`runArith_mul_zero`, `runArith_mul_solve`; none: `runArith_mul`, and
+never for `Xor`: `runArith_xor`), the two reads and the result's `put_counted` (`finish`).
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem.E3.Xor
@@ -56,35 +56,61 @@ theorem runArith_oomC (isXor : Bool) (x : Mem T) (r : Run) (a b c : Nat)
   simp only [runArith, cellAt_of_lt ha, cellAt_of_lt hb, cellAt_of_ge h]
   rfl
 
-/-- **A `Mul`'s back-solve** of cells `aa`, `ab`, `ac` (`execute.rs:1278`): with the result
-written and exactly one operand, the other operand `put` with the result over the written one's
-word, a zero word failing; else the `Mem` unchanged. -/
-def backSolve (isXor : Bool) (x : Mem T) (aa ab ac : Nat) : Except Fault (Mem T) :=
-  if !isXor && x.isWritten ac then
-    let ha := x.isWritten aa
-    let hb := x.isWritten ab
-    if ha != hb then do
-      let vk := x.word (if ha then aa else ab)
-      if vk = 0 then throw .backSolveThroughZero
-      x.put (if ha then ab else aa) (x.word ac * vk⁻¹)
-    else pure x
-  else pure x
+/-- **Past the back-solve**: the reads of `aa` and `ab`, the result's `put_counted` at `ac`, the pc
+one more. -/
+def finish (isXor : Bool) (x : Mem T) (r : Run) (aa ab ac : Nat) : Except Fault (Mem T × Run) := do
+  let (va, _, x) := x.read aa
+  let (vb, _, x) := x.read ab
+  let (_, x) ← x.putCounted ac (if isXor then va + vb else va * vb)
+  pure (x, { r with pc := r.pc + 1 })
 
-/-- An `Xor` never back-solves. -/
-theorem backSolve_xor (x : Mem T) (aa ab ac : Nat) : backSolve true x aa ab ac = .ok x := rfl
-
-/-- **The three cells in range**: the back-solve, the reads of `a` and `b`, the result's
-`put_counted`, the pc one more. -/
-theorem runArith_ok (isXor : Bool) (x : Mem T) (r : Run) (a b c : Nat)
-    (ha : r.fp + a < maxCells) (hb : r.fp + b < maxCells) (hc : r.fp + c < maxCells) :
-    runArith isXor x r a b c = (do
-      let x ← backSolve isXor x (r.fp + a) (r.fp + b) (r.fp + c)
-      let (va, _, x) := x.read (r.fp + a)
-      let (vb, _, x) := x.read (r.fp + b)
-      let (_, x) ← x.putCounted (r.fp + c) (if isXor then va + vb else va * vb)
-      pure (x, { r with pc := r.pc + 1 })) := by
-  simp only [runArith, cellAt_of_lt ha, cellAt_of_lt hb, cellAt_of_lt hc, backSolve]
+/-- **An `Xor`, the three cells in range**: no back-solve. -/
+theorem runArith_xor (x : Mem T) (r : Run) (a b c : Nat) (ha : r.fp + a < maxCells)
+    (hb : r.fp + b < maxCells) (hc : r.fp + c < maxCells) :
+    runArith true x r a b c = finish true x r (r.fp + a) (r.fp + b) (r.fp + c) := by
+  simp only [runArith, cellAt_of_lt ha, cellAt_of_lt hb, cellAt_of_lt hc, bind, Except.bind, finish]
   rfl
+
+/-- **A `Mul` that does not back-solve** (the result not written, or both operands written or
+neither), the three cells in range. -/
+theorem runArith_mul (x : Mem T) (r : Run) (a b c : Nat) (ha : r.fp + a < maxCells)
+    (hb : r.fp + b < maxCells) (hc : r.fp + c < maxCells)
+    (h : x.isWritten (r.fp + c) = true → x.isWritten (r.fp + a) = x.isWritten (r.fp + b)) :
+    runArith false x r a b c = finish false x r (r.fp + a) (r.fp + b) (r.fp + c) := by
+  by_cases hw : x.isWritten (r.fp + c) = true
+  · simp only [runArith, cellAt_of_lt ha, cellAt_of_lt hb, cellAt_of_lt hc, bind, Except.bind,
+      finish]
+    simp [hw, h hw]
+    rfl
+  · simp only [runArith, cellAt_of_lt ha, cellAt_of_lt hb, cellAt_of_lt hc, bind, Except.bind,
+      finish]
+    simp [hw]
+    rfl
+
+/-- **A `Mul`'s back-solve through zero**: the result written, exactly one operand, its word
+zero. -/
+theorem runArith_mul_zero (x : Mem T) (r : Run) (a b c : Nat) (ha : r.fp + a < maxCells)
+    (hb : r.fp + b < maxCells) (hc : r.fp + c < maxCells) (hw : x.isWritten (r.fp + c) = true)
+    (hne : x.isWritten (r.fp + a) ≠ x.isWritten (r.fp + b))
+    (hz : x.word (if x.isWritten (r.fp + a) then r.fp + a else r.fp + b) = 0) :
+    runArith false x r a b c = .error .backSolveThroughZero := by
+  simp only [runArith, cellAt_of_lt ha, cellAt_of_lt hb, cellAt_of_lt hc, bind, Except.bind]
+  simp [hw, hne, hz]
+  rfl
+
+/-- **A `Mul`'s back-solve**: the result written, exactly one operand, its word `vk` not zero; the
+other operand `put` with the result's word over `vk`, then `finish`. -/
+theorem runArith_mul_solve (x : Mem T) (r : Run) (a b c : Nat) (ha : r.fp + a < maxCells)
+    (hb : r.fp + b < maxCells) (hc : r.fp + c < maxCells) (hw : x.isWritten (r.fp + c) = true)
+    (hne : x.isWritten (r.fp + a) ≠ x.isWritten (r.fp + b))
+    (hz : x.word (if x.isWritten (r.fp + a) then r.fp + a else r.fp + b) ≠ 0) :
+    runArith false x r a b c = (do
+      let x ← x.put (if x.isWritten (r.fp + a) then r.fp + b else r.fp + a)
+        (x.word (r.fp + c) * (x.word (if x.isWritten (r.fp + a) then r.fp + a else r.fp + b))⁻¹)
+      finish false x r (r.fp + a) (r.fp + b) (r.fp + c)) := by
+  simp only [runArith, cellAt_of_lt ha, cellAt_of_lt hb, cellAt_of_lt hc, bind, Except.bind,
+    finish]
+  simp [hw, hne, hz]
 
 end
 
