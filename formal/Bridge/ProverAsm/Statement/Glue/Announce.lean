@@ -84,6 +84,16 @@ def IvAt (d : DataMem) (a : BitVec 64) (iv : Digest256) : Prop :=
 def announceTables : List (Label × List UInt8) :=
   [(".LCPI325_2", wordBytes 0x600000000 ++ wordBytes 4), (".LCPI325_3", wordBytes 63), (".LCPI325_4", wordBytes 1)]
 
+/-- **The pool apart from the fragment**: the pool's memory (`PoolMem`, `POOL`'s 12 bytes, `GLOBAL_PANIC_COUNT`'s 8),
+the dispatcher's `WORKER_ID` at `cell` and the workers' scratches are none of the runtime's and none of the `S`
+bytes of stack below RSP or the `size` bytes of the frame from it. The fragment's calls into the runtime write the
+runtime's memory and their stack, and the fragment writes its frame: the pool stays set up (`PoolReady`). -/
+def PoolApart [Kraken.Labels] (σ : RtState) (pool wp : BitVec 64) (T : Nat) (cell : BitVec 64) (sc : Scratches)
+    (S size : Nat) (m : MachineData) : Prop :=
+  ∀ p, (PoolMem pool wp T m.dmem p ∨ InRange (addrOf poolLabel) 12 p ∨ InRange (addrOf globalPanicCountLabel) 8 p ∨
+    InRange cell 8 p ∨ InRegions (sc.regions T) p) →
+    ¬ σ.own p ∧ ¬ InRange (rspOf m - BitVec.ofNat 64 S) (S + size) p
+
 /-! ## The fragment -/
 
 /-- Where the fragment's arguments and results are at its start: the IV's address (the program's cached
@@ -117,16 +127,17 @@ def AnnounceLoc.reads [Kraken.Labels] (loc : AnnounceLoc) (m : MachineData) : Li
 /-- The fragment's entry state, with `S` bytes of stack below RSP for its callees: the direction flag clear and RSP
 `0` modulo `16` (the body of `prove_execution`); the enclosing frame (`FragmentFrame`); the runtime at `σ`; the
 pool set up with the workers' scratches `sc` (`PoolReady`, which the commitment after the fragment needs and the
-fragment keeps); the vector loops' constants (`announceTables`) and the round constants, none of them the runtime's
-or the pool's (`RodataSafe`); the IV `iv`, the public input `publicInput` and the placements `pl`, each mapped; the
-frame's clobbered slots, the `ProverState`'s 288 bytes, what it reads and the stack apart, none of them the
-runtime's. -/
+fragment keeps), apart from the runtime's memory, the stack and the frame (`PoolApart`); the vector loops'
+constants (`announceTables`) and the round constants, none of them the runtime's or the pool's (`RodataSafe`); the
+IV `iv`, the public input `publicInput` and the placements `pl`, each mapped; the frame's clobbered slots, the
+`ProverState`'s 288 bytes, what it reads and the stack apart, none of them the runtime's. -/
 def AnnouncePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (loc : AnnounceLoc) (iv publicInput : Digest256) (pl : List (Option Nat))
     (m : MachineData) : Prop :=
   let rs := loc.reads m
-  m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧ FragmentFrame σ pool wp T sc loc.frameBytes loc.got m ∧
-    RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ TablesAt m S announceTables ∧
+  m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧ FragmentFrame σ pool wp T sc S loc.frameBytes loc.got m ∧
+    RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ PoolApart σ pool wp T cell sc S loc.frameBytes m ∧
+    TablesAt m S announceTables ∧
     TranscriptTier.RcAt m.dmem ∧ IvAt m.dmem (loc.iv m) iv ∧
     PublicInputAt m.dmem (loc.publicInput m) publicInput ∧ loc.placementsLen m = pl.length ∧
     PlacementsAt m.dmem (loc.placements m) pl ∧

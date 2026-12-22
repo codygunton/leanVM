@@ -28,8 +28,9 @@ them as a fact (`ProofSoFar`), and each edge into a push's cut makes the slot fr
 
 The ghosts from 22: the scalars, the memory's log-size (`2104(%rsp)`, 22), the row counts (`2056(%rsp)` to
 `2096(%rsp)`, 23 to 28) and the rate (`136(%rsp)`, 29); the public input's words (30 to 33); the IV's (34 to 37);
-after the seed's `duplex`, the state's spare words (38 to 40) and capacity lanes (41 to 49); the proof's capacity
-(50) and block (21); after the fifth scalar's `duplex`, the spare words (52 to 54) and capacity lanes (55 to 63).
+the proof's capacity (50) and block (21); after the seed's `duplex` the state's 30 words (64 to 93: the spare words
+65 to 67, the capacity's lanes 84 to 92), after the fifth scalar's those of the `ProverState`'s (94 to 123: 95 to 97,
+114 to 122).
 -/
 
 namespace ProverAsm.Witness.X64.Glue.Announce
@@ -105,8 +106,16 @@ def scalars : List Sym := vars 22 8
 /-- The `ProverState`'s sponge at scalar `j`'s push: the scalars `1..j` absorbed since the seed (for `j ≤ 4`), or
 `5..j` since the fifth scalar's `duplex`. -/
 def psStW (j : Nat) : List Write :=
-  if j ≤ 4 then stW 960 (vars 38 3) (rateOf (scalars.take j)) (vars 41 9) j
-  else stW 960 (vars 52 3) (rateOf ((scalars.drop 4).take (j - 4))) (vars 55 9) (j - 4)
+  if j ≤ 4 then stW 960 (vars 65 3) (rateOf (scalars.take j)) (vars 84 9) j
+  else stW 960 (vars 95 3) (rateOf ((scalars.drop 4).take (j - 4))) (vars 114 9) (j - 4)
+
+/-- A `FiatShamirState` at frame offset `o` as a call left it: its 30 words the ghosts from `a` (`callOk2`'s memory
+results). -/
+def stRaw (o a : Nat) : List Write := (List.range 30).map fun i ↦ fw (o + 8 * i) (.var (a + i))
+
+/-- The memory results of a call that leaves a `FiatShamirState` at frame offset `o`: its words, ghosts from
+`a`. -/
+def stRes (o a : Nat) : List (Nat × Nat × Nat) := (List.range 30).map fun i ↦ (0, o + 8 + 8 * i, a + i)
 
 /-- The proof's `Vec` (capacity ghost 50, block ghost 21, `len` bytes) and the openings' empty `Vec`. -/
 def vecW (len : Nat) : List Write :=
@@ -119,11 +128,11 @@ def savedR (j : Nat) : List (Reg64 × Sym) :=
     (.rbp, if j < 8 then .var 26 else .lit 2305843009213693951), (.r15, .var 27),
     (.r14, if j ≤ 1 then .var 22 else .ptr 0 1000)]
 
-/-- The frame's ranges the fragment may change (`proveAnnounceLoc`'s `frame` and the `ProverState`, each `+ 8`),
-and the callees' return slot at `0`. -/
+/-- The frame's ranges `(0, lo, hi)` the fragment may change (`proveAnnounceLoc`'s `frame` and the `ProverState`,
+each `+ 8`), and the callees' return slot at `0`. -/
 def dirtyF : List (Nat × Nat × Nat) :=
-  [(0, 0, 8), (0, 120, 8), (0, 136, 8), (0, 152, 8), (0, 200, 32), (0, 488, 240), (0, 856, 8), (0, 888, 8),
-    (0, 904, 24), (0, 968, 288), (0, 1344, 32)]
+  [(0, 0, 8), (0, 120, 128), (0, 136, 144), (0, 152, 160), (0, 200, 232), (0, 488, 728), (0, 856, 864),
+    (0, 888, 896), (0, 904, 928), (0, 968, 1256), (0, 1344, 1376)]
 
 /-- The row count `2096(%rsp)` kept at `192(%rsp)` from the loads on. -/
 def keptW : List Write := [fw 192 (.var 28)]
@@ -138,27 +147,28 @@ def c0 : Cut2 where
   aliases := [(.var Reg64.rbp.idx, 2, -184)]
   ret := 2982
 
-/-- **After the seed's `duplex`** (2982): the state at `480(%rsp)` the permutation's sponge, no scalar waiting, its
-rate zero; scalar 1's push calls `do_reserve_and_handle`, which returns to 6935. -/
-def cD1 : Cut2 where
+/-- **After the seed's `duplex`**, as the call leaves it (2982): the state at `480(%rsp)` its ghosts from 64. -/
+def cD1r : Cut2 where
   i := 2982
   rs := rs0
   regs := [(.rsp, .ptr 0 8)]
-  words := inW ++ slotW ++ stW 480 (vars 38 3) [] (vars 41 9) 0
+  words := inW ++ slotW ++ stRaw 480 64
   bounds := [frameAlign]
   dirty := dirtyF
   ret := rI 1
 
+/-- **After the seed's `duplex`** (2982): the state at `480(%rsp)` the permutation's sponge, no scalar waiting, its
+rate zero (`cD1r`'s words restated); scalar 1's push calls `do_reserve_and_handle`, which returns to 6935. -/
+def cD1 : Cut2 := { cD1r with words := inW ++ slotW ++ stW 480 (vars 65 3) [] (vars 84 9) 0 }
+
 /-- **After scalar `j`'s `do_reserve_and_handle`** (`rI j`): the proof's `24 (j - 1)` bytes in a block of at least
-`24 j`. -/
+`24 j`, which the edge to the push's cut makes its slot's region. -/
 def cR (j : Nat) : Cut2 where
   i := rI j
-  rs := rsJ
+  rs := rs0
   regs := savedR j
   words := inW ++ slotW ++ keptW ++ psStW j ++ vecW (24 * (j - 1))
-  aliases := [slotAlias j]
-  dirty := dirtyF ++ [(3, 0, 24)]
-  born := [3]
+  dirty := dirtyF
   ret := rI (j + 1)
 
 /-- **Scalar `j`'s push** (`mI j`): RSI the proof's length `24 (j - 1)`, the scalar in its register (RCX for the
@@ -173,15 +183,19 @@ def cM (j : Nat) : Cut2 where
   born := [3]
   ret := if j = 4 then 3146 else rI (j + 1)
 
-/-- **After the fifth scalar's `duplex`** (3146): the state at `960(%rsp)` the permutation's sponge, its rate
-zero; the proof's four scalars. -/
-def cD2 : Cut2 where
+/-- **After the fifth scalar's `duplex`**, as the call leaves it (3146): the state at `960(%rsp)` its ghosts from
+94. -/
+def cD2r : Cut2 where
   i := 3146
   rs := rs0
   regs := savedR 5
-  words := inW ++ slotW ++ keptW ++ stW 960 (vars 52 3) [] (vars 55 9) 0 ++ vecW 96
+  words := inW ++ slotW ++ keptW ++ stRaw 960 94 ++ vecW 96
   dirty := dirtyF
   ret := rI 5
+
+/-- **After the fifth scalar's `duplex`** (3146): the state at `960(%rsp)` the permutation's sponge, its rate
+zero; the proof's four scalars. -/
+def cD2 : Cut2 := { cD2r with words := inW ++ slotW ++ keptW ++ stW 960 (vars 95 3) [] (vars 114 9) 0 ++ vecW 96 }
 
 /-- **The stop** (3267): the eighth scalar pushed, `848(%rsp)` `2` and `880(%rsp)` `0`, RBP `2^61 - 1`. -/
 def cE : Cut2 where

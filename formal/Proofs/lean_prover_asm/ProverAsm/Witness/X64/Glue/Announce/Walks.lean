@@ -2,9 +2,20 @@ module
 
 public import ProverAsm.Witness.X64.Glue.Announce.Cuts
 public import Elf.X64.Sym.WalkCmd
+public import Elf.X64.Sym.Cfg.EdgeFast
+public import Elf.X64.Sym.Cfg.Call2
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Witness.X64.Glue.Announce.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
+
+/-!
+# The announce chain's walks between its cuts (`ProverAsm.Witness.X64.Glue.Announce.Cuts`), and their edges
+
+One walk from each cut. `w0` calls the seed's `duplex`; `wD1` (from `cD1`) pushes the first scalar's lanes and calls
+`do_reserve_and_handle`; `wR j` (from `cR j`) goes to scalar `j`'s push; `wM j` (from `cM j`) pushes the scalar and
+goes to the next push or calls `do_reserve_and_handle` (`wM4`: the fifth scalar's `duplex`; `wM8`: the stop);
+`wD2` (from `cD2`) as `wM j`. Each edge is checked by the kernel (`decide +kernel`).
+-/
 
 namespace ProverAsm.Witness.X64.Glue.Announce
 
@@ -15,9 +26,20 @@ set_option Elab.async false
 
 @[expose] public section
 
+/-- The walks' writes: the dirty ranges and the slot. -/
+def limW : List (Nat × Nat × Nat) := dirtyF ++ [(3, 0, 24)]
+
+/-- The memory results of `do_reserve_and_handle` on the proof's `Vec`: its capacity (ghost 50) and block (21). -/
+def resV : List (Nat × Nat × Nat) := [(0, 1208, 50), (0, 1216, 21)]
+
+/-- The slot of scalar `j` as region 3's base: the block's `24 (j - 1)` bytes on. -/
+def σS (j : Nat) : List (Nat × Sym) :=
+  [(20, if j = 1 then .var 21 else .bin .add .W64 (.var 21) (.lit (24 * (j - 1))))]
+
 sym_walk w0 := run code jt cuts c0.i c0.S
 sym_walk wD1 := run code jt cuts cD1.i cD1.S
 sym_walk wD2 := run code jt cuts cD2.i cD2.S
+
 sym_walk wM1 := run code jt cuts (cM 1).i (cM 1).S
 sym_walk wR1 := run code jt cuts (cR 1).i (cR 1).S
 sym_walk wM2 := run code jt cuts (cM 2).i (cM 2).S
@@ -34,6 +56,61 @@ sym_walk wM7 := run code jt cuts (cM 7).i (cM 7).S
 sym_walk wR7 := run code jt cuts (cR 7).i (cR 7).S
 sym_walk wM8 := run code jt cuts (cM 8).i (cM 8).S
 sym_walk wR8 := run code jt cuts (cR 8).i (cR 8).S
+
+/-! ## The edges -/
+
+theorem w0_call : callOk2 [] [] (stRes 480 64) c0 cD1r 3 w0.S0 limW [(0, 488, 728), (0, 1352, 1376)] [] = true := by
+  decide +kernel
+theorem wD1_call : callOk2 [] [] resV cD1 (cR 1) 3 wD1.S0 limW [(0, 1208, 1224)] [] = true := by
+  decide +kernel
+theorem wR1_edge : edgeOkF 18 (σS 1) (cR 1) (cM 1) 3 wR1.S0 limW = true := by
+  decide +kernel
+theorem wR2_edge : edgeOkF 18 (σS 2) (cR 2) (cM 2) 3 wR2.S0 limW = true := by
+  decide +kernel
+theorem wR3_edge : edgeOkF 18 (σS 3) (cR 3) (cM 3) 3 wR3.S0 limW = true := by
+  decide +kernel
+theorem wR4_edge : edgeOkF 18 (σS 4) (cR 4) (cM 4) 3 wR4.S0 limW = true := by
+  decide +kernel
+theorem wR5_edge : edgeOkF 18 (σS 5) (cR 5) (cM 5) 3 wR5.S0 limW = true := by
+  decide +kernel
+theorem wR6_edge : edgeOkF 18 (σS 6) (cR 6) (cM 6) 3 wR6.S0 limW = true := by
+  decide +kernel
+theorem wR7_edge : edgeOkF 18 (σS 7) (cR 7) (cM 7) 3 wR7.S0 limW = true := by
+  decide +kernel
+theorem wR8_edge : edgeOkF 18 (σS 8) (cR 8) (cM 8) 3 wR8.S0 limW = true := by
+  decide +kernel
+theorem wM1_call : callOk2 [] [] resV (cM 1) (cR 2) 3 wM1.S0 limW [(0, 1208, 1224)] [] = true := by
+  decide +kernel
+theorem wM1_edge : edgeOkF 18 (σS 2) (cM 1) (cM 2) 3 wM1.S1 limW = true := by
+  decide +kernel
+theorem wM2_call : callOk2 [] [] resV (cM 2) (cR 3) 3 wM2.S0 limW [(0, 1208, 1224)] [] = true := by
+  decide +kernel
+theorem wM2_edge : edgeOkF 18 (σS 3) (cM 2) (cM 3) 3 wM2.S1 limW = true := by
+  decide +kernel
+theorem wM3_call : callOk2 [] [] resV (cM 3) (cR 4) 3 wM3.S0 limW [(0, 1208, 1224)] [] = true := by
+  decide +kernel
+theorem wM3_edge : edgeOkF 18 (σS 4) (cM 3) (cM 4) 3 wM3.S1 limW = true := by
+  decide +kernel
+theorem wM5_call : callOk2 [] [] resV (cM 5) (cR 6) 3 wM5.S0 limW [(0, 1208, 1224)] [] = true := by
+  decide +kernel
+theorem wM5_edge : edgeOkF 18 (σS 6) (cM 5) (cM 6) 3 wM5.S1 limW = true := by
+  decide +kernel
+theorem wM6_call : callOk2 [] [] resV (cM 6) (cR 7) 3 wM6.S0 limW [(0, 1208, 1224)] [] = true := by
+  decide +kernel
+theorem wM6_edge : edgeOkF 18 (σS 7) (cM 6) (cM 7) 3 wM6.S1 limW = true := by
+  decide +kernel
+theorem wM7_call : callOk2 [] [] resV (cM 7) (cR 8) 3 wM7.S0 limW [(0, 1208, 1224)] [] = true := by
+  decide +kernel
+theorem wM7_edge : edgeOkF 18 (σS 8) (cM 7) (cM 8) 3 wM7.S1 limW = true := by
+  decide +kernel
+theorem wM4_call : callOk2 [] [] (stRes 960 94) (cM 4) cD2r 3 wM4.S0 limW [(0, 968, 1208), (0, 488, 512)] [] = true := by
+  decide +kernel
+theorem wD2_call : callOk2 [] [] resV cD2 (cR 5) 3 wD2.S0 limW [(0, 1208, 1224)] [] = true := by
+  decide +kernel
+theorem wD2_edge : edgeOkF 18 (σS 5) cD2 (cM 5) 3 wD2.S1 limW = true := by
+  decide +kernel
+theorem wM8_edge : edgeOkF 18 [] (cM 8) cE 3 wM8.S0 limW = true := by
+  decide +kernel
 
 end
 
