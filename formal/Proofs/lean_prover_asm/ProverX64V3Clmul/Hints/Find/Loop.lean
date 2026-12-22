@@ -52,7 +52,7 @@ structure Co.At (c : Co) (d : DataMem) : Prop where
   tagsNW : NoWrap c.tags c.n
 
 /-- The loops' fixed registers. -/
-structure Regs (c : Co) (E bound x : BitVec 64) (m : MachineData) : Prop where
+structure Regs (c : Co) (E bound x s : BitVec 64) (m : MachineData) : Prop where
   rsp : rspOf m = E - 72#64
   rbx : reg m .rbx = bound
   rcx : reg m .rcx = mixMul
@@ -63,9 +63,10 @@ structure Regs (c : Co) (E bound x : BitVec 64) (m : MachineData) : Prop where
   rax : reg m .rax = BitVec.ofNat 64 c.n
   r14 : reg m .r14 = c.slots
   rsi : reg m .rsi = x
+  r13 : reg m .r13 = s
 
 /-- The registers `Regs` names but RSP. -/
-def fixedRegs : List Reg64 := [.rbx, .rcx, .r8, .r9, .r10, .r11, .rax, .r14, .rsi]
+def fixedRegs : List Reg64 := [.rbx, .rcx, .r8, .r9, .r10, .r11, .rax, .r14, .rsi, .r13]
 
 /-- The `K` of a lane. -/
 abbrev kOf (y : BitVec 64) : K := ⟨UInt64.ofBitVec y⟩
@@ -76,17 +77,17 @@ abbrev homeOf (c : Co) (y : BitVec 64) : Nat := (home c.n (kOf y)).1
 variable [Host]
 
 /-- A state at the loops' block at offset `o`. -/
-structure In (k : Nat) (c : Co) (E bound x : BitVec 64) (d1 : DataMem) (o : Nat)
+structure In (k : Nat) (c : Co) (E bound x s : BitVec 64) (d1 : DataMem) (o : Nat)
     (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + o)
-  regs : Regs c E bound x st.data
+  regs : Regs c E bound x s st.data
   mem : st.data.dmem = d1
   df : st.data.df = false
 
 /-- At the probe `b13`, offset `j` from the home slot of `y`: the slots before full and not `y`. -/
-structure Probe (k : Nat) (c : Co) (E bound x : BitVec 64) (d1 : DataMem) (d j : Nat) (y : BitVec 64)
-    (st : MachineState) : Prop where
-  at_ : In k c E bound x d1 b13Offset st
+structure Probe (k : Nat) (c : Co) (E bound x s : BitVec 64) (d1 : DataMem) (d j : Nat)
+    (y : BitVec 64) (st : MachineState) : Prop where
+  at_ : In k c E bound x s d1 b13Offset st
   rdx : reg st.data .rdx = BitVec.ofNat 64 d
   r15 : reg st.data .r15 = y
   rdi : reg st.data .rdi = BitVec.ofNat 64 ((homeOf c y + j) % c.n)
@@ -100,8 +101,9 @@ end
 
 public section
 
-theorem Regs.keep {c : Co} {E bound x : BitVec 64} {m m' : MachineData} (h : Regs c E bound x m)
-    (hr : rspOf m' = E - 72#64) (hk : ∀ r ∈ fixedRegs, reg m' r = reg m r) : Regs c E bound x m' where
+theorem Regs.keep {c : Co} {E bound x s : BitVec 64} {m m' : MachineData} (h : Regs c E bound x s m)
+    (hr : rspOf m' = E - 72#64) (hk : ∀ r ∈ fixedRegs, reg m' r = reg m r) :
+    Regs c E bound x s m' where
   rsp := hr
   rbx := (hk .rbx (by simp [fixedRegs])).trans h.rbx
   rcx := (hk .rcx (by simp [fixedRegs])).trans h.rcx
@@ -112,6 +114,7 @@ theorem Regs.keep {c : Co} {E bound x : BitVec 64} {m m' : MachineData} (h : Reg
   rax := (hk .rax (by simp [fixedRegs])).trans h.rax
   r14 := (hk .r14 (by simp [fixedRegs])).trans h.r14
   rsi := (hk .rsi (by simp [fixedRegs])).trans h.rsi
+  r13 := (hk .r13 (by simp [fixedRegs])).trans h.r13
 
 theorem Co.At.n_pos {c : Co} {d : DataMem} (h : c.At d) : 2 ≤ c.n :=
   two_le_of_pow ⟨c.e, h.e0, h.pow⟩
@@ -170,7 +173,7 @@ end
 
 public section
 
-variable [Host] {k : Nat} {c : Co} {E bound x : BitVec 64} {d1 : DataMem}
+variable [Host] {k : Nat} {c : Co} {E bound x s : BitVec 64} {d1 : DataMem}
 
 /-- **A block of the loops run** from `st` at its offset, the direction flag kept. -/
 theorem run_block {ds : List Directive} {o : Nat} {S S' : SState} {ex : Exit} {env : Env}
@@ -186,10 +189,11 @@ theorem run_block {ds : List Directive} {o : Nat} {S S' : SState} {ex : Exit} {e
     fun _ h1 h2 ↦ .done _ ⟨h1, h2⟩) fun st' ⟨h1, h2⟩ hd ↦ cont st' h1 h2 hd
 
 omit [Host] in
-theorem fixed_sub9 : ∀ r ∈ fixedRegs, r ∈ [Reg64.rax, .rbx, .rcx, .rsi, .r8, .r9, .r10, .r11, .r14] := by
+theorem fixed_sub9 :
+    ∀ r ∈ fixedRegs, r ∈ [Reg64.rax, .rbx, .rcx, .rsi, .r8, .r9, .r10, .r11, .r13, .r14] := by
   intro r hr
   simp only [fixedRegs, List.mem_cons, List.not_mem_nil, or_false] at hr
-  rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
+  rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
 
 omit [Host] in
 theorem fixed_sub_loop (l : List Reg64) (hl : ∀ r ∈ fixedRegs, List.elem r l = false) :
@@ -198,7 +202,7 @@ theorem fixed_sub_loop (l : List Reg64) (hl : ∀ r ∈ fixedRegs, List.elem r l
   simp only [List.removeAll, List.mem_filter, Bool.not_eq_true']
   refine ⟨?_, hl r hr⟩
   simp only [fixedRegs, List.mem_cons, List.not_mem_nil, or_false] at hr
-  rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [loopRegs]
+  rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [loopRegs]
 
 omit [Host] in
 /-- The fixed registers are none of the ones a block of the loops writes. -/
@@ -218,7 +222,7 @@ theorem fixed_not (l : List Reg64) (h : ∀ r ∈ l, r ∈ [Reg64.rdx, .rdi, .rb
       · exact List.mem_cons_of_mem _ (ih (fun r' h' ↦ h r' (List.mem_cons_of_mem _ h')) he)
   have := h r hm
   simp only [fixedRegs, List.mem_cons, List.not_mem_nil, or_false] at hr this
-  rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp at this
+  rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp at this
 
 omit [Host] in
 theorem kOf_eq {a : K} {y : BitVec 64} (h : a.lane.toBitVec = y) : a = kOf y := by
@@ -230,11 +234,11 @@ theorem kOf_eq {a : K} {y : BitVec 64} (h : a.lane.toBitVec = y) : a = kOf y := 
 /-- **`b9`**: the count `d + 1` and `y / g`; past 64 divisions on to `b5`, else to the head. -/
 theorem step9 (hp : Placed code k) (hdk : DfKept)
     (hfr : Mapped d1 (E - 80#64) 88 ∧ NoWrap (E - 80#64) 88) {R : MachineState → Prop}
-    {d : Nat} {y : BitVec 64} {st : MachineState} (hst : In k c E bound x d1 b9Offset st)
+    {d : Nat} {y : BitVec 64} {st : MachineState} (hst : In k c E bound x s d1 b9Offset st)
     (hrdx : reg st.data .rdx = BitVec.ofNat 64 d) (hy : reg st.data .r15 = y) (hd : d < 64)
-    (hhead : ∀ st', In k c E bound x d1 b10Offset st' → reg st'.data .rdx = BitVec.ofNat 64 (d + 1) →
+    (hhead : ∀ st', In k c E bound x s d1 b10Offset st' → reg st'.data .rdx = BitVec.ofNat 64 (d + 1) →
       reg st'.data .r15 = divB y → d + 1 < 64 → Eventually (step1 Host.exe) R st')
-    (hmiss : ∀ st', In k c E bound x d1 b5Offset st' → d + 1 = 64 → Eventually (step1 Host.exe) R st') :
+    (hmiss : ∀ st', In k c E bound x s d1 b5Offset st' → d + 1 = 64 → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   have hwf : (stkEnv E st.data 0).WF := stk_wf (hst.mem ▸ hfr)
   refine run_block hdk (b9_in_code.trans hp.1 (List.cons_ne_nil _ _)) p9.run hwf
@@ -244,9 +248,9 @@ theorem step9 (hp : Placed code k) (hdk : DfKept)
   simp only [PcOk] at hpc
   obtain ⟨hrdx', hr15', hrsp', hkeep⟩ := p9_regs
   have hmem : st'.data.dmem = d1 := (hm.dmem_eq hwf p9_mem).trans hst.mem
-  have hregs : Regs c E bound x st'.data :=
+  have hregs : Regs c E bound x s st'.data :=
     hst.regs.keep ((hm.regs _ _ hrsp').trans (ptr8 E)) fun r hr ↦ hm.regs _ _ (hkeep r (fixed_sub9 r hr))
-  have hin : ∀ o, st'.pc = Host.addrOf (k + o) → In k c E bound x d1 o st' :=
+  have hin : ∀ o, st'.pc = Host.addrOf (k + o) → In k c E bound x s d1 o st' :=
     fun o h ↦ ⟨h, hregs, hmem, hdf.trans hst.df⟩
   have hd' : reg st'.data .rdx = BitVec.ofNat 64 (d + 1) := by
     show st'.data.regs.get64 .rdx = _
