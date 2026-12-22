@@ -18,7 +18,6 @@ namespace ProverX64V3Clmul.Execute.WalkMem.E2.BitsBase
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.WalkMem
-open ProverX64V3Clmul.Execute.WalkMem.E2.FieldLimbs (slot_eq local_inFrame limW_of_slot)
 open ProverX64V3Clmul.Execute.SegWalk (ExecErrorNewSpec ErrNewPost NewErrAt errBytes faultBytes
   execErrorNewLabel)
 open ProverX64V3Clmul.Execute.SegRun (ErrAt walkResBytes)
@@ -151,45 +150,20 @@ theorem fault_exit (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt 
   obtain ⟨hcopy, hww3, hrsp3⟩ := ret_leaf
   refine walk_then hpl wRet hwf2 ⟨trivial, trivial⟩ hpc2 hm2
     ⟨fun st3 ⟨hm3, _, hpc3⟩ ↦ .done _ (.inl ⟨hpc3, ?_⟩), trivial⟩
-  have hk3 : Kept st2.data.dmem st3.data.dmem := hm3.kept_ro hwf2
-  have hs3 : SameOutside st2.data.dmem st3.data.dmem (limW env2 [(1, 0, 104)]) :=
-    hm3.sameOutside_within hwf2 hww3
-  have hmemR : (c.res, walkResBytes) ∈ c.fixedRegs := by simp [Ctx.fixedRegs]
-  have hnwR : NoWrap c.res walkResBytes := hon2.fixed_noWrap hmemR
-  have hres : ∀ p, limW env2 [(1, 0, 104)] p → InRange c.res walkResBytes p := by
-    rintro p ⟨q, hq, b, sz, hb, h1, h2⟩
-    rw [List.mem_singleton.mp hq] at hb h1 h2
-    have hb' : (c.res, walkResBytes) = (b, sz) := Option.some.inj (hb1₂.symm.trans hb)
-    have hbr : b = c.res := (congrArg Prod.fst hb').symm
-    rw [hbr] at h1 h2
-    have hnwR' := hnwR
-    unfold NoWrap at hnwR'
-    rw [inRange_iff hnwR']
-    have : walkResBytes = 104 := rfl
-    simp only at h1 h2
-    omega
-  have hapRF : Apart (c.R - 8#64) frameBytes c.res walkResBytes :=
-    hon2.fixed_apart (i := 0) (j := 1) (a := c.frameReg) (b := (c.res, walkResBytes)) (by decide)
-      rfl rfl
-  have kl3 : KeepsLocals c true st2.data st3.data := fun p hp ↦ hs3 p fun hw ↦
-    not_inRange_of_apart hapRF hnw hnwR (local_inFrame hnw hp) (hres p hw)
-  have hrsp3' : rspOf st3.data = c.R := by
-    show st3.data.regs.get64 .rsp = _
-    rw [hm3.regs .rsp _ hrsp3]
-    exact (eval_ptr hb0₂ 8).trans (BitVec.sub_add_cancel _ _)
-  have hdf3 : st3.data.df = false := hm3.df.trans hon2.df
   have hmap : ∀ i < 104,
       (env2.mem0.get? (env2.base 0 + BitVec.ofNat 64 (152 + i))).isSome := fun i hi ↦ by
     rw [Env.base_eq hb0₂]
     exact (hon2.held.frame_mapped (Hints.inRange_off0 (b := c.R - 8#64) (n := frameBytes)
       (by have : frameBytes = 2696 := rfl; omega))).1
-  refine ⟨KeepsLocals.trans kl1 (KeepsLocals.trans kl2 kl3), s2, eb,
-    hon2.of_res hrsp3' hdf3 hk3 (hs3.mono hres),
-    hstep2.then_fixed hon2 hk3 hs3 (fun p hp ↦ ⟨_, hmemR, hres p hp⟩),
-    ErrAt.of_copy hnew (by rw [hrdi]; exact htag2) hft5 fun i hi ↦ ?_, hfresh, rfl, rfl⟩
-  rw [Match.copy_bytes hm3 hcopy hb1₂ (by decide) hmap i hi, hrdi, c.slot_add 144 i,
-    Env.base_eq hb0₂]
-  rfl
+  have hres : ∀ i < 104, st3.data.dmem.get? (c.res + BitVec.ofNat 64 i) =
+      st2.data.dmem.get? (c.slot 144 + BitVec.ofNat 64 i) := fun i hi ↦ by
+    have := Match.copy_bytes hm3 hcopy hb1₂ (by decide) hmap i hi
+    rw [Nat.zero_add] at this
+    rw [this, c.slot_add 144 i, Env.base_eq hb0₂]
+    rfl
+  rw [hrdi] at hnew
+  obtain ⟨hon3, kl3, hlift, herr⟩ := hon2.err_exit hm3 hrsp3 hww3 hnew htag2 hft5 hres
+  exact ⟨kl1.trans (kl2.trans kl3), s2, eb, hon3, hlift hstep2, herr, hfresh, rfl, rfl⟩
 
 /-- **The run past `MAX_CELLS`** (7096): `OutOfMemory`, then the error exit. -/
 theorem oom_exit (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.S)

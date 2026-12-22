@@ -55,7 +55,7 @@ theorem err_leaf : wErr.S0.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 472, 4, .lit 6�
     frameFree true [] [(0, 0, 8), (0, 472, 476)] = true := by decide +kernel
 
 /-- **`wErrRet`'s error leaf** (7658): the result's 104 bytes copied from slot `144`; RSP back. -/
-theorem errRet_leaf : copiesFrom wErrRet.S0.mem 1 104 152 = true ∧
+theorem errRet_leaf : copiesAt wErrRet.S0.mem 1 0 104 152 = true ∧
     writesWithin wErrRet.S0 [(1, 0, 104)] = true ∧ wErrRet.S0.reg .rsp = some (.ptr 0 8) := by
   decide +kernel
 

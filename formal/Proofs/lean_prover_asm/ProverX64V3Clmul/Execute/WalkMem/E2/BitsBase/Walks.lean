@@ -64,7 +64,7 @@ theorem heapErr_leaf : wHeapErr.S0.reg .rdi = some (.ptr 0 152) ∧
   decide +kernel
 
 /-- **`wRet`'s leaf** (7658): the result's 104 bytes copied from slot `144`; RSP back. -/
-theorem ret_leaf : copiesFrom wRet.S0.mem 1 104 152 = true ∧
+theorem ret_leaf : copiesAt wRet.S0.mem 1 0 104 152 = true ∧
     writesWithin wRet.S0 [(1, 0, 104)] = true ∧ wRet.S0.reg .rsp = some (.ptr 0 8) := by
   decide +kernel
 
