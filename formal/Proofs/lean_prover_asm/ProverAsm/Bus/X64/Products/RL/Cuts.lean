@@ -33,7 +33,9 @@ Every cut is `BIN.cutB`'s (R13 `2^59`) with `BIN.wLoop`'s words and the `ProverS
 - `ft t` (`.LBB384_608`, 5485), the last round's fold of tree `t` (RBX `104 t`).
 
 Ghosts: 280 `round`; 281 to 289 the batch's registers; 290 to 292 the round point's length,
-pointer and slot; 293 to 295 `eq_table`'s arguments; 281 to 283 also the `CH` stub's registers.
+pointer and slot; 293 to 295 `eq_table`'s arguments; 281 to 283 also the `CH` stub's registers;
+300 to 329 the last round's fold; 330 to 345 its dispatch; from 380 a walk's divisions' quotients
+and remainders (`afterDiv`).
 -/
 
 namespace ProverAsm.Bus.X64.Products
@@ -196,8 +198,11 @@ def jn (t : Nat) : Cut2 := cutL 5616 [(.rax, v 315), (.rsi, v 317), (.rdi, v 316
 /-- The fold's registers: the state, the block, the folded values of the groups, `n`. -/
 def fR (t : Nat) : List (Reg64 × Sym) := [(.rbx, tp t), (.r12, v 303), (.r14, half), (.r15, n)]
 
+/-- After the fold: `wJ` but the groups at 128 (the dispatch's panic flag's on its path). -/
+def wK (t : Nat) : List Write := (wJ t).filter fun w => !(w.r == 8 && w.off == 128)
+
 /-- After the serial `fold_scalar` window (5658), and the fold's join (`.LBB384_679`, 5897). -/
-def sr (t i : Nat) : Cut2 := cutL i (fR t) (wJ t)
+def sr (t i : Nat) : Cut2 := cutL i (fR t) (wK t)
 
 /-- The values left over's index, `n & !7` (as the code computes it, by `2^59 - 8`). -/
 def idx : Sym := .bin .and .W64 n (.lit 576460752303423480)
@@ -205,25 +210,130 @@ def idx : Sym := .bin .and .W64 n (.lit 576460752303423480)
 /-- `3 x`, as the code computes it. -/
 def x3 (x : Sym) : Sym := .bin .add .W64 x (.bin .mul .W64 x (.lit 2))
 
+/-- The old value `idx + k`'s address, `v326 + 8 · 3 (idx + k)` as the code computes it. -/
+def oldAt (k : Nat) : Sym :=
+  .bin .add .W64 (v 326) (.bin .mul .W64 (x3 (if k = 0 then idx else .bin .add .W64 idx (.lit k))) (.lit 8))
+
 /-- The four values left over (`.LBB384_679`'s tail, 5914): the old ones at `idx` (own region 1,
-read-only), the new ones' slots at `half` (own region 2, born); RDI, RDX, RAX the next indices. -/
+read-only; one alias per value, `24 k` into it), the new ones' slots at `half` (own region 2, born);
+RDI, RDX, RAX the next indices. -/
 def vt (t : Nat) : Cut2 :=
   cutL 5914 (fR t |>.filter (·.1 != .r15) |>.append [(.r15, idx), (.rdi, .bin .add .W64 idx (.lit 1)),
-      (.rdx, .bin .add .W64 idx (.lit 2)), (.rax, .bin .add .W64 idx (.lit 3))]) (wJ t) [(328, 96), (329, 96)]
-    [(.bin .add .W64 (v 326) (.bin .mul .W64 (x3 idx) (.lit 8)), own 1, 0),
-      (.bin .add .W64 (v 303) (.bin .mul .W64 (x3 half) (.lit 8)), own 2, 0)] [own 1] [own 2]
+      (.rdx, .bin .add .W64 idx (.lit 2)), (.rax, .bin .add .W64 idx (.lit 3))]) (wK t) [(328, 96), (329, 96)]
+    ((List.range 4).map (fun k => (oldAt k, own 1, (24 * k : Int))) ++
+      [(.bin .add .W64 (v 303) (.bin .mul .W64 (x3 half) (.lit 8)), own 2, 0)]) [own 1] [own 2]
 
 /-- After the old values' `free` (`.LBB384_690`, 6062). -/
-def fr1 (t : Nat) : Cut2 := cutL 6062 [(.rbx, tp t), (.r12, v 303)] (wJ t)
+def fr1 (t : Nat) : Cut2 := cutL 6062 [(.rbx, tp t), (.r12, v 303)] (wK t)
 
 /-- After the old runs' `free` (6077): the new values' header and the runs' `Vec` at 672. -/
 def fr2 (t : Nat) : Cut2 :=
-  cutL 6077 [] ((wJ t).filter (fun w => w.off != tb t && w.off != tb t + 8 && w.off != tb t + 16) ++ [⟨8, tb t, 8, nn⟩, ⟨8, tb t + 8, 8, v 303⟩, ⟨8, tb t + 16, 8, nn⟩,
+  cutL 6077 [] ((wK t).filter (fun w => w.off != tb t && w.off != tb t + 8 && w.off != tb t + 16) ++ [⟨8, tb t, 8, nn⟩, ⟨8, tb t + 8, 8, v 303⟩, ⟨8, tb t + 16, 8, nn⟩,
     ⟨8, 672, 8, v 317⟩, ⟨8, 680, 8, v 315⟩, ⟨8, 688, 8, v 316⟩])
+
+/-! ### The fold's dispatch (`fold_scalar`'s `chunks_mut` job, at least `16384` values, 5635)
+
+`TOPOLOGY`'s threads (initialized out of line, `.LBB384_698`, `_699`), the chunks' size
+`clamp(⌈q8 / 16 threads⌉, 64, 1024)` (1416) and count (R12) by divisions (a walk goes on through
+them, `afterDiv`), the job at 648 (`992`: the environment at 2312, the slices at 672), `IN_TASK`
+set (else `.LBB384_1104`); with one chunk or one thread the serial windows (`.LBB384_670`), else
+`POOL` (initialized out of line, `_700`), its mutex at 536 (`lock_contended` out of line), the job
+published at 512, the sleepers woken (`.LBB384_694`, `futex` wakes), `drain`, the workers awaited
+(`.LBB384_655`, `_657`), the result's mutex at 544, its payload taken (552, 560; `resume_unwind`
+unless empty), both mutexes released (`futex` wakes out of line), `IN_TASK` cleared (`.LBB384_678`). -/
+
+/-- A cut of the dispatch: `IN_TASK`'s byte (own region 1, ghost 330, its address the word at
+`72(%rsp)`) and the `Pool` (own region 2, ghost 331, 640 bytes, its address `POOL`'s word, region
+22), then `rs` from own region 3. -/
+def cutD (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (rs : List (Nat × Nat) := [])
+    (al : List (Sym × Nat × Int) := []) (ro born : List Nat := []) : Cut2 :=
+  cutL i regs (⟨8, 72, 8, v 330⟩ :: words) ([(330, 1), (331, 640)] ++ rs)
+    ([(v 330, own 1, 0), (.load 22 0 8, own 2, 0)] ++ al) ro born
+
+/-- The job's words: the chunk's size (332) at 1416 and its address at 1352, the environment's at
+1344 and 2312, the slices (the block, `4 ·` the size (333), the folded values of the groups) at
+672, the job at 992 and its address at 648. -/
+def wD0 (t : Nat) : List Write :=
+  wJ t ++ [⟨8, 1416, 8, v 332⟩, ⟨8, 1344, 8, .ptr 8 2448⟩, ⟨8, 1352, 8, .ptr 8 1416⟩,
+    ⟨8, 2312, 8, .ptr 8 1344⟩, ⟨8, 672, 8, v 303⟩, ⟨8, 680, 8, v 333⟩, ⟨8, 688, 8, half⟩,
+    ⟨8, 992, 8, .ptr 8 2312⟩, ⟨8, 1000, 8, .ptr 8 672⟩, ⟨8, 648, 8, .ptr 8 992⟩]
+
+/-- With `IN_TASK` set. -/
+def wD (t : Nat) : List Write := wD0 t ++ [⟨own 1, 0, 1, .lit 1⟩]
+
+/-- From the mutex on: the panic flag (344, 4 bytes) over the groups at 128. -/
+def wP (t : Nat) : List Write := (wD t).filter (fun w => !(w.r == 8 && w.off == 128)) ++ [⟨8, 128, 4, v 344⟩]
+
+/-- The `Pool`, its mutex, its result's mutex. -/
+def pool : Sym := .ptr (own 2) 0
+def m536 : Sym := .ptr (own 2) 536
+def m544 : Sym := .ptr (own 2) 544
+
+/-- The dispatch's start (5635), and after `TOPOLOGY`'s initialization (6108): R12 the block, R14
+the folded values of the groups. -/
+def dp (t i : Nat) : Cut2 := cutD i [(.r12, v 303), (.r14, half)] (wJ t)
+
+/-- After the divisions (5718, before `IN_TASK`'s test): R12 the chunks (334). -/
+def dj (t : Nat) : Cut2 := cutD 5718 [(.r12, v 334)] (wD0 t)
+
+/-- After `TOPOLOGY`'s (6111) or `POOL`'s (6114) initialization: R12 the chunks (334). -/
+def dq (t i : Nat) : Cut2 := cutD i [(.r12, v 334)] (wD t)
+
+/-- After the mutex's `lock_contended` (6118) or the panic count's slow path (6124). -/
+def dlk (t i : Nat) : Cut2 := cutD i [(.r12, v 334), (.rbx, pool), (.r14, m536)] (wD t)
+
+/-- After `drain` (5772). -/
+def dr (t : Nat) : Cut2 := cutD 5772 [(.rbx, pool)] (wP t)
+
+/-- The workers' count's `cmpxchg` loop (`.LBB384_655`, 5775): RAX the count (342). -/
+def dcx (t : Nat) : Cut2 :=
+  cutD 5775 [(.rax, v 342), (.rdx, .lit 9223372036854775808), (.rbx, pool), (.r14, m536)] (wP t)
+
+/-- The wait for the workers (`.LBB384_657`, 5785): RAX the count (343). -/
+def dw (t : Nat) : Cut2 := cutD 5785 [(.rax, v 343), (.rbx, pool), (.r14, m536)] (wP t)
+
+/-- After the result's mutex's `lock_contended` (6133) or the panic count's slow path (6139). -/
+def dm (t i : Nat) : Cut2 := cutD i [(.r12, m544), (.rbx, pool), (.r14, m536)] (wP t)
+
+/-- After the result's mutex's `futex` wake (6152) or the panic count's slow path (6171): R15 the
+payload (340), its second word (341) at 336. -/
+def du (t i : Nat) : Cut2 :=
+  cutD i [(.r12, m544), (.rbx, pool), (.r14, m536), (.r15, v 340)] (wP t ++ [⟨8, 336, 8, v 341⟩])
+
+/-- After the panic count's slow path before the mutex's release (6179): R12 the payload's second
+word. -/
+def dv (t : Nat) : Cut2 := cutD 6179 [(.r12, v 341), (.rbx, pool), (.r14, m536), (.r15, v 340)] (wP t)
+
+/-- After the mutex's `futex` wake (6164): RBX the payload's second word. -/
+def dz (t : Nat) : Cut2 := cutD 6164 [(.rbx, v 341), (.r15, v 340)] (wP t)
+
+/-- The sleepers' loop (`.LBB384_694`, 6087): R15 the sleepers (335), R12 the offset (336), R14 the
+last's (337); the sleeper (own region 3, read-only, 24 bytes from `R15 + R12 + 24`) and its thread
+(own region 4, 48 bytes). -/
+def dk (t : Nat) : Cut2 :=
+  cutD 6087 [(.rbx, pool), (.r15, v 335), (.r12, v 336), (.r14, v 337)] (wP t) [(338, 24), (339, 48)]
+    [(.bin .add .W64 (v 335) (v 336), own 3, -24), (.load (own 3) 0 8, own 4, 0)] [own 3]
+
+/-- After a sleeper's `futex` wake (6105). -/
+def dk2 (t : Nat) : Cut2 := cutD 6105 [(.rbx, pool), (.r15, v 335), (.r12, v 336), (.r14, v 337)] (wP t)
+
+/-- The serial windows (`.LBB384_670`, 5840) and after a window (5887): RBX the job, R14 the window
+(345), R12 the chunks. -/
+def ds (t i : Nat) : Cut2 := cutD i [(.rbx, .ptr 8 992), (.r14, v 345), (.r12, v 334)] (wD t)
+
+/-- The dispatch's cuts. -/
+def dCuts (t : Nat) : List Cut2 :=
+  [dp t 5635, dp t 6108, dj t, dq t 6111, dq t 6114, dlk t 6118, dlk t 6124, dr t, dcx t, dw t, dm t 6133,
+    dm t 6139, du t 6152, du t 6171, dv t, dz t, dk t, dk2 t, ds t 5840, ds t 5887]
+
+/-- The dispatch's stops: its cuts, the fold's join, the panics. -/
+def stopsD : List Nat :=
+  [5635, 6108, 5718, 6111, 6114, 6118, 6124, 5772, 5775, 5785, 6133, 6139, 6152, 6171, 6179, 6164, 6087, 6105,
+    5840, 5887, 5897, 9046, 9063, 9074, 9081, 9175, 9221, 9241]
 
 /-- The fold's stops: its cuts, the next tree's, `RL`'s head, `CH`'s entry, the panics. -/
 def stopsF : List Nat :=
-  [5159, 2689, 5485, 5495, 5514, 5520, 5529, 5532, 5546, 5548, 5553, 5556, 5590, 5595, 5601, 5616, 5658,
+  [5159, 2689, 5485, 5495, 5514, 5520, 5529, 5532, 5546, 5548, 5553, 5556, 5590, 5595, 5601, 5616, 5635, 5658,
     5897, 5914, 6062, 6077, 9046, 9063, 9074, 9081, 9175, 9190, 9203, 9208, 9211, 9214, 9216, 9221, 9225, 9228,
     9230, 9241, 9276, 8794]
 
