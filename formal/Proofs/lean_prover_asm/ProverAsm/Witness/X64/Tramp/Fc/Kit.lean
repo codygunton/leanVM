@@ -237,6 +237,98 @@ theorem stopLeaf (hp : Placed ProverX64V3Clmul.KeccakGkr.WitnessWitnessClosure0.
     unfold NoWrap at hnw ⊢
     omega
 
+/-- The frame's region, region `4` of a cut whose first nine regions are the head's. -/
+theorem region4At (hrs : c.rs.take 9 = rs9) {d : MachineData} :
+    (c.envAt k g d).regions[4]? = some (g 20, 1416) := by
+  show (c.regions g)[4]? = _
+  rw [Cut.regions_get, ← List.getElem?_take_of_lt (j := 9) (by decide), hrs]; rfl
+
+/-- **A cut's words miss a write** in the outer memory, where there was no data memory, or in the
+ranges `[lo, hi)` of the frame's region `L`, which the words of region `4` avoid. -/
+theorem Ok.wordsAvoid (hx : Ok x) (hA : At2 k x.m0 48 x.Out H c P g st) (hrs : c.rs.take 9 = rs9)
+    (hl : c.labels = labs) (hborn : c.born = []) (hro : 4 ∉ c.ro) (hb : BaseG x g)
+    {W : BitVec 64 → Prop} {L : List (Nat × Nat)} (hL : ∀ q ∈ L, q.1 < q.2 ∧ q.2 ≤ 1416)
+    (hW : ∀ p, W p → x.Out p ∨ Unm x.m0 p ∨
+      ∃ q ∈ L, InRange (g 20 + BitVec.ofNat 64 q.1) (q.2 - q.1) p)
+    {w : Write} (hr9 : w.r < 9) (hfit : w.off + w.n ≤ sizeAt c.toCut w.r)
+    (h4 : w.r = 4 → ∀ q ∈ L, w.off + w.n ≤ q.1 ∨ q.2 ≤ w.off) :
+    ∀ i < w.n, ¬ W ((c.envAt k g st.data).base w.r + BitVec.ofNat 64 (w.off + i)) := by
+  intro i hi hw
+  obtain ⟨b, sz, hb', hsz⟩ := regions_of_sizeAt (A := c.toCut) (g := g) hfit (by omega)
+  have hb'' : (c.envAt k g st.data).regions[w.r]? = some (b, sz) := hb'
+  rw [Env.base_eq hb''] at hw
+  have hj : w.off + i < sz := by omega
+  have hb4 := region4At (k := k) (g := g) (d := st.data) hrs
+  have nw4 := hA.wf.noWrap 4 _ _ hb4
+  have nwr := hA.wf.noWrap w.r _ _ hb''
+  rcases hW _ hw with h | h | ⟨q, hq, h⟩
+  · exact hA.outer w.r b sz hb' (by rw [hborn]; exact List.not_mem_nil) _ hj h
+  · have := (hx.fixed_off (regions_fixed9 hx hA hrs hl hb hr9 hb' hj)).2.1
+    exact this h
+  · obtain ⟨hq1, hq2⟩ := hL q hq
+    unfold InRange at h
+    have e2 := toNat_add_ofNat (g 20) q.1 (by omega)
+    by_cases hr : w.r = 4
+    · rw [hr, hb4] at hb''
+      simp only [Option.some.injEq, Prod.mk.injEq] at hb''
+      obtain ⟨rfl, rfl⟩ := hb''
+      have e1 := toNat_add_ofNat (g 20) (w.off + i) (by omega)
+      rw [BitVec.toNat_sub, e1, e2] at h
+      rcases h4 hr q hq with h' | h' <;> omega
+    · have hd := hA.wf.disjointOf 4 w.r _ _ _ _ hro (Ne.symm hr) hb4 hb''
+      have e1 := toNat_add_ofNat b (w.off + i) (by omega)
+      rw [BitVec.toNat_sub, e1, e2] at h
+      have := (b + BitVec.ofNat 64 (w.off + i)).isLt
+      omega
+
+/-- **A byte of a range of the frame's region is in its dirty range.** -/
+theorem inLimFrame (hrs : c.rs.take 9 = rs9) (hd : (4, 0, 1416) ∈ c.dirty)
+    (hnw : NoWrap (g 20) 1416) {d : MachineData} {lo hi : Nat} (hlo : lo < hi) (hhi : hi ≤ 1416)
+    {a : BitVec 64} (h : InRange (g 20 + BitVec.ofNat 64 lo) (hi - lo) a) :
+    InLim (c.envAt k g d) c.dirty a := by
+  refine ⟨(4, 0, 1416), hd, g 20, 1416, region4At hrs, ?_⟩
+  unfold InRange at h
+  unfold NoWrap at hnw
+  have e2 := toNat_add_ofNat (g 20) lo (by omega)
+  rw [BitVec.toNat_sub, e2] at h
+  have := a.isLt
+  simp only
+  omega
+
+/-- **The constants at a cut**, as at the entry. -/
+theorem Ok.tablesAt (hx : Ok x) (hA : At2 k x.m0 48 x.Out H c P g st) (hrs : c.rs.take 9 = rs9)
+    (hd : c.dirty = [(0, 0, 48), (4, 0, 1416)]) (h20 : g 20 = x.fr - 8#64)
+    (hH : ∀ a, H g a → InRange x.ext (extBytes x) a) :
+    ProverAsm.Witness.X64.Lanes.TablesIn st.data.dmem fcRdTables := fun t ht ↦ by
+  obtain ⟨hby, hnw, hal⟩ := hx.tables t ht
+  refine ⟨fun i hi ↦ ?_, hnw, hal⟩
+  have hin : ProverAsm.Witness.X64.Lanes.InTables fcRdTables
+      (ProverAsm.Witness.X64.Lanes.tableAddr t + BitVec.ofNat 64 i) := ⟨t, ht, Run.inRange_add hi⟩
+  have ho := hx.tabOff _ hin
+  rw [hx.sameAt hA hrs hd h20 hH ho.1 ho.2.1.1 ho.2.2 (by rw [hby i hi]; rfl)]
+  exact hby i hi
+
+/-- A byte of the constants is mapped at the entry, so in no block the trampoline allocated. -/
+theorem Ok.tableNotBlock (hx : Ok x) {p : BitVec 64}
+    (hp : ProverAsm.Witness.X64.Lanes.InTables fcRdTables p) : ¬ (x.σ0.own p ∨ Unm x.m0 p) := by
+  rintro (h | h)
+  · exact (hx.tabOff p hp).2.1.1 h
+  · obtain ⟨t, ht, hin⟩ := hp
+    obtain ⟨j, hj, e⟩ := Tramp.eq_add_of_inRange hin
+    unfold Unm at h
+    have := (hx.tables t ht).1 j hj
+    rw [← e, Option.isNone_iff_eq_none.mp h] at this; cases this
+
+/-- The trampoline's three live blocks are apart. -/
+theorem rtNow_apart3 {a b c' : BitVec 64} {n : Nat} {d : DataMem}
+    (h : x.RtNow [(a, n), (b, n), (c', n)] d) : Apart a n b n ∧ Apart a n c' n ∧ Apart b n c' n := by
+  obtain ⟨σ, hrtσ, -, hlive, -, -⟩ := h
+  have hp := hrtσ.2.1.2.1
+  unfold LiveDisjoint at hp
+  rw [hlive] at hp
+  simp only [List.cons_append, List.pairwise_cons] at hp
+  exact ⟨hp.1 (b, n) (by simp), hp.1 (c', n) (by simp), hp.2.1 (c', n) (by simp)⟩
+
 /-- A byte of a block the trampoline allocated, as `RtNow` has it. -/
 theorem rtNow_block {bs : List (BitVec 64 × Nat)} {d : DataMem} (h : x.RtNow bs d)
     {b : BitVec 64 × Nat} (hb : b ∈ bs) {p : BitVec 64} (hp : InRange b.1 b.2 p) :
