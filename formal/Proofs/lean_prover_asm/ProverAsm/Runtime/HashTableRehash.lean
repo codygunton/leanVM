@@ -101,15 +101,13 @@ def place (t : RawTable K V) (i : Nat) : Nat → RawTable K V
   | 0 => t
   | fuel + 1 =>
     if t.ctrl i = ctrlDeleted then
-      match placeStep hash t i with
-      | (t', true) => t'
-      | (t', false) => place t' i fuel
+      if (placeStep hash t i).2 then (placeStep hash t i).1 else place (placeStep hash t i).1 i fuel
     else t
 
 /-- The loop over the `n` buckets from `i`. -/
 def rehashLoop : RawTable K V → Nat → Nat → RawTable K V
   | t, _, 0 => t
-  | t, i, n + 1 => rehashLoop (place hash t i (t.mask + 1)) (i + 1) n
+  | t, i, n + 1 => rehashLoop (place hash t i (t.mask + 2)) (i + 1) n
 
 /-- **`rehash_in_place`**: prepared, every bucket placed, `growth_left` the capacity less the
 items. -/
@@ -652,6 +650,452 @@ theorem fullOk_old [DecidableEq K] (hinv : Inv hash m t i) {t' : RawTable K V} (
   obtain ⟨h1, n, hn, jj, hjj, hpos, hbef⟩ := hinv.fullOk b hb hf0
   rw [hkey, hc]
   exact ⟨h1, fullOk_new hm hk hn hjj hpos hbef⟩
+
+theorem h2_ne_deleted {x : Nat} (hx : x < 2 ^ 64) : h2 x ≠ ctrlDeleted := fun he ↦ by
+  have := h2_lt hx; rw [he] at this; exact deleted_not_full this
+
+theorem h2_ne_empty {x : Nat} (hx : x < 2 ^ 64) : h2 x ≠ ctrlEmpty := fun he ↦ by
+  have := h2_lt hx; rw [he] at this; exact empty_not_full this
+
+theorem sameGroup_self (mask pos i : Nat) : sameGroup mask pos i i = true := by
+  simp [sameGroup, Nat.xor_self]
+
+theorem Shape.move (hs : t.Shape) (a b : Nat) : (t.move a b).Shape := ⟨hs.pow2, hs.ctrlOk, hs.mirror⟩
+theorem Shape.swap (hs : t.Shape) (a b : Nat) : (t.swap a b).Shape := ⟨hs.pow2, hs.ctrlOk, hs.mirror⟩
+
+theorem Shape.keepsFull_setCtrl (hs : t.Shape) {p : Nat} (hp : p ≤ t.mask) (hnf : ¬ t.Full p)
+    (c : UInt8) : KeepsFull t (t.setCtrl p c) := fun _ hx ↦ hs.setCtrl_full hp hnf c hx
+
+/-- The counts after bucket `p`'s byte goes from `a` to `c`. -/
+theorem count_setCtrl (hs : t.Shape) {p : Nat} (hp : p ≤ t.mask) (c : UInt8) (P : UInt8 → Bool) :
+    ((List.range (t.mask + 1)).filter fun j ↦ P ((t.setCtrl p c).ctrl j)).length +
+        (if P (t.ctrl p) then 1 else 0) =
+      ((List.range (t.mask + 1)).filter fun j ↦ P (t.ctrl j)).length + (if P c then 1 else 0) := by
+  have := count_update (t := t) (t' := t.setCtrl p c) rfl hp
+    (fun j hj hne ↦ hs.setCtrl_other hp hj hne c) P
+  rw [setCtrl_self] at this
+  exact this
+
+variable [DecidableEq K]
+
+/-- **The step that marks the bucket full in place.** -/
+theorem Inv.step_same (hinv : Inv hash m t i) (hh : ∀ k, hash k < 2 ^ 64) (hi : i ≤ t.mask)
+    (hdel : t.ctrl i = ctrlDeleted) {n j1 : Nat} (hn : n < t.mask + 1) (hj1 : j1 < 16)
+    (hpos : (t.probeAt (hash (t.key i)) n + j1) &&& t.mask = i)
+    (hbef : ∀ n' < n, ∀ j' < 16, (t.ctrl (t.probeAt (hash (t.key i)) n' + j')).toNat < 0x80) :
+    Inv hash m (t.setCtrl i (h2 (hash (t.key i)))) (i + 1) := by
+  set c := h2 (hash (t.key i))
+  have hs := hinv.shape
+  have hnf : ¬ t.Full i := by unfold Full; rw [hdel]; exact deleted_not_full
+  have hkf := hs.keepsFull_setCtrl hi hnf c
+  have hc : c.toNat < 0x80 := h2_lt (hh _)
+  have hlive : ∀ b ≤ t.mask, (t.setCtrl i c).Live b ↔ t.Live b := fun b hb ↦ by
+    by_cases hbi : b = i
+    · subst hbi
+      unfold Live Full
+      rw [setCtrl_self, hdel]
+      exact ⟨fun _ ↦ .inr rfl, fun _ ↦ .inl hc⟩
+    · unfold Live Full; rw [hs.setCtrl_other hi hb hbi]
+  refine ⟨hs.setCtrl hi (.inr (.inr hc)), fun j hj hjm ↦ ?_, fun b hb hf ↦ ?_, fun k v ↦ ?_,
+    fun b hb b' hb' h1 h2 he ↦ hinv.uniq b hb b' hb' ((hlive b hb).1 h1) ((hlive b' hb').1 h2) he, ?_⟩
+  · by_cases hji : j = i
+    · subst hji; rw [setCtrl_self]; exact h2_ne_deleted (hh _)
+    · rw [hs.setCtrl_other hi hjm hji]; exact hinv.below j (by omega) hjm
+  · by_cases hbi : b = i
+    · subst hbi
+      exact ⟨setCtrl_self _ _ _, fullOk_new (t := t) (t' := t.setCtrl b c) rfl hkf hn hj1 hpos hbef⟩
+    · exact fullOk_old (t' := t.setCtrl i c) hinv rfl hkf hb (hs.setCtrl_other hi hb hbi c) rfl hf
+  · rw [hinv.map]
+    exact ⟨fun ⟨b, hb, hl, h1, h2⟩ ↦ ⟨b, hb, (hlive b hb).2 hl, h1, h2⟩,
+      fun ⟨b, hb, hl, h1, h2⟩ ↦ ⟨b, hb, (hlive b hb).1 hl, h1, h2⟩⟩
+  · have h1 := count_setCtrl hs hi c (fun x ↦ decide (x.toNat < 0x80))
+    have h2 := count_setCtrl hs hi c (fun x ↦ x == ctrlDeleted)
+    simp only [hdel, decide_eq_true hc, beq_self_eq_true, ↓reduceIte] at h1 h2
+    have hcd : (c == ctrlDeleted) = false := by simp [h2_ne_deleted (hh _), c]
+    rw [hcd] at h2
+    simp only [decide_eq_false deleted_not_full, Bool.false_eq_true, ↓reduceIte] at h1 h2
+    show t.items = (t.setCtrl i c).count none + (t.setCtrl i c).count (some ctrlDeleted)
+    rw [hinv.items, count_none_eq, count_some_eq, count_none_eq, count_some_eq]
+    simp only [setCtrl_mask]
+    omega
+
+/-- **The step that moves the entry to an `EMPTY` slot**, `ni` in group `n` of its probe sequence
+with only full bytes before. -/
+theorem Inv.step_empty (hinv : Inv hash m t i) (hh : ∀ k, hash k < 2 ^ 64) (hi : i ≤ t.mask)
+    (hdel : t.ctrl i = ctrlDeleted) {ni n j0 : Nat} (hni : ni ≤ t.mask) (hE : t.ctrl ni = ctrlEmpty)
+    (hn : n < t.mask + 1) (hj0 : j0 < 16)
+    (hpos : (t.probeAt (hash (t.key i)) n + j0) &&& t.mask = ni)
+    (hbef : ∀ n' < n, ∀ j' < 16, (t.ctrl (t.probeAt (hash (t.key i)) n' + j')).toNat < 0x80) :
+    Inv hash m (((t.setCtrl ni (h2 (hash (t.key i)))).setCtrl i ctrlEmpty).move i ni) (i + 1) := by
+  set c := h2 (hash (t.key i))
+  have hs := hinv.shape
+  have hne : ni ≠ i := by rintro rfl; rw [hE] at hdel; exact absurd hdel (by decide)
+  have hc : c.toNat < 0x80 := h2_lt (hh _)
+  have hnfi : ¬ t.Full i := by unfold Full; rw [hdel]; exact deleted_not_full
+  have hnfn : ¬ t.Full ni := by unfold Full; rw [hE]; exact empty_not_full
+  set t1 := t.setCtrl ni c with ht1
+  have hs1 : t1.Shape := hs.setCtrl hni (.inr (.inr hc))
+  set t2 := t1.setCtrl i ctrlEmpty with ht2
+  have hs2 : t2.Shape := hs1.setCtrl hi (.inl rfl)
+  have h1i : t1.ctrl i = ctrlDeleted := by rw [hs.setCtrl_other hni hi (Ne.symm hne)]; exact hdel
+  have hnf1 : ¬ t1.Full i := by unfold Full; rw [h1i]; exact deleted_not_full
+  have hkf : KeepsFull t t2 :=
+    (hs.keepsFull_setCtrl hni hnfn c).trans (hs1.keepsFull_setCtrl hi hnf1 ctrlEmpty)
+  have c2i : t2.ctrl i = ctrlEmpty := setCtrl_self _ _ _
+  have c2n : t2.ctrl ni = c := by rw [hs1.setCtrl_other hi hni hne]; exact setCtrl_self _ _ _
+  have c2o : ∀ b ≤ t.mask, b ≠ i → b ≠ ni → t2.ctrl b = t.ctrl b := fun b hb h1 h2 ↦ by
+    rw [hs1.setCtrl_other hi hb h1, hs.setCtrl_other hni hb h2]
+  set t' := t2.move i ni
+  have kn : t'.key ni = t.key i := by simp [t', move, t2, t1]
+  have vn : t'.val ni = t.val i := by simp [t', move, t2, t1]
+  have ko : ∀ b, b ≠ ni → t'.key b = t.key b := fun b hb ↦ by simp [t', move, t2, t1, hb]
+  have vo : ∀ b, b ≠ ni → t'.val b = t.val b := fun b hb ↦ by simp [t', move, t2, t1, hb]
+  have lv : ∀ b ≤ t.mask, t'.Live b ↔ (b = ni ∨ (b ≠ i ∧ t.Live b)) := fun b hb ↦ by
+    show t2.Live b ↔ _
+    by_cases hbi : b = i
+    · subst hbi; unfold Live Full; rw [c2i]
+      constructor
+      · rintro (h | h)
+        · exact absurd h empty_not_full
+        · exact absurd h (by decide)
+      · rintro (h | ⟨h, -⟩)
+        · exact absurd h.symm hne
+        · exact absurd rfl h
+    · by_cases hbn : b = ni
+      · subst hbn; unfold Live Full; rw [c2n]; simp [hc]
+      · unfold Live Full; rw [c2o b hb hbi hbn]; simp [hbi, hbn]
+  refine ⟨hs2.move i ni, fun j hj hjm ↦ ?_, fun b hb hf ↦ ?_, fun k v ↦ ?_,
+    fun b hb b' hb' h1 h2 he ↦ ?_, ?_⟩
+  · show t2.ctrl j ≠ ctrlDeleted
+    by_cases hji : j = i
+    · subst hji; rw [c2i]; decide
+    · by_cases hjn : j = ni
+      · subst hjn; rw [c2n]; exact h2_ne_deleted (hh _)
+      · rw [c2o j hjm hji hjn]; exact hinv.below j (by omega) hjm
+  · by_cases hbn : b = ni
+    · subst hbn
+      refine ⟨by show t2.ctrl b = _; rw [c2n, kn], ?_⟩
+      rw [kn]
+      exact fullOk_new (t := t) (t' := t') rfl hkf hn hj0 hpos hbef
+    · have hbi : b ≠ i := by
+        rintro rfl; unfold Full at hf; change (t2.ctrl b).toNat < 0x80 at hf
+        rw [c2i] at hf; exact empty_not_full hf
+      exact fullOk_old (t' := t') hinv rfl hkf hb (c2o b hb hbi hbn) (ko b hbn) hf
+  · rw [hinv.map]
+    constructor
+    · rintro ⟨b, hb, hl, rfl, rfl⟩
+      by_cases hbi : b = i
+      · subst hbi; exact ⟨ni, hni, (lv ni hni).2 (.inl rfl), kn, vn⟩
+      · have hbn : b ≠ ni := by
+          rintro rfl; rcases hl with hl | hl
+          · exact hnfn hl
+          · rw [hE] at hl; exact absurd hl (by decide)
+        exact ⟨b, hb, (lv b hb).2 (.inr ⟨hbi, hl⟩), ko b hbn, vo b hbn⟩
+    · rintro ⟨b, hb, hl, rfl, rfl⟩
+      rcases (lv b hb).1 hl with rfl | ⟨hbi, hl'⟩
+      · exact ⟨i, hi, .inr hdel, kn.symm, vn.symm⟩
+      · have hbn : b ≠ ni := by
+          rintro rfl; rcases hl' with hl' | hl'
+          · exact hnfn hl'
+          · rw [hE] at hl'; exact absurd hl' (by decide)
+        exact ⟨b, hb, hl', (ko b hbn).symm, (vo b hbn).symm⟩
+  · -- Each live bucket of `t'` stands for one of `t`: `ni` for `i`.
+    let σ : Nat → Nat := fun x ↦ if x = ni then i else x
+    have hσ : ∀ x ≤ t.mask, t'.Live x → σ x ≤ t.mask ∧ t.Live (σ x) ∧ t'.key x = t.key (σ x) :=
+      fun x hx hl ↦ by
+        rcases (lv x hx).1 hl with rfl | ⟨hxi, hl'⟩
+        · simp only [σ, ↓reduceIte]; exact ⟨hi, .inr hdel, kn⟩
+        · have hxn : x ≠ ni := by
+            rintro rfl; rcases hl' with hl' | hl'
+            · exact hnfn hl'
+            · rw [hE] at hl'; exact absurd hl' (by decide)
+          simp only [σ, hxn, ↓reduceIte]; exact ⟨hx, hl', ko x hxn⟩
+    have hil : ¬ t'.Live i := fun h ↦ by
+      rcases (lv i hi).1 h with h | ⟨h, -⟩
+      · exact hne h.symm
+      · exact h rfl
+    obtain ⟨a1, a2, a3⟩ := hσ b hb h1
+    obtain ⟨b1, b2, b3⟩ := hσ b' hb' h2
+    have he' := hinv.uniq _ a1 _ b1 a2 b2 (by rw [← a3, ← b3]; exact he)
+    simp only [σ] at he'
+    by_cases hbn : b = ni <;> by_cases hbn' : b' = ni <;> simp only [hbn, hbn', ↓reduceIte] at he'
+    · rw [hbn, hbn']
+    · rw [← he'] at h2; exact absurd h2 hil
+    · rw [he'] at h1; exact absurd h1 hil
+    · exact he'
+  · have e1 := count_setCtrl hs hni c (fun x ↦ decide (x.toNat < 0x80))
+    have e2 := count_setCtrl hs hni c (fun x ↦ x == ctrlDeleted)
+    have e3 := count_setCtrl hs1 hi ctrlEmpty (fun x ↦ decide (x.toNat < 0x80))
+    have e4 := count_setCtrl hs1 hi ctrlEmpty (fun x ↦ x == ctrlDeleted)
+    have hcd : (c == ctrlDeleted) = false := by simp [h2_ne_deleted (hh _), c]
+    simp only [hE, h1i, decide_eq_true hc, hcd, beq_self_eq_true, Bool.false_eq_true, ↓reduceIte,
+      decide_eq_false empty_not_full, decide_eq_false deleted_not_full,
+      show (ctrlEmpty == ctrlDeleted) = false by decide] at e1 e2 e3 e4
+    show t.items = t2.count none + t2.count (some ctrlDeleted)
+    rw [hinv.items, count_none_eq, count_some_eq, count_none_eq, count_some_eq]
+    simp only [t2, t1, setCtrl_mask] at e1 e2 e3 e4 ⊢
+    omega
+
+/-- **The step that swaps the entry with a `DELETED` slot's**: the bucket stays `DELETED`, with the
+slot's entry, and one bucket fewer is `DELETED`. -/
+theorem Inv.step_swap (hinv : Inv hash m t i) (hh : ∀ k, hash k < 2 ^ 64) (hi : i ≤ t.mask)
+    (hdel : t.ctrl i = ctrlDeleted) {ni n j0 : Nat} (hni : ni ≤ t.mask) (hD : t.ctrl ni = ctrlDeleted)
+    (hne : ni ≠ i) (hn : n < t.mask + 1) (hj0 : j0 < 16)
+    (hpos : (t.probeAt (hash (t.key i)) n + j0) &&& t.mask = ni)
+    (hbef : ∀ n' < n, ∀ j' < 16, (t.ctrl (t.probeAt (hash (t.key i)) n' + j')).toNat < 0x80) :
+    let t' := (t.setCtrl ni (h2 (hash (t.key i)))).swap i ni
+    Inv hash m t' i ∧ t'.ctrl i = ctrlDeleted ∧
+      t'.count (some ctrlDeleted) + 1 = t.count (some ctrlDeleted) := by
+  intro t'
+  set c := h2 (hash (t.key i))
+  have hs := hinv.shape
+  have hc : c.toNat < 0x80 := h2_lt (hh _)
+  have hnfn : ¬ t.Full ni := by unfold Full; rw [hD]; exact deleted_not_full
+  have hgt : i < ni := by
+    by_contra hle
+    exact hinv.below ni (by omega) hni hD
+  set t1 := t.setCtrl ni c with ht1
+  have hs1 : t1.Shape := hs.setCtrl hni (.inr (.inr hc))
+  have hkf : KeepsFull t t1 := hs.keepsFull_setCtrl hni hnfn c
+  have c1n : t1.ctrl ni = c := setCtrl_self _ _ _
+  have c1o : ∀ b ≤ t.mask, b ≠ ni → t1.ctrl b = t.ctrl b := fun b hb h ↦ hs.setCtrl_other hni hb h c
+  have c1i : t1.ctrl i = ctrlDeleted := by rw [c1o i hi (Ne.symm hne)]; exact hdel
+  have kn : t'.key ni = t.key i := by simp [t', swap, hne]
+  have vn : t'.val ni = t.val i := by simp [t', swap, hne]
+  have ki : t'.key i = t.key ni := by simp [t', swap]
+  have vi : t'.val i = t.val ni := by simp [t', swap]
+  have ko : ∀ b, b ≠ ni → b ≠ i → t'.key b = t.key b := fun b h1 h2 ↦ by simp [t', swap, h1, h2]
+  have vo : ∀ b, b ≠ ni → b ≠ i → t'.val b = t.val b := fun b h1 h2 ↦ by simp [t', swap, h1, h2]
+  have lv : ∀ b ≤ t.mask, t'.Live b ↔ t.Live b := fun b hb ↦ by
+    show t1.Live b ↔ _
+    by_cases hbn : b = ni
+    · subst hbn; unfold Live Full; rw [c1n, hD]
+      exact ⟨fun _ ↦ .inr rfl, fun _ ↦ .inl hc⟩
+    · unfold Live Full; rw [c1o b hb hbn]
+  refine ⟨⟨hs1.swap i ni, fun j hj hjm ↦ ?_, fun b hb hf ↦ ?_, fun k v ↦ ?_,
+    fun b hb b' hb' h1 h2 he ↦ ?_, ?_⟩, c1i, ?_⟩
+  · show t1.ctrl j ≠ ctrlDeleted
+    rw [c1o j hjm (by omega)]; exact hinv.below j hj hjm
+  · by_cases hbn : b = ni
+    · subst hbn
+      refine ⟨by show t1.ctrl b = _; rw [c1n, kn], ?_⟩
+      rw [kn]
+      exact fullOk_new (t := t) (t' := t') rfl hkf hn hj0 hpos hbef
+    · have hbi : b ≠ i := by
+        rintro rfl; change (t1.ctrl b).toNat < 0x80 at hf
+        rw [c1i] at hf; exact deleted_not_full hf
+      exact fullOk_old (t' := t') hinv rfl hkf hb (c1o b hb hbn) (ko b hbn hbi) hf
+  · -- Swapping `i` and `ni` permutes the live buckets.
+    rw [hinv.map]
+    let τ : Nat → Nat := fun x ↦ if x = i then ni else if x = ni then i else x
+    have hτ : ∀ x ≤ t.mask, τ x ≤ t.mask ∧ t'.key x = t.key (τ x) ∧ t'.val x = t.val (τ x) :=
+      fun x hx ↦ by
+        by_cases hxi : x = i
+        · subst hxi; simp only [τ, ↓reduceIte]; exact ⟨hni, ki, vi⟩
+        · by_cases hxn : x = ni
+          · subst hxn; simp only [τ, hxi, ↓reduceIte]; exact ⟨hi, kn, vn⟩
+          · simp only [τ, hxi, hxn, ↓reduceIte]; exact ⟨hx, ko x hxn hxi, vo x hxn hxi⟩
+    have hτl : ∀ x ≤ t.mask, t.Live (τ x) ↔ t.Live x := fun x hx ↦ by
+      by_cases hxi : x = i
+      · subst hxi; simp only [τ, ↓reduceIte]
+        exact ⟨fun _ ↦ .inr hdel, fun _ ↦ .inr hD⟩
+      · by_cases hxn : x = ni
+        · subst hxn; simp only [τ, hxi, ↓reduceIte]
+          exact ⟨fun _ ↦ .inr hD, fun _ ↦ .inr hdel⟩
+        · simp only [τ, hxi, hxn, ↓reduceIte]
+    have hττ : ∀ x, τ (τ x) = x := fun x ↦ by
+      by_cases hxi : x = i
+      · subst hxi; simp [τ, hne]
+      · by_cases hxn : x = ni
+        · subst hxn; simp [τ, hxi]
+        · simp [τ, hxi, hxn]
+    constructor
+    · rintro ⟨b, hb, hl, rfl, rfl⟩
+      obtain ⟨h1, h2, h3⟩ := hτ (τ b) (hτ b hb).1
+      refine ⟨τ b, (hτ b hb).1, (lv _ (hτ b hb).1).2 ((hτl b hb).2 hl), ?_, ?_⟩
+      · rw [h2, hττ]
+      · rw [h3, hττ]
+    · rintro ⟨b, hb, hl, rfl, rfl⟩
+      obtain ⟨h1, h2, h3⟩ := hτ b hb
+      exact ⟨τ b, h1, (hτl b hb).2 ((lv b hb).1 hl), h2.symm, h3.symm⟩
+  · let τ : Nat → Nat := fun x ↦ if x = i then ni else if x = ni then i else x
+    have hτ : ∀ x ≤ t.mask, τ x ≤ t.mask ∧ t'.key x = t.key (τ x) ∧ (t.Live (τ x) ↔ t.Live x) :=
+      fun x hx ↦ by
+        by_cases hxi : x = i
+        · subst hxi; simp only [τ, ↓reduceIte]
+          exact ⟨hni, ki, fun _ ↦ .inr hdel, fun _ ↦ .inr hD⟩
+        · by_cases hxn : x = ni
+          · subst hxn; simp only [τ, hxi, ↓reduceIte]
+            exact ⟨hi, kn, fun _ ↦ .inr hD, fun _ ↦ .inr hdel⟩
+          · simp only [τ, hxi, hxn, ↓reduceIte]; exact ⟨hx, ko x hxn hxi, by simp⟩
+    obtain ⟨a1, a2, a3⟩ := hτ b hb
+    obtain ⟨b1, b2, b3⟩ := hτ b' hb'
+    have := hinv.uniq _ a1 _ b1 (a3.2 ((lv b hb).1 h1)) (b3.2 ((lv b' hb').1 h2))
+      (by rw [← a2, ← b2]; exact he)
+    simp only [τ] at this
+    by_cases hbi : b = i <;> by_cases hbn : b = ni <;> by_cases hbi' : b' = i <;>
+      by_cases hbn' : b' = ni <;> simp only [hbi, hbn, hbi', hbn', hne, ↓reduceIte] at this <;> omega
+  · have e1 := count_setCtrl hs hni c (fun x ↦ decide (x.toNat < 0x80))
+    have e2 := count_setCtrl hs hni c (fun x ↦ x == ctrlDeleted)
+    have hcd : (c == ctrlDeleted) = false := by simp [h2_ne_deleted (hh _), c]
+    simp only [hD, decide_eq_true hc, hcd, beq_self_eq_true, Bool.false_eq_true, ↓reduceIte,
+      decide_eq_false deleted_not_full] at e1 e2
+    show t.items = t1.count none + t1.count (some ctrlDeleted)
+    rw [hinv.items, count_none_eq, count_some_eq, count_none_eq, count_some_eq]
+    simp only [t1, setCtrl_mask] at e1 e2 ⊢
+    omega
+  · have e2 := count_setCtrl hs hni c (fun x ↦ x == ctrlDeleted)
+    have hcd : (c == ctrlDeleted) = false := by simp [h2_ne_deleted (hh _), c]
+    simp only [hD, hcd, beq_self_eq_true, Bool.false_eq_true, ↓reduceIte] at e2
+    show t1.count (some ctrlDeleted) + 1 = _
+    rw [count_some_eq, count_some_eq]
+    simp only [t1, setCtrl_mask] at e2 ⊢
+    omega
+
+/-! ## The in-place rehash: the loops -/
+
+omit [DecidableEq K] in
+theorem placeStep_mask (t : RawTable K V) (i : Nat) : (placeStep hash t i).1.mask = t.mask := by
+  rw [placeStep]
+  split
+  · rfl
+  · split <;> rfl
+
+omit [DecidableEq K] in
+theorem placeStep_items (t : RawTable K V) (i : Nat) : (placeStep hash t i).1.items = t.items := by
+  rw [placeStep]
+  split
+  · rfl
+  · split <;> rfl
+
+omit [DecidableEq K] in
+theorem place_mask (i : Nat) : ∀ fuel (t : RawTable K V), (place hash t i fuel).mask = t.mask
+  | 0, _ => rfl
+  | fuel + 1, t => by
+    rw [place]; split
+    · split
+      · exact placeStep_mask t i
+      · rw [place_mask i fuel, placeStep_mask]
+    · rfl
+
+omit [DecidableEq K] in
+theorem place_items (i : Nat) : ∀ fuel (t : RawTable K V), (place hash t i fuel).items = t.items
+  | 0, _ => rfl
+  | fuel + 1, t => by
+    rw [place]; split
+    · split
+      · exact placeStep_items t i
+      · rw [place_items i fuel, placeStep_items]
+    · rfl
+
+omit [DecidableEq K] in
+theorem rehashLoop_mask : ∀ n (t : RawTable K V) i, (rehashLoop hash t i n).mask = t.mask
+  | 0, _, _ => rfl
+  | n + 1, t, i => by simp only [rehashLoop]; rw [rehashLoop_mask n, place_mask]
+
+omit [DecidableEq K] in
+theorem rehashLoop_items : ∀ n (t : RawTable K V) i, (rehashLoop hash t i n).items = t.items
+  | 0, _, _ => rfl
+  | n + 1, t, i => by simp only [rehashLoop]; rw [rehashLoop_items n, place_items]
+
+/-- The invariant past a bucket that is not `DELETED`. -/
+theorem Inv.succ (hinv : Inv hash m t i) (h : i ≤ t.mask → t.ctrl i ≠ ctrlDeleted) :
+    Inv hash m t (i + 1) :=
+  { hinv with
+    below := fun j hj hjm ↦ by
+      rcases Nat.lt_succ_iff_lt_or_eq.1 hj with hj | rfl
+      · exact hinv.below j hj hjm
+      · exact h hjm }
+
+/-- **One step on a `DELETED` bucket**: done, with the invariant past it; or not, with the bucket
+still `DELETED` and one bucket fewer `DELETED`. -/
+theorem Inv.placeStep (hinv : Inv hash m t i) (hh : ∀ k, hash k < 2 ^ 64) (hB : t.mask < 2 ^ 64)
+    (hi : i ≤ t.mask) (hdel : t.ctrl i = ctrlDeleted) :
+    ((placeStep hash t i).2 = true ∧ Inv hash m (placeStep hash t i).1 (i + 1)) ∨
+      ((placeStep hash t i).2 = false ∧ Inv hash m (placeStep hash t i).1 i ∧
+        (placeStep hash t i).1.ctrl i = ctrlDeleted ∧
+        (placeStep hash t i).1.count (some ctrlDeleted) + 1 = t.count (some ctrlDeleted)) := by
+  obtain ⟨ni, hsl, hni, hnf, n, hn, j0, hj0, hpos, hbef⟩ := hinv.slot hi hdel
+  rw [RawTable.placeStep]
+  simp only [hsl, Option.getD_some]
+  by_cases hsg : sameGroup t.mask (hash (t.key i) &&& t.mask) i ni = true
+  · simp only [hsg, ↓reduceIte]
+    rw [← hpos] at hsg
+    obtain ⟨j1, hj1, hpos1⟩ := hinv.shape.group_of_sameGroup hB hi hj0 hsg
+    exact .inl ⟨by simp, hinv.step_same hh hi hdel hn hj1 hpos1 hbef⟩
+  · simp only [hsg, Bool.false_eq_true, ↓reduceIte]
+    have hne : ni ≠ i := by rintro rfl; exact hsg (sameGroup_self _ _ _)
+    by_cases hE : t.ctrl ni = ctrlEmpty
+    · simp only [hE, ↓reduceIte]
+      exact .inl ⟨by simp, hinv.step_empty hh hi hdel hni hE hn hj0 hpos hbef⟩
+    · simp only [hE, ↓reduceIte]
+      have hD : t.ctrl ni = ctrlDeleted := by
+        rcases hinv.shape.ctrlOk ni hni with h | h | h
+        · exact absurd h hE
+        · exact h
+        · exact absurd h hnf
+      exact .inr ⟨by simp, hinv.step_swap hh hi hdel hni hD hne hn hj0 hpos hbef⟩
+
+/-- **The work on a bucket**, with fuel above the `DELETED` count: the invariant past it. -/
+theorem Inv.place (hh : ∀ k, hash k < 2 ^ 64) :
+    ∀ fuel (t : RawTable K V), Inv hash m t i → t.mask < 2 ^ 64 → i ≤ t.mask →
+      t.count (some ctrlDeleted) < fuel → Inv hash m (RawTable.place hash t i fuel) (i + 1)
+  | 0, _, _, _, _, hf => absurd hf (Nat.not_lt_zero _)
+  | fuel + 1, t, hinv, hB, hi, hf => by
+    rw [RawTable.place]
+    by_cases hdel : t.ctrl i = ctrlDeleted
+    · simp only [hdel, ↓reduceIte]
+      rcases hinv.placeStep hh hB hi hdel with ⟨h1, h2⟩ | ⟨h1, h2, h3, h4⟩
+      · simp only [h1, ↓reduceIte]; exact h2
+      · simp only [h1, Bool.false_eq_true, ↓reduceIte]
+        have hm := placeStep_mask (hash := hash) t i
+        exact Inv.place hh fuel (RawTable.placeStep hash t i).1 h2 (by rw [hm]; exact hB)
+          (by rw [hm]; exact hi) (by omega)
+    · simp only [hdel, ↓reduceIte]
+      exact hinv.succ fun _ ↦ hdel
+
+/-- **The loop over the buckets**: the invariant at the end. -/
+theorem Inv.rehashLoop (hh : ∀ k, hash k < 2 ^ 64) :
+    ∀ n (t : RawTable K V) i, Inv hash m t i → t.mask < 2 ^ 64 → i + n = t.mask + 1 →
+      Inv hash m (RawTable.rehashLoop hash t i n) (t.mask + 1)
+  | 0, t, i, hinv, _, hn => by simp only [RawTable.rehashLoop]; rw [← hn, Nat.add_zero]; exact hinv
+  | n + 1, t, i, hinv, hB, hn => by
+    simp only [RawTable.rehashLoop]
+    have hm := place_mask (hash := hash) i (t.mask + 2) t
+    have := Inv.rehashLoop hh n _ (i + 1)
+      (hinv.place hh (t.mask + 2) t hB (by omega) (by have := count_le t (some ctrlDeleted); omega))
+      (by rw [hm]; exact hB) (by rw [hm]; omega)
+    rwa [hm] at this
+
+/-- **`rehash_in_place` holds the map**, on the path the code takes it (the items and one more at
+most half the capacity), with room for one more entry. -/
+theorem Rep.rehashInPlace (hr : t.Rep hash m) (hh : ∀ k, hash k < 2 ^ 64) (hB : t.mask < 2 ^ 64)
+    (hpath : t.items + 1 ≤ capOf t.mask / 2) :
+    (RawTable.rehashInPlace hash t).Rep hash m ∧ 1 ≤ (RawTable.rehashInPlace hash t).growth ∧
+      (RawTable.rehashInPlace hash t).mask = t.mask ∧
+      (RawTable.rehashInPlace hash t).items = t.items := by
+  have h3 : 3 ≤ t.mask := by
+    rcases hr.small with h | h
+    · rw [h] at hpath; simp [capOf] at hpath
+    · exact h
+  have hcap : t.items ≤ capOf t.mask := by have := Nat.div_le_self (capOf t.mask) 2; omega
+  set T1 := RawTable.rehashLoop hash t.prepare 0 (t.mask + 1) with hT1
+  have hm : T1.mask = t.mask := rehashLoop_mask (hash := hash) _ _ _
+  have hit : T1.items = t.items := rehashLoop_items (hash := hash) _ _ _
+  have hloop : Inv hash m T1 (T1.mask + 1) := by
+    rw [hm]
+    exact Inv.rehashLoop hh (t.mask + 1) t.prepare 0 hr.inv_prepare hB
+      (by show 0 + (t.mask + 1) = t.mask + 1; omega)
+  have hrep := hloop.rep (by rw [hm]; exact h3) (by rw [hm, hit]; exact hcap)
+  have e : RawTable.rehashInPlace hash t = { T1 with growth := capOf T1.mask - T1.items } := by
+    show { T1 with growth := capOf t.mask - t.items } = _
+    rw [hm, hit]
+  rw [e]
+  refine ⟨hrep, ?_, hm, hit⟩
+  show 1 ≤ capOf T1.mask - T1.items
+  rw [hm, hit]
+  have := Nat.div_le_self (capOf t.mask) 2
+  omega
 
 end RawTable
 
