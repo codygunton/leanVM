@@ -30,10 +30,11 @@ def BodySteps (k : Nat) (c : Call T) : Prop :=
   ∀ j, 2 ≤ j → j ≤ 46 → ∀ g st, At2 k c.m0 frameSize c.Out (heap c j) (node j) (fact c j) g st →
     Goal k c j g st
 
+omit [GPowTable T] [SharedGPowTable T] [Host] in
 /-- The measure at a segment's cut, below the entry's. -/
 theorem μ_lt_entry {c : Call T} {j : Nat} (hj : 1 ≤ j) {g g' : Nat → BitVec 64}
     {d d' : MachineData} : μ c j g' d' < μ c 0 g d := by
-  simp only [μ, show (0 : Nat) = 0 from rfl, ↓reduceIte]
+  simp only [μ, ↓reduceIte]
   split
   · omega
   split
@@ -67,12 +68,20 @@ theorem step (hp : Placed code k) {c : Call T} (he : c.Entry) (hmal : MallocSpec
       (fun ⟨g', h⟩ ↦ .inr ⟨1, g', h, μ_lt_entry le_rfl⟩)
       fun ⟨g', h⟩ ↦ .inr ⟨finIdx, g', h, μ_lt_entry (by decide)⟩
   | 1, hA => exact head_step hp he hmal hA
-  | 47, hA => exact outW_step hp he hA
-  | j + 48, hA =>
-    have hA' : At2 k c.m0 frameSize c.Out c.H fin (Pfin c) g st := hA
-    exact (fin_step hp he hA').mono fun _ h ↦ .inl (.inl h)
   | j + 2, hA =>
-    exact hbody (j + 2) (by omega) (by omega) g st hA
+    if h46 : j + 2 ≤ 46 then exact hbody (j + 2) (by omega) h46 g st hA
+    else if h47 : j + 2 = 47 then
+      rw [h47] at hA ⊢; exact outW_step hp he hA
+    else
+      have e : node (j + 2) = fin := by
+        obtain ⟨i, hi⟩ : ∃ i, j = i + 46 := ⟨j - 46, by omega⟩
+        subst hi; rfl
+      have e' : fact c (j + 2) = Pfin c := by
+        obtain ⟨i, hi⟩ : ∃ i, j = i + 46 := ⟨j - 46, by omega⟩
+        subst hi; rfl
+      have hA' : At2 k c.m0 frameSize c.Out c.H fin (Pfin c) g st := by
+        rw [← e, ← e']; exact hA
+      exact (fin_step hp he hA').mono fun _ h ↦ .inl (.inl h)
 
 /-- **The segment worker meets its contract**, the runtime's `malloc` meeting its own and every
 segment's body stepping (`BodySteps`). -/
