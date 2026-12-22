@@ -65,10 +65,11 @@ def SkipConstFp [Kraken.Labels] (p : BitVec 64) : Prop :=
 
 /-- The frame's words a task keeps across `SkipBlock::run`, at `F` plus: the totals' buffer (`16`),
 the task closure and the claim's end (`240`, `248`), the slot, the row, the next task and the totals'
-length (`464` to `488`), the block (`528`), the masks (`3680` to `3744`). -/
+length (`464` to `488`), the block and `posix_memalign`'s out word, which the runtime may own
+(`528`, `536`), the masks (`3680` to `3744`). -/
 def StageKeep (F p : BitVec 64) : Prop :=
   InRange (F + 16#64) 8 p ∨ InRange (F + 240#64) 16 p ∨ InRange (F + 464#64) 32 p ∨
-    InRange (F + 528#64) 8 p ∨ InRange (F + 3680#64) 64 p
+    InRange (F + 528#64) 16 p ∨ InRange (F + 3680#64) 64 p
 
 /-- The masks `b43` stores at `F + 3680`: `.LCPI236_10`'s two bytes, then `.LCPI236_5`'s, broadcast
 to `32` bytes each (`_mm256_set1_epi16(0xff00)`, `(0x00ff)`). -/
