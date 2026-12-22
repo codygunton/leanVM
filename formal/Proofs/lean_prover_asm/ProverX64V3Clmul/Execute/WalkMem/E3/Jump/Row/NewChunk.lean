@@ -33,6 +33,20 @@ open ProverAsm.Runtime.X64.GrowOneDrowVec (drowVecGrowOneSym)
 
 @[expose] public section
 
+section
+variable [Kraken.Labels] {env : Env}
+
+/-- **The new chunk's header** (`newHdrJ`): `24 n` past the chunks' pointer `P`, RBX `n`. -/
+theorem newHdrJ_eval {P : BitVec 64} {n : Nat} (hp : env.load 0 1632 8 = P)
+    (hbx : env.regs .rbx = BitVec.ofNat 64 n) :
+    newHdrJ.eval env = P + BitVec.ofNat 64 (24 * n) + BitVec.ofInt 64 0 := by
+  simp only [newHdrJ, Sym.eval, BinOp.apply, low_W64, ext_W64, hp, hbx]
+  rw [Set.ofNat_24, show BitVec.ofInt 64 0 = 0 by decide,
+    show BitVec.ofNat 64 2 = 2 from rfl, show BitVec.ofNat 64 8 = 8 from rfl]
+  ring
+
+end
+
 variable [Host] {k : Nat} {c : Ctx} {s0 s' sb : LS} {L : Nat} {m0 m : MachineData}
 
 /-- **From the new chunk's header** (`4015`) **to the branch** (`4051`), at a machine `x` past the calls:
@@ -423,7 +437,7 @@ theorem newChunk (hpl : Placed ExecuteMem.code k) (hmal : MallocSpec c.rt c.S)
       (LeafW c m [(gotAddr "malloc", 8)] [5] ret1 [(0, 0, 8)]) :=
     hm1.sameOutside_within hwf hw1
   -- `newChunkPushOk`'s call premises; its row's counts are the push's, `[0, 0, 0]` stands in.
-  obtain ⟨hpre, hNC⟩ := newChunkPushOk c.rt c.S c s' L m st1.data 3 n e [0, 0, 0] 0 rfl rfl hon
+  obtain ⟨hpre, hNC⟩ := newChunkPushOk c.rt c.S c s' L m st1.data 4 n e [0, 0, 0] 0 rfl rfl hon
     (by decide) htabOf (by rw [hI]; rfl) hn hmod hsl1 hce1 hrdi1'
   refine call_leaf hpc1 (hmal s'.σ) hpre fun st2 hpc2 hrsp2 ⟨⟨σ1, hal⟩, hdf2⟩ ↦ ?_
   have hrbp2 : reg st2.data .rbp = reg m .rbp :=
