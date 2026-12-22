@@ -28,8 +28,8 @@ the constant `T.tables[r]` at its label, read only, its bytes known in words of 
 - `stage_last`, `stage_step`: a stage run from a machine state with `StageOk`: the machine reaches
   the walk's end, the registers the leaf keeps kept, memory outside the written range of the frame
   the start's, and (`stage_step`) `StageOk` again for the next stage.
-- `SrcAll`, `srcW`, `stage_bits`: every bit of 64 frame words of a leaf has a source in a window
-  of 64 frame words at the start, checked once per stage.
+- `RowOk`, `TabOk`, `tabW`, `stage_bits`: every bit of 64 frame words of a leaf has a source in a
+  window of 64 words at the start, by a literal source table checked one row at a time.
 -/
 
 namespace ProverAsm.Witness.X64.Transpose
@@ -142,13 +142,6 @@ structure StageOk (T : Setting) (m : MachineData) (regs : List (Reg64 × Sym) :=
   regs : ∀ p ∈ regs, m.regs.get64 p.1 = symVal (rspOf m) p.2
   vregs : ∀ p ∈ vregs, ∀ j, 64 * j < 512 → lane64 (m.zmms.get512 p.1) j = symVal (rspOf m) (vlaneAt p.2 j)
 
-/-- The source of bit `c` of the frame word at `o` in the leaf `S`: bit `c'` of the word at `o'` of
-region `r` at the stage's start, when the leaf's form is that one bit. -/
-def srcOf (S : SState) (o c : Nat) : Option (Nat × Nat × Nat) :=
-  match (bitsOf (loadSym S.mem 0 o 8)).at c with
-  | [(.load r o' n, c')] => if n = 8 then some (r, o', c') else none
-  | _ => none
-
 end
 
 /-- The frame's bytes `[lo, hi)` from `f`. -/
@@ -179,20 +172,49 @@ def NextOk (T : Setting) (S : SState) (regs : List (Reg64 × Sym)) (vregs : List
   EndOk T S lo hi && regs.all (fun p ↦ S.reg p.1 == some p.2) &&
     vregs.all fun p ↦ S.vreg p.1 == some p.2
 
-/-- Every bit of the 64 frame words from `base` in the leaf `S` has a source, a bit of one of the
-64 frame words from `lo` at the start. -/
-def SrcAll (S : SState) (base lo : Nat) : Bool :=
-  (List.range 64).all fun z ↦ (List.range 64).all fun c ↦
-    match srcOf S (base + 8 * z) c with
-    | some (r, o', c') => r == 0 && decide (lo ≤ o') && decide (o' < lo + 512) &&
-        (o' - lo) % 8 == 0 && decide (c' < 64)
-    | none => false
+/-! ### Source tables
 
-/-- A stage's source of bit `c` of word `z` from `base`, as a word from `lo` and a bit. -/
-def srcW (S : SState) (base lo z c : Nat) : Nat × Nat :=
-  match srcOf S (base + 8 * z) c with
-  | some (_, o', c') => ((o' - lo) / 8, c')
-  | none => (0, 0)
+A leaf's frame words are a permutation of bits of the start's words. The check is split so that
+the kernel evaluates each word's form (`bitsOf`) once: a stage's source table (`src_table`,
+`ProverAsm.Witness.X64.Transpose.SrcTable`) is a literal, row `z` the sources of the bits of the
+leaf's word `z`, and one theorem per row (`RowOk`) checks it against the leaf. -/
+
+/-- A form's source: bit `c'` of the word at `o'` of region `r` at the start, when the form is that
+one bit. -/
+def termSrc : List Term → Option (Nat × Nat × Nat)
+  | [(.load r o' n, c')] => if n = 8 then some (r, o', c') else none
+  | _ => none
+
+/-- The source of bit `c` of the frame word at `o` in the leaf `S`. -/
+def srcOf (S : SState) (o c : Nat) : Option (Nat × Nat × Nat) :=
+  termSrc ((bitsOf (loadSym S.mem 0 o 8)).at c)
+
+/-- The sources of the 64 bits of the frame word at `o` in the leaf `S`, its form computed once. -/
+def wordSrcs (S : SState) (o : Nat) : List (Option (Nat × Nat × Nat)) :=
+  (bitsOf (loadSym S.mem 0 o 8)).map termSrc
+
+/-- A table's row as sources: entry `(w, c')` is bit `c'` of word `w` of region `r` from `lo`, words
+`stride` bytes apart. -/
+def rowSrcs (r lo stride : Nat) (row : List (Nat × Nat)) : List (Option (Nat × Nat × Nat)) :=
+  row.map fun p ↦ some (r, lo + stride * p.1, p.2)
+
+/-- **A row of a source table**: the 64 bits of the leaf's frame word `base + 8 z` have the row's
+sources, each a bit of one of 64 words. -/
+def RowOk (S : SState) (base r lo stride z : Nat) (row : List (Nat × Nat)) : Bool :=
+  row.length == 64 && row.all (fun p ↦ decide (p.1 < 64) && decide (p.2 < 64)) &&
+    wordSrcs S (base + 8 * z) == rowSrcs r lo stride row
+
+/-- `P z` for every `z < n`, as `n` conjuncts. -/
+def AllBelow (P : Nat → Prop) : Nat → Prop
+  | 0 => True
+  | n + 1 => AllBelow P n ∧ P n
+
+/-- **A source table**: every row checked. -/
+abbrev TabOk (S : SState) (base r lo stride : Nat) (tab : List (List (Nat × Nat))) : Prop :=
+  AllBelow (fun z ↦ RowOk S base r lo stride z (tab.getD z []) = true) 64
+
+/-- A table's entry: the source word and bit of bit `c` of word `z`. -/
+def tabW (tab : List (List (Nat × Nat))) (z c : Nat) : Nat × Nat := (tab.getD z []).getD c (0, 0)
 
 end
 
@@ -444,6 +466,38 @@ theorem word_leaf {m : MachineData} {S : SState} {d : MachineData} (hwf : (T.env
     word d.dmem (rspOf m + BitVec.ofNat 64 o) = (loadSym S.mem 0 o 8).eval (T.env m xs vars) :=
   word_of_loadInt (hm.loadSym_ro hwf (regions_zero T m xs vars) ho (by decide)).1
 
+omit [Kraken.Labels] in
+/-- A form's one-bit source is the bit of the load it names. -/
+theorem bit_of_termSrc [Kraken.Labels] {env : Env} {e : Sym} {c r o' c' : Nat} (hc : c < 64)
+    (hs : termSrc ((bitsOf e).at c) = some (r, o', c')) :
+    (e.eval env).getLsbD c = (env.load r o' 8).getLsbD c' := by
+  unfold termSrc at hs
+  split at hs
+  · rename_i r1 o1 n1 c1 he
+    split at hs
+    · rename_i hn
+      subst hn
+      cases hs
+      have hb : bitIs e c (.load r o' 8, c') = true := by
+        unfold bitIs; rw [he]; exact beq_self_eq_true _
+      rw [getLsbD_of_bitIs _ hc hb]
+      rfl
+    · cases hs
+  · cases hs
+
+omit [Kraken.Labels] in
+/-- **A bit with a source**, in any environment: bit `c` of the frame word at `o` at a leaf is the
+source's bit, a word of region `r` of the start `m`, which a template with no writes describes. -/
+theorem bit_of_src [Kraken.Labels] {env : Env} (hwf : env.WFRo) {S0 S : SState} {m d : MachineData}
+    (hm0 : Match env S0 m) (h0 : S0.mem = []) (hm : Match env S d) {f b : BitVec 64} {fs sz : Nat}
+    (hf : env.regions[0]? = some (f, fs)) {o c r o' c' : Nat} (ho : o + 8 ≤ fs) (hc : c < 64)
+    (hs : srcOf S o c = some (r, o', c')) (hb : env.regions[r]? = some (b, sz)) (ho' : o' + 8 ≤ sz) :
+    (word d.dmem (f + BitVec.ofNat 64 o)).getLsbD c =
+      (word m.dmem (b + BitVec.ofNat 64 o')).getLsbD c' := by
+  rw [word_of_loadInt (hm.loadSym_ro hwf hf ho (by decide)).1,
+    word_of_loadInt (hm0.load_mem0_ro hwf hb ho' (by decide) (fun _ _ _ ↦ by rw [h0]; rfl)).1]
+  exact bit_of_termSrc hc hs
+
 /-- **A bit with a source** is the source's bit at the start. -/
 theorem bit_of_srcOf {m : MachineData} {regs : List (Reg64 × Sym)}
     {vregs : List (RegMm × List Sym)} (h : StageOk T m regs vregs) (hf : FormsOk regs vregs = true)
@@ -451,21 +505,8 @@ theorem bit_of_srcOf {m : MachineData} {regs : List (Reg64 × Sym)}
     (ho : o + 8 ≤ T.frameSize) (hc : c < 64) (hs : srcOf S o c = some (0, o', c'))
     (ho' : o' + 8 ≤ T.frameSize) :
     (word d.dmem (rspOf m + BitVec.ofNat 64 o)).getLsbD c =
-      (word m.dmem (rspOf m + BitVec.ofNat 64 o')).getLsbD c' := by
-  rw [word_leaf (stage_wf h) hm ho, word_start h hf ho']
-  unfold srcOf at hs
-  split at hs
-  · rename_i r o'' n c'' he
-    split at hs
-    · rename_i hrn
-      subst hrn
-      cases hs
-      have hb : bitIs (loadSym S.mem 0 o 8) c (.load 0 o' 8, c') = true := by
-        unfold bitIs; rw [he]; exact beq_self_eq_true _
-      rw [getLsbD_of_bitIs _ hc hb]
-      rfl
-    · cases hs
-  · cases hs
+      (word m.dmem (rspOf m + BitVec.ofNat 64 o')).getLsbD c' :=
+  bit_of_src (stage_wf h) (stage_match h hf) rfl hm (regions_zero T m) ho hc hs (regions_zero T m) ho'
 
 /-- **The constants stay**: memory kept mapped and the same outside the frame keeps them. -/
 theorem ConstsIn.of_frame {d d' : DataMem} {f : BitVec 64} (h : ConstsIn T d f) {lo hi : Nat}
@@ -595,35 +636,58 @@ public theorem keeps_get {S : SState} {rs : List Reg64} (h : Keeps S rs = true) 
 
 public section
 
-theorem srcAll_get {S : SState} {base lo : Nat} (h : SrcAll S base lo = true) {z c : Nat}
-    (hz : z < 64) (hc : c < 64) :
-    srcOf S (base + 8 * z) c = some (0, lo + 8 * (srcW S base lo z c).1, (srcW S base lo z c).2) ∧
-      (srcW S base lo z c).1 < 64 ∧ (srcW S base lo z c).2 < 64 := by
-  have := List.all_eq_true.mp (List.all_eq_true.mp h z (List.mem_range.mpr hz)) c
-    (List.mem_range.mpr hc)
-  unfold srcW
-  revert this
-  cases hs : srcOf S (base + 8 * z) c with
-  | none => simp
-  | some t =>
-    obtain ⟨r, o', c'⟩ := t
-    simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq]
-    rintro ⟨⟨⟨⟨rfl, h1⟩, h2⟩, h3⟩, h4⟩
-    exact ⟨by rw [show lo + 8 * ((o' - lo) / 8) = o' by omega], by omega, h4⟩
+theorem AllBelow.get {P : Nat → Prop} : ∀ {n : Nat}, AllBelow P n → ∀ z < n, P z
+  | n + 1, ⟨h, hn⟩, z, hz => by
+    rcases Nat.lt_succ_iff_lt_or_eq.mp hz with hz | rfl
+    · exact h.get z hz
+    · exact hn
+
+theorem allBelow_zero (P : Nat → Prop) : AllBelow P 0 := trivial
+
+theorem allBelow_succ {P : Nat → Prop} {n : Nat} (h : AllBelow P n) (hn : P n) :
+    AllBelow P (n + 1) := ⟨h, hn⟩
+
+theorem getD_map_none {α β : Type} (f : α → Option β) {d : α} (hd : f d = none) :
+    ∀ (l : List α) (c : Nat), (l.map f).getD c none = f (l.getD c d)
+  | [], _ => by simp [hd]
+  | _ :: _, 0 => rfl
+  | _ :: l, c + 1 => getD_map_none f hd l c
+
+theorem srcOf_eq (S : SState) (o c : Nat) : srcOf S o c = (wordSrcs S o).getD c none :=
+  (getD_map_none termSrc rfl _ c).symm
+
+/-- **A checked table gives each bit's source.** -/
+theorem tabOk_src {S : SState} {base r lo stride : Nat} {tab : List (List (Nat × Nat))}
+    (h : TabOk S base r lo stride tab) {z c : Nat} (hz : z < 64) (hc : c < 64) :
+    srcOf S (base + 8 * z) c = some (r, lo + stride * (tabW tab z c).1, (tabW tab z c).2) ∧
+      (tabW tab z c).1 < 64 ∧ (tabW tab z c).2 < 64 := by
+  have hrow := h.get z hz
+  simp only [RowOk, Bool.and_eq_true, beq_iff_eq, List.all_eq_true, decide_eq_true_eq] at hrow
+  obtain ⟨⟨hlen, hb⟩, he⟩ := hrow
+  obtain ⟨row, hrow⟩ : ∃ row, tab.getD z [] = row := ⟨_, rfl⟩
+  rw [hrow] at hlen hb he
+  have hc' : c < row.length := by omega
+  have hw : tabW tab z c = row[c] := by
+    rw [tabW, hrow, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hc', Option.getD_some]
+  have hbc := hb _ (List.getElem_mem hc')
+  rw [srcOf_eq, he, hw]
+  refine ⟨?_, hbc.1, hbc.2⟩
+  rw [rowSrcs, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hc']
+  rfl
 
 variable [Kraken.Labels] {T : Setting}
 
-/-- **A stage's bits**: bit `c` of word `z` from `base` at a leaf with every source is its source's
-bit at the start. -/
+/-- **A stage's bits**: bit `c` of word `z` from `base` at a leaf with a checked table is its
+source's bit at the start. -/
 theorem stage_bits {m d : MachineData} {S : SState} {regs : List (Reg64 × Sym)}
     {vregs : List (RegMm × List Sym)} (h : StageOk T m regs vregs) (hf : FormsOk regs vregs = true)
-    (hm : Match (T.env m) S d) {base lo : Nat} (hs : SrcAll S base lo = true)
-    (hb : base + 512 ≤ T.frameSize) (hlo : lo + 512 ≤ T.frameSize) {z c : Nat} (hz : z < 64)
-    (hc : c < 64) :
+    (hm : Match (T.env m) S d) {base lo : Nat} {tab : List (List (Nat × Nat))}
+    (hs : TabOk S base 0 lo 8 tab) (hb : base + 512 ≤ T.frameSize) (hlo : lo + 512 ≤ T.frameSize)
+    {z c : Nat} (hz : z < 64) (hc : c < 64) :
     (word d.dmem (rspOf m + BitVec.ofNat 64 (base + 8 * z))).getLsbD c =
-      (word m.dmem (rspOf m + BitVec.ofNat 64 (lo + 8 * (srcW S base lo z c).1))).getLsbD
-        (srcW S base lo z c).2 := by
-  obtain ⟨h1, h2, -⟩ := srcAll_get hs hz hc
+      (word m.dmem (rspOf m + BitVec.ofNat 64 (lo + 8 * (tabW tab z c).1))).getLsbD
+        (tabW tab z c).2 := by
+  obtain ⟨h1, h2, -⟩ := tabOk_src hs hz hc
   exact bit_of_srcOf h hf hm (by omega) hc h1 (by omega)
 
 end

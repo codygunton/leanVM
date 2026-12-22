@@ -1,7 +1,6 @@
 module
 
 public import ProverAsm.Witness.X64.Tramp.Slice.Walks
-public import ProverAsm.Heavy
 public meta import ProverAsm.Witness.X64.Tramp.Slice.Walks
 
 /-!
@@ -9,8 +8,8 @@ public meta import ProverAsm.Witness.X64.Tramp.Slice.Walks
 
 From the rows' end (`161`) to the scatter (`484`), `run`'s trampoline runs the five stages of its
 inlined `transpose64` (`ProverAsm.Witness.X64.Tramp.Slice.Walks`). Each output bit of each is one
-bit of its start (`SrcAll`, checked for every bit), and the composed sources (`chainSrc`) are the
-transpose (`transpose_ok`): bit `c` of the frame word `z` at `256` at the end is bit `z` of the
+bit of its start (the source tables of `Walks`), and the composed sources (`chainSrc`)
+are the transpose (`transpose_ok`): bit `c` of the frame word `z` at `256` at the end is bit `z` of the
 frame word `c` at `256` at the start.
 
 - `transpose_spec`: the machine runs from `161` to `484`, the frame's words at `256` transposed,
@@ -21,47 +20,6 @@ frame word `c` at `256` at the start.
 namespace ProverAsm.Witness.X64.Tramp.Slice
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Witness.X64.Transpose
-
-@[expose] public section
-
-/-- The registers the trampoline's loops keep across the transpose. -/
-def keptRegs : List Reg64 := [.rax, .rbx, .rcx, .rdx, .rsi, .rbp, .r8, .r13, .r14]
-
-/-- **The composed source** of bit `c` of word `z` at `256` at the end: a word at `256` and a bit
-at the start. -/
-def chainSrc (z c : Nat) : Nat × Nat :=
-  let p := srcW s4.S0 256 768 z c
-  let p := srcW s3.S0 768 768 p.1 p.2
-  let p := srcW s2.S0 768 768 p.1 p.2
-  let p := srcW s1.S0 768 768 p.1 p.2
-  srcW s0.S0 768 256 p.1 p.2
-
-/-- The composed sources are the transpose. -/
-def TransposeOk : Bool :=
-  (List.range 64).all fun z ↦ (List.range 64).all fun c ↦ chainSrc z c == (c, z)
-
-end
-
-theorem s0_next : NextOk runT s0.S0 [] [] 768 1280 = true := by heavy_decide
-theorem s1_next : NextOk runT s1.S0 [] [] 768 1280 = true := by heavy_decide
-theorem s2_next : NextOk runT s2.S0 [] [] 768 1280 = true := by heavy_decide
-theorem s3_next : NextOk runT s3.S0 [] [] 768 1280 = true := by heavy_decide
-theorem s4_next : NextOk runT s4.S0 [] [] 160 1280 = true := by heavy_decide
-
-theorem s0_keeps : Keeps s0.S0 keptRegs = true ∧
-    s0.S0.reg .r9 = some (.bin .add .W64 (.reg .r9) (.lit 1)) := by heavy_decide
-theorem s1_keeps : Keeps s1.S0 (.r9 :: keptRegs) = true := by heavy_decide
-theorem s2_keeps : Keeps s2.S0 (.r9 :: keptRegs) = true := by heavy_decide
-theorem s3_keeps : Keeps s3.S0 (.r9 :: keptRegs) = true := by heavy_decide
-theorem s4_keeps : Keeps s4.S0 (.r9 :: keptRegs) = true := by heavy_decide
-
-theorem s0_src : SrcAll s0.S0 768 256 = true := by heavy_decide
-theorem s1_src : SrcAll s1.S0 768 768 = true := by heavy_decide
-theorem s2_src : SrcAll s2.S0 768 768 = true := by heavy_decide
-theorem s3_src : SrcAll s3.S0 768 768 = true := by heavy_decide
-theorem s4_src : SrcAll s4.S0 256 768 = true := by heavy_decide
-
-theorem transpose_ok : TransposeOk = true := by heavy_decide
 
 public section
 
@@ -115,15 +73,15 @@ theorem transpose_spec {k : Nat} (hp : Placed runCode k) {m : MachineData} (h : 
     rw [hr5 r (keeps_get s4_keeps hr), hr4 r (keeps_get s3_keeps hr), hr3 r (keeps_get s2_keeps hr),
       hr2 r (keeps_get s1_keeps hr)]
   refine ⟨hpc5, hs5, fun z hz c hc ↦ ?_, fun r hr ↦ ?_, ?_, ?_, ?_, ?_, h5⟩
-  · obtain ⟨-, a1, b1⟩ := srcAll_get s4_src hz hc
-    obtain ⟨-, a2, b2⟩ := srcAll_get s3_src a1 b1
-    obtain ⟨-, a3, b3⟩ := srcAll_get s2_src a2 b2
-    obtain ⟨-, a4, b4⟩ := srcAll_get s1_src a3 b3
-    have e5 := stage_bits h4 rfl hm5 s4_src (by decide) (by decide) hz hc
-    have e4 := stage_bits h3 rfl hm4 s3_src (by decide) (by decide) a1 b1
-    have e3 := stage_bits h2 rfl hm3 s2_src (by decide) (by decide) a2 b2
-    have e2 := stage_bits h1 rfl hm2 s1_src (by decide) (by decide) a3 b3
-    have e1 := stage_bits h rfl hm1 s0_src (by decide) (by decide) a4 b4
+  · obtain ⟨-, a1, b1⟩ := tabOk_src s4Src.ok hz hc
+    obtain ⟨-, a2, b2⟩ := tabOk_src s3Src.ok a1 b1
+    obtain ⟨-, a3, b3⟩ := tabOk_src s2Src.ok a2 b2
+    obtain ⟨-, a4, b4⟩ := tabOk_src s1Src.ok a3 b3
+    have e5 := stage_bits h4 rfl hm5 s4Src.ok (by decide) (by decide) hz hc
+    have e4 := stage_bits h3 rfl hm4 s3Src.ok (by decide) (by decide) a1 b1
+    have e3 := stage_bits h2 rfl hm3 s2Src.ok (by decide) (by decide) a2 b2
+    have e2 := stage_bits h1 rfl hm2 s1Src.ok (by decide) (by decide) a3 b3
+    have e1 := stage_bits h rfl hm1 s0Src.ok (by decide) (by decide) a4 b4
     have hc' := chainSrc_eq hz hc
     simp only [chainSrc] at hc'
     rw [hc'] at e1

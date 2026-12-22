@@ -111,37 +111,13 @@ theorem gather_match {m : MachineData} (h : GatherOk m) : Match (gEnv m) gS m :=
 theorem gather_bit {m d : MachineData} (h : GatherOk m) (hm : Match (gEnv m) wG.S0 d) {z c : Nat}
     (hz : z < 64) (hc : c < 64) :
     (word d.dmem (rspOf m + BitVec.ofNat 64 (704 + 8 * z))).getLsbD c =
-      (word m.dmem (rowsOf m + BitVec.ofNat 64 (64 * (gatherSrc wG.S0 z c).1))).getLsbD
-        (gatherSrc wG.S0 z c).2 := by
-  have hall := List.all_eq_true.mp (List.all_eq_true.mp wG_src z (List.mem_range.mpr hz)) c
-    (List.mem_range.mpr hc)
-  have hwf := gather_wf h
-  rw [Transpose.word_of_loadInt (hm.loadSym_ro hwf (r := 0) rfl
-    (by simp only [lanesT, frameSize]; omega) (by decide)).1]
+      (word m.dmem (rowsOf m + BitVec.ofNat 64 (64 * (gatherSrc z c).1))).getLsbD
+        (gatherSrc z c).2 := by
+  obtain ⟨hs, h1, -⟩ := Transpose.tabOk_src wGSrc.ok hz hc
+  rw [Nat.zero_add] at hs
   unfold gatherSrc
-  revert hall
-  cases hs : srcOf wG.S0 (704 + 8 * z) c with
-  | none => simp
-  | some t =>
-    obtain ⟨r, o', c'⟩ := t
-    simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq]
-    rintro ⟨⟨⟨rfl, h1⟩, h2⟩, h3⟩
-    rw [show 64 * (o' / 64) = o' by omega]
-    rw [Transpose.word_of_loadInt ((gather_match h).load_mem0_ro hwf (gEnv_rows m)
-      (by simp only [rowsSize]; omega) (by decide) (fun _ _ _ ↦ rfl)).1]
-    unfold srcOf at hs
-    split at hs
-    · rename_i r1 o1 n1 c1 he
-      split at hs
-      · rename_i hn
-        subst hn
-        cases hs
-        have hb : bitIs (loadSym wG.S0.mem 0 (704 + 8 * z) 8) c (.load rowsRegion o' 8, c') = true := by
-          unfold bitIs; rw [he]; exact beq_self_eq_true _
-        rw [getLsbD_of_bitIs _ hc hb]
-        rfl
-      · cases hs
-    · cases hs
+  exact Transpose.bit_of_src (gather_wf h) (gather_match h) rfl hm rfl
+    (by simp only [lanesT, frameSize]; omega) hc hs (gEnv_rows m) (by simp only [rowsSize]; omega)
 
 end
 
@@ -149,15 +125,15 @@ section
 variable [Host]
 
 /-- **The gather**: from the word loop's head, the machine reaches the swap loop's head with the next
-stage's start, where bit `c` of the frame word `z` at `704` is the source bit `gatherSrc wG.S0 z c`
+stage's start, where bit `c` of the frame word `z` at `704` is the source bit `gatherSrc z c`
 of the rows at the start; RSP is the start's, memory outside the frame's bytes `[96, 1216)` the
 start's. -/
 public theorem gather_spec {k : Nat} (hp : Placed code k) {m : MachineData} (h : GatherOk m) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 257) ∧
       Match (gEnv m) wG.S0 st.data ∧ StageOk st.data 960 0 ∧ rspOf st.data = rspOf m ∧
       (∀ z < 64, ∀ c < 64, (word st.data.dmem (rspOf m + BitVec.ofNat 64 (704 + 8 * z))).getLsbD c =
-        (word m.dmem (rowsOf m + BitVec.ofNat 64 (64 * (gatherSrc wG.S0 z c).1))).getLsbD
-          (gatherSrc wG.S0 z c).2) ∧
+        (word m.dmem (rowsOf m + BitVec.ofNat 64 (64 * (gatherSrc z c).1))).getLsbD
+          (gatherSrc z c).2) ∧
       st.data.regs.get64 .rax = m.regs.get64 .rax ∧ st.data.regs.get64 .r14 = m.regs.get64 .r14 ∧
       st.data.regs.get64 .rsi = m.regs.get64 .rax + 1#64 ∧
       (∀ r ∈ [Reg64.rbx, .rbp, .r12, .r13, .r15], st.data.regs.get64 r = m.regs.get64 r) ∧

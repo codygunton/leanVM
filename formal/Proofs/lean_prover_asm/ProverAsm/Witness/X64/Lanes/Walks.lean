@@ -2,7 +2,8 @@ module
 
 public import ProverAsm.Witness.X64.Lanes.Stage
 public meta import ProverAsm.Witness.X64.Lanes.Stage
-public import ProverAsm.Heavy
+public import ProverAsm.Witness.X64.Transpose.SrcTable
+public meta import ProverAsm.Witness.X64.Transpose.SrcTable
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.Closure1Closure1
@@ -18,8 +19,9 @@ stage template `stageS rc`) and the `vpshufb` fix with `transpose4` (`wFix`).
 The checks of the walks' leaves are here, where the leaves are defined (a check in another module
 would need their bodies, which the module system does not export):
 - `wG_next`, `w8_next`, ...: each leaf is the next stage's start, its writes in the frame;
-- `wG_src`, `w8_src`, ...: each bit of the leaf's frame words has one source bit (`GSrcAll`,
-  `Transpose.SrcAll`), and `transpose_ok`: the composed sources are the transpose (`TransposeOk`);
+- `wGSrc`, `w8Src`, ...: each bit of the leaf's frame words has one source bit, by a source table
+  checked one row at a time (`src_table`), and `transpose_ok`: the composed sources are the
+  transpose (`TransposeOk`);
 - `wG_regs`, `w8_keeps`, ..., `wFix_regs`: the registers the word loop needs after the transpose.
 -/
 
@@ -61,41 +63,40 @@ sym_walk w1 := run code (jumpTable code) [368] 359 (stageS 736)
 
 sym_walk wFix := run code (jumpTable code) [508] 368 (stageS 1248 16)
 
+src_table wGSrc := wG.S0, 704, 6, 0, 64
+
+src_table w8Src := w8.S0, 704, 0, 704, 8
+
+src_table w4Src := w4.S0, 704, 0, 704, 8
+
+src_table w2Src := w2.S0, 704, 0, 704, 8
+
+src_table w1Src := w1.S0, 704, 0, 704, 8
+
+src_table wFixSrc := wFix.S0, 96, 0, 704, 8
+
 end
 
 @[expose] public section
 
-/-- Every bit of the 64 frame words from `704` in the gather's leaf `S` has a source, a row. -/
-def GSrcAll (S : SState) : Bool :=
-  (List.range 64).all fun z ↦ (List.range 64).all fun c ↦
-    match srcOf S (704 + 8 * z) c with
-    | some (r, o', c') => r == rowsRegion && o' % 64 == 0 && decide (o' < 4096) && decide (c' < 64)
-    | none => false
-
 /-- The gather's source of bit `c` of frame word `z` from `704`: a row and a bit. -/
-def gatherSrc (S : SState) (z c : Nat) : Nat × Nat :=
-  match srcOf S (704 + 8 * z) c with
-  | some (_, o', c') => (o' / 64, c')
-  | none => (0, 0)
-
-/-- A stage's source, as a word index from `704` and a bit. -/
-def srcW (S : SState) (base z c : Nat) : Nat × Nat := Transpose.srcW S base 704 z c
+def gatherSrc (z c : Nat) : Nat × Nat := Transpose.tabW wGSrc z c
 
 /-- **The composed source** of bit `c` of word `z` at the commit, as a word from `704` at the
 swaps' start and a bit. -/
 def chainSrc (z c : Nat) : Nat × Nat :=
-  let p := srcW wFix.S0 96 z c
-  let p := srcW w1.S0 704 p.1 p.2
-  let p := srcW w2.S0 704 p.1 p.2
-  let p := srcW w4.S0 704 p.1 p.2
-  srcW w8.S0 704 p.1 p.2
+  let p := Transpose.tabW wFixSrc z c
+  let p := Transpose.tabW w1Src p.1 p.2
+  let p := Transpose.tabW w2Src p.1 p.2
+  let p := Transpose.tabW w4Src p.1 p.2
+  Transpose.tabW w8Src p.1 p.2
 
 /-- The composed sources of the gather and the stages are the transpose, and every source is a word
 and a bit. -/
 def TransposeOk : Bool :=
   (List.range 64).all fun z ↦ (List.range 64).all fun c ↦
     decide ((chainSrc z c).1 < 64) && decide ((chainSrc z c).2 < 64) &&
-      gatherSrc wG.S0 (chainSrc z c).1 (chainSrc z c).2 == (c, z)
+      gatherSrc (chainSrc z c).1 (chainSrc z c).2 == (c, z)
 
 /-- The registers every stage after the gather keeps. -/
 def keepRegs : List Reg64 := [.rax, .rbx, .rsi, .rbp, .r12, .r13, .r14, .r15]
@@ -109,14 +110,7 @@ public theorem w2_next : NextOk w2.S0 736 0 704 1216 = true := by decide +kernel
 public theorem w1_next : NextOk w1.S0 1248 16 704 1216 = true := by decide +kernel
 public theorem wFix_end : EndOk wFix.S0 88 1216 = true := by decide +kernel
 
-public theorem wG_src : GSrcAll wG.S0 = true := by heavy_decide
-public theorem w8_src : Transpose.SrcAll w8.S0 704 704 = true := by heavy_decide
-public theorem w4_src : Transpose.SrcAll w4.S0 704 704 = true := by heavy_decide
-public theorem w2_src : Transpose.SrcAll w2.S0 704 704 = true := by heavy_decide
-public theorem w1_src : Transpose.SrcAll w1.S0 704 704 = true := by heavy_decide
-public theorem wFix_src : Transpose.SrcAll wFix.S0 96 704 = true := by heavy_decide
-
-public theorem transpose_ok : TransposeOk = true := by heavy_decide
+public theorem transpose_ok : TransposeOk = true := by decide +kernel
 
 /-- The gather's leaf: RAX and R14 the ghosts, RSI `RAX + 1`, the callee-saved rest kept. -/
 public theorem wG_regs : wG.S0.reg .rax = some (.var 18) ∧ wG.S0.reg .r14 = some (.var 19) ∧

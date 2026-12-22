@@ -16,6 +16,9 @@ and as region 1 the rows' bytes that are inputs: both rows (`gT 208`, 208 bytes 
 first (`gT 8`) or none (`gT 0`, `R10` the ghost 44). The walks (`wA`, `wB`, `wC`) run the turn to
 the loop's head (`141`) or its end (`161`), both sides of each bound check; a path that reads past
 the region stops (`stuck`), and its conditions contradict the template's case.
+
+The leaves' checks follow, here where the leaves are defined: every leaf of each walk is good
+(`LeafGood`, `wA_good`, `wB_good`, `wC_good`).
 -/
 
 namespace ProverAsm.Witness.X64.Tramp.Slice
@@ -54,5 +57,61 @@ sym_walk wB := run runT.code (jumpTable runT.code) [141, 161] 141 (gT 8).S
 sym_walk wC := run runT.code (jumpTable runT.code) [141, 161] 141 (gT 0).S
 
 end
+
+@[expose] public section
+
+/-- The loop's end condition: `R11 + 16 = 512`. -/
+def cEnd : SBool := .cmp .eq .W64 (.bin .add .W64 (.lit 16) (.var 41)) (.lit 512)
+
+/-- The first row past the inputs: `¬ RDI < RBX`. -/
+def cOut0 : SBool := (SBool.cmp .ult .W64 (.var 42) (.var 43)).not
+
+/-- The second row an input: `RDI + 1 < RBX`. -/
+def cIn1 : SBool := .cmp .ult .W64 (.bin .add .W64 (.var 42) (.lit 1)) (.var 43)
+
+/-- The registers the gather keeps. -/
+def gKept : List Reg64 := [.rax, .rcx, .rdx, .rsi, .rbp, .r8, .r9, .r13, .r14]
+
+/-- A leaf's registers are a turn's: RDI, R11, R10 advanced, RSP and RBX kept, `gKept` kept. -/
+def RegsGood (n : Nat) (S : SState) : Bool :=
+  S.reg .rdi == some (.bin .add .W64 (.lit 2) (.var 42)) &&
+    S.reg .r11 == some (.bin .add .W64 (.lit 16) (.var 41)) &&
+    S.reg .rsp == some (.var 40) && S.reg .rbx == some (.var 43) &&
+    S.reg .r10 == some (if n = 0 then .bin .add .W64 (.lit 400) (.var 44) else .ptr 1 400) &&
+    gKept.all fun r ↦ S.reg r == some (.reg r)
+
+/-- A row's word at a leaf: the row's when the condition says it is an input (and the case has its
+bytes), `0` when it says it is not. -/
+def RowGood (n : Nat) (cs : List (SBool × Bool)) (v : Sym) (cIn : SBool × Bool) (cOut : SBool × Bool)
+    (o : Nat) : Bool :=
+  (decide (cIn ∈ cs) && decide (o + 8 ≤ n) && v == .load 1 o 8) ||
+    (decide (cOut ∈ cs) && v == .lit 0)
+
+/-- **A good leaf** of a turn in case `n`. -/
+def LeafGood (n : Nat) (lf : Leaf) : Bool :=
+  match lf.stop with
+  | .at j =>
+    ((j == 141 && decide ((cEnd, false) ∈ lf.conds)) || (j == 161 && decide ((cEnd, true) ∈ lf.conds))) &&
+      RegsGood n lf.S && writesWithin lf.S [(0, 0, 16)] &&
+      RowGood n lf.conds (loadSym lf.S.mem 0 0 8) (cOut0, false) (cOut0, true) 0 &&
+      RowGood n lf.conds (loadSym lf.S.mem 0 8 8) (cIn1, true) (cIn1, false) 200
+  | .stuck _ =>
+    (decide (n < 208) && decide ((cIn1, true) ∈ lf.conds)) ||
+      (decide (n < 8) && decide ((cOut0, false) ∈ lf.conds))
+  | _ => false
+
+end
+
+public theorem wA_good : ∀ lv, run runT.code (jumpTable runT.code) [141, 161] 141 (gT 208).S = some lv →
+    lv.all (LeafGood 208) = true := by
+  intro lv h; rw [wA] at h; cases h; decide +kernel
+
+public theorem wB_good : ∀ lv, run runT.code (jumpTable runT.code) [141, 161] 141 (gT 8).S = some lv →
+    lv.all (LeafGood 8) = true := by
+  intro lv h; rw [wB] at h; cases h; decide +kernel
+
+public theorem wC_good : ∀ lv, run runT.code (jumpTable runT.code) [141, 161] 141 (gT 0).S = some lv →
+    lv.all (LeafGood 0) = true := by
+  intro lv h; rw [wC] at h; cases h; decide +kernel
 
 end ProverAsm.Witness.X64.Tramp.Slice

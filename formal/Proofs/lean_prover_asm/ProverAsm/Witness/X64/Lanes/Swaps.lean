@@ -8,7 +8,7 @@ public meta import ProverAsm.Witness.X64.Lanes.Walks
 
 From the head of the swap loop for `j = 8` (`257`) to the commit (`508`), the `lanes` closure runs
 five stages (`ProverAsm.Witness.X64.Lanes.Walks`). Each output bit of each is one bit of its start
-(`srcOf`, checked for every bit: `w8_src`, ...), so the frame's 64 words at `96` at the commit are
+(`srcOf`, checked for every bit: the source tables `w8Src`, ...), so the frame's 64 words at `96` at the commit are
 a fixed permutation of the bits of its 64 words at `704` at the swaps' start:
 
 - `swaps_spec`: the machine runs from the swaps' start to the commit, where bit `c` of word `z` at
@@ -23,22 +23,17 @@ open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.KeccakGkr.Closure1Closur
 
 public section
 
-theorem srcAll_get {S : SState} {base : Nat} (h : Transpose.SrcAll S base 704 = true) {z c : Nat}
-    (hz : z < 64) (hc : c < 64) :
-    srcOf S (base + 8 * z) c = some (0, 704 + 8 * (srcW S base z c).1, (srcW S base z c).2) ∧
-      (srcW S base z c).1 < 64 ∧ (srcW S base z c).2 < 64 :=
-  Transpose.srcAll_get h hz hc
-
 variable [Kraken.Labels]
 
 /-- **A stage's bits**: bit `c` of word `z` from `base` at a leaf with every source is its source's
 bit at the start. -/
 theorem stage_bits {m d : MachineData} {S : SState} {rc : Int} {di base : Nat}
-    (h : StageOk m rc di) (hm : Match (stageEnv m) S d) (hs : Transpose.SrcAll S base 704 = true)
-    (hb : base + 512 ≤ frameSize) {z c : Nat} (hz : z < 64) (hc : c < 64) :
+    {tab : List (List (Nat × Nat))} (h : StageOk m rc di) (hm : Match (stageEnv m) S d)
+    (hs : Transpose.TabOk S base 0 704 8 tab) (hb : base + 512 ≤ frameSize) {z c : Nat}
+    (hz : z < 64) (hc : c < 64) :
     (word d.dmem (rspOf m + BitVec.ofNat 64 (base + 8 * z))).getLsbD c =
-      (word m.dmem (rspOf m + BitVec.ofNat 64 (704 + 8 * (srcW S base z c).1))).getLsbD
-        (srcW S base z c).2 :=
+      (word m.dmem (rspOf m + BitVec.ofNat 64 (704 + 8 * (Transpose.tabW tab z c).1))).getLsbD
+        (Transpose.tabW tab z c).2 :=
   Transpose.stage_bits h (forms_ok rc di) hm hs hb (by decide) hz hc
 
 end
@@ -108,15 +103,15 @@ public theorem swaps_spec {k : Nat} (hp : Placed code k) {m : MachineData} (h : 
       (((hm3.kept_ro (Transpose.stage_wf h2)).trans (hm4.kept_ro (Transpose.stage_wf h3))).trans
         (hm5.kept_ro (Transpose.stage_wf h4))),
     hm5.df.trans (hm4.df.trans (hm3.df.trans (hm2.df.trans hm1.df)))⟩
-  · obtain ⟨-, a1, b1⟩ := srcAll_get wFix_src hz hc
-    obtain ⟨-, a2, b2⟩ := srcAll_get w1_src a1 b1
-    obtain ⟨-, a3, b3⟩ := srcAll_get w2_src a2 b2
-    obtain ⟨-, a4, b4⟩ := srcAll_get w4_src a3 b3
-    have e5 := stage_bits h4 hm5 wFix_src (by decide) hz hc
-    have e4 := stage_bits h3 hm4 w1_src (by decide) a1 b1
-    have e3 := stage_bits h2 hm3 w2_src (by decide) a2 b2
-    have e2 := stage_bits h1 hm2 w4_src (by decide) a3 b3
-    have e1 := stage_bits h hm1 w8_src (by decide) a4 b4
+  · obtain ⟨-, a1, b1⟩ := Transpose.tabOk_src wFixSrc.ok hz hc
+    obtain ⟨-, a2, b2⟩ := Transpose.tabOk_src w1Src.ok a1 b1
+    obtain ⟨-, a3, b3⟩ := Transpose.tabOk_src w2Src.ok a2 b2
+    obtain ⟨-, a4, b4⟩ := Transpose.tabOk_src w4Src.ok a3 b3
+    have e5 := stage_bits h4 hm5 wFixSrc.ok (by decide) hz hc
+    have e4 := stage_bits h3 hm4 w1Src.ok (by decide) a1 b1
+    have e3 := stage_bits h2 hm3 w2Src.ok (by decide) a2 b2
+    have e2 := stage_bits h1 hm2 w4Src.ok (by decide) a3 b3
+    have e1 := stage_bits h hm1 w8Src.ok (by decide) a4 b4
     simp only at e5 e4 e3 e2 e1
     rw [hs4, hs3, hs2, hs1] at e5
     rw [hs3, hs2, hs1] at e4
