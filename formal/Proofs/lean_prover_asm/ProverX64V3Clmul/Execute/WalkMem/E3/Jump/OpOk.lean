@@ -13,7 +13,8 @@ The handler (`.LBB484_595`, 3590) runs in two segments:
 | the entry (`jump_entry`, `err_c`, `err_d`, `err_f`) | `3590` | the reads `3806` (`ReadSt`), the error exit, a stop |
 | the reads and the jump (`ReadsOk`) | `3806` | `OpPost`: the back edge, the loop's head, the error exit, a stop |
 
-`opOk_jump`: the entry, proved here, and the reads' obligation make handler `4`'s.
+`opOk_jump_of_reads`: the entry, proved here, and the reads' obligation make handler `4`'s;
+`Jump.Assemble` proves the reads' obligation (`readsOk`) and states `opOk_jump`.
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem.E3.Jump
@@ -35,7 +36,7 @@ def ReadsOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
     Eventually (step1 Host.exe) (OpPost c k s L (.jump oc od of) m) st
 
 /-- **`Jump`'s handler meets `OpOk 4`**, from the reads' obligation. -/
-theorem opOk_jump {K : MemWalkKit} {rt : Runtime} {S : Nat} (hB : ReadsOk K rt S)
+theorem opOk_jump_of_reads {K : MemWalkKit} {rt : Runtime} {S : Nat} (hB : ReadsOk K rt S)
     (hS : ExecErrorNewSpec rt S) (hbaby : BabyBlocksPos) : OpOk K rt S 4 := by
   intro k hp c s L op m hK hrt hSS ht hpre
   obtain ⟨oc, od, of, rfl⟩ : ∃ oc od of, op = .jump oc od of := by
@@ -49,6 +50,6 @@ theorem opOk_jump {K : MemWalkKit} {rt : Runtime} {S : Nat} (hB : ReadsOk K rt S
 
 end
 
-#guard_axioms opOk_jump
+#guard_axioms opOk_jump_of_reads
 
 end ProverX64V3Clmul.Execute.WalkMem.E3.Jump

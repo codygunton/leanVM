@@ -10,7 +10,9 @@ import ProverAsm.Heavy
 
 `readsOk`: the reads' obligation (`ReadsOk`) from the callees' contracts and the jump's
 (`TakenOk`, from 4053): `read_c`, `read_d`, `read_f`, the row's push (`row_push`) and the branch
-(`branch`). `opOk_jump'`: handler `4`'s obligation with `ReadsOk` discharged.
+(`branch`). `opOk_jump`: handler `4`'s obligation with `ReadsOk` discharged; what remains open is
+`TakenOk`, the jump's two logarithms (`GPow::log_below` of `d` and `f`, inlined: the g-power index's
+probe, else `GPow::log_miss`), their `NotAGPower` errors and the jump to the loop's head (126).
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem.E3.Jump
@@ -53,15 +55,15 @@ theorem readsOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hT : TakenOk K rt S)
   · exact .done _ (.inr hstop)
 
 /-- **`Jump`'s handler meets `OpOk 4`**, from the callees' contracts and the jump's obligation. -/
-theorem opOk_jump' {K : MemWalkKit} {rt : Runtime} {S : Nat} (hT : TakenOk K rt S)
+theorem opOk_jump {K : MemWalkKit} {rt : Runtime} {S : Nat} (hT : TakenOk K rt S)
     (hg : MemGrowSpec rt S) (hgo : ReadsGrowOneSpec rt S) (hS : ExecErrorNewSpec rt S)
     (hbaby : BabyBlocksPos) (hmal : MallocSpec rt S)
     (hdg : GrowOneSpecFor drowVecGrowOneSym 24 8 rt S) : OpOk K rt S 4 :=
-  opOk_jump (readsOk hT hg hgo hS hbaby hmal hdg) hS hbaby
+  opOk_jump_of_reads (readsOk hT hg hgo hS hbaby hmal hdg) hS hbaby
 
 end
 
 #guard_axioms readsOk
-#guard_axioms opOk_jump'
+#guard_axioms opOk_jump
 
 end ProverX64V3Clmul.Execute.WalkMem.E3.Jump
