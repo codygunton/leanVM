@@ -232,7 +232,7 @@ theorem dcur_apart {o n : Nat} (h : o + n ≤ c.blk) (hn : 0 < n) :
   have ho : (c.hd.ptr + BitVec.ofNat 64 o).toNat = c.hd.ptr.toNat + o :=
     toNat_add_ofNat _ _ (by omega)
   have h1 := he.area_frame he.dcurArea (by omega)
-  have h2 := he.outDcur
+  have h2 := apart_of_bytes (by decide) (by omega) he.outDcur
   show _ ∧ Apart _ n (reg c.m0 .rdi) 16
   unfold Apart at h1 h2 ⊢
   refine ⟨?_, ?_⟩ <;> rw [ho] <;> omega
@@ -248,7 +248,7 @@ theorem curs_apart {o n : Nat} (h : o + n ≤ c.blk) (hn : 0 < n) :
   have ho : (c.hc.ptr + BitVec.ofNat 64 o).toNat = c.hc.ptr.toNat + o :=
     toNat_add_ofNat _ _ (by omega)
   have h1 := he.area_frame he.cursArea (by omega)
-  have h2 := he.outCurs
+  have h2 := apart_of_bytes (by decide) (by omega) he.outCurs
   show _ ∧ Apart _ n (reg c.m0 .rdi) 16
   unfold Apart at h1 h2 ⊢
   refine ⟨?_, ?_⟩ <;> rw [ho] <;> omega
