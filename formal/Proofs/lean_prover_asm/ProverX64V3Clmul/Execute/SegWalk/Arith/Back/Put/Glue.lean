@@ -169,6 +169,27 @@ theorem blocks_out {σ2 : RtState} {h2 : SegHdrs} {s' : SegMem GPow} {tb2 : Opti
     · exact .inr h
     · exact .inl (.inr (.inr (.inl h)))
 
+/-- **`Stepped` over the machine's writes of its own bytes**: memory changed only in `Y`, bytes of
+the machine's regions in the step's tables that a call on the segment may write, to a machine
+`s''` held in the same tables with `Q'`. -/
+theorem stepped_segW (H : PPre X) {fr : List (Nat × Nat)} {s' s'' : SegMem GPow}
+    {Q Q' : SegHdrs → Prop} {d1 d2 : MachineData} (hst : Stepped X fr s' Q d1)
+    (hr : rspOf d1 = X.c.R) (hk : Kept d1.dmem d2.dmem) {Y : BitVec 64 → Prop}
+    (hw : SameOutside d1.dmem d2.dmem Y)
+    (hh : ∀ σ2 h2 tb2, SegStep X.c.rt (X.c.S + 8) X.σ1 X.c.sa X.h1 X.s X.c.pg X.c.pgt X.c.ga X.c.n
+      X.c.gh X.tb1 (WP X fr) σ2 h2 s' tb2 X.m d1 → Q h2 →
+      (∀ p, Y p → InRegions (segRegions X.c.sa X.c.ga X.c.pgt X.c.n X.c.pg h2 X.c.gh s'.mem.g) p ∧
+        SegW X.c.sa h2 s'.seg X.c.pg X.c.n p) ∧
+      SegHeld σ2 d2.dmem X.c.sa h2 s'' X.c.pg X.c.pgt X.c.ga X.c.n X.c.gh tb2 ∧ Q' h2)
+    (hg : s''.mem.g = s'.mem.g) (ho : s'.seg.own = X.s.seg.own) : Stepped X fr s'' Q' d2 := by
+  obtain ⟨σ2, h2, tb2, hs, hq⟩ := hst
+  obtain ⟨hY, hh2, hq'⟩ := hh σ2 h2 tb2 hs hq
+  refine ⟨σ2, h2, tb2, hs.then_writes H.on.rt.2.2.1 H.on.held.live (by rw [hr, H.mid.rsp]) hk hw
+    (fun p hp ↦ .inl (hY p hp).2) (fun p hp ↦ hs.held.notOwned p (hY p hp).1)
+    (fun l hl i hi hp ↦ ?_) hh2 hg ho, hq'⟩
+  obtain ⟨r, hr', hpr⟩ := (hY _ hp).1
+  exact hs.held.got r hr' l hl i hi hpr
+
 end
 
 end ProverX64V3Clmul.Execute.SegWalk.Arith.Back.Put

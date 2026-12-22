@@ -154,6 +154,122 @@ theorem grow_evSlot (hp : Placed code k) (H : PPre X) {g : Nat → BitVec 64} {s
       fun q hq ↦ .inl (by rwa [List.append_nil] at hq))
     ⟨hg', hm.df.trans hdf, σ2, h2, tb2, hs.of_same hsame, hown, hnw, h48, h38, hlt, h39⟩⟩
 
+/-- **The event `Put(t, v)` pushed**: from the event's slot, `linked` at `s2.event (.put t v)`. -/
+theorem evSlot_linked (hp : Placed code k) (H : PPre X) (htLt : X.t < 2 ^ 32) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k X.m 8 (Out (pctx X)) (Hn X) evSlot (BV X) g st) :
+    Eventually (step1 Host.exe) (AtB k X linked (BL X)) st := by
+  obtain ⟨hg, hdf, hst⟩ := hA.p
+  obtain ⟨-, -, -, -, hown, hnw, h48, h38, -, -⟩ := id hst
+  refine hA.walk hp wV ⟨trivial, trivial⟩ ⟨fun st' hl ↦ ?_, trivial⟩
+  obtain ⟨hm, -, hpc⟩ := hl
+  set E := evSlot.envAt k g st.data with hE
+  have hreg := regions_rs (k := k) (B := evSlot) (rest := [(23, 32)]) rfl (g := g) (d := st.data)
+  rw [hg.base, hg.sa] at hreg
+  have h1 : E.regions[1]? = some (X.c.sa, 272) := by rw [hreg]; rfl
+  have h2r : E.regions[2]? = some (g 23, 32) := by rw [hreg]; rfl
+  have hlen64 : (s2 X).seg.events.size < 2 ^ 59 := by
+    obtain ⟨σ2, h2, tb2, hs, -, -, -, -, hlt, -⟩ := id hst
+    have := hs.held.disj.1 _ (mem_segRegions (events_block (s := s2 X) hlt))
+    unfold NoWrap at this
+    omega
+  -- The event's address.
+  have h23 : g 23 = g 39 + BitVec.ofNat 64 (32 * (s2 X).seg.events.size) := by
+    have ha := hA.m.aliases evSym 2 0 rfl
+    rw [show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero, Env.base_eq h2r] at ha
+    rw [← ha]
+    show (mkAdd64 (.var 39) (.bin .shl .W64 (.var 38) (.lit 5))).eval E = _
+    rw [eval_mkAdd64, shl5_eval (x := .var 38) (show E.vars 38 = _ from h38) (by omega)]
+    rfl
+  have hnw2 : NoWrap (g 23) 32 := hA.wf.noWrap 2 _ _ h2r
+  have hnwS : NoWrap X.c.sa segBytes := H.on.held.disj.1 _ List.mem_cons_self
+  -- The writes: the length, the event.
+  have hW := hm.sameOutside_within hA.wf (FrameAddress.edgeOk2_lim ok_VL.1)
+  have hY : ∀ p, InLim E Arith.Put.limEv p → InRange (X.c.sa + 16#64) 8 p ∨ InRange (g 23) 32 p := by
+    rintro p ⟨q, hq, b, sz, hb, hb1, hb2⟩
+    simp only [Arith.Put.limEv, List.mem_cons, List.not_mem_nil, or_false] at hq
+    rcases hq with rfl | rfl
+    · rw [h1] at hb
+      simp only [Option.some.injEq, Prod.mk.injEq] at hb
+      obtain ⟨rfl, rfl⟩ := hb
+      exact .inl (lim1_in H (lo := 16) (hi := 24) (by decide) hb1 hb2).1
+    · rw [h2r] at hb
+      simp only [Option.some.injEq, Prod.mk.injEq] at hb
+      obtain ⟨rfl, rfl⟩ := hb
+      dsimp only at hb1 hb2
+      refine .inr ?_
+      rw [ProverX64V3Clmul.Runtime.inRange_iff hnw2]
+      omega
+  obtain ⟨wl, w0, w4, w8, w16, w24⟩ := ok_V_push
+  have v0 : (Sym.var 30).eval E = BitVec.ofNat 64 X.v.c0.lane.toNat :=
+    hg.v0.trans (toBitVec_eq_ofNat _)
+  have v1 : (Sym.var 31).eval E = BitVec.ofNat 64 X.v.c1.lane.toNat :=
+    hg.v1.trans (toBitVec_eq_ofNat _)
+  have v2 : (Sym.var 32).eval E = BitVec.ofNat 64 X.v.c2.lane.toNat :=
+    hg.v2.trans (toBitVec_eq_ofNat _)
+  have hlen : WordAt st'.data.dmem (X.c.sa + 16#64) 8 ((s2 X).seg.events.size + 1) :=
+    wordAt_of_bytes (hm.bytesAt_write (r := 1) (o := 16) (n := 8) h1 (by decide) wl) (by
+      show (BinOp.apply .add .W64 (E.vars 38) (BitVec.ofNat 64 1)).toNat = _
+      rw [show E.vars 38 = g 38 from rfl, h38]
+      simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_add, BitVec.toNat_ofNat]
+      rw [Nat.mod_eq_of_lt (by omega)]
+      omega) (by show _ < 2 ^ (8 * 8); omega)
+  have hev : EventAt st'.data.dmem (g 23) (.put X.t X.v) := by
+    refine ⟨?_, wordAt_of_bytes (hm.bytesAt_write (r := 2) (o := 4) (n := 4) h2r (by decide) w4)
+      (by rw [tLo_eval hg.t htLt]; exact toNat_ofNat_lt (by omega)) (by show _ < 2 ^ (8 * 4); omega),
+      wordAt_of_bytes (hm.bytesAt_write (r := 2) (o := 8) (n := 8) h2r (by decide) w8)
+        (by rw [v0]; exact toNat_ofNat_lt (UInt64.toNat_lt_size _)) (UInt64.toNat_lt_size _),
+      wordAt_of_bytes (hm.bytesAt_write (r := 2) (o := 16) (n := 8) h2r (by decide) w16)
+        (by rw [v1]; exact toNat_ofNat_lt (UInt64.toNat_lt_size _)) (UInt64.toNat_lt_size _),
+      wordAt_of_bytes (hm.bytesAt_write (r := 2) (o := 24) (n := 8) h2r (by decide) w24)
+        (by rw [v2]; exact toNat_ofNat_lt (UInt64.toNat_lt_size _)) (UInt64.toNat_lt_size _)⟩
+    have := wordAt_of_bytes (hm.bytesAt_write (r := 2) (o := 0) (n := 4) h2r (by decide) w0)
+      (w := 0) rfl (by decide)
+    rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
+  have hk := hm.kept_ro hA.wf
+  have hstep : Stepped X bFr ((s2 X).event (.put X.t X.v)) (fun _ ↦ True) st'.data := by
+    refine stepped_segW H hst (cut_rsp (B := evSlot) (rest := [(23, 32)]) rfl rfl hA hg) hk hW
+      (fun σ3 h3 tb3 hs3 hq ↦ ?_) rfl ?_
+    · obtain ⟨-, -, -, -, hlt, h39⟩ := hq
+      have hH := hs3.held
+      have hblk := events_block (s := s2 X) hlt
+      have hnwB : NoWrap h3.x.events.ptr (32 * h3.x.events.cap.toNat) :=
+        hH.disj.1 _ (mem_segRegions hblk)
+      have h23' : g 23 = h3.x.events.ptr + BitVec.ofNat 64 (32 * (s2 X).seg.events.size) := by
+        rw [h23, h39]
+      have hle : 32 * (s2 X).seg.events.size + 32 ≤ 32 * h3.x.events.cap.toNat := by omega
+      have hin : ∀ p, InRange (g 23) 32 p →
+          InRange h3.x.events.ptr (32 * h3.x.events.cap.toNat) p :=
+        fun p hp ↦ inRange_of_off hnwB hle (h23' ▸ hp)
+      have hseg : ∀ p, InRange (X.c.sa + 16#64) 8 p → InRange X.c.sa segBytes p :=
+        fun p hp ↦ inRange_of_off (o := 16) (k := 8) hnwS (by decide) hp
+      refine ⟨fun p hp ↦ ?_, hH.event hk hlt (fun p _ h1 h2 ↦ hW p fun hy ↦ ?_) hlen
+        (h23' ▸ hev), trivial⟩
+      · rcases hY p hp with h | h
+        · exact ⟨⟨_, List.mem_cons_self, hseg p h⟩, .inl (hseg p h)⟩
+        · exact ⟨⟨_, mem_segRegions hblk, hin p h⟩, .inr (.inl ⟨_, hblk, hin p h⟩)⟩
+      · rcases hY p hy with h | h
+        · exact h1 h
+        · exact h2 (h23' ▸ h)
+    · unfold s2; rw [setSlot_ownR]; exact s1_own
+  have hs3 : s3 X = (s2 X).event (.put X.t X.v) := by unfold s3; rw [hown]; rfl
+  have hv : GOk [] [] E (gOf [] E) := fun _ _ ↦ rfl
+  have hg' : Gh X (gOf [] E) := Gh.of_gok hg hv (keys_ok (ks := []) rfl (by decide))
+  refine .done _ ⟨_, hA.next (B := linked) (σ := []) (p := 2) (lim := Arith.Put.limEv) hm hpc
+    ok_VL.1 (fresh2_none (by decide)) (fun q hq ↦ by cases hq)
+    (bounds_ok H.mid.align (by
+      rw [(base_rs (k := k) (B := linked) (rest := []) rfl).1]; exact hg'.base))
+    (hcov_of (B := linked) (rest := [(23, 32)]) rfl hg hv hA.wf ok_VL.2 fun q hq ↦ ?_)
+    ⟨hg', hm.df.trans hdf, ?_⟩⟩
+  · simp only [evSlot, mkCut, Arith.Put.limEv, List.mem_append, List.mem_cons,
+      List.not_mem_nil, or_false] at hq
+    rcases hq with h | h | h
+    · exact .inl (List.mem_append_left _ h)
+    · exact .inl (List.mem_append_right _ (by rw [h]; exact List.mem_singleton_self _))
+    · subst h
+      exact .inr ⟨by decide, by decide, by decide⟩
+  · rw [hs3]
+    exact stepped_withQ hstep fun _ _ ↦ ⟨hnw, h48⟩
+
 end
 
 end ProverX64V3Clmul.Execute.SegWalk.Arith.Back.Put
