@@ -20,7 +20,10 @@ An `E` site that adds the product into a value it reads (an accumulator `c`, its
 or its low two with a high coefficient of zero) is stated as `c + a * b`. Two `F192x4` sites whose programs interleave are one program (`field_x4p`), and so is one
 `F192x4` site that loads a slot it stored; there a factor's coefficient may be read as the `xor` of two inputs (one
 of them a value of its own, an atom `e i`), and a result the program adds inputs to is stated as their sum with the
-product's coefficient. An `E` site whose first factor is the constant `⟨1, 0, 0⟩` (the first product of an
+product's coefficient. Two interleaved `F192x4` sites whose factors' coefficients are gathered lane by lane from
+an array of `F192`s (`vpermq`, `vpblendd`, `vpinsrq`, `analyse_gather`) are solved lane by lane as `E` sites, a
+coefficient that is not whole in a register stated as a `quad` of its lanes, and the array's qwords held by the
+frame (`views` of its wider loads). An `E` site whose first factor is the constant `⟨1, 0, 0⟩` (the first product of an
 incomplete four-tuple's, `analyse_one`) is stated as that product, the table section's qwords it reads as
 hypotheses. A site the pass cannot handle gets a reason. The pass does not handle sites that multiply by other
 constants, that interleave with more than one site, that store a general register or store through a pointer to a
@@ -1703,7 +1706,7 @@ def pair_sides(side, g):
     return {k: v + 2 * g for k, v in side.items()}
 
 
-def simulate_pair(site, f, side, tables, consts, rng, alias):
+def simulate_pair(site, f, side, tables, consts, rng, alias, use=None):
     """Run the program of two products on random coefficients, a shared factor's (`alias`) the first product's;
     each store's (product, coefficient, accumulator) or None for another value, and the results left in registers
     ((product, coefficient), register, accumulator), if every trial agrees, else None. A form is (mask, atoms); an
@@ -1716,6 +1719,15 @@ def simulate_pair(site, f, side, tables, consts, rng, alias):
         junk, av = {}, {}
 
         def init(atom):
+            if use is not None and atom[0] in ("mem", "in") and not (atom[0] == "in" and atom[1] == "g"):
+                # A gathered site: a variable per qword, of the lane whose products read it.
+                key = varkey(atom, False)
+                if atom[0] == "in" and ("v", atom[2]) in tables:
+                    data = GSPILL16 * 2
+                    return int.from_bytes(data[8 * (atom[3] % 2):8 * (atom[3] % 2) + 8], "little")
+                if key in f:
+                    return form_value(f[key][0], side[key], coef, use[key])
+                return junk.setdefault((key, 0), rng.getrandbits(64))
             if atom[0] in ("mem", "in") and not (atom[0] == "in" and atom[1] == "g"):
                 key, lane = varkey(atom, True), atom[3]
                 if atom[0] == "in" and ("v", atom[2]) in tables:
@@ -1737,7 +1749,7 @@ def simulate_pair(site, f, side, tables, consts, rng, alias):
                  for e in range(4)] for g in range(2)]
         # The values of the inputs, by lane: those of a form, and the others (`junk`).
         values = {}
-        for key in f:
+        for key in (f if use is None else ()):
             if key[0] == "in" and key[1] == "v":
                 values[key] = tuple(init(("in", "v", key[2], e)) for e in range(4))
             elif key[0] == "mem":
@@ -1745,7 +1757,8 @@ def simulate_pair(site, f, side, tables, consts, rng, alias):
         lanes_of = collections.defaultdict(dict)
         for (a, lane), v in junk.items():
             lanes_of[a][lane] = v
-        values.update({a: tuple(ls[e] for e in range(4)) for a, ls in lanes_of.items() if len(ls) == 4})
+        if use is None:
+            values.update({a: tuple(ls[e] for e in range(4)) for a, ls in lanes_of.items() if len(ls) == 4})
         by_value = {}
         for a, v in values.items():
             by_value.setdefault(v, a)
@@ -2006,6 +2019,8 @@ def render_pair(site, data, ns_prefix):
         if a not in forms:
             hy.append(f"(h{names[a]} : s.zmms.get (⸨reg| %ymm{a[2]} ⸩) = {names[a]})")
             hn.append(f"h{names[a]}")
+    if data.get("gather"):
+        hy, hn, holds, params = list(data["g_hy"]), list(data["g_hn"]), list(data["g_holds"]), data["g_params"]
     for r in sorted(t[1] for t in data["tables"] if t[0] == "v"):
         hy.append(f"(hT{r} : s.zmms.get (⸨reg| %ymm{r} ⸩) = gSpillTable .W256)")
         hn.append(f"hT{r}")
@@ -2035,7 +2050,9 @@ def render_pair(site, data, ns_prefix):
            "@[expose] public section\n",
            f"/-- Lines {start} to {end} of the pinned `prover-x86v3clmul.s`. -/\n"
            f"def {pname} : Program := ⸨prog|\n{prog_text(site.body)}⸩\n"]
-    thm = [f"set_option maxHeartbeats {HEARTBEATS * (n // LONG + 1)} in\n"
+    # A gathered site's steps rewrite its views and the gather's lane lemmas too: twice the budget per instruction.
+    beats = HEARTBEATS * (n // LONG + 1) * (2 if data.get("gather") else 1)
+    thm = [f"set_option maxHeartbeats {beats} in\n"
            f"theorem {tname} [Kraken.Labels] (n : Fin {n} → Nat) (s : MachineData) (pc : Int64)\n"
            "    (ret : Int64 → MachineData → Effects) (post : MachineState → Prop) ("
            + " ".join(x for i, x in enumerate("abcd"[:2 * data["groups"]]) if i not in data["alias"])
@@ -2061,10 +2078,235 @@ def render_pair(site, data, ns_prefix):
                "      (ret ((List.ofFn n).foldl (fun p k ↦ p + .ofNat k) pc)\n"
                f"        {{ s with zmms := z, dmem := ({dm}) }}).All post) :\n")
     thm.append(f"    (Directives.interp (List.zipWith Kraken.Sized.mk {pname} (List.ofFn n)) s pc ret).All post := by\n")
+    views = data.get("g_views", [])
+    thm += [text for _, text in views]
     thm.append(f"  field_x4p {pname} hpost hmem {'hal ' if data['hal'] else ''}{len(stored)} {k} {len(facts)} "
-               f"[{', '.join(hn)}]\n")
+               f"[{', '.join(hn)}]" + (f" views [{', '.join(nm for nm, _ in views)}]" if views else "") + "\n")
     out += ["".join(thm), "end\n", f"end {ns_prefix}.{tag}\n"]
     return tag, "\n".join(out)
+
+
+# --- `F192x4` products whose factors' lanes are gathered ---------------------------------------------------------
+
+def lane_of_product(imm_, j):
+    """The qword lane a `vpclmulqdq` of immediate `imm_` multiplies in its 128-bit block `j`."""
+    return 2 * j + (imm_ & 1)
+
+
+def analyse_gather(site, consts, rng, line_root):
+    """`F192x4` products whose factors' coefficients are gathered lane by lane (`vpermq`, `vpblendd`, `vpinsrq` of
+    qwords of an array of `F192`s, `F192x4::load`): each lane is a product of its own in `E`, solved as an `E` site's
+    is, its inputs register lanes and memory qwords; the forms agree across the lanes and the products. A factor's
+    coefficient is stated as its whole register where every lane of it holds the coefficient, else by its lanes
+    (`quad`), and each qword of a pointer's array the program loads as a region the frame holds."""
+    sym = Sym()
+    m = Machine(sym, consts, forward=True)
+    steps = []
+    clmul = sym.clmul
+
+    def tagged(x, y, imm_, j):
+        steps.append((m.step, lane_of_product(imm_, j)))
+        return clmul(x, y, imm_, j)
+    sym.clmul = tagged
+    m.run(site.body)
+    tables = find_tables(sym, consts, True)
+    if len([t for t in tables if t[0] == "rip"]) > 1:
+        raise Unhandled("two tables")
+    roots = site.roots
+    # The products of each root, by lane, as sets of variables (register lanes and memory qwords).
+    prods = {}
+    use = {}       # variable -> the lane whose products read it
+    for (x, y, imm_), (st, e) in zip(sym.products, steps):
+        g = roots.index(line_root.get(site.body[st][0]))
+        if x is None or y is None or not x or not y or any(a[0] in ("imm", "rip") for a in x | y):
+            raise Unhandled("a gathered product of a computed value")
+        pair = (frozenset(varkey(a, False) for a in x), frozenset(varkey(a, False) for a in y))
+        for v in pair[0] | pair[1]:
+            if use.setdefault(v, e) != e:
+                raise Unhandled("an input two lanes read")
+        ps = prods.setdefault((g, e), [])
+        if pair not in ps and pair[::-1] not in ps:
+            ps.append(pair)
+    if any(len(ps) != 6 for ps in prods.values()) or len(prods) != 4 * len(roots):
+        raise Unhandled("a lane with other than six products")
+    rank = {}
+    for r in m.reads:
+        rank.setdefault(("in", "v", r[1], r[2]) if r[0] == "v" else ("in", "g", r[1]), len(rank))
+    for key, disp, _ in m.load_steps:
+        for q in range(0, m.loads[(key, disp)], 8):
+            rank.setdefault(("mem", key, disp + q), len(rank))
+    if len(m.stores) < 3 * len(roots) or any(st[1] != 4 for st in m.stores):
+        raise Unhandled(f"fewer than {3 * len(roots)} stores")
+    slots = []
+    for (off, _, _), key in zip(m.stores, m.store_keys):
+        if key != STACK:
+            raise Unhandled("a gathered site that stores through a pointer")
+        if (key, off) not in slots:
+            slots.append((key, off))
+    if any(abs(a - b) < 32 for i, (_, a) in enumerate(slots) for _, b in slots[i + 1:]):
+        raise Unhandled("stores to overlapping slots")
+
+    def node(v):
+        return v[:3] if v[0] == "in" and v[1] == "v" else v
+    # Per root and lane, its forms (cheapest first) and its sides; a lane's sides are the root's (0, 1), and a
+    # register is of one side. A qword of memory is of its own: one array holds the elements of both products.
+    per = {}
+    for (g, e), ps in prods.items():
+        sols, sides = candidates(ps, rank, False)
+        per[(g, e)] = (sols, sides[0])
+
+    def regmask(fe, se, g):
+        """A lane's forms of the registers: a register holds one coefficient form in every lane."""
+        return {v[2]: (mk, se[v] + 2 * g) for v, mk in fe.items() if v[0] == "in" and v[1] == "v"}
+
+    def agree(x, y):
+        return all(y[r] == x[r] for r in x.keys() & y.keys())
+
+    def root_forms(g, fixed):
+        """Each choice of a root's lane-0 forms, with the other lanes' forms that agree with it on the registers
+        (and with `fixed`, the other root's), as (forms, sides, register forms)."""
+        for f0 in per[(g, 0)][0]:
+            regs = regmask(f0, per[(g, 0)][1], g)
+            out = [(f0, per[(g, 0)][1])]
+            for e in range(1, 4):
+                fs_, se = per[(g, e)]
+                hit = next((fe for fe in fs_ if agree(regs, regmask(fe, se, g))), None)
+                if hit is None:
+                    break
+                regs.update(regmask(hit, se, g))
+                out.append((hit, se))
+            else:
+                yield out, regs
+
+    def merged(lanes_by_root, regs_by_root):
+        f, side, alias = {}, {}, {}
+        # A register both roots read is a factor they share: the second root's side of it is the first's.
+        if len(regs_by_root) == 2:
+            for r in regs_by_root[0].keys() & regs_by_root[1].keys():
+                (m0, s0), (m1, s1) = regs_by_root[0][r], regs_by_root[1][r]
+                if m0 != m1 or alias.setdefault(s1, s0) != s0:
+                    return None
+        for g, lanes in enumerate(lanes_by_root):
+            for fe, se in lanes:
+                for v, mk in fe.items():
+                    sd = se[v] + 2 * g
+                    sd = alias.get(sd, sd)
+                    if f.setdefault(v, mk) != mk or side.setdefault(v, sd) != sd:
+                        return None
+        return f, side, alias
+    for l0, r0 in root_forms(0, {}):
+        for l1, r1 in (root_forms(1, r0) if len(roots) == 2 else [([], {})]):
+            c = merged([l0, l1] if len(roots) == 2 else [l0], [r0, r1] if len(roots) == 2 else [r0])
+            if c is None:
+                continue
+            f, side, alias = c
+            ff = {v: (mk, ()) for v, mk in f.items()}
+            res = simulate_pair(site, ff, side, tables, consts, rng, alias, use=use)
+            if res is not None and covered(res, range(len(roots))) and not any(t and t[2] for t in res[0]) and not any(
+                    s_ for _, _, s_ in res[1]):
+                return finish_gather(site, m, f, side, alias, use, tables, res, len(roots), rank)
+    raise Unhandled("no mapping reproduces the gathered products")
+
+
+def finish_gather(site, m, f, side, alias, use, tables, res, groups, rank):
+    """The data of `render_pair` for a gathered site: the hypotheses of its registers, its stack loads and the
+    qwords of its arrays."""
+    tags, inregs = res
+    free = {}
+
+    def qword(v):
+        """A qword's value: lane `e` of its form, or a free value."""
+        if v in f:
+            e = use[v]
+            parts = [f"({'abcd'[side[v]]} {i}).lane 64 {e}" for i in range(3) if f[v] >> i & 1]
+            return " ^^^ ".join(parts)
+        return free.setdefault(v, f"e{len(free)}")
+
+    def whole(vs):
+        """The register or slot of qwords `vs`, lanes 0 to 3, as one coefficient form, if every lane holds it."""
+        if all(v in f for v in vs) and len({(f[v], side[v]) for v in vs}) == 1 and [use[v] for v in vs] == [0, 1, 2, 3]:
+            return " ^^^ ".join(f"{'abcd'[side[vs[0]]]} {i}" for i in range(3) if f[vs[0]] >> i & 1)
+        return None
+
+    def vec(vs):
+        w = whole(vs) if len(vs) == 4 else None
+        if w:
+            return w
+        qs = [qword(v) for v in vs]
+        qs = [f"({q})" if " " in q else q for q in qs]
+        return {1: qs[0], 2: f"pair {' '.join(qs)}", 4: f"quad {' '.join(qs)}"}[len(vs)]
+    hy, hn, holds = [], [], []
+    regs = []
+    for r in m.reads:
+        if r[0] == "v" and r[1] not in regs and ("v", r[1]) not in tables:
+            regs.append(r[1])
+    for r in regs:
+        vs = [("in", "v", r, k) for k in range(4)]
+        if not any(v in f for v in vs):
+            continue
+        hy.append(f"(hr{r} : s.zmms.get (⸨reg| %ymm{r} ⸩) = {vec(vs)})")
+        hn.append(f"hr{r}")
+    for (key, disp), w in sorted(m.loads.items(), key=lambda kv: rank.get(("mem", kv[0][0], kv[0][1]), 0)):
+        vs = [("mem", key, disp + 8 * k) for k in range(w // 8)]
+        if key == STACK:
+            hy.append(f"(hs{disp} : Mem.loadInt s.dmem ({addr_str(key, disp)}) {w} = some (({vec(vs)}).toNat : Int))")
+            hn.append(f"hs{disp}")
+    # Each qword of a pointer's array: a region the frame holds, so that the program's overlapping loads of it read
+    # it after its stores to the stack.
+    seen = set()
+    for (key, disp), w in sorted(m.loads.items(), key=lambda kv: rank.get(("mem", kv[0][0], kv[0][1]), 0)):
+        if key == STACK:
+            continue
+        for k in range(w // 8):
+            v = ("mem", key, disp + 8 * k)
+            if v not in seen:
+                seen.add(v)
+                holds.append(f"(8, {addr_str(key, disp + 8 * k)}, (({qword(v)}).toNat : Int))")
+    # A wider load of an array: a view of its qwords (`loadInt_pair_of`, `loadInt_quad_of`), proved before the tactic
+    # from the frame of `hmem`.
+    views = []
+
+    def entry(key, d):
+        return f"(8, {addr_str(key, d)}, (({qword(('mem', key, d))}).toNat : Int))"
+
+    def get(key, d):
+        return (f"holdsAll_get (holdsAll_of hmem m hm) (n := 8) (q := {addr_str(key, d)}) "
+                f"(v := (({qword(('mem', key, d))}).toNat : Int)) (by simp) (by decide)")
+
+    def pair_view(key, d):
+        return (f"(loadInt_pair_of (B := {addr_str(key, d + 8)}) (addrIdx_add _ _ _ _ _ _ (by decide))\n"
+                f"        ({get(key, d)})\n        ({get(key, d + 8)}))")
+
+    def qs(key, d, n):
+        out = [qword(("mem", key, d + 8 * k)) for k in range(n)]
+        return " ".join(f"({q})" if " " in q else q for q in out)
+    for (key, disp), w in sorted(m.loads.items(), key=lambda kv: rank.get(("mem", kv[0][0], kv[0][1]), 0)):
+        if key == STACK or w == 8:
+            continue
+        name = f"hv{len(views)}"
+        if w == 16:
+            stmt, proof = f"FieldE.pair {qs(key, disp, 2)}", pair_view(key, disp)
+        elif w == 32:
+            stmt = f"quad {qs(key, disp, 4)}"
+            proof = (f"(loadInt_quad_of (B := {addr_str(key, disp + 16)}) (addrIdx_add _ _ _ _ _ _ (by decide))\n"
+                     f"      {pair_view(key, disp)}\n      {pair_view(key, disp + 16)})")
+        else:
+            raise Unhandled("a gathered load of another width")
+        views.append((name, f"  have {name} : ∀ m, _ → Mem.loadInt m ({addr_str(key, disp)}) {w} = some (({stmt}).toNat : Int) :=\n"
+                            f"    fun m hm ↦ {proof}\n"))
+    params = "    (" + " ".join(free.values()) + " : BitVec 64)\n" if free else ""
+    hal = any(a for a in m.store_aligned) or any(key == STACK for key, _ in m.aligned)
+    return dict(pair=True, gather=True, items=[], dead=[], tables=tables, tags=tags, inregs=inregs, slots=slots_of(m),
+                hal=hal, m=m, alias=alias, rank=rank, groups=groups, owned=set(), g_hy=hy, g_hn=hn, g_holds=holds,
+                g_params=params, g_views=views)
+
+
+def slots_of(m):
+    slots = []
+    for (off, _, _), key in zip(m.stores, m.store_keys):
+        if (key, off) not in slots:
+            slots.append((key, off))
+    return slots
 
 
 # --- The sites ----------------------------------------------------------------------------------------------------
@@ -2151,7 +2393,12 @@ def generate(lines, rng):
                         data["site"] = merged
                         pairs[key] = (data, None)
                     except Unhandled as e:
-                        pairs[key] = (None, str(e))
+                        try:
+                            data = analyse_gather(merged, consts, site_rng(merged.body[0][0]), line_root)
+                            data["site"] = merged
+                            pairs[key] = (data, None)
+                        except Unhandled as e2:
+                            pairs[key] = (None, f"{e}; gathered: {e2}")
                 data, err = pairs[key]
                 if err:
                     raise Unhandled("interleaved, " + err)

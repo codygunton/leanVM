@@ -343,6 +343,166 @@ theorem All_store64_ownedL_mem {s : MachineData} {m : Mem 64} {p : BitVec 64}
   refine hk ?_
   exact Owned.intro (Mem.storeInt_sep p _ bs _ _ ⟨hs, hl⟩ _) (Int.toBytes_length _ _)
 
+/-! ## Gathered factors
+
+A factor's coefficient gathered from an array of `F192`s, a qword per lane (`vmovdqu`, `vpinsrq`, `vpermq`,
+`vpblendd`), is a `quad` of qwords until all four are the lanes of one value (`quad_lanes`). The program's loads of
+the array overlap, so the frame holds its qwords (`HoldsL`, 8 bytes each) and a wider load is a view of them
+(`loadInt_pair_of`, `loadInt_quad_of`). -/
+
+/-- A `ymm` value of four qwords, `x0` lowest: a factor's coefficient gathered lane by lane (`F192x4::load`). -/
+def quad (x0 x1 x2 x3 : BitVec 64) : BitVec 256 := pair x2 x3 ++ pair x0 x1
+
+theorem getLsbD_quad (x0 x1 x2 x3 : BitVec 64) (i : Nat) :
+    (quad x0 x1 x2 x3).getLsbD i = if i < 64 then x0.getLsbD i else if i < 128 then x1.getLsbD (i - 64)
+      else if i < 192 then x2.getLsbD (i - 128) else x3.getLsbD (i - 192) := by
+  simp only [quad, BitVec.getLsbD_append, getLsbD_pair]
+  by_cases h1 : i < 64
+  · simp [h1, show i < 128 by omega]
+  by_cases h2 : i < 128
+  · simp [h1, h2]
+  by_cases h3 : i < 192
+  · simp [h1, h2, h3, show i - 128 < 64 by omega]
+  · simp [h1, h2, h3, show ¬ i - 128 < 64 by omega, show i - 128 - 64 = i - 192 by omega]
+
+@[simp] theorem lane_quad_0 (x0 x1 x2 x3 : BitVec 64) : (quad x0 x1 x2 x3).lane 64 0 = x0 := by
+  apply BitVec.eq_of_getLsbD_eq; intro i hi
+  simp [BitVec.lane, getLsbD_quad, hi]
+
+@[simp] theorem lane_quad_1 (x0 x1 x2 x3 : BitVec 64) : (quad x0 x1 x2 x3).lane 64 1 = x1 := by
+  apply BitVec.eq_of_getLsbD_eq; intro i hi
+  simp [BitVec.lane, getLsbD_quad, hi, show ¬ 64 + i < 64 by omega, show 64 + i < 128 by omega]
+
+@[simp] theorem lane_quad_2 (x0 x1 x2 x3 : BitVec 64) : (quad x0 x1 x2 x3).lane 64 2 = x2 := by
+  apply BitVec.eq_of_getLsbD_eq; intro i hi
+  simp [BitVec.lane, getLsbD_quad, hi, show ¬ 128 + i < 64 by omega, show ¬ 128 + i < 128 by omega,
+    show 128 + i < 192 by omega]
+
+@[simp] theorem lane_quad_3 (x0 x1 x2 x3 : BitVec 64) : (quad x0 x1 x2 x3).lane 64 3 = x3 := by
+  apply BitVec.eq_of_getLsbD_eq; intro i hi
+  simp [BitVec.lane, getLsbD_quad, hi, show ¬ 192 + i < 64 by omega, show ¬ 192 + i < 128 by omega,
+    show ¬ 192 + i < 192 by omega]
+
+theorem quad_ext {x y : BitVec 256} (h0 : x.lane 64 0 = y.lane 64 0) (h1 : x.lane 64 1 = y.lane 64 1)
+    (h2 : x.lane 64 2 = y.lane 64 2) (h3 : x.lane 64 3 = y.lane 64 3) : x = y := by
+  apply eq_of_lane_eq 64 4; intro j hj
+  match j, hj with
+  | 0, _ => exact h0
+  | 1, _ => exact h1
+  | 2, _ => exact h2
+  | 3, _ => exact h3
+
+theorem quad_lanes (x : BitVec 256) : quad (x.lane 64 0) (x.lane 64 1) (x.lane 64 2) (x.lane 64 3) = x :=
+  quad_ext (by simp) (by simp) (by simp) (by simp)
+
+theorem lane_permuteQwords (x : BitVec 256) (imm : BitVec 8) (j : Nat) (hj : j < 4) :
+    (BitVec.permuteQwords (w := .W256) x imm).lane 64 j = x.lane 64 ((imm.toNat >>> (2 * j)) % 4) := by
+  rw [BitVec.permuteQwords, lane_ofLanes .W256 .W64 _ _ j (by simpa [AvxWidth.bits, LaneWidth.bits] using hj)]
+  simp only [show j / 4 = 0 by omega, show j % 4 = j by omega, Nat.mul_zero, Nat.zero_add]
+
+theorem permuteQwords_196 (x : BitVec 256) :
+    BitVec.permuteQwords (w := .W256) x 196#8 = quad (x.lane 64 0) (x.lane 64 1) (x.lane 64 0) (x.lane 64 3) :=
+  quad_ext (by rw [lane_permuteQwords _ _ 0 (by decide)]; simp) (by rw [lane_permuteQwords _ _ 1 (by decide)]; simp)
+    (by rw [lane_permuteQwords _ _ 2 (by decide)]; simp) (by rw [lane_permuteQwords _ _ 3 (by decide)]; simp)
+
+
+theorem blend_240 (a b : BitVec 256) (h) :
+    BitVec.blend (w := .W256) .W32 a b 240#8 h = quad (a.lane 64 0) (a.lane 64 1) (b.lane 64 2) (b.lane 64 3) := by
+  apply BitVec.eq_of_getLsbD_eq; intro i hi
+  have hi' : i < 256 := hi
+  rw [BitVec.blend, getLsbD_ofLanes _ _ hi]
+  simp only [LaneWidth.bits, getLsbD_quad, BitVec.lane, BitVec.getLsbD_extractLsb', apply_ite (BitVec.getLsbD · (i % 32))]
+  have hb : (240#8).getLsbD (i / 32 % 8) = decide (128 ≤ i) := by
+    have : i / 32 % 8 = i / 32 := Nat.mod_eq_of_lt (by omega)
+    rw [this]
+    obtain ⟨k, hk⟩ : ∃ k, k = i / 32 := ⟨_, rfl⟩
+    have hk8 : k < 8 := by omega
+    have e : decide (128 ≤ i) = decide (4 ≤ k) := by simp only [decide_eq_decide]; omega
+    rw [e, ← hk]
+    interval_cases k <;> rfl
+  rw [hb]
+  have hm : i % 32 < 32 := Nat.mod_lt _ (by decide)
+  have hdm : 32 * (i / 32) + i % 32 = i := Nat.div_add_mod i 32
+  by_cases h1 : i < 64
+  · simp [h1, show ¬ 128 ≤ i by omega, hm, hdm]
+  by_cases h2 : i < 128
+  · simp [h1, h2, show ¬ 128 ≤ i by omega, show i - 64 < 64 by omega, show 64 * 1 + (i - 64) = i by omega, hm, hdm]
+  by_cases h3 : i < 192
+  · simp [h1, h2, h3, show 128 ≤ i by omega, show i - 128 < 64 by omega, show 64 * 2 + (i - 128) = i by omega, hm, hdm]
+  · simp [h1, h2, h3, show 128 ≤ i by omega, show i - 192 < 64 by omega, show 64 * 3 + (i - 192) = i by omega, hm, hdm]
+
+theorem take_zeroExtend_pair (x y : BitVec 64) :
+    (BitVec.zeroExtend 512 (pair x y)).take 256 = quad x y 0 0 := by
+  apply BitVec.eq_of_getLsbD_eq; intro i hi
+  simp only [BitVec.take, getLsbD_quad]
+  have h512 : i < 512 := by omega
+  by_cases h1 : i < 64
+  · simp [h1, hi, h512, getLsbD_pair]
+  by_cases h2 : i < 128
+  · rw [BitVec.getLsbD_extractLsb', BitVec.getLsbD_setWidth, getLsbD_pair]
+    simp [h1, hi, h512, h2]
+  · simp [h1, h2, hi, h512, getLsbD_pair, BitVec.getLsbD_of_ge y (i - 64) (by omega)]
+
+theorem loadBytes_add (d : Mem 64) (A : BitVec 64) (k m : Nat) :
+    Mem.loadBytes d A (k + m) =
+      ((List.range k).map (fun i => d.get? (A + BitVec.ofNat 64 i)) ++
+        (List.range m).map (fun i => d.get? (A + BitVec.ofNat 64 k + BitVec.ofNat 64 i))).mapM id := by
+  unfold Mem.loadBytes
+  rw [List.range_add, List.map_append, List.map_map]
+  congr 3
+  funext i
+  simp only [Function.comp, BitVec.ofNat_add, BitVec.add_assoc]
+
+theorem mapM_id_length {α : Type} : ∀ {L : List (Option α)} {l : List α}, L.mapM id = some l → l.length = L.length
+  | [], l, h => by simp at h; subst h; rfl
+  | o :: L, l, h => by
+    simp only [List.mapM_cons, id, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq] at h
+    obtain ⟨a, -, l', hl', rfl⟩ := h
+    simp [mapM_id_length hl']
+
+/-- A load of `k + m` bytes is a load of `k` bytes then of the next `m`. -/
+theorem loadInt_add {d : Mem 64} {A B : BitVec 64} {k m : Nat} {x y : Int} (hB : B = A + BitVec.ofNat 64 k)
+    (hx : Mem.loadInt d A k = some x) (hy : Mem.loadInt d B m = some y) :
+    Mem.loadInt d A (k + m) = some (x + 256 ^ k * y) := by
+  subst hB
+  unfold Mem.loadInt at hx hy ⊢
+  rw [loadBytes_add]
+  unfold Mem.loadBytes at hx hy
+  obtain ⟨lx, hlx, rfl⟩ := Option.map_eq_some_iff.mp hx
+  obtain ⟨ly, hly, rfl⟩ := Option.map_eq_some_iff.mp hy
+  have hl := mapM_id_length hlx
+  rw [List.mapM_append, hlx, hly]
+  simp only [List.length_map, List.length_range] at hl
+  show some (Int.ofBytes (lx ++ ly)) = _
+  rw [Int.ofBytes_append, hl]
+
+theorem loadInt_pair_of {d : Mem 64} {A B : BitVec 64} {x y : BitVec 64} (hB : B = A + 8)
+    (hx : Mem.loadInt d A 8 = some (x.toNat : Int)) (hy : Mem.loadInt d B 8 = some (y.toNat : Int)) :
+    Mem.loadInt d A 16 = some ((pair x y).toNat : Int) := by
+  rw [loadInt_add (k := 8) (m := 8) hB hx hy, pair, BitVec.toNat_append_eq_mul_add]
+  congr 1; push_cast; ring
+
+theorem loadInt_quad_of {d : Mem 64} {A B : BitVec 64} {x0 x1 x2 x3 : BitVec 64} (hB : B = A + 16)
+    (hx : Mem.loadInt d A 16 = some ((pair x0 x1).toNat : Int)) (hy : Mem.loadInt d B 16 = some ((pair x2 x3).toNat : Int)) :
+    Mem.loadInt d A 32 = some ((quad x0 x1 x2 x3).toNat : Int) := by
+  rw [loadInt_add (k := 16) (m := 16) hB hx hy, quad, BitVec.toNat_append_eq_mul_add]
+  congr 1; push_cast; ring
+
+/-- A region the frame holds, by its entry. -/
+theorem holdsAll_get {m : Mem 64} : ∀ {hs : List (Nat × BitVec 64 × Int)}, HoldsAll m hs →
+    ∀ {n : Nat} {q : BitVec 64} {v : Int}, (n, q, v) ∈ hs → n ≤ 2 ^ 64 → Mem.loadInt m q n = some v
+  | [], _, _, _, _, h, _ => absurd h List.not_mem_nil
+  | (n', q', v') :: hs, ⟨h0, h1⟩, n, q, v, he, hn => by
+    rcases List.mem_cons.mp he with he | he
+    · simp only [Prod.mk.injEq] at he
+      obtain ⟨rfl, rfl, rfl⟩ := he
+      exact h0 hn
+    · exact holdsAll_get h1 he hn
+
+/-- `vpermq $196` and `vpblendd $240`'s immediates. -/
+theorem imm_196_take : BitVec.take (196 : BitVec 64) 8 = 196#8 := rfl
+theorem imm_240_take : BitVec.take (240 : BitVec 64) 8 = 240#8 := rfl
+
 /-- `vmovdqa` of a `ymm` register to the first of the three owned slots, 32-byte aligned; the slot
 moves last, so that the stores of a site, in the order of its slots, each find theirs first. -/
 theorem All_storeAvx_owned3 {s : MachineData} {p0 p1 p2 : BitVec 64} {R : Mem 64 → Prop}
@@ -389,6 +549,12 @@ theorem isAligned_lit (k : Nat) [k.AtLeastTwo] :
 tactics unfold it to the form the semantics leaves. -/
 def addrIdx (x y : BitVec 64) (c : Int) (d : Int64) : BitVec 64 :=
   BitVec.ofInt 64 (x.toInt + y.toInt * c + d.toInt)
+
+/-- An indexed address past another, of the same registers. -/
+theorem addrIdx_add (x y : BitVec 64) (c : Int) (d e : Int64) (k : Nat) (h : e.toInt = d.toInt + k) :
+    addrIdx x y c e = addrIdx x y c d + BitVec.ofNat 64 k := by
+  rw [addrIdx, addrIdx, h, ← Int.add_assoc, BitVec.ofInt_add]
+  congr 1
 
 /-- `lea (, %r, 2), %d`: `r · 2`, read as `r << 1`. -/
 theorem lea_times2' (x : BitVec 64) : BitVec.ofInt 64 (x.toInt * 2) = x <<< 1 := by
@@ -757,9 +923,20 @@ products' coefficients (a stored one's variable, or a register's value, equal to
 (`loadInt_storeInt_self`), a stack slot past the stores to other slots (`loadInt_storeInt_apart`), a held region
 (`holdsAll_of`), or an owned slot, of the value it held at the start, past the stores to the others
 (`apartAll_of`). -/
-syntax "field_x4p" ident ident ident (ident)? num num num "[" ident,* "]" : tactic
+syntax "field_x4p" ident ident ident (ident)? num num num "[" ident,* "]" ("views" "[" ident,* "]")? : tactic
 macro_rules
-  | `(tactic| field_x4p $prog $hpost $hmem $[$hal]? $r $k $q [$hs,*]) => do
+  | `(tactic| field_x4p $prog $hpost $hmem $[$hal]? $r $k $q [$hs,*] $[views [$vs,*]]?) => do
+    let vws : Array Ident := (vs.map (·.getElems)).getD #[]
+    let viewTerms : Array Term ← vws.mapM fun v => `($v _ $hmem)
+    -- A gathered factor's lanes (`quad`), and the `xmm` loads and inserts that gather them.
+    let gatherAll : Array Term := #[← `(lane_quad_0), ← `(lane_quad_1),
+      ← `(lane_quad_2), ← `(lane_quad_3), ← `(quad_lanes), ← `(blend_240), ← `(permuteQwords_196),
+      ← `(imm_196_take), ← `(imm_240_take), ← `(take_zeroExtend_pair), ← `(take_zeroExtend_128),
+      ← `(ofLanes_W64), ← `(lane_pair_zero), ← `(lane_pair_one), ← `(Nat.reduceBEq), ← `(imm_1_toNat),
+      ← `(MachineData.load), ← `(RegOrMem.interp), ← `(Operand.interp), ← `(zeroExtend_64_self),
+      ← `(Kraken.Effects.All_require_read_access), ← `(take_1_8), ← `(take_0_8), ← `(toNat_1_8), ← `(toNat_0_8), ← `(Nat.reduceDiv),
+      ← `(Nat.reduceMod), ← `(beq_self_eq_true), ← `(ite_true), ← `(ite_false)]
+    let gather := if vws.isEmpty then #[] else gatherAll
     let hH := mkIdent `hHolds
     let hA := mkIdent `hApart
     let al : Array Term ← match hal with
@@ -770,7 +947,8 @@ macro_rules
       ← `(loadInt_storeInt_self), ← `(BitVec.ofInt_ofBytes_toBytes 256 32 rfl), ← `(loadInt_storeInt_apart), ← `(add_sub_add), ← `(add_sub_sub), ← `(sub_sub_add), ← `(sub_sub_sub), ← `(BitVec.reduceAdd),
       ← `(BitVec.reduceSub), ← `(BitVec.reduceToNat), ← `(and_self), ← `(Nat.reduceAdd), ← `(Nat.reduceLeDiff),
       ← `(Nat.reduceLT), ← `(BitVec.toNat_neg), ← `(Nat.reduceSub), ← `(Width.bytes), ← `(Nat.cast_one),
-      ← `(Nat.cast_ofNat)]
+      ← `(Nat.cast_ofNat)] ++ gather
+    let allv := all ++ viewTerms
     let align ← match hal with
       | some h => `(tactic| first | exact absurd h' (by decide) | (rw [isAligned_add_of $h]; decide) | assumption)
       | none => `(tactic| first | exact absurd h' (by decide) | assumption)
@@ -782,7 +960,7 @@ macro_rules
     `(tactic| set_option maxRecDepth 8000 in (
     simp -failIfUnchanged only [RegZmms.get, RegZmms.get512, AvxReg.base, AvxWidth.bits, addrIdx]
       at $[$hs:ident]*
-    simp -failIfUnchanged only [addrIdx] at $hmem:ident
+    simp -failIfUnchanged only [addrIdx] at $hmem:ident $[$vws:ident]*
     have $hH:ident := holdsAll_of $hmem
     simp +decide only [HoldsAll, Nat.reducePow, true_implies] at $hH:ident
     have $hA:ident := apartAll_of $hmem
@@ -793,7 +971,8 @@ macro_rules
     field_loop
       (refine All_storeAvx_ownedL_mem $hmem (by simp) (fun h' ↦ by $align:tactic) (fun $hmem ↦ ?_))
       (first
-        | field_step [$all,*, $hH:ident _ $hmem, $hA:ident, loadInt_storeInt_storeLoad]
+        | field_step [$allv,*, $hH:ident _ $hmem, $hA:ident, loadInt_storeInt_storeLoad]
+        | field_step [$allv,*, $hH:ident _ $hmem]
         | field_step [$all,*, $hH:ident _ $hmem]
         | field_step [$all,*])
     rw [Directives.interp]
