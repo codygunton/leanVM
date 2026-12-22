@@ -112,7 +112,7 @@ def TagR15 (isXor : Bool) (m : MachineData) : Prop :=
   (reg m .r15).setWidth 8 = if isXor then 0#8 else 1#8
 
 /-- **At the first read**: the `Mem` `x1` past the back-solve; RBP and R14 `aa`, R12 and R13 `ab`,
-R15 the tag; `ac` at `128(%rsp)`. The read is entered at its cover test (`5400`, `.LBB484_813`,
+R15 the tag; `ac` at `128(%rsp)` and `112(%rsp)`. The read is entered at its cover test (`5400`, `.LBB484_813`,
 `ReadsAt`: RAX `used`) or, `aa` covered, past it (`5403`; `Mul`'s back-solve tests it itself). -/
 structure AtReads (c : Ctx) (s0 : LS) (L : Nat) (m0 : MachineData) (isXor : Bool) (a b cc : Nat)
     (s : LS) (m : MachineData) : Prop where
@@ -126,6 +126,7 @@ structure AtReads (c : Ctx) (s0 : LS) (L : Nat) (m0 : MachineData) (isXor : Bool
   r13 : reg m .r13 = BitVec.ofNat 64 (s0.r.fp + b)
   tag : TagR15 isXor m
   c128 : WordAt m.dmem (c.slot 128) 8 (s0.r.fp + cc)
+  c112 : WordAt m.dmem (c.slot 112) 8 (s0.r.fp + cc)
 
 /-- **The first read's entries**: its cover test (`5400`), RAX `used`; or past it (`5403`), `aa`
 covered. -/
@@ -135,7 +136,7 @@ def ReadsAt (k : Nat) (s0 : LS) (a : Nat) (s : LS) (st : MachineState) : Prop :=
 
 /-- **At the value** (`5484`, `.LBB484_825`), past both reads of `x1`: `aa`'s word in
 `96(%rsp)`, `104(%rsp)` and RBP, its count before at `448(%rsp)`; `ab`'s word in `48(%rsp)`,
-`56(%rsp)` and RBX, its count before in R14; R15 the tag; `ac` at `128(%rsp)`. -/
+`56(%rsp)` and RBX, its count before in R14; R15 the tag; `ac` at `128(%rsp)` and `112(%rsp)`. -/
 structure AtValue (c : Ctx) (s0 : LS) (L : Nat) (m0 : MachineData) (isXor : Bool) (a b cc : Nat)
     (x1 : Mem GPow) (s : LS) (m : MachineData) : Prop where
   run : XRun c s0 L m0 s m
@@ -153,6 +154,7 @@ structure AtValue (c : Ctx) (s0 : LS) (L : Nat) (m0 : MachineData) (isXor : Bool
   cntB : reg m .r14 = BitVec.ofNat 64 (readB x1 (s0.r.fp + a) (s0.r.fp + b)).2.1
   tag : TagR15 isXor m
   c128 : WordAt m.dmem (c.slot 128) 8 (s0.r.fp + cc)
+  c112 : WordAt m.dmem (c.slot 112) 8 (s0.r.fp + cc)
 
 /-- **At the result's put** (`5549`, `.LBB484_829`), `ac` covered: the value `v` at
 `1936(%rsp)`, `1944(%rsp)`, `1952(%rsp)` (the put's word) and in `96(%rsp)`, `104(%rsp)` and RBX
@@ -175,6 +177,7 @@ structure AtPut (c : Ctx) (s0 : LS) (L : Nat) (m0 : MachineData) (isXor : Bool) 
   cntB : reg m .r14 = BitVec.ofNat 64 (readB x1 (s0.r.fp + a) (s0.r.fp + b)).2.1
   tag : TagR15 isXor m
   c128 : WordAt m.dmem (c.slot 128) 8 (s0.r.fp + cc)
+  c112 : WordAt m.dmem (c.slot 112) 8 (s0.r.fp + cc)
 
 /-- **At the result's bump** (`5590`, `.LBB484_836`): the put done (`xp`), `ac` covered; RBP
 `ac`, R12 its page, R13 its index in the page; the reads' counts; R15 the tag. -/

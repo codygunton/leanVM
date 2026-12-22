@@ -132,7 +132,7 @@ theorem readB_seg (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
       hhk.trans h.same.2.2.2.2⟩, h.solved, hmem.trans (by rw [hrdB]),
     keepW (by decide) (by decide) (by decide) h.a0, keepW (by decide) (by decide) (by decide) h.a1,
     ?_, ?_, ?_, ?_, keepW (by decide) (by decide) (by decide) h.cntA, ?_, ?_,
-    keepW (by decide) (by decide) (by decide) h.c128⟩
+    keepW (by decide) (by decide) (by decide) h.c128, keepW (by decide) (by decide) (by decide) h.c112⟩
   · exact (hkm .rbp (by simp)).trans (hbp1.trans h.a2)
   · rw [hwd]
     exact above (by decide) (by decide)
@@ -196,12 +196,13 @@ theorem readsOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hg : MemGrowSpec rt S
       ((hrs .r12 (by simp)).trans hA.r12) ((hrs .r13 (by simp)).trans hA.r13)
       (by unfold TagR15; rw [hrs .r15 (by simp)]; exact hA.tag)
       (wordAt_keep hA.c128 fun p hp ↦ hfr1 p (slot_above hnwF (by decide) (by decide) hp))
+      (wordAt_keep hA.c112 fun p hp ↦ hfr1 p (slot_above hnwF (by decide) (by decide) hp))
       hstop toB
   · -- Past the cover test.
     dsimp only at hpc hlt
     subst hpc
     exact readA_seg hpl hgo hbaby h0 hA.run hA.op hA.same hA.solved rfl rfl hlt hA.rbp hA.r14
-      hA.r12 hA.r13 hA.tag hA.c128 hstop toB
+      hA.r12 hA.r13 hA.tag hA.c128 hA.c112 hstop toB
 
 end
 

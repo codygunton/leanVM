@@ -283,7 +283,8 @@ theorem valueOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hg : MemGrowSpec rt S
           unfold TagR15
           rw [hregs .r15 (by simp), hk1 .r15 (by simp)]
           exact hV.tag
-        c128 := carry (by decide) (by decide) (kept (by decide) (by decide) (by decide) hV.c128) }
+        c128 := carry (by decide) (by decide) (kept (by decide) (by decide) (by decide) hV.c128)
+        c112 := carry (by decide) (by decide) (kept (by decide) (by decide) (by decide) hV.c112) }
   refine walk_then hpl vW_leaves hwf ⟨trivial, trivial, trivial⟩ rfl hm
     ⟨fun st1 ⟨hm1, hc, hpc1⟩ ↦ ?_, fun st1 ⟨hm1, hc, hpc1⟩ ↦ ?_, trivial⟩
   · have ht : isXor = true := (tagC_eval (env := env) rfl hV.tag).symm.trans hc.1

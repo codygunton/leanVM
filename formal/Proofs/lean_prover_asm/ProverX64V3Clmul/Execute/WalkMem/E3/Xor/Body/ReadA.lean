@@ -77,6 +77,7 @@ structure AtReadB (c : Ctx) (s0 : LS) (L : Nat) (m0 : MachineData) (isXor : Bool
   r13 : reg m .r13 = BitVec.ofNat 64 (s0.r.fp + b)
   tag : TagR15 isXor m
   c128 : WordAt m.dmem (c.slot 128) 8 (s0.r.fp + cc)
+  c112 : WordAt m.dmem (c.slot 112) 8 (s0.r.fp + cc)
 
 /-! ## A read's store leaf -/
 
@@ -121,6 +122,7 @@ theorem readA_seg (hpl : Placed ExecuteMem.code k) (hgo : ReadsGrowOneSpec c.rt 
     (h12 : reg m .r12 = BitVec.ofNat 64 (s0.r.fp + b))
     (h13 : reg m .r13 = BitVec.ofNat 64 (s0.r.fp + b))
     (htag : TagR15 isXor m) (h128 : WordAt m.dmem (c.slot 128) 8 (s0.r.fp + cc))
+    (h112 : WordAt m.dmem (c.slot 112) 8 (s0.r.fp + cc))
     {R : MachineState → Prop} (hstop : ∀ st, AtStop st → Eventually (step1 Host.exe) R st)
     (cont : ∀ st : MachineState, st.pc = Host.addrOf (k + 5443) → ∀ s',
       AtReadB c s0 L m0 isXor a b cc x1 s' st.data → Eventually (step1 Host.exe) R st) :
@@ -191,7 +193,7 @@ theorem readA_seg (hpl : Placed ExecuteMem.code k) (hgo : ReadsGrowOneSpec c.rt 
       (keepW (by decide) (by decide) (by decide) hrun.count), hop,
     ⟨hr.trans hsame.1, hks.trans hsame.2.1, hes.trans hsame.2.2.1, hrh.trans hsame.2.2.2.1,
       hhk.trans hsame.2.2.2.2⟩, hsol, hmem', ?_, ?_, ?_, ?_, ?_, hrm .rdi (by simp), ?_, ?_, ?_,
-    keepW (by decide) (by decide) (by decide) h128⟩
+    keepW (by decide) (by decide) (by decide) h128, keepW (by decide) (by decide) (by decide) h112⟩
   · rw [hmem', show readA x1 (s0.r.fp + a) = s.mem.read (s0.r.fp + a) from hrd.symm]
     omega
   · rw [hwd]
