@@ -59,6 +59,9 @@ theorem w1658_ok : w1658.S0.reg .rsp = some (.ptr 0 8) ∧ w1658.S0.reg .rdi = s
     w1658.S0.reg .rsi = some (.var 36) ∧ w1658.S0.reg .rdx = some (.var 37) ∧
     writesWithin w1658.S0 lim0 = true := by
   heavy_decide
+/-- `w1658`'s writes in the frame: the return address and code offset `0` (the segment's pointer,
+directive `1661`). -/
+theorem w1658_ww : writesWithin w1658.S0 [(0, 8, 24)] = true := by heavy_decide
 theorem e1664 : callOk2 [] [] eqSegRes c1658 c1664 8 w1658.S0 lim0 [cstk, (0, 592, 616)] [] = true := by
   heavy_decide
 theorem e1664_cov : (c1658.dirty ++ lim0 ++ [cstk, (0, 592, 616)]).all

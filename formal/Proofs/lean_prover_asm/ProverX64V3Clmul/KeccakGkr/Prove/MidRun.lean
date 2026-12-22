@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.MidState
 public import ProverX64V3Clmul.KeccakGkr.Prove.TailLoopRun
+public import ProverAsm.Heavy
 
 /-!
 # `Witness::prove` from `1658` to the return (x86-64)
@@ -57,5 +58,7 @@ theorem mid_to_return (hp : Placed WitnessProve.code k) (he : Entry c)
     h.elim (fun h ↦ .done _ (.inr h)) fun ⟨_, h⟩ ↦ tail_1992 hp he hpl hfree hmc hopen hspan h
 
 end
+
+#guard_axioms mid_to_return
 
 end ProverX64V3Clmul.KeccakGkr.Prove
