@@ -184,9 +184,10 @@ def HandedAll (n : Nat) (σ σ' : RtState) (m m' : MachineData) (bs : List Regio
 
 /-- The labels of the inlined `F64` product's 16-byte lookup (`G_SPILL`'s first 16 bytes) that
 the module's functions and `F64::inv` read by `vmovdqa`: `GPow::new`, `GPow::extend`,
-`bounded_dlog`, the closure, `GPow::log_miss`, `F64::inv`. -/
+`bounded_dlog`, the closure, `GPow::log_miss`, `F64::inv`, `walk::<Segment>` (`g_note`'s product). -/
 def lookupLabels : List Label :=
-  [".LCPI480_0", ".LCPI498_0", ".LCPI540_0", ".LCPI546_0", ".LCPI551_0", Field.Inv.spillLabel]
+  [".LCPI480_0", ".LCPI498_0", ".LCPI540_0", ".LCPI546_0", ".LCPI551_0", Field.Inv.spillLabel,
+    ".LCPI520_0"]
 
 /-- The module's read-only constants (each lookup's 16 bytes, `FROBENIUS`' 6144) are apart from
 the regions `rs`, which the functions write. -/

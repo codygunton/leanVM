@@ -140,7 +140,7 @@ theorem SegFullAt.of_cacheInsert (H : SegHeld σ d sa h s pg pgt ga n gh tb)
   have hF := H.full
   have hA := hF.seg
   have tSeeds := tab 40 h.x.seedCtrl h.x.seeds
-    (fun hm ↦ by simp [blocksBeforeCache, seedBlock, hm, cellTableBlock])
+    (fun hm ↦ by simp [blocksBeforeCache, seedBlock, hm, Args.cellTableBlock])
     (fun hm ↦ by simp [emptyCtrls, hm]) hA.seeds.hdr.ctrlBytes
   have tOver := tab 48 h.x.overCtrl h.x.over
     (fun hm ↦ by simp [blocksBeforeCache, hblk 48 _ _ (by decide) hm])
@@ -177,6 +177,8 @@ theorem SegFullAt.of_cacheInsert (H : SegHeld σ d sa h s pg pgt ga n gh tb)
       parLo := WordAt.of_agree hS.parLo (agS 256 4 (by decide) (by decide))
       counts := WordAt.of_agree hS.counts (agS 260 4 (by decide) (by decide))
       abandoned := WordAt.of_agree hS.abandoned (agS 264 1 (by decide) (by decide)) }
+    seedsGen := GenTableAt.agree hF.seedsGen (fun _ _ ↦ by simp [encSeed, HashTable.u32Bytes])
+      (agS 88 32 (by decide) (by decide)) tSeeds.1 tSeeds.2
     overGen := GenTableAt.agree hF.overGen (fun _ _ ↦ by simp [encOver, HashTable.u32Bytes])
       (agS 120 32 (by decide) (by decide)) tOver.1 tOver.2
     linksGen := GenTableAt.agree hF.linksGen
