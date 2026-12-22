@@ -212,14 +212,14 @@ def chW (n : Nat) : List Write :=
 def alignS : List (Sym × Nat) := alignFactAt 0 648 16 :: (List.range 8).map fun k => alignFactAt 0 (5256 + 48 * k) 16
 
 /-- **Before sample `j`'s `duplex`** (`dIdx j`): RBX the `ProverState`, no challenge waiting (`ground`'s tag
-`0`), challenges `0` to `j - 1` drawn. -/
+`0`), challenges `0` to `j - 1` drawn; the sponge's 240 bytes (region 4) dirty, `duplex` writes them. -/
 def dC (j : Nat) : Cut2 where
   i := dIdx j
   rs := rsB
   regs := [(.rsp, .ptr 0 8), (.rbx, .ptr 4 0)]
   words := keepW ++ ⟨4, 0, 8, .lit 0⟩ :: chW j
   bounds := alignS
-  dirty := dirtyC
+  dirty := dirtyC ++ [(4, 0, 240)]
   labels := labs
   ro := [1, 2, 3]
   born := [5]
@@ -234,12 +234,22 @@ def rC (j : Nat) : Cut2 :=
       (List.range 3).map fun k => ⟨0, 648 + 8 * k, 8, .var (40 + 3 * j + k)⟩
     ret := 1369 }
 
-/-- **The samples' entry** (`.LBB648_164`, 1045): the `ground` as at the start. -/
+/-- **The samples' entry** (`.LBB648_164`, 1045): the `ground` as at the start, the sponge as at the start. -/
 def cE : Cut2 :=
   { dC 0 with
     i := 1045
     regs := [(.rsp, .ptr 0 8)]
     words := keepW ++ groundW
+    dirty := dirtyC
+    ret := 0 }
+
+/-- **After the challenges' copy** (1369): `memcpy` copied the sixteen challenges from `5248(%rsp)` to
+`9888(%rsp)`. -/
+def cA : Cut2 :=
+  { dC 0 with
+    i := 1369
+    regs := [(.rsp, .ptr 0 8)]
+    words := keepW
     ret := 0 }
 
 end
