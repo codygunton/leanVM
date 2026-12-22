@@ -495,6 +495,140 @@ theorem bjoin_post {K0 : Nat} {rt : Runtime} {S Sd : Nat} {tb : Tbl} {A : AGhost
 
 end
 
+/-! ## `drain`'s path -/
+
+section
+variable [Host]
+
+/-- **The table's trampoline's contract** for every layout of its job (`trampoline_spec` of
+`Trace/Drow.lean`, `Trace/Srow.lean`, `Trace/Krow.lean`). -/
+def TblJob (rt : Runtime) (Sd : Nat) (A : AGhost) (tb : Tbl) : Prop :=
+  ∀ L : AppendLayout, Consecutive L.pos L.len →
+    JobSpec rt Sd A.T A.tbs A.off (appendJob tb.kind L.data tb.vt L.n) A.cell (AppendInv tb.kind L)
+      (L.J tb.kind) (fun _ _ ↦ True) (appendEff tb.kind L.chunkPtr L.bytes L.pos L.len L.n) Eq (fun _ ↦ [])
+
+theorem lbl0 {K0 o : Nat} (hcode : Placed code K0) {b : List Directive} (hb : b.IsInfixAt code o)
+    (hne : b ≠ []) {l : Label} (hl : b[0]? = some (.label l)) : Kraken.label! l = Host.addrOf (K0 + o) := by
+  have := (Placed.infix hcode hb hne).label hl
+  rwa [Nat.add_zero] at this
+
+/-- The join's end is the step's start. -/
+theorem Tbl.lJ_addr {K0 : Nat} (hcode : Placed code K0) :
+    ∀ tb : Tbl, Kraken.label! tb.lJ = Host.addrOf (K0 + tb.jOff)
+  | .xor => lbl0 hcode b119_in_code (ne_nil_of_length b119_length (by decide)) rfl
+  | .mul => lbl0 hcode b250_in_code (ne_nil_of_length b250_length (by decide)) rfl
+  | .set => lbl0 hcode b381_in_code (ne_nil_of_length b381_length (by decide)) rfl
+  | .deref => lbl0 hcode b511_in_code (ne_nil_of_length b511_length (by decide)) rfl
+  | .jump => lbl0 hcode b641_in_code (ne_nil_of_length b641_length (by decide)) rfl
+  | .kec => lbl0 hcode b773_in_code (ne_nil_of_length b773_length (by decide)) rfl
+
+omit [Host] in
+/-- The lock's frame word is the frame's. -/
+theorem lockW_low {tb : Tbl} {S : Nat} {F q : BitVec 64} (hF : FrameFit S F) (h : lockW tb F q) : low F S q := by
+  obtain ⟨-, h⟩ := h
+  obtain ⟨j, hj, rfl⟩ := eq_off_of_inRange h
+  have := tb.lockSlot_le
+  exact hF.slot_low (by omega)
+
+/-- **`drain`'s path to the join's end**: from `drain`'s call (`DLink`'s first case), under `drain`'s
+contract and the table's trampoline's, `drain`'s run (`table_drain_rt`) and the join
+(`tbl_after_drain`) reach the join's end, `BJoin` (`bjoin_post`); or a stop. -/
+theorem hjoin_drain (tb : Tbl) {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {S Sw Sd : Nat}
+    {A : AGhost} {m0 : MachineData} (hdr : DrainSpecRaceFree rt Sd A.cell A.off) (hjob : TblJob rt Sd A tb)
+    (hfpK : ∀ t q, (A.g t).FP q → (A.g t).K q)
+    (hzK : ∀ t q, (A.g t).Z q → ∃ t', t.idx ≤ t'.idx ∧ (A.g t').K q)
+    {σd : RtState} {X : BCtx} {L : AppendLayout} {N C : Nat} {dp : BitVec 64} {dC : DataMem}
+    {st : MachineState} (hL : L.data = slot A.F 96) (hLn : L.n = N) (h2 : 2 ≤ A.T)
+    (hc : PCall tb (K0 + tb.pOff) Sd rt σd A.F A.it A.cell N C dp A.p A.wp A.T A.w0 Sw dC st)
+    (h13 : tb.isKec = true → reg st.data .r13 = BitVec.ofNat 64 closedBit)
+    (hpool : PoolAt A.p A.wp A.T dC) (hinv : AppendInv tb.kind L st.data.dmem)
+    (hj : JPre rt S Sd tb A m0 σd X L st.data.dmem) :
+    Eventually (step1 Host.exe) (fun st' ↦ BJoin tb K0 rt S A m0 st' ∨ AtStop st') st := by
+  obtain ⟨m, hmd, hb⟩ := hj.bhyp
+  obtain ⟨-, hXF, -, -⟩ := hj.hX
+  have hF : FrameFit S A.F := hXF ▸ hb.frame
+  obtain ⟨lines, htls, -⟩ := hj.link.scratch h2
+  have hli := hj.lines lines htls
+  have hrsp0 : rspOf st.data = A.F - 8#64 := hc.2.2.1
+  have hst : ∀ q, scratchRet st.data (Sd + drainFrame) q ↔ wakeSt A.F (Sd + drainFrame) q := fun q ↦ by
+    unfold scratchRet wakeSt; rw [hrsp0]
+  have hlowW : ∀ q, wakeSt A.F (Sd + drainFrame) q → low A.F S q := fun q h ↦ wakeSt_low hF hj.sd h
+  have hnLq : ∀ q, PoolMem A.p A.wp A.T m0.dmem q →
+      ¬ ∃ i < A.T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q := fun q hq ⟨i, hi, hl⟩ ↦
+    ((hli i hi).1 q (.inr hl)).2.2.2.2.1 hq
+  refine Eventually.bind (table_drain_rt tb hdr (lines := lines) hj.hc hj.apart (hjob L hj.hc) hL hLn hc hinv
+    htls (fun q hq ↦ ?_) (fun q hq ↦ hj.jStack q ((hst q).mp hq))) fun st1 h1 ↦ ?_
+  · rcases hq with hq | hq
+    · exact ⟨hj.jOwn q hq, hj.got q (.inr (.inl hq)), fun i hi hs ↦ ((hli i hi).1 q hs).1 hq⟩
+    · have hl := hlowW q ((hst q).mp hq)
+      exact ⟨(hj.link.frame q (.inl hl)).1, hj.got q (.inr (.inr (.inl hl))),
+        fun i hi hs ↦ ((hli i hi).1 q hs).2.2.2.1 hl⟩
+  rcases h1 with ⟨hpc1, hrsp1, hpost, σ', lines', hstep⟩ | hstop
+  swap
+  · exact .done _ (.inr hstop)
+  rcases st1 with ⟨m', pc1⟩
+  simp only at hpc1 hrsp1 hpost hstep
+  subst hpc1
+  -- What the join reads, off `drain`'s footprint.
+  have hoffP : ∀ q, (InRange A.p poolBytes q ∨ InRange A.wp (workerBytes * A.T) q ∨ Statics q ∨
+      lockW tb A.F q) → OffRt σd A.T A.tbs A.off lines q ∧ (st.data.dmem.get? q).isSome ∧
+      ∀ i, L.pos 0 ≤ i → i < L.pos L.n → ¬ rowReg tb.kind L.chunkPtr i q := by
+    intro q hq
+    have hrw : ∀ i, L.pos 0 ≤ i → i < L.pos L.n → rowReg tb.kind L.chunkPtr i q →
+        ¬ JKeep (tb.idx + 1) A X q ∧ ¬ PoolMem A.p A.wp A.T m0.dmem q ∧ ¬ low A.F S q :=
+      fun i h0 hi hr ↦ by
+        obtain ⟨a1, a2, a3, -⟩ := hj.rows q ⟨i, h0, hi, hr⟩
+        exact ⟨a1, a2, a3⟩
+    rcases hq with hq | hq | hq | hq
+    · exact ⟨⟨(hj.poolOff q (.inl hq)).1, hj.got q (.inr (.inr (.inr (.inl (.inl hq))))),
+        fun i hi hs ↦ ((hli i hi).1 q hs).2.2.2.2.1 (.inl hq)⟩, (hj.poolOff q (.inl hq)).2.1,
+        fun i h0 hi hr ↦ (hrw i h0 hi hr).2.1 (.inl hq)⟩
+    · exact ⟨⟨(hj.poolOff q (.inr (.inl hq))).1, hj.got q (.inr (.inr (.inr (.inl (.inr (.inl hq)))))),
+        fun i hi hs ↦ ((hli i hi).1 q hs).2.2.2.2.1 (.inr (.inl hq))⟩, (hj.poolOff q (.inr (.inl hq))).2.1,
+        fun i h0 hi hr ↦ (hrw i h0 hi hr).2.1 (.inr (.inl hq))⟩
+    · have hk : JKeep (tb.idx + 1) A X q := .inr (.inr (.inr (.inr (.inr (.inr hq)))))
+      exact ⟨⟨(hj.poolOff q (.inr (.inr hq))).1, hj.got q (.inr (.inr (.inr (.inr hq)))),
+        fun i hi hs ↦ ((hli i hi).1 q hs).2.1 hk⟩, (hj.poolOff q (.inr (.inr hq))).2.1,
+        fun i h0 hi hr ↦ (hrw i h0 hi hr).1 hk⟩
+    · have hl := lockW_low hF hq
+      exact ⟨⟨(hj.link.frame q (.inl hl)).1, hj.got q (.inr (.inr (.inl hl))),
+        fun i hi hs ↦ ((hli i hi).1 q hs).2.2.2.1 hl⟩, hj.frameMapped q (.inl hl),
+        fun i h0 hi hr ↦ (hrw i h0 hi hr).2.2 hl⟩
+  have hfm : Mapped st.data.dmem (A.F - 8#64) 176 := by rw [← hmd, ← hXF]; exact hb.frameMapped
+  refine Eventually.mono (tbl_after_drain tb hcode (K0 := K0) hF hj.sd hpool hc h13
+    ⟨hoffP, fun q hq ↦ (hj.poolOff q hq).2.2, hj.frameP h2, hj.frameG, hj.poolG h2, hj.poolW h2,
+      hj.poolS h2, hfm⟩ hpost hrsp1 hpost.2.2) fun st2 hj2 ↦ .inl ?_
+  obtain ⟨hpc2, hrsp2, hdf2, hk2, hs2, hpool2⟩ := hj2
+  have hmv := RtMove.of_rtStep hstep
+  have hpoolNo : ∀ q, InRange A.p poolBytes q → ¬ σ'.own q := fun q hq ↦
+    hmv.notOwn (hj.poolOff q (.inl hq)).1 (hj.poolOff q (.inl hq)).2.1 (hnLq q (.inl hq))
+  have hrt : RtAt rt σ' st2.data.dmem :=
+    ⟨rt.inv_frame σ' _ _ hstep.1.1 fun q hq ↦ hs2 q fun hp ↦ hpoolNo q hp hq,
+      LiveApart.of_kept hstep.1.2.1 hk2,
+      GotSlots.of_sameOutside hstep.1.2.2 hs2 fun l hl i hi hp ↦
+        hj.got _ (.inr (.inr (.inr (.inl (.inl hp))))) l hl i hi (inRange_self (by omega))⟩
+  have hkd : Kept st.data.dmem st2.data.dmem := fun q hq ↦ hk2 q (hpost.2.1.2 q hq)
+  refine bjoin_post hj hfpK hzK (lines := lines) (fun _ ↦ htls) hmv (fun q h ↦ ⟨h2, h⟩)
+    (fun b h ↦ ⟨h2, h⟩) hrt hrsp2 hdf2 hkd (fun q hq ↦ ?_) (fun _ ↦ hpool2) (fun _ ↦ ?_) rfl
+    (hpc2.trans (Tbl.lJ_addr hcode tb))
+  · have hnp : ¬ InRange A.p poolBytes q := fun h ↦ hq (.inr (.inr (.inr (.inl h))))
+    rw [hs2 q hnp]
+    refine (hpost.1 q fun hd ↦ ?_).2 fun i h0 hi hr ↦ hq (.inl ⟨i, h0, hi, hr⟩)
+    rcases hd with hd | hd | hd
+    · refine hq (.inr (.inl ((hst q).mp ?_)))
+      unfold scratch at hd; unfold scratchRet
+      exact Nat.lt_of_lt_of_le hd (by omega)
+    · rw [hc.2.2.2.1] at hd
+      exact hnp (inRange_shift hd (by decide) (by decide))
+    · rcases hd with hd | hd | hd
+      · exact hq (.inr (.inr (.inr (.inr (.inl hd)))))
+      · exact hq (.inr (.inr (.inr (.inr (.inr (.inl hd))))))
+      · exact hq (.inr (.inr (.inr (.inr (.inr (.inr hd))))))
+  · refine ⟨lines', TlsScratch.keep hstep.2.1 hk2 hs2 fun i hi q hq hp ↦ ?_, fun i hi q hq ↦ hstep.2.2.1 i hi q hq⟩
+    exact ((hli i hi).1 q (.inl hq)).2.2.2.2.1 (.inl hp)
+
+end
+
 end
 
 end ProverX64V3Clmul.Trace.Append
