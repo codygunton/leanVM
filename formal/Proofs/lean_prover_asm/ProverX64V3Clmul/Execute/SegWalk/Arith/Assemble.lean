@@ -76,8 +76,9 @@ variable [Host] {k : Nat} {c : OpCtx} {isXor : Bool} {r : Run} {a b c' : Nat}
 /-- **The handler's contract from its pieces'.** -/
 theorem arith_of_pieces (hC : CellsSpec k c isXor a b c') (hB : BackSpec k c isXor)
     (hR : ReadsSpec k c isXor) (hP : PutSpec k c isXor) (hW : RowSpec k c isXor)
-    (hpre : OpPre c) (hfr : ArithFrame c) (hpcLt : c.pc + 1 < 2 ^ 32) (hfit : CountsFit 3 c.s) (hpc : r.pc = c.pc)
-    (hfp : r.fp = c.fp) :
+    (hpre : OpPre c) (hfr : ArithFrame c) (hpcLt : c.pc + 1 < 2 ^ 32)
+    (hrows : c.s.seg.rows (if isXor then 0 else 1) < 2 ^ 32) (hfit : CountsFit 3 c.s)
+    (hpc : r.pc = c.pc) (hfp : r.fp = c.fp) :
     Spec k c isXor r a b c' := by
   have hstep := arith_step isXor r a b c' c.s
   rw [hfp] at hstep
@@ -107,7 +108,7 @@ theorem arith_of_pieces (hC : CellsSpec k c isXor a b c') (hB : BackSpec k c isX
         · obtain ⟨d4, pc4⟩ := st
           dsimp only at hpc4 hRwP
           subst hpc4
-          refine (hW hpcLt _ _ d4 hRwP).mono fun st h ↦ ?_
+          refine (hW hpre hpcLt hrows _ _ d4 hRwP).mono fun st h ↦ ?_
           rcases h with ⟨hpc5, hN⟩ | hs
           · refine .inl ⟨hpc5, { r with pc := r.pc + 1 }, rowOut isXor
               ((readsOut s1 (c.fp + a) (c.fp + b)).2.2.put (c.fp + c')
