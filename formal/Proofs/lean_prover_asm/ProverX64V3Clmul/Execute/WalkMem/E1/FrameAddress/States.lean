@@ -60,7 +60,7 @@ def s399 : SState :=
 def tagA : Sym := .bin .add .W64 (.reg .rsi) (.reg .r15)
 
 /-- At the tag test (`427`): region `5` the tag byte. -/
-def s427 : SState := handlerS [1] [5] [] [] [(tagA, 5, 0)]
+def s427 : SState := handlerS [1] [5] [(.rbp, .ptr 2 0)] [] [(tagA, 5, 0)]
 
 /-- The probe's slot: the slots' pointer (RSI) plus `16` times the slot (R15). -/
 def slotA : Sym := .bin .add .W64 (.reg .rsi) (.bin .shl .W64 (.reg .r15) (.lit 4))
