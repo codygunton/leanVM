@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Common
 public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Prefix.Err
 public import ProverX64V3Clmul.Execute.WalkMem.Run
+public import ProverX64V3Clmul.Execute.WalkMem.Kit
 
 /-!
 # `walk::<Mem>`'s `Deref` handler (x86-64): the prefix's state between cuts
@@ -72,6 +73,25 @@ theorem PSt.leaf {s : LS} {m m' : MachineData} (h : PSt c s0 L m0 o3 mode s m)
     h.on.slot_kept hwf hm hw (by simp) (by decide) (by decide) h1 h.count, h.same,
     h.on.slot_kept hwf hm hw (by simp) (by decide) (by decide) h2 h.o3,
     h.on.slot_kept hwf hm hw (by simp) (by decide) (by decide) h3 h.modeByte⟩
+
+/-- **A leaf that writes nothing**, in any well-formed environment (read-only extra regions), keeps
+`PSt`; memory as before. -/
+theorem PSt.quiet {s : LS} {m m' : MachineData} (h : PSt c s0 L m0 o3 mode s m)
+    {ex : List Region} {ro : List Nat} {ret : BitVec 64} (hwf : (c.env m ex ro ret).WFRo)
+    {S : SState} (hm : Match (c.env m ex ro ret) S m') (hmem : S.mem = [])
+    (hrsp : S.reg .rsp = some (.ptr 0 8)) : PSt c s0 L m0 o3 mode s m' ∧ m'.dmem = m.dmem := by
+  have hd : m'.dmem = m.dmem := hm.dmem_eq_ro hwf hmem
+  have hb0 : (c.env m ex ro ret).regions[0]? = some (c.R - 8#64, frameBytes) := rfl
+  have hr : rspOf m' = rspOf m := by
+    show m'.regs.get64 .rsp = _
+    rw [hm.regs .rsp _ hrsp, h.on.rsp]
+    exact (eval_ptr hb0 8).trans (BitVec.sub_add_cancel _ _)
+  have hstep : Step c s s [] m m' :=
+    Step.of_fixed h.on (fun p hp ↦ by rw [hd]; exact hp) (W := fun _ ↦ False)
+      (fun p _ ↦ by rw [hd]) (fun _ hp ↦ hp.elim)
+  exact ⟨⟨h.on0, h.iter0, h.on.congr hd hr hm.df, Step.trans h.on0 h.on h.step hstep,
+    fun p hp ↦ by rw [hd]; exact h.keeps p hp, hd ▸ h.count, h.same, hd ▸ h.o3,
+    hd ▸ h.modeByte⟩, hd⟩
 
 /-- **A leaf that writes nothing** keeps `PSt`. -/
 theorem PSt.noWrite {s : LS} {m m' : MachineData} (h : PSt c s0 L m0 o3 mode s m)
