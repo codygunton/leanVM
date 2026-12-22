@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.SortSpecs
-public import Bridge.ProverAsm.Statement.Runtime.Libc
+public import ProverX64V3Clmul.Runtime.Common
 
 /-!
 # The induction over `quicksort` and `drift::sort`
@@ -61,6 +61,18 @@ structure SortSteps [Host] (rt : Runtime) : Prop where
 section
 variable [Host] {rt : Runtime}
 
+/-- **`memcpy` with more stack**: its contract with `S'` bytes of scratch gives the one with
+`S ≥ S'`, which asks for more stack and lets it write more. -/
+theorem MemcpySpec.mono {S S' : Nat} (h : MemcpySpec S') (hle : S' ≤ S) : MemcpySpec S :=
+  fun m ⟨hpre, hst, hdf⟩ =>
+    (h m ⟨hpre, ProverX64V3Clmul.Runtime.StackOk.mono hst hle, hdf⟩).mono
+      fun _ ⟨hpc, hr, ⟨⟨d, hq, hso⟩, hk⟩, hdf'⟩ =>
+        ⟨hpc, hr, ⟨⟨d, hq, fun p hp => hso p fun hs => hp (by
+          have := hst.1
+          unfold scratch InRange at hs ⊢
+          simp only [BitVec.toNat_sub, BitVec.toNat_ofNat] at hs ⊢
+          omega)⟩, hk⟩, hdf'⟩
+
 /-- A slice's length is below `2^64`: it is RSI's. -/
 theorem quicksortSpec_of_le {S L : Nat} (h : QuicksortSpecLe rt S L (2 ^ 64)) :
     QuicksortSpec rt S L := fun σ sizes xs e c sp m hpre =>
@@ -75,19 +87,19 @@ theorem SortSteps.eagerSpec (h : SortSteps rt) {S : Nat} (hS : 1016 ≤ S) : Dri
   h.eager 200 (by omega) (h.small le_rfl)
 
 /-- **`quicksort` for limits at most `L`**, with `1408 + 128 L` bytes of stack, given `memcpy` with
-at least `1280`: induction on `L`. -/
-theorem SortSteps.quick (h : SortSteps rt) (hcpy : ∀ S, 1280 ≤ S → MemcpySpec S) :
+`1280`: induction on `L`. -/
+theorem SortSteps.quick (h : SortSteps rt) (hcpy : MemcpySpec 1280) :
     ∀ L S, 1408 + 128 * L ≤ S → QuicksortSpecLe rt S L (2 ^ 64)
   | 0, _, hS => h.qs 0 1016 (by omega) (fun h _ => absurd h (by omega))
-      fun _ => ⟨by omega, h.eagerSpec le_rfl, hcpy _ (by omega)⟩
+      fun _ => ⟨by omega, h.eagerSpec le_rfl, MemcpySpec.mono hcpy (by omega)⟩
   | L + 1, S, hS => h.qs (S - 128) 1016 (by omega)
       (fun _ _ => ⟨by omega, by omega, h.quick hcpy L (S - 128) (by omega)⟩)
-      fun _ => ⟨by omega, h.eagerSpec le_rfl, hcpy _ (by omega)⟩
+      fun _ => ⟨by omega, h.eagerSpec le_rfl, MemcpySpec.mono hcpy (by omega)⟩
 
-/-- **The sorts' contracts**, given `memcpy`'s with at least `1280` bytes of stack: `quicksort` for
+/-- **The sorts' contracts**, given `memcpy`'s with `1280` bytes of stack: `quicksort` for
 limits at most `L` with `1408 + 128 L` bytes of stack, eager `drift::sort` with `1016`, lazy
 `drift::sort` with `18352`. -/
-theorem sorts_spec (h : SortSteps rt) (hcpy : ∀ S, 1280 ≤ S → MemcpySpec S) :
+theorem sorts_spec (h : SortSteps rt) (hcpy : MemcpySpec 1280) :
     (∀ L S, 1408 + 128 * L ≤ S → QuicksortSpec rt S L) ∧ (∀ S, 1016 ≤ S → DriftSortSpec rt S true) ∧
       ∀ S, 18352 ≤ S → DriftSortSpec rt S false :=
   ⟨fun L S hS => quicksortSpec_of_le (h.quick hcpy L S hS), fun _ => h.eagerSpec,
