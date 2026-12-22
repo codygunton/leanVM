@@ -66,6 +66,8 @@ set_option Elab.async false
 
 sym_walk wTop := run ExecuteMem.code jt [] 249 topS
 
+@[expose] public section
+
 /-- The body's write ranges: the hint at slot `96`, the index at slot `448` (frame offsets `104`,
 `456`), the hint's name in the `Mem` (`744`, `752`). -/
 def topLim : List (Nat × Nat × Nat) := [(0, 104, 112), (0, 456, 464), (2, 744, 760)]
@@ -73,8 +75,6 @@ def topLim : List (Nat × Nat × Nat) := [(0, 104, 112), (0, 456, 464), (2, 744,
 /-- The jump's target: the jump table's base plus its entry at the tag. -/
 def topJmp : Sym :=
   .bin .add .W64 (.label (jtLabel 0)) (.un (.sext .W32) .W64 (.loadx 9 0 (.bin .mul .W64 (.load 5 0 4) (.lit 4)) 4))
-
-public section
 
 /-- The hint's name's length, from the lengths' table by the tag. -/
 def topNameLen : Sym := .un (.zext .W8) .W32 (.loadx 7 0 (.load 5 0 4) 1)
@@ -213,7 +213,7 @@ theorem top_step (hpl : Placed ExecuteMem.code k) {s0 : LS} {i : Nat} {st : Mach
   have hreadsOff : ∀ {b : BitVec 64} {n : Nat}, NoWrap b n → 0 < n →
       (∀ j < n, c.K.reads (b + BitVec.ofNat 64 j)) → ∀ r ∈ c.fixedRegs, Apart b n r.1 r.2 :=
     fun hnw hn hr r hrm ↦ apart_of_forall hnw (hon.fixed_noWrap hrm) hn
-      (by simp [Ctx.fixedRegs] at hrm; rcases hrm with rfl | rfl | rfl | rfl | rfl <;> decide)
+      (c.fixedRegs_pos r hrm)
       fun j hj hin ↦ hon.held.reads _ ⟨r, List.mem_append_left _ hrm, hin⟩ (hr j hj)
   have hroOff : ∀ q ∈ roData, ∀ r ∈ c.fixedRegs, Apart q.1 q.2 r.1 r.2 := fun q hq r hr ↦
     KeccakGkr.apart_symm (hon.held.ro r (List.mem_append_left _ hr) q hq)
@@ -254,8 +254,8 @@ theorem top_step (hpl : Placed ExecuteMem.code k) {s0 : LS} {i : Nat} {st : Mach
       env.load 0 (o + 8) 8 = BitVec.ofNat 64 v :=
     fun {o _} hw ↦ load_of_wordAt hb0 (by rw [hsl o]; exact hw)
   have hTag : env.load 5 0 4 = BitVec.ofNat 64 (hintTag h) :=
-    load_of_wordAt hb5 (by simpa using htag)
-  have hSid : env.load 6 0 4 = BitVec.ofNat 64 sid := load_of_wordAt hb6 (by simpa using hsid)
+    load_of_wordAt (o := 0) hb5 (by rw [BitVec.ofNat_zero, BitVec.add_zero]; exact htag)
+  have hSid : env.load 6 0 4 = BitVec.ofNat 64 sid := load_of_wordAt (o := 0) hb6 (by rw [BitVec.ofNat_zero, BitVec.add_zero]; exact hsid)
   have hHintA : topHintA.eval env = hp + BitVec.ofNat 64 (40 * i) := by
     show BinOp.apply .add .W64 (env.load 0 (744 + 8) 8)
       (BinOp.apply .mul .W64 (BinOp.apply .add .W64 (st.data.regs.get64 .rdx)
@@ -269,6 +269,8 @@ theorem top_step (hpl : Placed ExecuteMem.code k) {s0 : LS} {i : Nat} {st : Mach
     rw [hslot w968, show st.data.regs.get64 .rdx = reg st.data .rdx from rfl, hrdx]
     simp only [BinOp.apply, low_W64, ext_W64, BitVec.ofNat_toNat, BitVec.setWidth_eq]
     rw [mul4]
+  have hptr2 : (Sym.ptr 2 0).eval env = c.ma := by
+    simpa using eval_ptr (c.env_base_fixed st.data ex topRo 0 (j := 2) rfl) 0
   have hm : Match env topS st.data := by
     refine hon.handler_match (fun l hl ↦ ?_) (fun q hq ↦ ?_) (fun q hq ↦ ?_) (fun w hw ↦ by cases hw)
       (fun q hq ↦ ?_)
@@ -285,8 +287,7 @@ theorem top_step (hpl : Placed ExecuteMem.code k) {s0 : LS} {i : Nat} {st : Mach
     · simp only [List.mem_singleton] at hq
       subst hq
       show reg st.data .rbp = (Sym.ptr 2 0).eval env
-      rw [hrbp, eval_ptr (c.env_base_fixed st.data ex topRo 0 (j := 2) rfl) 0]
-      simp
+      rw [hrbp, hptr2]
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
       rcases hq with rfl | rfl
       · show topHintA.eval env = env.base 5 + BitVec.ofInt 64 0
@@ -294,7 +295,7 @@ theorem top_step (hpl : Placed ExecuteMem.code k) {s0 : LS} {i : Nat} {st : Mach
       · show topSidA.eval env = env.base 6 + BitVec.ofInt 64 0
         rw [hSidA, hb6]; simp
   obtain ⟨hmem, hr14, hrbx, hrax, hrbp', hrsp⟩ := top_leaf
-  refine walk_then hpl wTop hwf ⟨trivial, trivial⟩ hpc hm ⟨fun st' ⟨hm', -, hpc'⟩ ↦ ?_, trivial⟩
+  refine walk_then hpl wTop hwf ⟨trivial, trivial⟩ hpc hm ⟨fun st' ⟨hm', _, hpc'⟩ ↦ ?_, trivial⟩
   obtain ⟨hon', hkeep, hstep⟩ := hon.leaf hwf hm' hrsp top_lim.1 top_lim.2
   have hnwF := hon.frame_noWrap
   have hr0 : env.regions[0]? = some (c.R - 8#64, frameBytes) :=
@@ -371,7 +372,7 @@ theorem top_step (hpl : Placed ExecuteMem.code k) {s0 : LS} {i : Nat} {st : Mach
         apply BitVec.eq_of_toNat_eq
         simp only [low, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_ofNat]
         have := v.isLt
-        rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt this]
+        omega
       rw [this, ext_W64]
     show BinOp.apply .add .W64 (Kraken.Labels.label! (jtLabel 0)).toBitVec
       (UnOp.apply (.sext .W32) .W64 (env.load 9 (0 + ((Sym.bin .mul .W64 (.load 5 0 4) (.lit 4)).eval env).toNat) 4)) = _
@@ -388,7 +389,7 @@ theorem top_step (hpl : Placed ExecuteMem.code k) {s0 : LS} {i : Nat} {st : Mach
   · rw [hreg hrbx, show (Sym.load 6 0 4).eval env = env.load 6 0 4 from rfl, hSid,
       BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by have := lt_of_wordAt hsid; omega)]
   · have := lt_of_wordAt hsid; omega
-  · rw [hreg hrbp', eval_ptr hr2 0]; simp
+  · rw [hreg hrbp', hptr2]
   · rw [hreg hrax, show (Sym.load 5 0 4).eval env = env.load 5 0 4 from rfl, hTag,
       BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   · rw [hpc']

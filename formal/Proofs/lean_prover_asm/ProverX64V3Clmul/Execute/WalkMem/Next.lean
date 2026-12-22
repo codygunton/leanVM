@@ -92,12 +92,11 @@ theorem next_step (hpl : Placed ExecuteMem.code k) {s0 : LS} {i : Nat} {st : Mac
     obtain ⟨hon', hkeep, hstep⟩ := hon.leaf hwf hm' hrsp next_lim.1 next_lim.2
     refine ⟨hon', hit.keep hkeep, HintLoop.keep ⟨w448, w1016, w744, w968⟩ hkeep,
       acc.step hon hstep, ?_, ?_⟩
-    · rw [show reg st'.data .rbp = _ from hm'.regs _ _ hrbp,
-        eval_ptr (c.env_base_fixed st.data [] [] 0 (j := 2) rfl) 0]
-      simp
+    · rw [show reg st'.data .rbp = _ from hm'.regs _ _ hrbp]
+      simpa using eval_ptr (c.env_base_fixed st.data [] [] 0 (j := 2) rfl) 0
     · rw [show reg st'.data .rdx = _ from hm'.regs _ _ hrdx, hI]
   refine walk_then hpl next_leaves hwf ⟨trivial, trivial, trivial⟩ hpc hm
-    ⟨fun st' ⟨hm', ⟨hc, -⟩, hpc'⟩ ↦ ?_, fun st' ⟨hm', ⟨hc, -⟩, hpc'⟩ ↦ ?_, trivial⟩
+    ⟨fun st' ⟨hm', ⟨hc, _⟩, hpc'⟩ ↦ ?_, fun st' ⟨hm', ⟨hc, _⟩, hpc'⟩ ↦ ?_, trivial⟩
   · -- the last hint: the dispatch
     have he : i + 1 = l.hints.length := of_decide_eq_true (hC.symm.trans hc)
     obtain ⟨hon', hit', -, acc', hrbp', -⟩ := common hm'
