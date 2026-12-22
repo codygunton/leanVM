@@ -150,9 +150,10 @@ theorem post_of_k (hF : HeapModelFacts) {σ : RtState} {mm : Mem GPow} {h : GPow
   refine ⟨by rw [hg]; exact hrun, ?_⟩
   rw [hb]
   revert hres
-  cases (mm.g.log (kOf x)).1 with
-  | some kk => exact fun hres ↦ ResOut_some.1 hres
-  | none => exact fun hres ↦ ResOut_none.1 hres
+  generalize mm.g.log (kOf x) = r
+  rcases r with ⟨_ | kk, g'⟩
+  · exact fun hres ↦ ResOut_none.1 hres
+  · exact fun hres ↦ ResOut_some.1 hres
 
 omit [Host] in
 /-- **The precondition from the walk's representation**: the `Mem` as `SegRun.MemAt` keeps it (the

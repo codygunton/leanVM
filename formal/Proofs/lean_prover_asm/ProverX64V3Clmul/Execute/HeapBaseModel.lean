@@ -17,13 +17,22 @@ open ProverAsm.Model.Execute (Mem Fault heapBase inK)
 
 @[expose] public section
 
-/-- The table after `heap_base` on the `in_k` result `e`: `GPow::log`'s on a word in `K`, else `g`. -/
-def gAfter (g : GPow) : Except Fault LeanVM.Parameters.K → GPow
-  | .ok y => (g.log y).2
+/-- The table after `heap_base` on the `in_k` result `e`, `L` the logarithm: `L`'s on a word in `K`,
+else `g`. (`L` a parameter, so that no equation about it unfolds `GPow.log`.) -/
+def gAfter (L : LeanVM.Parameters.K → Option Nat × GPow) (g : GPow) :
+    Except Fault LeanVM.Parameters.K → GPow
+  | .ok y => (L y).2
   | .error _ => g
 
 /-- The `GPow` after `heap_base` on cell `c`: `GPow::log`'s on a word in `K`, else unchanged. -/
-def heapG (mm : Mem GPow) (c : Nat) : GPow := gAfter mm.g (inK (mm.word c))
+def heapG (mm : Mem GPow) (c : Nat) : GPow := gAfter mm.g.log mm.g (inK (mm.word c))
+
+/-- `g_log_or`'s result from the logarithm's `r`: `Ok` of the exponent and the `Mem` with `r`'s table,
+or the fault `f`. -/
+def okOr (mm : Mem GPow) (r : Option Nat × GPow) (f : Fault) : Except Fault (Nat × Mem GPow) :=
+  match r.1 with
+  | some k => .ok (k, { mm with g := r.2 })
+  | none => .error f
 
 /-- **The model's `heap_base` on the `in_k` result**, stated for the main theorem: on a word `y` in
 `K` the table is `GPow::log`'s and the result its exponent or `NotAGPower`; on a fault `f` the table
@@ -32,9 +41,7 @@ the forms tried so far.) -/
 def HeapModelFacts : Prop :=
   ∀ (mm : Mem GPow) (c : Nat),
     (∀ y, inK (mm.word c) = .ok y → heapG mm c = (mm.g.log y).2 ∧
-      heapBase mm c = match (mm.g.log y).1 with
-        | some k => .ok (k, { mm with g := (mm.g.log y).2 })
-        | none => .error (.notAGPower y)) ∧
+      heapBase mm c = okOr mm (mm.g.log y) (.notAGPower y)) ∧
     ∀ f, inK (mm.word c) = .error f → heapG mm c = mm.g ∧ heapBase mm c = .error f
 
 end
@@ -51,9 +58,10 @@ theorem heapBase_ok (hF : HeapModelFacts) {mm mm' : Mem GPow} {c k : Nat}
     rw [hb] at h
     rw [hg]
     revert h
-    cases (mm.g.log y).1 with
-    | none => intro h; cases h
-    | some k' => intro h; cases h; rfl
+    generalize mm.g.log y = r
+    rcases r with ⟨_ | k', g'⟩
+    · intro h; cases h
+    · intro h; cases h; rfl
 
 theorem word_of_lt {mm : Mem GPow} {c : Nat} (hc : c < mm.used) : mm.word c = (mm.cells c).word := by
   unfold Mem.word Mem.covered; simp only [hc, ↓reduceIte]
