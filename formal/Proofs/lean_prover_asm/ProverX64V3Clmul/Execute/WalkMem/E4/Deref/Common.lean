@@ -99,17 +99,20 @@ def PrefixOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
 /-- **The modes**: from the dispatch, the bumps with the mode's write done, its error, or a stop. -/
 def ModesOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
   ∀ k, Placed ExecuteMem.code k → ∀ (c : Ctx) s0 L o1 o2 o3 mode m0 a2 s m, c.K = K → c.rt = rt →
-    c.S = S → AtMode c s0 L m0 o1 o2 o3 mode a2 s m →
+    c.S = S → On c s0 L m0 → AtMode c s0 L m0 o1 o2 o3 mode a2 s m →
     Eventually (step1 Host.exe) (fun st ↦
       (st.pc = Host.addrOf (k + 5262) ∧ ∃ s', AtTail c s0 L m0 o1 a2 (s0.r.fp + o3) s' st.data ∧
         derefMode s.mem s0.r a2 (s0.r.fp + o3) mode = .ok s'.mem) ∨
       ModeErr c k s0 L m0 mode a2 (s0.r.fp + o3) s.mem st ∨ AtStop st)
       ⟨m, Host.addrOf (k + 4854)⟩
 
-/-- **The tail**: from the bumps, the back edge with the row `e` pushed, or a stop. -/
+/-- **The tail**: from the bumps, the back edge with the step's row pushed, or a stop; `a2` the row's
+second cell (`derefTarget`), `a3` its third, the program's instruction a `DEREF` (`OpIns`). -/
 def TailOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
   ∀ k, Placed ExecuteMem.code k → ∀ (c : Ctx) s0 L o1 o2 o3 mode m0 a2 a3 s m, c.K = K →
-    c.rt = rt → c.S = S → AtTail c s0 L m0 o1 a2 a3 s m →
+    c.rt = rt → c.S = S → On c s0 L m0 → AtTail c s0 L m0 o1 a2 a3 s m →
+    ProverAsm.Model.Execute.derefTarget s0.mem (a1Of s0 o1) o2 = a2 → a3 = s0.r.fp + o3 →
+    OpIns (.deref o1 o2 o3 mode) (ProverAsm.Model.Trace.insAt c.prog s0.r.pc) →
     Eventually (step1 Host.exe) (fun st ↦
       TailPost c k s0 L m0 (emitOf c.prog s0.mem s0.r (.deref o1 o2 o3 mode)) a2 a3 s st ∨ AtStop st)
       ⟨m, Host.addrOf (k + 5262)⟩

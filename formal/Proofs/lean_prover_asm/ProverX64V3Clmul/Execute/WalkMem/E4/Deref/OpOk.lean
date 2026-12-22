@@ -68,7 +68,7 @@ theorem opOk_deref {K : MemWalkKit} {rt : Runtime} {S : Nat} (hB : PrefixOk K rt
     exact .inr hstop
   dsimp only at hpc1
   subst hpc1
-  refine (hCD k hp c s L o1 o2 o3 mode m a2 s1 d1 hK hrt hS hA).bind ?_
+  refine (hCD k hp c s L o1 o2 o3 mode m a2 s1 d1 hK hrt hS hpre.on hA).bind ?_
   rintro ⟨d2, pc2⟩ (⟨hpc2, s2, hT, hmode⟩ | hmerr | hstop)
   rotate_left
   · obtain ⟨hkeep, hpc, s', eb, f, hon, hstep, herrAt, hnew, hm⟩ := hmerr
@@ -81,7 +81,10 @@ theorem opOk_deref {K : MemWalkKit} {rt : Runtime} {S : Nat} (hB : PrefixOk K rt
     exact .inr hstop
   dsimp only at hpc2
   subst hpc2
-  refine (hE k hp c s L o1 o2 o3 mode m a2 _ s2 d2 hK hrt hS hT).mono ?_
+  have htgt : ProverAsm.Model.Execute.derefTarget s.mem (a1Of s o1) o2 = a2 := by
+    obtain ⟨pAddr, hp', hq⟩ := hA.log
+    exact derefTarget_eq hp' hq
+  refine (hE k hp c s L o1 o2 o3 mode m a2 _ s2 d2 hK hrt hS hpre.on hT htgt rfl hpre.ins).mono ?_
   rintro st (⟨hpc3, hkeep, s', hon, hstep, hmem, hr, hks, hes, hrdi, h1232⟩ | hstop)
   swap
   · unfold OpPost
