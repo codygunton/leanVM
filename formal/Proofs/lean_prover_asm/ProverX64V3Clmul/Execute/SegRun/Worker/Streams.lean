@@ -200,6 +200,55 @@ theorem Own1.leaf (he : c.Entry) {g g' : Nat → BitVec 64} {cc : Nat} {cb sb : 
         (k 142 (by decide)).trans h.seg.parLo⟩
       ns := (k 128 (by decide)).trans h.ns }
 
+
+end
+
+section
+variable {T : Type} {c : Call T} [Host] {k : Nat}
+
+/-- **A frame word a cut knows**: its bytes at the cut's state. -/
+theorem known_frame {B : Cut2} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hB : At2 k c.m0 frameSize c.Out H B P g st) (hrs : B.rs.take 1 = [(17, frameSize + 8)])
+    {o j : Nat} (hw : (⟨0, o, 8, .var j⟩ : Write) ∈ B.words) {i : Nat} (hi : i < 8) :
+    st.data.dmem.get? (c.fr.base + BitVec.ofNat 64 (o + i)) = some (Sym.byteOf (g j) i) := by
+  have := hB.m.known _ hw i hi
+  rwa [Env.base_eq (region0 hrs hB)] at this
+
+/-- The seeds' table's header words: `ctrl` (ghost 61), the mask (62), `growth_left` (102),
+`items` (103), at frame 192. -/
+def hdrWords : List Write :=
+  [⟨0, 192, 8, .var 61⟩, ⟨0, 200, 8, .var 62⟩, ⟨0, 208, 8, .var 102⟩, ⟨0, 216, 8, .var 103⟩]
+
+/-- **The seeds' table's header's bytes are unchanged** between two cuts that know its words with
+the same ghosts. -/
+theorem hdr_same {A B : Cut2} {H H' : (Nat → BitVec 64) → BitVec 64 → Prop}
+    {P P' : (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64}
+    {st st' : MachineState} (hA : At2 k c.m0 frameSize c.Out H A P g st)
+    (hB : At2 k c.m0 frameSize c.Out H' B P' g' st')
+    (hA0 : A.rs.take 1 = [(17, frameSize + 8)]) (hB0 : B.rs.take 1 = [(17, frameSize + 8)])
+    (hwA : ∀ w ∈ hdrWords, w ∈ A.words) (hwB : ∀ w ∈ hdrWords, w ∈ B.words)
+    (hg : ∀ j ∈ [61, 62, 102, 103], g' j = g j) :
+    ∀ i < 32, st'.data.dmem.get? (c.seedsA + BitVec.ofNat 64 i) =
+      st.data.dmem.get? (c.seedsA + BitVec.ofNat 64 i) := by
+  intro i hi
+  have e : ∀ q : Nat, q < 4 → ∀ r < 8, i = 8 * q + r →
+      ∀ j, (⟨0, 192 + 8 * q, 8, .var j⟩ : Write) ∈ hdrWords → g' j = g j →
+        st'.data.dmem.get? (c.seedsA + BitVec.ofNat 64 i) =
+          st.data.dmem.get? (c.seedsA + BitVec.ofNat 64 i) := by
+    intro q _ r hr hi' j hw hj
+    have a : c.seedsA + BitVec.ofNat 64 i = c.fr.base + BitVec.ofNat 64 (192 + 8 * q + r) := by
+      rw [show c.seedsA = c.fr.base + BitVec.ofNat 64 192 from rfl, addr_add, hi', Nat.add_assoc]
+    rw [a, known_frame hB hB0 (hwB _ hw) hr, known_frame hA hA0 (hwA _ hw) hr, hj]
+  obtain ⟨q, r, hr, rfl⟩ : ∃ q r, r < 8 ∧ i = 8 * q + r := ⟨i / 8, i % 8, Nat.mod_lt _ (by decide),
+    (Nat.div_add_mod i 8).symm⟩
+  have hq : q < 4 := by omega
+  rcases (show q = 0 ∨ q = 1 ∨ q = 2 ∨ q = 3 by omega) with rfl | rfl | rfl | rfl
+  · exact e 0 hq r hr rfl 61 (by simp [hdrWords]) (hg 61 (by simp))
+  · exact e 1 hq r hr rfl 62 (by simp [hdrWords]) (hg 62 (by simp))
+  · exact e 2 hq r hr rfl 102 (by simp [hdrWords]) (hg 102 (by simp))
+  · exact e 3 hq r hr rfl 103 (by simp [hdrWords]) (hg 103 (by simp))
+
 end
 
 end ProverX64V3Clmul.Execute.SegRun.Worker
