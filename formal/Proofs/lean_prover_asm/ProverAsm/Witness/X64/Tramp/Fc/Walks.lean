@@ -3,6 +3,7 @@ module
 public import ProverAsm.Witness.X64.Tramp.Fc.Cuts
 public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.EdgeFast
+public import Elf.X64.Sym.Div
 public meta import ProverAsm.Witness.X64.Tramp.Fc.Cuts
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.WitnessWitnessClosure0
@@ -202,6 +203,39 @@ def afterDiv (S : SState) : SState :=
 
 sym_walk wDiv64 := run code (jumpTable code) cuts 864 (afterDiv w853.S2)
 sym_walk wDiv32 := run code (jumpTable code) cuts 871 (afterDiv w853.S1)
+
+/-! A round's end's divisions: the dividend, the divisor and the high half at each, the
+directives; after each, the edges to the next round and to the frees, and the `lanes` call. -/
+
+theorem w853_div : w853.S1.reg .rax = some (.un .trunc .W32 (.var 38)) ∧
+    w853.S1.reg .rcx = some (.var 37) ∧ w853.S1.reg .rdx = some (.lit 0) ∧
+    w853.S2.reg .rax = some (.var 38) ∧ w853.S2.reg .rcx = some (.var 37) ∧
+    w853.S2.reg .rdx = some (.lit 0) := by decide +kernel
+theorem code_863 : code[863]? = some (divDir .W64 .rcx) := by decide +kernel
+theorem code_870 : code[870]? = some (divDir .W32 .rcx) := by decide +kernel
+
+theorem wDiv64_chk : writesWithin wDiv64.S0 [(4, 104, 112), (4, 200, 208)] = true ∧
+    edgeOkF 18 [] c853 c27 9 wDiv64.S0 [(4, 104, 112), (4, 200, 208)] = true ∧
+    edgeOkF 18 σNext c853 c725 9 wDiv64.S0 [(4, 104, 112), (4, 200, 208)] = true ∧
+    (c853.dirty ++ [(4, 104, 112), (4, 200, 208)]).all (covered [] [] c853 c27) = true ∧
+    (c853.dirty ++ [(4, 104, 112), (4, 200, 208)]).all (covered σNext [] c853 c725) = true := by
+  decide +kernel
+theorem wDiv64_call : writesWithin wDiv64.S1 [(4, 0, 8)] = true ∧
+    callOk2 [] [] [] c853 c879 9 wDiv64.S1 [(4, 0, 8)] [] [] = true ∧
+    (c853.dirty ++ [(4, 0, 8)] ++ []).all (covered [] (exOf [] []) c853 c879) = true ∧
+    wDiv64.S1.reg .rsp = some (.ptr 4 0) ∧ wDiv64.S1.reg .rdi = some (.var 33) := by
+  decide +kernel
+theorem wDiv32_chk : writesWithin wDiv32.S0 [(4, 104, 112), (4, 200, 208)] = true ∧
+    edgeOkF 18 [] c853 c27 9 wDiv32.S0 [(4, 104, 112), (4, 200, 208)] = true ∧
+    edgeOkF 18 σNext c853 c725 9 wDiv32.S0 [(4, 104, 112), (4, 200, 208)] = true ∧
+    (c853.dirty ++ [(4, 104, 112), (4, 200, 208)]).all (covered [] [] c853 c27) = true ∧
+    (c853.dirty ++ [(4, 104, 112), (4, 200, 208)]).all (covered σNext [] c853 c725) = true := by
+  decide +kernel
+theorem wDiv32_call : writesWithin wDiv32.S1 [(4, 0, 8)] = true ∧
+    callOk2 [] [] [] c853 c879 9 wDiv32.S1 [(4, 0, 8)] [] [] = true ∧
+    (c853.dirty ++ [(4, 0, 8)] ++ []).all (covered [] (exOf [] []) c853 c879) = true ∧
+    wDiv32.S1.reg .rsp = some (.ptr 4 0) ∧ wDiv32.S1.reg .rdi = some (.var 33) := by
+  decide +kernel
 
 end
 

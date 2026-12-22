@@ -339,11 +339,13 @@ theorem Ok.extNotFixed (hx : Ok x) {p : BitVec 64} (hp : InRange x.ext (extBytes
   · exact hx.wordsExt q hq i hi hp
   · exact (hx.extOff _ hp).2.2.1 l hl i hi (Tramp.inRange_one.mpr rfl)
 
-/-- A word's value reads only ghosts below `n`, literals and labels. -/
+/-- A word's value reads only ghosts below `n`, literals and labels, through operations. -/
 def pureLt (n : Nat) : Sym → Bool
   | .var j => decide (j < n)
   | .lit _ => true
   | .label _ => true
+  | .bin _ _ a b => pureLt n a && pureLt n b
+  | .un _ _ a => pureLt n a
   | _ => false
 
 theorem eval_pureLt {n : Nat} {E E' : Env} (hv : ∀ j < n, E.vars j = E'.vars j) :
@@ -351,6 +353,12 @@ theorem eval_pureLt {n : Nat} {E E' : Env} (hv : ∀ j < n, E.vars j = E'.vars j
   | .var j, h => by simp only [pureLt, decide_eq_true_eq] at h; simp only [Sym.eval, hv j h]
   | .lit _, _ => rfl
   | .label _, _ => rfl
+  | .bin _ _ a b, h => by
+    simp only [pureLt, Bool.and_eq_true] at h
+    simp only [Sym.eval, eval_pureLt hv a h.1, eval_pureLt hv b h.2]
+  | .un _ _ a, h => by
+    simp only [pureLt] at h
+    simp only [Sym.eval, eval_pureLt hv a h]
 
 /-- **A piece between two cuts from the gather on**, by its contract: the piece writes only the
 outer memory, what was not data memory, the heap part's bytes in the extent, or ranges `L` of the
