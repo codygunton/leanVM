@@ -292,11 +292,13 @@ theorem append_spec (hcode : Placed code K0)
     fun st8 ⟨h1, h2, h4, h5, hmem, σ', hfr, hlive⟩ ↦ .inl ⟨h1, h2, ?_⟩
   obtain ⟨hkd, hsc, hsm, hos, hlk⟩ :=
     run_step hpre hXF hb7 hl7 (fun q h ↦ (hW7 q h).2.2) hWm7 hFr7 hfr hlive
-  have hfresh : ∀ q, A.Fresh m0 q → A.σ0.own q ∨ (m0.dmem.get? q).isNone ∨ AppW A m0 q := by
-    rintro q (h | h | ⟨h2, i, hi, h⟩)
+  have hfresh : ∀ q, A.FreshN (Tbl.kec.idx + 1) m0 q →
+      A.σ0.own q ∨ (m0.dmem.get? q).isNone ∨ AppW A m0 q := by
+    rintro q ((h | h | ⟨h2, i, hi, h⟩) | ⟨t, -, h⟩)
     · exact .inl h
     · exact .inr (.inl h)
     · exact .inr (.inr (.inr (.inr ⟨h2, i, hi, .inr h⟩)))
+    · exact .inr (.inr (.inl ⟨t, .inr (.inl h)⟩))
   have hlines : ∃ lines', 2 ≤ A.T → TlsScratch σ' A.T A.tbs A.off lines' st8.data.dmem := by
     by_cases h2 : 2 ≤ A.T
     · obtain ⟨lines, hts, -⟩ := hsc h2

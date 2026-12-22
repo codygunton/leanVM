@@ -147,8 +147,8 @@ theorem prologue_spec {K0 : Nat} (hcode : Placed code K0) {m : MachineData}
     (h : ProHyp rt S σ F sf Q start K Z B m) {st : MachineState} (hst : st.data = m)
     (hpc : st.pc = Host.addrOf (K0 + Tbl.xor.tOff + 0)) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (TOut .xor (K0 + Tbl.xor.tOff) rt S m F K Z B Q start (ProHyp.tls0 F m) sf 0 st' ∨
-        TEnd .xor (K0 + Tbl.xor.tOff) rt S m F K Z B Q start (ProHyp.tls0 F m) sf st') ∧
+      (TOut .xor (K0 + Tbl.xor.tOff) rt S m σ F K Z B Q start (ProHyp.tls0 F m) sf 0 st' ∨
+        TEnd .xor (K0 + Tbl.xor.tOff) rt S m σ F K Z B Q start (ProHyp.tls0 F m) sf st') ∧
       PSaved F m st'.data.dmem ∧ PWords F Q st'.data.dmem) st := by
   obtain ⟨d0, pc0⟩ := st
   simp only at hst hpc
@@ -202,7 +202,7 @@ theorem prologue_spec {K0 : Nat} (hcode : Placed code K0) {m : MachineData}
       wroteAt 0 192 8 (.reg .r13) S'.mem = true → wroteAt 0 200 8 (.reg .r14) S'.mem = true →
       wroteAt 0 208 8 (.reg .r15) S'.mem = true → wroteAt 0 216 8 (.reg .rbp) S'.mem = true →
       S'.reg .rsp = some (.ptr 0 8) →
-      (∃ σ', LoopRt rt S d0 F K Z B σ' ⟨0#64, 8#64⟩ d.dmem) ∧
+      (∃ σ', LoopRt rt S d0 σ F K Z B σ' ⟨0#64, 8#64⟩ d.dmem) ∧
         (∀ n e : Nat, n = 0 → e = start → TFrame Q F (ProHyp.tls0 F d0) sf ⟨0#64, 8#64⟩ n e d) ∧
         PSaved F d0 d.dmem ∧ PWords F Q d.dmem := by
     intro S' d hm' hwi hlo24 hhi224 h64 h72 h80 h24 h136 h88 h96 h160 h176 h184 h192 h200 h208 h216 hsp
@@ -239,7 +239,8 @@ theorem prologue_spec {K0 : Nat} (hcode : Placed code K0) {m : MachineData}
     refine ⟨⟨σ, hrt, fun b hb ↦ by simp [VecHdr.block] at hb, by decide,
       fun q hq ↦ ⟨hk q (hmap0 q (hlowS q hq)), hsc q (hlowS q hq), fun ⟨b, hb, _⟩ ↦ by simp [VecHdr.block] at hb⟩,
       fun q hq ↦ ⟨hso q (h.keep q hq).1, (h.keep q hq).2, fun ⟨b, hb, _⟩ ↦ by simp [VecHdr.block] at hb⟩,
-      hk, fun q hq ↦ h.stackLive q (hlowS q hq), h.zLive, h.bLive⟩, fun n e hn he ↦ ?_, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_⟩
+      hk, fun q hq ↦ h.stackLive q (hlowS q hq), h.zLive, h.bLive, hla, fun _ h ↦ h, fun _ h ↦ .inl h,
+      fun _ h hn ↦ absurd h hn, fun q ⟨b, hb, _⟩ ↦ by simp [VecHdr.block] at hb⟩, fun n e hn he ↦ ?_, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_⟩
     · subst hn he
       refine ⟨(hm'.regs .rsp _ hsp).trans (fb_add8 _), hm'.df.trans h.df, hW (by omega) h64 rfl (by decide),
         hW (by omega) h72 rfl (by decide), hW (by omega) h80 rfl (by decide), hW (by omega) h24 Lstart hst64, ?_,

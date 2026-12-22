@@ -26,13 +26,13 @@ def rowSetAppendSym : Label :=
 the callee-saved registers `m`'s and data memory kept (`Saved`), the direction flag clear; the
 runtime's return (`RtPost` with the call's `S + 224` bytes of stack) from the entry's state `A.σ0`,
 memory changed only in the runtime's memory, the stack and the bytes the run writes (`AppW`); the
-runtime owning only what it owned, was unmapped or was a worker's lines (`AGhost.Fresh`); the
-workers' scratches in place; every block live
-at the entry but the tables' old chunks' buffers and the workers' old lines still live. -/
+runtime owning only what it owned, was unmapped, was a worker's lines or a table's old chunks' buffer
+(`AGhost.FreshN`); the workers' scratches in place; every block live at the entry but the tables' old
+chunks' buffers and the workers' old lines still live. -/
 def RowSetAppendPost [Kraken.Labels] (rt : Runtime) (S : Nat) (A : AGhost) (m m' : MachineData) : Prop :=
   Saved m m' ∧ m'.df = false ∧ ∃ σ' lines',
     RtPost rt (S + 224) A.σ0 σ' (AppW A m) m m' ∧
-    (∀ q, σ'.own q → A.Fresh m q) ∧
+    (∀ q, σ'.own q → A.FreshN (Tbl.kec.idx + 1) m q) ∧
     (2 ≤ A.T → TlsScratch σ' A.T A.tbs A.off lines' m'.dmem) ∧
     ∀ b ∈ A.σ0.live, A.KeepBlk b → b ∈ σ'.live
 
