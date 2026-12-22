@@ -134,15 +134,25 @@ def keccakFaultBytes (cell : Nat) (i : Nat) : Option UInt8 :=
   else if i < 8 then some (UInt8.ofNat (cell / 256 ^ (i - 4)))
   else none
 
+/-- **The program's sites at `p` survive writes to a call's stack** (the `S` bytes below RSP and the
+return address): they hold in every memory that agrees with `d` elsewhere. A caller that writes its
+frame before calling `ExecError::new` needs this, not `SitesAt` alone. -/
+def SitesOffStack (m : MachineData) (S : Nat) (p : BitVec 64) : Prop :=
+  ∀ d' : DataMem, (∀ q, ¬ InRange (rspOf m - BitVec.ofNat 64 S) (S + 8) q → d'.get? q = m.dmem.get? q) →
+    SitesAt d' p
+
 /-- **`{closure#20}(out, program, pc, &cells, c)`** (RDI, RSI, EDX, RCX, R8; `execute.rs:1427`):
 the error of `KeccakInput { cell: cells[c] }` (`cells` 17 `u32`s), as `ExecError::new` makes it;
-`c ≤ 16`. Only the fault's first 8 bytes are stated. -/
+`c ≤ 16`, the cell's 4 bytes apart from the stack. Only the fault's first 8 bytes are stated. -/
 def KeccakFaultSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ (cell : Nat), SpecOrStop (Kraken.label! keccakFaultLabel)
     (fun m ↦ RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
       OutOk σ m S (reg m .rdi) errBytes ∧ (reg m .r8).toNat ≤ 16 ∧
       WordAt m.dmem (reg m .rcx + BitVec.ofNat 64 (4 * (reg m .r8).toNat)) 4 cell ∧
-      SitesAt m.dmem (reg m .rsi))
+      NoWrap (reg m .rcx + BitVec.ofNat 64 (4 * (reg m .r8).toNat)) 4 ∧
+      Apart (reg m .rcx + BitVec.ofNat 64 (4 * (reg m .r8).toNat)) 4
+        (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧
+      SitesOffStack m S (reg m .rsi))
     (fun m m' ↦ m'.df = false ∧ ∃ σ' eb f, RtPost rt S σ σ' (InRange (reg m .rdi) errBytes) m m' ∧
       NewErrAt m'.dmem (reg m .rdi) f (u32Arg m .rdx) eb ∧
       (∀ i < 8, f i = keccakFaultBytes cell i) ∧ LiveSwap σ σ' [] eb ∧ HandedAll S σ σ' m m' eb)
