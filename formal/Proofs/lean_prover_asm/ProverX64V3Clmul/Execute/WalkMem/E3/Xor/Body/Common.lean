@@ -10,8 +10,8 @@ the body runs in five segments, each from the op's entry state `s0` at `m0`:
 
 | segment | from | to |
 |---|---|---|
-| the back-solve (`BackOk`) | `3342` | the first read `5400` (`AtReads`), the error exit, a stop |
-| the reads (`ReadsOk`) | `5400` | the value `5484` (`AtValue`), a stop |
+| the back-solve (`BackOk`) | `3342` | the first read `5400` or `5403` (`AtReads`), the error exit, a stop |
+| the reads (`ReadsOk`) | `5400` or `5403` | the value `5484` (`AtValue`), a stop |
 | the value (`ValueOk`) | `5484` | the result's put `5549` (`AtPut`), a stop |
 | the put (`PutOk`) | `5549` | the result's bump `5590` (`AtBump`), the error exit, a stop |
 | the row (`RowOk`) | `5590` | the back edge `5720` (`RowPost`), a stop |
@@ -48,6 +48,17 @@ abbrev readB (x1 : Mem GPow) (aa ab : Nat) : E × Nat × Mem GPow := (readA x1 a
 /-- The value of `finish` from `x1`. -/
 abbrev valOf (isXor : Bool) (x1 : Mem GPow) (aa ab : Nat) : E :=
   arithVal isXor (readA x1 aa).1 (readB x1 aa ab).1
+
+/-- A read of a cell covers it first: covering it before changes nothing. -/
+theorem read_ensure (x : Mem GPow) (a : Nat) : (x.ensure a).read a = x.read a := by
+  have e : (x.ensure a).ensure a = x.ensure a := by
+    unfold Mem.ensure
+    by_cases h : x.used ≤ a
+    · have h' : ¬ (x.grow a).used ≤ a := by simp [Mem.grow, Mem.reserve]
+      simp only [h, h', ↓reduceIte]
+    · simp only [h, ↓reduceIte]
+  unfold Mem.read
+  rw [e]
 
 /-- **`finish` unfolded**: the two reads, the put, the bump, the pc one more. -/
 theorem finish_eq (isXor : Bool) (x1 : Mem GPow) (r : ProverAsm.Model.Execute.Run) (aa ab ac : Nat) :
@@ -100,21 +111,27 @@ def SameRun (s0 s : LS) : Prop :=
 def TagR15 (isXor : Bool) (m : MachineData) : Prop :=
   (reg m .r15).setWidth 8 = if isXor then 0#8 else 1#8
 
-/-- **At the first read** (`5400`, `.LBB484_813`): the `Mem` `x1` past the back-solve; RAX its
-`used`, RBP and R14 `aa`, R12 and R13 `ab`, R15 the tag; `ac` at `128(%rsp)`. -/
+/-- **At the first read**: the `Mem` `x1` past the back-solve; RBP and R14 `aa`, R12 and R13 `ab`,
+R15 the tag; `ac` at `128(%rsp)`. The read is entered at its cover test (`5400`, `.LBB484_813`,
+`ReadsAt`: RAX `used`) or, `aa` covered, past it (`5403`; `Mul`'s back-solve tests it itself). -/
 structure AtReads (c : Ctx) (s0 : LS) (L : Nat) (m0 : MachineData) (isXor : Bool) (a b cc : Nat)
     (s : LS) (m : MachineData) : Prop where
   run : XRun c s0 L m0 s m
   op : XOp c s0 isXor a b cc
   same : SameRun s0 s
   solved : Solved s0 isXor a b cc s.mem
-  rax : reg m .rax = BitVec.ofNat 64 s.mem.used
   rbp : reg m .rbp = BitVec.ofNat 64 (s0.r.fp + a)
   r14 : reg m .r14 = BitVec.ofNat 64 (s0.r.fp + a)
   r12 : reg m .r12 = BitVec.ofNat 64 (s0.r.fp + b)
   r13 : reg m .r13 = BitVec.ofNat 64 (s0.r.fp + b)
   tag : TagR15 isXor m
   c128 : WordAt m.dmem (c.slot 128) 8 (s0.r.fp + cc)
+
+/-- **The first read's entries**: its cover test (`5400`), RAX `used`; or past it (`5403`), `aa`
+covered. -/
+def ReadsAt (k : Nat) (s0 : LS) (a : Nat) (s : LS) (st : MachineState) : Prop :=
+  (st.pc = Host.addrOf (k + 5400) ∧ reg st.data .rax = BitVec.ofNat 64 s.mem.used) ∨
+    (st.pc = Host.addrOf (k + 5403) ∧ s0.r.fp + a < s.mem.used)
 
 /-- **At the value** (`5484`, `.LBB484_825`), past both reads of `x1`: `aa`'s word in
 `96(%rsp)`, `104(%rsp)` and RBP, its count before at `448(%rsp)`; `ab`'s word in `48(%rsp)`,
@@ -208,16 +225,17 @@ def BackOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
     reg st.data .r13 = BitVec.ofNat 64 (s0.r.fp + b) →
     reg st.data .r8 = BitVec.ofNat 64 (s0.r.fp + cc) →
     Eventually (step1 Host.exe) (fun st' ↦
-      (st'.pc = Host.addrOf (k + 5400) ∧ ∃ s, AtReads c s0 L m0 isXor a b cc s st'.data) ∨
+      (∃ s, ReadsAt k s0 a s st' ∧ AtReads c s0 L m0 isXor a b cc s st'.data) ∨
       XErr c k s0 L m0 isXor a b cc st' ∨ AtStop st') st
 
 /-- **The reads**: from the first read, the value, or a stop. -/
 def ReadsOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
-  ∀ k, Placed ExecuteMem.code k → ∀ (c : Ctx) s0 L (isXor : Bool) a b cc m0 s m,
-    c.K = K → c.rt = rt → c.S = S → On c s0 L m0 → AtReads c s0 L m0 isXor a b cc s m →
+  ∀ k, Placed ExecuteMem.code k → ∀ (c : Ctx) s0 L (isXor : Bool) a b cc m0 s (st : MachineState),
+    c.K = K → c.rt = rt → c.S = S → On c s0 L m0 → ReadsAt k s0 a s st →
+    AtReads c s0 L m0 isXor a b cc s st.data →
     Eventually (step1 Host.exe) (fun st' ↦
       (st'.pc = Host.addrOf (k + 5484) ∧ ∃ s', AtValue c s0 L m0 isXor a b cc s.mem s' st'.data) ∨
-      AtStop st') ⟨m, Host.addrOf (k + 5400)⟩
+      AtStop st') st
 
 /-- **The value**: from the value's cut, the result's put, or a stop. -/
 def ValueOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=

@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Prefix.WalkRead
 public import ProverX64V3Clmul.Execute.WalkMem.E3.Set.Walks
 public import ProverX64V3Clmul.Execute.WalkMem.ReadPush
+public import ProverX64V3Clmul.Execute.WalkMem.ReadStep
 public import ProverX64V3Clmul.Execute.WalkMem.E3.Xor.States
 public import ProverX64V3Clmul.Execute.WalkMem.Jt
 public meta import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Prefix.WalkRead
@@ -137,5 +138,84 @@ public theorem readB_leaves : ∀ S ∈ [rB.S1, rB.S2],
 public theorem readB_len : rB.S2.reg .r12 = some (.load 2 40 8) := by decide +kernel
 
 public theorem readB_panic : rB.S0.mem = [] := by decide +kernel
+
+/-! ## The leaves as `On.ensure_step` and `On.read_step` take them -/
+
+/-- `aa`'s page check past the table (8083), `aa` in RBP (`32`-bit truncated). -/
+@[expose] public def pageA : SBool := .not (E4.Deref.Tail.pageLt .rbp)
+
+/-- `ab`'s page check past the table (8083), `ab` in R12. -/
+@[expose] public def pageB : SBool :=
+  .not (.cmp .ult .W64 (.bin .shr .W32 (.reg .r12) (.lit 16)) (.load 2 16 8))
+
+/-- **`aa`'s cover test** (`rA0`), `Mem::grow`'s call (`rGA`) and return (`rGARet`): RBP `aa` and
+R12 to R15 kept. -/
+public theorem ensA_leaves :
+    (rA0.S0.mem = [] ∧ rA0.S0.reg .rsp = some (.ptr 0 8) ∧ rA0.S0.reg .rbp = some (.reg .rbp) ∧
+      ∀ x ∈ [Reg64.r12, .r13, .r14, .r15], rA0.S0.reg x = some (.reg x)) ∧
+    (writesWithin rGA.S0 [(0, 0, 8)] = true ∧ frameFree false [] [(0, 0, 8)] = true ∧
+      rGA.S0.reg .rsp = some (.ptr 0 0) ∧ rGA.S0.reg .rdi = some (.ptr 2 0) ∧
+      rGA.S0.reg .rsi = some (.reg .rbp) ∧
+      ∀ x ∈ [Reg64.rbp, .r12, .r13, .r14, .r15], rGA.S0.reg x = some (.reg x)) ∧
+    (rGARet.S0.mem = [] ∧ rGARet.S0.reg .rsp = some (.ptr 0 8) ∧
+      ∀ x ∈ [Reg64.rbp, .r12, .r13, .r14, .r15], rGARet.S0.reg x = some (.reg x)) := by
+  decide +kernel
+
+/-- **`ab`'s cover test** (`rB0`), `Mem::grow`'s call (`rGB`) and return (`rGBRet`): R12 `ab` and
+RBP, R13, R15 kept. -/
+public theorem ensB_leaves :
+    (rB0.S0.mem = [] ∧ rB0.S0.reg .rsp = some (.ptr 0 8) ∧ rB0.S0.reg .r12 = some (.reg .r12) ∧
+      ∀ x ∈ [Reg64.rbp, .r13, .r15], rB0.S0.reg x = some (.reg x)) ∧
+    (writesWithin rGB.S0 [(0, 0, 8)] = true ∧ frameFree false [] [(0, 0, 8)] = true ∧
+      rGB.S0.reg .rsp = some (.ptr 0 0) ∧ rGB.S0.reg .rdi = some (.ptr 2 0) ∧
+      rGB.S0.reg .rsi = some (.reg .r12) ∧
+      ∀ x ∈ [Reg64.r12, .rbp, .r13, .r15], rGB.S0.reg x = some (.reg x)) ∧
+    (rGBRet.S0.mem = [] ∧ rGBRet.S0.reg .rsp = some (.ptr 0 8) ∧
+      ∀ x ∈ [Reg64.r12, .rbp, .r13, .r15], rGBRet.S0.reg x = some (.reg x)) := by
+  decide +kernel
+
+/-- The registers `aa`'s read keeps across `grow_one` and the push. -/
+@[expose] public def keepA : List Reg64 := [.rbp, .r12, .r13, .r14, .r15]
+
+/-- The registers `ab`'s read keeps across `grow_one` and the push. -/
+@[expose] public def keepB : List Reg64 := [.rbx, .rbp, .r13, .r14, .r15]
+
+/-- **`aa`'s read** as `On.read_step` takes it: the store walk's leaves (RDI the `Mem` at the
+written cell's), `grow_one`'s call, the push of R14's low half. -/
+public theorem readA_step :
+    (∀ lv, run code jt [5434, 5437, 5443, 8083] 5403 (sRead (.un .trunc .W32 (.reg .rbp)) .rbp 104) =
+      some lv → lv.all (readLeafB 5443 5437 5434 pageA .rbx [.rdi] limA E4.Deref.cntS
+        E4.Deref.maxS) = true) ∧
+    growLeafB .rbx keepA rGOA.S0 = true ∧
+    pushLeafB .rbx keepA [.rdi] (.un .trunc .W32 (.reg .r14)) rPushA.S0 = true := by
+  refine ⟨fun lv h ↦ ?_, by decide +kernel, by decide +kernel⟩
+  obtain rfl := Option.some.inj (rA.symm.trans h)
+  decide +kernel
+
+/-- **`ab`'s read** as `On.read_step` takes it. -/
+public theorem readB_step :
+    (∀ lv, run code jt [5475, 5478, 5484, 8083] 5446 (sRead (.reg .r12) .r12 56) = some lv →
+      lv.all (readLeafB 5484 5478 5475 pageB .r12 [] limB Set.cntS Set.maxS) = true) ∧
+    growLeafB .r12 keepB rGOB.S0 = true ∧
+    pushLeafB .r12 keepB [] (.un .trunc .W32 (.reg .r13)) rPushB.S0 = true := by
+  refine ⟨fun lv h ↦ ?_, by decide +kernel, by decide +kernel⟩
+  obtain rfl := Option.some.inj (rB.symm.trans h)
+  decide +kernel
+
+/-- **The reads' store leaves**: every leaf of `rA` (`rB`) but the page's panic is `S1` or `S2`. -/
+public theorem read_states :
+    (∀ lv, run code jt [5434, 5437, 5443, 8083] 5403 (sRead (.un .trunc .W32 (.reg .rbp)) .rbp 104) =
+      some lv → ∀ lf ∈ lv, lf.stop ≠ .at 8083 → lf.S ∈ [rA.S1, rA.S2]) ∧
+    (∀ lv, run code jt [5475, 5478, 5484, 8083] 5446 (sRead (.reg .r12) .r12 56) = some lv →
+      ∀ lf ∈ lv, lf.stop ≠ .at 8083 → lf.S ∈ [rB.S1, rB.S2]) := by
+  refine ⟨fun lv h ↦ ?_, fun lv h ↦ ?_⟩
+  · obtain rfl := Option.some.inj (rA.symm.trans h)
+    intro lf hlf hne
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
+    rcases hlf with rfl | rfl | rfl | rfl <;> first | exact absurd rfl hne | simp
+  · obtain rfl := Option.some.inj (rB.symm.trans h)
+    intro lf hlf hne
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
+    rcases hlf with rfl | rfl | rfl | rfl <;> first | exact absurd rfl hne | simp
 
 end ProverX64V3Clmul.Execute.WalkMem.E3.Xor

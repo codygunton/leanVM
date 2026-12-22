@@ -37,13 +37,11 @@ theorem bodyOk_of_segs {K : MemWalkKit} {rt : Runtime} {S : Nat} (hB : BackOk K 
       Eventually (step1 Host.exe) (OpPost c k s0 L (arithOp isXor a b cc) m0) st' :=
     fun st' h ↦ .done _ (.inr h)
   refine (hB k hp c s0 L isXor a b cc m0 st hK hrt hS hpre hpc hE ha hb hc h14 h13 h8).bind ?_
-  rintro ⟨d1, pc1⟩ (⟨hpc1, s1, hA⟩ | herr | hstop)
+  rintro st1 (⟨s1, hat, hA⟩ | herr | hstop)
   rotate_left
   · exact .done _ (ofErr _ herr)
   · exact ofStop _ hstop
-  dsimp only at hpc1
-  subst hpc1
-  refine (hR k hp c s0 L isXor a b cc m0 s1 d1 hK hrt hS hpre.on hA).bind ?_
+  refine (hR k hp c s0 L isXor a b cc m0 s1 st1 hK hrt hS hpre.on hat hA).bind ?_
   rintro ⟨d2, pc2⟩ (⟨hpc2, s2, hVal⟩ | hstop)
   swap
   · exact ofStop _ hstop
