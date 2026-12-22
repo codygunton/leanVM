@@ -40,7 +40,7 @@ namespace ProverX64V3Clmul.Execute.SegRun
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open LeanVM.Parameters
 open ProverAsm.Model.Execute (Cell Mem Run Plan WalkState ExecError GPowTable)
-open ProverX64V3Clmul.Execute.SegRun.Args (cellTableBlock)
+open ProverX64V3Clmul.Execute.SegRun.Args (cellTableBlock emptyTableLabel emptyGroupLabel)
 open ProverAsm.Model.Segments (Prediction Arg Segment SegOut SharedGPowTable segMachine segInterp segOut
   segInit Walk Stop inRange low parLo predArgs)
 
@@ -67,12 +67,6 @@ def OwnCells (g : Segment) (pg : Nat → BitVec 64) (n : Nat) (p : BitVec 64) : 
   ∃ k < pageCells * n, segOwn g k = true ∧ InRange (cellAddr pg k) cellBytes p
 
 /-! ## What `walk::<Segment>` keeps abstract -/
-
-/-- hashbrown's empty `RawTable<T>` (`RawTable::NEW`), which `HashMap::default()` copies. -/
-def emptyTableLabel : Label := ".Lanon.607ba1a7bd7acfc380732952602b524f.15"
-
-/-- hashbrown's static empty group (`Group::static_empty`). -/
-def emptyGroupLabel : Label := ".Lanon.607ba1a7bd7acfc380732952602b524f.14"
 
 /-- A segment's bytes. -/
 def segBytes : Nat := 272
@@ -324,16 +318,21 @@ def WorkerW {T : Type} (s : WalkState T) (p : Prediction Arg) (bs : List Nat) (b
     (lo hi : Nat) (pg : Nat → BitVec 64) (n : Nat) (q : BitVec 64) : Prop :=
   Slots base lo hi q ∨ ∃ c, lo ≤ c ∧ c < hi ∧ OwnCells (seg0 s p bs c) pg n q
 
+/-- **The `.rodata` constants the worker's callees read**: `Prediction::args`' (`argsConsts`, the
+static empty group first) and `Prediction::own`'s `.LCPI496_0`, with their bytes. -/
+def workerConsts : List (Label × List UInt8) :=
+  Args.argsConsts ++ [(ownLowLabel, [0, 0, 1, 0])]
+
 /-- The regions the worker reads outside its frame: the environment's words, the bounds, the
-prediction and its `Vec`s, the page pointers, `par_lo`, the streams and the counts' `Vec`s, and
-`emptyTable`. -/
+prediction and its `Vec`s, the page pointers, `par_lo`, the streams and the counts' `Vec`s,
+`emptyTable` and the constants (`workerConsts`). -/
 def workerReads [Kraken.Labels] {T : Type} (s : WalkState T) (p : Prediction Arg) (bs : List Nat) (E : WorkerEnv)
     (hc hd ha hp hs : VecHdr) (n : Nat) : List Region :=
   [(E.env, 8), (E.mc, 16), (E.op, 8), (E.dc, 72), (E.bp, 8 * bs.length),
     (E.pr, predBytes), (hc.ptr, 8 * p.at2.cursors.length), (hd.ptr, 8 * p.dcur.length),
     (ha.ptr, 48 * p.args.length), (E.pv, 24), (hp.ptr, 8 * n), (E.plo, 8), (E.sv, 24),
-    (hs.ptr, 40 * s.2.1.streams.size), (E.cv, 24), (addrOf emptyTableLabel, 32),
-    (addrOf emptyGroupLabel, 16)]
+    (hs.ptr, 40 * s.2.1.streams.size), (E.cv, 24), (addrOf emptyTableLabel, 32)] ++
+    workerConsts.map fun q ↦ (addrOf q.1, q.2.length)
 
 /-- The bytes the worker reads outside its frame and the heap blocks it allocates: `workerReads`,
 the shared reads, and every cell a segment reads but does not own. -/
@@ -360,7 +359,8 @@ bounds `bs` from the run `s` (at the first segment's start), on the plan `plan`:
 - every cell segment `c` reads holds `s`'s memory's;
 - what it reads (`WorkerR`) data memory, none of it the runtime's or on the stack, its regions
   (`workerReads`) not wrapping; `emptyTable` holding the static empty group's address and zeros,
-  the static empty group its 16 `EMPTY` bytes;
+  the constants their bytes (`workerConsts`), `Prediction::args`' 16-aligned, the static empty
+  group apart from the seeds' rehash's pool;
 - what it writes (`WorkerW`) data memory, not wrapping, apart from what it reads (`WorkerR`),
   the stack, the runtime's memory, its GOT slots and the live blocks but the pages; a segment's
   own cells apart from the slots and from the other segments' own cells; the slots below
@@ -407,7 +407,9 @@ structure WorkerPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (S
     WordAt m.dmem (addrOf emptyTableLabel + 8#64) 8 0 ∧
     WordAt m.dmem (addrOf emptyTableLabel + 16#64) 8 0 ∧
     WordAt m.dmem (addrOf emptyTableLabel + 24#64) 8 0
-  emptyGroup : ∀ j < 16, m.dmem.get? (addrOf emptyGroupLabel + BitVec.ofNat 64 j) = some 0xFF
+  consts : ∀ q ∈ workerConsts, BytesAt m.dmem (addrOf q.1) q.2
+  aligned : ∀ q ∈ Args.argsConsts, (addrOf q.1).toNat % 16 = 0
+  groupPool : Apart (addrOf emptyGroupLabel) 16 (addrOf Args.seedsPoolLabel) 16
   wMapped : ∀ q, WorkerW s p bs E.base (reg m .rsi).toNat (reg m .rdx).toNat pg n q →
     (m.dmem.get? q).isSome
   ownApart : ∀ c, (reg m .rsi).toNat ≤ c → c < (reg m .rdx).toNat → ∀ k < pageCells * n,

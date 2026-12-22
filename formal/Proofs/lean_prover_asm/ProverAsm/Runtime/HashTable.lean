@@ -23,10 +23,12 @@ buckets, rounded up to 16 bytes, then its control bytes (`fallible_with_capacity
   `reserve_rehash` keep (the mirror, the counts, `growth_left`).
 - `RawTable.find`: hashbrown's `find`, on groups of 16 control bytes.
 - `RawTableAt size enc d a ctrl t`: memory `d` holds `t` at `a`, each full bucket's entry as the bytes
-  `enc k v` of the copy's `T`.
+  `enc k v` of the copy's `T`; `RawTableAtBy size E d a ctrl t`, each full bucket's entry as `E`
+  says (for entries with padding the code leaves unknown), `RawTableAt` its case `bytesE enc`.
 - `RehashSpecFor`, `InsertSpecFor`: the contracts of a copy of `reserve_rehash` and of
-  `HashMap::insert`, over the entry's size, encoding and hasher; the copy's own facts (how its
-  arguments sit in registers, what its hasher reads) are the `extra` and `args` parameters.
+  `HashMap::insert`, over the entry's size, its predicate `E` and the hasher; the constant pools
+  the copy reads (`ps`, `PoolsAt`) and its own facts (how its arguments sit in registers, what its
+  hasher reads) are the `ps`, `extra` and `args` parameters.
 
 `ProverAsm.Model.Segments.RawTable` is the `u32`-keyed, `Fold`-hashed instance this generalizes.
 -/
@@ -168,6 +170,34 @@ structure RawTableAt {K V : Type} (size : Nat) (enc : K → V → List UInt8) (d
   ctrlBytes : ∀ j < ctrlLen t.mask, d.get? (ctrl + BitVec.ofNat 64 j) = some (t.ctrl j)
   elems : ∀ i ≤ t.mask, t.Full i → BytesAt d (bucketAt ctrl size i) (enc (t.key i) (t.val i))
 
+/-- **Memory `d` holds the `RawTable` `t` at `a`**, its control bytes at `ctrl`, each full bucket's
+entry as `E` says of the bucket's `size` bytes (its address, key and value): `RawTableAt` for
+entries whose bytes are not all determined (padding the code leaves unknown). -/
+structure RawTableAtBy {K V : Type} (size : Nat) (E : DataMem → BitVec 64 → K → V → Prop)
+    (d : DataMem) (a ctrl : BitVec 64) (t : RawTable K V) : Prop where
+  ptr : WordAt d a 8 ctrl.toNat
+  mask : WordAt d (a + 8#64) 8 t.mask
+  growth : WordAt d (a + 16#64) 8 t.growth
+  items : WordAt d (a + 24#64) 8 t.items
+  align : ctrl.toNat % 16 = 0
+  ctrlBytes : ∀ j < ctrlLen t.mask, d.get? (ctrl + BitVec.ofNat 64 j) = some (t.ctrl j)
+  elems : ∀ i ≤ t.mask, t.Full i → E d (bucketAt ctrl size i) (t.key i) (t.val i)
+
+/-- An entry given as its bytes `enc k v`. -/
+def bytesE {K V : Type} (enc : K → V → List UInt8) (d : DataMem) (b : BitVec 64) (k : K) (v : V) :
+    Prop :=
+  BytesAt d b (enc k v)
+
+theorem RawTableAt.toBy {K V : Type} {size : Nat} {enc : K → V → List UInt8} {d : DataMem}
+    {a ctrl : BitVec 64} {t : RawTable K V} (h : RawTableAt size enc d a ctrl t) :
+    RawTableAtBy size (bytesE enc) d a ctrl t :=
+  ⟨h.ptr, h.mask, h.growth, h.items, h.align, h.ctrlBytes, h.elems⟩
+
+theorem RawTableAtBy.toAt {K V : Type} {size : Nat} {enc : K → V → List UInt8} {d : DataMem}
+    {a ctrl : BitVec 64} {t : RawTable K V} (h : RawTableAtBy size (bytesE enc) d a ctrl t) :
+    RawTableAt size enc d a ctrl t :=
+  ⟨h.ptr, h.mask, h.growth, h.items, h.align, h.ctrlBytes, h.elems⟩
+
 /-! ## Contracts -/
 
 /-- `hashbrown::raw::RawTableInner::fallible_with_capacity::<Global>`, `lean_vm_core`'s copy: every
@@ -179,7 +209,8 @@ def fallibleCapLabel : Label :=
 bytes' alignment 16 folded), its capacity at least one, `out` 32 bytes the caller's: the table at
 `out` (`ctrl`, `bucket_mask`, `growth_left`, `items`) is a new one of `EMPTY` bytes, its buckets a
 power of two of at least 4 holding the capacity, its block handed out by `malloc` (the runtime
-owned it or it was unmapped) and now live; or the run stops (a size overflow's panic,
+owned it or it was unmapped) and now live, the runtime owning at most what it owned and what was
+unmapped (not `out`); or the run stops (a size overflow's panic,
 `handle_alloc_error`). -/
 def FallibleCapSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, SpecOrStop (Kraken.label! fallibleCapLabel)
@@ -192,6 +223,7 @@ def FallibleCapSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
         let blk : Region := (ctrl - BitVec.ofNat 64 (ctrlOff size (mask + 1)),
           ctrlOff size (mask + 1) + mask + 1 + 16)
         RtPost rt S σ σ' (InRange out 32) m m' ∧
+        (∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone) ∧
         WordAt m'.dmem out 8 ctrl.toNat ∧ WordAt m'.dmem (out + 8#64) 8 mask ∧
         WordAt m'.dmem (out + 16#64) 8 (capOf mask) ∧ WordAt m'.dmem (out + 24#64) 8 0 ∧
         (∃ b, mask + 1 = 2 ^ b) ∧ 3 ≤ mask ∧ (reg m .rdx).toNat ≤ capOf mask ∧
@@ -201,32 +233,46 @@ def FallibleCapSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 
 variable {K V : Type} [DecidableEq K]
 
+/-- The constant pools `ps` (label, bytes) hold their bytes, each 16-aligned (the code reads them by
+`vmovdqa`). -/
+def PoolsAt [Kraken.Labels] (d : DataMem) (ps : List (Label × List UInt8)) : Prop :=
+  ∀ p ∈ ps, BytesAt d (Kraken.label! p.1).toBitVec p.2 ∧ (Kraken.label! p.1).toBitVec.toNat % 16 = 0
+
+/-- The constant pools' regions: each label's address and its byte count. -/
+def poolRegions [Kraken.Labels] (ps : List (Label × List UInt8)) : List Region :=
+  ps.map fun p ↦ ((Kraken.label! p.1).toBitVec, p.2.length)
+
 /-- **A table a call may grow**, at RDI, holding `mp` under `hash`, with the runtime at `σ` and `S`
 bytes of stack: the direction flag clear; the runtime's precondition; the table's bytes and its
-map; its block live; the header, the stack and what the table reads pairwise apart; the header not
-the runtime's and apart from its GOT slots; and the copy's own facts `extra`. -/
-def TablePre [Kraken.Labels] (size : Nat) (enc : K → V → List UInt8) (hash : K → Nat)
-    (extra : MachineData → Prop) (rt : Runtime) (S : Nat) (σ : RtState) (ctrl : BitVec 64)
-    (t : RawTable K V) (mp : K → Option V) (m : MachineData) : Prop :=
+map; its block live; the constant pools `ps` the copy reads at their labels; the header, the
+stack, what the table reads and the pools pairwise apart; the header and the pools not the
+runtime's, the header apart from its GOT slots; and the copy's own facts `extra`. -/
+def TablePre [Kraken.Labels] (size : Nat) (E : DataMem → BitVec 64 → K → V → Prop) (hash : K → Nat)
+    (ps : List (Label × List UInt8)) (extra : MachineData → Prop) (rt : Runtime) (S : Nat)
+    (σ : RtState) (ctrl : BitVec 64) (t : RawTable K V) (mp : K → Option V) (m : MachineData) :
+    Prop :=
   let a := reg m .rdi
-  m.df = false ∧ RtPre rt S σ m ∧ RawTableAt size enc m.dmem a ctrl t ∧ t.Rep hash mp ∧
-    BlocksLive σ m.dmem (block size ctrl t.mask) ∧
-    Disjoint ((a, 32) :: stackRegion m S :: regions size ctrl t.mask) ∧ NotOwned σ [(a, 32)] ∧
-    GotApart a 32 ∧ extra m
+  m.df = false ∧ RtPre rt S σ m ∧ RawTableAtBy size E m.dmem a ctrl t ∧ t.Rep hash mp ∧
+    BlocksLive σ m.dmem (block size ctrl t.mask) ∧ PoolsAt m.dmem ps ∧
+    Disjoint ((a, 32) :: stackRegion m S :: regions size ctrl t.mask ++ poolRegions ps) ∧
+    NotOwned σ ((a, 32) :: poolRegions ps) ∧ GotApart a 32 ∧ extra m
 
 /-- **The table at RDI, regrown or rehashed, holds `mp'`** from `m` to `m'`, with at least `add`
 entries to grow into: the runtime goes to some `σ'`, memory changes only in the header and the old
-block (`RtPost`); the header's table `t'` holds `mp'`; its block is live, the old one or one handed
+block (`RtPost`), and the runtime owns at most what it owned, what was unmapped and the old
+block; the header's table `t'` holds `mp'`; its block is live, the old one or one handed
 out (`Moved`), and replaces the old one among the live blocks; what a next call on the table needs
 again holds (the header not the runtime's, the header, the stack and the table apart); the
 direction flag is clear. -/
-def TablePost [Kraken.Labels] (size : Nat) (enc : K → V → List UInt8) (hash : K → Nat) (add : Nat)
+def TablePost [Kraken.Labels] (size : Nat) (E : DataMem → BitVec 64 → K → V → Prop) (hash : K → Nat)
+    (add : Nat)
     (rt : Runtime) (S : Nat) (σ : RtState) (ctrl : BitVec 64) (t : RawTable K V)
     (mp' : K → Option V) (m m' : MachineData) : Prop :=
   let a := reg m .rdi
   m'.df = false ∧ ∃ σ' ctrl', ∃ t' : RawTable K V,
     RtPost rt S σ σ' (fun p ↦ InRange a 32 p ∨ InRegions (block size ctrl t.mask) p) m m' ∧
-    RawTableAt size enc m'.dmem a ctrl' t' ∧ t'.Rep hash mp' ∧ add ≤ t'.growth ∧
+    (∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ InRegions (block size ctrl t.mask) p) ∧
+    RawTableAtBy size E m'.dmem a ctrl' t' ∧ t'.Rep hash mp' ∧ add ≤ t'.growth ∧
     BlocksLive σ' m'.dmem (block size ctrl' t'.mask) ∧
     σ'.live = block size ctrl' t'.mask ++ (block size ctrl t.mask).foldl List.erase σ.live ∧
     Moved S σ σ' m m' (block size ctrl t.mask) (block size ctrl' t'.mask) ∧
@@ -236,19 +282,21 @@ def TablePost [Kraken.Labels] (size : Nat) (enc : K → V → List UInt8) (hash 
 hasher, Infallible)`, `add` folded into the copy): for entries of `size` bytes encoded by `enc`,
 hashed by `hash`, the table at RDI grown or rehashed in place to hold the same map with room for
 `add` more entries. If the size overflows or the allocation fails, the run reaches a stop entry. -/
-def RehashSpecFor [Host] (sym : Label) (size add : Nat) (enc : K → V → List UInt8)
-    (hash : K → Nat) (extra : MachineData → Prop) (rt : Runtime) (S : Nat) : Prop :=
+def RehashSpecFor [Host] (sym : Label) (size add : Nat) (E : DataMem → BitVec 64 → K → V → Prop)
+    (hash : K → Nat) (ps : List (Label × List UInt8)) (extra : MachineData → Prop) (rt : Runtime)
+    (S : Nat) : Prop :=
   ∀ σ ctrl (t : RawTable K V) mp, SpecOrStop (Kraken.label! sym)
-    (TablePre size enc hash extra rt S σ ctrl t mp) (TablePost size enc hash add rt S σ ctrl t mp)
+    (TablePre size E hash ps extra rt S σ ctrl t mp) (TablePost size E hash add rt S σ ctrl t mp)
 
 /-- **The contract of `HashMap::insert`'s copy `sym`**: the key and value `args m` (as the copy
 takes them) inserted into the table at RDI, the old value, if any, returned as `ret` says. -/
-def InsertSpecFor [Host] (sym : Label) (size : Nat) (enc : K → V → List UInt8) (hash : K → Nat)
-    (extra : MachineData → Prop) (args : MachineData → K × V)
+def InsertSpecFor [Host] (sym : Label) (size : Nat) (E : DataMem → BitVec 64 → K → V → Prop)
+    (hash : K → Nat)
+    (ps : List (Label × List UInt8)) (extra : MachineData → Prop) (args : MachineData → K × V)
     (ret : Option V → MachineData → Prop) (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ ctrl (t : RawTable K V) mp, SpecOrStop (Kraken.label! sym)
-    (TablePre size enc hash extra rt S σ ctrl t mp)
-    (fun m m' ↦ TablePost size enc hash 0 rt S σ ctrl t
+    (TablePre size E hash ps extra rt S σ ctrl t mp)
+    (fun m m' ↦ TablePost size E hash 0 rt S σ ctrl t
       (fun k ↦ if k = (args m).1 then some (args m).2 else mp k) m m' ∧ ret (mp (args m).1) m')
 
 /-! ## The `Fold`-hashed tables of `u32` keys -/
@@ -268,11 +316,18 @@ def enc32 (k : UInt32) (v : Vector UInt8 28) : List UInt8 := u32Bytes k ++ v.toL
 def linksRehashLabel : Label :=
   "_RINvMs6_NtCs3BTM885nGDo_9hashbrown3rawINtB6_8RawTableTmINtNtCsgFX3jaOk65H_5alloc3vec3VecmEEE14reserve_rehashNCINvNtB8_3map11make_hashermBR_INtNtCskADBYZwJmSU_4core4hash18BuildHasherDefaultNtNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu7execute4FoldEE0EB36_"
 
+/-- The links' `reserve_rehash` constant pool, `.LCPI275_0`: sixteen `DELETED` bytes, which its
+in-place rehash ors into the control bytes (`prepare_rehash_in_place`). -/
+def linksPoolLabel : Label := ".LCPI275_0"
+
+/-- The constant pools the links' `reserve_rehash` reads. -/
+def linksPools : List (Label × List UInt8) := [(linksPoolLabel, List.replicate 16 ctrlDeleted)]
+
 /-- **The links' `reserve_rehash` contract**: one more entry, for the 32-byte entries of
 `(u32, Vec<u32>)` hashed by `Fold`. -/
 def LinksRehashSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  RehashSpecFor (K := UInt32) (V := Vector UInt8 28) linksRehashLabel 32 1 enc32 foldHash32
-    (fun _ ↦ True) rt S
+  RehashSpecFor (K := UInt32) (V := Vector UInt8 28) linksRehashLabel 32 1 (bytesE enc32) foldHash32
+    linksPools (fun _ ↦ True) rt S
 
 end
 
