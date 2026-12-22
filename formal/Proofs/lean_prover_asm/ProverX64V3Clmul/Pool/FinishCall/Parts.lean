@@ -59,6 +59,15 @@ structure PMem (rt : Runtime) (C : SCtx) (σ : RtState) (hh : VecHdr) (pp : BitV
   own : ∀ i < 24 * C.L, ¬ σ.own (pp + BitVec.ofNat 64 i)
   notSteps : ∀ i < 24 * C.L, ¬ InRegions (hh.block 200) (pp + BitVec.ofNat 64 i)
   ok : PartsOk d C.d0 pp C.base c
+  nw8 : NoWrap pp (24 * C.L + 8)
+
+/-- **Pending the allocator's strict end bound**: a block the allocator hands out (`Allocated`) ends
+below `2^64`, so that no block holds the address space's last byte. `Allocated` gives `NoWrap`, an
+end at most `2^64`; `RowSet::append` reads the parts' end pointer 8 bytes past their array
+(`PartsFit.ent`), which needs the strict bound. -/
+def AllocEndBound (rt : Runtime) (S : Nat) : Prop :=
+  ∀ (σ σ' : RtState) (m m' : MachineData) (p : BitVec 64) (n : Nat) (align : BitVec 64 → Prop),
+    Allocated rt S σ σ' m m' p n align → p ≠ 0 → p.toNat + n < 2 ^ 64
 
 end
 
@@ -227,7 +236,7 @@ theorem PMem.write (h : SFix rt C) {σ : RtState} {hh : VecHdr} {pp : BitVec 64}
       fun b hb ↦ ⟨(hs.blk b hb).1, fun i hi ↦ hk _ ((hs.blk b hb).2.1 i hi), (hs.blk b hb).2.2⟩,
       hs.cap63, hs.born, fun i hi ↦ ?_, hs.blen, fun q hq ↦ hk q (hs.kept q hq),
       fun q hq ↦ (hso q fun hp ↦ hq (.inl (hin q hp).1)).trans (hs.same q hq), hs.liveIn⟩,
-    hm.live, hm.nw, hm.born, hm.own, hm.notSteps, hok⟩
+    hm.live, hm.nw, hm.born, hm.own, hm.notSteps, hok, hm.nw8⟩
   rw [hso _ fun hp ↦ (hin _ hp).2.2 (hs.inBlock hi)]
   exact hs.bytes i hi
 
@@ -657,7 +666,8 @@ open ProverX64V3Clmul.Trace (add_apply mul_apply add_ofNat_apply ofNat_toNat' ad
 `__rust_alloc(24 L, 8)`, a null block to `handle_error` (a stop), the pairs (`parts_pairs`) for two
 outputs or more, the last entry alone for one (`parts_last`). -/
 theorem parts_spec (hp : Placed code k) (hdk : DfKept) (h : SFix rt C) {Sa : Nat} (pf : PFix C Sa)
-    (halloc : RustAllocSpec rt Sa) (hL0 : 0 < C.L) {st : MachineState} (hd : StepsDone k rt C st) :
+    (halloc : RustAllocSpec rt Sa) (hppEnd : AllocEndBound rt Sa) (hL0 : 0 < C.L) {st : MachineState}
+    (hd : StepsDone k rt C st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       (st'.data.df = false ∧ ∃ σ hh pp, FillEnd k rt C σ hh pp st')) st := by
   obtain ⟨hpc, hrsp, hdf, σ, hh, hs⟩ := hd
@@ -750,7 +760,11 @@ theorem parts_spec (hp : Placed code k) (hdk : DfKept) (h : SFix rt C) {Sa : Nat
   -- The block, when one, the parts with no entry.
   have hpm : pp ≠ 0 → PMem rt C σ' hh pp 0 st2.data.dmem := by
     intro hp0
-    obtain ⟨-, hhand, -, hlv⟩ := hres.2.resolve_left fun e ↦ hp0 e.1
+    have hend := hppEnd _ _ _ _ _ _ _ hres hp0
+    obtain ⟨-, hhand, hal, hlv⟩ := hres.2.resolve_left fun e ↦ hp0 e.1
+    have hal8 : pp.toNat % 8 = 0 := by
+      have : pp.toNat % (reg st1.data .rsi).toNat = 0 := hal
+      rwa [hsi] at this
     have hborn : ∀ i < 24 * C.L, C.Born (pp + BitVec.ofNat 64 i) ∧
         (σ.own (pp + BitVec.ofNat 64 i) ∨ (st1.data.dmem.get? (pp + BitVec.ofNat 64 i)).isNone) := by
       intro i hi
@@ -759,7 +773,8 @@ theorem parts_spec (hp : Placed code k) (hdk : DfKept) (h : SFix rt C) {Sa : Nat
       · exact ⟨C.born_of_unmapped (fun q hq ↦ hk01 q (hs.kept q hq)) hu, .inr hu⟩
       · exact hf.elim
     refine ⟨hs2, by rw [hlv]; exact List.mem_cons_self .., hhand.2.1, fun i hi ↦ (hborn i hi).1,
-      fun i hi ↦ (hhand.2.2 i hi).2.1, fun i hi hin ↦ ?_, fun i hi ↦ absurd hi (Nat.not_lt_zero _)⟩
+      fun i hi ↦ (hhand.2.2 i hi).2.1, fun i hi hin ↦ ?_, fun i hi ↦ absurd hi (Nat.not_lt_zero _),
+      by unfold NoWrap; omega⟩
     obtain ⟨b, hb, hin'⟩ := hin
     have hbl := hs.blk b hb
     rcases (hborn i hi).2 with ho | hu

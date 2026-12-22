@@ -1,7 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Pool.FinishCall.CntRest
-public import ProverX64V3Clmul.Pool.FinishCall.Rest
+public import ProverX64V3Clmul.Pool.FinishCall.App
 import ProverAsm.Heavy
 
 /-!
@@ -36,94 +35,6 @@ open ProverX64V3Clmul.Trace.Append (RowSetAppendSpec InLive)
 
 @[expose] public section
 
-/-- The steps loop's context at `L731`, memory `d0`, the runtime at `σ0`. -/
-def finC (R sv base : BitVec 64) (L : Nat) (ln : Nat → BitVec 64) (nl : Nat → Nat) (σ0 : RtState)
-    (h0 : VecHdr) (d0 : DataMem) (len0 : Nat) (B0 : List UInt8) (S Sr Sm : Nat) : SCtx :=
-  ⟨R, sv, base, L, ln, nl, σ0, h0, d0, len0, B0, S, Sr, Sm⟩
-
-section
-variable [Kraken.Labels]
-
-/-- **A byte `finish` leaves alone until `L731`**, from `L567`'s memory `d`: mapped, off the
-runtime's state, off the stack, `IN_TASK` and the pool's memory, and no segment's and no count's. -/
-structure Quiet (R : BitVec 64) (S : Nat) (it : BitVec 64) (T : Nat) (σ : RtState)
-    (tbs : Nat → BitVec 64) (off : Nat) (lines : Nat → BitVec 64 × Nat)
-    (fx : Nat → List (BitVec 64 × Nat)) (L : Nat) (tot : BitVec 64) (seg : Nat → BitVec 64) (P : Nat)
-    (d : DataMem) (q : BitVec 64) : Prop where
-  m : (d.get? q).isSome
-  off : OffRt σ T tbs off lines q
-  stk : ¬ stk R S q
-  it : ¬ InRange it 1 q
-  pool : 2 ≤ T → ∀ p wp, PoolAt p wp T d → ¬ PoolMem p wp T d q
-  segs : ∀ k < L, ¬ segReg fx k q
-  slots : ∀ j < P, ¬ slotReg tot seg L j q
-
-/-- **What the trace's caller holds at `finish`'s first block** (`L567`), memory `d`, RSP `R`:
-- `fix`, `cnt`: the fixups' dispatch's precondition and the count pass's;
-- `apart`, `cntSeg`: the segments' words apart (`FixupsApart`), none of them a byte the count pass
-  reads (the outputs, the run's state's two words, the statics, `WORKER_ID`, its vtable slot);
-- `cellOff`, `vtOff`, `statM`: `WORKER_ID` and the count pass's vtable slot off the runtime's state,
-  the statics mapped;
-- the stacks: the reserve's `Sr`, `memcpy`'s `Sm`, `RowSet::append`'s `Sap` (and its 232-byte frame),
-  `free`'s `Sf` within `S`; `L < 2^55`;
-- the frame's words: `steps` at `272`, the pair mask `-2` at `984`, the `RowSet` at `992`;
-- `steps` at `sv`: its header (`VecHdrAt`, capacity `h0.cap`, length `len0`), its block live (no
-  scratch's line, nonempty) holding `B0` (`200 · len0` bytes), below `2^63` bytes;
-- output `j`'s lanes at `ln j`, `nl j` of them (its words at `568` and `576`), not wrapping;
-- `steps`' header, block and the lanes `Quiet`, apart from each other and from the outputs; the
-  header apart from the runtime's GOT slots;
-- `stkLive`: the stack in no live block;
-- `app`: `RowSet::append`'s precondition (`AppCall`) at every call site the steps loop and the
-  parts can leave, from any memory at `L731` holding the `Quiet` bytes as `d`. -/
-structure FinishPre (rt : Runtime) (S Sw Sd Sa Sr Sm Sap Sf : Nat) (R it cell base rs tot : BitVec 64)
-    (seg : Nat → BitVec 64) (L P T w0 : Nat) (σ : RtState) (tbs : Nat → BitVec 64) (off : Nat)
-    (lines : Nat → BitVec 64 × Nat) (fx : Nat → List (BitVec 64 × Nat)) (sb : BitVec 64 → Prop)
-    (sv : BitVec 64) (h0 : VecHdr) (len0 : Nat) (B0 : List UInt8) (ln : Nat → BitVec 64)
-    (nl : Nat → Nat) (tbk rows : BitVec 64) (d : DataMem) : Prop where
-  fix : FixSite rt S Sw Sd R it cell base L T w0 σ tbs off lines fx sb d
-  cnt : CntSite rt S Sw Sd Sa R it cell base rs tot seg L P T w0 σ tbs off lines d
-  apart : FixupsApart fx L cell
-  cntSeg : ∀ q, InRange base (584 * L) q ∨ InRange (rs + 32#64) 16 q ∨ Statics q ∨ InRange cell 8 q ∨
-    InRange cntVtSlot 8 q → ∀ k < L, ¬ segReg fx k q
-  cellOff : ∀ i < 8, OffRt σ T tbs off lines (cell + BitVec.ofNat 64 i)
-  vtOff : ∀ i < 8, OffRt σ T tbs off lines (cntVtSlot + BitVec.ofNat 64 i)
-  statM : ∀ q, Statics q → (d.get? q).isSome
-  sr : Sr ≤ S
-  sm : Sm ≤ S
-  sap : Sap + 232 ≤ S
-  sf : Sf + 8 ≤ S
-  L55 : L < 2 ^ 55
-  wSv : WordAt d (R + 272#64) 8 sv.toNat
-  wMask : WordAt d (R + 984#64) 8 (2 ^ 64 - 2)
-  wRows : WordAt d (R + BitVec.ofNat 64 992) 8 rows.toNat
-  hdr : VecHdrAt d sv h0 len0
-  cap63 : 200 * h0.cap.toNat < 2 ^ 63
-  bytes : BytesAt d h0.ptr B0
-  B0len : B0.length = 200 * len0
-  blk : BlocksLive σ d (h0.block 200)
-  blkLine : ∀ b ∈ h0.block 200, 0 < b.2 ∧ ∀ i < T, b ≠ lineBlock (lines i)
-  outLn : ∀ j < L, WordAt d (outA base j + 568#64) 8 (ln j).toNat
-  outNl : ∀ j < L, WordAt d (outA base j + 576#64) 8 (nl j)
-  srcNw : ∀ j < L, NoWrap (ln j) (200 * nl j)
-  quiet : ∀ q, InRange sv 24 q ∨ InRegions (h0.block 200) q ∨ (∃ j < L, InRange (ln j) (200 * nl j) q) →
-    Quiet R S it T σ tbs off lines fx L tot seg P d q
-  svNw : NoWrap sv 24
-  svGot : GotApart sv 24
-  svBlk : ∀ q, InRange sv 24 q → ¬ InRegions (h0.block 200) q
-  outSteps : ∀ q, InRange base (584 * L) q → ¬ InRange sv 24 q ∧ ¬ InRegions (h0.block 200) q
-  srcSteps : ∀ j < L, ∀ q, InRange (ln j) (200 * nl j) q → ¬ InRange sv 24 q ∧ ¬ InRegions (h0.block 200) q
-  stkLive : ∀ q, stk R S q → ¬ InLive σ q
-  app : ∀ (σ0 : RtState) (d0 d1 : DataMem) (bp : BitVec 64) (σ' : RtState) (hh : VecHdr) (pp : BitVec 64)
-    (m : MachineData), Kept d d0 → (∀ q, Quiet R S it T σ tbs off lines fx L tot seg P d q →
-      d0.get? q = d.get? q) → Kept d0 d1 → SameOutside d0 d1 (InRange it 1) →
-    SMem rt (finC R sv base L ln nl σ0 h0 d1 len0 B0 S Sr Sm)
-      (finC R sv base L ln nl σ0 h0 d1 len0 B0 S Sr Sm).lenE
-      (finC R sv base L ln nl σ0 h0 d1 len0 B0 S Sr Sm).BE σ' hh m.dmem →
-    (L ≠ 0 → PMem rt (finC R sv base L ln nl σ0 h0 d1 len0 B0 S Sr Sm) σ' hh pp L m.dmem) →
-    reg m .rsp = R → reg m .rbx = pp → (∀ q, stk R S q → ¬ InLive σ' q) →
-    AppCall rt S Sap Sw Sd tbk R rows pp bp σ' L L (8 * L) m
-
-end
 
 section
 variable [Host]
@@ -177,61 +88,8 @@ end
 
 public section
 
-/-! ## The bytes `finish` leaves alone -/
-
-section
-variable [Kraken.Labels] {R : BitVec 64} {S : Nat} {it : BitVec 64} {T : Nat} {σ σ1 σ2 : RtState}
-  {tbs : Nat → BitVec 64} {off : Nat} {lines l1 l2 : Nat → BitVec 64 × Nat}
-  {fx : Nat → List (BitVec 64 × Nat)} {L : Nat} {tot : BitVec 64} {seg : Nat → BitVec 64} {P : Nat}
-  {d m1 m2 : DataMem}
-
-/-- **A `Quiet` byte at `L731`** is as at `L567`: the fixups leave it (it is no segment's and off
-`FixG`), and so does the count pass (off `FixG` at `L608`, the pool there `L567`'s, and no count's). -/
-theorem quiet_keep {q : BitVec 64} (hq : Quiet R S it T σ tbs off lines fx L tot seg P d q)
-    (hpool : 2 ≤ T → ∃ p wp, PoolAt p wp T d ∧ PoolAt p wp T m1 ∧
-      ∀ q, InRange wp (workerBytes * T) q → m1.get? q = d.get? q)
-    (rr1 : RtReach T σ lines d σ1 l1 m1) (hfb : FixupsBytes fx L (FixG R S it T σ lines d) d m1)
-    (hs2 : SameOutside m1 m2 (fun q ↦ FixG R S it T σ1 l1 m1 q ∨ ∃ j < P, slotReg tot seg L j q)) :
-    m2.get? q = d.get? q := by
-  have hn0 : ¬ FixG R S it T σ lines d q := by
-    rintro (h | h | ⟨hT, p, wp, hpa, hpm⟩ | h)
-    · exact hq.stk h
-    · exact hq.it h
-    · exact hq.pool hT p wp hpa hpm
-    · exact not_rtMem hq.off hq.m h
-  have h1 : m1.get? q = d.get? q := (hfb q hn0).2 hq.segs
-  refine (hs2 q ?_).trans h1
-  rintro ((h | h | ⟨hT, p, wp, hpa, hpm⟩ | h) | ⟨j, hj, hr⟩)
-  · exact hq.stk h
-  · exact hq.it h
-  · obtain ⟨p0, wp0, hpa0, hpa1, harr⟩ := hpool hT
-    obtain ⟨rfl, rfl⟩ := poolAt_unique hpa1 hpa
-    exact hq.pool hT p0 wp0 hpa0 ((poolMem_congr harr q).mp hpm)
-  · exact not_rtMem hq.off hq.m (rr1.rtMem h)
-  · exact hq.slots j hj hr
-
-omit [Kraken.Labels] in
-theorem inRange_self1 (a : BitVec 64) : InRange a 1 a := by
-  unfold InRange; simp
-
-end
-
 section
 variable [Host] {k : Nat}
-
-/-- **The outputs are `Quiet`.** -/
-theorem out_quiet {rt : Runtime} {S Sw Sd Sa : Nat} {R it cell base rs tot : BitVec 64}
-    {seg : Nat → BitVec 64} {L P T w0 : Nat} {σ : RtState} {tbs : Nat → BitVec 64} {off : Nat}
-    {lines : Nat → BitVec 64 × Nat} {fx : Nat → List (BitVec 64 × Nat)} {d : DataMem}
-    (hc : CntSite rt S Sw Sd Sa R it cell base rs tot seg L P T w0 σ tbs off lines d)
-    (hseg : ∀ q, InRange base (584 * L) q → ∀ k < L, ¬ segReg fx k q) {q : BitVec 64}
-    (hq : InRange base (584 * L) q) : Quiet R S it T σ tbs off lines fx L tot seg P d q := by
-  obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hq
-  refine ⟨hc.outs i hi, hc.rtOff _ (.inr (.inr (.inl hq))), (hc.far _ (.inl hq)).1,
-    (hc.far _ (.inl hq)).2.1, fun hT p wp hpa hpm ↦ ?_, hseg _ hq, hc.farCnt _ (.inl hq)⟩
-  obtain ⟨p', wp', hpp, -, hfar⟩ := hc.pool hT
-  obtain ⟨rfl, rfl⟩ := poolAt_unique hpa hpp.pre.pool
-  exact hfar _ (.inl hq) hpm
 
 /-- **`finish` at `L731`**: `RestPre` from `FinishPre` at `L567`, the fixups' end (`FixEnd`'s parts)
 and the count pass's (`CntOutAt`). -/
@@ -244,13 +102,14 @@ theorem rest_pre {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell base 
       sv h0 len0 B0 ln nl tbk rows d)
     {m1 m2 : DataMem} {σ1 σ2 : RtState} {l1 l2 : Nat → BitVec 64 × Nat} {b : BitVec 64}
     (rr1 : RtReach T σ lines d σ1 l1 m1) (hfw1 : FWords finOs R d m1)
+    (hc1 : CntSite rt S Sw Sd Sa R it cell base rs tot seg L P T w0 σ1 tbs off l1 m1)
     (hfb : FixupsBytes fx L (FixG R S it T σ lines d) d m1)
     (hpool : 2 ≤ T → ∀ p wp, PPool cntVt S R it cell p wp T σ d → PoolAt p wp T m1 ∧
       ∀ q, InRange wp (workerBytes * T) q → m1.get? q = d.get? q)
     (ho : CntOutAt rt T tbs off R S it cell tot seg L P σ1 l1 m1 m2 σ2 l2 b) :
     RestPre rt (finC R sv base L ln nl σ2 h0 m2 len0 B0 S Sr Sm) it Sa Sap Sw Sd Sf tbk rows b L
       (8 * L) := by
-  obtain ⟨rr2, hrt2, -, hs2, hfw2, hcap, hbuf, hbl⟩ := ho
+  obtain ⟨rr2, hrt2, htls2, hs2, hfw2, hcap, hbuf, hbl, hpool2, hbline⟩ := ho
   have hf := h.fix
   have hc := h.cnt
   have hF := hf.frame
@@ -357,10 +216,33 @@ theorem rest_pre {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell base 
   have hbufRt : L ≠ 0 → ∀ i < 8 * L, RtMem σ T lines d (b + BitVec.ofNat 64 i) := fun hL i hi ↦
     rr1.rtMem ((hbl hL).2 i hi)
   have hEnd : base.toNat + 584 * L < 2 ^ 64 := by have := hf.outs.outLow; omega
+  -- `IN_TASK` is none of the bytes the loop needs apart from it.
+  have hitNe : ∀ q, (stk R S q ∨ InRange base (584 * L) q ∨ (∃ j < L, InRange (ln j) (200 * nl j) q) ∨
+      InRange sv 24 q ∨ (finC R sv base L ln nl σ2 h0 m2 len0 B0 S Sr Sm).Born q) → q ≠ it := by
+    intro q hq e
+    subst e
+    rcases hq with hq | hq | ⟨j, hj, hq⟩ | hq | hq
+    · exact hf.itLow hq
+    · exact (oq hq).it (inRange_self1 _)
+    · exact (hsx hj hq).it (inRange_self1 _)
+    · exact (h.quiet _ (.inl hq)).it (inRange_self1 _)
+    · rcases hq with hq | hq | hq
+      · exact (R2.offRt (hc.rtOff _ (.inr (.inl (inRange_self1 _)))) hitm).1 hq
+      · exact unm (hm2 hitm) hq
+      · exact (hbq hq).it (inRange_self1 _)
+  -- The pool at `L731` from `L567`'s.
+  have hpool2' : 2 ≤ T → ∀ p wp, PPool cntVt S R it cell p wp T σ d → PoolAt p wp T m2 ∧
+      ∀ q, InRange wp (workerBytes * T) q → m2.get? q = d.get? q := fun hT p wp hpp ↦ by
+    obtain ⟨hpa1, harr1⟩ := hpool hT p wp hpp
+    obtain ⟨p', wp', hpp', -⟩ := hc1.pool hT
+    obtain ⟨e1, e2⟩ := poolAt_unique hpp'.pre.pool hpa1
+    rw [e1, e2] at hpp'
+    obtain ⟨hpa2, harr2⟩ := hpool2 hT p wp hpp'
+    exact ⟨hpa2, fun q hq ↦ (harr2 q hq).trans (harr1 q hq)⟩
   refine { fix := hfix
            pf := ⟨fw (o := 16) (by decide) hc.wL, fw (o := 24) (by decide) hc.wBase,
              fw (by decide) h.wMask, h.L55, hc.sa⟩
-           itNe := fun q hq e ↦ ?_
+           itNe := hitNe
            itM := hm2 hitm, itNw := hc.itNw, itGot := hc.itGot
            hdr := ⟨wk (fun i hi ↦ hsvq i (by omega)) h.hdr.1,
              wk (hsvq' (o := 8) (by decide)) h.hdr.2.1, wk (hsvq' (o := 16) (by decide)) h.hdr.2.2.1,
@@ -376,19 +258,10 @@ theorem rest_pre {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell base 
            buf := fun hL ↦ ?_
            bufOff := fun hL q hq hR ↦ ?_
            stkLive := fun q hq ⟨bb, hb, hin⟩ ↦ ?_
-           call := fun d1 hk1 hs1 σ' hh pp m hsm hpm hrsp hrbx hsl ↦
-             h.app σ2 m2 d1 b σ' hh pp m R2.kept (fun q hq ↦ keep hq) hk1 hs1 hsm hpm hrsp hrbx hsl }
-  · -- `IN_TASK` is none of the bytes the loop needs apart from it.
-    subst e
-    rcases hq with hq | hq | ⟨j, hj, hq⟩ | hq | hq
-    · exact hf.itLow hq
-    · exact (oq hq).it (inRange_self1 _)
-    · exact (hsx hj hq).it (inRange_self1 _)
-    · exact (h.quiet _ (.inl hq)).it (inRange_self1 _)
-    · rcases hq with hq | hq | hq
-      · exact (R2.offRt (hc.rtOff _ (.inr (.inl (inRange_self1 _)))) hitm).1 hq
-      · exact unm (hm2 hitm) hq
-      · exact (hbq hq).it (inRange_self1 _)
+           call := fun d1 hk1 hs1 hz1 σ' hh pp m hsm hpm hp8 hrsp hrbx hsl ↦
+             app_call h R2 (fun q hq ↦ keep hq) hrt2 htls2 hpool2'
+               (fun hL ↦ ⟨(hbl hL).1, hbufRt hL⟩) hbline hk1 hs1 hz1
+               (hfix.at hitNe (hm2 hitm) hc.itGot hk1 hs1) hsm hpm hp8 hrsp hrbx hsl }
   · have hL0 : 0 < 8 * L := by omega
     obtain ⟨hl, -⟩ := hbl hL
     have hb0 : RtMem σ T lines d b := by have := hbufRt hL 0 hL0; rwa [BitVec.add_zero] at this
@@ -420,7 +293,8 @@ theorem finish_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S Sw Sd 
     {kf kc : Nat} (htrF : Placed Execute.ExecuteRunClosure02.code kf)
     (htrC : Placed Execute.FinishClosure2Closure0.code kc) (hS : 208 ≤ Sd)
     (halloc : RustAllocSpec rt Sa) (hres : ReserveSpecFor coreReserveSym 200 8 true rt Sr)
-    (hcpy : MemcpySpec Sm) {tbk : BitVec 64} (happ : RowSetAppendSpec rt Sap Sw Sd tbk)
+    (hcpy : MemcpySpec Sm) (hppEnd : AllocEndBound rt Sa) {tbk : BitVec 64}
+    (happ : RowSetAppendSpec rt Sap Sw Sd tbk)
     (hfree : FreeSpec rt Sf) {R it base rs tot : BitVec 64} {seg : Nat → BitVec 64} {L P T w0 : Nat}
     {σ : RtState} {tbs : Nat → BitVec 64} {lines : Nat → BitVec 64 × Nat}
     {fx : Nat → List (BitVec 64 × Nat)} {sb : BitVec 64 → Prop} {sv : BitVec 64} {h0 : VecHdr}
@@ -443,8 +317,8 @@ theorem finish_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S Sw Sd 
   · exact .done _ (.inl hs)
   have hce' := hce
   obtain ⟨hpc2, hrsp2, hrax2, hdf2, -⟩ := hce'
-  have hrp := rest_pre h rr1 hfw1 hfb1 hpool1 ho
-  exact (rest_spec hp hdk hrp hres hcpy halloc happ hfree hpc2 hrsp2 hrax2 hdf2 rfl).mono fun s3 h3 ↦
+  have hrp := rest_pre h rr1 hfw1 hc1 hfb1 hpool1 ho
+  exact (rest_spec hp hdk hrp hres hcpy halloc hppEnd happ hfree hpc2 hrsp2 hrax2 hdf2 rfl).mono fun s3 h3 ↦
     h3.imp id fun ⟨hpc3, hr⟩ ↦ ⟨hpc3, s1, s2, σ1, σ2, l1, l2, b, hfe, hc1, hce, ho, hr⟩
 
 /-- **`FinishSpec` holds** under the contracts. -/
@@ -453,10 +327,11 @@ theorem finishSpec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S Sw Sd S
     {kf kc : Nat} (htrF : Placed Execute.ExecuteRunClosure02.code kf)
     (htrC : Placed Execute.FinishClosure2Closure0.code kc) (hS : 208 ≤ Sd)
     (halloc : RustAllocSpec rt Sa) (hres : ReserveSpecFor coreReserveSym 200 8 true rt Sr)
-    (hcpy : MemcpySpec Sm) (happ : ∀ tbk, RowSetAppendSpec rt Sap Sw Sd tbk) (hfree : FreeSpec rt Sf) :
-    FinishSpec k rt S Sw Sd Sa Sr Sm Sap Sf :=
+    (hcpy : MemcpySpec Sm) (hppEnd : AllocEndBound rt Sa) (happ : ∀ tbk, RowSetAppendSpec rt Sap Sw Sd tbk)
+    (hfree : FreeSpec rt Sf) : FinishSpec k rt S Sw Sd Sa Sr Sm Sap Sf :=
   fun _ _ cell _ _ _ _ _ _ _ _ _ _ off _ _ _ _ _ _ _ _ _ tbk _ _ h hpc hrsp hdf ↦
-    finish_spec hp hdk hwake (hdr cell off) htrF htrC hS halloc hres hcpy (happ tbk) hfree h hpc hrsp hdf
+    finish_spec hp hdk hwake (hdr cell off) htrF htrC hS halloc hres hcpy hppEnd (happ tbk) hfree h hpc hrsp
+      hdf
 
 end
 
