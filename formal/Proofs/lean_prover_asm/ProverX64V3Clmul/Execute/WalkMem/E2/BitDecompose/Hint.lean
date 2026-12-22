@@ -143,7 +143,7 @@ theorem hintOk_bitDecompose {K : MemWalkKit} {rt : Runtime} {S : Nat}
       refine ((start_step hpl H.on hle hS2).bind fun st3 h3 ↦ ?_).mono
         fun st4 (h4 : EndAt c k s L m _ st4) ↦ h4.post (hrun hbb rfl)
       rcases h3 with h3 | h3
-      · exact loop_run (body_step put_cell hpl hG hC hSp hbaby H.on hn hle) 0 st3 h3
+      · exact loop_run (body_step put_cell hpl hG hC hSp H.on hn hle) 0 st3 h3
       · exact .done _ h3
     · exact .done _ (hend.post (hrun hbb rfl))
     · exact .done _ (.inr hstop)

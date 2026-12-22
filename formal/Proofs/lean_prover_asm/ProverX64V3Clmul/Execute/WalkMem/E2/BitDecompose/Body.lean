@@ -169,7 +169,7 @@ theorem slot_off144 (hnw : NoWrap (c.R - 8#64) frameBytes) {o n : Nat}
 
 /-- **The loop's body**: from the head at bit `j`, the head at bit `j + 1` or the handler's end. -/
 theorem body_step (hputc : PutCellOk) (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S)
-    (hC : MemConflictSpec c.rt c.S) (hSp : MemSpreadSpec c.rt c.S) (hbaby : BabyBlocksPos)
+    (hC : MemConflictSpec c.rt c.S) (hSp : MemSpreadSpec c.rt c.S)
     (hon0 : On c s L m) {x0 : Mem GPow} {v : E} {bb nbits : Nat} (hn : nbits ≤ 192)
     (hbb : bb + nbits ≤ maxCells) (j : Nat) (st : MachineState)
     (hA : AtLoop c k s L m x0 v bb nbits j st) :
@@ -255,7 +255,7 @@ theorem body_step (hputc : PutCellOk) (hpl : Placed ExecuteMem.code k) (hG : Mem
         (i = putBD.iG ∧ s'.mem.used ≤ bb + j) →
         Eventually (step1 Host.exe) (PutPost c k true s L m putBD d1 s' (bb + j) (bitOf v j))
           ⟨d1, Host.addrOf (k + i)⟩ := fun hi' ↦
-      hputc k hpl c hG hC hSp hbaby putBD true putBD_walks s s' L m d1 hPS (bb + j) (bitOf v j) ha
+      hputc k hpl c hG hC hSp putBD true putBD_walks s s' L m d1 hPS (bb + j) (bitOf v j) ha
         hr15 hrbx hr13 hv hr14 (by rw [(bitOf_lanes v j).2.1]; rfl)
         (by rw [(bitOf_lanes v j).2.2]; rfl) _ hi'
     have hrun : Eventually (step1 Host.exe) (PutPost c k true s L m putBD d1 s' (bb + j) (bitOf v j))
