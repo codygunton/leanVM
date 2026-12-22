@@ -2,7 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.WalkMem.E3.Set.States
 public import ProverX64V3Clmul.Execute.WalkMem.Jt
-public import ProverX64V3Clmul.Execute.WalkMem.Leaf
+public import ProverX64V3Clmul.Execute.WalkMem.E3.Common
 public meta import ProverX64V3Clmul.Execute.WalkMem.E3.Set.States
 public meta import ProverX64V3Clmul.Execute.WalkMem.Jt
 public import Elf.X64.Sym.WalkCmd
@@ -44,6 +44,22 @@ public theorem ent_spills : writesWithin wEnt.S1 [(0, 1032, 1056)] = true ∧
 
 sym_walk wErr := run code jt [] 3653 sNone
 sym_walk wErrRet := run code jt [7658, 3665] 3661 sNone
+
+/-- `ExecError::new(144(%rsp), program, pc, &OutOfMemory)`: the return address at `R - 8`, the
+fault's tag `6` (`OutOfMemory`) at `464(%rsp)`; RDI `144(%rsp)`, RSI the program (`72(%rsp)`), EDX
+the pc (`80(%rsp)`), RCX `464(%rsp)`. -/
+public theorem err_leaf : writesWithin wErr.S0 [(0, 0, 8), (0, 472, 476)] = true ∧
+    frameFree false [] [(0, 0, 8), (0, 472, 476)] = true ∧
+    (∀ i < 4, findWrite 0 (472 + i) wErr.S0.mem = some (.lit 6, i)) ∧
+    wErr.S0.reg .rsp = some (.ptr 0 0) ∧ wErr.S0.reg .rdi = some (.ptr 0 152) ∧
+    wErr.S0.reg .rcx = some (.ptr 0 472) ∧ wErr.S0.reg .rsi = some (.load 0 80 8) ∧
+    wErr.S0.reg .rdx = some (.load 0 88 4) := by
+  decide +kernel
+
+/-- The error's copy to the result (`.LBB484_1048`): its 104 bytes from `144(%rsp)`. -/
+public theorem errRet_leaf : writesWithin wErrRet.S0 [(1, 0, 104)] = true ∧
+    copyOk wErrRet.S0 1 0 152 104 = true ∧ wErrRet.S0.reg .rsp = some (.ptr 0 8) := by
+  decide +kernel
 sym_walk wGrow := run code jt [] 6716 sNone
 sym_walk wGrowRet := run code jt [3673] 6721 sNone
 sym_walk wLook := run code jt [8083, 6689, 3703] 3673 s3673

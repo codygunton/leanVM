@@ -254,6 +254,84 @@ theorem copy_bytes [Kraken.Labels] {env : Env} {S : SState} {m' : MachineData}
   revert this
   cases env.mem0.get? (env.base r0 + BitVec.ofNat 64 (off + i)) <;> simp
 
+/-- **A frame range a leaf's `frameFree` check passes** (region `0`'s `[lo, hi)`): its bytes are
+frame bytes, off what `Held` reads and the fixed locals. -/
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.range_free (h : On c s L m) {lo hi : Nat}
+    (hok : frameFree false [] [(0, lo, hi)] = true) {p : BitVec 64}
+    (hp : (c.R - 8#64).toNat + lo ≤ p.toNat ∧ p.toNat < (c.R - 8#64).toNat + hi) :
+    InRange (c.R - 8#64) frameBytes p ∧ ¬ HeldReads c s p ∧ ¬ slotBytes c p := by
+  have hnw := h.frame_noWrap
+  simp only [frameFree, Bool.and_eq_true, Bool.not_eq_true', List.contains_eq_any_beq,
+    List.any_eq_false, beq_iff_eq, List.all_eq_true, List.mem_append, Bool.or_eq_true,
+    decide_eq_true_eq, List.mem_cons, List.not_mem_nil, or_false, forall_eq] at hok
+  obtain ⟨-, hq⟩ := hok
+  rcases hq with ⟨⟨-, hF⟩, hmiss⟩ | ⟨⟨h2, -⟩, -⟩
+  · have hpF : InRange (c.R - 8#64) frameBytes p := by
+      have hnw' := hnw
+      unfold NoWrap at hnw'
+      rw [Runtime.inRange_iff hnw']; omega
+    have hno : ∀ r, r ∈ spillRanges ∨ r ∈ localRanges false →
+        ¬ ((c.R - 8#64).toNat + r.1 ≤ p.toNat ∧ p.toNat < (c.R - 8#64).toNat + r.1 + r.2) :=
+      fun r hr hr' ↦ by have := hmiss r hr; omega
+    refine ⟨hpF, h.not_heldReads (.inl hpF) (fun h1 ↦ ?_) (fun h1 ↦ ?_) (fun h1 ↦ ?_), fun h1 ↦ ?_⟩
+    · obtain ⟨r, hr, hr'⟩ := spill_range hnw (.inl h1); exact hno r (.inl hr) hr'
+    · obtain ⟨r, hr, hr'⟩ := spill_range hnw (.inr (.inl h1)); exact hno r (.inl hr) hr'
+    · obtain ⟨r, hr, hr'⟩ := spill_range hnw (.inr (.inr h1)); exact hno r (.inl hr) hr'
+    · obtain ⟨r, hr, hr'⟩ := local_range (hl := false) hnw (.inl h1)
+      exact hno r (.inr hr) hr'
+  · exact absurd h2 (by decide)
+
+omit [Host] in
+/-- A fixed local's byte is a frame byte from `R`, off region `0`'s `[lo, hi)` when the check
+`frameFree` passes for it. -/
+theorem slot_not_range {lo hi : Nat} (hnw : NoWrap (c.R - 8#64) frameBytes)
+    (hok : frameFree false [] [(0, lo, hi)] = true) {p : BitVec 64} (hp : slotBytes c p) :
+    InRange c.R walkFrame p ∧
+      ¬ ((c.R - 8#64).toNat + lo ≤ p.toNat ∧ p.toNat < (c.R - 8#64).toNat + hi) := by
+  simp only [frameFree, Bool.and_eq_true, Bool.not_eq_true', List.contains_eq_any_beq,
+    List.any_eq_false, beq_iff_eq, List.all_eq_true, List.mem_append, Bool.or_eq_true,
+    decide_eq_true_eq, List.mem_cons, List.not_mem_nil, or_false, forall_eq] at hok
+  obtain ⟨r, hr, h1, h2⟩ := local_range (hl := false) hnw (.inl hp)
+  have hle := localRanges_le false r hr
+  have h8 : ∀ r ∈ localRanges false, 8 ≤ r.1 := by decide
+  have h8r := h8 r hr
+  have hF : frameBytes = 2696 := rfl
+  have hW : walkFrame = 2688 := rfl
+  unfold NoWrap at hnw
+  have hR8 : (c.R - 8#64).toNat + 8 = c.R.toNat := by
+    have : c.R = c.R - 8#64 + 8#64 := (BitVec.sub_add_cancel _ _).symm
+    rw [this, BitVec.toNat_add]
+    simp only [BitVec.sub_add_cancel]
+    have h8' : (8#64).toNat = 8 := rfl
+    rw [h8']
+    omega
+  refine ⟨?_, fun h' ↦ ?_⟩
+  · rw [Runtime.inRange_iff (by omega)]; omega
+  · obtain ⟨-, hq⟩ := hok
+    rcases hq with ⟨⟨-, -⟩, hmiss⟩ | ⟨⟨h2, -⟩, -⟩
+    · have := hmiss r (.inr hr); omega
+    · exact absurd h2 (by decide)
+
+/-- **A leaf's copy check**: each of the `n` bytes from `0` of region `r` the leaf's newest writes
+take from a load of region `r0` at the byte `off + i`. -/
+def copyOk (S : SState) (r r0 off n : Nat) : Bool :=
+  (List.range n).all fun i ↦ match findWrite r i S.mem with
+    | some (.load r' o w, t) => r' == r0 && decide (t < w) && decide (w ≤ 8) && (o + t == off + i)
+    | _ => false
+
+omit [Host] in
+theorem copyOk_spec {S : SState} {r r0 off n : Nat} (h : copyOk S r r0 off n = true) :
+    ∀ i < n, ∃ o w t, findWrite r i S.mem = some (.load r0 o w, t) ∧ t < w ∧ w ≤ 8 ∧
+      o + t = off + i := by
+  intro i hi
+  have h1 := List.all_eq_true.mp h i (List.mem_range.mpr hi)
+  split at h1
+  · next r' o w t hf =>
+    simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h1
+    obtain ⟨⟨⟨rfl, h2⟩, h3⟩, h4⟩ := h1
+    exact ⟨o, w, t, hf, h2, h3, h4⟩
+  · exact absurd h1 (by simp)
+
 /-! ## The error exit -/
 
 /-- **An op handler's error exit** (`OpPost`'s third branch), the fixed locals kept: at
