@@ -377,7 +377,7 @@ theorem SegHeld.scalars (H : SegHeld σ d sa h s pg pgt ga n gh tb) (hk : Kept d
       rcases hp with hp | ⟨x, hx, b, hb', hp⟩
       · exact notSc hT.2.1 hTA hp hs
       · subst hx
-        obtain ⟨-, -, -, -, -, -, -, -, hdj⟩ := hT
+        obtain ⟨-, -, -, -, -, -, -, -, hdj, -⟩ := hT
         exact notSc (hdj.1 b (List.mem_cons_of_mem _ hb')) (hTB x rfl b hb') hp hs
     disj := H.disj
     notOwned := H.notOwned

@@ -104,9 +104,9 @@ theorem DlogTableAt.of_rt {σ' : RtState} {d : DataMem} (ht : DlogTableAt σ d t
   cases tb with
   | none => exact ⟨ht.1, ht.2.1, hno, ht.2.2.2.1, ht.2.2.2.2⟩
   | some x =>
-    obtain ⟨hm, hnw, -, hgot, hw, hg, hw2, hbl, hdj⟩ := ht
+    obtain ⟨hm, hnw, -, hgot, hw, hg, hw2, hbl, hdj, hco⟩ := ht
     exact ⟨hm, hnw, hno, hgot, hw, hg, hw2,
-      fun b hb ↦ ⟨hlive _ (hbl b hb).1, (hbl b hb).2⟩, hdj⟩
+      fun b hb ↦ ⟨hlive _ (hbl b hb).1, (hbl b hb).2⟩, hdj, hco⟩
 
 /-- **The machine under a runtime that keeps the live blocks** and owns no byte of the machine's
 footprint it did not own (a call into the runtime given only memory apart from it). -/
@@ -138,7 +138,7 @@ theorem foot_not_frame {d d0 : DataMem} {R : BitVec 64} (H : SegHeld σ d sa h s
   · have ht := H.table
     rw [hx] at ht
     exact ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart' hnwF
-      (ht.2.2.2.2.2.2.2.2.1 b (List.mem_cons_of_mem _ hb))
+      (ht.2.2.2.2.2.2.2.2.1.1 b (List.mem_cons_of_mem _ hb))
       ((hF.table _ List.mem_cons_self).2 x hx b hb) hq hin
   · exact ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart' hnwF (H.empty e he).1 (hF.empty e he) hq hin
 
