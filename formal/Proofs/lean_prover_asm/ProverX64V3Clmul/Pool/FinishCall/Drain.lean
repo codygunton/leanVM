@@ -26,30 +26,30 @@ open ProverX64V3Clmul.Pool.Fixups (reg_of_keepsAll)
 section
 variable [Kraken.Labels]
 
-/-- What the publication writes, from the job's memory `d`: the frame's word at `80`, the pool, the
-started workers' parker words, the futex wake's stack and the return slot. -/
-def pubW (R : BitVec 64) (Sw : Nat) (p wp : BitVec 64) (T : Nat) (d : DataMem) (q : BitVec 64) : Prop :=
-  InRange (R + 80#64) 8 q ∨ InRange p poolBytes q ∨ Parkers wp T d q ∨ wakeSt R Sw q
+/-- What the publication writes, from the job's memory `d`: the frame's word at `lo` (the lock's
+address), the pool, the started workers' parker words, the futex wake's stack and the return slot. -/
+def pubW (lo : Nat) (R : BitVec 64) (Sw : Nat) (p wp : BitVec 64) (T : Nat) (d : DataMem)
+    (q : BitVec 64) : Prop :=
+  InRange (R + BitVec.ofNat 64 lo) 8 q ∨ InRange p poolBytes q ∨ Parkers wp T d q ∨ wakeSt R Sw q
 
 end
 
 section
 variable [Host]
 
-/-- **At `drain`'s call**, `drain(p)`: the return address directive `3776`, RSP the return slot,
-`drain`'s precondition for the fixups' job (environment `R + 704`, chunks of `w` of the `L`
-outputs) with the counter at `0`, the `Pool` as the join reads it (`JoinAt`), R13 the lock's flag
-`0`, the runtime's state, the lock's address in the frame at `80`;
+/-- **At `drain`'s call**, `drain(p)`: the return address directive `ret`, RSP the return slot,
+`drain`'s precondition for the job `J` with the counter at `0`, the `Pool` as the join reads it
+(`JoinAt`), R13 the lock's flag `0`, the runtime's state, the lock's address in the frame at `lo`;
 memory kept from the job's `d`, changed only in `pubW`, the `Pool` only at the publication's offsets
 (`PubOff`), the workers' array not. -/
-def DCall (k Sd : Nat) (rt : Runtime) (σ : RtState) (R cell : BitVec 64) (w L : Nat)
+def DCall (k Sd ret lo : Nat) (J : Job) (rt : Runtime) (σ : RtState) (R cell : BitVec 64)
     (p wp : BitVec 64) (T w0 Sw : Nat) (d : DataMem) (st : MachineState) : Prop :=
-  st.pc = Kraken.label! drainLabel ∧ retOf st.data = Host.addrOf (k + 3776) ∧
+  st.pc = Kraken.label! drainLabel ∧ retOf st.data = Host.addrOf (k + ret) ∧
     reg st.data .rsp = R - 8#64 ∧ reg st.data .rdi = p ∧ reg st.data .r13 = 0#64 ∧
-    reg st.data .rbp = p ∧ JoinAt p st.data.dmem ∧ DrainPre Sd T (finishFixupsJob (R + 704#64) fixVtA w L) cell 0 w0 st.data ∧
+    reg st.data .rbp = p ∧ JoinAt p st.data.dmem ∧ DrainPre Sd T J cell 0 w0 st.data ∧
     RtAt rt σ st.data.dmem ∧
-    WordAt st.data.dmem (R + 80#64) 8 (p + BitVec.ofNat 64 poolDispatchLock).toNat ∧
-    Kept d st.data.dmem ∧ SameOutside d st.data.dmem (pubW R Sw p wp T d) ∧
+    WordAt st.data.dmem (R + BitVec.ofNat 64 lo) 8 (p + BitVec.ofNat 64 poolDispatchLock).toNat ∧
+    Kept d st.data.dmem ∧ SameOutside d st.data.dmem (pubW lo R Sw p wp T d) ∧
     (∀ i < poolBytes, ¬ PubOff i →
       st.data.dmem.get? (p + BitVec.ofNat 64 i) = d.get? (p + BitVec.ofNat 64 i)) ∧
     ∀ q, InRange wp (workerBytes * T) q → st.data.dmem.get? q = d.get? q
@@ -75,16 +75,17 @@ variable [Kraken.Labels]
 
 /-- The wake loop's context from the publication's hypotheses, at the lock's end `m1`; the workers'
 array as at the job's start. -/
-theorem wctx_of {rt : Runtime} {S Sw Sd : Nat} {R it cell p wp : BitVec 64} {T w0 n : Nat}
-    {σ : RtState} {d : DataMem} (hy : PHyp rt S Sw Sd R it cell T w0 σ d)
-    (hpp : PPool S R it cell p wp T σ d) {m1 : MachineData} (hl : LockOut R p wp T n d m1) :
+theorem wctx_of {vt tr vt' : Label} {lo : Nat} (hlo : lo + 8 ≤ 2448) {rt : Runtime} {S Sw Sd : Nat}
+    {R it cell p wp : BitVec 64} {T w0 n : Nat}
+    {σ : RtState} {d : DataMem} (hy : PHyp vt tr rt S Sw Sd R it cell T w0 σ d)
+    (hpp : PPool vt' S R it cell p wp T σ d) {m1 : MachineData} (hl : LockOut lo vt R p wp T n d m1) :
     (∀ q, InRange wp (workerBytes * T) q → m1.dmem.get? q = d.get? q) ∧ WCtx S Sw R p wp T m1.dmem := by
   have hF := hy.frame
   have hpool := hpp.pre.pool
   have harrM := PoolAt.array hpool
   have hpb := PoolAt.bytes hpool
-  have h80 : ∀ q, InRange (R + 80#64) 8 q → stk R S q := fun q hq ↦
-    hF.win_stk (lo := 80) (by decide) (by decide) hq
+  have h80 : ∀ q, InRange (R + BitVec.ofNat 64 lo) 8 q → stk R S q := fun q hq ↦
+    hF.win_stk (lo := lo) hlo (by decide) hq
   have harr : ∀ q, InRange wp (workerBytes * T) q → m1.dmem.get? q = d.get? q := fun q hq ↦
     hl.same q fun h ↦ h.elim (fun h ↦ hpp.lowPool q (.inr (.inl hq)) (h80 q h))
       (fun h ↦ not_inRange_of_apart hpp.pre.workers hpb.2 harrM.2 hq h)
@@ -117,59 +118,62 @@ end
 section
 variable [Host]
 
-/-- **`drain`'s call** (`L591`, `3772`): past the wake loop, `drain(p)`, its precondition met. -/
-theorem pub_call {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {rt : Runtime} {S Sw Sd : Nat}
-    {R it cell p wp : BitVec 64} {T w0 w L : Nat} {σ : RtState} {d : DataMem}
-    (hy : PHyp rt S Sw Sd R it cell T w0 σ d) (hpp : PPool S R it cell p wp T σ d) {m1 : MachineData}
-    (hl : LockOut R p wp T ((L + w - 1) / w) d m1) {st : MachineState}
-    (h : WDone k R p wp T Sw m1.dmem st) :
-    Eventually (step1 Host.exe) (DCall k Sd rt σ R cell w L p wp T w0 Sw d) st := by
-  obtain ⟨harr, hc⟩ := wctx_of (Sw := Sw) hy hpp hl
+/-- **`drain`'s call** (`D.site`): past the wake loop `W`, `drain(p)`, its precondition met for
+the job of `n` tasks published with the vtable `vt` and the trampoline `tr`. -/
+theorem pub_call {k : Nat} (hp : Placed Execute.SegmentsRun.code k) (W : WakeCode) (D : DrainCode)
+    (hWD : W.done = D.site) {vt tr : Label} {lo : Nat} (hlo : lo + 8 ≤ 2448) {rt : Runtime}
+    {S Sw Sd : Nat} {R it cell p wp : BitVec 64} {T w0 n : Nat} {σ : RtState} {d : DataMem}
+    (hy : PHyp vt tr rt S Sw Sd R it cell T w0 σ d) (hpp : PPool vt S R it cell p wp T σ d)
+    {m1 : MachineData} (hl : LockOut lo vt R p wp T n d m1) {st : MachineState}
+    (h : WDone k W R p wp T Sw m1.dmem st) :
+    Eventually (step1 Host.exe)
+      (DCall k Sd D.ret lo ⟨R + 704#64, vtA vt, n, Kraken.label! tr⟩ rt σ R cell p wp T w0 Sw d) st := by
+  obtain ⟨harr, hc⟩ := wctx_of (Sw := Sw) hlo hy hpp hl
   obtain ⟨hpc, hrsp, hdf, hrbp, hr13, hwk⟩ := h
   have hF := hy.frame
   have hpre := hpp.pre
   have hpool := hpre.pool
   have hpb := PoolAt.bytes hpool
-  have h80 : ∀ q, InRange (R + 80#64) 8 q → stk R S q := fun q hq ↦
-    hF.win_stk (lo := 80) (by decide) (by decide) hq
+  have h80 : ∀ q, InRange (R + BitVec.ofNat 64 lo) 8 q → stk R S q := fun q hq ↦
+    hF.win_stk (lo := lo) hlo (by decide) hq
   have hst : ∀ q, wakeSt R Sw q → stk R S q := fun q hq ↦ wakeSt_stk hF hy.sw hq
   have hPlow : ∀ q, InRange p poolBytes q → ¬ stk R S q := fun q hq ↦ hpp.lowPool q (.inl hq)
   have hpk : ∀ q, Parkers wp T m1.dmem q → Parkers wp T d q := fun q ⟨i, hi, ho, hin⟩ ↦
     ⟨i, hi, once_congr hi (fun q hq ↦ (harr q hq).symm) ho, by rwa [parkerOf_congr hi harr] at hin⟩
   set d2 := st.data.dmem
-  let env : Env := Env.ofMachine st.data [(R - 8#64, 2456)] (fun _ ↦ 0) (Host.addrOf (k + 3776)).toBitVec
+  let env : Env := Env.ofMachine st.data [(R - 8#64, 2456)] (fun _ ↦ 0) (Host.addrOf (k + D.ret)).toBitVec
   have hfm : Mapped d2 (R - 8#64) 2456 := fun i hi ↦ hwk.1 _ (hc.lowMapped _ (hF.frame_stk hi))
   have hwf : env.WF := Env.wf_of ⟨⟨hfm, hF.noWrap⟩, trivial⟩ (List.pairwise_singleton _ _)
   have hm0 : Match env frS st.data := by
     refine match_ofMachine ⟨rfl, trivial⟩ ⟨?_, trivial⟩ trivial trivial trivial
     show reg st.data .rsp = R - 8#64 + BitVec.ofInt 64 8
     rw [hrsp, rsp8]
-  obtain ⟨hs0, hdi0, hmem0, hk0⟩ := pE_S0
-  refine walk_then hp pE_eq hwf.toWFRo ⟨rfl, trivial⟩ hpc hm0 ⟨?_, trivial⟩
+  obtain ⟨hs0, hdi0, hmem0, hk0⟩ := D.s0_S
+  refine walk_then hp D.eq hwf.toWFRo ⟨rfl, trivial⟩ (hpc.trans (by rw [hWD])) hm0 ⟨?_, trivial⟩
   rintro ⟨d3, pc3⟩ ⟨hm', -, hpc3, hret3⟩
-  have hwin : ∀ w ∈ pE.S0.mem, w.r = 0 → w.off + w.n ≤ 8 := by rw [hmem0]; decide
+  have hwin : ∀ w ∈ D.s0.mem, w.r = 0 → w.off + w.n ≤ 8 := by rw [hmem0]; decide
   -- The call's push wrote the return slot only.
   have h23 : ∀ q, ¬ wakeSt R Sw q → d3.dmem.get? q = d2.get? q := fun q hq ↦
-    frame_same hm' hwf.toWFRo rfl (rs := []) pE_W (P := fun i ↦ i < 8)
+    frame_same hm' hwf.toWFRo rfl (rs := []) D.writes (P := fun i ↦ i < 8)
       (fun i _ hP ↦ findWrite_none fun w hw hr ↦ by have := hwin w hw hr; omega)
       (fun _ hP ↦ hq (ret_wakeSt hF hy.sw hP)) (fun r hr ↦ by cases hr)
-  have hkeep : ∀ q, ¬ pubW R Sw p wp T d q → d3.dmem.get? q = d.get? q := fun q hq ↦ by
+  have hkeep : ∀ q, ¬ pubW lo R Sw p wp T d q → d3.dmem.get? q = d.get? q := fun q hq ↦ by
     simp only [pubW, not_or] at hq
     obtain ⟨h1, h2, h3, h4⟩ := hq
     rw [h23 q h4, hwk.2 q fun h ↦ h.elim (fun h ↦ h3 (hpk q h)) h4]
     exact hl.same q fun h ↦ h.elim h1 h2
   have hk03 : Kept d d3.dmem := fun q hq ↦ hm'.kept hwf q (hwk.1 q (hl.kept q hq))
   -- What the publication writes is the stack's or the pool's.
-  have hW : ∀ q, pubW R Sw p wp T d q → stk R S q ∨ PoolMem p wp T d q := by
+  have hW : ∀ q, pubW lo R Sw p wp T d q → stk R S q ∨ PoolMem p wp T d q := by
     intro q hq
     rcases hq with h | h | h | h
     · exact .inl (h80 q h)
     · exact .inr (.inl h)
     · exact .inr h.poolMem
     · exact .inl (hst q h)
-  have nW : ∀ q, ¬ stk R S q → ¬ PoolMem p wp T d q → ¬ pubW R Sw p wp T d q :=
+  have nW : ∀ q, ¬ stk R S q → ¬ PoolMem p wp T d q → ¬ pubW lo R Sw p wp T d q :=
     fun q h1 h2 hq ↦ (hW q hq).elim h1 h2
-  have nWstat : ∀ q, Statics q → ¬ pubW R Sw p wp T d q := fun q hq ↦
+  have nWstat : ∀ q, Statics q → ¬ pubW lo R Sw p wp T d q := fun q hq ↦
     nW q (hy.statLow q hq) fun hm ↦ hpre.statics q hm hq
   have hrspm : rspOf d3 = R - 8#64 := (hm'.regs .rsp (.ptr 0 0) hs0).trans (add_ofInt_zero _)
   have hrdi : reg d3 .rdi = p := (hm'.regs .rdi _ hdi0).trans hrbp
@@ -217,10 +221,11 @@ theorem pub_call {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {rt : Runtim
       (fun q hq ↦ (hW q hq).elim (fun h ↦ (hy.lowOk q h).2) (hpre.own q))
       (fun l hl' i hi hq ↦ (hW _ hq).elim (fun h ↦ hy.got l hl' i hi h) (hpre.got l hl' i hi))
   · refine hl.lockAddr.of_agree fun i hi ↦ ?_
-    have e : R + 80#64 + BitVec.ofNat 64 i = R + BitVec.ofNat 64 (80 + i) := add_ofNat_add_ofNat _ _ _
-    have hnw : ¬ wakeSt R Sw (R + 80#64 + BitVec.ofNat 64 i) := by
+    have e : R + BitVec.ofNat 64 lo + BitVec.ofNat 64 i = R + BitVec.ofNat 64 (lo + i) :=
+      add_ofNat_add_ofNat _ _ _
+    have hnw : ¬ wakeSt R Sw (R + BitVec.ofNat 64 lo + BitVec.ofNat 64 i) := by
       rw [e]; exact not_wakeSt_off hF hy.sw (by omega)
-    have hs : stk R S (R + 80#64 + BitVec.ofNat 64 i) := h80 _ (inRange_add (by decide) hi)
+    have hs : stk R S (R + BitVec.ofNat 64 lo + BitVec.ofNat 64 i) := h80 _ (inRange_add (by decide) hi)
     rw [h23 _ hnw]
     exact hwk.2 _ fun h ↦ h.elim (fun h ↦ hpp.lowPool _ (hpk _ h).poolMem hs) hnw
   · have hns : ¬ wakeSt R Sw q := fun h ↦ hpp.lowPool q (.inr (.inl hq)) (hst q h)
@@ -279,15 +284,16 @@ R15 `w`: with two tasks and two threads or more, the job in the pool, the worker
 `drain(p)` called with its precondition (`DCall`); else the inline path (`PInline`). -/
 theorem pub_spec {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {rt : Runtime} {S Sw Sd : Nat}
     {R it cell : BitVec 64} {T w0 : Nat} {σ : RtState} {d : DataMem}
-    (hy : PHyp rt S Sw Sd R it cell T w0 σ d)
+    (hy : PHyp fixVt finishFixupsTrampoline rt S Sw Sd R it cell T w0 σ d)
     {Q : BitVec 64 → BitVec 64 → Prop}
-    (hpool : 2 ≤ T → ∃ p wp, PPool S R it cell p wp T σ d ∧ Q p wp) (hwake : FutexWakeSpec Sw)
+    (hpool : 2 ≤ T → ∃ p wp, PPool fixVt S R it cell p wp T σ d ∧ Q p wp) (hwake : FutexWakeSpec Sw)
     {w L : Nat} (hw : 0 < w) (hw64 : w < 2 ^ 64) (hLw : L + w - 1 < 2 ^ 64) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 3728)) (hrsp : reg st.data .rsp = R) (hdf : st.data.df = false)
     (hd : st.data.dmem = d) (hrbx : reg st.data .rbx = BitVec.ofNat 64 ((L + w - 1) / w))
     (hr14 : reg st.data .r14 = BitVec.ofNat 64 (L + w - 1)) (hr15 : reg st.data .r15 = BitVec.ofNat 64 w) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ p wp, Q p wp ∧ DCall k Sd rt σ R cell w L p wp T w0 Sw d st') ∨
+      (∃ p wp, Q p wp ∧ DCall k Sd 3776 80 (finishFixupsJob (R + 704#64) fixVtA w L) rt σ R cell p wp
+        T w0 Sw d st') ∨
       (((L + w - 1) / w < 2 ∨ T < 2) ∧ PInline k R ((L + w - 1) / w) L d st')) st := by
   have hF := hy.frame
   have hn : (L + w - 1) / w < 2 ^ 64 := Nat.lt_of_le_of_lt (Nat.div_le_self _ _) hLw
@@ -299,14 +305,15 @@ theorem pub_spec {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {rt : Runtim
     fun st1 ⟨h1, hd1, hrsp1, hdf1, hk1⟩ ↦ ?_
   rcases h1 with ⟨hpc1, hn2, hT2⟩ | ⟨hpc1, hlt⟩
   · obtain ⟨p, wp, hpp, hQ⟩ := hpool hT2
-    refine Eventually.bind (pub_lock hp hy hpp hT2 hn hpc1 hrsp1 (hdf1.trans hdf) hd1
-      ((hk1 .rbx (by simp [pubKeep])).trans hrbx)) fun st2 ⟨hpc2, hl⟩ ↦ ?_
-    obtain ⟨-, hc⟩ := wctx_of (Sw := Sw) hy hpp hl
+    refine Eventually.bind (pub_lock hp fixLock hy hpp hT2 hn hpc1 hrsp1 (hdf1.trans hdf) hd1
+      (fun _ _ ↦ (hk1 .rbx (by simp [pubKeep])).trans hrbx)) fun st2 ⟨hpc2, hl⟩ ↦ ?_
+    obtain ⟨-, hc⟩ := wctx_of (Sw := Sw) fixLock.lo_lt hy hpp hl
     have hpm : Mapped st2.data.dmem p poolBytes ∧ NoWrap p poolBytes :=
       ⟨fun i hi ↦ hl.kept _ ((PoolAt.bytes hpp.pre.pool).1 i hi), (PoolAt.bytes hpp.pre.pool).2⟩
-    refine Eventually.bind (wake0 hp hT2 hpc2 hl hc hpm) fun st3 h3 ↦ ?_
-    refine Eventually.bind (wake_loop hp hc hwake _ 0 rfl st3 h3) fun st4 h4 ↦ ?_
-    exact Eventually.mono (pub_call hp hy hpp hl h4) fun st5 h5 ↦ .inl ⟨p, wp, hQ, h5⟩
+    refine Eventually.bind (wake0 hp fixWake hT2 hpc2 hl hc hpm) fun st3 h3 ↦ ?_
+    refine Eventually.bind (wake_loop hp fixWake hc hwake _ 0 rfl st3 h3) fun st4 h4 ↦ ?_
+    exact Eventually.mono (pub_call hp fixWake fixDrain rfl fixLock.lo_lt hy hpp hl h4)
+      fun st5 h5 ↦ .inl ⟨p, wp, hQ, h5⟩
   · refine Eventually.mono (pub_inline hp hF hLw hw64 hpc1 hrsp1 (hdf1.trans hdf) (hd1 ▸ hfm)
       ((hk1 .r14 (by simp [pubKeep])).trans hr14) ((hk1 .r15 (by simp [pubKeep])).trans hr15))
       fun st' h' ↦ .inr ⟨hlt, ?_⟩

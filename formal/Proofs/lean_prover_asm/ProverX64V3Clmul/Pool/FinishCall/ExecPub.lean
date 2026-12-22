@@ -5,6 +5,7 @@ public meta import ProverX64V3Clmul.Pool.FinishCall.States
 public meta import Elf.X64.Sym.WalkCmd
 public import ProverAsm.Runtime.FinishSite
 public import ProverX64V3Clmul.Trace.Common
+public import ProverX64V3Clmul.Runtime.Publish
 public meta import ProverX64V3Clmul.Trace.Common
 import ProverAsm.Heavy
 
@@ -34,6 +35,7 @@ namespace ProverX64V3Clmul.Pool.FinishCall
 open NativeRustcX64 NativeRustcX64.Sym
 open ProverX64V3Clmul.Execute.SegmentsRun
 open ProverAsm.Runtime (topologyLabel poolLabel globalPanicCountLabel)
+open ProverX64V3Clmul.Runtime (wroteAt untouched)
 
 @[expose] public section
 
@@ -272,6 +274,198 @@ theorem wO_eq : run code jt pubCuts 4219 (init []) = some
 theorem wO_S : wO.S0.reg .r15 = some (.bin .add .W64 (.lit 24) (.reg .r15)) ∧ wO.S0.mem = [] ∧
     keepsAll wO.S0 wakeKeep = true := by
   heavy_decide
+
+/-! ## The walks' facts, for either dispatch
+
+`finish` publishes two jobs with the same code shape: the lock and the job's words, the wake loop
+and `drain`'s call. Each structure below holds what the proofs use of one dispatch's walks, at that
+dispatch's directives; `fixLock`, `fixWake` and `fixDrain` are the fixups', `Counts` has the count
+pass's. -/
+
+/-- **A dispatch's lock and job words**, from `POOL`'s test (`start`): the lock taken, the job's
+words written (the environment `R + 704`, the vtable `vt`, the task count `nS`), the lock's address in
+the frame at `lo`, to the wake loop (`wake`) or, with one worker, to `drain`'s call (`drain`); the
+stop entries (`sPool` to `sLock`) behind the slow paths. -/
+structure LockCode where
+  jt : List (Nat × Nat)
+  cuts : List Nat
+  start : Nat
+  wake : Nat
+  drain : Nat
+  sPool : Nat
+  sGpc : Nat
+  sPoison : Nat
+  sW0 : Nat
+  sLock : Nat
+  lo : Nat
+  vt : Label
+  nS : Sym
+  s0 : SState
+  s1 : SState
+  s2 : SState
+  s3 : SState
+  s4 : SState
+  s5 : SState
+  eq : run code jt cuts start lockS = some
+    [⟨[(cPool, true)], s0, .at sPool⟩,
+     ⟨[(cGpc, true), (cLock, true), (cPool, false)], s1, .at sGpc⟩,
+     ⟨[(cPoison, true), (cGpc, false), (cLock, true), (cPool, false)], s2, .at sPoison⟩,
+     ⟨[(cW0, true), (cPoison, false), (cGpc, false), (cLock, true), (cPool, false)], s3, .at sW0⟩,
+     ⟨[(cMany, true), (cW0, false), (cPoison, false), (cGpc, false), (cLock, true), (cPool, false)],
+       s4, .at wake⟩,
+     ⟨[(cMany, false), (cW0, false), (cPoison, false), (cGpc, false), (cLock, true), (cPool, false)],
+       s4, .at drain⟩,
+     ⟨[(cLock, false), (cPool, false)], s5, .at sLock⟩]
+  /-- RSP the frame, RBP the pool, RBX the workers' bytes, R13 the lock's flag `0`. -/
+  regs : s4.reg .rsp = some (.ptr 0 8) ∧ s4.reg .rbp = some (.load 1 0 8) ∧ s4.reg .rbx = some wBytes ∧
+    s4.reg .r13 = some (.lit 0)
+  /-- The writes: the frame and the pool. -/
+  writes : ProverX64V3Clmul.Trace.writesIn [0, 3] s4 = true
+  lo_lt : lo + 8 ≤ 2448
+  /-- The frame's writes: the lock's address at `lo`. -/
+  win : ∀ w ∈ s4.mem, w.r = 0 → lo + 8 ≤ w.off ∧ w.off + w.n ≤ lo + 8 + 8
+  /-- The pool's writes: at the publication's offsets. -/
+  pool : ∀ w ∈ s4.mem, w.r = 3 → w.off + w.n ≤ 8 ∨ (128 ≤ w.off ∧ w.off + w.n ≤ 136) ∨
+    (256 ≤ w.off ∧ w.off + w.n ≤ 264) ∨ (384 ≤ w.off ∧ w.off + w.n ≤ 392) ∨
+    (512 ≤ w.off ∧ w.off + w.n ≤ 540)
+  /-- `entry`, `exited`, the counter `0`, the lock taken, the job's words, the lock's address. -/
+  wrote : wroteAt 3 256 8 (.lit 0) s4.mem = true ∧ wroteAt 3 384 8 (.lit 0) s4.mem = true ∧
+    wroteAt 3 128 8 (.lit 0) s4.mem = true ∧ wroteAt 3 536 4 (.lit 1) s4.mem = true ∧
+    wroteAt 3 512 8 (.ptr 0 712) s4.mem = true ∧ wroteAt 3 520 8 (.label vt) s4.mem = true ∧
+    wroteAt 3 528 8 nS s4.mem = true ∧
+    wroteAt 0 (lo + 8) 8 (.bin .add .W64 (.load 1 0 8) (.lit 536)) s4.mem = true
+  /-- The workers' array's address untouched. -/
+  workers : untouched 3 576 8 s4.mem = true
+
+/-- **A dispatch's call of `drain`** (at `site`), returning to `ret`. -/
+structure DrainCode where
+  jt : List (Nat × Nat)
+  cuts : List Nat
+  site : Nat
+  ret : Nat
+  s0 : SState
+  eq : run code jt cuts site frS = some [⟨[], s0, .call ProverAsm.Runtime.drainLabel ret⟩]
+  /-- RDI the pool (RBP), the return address pushed. -/
+  s0_S : s0.reg .rsp = some (.ptr 0 0) ∧ s0.reg .rdi = some (.reg .rbp) ∧
+    s0.mem = [⟨0, 0, 8, .retAddr⟩] ∧ keepsAll s0 [.rbx, .rbp, .r12, .r13, .r14, .r15] = true
+  writes : ProverX64V3Clmul.Trace.writesIn [0] s0 = true
+
+/-- **A dispatch's wake loop**: its setup (`setup`), a worker's head (`head`), a parked started
+worker (`park`), after the futex wake (`back`), past the last worker (`done`, `drain`'s call). -/
+structure WakeCode where
+  jt : List (Nat × Nat)
+  cuts : List Nat
+  setup : Nat
+  head : Nat
+  park : Nat
+  back : Nat
+  done : Nat
+  w0 : SState
+  w0_eq : run code jt cuts setup wake0S = some [⟨[], w0, .at head⟩]
+  /-- The workers' array in R14, RBX `24 (T - 1)`, R15 `0`. -/
+  w0_S : w0.reg .rbx = some (.bin .add .W64 (.lit 18446744073709551592) (.reg .rbx)) ∧
+    w0.reg .r14 = some (.load 0 576 8) ∧ w0.reg .r15 = some (.lit 0) ∧ w0.mem = [] ∧
+    w0.reg .rbp = some (.ptr 0 0) ∧ keepsAll w0 [.rsp, .r12, .r13] = true
+  h0 : SState
+  h1 : SState
+  h2 : SState
+  wH_eq : run code jt cuts head wakeS = some
+    [⟨[(cEnd, true), (cParked, true)], h0, .at done⟩,
+     ⟨[(cEnd, false), (cParked, true)], h0, .at head⟩,
+     ⟨[(cEnd, true), (cStarted, true), (cParked, false)], h1, .at done⟩,
+     ⟨[(cEnd, false), (cStarted, true), (cParked, false)], h1, .at head⟩,
+     ⟨[(cStarted, false), (cParked, false)], h2, .at park⟩]
+  wH_S : h0.reg .r15 = some (.bin .add .W64 (.lit 24) (.reg .r15)) ∧ h0.mem = [] ∧
+    keepsAll h0 wakeKeep = true ∧
+    h1.reg .r15 = some (.bin .add .W64 (.lit 24) (.reg .r15)) ∧ h1.mem = [] ∧
+    keepsAll h1 wakeKeep = true ∧ h2.mem = [] ∧ keepsAll h2 (.r15 :: wakeKeep) = true
+  p0 : SState
+  p1 : SState
+  wP_eq : run code jt cuts park parkS = some
+    [⟨[(cEnd, true), (cOld, true)], p0, .at done⟩,
+     ⟨[(cEnd, false), (cOld, true)], p0, .at head⟩,
+     ⟨[(cOld, false)], p1, .callAt (.load 3 0 8) back⟩]
+  wP_S : p0.reg .rsp = some (.ptr 0 8) ∧
+    p0.reg .r15 = some (.bin .add .W64 (.lit 24) (.reg .r15)) ∧ p0.mem = [⟨2, 0, 4, .lit 1⟩] ∧
+    keepsAll p0 [.rbx, .rbp, .r12, .r13, .r14] = true ∧
+    p1.reg .rsp = some (.ptr 0 0) ∧ p1.reg .rdi = some (.lit 202) ∧
+    p1.reg .rdx = some (.lit 129) ∧ p1.mem = [⟨0, 0, 8, .retAddr⟩, ⟨2, 0, 4, .lit 1⟩] ∧
+    keepsAll p1 [.rbx, .rbp, .r12, .r13, .r14, .r15] = true
+  wP_W : ProverX64V3Clmul.Trace.writesIn [2] p0 = true ∧ ProverX64V3Clmul.Trace.writesIn [0, 2] p1 = true
+  o0 : SState
+  wO_eq : run code jt cuts back (init []) = some
+    [⟨[(cEnd, true)], o0, .at done⟩, ⟨[(cEnd, false)], o0, .at head⟩]
+  wO_S : o0.reg .r15 = some (.bin .add .W64 (.lit 24) (.reg .r15)) ∧ o0.mem = [] ∧
+    keepsAll o0 wakeKeep = true
+
+/-! ## The fixups' instances -/
+
+/-- The fixups' lock: the task count in RBX, the lock's address at `80`. -/
+def fixLock : LockCode where
+  jt := jt
+  cuts := pubCuts
+  start := 3735
+  wake := 4191
+  drain := 3772
+  sPool := 4456
+  sGpc := 4468
+  sPoison := 5099
+  sW0 := 5111
+  sLock := 4460
+  lo := 80
+  vt := fixVt
+  nS := .reg .rbx
+  s0 := pL.S0
+  s1 := pL.S1
+  s2 := pL.S2
+  s3 := pL.S3
+  s4 := pL.S4
+  s5 := pL.S5
+  eq := pL_eq
+  regs := ⟨pL_S4.1, pL_S4.2.1, pL_S4.2.2.1, pL_r13⟩
+  writes := pL_W
+  lo_lt := by decide
+  win := by rw [pL_S4.2.2.2.1]; decide
+  pool := by rw [pL_S4.2.2.2.1]; decide
+  wrote := by rw [pL_S4.2.2.2.1]; decide
+  workers := by rw [pL_S4.2.2.2.1]; decide
+
+/-- The fixups' call of `drain`. -/
+def fixDrain : DrainCode where
+  jt := jt
+  cuts := pubCuts
+  site := 3772
+  ret := 3776
+  s0 := pE.S0
+  eq := pE_eq
+  s0_S := pE_S0
+  writes := pE_W
+
+/-- The fixups' wake loop. -/
+def fixWake : WakeCode where
+  jt := jt
+  cuts := pubCuts
+  setup := 4191
+  head := 4200
+  park := 4207
+  back := 4219
+  done := 3772
+  w0 := w0.S0
+  w0_eq := w0_eq
+  w0_S := w0_S0
+  h0 := wH.S0
+  h1 := wH.S1
+  h2 := wH.S2
+  wH_eq := wH_eq
+  wH_S := wH_S
+  p0 := wP.S0
+  p1 := wP.S1
+  wP_eq := wP_eq
+  wP_S := wP_S
+  wP_W := wP_W
+  o0 := wO.S0
+  wO_eq := wO_eq
+  wO_S := wO_S
 
 end
 

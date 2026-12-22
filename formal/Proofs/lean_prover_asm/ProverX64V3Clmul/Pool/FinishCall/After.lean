@@ -148,7 +148,7 @@ theorem fixups_join {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {rt : Run
   have hrspR : reg m' .rsp = R := by
     show rspOf m' = R
     rw [hrsp', hrspm, BitVec.sub_add_cancel]
-  refine Eventually.mono (join_tail hp hF hjoin' (hwA (o := 80) (by decide) (by simpa using hla))
+  refine Eventually.mono (join_tail hp fixJoin hF hjoin' (hwA (o := 80) (by decide) (by simpa using hla))
       (hwA (o := 64) (by decide) (by simpa using hit)) hfm hPapart hGapart hPG rfl hrspR
       ((hsave .rbp rfl).trans hrbp) ((hsave .r13 rfl).trans hr13) rfl)
     fun st' ⟨hpc', hrsp'', hrax', hdf'', hk', hs', hj', hl', hpl', hpay'⟩ ↦

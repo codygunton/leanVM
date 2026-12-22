@@ -105,20 +105,20 @@ section
 variable [Host]
 
 /-- Worker `t + 1`'s head (`4200`), R15 `24 t`: memory woken from `d1`. -/
-def WHead (k : Nat) (R p wp : BitVec 64) (T Sw t : Nat) (d1 : DataMem) (st : MachineState) : Prop :=
-  st.pc = Host.addrOf (k + 4200) ∧ t + 1 < T ∧ reg st.data .rsp = R ∧ st.data.df = false ∧
+def WHead (k : Nat) (W : WakeCode) (R p wp : BitVec 64) (T Sw t : Nat) (d1 : DataMem) (st : MachineState) : Prop :=
+  st.pc = Host.addrOf (k + W.head) ∧ t + 1 < T ∧ reg st.data .rsp = R ∧ st.data.df = false ∧
     reg st.data .r15 = BitVec.ofNat 64 (24 * t) ∧ reg st.data .rbx = BitVec.ofNat 64 (24 * (T - 1)) ∧
     reg st.data .r14 = wp ∧ reg st.data .rbp = p ∧ reg st.data .r13 = 0#64 ∧
     Woken wp T (wakeSt R Sw) d1 st.data.dmem
 
 /-- Worker `t + 1` parked and started (`4207`). -/
-def WPark (k : Nat) (R p wp : BitVec 64) (T Sw t : Nat) (d1 : DataMem) (st : MachineState) : Prop :=
-  WHead k R p wp T Sw t d1 ⟨st.data, Host.addrOf (k + 4200)⟩ ∧ st.pc = Host.addrOf (k + 4207) ∧
+def WPark (k : Nat) (W : WakeCode) (R p wp : BitVec 64) (T Sw t : Nat) (d1 : DataMem) (st : MachineState) : Prop :=
+  WHead k W R p wp T Sw t d1 ⟨st.data, Host.addrOf (k + W.head)⟩ ∧ st.pc = Host.addrOf (k + W.park) ∧
     WordAt st.data.dmem (onceAddr wp (t + 1)) 4 0
 
 /-- The workers woken, at `drain`'s call (`L591`, `3772`). -/
-def WDone (k : Nat) (R p wp : BitVec 64) (T Sw : Nat) (d1 : DataMem) (st : MachineState) : Prop :=
-  st.pc = Host.addrOf (k + 3772) ∧ reg st.data .rsp = R ∧ st.data.df = false ∧
+def WDone (k : Nat) (W : WakeCode) (R p wp : BitVec 64) (T Sw : Nat) (d1 : DataMem) (st : MachineState) : Prop :=
+  st.pc = Host.addrOf (k + W.done) ∧ reg st.data .rsp = R ∧ st.data.df = false ∧
     reg st.data .rbp = p ∧ reg st.data .r13 = 0#64 ∧ Woken wp T (wakeSt R Sw) d1 st.data.dmem
 
 end
@@ -129,11 +129,11 @@ section
 variable [Host]
 
 /-- **The wake loop's setup** (`4191`): the workers' array, to worker 1. -/
-theorem wake0 {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {S Sw : Nat} {R p wp : BitVec 64}
-    {T n : Nat} {d : DataMem} {st : MachineState} (hT2 : 2 ≤ T) (hpc : st.pc = Host.addrOf (k + 4191))
-    (h : LockOut R p wp T n d st.data) (hc : WCtx S Sw R p wp T st.data.dmem)
+theorem wake0 {k : Nat} (hp : Placed Execute.SegmentsRun.code k) (W : WakeCode) {S Sw : Nat} {R p wp : BitVec 64}
+    {T n : Nat} {d : DataMem} {st : MachineState} (hT2 : 2 ≤ T) (hpc : st.pc = Host.addrOf (k + W.setup))
+    {lo : Nat} {vt : Label} (h : LockOut lo vt R p wp T n d st.data) (hc : WCtx S Sw R p wp T st.data.dmem)
     (hpool : Mapped st.data.dmem p poolBytes ∧ NoWrap p poolBytes) :
-    Eventually (step1 Host.exe) (WHead k R p wp T Sw 0 st.data.dmem) st := by
+    Eventually (step1 Host.exe) (WHead k W R p wp T Sw 0 st.data.dmem) st := by
   let env : Env := { Env.ofMachine st.data [(p, poolBytes)] with roRegions := [0] }
   have hwf : env.WFRo := Env.wf_of_ro (env := env) ⟨hpool, trivial⟩
     fun r r' b b' m m' hr hne h1 ↦ by
@@ -144,8 +144,8 @@ theorem wake0 {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {S Sw : Nat} {R
     refine match_ofMachine_ro ⟨rfl, trivial⟩ ⟨?_, trivial⟩ trivial trivial trivial
     show reg st.data .rbp = p + BitVec.ofInt 64 0
     rw [h.rbp, add_ofInt_zero]
-  obtain ⟨hbx, h14, h15, hmem, hbp, hk⟩ := w0_S0
-  refine walk_then hp w0_eq hwf ⟨trivial, trivial⟩ hpc hm0 ⟨?_, trivial⟩
+  obtain ⟨hbx, h14, h15, hmem, hbp, hk⟩ := W.w0_S
+  refine walk_then hp W.w0_eq hwf ⟨trivial, trivial⟩ hpc hm0 ⟨?_, trivial⟩
   rintro ⟨d', pc⟩ ⟨hm', -, hpc'⟩
   have hd : d'.dmem = st.data.dmem := hm'.dmem_eq_ro hwf hmem
   have hkeep : ∀ r ∈ [Reg64.rsp, .r12, .r13], reg d' r = reg st.data r :=
@@ -167,11 +167,11 @@ theorem wake0 {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {S Sw : Nat} {R
 
 /-- **Worker `t + 1`'s head**: not parked or not started, to the next worker or past the last;
 parked and started, to its wake. -/
-theorem wake_head {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {S Sw : Nat} {R p wp : BitVec 64}
+theorem wake_head {k : Nat} (hp : Placed Execute.SegmentsRun.code k) (W : WakeCode) {S Sw : Nat} {R p wp : BitVec 64}
     {T t : Nat} {d1 : DataMem} (hc : WCtx S Sw R p wp T d1) {st : MachineState}
-    (h : WHead k R p wp T Sw t d1 st) :
-    Eventually (step1 Host.exe) (fun st' ↦ WHead k R p wp T Sw (t + 1) d1 st' ∨
-      WPark k R p wp T Sw t d1 st' ∨ WDone k R p wp T Sw d1 st') st := by
+    (h : WHead k W R p wp T Sw t d1 st) :
+    Eventually (step1 Host.exe) (fun st' ↦ WHead k W R p wp T Sw (t + 1) d1 st' ∨
+      WPark k W R p wp T Sw t d1 st' ∨ WDone k W R p wp T Sw d1 st') st := by
   obtain ⟨hpc, ht, hrsp, hdf, hr15, hrbx, hr14, hrbp, hr13, hwk⟩ := h
   have hst : ∀ q, wakeSt R Sw q → ¬ InRange wp (workerBytes * T) q := fun q hq hin ↦
     hc.arrLow q hin (wakeSt_stk hc.frame hc.sw hq)
@@ -192,24 +192,24 @@ theorem wake_head {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {S Sw : Nat
     show BinOp.apply .add .W64 (reg st.data .r14) (reg st.data .r15) = wAddr wp (t + 1) + BitVec.ofInt 64 (-24)
     rw [hr14, hr15, add_apply, wAddr_alias]
   have c_end : cEnd.eval env = decide (t + 2 = T) := end_eval (r := .r15) hc.t24 ht hrbx hr15
-  obtain ⟨h15a, hma, hka, h15b, hmb, hkb, hmc, hkc⟩ := wH_S
+  obtain ⟨h15a, hma, hka, h15b, hmb, hkb, hmc, hkc⟩ := W.wH_S
   have keep : ∀ {S' : SState} {d : MachineData}, Match env S' d → keepsAll S' wakeKeep = true →
       ∀ r ∈ wakeKeep, reg d r = reg st.data r :=
     fun hm hk r hr ↦ reg_of_keepsAll (fun r v h ↦ hm.regs r v h) hk hr
   have done : ∀ {S' : SState} {d : MachineState}, Match env S' d.data → S'.mem = [] →
-      keepsAll S' wakeKeep = true → d.pc = Host.addrOf (k + 3772) → WDone k R p wp T Sw d1 d :=
+      keepsAll S' wakeKeep = true → d.pc = Host.addrOf (k + W.done) → WDone k W R p wp T Sw d1 d :=
     fun hm hmem hk hpc' ↦ ⟨hpc', (keep hm hk .rsp (by simp [wakeKeep])).trans hrsp, hm.df.trans hdf,
       (keep hm hk .rbp (by simp [wakeKeep])).trans hrbp, (keep hm hk .r13 (by simp [wakeKeep])).trans hr13,
       by rw [hm.dmem_eq_ro hwf hmem]; exact hwk⟩
   have next : ∀ {S' : SState} {d : MachineState}, Match env S' d.data → S'.mem = [] →
       keepsAll S' wakeKeep = true → S'.reg .r15 = some (.bin .add .W64 (.lit 24) (.reg .r15)) →
-      d.pc = Host.addrOf (k + 4200) → t + 2 ≠ T → WHead k R p wp T Sw (t + 1) d1 d :=
+      d.pc = Host.addrOf (k + W.head) → t + 2 ≠ T → WHead k W R p wp T Sw (t + 1) d1 d :=
     fun hm hmem hk h15 hpc' hne ↦ ⟨hpc', by omega, (keep hm hk .rsp (by simp [wakeKeep])).trans hrsp,
       hm.df.trans hdf, (hm.regs .r15 _ h15).trans (cnt_next hr15),
       (keep hm hk .rbx (by simp [wakeKeep])).trans hrbx, (keep hm hk .r14 (by simp [wakeKeep])).trans hr14,
       (keep hm hk .rbp (by simp [wakeKeep])).trans hrbp, (keep hm hk .r13 (by simp [wakeKeep])).trans hr13,
       by rw [hm.dmem_eq_ro hwf hmem]; exact hwk⟩
-  refine walk_then hp wH_eq hwf ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩ hpc hm0
+  refine walk_then hp W.wH_eq hwf ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩ hpc hm0
     ⟨?_, ?_, ?_, ?_, ?_, trivial⟩
   · rintro st' ⟨hm', -, hpc'⟩
     exact .done _ (.inr (.inr (done hm' hma hka hpc')))
@@ -245,11 +245,11 @@ theorem wake_head {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {S Sw : Nat
 
 /-- **A parked started worker's wake**: its parker word exchanged with `1` and, where it was `-1`, a
 futex wake (`FutexWakeSpec`); to the next worker or past the last. -/
-theorem wake_park {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {S Sw : Nat} {R p wp : BitVec 64}
+theorem wake_park {k : Nat} (hp : Placed Execute.SegmentsRun.code k) (W : WakeCode) {S Sw : Nat} {R p wp : BitVec 64}
     {T t : Nat} {d1 : DataMem} (hc : WCtx S Sw R p wp T d1) (hwake : FutexWakeSpec Sw)
-    {st : MachineState} (h : WPark k R p wp T Sw t d1 st) :
-    Eventually (step1 Host.exe) (fun st' ↦ WHead k R p wp T Sw (t + 1) d1 st' ∨
-      WDone k R p wp T Sw d1 st') st := by
+    {st : MachineState} (h : WPark k W R p wp T Sw t d1 st) :
+    Eventually (step1 Host.exe) (fun st' ↦ WHead k W R p wp T Sw (t + 1) d1 st' ∨
+      WDone k W R p wp T Sw d1 st') st := by
   obtain ⟨⟨-, ht, hrsp, hdf, hr15, hrbx, hr14, hrbp, hr13, hwk⟩, hpc, honce⟩ := h
   have hF := hc.frame
   have hst : ∀ q, wakeSt R Sw q → ¬ InRange wp (workerBytes * T) q := fun q hq hin ↦
@@ -272,7 +272,7 @@ theorem wake_park {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {S Sw : Nat
       have : workerBytes * (t + 1 + 1) ≤ workerBytes * T := Nat.mul_le_mul_left _ ht
       rw [Nat.mul_succ] at this; unfold workerBytes at *; omega)
   let env : Env := { Env.ofMachine st.data [(R - 8#64, 2456), (wAddr wp (t + 1), 24), (pk, 4),
-    (gotAddr "syscall", 8)] (fun _ ↦ 0) (Host.addrOf (k + 4219)).toBitVec with roRegions := [1, 3] }
+    (gotAddr "syscall", 8)] (fun _ ↦ 0) (Host.addrOf (k + W.back)).toBitVec with roRegions := [1, 3] }
   have h01 : Apart (R - 8#64) 2456 (wAddr wp (t + 1)) 24 :=
     hF.apart (by decide) fun i hi ↦ hc.arrLow _ (wAddr_inRange ht hi)
   have h02 : Apart (R - 8#64) 2456 pk 4 := hF.apart (by decide) fun i hi ↦ hpkLow i hi
@@ -321,17 +321,17 @@ theorem wake_park {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {S Sw : Nat
       rw [BitVec.add_assoc, show BitVec.ofNat 64 threadParker + BitVec.ofInt 64 (-40) = 0#64 by decide,
         BitVec.add_zero]
   have c_end : cEnd.eval env = decide (t + 2 = T) := end_eval (r := .r15) hc.t24 ht hrbx hr15
-  obtain ⟨hs0, h15a, hmem0, hk0, hs1, hdi1, hdx1, hmem1, hk1⟩ := wP_S
-  obtain ⟨hw0, hw1⟩ := wP_W
-  have keep0 : ∀ {d : MachineData}, Match env wP.S0 d →
+  obtain ⟨hs0, h15a, hmem0, hk0, hs1, hdi1, hdx1, hmem1, hk1⟩ := W.wP_S
+  obtain ⟨hw0, hw1⟩ := W.wP_W
+  have keep0 : ∀ {d : MachineData}, Match env W.p0 d →
       ∀ r ∈ [Reg64.rbx, .rbp, .r12, .r13, .r14], reg d r = reg st.data r :=
     fun hm r hr ↦ reg_of_keepsAll (fun r v h ↦ hm.regs r v h) hk0 hr
   -- The exchange: the parker word written, nothing else.
-  have xchg : ∀ {d : MachineData}, Match env wP.S0 d → Woken wp T (wakeSt R Sw) d1 d.dmem := fun hm ↦
+  have xchg : ∀ {d : MachineData}, Match env W.p0 d → Woken wp T (wakeSt R Sw) d1 d.dmem := fun hm ↦
     Woken.step hwk hc.wake hst ht honce (hm.kept_ro hwf) fun q hq ↦
       get?_of_unwritten hm hwf hw0 fun r hr b sz hb hin ↦ by
         rw [List.mem_singleton] at hr; subst hr; cases hb; exact hq (.inl hin)
-  refine walk_then hp wP_eq hwf ⟨trivial, trivial, rfl, trivial⟩ hpc hm0 ⟨?_, ?_, ?_, trivial⟩
+  refine walk_then hp W.wP_eq hwf ⟨trivial, trivial, rfl, trivial⟩ hpc hm0 ⟨?_, ?_, ?_, trivial⟩
   · rintro ⟨d, pc⟩ ⟨hm', -, hpc'⟩
     exact .done _ (.inr ⟨hpc', (hm'.regs .rsp _ hs0).trans (rsp8 R), hm'.df.trans hdf,
       (keep0 hm' .rbp (by simp)).trans hrbp, (keep0 hm' .r13 (by simp)).trans hr13, xchg hm'⟩)
@@ -344,7 +344,7 @@ theorem wake_park {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {S Sw : Nat
       (keep0 hm' .r13 (by simp)).trans hr13, xchg hm'⟩)
   · -- The futex wake.
     rintro ⟨dm, pcm⟩ ⟨hm', -, hpc'⟩
-    have hwin : ∀ w ∈ wP.S1.mem, w.r = 0 → w.off + w.n ≤ 8 := by rw [hmem1]; decide
+    have hwin : ∀ w ∈ W.p1.mem, w.r = 0 → w.off + w.n ≤ 8 := by rw [hmem1]; decide
     have hwm : Woken wp T (wakeSt R Sw) d1 dm.dmem :=
       Woken.step hwk hc.wake hst ht honce (hm'.kept_ro hwf) fun q hq ↦
         frame_same hm' hwf rfl (rs := [2]) hw1 (P := fun i ↦ i < 8)
@@ -386,9 +386,9 @@ theorem wake_park {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {S Sw : Nat
     let env2 : Env := Env.ofMachine st2.data []
     have c_end2 : cEnd.eval env2 = decide (t + 2 = T) := end_eval (r := .r15) hc.t24 ht ((hk .rbx (by simp)).trans hrbx)
       ((hk .r15 (by simp)).trans hr15)
-    obtain ⟨h15o, hmo, hko⟩ := wO_S
+    obtain ⟨h15o, hmo, hko⟩ := W.wO_S
     have hwf2 := (Env.wf_nil st2.data).toWFRo
-    refine walk_then hp wO_eq hwf2 ⟨trivial, trivial, trivial⟩ hpc2 (match_nil st2.data)
+    refine walk_then hp W.wO_eq hwf2 ⟨trivial, trivial, trivial⟩ hpc2 (match_nil st2.data)
       ⟨?_, ?_, trivial⟩
     · rintro st3 ⟨hm3, -, hpc3⟩
       have hd3 := hm3.dmem_eq_ro hwf2 hmo
@@ -411,19 +411,19 @@ theorem wake_park {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {S Sw : Nat
         (hk3 .r13 (by simp [wakeKeep])).trans ((hk .r13 (by simp)).trans hr13), by rw [hd3]; exact hw2⟩)
 
 /-- **The wake loop**, from worker `t + 1`: past the last worker, at `drain`'s call. -/
-theorem wake_loop {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {S Sw : Nat} {R p wp : BitVec 64}
+theorem wake_loop {k : Nat} (hp : Placed Execute.SegmentsRun.code k) (W : WakeCode) {S Sw : Nat} {R p wp : BitVec 64}
     {T : Nat} {d1 : DataMem} (hc : WCtx S Sw R p wp T d1) (hwake : FutexWakeSpec Sw) :
-    ∀ m t, T - t = m → ∀ st, WHead k R p wp T Sw t d1 st →
-      Eventually (step1 Host.exe) (WDone k R p wp T Sw d1) st := by
+    ∀ m t, T - t = m → ∀ st, WHead k W R p wp T Sw t d1 st →
+      Eventually (step1 Host.exe) (WDone k W R p wp T Sw d1) st := by
   intro m
   induction m using Nat.strong_induction_on with
   | _ m ih =>
     intro t hm st h
     have ht := h.2.1
-    refine Eventually.bind (wake_head hp hc h) fun st1 h1 ↦ ?_
+    refine Eventually.bind (wake_head hp W hc h) fun st1 h1 ↦ ?_
     rcases h1 with h1 | h1 | h1
     · exact ih _ (by omega) (t + 1) rfl st1 h1
-    · refine Eventually.bind (wake_park hp hc hwake h1) fun st2 h2 ↦ ?_
+    · refine Eventually.bind (wake_park hp W hc hwake h1) fun st2 h2 ↦ ?_
       rcases h2 with h2 | h2
       · exact ih _ (by omega) (t + 1) rfl st2 h2
       · exact .done _ h2

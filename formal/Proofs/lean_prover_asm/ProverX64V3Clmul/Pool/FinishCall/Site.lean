@@ -70,7 +70,7 @@ structure FixSite (rt : Runtime) (S Sw Sd : Nat) (R it cell base : BitVec 64) (L
   rtOff : ∀ q, stk R S q ∨ InRange it 1 q ∨ FixFar fx base L sb q → OffRt σ T tbs off lines q
   statOff : ∀ q, Statics q → OffRt σ T tbs off lines q
   statSeg : ∀ q, Statics q → ∀ k < L, ¬ segReg fx k q
-  pool : 2 ≤ T → ∃ p wp, PPool S R it cell p wp T σ d ∧
+  pool : 2 ≤ T → ∃ p wp, PPool fixVt S R it cell p wp T σ d ∧
     (∀ q, PoolMem p wp T d q → OffRt σ T tbs off lines q) ∧
     ∀ q, FixFar fx base L sb q → ¬ PoolMem p wp T d q
 
@@ -108,7 +108,7 @@ def FixDrain (k S Sd : Nat) (rt : Runtime) (σ : RtState) (R it cell base : BitV
     (∀ i < poolBytes, ¬ PubOff i →
       st.data.dmem.get? (p + BitVec.ofNat 64 i) = d0.get? (p + BitVec.ofNat 64 i)) ∧
     (∀ q, InRange wp (workerBytes * T) q → st.data.dmem.get? q = d0.get? q) ∧
-    PPool S R it cell p wp T σ d0 ∧ (∀ q, PoolMem p wp T d0 q → OffRt σ T tbs off lines q) ∧
+    PPool fixVt S R it cell p wp T σ d0 ∧ (∀ q, PoolMem p wp T d0 q → OffRt σ T tbs off lines q) ∧
     ∀ q, FixFar fx base L sb q → ¬ PoolMem p wp T d0 q
 
 /-- **The fixups' inline path**, with fewer than two tasks or threads: with no outputs, at `L608`
@@ -337,7 +337,7 @@ theorem fixups_site {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {rt : Run
   have hrtH : RtAt rt σ dH := RtAt.of_same h.rt ho.kept hsH hownC hgotC
   have hstat : ∀ q, Statics q → dH.get? q = d0.get? q := fun q hq ↦
     hag q (h.statLow q hq) fun hi ↦ hpub.itStatics (hit hi ▸ hq)
-  have hy : PHyp rt S Sw Sd R it cell T w0 σ dH :=
+  have hy : PHyp fixVt finishFixupsTrampoline rt S Sw Sd R it cell T w0 σ dH :=
     { frame := hF, align := h.align, sw := h.sw, sd := h.sd
       lowOk := fun q hq ↦ ⟨ho.kept q (h.lowOk q hq).1, (h.lowOk q hq).2⟩
       got := h.got, rt := hrtH
@@ -350,9 +350,9 @@ theorem fixups_site {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {rt : Run
       vt := h.vt.of_agree fun i hi ↦ hag _ (h.vtOff i hi).1 (h.vtOff i hi).2
       vtNw := h.vtNw, vtOff := h.vtOff }
   -- The pool at the publication.
-  have hpoolH : ∀ p wp, PPool S R it cell p wp T σ d0 →
+  have hpoolH : ∀ p wp, PPool fixVt S R it cell p wp T σ d0 →
       (∀ q, PoolMem p wp T d0 q → dH.get? q = d0.get? q) ∧
-      (∀ q, PoolMem p wp T dH q ↔ PoolMem p wp T d0 q) ∧ PPool S R it cell p wp T σ dH := by
+      (∀ q, PoolMem p wp T dH q ↔ PoolMem p wp T d0 q) ∧ PPool fixVt S R it cell p wp T σ dH := by
     intro p wp hpp
     have hagP : ∀ q, PoolMem p wp T d0 q → dH.get? q = d0.get? q := fun q hq ↦
       hag q (hpp.lowPool q hq) fun hi ↦ hpp.pre.itApart (hit hi ▸ hq)
@@ -369,7 +369,7 @@ theorem fixups_site {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {rt : Run
   have hCoff : ∀ q, stk R S q ∨ InRange it 1 q → OffRt σ T tbs off lines q := fun q hq ↦
     h.rtOff q (hq.elim .inl fun hi ↦ .inr (.inl hi))
   have hLw : L + chunkW L T - 1 < 2 ^ 64 := by omega
-  refine Eventually.bind (pub_spec hp hy (Q := fun p wp ↦ PPool S R it cell p wp T σ d0 ∧
+  refine Eventually.bind (pub_spec hp hy (Q := fun p wp ↦ PPool fixVt S R it cell p wp T σ d0 ∧
       (∀ q, PoolMem p wp T d0 q → OffRt σ T tbs off lines q) ∧
       ∀ q, FixFar fx base L sb q → ¬ PoolMem p wp T d0 q) (fun hT2 ↦ ?_) hwake hw0 (by omega) hLw
     hpc1 ho.rsp (ho.df.trans hdf) rfl ho.rbx ho.r14 ho.r15) fun st2 h2 ↦ ?_
@@ -380,7 +380,7 @@ theorem fixups_site {k : Nat} (hp : Placed Execute.SegmentsRun.code k) {rt : Run
   · -- `drain`'s call.
     obtain ⟨hpc2, hret2, hrsp2, hrdi2, hr132, hrbp2, hjoin2, hpre2, hrt2, hla2, hk2, hs2, hpk2, harr2⟩ := hc
     obtain ⟨hagP, hiff, hppH⟩ := hpoolH p wp hpp
-    have hW : ∀ q, pubW R Sw p wp T dH q → stk R S q ∨ PoolMem p wp T d0 q := by
+    have hW : ∀ q, pubW 80 R Sw p wp T dH q → stk R S q ∨ PoolMem p wp T d0 q := by
       intro q hq
       rcases hq with hq | hq | hq | hq
       · exact .inl (hF.win_stk (lo := 80) (by decide) (by decide) hq)
