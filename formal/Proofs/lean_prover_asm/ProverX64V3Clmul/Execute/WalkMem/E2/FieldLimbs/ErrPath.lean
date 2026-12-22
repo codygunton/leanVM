@@ -186,8 +186,9 @@ theorem err_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.
     have hres : ∀ p, limW env2 [(1, 0, 104)] p → InRange c.res walkResBytes p := by
       rintro p ⟨q, hq, b, sz, hb, h1, h2⟩
       rw [List.mem_singleton.mp hq] at hb h1 h2
-      rw [hb1₂, Option.some.injEq, Prod.mk.injEq] at hb
-      obtain ⟨rfl, rfl⟩ := hb
+      have hb' : (c.res, walkResBytes) = (b, sz) := Option.some.inj (hb1₂.symm.trans hb)
+      have hbr : b = c.res := (congrArg Prod.fst hb').symm
+      rw [hbr] at h1 h2
       have hnwR' := hnwR
       unfold NoWrap at hnwR'
       rw [inRange_iff hnwR']
@@ -199,7 +200,7 @@ theorem err_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.
         rfl rfl
     have kl3 : KeepsLocals c true st2.data st3.data := fun p hp ↦ hs3 p fun hw ↦
       not_inRange_of_apart hapRF hnw hnwR (local_inFrame hnw hp) (hres p hw)
-  · exact kl0.trans (kl1.trans (kl2.trans kl3))
+  · exact KeepsLocals.trans kl0 (KeepsLocals.trans kl1 (KeepsLocals.trans kl2 kl3))
   · have hrsp3' : rspOf st3.data = c.R := by
       show st3.data.regs.get64 .rsp = _
       rw [hm3.regs .rsp _ hrsp3]
