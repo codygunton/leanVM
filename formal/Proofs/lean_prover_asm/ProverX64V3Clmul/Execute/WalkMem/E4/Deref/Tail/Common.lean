@@ -56,14 +56,18 @@ theorem lt_ensure_used : a < (m.ensure a).used := by
   · omega
 
 theorem bump_counts : (m.bump a).2.counts = max m.counts ((m.cells a).count + 1) := by
-  unfold Mem.bump; simp [ensure_counts, ensure_cells]
+  unfold Mem.bump; simp [ensure_counts]
+
+theorem bump_cells (i : Nat) : (m.bump a).2.cells i =
+    if i = a then { m.cells a with count := (m.cells a).count + 1 } else m.cells i := by
+  unfold Mem.bump; simp [Mem.setCell]
 
 /-- The counts stay at most the largest through a bump. -/
-theorem countsLe_bump (h : ProverAsm.Model.Segments.CountsLe m) :
-    ProverAsm.Model.Segments.CountsLe (m.bump a).2 := fun k ↦ by
-  rw [Mem.bump_cells, bump_counts]
+theorem countsLe_bump (h : m.CountsLe) :
+    (m.bump a).2.CountsLe := fun k ↦ by
+  rw [bump_cells, bump_counts]
   split
-  · subst_vars; omega
+  · subst_vars; simp only; omega
   · have := h k; omega
 
 end
@@ -92,7 +96,7 @@ variable [Host] {c : Ctx} {s : LS} {L : Nat} {m : MachineData}
 
 /-- **The cell `a` in register `r`, at a bump's cut** (`sCell r`): the environment with the cell's
 regions matches the machine. -/
-theorem On.cell_match (h : On c s L m) {a : Nat} (hlt : a < s.mem.used) (ha32 : a < 2 ^ 32)
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.cell_match (h : On c s L m) {a : Nat} (hlt : a < s.mem.used) (ha32 : a < 2 ^ 32)
     {r : Reg64} (hr : reg m r = BitVec.ofNat 64 a) (ret : BitVec 64) :
     (c.env m (cellEx s.hm a) [5] ret).WFRo ∧ Match (c.env m (cellEx s.hm a) [5] ret) (sCell r) m := by
   have H := h.held
@@ -116,15 +120,16 @@ theorem On.cell_match (h : On c s L m) {a : Nat} (hlt : a < s.mem.used) (ha32 : 
     rw [hr']
     simp only [UnOp.apply, low, ext, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_ofNat]
     omega
-  refine ⟨h.cell_wf hpg ret, h.handler_match (by simp) (by simp) (by simp) (by simp) (fun p hp ↦ ?_)⟩
+  refine ⟨E3.On.cell_wf h hpg ret, h.handler_match (by simp) (by simp) (by simp) (by simp) (fun p hp ↦ ?_)⟩
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
   rcases hp with rfl | rfl
   · show (entryOf (.un .trunc .W32 (.reg r))).eval _ = _ + _
     rw [hb5, hz]
     refine entry_eval hptr ?_
-    rw [show Sym.bin .shr .W32 (.un .trunc .W32 (.reg r)) (.lit 16) =
-      Sym.bin .shr .W32 (.un .trunc .W32 (.un .trunc .W32 (.reg r))) (.lit 16) from rfl] <;> skip
-    exact pageS_eval (r := r) hr' ha32
+    apply BitVec.eq_of_toNat_eq
+    simp [Sym.eval, BinOp.apply, UnOp.apply, low, ext, Width.bits, shiftCount, shiftMask, hr',
+      Nat.shiftRight_eq_div_pow, pageCells]
+    omega
   · show (cellOf 5 (.reg r)).eval _ = _ + _
     rw [hb6, hz]
     exact cell_eval hpgp (low16_eval hr') (Nat.mod_lt _ (by decide))
@@ -133,7 +138,7 @@ theorem On.cell_match (h : On c s L m) {a : Nat} (hlt : a < s.mem.used) (ha32 : 
 `2^32 - 1`, a leaf `S` of the cell's environment (`BumpLeaf`), at a machine `m'` with the leaf's
 memory, direction flag and RSP `R`: the loop at `s` with the `Mem` bumped, a step from `m`, the
 locals and the frame above `R` kept. -/
-theorem On.bumpLeaf (h : On c s L m) {a : Nat} (hlt : a < s.mem.used)
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.bumpLeaf (h : On c s L m) {a : Nat} (hlt : a < s.mem.used)
     (hcnt : (s.mem.cells a).count + 1 < 2 ^ 32) {ret : BitVec 64} {S : SState} {st : MachineData}
     (hm1 : Match (c.env m (cellEx s.hm a) [5] ret) S st) (hS : BumpLeaf S) {m' : MachineData}
     (hd : m'.dmem = st.dmem) (hdf : m'.df = st.df) (hrsp : rspOf m' = c.R) :
@@ -144,7 +149,7 @@ theorem On.bumpLeaf (h : On c s L m) {a : Nat} (hlt : a < s.mem.used)
   have hpg : a < pageCells * s.mem.pages := Nat.lt_of_lt_of_le hlt H.mem.mem.usedLe
   have hpgi : a / pageCells < s.mem.pages := by
     rw [Nat.div_lt_iff_lt_mul (by decide), Nat.mul_comm]; exact hpg
-  have hwf := h.cell_wf hpg ret
+  have hwf := E3.On.cell_wf h hpg ret
   have hb6 := cellEx_base6 (c := c) (s := s) m a [5] ret
   have hcell := H.mem.mem.pages.cell a hpg
   have hcnt4 : (c.env m (cellEx s.hm a) [5] ret).load 6 24 4 = BitVec.ofNat 64 (s.mem.cells a).count := by
@@ -204,7 +209,7 @@ theorem On.bumpLeaf (h : On c s L m) {a : Nat} (hlt : a < s.mem.used)
   have hmaxIn : ∀ p, InRange (c.ma + 760#64) 4 p → InRange c.ma memBytes p :=
     fun p hp ↦ Hints.inRange_sub (o := 760) (by decide) hp
   -- The return slot: free frame bytes, off the `Mem`'s footprint.
-  have hret := h.range_free (lo := 0) (hi := 8) (by decide)
+  have hret := fun p hp ↦ h.range_free (lo := 0) (hi := 8) (by decide) (p := p) hp
   have retF : ∀ p, LeafW c m (cellEx s.hm a) [5] ret [(0, 0, 8)] p →
       InRange (c.R - 8#64) frameBytes p ∧ ¬ HeldReads c s p ∧ ¬ slotBytes c p := by
     rintro p ⟨q, hq, b, sz, hb, h1, h2'⟩
@@ -212,7 +217,7 @@ theorem On.bumpLeaf (h : On c s L m) {a : Nat} (hlt : a < s.mem.used)
     subst hq
     rw [hb0r, Option.some.injEq, Prod.mk.injEq] at hb
     obtain ⟨rfl, rfl⟩ := hb
-    exact hret (by simpa using And.intro h1 h2')
+    exact hret p ⟨by simp only at h1; omega, by simp only at h2'; omega⟩
   have retNotFoot : ∀ p, LeafW c m (cellEx s.hm a) [5] ret [(0, 0, 8)] p →
       ¬ memFoot c.ma s.hm s.mem p := fun p hp hf ↦ by
     obtain ⟨-, hn, -⟩ := retF p hp
