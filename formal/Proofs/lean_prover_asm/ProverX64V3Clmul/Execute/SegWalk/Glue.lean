@@ -295,7 +295,7 @@ theorem SegOn.of_frame {m0 m1 : MachineData} {R : BitVec 64}
       (by omega) (by omega) (by omega),
     ⟨⟨hvt.1.of_agree fun i hi ↦ hag0 _ fun hq ↦ ?_, hvnw⟩, ?_⟩, H.constsOff,
     ⟨hwin H.tableOff.1, fun hb e b hbb ↦ hwin (H.tableOff.2 hb e b hbb)⟩,
-    fun r hr ↦ hwin (H.stack r hr), fun e he ↦ hwin (H.emptyStack e he), ?_, ?_, H.poolsOff⟩
+    fun r hr ↦ hwin (H.stack r hr), fun e he ↦ hwin (H.emptyStack e he), ?_, ?_, ?_, H.poolsOff⟩
   · exact ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart' hnwF hvnw hF.vtable.symm hq
       (ProverX64V3Clmul.Hints.inRange_off0 hi)
   · exact H.vtable.2.of_stack hT (by omega) (by omega) (by omega)
@@ -328,6 +328,17 @@ theorem SegOn.of_frame {m0 m1 : MachineData} {R : BitVec 64}
         (ProverX64V3Clmul.Hints.inRange_off0 (n := p.2.length) hi)]
     exact (hpa p hp).1 i hi
 
+  · -- `walk::<Segment>`'s own constants, likewise.
+    obtain ⟨hpa, hca⟩ := H.segConsts
+    refine ⟨fun p hp ↦ ⟨fun i hi ↦ ?_, (hpa p hp).2⟩, fun r hr ↦
+      ⟨(hca r hr).1.of_stack hT (by omega) (by omega) (by omega), (hca r hr).2⟩⟩
+    have hr : ((Kraken.label! p.1).toBitVec, p.2.length) ∈
+        HashTable.poolRegions SegWalk.segConsts := List.mem_map.2 ⟨p, hp, rfl⟩
+    rw [hag0 ((Kraken.label! p.1).toBitVec + BitVec.ofNat 64 i) fun hq ↦
+      ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart' hnwF (hca _ hr).1.1
+        (hF.segConsts _ hr).symm hq
+        (ProverX64V3Clmul.Hints.inRange_off0 (n := p.2.length) hi)]
+    exact (hpa p hp).1 i hi
 end
 
 end ProverX64V3Clmul.Execute.SegWalk
