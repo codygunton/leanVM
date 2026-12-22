@@ -1,7 +1,6 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegRun.Own.Glue
-public import ProverX64V3Clmul.BitFold.Glue
 
 /-!
 # `Prediction::own` (x86-64): the entry
@@ -17,8 +16,6 @@ namespace ProverX64V3Clmul.Execute.SegRun.Own
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverX64V3Clmul.Execute.PredictionOwn (code)
-open ProverX64V3Clmul.BitFold (Apart.symm' inRange_of_lt GotByte Safe apart_of_bytes
-  bytes_of_wordAt)
 open ProverAsm.Statement.TranscriptTier (VecHdrAt)
 
 @[expose] public section

@@ -96,16 +96,6 @@ theorem rtPre_call {σ' : RtState} {bl : List (BitVec 64 × Nat)} {d : MachineDa
 end Entry
 
 omit [Kraken.Labels] in
-theorem unm_of_kept {d0 d1 : DataMem} (hk : Kept d0 d1) {a : BitVec 64} (h : (d1.get? a).isNone) :
-    (d0.get? a).isNone := by
-  cases h0 : d0.get? a with
-  | none => rfl
-  | some _ =>
-    have := hk a (by rw [h0]; rfl)
-    rw [Option.isNone_iff_eq_none.mp h] at this
-    cases this
-
-omit [Kraken.Labels] in
 /-- The bytes of a block handed out from the entry are heapish. -/
 theorem heapish_handed {σ' : RtState} {d : MachineData} {b : BitVec 64} {n : Nat}
     (h : Handed c.n c.σ σ' (fun _ ↦ False) c.m0 d b n) : ∀ i < n, Heapish c (b + BitVec.ofNat 64 i) :=

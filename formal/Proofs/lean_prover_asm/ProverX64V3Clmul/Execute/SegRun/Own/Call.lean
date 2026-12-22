@@ -2,7 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegRun.Contract
 public import ProverX64V3Clmul.Execute.SegRun.Own.Walks
-public import ProverX64V3Clmul.BitFold.Head
+public import ProverAsm.Runtime.Ranges
 
 /-!
 # `Prediction::own` (x86-64): the call and its entry facts
@@ -21,7 +21,7 @@ Every call into the runtime is made with RSP at the frame's base (`rtPre_call`, 
 the callee's stack of `S` bytes is the outer memory below the frame.
 
 The generic lemmas on ranges (`Apart.symm'`, `inRange_of_lt`, `apart_of_bytes`, `unm_of_kept`,
-`mapped_kept`, `bytes_of_wordAt`) and `Safe` are `ProverX64V3Clmul.BitFold`'s.
+`mapped_kept`, `bytes_of_wordAt`) and `Safe` are `ProverAsm.Runtime.Ranges`'s.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Own
@@ -29,8 +29,6 @@ namespace ProverX64V3Clmul.Execute.SegRun.Own
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier (VecHdr NotOwned InRegions)
 open ProverAsm.Model.Segments (Prediction)
-open ProverX64V3Clmul.BitFold (Apart.symm' inRange_of_lt apart_of_bytes unm_of_kept mapped_kept
-  GotByte Safe safe_live)
 
 @[expose] public section
 
