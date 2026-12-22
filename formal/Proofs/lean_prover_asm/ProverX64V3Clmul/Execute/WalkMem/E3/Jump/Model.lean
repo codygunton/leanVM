@@ -95,12 +95,12 @@ theorem runOp_jump_errD (hc : r.fp + oc < maxCells) (hd : r.fp + od < maxCells)
     runOp plan ks x r (.jump oc od of) =
       .error (.notInK (readD x (r.fp + oc) (r.fp + od)).1) := by
   rw [runOp_jump_ok plan ks x r oc od of hc hd hf]
+  dsimp only [readD] at h ⊢
   generalize x.read (r.fp + oc) = p at kc h ⊢
   obtain ⟨vc, n, x1⟩ := p
-  generalize x1.read (r.fp + od) = q at h ⊢
-  obtain ⟨vd, n', x2⟩ := q
-  simp only [inK_ok (show vc.c1 = 0 ∧ vc.c2 = 0 from kc),
-    inK_error (show ¬ (vd.c1 = 0 ∧ vd.c2 = 0) from h)]
+  have kc' : vc.c1 = 0 ∧ vc.c2 = 0 := kc
+  have h' : ¬ ((x1.read (r.fp + od)).1.c1 = 0 ∧ (x1.read (r.fp + od)).1.c2 = 0) := h
+  simp only [inK_ok kc', inK_error h']
   rfl
 
 /-- **`f` not in `K`**, `c` and `d` in: `NotInK`. -/
@@ -111,14 +111,14 @@ theorem runOp_jump_errF (hc : r.fp + oc < maxCells) (hd : r.fp + od < maxCells)
     runOp plan ks x r (.jump oc od of) =
       .error (.notInK (readF x (r.fp + oc) (r.fp + od) (r.fp + of)).1) := by
   rw [runOp_jump_ok plan ks x r oc od of hc hd hf]
+  dsimp only [readD, readF] at kd h ⊢
   generalize x.read (r.fp + oc) = p at kc kd h ⊢
   obtain ⟨vc, n, x1⟩ := p
-  generalize x1.read (r.fp + od) = q at kd h ⊢
-  obtain ⟨vd, n', x2⟩ := q
-  generalize x2.read (r.fp + of) = u at h ⊢
-  obtain ⟨vf, n'', x3⟩ := u
-  simp only [inK_ok (show vc.c1 = 0 ∧ vc.c2 = 0 from kc), inK_ok (show vd.c1 = 0 ∧ vd.c2 = 0 from kd),
-    inK_error (show ¬ (vf.c1 = 0 ∧ vf.c2 = 0) from h)]
+  have kc' : vc.c1 = 0 ∧ vc.c2 = 0 := kc
+  have kd' : (x1.read (r.fp + od)).1.c1 = 0 ∧ (x1.read (r.fp + od)).1.c2 = 0 := kd
+  have h' : ¬ (((x1.read (r.fp + od)).2.2.read (r.fp + of)).1.c1 = 0 ∧
+      ((x1.read (r.fp + od)).2.2.read (r.fp + of)).1.c2 = 0) := h
+  simp only [inK_ok kc', inK_ok kd', inK_error h']
   rfl
 
 /-- **The three in `K`**: the branch on `c`'s low limb, from the `Mem` past the reads. -/
@@ -136,14 +136,14 @@ theorem runOp_jump_go (hc : r.fp + oc < maxCells) (hd : r.fp + od < maxCells)
         pure (x, { r with pc, fp }, ks))
       else pure ((readF x (r.fp + oc) (r.fp + od) (r.fp + of)).2.2, { r with pc := r.pc + 1 }, ks) := by
   rw [runOp_jump_ok plan ks x r oc od of hc hd hf]
+  dsimp only [readD, readF] at kd kf ⊢
   generalize x.read (r.fp + oc) = p at kc kd kf ⊢
   obtain ⟨vc, n, x1⟩ := p
-  generalize x1.read (r.fp + od) = q at kd kf ⊢
-  obtain ⟨vd, n', x2⟩ := q
-  generalize x2.read (r.fp + of) = u at kf ⊢
-  obtain ⟨vf, n'', x3⟩ := u
-  simp only [inK_ok (show vc.c1 = 0 ∧ vc.c2 = 0 from kc), inK_ok (show vd.c1 = 0 ∧ vd.c2 = 0 from kd),
-    inK_ok (show vf.c1 = 0 ∧ vf.c2 = 0 from kf)]
+  have kc' : vc.c1 = 0 ∧ vc.c2 = 0 := kc
+  have kd' : (x1.read (r.fp + od)).1.c1 = 0 ∧ (x1.read (r.fp + od)).1.c2 = 0 := kd
+  have kf' : ((x1.read (r.fp + od)).2.2.read (r.fp + of)).1.c1 = 0 ∧
+      ((x1.read (r.fp + od)).2.2.read (r.fp + of)).1.c2 = 0 := kf
+  simp only [inK_ok kc', inK_ok kd', inK_ok kf']
   rfl
 
 end
