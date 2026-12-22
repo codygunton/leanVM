@@ -9,6 +9,7 @@ public import Elf.X64.Sym.Cfg.Call2
 public meta import Elf.X64.Sym.Cfg.Call2
 public import ProverAsm.Heavy
 public meta import ProverAsm.Heavy
+public import ProverX64V3Clmul.Execute.SegWalk.Arith.Back.ObsAB.Cuts
 
 /-!
 # `walk::<Segment>`'s `Xor`/`Mul` handler (x86-64), `back` for `MUL`: `written(c)`'s walks
@@ -123,6 +124,25 @@ theorem ok_KO : exitOk [] KO XR wKO.S0 = true ∧ exitOk σlen KO G0 wKO.S1 = tr
 theorem ok_G0_G : edgeOk2 σev G0 G 2 wG0.S0 G0.dirty = true ∧
     dirtyFS.all (covered σev [] G0 G) = true := by heavy_decide
 theorem ok_G_XR : exitOk [] G XR wG.S0 = true := by heavy_decide
+
+/-! ## The cuts' common facts and the leaves' writes -/
+
+theorem C0_ok : ObsAB.CutOk C0 [] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, rfl⟩
+theorem P1_ok : ObsAB.CutOk P1 slotR := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, rfl⟩
+theorem K1_ok : ObsAB.CutOk K1 cellR := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, rfl⟩
+theorem XR_ok : ObsAB.CutOk XR [] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, rfl⟩
+theorem X1_ok : ObsAB.CutOk X1 [] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, rfl⟩
+theorem X2_ok : ObsAB.CutOk X2 [] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, rfl⟩
+
+/-- The exits' R10: the segment. -/
+theorem exits_r10 : XR.S.reg .r10 = some (.ptr 1 0) ∧ X1.S.reg .r10 = some (.ptr 1 0) ∧
+    X2.S.reg .r10 = some (.ptr 1 0) := by heavy_decide
+
+/-- `K1`'s leaves' writes: the abandoned flag (`S0`), nothing (the others). -/
+theorem wr_K1 : (writesWithin wK1.S0 [(1, 264, 265)] = true ∧
+      findWrite 1 264 wK1.S0.mem = some (.lit 1, 0)) ∧
+    writesWithin wK1.S1 [] = true ∧ writesWithin wK1.S2 [] = true ∧
+    writesWithin wK1.S3 [] = true := by heavy_decide
 
 end
 
