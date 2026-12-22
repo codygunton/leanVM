@@ -128,6 +128,11 @@ theorem q1_exit : q1.exit = .cond ((SBool.cmp .ult .W64 (.load 1 16 8)
     (.bin .shr .W64 (.reg .rsi) (.lit 6))).or (SBool.cmp .eq .W64 (.load 1 16 8)
     (.bin .shr .W64 (.reg .rsi) (.lit 6)))) label_2 := by decide +kernel
 theorem q1_mem : q1.out.mem = q0.out.mem := by decide +kernel
+theorem q1_rsp : q1.out.reg .rsp = some (.ptr 0 8) := by decide +kernel
+theorem q1_saves : ∀ x ∈ saved, ∀ i < 8, findWrite 0 (x.1 + i) q1.out.mem = some (.reg x.2, i) := by
+  decide +kernel
+theorem q1_where : ∀ w ∈ q1.out.mem, w.r = 0 ∧ w.off + w.n ≤ 112 := by decide +kernel
+theorem q3_where' : ∀ w ∈ q3.out.mem, w.r = 0 ∧ w.off + w.n ≤ 112 := by decide +kernel
 
 theorem q2e_exit : q2e.exit = .ret (.load 0 112 8) := by decide +kernel
 theorem q2e_mem : q2e.out.mem = q0.out.mem := by decide +kernel
