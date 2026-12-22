@@ -1216,7 +1216,8 @@ theorem On.memCallPre {L : Nat} {m0 m : MachineData} (h : On c s L m0)
       (by rw [hm0r]; exact hT) (by omega) (by omega) (by omega),
     ⟨⟨hv.1.of_agree fun i hi ↦ hfr _ _ (fun r hr ↦ h.held.vtable r hr) hv.2 _ (inRange_off0 hi),
       hv.2⟩, hvo.of_stack (by rw [hm0r]; exact hT) (by omega) (by omega) (by omega)⟩, hco, ⟨?_, ?_⟩,
-    ?_, ?_⟩
+    fun r hr ↦ h.held.constsTable r (by
+      rw [List.mem_singleton.mp hr]; simp [constRegs]), ?_, ?_⟩
   · have ht := h.tableOff.1
     unfold Hints.TableOffStack Apart at ht ⊢
     rw [e]; rw [h.rsp] at ht

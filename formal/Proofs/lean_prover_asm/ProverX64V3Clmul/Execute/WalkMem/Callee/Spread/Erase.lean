@@ -74,7 +74,7 @@ theorem MemFullAt.eraseLinks (H : MemFullAt d ma h x) (hD : Disjoint ((ma, memBy
       ¬ InRange h.ctrl (h.t.mask + 17) p → d'.get? p = d.get? p)
     (hctrlB : ∀ j < h.t.mask + 16,
       d'.get? (h.ctrl + BitVec.ofNat 64 j) = some ((eraseT h.t I).ctrl j))
-    (hgrowth : ∀ w, WordAt d (ma + 712#64) 8 w →
+    (hgrowth : ∀ w, w + 1 < 2 ^ 64 → WordAt d (ma + 712#64) 8 w →
       WordAt d' (ma + 712#64) 8 (if eraseDel h.t I then w else w + 1))
     (hitems : WordAt d' (ma + 720#64) 8 (h.t.items - 1)) :
     ∃ lvh : Nat → VecHdr, h.lv = linkBlocks h.t lvh ∧
@@ -223,10 +223,21 @@ theorem MemFullAt.eraseLinks (H : MemFullAt d ma h x) (hD : Disjoint ((ma, memBy
       wAgreeOff (o := 4 * i) (H.reads.2 i hi)
         (vec_agree (size := 4) (fun b hb ↦ agQ b (by simp [noTable, hb])) H.reads.1.2.2.2)
         (by have hi' : i < x.unwrittenReads.size := hi; omega)⟩
+  -- `growth_left` and the full bucket fit the capacity, below the buckets.
+  have hgb : g.growth + 1 < 2 ^ 64 := by
+    have h1 := E.rep.growth
+    have h2 := E.rep.items
+    have h3 := count_pos_of_full E.hI E.full
+    have h4 := HashTable.RawTable.capOf_lt g.mask
+    have h5 : g.mask < 256 ^ 8 := ProverX64V3Clmul.Pool.Fixups.wordAt_lt hat.mask
+    have h6 : g.mask + 1 ≤ 2 ^ 64 := h5
+    have h7 : g.growth + 1 ≤ HashTable.capOf g.mask := by omega
+    exact lt_of_le_of_lt h7 (lt_of_lt_of_le h4 h6)
   have hgen : SegWalk.GenTableAt 32 HashTable.enc32 HashTable.foldHash32 UInt32.toNat d'
       (ma + 696#64) h.ctrl (eraseT h.t I) :=
     gen_eraseT hat E ag696
-      (by rw [e712]; exact hgrowth _ (by rw [← e712]; exact hat.growth)) (by rw [e720]; exact hitems)
+      (by rw [e712]; exact hgrowth _ hgb (by rw [← e712]; exact hat.growth))
+      (by rw [e720]; exact hitems)
       hctrlB fun i hi hfi ↦ agBk i hi
   have hvecs : ∀ i ≤ (eraseT h.t I).mask, ((eraseT h.t I).ctrl i).toNat < 0x80 →
       VecHdrAt d' (linkBucket h.ctrl i + 8#64) (lvh i) ((eraseT h.t I).val i).length ∧

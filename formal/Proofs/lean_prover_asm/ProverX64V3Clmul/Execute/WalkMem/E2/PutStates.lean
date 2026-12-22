@@ -123,6 +123,9 @@ structure PutCode where
   /-- The registers the lookup's store sets, with their values at the put's start; the later walks
   keep them to the continuations. -/
   rk : List (Reg64 × Sym) := []
+  /-- The registers the continuation `iN`'s leaf loads from frame slots: a register and its slot
+  `o` (a `u64` at `o(%rsp)`). -/
+  ld : List (Reg64 × Nat) := []
 
 /-- **The lookup's state** of a put. -/
 def PutCode.lookS (P : PutCode) : SState :=
@@ -277,12 +280,17 @@ def stagedOkE (hl : Bool) (o : Nat) (S : SState) : Bool :=
 def stagedAt (P : PutCode) (hl : Bool) (o : Nat) (S : SState) : Bool :=
   if P.eShape then stagedOkE hl o S else stagedOk P hl o S
 
-/-- **After the store** (`iA`): CL `1`, `Mem::spread`'s call; else the continuation `iN`. -/
+/-- The registers `ld` loaded from their frame slots. -/
+def ldOk (P : PutCode) (S : SState) : Bool :=
+  P.ld.all fun p ↦ S.reg p.1 == some (.load 0 (p.2 + 8) 8)
+
+/-- **After the store** (`iA`): CL `1`, `Mem::spread`'s call; else the continuation `iN`, the
+registers `ld` loaded. -/
 def afterLeafOk (P : PutCode) (hl : Bool) (lf : Leaf) : Bool :=
   (isStop lf (.call memSpreadLabel P.jS) && hasC lf.conds (linkC P.lk, true) && errCallOk P hl lf.S &&
     lf.S.mem == [⟨0, 0, 8, .retAddr⟩] && rkKept P lf.S) ||
   (isStop lf (.at P.iN) && hasC lf.conds (linkC P.lk, false) && quietLeaf P.rs lf.S &&
-    memRegs P true lf.S && rkKept P lf.S)
+    memRegs P true lf.S && rkKept P lf.S && ldOk P lf.S)
 
 /-- **Back from `Mem::conflict`**: its `Ok`, never; else the error staged at `464(%rsp)`, then
 `iSt`. -/

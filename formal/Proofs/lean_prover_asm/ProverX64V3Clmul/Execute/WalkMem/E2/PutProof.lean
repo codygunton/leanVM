@@ -10,7 +10,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.E2.Model
   stop), another word written (`put_conf`), or the store (`On.store_leaf`) then `put_after`.
 - `put_grow`: from `Mem::grow`'s block (`iG`), `a` at or past `used`: the call, its return to the
   lookup, then `put_look` with the grown `Mem`.
-- `put_cellK : PutCellKOk` (the registers `rk` at the continuations; the error tail either shape),
+- `put_cellG : PutCellGOk` (the error tail either shape),
   `put_cell : PutCellOk`.
 -/
 
@@ -37,11 +37,11 @@ theorem ev_at {R : MachineState → Prop} {st : MachineState} {i : Nat}
   cases hpc
   exact h
 
-/-- `PutPostK` depends on the loop's `Mem` only through its `put`. -/
-theorem PutPostK.congr {P : PutCode} {s0 s s' : LS} {m0 m1 : MachineData} {a : Nat} {v : E}
+/-- `PutPost` depends on the loop's `Mem` only through its `put`. -/
+theorem PutPost.congr {P : PutCode} {s0 s s' : LS} {m0 m1 : MachineData} {a : Nat} {v : E}
     (he : s'.mem.put a v = s.mem.put a v) {st : MachineState}
-    (h : PutPostK c k hl s0 L m0 P m1 s' a v st) : PutPostK c k hl s0 L m0 P m1 s a v st := by
-  unfold PutPostK at h ⊢
+    (h : PutPost c k hl s0 L m0 P m1 s' a v st) : PutPost c k hl s0 L m0 P m1 s a v st := by
+  unfold PutPost at h ⊢
   rw [he] at h
   exact h
 
@@ -169,7 +169,7 @@ theorem put_look (hpl : Placed ExecuteMem.code k) (hC : MemConflictSpec c.rt c.S
     (he0 : P.e0.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c0.lane.toNat)
     (he8 : P.e8.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c1.lane.toNat)
     (he16 : P.e16.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c2.lane.toNat) :
-    Eventually (step1 Host.exe) (PutPostK c k hl s0 L m0 P m1 s a v)
+    Eventually (step1 Host.exe) (PutPost c k hl s0 L m0 P m1 s a v)
       ⟨m, Host.addrOf (k + P.iL)⟩ := by
   obtain ⟨hmrR, hrR, -, hal, hq, hqF, hl0, hl8, hl16, -, -, hrkOk⟩ := PutCode.wf_spec hW.wf
   obtain ⟨lvL, hwL, hcL⟩ := hW.look
@@ -361,7 +361,7 @@ theorem put_growCall (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S
     (he0 : P.e0.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c0.lane.toNat)
     (he8 : P.e8.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c1.lane.toNat)
     (he16 : P.e16.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c2.lane.toNat) :
-    Eventually (step1 Host.exe) (PutPostK c k hl s0 L m0 P m1 s a v)
+    Eventually (step1 Host.exe) (PutPost c k hl s0 L m0 P m1 s a v)
       ⟨m1, Host.addrOf (k + P.iG)⟩ := by
   obtain ⟨-, hrR, -, -, -, -, -, -, -, hcs, -⟩ := PutCode.wf_spec hW.wf
   obtain ⟨SG, hwG, hcG⟩ := hWG.grow
@@ -411,11 +411,11 @@ theorem put_growCall (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S
     simp [ProverAsm.Model.Execute.Mem.grow, ProverAsm.Model.Execute.Mem.reserve]
   refine ev_at hpc3 ((put_look hpl hC hSp hW hT hst3 ha hlt
     (fun x hx ↦ (hreg3 x hx).trans (hreg2 x hx)) hr hrr hmr hv he0 he8 he16).mono
-      fun st hp ↦ PutPostK.congr ?_ hp)
+      fun st hp ↦ PutPost.congr ?_ hp)
   exact (E2.put_grow s.mem v hge).symm
 
-/-- **One inlined put, with `rk`** (`PutCellKOk`). -/
-theorem put_cellK : PutCellKOk := by
+/-- **One inlined put, with `rk`** (`PutCellGOk`). -/
+theorem put_cellG : PutCellGOk := by
   intro k hpl c hG hC hSp P hl hW hT s0 s L m0 m1 h a v ha hr hrr hmr hv he0 he8 he16 i hi
   rcases hi with ⟨rfl, hlt⟩ | ⟨rfl, hge, hWG⟩
   · exact put_look hpl hC hSp hW hT h ha hlt (fun _ _ ↦ rfl) hr hrr hmr hv he0 he8 he16
@@ -424,11 +424,10 @@ theorem put_cellK : PutCellKOk := by
 /-- **One inlined put** (`PutCellOk`). -/
 theorem put_cell : PutCellOk := by
   intro k hpl c hG hC hSp P hl hW s0 s L m0 m1 h a v ha hr hrr hmr hv he0 he8 he16 i hi
-  exact (put_cellK k hpl c hG hC hSp P hl hW.toPutCore hW.tail s0 s L m0 m1 h a v ha hr hrr hmr
-    hv he0 he8 he16 i (hi.imp_right fun h ↦ ⟨h.1, h.2.1, h.2.2.toPutGrowWalks⟩)).mono
-    fun _ h ↦ h.toPutPost
+  exact put_cellG k hpl c hG hC hSp P hl hW.toPutCore hW.tail s0 s L m0 m1 h a v ha hr hrr hmr
+    hv he0 he8 he16 i (hi.imp_right fun h ↦ ⟨h.1, h.2.1, h.2.2.toPutGrowWalks⟩)
 
-#guard_axioms put_cellK
+#guard_axioms put_cellG
 #guard_axioms put_cell
 
 end

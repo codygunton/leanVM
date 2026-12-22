@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.WalkMem.E2.BitDecompose.Loop
 public import ProverX64V3Clmul.Execute.WalkMem.E2.BitsBase.HeapSpec
+public import ProverX64V3Clmul.Execute.WalkMem.E2.Words
 
 /-!
 # `walk::<Mem>`'s `BitDecompose` handler (x86-64): `bits_base`
@@ -92,23 +93,6 @@ def BitsOut [Host] (c : Ctx) (k : Nat) (s : LS) (L : Nat) (m : MachineData) (v :
 
 variable [Host] {k : Nat} {c : Ctx} {s : LS} {L i n : Nat} {hp sp : BitVec 64} {sid : Nat}
   {m : MachineData}
-
-/-- **A step keeps the bytes the plan reads**: none is the runtime's, a region's, `TABLE`'s or
-the stack's. -/
-theorem _root_.ProverX64V3Clmul.Execute.WalkMem.Step.reads_kept {s' : LS} {L' : Nat} {eb : List Region} {m' : MachineData}
-    (h : Step c s s' eb m m') (hon : On c s L m) (hon' : On c s' L' m') {p : BitVec 64}
-    (hp : c.K.reads p) : m'.dmem.get? p = m.dmem.get? p := by
-  refine h.frame.2.2.2.1 p fun hw ↦ ?_
-  obtain ⟨ho, hmap, -, hst⟩ := hon.held.readsOk p hp
-  rcases hw with hw | (hw | hw | hw) | hw | hw
-  · exact ho hw
-  · exact hon.held.reads p (inRegions_mono (fun r hr ↦ List.mem_append_left _ hr) hw) hp
-  · exact (hon'.held.readsOk p hp).2.2.1 hw
-  · exact hst (inRange_mono (by omega) hw)
-  · exact hon.held.reads p (inRegions_mono (fun r hr ↦ List.mem_append_right _ hr) hw) hp
-  · rw [Option.isNone_iff_eq_none] at hw
-    rw [hw] at hmap
-    exact absurd hmap (by simp)
 
 omit [Host] in
 /-- A word of the hint's 40 bytes, where memory kept them. -/

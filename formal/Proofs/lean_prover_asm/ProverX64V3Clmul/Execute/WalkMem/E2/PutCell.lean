@@ -211,7 +211,8 @@ structure PutSt (c : Ctx) (hl : Bool) (s0 : LS) (L : Nat) (m0 : MachineData) (rs
 
 /-- **Past a put** of `v` at cell `a`, the loop at `s` at the put's start `m1`: a stop; the error
 exit (7658) with the error at the result, its blocks new and none of the loop's, `put` failing; or
-a continuation (`iN`, `iN2`) with the loop at `put`'s `Mem`, the registers `rm` the `Mem`'s. -/
+a continuation (`iN`, `iN2`) with the loop at `put`'s `Mem`, the registers `rm` the `Mem`'s, the
+registers `rk` their values at `m1`, at `iN` the registers `ld` their frame slots' words. -/
 def PutPost (c : Ctx) (k : Nat) (hl : Bool) (s0 : LS) (L : Nat) (m0 : MachineData) (P : PutCode)
     (m1 : MachineData) (s : LS) (a : Nat) (v : E) (st : MachineState) : Prop :=
   AtStop st ∨
@@ -221,29 +222,11 @@ def PutPost (c : Ctx) (k : Nat) (hl : Bool) (s0 : LS) (L : Nat) (m0 : MachineDat
       s'.ks = s0.ks ∧ s'.es = s0.es) ∨
   ((st.pc = Host.addrOf (k + P.iN) ∨ st.pc = Host.addrOf (k + P.iN2)) ∧
     ∃ s' : LS, PutSt c hl s0 L m0 P.rs m1 s' st.data ∧ s.mem.put a v = .ok s'.mem ∧
-      ∀ x ∈ P.rm, reg st.data x = c.ma)
-
-/-- **Past a put, with `rk`**: `PutPost`, the registers `rk` at a continuation their values at the
-put's start `m1`. -/
-def PutPostK (c : Ctx) (k : Nat) (hl : Bool) (s0 : LS) (L : Nat) (m0 : MachineData) (P : PutCode)
-    (m1 : MachineData) (s : LS) (a : Nat) (v : E) (st : MachineState) : Prop :=
-  AtStop st ∨
-  (st.pc = Host.addrOf (k + 7658) ∧ KeepsLocals c hl m0 st.data ∧
-    ∃ (s' : LS) (eb : List Region) (f : Fault), On c s' L st.data ∧ Step c s0 s' eb m0 st.data ∧
-      ErrAt st.data.dmem c.res eb ∧ (∀ b ∈ eb, b ∉ s'.blocks) ∧ s.mem.put a v = .error f ∧
-      s'.ks = s0.ks ∧ s'.es = s0.es) ∨
-  ((st.pc = Host.addrOf (k + P.iN) ∨ st.pc = Host.addrOf (k + P.iN2)) ∧
-    ∃ s' : LS, PutSt c hl s0 L m0 P.rs m1 s' st.data ∧ s.mem.put a v = .ok s'.mem ∧
       (∀ x ∈ P.rm, reg st.data x = c.ma) ∧
-      ∀ p ∈ P.rk, reg st.data p.1 = p.2.eval (c.env m1 [] [] 0))
-
-theorem PutPostK.toPutPost {P : PutCode} {s0 s : LS} {m0 m1 : MachineData} {a : Nat} {v : E}
-    {st : MachineState} (h : PutPostK c k hl s0 L m0 P m1 s a v st) :
-    PutPost c k hl s0 L m0 P m1 s a v st := by
-  rcases h with h | h | ⟨hpc, s', hst, hput, hrm, -⟩
-  · exact .inl h
-  · exact .inr (.inl h)
-  · exact .inr (.inr ⟨hpc, s', hst, hput, hrm⟩)
+      (∀ p ∈ P.rk, reg st.data p.1 = p.2.eval (c.env m1 [] [] 0)) ∧
+      ((st.pc = Host.addrOf (k + P.iN) ∧ ∀ p ∈ P.ld, ∀ w : Nat,
+        WordAt st.data.dmem (c.slot p.2) 8 w → reg st.data p.1 = BitVec.ofNat 64 w) ∨
+        st.pc = Host.addrOf (k + P.iN2)))
 
 /-! ## Moves between the cuts -/
 
@@ -462,9 +445,10 @@ def PutCellOk : Prop :=
     ∀ i, (i = P.iL ∧ a < s.mem.used) ∨ (i = P.iG ∧ s.mem.used ≤ a ∧ PutWalks P hl) →
     Eventually (step1 Host.exe) (PutPost c k hl s0 L m0 P m1 s a v) ⟨m1, Host.addrOf (k + i)⟩
 
-/-- **One inlined put, with `rk`** (`PutCode` `P`, its walks `PutCore`, its error tail `PutTail`,
-`Mem::grow`'s `PutGrowWalks`): as `PutCellOk`, to `PutPostK`. (`put_cellK`.) -/
-def PutCellKOk : Prop :=
+/-- **One inlined put, either error tail** (`PutCode` `P`, its walks `PutCore`, its error tail
+`PutTail`, `Mem::grow`'s `PutGrowWalks`): as `PutCellOk`. (`put_cellG`; an op handler's copy,
+`PutLookWalksE`, uses it.) -/
+def PutCellGOk : Prop :=
   ∀ k, Placed ExecuteMem.code k → ∀ c : Ctx, MemGrowSpec c.rt c.S → MemConflictSpec c.rt c.S →
     MemSpreadSpec c.rt c.S → ∀ (P : PutCode) (hl : Bool), PutCore P hl → PutTail P →
     ∀ (s0 s : LS) (L : Nat) (m0 m1 : MachineData), PutSt c hl s0 L m0 P.rs m1 s m1 →
@@ -475,7 +459,7 @@ def PutCellKOk : Prop :=
     P.e8.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c1.lane.toNat →
     P.e16.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c2.lane.toNat →
     ∀ i, (i = P.iL ∧ a < s.mem.used) ∨ (i = P.iG ∧ s.mem.used ≤ a ∧ PutGrowWalks P hl) →
-    Eventually (step1 Host.exe) (PutPostK c k hl s0 L m0 P m1 s a v) ⟨m1, Host.addrOf (k + i)⟩
+    Eventually (step1 Host.exe) (PutPost c k hl s0 L m0 P m1 s a v) ⟨m1, Host.addrOf (k + i)⟩
 
 end
 

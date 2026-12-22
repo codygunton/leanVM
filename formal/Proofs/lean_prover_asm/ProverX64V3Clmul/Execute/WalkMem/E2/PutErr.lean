@@ -75,7 +75,7 @@ theorem err_760 (hpl : Placed ExecuteMem.code k) {P : PutCode} {SE : SState}
     (hfresh : ∀ b ∈ eb, b ∉ s2.blocks) (hks : s2.ks = s0.ks) (hes : s2.es = s0.es)
     {d0 : DataMem} (hE : ErrStaged c d0 760 P.ra P.rb st.data) {f : Nat → Option UInt8} {pc : Nat}
     (hnew : NewErrAt d0 (c.slot 144) f pc eb) (htag : ∀ i < 4, f i = some 0) :
-    Eventually (step1 Host.exe) (PutPostK c k hl s0 L m0 P m1 s a v) st :=
+    Eventually (step1 Host.exe) (PutPost c k hl s0 L m0 P m1 s a v) st :=
   (exit_at hpl hwE hcE hon hpc hE hnew (tag0 hnew htag) (by decide)).mono
     fun _ ⟨hpc', hon', kl, hlift, herr⟩ ↦ .inr (.inl ⟨hpc', KeepsLocals.trans hkl (KeepsLocals.of_true kl),
       s2, eb, fl, hon', hlift hstep, herr, hfresh, hput, hks, hes⟩)
@@ -99,7 +99,7 @@ theorem err_472 (hpl : Placed ExecuteMem.code k) {P : PutCode} {SSt : SState}
     (hfresh : ∀ b ∈ eb, b ∉ s2.blocks) (hks : s2.ks = s0.ks) (hes : s2.es = s0.es)
     {d0 : DataMem} (hE : ErrStaged c d0 472 P.ra P.rb st.data) {f : Nat → Option UInt8} {pc : Nat}
     (hnew : NewErrAt d0 (c.slot 144) f pc eb) (htag : ∀ i < 4, f i = some 0) :
-    Eventually (step1 Host.exe) (PutPostK c k hl s0 L m0 P m1 s a v) st :=
+    Eventually (step1 Host.exe) (PutPost c k hl s0 L m0 P m1 s a v) st :=
   (stage_at hpl hwSt hcSt hon hpc hE).bind fun _ ⟨hpc', hon', kl, hlift, hE'⟩ ↦
     err_760 hpl hwE hcE hput hpc' hon' (hlift hstep) (KeepsLocals.trans hkl (KeepsLocals.of_true kl)) hfresh
       hks hes hE' hnew htag
@@ -130,7 +130,7 @@ theorem err_760E (hpl : Placed ExecuteMem.code k) {P : PutCode} {s0 s s2 : LS} {
     (hfresh : ∀ b ∈ eb, b ∉ s2.blocks) (hks : s2.ks = s0.ks) (hes : s2.es = s0.es)
     {d0 : DataMem} (hE : E3.ErrStagedE c d0 760 st.data) {f : Nat → Option UInt8} {pc : Nat}
     (hnew : NewErrAt d0 (c.slot 144) f pc eb) (htag : ∀ i < 4, f i = some 0) :
-    Eventually (step1 Host.exe) (PutPostK c k hl s0 L m0 P m1 s a v) st :=
+    Eventually (step1 Host.exe) (PutPost c k hl s0 L m0 P m1 s a v) st :=
   (E3.exit_8113 hpl hon hpc hE hnew (tag0 hnew htag) (by decide)).mono
     fun _ ⟨hpc', hon', kl, hlift, herr⟩ ↦ .inr (.inl ⟨hpc', KeepsLocals.trans hkl (KeepsLocals.of_true kl),
       s2, eb, fl, hon', hlift hstep, herr, hfresh, hput, hks, hes⟩)
@@ -144,7 +144,7 @@ theorem err_472E (hpl : Placed ExecuteMem.code k) {P : PutCode} {s0 s s2 : LS} {
     (hfresh : ∀ b ∈ eb, b ∉ s2.blocks) (hks : s2.ks = s0.ks) (hes : s2.es = s0.es)
     {d0 : DataMem} (hE : E3.ErrStagedE c d0 472 st.data) {f : Nat → Option UInt8} {pc : Nat}
     (hnew : NewErrAt d0 (c.slot 144) f pc eb) (htag : ∀ i < 4, f i = some 0) :
-    Eventually (step1 Host.exe) (PutPostK c k hl s0 L m0 P m1 s a v) st :=
+    Eventually (step1 Host.exe) (PutPost c k hl s0 L m0 P m1 s a v) st :=
   (E3.stage_8094 hpl hon hpc hE).bind fun _ ⟨hpc', hon', kl, hlift, hE'⟩ ↦
     err_760E (P := P) (m1 := m1) hpl hput hpc' hon' (hlift hstep)
       (KeepsLocals.trans hkl (KeepsLocals.of_true kl)) hfresh hks hes hE' hnew htag
