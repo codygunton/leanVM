@@ -146,6 +146,38 @@ theorem head_wf {R it base : BitVec 64} {L T : Nat} {st : MachineData}
     · simp [Env.ofMachine] at hr'
   · simp [Env.ofMachine] at hr
 
+/-- **The bytes no write of the head covers**: writes in the frame within `[lo, hi)` (frame offsets)
+or to `IN_TASK` leave a byte outside both as it was. -/
+theorem head_out {R it : BitVec 64} {st st' : MachineData} {vars : Nat → BitVec 64} {S : SState}
+    (hwf : (renv R st (headRs it) [1] vars).WFRo) (hm : Match (renv R st (headRs it) [1] vars) S st')
+    {lo hi : Nat}
+    (hws : ∀ w ∈ S.mem, (w.r = 0 ∧ lo + 8 ≤ w.off ∧ w.off + w.n ≤ hi + 8) ∨
+      (w.r = 2 ∧ w.off = 0 ∧ w.n = 1))
+    {q : BitVec 64} (hq : ¬ InRange (R + BitVec.ofNat 64 lo) (hi - lo) q)
+    (hq2 : (∃ w ∈ S.mem, w.r = 2) → ¬ InRange it 1 q) :
+    st'.dmem.get? q = st.dmem.get? q := by
+  have hnw := hwf.noWrap 0 (R - 8#64) 2456 rfl
+  have hnw2 := hwf.noWrap 2 it 1 rfl
+  refine hm.get?_mem0_ro hwf fun ⟨w, hw, b, sz, hb, h1, h2⟩ ↦ ?_
+  rcases hws w hw with ⟨hr, hl, hh⟩ | ⟨hr, ho, hn⟩
+  · rw [hr] at hb
+    simp only [Env.ofMachine, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
+    obtain ⟨rfl, rfl⟩ := hb
+    apply hq
+    have hR : (R + BitVec.ofNat 64 lo).toNat = (R - 8#64).toNat + 8 + lo := by
+      rw [← fr_add R lo, toNat_add_ofNat _ _ (by omega)]; omega
+    show (q - (R + BitVec.ofNat 64 lo)).toNat < hi - lo
+    rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; omega)]
+    omega
+  · rw [hr] at hb
+    simp only [Env.ofMachine, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq,
+      Prod.mk.injEq] at hb
+    obtain ⟨rfl, rfl⟩ := hb
+    apply hq2 ⟨w, hw, hr⟩
+    show (q - it).toNat < 1
+    rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; omega)]
+    omega
+
 omit [Kraken.Labels] in
 theorem udiv32_ofNat {n w : Nat} (hn : n < 2 ^ 32) (hw : w < 2 ^ 32) :
     udivW .W32 (BitVec.ofNat 64 n) (BitVec.ofNat 64 w) = BitVec.ofNat 64 (n / w) ∧
@@ -311,6 +343,157 @@ theorem head_div1 (hp : Placed Execute.SegmentsRun.code k) {R it base : BitVec 6
     obtain ⟨hr64, hmem64, hra64, hrd64, hk64⟩ := hA64_S0
     exact walk_then hp hA64_eq hwf (by simp [AllOf, Stop.RetOk]) hps hms
       ⟨fun s' ⟨hm', _, hpc'⟩ ↦ fin _ s' hm' hpc' hr64 hmem64 hk64 hra64 hrd64, trivial⟩
+
+/-- At the publication's last block (`L581`): memory as at the cut but the frame's `[448, 1048)`, the
+view's three words there (base, width, length); RBX the task count; RSP, the direction flag and
+`headKeep` as at the cut. -/
+structure Div2Out (R base : BitVec 64) (L T : Nat) (st st' : MachineData) : Prop where
+  out : ∀ q, ¬ InRange (R + 448#64) 600 q → st'.dmem.get? q = st.dmem.get? q
+  frame : Mapped st'.dmem (R - 8#64) 2456
+  vBase : WordAt st'.dmem (R + 1024#64) 8 base.toNat
+  vW : WordAt st'.dmem (R + 1032#64) 8 (chunkW L T)
+  vL : WordAt st'.dmem (R + 1040#64) 8 L
+  rsp : rspOf st' = R
+  regs : ∀ r ∈ headKeep, reg st' r = reg st r
+  df : st'.df = st.df
+  rbx : reg st' .rbx = BitVec.ofNat 64 (nTasksOf L T)
+
+omit [Host] in
+theorem chainA_r : ∀ w ∈ chainA, w.r ≠ 2 := by decide
+
+omit [Host] in
+theorem chainA_ws : ∀ w ∈ chainA, (w.r = 0 ∧ 448 + 8 ≤ w.off ∧ w.off + w.n ≤ 1048 + 8) ∨
+    (w.r = 2 ∧ w.off = 0 ∧ w.n = 1) := by
+  decide
+
+/-- **The task count's `div`**: from `L578` to `L581`, the view's words written. -/
+theorem head_div2 (hp : Placed Execute.SegmentsRun.code k) {R it base : BitVec 64} {L T : Nat}
+    {st0 : MachineData} (h : HeadPre R it base L T st0.dmem) {st : MachineState}
+    (hpc : st.pc = Host.addrOf (k + 3674)) (h1 : Div1Out R L T st0 st.data) :
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 3713) ∧
+      Div2Out R base L T st0 st'.data) st := by
+  have hT1 : 1 ≤ T := (ProverX64V3Clmul.Runtime.TopologyAt.counts h.topo).choose_spec.choose_spec.2.2.2
+  have hT32 := h.T32
+  have hL63 := h.L63
+  have hd : st.data.dmem = st0.dmem := h1.mem
+  have h' : HeadPre R it base L T st.data.dmem := hd ▸ h
+  set w := chunkW L T
+  have hwp : 0 < w := chunkW_pos L T
+  have hwl : w ≤ max L 1 := chunkW_le L T
+  let vars : Nat → BitVec 64 := fun j ↦
+    if j = 0 then BitVec.ofNat 64 ((L + w - 1) / w) else BitVec.ofNat 64 ((L + w - 1) % w)
+  let env := renv R st.data (headRs it) [1] vars
+  have hwf : env.WFRo := head_wf h' vars
+  have hm : Match env headS st.data :=
+    match_ofMachine_ro (ro := [1]) ⟨rfl, rfl, rfl, trivial⟩ ⟨renv_rsp h1.rsp, trivial⟩
+      ⟨rfl, trivial⟩ trivial ⟨by
+        show env.load 0 72 8 = env.base 2 + BitVec.ofInt 64 0
+        rw [show env.load 0 72 8 = (Sym.load 0 (64 + 8) 8).eval env from rfl, renv_word h'.wIt,
+          BitVec.ofNat_toNat, BitVec.setWidth_eq]
+        exact (BitVec.add_zero _).symm, trivial⟩
+  have hLv : env.load 0 24 8 = BitVec.ofNat 64 L :=
+    show (Sym.load 0 (16 + 8) 8).eval env = _ from renv_word h'.wL
+  have hbv : env.load 0 32 8 = base :=
+    (show (Sym.load 0 (24 + 8) 8).eval env = _ from renv_word h'.wBase).trans
+      (by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq])
+  have hwS : wS.eval env = BitVec.ofNat 64 w := eval_wS hL63 (by omega) hT32 h1.rax h1.rdx hLv
+  have hmS : mS.eval env = BitVec.ofNat 64 (L + w - 1) :=
+    eval_mS hL63 (by omega) hT32 h1.rax h1.rdx hLv
+  have hcSmall2 : cSmall2.eval env = decide (L + w - 1 < 2 ^ 32 ∧ w < 2 ^ 32) := by
+    simp only [cSmall2, SBool.eval, Sym.eval, hmS, hwS]
+    exact shr_or_eq_zero (by omega) (by omega)
+  have h0 : env.regions[0]? = some (R - 8#64, 2456) := rfl
+  -- The end, from either `div`.
+  have fin : ∀ (S : SState) (s : MachineState), Match env S s.data →
+      s.pc = Host.addrOf (k + 3713) → S.reg .rsp = some (.ptr 0 8) → S.mem = chainA →
+      keepsAll S headKeep = true → (∀ v, S.reg .rbx = some v → v.eval env =
+        BitVec.ofNat 64 (nTasksOf L T)) → (∃ v, S.reg .rbx = some v) →
+      Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 3713) ∧
+        Div2Out R base L T st0 st'.data) s := by
+    intro S s hms hpcs hrs hmems hks hrbx ⟨v, hv⟩
+    have hw8 : ∀ {off : Nat} {u : Sym} {x : Nat}, off + 8 ≤ 2456 →
+        (∀ i < 8, findWrite 0 (off + i) S.mem = some (u, i)) → u.eval env = BitVec.ofNat 64 x →
+        x < 2 ^ 64 → WordAt s.data.dmem (R - 8#64 + BitVec.ofNat 64 off) 8 x :=
+      fun hoff hw hu hx ↦ wordAt_of_write hms h0 hoff hw hu (by simpa using hx) (by decide)
+    refine .done _ ⟨hpcs, fun q hq ↦ ?_, fun i hi ↦ ?_, ?_, ?_, ?_, ?_, fun r hr ↦ ?_, ?_, ?_⟩
+    · rw [head_out hwf hms (lo := 448) (hi := 1048) (by rw [hmems]; exact chainA_ws)
+        (by simpa using hq) (fun ⟨w, hw, hr⟩ ↦ absurd hr (chainA_r w (hmems ▸ hw))), hd]
+    · exact hms.kept_ro hwf _ (h'.frame i hi)
+    · have := hw8 (off := 1024 + 8) (by decide) (fun i hi ↦ by rw [hmems]; interval_cases i <;> rfl)
+        (u := .load 0 32 8) (show env.load 0 32 8 = BitVec.ofNat 64 base.toNat by
+          rw [hbv, BitVec.ofNat_toNat, BitVec.setWidth_eq]) (BitVec.isLt _)
+      rwa [fr_add] at this
+    · have := hw8 (off := 1032 + 8) (by decide) (fun i hi ↦ by rw [hmems]; interval_cases i <;> rfl)
+        hwS (by omega)
+      rwa [fr_add] at this
+    · have := hw8 (off := 1040 + 8) (by decide) (fun i hi ↦ by rw [hmems]; interval_cases i <;> rfl)
+        (u := .load 0 24 8) hLv (by omega)
+      rwa [fr_add] at this
+    · rw [rspOf, hms.regs .rsp _ hrs]
+      exact (renv_ptr 0).trans (BitVec.add_zero _)
+    · exact (ProverX64V3Clmul.Pool.Fixups.reg_of_keepsAll (fun r v h ↦ hms.regs r v h) hks hr).trans
+        (h1.regs r hr)
+    · exact hms.df.trans h1.df
+    · exact (hms.regs .rbx _ hv).trans (hrbx v hv)
+  have hn32 : ∀ x : Nat, x < 2 ^ 32 → UnOp.apply .trunc .W32 (BitVec.ofNat 64 x) = BitVec.ofNat 64 x :=
+    fun x hx ↦ by
+      apply BitVec.eq_of_toNat_eq
+      simp only [UnOp.apply, toNat_ext, toNat_low, BitVec.toNat_ofNat, Width.bits]
+      omega
+  have hnT : nTasksOf L T = (L + w - 1) / w := rfl
+  refine walk_then hp hB_eq hwf (by simp [AllOf, Stop.RetOk]) hpc hm
+    ⟨fun s1 ⟨hm1, hc1, hpc1⟩ ↦ ?_, fun s1 ⟨hm1, hc1, hpc1⟩ ↦ ?_, trivial⟩
+  · -- The 32-bit `div`.
+    simp only [CondsOk, AllOf, hcSmall2, and_true, decide_eq_true_eq] at hc1
+    obtain ⟨hm32, hw32⟩ := hc1
+    obtain ⟨hrax, hrdx, hr15, -, -⟩ := hB_S0
+    obtain ⟨d1, pc1⟩ := s1
+    simp only [Stop.Ok] at hpc1
+    subst hpc1
+    have hra : reg d1 .rax = UnOp.apply .trunc .W32 (BitVec.ofNat 64 (L + w - 1)) := by
+      refine (hm1.regs .rax _ hrax).trans ?_
+      simp only [Sym.eval, hmS]
+    have hr15' : reg d1 .r15 = BitVec.ofNat 64 w := (hm1.regs .r15 _ hr15).trans hwS
+    have hq := div32_apply (L + w - 1) w hm32 hw32
+    refine Eventually.bind (step_div (Or.inl rfl) (r := .r15) (i := 0) (j := 1)
+      (run_infix hp div2_32) hm1 (by rw [hm1.regs .rdx _ hrdx]; rfl)
+      (by rw [show d1.regs.get64 .r15 = reg d1 .r15 from rfl, hr15']
+          exact low_ne_zero (.inl rfl) hwp hw32)
+      (by show vars 0 = _; rw [show d1.regs.get64 .rax = reg d1 .rax from rfl,
+            show d1.regs.get64 .r15 = reg d1 .r15 from rfl, hra, hr15', hq.1]; rfl)
+      (by show vars 1 = _; rw [show d1.regs.get64 .rax = reg d1 .rax from rfl,
+            show d1.regs.get64 .r15 = reg d1 .r15 from rfl, hra, hr15', hq.2]; rfl))
+      fun s ⟨hps, hms⟩ ↦ ?_
+    obtain ⟨hrbx, -, hrs, hmems, hks⟩ := hB32_S0
+    exact walk_then hp hB32_eq hwf (by simp [AllOf, Stop.RetOk]) hps hms
+      ⟨fun s' ⟨hm', _, hpc'⟩ ↦ fin _ s' hm' hpc' hrs hmems hks
+        (fun v hv ↦ by
+          rw [hrbx] at hv; cases hv
+          show UnOp.apply .trunc .W32 (vars 0) = _
+          rw [hnT]; exact hn32 _ (by
+            have := Nat.div_le_self (L + w - 1) w; omega))
+        ⟨_, hrbx⟩, trivial⟩
+  · -- The 64-bit `div`.
+    obtain ⟨hrax, hrdx, hr15, -, -⟩ := hB_S1
+    obtain ⟨d1, pc1⟩ := s1
+    simp only [Stop.Ok] at hpc1
+    subst hpc1
+    have hra : reg d1 .rax = BitVec.ofNat 64 (L + w - 1) := (hm1.regs .rax _ hrax).trans hmS
+    have hr15' : reg d1 .r15 = BitVec.ofNat 64 w := (hm1.regs .r15 _ hr15).trans hwS
+    have hq := div64_apply (L + w - 1) w (by omega) (by omega)
+    refine Eventually.bind (step_div (Or.inr rfl) (r := .r15) (i := 0) (j := 1)
+      (run_infix hp div2_64) hm1 (by rw [hm1.regs .rdx _ hrdx]; rfl)
+      (by rw [show d1.regs.get64 .r15 = reg d1 .r15 from rfl, hr15']
+          exact low64_ne_zero hwp (by omega))
+      (by show vars 0 = _; rw [show d1.regs.get64 .rax = reg d1 .rax from rfl,
+            show d1.regs.get64 .r15 = reg d1 .r15 from rfl, hra, hr15', hq.1]; rfl)
+      (by show vars 1 = _; rw [show d1.regs.get64 .rax = reg d1 .rax from rfl,
+            show d1.regs.get64 .r15 = reg d1 .r15 from rfl, hra, hr15', hq.2]; rfl))
+      fun s ⟨hps, hms⟩ ↦ ?_
+    obtain ⟨hrbx, -, hrs, hmems, hks⟩ := hB64_S0
+    exact walk_then hp hB64_eq hwf (by simp [AllOf, Stop.RetOk]) hps hms
+      ⟨fun s' ⟨hm', _, hpc'⟩ ↦ fin _ s' hm' hpc' hrs hmems hks
+        (fun v hv ↦ by rw [hrbx] at hv; cases hv; rfl) ⟨_, hrbx⟩, trivial⟩
 
 end
 
