@@ -88,6 +88,7 @@ theorem inTask_not_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dt
   unfold NoWrap at hnw
   unfold Apart at hap
   rw [rsp_sub_toNat hs le_rfl] at hap
+  dsimp only at hnw hap h
   omega
 
 omit [Host] in
@@ -97,10 +98,8 @@ theorem VecLive.kept {σ : RtState} {d d' : MachineData} {sz : Nat} {cap ptr : B
   h.imp_right fun ⟨hl, hb⟩ => ⟨hl, hb.imp_left fun hb => hb.kept hk⟩
 
 /-- **`PR` across a leaf that writes only the stack** (`R`, the entry's scratch stack): the runtime
-at the same `σ`, the ghosts `PR` reads kept, `Base` at the new cut, `X` carried by `hX`. The workers'
-scratch cells off the stack (`hcells`) are `PoolReady.stack`'s. -/
+at the same `σ`, the ghosts `PR` reads kept, `Base` at the new cut, `X` carried by `hX`. -/
 theorem PR.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
-    (hcells : ∀ r ∈ sc.regions T, OffStack m0 S r.1 r.2)
     {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64}
     {d d' : MachineData} (h : PR rt σ0 m0 T pool wp cell dtpoff sc a X g d) (hb : Base m0 g' d')
     (hg : ∀ j, (j = 26 ∨ j = 40 ∨ (420 ≤ j ∧ j < 427) ∨ (1700 ≤ j ∧ j < 1730)) → g' j = g j)
@@ -111,7 +110,7 @@ theorem PR.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
   obtain ⟨σ, hrt, hlive, hpr, htr, hx⟩ := h.rt
   have hrt' := rtAt_stack hpre hrt hs hk hR
   refine ⟨hb, ?_, by rw [hg 26 (by omega)]; exact h.D, h.D64, ?_, σ, hrt', hlive,
-    PoolReady.stack hpre hcells hpr hk hs hR, fun t => ?_, hX σ hrt' hx⟩
+    PoolReady.stack hpre hpr hk hs hR, fun t => ?_, hX σ hrt' hx⟩
   · obtain ⟨h1, h2⟩ := h.ones
     refine ⟨fun t => ?_, by rw [hg 423 (by omega)]; exact h2⟩
     rw [hg (420 + t.val) (by omega), hg (424 + t.val) (by omega)]
