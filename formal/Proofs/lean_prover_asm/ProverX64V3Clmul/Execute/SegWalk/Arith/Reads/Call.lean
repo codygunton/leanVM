@@ -60,7 +60,7 @@ theorem slot_in (P : r.Pre) {p : BitVec 64} (hp : InRange (r.c.R - 8#64) 8 p) :
   rw [e8] at h
   refine ⟨show InRange (r.c.R - 8#64) 2808 p from inRange_nat (by rw [e8]; omega) (by rw [e8]; omega),
     fun hr ↦ ?_⟩
-  have := frame_nat P (o := 1152) (k := 192) (by decide) (by decide) hr
+  have := frame_nat P (o := 1152) (k := 304) (by decide) (by decide) (rowsArea_wide hr)
   omega
 
 /-- **A step from the piece's entry, then the return slot**: a step. -/
@@ -249,24 +249,41 @@ theorem gC_keep {σ' : List (Nat × Sym)} {res : List (Reg64 × Nat)} {env : Env
     gC σ' res [] env d2 j = env.vars j := by
   simp [gC, hres, sv, hσ, Sym.eval]
 
-/-- **A call of `over` from a cut**: on its segment as `sc` (RSP `R`), the walk's leaf calling
-`over(sa, c)` and returning to `B` with RAX the ghost `x`: the machine at `B` on its segment as
-`over c`'s, the bucket of `c` at the ghost `x`, or a stop entry. -/
-theorem over_call (H : r.Hyp k) {A B : Cut2} {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
+/-- A ghost no result of a call names is kept. -/
+theorem gC_keep' {res : List (Reg64 × Nat)} {env : Env} {d2 : MachineData} {j : Nat}
+    (h : res.all (·.2 != j) = true) : gC [] res [] env d2 j = env.vars j := by
+  have hn : res.find? (fun q ↦ q.2 == j) = none := List.find?_eq_none.2 fun q hq ↦ by
+    have := List.all_eq_true.1 h q hq
+    simpa using this
+  simp [gC, hn, sv, Sym.eval]
+
+/-- **A call on the segment from a cut**, the walk's leaf calling `l` with RDI the segment's
+`off` and returning to `B`, the results `res`: from the callee's contract (`post`, `ret` of the
+machine at the call), the machine at `B` under `Q'`, or a stop entry. -/
+theorem seg_call (H : r.Hyp k) {A B : Cut2} {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st1 : MachineState} (hA : r.At k A Q g st)
     (hArs : A.rs = rsFS ++ []) (hAb : A.born = []) (hBrs : B.rs = rsFS ++ [])
     (hBb : B.bounds = bds) (hBal : B.aliases = [])
     (hArsp : A.S.reg .rsp = some (.ptr 0 8)) {S : SState}
-    (hm : Match (A.envAt k g st.data) S st1.data)
-    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call overLabel B.i)) {x v : Nat}
-    (hok : callOk2 [] [(.rax, x)] [] A B 3 S limR climS [] = true)
-    (hcov : (A.dirty ++ limR ++ climS).all (covered [] (exOf [(.rax, x)] []) A B) = true)
-    (hrsp : S.reg .rsp = some (.ptr 0 0)) (hrdi : S.reg .rdi = some (.ptr 1 0))
-    (hrsi : S.reg .rsi = some (.un .trunc .W32 (.var v)))
-    (hx : ghKeys.all (· != x) = true) {sc : SegMem GPow} {X : SegHdrs → Prop}
-    (hS : r.Seg sc X st.data) {c : Nat} (hc : ((g v).setWidth 32).toNat = c)
-    (hQ : ∀ g' d2, Gh r.c r.isXor r.aa r.ab r.ac g' → (∀ j, j ≠ x → g' j = g j) →
-      r.Seg (sc.over c).2 (fun h ↦ OverF sc c x g' h d2) d2 → Q' g' d2) :
+    (hm : Match (A.envAt k g st.data) S st1.data) {l : Label}
+    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l B.i)) {res : List (Reg64 × Nat)}
+    (hok : callOk2 [] res [] A B 3 S limR climS [] = true)
+    (hcov : (A.dirty ++ limR ++ climS).all (covered [] (exOf res []) A B) = true)
+    (hrsp : S.reg .rsp = some (.ptr 0 0)) {off : Nat} (hrdi : S.reg .rdi = some (.ptr 1 off))
+    (hres : ghKeys.all (fun j ↦ res.all (·.2 != j)) = true) {sc : SegMem GPow}
+    {X : SegHdrs → Prop} (hS : r.Seg sc X st.data)
+    {post : MachineData → SegMem GPow}
+    {ret : SegHdrs → MachineData → SegHdrs → MachineData → Prop}
+    (hpown : ∀ m, (post m).seg.own = sc.seg.own)
+    (hsp : ∀ σ h tb m, SegCallPre r.c.rt r.c.S σ r.c.sa h sc r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh
+        tb m → reg m .rdi = r.c.sa + BitVec.ofNat 64 off →
+      Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+        SegCallPost r.c.rt r.c.S σ r.c.sa h sc r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh tb (post m)
+          (fun _ ↦ False) (ret h m) m st.data) ∨ AtStop st) ⟨m, Kraken.Labels.label! l⟩)
+    (hQ : ∀ g' d2, Gh r.c r.isXor r.aa r.ab r.ac g' →
+      (∀ j, res.all (·.2 != j) = true → g' j = g j) →
+      (∀ rg x, res.find? (·.2 == x) = some (rg, x) → g' x = reg d2 rg) →
+      r.Seg (post st1.data) (fun h' ↦ ∃ h0, ret h0 st1.data h' d2) d2 → Q' g' d2) :
     Eventually (step1 Host.exe) (fun st2 ↦ (∃ g', r.At k B Q' g' st2) ∨ AtStop st2) st1 := by
   have P := H.pre
   obtain ⟨hg, hdf, -⟩ := hA.p
@@ -290,65 +307,115 @@ theorem over_call (H : r.Hyp k) {A B : Cut2} {Q Q' : (Nat → BitVec 64) → Mac
       exact inRange_nat (by rw [e8] at h1 ⊢; omega) (by rw [e8] at h2 ⊢; omega))
   have hdf1 : st1.data.df = false := hm.df.trans hdf
   obtain ⟨σ2, h2, tb2, -, hPc, hpost⟩ := Seg.call P hS hr hdf hr1 hdf1 hk1 hw1
-  have hrdi1 : reg st1.data .rdi = r.c.sa := by
+  have hrdi1 : reg st1.data .rdi = r.c.sa + BitVec.ofNat 64 off := by
     show st1.data.regs.get64 .rdi = _
     rw [hm.regs .rdi _ hrdi]
-    show (A.envAt k g st.data).base 1 + BitVec.ofInt 64 0 = _
+    show (A.envAt k g st.data).base 1 + BitVec.ofInt 64 off = _
     rw [b1, hg.sa]
-    exact BitVec.add_zero _
-  have hc1 : u32Arg st1.data .rsi = c := (u32_trunc hm hrsi).trans hc
-  rw [← hrdi1] at hPc
-  have hsp := H.over σ2 h2 sc r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh tb2
-  unfold SpecOrStop at hsp
-  beta_reduce at hsp
-  refine Eventually.bind (hA.callS (Stp := AtStop) (B := B) (σ := []) (res := [(.rax, x)])
+    rfl
+  refine Eventually.bind (hA.callS (Stp := AtStop) (B := B) (σ := []) (res := res)
     (resM := []) (p := 3) (cp := []) (H' := r.OutU) (P' := r.PF Q')
     (Rc := r.Rc (A.envAt k g st.data))
-    (Pc := fun m ↦ SegCallPre r.c.rt r.c.S σ2 (reg m .rdi) h2 sc r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh tb2 m)
-    (Qc := fun m m' ↦ SegCallPost r.c.rt r.c.S σ2 (reg m .rdi) h2 sc r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh
-      tb2 (sc.over (u32Arg m .rsi)).2 (fun _ ↦ False)
-      (fun h' m' ↦ ∃ i ≤ h'.x.over.mask, (h'.x.over.ctrl i).toNat < 0x80 ∧
-        h'.x.over.key i = u32Arg m .rsi ∧ reg m' .rax = bucketAt h'.x.overCtrl i + 8#64 ∧
-        CellAt m'.dmem (reg m' .rax) (sc.over (u32Arg m .rsi)).1) m m')
-    hm hpc hsp hPc rfl hok ?_) ?_
+    (Pc := fun m ↦ SegCallPre r.c.rt r.c.S σ2 r.c.sa h2 sc r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh tb2 m ∧
+      reg m .rdi = r.c.sa + BitVec.ofNat 64 off)
+    (Qc := fun m m' ↦ SegCallPost r.c.rt r.c.S σ2 r.c.sa h2 sc r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh
+      tb2 (post m) (fun _ ↦ False) (ret h2 m) m m')
+    hm hpc (fun m hm' ↦ hsp σ2 h2 tb2 m hm'.1 hm'.2) ⟨hPc, hrdi1⟩ rfl hok ?_) ?_
   · intro st2 hq
-    rw [hc1, hrdi1] at hq
-    obtain ⟨hsv, hdf2, ⟨σ3, h3, tb3, hs3, i, hi, hf, hkey, hrax, hcell⟩, hchg⟩ := hpost hq
-    have hgx : ∀ j, j ≠ x → gC [] [(.rax, x)] [] (A.envAt k g st.data) st2.data j = g j :=
-      fun j hj ↦ gC_keep rfl (by simp [Ne.symm hj])
-    have hg2 : Gh r.c r.isXor r.aa r.ab r.ac (gC [] [(.rax, x)] [] (A.envAt k g st.data) st2.data) := by
-      simp only [ghKeys, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true,
-        bne_iff_ne, ne_eq] at hx
-      obtain ⟨h17, h20, h56, h57, h58, h59, h62⟩ := hx
-      exact ⟨(hgx 17 h17).trans hg.base, (hgx 20 h20).trans hg.sa,
-        (hgx 56 h56).trans hg.aa, (hgx 57 h57).trans hg.ab,
-        (hgx 58 h58).trans hg.ac, (hgx 59 h59).trans hg.tag,
+    obtain ⟨hsv, hdf2, ⟨σ3, h3, tb3, hs3, hret⟩, hchg⟩ := hpost hq
+    have hgx : ∀ j, res.all (·.2 != j) = true →
+        gC [] res [] (A.envAt k g st.data) st2.data j = g j := fun j hj ↦ gC_keep' hj
+    have hg2 : Gh r.c r.isXor r.aa r.ab r.ac (gC [] res [] (A.envAt k g st.data) st2.data) := by
+      simp only [ghKeys, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at hres
+      obtain ⟨h17, h20, h56, h57, h58, h59, h62⟩ := hres
+      exact ⟨(hgx 17 h17).trans hg.base, (hgx 20 h20).trans hg.sa, (hgx 56 h56).trans hg.aa,
+        (hgx 57 h57).trans hg.ab, (hgx 58 h58).trans hg.ac, (hgx 59 h59).trans hg.tag,
         (hgx 62 h62).trans hg.lk⟩
-    have hgxx : gC [] [(.rax, x)] [] (A.envAt k g st.data) st2.data x = reg st2.data .rax := by
-      simp [gC]
+    have hgr : ∀ rg x, res.find? (·.2 == x) = some (rg, x) →
+        gC [] res [] (A.envAt k g st.data) st2.data x = reg st2.data rg := fun rg x h ↦ by
+      simp only [gC, h]
     refine ⟨⟨rc_frame hA hAb (mapped_fs P hArs hA) fun a hne ↦ ?_, fun a h ↦ h.1,
       fun q b n hb i hi ↦ Rc.apart hb hi, hsv.2, fun rg hrg ↦ hsv.1 rg hrg⟩,
       (fun _ h ↦ by cases h), fresh2_none (by rw [hBrs]; decide), no_al hBal,
-      bounds_of P hBrs hBb hg2, fun a ha ↦ ?_, hg2, hdf2, hQ _ _ hg2 hgx ?_⟩
+      bounds_of P hBrs hBb hg2, fun a ha ↦ ?_, hg2, hdf2, hQ _ _ hg2 hgx hgr ?_⟩
     · rcases hchg a hne with h | h | h
-      · obtain ⟨-, -, hnw⟩ := frame_bounds P
-        have hnwS : NoWrap r.c.sa 272 := P.on.held.disj.1 _ List.mem_cons_self
+      · have hnwS : NoWrap r.c.sa 272 := P.on.held.disj.1 _ List.mem_cons_self
         have hS' := (ProverX64V3Clmul.Runtime.inRange_iff hnwS).1 h
         exact .inl (inLim_of (by rw [regions_gh (k := k) hArs hg]; rfl) (by omega) (by omega))
       · exact .inr (.inl h)
       · exact .inr (.inr h)
     · rcases ha with ha | ha
-      · exact .inl (covered_all (gC_gok [] [(.rax, x)] [] _ _) hcov ha)
+      · exact .inl (covered_all (gC_gok [] res [] _ _) hcov ha)
       · exact .inr (.inl ha)
-    · refine ⟨?_, σ3, h3, tb3, hs3, ⟨i, hi, hf, hkey, ?_⟩, ?_⟩
-      · obtain ⟨-, hown, -⟩ := ProverX64V3Clmul.Execute.SegWalk.ReadK.over_fields sc c
-        rw [hown]
-        exact hS.1
-      · rw [hgxx, hrax]
-      · rw [hgxx]
-        exact hcell
+    · exact ⟨(hpown _).trans hS.1, σ3, h3, tb3, hs3, h2, hret⟩
   · intro st2 h
     exact .done _ (h.imp (fun h ↦ ⟨_, h⟩) id)
+
+
+/-- **A call of `over` from a cut** (RDI the segment, ESI the cell `c` the ghost `v` holds,
+RAX the result ghost `x`): the machine at `B` on its segment as `over c`'s, the bucket of `c`
+at the ghost `x`, or a stop entry. -/
+theorem over_call (H : r.Hyp k) {A B : Cut2} {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st st1 : MachineState} (hA : r.At k A Q g st)
+    (hArs : A.rs = rsFS ++ []) (hAb : A.born = []) (hBrs : B.rs = rsFS ++ [])
+    (hBb : B.bounds = bds) (hBal : B.aliases = [])
+    (hArsp : A.S.reg .rsp = some (.ptr 0 8)) {S : SState}
+    (hm : Match (A.envAt k g st.data) S st1.data)
+    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call overLabel B.i)) {x v : Nat}
+    (hok : callOk2 [] [(.rax, x)] [] A B 3 S limR climS [] = true)
+    (hcov : (A.dirty ++ limR ++ climS).all (covered [] (exOf [(.rax, x)] []) A B) = true)
+    (hrsp : S.reg .rsp = some (.ptr 0 0)) (hrdi : S.reg .rdi = some (.ptr 1 0))
+    (hrsi : S.reg .rsi = some (.un .trunc .W32 (.var v)))
+    (hx : ghKeys.all (fun j ↦ [((.rax : Reg64), x)].all (·.2 != j)) = true) {sc : SegMem GPow}
+    {X : SegHdrs → Prop} (hS : r.Seg sc X st.data) {c : Nat} (hc : ((g v).setWidth 32).toNat = c)
+    (hQ : ∀ g' d2, Gh r.c r.isXor r.aa r.ab r.ac g' → (∀ j, j ≠ x → g' j = g j) →
+      r.Seg (sc.over c).2 (fun h ↦ OverF sc c x g' h d2) d2 → Q' g' d2) :
+    Eventually (step1 Host.exe) (fun st2 ↦ (∃ g', r.At k B Q' g' st2) ∨ AtStop st2) st1 := by
+  have hc1 : u32Arg st1.data .rsi = c := (u32_trunc hm hrsi).trans hc
+  refine seg_call H hA hArs hAb hBrs hBb hBal hArsp hm hpc hok hcov hrsp (off := 0) hrdi hx hS
+    (post := fun m ↦ (sc.over (u32Arg m .rsi)).2)
+    (ret := fun _ m h' m' ↦ ∃ i ≤ h'.x.over.mask, (h'.x.over.ctrl i).toNat < 0x80 ∧
+      h'.x.over.key i = u32Arg m .rsi ∧ reg m' .rax = bucketAt h'.x.overCtrl i + 8#64 ∧
+      CellAt m'.dmem (reg m' .rax) (sc.over (u32Arg m .rsi)).1)
+    (fun m ↦ (ProverX64V3Clmul.Execute.SegWalk.ReadK.over_fields sc _).2.1)
+    (fun σ h tb m hPc hrdi' ↦ by
+      have e : reg m .rdi = r.c.sa := by
+        rw [hrdi', show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
+      have hsp := H.over σ h sc r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh tb m
+      beta_reduce at hsp
+      rw [e] at hsp
+      exact hsp hPc)
+    fun g' d2 hg' hkeep hres hS' ↦ hQ g' d2 hg' (fun j hj ↦ hkeep j (by simp [Ne.symm hj])) ?_
+  have hx' : g' x = reg d2 .rax := hres .rax x (by simp)
+  rw [hc1] at hS'
+  obtain ⟨hown, σ3, h3, tb3, hs3, -, i, hi, hf, hkey, hrax, hcell⟩ := hS'
+  exact ⟨hown, σ3, h3, tb3, hs3, ⟨i, hi, hf, hkey, by rw [hx', hrax]⟩,
+    by rw [hx']; exact hcell⟩
+
+/-- **The pending counts' `grow_one` from a cut** (RDI the segment's `48`): the machine at `B`
+on its segment as before, in tables whose pending counts have room, or a stop entry. -/
+theorem grow_call (H : r.Hyp k) {A B : Cut2} {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st st1 : MachineState} (hA : r.At k A Q g st)
+    (hArs : A.rs = rsFS ++ []) (hAb : A.born = []) (hBrs : B.rs = rsFS ++ [])
+    (hBb : B.bounds = bds) (hBal : B.aliases = [])
+    (hArsp : A.S.reg .rsp = some (.ptr 0 8)) {S : SState}
+    (hm : Match (A.envAt k g st.data) S st1.data)
+    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call pendGrowLabel B.i))
+    (hok : callOk2 [] [] [] A B 3 S limR climS [] = true)
+    (hcov : (A.dirty ++ limR ++ climS).all (covered [] (exOf [] []) A B) = true)
+    (hrsp : S.reg .rsp = some (.ptr 0 0)) (hrdi : S.reg .rdi = some (.ptr 1 48))
+    {sc : SegMem GPow} {X : SegHdrs → Prop} (hS : r.Seg sc X st.data)
+    (hQ : ∀ g' d2, Gh r.c r.isXor r.aa r.ab r.ac g' → (∀ j, g' j = g j) →
+      r.Seg sc (fun h ↦ sc.seg.pending.size < h.x.pending.cap.toNat) d2 → Q' g' d2) :
+    Eventually (step1 Host.exe) (fun st2 ↦ (∃ g', r.At k B Q' g' st2) ∨ AtStop st2) st1 :=
+  seg_call H hA hArs hAb hBrs hBb hBal hArsp hm hpc hok hcov hrsp (off := 48) hrdi (by decide) hS
+    (post := fun _ ↦ sc) (ret := fun h0 _ h' _ ↦ GrownVec .pending h0 sc.seg h')
+    (fun _ ↦ rfl)
+    (fun σ h tb m hPc hrdi' ↦ growVec_seg .pending H.grow σ r.c.sa h sc r.c.pg r.c.pgt r.c.ga r.c.n
+      r.c.gh tb m ⟨hPc, hrdi'⟩)
+    fun g' d2 hg' hkeep _ hS' ↦ hQ g' d2 hg' (fun j ↦ hkeep j rfl) (by
+      obtain ⟨hown, σ3, h3, tb3, hs3, h0, y, rfl, -, hlt⟩ := hS'
+      exact ⟨hown, σ3, _, tb3, hs3, by simpa [SegVec.setHdr, SegVec.len] using hlt⟩)
 
 end RC
 
