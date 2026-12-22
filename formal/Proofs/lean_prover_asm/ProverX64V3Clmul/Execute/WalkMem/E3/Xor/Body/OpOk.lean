@@ -108,13 +108,13 @@ theorem opOk_xorMul_of {K : MemWalkKit} {rt : Runtime} {S : Nat} (hB : BackOk K 
     hS hbaby
 
 /-- **`Xor`'s and `Mul`'s handler meets `OpOk 0` and `OpOk 1`** with the back-solve's tests
-proved (`testsOk`): from `Mul`'s quotient (`QuotOk`) and its put (`QPutOk`), the result's put's
-cell (`XPutOk`) and the row's new chunk (`NewChunkXOk`). -/
+proved (`testsOk`): from `Mul`'s quotient (`QuotOk`) and its put (`QPutOk`), and the row's new
+chunk (`NewChunkXOk`). -/
 theorem opOk_xorMul_of_pieces {K : MemWalkKit} {rt : Runtime} {S : Nat} (hQ : QuotOk K rt S)
-    (hQP : QPutOk K rt S) (hX : XPutOk K rt S) (hnc : NewChunkXOk K rt S) (hg : MemGrowSpec rt S)
-    (hgo : ReadsGrowOneSpec rt S) (hS : ExecErrorNewSpec rt S) (hbaby : BabyBlocksPos) :
-    OpOk K rt S 0 ∧ OpOk K rt S 1 :=
-  opOk_xorMul_of (backOk_of_pieces testsOk (solveOk_of_pieces hQ hQP)) hX hnc hg hgo hS hbaby
+    (hQP : QPutOk K rt S) (hnc : NewChunkXOk K rt S) (hg : MemGrowSpec rt S)
+    (hC : MemConflictSpec rt S) (hSp : MemSpreadSpec rt S) (hgo : ReadsGrowOneSpec rt S)
+    (hS : ExecErrorNewSpec rt S) (hbaby : BabyBlocksPos) : OpOk K rt S 0 ∧ OpOk K rt S 1 :=
+  opOk_xorMul_of (backOk_of_pieces testsOk (solveOk_of_pieces hQ hQP)) hnc hg hC hSp hgo hS hbaby
 
 end
 
