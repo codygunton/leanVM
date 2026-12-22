@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegRun.Worker.Cuts
+public import ProverX64V3Clmul.Execute.SegRun.Worker.RetainSyms
+public meta import ProverX64V3Clmul.Execute.SegRun.Worker.RetainSyms
 public meta import ProverX64V3Clmul.Execute.SegRun.Worker.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteRunClosure0
 public import Elf.X64.Sym.WalkCmd
@@ -485,6 +487,109 @@ theorem ok_retainB :
       loopEdge groupB bucketB wGroupB.S1 && loopEdge bucketB headB wBucketB.S1 &&
       loopEdge bucketB eraseB wBucketB.S2 && loopEdge eraseB delB wEraseB.S0 &&
       loopEdge delB mirB wDelB.S0 && loopEdge mirB headB wMirB.S1 = true := by
+  heavy_decide
+
+/-! ### The `retain` loops' ghosts
+
+Each edge's ghosts (`σOf`) are its `σ` list's changes (`SigIs`): every other ghost it maps to
+itself. The values are `Worker.RetainSyms`'. -/
+
+/-- **`σ` changes exactly the ghosts `ch` gives**, to their values: every other entry of `σ` maps a
+ghost to itself. -/
+@[expose] def SigIs (σ ch : List (Nat × Sym)) : Bool :=
+  σ.all (fun p ↦ p.2 == .var p.1 || ch.contains p) && ch.all fun q ↦ σ.lookup q.1 == some q.2
+
+/-- The next group's pointer (ghost 75) and its buckets' base (76): `+ 16`, `- 640`. -/
+@[expose] def nextPtrS : Sym := .bin .add .W64 (.lit 16) (.var 75)
+@[expose] def nextBaseS : Sym := .bin .add .W64 (.lit 18446744073709550976) (.var 76)
+
+/-- A bucket's window (ghost 80): 40 bytes below its end `base - 40 j` (`bucketEnd`). -/
+@[expose] def bucketWinS (base x : Sym) : Sym :=
+  .bin .add .W64 (.bin .add .W64 base (.bin .mul .W64 (step79S x) (.lit 8)))
+    (.lit 18446744073709551576)
+
+/-- A bucket's end from ghosts 76 and 79 (`bucketEnd 76 79`). -/
+@[expose] def bendS : Sym := .bin .add .W64 (.var 76) (.bin .mul .W64 (.var 79) (.lit 8))
+
+/-- The seed's key (`u32`) and page (`key >> 16`). -/
+@[expose] def keyS : Sym := .load 16 0 4
+@[expose] def pageS : Sym := .bin .shr .W32 keyS (.lit 16)
+
+/-- A cell's offset in its page: `(key & 0xFFFF) << 5`. -/
+@[expose] def offS : Sym := .bin .shl .W32 (.un (.zext .W16) .W32 (.var 81)) (.lit 5)
+
+@[expose] def σG0A : List (Nat × Sym) :=
+  [(70, .var 64), (71, .var 63), (72, .var 64), (73, .load 15 16 8),
+    (75, .bin .add .W64 (.var 61) (.lit 16)), (76, .var 61), (77, notGrpS 16), (74, .load 15 8 8)]
+@[expose] def σG0B : List (Nat × Sym) :=
+  [(70, .var 64), (71, .var 63), (72, .var 64), (75, .bin .add .W64 (.var 61) (.lit 16)),
+    (76, .var 61), (77, notGrpS 16)]
+@[expose] def σHB : List (Nat × Sym) :=
+  [(79, step79S (.var 77)), (80, bucketWinS (.var 76) (.var 77))]
+@[expose] def σHG : List (Nat × Sym) := [(78, .var 75)]
+@[expose] def σGG : List (Nat × Sym) :=
+  [(75, nextPtrS), (76, nextBaseS), (77, mergeGrpS 16), (78, nextPtrS)]
+@[expose] def σGB : List (Nat × Sym) :=
+  [(79, step79S (mergeGrpS 16)), (75, nextPtrS), (76, nextBaseS), (77, mergeGrpS 16),
+    (80, bucketWinS nextBaseS (mergeGrpS 16))]
+@[expose] def σBH : List (Nat × Sym) :=
+  [(72, .bin .sub .W64 (.var 72) (.lit 1)), (77, blsrS (.var 77))]
+@[expose] def σBS : List (Nat × Sym) :=
+  [(81, keyS), (82, pageS), (83, .bin .add .W64 (.var 74) (.bin .mul .W64 pageS (.lit 8)))]
+@[expose] def σSC : List (Nat × Sym) :=
+  [(84, bendS), (85, .load 16 0 8), (86, offS),
+    (87, .bin .add .W64 bendS (.lit 18446744073709551584)),
+    (90, .bin .add .W64 (.load 16 0 8) offS)]
+/-- To `erase`'s group loads from the bucket's end `e`. -/
+@[expose] def σE (e : Sym) : List (Nat × Sym) :=
+  [(88, idxS e), (89, beforeS e), (94, .bin .add .W64 (.var 61) (beforeS e)),
+    (95, .bin .add .W64 (.var 61) (idxS e))]
+@[expose] def σED : List (Nat × Sym) :=
+  [(92, ctrlS 16 17), (93, growS 16 17 (.var 71)), (96, .bin .add .W64 (.var 61) (.var 88))]
+@[expose] def σDM : List (Nat × Sym) :=
+  [(97, .bin .add .W64 (.bin .add .W64 (.var 61) (.var 89)) (.lit 16))]
+@[expose] def σMH : List (Nat × Sym) :=
+  [(70, .bin .sub .W64 (.var 70) (.lit 1)), (71, .var 93), (72, .bin .sub .W64 (.var 72) (.lit 1)),
+    (77, blsrS (.var 77))]
+
+/-- **The `retain` loops' ghosts**, edge by edge. -/
+theorem ok_retainσ :
+    (SigIs (σOf group0 headA wGroup0.S1) σG0A && SigIs (σOf group0 headB wGroup0.S0) σG0B &&
+      SigIs (σOf headA bucketA wHeadA.S0) σHB && SigIs (σOf headA groupA wHeadA.S1) σHG &&
+      SigIs (σOf groupA groupA wGroupA.S0) σGG && SigIs (σOf groupA bucketA wGroupA.S1) σGB &&
+      SigIs (σOf bucketA headA wBucketA.S1) σBH && SigIs (σOf bucketA slotA wBucketA.S3) σBS &&
+      SigIs (σOf slotA copyA wSlotA.S0) σSC && SigIs (σOf copyA eraseA wCopyA.S0) (σE (.var 84)) &&
+      SigIs (σOf eraseA delA wEraseA.S0) σED && SigIs (σOf delA mirA wDelA.S0) σDM &&
+      SigIs (σOf mirA headA wMirA.S1) σMH &&
+      SigIs (σOf headB bucketB wHeadB.S1) σHB && SigIs (σOf headB groupB wHeadB.S0) σHG &&
+      SigIs (σOf groupB groupB wGroupB.S0) σGG && SigIs (σOf groupB bucketB wGroupB.S1) σGB &&
+      SigIs (σOf bucketB headB wBucketB.S1) σBH && SigIs (σOf bucketB eraseB wBucketB.S2) (σE bendS) &&
+      SigIs (σOf eraseB delB wEraseB.S0) σED && SigIs (σOf delB mirB wDelB.S0) σDM &&
+      SigIs (σOf mirB headB wMirB.S1) σMH) = true := by
+  heavy_decide
+
+/-- **The `retain` loops' leaves' writes**: the frame's; `copyA`'s the cell (region 17), the
+control byte's stores the byte (region 16). -/
+theorem ok_retainLeaves :
+    (writesWithin wGroup0.S0 lim0 && writesWithin wGroup0.S1 lim0 &&
+      writesWithin wHeadA.S0 lim0 && writesWithin wHeadA.S1 lim0 &&
+      writesWithin wGroupA.S0 lim0 && writesWithin wGroupA.S1 lim0 &&
+      writesWithin wBucketA.S1 lim0 && writesWithin wBucketA.S3 lim0 &&
+      writesWithin wSlotA.S0 lim0 && writesWithin wCopyA.S0 [(17, 0, 32)] &&
+      writesWithin wEraseA.S0 lim0 && writesWithin wDelA.S0 [(16, 0, 1)] &&
+      writesWithin wMirA.S1 [(16, 0, 1)] &&
+      writesWithin wHeadB.S0 lim0 && writesWithin wHeadB.S1 lim0 &&
+      writesWithin wGroupB.S0 lim0 && writesWithin wGroupB.S1 lim0 &&
+      writesWithin wBucketB.S1 lim0 && writesWithin wBucketB.S2 lim0 &&
+      writesWithin wEraseB.S0 lim0 && writesWithin wDelB.S0 [(16, 0, 1)] &&
+      writesWithin wMirB.S1 [(16, 0, 1)]) = true ∧
+    wCopyA.S0.mem = [⟨17, 24, 8, .load 16 24 8⟩, ⟨17, 16, 8, .load 16 16 8⟩,
+      ⟨17, 8, 8, .load 16 8 8⟩, ⟨17, 0, 8, .load 16 0 8⟩] ∧
+    wDelA.S0.mem = [⟨16, 0, 1, .un .trunc .W8 (.var 92)⟩] ∧
+    wMirA.S1.mem = [⟨16, 0, 1, .un .trunc .W8 (.var 92)⟩] ∧
+    wDelB.S0.mem = [⟨16, 0, 1, .un .trunc .W8 (.var 92)⟩] ∧
+    wMirB.S1.mem = [⟨16, 0, 1, .un .trunc .W8 (.var 92)⟩] ∧
+    wBucketA.S2.reg .rsp = some (.ptr 0 8) := by
   heavy_decide
 
 /-- **The edges into the head**: from the entry when `lo < hi`, from the last cut when `c + 1 < hi`;
