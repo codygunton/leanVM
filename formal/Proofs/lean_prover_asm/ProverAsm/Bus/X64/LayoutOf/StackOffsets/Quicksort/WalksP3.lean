@@ -119,6 +119,13 @@ theorem argsR4Cp2 :
     CpyArgs wR4.S1 (.var 22) (mul8 (add64 (.var 32) (.un (.zext .W8) .W32 (.var 55)))) := by
   decide +kernel
 
+theorem argsF2Cp2 :
+    CpyArgs wF2.S0 (.var 22) (mul8 (add64 (.var 32) (.un (.zext .W8) .W32 (.var 55)))) := by
+  decide +kernel
+
+theorem argsEpCp2 : CpyArgs wEp.S0 (.var 22) (mul8 (add64 (.var 32) (.lit 1))) := by
+  decide +kernel
+
 /-! ## The leaves' writes: the frame and the regions each writes, and each store's word -/
 
 theorem wrEq0 : writesWithin wEq0.S0 [(0, 0, 128)] = true ∧
@@ -165,7 +172,8 @@ theorem wrF1 : writesWithin wF1.S0 [(0, 0, 128)] = true ∧
 
 theorem wrF2 : writesWithin wF2.S0 [(0, 0, 128), (9, 0, 8)] = true ∧
     writesWithin wF2.S1 [(0, 0, 128), (9, 0, 8)] = true ∧
-    writesWithin wF2.S2 [(0, 0, 128), (9, 0, 8)] = true := by
+    writesWithin wF2.S2 [(0, 0, 128), (9, 0, 8)] = true ∧ WritesW wF2.S0 9 0 (.var 35) ∧
+    WritesW wF2.S1 9 0 (.var 35) ∧ WritesW wF2.S2 9 0 (.var 35) := by
   decide +kernel
 
 theorem wrEp : writesWithin wEp.S0 [(0, 0, 128), (6, 0, 8)] = true ∧
@@ -173,7 +181,8 @@ theorem wrEp : writesWithin wEp.S0 [(0, 0, 128), (6, 0, 8)] = true ∧
     writesWithin wEp.S2 [(0, 0, 128), (6, 0, 8)] = true ∧
     writesWithin wEp.S3 [(0, 0, 128), (6, 0, 8)] = true ∧
     writesWithin wEp.S4 [(0, 0, 128), (6, 0, 8)] = true ∧
-    writesWithin wEp.S5 [(0, 0, 128), (6, 0, 8)] = true := by
+    writesWithin wEp.S5 [(0, 0, 128), (6, 0, 8)] = true ∧ WritesW wEp.S0 6 0 (.load 5 0 8) ∧
+    WritesW wEp.S3 6 0 (.load 5 0 8) ∧ WritesW wEp.S5 6 0 (.load 5 0 8) := by
   decide +kernel
 
 end
