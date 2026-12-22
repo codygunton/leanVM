@@ -48,6 +48,13 @@ block's, at the entry. -/
 def FreshB (σ0 : RtState) (h0 : VecHdr) (m0 : MachineData) (p : BitVec 64) : Prop :=
   σ0.own p ∨ (m0.dmem.get? p).isNone ∨ InRegions (h0.block 8) p
 
+/-- The bytes the run keeps track of: the pushes and the return address, the table's header and
+`used`, the table's block and the pages. -/
+def Tracked (m0 : MachineData) (h : VecHdr) (ps : List (BitVec 64)) (q : BitVec 64) : Prop :=
+  InRange (rspOf m0 - 40#64) 48 q ∨ InRange (reg m0 .rdi) 24 q ∨
+    InRange (reg m0 .rdi + 736#64) 8 q ∨ InRegions (h.block 8) q ∨
+    ∃ i, ∃ hi : i < ps.length, InRange ps[i] pageBytes q
+
 /-- The pushed registers: their offsets in the frame from its base, `stackBelow m0 growFrame`. -/
 def saved : List (Nat × Reg64) := [(8, .rbx), (16, .r12), (24, .r13), (32, .r14), (40, .r15)]
 
@@ -66,6 +73,7 @@ structure Carry (rt : Runtime) (S : Nat) (σ0 : RtState) (h0 : VecHdr) (len0 : N
   cap : 8 * h.cap.toNat < 2 ^ 63
   live : BlocksLive σ d.dmem (h.block 8)
   old : BytesAt d.dmem h.ptr (NativeRustcX64.bytesOf m0.dmem h0.ptr (8 * len0))
+  nle : n ≤ ps.length
   ents : ∀ i (hi : i < ps.length), i < n →
     WordAt d.dmem (h.ptr + BitVec.ofNat 64 (8 * (len0 + i))) 8 ps[i].toNat
   pages : ∀ i (hi : i < ps.length),
@@ -73,6 +81,7 @@ structure Carry (rt : Runtime) (S : Nat) (σ0 : RtState) (h0 : VecHdr) (len0 : N
   liveIff : ∀ b, b ∈ σ.live ↔
     (b ∈ σ0.live ∧ b ∉ h0.block 8) ∨ b ∈ h.block 8 ∨ b ∈ ps.map (·, pageBytes)
   fresh : ∀ b ∈ σ.live, b ∉ σ0.live → ∀ i < b.2, FreshB σ0 h0 m0 (b.1 + BitVec.ofNat 64 i)
+  pagesFresh : ∀ i (hi : i < ps.length), ∀ j < pageBytes, FreshB σ0 h0 m0 (ps[i] + BitVec.ofNat 64 j)
   memOwn : NotOwned σ [(reg m0 .rdi, memBytes)]
   memLive : ∀ b ∈ σ.live, Apart b.1 b.2 (reg m0 .rdi) memBytes
   blockStack : ∀ b ∈ h.block 8, Apart b.1 b.2 (rspOf m0 - BitVec.ofNat 64 (S + growFrame))
@@ -321,10 +330,12 @@ theorem carry_entry (h : GrowPre rt S σ0 h0 len0 m0) {Sy : SState} {d : Machine
       live := fun b hb ↦ ⟨(h.live b hb).1, fun i hi ↦ hm.kept_ro hwf _ ((h.live b hb).2.1 i hi),
         (h.live b hb).2.2⟩
       old := ?_
+      nle := le_refl 0
       ents := fun i hi ↦ absurd hi (Nat.not_lt_zero _)
       pages := fun i hi ↦ absurd hi (Nat.not_lt_zero _)
       liveIff := fun b ↦ ⟨fun hb ↦ ?_, fun hb ↦ ?_⟩
       fresh := fun b hb hb' ↦ absurd hb hb'
+      pagesFresh := fun i hi ↦ absurd hi (Nat.not_lt_zero _)
       memOwn := h.memOwn
       memLive := h.memLive
       blockStack := h.blockStack }
@@ -449,6 +460,272 @@ theorem entry_step (hp : Placed code k) (h : GrowPre rt S σ0 h0 len0 m0) :
       (hm.df.trans h.df)⟩)
     simp only [decide_eq_false_iff_not] at hc
     simp only [pagesTo, hc, ↓reduceIte, Nat.add_zero]
+
+/-! ## The calls' stack -/
+
+/-- The entry's stack is data memory. -/
+theorem GrowPre.stack_mapped (h : GrowPre rt S σ0 h0 len0 m0) {p : BitVec 64}
+    (hp : scratchRet m0 (S + growFrame) p) : (m0.dmem.get? p).isSome := by
+  unfold scratchRet InRange at hp
+  have := h.rt.1.2.2 _ hp
+  rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at this
+
+/-- What the run gave the runtime is off the entry's stack. -/
+theorem GrowPre.gg_off (h : GrowPre rt S σ0 h0 len0 m0) {p : BitVec 64} (hg : Gg σ0 h0 m0 p) :
+    ¬ scratchRet m0 (S + growFrame) p := fun hp ↦ by
+  have hT := h.T
+  have htop := h.top
+  rcases hg with hg | ⟨b, hb, hg⟩ | hg | hg
+  · have hms := h.memStack
+    have hmnw := h.memNoWrap
+    unfold Apart at hms
+    unfold NoWrap at hmnw
+    rw [toNat_sub_of_le hT] at hms
+    rw [inRange_iff (by unfold memBytes at hmnw; omega)] at hg
+    rw [scratchRet_iff hT htop] at hp
+    unfold memBytes at *
+    omega
+  · have hbs := h.blockStack b hb
+    have hnw := (h.live b hb).2.2
+    unfold Apart at hbs
+    unfold NoWrap at hnw
+    rw [toNat_sub_of_le hT] at hbs
+    rw [inRange_iff hnw] at hg
+    rw [scratchRet_iff hT htop] at hp
+    omega
+  · exact h.rt.2.2.2.1 p hp hg
+  · exact not_isNone_of_isSome (h.stack_mapped hp) hg
+
+/-- The calls' stack, `S` bytes below the frame and the return slot, is in the entry's. -/
+theorem GrowPre.scratchRet_sub (h : GrowPre rt S σ0 h0 len0 m0) {d : MachineData}
+    (hr : rspOf d = stackBelow m0 growFrame) {p : BitVec 64} (hp : scratchRet d S p) :
+    scratchRet m0 (S + growFrame) p := by
+  have hT := h.T'
+  have htop := h.top
+  have hfr := h.frame
+  rw [← hr] at hfr
+  rw [scratchRet_iff (by omega) (by omega)] at hp
+  rw [scratchRet_iff h.T htop]
+  unfold growFrame
+  omega
+
+/-- **The runtime's precondition at a call**, RSP at the frame's base, after a run that gave the
+runtime only `Gg`. -/
+theorem GrowPre.rtPre (h : GrowPre rt S σ0 h0 len0 m0) {σ : RtState} {W : BitVec 64 → Prop}
+    {d : MachineData} (hf : Frame rt σ0 σ W (Gg σ0 h0 m0) m0 d)
+    (hr : rspOf d = stackBelow m0 growFrame) : RtPre rt S σ d := by
+  have hT := h.T'
+  have htop := h.top
+  have hfr := h.frame
+  have hr' : (rspOf d).toNat = (rspOf m0).toNat - 48 := by rw [hr, hfr]
+  refine ⟨⟨by omega, by omega, fun i hi ↦ hf.1 _ ?_⟩, hf.2.1, hf.2.2.1, fun p hp ho ↦ ?_,
+    hf.2.2.2.2.2, fun l hl i hi hp ↦ h.rt.2.2.2.2.2 l hl i hi (h.scratchRet_sub hr hp)⟩
+  · have := h.rt.1.2.2 i (by unfold growFrame; omega)
+    rwa [show rspOf m0 - BitVec.ofNat 64 (S + growFrame) + BitVec.ofNat 64 i =
+      rspOf d - BitVec.ofNat 64 S + BitVec.ofNat 64 i from BitVec.eq_of_toNat_eq (by
+        rw [toNat_add_of_lt (by rw [toNat_sub_of_le h.T]; unfold growFrame; omega),
+          toNat_add_of_lt (by rw [toNat_sub_of_le (by omega)]; omega), toNat_sub_of_le h.T,
+          toNat_sub_of_le (by omega), hr']
+        unfold growFrame
+        omega)] at this
+  · have hp0 := h.scratchRet_sub hr hp
+    rcases hf.2.2.2.2.1 p ho with h' | h' | h'
+    · exact h.rt.2.2.2.1 p hp0 h'
+    · exact not_isNone_of_isSome (h.stack_mapped hp0) h'
+    · exact h.gg_off h' hp0
+
+/-! ## Memory the run keeps -/
+
+omit [Host] in
+/-- A byte of a table's block. -/
+theorem inBlock {hv : VecHdr} (hc : hv.cap ≠ 0) (hcap : 8 * hv.cap.toNat < 2 ^ 63) {j : Nat}
+    (hj : j < 8 * hv.cap.toNat) : InRegions (hv.block 8) (hv.ptr + BitVec.ofNat 64 j) :=
+  ⟨(hv.ptr, 8 * hv.cap.toNat), by simp only [VecHdr.block, hc, ↓reduceIte, List.mem_singleton],
+    ProverX64V3Clmul.Runtime.inRange_add (n := 8 * hv.cap.toNat) (by omega) hj⟩
+
+/-- **The run's state, memory changed only off what it tracks**: the live blocks kept, and pages
+added at the end of `ps`, each live and zeroed; what the run's state says of the live blocks given
+for the new runtime state. -/
+theorem Carry.extend (h : GrowPre rt S σ0 h0 len0 m0) {n : Nat} {σ σ' : RtState} {hv : VecHdr}
+    {ps ps' : List (BitVec 64)} {d1 d2 : MachineData} (c : Carry rt S σ0 h0 len0 m0 n σ hv ps d1)
+    (fr : Frame rt σ0 σ' (Ww S σ0 h0 m0) (Gg σ0 h0 m0) m0 d2) (hk : Kept d1.dmem d2.dmem)
+    (hag : ∀ q, Tracked m0 hv ps q → d2.dmem.get? q = d1.dmem.get? q)
+    (hps : ∀ i (hi : i < ps.length), ∃ hi' : i < ps'.length, ps'[i] = ps[i])
+    (hlen : ps.length ≤ ps'.length)
+    (hnew : ∀ i (hi : i < ps'.length), ps.length ≤ i →
+      (ps'[i], pageBytes) ∈ σ'.live ∧ BytesAt d2.dmem ps'[i] (List.replicate pageBytes 0))
+    (hlive : ∀ b ∈ σ.live, b ∈ σ'.live)
+    (hliveIff : ∀ b, b ∈ σ'.live ↔
+      (b ∈ σ0.live ∧ b ∉ h0.block 8) ∨ b ∈ hv.block 8 ∨ b ∈ ps'.map (·, pageBytes))
+    (hfresh : ∀ b ∈ σ'.live, b ∉ σ0.live → ∀ i < b.2, FreshB σ0 h0 m0 (b.1 + BitVec.ofNat 64 i))
+    (hpf : ∀ i (hi : i < ps'.length), ps.length ≤ i → ∀ j < pageBytes,
+      FreshB σ0 h0 m0 (ps'[i] + BitVec.ofNat 64 j))
+    (hown : NotOwned σ' [(reg m0 .rdi, memBytes)])
+    (hmemLive : ∀ b ∈ σ'.live, Apart b.1 b.2 (reg m0 .rdi) memBytes) :
+    Carry rt S σ0 h0 len0 m0 n σ' hv ps' d2 := by
+  have hT := h.T'
+  have htop := h.top
+  have hmnw := h.memNoWrap
+  unfold NoWrap memBytes at hmnw
+  have hag' : ∀ a (len : Nat) (v : Nat), (∀ i < len, Tracked m0 hv ps (a + BitVec.ofNat 64 i)) →
+      WordAt d1.dmem a len v → WordAt d2.dmem a len v := fun a len v ht hw ↦
+    WordAt.of_agree hw fun i hi ↦ hag _ (ht i hi)
+  have hmem : ∀ o, o + 8 ≤ 24 → ∀ i < 8, Tracked m0 hv ps (reg m0 .rdi + BitVec.ofNat 64 o + BitVec.ofNat 64 i) :=
+    fun o ho i hi ↦ .inr (.inl (by
+      rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+      exact ProverX64V3Clmul.Runtime.inRange_add (by omega) (by omega)))
+  refine
+    { fr := fr
+      saves := fun x hx ↦ hag' _ _ _ (fun i hi ↦ .inl ?_) (c.saves x hx)
+      ret := fun j hj ↦ (hag _ (.inl ?_)).trans (c.ret j hj)
+      used := hag' _ _ _ (fun i hi ↦ .inr (.inr (.inl
+        (ProverX64V3Clmul.Runtime.inRange_add (by omega) hi)))) c.used
+      hdr := ⟨hag' _ _ _ (fun i hi ↦ .inr (.inl
+          (ProverX64V3Clmul.Runtime.inRange_add (by omega) (by omega)))) c.hdr.1,
+        hag' _ _ _ (hmem 8 (by decide)) c.hdr.2⟩
+      lenW := hag' _ _ _ (hmem 16 (by decide)) c.lenW
+      le := c.le
+      cap := c.cap
+      live := fun b hb ↦ ⟨hlive b (c.live b hb).1, fun i hi ↦ hk _ ((c.live b hb).2.1 i hi),
+        (c.live b hb).2.2⟩
+      old := fun i hi ↦ ?_
+      nle := le_trans c.nle hlen
+      ents := fun i hi' hn ↦ ?_
+      pages := fun i hi' ↦ ?_
+      liveIff := hliveIff
+      fresh := hfresh
+      pagesFresh := fun i hi' j hj ↦ ?_
+      memOwn := hown
+      memLive := hmemLive
+      blockStack := c.blockStack }
+  · have hfr := h.frame
+    simp only [saved, List.mem_cons, List.not_mem_nil, or_false] at hx
+    rw [inRange_iff (by rw [toNat_sub_of_le (by omega)]; omega), toNat_sub_of_le (by omega),
+      BitVec.add_assoc, ← BitVec.ofNat_add,
+      toNat_add_of_lt (by rw [hfr]; rcases hx with rfl | rfl | rfl | rfl | rfl <;> dsimp only <;> omega),
+      hfr]
+    rcases hx with rfl | rfl | rfl | rfl | rfl <;> dsimp only <;> omega
+  · rw [inRange_iff (by rw [toNat_sub_of_le (by omega)]; omega), toNat_sub_of_le (by omega),
+      toNat_add_of_lt (by omega)]
+    omega
+  · simp only [NativeRustcX64.bytesOf, List.length_map, List.length_range] at hi
+    have hc : hv.cap ≠ 0 := fun hc ↦ by have := c.le; rw [hc] at this; simp at this; omega
+    rw [hag _ (.inr (.inr (.inr (.inl (inBlock hc c.cap (by have := c.le; omega))))))]
+    exact c.old i (by simpa [NativeRustcX64.bytesOf] using hi)
+  · have hn' : n ≤ ps.length := c.nle
+    obtain ⟨hi, he⟩ : ∃ hi : i < ps.length, ps'[i] = ps[i] := by
+      obtain ⟨hi'', he⟩ := hps i (by omega)
+      exact ⟨by omega, he⟩
+    rw [he]
+    refine hag' _ _ _ (fun j hj ↦ .inr (.inr (.inr (.inl ?_)))) (c.ents i hi hn)
+    have hc : hv.cap ≠ 0 := fun hc ↦ by have := c.le; rw [hc] at this; simp at this; omega
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact inBlock hc c.cap (by have := c.le; omega)
+  · by_cases hi : i < ps.length
+    · obtain ⟨hi'', he⟩ := hps i hi
+      rw [he]
+      exact ⟨hlive _ (c.pages i hi).1, fun j hj ↦
+        (hag _ (.inr (.inr (.inr (.inr ⟨i, hi, ProverX64V3Clmul.Runtime.inRange_add (by
+          unfold pageBytes; omega) (by simpa using hj)⟩))))).trans ((c.pages i hi).2 j hj)⟩
+    · exact hnew i hi' (by omega)
+  · by_cases hi : i < ps.length
+    · obtain ⟨hi'', he⟩ := hps i hi
+      rw [he]
+      exact c.pagesFresh i hi j hj
+    · exact hpf i hi' (by omega) j hj
+
+/-- A byte of a block handed out during the run is off the entry's stack. -/
+theorem GrowPre.fresh_off (h : GrowPre rt S σ0 h0 len0 m0) {q : BitVec 64}
+    (hq : FreshB σ0 h0 m0 q) : ¬ scratchRet m0 (S + growFrame) q :=
+  h.gg_off (hq.elim (fun h ↦ .inr (.inr (.inl h))) fun h ↦ h.elim (fun h ↦ .inr (.inr (.inr h)))
+    fun h ↦ .inr (.inl h))
+
+/-- **A tracked byte at a call**, RSP at the frame's base: the runtime does not own it, it is data
+memory, and it is off the call's stack. -/
+theorem Carry.tracked_off (h : GrowPre rt S σ0 h0 len0 m0) {n : Nat} {σ : RtState} {hv : VecHdr}
+    {ps : List (BitVec 64)} {d : MachineData} (c : Carry rt S σ0 h0 len0 m0 n σ hv ps d)
+    {d1 : MachineData} (hr : rspOf d1 = stackBelow m0 growFrame) {q : BitVec 64}
+    (hq : Tracked m0 hv ps q) :
+    ¬ σ.own q ∧ (d.dmem.get? q).isSome ∧ ¬ scratchRet d1 S q := by
+  have hT := h.T'
+  have htop := h.top
+  have hfr := h.frame
+  have hr' : (rspOf d1).toNat = (rspOf m0).toNat - 48 := by rw [hr, hfr]
+  have hmnw := h.memNoWrap
+  have hms := h.memStack
+  unfold NoWrap memBytes at hmnw
+  unfold Apart at hms
+  rw [toNat_sub_of_le h.T] at hms
+  -- Off the calls' stack: a byte of the entry's stack above the frame's base, or off the entry's.
+  have hoff : ∀ q, (¬ scratchRet m0 (S + growFrame) q ∨ (rspOf m0).toNat - 40 ≤ q.toNat) →
+      ¬ scratchRet d1 S q := fun q hq hs ↦ by
+    have h0 := h.scratchRet_sub hr hs
+    rw [scratchRet_iff (by omega) (by omega), hr'] at hs
+    rcases hq with hq | hq
+    · exact hq h0
+    · omega
+  have hmem : ∀ q, InRange (reg m0 .rdi) memBytes q → ¬ σ.own q ∧ (d.dmem.get? q).isSome ∧
+      ¬ scratchRet d1 S q := fun q hq ↦ by
+    refine ⟨c.memOwn q ⟨_, List.mem_singleton_self _, hq⟩, ?_, hoff q (.inl fun hs ↦ ?_)⟩
+    · have hq' := hq
+      unfold InRange at hq'
+      have := c.fr.1 _ (h.mem _ hq')
+      rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at this
+    · rw [scratchRet_iff h.T htop] at hs
+      rw [inRange_iff (by unfold memBytes; omega)] at hq
+      unfold memBytes growFrame at *
+      omega
+  have hlive : ∀ b ∈ σ.live, ∀ q, InRange b.1 b.2 q → ¬ σ.own q ∧ (d.dmem.get? q).isSome := by
+    intro b hb q hq
+    have hq' := hq
+    unfold InRange at hq'
+    have hm := (c.fr.2.2.1.2.2 b hb).1 _ hq'
+    have ho := c.fr.2.2.1.1 b hb _ hq'
+    rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at hm ho
+    exact ⟨ho, hm⟩
+  rcases hq with hq | hq | hq | ⟨b, hb, hq⟩ | ⟨i, hi, hq⟩
+  · -- The pushes and the return address.
+    have hin : scratchRet m0 (S + growFrame) q := by
+      rw [inRange_iff (by rw [toNat_sub_of_le (by omega)]; omega), toNat_sub_of_le (by omega)] at hq
+      rw [scratchRet_iff h.T htop]
+      unfold growFrame
+      omega
+    refine ⟨fun ho ↦ ?_, c.fr.1 _ (h.stack_mapped hin), hoff q (.inr ?_)⟩
+    · rcases c.fr.2.2.2.2.1 q ho with h' | h' | h'
+      · exact h.rt.2.2.2.1 q hin h'
+      · exact not_isNone_of_isSome (h.stack_mapped hin) h'
+      · exact h.gg_off h' hin
+    · rw [inRange_iff (by rw [toNat_sub_of_le (by omega)]; omega), toNat_sub_of_le (by omega)] at hq
+      omega
+  · exact hmem q (by
+      rw [inRange_iff (by omega)] at hq
+      rw [inRange_iff (by unfold memBytes; omega)]
+      unfold memBytes
+      omega)
+  · exact hmem q (by
+      rw [inRange_iff (by rw [show (736#64 : BitVec 64) = BitVec.ofNat 64 736 from rfl,
+        toNat_add_of_lt (by omega)]; omega), show (736#64 : BitVec 64) = BitVec.ofNat 64 736 from rfl,
+        toNat_add_of_lt (by omega)] at hq
+      rw [inRange_iff (by unfold memBytes; omega)]
+      unfold memBytes
+      omega)
+  · obtain ⟨ho, hm⟩ := hlive b (c.live b hb).1 q hq
+    refine ⟨ho, hm, hoff q (.inl fun hs ↦ ?_)⟩
+    have hbs := c.blockStack b hb
+    have hnw := (c.live b hb).2.2
+    unfold Apart at hbs
+    unfold NoWrap at hnw
+    rw [toNat_sub_of_le h.T] at hbs
+    rw [inRange_iff hnw] at hq
+    rw [scratchRet_iff h.T htop] at hs
+    omega
+  · obtain ⟨ho, hm⟩ := hlive _ (c.pages i hi).1 q hq
+    refine ⟨ho, hm, hoff q (.inl ?_)⟩
+    have hq' := hq
+    unfold InRange at hq'
+    have := c.pagesFresh i hi _ hq'
+    rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at this
+    exact h.fresh_off this
 
 end
 
