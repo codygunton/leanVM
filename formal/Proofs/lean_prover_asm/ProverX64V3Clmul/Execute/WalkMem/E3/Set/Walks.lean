@@ -57,6 +57,21 @@ public theorem err_leaf : writesWithin wErr.S0 [(0, 0, 8), (0, 472, 476)] = true
     wErr.S0.reg .rdx = some (.load 0 88 4) := by
   decide +kernel
 
+/-- **`wErr`'s leaf, as `WalkMem.oom_exit` takes it**: the call of `ExecError::new` into slot `144`
+with the fault at slot `464` (its tag `6`), the program from slot `72`; the return address pushed. -/
+public theorem oom_leaf : wErr.S0.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 472, 4, .lit 6⟩] ∧
+    wErr.S0.reg .rdi = some (.ptr 0 152) ∧ wErr.S0.reg .rcx = some (.ptr 0 472) ∧
+    wErr.S0.reg .rsi = some (.load 0 80 8) ∧ wErr.S0.reg .rsp = some (.ptr 0 0) ∧
+    writesWithin wErr.S0 [(0, 0, 8), (0, 472, 476)] = true ∧
+    frameFree true [] [(0, 0, 8), (0, 472, 476)] = true := by
+  decide +kernel
+
+/-- **`wErrRet`'s error leaf, as `WalkMem.oom_exit` takes it** (7658): the result's 104 bytes copied
+from slot `144`; RSP back. -/
+public theorem oomRet_leaf : copiesAt wErrRet.S0.mem 1 0 104 152 = true ∧
+    writesWithin wErrRet.S0 [(1, 0, 104)] = true ∧ wErrRet.S0.reg .rsp = some (.ptr 0 8) := by
+  decide +kernel
+
 /-- The error's copy to the result (`.LBB484_1048`): its 104 bytes from `144(%rsp)`. -/
 public theorem errRet_leaf : writesWithin wErrRet.S0 [(1, 0, 104)] = true ∧
     copyOk wErrRet.S0 1 0 152 104 = true ∧ wErrRet.S0.reg .rsp = some (.ptr 0 8) := by
@@ -196,6 +211,7 @@ public theorem bump_panic : wBump.S0.mem = [] := by decide +kernel
 sym_walk wMalloc := run code jt [] 3955 s3955
 sym_walk wMallocRet := run code jt [8304, 3966, 3968] 3960 sNone
 sym_walk wOuter := run code jt [] 3966 sNone
+sym_walk wNull := run code jt [] 8304 sNone
 sym_walk wHdr := run code jt [3976] 3968 s3968
 sym_walk wLast := run code jt [3981] 3976 sNone
 sym_walk wRow := run code jt [3984, 5720] 3981 s3981
@@ -223,6 +239,47 @@ public theorem row_leaf : writesWithin wRow.S0 [(0, 1584, 1592), (5, 16, 24), (6
     (∀ i < 4, findWrite 6 (8 + i) wRow.S0.mem = some (.un .trunc .W32 (.reg .r14), i)) ∧
     (∀ i < 4, findWrite 6 (12 + i) wRow.S0.mem = some (.un .trunc .W32 (.load 0 1272 8), i)) ∧
     wRow.S0.reg .rsp = some (.ptr 0 8) ∧ wRow.S0.reg .rdi = some (.load 0 28 4) := by
+  decide +kernel
+
+/-- **`malloc`'s call leaf** (3955 to the call, back at 3960): RSP `R - 8`, only the return
+address written, RDI `Srow`'s chunk bytes `16 · 16384`. -/
+public theorem malloc_leaf : wMalloc.S0.reg .rsp = some (.ptr 0 0) ∧
+    writesWithin wMalloc.S0 [(0, 0, 8)] = true ∧ frameFree false [5] [(0, 0, 8)] = true ∧
+    wMalloc.S0.reg .rdi = some (.lit 262144) := by
+  decide +kernel
+
+/-- `malloc`'s call (3955) keeps R14 (the cell's count before the bump). -/
+public theorem malloc_r14 : wMalloc.S0.reg .r14 = some (.reg .r14) := by
+  decide +kernel
+
+/-- **`malloc`'s null result** (3960 to 8304): no store, RSP `R`. -/
+public theorem null_leaf : wMallocRet.S0.mem = [] ∧ wMallocRet.S0.reg .rsp = some (.ptr 0 8) := by
+  decide +kernel
+
+/-- **`malloc`'s return, not null** (3960 to 3966 or 3968): no store; RSP `R`, RBX the chunks'
+count (`1568(%rsp)`), R15 the new chunk; R14 kept. -/
+public theorem mret_leaf : wMallocRet.S1.mem = [] ∧ wMallocRet.S1.reg .rsp = some (.ptr 0 8) ∧
+    wMallocRet.S1.reg .rbx = some (.load 0 1576 8) ∧ wMallocRet.S1.reg .r15 = some (.reg .rax) ∧
+    wMallocRet.S1.reg .r14 = some (.reg .r14) := by
+  decide +kernel
+
+/-- **The chunks' `Vec` full: `grow_one(&table.0)`'s call** (3966, back at 3968): the return
+address at `R - 8`, RDI the table (`1552(%rsp)`); RBX, R14, R15 kept. -/
+public theorem outer_leaf : wOuter.S0.reg .rsp = some (.ptr 0 0) ∧
+    writesWithin wOuter.S0 [(0, 0, 8)] = true ∧ frameFree false [] [(0, 0, 8)] = true ∧
+    wOuter.S0.reg .rdi = some (.ptr 0 1560) ∧ wOuter.S0.reg .rbx = some (.reg .rbx) ∧
+    wOuter.S0.reg .r15 = some (.reg .r15) ∧ wOuter.S0.reg .r14 = some (.reg .r14) := by
+  decide +kernel
+
+/-- **The new chunk's header** (3968 to 3976): `(CHUNK, R15, 0)` in region `5`, the chunks' count
+one more (`1568(%rsp)`); RBX that count, R12 the chunks' pointer (`1560(%rsp)`). -/
+public theorem hdr_leaf : writesWithin wHdr.S0 [(0, 1576, 1584), (5, 0, 24)] = true ∧
+    (∀ i < 8, findWrite 0 (1576 + i) wHdr.S0.mem = some (.bin .add .W64 (.reg .rbx) (.lit 1), i)) ∧
+    (∀ i < 8, findWrite 5 (0 + i) wHdr.S0.mem = some (.lit 16384, i)) ∧
+    (∀ i < 8, findWrite 5 (8 + i) wHdr.S0.mem = some (.reg .r15, i)) ∧
+    (∀ i < 8, findWrite 5 (16 + i) wHdr.S0.mem = some (.lit 0, i)) ∧
+    wHdr.S0.reg .rsp = some (.ptr 0 8) ∧ wHdr.S0.reg .rbx = some (.bin .add .W64 (.reg .rbx) (.lit 1)) ∧
+    wHdr.S0.reg .r12 = some (.load 0 1568 8) ∧ wHdr.S0.reg .r14 = some (.reg .r14) := by
   decide +kernel
 
 end ProverX64V3Clmul.Execute.WalkMem.E3.Set

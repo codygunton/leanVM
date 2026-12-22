@@ -108,6 +108,25 @@ theorem runOp_set [GPowTable T] (plan : Plan) (ks : Array KeccakState) (x : Mem 
   simp only [bind, Except.bind, pure, Except.pure]
   cases x.put (r.fp + o) k <;> rfl
 
+/-- **`put` fails where its store does.** -/
+theorem put_of_store_error {x : Mem T} {c : Nat} {v : E} {e : Fault} (h : x.store c v = .error e) :
+    x.put c v = .error e := by
+  rw [put_eq, h]
+
+/-- **`Set`'s step fails** where its `put` does, the cell in range. -/
+theorem runOp_set_error [GPowTable T] {plan : Plan} {ks : Array KeccakState} {x : Mem T} {r : Run}
+    {o : Nat} {k : E} {e : Fault} (h : r.fp + o < maxCells) (hp : x.put (r.fp + o) k = .error e) :
+    runOp plan ks x r (.set o k) = .error e := by
+  rw [runOp_set plan ks x r o k h, hp]
+  rfl
+
+/-- **`Set`'s step succeeds** where its `put` does, the cell in range: the cell bumped. -/
+theorem runOp_set_ok [GPowTable T] {plan : Plan} {ks : Array KeccakState} {x x' : Mem T}
+    {r : Run} {o : Nat} {k : E} (h : r.fp + o < maxCells) (hp : x.put (r.fp + o) k = .ok x') :
+    runOp plan ks x r (.set o k) = .ok ((x'.bump (r.fp + o)).2, { r with pc := r.pc + 1 }, ks) := by
+  rw [runOp_set plan ks x r o k h, hp]
+  rfl
+
 /-- **`Set`'s step**, the cell out of range: `OutOfMemory`. -/
 theorem runOp_set_oom [GPowTable T] (plan : Plan) (ks : Array KeccakState) (x : Mem T) (r : Run)
     (o : Nat) (k : E) (h : maxCells ≤ r.fp + o) :

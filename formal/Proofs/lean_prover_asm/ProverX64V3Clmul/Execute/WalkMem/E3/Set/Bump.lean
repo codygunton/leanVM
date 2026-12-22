@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.WalkMem.E3.Set.Grow
+public import ProverX64V3Clmul.Execute.WalkMem.E3.Row
 
 /-!
 # `walk::<Mem>`'s `Set` handler (x86-64): the bump
@@ -80,6 +81,23 @@ theorem maxS_eval (h : env.load 6 24 4 = BitVec.ofNat 64 u) (hu : u + 1 < 2 ^ 32
     simp [UnOp.apply, low, ext, Width.bits, BitVec.toNat_setWidth, max_eq_left (Nat.le_of_not_lt h1)]
     omega
 
+/-- **The last chunk's test** (`testl $16383` of the row count's low 16 bits): the count `n` a
+multiple of `CHUNK`. -/
+theorem srowTest_eval {n : Nat} (h : env.load 0 1584 2 = BitVec.ofNat 64 (n % 65536)) :
+    (SBool.cmp .eq .W32 (.bin .and .W32 (.un (.zext .W16) .W32 (.load 0 1584 2)) (.lit 16383))
+      (.lit 0)).eval env = decide (n % chunkRows = 0) := by
+  show CmpOp.apply .eq .W32 (BinOp.apply .and .W32 (UnOp.apply (.zext .W16) .W32
+    (env.load 0 1584 2)) (BitVec.ofNat 64 16383)) (BitVec.ofNat 64 0) = _
+  rw [h]
+  simp only [CmpOp.apply, BinOp.apply, UnOp.apply, low, ext, Width.bits]
+  rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff, ← BitVec.toNat_inj]
+  simp only [BitVec.toNat_setWidth, BitVec.toNat_and, BitVec.toNat_ofNat]
+  have e : ∀ x : Nat, x &&& 16383 = x % 16384 := fun x ↦ by
+    simpa using Nat.and_two_pow_sub_one_eq_mod x 14
+  rw [e]
+  unfold chunkRows
+  omega
+
 end
 
 variable [Host] {k : Nat} {c : Ctx} {s : LS} {L : Nat} {kv : E}
@@ -128,7 +146,13 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.Held.emptyGroup {d : DataMem} {s
 theorem set_bump (hpl : Placed ExecuteMem.code k) {m0 m : MachineData} {a : Nat} {s' : LS}
     (h : BumpSt c s L m0 a kv s' m) (hcnt : (s'.mem.cells a).count + 1 < 2 ^ 32)
     {R : MachineState → Prop}
-    (cont : ∀ st : MachineState, (st.pc = Host.addrOf (k + 3955) ∨ st.pc = Host.addrOf (k + 3976)) →
+    (cont : ∀ st : MachineState,
+      (st.pc = Host.addrOf (k + 3955) ∧
+          (∀ n, WordAt st.data.dmem (c.slot 1576) 8 n → n % chunkRows = 0) ∨
+        st.pc = Host.addrOf (k + 3976) ∧
+          (∀ n, WordAt st.data.dmem (c.slot 1576) 8 n → n % chunkRows ≠ 0) ∧
+          (∀ v, WordAt st.data.dmem (c.slot 1568) 8 v → reg st.data .rbx = BitVec.ofNat 64 v) ∧
+          (∀ v, WordAt st.data.dmem (c.slot 1560) 8 v → reg st.data .r12 = BitVec.ofNat 64 v)) →
       PostSt c s L m0 { s' with mem := (s'.mem.bump a).2 } st.data →
       reg st.data .r14 = BitVec.ofNat 64 (s'.mem.cells a).count →
       Eventually (step1 Host.exe) R st) :
@@ -179,7 +203,9 @@ theorem set_bump (hpl : Placed ExecuteMem.code k) {m0 m : MachineData} {a : Nat}
   have bumped : ∀ st1 : MachineState, ∀ S ∈ [wBump.S1, wBump.S2],
       Match (c.env m (cellEx s'.hm a) [5] 0) S st1.data →
       PostSt c s L m0 { s' with mem := (s'.mem.bump a).2 } st1.data ∧
-        reg st1.data .r14 = BitVec.ofNat 64 (s'.mem.cells a).count := by
+        reg st1.data .r14 = BitVec.ofNat 64 (s'.mem.cells a).count ∧
+        ∀ {o n v : Nat}, o + 8 + n ≤ frameBytes → 0 < n → WordAt st1.data.dmem (c.slot o) n v →
+          WordAt m.dmem (c.slot o) n v := by
     intro st1 S hSm hm1
     obtain ⟨hw, h6, h2, hrsp, h14⟩ := bump_leaves S hSm
     have hs := hm1.sameOutside_within hwf hw
@@ -271,13 +297,19 @@ theorem set_bump (hpl : Placed ExecuteMem.code k) {m0 m : MachineData} {a : Nat}
     refine ⟨⟨hS.on0, hon1, Step.trans hS.on0 hS.on hS.step hstep1,
       fun p hp ↦ (hframe p (inFr p (local_above hnw hp))).trans (hS.keeps p hp),
       wordAt_keep hS.count fun p hp ↦ hframe p (inFr p (slot_above hnw (by decide) (by decide) hp)),
-      hS.same⟩, ?_⟩
+      hS.same⟩, ?_, fun hle hn hw ↦
+        wordAt_keep hw fun p hp ↦ (hframe p (inFr p (slot_above hnw hle hn hp))).symm⟩
     rw [show reg st1.data .r14 = (Sym.load 6 24 4).eval (c.env m (cellEx s'.hm a) [5] 0) from
       hm1.regs .r14 _ h14]
     exact hcnt4
+  -- The row count's test, from the frame as at the bump's entry.
+  have htest : ∀ n, WordAt m.dmem (c.slot 1576) 8 n →
+      (SBool.cmp .eq .W32 (.bin .and .W32 (.un (.zext .W16) .W32 (.load 0 1584 2)) (.lit 16383))
+        (.lit 0)).eval (c.env m (cellEx s'.hm a) [5] 0) = decide (n % chunkRows = 0) :=
+    fun n hn ↦ srowTest_eval (slot_load (o := 1576) (wordAt_low (n := 2) (m := 6) hn))
   obtain hP := bump_panic
   refine walk_then hpl wBump hwf ⟨trivial, trivial, trivial, trivial⟩ rfl hm
-    ⟨fun st1 ⟨_, hc, _⟩ ↦ ?_, fun st1 ⟨hm1, _, hpc1⟩ ↦ ?_, fun st1 ⟨hm1, _, hpc1⟩ ↦ ?_, trivial⟩
+    ⟨fun st1 ⟨_, hc, _⟩ ↦ ?_, fun st1 ⟨hm1, hc, hpc1⟩ ↦ ?_, fun st1 ⟨hm1, hc, hpc1⟩ ↦ ?_, trivial⟩
   · -- The page past the table: excluded.
     have h1 : (!(SBool.eval (c.env m (cellEx s'.hm a) [5] 0) (.cmp .ult .W64 (.reg .r12)
       (.load 2 16 8)))) = true := hc.1
@@ -291,10 +323,17 @@ theorem set_bump (hpl : Placed ExecuteMem.code k) {m0 m : MachineData} {a : Nat}
     rw [e] at h1
     simp at h1
     omega
-  · obtain ⟨hp, hr⟩ := bumped st1 _ (by simp) hm1
-    exact cont st1 (.inl hpc1) hp hr
-  · obtain ⟨hp, hr⟩ := bumped st1 _ (by simp) hm1
-    exact cont st1 (.inr hpc1) hp hr
+  · obtain ⟨hp, hr, hback⟩ := bumped st1 _ (by simp) hm1
+    refine cont st1 (.inl ⟨hpc1, fun n hn ↦ ?_⟩) hp hr
+    have := (htest n (hback (by decide) (by decide) hn)).symm.trans hc.1
+    simpa using this
+  · obtain ⟨hp, hr, hback⟩ := bumped st1 _ (by simp) hm1
+    obtain ⟨hbx, h12⟩ := bump_last
+    refine cont st1 (.inr ⟨hpc1, fun n hn ↦ ?_, fun v hv ↦ ?_, fun v hv ↦ ?_⟩) hp hr
+    · have := (htest n (hback (by decide) (by decide) hn)).symm.trans hc.1
+      simpa using this
+    · exact (hm1.regs .rbx _ hbx).trans (slot_load (o := 1568) (hback (by decide) (by decide) hv))
+    · exact (hm1.regs .r12 _ h12).trans (slot_load (o := 1560) (hback (by decide) (by decide) hv))
 
 end
 
