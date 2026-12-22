@@ -63,6 +63,7 @@ theorem OpPre.fields {op : Op} (h : OpPre c s L op m) :
     Option.some.inj ((getElem?_pos c.plan.prog s.r.pc h.pcLt).symm.trans h.op)
   rwa [hop] at hf
 
+omit [Host] in
 /-- A `u32` field the dispatch loaded into a register: the register is the field. -/
 theorem reg_of_word {d : DataMem} {a : BitVec 64} {x : BitVec 64} {v : Nat}
     (hx : WordAt d a 4 x.toNat) (hv : WordAt d a 4 v) : x = BitVec.ofNat 64 v := by
@@ -91,9 +92,9 @@ theorem On.slot_kept (h : On c s L m) {ex : List Region} {ro : List Nat} {ret : 
   by_cases hq0 : q.1 = 0
   · rw [hq0, hb0, Option.some.injEq, Prod.mk.injEq] at hb
     obtain ⟨rfl, rfl⟩ := hb
-    simp only [if_pos hq0, Bool.or_eq_true, decide_eq_true_eq] at hq'
+    simp only [hq0, ↓reduceIte, Bool.or_eq_true, decide_eq_true_eq] at hq'
     omega
-  · simp only [if_neg hq0, decide_eq_true_eq] at hq'
+  · simp only [hq0, ↓reduceIte, decide_eq_true_eq] at hq'
     have hsz : sz = ((fixedSizes ++ ex.map (·.2))[q.1]?).getD 0 := by
       have : (c.fixedRegs ++ ex)[q.1]? = some (b, sz) := hb
       have hm := congrArg (Option.map (·.2)) this
