@@ -108,10 +108,6 @@ theorem word_of_ge {x : ProverAsm.Model.Execute.Mem T} {a : Nat} (h : x.used ≤
 
 end
 
-/-- The zero word's lanes. -/
-theorem zero_lanes : (0 : E).c0.lane.toNat = 0 ∧ (0 : E).c1.lane.toNat = 0 ∧
-    (0 : E).c2.lane.toNat = 0 := ⟨rfl, rfl, rfl⟩
-
 /-! ## Past `Mem::get` -/
 
 variable [Host] {k : Nat} {c : Ctx} {s : LS} {L i n : Nat} {hp sp : BitVec 64} {sid : Nat}
@@ -297,9 +293,9 @@ theorem get_step (hpl : Placed ExecuteMem.code k) {value base len : Nat}
       refine got_leaf hon1 hd1m hr1m hwf1 hm2 hRsp hww hff hR15 vs hR14 v14 hRbp ?_ hRbx ?_ h112
         ?_ (runPc hc2' (fun hb ↦ by first | exact hpc2 | exact absurd hb (by decide))
           fun hb ↦ by first | exact hpc2 | exact absurd hb (by decide))
-      · rw [show (Sym.load 6 0 8).eval env1 = _ from hZ 0 (by decide)]; simp [zero_lanes]
-      · rw [show (Sym.load 6 8 8).eval env1 = _ from hZ 1 (by decide)]; simp [zero_lanes]
-      · rw [show (Sym.load 6 16 8).eval env1 = _ from hZ 2 (by decide)]; simp [zero_lanes]
+      · rw [show (Sym.load 6 0 8).eval env1 = _ from hZ 0 (by decide)]; simp
+      · rw [show (Sym.load 6 8 8).eval env1 = _ from hZ 1 (by decide)]; simp
+      · rw [show (Sym.load 6 16 8).eval env1 = _ from hZ 2 (by decide)]; simp
   · -- 918: the cell below `used`, read from its page.
     have hlu : s.r.fp + value < s.mem.used := Nat.lt_of_not_le (of_decide_eq_false hc1')
     rw [word_of_lt hlu]
