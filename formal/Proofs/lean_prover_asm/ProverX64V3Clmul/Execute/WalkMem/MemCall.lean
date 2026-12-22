@@ -600,13 +600,13 @@ theorem On.of_memCall {L : Nat} {m0 m m' : MachineData} (h : On c s L m0)
     · obtain ⟨hb, -, hnw, hap, hown⟩ := hcs0.1 l hl
       exact ⟨hnw, by decide, fun p hp ↦ ⟨mapped_byte (fun i hi ↦ by
           rw [hb i (by simpa [Field.Inv.spillBytes] using hi)]; rfl) hp,
-        of_byte (P := fun p ↦ ¬ s.σ.own p) hown hp⟩, fun r hr ↦ H.lookups l hl r hr, hst hap⟩
+        of_byte (P := fun p ↦ ¬ s.σ.own p) hown hp⟩, fun r hr ↦ (H.consts r hr).1 l hl, hst hap⟩
     · obtain ⟨hnw, hap, hown⟩ := hcs0.2.2
       exact ⟨hnw, by decide, fun p hp ↦ ⟨mapped_byte (frob_mapped hcs0.2.1) hp,
-        of_byte (P := fun p ↦ ¬ s.σ.own p) hown hp⟩, fun r hr ↦ (H.consts r hr).1, hst hap⟩
+        of_byte (P := fun p ↦ ¬ s.σ.own p) hown hp⟩, fun r hr ↦ (H.consts r hr).2, hst hap⟩
     · obtain ⟨hnw, hap, hown⟩ := hvo0
       exact ⟨hnw, by decide, fun p hp ↦ ⟨mapped_byte hvt0.1.1 hp,
-        of_byte (P := fun p ↦ ¬ s.σ.own p) hown hp⟩, fun r hr ↦ (H.consts r hr).2, hst hap⟩
+        of_byte (P := fun p ↦ ¬ s.σ.own p) hown hp⟩, fun r hr ↦ H.vtable r hr, hst hap⟩
   have keepC : ∀ q ∈ constRegs, ∀ p, InRange q.1 q.2 p →
       m'.dmem.get? p = m0.dmem.get? p ∧ ¬ σ'.own p := fun q hq ↦
     let f := constFacts q hq
