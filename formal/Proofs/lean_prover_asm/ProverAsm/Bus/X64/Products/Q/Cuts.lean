@@ -344,6 +344,7 @@ def wSE : List Write :=
   [⟨8, 1216, 8, .var 248⟩, ⟨8, 1224, 8, .var 249⟩, ⟨8, 1232, 8, .var 250⟩, ⟨8, 1240, 8, .var 263⟩,
     ⟨8, 1248, 8, .var 264⟩, ⟨8, 1256, 8, .var 265⟩, ⟨8, 1264, 8, n8⟩, ⟨8, 1272, 8, .var 252⟩,
     ⟨8, 1280, 8, n8⟩, ⟨8, 1288, 8, .var 262⟩, ⟨8, 432, 8, .var 264⟩, ⟨8, 376, 8, .var 265⟩,
+    ⟨8, 280, 8, .var 249⟩, ⟨8, 288, 8, .var 250⟩,
     ⟨8, 272, 8, .bin .and .W32 (.var 262) (.lit 63)⟩,
     ⟨8, 456, 8, .bin .shl .W64 (.lit 18446744073709551615) (.bin .and .W32 (.var 262) (.lit 63))⟩,
     ⟨8, 1344, 8, .ptr 8 1808⟩, ⟨8, 1352, 8, .ptr 8 1912⟩, ⟨8, 1360, 8, .ptr 8 2016⟩]
@@ -394,10 +395,10 @@ def thr : Sym := .var 258
 /-- The parallel path's start (`.LBB384_406`, directive 3242): more than `2048` values. -/
 def vt (k : Nat) : Cut2 := qcut 3242 [(.r12, tasks)] (wVk k)
 
-/-- After the slots' `posix_memalign`: EAX its status (251), the block (252) at 1472. -/
+/-- After the slots' `posix_memalign`: EAX its status (251), the block (645) at 1472. -/
 def vpm (k : Nat) : Cut2 :=
   qcut 3267 [(.rax, .var 251), (.r14, thr), (.rbx, .var 259), (.r12, tasks)]
-    (wVk k ++ [⟨8, 1472, 8, .var 252⟩, ⟨8, 128, 8, .var 260⟩])
+    (wVk k ++ [⟨8, 1472, 8, .var 645⟩, ⟨8, 128, 8, .var 260⟩])
 
 /-! ### A dispatch: `map_reduce`'s slots, `IN_TASK`, the pool -/
 
@@ -409,8 +410,8 @@ def dcut (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (rs : List 
   qcut i regs (⟨8, 72, 8, .var 228⟩ :: words) ([(228, 1), (229, 640)] ++ rs)
     ([(.var 228, o0, 0), (.load (o0 + 2 + rs.length + 12) 0 8, (o0 + 1), 0)] ++ al) ro born
 
-/-- The slots' words: the block (252) at 224, its capacity at 96 (261), the first count at 128. -/
-def wSl : List Write := [⟨8, 224, 8, .var 252⟩, ⟨8, 96, 8, .var 261⟩, ⟨8, 128, 8, .var 260⟩]
+/-- The slots' words: the block (645) at 224, its capacity at 96 (261), the first count at 128. -/
+def wSl : List Write := [⟨8, 224, 8, .var 645⟩, ⟨8, 96, 8, .var 261⟩, ⟨8, 128, 8, .var 260⟩]
 
 /-- A dispatch's sites: its slots' setup (`z`), the loops that clear the slots' tags (four at a time
 `z4`, one at a time `z1`), the join (`zj`); `w` its words before the job's publication, `pub` the
@@ -427,29 +428,29 @@ structure Disp where
 def Disp.zC (d : Disp) : Cut2 := dcut d.z d.regs d.w
 
 /-- Four tags at once: RSI the fourth slot's (region `o0 + 2`, born, four slots), RCX the slots done
-(262), RDX the slots to do so (263), RAX the slots left over (264). -/
+(646), RDX the slots to do so (647), RAX the slots left over (648). -/
 def Disp.z4C (d : Disp) : Cut2 :=
-  dcut d.z4 (d.regs ++ [(.rsi, .ptr (o0 + 2) 384), (.rcx, .var 262), (.rdx, .var 263), (.rax, .var 264)])
-    d.w (rs := [(265, 512)]) (born := [o0 + 2])
+  dcut d.z4 (d.regs ++ [(.rsi, .ptr (o0 + 2) 384), (.rcx, .var 646), (.rdx, .var 647), (.rax, .var 648)])
+    d.w (rs := [(649, 512)]) (born := [o0 + 2])
 
-/-- One tag: at RCX plus RDX (region `o0 + 2`, born, 8 bytes), RAX the end (264). -/
+/-- One tag: at RCX plus RDX (region `o0 + 2`, born, 8 bytes), RAX the end (648). -/
 def Disp.z1C (d : Disp) : Cut2 :=
-  dcut d.z1 (d.regs ++ [(.rcx, .var 266), (.rdx, .var 267), (.rax, .var 264)]) d.w (rs := [(265, 8)])
-    (born := [o0 + 2]) (al := [(.bin .add .W64 (.var 266) (.var 267), o0 + 2, 0)])
+  dcut d.z1 (d.regs ++ [(.rcx, .var 650), (.rdx, .var 651), (.rax, .var 648)]) d.w (rs := [(649, 8)])
+    (born := [o0 + 2]) (al := [(.bin .add .W64 (.var 650) (.var 651), o0 + 2, 0)])
 
 def Disp.zjC (d : Disp) : Cut2 := dcut d.zj d.regs d.w
 
 /-- The job published (`IN_TASK` set): the slots' view at 1472 (the block, `1`, the slots), the block
 at 224. -/
 def wPub0 : List Write :=
-  [⟨8, 1472, 8, .var 252⟩, ⟨8, 1480, 8, .lit 1⟩, ⟨8, 1488, 8, thr⟩, ⟨8, 224, 8, .var 252⟩,
+  [⟨8, 1472, 8, .var 645⟩, ⟨8, 1480, 8, .lit 1⟩, ⟨8, 1488, 8, thr⟩, ⟨8, 224, 8, .var 645⟩,
     ⟨o0, 0, 1, .lit 1⟩]
 
 /-- `vertical::message`'s dispatch of tree `k`: the job at 992 (the view, the environment at 2128). -/
 def vd (k : Nat) : Disp :=
   ⟨3473, 3491, 3507, 3512, wVk k ++ wSl.filter (·.off != 224),
     [⟨8, 992, 8, .ptr 8 1472⟩, ⟨8, 1000, 8, .ptr 8 2128⟩] ++ wPub0,
-    [(.r8, .var 252), (.r14, thr), (.rbx, .var 259), (.r12, tasks)]⟩
+    [(.r8, .var 645), (.r14, thr), (.rbx, .var 259), (.r12, tasks)]⟩
 
 /-- A cut of the dispatch after the job's publication. -/
 def pcut (d : Disp) (i : Nat) (regs : List (Reg64 × Sym)) (w : List Write := []) (rs : List (Nat × Nat) := [])
@@ -497,7 +498,7 @@ def Disp.cs (d : Disp) (D : Nat → Nat) : List Cut2 :=
         (.rdi, .var 208), (.r11, .var 210), (.r9, .var 211), (.rdx, .var 212), (.r8, .var 214),
         (.r14, .var 215), (.rsi, .var 216), (.r15, .var 217)])
       [⟨8, 160, 8, .var 209⟩, ⟨8, 128, 8, .var 213⟩] (rs := [(241, 104)]) (ro := [(o0 + 2)])
-      (al := [(.bin .add .W64 (.var 252) (.var 239), (o0 + 2), 0)]),
+      (al := [(.bin .add .W64 (.var 645) (.var 239), (o0 + 2), 0)]),
     pcut d (D 3776) []]
 
 /-- The tree's turn's end (`.LBB384_402`, directive 3192): its message at 1120, 1088, 1152. -/
@@ -559,13 +560,13 @@ def wSP (k : Nat) : List Write :=
   wSk k ++ wR' ++ [⟨8, 40, 8, .var 255⟩, ⟨8, 1680, 8, .ptr 8 1728⟩, ⟨8, 1688, 8, .ptr 8 95⟩,
     ⟨8, 48, 8, .var 260⟩, ⟨8, 160, 8, thr⟩]
 
-def spm (k : Nat) : Cut2 := qcut 3410 [(.rax, .var 251), (.rbx, vl k), (.r14, .var 259), (.r12, .var 253)] (wSP k ++ [⟨8, 1472, 8, .var 252⟩])
+def spm (k : Nat) : Cut2 := qcut 3410 [(.rax, .var 251), (.rbx, vl k), (.r14, .var 259), (.r12, .var 253)] (wSP k ++ [⟨8, 1472, 8, .var 645⟩])
 
 /-- `round_message_scalar`'s dispatch of tree `k`: the job at 2128 (the view, the environment at 1680). -/
 def sd (k : Nat) : Disp :=
-  ⟨3787, 3806, 3822, 3827, wSP k ++ [⟨8, 1472, 8, .var 252⟩, ⟨8, 56, 8, thr⟩],
+  ⟨3787, 3806, 3822, 3827, wSP k ++ [⟨8, 1472, 8, .var 645⟩, ⟨8, 56, 8, thr⟩],
     [⟨8, 2128, 8, .ptr 8 1472⟩, ⟨8, 2136, 8, .ptr 8 1680⟩] ++ wPub0,
-    [(.r8, .var 252), (.r15, thr), (.r14, .var 259), (.rbx, vl k), (.r12, .var 253)]⟩
+    [(.r8, .var 645), (.r15, thr), (.r14, .var 259), (.rbx, vl k), (.r12, .var 253)]⟩
 
 /-- The scalar dispatch's cuts after the job's publication (its registers differ from
 `vertical::message`'s): R15 the `Pool`, the lock's address at 1440, the second count at 464, the
@@ -598,8 +599,56 @@ def sdCs (k : Nat) : List Cut2 :=
         (.rdi, .var 208), (.r12, .var 210), (.r8, .var 211), (.rdx, .var 212), (.r9, .var 214),
         (.rbx, .var 215), (.r14, .var 216), (.rsi, .var 217)]
       (w216 ++ [⟨8, 160, 8, .var 209⟩, ⟨8, 128, 8, .var 213⟩]) (rs := [(241, 104)]) (ro := [o0 + 2])
-      (al := [(.bin .add .W64 (.var 252) (.var 239), o0 + 2, 0)]),
+      (al := [(.bin .add .W64 (.var 645) (.var 239), o0 + 2, 0)]),
     pcut d 4091 [] w216]
+
+/-! ### The odd tail: `eq.sum(full_pairs..full_pairs + 1, …)` (ghosts 600 on) -/
+
+/-- The tail's start (`.LBB384_526`, directive 4094): RBX the values' length, R14 `lo_bits & 63`. -/
+def ta (k : Nat) : Cut2 := qcut 4094 [(.rbx, vl k), (.r14, loM)] (wSk k)
+
+/-- A lane list of ghosts from `g`. -/
+def lanes (g n : Nat) : List Sym := (List.range n).map fun j ↦ .var (g + j)
+
+/-- The tail's words: the values' pointer plus 88 at 408, the values' length at 216, the range's end
+at 424. -/
+def wTa (k : Nat) : List Write :=
+  wSk k ++ [⟨8, 408, 8, .bin .add .W64 (vp k) (.lit 88)⟩, ⟨8, 216, 8, vl k⟩,
+    ⟨8, 424, 8, .bin .add .W64 (fp k) (.lit 1)⟩]
+
+/-- The blocks' loop (`.LBB384_529`): RDX the block's first pair (612), RCX the range's end; YMM4,
+YMM2, YMM1 the message so far (600 to 611). -/
+def tb (k : Nat) : Cut2 :=
+  { qcut 4111 [(.rdx, .var 612), (.rcx, .bin .add .W64 (fp k) (.lit 1)), (.r14, loM), (.rbx, vl k)] (wTa k) with
+    vregs := [(.mm4, lanes 600 4), (.mm2, lanes 604 4), (.mm1, lanes 608 4)] }
+
+/-- The block's words: the message so far at 2464 to 2552 (600 to 611), the block (448), its end
+(440) and the range's end within it (296), over the block's first pair (612). -/
+def wTb (k : Nat) : List Write :=
+  let b : Sym := .bin .shr .W64 (.var 612) loM
+  let e : Sym := .bin .shl .W64 (.bin .add .W64 b (.lit 1)) loM
+  wTa k ++ (List.range 12).map (fun j ↦ ⟨8, 2464 + 8 * j, 8, .var (600 + j)⟩) ++
+    [⟨8, 448, 8, b⟩, ⟨8, 440, 8, e⟩,
+      ⟨8, 296, 8, .ite (.cmp .ult .W64 e (.bin .add .W64 (fp k) (.lit 1))) e (.bin .add .W64 (fp k) (.lit 1))⟩]
+
+/-- The pair's low index, `pair & (2^lo_bits - 1)` (`andn` of the mask at 456), over the pair (616). -/
+def lowIx : Sym :=
+  .bin .and .W64 (.un .not .W64 (.bin .shl .W64 (.lit 18446744073709551615) loM)) (.var 616)
+
+/-- `lo[pair & mask]`'s address. -/
+def loAt : Sym :=
+  .bin .add .W64 (.var 249) (.bin .mul .W64 (.bin .add .W64 lowIx (.bin .mul .W64 lowIx (.lit 2))) (.lit 8))
+
+/-- The pairs' loop (`.LBB384_531`): the pair (RDX, 616), the block's end in RAX; the sums so far in
+registers (615, 617 to 625, 644), words (626 to 631) and vector registers (632 to 643). -/
+def tp (k : Nat) : Cut2 :=
+  { qcut 4148 [(.rax, .var 644), (.rbx, vl k), (.rcx, .var 615), (.rdx, .var 616), (.rsi, .var 617),
+      (.rdi, .var 618), (.r8, .var 619), (.r9, .var 620), (.r10, .var 621), (.r11, .var 622),
+      (.r12, .var 623), (.r14, .var 624), (.r15, .var 625)]
+      (wTb k ++ [⟨8, 40, 8, .var 626⟩, ⟨8, 48, 8, .var 627⟩, ⟨8, 96, 8, .var 628⟩, ⟨8, 104, 8, .var 629⟩,
+        ⟨8, 224, 8, .var 630⟩, ⟨8, 232, 8, .var 631⟩]) (rs := [(652, 24)]) (ro := [o0]) (al := [(loAt, o0, 0)]) with
+    vregs := [(.mm14, lanes 632 2), (.mm7, lanes 634 2), (.mm8, lanes 636 2), (.mm12, lanes 638 2),
+      (.mm9, lanes 640 4)] }
 
 /-- The messages kept and the `SplitEq` dropped (`.LBB384_582` on): after each `free`. -/
 def fin (i : Nat) : Cut2 := qcut i [] wM
