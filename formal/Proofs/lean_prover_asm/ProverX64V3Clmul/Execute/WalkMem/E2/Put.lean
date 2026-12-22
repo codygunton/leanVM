@@ -423,7 +423,8 @@ theorem On.of_mem {L : Nat} {m m' : MachineData} (h : On c s L m) (hrsp : rspOf 
     (hW : ∀ p, W p → (InRange (c.R - 8#64) frameBytes p ∧ ¬ HeldReads c s p ∧ ¬ slotBytes c p) ∨
       InRegions ((c.ma, memBytes) :: s.hm.blocks s.mem) p)
     {x : ProverAsm.Model.Execute.Mem GPow} (hM : MemFullAt m'.dmem c.ma s.hm x)
-    (hb : s.hm.blocks x = s.hm.blocks s.mem) :
+    (hb : s.hm.blocks x = s.hm.blocks s.mem)
+    (hprog : ∀ p, InRange (c.ma + 728#64) 8 p → m'.dmem.get? p = m.dmem.get? p) :
     On c { s with mem := x } L m' := by
   have H := h.held
   have hr : rspOf m' = rspOf m := hrsp.trans h.rsp.symm
@@ -469,7 +470,7 @@ theorem On.of_mem {L : Nat} {m m' : MachineData} (h : On c s L m) (hrsp : rspOf 
     omega
   obtain ⟨hc, hv, hvo, hco⟩ := h.consts
   refine ⟨hrsp, h.align, hdf, ProverX64V3Clmul.KeccakGkr.RtPre.of_frame h.rt hf hr (le_refl _) hG,
-    ⟨?_, ?_, ?_, hco⟩, ?_, H.of_mem hk hM hb fun p hp ↦ hs p fun hw ↦ ?_,
+    ⟨?_, ?_, ?_, hco⟩, ?_, H.of_mem hk hM hb hprog fun p hp ↦ hs p fun hw ↦ ?_,
     h.slots.of_agree fun p hp ↦ hs p fun hw ↦ ?_⟩
   · exact Hints.HintsConsts.of_agree hc (fun p hp ↦ by
       rcases hp with ⟨l, hl, hp⟩ | hp
