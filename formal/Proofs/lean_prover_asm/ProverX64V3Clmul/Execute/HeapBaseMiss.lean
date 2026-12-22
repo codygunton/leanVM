@@ -339,14 +339,15 @@ theorem miss_step (hp : Placed code k) (H : HeapCore rt S σ0 h t tb m0)
   refine call_leafS (env := mEnv k m0 st.data) (Stp := AtStop)
     (Q := fun m m' ↦ let r := t.logMiss ⟨UInt64.ofBitVec (reg m .rsi)⟩ (reg m .rdx).toNat
       ∃ σ' h' tb', GPowPost rt (S + logMissFrame) σ0 σ' (reg m .rdi) h h' t r.2 (TableMem tb') tb tb'
-        m m' ∧ DlogTableAt σ' m'.dmem tb' ∧ TableStep tb tb' ∧ OptU32 m' r.1)
+        m m' ∧ DlogTableAt σ' m'.dmem tb' ∧ TableStep tb tb' ∧
+        OffTable tb' ((reg m .rdi, gpowBytes) :: h'.blocks r.2) ∧ OptU32 m' r.1)
     hpc1 (fun m hP ↦ hlm σ0 h t tb m hP) hpre
     (fun st2 hpc2 hrsp2 hQ ↦ ?_) fun st' h' ↦ .done _ (.inr h')
-  obtain ⟨σ', h', tb', ⟨hdf2, hrp, hnown2, hgpow2, hswap, hmoved, hhand, hlk2⟩, htab2, hstep, hopt⟩ := hQ
-  rw [e_rdi1] at hrp hnown2 hgpow2
+  obtain ⟨σ', h', tb', ⟨hdf2, hrp, hnown2, hgpow2, hswap, hmoved, hhand, hlk2⟩, htab2, hstep, hoff2, hopt⟩ := hQ
+  rw [e_rdi1] at hrp hnown2 hgpow2 hoff2
   have hmc : (reg st1.data .rdx).toNat = maxCells := by rw [e_rdx1]; rfl
   have hky : (⟨UInt64.ofBitVec (reg st1.data .rsi)⟩ : LeanVM.Parameters.K) = kOf x := by rw [e_rsi1]
-  rw [hky, hmc] at hgpow2 hmoved hlk2 hopt hswap
+  rw [hky, hmc] at hgpow2 hmoved hlk2 hopt hswap hoff2
   -- What the call kept: the entry's window but the call's own stack.
   have hTo : ∀ p, TableMem tb p → ¬ scratchRet m0 (budget S) p :=
     ProverX64V3Clmul.Hints.FindProof.tableMem_off_stack H.rt.1 H.table H.tableStack H.tableBlocks
@@ -513,7 +514,7 @@ theorem miss_step (hp : Placed code k) (H : HeapCore rt S σ0 h t tb m0)
           exact .inl ((scratch_iff hT).2 (by simp only [budget, logMissFrame, hbFrame] at hp ⊢; omega))
         · exact .inr (.inr (.inr (.inr (.inr (.inl hp)))))
     refine ⟨hpc3.trans hret, hrsp3, σ', h', tb', ⟨hm3.df.trans hdf2, hrt3, hnown2, ?_, hswap, ?_, ?_,
-      hlk2⟩, ?_, hstep, hown3⟩
+      hlk2⟩, ?_, hstep, hoff2, hown3⟩
     · exact GPowAt.of_agree hgpow2 fun p hp ↦ hs23 p fun hin ↦ by
         rcases hp with hp | hp
         · exact (hout p hin).2.1 hp
