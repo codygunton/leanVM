@@ -5,6 +5,7 @@ public import ProverAsm.Commit.X64.Absorb.Div
 public import ProverAsm.Commit.X64.Absorb.Cuts
 public import Elf.X64.Sym.Cfg.EdgeFast
 public import Elf.X64.Sym.Cfg.Call2
+public import Elf.X64.Sym.Cfg.Div
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Commit.X64.Complete.Cuts
@@ -37,7 +38,9 @@ sym_walk wD32P := run code (jumpTable code) cuts 184 wD32.S0
 sym_walk wD64P := run code (jumpTable code) cuts 184 wD64.S1
 
 /-- The panics' states do not read the return address. -/
-theorem w12_noRet : stFree none w12.S0 = true ∧ stFree none wD32.S0 = true ∧ stFree none wD64.S1 = true := by
+theorem w12_noRet : ProverAsm.Commit.X64.Absorb.stFree none w12.S0 = true ∧
+    ProverAsm.Commit.X64.Absorb.stFree none wD32.S0 = true ∧
+    ProverAsm.Commit.X64.Absorb.stFree none wD64.S1 = true := by
   decide +kernel
 
 /-- The divisions. -/
@@ -45,8 +48,8 @@ theorem code98 : code[98]? = some (divDir .W64 .rsi) := by decide +kernel
 theorem code107 : code[107]? = some (divDir .W32 .rsi) := by decide +kernel
 
 /-- `c12` mentions neither the quotient's ghost nor the remainder's. -/
-theorem c12_free40 : stFree (some 40) c12.S = true := by decide +kernel
-theorem c12_free41 : stFree (some 41) c12.S = true := by decide +kernel
+theorem c12_free40 : NativeRustcX64.Sym.stFree (some 40) c12.S = true := by decide +kernel
+theorem c12_free41 : NativeRustcX64.Sym.stFree (some 41) c12.S = true := by decide +kernel
 
 /-- The divisions' operands: `first >> h` (its low half for `divl`) by the unit, RDX zero. -/
 theorem w12_regs32 : w12.S1.reg .rax = some (.un .trunc .W32 (.bin .shr .W64 (.var 22) (.var 23))) ∧
