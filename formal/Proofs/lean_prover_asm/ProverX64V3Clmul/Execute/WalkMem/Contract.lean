@@ -328,7 +328,8 @@ structure WalkMemPre [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : RtSt
   df : m.df = false
   align : (rspOf m).toNat % 16 = 8
   stop : StopAtE m.dmem (reg m .r9) stop
-  shared : ∃ ph, K.Shared m.dmem (reg m .rsi) plan prog ph
+  shared : ∃ ph, K.Shared m.dmem (reg m .rsi) plan prog ph ∧
+    WordAt m.dmem (reg m .rdx + 728#64) 8 ph.program.toNat
   planWF : PlanWF plan
   ins : InsMatch plan prog
   readsOk : ∀ p, K.reads p → (m.dmem.get? p).isSome ∧ ¬ σ.own p ∧
