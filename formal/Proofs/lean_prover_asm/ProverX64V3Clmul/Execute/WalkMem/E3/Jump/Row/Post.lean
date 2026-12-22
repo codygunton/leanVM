@@ -28,7 +28,6 @@ open ProverAsm.Runtime.X64.GrowOneDrowVec (drowVecGrowOneSym)
 
 /-! ## The row count's test -/
 
-omit [Host] in
 /-- The `Jrow` table's row count's test (`movzwl 1640(%rsp)`; `test $16383`): its low 14 bits
 zero. -/
 theorem chunkTestJ_eval [Kraken.Labels] {env : Env} {n : Nat}
@@ -57,7 +56,7 @@ theorem chunkTestJ_eval [Kraken.Labels] {env : Env} {n : Nat}
 variable [Host] {k : Nat} {c : Ctx} {s0 : LS} {L : Nat} {m0 : MachineData}
 
 /-- **A leaf that wrote nothing**, RSP `R`: the cut carried. -/
-theorem JRun.same (h0 : On c s0 L m0) {s : LS} {m : MachineData} (h : JRun c s0 L m0 s m)
+theorem JRun.quiet (h0 : On c s0 L m0) {s : LS} {m : MachineData} (h : JRun c s0 L m0 s m)
     {m' : MachineData} (hd : m'.dmem = m.dmem) (hrsp : rspOf m' = c.R) (hdf : m'.df = m.df) :
     JRun c s0 L m0 s m' :=
   ⟨h.on.congr hd (hrsp.trans h.on.rsp.symm) hdf,
@@ -105,7 +104,7 @@ theorem row_push (hpl : Placed ExecuteMem.code k) (hmal : MallocSpec c.rt c.S)
             R' st := by
     intro S st1 hm1 hmem hrsp hrbp
     have hd : st1.data.dmem = m.dmem := hm1.dmem_eq_ro hwf hmem
-    exact ⟨hA.run.same h0 hd (rsp_R hm1 hrsp) hm1.df, hd, reg_kept hm1 hrbp, hd ▸ hn,
+    exact ⟨hA.run.quiet h0 hd (rsp_R hm1 hrsp) hm1.df, hd, reg_kept hm1 hrbp, hd ▸ hn,
       fun hR st hP ↦ hR st hP⟩
   -- `RowPost` from a machine of `m`'s memory and RBP.
   have back : ∀ {m1 : MachineData}, m1.dmem = m.dmem → reg m1 .rbp = reg m .rbp → ∀ st,
@@ -127,10 +126,13 @@ theorem row_push (hpl : Placed ExecuteMem.code k) (hmal : MallocSpec c.rt c.S)
     obtain ⟨hrun, hd, hrbp, hrows, -⟩ := quiet hm1 t1m (t1r' (.rsp, .ptr 0 8) (by simp))
       (t1r' (.rbp, .reg .rbp) (by simp))
     have hptr : reg st1.data .r14 = (tableHdr s0.rh 4).outer.ptr := by
-      refine (hm1.regs .r14 _ (t1r' (.r14, .load 0 1632 8) (by simp))).trans ?_
       have := hn.1.2.1
       rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, hsl] at this
-      rw [slot_load (o := 1624) this]
+      have hl : (c.env m [] [] 0).load 0 1632 8 = BitVec.ofNat 64 (tableHdr s0.rh 4).outer.ptr.toNat :=
+        slot_load (o := 1624) this
+      refine (hm1.regs .r14 _ (t1r' (.r14, .load 0 1632 8) (by simp))).trans ?_
+      show (c.env m [] [] 0).load 0 1632 8 = _
+      rw [hl]
       simp
     have hlen : reg st1.data .rbx = BitVec.ofNat 64 (tableHdr s0.rh 4).chunks.length := by
       refine (hm1.regs .rbx _ (t1r' (.rbx, .load 0 1640 8) (by simp))).trans ?_
@@ -172,7 +174,7 @@ theorem counts_read3 {x : Mem GPow} (h : x.CountsLe) (a b f : Nat) :
   have e1 := Xor.counts_le_read h a
   have e2 := Xor.counts_le_read h1 b
   have e3 := Xor.counts_le_read h2 f
-  show ((readD x a b).2.2.read f).2.2.counts ≤ _
+  show (((x.read a).2.2.read b).2.2.read f).2.2.counts ≤ _
   omega
 
 /-- **The branch** (4051): `c`'s low lane (`96(%rsp)`) zero, the back edge 5720 with the model's
@@ -195,8 +197,8 @@ theorem branch (hpl : Placed ExecuteMem.code k) {oc od of : Nat}
   have hzE : (SBool.cmp .eq .W64 (.load 0 104 8) (.lit 0)).eval (c.env st.data [] [] 0) =
       decide ((s0.mem.read (s0.r.fp + oc)).1.c0 = 0) := by
     show CmpOp.apply .eq .W64 ((c.env st.data [] [] 0).load 0 104 8) (BitVec.ofNat 64 0) = _
-    rw [slot_load (o := 96) hc96, K_eq_zero_iff]
-    simp only [CmpOp.apply, low_W64]
+    rw [slot_load (o := 96) hc96]
+    simp only [K_eq_zero_iff, CmpOp.apply, low_W64]
     rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff, ← BitVec.toNat_inj,
       E1.toNat_ofNat_lt (UInt64.toNat_lt _)]
     rfl
