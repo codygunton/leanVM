@@ -138,7 +138,7 @@ theorem IndexAt.of_words {d d' : DataMem} {a a' : BitVec 64} {hd : IndexHdr} {t 
 theorem IndexAt.of_copy {d d' : DataMem} {a a' : BitVec 64} {hd : IndexHdr} {t : Index}
     (h : IndexAt d a hd t) (hc : BytesAt d' a' (bytesOf d a indexBytes))
     (hb : ∀ p, InRegions (hd.blocks t.slots.size) p → d'.get? p = d.get? p) : IndexAt d' a' hd t :=
-  IndexAt.of_words h (fun _ _ ho hw ↦ wordAt_of_copy hc hw ho) hb
+  NewProof.IndexAt.of_words h (fun _ _ ho hw ↦ wordAt_of_copy hc hw ho) hb
 
 /-- **A `GPow` copied**, its blocks kept. -/
 theorem GPowAt.of_copy {d d' : DataMem} {a a' : BitVec 64} {hd : GPowHdr} {t : GPow}
