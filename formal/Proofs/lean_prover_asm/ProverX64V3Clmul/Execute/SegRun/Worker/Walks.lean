@@ -14,8 +14,8 @@ public meta import ProverAsm.Heavy
 # The segment worker (x86-64): the walks from the cuts (`Worker.Cuts`)
 
 Each walk's leaves at the next cut are checked here (`ok_*`), from the segment's head through
-`Prediction::args`' call (`postArgs`). `postArgs`' walk reaches the `retain` loops' heads (`152`,
-`219`) and `Prediction::own`'s call; those have no cuts yet. The entry's edge to the head is not an `edgeOk2`: the head's closures
+`Prediction::args`' call (`postArgs`) and the `retain` loops (`ok_retainA`, `ok_retainB`). Their
+leaves at `Prediction::own`'s call have no cut after it yet. The entry's edge to the head is not an `edgeOk2`: the head's closures
 (regions 6 to 10) are new there, and their words come from the precondition, not from the walk.
 -/
 
@@ -45,6 +45,36 @@ sym_walk wOne2 := run code (jumpTable code) cuts one2.i one2.S
 sym_walk wPreArgs := run code (jumpTable code) cuts preArgs.i preArgs.S
 
 sym_walk wPostArgs := run code (jumpTable code) cuts postArgs.i postArgs.S
+
+sym_walk wGroup0 := run code (jumpTable code) cuts group0.i group0.S
+
+sym_walk wHeadA := run code (jumpTable code) cuts headA.i headA.S
+
+sym_walk wGroupA := run code (jumpTable code) cuts groupA.i groupA.S
+
+sym_walk wBucketA := run code (jumpTable code) cuts bucketA.i bucketA.S
+
+sym_walk wSlotA := run code (jumpTable code) cuts slotA.i slotA.S
+
+sym_walk wCopyA := run code (jumpTable code) cuts copyA.i copyA.S
+
+sym_walk wEraseA := run code (jumpTable code) cuts eraseA.i eraseA.S
+
+sym_walk wDelA := run code (jumpTable code) cuts delA.i delA.S
+
+sym_walk wMirA := run code (jumpTable code) cuts mirA.i mirA.S
+
+sym_walk wHeadB := run code (jumpTable code) cuts headB.i headB.S
+
+sym_walk wGroupB := run code (jumpTable code) cuts groupB.i groupB.S
+
+sym_walk wBucketB := run code (jumpTable code) cuts bucketB.i bucketB.S
+
+sym_walk wEraseB := run code (jumpTable code) cuts eraseB.i eraseB.S
+
+sym_walk wDelB := run code (jumpTable code) cuts delB.i delB.S
+
+sym_walk wMirB := run code (jumpTable code) cuts mirB.i mirB.S
 
 /-! ## The walks' leaves at the next cut -/
 
@@ -80,6 +110,48 @@ def σHeadNone : List (Nat × Sym) := [(39, nMinS), (41, .lit 8), (42, .lit 8)]
 
 /-- The frame's range a leaf writes. -/
 def lim0 : List (Nat × Nat × Nat) := [(0, 0, frameSize)]
+
+/-! ### The `retain` loops' edges
+
+Each ghost of a loop cut is the leaf's value: a register's, a frame word's, or a window's base (its
+alias less its offset, under the others). `edgeOk2` then checks the rest: the registers that share
+a ghost, the words, the regions. -/
+
+/-- The ghosts of `B`'s registers, as the leaf `S` has them. -/
+def σRegs (B : Cut2) (S : SState) : List (Nat × Sym) :=
+  B.regs.filterMap fun p ↦ match p.2 with
+    | .var j => if 18 ≤ j then (S.reg p.1).map (j, ·) else none
+    | _ => none
+
+/-- The ghosts of `B`'s frame words, as the leaf `S` has them. -/
+def σWords (B : Cut2) (S : SState) : List (Nat × Sym) :=
+  B.words.filterMap fun w ↦ match w.r, w.v with
+    | 0, .var j => if 18 ≤ j then match findWrite 0 w.off (S.mem ++ S.known) with
+        | some (v, 0) => some (j, v)
+        | _ => none else none
+    | _, _ => none
+
+/-- The windows' bases (regions 12 on), from their aliases under `σ`. -/
+def σWin (σ : List (Nat × Sym)) (A B : Cut2) : List (Nat × Sym) :=
+  B.aliases.filterMap fun q ↦ if 12 ≤ q.2.1 then
+    match B.rs[q.2.1]?, tsub σ [] A.toCut B.toCut q.1 with
+    | some (g, _), some e => some (g, if q.2.2 = 0 then e
+        else .bin .add .W64 e (.lit (Int.toNat ((-q.2.2) % 2 ^ 64))))
+    | _, _ => none else none
+
+/-- The ghosts at the edge from `A` to `B` by the leaf `S`. -/
+def σOf (A B : Cut2) (S : SState) : List (Nat × Sym) :=
+  let σ := σRegs B S ++ σWords B S
+  σ ++ σWin σ A B
+
+/-- What a loop cut's walk writes: the frame, the page pointers' `Vec` and its windows. -/
+def limOf (A : Cut2) : List (Nat × Nat × Nat) :=
+  A.dirty ++ ((A.rs.drop 12).zipIdx 12).map fun p ↦ (p.2, 0, p.1.2)
+
+/-- The edge from `A` to `B` by the leaf `S`: `edgeOk2` with the ghosts `σOf`, `A`'s dirty ranges
+in `B`'s. -/
+def loopEdge (A B : Cut2) (S : SState) : Bool :=
+  edgeOk2 (σOf A B S) A B 12 S (limOf A) && A.dirty.all (covered (σOf A B S) [] A B)
 
 /-- The frame and a loop's block window of `sz` bytes. -/
 def limW (sz : Nat) : List (Nat × Nat × Nat) := [(0, 0, frameSize), (13, 0, sz)]
@@ -154,6 +226,26 @@ theorem ok_preArgs :
     (preArgs.dirty ++ lim0 ++ argsLim).all (covered [] (exOf [] argsRes) preArgs postArgs) = true ∧
     wPreArgs.S0.reg .rsp = some (.ptr 0 0) ∧ wPreArgs.S0.reg .rdi = some (.ptr 0 192) ∧
     wPreArgs.S0.reg .rsi = some (.ptr 8 0) ∧ wPreArgs.S0.reg .rdx = some (.var 30) := by
+  heavy_decide
+
+theorem ok_postArgs : loopEdge postArgs group0 wPostArgs.S1 = true := by
+  heavy_decide
+
+theorem ok_retainA :
+    loopEdge group0 headA wGroup0.S1 && loopEdge headA bucketA wHeadA.S0 &&
+      loopEdge headA groupA wHeadA.S1 && loopEdge groupA groupA wGroupA.S0 &&
+      loopEdge groupA bucketA wGroupA.S1 && loopEdge bucketA headA wBucketA.S1 &&
+      loopEdge bucketA slotA wBucketA.S3 && loopEdge slotA copyA wSlotA.S0 &&
+      loopEdge copyA eraseA wCopyA.S0 && loopEdge eraseA delA wEraseA.S0 &&
+      loopEdge delA mirA wDelA.S0 && loopEdge mirA headA wMirA.S1 = true := by
+  heavy_decide
+
+theorem ok_retainB :
+    loopEdge group0 headB wGroup0.S0 && loopEdge headB groupB wHeadB.S0 &&
+      loopEdge headB bucketB wHeadB.S1 && loopEdge groupB groupB wGroupB.S0 &&
+      loopEdge groupB bucketB wGroupB.S1 && loopEdge bucketB headB wBucketB.S1 &&
+      loopEdge bucketB eraseB wBucketB.S2 && loopEdge eraseB delB wEraseB.S0 &&
+      loopEdge delB mirB wDelB.S0 && loopEdge mirB headB wMirB.S1 = true := by
   heavy_decide
 
 theorem ok_one2 :

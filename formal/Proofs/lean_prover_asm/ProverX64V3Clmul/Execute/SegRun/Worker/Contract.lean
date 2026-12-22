@@ -197,8 +197,9 @@ structure SegWalkPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (
   wGot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ WalkW m bl x.2.2.1 pg n (gotAddr l + BitVec.ofNat 64 i)
 
 /-- **`walk::<Segment>`'s postcondition**: the model's walk from `x` to `stop` ends in `r`; the
-runtime goes to `σ'`, memory changing only in what the walk writes (`WalkW`), the direction flag
-clear; the objects hold a state (the walk's end if it returned) and own `bl'`, the live blocks
+runtime goes to `σ'`, memory changing only in what the walk writes (`WalkW`), the runtime owning
+no byte it did not own but the blocks `bl` (those the walk frees) and unmapped ones, the direction
+flag clear; the objects hold a state (the walk's end if it returned) and own `bl'`, the live blocks
 `bl` swapped for `bl'` and the error's `eb`, each new one handed out; the result is `Ok(b)` (`-1`,
 then `b`) or an error owning `eb` (`ErrAt`); the segment's own cells hold the end's memory's. -/
 def SegWalkPost [Kraken.Labels] {T : Type} [GPowTable T] [SharedGPowTable T] (K : WalkKit T)
@@ -209,6 +210,7 @@ def SegWalkPost [Kraken.Labels] {T : Type} [GPowTable T] [SharedGPowTable T] (K 
     (bl' eb : List Region),
     Walk (segInterp plan) stop x r ∧
     RtPost rt S σ σ' (WalkW m bl x.2.2.1 pg n) m m' ∧ m'.df = false ∧
+    (∀ q, σ'.own q → σ.own q ∨ (m.dmem.get? q).isNone ∨ InRegions bl q) ∧
     ObjsAt K m'.dmem (reg m .rcx) (reg m .rdx) (reg m .r8) pgt ga n y bl' ∧
     LiveSwap σ σ' bl (bl' ++ eb) ∧
     (∀ b ∈ bl' ++ eb, b ∈ bl ∨ Handed S σ σ' (InRegions bl) m m' b.1 b.2) ∧
@@ -370,7 +372,8 @@ structure WorkerPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (S
   slotsLow : E.base.toNat + outBytes * bs.length < 2 ^ 63
 
 /-- **The worker's postcondition**: the runtime goes to `σ'`, memory changing only in what it writes
-(`WorkerW`); each segment `c` of `lo..hi` ran (`SegDone`) and, if output `c` is `Some`, owns the
+(`WorkerW`), the runtime owning no byte it did not own but unmapped ones (the worker frees only
+blocks it took); each segment `c` of `lo..hi` ran (`SegDone`) and, if output `c` is `Some`, owns the
 new live blocks `bl c` (`Heap`); the other live blocks stay; the direction flag stays clear. -/
 def WorkerPost [Kraken.Labels] {T : Type} [GPowTable T] [SharedGPowTable T] (K : WalkKit T)
     (rt : Runtime) (S : Nat) (σ : RtState) (plan : Plan) (s : WalkState T) (p : Prediction Arg)
@@ -380,6 +383,7 @@ def WorkerPost [Kraken.Labels] {T : Type} [GPowTable T] [SharedGPowTable T] (K :
   let hi := (reg m .rdx).toNat
   ∃ (σ' : RtState) (bl : Nat → List Region),
     RtPost rt (S + workerFrame) σ σ' (WorkerW s p bs E.base lo hi pg n) m m' ∧ m'.df = false ∧
+    (∀ q, σ'.own q → σ.own q ∨ (m.dmem.get? q).isNone) ∧
     (∀ c, lo ≤ c → c < hi → SegDone plan s p bs c E.base pg m'.dmem) ∧
     (∀ c, lo ≤ c → c < hi → ∀ g : SegOut, SlotAt m'.dmem (slot E.base c) (some g) →
       K.Heap m'.dmem (slot E.base c) (slot E.base c + 288#64) (slot E.base c + 560#64)

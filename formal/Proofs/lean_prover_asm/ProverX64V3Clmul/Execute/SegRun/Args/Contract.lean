@@ -107,11 +107,12 @@ structure ArgsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (p : P
 /-- **`Prediction::args`' postcondition**: the result a `RawTable<(u32, Cell)>` holding iteration
 `k`'s arguments (`SeedTableAt`), its control bytes 16-aligned, its block handed out and live
 unless it is hashbrown's static empty table; memory changed as `RtPost` allows with the result
-given. -/
+given, the runtime owning no byte it did not own but unmapped ones (it frees nothing). -/
 def ArgsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (p : Prediction Arg)
     (m m' : MachineData) : Prop :=
   ∃ (σ' : RtState) (ctrl : BitVec 64) (t : RawTable Nat Cell),
     RtPost rt (S + argsFrame) σ σ' (InRange (reg m .rdi) 32) m m' ∧ m'.df = false ∧
+    (∀ q, σ'.own q → σ.own q ∨ (m.dmem.get? q).isNone) ∧
     SeedTableAt m'.dmem (reg m .rdi) ctrl t (seedMap (predArgs p (reg m .rdx).toNat)) ∧
     ((t.mask = 0 ∧ t.items = 0 ∧ σ'.live = σ.live) ∨
       (σ'.live = cellTableBlock ctrl t.mask :: σ.live ∧
