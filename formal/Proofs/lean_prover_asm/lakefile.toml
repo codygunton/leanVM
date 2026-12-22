@@ -59,8 +59,11 @@ defaultTargets = [
   "ProverX64V3ClmulShim",
   "ProverAsmContractWhir",
   "ProverAsmContractBus",
+  "ProverX64V3ClmulExecute",
+  "ProverX64V3ClmulHints",
   "ProverX64V3ClmulHash",
   "ProverX64V3ClmulPlanNew",
+  "ProverAsmRuntimeX64",
 ]
 
 [leanOptions]
@@ -193,6 +196,13 @@ globs = ["ProverAsm.Model.Keccak.+"]
 name = "ProverAsmKeccakX64"
 roots = []
 globs = ["ProverAsm.Keccak.X64.+"]
+
+# `RawVecInner::reserve::do_reserve_and_handle` and `finish_grow` against `RawVec.ReserveSpecFor`
+# (`ProverAsm/Runtime/X64/Reserve*`), through the symbolic executor's cuts.
+[[lean_lib]]
+name = "ProverAsmRuntimeX64"
+roots = []
+globs = ["ProverAsm.Runtime.X64.+"]
 
 [[lean_lib]]
 name = "ProverAsmModelNtt"
@@ -518,6 +528,13 @@ name = "ProverAsmWitnessX64"
 roots = []
 globs = ["ProverAsm.Witness.X64.+"]
 
+# The machine proofs of `cpu::execute`'s serial executor (`execute_once`, `walk::<Mem>` and their
+# callees) on the `x86v3clmul` prover pin.
+[[lean_lib]]
+name = "ProverX64V3ClmulExecute"
+roots = []
+globs = ["ProverX64V3Clmul.Execute.+"]
+
 # The shim's `leanvm_prover_prove` entry on its callees' contracts: the walk of its machine code.
 [[lean_lib]]
 name = "ProverX64V3ClmulShim"
@@ -533,6 +550,13 @@ globs = ["ProverAsm.Contract.Whir.+"]
 name = "ProverAsmContractBus"
 roots = []
 globs = ["ProverAsm.Contract.Bus.+"]
+
+# The machine proofs of `cpu::hints` (`GPow`, `Index`, `bounded_dlog`) against the model
+# `ProverAsm.Model.Hints`.
+[[lean_lib]]
+name = "ProverX64V3ClmulHints"
+roots = []
+globs = ["ProverX64V3Clmul.Hints.+"]
 
 # hashbrown's `reserve_rehash` and `HashMap::insert` copies on `RawTable`'s contracts
 # (`ProverAsm.Runtime.HashTable`): the walks of their machine code.
