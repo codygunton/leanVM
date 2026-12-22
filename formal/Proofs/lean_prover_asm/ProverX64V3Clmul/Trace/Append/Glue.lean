@@ -906,7 +906,7 @@ theorem table_dispatch (tb : Tbl) (htb : tb ≠ .xor) {K0 : Nat} (hcode : Placed
             fun hlq ↦ absurd hlq (hry.keepLow _ (he.pubK _ (.inr (.inl hq))))⟩
         · exact hq.elim
       refine .inr (.inl ⟨σT, hv, st1.data.dmem, σ, hc, cp, dp, _, hin,
-        table_appendInv tb hy ht hj hl hfr3 hdone hs hd hW he.sw hin.2.2.1.2.2.2.2.2 hrt hin.2.2.1.2.2.1,
+        table_appendInv tb hy ht hj hl hfr3 hdone hs hd hW he.sw hin.2.2.1.2.2.2.2.2 hrt.2.1 hin.2.2.1.2.2.1,
         hl, hdone, hs, hd, ?_, hfr.le⟩)
       refine ht3.of_pub (tb := tb) (W := fun q ↦ frameW tb F q ∨ InRange tls 1 q ∨ False) hy.frame he.sw
         (fun q hq hlq ↦ ?_) hin.2.2.1.2.2.2.2.2

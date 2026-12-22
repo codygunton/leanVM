@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Trace.Append.Prologue
+public import Elf.X64.Sym.Cfg.Frame
 public meta import ProverX64V3Clmul.Trace.Append.Between
 
 /-!
@@ -159,11 +160,11 @@ theorem kb403_spec {kb kl : Nat} (hp : Placed kecBSeg kb) (hpl : Placed kecLSeg 
     · exact (show st'.pc = Kraken.Labels.label! ".LRowSetAppend_640" from hpc').trans (hp.label kecL317)
     · have hc0 : (!decide (X.j0 < X.C)) = true := by rw [← Ec]; exact hc'.1
       simp only [Bool.not_eq_eq_eq_not, Bool.not_true, decide_eq_false_iff_not] at hc0
-      exact mid hm' rfl rfl rfl rfl rfl X.C fun c h1 h2 ↦ hc0 (by omega)
+      exact mid hm' rfl rfl rfl rfl X.C fun c h1 h2 ↦ hc0 (by omega)
   · -- The loop from chunk `j0`.
     refine fun st' ⟨hm', hc', hpc'⟩ ↦ .done _ (.inl ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩)
     · exact (show st'.pc = Kraken.Labels.label! ".LRowSetAppend_637" from hpc').trans (hp.label kecL314)
-    · exact mid hm' rfl rfl rfl rfl rfl X.j0 fun c h1 h2 ↦ by omega
+    · exact mid hm' rfl rfl rfl rfl X.j0 fun c h1 h2 ↦ by omega
     · have hc0 : (!decide (X.j0 < X.C)) = false := by rw [← Ec]; exact hc'.1
       simpa using hc0
     · refine (hm'.regs .r8 _ rfl).trans ?_
@@ -296,72 +297,6 @@ theorem kb311_spec {kb kl : Nat} (hp : Placed kecBSeg kb) (hpl : Placed kecLSeg 
     · exact (hm'.regs .rax _ rfl).trans Ej0
     · exact (hm'.regs .rcx _ rfl).trans Lcp
     · exact (hm'.regs .rdx _ rfl).trans LC
-
-/-! ## The `set_len` loop -/
-
-omit [Host] in
-theorem mapped_of_inRange {d : DataMem} {a q : BitVec 64} {n : Nat} (hm : Mapped d a n) (hq : InRange a n q) :
-    (d.get? q).isSome := by
-  rw [addr_of_sub a q]
-  exact hm _ hq
-
-/-- A chunk's length word is data memory of `m`, apart from the frame and the TLS byte. -/
-theorem BHyp.lenW_ok (h : BHyp rt S σ X m) {c : Nat} (hc : c < X.C) :
-    Mapped m.dmem (X.lenW c) 8 ∧ (X.lenW c).toNat + 8 ≤ 2 ^ 64 ∧ Apart (X.F - 8#64) 176 (X.lenW c) 8 ∧
-      ¬ InRange (X.lenW c) 8 X.tls := by
-  have hcp := h.cpNw
-  have hin : ∀ q, InRange (X.lenW c) 8 q → InRange X.cp (24 * X.C) q := fun q hq ↦ lenW_in X hc hcp hq
-  refine ⟨fun i hi ↦ mapped_of_inRange h.cpMapped (hin _ (inRange_off0 hi (by decide))),
-    lenW_noWrap X hc hcp, apart_of_not (by decide) (fun q hq hq' ↦ ?_) (by decide) (by decide), fun hq ↦ ?_⟩
-  · exact ProverX64V3Clmul.Runtime.not_inRange_of_apart h.apCp h.frameNw (by unfold NoWrap; omega) (hin q hq') hq
-  · exact ProverX64V3Clmul.Runtime.not_inRange_of_apart h.tlsCp h.tlsNw (by unfold NoWrap; omega) (hin _ hq)
-      (inRange_of_toNat (Nat.le_refl _) (by omega))
-
-/-- **A chunk set**: from `BMid0 .r10 X j` at `s`, memory `d` changed only at chunk `j`'s length word,
-which holds `clen E j`, is `BMid0 .r10 X (j + 1)`. -/
-theorem BMid0.step (h : BHyp rt S σ X m) {rS : Reg64} {j : Nat} {s d : MachineData} (hb : BMid0 rS X j m s)
-    (hj0 : X.j0 ≤ j)
-    (hj : j < X.C) (hk : Kept s.dmem d.dmem) (hs : SameOutside s.dmem d.dmem (InRange (X.lenW j) 8))
-    (hw : WordAt d.dmem (X.lenW j) 8 (clen X.E j)) (hrsp : reg d .rsp = X.F) (hdf : d.df = false)
-    (hrbx : reg d rS = X.sf) : BMid0 rS X (j + 1) m d := by
-  have hcp := h.cpNw
-  refine ⟨hrsp, hdf, fun q hq ↦ hk q (hb.kept q hq), fun q hq ↦ ?_, ?_, fun c h1 h2 ↦ ?_, hrbx⟩
-  · rw [hs q fun h' ↦ hq (.inr (.inr ⟨j, hj0, hj, h'⟩))]
-    exact hb.same q hq
-  · rw [hs _ (h.lenW_ok hj).2.2.2]
-    exact hb.tls
-  · by_cases e : c = j
-    · subst e
-      exact hw
-    · refine (hb.done c h1 (by omega)).of_agree fun i hi ↦ hs _ ?_
-      exact lenW_apart X (by omega) hj e hcp (inRange_off0 hi (by decide))
-
-/-- The walk's environment over chunk `c`'s length word, from a state `s` that `BMid0` describes. -/
-theorem lenW_wf (h : BHyp rt S σ X m) {rS : Reg64} {j : Nat} {s : MachineData} (hb : BMid0 rS X j m s) {c : Nat}
-    (hc : c < X.C) : (Env.ofMachine s [(X.F - 8#64, 176), (X.lenW c, 8)]).WF := by
-  obtain ⟨hmc, hnw, hap, -⟩ := h.lenW_ok hc
-  exact Env.wf_of ⟨⟨fun i hi ↦ hb.kept _ (h.frameMapped i hi), h.frameNw⟩,
-    ⟨fun i hi ↦ hb.kept _ (hmc i hi), hnw⟩, trivial⟩ (List.Pairwise.cons (by simpa using hap)
-      (List.pairwise_singleton _ _))
-
-/-- **A chunk's length word written** by a walk at offset `0` of region 1 (the word), RSP the frame:
-`BMid0.step` from the walk's leaf. -/
-theorem lenW_leaf (h : BHyp rt S σ X m) {rS : Reg64} {j : Nat} {s : MachineData} (hb : BMid0 rS X j m s)
-    (hj0 : X.j0 ≤ j)
-    (hj : j < X.C) {S' : SState} {d : MachineData} (hm' : Match (Env.ofMachine s [(X.F - 8#64, 176), (X.lenW j, 8)]) S' d)
-    {v : Sym} (hmem : S'.mem = [{ r := 1, off := 0, n := 8, v := v }])
-    (hv : v.eval (Env.ofMachine s [(X.F - 8#64, 176), (X.lenW j, 8)]) = BitVec.ofNat 64 (clen X.E j))
-    (hsp : S'.reg .rsp = some (.ptr 0 8)) (hbx : S'.reg rS = some (.reg rS)) : BMid0 rS X (j + 1) m d := by
-  have hwf := lenW_wf h hb hj
-  refine hb.step h hj0 hj (hm'.kept hwf) ?_ ?_ ((hm'.regs .rsp _ hsp).trans (fb_add8 _)) (hm'.df.trans hb.df)
-    ((hm'.regs rS _ hbx).trans hb.rs)
-  · refine get?_of_writes0 hm' hwf.toWFRo (fun w hw' ↦ ?_)
-    rw [hmem, List.mem_singleton] at hw'
-    subst hw'
-    refine ⟨rfl, fun b sz hb' a h1 h2 ↦ ?_⟩
-    cases hb'
-    exact inRange_of_toNat h1 h2
-  · exact wordAt_written1 hm' (r := 1) rfl (by decide) hmem hv clen_lt
 
 /-- **The loop's first chunk** (`.LBB507_314`): chunk `j0` set; on to `.LBB507_316` with chunk
 `j0 + 1`, or to `.LBB507_317` after the last. -/
@@ -736,6 +671,153 @@ theorem kb319_spec (hfree : FreeSpec rt S) {kb : Nat} (hp : Placed kecBSeg kb)
         simp [BCtx.liveAfter, e]
       rw [hl'] at hat3
       exact hat3.mono (fun q hq ↦ hq.elim .inl fun h ↦ .inr ⟨e, h⟩) fun q hq ↦ hq
+
+end
+
+/-! ## The return -/
+
+/-- A loaded word is the word there, for mapped bytes. -/
+theorem load_eq_word [Kraken.Labels] {env : Env} {r off : Nat} {a : BitVec 64}
+    (ha : env.base r + BitVec.ofNat 64 off = a) (hmap : Mapped env.mem0 a 8) :
+    env.load r off 8 = word env.mem0 a := by
+  have hget : ∀ i < 8, env.mem0.get? (a + BitVec.ofNat 64 i) = some ((env.mem0.get? (a + BitVec.ofNat 64 i)).getD 0) :=
+    fun i hi ↦ by
+      obtain ⟨y, hy⟩ := Option.isSome_iff_exists.mp (hmap i hi)
+      rw [hy]
+      rfl
+  unfold word Env.load
+  rw [loadInt_of_get? _ _ 8 _ hget, Option.getD_some]
+  congr 3
+  funext i
+  rw [← ha, add_ofNat_add_ofNat]
+
+/-- `retOf` of a state whose word at RSP is `d`'s at `a`. -/
+theorem retOf_of_word {m : MachineData} {d : DataMem} {a : BitVec 64} (hr : rspOf m = a)
+    (h : ∀ i < 8, d.get? (a + BitVec.ofNat 64 i) = m.dmem.get? (a + BitVec.ofNat 64 i)) :
+    Int64.ofBitVec (word d a) = retOf m := by
+  rw [retOf_eq_word, hr]
+  unfold word
+  rw [loadInt_congr h]
+
+section
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {X : BCtx} {m : MachineData}
+
+/-- **The entry's saved words survive the step**: bytes from `F + 168` to `F + 224` that the step
+keeps (`BKeep`, not its writes) hold, at a state `BAt0` describes, what they held at `m`. -/
+theorem BAt0.upper (h : BHyp rt S σ X m) {G : BitVec 64 → Prop} {l : List (BitVec 64 × Nat)} {d : MachineData}
+    (hat : BAt0 rt S σ X m G l d) {q : BitVec 64} (hk : BKeep σ X S m q) (hw : ¬ X.W q)
+    (hq : X.F.toNat + 168 ≤ q.toNat) : d.dmem.get? q = m.dmem.get? q := by
+  obtain ⟨σ', hf, -⟩ := hat.rt
+  have hF := h.frame
+  have hrm : rspOf m = X.F := h.rsp
+  refine hf.get_eq hk.1 (fun h' ↦ h'.elim hw fun hs ↦ ?_) (fun h' ↦ hk.2.1 (hat.freed q h')) hk.2.2.2
+  rw [KeccakGkr.scratch_iff (by rw [hrm]; have := hF.lo; omega), hrm] at hs
+  omega
+
+/-- **The return** (`.LBB507_644`): the frame popped, the callee-saved registers the entry `m0`'s
+(the frame's saved words, `PSaved`), `ret` to the entry's return address. -/
+theorem kret_spec {kb : Nat} (hp : Placed kecBSeg kb) {G : BitVec 64 → Prop}
+    {l : List (BitVec 64 × Nat)} {m0 : MachineData} (hrsp0 : rspOf m0 = slot X.F 216) {st : MachineState}
+    (hpc : st.pc = Host.addrOf (kb + 54)) (hat : BAt0 rt S σ X m G l st.data)
+    (hsv : PSaved X.F m0 st.data.dmem) (hmap : Mapped st.data.dmem (X.F - 8#64) 232)
+    (hnw : (X.F - 8#64).toNat + 232 ≤ 2 ^ 64) :
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+      (∀ r, calleeSaved r = true → reg st'.data r = reg m0 r) ∧ st'.data.df = false ∧
+      st'.data.dmem = st.data.dmem) st := by
+  let env : Env := Env.ofMachine st.data [(X.F - 8#64, 232)]
+  have hwf : env.WF := Env.wf_of ⟨⟨hmap, hnw⟩, trivial⟩ (List.pairwise_singleton _ _)
+  have hm0 : Match env k644S st.data := by
+    refine match_ofMachine ⟨rfl, trivial⟩ ⟨?_, trivial⟩ trivial trivial trivial
+    show reg st.data .rsp = X.F - 8#64 + BitVec.ofInt 64 8
+    rw [hat.rsp, fb_add8]
+  have hL : ∀ {o v : Nat}, WordAt st.data.dmem (slot X.F o) 8 v → env.load 0 (o + 8) 8 = BitVec.ofNat 64 v :=
+    fun hw ↦ frame_load rfl rfl hw
+  have hsl : ∀ r : Reg64, BitVec.ofNat 64 (reg m0 r).toNat = reg m0 r := fun r ↦ ofNat_toNat' _
+  refine walk_then hp kecW644 hwf.toWFRo ⟨trivial, trivial⟩ (by rw [hpc]) hm0 ⟨?_, trivial⟩
+  rintro st' ⟨hm', -, hpc'⟩
+  have hd : st'.data.dmem = st.data.dmem := hm'.dmem_eq hwf rfl
+  refine .done _ ⟨?_, ?_, fun r hr ↦ ?_, hm'.df.trans hat.df, hd⟩
+  · refine hpc'.trans ?_
+    show Int64.ofBitVec (env.load 0 224 8) = _
+    have hmw : Mapped env.mem0 (slot X.F 216) 8 := fun i hi ↦ by
+      have := hmap (224 + i) (by omega)
+      rwa [← add_ofNat_add_ofNat, slot_region] at this
+    rw [load_eq_word (by rw [show env.base 0 = X.F - 8#64 from rfl, slot_region]) hmw]
+    exact retOf_of_word hrsp0 hsv.ret
+  · have e : reg st'.data .rsp = X.F - 8#64 + BitVec.ofInt 64 232 := hm'.regs .rsp _ rfl
+    show reg st'.data .rsp = _
+    rw [e, hrsp0]
+    rw [show BitVec.ofInt 64 232 = 8#64 + (BitVec.ofNat 64 216 + 8#64) by decide, ← BitVec.add_assoc,
+      BitVec.sub_add_cancel, slot, BitVec.add_assoc]
+  · cases r <;> simp only [calleeSaved, Bool.false_eq_true] at hr
+    · exact (hm'.regs .rbx _ rfl).trans ((hL hsv.rbx).trans (hsl _))
+    · exact (hm'.regs .rbp _ rfl).trans ((hL hsv.rbp).trans (hsl _))
+    · exact (hm'.regs .r12 _ rfl).trans ((hL hsv.r12).trans (hsl _))
+    · exact (hm'.regs .r13 _ rfl).trans ((hL hsv.r13).trans (hsl _))
+    · exact (hm'.regs .r14 _ rfl).trans ((hL hsv.r14).trans (hsl _))
+    · exact (hm'.regs .r15 _ rfl).trans ((hL hsv.r15).trans (hsl _))
+
+omit [Host] in
+theorem slot_add_slot (F : BitVec 64) (o i : Nat) : slot F o + BitVec.ofNat 64 i = slot F (o + i) := by
+  unfold slot
+  rw [add_ofNat_add_ofNat]
+
+/-- The entry's saved words in the frame, from `F + 168` to `F + 224`. -/
+def upper (F : BitVec 64) : BitVec 64 → Prop := InRange (slot F 168) 56
+
+/-- **The `KECCAK` table's join's end to the return**: from `.LBB507_634` with what the step reads
+(`BHyp`) and the entry `m0`'s callee-saved registers and return address in the frame (`PSaved`, at
+bytes the step keeps), under `free`'s contract, the machine returns to `m0`'s return address, RSP 8
+above `m0`'s, the callee-saved registers `m0`'s; memory the step's (`BMem`) and the runtime as the two
+`free`s leave it. -/
+theorem epilogue_spec (hfree : FreeSpec rt S) {K0 : Nat} (hcode : Placed code K0) (hH : X.H = 160)
+    {st : MachineState} (h : BHyp rt S σ X st.data) (hpc : st.pc = Host.addrOf (K0 + b773Offset))
+    {m0 : MachineData} (hrsp0 : rspOf m0 = slot X.F 216) (hsv : PSaved X.F m0 st.data.dmem)
+    (hup : ∀ q, upper X.F q → BKeep σ X S st.data q ∧ ¬ X.W q) (hFn : X.F.toNat + 224 ≤ 2 ^ 64) :
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+      (∀ r, calleeSaved r = true → reg st'.data r = reg m0 r) ∧ st'.data.df = false ∧
+      BMem X st.data.dmem st'.data.dmem ∧
+      ∃ σ', KeccakGkr.Frame rt σ σ' (X.W1 S st.data) X.Freed st.data st'.data ∧ σ'.live = X.liveAfter σ.live) st := by
+  have hp : Placed kecBSeg (K0 + b773Offset) := Placed.infix hcode kecBSeg_in_code
+    (append_ne_nil (ne_nil_of_length b773_length (by decide)))
+  have hpl : Placed kecLSeg (K0 + b784Offset) := Placed.infix hcode kecLSeg_in_code
+    (append_ne_nil (ne_nil_of_length b784_length (by decide)))
+  have hF := h.frame
+  have hlo := hF.lo
+  have eF : (X.F - 8#64).toNat = X.F.toNat - 8 := KeccakGkr.toNat_sub_of_le (S := 8) (by omega)
+  have hfn : (X.F - 8#64).toNat + 232 ≤ 2 ^ 64 := by omega
+  have eS : ∀ o, o < 224 → (slot X.F o).toNat = X.F.toNat + o := fun o ho ↦ by
+    unfold slot; rw [toNat_add_ofNat _ _ (by omega)]
+  have hupI : ∀ {o i : Nat}, 168 ≤ o → o + i < 224 → upper X.F (slot X.F o + BitVec.ofNat 64 i) := fun {o i} h1 h2 ↦ by
+    unfold upper
+    rw [slot_add_slot]
+    exact inRange_of_toNat (by rw [eS _ (by omega), eS _ (by omega)]; omega)
+      (by rw [eS _ (by omega), eS _ (by omega)]; omega)
+  have hupT : ∀ {q : BitVec 64}, upper X.F q → X.F.toNat + 168 ≤ q.toNat := fun {q} hq ↦ by
+    have := toNat_of_inRange (by rw [eS _ (by omega)]; omega) hq
+    rw [eS _ (by omega)] at this
+    omega
+  refine Eventually.bind (kto317 hp hpl hH h (by rw [hpc, Nat.add_zero])) fun st1 h1 ↦
+    Eventually.bind (kb317_spec hfree hp hH h h1) fun st2 ⟨hpc2, h2⟩ ↦
+      Eventually.bind (kb319_spec hfree hp h hpc2 h2) fun st3 ⟨hpc3, h3⟩ ↦ ?_
+  have hkeep : ∀ {q : BitVec 64}, upper X.F q → st3.data.dmem.get? q = st.data.dmem.get? q := fun hq ↦
+    h3.upper h (hup _ hq).1 (hup _ hq).2 (hupT hq)
+  have hw : ∀ {o v : Nat}, 168 ≤ o → o + 8 ≤ 224 → WordAt st.data.dmem (slot X.F o) 8 v →
+      WordAt st3.data.dmem (slot X.F o) 8 v := fun h1 h2 hw ↦ hw.of_agree fun i hi ↦ hkeep (hupI h1 (by omega))
+  have hsv3 : PSaved X.F m0 st3.data.dmem :=
+    ⟨hw (by omega) (by omega) hsv.rbx, hw (by omega) (by omega) hsv.r12, hw (by omega) (by omega) hsv.r13,
+      hw (by omega) (by omega) hsv.r14, hw (by omega) (by omega) hsv.r15, hw (by omega) (by omega) hsv.rbp,
+      fun i hi ↦ (hkeep (hupI (by omega) (by omega))).trans (hsv.ret i hi)⟩
+  obtain ⟨σ', hf3, hl3⟩ := h3.rt
+  have hmap3 : Mapped st3.data.dmem (X.F - 8#64) 232 := fun i hi ↦ by
+    by_cases hi' : i < 176
+    · exact hf3.1 _ (h.frameMapped i hi')
+    · have hq : upper X.F (X.F - 8#64 + BitVec.ofNat 64 i) := by
+        rw [show i = (i - 8) + 8 by omega, slot_region, show i - 8 = 168 + (i - 176) by omega, ← slot_add_slot]
+        exact hupI (by omega) (by omega)
+      exact hf3.1 _ (hup _ hq).1.2.2.2
+  refine (kret_spec hp hrsp0 hpc3 h3 hsv3 hmap3 hfn).mono fun st4 ⟨h1, h2, h4, h5, hd⟩ ↦
+    ⟨h1, h2, h4, h5, by rw [hd]; exact h3.mem, σ', hf3.congr hd, hl3⟩
 
 end
 

@@ -1581,7 +1581,7 @@ theorem BHyp.scratch_not_own (h : BHyp rt S σ X m) {q : BitVec 64} (hq : scratc
 
 /-- `.LBB507_317`'s walk's writes: the table's length and, before the call, the return slot. -/
 theorem w317_R {env : Env} (henv : env.regions = [(X.F - 8#64, 176), (X.lenA, 8), (gotAddr "free", 8)])
-    {L : List Write} (hL : ∀ w ∈ L, w = ⟨0, 0, 8, .retAddr⟩ ∨ w = ⟨1, 0, 8, .reg .r10⟩) :
+    {rE : Reg64} {L : List Write} (hL : ∀ w ∈ L, w = ⟨0, 0, 8, .retAddr⟩ ∨ w = ⟨1, 0, 8, .reg rE⟩) :
     ∀ w ∈ L, w.off = 0 ∧ ∀ b sz, env.regions[w.r]? = some (b, sz) → ∀ a,
       b.toNat ≤ a.toNat → a.toNat < b.toNat + w.n → (InRange X.lenA 8 a ∨ InRange (X.F - 8#64) 8 a) := by
   intro w hw
