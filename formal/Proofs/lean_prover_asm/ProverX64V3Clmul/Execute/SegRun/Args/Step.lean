@@ -53,6 +53,36 @@ theorem frame_lim {A B : Cut2} {mA mB : List (Nat × Nat)} (hrsA : A.rs = baseRs
 
 end
 
+omit [Host] in
+theorem edgeOk2_within {σ : List (Nat × Sym)} {A0 B : Cut2} {p : Nat} {S : SState}
+    {lim : List (Nat × Nat × Nat)} (h : edgeOk2 σ A0 B p S lim = true) :
+    writesWithin S lim = true := by
+  simp only [edgeOk2, Bool.and_eq_true] at h
+  exact h.1.1.2
+
+omit [Host] in
+theorem callOk2_within {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)}
+    {resM : List (Nat × Nat × Nat)} {A0 B : Cut2} {p : Nat} {S : SState}
+    {lim clim cp : List (Nat × Nat × Nat)} (h : callOk2 σ res resM A0 B p S lim clim cp = true) :
+    writesWithin S lim = true := by
+  simp only [callOk2, Bool.and_eq_true] at h
+  exact h.1.1.1.1.2
+
+/-- The base ghosts at a cut. -/
+theorem BaseG.of {B : Cut2} {more : List (Nat × Nat)} (hrs : B.rs = baseRs ++ more)
+    (hlab : B.labels = baseLabels) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 frameSize (Out c) H B P g st) : BaseG c g :=
+  let ⟨h1, h2, h3, h4, h5, h6, h7⟩ := cut_ghosts hrs hlab hA
+  ⟨h1, h2, h3, h4, h5, h6, h7⟩
+
+omit [Host] in
+/-- A cut's windows: its regions from 7 on. -/
+theorem regions_tail [Kraken.Labels] {B : Cut2} {more : List (Nat × Nat)} (hrs : B.rs = baseRs ++ more)
+    {g : Nat → BitVec 64} (hb : BaseG c g) {r : Nat} (hr : 7 ≤ r) :
+    (B.regions g)[r]? = (more.map fun p => (g p.1, p.2))[r - 7]? := by
+  rw [cut_regions hrs hb, List.getElem?_append_right (by rw [baseList_len]; omega), baseList_len]
+
 /-- **The runtime after a leaf** whose writes are in the frame and in windows of the blocks. -/
 theorem RtNow.leaf7 (he : Entry c) {B : Cut2} {more : List (Nat × Nat)} (hrs : B.rs = baseRs ++ more)
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
