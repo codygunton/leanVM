@@ -273,6 +273,25 @@ theorem handed_foot (he : c.Entry) {cc : Nat} (hcc : cc ≤ c.hi) {σ' σ'' : Rt
   · rw [Option.isNone_iff_eq_none.mp h] at hm; cases hm
   · exact h
 
+/-- **The segment's blocks after `malloc`** hands out `(p, n)`: still pairwise apart and not
+empty. -/
+theorem xbDisj_alloc {cc : Nat} {σ' σ'' : RtState} {p : BitVec 64} {n : Nat} {bl : Nat → List Region} {xb : List Region}
+    {d : MachineData} (hrt : c.fr.RtNow σ'' ((p, n) :: xb ++ doneBlocks bl c.lo cc) d)
+    (hlive : σ''.live = (p, n) :: σ'.live) (hxb : ∀ b ∈ xb, b ∈ σ'.live)
+    (h : ProverAsm.Statement.TranscriptTier.Disjoint xb ∧ ∀ b ∈ xb, 0 < b.2) (hn : 0 < n) :
+    ProverAsm.Statement.TranscriptTier.Disjoint ((p, n) :: xb) ∧ ∀ b ∈ (p, n) :: xb, 0 < b.2 := by
+  have hpw : List.Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) σ''.live := hrt.at'.2.1.2.1
+  rw [hlive] at hpw
+  have hnw := (hrt.at'.2.1.2.2 (p, n) (by rw [hlive]; exact List.mem_cons_self ..)).2.1
+  refine ⟨⟨fun r hr ↦ ?_, List.Pairwise.cons (fun b hb ↦ (List.pairwise_cons.mp hpw).1 b (hxb b hb))
+    h.1.2⟩, fun b hb ↦ ?_⟩
+  · rcases List.mem_cons.mp hr with rfl | hr
+    · exact hnw
+    · exact h.1.1 r hr
+  · rcases List.mem_cons.mp hb with rfl | hb
+    · exact hn
+    · exact h.2 b hb
+
 /-! ## Inside a segment -/
 
 variable [GPowTable T] [SharedGPowTable T]
@@ -301,6 +320,7 @@ theorem Mid.of_between (he : c.Entry) {cc : Nat} (h1 : c.lo ≤ cc) (h2 : cc < c
     · exact hsl ⟨c', a, by omega, hs⟩
     · exact hoc c' a (by omega) (by omega) hoc'
   xbFoot b hb := nomatch hb
+  xbDisj := ⟨⟨(fun _ h ↦ nomatch h), List.Pairwise.nil⟩, fun _ h ↦ nomatch h⟩
 
 /-- **`Mid` after writes**: into what the runtime may hand out or the stack below the entry's RSP,
 off the done segments' footprint, the runtime then at `σ''` with the segment's blocks `xb'`. -/
@@ -311,7 +331,8 @@ theorem Mid.keep (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Re
     (hR : ∀ q, R q → c.fr.Heapish q ∨ scratch c.m0 (c.S + workerFrame) q)
     (hfoot : ∀ q, R q → ¬DoneFoot c cc bl q) {σ'' : RtState} {xb' : List Region}
     (hrt : c.fr.RtNow σ'' (xb' ++ doneBlocks bl c.lo cc) d')
-    (hxb : ∀ b ∈ xb', ∀ i < b.2, ¬DoneFoot c cc bl (b.1 + BitVec.ofNat 64 i)) :
+    (hxb : ∀ b ∈ xb', ∀ i < b.2, ¬DoneFoot c cc bl (b.1 + BitVec.ofNat 64 i))
+    (hxd : ProverAsm.Statement.TranscriptTier.Disjoint xb' ∧ ∀ b ∈ xb', 0 < b.2) :
     Mid c cc σ'' bl xb' F d' where
   rt := hrt
   kept := h.kept.trans hk
@@ -328,6 +349,7 @@ theorem Mid.keep (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Re
     · exact hh hH
     · exact hsr (scratch_ret hS)
   xbFoot := hxb
+  xbDisj := hxd
 
 /-- **`Mid` after a leaf** that writes only the frame below the entry's RSP. -/
 theorem Mid.leaf (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Region}
@@ -339,7 +361,7 @@ theorem Mid.leaf (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Re
     (fun a ha hf ↦ (foot_facts he h2.le h.rt h.kept hf).2.2 (scratch_ret (frame_write he h0 ha).1))
     (h.rt.keep hs hk fun a ha ↦ by
       obtain ⟨i, hi, rfl⟩ := inRange_addr (frame_write he h0 ha).2
-      exact he.ok.safe_frame h.rt.own hi) h.xbFoot
+      exact he.ok.safe_frame h.rt.own hi) h.xbFoot h.xbDisj
 
 /-- **`Mid` after a call into the runtime** from the frame's base, its `RtPost` with `G` given
 (heapish or on the stack, off the done segments' footprint), the runtime then at `σ''` with the
@@ -350,13 +372,14 @@ theorem Mid.call (he : c.Entry) {cc : Nat} {σ' σ'' : RtState} {bl : Nat → Li
     (hG : ∀ a, G a → c.fr.Heapish a ∨ scratch c.m0 (c.S + workerFrame) a)
     (hGf : ∀ a, G a → ¬DoneFoot c cc bl a) (hpost : RtPost c.rt c.S σ' σ'' G d1 d2)
     (hrt : c.fr.RtNow σ'' (xb' ++ doneBlocks bl c.lo cc) d2)
-    (hxb : ∀ b ∈ xb', ∀ i < b.2, ¬DoneFoot c cc bl (b.1 + BitVec.ofNat 64 i)) :
+    (hxb : ∀ b ∈ xb', ∀ i < b.2, ¬DoneFoot c cc bl (b.1 + BitVec.ofNat 64 i))
+    (hxd : ProverAsm.Statement.TranscriptTier.Disjoint xb' ∧ ∀ b ∈ xb', 0 < b.2) :
     Mid c cc σ'' bl xb' F d2 := by
   obtain ⟨r1, r2, r3, r4⟩ := he.ok.rsp_toNat
   have r1' : c.S + workerFrame ≤ (rspOf c.m0).toNat := r1
   have r3' : (rspOf c.m0 - BitVec.ofNat 64 (c.S + workerFrame)).toNat =
       (rspOf c.m0).toNat - (c.S + workerFrame) := r3
-  refine h.keep he h1 h2 hpost.1.2 hpost.2.2.2.1 (fun a ha ↦ ?_) (fun a ha hf ↦ ?_) hrt hxb
+  refine h.keep he h1 h2 hpost.1.2 hpost.2.2.2.1 (fun a ha ↦ ?_) (fun a ha hf ↦ ?_) hrt hxb hxd
   · rcases ha with ha | ha | ha | ha
     · exact .inl (h.rt.own a ha)
     · rcases he.ok.scratch_out hd ha with ho | ho
@@ -578,6 +601,19 @@ theorem μ_lt {c : Call T} {j j' : Nat} (hj : 1 ≤ j) (hj43 : j < finIdx) (hj1'
   have e2 : μ c j' g' d' = (c.hi - (g 26).toNat) * 2 ^ 160 + phOf j' + inner j' g' := by
     simp only [μ, show ¬j' = 0 by omega, show ¬finIdx ≤ j' by omega, ↓reduceIte, h26]
   rw [e1, e2]
+  omega
+
+
+/-- **Within a phase** (the same weight `phOf`) of the same segment, a lower `inner` is a lower
+measure. -/
+theorem μ_inner {c : Call T} {j j' : Nat} (hj : 1 ≤ j) (hj43 : j < finIdx) (hj1' : 1 ≤ j')
+    (hj' : j' < finIdx) (hph : phOf j' = phOf j) {g g' : Nat → BitVec 64} (h26 : g' 26 = g 26)
+    (hin : inner j' g' < inner j g) {d d' : MachineData} : μ c j' g' d' < μ c j g d := by
+  have e1 : μ c j g d = (c.hi - (g 26).toNat) * 2 ^ 160 + phOf j + inner j g := by
+    simp only [μ, show ¬j = 0 by omega, show ¬finIdx ≤ j by omega, ↓reduceIte]
+  have e2 : μ c j' g' d' = (c.hi - (g 26).toNat) * 2 ^ 160 + phOf j' + inner j' g' := by
+    simp only [μ, show ¬j' = 0 by omega, show ¬finIdx ≤ j' by omega, ↓reduceIte, h26]
+  rw [e1, e2, hph]
   omega
 
 end

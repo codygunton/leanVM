@@ -87,7 +87,8 @@ def Filled (c : Call T) (d : DataMem) (b : BitVec 64) (k m : Nat) : Prop :=
 /-- **Inside segment `cc`**: segments `lo` to `cc - 1` done (`SegRan`, their outputs owning
 `bl c'`); the runtime at `σ'` with their blocks and the segment's own blocks `xb` live; memory as at
 the entry but in `Heapish`, the stack below the entry's RSP and the writes of segments `lo` to `cc`;
-segment `cc`'s own cells holding `F`; the segment's blocks off the done segments' footprint. -/
+segment `cc`'s own cells holding `F`; the segment's blocks off the done segments' footprint,
+pairwise apart and not empty. -/
 structure Mid [GPowTable T] [SharedGPowTable T] [Kraken.Labels] (c : Call T) (cc : Nat)
     (σ' : RtState) (bl : Nat → List Region) (xb : List Region) (F : Nat → Cell)
     (d : MachineData) : Prop where
@@ -99,6 +100,7 @@ structure Mid [GPowTable T] [SharedGPowTable T] [Kraken.Labels] (c : Call T) (cc
   cells : ∀ k < pageCells * c.n, segOwn (seg0 c.s c.p c.bs cc) k = true →
     CellAt d.dmem (cellAddr c.pg k) (F k)
   xbFoot : ∀ b ∈ xb, ∀ i < b.2, ¬DoneFoot c cc bl (b.1 + BitVec.ofNat 64 i)
+  xbDisj : ProverAsm.Statement.TranscriptTier.Disjoint xb ∧ ∀ b ∈ xb, 0 < b.2
 
 /-- **At a cut of segment `cc`**: `lo ≤ cc < hi`, the closures' ghosts, the direction flag clear,
 `Mid` with the segment's blocks `xb` and its own cells `F`. -/
@@ -167,19 +169,22 @@ def Po1 (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 def Pa2 (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ cc xb, InSeg c g cc xb (F0 c) d ∧ PredG c g ∧ LoopG c g ∧ SpillG c g ∧ 0 < c.nn ∧
     g 41 ≠ 0 ∧ Filled c d.dmem (g 41) (c.ka cc) c.nn ∧
-    ((g 42 = 0 ∧ xb = [(g 41, c.blk)]) ∨ (g 42 ≠ 0 ∧ xb = [(g 42, c.blk), (g 41, c.blk)]))
+    ((g 42 = 0 ∧ xb = [(g 41, c.blk)]) ∨
+      (g 42 ≠ 0 ∧ xb = [(g 42, c.blk), (g 41, c.blk)] ∧ Apart (g 42) c.blk (g 41) c.blk))
 
 /-- `start(b)`'s vector loop at entry `i` (ghost 53). -/
 def Pv2 (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ cc, InSeg c g cc [(g 42, c.blk), (g 41, c.blk)] (F0 c) d ∧ PredG c g ∧ LoopG c g ∧
-    SpillG c g ∧ 8 ≤ c.nn ∧ g 41 ≠ 0 ∧ g 42 ≠ 0 ∧ Filled c d.dmem (g 41) (c.ka cc) c.nn ∧
+    SpillG c g ∧ 8 ≤ c.nn ∧ g 41 ≠ 0 ∧ g 42 ≠ 0 ∧ Apart (g 42) c.blk (g 41) c.blk ∧
+    Filled c d.dmem (g 41) (c.ka cc) c.nn ∧
     (g 53).toNat % 8 = 0 ∧ (g 53).toNat + 8 ≤ 8 * (c.nn / 8) ∧
     WinG c g 54 (g 42) (8 * (g 53).toNat)
 
 /-- `start(b)`'s scalar loop at entry `i` (ghost 57). -/
 def Po2 (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ cc, InSeg c g cc [(g 42, c.blk), (g 41, c.blk)] (F0 c) d ∧ PredG c g ∧ LoopG c g ∧
-    SpillG c g ∧ g 41 ≠ 0 ∧ g 42 ≠ 0 ∧ Filled c d.dmem (g 41) (c.ka cc) c.nn ∧
+    SpillG c g ∧ g 41 ≠ 0 ∧ g 42 ≠ 0 ∧ Apart (g 42) c.blk (g 41) c.blk ∧
+    Filled c d.dmem (g 41) (c.ka cc) c.nn ∧
     (g 57).toNat < c.nn ∧ WinG c g 58 (g 42) (8 * (g 57).toNat)
 
 /-- **The cursors' blocks `cb`**: none (`n = 0`, both the dangling `8`), or both live, `start(a)`'s

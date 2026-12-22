@@ -193,10 +193,13 @@ def winσ (s c b : Sym) (w : Nat) (i : Sym) : List (Nat × Sym) :=
     (w + 1, .bin .add .W64 c (.bin .mul .W64 i (.lit 8))),
     (w + 2, .bin .add .W64 b (.bin .mul .W64 i (.lit 8)))]
 
-/-- The first vector loop's offset `x` and its windows. -/
-def byteσ (x : Sym) : List (Nat × Sym) :=
+/-- The first vector loop's offset `x` and its windows, the block at ghost `blk`. -/
+def byteσB (blk : Nat) (x : Sym) : List (Nat × Sym) :=
   [(43, x), (44, .bin .add .W64 (.var 47) x), (45, .bin .add .W64 (.var 48) x),
-    (46, .bin .add .W64 (.var 41) x)]
+    (46, .bin .add .W64 (.var blk) x)]
+
+/-- The first vector loop's offset `x` and its windows. -/
+def byteσ (x : Sym) : List (Nat × Sym) := byteσB 41 x
 
 /-- `i + 1`, the next entry. -/
 def inc (j : Nat) : Sym := .bin .add .W64 (.var j) (.lit 1)
@@ -314,8 +317,9 @@ theorem ok_head2 :
   heavy_decide
 
 theorem ok_alloc1 :
-    edgeOk2 ((41, .var 40) :: byteσ (.lit 0)) alloc1 vec1 15 wAlloc1.S1 lim0 = true ∧
-    (alloc1.dirty ++ lim0).all (covered ((41, .var 40) :: byteσ (.lit 0)) [] alloc1 vec1) = true ∧
+    edgeOk2 ((41, .var 40) :: byteσB 40 (.lit 0)) alloc1 vec1 15 wAlloc1.S1 lim0 = true ∧
+    (alloc1.dirty ++ lim0).all (covered ((41, .var 40) :: byteσB 40 (.lit 0)) [] alloc1 vec1) =
+      true ∧
     edgeOk2 ((41, .var 40) :: (49, .lit 0) :: winσ (.var 47) (.var 48) (.var 40) 50 (.lit 0))
       alloc1 one1 15 wAlloc1.S2 lim0 = true ∧
     (alloc1.dirty ++ lim0).all (covered ((41, .var 40) :: (49, .lit 0) ::
@@ -340,6 +344,44 @@ theorem ok_one1 :
       true ∧
     lim0.all (covered (σWords alloc2 wOne1.S1) (exOf [(.rax, 42)] []) one1 alloc2) = true ∧
     wOne1.S1.reg .rsp = some (.ptr 0 0) ∧ wOne1.S1.reg .rdi = some n8S := by
+  heavy_decide
+
+/-- `k - 2` (ghost 30 `k = a`), as the loops compute it. -/
+@[expose] public def kS : Sym := .bin .add .W64 (.var 30) (.lit 18446744073709551614)
+
+/-- A 64-bit word's low 32 bits. -/
+@[expose] public def mask32 (x : Sym) : Sym := .bin .and .W64 x (.lit 4294967295)
+
+/-- **A vector lane's cursor**: `cursors[i] + steps[i] (k - 2)` at byte `o` of the windows, the
+product from its 32-bit halves. -/
+@[expose] public def laneW (o : Nat) : Sym :=
+  .bin .add .W64
+    (.bin .add .W64 (.bin .mul .W64 (mask32 (.load 15 o 8)) (mask32 kS))
+      (.bin .shl .W64
+        (.bin .add .W64 (.bin .mul .W64 (mask32 (.load 15 o 8)) (mask32 (.bin .shr .W64 kS (.lit 32))))
+          (.bin .mul .W64 (mask32 (.bin .shr .W64 (.load 15 o 8) (.lit 32))) (mask32 kS)))
+        (.lit 32)))
+    (.load 16 o 8)
+
+/-- **A scalar loop's cursor**: `cursors[i] + steps[i] (k - 2)`. -/
+@[expose] public def oneW : Sym := .bin .add .W64 (.load 16 0 8) (.bin .mul .W64 (.load 15 0 8) kS)
+
+/-- The frame's words at `alloc2` from the first block's loops. -/
+@[expose] public def σAlloc2 : List (Nat × Sym) :=
+  [(38, .var 38), (26, .var 26), (30, .var 30), (31, .var 31), (108, .var 108), (109, .var 109),
+    (110, .var 110), (111, .var 111), (106, .load 9 24 4), (107, .load 9 88 4)]
+
+/-- **The first block's loops' leaves**: what they write in the block's window, RSP at the stop,
+the frame's words at the second `malloc`. -/
+theorem ok_loop1 :
+    wAlloc1.S0.reg .rsp = some (.ptr 0 8) ∧
+    (∀ j < 8, ∀ i < 8, findWrite 17 (8 * j + i) wVec1.S0.mem = some (laneW (8 * j), i)) ∧
+    (∀ j < 8, ∀ i < 8, findWrite 17 (8 * j + i) wVec1.S1.mem = some (laneW (8 * j), i)) ∧
+    (∀ j < 8, ∀ i < 8, findWrite 17 (8 * j + i) wVec1.S2.mem = some (laneW (8 * j), i)) ∧
+    (∀ i < 8, findWrite 17 i wOne1.S0.mem = some (oneW, i)) ∧
+    (∀ i < 8, findWrite 17 i wOne1.S1.mem = some (oneW, i)) ∧
+    σWords alloc2 wVec1.S2 = σAlloc2 ∧ σWords alloc2 wOne1.S1 = σAlloc2 ∧
+    writesWithin wVec1.S2 (limW 64) = true ∧ writesWithin wOne1.S1 (limW 8) = true := by
   heavy_decide
 
 theorem ok_alloc2 :
