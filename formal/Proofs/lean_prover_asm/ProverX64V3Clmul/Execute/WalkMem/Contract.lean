@@ -280,6 +280,12 @@ range). -/
 def PlanWF (plan : Plan) : Prop :=
   ∀ pc l, plan.lists pc = some l → ∀ x ∈ l.hints, hintWF x.1
 
+/-- The module's read-only constants the hints' callees read: each lookup's 16 bytes, `FROBENIUS`'
+6144, the closure's vtable word. -/
+def constRegs [Kraken.Labels] : List Region :=
+  lookupLabels.map (fun l ↦ (addrOf l, 16)) ++
+    [(addrOf Field.Inv.frobLabel, 6144), (addrOf vtableLabel + 32#64, 8)]
+
 /-- The regions a walk from `m` writes: the result, its objects and their blocks. -/
 def WalkW (m : MachineData) (bl : List Region) (p : BitVec 64) : Prop :=
   InRegions ([(reg m .rdi, walkResBytes), (reg m .rdx, memBytes), (reg m .rcx, runBytes),
@@ -316,6 +322,7 @@ structure WalkMemPre [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : RtSt
   jt : ∀ k, Placed ExecuteMem.code k → JtAt m.dmem k
   wconsts : WalkConsts m.dmem
   roTable : OffTable tb roData
+  constsTable : OffTable tb constRegs
   ro : ∀ r ∈ roData, Mapped m.dmem r.1 r.2 ∧ NoWrap r.1 r.2
   consts : HintsConsts σ m (S + walkFrame) ∧ VtableAt m.dmem ∧ ConstsOffTable
   table : DlogTableAt σ m.dmem tb ∧ TableOffStack m (S + walkFrame) ∧
