@@ -66,26 +66,28 @@ theorem grow_step (hp : Placed code k) (hdk : DfKept) (C : NCtx c) (hext : Exten
   have hd1 : st1.data.dmem = st.data.dmem := hm1.dmem_eq hwf q29_mem
   have hlen : (Sym.load 0 144 8).eval (frEnv c st.data ret29) = BitVec.ofNat 64 1 :=
     load_word (len_word hgp)
-  set U := (reg c.m0 .rsi).toNat / 64 with hU
   have hc : (SBool.cmp .ult .W64 (.bin .shr .W64 (.reg .r14) (.lit 6)) (.load 0 144 8)).not.eval
-      (frEnv c st.data ret29) = decide (1 ≤ U) := by
+      (frEnv c st.data ret29) = decide (1 ≤ (reg c.m0 .rsi).toNat / 64) := by
     simp only [SBool.eval]
     rw [shr6_eval, hlen, show (frEnv c st.data ret29).regs .r14 = reg st.data .r14 from rfl, hr14,
       ult_ofNat (by have := (reg c.m0 .rsi).isLt; omega) (by decide)]
-    by_cases h1 : 1 ≤ U <;> simp [h1, hU] <;> omega
+    by_cases h1 : 1 ≤ (reg c.m0 .rsi).toNat / 64
+    · rw [decide_eq_false (by omega : ¬ (reg c.m0 .rsi).toNat / 64 < 1), decide_eq_true h1]; rfl
+    · rw [decide_eq_true (by omega : (reg c.m0 .rsi).toNat / 64 < 1), decide_eq_false h1]; rfl
   rw [hc] at hpc1
   have er : ∀ r ∈ [Reg64.rbx, .r14, .r15, .rbp, .r12, .r13], reg st1.data r = reg st.data r :=
     fun r hr ↦ hm1.regs _ _ (hkr1 r hr)
   have ersp1 : rspOf st1.data = c.base + 8#64 := (hm1.regs _ _ hrsp1).trans ((ptr_eval 8).trans rfl)
   have cr1 : NCarry c σ (h.blocks base) st1.data :=
     cr.write C (fun q hq ↦ by rw [hd1]; exact hq) fun q _ ↦ by rw [hd1]
-  by_cases hgrow : 1 ≤ U
+  by_cases hgrow : 1 ≤ (reg c.m0 .rsi).toNat / 64
   · -- `extend(GPow, upto)`.
     simp only [hgrow, decide_true, ↓reduceIte] at hpc1
     have hte : tNew c = base.extend (reg c.m0 .rsi).toNat := by
+      have hs : base.strides.size ≤ (reg c.m0 .rsi).toNat / stride := by
+        simp only [base, List.size_toArray, List.length_cons, List.length_nil, stride_eq]; omega
       show base.growTo _ = _
-      unfold GPow.growTo
-      rw [if_pos (by simp only [base, List.size_toArray, List.length_cons, List.length_nil, stride_eq]; omega)]
+      simp only [GPow.growTo, hs, ↓reduceIte]
     let ret33 := (Host.addrOf (k + b33Offset + b33.length)).toBitVec
     have hwf1 := frEnv_wf C cr1 ret33
     refine run_blk hdk (b33_in_code.trans hp.1 (List.cons_ne_nil _ _)) q33.run hwf1 (fun _ _ ↦ rfl)
@@ -170,9 +172,10 @@ theorem grow_step (hp : Placed code k) (hdk : DfKept) (C : NCtx c) (hext : Exten
   · -- No growth: `base`.
     simp only [hgrow, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc1
     have hte : tNew c = base := by
+      have hs : ¬ base.strides.size ≤ (reg c.m0 .rsi).toNat / stride := by
+        simp only [base, List.size_toArray, List.length_cons, List.length_nil, stride_eq]; omega
       show base.growTo _ = _
-      unfold GPow.growTo
-      rw [if_neg (by simp only [base, List.size_toArray, List.length_cons, List.length_nil, stride_eq]; omega)]
+      simp only [GPow.growTo, hs, ↓reduceIte]
     refine .done _ (.inr ⟨hpc1.trans (by rw [Nat.add_assoc, b29_next]), ersp1, hdf1.trans hdf, σ, h,
       hte ▸ cr1, by rw [hte, hd1]; exact hgp, (er .rbx (by simp)).trans hrbx, fun r hr ↦ ?_⟩)
     rw [er r (by simp only [List.mem_cons, List.not_mem_nil, or_false] at hr ⊢; tauto)]

@@ -281,8 +281,6 @@ theorem tail_step (hp : Placed code k) (hdk : DfKept) (C : NCtx c)
     blk_word_keep C cr4 m14 (by decide) (ag4.mono m1) (blk_word_keep C cr3 m1 (by decide) (ag3.mono m1)
       (blk_word_keep C cr2 m1 (by decide) ag2 (blk_word_keep C cr1 (fun _ h ↦ h) R0 ag1 hp1 hpB) hpB) hpB) hpB
   have hpows4 : ∀ j < 64, WordAt st4.data.dmem (powW c j) 8 (g ^ j).lane.toNat := fun j hj ↦ by
-    have e : powW c j = c.base + BitVec.ofNat 64 (776 + 8 * j) := rfl
-    rw [e] at hpows ⊢
     exact word_keep C ag4 (word_keep C ag3 (word_keep C ag2 (word_keep C ag1 (hpows j hj)
       (out2 (by omega) (by omega)) (by omega)) (out1 (by omega)) (by omega))
       (out2 (by omega) (by omega)) (by omega)) (out1 (by omega)) (by omega)
@@ -314,13 +312,10 @@ theorem tail_step (hp : Placed code k) (hdk : DfKept) (C : NCtx c)
     inRange_off0 hi⟩)
   have hix1'5 := index_keep C cr5 (fun _ h ↦ h) R5 ag5 hix1' (by decide) (by decide) fun b h ↦ m2 b (mh1 b h)
   have hix2'5 := index_keep C cr5 (fun _ h ↦ h) R5 ag5 hix2 (by decide) (by decide) mh2
-  have rg5 := rg4.blk fun r hr ↦ hm5.regs _ _ (by
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-    rcases hr with rfl | rfl | rfl | rfl | rfl | rfl
-    · exact hkr5 _ (by simp)
-    · exact hkr5 _ (by simp)
-    · exact hr155.trans rfl
-    all_goals exact hkr5 _ (by simp))
+  have rg5 : Regs c p st5.data :=
+    ⟨(hm5.regs _ _ (hkr5 .rbx (by simp))).trans rg4.rbx, (hm5.regs _ _ (hkr5 .r14 (by simp))).trans rg4.r14,
+      hm5.regs _ _ hr155, fun r hr ↦ (hm5.regs _ _ (hkr5 r (by
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hr ⊢; tauto))).trans (rg4.keep r hr)⟩
   have ersp5 : rspOf st5.data = c.base :=
     (hm5.regs _ _ hrsp5).trans ((ptr_eval 0).trans (BitVec.add_zero _))
   have hloc := fun (o n : Nat) (hon : o + n ≤ 1320) (i : Nat) (hi : i < n) ↦
@@ -415,12 +410,10 @@ theorem tail_step (hp : Placed code k) (hdk : DfKept) (C : NCtx c)
     (hm7.regs _ _ hrsp7).trans ((ptr_eval (rs := []) 0).trans (BitVec.add_zero _))
   have erdi7 : reg st7.data .rdi = c.base + BitVec.ofNat 64 208 :=
     (hm7.regs _ _ hrdi7).trans (ptr_eval (rs := []) 208)
-  have hkey : ExtendProof.keyOf st7.data = 1 := by
-    show (⟨UInt64.ofBitVec (reg st7.data .rsi)⟩ : K) = 1
+  have hkey : (⟨UInt64.ofBitVec (reg st7.data .rsi)⟩ : K) = 1 := by
     rw [show reg st7.data .rsi = _ from hm7.regs _ _ hrsi7]
     rfl
-  have hexp : ExtendProof.expOf st7.data = 0 := by
-    show ((reg st7.data .rdx).setWidth 32).toNat = 0
+  have hexp : ((reg st7.data .rdx).setWidth 32).toNat = 0 := by
     rw [show reg st7.data .rdx = _ from hm7.regs _ _ hrdx7]
     rfl
   -- `insert(coarse, 1, 0)`.
@@ -429,19 +422,16 @@ theorem tail_step (hp : Placed code k) (hdk : DfKept) (C : NCtx c)
   have hpre : InsertPre c.rt (c.T + 32) σ4 h2 Index.new st7.data := by
     unfold InsertPre
     rw [e, erdi7]
-    refine ⟨cr7.rtPre C ersp7, hdf7.trans (hdf6.trans (hdf5.trans (hdf4))), by omega, hidx2, hwf0,
+    refine ⟨cr7.rtPre C ersp7, hdf7.trans (hdf6.trans (hdf5.trans (hdf4))),
+      by have := C.hT; simp only [insertFrame]; omega, hidx2, hwf0,
       cr7.heapOk C ersp7 (o := 208) (n := 56) (by decide) (by decide) (by decide) ?_, ?_, ?_⟩
     · exact List.sublist_append_right _ _
-    · show ExtendProof.keyOf st7.data ≠ 0
-      rw [hkey]; exact one_ne_zero
-    · show ∀ j, ¬ Index.new.Mem (ExtendProof.keyOf st7.data) j
-      rw [hkey]; exact hm0 1
+    · rw [hkey]; exact one_ne_zero
+    · rw [hkey]; exact hm0 1
   refine callS_then hpc7 (hins σ4 h2 Index.new) hpre (fun st8 hpc8 hrsp8 hpost ↦ ?_) hstop
   unfold InsertPost at hpost
   rw [e, erdi7] at hpost
   obtain ⟨hdf8, σ8, h2', hrt8, hown8, hix8, hswap8, -, hmv8⟩ := hpost
-  change IndexAt st8.data.dmem _ h2' (Index.new.insert (ExtendProof.keyOf st7.data)
-    (ExtendProof.expOf st7.data)) at hix8
   rw [hkey, hexp] at hix8 hswap8 hmv8
   have hn' : 0 < (Index.new.insert 1 0).slots.size :=
     Nat.lt_of_lt_of_le (by decide) (insert_size Index.new 1 0)
@@ -477,13 +467,15 @@ theorem tail_step (hp : Placed code k) (hdk : DfKept) (C : NCtx c)
   have w128 := word_keep C ag8 hh128' (out1 (by omega)) (by omega)
   have w136 := word_keep C ag8 hh136' (out1 (by omega)) (by omega)
   have w144 := word_keep C ag8 hh144' (out1 (by omega)) (by omega)
-  refine ⟨⟨by rw [loc_off 0]; exact w128, by rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl,
+  refine ⟨⟨w128, by rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl,
     loc_off 8]; exact w136, by rw [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, loc_off 16];
     exact w144, by decide⟩, by decide, fun j hj ↦ ?_, ?_, ?_, by simp [base, stride_eq], fun i hi ↦ ?_⟩
   · obtain rfl : j = 0 := by simpa [base] using hj
     have := blk_word_keep C cr8 mB2 R8 ag8 hp7 (fun i hi ↦ ⟨_, m1 _ List.mem_cons_self,
       inRange_off0 hi⟩)
-    simpa [base, hdr0] using this
+    have e0 : p + BitVec.ofNat 64 (8 * 0) = p := BitVec.add_zero p
+    show WordAt _ (p + BitVec.ofNat 64 (8 * 0)) 8 1
+    rw [e0]; exact this
   · rw [loc_off]
     exact index_keep C cr8 mB2 R8 ag8 hidx1 (out1 (by omega)) (by omega) mh1
   · rw [loc_off]; exact hix8
