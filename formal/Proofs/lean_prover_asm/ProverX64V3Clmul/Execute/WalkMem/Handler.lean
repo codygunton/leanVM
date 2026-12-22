@@ -227,17 +227,9 @@ def TakenAt (c : Ctx) (s : LS) (d : DataMem) : Prop :=
     s.pcs ≤ s.hc.cap.toNat ∧ c.plan.prog.size ≤ s.pcs ∧
     ∀ i < s.pcs, WordAt d (s.hc.ptr + BitVec.ofNat 64 (4 * i)) 4 (s.r.bytecodeCount i)
 
-/-- **The run's placeholders** at `ra` while the loop holds its parts: empty streams and bytecode
-counts (`Vec`s of capacity `0`), an empty `RowSet`, the profile `None`. -/
-def Placeholders (c : Ctx) (d : DataMem) : Prop :=
-  VecHdrAt d c.ra ⟨0, 8⟩ 0 ∧ VecHdrAt d (c.ra + 24#64) ⟨0, 4⟩ 0 ∧
-    RowSetAt d (c.ra + 48#64) (List.replicate 6 ⟨⟨0, 8⟩, []⟩) ∧
-    (∀ j < 6, WordAt d (c.ra + BitVec.ofNat 64 (72 + 32 * j)) 8 0) ∧
-    WordAt d (c.ra + 240#64) 8 (2 ^ 64 - 1)
-
 /-- **The objects hold the loop's state `s`** in `d`: the `Mem` (`MemFullAt`), `fp` and
 `next_free`, the taken streams and counts, the `RowSet` in the frame (`RowSetAt`), the
-`Vec<Lanes>`, the steps (`Held`), the placeholders; the plan (`Shared`, whose layout is `c.ph`'s: `PlanAt`); `TABLE`; the blocks live, the regions
+`Vec<Lanes>`, the steps (`Held`), the run's parts taken (`RunTaken`); the plan (`Shared`, whose layout is `c.ph`'s: `PlanAt`); `TABLE`; the blocks live, the regions
 pairwise apart, none the runtime's or a GOT slot, apart from `TABLE`, the constants, the read-only
 data (the jump tables, `JtAt`) and the plan's reads. -/
 structure Held [Host] (c : Ctx) (s : LS) (d : DataMem) : Prop where
@@ -248,7 +240,7 @@ structure Held [Host] (c : Ctx) (s : LS) (d : DataMem) : Prop where
   rows : RowSetAt d c.rows s.rh
   lanes : VecHdrAt d c.la s.hk s.ks.size
   held : c.K.Held d c.rows c.la s.es s.ks (rowSetBlocks s.rh ++ s.hk.block lanesBytes)
-  places : Placeholders c d
+  places : RunTaken d c.ra
   shared : c.K.Shared d c.pl c.plan c.prog
   table : DlogTableAt s.σ d s.tb
   live : BlocksLive s.σ d s.blocks

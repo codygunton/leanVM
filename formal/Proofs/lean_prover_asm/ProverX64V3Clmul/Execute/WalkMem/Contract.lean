@@ -153,6 +153,15 @@ structure ObjsAt (K : MemWalkKit) (d : DataMem) (ma ra la : BitVec 64)
     K.Held d (ra + 48#64) la es x.2.2 (rowSetBlocks rh ++ hk.block lanesBytes) ∧
     bl = hm.blocks x.1 ++ hs.block 40 ++ hc.block 4 ++ rowSetBlocks rh ++ hk.block lanesBytes
 
+/-- **The `Run` at `ra` with its parts taken**: empty streams and bytecode counts (`Vec`s of
+capacity `0`, dangling pointers `8` and `4`), an empty `RowSet`, the profile `None`: what the walk
+leaves there while it runs, and after an error. -/
+def RunTaken (d : DataMem) (ra : BitVec 64) : Prop :=
+  VecHdrAt d ra ⟨0, 8⟩ 0 ∧ VecHdrAt d (ra + 24#64) ⟨0, 4⟩ 0 ∧
+    RowSetAt d (ra + 48#64) (List.replicate 6 ⟨⟨0, 8⟩, []⟩) ∧
+    (∀ j < 6, WordAt d (ra + BitVec.ofNat 64 (72 + 32 * j)) 8 0) ∧
+    WordAt d (ra + 240#64) 8 (2 ^ 64 - 1)
+
 /-! ## The jump tables -/
 
 /-- The jump tables' labels, in the ingested code: the hints' (`.LJTI484_0`, 16 entries), the
@@ -237,8 +246,8 @@ goes to `σ'`, memory changing only in what the walk writes and `TABLE`'s memory
 own only blocks of `bl` (the ones the walk freed); the live blocks `bl` swapped for `bl'` and the
 error's `eb`, each new one handed out (or `TABLE`'s, which a hint may build). On `Ok(b)` (`-1`, then
 `b`) the objects hold the state `y` the model ends in, with the steps `walkEmits` appended, owning
-`bl'`; on an error (`ErrAt`, owning `eb`) the walk has freed the run's taken parts, and `bl'` are
-blocks of `bl` the objects keep. -/
+`bl'`; on an error (`ErrAt`, owning `eb`) the walk has freed the run's taken parts (`RunTaken`),
+and `bl'` are the blocks of the `Mem` and of the `Vec<Lanes>`, which the caller drops. -/
 def WalkMemPost [Kraken.Labels] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : RtState)
     (plan : Plan) (prog : LeanIsaProgram) (x : Mem GPow × Run × Array KeccakState)
     (es : List ProverAsm.Model.Trace.Emit) (stop : Stop) (bl : List Region)
@@ -254,7 +263,10 @@ def WalkMemPost [Kraken.Labels] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : 
             (es ++ walkEmits plan prog stop x.2.2 x.1 x.2.1) bl' ∧
           WordAt m'.dmem (reg m .rdi) 8 (2 ^ 64 - 1) ∧
           WordAt m'.dmem (reg m .rdi + 8#64) 1 (if b then 1 else 0)
-      | .error _ => ErrAt m'.dmem (reg m .rdi) eb ∧ ∀ b ∈ bl', b ∈ bl)
+      | .error _ => ErrAt m'.dmem (reg m .rdi) eb ∧ RunTaken m'.dmem (reg m .rcx) ∧
+          ∃ (hm : MemHdrs) (y : Mem GPow) (hk : VecHdr) (n : Nat),
+            MemFullAt m'.dmem (reg m .rdx) hm y ∧ VecHdrAt m'.dmem (reg m .r8) hk n ∧
+            bl' = hm.blocks y ++ hk.block lanesBytes)
 
 /-- **The contract of `walk::<Mem>`**, at its entry. -/
 def WalkMemSpec [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
