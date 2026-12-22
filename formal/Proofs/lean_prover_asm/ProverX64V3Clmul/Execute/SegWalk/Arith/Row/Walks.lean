@@ -171,10 +171,14 @@ theorem ok_overPend : edgeOk2 σPend overRet pendCut 3 wOver.S0 limOver = true �
     (low (overRet.dirty ++ limOver)).all (covered σPend [] overRet pendCut) = true := by
   heavy_decide
 
+/-- What `grow_one<(u8, u32)>`'s call may write of the cut's regions: the segment and, the
+overlay cell being in the segment's blocks, region 3. -/
+@[expose] def climOverGrow : List (Nat × Nat × Nat) := [(1, 0, 272), (3, 0, 32)]
+
 theorem ok_overGrow : callOk2 σPend [] [] overRet pendCut 3 wOver.S1 ((0, 0, 8) :: limOver)
-      [(1, 48, 64)] [] = true ∧
+      climOverGrow [] = true ∧
     writesWithin wOver.S1 ((0, 0, 8) :: limOver) = true ∧
-    (low (overRet.dirty ++ (0, 0, 8) :: limOver ++ [(1, 48, 64)])).all
+    (low (overRet.dirty ++ (0, 0, 8) :: limOver ++ climOverGrow)).all
       (covered σPend [] overRet pendCut) = true ∧
     wOver.S1.reg .rdi = some (.ptr 1 48) ∧ wOver.S1.reg .rsp = some (.ptr 0 0) := by heavy_decide
 
@@ -214,9 +218,9 @@ theorem ok_pendTag : ∀ T ∈ [mulT, xorT],
   -- the head: the fixup's room, or `grow_one<Fixup>`
   edgeOk2 (σPc ++ σSlot) (loopCut T) (bodyCut T) 4 loop0 [] &&
     (low (loopCut T).dirty).all (covered (σPc ++ σSlot) [] (loopCut T) (bodyCut T)),
-  callOk2 σPc [] [] (loopCut T) (grownCut T) 4 loop1 [(0, 0, 8)] [(1, 24, 40)] [] &&
+  callOk2 σPc [] [] (loopCut T) (grownCut T) 4 loop1 [(0, 0, 8)] [(1, 0, 272), (3, 0, 8)] [] &&
     writesWithin loop1 [(0, 0, 8)] &&
-    (low ((loopCut T).dirty ++ [(0, 0, 8)] ++ [(1, 24, 40)])).all
+    (low ((loopCut T).dirty ++ [(0, 0, 8)] ++ [(1, 0, 272), (3, 0, 8)])).all
       (covered σPc [] (loopCut T) (grownCut T)) &&
     loop1.reg .rdi == some (.ptr 1 24) && loop1.reg .rsp == some (.ptr 0 0),
   edgeOk2 σSlot (grownCut T) (bodyCut T) 4 grown [] &&
