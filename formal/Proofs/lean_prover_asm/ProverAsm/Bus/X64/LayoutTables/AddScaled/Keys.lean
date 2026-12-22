@@ -504,6 +504,380 @@ theorem out_sww (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {i 
     · rw [g44n, hg 45 (by decide) (by decide) (by decide)]; exact hj1
     · rw [g44n]; exact htake
 
+/-- Where the scan goes from a key or a word: the leaf edge, down an edge, found, the next key, or key
+`i`'s words. -/
+def ScanNext (rt : Runtime) (S : Nat) (σ0 : RtState) (f g : FormRs) (tf tg : Option Node) (m0 : MachineData)
+    (i : Nat) (st' : MachineState) : Prop :=
+  (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) vac (PVac rt σ0 m0 f g tf tg) g'' st') ∨
+  (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) sd (PSd rt σ0 m0 f g tf tg) g'' st') ∨
+  (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) fd (PFd rt σ0 m0 f g tf tg) g'' st') ∨
+  (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (sk 544 (i + 1))
+    (PSk rt σ0 m0 f g tf tg (i + 1)) g'' st') ∨
+  ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (sw 544 i) (PSw rt σ0 m0 f g tf tg i) g'' st'
+
+omit [Host] in
+/-- A ghost's value from its `toNat`. -/
+theorem eq_ofNat_toNat (x : BitVec 64) {n : Nat} (h : x.toNat = n) : x = BitVec.ofNat 64 n := by
+  rw [← h, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+
+/-- **At key `i`**: the end of the keys (the leaf edge or down the last edge), or key `i` against the
+entry's key by length (found, down its edge, the next key) when one is empty, else its words. -/
+theorem sk_gen (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {i : Nat}
+    (hi11 : i ≤ 11) {S1 S2 S3 S4 S5 S6 S7 : SState}
+    (hwk : run code jt cuts (sk 544 i).i (sk 544 i).S = some
+      [⟨[(cLeaf, true), (cEnd i, true)], S1, .at 281⟩,
+       ⟨[(cLeaf, false), (cEnd i, true)], S2, .at 239⟩,
+       ⟨[(selEq (klS i) (.var 29) (klS i), true), (selLe (klS i) (.var 29) (klS i), true), (cMin0 i, true),
+         (cEnd i, false)], S3, .at 243⟩,
+       ⟨[(.not cLeaf, true), (selEq (klS i) (.var 29) (klS i), false), (selLe (klS i) (.var 29) (klS i), true),
+         (cMin0 i, true), (cEnd i, false)], S4, .at 239⟩,
+       ⟨[(.not cLeaf, false), (selEq (klS i) (.var 29) (klS i), false), (selLe (klS i) (.var 29) (klS i), true),
+         (cMin0 i, true), (cEnd i, false)], S5, .at 281⟩,
+       ⟨[(selLe (klS i) (.var 29) (klS i), false), (cMin0 i, true), (cEnd i, false)], S6, .at 205⟩,
+       ⟨[(cMin0 i, false), (cEnd i, false)], S7, .at 218⟩])
+    (w1 : writesWithin S1 [] = true) (w2 : writesWithin S2 [] = true) (w3 : writesWithin S3 [] = true)
+    (w4 : writesWithin S4 [] = true) (w5 : writesWithin S5 [] = true) (w6 : writesWithin S6 [] = true)
+    (w7 : writesWithin S7 [] = true)
+    (ok1 : edgeOk2 (σvac (.var 40)) (sk 544 i) vac 6 S1 [] = true)
+    (cv1 : ((sk 544 i).dirty ++ []).all (covered (σvac (.var 40)) [] (sk 544 i) vac) = true)
+    (ok2 : edgeOk2 (σsdn (.var 40)) (sk 544 i) sd 6 S2 [] = true)
+    (cv2 : ((sk 544 i).dirty ++ []).all (covered (σsdn (.var 40)) [] (sk 544 i) sd) = true)
+    (ok3 : edgeOk2 (σfd i) (sk 544 i) fd 6 S3 [] = true)
+    (cv3 : ((sk 544 i).dirty ++ []).all (covered (σfd i) [] (sk 544 i) fd) = true)
+    (ok4 : edgeOk2 (σsdn (.lit i)) (sk 544 i) sd 6 S4 [] = true)
+    (cv4 : ((sk 544 i).dirty ++ []).all (covered (σsdn (.lit i)) [] (sk 544 i) sd) = true)
+    (ok5 : edgeOk2 (σvac (.lit i)) (sk 544 i) vac 6 S5 [] = true)
+    (cv5 : ((sk 544 i).dirty ++ []).all (covered (σvac (.lit i)) [] (sk 544 i) vac) = true)
+    (ok6 : edgeOk2 [] (sk 544 i) (sk 544 (i + 1)) 7 S6 [] = true)
+    (cv6 : ((sk 544 i).dirty ++ []).all (covered [] [] (sk 544 i) (sk 544 (i + 1))) = true)
+    (ok7 : edgeOk2 (σsw i) (sk 544 i) (sw 544 i) 7 S7 [] = true)
+    (cv7 : ((sk 544 i).dirty ++ []).all (covered (σsw i) [] (sk 544 i) (sw 544 i)) = true)
+    (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (sk 544 i) (PSk rt σ0 m0 f g tf tg i) g' st) :
+    Eventually (step1 Host.exe) (ScanNext (k := k) rt S σ0 f g tf tg m0 i) st := by
+  have hc : Std0 (sk 544 i) = true := rfl
+  have hAc : ScanCut (sk 544 i) := ⟨hc, rfl⟩
+  obtain ⟨t, h, kk, kb, m, c, T, H, ctx, nd, hs, hsc⟩ := hA.p
+  obtain ⟨a, ks, es⟩ := nd
+  obtain ⟨σ, xs, hW, hCl, hAr, hPS, hn, h30⟩ := search_node hs
+  have hb : ((sk 544 i).envAt k g' st.data).base 6 = a := by rw [scanCut_base hAc]; exact h30
+  have hl11 : ks.length ≤ 11 := by rw [NodeAt.eq_def] at hn; exact hn.1
+  obtain ⟨hiL, h40, h41, hlt⟩ := id hsc
+  set env := (sk 544 i).envAt k g' st.data with henv
+  have hks : Node.keys (.mk a ks es) = ks := rfl
+  rw [hks] at hiL h40 h41 hlt
+  have eEnd : (cEnd i).eval env = decide (i = ks.length) := cEnd_eval hi11 hl11 hb h41
+  have eLeaf : cLeaf.eval env = decide ((g' 31).toNat = 0) := cLeaf_eval
+  have h29 : (g' 29).toNat = m.length := hCl.1
+  have e29 : (Sym.var 29).eval env = BitVec.ofNat 64 m.length := eq_ofNat_toNat _ h29
+  -- not at the end: key `i`'s facts and the comparison by lengths
+  have hkey : ∀ hi : i < ks.length, (klS i).eval env = BitVec.ofNat 64 ks[i].2.1.length ∧
+      ks[i].2.1.length < 2 ^ 63 := fun hi => by
+    obtain ⟨-, hkl, hle, h63, -⟩ := node_key hn hb rfl hi
+    exact ⟨hkl, by omega⟩
+  have hsel : ∀ hi : i < ks.length,
+      (selEq (klS i) (.var 29) (klS i)).eval env = decide (m.length = ks[i].2.1.length) ∧
+      (selLe (klS i) (.var 29) (klS i)).eval env = decide (m.length ≤ ks[i].2.1.length) := fun hi =>
+    sel_cmp (by have := (g' 29).isLt; omega) (by have := (hkey hi).2; omega) e29 (hkey hi).1
+  have hmin : ∀ hi : i < ks.length, (cMin0 i).eval env = decide (min ks[i].2.1.length m.length = 0) :=
+    fun hi => cMin0_eval (by have := (hkey hi).2; omega) (by have := (g' 29).isLt; omega) (hkey hi).1 h29
+  have hlen : ∀ hi : i < ks.length, min ks[i].2.1.length m.length = 0 →
+      monoCmp m ks[i].2.1 = compare m.length ks[i].2.1.length := fun hi h0 =>
+    monoCmp_len (by rw [show min m.length ks[i].2.1.length = 0 by omega]; rfl)
+  have hfk_end : i = ks.length → findKey m ks = (ks.length, false) := fun he =>
+    findKey_end fun j hj _ => hlt j hj (by omega)
+  refine At2.walk hp hA (cuts := cuts) (jt := jt) hwk ⟨trivial, trivial, trivial, trivial, trivial, trivial,
+    trivial, trivial⟩ ?_
+  refine ⟨fun st' ⟨hm, hcd, hpc⟩ => ?_, fun st' ⟨hm, hcd, hpc⟩ => ?_, fun st' ⟨hm, hcd, hpc⟩ => ?_,
+    fun st' ⟨hm, hcd, hpc⟩ => ?_, fun st' ⟨hm, hcd, hpc⟩ => ?_, fun st' ⟨hm, hcd, hpc⟩ => ?_,
+    fun st' ⟨hm, hcd, hpc⟩ => ?_, trivial⟩
+  · -- the end, at a leaf: the leaf edge after the last key
+    have he : i = ks.length := by have : (cEnd i).eval env = true := hcd.2.1; rw [eEnd] at this; simpa using this
+    have h31 : (g' 31).toNat = 0 := by have : cLeaf.eval env = true := hcd.1; rw [eLeaf] at this; simpa using this
+    refine .done _ (.inl ⟨_, out_vac (nd := .mk a ks es) hAc hA (h31 ▸ hs) hm hpc w1 ok1 cv1 ?_ h40⟩)
+    show findKey m ks = ((g' 40).toNat, false)
+    rw [h40]; exact hfk_end he
+  · -- the end, above a leaf: down the last edge
+    have he : i = ks.length := by have : (cEnd i).eval env = true := hcd.2.1; rw [eEnd] at this; simpa using this
+    have h31 : (g' 31).toNat ≠ 0 := by have : cLeaf.eval env = false := hcd.1; rw [eLeaf] at this; simpa using this
+    refine .done _ (.inr (.inl ⟨_, out_sd hpre hS hAc hA hs (by omega) hm hpc w2 ok2 cv2 ?_⟩))
+    show findKey m ks = ((g' 40).toNat, false)
+    rw [h40]; exact hfk_end he
+  · -- found by length
+    have hi : i < ks.length := by
+      have : (cEnd i).eval env = false := hcd.2.2.2.1; rw [eEnd] at this; simp at this; omega
+    have h0 : min ks[i].2.1.length m.length = 0 := by
+      have : (cMin0 i).eval env = true := hcd.2.2.1; rw [hmin hi] at this; simpa using this
+    have hq : m.length = ks[i].2.1.length := by
+      have : (selEq (klS i) (.var 29) (klS i)).eval env = true := hcd.1; rw [(hsel hi).1] at this; simpa using this
+    have heq : monoCmp m ks[i].2.1 = .eq := by rw [hlen hi h0, hq]; exact Nat.compare_eq_eq.mpr rfl
+    exact .done _ (.inr (.inr (.inl ⟨_, out_fd hAc hA hs hm hpc w3 (by omega) ok3 cv3
+      (by rw [hks, findKey_at hi (fun j hj hj' => hlt j hj hj') heq (by decide)]; rfl)⟩)))
+  · -- below key `i` by length, above a leaf: down edge `i`
+    have hi : i < ks.length := by
+      have : (cEnd i).eval env = false := hcd.2.2.2.2.1; rw [eEnd] at this; simp at this; omega
+    have h31 : (g' 31).toNat ≠ 0 := by
+      have : (SBool.not cLeaf).eval env = true := hcd.1
+      simp only [SBool.eval, eLeaf] at this; simpa using this
+    have h0 : min ks[i].2.1.length m.length = 0 := by
+      have : (cMin0 i).eval env = true := hcd.2.2.2.1; rw [hmin hi] at this; simpa using this
+    have hne : m.length ≠ ks[i].2.1.length := by
+      have : (selEq (klS i) (.var 29) (klS i)).eval env = false := hcd.2.1; rw [(hsel hi).1] at this; simpa using this
+    have hle : m.length ≤ ks[i].2.1.length := by
+      have : (selLe (klS i) (.var 29) (klS i)).eval env = true := hcd.2.2.1; rw [(hsel hi).2] at this; simpa using this
+    have hltc : monoCmp m ks[i].2.1 = .lt := by rw [hlen hi h0]; exact Nat.compare_eq_lt.mpr (by omega)
+    refine .done _ (.inr (.inl ⟨_, out_sd hpre hS hAc hA hs (by omega) hm hpc w4 ok4 cv4 ?_⟩))
+    show findKey m ks = ((BitVec.ofNat 64 i).toNat, false)
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), findKey_at hi (fun j hj hj' => hlt j hj hj') hltc (by decide)]
+    rfl
+  · -- below key `i` by length, at a leaf: the leaf edge `i`
+    have hi : i < ks.length := by
+      have : (cEnd i).eval env = false := hcd.2.2.2.2.1; rw [eEnd] at this; simp at this; omega
+    have h31 : (g' 31).toNat = 0 := by
+      have : (SBool.not cLeaf).eval env = false := hcd.1
+      simp only [SBool.eval, eLeaf] at this; simpa using this
+    have h0 : min ks[i].2.1.length m.length = 0 := by
+      have : (cMin0 i).eval env = true := hcd.2.2.2.1; rw [hmin hi] at this; simpa using this
+    have hne : m.length ≠ ks[i].2.1.length := by
+      have : (selEq (klS i) (.var 29) (klS i)).eval env = false := hcd.2.1; rw [(hsel hi).1] at this; simpa using this
+    have hle : m.length ≤ ks[i].2.1.length := by
+      have : (selLe (klS i) (.var 29) (klS i)).eval env = true := hcd.2.2.1; rw [(hsel hi).2] at this; simpa using this
+    have hltc : monoCmp m ks[i].2.1 = .lt := by rw [hlen hi h0]; exact Nat.compare_eq_lt.mpr (by omega)
+    refine .done _ (.inl ⟨_, out_vac (nd := .mk a ks es) hAc hA (h31 ▸ hs) hm hpc w5 ok5 cv5 ?_ h40⟩)
+    show findKey m ks = ((BitVec.ofNat 64 i).toNat, false)
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), findKey_at hi (fun j hj hj' => hlt j hj hj') hltc (by decide)]
+    rfl
+  · -- above key `i` by length: the next key
+    have hi : i < ks.length := by
+      have : (cEnd i).eval env = false := hcd.2.2.1; rw [eEnd] at this; simp at this; omega
+    have h0 : min ks[i].2.1.length m.length = 0 := by
+      have : (cMin0 i).eval env = true := hcd.2.1; rw [hmin hi] at this; simpa using this
+    have hgt : ¬m.length ≤ ks[i].2.1.length := by
+      have : (selLe (klS i) (.var 29) (klS i)).eval env = false := hcd.1; rw [(hsel hi).2] at this; simpa using this
+    have hgtc : monoCmp m ks[i].2.1 = .gt := by rw [hlen hi h0]; exact Nat.compare_eq_gt.mpr (by omega)
+    exact .done _ (.inr (.inr (.inr (.inl ⟨_, out_sk hA hs hsc hm hpc w6 ok6 cv6 hi hgtc⟩))))
+  · -- both keys with words: key `i`'s words
+    have hi : i < ks.length := by
+      have : (cEnd i).eval env = false := hcd.2.1; rw [eEnd] at this; simp at this; omega
+    have h0 : min ks[i].2.1.length m.length ≠ 0 := by
+      have : (cMin0 i).eval env = false := hcd.1; rw [hmin hi] at this; simpa using this
+    exact .done _ (.inr (.inr (.inr (.inr ⟨_, out_sw hpre hS hA hs hsc hm hpc w7 ok7 cv7 hi (by omega)⟩))))
+
+omit [Host] in
+/-- `cmpq` of two words, negated: they differ. -/
+theorem cWne_eval [Kraken.Labels] {env : Env} {x y : Nat} (hx : x < 2 ^ 64) (hy : y < 2 ^ 64)
+    (h8 : (Sym.load 8 0 8).eval env = BitVec.ofNat 64 x) (h7 : (Sym.load 7 0 8).eval env = BitVec.ofNat 64 y) :
+    cWne.eval env = !decide (x = y) := by
+  show (!CmpOp.apply .eq .W64 ((Sym.load 8 0 8).eval env) ((Sym.load 7 0 8).eval env)) = _
+  rw [eq64, h8, h7]
+  by_cases h : x = y
+  · subst h; simp
+  · have : BitVec.ofNat 64 x ≠ BitVec.ofNat 64 y := fun e => h ((ofNat_inj hx hy).mp e)
+    simp [h, this]
+
+omit [Host] in
+/-- Words left: the shorter length is not the next word's index. -/
+theorem cMore_eval [Kraken.Labels] {env : Env} {j n : Nat} (hn : n < 2 ^ 64) (hj : j + 1 < 2 ^ 64)
+    (h44 : (env.vars 44).toNat = j) (h45 : (env.vars 45).toNat = n) : cMore.eval env = !decide (n = j + 1) := by
+  show (!CmpOp.apply .eq .W64 (env.vars 45) (BinOp.apply .add .W64 (env.vars 44) (BitVec.ofNat 64 1))) = _
+  rw [eq64, add1_eq, eq_ofNat_toNat _ h45, eq_ofNat_toNat _ h44,
+    show BitVec.ofNat 64 j + 1 = BitVec.ofNat 64 (j + 1) from (BitVec.ofNat_add _ _).symm]
+  by_cases h : n = j + 1
+  · subst h; simp
+  · have : BitVec.ofNat 64 n ≠ BitVec.ofNat 64 (j + 1) := fun e => h ((ofNat_inj hn hj).mp e)
+    simp [h, this]
+
+/-- The words' comparison byte's register: key `i`'s length. -/
+abbrev wS : Sym := .var 46
+
+/-- **At key `i`'s word `j`**: the words differ (the order: found impossible, down edge `i`, the leaf edge
+`i`, the next key) or agree (the next word, or past the shorter length the lengths' order). -/
+theorem sw_gen (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {i : Nat}
+    {S0 S1 S2 S3 S4 S5 S6 S7 S8 : SState}
+    (hwk : run code jt cuts (sw 544 i).i (sw 544 i).S = some
+      [⟨[(selEq wS (.load 8 0 8) (.load 7 0 8), true), (selLe wS (.load 8 0 8) (.load 7 0 8), true),
+         (cWne, true)], S0, .at 243⟩,
+       ⟨[(.not cLeaf, true), (selEq wS (.load 8 0 8) (.load 7 0 8), false),
+         (selLe wS (.load 8 0 8) (.load 7 0 8), true), (cWne, true)], S1, .at 239⟩,
+       ⟨[(.not cLeaf, false), (selEq wS (.load 8 0 8) (.load 7 0 8), false),
+         (selLe wS (.load 8 0 8) (.load 7 0 8), true), (cWne, true)], S2, .at 281⟩,
+       ⟨[(selLe wS (.load 8 0 8) (.load 7 0 8), false), (cWne, true)], S3, .at 205⟩,
+       ⟨[(cMore, true), (cWne, false)], S4, .at 218⟩,
+       ⟨[(selEq wS (.var 29) wS, true), (selLe wS (.var 29) wS, true), (cMore, false), (cWne, false)], S5, .at 243⟩,
+       ⟨[(.not cLeaf, true), (selEq wS (.var 29) wS, false), (selLe wS (.var 29) wS, true), (cMore, false),
+         (cWne, false)], S6, .at 239⟩,
+       ⟨[(.not cLeaf, false), (selEq wS (.var 29) wS, false), (selLe wS (.var 29) wS, true), (cMore, false),
+         (cWne, false)], S7, .at 281⟩,
+       ⟨[(selLe wS (.var 29) wS, false), (cMore, false), (cWne, false)], S8, .at 205⟩])
+    (w1 : writesWithin S1 [] = true) (w2 : writesWithin S2 [] = true) (w3 : writesWithin S3 [] = true)
+    (w4 : writesWithin S4 [] = true) (w5 : writesWithin S5 [] = true) (w6 : writesWithin S6 [] = true)
+    (w7 : writesWithin S7 [] = true) (w8 : writesWithin S8 [] = true)
+    (ok1 : edgeOk2 (σsdn (.lit i)) (sw 544 i) sd 6 S1 [] = true)
+    (cv1 : ((sw 544 i).dirty ++ []).all (covered (σsdn (.lit i)) [] (sw 544 i) sd) = true)
+    (ok2 : edgeOk2 (σvac (.lit i)) (sw 544 i) vac 6 S2 [] = true)
+    (cv2 : ((sw 544 i).dirty ++ []).all (covered (σvac (.lit i)) [] (sw 544 i) vac) = true)
+    (ok3 : edgeOk2 [] (sw 544 i) (sk 544 (i + 1)) 7 S3 [] = true)
+    (cv3 : ((sw 544 i).dirty ++ []).all (covered [] [] (sw 544 i) (sk 544 (i + 1))) = true)
+    (ok4 : edgeOk2 σsww (sw 544 i) (sw 544 i) 7 S4 [] = true)
+    (cv4 : ((sw 544 i).dirty ++ []).all (covered σsww [] (sw 544 i) (sw 544 i)) = true)
+    (ok5 : edgeOk2 (σfd i) (sw 544 i) fd 6 S5 [] = true)
+    (cv5 : ((sw 544 i).dirty ++ []).all (covered (σfd i) [] (sw 544 i) fd) = true)
+    (ok6 : edgeOk2 (σsdn (.lit i)) (sw 544 i) sd 6 S6 [] = true)
+    (cv6 : ((sw 544 i).dirty ++ []).all (covered (σsdn (.lit i)) [] (sw 544 i) sd) = true)
+    (ok7 : edgeOk2 (σvac (.lit i)) (sw 544 i) vac 6 S7 [] = true)
+    (cv7 : ((sw 544 i).dirty ++ []).all (covered (σvac (.lit i)) [] (sw 544 i) vac) = true)
+    (ok8 : edgeOk2 [] (sw 544 i) (sk 544 (i + 1)) 7 S8 [] = true)
+    (cv8 : ((sw 544 i).dirty ++ []).all (covered [] [] (sw 544 i) (sk 544 (i + 1))) = true)
+    (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (sw 544 i) (PSw rt σ0 m0 f g tf tg i) g' st) :
+    Eventually (step1 Host.exe) (ScanNext (k := k) rt S σ0 f g tf tg m0 i) st := by
+  have hc : Std0 (sw 544 i) = true := rfl
+  have hAc : ScanCut (sw 544 i) := ⟨hc, rfl⟩
+  obtain ⟨t, h, kk, kb, m, c, T, H, ctx, nd, hs, hsc, hi, h43, h46, h45, hj, htake⟩ := hA.p
+  obtain ⟨a, ks, es⟩ := nd
+  obtain ⟨σ, xs, hW, hCl, hAr, hPS, hn, h30⟩ := search_node hs
+  have hb : ((sw 544 i).envAt k g' st.data).base 6 = a := by rw [scanCut_base hAc]; exact h30
+  have hks : Node.keys (.mk a ks es) = ks := rfl
+  rw [hks] at hi
+  simp only [hks] at h43 h46 h45 htake
+  obtain ⟨-, -, hle, h63, -, hkw⟩ := node_key hn hb rfl hi
+  set env := (sw 544 i).envAt k g' st.data with henv
+  set j := (g' 44).toNat with hjdef
+  have hjm : j < m.length := by omega
+  have hjk : j < ks[i].2.1.length := by omega
+  have h29 : (g' 29).toNat = m.length := hCl.1
+  -- the two words
+  have hal : ∀ x r o, (sw 544 i).S.aliases.lookup x = some (r, o) → x.eval env = env.base r + BitVec.ofInt 64 o :=
+    hA.m.aliases
+  have b7 : env.base 7 = off ks[i].1.ptr (8 * j) := by
+    have := hal (mkAdd64 (.var 43) (mkBin .mul .W64 (.var 44) (.lit 8))) 7 0 rfl
+    rw [eval_mkAdd64, eval_mkBin, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero] at this
+    rw [← this, off_mul8, ← h43]; rfl
+  have b8 : env.base 8 = off (g' 28) (8 * j) := by
+    have := hal (mkAdd64 (.var 28) (mkBin .mul .W64 (.var 44) (.lit 8))) 8 0 rfl
+    rw [eval_mkAdd64, eval_mkBin, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero] at this
+    rw [← this, off_mul8]; rfl
+  have uk := hkw j hjk
+  have um := hCl.2.1 j hjm
+  have l7 : (Sym.load 7 0 8).eval env = BitVec.ofNat 64 ks[i].2.1[j] :=
+    load_usize (by rw [b7, BitVec.add_zero]; exact uk)
+  have l8 : (Sym.load 8 0 8).eval env = BitVec.ofNat 64 m[j] :=
+    load_usize (by rw [b8, BitVec.add_zero]; exact um)
+  have eWne := cWne_eval um.1 uk.1 l8 l7
+  have selw := sel_cmp (env := env) (w := wS) um.1 uk.1 l8 l7
+  have e29 : (Sym.var 29).eval env = BitVec.ofNat 64 m.length := eq_ofNat_toNat _ h29
+  have e46 : (wS).eval env = BitVec.ofNat 64 ks[i].2.1.length := eq_ofNat_toNat _ h46
+  have sell := sel_cmp (env := env) (w := wS) (by have := (g' 29).isLt; omega) (by omega) e29 e46
+  have eMore := cMore_eval (env := env) (j := j) (n := min m.length ks[i].2.1.length)
+    (by have := (g' 45).isLt; omega) (by have := (g' 45).isLt; omega) rfl h45
+  have eLeaf : cLeaf.eval env = decide ((g' 31).toNat = 0) := cLeaf_eval
+  have hlt : ∀ j' (hj' : j' < ks.length), j' < i → monoCmp m ks[j'].2.1 = .gt := hsc.2.2.2
+  -- the words differ: their order
+  have hword : m[j] ≠ ks[i].2.1[j] → monoCmp m ks[i].2.1 = compare m[j] ks[i].2.1[j] := fun hne =>
+    monoCmp_word htake hjm hjk hne
+  -- they agree to the shorter length: the lengths'
+  have hlens : m[j] = ks[i].2.1[j] → min m.length ks[i].2.1.length = j + 1 →
+      monoCmp m ks[i].2.1 = compare m.length ks[i].2.1.length := fun he hmin =>
+    monoCmp_len (by rw [hmin]; exact take_succ_of_eq htake hjm hjk he)
+  have hl11 : ks.length ≤ 11 := by rw [NodeAt.eq_def] at hn; exact hn.1
+  have hlit : (BitVec.ofNat 64 i).toNat = i := by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  have hfk : ∀ o, monoCmp m ks[i].2.1 = o → o ≠ .gt → findKey m (Node.mk a ks es).keys = (i, o == .eq) :=
+    fun o ho hne => findKey_at hi hlt ho hne
+  refine At2.walk hp hA (cuts := cuts) (jt := jt) hwk ⟨trivial, trivial, trivial, trivial, trivial, trivial,
+    trivial, trivial, trivial, trivial⟩ ?_
+  refine ⟨fun st' ⟨hm, hcd, hpc⟩ => ?_, fun st' ⟨hm, hcd, hpc⟩ => ?_, fun st' ⟨hm, hcd, hpc⟩ => ?_,
+    fun st' ⟨hm, hcd, hpc⟩ => ?_, fun st' ⟨hm, hcd, hpc⟩ => ?_, fun st' ⟨hm, hcd, hpc⟩ => ?_,
+    fun st' ⟨hm, hcd, hpc⟩ => ?_, fun st' ⟨hm, hcd, hpc⟩ => ?_, fun st' ⟨hm, hcd, hpc⟩ => ?_, trivial⟩
+  · -- equal words that differ: no such state
+    have h1 : m[j] = ks[i].2.1[j] := by
+      have : (selEq wS (.load 8 0 8) (.load 7 0 8)).eval env = true := hcd.1; rw [selw.1] at this; simpa using this
+    have h2 : m[j] ≠ ks[i].2.1[j] := by
+      have : cWne.eval env = true := hcd.2.2.1; rw [eWne] at this; simpa using this
+    exact absurd h1 h2
+  · -- below at word `j`, above a leaf: down edge `i`
+    have hne : m[j] ≠ ks[i].2.1[j] := by
+      have : cWne.eval env = true := hcd.2.2.2.1; rw [eWne] at this; simpa using this
+    have hle' : m[j] ≤ ks[i].2.1[j] := by
+      have : (selLe wS (.load 8 0 8) (.load 7 0 8)).eval env = true := hcd.2.2.1; rw [selw.2] at this; simpa using this
+    have h31 : (g' 31).toNat ≠ 0 := by
+      have : (SBool.not cLeaf).eval env = true := hcd.1; simp only [SBool.eval, eLeaf] at this; simpa using this
+    have ho : monoCmp m ks[i].2.1 = .lt := by rw [hword hne]; exact Nat.compare_eq_lt.mpr (by omega)
+    refine .done _ (.inr (.inl ⟨_, out_sd hpre hS hAc hA hs (by omega) hm hpc w1 ok1 cv1 ?_⟩))
+    show _ = ((BitVec.ofNat 64 i).toNat, false)
+    rw [hlit, hfk _ ho (by decide)]; rfl
+  · -- below at word `j`, at a leaf: the leaf edge `i`
+    have hne : m[j] ≠ ks[i].2.1[j] := by
+      have : cWne.eval env = true := hcd.2.2.2.1; rw [eWne] at this; simpa using this
+    have hle' : m[j] ≤ ks[i].2.1[j] := by
+      have : (selLe wS (.load 8 0 8) (.load 7 0 8)).eval env = true := hcd.2.2.1; rw [selw.2] at this; simpa using this
+    have h31 : (g' 31).toNat = 0 := by
+      have : (SBool.not cLeaf).eval env = false := hcd.1; simp only [SBool.eval, eLeaf] at this; simpa using this
+    have ho : monoCmp m ks[i].2.1 = .lt := by rw [hword hne]; exact Nat.compare_eq_lt.mpr (by omega)
+    refine .done _ (.inl ⟨_, out_vac (nd := .mk a ks es) hAc hA (h31 ▸ hs) hm hpc w2 ok2 cv2 ?_ hsc.2.1⟩)
+    show _ = ((BitVec.ofNat 64 i).toNat, false)
+    rw [hlit, hfk _ ho (by decide)]; rfl
+  · -- above at word `j`: the next key
+    have hne : m[j] ≠ ks[i].2.1[j] := by
+      have : cWne.eval env = true := hcd.2.1; rw [eWne] at this; simpa using this
+    have hgt : ¬m[j] ≤ ks[i].2.1[j] := by
+      have : (selLe wS (.load 8 0 8) (.load 7 0 8)).eval env = false := hcd.1; rw [selw.2] at this; simpa using this
+    have ho : monoCmp m ks[i].2.1 = .gt := by rw [hword hne]; exact Nat.compare_eq_gt.mpr (by omega)
+    exact .done _ (.inr (.inr (.inr (.inl ⟨_, out_sk hA hs hsc hm hpc w3 ok3 cv3 hi ho⟩))))
+  · -- equal, words left: the next word
+    have he : m[j] = ks[i].2.1[j] := by
+      have : cWne.eval env = false := hcd.2.1; rw [eWne] at this; simpa using this
+    have hmore : min m.length ks[i].2.1.length ≠ j + 1 := by
+      have : cMore.eval env = true := hcd.1; rw [eMore] at this; simpa using this
+    exact .done _ (.inr (.inr (.inr (.inr ⟨_, out_sww hpre hS hA hs hsc hi h43 h46 h45
+      (take_succ_of_eq htake hjm hjk he) (by omega) hm hpc w4 ok4 cv4⟩))))
+  · -- equal to the shorter length, equal lengths: found
+    have he : m[j] = ks[i].2.1[j] := by
+      have : cWne.eval env = false := hcd.2.2.2.1; rw [eWne] at this; simpa using this
+    have hmin : min m.length ks[i].2.1.length = j + 1 := by
+      have : cMore.eval env = false := hcd.2.2.1; rw [eMore] at this; simpa using this
+    have hq : m.length = ks[i].2.1.length := by
+      have : (selEq wS (.var 29) wS).eval env = true := hcd.1; rw [sell.1] at this; simpa using this
+    have ho : monoCmp m ks[i].2.1 = .eq := by rw [hlens he hmin, hq]; exact Nat.compare_eq_eq.mpr rfl
+    exact .done _ (.inr (.inr (.inl ⟨_, out_fd hAc hA hs hm hpc w5 (by omega) ok5 cv5
+      (by rw [hfk _ ho (by decide)]; rfl)⟩)))
+  · -- equal to the shorter length, the key shorter, above a leaf: down edge `i`
+    have he : m[j] = ks[i].2.1[j] := by
+      have : cWne.eval env = false := hcd.2.2.2.2.1; rw [eWne] at this; simpa using this
+    have hmin : min m.length ks[i].2.1.length = j + 1 := by
+      have : cMore.eval env = false := hcd.2.2.2.1; rw [eMore] at this; simpa using this
+    have hne : m.length ≠ ks[i].2.1.length := by
+      have : (selEq wS (.var 29) wS).eval env = false := hcd.2.1; rw [sell.1] at this; simpa using this
+    have hle' : m.length ≤ ks[i].2.1.length := by
+      have : (selLe wS (.var 29) wS).eval env = true := hcd.2.2.1; rw [sell.2] at this; simpa using this
+    have h31 : (g' 31).toNat ≠ 0 := by
+      have : (SBool.not cLeaf).eval env = true := hcd.1; simp only [SBool.eval, eLeaf] at this; simpa using this
+    have ho : monoCmp m ks[i].2.1 = .lt := by rw [hlens he hmin]; exact Nat.compare_eq_lt.mpr (by omega)
+    refine .done _ (.inr (.inl ⟨_, out_sd hpre hS hAc hA hs (by omega) hm hpc w6 ok6 cv6 ?_⟩))
+    show _ = ((BitVec.ofNat 64 i).toNat, false)
+    rw [hlit, hfk _ ho (by decide)]; rfl
+  · -- the key shorter, at a leaf: the leaf edge `i`
+    have he : m[j] = ks[i].2.1[j] := by
+      have : cWne.eval env = false := hcd.2.2.2.2.1; rw [eWne] at this; simpa using this
+    have hmin : min m.length ks[i].2.1.length = j + 1 := by
+      have : cMore.eval env = false := hcd.2.2.2.1; rw [eMore] at this; simpa using this
+    have hne : m.length ≠ ks[i].2.1.length := by
+      have : (selEq wS (.var 29) wS).eval env = false := hcd.2.1; rw [sell.1] at this; simpa using this
+    have hle' : m.length ≤ ks[i].2.1.length := by
+      have : (selLe wS (.var 29) wS).eval env = true := hcd.2.2.1; rw [sell.2] at this; simpa using this
+    have h31 : (g' 31).toNat = 0 := by
+      have : (SBool.not cLeaf).eval env = false := hcd.1; simp only [SBool.eval, eLeaf] at this; simpa using this
+    have ho : monoCmp m ks[i].2.1 = .lt := by rw [hlens he hmin]; exact Nat.compare_eq_lt.mpr (by omega)
+    refine .done _ (.inl ⟨_, out_vac (nd := .mk a ks es) hAc hA (h31 ▸ hs) hm hpc w7 ok7 cv7 ?_ hsc.2.1⟩)
+    show _ = ((BitVec.ofNat 64 i).toNat, false)
+    rw [hlit, hfk _ ho (by decide)]; rfl
+  · -- the key longer: the next key
+    have he : m[j] = ks[i].2.1[j] := by
+      have : cWne.eval env = false := hcd.2.2.1; rw [eWne] at this; simpa using this
+    have hmin : min m.length ks[i].2.1.length = j + 1 := by
+      have : cMore.eval env = false := hcd.2.1; rw [eMore] at this; simpa using this
+    have hgt : ¬m.length ≤ ks[i].2.1.length := by
+      have : (selLe wS (.var 29) wS).eval env = false := hcd.1; rw [sell.2] at this; simpa using this
+    have ho : monoCmp m ks[i].2.1 = .gt := by rw [hlens he hmin]; exact Nat.compare_eq_gt.mpr (by omega)
+    exact .done _ (.inr (.inr (.inr (.inl ⟨_, out_sk hA hs hsc hm hpc w8 ok8 cv8 hi ho⟩))))
+
 end
 
 end
