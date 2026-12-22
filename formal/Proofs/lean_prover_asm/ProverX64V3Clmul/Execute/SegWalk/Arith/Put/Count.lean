@@ -239,13 +239,16 @@ theorem sameOwnRows_spreadTo (v : E) :
   | [], _, _ => ⟨rfl, rfl⟩
   | p :: ps, _, s => (sameOwnRows_store s p v).trans (sameOwnRows_spreadTo v ps _ _)
 
+theorem sameOwnRows_links (s : SegMem T) (f : Nat → List Nat) :
+    SameOwnRows s { s with seg.links := f } := ⟨rfl, rfl⟩
+
 theorem sameOwnRows_spreadLoop (v : E) :
     ∀ (n : Nat) (todo : List Nat) (s : SegMem T), SameOwnRows s (spreadLoop v n todo s)
   | 0, _, _ => ⟨rfl, rfl⟩
   | _ + 1, [], _ => ⟨rfl, rfl⟩
   | n + 1, _ :: _, s =>
-    (show SameOwnRows s { s with seg.links := _ } from ⟨rfl, rfl⟩).trans
-      ((sameOwnRows_spreadTo v _ _ _).trans (sameOwnRows_spreadLoop v n _ _))
+    ((sameOwnRows_links s _).trans (sameOwnRows_spreadTo v _ _ _)).trans
+      (sameOwnRows_spreadLoop v n _ _)
 
 theorem sameOwnRows_put (s : SegMem T) (c : Nat) (v : E) : SameOwnRows s (s.put c v) := by
   have h1 : SameOwnRows s ((s.ensure c).store c v).2 :=
