@@ -10,7 +10,11 @@ public import ProverX64V3Clmul.Execute.WalkMem.Top
 `Pieces.head`, from the head's walks (`HeadWalks.lean`). Every stage keeps the loop's state `s`
 (`HeadCore`): the head writes only the iteration's locals and the `Mem`'s pc (`On.headLeaf`).
 
-- `head_A`: the halt test; the halt's write-back (`ExitSt`), `HaltOutsideMain`, or `.LBB484_5`.
+- `head_A`: the halt test; the halt's write-back (`ExitSt`), `HaltOutsideMain`, or `.LBB484_5`;
+- `head_B`: `at[pc]` and the stop's tag.
+
+The stop's stages are `HeadStop.lean`'s, the errors `HeadErr.lean`'s, the pass's start and the
+assembly (`head_piece`, `Pieces.head`) `HeadPass.lean`'s.
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem
@@ -344,6 +348,103 @@ theorem shl5 (x : Nat) :
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.shiftLeft_eq,
     Nat.mul_comm, show 2 ^ 5 = 32 from rfl, Nat.mul_mod, Nat.mod_mod, ← Nat.mul_mod]
+
+omit [Host] in
+theorem sub64 {x y : Nat} (hy : y ≤ x) (hx : x < 2 ^ 64) :
+    BinOp.apply .sub .W64 (BitVec.ofNat 64 x) (BitVec.ofNat 64 y) = BitVec.ofNat 64 (x - y) := by
+  simp only [BinOp.apply, low_W64, ext_W64]
+  obtain ⟨z, rfl⟩ : ∃ z, x = z + y := ⟨x - y, by omega⟩
+  rw [BitVec.ofNat_add, BitVec.add_sub_cancel, Nat.add_sub_cancel]
+
+omit [Host] in
+/-- A byte merged into a register's low byte. -/
+theorem setWidth8_merge (v : BitVec 64) (y : BitVec 64) :
+    BitVec.setWidth 8 (BinOp.apply .merge .W8 v y) = y.setWidth 8 := by
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  simp only [BinOp.apply, BitVec.replaceLow, low, Width.bits, BitVec.getLsbD_setWidth, hi,
+    decide_true, Bool.true_and]
+  have h := BitVec.getLsbD_append (x := v.drop 8) (y := y.setWidth 8) (i := i)
+  simp only [hi, ite_true] at h
+  rw [BitVec.getLsbD_eq_getElem hi, BitVec.getLsbD_eq_getElem (by omega)] at h
+  simp [show i < 64 by omega]
+  rw [h]
+  simp only [BitVec.getElem_setWidth]
+  exact BitVec.getLsbD_eq_getElem (by omega)
+
+omit [Host] in
+/-- **The slot `128` 16-aligned**: the frame's offset `136` of an RSP `R` 16-aligned. -/
+theorem al128_ok {R : BitVec 64} (h : R.toNat % 16 = 0) :
+    ((R - 8#64 + BitVec.ofInt 64 136) &&& BitVec.ofNat 64 15).toNat < 1 := by
+  have e : R - 8#64 + BitVec.ofInt 64 136 = R + 128#64 := by
+    rw [show BitVec.ofInt 64 136 = 8#64 + 128#64 from rfl, ← BitVec.add_assoc, BitVec.sub_add_cancel]
+  rw [e, BitVec.toNat_and, BitVec.toNat_add, show (BitVec.ofNat 64 15).toNat = 2 ^ 4 - 1 from rfl,
+    Nat.and_two_pow_sub_one_eq_mod, Nat.mod_mod_of_dvd _ (by decide : 2 ^ 4 ∣ 2 ^ 64), Nat.add_mod,
+    show R.toNat % 2 ^ 4 = 0 from h]
+  decide
+
+/-- **The ranges a leaf wrote miss a slot**: each of `lim` in region `0` off the slot `o`'s `n`
+bytes (at `o + 8`), or in region `2` (the `Mem`). -/
+def limMiss (lim : List (Nat × Nat × Nat)) (o n : Nat) : Bool :=
+  lim.all fun q ↦ (q.1 == 0 && (decide (q.2.2 ≤ o + 8) || decide (o + 8 + n ≤ q.2.1))) ||
+    (q.1 == 2 && decide (q.2.2 ≤ memBytes))
+
+omit [Host] in
+theorem limMiss_spec {lim : List (Nat × Nat × Nat)} {o n : Nat} (h : limMiss lim o n = true) :
+    ∀ q ∈ lim, (q.1 = 0 ∧ (q.2.2 ≤ o + 8 ∨ o + 8 + n ≤ q.2.1)) ∨ (q.1 = 2 ∧ q.2.2 ≤ memBytes) := by
+  intro q hq
+  have := List.all_eq_true.mp h q hq
+  simpa only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] using this
+
+/-- **A slot a leaf did not write**: its word stays. -/
+theorem On.slot_keep {s : LS} {m m' : MachineData} (h : On c s L m) {ex : List Region}
+    {ro : List Nat} {ret : BitVec 64} (hwf : (c.env m ex ro ret).WFRo) {S : SState}
+    (hm : Match (c.env m ex ro ret) S m') {lim : List (Nat × Nat × Nat)}
+    (hw : writesWithin S lim = true) {o n v : Nat} (hmiss : limMiss lim o n = true)
+    (ho : o + 8 + n ≤ frameBytes) (hn : 0 < n) (hv : WordAt m.dmem (c.slot o) n v) :
+    WordAt m'.dmem (c.slot o) n v :=
+  wordAt_keep hv (slot_kept (hm.sameOutside_within hwf hw) rfl rfl h.frame_noWrap
+    (h.fixed_apart (i := 0) (j := 2) (by decide) rfl rfl) ho hn (limMiss_spec hmiss))
+
+/-- **A slot's word a leaf wrote**, the written value's as a number. -/
+theorem slot_write' {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+    (hr0 : env.regions[0]? = some (c.R - 8#64, frameBytes)) {o n : Nat} {v : Sym} {x : Nat}
+    (hfw : ∀ j < n, findWrite 0 (o + 8 + j) S.mem = some (v, j)) (ho : o + 8 + n ≤ frameBytes)
+    (he : v.eval env = BitVec.ofNat 64 x) (hx : x < 256 ^ n) (hn : n ≤ 8) :
+    WordAt m.dmem (c.slot o) n x := by
+  have h64 : x < 2 ^ 64 :=
+    lt_of_lt_of_le hx (le_trans (Nat.pow_le_pow_right (by decide) hn) (by decide))
+  have h := slot_write (c := c) hm hr0 hfw ho (by rw [he, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h64]; exact hx)
+  rwa [he, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h64] at h
+
+/-- The taken stream `i`'s 40 bytes. -/
+abbrev streamReg (s : LS) (i : Nat) : Region := (s.hs.ptr + BitVec.ofNat 64 (40 * i), 40)
+
+/-- **A taken stream's bytes**: mapped, not wrapping, apart from the fixed regions (a block of the
+loop's). -/
+theorem On.stream_region {s : LS} {m : MachineData} (h : On c s L m) {i : Nat}
+    (hi : i < s.r.streams.size) :
+    Mapped m.dmem (streamReg s i).1 40 ∧ NoWrap (streamReg s i).1 40 ∧
+      ∀ r ∈ c.fixedRegs, Apart (streamReg s i).1 40 r.1 r.2 := by
+  have hcap := h.held.taken.1
+  have hc0 : s.hs.cap ≠ 0 := by
+    intro h0
+    have : s.hs.cap.toNat = 0 := by rw [h0]; rfl
+    omega
+  have hb : (s.hs.ptr, 40 * s.hs.cap.toNat) ∈ s.blocks :=
+    (LS.mem_blocks (s := s)).2.1 (by simp only [VecHdr.block, hc0, ↓reduceIte, List.mem_singleton])
+  obtain ⟨-, hmap, hnw0⟩ := h.held.live _ hb
+  have hnw : s.hs.ptr.toNat + 40 * s.hs.cap.toNat ≤ 2 ^ 64 := hnw0
+  have ht : (s.hs.ptr + BitVec.ofNat 64 (40 * i)).toNat = s.hs.ptr.toNat + 40 * i :=
+    KeccakGkr.toNat_add_of_lt (by omega)
+  refine ⟨fun j hj ↦ ?_, by unfold NoWrap; rw [ht]; omega, fun r hr ↦ ?_⟩
+  · rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact hmap _ (by omega)
+  · have hap : Apart r.1 r.2 s.hs.ptr (40 * s.hs.cap.toNat) :=
+      (List.pairwise_append.mp (show (c.fixedRegs ++ s.blocks).Pairwise _ from h.held.disj.2)).2.2 r hr _ hb
+    unfold Apart at hap ⊢
+    rw [ht]
+    omega
 
 omit [Host] in
 /-- The stop's tag word names the stop. -/
