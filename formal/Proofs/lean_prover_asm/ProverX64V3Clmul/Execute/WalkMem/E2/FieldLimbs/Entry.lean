@@ -94,10 +94,12 @@ theorem entry_step (hpl : Placed ExecuteMem.code k) {value base len : Nat}
       simp only [Nat.cast_zero] at e
       rw [e]; simp [hintAt]
     · rw [hr .rax _ hrax]; exact hCell
-  · rw [hlt] at hc
-    exact .inl ⟨hpc, of_decide_eq_true hc⟩
-  · rw [hlt] at hc
-    exact .inr ⟨hpc, Nat.le_of_not_lt (of_decide_eq_false hc)⟩
+  · have hc' : _ = true := hc
+    rw [hlt] at hc'
+    exact .inl ⟨hpc, of_decide_eq_true hc'⟩
+  · have hc' : _ = false := hc
+    rw [hlt] at hc'
+    exact .inr ⟨hpc, Nat.le_of_not_lt (of_decide_eq_false hc')⟩
 
 end
 
