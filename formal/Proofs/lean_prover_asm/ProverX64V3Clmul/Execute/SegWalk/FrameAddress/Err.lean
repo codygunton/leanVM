@@ -12,7 +12,7 @@ public import ProverAsm.Runtime.LibcWitness.Pool
 `ExecError::new` (`err_at`) with the error at `192(%rsp)`; its result's capacity (ghost 40) is below
 `2 ^ 63` (`NewErrAt`), so the `Ok` niche test (`-1`) falls to the error exit (`err_exit`, directive
 9716), where the handler ends with `ErrOut`: the machine unchanged and held under the runtime after
-the call (`SegHeld.rt`), the error's blocks handed out, the error stored (`ErrStored`).
+the call (`SegHeld.of_rt`), the error's blocks handed out, the error stored (`ErrStored`).
 
 `ErrBody` is that exit's part beside `HandlerEnd`, carried from the call to the exit.
 -/
@@ -23,7 +23,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.SegmentsSegment (code)
-open ProverX64V3Clmul.KeccakGkr (toNat_sub_of_le isNone_of_kept not_isNone_of_isSome)
+open ProverX64V3Clmul.KeccakGkr (isNone_of_kept not_isNone_of_isSome)
 
 @[expose] public section
 
@@ -62,7 +62,7 @@ theorem word_of_wordAt {d : DataMem} {a : BitVec 64} {v : Nat} (h : WordAt d a 8
     BitVec.ofInt_natCast, LibcWitness.wordOf_eq_ofBytes]
 
 /-- **The error's `Ok` niche test fails**: a capacity below `2 ^ 63` is not `-1`. -/
-theorem niche_ne {env : Env} (h : (env.vars 40).toNat < 2 ^ 63) :
+theorem niche_ne [Kraken.Labels] {env : Env} (h : (env.vars 40).toNat < 2 ^ 63) :
     (SBool.not (SBool.cmp .eq .W64 (.var 40) (.lit 18446744073709551615))).eval env = true := by
   have hne : env.vars 40 ≠ BitVec.ofNat 64 18446744073709551615 := fun he ↦ by
     rw [he] at h
@@ -156,12 +156,12 @@ theorem err_at (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : Handle
   have hw01 : SameOutside c.m0.dmem st1.data.dmem
       (InRange (frameReg c.R).1 (frameReg c.R).2) := fun p hp ↦
     hm.sameOutside_within hwf hlim p fun ⟨q, hq, b, sz, hb, h1, h2⟩ ↦ hp (by
-      simp only [limErr, List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hq
+      simp only [limErr, List.mem_cons, List.not_mem_nil, or_false] at hq
       rw [hreg] at hb
       rcases hq with rfl | rfl <;>
         simp only [List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb <;>
         obtain ⟨rfl, rfl⟩ := hb <;> dsimp only at h1 h2 <;>
-        rw [toNat_sub_of_le (S := 8) (by omega)] at h1 h2 <;>
+        rw [ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (S := 8) (by omega)] at h1 h2 <;>
         exact frame_of H (by omega) (by simp only [frameRegBytes]; omega) (by omega))
   have hPc : SegCallPre c.rt c.S c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb st1.data :=
     SegOn.call H.on H.frame H.rsp H.align hr1 (hm.df.trans H.on.df) hk01 hw01
@@ -180,8 +180,8 @@ theorem err_at (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : Handle
     rw [hm.regs .rsi _ hrsi]
     exact (gE_gh (o := o) H).prog
   -- The error's and the fault's bytes: in the frame.
-  have hfE := frame_sub H (j := 200) (n := errBytes) (by decide) (by decide)
-  have hfF := frame_sub H (j := 536) (n := faultBytes) (by decide) (by decide)
+  have hfE := frame_sub H (j := 200) (n := errBytes) (by decide) (by decide) (by decide)
+  have hfF := frame_sub H (j := 536) (n := faultBytes) (by decide) (by decide) (by decide)
   have nwE : NoWrap (c.R + 192#64) errBytes := hfE.1
   have eE : (c.R + 192#64).toNat = c.R.toNat - 8 + 200 := hfE.2.1
   have inE : ∀ p, InRange (c.R + 192#64) errBytes p →
@@ -193,8 +193,8 @@ theorem err_at (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : Handle
       InRange (frameReg c.R).1 (frameReg c.R).2 p) → Mapped st1.data.dmem a n :=
     fun hin i hi ↦ hk01 _ (frame_byte H (hin _ (inRange_off0 hi))).1
   have e2 : (c.R - 8#64 - BitVec.ofNat 64 c.S).toNat = c.R.toNat - 8 - c.S := by
-    rw [toNat_sub_of_le (by rw [toNat_sub_of_le (S := 8) (by omega)]; omega),
-      toNat_sub_of_le (S := 8) (by omega)]
+    rw [ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (by rw [ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (S := 8) (by omega)]; omega),
+      ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (S := 8) (by omega)]
   have key : RtPre c.rt c.S c.σ st1.data ∧ st1.data.df = false ∧
       (rspOf st1.data).toNat % 16 = 8 ∧ OutOk c.σ st1.data c.S (reg st1.data .rdi) errBytes ∧
       Mapped st1.data.dmem (reg st1.data .rcx) faultBytes ∧
@@ -221,11 +221,12 @@ theorem err_at (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : Handle
     (Rc := RcIns (E0 k c o) c) hm hpc (hE c.σ) key rfl ok_entryErr.1 ?_) ?_
   · intro st2 hq
     obtain ⟨hdf2, σ', eb, hrt, hno', hnew, hls, hha⟩ := hq
+    rw [hrdi1] at hrt hno' hnew
     -- What the call changes: the error, the callees' outer memory, unmapped bytes.
     have chg : ∀ a, st2.data.dmem.get? a ≠ st1.data.dmem.get? a →
         InLim (E0 k c o) climErr a ∨ Out c a ∨ Unm c.m0 a := by
       intro a hne
-      have hc : c.σ.own a ∨ scratch st1.data c.S a ∨ InRange (reg st1.data .rdi) errBytes a ∨
+      have hc : c.σ.own a ∨ scratch st1.data c.S a ∨ InRange (c.R + 192#64) errBytes a ∨
           (st1.data.dmem.get? a).isNone := by
         by_contra hn
         exact hne (hrt.2.2.2.1 a hn)
@@ -234,13 +235,14 @@ theorem err_at (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : Handle
       · unfold scratch at h
         rw [hr1] at h
         exact .inr (.inl (.inr (.inl h)))
-      · rw [hrdi1, ProverX64V3Clmul.Runtime.inRange_iff nwE, eE] at h
+      · rw [ProverX64V3Clmul.Runtime.inRange_iff nwE, eE] at h
         refine .inl (inLim_of (by rw [hreg]; rfl) ?_ ?_) <;>
-          rw [toNat_sub_of_le (S := 8) (by omega)] <;> simp only [errBytes] at h <;> omega
+          rw [ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (S := 8) (by omega)] <;> simp only [errBytes] at h <;> omega
       · exact .inr (.inr (isNone_of_kept hk01 h))
-    have hgh : Gh c o (gC [] [] resErr (E0 k c o) st2.data) := gE_gh H
+    have hg0 := gE_gh (o := o) H
+    have hgh : Gh c o (gC [] [] resErr (E0 k c o) st2.data) :=
+      ⟨hg0.base, hg0.sa, hg0.q, hg0.ga, hg0.lk, hg0.fp, hg0.prog, hg0.pc, hg0.o, hg0.ns, hg0.sp⟩
     -- The error's capacity, ghost 40.
-    rw [hrdi1] at hnew hno'
     obtain ⟨cap, ptr, hcapW, hlt, hptr, heb, hf, -⟩ := hnew
     have ha192 : (E0 k c o).base 0 + BitVec.ofNat 64 200 = c.R + 192#64 := by
       rw [hb0, sub8_add _ 200 (by decide)]
@@ -270,9 +272,9 @@ theorem err_at (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : Handle
     have hG : ∀ p, Foot c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb p →
         ¬ InRange (c.R + 192#64) errBytes p :=
       fun p hp hin ↦ foot_not_frame H1 H.frame hp (inE p hin)
-    refine ⟨⟨rc_frame hA rfl (fun _ ↦ rfl) chg, fun a h ↦ h.1,
-      fun r b n hb i hi h ↦ h.2 r b n hb i hi rfl, hrt.1.2, fun r hr ↦ hrt.1.1 r hr⟩,
-      fun _ h ↦ by cases h, fresh2_none (by decide), fun q hq ↦ by cases hq, fun q hq ↦ ?_,
+    refine ⟨⟨rc_frame hA rfl (fun _ ↦ rfl) chg, fun a h ↦ h.out,
+      fun r b n hb i hi ↦ RcIns.apart hb hi, hrt.1.2, fun r hr ↦ hrt.1.1 r hr⟩,
+      (fun _ h ↦ by cases h), fresh2_none (by decide), (fun q hq ↦ by cases hq), fun q hq ↦ ?_,
       fun a ha ↦ .inl (covered_all (gC_gok [] [] resErr _ _) ok_entryErr.2.2.1
         (ha.elim id False.elim)),
       hgh, hdf2, hcap, σ', eb, ⟨hk01.trans hrt.1.2, hrt.2.1, hrt.2.2.1, fun p hp ↦ ?_,
@@ -295,7 +297,7 @@ theorem err_at (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : Handle
       · exact .inr (.inl (isNone_of_kept hk01 h))
       · exact absurd ho (hno' p ⟨_, List.mem_singleton_self _, h⟩)
     · -- the machine, held under the runtime after the call
-      refine (H1.agree hrt.1.2 fun p hp ↦ hPc.toSegOn.foot_same hrt hp (hG p hp)).rt
+      refine (H1.agree hrt.1.2 fun p hp ↦ hPc.toSegOn.foot_same hrt hp (hG p hp)).of_rt
         (fun b hb ↦ (hls b).2 (.inl ⟨hb, fun h ↦ by cases h⟩)) fun p hp ho ↦ ?_
       rcases hrt.2.2.2.2.1 p ho with h | h | h
       · exact h

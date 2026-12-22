@@ -94,7 +94,7 @@ theorem SegStep.of_same {m1 : MachineData} (hs : SegStep rt S σ sa h s pg pgt g
 
 /-- **`bounded_dlog`'s table under a runtime that keeps the live blocks** and owns none of
 `TABLE`'s bytes it did not. -/
-theorem DlogTableAt.rt {σ' : RtState} {d : DataMem} (ht : DlogTableAt σ d tb)
+theorem DlogTableAt.of_rt {σ' : RtState} {d : DataMem} (ht : DlogTableAt σ d tb)
     (hlive : ∀ b ∈ σ.live, b ∈ σ'.live)
     (hown : ∀ p, InRange (addrOf tableLabel) tableBytes p → σ'.own p → σ.own p) :
     DlogTableAt σ' d tb := by
@@ -104,20 +104,20 @@ theorem DlogTableAt.rt {σ' : RtState} {d : DataMem} (ht : DlogTableAt σ d tb)
   cases tb with
   | none => exact ⟨ht.1, ht.2.1, hno, ht.2.2.2.1, ht.2.2.2.2⟩
   | some x =>
-    obtain ⟨hm, hnw, -, hgot, hw, hg, hw2, hbl, hdj⟩ := ht
+    obtain ⟨hm, hnw, -, hgot, hw, hg, hw2, hbl, hdj, hco⟩ := ht
     exact ⟨hm, hnw, hno, hgot, hw, hg, hw2,
-      fun b hb ↦ ⟨hlive _ (hbl b hb).1, (hbl b hb).2⟩, hdj⟩
+      fun b hb ↦ ⟨hlive _ (hbl b hb).1, (hbl b hb).2⟩, hdj, hco⟩
 
 /-- **The machine under a runtime that keeps the live blocks** and owns no byte of the machine's
 footprint it did not own (a call into the runtime given only memory apart from it). -/
-theorem SegHeld.rt {σ' : RtState} {d : DataMem} (H : SegHeld σ d sa h s pg pgt ga n gh tb)
+theorem SegHeld.of_rt {σ' : RtState} {d : DataMem} (H : SegHeld σ d sa h s pg pgt ga n gh tb)
     (hlive : ∀ b ∈ σ.live, b ∈ σ'.live)
     (hown : ∀ p, Foot sa h s pg pgt ga n gh tb p → σ'.own p → σ.own p) :
     SegHeld σ' d sa h s pg pgt ga n gh tb :=
   { H with
     live := fun b hb ↦ ⟨hlive _ (H.live b hb).1, (H.live b hb).2⟩
     gLive := fun b hb ↦ ⟨hlive _ (H.gLive b hb).1, (H.gLive b hb).2⟩
-    table := H.table.rt hlive fun p hp ↦ hown p (.inr (.inl (.inl hp)))
+    table := DlogTableAt.of_rt H.table hlive fun p hp ↦ hown p (.inr (.inl (.inl hp)))
     notOwned := fun p hp ho ↦ H.notOwned p hp (hown p (.inl hp) ho)
     empty := fun c hc ↦ by
       obtain ⟨h1, h2, h3, h4⟩ := H.empty c hc
