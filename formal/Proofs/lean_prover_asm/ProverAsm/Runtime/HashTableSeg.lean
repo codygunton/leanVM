@@ -37,7 +37,7 @@ theorem Rep.toSeg {t : RawTable Nat V} {m : Nat → Option V}
   · -- A full byte, a bucket's or its mirror's.
     show m (t.key (i &&& t.mask)) = some (t.val (i &&& t.mask))
     change (t.ctrl i).toNat < 0x80 at hf
-    have hi' : i < t.mask + 1 + 16 := hi
+    have hi' : i < t.mask + 1 + 16 := by change i < t.mask + 16 at hi; omega
     have hb : (i &&& t.mask) ≤ t.mask := Nat.and_le_right
     refine hr.full _ hb ?_
     by_cases hle : i ≤ t.mask
