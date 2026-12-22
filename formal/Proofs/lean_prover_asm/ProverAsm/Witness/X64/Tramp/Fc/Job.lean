@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Witness.X64.Tramp.Fc.Free
 public import ProverAsm.Witness.X64.Tramp.Fc.Copy0
+public import ProverAsm.Witness.X64.FcLanes.Spec
 
 /-!
 # `from_committed`'s trampoline meets the pool's contract
@@ -10,7 +11,8 @@ public import ProverAsm.Witness.X64.Tramp.Fc.Copy0
 the extent's blocks with the model's values (`fromCommittedVal`), under the callees' contracts and
 the contracts of the pieces it shares with `run` (`FcSliceSpec`, `FcLinearSpec`, `FcChiSpec`).
 `fromCommitted_site_ok`: `drain` on the job then leaves every byte of the extent the model's
-(`BufsPost`).
+(`BufsPost`); `fromCommitted_site_placed` takes `FcLanesSpec` from the `lanes` closure's placement
+(`fcLanes_spec`).
 
 The job (`FcEnv`): the environment's words (`FcEnv.ws`), the committed column, the extent. Its
 invariant (`FcEnv.Inv`) is `SiteInv` of the words, the regions the trampoline reads (`FcEnv.rs`:
@@ -419,6 +421,33 @@ theorem fromCommitted_site_ok (hp : Placed code k) (he : e.Ok S S') {rt : Runtim
   · simp only [FcEnv.bufs, List.mem_singleton] at hb'
     subst hb'
     exact hcell i hi h
+
+
+/-- **`from_committed`'s dispatch, the `lanes` closure placed**: `fromCommitted_site_ok` with
+`FcLanesSpec` from the closure's placement at `kL` (`fcLanes_spec`, its `680` bytes of stack
+`FcEnv.Ok`'s). -/
+theorem fromCommitted_site_placed (hp : Placed code k) {kL : Nat}
+    (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure0Closure12.code kL) (he : e.Ok S S')
+    {rt : Runtime} {off : Nat} {cell : BitVec 64} (hd : DrainSpecRaceFree rt S cell off)
+    (hcs : CallocSpec rt S') (hfs : FreeSpec rt S') (hmc : MemcpySpec S')
+    (hslice : FcSliceSpec k) (hlin : FcLinearSpec k) (hchi : FcChiSpec k) {σ : RtState} {T : Nat}
+    {tbs : Nat → BitVec 64} {lines : Nat → BitVec 64 × Nat} {vt : BitVec 64} {w0 : Nat}
+    (hcell : ∀ i < 8, ¬ InRange e.ext e.extSize (cell + BitVec.ofNat 64 i))
+    (hcellR : ∀ i < 8, ¬ InRange e.cm (8 * (25 * e.n)) (cell + BitVec.ofNat 64 i))
+    {H : BitVec 64 → Prop} (hH : ∀ p, InRange e.cm (8 * (25 * e.n)) p → ¬ H p)
+    (hHw : ∀ w ∈ e.ws, ∀ i < 8, ¬ H (w.1 + BitVec.ofNat 64 i))
+    (hHr : ∀ r ∈ e.rs, ∀ i < r.2, ¬ H (r.1 + BitVec.ofNat 64 i))
+    (hHb : ∀ i < e.extSize, ¬ H (e.ext + BitVec.ofNat 64 i)) :
+    SpecOrStop (Kraken.label! drainLabel)
+      (fun m ↦ DrainPre S T (forEachJob fromCommittedTrampoline e.data vt e.written) cell 0 w0 m ∧
+        e.Inv m.dmem ∧ RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
+        (∀ p, e.J p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
+        ∀ p, scratchRet m (S + drainFrame) p → ¬ e.J p)
+      (BufsPost e.bufs (decodeCommitted e.cm (25 * e.n)) (fromCommittedVal e.n e.written e.ext) S H
+        σ T lines) :=
+  fromCommitted_site_ok (vt := vt) (w0 := w0) hp he hd hcs hfs hmc
+    (ProverAsm.Witness.X64.FcLanes.fcLanes_spec hpL he.lanesStack) hslice hlin hchi hcell hcellR hH
+    hHw hHr hHb
 
 end
 
