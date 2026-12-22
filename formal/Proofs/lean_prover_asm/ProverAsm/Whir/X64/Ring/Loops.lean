@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Whir.X64.Ring.LoopCuts
+public import ProverAsm.Whir.X64.FoldRows.Body
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Whir.X64.Ring.LoopCuts
@@ -12,12 +13,19 @@ public meta import Bridge.ProverX64V3Clmul.Code.Whir.StackOpenOpenBatchMixedWhir
 The walks from the loops' cuts (`LoopCuts`), and the checks of the edges from the challenges' copy (`cA`) to the
 tables' loads (`cL`), the tables placed by their labels' aliases, and from there to the first weight's head (`hO`,
 `w = 0`), `.LCPI648_1`'s words loaded into XMM1.
+
+`Ψ`'s product `g_b · v` (`hG` to `pG`): the six carry-less products of Karatsuba's operands, `g_b`'s limbs the
+indexed loads at `10080 + R9(%rsp)` and `v`'s the head's ghosts, XORed into the three coefficients' words
+(`netC0`, `netC1`, `netC2` of `cl` the low words, `ch` the high); reduced, they are the product's limbs
+(`net_c0`, `net_c1`, `net_c2`, by `Field.Lanes.mul_c0` and its siblings).
 -/
 
 namespace ProverAsm.Whir.X64.Ring
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.Whir.StackOpenOpenBatchMixedWhirStacked
+open LeanVM.Parameters ProverAsm.Field.Lanes
+open ProverAsm.Whir.X64.FoldRows (cl ch xo clmul64 clmulhi64 xor64)
 
 set_option Elab.async false
 
@@ -41,6 +49,64 @@ theorem wA_ok : edgeOk2 σL cA cL 6 wA.S0 [] = true ∧ cA.dirty.all (covered σ
 theorem wL_ok : edgeOk2 σO cL hO 8 wL.S0 [] = true ∧ cL.dirty.all (covered σO [] cL hO) = true ∧
     writesWithin wL.S0 [] = true := by
   decide +kernel
+
+sym_walk wG := run code jtL cutsL hG.i hG.S
+
+/-! ## `Ψ`'s product -/
+
+/-- Limb `j` of `g_b`, at `10080 + 8 j + 24 b(%rsp)` (`10088 + 8 j` in the frame), R9 `24 b` (ghost 115). -/
+def gS (j : Nat) : Sym := .loadx 0 (10088 + 8 * j) (.var 115) 8
+
+/-- `c0`'s words of `a · v`: `p2 + p1 + p0 + p12`, of the low (`cl`) or high (`ch`) words. -/
+def netC0 (f : Sym → Sym → Sym) (a0 a1 a2 v0 v1 v2 : Sym) : Sym :=
+  xo (f a2 v2) (xo (f a1 v1) (xo (f a0 v0) (f (xo a2 a1) (xo v2 v1))))
+
+/-- `c1`'s: `p01 + p0 + p12`. -/
+def netC1 (f : Sym → Sym → Sym) (a0 a1 a2 v0 v1 v2 : Sym) : Sym :=
+  xo (f (xo a1 a0) (xo v1 v0)) (xo (f a0 v0) (f (xo a2 a1) (xo v2 v1)))
+
+/-- `c2`'s: `p0 + p1 + p02`. -/
+def netC2 (f : Sym → Sym → Sym) (a0 a1 a2 v0 v1 v2 : Sym) : Sym :=
+  xo (xo (f a0 v0) (f a1 v1)) (f (xo a2 a0) (xo v2 v0))
+
+/-- The product's words at `pG`: `c0`, `c1`'s low words (125, 126), high words (127, 128), `c2`'s (129, 130), over
+`g_b`'s loads and `v`'s ghosts (120, 121, 119); `.LCPI648_0`'s words (131, 132). -/
+def σG : List (Nat × Sym) :=
+  let n := fun (N : (Sym → Sym → Sym) → Sym → Sym → Sym → Sym → Sym → Sym → Sym) f =>
+    N f (gS 0) (gS 1) (gS 2) (.var 120) (.var 121) (.var 119)
+  [(125, n netC0 cl), (126, n netC1 cl), (127, n netC0 ch), (128, n netC1 ch), (129, n netC2 cl),
+    (130, n netC2 ch), (131, .load 6 0 8), (132, .load 6 8 8)]
+
+/-- **`Ψ`'s product**: no write. -/
+theorem wG_ok : edgeOk2 σG hG pG 8 wG.S0 [] = true ∧ hG.dirty.all (covered σG [] hG pG) = true ∧
+    writesWithin wG.S0 [] = true := by
+  decide +kernel
+
+section
+variable [Kraken.Labels] {env : Env} {a v : E} {a0 a1 a2 v0 v1 v2 : Sym}
+  (h0 : a0.eval env = lw0 a) (h1 : a1.eval env = lw1 a) (h2 : a2.eval env = lw2 a)
+  (k0 : v0.eval env = lw0 v) (k1 : v1.eval env = lw1 v) (k2 : v2.eval env = lw2 v)
+include h0 h1 h2 k0 k1 k2
+
+/-- **`c0` reduced** is limb 0 of `a · v`. -/
+theorem net_c0 : red ((netC0 cl a0 a1 a2 v0 v1 v2).eval env) ((netC0 ch a0 a1 a2 v0 v1 v2).eval env) = lw0 (a * v) := by
+  simp only [netC0, cl, ch, xo, Sym.eval, xor64, clmul64, clmulhi64, h0, h1, h2, k0, k1, k2]
+  rw [mul_c0]
+  congr 1 <;> ac_rfl
+
+/-- **`c1` reduced** is limb 1 of `a · v`. -/
+theorem net_c1 : red ((netC1 cl a0 a1 a2 v0 v1 v2).eval env) ((netC1 ch a0 a1 a2 v0 v1 v2).eval env) = lw1 (a * v) := by
+  simp only [netC1, cl, ch, xo, Sym.eval, xor64, clmul64, clmulhi64, h0, h1, h2, k0, k1, k2]
+  rw [mul_c1]
+  congr 1 <;> ac_rfl
+
+/-- **`c2` reduced** is limb 2 of `a · v`. -/
+theorem net_c2 : red ((netC2 cl a0 a1 a2 v0 v1 v2).eval env) ((netC2 ch a0 a1 a2 v0 v1 v2).eval env) = lw2 (a * v) := by
+  simp only [netC2, cl, ch, xo, Sym.eval, xor64, clmul64, clmulhi64, h0, h1, h2, k0, k1, k2]
+  rw [mul_c2]
+  congr 1 <;> ac_rfl
+
+end
 
 end
 

@@ -35,8 +35,9 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 def jtL : List (Nat × Nat) := [(1495, 1390), (1563, 1508), (1619, 1500), (1626, 1374)]
 
 /-- The loops' cuts: the tables' loads (1372), the heads of `.LBB648_198`, `.LBB648_199`, `.LBB648_201`,
-`.LBB648_202`, the weight's store (1622) and the stop (1627). -/
-def cutsL : List Nat := [1372, 1374, 1390, 1500, 1508, 1622, 1627]
+`.LBB648_202`, `Ψ`'s product's coefficients (1423) and its value's spread limbs (1457), the weight's store (1622)
+and the stop (1627). -/
+def cutsL : List Nat := [1372, 1374, 1390, 1423, 1457, 1500, 1508, 1622, 1627]
 
 /-- The tables' labels. -/
 def tabA : Label := ".LCPI648_0"
@@ -92,6 +93,23 @@ def hG : Cut2 :=
   loopC 1390 [(.rsp, .ptr 0 8), (.rdx, .lit 0x5555555555555555), (.r9, .var 115), (.rbx, .var 116),
       (.rdi, .var 117), (.r8, .var 118), (.r10, .var 119)]
     [xmm0Z, xmm1T, (.mm2, [.var 120, .var 121])] keepL (alignT ++ [(.var 115, 169)])
+
+/-- **`Ψ`'s product's coefficients** (1423): `g_b · v` unreduced, the low words of `c0`, `c1` in XMM3 (125, 126),
+their high words in XMM4 (127, 128), `c2`'s in XMM2 (129, 130); `.LCPI648_0` in XMM8 (131, 132); `v`'s limbs in
+RAX, R11, R10. -/
+def pG : Cut2 :=
+  loopC 1423 [(.rsp, .ptr 0 8), (.rdx, .lit 0x5555555555555555), (.r9, .var 115), (.rbx, .var 116),
+      (.rdi, .var 117), (.r8, .var 118), (.r10, .var 119), (.rax, .var 120), (.r11, .var 121)]
+    [xmm0Z, xmm1T, (.mm3, [.var 125, .var 126]), (.mm4, [.var 127, .var 128]), (.mm2, [.var 129, .var 130]),
+      (.mm8, [.var 131, .var 132])] keepL (alignT ++ [(.var 115, 169)])
+
+/-- **`v`'s spread limbs** (1457): the sum in RBX, RDI, R8 (145 to 147); the halves of `v`'s limbs spread to the
+even bits, R14, RAX (`v0`, 148, 149), RCX, R11 (`v1`, 150, 151), R15, R10 (`v2`, 152, 153). -/
+def sG : Cut2 :=
+  loopC 1457 [(.rsp, .ptr 0 8), (.rdx, .lit 0x5555555555555555), (.r9, .var 115), (.rbx, .var 145),
+      (.rdi, .var 146), (.r8, .var 147), (.r14, .var 148), (.rax, .var 149), (.rcx, .var 150), (.r11, .var 151),
+      (.r15, .var 152), (.r10, .var 153)]
+    [xmm0Z, xmm1T] keepL (alignT ++ [(.var 115, 169)])
 
 /-- **`Φ`'s head** (`.LBB648_201`, 1500): R9 `24 p`, the stage's value in RBX, RDI, R8, the sum in XMM2 and
 R10. -/
