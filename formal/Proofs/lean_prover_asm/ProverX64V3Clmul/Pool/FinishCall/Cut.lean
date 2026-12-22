@@ -70,9 +70,10 @@ theorem fixupsInv_of [Kraken.Labels] {fx : Nat → List (BitVec 64 × Nat)} {F :
     · exact (hw p (.inr hp)).2 k hk
   · rcases hp with (hp | hp | hp | hp) | hp
     · exact (hw p (.inl hp)).1
-    · have hnw : NoWrap F.base (584 * F.L) := by unfold NoWrap; have := h.outLow; omega
-      rw [inRange_iff hnw] at hp
+    · have he : p = F.base + (p - F.base) := by rw [BitVec.add_comm, BitVec.sub_add_cancel]
+      have hp' : (p - F.base).toNat < 584 * F.L := hp
       have := h.outLow
+      rw [he, BitVec.toNat_add]
       omega
     · exact h.low p (.inl hp)
     · exact (hw p (.inr hp)).1

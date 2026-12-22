@@ -99,8 +99,7 @@ theorem hC_eq : run code jt headCuts 3713 headS = some
 
 /-- At `L583`: the chain's last words, `IN_TASK` set, the registers but RAX kept. -/
 theorem hC_S2 : hC.S1.reg .rsp = some (.ptr 0 8) ∧ hC.S1.mem = chainB ∧
-    keepsAll hC.S1 [.rbx, .rcx, .rdx, .rsi, .rdi, .rbp, .r8, .r9, .r10, .r11, .r12, .r13, .r14,
-      .r15] = true := by
+    keepsAll hC.S1 (.rbx :: headKeep) = true := by
   heavy_decide
 
 end

@@ -495,6 +495,183 @@ theorem head_div2 (hp : Placed Execute.SegmentsRun.code k) {R it base : BitVec 6
       ⟨fun s' ⟨hm', _, hpc'⟩ ↦ fin _ s' hm' hpc' hrs hmems hks
         (fun v hv ↦ by rw [hrbx] at hv; cases hv; rfl) ⟨_, hrbx⟩, trivial⟩
 
+omit [Host] in
+/-- A range's sub-range: `[a + m, a + m + n)` inside `[a, a + N)`. -/
+theorem inRange_sub {a q : BitVec 64} {m n N : Nat} (h : InRange (a + BitVec.ofNat 64 m) n q)
+    (hN : m + n ≤ N) (hN64 : N < 2 ^ 64) : InRange a N q := by
+  unfold InRange at h ⊢
+  have : q - a = (q - (a + BitVec.ofNat 64 m)) + BitVec.ofNat 64 m := by bv_omega
+  rw [this, BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (a := m) (by omega),
+    Nat.mod_eq_of_lt (by omega)]
+  omega
+
+omit [Host] in
+/-- A byte of a range apart from `[A, A + N)` is outside each of its windows. -/
+theorem notIn_of_apart {A b q : BitVec 64} {N n m len : Nat} (hA : NoWrap A N) (hb : NoWrap b n)
+    (hap : Apart A N b n) (hml : m + len ≤ N) (hmN : m < N) (hq : InRange b n q) :
+    ¬ InRange (A + BitVec.ofNat 64 m) len q := by
+  unfold NoWrap at hA hb
+  unfold Apart at hap
+  unfold InRange at hq ⊢
+  have hm : (A + BitVec.ofNat 64 m).toNat = A.toNat + m := toNat_add_ofNat _ _ (by omega)
+  have e1 := BitVec.toNat_sub q b
+  have e2 := BitVec.toNat_sub q (A + BitVec.ofNat 64 m)
+  have hq64 := q.isLt
+  rw [hm] at e2
+  simp only [Nat.reducePow] at e1 e2 hA hb hq64 ⊢
+  omega
+
+omit [Host] in
+/-- A frame byte at offset `o` (`R + o`) is outside the frame's `[lo, hi)` when `o` is, and apart
+from `IN_TASK`. -/
+theorem frame_notIn {R it : BitVec 64} (hnw : NoWrap (R - 8#64) 2456) (hap : Apart (R - 8#64) 2456 it 1)
+    {o lo hi : Nat} (ho : o + 8 < 2456) (hlo : lo ≤ hi) (hhi : hi + 8 < 2456) (hd : o < lo ∨ hi ≤ o) :
+    ¬ InRange (R + BitVec.ofNat 64 lo) (hi - lo) (R + BitVec.ofNat 64 o) ∧
+      ¬ InRange it 1 (R + BitVec.ofNat 64 o) := by
+  unfold NoWrap at hnw
+  unfold Apart at hap
+  have ho' : (R + BitVec.ofNat 64 o).toNat = (R - 8#64).toNat + 8 + o := by
+    rw [← fr_add R o, toNat_add_ofNat _ _ (by omega)]; omega
+  have hlo' : (R + BitVec.ofNat 64 lo).toNat = (R - 8#64).toNat + 8 + lo := by
+    rw [← fr_add R lo, toNat_add_ofNat _ _ (by omega)]; omega
+  unfold InRange
+  have e1 := BitVec.toNat_sub (R + BitVec.ofNat 64 o) (R + BitVec.ofNat 64 lo)
+  have e2 := BitVec.toNat_sub (R + BitVec.ofNat 64 o) it
+  have hit := it.isLt
+  rw [ho', hlo'] at e1
+  rw [ho'] at e2
+  simp only [Nat.reducePow] at e1 e2 hnw hit ⊢
+  constructor <;> omega
+
+omit [Host] in
+/-- A frame word outside a window the memory agrees off (and off `IN_TASK`) keeps its value. -/
+theorem frame_word_keep {d d' : DataMem} {R it : BitVec 64} (hnw : NoWrap (R - 8#64) 2456)
+    (hap : Apart (R - 8#64) 2456 it 1) {lo hi o n v : Nat} (hlo : lo ≤ hi) (hhi : hi + 8 < 2456)
+    (ho : o + n ≤ lo ∨ hi ≤ o) (hon : o + n + 8 ≤ 2456) (h : WordAt d (R + BitVec.ofNat 64 o) n v)
+    (hag : ∀ q, ¬ InRange (R + BitVec.ofNat 64 lo) (hi - lo) q → ¬ InRange it 1 q →
+      d'.get? q = d.get? q) : WordAt d' (R + BitVec.ofNat 64 o) n v :=
+  h.of_agree fun i hi ↦ by
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+    have := frame_notIn (o := o + i) hnw hap (by omega) hlo hhi (by omega)
+    exact hag _ this.1 this.2
+
+omit [Host] in
+theorem chainB_ws : ∀ w ∈ chainB, (w.r = 0 ∧ 704 + 8 ≤ w.off ∧ w.off + w.n ≤ 816 + 8) ∨
+    (w.r = 2 ∧ w.off = 0 ∧ w.n = 1) := by
+  decide
+
+/-- **The `IN_TASK` check**: from `L581` to the publication (`L583`), the chain's last words written
+and `IN_TASK` set. -/
+theorem head_tail (hp : Placed Execute.SegmentsRun.code k) {R it base : BitVec 64} {L T : Nat}
+    {st0 : MachineData} (h : HeadPre R it base L T st0.dmem) {st : MachineState}
+    (hpc : st.pc = Host.addrOf (k + 3713)) (h2 : Div2Out R base L T st0 st.data) :
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+      (st'.pc = Host.addrOf (k + 3728) ∧ HeadOut R it base L T st0 st'.data)) st := by
+  have hnw := h.frameNw
+  have hap := h.frameIt
+  have hag2 : ∀ q, ¬ InRange (R + BitVec.ofNat 64 448) (1048 - 448) q → ¬ InRange it 1 q →
+      st.data.dmem.get? q = st0.dmem.get? q := fun q hq _ ↦ h2.out q hq
+  have hR448 : R + 448#64 = R - 8#64 + BitVec.ofNat 64 456 := (fr_add R 448).symm
+  have h' : HeadPre R it base L T st.data.dmem := {
+    h with
+    frame := h2.frame
+    topo := ProverX64V3Clmul.Runtime.TopologyAt.of_agree h.topo fun i hi ↦ h2.out _ (by
+      rw [hR448]
+      exact notIn_of_apart hnw h.topoNw h.frameTopo (by decide) (by decide) (by
+        unfold InRange; rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
+        unfold topoBytes at hi ⊢; omega))
+    itW := h.itW.of_agree fun i hi ↦ h2.out _ (by
+      rw [hR448]
+      exact notIn_of_apart hnw h.itNw hap (by decide) (by decide) (by
+        unfold InRange; rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]; omega))
+    wL := frame_word_keep hnw hap (by decide) (by decide) (by decide) (by decide) h.wL hag2
+    wBase := frame_word_keep hnw hap (by decide) (by decide) (by decide) (by decide) h.wBase hag2
+    wIt := frame_word_keep hnw hap (by decide) (by decide) (by decide) (by decide) h.wIt hag2 }
+  let env := renv R st.data (headRs it) [1]
+  have hwf : env.WFRo := head_wf h' _
+  have hm : Match env headS st.data :=
+    match_ofMachine_ro (ro := [1]) ⟨rfl, rfl, rfl, trivial⟩ ⟨renv_rsp h2.rsp, trivial⟩
+      ⟨rfl, trivial⟩ trivial ⟨by
+        show env.load 0 72 8 = env.base 2 + BitVec.ofInt 64 0
+        rw [show env.load 0 72 8 = (Sym.load 0 (64 + 8) 8).eval env from rfl, renv_word h'.wIt,
+          BitVec.ofNat_toNat, BitVec.setWidth_eq]
+        exact (BitVec.add_zero _).symm, trivial⟩
+  have honce := ProverX64V3Clmul.Runtime.TopologyAt.once h'.topo
+  have hb1 : env.base 1 = addrOf topologyLabel := rfl
+  have hov : env.load 1 16 4 = BitVec.ofNat 64 0 := load_eval (by rw [hb1]; exact honce)
+  have hcTopo : cTopo.eval env = false := by
+    simp only [cTopo, SBool.eval, Sym.eval, hov, CmpOp.apply, BinOp.apply]
+    decide
+  have hiv : env.load 2 0 1 = BitVec.ofNat 64 0 :=
+    ProverX64V3Clmul.Pool.Fixups.load0_eval (show WordAt _ (env.base 2) 1 0 from h'.itW)
+  have hcIn : cIn.eval env = false := by
+    simp only [cIn, SBool.eval, Sym.eval, hiv, CmpOp.apply]
+    decide
+  obtain ⟨hrs, hmems, hks⟩ := hC_S2
+  have h0 : env.regions[0]? = some (R - 8#64, 2456) := rfl
+  refine walk_then hp hC_eq hwf (by simp [AllOf, Stop.RetOk]) hpc hm
+    ⟨fun _ ⟨_, hc, _⟩ ↦ absurd (hc.1.symm.trans hcIn) (by decide),
+      fun _ ⟨_, hc, _⟩ ↦ absurd (hc.1.symm.trans hcTopo) (by decide),
+      fun s ⟨hms, _, hps⟩ ↦ ?_, trivial⟩
+  have hkeep : ∀ r ∈ Reg64.rbx :: headKeep, reg s.data r = reg st.data r :=
+    fun r hr ↦ ProverX64V3Clmul.Pool.Fixups.reg_of_keepsAll (fun r v h ↦ hms.regs r v h) hks hr
+  have hout : ∀ q, ¬ InRange (R + BitVec.ofNat 64 704) (816 - 704) q → ¬ InRange it 1 q →
+      s.data.dmem.get? q = st.data.dmem.get? q := fun q hq hq2 ↦
+    head_out hwf hms (by rw [hmems]; exact chainB_ws) hq (fun _ ↦ hq2)
+  have hw8 : ∀ {off : Nat} {u : Sym} {x : Nat}, off + 8 ≤ 2456 →
+      (∀ i < 8, findWrite 0 (off + i) hC.S1.mem = some (u, i)) → u.eval env = BitVec.ofNat 64 x →
+      x < 2 ^ 64 → WordAt s.data.dmem (R - 8#64 + BitVec.ofNat 64 off) 8 x :=
+    fun hoff hw hu hx ↦ wordAt_of_write hms h0 hoff hw hu (by simpa using hx) (by decide)
+  have hptr : ∀ o : Nat, (Sym.ptr 0 ((o + 8 : Nat) : Int)).eval env =
+      BitVec.ofNat 64 (R + BitVec.ofNat 64 o).toNat := fun o ↦ by
+    rw [renv_ptr, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  refine .done _ (.inr ⟨hps, ?_, ?_, fun r hr ↦ hkeep r (.tail _ hr) |>.trans (h2.regs r hr),
+    hms.df.trans h2.df, (hkeep .rbx (.head _)).trans h2.rbx, fun q hq hq2 ↦ ?_, ?_, fun sb ↦ ?_⟩)
+  · rw [rspOf, hms.regs .rsp _ hrs]
+    exact (renv_ptr 0).trans (BitVec.add_zero _)
+  · exact fun i hi ↦ hms.kept_ro hwf _ (h'.frame i hi)
+  · refine (hout q (fun hin ↦ hq ?_) hq2).trans (h2.out q hq)
+    exact inRange_sub (m := 256) (n := 112) (by rwa [BitVec.add_assoc]) (by decide) (by decide)
+  · have := wordAt_of_write (n := 1) (off := 0) hms (r := 2) rfl (by decide)
+      (fun i hi ↦ by rw [hmems]; interval_cases i; rfl) (v := .lit 1) (x := 1) rfl (by decide)
+      (by decide)
+    rwa [BitVec.add_zero] at this
+  · have hv : ∀ i < 8, s.data.dmem.get? (R + 1024#64 + BitVec.ofNat 64 i) =
+        st.data.dmem.get? (R + 1024#64 + BitVec.ofNat 64 i) := fun i hi ↦ by
+      rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+      have := frame_notIn (o := 1024 + i) (lo := 704) (hi := 816) hnw hap (by omega) (by decide)
+        (by decide) (by omega)
+      exact hout _ this.1 this.2
+    refine ⟨?_, ?_, ?_, ?_, ?_⟩
+    · have := hw8 (off := 704 + 8) (u := .ptr 0 ((800 + 8 : Nat) : Int)) (by decide)
+        (fun i hi ↦ by rw [hmems]; interval_cases i <;> decide) (hptr 800) (BitVec.isLt _)
+      rwa [fr_add] at this
+    · have := hw8 (off := 808 + 8) (u := .ptr 0 ((1024 + 8 : Nat) : Int)) (by decide)
+        (fun i hi ↦ by rw [hmems]; interval_cases i <;> decide) (hptr 1024) (BitVec.isLt _)
+      rwa [fr_add, show (808 : Nat) = 800 + 8 from rfl, BitVec.ofNat_add, ← BitVec.add_assoc]
+        at this
+    · exact h2.vBase.of_agree hv
+    · show WordAt _ (R + 1024#64 + 8#64) 8 (chunkW L T)
+      rw [BitVec.add_assoc, show (1024#64 : BitVec 64) + 8#64 = BitVec.ofNat 64 1032 from rfl]
+      exact frame_word_keep (o := 1032) (n := 8) (lo := 704) (hi := 816) hnw hap (by omega)
+        (by omega) (by omega) (by omega) h2.vW hout
+    · show WordAt _ (R + 1024#64 + 16#64) 8 (L)
+      rw [BitVec.add_assoc, show (1024#64 : BitVec 64) + 16#64 = BitVec.ofNat 64 1040 from rfl]
+      exact frame_word_keep (o := 1040) (n := 8) (lo := 704) (hi := 816) hnw hap (by omega)
+        (by omega) (by omega) (by omega) h2.vL hout
+
+/-- **`finish`'s head** (`L567` to `L583`): under the cut's facts, the machine reaches the job's
+publication with the fixups' environment's chain in the frame, the task count in RBX and
+`IN_TASK` set (`HeadOut`), or a panic. -/
+theorem head_spec (hp : Placed Execute.SegmentsRun.code k) {R it base : BitVec 64} {L T : Nat}
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + 3625)) (hrsp : rspOf st.data = R)
+    (h : HeadPre R it base L T st.data.dmem) :
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+      (st'.pc = Host.addrOf (k + 3728) ∧ HeadOut R it base L T st.data st'.data)) st :=
+  (head_div1 hp hpc hrsp h).bind fun _ h1 ↦ match h1 with
+  | .inl hs => .done _ (.inl hs)
+  | .inr ⟨hpc1, h1⟩ => (head_div2 hp h hpc1 h1).bind fun _ ⟨hpc2, h2⟩ ↦ head_tail hp h hpc2 h2
+
 end
 
 end ProverX64V3Clmul.Pool.FinishCall
