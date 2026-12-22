@@ -379,6 +379,7 @@ structure OpPre [Host] (c : Ctx) (s : LS) (L : Nat) (op : Op) (m : MachineData) 
   iter : IterLocals c s.r.pc s.r.steps s.r.fp m.dmem
   pcLt : s.r.pc < c.plan.prog.size
   op : c.plan.prog[s.r.pc]? = some op
+  ins : OpIns op (ProverAsm.Model.Trace.insAt c.prog s.r.pc)
   regs : OpRegs m.dmem c.ph.ops s.r.pc m
   opReads : NoWrap (c.ph.ops + BitVec.ofNat 64 (48 * s.r.pc)) 48 ∧
     ∀ j < 48, c.K.reads (c.ph.ops + BitVec.ofNat 64 (48 * s.r.pc) + BitVec.ofNat 64 j)
