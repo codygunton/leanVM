@@ -7,7 +7,6 @@ public import ProverX64V3Clmul.Hints.Closure.Calls
 
 - `LAt`: a state in the loop after the exponents below `j`: RSP at the locals, `27` at RSP `0`, the
   slot `0`, the local `GPow` holding `tAt j` in the blocks handed out.
-- `CCarry.agree_g`: the slot and `TABLE` kept across a call that does not give them.
 - `blk_step`: a block that writes only the locals below `hi`.
 - `entry_step`: `b0` (the pushes, the slot taken; `unwrap_failed` on `0`), `b1` (`GPow::new`),
   `b2` (the loop's constants): at the loop's head `b11` with `j = 0`, or a stop.
@@ -34,12 +33,13 @@ structure LRegs [Kraken.Labels] (c : CCall) (d : MachineData) : Prop where
 
 variable [Host]
 
-/-- **In the loop** at the block at offset `o`, the exponents below `j` announced. -/
+/-- **In the loop** at the block at offset `o`, the exponents below `j` announced, `j` in RDX. -/
 structure LAt (k : Nat) (c : CCall) (j o : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + o)
   rsp : rspOf st.data = c.base + 8#64
   df : st.data.df = false
   regs : LRegs c st.data
+  rdx : reg st.data .rdx = BitVec.ofNat 64 j
   w27 : WordAt st.data.dmem (c.base + BitVec.ofNat 64 8) 8 27
   slot0 : WordAt st.data.dmem c.slot 8 0
   carry : ∃ σ h, CCarry c σ (h.blocks (tAt j)) st.data ∧ GPowAt st.data.dmem c.loc h (tAt j)
@@ -49,31 +49,6 @@ end
 public section
 
 variable [Kraken.Labels] {c : CCall}
-
-namespace CCarry
-
-variable {σ : RtState} {B : List Region} {d : MachineData}
-
-/-- **The slot and `TABLE` kept across a call** from the frame's base that does not give them. -/
-theorem agree_g (C : CCtx c) (cr : CCarry c σ B d) (hr : rspOf d = c.base) {σ' : RtState}
-    {d' : MachineData} {G : BitVec 64 → Prop} (hpost : RtPost c.rt c.S σ σ' G d d') {q : BitVec 64}
-    (hq : Gc c q) (hG : ¬ G q) : d'.dmem.get? q = d.dmem.get? q := by
-  have hT := C.T; have htop := C.top; have hb := C.base_toNat; have := c.N_eq; have := c.S_eq
-  have hrd : (rspOf d).toNat = (rspOf c.m0).toNat - 1376 := by rw [hr, hb]
-  refine hpost.2.2.2.1 q fun h ↦ ?_
-  rcases h with h | h | h | h
-  · exact cr.g_not_own C hq h
-  · rw [scratch_iff (by omega), hrd] at h
-    exact C.g_not_stk hq (by rw [C.stk_iff]; omega)
-  · exact hG h
-  · rcases hq with hq | hq
-    · obtain ⟨i, hi, rfl⟩ := inRange_elim hq
-      exact not_isNone_of_isSome (cr.fr.1 _ (C.heap.2.1 i hi)) h
-    · obtain ⟨i, hi, rfl⟩ := inRange_elim hq
-      exact not_isNone_of_isSome
-        (cr.fr.1 _ (C.tab_map i (by simp only [giantOff, tableBytes] at hi ⊢; omega))) h
-
-end CCarry
 
 /-- **A block that writes only the locals below `hi`** (region 0 the frame): the run keeps what it
 kept, memory changed only there. -/
@@ -332,7 +307,7 @@ theorem entry_step (hp : Placed code k) (hdk : DfKept) (C : CCtx c) (hnew : GPow
   refine .done _ (.inr ⟨hpc4.trans (by rw [hp.label label_3_at, label_3_eq]),
     (hm4.regs _ _ hrsp4).trans (ptr_eval (rs := []) 8),
     hdf4.trans (hdf3), ⟨?_, hm4.regs _ _ hrbp4, (hm4.regs _ _ hr124).trans ?_, ?_⟩,
-    hw27, hslot3.of_agree fun i hi ↦ ag4 _ fun ⟨h1, h2⟩ ↦ ?_, σ1, h, cr4,
+    hm4.regs _ _ hrdx4, hw27, hslot3.of_agree fun i hi ↦ ag4 _ fun ⟨h1, h2⟩ ↦ ?_, σ1, h, cr4,
     hgp.of_agree fun q hq ↦ ag4 q fun ⟨h1, h2⟩ ↦ ?_⟩)
   · rw [e4 .rbx (by simp), show reg st3.data .rbx = st3.data.regs.get64 .rbx from rfl, hsv .rbx rfl]
     exact erbx2

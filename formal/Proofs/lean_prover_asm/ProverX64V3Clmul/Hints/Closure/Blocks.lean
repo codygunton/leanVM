@@ -72,9 +72,10 @@ def kLow : Sym := .bin .and .W32 (.un .trunc .W32 (.reg .rdx)) (.lit 63)
 /-- The first power `k mod 64`'s word. -/
 def fstA : Sym := .bin .add .W64 (.bin .add .W64 (.ptr 0 8) (.bin .mul .W64 kLow (.lit 8))) (.lit 160)
 
-/-- The product `g^k`: the lookup (region 1), the stride (region 2), the first power (region 3). -/
+/-- The product `g^k`: the frame's first 160 bytes, below the first powers (region 0, read up to
+`104`), the lookup (region 1), the stride (region 2), the first power (region 3). -/
 def prS : SState :=
-  init [1384, 16, 8, 8] [(.rsp, .ptr 0 8)] [(lookupLabel, 1)] [alignFactAt 0 8 16, alignFact 1 16]
+  init [160, 16, 8, 8] [(.rsp, .ptr 0 8)] [(lookupLabel, 1)] [alignFactAt 0 8 16, alignFact 1 16]
     [(strA, 2, 0), (fstA, 3, 0)]
 
 /-- The lookup's lanes in `prS` and `gsS`. -/
