@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Pool.FinishCall.Steps
+import ProverAsm.Heavy
 
 /-!
 # `finish`'s parts in `segments::run` (x86-64)
@@ -443,6 +444,190 @@ theorem parts_last (hp : Placed code k) (h : SFix rt C) {Sa : Nat} (pf : PFix C 
   refine .done _ ⟨hpc2, (hm2.regs .rsp _ hsp).trans ((renv_rsp hrsp).symm.trans hrsp), hm2.df.trans hdf,
     (reg_of_keepsAll (fun r v h ↦ hm2.regs r v h) hk (by simp)).trans hrbx,
     hm.write h (hm2.kept_ro hwf) hso' hok⟩
+
+end
+
+/-! ## The pairs -/
+
+theorem outA_add (b : BitVec 64) (j o : Nat) : outA b j + BitVec.ofNat 64 o = b + BitVec.ofNat 64 (584 * j + o) :=
+  add_ofNat_add_ofNat _ _ _
+
+theorem even_apply : ∀ x < 256, CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (BitVec.ofNat 64 x)
+    (BitVec.ofNat 64 1)) (BitVec.ofNat 64 0) = decide (x % 2 = 0) := by
+  heavy_decide
+
+section
+variable [Host] {k : Nat} {rt : Runtime} {C : SCtx}
+
+open ProverX64V3Clmul.Trace (add_apply mul_apply add_ofNat_apply ofNat_toNat' add_ofInt_zero)
+
+/-- **At the pairs' loop's head** (`L744`, `4639`) for pair `i`. -/
+def PairsAt (k : Nat) (rt : Runtime) (C : SCtx) (σ : RtState) (hh : VecHdr) (pp : BitVec 64) (i : Nat)
+    (st : MachineState) : Prop :=
+  st.pc = Host.addrOf (k + 4639) ∧ reg st.data .rsp = C.R ∧ st.data.df = false ∧
+    reg st.data .rax = BitVec.ofNat 64 (2 * i) ∧ reg st.data .rbx = pp ∧
+    reg st.data .rcx = BitVec.ofNat 64 (2 * (C.L / 2)) ∧
+    reg st.data .rdx = pp + BitVec.ofNat 64 (24 * (2 * i)) + 40#64 ∧
+    reg st.data .rsi = outA C.base (2 * i) + 32#64 + 600#64 ∧ PMem rt C σ hh pp (2 * i) st.data.dmem
+
+/-- What the fill leaves at `RowSet::append`'s call site. -/
+def FillEnd (k : Nat) (rt : Runtime) (C : SCtx) (σ : RtState) (hh : VecHdr) (pp : BitVec 64)
+    (st : MachineState) : Prop :=
+  st.pc = Host.addrOf (k + 4663) ∧ reg st.data .rsp = C.R ∧ st.data.df = false ∧
+    reg st.data .rbx = pp ∧ PMem rt C σ hh pp C.L st.data.dmem
+
+/-- **The pairs' loop** (`L744`): from pair `i`, every entry filled, the last alone for an odd
+count (`parts_last`). -/
+theorem parts_pairs (hp : Placed code k) (h : SFix rt C) {Sa : Nat} (pf : PFix C Sa) {σ : RtState}
+    {hh : VecHdr} {pp : BitVec 64} :
+    ∀ n i (st : MachineState), i + n = C.L / 2 → 0 < n → PairsAt k rt C σ hh pp i st →
+      Eventually (step1 Host.exe) (FillEnd k rt C σ hh pp) st
+  | 0, _, _, _, h0, _ => absurd h0 (Nat.lt_irrefl 0)
+  | n + 1, i, st, hin, _, ⟨hpc, hrsp, hdf, hrax, hrbx, hrcx, hrdx, hrsi, hm⟩ => by
+    have hs := hm.sm
+    have hL := pf.L55
+    have hpnw := hm.nw
+    have hiL : 2 * i + 2 ≤ C.L := by omega
+    have hwf := fill_wf h hm (e := 2 * i) (n1 := 48) (o := 2 * i) (n2 := 600) (by decide) (by decide)
+      (by omega) (by omega)
+    set env := fillEnv C pp (2 * i) 48 (2 * i) 600 st.data
+    have hm0 : Match env tailPS st.data :=
+      match_ofMachine_ro ⟨rfl, rfl, rfl, trivial⟩ ⟨renv_rsp hrsp, hrdx, hrsi, trivial⟩ trivial trivial trivial
+    obtain ⟨hsp, hax, hdx, hsi, hmem, hk⟩ := tP_S tP.S0 (by simp)
+    obtain ⟨hsp', hax', hdx', hsi', hmem', hk'⟩ := tP_S tP.S1 (by simp)
+    have hb1 : env.regions[1]? = some (pp + BitVec.ofNat 64 (24 * (2 * i)), 48) := rfl
+    have hb2 : env.base 2 = outA C.base (2 * i) + 32#64 := rfl
+    have hwlt : ∀ a : BitVec 64, wordOf C.d0 a 8 < 256 ^ 8 := fun a ↦ GPowers.wordOf_lt C.d0 a 8
+    have hout : ∀ (o : Nat), o + 8 ≤ 552 ∨ 584 ≤ o ∧ o + 8 ≤ 600 → (Sym.load 2 o 8).eval env =
+        BitVec.ofNat 64 (wordOf C.d0 (outA C.base (2 * i) + BitVec.ofNat 64 (32 + o)) 8) := by
+      intro o ho
+      show env.load 2 o 8 = _
+      rw [ProverX64V3Clmul.Pool.Fixups.load_eq_wordOfN, hb2, add_ofNat_add_ofNat]
+      rcases ho with ho' | ho'
+      · exact congrArg _ (hs.outWord h (j := 2 * i) (o := 32 + o) (by omega) (by omega))
+      · have e : outA C.base (2 * i) + BitVec.ofNat 64 (32 + o) =
+            outA C.base (2 * i + 1) + BitVec.ofNat 64 (32 + o - 584) := by
+          rw [outA_add, outA_add]; exact congrArg (C.base + BitVec.ofNat 64 ·) (by omega)
+        rw [e]
+        exact congrArg _ (hs.outWord h (j := 2 * i + 1) (o := 32 + o - 584) (by omega) (by omega))
+    -- The writes.
+    have post : ∀ {S' : SState} {m : MachineData}, Match env S' m →
+        S'.mem = [⟨1, 40, 8, .load 2 592 8⟩, ⟨1, 32, 8, .load 2 584 8⟩, ⟨1, 24, 8, .ptr 2 600⟩,
+          ⟨1, 16, 8, .load 2 8 8⟩, ⟨1, 8, 8, .load 2 0 8⟩, ⟨1, 0, 8, .ptr 2 16⟩] →
+        PMem rt C σ hh pp (2 * i + 2) m.dmem := by
+      intro S' m hm2 hmem2
+      have hso := same_of_writes hm2 hwf hb1 (by rw [hmem2]; decide)
+      have hso' : SameOutside st.data.dmem m.dmem (InRange pp (24 * C.L)) := fun q hq ↦
+        hso q fun hin ↦ hq (inRange_sub hin (by omega) (by omega))
+      have wr : ∀ (off : Nat) (v : Sym) (x : Nat), off + 8 ≤ 48 →
+          (∀ t < 8, findWrite 1 (off + t) S'.mem = some (v, t)) → v.eval env = BitVec.ofNat 64 x →
+          x < 256 ^ 8 → WordAt m.dmem (pp + BitVec.ofNat 64 (24 * (2 * i) + off)) 8 x := by
+        intro off v x ho hw hv hx
+        have := wordAt_of_write hm2 hb1 (off := off) (n := 8) (v := v) ho hw hv hx (by decide)
+        rwa [add_ofNat_add_ofNat] at this
+      have ptrv : ∀ o : Nat, (Sym.ptr 2 (o : Int)).eval env = outA C.base (2 * i) + BitVec.ofNat 64 (32 + o) := by
+        intro o
+        show outA C.base (2 * i) + 32#64 + BitVec.ofInt 64 (o : Int) = _
+        rw [BitVec.ofInt_natCast, add_ofNat_add_ofNat]
+      have e48 : outA C.base (2 * i) + BitVec.ofNat 64 (32 + 600) = outA C.base (2 * i + 1) + 48#64 := by
+        rw [outA_add, outA_add]; exact congrArg (C.base + BitVec.ofNat 64 ·) (by omega)
+      have w0 := wr 0 (.ptr 2 16) (outA C.base (2 * i) + 48#64).toNat (by decide)
+        (fun t ht ↦ by rw [hmem2]; interval_cases t <;> decide)
+        (by rw [ofNat_toNat']; exact (ptrv 16).trans rfl) (BitVec.isLt _)
+      have w8 := wr 8 (.load 2 0 8) _ (by decide) (fun t ht ↦ by rw [hmem2]; interval_cases t <;> decide)
+        (hout 0 (.inl (by decide))) (hwlt _)
+      have w16 := wr 16 (.load 2 8 8) _ (by decide) (fun t ht ↦ by rw [hmem2]; interval_cases t <;> decide)
+        (hout 8 (.inl (by decide))) (hwlt _)
+      have w24 := wr 24 (.ptr 2 600) (outA C.base (2 * i + 1) + 48#64).toNat (by decide)
+        (fun t ht ↦ by rw [hmem2]; interval_cases t <;> decide)
+        (by rw [ofNat_toNat', ← e48]; exact ptrv 600) (BitVec.isLt _)
+      have w32 := wr 32 (.load 2 584 8) _ (by decide) (fun t ht ↦ by rw [hmem2]; interval_cases t <;> decide)
+        (hout 584 (.inr (by decide))) (hwlt _)
+      have w40 := wr 40 (.load 2 592 8) _ (by decide) (fun t ht ↦ by rw [hmem2]; interval_cases t <;> decide)
+        (hout 592 (.inr (by decide))) (hwlt _)
+      have eo : ∀ c, c = 0 ∨ c = 8 → outA C.base (2 * i) + BitVec.ofNat 64 (32 + (584 + c)) =
+          outA C.base (2 * i + 1) + BitVec.ofNat 64 (32 + c) := by
+        intro c _
+        rw [outA_add, outA_add]; exact congrArg (C.base + BitVec.ofNat 64 ·) (by omega)
+      have hok : PartsOk m.dmem C.d0 pp C.base (2 * i + 2) := by
+        intro j hj
+        rcases (show j < 2 * i ∨ j = 2 * i ∨ j = 2 * i + 1 by omega) with hj | rfl | rfl
+        · exact (hm.ok.keep (n := 2) hpnw (by omega) (by decide) le_rfl
+            (by rw [show 24 * 2 = 48 from rfl]; exact hso)) j hj
+        · refine ⟨by simpa using w0, ?_, ?_⟩
+          · simpa using w8
+          · simpa using w16
+        · refine ⟨?_, ?_, ?_⟩
+          · rw [show 24 * (2 * i + 1) = 24 * (2 * i) + 24 by ring]; exact w24
+          · rw [show 24 * (2 * i + 1) + 8 = 24 * (2 * i) + 32 by ring]
+            have := w32; rw [eo 0 (.inl rfl)] at this; simpa using this
+          · rw [show 24 * (2 * i + 1) + 16 = 24 * (2 * i) + 40 by ring]
+            have := w40; rw [show 592 = 584 + 8 from rfl, eo 8 (.inr rfl)] at this; simpa using this
+      exact hm.write h (hm2.kept_ro hwf) hso' hok
+    have hL2 : 2 * (C.L / 2) < 2 ^ 64 := by omega
+    have c_pairs : cPairs.eval env = decide (2 * i + 2 ≠ 2 * (C.L / 2)) := by
+      show (!(CmpOp.apply .eq .W64 (reg st.data .rcx) (BinOp.apply .add .W64 (BitVec.ofNat 64 2)
+        (reg st.data .rax)))) = _
+      rw [hrcx, hrax, add_ofNat_apply, ProverX64V3Clmul.Trace.eq_apply hL2 (by omega)]
+      by_cases he : 2 * (C.L / 2) = 2 + 2 * i <;> simp [he] <;> omega
+    have hL1 : WordAt st.data.dmem (C.R + BitVec.ofNat 64 16) 1 (C.L % 256) :=
+      wordAt_one_of (hs.frame h (by decide) (by decide) pf.wL)
+    have c_even : cEven.eval env = decide (C.L % 2 = 0) := by
+      show CmpOp.apply .eq .W8 (BinOp.apply .and .W8 ((Sym.load 0 (16 + 8) 1).eval env) (BitVec.ofNat 64 1))
+        (BitVec.ofNat 64 0) = _
+      rw [renv_word hL1, even_apply _ (Nat.mod_lt _ (by decide))]
+      simp only [decide_eq_decide]
+      omega
+    have hregs : ∀ {S' : SState} {m : MachineData}, Match env S' m → keepsAll S' [.rbx, .rcx] = true →
+        reg m .rbx = pp ∧ reg m .rcx = BitVec.ofNat 64 (2 * (C.L / 2)) := fun hm2 hk2 ↦
+      ⟨(reg_of_keepsAll (fun r v h ↦ hm2.regs r v h) hk2 (by simp)).trans hrbx,
+        (reg_of_keepsAll (fun r v h ↦ hm2.regs r v h) hk2 (by simp)).trans hrcx⟩
+    have hraxN : ∀ {S' : SState} {m : MachineData}, Match env S' m →
+        S'.reg .rax = some (.bin .add .W64 (.lit 2) (.reg .rax)) → reg m .rax = BitVec.ofNat 64 (2 * (i + 1)) :=
+      fun hm2 hx ↦ by
+        refine (hm2.regs .rax _ hx).trans ?_
+        show BinOp.apply .add .W64 (BitVec.ofNat 64 2) (reg st.data .rax) = _
+        rw [hrax, add_ofNat_apply]; congr 1; ring
+    refine walk_then hp tP_eq hwf ⟨trivial, trivial, trivial, trivial⟩ hpc hm0 ⟨?_, ?_, ?_, trivial⟩
+    · -- Another pair.
+      rintro st2 ⟨hm2, ⟨hc, -⟩, hpc2⟩
+      rw [c_pairs] at hc
+      have hne := of_decide_eq_true hc
+      obtain ⟨g1, g2⟩ := hregs hm2 hk
+      refine parts_pairs hp h pf n (i + 1) st2 (by omega) (by omega) ⟨hpc2,
+        (hm2.regs .rsp _ hsp).trans ((renv_rsp hrsp).symm.trans hrsp), hm2.df.trans hdf, hraxN hm2 hax,
+        g1, g2, ?_, ?_, by rw [show 2 * (i + 1) = 2 * i + 2 by ring]; exact post hm2 hmem⟩
+      · refine (hm2.regs .rdx _ hdx).trans ?_
+        show pp + BitVec.ofNat 64 (24 * (2 * i)) + BitVec.ofInt 64 ((88 : Nat) : Int) = _
+        rw [BitVec.ofInt_natCast, add_ofNat_add_ofNat, add_ofNat_add_ofNat]
+        congr 2
+      · refine (hm2.regs .rsi _ hsi).trans ?_
+        show outA C.base (2 * i) + 32#64 + BitVec.ofInt 64 ((1768 : Nat) : Int) = _
+        rw [BitVec.ofInt_natCast]
+        simp only [outA, add_ofNat_add_ofNat]
+        exact congrArg (C.base + BitVec.ofNat 64 ·) (by omega)
+    · -- The last pair, an even count.
+      rintro st2 ⟨hm2, ⟨hc1, hc2, -⟩, hpc2⟩
+      rw [c_even] at hc1
+      rw [c_pairs] at hc2
+      have heq : 2 * i + 2 = 2 * (C.L / 2) := by simpa using hc2
+      have hev := of_decide_eq_true hc1
+      have hLe : 2 * i + 2 = C.L := by omega
+      obtain ⟨g1, -⟩ := hregs hm2 hk'
+      exact .done _ ⟨hpc2, (hm2.regs .rsp _ hsp').trans ((renv_rsp hrsp).symm.trans hrsp), hm2.df.trans hdf,
+        g1, by rw [← hLe]; exact post hm2 hmem'⟩
+    · -- The last pair, an odd count: the last entry.
+      rintro st2 ⟨hm2, ⟨hc1, hc2, -⟩, hpc2⟩
+      rw [c_even] at hc1
+      rw [c_pairs] at hc2
+      have heq : 2 * i + 2 = 2 * (C.L / 2) := by simpa using hc2
+      have hod : ¬ C.L % 2 = 0 := of_decide_eq_false hc1
+      have hLe : 2 * i + 3 = C.L := by omega
+      obtain ⟨g1, -⟩ := hregs hm2 hk'
+      refine (parts_last hp h pf (j := 2 * i + 2) (by omega) hpc2
+        ((hm2.regs .rsp _ hsp').trans ((renv_rsp hrsp).symm.trans hrsp)) (hm2.df.trans hdf)
+        ((hraxN hm2 hax').trans (congrArg _ (by ring))) g1 (post hm2 hmem')).mono
+        fun st3 ⟨g1, g2, g3, g4, g5⟩ ↦ ⟨g1, g2, g3, g4, by rw [← hLe]; exact g5⟩
 
 end
 
