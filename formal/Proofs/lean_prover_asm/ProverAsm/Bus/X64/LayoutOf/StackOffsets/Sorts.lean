@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.SortSpecs
+public import Bridge.ProverAsm.Statement.Runtime.Libc
 
 /-!
 # The induction over `quicksort` and `drift::sort`
@@ -27,8 +28,9 @@ So the recursion is well founded on the limit, with `quicksort` on at most `32` 
 
 The code proofs give one step each (`SortSteps`): `qs` is `quicksort`'s code, for limits at most `L`
 and slices of at most `N` words, given the contracts its calls need; `eager` and `lazy` are
-`drift::sort`'s. `sorts_spec` chains them. The stacks: `quicksort`'s frame is `128` bytes with the
-return address, `drift::sort`'s `816`; `median3_rec` needs `1408`.
+`drift::sort`'s. `sorts_spec` chains them, given `memcpy`'s contract (the partitions copy their
+parts back with it). The stacks: `quicksort`'s frame is `128` bytes with the return address,
+`drift::sort`'s `816`; `median3_rec` needs `1408`.
 -/
 
 namespace ProverAsm.Bus.X64.LayoutOf.StackOffsets
@@ -44,14 +46,15 @@ def QuicksortSpecLe [Host] (rt : Runtime) (S L N : Nat) : Prop :=
 
 /-- The steps the code proofs give, each with `S` bytes of stack:
 - `qs`: `quicksort` for limits at most `L` and slices of at most `N` words, given `quicksort` for
-  limits at most `L - 1` with `Sr` bytes (when it partitions: `L` positive, `N` above `32`) and eager
-  `drift::sort` with `Sd` bytes (when `N` is above `32`);
+  limits at most `L - 1` with `Sr` bytes (when it partitions: `L` positive, `N` above `32`), eager
+  `drift::sort` with `Sd` bytes and `memcpy` with `S - 128` (when `N` is above `32`);
 - `eager`: eager `drift::sort`, given `quicksort`'s small sort with `Sq` bytes;
 - `lazy`: lazy `drift::sort`, given `quicksort` for limits at most `126` with `Sq` bytes. -/
 structure SortSteps [Host] (rt : Runtime) : Prop where
   qs : ∀ {S L N : Nat} (Sr Sd : Nat), 200 ≤ S →
     (0 < L → 32 < N → 1536 ≤ S ∧ Sr + 128 ≤ S ∧ QuicksortSpecLe rt Sr (L - 1) N) →
-    (32 < N → Sd + 128 ≤ S ∧ DriftSortSpec rt Sd true) → QuicksortSpecLe rt S L N
+    (32 < N → Sd + 128 ≤ S ∧ DriftSortSpec rt Sd true ∧ MemcpySpec (S - 128)) →
+    QuicksortSpecLe rt S L N
   eager : ∀ {S : Nat} (Sq : Nat), Sq + 816 ≤ S → QuicksortSpecLe rt Sq 0 32 → DriftSortSpec rt S true
   lazy : ∀ {S : Nat} (Sq : Nat), Sq + 816 ≤ S → QuicksortSpec rt Sq 126 → DriftSortSpec rt S false
 
@@ -71,21 +74,25 @@ theorem SortSteps.small (h : SortSteps rt) {S : Nat} (hS : 200 ≤ S) : Quicksor
 theorem SortSteps.eagerSpec (h : SortSteps rt) {S : Nat} (hS : 1016 ≤ S) : DriftSortSpec rt S true :=
   h.eager 200 (by omega) (h.small le_rfl)
 
-/-- **`quicksort` for limits at most `L`**, with `1408 + 128 L` bytes of stack: induction on `L`. -/
-theorem SortSteps.quick (h : SortSteps rt) : ∀ L S, 1408 + 128 * L ≤ S → QuicksortSpecLe rt S L (2 ^ 64)
+/-- **`quicksort` for limits at most `L`**, with `1408 + 128 L` bytes of stack, given `memcpy` with
+at least `1280`: induction on `L`. -/
+theorem SortSteps.quick (h : SortSteps rt) (hcpy : ∀ S, 1280 ≤ S → MemcpySpec S) :
+    ∀ L S, 1408 + 128 * L ≤ S → QuicksortSpecLe rt S L (2 ^ 64)
   | 0, _, hS => h.qs 0 1016 (by omega) (fun h _ => absurd h (by omega))
-      fun _ => ⟨by omega, h.eagerSpec le_rfl⟩
+      fun _ => ⟨by omega, h.eagerSpec le_rfl, hcpy _ (by omega)⟩
   | L + 1, S, hS => h.qs (S - 128) 1016 (by omega)
-      (fun _ _ => ⟨by omega, by omega, h.quick L (S - 128) (by omega)⟩)
-      fun _ => ⟨by omega, h.eagerSpec le_rfl⟩
+      (fun _ _ => ⟨by omega, by omega, h.quick hcpy L (S - 128) (by omega)⟩)
+      fun _ => ⟨by omega, h.eagerSpec le_rfl, hcpy _ (by omega)⟩
 
-/-- **The sorts' contracts**: `quicksort` for limits at most `L` with `1408 + 128 L` bytes of stack,
-eager `drift::sort` with `1016`, lazy `drift::sort` with `18352`. -/
-theorem sorts_spec (h : SortSteps rt) :
+/-- **The sorts' contracts**, given `memcpy`'s with at least `1280` bytes of stack: `quicksort` for
+limits at most `L` with `1408 + 128 L` bytes of stack, eager `drift::sort` with `1016`, lazy
+`drift::sort` with `18352`. -/
+theorem sorts_spec (h : SortSteps rt) (hcpy : ∀ S, 1280 ≤ S → MemcpySpec S) :
     (∀ L S, 1408 + 128 * L ≤ S → QuicksortSpec rt S L) ∧ (∀ S, 1016 ≤ S → DriftSortSpec rt S true) ∧
       ∀ S, 18352 ≤ S → DriftSortSpec rt S false :=
-  ⟨fun L S hS => quicksortSpec_of_le (h.quick L S hS), fun _ => h.eagerSpec,
-    fun _ hS => h.lazy (1408 + 128 * 126) (by omega) (quicksortSpec_of_le (h.quick 126 _ le_rfl))⟩
+  ⟨fun L S hS => quicksortSpec_of_le (h.quick hcpy L S hS), fun _ => h.eagerSpec,
+    fun _ hS => h.lazy (1408 + 128 * 126) (by omega)
+      (quicksortSpec_of_le (h.quick hcpy 126 _ le_rfl))⟩
 
 end
 
