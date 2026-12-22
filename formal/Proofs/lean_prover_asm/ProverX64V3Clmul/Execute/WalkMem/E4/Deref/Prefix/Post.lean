@@ -20,12 +20,6 @@ open ProverAsm.Model.Execute (maxCells asBase derefA2)
 
 @[expose] public section
 
-/-- The mode's byte in the op (`isa::DerefMode`'s discriminant). -/
-def modeByte : DerefMode → Nat
-  | .cell => 0
-  | .pc => 1
-  | .fp => 2
-
 variable [Host]
 
 /-- **At the mode's dispatch** (4854), the op `Deref { o1, o2, o3, mode }` entered at `m0` in `s`:
@@ -34,7 +28,7 @@ the loop in `s'` (`E3.OpRun`), `a1 = fp + o1` in range, its word `p` a base fiel
 as at the entry; R14 `a2`, R10 `a3`, R13 `pc + 2`; the read's count before it (Drow's `r1`) at
 `720(%rsp)`, the mode's byte at `448(%rsp)`. -/
 structure DerefSt (c : Ctx) (s : LS) (L : Nat) (m0 : MachineData) (o1 o2 o3 : Nat)
-    (mode : DerefMode) (s' : LS) (a2 : Nat) (m : MachineData) : Prop where
+    (mode : LeanVM.Semantics.DerefMode) (s' : LS) (a2 : Nat) (m : MachineData) : Prop where
   run : E3.OpRun c s L m0 s' m
   lt1 : s.r.fp + o1 < maxCells
   log : ∃ pAddr, asBase (s.mem.read (s.r.fp + o1)).1 = some pAddr ∧
@@ -46,7 +40,7 @@ structure DerefSt (c : Ctx) (s : LS) (L : Nat) (m0 : MachineData) (o1 o2 o3 : Na
   r10 : reg m .r10 = BitVec.ofNat 64 (s.r.fp + o3)
   r13 : reg m .r13 = BitVec.ofNat 64 (s.r.pc + 2)
   r1 : WordAt m.dmem (c.slot 720) 8 (s.mem.read (s.r.fp + o1)).2.1
-  mode : WordAt m.dmem (c.slot 448) 1 (modeByte mode)
+  mode : WordAt m.dmem (c.slot 448) 1 (derefModeByte mode)
 
 end
 
