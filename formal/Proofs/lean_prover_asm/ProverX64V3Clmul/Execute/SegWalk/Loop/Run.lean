@@ -46,7 +46,8 @@ section Regs
 variable {M : Type} [ProverAsm.Model.Execute.Machine M]
 
 /-- `r'` keeps `r`'s pc, `fp` and step count. -/
-abbrev SameRegs (r r' : Run) : Prop := r'.pc = r.pc ∧ r'.fp = r.fp ∧ r'.steps = r.steps
+abbrev SameRegs (r r' : Run) : Prop :=
+  r'.pc = r.pc ∧ r'.fp = r.fp ∧ r'.steps = r.steps ∧ r'.bytecodeCount = r.bytecodeCount
 
 /-- One step of `regs`: a split, a pure, a throw, or a bind past a value it does not read. -/
 local syntax "regs_step" : tactic
@@ -54,7 +55,7 @@ local syntax "regs_step" : tactic
 local macro_rules | `(tactic| regs_step) => `(tactic| first
   | dsimp only
   | split
-  | with_reducible exact ProverAsm.Model.Execute.ResS.pure ⟨rfl, rfl, rfl⟩
+  | with_reducible exact ProverAsm.Model.Execute.ResS.pure ⟨rfl, rfl, rfl, rfl⟩
   | with_reducible exact ProverAsm.Model.Execute.ResS.pure rfl
   | with_reducible exact ProverAsm.Model.Execute.ResS.throw _
   | with_reducible refine ProverAsm.Model.Execute.ResS.bind (ProverAsm.Model.Execute.ResS.triv _) fun _ _ ↦ ?_)
@@ -72,6 +73,21 @@ theorem runHintS_regs (r : Run) (h : RHint) (sid : Nat) :
 theorem runArithS_steps (isXor : Bool) (r : Run) (a b c : Nat) :
     ResS (fun r' : Run ↦ r'.steps = r.steps) (runArithS isXor r a b c : MachineM M Run) := by
   unfold runArithS; repeat' regs_step
+
+theorem runArithS_counts (isXor : Bool) (r : Run) (a b c : Nat) :
+    ResS (fun r' : Run ↦ r'.bytecodeCount = r.bytecodeCount)
+      (runArithS isXor r a b c : MachineM M Run) := by
+  unfold runArithS; repeat' regs_step
+
+/-- **An op keeps the bytecode counts.** -/
+theorem runOpS_counts (plan : Plan) (ks : Array KeccakState) (r : Run) (op : Op) :
+    ResS (fun x : Run × Array KeccakState ↦ x.1.bytecodeCount = r.bytecodeCount)
+      (runOpS plan ks r op : MachineM M (Run × Array KeccakState)) := by
+  unfold runOpS
+  cases op <;> dsimp only
+  case xor => exact ResS.bind (runArithS_counts _ _ _ _ _) fun _ h ↦ ResS.pure h
+  case mul => exact ResS.bind (runArithS_counts _ _ _ _ _) fun _ h ↦ ResS.pure h
+  all_goals repeat' regs_step
 
 /-- **An op keeps the step count.** -/
 theorem runOpS_steps (plan : Plan) (ks : Array KeccakState) (r : Run) (op : Op) :
@@ -91,7 +107,7 @@ theorem fold_regs : ∀ (hs : List (RHint × Nat)) (r : Run) (s : SegMem GPow) {
   | [], r, s, r', s', h => by
     simp only [List.foldlM_nil, MachineM.pure_apply] at h
     cases h
-    exact ⟨rfl, rfl, rfl⟩
+    exact ⟨rfl, rfl, rfl, rfl⟩
   | x :: hs, r, s, r', s', h => by
     rw [List.foldlM_cons, MachineM.bind_apply] at h
     cases hx : hintStepS r x s with
@@ -101,7 +117,8 @@ theorem fold_regs : ∀ (hs : List (RHint × Nat)) (r : Run) (s : SegMem GPow) {
       obtain ⟨r1, s1⟩ := p
       have h1 := runHintS_regs r x.1 x.2 s r1 s1 hx
       have h2 := fold_regs hs r1 s1 h
-      exact ⟨h2.1.trans h1.1, h2.2.1.trans h1.2.1, h2.2.2.trans h1.2.2⟩
+      exact ⟨h2.1.trans h1.1, h2.2.1.trans h1.2.1, h2.2.2.1.trans h1.2.2.1,
+        h2.2.2.2.trans h1.2.2.2⟩
 
 theorem hintsUpTo_regs {hs : List (RHint × Nat)} {i : Nat} {r r' : Run} {s s' : SegMem GPow}
     (h : hintsUpTo hs i r s = .ok (r', s')) : SameRegs r r' :=
@@ -338,7 +355,13 @@ theorem op_step (hok : ∀ t : Fin 6, OpOk K LK rt S t) (hpl : Placed SegmentsSe
   have hm : s.mem = m1.gGrow (max (r1.pc + 2) r1.fp) := hm0
   have hr : s.r = (opFrom m1 r1).2 := (Prod.mk.inj hfrom).2
   have hregs := fold_regs _ _ _ hf
-  have hsteps : s.r.steps = s0.r.steps := by rw [hr]; exact hregs.2.2
+  have hsteps : s.r.steps = s0.r.steps := by rw [hr]; exact hregs.2.2.1
+  have hcounts : ∀ i, s.r.bytecodeCount i ≤ s0.r.steps + 1 := fun i ↦ by
+    rw [hr]
+    show (if i = r1.pc then r1.bytecodeCount i + 1 else r1.bytecodeCount i) ≤ _
+    have := pass.counts i
+    rw [← hregs.2.2.2] at this
+    split <;> omega
   have hown : s.mem.seg.own = a.x0.2.2.1.own := by
     rw [hm]; exact (gGrow_grows m1 _).1.trans ((fold_grows hf).1.trans pass.own)
   have hrows : ∀ t, s.mem.seg.rows t ≤ s.r.steps := fun t ↦ by
@@ -362,7 +385,9 @@ theorem op_step (hok : ∀ t : Fin 6, OpOk K LK rt S t) (hpl : Placed SegmentsSe
       (runOpS_pres (grows_preserves s.mem) c.plan s.ks s.r op s.mem _ _ (Grows.refl _) hrun).1.trans
         hown
     refine .inl ⟨hpc', s', pass, pass.rel_next hy, hon', acc.step pre.on hown hstp, hs', hrbp,
-      hpclt, hfplt, fun t ↦ ?_, hrows'.2, hown'⟩
+      hpclt, hfplt, fun t ↦ ?_, hrows'.2, hown', fun i ↦ ?_⟩
+    swap
+    · rw [runOpS_counts c.plan s.ks s.r op s.mem _ _ hrun]; exact hcounts i
     have := hrows'.1 t
     have := hrows t
     omega

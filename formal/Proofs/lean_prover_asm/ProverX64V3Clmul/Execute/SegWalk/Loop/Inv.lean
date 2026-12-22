@@ -84,13 +84,15 @@ nothing. -/
 def Drained (s : LS) : Prop := s.mem.seg.pending = #[] ∧ s.mem.seg.nbump = 0
 
 /-- **The segment's state at the walk's entry** (`segInit`'s, `SegWalkPre.fresh`): no row
-recorded, no count pending. The prologue's `RowSet` is empty, which `RowsAt` ties to the rows. -/
+recorded, no count pending (the prologue's `RowSet` is empty, which `RowsAt` ties to the rows); the
+segment's run's bytecode counts zero (`segInit`'s `Run`), so each stays below the steps. -/
 def Fresh (x : WalkState GPow × SegOut) : Prop :=
-  x.2.2.1.rows = (fun _ ↦ 0) ∧ x.2.2.1.pending = #[] ∧ x.2.2.1.nbump = 0
+  (x.2.2.1.rows = (fun _ ↦ 0) ∧ x.2.2.1.pending = #[] ∧ x.2.2.1.nbump = 0) ∧
+    x.2.1.bytecodeCount = fun _ ↦ 0
 
 /-- **The model's part of the invariant**: the model's walk from `s` one from the start (`Rel`), the
-segment's own ranges the start's, its rows at most the steps, the pending counts drained, the pc
-and `fp` `u32`s. -/
+segment's own ranges the start's, its rows and the run's bytecode counts at most the steps (each
+step records one row and counts one pc), the pending counts drained, the pc and `fp` `u32`s. -/
 structure ModelOk (c : Ctx) (a : Start) (s : LS) : Prop where
   rel : Rel c a s
   own : s.mem.seg.own = a.x0.2.2.1.own
@@ -99,6 +101,8 @@ structure ModelOk (c : Ctx) (a : Start) (s : LS) : Prop where
   drained : Drained s
   pcLt : s.r.pc < 2 ^ 32
   fpLt : s.r.fp < 2 ^ 32
+  /-- Each step counts one pc. -/
+  counts : ∀ i, s.r.bytecodeCount i ≤ s.r.steps
 
 /-- **The loop's invariant at its head**: the machine at the loop's state (`On`), the run since
 the entry (`Acc`), the model's part (`ModelOk`). -/
@@ -120,6 +124,7 @@ structure Pass (c : Ctx) (a : Start) (s0 : LS) : Prop where
   drained : Drained s0
   pcLt : s0.r.pc < 2 ^ 32
   fpLt : s0.r.fp < 2 ^ 32
+  counts : ∀ i, s0.r.bytecodeCount i ≤ s0.r.steps
 
 /-- What an opcode handler's model needs of the op's state `s` (`opFrom`'s, the step not yet
 counted): under the step limit, the rows at most the steps (so below `2^32`), the pending counts
@@ -308,13 +313,15 @@ def OpSt (s0 : LS) (st : MachineState) : Prop :=
 
 /-- **At the back edge** (`.LBB520_1545`, 9534): the pass from `s0` run, the loop in `s` but for
 the step count (`s0`'s, which the back edge counts); EBP the next pc; the rows at most the steps
-counted, the pending counts drained, the segment's own ranges the start's. -/
+counted, the pending counts drained, the segment's own ranges the start's, the bytecode counts at
+most the steps counted. -/
 def BackSt (s0 : LS) (st : MachineState) : Prop :=
   st.pc = Host.addrOf (k + 9534) ∧
   ∃ s : LS, Pass c a s0 ∧ Rel c a { s with r := { s.r with steps := s0.r.steps + 1 } } ∧
     On c s st.data ∧ Acc c a s [] st.data ∧ s.r.steps = s0.r.steps ∧
     (reg st.data .rbp).toNat % 2 ^ 32 = s.r.pc ∧ s.r.pc < 2 ^ 32 ∧ s.r.fp < 2 ^ 32 ∧
-    (∀ t, s.mem.seg.rows t ≤ s0.r.steps + 1) ∧ Drained s ∧ s.mem.seg.own = a.x0.2.2.1.own
+    (∀ t, s.mem.seg.rows t ≤ s0.r.steps + 1) ∧ Drained s ∧ s.mem.seg.own = a.x0.2.2.1.own ∧
+    ∀ i, s.r.bytecodeCount i ≤ s0.r.steps + 1
 
 /-- **At the write-back** (`.LBB520_1592`, 9971): the model's walk from the loop's state `s` returns
 `b` there; EAX the pc, ECX `fp`, BL `b` (`0` from the halt, `1` from the stop). -/
