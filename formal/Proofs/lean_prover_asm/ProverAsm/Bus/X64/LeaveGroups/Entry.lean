@@ -76,15 +76,15 @@ theorem Inp.reg_facts {x : BitVec 64 × Nat} (hx : x ∈ preRegs m0 ly b) {i : N
   omega
 
 omit I in
-theorem Inp.state_mem : (reg m0 .rdi, 104) ∈ preRegs m0 ly b := by simp [preRegs]
+theorem state_mem (m0 : MachineData) (ly : Layer) (b : LayerBufs) : (reg m0 .rdi, 104) ∈ preRegs m0 ly b := by simp [preRegs]
 
 omit I in
-theorem Inp.one_mem : (oneAddr, 24) ∈ preRegs m0 ly b := by
+theorem one_mem (m0 : MachineData) (ly : Layer) (b : LayerBufs) : (oneAddr, 24) ∈ preRegs m0 ly b := by
   simp only [preRegs, ProverAsm.Statement.tableRegions, leaveGroupsRodata, List.map_cons, List.map_nil]
   exact List.mem_cons_self
 
 omit I in
-theorem Inp.ones_mem : (b.op, 16 * ly.ones.length) ∈ preRegs m0 ly b := by simp [preRegs]
+theorem ones_mem (m0 : MachineData) (ly : Layer) (b : LayerBufs) : (b.op, 16 * ly.ones.length) ∈ preRegs m0 ly b := by simp [preRegs]
 
 /-- `F192::ONE` at its label. -/
 theorem Inp.one_bytes : BytesAt m0.dmem oneAddr (wordsLE [1, 0, 0]) ∧ Mapped m0.dmem oneAddr 24 :=
