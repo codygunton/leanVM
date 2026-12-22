@@ -148,7 +148,9 @@ theorem copy_ret (hp : Placed code k) (hdk : DfKept) (C : NCtx c) (hcpy : Memcpy
         rw [scratch_iff (by rw [ersp1]; omega), ersp1] at hq
         rw [C.stk_iff]; omega))).congr hd3).mono (fun _ h ↦ h) fun _ h ↦ h.elim
   refine ⟨hpc3.trans ?_, ?_, hdf3.trans hdf2, σ, h, IndexNewProof.rtPost_of_frame hsv hfr fun q hq ↦ ?_,
-    fun q hq ↦ cr1.out_not_own C ?_, by rw [hd3]; exact hgp2, cr1.swap, fun b hb' ↦ ?_⟩
+    fun q hq ↦ cr1.out_not_own C ?_, by rw [hd3]; exact hgp2, cr1.swap, fun b hb' ↦ ?_,
+    fun b hb' ↦ cr1.disj.1 b (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hb')),
+    (List.pairwise_cons.mp (List.pairwise_cons.mp cr1.disj.2).2).2⟩
   · exact load_ret (rest := []) (ProverX64V3Clmul.Runtime.StackOk.mono C.rtpre.1
       (S' := gpowNewFrame) (by simp only [gpowNewFrame]; omega)) hret2
   · show st3.data.regs.get64 .rsp = _
