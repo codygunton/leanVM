@@ -95,7 +95,48 @@ sym_walk wSpread := run code jt [] 6722 sNone
 sym_walk wSpreadRet := run code jt [7658, 3709, 6734] 6728 sNone
 sym_walk wGrow2 := run code jt [] 6734 sNone
 sym_walk wGrow2Ret := run code jt [3709] 6739 sNone
+
+/-- `Mem::grow(ma, a)`'s calls (6716, 6734): the return address at `R - 8`; RDI the `Mem`, RSI R15
+`a`, R15 and `k`'s lanes kept. -/
+public theorem grow_leaf : ∀ S ∈ [wGrow.S0, wGrow2.S0], writesWithin S [(0, 0, 8)] = true ∧
+    frameFree false [] [(0, 0, 8)] = true ∧ S.reg .rsp = some (.ptr 0 0) ∧
+    S.reg .rdi = some (.ptr 2 0) ∧ S.reg .rsi = some (.reg .r15) ∧
+    S.reg .r15 = some (.reg .r15) ∧ S.reg .rbx = some (.reg .rbx) ∧
+    S.reg .rbp = some (.reg .rbp) ∧ S.reg .r14 = some (.reg .r14) := by
+  decide +kernel
+
+/-- The returns from `Mem::grow` (6721, 6739): no store, RSP `R`, R15 and `k`'s lanes kept. -/
+public theorem growRet_leaf : ∀ S ∈ [wGrowRet.S0, wGrow2Ret.S0], S.mem = [] ∧
+    S.reg .rsp = some (.ptr 0 8) ∧ S.reg .r15 = some (.reg .r15) ∧
+    S.reg .rbx = some (.reg .rbx) ∧ S.reg .rbp = some (.reg .rbp) ∧
+    S.reg .r14 = some (.reg .r14) := by
+  decide +kernel
 sym_walk wBump := run code jt [8083, 3955, 3976] 3709 s3709
+/-- The cell's count one more, in 32 bits. -/
+@[expose] public def cntS : Sym := .un .trunc .W32 (.bin .add .W64 (.load 6 24 4) (.lit 1))
+
+/-- The `Mem`'s largest count, raised to `cntS` (`cmova`). -/
+@[expose] public def maxS : Sym :=
+  .un .trunc .W32 (.ite (.and (.not (.cmp .ult .W32 cntS (.load 2 760 4)))
+    (.not (.cmp .eq .W32 cntS (.load 2 760 4)))) cntS (.load 2 760 4))
+
+/-- The bump's leaves past the bounds check (`S1` at 3955, `S2` at 3976): the cell's count and the
+`Mem`'s largest written; R14 the old count. -/
+public theorem bump_leaves : ∀ S ∈ [wBump.S1, wBump.S2],
+    writesWithin S [(2, 760, 764), (6, 24, 28)] = true ∧
+    (∀ i < 4, findWrite 6 (24 + i) S.mem = some (cntS, i)) ∧
+    (∀ i < 4, findWrite 2 (760 + i) S.mem = some (maxS, i)) ∧
+    S.reg .rsp = some (.ptr 0 8) ∧ S.reg .r14 = some (.load 6 24 4) := by
+  decide +kernel
+
+/-- The bump's last chunk's leaf: RBX the chunks' count, R12 their pointer. -/
+public theorem bump_last : wBump.S2.reg .rbx = some (.load 0 1576 8) ∧
+    wBump.S2.reg .r12 = some (.load 0 1568 8) := by
+  decide +kernel
+
+/-- The bounds panic's leaf: no store. -/
+public theorem bump_panic : wBump.S0.mem = [] := by decide +kernel
+
 sym_walk wMalloc := run code jt [] 3955 s3955
 sym_walk wMallocRet := run code jt [8304, 3966, 3968] 3960 sNone
 sym_walk wOuter := run code jt [] 3966 sNone

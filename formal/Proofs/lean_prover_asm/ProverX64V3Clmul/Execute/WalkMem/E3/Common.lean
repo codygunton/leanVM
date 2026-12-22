@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.StepTrans
 public import ProverX64V3Clmul.Execute.WalkMem.Fields
 public import ProverX64V3Clmul.Execute.WalkMem.Leaf
 public import ProverX64V3Clmul.Execute.WalkMem.MemCall
+public import ProverX64V3Clmul.Execute.WalkMem.ErrCall
 public import ProverX64V3Clmul.Execute.WalkMem.E1.Arith
 
 /-!
@@ -24,6 +25,7 @@ namespace ProverX64V3Clmul.Execute.WalkMem.E3
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverAsm.Model.Execute (Op)
+open ProverAsm.Model.Hints (GPow)
 
 
 @[expose] public section
@@ -332,6 +334,258 @@ theorem copyOk_spec {S : SState} {r r0 off n : Nat} (h : copyOk S r r0 off n = t
     obtain ⟨⟨⟨rfl, h2⟩, h3⟩, h4⟩ := h1
     exact ⟨o, w, t, hf, h2, h3, h4⟩
   · exact absurd h1 (by simp)
+
+omit [Host] in
+/-- A local's byte is above `R`. -/
+theorem local_above {hl : Bool} (hnw : NoWrap (c.R - 8#64) frameBytes) {p : BitVec 64}
+    (hp : slotBytes c p ∨ iterBytes c p ∨ (hl ∧ hintLoopBytes c p)) : InRange c.R walkFrame p := by
+  obtain ⟨r, hr, h1, h2⟩ := local_range hnw hp
+  have hle := localRanges_le hl r hr
+  have h8 : ∀ r ∈ localRanges hl, 8 ≤ r.1 := by cases hl <;> decide
+  have h8r := h8 r hr
+  have hF : frameBytes = 2696 := rfl
+  have hW : walkFrame = 2688 := rfl
+  unfold NoWrap at hnw
+  have hR8 : (c.R - 8#64).toNat + 8 = c.R.toNat := by
+    have e : c.R - 8#64 + 8#64 = c.R := BitVec.sub_add_cancel _ _
+    have := congrArg BitVec.toNat e
+    rw [BitVec.toNat_add, show (8#64).toNat = 8 from rfl, Nat.mod_eq_of_lt (by omega)] at this
+    exact this
+  rw [Runtime.inRange_iff (by omega)]; omega
+
+omit [Host] in
+/-- A slot's byte (`o ≥ 0`, `n` bytes inside the frame) is above `R`. -/
+theorem slot_above (hnw : NoWrap (c.R - 8#64) frameBytes) {o n : Nat} (hle : o + 8 + n ≤ frameBytes)
+    (hn : 0 < n) {p : BitVec 64} (hp : InRange (c.slot o) n p) : InRange c.R walkFrame p := by
+  have := slot_range hnw hle hn hp
+  have hF : frameBytes = 2696 := rfl
+  have hW : walkFrame = 2688 := rfl
+  unfold NoWrap at hnw
+  have hR8 : (c.R - 8#64).toNat + 8 = c.R.toNat := by
+    have e : c.R - 8#64 + 8#64 = c.R := BitVec.sub_add_cancel _ _
+    have := congrArg BitVec.toNat e
+    rw [BitVec.toNat_add, show (8#64).toNat = 8 from rfl, Nat.mod_eq_of_lt (by omega)] at this
+    exact this
+  rw [Runtime.inRange_iff (by omega)]; omega
+
+/-- A byte above `R` is not the return address's (region `0`'s `[0, 8)`). -/
+theorem not_leafW_ret {ex : List Region} {ro : List Nat} {ret : BitVec 64}
+    (hnw : NoWrap (c.R - 8#64) frameBytes) {p : BitVec 64} (hp : InRange c.R walkFrame p) :
+    ¬ LeafW c m ex ro ret [(0, 0, 8)] p := by
+  rintro ⟨q, hq, b, sz, hb, h1, h2⟩
+  simp only [List.mem_singleton] at hq
+  subst hq
+  have hb0 : (c.env m ex ro ret).regions[0]? = some (c.R - 8#64, frameBytes) := rfl
+  rw [hb0, Option.some.injEq, Prod.mk.injEq] at hb
+  obtain ⟨rfl, rfl⟩ := hb
+  simp only at h1 h2
+  have hF : frameBytes = 2696 := rfl
+  have hW : walkFrame = 2688 := rfl
+  unfold NoWrap at hnw
+  have hR8 : (c.R - 8#64).toNat + 8 = c.R.toNat := by
+    have e : c.R - 8#64 + 8#64 = c.R := BitVec.sub_add_cancel _ _
+    have := congrArg BitVec.toNat e
+    rw [BitVec.toNat_add, show (8#64).toNat = 8 from rfl, Nat.mod_eq_of_lt (by omega)] at this
+    exact this
+  rw [Runtime.inRange_iff (by omega)] at hp
+  omega
+
+/-! ## Sub-ranges of a block -/
+
+section
+variable {b : BitVec 64} {N o n : Nat}
+open ProverX64V3Clmul.KeccakGkr (toNat_add_of_lt)
+
+omit [Host] in
+/-- A sub-range's base, in numbers. -/
+theorem sub_toNat (hnw : NoWrap b N) (hle : o + n ≤ N) (hn : 0 < n) :
+    (b + BitVec.ofNat 64 o).toNat = b.toNat + o := by
+  unfold NoWrap at hnw; exact toNat_add_of_lt (by omega)
+
+omit [Host] in
+theorem sub_noWrap (hnw : NoWrap b N) (hle : o + n ≤ N) (hn : 0 < n) :
+    NoWrap (b + BitVec.ofNat 64 o) n := by
+  have := sub_toNat hnw hle hn
+  unfold NoWrap at hnw ⊢; omega
+
+omit [Host] in
+theorem sub_apart (hnw : NoWrap b N) (hle : o + n ≤ N) (hn : 0 < n) {a : BitVec 64} {k : Nat}
+    (hap : Apart b N a k) : Apart (b + BitVec.ofNat 64 o) n a k := by
+  have := sub_toNat hnw hle hn
+  unfold Apart at hap ⊢; omega
+
+omit [Host] in
+theorem sub_mapped {d : DataMem} (hm : Mapped d b N) (hle : o + n ≤ N) :
+    Mapped d (b + BitVec.ofNat 64 o) n := fun i hi ↦ by
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact hm (o + i) (by omega)
+
+end
+
+/-! ## A leaf's word -/
+
+omit [Host] in
+/-- **A leaf's word**: where the leaf's newest writes to the `n` bytes at `o` of region `r` are
+`v`'s low bytes, and `v` fits them, they hold `v`. -/
+theorem wordAt_of_write [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
+    (hm : Match env S m) {r o n : Nat} {b : BitVec 64} {sz : Nat}
+    (hb : env.regions[r]? = some (b, sz)) (hle : o + n ≤ sz) {v : Sym}
+    (hw : ∀ i < n, findWrite r (o + i) S.mem = some (v, i)) (hv : (v.eval env).toNat < 256 ^ n) :
+    WordAt m.dmem (b + BitVec.ofNat 64 o) n (v.eval env).toNat := by
+  have hB := hm.bytesAt_write hb hle hw
+  refine ProverAsm.Runtime.wordAt_of_digits hv fun i hi ↦ ?_
+  have := hB i (by simpa using hi)
+  rw [this]
+  simp [Hints.byteOf_eq']
+
+/-! ## A call's arguments in the frame -/
+
+/-- **A frame slot as a call's output** (`OutOk`): from the loop's state at `m0`, at the call's
+entry `m` (RSP `R - 8`, memory kept), the slot's `n` bytes are data memory not wrapping, not the
+runtime's nor a GOT slot's, apart from the call's stack. -/
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.slotOut {m0 : MachineData} (h : On c s L m0)
+    (hrsp : rspOf m = c.R - 8#64) (hk0 : Kept m0.dmem m.dmem) {o n : Nat}
+    (hle : o + 8 + n ≤ frameBytes) (hn : 0 < n) :
+    SegWalk.OutOk s.σ m c.S (c.slot o) n := by
+  have hnw := h.frame_noWrap
+  obtain ⟨hS, hR⟩ := h.stackN
+  have hF : frameBytes = 2696 := rfl
+  have hR8 : (c.R - 8#64).toNat = c.R.toNat - 8 := KeccakGkr.toNat_sub_of_le (S := 8) (by omega)
+  have hFr : c.frameReg ∈ s.regions c := List.mem_append_left _ (by simp [Ctx.fixedRegs])
+  have ht := slot_toNat hnw (o := o) (by omega)
+  have inF : ∀ p, InRange (c.slot o) n p → InRange (c.R - 8#64) frameBytes p := fun p hp ↦ by
+    have := slot_range hnw hle hn hp
+    have hnw' := hnw
+    unfold NoWrap at hnw'
+    rw [Runtime.inRange_iff hnw']; omega
+  have hstk : (rspOf m - BitVec.ofNat 64 c.S).toNat = c.R.toNat - 8 - c.S := by
+    rw [hrsp, KeccakGkr.toNat_sub_of_le (by rw [hR8]; omega), hR8]
+  refine ⟨fun i hi ↦ ?_, ?_, ?_, fun l hl i hi hp ↦ h.held.got c.frameReg hFr l hl i hi (inF _ hp), ?_⟩
+  · rw [c.slot_add]
+    exact hk0 _ (h.held.mapped c.frameReg (by simp [Ctx.fixedRegs]) _ (by
+      show o + 8 + i < frameBytes; omega))
+  · unfold NoWrap at hnw ⊢; rw [ht]; omega
+  · rintro p ⟨r, hr, hp⟩
+    simp only [List.mem_singleton] at hr
+    subst hr
+    exact h.held.notOwned p ⟨c.frameReg, hFr, inF p hp⟩
+  · unfold Apart; rw [ht, hstk]; omega
+
+/-- **`Mem::conflict` and `Mem::spread`'s arguments** (`ErrArgs`): from the loop's state at `m0`,
+the handler spilled frame bytes (`W0`, off what `Held` reads) and calls (RSP `R - 8`) with `out`
+(RDI) the frame slot `oo` and the word `v` (RCX) at the slot `ov`, apart; the `Mem`'s program word
+the plan's (`Held.prog`). -/
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.errArgs {m0 : MachineData} (h : On c s L m0)
+    (hrsp : rspOf m = c.R - 8#64) (hk0 : Kept m0.dmem m.dmem) {W0 : BitVec 64 → Prop}
+    (hs0 : SameOutside m0.dmem m.dmem W0) (hW0 : ∀ p, W0 p → ¬ HeldReads c s p)
+    {oo ov : Nat} (hrdi : reg m .rdi = c.slot oo) (hoo : oo + 8 + SegWalk.errBytes ≤ frameBytes)
+    (hrcx : reg m .rcx = c.slot ov) (hov : ov + 8 + 24 ≤ frameBytes)
+    (hap : oo + SegWalk.errBytes ≤ ov ∨ ov + 24 ≤ oo) {v : LeanVM.Parameters.E}
+    (hv : SegWalk.WordE m.dmem (c.slot ov) v) :
+    ErrArgs s.σ c.S c.ma s.hm s.mem s.tb v m := by
+  have H := h.held
+  have H1 : Held c s m.dmem := H.of_agree hk0 fun p hp ↦ hs0 p fun hw ↦ hW0 p hw hp
+  have hnw := h.frame_noWrap
+  obtain ⟨hS, hR⟩ := h.stackN
+  have hF : frameBytes = 2696 := rfl
+  have hE : SegWalk.errBytes = 104 := rfl
+  have hFr : c.frameReg ∈ s.regions c := List.mem_append_left _ (by simp [Ctx.fixedRegs])
+  have hFo : c.frameReg ∈ others c s := by simp [others]
+  have hto := slot_toNat hnw (o := oo) (by omega)
+  have htv := slot_toNat hnw (o := ov) (by omega)
+  have hsl : ∀ o, c.slot o = c.R - 8#64 + BitVec.ofNat 64 (o + 8) := fun o ↦ by
+    simpa using c.slot_add o 0
+  -- A slot is apart from what the frame is apart from.
+  have subAp : ∀ {o n : Nat}, o + 8 + n ≤ frameBytes → 0 < n → ∀ {a : BitVec 64} {k : Nat},
+      Apart (c.R - 8#64) frameBytes a k → Apart (c.slot o) n a k := by
+    intro o n hle hn a k hap'
+    rw [hsl]; exact sub_apart hnw (by omega) hn hap'
+  have hsym : ∀ {a b : Region}, Apart a.1 a.2 b.1 b.2 → Apart b.1 b.2 a.1 a.2 := fun h ↦ h.symm
+  obtain ⟨-, -, hcross⟩ := List.pairwise_append.1 (((regions_perm c s).pairwise_iff hsym).1 H.disj.2)
+  have inF : ∀ {o n : Nat}, o + 8 + n ≤ frameBytes → 0 < n → ∀ p, InRange (c.slot o) n p →
+      InRegions (s.regions c) p := fun hle hn p hp ↦ by
+    have := slot_range hnw hle hn hp
+    have hnw' := hnw
+    unfold NoWrap at hnw'
+    exact ⟨c.frameReg, hFr, by show InRange (c.R - 8#64) frameBytes p; rw [Runtime.inRange_iff hnw']; omega⟩
+  have hR8 : (c.R - 8#64).toNat = c.R.toNat - 8 := KeccakGkr.toNat_sub_of_le (S := 8) (by omega)
+  have e8 : rspOf m - BitVec.ofNat 64 c.S = c.R - BitVec.ofNat 64 (c.S + 8) := by
+    rw [hrsp, BitVec.ofNat_add]; abel
+  unfold ErrArgs
+  rw [hrdi, hrcx]
+  refine ⟨h.slotOut hrsp hk0 hoo (by decide), h.slotOut hrsp hk0 hov (by decide),
+    fun r hr ↦ ⟨subAp hoo (by decide) (hcross _ hFo _ hr), subAp hov (by decide) (hcross _ hFo _ hr)⟩,
+    fun r hr ↦ ?_, fun hm0 ↦ ?_, ?_, hv, c.K.reads, ⟨c.ph.program, H1.prog, fun d' hag ↦
+      c.K.shared_sites _ _ _ _ _ (c.K.shared_frame _ d' _ _ _ _ H1.shared hag)⟩, fun q hq ↦ ?_⟩
+  · simp only [List.mem_singleton] at hr
+    subst hr
+    obtain ⟨hT, hTb⟩ := H.offTable _ hFr
+    exact ⟨subAp hoo (by decide) hT, fun hb htb b hb' ↦ subAp hoo (by decide) (hTb hb htb b hb')⟩
+  · have e : c.ma + 696#64 + 8#64 = c.ma + 704#64 := by rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+    have hmask := H1.mem.mem.links.hdr.mask
+    rw [e, hm0] at hmask
+    obtain ⟨-, -, -, -, hapE⟩ := H1.empty.1 s.hm.ctrl H1.mem.mem.links.hdr.ptr hmask
+    exact (subAp hoo (by decide) (hapE _ hFr).symm).symm
+  · unfold Apart; rw [hto, htv]; omega
+  · obtain ⟨ho, hmap, -, hst⟩ := H.readsOk q hq
+    refine ⟨ho, by
+      have := hk0 q hmap; exact this, fun hin ↦ H.reads q ?_ hq, fun hin ↦ H.reads q
+        (inF hoo (by decide) q hin) hq, fun hin ↦ hst ?_⟩
+    · exact inRegions_mono (fun r hr ↦ (regions_perm c s).mem_iff.mpr (List.mem_append_right _ hr)) hin
+    · show InRange _ _ q
+      have hin' : InRange (rspOf m - BitVec.ofNat 64 c.S) (c.S + 8) q := hin
+      rw [e8] at hin'
+      exact inRange_mono (by omega) hin'
+
+/-! ## A call on the `Mem` from a walk's leaf -/
+
+/-- **A walk's call leaf on the `Mem`**: from the loop's state `s` at `m`, a leaf (RSP `R - 8`, its
+writes `lim` spills and the return address, `frameFree`) that calls a callee whose contract
+(`SpecOrStop`) takes `MemCallPre` (and what `hP` adds) to `MemCallPost` into `x'`, writing `Wc` frame
+bytes off what `Held` reads and the fixed locals. At the return, the loop holds the callee's state,
+a step from `m`, the call's result, the frame above `R` kept but `Wc`, the locals kept by the leaf;
+or a stop. -/
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.memCall_leaf {k : Nat} (h : On c s L m)
+    {ex : List Region} {ro : List Nat} {ret : BitVec 64} (hwf : (c.env m ex ro ret).WFRo)
+    {S : SState} {st1 : MachineState} (hm1 : Match (c.env m ex ro ret) S st1.data)
+    (hrsp1 : S.reg .rsp = some (.ptr 0 0)) {lim : List (Nat × Nat × Nat)}
+    (hw : writesWithin S lim = true) {hl : Bool} (hok : frameFree hl ro lim = true) {l : Label}
+    {i : Nat}
+    (hpc : Stop.Ok (c.env m ex ro ret) k st1 (.call l i)) {P : MachineData → Prop}
+    {Q : MachineData → MachineData → Prop} (hspec : SpecOrStop (Kraken.label! l) P Q)
+    (hP : MemCallPre c.rt c.S s.σ c.ma s.hm s.mem s.tb st1.data → P st1.data)
+    {x' : ProverAsm.Model.Execute.Mem GPow} {Wc : BitVec 64 → Prop} {eb : List Region}
+    {ret' : MemHdrs → MachineData → Prop}
+    (hQ : ∀ m', Q st1.data m' → MemCallPost c.rt c.S s.σ c.ma s.hm s.mem s.tb x' Wc eb ret' st1.data m')
+    (hWc : ∀ p, Wc p → InRange (c.R - 8#64) frameBytes p ∧ ¬ HeldReads c s p ∧ ¬ slotBytes c p)
+    (hbaby : BabyBlocksPos) {R : MachineState → Prop}
+    (hstop : ∀ st, AtStop st → Eventually (step1 Host.exe) R st)
+    (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + i) →
+      ∀ (σ' : RtState) (hm' : MemHdrs) (tb' : Option Hints.GPowHdr),
+      On c { s with σ := σ', mem := x', hm := hm', tb := tb' } L st2.data →
+      Step c s { s with σ := σ', mem := x', hm := hm', tb := tb' } eb m st2.data →
+      ret' hm' st2.data → KeepsLocals c hl m st1.data → Saved st1.data st2.data →
+      (∀ p, InRange c.R walkFrame p → ¬ Wc p → st2.data.dmem.get? p = st1.data.dmem.get? p) →
+      SameOutside m.dmem st1.data.dmem (LeafW c m ex ro ret lim) →
+      Eventually (step1 Host.exe) R st2) :
+    Eventually (step1 Host.exe) R st1 := by
+  have hb0 : (c.env m ex ro ret).regions[0]? = some (c.R - 8#64, frameBytes) := rfl
+  have hrsp : rspOf st1.data = c.R - 8#64 := by
+    show st1.data.regs.get64 .rsp = _
+    rw [hm1.regs .rsp _ hrsp1]
+    have := eval_ptr hb0 0
+    simpa using this
+  have hdf : st1.data.df = false := hm1.df.trans h.df
+  obtain ⟨hk, hs, hW, hkeep⟩ := h.leafW hwf hm1 hw hok
+  have hpre := h.memCallPre hrsp hdf hk hs fun p hp ↦ ⟨(hW p hp).1, (hW p hp).2.1⟩
+  refine call_leafS hpc hspec (hP hpre) (fun st2 hpc2 hrsp2 hQ2 ↦ ?_) hstop
+  have hrsp2' : rspOf st2.data = c.R := by rw [hrsp2, hrsp]; exact BitVec.sub_add_cancel _ _
+  have hpost := hQ _ hQ2
+  have hsv : Saved st1.data st2.data := by
+    obtain ⟨-, σ'', hm'', tb'', hrp, -⟩ := hpost
+    exact hrp.1
+  obtain ⟨σ', hm', tb', hon, hstep, hret, hfr⟩ :=
+    h.of_memCall hrsp hk hs hW hpost hWc hrsp2' hbaby
+  exact cont st2 hpc2 σ' hm' tb' hon hstep hret hkeep hsv hfr hs
 
 /-! ## The error exit -/
 
