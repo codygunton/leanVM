@@ -16,7 +16,8 @@ weight, the sum of the powers `s^b`, `b < 24`, at the set bits of `RMFE.emb[i]`
 (`Clmul.muAt`). On the pinned tier it takes the result's 384 bytes `out` (RDI) and `&s` (RSI). It
 calls `powers(s, 24)` into a frame slot (RSI passed through), sums in a frame buffer, copies the
 buffer to `out` by `memcpy`, and frees the powers' buffer by a tail call of `free`. It reads
-`RMFE.emb` (sixteen `u32`s at `RMFE + 2048`) RIP-relative. Its only panic, the bounds check of
+`RMFE.emb` (sixteen `u32`s at `RMFE + 2048`) RIP-relative, so `RMFE`'s first `2112` bytes are
+data memory. Its only panic, the bounds check of
 `powers[b]`, is a stop entry (it never fires: the powers' length is `24`), as are `powers`' own,
 so the contract is a `SpecOrStop`.
 
@@ -24,8 +25,8 @@ so the contract is a `SpecOrStop`.
 below the function's own `muFrame` and `powers`' `160` (`RtPre rt (S + muFrame + powersFrame) σ`),
 the direction flag clear, RSP `8` modulo `16`, the GOT slots of `memcpy` and `free`, and `powers`'
 inputs: `out` (384 bytes), `s` and its constants as `Powers.Area`s (with `S + muFrame` for
-`powers`' `S`), `out` apart from the GOT, `s`' limbs at RSI; `RMFE.emb` in memory apart from the
-stack.
+`powers`' `S`), `out` apart from the GOT, `s`' limbs at RSI; `RMFE`'s first `2112` bytes, `emb`'s
+words among them, apart from the stack.
 
 `MuAtPost rt S σ s`: the callee-saved registers and data memory kept, the direction flag clear;
 `out`'s entry `i` an `F192` that is `Clmul.muAt s i` in `E`; the run's effect a `Frame` from the
@@ -52,8 +53,12 @@ def muFrame : Nat := 432
 /-- The runtime's functions the function calls through their GOT slots. -/
 def gotSyms : List Label := ["memcpy", "free"]
 
-/-- `RMFE.emb`'s address. -/
-def embAddr [Kraken.Labels] : BitVec 64 := addrOf rmfeLabel + 2048#64
+/-- `RMFE`'s bytes up to the end of `emb`. -/
+def rmfeBytes : Nat := 2112
+
+/-- `RMFE.emb`'s 64 bytes: each embedding a little-endian `u32`. -/
+def embBytes : List UInt8 :=
+  LeanVM.Protocol.Verifier.rmfeEmbed.flatMap fun e ↦ (List.range 4).map fun t ↦ UInt8.ofNat (e / 256 ^ t)
 
 /-- **`mu_at`'s precondition**: `out` (RDI), `&s` (RSI). -/
 structure MuAtPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (s : F192)
@@ -71,13 +76,12 @@ structure MuAtPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (s : F
   spill : Area (S + muFrame) σ m (addrOf spillLabel) 16
   spillBytes : BytesAt m.dmem (addrOf spillLabel) spillBytes
   spill16 : (addrOf spillLabel).toNat % 16 = 0
-  emb : Area (S + muFrame) σ m embAddr 64
-  embWords : ∀ i < 16, WordAt m.dmem (embAddr + BitVec.ofNat 64 (4 * i)) 4
-    (LeanVM.Protocol.Verifier.rmfeEmbed.getD i 0)
+  rmfe : Area (S + muFrame) σ m (addrOf rmfeLabel) rmfeBytes
+  emb : BytesAt m.dmem (addrOf rmfeLabel + 2048#64) embBytes
   outX : Apart (reg m .rdi) 384 (reg m .rsi) 24
   outOne : Apart (reg m .rdi) 384 (addrOf oneLabel) 4
   outSpill : Apart (reg m .rdi) 384 (addrOf spillLabel) 16
-  outEmb : Apart (reg m .rdi) 384 embAddr 64
+  outRmfe : Apart (reg m .rdi) 384 (addrOf rmfeLabel) rmfeBytes
 
 /-- **`mu_at`'s postcondition.** -/
 def MuAtPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (s : F192)
