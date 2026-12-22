@@ -32,11 +32,11 @@ open ProverAsm.Model.Hints (GPow)
 @[expose] public section
 
 /-- **`back`'s contract**, the code placed at `k`: from `back`'s entry (directive 4567) under
-`BackPre`, the handler's entry under `OpPre`, the machine's counts `3` below `2^32`: `reads`'
+`BackPre`, the handler's entry under `OpPre` and `ArithFrame`, the machine's counts `3` below `2^32`: `reads`'
 entry (8895) at the machine `backRun` leaves, the back-solve's error exit (`.LBB520_1575`, 9807)
 with its fault, or a stop entry. -/
 def BackSpec [Host] (k : Nat) (c : OpCtx) (isXor : Bool) : Prop :=
-  ∀ aa ab ac m, OpPre c → BackPre c isXor aa ab ac m → CountsFit 3 c.s →
+  ∀ aa ab ac m, OpPre c → ArithFrame c → BackPre c isXor aa ab ac m → CountsFit 3 c.s →
     Eventually (step1 Host.exe)
       (fun st ↦
         (st.pc = Host.addrOf (k + 8895) ∧ ∃ s1, backRun isXor aa ab ac c.s = .ok ((), s1) ∧
