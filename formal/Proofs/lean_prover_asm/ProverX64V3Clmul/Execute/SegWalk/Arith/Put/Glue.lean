@@ -272,13 +272,15 @@ theorem scratch_win (H : PPre X) {d1 : MachineData} (hr1 : rspOf d1 = X.c.R - 8#
   omega
 
 /-- **A call on the segment from a cut**: the machine at the cut `d` stepped to `s'` (RSP `R`),
-the walk to the call leaf `d1` writing only the return slot: the callee's `SegCallPre`, and its
+the walk to the call leaf `d1` writing only frame bytes the piece writes (`Y`, the return slot
+among them): the callee's `SegCallPre`, and its
 `SegCallPost` to `s''` is a step from the piece's entry. -/
 theorem stepped_call (H : PPre X) {fr : List (Nat × Nat)} (hfr : FrIn X fr) {s' : SegMem GPow}
     {Q : SegHdrs → Prop} {d d1 : MachineData} (hst : Stepped X fr s' Q d) (hr : rspOf d = X.c.R)
     (hdf : d.df = false) (ho : s'.seg.own = X.s.seg.own) (hr1 : rspOf d1 = X.c.R - 8#64)
-    (hdf1 : d1.df = false) (hk1 : Kept d.dmem d1.dmem)
-    (hw1 : SameOutside d.dmem d1.dmem (InRange (X.c.R - 8#64) 8)) :
+    (hdf1 : d1.df = false) (hk1 : Kept d.dmem d1.dmem) {Y : BitVec 64 → Prop}
+    (hw1 : SameOutside d.dmem d1.dmem Y)
+    (hY : ∀ p, Y p → InRange (frameReg X.c.R).1 (frameReg X.c.R).2 p ∧ WP X fr p) :
     ∃ σ2 h2 tb2, Q h2 ∧
       SegCallPre X.c.rt X.c.S σ2 X.c.sa h2 s' X.c.pg X.c.pgt X.c.ga X.c.n X.c.gh tb2 d1 ∧
       ∀ {s'' : SegMem GPow} {ret : SegHdrs → MachineData → Prop} {d2 : MachineData},
@@ -292,16 +294,16 @@ theorem stepped_call (H : PPre X) {fr : List (Nat × Nat)} (hfr : FrIn X fr) {s'
   have O := Stepped.on H hfr hs hr hdf
   have F := (FrameOk.of_step H.on H.frame H.lk hs).1
   have hwF : SameOutside d.dmem d1.dmem (InRange (frameReg X.c.R).1 (frameReg X.c.R).2) :=
-    fun p hp ↦ hw1 p fun h ↦ hp (slot_frame H h)
+    fun p hp ↦ hw1 p fun h ↦ hp (hY p h).1
   refine ⟨σ2, h2, tb2, hq, SegOn.call O F hr H.mid.align hr1 hdf1 hk1 hwF, ?_⟩
   intro s'' ret d2 hp
   -- The walk's return slot, a step of the machine to itself.
   have hs1 : SegStep X.c.rt (X.c.S + 8) X.σ1 X.c.sa X.h1 X.s X.c.pg X.c.pgt X.c.ga X.c.n X.c.gh
       X.tb1 (WP X fr) σ2 h2 s' tb2 X.m d1 :=
     hs.then_writes H.on.rt.2.2.1 H.on.held.live (by rw [hr, H.mid.rsp]) hk1 hw1
-      (fun p hp ↦ .inr (.inr (.inl hp))) (fun p hp ↦ frame_not_own H hs (slot_frame H hp))
-      (fun l hl i hi hp ↦ H.frame.got l hl i hi (slot_frame H hp))
-      (hs.held.agree hk1 fun p hf ↦ hw1 p fun h ↦ frame_not_foot H hs (slot_frame H h) hf) rfl ho
+      (fun p hp ↦ .inr (hY p hp).2) (fun p hp ↦ frame_not_own H hs (hY p hp).1)
+      (fun l hl i hi hp ↦ H.frame.got l hl i hi (hY _ hp).1)
+      (hs.held.agree hk1 fun p hf ↦ hw1 p fun h ↦ frame_not_foot H hs (hY p h).1 hf) rfl ho
   obtain ⟨σ3, h3, tb3, hsv, hdf2, hs2, hret⟩ := SegStep.of_post hp
   refine ⟨hsv, hdf2, ⟨σ3, h3, tb3, ?_, hret⟩, fun p hne ↦ ?_⟩
   rotate_left
