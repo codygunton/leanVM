@@ -107,7 +107,7 @@ theorem arith_of_pieces (hC : CellsSpec k c isXor a b c') (hB : BackSpec k c isX
         · obtain ⟨d4, pc4⟩ := st
           dsimp only at hpc4 hRwP
           subst hpc4
-          refine (hW hpcLt _ _ d4 hRwP).mono fun st h ↦ ?_
+          refine (hW hpre hpcLt _ _ d4 hRwP).mono fun st h ↦ ?_
           rcases h with ⟨hpc5, hN⟩ | hs
           · refine .inl ⟨hpc5, { r with pc := r.pc + 1 }, rowOut isXor
               ((readsOut s1 (c.fp + a) (c.fp + b)).2.2.put (c.fp + c')

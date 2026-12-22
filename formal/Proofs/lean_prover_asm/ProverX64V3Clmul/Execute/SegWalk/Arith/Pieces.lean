@@ -68,9 +68,10 @@ def PutSpec [Host] (k : Nat) (c : OpCtx) (isXor : Bool) : Prop :=
 
 /-- **`row`'s contract**: from 9257 under `RowPre`, the back edge (9534) with `put_counted`'s
 count and the row done (`rowOut`), the pc advanced (below `2^32`, as the code's `u32`), `fp`
-kept, or a stop entry. -/
+kept, or a stop entry. The handler's entry `OpPre` gives the loop's pc and `fp` in the frame,
+which the piece reads (`Mid` keeps them). -/
 def RowSpec [Host] (k : Nat) (c : OpCtx) (isXor : Bool) : Prop :=
-  c.pc + 1 < 2 ^ 32 → ∀ ac s m, RowPre c isXor ac s m →
+  OpPre c → c.pc + 1 < 2 ^ 32 → ∀ ac s m, RowPre c isXor ac s m →
     Eventually (step1 Host.exe)
       (fun st ↦ (st.pc = Host.addrOf (k + 9534) ∧
         OpNext c (fw c) (rowOut isXor s ac) (c.pc + 1) c.fp st.data) ∨ AtStop st)
