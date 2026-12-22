@@ -147,7 +147,9 @@ theorem Step.trans (hon1 : On c s1 L1 m1) (hon2 : On c s2 L2 m2) (h1 : Step c s1
         (fun _ h ↦ h)) (fun p hp ↦ ?_)
     · rcases hp with (hp | hp) | (hp | hp)
       · exact .inl hp
-      · exact .inr (tableMem_mono h2.table hp)
+      · rcases hp with hp | hp
+        · exact .inr (.inl (tableMem_mono h2.table hp))
+        · exact .inr (.inr hp)
       · exact .inl hp
       · exact .inr hp
     · rcases h1.gift_src (.inr (.inr hp)) with h' | h' | h'
