@@ -46,6 +46,9 @@ sym_walk wGB := run code jt [XK.i, XR.i] GB.i GB.S
 /-- A call's ranges in the cut's regions: the segment, which a call on it may write whole. -/
 def climS : List (Nat × Nat × Nat) := [(1, 0, 272)]
 
+/-- A call's ranges at a cell's cut: the segment and the cell, which `grow_one` may move. -/
+def climC : List (Nat × Nat × Nat) := [(1, 0, 272), (2, 0, cellN)]
+
 /-- A call's own write: its return slot. -/
 def limR : List (Nat × Nat × Nat) := [(0, 0, 8)]
 
@@ -93,7 +96,7 @@ theorem ok_CA_J0 : edgeOk2 [(64, .lit 0)] CA J 2 wCA.S0 CA.dirty = true ∧
     dirtyFS.all (covered [(64, .lit 0)] [] CA J) = true := by heavy_decide
 theorem ok_CA_GA0 : edgeOk2 σlenA CA GA0 2 wCA.S1 CA.dirty = true ∧
     dirtyFS.all (covered σlenA [] CA GA0) = true := by heavy_decide
-theorem ok_CA_GA0c : callOk2 σlenA [] [] CA GA0 2 wCA.S2 limR climS [] = true ∧
+theorem ok_CA_GA0c : callOk2 σlenA [] [] CA GA0 2 wCA.S2 limR climC [] = true ∧
     (dirtyFS ++ limR ++ climS).all (covered σlenA [] CA GA0) = true ∧
     wCA.S2.reg .rsp = some (.ptr 0 0) ∧ wCA.S2.reg .rdi = some (.ptr 1 0) := by heavy_decide
 theorem ok_CA_J3 : edgeOk2 [(64, .bin .merge .W8 (.ptr 2 0) (.lit 2))] CA J 2 wCA.S3 CA.dirty = true ∧
@@ -104,7 +107,7 @@ theorem ok_CA_J4 : edgeOk2 [(64, .bin .merge .W8 (.bin .merge .W8 (.ptr 2 0) (.l
       = true := by heavy_decide
 theorem ok_CA_GA5 : edgeOk2 σlenA CA GA0 2 wCA.S5 CA.dirty = true ∧
     dirtyFS.all (covered σlenA [] CA GA0) = true := by heavy_decide
-theorem ok_CA_GA6 : callOk2 σlenA [] [] CA GA0 2 wCA.S6 limR climS [] = true ∧
+theorem ok_CA_GA6 : callOk2 σlenA [] [] CA GA0 2 wCA.S6 limR climC [] = true ∧
     (dirtyFS ++ limR ++ climS).all (covered σlenA [] CA GA0) = true ∧
     wCA.S6.reg .rsp = some (.ptr 0 0) ∧ wCA.S6.reg .rdi = some (.ptr 1 0) := by heavy_decide
 theorem ok_CA_J7 : edgeOk2 [(64, .bin .merge .W8 (.bin .merge .W8 (.ptr 2 0) (.lit 2)) (.lit 1))] CA J 2
@@ -146,7 +149,7 @@ theorem ok_CB_XR0 : edgeOk2 [] CB XR 2 wCB.S0 CB.dirty = true ∧
     dirtyFS.all (covered [] [] CB XR) = true := by heavy_decide
 theorem ok_CB_GB0 : edgeOk2 [(66, .load 1 16 8)] CB GB0 2 wCB.S1 CB.dirty = true ∧
     dirtyFS.all (covered [(66, .load 1 16 8)] [] CB GB0) = true := by heavy_decide
-theorem ok_CB_GB0c : callOk2 [(66, .load 1 16 8)] [] [] CB GB0 2 wCB.S2 limR climS [] = true ∧
+theorem ok_CB_GB0c : callOk2 [(66, .load 1 16 8)] [] [] CB GB0 2 wCB.S2 limR climC [] = true ∧
     (dirtyFS ++ limR ++ climS).all (covered [(66, .load 1 16 8)] [] CB GB0) = true ∧
     wCB.S2.reg .rsp = some (.ptr 0 0) ∧ wCB.S2.reg .rdi = some (.ptr 1 0) := by heavy_decide
 theorem ok_CB_XK3 : edgeOk2 [] CB XK 2 wCB.S3 CB.dirty = true ∧

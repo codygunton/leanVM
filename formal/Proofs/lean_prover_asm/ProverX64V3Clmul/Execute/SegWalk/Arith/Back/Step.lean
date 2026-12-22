@@ -1,16 +1,17 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Back.Pieces
-public import ProverX64V3Clmul.Execute.SegWalk.Arith.Back.Get.Model
+public import ProverX64V3Clmul.Execute.SegWalk.Arith.Back.Observe
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.MidOf
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Slot
 public import ProverX64V3Clmul.Execute.SegWalk.FrameAddress.Call
 
 /-!
-# `MUL`'s `get(k)` and `get(c)` (x86-64): `MulMid` across the piece's steps
+# `MUL`'s back-solve (x86-64): `MulMid` across the observes' steps
 
-Between its cuts the piece writes, beside the segment's machine, only its frame's `144(%rsp)` to
-`176` and `472` (`getW`) and, at a call, the callee's stack and the return slot (`stepW`).
+Between their cuts `written(a)`, `written(b)` (`ObsAB`), `get(k)` and `get(c)` (`Get`) write,
+beside the segment's machine, only their frame's `64(%rsp)` (`a`'s state code), `144(%rsp)` to
+`176` and `472` (`backW`) and, at a call, the callee's stack and the return slot (`stepW`).
 `MulMid.of_step` carries `MulMid` across a step of the machine with those writes (`Mid.of_step`);
 the steps:
 
@@ -18,10 +19,10 @@ the steps:
 - `step_abandon`: those and `movb $1, 264(sa)`, to `s.abandon` (`SegHeld.abandonFoot`);
 - `step_call`: the return slot and the frame's writes, then a callee's `SegCallPost`.
 
-`MulMid.frame_word` keeps a frame word outside `getW`.
+`MulMid.frame_word` keeps a frame word outside `backW`.
 -/
 
-namespace ProverX64V3Clmul.Execute.SegWalk.Arith.Back.Get
+namespace ProverX64V3Clmul.Execute.SegWalk.Arith.Back
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
@@ -32,15 +33,17 @@ open ProverAsm.Model.Execute (maxCells)
 
 @[expose] public section
 
-/-- The frame's bytes the piece writes: a call's return slot (`R - 8`), `144(%rsp)` to `176`
-(`k`'s lanes `1`, `2`; `c`'s lanes `0`, `1`), `472` (`c`'s lane `2`). -/
-def getW (c : OpCtx) (p : BitVec 64) : Prop :=
-  InRange (c.R - 8#64) 8 p ∨ InRange (c.R + 144#64) 32 p ∨ InRange (c.R + 472#64) 8 p
+/-- The frame's bytes the observes write: a call's return slot (`R - 8`), `64(%rsp)` (`a`'s
+state code), `144(%rsp)` to `176` (`k`'s lanes `1`, `2`; `c`'s lanes `0`, `1`), `472` (`c`'s
+lane `2`). -/
+def backW (c : OpCtx) (p : BitVec 64) : Prop :=
+  InRange (c.R - 8#64) 8 p ∨ InRange (c.R + 64#64) 4 p ∨ InRange (c.R + 144#64) 32 p ∨
+    InRange (c.R + 472#64) 8 p
 
-/-- What a step of the piece writes beside the machine: `getW`, a callee's stack and the return
+/-- What a step of the piece writes beside the machine: `backW`, a callee's stack and the return
 slot (the `S + 8` bytes below `R`). -/
 def stepW (c : OpCtx) (p : BitVec 64) : Prop :=
-  InRange (c.R - BitVec.ofNat 64 (c.S + 8)) (c.S + 8) p ∨ getW c p
+  InRange (c.R - BitVec.ofNat 64 (c.S + 8)) (c.S + 8) p ∨ backW c p
 
 end
 
@@ -89,28 +92,35 @@ theorem in_frame (H : OpPre c) {p : BitVec 64} (h1 : c.R.toNat ≤ p.toNat + 8)
   FrameAddress.frame_of H.toHFrame (by omega) (by simp only [frameRegBytes]; omega)
     (frame_nums H).1
 
-/-- `getW`'s bytes by their addresses. -/
-theorem getW_nums (H : OpPre c) {p : BitVec 64} (hp : getW c p) :
+/-- `backW`'s bytes by their addresses. -/
+theorem backW_nums (H : OpPre c) {p : BitVec 64} (hp : backW c p) :
     (c.R.toNat - 8 ≤ p.toNat ∧ p.toNat < c.R.toNat) ∨
+    (c.R.toNat + 64 ≤ p.toNat ∧ p.toNat < c.R.toNat + 68) ∨
     (c.R.toNat + 144 ≤ p.toNat ∧ p.toNat < c.R.toNat + 176) ∨
       (c.R.toNat + 472 ≤ p.toNat ∧ p.toNat < c.R.toNat + 480) := by
   have hfn := frame_nums H
-  rcases hp with hp | hp | hp
+  rcases hp with hp | hp | hp | hp
   · have e : (c.R - 8#64).toNat = c.R.toNat - 8 := toNat_sub_of_le (S := 8) hfn.1
     rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [e]; omega), e] at hp
     exact .inl ⟨hp.1, by omega⟩
-  · exact .inr <| .inl (by have := frame_in H.toHFrame (o := 144) (k := 32) (by decide) (by decide) hp; omega)
-  · exact .inr <| .inr (by have := frame_in H.toHFrame (o := 472) (k := 8) (by decide) (by decide) hp; omega)
+  · exact .inr <| .inl (by have := frame_in H.toHFrame (o := 64) (k := 4) (by decide) (by decide) hp; omega)
+  · exact .inr <| .inr <| .inl
+      (by have := frame_in H.toHFrame (o := 144) (k := 32) (by decide) (by decide) hp; omega)
+  · exact .inr <| .inr <| .inr
+      (by have := frame_in H.toHFrame (o := 472) (k := 8) (by decide) (by decide) hp; omega)
 
-theorem getW_frame (H : OpPre c) {p : BitVec 64} (hp : getW c p) :
+theorem backW_frame (H : OpPre c) {p : BitVec 64} (hp : backW c p) :
     InRange (frameReg c.R).1 (frameReg c.R).2 p := by
   have := frame_nums H
-  rcases getW_nums H hp with h | h | h <;> exact in_frame H (by omega) (by omega)
+  rcases backW_nums H hp with h | h | h | h <;> exact in_frame H (by omega) (by omega)
 
 omit [Host] in
-theorem getW_fw (c : OpCtx) {p : BitVec 64} (hp : getW c p) : fw c p := by
-  rcases hp with hp | hp | hp
+theorem backW_fw (c : OpCtx) {p : BitVec 64} (hp : backW c p) : fw c p := by
+  rcases hp with hp | hp | hp | hp
   · exact .inl hp
+  · refine .inr ⟨(64, 16), by simp, ?_⟩
+    unfold InRange at hp ⊢
+    exact Nat.lt_of_lt_of_le hp (by decide)
   · exact .inr ⟨(144, 32), by simp, hp⟩
   · exact .inr ⟨(472, 8), by simp, hp⟩
 
@@ -124,24 +134,25 @@ theorem window_nums (H : OpPre c) {p : BitVec 64} :
   rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [e]; omega), e]
   constructor <;> intro h <;> omega
 
-/-- **A frame word outside `getW` is kept**, memory changed in the frame only at `getW`. -/
+/-- **A frame word outside `backW` is kept**, memory changed in the frame only at `backW`. -/
 theorem frame_word (H : OpPre c) {d d' : DataMem}
-    (hfr : ∀ p, InRange (frameReg c.R).1 (frameReg c.R).2 p → ¬ getW c p → d'.get? p = d.get? p)
-    {o n v : Nat} (hn : 0 < n) (hon : o + n ≤ 2800) (hsep : o + n ≤ 144 ∨ (176 ≤ o ∧ o + n ≤ 472) ∨ 480 ≤ o)
+    (hfr : ∀ p, InRange (frameReg c.R).1 (frameReg c.R).2 p → ¬ backW c p → d'.get? p = d.get? p)
+    {o n v : Nat} (hn : 0 < n) (hon : o + n ≤ 2800)
+    (hsep : (o + n ≤ 64 ∨ 68 ≤ o) ∧ (o + n ≤ 144 ∨ 176 ≤ o) ∧ (o + n ≤ 472 ∨ 480 ≤ o))
     (hw : WordAt d (c.R + BitVec.ofNat 64 o) n v) : WordAt d' (c.R + BitVec.ofNat 64 o) n v := by
   obtain ⟨hnw, he, hin⟩ := frame_range H.toHFrame hn hon
   refine hw.of_agree fun i hi ↦ hfr _ (hin _ (inRange_off0 hi)) fun hg ↦ ?_
-  have h1 := getW_nums H hg
+  have h1 := backW_nums H hg
   have h2 := frame_in H.toHFrame hn hon (inRange_off0 (b := c.R + BitVec.ofNat 64 o) hi)
   omega
 
-/-- The frame's word at `R` (the segment's pointer) outside `getW`. -/
+/-- The frame's word at `R` (the segment's pointer) outside `backW`. -/
 theorem frame_word0 (H : OpPre c) {d d' : DataMem}
-    (hfr : ∀ p, InRange (frameReg c.R).1 (frameReg c.R).2 p → ¬ getW c p → d'.get? p = d.get? p)
+    (hfr : ∀ p, InRange (frameReg c.R).1 (frameReg c.R).2 p → ¬ backW c p → d'.get? p = d.get? p)
     {v : Nat} (hw : WordAt d c.R 8 v) : WordAt d' c.R 8 v := by
   have e : c.R = c.R + BitVec.ofNat 64 0 := (BitVec.add_zero _).symm
   rw [e] at hw ⊢
-  exact frame_word H hfr (by decide) (by decide) (.inl (by decide)) hw
+  exact frame_word H hfr (by decide) (by decide) (by decide) hw
 
 /-! ## `MulMid` across a step -/
 
@@ -158,14 +169,14 @@ def StepW (c : OpCtx) (s : SegMem GPow) (σ1 : RtState) (h1 : SegHdrs) (tb1 : Op
 
 /-- **`MulMid` across a step of the machine** from `Mid.step`'s witnesses, whose own writes are
 `stepW`'s, keeping the piece's fields (`Keeps`): RSP `R`, the direction flag clear, R12 and RBP
-kept, the frame's bytes outside `getW` kept. -/
+kept, the frame's bytes outside `backW` kept. -/
 theorem MulMid.of_step (H : OpPre c) (M : MulMid c aa ab ac s m) {σ1 σ2 : RtState}
     {h1 h2 : SegHdrs} {tb1 tb2 : Option GPowHdr} (hw : StepW c s σ1 h1 tb1 m)
     {W : BitVec 64 → Prop}
     (hst : SegStep c.rt (c.S + 8) σ1 c.sa h1 s c.pg c.pgt c.ga c.n c.gh tb1 W σ2 h2 s' tb2 m m')
     (hWs : ∀ p, W p → stepW c p)
     (hK : Keeps s s') (hrsp : rspOf m' = c.R) (hdf : m'.df = false)
-    (hfr : ∀ p, InRange (frameReg c.R).1 (frameReg c.R).2 p → ¬ getW c p →
+    (hfr : ∀ p, InRange (frameReg c.R).1 (frameReg c.R).2 p → ¬ backW c p →
       m'.dmem.get? p = m.dmem.get? p)
     (h12 : reg m' .r12 = reg m .r12) (hbp : reg m' .rbp = reg m .rbp) :
     MulMid c aa ab ac s' m' := by
@@ -185,10 +196,10 @@ theorem MulMid.of_step (H : OpPre c) (M : MulMid c aa ab ac s m) {σ1 σ2 : RtSt
       rw [hR0, ProverX64V3Clmul.Runtime.inRange_iff (by rw [eW]; omega), eW]
       rw [window_nums H] at h
       omega
-    · refine .inr ⟨getW_frame H h, fun hr ↦ ?_⟩
+    · refine .inr ⟨backW_frame H h, fun hr ↦ ?_⟩
       have e : (c.R + 1152#64).toNat = c.R.toNat + 1152 := toNat_add_of_lt (by omega)
       rw [rowsArea, ProverX64V3Clmul.Runtime.inRange_iff (by rw [e]; omega), e] at hr
-      have := getW_nums H h
+      have := backW_nums H h
       omega
   have hWro : ∀ p, W p → ¬ RoByte p := fun p hp hro' ↦ by
     rcases hWs p hp with h | h
@@ -198,18 +209,18 @@ theorem MulMid.of_step (H : OpPre c) (M : MulMid c aa ab ac s m) {σ1 σ2 : RtSt
       rw [hrsp0, ProverX64V3Clmul.Runtime.inRange_iff (by rw [eW]; omega), eW]
       rw [window_nums H] at h
       omega
-    · exact frame_not_ro hOn hF (getW_frame H h) hro'
+    · exact frame_not_ro hOn hF (backW_frame H h) hro'
   have hmid := Mid.of_step M.toMid hs0 hra hOn hF hlk hro hst hW hWro hK.own hK.rows hrsp hdf
-    (fun p hp hfw ↦ hfr p hp fun hg ↦ hfw (getW_fw c hg))
-    (frame_word H hfr (by decide) (by decide) (.inl (by decide)) M.acW)
-    (frame_word H hfr (by decide) (by decide) (.inl (by decide)) M.acW48)
-    (frame_word H hfr (by decide) (by decide) (.inl (by decide)) M.tag)
+    (fun p hp hfw ↦ hfr p hp fun hg ↦ hfw (backW_fw c hg))
+    (frame_word H hfr (by decide) (by decide) (by decide) M.acW)
+    (frame_word H hfr (by decide) (by decide) (by decide) M.acW48)
+    (frame_word H hfr (by decide) (by decide) (by decide) M.tag)
     (frame_word0 H hfr M.segW)
-    (frame_word H hfr (by decide) (by decide) (.inr (.inl ⟨by decide, by decide⟩)) M.pendW)
-    (frame_word H hfr (by decide) (by decide) (.inr (.inr (by decide))) M.fixW)
+    (frame_word H hfr (by decide) (by decide) (by decide) M.pendW)
+    (frame_word H hfr (by decide) (by decide) (by decide) M.fixW)
   exact { hmid with
-    aaW := frame_word H hfr (by decide) (by decide) (.inl (by decide)) M.aaW
-    abW := frame_word H hfr (by decide) (by decide) (.inl (by decide)) M.abW
+    aaW := frame_word H hfr (by decide) (by decide) (by decide) M.aaW
+    abW := frame_word H hfr (by decide) (by decide) (by decide) M.abW
     r12 := by rw [h12]; exact M.r12
     rbp := by rw [hbp]; exact M.rbp
     aaLt := M.aaLt
@@ -225,13 +236,13 @@ variable {σ1 : RtState} {h1 : SegHdrs} {tb1 : Option GPowHdr}
 theorem step_frame (H : OpPre c)
     (hOn : SegOn c.rt (c.S + 8) σ1 c.sa h1 s c.pg c.pgt c.ga c.n c.gh tb1 m)
     (hF : FrameOk σ1 m.dmem c.R c.sa h1 s c.pg c.pgt c.ga c.n c.gh tb1)
-    (hk : Kept m.dmem m'.dmem) (hs : SameOutside m.dmem m'.dmem (getW c)) :
-    SegStep c.rt (c.S + 8) σ1 c.sa h1 s c.pg c.pgt c.ga c.n c.gh tb1 (getW c) σ1 h1 s tb1 m m' :=
-  SegStep.of_writes (X := getW c) hOn.rt.2.1 hOn.rt.2.2.1 hOn.rt.2.2.2.2.1 hOn.held.live hk hs
+    (hk : Kept m.dmem m'.dmem) (hs : SameOutside m.dmem m'.dmem (backW c)) :
+    SegStep c.rt (c.S + 8) σ1 c.sa h1 s c.pg c.pgt c.ga c.n c.gh tb1 (backW c) σ1 h1 s tb1 m m' :=
+  SegStep.of_writes (X := backW c) hOn.rt.2.1 hOn.rt.2.2.1 hOn.rt.2.2.2.2.1 hOn.held.live hk hs
     (fun _ hp ↦ .inr hp)
-    (fun p hp ↦ hF.notOwned p ⟨_, List.mem_singleton_self _, getW_frame H hp⟩)
-    (fun l hl i hi hp ↦ hF.got l hl i hi (getW_frame H hp))
-    (hOn.held.agree hk fun p hp ↦ hs p fun hq ↦ foot_not_frame hOn.held hF hp (getW_frame H hq))
+    (fun p hp ↦ hF.notOwned p ⟨_, List.mem_singleton_self _, backW_frame H hp⟩)
+    (fun l hl i hi hp ↦ hF.got l hl i hi (backW_frame H hp))
+    (hOn.held.agree hk fun p hp ↦ hs p fun hq ↦ foot_not_frame hOn.held hF hp (backW_frame H hq))
     rfl
 
 /-- A byte of the frame is data memory, not the runtime's, in none of the segment's blocks. -/
@@ -243,11 +254,11 @@ theorem frame_byte (hOn : SegOn c.rt (c.S + 8) σ1 c.sa h1 s c.pg c.pgt c.ga c.n
     fun ⟨b, hb, hpb⟩ ↦ not_inRange_of_apart' hF.noWrap (hOn.held.disj.1 b (mem_segRegions hb))
       (hF.seg b (mem_segRegions hb)) hp hpb⟩
 
-/-- **A call from a cut**: the frame's writes up to the call (`getW`, the return slot among them),
+/-- **A call from a cut**: the frame's writes up to the call (`backW`, the return slot among them),
 then the callee's `SegCallPost` (its stack `c.S` bytes below `R - 8`): one step, its writes
 `stepW`'s. -/
 theorem step_call (H : OpPre c) (M : MulMid c aa ab ac s m) (hw : StepW c s σ1 h1 tb1 m)
-    {m1 m2 : MachineData} (hk : Kept m.dmem m1.dmem) (hs : SameOutside m.dmem m1.dmem (getW c))
+    {m1 m2 : MachineData} (hk : Kept m.dmem m1.dmem) (hs : SameOutside m.dmem m1.dmem (backW c))
     (hr1 : rspOf m1 = c.R - 8#64)
     {s' : SegMem GPow} {ret : SegHdrs → MachineData → Prop}
     (hpost : SegCallPost c.rt c.S σ1 c.sa h1 s c.pg c.pgt c.ga c.n c.gh tb1 s' (fun _ ↦ False)
@@ -332,22 +343,22 @@ theorem step_abandon (H : OpPre c)
     (hOn : SegOn c.rt (c.S + 8) σ1 c.sa h1 s c.pg c.pgt c.ga c.n c.gh tb1 m)
     (hF : FrameOk σ1 m.dmem c.R c.sa h1 s c.pg c.pgt c.ga c.n c.gh tb1)
     (hk : Kept m.dmem m'.dmem)
-    (hs : SameOutside m.dmem m'.dmem fun p ↦ getW c p ∨ InRange (c.sa + 264#64) 1 p)
+    (hs : SameOutside m.dmem m'.dmem fun p ↦ backW c p ∨ InRange (c.sa + 264#64) 1 p)
     (hflag : m'.dmem.get? (c.sa + 264#64) = some 1) :
-    SegStep c.rt (c.S + 8) σ1 c.sa h1 s c.pg c.pgt c.ga c.n c.gh tb1 (getW c) σ1 h1 s.abandon tb1
+    SegStep c.rt (c.S + 8) σ1 c.sa h1 s c.pg c.pgt c.ga c.n c.gh tb1 (backW c) σ1 h1 s.abandon tb1
       m m' := by
   have hnwS : NoWrap c.sa segBytes := hOn.held.disj.1 _ List.mem_cons_self
   have hseg : ∀ p, InRange (c.sa + 264#64) 1 p → InRange c.sa segBytes p := fun p hp ↦
     inRange_of_off (o := 264) (k := 1) hnwS (by decide) hp
   refine SegStep.of_writes hOn.rt.2.1 hOn.rt.2.2.1 hOn.rt.2.2.2.2.1 hOn.held.live hk hs
     (fun p hp ↦ hp.elim .inr fun h ↦ .inl (.inl (hseg p h)))
-    (fun p hp ↦ hp.elim (fun h ↦ hF.notOwned p ⟨_, List.mem_singleton_self _, getW_frame H h⟩)
+    (fun p hp ↦ hp.elim (fun h ↦ hF.notOwned p ⟨_, List.mem_singleton_self _, backW_frame H h⟩)
       fun h ↦ hOn.held.notOwned p ⟨_, List.mem_cons_self, hseg p h⟩)
-    (fun l hl i hi hp ↦ hp.elim (fun h ↦ hF.got l hl i hi (getW_frame H h))
+    (fun l hl i hi hp ↦ hp.elim (fun h ↦ hF.got l hl i hi (backW_frame H h))
       fun h ↦ hOn.held.got _ List.mem_cons_self l hl i hi (hseg _ h))
     (hOn.held.abandonFoot hk (fun p hp hn ↦ hs p fun hq ↦ hq.elim
-      (fun hq ↦ foot_not_frame hOn.held hF hp (getW_frame H hq)) hn) hflag) rfl
+      (fun hq ↦ foot_not_frame hOn.held hF hp (backW_frame H hq)) hn) hflag) rfl
 
 end
 
-end ProverX64V3Clmul.Execute.SegWalk.Arith.Back.Get
+end ProverX64V3Clmul.Execute.SegWalk.Arith.Back

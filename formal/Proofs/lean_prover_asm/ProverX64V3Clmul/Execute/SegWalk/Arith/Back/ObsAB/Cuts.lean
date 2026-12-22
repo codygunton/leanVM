@@ -107,7 +107,7 @@ def keepR : List (Reg64 × Sym) := [(.r12, .var 12), (.rbp, .var 7)]
 def E1 : Cut2 := mk 6275 [] ((.r10, .ptr 1 0) :: keepR)
 
 /-- 6287 (`.LBB520_827`): `aa` outside the first own range. -/
-def E2 : Cut2 := mk 6287 [] ((.r10, .ptr 1 0) :: keepR)
+def E2 : Cut2 := mk 6287 [] ((.r10, .ptr 1 0) :: keepR) (ret := 6299)
 
 /-- `a`'s first own range, its page in range (6280): RAX the page, RCX the page table (ghost 70),
 the slot (region 2). -/
@@ -131,7 +131,7 @@ def PA2 : Cut2 :=
 def OA : Cut2 := mk 6299 cellR ((.rax, .ptr 2 0) :: (.rbx, .var 65) :: keepR) eW [] [] [2]
 
 /-- `.LBB520_1135`: RAX the cell (region 2), BL whether `a` is not own. -/
-def CA : Cut2 := mk 6974 cellR ((.rax, .ptr 2 0) :: (.rbx, .var 65) :: keepR) eW [] [] [2]
+def CA : Cut2 := mk 6974 cellR ((.rax, .ptr 2 0) :: (.rbx, .var 65) :: keepR) eW [] [] [2] 7211
 
 /-- `.LBB520_1186`, the event `Unwritten(aa)`'s push, the room there: RBX the length, R14D `a`'s
 state. -/
@@ -143,7 +143,7 @@ def GA : Cut2 :=
     keepR) eW [(evA 69 66, 2, 0)] [] [2]
 
 /-- `.LBB520_1244`, `a` observed: RAX its state's code (ghost 64), in AL. -/
-def J : Cut2 := mk 7620 [] ((.r10, .ptr 1 0) :: (.rax, .var 64) :: keepR)
+def J : Cut2 := mk 7620 [] ((.r10, .ptr 1 0) :: (.rax, .var 64) :: keepR) (ret := 7657)
 
 /-! ## `observe(ab)` -/
 
@@ -164,7 +164,7 @@ def PB2 : Cut2 :=
 
 def OB : Cut2 := mk 7657 cellR ((.rax, .ptr 2 0) :: (.rbx, .var 65) :: keepR) eWJ [] [] [2]
 
-def CB : Cut2 := mk 7667 cellR ((.rax, .ptr 2 0) :: (.rbx, .var 65) :: keepR) eWJ [] [] [2]
+def CB : Cut2 := mk 7667 cellR ((.rax, .ptr 2 0) :: (.rbx, .var 65) :: keepR) eWJ [] [] [2] 7695
 
 def GB0 : Cut2 := mk 7695 [] ((.rbx, .var 66) :: keepR) eWJ
 
