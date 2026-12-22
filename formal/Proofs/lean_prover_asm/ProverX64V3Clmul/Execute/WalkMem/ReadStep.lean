@@ -259,6 +259,7 @@ theorem On.read_step (hpl : Placed ExecuteMem.code k) (hgo : ReadsGrowOneSpec c.
   unfold readLeafB at hb
   obtain ⟨i, hs⟩ := hat lf hlf
   · rw [hs] at hb hpc1
+    dsimp only at hb
     split_ifs at hb with h1 h2 h3 h4 <;> simp only [Bool.and_eq_true, decide_eq_true_eq] at hb
     · -- The page past the table: excluded.
       have hp : pageC.eval env = true := mem_of_allOf hc1 hb
