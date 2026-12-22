@@ -160,4 +160,173 @@ theorem cal_walk {g : Nat → BitVec 64} {st st1 : MachineState}
 
 end
 
+@[expose] public section
+
+/-- The tags' new block (ghost `33`), `2 n` bytes. -/
+abbrev tblk (g : Nat → BitVec 64) (t : Index) : Region := (g 33, 2 * t.slots.size)
+
+/-- After `calloc` with a block: both new blocks tracked, the slots zero, the tags zero, the slots'
+header new, the tags' header old. -/
+structure CI [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t : Index)
+    (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop where
+  gc : GC rt S σ hc t m0 (LS σ [] [nblk g t, tblk g t])
+    (tblk g t :: nblk g t :: hc.blocks t.slots.size) d
+  zero : ∀ i < 2 * t.slots.size, SlotAt d.dmem (g 29 + BitVec.ofNat 64 (16 * i)) (0, 0)
+  tags : BytesAt d.dmem (g 33) (List.replicate (2 * t.slots.size) 0)
+  hdr : VecHdrAt d.dmem (aOf m0) ⟨BitVec.ofNat 64 (2 * t.slots.size), g 29⟩ (2 * t.slots.size)
+  otags : VecHdrAt d.dmem (aOf m0 + 24#64) ⟨BitVec.ofNat 64 t.slots.size, hc.tags⟩ t.slots.size
+
+/-- At `78`, after `calloc(2 n, 1)`: the tags' block in ghost `33` (maybe null), the old slots in
+ghost `34`, their capacity in ghost `37`. -/
+def PC [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t : Index)
+    (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  g 21 = BitVec.ofNat 64 t.slots.size ∧ t.slots.size < 2 ^ 58 ∧ d.df = false ∧ g 34 = hc.slots ∧
+    g 37 = BitVec.ofNat 64 t.slots.size ∧ g 29 ≠ 0 ∧ (g 33 ≠ 0 → CI rt S σ hc t m0 g d)
+
+end
+
+public section
+
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {hc : IndexHdr} {t : Index}
+  {m0 : MachineData} {k : Nat}
+
+/-- **`calloc(2 n, 1)`**: from the remainder loop's last step, the machine reaches `78` (`PC`). -/
+theorem cal_edge (hcal : CallocSpec rt S) {g : Nat → BitVec 64} {st st1 : MachineState}
+    (hA : At2 k m0 80 (OG S σ m0 hc t) (HG S σ m0 hc t) l14C (P14 rt S σ hc t m0) g st)
+    (h1 : (g 40).toNat = 1) (hm : Match (l14C.envAt k g st.data) w14.S1 st1.data)
+    (hpc : Stop.Ok (l14C.envAt k g st.data) k st1 (.call "calloc" 78)) :
+    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', At2 k m0 80 (OG S σ m0 hc t) (HG S σ m0 hc t) cC
+      (PC rt S σ hc t m0) g' st2) st1 := by
+  obtain ⟨gc1, hz1, hdr1, hot1⟩ := cal_walk hA h1 hm
+  obtain ⟨σc, ha⟩ := gc1.at
+  obtain ⟨j, z, h31, -, heq⟩ := hA.p
+  have hB := base5_ghosts hA rfl rfl
+  have hN := two_le_size z.gc.pre.2.2.2.1
+  have h58 := z.n58
+  obtain ⟨hnw, -, -⟩ := nblk_apart z.gc
+  have hb5 : (l14C.envAt k g st.data).regions[5]? =
+      some (g 29 + BitVec.ofNat 64 (16 * j), 32) := by rw [← h31]; rfl
+  have hr0 : (l14C.envAt k g st.data).regions[0]? = some (rspOf m0 - 80#64, 88) := by
+    rw [← hB.f]; rfl
+  have hb1 : (l14C.envAt k g st.data).base 1 = aOf m0 := by
+    rw [← hB.a]; rfl
+  have hv : (l14C.envAt k g st.data).vars 21 = BitVec.ofNat 64 t.slots.size := z.n
+  have hr1 : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 insertFrame := by
+    show st1.data.regs.get64 .rsp = _
+    rw [hm.regs .rsp _ w14_S1_rsp]
+    show (l14C.envAt k g st.data).base 0 + BitVec.ofInt 64 0 = _
+    rw [Env.base_eq hr0, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+  have hrdi : (reg st1.data .rdi).toNat = 2 * t.slots.size := by
+    show (st1.data.regs.get64 .rdi).toNat = _
+    rw [hm.regs .rdi _ w14_S1_args.1, ev_n2 hv, BitVec.toNat_ofNat]
+    simp only [Width.bits]
+    omega
+  have hrsi : (reg st1.data .rsi).toNat = 1 := by
+    show (st1.data.regs.get64 .rsi).toNat = _
+    rw [hm.regs .rsi _ w14_S1_args.2]
+    rfl
+  have hpre1 := gc_pre gc1 ha hr1
+  have h5 : ∀ b n, (l14C.envAt k g st.data).regions[5]? = some (b, n) → ∀ i < n,
+      InRegions (nblk g t :: hc.blocks t.slots.size) (b + BitVec.ofNat 64 i) := fun b n hb i hi ↦ by
+    rw [hb5, Option.some.injEq, Prod.mk.injEq] at hb
+    obtain ⟨rfl, rfl⟩ := hb
+    exact inRegions_of_win (List.mem_cons_self ..) hnw (o := 16 * j) (w := 32) (by omega)
+      (inRange_off0 hi)
+  obtain ⟨-, l16, -, -, -⟩ := idx_loads hb1 z.idx
+  have l8 := (idx_loads hb1 z.idx).1
+  have l0 : (l14C.envAt k g st.data).load 1 0 8 = BitVec.ofNat 64 t.slots.size := by
+    have h := z.idx.1.1
+    rw [← hb1, show (l14C.envAt k g st.data).base 1 =
+      (l14C.envAt k g st.data).base 1 + BitVec.ofNat 64 0 from (BitVec.add_zero _).symm] at h
+    rw [load_of_wordAt h, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  refine Eventually.mono (At2.call hA hm hpc (hcal σc) ⟨hpre1, hm.df.trans z.gc.df⟩ rfl (σ := σC)
+    (res := [(.rax, 33)]) (resM := []) (p := 5) (lim := limCal) (clim := []) (cp := [])
+    (H' := HG S σ m0 hc t) (P' := PC rt S σ hc t m0)
+    (Rc := fun a ↦ σc.own a ∨ scratch st1.data S a ∨ False ∨ (st1.data.dmem.get? a).isNone)
+    ok_w14_C fun st2 ⟨hcp, hdf2⟩ ↦ ?_) fun _ h ↦ ⟨_, h⟩
+  obtain ⟨σ', hal, hzr⟩ := hcp
+  rw [hrdi, hrsi, Nat.mul_one] at hal hzr
+  obtain ⟨hpost, hcase⟩ := hal
+  refine ⟨gc_eff rfl (by decide) hB h5 gc1 ha hr1 hpost (fun _ h ↦ h.elim) (fun _ _ _ _ _ _ h ↦ h),
+    (fun c hcp ↦ by cases hcp), fresh2_none (Nat.le_of_eq rfl), (fun q hq ↦ by cases hq),
+    (fun q hq ↦ by cases hq), fun a h ↦ ?_, ?_⟩
+  · rcases h with ⟨pr, hpr, hrest⟩ | h
+    · have e : l14C.dirty ++ limCal ++ [] = (dirty2 ++ [(0, 0, 80), (1, 0, 24)]) ++ [(5, 0, 32)] :=
+        rfl
+      rw [e, List.mem_append, List.mem_singleton] at hpr
+      rcases hpr with hpr | rfl
+      · exact .inl (covered_all (ex := exOf [(.rax, 33)] []) (gC_gok _ _ _ _ _) cov_14C
+          ⟨pr, hpr, hrest⟩)
+      · exact .inr (.inl (win_hg z.gc (List.mem_cons_self ..) (o := 16 * j) (w := 32) (by omega)
+          hb5 (lim := [(5, 0, 32)]) (by decide) (by decide) ⟨_, List.mem_singleton_self _, hrest⟩))
+    · exact .inr (.inl h)
+  · -- `PC` after the call.
+    refine ⟨z.n, h58, hdf2, l8, l0, z.blk, fun hne ↦ ?_⟩
+    have hg33 : NativeRustcX64.Sym.Cfg.gC σC [(.rax, 33)] [] (l14C.envAt k g st.data) st2.data 33 =
+        reg st2.data .rax := rfl
+    rw [hg33] at hne
+    rcases hcase with ⟨h0, -⟩ | ⟨-, hhd, -, hlive⟩
+    · exact absurd h0 hne
+    obtain ⟨hbm, hbw, hbs⟩ := hhd
+    have hmi : ∀ q, InRange (reg st2.data .rax) (2 * t.slots.size) q →
+        reg st2.data .rax + BitVec.ofNat 64 (q - reg st2.data .rax).toNat = q := fun q _ ↦ by
+      rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm]
+      exact BitVec.sub_add_cancel q _
+    have hb : ∀ i < 2 * t.slots.size, σc.own (reg st2.data .rax + BitVec.ofNat 64 i) ∨
+        (st1.data.dmem.get? (reg st2.data .rax + BitVec.ofNat 64 i)).isNone := fun i hi ↦ by
+      rcases (hbs i hi).1 with h | h | h
+      · exact .inl h
+      · exact .inr h
+      · exact h.elim
+    have hkeep : ∀ q, InRange (aOf m0) indexBytes q ∨
+        InRegions (nblk g t :: hc.blocks t.slots.size) q → st2.data.dmem.get? q = st1.data.dmem.get? q :=
+      fun q hq ↦ gc_keep gc1 ha hr1 hpost hq id
+    have hIB : indexBytes = 56 := rfl
+    have G := z.gc.geo
+    refine ⟨gc_after gc1 ha hr1 hpost hdf2 (fun _ h ↦ h.elim) (fun x ↦ ?_) ?_
+        (gc_no_after gc1 ha hpost fun _ _ h ↦ h) (fun q hq ↦ ?_) ?_
+        (List.mem_cons_of_mem _ (List.mem_cons_self ..)) (fun _ _ h ↦ h),
+      fun i hi ↦ SlotAt.of_agree (hz1 i hi) fun jj hjj ↦ hkeep _ (.inr ⟨_, List.mem_cons_self ..,
+        inRange_off (by omega) (by omega)⟩),
+      hzr.2, ?_, ?_⟩
+    · -- The live blocks: the tags' new block and the others.
+      rw [hlive, List.mem_cons, ha.q x]
+      simp only [List.mem_cons, List.not_mem_nil, or_false, not_false_eq_true, and_true]
+      tauto
+    · intro x hx
+      rcases List.mem_cons.mp hx with rfl | hx
+      · exact ⟨by rw [hlive]; exact List.mem_cons_self .., hbm, hbw⟩
+      · exact ⟨by rw [hlive]; exact List.mem_cons_of_mem _ (ha.live x hx).1,
+          (ha.live x hx).2.1.of_kept hpost.1.2, (ha.live x hx).2.2⟩
+    · obtain ⟨x, hx, hq⟩ := hq
+      rcases List.mem_cons.mp hx with rfl | hx
+      · have := (hbs _ hq).1
+        rw [hmi q hq] at this
+        rcases this with h | h | h
+        · rcases ha.f.2.2.2.2.1 q h with h' | h' | h' | h'
+          · exact .inl h'
+          · exact .inr (.inl h')
+          · exact absurd h (ha.no q ⟨_, List.mem_singleton_self _, h'⟩)
+          · exact .inr (.inr h')
+        · exact .inr (.inl (isNone_of_kept ha.f.1 h))
+        · exact h.elim
+      · exact gc1.src q ⟨x, hx, hq⟩
+    · refine gc_handed gc1 ha (by omega) hbw (fun r hr ↦ ?_) hb
+      simp only [IndexHdr.blocks, List.mem_cons, List.not_mem_nil, or_false] at hr
+      rcases hr with rfl | rfl | rfl <;> dsimp only <;> omega
+    · obtain ⟨a0, a8, a16, hle⟩ := hdr1
+      refine ⟨a0.of_agree fun i hi ↦ hkeep _ (.inl (inRange_off0 (by omega))),
+        a8.of_agree fun i hi ↦ hkeep _ (.inl (inRange_off (by omega) (by omega))),
+        a16.of_agree fun i hi ↦ hkeep _ (.inl (inRange_off (by omega) (by omega))), hle⟩
+    · obtain ⟨a0, a8, a16, hle⟩ := hot1
+      refine ⟨a0.of_agree fun i hi ↦ hkeep _ (.inl ?_),
+        a8.of_agree fun i hi ↦ hkeep _ (.inl ?_), a16.of_agree fun i hi ↦ hkeep _ (.inl ?_), hle⟩
+      · exact inRange_off (by omega) (by omega)
+      · rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+        exact inRange_off (by omega) (by omega)
+      · rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+        exact inRange_off (by omega) (by omega)
+
+end
+
 end ProverX64V3Clmul.Hints.Insert

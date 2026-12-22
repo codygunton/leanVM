@@ -121,6 +121,84 @@ theorem gc_eff {c B : Cut2} {g g' : Nat → BitVec 64} {d0 d1 d2 : MachineData} 
       · exact hg h
       · exact not_isNone_of_isSome (mapped_at (ha.live x hx).2.1 hq) h
 
+/-- **The `Index` after a call** whose gifts miss it: not the runtime's. -/
+theorem gc_no_after {d1 d2 : MachineData} {Gc : BitVec 64 → Prop}
+    (gc : GC rt S σ hc t m0 Q bs d1) (ha : At rt S σ hc t m0 Q bs σc d1)
+    (hpost : RtPost rt S σc σ' Gc d1 d2)
+    (hGi : ∀ q, InRange (aOf m0) indexBytes q → ¬ Gc q) : NotOwned σ' [(aOf m0, indexBytes)] := by
+  rintro q ⟨r, hr, hq⟩ ho
+  rw [List.mem_singleton] at hr
+  subst hr
+  rcases hpost.2.2.2.2.1 q ho with h | h | h
+  · exact ha.no q ⟨_, List.mem_singleton_self _, hq⟩ h
+  · exact not_isNone_of_isSome (mapped_at (gc.pre.2.2.2.2.1.2.1.of_kept ha.f.1) hq) h
+  · exact hGi q hq h
+
+/-- **Blocks live after a call** that keeps them live. -/
+theorem gc_live_after {d1 d2 : MachineData} {Gc : BitVec 64 → Prop}
+    (ha : At rt S σ hc t m0 Q bs σc d1) (hpost : RtPost rt S σc σ' Gc d1 d2) {bs' : List Region}
+    (hsub : ∀ b ∈ bs', b ∈ bs) (hl : ∀ b ∈ bs', b ∈ σ'.live) : BlocksLive σ' d2.dmem bs' :=
+  fun b hb ↦ ⟨hl b hb, (ha.live b (hsub b hb)).2.1.of_kept hpost.1.2, (ha.live b (hsub b hb)).2.2⟩
+
+/-- **A handed-out block is apart** from the entry's stack, the `Index` and the tracked blocks. -/
+theorem gc_handed {d1 : MachineData} (gc : GC rt S σ hc t m0 Q bs d1)
+    (ha : At rt S σ hc t m0 Q bs σc d1) {b : BitVec 64} {N : Nat} (hN : 0 < N) (hnw : NoWrap b N)
+    (hpos : ∀ r ∈ bs, 0 < r.2)
+    (hb : ∀ i < N, σc.own (b + BitVec.ofNat 64 i) ∨ (d1.dmem.get? (b + BitVec.ofNat 64 i)).isNone) :
+    Disjoint (stackRegion m0 (S + insertFrame) :: (aOf m0, indexBytes) :: (b, N) :: bs) := by
+  have hrt := gc.pre.1
+  have hnew : ∀ r ∈ stackRegion m0 (S + insertFrame) :: (aOf m0, indexBytes) :: bs,
+      Apart b N r.1 r.2 := by
+    intro r hr
+    rcases List.mem_cons.mp hr with rfl | hr
+    · refine handed_apart hN (by unfold stackRegion; omega) hb fun i hi ↦ ?_
+      have hsr : scratchRet m0 (S + insertFrame)
+          ((stackRegion m0 (S + insertFrame)).1 + BitVec.ofNat 64 i) := inRange_off0 hi
+      exact ⟨ha.f.1 _ (mapped_at hrt.1.2.2 hsr), gc.stk_not_own ha.f hsr⟩
+    rcases List.mem_cons.mp hr with rfl | hr
+    · exact handed_apart hN (show 0 < 56 by decide) hb fun i hi ↦
+        ⟨ha.f.1 _ (gc.pre.2.2.2.2.1.2.1 i hi), ha.no _ ⟨_, List.mem_singleton_self _, inRange_off0 hi⟩⟩
+    · exact handed_apart hN (hpos r hr) hb fun i hi ↦ ⟨(ha.live r hr).2.1 i hi,
+        not_own_of_live ha.f.2.2.1 (ha.live r hr).1 (inRange_off0 hi)⟩
+  exact disjoint_perm (List.perm_middle (l₁ := [stackRegion m0 (S + insertFrame),
+    (aOf m0, indexBytes)])).symm (disjoint_cons gc.apart hnw hnew)
+
+/-- **Memory a call keeps**: the `Index` and the tracked blocks, but its gifts. -/
+theorem gc_keep {d1 d2 : MachineData} {Gc : BitVec 64 → Prop}
+    (gc : GC rt S σ hc t m0 Q bs d1) (ha : At rt S σ hc t m0 Q bs σc d1)
+    (hr : rspOf d1 = rspOf m0 - BitVec.ofNat 64 insertFrame)
+    (hpost : RtPost rt S σc σ' Gc d1 d2) {q : BitVec 64}
+    (hq : InRange (aOf m0) indexBytes q ∨ InRegions bs q) (hg : ¬ Gc q) :
+    d2.dmem.get? q = d1.dmem.get? q := by
+  have hns : ¬ scratch d1 S q := fun hs ↦ by
+    have := gc.stk_apart (callee_scratch hr gc.pre.1.1.1 gc.pre.1.1.2.1 hs).2
+    rcases hq with hq | hq
+    · exact this.1 hq
+    · exact this.2 hq
+  rcases hq with hq | ⟨r, hr', hq⟩
+  · exact post_keeps hpost (mapped_at (gc.pre.2.2.2.2.1.2.1.of_kept ha.f.1) hq)
+      (ha.no q ⟨_, List.mem_singleton_self _, hq⟩) hns hg
+  · exact post_keeps hpost (mapped_at (ha.live r hr').2.1 hq)
+      (not_own_of_live ha.f.2.2.1 (ha.live r hr').1 hq) hns hg
+
+/-- **The growth's context after a call**: the old slots kept (live, not given). -/
+theorem gc_after {d1 d2 : MachineData} {Gc : BitVec 64 → Prop} {Q' : RtState → Prop}
+    {bs' : List Region} (gc : GC rt S σ hc t m0 Q bs d1) (ha : At rt S σ hc t m0 Q bs σc d1)
+    (hr : rspOf d1 = rspOf m0 - BitVec.ofNat 64 insertFrame)
+    (hpost : RtPost rt S σc σ' Gc d1 d2) (hdf : d2.df = false)
+    (hG : ∀ p, Gc p → σ.own p ∨ (m0.dmem.get? p).isNone ∨ GI m0 (hc.blocks t.slots.size) p)
+    (hQ : Q' σ') (hbl : BlocksLive σ' d2.dmem bs') (hno : NotOwned σ' [(aOf m0, indexBytes)])
+    (hsrc : ∀ p, InRegions bs' p → σ.own p ∨ Unm m0 p ∨ InRegions (hc.blocks t.slots.size) p)
+    (hap : Disjoint (stackRegion m0 (S + insertFrame) :: (aOf m0, indexBytes) :: bs'))
+    (hsl : (hc.slots, 16 * t.slots.size) ∈ bs)
+    (hGs : ∀ q, InRange hc.slots (16 * t.slots.size) q → ¬ Gc q) :
+    GC rt S σ hc t m0 Q' bs' d2 :=
+  ⟨gc.pre, gc.grow, hdf, ⟨σ', hQ, Frame.after_call ha.f hr gc.pre.1.1.1 hpost hG, hbl, hno⟩, hsrc,
+    hap, slots_of_agree gc.oldS fun q hq ↦ post_keeps hpost (mapped_at (ha.live _ hsl).2.1 hq)
+      (not_own_of_live ha.f.2.2.1 (ha.live _ hsl).1 hq)
+      (fun hs ↦ (gc.stk_apart (callee_scratch hr gc.pre.1.1.1 gc.pre.1.1.2.1 hs).2).2 ⟨_, hsl, hq⟩)
+      (hGs q hq)⟩
+
 end
 
 end ProverX64V3Clmul.Hints.Insert
