@@ -67,7 +67,7 @@ theorem found_post (H : HeapPre rt S σ0 pp pg x h t tb m0) {d : DataMem} (P : P
   dsimp only [HeapPost]
   rw [hlog]
   refine ⟨σ0, h, tb, kk, rfl, F.w0, F.w4, ⟨F.df, ?_, H.heap.2.2.2.1, ?_, ?_, .inl rfl, ?_,
-    fun l hl r hr ↦ H.lookups l hl r (List.mem_cons_of_mem _ hr)⟩, ?_, fun _ ↦ rfl,
+    fun r hr ↦ H.lookups r (List.mem_cons_of_mem _ hr)⟩, ?_, fun _ ↦ rfl,
     fun p hp ↦ .inl hp⟩
   · refine ProverX64V3Clmul.Hints.IndexNewProof.rtPost_of_frame F.saved
       (F2.mono (fun _ h ↦ h) fun _ h ↦ h.elim) fun p hp ↦ ?_

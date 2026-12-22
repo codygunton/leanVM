@@ -184,7 +184,7 @@ structure SegHeld [Kraken.Labels] (σ : RtState) (d : DataMem) (sa : BitVec 64) 
   notOwned : NotOwned σ (segRegions sa ga pgt n pg h gh s.mem.g)
   got : ∀ r ∈ segRegions sa ga pgt n pg h gh s.mem.g, GotApart r.1 r.2
   offTable : OffTable tb (segRegions sa ga pgt n pg h gh s.mem.g)
-  lookups : LookupsOff (segRegions sa ga pgt n pg h gh s.mem.g)
+  lookups : ∀ l ∈ lookupLabels, ∀ r ∈ segRegions sa ga pgt n pg h gh s.mem.g, Apart (addrOf l) 16 r.1 r.2
   empty : ∀ c ∈ emptyCtrls h, NoWrap c 16 ∧ Mapped d c 16 ∧ NotOwned σ [(c, 16)] ∧ GotApart c 16 ∧
     (∀ r ∈ segRegions sa ga pgt n pg h gh s.mem.g, Apart c 16 r.1 r.2) ∧ OffTable tb [(c, 16)] ∧
     BytesAt d c (List.replicate 16 0xFF)
