@@ -67,9 +67,8 @@ def wM (k : Nat) : List Write :=
 /-- The turn's registers through the block: RBX the groups, R12 the state, R14 the slot. -/
 def rM (k : Nat) : List (Reg64 × Sym) := [(.rbx, nq), (.r12, tp k), (.r14, sl k)]
 
-/-- After `__rust_alloc` of the block: RAX it (1111), R15 its bytes. -/
-def ba (k : Nat) : Cut2 :=
-  cutL 6394 ((.rax, v 1111) :: (.r15, .bin .mul .W64 nq (.lit 96)) :: rM k) (wM k ++ [⟨8, 128, 8, .lit 8⟩])
+/-- After `__rust_alloc` of the block: RAX it (1111). -/
+def ba (k : Nat) : Cut2 := cutL 6394 ((.rax, v 1111) :: rM k) (wM k ++ [⟨8, 128, 8, .lit 8⟩])
 
 /-- The block (or the dangling `8`), `.LBB384_735`. -/
 def bj (k : Nat) : Cut2 := cutL 6399 ((.rax, v 1111) :: rM k) (wM k)
@@ -259,8 +258,12 @@ def wP (k : Nat) : List Write := wP0 k ++ [⟨own 1, 0, 1, .lit 1⟩]
 /-- R15 the `Pool`, R14 its mutex. -/
 def rPl : List (Reg64 × Sym) := [(.r15, pool), (.r14, m536)]
 
-/-- From the lock on: the mutex at 352, the second count at 512, the poison flag at 224 (1182). -/
-def wL (k : Nat) : List Write := wP k ++ [⟨8, 352, 8, m536⟩, ⟨8, 512, 8, c2⟩, ⟨8, 224, 4, v 1182⟩]
+/-- From the lock on: the second count at 512, the poison flag at 224 (1182). (The mutex's address
+at 352 is never read back.) -/
+def wL (k : Nat) : List Write := wP k ++ [⟨8, 512, 8, c2⟩, ⟨8, 224, 4, v 1182⟩]
+
+/-- With the payload's second word (1191) saved at 352. -/
+def wL' (k : Nat) : List Write := wL k ++ [⟨8, 352, 8, v 1191⟩]
 
 /-- The dispatch's cuts after `IN_TASK` is set: after `TOPOLOGY`'s (7111) and `POOL`'s (7115)
 initializations, `TOPOLOGY` ready (`.LBB384_791`, 6781), the inline path (`.LBB384_814`, 6895);
@@ -297,9 +300,9 @@ def dCs (k : Nat) : List Cut2 :=
     cutP 6843 [(.rax, v 1189), (.rbx, c2), (.r15, pool)] (wL k) (born := [own 2]),
     cutP 7137 ([(.rbx, c2), (.r12, m544)] ++ rPl) (wL k) (born := [own 2]),
     cutP 7145 ([(.rbx, c2), (.r12, m544)] ++ rPl) (wL k) (born := [own 2]),
-    cutP 7159 ([(.rbx, c2), (.r12, v 1190)] ++ rPl) (wL k ++ [⟨8, 352, 8, v 1191⟩]) (born := [own 2]),
-    cutP 7179 ([(.rbx, c2), (.r12, v 1190)] ++ rPl) (wL k ++ [⟨8, 352, 8, v 1191⟩]) (born := [own 2]),
-    cutP 7188 ([(.rbx, c2), (.r12, v 1190)] ++ rPl) (wL k ++ [⟨8, 352, 8, v 1191⟩]) (born := [own 2]),
+    cutP 7159 ([(.rbx, c2), (.r12, v 1190)] ++ rPl) (wL' k) (born := [own 2]),
+    cutP 7179 ([(.rbx, c2), (.r12, v 1190)] ++ rPl) (wL' k) (born := [own 2]),
+    cutP 7188 ([(.rbx, c2), (.r12, v 1190)] ++ rPl) (wL' k) (born := [own 2]),
     cutP 7171 [(.rbx, c2), (.r12, v 1190), (.r14, m536), (.r15, v 1191)] (wL k) (born := [own 2]),
     cutD 6901 [(.rbx, c2), (.r15, thr)] (wP k)]
 
