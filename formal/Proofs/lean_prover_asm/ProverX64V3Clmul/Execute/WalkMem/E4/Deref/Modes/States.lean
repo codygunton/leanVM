@@ -31,9 +31,9 @@ open NativeRustcX64 NativeRustcX64.Sym
 @[expose] public section
 
 /-- A covered cell read in register `r`, before its word is spilled at `1024(%rsp)` and
-`1680(%rsp)`: region `5` its page's entry (read-only), `6` the cell. -/
+`1680(%rsp)`, R11 the `Mem`: region `5` its page's entry (read-only), `6` the cell. -/
 def sRead (r : Reg64) : SState :=
-  handlerS [8, 32] [5] [] []
+  handlerS [8, 32] [5] [(.r11, .ptr 2 0)] []
     [(entryOf (.un .trunc .W32 (.reg r)), 5, 0), (cellOf 5 (.reg r), 6, 0), (cellOf' 5 (.reg r), 6, 0)]
     [] [alignFactAt 0 1032 16, alignFactAt 0 1688 16]
 

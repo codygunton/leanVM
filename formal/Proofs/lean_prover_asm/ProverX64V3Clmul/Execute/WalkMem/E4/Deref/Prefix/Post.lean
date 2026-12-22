@@ -17,14 +17,9 @@ namespace ProverX64V3Clmul.Execute.WalkMem.E4.Deref
 
 open NativeRustcX64 ProverAsm.Runtime
 open ProverAsm.Model.Execute (maxCells asBase derefA2)
+open LeanVM.Semantics (DerefMode)
 
 @[expose] public section
-
-/-- The mode's byte in the op (`isa::DerefMode`'s discriminant). -/
-def modeByte : DerefMode → Nat
-  | .cell => 0
-  | .pc => 1
-  | .fp => 2
 
 variable [Host]
 
@@ -46,7 +41,7 @@ structure DerefSt (c : Ctx) (s : LS) (L : Nat) (m0 : MachineData) (o1 o2 o3 : Na
   r10 : reg m .r10 = BitVec.ofNat 64 (s.r.fp + o3)
   r13 : reg m .r13 = BitVec.ofNat 64 (s.r.pc + 2)
   r1 : WordAt m.dmem (c.slot 720) 8 (s.mem.read (s.r.fp + o1)).2.1
-  mode : WordAt m.dmem (c.slot 448) 1 (modeByte mode)
+  mode : WordAt m.dmem (c.slot 448) 1 (derefModeByte mode)
 
 end
 
