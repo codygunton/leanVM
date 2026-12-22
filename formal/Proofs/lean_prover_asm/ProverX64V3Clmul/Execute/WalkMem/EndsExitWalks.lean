@@ -27,6 +27,7 @@ public meta import Elf.X64.Sym.WalkCmd
 namespace ProverX64V3Clmul.Execute.WalkMem
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
+open ProverX64V3Clmul.Execute.Ends (writesWords)
 
 @[expose] public section
 
@@ -44,10 +45,6 @@ def ex2S : SState :=
 
 /-- The drop's label. -/
 abbrev dropLabel : Label := ProverX64V3Clmul.Execute.TraceRowSetRowSet.entryLabel
-
-/-- **A walk wrote the words `ws`** (region, offset, bytes, value). -/
-def writesWords (mem : List Write) (ws : List (Nat × Nat × Nat × Sym)) : Bool :=
-  ws.all fun q ↦ (List.range q.2.2.1).all fun i ↦ findWrite q.1 (q.2.1 + i) mem == some (q.2.2.2, i)
 
 /-- The `Run`'s words the write-back writes before the drop. -/
 def ex1Words : List (Nat × Nat × Nat × Sym) :=
