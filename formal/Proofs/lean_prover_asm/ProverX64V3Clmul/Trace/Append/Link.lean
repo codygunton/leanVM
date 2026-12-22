@@ -241,9 +241,8 @@ and its length `start`, its chunks' pointers, the sources, the statics, `WORKER_
 vtable's slot), among its kept bytes and, for each earlier table's dispatch, among those its resize
 keeps or in a block it keeps live (not the table's own: its chunks' header is in neither), apart from
 what the earlier tables write (`TG.Wr`), from `IN_TASK`, from the pool and from the runtime's GOT
-slots; each table's `Rows` (its chunks' `Vec` and length) in no live block, not wrapping around; each
-table's chunks pairwise different; the workers' scratches (`Scratches`); each table's rows after the
-append below `2^62` (`rows`). -/
+slots; each table's `Rows` (its chunks' `Vec` and length) in no live block, not wrapping around; the
+workers' scratches (`Scratches`); each table's rows after the append below `2^62` (`rows`). -/
 structure AppendPre (rt : Runtime) (S Sw Sd : Nat) (A : AGhost) (m0 : MachineData) : Prop where
   pro : ProHyp rt S A.σ0 A.F A.sf A.Q0 (A.g .xor).start (A.Kd .xor) (A.Zd .xor) (A.Bd .xor) m0
   thyp : ∀ tb, THyp tb.H S m0 A.F (A.Kd tb) (A.Zd tb) (A.Bd tb) (A.g tb).Q (A.g tb).start
@@ -276,7 +275,6 @@ structure AppendPre (rt : Runtime) (S Sw Sd : Nat) (A : AGhost) (m0 : MachineDat
   gotFP : ∀ tb q, (A.g tb).FP q → GotApart q 1
   zRows : ∀ tb q, InRange (A.sf + BitVec.ofNat 64 tb.H) 32 q → (A.g tb).Z q
   sfNw : ∀ tb : Tbl, A.sf.toNat + tb.H + 32 ≤ 2 ^ 64
-  chunkInj : ∀ tb c c', c < (A.g tb).c0 → c' < (A.g tb).c0 → c ≠ c' → (A.g tb).cp0 c ≠ (A.g tb).cp0 c'
   scratch : 2 ≤ A.T → TlsScratch A.σ0 A.T A.tbs A.off A.lines0 m0.dmem ∧
     ∀ i < A.T, ∀ q, InScratch (scratchCell (A.tbs i) A.off) (A.lines0 i) q → LineOff S 0 A m0 q
   rows : ∀ tb, (A.g tb).start + (A.g tb).Q.rowsBefore (A.g tb).Q.P 0 < 2 ^ 62
@@ -321,7 +319,7 @@ table's `Rows`, the frame `A.F`, the `RowSet` `A.sf`, `IN_TASK` at `A.it`; the l
 the bytes the step writes but `IN_TASK` and those it frees off the saved registers' words, none of the
 later tables' footprints nor the pool's memory, in no worker's scratch; the bytes it writes ones the
 run may write (`AppMay`), those it
-frees blocks the run handed out (`AGhost.Fresh`). -/
+frees bytes the runtime may have handed out (`AGhost.FreshN`). -/
 def BJoin (tb : Tbl) (K0 : Nat) (rt : Runtime) (S : Nat) (A : AGhost) (m0 : MachineData)
     (st : MachineState) : Prop :=
   st.pc = Host.addrOf (K0 + tb.jOff) ∧ ∃ σ X, X.H = tb.H ∧ X.F = A.F ∧ X.sf = A.sf ∧ X.tls = A.it ∧
@@ -330,7 +328,7 @@ def BJoin (tb : Tbl) (K0 : Nat) (rt : Runtime) (S : Nat) (A : AGhost) (m0 : Mach
       ((∀ t, tb.idx < t.idx → ¬ (A.g t).FP q) ∧ (2 ≤ A.T → ¬ PoolMem A.p A.wp A.T m0.dmem q)) ∧
       (2 ≤ A.T → ∀ lines, TlsScratch σ A.T A.tbs A.off lines st.data.dmem → ∀ i < A.T,
         ¬ InScratch (scratchCell (A.tbs i) A.off) (lines i) q)) ∧
-    (∀ q, X.W q → AppMay S A m0 q) ∧ ∀ q, X.Freed q → A.Fresh m0 q
+    (∀ q, X.W q → AppMay S A m0 q) ∧ ∀ q, X.Freed q → A.FreshN (tb.idx + 1) m0 q
 
 /-- **At a table's dispatch's entry** (`TEntry`, the runtime at `σL`), with `TableDispatch`'s
 hypotheses about the entry `g.m0`. -/

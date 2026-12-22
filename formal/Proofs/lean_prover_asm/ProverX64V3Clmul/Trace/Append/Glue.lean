@@ -62,6 +62,7 @@ structure RTab [Kraken.Labels] (tb : Tbl) (m0 : MachineData) (Kr Z : BitVec 64 �
   cap63 : 24 * hc0.cap.toNat < 2 ^ 63
   ptrs : ∀ c < c0, WordAt m0.dmem (centry hc0.ptr c + 8#64) 8 (cp0 c).toNat
   chunkNe : ∀ c < c0, (cp0 c, tb.tab.cb) ≠ (hc0.ptr, 24 * hc0.cap.toNat)
+  chunkInj : ∀ c c', c < c0 → c' < c0 → c ≠ c' → cp0 c ≠ cp0 c'
   c0le : c0 ≤ chunksOf start
   gotHdr : GotApart hb 24
   hdrNw : NoWrap hb 24
@@ -144,7 +145,7 @@ theorem tend_rstart (tb : Tbl) {k k' : Nat} (hp : Placed tb.tseg k) (hps : Place
       fun q hq ↦ ?_, fun q hq ↦ hkeep q (ht.zKr q hq), hl.kept⟩, ⟨?_, ?_⟩, ?_, ht.c0cap, ht.cap63,
       fun b hb ↦ ⟨hl.bLive b (ht.bBuf b hb), (hlm b (hl.bLive b (ht.bBuf b hb))).1,
         (hlm b (hl.bLive b (ht.bBuf b hb))).2.1⟩, fun c hc ↦ ?_,
-      fun c hc ↦ hl.bLive _ (ht.bChunks c hc), ht.chunkNe⟩, ?_⟩
+      fun c hc ↦ hl.bLive _ (ht.bChunks c hc), ht.chunkNe, ht.chunkInj⟩, ?_⟩
   · obtain ⟨h1, h2, h3, h4⟩ := hkeep q (ht.zHdr q hq)
     exact ⟨show (st.data.dmem.get? q).isSome by rw [h1]; exact h2, h3, h4⟩
   · have := hkw (a := X.hb + BitVec.ofNat 64 0) (hhdr (o := 0) (by omega))
@@ -319,13 +320,6 @@ structure JobSrc [Kraken.Labels] (tb : Tbl) (m0 : MachineData) (B : List (BitVec
   vecB : ∀ p < Q.P, ∀ c < Q.nc p, ∃ b ∈ B, InBlock b (Q.vec p c + 8#64) 16 ∧ OtherBlk tb hc0 c0 cp0 b
   srcB : ∀ p < Q.P, ∀ c < Q.nc p, ∃ b ∈ B, InBlock b (src p c) (tb.kind.size * Q.cl p c) ∧ OtherBlk tb hc0 c0 cp0 b
   offsB : ∀ p < Q.P, ∀ c < Q.nc p, ∃ b ∈ B, InBlock b (Q.op p) (4 * Q.ol p) ∧ OtherBlk tb hc0 c0 cp0 b
-
-/-- Two live blocks, distinct, share no byte. -/
-theorem inRange_live_apart {σ : RtState} {d : DataMem} (h : LiveApart σ d) {b b' : BitVec 64 × Nat}
-    (hb : b ∈ σ.live) (hb' : b' ∈ σ.live) (hne : b ≠ b') {q : BitVec 64} (hq : InRange b.1 b.2 q) :
-    ¬ InRange b'.1 b'.2 q :=
-  not_inRange_of_apart (@List.Pairwise.forall _ _ _ ⟨fun _ _ h ↦ Or.symm h⟩ h.2.1 _ hb' _ hb (Ne.symm hne))
-    (h.2.2 b' hb').2.1 (h.2.2 b hb).2.1 hq
 
 theorem inBlock_inRange {b : BitVec 64 × Nat} {a q : BitVec 64} {n : Nat} (h : InBlock b a n)
     (hw : NoWrap b.1 b.2) (hq : InRange a n q) : InRange b.1 b.2 q := by
@@ -772,7 +766,7 @@ theorem AState.ofTls [Kraken.Labels] {rt : Runtime} {S : Nat} {m0 : MachineData}
     {j len : Nat} {d : DataMem} {v : BitVec 64} (h : AState rt S m0 K (X.withTls v) σ hc cp j len d) :
     AState rt S m0 K X σ hc cp j len d :=
   ⟨h.rs, h.frame, h.vec, h.len, h.capC, h.jle, h.cap63, h.live, h.old, h.ptrs, h.fresh, h.chunks,
-    h.fixed, h.new, h.blk, h.ownR, h.growR, h.same⟩
+    h.fixed, h.new, h.blk, h.ownR, h.growR, h.same, h.sep⟩
 
 /-- The table's resize and copy segments, placed. -/
 theorem Tbl.tab_at [Host] (tb : Tbl) {K : Nat} (hp : Placed code K) : ∃ k k1 k2 k3, tb.tab.At k k1 k2 k3 := by
@@ -806,6 +800,9 @@ structure DState (tb : Tbl) (rt : Runtime) (S : Nat) (m0 : MachineData) (σL : R
   le : Q.idx Q.P 0 ≤ hv.cap.toNat
   dstF : ∀ q, InRange dp (8 * chunksOf (start + Q.rowsBefore Q.P 0)) q →
     σT.own q ∨ (m0.dmem.get? q).isNone ∨ InRegions (hc0.block 24) q
+  dstOk : ∀ q, InRange dp (8 * chunksOf (start + Q.rowsBefore Q.P 0)) q → ¬ InRegions (hc.block 24) q ∧
+    ¬ (InLive σT q ∧ ¬ InRegions (hc0.block 24) q)
+  dstLive : chunksOf (start + Q.rowsBefore Q.P 0) ≠ 0 → (dp, 8 * chunksOf (start + Q.rowsBefore Q.P 0)) ∈ σ.live
 
 /-- **Where table `tb`'s dispatch ends**, from the entry `m0`: `drain`'s call (`PCall`), the pool
 between two dispatches at the publication's entry (`PoolAt`), `KECCAK`'s R13 `CLOSED`, the job's
@@ -818,7 +815,7 @@ def DEnd (tb : Tbl) (K0 : Nat) (rt : Runtime) (S Sw Sd : Nat) (m0 : MachineData)
     (c0 : Nat) (cp0 : Nat → BitVec 64) (hc0 : VecHdr) (src : Nat → Nat → BitVec 64)
     (bytes : Nat → Nat → UInt8) (cell : BitVec 64) (T w0 : Nat) (st : MachineState) : Prop :=
   (∃ σT hv dT σ hc cp dp p wp dC, PCall tb (K0 + tb.pOff) Sd rt σ F tls cell (Q.idx Q.P 0)
-      (chunksOf (start + Q.rowsBefore Q.P 0)) dp p wp T w0 Sw dC st ∧ PoolAt p wp T dC ∧
+      (chunksOf (start + Q.rowsBefore Q.P 0)) dp p wp T w0 Sw dC st ∧ 2 ≤ T ∧ PoolAt p wp T dC ∧
     (tb = .kec → reg st.data .r13 = BitVec.ofNat 64 closedBit) ∧
     AppendInv tb.kind (tblLayout F Q start hv.ptr dp (chunksOf (start + Q.rowsBefore Q.P 0)) cp src bytes)
       st.data.dmem ∧
@@ -882,20 +879,22 @@ theorem table_dispatch (tb : Tbl) (htb : tb ≠ .xor) {K0 : Nat} (hcode : Placed
         C C st3.data.dmem →
       DstAt tb σ dp C cp st3.data.dmem →
       (∀ q, InRange dp (8 * C) q → σT.own q ∨ (m0.dmem.get? q).isNone ∨ InRegions (hc0.block 24) q) →
+      (∀ q, InRange dp (8 * C) q → ¬ InRegions (hc.block 24) q ∧
+        ¬ (InLive σT q ∧ ¬ InRegions (hc0.block 24) q)) → (C ≠ 0 → (dp, 8 * C) ∈ σ.live) →
       PStart tb (K0 + tb.pOff) F tls (Q.idx Q.P 0) C dp st3.data.dmem st3 →
       Eventually (step1 Host.exe)
         (DEnd tb K0 rt S Sw Sd m0 σL st.data.dmem F K Z Kr B Q start tls sf c0 cp0 hc0 src bytes cell T w0) st3 := by
-    intro st3 σ hc cp dp hs hd hdF hst
+    intro st3 σ hc cp dp hs hd hdF hdO hdL hst
     have ht3 : TasksAt F hv (Q.idx Q.P 0) st3.data.dmem :=
       ⟨hs.word hy.frame (by omega) hfr.cap, hs.word hy.frame (by omega) hfr.ptr,
         hs.word hy.frame (by omega) hfr.wn⟩
     refine Eventually.mono (publish_at tb htb hpp hpw hry he hwake hs.rs hst) fun st' h' ↦ ?_
-    rcases h' with ⟨p, wp, hoff, hpc, hpA, hk13⟩ | hin
-    · exact .inl ⟨σT, hv, st1.data.dmem, σ, hc, cp, dp, p, wp, _, hpc, hpA, hk13,
+    rcases h' with ⟨p, wp, hT2, hoff, hpc, hpA, hk13⟩ | hin
+    · exact .inl ⟨σT, hv, st1.data.dmem, σ, hc, cp, dp, p, wp, _, hpc, hT2, hpA, hk13,
         table_appendInv tb hy ht hj hl hfr3 hdone hs hd hoff he.sw hpc.2.2.2.2.2.2.2.2.2.1 hpc.2.2.2.2.2.1.2.1
           hpc.2.2.2.2.2.2.1, hoff,
         ⟨hl, ⟨_, rfl, hfr⟩, hdone, hs, hd,
-          ht3.of_pub hy.frame he.sw (fun q hq ↦ (hoff q hq).2) hpc.2.2.2.2.2.2.2.2.2.1, hfr.le, hdF⟩⟩
+          ht3.of_pub hy.frame he.sw (fun q hq ↦ (hoff q hq).2) hpc.2.2.2.2.2.2.2.2.2.1, hfr.le, hdF, hdO, hdL⟩⟩
     · -- The inline path: the publication wrote only its frame words and `IN_TASK`.
       have hW : ∀ q, (frameW tb F q ∨ InRange tls 1 q ∨ False) →
           ¬ InLive σ q ∧ (low F S q → frameW tb F q ∨ wakeSt F Sw q) := fun q hq ↦ by
@@ -907,7 +906,7 @@ theorem table_dispatch (tb : Tbl) (htb : tb ≠ .xor) {K0 : Nat} (hcode : Placed
       refine .inr (.inl ⟨σT, hv, st1.data.dmem, σ, hc, cp, dp, _, hin,
         table_appendInv tb hy ht hj hl hfr3 hdone hs hd hW he.sw hin.2.2.1.2.2.2.2.2
           (LiveApart.of_kept hs.rs.rt.2.1 hin.2.2.1.2.2.2.2.1) hin.2.2.1.2.2.1,
-        hl, ⟨_, rfl, hfr⟩, hdone, hs, hd, ?_, hfr.le, hdF⟩)
+        hl, ⟨_, rfl, hfr⟩, hdone, hs, hd, ?_, hfr.le, hdF, hdO, hdL⟩)
       refine ht3.of_pub (tb := tb) (W := fun q ↦ frameW tb F q ∨ InRange tls 1 q ∨ False) hy.frame he.sw
         (fun q hq hlq ↦ ?_) hin.2.2.1.2.2.2.2.2
       rcases hq with hq | hq | hq
@@ -933,6 +932,7 @@ theorem table_dispatch (tb : Tbl) (htb : tb ≠ .xor) {K0 : Nat} (hcode : Placed
           have : C ≤ hc.cap.toNat := hcs.ast.capC
           omega
         exact fin hcs.ast (hcs.dstAt rfl) (fun q hq ↦ hcs.dstFresh hq)
+          (fun q hq ↦ hcs.dstOk q hq) (fun _ ↦ hcs.dst)
           ⟨hpcJ hpc, hrsp, hdf, hstd.itAt hr12, hstd.rC ▸ hr13, hC64, hrax, rfl, (hwn rfl rfl hcs.ast).1⟩
       · exact .done _ (.inr (.inr h3))
     · obtain ⟨hpc, hC0, σ, hc, cp, hs, hrsp, hdf, hrax, hr13, hr12⟩ := h2
@@ -944,7 +944,8 @@ theorem table_dispatch (tb : Tbl) (htb : tb ≠ .xor) {K0 : Nat} (hcode : Placed
       have hd : DstAt tb σ (BitVec.ofNat 64 8) C cp st2.data.dmem := by
         rw [hC0']
         exact DstAt.zero (tb := tb)
-      exact fin hs' hd (fun q hq ↦ absurd hq (by rw [hC0']; unfold InRange; omega)) ⟨hpcJ hpc, hrsp, hdf, hstd.itAt hr12, by rw [hstd.rC, hC0']; exact hr13, by omega, hrax,
+      exact fin hs' hd (fun q hq ↦ absurd hq (by rw [hC0']; unfold InRange; omega))
+        (fun q hq ↦ absurd hq (by rw [hC0']; unfold InRange; omega)) (fun h ↦ absurd hC0' h) ⟨hpcJ hpc, hrsp, hdf, hstd.itAt hr12, by rw [hstd.rC, hC0']; exact hr13, by omega, hrax,
         rfl, (hwn rfl rfl hs).1⟩
     · exact .done _ (.inr (.inr h2))
   · -- `KECCAK`: its resize and copy, `2^63` as the context's TLS word.
@@ -959,6 +960,7 @@ theorem table_dispatch (tb : Tbl) (htb : tb ≠ .xor) {K0 : Nat} (hcode : Placed
           omega
         have hw := hwn rfl rfl hcs.ast
         exact fin hcs.ast.ofTls (hcs.dstAt rfl) (fun q hq ↦ hcs.dstFresh hq)
+          (fun q hq ↦ hcs.dstOk q hq) (fun _ ↦ hcs.dst)
           ⟨hpcJ hpc, hrsp, hdf, ItAt.kec hw.2, hrbx, hC64, hrax, rfl, hw.1⟩
       · exact .done _ (.inr (.inr h3))
     · obtain ⟨hpc, hC0, σ, hc, cp, hs, hrsp, hdf, hrax, hrbx, -⟩ := h2
@@ -971,7 +973,8 @@ theorem table_dispatch (tb : Tbl) (htb : tb ≠ .xor) {K0 : Nat} (hcode : Placed
         rw [hC0']
         exact DstAt.zero (tb := .kec)
       have hw := hwn rfl rfl hs
-      exact fin hs' hd (fun q hq ↦ absurd hq (by rw [hC0']; unfold InRange; omega)) ⟨hpcJ hpc, hrsp, hdf, ItAt.kec hw.2, by rw [hC0']; exact hrbx, by omega, hrax,
+      exact fin hs' hd (fun q hq ↦ absurd hq (by rw [hC0']; unfold InRange; omega))
+        (fun q hq ↦ absurd hq (by rw [hC0']; unfold InRange; omega)) (fun h ↦ absurd hC0' h) ⟨hpcJ hpc, hrsp, hdf, ItAt.kec hw.2, by rw [hC0']; exact hrbx, by omega, hrax,
         rfl, hw.1⟩
     · exact .done _ (.inr (.inr h2))
 

@@ -160,12 +160,17 @@ def PStart (t : Tbl) (k : Nat) (F it : BitVec 64) (n C : Nat) (dp : BitVec 64) (
     reg st.data t.rC = BitVec.ofNat 64 C ∧ C < 2 ^ 64 ∧ reg st.data .rax = dp ∧ st.data.dmem = d0 ∧
     WordAt d0 (slot F 72) 8 n
 
+/-- `IN_TASK` at `it` set in memory `d`; for `XOR`, whose job computes `IN_TASK`'s address, that
+address in the frame's word at `F + 8`. -/
+def ItSet (t : Tbl) (F it : BitVec 64) (d : DataMem) : Prop :=
+  WordAt d it 1 1 ∧ (t = .xor → WordAt d (slot F 8) 8 it.toNat)
+
 /-- What the publication's states share, memory `d` from `d0`: RSP the frame, the direction flag
-clear, the frame's words written, `IN_TASK` set, memory kept and changed only in the frame's words,
-`IN_TASK` and `W`. -/
+clear, the frame's words written, `IN_TASK` set (`ItSet`), memory kept and changed only in the
+frame's words, `IN_TASK` and `W`. -/
 def PAt (t : Tbl) (F it : BitVec 64) (C : Nat) (dp : BitVec 64) (d0 : DataMem) (W : BitVec 64 → Prop)
     (m : MachineData) : Prop :=
-  reg m .rsp = F ∧ m.df = false ∧ PFrame F C dp m.dmem ∧ WordAt m.dmem it 1 1 ∧
+  reg m .rsp = F ∧ m.df = false ∧ PFrame F C dp m.dmem ∧ ItSet t F it m.dmem ∧
     Kept d0 m.dmem ∧ SameOutside d0 m.dmem (fun q ↦ frameW t F q ∨ InRange it 1 q ∨ W q)
 
 /-- With fewer than two tasks or threads, to the inline path (`Tbl.lInline`). -/
@@ -415,7 +420,7 @@ theorem pub_head (t : Tbl) (ht : t ≠ .xor) {k : Nat} (hp : Placed t.pseg k) {r
     by_cases h1 : eff + perf < 1 <;> by_cases h2 : eff + perf = 1 <;> simp [h1, h2] <;> omega
   -- The memory after the walk: the frame's words and `IN_TASK` written.
   have post : ∀ {S' : SState} {d : MachineData}, Match env S' d → PubPost t S' →
-      reg d .rsp = F ∧ d.df = false ∧ PFrame F C dp d.dmem ∧ WordAt d.dmem it 1 1 ∧ Kept d0 d.dmem ∧
+      reg d .rsp = F ∧ d.df = false ∧ PFrame F C dp d.dmem ∧ ItSet t F it d.dmem ∧ Kept d0 d.dmem ∧
         SameOutside d0 d.dmem (fun q ↦ frameW t F q ∨ InRange it 1 q ∨ False) ∧ PNAt t F n d := by
     intro S' d hm ⟨hwi, hfw, w96, w104, w112, w120, w136, w144, wit, hsp, hN⟩
     replace w96 := wroteAt_get w96
@@ -445,7 +450,8 @@ theorem pub_head (t : Tbl) (ht : t ≠ .xor) {k : Nat} (hp : Placed t.pseg k) {r
       rwa [hp 64 56 (by decide)] at this
     · have := frame_write hm hb0 (o := 144) (by omega) w144
       rwa [hp 112 104 (by decide)] at this
-    · have := wordAt1_of_bytesAt (hm.bytesAt_write (r := 1) rfl (o := 0) (n := 1) (by omega) wit)
+    · refine ⟨?_, fun h ↦ absurd h ht⟩
+      have := wordAt1_of_bytesAt (hm.bytesAt_write (r := 1) rfl (o := 0) (n := 1) (by omega) wit)
         (by show (BitVec.ofNat 64 1).toNat < 256; decide)
       rw [add_ofNat_zero] at this
       exact this
@@ -626,6 +632,10 @@ theorem Tbl.lockRange_out (t : Tbl) : t.lockRange.2 ≤ 104 ∨ 160 ≤ t.lockRa
 
 omit [Host] in
 theorem Tbl.lockRange_le (t : Tbl) : t.lockRange.2 ≤ 176 := by cases t <;> decide
+
+omit [Host] in
+/-- The lock's frame write is off the word at `F + 8`. -/
+theorem Tbl.lockRange_out8 (t : Tbl) : t.lockRange.2 ≤ 16 ∨ 24 ≤ t.lockRange.1 := by cases t <;> decide
 
 omit [Host] in
 theorem Tbl.lockRange_sub (t : Tbl) (i : Nat) (h : t.lockRange.1 ≤ i ∧ i < t.lockRange.2) : t.FwOff i := by
@@ -829,8 +839,15 @@ theorem pub_lock (t : Tbl) {k : Nat} (hp : Placed t.pseg k) {rt : Runtime} {S Sw
         rwa [add_ofNat_zero] at h
       refine hsame _ (fun hin _ ↦ hy.lowPub it (hF.low_of_frame hin) (.inr (.inl hii)))
         fun hin ↦ hpp.pre.itApart (.inl hin)
+    have h8 : ∀ i < 8, d'.dmem.get? (slot F 8 + BitVec.ofNat 64 i) = d.get? (slot F 8 + BitVec.ofNat 64 i) := by
+      intro i hi
+      refine hsame _ (fun _ hin ↦ ?_) fun hin ↦ hpp.lowPool _ (.inl hin) (hF.slot_low (by omega))
+      rw [off_slot F (by omega)] at hin
+      have := t.lockRange_out8
+      omega
     refine .done _ ⟨hpc', hT2, ⟨(hm'.regs .rsp _ l4sp).trans (fb_add8 F), hm'.df.trans hdf,
-      hfr.of_agree hframe, hit1.of_agree fun i hi ↦ hd'it _ (inRange_off0 hi (by decide)),
+      hfr.of_agree hframe, ⟨hit1.1.of_agree fun i hi ↦ hd'it _ (inRange_off0 hi (by decide)),
+        fun hx ↦ (hit1.2 hx).of_agree h8⟩,
       fun q hq ↦ hm'.kept_ro hwf q (hk0 q hq), fun q hq ↦ ?_⟩, (hm'.regs t.rPool _ l4r13).trans hLp,
       (hm'.regs t.rWEnd _ l4rbx).trans e24, ⟨?_, ?_, ?_, ?_⟩, ?_, ?_, ?_⟩
     · simp only [not_or] at hq
@@ -1448,7 +1465,7 @@ def PCall (t : Tbl) (k Sd : Nat) (rt : Runtime) (σ : RtState) (F it cell : BitV
     (dp p wp : BitVec 64) (T w0 Sw : Nat) (d0 : DataMem) (st : MachineState) : Prop :=
   st.pc = Kraken.label! drainLabel ∧ retOf st.data = Host.addrOf (k + t.pRet) ∧ reg st.data .rsp = F - 8#64 ∧
     reg st.data .rdi = p ∧ DrainPre Sd T (appendJob t.kind (slot F 96) t.vt n) cell 0 w0 st.data ∧
-    RtAt rt σ st.data.dmem ∧ PFrame F C dp st.data.dmem ∧ WordAt st.data.dmem it 1 1 ∧
+    RtAt rt σ st.data.dmem ∧ PFrame F C dp st.data.dmem ∧ ItSet t F it st.data.dmem ∧
     Kept d0 st.data.dmem ∧ SameOutside d0 st.data.dmem (pubW t F Sw it p wp T d0) ∧
     LockAt t F p st.data ∧ PJoin t p wp T d0 st.data
 
@@ -1605,7 +1622,11 @@ theorem pub_call (t : Tbl) {k : Nat} (hp : Placed t.pseg k) {rt : Runtime} {S Sw
     have hnl : ¬ wakeSt F Sw (slot F o + BitVec.ofNat 64 i) := slot_not_wakeSt hF hy.sw (by omega)
     rw [h23 _ hnl]
     exact hwk.2 _ fun h ↦ h.elim (fun h ↦ hpp.lowPool _ (hpk _ h).poolMem (hF.slot_low (by omega))) hnl
-  · refine hit1.of_agree fun i hi ↦ ?_
+  · refine ⟨hit1.1.of_agree fun i hi ↦ ?_, fun hx ↦ (hit1.2 hx).of_agree fun i hi ↦ ?_⟩
+    swap
+    · have hnl : ¬ wakeSt F Sw (slot F 8 + BitVec.ofNat 64 i) := slot_not_wakeSt hF hy.sw (by omega)
+      rw [h23 _ hnl]
+      exact hwk.2 _ fun h ↦ h.elim (fun h ↦ hpp.lowPool _ (hpk _ h).poolMem (hF.slot_low (by omega))) hnl
     have hit : InRange it 1 (it + BitVec.ofNat 64 i) := inRange_off0 hi (by decide)
     have hnl : ¬ low F S (it + BitVec.ofNat 64 i) := fun hl ↦ hy.lowPub _ hl (.inr (.inl hit))
     rw [h23 _ fun h ↦ hnl (hst _ h)]
@@ -1777,7 +1798,7 @@ theorem publish_at (t : Tbl) (ht : t ≠ .xor) {kp kw : Nat} (hpp : Placed t.pse
     {st : MachineState} (hrs : RsRt rt S m0 F K hb σ st.data.dmem)
     (hst : PStart t kp F tls n C dp st.data.dmem st) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ p' wp, (∀ q, pubW t F Sw tls p' wp T st.data.dmem q → ¬ InLive σ q ∧
+      (∃ p' wp, 2 ≤ T ∧ (∀ q, pubW t F Sw tls p' wp T st.data.dmem q → ¬ InLive σ q ∧
           (low F S q → frameW t F q ∨ wakeSt F Sw q)) ∧
         PCall t kp Sd rt σ F tls cell n C dp p' wp T w0 Sw st.data.dmem st' ∧
         PoolAt p' wp T st.data.dmem ∧ (t = .kec → reg st'.data .r13 = BitVec.ofNat 64 closedBit)) ∨
@@ -1798,7 +1819,7 @@ theorem publish_at (t : Tbl) (ht : t ≠ .xor) {kp kw : Nat} (hpp : Placed t.pse
       · exact hk q (hpK q (.inr (.inr ⟨i, hi, ho, hin⟩)))
       · exact ⟨fun hl ↦ (hrs.lowOk q (wakeSt_low hy.frame he.sw h)).2.2 hl, fun _ ↦ .inr h⟩
     exact Eventually.mono (pub_spec t ht hpp hpw hy' (fun _ ↦ hpp') hwake hst)
-      fun st' h' ↦ h'.imp_left fun h'' ↦ ⟨p', wp, hoff, h''.2.1, hpp'.pre.pool, h''.2.2⟩
+      fun st' h' ↦ h'.imp_left fun h'' ↦ ⟨p', wp, hT, hoff, h''.2.1, hpp'.pre.pool, h''.2.2⟩
   · exact Eventually.mono (pub_spec t ht (p := 0) (wp := 0) hpp hpw hy' (fun h ↦ absurd h hT) hwake hst)
       fun st' h' ↦ h'.imp_left fun h'' ↦ absurd h''.1 hT
 
@@ -1810,7 +1831,7 @@ theorem publish (t : Tbl) (ht : t.Std) {k kp kw : Nat} (hps : Placed t.tab.seg k
     (he : PubEntry t S Sw Sd X.F X.tls cell T w0 σ0 K m0.dmem) (hn : WordAt X.d0 (slot X.F 72) 8 n)
     (hwake : FutexWakeSpec Sw) {p : BitVec 64} {st : MachineState} (h : CDone t.tab k rt S m0 K X p st) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ σ hc cp, CState rt S m0 K X σ hc cp p (chunksOf X.E) st.data.dmem ∧
-      ((∃ p' wp, (∀ q, pubW t X.F Sw X.tls p' wp T st.data.dmem q → ¬ InLive σ q ∧
+      ((∃ p' wp, 2 ≤ T ∧ (∀ q, pubW t X.F Sw X.tls p' wp T st.data.dmem q → ¬ InLive σ q ∧
           (low X.F S q → frameW t X.F q ∨ wakeSt X.F Sw q)) ∧
         PCall t kp Sd rt σ X.F X.tls cell n (chunksOf X.E) p p' wp T w0 Sw st.data.dmem st' ∧
         PoolAt p' wp T st.data.dmem ∧ (t = .kec → reg st'.data .r13 = BitVec.ofNat 64 closedBit)) ∨

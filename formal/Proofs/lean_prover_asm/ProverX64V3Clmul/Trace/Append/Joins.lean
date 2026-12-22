@@ -106,7 +106,7 @@ structure JPre (rt : Runtime) (S Sd : Nat) (tb : Tbl) (A : AGhost) (m0 : Machine
   kcl : ∀ q, (X.W q ∧ ¬ InRange A.it 1 q) ∨ X.Freed q → ¬ upper A.F q ∧
     ((∀ t, tb.idx < t.idx → ¬ (A.g t).FP q) ∧ (2 ≤ A.T → ¬ PoolMem A.p A.wp A.T m0.dmem q))
   wMay : ∀ q, X.W q → AppMay S A m0 q
-  freedMay : ∀ q, X.Freed q → A.Fresh m0 q
+  freedMay : ∀ q, X.Freed q → A.FreshN (tb.idx + 1) m0 q
   hc : Consecutive L.pos L.len
   apart : RowsApart tb.kind L.chunkPtr (L.pos L.n) A.cell
   rows : ∀ q, L.Rows tb.kind q → ¬ JKeep (tb.idx + 1) A X q ∧ (2 ≤ A.T → ¬ PoolMem A.p A.wp A.T m0.dmem q) ∧
@@ -119,7 +119,7 @@ structure JPre (rt : Runtime) (S Sd : Nat) (tb : Tbl) (A : AGhost) (m0 : Machine
     (∀ t, tb.idx < t.idx → lineBlock (lines i) ∉ (A.g t).B) ∧
     (lineBlock (lines i) ∈ A.σ0.live → ¬ A.KeepBlk (lineBlock (lines i))) ∧
     (∀ q, InScratch (scratchCell (A.tbs i) A.off) (lines i) q → ∀ t, tb.idx < t.idx → ¬ (A.g t).K q)
-  lineSrc : ∀ q, σd.own q ∨ (d.get? q).isNone → LineOff S (tb.idx + 1) A m0 q
+  lineSrc : 2 ≤ A.T → ∀ q, σd.own q ∨ (d.get? q).isNone → LineOff S (tb.idx + 1) A m0 q
   keepRt : ∀ q, JKeep (tb.idx + 1) A X q → ¬ σd.own q ∧ (d.get? q).isSome
   keepK : ∀ t, tb.idx < t.idx → ∀ q, (A.g t).K q → ¬ σd.own q ∧ (d.get? q).isSome
   got : ∀ q, X.R q ∨ L.J tb.kind q ∨ low A.F S q ∨ (2 ≤ A.T ∧ PoolMem A.p A.wp A.T m0.dmem q) ∨ Statics q →
@@ -438,8 +438,8 @@ theorem bjoin_post {K0 : Nat} {rt : Runtime} {S Sd : Nat} {tb : Tbl} {A : AGhost
       · rcases hq with hq | hq
         · exact hl0 i hi q (.inl hq)
         · rcases hl' i hi q hq with h | h | h
-          · exact hj.lineSrc q (.inl h)
-          · exact hj.lineSrc q (.inr h)
+          · exact hj.lineSrc h2 q (.inl h)
+          · exact hj.lineSrc h2 q (.inr h)
           · obtain ⟨-, j, hjT, hqj⟩ := hLq q h
             exact hl0 j hjT q (.inr (by rw [← TlsScratch.unique (hl h2) hts0 hjT]; exact hqj))
       · rcases hl' i hi q hq with h | h | h
