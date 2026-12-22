@@ -9,6 +9,7 @@ What the machine proof of `complete` reads off the model `Builder.complete` one 
 
 - `climbLevel_nodes`: one level of a climb, node by node: the parents `first / 2 ..` of level `j + 1`, each
   the hash of its children (unwritten if one is), every other node as it was;
+- `climb_succ`: a climb one level further, its last level `climbLevel`;
 - `Fuel`: the fuel `complete` needs from a group below the whole level: one per level left to the root,
   and one more for a group under four nodes, which arrives at its own level (`fuel_next`).
 -/
@@ -59,6 +60,18 @@ theorem climbLevel_nodes (st : Builder) (j first n j' i : Nat) :
       simp only [parentOf, hj]
     · rw [ite_eq_right hq, ih]
       split <;> split <;> first | rfl | omega
+
+/-- **A climb one level further**: the level `level + t`'s nodes `first >>> t ..`, `n >>> t` of them. -/
+theorem climb_succ : ∀ (t : Nat) (st : Builder) (level first n : Nat),
+    st.climb π level first n (t + 1) =
+      (st.climb π level first n t).climbLevel π (level + t) (first >>> t) (n >>> t)
+  | 0, _, _, _, _ => rfl
+  | t + 1, st, level, first, n => by
+    show (st.climbLevel π level first n).climb π (level + 1) (first / 2) (n / 2) (t + 1) =
+      ((st.climbLevel π level first n).climb π (level + 1) (first / 2) (n / 2) t).climbLevel π
+        (level + (t + 1)) (first >>> (t + 1)) (n >>> (t + 1))
+    rw [climb_succ t, show level + 1 + t = level + (t + 1) by omega, Nat.shiftRight_succ_inside,
+      Nat.shiftRight_succ_inside, Nat.shiftRight_eq_div_pow, Nat.shiftRight_eq_div_pow]
 
 /-! ## The fuel -/
 
