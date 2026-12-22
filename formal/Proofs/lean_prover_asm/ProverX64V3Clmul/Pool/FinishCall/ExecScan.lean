@@ -207,8 +207,108 @@ theorem sX_eq : run code cjt scanCuts 4126 scanX = some
 
 /-- The next pc: R9 up by one, R10 `K`. -/
 theorem sX_S : sX.S1.reg .r9 = some (.bin .add .W64 (.reg .r9) (.lit 1)) ∧
-    sX.S1.reg .r10 = some (.load 0 552 8) ∧ sX.S1.mem = [] ∧
+    sX.S1.reg .r10 = some (.load 0 552 8) ∧ sX.S1.mem = [] ∧ sX.S1.reg .rcx = some (.ptr 0 536) ∧
+    sX.S1.reg .rsp = some (.ptr 0 8) ∧
     keepsAll sX.S1 [.rax, .rdx, .rsi, .rdi, .r8] = true := by
+  heavy_decide
+
+end
+
+@[expose] public section
+
+/-! ## The scan's entry and the task loop -/
+
+/-- No pc (R14 the count). -/
+def cP0 : SBool := .cmp .eq .W64 (.bin .and .W64 (.reg .r14) (.reg .r14)) (.lit 0)
+
+theorem sI_eq : run code cjt scanCuts 4070 scanFr = some
+    [⟨[(cP0, true)], sI.S0, .at 4567⟩, ⟨[(cP0, false)], sI.S1, .at 4080⟩] := by
+  rw [sI]; rfl
+
+/-- At `L731`, RAX `IN_TASK`'s address (the frame's word at `64`); at task `0`, RSI the closure's
+address (the frame's word at `704`), RDI `0`. -/
+theorem sI_S : sI.S0.reg .rsp = some (.ptr 0 8) ∧ sI.S0.reg .rax = some (.load 0 72 8) ∧ sI.S0.mem = [] ∧
+    sI.S1.reg .rsp = some (.ptr 0 8) ∧ sI.S1.reg .rsi = some (.load 0 712 8) ∧
+    sI.S1.reg .rdi = some (.lit 0) ∧ sI.S1.mem = [] := by
+  heavy_decide
+
+/-- Past the last task (the task count the frame's word at `80`). -/
+def cLast : SBool := .cmp .eq .W64 (.bin .add .W64 (.reg .rdi) (.lit 1)) (.load 0 88 8)
+
+theorem sN_eq : run code cjt scanCuts 4076 scanFr = some
+    [⟨[(cLast, true)], sN.S0, .at 4567⟩, ⟨[(cLast, false)], sN.S1, .at 4080⟩] := by
+  rw [sN]; rfl
+
+theorem sN_S : sN.S0.reg .rsp = some (.ptr 0 8) ∧ sN.S0.reg .rax = some (.load 0 72 8) ∧ sN.S0.mem = [] ∧
+    sN.S1.reg .rsp = some (.ptr 0 8) ∧ sN.S1.reg .rdi = some (.bin .add .W64 (.reg .rdi) (.lit 1)) ∧
+    sN.S1.mem = [] ∧ keepsAll sN.S1 [.rsi] = true := by
+  heavy_decide
+
+/-! ## A task's head -/
+
+/-- The view's width (the frame's word at `1032`), its count (at `1040`). -/
+def cWid0 : SBool := .cmp .eq .W64 (.bin .and .W64 (.load 0 1040 8) (.load 0 1040 8)) (.lit 0)
+
+/-- The count and the width below `2 ^ 32`. -/
+def cSm : SBool :=
+  .cmp .eq .W64 (.bin .shr .W64 (.bin .or .W64 (.load 0 1048 8) (.load 0 1040 8)) (.lit 32)) (.lit 0)
+
+theorem sT_eq : run code cjt scanCuts 4080 scanT = some
+    [⟨[(cWid0, true)], sT.S0, .at 5127⟩, ⟨[(cSm, true), (cWid0, false)], sT.S1, .stuck 4098⟩,
+     ⟨[(cSm, false), (cWid0, false)], sT.S2, .stuck 4093⟩] := by
+  rw [sT]; rfl
+
+/-- At the `div`s: RAX the count (its low half for the 32-bit `div`), RDX `0`, R10 the width. -/
+theorem sT_S : sT.S1.reg .rax = some (.un .trunc .W32 (.load 0 1048 8)) ∧ sT.S1.reg .rdx = some (.lit 0) ∧
+    sT.S1.reg .r10 = some (.load 0 1040 8) ∧
+    sT.S2.reg .rax = some (.load 0 1048 8) ∧ sT.S2.reg .rdx = some (.lit 0) ∧
+    sT.S2.reg .r10 = some (.load 0 1040 8) := by
+  heavy_decide
+
+theorem sT_div : Execute.SegmentsRun.code[4098]? = some (divDir .W32 .r10) ∧
+    Execute.SegmentsRun.code[4093]? = some (divDir .W64 .r10) := by
+  heavy_decide
+
+/-- The task count `q + 1 - [r = 0]`. -/
+def nTS : Sym :=
+  .bin .sub .W64 (.bin .sub .W64 (.var 0) (.lit 18446744073709551615))
+    (.ite (.cmp .ult .W64 (.var 1) (.lit 1)) (.lit 1) (.lit 0))
+
+/-- Task `t`'s first pc `4096 t`, its chunk's length, its first total's address and its end. -/
+def offT : Sym := .bin .mul .W64 (.load 0 1040 8) (.reg .rdi)
+def lenT : Sym :=
+  .ite (.not (.cmp .ult .W64 (.bin .sub .W64 (.load 0 1048 8) offT) (.load 0 1040 8))) (.load 0 1040 8)
+    (.bin .sub .W64 (.load 0 1048 8) offT)
+def ptrT : Sym := .bin .add .W64 (.load 0 1032 8) (.bin .shl .W64 offT (.lit 2))
+def endT : Sym := .bin .add .W64 ptrT (.bin .mul .W64 lenT (.lit 4))
+
+/-- Past the tasks; an empty chunk; a chunk of one pc. -/
+def cPast : SBool := .not (.cmp .ult .W64 (.reg .rdi) nTS)
+def cEmptyT : SBool := .cmp .eq .W64 (.load 0 1048 8) offT
+def cOne : SBool := .not (.cmp .eq .W64 (.bin .add .W64 (.lit 4) ptrT) endT)
+
+/-- Either `div`'s walk on to the chunk's first pc. -/
+def TaskWalk (W : Option (List Leaf)) (S0 S1 S2 S3 S4 : SState) : Prop :=
+  W = some
+    [⟨[(cPast, true)], S0, .at 4076⟩, ⟨[(cEmptyT, true), (cPast, false)], S1, .at 4076⟩,
+     ⟨[(cK0, true), (cEmptyT, false), (cPast, false)], S2, .at 4076⟩,
+     ⟨[(cK0.not, true), (cK0, false), (cEmptyT, false), (cPast, false)], S3, .at 4131⟩,
+     ⟨[(cOne, true), (cK0.not, false), (cK0, false), (cEmptyT, false), (cPast, false)], S4, .at 4126⟩,
+     ⟨[(cOne, false), (cK0.not, false), (cK0, false), (cEmptyT, false), (cPast, false)], S4, .at 4076⟩] ∧
+  S2.mem = [] ∧ S2.reg .rsp = some (.ptr 0 8) ∧ S2.reg .rsi = some (.ptr 0 456) ∧ keepsAll S2 [.rdi] = true ∧
+  S3.mem = [] ∧ S3.reg .rsp = some (.ptr 0 8) ∧ S3.reg .rsi = some (.ptr 0 456) ∧ keepsAll S3 [.rdi] = true ∧
+  S3.reg .rax = some ptrT ∧ S3.reg .rdx = some endT ∧ S3.reg .rcx = some (.load 0 672 8) ∧
+  S3.reg .r8 = some (.bin .shl .W64 (.reg .rdi) (.lit 14)) ∧ S3.reg .r9 = some (.lit 0) ∧
+  S3.reg .r10 = some (.load 0 552 8)
+
+theorem sT64_walk : TaskWalk (run code cjt scanCuts 4094 (afterDiv sT.S2)) sT64.S0 sT64.S1 sT64.S2 sT64.S3
+    sT64.S4 := by
+  refine ⟨by rw [sT64]; rfl, ?_⟩
+  heavy_decide
+
+theorem sT32_walk : TaskWalk (run code cjt scanCuts 4099 (afterDiv sT.S1)) sT32.S0 sT32.S1 sT32.S2 sT32.S3
+    sT32.S4 := by
+  refine ⟨by rw [sT32]; rfl, ?_⟩
   heavy_decide
 
 end
