@@ -87,11 +87,23 @@ structure MemHeld [Kraken.Labels] (σ : RtState) (d : DataMem) (ma : BitVec 64) 
 
 /-! ## A call on the `Mem` -/
 
+/-- `Mem::link`'s growth/items lookup, `.LCPI505_0`. -/
+def memLinkPoolLabel : Label := ".LCPI505_0"
+
+/-- The lookup's 16 bytes (`.zero 8; .quad -1`): `growth_left` less the slot's `EMPTY` bit, `items`
+plus one, as one `vpsubq`. -/
+def memLinkPoolBytes : List UInt8 := List.replicate 8 0 ++ List.replicate 8 0xFF
+
+/-- The constant pools a call on the `Mem` reads: `Mem::link`'s lookup and its `reserve_rehash`'s
+(`HashTable.linksPools`). -/
+def memPools : List (Label × List UInt8) :=
+  (memLinkPoolLabel, memLinkPoolBytes) :: ProverAsm.Runtime.HashTable.linksPools
+
 /-- **A call on the `Mem` `x` at `ma`**, the runtime at `σ`, with `S` bytes of stack below RSP
 (and the 8 at RSP): the runtime's precondition, the direction flag clear, RSP `8` modulo `16`; the
 `Mem` in memory (`MemHeld`); the module's constants, `TABLE`'s closure and its vtable (as the
 g-power table's callees ask them); the stack apart from the `Mem`'s regions and its links' empty
-group. -/
+group; the pools `memPools` that `Mem::link` and its `reserve_rehash` read. -/
 structure MemCallPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (ma : BitVec 64)
     (hm : MemHdrs) (x : Mem GPow) (tb : Option GPowHdr) (m : MachineData) : Prop where
   rt : RtPre rt S σ m
@@ -104,6 +116,13 @@ structure MemCallPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (ma
   tableOff : TableOffStack m S ∧ TableBlocksOffStack tb m S
   stack : ∀ r ∈ memRegions ma hm x, Apart r.1 r.2 (rspOf m - BitVec.ofNat 64 S) (S + 8)
   emptyStack : hm.t.mask = 0 → Apart hm.ctrl 16 (rspOf m - BitVec.ofNat 64 S) (S + 8)
+  /-- The pools `memPools`: their bytes (16-aligned), read-only data off the stack, apart from each
+  other, from the `Mem`'s regions and from the links' static empty group. -/
+  pools : ProverAsm.Runtime.HashTable.PoolsAt m.dmem memPools ∧
+    Disjoint (ProverAsm.Runtime.HashTable.poolRegions memPools) ∧
+    ∀ r ∈ ProverAsm.Runtime.HashTable.poolRegions memPools, ConstArea σ m S r.1 r.2 ∧
+      (∀ r' ∈ memRegions ma hm x, Apart r.1 r.2 r'.1 r'.2) ∧
+      (hm.t.mask = 0 → Apart r.1 r.2 hm.ctrl 16)
 
 /-- What a call on the `Mem` writes beside the stack and the runtime's memory: the `Mem`'s bytes
 and its blocks. -/
