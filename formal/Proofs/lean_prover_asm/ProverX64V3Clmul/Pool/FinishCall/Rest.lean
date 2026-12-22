@@ -58,7 +58,7 @@ structure RestPre (rt : Runtime) (C : SCtx) (it : BitVec 64) (Sa Sap Sw Sd Sf : 
   buf : bc ≠ 0 → (bp, nb) ∈ C.σ0.live ∧ (bp, nb) ∉ C.h0.block 200 ∧ 0 < nb ∧ ¬ C.Born bp
   bufOff : bc ≠ 0 → ∀ q, InRange bp nb q → ¬ InRange C.R 2448 q
   stkLive : ∀ q, stk C.R C.S q → ¬ InLive C.σ0 q
-  call : ∀ d1 : DataMem, Kept C.d0 d1 → SameOutside C.d0 d1 (InRange it 1) →
+  call : ∀ d1 : DataMem, Kept C.d0 d1 → SameOutside C.d0 d1 (InRange it 1) → WordAt d1 it 1 0 →
     ∀ σ hh pp (m : MachineData), SMem rt (C.at d1) (C.at d1).lenE (C.at d1).BE σ hh m.dmem →
       (C.L ≠ 0 → PMem rt (C.at d1) σ hh pp C.L m.dmem) → reg m .rsp = C.R → reg m .rbx = pp →
       (∀ q, stk C.R C.S q → ¬ InLive σ q) →
@@ -213,7 +213,7 @@ theorem rest_start (hp : Placed code k) {it : BitVec 64} {Sa Sap Sw Sd Sf : Nat}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 4567)) (hrsp : reg st.data .rsp = C.R)
     (hrax : reg st.data .rax = it) (hdf : st.data.df = false) (hd : st.data.dmem = C.d0) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ d1, Kept C.d0 d1 ∧ SameOutside C.d0 d1 (InRange it 1) ∧
-      st'.data.dmem = d1 ∧ st'.data.df = false ∧
+      WordAt d1 it 1 0 ∧ st'.data.dmem = d1 ∧ st'.data.df = false ∧
       ((C.L = 0 ∧ st'.pc = Host.addrOf (k + 4663) ∧ reg st'.data .rsp = C.R ∧
           reg st'.data .rbx = BitVec.ofNat 64 8) ∨
         (0 < C.L ∧ StepsAt k rt (C.at d1) 0 st'))) st := by
@@ -272,18 +272,22 @@ theorem rest_start (hp : Placed code k) {it : BitVec 64} {Sa Sap Sw Sd Sf : Nat}
   obtain ⟨s0sp, s0bx, s0mem, s1sp, s1bx, s1r13, s1r15, s1mem⟩ := t0_S
   have hb1 : env.regions[1]? = some (it, 1) := rfl
   have post : ∀ {S' : SState} {m : MachineData}, Match env S' m → S'.mem = [⟨1, 0, 1, .lit 0⟩] →
-      Kept C.d0 m.dmem ∧ SameOutside C.d0 m.dmem (InRange it 1) := fun hm2 hmem ↦
-    ⟨hd ▸ hm2.kept_ro hwf.toWFRo, hd ▸ same_of_writes hm2 hwf.toWFRo hb1 (by rw [hmem]; decide)⟩
+      Kept C.d0 m.dmem ∧ SameOutside C.d0 m.dmem (InRange it 1) ∧ WordAt m.dmem it 1 0 := fun hm2 hmem ↦
+    ⟨hd ▸ hm2.kept_ro hwf.toWFRo, hd ▸ same_of_writes hm2 hwf.toWFRo hb1 (by rw [hmem]; decide), by
+      have := ProverX64V3Clmul.Pool.Fixups.wordAt_of_write hm2 (r := 1) (off := 0) (n := 1) (x := 0)
+        (v := .lit 0) hb1 (by decide)
+        (fun i hi ↦ by obtain rfl : i = 0 := (by omega); rw [hmem]; rfl) rfl (by decide) (by decide)
+      rwa [BitVec.add_zero] at this⟩
   refine walk_then hp t0_eq hwf.toWFRo ⟨trivial, trivial, trivial⟩ hpc hm ⟨?_, ?_, trivial⟩
   · rintro st1 ⟨hm1, ⟨hc, -⟩, hpc1⟩
     rw [c_none] at hc
-    obtain ⟨hk1, hs1⟩ := post hm1 s0mem
-    exact .done _ ⟨_, hk1, hs1, rfl, hm1.df.trans hdf, .inl ⟨of_decide_eq_true hc, hpc1,
+    obtain ⟨hk1, hs1, hz1⟩ := post hm1 s0mem
+    exact .done _ ⟨_, hk1, hs1, hz1, rfl, hm1.df.trans hdf, .inl ⟨of_decide_eq_true hc, hpc1,
       (hm1.regs .rsp _ s0sp).trans ((renv_rsp hrsp).symm.trans hrsp), (hm1.regs .rbx _ s0bx).trans rfl⟩⟩
   · rintro st1 ⟨hm1, ⟨hc, -⟩, hpc1⟩
     rw [c_none] at hc
     have hL0 : C.L ≠ 0 := of_decide_eq_false hc
-    obtain ⟨hk1, hs1⟩ := post hm1 s1mem
+    obtain ⟨hk1, hs1, hz1⟩ := post hm1 s1mem
     set d1 := st1.data.dmem
     have hdr0 : WordAt C.d0 (C.sv + BitVec.ofNat 64 0) 8 C.h0.cap.toNat := by
       rw [BitVec.add_zero]; exact h.hdr.1
@@ -291,7 +295,7 @@ theorem rest_start (hp : Placed code k) {it : BitVec 64} {Sa Sap Sw Sd Sf : Nat}
         (Sym.load 2 o 8).eval env = BitVec.ofNat 64 v := fun hw ↦ load_eval (by
       show WordAt st.data.dmem (C.sv + BitVec.ofNat 64 _) 8 _
       rw [hd]; exact hw)
-    refine .done _ ⟨d1, hk1, hs1, rfl, hm1.df.trans hdf, .inr ⟨Nat.pos_of_ne_zero hL0, hpc1,
+    refine .done _ ⟨d1, hk1, hs1, hz1, rfl, hm1.df.trans hdf, .inr ⟨Nat.pos_of_ne_zero hL0, hpc1,
       (hm1.regs .rsp _ s1sp).trans ((renv_rsp hrsp).symm.trans hrsp), ?_, hm1.df.trans hdf,
       C.σ0, C.h0, ?_, ?_, ?_⟩⟩
     · refine (hm1.regs .r15 _ s1r15).trans ?_
@@ -326,8 +330,8 @@ theorem frame_stk' {S : Nat} {R q : BitVec 64} (hF : FrameFit S R) (hq : InRange
 /-- **At `RowSet::append`'s call site** from the loop's (and the parts') memory: `TailPre`. -/
 theorem tail_pre {it : BitVec 64} {Sa Sap Sw Sd Sf : Nat} {tbk rows bp : BitVec 64} {bc nb : Nat}
     (h : RestPre rt C it Sa Sap Sw Sd Sf tbk rows bp bc nb) {d1 : DataMem} (hk1 : Kept C.d0 d1)
-    (hs1 : SameOutside C.d0 d1 (InRange it 1)) {σ : RtState} {hh : VecHdr} {pp : BitVec 64}
-    {m : MachineData} (hs : SMem rt (C.at d1) (C.at d1).lenE (C.at d1).BE σ hh m.dmem)
+    (hs1 : SameOutside C.d0 d1 (InRange it 1)) (hz1 : WordAt d1 it 1 0) {σ : RtState} {hh : VecHdr}
+    {pp : BitVec 64} {m : MachineData} (hs : SMem rt (C.at d1) (C.at d1).lenE (C.at d1).BE σ hh m.dmem)
     (hpm : C.L ≠ 0 → PMem rt (C.at d1) σ hh pp C.L m.dmem) (hrsp : reg m .rsp = C.R)
     (hdf : m.df = false) (hrbx : reg m .rbx = pp) :
     TailPre rt C.S Sap Sw Sd Sf tbk C.R rows C.base pp bp σ C.L bc nb m := by
@@ -358,7 +362,7 @@ theorem tail_pre {it : BitVec 64} {Sa Sap Sw Sd Sf : Nat} {tbk rows bp : BitVec 
     fw (by decide) h.wRows, fw (by decide) h.pf.wL, fw (by decide) h.pf.wBase, fw (by decide) hf.wEnd,
     h.pf.L55, h.endNw, fw (by decide) h.wCap, fw (by decide) h.wBuf,
     fun hL0 ↦ (hpm hL0).live, fun hb0 ↦ hs.live _ (h.buf hb0).1 (h.buf hb0).2.1, fun hL0 hb0 e ↦ ?_,
-    h.call d1 hk1 hs1 σ hh pp m hs hpm hrsp hrbx fun q hq ↦ SMem.stkLive h hk1 hs1 hs hq⟩
+    h.call d1 hk1 hs1 hz1 σ hh pp m hs hpm hrsp hrbx fun q hq ↦ SMem.stkLive h hk1 hs1 hs hq⟩
   have hpb : pp = bp := congrArg Prod.fst e
   have h0 := (hpm hL0).born 0 (show 0 < 24 * C.L by omega)
   rw [BitVec.add_zero, hpb] at h0
@@ -378,7 +382,7 @@ theorem rest_spec (hp : Placed code k) (hdk : DfKept) {it : BitVec 64} {Sa Sap S
         SMem rt (C.at d1) (C.at d1).lenE (C.at d1).BE σ hh m.dmem ∧
         (C.L ≠ 0 → PMem rt (C.at d1) σ hh pp C.L m.dmem) ∧
         TailPost rt C.S Sap Sw Sd tbk C.R pp bp σ C.L bc nb m st'.data)) st := by
-  refine Eventually.bind (rest_start hp h hpc hrsp hrax hdf hd) fun st1 ⟨d1, hk1, hs1, hd1, hdf1, hbr⟩ ↦ ?_
+  refine Eventually.bind (rest_start hp h hpc hrsp hrax hdf hd) fun st1 ⟨d1, hk1, hs1, hz1, hd1, hdf1, hbr⟩ ↦ ?_
   have hfix1 := h.fixAt hk1 hs1
   -- The tail from the call site.
   have tail : ∀ σ hh pp (s : MachineState), s.pc = Host.addrOf (k + 4663) →
@@ -391,7 +395,7 @@ theorem rest_spec (hp : Placed code k) (hdk : DfKept) {it : BitVec 64} {Sa Sap S
           (C.L ≠ 0 → PMem rt (C.at d1) σ hh pp C.L m.dmem) ∧
           TailPost rt C.S Sap Sw Sd tbk C.R pp bp σ C.L bc nb m st'.data)) s :=
     fun σ hh pp s hpc' hs hpm hrsp' hdf' hrbx ↦
-      (tail_spec hp happ hfree (tail_pre h hk1 hs1 hs hpm hrsp' hdf' hrbx) hpc').mono fun s' hs' ↦
+      (tail_spec hp happ hfree (tail_pre h hk1 hs1 hz1 hs hpm hrsp' hdf' hrbx) hpc').mono fun s' hs' ↦
         hs'.imp id fun ⟨g1, g2⟩ ↦ ⟨g1, d1, σ, hh, pp, s.data, hk1, hs1, hs, hpm, g2⟩
   rcases hbr with ⟨hL0, hpc1, hrsp1, hrbx1⟩ | ⟨hL0, hat⟩
   · -- No output.

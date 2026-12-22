@@ -91,6 +91,14 @@ def Fixed [Kraken.Labels] (d : DataMem) (q : BitVec 64) : Prop :=
     InRange C.it 1 q ∨ InRange C.cell 8 q ∨ InRange (addrOf inTaskTlsld) 16 q ∨
     (2 ≤ C.T ∧ PoolMem C.p C.wp C.T d q)
 
+/-- **Table `tb`'s footprint**: the parts' words, its `RowSet` words, its chunks' pointers, the
+parts' rows and offsets, the statics, `WORKER_ID`, its vtable's slot. -/
+def FP [Kraken.Labels] (tb : Tbl) (q : BitVec 64) : Prop :=
+  PartsBytes tb.H (C.Q tb) q ∨ C.Hdr tb q ∨
+    (∃ c < C.c0 tb, ∃ i < 8, q = centry (C.hc0 tb).ptr c + 8#64 + BitVec.ofNat 64 i) ∨
+    SrcBytes tb.kind (C.Q tb) (C.src tb) q ∨ Statics q ∨ InRange C.cell 8 q ∨
+    InRange (tb.vt + BitVec.ofNat 64 vtableCall) 8 q
+
 /-- The workers' `SCRATCH` cells. -/
 def Cells (q : BitVec 64) : Prop :=
   2 ≤ C.T ∧ ∃ i < C.T, InRange (scratchCell (C.tbs i) C.off) scratchCellBytes q
@@ -124,7 +132,9 @@ values `C`:
 - two threads or more (`finish` runs only then); the thread (`PubPre`), `num_threads()` a word,
   each vtable's `call` slot holding its trampoline, apart from `IN_TASK` and from the pool;
   `IN_TASK`'s TLS descriptor's offset word `0`; the pool (`PoolPre`); the workers' scratches
-  (`TlsScratch`). -/
+  (`TlsScratch`);
+- each table's footprint (`CallG.FP`) apart from the runtime's GOT slots, its chunks at distinct
+  addresses. -/
 structure AppendCallPre (rt : Runtime) (S Sw Sd : Nat) (C : CallG) (m : MachineData) : Prop where
   rsp : reg m .rsp = slot C.F 216
   rdi : reg m .rdi = C.sf
@@ -189,6 +199,9 @@ structure AppendCallPre (rt : Runtime) (S Sw Sd : Nat) (C : CallG) (m : MachineD
   poolVt : 2 ≤ C.T → ∀ tb : Tbl, ∀ i < 8,
     ¬ PoolMem C.p C.wp C.T m.dmem (tb.vt + BitVec.ofNat 64 vtableCall + BitVec.ofNat 64 i)
   scratch : 2 ≤ C.T → TlsScratch C.σ C.T C.tbs C.off C.lines m.dmem
+  -- what `AppendPre`'s `gotFP` and `RTab.chunkInj` read
+  fpGot : ∀ tb q, C.FP tb q → GotApart q 1
+  chunkInj : ∀ tb c c', c < C.c0 tb → c' < C.c0 tb → c ≠ c' → C.cp0 tb c ≠ C.cp0 tb c'
 
 namespace CallG
 
@@ -198,14 +211,6 @@ variable (C : CallG)
 tables' footprint's `RowSet` words. -/
 def Kr (d : DataMem) (tb : Tbl) (q : BitVec 64) : Prop :=
   C.Fixed d q ∧ ∀ t, t.idx ≤ tb.idx → ¬ C.Hdr t q
-
-/-- **Table `tb`'s footprint**: the parts' words, its `RowSet` words, its chunks' pointers, the
-parts' rows and offsets, the statics, `WORKER_ID`, its vtable's slot. -/
-def FP (tb : Tbl) (q : BitVec 64) : Prop :=
-  PartsBytes tb.H (C.Q tb) q ∨ C.Hdr tb q ∨
-    (∃ c < C.c0 tb, ∃ i < 8, q = centry (C.hc0 tb).ptr c + 8#64 + BitVec.ofNat 64 i) ∨
-    SrcBytes tb.kind (C.Q tb) (C.src tb) q ∨ Statics q ∨ InRange C.cell 8 q ∨
-    InRange (tb.vt + BitVec.ofNat 64 vtableCall) 8 q
 
 /-- Table `tb`'s blocks kept live: its own and the parts'. -/
 def B (tb : Tbl) : List (BitVec 64 × Nat) := C.sfBlk tb ++ C.Bp

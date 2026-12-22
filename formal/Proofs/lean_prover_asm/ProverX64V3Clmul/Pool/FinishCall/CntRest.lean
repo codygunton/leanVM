@@ -33,7 +33,10 @@ abbrev CntOutAt (rt : Runtime) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (
     TlsScratch σ' T tbs off lines' d' ∧
     SameOutside d d' (fun q ↦ FixG R S it T σ lines d q ∨ ∃ j < P, slotReg tot seg L j q) ∧
     FWords finOs R d d' ∧ WordAt d' (R + 528#64) 8 L ∧ WordAt d' (R + 536#64) 8 b.toNat ∧
-    (L ≠ 0 → (b, 8 * L) ∈ σ'.live ∧ ∀ i < 8 * L, RtMem σ T lines d (b + BitVec.ofNat 64 i))
+    (L ≠ 0 → (b, 8 * L) ∈ σ'.live ∧ ∀ i < 8 * L, RtMem σ T lines d (b + BitVec.ofNat 64 i)) ∧
+    (2 ≤ T → ∀ p wp, PPool cntVt S R it cell p wp T σ d → PoolAt p wp T d' ∧
+      ∀ q, InRange wp (workerBytes * T) q → d'.get? q = d.get? q) ∧
+    (L ≠ 0 → ∀ i < T, (b, 8 * L) ≠ lineBlock (lines' i))
 
 /-- `CntOutAt` for some runtime state, lines and buffer. -/
 def CntOut (rt : Runtime) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (R : BitVec 64) (S : Nat)
@@ -174,7 +177,25 @@ theorem counts_rest (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S Sw Sd 
       TlsScratch.of_off htls2 hk3 hs3 hslotOff,
       fun q hq ↦ (hs3 q fun h' ↦ hq (.inr h')).trans (hsame2 q fun h' ↦ hq (.inl h')),
       hfw2.trans fun o hoo i hi ↦ hfr3 _ (hfrS o hoo i hi).1, hwk (o := 528) (by decide) ho.cap,
-      hwk (o := 536) (by decide) hbuf2, hbl1⟩
+      hwk (o := 536) (by decide) hbuf2, hbl1, fun hT p' wp' hpp' ↦ ?_, fun hL i hi e ↦ ?_⟩
+    · -- The pool: the chain and the counts leave its memory and the statics.
+      obtain ⟨p0, wp0, hpp0, -, hppFar0⟩ := h.pool hT
+      obtain ⟨rfl, rfl⟩ := poolAt_unique hpp'.pre.pool hpp0.pre.pool
+      have hpm : ∀ q, PoolMem p' wp' T d q → s3.data.dmem.get? q = d.get? q := fun q hq ↦
+        (hs3 q fun ⟨j, hj, hr⟩ ↦ hppFar0 q (.inr (.inr ⟨j, hj, hr⟩)) hq).trans
+          (chain_keep hF h.sa hc ho (PoolAt.memMapped hpp0.pre.pool hq) (hpp0.pre.own q hq)
+            (hpp0.lowPool q hq) fun hi ↦ hpp0.pre.itApart (by rw [← eq_of_inRange_one hi]; exact hq))
+      have hst : ∀ q, Statics q → s3.data.dmem.get? q = d.get? q := fun q hq ↦
+        (hs3 q fun ⟨j, hj, hr⟩ ↦ h.statCnt q hq j hj hr).trans
+          (chain_keep hF h.sa hc ho (statics_mapped h.topo hpp0.pre.pool hq) (h.statOff q hq).1
+            (h.statLow q hq) fun hi ↦ h.itStatics (eq_of_inRange_one hi ▸ hq))
+      exact ⟨ProverX64V3Clmul.Trace.Append.PoolAt.of_agree hpp0.pre.pool (fun q hq ↦ hk3 q (hkd2 q hq))
+        (fun q hq ↦ hpm q (.inl hq)) (fun q hq ↦ hpm q (.inr (.inl hq))) hst,
+        fun q hq ↦ hpm q (.inr (.inl hq))⟩
+    · -- The buffer is no scratch's line: its bytes are off the scratches.
+      have hpos : 0 < 8 * L := by omega
+      have hoff := ha.bufOff h.tls h.rt.2.1 (q := b) (inRange_first (b := (b, 8 * L)) hpos)
+      exact hoff.2.2 i hi (.inr (by rw [← e]; exact inRange_first (b := (b, 8 * L)) hpos))
   · -- The publication, `drain` and the join.
     refine Eventually.bind (cnt_drain hp h hwake hc hpc2 hT2 hdf2 ho)
       fun s3 ⟨σ1', p, wp, ⟨d1', ha'⟩, hpp0, hcd⟩ ↦ ?_
@@ -213,7 +234,7 @@ theorem counts_rest (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S Sw Sd 
         (hpp0.lowPool q (.inr (.inl hq))) fun hi ↦ hpp0.pre.itApart (by rw [← eq_of_inRange_one hi]; exact .inr (.inl hq))
     have hiff : ∀ q, PoolMem p wp T s2.data.dmem q ↔ PoolMem p wp T d q := poolMem_congr harr2
     refine (counts_join hp h hcd hpost hrsp4).mono
-      fun s5 ⟨hpc5, hrsp5, hrax5, hdf5, hk5, hs5, _⟩ ↦ .inr ⟨⟨hpc5, hrsp5, hrax5, hdf5,
+      fun s5 ⟨hpc5, hrsp5, hrax5, hdf5, hk5, hs5, hpa5⟩ ↦ .inr ⟨⟨hpc5, hrsp5, hrax5, hdf5,
         fun q hq ↦ hk5 q (hpost.2.1.2 q (hcd.kept q (hkd2 q hq))), fun j hj q hq ↦ ?_⟩, ?_⟩
     · have hw : WordAt m4.dmem (countAddr tot seg j q) 4
           ((slotNew tot seg L j s3.data.dmem).getD q 0 % 2 ^ 32) :=
@@ -275,7 +296,35 @@ theorem counts_rest (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S Sw Sd 
         (fun l hl i hi hq ↦ hcd.pp.pre.got l hl i hi (.inl hq)),
       TlsScratch.of_off hstep.2.1 hk5' hs5 hpoolOff, hmem,
       hfw2.trans (hfw35.mono fun o ho ↦ finOs_cntOs ho), hfw35.word (o := 528) (by decide) ho.cap,
-      hfw35.word (o := 536) (by decide) hbuf2, hbl5⟩
+      hfw35.word (o := 536) (by decide) hbuf2, hbl5, fun hT p' wp' hpp' ↦ ?_, fun hL i hi e ↦ ?_⟩
+    · -- The pool: between two dispatches again, the workers' array kept.
+      obtain ⟨p0, wp0, hppX, hppOff0, hppFar0⟩ := h.pool hT
+      obtain ⟨rfl, rfl⟩ := poolAt_unique hpp'.pre.pool hpp0.pre.pool
+      obtain ⟨rfl, rfl⟩ := poolAt_unique hppX.pre.pool hpp0.pre.pool
+      refine ⟨hpa5, fun q hq ↦ ?_⟩
+      have hpm : PoolMem p' wp' T d q := .inr (.inl hq)
+      have hnp : ¬ InRange p' poolBytes q :=
+        not_inRange_of_apart hpp0.pre.workers (PoolAt.bytes hpp0.pre.pool).2 (PoolAt.array hpp0.pre.pool).2 hq
+      have hr0 : RtReach T σ lines d σ1' lines s3.data.dmem :=
+        hr1'.trans (RtReach.of_kept hcd.kept) hLA hlv
+      rw [hs5 q hnp]
+      have hm4 : m4.dmem.get? q = s3.data.dmem.get? q := by
+        refine (hpost.1 q ?_).2 fun j hj hr ↦ hppFar0 q (.inr (.inr ⟨j, hj, hr⟩)) hpm
+        rintro (hsc | hc' | hrm)
+        · exact hpp0.lowPool q hpm (wakeSt_stk hF h.sd (scratch_wakeSt hrspm hsc))
+        · rw [hcd.rdi] at hc'; exact hnp (counter_pool hc')
+        · exact not_rtMem (hppOff0 q hpm) (PoolAt.memMapped hpp0.pre.pool hpm) (hr0.rtMem hrm)
+      rw [hm4, hcd.arr q hq]
+      exact harr2 q hq
+    · -- The buffer is no new line: a line comes from the runtime's memory at `drain`'s call.
+      have hpos : 0 < 8 * L := by omega
+      have hoff := ha'.bufOff h.tls h.rt.2.1 (q := b) (inRange_first (b := (b, 8 * L)) hpos)
+      have hin : InRange (lineBlock (lines'' i)).1 (lineBlock (lines'' i)).2 b := by
+        rw [← e]; exact inRange_first (b := (b, 8 * L)) hpos
+      have hm : (s3.data.dmem.get? b).isSome := by
+        have := (hcd.pre.2.2.1.2.1.2.2 _ (hbl1' hL).1).1 0 hpos
+        rwa [BitVec.add_zero] at this
+      exact not_rtMem hoff hm (rB.newLines i hi b hin)
 
 end
 
