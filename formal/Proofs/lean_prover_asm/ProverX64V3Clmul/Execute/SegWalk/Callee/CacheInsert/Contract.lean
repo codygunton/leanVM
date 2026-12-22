@@ -391,7 +391,7 @@ theorem SegOn.cacheInsert_post (O : SegOn rt S σ sa h s pg pgt ga n gh tb m)
   obtain ⟨hs, hinv, hla, hso, ho, hgs⟩ := hrt
   refine ⟨hdf, σ', { h with cx := ⟨ctrl', t'⟩ }, tb,
     ⟨hs, hinv, hla, fun p hp ↦ hso p fun hh ↦ hp ?_, fun p hp ↦ ?_, hgs⟩, fun p hp ↦ ?_, held,
-    rfl, fun _ ↦ rfl, fun b ↦ ?_, fun b hbm ↦ ?_, by simp [htn], trivial⟩
+    rfl, fun _ ↦ rfl, fun b ↦ ?_, fun b hbm ↦ ?_, by simp [htn], hemp, trivial⟩
   · rcases hh with hh | hh | hh | hh
     · exact .inl hh
     · exact .inr (.inl hh)

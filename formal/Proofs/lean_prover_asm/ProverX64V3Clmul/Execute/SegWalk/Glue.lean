@@ -64,6 +64,7 @@ theorem SegStep.of_writes {X : BitVec 64 → Prop} (hinv : rt.Inv σ m.dmem) (hl
     · exact ⟨fun h' ↦ .inl ⟨h', hb⟩, fun h' ↦ h'.elim (·.1) (absurd · hb)⟩
   handed b hb := .inl hb
   tableHanded b hb := by rw [tableNew_self] at hb; cases hb
+  empty _ hc := hc
 
 variable {σ' : RtState} {h' : SegHdrs} {tb' : Option GPowHdr}
 

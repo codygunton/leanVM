@@ -51,7 +51,7 @@ theorem abandon_next (H : HandlerPre c) (hh : HintAt c.m0.dmem c.q o) {st' : Mac
     (hm : Match (E0 k c o) wEntry.S0 st'.data)
     (hc1 : (SBool.cmp .ult .W64 kHi (.var 34)).eval (E0 k c o) = false)
     (hc2 : (SBool.cmp .ult .W64 kSum (.lit 268435456)).eval (E0 k c o) = true) :
-    c.fp + o < maxCells ∧ HandlerNext c (fw c) (c.s.gNote (c.fp + o)) st'.data := by
+    c.fp + o < maxCells ∧ HandlerNext c (fw c) kept (c.s.gNote (c.fp + o)) st'.data := by
   obtain ⟨h30, h33, h34⟩ := E0_vars (k := k) H
   obtain ⟨hfp, ho, hns⟩ := nums H hh
   rw [kLt_eval h30 h33 hfp ho] at hc2
@@ -98,9 +98,7 @@ theorem abandon_next (H : HandlerPre c) (hh : HintAt c.m0.dmem c.q o) {st' : Mac
     rw [this]
     simp only [List.range_one, List.map_cons, List.map_nil, List.getElem_cons_zero, Sym.eval]
     rfl
-  have hsr : ∀ r, calleeSaved r = true → reg st'.data r = reg c.m0 r := fun r hr ↦ by
-    have hm' : r ∈ [Reg64.rbx, .rbp, .r12, .r13, .r14, .r15] := by
-      cases r <;> simp_all [calleeSaved]
+  have hsr : ∀ r ∈ kept, reg st'.data r = reg c.m0 r := fun r hm' ↦ by
     exact (hm.regs r _ (hsv r hm')).trans ((gE_fixed (o := o) H).regs r)
   refine ⟨⟨?_, hsr, ?_, fun p hp _ ↦ hlim p fun hq ↦ ?_⟩, c.σ, c.h, c.tb, ?_⟩
   · show st'.data.regs.get64 .rsp = _

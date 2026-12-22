@@ -262,8 +262,8 @@ def SegW (sa : BitVec 64) (h : SegHdrs) (g : Segment) (pg : Nat → BitVec 64) (
 and `bounded_dlog`'s table `tb'` (`SegHeld`, the pages, the g-power table and its blocks kept);
 memory changed only in what a call on the segment writes (`SegW`), in `W` and in `TABLE`'s memory;
 the runtime owns only what it owned, what was unmapped and the segment's old blocks; the
-segment's blocks swapped for `h'`'s, each new one handed out, and `TABLE`'s, if built; the
-direction flag clear; and the call's own result `ret h'`. -/
+segment's blocks swapped for `h'`'s, each new one handed out, and `TABLE`'s, if built; the new
+tables' static groups old ones; the direction flag clear; and the call's own result `ret h'`. -/
 def SegCallPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sa : BitVec 64)
     (h : SegHdrs) (s : SegMem GPow) (pg : Nat → BitVec 64) (pgt ga : BitVec 64) (n : Nat)
     (gh : GPowHdr) (tb : Option GPowHdr) (s' : SegMem GPow) (W : BitVec 64 → Prop)
@@ -274,7 +274,8 @@ def SegCallPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sa : Bi
     SegHeld σ' m'.dmem sa h' s' pg pgt ga n gh tb' ∧ s'.mem.g = s.mem.g ∧ TableStep tb tb' ∧
     LiveSwap σ σ' h.blocks (h'.blocks ++ tableNew tb tb') ∧
     (∀ b ∈ h'.blocks, b ∈ h.blocks ∨ Handed S σ σ' (InRegions h.blocks) m m' b.1 b.2) ∧
-    (∀ b ∈ tableNew tb tb', Handed S σ σ' (InRegions h.blocks) m m' b.1 b.2) ∧ ret h' m'
+    (∀ b ∈ tableNew tb tb', Handed S σ σ' (InRegions h.blocks) m m' b.1 b.2) ∧
+    (∀ c ∈ emptyCtrls h', c ∈ emptyCtrls h) ∧ ret h' m'
 
 end
 

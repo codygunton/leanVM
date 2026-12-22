@@ -16,7 +16,8 @@ words carried, since the handler writes only its own ranges of the frame (`Handl
 - `HCtx`: what is fixed at the handler's entry `m0`: the runtime, the segment's machine, the loop's
   RSP `R`, the hint at `q`, the loop's `fp`, program and pc.
 - `HintOk`: the hint's 40 bytes, read-only data apart from what the handler writes.
-- `HandlerPre`: RSP `R`, RDI the hint, R10 the segment; the machine on the segment (`SegOn`, with
+- `HandlerPre`: RSP `R`, RDI the hint (also at `32(%rsp)`), R14D its stream id, R10 the
+  segment; the machine on the segment (`SegOn`, with
   `S + 8` bytes of stack: a callee runs at `R - 8` with `S`); the loop's locals (`HintLocals`) and
   frame (`FrameOk`); the program's sites (for `ExecError::new`), kept where the frame is.
 - `HandlerNext`: at the next hint, RSP `R`, the callee-saved registers and the direction flag
@@ -58,6 +59,8 @@ structure HCtx where
   fp : Nat
   prog : Nat
   pc : Nat
+  /-- The hint's stream id (`plan.streams[first + i]`, R14D at the dispatch). -/
+  sid : Nat
   m0 : MachineData
 
 /-- The segment's machine's regions. -/
@@ -84,6 +87,10 @@ structure HintOk [Kraken.Labels] (c : HCtx) : Prop where
 structure HandlerPre [Kraken.Labels] (c : HCtx) : Prop where
   rsp : rspOf c.m0 = c.R
   rdi : reg c.m0 .rdi = c.q
+  /-- The dispatch keeps the hint's pointer at `32(%rsp)`. -/
+  hintW : WordAt c.m0.dmem (c.R + 32#64) 8 c.q.toNat
+  /-- The hint's stream id, R14D. -/
+  sidR : ((reg c.m0 .r14).setWidth 32).toNat = c.sid
   r10 : reg c.m0 .r10 = c.sa
   on : SegOn c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.m0
   align : c.R.toNat % 16 = 0
@@ -101,20 +108,44 @@ frame. -/
 def HCtx.W (c : HCtx) (p : BitVec 64) : Prop :=
   scratchRet c.m0 (c.S + 8) p ∨ InRange (frameReg c.R).1 (frameReg c.R).2 p
 
-/-- **The end of a handler**, at `m`: RSP `R`, the callee-saved registers and the direction flag
-as at the entry, the frame's bytes outside `fw` as at the entry. -/
-structure HandlerEnd (c : HCtx) (fw : BitVec 64 → Prop) (m : MachineData) : Prop where
+/-- **The end of a handler**, at `m`: RSP `R`, the registers `kept` and the direction flag as at
+the entry, the frame's bytes outside `fw` as at the entry. Inside the walk the callee-saved
+registers are the loop's scratch; a handler keeps those the loop reads after it. -/
+structure HandlerEnd (c : HCtx) (fw : BitVec 64 → Prop) (kept : List Reg64) (m : MachineData) :
+    Prop where
   rsp : rspOf m = c.R
-  saved : ∀ r, calleeSaved r = true → reg m r = reg c.m0 r
+  saved : ∀ r ∈ kept, reg m r = reg c.m0 r
   df : m.df = false
   keep : ∀ p, InRange (frameReg c.R).1 (frameReg c.R).2 p → ¬ fw p →
     m.dmem.get? p = c.m0.dmem.get? p
 
 /-- **At the next hint**: the handler's end, the machine stepped to `s'`. -/
-structure HandlerNext [Kraken.Labels] (c : HCtx) (fw : BitVec 64 → Prop) (s' : SegMem GPow)
-    (m : MachineData) : Prop extends HandlerEnd c fw m where
+structure HandlerNext [Kraken.Labels] (c : HCtx) (fw : BitVec 64 → Prop) (kept : List Reg64)
+    (s' : SegMem GPow) (m : MachineData) : Prop extends HandlerEnd c fw kept m where
   step : ∃ σ' h' tb', SegStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W
     σ' h' s' tb' c.m0 m
+
+/-- **At an error exit**: the handler's end; the runtime from `c.σ` to `σ'`, memory changed only
+in what a call on the segment writes, `TABLE`'s memory and `c.W`; the machine `s'` held in the
+tables `h'`; the segment's blocks swapped for `h'`'s, `TABLE`'s and the error's `eb`, each new one
+handed out; the error `Res eb m` (as `ErrAt` at `192(%rsp)` with its fault's tag, or partly in
+registers at an exit that has not stored it). -/
+structure ErrOut [Kraken.Labels] (c : HCtx) (fw : BitVec 64 → Prop) (kept : List Reg64)
+    (s' : SegMem GPow) (Res : List Region → MachineData → Prop) (m : MachineData) : Prop
+    extends HandlerEnd c fw kept m where
+  err : ∃ σ' h' tb' eb,
+    ProverX64V3Clmul.KeccakGkr.Frame c.rt c.σ σ'
+      (fun p ↦ SegW c.sa c.h c.s.seg c.pg c.n p ∨ TableMem tb' p ∨ c.W p)
+      (InRegions c.h.blocks) c.m0 m ∧
+    SegHeld σ' m.dmem c.sa h' s' c.pg c.pgt c.ga c.n c.gh tb' ∧ s'.mem.g = c.s.mem.g ∧
+    TableStep c.tb tb' ∧ LiveSwap c.σ σ' c.h.blocks (h'.blocks ++ tableNew c.tb tb' ++ eb) ∧
+    (∀ b ∈ h'.blocks ++ tableNew c.tb tb' ++ eb,
+      b ∈ c.h.blocks ∨ Handed (c.S + 8) c.σ σ' (InRegions c.h.blocks) c.m0 m b.1 b.2) ∧
+    Res eb m
+
+/-- The error stored at `192(%rsp)`, its fault's tag `tag`. -/
+def ErrStored (c : HCtx) (tag : Nat) (eb : List Region) (m : MachineData) : Prop :=
+  ErrAt m.dmem (c.R + 192#64) eb ∧ WordAt m.dmem (c.R + 216#64) 4 tag
 
 end
 

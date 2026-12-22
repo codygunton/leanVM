@@ -21,12 +21,12 @@ The ingested labels are `.LSegmentsSegment_N`, the assembly's `.LBB520_N`: `_N` 
   An opcode handler needs its own variant: RDI is not the hint, and its operands come from the
   decoded op (48 bytes) the dispatch copied into the frame. Add `OpPre` next to `HandlerPre` when
   the first opcode handler starts, with the same fields but `hint`.
-- `HandlerNext c fw s' m`: at the loop's continuation, RSP `R`, the callee-saved registers and the
+- `HandlerNext c fw kept s' m`: at the loop's continuation, RSP `R`, the registers `kept` and the
   direction flag kept, the frame's bytes outside the handler's writes `fw` kept, and
   `SegStep … c.W σ' h' s' tb' c.m0 m` to the model's next machine `s'`.
-- The error exit: `ErrOut` (`FrameAddress/Contract.lean`) is `FrameAddress`'s, the `ExecError` at
-  `192(%rsp)` (`ErrAt`) with its fault's tag. Move it to `Handler.lean` with the fault's bytes as a
-  parameter when the second handler needs it.
+- The error exit: `ErrOut c fw kept s' Res m` (`Handler.lean`), the machine `s'` held, the error's
+  blocks handed out, the error `Res eb m`: `ErrStored c tag` (at `192(%rsp)` with its fault's
+  tag), or the handler's own form where the exit keeps part of it in registers (`_1550`, 9593).
 - `Glue.lean`: `Frame.of_safe` and `SegStep.of_writes` (the handler's own writes to the segment are
   a step), `SegStep.mono`, `SegOn.call` (a callee's `SegCallPre` from the handler's frame: RSP
   `R - 8`, memory changed only in the frame since the entry).

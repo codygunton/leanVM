@@ -65,6 +65,9 @@ theorem ok_entryNext_leaf : wEntry.S0.reg .rsp = some (.ptr 0 8) ∧
     writesWithin wEntry.S0 limAbandon = true ∧ findWrite 1 264 wEntry.S0.mem = some (.lit 1, 0) := by
   heavy_decide
 
+/-- The leaf to the product writes nothing. -/
+theorem ok_entryCov_mem : wEntry.S1.mem = [] := by heavy_decide
+
 theorem ok_entryCov : edgeOk2 σCov entry cov 5 wEntry.S1 [] = true ∧
     entry.dirty.all (covered σCov [] entry cov) = true := by heavy_decide
 
