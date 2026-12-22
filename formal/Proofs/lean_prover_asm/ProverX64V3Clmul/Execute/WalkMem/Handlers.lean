@@ -6,6 +6,8 @@ public import ProverX64V3Clmul.Execute.WalkMem.E2.BitDecomposeExp.Hint
 public import ProverX64V3Clmul.Execute.WalkMem.E2.FieldLimbs.Hint
 public import ProverX64V3Clmul.Execute.WalkMem.E3.Set.OpOk
 public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Ok
+public import ProverX64V3Clmul.Execute.WalkMem.E3.Xor.Body.OpOk
+public import ProverX64V3Clmul.Execute.WalkMem.E3.Jump.Assemble
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Conflict
 public import ProverX64V3Clmul.Execute.WalkMem.E2.Callee.Extend
 public import ProverX64V3Clmul.Execute.WalkMem.E2.Callee.LogMiss
@@ -15,17 +17,19 @@ import ProverAsm.Heavy
 /-!
 # `walk::<Mem>`'s handlers, assembled (x86-64)
 
-- `OpenHandlers`: the handlers not proved yet, each typed by its `HintOk`/`OpOk` instance: the
-  hints `FrameAddress` to `Log2Ceil` (tags `0`–`8`), `DigitDecomposeExp` (`11`), `WindowsExp`
-  (`12`), `Inverse` (`14`), `Print` (`15`); the ops `XOR` (`0`), `MUL` (`1`), `JUMP` (`4`),
-  `KECCAK` (`5`).
-- `handlersOk`: every handler's obligation, from the open ones and the proved instances
-  (`BitDecompose` `9`, `BitDecomposeExp` `10`, `FieldLimbs` `13`; `SET` `2`, `DEREF` `3`).
 - `WalkMemCallees`: the contracts of every callee the walk and its proved handlers call, in one
   list. `GPow::extend`, `GPow::log_miss`, `heap_base::<Mem>` and `Mem::conflict` enter through
   their bridges (`memExtend_spec`, `memLogMiss_spec`, `memHeapBase_spec_of`, `memConflict_spec`),
   each with the stack its own frame leaves.
-- `walk_mem_spec'`: `walk::<Mem>` meets its contract from the callees' list and the open handlers.
+- `OpenHandlers`: what is not proved yet. The handlers with no proof, each typed by its
+  `HintOk`/`OpOk` instance: the hints `FrameAddress` to `Log2Ceil` (tags `0`–`8`),
+  `DigitDecomposeExp` (`11`), `WindowsExp` (`12`), `Inverse` (`14`), `Print` (`15`), and the op
+  `KECCAK` (`5`). The open pieces of the proved handlers: `XOR`'s and `MUL`'s (`QuotOk`, `QPutOk`,
+  `XPutOk`, `NewChunkXOk`) and `JUMP`'s (`TakenOk`).
+- `handlersOk`: every handler's obligation. The proved ones: `BitDecompose` (`9`),
+  `BitDecomposeExp` (`10`), `FieldLimbs` (`13`); `XOR` and `MUL` (`0`, `1`,
+  `opOk_xorMul_of_pieces`), `SET` (`2`), `DEREF` (`3`), `JUMP` (`4`, `opOk_jump`).
+- `walk_mem_spec'`: `walk::<Mem>` meets its contract from the callees' list and what is open.
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem
@@ -41,43 +45,6 @@ open ProverAsm.Runtime.X64.GrowOneDrowVec (drowVecGrowOneSym)
 @[expose] public section
 
 variable [Host]
-
-/-- **The handlers not proved yet**, each its `HintOk`/`OpOk` instance (`hintTag`, `opTag`). -/
-structure OpenHandlers (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop where
-  frameAddress : HintOk K rt S 0
-  allocFrames : HintOk K rt S 1
-  alloc : HintOk K rt S 2
-  allocDyn : HintOk K rt S 3
-  allocArm : HintOk K rt S 4
-  cellAddress : HintOk K rt S 5
-  witnessStack : HintOk K rt S 6
-  witnessHeap : HintOk K rt S 7
-  log2Ceil : HintOk K rt S 8
-  digitDecomposeExp : HintOk K rt S 11
-  windowsExp : HintOk K rt S 12
-  inverse : HintOk K rt S 14
-  print : HintOk K rt S 15
-  xor : OpOk K rt S 0
-  mul : OpOk K rt S 1
-  jump : OpOk K rt S 4
-  keccak : OpOk K rt S 5
-
-/-- **Every handler's obligation**, from the open handlers and the proved ones: `BitDecompose`
-(`9`), `BitDecomposeExp` (`10`), `FieldLimbs` (`13`), `SET` (`2`), `DEREF` (`3`). -/
-theorem handlersOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (U : OpenHandlers K rt S)
-    (hBD : HintOk K rt S 9) (hBDE : HintOk K rt S 10) (hFL : HintOk K rt S 13)
-    (hSet : OpOk K rt S 2) (hDeref : OpOk K rt S 3) : ∀ h, HandlerOk K rt S h
-  | .hint ⟨t, ht⟩ =>
-    match t, ht with
-    | 0, _ => U.frameAddress | 1, _ => U.allocFrames | 2, _ => U.alloc | 3, _ => U.allocDyn
-    | 4, _ => U.allocArm | 5, _ => U.cellAddress | 6, _ => U.witnessStack
-    | 7, _ => U.witnessHeap | 8, _ => U.log2Ceil | 9, _ => hBD | 10, _ => hBDE
-    | 11, _ => U.digitDecomposeExp | 12, _ => U.windowsExp | 13, _ => hFL | 14, _ => U.inverse
-    | 15, _ => U.print | _ + 16, h => absurd h (by omega)
-  | .op ⟨t, ht⟩ =>
-    match t, ht with
-    | 0, _ => U.xor | 1, _ => U.mul | 2, _ => hSet | 3, _ => hDeref | 4, _ => U.jump
-    | 5, _ => U.keccak | _ + 6, h => absurd h (by omega)
 
 /-- **The callees' contracts** of `walk::<Mem>` and its proved handlers, with `S` bytes of stack
 below a call from the loop. A callee entered through its bridge has the stack its frame leaves:
@@ -126,32 +93,73 @@ theorem memHeapBase : MemHeapBaseSpec rt S := by
 
 end WalkMemCallees
 
-/-- **Every handler's obligation**, from the callees' contracts and the open handlers. -/
-theorem handlersOk_of_callees {K : MemWalkKit} {rt : Runtime} {S : Nat} (C : WalkMemCallees rt S)
+/-- **What is not proved yet**: the handlers with no proof, each its `HintOk`/`OpOk` instance
+(`hintTag`, `opTag`), and the open pieces of `XOR`'s and `MUL`'s handler and of `JUMP`'s. -/
+structure OpenHandlers (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop where
+  frameAddress : HintOk K rt S 0
+  allocFrames : HintOk K rt S 1
+  alloc : HintOk K rt S 2
+  allocDyn : HintOk K rt S 3
+  allocArm : HintOk K rt S 4
+  cellAddress : HintOk K rt S 5
+  witnessStack : HintOk K rt S 6
+  witnessHeap : HintOk K rt S 7
+  log2Ceil : HintOk K rt S 8
+  digitDecomposeExp : HintOk K rt S 11
+  windowsExp : HintOk K rt S 12
+  inverse : HintOk K rt S 14
+  print : HintOk K rt S 15
+  keccak : OpOk K rt S 5
+  quot : E3.Xor.QuotOk K rt S
+  qPut : E3.Xor.QPutOk K rt S
+  xPut : E3.Xor.XPutOk K rt S
+  newChunkX : E3.Xor.NewChunkXOk K rt S
+  taken : E3.Jump.TakenOk K rt S
+
+/-- **Every handler's obligation**, from the callees' contracts and what is not proved yet. -/
+theorem handlersOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (C : WalkMemCallees rt S)
     (U : OpenHandlers K rt S) : ∀ h, HandlerOk K rt S h := by
   obtain ⟨Sd, hSd, hD⟩ := C.dlog
-  exact handlersOk U
-    (E2.BitDecompose.hintOk_bitDecompose C.memGrow C.memConflict C.memSpread C.execErrorNew
-      C.memHeapBase)
-    (E2.BitDecomposeExp.hintOk_bitDecomposeExp C.memGrow C.memConflict C.memSpread
-      C.execErrorNew C.memHeapBase hSd hD)
-    (E2.FieldLimbs.hintOk_fieldLimbs C.memGrow C.memConflict C.memSpread C.execErrorNew)
-    (E3.Set.opOk_set C.execErrorNew C.memGrow C.memConflict C.memSpread C.malloc C.drowVecGrowOne)
-    (E4.Deref.opOk3 C.execErrorNew C.memGrow C.readsGrowOne C.memLogMiss C.memLink C.memSpread
-      C.memConflict C.memExtend C.memNote C.malloc C.drowVecGrowOne)
+  have hXM := E3.Xor.opOk_xorMul_of_pieces U.quot U.qPut U.xPut U.newChunkX C.memGrow
+    C.readsGrowOne C.execErrorNew babyBlocksPos
+  have hBD : HintOk K rt S 9 := E2.BitDecompose.hintOk_bitDecompose C.memGrow C.memConflict
+    C.memSpread C.execErrorNew C.memHeapBase
+  have hBDE : HintOk K rt S 10 := E2.BitDecomposeExp.hintOk_bitDecomposeExp C.memGrow
+    C.memConflict C.memSpread C.execErrorNew C.memHeapBase hSd hD
+  have hFL : HintOk K rt S 13 := E2.FieldLimbs.hintOk_fieldLimbs C.memGrow C.memConflict
+    C.memSpread C.execErrorNew
+  have hSet : OpOk K rt S 2 := E3.Set.opOk_set C.execErrorNew C.memGrow C.memConflict C.memSpread
+    C.malloc C.drowVecGrowOne
+  have hDeref : OpOk K rt S 3 := E4.Deref.opOk3 C.execErrorNew C.memGrow C.readsGrowOne
+    C.memLogMiss C.memLink C.memSpread C.memConflict C.memExtend C.memNote C.malloc
+    C.drowVecGrowOne
+  have hJump : OpOk K rt S 4 := E3.Jump.opOk_jump U.taken C.memGrow C.readsGrowOne
+    C.execErrorNew babyBlocksPos C.malloc C.drowVecGrowOne
+  rintro (⟨t, ht⟩ | ⟨t, ht⟩)
+  · show HintOk K rt S t
+    match t, ht with
+    | 0, _ => exact U.frameAddress | 1, _ => exact U.allocFrames | 2, _ => exact U.alloc
+    | 3, _ => exact U.allocDyn | 4, _ => exact U.allocArm | 5, _ => exact U.cellAddress
+    | 6, _ => exact U.witnessStack | 7, _ => exact U.witnessHeap | 8, _ => exact U.log2Ceil
+    | 9, _ => exact hBD | 10, _ => exact hBDE | 11, _ => exact U.digitDecomposeExp
+    | 12, _ => exact U.windowsExp | 13, _ => exact hFL | 14, _ => exact U.inverse
+    | 15, _ => exact U.print | _ + 16, h => exact absurd h (by omega)
+  · show OpOk K rt S t
+    match t, ht with
+    | 0, _ => exact hXM.1 | 1, _ => exact hXM.2 | 2, _ => exact hSet | 3, _ => exact hDeref
+    | 4, _ => exact hJump | 5, _ => exact U.keccak | _ + 6, h => exact absurd h (by omega)
 
 /-- **`walk::<Mem>` meets its contract**, its code at `k`, from its callees' contracts
-(`WalkMemCallees`) and the handlers not proved yet (`OpenHandlers`). -/
+(`WalkMemCallees`) and what is not proved yet (`OpenHandlers`). -/
 theorem walk_mem_spec' {K : MemWalkKit} {rt : Runtime} {S k : Nat}
     (hpl : Placed ExecuteMem.code k) (C : WalkMemCallees rt S) (U : OpenHandlers K rt S) :
     WalkMemSpec K rt S :=
-  walk_mem_spec hpl (handlersOk_of_callees C U) C.execErrorNew C.memExtend C.rowSetDrop C.free
+  walk_mem_spec hpl (handlersOk C U) C.execErrorNew C.memExtend C.rowSetDrop C.free
     babyBlocksPos
 
 end
 
 #guard_axioms handlersOk
-#guard_axioms handlersOk_of_callees
 #guard_axioms walk_mem_spec'
 
 end ProverX64V3Clmul.Execute.WalkMem
