@@ -168,7 +168,7 @@ end
 
 /-! ## The rows across a step -/
 
-section
+public section
 
 variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {sa : BitVec 64}
   {h h' : SegHdrs} {s s' : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat}
@@ -251,7 +251,7 @@ theorem _root_.ProverX64V3Clmul.Execute.SegWalk.SegStep.byte_kept (hs : SegStep 
 
 end
 
-section
+public section
 
 variable [Host] {c : OpCtx} {S : Nat} {σ σ' : RtState} {h h' : SegHdrs} {s s' : SegMem GPow}
   {tb tb' : Option GPowHdr} {W : BitVec 64 → Prop} {m m' : MachineData}
@@ -342,7 +342,7 @@ end
 
 /-! ## `Mid` across a piece's step -/
 
-section
+public section
 
 variable [Host] {c : OpCtx} {isXor : Bool} {ac : Nat} {s s' : SegMem GPow} {m m' : MachineData}
   {σ1 σ2 : RtState} {h1 h2 : SegHdrs} {tb1 tb2 : Option GPowHdr} {W : BitVec 64 → Prop}
@@ -439,6 +439,15 @@ theorem Mid.of_step (M : Mid c isXor ac s m)
     acW := hacW
     acW48 := hacW48
     tag := htag }
+
+/-- **The program's sites between the pieces**: in memory that agrees with `Mid`'s machine outside
+what the handler writes (`c.W`: the callees' stack, the frame), as at `ExecError::new`'s call
+after the error's arguments are stored. The entry's `SitesFoot` across `Mid`'s step. -/
+theorem Mid.sitesAt (H : OpPre c) (M : Mid c isXor ac s m) {d : DataMem}
+    (hd : ∀ p, ¬ c.W p → d.get? p = m.dmem.get? p) : SitesAt d (BitVec.ofNat 64 c.prog) :=
+  have ⟨_, hP⟩ := H.sites
+  have ⟨_, _, _, hs, _⟩ := M.step
+  hP.sitesAt_step hP.w hs fun p hp ↦ hd p (hP.w p hp)
 
 end
 
