@@ -53,8 +53,8 @@ theorem toNat_add_ofNat_sub {base : BitVec 64} {k : Nat} (hk : k < 2 ^ 64) :
 of `f x`, `x` the inputs at the start, word `i` of the buffer is `f x i` when its bytes are outside
 the scratch stack, the counter and the heap's scratch. -/
 theorem BufsPost.word {bs : List Buf} {I : Type} {decode : DataMem → I}
-    {val : I → BitVec 64 → UInt8} {S : Nat} {H : BitVec 64 → Prop} {σ : RtState} {T : Nat} {lines : Nat → BitVec 64 × Nat}
-    {m m' : MachineData}
+    {val : I → BitVec 64 → UInt8} {S : Nat} {H : BitVec 64 → Prop} {σ : RtState} {T : Nat}
+    {lines : Nat → BitVec 64 × Nat} {m m' : MachineData}
     (h : BufsPost bs decode val S H σ T lines m m') {b : Buf} (hb : b ∈ bs)
     (hw : b.base.toNat + b.size ≤ 2 ^ 64) {f : I → Nat → UInt64}
     (hval : ∀ x p, InRange b.base b.size p → val x p = wordByte b.base (f x) p) {i : Nat}
@@ -112,8 +112,8 @@ def runVal (shape : ProverAsm.Model.KeccakGkr.Witness.Shape) (col : BitVec 64)
 when its bytes are outside the scratch stack, the counter and the heap's scratch. -/
 theorem run_site_model {shape : ProverAsm.Model.KeccakGkr.Witness.Shape}
     (hv : shape.Valid) {col : BitVec 64} {I : Type} {decode : DataMem → I}
-    {inputsOf : I → Array KeccakState} {S : Nat} {H : BitVec 64 → Prop} {σ : RtState} {T : Nat} {lines : Nat → BitVec 64 × Nat}
-    {m m' : MachineData}
+    {inputsOf : I → Array KeccakState} {S : Nat} {H : BitVec 64 → Prop} {σ : RtState} {T : Nat}
+    {lines : Nat → BitVec 64 × Nat} {m m' : MachineData}
     (h : BufsPost [colBuf col shape.slots shape.nBlocks] decode
       (fun x ↦ runVal shape col (inputsOf x)) S H σ T lines m m')
     (hw : col.toNat + (colBuf col shape.slots shape.nBlocks).size ≤ 2 ^ 64)
@@ -141,8 +141,8 @@ theorem run_site_model {shape : ProverAsm.Model.KeccakGkr.Witness.Shape}
 any order `l` of the blocks (`run_perm`). -/
 theorem run_site_perm {shape : ProverAsm.Model.KeccakGkr.Witness.Shape}
     (hv : shape.Valid) {col : BitVec 64} {I : Type} {decode : DataMem → I}
-    {inputsOf : I → Array KeccakState} {S : Nat} {H : BitVec 64 → Prop} {σ : RtState} {T : Nat} {lines : Nat → BitVec 64 × Nat}
-    {m m' : MachineData}
+    {inputsOf : I → Array KeccakState} {S : Nat} {H : BitVec 64 → Prop} {σ : RtState} {T : Nat}
+    {lines : Nat → BitVec 64 × Nat} {m m' : MachineData}
     (h : BufsPost [colBuf col shape.slots shape.nBlocks] decode
       (fun x ↦ runVal shape col (inputsOf x)) S H σ T lines m m')
     (hw : col.toNat + (colBuf col shape.slots shape.nBlocks).size ≤ 2 ^ 64)
@@ -204,8 +204,8 @@ def fromCommittedVal (n written : Nat) (ext : BitVec 64) (c : Nat → UInt64) (p
 k` of the extent is the model's block `g`, rerun from the committed column, at round `r`
 (`image`), when its bytes are outside the scratch stack, the counter and the heap's scratch. -/
 theorem fromCommitted_site_model {n : Nat} {ext : BitVec 64} {written : Nat} {I : Type}
-    {decode : DataMem → I} {colOf : I → Nat → UInt64} {S : Nat} {H : BitVec 64 → Prop}
-    {σ : RtState} {T : Nat} {lines : Nat → BitVec 64 × Nat}
+    {decode : DataMem → I} {colOf : I → Nat → UInt64} {S : Nat} {H : BitVec 64 → Prop} {σ : RtState} {T : Nat}
+    {lines : Nat → BitVec 64 × Nat}
     {m m' : MachineData}
     (h : BufsPost [extBuf ext written] decode (fun x ↦ fromCommittedVal n written ext (colOf x)) S H σ T lines m m')
     (hw : ext.toNat + (extBuf ext written).size ≤ 2 ^ 64) {r g k : Nat} (hr : r < 25)
@@ -237,8 +237,8 @@ theorem fromCommitted_site_model {n : Nat} {ext : BitVec 64} {written : Nat} {I 
 `r` applies χ to (the input state for `r = 0`), when the committed column holds the inputs' lanes
 (`n` words per lane). -/
 theorem fromCommitted_site_bits {n : Nat} {ext : BitVec 64} {written : Nat} {I : Type}
-    {decode : DataMem → I} {colOf : I → Nat → UInt64} {S : Nat} {H : BitVec 64 → Prop}
-    {σ : RtState} {T : Nat} {lines : Nat → BitVec 64 × Nat}
+    {decode : DataMem → I} {colOf : I → Nat → UInt64} {S : Nat} {H : BitVec 64 → Prop} {σ : RtState} {T : Nat}
+    {lines : Nat → BitVec 64 × Nat}
     {m m' : MachineData}
     (h : BufsPost [extBuf ext written] decode (fun x ↦ fromCommittedVal n written ext (colOf x)) S H σ T lines m m')
     (hw : ext.toNat + (extBuf ext written).size ≤ 2 ^ 64) {inputs : Array KeccakState}
