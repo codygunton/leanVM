@@ -344,15 +344,17 @@ def nSym (t : Tbl) : Sym := match t.nSlot with
 def lockSlot : Tbl → Nat
   | set => 160 | _ => 24
 
-/-- The frame's words the publication writes outside the job's words (`F + 96` to `F + 152`): the
-task count's, the lock's address's, `IN_TASK`'s address's (`XOR`), a flag (`KECCAK`'s at `F + 88`). -/
+/-- The frame's words the publication writes, as (offset, bytes): the job's words (`F + 96` to
+`F + 152`; but for `KECCAK`, not the parts' end at `F + 128`, which the later tables read), the task
+count's, the lock's address's, `IN_TASK`'s address's (`XOR`), a flag (`KECCAK`'s at `F + 88`). -/
 def fws : Tbl → List (Nat × Nat)
-  | xor => [(24, 8), (8, 8)] | set => [(24, 8), (160, 8)] | kec => [(88, 4)] | _ => [(24, 8)]
+  | xor => [(96, 32), (136, 16), (24, 8), (8, 8)] | set => [(96, 32), (136, 16), (24, 8), (160, 8)]
+  | kec => [(96, 56), (88, 4)] | _ => [(96, 32), (136, 16), (24, 8)]
 
-/-- The frame's bytes the job's head writes outside the job's words, offsets in the walks' frame
-region (8 past the frame word's): `SET`'s task count. -/
+/-- The frame's bytes the job's head may write, offsets in the walks' frame region (8 past the frame
+word's): the job's words (`KECCAK`'s with the parts' end), `SET`'s task count. -/
 def headRanges : Tbl → List (Nat × Nat)
-  | set => [(32, 40), (104, 160)] | _ => [(104, 160)]
+  | set => [(32, 40), (104, 136), (144, 160)] | kec => [(104, 160)] | _ => [(104, 136), (144, 160)]
 
 /-- The frame's bytes the lock's walk writes, offsets in the walks' frame region: the lock's address's
 word (`KECCAK`: a flag at `F + 88`). -/

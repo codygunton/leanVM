@@ -140,7 +140,7 @@ theorem RsRt.tls [Kraken.Labels] {rt : Runtime} {S Sw : Nat} {m0 : MachineData} 
 /-- The job's head to `__tls_get_addr`'s call: only the frame written, at the return slot and the
 job's words; RSP the return slot, RDI `IN_TASK`'s `tls_index`, R15 the task count. -/
 abbrev XprePost (S' : SState) : Prop :=
-  writesIn [0] S' = true ∧ keepsOff 0 176 [(0, 8), (104, 160)] S'.mem = true ∧
+  writesIn [0] S' = true ∧ keepsOff 0 176 [(0, 8), (104, 136), (144, 160)] S'.mem = true ∧
     wroteAt 0 (96 + 8) 8 (.ptr 0 144) S'.mem = true ∧ wroteAt 0 (104 + 8) 8 (.reg .r13) S'.mem = true ∧
     wroteAt 0 (112 + 8) 8 (.reg .rax) S'.mem = true ∧ wroteAt 0 (120 + 8) 8 (.reg .r13) S'.mem = true ∧
     wroteAt 0 (136 + 8) 8 (.ptr 0 64) S'.mem = true ∧ wroteAt 0 (144 + 8) 8 (.ptr 0 112) S'.mem = true ∧
@@ -156,9 +156,11 @@ theorem Tbl.xpre_ok : Tbl.xor.xpre0.conds = [] ∧
 def xN : SBool := .cmp .ult .W64 (.reg .r15) (.lit 2)
 
 /-- The job's head from `__tls_get_addr`'s call, after its three live leaves: the frame written only
-at `F + 8` (`IN_TASK`'s address), `IN_TASK` set; RSP the frame, R15 kept. -/
+at `F + 8`, with `IN_TASK`'s address (RAX plus its `@DTPOFF`), `IN_TASK` set; RSP the frame, R15
+kept. -/
 abbrev XPost (S' : SState) : Prop :=
   writesIn [0, 1] S' = true ∧ keepsOff 0 176 [(16, 24)] S'.mem = true ∧
+    wroteAt 0 (8 + 8) 8 (.bin .add .W64 (.reg .rax) (.label inTaskDtpoff)) S'.mem = true ∧
     wroteAt 1 0 1 (.lit 1) S'.mem = true ∧ S'.reg .rsp = some (.ptr 0 8) ∧
     S'.reg .r15 = some (.reg .r15)
 
@@ -223,13 +225,14 @@ theorem xpub_head {k : Nat} (hp : Placed Tbl.xor.pseg k) {rt : Runtime} {S Sw Sd
   -- The walk writes the frame's return slot and job words only.
   have hso01 : SameOutside d0 d1 (fun q ↦ frameW .xor F q ∨ wakeSt F Sw q) := fun q hq ↦
     frame_same hm1 hwf.toWFRo hb0 (rs := []) hwi
-      (P := fun i ↦ ∃ ab ∈ [((0 : Nat), (8 : Nat)), (104, 160)], ab.1 ≤ i ∧ i < ab.2)
+      (P := fun i ↦ ∃ ab ∈ [((0 : Nat), (8 : Nat)), (104, 136), (144, 160)], ab.1 ≤ i ∧ i < ab.2)
       (fun i hi hP ↦ keepsOff_none hko hi fun ab hab h ↦ hP ⟨ab, hab, h⟩)
       (fun hin ⟨ab, hab, h1, h2⟩ ↦ by
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hab
-        rcases hab with rfl | rfl
+        rcases hab with rfl | rfl | rfl
         · exact hq (.inr (ret_wakeSt hF hsw hin h2))
-        · exact hq (.inl (.inl ((frame_off_iff hF (by omega) hin).mpr ⟨h1, h2⟩))))
+        · exact hq (.inl (frameW_of_off hF hin ⟨(96, 32), by simp [Tbl.fws], by dsimp only at h1 h2 ⊢; omega⟩))
+        · exact hq (.inl (frameW_of_off hF hin ⟨(136, 16), by simp [Tbl.fws], by dsimp only at h1 h2 ⊢; omega⟩)))
       (fun r hr ↦ by cases hr)
   have hWlow : ∀ q, frameW .xor F q ∨ wakeSt F Sw q → low F S q := fun q h ↦
     h.elim (frameW_low hF) (wakeSt_low hF hsw)
@@ -372,9 +375,9 @@ theorem xpub_head {k : Nat} (hp : Placed Tbl.xor.pseg k) {rt : Runtime} {S Sw Sd
   -- The memory after the walk: `F + 8` and `IN_TASK` written.
   have hb20 : env2.regions[0]? = some (F - 8#64, 176) := rfl
   have post : ∀ {S' : SState} {d : MachineData}, Match env2 S' d → XPost S' →
-      reg d .rsp = F ∧ d.df = false ∧ PFrame F C dp d.dmem ∧ WordAt d.dmem it 1 1 ∧ Kept d2 d.dmem ∧
+      reg d .rsp = F ∧ d.df = false ∧ PFrame F C dp d.dmem ∧ ItSet .xor F it d.dmem ∧ Kept d2 d.dmem ∧
         SameOutside d2 d.dmem (fun q ↦ frameW .xor F q ∨ InRange it 1 q ∨ False) ∧ PNAt .xor F n d := by
-    intro S' d hm ⟨hwi', hfw, wit, hsp', h15'⟩
+    intro S' d hm ⟨hwi', hfw, w8, wit, hsp', h15'⟩
     have same : ∀ q, (InRange (F - 8#64) 176 q →
         ¬ ∃ ab ∈ [((16 : Nat), (24 : Nat))], ab.1 ≤ (q - (F - 8#64)).toNat ∧ (q - (F - 8#64)).toNat < ab.2) →
         ¬ InRange it 1 q → d.dmem.get? q = d2.get? q := fun q h1 h2 ↦
@@ -398,10 +401,16 @@ theorem xpub_head {k : Nat} (hp : Placed Tbl.xor.pseg k) {rt : Runtime} {S Sw Sd
         omega
       · rw [add_ofNat_zero]
         exact eq_of_inRange_one hin ▸ hl
-    · have := wordAt1_of_bytesAt (hm.bytesAt_write (r := 1) rfl (o := 0) (n := 1) (by omega) (wroteAt_get wit))
-        (by show (BitVec.ofNat 64 1).toNat < 256; decide)
-      rw [add_ofNat_zero] at this
-      exact this
+    · refine ⟨?_, fun _ ↦ ?_⟩
+      · have := wordAt1_of_bytesAt (hm.bytesAt_write (r := 1) rfl (o := 0) (n := 1) (by omega)
+          (wroteAt_get wit)) (by show (BitVec.ofNat 64 1).toNat < 256; decide)
+        rw [add_ofNat_zero] at this
+        exact this
+      · have := frame_write hm hb20 (o := 8) (by omega) (wroteAt_get w8)
+        rwa [show (Sym.bin .add .W64 (.reg .rax) (.label inTaskDtpoff)).eval env2 = it by
+          show BinOp.apply .add .W64 (reg st2.data .rax) (Kraken.label! inTaskDtpoff).toBitVec = it
+          rw [hrax2', add_apply]
+          rfl] at this
     · simp only [or_false, not_or] at hq
       obtain ⟨hqf, hqit⟩ := hq
       exact same q (fun hin hP ↦ hqf (frameW_of_off hF hin (Tbl.xor_xpost_sub _ hP))) hqit
@@ -455,12 +464,13 @@ theorem xpublish_at {kp kw : Nat} (hpp : Placed Tbl.xor.pseg kp) (hpw : Placed T
     (hwake : FutexWakeSpec Sw) {dp : BitVec 64} {st : MachineState}
     (hrs : RsRt rt S m0 F K hb σ st.data.dmem) (hst : PStart .xor kp F (xorIt tb) n C dp st.data.dmem st) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ σ' d2, XCall F Sw σ σ' st.data.dmem d2 ∧
-      ((∃ p' wp, (∀ q, pubW .xor F Sw (xorIt tb) p' wp T d2 q → ¬ InLive σ' q ∧
+      RsRt rt S m0 F K hb σ' d2 ∧
+      ((∃ p' wp, 2 ≤ T ∧ (∀ q, pubW .xor F Sw (xorIt tb) p' wp T d2 q → ¬ InLive σ' q ∧
           (low F S q → frameW .xor F q ∨ wakeSt F Sw q)) ∧
         PCall .xor kp Sd rt σ' F (xorIt tb) cell n C dp p' wp T w0 Sw d2 st' ∧ PoolAt p' wp T d2) ∨
         PInline .xor F (xorIt tb) n C dp T d2 st')) st := by
   refine Eventually.bind (xpub_head hpp htls hplt hy he hx hrs hst) fun st1 ⟨σ', d2, hxc, hrs2, h1⟩ ↦ ?_
-  have main : Eventually (step1 Host.exe) (fun st' ↦ (∃ p' wp, (∀ q, pubW .xor F Sw (xorIt tb) p' wp T d2 q →
+  have main : Eventually (step1 Host.exe) (fun st' ↦ (∃ p' wp, 2 ≤ T ∧ (∀ q, pubW .xor F Sw (xorIt tb) p' wp T d2 q →
       ¬ InLive σ' q ∧ (low F S q → frameW .xor F q ∨ wakeSt F Sw q)) ∧
       PCall .xor kp Sd rt σ' F (xorIt tb) cell n C dp p' wp T w0 Sw d2 st' ∧ PoolAt p' wp T d2) ∨
       PInline .xor F (xorIt tb) n C dp T d2 st') st1 := by
@@ -479,9 +489,9 @@ theorem xpublish_at {kp kw : Nat} (hpp : Placed Tbl.xor.pseg kp) (hpw : Placed T
         · exact hk q (hpK q (.inr (.inr ⟨i, hi, ho, hin⟩)))
         · exact ⟨fun hl ↦ (hrs2.lowOk q (wakeSt_low hy.frame he.sw h)).2.2 hl, fun _ ↦ .inr h⟩
       exact Eventually.mono (pub_pool .xor hpp hpw hy' hpp' hwake h1) fun st' h' ↦
-        .inl ⟨p', wp, hoff, h'.1, hpp'.pre.pool⟩
+        .inl ⟨p', wp, h1.2.2.1, hoff, h'.1, hpp'.pre.pool⟩
     · exact .done _ (.inr h1)
-  exact Eventually.mono main fun st' h' ↦ ⟨σ', d2, hxc, h'⟩
+  exact Eventually.mono main fun st' h' ↦ ⟨σ', d2, hxc, hrs2, h'⟩
 
 end
 

@@ -64,7 +64,7 @@ theorem upper_slot {F : BitVec 64} {o i : Nat} (h1 : 168 ≤ o) (h2 : o + i < 22
   exact inRange_off0 (by omega) (by decide)
 
 theorem low_nums {S : Nat} {F q : BitVec 64} (hF : FrameFit S F) (hq : low F S q) :
-    F.toNat - (S + 8) ≤ q.toNat ∧ q.toNat < F.toNat + 176 := by
+    F.toNat - (S + 8) ≤ q.toNat ∧ q.toNat < F.toNat + 168 := by
   have e := hF.lowBase
   have := hF.hi
   have := hF.lo
@@ -257,7 +257,7 @@ theorem run_step (hpre : AppendPre rt S Sw Sd A m0) {n : Nat} {σ σ' : RtState}
     (hWs : ∀ q, (X.W q ∧ ¬ InRange A.it 1 q) ∨ X.Freed q → 2 ≤ A.T →
       ∀ lines, TlsScratch σ A.T A.tbs A.off lines m.dmem → ∀ i < A.T,
         ¬ InScratch (scratchCell (A.tbs i) A.off) (lines i) q)
-    (hWm : ∀ q, X.W q → AppMay S A m0 q) (hFr : ∀ q, X.Freed q → A.Fresh m0 q)
+    (hWm : ∀ q, X.W q → AppMay S A m0 q) (hFr : ∀ q, X.Freed q → A.FreshN n m0 q)
     (hfr : KeccakGkr.Frame rt σ σ' (X.W1 S m) X.Freed m d) (hlive : σ'.live = X.liveAfter σ.live) :
     Kept m0.dmem d.dmem ∧ Scratches S n A m0 σ' d.dmem ∧ SameOutside m0.dmem d.dmem (AppMay S A m0) ∧
       (∀ q, σ'.own q → A.FreshN n m0 q) ∧ ∀ b ∈ A.σ0.live, A.KeepBlk b → b ∈ σ'.live := by
@@ -292,8 +292,8 @@ theorem run_step (hpre : AppendPre rt S Sw Sd A m0) {n : Nat} {σ σ' : RtState}
       · exact h3 h
       · exact KeccakGkr.not_isNone_of_isSome h5 h
   refine ⟨fun q h ↦ hfr.1 q (hl.kept q h), fun h2 ↦ ?_, fun q hq ↦ ?_, fun q ho ↦ ?_, fun b hb0 hK ↦ ?_⟩
-  · obtain ⟨lines, hts, hoff⟩ := hl.scratch h2
-    refine ⟨lines, fun i hi ↦ ?_, hoff⟩
+  · obtain ⟨lines, hts, hoff, hfr0⟩ := hl.scratch h2
+    refine ⟨lines, fun i hi ↦ ?_, hoff, hfr0⟩
     obtain ⟨hsa, hlv, hdis, hco⟩ := hts i hi
     have hnW : ∀ q, InScratch (scratchCell (A.tbs i) A.off) (lines i) q → ¬ X.W q ∧ ¬ X.Freed q :=
       fun q hq ↦ ⟨fun h ↦ hWs q (.inl ⟨h, (hoff i hi q hq).2.2.2.2.1⟩) h2 lines hts i hi hq,
@@ -320,23 +320,24 @@ theorem run_step (hpre : AppendPre rt S Sw Sd A m0) {n : Nat} {σ σ' : RtState}
         have := hscrN q h
         rw [KeccakGkr.scratch_iff (by omega)]
         omega
-    · rcases hFr q h with h | h | h
+    · rcases hFr q h with (h | h | h) | ⟨t, -, h⟩
       · exact hq (.inl h)
       · exact hq (.inr (.inl h))
       · exact hq (.inr (.inr (.inr (.inl (.inr (.inr ⟨h.1, h.2.imp fun _ h' ↦ ⟨h'.1, .inr h'.2⟩⟩))))))
+      · exact hq (.inr (.inr (.inr (.inl (.inl ⟨t, .inr (.inl h)⟩)))))
     · exact hq (.inr (.inl (KeccakGkr.isNone_of_kept hl.kept h)))
   · rcases hfr.2.2.2.2.1 q ho with h | h | h
     · exact hl.ownSub q h
     · exact .inl (.inr (.inl (KeccakGkr.isNone_of_kept hl.kept h)))
-    · exact .inl (hFr q h)
+    · exact hFr q h
   · rw [hlive]
     refine X.mem_liveAfter (hl.liveKeep b hb0 hK) fun hpos hf ↦ ?_
     have hin : InRange b.1 b.2 b.1 := by simpa [InRange] using hpos
-    rcases hFr _ hf with h | h | ⟨h2, i, hi, h⟩
+    rcases hFr _ hf with (h | h | ⟨h2, i, hi, h⟩) | ⟨t, -, hbuf⟩
     · exact not_own_of_live hla0 hb0 hin h
     · exact KeccakGkr.not_isNone_of_isSome (by
         have := (hla0.2.2 b hb0).1 0 hpos; rwa [add_ofNat_zero] at this) h
-    · have hne : b ≠ lineBlock (A.lines0 i) := hK.2 h2 i hi
+    · have hne : b ≠ lineBlock (A.lines0 i) := hK.2.2 h2 i hi
       have hl0 := ((hpre.scratch h2).1 i hi).2.1
       have hpl : 0 < (A.lines0 i).2 := by
         by_contra h0
@@ -344,6 +345,11 @@ theorem run_step (hpre : AppendPre rt S Sw Sd A m0) {n : Nat} {σ σ' : RtState}
         unfold InRange at h
         omega
       exact inRange_live_apart hla0 hb0 (hl0 hpl) hne hin h
+    · -- An old chunks' buffer: a block live at the entry the run does not keep.
+      obtain ⟨b', hb', hin'⟩ := hbuf
+      obtain ⟨t', -, hbt⟩ := A.of_mem_Bd ((hpre.rtab t).bBuf b' hb')
+      exact inRange_live_apart hla0 hb0 (hpre.pro.bLive b' (A.mem_Bd (Nat.zero_le _) hbt))
+        (fun e ↦ hK.2.1 t (e ▸ hb')) hin hin'
 
 /-- **The next table's hypotheses after the step**: from a table's join's end `m` (`BJoin`'s facts)
 and the step's end (`BAt`), the link before the next table and its dispatch's hypotheses with the
@@ -352,10 +358,10 @@ theorem link_step (hpre : AppendPre rt S Sw Sd A m0) {tb : Tbl} (hk : tb ≠ .ke
     {X : BCtx} (hXF : X.F = A.F) (hXsf : X.sf = A.sf) (hXtls : X.tls = A.it) {m : MachineData}
     (hb : BHyp rt S σ X m) (hl : Link rt S (tb.idx + 1) A m0 σ m.dmem)
     (hW : ∀ q, (X.W q ∧ ¬ InRange A.it 1 q) ∨ X.Freed q → ¬ upper A.F q ∧
-      (∀ t, tb.idx < t.idx → ¬ (A.g t).K q) ∧
+      ((∀ t, tb.idx < t.idx → ¬ (A.g t).FP q) ∧ (2 ≤ A.T → ¬ PoolMem A.p A.wp A.T m0.dmem q)) ∧
       (2 ≤ A.T → ∀ lines, TlsScratch σ A.T A.tbs A.off lines m.dmem → ∀ i < A.T,
         ¬ InScratch (scratchCell (A.tbs i) A.off) (lines i) q))
-    (hWm : ∀ q, X.W q → AppMay S A m0 q) (hFr : ∀ q, X.Freed q → A.Fresh m0 q)
+    (hWm : ∀ q, X.W q → AppMay S A m0 q) (hFr : ∀ q, X.Freed q → A.FreshN (tb.idx + 1) m0 q)
     {st1 : MachineState} (hpc1 : st1.pc = Host.addrOf (K0 + tb.bt.nxt))
     (hat : BAt rt S σ X m X.Freed (X.liveAfter σ.live) st1.data) :
     ∃ σ', Link rt S tb.next.idx A m0 σ' st1.data.dmem ∧
@@ -418,7 +424,7 @@ theorem link_step (hpre : AppendPre rt S Sw Sd A m0) {tb : Tbl} (hk : tb ≠ .ke
       ¬ σ.own q ∧ ¬ X.Freed q ∧ ¬ σ'.own q :=
     fun q h1 h2 ↦
     have hs : ¬ σ.own q := fun ho ↦ h1 (hl.ownSub q ho)
-    have hf : ¬ X.Freed q := fun hf ↦ h1 (.inl (hFr q hf))
+    have hf : ¬ X.Freed q := fun hf ↦ h1 (hFr q hf)
     ⟨hs, hf, hown2 q hs (hl.kept q h2) hf⟩
   have hrspm : (rspOf m).toNat = A.F.toNat := by
     rw [show rspOf m = reg m .rsp from rfl, hb.rsp, hXF]
@@ -440,16 +446,19 @@ theorem link_step (hpre : AppendPre rt S Sw Sd A m0) {tb : Tbl} (hk : tb ≠ .ke
         · exact h4 h
       · exact h3 h
       · exact KeccakGkr.not_isNone_of_isSome h5 h
-  -- A later table's kept byte, but `IN_TASK`: as before the step, not the runtime's after it.
-  have hKkeep : ∀ t, tb.idx < t.idx → ∀ q, (A.g t).K q → ¬ InRange A.it 1 q →
-      d.dmem.get? q = m.dmem.get? q := fun t ht q hq hit ↦ by
-    obtain ⟨hs, hf, -⟩ := hown3 q (hKF t q ht hq) (hKmap t q hq)
-    exact hsame q hs (fun h ↦ (hW q (.inl ⟨h, hit⟩)).2.1 t ht hq) hf (fun h ↦ hKlow t q hq (hscr q h))
-      (hl.kept q (hKmap t q hq))
+  -- A later table's kept byte the step does not write: as before the step.
+  have hKkeep : ∀ t, tb.idx < t.idx → ∀ q, (A.g t).K q → ¬ X.W q → d.dmem.get? q = m.dmem.get? q :=
+    fun t ht q hq hw ↦ by
+      obtain ⟨hs, hf, -⟩ := hown3 q (hKF t q ht hq) (hKmap t q hq)
+      exact hsame q hs hw hf (fun h ↦ hKlow t q hq (hscr q h)) (hl.kept q (hKmap t q hq))
   have hKown' : ∀ t q, tb.idx < t.idx → (A.g t).K q → ¬ σ'.own q := fun t q ht hq ↦
     (hown3 q (hKF t q ht hq) (hKmap t q hq)).2.2
+  -- A later table's footprint: as before the step.
+  have hFPkeep : ∀ t, tb.idx < t.idx → ∀ q, (A.g t).FP q → d.dmem.get? q = m.dmem.get? q :=
+    fun t ht q hq ↦ hKkeep t ht q (hpre.fpK t q hq) fun h ↦
+      (hW q (.inl ⟨h, hpre.fpIt t q hq⟩)).2.1.1 t ht hq
   have hfp : ∀ t, tb.idx < t.idx → ∀ q, (A.g t).FP q → d.dmem.get? q = m0.dmem.get? q := fun t ht q hq ↦
-    (hKkeep t ht q (hpre.fpK t q hq) (hpre.fpIt t q hq)).trans (hl.fp t (by omega) q hq)
+    (hFPkeep t ht q hq).trans (hl.fp t (by omega) q hq)
   -- The frame's words and the saved registers' words, kept.
   have hfw : ∀ {o v : Nat}, o + 8 ≤ 168 → WordAt m.dmem (slot A.F o) 8 v → WordAt d.dmem (slot A.F o) 8 v :=
     fun ho hw ↦ hw.of_agree fun i hi ↦ hmem.frame _ (by rw [hXF]; exact slot_inRange (by omega) hFhi)
@@ -475,10 +484,9 @@ theorem link_step (hpre : AppendPre rt S Sw Sd A m0) {tb : Tbl} (hk : tb ≠ .ke
   have hpoolKeep : 2 ≤ A.T → ∀ q, PoolMem A.p A.wp A.T m0.dmem q → d.dmem.get? q = m.dmem.get? q :=
     fun h2 q hq ↦ by
       obtain ⟨t, ht, hK⟩ := hpoolK h2 q hq
-      exact hKkeep t ht q hK (hpoolIt h2 q hq)
+      exact hKkeep t ht q hK fun h ↦ (hW q (.inl ⟨h, hpoolIt h2 q hq⟩)).2.1.2 h2 hq
   have hstat : ∀ q, Statics q → d.dmem.get? q = m.dmem.get? q := fun q hq ↦
-    hKkeep tb.next (by omega) q (hpre.fpK tb.next q (hpre.fpPub tb.next q (.inl hq)))
-      (hpre.fpIt tb.next q (hpre.fpPub tb.next q (.inl hq)))
+    hFPkeep tb.next (by omega) q (hpre.fpPub tb.next q (.inl hq))
   -- The link after the step.
   have hrun := run_step hpre hXF hb hl (fun q h ↦ (hW q h).2.2) hWm hFr hfr hlive
   have hL : Link rt S (tb.idx + 1) A m0 σ' d.dmem := by
@@ -493,7 +501,7 @@ theorem link_step (hpre : AppendPre rt S Sw Sd A m0) {tb : Tbl} (hk : tb ≠ .ke
           refine X.mem_liveAfter (hl.bLive t ht b hbB) fun hpos hf ↦ ?_
           obtain ⟨t', ht', hK⟩ := ((hpre.thyp t).bKeep b (A.mem_Bd (Nat.le_refl _) hbB)).2 0 hpos
           rw [add_ofNat_zero] at hK
-          exact (hW _ (.inr hf)).2.1 t' (by omega) hK
+          exact (hown3 _ (hKF t' _ (by omega) hK) (hKmap t' _ hK)).2.1 hf
         frame := fun q hq ↦ by
           obtain ⟨hnf, hm0⟩ := hlowF q hq
           exact ⟨(hown3 q hnf hm0).2.2, fun ⟨b, hb', hin⟩ ↦
@@ -595,7 +603,7 @@ theorem link_step (hpre : AppendPre rt S Sw Sd A m0) {tb : Tbl} (hk : tb ≠ .ke
       (hpre.len _).of_agree fun i hi ↦ hfp' _ (hlenFP i hi), hpre.lenNw _,
       fun i hi hlow ↦ hKlow tb.next _ (hpre.fpK _ _ (hlenFP i hi)) hlow,
       by rw [hpre.P]; exact hfw (by omega) hl.wP, by rw [hent]; exact hfw (by omega) (hl.wlast hle),
-      hfw (by omega) htls, hfw (by omega) hsf, ?_⟩
+      hfw (by omega) htls, hfw (by omega) hsf, by rw [hpre.pp]; exact hfw (by omega) (hl.wpp hle), ?_⟩
     · rw [hpc1, Tbl.bt_nxt tb hk]
       rfl
     exact
@@ -615,7 +623,8 @@ theorem link_step (hpre : AppendPre rt S Sw Sd A m0) {tb : Tbl} (hk : tb ≠ .ke
         liveL := fun _ h ↦ h
         ownL := fun _ h ↦ .inl h
         growL := fun _ h hn ↦ absurd h hn
-        freshT := fun q ⟨b, hb, _⟩ ↦ by simp [VecHdr.block] at hb }
+        freshT := fun q ⟨b, hb, _⟩ ↦ by simp [VecHdr.block] at hb
+        same := fun _ _ ↦ rfl }
 
 /-- **From a table's join's end to the next table's dispatch**: `between_spec`, then the next
 table's hypotheses with the canonical ghosts, the link before it (`link_step`). -/

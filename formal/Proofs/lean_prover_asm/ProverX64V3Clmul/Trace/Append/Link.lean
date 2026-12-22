@@ -219,16 +219,18 @@ moved buffer back). -/
 def AGhost.FreshN (A : AGhost) (n : Nat) (m0 : MachineData) (q : BitVec 64) : Prop :=
   A.Fresh m0 q ∨ ∃ t : Tbl, t.idx < n ∧ InRegions ((A.g t).hc0.block 24) q
 
-/-- A block live at the entry that the run keeps live: none of the tables' old chunks' buffers and
-none of the workers' lines at the entry. -/
+/-- A block live at the entry that the run keeps live: of one byte at least, none of the tables' old
+chunks' buffers and none of the workers' lines at the entry. -/
 def AGhost.KeepBlk (A : AGhost) (b : BitVec 64 × Nat) : Prop :=
-  (∀ tb, b ∉ (A.g tb).hc0.block 24) ∧ (2 ≤ A.T → ∀ i < A.T, b ≠ lineBlock (A.lines0 i))
+  0 < b.2 ∧ (∀ tb, b ∉ (A.g tb).hc0.block 24) ∧ (2 ≤ A.T → ∀ i < A.T, b ≠ lineBlock (A.lines0 i))
 
 /-- **The workers' scratches** after `n` tables, the runtime at `σ`, memory `d`: in place with some
-lines (`TlsScratch`), each scratch's bytes `LineOff`. -/
+lines (`TlsScratch`), each scratch's bytes `LineOff`, its lines' bytes ones the runtime may have handed
+out (`AGhost.FreshN`). -/
 def Scratches (S n : Nat) (A : AGhost) (m0 : MachineData) (σ : RtState) (d : DataMem) : Prop :=
   2 ≤ A.T → ∃ lines, TlsScratch σ A.T A.tbs A.off lines d ∧
-    ∀ i < A.T, ∀ q, InScratch (scratchCell (A.tbs i) A.off) (lines i) q → LineOff S n A m0 q
+    (∀ i < A.T, ∀ q, InScratch (scratchCell (A.tbs i) A.off) (lines i) q → LineOff S n A m0 q) ∧
+    ∀ i < A.T, ∀ q, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q → A.FreshN n m0 q
 
 /-- **`RowSet::append`'s precondition** at its entry `m0`, with the ghosts `A`: what the prologue
 reads (`ProHyp`); each table's dispatch's hypotheses (`THyp`, `RTab`, `JobSrc`, `PubEntry`; `XTls`
@@ -238,8 +240,9 @@ table's footprint `FP` holding what its hypotheses read (the parts' words, the t
 and its length `start`, its chunks' pointers, the sources, the statics, `WORKER_ID`'s cell, its
 vtable's slot), among its kept bytes and, for each earlier table's dispatch, among those its resize
 keeps or in a block it keeps live (not the table's own: its chunks' header is in neither), apart from
-what the earlier tables write (`TG.Wr`), from `IN_TASK` and from the pool; the workers' scratches
-(`Scratches`); each table's rows after the append below `2^62` (`rows`). -/
+what the earlier tables write (`TG.Wr`), from `IN_TASK`, from the pool and from the runtime's GOT
+slots; each table's `Rows` (its chunks' `Vec` and length) in no live block, not wrapping around; the
+workers' scratches (`Scratches`); each table's rows after the append below `2^62` (`rows`). -/
 structure AppendPre (rt : Runtime) (S Sw Sd : Nat) (A : AGhost) (m0 : MachineData) : Prop where
   pro : ProHyp rt S A.σ0 A.F A.sf A.Q0 (A.g .xor).start (A.Kd .xor) (A.Zd .xor) (A.Bd .xor) m0
   thyp : ∀ tb, THyp tb.H S m0 A.F (A.Kd tb) (A.Zd tb) (A.Bd tb) (A.g tb).Q (A.g tb).start
@@ -269,6 +272,9 @@ structure AppendPre (rt : Runtime) (S Sw Sd : Nat) (A : AGhost) (m0 : MachineDat
   fpWr : ∀ tb t q, tb.idx < t.idx → (A.g t).FP q → ¬ (A.g tb).Wr tb A.sf q
   fpIt : ∀ tb q, (A.g tb).FP q → ¬ InRange A.it 1 q
   fpPool : 2 ≤ A.T → ∀ tb q, (A.g tb).FP q → ¬ PoolMem A.p A.wp A.T m0.dmem q
+  gotFP : ∀ tb q, (A.g tb).FP q → GotApart q 1
+  zRows : ∀ tb q, InRange (A.sf + BitVec.ofNat 64 tb.H) 32 q → (A.g tb).Z q
+  sfNw : ∀ tb : Tbl, A.sf.toNat + tb.H + 32 ≤ 2 ^ 64
   scratch : 2 ≤ A.T → TlsScratch A.σ0 A.T A.tbs A.off A.lines0 m0.dmem ∧
     ∀ i < A.T, ∀ q, InScratch (scratchCell (A.tbs i) A.off) (A.lines0 i) q → LineOff S 0 A m0 q
   rows : ∀ tb, (A.g tb).start + (A.g tb).Q.rowsBefore (A.g tb).Q.P 0 < 2 ^ 62
@@ -310,18 +316,19 @@ variable [Host]
 
 /-- **At table `tb`'s join's end** (`Tbl.jOff`): `between_spec`'s hypotheses (`BHyp`) for the
 table's `Rows`, the frame `A.F`, the `RowSet` `A.sf`, `IN_TASK` at `A.it`; the link after the table;
-the bytes the step writes but `IN_TASK` and those it frees off the saved registers' words, none a later
-table keeps, in no worker's scratch; the bytes it writes ones the run may write (`AppMay`), those it
-frees blocks the run handed out (`AGhost.Fresh`). -/
+the bytes the step writes but `IN_TASK` and those it frees off the saved registers' words, none of the
+later tables' footprints nor the pool's memory, in no worker's scratch; the bytes it writes ones the
+run may write (`AppMay`), those it
+frees bytes the runtime may have handed out (`AGhost.FreshN`). -/
 def BJoin (tb : Tbl) (K0 : Nat) (rt : Runtime) (S : Nat) (A : AGhost) (m0 : MachineData)
     (st : MachineState) : Prop :=
   st.pc = Host.addrOf (K0 + tb.jOff) ∧ ∃ σ X, X.H = tb.H ∧ X.F = A.F ∧ X.sf = A.sf ∧ X.tls = A.it ∧
     BHyp rt S σ X st.data ∧ Link rt S (tb.idx + 1) A m0 σ st.data.dmem ∧
     (∀ q, (X.W q ∧ ¬ InRange A.it 1 q) ∨ X.Freed q → ¬ upper A.F q ∧
-      (∀ t, tb.idx < t.idx → ¬ (A.g t).K q) ∧
+      ((∀ t, tb.idx < t.idx → ¬ (A.g t).FP q) ∧ (2 ≤ A.T → ¬ PoolMem A.p A.wp A.T m0.dmem q)) ∧
       (2 ≤ A.T → ∀ lines, TlsScratch σ A.T A.tbs A.off lines st.data.dmem → ∀ i < A.T,
         ¬ InScratch (scratchCell (A.tbs i) A.off) (lines i) q)) ∧
-    (∀ q, X.W q → AppMay S A m0 q) ∧ ∀ q, X.Freed q → A.Fresh m0 q
+    (∀ q, X.W q → AppMay S A m0 q) ∧ ∀ q, X.Freed q → A.FreshN (tb.idx + 1) m0 q
 
 /-- **At a table's dispatch's entry** (`TEntry`, the runtime at `σL`), with `TableDispatch`'s
 hypotheses about the entry `g.m0`. -/
@@ -333,10 +340,13 @@ def DEntry (tb : Tbl) (K0 : Nat) (rt : Runtime) (S Sw Sd : Nat) (g : DGhost) (σ
     PubEntry tb S Sw Sd g.F g.tls g.cell g.T g.w0 g.σE g.Kr g.m0.dmem ∧
     TEntry tb (K0 + tb.tOff) rt S g.m0 σL g.F g.K g.Z g.B g.Q g.start g.tls g.sf st
 
-/-- **The `XOR` table's dispatch's end to its join's end**, under `RowSet::append`'s precondition. -/
+/-- **The `XOR` table's dispatch's end to its join's end**, under `RowSet::append`'s precondition,
+from the prologue's end (memory `dS`, mapped where the entry is, the runtime's GOT slots in place)
+with the link before the first table. -/
 def HJoinX (K0 : Nat) (rt : Runtime) (S Sw Sd : Nat) (A : AGhost) (m0 : MachineData) : Prop :=
-  AppendPre rt S Sw Sd A m0 → ∀ st,
-    XEnd K0 rt S Sw Sd m0 A.σ0 A.F (A.Kd .xor) (A.Zd .xor) (A.Krd .xor) (A.Bd .xor) A.Q0 (A.g .xor).start
+  AppendPre rt S Sw Sd A m0 → ∀ (dS : DataMem) st, Link rt S 0 A m0 A.σ0 dS →
+    (∀ q, (dS.get? q).isSome ↔ (m0.dmem.get? q).isSome) → GotSlots A.σ0 dS →
+    XEnd K0 rt S Sw Sd m0 A.σ0 dS A.F (A.Kd .xor) (A.Zd .xor) (A.Krd .xor) (A.Bd .xor) A.Q0 (A.g .xor).start
       (ProHyp.tls0 A.F m0) A.sf A.tbk (A.g .xor).c0 (A.g .xor).cp0 (A.g .xor).hc0 (A.g .xor).src
       (A.g .xor).bytes A.cell A.T A.w0 st →
     Eventually (step1 Host.exe) (fun st' ↦ BJoin .xor K0 rt S A m0 st' ∨ AtStop st') st
@@ -348,7 +358,8 @@ def HJoin (tb : Tbl) (K0 : Nat) (rt : Runtime) (S Sw Sd : Nat) (A : AGhost) (m0 
   AppendPre rt S Sw Sd A m0 → ∀ (σ : RtState) (st0 st : MachineState),
     Link rt S tb.idx A m0 σ st0.data.dmem → DEntry tb K0 rt S Sw Sd (A.dg tb st0.data) σ st0 →
     (let g := A.dg tb st0.data;
-      DEnd tb K0 rt S Sw Sd g.m0 σ g.F g.K g.Z g.Kr g.B g.Q g.start g.tls g.sf g.c0 g.cp0 g.hc0 g.src g.bytes
+      DEnd tb K0 rt S Sw Sd g.m0 σ st0.data.dmem g.F g.K g.Z g.Kr g.B g.Q g.start g.tls g.sf g.c0 g.cp0 g.hc0
+        g.src g.bytes
         g.cell g.T g.w0 st) →
     Eventually (step1 Host.exe) (fun st' ↦ BJoin tb K0 rt S A m0 st' ∨ AtStop st') st
 

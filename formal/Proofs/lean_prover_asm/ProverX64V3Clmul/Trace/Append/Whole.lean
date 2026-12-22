@@ -4,6 +4,8 @@ public import ProverX64V3Clmul.Trace.Append.Model
 public import ProverX64V3Clmul.Trace.Append.Epilogue
 public import ProverX64V3Clmul.Trace.Append.Links
 public import ProverX64V3Clmul.Trace.Append.Contract
+public import ProverX64V3Clmul.Trace.Append.DLink
+public import ProverX64V3Clmul.Trace.Append.DLinkEnd
 public import ProverAsm.Model.Trace.Trace
 public import ProverAsm.Heavy
 
@@ -20,14 +22,13 @@ row `rowAt` (`srow_bytes_model`), the hypothesis `appendPost_model` takes.
 
 ## The six tables, chained
 
-`append_chain` composes the function's phases: the prologue (`prologue_spec`) to the `XOR` table's
+`chain_spec` composes the function's phases: the prologue (`prologue_spec`) to the `XOR` table's
 tasks; the `XOR` table's dispatch (`xor_dispatch`) and the others' (`TableDispatch`: `mul_dispatch`,
 ..., `kec_dispatch`); from a dispatch's end (`drain`'s call or the inline path) to its join's end
-(`.LBB507_311` for `SET`, `BJoin`); the step from there to the next table's dispatch
-(`between_spec`); the `KECCAK` table's tail to the return (`epilogue_spec`). Named hypotheses: from
-each dispatch's end to its join's end (`HJoinX`, `HJoin`: `drain`'s run and the join, or the inline
-path), the next dispatch's hypotheses at the step's end (`HLink`), and the epilogue's at the `KECCAK`
-join's end (`HTail`).
+(`.LBB507_311` for `SET`, `BJoin`; `HJoinX`, `HJoin`); the step from there to the next table's
+dispatch (`join_next`). `append_spec` adds the `KECCAK` table's tail to the return
+(`epilogue_spec`), with each join from `drain`'s contract and the table's trampoline's
+(`hjoinX_spec`, `hjoin_spec`).
 -/
 
 namespace ProverX64V3Clmul.Trace.Append
@@ -262,8 +263,17 @@ theorem chain_spec (hcode : Placed code K0)
     fun {tb} hk hd st h ↦ join_next hcode hfree hgrow hmal hres hwake hpre hk hd
       (hJ _ (by cases tb <;> simp_all [Tbl.next])) h
   refine Eventually.bind (prologue_spec hcode hpre.pro hst hpc) fun st1 h1 ↦ ?_
+  obtain ⟨hcut, hsv, hw, hk, hso⟩ := h1
+  have hlast : WordAt st1.data.dmem (slot A.F 128) 8 (A.Q0.ent A.Q0.P).toNat := by
+    rcases hcut with ⟨_, _, _, _, _, hfr, _⟩ | ⟨_, _, _, _, hfr, _⟩
+    · exact hfr.last
+    · exact hfr.last
+  have hl0 := hpre.link0 hk hso hsv hw hlast
+  obtain ⟨hmap0, hgs0⟩ := hpre.pro_end hk hso
   refine stop_bind (Eventually.bind (xor_dispatch hcode hgrow hmal hres hwake htls hplt (hpre.thyp .xor)
-    (hpre.rtab .xor) (hpre.job .xor) (hpre.pub .xor) hpre.xtls h1.1) (hJoinX hpre)) fun st2 h2 ↦ ?_
+    (hpre.rtab .xor) (hpre.job .xor) (hpre.pub .xor) hpre.xtls hcut) fun st2 h2 ↦
+      hJoinX hpre _ st2 hl0 hmap0 hgs0 h2)
+    fun st2 h2 ↦ ?_
   refine stop_bind (step (tb := .xor) (by decide) mul_dispatch st2 h2) fun st3 h3 ↦ ?_
   refine stop_bind (step (tb := .mul) (by decide) set_dispatch st3 h3) fun st4 h4 ↦ ?_
   refine stop_bind (step (tb := .set) (by decide) deref_dispatch st4 h4) fun st5 h5 ↦ ?_
@@ -272,19 +282,21 @@ theorem chain_spec (hcode : Placed code K0)
 
 /-- **`RowSet::append` meets its contract** (`RowSetAppendSpec`), under the runtime's contracts the
 dispatches call (`grow_one`, `malloc`, `do_reserve_and_handle`, the futex wake, `__tls_get_addr`,
-`free`) and each dispatch's end to its join's end (`HJoinX`, `HJoin`): `chain_spec` to the `KECCAK`
-table's join, then the epilogue (`epilogue_spec`), whose frees and writes keep the run's frame
-(`run_step`). -/
+`free`, `drain`) and each table's trampoline's (`TblJob`): `chain_spec` to the `KECCAK` table's join,
+each dispatch's end to its join's end by `hjoinX_spec` and `hjoin_spec`, then the epilogue
+(`epilogue_spec`), whose frees and writes keep the run's frame (`run_step`). -/
 theorem append_spec (hcode : Placed code K0)
     (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) (hmal : MallocSpec rt S)
     (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) (hwake : FutexWakeSpec Sw)
     {tbk : BitVec 64} (htls : TlsGetAddrSpec rt Sw tbk) (hplt : PltJmp "__tls_get_addr") (hfree : FreeSpec rt S)
-    (hjoins : ∀ A m0, A.tbk = tbk → HJoinX K0 rt S Sw Sd A m0 ∧ ∀ tb, tb ≠ .xor → HJoin tb K0 rt S Sw Sd A m0) :
+    (hdr : ∀ A : AGhost, A.tbk = tbk → DrainSpecRaceFree rt Sd A.cell A.off)
+    (hjob : ∀ A : AGhost, A.tbk = tbk → ∀ tb, TblJob rt Sd A tb) :
     RowSetAppendSpec rt S Sw Sd tbk := by
   intro A hA m0 hpre
   have hentry : Kraken.label! rowSetAppendSym = Host.addrOf (K0 + Tbl.xor.tOff + 0) := hcode.label (j := 0) rfl
   rw [hentry]
-  obtain ⟨hJX, hJ⟩ := hjoins A m0 hA
+  have hJX : HJoinX K0 rt S Sw Sd A m0 := hjoinX_spec hcode (hdr A hA) (hjob A hA .xor)
+  have hJ : ∀ tb, tb ≠ .xor → HJoin tb K0 rt S Sw Sd A m0 := fun tb _ ↦ hjoin_spec tb hcode (hdr A hA) (hjob A hA tb)
   refine stop_bind (chain_spec hcode hgrow hmal hres hwake (hA ▸ htls) hplt hfree hpre hJX hJ rfl rfl)
     fun st7 ⟨hpc7, σ7, X7, hH7, hXF, _, hXtls, hb7, hl7, hW7, hWm7, hFr7⟩ ↦ ?_
   obtain ⟨hsv, hup, hFn, hrsp0⟩ := tail_hyps hpre hXF hb7 hl7 fun q h ↦ (hW7 q h).1
