@@ -432,6 +432,44 @@ theorem ok_own :
       callEdge mirB postOwn wMirB.S0 [] ownRes ownLim = true := by
   heavy_decide
 
+/-- The ghosts at `Prediction::own`'s call edges, the table's `growth_left` `gr` and `items` `it`
+(`σCall` of each). -/
+@[expose] def σOwn (gr it : Sym) : List (Nat × Sym) :=
+  [(39, .var 39), (42, .var 42), (100, .load 15 8 8), (101, .load 15 16 8), (61, .var 61),
+    (38, .var 38), (26, .var 26), (30, .var 30), (31, .var 31), (108, .var 108), (109, .var 109),
+    (110, .var 110), (111, .var 111), (106, .var 106), (107, .var 107), (61, .var 61),
+    (62, .var 62), (102, gr), (103, it), (42, .var 42), (41, .var 41), (62, .var 62)]
+
+/-- `Prediction::own`'s arguments at a call leaf: RSP the frame's base, RDI the result's slot at
+frame 888, RSI the prediction, RDX `a`, RCX `b`. -/
+@[expose] def ownArgs (S : SState) : Bool :=
+  S.reg .rsp == some (.ptr 0 0) && S.reg .rdi == some (.ptr 0 888) &&
+    S.reg .rsi == some (.ptr 9 0) && S.reg .rdx == some (.var 30) && S.reg .rcx == some (.var 31)
+
+/-- **`Prediction::own`'s call leaves**: their ghosts (`σOwn`) and arguments. -/
+theorem ok_own2 :
+    σCall postOwn wPostArgs.S0 [] ownRes = σOwn (.var 63) (.var 64) ∧
+    σCall postOwn wBucketA.S0 [] ownRes = σOwn (.var 71) (.var 70) ∧
+    σCall postOwn wMirA.S0 [] ownRes = σOwn (.var 93) (.bin .sub .W64 (.var 70) (.lit 1)) ∧
+    σCall postOwn wBucketB.S0 [] ownRes = σOwn (.var 71) (.var 70) ∧
+    σCall postOwn wMirB.S0 [] ownRes = σOwn (.var 93) (.bin .sub .W64 (.var 70) (.lit 1)) ∧
+    (ownArgs wPostArgs.S0 && ownArgs wBucketA.S0 && ownArgs wMirA.S0 && ownArgs wBucketB.S0 &&
+      ownArgs wMirB.S0) = true ∧
+    writesWithin wPostArgs.S0 lim0 = true := by
+  heavy_decide
+
+/-- The ghosts at `postArgs`' edge to `group0`: the first group's window (ghost 98) at the control
+bytes, the others kept. -/
+@[expose] def σGroup0 : List (Nat × Sym) :=
+  [(41, .var 41), (39, .var 39), (61, .var 61), (62, .var 62), (64, .var 64), (32, .var 32),
+    (42, .var 42), (38, .var 38), (26, .var 26), (30, .var 30), (31, .var 31), (108, .var 108),
+    (109, .var 109), (110, .var 110), (111, .var 111), (106, .var 106), (107, .var 107),
+    (61, .var 61), (62, .var 62), (63, .var 63), (64, .var 64), (42, .var 42), (62, .var 62),
+    (98, .var 61)]
+
+theorem ok_postArgs2 : σOf postArgs group0 wPostArgs.S1 = σGroup0 := by
+  heavy_decide
+
 theorem ok_retainA :
     loopEdge group0 headA wGroup0.S1 && loopEdge headA bucketA wHeadA.S0 &&
       loopEdge headA groupA wHeadA.S1 && loopEdge groupA groupA wGroupA.S0 &&
@@ -620,6 +658,15 @@ theorem ok_outs :
     callL [] free1 free2 16 wFree1.S0 [] [] retLim [] = true ∧
     edgeL [(166, slotAddr)] free2 slot 16 wFree2.S0 [] = true ∧
     callL [] slot outW 17 wSlot.S0 [] [] (retLim ++ [(16, 0, 8)]) (memcpyLim 539) = true := by
+  heavy_decide
+
+/-- **The Keccak steps' `Vec` copied** (frame 96 to frame 1448) by the leaves of `mc2` and `mcE2`:
+byte `i` of the 24 the newest write of a word of frame `96 + 8 (i / 8)`. -/
+theorem ok_lanes :
+    (∀ i < 24, findWrite 0 (1448 + i) wMc2.S0.mem = some (.load 0 (96 + 8 * (i / 8)) 8, i % 8)) ∧
+    (∀ i < 24, findWrite 0 (1448 + i) wMc2.S1.mem = some (.load 0 (96 + 8 * (i / 8)) 8, i % 8)) ∧
+    (∀ i < 24, findWrite 0 (1448 + i) wMcE2.S0.mem =
+      some (.load 0 (96 + 8 * (i / 8)) 8, i % 8)) := by
   heavy_decide
 
 /-- The output's calls' registers: RSP the frame's base; `memcpy`'s and the drops' and `free`'s

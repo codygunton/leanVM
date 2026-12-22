@@ -112,7 +112,8 @@ theorem cells_spec (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : Op
         true := hc.1
     rw [lt_eval (aaS_eval h8 h30 hx hfp) (by omega)] at h0
     have hka : a + c.fp < 268435456 := of_decide_eq_true h0
-    have hB := next_rs H (A := entry) (B := cutB) rfl rfl rfl rfl hA hm hpc ok_AB.1 ok_AB.2 (by decide)
+    have hB := next_rs H (A := entry) (B := cutB) rfl rfl rfl rfl hA hm hpc ok_AB.1 ok_AB.2
+      fun q hq ↦ .inl (List.mem_singleton.1 hq)
     refine hB.walk hp wB ⟨trivial, rfl, trivial⟩ ⟨fun st2 hl ↦ ?_, fun st2 hl ↦ ?_, trivial⟩
     · -- `ab` below: to `cutC`
       obtain ⟨hm, hc, hpc⟩ := hl
@@ -121,7 +122,8 @@ theorem cells_spec (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : Op
           true := hc.1
       rw [lt_eval (abS_eval h13 h30 hw hfp) (by omega), hb] at h0
       have hkb : c.fp + b < 268435456 := of_decide_eq_true h0
-      have hC := next_rs H (A := cutB) (B := cutC) rfl rfl rfl rfl hB hm hpc ok_BC.1 ok_BC.2 (by decide)
+      have hC := next_rs H (A := cutB) (B := cutC) rfl rfl rfl rfl hB hm hpc ok_BC.1 ok_BC.2
+        fun q hq ↦ by cases hq
       refine hC.walk hp wC ⟨trivial, rfl, trivial⟩ ⟨fun st3 hl ↦ ?_, fun st3 hl ↦ ?_, trivial⟩
       · -- `ac` below: `back`'s entry
         obtain ⟨hm, hc, hpc⟩ := hl
@@ -130,7 +132,8 @@ theorem cells_spec (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : Op
             true := hc.1
         rw [lt_eval (acS_eval h33 h30 hy hfp) (by omega)] at h0
         have hkc : c.fp + c' < 268435456 := of_decide_eq_true h0
-        have hX := next_rs H (A := cutC) (B := exitBack) rfl rfl rfl rfl hC hm hpc ok_CX.1 ok_CX.2 (by decide)
+        have hX := next_rs H (A := cutC) (B := exitBack) rfl rfl rfl rfl hC hm hpc ok_CX.1 ok_CX.2
+          fun q hq ↦ .inr (List.mem_singleton.1 hq)
         exact .done _ (.inl ⟨hpc, ⟨hlt (by omega), hlt hkb, hlt hkc⟩, back_pre H hA0 hX⟩)
       · -- `ac` past it
         obtain ⟨hm, hc, hpc⟩ := hl
@@ -140,14 +143,16 @@ theorem cells_spec (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : Op
         rw [lt_eval (acS_eval h33 h30 hy hfp) (by omega)] at h0
         have hno : ¬ CellsOk c.fp a b c' := fun h ↦ hge (of_decide_eq_false h0) h.2.2
         obtain ⟨hok, hlim, hcov, hrsp, hrdi, hrcx, hrsi, -⟩ := ok_CErr
-        refine (err_call hE H (A := cutC) (ret := 4560) rfl rfl hC hm hpc hok hlim hcov (by decide) hrsp hrdi hrcx hrsi
+        refine (err_call hE H (A := cutC) (ret := 4560) rfl rfl hC hm hpc hok hlim hcov (by decide)
+          hrsp hrdi hrcx hrsi
           ok_CErr_tag).bind fun st4 h4 ↦ ?_
         rcases h4 with hE4 | hs
         · refine hE4.walk hp wEC ⟨trivial, trivial, trivial⟩
             ⟨fun st5 hl ↦ ?_, fun st5 hl ↦ ?_, trivial⟩
           · obtain ⟨hm, -, hpc⟩ := hl
             exact .done _ (.inr (.inl ⟨⟨9884, by decide, hpc⟩, hno,
-              err_out H (ret := 4560) (e := 9884) hE4 hm hpc ok_ECExit.1 ok_ECExit.2 fun q hq ↦ List.mem_singleton.1 hq⟩))
+              err_out H (ret := 4560) (e := 9884) hE4 hm hpc
+                ok_ECExit.1 ok_ECExit.2 fun q hq ↦ List.mem_singleton.1 hq⟩))
           · exact (niche_exit hE4 hl.2.1.1).elim
         · exact .done _ (.inr (.inr hs))
     · -- `ab` past it
@@ -158,14 +163,16 @@ theorem cells_spec (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : Op
       rw [lt_eval (abS_eval h13 h30 hw hfp) (by omega), hb] at h0
       have hno : ¬ CellsOk c.fp a b c' := fun h ↦ hge (of_decide_eq_false h0) h.2.1
       obtain ⟨hok, hlim, hcov, hrsp, hrdi, hrcx, hrsi, -⟩ := ok_BErr
-      refine (err_call hE H (A := cutB) (ret := 4541) rfl rfl hB hm hpc hok hlim hcov (by decide) hrsp hrdi hrcx hrsi
+      refine (err_call hE H (A := cutB) (ret := 4541) rfl rfl hB hm hpc hok hlim hcov (by decide)
+          hrsp hrdi hrcx hrsi
         ok_BErr_tag).bind fun st4 h4 ↦ ?_
       rcases h4 with hE4 | hs
       · refine hE4.walk hp wEB ⟨trivial, trivial, trivial⟩
           ⟨fun st5 hl ↦ ?_, fun st5 hl ↦ ?_, trivial⟩
         · obtain ⟨hm, -, hpc⟩ := hl
           exact .done _ (.inr (.inl ⟨⟨9927, by decide, hpc⟩, hno,
-            err_out H (ret := 4541) (e := 9927) hE4 hm hpc ok_EBExit.1 ok_EBExit.2 fun q hq ↦ by cases hq⟩))
+            err_out H (ret := 4541) (e := 9927) hE4 hm hpc
+              ok_EBExit.1 ok_EBExit.2 fun q hq ↦ by cases hq⟩))
         · exact (niche_exit hE4 hl.2.1.1).elim
       · exact .done _ (.inr (.inr hs))
   · -- `aa` past it
@@ -180,14 +187,16 @@ theorem cells_spec (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : Op
       rw [hmc] at this
       omega
     obtain ⟨hok, hlim, hcov, hrsp, hrdi, hrcx, hrsi, -⟩ := ok_AErr
-    refine (err_call hE H (A := entry) (ret := 4523) rfl rfl hA hm hpc hok hlim hcov (by decide) hrsp hrdi hrcx hrsi
+    refine (err_call hE H (A := entry) (ret := 4523) rfl rfl hA hm hpc hok hlim hcov (by decide)
+          hrsp hrdi hrcx hrsi
       ok_AErr_tag).bind fun st4 h4 ↦ ?_
     rcases h4 with hE4 | hs
     · refine hE4.walk hp wEA ⟨trivial, trivial, trivial⟩
         ⟨fun st5 hl ↦ ?_, fun st5 hl ↦ ?_, trivial⟩
       · obtain ⟨hm, -, hpc⟩ := hl
         exact .done _ (.inr (.inl ⟨⟨9660, by decide, hpc⟩, hno,
-          err_out H (ret := 4523) (e := 9660) hE4 hm hpc ok_EAExit.1 ok_EAExit.2 fun q hq ↦ by cases hq⟩))
+          err_out H (ret := 4523) (e := 9660) hE4 hm hpc
+            ok_EAExit.1 ok_EAExit.2 fun q hq ↦ by cases hq⟩))
       · exact (niche_exit hE4 hl.2.1.1).elim
     · exact .done _ (.inr (.inr hs))
 
