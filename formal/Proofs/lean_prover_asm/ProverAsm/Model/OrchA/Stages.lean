@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Model.OrchA.TableFollows
-public import ProverAsm.Model.OrchA.Aligned
+public import ProverAsm.Model.OrchA.Leaves
 public import ProverAsm.Model.End.Prove
 
 /-!
@@ -10,7 +10,7 @@ public import ProverAsm.Model.End.Prove
 `laneAStages_of`: the end theorem's `LaneAStages` (`ProverAsm.Model.End`) at lane A's relation
 `busRelA`, from the field groups' theorems (`layout_contracts`, `commit_of`, `busMoves_of`,
 `busFollows_of`, `table_of`, `openBatch_of`, with the layout's alignment from
-`layoutAligned_of_witness`).
+`layoutAligned_of_witness` and `build_leaves`' meaning from `leavesSpec_of_witness`).
 
 `ModelsA` gathers that the orchestration's callees are lane A's models; `RunA` the facts of the
 run and of the models still open, each a named statement of its owner.
@@ -29,15 +29,15 @@ variable {T : Types}
 keeping its layout, `prove_balance` (`proveBalanceA`), `table_sumcheck::prove`
 (`tableSumcheckA`), `whir::commit` (`whirCommitA`), `ood_sample` (`oodSampleA`) and
 `open_batch_mixed_whir_stacked` (`openBatchA`), with the Rust's block type through `blk` and
-`toBal`, the program's stacked bytecode `stacked`, `build_leaves`' meaning `leaves`,
+`toBal`, the program's stacked bytecode `stacked`, `build_leaves`' meaning `leavesA`,
 `mle_eval_par`'s `mle`, and the opening's threads, lanes and chunks. -/
 structure ModelsA (C : Callees T) (blk : Layout.Block → T.Block)
-    (toBal : T.Block → Bus.Balance.Block) (stacked : T.Program → Array K) (leaves : Leaves)
+    (toBal : T.Block → Bus.Balance.Block) (stacked : T.Program → Array K)
     (mle : Array K → List E → E) (threads nLanes : Nat) (chunkOf : Nat → Nat) : Prop where
   blocks : ∀ b, toBal (blk b) = blockBal b
   layout : C.layoutOf = layoutOfA blk
   build : BuildKeepsLayout C
-  balance : C.proveBalance = proveBalanceA toBal stacked leaves
+  balance : C.proveBalance = proveBalanceA toBal stacked leavesA
   table : C.tableSumcheck = tableSumcheckA
   commit : C.whirCommit = whirCommitA
   ood : C.oodSample = oodSampleA mle
@@ -48,12 +48,11 @@ structure ModelsA (C : Callees T) (blk : Layout.Block → T.Block)
 `exec` of `program` against the specification's witness `W` of `t`, at the rate `ρ`: the
 executor's sizes (`logBytecode`, `logMem`, `rows`); the witness build's columns and stack
 (`cols`, `stack`); the program's stacked bytecode; the WHIR ladder of the stack; and the
-statements of the models still open (the bus leaves, the bus's following of the verifier, the
-verifier's forms' degree). -/
-structure RunA (C : Callees T) (stacked : T.Program → Array K) (leaves : Leaves)
-    (threads : Nat) (prog : LeanIsaProgram) (t : LeanVM.Semantics.Execution prog)
-    (W : LeanVM.Prover.Witness) (program : T.Program) (exec : Orch.Execution T) (w : Orch.Witness T)
-    (ρ : Nat) : Prop where
+statements of the models still open (the bus's following of the verifier, the verifier's forms'
+degree). -/
+structure RunA (C : Callees T) (stacked : T.Program → Array K) (threads : Nat)
+    (prog : LeanIsaProgram) (t : LeanVM.Semantics.Execution prog) (W : LeanVM.Prover.Witness)
+    (program : T.Program) (exec : Orch.Execution T) (w : Orch.Witness T) (ρ : Nat) : Prop where
   logBytecode : C.logBytecode program = prog.logSize
   logMem : C.logMemLen exec.mem = t.logMemorySize
   rows : C.rowCounts exec.trace = W.rows
@@ -61,7 +60,6 @@ structure RunA (C : Callees T) (stacked : T.Program → Array K) (leaves : Leave
   stack : StackCut w.q W.stack W.layout.stackLog
   bytecode : stacked program = W.layout.bytecode.toArray
   ladder : ∃ config, Whir.ladder W.layout.stackLog ρ = some config
-  leaves : LeavesSpec leaves W.layout W.cols
   busFollows : BusFollowsSpec W
   deg : BusFormsDeg2 W
 
@@ -69,14 +67,14 @@ structure RunA (C : Callees T) (stacked : T.Program → Array K) (leaves : Leave
 lane A's models (`ModelsA`), the run's facts and the open models' statements (`RunA`), the stack's
 bound (`LayoutFits`) and a rate of at most `4`. -/
 theorem laneAStages_of (C : Callees T) {blk : Layout.Block → T.Block}
-    {toBal : T.Block → Bus.Balance.Block} {stacked : T.Program → Array K} {leaves : Leaves}
+    {toBal : T.Block → Bus.Balance.Block} {stacked : T.Program → Array K}
     {mle : Array K → List E → E} {threads nLanes : Nat} {chunkOf : Nat → Nat}
-    (hM : ModelsA C blk toBal stacked leaves mle threads nLanes chunkOf)
+    (hM : ModelsA C blk toBal stacked mle threads nLanes chunkOf)
     {prog : LeanIsaProgram} {input : PublicInput} {t : LeanVM.Semantics.Execution prog}
     {W : LeanVM.Prover.Witness} (hW : witness? prog input t = some W) {program : T.Program}
     {hints : T.Hints} {publicInput : E × E} {exec : Orch.Execution T} {ρ : Nat} (hρ : ρ ≤ 4)
     (hfit : LayoutFits C program exec)
-    (hR : RunA C stacked leaves threads prog t W program exec
+    (hR : RunA C stacked threads prog t W program exec
       (witnessOfRun C program hints publicInput exec) ρ) :
     LaneAStages C (C.logBytecode program) program (witnessOfRun C program hints publicInput exec) W
       ρ busRelA := by
@@ -89,8 +87,8 @@ theorem laneAStages_of (C : Callees T) {blk : Layout.Block → T.Block}
     rw [← hmu, (hM.build _ _ _ _).1]
     exact hfit
   obtain ⟨hcommit, hood⟩ := commit_of C hM.commit hM.ood hM.mle hW hR.stack hμ hρ
-  have hbus := busMoves_of C blk toBal hM.blocks stacked leaves hM.layout hM.build hM.balance hW
-    hR.logBytecode hR.logMem hR.rows hw hR.cols hR.bytecode hR.leaves
+  have hbus := busMoves_of C blk toBal hM.blocks stacked leavesA hM.layout hM.build hM.balance hW
+    hR.logBytecode hR.logMem hR.rows hw hR.cols hR.bytecode (leavesSpec_of_witness hW)
   obtain ⟨htm, htf⟩ := table_of C blk hM.layout hM.build hM.table hW hR.logBytecode hR.logMem
     hR.rows hw hR.cols hR.deg (tableFollowsSpec_of_witness hW)
   exact
@@ -101,9 +99,9 @@ theorem laneAStages_of (C : Callees T) {blk : Layout.Block → T.Block}
       whirCommit := hcommit
       oodSample := hood
       busMoves := hbus.2
-      busFollows := busFollows_of C blk toBal hM.blocks stacked leaves hM.layout hM.build hM.balance
-        hW
-        hR.logBytecode hR.logMem hR.rows hw hR.cols hR.bytecode hR.leaves hR.busFollows
+      busFollows := busFollows_of C blk toBal hM.blocks stacked leavesA hM.layout hM.build
+        hM.balance hW hR.logBytecode hR.logMem hR.rows hw hR.cols hR.bytecode
+        (leavesSpec_of_witness hW) hR.busFollows
       busClaims := busClaims_busRelA
       tableMoves := htm
       tableFollows := htf

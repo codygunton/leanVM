@@ -127,37 +127,6 @@ theorem placed_sum (m lb : Nat) (hs : List Nat) :
 
 /-! ## The stack's log-size -/
 
-/-- `stackOffsets`' log-size is that of the blocks' words. -/
-theorem stackOffsets_snd (sizes : List Nat) :
-    (stackOffsets sizes).2 = log2Ceil (sizes.map (2 ^ ·)).sum := by
-  unfold stackOffsets
-  dsimp only
-  generalize hord : List.mergeSort (List.range sizes.length) _ = order
-  have hperm : order.Perm (List.range sizes.length) := by rw [← hord]; exact List.mergeSort_perm _ _
-  have hfold : ∀ (l : List Nat) (acc : List Nat × Nat),
-      (l.foldl (fun (acc : List Nat × Nat) i ↦
-        (acc.1.set i acc.2, acc.2 + 2 ^ sizes.getD i 0)) acc).2 =
-        acc.2 + (l.map fun i ↦ 2 ^ sizes.getD i 0).sum := by
-    intro l
-    induction l with
-    | nil => intro acc; simp
-    | cons i l ih =>
-      intro acc
-      rw [List.foldl_cons, ih]
-      simp only [List.map_cons, List.sum_cons]
-      omega
-  rw [hfold, Nat.zero_add, (hperm.map _).sum_eq]
-  congr 2
-  apply List.ext_getElem (by simp)
-  intro i h1 h2
-  simp only [List.getElem_map, List.getElem_range, List.getD_eq_getElem?_getD,
-    List.getElem?_eq_getElem (by simpa using h1 : i < sizes.length), Option.getD_some]
-
-/-- `log2Ceil` is at most `k` on at most `2^k`. -/
-theorem log2Ceil_le {n k : Nat} (h : n ≤ 2 ^ k) : log2Ceil n ≤ k := by
-  rw [log2Ceil_eq_clog]
-  exact (Nat.clog_le_iff_le_pow (by decide)).2 h
-
 /-- `placementsOf`'s columns with a block of their own are `blockCols`. -/
 theorem placementsOf_stackLog (m lb : Nat) (hs : List Nat) :
     (placementsOf (columnKappas m lb hs)).2.1 = max Whir.minLogStack
