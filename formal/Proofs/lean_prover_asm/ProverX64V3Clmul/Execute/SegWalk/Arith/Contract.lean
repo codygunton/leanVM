@@ -21,16 +21,18 @@ where the two differ (`MUL`'s back-solve, the sum or the product, the row's tabl
   back-solve through zero (`ExecError::new` at 10504, the exit 9807);
 - or a stop entry, in a callee, a bounds check (`.LBB520_898`) or an allocation failure.
 
-The code, in the model's order (directive ranges in `HANDLERS.md`):
+The code splits into pieces at the inlined parts of `arithRun` (`Arith/Model.lean`), each a
+contract at its own entry cut (`pieceAt`); they compose by `Eventually.bind` along the model:
 
-1. the three cells, 4510 to 4573;
-2. `MUL`'s back-solve (the cells' `written`, `get`, `F64::inv` at 8727, `put`'s `spread` at
-   9570), skipped for `XOR` (`.LBB520_1451`, 8895);
-3. `read a`, `read b` inlined (`over` for a cell the segment does not own, `grow_one<(u8, u32)>`
-   for its pending count);
-4. `put_counted(c, ·)` inlined (`over`, `spread` at 9552, `grow_one<(u8, u32)>`);
-5. `Machine::row(0 or 1)` inlined: the pending counts drained into the fixups (`grow_one<Fixup>`),
-   the row pushed to table `0` or `1` (`Xrow`, a new chunk by `malloc`, 9432 and 9484).
+| piece | directives | model |
+|---|---|---|
+| `cells` | 4510 (`_809`) to 4567 (`_821`) | `cell_at` ×3, each with `ExecError::new` (4522, 4540, 4559) |
+| `back` | 4567 (`_821`) to 8895 (`_1451`) | `MUL`'s back-solve: `written` ×3, `get` ×2 (`over`, `grow_one<(u8, u32)>`), `F64::inv` (8727), `put` (`spread` 9570, back at `_1450`); `XOR` jumps to 8895 |
+| `reads` | 8895 (`_1451`) to 9167 (`_1489`) | `read a`, `read b` (`over`, `grow_one<(u8, u32)>`) |
+| `put` | 9167 (`_1489`) to 9257 (`_1506`) | `put_counted(c, ·)` (`over`, `spread` 9552, `grow_one<(u8, u32)>`) |
+| `row` | 9257 (`_1506`) to the back edge 9534 | `row(0 or 1)`: the pending counts into the fixups (`grow_one<Fixup>`), the `Xrow` pushed (a new chunk by `malloc`, 9432 and 9484) |
+
+Every array index the code checks goes to `.LBB520_898` (a bounds panic, a stop entry).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.Arith
@@ -63,6 +65,9 @@ def fw (c : OpCtx) : BitVec 64 → Prop :=
 /-- The error exits, after `ExecError::new`: `fp + a`, `fp + b`, `fp + c` past `MAX_CELLS`
 (`.LBB520_1555`, `_1587`, `_1583`), the back-solve through zero (`_1575`). -/
 def errExits : List Nat := [9660, 9927, 9884, 9807]
+
+/-- The pieces' entries (`cells`, `back`, `reads`, `put`, `row`) and the back edge. -/
+def pieceAt : List Nat := [4510, 4567, 8895, 9167, 9257, 9534]
 
 /-- **`Xor`/`Mul`'s contract**, its code placed at `k`: from the entry (directive 4510), the
 model's step at the back edge, its fault at an error exit, or a stop entry. -/

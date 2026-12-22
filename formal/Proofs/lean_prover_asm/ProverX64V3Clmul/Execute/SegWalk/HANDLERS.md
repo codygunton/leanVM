@@ -107,6 +107,16 @@ The entry cut's `ret` is `281`, where `ExecError::new` returns: a call leaf's `R
 cut's return address. A second handler should move `Call.lean`, `exit_end` and `ErrBody` to
 `Handler.lean`/`Glue.lean`.
 
+## `Xor`/`Mul`: what is done and what is left
+
+Done: the model step (`Arith/Model.lean`: `arith_step`, the cells then `arithRun`, the code of
+`runArithS` after `cell_at`) and the contract (`Arith/Contract.lean`: `ArithAt`, `fw` from the
+handler's stores to the frame, `errExits`, `Spec`, the pieces' entries `pieceAt`), both built.
+Left: per piece of `Arith/Contract.lean`'s table, its contract at its entry cut over the part of
+`arithRun` it runs, then its cuts, walks and steps as `FrameAddress`'s; `cells` is
+`FrameAddress`'s entry and error path three times (`FrameAddress/Call.lean`, `Err.lean`). The
+`over`, `spread`, `F64::inv` and `grow_one` calls are hypotheses (`Callees.lean`).
+
 ## The other 20 handlers
 
 `own` is the number of directives the handler reaches that no other handler reaches; `reach` all it
