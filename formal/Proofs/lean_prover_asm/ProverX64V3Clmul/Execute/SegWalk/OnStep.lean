@@ -39,7 +39,7 @@ open ProverAsm.Model.Hints (GPow babyTable)
 (`cachePools`). -/
 def RoByte [Kraken.Labels] (p : BitVec 64) : Prop :=
   ConstByte p ∨ InRange (addrOf vtableLabel + 32#64) 8 p ∨ InRegions poolRegions p ∨
-    InRegions (HashTable.poolRegions cachePools) p
+    InRegions (HashTable.poolRegions cachePools) p ∨ InRegions (HashTable.poolRegions segConsts) p
 
 /-- **The blocks of the baby table are not empty**: the strides' (capacity not zero) and the two
 indices' (a power of two of slots). -/
@@ -89,7 +89,7 @@ theorem SegOn.ro (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0) {p : BitVec 64}
       ∀ r ∈ segRegions sa ga pgt n pg h gh s.mem.g, Apart x.1 x.2 r.1 r.2 := by
   have H := O.held
   obtain ⟨hl, hfr, hfa⟩ := O.consts
-  rcases hp with (⟨l, hlm, hin⟩ | hin) | hin | ⟨x, hx, hin⟩ | ⟨x, hx, hin⟩
+  rcases hp with (⟨l, hlm, hin⟩ | hin) | hin | ⟨x, hx, hin⟩ | ⟨x, hx, hin⟩ | ⟨x, hx, hin⟩
   · obtain ⟨hb, -, hca⟩ := hl l hlm
     exact ⟨(addrOf l, 16), hin, fun i hi ↦ by
         rw [hb i (by simpa [Field.Inv.spillBytes] using hi)]; rfl,
@@ -110,6 +110,10 @@ theorem SegOn.ro (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0) {p : BitVec 64}
     · exact ⟨(addrOf unwrittenLabel, 32), hin, fun i hi ↦ by rw [hu i (by simpa using hi)]; rfl,
         hua, hur⟩
   · obtain ⟨hpa, -, hcp⟩ := O.cachePools
+    obtain ⟨q, hq, rfl⟩ := List.mem_map.1 hx
+    obtain ⟨hca, hr⟩ := hcp _ hx
+    exact ⟨_, hin, fun i hi ↦ by rw [(hpa q hq).1 i hi]; rfl, hca, hr⟩
+  · obtain ⟨hpa, hcp⟩ := O.segConsts
     obtain ⟨q, hq, rfl⟩ := List.mem_map.1 hx
     obtain ⟨hca, hr⟩ := hcp _ hx
     exact ⟨_, hin, fun i hi ↦ by rw [(hpa q hq).1 i hi]; rfl, hca, hr⟩
@@ -230,13 +234,14 @@ theorem OffTable.of_step (hs : SegStep rt S σ sa h s pg pgt ga n gh tb W σ' h'
 /-- **A pool's region**: not wrapping, not empty, data memory, none of it the runtime's or the
 segment's blocks'. -/
 theorem SegOn.pool_solid (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0) {x : Region}
-    (hx : x ∈ poolRegions ++ HashTable.poolRegions SegWalk.cachePools) :
+    (hx : x ∈ segPoolRegions) :
     NoWrap x.1 x.2 ∧ 0 < x.2 ∧ Mapped m0.dmem x.1 x.2 ∧ (∀ p, InRange x.1 x.2 p → ¬ σ.own p) ∧
       ∀ p, InRange x.1 x.2 p → ¬ InRegions h.blocks p := by
   have H := O.held
   obtain ⟨hnw, hpos, hm, ⟨-, -, hown⟩, hold⟩ : NoWrap x.1 x.2 ∧ 0 < x.2 ∧
       Mapped m0.dmem x.1 x.2 ∧ ConstArea σ m0 S x.1 x.2 ∧
       ∀ r ∈ segRegions sa ga pgt n pg h gh s.mem.g, Apart x.1 x.2 r.1 r.2 := by
+    rcases List.mem_append.1 hx with hx | hx
     rcases List.mem_append.1 hx with hx | hx
     · obtain ⟨hpl, hu, hua, hur⟩ := O.pools
       simp only [poolRegions, List.mem_cons, List.not_mem_nil, or_false] at hx
@@ -254,6 +259,13 @@ theorem SegOn.pool_solid (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0) {x : Re
       have hxpos : 0 < q.2.length := by
         simp only [SegWalk.cachePools, List.mem_cons, List.not_mem_nil, or_false] at hq
         rcases hq with rfl | rfl <;> simp
+      exact ⟨hca.1, hxpos, fun i hi ↦ by rw [(hpa q hq).1 i hi]; rfl, hca, hr'⟩
+    · obtain ⟨hpa, hcp⟩ := O.segConsts
+      obtain ⟨hca, hr'⟩ := hcp x hx
+      obtain ⟨q, hq, rfl⟩ := List.mem_map.1 hx
+      have hxpos : 0 < q.2.length := by
+        simp only [SegWalk.segConsts, List.mem_cons, List.not_mem_nil, or_false] at hq
+        rcases hq with rfl; simp
       exact ⟨hca.1, hxpos, fun i hi ↦ by rw [(hpa q hq).1 i hi]; rfl, hca, hr'⟩
   refine ⟨hnw, hpos, hm, fun p hp ↦ ?_, fun p hp ⟨b, hb, hpb⟩ ↦
     not_inRange_of_apart' hnw (H.disj.1 b (mem_segRegions hb)) (hold b (mem_segRegions hb)) hp hpb⟩
@@ -280,7 +292,11 @@ theorem SegOn.ro_table (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0) {p : BitV
     rcases ht with ht | ⟨y, hy, b, hb, hpb⟩
     · exact not_inRange_of_apart' hnw hTnw h1 hin ht
     · exact not_inRange_of_apart' hnw (hblk y hy b hb).1 (h2 y hy b hb) hin hpb
-  rcases hp with (⟨l, hl, hin⟩ | hin) | hin | ⟨x, hx, hin⟩ | ⟨x, hx, hin⟩
+  -- A pool's region.
+  have pool : ∀ {x : Region}, x ∈ segPoolRegions → InRange x.1 x.2 p → ¬ TableMem tb p :=
+    fun hx hin ↦ off hin (O.pool_solid hx).1 fun r hr ↦ O.poolsOff r
+      (by rw [List.mem_singleton.1 hr]; exact hx)
+  rcases hp with (⟨l, hl, hin⟩ | hin) | hin | ⟨x, hx, hin⟩ | ⟨x, hx, hin⟩ | ⟨x, hx, hin⟩
   · obtain ⟨-, -, hnw, -, -⟩ := O.consts.1 l hl
     refine off (x := (addrOf l, 16)) hin hnw fun r hr ↦ ?_
     rw [List.mem_singleton.1 hr]
@@ -289,10 +305,9 @@ theorem SegOn.ro_table (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0) {p : BitV
     rw [List.mem_singleton.1 hr]
     exact ⟨O.constsOff.2, fun y hy b hb ↦ (hblk y hy b hb).2.2⟩
   · exact off (x := (addrOf vtableLabel + 32#64, 8)) hin O.vtable.1.2 O.held.vtableOff
-  · exact off hin (O.pool_solid (List.mem_append_left _ hx)).1 fun r hr ↦ O.poolsOff r
-      (by rw [List.mem_singleton.1 hr]; exact List.mem_append_left _ hx)
-  · exact off hin (O.pool_solid (List.mem_append_right _ hx)).1 fun r hr ↦ O.poolsOff r
-      (by rw [List.mem_singleton.1 hr]; exact List.mem_append_right _ hx)
+  · exact pool (List.mem_append_left _ (List.mem_append_left _ hx)) hin
+  · exact pool (List.mem_append_left _ (List.mem_append_right _ hx)) hin
+  · exact pool (List.mem_append_right _ hx) hin
 
 /-- **Code on the machine after a step**, at the step's start's RSP: the same stack, the machine
 the step left. The read-only data lies outside the step's own writes `W`. -/
@@ -364,7 +379,7 @@ theorem SegOn.of_step (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0)
   refine ⟨hrt, hdf, H', consts,
     ⟨⟨⟨fun i hi ↦ ?_, ?_⟩, O.vtable.1.2⟩, hca O.vtable.2 rVt⟩, O.constsOff,
     ⟨stk O.tableOff.1, tblk⟩, fun r hr ↦ ?_, fun c hc ↦ stk (O.emptyStack c (hs.empty c hc)),
-    ?_, ?_, fun x hx ↦ ?_⟩
+    ?_, ?_, ?_, fun x hx ↦ ?_⟩
   · rw [(hro _ (rVt i hi)).2]; exact O.vtable.1.1.1 i hi
   · obtain ⟨hm, hw⟩ := O.vtable.1.1
     rw [← hw]
@@ -416,7 +431,7 @@ theorem SegOn.of_step (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0)
     obtain ⟨hpa, hpd, hcp⟩ := O.cachePools
     have rC : ∀ x ∈ HashTable.poolRegions SegWalk.cachePools, ∀ i < x.2,
         RoByte (x.1 + BitVec.ofNat 64 i) :=
-      fun x hx i hi ↦ .inr (.inr (.inr ⟨x, hx, inRange_off0 hi⟩))
+      fun x hx i hi ↦ .inr (.inr (.inr (.inl ⟨x, hx, inRange_off0 hi⟩)))
     refine ⟨fun q hq ↦ ?_, hpd, fun x hx ↦ ⟨hca (hcp x hx).1 (rC x hx), ?_⟩⟩
     · have hx : ((Kraken.label! q.1).toBitVec, q.2.length) ∈
           HashTable.poolRegions SegWalk.cachePools := List.mem_map.2 ⟨q, hq, rfl⟩
@@ -426,6 +441,21 @@ theorem SegOn.of_step (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0)
       have hxpos : 0 < q.2.length := by
         simp only [SegWalk.cachePools, List.mem_cons, List.not_mem_nil, or_false] at hq
         rcases hq with rfl | rfl <;> simp
+      exact hs.apart_regions H hxnw hxpos (fun i hi ↦ by rw [(hpa q hq).1 i hi]; rfl) hown hold
+  · -- `walk::<Segment>`'s own constants.
+    obtain ⟨hpa, hcp⟩ := O.segConsts
+    have rS : ∀ x ∈ HashTable.poolRegions SegWalk.segConsts, ∀ i < x.2,
+        RoByte (x.1 + BitVec.ofNat 64 i) :=
+      fun x hx i hi ↦ .inr (.inr (.inr (.inr ⟨x, hx, inRange_off0 hi⟩)))
+    refine ⟨fun q hq ↦ ?_, fun x hx ↦ ⟨hca (hcp x hx).1 (rS x hx), ?_⟩⟩
+    · have hx : ((Kraken.label! q.1).toBitVec, q.2.length) ∈
+          HashTable.poolRegions SegWalk.segConsts := List.mem_map.2 ⟨q, hq, rfl⟩
+      exact ⟨hbytes (hpa q hq).1 (rS _ hx), (hpa q hq).2⟩
+    · obtain ⟨⟨hxnw, -, hown⟩, hold⟩ := hcp x hx
+      obtain ⟨q, hq, rfl⟩ := List.mem_map.1 hx
+      have hxpos : 0 < q.2.length := by
+        simp only [SegWalk.segConsts, List.mem_cons, List.not_mem_nil, or_false] at hq
+        rcases hq with rfl; simp
       exact hs.apart_regions H hxnw hxpos (fun i hi ↦ by rw [(hpa q hq).1 i hi]; rfl) hown hold
   · -- The pools off `TABLE`.
     obtain ⟨hnw, hpos, hm, hown, hblk⟩ := O.pool_solid hx
@@ -478,10 +508,23 @@ theorem FrameOk.of_step (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0) {R : Bit
     lookups := hF.lookups
     frob := hF.frob
     vtable := hF.vtable
-    pools := hF.pools }, fun l hl ↦ ?_⟩
+    pools := hF.pools
+    segConsts := hF.segConsts }, fun l hl ↦ ?_⟩
   obtain ⟨hnw, hm, hown, hblk⟩ := hlkS l hl
   exact OffTable.of_step hs hnw (Nat.succ_pos _) hm hown hblk (hlk l hl)
 
+
+/-- **`SegOn`'s `TABLE` facts at `walk::<Segment>`'s entry**: from the walk's precondition
+(`SegWalkPre.roOff`) and `TABLE` in its state `tb`, the lookups and `FROBENIUS` off `TABLE`
+(`SegOn.constsOff`), the vtable's word off it and its blocks (`SegHeld.vtableOff`), the pools
+(`SegOn.poolsOff`). -/
+theorem segWalkPre_roOff {T : Type} {K : WalkKit T} {plan x stop} {bl : List Region}
+    (H : SegWalkPre K rt S σ plan x stop pg pgt ga n bl m0) (ht : DlogTableAt σ m0.dmem tb) :
+    ConstsOffTable ∧ OffTable tb [(addrOf vtableLabel + 32#64, 8)] ∧
+      OffTable tb segPoolRegions := by
+  have h := H.roOff.2 tb ht
+  exact ⟨H.roOff.1, fun r hr ↦ h r (by rw [List.mem_singleton.1 hr]; exact List.mem_cons_self),
+    fun r hr ↦ h r (List.mem_cons_of_mem _ hr)⟩
 end
 
 end
