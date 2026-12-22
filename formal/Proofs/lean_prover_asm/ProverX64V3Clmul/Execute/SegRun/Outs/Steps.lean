@@ -270,7 +270,7 @@ theorem exit_free (he : c.Entry) (hfree : FreeSpec c.rt (c.S + outsFrame)) {A : 
     {P : (Nat → BitVec 64) → MachineData → Prop} {j : Nat}
     {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k c.m0 frameSize c.Out (heap j) A P g st)
-    (hA0 : A.rs.take 1 = [(17, frameSize + 8)]) (hd : A.dirty = [(0, 0, frameSize)])
+    (hA0 : A.rs.take 1 = [(17, frameSize + 8)]) (hd : ∀ q ∈ A.dirty, q.1 = 0 ∧ q.2.2 ≤ frameSize)
     {S : SState} (hm : Match (A.envAt k g st.data) S st'.data)
     (hpc : st'.pc = Kraken.label! "free")
     (hok : tailOk frameSize A.toCut S lim0 = true) {x : Sym} (hrdi : S.reg .rdi = some x)
@@ -280,7 +280,7 @@ theorem exit_free (he : c.Entry) (hfree : FreeSpec c.rt (c.S + outsFrame)) {A : 
   obtain ⟨r1, r2, -, -⟩ := he.ok.rsp_toNat
   have r1' : c.S + outsFrame ≤ (rspOf c.m0).toNat := r1
   have r2' : (rspOf c.m0).toNat + 8 ≤ 2 ^ 64 := r2
-  obtain ⟨t1, t2, t3, -⟩ := At2.tail hA hm hok (by rw [hd]; intro q hq; simp at hq; rw [hq]; simp)
+  obtain ⟨t1, t2, t3, -⟩ := At2.tail hA hm hok hd
     ⟨by have : frameSize = outsFrame := rfl; omega, r2'⟩
     fun i hi h ↦ h.elim (fun h ↦ h.elim) (he.ret_not_out hi)
   have hW : writesWithin S lim0 = true := by
@@ -461,6 +461,91 @@ theorem entry_at (he : c.Entry) :
   | 1, 1, _, _ => exact absurd rfl hne
   | 1, 2, hr, hr' => cases hr; cases hr'; exact vg
   | 2, _, _, _ => exact absurd (by decide) hro'
+
+
+/-! ## The steps -/
+
+omit [Host] in
+theorem cond_eq [Kraken.Labels] {E : Env} {a b : Sym} {bb : Bool}
+    (h : (SBool.cmp .eq .W64 a b).eval E = bb) : a.eval E = b.eval E ↔ bb = true := by
+  simp only [SBool.eval, CmpOp.apply, low_W64] at h
+  subst h
+  simp
+
+omit [Host] in
+theorem eval_and_self [Kraken.Labels] {E : Env} (a : Sym) :
+    (Sym.bin .and .W64 a a).eval E = a.eval E := by
+  simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, BitVec.and_self]
+
+omit [Host] in
+/-- A count below `2 ^ 64` is `0` when its word is. -/
+theorem ofNat_eq_zero {n : Nat} (hn : n < 2 ^ 64) : BitVec.ofNat 64 n = 0#64 ↔ n = 0 := by
+  constructor
+  · intro h
+    have := congrArg BitVec.toNat h
+    rwa [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn] at this
+  · rintro rfl; rfl
+
+/-- The `Vec`'s words at the entry's cut. -/
+theorem vec_loads (he : c.Entry) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 frameSize c.Out (heap 0) entry (Pe c) g st) :
+    (entry.envAt k g st.data).load 1 0 8 = c.h.cap ∧
+      (entry.envAt k g st.data).load 1 8 8 = c.h.ptr ∧
+      (entry.envAt k g st.data).load 1 16 8 = BitVec.ofNat 64 c.n := by
+  have hd : st.data = c.m0 := hA.p
+  set E := entry.envAt k g st.data with hE
+  have b1 : E.base 1 = reg c.m0 .rdi := by
+    rw [Env.base_eq (show E.regions[1]? = some (g Reg64.rdi.idx, 24) from rfl),
+      hA.fixed.regs .rdi]
+  have hmem : E.mem0 = c.m0.dmem := by rw [hE, ← hd]; rfl
+  have v := he.vec
+  refine ⟨?_, ?_, ?_⟩
+  · rw [Worker.load_of (o := 0) b1 (by rw [hmem, BitVec.add_zero]; exact v.1), BitVec.ofNat_toNat,
+      BitVec.setWidth_eq]
+  · rw [Worker.load_of (o := 8) b1 (by rw [hmem]; exact v.2.1), BitVec.ofNat_toNat,
+      BitVec.setWidth_eq]
+  · exact Worker.load_of (o := 16) b1 (by rw [hmem]; exact v.2.2.1)
+
+/-- **The entry's step**: no outputs to the return or the tail call of `free`, else output `0`. -/
+theorem entry_step (hp : Placed code k) (he : c.Entry) (hfree : FreeSpec c.rt (c.S + outsFrame))
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 frameSize c.Out (heap 0) entry (Pe c) g st) : Goal k c 0 g st := by
+  have hd : st.data = c.m0 := hA.p
+  obtain ⟨hokR, hokT, hrdiT, hokN, hcvN⟩ := ok_ent
+  obtain ⟨lcap, lptr, llen⟩ := vec_loads he hA
+  have hn64 := he.n_lt
+  have hI0 : Inv c 0 c.σ st.data := by rw [hd]; exact Inv.start he
+  have hlen : ∀ {b : Bool}, (SBool.cmp .eq .W64 (.bin .and .W64 (.load 1 16 8) (.load 1 16 8))
+      (.lit 0)).eval (entry.envAt k g st.data) = b → (c.n = 0 ↔ b = true) := fun h ↦ by
+    rw [← cond_eq h, eval_and_self]
+    show c.n = 0 ↔ (entry.envAt k g st.data).load 1 16 8 = BitVec.ofNat 64 0
+    rw [llen, ofNat_eq_zero hn64]
+  have hcapc : ∀ {b : Bool}, (SBool.cmp .eq .W64 (.load 1 0 8) (.lit 0)).eval
+      (entry.envAt k g st.data) = b → (c.h.cap = 0 ↔ b = true) := fun h ↦ by
+    rw [← cond_eq h]
+    show c.h.cap = 0 ↔ (entry.envAt k g st.data).load 1 0 8 = BitVec.ofNat 64 0
+    rw [lcap]; rfl
+  refine At2.walk hp hA wEnt ⟨trivial, trivial, trivial, trivial⟩
+    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  · have hn : c.n = 0 := (hlen hc.2.1).mpr rfl
+    have hcap : c.h.cap = 0 := (hcapc hc.1).mpr rfl
+    have hI : Inv c c.n c.σ st.data := by rw [hn]; exact hI0
+    exact .done _ (.inl (exit_ret he hA rfl hm hpc hokR hI hcap))
+  · have hn : c.n = 0 := (hlen hc.2.1).mpr rfl
+    have hcap : c.h.cap ≠ 0 := fun h ↦ absurd ((hcapc hc.1).mp h) (by decide)
+    have hI : Inv c c.n c.σ st.data := by rw [hn]; exact hI0
+    exact (exit_free he hfree hA rfl (fun q hq ↦ by cases hq) hm hpc hokT hrdiT lptr hI hcap).mono
+      fun _ h ↦ .inl h
+  · have hn : c.n ≠ 0 := fun h ↦ absurd ((hlen hc.1).mp h) (by decide)
+    have g32 : gOf σFirst (entry.envAt k g st.data) 32 = BitVec.ofNat 64 (c.n - 0) := by
+      show (entry.envAt k g st.data).load 1 16 8 = _; rw [llen, Nat.sub_zero]
+    have hB := loop_at he hA rfl hm hpc hokN hcvN (i := 0) (by omega) hI0 lptr g32
+      (by show (entry.envAt k g st.data).load 1 8 8 = _; rw [lptr]; exact (BitVec.add_zero _).symm)
+    refine .done _ (.inr ⟨1, _, hB, ?_⟩)
+    show 2 * (gOf σFirst (entry.envAt k g st.data) 32).toNat + 1 < 2 ^ 66
+    rw [g32, BitVec.toNat_ofNat]
+    have := Nat.mod_lt (c.n - 0) (show 0 < 2 ^ 64 by decide)
+    omega
 
 end
 
