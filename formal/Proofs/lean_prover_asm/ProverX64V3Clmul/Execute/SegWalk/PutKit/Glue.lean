@@ -252,6 +252,17 @@ theorem stepped_write' (H : HFrame X.d) {fr : List (Nat × Nat)} {s' s'' : SegMe
   unfold scratchRet at h1 ⊢
   rwa [hr, ← H.rsp]
 
+/-- **`Stepped` across a walk that wrote only the piece's frame bytes `Y`.** -/
+theorem stepped_frame (H : HFrame X.d) {fr : List (Nat × Nat)} {s' : SegMem GPow}
+    {Q : SegHdrs → Prop} {d1 d2 : MachineData} (hst : Stepped X fr s' Q d1)
+    (hr : rspOf d1 = X.d.R) (hk : Kept d1.dmem d2.dmem) {Y : BitVec 64 → Prop}
+    (hw : SameOutside d1.dmem d2.dmem Y)
+    (hY : ∀ p, Y p → InRange (frameReg X.d.R).1 (frameReg X.d.R).2 p ∧ WP X fr p)
+    (ho : s'.seg.own = X.d.s.seg.own) : Stepped X fr s' Q d2 :=
+  stepped_write H hst hr hk hw (fun p hp ↦ ⟨.inr (hY p hp).1, fun _ ↦ (hY p hp).2⟩)
+    (fun _ _ _ hs q ↦ ⟨hs.held.agree hk fun p hf ↦ hw p fun hy ↦ frame_not_foot H hs (hY p hy).1 hf,
+      q⟩) rfl ho
+
 /-- **`Stepped` across a walk that wrote nothing**, RSP `R` before. -/
 theorem stepped_keep (H : HFrame X.d) {fr : List (Nat × Nat)} {s' : SegMem GPow}
     {Q Q' : SegHdrs → Prop} {d1 d2 : MachineData} (hst : Stepped X fr s' Q d1)
@@ -374,37 +385,43 @@ theorem cut_rsp {B : Cut2} {rest : List (Nat × Nat)} (hrs : B.rs = rs ++ rest)
   rw [(base_rs (k := k) hrs).1, hg.base]
   exact BitVec.sub_add_cancel _ _
 
-/-- **The kept ghosts across an edge** whose new ghosts `σ` are none of them. -/
-theorem Gh.over {g : Nat → BitVec 64} (hg : Gh X g) {σ : List (Nat × Sym)}
-    (hσ : ∀ j ∈ keptGh, σ.lookup j = none) {B : Cut2} {d : MachineData} :
-    Gh X (gOf σ (B.envAt k g d)) := by
-  have e : ∀ j ∈ keptGh, gOf σ (B.envAt k g d) j = g j := fun j hj ↦ by
-    simp only [gOf, sv, hσ j hj, Option.getD_none]
-    rfl
-  exact ⟨(e 17 (by decide)).trans hg.base, (e 20 (by decide)).trans hg.sa,
-    (e 30 (by decide)).trans hg.v0, (e 31 (by decide)).trans hg.v1,
-    (e 32 (by decide)).trans hg.v2, (e 33 (by decide)).trans hg.t,
-    (e 40 (by decide)).trans hg.own0, (e 41 (by decide)).trans hg.own1,
-    (e 42 (by decide)).trans hg.own2, (e 43 (by decide)).trans hg.own3,
-    (e 44 (by decide)).trans hg.used, (e 45 (by decide)).trans hg.pgt,
-    (e 46 (by decide)).trans hg.n⟩
+/-- A ghost every cut keeps: the kit's (`keptGh`) or the copy's own (from `50`). -/
+@[expose] def KeptG (j : Nat) : Prop := j ∈ keptGh ∨ 50 ≤ j
 
 omit [Host] in
 /-- **The kept ghosts carried over**: ghosts equal to `g`'s at the kept ones. -/
-theorem Gh.of_eq {g g' : Nat → BitVec 64} (hg : Gh X g) (he : ∀ j ∈ keptGh, g' j = g j) :
-    Gh X g' :=
-  ⟨(he 17 (by decide)).trans hg.base, (he 20 (by decide)).trans hg.sa,
-    (he 30 (by decide)).trans hg.v0, (he 31 (by decide)).trans hg.v1,
-    (he 32 (by decide)).trans hg.v2, (he 33 (by decide)).trans hg.t,
-    (he 40 (by decide)).trans hg.own0, (he 41 (by decide)).trans hg.own1,
-    (he 42 (by decide)).trans hg.own2, (he 43 (by decide)).trans hg.own3,
-    (he 44 (by decide)).trans hg.used, (he 45 (by decide)).trans hg.pgt,
-    (he 46 (by decide)).trans hg.n⟩
+theorem Gh.of_eq {g g' : Nat → BitVec 64} (hg : Gh X g) (he : ∀ j, KeptG j → g' j = g j)
+    (hex : ExOk X) : Gh X g' :=
+  ⟨(he 17 (.inl (by decide))).trans hg.base, (he 20 (.inl (by decide))).trans hg.sa,
+    (he 30 (.inl (by decide))).trans hg.v0, (he 31 (.inl (by decide))).trans hg.v1,
+    (he 32 (.inl (by decide))).trans hg.v2, (he 33 (.inl (by decide))).trans hg.t,
+    (he 40 (.inl (by decide))).trans hg.own0, (he 41 (.inl (by decide))).trans hg.own1,
+    (he 42 (.inl (by decide))).trans hg.own2, (he 43 (.inl (by decide))).trans hg.own3,
+    (he 44 (.inl (by decide))).trans hg.used, (he 45 (.inl (by decide))).trans hg.pgt,
+    (he 46 (.inl (by decide))).trans hg.n,
+    fun p hp ↦ (he p.1 (.inr (hex p hp).1)).trans (hg.ex p hp)⟩
+
+/-- **The kept ghosts across an edge** whose new ghosts `σ` are none of them. -/
+theorem Gh.over {g : Nat → BitVec 64} (hg : Gh X g) (hex : ExOk X) {σ : List (Nat × Sym)}
+    (hσ : ∀ j, KeptG j → σ.lookup j = none) {B : Cut2} {d : MachineData} :
+    Gh X (gOf σ (B.envAt k g d)) :=
+  hg.of_eq (fun j hj ↦ by simp only [gOf, sv, hσ j hj, Option.getD_none]; rfl) hex
+
+/-- **The kept ghosts across a call** whose new ghosts `σ` and results `res` are none of them. -/
+theorem Gh.overC {g : Nat → BitVec 64} (hg : Gh X g) (hex : ExOk X) {σ : List (Nat × Sym)}
+    (hσ : ∀ j, KeptG j → σ.lookup j = none) {res : List (Reg64 × Nat)}
+    (hres : ∀ q ∈ res, ¬ KeptG q.2) {B : Cut2} {d d2 : MachineData} :
+    Gh X (gC σ res [] (B.envAt k g d) d2) := by
+  refine hg.of_eq (fun j hj ↦ ?_) hex
+  have hf : res.find? (fun q ↦ q.2 == j) = none :=
+    List.find?_eq_none.2 fun q hq h ↦ hres q hq (by rw [beq_iff_eq] at h; rw [h]; exact hj)
+  simp only [gC, hf, List.find?_nil, sv, hσ j hj, Option.getD_none]
+  rfl
 
 omit [Host] in
-/-- New ghosts with keys `ks`, none kept. -/
+/-- New ghosts with keys `ks`, none kept (each below `50`, none of `keptGh`). -/
 theorem lookup_none {σ : List (Nat × Sym)} {ks : List Nat} (hk : σ.map Prod.fst = ks)
-    (hd : ∀ j ∈ ks, j ∉ keptGh) : ∀ j ∈ keptGh, σ.lookup j = none := by
+    (hd : ∀ j ∈ ks, j ∉ keptGh ∧ j < 50) : ∀ j, KeptG j → σ.lookup j = none := by
   intro j hj
   induction σ generalizing ks with
   | nil => rfl
@@ -413,7 +430,10 @@ theorem lookup_none {σ : List (Nat × Sym)} {ks : List Nat} (hk : σ.map Prod.f
     have hne : ¬ (j == q.1) = true := fun h ↦ by
       rw [beq_iff_eq] at h
       subst h
-      exact hd _ List.mem_cons_self hj
+      obtain ⟨h1, h2⟩ := hd _ List.mem_cons_self
+      rcases hj with hj | hj
+      · exact h1 hj
+      · omega
     simp only [List.lookup, hne]
     exact ih rfl fun j' hj' ↦ hd j' (List.mem_cons_of_mem _ hj')
 

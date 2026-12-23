@@ -12,7 +12,7 @@ hint (250) after the last bit. Directives of `ProverX64V3Clmul.Execute.SegmentsS
 
 - `2953` (`head`): `j` in R13, `nbits` at `32(%rsp)`, the bits' base at `1144(%rsp)`, the value's
   lanes at `48(%rsp)`, `56` and `24`; `j = 192` panics (`.LBB520_1687`, 10600);
-- `2962` (`lane`): the bit's lane `j >> 6` in RDI (ghost 56, below `3`);
+- `2962` (`lane`): the bit's lane `j >> 6` in RDI (ghost 49, below `3`);
 - `2977` (`ens`): `ensure(bb + j)` done (`used` at `248` of the segment); the cell `t = bb + j` in
   RBX, the bit in RBP and at `528(%rsp)` (the value's three lanes there, `536` and `544` zero);
 - `3003` (`pgSlot`), `3010` (`cell`): the own cell's page slot, the slot's cell (`over` returns at
@@ -27,7 +27,7 @@ the segment (ghost 20). The kit's ghosts (`PutKit`): the value's lanes `30`, `31
 the not-own flag (R14, `34`); the cell's offset in its page, the page's index (`36`, `37`); the
 events' length and pointer (`38`, `39`); the own ranges (`40` to `43`), `used` (`44`, `47` after
 `ensure`), the page table and its length (`45`, `46`); the old state (`48`). The loop's: `j`
-(`50`), `nbits` (`51`), `bb` (`52`), the value's lanes (`53`, `54`, `55`), the bit's lane (`56`).
+(`50`), `nbits` (`51`), `bb` (`52`), the value's lanes (`53`, `54`, `55`); the bit's lane (`49`).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.BitDecompose.Body
@@ -84,11 +84,11 @@ def head : Cut2 :=
 /-- The value's copy at `192(%rsp)` the head makes, the bit's load's slots. -/
 def copyWords : List Write := [⟨0, 200, 8, .var 53⟩, ⟨0, 208, 8, .var 54⟩, ⟨0, 216, 8, .var 55⟩]
 
-/-- Directive 2962, the bit's load: RDI its lane (ghost 56), below `3`; the value's copy. -/
+/-- Directive 2962, the bit's load: RDI its lane (ghost 49), below `3`; the value's copy. -/
 def lane : Cut2 :=
-  mkCut 2962 rs [(.rsp, .ptr 0 8), (.r13, .var 50), (.rdi, .var 56)]
+  mkCut 2962 rs [(.rsp, .ptr 0 8), (.r13, .var 50), (.rdi, .var 49)]
     (frameWords ++ copyWords ++ ⟨1, 248, 8, .var 44⟩ :: segWords)
-    (bounds := (.var 56, 3) :: frameAligned)
+    (bounds := (.var 49, 3) :: frameAligned)
 
 /-- `ensure`'s `used`, ghost 47. -/
 def usedW : Write := ⟨1, 248, 8, .var 47⟩

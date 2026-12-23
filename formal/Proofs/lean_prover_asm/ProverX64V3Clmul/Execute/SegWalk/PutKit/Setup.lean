@@ -42,11 +42,13 @@ open LeanVM.Parameters (E)
 @[expose] public section
 
 /-- **A `put` piece's entry**: the handler context `d` at the piece's entry `d.m0`, the cell `t`,
-the word `v`. -/
+the word `v`; the copy's own ghosts `ex` (numbers from `50`, a loop's counters), which every cut
+keeps as `Gh` does the kit's. -/
 structure PCtx where
   d : HCtx
   t : Nat
   v : E
+  ex : List (Nat × BitVec 64) := []
 
 /-- The frame (ghost 17) and the segment (ghost 20). -/
 def rs : List (Nat × Nat) := [(17, 2808), (20, 272)]
@@ -63,7 +65,8 @@ def gE [Kraken.Labels] (X : PCtx) (j : Nat) : BitVec 64 :=
   else if j = 42 then BitVec.ofNat 64 X.d.s.seg.own.2.1
   else if j = 43 then BitVec.ofNat 64 X.d.s.seg.own.2.2
   else if j = 44 then BitVec.ofNat 64 X.d.s.seg.used
-  else if j = 45 then X.d.pgt else if j = 46 then BitVec.ofNat 64 X.d.n else 0
+  else if j = 45 then X.d.pgt else if j = 46 then BitVec.ofNat 64 X.d.n
+  else (X.ex.lookup j).getD 0
 
 /-- **The ghosts every cut keeps.** -/
 structure Gh (X : PCtx) (g : Nat → BitVec 64) : Prop where
@@ -80,9 +83,13 @@ structure Gh (X : PCtx) (g : Nat → BitVec 64) : Prop where
   used : g 44 = BitVec.ofNat 64 X.d.s.seg.used
   pgt : g 45 = X.d.pgt
   n : g 46 = BitVec.ofNat 64 X.d.n
+  ex : ∀ p ∈ X.ex, g p.1 = p.2
 
-/-- The ghosts `Gh` names. -/
+/-- The kit's ghosts `Gh` names. -/
 def keptGh : List Nat := [17, 20, 30, 31, 32, 33, 40, 41, 42, 43, 44, 45, 46]
+
+/-- The copy's own ghosts are numbered from `50`, each once. -/
+def ExOk (X : PCtx) : Prop := ∀ p ∈ X.ex, 50 ≤ p.1 ∧ X.ex.lookup p.1 = some p.2
 
 /-! ## The model along the cuts -/
 
@@ -218,7 +225,7 @@ theorem base_rs {B : Cut2} {rest : List (Nat × Nat)} (hrs : B.rs = rs ++ rest)
   simp [Env.base, regions_rs (k := k) hrs]
 
 /-- **The entry's ghosts are kept ghosts**: ghost 17 is `R - 8`. -/
-theorem gE_gh (H : HFrame X.d) : Gh X (gE X) where
+theorem gE_gh (H : HFrame X.d) (hex : ExOk X) : Gh X (gE X) where
   base := by
     show fixedG X.d.m0 8 17 = _
     simp only [fixedG, show (17 : Nat) ≠ 16 by decide, ↓reduceIte]
@@ -235,6 +242,14 @@ theorem gE_gh (H : HFrame X.d) : Gh X (gE X) where
   used := rfl
   pgt := rfl
   n := rfl
+  ex p hp := by
+    obtain ⟨h50, hl⟩ := hex p hp
+    unfold gE
+    simp only [show ¬ p.1 < 18 by omega, show p.1 ≠ 20 by omega, show p.1 ≠ 30 by omega,
+      show p.1 ≠ 31 by omega, show p.1 ≠ 32 by omega, show p.1 ≠ 33 by omega,
+      show p.1 ≠ 40 by omega, show p.1 ≠ 41 by omega, show p.1 ≠ 42 by omega,
+      show p.1 ≠ 43 by omega, show p.1 ≠ 44 by omega, show p.1 ≠ 45 by omega,
+      show p.1 ≠ 46 by omega, ↓reduceIte, hl, Option.getD_some]
 
 theorem gE_fixed : Fixed X.d.m0 8 (gE X) where
   regs r := by
