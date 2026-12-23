@@ -194,6 +194,29 @@ theorem okMkNx : edgeOk2 (srcσ wkMk.S0 σNx) mk nx 26 wkMk.S0 R.lims = true := 
 theorem okFrNx : edgeOk2 (srcσ wkFr.S0 σNx) fr nx 26 wkFr.S0 R.lims = true := by
   decide +kernel
 
+/-- `ml → mk`, the block not null: no ghost loaded, the leaf writing only the stack and not the
+values at 2944. -/
+theorem mlMk : srcσ wkMl.S1 [] = [] ∧ writesWithin wkMl.S1 R.stk = true ∧
+    ∀ i < 72, findWrite 8 (2944 + i) wkMl.S1.mem = none := by
+  decide +kernel
+
+/-- `mk → nx`, the old point of capacity `0` (nothing to free): R15 the new block (own region 1),
+the layer below (`128(%rsp)`, ghost 155); the leaf stores the challenge's limbs (ghosts 178 to 180) in
+the block and writes nothing else. -/
+theorem mkNx : srcσ wkMk.S0 σNx = [(151, .ptr (own 1) 0), (152, .var 155)] ∧
+    (∀ j < 3, ∀ t < 8, findWrite (own 1) (8 * j + t) wkMk.S0.mem = some (.var (178 + j), t)) ∧
+    writesWithin wkMk.S0 [(own 1, 0, 24)] = true ∧ ∀ i < 72, findWrite 8 (2944 + i) wkMk.S0.mem = none := by
+  decide +kernel
+
+/-- `nx → hd` and `nx → res`: the point `vec![y]` (capacity `1`, length `1` at 80, RBX), R12 `24`
+less; the leaf writes only the stack, not the values at 2944 nor the result's word at 2912. -/
+theorem nxOut : srcσ wkNx.S0 σNxHd = [(150, .lit 1), (152, .var 152), (153, .lit 1),
+      (154, .bin .add .W64 (.lit 18446744073709551592) (.var 154))] ∧
+    srcσ wkNx.S0 σNxRes = [(150, .lit 1), (151, .var 151)] ∧
+    writesWithin wkNx.S0 R.stk = true ∧ (∀ t < 8, findWrite 8 (80 + t) wkNx.S0.mem = some (.lit 1, t)) ∧
+    (∀ t < 8, findWrite 8 (2912 + t) wkNx.S0.mem = none) ∧ ∀ i < 72, findWrite 8 (2944 + i) wkNx.S0.mem = none := by
+  decide +kernel
+
 /-- `λ`'s draw at `BIN.hd`: both leaves write the ground's tag `0` and keep the rest of the sponge,
 and write only the stack and the sponge; the call of `duplex(2816(%rsp), ps)`. -/
 theorem hdTag : (∀ j < 240, findWrite (own 0) j wkHd.S0.mem = if j < 8 then some (.lit 0, j) else none) ∧

@@ -30,12 +30,13 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **A new point's block** of 24 bytes at `p`, at the runtime's `σ`: `PointAt`'s block for capacity
-`1`. -/
+`1`, and none of the `ProverState`'s blocks (the proof's `Vec` `h` read at `240(ps)`). -/
 def NewPt [Kraken.Labels] (S : Nat) (σ0 : RtState) (m0 : MachineData) (T : Nat) (sc : Scratches)
     (a : ProductsArgs) (p : BitVec 64) (σ : RtState) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   (p, 24) ∈ σ.live ∧ Handed S σ0 σ (a.freed T sc) m0 d p 24 ∧ ¬CallBlk T sc a g d (p, 24) ∧
     ∀ h : TranscriptTier.VecHdr, WordAt d.dmem (reg m0 .rdx + BitVec.ofNat 64 240) 8 h.cap.toNat →
-      WordAt d.dmem (reg m0 .rdx + BitVec.ofNat 64 240 + 8#64) 8 h.ptr.toNat → (p, 24) ∉ h.block 1
+      WordAt d.dmem (reg m0 .rdx + BitVec.ofNat 64 240 + 8#64) 8 h.ptr.toNat →
+        (p, 24) ∉ ({ a.ps.heap with proof := h } : TranscriptTier.PsHeap).blocks
 
 /-- **At `BIN.ml`**, the challenge `y` drawn from `sp`: `PR` with the walk from `D - 1` at `[y]` left,
 the block (ghost 181) null or new (`NewPt`); `BinL`, `y`'s limbs, the values `binVals a y` at 2944. -/
@@ -82,6 +83,20 @@ theorem handed_entry (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff
   · obtain ⟨r, hr, h⟩ := line_blocks h
     exact .inr (.inr ⟨r, List.mem_append_right _ hr, h⟩)
   · exact .inr (.inr ⟨r, List.mem_append_left _ hr, h⟩)
+
+omit [Host] in
+/-- **The `ProverState`'s blocks are live**: the proof's, the openings' and each opening's. -/
+theorem psHeap_live {σ : RtState} {d : DataMem} {p : BitVec 64} {sp : Sponge} {proof : List UInt8}
+    {ops : List (List UInt8)} {h : TranscriptTier.PsHeap} (hP : TranscriptTier.ProverStateAt σ d p sp proof ops h) :
+    ∀ b ∈ h.blocks, b ∈ σ.live := by
+  obtain ⟨-, hpf, -, hob, hsl, hslots, -⟩ := hP
+  intro b hb
+  simp only [TranscriptTier.PsHeap.blocks, List.mem_append, List.mem_flatMap] at hb
+  rcases hb with (hb | hb) | ⟨s, hs, hb⟩
+  · exact (hpf.2.1 b hb).1
+  · exact (hob b hb).1
+  · obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hs
+    exact ((hslots i (hsl ▸ hi) hi).2.1 b hb).1
 
 omit [Host] in
 /-- **A block `malloc` hands out was no live block** before the call. -/
@@ -218,7 +233,7 @@ theorem chl_ml (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
         · fin_cases t <;> decide
         · omega)) hso2 hlay hcell hcb
       exact hnl (CallBlk.live (fun t => let ⟨ls, h, _⟩ := hly t; ⟨ls, h⟩) hcl hpool hcb1 (by show 0 < 24; decide))
-    · /- the proof's block: its header kept, so the `ProverState`'s, live before the call -/
+    · /- the `ProverState`'s blocks: the proof's header kept, so the state's, live before the call -/
       have hso2' : SameOutside st2.data.dmem st1.data.dmem
           (fun x => σ.own x ∨ scratch st1.data Sr x ∨ False ∨ (st1.data.dmem.get? x).isNone) :=
         fun q hq => (hso2 q hq).symm
@@ -227,12 +242,12 @@ theorem chl_ml (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
       have w8' := WordAt.of_sameOutside w8 hso2' fun i hi _ => by
         rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, addr_add, addr_add]; exact hhdr (8 + i) (by omega)
       obtain ⟨pv, hP, -, -⟩ := hpsAt
-      obtain ⟨⟨c0, c8, -, -⟩, hbl', -⟩ := hP.2.1
+      obtain ⟨c0, c8, -, -⟩ := hP.2.1.1
       have ecap : h.cap = pv.cap := BitVec.eq_of_toNat_eq (w0'.2.symm.trans c0.2)
       have eptr : h.ptr = pv.ptr := BitVec.eq_of_toNat_eq (w8'.2.symm.trans c8.2)
       have eh : h = pv := by cases h; cases pv; simp_all
       rw [eh] at hin
-      exact hnl (hbl' _ hin).1
+      exact hnl (psHeap_live hP _ hin)
   refine ⟨hce, fresh2_none (by decide), ps_alias rfl rfl, fun q hq => absurd hq (by
       rw [List.drop_eq_nil_of_le (by simp [BIN.ml, BIN.cutB, cut3, cut2, alignB, constAl, consts_length])]
       exact List.not_mem_nil), hdf2, ?_, ?_, ?_, ?_⟩
