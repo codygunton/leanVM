@@ -302,6 +302,23 @@ section
 variable [Host] {rt : Runtime} {S L k : Nat} {σ : RtState} {xs : List Nat} {m0 : MachineData}
   {g : Nat → BitVec 64} {st st' : MachineState}
 
+/-- **Into a cut with one region beyond the GOT slot**, `m` bytes at ghost `j` inside the slice, named by `s`. -/
+theorem to_s1 (hpre : QsU.Pre rt S L σ xs m0) (hS : F ≤ S) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+    (hA : AtQ 8 F k S σ xs m0 A P g st) (hA0 : A.rs[0]? = some (17, F + 8)) (hA1 : A.rs[1]? = some (18, 8))
+    (hAl : A.labels = labels0) (hAd : ∀ q ∈ A.dirty, q = (0, 0, F)) {Sy : SState}
+    (hm : Match (A.envAt k g st.data) Sy st'.data) {B : Cut2} (hpc : st'.pc = Host.addrOf (k + B.i))
+    {lim : List (Nat × Nat × Nat)} {p : Nat} (hok : edgeOk2 (σOf B Sy) A B p Sy lim = true)
+    (hl : LimOk 8 F xs m0 A g lim) {j m : Nat} {sa : Sym} {o : Int} (hB : B.rs = QsU.rs0 ++ [(j, m)])
+    (hBb : B.born = [2]) (hBa : B.aliases = [(sa, 2, o)]) (hBl : B.labels = labels0) (hBd : B.dirty = [(0, 0, F)])
+    (hBbd : B.bounds = []) (hm0 : 0 < m) (hin : InSl 8 xs m0 (gOf (σOf B Sy) (A.envAt k g st.data) j) m)
+    (he : sa.eval (B.envAt k (gOf (σOf B Sy) (A.envAt k g st.data)) st'.data) =
+      gOf (σOf B Sy) (A.envAt k g st.data) j + BitVec.ofInt 64 o)
+    {P' : (Nat → BitVec 64) → MachineData → Prop} (hP : P' (gOf (σOf B Sy) (A.envAt k g st.data)) st'.data)
+    (hp : 1 ≤ p := by decide) : AtQ 8 F k S σ xs m0 B P' (gOf (σOf B Sy) (A.envAt k g st.data)) st' := by
+  have r2 : B.rs[2]? = some (j, m) := by rw [hB]; rfl
+  exact to_c hpre hS hA hA0 hA1 hAl hAd hm hpc hok hl (by rw [hB]; rfl) (by rw [hB]; rfl) hBl hBd
+    (by rw [hBb]; decide) hBbd (h2_one r2 (by rw [hB]; rfl) (by rw [hBb]; simp) hm0 hin) (al_one hBa r2 he) hP hp
+
 /-- **Into a cut with region 2 the region's first `m` bytes** (`scut i m` with `m > 0`). -/
 theorem to_sc (hpre : QsU.Pre rt S L σ xs m0) (hS : F ≤ S) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     (hA : AtQ 8 F k S σ xs m0 A P g st) (hA0 : A.rs[0]? = some (17, F + 8)) (hA1 : A.rs[1]? = some (18, 8))
@@ -312,11 +329,9 @@ theorem to_sc (hpre : QsU.Pre rt S L σ xs m0) (hS : F ≤ S) {A : Cut2} {P : (N
     (hBa : B.aliases = [(.var 24, 2, 0)]) (hBl : B.labels = labels0) (hBd : B.dirty = [(0, 0, F)])
     (hBbd : B.bounds = []) (hm0 : 0 < m) (hin : InSl 8 xs m0 (gOf (σOf B Sy) (A.envAt k g st.data) 24) m)
     {P' : (Nat → BitVec 64) → MachineData → Prop} (hP : P' (gOf (σOf B Sy) (A.envAt k g st.data)) st'.data)
-    (hp : 1 ≤ p := by decide) : AtQ 8 F k S σ xs m0 B P' (gOf (σOf B Sy) (A.envAt k g st.data)) st' := by
-  have r2 : B.rs[2]? = some (24, m) := by rw [hB]; rfl
-  exact to_c hpre hS hA hA0 hA1 hAl hAd hm hpc hok hl (by rw [hB]; rfl) (by rw [hB]; rfl) hBl hBd
-    (by rw [hBb]; decide) hBbd (h2_one r2 (by rw [hB]; rfl) (by rw [hBb]; simp) hm0 hin)
-    (al_one hBa r2 (by rw [show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]; rfl)) hP hp
+    (hp : 1 ≤ p := by decide) : AtQ 8 F k S σ xs m0 B P' (gOf (σOf B Sy) (A.envAt k g st.data)) st' :=
+  to_s1 hpre hS hA hA0 hA1 hAl hAd hm hpc hok hl hB hBb hBa hBl hBd hBbd hm0 hin
+    (by rw [show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]; rfl) hP hp
 
 /-- **Into a cut with no region beyond the GOT slot** (`scut i 0`). -/
 theorem to_sn (hpre : QsU.Pre rt S L σ xs m0) (hS : F ≤ S) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
@@ -510,18 +525,21 @@ theorem sm_step (hp : Placed code k) (hpre : QsU.Pre rt S L σ xs m0) (hS : F �
     have g21 : g' 21 = BitVec.ofNat 64 cur.length := (gEq_ev gSmN6 E 21 (.var 21)).trans e21
     have g40 : g' 40 = BitVec.ofNat 64 (cur.length / 2) := (gEq_ev gSmN6 E 40 _).trans vh
     have g41 : g' 41 = off (reg m0 .rdi) (8 * (pre.length + cur.length / 2)) := by
-      rw [hg', gEq_ev gSmN6 E 41 (.bin .add .W64 (.var 20) (.bin .mul .W64 (.bin .shr .W64 (.var 21) (.lit 1)) (.lit 8))),
+      rw [hg', gEq_ev gSmN6 E 41 (.bin .add .W64 (.var 20) (.bin .mul .W64 (.bin .shr .W64 (.var 21) (.lit 1)) (.lit
+          8))),
         ev_add, ev_mul, vh, show (Sym.var 20).eval E = g 20 from rfl, e20,
         show (Sym.lit 8).eval E = BitVec.ofNat 64 8 from rfl, mul8, off_add, Nat.mul_add]
     have g24 : g' 24 = off (reg m0 .rdi) (8 * pre.length) := (gEq_ev gSmN6 E 24 (.var 20)).trans e20
     have g25 : g' 25 = BitVec.ofNat 64 (rln cur.length false) := by
-      rw [hg', gEq_ev gSmN6 E 25 (.ite (.cmp .ult .W64 (.var 21) (.lit 18)) (.var 21) (.bin .shr .W64 (.var 21) (.lit 1)))]
+      rw [hg', gEq_ev gSmN6 E 25 (.ite (.cmp .ult .W64 (.var 21) (.lit 18)) (.var 21) (.bin .shr .W64 (.var 21) (.lit
+          1)))]
       show (if (SBool.cmp .ult .W64 (.var 21) (.lit 18)).eval E then _ else _) = _
       rw [ev_ultN v21 rfl (by omega) (by decide), vh, v21]
       unfold rln
       by_cases h18 : cur.length < 18 <;> simp [h18]
     have g42 : g' 42 = BitVec.ofNat 64 (cur.length - cur.length / 2) := by
-      rw [hg', gEq_ev gSmN6 E 42 (.bin .sub .W64 (.var 21) (.bin .shr .W64 (.var 21) (.lit 1))), ev_sub, v21, vh, sub_eq (by omega)]
+      rw [hg', gEq_ev gSmN6 E 42 (.bin .sub .W64 (.var 21) (.bin .shr .W64 (.var 21) (.lit 1))), ev_sub, v21, vh,
+          sub_eq (by omega)]
     have hrln : rln cur.length false ≤ cur.length := by simp only [rln, Bool.false_eq_true, ↓reduceIte]; split <;> omega
     have hsrc : src cur false = cur.take (rln cur.length false) := by simp [src, rlo]
     have hmem : ElemsAt UsizeAt 8 st'.data.dmem (reg m0 .rdi)
@@ -534,7 +552,8 @@ theorem sm_step (hp : Placed code k) (hpre : QsU.Pre rt S L σ xs m0) (hS : F �
         n32 := by omega, w18 := fun h => (by cases h), left := fun h => (by cases h), leftN := fun _ => rfl,
         rlen := src_length (fun h => (by cases h)), mem := hmem, v := g20, n := g21, h40 := g40, h41 := g41, h42 := g42,
         base := by rw [g24, show rlo cur.length false = 0 from rfl, Nat.add_zero] }
-    refine .done _ (Next.to false 0 (by decide) (to_c (B := n6) hpre hS hA cut_rs0 rfl rfl cut_dirty' hm hpc okSmN6 hl rfl rfl
+    refine .done _ (Next.to false 0 (by decide) (to_c (B := n6) hpre hS hA cut_rs0 rfl rfl cut_dirty' hm hpc okSmN6 hl
+        rfl rfl
       rfl rfl (by decide) rfl (h2_nil rfl) (al_nil rfl) ⟨pre, cur, [], hR, g25, trivial⟩) ?_)
     unfold μ; simp [rk, inner]
 
@@ -581,7 +600,8 @@ theorem n6_step (hp : Placed code k) (hpre : QsU.Pre rt S L σ xs m0) (hS : F �
     have hR' := hR.leaf0 hpre hS hA rfl (dS rfl) hm (hw okN6S9) keep
     have hin := hR'.inSl (o := 0) (m := 9) (by rw [hR'.rlen]; omega)
     rw [show BitVec.ofNat 64 (8 * 0) = 0#64 from rfl, BitVec.add_zero] at hin
-    refine .done _ (Next.to w 5 (by decide) (to_sc (B := s9) hpre hS hA rfl rfl rfl (dS rfl) hm hpc okN6S9 hl rfl rfl rfl
+    refine .done _ (Next.to w 5 (by decide) (to_sc (B := s9) hpre hS hA rfl rfl rfl (dS rfl) hm hpc okN6S9 hl rfl rfl
+        rfl
       rfl rfl rfl (by decide) hin ⟨pre, cur, A', hR', ?_, by omega⟩) (μ_rk (by decide) (by decide) _ _ _))
     rw [gEq_ev gN6S9 _ 25 (.var 25)]; exact g25
   · -- `sort13_optimal`

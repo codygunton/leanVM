@@ -191,7 +191,8 @@ def NetAt (net : List (List MM)) (n j : Nat) (s : List Nat) (g : Nat → BitVec 
 /-- Insertion step `i` of the region's elements `s` (`len` of them, from ghost 24), `M[i]` a word: its end (ghost 43),
 `&s[i]` (44), `8 i` (45). -/
 def Step (len : Nat) (s M : List Nat) (i : Nat) (g : Nat → BitVec 64) : Prop :=
-  Ins id s M i ∧ 1 ≤ i ∧ i < len ∧ M.getD i 0 < 2 ^ 64 ∧ g 43 = g 24 + BitVec.ofNat 64 (8 * len) ∧ g 44 = g 24 + BitVec.ofNat 64 (8 * i) ∧
+  Ins id s M i ∧ 1 ≤ i ∧ i < len ∧ M.getD i 0 < 2 ^ 64 ∧ g 43 = g 24 + BitVec.ofNat 64 (8 *
+      len) ∧ g 44 = g 24 + BitVec.ofNat 64 (8 * i) ∧
     g 45 = BitVec.ofNat 64 (8 * i)
 
 section
