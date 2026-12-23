@@ -675,14 +675,15 @@ theorem entry_stepR (hp : Placed code k) (hfg : FgSpec FinishGrow.fgSym rt Sf si
     rw [hg4, hg3] at hn1'
     refine ⟨hdf2, by rw [hg20]; omega, by rw [hg20]; exact hn4, ?_⟩
     rw [hg21, hg22, hg20]
-    rcases hres with hw | ⟨hw0, hb, hq, hal, hH, hby, hlv⟩
+    rcases hres with ⟨hw, -⟩ | ⟨hw0, hb, hq, hal, hH, hby, hlv⟩
     · exact .inl hw
     have hnb' : FinishGrow.nbOf size st1.data = size * (ncapS.eval (entry.envAt k (g0R m0) m0)).toNat := by
       unfold FinishGrow.nbOf; rw [hrcx1]
     rw [hnb'] at hb hH hby hlv
     rw [hold1] at hH hlv
     rw [hhdr] at hby
-    refine .inr ⟨hw0, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => ?_⟩, hb, hq, hal,
+    refine .inr ⟨hw0, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => ?_⟩, hb, hq,
+      hal 3 (by decide) hnb,
       ⟨hH.1, hH.2.1, fun i hi => ?_⟩, ?_, hlv⟩
     · rcases hown1 a ha with h1 | h1 | h1
       · exact .inl h1

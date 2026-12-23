@@ -3,14 +3,15 @@ module
 public import ProverX64V3Clmul.Shim.ProgramNew.Chunk.Ins.Push
 public import ProverX64V3Clmul.Shim.ProgramNew.Chunk.Ins.Swap
 public import ProverAsm.Heavy
+public import ProverAsm.Runtime.X64.GrowOneSmall
 
 /-!
 # A key's insert: the `Vec` grown
 
 `pg_step`: from the key's entry (`PG`) to the `Vec` with room (`PA`): when full, through
-`RawVec<u16>::grow_one` (`GrowOneSpecFor`), which takes the entry's `RawVecInner` (the first 16 bytes
-of its `Vec`) and its buffer and gives a buffer of twice the capacity, at least 4. `push_step`: `PG`
-to `H`, the push done.
+`RawVec<u16>::grow_one` (`GrowOneSmallFor`, for a capacity of at most `2^15`, as `VecsOk` bounds
+it), which takes the entry's `RawVecInner` (the first 16 bytes of its `Vec`) and its buffer and
+gives a buffer of twice the capacity, at least 4. `push_step`: `PG` to `H`, the push done.
 -/
 
 namespace ProverX64V3Clmul.Shim.ProgramNew.Chunk.Ins
@@ -18,7 +19,8 @@ namespace ProverX64V3Clmul.Shim.ProgramNew.Chunk.Ins
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.TranscriptTier (VecHdr BlocksLive NotOwned stackRegion Disjoint)
-open ProverAsm.Statement.RawVec (GrowOneSpecFor GrowOnePreFor RawVecAt GrownPost)
+open ProverAsm.Statement.RawVec (GrowOnePreFor RawVecAt GrownPost)
+open ProverAsm.Runtime.X64.GrowOne (GrowOneSmallFor)
 open ProverAsm.Model.End ProverAsm.Model.End.Repr
 open ProverX64V3Clmul.Isa.ProgramNew
 open ProverX64V3Clmul.Shim.ProgramNew.Coll (AgreeOn)
@@ -82,7 +84,7 @@ variable [Host] {rt : Runtime} {S : Nat} {r : Run}
 /-- **From the key's entry to the `Vec` with room**: directly, or through `grow_one`, or to a stop
 entry. -/
 theorem pg_step (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S)
-    (hgrow : GrowOneSpecFor pnGrowOneSym 2 2 rt Sc) {cj w : Nat} {g : Nat → BitVec 64}
+    (hgrow : GrowOneSmallFor pnGrowOneSym 2 2 rt Sc) {cj w : Nat} {g : Nat → BitVec 64}
     {st : MachineState} (hA : r.At S PG (PPG rt r cj w) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ r.In S PA (PPA rt r cj w) st') st := by
   obtain ⟨hp, hpre⟩ := hr
@@ -197,6 +199,9 @@ theorem pg_step (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤
     rw [hvi] at a2' a3'
     let h0 : VecHdr := ⟨BitVec.ofNat 64 v.2.1, BitVec.ofNat 64 v.2.2.1⟩
     have hblk0 : h0.block 2 = vecBlock 2 v.2.1 v.2.2.1 := hdr_vec hcap64
+    have hcap15 : h0.cap.toNat ≤ 2 ^ 15 := by
+      show (BitVec.ofNat 64 v.2.1).toNat ≤ 2 ^ 15
+      rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hcap64]; omega
     obtain ⟨hS0, hS1⟩ := stack_facts hpre
     -- the blocks: the node `xn`, the entry's buffer `xv0` (none at capacity `0`)
     set xv0 := vecBlock 2 v.2.1 v.2.2.1 with hxv0
@@ -360,7 +365,7 @@ theorem pg_step (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤
       rw [inRange_iff he16] at h
       exact ⟨(11, 0, 16), List.mem_singleton_self _, g 85, 24, hb11, by simp only; omega,
         by simp only; omega⟩
-    refine Eventually.mono (At2.callS hA hm hpc (hgrow σ h0) hpreG rfl (σ := σGA) (res := [])
+    refine Eventually.mono (At2.callS hA hm hpc (hgrow σ h0 hcap15) hpreG rfl (σ := σGA) (res := [])
       (resM := []) (p := 12) (lim := [(0, 0, fsz)]) (clim := climG) (cp := [])
       (Rc := fun a ↦ σ.own a ∨ scratch st1.data Sc a ∨
         ProverAsm.Statement.TranscriptTier.InRegions (h0.block 2) a ∨ (st1.data.dmem.get? a).isNone)
@@ -562,7 +567,7 @@ theorem pg_step (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤
 /-- **The push**: from the key's entry (`PG`) to the next word (`H`), the `Vec` grown if full, the
 word's index pushed, or a stop entry (`grow_one`'s allocation failure). -/
 theorem push_step (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S)
-    (hgrow : GrowOneSpecFor pnGrowOneSym 2 2 rt Sc) (cj w : Nat) :
+    (hgrow : GrowOneSmallFor pnGrowOneSym 2 2 rt Sc) (cj w : Nat) :
     r.Reach S PG (PPG rt r cj w) fun st ↦ AtStop st ∨ r.In S H (PH rt r cj w) st := by
   intro g st hA
   refine Eventually.bind (pg_step hr hS hSc hgrow hA) fun st1 h => ?_

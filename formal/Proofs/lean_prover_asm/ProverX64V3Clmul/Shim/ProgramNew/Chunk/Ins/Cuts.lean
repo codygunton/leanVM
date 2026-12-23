@@ -79,12 +79,16 @@ def LM2 (i : Nat) : Cut2 :=
   mk (label_155Offset + 22) [(.r13, .lit i), (.r12, .var 84), (.r15, .var 85), (.r14, .var 78),
     (.rbx, .var 69), (.rbp, .var 74)] lmW (extra := [(80, 368)]) (born := [11])
 
+/-- The word `112(%rsp)` when the key goes right: `movb $1, %al; movl %eax, 112(%rsp)`, RAX the
+height left less one; its low byte `1`. -/
+def sideS : Sym := .un .trunc .W32 (.bin .merge .W8 (.bin .sub .W64 (.var 83) (.lit 1)) (.lit 1))
+
 /-- A full leaf split for a key at `i`: the middle (R15), whether the key goes right
-(`112(%rsp)`, 4 bytes), its index in its half (`72(%rsp)`), the keys' address (`56(%rsp)`). -/
+(`112(%rsp)`, 4 bytes, its low byte the flag: `sideS`), its index in its half (`72(%rsp)`), the keys' address (`56(%rsp)`). -/
 def splitW (i : Nat) : List Write :=
   lmW ++ [slotW 72 (.lit (if i < 5 then i else if i = 5 then 5 else if i = 6 then 0 else i - 7)),
     slotW 56 (.ptr 11 8),
-    ⟨0, slot 112, 4, .lit (if i ≤ 5 then 0 else 1)⟩]
+    ⟨0, slot 112, 4, if i ≤ 5 then .lit 0 else sideS⟩]
 
 /-- `malloc(368)` returned, for the full leaf's split at `i`. -/
 def SA (i : Nat) : Cut2 :=
