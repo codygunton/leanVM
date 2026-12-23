@@ -1,7 +1,6 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutOf.DropForms.Desc
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutOf.DropForms.Cuts
@@ -72,37 +71,37 @@ theorem rx_mid (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS 
 theorem rx0_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
     (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) (rx 0) (PRx rt σ0 m0 fs ns 0) g st) :
     Next k rt S σ0 fs ns m0 (9 + 0) g st :=
-  rx_mid hp hpre hS (by decide) wRx0 (by heavy_decide) (by heavy_decide) (by heavy_decide) hA
+  rx_mid hp hpre hS (by decide) wRx0 (by decide +kernel) (by decide +kernel) (by decide +kernel) hA
 
 theorem rx1_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
     (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) (rx 1) (PRx rt σ0 m0 fs ns 1) g st) :
     Next k rt S σ0 fs ns m0 (9 + 1) g st :=
-  rx_mid hp hpre hS (by decide) wRx1 (by heavy_decide) (by heavy_decide) (by heavy_decide) hA
+  rx_mid hp hpre hS (by decide) wRx1 (by decide +kernel) (by decide +kernel) (by decide +kernel) hA
 
 theorem rx2_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
     (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) (rx 2) (PRx rt σ0 m0 fs ns 2) g st) :
     Next k rt S σ0 fs ns m0 (9 + 2) g st :=
-  rx_mid hp hpre hS (by decide) wRx2 (by heavy_decide) (by heavy_decide) (by heavy_decide) hA
+  rx_mid hp hpre hS (by decide) wRx2 (by decide +kernel) (by decide +kernel) (by decide +kernel) hA
 
 theorem rx3_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
     (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) (rx 3) (PRx rt σ0 m0 fs ns 3) g st) :
     Next k rt S σ0 fs ns m0 (9 + 3) g st :=
-  rx_mid hp hpre hS (by decide) wRx3 (by heavy_decide) (by heavy_decide) (by heavy_decide) hA
+  rx_mid hp hpre hS (by decide) wRx3 (by decide +kernel) (by decide +kernel) (by decide +kernel) hA
 
 theorem rx4_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
     (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) (rx 4) (PRx rt σ0 m0 fs ns 4) g st) :
     Next k rt S σ0 fs ns m0 (9 + 4) g st :=
-  rx_mid hp hpre hS (by decide) wRx4 (by heavy_decide) (by heavy_decide) (by heavy_decide) hA
+  rx_mid hp hpre hS (by decide) wRx4 (by decide +kernel) (by decide +kernel) (by decide +kernel) hA
 
 theorem rx5_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
     (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) (rx 5) (PRx rt σ0 m0 fs ns 5) g st) :
     Next k rt S σ0 fs ns m0 (9 + 5) g st :=
-  rx_mid hp hpre hS (by decide) wRx5 (by heavy_decide) (by heavy_decide) (by heavy_decide) hA
+  rx_mid hp hpre hS (by decide) wRx5 (by decide +kernel) (by decide +kernel) (by decide +kernel) hA
 
 theorem rx6_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
     (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) (rx 6) (PRx rt σ0 m0 fs ns 6) g st) :
     Next k rt S σ0 fs ns m0 (9 + 6) g st :=
-  rx_mid hp hpre hS (by decide) wRx6 (by heavy_decide) (by heavy_decide) (by heavy_decide) hA
+  rx_mid hp hpre hS (by decide) wRx6 (by decide +kernel) (by decide +kernel) (by decide +kernel) hA
 
 /-- **The last load of 8**: 8 more steps, or the first leaf. -/
 theorem rx7_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
@@ -125,7 +124,7 @@ theorem rx7_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (h
       simp only [Sym.eval, envAt_vars]
       exact add_neg8 (by omega)
     have hB := desc_leaf (B := rx 0) (P' := PRx rt σ0 m0 fs ns 0) (σ := σ) hpre hS hA rfl hm hpc rfl rfl
-      (by heavy_decide) (by heavy_decide) (by heavy_decide) rfl (nB := 552) rfl rfl rfl rfl rfl
+      (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl (nB := 552) rfl rfl rfl rfl rfl
       ⟨by decide, le_rfl⟩ hND (by omega) hM hL fun hM' hN =>
       ⟨i, n, h, hT.step (gOf_cut rfl) hM', ⟨hk, by rw [gOf_cut rfl]; exact h23⟩,
         by rw [e29]; omega, by rw [e29]; omega, by rw [e29, Nat.sub_zero]; exact hN⟩
@@ -143,7 +142,7 @@ theorem rx7_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (h
       omega
     rw [he] at hND
     have hB := desc_leaf (B := DropForms.rt) (P' := PRt rt σ0 m0 fs ns) (σ := [(19, .load 2 544 8)])
-      hpre hS hA rfl hm hpc rfl rfl (by heavy_decide) (by heavy_decide) (by heavy_decide) rfl (nB := 544)
+      hpre hS hA rfl hm hpc rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl (nB := 544)
       rfl rfl rfl rfl rfl ⟨by decide, by decide⟩ hND (fun _ => le_rfl) hM hL fun hM' hN => by
       obtain ⟨ht, -⟩ := nodeD_zero hN
       exact ⟨i, n, h, hT.step (gOf_cut rfl) hM', ⟨hk, by rw [gOf_cut rfl]; exact h23⟩, ht⟩
@@ -174,7 +173,7 @@ theorem rd_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
     have g27 : (gOf σ (rd.envAt k g st.data) 27).toNat = (g 27).toNat + 1 := by
       rw [gOf_some rfl]; exact e27
     have hB := desc_leaf (B := rd) (P' := PRd rt σ0 m0 fs ns) (σ := σ) hpre hS hA rfl hm hpc rfl rfl
-      (by heavy_decide) (by heavy_decide) (by heavy_decide) rfl (nB := 552) rfl rfl rfl rfl rfl
+      (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl (nB := 552) rfl rfl rfl rfl rfl
       ⟨by decide, le_rfl⟩ hND (by omega) hM hL fun hM' hN =>
       ⟨i, n, h, hT.step (gOf_cut rfl) hM', ⟨hk, by rw [gOf_cut rfl]; exact h23⟩,
         by rw [gOf_cut rfl]; exact h22, by rw [g27, gOf_cut rfl]; omega, by rw [gOf_cut rfl]; exact h28,
@@ -199,7 +198,7 @@ theorem rd_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
       rw [sub_toNat (by rw [e27]; omega), e27]
       omega
     have hB := desc_leaf (B := rx 0) (P' := PRx rt σ0 m0 fs ns 0) (σ := σ) hpre hS hA rfl hm hpc rfl rfl
-      (by heavy_decide) (by heavy_decide) (by heavy_decide) rfl (nB := 552) rfl rfl rfl rfl rfl
+      (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl (nB := 552) rfl rfl rfl rfl rfl
       ⟨by decide, le_rfl⟩ hND (by omega) hM hL fun hM' hN =>
       ⟨i, n, h, hT.step (gOf_cut rfl) hM', ⟨hk, by rw [gOf_cut rfl]; exact h23⟩,
         by rw [g29]; omega, by rw [g29]; omega,
@@ -219,7 +218,7 @@ theorem rd_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
       omega
     rw [show h - (g 27).toNat - 1 = 0 by omega] at hND
     have hB := desc_leaf (B := DropForms.rt) (P' := PRt rt σ0 m0 fs ns) (σ := [(19, .load 2 544 8)])
-      hpre hS hA rfl hm hpc rfl rfl (by heavy_decide) (by heavy_decide) (by heavy_decide) rfl (nB := 544)
+      hpre hS hA rfl hm hpc rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl (nB := 544)
       rfl rfl rfl rfl rfl ⟨by decide, by decide⟩ hND (fun _ => le_rfl) hM hL fun hM' hN => by
       obtain ⟨ht, -⟩ := nodeD_zero hN
       exact ⟨i, n, h, hT.step (gOf_cut rfl) hM', ⟨hk, by rw [gOf_cut rfl]; exact h23⟩, ht⟩

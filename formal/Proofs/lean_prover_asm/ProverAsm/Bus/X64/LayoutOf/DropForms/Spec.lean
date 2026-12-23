@@ -8,6 +8,7 @@ public import ProverAsm.Bus.X64.LayoutOf.DropForms.Leaf
 public import ProverAsm.Bus.X64.LayoutOf.DropForms.Climb
 public import ProverAsm.Bus.X64.LayoutOf.DropForms.Down
 public import ProverAsm.Bus.X64.LayoutOf.DropForms.End
+public import ProverAsm.Heavy
 
 /-!
 # `drop_glue::<[Form]>`: the contract
