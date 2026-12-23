@@ -142,7 +142,7 @@ theorem b_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
       (B.envAt k (gOf (σOf [] A B l.S) (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
     (hbd : ∀ q ∈ B.bounds.drop 17,
       (q.1.eval (B.envAt k (gOf (σOf [] A B l.S) (A.envAt k g st.data)) st'.data)).toNat < q.2)
-    (hX : ∀ σr, RtAt rt σ0 m0 σr st'.data → X σr g st.data →
+    (hX : ∀ σr, RtAtM rt σ0 m0 T sc.lines σr st'.data → X σr g st.data →
       X' σr (gOf (σOf [] A B l.S) (A.envAt k g st.data)) st'.data) :
     At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) B
       (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X' g d)
