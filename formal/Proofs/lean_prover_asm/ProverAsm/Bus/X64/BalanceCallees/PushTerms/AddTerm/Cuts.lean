@@ -25,7 +25,7 @@ address; 29 `48 · len`; 30, 31 the capacity and buffer after `grow_one`; 32 the
 the last element's.
 -/
 
-namespace ProverAsm.Bus.X64.PushTerms.AddTerm
+namespace ProverAsm.Bus.X64.BalanceCallees.PushTerms.AddTerm
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.Bus.LeafAddTerm
@@ -43,8 +43,9 @@ def pushW : List Write :=
   [⟨0, 32, 8, .var 16⟩, ⟨0, 24, 8, .var Reg64.r15.idx⟩, ⟨0, 16, 8, .var Reg64.r14.idx⟩,
     ⟨0, 8, 8, .var Reg64.rbx.idx⟩]
 
-/-- The `Vec`'s words: capacity, buffer, length. -/
-def vecW : List Write := [⟨1, 0, 8, .var 20⟩, ⟨1, 8, 8, .var 18⟩, ⟨1, 16, 8, .var 19⟩]
+/-- The callee-saved registers the code never writes, kept for the return. -/
+def keptRegs : List (Reg64 × Sym) :=
+  [(.rbp, .var Reg64.rbp.idx), (.r12, .var Reg64.r12.idx), (.r13, .var Reg64.r13.idx)]
 
 /-- The frame, the `Vec`, the term. -/
 def baseRs : List (Nat × Nat) := [(17, 40), (5, 24), (4, 48)]
@@ -58,14 +59,14 @@ def times48 (x : Sym) : Sym := .bin .shl .W64 (.bin .add .W64 x (.bin .mul .W64 
 /-- The registers every loop keeps: the coefficient's limbs, the buffer, the length, its bytes. -/
 def loopRegs : List (Reg64 × Sym) :=
   [(.rsp, .ptr 0 8), (.rdi, .ptr 1 0), (.rsi, .ptr 2 0), (.rax, .var 18), (.r14, .var 19),
-    (.r9, .var 29), (.rdx, .var 21), (.rcx, .var 22), (.r8, .var 23), (.r10, .var 26)]
+    (.r9, .var 29), (.rdx, .var 21), (.rcx, .var 22), (.r8, .var 23), (.r10, .var 26)] ++ keptRegs
 
 /-- A loop's head at directive `i`, its other registers `rs`. -/
 def loop (i : Nat) (rs : List (Reg64 × Sym)) : Cut2 where
   i := i
   rs := baseRs ++ [(28, 48)]
   regs := loopRegs ++ rs
-  words := pushW ++ vecW
+  words := pushW
   aliases := [(eltA, 3, 0)]
   dirty := [(0, 0, 32)]
   born := [3]
@@ -84,9 +85,9 @@ def lc : Cut2 := loop 80 [(.rbx, .var 27), (.r11, .var 24), (.r15, .var Reg64.r1
 def push : Cut2 where
   i := 32
   rs := baseRs
-  regs := [(.rsp, .ptr 0 8), (.rdi, .ptr 1 0), (.rsi, .ptr 2 0), (.rax, .var 18), (.r14, .var 19),
-    (.rbx, .var Reg64.rbx.idx), (.r15, .var Reg64.r15.idx)]
-  words := pushW ++ vecW
+  regs := [(.rsp, .ptr 0 8), (.rdi, .ptr 1 0), (.rsi, .ptr 2 0), (.rax, .var 18), (.r14, .var 19)] ++
+    keptRegs
+  words := pushW
   dirty := [(0, 0, 32)]
   ro := [2]
   ret := 111
@@ -95,19 +96,20 @@ def push : Cut2 where
 def grown : Cut2 where
   i := 111
   rs := baseRs
-  regs := [(.rsp, .ptr 0 8), (.rbx, .ptr 1 0), (.r15, .ptr 2 0), (.r14, .var 19)]
-  words := pushW ++ [⟨1, 0, 8, .var 30⟩, ⟨1, 8, 8, .var 31⟩, ⟨1, 16, 8, .var 19⟩]
-  dirty := [(0, 0, 32)]
+  regs := [(.rsp, .ptr 0 8), (.rbx, .ptr 1 0), (.r15, .ptr 2 0), (.r14, .var 19)] ++ keptRegs
+  words := pushW ++ [⟨1, 0, 8, .var 30⟩, ⟨1, 8, 8, .var 31⟩]
+  dirty := [(0, 0, 32), (1, 0, 16)]
   ro := [2]
 
 /-- The slot after the elements (35): region 3 at the buffer plus `48 · len`, born. -/
 def slot : Cut2 where
   i := 35
   rs := baseRs ++ [(32, 48)]
-  regs := [(.rsp, .ptr 0 8), (.rdi, .ptr 1 0), (.rsi, .ptr 2 0), (.rax, .var 18), (.r14, .var 19)]
-  words := pushW ++ vecW
+  regs := [(.rsp, .ptr 0 8), (.rdi, .ptr 1 0), (.rsi, .ptr 2 0), (.rax, .var 18), (.r14, .var 19)] ++
+    keptRegs
+  words := pushW
   aliases := [(.bin .add .W64 (.var 18) (times48 (.var 19)), 3, 0)]
-  dirty := [(0, 0, 32)]
+  dirty := [(0, 0, 32), (1, 0, 16)]
   born := [3]
   ro := [2]
 
@@ -116,8 +118,8 @@ def found : Cut2 where
   i := 85
   rs := baseRs ++ [(28, 48)]
   regs := [(.rsp, .ptr 0 8), (.rdi, .ptr 1 0), (.rax, .var 18), (.r14, .var 19), (.rdx, .var 21),
-    (.rcx, .var 22), (.r8, .var 23), (.r10, .var 26)]
-  words := pushW ++ vecW
+    (.rcx, .var 22), (.r8, .var 23), (.r10, .var 26)] ++ keptRegs
+  words := pushW
   aliases := [(.bin .add .W64 (.var 18) (times48 (.var 26)), 3, 0)]
   dirty := [(0, 0, 32)]
   born := [3]
@@ -125,7 +127,8 @@ def found : Cut2 where
 
 /-- The registers at the removal (98): RSI the element's offset. -/
 def zRegs : List (Reg64 × Sym) :=
-  [(.rsp, .ptr 0 8), (.rdi, .ptr 1 0), (.rax, .var 18), (.r14, .var 19), (.rsi, times48 (.var 26))]
+  [(.rsp, .ptr 0 8), (.rdi, .ptr 1 0), (.rax, .var 18), (.r14, .var 19), (.rsi, times48 (.var 26))] ++
+    keptRegs
 
 /-- The last element's address, as the code forms it after `decq %r14`. -/
 def lastA : Sym := .bin .add .W64 (.var 18) (times48 (.bin .sub .W64 (.var 19) (.lit 1)))
@@ -138,7 +141,7 @@ def zl : Cut2 where
   i := 98
   rs := baseRs ++ [(28, 48), (33, 48)]
   regs := zRegs
-  words := pushW ++ vecW
+  words := pushW
   aliases := [(eltZ, 3, 0), (lastA, 4, 0)]
   dirty := [(0, 0, 32), (3, 0, 48)]
   born := [3, 4]
@@ -149,7 +152,7 @@ def ze : Cut2 where
   i := 98
   rs := baseRs ++ [(28, 48)]
   regs := zRegs
-  words := pushW ++ vecW
+  words := pushW
   aliases := [(eltZ, 3, 0), (lastA, 3, 0)]
   dirty := [(0, 0, 32), (3, 0, 48)]
   born := [3]
@@ -160,4 +163,4 @@ def cuts : List Nat := [25, 32, 35, 62, 80, 85, 98]
 
 end
 
-end ProverAsm.Bus.X64.PushTerms.AddTerm
+end ProverAsm.Bus.X64.BalanceCallees.PushTerms.AddTerm

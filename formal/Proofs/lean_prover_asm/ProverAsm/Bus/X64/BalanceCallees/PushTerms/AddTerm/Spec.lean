@@ -13,7 +13,7 @@ stated as `PushTermsPost` states the terms (`TermsAt`, the buffer the old one or
 the call).
 -/
 
-namespace ProverAsm.Bus.X64.PushTerms.AddTerm
+namespace ProverAsm.Bus.X64.BalanceCallees.PushTerms.AddTerm
 
 open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime ProverAsm.Statement.Commit
 open ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus.X64
@@ -53,4 +53,4 @@ def AddTermSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 
 end
 
-end ProverAsm.Bus.X64.PushTerms.AddTerm
+end ProverAsm.Bus.X64.BalanceCallees.PushTerms.AddTerm

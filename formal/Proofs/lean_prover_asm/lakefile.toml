@@ -67,7 +67,6 @@ defaultTargets = [
   "ProverX64V3ClmulShim",
   "ProverAsmContractWhir",
   "ProverAsmContractBus",
-  "ProverAsmBusPushTerms",
   "ProverAsmBusX64",
   "ProverAsmContractLayout",
   "ProverAsmBusLayoutOf",
@@ -267,13 +266,6 @@ globs = ["ProverAsm.Bus.X64.Coarsen.+"]
 name = "ProverAsmBusBalanceCallees"
 roots = []
 globs = ["ProverAsm.Bus.X64.BalanceCallees.+"]
-
-# `leaf::push_terms` and its callee `leaf::add_term` against `PushTermsSpec` (`Contract.Bus.Callees`), through the
-# symbolic executor's cuts (`ProverAsm/Bus/X64/PushTerms/`).
-[[lean_lib]]
-name = "ProverAsmBusPushTerms"
-roots = []
-globs = ["ProverAsm.Bus.X64.PushTerms.+"]
 
 # `gkr::vertical::Message::flush`'s machine code against its contract (`ProverAsm/Bus/X64/Flush*`): its blocks on
 # Kraken's semantics, joined in `flush_spec`.

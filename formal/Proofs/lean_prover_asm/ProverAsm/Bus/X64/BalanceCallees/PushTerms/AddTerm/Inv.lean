@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Bus.X64.PushTerms.AddTerm.Facts
+public import ProverAsm.Bus.X64.BalanceCallees.PushTerms.AddTerm.Facts
 
 /-!
 # `leaf::add_term`: the cuts' facts
@@ -17,7 +17,7 @@ of `cap` entries and the term `t`:
 - `PZero`: the sum at `j` zero, the removal's last element `last`.
 -/
 
-namespace ProverAsm.Bus.X64.PushTerms.AddTerm
+namespace ProverAsm.Bus.X64.BalanceCallees.PushTerms.AddTerm
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
@@ -66,4 +66,4 @@ end
 
 end
 
-end ProverAsm.Bus.X64.PushTerms.AddTerm
+end ProverAsm.Bus.X64.BalanceCallees.PushTerms.AddTerm

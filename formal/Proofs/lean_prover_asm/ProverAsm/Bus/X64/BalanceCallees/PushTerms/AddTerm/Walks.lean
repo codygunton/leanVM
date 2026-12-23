@@ -1,11 +1,11 @@
 module
 
-public import ProverAsm.Bus.X64.PushTerms.AddTerm.Cuts
+public import ProverAsm.Bus.X64.BalanceCallees.PushTerms.AddTerm.Cuts
 public import Elf.X64.Sym.Cfg.Call2
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.Call2
-public meta import ProverAsm.Bus.X64.PushTerms.AddTerm.Cuts
+public meta import ProverAsm.Bus.X64.BalanceCallees.PushTerms.AddTerm.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.LeafAddTerm
 
 /-!
@@ -15,7 +15,7 @@ Each cut's walk (`w<cut>`) and the checks of its leaves at the next cuts (`edgeO
 `exitOk`, `covered`), here because the leaves' states are this module's definitions.
 -/
 
-namespace ProverAsm.Bus.X64.PushTerms.AddTerm
+namespace ProverAsm.Bus.X64.BalanceCallees.PushTerms.AddTerm
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.Bus.LeafAddTerm
@@ -125,4 +125,4 @@ theorem ze_exit : exitOk 32 ze.toCut wZe.S0 (.var 16) [(3, 0, 48), (1, 16, 24)] 
 
 end
 
-end ProverAsm.Bus.X64.PushTerms.AddTerm
+end ProverAsm.Bus.X64.BalanceCallees.PushTerms.AddTerm

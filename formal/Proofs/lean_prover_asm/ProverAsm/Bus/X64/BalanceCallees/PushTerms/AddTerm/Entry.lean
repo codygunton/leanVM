@@ -1,7 +1,7 @@
 module
 
-public import ProverAsm.Bus.X64.PushTerms.AddTerm.Inv
-public import ProverAsm.Bus.X64.PushTerms.AddTerm.Walks
+public import ProverAsm.Bus.X64.BalanceCallees.PushTerms.AddTerm.Inv
+public import ProverAsm.Bus.X64.BalanceCallees.PushTerms.AddTerm.Walks
 public import ProverAsm.Commit.X64.Mem
 
 /-!
@@ -11,7 +11,7 @@ The entry state's facts (`pre_*`), the entry cut (`entry_at`) and its walk (`ent
 to `push`, else the loop of the term's source's kind, its first element.
 -/
 
-namespace ProverAsm.Bus.X64.PushTerms.AddTerm
+namespace ProverAsm.Bus.X64.BalanceCallees.PushTerms.AddTerm
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
@@ -233,4 +233,4 @@ end
 
 end
 
-end ProverAsm.Bus.X64.PushTerms.AddTerm
+end ProverAsm.Bus.X64.BalanceCallees.PushTerms.AddTerm

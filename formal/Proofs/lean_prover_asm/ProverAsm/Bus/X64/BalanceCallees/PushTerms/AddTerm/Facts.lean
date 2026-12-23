@@ -1,7 +1,7 @@
 module
 
-public import ProverAsm.Bus.X64.PushTerms.AddTerm.Spec
-public import ProverAsm.Bus.X64.PushTerms.AddTerm.Cuts
+public import ProverAsm.Bus.X64.BalanceCallees.PushTerms.AddTerm.Spec
+public import ProverAsm.Bus.X64.BalanceCallees.PushTerms.AddTerm.Cuts
 public import ProverAsm.Commit.X64.Finish.Kit
 public import NativeRustcX64.Hasher.Bytes
 
@@ -19,7 +19,7 @@ of `Cuts.lean`.
 - `Pre`, `pre_parts`: the entry state, unpacked.
 -/
 
-namespace ProverAsm.Bus.X64.PushTerms.AddTerm
+namespace ProverAsm.Bus.X64.BalanceCallees.PushTerms.AddTerm
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
@@ -169,4 +169,4 @@ def NoneBefore (ts : Array Term) (t : Term) (j : Nat) : Prop :=
 
 end
 
-end ProverAsm.Bus.X64.PushTerms.AddTerm
+end ProverAsm.Bus.X64.BalanceCallees.PushTerms.AddTerm
