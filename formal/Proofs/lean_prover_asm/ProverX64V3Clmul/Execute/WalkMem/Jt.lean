@@ -2,7 +2,6 @@ module
 
 public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteMem
 public import Elf.X64.Sym.Walk
-public import ProverAsm.Heavy
 public meta import Elf.X64.Sym.Walk
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteMem
 
@@ -11,7 +10,8 @@ public meta import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteMem
 
 `jumpTable ExecuteMem.code` written out (1033 entries; the walks' hint, rule 19 of the
 standing rules: a computed table makes each walk's kernel check search the 8572 directives).
-`jt_eq` checks it against `jumpTable`; a walk needs only the literal (it checks each target).
+A walk needs only the literal: it checks each target it takes against the code, so no theorem
+ties the literal to `jumpTable` (the kernel check of that equality alone outgrows a 10 GB job).
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem
@@ -192,9 +192,5 @@ def jt : List (Nat × Nat) :=
     (8552, 8566), (8557, 8569), (8565, 8553), (8568, 8558)]
 
 end
-
-/-- The literal is `jumpTable`'s. -/
-public theorem jt_eq : jt = jumpTable ExecuteMem.code := by
-  decide +kernel
 
 end ProverX64V3Clmul.Execute.WalkMem
