@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LeaveGroups.MsStep
+public import ProverAsm.Bus.X64.LayoutTables.Leaf
 
 /-!
 # `leave_groups`' group loop: walks and edges
@@ -115,6 +116,21 @@ theorem cp_h : edgeOk2 σNx cp h 6 wCp.S9 [(0, 0, 256), (6, 0, 1368)] = true := 
 theorem on_on : edgeOk2 σOn2 on on 6 wOn.S0 [(0, 0, 256), (6, 0, 96)] = true := by decide +kernel
 theorem on_fr : edgeOk2 σNx on fr 6 wOn.S1 [(0, 0, 256), (6, 0, 96)] = true := by decide +kernel
 theorem on_h : edgeOk2 σNx on h 6 wOn.S1 [(0, 0, 256), (6, 0, 96)] = true := by decide +kernel
+
+/-- The identity rows' words: `1, 0, 0` four times, region 6. -/
+def onWords (Sy : SState) : Bool :=
+  (List.range 4).all fun r ↦ (List.range 3).all fun l ↦
+    ProverAsm.Bus.X64.LayoutTables.wrote Sy 6 (24 * r + 8 * l) (.lit (if l = 0 then 1 else 0))
+
+theorem on_words0 : onWords wOn.S0 = true := by decide +kernel
+theorem on_words1 : onWords wOn.S1 = true := by decide +kernel
+
+/-- The next group's words, in the frame. -/
+def nxWords (Sy : SState) : Bool :=
+  ProverAsm.Bus.X64.LayoutTables.wrote Sy 0 24 (.bin .add .W64 (.var 27) (.lit 1)) &&
+  ProverAsm.Bus.X64.LayoutTables.wrote Sy 0 40 (.bin .add .W64 (.lit 1536) (.var 32)) &&
+  ProverAsm.Bus.X64.LayoutTables.wrote Sy 0 48 (.bin .add .W64 (.lit 64) (.var 33)) &&
+  ProverAsm.Bus.X64.LayoutTables.wrote Sy 0 56 (.bin .add .W64 (.lit 1536) (.var 34))
 
 end
 
