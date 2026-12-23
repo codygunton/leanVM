@@ -70,7 +70,8 @@ structure TurnU (eq : Bool) (g : Nat → BitVec 64) (d : MachineData) (σc : RtS
   cyc : Cyc (qOf eq p) ys M gi k
   piv : g 33 = BitVec.ofNat 64 p
   tmp : g 37 = BitVec.ofNat 64 (ys.getD 0 0)
-  base : g 34 = g 20 + 8
+  tmpLt : ys.getD 0 0 < 2 ^ 64
+  base : g 34 = g 20 + BitVec.ofNat 64 8
   gap : g 31 = g 20 + BitVec.ofNat 64 (8 * (gi + 1))
   cnt : g 30 = BitVec.ofNat 64 k
 

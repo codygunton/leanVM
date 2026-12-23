@@ -1,14 +1,14 @@
 module
 
-public import ProverAsm.Bus.X64.Sort.QsU.Cuts
-public import ProverAsm.Bus.X64.Sort.QsL.Edges
+public import ProverAsm.Bus.X64.Sort.QsU.Checks
+public import ProverAsm.Bus.X64.Sort.QsL.Code
 public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.EdgeFast
 public import Elf.X64.Sym.Cfg.Call2
 public import ProverAsm.Commit.X64.Finish.Kit
 public meta import Elf.X64.Sym.WalkCmd
-public meta import ProverAsm.Bus.X64.Sort.QsU.Cuts
-public meta import ProverAsm.Bus.X64.Sort.QsL.Edges
+public meta import ProverAsm.Bus.X64.Sort.QsU.Checks
+public meta import ProverAsm.Bus.X64.Sort.QsL.Code
 
 /-!
 # `quicksort<usize>`'s walks and their edges' checks
@@ -233,6 +233,53 @@ theorem okRcSm : edgeOk2 (σOf sm wRc.S0) rc sm 2 wRc.S0 (limOf rc) = true := by
 theorem covRcSm : rc.dirty.all (covered (σOf sm wRc.S0) [] rc sm) = true := by decide +kernel
 theorem okRcLp : edgeOk2 (σOf lp wRc.S0) rc lp 2 wRc.S0 (limOf rc) = true := by decide +kernel
 theorem covRcLp : rc.dirty.all (covered (σOf lp wRc.S0) [] rc lp) = true := by decide +kernel
+
+/-! ## The leaves' facts -/
+
+/-- An edge into the loop's head gives `v`, `n`, the limit `l`, the ancestor pivot `a`, the candidates. -/
+def σLpU (σ : List (Nat × Sym)) (v n l a : Sym) : Bool :=
+  sv σ 20 == v && sv σ 21 == n && sv σ 22 == l && sv σ 23 == a && sv σ 25 == vBOf v n && sv σ 26 == vCOf v n
+
+/-- The pivot's offset as the loop's head computes it below `64` elements: `v[0]`, `v[7 (n / 8)]` or `v[4 (n / 8)]`
+less `v`, by two `cmov`s. -/
+def pick3U (x : Sym) : Bool :=
+  match x with
+  | .bin .sub .W64 (.ite _ a (.ite _ b c)) d => a == .var 20 && b == vC && c == vB && d == .var 20
+  | _ => false
+
+theorem fE : σLpU (σOf lp wEntry.S0) (.var 5) (.var 4) (.un .trunc .W32 (.var 2)) (.var 3) = true := by
+  decide +kernel
+theorem fESm : sv (σOf sm wEntry.S1) 20 = .var 5 ∧ sv (σOf sm wEntry.S1) 21 = .var 4 := by decide +kernel
+theorem fLpH : wLp.S0.reg .rdi = some (.var 20) ∧ wLp.S0.reg .rsi = some (.var 21) := by decide +kernel
+theorem fLpM : wLp.S1.reg .rsp = some (.ptr 0 0) ∧ wLp.S1.reg .rdi = some (.var 20) ∧ wLp.S1.reg .rsi = some vB ∧
+    wLp.S1.reg .rdx = some vC ∧ wLp.S1.reg .rcx = some (q8Of (.var 21)) ∧
+    QsL.σHas (σOf m3 wLp.S1 [28]) (.var 20) (.var 21) (.var 22) (.var 23) = true := by decide +kernel
+theorem fLpAn (b z : Bool) :
+    QsL.σPiv (σOf (an b z) wLp.S2) pick3U = true ∧ QsL.al29 (an b z) (σOf (an b z) wLp.S2) = true := by
+  cases b <;> cases z <;> decide +kernel
+theorem fLpPz (z : Bool) :
+    QsL.σPiv (σOf (pz z) wLp.S2) pick3U = true ∧ QsL.al29 (pz z) (σOf (pz z) wLp.S2) = true := by
+  cases z <;> decide +kernel
+theorem fM3An (b z : Bool) :
+    QsL.σPiv (σOf (an b z) wM3.S0) QsL.m3Off = true ∧ QsL.al29 (an b z) (σOf (an b z) wM3.S0) = true := by
+  cases b <;> cases z <;> decide +kernel
+theorem fM3Pz (z : Bool) :
+    QsL.σPiv (σOf (pz z) wM3.S0) QsL.m3Off = true ∧ QsL.al29 (pz z) (σOf (pz z) wM3.S0) = true := by
+  cases z <;> decide +kernel
+theorem fAnPv (b z : Bool) (B : Cut2) (hB : B = an b z) : sv (σOf B wLp.S2) 24 = sv (σOf (an false false) wLp.S2) 24 := by
+  subst hB; cases b <;> cases z <;> decide +kernel
+
+/-! ## The turns' leaves -/
+
+theorem wT (eq : Bool) (t : TK) (s : Bool) :
+    ∃ lv, run code jt cuts (tc eq t s).i (tc eq t s).S = some lv ∧ lv.all (tOk eq t s) = true := by
+  cases eq <;> cases t <;> cases s
+  exacts [⟨_, wTl1A, by decide +kernel⟩, ⟨_, wTl1S, by decide +kernel⟩, ⟨_, wTl2A, by decide +kernel⟩,
+    ⟨_, wTl2S, by decide +kernel⟩, ⟨_, wTaLA, by decide +kernel⟩, ⟨_, wTaLS, by decide +kernel⟩,
+    ⟨_, wEnLA, by decide +kernel⟩, ⟨_, wEnLS, by decide +kernel⟩, ⟨_, wTe1A, by decide +kernel⟩,
+    ⟨_, wTe1S, by decide +kernel⟩, ⟨_, wTe2A, by decide +kernel⟩, ⟨_, wTe2S, by decide +kernel⟩,
+    ⟨_, wTaEA, by decide +kernel⟩, ⟨_, wTaES, by decide +kernel⟩, ⟨_, wEnEA, by decide +kernel⟩,
+    ⟨_, wEnES, by decide +kernel⟩]
 
 end
 
