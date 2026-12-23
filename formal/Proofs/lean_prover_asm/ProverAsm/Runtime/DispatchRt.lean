@@ -261,7 +261,7 @@ theorem PoolReady.reads_mapped {σ : RtState} {T : Nat} {p wp cell : BitVec 64} 
   · exact hm (ProverX64V3Clmul.Runtime.PoolAt.staticMapped hpool.pool) h
   · exact hm hw0.1 h
   · exact hm (ProverX64V3Clmul.Runtime.PoolAt.noPanic hpool.pool).1 h
-  · exact hm (htls i hi).1.2.2.2.2.2.2.2.2 h
+  · exact hm (htls i hi).1.2.2.2.2.2.2.2.2.1 h
 
 /-- **The pool's memory stays off the live blocks** (`PoolOffLive`) from `σ` to `σ'`: a block live at `σ'`
 was live at `σ`, or each of its bytes in the pool's memory was the runtime's or unmapped at `σ`; the pool's
@@ -322,10 +322,10 @@ theorem PoolReady.of_agree_lines {σ σ' : RtState} {T : Nat} {p wp cell : BitVe
       (hw0.1 i hi), hlt⟩,
     fun i hi ↦ ?_, hoff.of_new hpp.own (fun q hq ↦ hpp.pool.2.2.2.2.2.2.2.2.2.2.2.1 q hq)
       (fun q hq ↦ (poolMem_congr harr q).mp hq) hnew⟩
-  obtain ⟨hs, hl, hdj, hno⟩ := htls i hi
+  obtain ⟨hs, hl, hdj, hno, hgot⟩ := htls i hi
   refine ⟨hs.of_sameOutside hk hso fun j hj hm e ↦ e (hag _ (.inr ⟨i, hi,
       inRange_add (by decide) hj⟩) hm), fun hpos ↦ hlines i hi hpos (hl hpos), hdj,
-    fun q hq ↦ ⟨fun ho ↦ ?_, (hno q hq).2⟩⟩
+    fun q hq ↦ ⟨fun ho ↦ ?_, (hno q hq).2⟩, hgot⟩
   rcases hown q (.inr ⟨i, hi, hq⟩) ho with h | h
   · exact (hno q hq).1 h
   · have := hs.2.2.2.2.2.2.2.2.1 _ hq

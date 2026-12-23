@@ -347,10 +347,15 @@ theorem drainState :
         omega
       rcases this with h | h | h | h | h | h <;> mapped_byte,
     by unfold NoWrap scratchCellBytes; decide⟩,
-    fun h ↦ absurd h (by decide), fun j hj hij ↦ absurd (by omega) hij, fun p hp ↦ ⟨by
+    fun h ↦ absurd h (by decide), fun j hj hij ↦ absurd (by omega) hij, ⟨fun p hp ↦ ⟨by
       change ((p - (0x1800#64 + BitVec.ofNat 64 0)).toNat < scratchCellBytes) at hp
       simp only [σ0, scratchCellBytes] at hp ⊢
-      bv_omega, by simp [lineBlock, scratchEmpty, InRange, lineBytes]⟩⟩ <;>
+      bv_omega, by simp [lineBlock, scratchEmpty, InRange, lineBytes]⟩, fun _ hl k hk h ↦ by
+      have := (got_labels _ hl).2
+      rw [gotAddr_add hl k] at h
+      change ((BitVec.ofNat 64 _) - (0x1800#64 + BitVec.ofNat 64 0)).toNat < scratchCellBytes at h
+      simp only [scratchCellBytes] at h
+      bv_omega⟩⟩ <;>
     (simp only [scratchCell]; change WordAt poolMem _ _ _; unfold poolMem scratchMem; word_at)
 
 /-- `σ0` with one live block, the job's environment word at `0x4200`, which the job keeps as its
@@ -470,10 +475,15 @@ theorem tlsScratch :
         omega
       rcases this with h | h | h | h | h | h <;> mapped_byte,
     by unfold NoWrap scratchCellBytes; decide⟩,
-    fun h ↦ absurd h (by decide), fun j hj hij ↦ absurd (by omega) hij, fun p hp ↦ ⟨by
+    fun h ↦ absurd h (by decide), fun j hj hij ↦ absurd (by omega) hij, ⟨fun p hp ↦ ⟨by
       change ((p - (0x1800#64 + BitVec.ofNat 64 0)).toNat < scratchCellBytes) at hp
       simp only [σ0, scratchCellBytes] at hp ⊢
-      bv_omega, by simp [lineBlock, InRange, lineBytes]⟩⟩ <;>
+      bv_omega, by simp [lineBlock, InRange, lineBytes]⟩, fun _ hl k hk h ↦ by
+      have := (got_labels _ hl).2
+      rw [gotAddr_add hl k] at h
+      change ((BitVec.ofNat 64 _) - (0x1800#64 + BitVec.ofNat 64 0)).toNat < scratchCellBytes at h
+      simp only [scratchCellBytes] at h
+      bv_omega⟩⟩ <;>
     (simp only [scratchCell]; unfold tlsMem; word_at)
 
 /-- A job's hypotheses hold together: the effect that writes nothing, with equality as the

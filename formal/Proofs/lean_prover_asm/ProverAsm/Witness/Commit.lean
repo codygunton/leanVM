@@ -742,7 +742,8 @@ theorem tlsScratch : TlsScratch σ 1 scr.tbs scr.off scr.lines dm := by
   intro i hi
   obtain rfl : i = 0 := by omega
   exact ⟨scratchAt_dm, fun h ↦ absurd h (Nat.lt_irrefl 0), fun j hj hij ↦ absurd (by omega) hij,
-    fun _ _ ↦ ⟨fun h ↦ h, fun h ↦ absurd h (Nat.not_lt_zero _)⟩⟩
+    fun _ _ ↦ ⟨fun h ↦ h, fun h ↦ absurd h (Nat.not_lt_zero _)⟩,
+    gotApart_at gotAddr_dm (by decide) (by decide) (Or.inl (by decide))⟩
 
 /-- The pool: one started thread, at `0x4000`, its worker at `0x5000`; `WORKER_ID` at `0x6000`, worker `0`;
 `IN_TASK` at `sc + 0x100`, above the worker. -/

@@ -35,7 +35,8 @@ theorem tls_keep {σ σ' : RtState} {T : Nat} {tbs : Nat → BitVec 64} {off : N
     (hlive : σ'.live = σ.live) (hown : ∀ p, σ'.own p → σ.own p ∨ (d.get? p).isNone) :
     TlsScratch σ' T tbs off lines d' := by
   intro i hi
-  obtain ⟨⟨w0, w8, w16, ⟨len, w24, hle⟩, ⟨s, w32, hs01⟩, hal, hnw, hml, hmc⟩, hl, hdis, hno⟩ := h i hi
+  obtain ⟨⟨w0, w8, w16, ⟨len, w24, hle⟩, ⟨s, w32, hs01⟩, hal, hnw, hml, hmc, hcnw⟩, hl, hdis, hno, hgot⟩ :=
+    h i hi
   set cell := scratchCell (tbs i) off
   have hcb : ∀ j < scratchCellBytes, d'.get? (cell + BitVec.ofNat 64 j) = d.get? (cell + BitVec.ofNat 64 j) :=
     fun j hj => hs _ (hR i hi _ (inRange_self (by unfold scratchCellBytes; omega) hj))
@@ -49,9 +50,10 @@ theorem tls_keep {σ σ' : RtState} {T : Nat} {tbs : Nat → BitVec 64} {off : N
   refine ⟨⟨w0', hw (by unfold scratchCellBytes; omega) w8, hw (by unfold scratchCellBytes; omega) w16,
       ⟨len, hw (by unfold scratchCellBytes; omega) w24, hle⟩,
       ⟨s, hw (by unfold scratchCellBytes; omega) w32, hs01⟩, hal, hnw, fun j hj => hk _ (hml j hj),
-      fun j hj => by rw [hcb j hj]; exact hmc j hj⟩, fun h => hlive ▸ hl h, hdis, fun p hp ho => ?_⟩
+      fun j hj => by rw [hcb j hj]; exact hmc j hj, hcnw⟩, fun h => hlive ▸ hl h, hdis,
+      fun p hp => ⟨fun ho => ?_, (hno p hp).2⟩, hgot⟩
   rcases hown p ho with h | h
-  · exact hno p hp h
+  · exact (hno p hp).1 h
   · have hm := hmc _ hp
     rw [← eq_base_add cell p, Option.isNone_iff_eq_none.mp h] at hm
     cases hm
@@ -109,8 +111,8 @@ theorem recDrainSpec (hp : Placed code k)
     rcases hR with ⟨j, hj, rfl⟩ | h | h | h
     · exact (hoffr _ (.inl (.inr (.inr (.inr (.inl (slot_inRange hcl.2.2 hj))))))).2.2 i hi hin
     · exact (hoffr _ (.inr (Nat.lt_of_lt_of_le h (by omega)))).2.2 i hi hin
-    · exact (hts i hi).2.2.2 a ha h
-    · have hm := (hts i hi).1.2.2.2.2.2.2.2.2 _ ha
+    · exact ((hts i hi).2.2.2.1 a ha).1 h
+    · have hm := (hts i hi).1.2.2.2.2.2.2.2.2.1 _ ha
       unfold Unm at h
       rw [← eq_base_add _ a, Option.isNone_iff_eq_none.mp h] at hm
       cases hm

@@ -775,7 +775,7 @@ theorem tlsScratch_w {e : UInt64} (he : e.toNat ≤ 1) :
         List.mem_cons_of_mem _ (List.mem_cons_self ..)⟩, hp⟩
   intro i hi
   refine ⟨?_, fun h ↦ absurd h (Nat.lt_irrefl 0), fun j hj hij p hp hq ↦ ?_,
-    fun _ _ ↦ ⟨fun h ↦ h, fun h ↦ absurd h (Nat.not_lt_zero _)⟩⟩
+    fun _ _ ↦ ⟨fun h ↦ h, fun h ↦ absurd h (Nat.not_lt_zero _)⟩, ?_⟩
   · obtain rfl | rfl : i = 0 ∨ i = 1 := by omega
     exacts [h0, h1]
   · have cell : ∀ k < 2, InScratch (scratchCell (scW.tbs k) scW.off) (scW.lines k) p →
@@ -792,6 +792,9 @@ theorem tlsScratch_w {e : UInt64} (he : e.toNat ≤ 1) :
     · rw [cell1_eq] at hpi; rw [cell0_eq] at hqj
       unfold InRange at hpi hqj; simp only [scratchCellBytes, cell0A, cell1A] at hpi hqj; bv_omega
     · exact hij rfl
+  · obtain rfl | rfl : i = 0 ∨ i = 1 := by omega
+    · rw [cell0_eq]; exact gotApart_above (by decide) (by decide)
+    · rw [cell1_eq]; exact gotApart_above (by decide) (by decide)
 
 /-- The scratches are apart from `grind`'s stack, tables and state. -/
 theorem scratchPre_w {T : Nat} (hT : T ≤ 2) : ScratchPre T scW grindForb := fun p hp hf ↦ by

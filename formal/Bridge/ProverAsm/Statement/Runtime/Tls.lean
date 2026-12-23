@@ -65,8 +65,9 @@ def scratchCell (tb : BitVec 64) (off : Nat) : BitVec 64 := tb + BitVec.ofNat 64
 
 /-- **The workers' scratches**: worker `i < T`'s block of thread-local storage is at `tbs i` (the
 dispatcher's, worker `0`, is the contracts' `tb`), its `SCRATCH` holds the lines `lines i`, a live
-heap block unless empty, no byte is in the scratches of two workers, and no byte of a `SCRATCH`
-cell is the runtime's or a byte of its own lines.
+heap block unless empty, no byte is in the scratches of two workers, no byte of a `SCRATCH`
+cell is the runtime's or a byte of its own lines, and the scratch cells are not GOT slots (they live
+in the static TLS block, `GotApart`).
 
 The last clause's first half is glibc's: a thread's block of thread-local storage is the loader's,
 but once it exists the runtime never writes the module's thread-local data in it while the thread
@@ -75,15 +76,17 @@ lives. The pinned prover links its thread-locals into the executable's static TL
 `.tdata` into; a module loaded by `dlopen` would instead get a block that `__tls_get_addr` allocates
 on the thread's first access, and that block too is handed out to the thread, as `malloc`'s blocks
 are, not kept by the runtime. Its second half holds because the lines are a block `malloc` handed
-out, which never overlaps the thread's block of thread-local storage that holds the cell. -/
-def TlsScratch (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
+out, which never overlaps the thread's block of thread-local storage that holds the cell. The GOT is
+the executable's, in its own mapping, where no thread's block of thread-local storage lies. -/
+def TlsScratch [Kraken.Labels] (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
     (lines : Nat → BitVec 64 × Nat) (d : DataMem) : Prop :=
   ∀ i < T, ScratchAt d (scratchCell (tbs i) off) (lines i) ∧
     (0 < (lines i).2 → lineBlock (lines i) ∈ σ.live) ∧
     (∀ j < T, i ≠ j → ∀ p, InScratch (scratchCell (tbs i) off) (lines i) p →
       ¬ InScratch (scratchCell (tbs j) off) (lines j) p) ∧
-    ∀ p, InRange (scratchCell (tbs i) off) scratchCellBytes p →
-      ¬ σ.own p ∧ ¬ InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 p
+    (∀ p, InRange (scratchCell (tbs i) off) scratchCellBytes p →
+      ¬ σ.own p ∧ ¬ InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 p) ∧
+    GotApart (scratchCell (tbs i) off) scratchCellBytes
 
 /-- **What the workers' scratches may change in a dispatch**: their cells and lines, and the
 memory the runtime owns or that is unmapped, from which a pass regrows its lines. -/
