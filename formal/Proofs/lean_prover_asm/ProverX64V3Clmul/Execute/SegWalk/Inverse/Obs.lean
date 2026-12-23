@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.Inverse.Setup
 public import ProverX64V3Clmul.Execute.SegWalk.ObsKit.Observe
 public import ProverX64V3Clmul.Execute.SegWalk.PutKit.Move
 public import ProverX64V3Clmul.Execute.SegWalk.CellsKit.Arith
+public import ProverX64V3Clmul.Execute.SegWalk.CellAddress.Err
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Back.Get.Arith
 
 /-!
@@ -35,7 +36,7 @@ open ProverX64V3Clmul.Execute.SegWalk.GetKit (sl OD OE OG OV keep_leaf abandon_l
 open ProverAsm.Model.Segments (inRange)
 open ProverX64V3Clmul.Execute.SegWalk.Arith.Put (own_false own_true1 own_true2 load_word)
 open ProverX64V3Clmul.Execute.SegWalk.Arith.Back.Get (st0_eval st1_eval st1b_eval)
-open ProverX64V3Clmul.Execute.SegWalk.ObsKit (Base ogh X_exOk)
+open ProverX64V3Clmul.Execute.SegWalk.ObsKit (ogh X_exOk)
 open ProverAsm.Model.Execute (maxCells CellState)
 
 public section

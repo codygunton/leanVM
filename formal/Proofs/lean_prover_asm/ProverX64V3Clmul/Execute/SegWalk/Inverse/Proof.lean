@@ -97,7 +97,7 @@ theorem from_vIn (hp : Placed code k) (hO : OverSpec c.rt c.S)
   have E1 : HandlerEnd c (fw c) kept st.data :=
     exit_endG H.toHFrame hA (by rw [hreg]; rfl) rfl
       (fun r hr ↦ by simp only [kept, List.mem_singleton] at hr; subst hr; rfl) hdf
-      fun _ h hp ↦ ObsKit.dirty_fw H.toHFrame hreg dirty_ok h hp
+      fun _ h hp ↦ ObsKit.dirty_fw H.toHFrame dirty_ok (by rw [hreg]; rfl) (by rw [hreg]; rfl) h hp
   -- The word read, the cell, the segment's word at `0(%rsp)`.
   have hwo : (c.s.observe (c.fp + value)).1 = (sl (X c value dst)).1 := GetKit.observe_fst (X := X c value dst)
   let v : VPiece.VC := ⟨c.at σ1 h1 (so (X c value dst)) tb1 st.data,
@@ -171,7 +171,7 @@ theorem from_vIn (hp : Placed code k) (hO : OverSpec c.rt c.S)
   have E3 : HandlerEnd X'.d (fw c) kept st'.data :=
     exit_endG HX hX (by rw [hregX]; rfl) rfl
       (fun r hr ↦ by simp only [kept, List.mem_singleton] at hr; subst hr; rfl) hdf'
-      fun _ h hp ↦ ObsKit.dirty_fw HX hregX Put.exit_dirty h hp
+      fun _ h hp ↦ ObsKit.dirty_fw HX Put.exit_dirty (by rw [hregX]; rfl) (by rw [hregX]; rfl) h hp
   exact { HandlerEnd.after (HandlerEnd.after E1 (c' := c.at σ1 h1 (so (X c value dst)) tb1 d) rfl rfl E2)
       (c' := X'.d) rfl rfl E3 with
     step := PutKit.stepped_trans H.toHFrame hown hs2 hr2 X' rfl (PutKit.frIn_of HX Put.fr_ok) hst }
