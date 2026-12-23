@@ -12,7 +12,7 @@ below `used` (`entry_step`) has its word read from its page: outside `K` the run
 in `K` it goes on to 38. A cell past `used` (`un_step`) reads `Cell::UNWRITTEN`'s zero word and
 goes on to 38. From 38 (`after_k`) the index's probe (`lookup_step`) finds the key, its exponent
 below `MAX_CELLS` the `Ok`, else `NotAGPower`, with the `GPow` unchanged (`HeapCore.ret_run`); a
-miss calls `GPow::log_miss` (`miss_step`). Each end is the model's `heapBase` (`HeapModelFacts`).
+miss calls `GPow::log_miss` (`miss_step`). Each end is the model's `heapBase` (`heapModelFacts`).
 -/
 
 namespace ProverX64V3Clmul.Execute.HeapBase
@@ -141,12 +141,12 @@ public section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat}
 
 /-- The post from 38, as `HeapFullPost` when the model's word is `x` in `K`. -/
-theorem post_of_k (hF : HeapModelFacts) {σ : RtState} {mm : Mem GPow} {h : GPowHdr} {tb : Option GPowHdr}
+theorem post_of_k {σ : RtState} {mm : Mem GPow} {h : GPowHdr} {tb : Option GPowHdr}
     {m m' : MachineData} {x : BitVec 64} (hk : inK (mm.word (cellOf m)) = .ok (kOf x))
     (hrun : HeapRun rt S σ h mm.g (mm.g.log (kOf x)).2 tb m m')
     (hres : ResOut m'.dmem (reg m .rdi) x (reg m .rcx) (reg m .r8) (mm.g.log (kOf x)).1) :
     HeapFullPost rt S σ mm h tb m m' := by
-  obtain ⟨hg, hb⟩ := (hF mm (cellOf m)).1 _ hk
+  obtain ⟨hg, hb⟩ := (heapModelFacts mm (cellOf m)).1 _ hk
   refine ⟨by rw [hg]; exact hrun, ?_⟩
   rw [hb]
   revert hres
@@ -168,11 +168,10 @@ theorem HeapFullPre.of_mem [Kraken.Labels] {σ : RtState} {pt : VecHdr} {pg : Na
     HeapFullPre rt S σ pt pg mm h tb m :=
   { Hc with pages := hm.pages, used := hm.used, usedLe := hm.usedLe, zero := hk.2.2, covered := hcov }
 
-/-- **`heap_base::<Mem>` meets `HeapFullSpec`**, given `GPow::log_miss`'s contract and the model's
-`heap_base` facts (`HeapModelFacts`). -/
-theorem heap_full_spec (hp : Placed code k) (hlm : LogMissSpec rt S) (hF : HeapModelFacts) :
-    HeapFullSpec rt S := by
+/-- **`heap_base::<Mem>` meets `HeapFullSpec`**, given `GPow::log_miss`'s contract. -/
+theorem heap_full_spec (hp : Placed code k) (hlm : LogMissSpec rt S) : HeapFullSpec rt S := by
   intro σ pt pg mm h tb m H
+  have hF := heapModelFacts
   rw [hp.label entry_at, heap_entry_zero]
   have Hc := H.toHeapCore
   have hcont : ∀ x : BitVec 64, inK (mm.word (cellOf m)) = .ok (kOf x) → ∀ {d st},
@@ -180,7 +179,7 @@ theorem heap_full_spec (hp : Placed code k) (hlm : LogMissSpec rt S) (hF : HeapM
       Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
         HeapFullPost rt S σ mm h tb m st'.data) ∨ AtStop st') st :=
     fun x hk _ _ P hpc B ↦ (after_k hp Hc hlm P hpc B).mono fun _ hs ↦
-      hs.imp_left fun ⟨h1, h2, hrun, hres⟩ ↦ ⟨h1, h2, post_of_k hF hk hrun hres⟩
+      hs.imp_left fun ⟨h1, h2, hrun, hres⟩ ↦ ⟨h1, h2, post_of_k hk hrun hres⟩
   by_cases hc : cellOf m < mm.used
   · -- The cell covered: its word from its page.
     have hcp : cellOf m < SegRun.pageCells * mm.pages := lt_of_lt_of_le hc H.usedLe
