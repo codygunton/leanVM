@@ -167,6 +167,25 @@ theorem Loc.Res.load {m : MachineData} {ex : List Region} {ret : BitVec 64} {o n
     (h : (Loc.inFrame o n).Res z m e) : (genv z m ex ret).load 0 (o + 8) 4 = BitVec.ofNat 64 e :=
   frame_load h
 
+/-- **Two frame ranges past `R`, one before the other, share no byte.** -/
+theorem frame_apart (H : HFrame z) {o1 n1 o2 n2 : Nat} (h1 : o1 + 8 + n1 ≤ frameRegBytes)
+    (h2 : o2 + 8 + n2 ≤ frameRegBytes) (h01 : 0 < n1) (h02 : 0 < n2)
+    (hd : o1 + n1 ≤ o2 ∨ o2 + n2 ≤ o1) {p : BitVec 64}
+    (hp : InRange (z.R + BitVec.ofNat 64 o1) n1 p) : ¬ InRange (z.R + BitVec.ofNat 64 o2) n2 p := by
+  intro hq
+  obtain ⟨hnw1, e1, -⟩ := FrameAddress.frame_sub H (j := o1 + 8) (n := n1) (by omega) h1 h01
+  obtain ⟨hnw2, e2, -⟩ := FrameAddress.frame_sub H (j := o2 + 8) (n := n2) (by omega) h2 h02
+  rw [Nat.add_sub_cancel] at hnw1 e1 hnw2 e2
+  rw [ProverX64V3Clmul.Runtime.inRange_iff hnw1, e1] at hp
+  rw [ProverX64V3Clmul.Runtime.inRange_iff hnw2, e2] at hq
+  omega
+
+omit [Host] in
+/-- A 32-bit truncation's number. -/
+theorem trunc32_toNat (x : BitVec 64) : (UnOp.apply .trunc .W32 x).toNat = x.toNat % 2 ^ 32 := by
+  rw [LoopEnv.trunc32_eval, BitVec.toNat_ofNat]
+  exact Nat.mod_eq_of_lt (lt_of_lt_of_le (Nat.mod_lt _ (by decide)) (by decide))
+
 omit [Host] in
 /-- A key's lane as a word. -/
 theorem ofNat_lane (x : K) : BitVec.ofNat 64 x.lane.toNat = x.lane.toBitVec := by
@@ -234,6 +253,13 @@ theorem genv_ret {m : MachineData} {ex : List Region} {ret : BitVec 64} :
     (Sym.ptr 0 0).eval (genv z m ex ret) = z.R - 8#64 := by
   rw [show (Sym.ptr 0 0).eval (genv z m ex ret) = z.R - 8#64 + BitVec.ofNat 64 0 from
     LoopEnv.env_ptr (show (gRegs z)[0]? = some (z.R - 8#64, frameRegBytes) from rfl) 0]
+  exact BitVec.add_zero _
+
+/-- The segment, in a walk's environment. -/
+theorem genv_seg {m : MachineData} {ex : List Region} {ret : BitVec 64} :
+    (Sym.ptr 1 0).eval (genv z m ex ret) = z.sa := by
+  rw [show (Sym.ptr 1 0).eval (genv z m ex ret) = z.sa + BitVec.ofNat 64 0 from
+    LoopEnv.env_ptr (show (gRegs z)[1]? = some (z.sa, segBytes) from rfl) 0]
   exact BitVec.add_zero _
 
 /-- The cache's header, in a walk's environment. -/
