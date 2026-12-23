@@ -287,8 +287,8 @@ theorem disp_view (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     · obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hp
       rcases (hn.2.2 i (by omega)).1 with h | h
       · exact not_rodata hpre h hr
-      · exact hpre.2.2.2.2.2.2.2.2.2.1.2 _ hr (freed_regions (taken_freed h))
-    · refine hpre.2.2.2.2.2.2.2.2.2.1.2 _ hr (freed_regions (taken_freed ⟨_, ht, ?_⟩))
+      · exact rodata_args hpre _ hr (freed_regions (taken_freed h))
+    · refine rodata_args hpre _ hr (freed_regions (taken_freed ⟨_, ht, ?_⟩))
       unfold InRange at hp ⊢; dsimp only; omega
   have hsmall : 24 * l.length < 2 ^ 63 := by
     rcases hblk with h0 | ⟨hlq, -⟩
@@ -339,7 +339,7 @@ theorem disp_view (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     · exact hap i (by omega) (by rw [← hlen]; exact hp)
     · rcases (hnew.2.2 i (by omega)).1 with h | h
       · exact not_rodata hpre h hr
-      · exact hpre.2.2.2.2.2.2.2.2.2.1.2 _ hr (freed_regions (taken_freed h))
+      · exact rodata_args hpre _ hr (freed_regions (taken_freed h))
 
 end
 

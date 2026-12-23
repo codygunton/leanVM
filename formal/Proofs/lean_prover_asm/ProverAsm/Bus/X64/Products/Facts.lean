@@ -412,12 +412,23 @@ theorem static_ok (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     dsimp only at *
     omega
 
+/-- The constants apart from the arguments (`RodataPre`). -/
+theorem rodata_args (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) :
+    RegionsApart (tableRegions productsRodata) (a.regions m0) := fun _ hp ⟨r, hr, hx⟩ =>
+  hpre.2.2.2.2.2.2.2.2.2.1.2 _ hp ⟨r, List.mem_append_left _ hr, hx⟩
+
+/-- `IN_TASK`'s byte is no constant's (`RodataPre`). -/
+theorem rodata_task (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) :
+    ¬RodataBytes (sc.tbs 0 + dtpoff) := fun h =>
+  hpre.2.2.2.2.2.2.2.2.2.1.2 _ h ⟨_, List.mem_append_right _ (List.mem_singleton_self _), by unfold InRange; simp⟩
+
 /-- **The constants' regions at the entry.** -/
 theorem consts_ok (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) : ∀ c ∈ consts, ConstOk σ0 S m0 a c := by
   have hs := pre_stack hpre
   have := hs.1
   have := hs.2.1
-  obtain ⟨hT, hRA⟩ := hpre.2.2.2.2.2.2.2.2.2.1
+  have hT := hpre.2.2.2.2.2.2.2.2.2.1.1
+  have hRA := rodata_args hpre
   have hRS := hpre.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hPF := hpre.2.2.2.2.2.2.2.2.2.2.2.1
   obtain ⟨-, hNT, hNP, -⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
@@ -990,7 +1001,7 @@ theorem inputs_not_rodata (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex d
   obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hpb
   rcases ((hb b hb').2.2 i hi).1 with h | h
   · exact not_rodata hpre h
-  · exact fun hr => hpre.2.2.2.2.2.2.2.2.2.1.2 _ hr (freed_regions h)
+  · exact fun hr => rodata_args hpre _ hr (freed_regions h)
 
 /-- **The transcript across writes to the stack.** -/
 theorem psPre_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {σ : RtState}
