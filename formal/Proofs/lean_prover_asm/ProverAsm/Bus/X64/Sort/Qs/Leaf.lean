@@ -66,6 +66,35 @@ theorem InSl.byte (hpre : Pre At sz Le rt S L σ xs m0) {b : BitVec 64} {n : Nat
   have hend := slice_end hpre.1.1
   refine h.sl hpre ?_ ?_ <;> rw [addr_add, toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega)] <;> omega
 
+/-- A byte inside a part of the stack below the frame. -/
+theorem InStk.mem (hpre : Pre At sz Le rt S L σ xs m0) {b : BitVec 64} {n : Nat} (h : InStk F S m0 b n)
+    {a : BitVec 64} (h1 : b.toNat ≤ a.toNat) (h2 : a.toNat < b.toNat + n) : Stk F S m0 a := by
+  obtain ⟨o, ho, rfl⟩ := h
+  have hS0 : S ≤ (rspOf m0).toNat := hpre.1.1.1.1.1
+  have hS1 : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := hpre.1.1.1.1.2.1
+  rw [toNat_add_ofNat _ _ (by rw [rsp_sub hS0]; omega), rsp_sub hS0] at h1 h2
+  unfold Stk
+  rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+  omega
+
+theorem InStk.byte (hpre : Pre At sz Le rt S L σ xs m0) {b : BitVec 64} {n : Nat} (h : InStk F S m0 b n) {i : Nat}
+    (hi : i < n) : Stk F S m0 (b + BitVec.ofNat 64 i) := by
+  obtain ⟨o, ho, rfl⟩ := id h
+  have hS0 : S ≤ (rspOf m0).toNat := hpre.1.1.1.1.1
+  have hS1 : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := hpre.1.1.1.1.2.1
+  refine h.mem hpre ?_ ?_ <;>
+    rw [addr_add, toNat_add_ofNat _ _ (by rw [rsp_sub hS0]; omega), toNat_add_ofNat _ _ (by rw [rsp_sub hS0]; omega)] <;>
+    omega
+
+/-- A byte of the stack below the frame: below the frame, data memory and none of the runtime's at the entry. -/
+theorem stk_byte (hpre : Pre At sz Le rt S L σ xs m0) {a : BitVec 64} (h : Stk F S m0 a) :
+    a.toNat + F < (rspOf m0).toNat ∧ ¬σ.own a ∧ (m0.dmem.get? a).isSome := by
+  have hS0 : S ≤ (rspOf m0).toNat := hpre.1.1.1.1.1
+  have hu := h
+  unfold Stk at hu
+  rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0] at hu
+  exact ⟨by omega, stack_byte hpre (scratch_scratchRet' (stk_scratch hpre h))⟩
+
 /-- A byte of the frame's first `hi ≤ F` bytes, region 0. -/
 theorem fr_of (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) (hA : AtQ sz F k S σ xs m0 A P g st)
     (hA0 : A.rs[0]? = some (17, F + 8)) {q : Nat × Nat × Nat} (h0 : q.1 = 0) (hF : q.2.2 ≤ F) {b : BitVec 64} {n : Nat}
@@ -79,10 +108,11 @@ theorem fr_of (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) (hA : AtQ sz 
   rw [inRange_iff (by rw [rsp_sub (by omega)]; have := hpre.1.1.1.1.2.1; omega), rsp_sub (by omega)]
   omega
 
-/-- **A byte a leaf may write**: the frame's or the slice's. -/
+/-- **A byte a leaf may write**: the frame's, the slice's or the stack's below the frame. -/
 theorem lim_cov (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) (hA : AtQ sz F k S σ xs m0 A P g st) (hA0 : A.rs[0]? = some (17, F + 8))
-    (hAd : ∀ q ∈ A.dirty, q = (0, 0, F)) {lim : List (Nat × Nat × Nat)} (hl : LimOk sz F xs m0 A g lim) {a : BitVec 64}
-    (h : InLim (A.envAt k g st.data) (A.dirty ++ lim) a) : Fr F m0 a ∨ Sl sz xs m0 a := by
+    (hAd : ∀ q ∈ A.dirty, q = (0, 0, F)) {lim : List (Nat × Nat × Nat)} (hl : LimOkS sz F S xs m0 A g lim)
+    {a : BitVec 64} (h : InLim (A.envAt k g st.data) (A.dirty ++ lim) a) :
+    Fr F m0 a ∨ Sl sz xs m0 a ∨ Stk F S m0 a := by
   have hS0 : S ≤ (rspOf m0).toNat := hpre.1.1.1.1.1
   obtain ⟨q, hq, b, n, hb, h1, h2⟩ := h
   have hb' : (A.regions g)[q.1]? = some (b, n) := hb
@@ -94,7 +124,9 @@ theorem lim_cov (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) (hA : AtQ s
   · exact .inl (fr h0 hF)
   · rw [hb'] at hb2
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb2)
-    exact .inr (hin.sl hpre (by omega) (by omega))
+    rcases hin with hin | hin
+    · exact .inr (.inl (hin.sl hpre (by omega) (by omega)))
+    · exact .inr (.inr (hin.mem hpre (by omega) (by omega)))
 
 /-- **A leaf writing only the frame** keeps the slice's elements. -/
 theorem leaf_keep (hloc : Local At sz) (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S)
@@ -122,18 +154,39 @@ theorem regOk_of_sl (hpre : Pre At sz Le rt S L σ xs m0) {B : Cut2} {r : Nat} {
   have hend := slice_end hpre.1.1
   exact ⟨hn, by unfold NoWrap; rw [toNat_add_ofNat _ _ (by omega)]; omega, fun _ => h, fun h' => absurd hb h'⟩
 
-/-- **A leaf's memory**: changed only in the frame and the slice; the runtime now kept. -/
-theorem leaf_so (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) (hA : AtQ sz F k S σ xs m0 A P g st)
+/-- A born region inside the stack below the frame is `RegOkS`. -/
+theorem regOk_of_stk (hpre : Pre At sz Le rt S L σ xs m0) {B : Cut2} {r : Nat} {b : BitVec 64} {n : Nat}
+    (h : InStk F S m0 b n) (hn : 0 < n) (hb : r ∈ B.born) : RegOkS sz F S σ xs m0 B r b n := by
+  obtain ⟨o, ho, rfl⟩ := id h
+  have hS0 : S ≤ (rspOf m0).toNat := hpre.1.1.1.1.1
+  have hS1 : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := hpre.1.1.1.1.2.1
+  exact ⟨hn, by unfold NoWrap; rw [toNat_add_ofNat _ _ (by rw [rsp_sub hS0]; omega), rsp_sub hS0]; omega,
+    fun _ => .inr h, fun h' => absurd hb h'⟩
+
+/-- **A leaf's memory**: changed only in the frame, the slice and the stack below the frame; the runtime now
+kept. -/
+theorem leaf_soS (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) (hA : AtQ sz F k S σ xs m0 A P g st)
     (hA0 : A.rs[0]? = some (17, F + 8)) (hAd : ∀ q ∈ A.dirty, q = (0, 0, F)) {st' : MachineState} {Sy : SState}
     (hm : Match (A.envAt k g st.data) Sy st'.data) {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true)
-    (hl : LimOk sz F xs m0 A g lim) :
-    SameOutside st.data.dmem st'.data.dmem (fun a => Fr F m0 a ∨ Sl sz xs m0 a) ∧ Kept st.data.dmem st'.data.dmem ∧
+    (hl : LimOkS sz F S xs m0 A g lim) :
+    SameOutside st.data.dmem st'.data.dmem (fun a => Fr F m0 a ∨ Sl sz xs m0 a ∨ Stk F S m0 a) ∧
+      Kept st.data.dmem st'.data.dmem ∧
       ∀ {σc}, RtNow sz rt S σ xs m0 σc st.data → RtNow sz rt S σ xs m0 σc st'.data := by
-  have hso : SameOutside st.data.dmem st'.data.dmem (fun a => Fr F m0 a ∨ Sl sz xs m0 a) :=
+  have hso : SameOutside st.data.dmem st'.data.dmem (fun a => Fr F m0 a ∨ Sl sz xs m0 a ∨ Stk F S m0 a) :=
     (hm.sameOutside_within hA.wf hw).mono fun a h =>
       lim_cov hpre hS hA hA0 hAd hl (inLim_append.mpr (.inr h))
   have hk := hm.kept_ro hA.wf
   exact ⟨hso, hk, fun h => h.leaf hpre hS hk hso⟩
+
+/-- `leaf_soS` for a leaf writing the frame and the slice. -/
+theorem leaf_so (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) (hA : AtQ sz F k S σ xs m0 A P g st)
+    (hA0 : A.rs[0]? = some (17, F + 8)) (hAd : ∀ q ∈ A.dirty, q = (0, 0, F)) {st' : MachineState} {Sy : SState}
+    (hm : Match (A.envAt k g st.data) Sy st'.data) {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true)
+    (hl : LimOk sz F xs m0 A g lim) :
+    SameOutside st.data.dmem st'.data.dmem (fun a => Fr F m0 a ∨ Sl sz xs m0 a ∨ Stk F S m0 a) ∧
+      Kept st.data.dmem st'.data.dmem ∧
+      ∀ {σc}, RtNow sz rt S σ xs m0 σc st.data → RtNow sz rt S σ xs m0 σc st'.data :=
+  leaf_soS hpre hS hA hA0 hAd hm hw (hl.s S)
 
 /-- A frame byte is in the frame's dirty range of a cut whose region 0 is the frame. -/
 theorem fr_inLim (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) {B : Cut2} {g' : Nat → BitVec 64} {d : MachineData}
@@ -151,14 +204,14 @@ theorem fr_inLim (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) {B : Cut2}
   omega
 
 /-- **A leaf at a cut**: its regions beyond the frame `RegOk` and apart unless both read only. -/
-theorem to_cut (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) (hA : AtQ sz F k S σ xs m0 A P g st)
+theorem to_cutS (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) (hA : AtQ sz F k S σ xs m0 A P g st)
     (hA0 : A.rs[0]? = some (17, F + 8)) (hAd : ∀ q ∈ A.dirty, q = (0, 0, F)) {B : Cut2} {P' : (Nat → BitVec 64) → MachineData → Prop}
     {st' : MachineState} {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data)
     (hpc : st'.pc = Host.addrOf (k + B.i)) {σ' : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)}
-    (hok : edgeOk2 σ' A B 1 Sy lim = true) (hl : LimOk sz F xs m0 A g lim) (hB0 : B.rs[0]? = some (17, F + 8))
+    (hok : edgeOk2 σ' A B 1 Sy lim = true) (hl : LimOkS sz F S xs m0 A g lim) (hB0 : B.rs[0]? = some (17, F + 8))
     (hBd : B.dirty = [(0, 0, F)]) (h17 : gOf σ' (A.envAt k g st.data) 17 = g 17)
     (hreg : ∀ r, 1 ≤ r → ∀ b n, (B.regions (gOf σ' (A.envAt k g st.data)))[r]? = some (b, n) →
-      RegOk sz F S σ xs m0 B r b n)
+      RegOkS sz F S σ xs m0 B r b n)
     (hap : ∀ r r2 b n b2 n2, 1 ≤ r → 1 ≤ r2 → r ≠ r2 → (B.regions (gOf σ' (A.envAt k g st.data)))[r]? = some (b, n) →
       (B.regions (gOf σ' (A.envAt k g st.data)))[r2]? = some (b2, n2) → (r ∉ B.ro ∨ r2 ∉ B.ro) → Apart b n b2 n2)
     (hal : ∀ q ∈ B.aliases, q.1.eval (B.envAt k (gOf σ' (A.envAt k g st.data)) st'.data) =
@@ -173,17 +226,22 @@ theorem to_cut (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) (hA : AtQ sz
   have hF := rsp_sub (x := rspOf m0) (n := F) (by omega)
   -- a byte of a region beyond the frame
   have hbyte : ∀ r, 1 ≤ r → ∀ b n, (B.regions (gOf σ' (A.envAt k g st.data)))[r]? = some (b, n) → ∀ i < n,
-      (m0.dmem.get? (b + BitVec.ofNat 64 i)).isSome ∧ ¬scratchRet m0 S (b + BitVec.ofNat 64 i) ∧
+      (m0.dmem.get? (b + BitVec.ofNat 64 i)).isSome ∧
+        ((b + BitVec.ofNat 64 i).toNat + F < (rspOf m0).toNat ∨ ¬scratchRet m0 S (b + BitVec.ofNat 64 i)) ∧
         (r ∈ B.born → Out sz F S σ xs m0 (b + BitVec.ofNat 64 i)) ∧ (r ∉ B.born → ¬Out sz F S σ xs m0 (b + BitVec.ofNat 64 i)) :=
     fun r hr b n hb i hi => by
       obtain ⟨-, -, hin, hout⟩ := hreg r hr b n hb
       by_cases hbn : r ∈ B.born
-      · have hs := (hin hbn).byte hpre hi
-        obtain ⟨-, h2, h3⟩ := sl_byte hpre hs
-        exact ⟨h2, h3, fun _ => .inr (.inr hs), fun h => absurd hbn h⟩
+      · rcases hin hbn with hin | hin
+        · have hs := hin.byte hpre hi
+          obtain ⟨-, h2, h3⟩ := sl_byte hpre hs
+          exact ⟨h2, .inr h3, fun _ => .inr (.inr hs), fun h => absurd hbn h⟩
+        · have hs := hin.byte hpre hi
+          obtain ⟨h1, -, h2⟩ := stk_byte hpre hs
+          exact ⟨h2, .inl h1, fun _ => .inr (.inl hs), fun h => absurd hbn h⟩
       · obtain ⟨h1, h2, h3⟩ := hout hbn i hi
-        exact ⟨h2, h3, fun h => absurd h hbn, fun _ => h1⟩
-  refine hA.next hm hpc hok (fun r hr b n hb => ?_) hal hbd (fun a h => ?_) hP
+        exact ⟨h2, .inr h3, fun h => absurd h hbn, fun _ => h1⟩
+  refine hA.next_out hm hpc hok (fun r hr b n hb => ?_) hal hbd (fun a h => ?_) hP
   · obtain ⟨hn, hnw, -, -⟩ := hreg r hr b n hb
     refine ⟨fun i hi => hk _ (hbyte r hr b n hb i hi).1, hnw, fun r2 b2 n2 hne hb2 hro => ?_,
       fun hbn i hi => (hbyte r hr b n hb i hi).2.2.2 hbn, fun hbn i hi => .inl ((hbyte r hr b n hb i hi).2.2.1 hbn)⟩
@@ -195,16 +253,37 @@ theorem to_cut (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) (hA : AtQ sz
       by_contra hna
       obtain ⟨a, ⟨h1, h2⟩, h3, h4⟩ := common_of_not_apart hn (by omega) hna
       obtain ⟨i, hi, rfl⟩ := addr_of_range h1 h2
-      refine (hbyte r hr b n hb i hi).2.1 ?_
       rw [hF] at h3 h4
+      rcases (hbyte r hr b n hb i hi).2.1 with h5 | h5
+      · omega
+      refine h5 ?_
       unfold scratchRet
       rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
       omega
   · rcases h with h | h
-    · rcases lim_cov hpre hS hA hA0 hAd hl h with h | h
+    · rcases lim_cov hpre hS hA hA0 hAd hl h with h | h | h
       · exact .inl (fr_inLim hpre hS hB0 hBd e17 h)
-      · exact .inr h
-    · exact .inr h
+      · exact .inr (.inl h)
+      · exact .inr (.inr (.inr (.inl h)))
+    · exact .inr (.inl h)
+
+/-- `to_cutS` for a leaf writing the frame and the slice. -/
+theorem to_cut (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) (hA : AtQ sz F k S σ xs m0 A P g st)
+    (hA0 : A.rs[0]? = some (17, F + 8)) (hAd : ∀ q ∈ A.dirty, q = (0, 0, F)) {B : Cut2} {P' : (Nat → BitVec 64) → MachineData → Prop}
+    {st' : MachineState} {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data)
+    (hpc : st'.pc = Host.addrOf (k + B.i)) {σ' : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)}
+    (hok : edgeOk2 σ' A B 1 Sy lim = true) (hl : LimOk sz F xs m0 A g lim) (hB0 : B.rs[0]? = some (17, F + 8))
+    (hBd : B.dirty = [(0, 0, F)]) (h17 : gOf σ' (A.envAt k g st.data) 17 = g 17)
+    (hreg : ∀ r, 1 ≤ r → ∀ b n, (B.regions (gOf σ' (A.envAt k g st.data)))[r]? = some (b, n) →
+      RegOk sz F S σ xs m0 B r b n)
+    (hap : ∀ r r2 b n b2 n2, 1 ≤ r → 1 ≤ r2 → r ≠ r2 → (B.regions (gOf σ' (A.envAt k g st.data)))[r]? = some (b, n) →
+      (B.regions (gOf σ' (A.envAt k g st.data)))[r2]? = some (b2, n2) → (r ∉ B.ro ∨ r2 ∉ B.ro) → Apart b n b2 n2)
+    (hal : ∀ q ∈ B.aliases, q.1.eval (B.envAt k (gOf σ' (A.envAt k g st.data)) st'.data) =
+      (B.envAt k (gOf σ' (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
+    (hbd : ∀ q ∈ B.bounds, (q.1.eval (B.envAt k (gOf σ' (A.envAt k g st.data)) st'.data)).toNat < q.2)
+    (hP : P' (gOf σ' (A.envAt k g st.data)) st'.data) :
+    AtQ sz F k S σ xs m0 B P' (gOf σ' (A.envAt k g st.data)) st' :=
+  to_cutS hpre hS hA hA0 hAd hm hpc hok (hl.s S) hB0 hBd h17 (fun r hr b n hb => (hreg r hr b n hb).s) hap hal hbd hP
 end
 
 end

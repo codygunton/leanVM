@@ -15,6 +15,9 @@ region's base is `j`, and `stFree`: no symbolic value of its state reads `.var j
 set to any value (`At2.update`), its facts and its heap part given there. So before a walk that reaches a
 division, the cut's ghosts for the quotient and the remainder are set to them, and the walk goes on from
 the state `step_div` leaves (`afterDiv`), in the same environment.
+
+A frame whose locals the code reaches at computed addresses is seen as its top only, the locals outer memory
+(`At2.widen`) and region 0 the top at ghost 17 (`At2.reframe`, by `Match.vars` on ghost 17).
 -/
 
 namespace NativeRustcX64.Sym
@@ -290,6 +293,59 @@ theorem At2.update (hA : At2 k m0 fsz Out H c P g st) (hj : 18 ≤ j) (hrs : ∀
     exact hA.frame.mono fun a h => h.imp id fun h => h.imp (hH a).mpr id
   · rw [regions_setG hrs]; exact hA.outer
   · rw [regions_setG hrs]; exact hA.born
+
+variable {Out' : BitVec 64 → Prop} {H' : (Nat → BitVec 64) → BitVec 64 → Prop}
+
+/-- **More outer memory**: `Out'` holds `Out` and the bytes of the heap part `H` that `H'` does not; the regions
+`born` lie in `Out'` or were not data memory, the others apart from it. -/
+theorem At2.widen (hA : At2 k m0 fsz Out H c P g st) (hO : ∀ a, Out a → Out' a)
+    (hH : ∀ a, H g a → H' g a ∨ Out' a) {born : List Nat}
+    (hout : ∀ r b n, (c.regions g)[r]? = some (b, n) → r ∉ born → ∀ i < n, ¬Out' (b + BitVec.ofNat 64 i))
+    (hborn : ∀ r ∈ born, ∀ b n, (c.regions g)[r]? = some (b, n) → ∀ i < n,
+      Out' (b + BitVec.ofNat 64 i) ∨ m0.dmem.get? (b + BitVec.ofNat 64 i) = none) :
+    At2 k m0 fsz Out' H' { c with born := born } P g st := by
+  refine ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, hA.frame.mono fun a h => ?_, hout, hborn, hA.p⟩
+  rcases h with h | h | h | h
+  · exact .inl h
+  · rcases hH a h with h | h
+    · exact .inr (.inl h)
+    · exact .inr (.inr (.inl h))
+  · exact .inr (.inr (.inl (hO a h)))
+  · exact .inr (.inr (.inr h))
+
+/-- **The top of the frame as the frame**: a cut whose region 0, at ghost `j`, has its base `fsz'` below the entry's
+RSP and whose state does not read ghost 17 holds with region 0 at ghost 17, set to that base, and the frame `fsz'`
+bytes. -/
+theorem At2.reframe {j n fsz' : Nat} {rest : List (Nat × Nat)} (hA : At2 k m0 fsz Out H c P g st)
+    (hrs : c.rs = (j, n) :: rest) (hrest : ∀ p ∈ rest, p.1 ≠ 17) (hS : stFree (some 17) c.S = true)
+    (hb : g j + BitVec.ofNat 64 fsz' = rspOf m0) (hH : ∀ a, H (setG g 17 (g j)) a ↔ H g a)
+    (hP : P (setG g 17 (g j)) st.data) :
+    At2 k m0 fsz' Out H { c with rs := (17, n) :: rest } P (setG g 17 (g j)) st := by
+  have hreg : ({ c with rs := (17, n) :: rest } : Cut2).regions (setG g 17 (g j)) = c.regions g := by
+    show ((17, n) :: rest).map (fun p => (setG g 17 (g j) p.1, p.2)) = c.rs.map (fun p => (g p.1, p.2))
+    rw [hrs, List.map_cons, List.map_cons]
+    congr 1
+    exact List.map_congr_left fun p hp => by rw [setG_ne (hrest p hp)]
+  have he : ∀ d, ({ c with rs := (17, n) :: rest } : Cut2).envAt k (setG g 17 (g j)) d =
+      { c.envAt k g d with vars := setG g 17 (g j) } := fun d => by
+    unfold Cut.envAt Cut.env Env.ofMachine
+    rw [hreg]
+  have hSS : ({ c with rs := (17, n) :: rest } : Cut2).S = c.S := by
+    show { init (((17, n) :: rest).map (·.2)) c.regs c.labels c.bounds c.aliases with
+      known := c.words, vregs := c.vregs, roRegions := c.ro } = Cut2.S c
+    simp only [Cut2.S, hrs, List.map_cons]
+  have hv : VarsAgree (c.envAt k g st.data) (setG g 17 (g j)) (c.envAt k g st.data).ret (some 17) :=
+    ⟨fun i hi => setG_ne fun h => hi (congrArg some h), fun _ => rfl⟩
+  have hwf := hA.wf
+  refine ⟨hA.pc, ⟨fun r => (setG_ne (by cases r <;> decide)).trans (hA.fixed.regs r),
+      (setG_ne (by decide)).trans hA.fixed.ret, by show setG g 17 (g j) 17 + _ = _; rw [setG_eq]; exact hb⟩,
+    ?_, ?_, hA.kept, ?_, ?_, ?_, hP⟩
+  · rw [he]; exact ⟨hwf.noWrap, hwf.mapped, hwf.disjointOf⟩
+  · rw [he, hSS]; exact Match.vars hA.m hS hv
+  · rw [he]
+    exact hA.frame.mono fun a h => h.imp id fun h => h.imp (hH a).mpr id
+  · rw [hreg]; exact hA.outer
+  · rw [hreg]; exact hA.born
 
 end
 

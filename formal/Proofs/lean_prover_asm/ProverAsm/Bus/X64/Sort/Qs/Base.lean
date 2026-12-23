@@ -124,10 +124,29 @@ end
 def InSl {α : Type} (sz : Nat) (xs : List α) (m0 : MachineData) (b : BitVec 64) (n : Nat) : Prop :=
   ∃ o, o + n ≤ sz * xs.length ∧ b = reg m0 .rdi + BitVec.ofNat 64 o
 
+/-- The stack below the frame: the `S - F` bytes below the frame's `F`, the entry's RSP less `S` up. -/
+def Stk (F S : Nat) (m0 : MachineData) (a : BitVec 64) : Prop := InRange (rspOf m0 - BitVec.ofNat 64 S) (S - F) a
+
+/-- `n` bytes at `b` in the stack below the frame. -/
+def InStk (F S : Nat) (m0 : MachineData) (b : BitVec 64) (n : Nat) : Prop :=
+  ∃ o, o + n ≤ S - F ∧ b = rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 o
+
 /-- A leaf's writes: the frame's `F` bytes, or bytes of a region inside the slice. -/
 def LimOk [Kraken.Labels] {α : Type} (sz F : Nat) (xs : List α) (m0 : MachineData) (A : Cut2)
     (g : Nat → BitVec 64) (lim : List (Nat × Nat × Nat)) : Prop :=
   ∀ q ∈ lim, (q.1 = 0 ∧ q.2.2 ≤ F) ∨ ∃ b n, (A.regions g)[q.1]? = some (b, n) ∧ q.2.2 ≤ n ∧ InSl sz xs m0 b n
+
+/-- A leaf's writes, the stack below the frame too: the frame's `F` bytes, or bytes of a region inside the slice or
+the stack below the frame. -/
+def LimOkS [Kraken.Labels] {α : Type} (sz F S : Nat) (xs : List α) (m0 : MachineData) (A : Cut2)
+    (g : Nat → BitVec 64) (lim : List (Nat × Nat × Nat)) : Prop :=
+  ∀ q ∈ lim, (q.1 = 0 ∧ q.2.2 ≤ F) ∨
+    ∃ b n, (A.regions g)[q.1]? = some (b, n) ∧ q.2.2 ≤ n ∧ (InSl sz xs m0 b n ∨ InStk F S m0 b n)
+
+theorem LimOk.s [Kraken.Labels] {α : Type} {sz F : Nat} {xs : List α} {m0 : MachineData} {A : Cut2}
+    {g : Nat → BitVec 64} {lim : List (Nat × Nat × Nat)} (h : LimOk sz F xs m0 A g lim) (S : Nat) :
+    LimOkS sz F S xs m0 A g lim :=
+  fun q hq => (h q hq).imp id fun ⟨b, n, h1, h2, h3⟩ => ⟨b, n, h1, h2, .inl h3⟩
 
 /-- A cut's region beyond the frame: a part of the slice when born, else outside the outer memory and the stack,
 data memory at the entry. -/
@@ -136,6 +155,18 @@ def RegOk [Kraken.Labels] {α : Type} (sz F S : Nat) (σ : RtState) (xs : List �
   0 < n ∧ NoWrap b n ∧ (r ∈ B.born → InSl sz xs m0 b n) ∧
     (r ∉ B.born → ∀ i < n, ¬Out sz F S σ xs m0 (b + BitVec.ofNat 64 i) ∧
       (m0.dmem.get? (b + BitVec.ofNat 64 i)).isSome ∧ ¬scratchRet m0 S (b + BitVec.ofNat 64 i))
+
+/-- `RegOk`, a born region a part of the slice or of the stack below the frame. -/
+def RegOkS [Kraken.Labels] {α : Type} (sz F S : Nat) (σ : RtState) (xs : List α) (m0 : MachineData) (B : Cut2)
+    (r : Nat) (b : BitVec 64) (n : Nat) : Prop :=
+  0 < n ∧ NoWrap b n ∧ (r ∈ B.born → InSl sz xs m0 b n ∨ InStk F S m0 b n) ∧
+    (r ∉ B.born → ∀ i < n, ¬Out sz F S σ xs m0 (b + BitVec.ofNat 64 i) ∧
+      (m0.dmem.get? (b + BitVec.ofNat 64 i)).isSome ∧ ¬scratchRet m0 S (b + BitVec.ofNat 64 i))
+
+theorem RegOk.s [Kraken.Labels] {α : Type} {sz F S : Nat} {σ : RtState} {xs : List α} {m0 : MachineData}
+    {B : Cut2} {r : Nat} {b : BitVec 64} {n : Nat} (h : RegOk sz F S σ xs m0 B r b n) :
+    RegOkS sz F S σ xs m0 B r b n :=
+  ⟨h.1, h.2.1, fun hb => .inl (h.2.2.1 hb), h.2.2.2⟩
 
 /-- A cut of the function. -/
 abbrev AtQ [Host] {α : Type} (sz F k S : Nat) (σ : RtState) (xs : List α) (m0 : MachineData) (c : Cut2)
