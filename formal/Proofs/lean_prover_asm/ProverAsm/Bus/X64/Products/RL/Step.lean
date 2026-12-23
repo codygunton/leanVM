@@ -20,8 +20,8 @@ leaf into it (`e_next`) needs no fresh region, alias or bound. `rl_leaf`: a leaf
 `Plain` cuts that writes only the stack, `PR` carried.
 
 `PR.rtCall`: `PR` across a runtime call (`RtPost`), the pool kept by the call's footprint missing its
-bytes (`foot_not_pool`), the trees' states and the `SplitEq`'s tables by the live blocks kept
-(`VecLive.rtCall`); `callee_rtPreM`, the callee's `RtPre` from `RtAtM`.
+bytes (`foot_not_pool`); the trees' states and the `SplitEq`'s tables by the live blocks kept
+(`VecLive.rtCall`).
 -/
 
 namespace ProverAsm.Bus.X64.Products.RL
@@ -366,7 +366,7 @@ theorem rl_leafT (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
     (hlim : ∀ q ∈ lim, StackLim q = true ∨ q = (24, 0, 1) ∨
       ∀ x, InLim (A.envAt k g st.data) [q] x → Hp S σ0 T pool wp sc a m0 g x)
     (hR : ∀ x, InLim (A.envAt k g st.data) lim x → scratchRet m0 S x ∨ x = sc.tbs 0 + dtpoff)
-    (hX : ∀ σr, RtAtM rt σ0 m0 T sc.lines σr st'.data → X σr g st.data → X' σr (gOf σ (A.envAt k g st.data)) st'.data) :
+    (hX : ∀ σr, RtAtM rt σ0 m0 T sc.lines a.taken σr st'.data → X σr g st.data → X' σr (gOf σ (A.envAt k g st.data)) st'.data) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
       (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X' g d)
       (gOf σ (A.envAt k g st.data)) st' := by
@@ -403,7 +403,7 @@ theorem rl_leaf (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
     (hlim : ∀ q ∈ lim, StackLim q = true ∨
       ∀ x, InLim (A.envAt k g st.data) [q] x → Hp S σ0 T pool wp sc a m0 g x)
     (hR : ∀ x, InLim (A.envAt k g st.data) lim x → scratchRet m0 S x)
-    (hX : ∀ σr, RtAtM rt σ0 m0 T sc.lines σr st'.data → X σr g st.data → X' σr (gOf σ (A.envAt k g st.data)) st'.data) :
+    (hX : ∀ σr, RtAtM rt σ0 m0 T sc.lines a.taken σr st'.data → X σr g st.data → X' σr (gOf σ (A.envAt k g st.data)) st'.data) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
       (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X' g d)
       (gOf σ (A.envAt k g st.data)) st' :=
@@ -542,55 +542,6 @@ section
 variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
   {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
 
-/-- **A callee's runtime precondition** (`callee_rtPre`), the runtime's memory what a call may change
-at the entry (`RtAtM`). -/
-theorem callee_rtPreM (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
-    (hSr : Sr + 3200 ≤ S) {l : BitVec 64} (hl : LocOk m0 l) {σ : RtState} {d : MachineData}
-    (hd : rspOf d = l - 8#64) (hk : Kept m0.dmem d.dmem) (hrt : RtAtM rt σ0 m0 T sc.lines σ d) :
-    RtPre rt Sr σ d := by
-  have hs := pre_stack hpre
-  have := hs.1
-  have := hs.2.1
-  obtain ⟨-, hl1, hl2⟩ := id hl
-  have h8 : (l - 8#64).toNat = l.toNat - 8 := toNat_sub_ofNat (by omega)
-  refine ⟨⟨by rw [hd]; omega, by rw [hd]; omega, fun i hi => ?_⟩, hrt.1, hrt.2.1.1,
-    fun x hx ho => rtMem_not_stack hpre (hrt.2.2 x ho) (callee_stack hpre hSr hl hd hx).1,
-    hrt.2.1.2, fun l' hl' i hi h => (pre_rt hpre).2.2.2.2.2 l' hl' i hi (callee_stack hpre hSr hl hd h).1⟩
-  have he : rspOf d - BitVec.ofNat 64 Sr + BitVec.ofNat 64 i =
-      rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (l.toNat - 8 - Sr + i - ((rspOf m0).toNat - S)) := by
-    apply BitVec.eq_of_toNat_eq
-    rw [hd, toNat_add_ofNat _ _ (by rw [toNat_sub_ofNat (by omega)]; omega), toNat_sub_ofNat (by omega),
-      toNat_add_ofNat _ _ (by rw [rsp_sub_toNat hs le_rfl]; omega), rsp_sub_toNat hs le_rfl]
-    omega
-  rw [he]
-  exact hk _ (hs.2.2 _ (by omega))
-
-/-- **A runtime call's footprint misses `PoolReady`'s bytes**: the call entered at `d1` from the
-local area's base (RSP `l - 8`, `Sr` bytes of stack), the runtime at `σ` (`RtAtM`) and the pool
-ready there with the scratches holding any lines; the runtime's bytes, the callee's stack and
-unmapped bytes (`RtFoot`). -/
-theorem foot_not_pool (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
-    (hSr : Sr + 3200 ≤ S) {l : BitVec 64} (hl : LocOk m0 l) {d1 : MachineData} (hd : rspOf d1 = l - 8#64)
-    {σ : RtState} (hrt : RtAtM rt σ0 m0 T sc.lines σ d1) {lines : Nat → BitVec 64 × Nat}
-    (hp : PoolReady σ T pool wp cell { sc with lines := lines } d1.dmem) {q : BitVec 64}
-    (hq : PoolFoot T pool wp cell sc q) : ¬RtFoot σ Sr d1 q := by
-  rintro (ho | hs | hn)
-  · rcases PoolFoot.reads (d := m0.dmem) hq with hD | ⟨i, hi, hc⟩
-    · obtain ⟨-, hno, -, hnr⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2 q hD
-      rcases hrt.2.2 q ho with h | h | ⟨i, hi, h⟩
-      · exact hno h
-      · have := poolFoot_mapped hpre.2.2.2.1 hq
-        rw [Option.isNone_iff_eq_none.mp h] at this
-        cases this
-      · exact hnr ⟨lineBlock (sc.lines i), List.mem_append_left _ (List.mem_flatMap.mpr
-          ⟨i, List.mem_range.mpr hi, List.mem_cons_of_mem _ (List.mem_singleton_self _)⟩), h⟩
-    · exact (hp.2.2.2 i hi).2.2.2 q hc ho
-  · exact PoolFoot.not_stack hpre (callee_stack hpre hSr hl hd
-      (show scratchRet d1 Sr q from Nat.lt_of_lt_of_le hs (Nat.le_add_right _ _))).1 hq
-  · have := poolFoot_mapped hp hq
-    rw [Option.isNone_iff_eq_none.mp hn] at this
-    cases this
-
 omit [Host] in
 /-- **A `Vec`'s block across a runtime call** that keeps mapped memory mapped and the live blocks
 live (`KeepsLive`), the runtime's memory after it apart from them (`LiveApart`). -/
@@ -631,9 +582,9 @@ theorem PR.rtCall (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     (hd : rspOf d1 = l - 8#64) (hk0 : Kept m0.dmem d1.dmem)
     {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64}
     (h : PR rt σ0 m0 T pool wp cell dtpoff sc a X g d1) {σ σ' : RtState}
-    (hrt : RtAtM rt σ0 m0 T sc.lines σ d1)
-    (hlive : ∀ b ∈ σ0.live, b ∉ a.taken → b ∉ sc.blocks T → b ∈ σ.live)
-    (hpool : PoolNow σ0 m0 σ T pool wp cell sc d1.dmem)
+    (hrt : RtAtM rt σ0 m0 T sc.lines a.taken σ d1)
+    (hlive : ∀ b ∈ σ0.live, b ∉ freedB a → b ∉ sc.blocks T → b ∈ σ.live)
+    (hpool : PoolNow σ0 m0 σ T pool wp cell sc a.taken d1.dmem)
     {G : BitVec 64 → Prop} (hpost : RtPost rt Sr σ σ' G d1 d2) (hkl : KeepsLive σ σ')
     (hGp : ∀ x, G x → ¬PoolFoot T pool wp cell sc x) (hGm : ∀ x, G x → RtMem σ0 T sc.lines m0.dmem x)
     (hb : Base m0 g' d2) (hg : ∀ j, PRG j → g' j = g j) (hX : X' σ' g' d2) :
@@ -654,13 +605,13 @@ theorem PR.rtCall (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     hX
   · rcases hown p hp with h | h | h
     · exact hrt.2.2 p h
-    · refine .inr (.inl ?_)
+    · refine .inl (.inr (.inl ?_))
       cases h0 : m0.dmem.get? p
       · rfl
       · have := hk0 p (by rw [h0]; rfl)
         rw [Option.isNone_iff_eq_none.mp h] at this
         cases this
-    · exact hGm p h
+    · exact .inl (hGm p h)
   · rcases hown p ho with h | h | h
     · exact h
     · have := poolFoot_mapped hpr (q := p) (.inr (.inr (.inr (.inr ⟨i, hi, hp⟩))))
