@@ -583,27 +583,27 @@ theorem alignB_bd (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {
   · exact key 208 (by decide) (by decide)
   · exact key 256 (by decide) (by decide)
 
-/-- **`memcpy` from the leaf `a` into the new leaf `b`, from the frame: its precondition.** -/
+/-- **`memcpy` from the node `a` into the new node `b` of `N` bytes, from the frame: its precondition.** -/
 theorem memcpy_pre (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {Sr : Nat} (hSr : Sr + 368 ≤ S)
     {d : MachineData} (hk : Kept m0.dmem d.dmem) (hrsp : rspOf d = rspOf m0 - BitVec.ofNat 64 368)
-    {a b : BitVec 64} (hnwa : NoWrap a 544) (hnwb : NoWrap b 544) (hab : Apart b 544 a 544)
-    (hwa : ∀ x < 544, (d.dmem.get? (a + BitVec.ofNat 64 x)).isSome ∧ ¬scratchRet m0 S (a + BitVec.ofNat 64 x))
-    (hwb : ∀ x < 544, (d.dmem.get? (b + BitVec.ofNat 64 x)).isSome ∧ ¬scratchRet m0 S (b + BitVec.ofNat 64 x))
-    {o o' n : Nat} (ho : o + n ≤ 544) (ho' : o' + n ≤ 544) (ho1 : o < 544) (ho1' : o' < 544)
+    {a b : BitVec 64} {N : Nat} (hnwa : NoWrap a N) (hnwb : NoWrap b N) (hab : Apart b N a N)
+    (hwa : ∀ x < N, (d.dmem.get? (a + BitVec.ofNat 64 x)).isSome ∧ ¬scratchRet m0 S (a + BitVec.ofNat 64 x))
+    (hwb : ∀ x < N, (d.dmem.get? (b + BitVec.ofNat 64 x)).isSome ∧ ¬scratchRet m0 S (b + BitVec.ofNat 64 x))
+    {o o' n : Nat} (ho : o + n ≤ N) (ho' : o' + n ≤ N) (ho1 : o < N) (ho1' : o' < N)
     (hrdi : reg d .rdi = off b o) (hrsi : reg d .rsi = off a o') (hrdx : (reg d .rdx).toNat = n) :
     MemcpyPre d ∧ StackOk d Sr := by
   have hC := ctx hpre hS
   unfold NoWrap at hnwa hnwb
-  have hmap : ∀ c : BitVec 64, (∀ x < 544, (d.dmem.get? (c + BitVec.ofNat 64 x)).isSome) →
-      ∀ o, o + n ≤ 544 → Mapped d.dmem (off c o) n := fun c hc o h j hj => by
+  have hmap : ∀ c : BitVec 64, (∀ x < N, (d.dmem.get? (c + BitVec.ofNat 64 x)).isSome) →
+      ∀ o, o + n ≤ N → Mapped d.dmem (off c o) n := fun c hc o h j hj => by
     rw [off, addr_add]; exact hc _ (by omega)
-  have hap : Apart b 544 (rspOf d) 8 :=
-    apart_of_sep (Q := fun p => ¬scratchRet m0 S p) (by decide) (by decide) (fun x hx => (hwb x hx).2)
+  have hap : Apart b N (rspOf d) 8 :=
+    apart_of_sep (Q := fun p => ¬scratchRet m0 S p) (by omega) (by decide) (fun x hx => (hwb x hx).2)
       fun j hj h => h (by
         rw [hrsp]
         have hf := frame_in hC (j := j) (by omega)
         exact frame_stack hC hf.1 hf.2)
-  have e : ∀ c : BitVec 64, c.toNat + 544 ≤ 2 ^ 64 → ∀ o, o < 544 → (off c o).toNat = c.toNat + o :=
+  have e : ∀ c : BitVec 64, c.toNat + N ≤ 2 ^ 64 → ∀ o, o < N → (off c o).toNat = c.toNat + o :=
     fun c hc o h => by rw [off, toNat_add_ofNat _ _ (by omega)]
   refine ⟨?_, callee_stackOk hC hSr hrsp hk⟩
   simp only [MemcpyPre, hrdi, hrsi, hrdx]
