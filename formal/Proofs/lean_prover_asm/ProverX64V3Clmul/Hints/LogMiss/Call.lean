@@ -100,7 +100,7 @@ theorem HandedAll.kept {S : Nat} {σ σ' : RtState} {m m1 m2 : MachineData} {bs 
 /-- `bounded_dlog`'s table built: its blocks hold bytes. -/
 theorem table_pos {σ : RtState} {d : DataMem} {g : GPowHdr} (h : TableBuilt σ d g) {b : Region}
     (hb : b ∈ g.blocks babyTable) : 0 < b.2 :=
-  blocks_pos h.1 DlogProof.babyTable_inv hb
+  h.1.blocks_pos DlogProof.babyTable_inv hb
 
 end
 

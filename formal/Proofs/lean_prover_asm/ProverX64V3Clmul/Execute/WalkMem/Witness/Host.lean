@@ -4,6 +4,8 @@ public import ProverAsm.Runtime.LibcWitness.Host
 public import ProverX64V3Clmul.Execute.WalkMem.Contract
 public import ProverX64V3Clmul.Execute.ErrConsts
 public import ProverX64V3Clmul.Execute.SegRun.Worker.Contract
+public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment
+public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteRunClosure0
 public meta import ProverAsm.Runtime.LibcWitness.Host
 public meta import ProverX64V3Clmul.Execute.SegRun.Worker.Contract
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment

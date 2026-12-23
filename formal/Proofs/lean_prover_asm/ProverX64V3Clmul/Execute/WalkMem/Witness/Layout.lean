@@ -14,7 +14,7 @@ public import ProverAsm.Runtime.Bytes
 | `[0xA000, 0xA060)` | the GOT: slot `j` the address of the `j`-th of `runtimeSyms` (`gotByte`) |
 | `[roBase, roAddr 37)` | the read-only sections of `roSecs` (`roByte`) |
 | `[0x10000000, 0x20000000)` | the heap (`heapByte`): the bump word, six live blocks (`blkAddr`) |
-| `[0x20000000, 0x20200000)` | the segment worker's page (zeros) |
+| `[0x20000000, 0x20400000)` | the segment worker's two pages (zeros) |
 | `[0x30000000, 0x30001000)` | the walk's objects and the plan, the segment worker's from `0x800` (`dataByte`) |
 
 Everything else is `0`; the stack is above `0x40000000`. The bytes that depend on the layout or on
@@ -143,27 +143,28 @@ abbrev wkDcA : Nat := dBase + 0x830
 abbrev wkBpA : Nat := dBase + 0x880
 /-- The prediction (96 bytes). -/
 abbrev wkPrA : Nat := dBase + 0x890
-/-- The page pointers' `Vec`, its one pointer, `par_lo`, the streams' and the counts' `Vec`s. -/
+/-- The page pointers' `Vec`, its two pointers, `par_lo`, the streams' and the counts' `Vec`s. -/
 abbrev wkPvA : Nat := dBase + 0x8F0
-abbrev wkHpA : Nat := dBase + 0x910
+abbrev wkHpA : Nat := dBase + 0x908
 abbrev wkPloA : Nat := dBase + 0x918
 abbrev wkSvA : Nat := dBase + 0x920
 abbrev wkCvA : Nat := dBase + 0x938
 /-- The outputs' slots. -/
 abbrev wkBaseA : Nat := dBase + 0xA00
-/-- The one page, `cellBytes * pageCells` bytes of zeros. -/
+/-- The first page; the second follows it. Each is `cellBytes * pageCells` bytes of zeros. -/
 abbrev wkPageA : Nat := 0x20000000
 
-/-- The worker's nonzero words: the environment's, the bound `2`, the prediction's and the `Vec`s'
-dangling pointers, the page pointers' `Vec` (one page) and its pointer, the counts' `Vec` (one
-count). -/
+/-- The worker's nonzero words: the environment's, the bounds `2`, `3`; the prediction's `Vec`s'
+dangling pointers, its frame `LOW` (the `u32` at `24`, `next_free` `0` beside it) and its stride
+`1` (the `u32` at `88`); the page pointers' `Vec` (two pages) and its pointers; `par_lo`, `Some(LOW)`;
+the streams' `Vec` (none) and the counts' (one count). -/
 def workerWords : List (Nat × Nat) :=
   [(0x800, wkMcA), (0x810, wkOpA), (0x818, wkDcA), (0x820, wkBaseA),
-    (0x830, wkBpA), (0x838, 1), (0x840, wkPrA), (0x848, wkPvA), (0x850, wkPloA),
+    (0x830, wkBpA), (0x838, 2), (0x840, wkPrA), (0x848, wkPvA), (0x850, wkPloA),
     (0x858, memA + 48), (0x860, wkSvA), (0x868, wkCvA), (0x870, planA),
-    (0x880, 2), (0x898, 8), (0x8B8, 8), (0x8D0, 8),
-    (0x8F0, 1), (0x8F8, wkHpA), (0x900, 1), (0x910, wkPageA),
-    (0x928, 8), (0x938, 1), (0x940, 4), (0x948, 1)]
+    (0x880, 2), (0x888, 3), (0x898, 8), (0x8A8, 0x10000), (0x8B8, 8), (0x8D0, 8), (0x8E8, 1),
+    (0x8F0, 2), (0x8F8, wkHpA), (0x900, 2), (0x908, wkPageA), (0x910, wkPageA + 0x200000),
+    (0x918, 1 + 0x10000 * 2 ^ 32), (0x928, 8), (0x938, 1), (0x940, 4), (0x948, 1)]
 
 /-- The g-power table's first powers' lanes. -/
 def firstLane (i : Nat) : Nat := (g ^ i).lane.toNat
