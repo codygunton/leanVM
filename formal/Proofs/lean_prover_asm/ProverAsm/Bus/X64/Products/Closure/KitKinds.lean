@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.Products.Closure.KitTask
+public import ProverAsm.Bus.X64.ProductsInto.Facts
 
 /-!
 # The closures' kit: regions by kind
@@ -23,22 +24,30 @@ open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64
 @[expose] public section
 
 /-- A region's kind: the frame, the band `[lo, hi)` bytes below RSP of the stack below the frame,
-read-only data (the bytes the task reads, a label region), the region `j` the task writes. -/
-inductive Kd | frm | stk (lo hi : Nat) | rd | out (j : Nat)
+read-only data (the bytes the task reads, a label region), the region `j` the task writes, the band
+`[lo, hi)` bytes below the frame's bottom rounded down to 64 (`locTop`, a local area after
+`andq $-64, %rsp`). -/
+inductive Kd | frm | stk (lo hi : Nat) | rd | out (j : Nat) | loc (lo hi : Nat)
   deriving DecidableEq
 
 /-- Two kinds whose regions are apart: any two but two of read-only data, two of the frame, two of
-one written region, two bands that overlap. -/
+one written region, two bands that overlap, a band below RSP and one below `locTop`. -/
 def Kd.apart : Kd → Kd → Bool
   | .frm, .frm | .rd, .rd => false
   | .stk lo hi, .stk lo' hi' => hi ≤ lo' || hi' ≤ lo
+  | .loc lo hi, .loc lo' hi' => hi ≤ lo' || hi' ≤ lo
+  | .stk _ _, .loc _ _ | .loc _ _, .stk _ _ => false
   | .out j, .out j' => j != j'
   | _, _ => true
 
 /-- The kinds of outer memory: the stack below the frame. -/
 def Kd.outer : Kd → Bool
-  | .stk _ _ => true
+  | .stk _ _ | .loc _ _ => true
   | _ => false
+
+/-- The frame's bottom (the entry's RSP less the six registers pushed) rounded down to 64: the top
+of a local area that `andq $-64, %rsp` realigns. -/
+def locTop (m0 : MachineData) : Nat := ((rspOf m0).toNat - 48) / 64 * 64
 
 /-- The label regions: data memory, not wrapping, apart from the stack and from each region the task
 writes. -/
@@ -55,6 +64,7 @@ def KB (S : Nat) (inp : BitVec 64 → Prop) (outs labs : List (BitVec 64 × Nat)
       a.toNat < (rspOf m0).toNat - lo
   | .rd, a => inp a ∨ ∃ x ∈ labs, x.1.toNat ≤ a.toNat ∧ a.toNat < x.1.toNat + x.2
   | .out j, a => ∃ q, outs[j]? = some q ∧ q.1.toNat ≤ a.toNat ∧ a.toNat < q.1.toNat + q.2
+  | .loc lo hi, a => (rspOf m0).toNat - S ≤ a.toNat ∧ locTop m0 - hi ≤ a.toNat ∧ a.toNat < locTop m0 - lo
 
 /-- The range `[b, b + len)`, of kind `k`: not wrapping, data memory at the entry, each byte of the
 kind. -/
@@ -125,6 +135,14 @@ theorem kb_disj (h : TaskPre S inp P outs m0) (hL : LabsOk S outs m0 labs) (hS :
     · have := hp _ _ hj hj' hlt; unfold Apart at this; omega
     · have := hp _ _ hj' hj hlt; unfold Apart at this; omega
   match k1, k2, hk, h1, h2 with
+  | .frm, .loc _ _, _, h1, h2 => simp only [KB, locTop] at h1 h2; omega
+  | .loc _ _, .frm, _, h1, h2 => simp only [KB, locTop] at h1 h2; omega
+  | .loc _ _, .rd, _, h1, h2 => have := rdOff h2; simp only [KB, locTop] at h1; omega
+  | .rd, .loc _ _, _, h1, h2 => have := rdOff h1; simp only [KB, locTop] at h2; omega
+  | .loc _ _, .out _, _, h1, h2 => have := outOff h2; simp only [KB, locTop] at h1; omega
+  | .out _, .loc _ _, _, h1, h2 => have := outOff h1; simp only [KB, locTop] at h2; omega
+  | .loc _ _, .loc _ _, hk, h1, h2 =>
+    simp only [Kd.apart, Bool.or_eq_true, decide_eq_true_eq] at hk; simp only [KB] at h1 h2; omega
   | .frm, .stk _ _, _, h1, h2 => simp only [KB] at h1 h2; omega
   | .stk _ _, .frm, _, h1, h2 => simp only [KB] at h1 h2; omega
   | .frm, .rd, _, h1, h2 => have := rdOff h2; simp only [KB] at h1; omega
@@ -157,6 +175,7 @@ theorem kb_out (h : TaskPre S inp P outs m0) (hL : LabsOk S outs m0 labs) (hS : 
   rw [TaskPre.Out_iff h hS]
   cases k with
   | stk lo hi => simp only [KB] at hb; simp only [Kd.outer, iff_true]; omega
+  | loc lo hi => simp only [KB, locTop] at hb; simp only [Kd.outer, iff_true]; omega
   | frm => simp only [KB] at hb; simp only [Kd.outer]; constructor <;> intro h' <;> first | omega | cases h'
   | rd =>
     simp only [Kd.outer, Bool.false_eq_true, iff_false]
@@ -242,6 +261,49 @@ theorem inK_stk (h : TaskPre S inp P outs m0) (hS : 48 ≤ S) {lo hi : Nat} (hlo
   obtain ⟨hm, hnw, -⟩ := TaskPre.stack_part h hS (d := m0.dmem) (n := len) (fun _ x => x) h0 (by omega)
   refine ⟨hnw, hm, fun i hi => ?_⟩
   simp only [KB]; rw [toNat_add_ofNat _ _ (by unfold NoWrap at hnw; omega)]; omega
+
+/-- A range of the band `[lo, hi)` below `locTop`. -/
+theorem inK_loc (h : TaskPre S inp P outs m0) (hS : 48 ≤ S) {lo hi : Nat} {b : BitVec 64}
+    {len : Nat} (h0 : (rspOf m0).toNat - S ≤ b.toNat) (h1 : locTop m0 - hi ≤ b.toNat)
+    (h2 : b.toNat + len ≤ locTop m0 - lo) : InK S inp outs labs m0 (.loc lo hi) b len := by
+  have hst := TaskPre.stack h
+  have ht : locTop m0 ≤ (rspOf m0).toNat - 48 := by unfold locTop; omega
+  obtain ⟨hm, hnw, -⟩ := TaskPre.stack_part h hS (d := m0.dmem) (n := len) (fun _ x => x) h0 (by omega)
+  refine ⟨hnw, hm, fun i hi => ?_⟩
+  simp only [KB]; rw [toNat_add_ofNat _ _ (by unfold NoWrap at hnw; omega)]; omega
+
+/-- `andq $-64` of the frame's bottom is `locTop`. -/
+theorem realign_toNat (h : TaskPre S inp P outs m0) (hS : 48 ≤ S) :
+    ((rspOf m0 - BitVec.ofNat 64 48) &&& BitVec.ofNat 64 18446744073709551552).toNat = locTop m0 := by
+  have hst := TaskPre.stack h
+  have h48 : (rspOf m0 - BitVec.ofNat 64 48).toNat = (rspOf m0).toNat - 48 :=
+    ProverAsm.Commit.X64.toNat_sub_ofNat (by have := h.2.1.1; omega)
+  rw [ProverAsm.Bus.X64.ProductsInto.and_neg64, h48, locTop]
+  omega
+
+/-- **The label regions** `memcpy`'s and `memset`'s GOT slots `gl` and the constants `cs` of
+`productsRodata`: data memory, not wrapping, apart from the stack and from each region the task
+writes (each of positive size). -/
+theorem TaskPre.labsOk (h : TaskPre S inp P outs m0) (hout : ∀ q ∈ outs, 0 < q.2) {gl : List Label}
+    (hgl : ∀ l ∈ gl, l ∈ ["memcpy", "memset"]) {cs : List (Label × List UInt8)}
+    (hcs : ∀ t ∈ cs, t ∈ productsRodata ∧ 0 < t.2.length) :
+    LabsOk S outs m0 (gl.map (fun l => (gotAddr l, 8)) ++
+      cs.map fun t => ((Kraken.label! t.1).toBitVec, t.2.length)) := by
+  intro x hx
+  rcases List.mem_append.mp hx with hx | hx
+  · obtain ⟨l, hl, rfl⟩ := List.mem_map.mp hx
+    have hg := h.2.2.2.2.1
+    obtain ⟨-, hnw, hap, har⟩ := hg.1 l (hgl l hl)
+    exact ⟨hnw, GotAt.mapped hg (hgl l hl), hap, har⟩
+  · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hx
+    obtain ⟨htab, hra⟩ := h.2.2.2.1
+    obtain ⟨hsub, hpos⟩ := hcs t ht
+    obtain ⟨-, ⟨hm, hnw, hap⟩, -⟩ := htab t hsub
+    refine ⟨hnw, hm, hap, fun q hq => ?_⟩
+    obtain ⟨-, hqn, -⟩ := h.2.2.2.2.2.2.1 q hq
+    by_contra hc
+    obtain ⟨a, ha1, ha2⟩ := common_of_not_apart hpos (hout q hq) hc
+    exact hra a ⟨_, List.mem_map.mpr ⟨t, hsub, rfl⟩, (inRange_iff hnw).mpr ha1⟩ ⟨_, hq, (inRange_iff hqn).mpr ha2⟩
 
 omit [Host] in
 /-- A range of the bytes the task reads. -/
