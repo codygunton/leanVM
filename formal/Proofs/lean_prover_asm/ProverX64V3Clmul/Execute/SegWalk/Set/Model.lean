@@ -24,6 +24,10 @@ public section
 /-- The machine after `SET`'s cell `c`: `put`, `bump`, the row of table `2`. -/
 def setMem (s : SegMem GPow) (c : Nat) (k : E) : SegMem GPow := ((s.put c k).bump c).2.row 2
 
+theorem setMem_eq (s : SegMem GPow) (c : Nat) (k : E) :
+    setMem s c k = ((s.put c k).bump c).2.row 2 := by
+  unfold setMem; rfl
+
 /-- **The model's `SET`** on a segment's machine: `put_counted(fp + o, k)` and the row, or
 `OutOfMemory` past `MAX_CELLS`. -/
 theorem set_step (plan : Plan) (ks : Array KeccakState) (r : Run) (o : Nat) (k : E)
