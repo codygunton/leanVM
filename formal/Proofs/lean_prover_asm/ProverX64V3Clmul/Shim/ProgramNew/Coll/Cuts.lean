@@ -217,8 +217,9 @@ def zx (j : Nat) : Cut2 :=
   mk (label_302Offset + 1 + j) [(if j = 0 then .r14 else .rcx, .ptr 11 0), (.rax, .var 82),
     (.rbp, .var 77), (.r13, .var 67)] (cw ++ endW) (extra := [(75, 376)]) (ro := [11]) (born := [11])
 
-/-- The jump hints of the walks (`jumpTable code` from `.LBB188_227` to `.LBB188_322`, a literal:
-the walks check each target). -/
+/-- The jump hints of the walks (`jumpTable code` from `.LBB188_227` to `.LBB188_322`, and
+`.LBB188_349`'s jump to `.LBB188_323` (a failed allocation's `handle_error`), a literal: the walks
+check each target). -/
 def jt : List (Nat × Nat) :=
   [(1587, 2042), (1590, 1600), (1598, 1603), (1599, 2198), (1620, 1774), (1632, 2183),
     (1634, 1643), (1638, 1687), (1642, 1699), (1646, 1676), (1649, 1660), (1655, 1651),
@@ -232,7 +233,7 @@ def jt : List (Nat × Nat) :=
     (1910, 1917), (1913, 1941), (1921, 1965), (1928, 1941), (1940, 1930), (1944, 1956),
     (1954, 1946), (1955, 1959), (1971, 1988), (1986, 846), (1987, 2056), (1992, 2037),
     (1999, 2015), (2014, 1972), (2019, 2010), (2030, 2000), (2033, 2025), (2036, 2003),
-    (2041, 1972), (2052, 102), (2055, 416)]
+    (2041, 1972), (2052, 102), (2055, 416), (2202, 2046)]
 
 /-- The directives the walks stop at: the cuts, the boundary cuts `chunk` and `fin`, and the
 entries of the panics no run reaches (`.LBB188_322`, `_333`, `_336`, `_346`, `_347`, and the
