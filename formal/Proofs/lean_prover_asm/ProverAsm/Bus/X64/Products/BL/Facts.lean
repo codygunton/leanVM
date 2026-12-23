@@ -281,7 +281,7 @@ theorem PB.toPRt (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
       exact hx
   exact ⟨hb, by rw [hg 26 (.inl rfl)]; exact h.D, h.D64, by rw [hg taskG (.inr (.inl rfl))]; exact h.task,
     R.Rest.start a, proofApart_of hpre hB.phdr (fun t => (hL t).imp fun _ h => h.1) hcl hln, σ, hB.rt, hB.live,
-    hB.pool, hcl, hB.ps, hL⟩
+    hB.pool, hcl, hB.ps, hL, trivial⟩
 
 end
 

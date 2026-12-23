@@ -62,19 +62,31 @@ def CloneOk [Kraken.Labels] (σ0 : RtState) (m0 : MachineData) (σ : RtState) (d
   (ones = [] ∧ b = 8#64) ∨
     (ones ≠ [] ∧ (b, 16 * ones.length) ∈ σ.live ∧ NewBlk σ0 m0 σ d b (16 * ones.length) ∧ RangesAt d.dmem b ones)
 
-/-- **A clone across writes** that miss the bytes the runtime owned or that were not data memory at
-the entry, and are not the runtime's now (`hR`); the runtime from `σ` to `σ'` keeping the live
-blocks, apart from its memory (`ho`). -/
+/-- **A clone across writes** that miss its block, live (`hR`); the runtime from `σ` to `σ'` keeping
+the clone's block live (`hl`), apart from its memory (`ho`). -/
+theorem CloneOk.keepF [Kraken.Labels] {σ0 σ σ' : RtState} {m0 d d' : MachineData} {b : BitVec 64}
+    {ones : List (Nat × Nat)} (h : CloneOk σ0 m0 σ d b ones) (hk : Kept d.dmem d'.dmem)
+    {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
+    (hR : ones ≠ [] → (b, 16 * ones.length) ∈ σ.live → ∀ i < 16 * ones.length, ¬R (b + BitVec.ofNat 64 i))
+    (hl : ones ≠ [] → (b, 16 * ones.length) ∈ σ.live → (b, 16 * ones.length) ∈ σ'.live)
+    (ho : ∀ q ∈ σ'.live, ∀ i < q.2, ¬σ'.own (q.1 + BitVec.ofNat 64 i)) :
+    CloneOk σ0 m0 σ' d' b ones := by
+  rcases h with h | ⟨hne, hlv, ⟨hmp, hnw, hb⟩, hr⟩
+  · exact .inl h
+  exact .inr ⟨hne, hl hne hlv, ⟨fun i hi => hk _ (hmp i hi), hnw, fun i hi => ⟨(hb i hi).1, ho _ (hl hne hlv) i hi⟩⟩,
+    RangesAt.keep hr hs (hR hne hlv)⟩
+
+/-- **A clone across writes** (`CloneOk.keepF`), the runtime keeping the live blocks. -/
 theorem CloneOk.keep [Kraken.Labels] {σ0 σ σ' : RtState} {m0 d d' : MachineData} {b : BitVec 64}
     {ones : List (Nat × Nat)} (h : CloneOk σ0 m0 σ d b ones) (hk : Kept d.dmem d'.dmem)
     {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
     (hR : ∀ x, (σ0.own x ∨ Unm m0 x) → ¬σ.own x → (d.dmem.get? x).isSome → ¬R x)
     (hl : ∀ q ∈ σ.live, q ∈ σ'.live) (ho : ∀ q ∈ σ'.live, ∀ i < q.2, ¬σ'.own (q.1 + BitVec.ofNat 64 i)) :
     CloneOk σ0 m0 σ' d' b ones := by
-  rcases h with h | ⟨hne, hlv, ⟨hmp, hnw, hb⟩, hr⟩
-  · exact .inl h
-  exact .inr ⟨hne, hl _ hlv, ⟨fun i hi => hk _ (hmp i hi), hnw, fun i hi => ⟨(hb i hi).1, ho _ (hl _ hlv) i hi⟩⟩,
-    RangesAt.keep hr hs fun i hi => hR _ (hb i hi).1 (hb i hi).2 (hmp i hi)⟩
+  refine h.keepF hk hs (fun hne _ i hi => ?_) (fun _ => hl _) ho
+  rcases h with h | ⟨-, -, ⟨hmp, -, hb⟩, -⟩
+  · exact absurd h.1 hne
+  · exact hR _ (hb i hi).1 (hb i hi).2 (hmp i hi)
 
 /-- **At a cut of `E` after `f`**, the first `n` clones done: `Base`, the `Leaves`' ghosts and the
 `Leaves` as at the entry, `D` at ghost 26, the runtime at some `σ` that keeps the entry's live blocks, the transcript at `σ` as at the entry. -/

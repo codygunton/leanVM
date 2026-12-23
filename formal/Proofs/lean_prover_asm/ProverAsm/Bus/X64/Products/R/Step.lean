@@ -295,7 +295,7 @@ theorem rt_hd (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
   have hD : (env.vars 26).toNat < 64 := by
     show (g 26).toNat < 64
     rw [hpr.D]; exact hpr.D64
-  obtain ⟨σ, -, -, -, -, -, hly⟩ := hpr.rt
+  obtain ⟨σ, -, -, -, -, -, hly, -⟩ := hpr.rt
   /- own region `t`: tree `t`'s root layer's `Vec`, in the layers' block -/
   have hown : ∀ t : Fin 3, gOf σHd env (129 + t.val) = off (g (121 + 3 * t.val)) (24 * a.D) ∧
       NewBlkM σ0 m0 T sc.lines (freedB a) σ st.data (gOf σHd env (129 + t.val)) 24 := by
@@ -392,7 +392,7 @@ theorem hd_hd2 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
   have hD : (env.vars 26).toNat < 64 := by
     show (g 26).toNat < 64
     rw [hpr.D]; exact hpr.D64
-  obtain ⟨σ, -, -, -, -, -, hly⟩ := hpr.rt
+  obtain ⟨σ, -, -, -, -, -, hly, -⟩ := hpr.rt
   /- own region `t` of `hd`: tree `t`'s root layer's `Vec`, by `hd`'s alias -/
   have hreg : ∀ t : Fin 3, hd.rs[own t.val]? = some (129 + t.val, 24) := by intro t; fin_cases t <;> rfl
   have hvec : ∀ t : Fin 3, g (129 + t.val) = off (g (121 + 3 * t.val)) (24 * a.D) := by
