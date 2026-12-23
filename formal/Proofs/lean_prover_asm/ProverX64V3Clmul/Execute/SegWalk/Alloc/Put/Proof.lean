@@ -109,10 +109,16 @@ theorem exit_next (hp : Placed code k) (H : LPre X fr []) (S : StartAt X nf')
           (by decide) h1 h2
         exact ⟨hf, .inr (.inr ⟨(524, 4), by simp [fr], hr⟩)⟩)
       (ProverAsm.Model.Segments.SegMem.keeps_put X.d.s X.t X.v).1, ?_⟩
-  have := PutKit.cut_word hB (r := 0) (off := 532) (n := 4) (v := .var 50)
-    (by simp [next, mkCut, frameWords]) (x := nf')
-    (by show (gOf [] (exit.envAt k g st.data) 50).toNat = _
-        rw [S.g50 hg']; exact FrameAddress.toNat_ofNat_lt (by omega)) hnf
+  have hb : Sym.bytesOf (BitVec.ofNat 64 nf') 0 4 = BitVec.ofNat 64 nf' := by
+    unfold Sym.bytesOf
+    rw [FrameAddress.toNat_ofNat_lt (by omega), Nat.mul_zero, Nat.pow_zero, Nat.div_one,
+      Nat.mod_eq_of_lt (show nf' < 2 ^ (8 * 4) by omega)]
+  have := PutKit.cut_word hB (r := 0) (off := 532) (n := 4)
+    (v := .un (.bytes 0 4) .W64 (.var 50)) (by simp [next, mkCut, frameWords]) (x := nf')
+    (by
+      show (Sym.bytesOf (gOf [] (exit.envAt k g st.data) 50) 0 4).toNat = _
+      rw [show (gOf [] (exit.envAt k g st.data)) 50 = BitVec.ofNat 64 nf' from S.g50 hg', hb]
+      exact FrameAddress.toNat_ofNat_lt (by omega)) hnf
   rwa [hb0, FrameAddress.sub8_add _ _ (by decide)] at this
 
 /-- **The put to the next hint**, from its entry (4328): on the machine `m` the path stepped to

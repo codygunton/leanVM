@@ -141,9 +141,10 @@ def afterSpread : Cut2 := mkCut 4447 rs [(.rsp, .ptr 0 8)] frameWords
 /-- `.LBB520_29`, `put` done. -/
 def exit : Cut2 := mkCut 247 rs [(.rsp, .ptr 0 8)] frameWords
 
-/-- `.LBB520_30`, the hint loop's next hint: `next_free'` at `524(%rsp)`. -/
+/-- `.LBB520_30`, the hint loop's next hint: `next_free'` (its `u32`) at `524(%rsp)`. -/
 def next : Cut2 :=
-  mkCut 250 rs [(.rsp, .ptr 0 8)] (frameWords ++ [⟨0, 532, 4, .var 50⟩])
+  mkCut 250 rs [(.rsp, .ptr 0 8)]
+    (frameWords ++ [⟨0, 532, 4, .un (.bytes 0 4) .W64 (.var 50)⟩])
     (dirty := dirtyRs ++ [(0, 532, 536)])
 
 /-- The jumps the put's walks meet (`jumpTable code`'s entries). -/
