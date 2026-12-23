@@ -116,7 +116,7 @@ theorem back_piece (hpl : Placed code k) {s0 : LS} {st : MachineState} (h : Back
       hv ▸ ProverAsm.Runtime.LibcWitness.wordAt_of_byteOf hb
     obtain ⟨hon', hstep, -⟩ := hon.leafS hwf hm' hrsp hr15 back_lim.1 back_lim.2 hst
     refine ⟨s.withSteps (s0.r.steps + 1), ⟨hon', acc.step hon hown hstep,
-      ⟨rel, hown, hrows, hdr, hpclt, hfplt, hcnt, hroom⟩⟩, rfl, ?_, ?_, rfl, rfl, ?_⟩
+      ⟨rel, hown, hrows, hdr, hpclt, hfplt, hcnt, hroom, pass.ownPaged⟩⟩, rfl, ?_, ?_, rfl, rfl, ?_⟩
     · rw [show reg st'.data .rbp = _ from hm'.regs _ _ hrbp']; exact hrbp
     · rw [show reg st'.data .r10 = _ from hm'.regs _ _ hr10]
       have := LoopEnv.env_ptr (m := st.data) (ex := []) (ro := []) (ret := 0) (fixed := c.loopRegs)

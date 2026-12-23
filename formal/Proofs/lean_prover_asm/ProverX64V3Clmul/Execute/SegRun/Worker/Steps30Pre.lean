@@ -363,6 +363,12 @@ theorem walkPre_of {cc : Nat} (hlo : c.lo ≤ cc) (hhi : cc < c.hi) {g : Nat →
           fun r hr ↦ area_call he hrsp (he.errConsts.1.2 r hr) fun i hi ↦
             nown (ro_safe he (ecm hr) (inRange_of_lt _ hi))⟩,
           fun tb' htb r hr ↦ roT (ecm hr) tb' htb r (List.mem_singleton_self _)⟩
+      ownPaged := fun k hk ↦ he.owned cc hlo hhi k (by
+        have hk' : segOwn (seg0 c.s c.p c.bs cc) k = true := hk
+        simp only [SegRun.segOwn, seg0, ProverAsm.Model.Segments.segInit,
+          ProverAsm.Model.Segments.inRange, Bool.or_eq_true, Bool.and_eq_true, Nat.ble_eq,
+          Nat.blt_eq] at hk'
+        exact hk')
       table := ?_
       hints := ?_
       pools := ?_
