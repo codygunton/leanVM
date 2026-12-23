@@ -29,6 +29,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 open ProverAsm.Model.Execute (maxCells)
 open FrameAddress (fw outOfMemoryTag)
+open LeanVM.Parameters (ofK)
 
 @[expose] public section
 
@@ -39,11 +40,11 @@ def HintAt (d : DataMem) (q : BitVec 64) (ptr cell : Nat) : Prop :=
 /-- The registers `CellAddress` keeps: R15 (it writes RBX, RBP, R12, R13, R14). -/
 def kept : List Reg64 := [.r15]
 
-/-- **The error at `192(%rsp)`**, its fault's tag `tag`, its first 8 bytes also in `r8` and the
-next 4 in `r4`'s low half, as the error exits read them. -/
-def ErrIn (c : HCtx) (r8 r4 : Reg64) (tag : Nat) (eb : List Region) (m : MachineData) : Prop :=
-  ErrStored c tag eb m ∧ WordAt m.dmem (c.R + 192#64) 8 (reg m r8).toNat ∧
-    WordAt m.dmem (c.R + 200#64) 4 ((reg m r4).setWidth 32).toNat
+/-- **The error at `192(%rsp)`**, its fault's tag `tag`, its first 8 bytes also in `ra` and the
+next 4 in `rb`'s low half, as the error exits read them. -/
+def ErrIn (c : HCtx) (ra rb : Reg64) (tag : Nat) (eb : List Region) (m : MachineData) : Prop :=
+  ErrStored c tag eb m ∧ WordAt m.dmem (c.R + 192#64) 8 (reg m ra).toNat ∧
+    WordAt m.dmem (c.R + 200#64) 4 ((reg m rb).setWidth 32).toNat
 
 /-- **`CellAddress`'s contract**, its code placed at `k`: from the entry (directive 803), the
 next hint with `put(fp + ptr, g^(fp + cell))` after `growPow`, an error exit with `OutOfMemory`,

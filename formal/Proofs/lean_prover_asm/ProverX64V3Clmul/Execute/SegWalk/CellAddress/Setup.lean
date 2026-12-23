@@ -143,7 +143,7 @@ theorem entry_wf (H : HandlerPre c) {g : Nat → BitVec 64} (hg : Gh c ptr cell 
   have A12 := (apart_shrink (H.hint.seg (c.sa, segBytes) List.mem_cons_self) (n' := hintRead)
     (by decide)).symm
   have A13 := (List.pairwise_cons.1 H.on.held.disj.2).1 (c.ga, gpowBytes) List.mem_cons_self
-  have A14 := (H.on.held.lookups spillLabel hl (c.sa, segBytes) List.mem_cons_self).symm
+  have A14 := ((H.on.held.consts (c.sa, segBytes) List.mem_cons_self).1 spillLabel hl).symm
   refine Env.wf_of_ro (by rw [hreg]; exact entry_regions_ok H) ?_
   intro r r' b b' n n' hr hne h1 h2
   rw [hreg] at h1 h2
@@ -289,11 +289,11 @@ theorem entry_at (H : HandlerPre c) (hh : HintAt c.m0.dmem c.q ptr cell) :
     interval_cases r <;>
       simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq,
         Prod.mk.injEq] at hr' <;> obtain ⟨rfl, rfl⟩ := hr'
-    · exact out_frame H
-    · exact out_seg H
+    · exact out_frame H.toHFrame
+    · exact out_seg H.toHFrame
     · exact fun i hi ↦ out_hint H i (by simp only [hintBytes, hintRead] at *; omega)
-    · exact out_ga H
-    · exact out_lookup H
+    · exact out_ga H.toHFrame
+    · exact out_lookup H.toHFrame
   born r hr := by cases hr
   p := ⟨gE_gh H, rfl, H.on.df⟩
 

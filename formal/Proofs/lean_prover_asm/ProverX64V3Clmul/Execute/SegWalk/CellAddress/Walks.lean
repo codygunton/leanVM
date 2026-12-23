@@ -7,8 +7,6 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.Call2
 public meta import Elf.X64.Sym.Cfg.Call2
-public import ProverAsm.Heavy
-public meta import ProverAsm.Heavy
 public import ProverX64V3Clmul.Field.Inv.Ops
 public meta import ProverX64V3Clmul.Field.Inv.Ops
 
@@ -102,6 +100,8 @@ def climSeg : List (Nat × Nat × Nat) := [(1, 0, 272)]
 /-- The event and the events' length. -/
 def limEvent : List (Nat × Nat × Nat) := [(5, 0, 32), (1, 16, 24)]
 
+end
+
 /-! ## The edges
 
 A range of a born region (the slot, the event) is the callees' outer memory, not a dirty range of
@@ -117,36 +117,36 @@ end
 public section
 
 theorem ok_entryPw : edgeOk2 σOne entry pw 5 wEntry.S0 limAbandon = true ∧
-    (entry.dirty ++ limAbandon).all (covered σOne [] entry pw) = true := by heavy_decide
+    (entry.dirty ++ limAbandon).all (covered σOne [] entry pw) = true := by decide +kernel
 
 theorem ok_entryCov : edgeOk2 σCov entry cov 5 wEntry.S1 limAbandon = true ∧
-    (entry.dirty ++ limAbandon).all (covered σCov [] entry cov) = true := by heavy_decide
+    (entry.dirty ++ limAbandon).all (covered σCov [] entry cov) = true := by decide +kernel
 
 theorem ok_entryErr : callOk2 [] [] resErr entry afterErr 5 wEntry.S2 limErr climErr [] = true ∧
     writesWithin wEntry.S2 limErr = true ∧
     (entry.dirty ++ limErr ++ climErr).all (covered [] (exOf [] resErr) entry afterErr) = true ∧
     wEntry.S2.reg .rsp = some (.ptr 0 0) ∧ wEntry.S2.reg .rdi = some (.ptr 0 200) ∧
     wEntry.S2.reg .rcx = some (.ptr 0 536) ∧ wEntry.S2.reg .rsi = some (.var 31) ∧
-    wEntry.S2.reg .rdx = some (.un (.bytes 0 4) .W64 (.var 32)) := by heavy_decide
+    wEntry.S2.reg .rdx = some (.un (.bytes 0 4) .W64 (.var 32)) := by decide +kernel
 
 theorem ok_errExit : edgeOk2 [] afterErr exitErr 5 wAfterErr.S0 [] = true ∧
-    afterErr.dirty.all (covered [] [] afterErr exitErr) = true := by heavy_decide
+    afterErr.dirty.all (covered [] [] afterErr exitErr) = true := by decide +kernel
 
 theorem ok_covPw : edgeOk2 (σPow wCov.S0) cov pw 5 wCov.S0 [] = true ∧
-    cov.dirty.all (covered (σPow wCov.S0) [] cov pw) = true := by heavy_decide
+    cov.dirty.all (covered (σPow wCov.S0) [] cov pw) = true := by decide +kernel
 
 theorem ok_pwOver :
     callOk2 (σOver wPw.S0) [(.rax, 27)] [] pw slot 5 wPw.S0 (limPut ++ limRet) climSeg [] = true ∧
     writesWithin wPw.S0 (limPut ++ limRet) = true ∧
     (pw.dirty ++ (limPut ++ limRet) ++ climSeg).all
       (covered (σOver wPw.S0) (exOf [(.rax, 27)] []) pw slot) = true ∧
-    wPw.S0.reg .rsp = some (.ptr 0 0) ∧ wPw.S0.reg .rdi = some (.ptr 1 0) := by heavy_decide
+    wPw.S0.reg .rsp = some (.ptr 0 0) ∧ wPw.S0.reg .rdi = some (.ptr 1 0) := by decide +kernel
 
 theorem ok_pwPage2 : edgeOk2 (σPage wPw.S2) pw page 5 wPw.S2 limPut = true ∧
-    (pw.dirty ++ limPut).all (covered (σPage wPw.S2) [] pw page) = true := by heavy_decide
+    (pw.dirty ++ limPut).all (covered (σPage wPw.S2) [] pw page) = true := by decide +kernel
 
 theorem ok_pwPage4 : edgeOk2 (σPage wPw.S4) pw page 5 wPw.S4 limPut = true ∧
-    (pw.dirty ++ limPut).all (covered (σPage wPw.S4) [] pw page) = true := by heavy_decide
+    (pw.dirty ++ limPut).all (covered (σPage wPw.S4) [] pw page) = true := by decide +kernel
 
 theorem ok_pwErr :
     callOk2 [] [] resErr pw afterErr2 5 wPw.S5 limErr climErr [] = true ∧
@@ -154,27 +154,27 @@ theorem ok_pwErr :
     (pw.dirty ++ limErr ++ climErr).all (covered [] (exOf [] resErr) pw afterErr2) = true ∧
     wPw.S5.reg .rsp = some (.ptr 0 0) ∧ wPw.S5.reg .rdi = some (.ptr 0 200) ∧
     wPw.S5.reg .rcx = some (.ptr 0 536) ∧ wPw.S5.reg .rsi = some (.var 31) ∧
-    wPw.S5.reg .rdx = some (.un (.bytes 0 4) .W64 (.var 32)) := by heavy_decide
+    wPw.S5.reg .rdx = some (.un (.bytes 0 4) .W64 (.var 32)) := by decide +kernel
 
 theorem ok_errExit2 : edgeOk2 [] afterErr2 exitErr2 5 wAfterErr2.S0 [] = true ∧
-    afterErr2.dirty.all (covered [] [] afterErr2 exitErr2) = true := by heavy_decide
+    afterErr2.dirty.all (covered [] [] afterErr2 exitErr2) = true := by decide +kernel
 
 theorem ok_pageSlot : edgeOk2 (σSlot wPage.S0) page slot 5 wPage.S0 [] = true ∧
-    page.dirty.all (covered (σSlot wPage.S0) [] page slot) = true := by heavy_decide
+    page.dirty.all (covered (σSlot wPage.S0) [] page slot) = true := by decide +kernel
 
 /-- The slot written with another word, or with nonzero high limbs: the segment gives up. -/
 theorem ok_slotConflict : ∀ S ∈ [wSlot.S0, wSlot.S1, wSlot.S2],
     edgeOk2 [] slot exitNext 5 S limAbandon = true ∧
     (offBorn (slot.dirty ++ limAbandon)).all (covered [] [] slot exitNext) = true := by
-  heavy_decide
+  decide +kernel
 
 /-- The slot written with the same word: its high limbs rewritten as they were. -/
 theorem ok_slotSame : edgeOk2 [] slot exitNext 5 wSlot.S3 limSame = true ∧
-    (offBorn (slot.dirty ++ limSame)).all (covered [] [] slot exitNext) = true := by heavy_decide
+    (offBorn (slot.dirty ++ limSame)).all (covered [] [] slot exitNext) = true := by decide +kernel
 
 /-- An own cell not written before, not linked: the store, to the next hint. -/
 theorem ok_slotStore : edgeOk2 [] slot exitNext 5 wSlot.S4 limStore = true ∧
-    (offBorn (slot.dirty ++ limStore)).all (covered [] [] slot exitNext) = true := by heavy_decide
+    (offBorn (slot.dirty ++ limStore)).all (covered [] [] slot exitNext) = true := by decide +kernel
 
 /-- An own cell linked: the store, then `spread(self, p, &v)`. -/
 theorem ok_slotSpread :
@@ -183,12 +183,12 @@ theorem ok_slotSpread :
     (offBorn (slot.dirty ++ (limStore ++ limRet) ++ climSeg)).all
       (covered [] [] slot afterSpread) = true ∧
     wSlot.S5.reg .rsp = some (.ptr 0 0) ∧ wSlot.S5.reg .rdi = some (.ptr 1 0) ∧
-    wSlot.S5.reg .rdx = some (.ptr 0 200) := by heavy_decide
+    wSlot.S5.reg .rdx = some (.ptr 0 200) := by decide +kernel
 
 /-- Another segment's cell: the store, then the event's push into the `Vec`'s room. -/
 theorem ok_slotPush : edgeOk2 (σPush wSlot.S6) slot push 5 wSlot.S6 limStore = true ∧
     (offBorn (slot.dirty ++ limStore)).all (covered (σPush wSlot.S6) [] slot push) = true := by
-  heavy_decide
+  decide +kernel
 
 /-- Another segment's cell, the events' `Vec` full: the store, then `grow_one`. -/
 theorem ok_slotGrow :
@@ -196,10 +196,10 @@ theorem ok_slotGrow :
     writesWithin wSlot.S7 (limStore ++ limRet) = true ∧
     (offBorn (slot.dirty ++ (limStore ++ limRet) ++ climSeg)).all
       (covered (σPush wSlot.S7) [] slot push) = true ∧
-    wSlot.S7.reg .rsp = some (.ptr 0 0) ∧ wSlot.S7.reg .rdi = some (.ptr 1 0) := by heavy_decide
+    wSlot.S7.reg .rsp = some (.ptr 0 0) ∧ wSlot.S7.reg .rdi = some (.ptr 1 0) := by decide +kernel
 
 theorem ok_pushNext : edgeOk2 [] push exitNext 5 wPush.S0 limEvent = true ∧
-    (offBorn (push.dirty ++ limEvent)).all (covered [] [] push exitNext) = true := by heavy_decide
+    (offBorn (push.dirty ++ limEvent)).all (covered [] [] push exitNext) = true := by decide +kernel
 
 theorem ok_pushSpread :
     callOk2 [] [] [] push afterSpread 5 wPush.S1 (limEvent ++ limRet) climSeg [] = true ∧
@@ -207,10 +207,10 @@ theorem ok_pushSpread :
     (offBorn (push.dirty ++ (limEvent ++ limRet) ++ climSeg)).all
       (covered [] [] push afterSpread) = true ∧
     wPush.S1.reg .rsp = some (.ptr 0 0) ∧ wPush.S1.reg .rdi = some (.ptr 1 0) ∧
-    wPush.S1.reg .rdx = some (.ptr 0 200) := by heavy_decide
+    wPush.S1.reg .rdx = some (.ptr 0 200) := by decide +kernel
 
 theorem ok_spreadNext : edgeOk2 [] afterSpread exitNext 5 wAfterSpread.S0 [] = true ∧
-    afterSpread.dirty.all (covered [] [] afterSpread exitNext) = true := by heavy_decide
+    afterSpread.dirty.all (covered [] [] afterSpread exitNext) = true := by decide +kernel
 
 end
 

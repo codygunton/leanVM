@@ -7,8 +7,6 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.Call2
 public meta import Elf.X64.Sym.Cfg.Call2
-public import ProverAsm.Heavy
-public meta import ProverAsm.Heavy
 public import ProverX64V3Clmul.Field.Inv.Ops
 public meta import ProverX64V3Clmul.Field.Inv.Ops
 
@@ -118,22 +116,22 @@ theorem ok_entryErr2 : callOk2 [] [] resErr entry afterErr2 4 wEntry.S0 limErr2 
     (entry.dirty ++ limErr2 ++ climErr).all (covered [] (exOf [] resErr) entry afterErr2) = true ∧
     wEntry.S0.reg .rsp = some (.ptr 0 0) ∧ wEntry.S0.reg .rdi = some (.ptr 0 200) ∧
     wEntry.S0.reg .rcx = some (.ptr 0 536) ∧ wEntry.S0.reg .rsi = some (.var 38) ∧
-    wEntry.S0.reg .rdx = some (.un (.bytes 0 4) .W64 (.var 39)) := by heavy_decide
+    wEntry.S0.reg .rdx = some (.un (.bytes 0 4) .W64 (.var 39)) := by decide +kernel
 
 theorem ok_entryJ1a : edgeOk2 [] entry join1 4 wEntry.S1 limJ1a = true ∧
-    (entry.dirty ++ limJ1a).all (covered [] [] entry join1) = true := by heavy_decide
+    (entry.dirty ++ limJ1a).all (covered [] [] entry join1) = true := by decide +kernel
 
 theorem ok_entryJ1b : edgeOk2 [] entry join1 4 wEntry.S2 limJ1b = true ∧
-    (entry.dirty ++ limJ1b).all (covered [] [] entry join1) = true := by heavy_decide
+    (entry.dirty ++ limJ1b).all (covered [] [] entry join1) = true := by decide +kernel
 
 theorem ok_entryCov1 : edgeOk2 σCov entry cov1 4 wEntry.S3 limFlag = true ∧
-    (entry.dirty ++ limFlag).all (covered σCov [] entry cov1) = true := by heavy_decide
+    (entry.dirty ++ limFlag).all (covered σCov [] entry cov1) = true := by decide +kernel
 
 theorem ok_entryErr1 : callOk2 [] [] resErr entry afterErr1 4 wEntry.S4 limErr1 climErr [] = true ∧
     (entry.dirty ++ limErr1 ++ climErr).all (covered [] (exOf [] resErr) entry afterErr1) = true ∧
     wEntry.S4.reg .rsp = some (.ptr 0 0) ∧ wEntry.S4.reg .rdi = some (.ptr 0 200) ∧
     wEntry.S4.reg .rcx = some (.ptr 0 536) ∧ wEntry.S4.reg .rsi = some (.var 31) ∧
-    wEntry.S4.reg .rdx = some (.un (.bytes 0 4) .W64 (.var 32)) := by heavy_decide
+    wEntry.S4.reg .rdx = some (.un (.bytes 0 4) .W64 (.var 32)) := by decide +kernel
 
 /-! ## `g_note` -/
 
@@ -142,24 +140,24 @@ theorem ok_ins : callOk2 [] [] [] cov1 afterIns 4 wCov1.S0 limRet segClim [] = t
     wCov1.S0.reg .rsp = some (.ptr 0 0) ∧ wCov1.S0.reg .rdi = some (.ptr 1 192) ∧
     wCov1.S0.reg .rdx = some nfS ∧
     wCov1.S0.reg .rsi = some (ProverX64V3Clmul.Field.Inv.mulT (.load 4 0 8) (.load 5 0 8)) := by
-  heavy_decide
+  decide +kernel
 
 theorem ok_insJ1a : edgeOk2 [] afterIns join1 4 wIns.S0 limInsA = true ∧
-    (afterIns.dirty ++ limInsA).all (covered [] [] afterIns join1) = true := by heavy_decide
+    (afterIns.dirty ++ limInsA).all (covered [] [] afterIns join1) = true := by decide +kernel
 
 theorem ok_insJ1b : edgeOk2 [] afterIns join1 4 wIns.S1 limInsB = true ∧
-    (afterIns.dirty ++ limInsB).all (covered [] [] afterIns join1) = true := by heavy_decide
+    (afterIns.dirty ++ limInsB).all (covered [] [] afterIns join1) = true := by decide +kernel
 
 /-! ## `g_pow` -/
 
 theorem ok_join1Join2 : edgeOk2 [(27, .lit 1)] join1 join2 4 wJoin1.S0 limFlag = true ∧
-    (join1.dirty ++ limFlag).all (covered [(27, .lit 1)] [] join1 join2) = true := by heavy_decide
+    (join1.dirty ++ limFlag).all (covered [(27, .lit 1)] [] join1 join2) = true := by decide +kernel
 
 theorem ok_join1Cov2 : edgeOk2 σCov join1 cov2 4 wJoin1.S1 [] = true ∧
-    join1.dirty.all (covered σCov [] join1 cov2) = true := by heavy_decide
+    join1.dirty.all (covered σCov [] join1 cov2) = true := by decide +kernel
 
 theorem ok_cov2Join2 : edgeOk2 σProd cov2 join2 4 wCov2.S0 [] = true ∧
-    cov2.dirty.all (covered σProd [] cov2 join2) = true := by heavy_decide
+    cov2.dirty.all (covered σProd [] cov2 join2) = true := by decide +kernel
 
 /-! ## The cell's place -/
 
@@ -168,20 +166,20 @@ theorem ok_over : callOk2 [(29, bpOf wJoin2.S0)] [(.rax, 26)] [] join2 cell 4 wJ
     (join2.dirty ++ limOver ++ segClim).all
       (covered [(29, bpOf wJoin2.S0)] (exOf [(.rax, 26)] []) join2 cell) = true ∧
     wJoin2.S0.reg .rsp = some (.ptr 0 0) ∧ wJoin2.S0.reg .rdi = some (.ptr 1 0) ∧
-    wJoin2.S0.reg .rsi = some (.un .trunc .W32 cellS) := by heavy_decide
+    wJoin2.S0.reg .rsi = some (.un .trunc .W32 cellS) := by decide +kernel
 
 theorem ok_stop : wJoin2.S1.reg .rsp = some (.ptr 0 0) ∧ wJoin2.S3.reg .rsp = some (.ptr 0 0) := by
-  heavy_decide
+  decide +kernel
 
 theorem ok_pg2 : edgeOk2 (σPg wJoin2.S2) join2 ownPg 4 wJoin2.S2 limWord = true ∧
-    (join2.dirty ++ limWord).all (covered (σPg wJoin2.S2) [] join2 ownPg) = true := by heavy_decide
+    (join2.dirty ++ limWord).all (covered (σPg wJoin2.S2) [] join2 ownPg) = true := by decide +kernel
 
 theorem ok_pg4 : edgeOk2 (σPg wJoin2.S4) join2 ownPg 4 wJoin2.S4 limWord = true ∧
-    (join2.dirty ++ limWord).all (covered (σPg wJoin2.S4) [] join2 ownPg) = true := by heavy_decide
+    (join2.dirty ++ limWord).all (covered (σPg wJoin2.S4) [] join2 ownPg) = true := by decide +kernel
 
 theorem ok_pgCell : edgeOk2 [(26, (wPg.S0.reg .rax).getD (.lit 0))] ownPg cell 4 wPg.S0 [] = true ∧
     ownPg.dirty.all (covered [(26, (wPg.S0.reg .rax).getD (.lit 0))] [] ownPg cell) = true := by
-  heavy_decide
+  decide +kernel
 
 /-! ## `store` -/
 
@@ -189,18 +187,18 @@ theorem ok_cellSpread : callOk2 [] [] [] cell afterSpread 4 wCell.S0 limCellCall
     (baseDirty ++ limRet ++ segClim).all (covered [] [] cell afterSpread) = true ∧
     wCell.S0.reg .rsp = some (.ptr 0 0) ∧ wCell.S0.reg .rdi = some (.ptr 1 0) ∧
     wCell.S0.reg .rsi = some (.un .trunc .W32 cellS) ∧ wCell.S0.reg .rdx = some (.ptr 0 200) := by
-  heavy_decide
+  decide +kernel
 
 theorem ok_cellNext : (∀ S ∈ [wCell.S1, wCell.S4, wCell.S5, wCell.S6, wCell.S7],
       edgeOk2 [] cell exitNext 4 S limCellNext = true) ∧
-    (baseDirty ++ limCellNext').all (covered [] [] cell exitNext) = true := by heavy_decide
+    (baseDirty ++ limCellNext').all (covered [] [] cell exitNext) = true := by decide +kernel
 
 theorem ok_cellEv : edgeOk2 σEv cell ev 4 wCell.S2 limCellCall.tail = true ∧
-    (baseDirty ++ []).all (covered σEv [] cell ev) = true := by heavy_decide
+    (baseDirty ++ []).all (covered σEv [] cell ev) = true := by decide +kernel
 
 theorem ok_cellGrow : callOk2 σGrow [] [] cell afterGrow 4 wCell.S3 limCellCall segClim [] = true ∧
     (baseDirty ++ limRet ++ segClim).all (covered σGrow [] cell afterGrow) = true ∧
-    wCell.S3.reg .rsp = some (.ptr 0 0) ∧ wCell.S3.reg .rdi = some (.ptr 1 0) := by heavy_decide
+    wCell.S3.reg .rsp = some (.ptr 0 0) ∧ wCell.S3.reg .rdi = some (.ptr 1 0) := by decide +kernel
 
 /-! ## The event and the exits -/
 
@@ -208,22 +206,22 @@ theorem ok_evSpread : callOk2 [] [] [] ev afterSpread 4 wEv.S0 limEvCall segClim
     (baseDirty ++ limEvCall' ++ segClim).all (covered [] [] ev afterSpread) = true ∧
     wEv.S0.reg .rsp = some (.ptr 0 0) ∧ wEv.S0.reg .rdi = some (.ptr 1 0) ∧
     wEv.S0.reg .rsi = some (.un .trunc .W32 cellS) ∧ wEv.S0.reg .rdx = some (.ptr 0 200) := by
-  heavy_decide
+  decide +kernel
 
 theorem ok_evNext : edgeOk2 [] ev exitNext 4 wEv.S1 limEvNext = true ∧
-    (baseDirty ++ limEvNext').all (covered [] [] ev exitNext) = true := by heavy_decide
+    (baseDirty ++ limEvNext').all (covered [] [] ev exitNext) = true := by decide +kernel
 
 theorem ok_growEv : edgeOk2 σGrowEv afterGrow ev 4 wGrow.S0 [] = true ∧
-    afterGrow.dirty.all (covered σGrowEv [] afterGrow ev) = true := by heavy_decide
+    afterGrow.dirty.all (covered σGrowEv [] afterGrow ev) = true := by decide +kernel
 
 theorem ok_spreadNext : edgeOk2 [] afterSpread exitNext 4 wSpread.S0 limNext = true ∧
-    (afterSpread.dirty ++ limNext).all (covered [] [] afterSpread exitNext) = true := by heavy_decide
+    (afterSpread.dirty ++ limNext).all (covered [] [] afterSpread exitNext) = true := by decide +kernel
 
 theorem ok_err1Exit : edgeOk2 [] afterErr1 exitErr1 4 wErr1.S0 [] = true ∧
-    afterErr1.dirty.all (covered [] [] afterErr1 exitErr1) = true := by heavy_decide
+    afterErr1.dirty.all (covered [] [] afterErr1 exitErr1) = true := by decide +kernel
 
 theorem ok_err2Exit : edgeOk2 [] afterErr2 exitErr2 4 wErr2.S0 [] = true ∧
-    afterErr2.dirty.all (covered [] [] afterErr2 exitErr2) = true := by heavy_decide
+    afterErr2.dirty.all (covered [] [] afterErr2 exitErr2) = true := by decide +kernel
 
 end
 

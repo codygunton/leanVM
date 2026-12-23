@@ -37,7 +37,7 @@ theorem putRunS_seg (b : Nat) (vs : List E) (s : SegMem GPow) :
   induction l generalizing s with
   | nil => rfl
   | cons p l ih =>
-    simp only [List.forM_cons, List.foldl_cons]
+    simp only [List.foldl_cons]
     exact ih _
 
 /-- **The model's `WitnessStack`** on a segment's machine. -/
@@ -76,21 +76,23 @@ theorem witnessHeap_step (r : Run) (nm : String) (ptr lo len sid : Nat) (s : Seg
   cases cellAt r.fp ptr with
   | error e => rfl
   | ok c =>
-    show (heapBaseS (M := SegMem GPow) c >>= fun h ↦ _) s = _
-    simp only [bind, StateT.bind]
+    simp only [liftM, monadLift, MonadLift.monadLift, StateT.lift, bind, StateT.bind,
+      Except.bind, pure, Except.pure]
     cases heapBaseS (M := SegMem GPow) c s with
     | error e => rfl
     | ok q =>
       obtain ⟨h, s1⟩ := q
+      dsimp only
       cases runAt h lo len with
       | error e => rfl
       | ok b =>
+        dsimp only
         cases popStream r.streams sid len with
         | error e => rfl
         | ok p =>
           obtain ⟨vs, st⟩ := p
-          show (putRunS (M := SegMem GPow) b vs >>= fun _ ↦ pure _) s1 = _
-          simp only [bind, StateT.bind, putRunS_seg]
+          dsimp only
+          rw [putRunS_seg]
           rfl
 
 end
