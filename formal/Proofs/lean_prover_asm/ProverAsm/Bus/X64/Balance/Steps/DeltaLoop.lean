@@ -6,7 +6,7 @@ public import ProverAsm.Bus.X64.Balance.Steps.DeltaPush
 # `prove_balance`'s groups: the delta's loop, its push and its next term
 
 - `e2064_2075`, `e2070_2075`: term `t`'s slot, the `Vec` with room (after `grow_one` at 2070).
-- `e2064_2069`: the `Vec` full, `grow_one` next.
+- `e2064_2069`: the `Vec` full, `grow_one` next; `e2069_2070`: `grow_one` (`grown_stepB`).
 - `e2085_2087`: the count stored.
 - `e2087_2034`: the next term; `e2087_2168`: past the last, the delta done.
 - `e2057_2057`, `e2057_2064`: the index's search's next entry and its end.
@@ -20,6 +20,9 @@ open ProverAsm.Contract.Bus.Balance ProverAsm.Bus.X64 ProverAsm.Bus.X64.Balance 
 open ProverAsm.Contract.Bus.Callees (TermAt TermsAt LeafBlockAt)
 open ProverAsm.Model.Bus.Leaves (LeafBlock Term Source addTerm swapRemove)
 open ProverAsm.Bus.X64.LayoutOf.DyingNext (add_eq)
+open ProverAsm.Contract.Bus.BalanceCallees (TermGrowOneSpec termGrowOneLabel)
+open ProverAsm.Statement.RawVec (GrowOnePreFor GrowOnePostFor)
+open ProverAsm.Statement.TranscriptTier (VecHdr)
 
 @[expose] public section
 
@@ -196,6 +199,90 @@ theorem e2064_2069 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
       (fun x hx => (hs'.2.2.1.2 x hx).2.1.2.1) hk,
     by rw [g31, hkp 17 (by decide)],
     by rw [hkp 1034 (by decide), hkp 34 (by decide)]; exact heq.symm⟩
+
+omit [Host] in
+/-- **The delta's block** of capacity `c` and buffer `tp`: the `Vec`'s, none for capacity 0. -/
+theorem deltaT_block {Ld : List (BitVec 64 × Nat)} {d : DataMem} {tp c : BitVec 64} {ts : Array Term}
+    (h : DeltaT Ld d tp c.toNat ts) : Ld = VecHdr.block ⟨c, tp⟩ 48 := by
+  obtain ⟨-, -, ⟨h0, rfl, -⟩ | ⟨hpos, rfl, -⟩, -⟩ := h
+  · have hc : c = 0 := BitVec.eq_of_toNat_eq h0
+    subst hc
+    simp [VecHdr.block]
+  · rw [block_pos fun hc => by subst hc; exact Nat.lt_irrefl 0 hpos]
+
+/-- **`grow_one(&vec.buf)`** (2069 to 2070), the delta's `Vec` full, of capacity 0 (the buffer dangling) or a block:
+after it, room for term `t` (`grown_stepB`), or a stop. -/
+theorem e2069_2070 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz ≤ S)
+    (hgrow : TermGrowOneSpec rt Sr) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c2069 (BaseB rt S σ0 m0 a c2069 Q2069) g st)
+    {lf : Leaf} (hok : leafOk c2069 l2069_2070 lf = true) {st1 : MachineState}
+    (hl : lf.Holds (c2069.envAt k g st.data) k st1) (hstop : lf.stop = .call termGrowOneLabel 2070) :
+    Eventually (step1 Host.exe) (fun st2 => (∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c2070
+      (BaseB rt S σ0 m0 a c2070 Q2070) g' st2) ∨ AtStop st2) st1 := by
+  have hσ := leafOk_call_sigma rfl hok
+  obtain ⟨-, -, -, -, -, -, -, h31, -⟩ := hA.p
+  have hrdi : reg st1.data .rdi = g 17 + BitVec.ofNat 64 280 :=
+    (hl.1.regs .rdi _ (leafOk_call_arg hok List.mem_cons_self)).trans h31
+  refine grown_stepB (sz := 48) (align := 8) (Pre := fun σ hd => GrowOnePreFor 48 rt Sr σ hd)
+    (Post := fun σ hd => GrowOnePostFor 48 8 rt Sr σ hd) h hSr hgrow hA (List.append_nil _).symm rfl (by decide)
+    (by decide) hok hl hstop rfl rfl rfl rfl rfl rfl (List.append_nil _).symm (List.append_nil _).symm rfl
+    (fun σ L hq => ?_) hrdi (fun σ hdf hrt hraw h63 hbl hdis hno hgot => ⟨hdf, hrt, hraw, h63, hbl, hdis, hno, hgot⟩)
+    (fun σ d2 hq => GrownPost.mono (fun c (hc : c = max (2 * (g 1034).toNat) 4) => by
+      rw [hc]
+      rcases Nat.lt_or_ge (g 1034).toNat 4 with h4 | h4
+      · exact Nat.lt_of_lt_of_le h4 (Nat.le_max_right _ _)
+      · exact Nat.lt_of_lt_of_le (by omega) (Nat.le_max_left _ _)) hq) ?_
+  · obtain ⟨⟨w, i, Ln, ns, p, ks, cap, xs, bs, tq, Ld, Lf, L1, j, t, hL, -, hV, -⟩, -⟩ := hq
+    exact ⟨Lf ++ L1, by rw [hL, ← deltaT_block hV.1, List.append_assoc]⟩
+  intro st2 σ σ' L L0 h' hq hLe hs2 hkeep hkB hroom hcap' hby hmap hnwL hnwN hal g1034 g1035
+  obtain ⟨⟨w, i, Ln, ns, p, ks, cap, xs, bs, tq, Ld, Lf, L1, j, t, hL, hC, hV, hcf, hsw, hpa, hpn, hnew⟩, -, h34⟩ := hq
+  have hLd := deltaT_block hV.1
+  have hL0 : L0 = Lf ++ L1 := by
+    rw [hL, ← hLd, List.append_assoc] at hLe
+    exact (List.append_cancel_left hLe).symm
+  subst hL0
+  simp only [CallB.ghosts] at g1034 g1035 ⊢
+  rw [hσ] at g1034 g1035 ⊢
+  set g' := gC [(31, .var 32), (32, .var 33), (33, .var 34), (34, .var 35), (35, .var 36)] []
+    [(0, 280, 1034), (0, 288, 1035)] (c2069.envAt k g st.data) st2.data with hg'
+  -- the ghosts: `σ` moves 32 to 36 down by one, the call sets 1034 and 1035, the others kept
+  have gs : g' 31 = g 32 ∧ g' 32 = g 33 ∧ g' 33 = g 34 ∧ g' 34 = g 35 ∧ g' 35 = g 36 := ⟨rfl, rfl, rfl, rfl, rfl⟩
+  have hkp : ∀ q ∈ deltaCG ++ [1036, 1002, 1004, 1008], g' q = g q := fun q hq => by
+    have hne : 35 < q ∧ q ≠ 1034 ∧ q ≠ 1035 := by
+      simp only [deltaCG, winCG, gsG', gctxG, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hq
+      omega
+    have hnone : ([(0, 280, 1034), (0, 288, 1035)] : List (Nat × Nat × Nat)).find? (fun x => x.2.2 == q) = none := by
+      simp only [List.find?, beq_false_of_ne (Ne.symm hne.2.1), beq_false_of_ne (Ne.symm hne.2.2)]
+    rw [hg']
+    unfold gC
+    rw [hnone]
+    refine sv_eval_of (fun x hx => ?_) _
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+    rcases hx with rfl | rfl | rfl | rfl | rfl <;> dsimp only <;> omega
+  -- the old terms moved to the new block
+  have hsz : (g 1034).toNat = (dts bs j t).size := by
+    have := hV.1.1
+    have := (g 1034).isLt
+    rw [h34, hpn, toNat_ofNat_lt (by omega)]
+  have hD1 := hV.1.keep (fun x hx => hnwL x (by rw [hL]; simp [hx]))
+    fun q hq => hkB q (by rw [hL]; exact InBlk.of_append_left (InBlk.of_append_left hq))
+  have hmov : Moved st1.data.dmem (g 1035) st2.data.dmem h'.ptr (48 * (dts bs j t).size) := by
+    rw [← hsz]
+    exact moved_of_bytes hby hmap
+  have hmem : (h'.ptr, 48 * h'.cap.toNat) ∈ σ'.live := (hs2.2.2.1.2 _ List.mem_cons_self).2.2
+  have hptr0 : h'.ptr ≠ 0 := (hs2.1.2.1.1.2.2 _ hmem).2.2.1
+  have hnwf : ∀ x ∈ Lf, NoWrap x.1 x.2 := fun x hx => (hs2.2.2.1.2 x (by simp [hx])).2.1.2.1
+  have hcap64 := h'.cap.isLt
+  refine ⟨⟨w, i, Ln, ns, p, ks, cap, xs, bs, tq, [(h'.ptr, 48 * h'.cap.toNat)], Lf, L1, j, t, rfl,
+    hC.keep (fun q hq => hkp q (List.mem_append_left _ hq)) hnwf
+      (fun q hq => hkeep q (InBlk.of_append_right hq)) (fun q hq => hkeep q (InBlk.of_append_left hq)),
+    ⟨?_, (hkp 1036 (by simp)).trans hV.2⟩, hcf.keep fun q hq => hkp q (List.mem_append_right _ (by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hq ⊢
+      omega)), by rw [gs.2.1, gs.2.2.2.2, gs.1]; exact hsw, gs.2.2.2.1.trans hpa, gs.2.2.1.trans hpn, hnew⟩, ?_⟩
+  · rw [g1035, g1034, toNat_ofNat_lt hcap64]
+    exact ⟨by omega, by omega, .inr ⟨by omega, rfl, hptr0, hal⟩, termbuf_move hD1.2.2.2 hmov⟩
+  · rw [gs.2.2.1, g1034, hpn, toNat_ofNat_lt hcap64, toNat_ofNat_lt (by have := hV.1.1; omega)]
+    omega
 
 /-- **The count stored** (2085 to 2087). -/
 theorem e2085_2087 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
