@@ -902,10 +902,13 @@ theorem grind_pre_of {e : UInt64} (he : e.toNat ≤ 1) :
       exact not_inRegions_of _ hin _ (by decide +kernel) hv,
     fun r hr ↦ by
       rw [List.mem_singleton.mp hr]
-      refine ⟨?_, fun i hi ↦ ⟨fun h ↦ h, vtable_off_pool he i hi, fun _ hb ↦ absurd hb List.not_mem_nil⟩⟩
-      show Mapped _ (addrOf grindVtableLabel) (vtableCall + 8)
-      rw [vtable_eq]
-      exact vtMapped,
+      refine ⟨?_, ?_, fun i hi ↦ ⟨fun h ↦ h, vtable_off_pool he i hi, fun _ hb ↦ absurd hb List.not_mem_nil⟩⟩
+      · show Mapped _ (addrOf grindVtableLabel) (vtableCall + 8)
+        rw [vtable_eq]
+        exact vtMapped
+      · show GotApart (addrOf grindVtableLabel) (vtableCall + 8)
+        rw [vtable_eq]
+        exact gotApart_below (by decide),
     fun q hq ↦ ⟨fun hf ↦ ?_, fun h ↦ h⟩⟩
   rw [hforb] at hf
   have hf := inRegions_scW (by omega) hf

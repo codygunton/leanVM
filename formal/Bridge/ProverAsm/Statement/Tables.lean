@@ -133,14 +133,16 @@ end
 
 /-- **Read-only data no call can write**: each region of `rs` (the tables a contract reads,
 `GLOBAL_PANIC_COUNT`, the round constants) is data memory of `d` (`Mapped`: the loader maps `.rodata`,
-`.data.rel.ro` and the statics' sections, which the ELF's `PT_LOAD` segments give, a trusted fact), and no byte of
-it is the runtime's, the memory of the pool at `pool` with `T` workers at `wp`, which the allocator's calls
+`.data.rel.ro` and the statics' sections, which the ELF's `PT_LOAD` segments give, a trusted fact), no byte of it
+is a GOT slot (`GotApart`: these sections and `.got` are distinct sections of the ELF), and no byte of it is the
+runtime's, the memory of the pool at `pool` with `T` workers at `wp`, which the allocator's calls
 (`RtPost`) and a dispatch (`DispatchMem`) may write, or in a heap block live at `σ`, which the code it was handed
 to may write. The last holds of every state the program reaches: the allocator hands out only bytes that were the
 runtime's or unmapped (`Handed`, `RtStep`), and from load time on these sections are mapped and none of the
 runtime's. -/
-def RodataSafe (σ : RtState) (pool wp : BitVec 64) (T : Nat) (d : DataMem) (rs : List (BitVec 64 × Nat)) : Prop :=
-  ∀ r ∈ rs, Mapped d r.1 r.2 ∧
+def RodataSafe [Kraken.Labels] (σ : RtState) (pool wp : BitVec 64) (T : Nat) (d : DataMem)
+    (rs : List (BitVec 64 × Nat)) : Prop :=
+  ∀ r ∈ rs, Mapped d r.1 r.2 ∧ GotApart r.1 r.2 ∧
     ∀ i < r.2, ¬ σ.own (r.1 + BitVec.ofNat 64 i) ∧ ¬ PoolMem pool wp T d (r.1 + BitVec.ofNat 64 i) ∧
       ∀ b ∈ σ.live, ¬ InRange b.1 b.2 (r.1 + BitVec.ofNat 64 i)
 
