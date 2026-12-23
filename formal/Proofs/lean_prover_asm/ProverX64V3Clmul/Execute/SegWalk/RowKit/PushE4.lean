@@ -109,7 +109,7 @@ theorem hdr_row (P : r.Loc) (hTr : r.T = T) (W : DWR T) {st' : MachineState}
   set E := (hdrCut r.T).envAt k g st.data with hE
   have hchk := W.ok
   simp only [rowChecks, List.all_cons, List.all_nil, id_eq, Bool.and_true,
-    Bool.and_eq_true, beq_iff_eq] at hchk
+    Bool.and_eq_true] at hchk
   obtain ⟨⟨hok, hcov⟩, -⟩ := hchk
   obtain ⟨hk', hso⟩ := RC.leaf_same hA hm hok
   have hsame : ∀ a, st'.data.dmem.get? a = st.data.dmem.get? a :=
@@ -196,7 +196,7 @@ theorem row_end (P : r.Loc) (hTr : r.T = T) (W : DWR T)
   have h4 : E.regions[4]? = some (g 35, rowBytes r.t) := by rw [hreg, ← hrb]; rfl
   have hchk := W.ok
   simp only [rowChecks, List.all_cons, List.all_nil, id_eq, Bool.and_true,
-    Bool.and_eq_true, beq_iff_eq] at hchk
+    Bool.and_eq_true] at hchk
   obtain ⟨-, hok, hcov⟩ := hchk
   obtain ⟨hk', hso⟩ := RC.leaf_same hA hm hok
   obtain ⟨hk, hcap, hlen, -⟩ := last_chunk pre

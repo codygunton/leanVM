@@ -116,7 +116,7 @@ theorem tA_in (P : r.Loc) {T : DT} (hTr : r.T = T) {j n : Nat} (hjn : j + n ≤ 
 /-- **A drain's end's leaf's write ranges**: `nbump` at `265` of the segment, and frame bytes below
 the rows' area (the row's index at `48(%rsp)`, a callee's return slot, the bytes a table stages for
 its row). -/
-def DrainedLim (lim : List (Nat × Nat × Nat)) : Prop :=
+@[expose] def DrainedLim (lim : List (Nat × Nat × Nat)) : Prop :=
   ∀ q ∈ lim, q = (1, 265, 266) ∨ (q.1 = 0 ∧ q.2.1 ≤ q.2.2 ∧ q.2.2 ≤ 1160)
 
 omit [Host] in

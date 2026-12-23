@@ -93,7 +93,7 @@ theorem row_end (hp : Placed code k) (hC : RowKit.Callees jumpT c.rt c.S) {r : R
   subst hc
   have P' : (dc r).Pre := P
   have hA : (dc r).At k (tagCut jumpT) ((dc r).qTag k) (r.gE fun _ ↦ 0) ⟨r.m, Host.addrOf (k + 4868)⟩ :=
-    RC.entry_at P (D := jumpT.dirty) (i := jumpT.tag) (regs := []) (ws := []) (fun _ ↦ 0)
+    RC.entry_at P.toLoc (D := jumpT.dirty) (i := jumpT.tag) (regs := []) (ws := []) (fun _ ↦ 0)
       (fun _ h ↦ by cases h) (fun _ h ↦ by cases h)
       ⟨⟨r.σ, r.h, r.tb, P.seg, trivial⟩,
         (RC.loads (k := k) (B := tagCut jumpT) (more := []) rfl (RC.gE_gh P _) P.on.held).plen⟩

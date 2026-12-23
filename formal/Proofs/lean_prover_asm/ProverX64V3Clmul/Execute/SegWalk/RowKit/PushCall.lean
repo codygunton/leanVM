@@ -169,10 +169,10 @@ theorem malloc (P : r.Loc) (hb : r.BaseOk b) (H : r.Push b σc nb dc)
 bytes the `RawVec`): its block swapped for `h'`'s. -/
 theorem grow (P : r.Loc) (hb : r.BaseOk b) {rest : List Region}
     (H : r.Push b σc (r.xT.outer.block 24 ++ rest) dc) (hr : rspOf dc = r.c.R - 8#64)
-    {h' : VecHdr} {a : BitVec 64} (ha : ∀ q, InRange a 16 q → InRange r.tA 32 q)
-    (hrt : RtPost r.c.rt r.c.S σc σ' (fun q ↦ InRange a 16 q ∨ InRegions (r.xT.outer.block 24) q)
+    {h' : VecHdr} {a : BitVec 64} {n : Nat} (ha : ∀ q, InRange a n q → InRange r.tA 32 q)
+    (hrt : RtPost r.c.rt r.c.S σc σ' (fun q ↦ InRange a n q ∨ InRegions (r.xT.outer.block 24) q)
       dc d')
-    (hno : NotOwned σ' [(a, 16)])
+    (hno : NotOwned σ' [(a, n)])
     (hl : σ'.live = h'.block 24 ++ (r.xT.outer.block 24).foldl List.erase σc.live)
     (hmv : Moved r.c.S σc σ' dc d' (r.xT.outer.block 24) (h'.block 24)) :
     r.Push b σ' (h'.block 24 ++ rest) d' := by

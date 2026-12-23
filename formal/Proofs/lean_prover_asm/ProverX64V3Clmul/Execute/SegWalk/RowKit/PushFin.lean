@@ -239,6 +239,28 @@ theorem finish (P : r.Pre) (hb : r.BaseOk b) {x : RowTable} (H : r.Push b σc (x
             (fun q hq ↦ (RA.live q (mem_ob hq)).2.2) hz (fun q hq ↦ apart_symm (old q (mem_ob hq)))
             (H.blk h).2.1 (H.pos y h) fun p hp ↦ (handed_byte hd hp).1
 
+/-- **The new rows' blocks apart from `TABLE`'s blocks at the piece's entry**, built from `tb0`:
+old ones by `RowsOff`, handed ones as they were the runtime's, unmapped, or table `t`'s. -/
+theorem tableApart (P : r.Loc) (hb : r.BaseOk b) {x : RowTable} (H : r.Push b σc (x.blocks r.t) d)
+    (tb0 : Option GPowHdr) :
+    ∀ y ∈ rowBlocks (Function.update r.c.rs r.t x), ∀ z ∈ tableNew tb0 r.tb,
+      Apart y.1 y.2 z.1 z.2 := by
+  intro y hy z hz
+  obtain ⟨RA, RO⟩ := hb.rows P
+  obtain ⟨-, x', hx', hzx⟩ := mem_tableNew hz
+  have hx1 : b.tb1 = some x' := hb.seg.step.table (by rw [hx']; rfl) ▸ hx'
+  have hz1 : z ∈ b.h1.blocks ++ tableNew none b.tb1 :=
+    List.mem_append_right _ (by rw [hx1]; exact hzx)
+  have old : ∀ y ∈ rowBlocks r.c.rs, Apart y.1 y.2 z.1 z.2 := fun y hy ↦
+    (RO.table y hy).2 x' hx1 z hzx
+  rcases mem_rb'.1 hy with h | h
+  · exact old y (oth_rows h)
+  · rcases H.handed y h with h' | hd
+    · exact old y (mem_ob h')
+    · exact (hb.on P).held.apart_fresh (hb.on P).rt.2.2.1
+        (fun q hq ↦ (RA.live q (mem_ob hq)).2.2) hz1 (fun q hq ↦ apart_symm (old q (mem_ob hq)))
+        (H.blk h).2.1 (H.pos y h) fun p hp ↦ (handed_byte hd hp).1
+
 /-- **The push's end from the piece's entry**: the rows' tables (`rows`), and the `OpStep` from the
 piece's entry `r.m` (its runtime, tables and machine), writing the callees' stack and the frame. A
 handler that reached the piece by its own steps (`KECCAK`'s `keccak_steps` push) composes it with

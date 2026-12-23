@@ -149,17 +149,20 @@ theorem end_facts {T : DT} (P : r.Pre) {g : Nat → BitVec 64} {st : MachineStat
   exact ⟨b, σc, x, hb, RA, OS⟩
 
 /-- **The row's end from the piece's entry**: the rows' tables in place for `sR`, table `t`
-replaced by the pushed one, and the `OpStep` from the piece's entry (`Push.finishL`). -/
+replaced by the pushed one, the `OpStep` from the piece's entry (`Push.finishL`), and the new rows'
+blocks apart from `TABLE`'s blocks there (`Push.tableApart`). -/
 theorem end_factsL {T : DT} (P : r.Loc) {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At k (endCut T) r.qEnd g st) :
     ∃ b σc x, r.BaseOk b ∧ RowsAt σc st.data.dmem r.c.R r.sR.seg (Function.update r.c.rs r.t x) ∧
       OpStep r.c.rt (r.c.S + 8) r.σ r.c.sa r.h r.s r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh r.tb
         (fun p ↦ scratchRet r.m (r.c.S + 8) p ∨ InRange (frameReg r.c.R).1 (frameReg r.c.R).2 p)
         (rowBlocks r.c.rs) σc b.h1 r.sR b.tb1 (rowBlocks (Function.update r.c.rs r.t x)) r.m
-        st.data := by
+        st.data ∧
+      ∀ tb0, ∀ y ∈ rowBlocks (Function.update r.c.rs r.t x), ∀ z ∈ tableNew tb0 r.tb,
+        Apart y.1 y.2 z.1 z.2 := by
   obtain ⟨-, -, b, σc, x, hb, H, hT, hcnt⟩ := hA.p
   obtain ⟨RA, OS⟩ := H.finishL P hb hT hcnt
-  exact ⟨b, σc, x, hb, RA, OS⟩
+  exact ⟨b, σc, x, hb, RA, OS, H.tableApart P hb⟩
 
 end DC
 

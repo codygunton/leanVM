@@ -51,7 +51,7 @@ theorem dirty_fw (P : r.Pre) {g : Nat → BitVec 64} (hg : r.Gh g)
     (hp : InLim (endCut.envAt k g d) endCut.dirty p) : fw r.c p := by
   have HF := P.op.toHFrame
   obtain ⟨h0, h1, -, -, -⟩ := env_gh (k := k) (B := endCut) (more := []) rfl hg (d := d)
-  obtain ⟨h8, e8, htop⟩ := frame_nums P
+  obtain ⟨h8, e8, htop⟩ := frame_nums P.toLoc
   obtain ⟨q, hq, b, sz, hb, hlo, hhi⟩ := hp
   have fwr : ∀ {o n : Nat}, (o, n) ∈ [(24, 24), (48, 8), (64, 16), (96, 8), (112, 1), (144, 32),
       (192, errBytes), (472, 8), (528, 4), (rowsOff 0, 64), (2048, 32)] → 0 < n → o + n ≤ 2800 →
