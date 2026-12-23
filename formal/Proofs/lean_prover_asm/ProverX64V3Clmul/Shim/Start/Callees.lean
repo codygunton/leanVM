@@ -96,13 +96,38 @@ def FromUtf8Spec [Host] (S : Nat) : Prop :=
 
 /-! ## `RandomState::new` -/
 
-/-- **`RandomState::new`'s keys** (`LocalKey<Cell<(u64, u64)>>::with`): any two words in RAX and RDX
-(the thread's keys, drawn once and counted up); the runtime from `σ` to some `σ'`, which writes its
-own memory and the statics memory `SM` (the thread-local `KEYS`, `getrandom`'s statics) and gives
-nothing, its live blocks unchanged; the read-only data `start` reads (`StartStatics`) kept. -/
-def RandomStateSpec [Host] (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop) : Prop :=
+/-- What `RandomState::new`'s keys write besides the runtime's memory and the stack: the thread's
+`KEYS` (24 bytes at `keysCell tb`) and the statics `hashmap_random_keys` writes. -/
+def keysRegions [Kraken.Labels] (tb : BitVec 64) : List (BitVec 64 × Nat) :=
+  (keysCell tb, keysBytes) :: getrandomStatics
+
+/-- **What `RandomState::new`'s keys need of the statics memory `SM`**, on the thread whose block of
+thread-local storage is at `tb`: `KEYS` reached through its `tls_index` (`TlsSlotAt`), the index not
+wrapping and off the call's stack; `KEYS` and `getrandom`'s statics (`keysRegions`) data memory, not
+wrapping, apart from the GOT slots, inside `SM`, off the call's stack and none of the runtime's
+memory; and `StartStatics` kept by any memory that changes only there, in the runtime's memory, on
+the stack or where `m` is not data memory. -/
+def KeysPre [Host] (SM : BitVec 64 → Prop) (tb : BitVec 64) (σ : RtState) (m : MachineData)
+    (S : Nat) : Prop :=
+  let idx := addrOf keysTlsIndexLabel
+  TlsSlotAt m.dmem idx (keysCell tb) keysBytes ∧ NoWrap idx 16 ∧
+    (∀ i < 16, ¬ scratchRet m S (idx + BitVec.ofNat 64 i)) ∧
+    (∀ r ∈ keysRegions tb, Mapped m.dmem r.1 r.2 ∧ NoWrap r.1 r.2 ∧ GotApart r.1 r.2 ∧
+      ∀ i < r.2, SM (r.1 + BitVec.ofNat 64 i) ∧ ¬ scratchRet m S (r.1 + BitVec.ofNat 64 i) ∧
+        ¬ σ.own (r.1 + BitVec.ofNat 64 i)) ∧
+    ∀ σs stk objs, StartStatics σs m.dmem stk objs → ∀ d' : DataMem,
+      (∀ p, ¬ (InRegions (keysRegions tb) p ∨ σ.own p ∨ scratch m S p ∨ (m.dmem.get? p).isNone) →
+        d'.get? p = m.dmem.get? p) →
+      StartStatics σs d' stk objs
+
+/-- **`RandomState::new`'s keys** (`LocalKey<Cell<(u64, u64)>>::with`) on the thread whose block of
+thread-local storage is at `tb`, with `KeysPre`: any two words in RAX and RDX (the thread's keys,
+drawn once and counted up); the runtime from `σ` to some `σ'`, which writes its own memory and the
+statics memory `SM` (the thread-local `KEYS`, `getrandom`'s statics) and gives nothing, its live
+blocks unchanged; the read-only data `start` reads (`StartStatics`) kept. -/
+def RandomStateSpec [Host] (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop) (tb : BitVec 64) : Prop :=
   ∀ σ, Spec (Kraken.label! ProverX64V3Clmul.Isa.RandomRandomState.entryLabel)
-    (fun m ↦ m.df = false ∧ RtPre rt S σ m)
+    (fun m ↦ m.df = false ∧ RtPre rt S σ m ∧ KeysPre SM tb σ m S)
     (fun m m' ↦ m'.df = false ∧ ∃ σ', RtPost rt S σ σ' SM m m' ∧ NoGift σ σ' m ∧
       σ'.live = σ.live ∧ ∀ σs stk objs, StartStatics σs m.dmem stk objs →
         StartStatics σs m'.dmem stk objs)
