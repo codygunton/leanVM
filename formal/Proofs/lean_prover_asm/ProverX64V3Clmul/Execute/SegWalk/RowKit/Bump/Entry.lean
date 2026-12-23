@@ -29,13 +29,15 @@ variable [Host] {k : Nat} {r : RC} {c : Nat}
 
 namespace RC
 
-theorem BPre.c_lt (B : r.BPre c) : c < 2 ^ 32 := by
+theorem BLoc.c_lt (B : r.BLoc c) : c < 2 ^ 32 := by
   have := B.lt
   rw [show ProverAsm.Model.Execute.maxCells = 268435456 from rfl] at this
   omega
 
+theorem BPre.c_lt (B : r.BPre c) : c < 2 ^ 32 := B.toBLoc.c_lt
+
 /-- **The page table's slice is not the callees' outer memory.** -/
-theorem not_O_pgt (P : r.Pre) {p : BitVec 64} (hp : InRange r.c.pgt (8 * r.c.n) p) : ¬ r.O p := by
+theorem not_O_pgt (P : r.Loc) {p : BitVec 64} (hp : InRange r.c.pgt (8 * r.c.n) p) : ¬ r.O p := by
   have H := P.on.held
   have hx : (r.c.pgt, 8 * r.c.n) ∈ segRegions r.c.sa r.c.ga r.c.pgt r.c.n r.c.pg r.h r.c.gh
       r.s.mem.g := by simp [segRegions]
@@ -55,7 +57,7 @@ theorem not_O_pgt (P : r.Pre) {p : BitVec 64} (hp : InRange r.c.pgt (8 * r.c.n) 
 
 /-- **A cell of a block of the tables at a cut** (`len` bytes at `o` of the block): `Fresh2` for
 a cut's one new region holding it, born. -/
-theorem fresh2_blockCell (P : r.Pre) {σc : RtState} {hc : SegHdrs} {sc : SegMem GPow}
+theorem fresh2_blockCell (P : r.Loc) {σc : RtState} {hc : SegHdrs} {sc : SegMem GPow}
     {tbc : Option GPowHdr} {d : MachineData} (hS : r.Seg σc hc sc tbc d) {B : Cut2}
     {more : List (Nat × Nat)} {j len : Nat} (hlen : 0 < len)
     (hrs : B.rs = rs0 ++ more ++ [(j, len)]) (h2ro : 2 ∈ B.ro)
@@ -85,7 +87,7 @@ theorem fresh2_blockCell (P : r.Pre) {σc : RtState} {hc : SegHdrs} {sc : SegMem
 
 /-- **`ensure(c)` and a return slot**: memory changed only in the return slot at `R - 8` and in
 `used`'s word, which holds the new `used`: the machine `ensure c`. -/
-theorem held_used (P : r.Pre) {σc : RtState} {hc : SegHdrs} {sc : SegMem GPow}
+theorem held_used (P : r.Loc) {σc : RtState} {hc : SegHdrs} {sc : SegMem GPow}
     {tbc : Option GPowHdr} {d d' : MachineData} (hS : r.Seg σc hc sc tbc d)
     (hk : Kept d.dmem d'.dmem)
     (hw : SameOutside d.dmem d'.dmem fun a ↦ InRange (r.c.R - 8#64) 8 a ∨
@@ -113,7 +115,7 @@ theorem held_used (P : r.Pre) {σc : RtState} {hc : SegHdrs} {sc : SegMem GPow}
   · exact (patch_out h).symm
 
 /-- `used`'s word after a leaf whose writes to the segment's `248` are `usedW`'s. -/
-theorem used_word (B : r.BPre c) {A : Cut2} {g : Nat → BitVec 64} {st : MachineState}
+theorem used_word (B : r.BLoc c) {A : Cut2} {g : Nat → BitVec 64} {st : MachineState}
     {hc : SegHdrs} {S : SState} {d' : MachineData}
     (hm : Match (A.envAt k g st.data) S d')
     (h1 : (A.envAt k g st.data).regions[1]? = some (r.c.sa, 272))
@@ -128,7 +130,7 @@ theorem used_word (B : r.BPre c) {A : Cut2} {g : Nat → BitVec 64} {st : Machin
 
 /-- `used`'s word after a leaf from a cut of `qE c` whose writes to the segment's `248` are
 `usedS`'s. -/
-theorem used_word_at (B : r.BPre c) {A : Cut2} (hrsA : A.rs = rs0 ++ []) {g : Nat → BitVec 64}
+theorem used_word_at (B : r.BLoc c) {A : Cut2} (hrsA : A.rs = rs0 ++ []) {g : Nat → BitVec 64}
     {st : MachineState} (hA : r.At k A (r.qE c) g st) {S : SState} {d' : MachineData}
     (hm : Match (A.envAt k g st.data) S d')
     (hw : ∀ i < 8, findWrite 1 (248 + i) S.mem = some (usedS, i)) :
@@ -139,7 +141,7 @@ theorem used_word_at (B : r.BPre c) {A : Cut2} (hrsA : A.rs = rs0 ++ []) {g : Na
 
 /-- **The entry to the page's cut** (`c` own, its page in range), `used`'s word after the leaf
 `max used (c + 1)` (`ensure`'s, written by the leaf or already there). -/
-theorem entry_page_u (B : r.BPre c) {pidx : Sym} (hpi : PageIdx pidx) {A : Cut2}
+theorem entry_page_u (B : r.BLoc c) {pidx : Sym} (hpi : PageIdx pidx) {A : Cut2}
     (hrsA : A.rs = rs0 ++ []) (hrspA : A.S.reg .rsp = some (.ptr 0 8))
     {D : List (Nat × Nat × Nat)} {ip : Nat} {regs : List (Reg64 × Sym)} {ws : List Write}
     {g : Nat → BitVec 64} {st st' : MachineState} (hA : r.At k A (r.qE c) g st) {S : SState}
@@ -229,7 +231,7 @@ theorem entry_page_u (B : r.BPre c) {pidx : Sym} (hpi : PageIdx pidx) {A : Cut2}
 
 /-- **The entry to the page's cut** (`c` own, its page in range): `ensure`'s `used`, written by
 the leaf (`usedS`). -/
-theorem entry_page (B : r.BPre c) {pidx : Sym} (hpi : PageIdx pidx) {A : Cut2}
+theorem entry_page (B : r.BLoc c) {pidx : Sym} (hpi : PageIdx pidx) {A : Cut2}
     (hrsA : A.rs = rs0 ++ []) (hrspA : A.S.reg .rsp = some (.ptr 0 8))
     {D : List (Nat × Nat × Nat)} {ip : Nat} {regs : List (Reg64 × Sym)} {ws : List Write}
     {g : Nat → BitVec 64} {st st' : MachineState} (hA : r.At k A (r.qE c) g st) {S : SState}
@@ -246,7 +248,7 @@ theorem entry_page (B : r.BPre c) {pidx : Sym} (hpi : PageIdx pidx) {A : Cut2}
 /-- **The entry's call of `Segment::over(self, c)`**, `c` not own, its `u32` argument ESI the low
 32 bits of `x`: to the overlay cell's cut with the overlay cell in its bucket, or a stop entry in
 `over`; `used`'s word after the leaf `max used (c + 1)`. -/
-theorem entry_over_u (B : r.BPre c) (hO : OverSpec r.c.rt r.c.S) {A : Cut2}
+theorem entry_over_u (B : r.BLoc c) (hO : OverSpec r.c.rt r.c.S) {A : Cut2}
     (hrsA : A.rs = rs0 ++ []) (hrspA : A.S.reg .rsp = some (.ptr 0 8))
     {D : List (Nat × Nat × Nat)} {io : Nat}
     {regs : List (Reg64 × Sym)} {ws : List Write} {ret : Nat}
@@ -341,7 +343,7 @@ theorem entry_over_u (B : r.BPre c) (hO : OverSpec r.c.rt r.c.S) {A : Cut2}
 /-- **The entry's call of `Segment::over(self, c)`**, `c` not own, its `u32` argument ESI the low
 32 bits of `x`: to the overlay cell's cut with the overlay cell in its bucket, or a stop entry in
 `over`. -/
-theorem entry_over_of (B : r.BPre c) (hO : OverSpec r.c.rt r.c.S) {A : Cut2}
+theorem entry_over_of (B : r.BLoc c) (hO : OverSpec r.c.rt r.c.S) {A : Cut2}
     (hrsA : A.rs = rs0 ++ []) (hrspA : A.S.reg .rsp = some (.ptr 0 8))
     {D : List (Nat × Nat × Nat)} {io : Nat}
     {regs : List (Reg64 × Sym)} {ws : List Write} {ret : Nat}
@@ -366,7 +368,7 @@ theorem entry_over_of (B : r.BPre c) (hO : OverSpec r.c.rt r.c.S) {A : Cut2}
     (used_word_at B hrsA hA hm hw) hown
 
 /-- **The entry's call of `Segment::over(self, c)`**, `c` not own, ESI ghost 30. -/
-theorem entry_over (B : r.BPre c) (hO : OverSpec r.c.rt r.c.S) {A : Cut2}
+theorem entry_over (B : r.BLoc c) (hO : OverSpec r.c.rt r.c.S) {A : Cut2}
     (hrsA : A.rs = rs0 ++ []) (hrspA : A.S.reg .rsp = some (.ptr 0 8))
     {D : List (Nat × Nat × Nat)} {io : Nat}
     {regs : List (Reg64 × Sym)} {ws : List Write} {ret : Nat}

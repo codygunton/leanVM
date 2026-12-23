@@ -45,7 +45,7 @@ variable [Host] {k : Nat} {r : DC}
 namespace DC
 
 /-- **The chunk and the row's push**: from the drain's end to the row's end, or a stop entry. -/
-theorem push_run {T : DT} (P : r.Pre) (hp : Placed code k) (hTr : r.T = T) (W : DW T)
+theorem push_run {T : DT} (P : r.Loc) (hp : Placed code k) (hTr : r.T = T) (W : DW T)
     (hM : MallocSpec r.c.rt r.c.S) (hG : GrowOneSpecFor T.chunksSym 24 8 r.c.rt r.c.S)
     (hrl : r.nR < 2 ^ 32) {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At k (drainedCut T) r.qDrained g st) :
@@ -102,7 +102,7 @@ theorem push_run {T : DT} (P : r.Pre) (hp : Placed code k) (hTr : r.T = T) (W : 
 
 /-- **The row**: from the drain's start, the pending counts drained into the fixups, then the
 row pushed to table `t`: the row's end with the table after the push (`qEnd`), or a stop entry. -/
-theorem row_run {T : DT} (P : r.Pre) (hp : Placed code k) (hTr : r.T = T) (W : DW T)
+theorem row_run {T : DT} (P : r.Loc) (hp : Placed code k) (hTr : r.T = T) (W : DW T)
     (hC : Callees T r.c.rt r.c.S) (hrl : r.nR < 2 ^ 32) {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At k (tagCut T) (r.qTag k) g st) :
     Eventually (step1 Host.exe)

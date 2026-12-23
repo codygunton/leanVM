@@ -83,13 +83,28 @@ def SegQ (sc : SegMem GPow) (E : RtState → SegHdrs → Option GPowHdr → Prop
     (d : MachineData) : Prop :=
   ∃ σc hc tbc, r.Seg σc hc sc tbc d ∧ E σc hc tbc
 
-/-- **`bump(c)`'s precondition**: the piece's, the cell below `MAX_CELLS`, its count's room,
-`nbump`'s room. -/
+/-- **`bump(c)`'s own precondition**: the piece's own (`Loc`), the cell below `MAX_CELLS`, its
+count's room, `nbump`'s room. -/
+structure BLoc : Prop where
+  pre : r.Loc
+  lt : c < maxCells
+  fit : CountsFit 1 r.s
+  nbump : r.s.seg.nbump + 1 < 2 ^ 8
+
+/-- **`bump(c)`'s precondition**: the piece's (`Pre`), the cell below `MAX_CELLS`, its count's
+room, `nbump`'s room. -/
 structure BPre : Prop where
   pre : r.Pre
   lt : c < maxCells
   fit : CountsFit 1 r.s
   nbump : r.s.seg.nbump + 1 < 2 ^ 8
+
+variable {r c} in
+/-- A bump's precondition holds its own. -/
+theorem BPre.toBLoc [Kraken.Labels] (B : r.BPre c) : r.BLoc c :=
+  ⟨B.pre.toLoc, B.lt, B.fit, B.nbump⟩
+
+instance [Kraken.Labels] {r : RC} {c : Nat} : Coe (r.BPre c) (r.BLoc c) := ⟨BPre.toBLoc⟩
 
 /-! ## The cuts' facts; ghost 30 the cell at each -/
 

@@ -169,7 +169,7 @@ theorem full_of {E : Env} {len cap : Nat} (h42 : E.vars 42 = BitVec.ofNat 64 len
 /-- **To a fixup's store** (`bodyCut`) from a cut `A` whose region 3 is pending count `i`: the
 machine at `D i` with room for the fixup, the leaf without writes, `σ` keeping the drain's ghosts
 and giving the count's place and cell (46, 47) and the fixup's slot (26). -/
-theorem to_body {T : DT} (P : r.Pre) {A : Cut2}
+theorem to_body {T : DT} (P : r.Loc) {A : Cut2}
     (hrs : A.rs = rs0 ++ [(25, 8)]) (hrsp : A.S.reg .rsp = some (.ptr 0 8))
     {Q : (Nat → BitVec 64) → MachineData → Prop} (hA : r.At k A Q g st)
     {σc : RtState} {hc : SegHdrs} {tbc : Option GPowHdr} (hS : r.Seg σc hc (r.D i) tbc st.data)
@@ -228,7 +228,7 @@ theorem to_body {T : DT} (P : r.Pre) {A : Cut2}
       show BitVec.ofInt 64 9 = BitVec.ofNat 64 9 from rfl, ← BitVec.ofNat_add]
 
 /-- **The drain's head to a fixup's store**, the fixups with room. -/
-theorem loop_body {T : DT} (P : r.Pre) (W : DW T)
+theorem loop_body {T : DT} (P : r.Loc) (W : DW T)
     {st' : MachineState} (hA : r.At k (loopCut T) (r.qLoop ph i) g st)
     (hm : Match ((loopCut T).envAt k g st.data) W.loop0 st'.data)
     (hc : CondsOk ((loopCut T).envAt k g st.data) [(roomC, true)])
@@ -249,7 +249,7 @@ theorem loop_body {T : DT} (P : r.Pre) (W : DW T)
     ((gOf_of rfl).trans h46) ((gOf_of rfl).trans h47) hm hpc hok hcov W.hb_loop
 
 /-- **After `grow_one<Fixup>` to a fixup's store.** -/
-theorem grown_body {T : DT} (P : r.Pre) (W : DW T)
+theorem grown_body {T : DT} (P : r.Loc) (W : DW T)
     {st' : MachineState} (hA : r.At k (grownCut T) (r.qGrown ph i) g st)
     (hm : Match ((grownCut T).envAt k g st.data) W.grown st'.data)
     (hpc : st'.pc = Host.addrOf (k + (bodyCut T).i)) :
@@ -285,7 +285,7 @@ theorem pend_after {hc : SegHdrs} (hp : 0 < hc.x.pending.cap.toNat) :
 
 /-- **The drain's head, the fixups full: `grow_one<Fixup>`**, to `grownCut` with room for the
 fixup, the pending counts' bytes kept, or a stop entry in it. -/
-theorem loop_grow {T : DT} (P : r.Pre) (W : DW T)
+theorem loop_grow {T : DT} (P : r.Loc) (W : DW T)
     (hG : ProverAsm.Statement.RawVec.GrowOneSpecFor fixupGrowOneSym 12 4 r.c.rt r.c.S)
     {st1 : MachineState} (hA : r.At k (loopCut T) (r.qLoop ph i) g st)
     (hm : Match ((loopCut T).envAt k g st.data) W.loop1 st1.data)

@@ -169,8 +169,8 @@ theorem pc_word (H : OpPre c) (M : Mid c s m) : WordAt m.dmem (c.R + 12#64) 4 c.
 theorem bpre_of (H : OpPre c) (M : BumpsPre c a2 a3 s m) :
     ∃ σ h tb, (rc c s m σ h tb).BPre a2 := by
   obtain ⟨σ, h, tb, hs, hr, hon, hfr, hlk, hoff⟩ := M.step
-  refine ⟨σ, h, tb, ⟨⟨H, M.toOpEnd, hs, hr, hon, hfr, hlk, hoff, M.entry, M.own, M.align, M.segW,
-    M.pendW, M.fixW, pc_word H M.toMid⟩, M.a2Lt,
+  refine ⟨σ, h, tb, ⟨⟨⟨M.toOpEnd, hr, hon, hfr, hlk, hoff, M.own, M.align, M.segW,
+    M.pendW, M.fixW, pc_word H M.toMid⟩, H, hs, M.entry⟩, M.a2Lt,
     fun k ↦ by have := M.fit k; show (s.slot k).1.count + 1 < _; omega,
     by rw [M.nbump]; decide⟩⟩
 

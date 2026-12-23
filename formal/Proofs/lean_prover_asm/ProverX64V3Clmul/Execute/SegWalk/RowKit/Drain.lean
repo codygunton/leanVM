@@ -100,7 +100,7 @@ abbrev Fr (r : DC) : BitVec 64 → Prop := InRange (r.c.R - 8#64) 2808
 /-- **A leaf's writes to the frame and the segment's machine**: memory changed in `X` and the
 frame; with the frame's bytes restored (`patch`), memory changed only in `X`; the machine held
 there in tables of the old footprint is held after the leaf. -/
-theorem held_frame (P : r.Pre) {σc : RtState} {hc : SegHdrs} {sc : SegMem GPow}
+theorem held_frame (P : r.Loc) {σc : RtState} {hc : SegHdrs} {sc : SegMem GPow}
     {tbc : Option GPowHdr} {d : MachineData} (hS : r.Seg σc hc sc tbc d) {d' : DataMem}
     (hk : Kept d.dmem d') {X : BitVec 64 → Prop}
     (hw : SameOutside d.dmem d' fun a ↦ X a ∨ r.Fr a) :
@@ -127,12 +127,12 @@ theorem held_frame (P : r.Pre) {σc : RtState} {hc : SegHdrs} {sc : SegMem GPow}
 variable {σc : RtState} {hc : SegHdrs} {sc : SegMem GPow} {tbc : Option GPowHdr} {d : MachineData}
 
 /-- A byte of the segment is no byte of the frame. -/
-theorem seg_not_fr (P : r.Pre) (hS : r.Seg σc hc sc tbc d) {p : BitVec 64}
+theorem seg_not_fr (P : r.Loc) (hS : r.Seg σc hc sc tbc d) {p : BitVec 64}
     (hp : InRange r.c.sa 272 p) : ¬ r.Fr p := fun hf ↦
   foot_not_frame hS.step.held (RC.Seg.frameOk P hS).1 (.inl ⟨_, List.mem_cons_self, hp⟩) hf
 
 /-- A byte of a block of the tables is no byte of the frame. -/
-theorem blk_not_fr (P : r.Pre) (hS : r.Seg σc hc sc tbc d) {b : Region} (hb : b ∈ hc.blocks)
+theorem blk_not_fr (P : r.Loc) (hS : r.Seg σc hc sc tbc d) {b : Region} (hb : b ∈ hc.blocks)
     {p : BitVec 64} (hp : InRange b.1 b.2 p) : ¬ r.Fr p := fun hf ↦
   foot_not_frame hS.step.held (RC.Seg.frameOk P hS).1 (.inl ⟨_, mem_segRegions hb, hp⟩) hf
 
@@ -147,7 +147,7 @@ theorem blk_not_seg (hS : r.Seg σc hc sc tbc d) {b : Region} (hb : b ∈ hc.blo
       (List.mem_append_left _ (List.mem_append_right _ hb))))) hs hp
 
 /-- **The table's rows' count** at a cut, the frame's word at region 0's `T.off + 32`. -/
-theorem count_load (P : r.Pre) {B : Cut2} {more : List (Nat × Nat)} (hrs : B.rs = rs0 ++ more)
+theorem count_load (P : r.Loc) {B : Cut2} {more : List (Nat × Nat)} (hrs : B.rs = rs0 ++ more)
     {g : Nat → BitVec 64} (hg : r.Gh g) (hS : r.Seg σc hc sc tbc d)
     (hrows : sc.seg.rows = r.s.seg.rows) :
     (Sym.load 0 (r.T.off + 32) 8).eval (B.envAt k g d) = BitVec.ofNat 64 (r.s.seg.rows r.t) := by
@@ -199,7 +199,7 @@ theorem pend_in {n : Nat} (hle : n ≤ hc.x.pending.cap.toNat) {p : BitVec 64}
 
 /-- **A new region inside a block of the tables**: `Fresh2` for a cut's new region at `j`, a born
 range of `len > 0` bytes at `o` in a block of the machine's tables. -/
-theorem fresh2_blockCell (P : r.Pre) (hS : r.Seg σc hc sc tbc d) {B : Cut2}
+theorem fresh2_blockCell (P : r.Loc) (hS : r.Seg σc hc sc tbc d) {B : Cut2}
     {more : List (Nat × Nat)} {j len : Nat} (hlen : 0 < len)
     (hrs : B.rs = rs0 ++ more ++ [(j, len)]) (h2ro : 2 ∈ B.ro)
     (hborn : (3 + more.length) ∈ B.born) {g' : Nat → BitVec 64} (hg : r.Gh g')
@@ -230,7 +230,7 @@ theorem fresh2_blockCell (P : r.Pre) (hS : r.Seg σc hc sc tbc d) {B : Cut2}
 
 /-- **The drain's start's writes** (`tagMem`: frame words, the pending counts' length `0`): the
 machine on its segment as `D 0`, in the same tables; the pending counts' bytes kept. -/
-theorem tag_seg (P : r.Pre) {T : DT} {g : Nat → BitVec 64}
+theorem tag_seg (P : r.Loc) {T : DT} {g : Nat → BitVec 64}
     {st : MachineState} {Q : (Nat → BitVec 64) → MachineData → Prop}
     (hA : r.At k (tagCut T) Q g st) (hS : r.Seg σc hc r.sD tbc st.data) {S : SState}
     (hmem : S.mem = tagMem T) {d' : MachineData}
@@ -294,7 +294,7 @@ theorem P0_le {B : Cut2} {more : List (Nat × Nat)} (hrs : B.rs = rs0 ++ more) {
   exact ⟨L.lt.2.2.2.2.2.2.2.2, by rw [L.pptr, BitVec.ofNat_toNat, BitVec.setWidth_eq]⟩
 
 /-- **The drain's start to its end**, nothing to drain. -/
-theorem tag_done (P : r.Pre) {T : DT} (hTr : r.T = T) (W : DW T)
+theorem tag_done (P : r.Loc) {T : DT} (hTr : r.T = T) (W : DW T)
     {g : Nat → BitVec 64} {st st' : MachineState} (hA : r.At k (tagCut T) (r.qTag k) g st)
     (hm : Match ((tagCut T).envAt k g st.data) W.tag0 st'.data)
     (hc : CondsOk ((tagCut T).envAt k g st.data) [(lenZ T, true)])
@@ -322,7 +322,7 @@ theorem tag_done (P : r.Pre) {T : DT} (hTr : r.T = T) (W : DW T)
     ⟨⟨σc, hc', tbc, by rw [hN]; exact hSeg, trivial⟩, h45⟩
 
 /-- **The drain's start to its head**, pass `0`. -/
-theorem tag_loop (P : r.Pre) {T : DT} (hTr : r.T = T) (W : DW T)
+theorem tag_loop (P : r.Loc) {T : DT} (hTr : r.T = T) (W : DW T)
     {g : Nat → BitVec 64} {st st' : MachineState} (hA : r.At k (tagCut T) (r.qTag k) g st)
     (hm : Match ((tagCut T).envAt k g st.data) W.tag1 st'.data)
     (hc : CondsOk ((tagCut T).envAt k g st.data) [(lenZ T, false)])

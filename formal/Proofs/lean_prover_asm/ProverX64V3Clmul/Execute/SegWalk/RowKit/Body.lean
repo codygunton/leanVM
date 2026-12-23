@@ -87,7 +87,7 @@ theorem endC_eval {E : Env} (hi : i < r.P0.size) (h41 : E.vars 41 = ph.ptr + Bit
 
 /-- **A fixup's store** (`bodyMem`): the machine `D (i + 1)` on its segment, the pending counts'
 bytes kept. -/
-theorem body_seg (P : r.Pre) (hTr : r.T = T)
+theorem body_seg (P : r.Loc) (hTr : r.T = T)
     (hrl : r.s.seg.rows r.t < 2 ^ 32) (W : DW T)
     (hA : r.At k (bodyCut T) (r.qBody ph i) g st) {σ : List (Nat × Sym)} {B : Cut2}
     {d' : MachineData} (hm : Match ((bodyCut T).envAt k g st.data) W.body d')
@@ -197,7 +197,7 @@ theorem P0_fit (hA : r.At k (bodyCut T) (r.qBody ph i) g st) :
   omega
 
 /-- **A fixup's store, the last pending count**: the drain's end. -/
-theorem body_done (P : r.Pre) (hTr : r.T = T)
+theorem body_done (P : r.Loc) (hTr : r.T = T)
     (hrl : r.s.seg.rows r.t < 2 ^ 32) (W : DW T) {st' : MachineState}
     (hA : r.At k (bodyCut T) (r.qBody ph i) g st)
     (hm : Match ((bodyCut T).envAt k g st.data) W.body st'.data)
@@ -218,7 +218,7 @@ theorem body_done (P : r.Pre) (hTr : r.T = T)
     rfl ⟨⟨σc, hc', tbc, by rw [← hN]; exact hSeg, trivial⟩, hL.2.2.2.2⟩
 
 /-- **A fixup's store, more pending counts**: the drain's head at pass `i + 1`. -/
-theorem body_loop (P : r.Pre) (hTr : r.T = T)
+theorem body_loop (P : r.Loc) (hTr : r.T = T)
     (hrl : r.s.seg.rows r.t < 2 ^ 32) (W : DW T) {st' : MachineState}
     (hA : r.At k (bodyCut T) (r.qBody ph i) g st)
     (hm : Match ((bodyCut T).envAt k g st.data) W.body st'.data)

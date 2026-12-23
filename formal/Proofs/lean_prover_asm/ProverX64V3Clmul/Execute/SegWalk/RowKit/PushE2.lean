@@ -33,7 +33,7 @@ variable {T : DT} {g : Nat → BitVec 64} {st : MachineState} {b : PB} {σc : Rt
   {nb : List Region}
 
 /-- The return slot below `R` is the callees' stack. -/
-theorem ret_pw (P : r.Pre) {p : BitVec 64} (hp : InRange (r.c.R - 8#64) 8 p) : r.PW p := by
+theorem ret_pw (P : r.Loc) {p : BitVec 64} (hp : InRange (r.c.R - 8#64) 8 p) : r.PW p := by
   refine .inl ?_
   have hT := P.on.rt.1.1
   have htop := P.on.rt.1.2.1
@@ -51,7 +51,7 @@ theorem ret_pw (P : r.Pre) {p : BitVec 64} (hp : InRange (r.c.R - 8#64) 8 p) : r
   omega
 
 /-- A byte of table `t`'s or of the push's blocks is not the return slot. -/
-theorem not_ret (P : r.Pre) (hb : r.BaseOk b) {d : MachineData} (H : r.Push b σc nb d)
+theorem not_ret (P : r.Loc) (hb : r.BaseOk b) {d : MachineData} (H : r.Push b σc nb d)
     {p : BitVec 64} (hp : InRange r.tA 32 p ∨ InRegions nb p) : ¬ InRange (r.c.R - 8#64) 8 p := by
   intro hr
   have hf : InRange (frameReg r.c.R).1 (frameReg r.c.R).2 p :=
@@ -69,7 +69,7 @@ theorem not_ret (P : r.Pre) (hb : r.BaseOk b) {d : MachineData} (H : r.Push b σ
     · exact not_isNone_of_isSome (mapped_byte P.fr.mapped hf) h
 
 /-- **A byte a call left**: table `t`'s or of the push's blocks, not a gift. -/
-theorem call_keep (P : r.Pre) (hb : r.BaseOk b) {d d' : MachineData} (H : r.Push b σc nb d)
+theorem call_keep (P : r.Loc) (hb : r.BaseOk b) {d d' : MachineData} (H : r.Push b σc nb d)
     (hr : rspOf d = r.c.R - 8#64) {σ' : RtState} {G : BitVec 64 → Prop}
     (hrt : RtPost r.c.rt r.c.S σc σ' G d d') {p : BitVec 64}
     (hp : InRange r.tA 32 p ∨ InRegions nb p) (hG : ¬ G p) : d'.dmem.get? p = d.dmem.get? p := by
@@ -116,7 +116,7 @@ theorem inR_mono {a p : BitVec 64} {n m : Nat} (h : n ≤ m) (hp : InRange a n p
   unfold InRange at *; omega
 
 /-- A byte of table `t` at `j`. -/
-theorem tA_byte (P : r.Pre) {j : Nat} (hj : j < 32) :
+theorem tA_byte (P : r.Loc) {j : Nat} (hj : j < 32) :
     InRange r.tA 32 (r.tA + BitVec.ofNat 64 j) ∧ (16 ≤ j → ¬ InRange r.tA 16 (r.tA + BitVec.ofNat 64 j)) := by
   obtain ⟨hnw, -⟩ := tA_nums P
   have e := toNat_off hnw hj
@@ -126,7 +126,7 @@ theorem tA_byte (P : r.Pre) {j : Nat} (hj : j < 32) :
   omega
 
 /-- **The chunks' `Vec` with room**: to the new chunk's room. -/
-theorem mret_pushed (P : r.Pre) (hTr : r.T = T) (W : DW T)
+theorem mret_pushed (P : r.Loc) (hTr : r.T = T) (W : DW T)
     {st' : MachineState} (hA : r.At k (mretCut T) r.qMret g st)
     (hm : Match ((mretCut T).envAt k g st.data) W.mret1 st'.data)
     (hc : CondsOk ((mretCut T).envAt k g st.data) [(fullC T, true), (nullC, false)])
@@ -169,7 +169,7 @@ theorem mret_pushed (P : r.Pre) (hTr : r.T = T) (W : DW T)
 
 /-- **The chunks' `Vec` full**: the chunks' `grow_one`, to the new chunk's room, or a stop
 entry in it. -/
-theorem mret_grow (P : r.Pre) (hTr : r.T = T) (W : DW T)
+theorem mret_grow (P : r.Loc) (hTr : r.T = T) (W : DW T)
     (hG : GrowOneSpecFor T.chunksSym 24 8 r.c.rt r.c.S) {st1 : MachineState}
     (hA : r.At k (mretCut T) r.qMret g st)
     (hm : Match ((mretCut T).envAt k g st.data) W.mret2 st1.data)

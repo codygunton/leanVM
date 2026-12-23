@@ -99,7 +99,7 @@ theorem hdr_full (hA : r.At k (hdrCut T) r.qHdr g st)
   cases h1
 
 /-- **The last chunk's header to the row's room.** -/
-theorem hdr_row (P : r.Pre) (hTr : r.T = T) (W : DW T) {st' : MachineState}
+theorem hdr_row (P : r.Loc) (hTr : r.T = T) (W : DW T) {st' : MachineState}
     (hA : r.At k (hdrCut T) r.qHdr g st)
     (hm : Match ((hdrCut T).envAt k g st.data) W.hdr0 st'.data)
     (hpc : st'.pc = Host.addrOf (k + (rowCut T).i)) :
@@ -180,7 +180,7 @@ theorem hdr_row (P : r.Pre) (hTr : r.T = T) (W : DW T) {st' : MachineState}
       show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero, h35]
 
 /-- **The row's push**: to the back edge. -/
-theorem row_end (P : r.Pre) (hTr : r.T = T) (W : DW T)
+theorem row_end (P : r.Loc) (hTr : r.T = T) (W : DW T)
     (hrl : r.nR < 2 ^ 32) {st' : MachineState} (hA : r.At k (rowCut T) r.qRow g st)
     (hm : Match ((rowCut T).envAt k g st.data) W.row st'.data)
     (hpc : st'.pc = Host.addrOf (k + (endCut T).i)) :

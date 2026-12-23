@@ -70,7 +70,7 @@ theorem mem_rb' {x : RowTable} {y : Region} :
   exact this.mem_iff.trans List.mem_append
 
 /-- **A byte of table `u ≠ t`'s 32 frame bytes**: a frame byte, none of the push's writes. -/
-theorem frame_u (P : r.Pre) {u : Nat} (hu : u < 6) (hne : u ≠ r.t) {p : BitVec 64}
+theorem frame_u (P : r.Loc) {u : Nat} (hu : u < 6) (hne : u ≠ r.t) {p : BitVec 64}
     (hp : InRange (r.c.R + BitVec.ofNat 64 (rowsOff u)) 32 p) :
     InRange (frameReg r.c.R).1 (frameReg r.c.R).2 p ∧ ¬ r.PW p := by
   have hle := rowsOff_le u hu

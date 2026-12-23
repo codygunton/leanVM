@@ -11,9 +11,11 @@ end (`tagOf`, `qTag`) the state is again a piece's entry, at that cut's machine,
 machine `sB s c`:
 
 - `RC.after`: the piece's context there;
-- `RC.Pre.after`: its precondition, at any cut over the frame, the segment and the GOT slot
-  (`rs0`) whose dirty frame bytes are the handler's writes `fw`;
-- `RC.BPre.next`: the second bump's precondition at the first's end (`fit_bump`, `sB_nbump`).
+- `RC.Loc.after`: its own precondition, at any cut over the frame, the segment and the GOT slot
+  (`rs0`) whose dirty frame bytes are the handler's writes `fw`; `RC.Pre.after` with the
+  handler's step from its entry;
+- `RC.BLoc.next`, `RC.BPre.next`: the second bump's precondition at the first's end (`fit_bump`,
+  `sB_nbump`).
 
 A row after the second bump (`DC` over `RC.after`) ends with the handler's `OpStep` from its
 entry, as after one bump: `Pre.step` runs from the handler's entry, not the piece's.
@@ -95,7 +97,7 @@ variable [Host] {k : Nat} {r : RC}
 namespace RC
 
 /-- A frame byte is not the callees' outer memory. -/
-theorem Pre.frame_not_O (P : r.Pre) {p : BitVec 64}
+theorem Loc.frame_not_O (P : r.Loc) {p : BitVec 64}
     (hp : InRange (frameReg r.c.R).1 (frameReg r.c.R).2 p) : ¬ r.O p := by
   have := out_frame P (p - (r.c.R - 8#64)).toNat hp
   rwa [base_off] at this
@@ -116,11 +118,11 @@ theorem At.frameWord {B : Cut2} {more : List (Nat × Nat)} (hrs : B.rs = rs0 ++ 
     show (B.envAt k g st.data).mem0 = st.data.dmem from rfl] at h
   rw [h, Sym.byteOf, hx, Nat.pow_mul]
 
-/-- **The piece's state at a cut is a piece's entry** (`RC.after`): at a cut over the frame, the
-segment and the GOT slot (`rs0`), RSP `R`, R15 the entry's, the kit's words (`baseWords`), whose
-dirty frame bytes are the handler's writes `fw`, the machine on its segment as `sc` with the
+/-- **The piece's state at a cut is a piece's own entry** (`RC.after`): at a cut over the frame,
+the segment and the GOT slot (`rs0`), RSP `R`, R15 the entry's, the kit's words (`baseWords`),
+whose dirty frame bytes are the handler's writes `fw`, the machine on its segment as `sc` with the
 entry's rows. -/
-theorem Pre.after (P : r.Pre) {B : Cut2} (hrs : B.rs = rs0 ++ [])
+theorem Loc.after (P : r.Loc) {B : Cut2} (hrs : B.rs = rs0 ++ [])
     (hrsp : B.S.reg .rsp = some (.ptr 0 8)) (hr15 : B.S.reg .r15 = some (.var 15))
     (hbw : ∀ w ∈ baseWords, w ∈ B.words) {Q : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState} (hA : r.At k B Q g st)
@@ -128,10 +130,9 @@ theorem Pre.after (P : r.Pre) {B : Cut2} (hrs : B.rs = rs0 ++ [])
       InLim (B.envAt k g st.data) B.dirty p → r.fw p)
     {σc : RtState} {hc : SegHdrs} {sc : SegMem GPow} {tbc : Option GPowHdr}
     (hS : r.Seg σc hc sc tbc st.data) (hrows : sc.seg.rows = r.s.seg.rows) :
-    (r.after sc st.data σc hc tbc).Pre := by
+    (r.after sc st.data σc hc tbc).Loc := by
   obtain ⟨hg, hdf, -⟩ := hA.p
   have hr : rspOf st.data = r.c.R := rsp_at hrs hrsp hA
-  obtain ⟨hR0, hla0, hbl0⟩ := P.entry
   obtain ⟨hra, hro⟩ := Seg.rows P hS hrows
   obtain ⟨hF, hlk⟩ := Seg.frameOk P hS
   obtain ⟨-, b1, -⟩ := base_gh (k := k) hrs hg (d := st.data)
@@ -149,13 +150,6 @@ theorem Pre.after (P : r.Pre) {B : Cut2} (hrs : B.rs = rs0 ++ [])
       · exact hO h
       · exact hU h]
     exact P.mid.keep p hp hn
-  have hstep : SegStep r.c.rt (r.c.S + 8) r.c.σ r.c.sa r.c.h r.c.s r.c.pg r.c.pgt r.c.ga r.c.n
-      r.c.gh r.c.tb r.c.W σc hc sc tbc r.c.m0 st.data :=
-    (SegStep.trans hla0 hbl0 P.step hS.step P.own fun p h1 h2 ↦
-        absurd (by unfold scratchRet at h1 ⊢; rw [P.mid.rsp, ← hR0]; exact h1) h2).mono
-      fun p hp ↦ hp.elim id fun h ↦ h.elim
-        (fun h ↦ .inl (by unfold scratchRet at h ⊢; rw [hR0, ← P.mid.rsp]; exact h))
-        fun h ↦ .inr h.1
   have hsegW : WordAt st.data.dmem r.c.R 8 r.c.sa.toNat := by
     have := At.frameWord hrs hA (o := 0) (n := 8) (v := .ptr 1 0) (hbw _ (by simp [baseWords]))
       (x := r.c.sa.toNat) (by
@@ -175,25 +169,66 @@ theorem Pre.after (P : r.Pre) {B : Cut2} (hrs : B.rs = rs0 ++ [])
     At.frameWord hrs hA (o := 12) (n := 4) (v := .var 33) (hbw _ (by simp [baseWords]))
       (by show (g 33).toNat = _; rw [hg.pc, hpc]) (FrameAddress.wordAt_lt P.pcW)
   exact {
-    op := P.op
     mid := {
       rsp := hr
       df := hdf
       keep := hkeep
       r15 := ((hA.m.regs .r15 _ hr15).trans (hA.fixed.regs .r15)).trans P.mid.r15 }
-    step := hstep
     rows := hra
     on := Seg.on (r := r) P hS hr hdf
     fr := hF
     lk := hlk
     off := hro
-    entry := ⟨hR0, hla0, hbl0⟩
     own := hS.own.trans P.own
     align := P.align
     segW := hsegW
     pendW := hpendW
     fixW := hfixW
     pcW := hpcW }
+
+/-- **The piece's state at a cut is a piece's entry** (`RC.after`): its own (`Loc.after`), the
+handler's entry, the machine stepped from it (`SegStep.trans`). -/
+theorem Pre.after (P : r.Pre) {B : Cut2} (hrs : B.rs = rs0 ++ [])
+    (hrsp : B.S.reg .rsp = some (.ptr 0 8)) (hr15 : B.S.reg .r15 = some (.var 15))
+    (hbw : ∀ w ∈ baseWords, w ∈ B.words) {Q : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st : MachineState} (hA : r.At k B Q g st)
+    (hfw : ∀ p, InRange (frameReg r.c.R).1 (frameReg r.c.R).2 p →
+      InLim (B.envAt k g st.data) B.dirty p → r.fw p)
+    {σc : RtState} {hc : SegHdrs} {sc : SegMem GPow} {tbc : Option GPowHdr}
+    (hS : r.Seg σc hc sc tbc st.data) (hrows : sc.seg.rows = r.s.seg.rows) :
+    (r.after sc st.data σc hc tbc).Pre := by
+  have hr : rspOf st.data = r.c.R := rsp_at hrs hrsp hA
+  obtain ⟨hR0, hla0, hbl0⟩ := P.entry
+  have hstep : SegStep r.c.rt (r.c.S + 8) r.c.σ r.c.sa r.c.h r.c.s r.c.pg r.c.pgt r.c.ga r.c.n
+      r.c.gh r.c.tb r.c.W σc hc sc tbc r.c.m0 st.data :=
+    (SegStep.trans hla0 hbl0 P.step hS.step P.own fun p h1 h2 ↦
+        absurd (by unfold scratchRet at h1 ⊢; rw [P.mid.rsp, ← hR0]; exact h1) h2).mono
+      fun p hp ↦ hp.elim id fun h ↦ h.elim
+        (fun h ↦ .inl (by unfold scratchRet at h ⊢; rw [hR0, ← P.mid.rsp]; exact h))
+        fun h ↦ .inr h.1
+  exact { P.toLoc.after hrs hrsp hr15 hbw hA hfw hS hrows with
+    op := P.op
+    step := hstep
+    entry := ⟨hR0, hla0, hbl0⟩ }
+
+/-- **A bump after a bump**, the pieces' own preconditions: at the first bump's end (`tagOf`,
+`qTag c`), the second bump's own precondition for `c'` in the piece's context there (`RC.after`,
+the machine `sB s c`), the counts' room for two bumps and `nbump`'s at the first's entry. -/
+theorem BLoc.next {c : Nat} (B : r.BLoc c) {D : List (Nat × Nat × Nat)} {i : Nat}
+    {regs : List (Reg64 × Sym)} {ws : List Write}
+    (hrsp : (tagOf D i regs ws).S.reg .rsp = some (.ptr 0 8))
+    (hr15 : (tagOf D i regs ws).S.reg .r15 = some (.var 15)) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : r.At k (tagOf D i regs ws) (r.qTag c) g st)
+    (hfw : ∀ p, InRange (frameReg r.c.R).1 (frameReg r.c.R).2 p →
+      InLim ((tagOf D i regs ws).envAt k g st.data) (tagOf D i regs ws).dirty p → r.fw p)
+    {c' : Nat} (hlt : c' < maxCells) (hfit : CountsFit 2 r.s) (hnb : r.s.seg.nbump + 2 < 2 ^ 8) :
+    ∃ σc hc tbc, (r.after (sB r.s c) st.data σc hc tbc).BLoc c' := by
+  obtain ⟨-, -, -, σc, hc, tbc, hS, -⟩ := hA.p
+  refine ⟨σc, hc, tbc, ⟨B.pre.after rfl hrsp hr15 (fun w hw ↦ List.mem_append_left _ hw) hA hfw hS
+    (sB_rows r.s c), hlt, fit_bump hfit c, ?_⟩⟩
+  show (sB r.s c).seg.nbump + 1 < 2 ^ 8
+  rw [sB_nbump]
+  omega
 
 /-- **A bump after a bump**: at the first bump's end (`tagOf`, `qTag c`), the second bump's
 precondition for `c'` in the piece's context there (`RC.after`, the machine `sB s c`), the

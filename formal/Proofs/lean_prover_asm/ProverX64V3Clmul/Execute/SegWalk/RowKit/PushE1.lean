@@ -43,7 +43,7 @@ namespace DC
 variable {T : DT} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- The table's outer header at the drain's end, as `drainedCut`'s loads read it. -/
-theorem drained_outer (P : r.Pre) (hTr : r.T = T)
+theorem drained_outer (P : r.Loc) (hTr : r.T = T)
     (hA : r.At k (drainedCut T) r.qDrained g st) :
     (Sym.load 0 (T.off + 16) 8).eval ((drainedCut T).envAt k g st.data) = r.xT.outer.ptr ∧
       (Sym.load 0 (T.off + 24) 8).eval ((drainedCut T).envAt k g st.data) =
@@ -56,7 +56,7 @@ theorem drained_outer (P : r.Pre) (hTr : r.T = T)
   rw [tA_load hTr hrs hg (j := 8) (by omega) w8, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
 /-- **The drain's end, no new chunk**: to the last chunk's header. -/
-theorem drained_hdr (P : r.Pre) (hTr : r.T = T) (W : DW T)
+theorem drained_hdr (P : r.Loc) (hTr : r.T = T) (W : DW T)
     {st' : MachineState} (hA : r.At k (drainedCut T) r.qDrained g st)
     (hm : Match ((drainedCut T).envAt k g st.data) W.drained1 st'.data)
     (hc : CondsOk ((drainedCut T).envAt k g st.data) [(chunkC, false)])
@@ -126,7 +126,7 @@ theorem drained_hdr (P : r.Pre) (hTr : r.T = T) (W : DW T)
     congr 2
 
 /-- **The drain's end, a new chunk**: `malloc` of a chunk, to `mretCut`, or a stop entry in it. -/
-theorem drained_mret (P : r.Pre) (hTr : r.T = T) (W : DW T)
+theorem drained_mret (P : r.Loc) (hTr : r.T = T) (W : DW T)
     (hM : MallocSpec r.c.rt r.c.S) {st1 : MachineState}
     (hA : r.At k (drainedCut T) r.qDrained g st)
     (hm : Match ((drainedCut T).envAt k g st.data) W.drained0 st1.data)

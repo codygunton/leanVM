@@ -96,7 +96,7 @@ theorem tA_load {T : DT} (hTr : r.T = T) {B : Cut2} {more : List (Nat × Nat)}
   exact hw
 
 /-- Table `t`'s 32 bytes: no wrap, their numbers. -/
-theorem tA_nums (P : r.Pre) :
+theorem tA_nums (P : r.Loc) :
     NoWrap r.tA 32 ∧ r.tA.toNat = r.c.R.toNat + rowsOff r.t ∧ 1152 ≤ rowsOff r.t ∧
       rowsOff r.t ≤ 1424 ∧ 8 ≤ r.c.R.toNat ∧ r.c.R.toNat + 2800 ≤ 2 ^ 64 := by
   have hk : 1152 ≤ rowsOff r.t ∧ rowsOff r.t ≤ 1424 :=
@@ -107,7 +107,7 @@ theorem tA_nums (P : r.Pre) :
   exact ⟨by unfold NoWrap; omega, e, hk.1, hk.2, h8, htop⟩
 
 /-- A byte of region 0 at `T.off + 8 + j`, `j + n ≤ 32`, is table `t`'s. -/
-theorem tA_in (P : r.Pre) {T : DT} (hTr : r.T = T) {j n : Nat} (hjn : j + n ≤ 32)
+theorem tA_in (P : r.Loc) {T : DT} (hTr : r.T = T) {j n : Nat} (hjn : j + n ≤ 32)
     {a : BitVec 64} (ha : InRange (r.c.R - 8#64 + BitVec.ofNat 64 (T.off + 8 + j)) n a) :
     InRange r.tA 32 a := by
   rw [tA_eq hTr] at ha
@@ -115,7 +115,7 @@ theorem tA_in (P : r.Pre) {T : DT} (hTr : r.T = T) {j n : Nat} (hjn : j + n ≤ 
 
 /-- **The drain's end's leaf**: `nbump = 0` at `265` of the segment, the frame's writes; the
 machine on its segment as `sZ`. -/
-theorem drained_seg (P : r.Pre) {T : DT} {g : Nat → BitVec 64}
+theorem drained_seg (P : r.Loc) {T : DT} {g : Nat → BitVec 64}
     {st : MachineState} (hA : r.At k (drainedCut T) r.qDrained g st) {S : SState}
     {d' : MachineData} (hm : Match ((drainedCut T).envAt k g st.data) S d')
     (hk : Kept st.data.dmem d'.dmem)

@@ -49,7 +49,7 @@ theorem inR_num {b p : BitVec 64} {M o n : Nat} (hnw : NoWrap b M) (h : o + n �
   exact hp
 
 /-- A byte of a block of the push is no frame byte. -/
-theorem Push.not_frame (P : r.Pre) (hb : r.BaseOk b) {d : MachineData} (H : r.Push b σc nb d)
+theorem Push.not_frame (P : r.Loc) (hb : r.BaseOk b) {d : MachineData} (H : r.Push b σc nb d)
     {y : Region} (hy : y ∈ nb) {p : BitVec 64} (hin : InRange y.1 y.2 p) :
     ¬ InRange (frameReg r.c.R).1 (frameReg r.c.R).2 p := fun hf ↦ by
   rcases H.byte hb hy hin with h | h
@@ -57,7 +57,7 @@ theorem Push.not_frame (P : r.Pre) (hb : r.BaseOk b) {d : MachineData} (H : r.Pu
   · exact not_isNone_of_isSome (mapped_byte P.fr.mapped hf) h
 
 /-- A byte of a block of the push is not table `t`'s. -/
-theorem Push.not_tA (P : r.Pre) (hb : r.BaseOk b) {d : MachineData} (H : r.Push b σc nb d)
+theorem Push.not_tA (P : r.Loc) (hb : r.BaseOk b) {d : MachineData} (H : r.Push b σc nb d)
     {y : Region} (hy : y ∈ nb) {p : BitVec 64} (hin : InRange y.1 y.2 p) : ¬ InRange r.tA 32 p :=
   fun h ↦ H.not_frame P hb hy hin (BaseOk.tA_frame P h)
 
@@ -83,7 +83,7 @@ theorem block_of_room {h : VecHdr} {sz L : Nat} (hL : L < h.cap.toNat) :
   · exact List.mem_singleton_self _
 
 /-- **The new chunk's room to its header's store.** -/
-theorem pushed_hdrS (P : r.Pre) (hTr : r.T = T) (W : DW T)
+theorem pushed_hdrS (P : r.Loc) (hTr : r.T = T) (W : DW T)
     {st' : MachineState} (hA : r.At k (pushedCut T) r.qPushed g st)
     (hm : Match ((pushedCut T).envAt k g st.data) W.pushed st'.data)
     (hpc : st'.pc = Host.addrOf (k + (hdrStore T).i)) :
@@ -138,7 +138,7 @@ theorem pushed_hdrS (P : r.Pre) (hTr : r.T = T) (W : DW T)
   exact n3_8 _ _
 
 /-- **The new chunk's header's store**: to the last chunk's header. -/
-theorem hdrS_hdr (P : r.Pre) (hTr : r.T = T) (W : DW T)
+theorem hdrS_hdr (P : r.Loc) (hTr : r.T = T) (W : DW T)
     {st' : MachineState} (hA : r.At k (hdrStore T) r.qHdrS g st)
     (hm : Match ((hdrStore T).envAt k g st.data) W.hdrS st'.data)
     (hpc : st'.pc = Host.addrOf (k + (hdrCut T).i)) :
