@@ -304,6 +304,26 @@ theorem to_loop (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S)
   exact ⟨_, hA.next (H' := Hv inputs dst i m0) hm hpc hok hfr hal hbd
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) hcv h)) .inr) (hP' hPh)⟩
 
+/-- **`to_loop` carrying a kept fact `X`** (`XKeep`): `σ` keeps the message's ghosts too. -/
+theorem to_loopX (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S) {A B : Cut2}
+    {P : (Nat → BitVec 64) → MachineData → Prop} (hAc : A.rs.take 10 = baseRs)
+    (hAl : A.S.labels.lookup ".LCPI400_1" = some 6) (hA14 : A.rs[14]? = some (29, 40)) {g : Nat → BitVec 64}
+    {st st' : MachineState} {Sy : SState} (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) A P g st)
+    (hP : Ph S inputs dst i m0 g st.data) {σ : List (Nat × Sym)} (hσ : ∀ j < 37, σ.lookup j = none)
+    (hσ99 : σ.lookup 99 = none) (hσm : ∀ j < 60, σ.lookup (100 + j) = none) (hBr : B.rs = loopRs)
+    (hBal : B.aliases = [(.ptr 8 (-8), 9, 0)])
+    (hBb : B.bounds = alignB ++ [alignFact 11 32, alignFact 11 16, (.var 30, 3)])
+    (hok : edgeOk2 σ A B 15 Sy dirtyB = true) (hcv : (A.dirty ++ dirtyB).all (covered σ [] A B) = true)
+    (hm : Match (A.envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
+    {X : (Nat → BitVec 64) → MachineData → Prop} (hX : XKeep S m0 X) (hx : X g st.data)
+    {P' : (Nat → BitVec 64) → MachineData → Prop}
+    (hP' : Ph S inputs dst i m0 (gOf σ (A.envAt k g st.data)) st'.data →
+      P' (gOf σ (A.envAt k g st.data)) st'.data) :
+    ∃ G, At2 k m0 48 (Out S m0) (Hv inputs dst i m0) B (fun G d => P' G d ∧ X G d) G st' :=
+  to_loop hpre hS hAc hAl hA14 hA hP hσ hσ99 hBr hBal hBb hok hcv hm hpc fun hPh =>
+    ⟨hP' hPh, hX _ _ _ _ hx (sv_keep (hσ 31 (by decide))) (sv_keep (hσ 33 (by decide)))
+      (fun j hj => sv_keep (hσm j hj)) (stk_leaf hpre hS hAc hA hP.loc hm (edgeOk2_within hok))⟩
+
 /-- The rows' buffer and count an edge loads (ghosts 48 and 49, region 14 the input). -/
 theorem rows_of (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S) {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} (hAc : A.rs.take 10 = baseRs)

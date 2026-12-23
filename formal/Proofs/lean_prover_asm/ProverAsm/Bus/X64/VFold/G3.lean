@@ -61,6 +61,24 @@ structure Prw3 [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (ds
   rows : ∃ v, (vIn inputs (task inputs i).1).data = .rows v ∧ g 48 = dbuf m0 (task inputs i).1 ∧
     g 49 = BitVec.ofNat 64 v.size
 
+/-- At the second input group's full rows' path `rf3`: `Q3`, `2 g + 1` not covered, its sixty-four
+rows within the table, region 15 (ghost 44) their 1536 bytes. -/
+structure Prf3 [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
+    (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop
+    extends Q3 S inputs dst i m0 g d where
+  nc : Vertical.covered (tOnes inputs i) (16 * (2 * (g 31).toNat + 1)) (16 * (2 * (g 31).toNat + 1) + 16) = false
+  rows : ∃ v, (vIn inputs (task inputs i).1).data = .rows v ∧ 64 * (2 * (g 31).toNat + 1) + 64 ≤ v.size ∧
+    g 44 = dbuf m0 (task inputs i).1 + BitVec.ofNat 64 (1536 * (2 * (g 31).toNat + 1))
+
+/-- After the second input group's padded rows' copy `pd3`: `Q3`, `2 g + 1` not covered, its rows
+past the table's end, padded with the identity at 4096. -/
+structure Ppd3 [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
+    (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop
+    extends Q3 S inputs dst i m0 g d where
+  nc : Vertical.covered (tOnes inputs i) (16 * (2 * (g 31).toNat + 1)) (16 * (2 * (g 31).toNat + 1) + 16) = false
+  rows : ∃ v, (vIn inputs (task inputs i).1).data = .rows v ∧ v.size < 64 * (2 * (g 31).toNat + 1) + 64 ∧
+    PadAt d.dmem (g 23) v (64 * (2 * (g 31).toNat + 1))
+
 /-- Both input groups staged (`fo`): `Ph`, group `2 g` at 5632 (ghosts from 400), `2 g + 1` at 7168
 (ghosts from 600). -/
 structure Pfo [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)

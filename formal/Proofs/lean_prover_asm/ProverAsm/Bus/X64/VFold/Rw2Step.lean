@@ -177,10 +177,11 @@ section
 variable [Host] {R : LaneReps} {S : Nat} {inputs : Fin 3 → Vertical.Input} {r : E} {eq : SplitEq}
   {dst : Fin 3 → BitVec 64} {i : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
 
-/-- Group `g` of rows' output: its first row `128 g` at most 63 past the rows. -/
+/-- Group `g` of rows' output: its second input group's first row `64 (2 g + 1)` at most 63 past
+the rows. -/
 theorem rows_x {g : Nat → BitVec 64} {d : MachineData} (hP : Ph S inputs dst i m0 g d)
     (ht3 : (task inputs i).1 < 3) {v : Array E} (hd : (vIn inputs (task inputs i).1).data = .rows v) :
-    128 * (g 31).toNat ≤ v.size + 63 := by
+    64 * (2 * (g 31).toNat + 1) ≤ v.size + 63 := by
   have h1 := hP.lt
   have h2 := hP.en
   have e : vNOut inputs (task inputs i).1 = ((v.size + 63) / 64 + 1) / 2 := by
