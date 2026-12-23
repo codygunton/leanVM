@@ -3,6 +3,8 @@ module
 public import ProverX64V3Clmul.Execute.SegWalk.Loop.Spec
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Lift
 public import ProverX64V3Clmul.Execute.SegWalk.FrameAddress.Lift
+public import ProverX64V3Clmul.Execute.SegWalk.Print
+public import ProverX64V3Clmul.Execute.SegWalk.Set.Lift
 import ProverAsm.Heavy
 
 /-!
@@ -15,10 +17,11 @@ As `walk::<Mem>`'s (`WalkMem/Handlers.lean`):
   stack `S`). `ExecError::new` enters through its proof (`ErrNew.execErrorNew_spec`): its own
   callees' contracts (`malloc`, `memcpy`, `format_inner`) with `144` bytes fewer, its frame.
 - `OpenHandlers`: what is not proved yet, each handler with no proof typed by its
-  `HintOk`/`OpOk` instance (`hintTag`, `opTag`): the hints `1` to `15` and the ops `SET` (`2`),
-  `DEREF` (`3`), `JUMP` (`4`), `KECCAK` (`5`).
-- `handlersOk`: every handler's obligation. The proved ones: the hint `FrameAddress` (`0`,
-  `FrameAddress.hintOk`); `XOR` and `MUL` (`0`, `1`, `Arith.arith_ok`).
+  `HintOk`/`OpOk` instance (`hintTag`, `opTag`): the hints `1` to `14` and the ops `DEREF` (`3`),
+  `JUMP` (`4`), `KECCAK` (`5`).
+- `handlersOk`: every handler's obligation. The proved ones: the hints `FrameAddress` (`0`,
+  `FrameAddress.hintOk`) and `Print` (`15`, never entered: `Print.hintOk_print`); `XOR` and `MUL`
+  (`0`, `1`, `Arith.arith_ok`); `SET` (`2`, `Set.set_ok`).
 - `walk_seg_spec`: `walk::<Segment>` meets `SegWalkSpec` from the callees' list, the kits' laws
   and what is open. Once `OpenHandlers` is empty it is the end theorem.
 -/
@@ -75,6 +78,18 @@ theorem arith : Arith.Callees rt S :=
     spread := C.spread
     event := C.event }
 
+/-- `Set`'s callees: `Xor`/`Mul`'s row callees (the chunks' `grow_one` is the same symbol), and
+`ExecError::new`, `spread`, the events' `grow_one`. -/
+theorem set : Set.Callees rt S :=
+  { fixup := C.fixup
+    chunks := C.chunks
+    malloc := C.malloc
+    over := C.over
+    pend := C.pend
+    errNew := C.execErrorNew
+    spread := C.spread
+    event := C.event }
+
 end SegWalkCallees
 
 /-- **What is not proved yet**: the handlers with no proof, each its `HintOk`/`OpOk` instance
@@ -94,8 +109,6 @@ structure OpenHandlers (K : WalkKit GPow) (LK : LoopKit) (rt : Runtime) (S : Nat
   windowsExp : HintOk K LK rt S 12
   fieldLimbs : HintOk K LK rt S 13
   inverse : HintOk K LK rt S 14
-  print : HintOk K LK rt S 15
-  set : OpOk K LK rt S 2
   deref : OpOk K LK rt S 3
   jump : OpOk K LK rt S 4
   keccak : OpOk K LK rt S 5
@@ -114,11 +127,12 @@ theorem handlersOk {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : Nat}
     | 6, _ => exact U.witnessStack | 7, _ => exact U.witnessHeap | 8, _ => exact U.log2Ceil
     | 9, _ => exact U.bitDecompose | 10, _ => exact U.bitDecomposeExp
     | 11, _ => exact U.digitDecomposeExp | 12, _ => exact U.windowsExp
-    | 13, _ => exact U.fieldLimbs | 14, _ => exact U.inverse | 15, _ => exact U.print
+    | 13, _ => exact U.fieldLimbs | 14, _ => exact U.inverse | 15, _ => exact Print.hintOk_print
     | _ + 16, h => exact absurd h (by omega)
   · show OpOk K LK rt S t
     match t, ht with
-    | 0, _ => exact hXM.1 | 1, _ => exact hXM.2 | 2, _ => exact U.set | 3, _ => exact U.deref
+    | 0, _ => exact hXM.1 | 1, _ => exact hXM.2 | 2, _ => exact Set.set_ok C.set
+    | 3, _ => exact U.deref
     | 4, _ => exact U.jump | 5, _ => exact U.keccak | _ + 6, h => exact absurd h (by omega)
 
 /-- **`walk::<Segment>` meets its contract**, its code at `k`, from its callees' contracts

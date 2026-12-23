@@ -130,19 +130,26 @@ contracts (`Arith.Callees`: `over`, `spread`, `F64::inv`, `grow_one`, `malloc`,
 - `hint_post`: the handler's end in the model's terms (`HintOut`) to `HintPost`, given that
   `kept` holds R15, the frame writes `fw` miss `HintKeep` (check it with
   `FwFreeIn hintKeepOffs l = true`, `decide`, then `hintFw_free`), and each error exit is
-  `ExitOk` (`Loop/HintExits.lean`: `exit_9716`, the exit of `FrameAddress` and `CellAddress`).
+  `ExitOk` (`Loop/HintExits.lean`: `exit_9716`, the exit of `FrameAddress` and `CellAddress`;
+  `exit_9593`, RAX and EBX, the allocations', the witness hints' and the bit and limb hints';
+  `exit_9580`, all from the frame).
   `HintOut`'s next hint: `runHintS` to `(r', mem')` with `HandlerNext`, `r'` keeping
   `nextFree`, `steps`, `streams`, `bytecodeCount` and `fp`, the rows, pending counts and bumps
   kept. Its error exit: `ErrOut` with `ErrStored` and `ErrExitRegs (c.opc s m) e`, the rows kept.
 - `ErrOut.err` carries, as `OpErrOut`'s `OpStep` does, `TABLE`'s new blocks handed, the new
   tables' empty groups old ones, and none of the error's blocks the machine's or `TABLE`'s new
   ones; `FrameAddress.errOut_of` shows how an `ExecError::new` exit proves them.
-- A hint that pops a stream (`WitnessStack`, `WitnessHeap`) changes `r'.streams` and the taken
-  streams' `Vec`: `HintOut` does not cover it yet.
+- A hint that pops a stream (`WitnessStack`, `WitnessHeap`) ends in `HintOut`'s pop branch: the
+  handler's end and a `SegStep` whose write set is `c.W` and the stream `sid`'s cursor (8 bytes at
+  `s.hs.ptr + 40 sid + 32`); each stream after at `s.hs.ptr + 40 i` (`StreamAt`, entries `s.ent`),
+  each the old one but its cursor, their count kept. `On.of_opStepT` (`Loop/StepLift.lean`, the
+  run that also writes in the taken streams' block) and `TakenAt.popped` lift it. The pop's
+  failure is one premise per hint (`PopFailOk`, user decision 7), as walk::<Mem>'s.
 
 The table (`Loop/Handlers.lean`): `SegWalkCallees` (every callee contract once, on the callees'
 stack `S - (walkFrame + 8)`), `OpenHandlers` (one `HintOk`/`OpOk` field per handler not proved
-yet), `handlersOk`, and `walk_seg_spec`, `walk_spec` with the callees and what is open.
+yet), `handlersOk`, and `walk_seg_spec`, `walk_spec` with the callees and what is open. `Print`
+is closed by `Print.hintOk_print`: the plan has no print hint (`HintPre.noPrint`).
 
 ## The other 20 handlers
 
