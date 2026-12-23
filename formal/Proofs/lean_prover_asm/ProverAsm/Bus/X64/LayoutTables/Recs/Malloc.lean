@@ -31,12 +31,13 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr F N : Nat} {W : List Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- **`malloc(sz)` from a cut `A` to `B`**, its result the ghost `j` at `B`: `HMal`. The size is RDI's value at the
-call; `B` keeps `A`'s first `p` regions, those of `A` from `N` on blocks the code is filling or the records'. -/
+call; `B` keeps `A`'s first `p` regions, those of `A` from `N` on blocks the code is filling or the records'. The
+blocks the code is filling are named by ghosts the call keeps (`padF`, `hpad`). -/
 theorem held_malloc (hmal : MallocSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S) {A B : Cut2} {p : Nat}
     (hBl : B.rs.length ≤ p) (hBal : B.aliases = [])
     {P0 : (Nat → BitVec 64) → MachineData → Prop} {P : (Nat → BitVec 64) → Prop} {r : GRecs}
-    {pad : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) A P0 g st) (hstd : StdCut F N W [] σ0 S m0 A g)
+    {pad : List (BitVec 64 × Nat)} {padF : (Nat → BitVec 64) → List (BitVec 64 × Nat)} {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) A P0 g st) (hstd : StdCut F N W [] σ0 S m0 A g)
     {Sy : SState} {st1 : MachineState} (hm : Match (A.envAt k g st.data) Sy st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "malloc" B.i)) (hF : Held rt σ0 m0 F P r pad g st1.data)
     (hbl : ∀ s, GAt r st1.data.dmem (rspOf m0 - BitVec.ofNat 64 F) s → BlkIn N A g (pad ++ s.blocks r))
@@ -48,9 +49,11 @@ theorem held_malloc (hmal : MallocSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr
     (hbd : ∀ d2, ∀ q ∈ B.bounds,
       (q.1.eval (B.envAt k (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2) d2)).toNat < q.2)
     (hj : ∀ d2, gC σs [(.rax, j)] [] (A.envAt k g st.data) d2 j = reg d2 .rax)
+    (hpad : ∀ d2, padF (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2) = pad)
     {Q : (Nat → BitVec 64) → Prop} (hQ : ∀ d2, Q (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2)) :
     Eventually (step1 Host.exe)
-      (fun st2 => ∃ g', At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) B (HMal rt σ0 m0 F Q r pad j sz) g' st2) st1 := by
+      (fun st2 => ∃ g', At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) B
+        (fun g' d => HMal rt σ0 m0 F Q r (padF g') j sz g' d) g' st2) st1 := by
   obtain ⟨hdf, -, hpk, σ, s, hrt, hperm, hnb, hat⟩ := hF
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
   have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
@@ -60,7 +63,7 @@ theorem held_malloc (hmal : MallocSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr
   refine Eventually.mono (At2.call hA hm hpc (hmal σ) ⟨callee_rtPre hC hSr hrsp1 hk0 hrt, hdf⟩ rfl
     (σ := σs) (res := [(.rax, j)]) (resM := []) (p := p) (lim := lim) (clim := [])
     (cp := []) (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone ∨ False)
-    (H' := Hp σ0 m0) (P' := HMal rt σ0 m0 F Q r pad j sz) hok ?_) fun st2 h => ⟨_, h⟩
+    (H' := Hp σ0 m0) (P' := fun g' d => HMal rt σ0 m0 F Q r (padF g') j sz g' d) hok ?_) fun st2 h => ⟨_, h⟩
   intro st2 ⟨⟨σ', hal⟩, hdf2⟩
   rw [hrdi] at hal
   have hpost := hal.1
@@ -100,8 +103,9 @@ theorem held_malloc (hmal : MallocSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr
     (X := fun _ => False) (fun _ h => h.elim) (fun _ _ _ _ _ _ h => h) (clim := []) (fun a h => h.elim) hcv
     (hbd st2.data)
   refine ⟨hce, (fun c hc => by cases hc), hfr, hal', hbd', hcov, ?_⟩
+  show HMal rt σ0 m0 F Q r (padF _) j sz _ st2.data
   unfold HMal
-  rw [hj st2.data]
+  rw [hj st2.data, hpad st2.data]
   rcases hal.2 with ⟨h0, hl2⟩ | ⟨h0, hH, hal8, hl2⟩
   · exact .inl ⟨h0, hdf2, hQ st2.data, hpk, σ', s, hrt2, by rw [hl2]; exact hperm, hnb2, hat2⟩
   · have h8' : (reg st2.data .rax).toNat % 8 = 0 := hal8 3 (by decide) h8

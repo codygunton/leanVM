@@ -151,6 +151,9 @@ def p2 : Cut2 := mk 105 874 (regsK ++ [(.r14, .ptr 9 0), (.r13, .var 32), (.rax,
 def n2 : Cut2 := mk 107 124 (regsK ++ [(.r14, .ptr 9 0), (.r13, .var 32), (.rax, .ptr 10 0)])
   (mainW ++ keyW 9 [.var 32]) [(50, 8), (51, 544)]
 
+/-- The two forms `state_derived` takes, at the frame's 144 and 216, records; `state_derived` returns to 124. -/
+def d5 : Cut2 := mk 118 124 (regsK ++ [(.r13, .var 32)]) mainW
+
 /-! ## The operands and `bytecode` -/
 
 /-- After `state_derived`; `malloc(120)` returns to 127. -/
@@ -206,6 +209,9 @@ def n10 : Cut2 := bC 198 210 53
 def p11 : Cut2 := mC 210 914 54
 def n11 : Cut2 := bC 212 247 54
 
+/-- The operands' `Vec` at the frame's 560, a record; `bytecode` returns to 247. -/
+def d11 : Cut2 := mk 240 247 regsK mainW
+
 /-! ## The two `memory_cols` -/
 
 /-- After `bytecode`; `malloc(16)` returns to 250. -/
@@ -233,6 +239,9 @@ def n12 : Cut2 := bK2 252 262
 def p13 : Cut2 := mL2 262 919 []
 def n13 : Cut2 := bL2 264 281 []
 
+/-- The address at the frame's 216, a record; `memory_cols` returns to 281. -/
+def d13 : Cut2 := mk 275 281 regsK mainW
+
 /-- After the first `memory_cols`; `malloc(16)` returns to 284. -/
 def c7 : Cut2 := mk 281 284 regsK mainW
 
@@ -241,13 +250,16 @@ def n14 : Cut2 := bK2 286 296
 def p15 : Cut2 := mL2 296 924 []
 def n15 : Cut2 := bL2 298 315 []
 
+/-- The address at the frame's 216, a record; `memory_cols` returns to 315. -/
+def d15 : Cut2 := mk 309 315 regsK mainW
+
 /-- After the second `memory_cols`: the branch on `multiply`. -/
 def c8 : Cut2 := mk 315 0 regsK mainW
 
 /-- The main line's cut directives. -/
 def cutsM : List Nat :=
-  [44, 72, 86, 96, 98, 100, 105, 107, 124, 127, 129, 132, 134, 138, 140, 153, 155, 159, 161, 174, 176, 181, 183, 196,
-    198, 210, 212, 247, 250, 252, 262, 264, 281, 284, 286, 296, 298, 315]
+  [44, 72, 86, 96, 98, 100, 105, 107, 118, 124, 127, 129, 132, 134, 138, 140, 153, 155, 159, 161, 174, 176, 181, 183,
+    196, 198, 210, 212, 240, 247, 250, 252, 262, 264, 275, 281, 284, 286, 296, 298, 309, 315]
 
 end
 
