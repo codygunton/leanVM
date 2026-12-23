@@ -229,10 +229,10 @@ def ProductsArgs.freed (a : ProductsArgs) (T : Nat) (sc : Scratches) : BitVec 64
 scratches `sc` (`PoolReady`), apart from the arguments (`ScratchPre`); the result's 96 bytes at RDI mapped; at RSI the
 three `Leaves`, tree
 `t`'s at `96·t`, holding the leaves of the product tree of `P t` (`LeavesOf`), in live heap blocks; `D` the first tree's
-depth, `log2Ceil` of its stored leaves; at RDX the `ProverState` (`PsPre`); the constants in place (`RodataPre`); the
-vtables of the jobs it and its callees publish (`gkrVtables`, `fillEqVtables`); no
-thread panicked (`PanicFree`); the constants, the counter and the round constants none of the runtime's or the pool's
-(`RodataSafe`, the `tls_index` among them); the direction flag clear and RSP `8` modulo `16` (the System V ABI's
+depth, `log2Ceil` of its stored leaves; at RDX the `ProverState` (`PsPre`); the constants in place, apart from the
+arguments, `IN_TASK`'s byte, the `tls_index` and the round constants (`RodataPre`); the vtables of the jobs it and
+its callees publish (`gkrVtables`, `fillEqVtables`); no thread panicked (`PanicFree`); the constants, the counter and
+the round constants none of the runtime's or the pool's (`RodataSafe`, the `tls_index` among them); the direction flag clear and RSP `8` modulo `16` (the System V ABI's
 entry, which `drain` needs); the thread's `tls_index` at `tlsIndex` (offset `0`, local-dynamic) and its `IN_TASK` at
 `tb + dtpoff` clear (`tb` the dispatcher's block of thread-local storage, `sc.tbs 0`), which the code reaches through
 `__tls_get_addr` after its allocations. The regions, the `tls_index`, `IN_TASK`'s byte and the round constants with them,
@@ -248,7 +248,7 @@ def ProductsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat
     (∀ t : Fin 3, LeavesAt m.dmem (off (reg m .rsi) (leavesBytes * t.val)) (a.bufs t) (a.leaves t) ∧
       LeavesOf (a.P t) a.D (a.leaves t)) ∧
     (∀ b ∈ a.taken, b ∈ σ.live) ∧ a.D = LeanVM.log2Ceil (a.leaves 0).values.length ∧
-    PsPre σ (reg m .rdx) a.ps m.dmem ∧ RodataPre S productsRodata (a.regions m) m ∧
+    PsPre σ (reg m .rdx) a.ps m.dmem ∧ RodataPre S productsRodata rs m ∧
     VtablesAt m.dmem (gkrVtables ++ fillEqVtables) ∧
     PanicFree S (a.regions m ++ sc.regions T) m ∧
     RodataSafe σ pool wp T m.dmem (tableRegions productsRodata ++ busShared ++

@@ -374,7 +374,9 @@ theorem consts_ok (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
   have hs := pre_stack hpre
   have := hs.1
   have := hs.2.1
-  obtain ⟨hT, hRA⟩ := hpre.2.2.2.2.2.2.2.2.2.1
+  obtain ⟨hT, hRA0⟩ := hpre.2.2.2.2.2.2.2.2.2.1
+  have hRA : RegionsApart (tableRegions productsRodata) (a.regions m0) := fun x hx ⟨r, hr, h⟩ =>
+    hRA0 x hx ⟨r, List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hr)), h⟩
   have hRS := hpre.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hPF := hpre.2.2.2.2.2.2.2.2.2.2.2.1
   obtain ⟨-, hNT, hNP, -⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
