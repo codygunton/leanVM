@@ -113,25 +113,25 @@ theorem std_not_scratch (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 �
     obtain ⟨rfl, rfl⟩ := hb
     exact (hC.xs _ ⟨_, List.mem_cons_self, Clone.inRange_add hi⟩).2.2 (callee_out hC hSr hd h).2.2
 
-/-- **`memmove` within the leaf, from the frame: its precondition.** -/
+/-- **`memmove` within a node of `N` bytes, from the frame: its precondition.** -/
 theorem memmove_pre (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {Sr : Nat} (hSr : Sr + 368 ≤ S)
     {d : MachineData} (hk : Kept m0.dmem d.dmem) (hrsp : rspOf d = rspOf m0 - BitVec.ofNat 64 368)
-    {a : BitVec 64} (hnw : NoWrap a 544)
-    (hwb : ∀ x < 544, (d.dmem.get? (a + BitVec.ofNat 64 x)).isSome ∧ ¬scratchRet m0 S (a + BitVec.ofNat 64 x))
-    {o o' n : Nat} (ho : o + n ≤ 544) (ho' : o' + n ≤ 544) (ho1 : o < 544) (ho1' : o' < 544)
+    {a : BitVec 64} {N : Nat} (hnw : NoWrap a N)
+    (hwb : ∀ x < N, (d.dmem.get? (a + BitVec.ofNat 64 x)).isSome ∧ ¬scratchRet m0 S (a + BitVec.ofNat 64 x))
+    {o o' n : Nat} (ho : o + n ≤ N) (ho' : o' + n ≤ N) (ho1 : o < N) (ho1' : o' < N)
     (hrdi : reg d .rdi = off a o) (hrsi : reg d .rsi = off a o') (hrdx : (reg d .rdx).toNat = n) :
     MemmovePre Sr d := by
   have hC := ctx hpre hS
   unfold NoWrap at hnw
-  have hmap : ∀ o, o + n ≤ 544 → Mapped d.dmem (off a o) n := fun o h j hj => by
+  have hmap : ∀ o, o + n ≤ N → Mapped d.dmem (off a o) n := fun o h j hj => by
     rw [off, addr_add]; exact (hwb _ (by omega)).1
-  have hap : Apart a 544 (rspOf d) 8 :=
-    apart_of_sep (Q := fun p => ¬scratchRet m0 S p) (by decide) (by decide) (fun x hx => (hwb x hx).2)
+  have hap : Apart a N (rspOf d) 8 :=
+    apart_of_sep (Q := fun p => ¬scratchRet m0 S p) (by omega) (by decide) (fun x hx => (hwb x hx).2)
       fun j hj h => h (by
         rw [hrsp]
         have hf := frame_in hC (j := j) (by omega)
         exact frame_stack hC hf.1 hf.2)
-  have e : ∀ o, o < 544 → (off a o).toNat = a.toNat + o := fun o h => by
+  have e : ∀ o, o < N → (off a o).toNat = a.toNat + o := fun o h => by
     rw [off, toNat_add_ofNat _ _ (by omega)]
   refine ⟨callee_stackOk hC hSr hrsp hk, ?_, ?_, ?_, ?_, ?_⟩ <;> simp only [hrdi, hrsi, hrdx]
   · exact hmap o ho
@@ -143,9 +143,9 @@ theorem memmove_pre (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
 /-- **`memmove` (or `memcpy`) into a block of the world, from the frame: what it leaves.** The
 destination holds the source's bytes; memory changes only there and on the callee's stack. -/
 theorem memmove_post (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {Sr : Nat} (hSr : Sr + 368 ≤ S)
-    {d d' : MachineData} (hrsp : rspOf d = rspOf m0 - BitVec.ofNat 64 368) {a : BitVec 64}
-    (hwb : ∀ x < 544, ¬scratchRet m0 S (a + BitVec.ofNat 64 x))
-    {o n : Nat} {s : BitVec 64} (ho : o + n ≤ 544) (hrdi : reg d .rdi = off a o)
+    {d d' : MachineData} (hrsp : rspOf d = rspOf m0 - BitVec.ofNat 64 368) {a : BitVec 64} {N : Nat}
+    (hwb : ∀ x < N, ¬scratchRet m0 S (a + BitVec.ofNat 64 x))
+    {o n : Nat} {s : BitVec 64} (ho : o + n ≤ N) (hrdi : reg d .rdi = off a o)
     (hrsi : reg d .rsi = s) (hrdx : (reg d .rdx).toNat = n)
     (hq : UpToScratch Sr MemmovePost d d') :
     BytesAt d'.dmem (off a o) (NativeRustcX64.bytesOf d.dmem s n) ∧

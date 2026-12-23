@@ -36,16 +36,17 @@ section
 variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (f g : FormRs)
   (tf tg : Option Node)
 
-/-- **The parent with room, its slots moving** (`mk`, `mv`, `me`: the keys, values, edges moved): the climb at
-`d1` below `p` (100), the child's index `i` (110), `p`'s length (111); since `d1` memory changed only in `p`'s
-640 bytes and on the stack. -/
-def PFit (mk mv me : Bool) (g' : Nat → BitVec 64) (d : MachineData) : Prop :=
+/-- **The parent with room, its slots moving** (`mk`, `mv`, `me`: the keys, values, edges moved; `kw`: the key
+going up written at `i`): the climb at `d1` below `p` (100), the child's index `i` (110), `p`'s length (111); since
+`d1` memory changed only in `p`'s 640 bytes and on the stack. -/
+def PFit (mk mv me kw : Bool) (g' : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ p i cx l kup r d1, Up rt S σ0 m0 f g tf tg (g' 103).toNat ((p, i) :: cx) l kup r [] g' d1 ∧
     g' 100 = p.addr ∧ g' 101 = l.addr ∧ g' 102 = r.addr ∧ UpKey kup g' ∧ (g' 110).toNat = i ∧
     (g' 111).toNat = p.keys.length ∧ p.keys.length < 11 ∧ Kept d1.dmem d.dmem ∧ d.df = false ∧
     SameOutside d1.dmem d.dmem (fun q => InRange p.addr 640 q ∨ scratchRet m0 S q) ∧
     Gap d.dmem p.addr p.keys i mk mv ∧ EGap d.dmem p.addr (p.edges.set i l) (i + 1) me ∧
-    WordAt d.dmem (off p.addr 538) 2 p.keys.length ∧ ParAt d.dmem p.addr (parOf cx)
+    WordAt d.dmem (off p.addr 538) 2 p.keys.length ∧ ParAt d.dmem p.addr (parOf cx) ∧
+    (kw = true → KeyAt d.dmem p.addr i kup ∧ ValAt d.dmem p.addr i kup)
 
 /-- The fit's ghosts from the child's index (110): three times it (112), the next index (113), the key's slot
 (116). -/
@@ -55,13 +56,13 @@ def FitG (g' : Nat → BitVec 64) : Prop :=
 
 /-- `uf1`: the keys moved; `24 · (i + 1)` (114) and the values' size (115). -/
 def PUf1 (g' : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PFit rt S σ0 m0 f g tf tg true false false g' d ∧ FitG g' ∧
+  PFit rt S σ0 m0 f g tf tg true false false false g' d ∧ FitG g' ∧
     g' 114 = BitVec.ofNat 64 (24 * ((g' 110).toNat + 1)) ∧
     g' 115 = BitVec.ofNat 64 (24 * ((g' 111).toNat - (g' 110).toNat))
 
 /-- `uf2`, `uf3`: the keys and values moved. -/
 def PUf2 (g' : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PFit rt S σ0 m0 f g tf tg true true false g' d ∧ FitG g'
+  PFit rt S σ0 m0 f g tf tg true true false false g' d ∧ FitG g'
 
 end
 
@@ -111,9 +112,10 @@ parent's 640 bytes. -/
 theorem up_pmem (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hU : Up rt S σ0 m0 f g tf tg hl ((p, i) :: cx) l kup r ws g' d) :
     ∃ σ bl, WorldM rt σ0 m0 tf σ bl d ∧ Kept m0.dmem d.dmem ∧ (p.addr, 640) ∈ bl ∧
-      ∀ q, InBufs p.keys q → InRegions bl q ∧ ¬InRange p.addr 640 q := by
+      (∀ q, InBufs p.keys q → InRegions bl q ∧ ¬InRange p.addr 640 q) ∧
+      ∀ b ∈ l.blocks ++ kup.1.block 8 ++ r.blocks, b ∈ bl ∧ Apart p.addr 640 b.1 b.2 := by
   have hG := (fit_init hpre hS hU).1
-  obtain ⟨t, h, k, kb, m, c, T, σr, zs, d0, o, xs, ys, σ, side, pH, nd, -, -, hk0, hT, hPS, -, -, -, -, -, -, -,
+  obtain ⟨t, h, k, kb, m, c, T, σr, zs, d0, o, xs, ys, σ, side, pH, nd, -, -, hk0, hT, hPS, -, -, -, -, -, hbl, -,
     -, -, hWM, hk1, -⟩ := hU
   have hok := hPS.ok
   have hok' : PathOk cx := fun q hq => hok q (List.mem_cons_of_mem _ hq)
@@ -135,7 +137,7 @@ theorem up_pmem (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     unfold Node.size; split
     · next h => have := congrArg List.length h; rw [List.length_set, List.length_nil] at this; omega
     · rfl
-  refine ⟨σ, _, hWM, hk0.trans hk1, ?_, fun q ⟨j, hj, hr⟩ => ?_⟩
+  refine ⟨σ, _, hWM, hk0.trans hk1, ?_, fun q ⟨j, hj, hr⟩ => ?_, fun b hb => ?_⟩
   · have := hsub (a, Node.size (es.set i o)) (by rw [Clone.blocks_mk]; exact List.mem_cons_self)
     rw [hsz] at this
     simpa using this
@@ -153,6 +155,21 @@ theorem up_pmem (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     have := Clone.rest_not_node hbo ⟨_, List.mem_append_left _ hkv, hr'⟩
     rw [hsz] at this
     exact this hp
+  · -- the parent's block, apart from the subtree's, the new nodes' and the clone's
+    obtain ⟨R', hR'⟩ := plug_parent_perm hok o
+    have h1 := hpw
+    simp only [List.append_assoc] at h1
+    change (T.blocks ++ (ys ++ (xs ++ ws))).Pairwise _ at h1
+    rw [← hT] at h1
+    have h2 := ((hR'.append_right (ys ++ (xs ++ ws))).pairwise_iff fun h => apart_symm h).mp h1
+    rw [List.cons_append, List.pairwise_cons] at h2
+    have hb' := hbl.mem_iff.mp hb
+    have hin : b ∈ o.blocks ++ R' ++ (ys ++ (xs ++ ws)) := by
+      simp only [List.mem_append] at hb' ⊢; tauto
+    refine ⟨?_, h2.1 b hin⟩
+    have := halves_mem hT hok hbl b hb
+    simp only [List.mem_append] at this ⊢
+    tauto
 
 end
 
@@ -169,7 +186,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg :
   {m0 : MachineData}
 
 /-- **`PFit` from its parts**, the ghosts it reads (`Up`'s and 100 to 111) as `g'`'s. -/
-theorem pfit_of (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {mk mv me : Bool} {p : Node} {i : Nat}
+theorem pfit_of (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {mk mv me kw : Bool} {p : Node} {i : Nat}
     {cx : Path} {l r : Node} {kup : KV} {d1 d : MachineData} {g' g'' : Nat → BitVec 64}
     (hU : Up rt S σ0 m0 f g tf tg (g' 103).toNat ((p, i) :: cx) l kup r [] g' d1)
     (hg : ∀ j, UpG j ∨ (100 ≤ j ∧ j ≤ 111) → g'' j = g' j)
@@ -178,14 +195,15 @@ theorem pfit_of (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {mk
     (hk : Kept d1.dmem d.dmem) (hdf : d.df = false)
     (hs : SameOutside d1.dmem d.dmem (fun q => InRange p.addr 640 q ∨ scratchRet m0 S q))
     (hgap : Gap d.dmem p.addr p.keys i mk mv) (hegap : EGap d.dmem p.addr (p.edges.set i l) (i + 1) me)
-    (hlen : WordAt d.dmem (off p.addr 538) 2 p.keys.length) (hpar : ParAt d.dmem p.addr (parOf cx)) :
-    PFit rt S σ0 m0 f g tf tg mk mv me g'' d := by
+    (hlen : WordAt d.dmem (off p.addr 538) 2 p.keys.length) (hpar : ParAt d.dmem p.addr (parOf cx))
+    (hkw : kw = true → KeyAt d.dmem p.addr i kup ∧ ValAt d.dmem p.addr i kup) :
+    PFit rt S σ0 m0 f g tf tg mk mv me kw g'' d := by
   obtain ⟨h100, h101, h102, hK, h110, h111, hroom⟩ := hP
   have hgg : ∀ j, 100 ≤ j → j ≤ 111 → g'' j = g' j := fun j h1 h2 => hg j (.inr ⟨h1, h2⟩)
   refine ⟨p, i, cx, l, kup, r, d1, ?_, (hgg 100 (by omega) (by omega)).trans h100,
     (hgg 101 (by omega) (by omega)).trans h101, (hgg 102 (by omega) (by omega)).trans h102,
     upKey_congr hK fun j h1 h2 => hgg j (by omega) (by omega), by rw [hgg 110 (by omega) (by omega)]; exact h110,
-    by rw [hgg 111 (by omega) (by omega)]; exact h111, hroom, hk, hdf, hs, hgap, hegap, hlen, hpar⟩
+    by rw [hgg 111 (by omega) (by omega)]; exact h111, hroom, hk, hdf, hs, hgap, hegap, hlen, hpar, hkw⟩
   rw [hgg 103 (by omega) (by omega)]
   exact up_ws hpre hS hU (fun _ h => h) rfl (R := fun _ => False) (fun _ _ => rfl) (fun _ h => h.elim)
     fun j hj => hg j (.inl hj)
@@ -267,7 +285,7 @@ theorem uf0_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec Sr) (hSr : S
       (g' 111).toNat = p.keys.length ∧ p.keys.length < 11 := ⟨g100, g101, g102, hK, g110, g111, hroom⟩
   obtain ⟨hi, hel, -⟩ := up_head hU
   obtain ⟨hgap, hegap, hlen, hpar⟩ := fit_init hpre hS hU
-  obtain ⟨σ, bl, hWM, hk0, hpb, hbufs⟩ := up_pmem hpre hS hU
+  obtain ⟨σ, bl, hWM, hk0, hpb, hbufs, -⟩ := up_pmem hpre hS hU
   have hdf0 : st.data.df = false := up_df hU
   have hnw : NoWrap p.addr 640 := worldM_nowrap hpre hWM hpb
   have hnw' := hnw
@@ -318,7 +336,7 @@ theorem uf0_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec Sr) (hSr : S
       (fun q hq => alignB_bd hpre hS (c := uf3) (by decide +kernel) h17' q hq)
       ⟨pfit_of hpre hS hU (fun j hj => hg j (by unfold UpG at hj; simp; omega)) hP (hm.kept_ro hA.wf)
         ((df_leaf hm).trans hdf0) (fun q _ => by rw [hmem]; rfl) ?_ (by rw [hmem]; exact hegap) (by rw [hmem]; exact hlen)
-        (by rw [hmem]; exact hpar), by rw [e110']; exact h112, by rw [e110']; exact h113, by rw [e110']; exact h116.trans (by rw [← h100])⟩⟩)
+        (by rw [hmem]; exact hpar) (fun h => absurd h (by decide)), by rw [e110']; exact h112, by rw [e110']; exact h113, by rw [e110']; exact h116.trans (by rw [← h100])⟩⟩)
     · intro q hq
       simp only [uf3, mkA, mk, List.mem_cons, List.not_mem_nil, or_false] at hq
       subst hq
@@ -429,7 +447,7 @@ theorem uf0_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec Sr) (hSr : S
     have e110' : (g'' 110).toNat = i := by rw [hg 110 (by decide), g110]
     have e111' : (g'' 111).toNat = p.keys.length := by rw [hg 111 (by decide), g111]
     refine ⟨pfit_of hpre hS hU (fun j hj => hg j (by unfold UpG at hj; simp; omega)) hP (hk1.trans hk12) hdf2 hs02
-      hgap2 hegap2 hlen2 hpar2, ⟨?_, ?_, ?_⟩, ?_, ?_⟩
+      hgap2 hegap2 hlen2 hpar2 (fun h => absurd h (by decide)), ⟨?_, ?_, ?_⟩, ?_, ?_⟩
     · rw [e110']; exact (hgs 112).trans v112
     · rw [e110']; exact (hgs 113).trans v113
     · rw [e110', (hg 100 (by decide)).trans g100]; exact (hgs 116).trans v116
@@ -456,10 +474,10 @@ theorem uf1_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec Sr) (hSr : S
   have hC := ctx hpre hS
   have hc : Std0 uf1 = true := by decide +kernel
   obtain ⟨⟨p, i, cx, l, kup, r, d1, hU, g100, g101, g102, hK, g110, g111, hroom, hk, hdf, hs0, hgap, hegap, hlen,
-    hpar⟩, hFG, g114, g115⟩ := hA.p
+    hpar, -⟩, hFG, g114, g115⟩ := hA.p
   obtain ⟨g112, g113, g116⟩ := hFG
   obtain ⟨hi, hel, -⟩ := up_head hU
-  obtain ⟨σ, bl, hWM, hk0, hpb, hbufs⟩ := up_pmem hpre hS hU
+  obtain ⟨σ, bl, hWM, hk0, hpb, hbufs, -⟩ := up_pmem hpre hS hU
   have hk0' : Kept m0.dmem st.data.dmem := hk0.trans hk
   have hnw : NoWrap p.addr 640 := worldM_nowrap hpre hWM hpb
   have hnw' := hnw
@@ -565,7 +583,7 @@ theorem uf1_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec Sr) (hSr : S
       · exact .inr (callee_out hC hSr hrsp h).2.2
       · exact .inl (hdst q h)
   refine ⟨pfit_of hpre hS hU (fun j _ => hg j) ⟨g100, g101, g102, hK, g110, g111, hroom⟩
-    ((hk.trans hk1).trans hk12) hdf2 hs02 hgap2 hegap2 hlen2 hpar2, ?_, ?_, ?_⟩
+    ((hk.trans hk1).trans hk12) hdf2 hs02 hgap2 hegap2 hlen2 hpar2 (fun h => absurd h (by decide)), ?_, ?_, ?_⟩
   · rw [hg, hg]; exact g112
   · rw [hg, hg]; exact g113
   · rw [hg, hg, hg]; exact g116
@@ -577,10 +595,10 @@ theorem uf2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
       At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uf3 (PUf2 rt S σ0 m0 f g tf tg) g'' st') st := by
   have hc : Std0 uf2 = true := by decide +kernel
   obtain ⟨⟨p, i, cx, l, kup, r, d1, hU, g100, g101, g102, hK, g110, g111, hroom, hk, hdf, hs0, hgap, hegap, hlen,
-    hpar⟩, hFG⟩ := hA.p
+    hpar, -⟩, hFG⟩ := hA.p
   obtain ⟨g112, g113, g116⟩ := id hFG
   obtain ⟨hie, hel, -⟩ := up_head hU
-  obtain ⟨σ, bl, hWM, hk0, hpb, -⟩ := up_pmem hpre hS hU
+  obtain ⟨σ, bl, hWM, hk0, hpb, -, -⟩ := up_pmem hpre hS hU
   obtain ⟨h17, h5, h18, h19, h20, h21⟩ := base0 hA hc
   have hi : i ≤ 10 := by omega
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wUf2 ⟨trivial, trivial⟩ ?_
@@ -600,7 +618,7 @@ theorem uf2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
     exact al_uf3 g100 (by show g' 112 = _; rw [g112, g110]) h116
   · rw [hg]
     refine ⟨⟨p, i, cx, l, kup, r, d1, hU, g100, g101, g102, hK, g110, g111, hroom, hk.trans (hm.kept_ro hA.wf),
-      (df_leaf hm).trans hdf, ?_, ?_, ?_, ?_, ?_⟩, hFG⟩ <;> rw [hmem]
+      (df_leaf hm).trans hdf, ?_, ?_, ?_, ?_, ?_, fun h => absurd h (by decide)⟩, hFG⟩ <;> rw [hmem]
     exacts [hs0, hgap, hegap, hlen, hpar]
 
 end
