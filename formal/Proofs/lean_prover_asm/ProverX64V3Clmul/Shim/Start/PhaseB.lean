@@ -22,7 +22,7 @@ open ProverAsm.Model.Shim ProverAsm.Model.Execute ProverAsm.Model.End
 
 /-- **`start` past the names**: the instructions' `Vec`, the instructions, their `pc`s' check, the
 map's `Vec`, the hint lists, then the rest (`restF`). -/
-def afterNames (hd : Header) (ct : Contents) (names : List String) : Dec Program := do
+def afterNames (hd : Header) (ct : Contents) (names : List String) : Dec ProverAsm.Model.Shim.Program := do
   reserve
   let prog ← (ct.instructions.mapM decodeOp : Except Nat (List Op))
   let lists ← checkPcs prog.length ct.hints none 0
@@ -42,10 +42,10 @@ theorem start_names (hd : Header) (ct : Contents) :
 theorem area_pass {p n al : Nat} (hn : n < 2 ^ 32) (hp : n ≠ 0 → p ≠ 0 ∧ p % al = 0) :
     area p n al = pure () := by
   unfold area
-  rw [if_neg (by omega)]
   by_cases h0 : n = 0
-  · rw [if_pos h0]
-  · rw [if_neg h0, if_neg (by have := hp h0; omega)]
+  · simp [h0]
+  · have := hp h0
+    simp [show ¬ 2 ^ 32 ≤ n by omega, h0, this.1, this.2]
 
 section
 variable [Host] {c : SC}
