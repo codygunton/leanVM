@@ -30,6 +30,7 @@ theorem linked_of {stackSize : Nat} (hth : Theorems stackSize) : LinkedElfTheore
   letI : Host := mkX64Host proverX64ElfSpec lay (verifyX64Elf_structuralOk hok)
   have hP : AllPlaced := allPlaced_of_verify hok
   exact ⟨(verifyX64Elf_layout _ elfBytes lay hok).2.1, verifyX64Elf_relro _ elfBytes lay hok,
+    verifyX64Elf_data _ elfBytes lay hok,
     hth.proveCorrect hP, hth.executeCorrect hP⟩
 
 end

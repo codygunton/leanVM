@@ -8,9 +8,11 @@ public import Bridge.Elf.X64.BinaryBridge
 # Linked-ELF statement for the x86-64 prover pin
 
 `proverX64ElfSpec`: the pinned prover's ingested functions (`proverFunctions`), the read-only tables
-the contracts state (`proverRodata`), the relocated read-only tables, the contracts' vtables among
-them (`proverRelro`), no GOT slot checked against a symbol (the runtime's slots are `RuntimeOk`'s
-hypotheses), the labels the ingested code and the relocated tables name outside them unresolved
+the contracts state (`proverRodata`), the relocated read-only tables, the contracts' vtables and the
+ingested functions' jump tables among them (`proverRelro`), the writable statics the ingested code
+names (`proverData`), no GOT slot checked against a symbol (the runtime's slots are `RuntimeOk`'s
+hypotheses), the labels the ingested code, the relocated tables and the statics name outside them
+unresolved
 (`proverExtern`). `LinkedElfTheorems`: for every raw ELF64 file that `verifyX64Elf` accepts against
 it, the `Host` that `mkX64Host` builds puts each table's label at its address in the layout, and the
 end statements hold there with their placement hypothesis discharged.
@@ -30,11 +32,12 @@ def proverX64ElfSpec : X64ElfSpec where
   hiddenSyms := []
   allowExt := fun l ↦ proverExtern.contains l
   relroSecs := proverRelro
+  dataSecs := proverData
 
 /-- **The end statements on a linked ELF.** For any ELF64 byte array `elfBytes` and layout `lay` that
 `verifyX64Elf` accepts against `proverX64ElfSpec`, the `Host` that `mkX64Host` builds from the
-ingested functions and `lay` puts each table of `proverRodata` and of `proverRelro` at its address
-in `lay`, and `leanvm_prover_prove` and `leanvm_prover_execute` meet `ProveCorrect`'s and
+ingested functions and `lay` puts each table of `proverRodata` and of `proverRelro`, and each static
+of `proverData`, at its address in `lay`, and `leanvm_prover_prove` and `leanvm_prover_execute` meet `ProveCorrect`'s and
 `ExecuteCorrect`'s conclusions there.
 
 Its proof uses only the structural part of acceptance (`verifyX64Elf_layout`), as
@@ -49,6 +52,8 @@ def LinkedElfTheorems (stackSize : Nat) : Prop :=
       Kraken.label! proverRodata[j].1 = Int64.ofNat (lay.rodataAddrs.getD j 0)) ∧
     (∀ j (hj : j < proverRelro.length),
       Kraken.label! proverRelro[j].1 = Int64.ofNat (lay.relroAddrs.getD j 0)) ∧
+    (∀ j (hj : j < proverData.length),
+      Kraken.label! proverData[j].1 = Int64.ofNat (lay.dataAddrs.getD j 0)) ∧
     ProveCorrectOn stackSize ∧ ExecuteCorrectOn stackSize
 
 end ProverAsm.Statement.X64
