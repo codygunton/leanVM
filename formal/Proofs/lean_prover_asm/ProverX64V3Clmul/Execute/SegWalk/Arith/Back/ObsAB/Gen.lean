@@ -52,7 +52,7 @@ not wrapping, apart from the frame and the segment; `B`'s aliases given. -/
 theorem AtP.toNew (hA : AtP k r A Q g st) {moreA : List (Nat × Nat)} (hAk : CutOk A moreA)
     {j n : Nat} (hBk : CutOk B [(j, n)]) (hg : r.Gh g)
     (hm : Match (A.envAt k g st.data) S st1.data) (hpc : st1.pc = Host.addrOf (k + B.i))
-    {σ : List (Nat × Sym)} (hok : edgeOk2 σ A B 2 S A.dirty = true)
+    {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)} (hok : edgeOk2 σ A B 2 S lim = true)
     (hσ : σ.lookup 17 = none ∧ σ.lookup 20 = none ∧ σ.lookup 56 = none ∧ σ.lookup 57 = none)
     {a : BitVec 64} (hj : gOf σ (A.envAt k g st.data) j = a)
     (hreg : Mapped st.data.dmem a n ∧ NoWrap a n ∧ Apart (r.c.R - 8#64) 2808 a n ∧

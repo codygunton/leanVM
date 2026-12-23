@@ -20,9 +20,9 @@ over the frame (region 0, ghost 17) and the segment (1, ghost 20), as `ObsAB.mk`
 | `KR`, `KV` | 7749 (after `over`), 7760 (`_1275`) | the cell, RAX | cell |
 | `KG0`, `KGS` | 7793 (`_1284`), 7798 | the event's push, its slot | / slot |
 | `KZ` | 7808 (`_1287`) | the zero test of `k`'s lanes (R13, RDX, R14) | |
-| `C` | 8551 (`_1288`) | `get(c)`'s entry | |
+| `CE` | 8551 (`_1288`) | `get(c)`'s entry | |
 | `CO`, `CC` | 8562, 8566 | `c` in the first own range | slot / cell |
-| `CA` | 8573 (`_1292`) | the second range's test | |
+| `CT` | 8573 (`_1292`) | the second range's test | |
 | `CS` | 8589 | `c` in the second range: its slot | slot |
 | `CR`, `CV` | 8583 (after `over`), 8593 (`_1296`) | the cell | cell |
 | `CG0`, `CGS` | 8625 (`_1305`), 8630 | the event's push, its slot | / slot |
@@ -67,8 +67,8 @@ def offK : Sym := offOf (.un .trunc .W32 (.var 75))
 /-- The slot of the cell in the ghost `x`'s page, as the code forms its address. -/
 def slotG (x : Nat) : Sym := slotAt (hiS x)
 
-/-- `k`'s cell (region 3... 2) from the page's pointer (ghost 71). -/
-def cellK : List (Sym × Nat × Int) :=
+/-- `k`'s cell (region 2) from the page's pointer (ghost 71). -/
+def cellKAl : List (Sym × Nat × Int) :=
   [(mkAdd64 (.var 71) offK, 2, 0), (mkAdd64 (.var 71) (mkBin .mul .W64 offK (.lit 1)), 2, 0)]
 
 /-- The frame's words every cut keeps: the segment, `aa`, `ab` (`ObsAB.eW`); `a`'s state code
@@ -99,9 +99,9 @@ def KO : Cut2 :=
 
 def KC : Cut2 :=
   mk 7730 cellR ((.r10, .ptr 1 0) :: (.rax, .var 71) :: (.rcx, offK) :: (.rbx, .var 75) :: keepR)
-    eWG cellK [] [2]
+    eWG cellKAl [] [2]
 
-def KA : Cut2 := mk 7737 [] ((.r10, .ptr 1 0) :: (.rbx, .var 75) :: keepR) eWG
+def KA : Cut2 := mk 7737 [] ((.r10, .ptr 1 0) :: (.rbx, .var 75) :: keepR) eWG (ret := 7749)
 
 def KS : Cut2 :=
   mk 7755 slotR ((.r10, .ptr 1 0) :: (.rcx, hiS 75) :: (.rbx, .var 75) :: (.r14, .var 65) ::
@@ -125,7 +125,7 @@ def KZ : Cut2 := mk 7808 [] ((.rdi, .ptr 1 0) :: kL ++ keepR) eWG
 
 /-! ## `get(c)` -/
 
-def C : Cut2 := mk 8551 [] ((.rdi, .ptr 1 0) :: kL ++ keepR) eWG
+def CE : Cut2 := mk 8551 [] ((.rdi, .ptr 1 0) :: kL ++ keepR) eWG
 
 def CO : Cut2 :=
   mk 8562 slotR ((.rdi, .ptr 1 0) :: (.rax, hiS 58) :: kL2 ++ keepR) eWC [(slotG 58, 2, 0)] [2]
@@ -134,7 +134,7 @@ def CC : Cut2 :=
   { mk 8566 cellR ((.rdi, .ptr 1 0) :: (.rax, .var 71) :: (.rcx, offS 58) :: kL2 ++ keepR) eWC
       (cellAl 71 58) [] [2] with bounds := [ObsAB.alignB] }
 
-def CA : Cut2 := mk 8573 [] ((.rdi, .ptr 1 0) :: (.rsi, .var 58) :: kL2 ++ keepR) eWC (ret := 8583)
+def CT : Cut2 := mk 8573 [] ((.rdi, .ptr 1 0) :: (.rsi, .var 58) :: kL2 ++ keepR) eWC (ret := 8583)
 
 def CS : Cut2 :=
   mk 8589 slotR ((.rdi, .ptr 1 0) :: (.rcx, hiS 58) :: (.rbx, .var 65) :: kL2 ++ keepR) eWC

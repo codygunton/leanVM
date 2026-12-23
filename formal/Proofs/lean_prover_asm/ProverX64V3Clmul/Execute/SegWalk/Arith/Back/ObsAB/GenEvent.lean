@@ -111,7 +111,8 @@ caller's `Q'` from it. -/
 theorem AtP.toEvent (P : r.Pre) (hA : AtP k r A Q g st) (hQ : QE r s0 g st.data) (hAk : CutOk A [])
     (hBk : CutOk B [(61, 8)]) (hal : B.aliases = [(evA 69 66, 2, 0)])
     (hm : Match (A.envAt k g st.data) S st1.data) (hpc : st1.pc = Host.addrOf (k + B.i))
-    (hok : edgeOk2 σev A B 2 S A.dirty = true) (hw : writesWithin S [] = true)
+    {lim : List (Nat × Nat × Nat)} (hok : edgeOk2 σev A B 2 S lim = true)
+    (hw : writesWithin S [] = true)
     (hQ' : ∀ d, QS r s0 (gOf σev (A.envAt k g st.data)) d → Q' (gOf σev (A.envAt k g st.data)) d) :
     AtP k r B Q' (gOf σev (A.envAt k g st.data)) st1 := by
   obtain ⟨hg, M, ⟨cap, hcapW, hlt⟩, h66⟩ := hQ
@@ -163,7 +164,7 @@ frame and the segment: `MulMid` at `s0.event (.unwritten x)` there, and the call
 theorem AtP.pushEvent (P : r.Pre) (hB : AtP k r B Q g st) (hQ : QS r s0 g st.data)
     (hBk : CutOk B [(61, 8)]) (hCk : CutOk C []) (hal : C.aliases = [])
     (hm : Match (B.envAt k g st.data) S st1.data) (hpc : st1.pc = Host.addrOf (k + C.i))
-    {σ : List (Nat × Sym)} (hok : edgeOk2 σ B C 2 S B.dirty = true)
+    {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)} (hok : edgeOk2 σ B C 2 S lim = true)
     (hσ : σ.lookup 17 = none ∧ σ.lookup 20 = none ∧ σ.lookup 56 = none ∧ σ.lookup 57 = none)
     (hw : writesWithin S limEv = true)
     (hlen : ∀ i < 8, findWrite 1 (16 + i) S.mem = some (.bin .add .W64 (.var 66) (.lit 1), i))
