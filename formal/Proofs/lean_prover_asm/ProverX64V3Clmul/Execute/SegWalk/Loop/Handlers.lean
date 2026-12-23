@@ -6,6 +6,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.FrameAddress.Lift
 public import ProverX64V3Clmul.Execute.SegWalk.CellAddress.Lift
 public import ProverX64V3Clmul.Execute.SegWalk.Alloc.Lift
 public import ProverX64V3Clmul.Execute.SegWalk.Inverse.Lift
+public import ProverX64V3Clmul.Execute.SegWalk.AllocDyn.Lift
 public import ProverX64V3Clmul.Execute.SegWalk.Log2Ceil.Lift
 public import ProverX64V3Clmul.Execute.SegWalk.BitDecompose.Lift
 public import ProverX64V3Clmul.Execute.SegWalk.BitDecomposeExp.Lift
@@ -27,11 +28,11 @@ As `walk::<Mem>`'s (`WalkMem/Handlers.lean`):
   callees' contracts (`malloc`, `memcpy`, `format_inner`) with `144` bytes fewer, its frame.
 - `OpenHandlers`: what is not proved yet, each handler with no proof typed by its
   `HintOk`/`OpOk` instance (`hintTag`, `opTag`): the hints `1` to `13` but `Alloc` (`2`),
-  `CellAddress` (`5`), `Log2Ceil` (`8`), `BitDecompose` (`9`) and `BitDecomposeExp` (`10`), and
-  the ops `DEREF` (`3`), `JUMP` (`4`), `KECCAK` (`5`).
+  `AllocDyn` (`3`), `CellAddress` (`5`), `Log2Ceil` (`8`), `BitDecompose` (`9`) and
+  `BitDecomposeExp` (`10`), and the ops `DEREF` (`3`), `JUMP` (`4`), `KECCAK` (`5`).
 - `handlersOk`: every handler's obligation. The proved ones: the hints `FrameAddress` (`0`,
-  `FrameAddress.hintOk`), `Alloc` (`2`, `Alloc.hintOk`), `CellAddress` (`5`,
-  `CellAddress.hintOk`), `Log2Ceil` (`8`, `Log2Ceil.hintOk`), `BitDecompose` (`9`,
+  `FrameAddress.hintOk`), `Alloc` (`2`, `Alloc.hintOk`), `AllocDyn` (`3`, `AllocDyn.hintOk`),
+  `CellAddress` (`5`, `CellAddress.hintOk`), `Log2Ceil` (`8`, `Log2Ceil.hintOk`), `BitDecompose` (`9`,
   `BitDecompose.hintOk`), `BitDecomposeExp` (`10`, `BitDecomposeExp.hintOk`), `Inverse` (`14`,
   `Inverse.hintOk`) and `Print` (`15`, never entered: `Print.hintOk_print`); `XOR` and `MUL` (`0`,
   `1`, `Arith.arith_ok`); `SET` (`2`, `Set.set_ok`).
@@ -131,7 +132,6 @@ end SegWalkCallees
 (`hintTag`, `opTag`). -/
 structure OpenHandlers (K : WalkKit GPow) (LK : LoopKit) (rt : Runtime) (S : Nat) : Prop where
   allocFrames : HintOk K LK rt S 1
-  allocDyn : HintOk K LK rt S 3
   allocArm : HintOk K LK rt S 4
   witnessStack : HintOk K LK rt S 6
   witnessHeap : HintOk K LK rt S 7
@@ -153,6 +153,9 @@ theorem handlersOk {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : Nat}
   have hCA : HintOk K LK rt S 5 := CellAddress.hintOk C.execErrorNew C.over C.event C.spread
   have hIv : HintOk K LK rt S 14 :=
     Inverse.hintOk C.execErrorNew C.over C.event C.spread C.inv C.invStack
+  obtain ⟨T, hT, hF⟩ := C.find
+  have hAD : HintOk K LK rt S 3 :=
+    AllocDyn.hintOk C.execErrorNew C.cacheInsert C.over C.event C.spread hF hT
   have hLC : HintOk K LK rt S 8 :=
     Log2Ceil.hintOk C.execErrorNew C.over C.event C.spread C.heapBaseOk
   have hBD : HintOk K LK rt S 9 :=
@@ -164,7 +167,7 @@ theorem handlersOk {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : Nat}
   · show HintOk K LK rt S t
     match t, ht with
     | 0, _ => exact hFA | 1, _ => exact U.allocFrames | 2, _ => exact hAl
-    | 3, _ => exact U.allocDyn | 4, _ => exact U.allocArm | 5, _ => exact hCA
+    | 3, _ => exact hAD | 4, _ => exact U.allocArm | 5, _ => exact hCA
     | 6, _ => exact U.witnessStack | 7, _ => exact U.witnessHeap | 8, _ => exact hLC
     | 9, _ => exact hBD | 10, _ => exact hBE
     | 11, _ => exact U.digitDecomposeExp | 12, _ => exact U.windowsExp

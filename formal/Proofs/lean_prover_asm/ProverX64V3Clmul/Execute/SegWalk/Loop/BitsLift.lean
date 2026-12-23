@@ -34,7 +34,7 @@ open ProverX64V3Clmul.Execute.SegWalk.PutEach (HSpec errExits putEachSeg putEach
 public section
 
 /-- **What a bit or limb hint's machine keeps**: the rows, the pending counts, the bumps. -/
-def SegKeeps (s s' : SegMem GPow) : Prop :=
+abbrev SegKeeps (s s' : SegMem GPow) : Prop :=
   s'.seg.rows = s.seg.rows ∧ s'.seg.pending = s.seg.pending ∧ s'.seg.nbump = s.seg.nbump
 
 theorem SegKeeps.rfl' (s : SegMem GPow) : SegKeeps s s := ⟨rfl, rfl, rfl⟩

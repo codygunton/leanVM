@@ -71,6 +71,9 @@ structure LoopKit where
   /-- `CellAddress`'s fields: `ptr` the `u32` at `4`, `cell` the `u32` at `8`. -/
   hintAt_cellAddress : ∀ d q ptr cell, HintAt d q (.cellAddress ptr cell) →
     WordAt d (q + 4#64) 4 ptr ∧ WordAt d (q + 8#64) 4 cell
+  /-- `AllocDyn`'s fields: `ptr` the `u32` at `4`, `size` the `u32` at `8`. -/
+  hintAt_allocDyn : ∀ d q ptr size, HintAt d q (.allocDyn ptr size) →
+    WordAt d (q + 4#64) 4 ptr ∧ WordAt d (q + 8#64) 4 size
   /-- `Log2Ceil`'s fields: `dst` at `4`, `nbits` at `8`, `floor` at `12`, the bits' tag and offset
   at `16` (`WalkMem.log2CeilFields`). -/
   hintAt_log2Ceil : ∀ d q bits dst nbits floor, HintAt d q (.log2Ceil bits dst nbits floor) →
