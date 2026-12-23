@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.BitDecomposeExp.Obs.Own
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Back.Get.Arith
+import ProverAsm.Heavy
 
 /-!
 # `walk::<Segment>`'s `BitDecomposeExp` handler (x86-64), to the loop: the observe
@@ -211,5 +212,7 @@ theorem obs_done (hp : Placed code k) (hO : OverSpec c.rt c.S)
     (fun _ ⟨_, h⟩ ↦ evS_next hp HL h)
 
 end
+
+#guard_axioms obs_done
 
 end ProverX64V3Clmul.Execute.SegWalk.BitDecomposeExp.Obs

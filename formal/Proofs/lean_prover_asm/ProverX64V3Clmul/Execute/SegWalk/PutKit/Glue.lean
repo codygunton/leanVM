@@ -539,18 +539,19 @@ theorem scratch_win (H : HFrame X.d) {d1 : MachineData} (hr1 : rspOf d1 = X.d.R 
   omega
 
 /-- **A call on the segment from a cut, writing `W'`**: the machine at the cut `d` stepped to
-`s'` (RSP `R`), the walk to the call leaf `d1` writing only frame bytes the piece writes, the
-callee's own writes `W'` frame bytes the piece writes: the callee's `SegCallPre`, and its
-`SegCallPost` to `s''` is a step from the piece's entry. -/
-theorem stepped_callW (H : HFrame X.d) {fr : List (Nat × Nat)} (hfr : FrIn X fr)
-    {s' : SegMem GPow} {Q : SegHdrs → Prop} {d d1 : MachineData} (hst : Stepped X fr s' Q d)
+`s'` (RSP `R`) in `σ2`, `h2`, `tb2`, the walk to the call leaf `d1` writing only frame bytes the
+piece writes, the callee's own writes `W'` frame bytes the piece writes: the callee's
+`SegCallPre`, and its `SegCallPost` to `s''` is a step from the piece's entry. -/
+theorem step_callW (H : HFrame X.d) {fr : List (Nat × Nat)} (hfr : FrIn X fr)
+    {s' : SegMem GPow} {σ2 : RtState} {h2 : SegHdrs} {tb2 : Option GPowHdr} {d d1 : MachineData}
+    (hs : SegStep X.d.rt (X.d.S + 8) X.d.σ X.d.sa X.d.h X.d.s X.d.pg X.d.pgt X.d.ga X.d.n X.d.gh
+      X.d.tb (WP X fr) σ2 h2 s' tb2 X.d.m0 d)
     (hr : rspOf d = X.d.R) (hdf : d.df = false) (ho : s'.seg.own = X.d.s.seg.own)
     (hr1 : rspOf d1 = X.d.R - 8#64) (hdf1 : d1.df = false) (hk1 : Kept d.dmem d1.dmem)
     {Y : BitVec 64 → Prop} (hw1 : SameOutside d.dmem d1.dmem Y)
     (hY : ∀ p, Y p → InRange (frameReg X.d.R).1 (frameReg X.d.R).2 p ∧ WP X fr p)
     {W' : BitVec 64 → Prop} (hW' : ∀ p, W' p → WP X fr p) :
-    ∃ σ2 h2 tb2, Q h2 ∧
-      SegCallPre X.d.rt X.d.S σ2 X.d.sa h2 s' X.d.pg X.d.pgt X.d.ga X.d.n X.d.gh tb2 d1 ∧
+    SegCallPre X.d.rt X.d.S σ2 X.d.sa h2 s' X.d.pg X.d.pgt X.d.ga X.d.n X.d.gh tb2 d1 ∧
       ∀ {s'' : SegMem GPow} {ret : SegHdrs → MachineData → Prop} {d2 : MachineData},
         SegCallPost X.d.rt X.d.S σ2 X.d.sa h2 s' X.d.pg X.d.pgt X.d.ga X.d.n X.d.gh tb2 s''
           W' ret d1 d2 →
@@ -559,12 +560,11 @@ theorem stepped_callW (H : HFrame X.d) {fr : List (Nat × Nat)} (hfr : FrIn X fr
           ret h3 d2) ∧
         ∀ p, d2.dmem.get? p ≠ d1.dmem.get? p →
           (InRange X.d.sa segBytes p ∨ Out X.d p ∨ Unm X.d.m0 p) ∨ W' p := by
-  obtain ⟨σ2, h2, tb2, hs, hq⟩ := hst
   have O := Stepped.on H hfr hs hr hdf
   have F := (FrameOk.of_step H.on H.frame H.lookupsOff hs).1
   have hwF : SameOutside d.dmem d1.dmem (InRange (frameReg X.d.R).1 (frameReg X.d.R).2) :=
     fun p hp ↦ hw1 p fun h ↦ hp (hY p h).1
-  refine ⟨σ2, h2, tb2, hq, SegOn.call O F hr H.align hr1 hdf1 hk1 hwF, ?_⟩
+  refine ⟨SegOn.call O F hr H.align hr1 hdf1 hk1 hwF, ?_⟩
   intro s'' ret d2 hp
   have hs1 : SegStep X.d.rt (X.d.S + 8) X.d.σ X.d.sa X.d.h X.d.s X.d.pg X.d.pgt X.d.ga X.d.n
       X.d.gh X.d.tb (WP X fr) σ2 h2 s' tb2 X.d.m0 d1 :=
@@ -641,6 +641,28 @@ theorem stepped_callW (H : HFrame X.d) {fr : List (Nat × Nat)} (hfr : FrIn X fr
   · exact .inl (scratch_win H hr1 hp)
   · exact hW' p hp
 
+/-- **A call on the segment from a cut, writing `W'`** (`step_callW`), the machine at the cut
+stepped to `s'` in tables `h2` with `Q h2`. -/
+theorem stepped_callW (H : HFrame X.d) {fr : List (Nat × Nat)} (hfr : FrIn X fr)
+    {s' : SegMem GPow} {Q : SegHdrs → Prop} {d d1 : MachineData} (hst : Stepped X fr s' Q d)
+    (hr : rspOf d = X.d.R) (hdf : d.df = false) (ho : s'.seg.own = X.d.s.seg.own)
+    (hr1 : rspOf d1 = X.d.R - 8#64) (hdf1 : d1.df = false) (hk1 : Kept d.dmem d1.dmem)
+    {Y : BitVec 64 → Prop} (hw1 : SameOutside d.dmem d1.dmem Y)
+    (hY : ∀ p, Y p → InRange (frameReg X.d.R).1 (frameReg X.d.R).2 p ∧ WP X fr p)
+    {W' : BitVec 64 → Prop} (hW' : ∀ p, W' p → WP X fr p) :
+    ∃ σ2 h2 tb2, Q h2 ∧
+      SegCallPre X.d.rt X.d.S σ2 X.d.sa h2 s' X.d.pg X.d.pgt X.d.ga X.d.n X.d.gh tb2 d1 ∧
+      ∀ {s'' : SegMem GPow} {ret : SegHdrs → MachineData → Prop} {d2 : MachineData},
+        SegCallPost X.d.rt X.d.S σ2 X.d.sa h2 s' X.d.pg X.d.pgt X.d.ga X.d.n X.d.gh tb2 s''
+          W' ret d1 d2 →
+        Saved d1 d2 ∧ d2.df = false ∧ (∃ σ3 h3 tb3, SegStep X.d.rt (X.d.S + 8) X.d.σ X.d.sa X.d.h
+          X.d.s X.d.pg X.d.pgt X.d.ga X.d.n X.d.gh X.d.tb (WP X fr) σ3 h3 s'' tb3 X.d.m0 d2 ∧
+          ret h3 d2) ∧
+        ∀ p, d2.dmem.get? p ≠ d1.dmem.get? p →
+          (InRange X.d.sa segBytes p ∨ Out X.d p ∨ Unm X.d.m0 p) ∨ W' p := by
+  obtain ⟨σ2, h2, tb2, hs, hq⟩ := hst
+  exact ⟨σ2, h2, tb2, hq, step_callW H hfr hs hr hdf ho hr1 hdf1 hk1 hw1 hY hW'⟩
+
 /-- **A call on the segment from a cut** (`stepped_callW`), the callee writing nothing of its
 own. -/
 theorem stepped_call (H : HFrame X.d) {fr : List (Nat × Nat)} (hfr : FrIn X fr)
@@ -666,10 +688,120 @@ theorem stepped_call (H : HFrame X.d) {fr : List (Nat × Nat)} (hfr : FrIn X fr)
   exact ⟨a, b, c, fun p hne ↦ (d p hne).elim id False.elim⟩
 
 /-- **A call on the segment from a cut over the frame and the segment, writing `W'`**: the
-callee's contract, its precondition from `stepped_callW`, and the cut after it from the callee's
-`SegCallPost`, or a stop entry. The walk to the call wrote only the return slot; the callee's own
-writes `W'` are frame bytes the piece writes, in the call's ranges `clim`; the target `B` states
+callee's contract, its precondition from `step_callW` (and the step to the cut's machine), and
+the cut after it from the callee's `SegCallPost`, or a stop entry. The walk to the call wrote
+only the return slot; the callee's own writes `W'` are frame bytes the piece writes, in the call's ranges `clim`; the target `B` states
 the aligned frame words `os`. -/
+theorem seg_callWS (H : HFrame X.d) {fr : List (Nat × Nat)} (hfr : FrIn X fr) {A B : Cut2}
+    {restA : List (Nat × Nat)} (hArs : A.rs = rs ++ restA) (hAb : A.born = [])
+    {rest : List (Nat × Nat)} (hBrs : B.rs = rs ++ rest)
+    {os : List Nat} (hos : ∀ o ∈ os, 8 ≤ o ∧ (o - 8) % 16 = 0)
+    (hBb : B.bounds = aligned os)
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k X.d.m0 8 (Out X.d) NoH A P g st) (hg : Gh X g) (hdf : st.data.df = false)
+    (hmapA : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[r]? = some (b, n) →
+      2 ≤ r → ∀ i < n, (X.d.m0.dmem.get? (b + BitVec.ofNat 64 i)).isSome)
+    {s' : SegMem GPow} {Q : SegHdrs → Prop} (hst : Stepped X fr s' Q st.data)
+    (hr0 : rspOf st.data = X.d.R) (ho : s'.seg.own = X.d.s.seg.own)
+    {S : SState} {st1 : MachineState} (hm : Match (A.envAt k g st.data) S st1.data)
+    {l : Label} {i : Nat} (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l i)) (hi : B.i = i)
+    {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM clim : List (Nat × Nat × Nat)}
+    (hok : callOk2 σ res resM A B 2 S limCall clim [] = true)
+    (hlim : writesWithin S limCall = true)
+    (hcov : (A.dirty ++ limCall ++ clim).all (covered σ (exOf res resM) A B) = true)
+    (hrsp : S.reg .rsp = some (.ptr 0 0))
+    (hclS : ∀ a, InRange X.d.sa segBytes a → InLim (A.envAt k g st.data) clim a)
+    {W' : BitVec 64 → Prop} (hW' : ∀ p, W' p → WP X fr p)
+    (hWc : ∀ a, W' a → InLim (A.envAt k g st.data) clim a)
+    (hBal : ∀ d2 : MachineData, ∀ q ∈ B.aliases,
+      q.1.eval (B.envAt k (gC σ res resM (A.envAt k g st.data) d2) d2) =
+        (B.envAt k (gC σ res resM (A.envAt k g st.data) d2) d2).base q.2.1 + BitVec.ofInt 64 q.2.2)
+    {Pc : RtState → SegHdrs → Option GPowHdr → MachineData → Prop}
+    {Qc : RtState → SegHdrs → Option GPowHdr → MachineData → MachineData → Prop}
+    {P' : (Nat → BitVec 64) → MachineData → Prop}
+    (hspec : ∀ σ2 h2 tb2 m, Pc σ2 h2 tb2 m → Eventually (step1 Host.exe) (fun st ↦
+      (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Qc σ2 h2 tb2 m st.data) ∨ AtStop st)
+      ⟨m, Kraken.Labels.label! l⟩)
+    (hPc : ∀ σ2 h2 tb2, Q h2 →
+      SegStep X.d.rt (X.d.S + 8) X.d.σ X.d.sa X.d.h X.d.s X.d.pg X.d.pgt X.d.ga X.d.n X.d.gh
+        X.d.tb (WP X fr) σ2 h2 s' tb2 X.d.m0 st.data →
+      SegCallPre X.d.rt X.d.S σ2 X.d.sa h2 s' X.d.pg X.d.pgt X.d.ga X.d.n X.d.gh tb2 st1.data →
+      Pc σ2 h2 tb2 st1.data)
+    (hB : ∀ σ2 h2 tb2 d2, Q h2 → Qc σ2 h2 tb2 st1.data d2 → ∃ (s'' : SegMem GPow)
+      (ret : SegHdrs → MachineData → Prop),
+      SegCallPost X.d.rt X.d.S σ2 X.d.sa h2 s' X.d.pg X.d.pgt X.d.ga X.d.n X.d.gh tb2 s''
+        W' ret st1.data d2 ∧
+      ∀ σ3 h3 tb3, SegStep X.d.rt (X.d.S + 8) X.d.σ X.d.sa X.d.h X.d.s X.d.pg X.d.pgt X.d.ga
+        X.d.n X.d.gh X.d.tb (WP X fr) σ3 h3 s'' tb3 X.d.m0 d2 → ret h3 d2 → d2.df = false →
+        Gh X (gC σ res resM (A.envAt k g st.data) d2) ∧
+        Fresh2 X.d.m0 d2 (Out X.d) B (gC σ res resM (A.envAt k g st.data) d2) 2 ∧
+        P' (gC σ res resM (A.envAt k g st.data) d2) d2) :
+    Eventually (step1 Host.exe) (fun st2 ↦ At2 k X.d.m0 8 (Out X.d) NoH B P'
+      (gC σ res resM (A.envAt k g st.data) st2.data) st2 ∨ AtStop st2) st1 := by
+  have hwf := hA.wf
+  have hreg := regions_eq (k := k) (B := A) (rest := restA) hArs hg (d := st.data)
+  have hb0 : (A.envAt k g st.data).base 0 = X.d.R - 8#64 := Env.base_eq (by rw [hreg]; rfl)
+  have hr1 : rspOf st1.data = X.d.R - 8#64 := by
+    show st1.data.regs.get64 .rsp = _
+    rw [hm.regs .rsp _ hrsp]
+    show (A.envAt k g st.data).base 0 + BitVec.ofInt 64 0 = _
+    rw [hb0]
+    exact BitVec.add_zero _
+  have hnwF : NoWrap (X.d.R - 8#64) 2808 := H.frame.noWrap
+  have hk1 := hm.kept_ro hwf
+  have hw1 : SameOutside st.data.dmem st1.data.dmem (InRange (X.d.R - 8#64) 8) := fun p hp ↦
+    hm.sameOutside_within hwf hlim p fun ⟨q, hq, b, sz, hb, h1, h2⟩ ↦ hp (by
+      simp only [limCall, List.mem_singleton] at hq
+      subst hq
+      rw [hreg] at hb
+      simp only [List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
+      obtain ⟨rfl, rfl⟩ := hb
+      dsimp only at h1 h2
+      unfold NoWrap at hnwF
+      exact (ProverX64V3Clmul.Runtime.inRange_iff (by omega)).2 ⟨by omega, h2⟩)
+  obtain ⟨σ2, h2, tb2, hs2, hq2⟩ := hst
+  obtain ⟨hPc2, hpost⟩ :=
+    step_callW H hfr hs2 hr0 hdf ho hr1 (hm.df.trans hdf) hk1 hw1
+      (fun p h ↦ ⟨slot_frame H h, .inr (.inl h)⟩) hW'
+  have hmap0 : ∀ (r : Nat) (b : BitVec 64) (n : Nat),
+      (A.envAt k g st.data).regions[r]? = some (b, n) → ∀ i < n,
+        (X.d.m0.dmem.get? (b + BitVec.ofNat 64 i)).isSome := by
+    intro r b n hb i hi
+    have hb' := hb
+    rw [hreg] at hb
+    rcases r with _ | _ | r
+    · simp only [List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
+      obtain ⟨rfl, rfl⟩ := hb
+      exact H.frame.mapped i hi
+    · simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq,
+        Prod.mk.injEq] at hb
+      obtain ⟨rfl, rfl⟩ := hb
+      exact H.on.held.mapped _ List.mem_cons_self i hi
+    · exact hmapA _ b n hb' (by omega) i hi
+  refine hA.callS (Stp := AtStop) (B := B) (σ := σ) (res := res) (resM := resM) (p := 2)
+    (cp := []) (H' := NoH) (P' := P') (lim := limCall) (clim := clim)
+    (Rc := FrameAddress.RcIns (A.envAt k g st.data) X.d) hm hpc (hspec σ2 h2 tb2)
+    (hPc σ2 h2 tb2 hq2 hs2 hPc2) hi hok ?_
+  intro st2 hq
+  obtain ⟨s'', ret, hcp, hB2⟩ := hB σ2 h2 tb2 st2.data hq2 hq
+  obtain ⟨hsv, hdf2, ⟨σ3, h3, tb3, hs3, hret⟩, hchg⟩ := hpost hcp
+  obtain ⟨hg2, hfr', hP'⟩ := hB2 σ3 h3 tb3 hs3 hret hdf2
+  have chg : ∀ a, st2.data.dmem.get? a ≠ st1.data.dmem.get? a →
+      InLim (A.envAt k g st.data) clim a ∨ Out X.d a ∨ Unm X.d.m0 a := fun a hne ↦ by
+    rcases hchg a hne with (h | h | h) | h
+    · exact .inl (hclS a h)
+    · exact .inr (.inl h)
+    · exact .inr (.inr h)
+    · exact .inl (hWc a h)
+  refine ⟨⟨FrameAddress.rc_frame (c := X.d) hA hAb hmap0 chg, fun a h ↦ h.out,
+    fun r b n hb i hi ↦ FrameAddress.RcIns.apart hb hi, hsv.2, fun r hr ↦ hsv.1 r hr⟩,
+    (fun _ h ↦ by cases h), hfr', (hBal st2.data),
+    fun q hq ↦ bounds_ok H.align (by
+      rw [(base_rs (k := k) (B := B) hBrs).1]; exact hg2.base) hos q (by rw [hBb] at hq; exact hq),
+    fun a ha ↦ Or.inl (covered_all (gC_gok _ _ _ _ _) hcov (ha.elim id False.elim)), hP'⟩
+
+/-- **A call on the segment from a cut over the frame and the segment, writing `W'`**
+(`seg_callWS`), the callee's precondition from `SegCallPre` alone. -/
 theorem seg_callW (H : HFrame X.d) {fr : List (Nat × Nat)} (hfr : FrIn X fr) {A B : Cut2}
     {restA : List (Nat × Nat)} (hArs : A.rs = rs ++ restA) (hAb : A.born = [])
     {rest : List (Nat × Nat)} (hBrs : B.rs = rs ++ rest)
@@ -713,67 +845,9 @@ theorem seg_callW (H : HFrame X.d) {fr : List (Nat × Nat)} (hfr : FrIn X fr) {A
         Fresh2 X.d.m0 d2 (Out X.d) B (gC σ res resM (A.envAt k g st.data) d2) 2 ∧
         P' (gC σ res resM (A.envAt k g st.data) d2) d2) :
     Eventually (step1 Host.exe) (fun st2 ↦ At2 k X.d.m0 8 (Out X.d) NoH B P'
-      (gC σ res resM (A.envAt k g st.data) st2.data) st2 ∨ AtStop st2) st1 := by
-  have hwf := hA.wf
-  have hreg := regions_eq (k := k) (B := A) (rest := restA) hArs hg (d := st.data)
-  have hb0 : (A.envAt k g st.data).base 0 = X.d.R - 8#64 := Env.base_eq (by rw [hreg]; rfl)
-  have hr1 : rspOf st1.data = X.d.R - 8#64 := by
-    show st1.data.regs.get64 .rsp = _
-    rw [hm.regs .rsp _ hrsp]
-    show (A.envAt k g st.data).base 0 + BitVec.ofInt 64 0 = _
-    rw [hb0]
-    exact BitVec.add_zero _
-  have hnwF : NoWrap (X.d.R - 8#64) 2808 := H.frame.noWrap
-  have hk1 := hm.kept_ro hwf
-  have hw1 : SameOutside st.data.dmem st1.data.dmem (InRange (X.d.R - 8#64) 8) := fun p hp ↦
-    hm.sameOutside_within hwf hlim p fun ⟨q, hq, b, sz, hb, h1, h2⟩ ↦ hp (by
-      simp only [limCall, List.mem_singleton] at hq
-      subst hq
-      rw [hreg] at hb
-      simp only [List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
-      obtain ⟨rfl, rfl⟩ := hb
-      dsimp only at h1 h2
-      unfold NoWrap at hnwF
-      exact (ProverX64V3Clmul.Runtime.inRange_iff (by omega)).2 ⟨by omega, h2⟩)
-  obtain ⟨σ2, h2, tb2, hq2, hPc2, hpost⟩ :=
-    stepped_callW H hfr hst hr0 hdf ho hr1 (hm.df.trans hdf) hk1 hw1
-      (fun p h ↦ ⟨slot_frame H h, .inr (.inl h)⟩) hW'
-  have hmap0 : ∀ (r : Nat) (b : BitVec 64) (n : Nat),
-      (A.envAt k g st.data).regions[r]? = some (b, n) → ∀ i < n,
-        (X.d.m0.dmem.get? (b + BitVec.ofNat 64 i)).isSome := by
-    intro r b n hb i hi
-    have hb' := hb
-    rw [hreg] at hb
-    rcases r with _ | _ | r
-    · simp only [List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
-      obtain ⟨rfl, rfl⟩ := hb
-      exact H.frame.mapped i hi
-    · simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq,
-        Prod.mk.injEq] at hb
-      obtain ⟨rfl, rfl⟩ := hb
-      exact H.on.held.mapped _ List.mem_cons_self i hi
-    · exact hmapA _ b n hb' (by omega) i hi
-  refine hA.callS (Stp := AtStop) (B := B) (σ := σ) (res := res) (resM := resM) (p := 2)
-    (cp := []) (H' := NoH) (P' := P') (lim := limCall) (clim := clim)
-    (Rc := FrameAddress.RcIns (A.envAt k g st.data) X.d) hm hpc (hspec σ2 h2 tb2)
-    (hPc σ2 h2 tb2 hq2 hPc2) hi hok ?_
-  intro st2 hq
-  obtain ⟨s'', ret, hcp, hB2⟩ := hB σ2 h2 tb2 st2.data hq2 hq
-  obtain ⟨hsv, hdf2, ⟨σ3, h3, tb3, hs3, hret⟩, hchg⟩ := hpost hcp
-  obtain ⟨hg2, hfr', hP'⟩ := hB2 σ3 h3 tb3 hs3 hret hdf2
-  have chg : ∀ a, st2.data.dmem.get? a ≠ st1.data.dmem.get? a →
-      InLim (A.envAt k g st.data) clim a ∨ Out X.d a ∨ Unm X.d.m0 a := fun a hne ↦ by
-    rcases hchg a hne with (h | h | h) | h
-    · exact .inl (hclS a h)
-    · exact .inr (.inl h)
-    · exact .inr (.inr h)
-    · exact .inl (hWc a h)
-  refine ⟨⟨FrameAddress.rc_frame (c := X.d) hA hAb hmap0 chg, fun a h ↦ h.out,
-    fun r b n hb i hi ↦ FrameAddress.RcIns.apart hb hi, hsv.2, fun r hr ↦ hsv.1 r hr⟩,
-    (fun _ h ↦ by cases h), hfr', (hBal st2.data),
-    fun q hq ↦ bounds_ok H.align (by
-      rw [(base_rs (k := k) (B := B) hBrs).1]; exact hg2.base) hos q (by rw [hBb] at hq; exact hq),
-    fun a ha ↦ Or.inl (covered_all (gC_gok _ _ _ _ _) hcov (ha.elim id False.elim)), hP'⟩
+      (gC σ res resM (A.envAt k g st.data) st2.data) st2 ∨ AtStop st2) st1 :=
+  seg_callWS H hfr hArs hAb hBrs hos hBb hA hg hdf hmapA hst hr0 ho hm hpc hi hok hlim hcov hrsp
+    hclS hW' hWc hBal hspec (fun σ2 h2 tb2 hq _ hpre ↦ hPc σ2 h2 tb2 hq hpre) hB
 
 /-- **A call on the segment from a cut over the frame and the segment** (`seg_callW`), the callee
 writing the segment alone, no memory result. -/

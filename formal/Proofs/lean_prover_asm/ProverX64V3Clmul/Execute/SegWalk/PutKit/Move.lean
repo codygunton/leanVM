@@ -6,7 +6,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.PutKit.Leaves
 # An inlined `Machine::put` of `walk::<Segment>` (x86-64): edges between a piece's cuts
 
 - `frame_leaf`: a leaf that writes only frame ranges of the piece's `fr`, the machine unchanged;
-- `hint_leaf`: the hint read again.
+- `hint_leaf`, `hintF_leaf`: the hint read again (with the machine carried across, `frame_leaf`).
 
 A bit or limb handler drops the hint's region on its way through an inlined `observe` or `put`
 (their cuts are over the frame and the segment), then reads the hint again. `hint_leaf` re-opens
@@ -104,6 +104,51 @@ theorem hint_leaf (H : LPre X fr os) (Hh : HandlerPre X.d) {A B : Cut2}
   refine hA.next (B := B) (P' := P') (H' := NoH) hm hpc hok hfr ?_ (SB.bd H hg')
     (fun a ha ↦ .inl (covered_all (σ := σ) (ex := []) (fun _ _ ↦ rfl) hcov
       (ha.elim id False.elim))) hP
+  intro q hq
+  rw [hBa, List.mem_singleton] at hq
+  subst hq
+  show gOf σ (A.envAt k g st.data) j = _ + BitVec.ofInt 64 0
+  rw [base2 (k := k) (B := B) (j := j) (n := n) SB.rs, show BitVec.ofInt 64 0 = 0#64 from rfl,
+    BitVec.add_zero]
+
+
+/-- **The hint re-opened, the machine carried**: a leaf from `A` (the frame, the segment, then
+`restA`; the machine stepped to `s'`) at `B` (then the hint's first `n` bytes, ghost `j`,
+read-only, aliased by the ghost, none born) writing only frame ranges `lim` of the piece's `fr`;
+its new ghosts `σ` keep the kept ones, `j` the hint's address; at `B` the facts `P'` from the
+machine stepped to `s'` there (`frame_leaf`). -/
+theorem hintF_leaf (H : LPre X fr os) (Hh : HandlerPre X.d) {A B : Cut2}
+    {restA : List (Nat × Nat)} (hArs : A.rs = rs ++ restA) (hArsp : A.S.reg .rsp = some (.ptr 0 8))
+    {j n : Nat} (SB : Shape B [(j, n)] os) (hn : n ≤ hintBytes)
+    (hBa : B.aliases = [(.var j, 2, 0)]) (hBb : B.born = [])
+    {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k X.d.m0 8 (Out X.d) NoH A P g st) {s' : SegMem GPow} {Q : SegHdrs → Prop}
+    (hPF : P g st.data → PF X fr s' Q g st.data) (hso : s'.seg.own = X.d.s.seg.own)
+    {S : SState} {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)}
+    (hσ : ∀ i, KeptG i → σ.lookup i = none)
+    (hj : gOf σ (A.envAt k g st.data) j = X.d.q)
+    (hok : edgeOk2 σ A B 2 S lim = true)
+    (hcov : (A.dirty ++ lim).all (covered σ [] A B) = true)
+    (hlimF : ∀ q ∈ lim, q.1 = 0 ∧ 8 ≤ q.2.1 ∧ q.2.2 ≤ 2808 ∧ (q.2.1 - 8, q.2.2 - q.2.1) ∈ fr)
+    {st' : MachineState} (hm : Match (A.envAt k g st.data) S st'.data)
+    (hpc : st'.pc = Host.addrOf (k + B.i))
+    (hP : PF X fr s' Q (gOf σ (A.envAt k g st.data)) st'.data →
+      P' (gOf σ (A.envAt k g st.data)) st'.data) :
+    At2 k X.d.m0 8 (Out X.d) NoH B P' (gOf σ (A.envAt k g st.data)) st' := by
+  have hg : Gh X g := (hPF hA.p).1
+  have hg' : Gh X (gOf σ (A.envAt k g st.data)) := hg.over H.ex hσ
+  have hk0 : Kept X.d.m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have hnwQ := Hh.hint.noWrap
+  have hfr : Fresh2 X.d.m0 st'.data (Out X.d) B (gOf σ (A.envAt k g st.data)) 2 := by
+    refine fresh3 (B := B) (j := j) (n := n) SB.rs hg' ?_ ?_ ?_ ?_ ?_
+      (fun h ↦ by rw [hBb] at h; cases h)
+    all_goals rw [hj]
+    · exact fun i hi ↦ hk0 _ (Hh.hint.mapped i (by omega))
+    · unfold NoWrap at hnwQ ⊢; omega
+    · exact apart_shrink Hh.hint.frame hn
+    · exact apart_shrink (Hh.hint.seg (X.d.sa, segBytes) List.mem_cons_self) hn
+    · exact fun _ i hi ↦ out_hint Hh i (by omega)
+  refine frame_leaf H hArs hArsp hA hPF hso hok hcov hlimF hg' hm hpc hfr ?_ (SB.bd H hg') hP
   intro q hq
   rw [hBa, List.mem_singleton] at hq
   subst hq
