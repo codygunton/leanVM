@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegRun.Contract
 public import ProverX64V3Clmul.Execute.SegRun.Worker.Pools
+public import ProverX64V3Clmul.Execute.ErrConsts
 public import ProverX64V3Clmul.Execute.SegWalk.Sites
 public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteRunClosure0.Names
 public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment.Names
@@ -200,11 +201,12 @@ def WalkT (m : MachineData) (bl : List Region) (g : Segment) (pg : Nat → BitVe
 
 /-- **The read-only data a walk's callees read** (all in `.rodata`): `cpu::hints`' lookups
 (`lookupLabels`, 16 bytes each), `FROBENIUS` (6144 bytes), `TABLE`'s closure's vtable word (the 8
-bytes at 32), the pools (`segPoolRegions`), hashbrown's static empty group (16 bytes). -/
+bytes at 32), the pools (`segPoolRegions`), hashbrown's static empty group (16 bytes), the strings
+`ExecError::new` reads (`errConstRegions`). -/
 def walkConsts [Kraken.Labels] : List Region :=
   Hints.lookupLabels.map (fun l ↦ (addrOf l, 16)) ++
     [(addrOf Field.Inv.frobLabel, 6144), (addrOf Hints.vtableLabel + 32#64, 8)] ++
-    SegWalk.segPoolRegions ++ [(addrOf emptyGroupLabel, 16)]
+    SegWalk.segPoolRegions ++ [(addrOf emptyGroupLabel, 16)] ++ errConstRegions
 
 /-- `walk::<Segment>`'s jump tables: the hint loop's (`.LJTI520_0`, 16 entries, `RHint`'s order)
 and the opcode dispatch's (`.LJTI520_1`, 6 entries, `Op`'s order). -/
@@ -327,6 +329,10 @@ structure SegWalkPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (
   segConsts : HashTable.PoolsAt m.dmem SegWalk.segConsts ∧
     ∀ r ∈ HashTable.poolRegions SegWalk.segConsts, Hints.ConstArea σ m S r.1 r.2 ∧
       ∀ p, InRange r.1 r.2 p → ¬ WalkW m bl x.2.2.1 pg n p ∧ ¬ K.reads p
+  /-- The strings `ExecError::new` reads (`ErrConstsAt`), off `TABLE` in either state; `roApart`
+  keeps them off what the walk writes and the shared reads (`walkConsts`). -/
+  errConsts : ErrConstsAt σ m S ∧
+    ∀ tb, Hints.DlogTableAt σ m.dmem tb → Hints.OffTable tb errConstRegions
   /-- `bounded_dlog`'s `TABLE` in a state `tb` (`DlogTableAt`): off the stack, the built table's
   blocks not empty, apart from the static empty group, its bytes and blocks none of what the walk
   writes, the page pointers or the pages (`WalkT`). -/
@@ -655,6 +661,10 @@ structure WorkerPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (S
   the stack. -/
   segConsts : HashTable.PoolsAt m.dmem SegWalk.segConsts ∧
     ∀ r ∈ HashTable.poolRegions SegWalk.segConsts, Hints.ConstArea σ m (S + workerFrame) r.1 r.2
+  /-- The strings `ExecError::new` reads (`ErrConstsAt`), off `TABLE` in either state; `roApart`
+  keeps them off what the worker writes and the shared reads (`walkConsts`). -/
+  errConsts : ErrConstsAt σ m (S + workerFrame) ∧
+    ∀ tb, Hints.DlogTableAt σ m.dmem tb → Hints.OffTable tb errConstRegions
   /-- The read-only data (`walkConsts`, `segConsts`) is none of what the worker writes, the page
   pointers, the pages (`WorkerT`) or the shared reads. -/
   roApart : ∀ r ∈ walkConsts ++ HashTable.poolRegions SegWalk.segConsts, ∀ q, InRange r.1 r.2 q →
