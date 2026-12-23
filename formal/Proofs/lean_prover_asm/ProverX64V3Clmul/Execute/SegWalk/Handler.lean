@@ -348,7 +348,7 @@ that agrees with the entry outside the frame (`ErrConstsAt`). -/
 theorem HCore.errConstsAt (H : HCore c) {m : MachineData} (hrsp : rspOf m = c.R - 8#64)
     (hd : ∀ p, ¬ InRange (frameReg c.R).1 (frameReg c.R).2 p → m.dmem.get? p = c.m0.dmem.get? p) :
     ErrConstsAt c.σ m c.S := by
-  refine ⟨fun pr hpr ↦ BytesAt.of_agree (H.errConsts.1 pr hpr) fun i hi ↦ hd _ ?_, fun r hr ↦ ?_⟩
+  refine ⟨fun pr hpr ↦ ProverX64V3Clmul.Hints.BytesAt.of_agree (H.errConsts.1 pr hpr) fun i hi ↦ hd _ ?_, fun r hr ↦ ?_⟩
   · exact ((H.errConsts.2 (addrOf pr.1, pr.2.length) (List.mem_map_of_mem hpr)).2.2 i hi).2
   · obtain ⟨hnw, hap, hb⟩ := H.errConsts.2 r hr
     exact ⟨hnw, by rw [hrsp]; exact hap, fun i hi ↦ (hb i hi).1⟩
