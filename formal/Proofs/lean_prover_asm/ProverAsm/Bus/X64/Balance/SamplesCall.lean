@@ -212,7 +212,7 @@ theorem sample_call (hD : DuplexSpec) (h : BalancePre rt S σ0 T pool wp cell sc
   have hs2 : SameOutside st1.data.dmem st2.data.dmem (SampW m0 S g) := hso2.mono fun x hx => by
     rcases hx with hx | hx | hx
     · exact .inr (.inl hx)
-    · obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hx
+    · obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hx
       refine .inl ?_
       rw [outA, BitVec.add_assoc, ← BitVec.ofNat_add]
       exact (frame_byte h hS (by simp only [ProverAsm.Statement.Transcript.scalarSize] at hi; omega)).2.2
@@ -224,7 +224,7 @@ theorem sample_call (hD : DuplexSpec) (h : BalancePre rt S σ0 T pool wp cell sc
     σ, ⟨hb2.congr hQ fun i hi => gC_resD_lt _ _ (by omega), ?_, fun i hi => ?_⟩⟩
   · -- the frame of the call: the tag's bytes `0` before and after
     by_cases ht : InRange (psOf m0) 8 x
-    · obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists ht
+    · obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists ht
       rw [ProverAsm.Transcript.X64Tier.FsAt.tag_zero hfs2 hgr1 i hi,
         ProverAsm.Transcript.X64Tier.FsAt.tag_zero hfs1 hgr i hi]
     · refine hso2 x fun hc => hx ?_
