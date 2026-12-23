@@ -106,22 +106,19 @@ theorem side_ghosts (h : BalancePre rt S σ0 T pool wp cell sc a m0) {A : Cut2}
     rw [hargs 0 (by decide), arg_toNat (pre_frame h).2.2.2.2.1 (by decide)]
     exact h2
 
-/-- **A cut's regions at a call**, the start's: none of the runtime's at `σ`, none on the callee's stack. -/
-theorem regs_off (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) (hSr : Sr + fsz ≤ S) {A : Cut2}
+/-- **A cut's regions at a call**, the start's (its first seven): none of the runtime's at `σ`, none on the callee's
+stack. -/
+theorem regs_off7 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) (hSr : Sr + fsz ≤ S) {A : Cut2}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H A P g st)
-    (hrs : A.rs = rsF) (hlab : A.labels = labsF) {σ : RtState} {d : MachineData} (hrt : RtAt rt σ0 m0 σ d)
-    (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) :
-    ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[r]? = some (b, n) →
+    {rest : List (Nat × Nat)} (hrs : A.rs = rsF ++ rest) (hlab : A.labels = labsF) {σ : RtState} {d : MachineData}
+    (hrt : RtAt rt σ0 m0 σ d) (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) :
+    ∀ r < 7, ∀ (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[r]? = some (b, n) →
       ∀ i < n, ¬(σ.own (b + BitVec.ofNat 64 i) ∨ scratch d Sr (b + BitVec.ofNat 64 i)) := by
-  intro r b n hr i hi hc
+  intro r hr7 b n hr i hi hc
   have hrA : (A.regions g)[r]? = some (b, n) := hr
-  have hr7 : r < 7 := by
-    by_contra hge
-    rw [Cut.regions_get, hrs, List.getElem?_eq_none (by rw [rsF_eq]; simp; omega)] at hrA
-    cases hrA
   have hr' : (startRegions m0)[r]? = some (b, n) := by
-    rw [← regions_rsF hA (rest := []) (by rw [hrs, List.append_nil]) hlab hr7]; exact hrA
+    rw [← regions_rsF hA hrs hlab hr7]; exact hrA
   obtain ⟨hno, hst⟩ := start_regions_ok h hS r b n hr' i hi
   have hx := (start_facts h hS).1 _ (List.mem_of_getElem? hr')
   rcases hc with ho | hsc
@@ -135,6 +132,22 @@ theorem regs_off (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
       rw [toNat_add_ofNat _ _ (by rw [toNat_sub_ofNat (by omega)]; omega), toNat_sub_ofNat (by omega)] at hlt
       omega
     · exact hst hs
+
+/-- **A cut's regions at a call**, the start's: none of the runtime's at `σ`, none on the callee's stack. -/
+theorem regs_off (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) (hSr : Sr + fsz ≤ S) {A : Cut2}
+    {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H A P g st)
+    (hrs : A.rs = rsF) (hlab : A.labels = labsF) {σ : RtState} {d : MachineData} (hrt : RtAt rt σ0 m0 σ d)
+    (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) :
+    ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[r]? = some (b, n) →
+      ∀ i < n, ¬(σ.own (b + BitVec.ofNat 64 i) ∨ scratch d Sr (b + BitVec.ofNat 64 i)) := by
+  intro r b n hr
+  have hr7 : r < 7 := by
+    by_contra hge
+    have hrA : (A.regions g)[r]? = some (b, n) := hr
+    rw [Cut.regions_get, hrs, List.getElem?_eq_none (by rw [rsF_eq]; simp; omega)] at hrA
+    cases hrA
+  exact regs_off7 h hS hSr hA (rest := []) (by rw [hrs, List.append_nil]) hlab hrt hd r hr7 b n hr
 
 /-- A byte the runtime owned or that was not data memory at the entry is not on its stack. -/
 theorem heap_not_ret (h : BalancePre rt S σ0 T pool wp cell sc a m0) {x : BitVec 64} (hx : σ0.own x ∨ Unm m0 x) :

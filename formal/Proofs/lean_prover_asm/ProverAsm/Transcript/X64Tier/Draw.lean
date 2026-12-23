@@ -9,7 +9,7 @@ public import ProverAsm.Transcript.X64Tier.Common
 `sampledN sp n`, the `n` challenges a sponge draws one after the other: one more draw appends its challenge
 (`sampledN_succ`), and with nothing grounding it is `duplex`'s (`sampledN_duplex`). A challenge's 24 bytes as three
 ghosts' words (`LimbsAt`), read from memory (`limbsAt_of`). `duplex` on a state with nothing grounding leaves its tag's
-8 bytes as they were (`FsAt.tag_eq`).
+8 bytes `0` (`FsAt.tag_zero`), and a state across a write of its tag `0` (`FsAt.retag`).
 -/
 
 namespace ProverAsm.Transcript.X64Tier
@@ -93,28 +93,38 @@ theorem limbsAt_of {d : DataMem} {a : BitVec 64} {x : E} {g : Nat → BitVec 64}
 
 /-! ## The ground's tag -/
 
-/-- **The tag's 8 bytes of two states with nothing grounding** are the same: `0`. -/
-theorem FsAt.tag_eq {d d' : DataMem} {a : BitVec 64} {s s' : Sponge} (h : FsAt d a s) (h' : FsAt d' a s')
-    (hg : s.ground = none) (hg' : s'.ground = none) :
-    ∀ i < 8, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i) := by
+/-- **The tag's 8 bytes of a state with nothing grounding** are `0`. -/
+theorem FsAt.tag_zero {d : DataMem} {a : BitVec 64} {s : Sponge} (h : FsAt d a s) (hg : s.ground = none) :
+    ∀ i < 8, d.get? (a + BitVec.ofNat 64 i) = some 0 := by
   obtain ⟨B, hB, hat⟩ := h
-  obtain ⟨B', hB', hat'⟩ := h'
   have t := take_tag hB hg
-  have t' := take_tag hB' hg'
-  have hw : (LeanVM.Protocol.KeccakHash.wordBytes 0).length = 8 := rfl
+  have hw : LeanVM.Protocol.KeccakHash.wordBytes (0 : UInt64) = List.replicate 8 0 := by decide
   intro i hi
   have hl : i < B.length := by
     have := congrArg List.length t
-    rw [List.length_take, hw] at this
+    rw [List.length_take, hw, List.length_replicate] at this
     omega
-  have hl' : i < B'.length := by
-    have := congrArg List.length t'
-    rw [List.length_take, hw] at this
-    omega
-  have e := congrArg (fun L => L[i]?) (t'.trans t.symm)
-  simp only [List.getElem?_take, hi, ite_true, List.getElem?_eq_getElem hl, List.getElem?_eq_getElem hl',
-    Option.some.injEq] at e
-  rw [hat i hl, hat' i hl', e]
+  have e := congrArg (fun L => L[i]?) t
+  simp only [List.getElem?_take, hi, ite_true, List.getElem?_eq_getElem hl, hw, List.getElem?_replicate] at e
+  rw [hat i hl, e]
+
+/-- The 240 bytes of a state. -/
+theorem stateBytes_length {B : List UInt8} {s : Sponge} (h : StateBytes B s) : B.length = 240 := by
+  obtain ⟨-, spare, hsp, rfl⟩ := h
+  rw [List.length_append, List.length_append, length_groundBytes _ hsp, length_lanesBytes]
+  rfl
+
+/-- **A state with nothing grounding across a write of its tag `0`**, its other bytes kept. -/
+theorem FsAt.retag {d d' : DataMem} {a : BitVec 64} {s : Sponge} (h : FsAt d a s) (hg : s.ground = none)
+    (h0 : ∀ i < 8, d'.get? (a + BitVec.ofNat 64 i) = some 0)
+    (hk : ∀ i, 8 ≤ i → i < 240 → d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) : FsAt d' a s := by
+  have hz := FsAt.tag_zero h hg
+  obtain ⟨B, hB, hat⟩ := h
+  refine ⟨B, hB, fun i hi => ?_⟩
+  have h240 := stateBytes_length hB
+  by_cases h8 : i < 8
+  · rw [h0 i h8, ← hat i hi, hz i h8]
+  · rw [hk i (by omega) (by omega), hat i hi]
 
 end
 

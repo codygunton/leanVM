@@ -207,22 +207,30 @@ theorem ret_entry (h : BalancePre rt S σ0 T pool wp cell sc a m0) {x : BitVec 6
     (by rw [toNat_sub_ofNat hS0]; omega) (by rw [toNat_sub_ofNat hS0]; omega)
   exact hrt.1.2.2 i hi
 
-/-- **The slot's bytes**: the frame's, data memory at the entry, none of the runtime's, on the entry's stack. -/
-theorem slot_facts (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {l : Nat} (hl : l < 3) {i : Nat}
-    (hi : i < 32) :
-    (m0.dmem.get? (slotA m0 l + BitVec.ofNat 64 i)).isSome ∧ ¬σ0.own (slotA m0 l + BitVec.ofNat 64 i) ∧
-      scratchRet m0 S (slotA m0 l + BitVec.ofNat 64 i) := by
+/-- **A frame byte below the return address**: data memory at the entry, none of the runtime's, on the entry's
+stack. -/
+theorem frame_byte (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {o : Nat} (ho : o < fsz) :
+    (m0.dmem.get? (rspOf m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 o)).isSome ∧
+      ¬σ0.own (rspOf m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 o) ∧
+      scratchRet m0 S (rspOf m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 o) := by
   obtain ⟨hS0, hS1⟩ := stack_facts h
   have hfz : fsz = 2464 := rfl
-  have he : slotA m0 l + BitVec.ofNat 64 i = rspOf m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 (1304 + 32 * l + i) := by
-    simp only [slotA, BitVec.add_assoc, ← BitVec.ofNat_add]
-  obtain ⟨hm, hn, -⟩ := frame_entry h hS (i := 1304 + 32 * l + i) (by omega)
-  rw [he]
+  obtain ⟨hm, hn, -⟩ := frame_entry h hS (i := o) (by omega)
   refine ⟨hm, hn, ?_⟩
   unfold scratchRet
   rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0,
     toNat_add_ofNat _ _ (by rw [toNat_sub_ofNat (by omega)]; omega), toNat_sub_ofNat (by omega)]
   omega
+
+/-- **The slot's bytes**: the frame's, data memory at the entry, none of the runtime's, on the entry's stack. -/
+theorem slot_facts (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {l : Nat} (hl : l < 3) {i : Nat}
+    (hi : i < 32) :
+    (m0.dmem.get? (slotA m0 l + BitVec.ofNat 64 i)).isSome ∧ ¬σ0.own (slotA m0 l + BitVec.ofNat 64 i) ∧
+      scratchRet m0 S (slotA m0 l + BitVec.ofNat 64 i) := by
+  have he : slotA m0 l + BitVec.ofNat 64 i = rspOf m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 (1304 + 32 * l + i) := by
+    simp only [slotA, BitVec.add_assoc, ← BitVec.ofNat_add]
+  rw [he]
+  exact frame_byte h hS (by show _ < 2464; omega)
 
 /-- The slot does not wrap and lies `1304 + 32 l` into the frame. -/
 theorem slot_toNat (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {l : Nat} (hl : l < 3) :
