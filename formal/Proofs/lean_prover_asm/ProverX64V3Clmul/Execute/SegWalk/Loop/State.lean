@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.Op
 public import ProverX64V3Clmul.KeccakGkr.Frame
 public import ProverX64V3Clmul.Execute.WalkMem.Plan
 public import ProverX64V3Clmul.Execute.WalkMem.Fields
+public import ProverX64V3Clmul.Execute.WalkMem.Rows
 public import ProverX64V3Clmul.Execute.SegWalk.OnStep
 
 /-!
@@ -45,6 +46,23 @@ open ProverX64V3Clmul.Execute.WalkMem (PlanHdr PlanAt)
 
 /-! ## The kits -/
 
+/-- **`keccak_steps` from `d` to `d'`**, the `Vec<Lanes>` at `la` from `hk` and `ks` to `hk'` and
+`ks'` (`walk::<Mem>`'s `LanesPushed`): unchanged (its 24 bytes and its block's bytes kept), or one
+lane state `lanes` pushed (`keccak_steps.push`, `execute.rs:1436`): the header the new count, the
+new element's 25 lanes at `200 ks.size`, the old elements' bytes carried to the (perhaps grown)
+block; the block below `2^63` bytes. -/
+def LanesStep (d d' : DataMem) (la : BitVec 64) (hk hk' : VecHdr) (ks ks' : Array KeccakState) :
+    Prop :=
+  (ks' = ks ∧ hk' = hk ∧
+    ∀ p, InRange la 24 p ∨ InRegions (hk.block WalkMem.lanesBytes) p → d'.get? p = d.get? p) ∨
+  ∃ lanes : KeccakState, ks' = ks.push lanes ∧ VecHdrAt d' la hk' ks'.size ∧
+    WalkMem.lanesBytes * hk'.cap.toNat < 2 ^ 63 ∧
+    (∀ i (hi : i < 25),
+      WordAt d' (hk'.ptr + BitVec.ofNat 64 (WalkMem.lanesBytes * ks.size + 8 * i)) 8
+        lanes[i].toNat) ∧
+    ∀ i < WalkMem.lanesBytes * ks.size,
+      d'.get? (hk'.ptr + BitVec.ofNat 64 i) = d.get? (hk.ptr + BitVec.ofNat 64 i)
+
 /-- **What the loop keeps abstract beside `WalkKit`'s**: the Keccak steps' `Vec<Lanes>` at `la`
 holding `ks` and owning the blocks `bl`, reading only its 24 bytes and the blocks; the encodings
 of a hint's and an op's fields beyond their tags (`HintAt`, `OpAt`: each handler's group reads
@@ -55,6 +73,13 @@ structure LoopKit where
     (∀ p, (InRange la 24 p ∨ InRegions bl p) → d'.get? p = d.get? p) → Lanes d' la ks bl
   /-- The steps' `Vec` header at `la`, its length the steps'. -/
   lanes_hdr : ∀ d la ks bl, Lanes d la ks bl → ∃ h, VecHdrAt d la h ks.size
+  /-- The steps' blocks are the header's, below `2^63` bytes (`grow_one`'s precondition). -/
+  lanes_block : ∀ d la ks bl, Lanes d la ks bl → ∃ hk : VecHdr, VecHdrAt d la hk ks.size ∧
+    bl = hk.block WalkMem.lanesBytes ∧ WalkMem.lanesBytes * hk.cap.toNat < 2 ^ 63
+  /-- `KECCAK`'s step on the steps (`LanesStep`): unchanged or one lane state pushed. -/
+  lanes_step : ∀ d d' la hk hk' ks ks', Lanes d la ks (hk.block WalkMem.lanesBytes) →
+    VecHdrAt d la hk ks.size → LanesStep d d' la hk hk' ks ks' →
+    Lanes d' la ks' (hk'.block WalkMem.lanesBytes)
   HintAt : DataMem → BitVec 64 → RHint → Prop
   OpAt : DataMem → BitVec 64 → Op → Prop
   /-- A hint's fields lie in its 40 bytes. -/
@@ -130,6 +155,10 @@ structure LoopKit where
   (`WalkMem.derefFields`). -/
   opAt_deref : ∀ d q o1 o2 o3 mode, OpAt d q (.deref o1 o2 o3 mode) →
     WalkMem.derefFields d q o1 o2 o3 mode
+  /-- `Keccak`'s fields: the flags from byte `1`, the ten offsets the `u32`s from `8`
+  (`WalkMem.keccakFields`). -/
+  opAt_keccak : ∀ d q mo tail b8 cap out x flags, OpAt d q (.keccak mo tail b8 cap out x flags) →
+    WalkMem.keccakFields d q mo tail b8 cap out x flags
 
 /-! ## The call -/
 

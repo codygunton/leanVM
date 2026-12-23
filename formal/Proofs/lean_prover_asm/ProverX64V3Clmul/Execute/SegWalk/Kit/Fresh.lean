@@ -308,7 +308,7 @@ theorem heapAt_init {ro : List Region} {ra sa la e : BitVec 64} {r : Run} {g : S
       counts := fun t _ ↦ by simp [hrows]
       prof := hF.prof
       lanes := ⟨⟨0#64, 8#64⟩, ⟨hF.lanes.1, hF.lanes.2.1, hF.lanes.2.2, Nat.zero_le _⟩,
-        by simp [VecHdr.block], fun j hj ↦ absurd hj (by simp)⟩ }
+        by simp [VecHdr.block], fun j hj ↦ absurd hj (by simp), by simp⟩ }
   · simp [heapBlocks, SegHdrs.blocks, VecHdr.block, hev, hfx, hpd, hom, hlm, HashTable.block,
       rowBlocks, RowTable.blocks, emptyHT]
   · have hif : ∀ {P : Prop} [Decidable P] {c c' : BitVec 64}, c ∈ (if P then [c'] else []) →
