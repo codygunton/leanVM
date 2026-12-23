@@ -130,6 +130,20 @@ theorem pq_setG [Kraken.Labels] {rt : Runtime} {σ : RtState} {S : Nat} {m0 : Ma
     fun r r2 b b2 n n2 hne hr hr2 hb hb2 => h4 r r2 b b2 n n2 hne hr hr2 (by rwa [regions_setG hrs] at hb)
       (by rwa [regions_setG hrs] at hb2), hQ h5⟩
 
+/-- A ghost the edge does not set. -/
+theorem gOf_none [Kraken.Labels] {E : Env} {σ' : List (Nat × Sym)} {j : Nat} (h : σ'.lookup j = none) :
+    gOf σ' E j = E.vars j := by
+  unfold gOf sv; rw [h]; rfl
+
+/-- **A cut's facts with a fact about its ghosts**, apart: a call's continuation can carry how its
+ghosts relate to the caller's. -/
+theorem at2_and [Host] {rt : Runtime} {σ : RtState} {S k : Nat} {m0 : MachineData} {B : Cut2}
+    {Q : (Nat → BitVec 64) → MachineData → Prop} {Rg : (Nat → BitVec 64) → Prop} {g : Nat → BitVec 64}
+    {st : MachineState}
+    (h : At2 k m0 816 (Out σ S m0) (ScratchSort.Hv m0) B (Pq rt σ S m0 B fun g d => Q g d ∧ Rg g) g st) :
+    At2 k m0 816 (Out σ S m0) (ScratchSort.Hv m0) B (Pq rt σ S m0 B Q) g st ∧ Rg g :=
+  ⟨{ h with p := ⟨h.p.1, h.p.2.1, h.p.2.2.1, h.p.2.2.2.1, h.p.2.2.2.2.1⟩ }, h.p.2.2.2.2.2⟩
+
 /-- `Clo` with a ghost from `21` on set. -/
 theorem Clo.setG [Kraken.Labels] {m0 : MachineData} {c : BitVec 64} {g : Nat → BitVec 64} {j : Nat}
     {x : BitVec 64} (hj : 21 ≤ j) (h : Clo m0 c g) : Clo m0 c (setG g j x) := by

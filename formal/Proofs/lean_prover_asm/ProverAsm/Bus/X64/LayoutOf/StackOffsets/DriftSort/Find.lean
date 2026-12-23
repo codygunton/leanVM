@@ -273,7 +273,8 @@ theorem f_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S �
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 816 (Out σ S m0) (Hv m0) f (Pq rt σ S m0 f (PF m0 sizes xs eager c)) g st) :
     Eventually (step1 Host.exe) (fun st =>
-      ∃ g, At2 k m0 816 (Out σ S m0) (Hv m0) f1 (Pq rt σ S m0 f1 (PF1 m0 sizes xs eager c sp)) g st) st := by
+      ∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) f1 (Pq rt σ S m0 f1 (PF1 m0 sizes xs eager c sp)) g' st ∧
+        g' 23 = g 23) st := by
   have hb := pre_base hpre
   obtain ⟨-, -, -, -, hclo, hmg, W, R, rs, ds, ⟨hv, hperm, hruns, hbot, hst, hds⟩, h23, h24, h2, h27, h26,
     h28⟩ := hA.p
@@ -308,7 +309,7 @@ theorem f_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S �
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wF ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun s ⟨_, hc, _⟩ => (Quicksort.panic_false hc.1 (hlt 1 (.inr rfl))).elim,
       fun s ⟨_, hc, _⟩ => (Quicksort.panic_false hc.1 (hlt 0 (.inl rfl))).elim,
-      fun s ⟨hm, hc, hpc⟩ => .done _ ⟨gOf σF1 E, ?_⟩, trivial⟩
+      fun s ⟨hm, hc, hpc⟩ => .done _ ⟨gOf σF1 E, ?_, gOf_none (by decide)⟩, trivial⟩
   have hσ : ∀ j < 29, σF1.lookup j = none := by decide
   have e : ∀ j < 29, gOf σF1 E j = g j := fun j hj => gOf_none (hσ j hj)
   have hk' := ScratchSort.keeps_leaf hb hS hA frameCut_f (by
@@ -539,10 +540,10 @@ theorem f1_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S 
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 816 (Out σ S m0) (Hv m0) f1 (Pq rt σ S m0 f1 (PF1 m0 sizes xs eager c sp)) g st) :
     Eventually (step1 Host.exe) (fun st =>
-      (∃ g, At2 k m0 816 (Out σ S m0) (Hv m0) dp (Pq rt σ S m0 dp (PDp m0 sizes xs eager c)) g st) ∨
-      (∃ g, At2 k m0 816 (Out σ S m0) (Hv m0) a0 (Pq rt σ S m0 a0 (PScan m0 sizes xs eager c sp false)) g st) ∨
-      (∃ g, At2 k m0 816 (Out σ S m0) (Hv m0) d0 (Pq rt σ S m0 d0 (PScan m0 sizes xs eager c sp true)) g st) ∨
-      ∃ g, At2 k m0 816 (Out σ S m0) (Hv m0) sw (Pq rt σ S m0 sw (PSw m0 sizes xs eager c)) g st) st := by
+      (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) dp (Pq rt σ S m0 dp (PDp m0 sizes xs eager c)) g' st ∧ g' 23 = g 23) ∨
+      (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) a0 (Pq rt σ S m0 a0 (PScan m0 sizes xs eager c sp false)) g' st ∧ g' 23 = g 23) ∨
+      (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) d0 (Pq rt σ S m0 d0 (PScan m0 sizes xs eager c sp true)) g' st ∧ g' 23 = g 23) ∨
+      ∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) sw (Pq rt σ S m0 sw (PSw m0 sizes xs eager c)) g' st ∧ g' 23 = g 23) st := by
   have hb := pre_base hpre
   obtain ⟨-, -, -, -, W, R, rs, ds, hctx, hv, g29, g30, g31, g32, g67, g68⟩ := hA.p
   obtain ⟨hclo, hmg, hperm, hruns, hbot, hst, hds, h23, h24, h26, h27, h2, h28⟩ := id hctx
@@ -586,10 +587,10 @@ theorem f1_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S 
     rw [Coarsen.load_usize (off := 0) (by rw [regions_of (B := f1) (r := 3) (j := 20) rfl, hclo.2.2])
       (by rw [BitVec.add_zero]; exact hcsp)]; simp
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wF1 ⟨trivial, trivial, trivial, trivial, trivial⟩
-    ⟨fun s ⟨hm, hc, hpc⟩ => .done _ (.inl ⟨gOf [(33, .lit 5)] E, ?_⟩),
-      fun s ⟨hm, hc, hpc⟩ => .done _ (.inr (.inl ⟨gOf σScan0 E, ?_⟩)),
-      fun s ⟨hm, hc, hpc⟩ => .done _ (.inr (.inr (.inl ⟨gOf σScan0 E, ?_⟩))),
-      fun s ⟨hm, hc, hpc⟩ => .done _ (.inr (.inr (.inr ⟨gOf σSw2 E, ?_⟩))), trivial⟩
+    ⟨fun s ⟨hm, hc, hpc⟩ => .done _ (.inl ⟨gOf [(33, .lit 5)] E, ?_, gOf_none (by decide)⟩),
+      fun s ⟨hm, hc, hpc⟩ => .done _ (.inr (.inl ⟨gOf σScan0 E, ?_, gOf_none (by decide)⟩)),
+      fun s ⟨hm, hc, hpc⟩ => .done _ (.inr (.inr (.inl ⟨gOf σScan0 E, ?_, gOf_none (by decide)⟩))),
+      fun s ⟨hm, hc, hpc⟩ => .done _ (.inr (.inr (.inr ⟨gOf σSw2 E, ?_, gOf_none (by decide)⟩))), trivial⟩
   · -- two words, non-descending: the sorted run of them
     have h1 : (SBool.cmp .eq .W64 (.var 24) (.lit 2)).eval E = true := hc.1
     have h2' : (SBool.cmp .eq .W8 (.bin .and .W8 descS descS) (.lit 0)).eval E = true := hc.2.1

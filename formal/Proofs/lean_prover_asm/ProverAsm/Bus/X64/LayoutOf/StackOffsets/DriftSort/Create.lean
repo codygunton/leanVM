@@ -64,10 +64,6 @@ theorem sorted32 : ∀ n ≤ 32, (BinOp.apply .add .W64 (BinOp.apply .mul .W64 (
 section
 variable [Kraken.Labels] {E : Env}
 
-/-- A ghost the edge does not set. -/
-theorem gOf_none {σ' : List (Nat × Sym)} {j : Nat} (h : σ'.lookup j = none) : gOf σ' E j = E.vars j := by
-  unfold gOf sv; rw [h]; rfl
-
 /-- `min a b`, as the code computes it. -/
 theorem min_eval {a b : Sym} {x y : Nat} (ha : a.eval E = BitVec.ofNat 64 x) (hb : b.eval E = BitVec.ofNat 64 y)
     (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) :
@@ -117,7 +113,8 @@ theorem q1r_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 816 (Out σ S m0) (Hv m0) q1r (Pq rt σ S m0 q1r (PQ1r m0 sizes xs eager c)) g st) :
     Eventually (step1 Host.exe) (fun st =>
-      ∃ g, At2 k m0 816 (Out σ S m0) (Hv m0) dp (Pq rt σ S m0 dp (PDp m0 sizes xs eager c)) g st) st := by
+      ∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) dp (Pq rt σ S m0 dp (PDp m0 sizes xs eager c)) g' st ∧
+        g' 23 = g 23) st := by
   have hb := pre_base hpre
   obtain ⟨-, -, -, -, hclo, hmg, W, Z, R, rs, ds, ⟨hv, hperm, hruns, hbot, hst, hds⟩, h34, hZ0, hZ32, h23,
     h26⟩ := hA.p
@@ -126,7 +123,7 @@ theorem q1r_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S
   have hr0 : (q1r.envAt k g st.data).regions[0]? = some (rspOf m0 - BitVec.ofNat 64 816, 824) := by
     rw [← e17]; rfl
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wQ1r ⟨trivial, trivial⟩
-    ⟨fun s ⟨hm, _, hpc⟩ => .done _ ⟨gOf σQ1r (q1r.envAt k g st.data), ?_⟩, trivial⟩
+    ⟨fun s ⟨hm, _, hpc⟩ => .done _ ⟨gOf σQ1r (q1r.envAt k g st.data), ?_, gOf_none (by decide)⟩, trivial⟩
   obtain ⟨hww, -⟩ := ScratchSort.ww_of_edgeOkF okQ1rDp
   obtain ⟨hreg, hba⟩ := rs0_regsOk hpre (B := dp) (g := gOf σQ1r (q1r.envAt k g st.data)) rfl (by decide) rfl
     e17 hclo
@@ -169,8 +166,8 @@ theorem run_qs (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S �
     (hrcx : reg s.data .rcx = reg m0 .rcx) (hr8 : (reg s.data .r8).toNat % 2 ^ 32 ≤ L)
     (hr9 : reg s.data .r9 = 0) :
     Eventually (step1 Host.exe) (fun st =>
-      (∃ g, At2 k m0 816 (Out σ S m0) (Hv m0) dp (Pq rt σ S m0 dp (PDp m0 sizes xs eager c)) g st) ∨
-      AtStop st) s := by
+      (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) dp (Pq rt σ S m0 dp (PDp m0 sizes xs eager c)) g' st ∧
+        g' 23 = g 23) ∨ AtStop st) s := by
   have hb := pre_base hpre
   obtain ⟨-, -, -, -, -, -, -, h48, -, -, -, -, -, -⟩ := id hpre
   obtain ⟨hv, hperm, hruns, hbot, hst, hds⟩ := id hl
@@ -197,7 +194,7 @@ theorem run_qs (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S �
   have e34 : (gOf σQ1 (A.envAt k g st.data) 34).toNat = m := by
     show (min32.eval _).toNat = _
     rw [hmin, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-  refine Eventually.bind (qs_at (Q' := PQ1r m0 sizes xs eager c) hpre hS hSq hqs hA hcA frameCut_q1r (by decide)
+  refine Eventually.bind (qs_at (Q' := fun g' d => PQ1r m0 sizes xs eager c g' d ∧ g' 23 = g 23) hpre hS hSq hqs hA hcA frameCut_q1r (by decide)
     rfl hbn hm hrsp hpc rfl hok (P := W) (Z := R.take m) (R := R.drop m) hv' hperm' (by omega) hrdi
     hrsi hrdx hrcx hr8 hr9
     (by rw [show (reg m0 .r9) = g 9 from (hA.fixed.regs .r9).symm]; exact he) (by omega)
@@ -206,13 +203,14 @@ theorem run_qs (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S �
     (fun d2 hk2 => by
       rw [show q1r.aliases = clos from rfl]
       exact clos_al hpre rfl hclo hk2 (hA.fixed.regs .r9))
-    fun d2 hv2 hfr _ => ⟨hclo, hmg, W, R.take m, R.drop m, rs, ds,
+    fun d2 hv2 hfr _ => ⟨⟨hclo, hmg, W, R.take m, R.drop m, rs, ds,
       ⟨by rwa [List.append_assoc] at hv2,
         (((keySort_perm sizes _).append_right _).append_left W).trans (by rw [← List.append_assoc]; exact hperm'),
         hruns, hbot, stackAt_frame hst1 hds (by have := hb.stack.1; omega) hfr, hds⟩,
-      by rw [e34, hZ], by omega, by omega, h23, h26⟩) fun s' h => ?_
+      by rw [e34, hZ], by omega, by omega, h23, h26⟩, gOf_none (by decide)⟩) fun s' h => ?_
   rcases h with ⟨g', h⟩ | h
-  · exact Eventually.mono (q1r_step hp hS hpre h) fun _ h => .inl h
+  · obtain ⟨h, e⟩ := at2_and h
+    exact Eventually.mono (q1r_step hp hS hpre h) fun _ ⟨g2, h2, e2⟩ => .inl ⟨g2, h2, e2.trans e⟩
   · exact .done _ (.inr h)
 
 /-- **From `hd`**: the run's creation, to `find_existing_run` (`f`) or the run's depth (`dp`). -/
@@ -221,8 +219,10 @@ theorem hd_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S 
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 816 (Out σ S m0) (Hv m0) hd (Pq rt σ S m0 hd (PHd m0 sizes xs eager c)) g st) :
     Eventually (step1 Host.exe) (fun st =>
-      (∃ g, At2 k m0 816 (Out σ S m0) (Hv m0) f (Pq rt σ S m0 f (PF m0 sizes xs eager c)) g st) ∨
-      (∃ g, At2 k m0 816 (Out σ S m0) (Hv m0) dp (Pq rt σ S m0 dp (PDp m0 sizes xs eager c)) g st) ∨
+      (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) f (Pq rt σ S m0 f (PF m0 sizes xs eager c)) g' st ∧
+        g' 23 = g 23) ∨
+      (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) dp (Pq rt σ S m0 dp (PDp m0 sizes xs eager c)) g' st ∧
+        g' 23 = g 23) ∨
       AtStop st) st := by
   have hb := pre_base hpre
   obtain ⟨-, -, -, -, -, -, hk48, h48, h8, -, -, -, hend, hpos⟩ := id hpre
@@ -273,9 +273,10 @@ theorem hd_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S 
     · rw [e 26 (by decide)]; exact h26
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wHd
     ⟨trivial, trivial, trivial, rfl, trivial⟩
-    ⟨fun s ⟨hm, hc, hpc⟩ => .done _ (.inl ⟨gOf σF (hd.envAt k g st.data), ?_⟩),
-      fun s ⟨hm, hc, hpc⟩ => .done _ (.inr (.inl ⟨gOf (σSorted (.var 24)) (hd.envAt k g st.data), ?_⟩)),
-      fun s ⟨hm, hc, hpc⟩ => .done _ (.inr (.inl ⟨gOf σLazy (hd.envAt k g st.data), ?_⟩)),
+    ⟨fun s ⟨hm, hc, hpc⟩ => .done _ (.inl ⟨gOf σF (hd.envAt k g st.data), ?_, gOf_none (by decide)⟩),
+      fun s ⟨hm, hc, hpc⟩ => .done _ (.inr (.inl ⟨gOf (σSorted (.var 24)) (hd.envAt k g st.data), ?_,
+        gOf_none (by decide)⟩)),
+      fun s ⟨hm, hc, hpc⟩ => .done _ (.inr (.inl ⟨gOf σLazy (hd.envAt k g st.data), ?_, gOf_none (by decide)⟩)),
       fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- two words or more, at least the good run's length: `find_existing_run`
     have h2 : (!(CmpOp.apply .ult .W64 (g 24) (BitVec.ofNat 64 2))) = true := hc.1

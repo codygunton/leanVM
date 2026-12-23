@@ -3,14 +3,11 @@ module
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.DriftSort.Scan
 
 /-!
-# `drift::sort`: the run's end and the reverse's swaps
+# `drift::sort`: the reverse's single swaps
 
-`rn_step`: at the run's end, `L` words of the rest in one direction:
-- shorter than the good run's length: lazy, an unsorted run of `min |R| mg` words; eager, `quicksort`
-  of `min |R| 32` (`run_qs`);
-- else non-descending: the sorted run of the `L` words;
-- else strictly descending, reversed: by single swaps (`sw`) when `L / 2 < 8`, else eight at a time
-  first (`rv`, `PRv`).
+The facts at the eight-word swaps (`PRv`, their steps in `Reverse.lean`) and the run lemmas the run's
+end (`Run.lean`) uses: a non-descending run and a reversed strictly descending one are sorted
+(`asc_runOk`, `rev_runOk`).
 
 `sw_step`: one swap of the words `j` and `L - 1 - j` (`revK_succ`); after the `L / 2`th, the sorted
 run of the reversed words (`sorted_rev_of_adj`).
@@ -169,13 +166,14 @@ theorem v_update (hS : 816 ≤ S) (hpre : DriftSortPre rt S σ eager sizes xs c 
 omit [Host] in
 theorem writable_sw : writable sw = [(0, 0, 816), (4, 0, 8), (5, 0, 8)] := by decide
 
-/-- A byte in a range `writable sw` gives, from the frame or one of the swap's two words. -/
+/-- A byte in a range `writable A`, the frame and two born regions of `n` bytes (the swaps' words):
+in the frame or one of the two. -/
 theorem sw_lim {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k m0 816 (Out σ S m0) (Hv m0) A P g st) (hcA : FrameCut A) {r4 r5 : Nat}
-    (h4 : A.rs[4]? = some (r4, 8)) (h5 : A.rs[5]? = some (r5, 8))
-    (hlim : writable A = [(0, 0, 816), (4, 0, 8), (5, 0, 8)]) {a : BitVec 64}
+    {st : MachineState} (hA : At2 k m0 816 (Out σ S m0) (Hv m0) A P g st) (hcA : FrameCut A) {r4 r5 n : Nat}
+    (h4 : A.rs[4]? = some (r4, n)) (h5 : A.rs[5]? = some (r5, n))
+    (hlim : writable A = [(0, 0, 816), (4, 0, n), (5, 0, n)]) {a : BitVec 64}
     (h : InLim (A.envAt k g st.data) (writable A) a) :
-    FrameByte 816 m0 a ∨ InRange (g r4) 8 a ∨ InRange (g r5) 8 a := by
+    FrameByte 816 m0 a ∨ InRange (g r4) n a ∨ InRange (g r5) n a := by
   rw [hlim] at h
   obtain ⟨q, hq, b, sz, hbq, h1, h2⟩ := h
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -199,8 +197,9 @@ theorem sw_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S 
     (hA : At2 k m0 816 (Out σ S m0) (Hv m0) sw (Pq rt σ S m0 sw (PSw m0 sizes xs eager c)) g st) :
     Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) sw (Pq rt σ S m0 sw (PSw m0 sizes xs eager c)) g' st' ∧
-        (g 39).toNat - (g 35).toNat > (g' 39).toNat - (g' 35).toNat) ∨
-      ∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) dp (Pq rt σ S m0 dp (PDp m0 sizes xs eager c)) g' st') st := by
+        (g 39).toNat - (g 35).toNat > (g' 39).toNat - (g' 35).toNat ∧ g' 23 = g 23) ∨
+      ∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) dp (Pq rt σ S m0 dp (PDp m0 sizes xs eager c)) g' st' ∧
+        g' 23 = g 23) st := by
   have hb := pre_base hpre
   obtain ⟨-, -, -, -, W, R, rs, ds, L, j, hctx, hv, hadj, hL2, hLR, hj, g35, g39, g40, g41, g38⟩ := hA.p
   obtain ⟨hclo, hmg, hperm, hruns, hbot, hst, hds, h23, h24, h26, h27, h2, h28⟩ := id hctx
@@ -273,7 +272,7 @@ theorem sw_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S 
     rw [eq_toNat, g39, g35, add_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega),
       Nat.mod_eq_of_lt (by omega)]
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wSw ⟨trivial, trivial, trivial⟩
-    ⟨fun s ⟨hm, hc, hpc⟩ => .done _ (.inl ⟨gOf σSwN E, ?_⟩), fun s ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨gOf (σSorted (.var 40)) E, ?_⟩), trivial⟩
+    ⟨fun s ⟨hm, hc, hpc⟩ => .done _ (.inl ⟨gOf σSwN E, ?_⟩), fun s ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨gOf (σSorted (.var 40)) E, ?_, gOf_none (by decide)⟩), trivial⟩
   · -- the next swap
     have h1 : (SBool.not (.cmp .eq .W64 (.var 39) inc35)).eval E = true := hc.1
     have h1' : L / 2 ≠ j + 1 := by
@@ -287,7 +286,7 @@ theorem sw_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S 
     refine ⟨to_sw hS hpre hA frameCut_sw hm hpc okSwSw e hctx
       (stackAt_leaf hm hr0 wRun_stack.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 hst hds)
       (hmem hm wSw_mem.1 hww) hadj hL2 hLR (by omega) g35' (g39'.trans g39) ((gOf_none (by decide)).trans g40)
-      ?_ ?_, ?_⟩
+      ?_ ?_, ?_, gOf_none (by decide)⟩
     · show BinOp.apply .add .W64 (g 28) (BinOp.apply .mul .W64 (BinOp.apply .add .W64 (g 35) (BitVec.ofNat 64 1))
         (BitVec.ofNat 64 8)) = _
       rw [h28, g35, add_ofNat, addr2]

@@ -56,8 +56,10 @@ theorem dp_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S 
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 816 (Out σ S m0) (Hv m0) dp (Pq rt σ S m0 dp (PDp m0 sizes xs eager c)) g st) :
     Eventually (step1 Host.exe) (fun st =>
-      (∃ g, At2 k m0 816 (Out σ S m0) (Hv m0) ps (Pq rt σ S m0 ps (PPs m0 sizes xs eager c)) g st) ∨
-      ∃ g, At2 k m0 816 (Out σ S m0) (Hv m0) mh (Pq rt σ S m0 mh (PMh m0 sizes xs eager c)) g st) st := by
+      (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) ps (Pq rt σ S m0 ps (PPs m0 sizes xs eager c)) g' st ∧
+        g' 23 = g 23) ∨
+      ∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) mh (Pq rt σ S m0 mh (PMh m0 sizes xs eager c)) g' st ∧
+        g' 23 = g 23) st := by
   have hb := pre_base hpre
   obtain ⟨-, -, -, -, hclo, hmg, W, N, R, rs, ds, ⟨hv, hperm, hruns, hbot, hst, hds⟩, hN, hNR, h23, h26,
     hN0⟩ := hA.p
@@ -88,8 +90,8 @@ theorem dp_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S 
       exact clos_al hpre hrs hclo (ScratchSort.keeps_leaf hb hS hA frameCut_dp (fun r hr => by cases hr) hm
         (ScratchSort.ww_of_edgeOkF hok).1) (hA.fixed.regs .r9)
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wDp ⟨trivial, trivial, trivial⟩
-    ⟨fun s ⟨hm, hc, hpc⟩ => .done _ (.inl ⟨gOf σDp (dp.envAt k g st.data), ?_⟩),
-      fun s ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨gOf σDp (dp.envAt k g st.data), ?_⟩), trivial⟩
+    ⟨fun s ⟨hm, hc, hpc⟩ => .done _ (.inl ⟨gOf σDp (dp.envAt k g st.data), ?_, gOf_none (by decide)⟩),
+      fun s ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨gOf σDp (dp.envAt k g st.data), ?_, gOf_none (by decide)⟩), trivial⟩
   · -- fewer than two entries: the push
     have h2 : CmpOp.apply .ult .W64 (g 26) (BitVec.ofNat 64 2) = true := hc.1
     rw [ult_toNat] at h2

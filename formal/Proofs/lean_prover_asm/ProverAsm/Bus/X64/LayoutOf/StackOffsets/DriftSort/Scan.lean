@@ -56,7 +56,7 @@ theorem scanH_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt
     (hA : At2 k m0 816 (Out σ S m0) (Hv m0) A (Pq rt σ S m0 A (PScan m0 sizes xs eager c sp dsc)) g st) :
     Eventually (step1 Host.exe) (fun st =>
       ∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) B (Pq rt σ S m0 B (PScanC m0 sizes xs eager c sp dsc)) g' st ∧
-        scanLeft g' = scanLeft g) st := by
+        scanLeft g' = scanLeft g ∧ g' 23 = g 23) st := by
   have hb := pre_base hpre
   obtain ⟨-, -, -, -, W, R, rs, ds, i, hctx, hv, hi2, hiR, g35, g29, g36, g37, g38, g66, g67, hadj⟩ := hA.p
   obtain ⟨hclo, hmg, hperm, hruns, hbot, hst, hds, h23, h24, h26, h27, h2, h28⟩ := id hctx
@@ -153,13 +153,14 @@ theorem scanH_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt
   · refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wA0 ⟨trivial, trivial, trivial, trivial⟩
       ⟨fun s ⟨_, hc, _⟩ => (Quicksort.panic_false hc.1 (hlt L4 hRi)).elim,
         fun s ⟨_, hc, _⟩ => (Quicksort.panic_false hc.1 (hlt g29 hRi1)).elim,
-        fun s ⟨hm, hc, hpc⟩ => .done _ ⟨_, hnext hm hpc okA0A1 wRun_stack.2.2.2.2.1 wRun_frame.2.2.2.2.1, hsl⟩,
+        fun s ⟨hm, hc, hpc⟩ => .done _ ⟨_, hnext hm hpc okA0A1 wRun_stack.2.2.2.2.1 wRun_frame.2.2.2.2.1, hsl,
+          gOf_none (by decide)⟩,
         trivial⟩
   · refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wDs0 ⟨trivial, trivial, trivial, trivial⟩
       ⟨fun s ⟨_, hc, _⟩ => (Quicksort.panic_false hc.1 (hlt L4 hRi)).elim,
         fun s ⟨_, hc, _⟩ => (Quicksort.panic_false hc.1 (hlt g29 hRi1)).elim,
         fun s ⟨hm, hc, hpc⟩ => .done _ ⟨_, hnext hm hpc okD0D1 wRun_stack.2.2.2.2.2.2.2.2.1
-          wRun_frame.2.2.2.2.2.2.2.2.1, hsl⟩, trivial⟩
+          wRun_frame.2.2.2.2.2.2.2.2.1, hsl, gOf_none (by decide)⟩, trivial⟩
 
 /-- `is_less(R[i], R[i-1])` as the scan computes it, the sizes `g36` (of `R[i-1]`) and region 5's word
 (of `R[i]`). -/
@@ -176,8 +177,9 @@ theorem scanC_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt
     (hB : At2 k m0 816 (Out σ S m0) (Hv m0) B (Pq rt σ S m0 B (PScanC m0 sizes xs eager c sp dsc)) g st) :
     Eventually (step1 Host.exe) (fun st =>
       (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) A (Pq rt σ S m0 A (PScan m0 sizes xs eager c sp dsc)) g' st ∧
-        scanLeft g' < scanLeft g) ∨
-      ∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) rn (Pq rt σ S m0 rn (PRn m0 sizes xs eager c)) g' st) st := by
+        scanLeft g' < scanLeft g ∧ g' 23 = g 23) ∨
+      ∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) rn (Pq rt σ S m0 rn (PRn m0 sizes xs eager c)) g' st ∧
+        g' 23 = g 23) st := by
   have hb := pre_base hpre
   obtain ⟨-, -, -, -, ⟨W, R, rs, ds, i, hctx, hv, hi2, hiR, g35, g29, g36, g37, g38, g66, g67, hadj⟩, hw39, g40⟩ :=
     hB.p
@@ -223,16 +225,17 @@ theorem scanC_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt
       s.pc = Host.addrOf (k + rn.i) → edgeOkF 18 σ' B rn 4 Sy (writable B) = true → StackKept Sy = true →
       writesWithin Sy [(0, 0, 816)] = true → (∀ j < 29, σ'.lookup j = none) → σ'.lookup 37 = none →
       gOf σ' E 35 = BitVec.ofNat 64 L → 2 ≤ L → L ≤ R.length → Adj (Dir sizes dsc) R L →
-      ∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) rn (Pq rt σ S m0 rn (PRn m0 sizes xs eager c)) g' s :=
+      ∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) rn (Pq rt σ S m0 rn (PRn m0 sizes xs eager c)) g' s ∧ g' 23 = g 23 :=
     fun L hm hpc hok hsk hww hσ h37 g35' hL2 hLR had =>
       ⟨_, to_rn hS hpre hB hcB hm hpc hok (fun j hj => gOf_none (hσ j hj)) hctx (stackAt_leaf hm hr0 hsk hst hds)
-        (v_frame hS hpre hB hcB hm hww (by simp; omega) hv) hL2 hLR g35' ((gOf_none h37).trans g37) had⟩
+        (v_frame hS hpre hB hcB hm hww (by simp; omega) hv) hL2 hLR g35' ((gOf_none h37).trans g37) had,
+        gOf_none (hσ 23 (by decide))⟩
   -- The next word.
   have hnx : ∀ {s : MachineState} {Sy : SState}, Match E Sy s.data → s.pc = Host.addrOf (k + A.i) →
       edgeOkF 18 σScanN B A 4 Sy (writable B) = true → StackKept Sy = true →
       writesWithin Sy [(0, 0, 816)] = true → i + 1 < R.length → q = dsc →
       ∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) A (Pq rt σ S m0 A (PScan m0 sizes xs eager c sp dsc)) g' s ∧
-        scanLeft g' < scanLeft g := by
+        scanLeft g' < scanLeft g ∧ g' 23 = g 23 := by
     intro s Sy hm hpc hok hsk hww hi1 hqd
     have e : ∀ j < 29, gOf σScanN E j = g j := fun j hj => gOf_none (by revert hj; revert j; decide)
     have g35' : gOf σScanN E 35 = BitVec.ofNat 64 (i + 1) := by
@@ -245,7 +248,7 @@ theorem scanC_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt
       (v_frame hS hpre hB hcB hm hww (by simp; omega) hv) (i := i + 1) (by omega) hi1 g35'
       (by show g 39 = _; rw [g39]; rfl) (by show E.load 5 0 8 = _; rw [L5]; rfl)
       ((gOf_none (by decide)).trans g37) ?_ ((gOf_none (by decide)).trans g66) ((gOf_none (by decide)).trans g67)
-      (adj_succ hadj (by omega) hgi hgi' hqd), ?_⟩
+      (adj_succ hadj (by omega) hgi hgi' hqd), ?_, gOf_none (by decide)⟩
     · show BinOp.apply .add .W64 (g 28) (BinOp.apply .mul .W64 (BinOp.apply .add .W64 (g 35) (BitVec.ofNat 64 1))
         (BitVec.ofNat 64 8)) = _
       rw [h28, g35, add_ofNat, addr2]
@@ -319,17 +322,18 @@ theorem scan_run (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S
     ∀ n {g : Nat → BitVec 64} {st : MachineState}, scanLeft g = n →
       At2 k m0 816 (Out σ S m0) (Hv m0) A (Pq rt σ S m0 A (PScan m0 sizes xs eager c sp dsc)) g st →
       Eventually (step1 Host.exe) (fun st =>
-        ∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) rn (Pq rt σ S m0 rn (PRn m0 sizes xs eager c)) g' st) st := by
+        ∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) rn (Pq rt σ S m0 rn (PRn m0 sizes xs eager c)) g' st ∧
+          g' 23 = g 23) st := by
   intro n
   induction n using Nat.strong_induction_on with
   | _ n ih =>
     intro g st hn hA
     have hAB : A = a0 ∧ B = a1 ∨ A = d0 ∧ B = d1 := hA0.imp (fun h => ⟨h.1, h.2.1⟩) fun h => ⟨h.1, h.2.1⟩
-    refine Eventually.bind (scanH_step hp hS hpre hAB hA) fun s ⟨g1, hB, hl⟩ => ?_
+    refine Eventually.bind (scanH_step hp hS hpre hAB hA) fun s ⟨g1, hB, hl, e1⟩ => ?_
     refine Eventually.bind (scanC_step hp hS hpre hA0 hB) fun s' h => ?_
-    rcases h with ⟨g2, hA2, hl2⟩ | h
-    · exact ih _ (by omega) rfl hA2
-    · exact .done _ h
+    rcases h with ⟨g2, hA2, hl2, e2⟩ | ⟨g2, h, e2⟩
+    · exact (ih _ (by omega) rfl hA2).mono fun _ ⟨g3, h3, e3⟩ => ⟨g3, h3, e3.trans (e2.trans e1)⟩
+    · exact .done _ ⟨g2, h, e2.trans e1⟩
 
 end
 
