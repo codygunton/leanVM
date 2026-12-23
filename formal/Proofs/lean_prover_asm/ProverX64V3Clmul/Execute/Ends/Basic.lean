@@ -339,17 +339,6 @@ theorem vecHdrAt_move {d d' : DataMem} {a a' : BitVec 64} {h : VecHdr} {len : Na
     wordAt_moveOff (o := 8) h8 fun i hi ↦ hc _ (by omega),
     wordAt_moveOff (o := 16) h16 fun i hi ↦ hc _ (by omega), hl⟩
 
-theorem setWidth_replaceLow (v : BitVec 64) (y : BitVec 8) :
-    BitVec.setWidth 8 (v.replaceLow y) = y := by
-  apply BitVec.eq_of_getLsbD_eq
-  intro i hi
-  simp only [BitVec.replaceLow, BitVec.getLsbD_setWidth, hi, decide_true, Bool.true_and]
-  have h := BitVec.getLsbD_append (x := v.drop 8) (y := y) (i := i)
-  simp only [hi, ite_true] at h
-  rw [BitVec.getLsbD_eq_getElem hi, BitVec.getLsbD_eq_getElem (by omega)] at h
-  simp [hi, show i < 64 by omega]
-  exact h
-
 /-- **Two ranges that share no byte are apart**, neither wrapping. -/
 theorem apart_of_forall {a b : BitVec 64} {n k : Nat} (ha : NoWrap a n) (hb : NoWrap b k)
     (hn : 0 < n) (hk : 0 < k) (h : ∀ j < n, ¬ InRange b k (a + BitVec.ofNat 64 j)) : Apart a n b k := by
