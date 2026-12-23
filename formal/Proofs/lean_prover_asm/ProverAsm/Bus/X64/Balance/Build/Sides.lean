@@ -26,6 +26,8 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Bus.Balance ProverAsm.Bus.X64 ProverAsm.Bus.X64.Balance ProverAsm.Bus.X64.Balance.Forms
 open ProverAsm.Bus.X64.LayoutOf.DyingNext (cmp_eq cmp_ult add_eq sub_eq mul_eq and_self)
 open ProverX64V3Clmul.Bus.LeafProveBalance (code)
+open LeanVM.Parameters (E)
+open ProverAsm.Transcript.X64Tier (LimbsAt)
 
 @[expose] public section
 
@@ -138,6 +140,36 @@ theorem gS {A B : Cut2} {vs : List (Nat × Sym)} {lf : Leaf} (hg : hasG A B [] v
 theorem gS_keep {A B : Cut2} {pre : List (Nat × Sym)} {lf : Leaf} (hg : hasG A B [] (pre ++ keepSV) lf = true)
     (env : Env) : ∀ j ∈ keepS, gOf (sigmaOf A B lf.S) env j = env.vars j :=
   fun j hj => gS hg env (List.mem_append_right _ (keepSV_mem j hj))
+
+/-- `WV`'s ghosts after an edge whose `hasG` check keeps `keepA`'s. -/
+theorem wv_keep {A B : Cut2} {vs : List (Nat × Sym)} {lf : Leaf} (hg : hasG A B [] vs lf = true)
+    (hvs : ∀ j ∈ keepA, (j, Sym.var j) ∈ vs) {k : Nat} {g : Nat → BitVec 64} {d : MachineData} :
+    ∀ j ∈ wvG, gOf (sigmaOf A B lf.S) (A.envAt k g d) j = g j :=
+  fun j hj => gS hg _ (hvs j (keepA_wv j hj))
+
+omit [Host] in
+/-- **The weights' blocks are blocks of `L`** at a cut that carries `SQ`. -/
+theorem SQ.wts {a : BalanceArgs} {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} (h : SQ a L g) :
+    ∀ s < 3, (g (1239 + 8 * s), 384) ∈ L := fun s hs => (h.1.2 s hs).2.2.1
+
+omit [Host] in
+theorem sq_wts {a : BalanceArgs} {s : Nat} :
+    ∀ σ L g d, Q915 a s σ L g d → ∀ t < 3, (g (1239 + 8 * t), 384) ∈ L := fun _ _ _ _ hq => hq.1.wts
+
+/-- **The side's `β` in ghosts 1142 to 1144** after an edge whose `hasG` check keeps them. -/
+theorem beta_keep {A B : Cut2} {vs : List (Nat × Sym)} {lf : Leaf} (hg : hasG A B [] vs lf = true)
+    (h2 : (1142, Sym.var 1142) ∈ vs) (h3 : (1143, Sym.var 1143) ∈ vs) (h4 : (1144, Sym.var 1144) ∈ vs) {x : E}
+    {k : Nat} {g : Nat → BitVec 64} {d : MachineData} (hβ : LimbsAt x g 1142) :
+    LimbsAt x (gOf (sigmaOf A B lf.S) (A.envAt k g d)) 1142 :=
+  LimbsAt.of3 hβ (gS hg _ h2) (gS hg _ h3) (gS hg _ h4)
+
+/-- **Side `s`'s `β` copied to ghosts 1142 to 1144** at its head, from its words `1241 + 8 s` to `1243 + 8 s`. -/
+theorem beta_in {A B : Cut2} {vs : List (Nat × Sym)} {lf : Leaf} (hg : hasG A B [] vs lf = true) {s : Nat}
+    (h2 : (1142, Sym.var (1241 + 8 * s)) ∈ vs) (h3 : (1143, Sym.var (1242 + 8 * s)) ∈ vs)
+    (h4 : (1144, Sym.var (1243 + 8 * s)) ∈ vs) {x : E} {k : Nat} {g : Nat → BitVec 64} {d : MachineData}
+    (hβ : LimbsAt x g (1241 + 8 * s)) : LimbsAt x (gOf (sigmaOf A B lf.S) (A.envAt k g d)) 1142 :=
+  LimbsAt.of3 hβ (gS hg _ h2) (by rw [show 1241 + 8 * s + 1 = 1242 + 8 * s by omega]; exact gS hg _ h3)
+    (by rw [show 1241 + 8 * s + 2 = 1243 + 8 * s by omega]; exact gS hg _ h4)
 
 /-- A leaf's tested condition. -/
 theorem cond_of {env : Env} {lf : Leaf} (hc : CondsOk env lf.conds) {c : SBool} {b : Bool}
@@ -349,26 +381,28 @@ theorem edge_in7 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
 /-- **To side 0's head** (889 to 915): the blocks' `Vec` empty. -/
 theorem e889 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c889 (BaseE rt S σ0 m0 a [7, 8] c889 (QPA a)) g st)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c889 (BaseE rt S σ0 m0 a [7, 8] c889 (WQ a (QPA a))) g st)
     {lf : Leaf} {σo : Option (List (Nat × Sym))} {wo : Option (List Write)}
     (hok : leafOk c889 (.edge (c915 0) 7 σo wo) lf = true)
-    (hchk : (missesR [7, 8] lf && hasG c889 (c915 0) [] w889vs lf) = true)
+    (hchk : (missesR [7, 8] lf && hasG c889 (c915 0) [] w889vs lf && frameOnly lf) = true)
     {st' : MachineState} (hl : lf.Holds (c889.envAt k g st.data) k st') :
-    At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (c915 0) (BaseE rt S σ0 m0 a [] (c915 0) (Q915 a 0))
+    At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (c915 0) (BaseE rt S σ0 m0 a [] (c915 0) (WQ a (Q915 a 0)))
       (gOf (sigmaOf c889 (c915 0) lf.S) (c889.envAt k g st.data)) st' := by
   simp only [Bool.and_eq_true] at hchk
-  obtain ⟨hmiss, hg⟩ := hchk
+  obtain ⟨⟨hmiss, hg⟩, hfo⟩ := hchk
   have hlow : ∀ i < 31, gOf (sigmaOf c889 (c915 0) lf.S) (c889.envAt k g st.data) i = g i :=
     fun i hi => gOf_low (leafOk_edge_low hok).2 _ hi
-  refine edge_plain h hS hA rfl rfl rfl rfl rfl hok hmiss hl fun σ L _ _ hq => ?_
+  refine edge_plain h hS hA rfl rfl rfl rfl rfl hok hmiss hl fun σ L hs' hreg hq => ?_
+  obtain ⟨hq, hwv⟩ := hq
   have hv : ∀ j v, (j, v) ∈ w889vs → gOf (sigmaOf c889 (c915 0) lf.S) (c889.envAt k g st.data) j =
       v.eval (c889.envAt k g st.data) := fun j v hj => gS hg _ hj
   have hk : ∀ j ∈ keepA, gOf (sigmaOf c889 (c915 0) lf.S) (c889.envAt k g st.data) j = g j :=
     fun j hj => hv j (.var j) (List.mem_append_right _ (keepV_mem j hj))
   have h1002 := hv 1002 (.lit 0) (by simp [w889vs])
   have h1081 := hv 1081 (.lit 0) (by simp [w889vs])
-  refine ⟨⟨hq.keep (fun x hx => hx) hk hlow, ⟨?_, ?_, .inl ?_⟩, ?_⟩, ?_, .inl rfl,
-    hv 32 (.lit r9max) (by simp [w889vs])⟩
+  refine ⟨⟨⟨hq.keep (fun x hx => hx) hk hlow, ⟨?_, ?_, .inl ?_⟩, ?_⟩, ?_, .inl rfl,
+    hv 32 (.lit r9max) (by simp [w889vs])⟩, WV.edge h hS hA hreg hs'.2.2.1 hok hmiss hl (frameOnly_z hfo)
+      (fun s hs => (hq.2 s hs).2.2.1) (fun j hj => hk _ (keepA_wv _ hj)) hwv⟩
   · rw [h1002, h1081]
   · rw [h1081]; show 88 * (BitVec.ofNat 64 0).toNat < 2 ^ 63; decide
   · rw [h1081]; rfl

@@ -214,7 +214,7 @@ theorem step_c1094 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell 
   simp only [walkB, leavesOk, w1094chk, List.length_cons, List.length_nil, beq_self_eq_true, Bool.true_and,
     List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at hw hc
   obtain ⟨h1, h2⟩ := hw
-  obtain ⟨⟨m2, c2⟩, g2⟩ := hc
+  obtain ⟨⟨⟨m2, c2⟩, g2⟩, -⟩ := hc
   have h0 : (c1094 s).rs[0]? = some (17, fsz + 72) := by rw [show (c1094 s).rs = rsF ++ _ from rfl, rsF_eq]; rfl
   exact At2.walk hp hA hrun ⟨ret_stop h1 _ _, ret_edge h2 _ _, trivial⟩
     ⟨fun st' hl => (stop_ok hp hA h0 h1 hl).mono fun _ h => .inl h,

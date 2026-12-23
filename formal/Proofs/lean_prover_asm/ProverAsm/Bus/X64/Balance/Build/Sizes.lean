@@ -906,99 +906,127 @@ theorem walk1052 : ∀ s < 3, ∃ l1 l2, run code jumpTargets cutsC (c1052 s).i 
 theorem step_c915 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {s : Nat}
     (hs : s < 3) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (c915 s)
-      (BaseE rt S σ0 m0 a [] (c915 s) (Q915 a s)) g st) {R : MachineState → Prop}
+      (BaseE rt S σ0 m0 a [] (c915 s) (WQ a (Q915 a s))) g st) {R : MachineState → Prop}
     (hnext : ∀ {lf : Leaf} {σo : Option (List (Nat × Sym))} {wo : Option (List Write)},
       leafOk (c915 s) (.edge (nxt s) 7 σo wo) lf = true → condIn (isZ (.var (cntG s))) true lf = true →
       hasG (c915 s) (nxt s) [] w915vs0 lf = true → ∀ st', lf.Holds ((c915 s).envAt k g st.data) k st' → R st') :
     Eventually (step1 Host.exe) (fun st' => R st' ∨
       (∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (c955 s)
-        (BaseE rt S σ0 m0 a [7] (c955 s) (Q955 a s)) g' st') ∨
+        (BaseE rt S σ0 m0 a [7] (c955 s) (WQB a s (Q955 a s))) g' st') ∨
       (∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (c1026 s)
-        (BaseE rt S σ0 m0 a [7] (c1026 s) (Q1026 a s)) g' st') ∨
+        (BaseE rt S σ0 m0 a [7] (c1026 s) (WQB a s (Q1026 a s))) g' st') ∨
       ∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (c1052 s)
-        (BaseE rt S σ0 m0 a [7] (c1052 s) (Q1052 a s)) g' st') st := by
+        (BaseE rt S σ0 m0 a [7] (c1052 s) (WQB a s (Q1052 a s))) g' st') st := by
   obtain ⟨l1, l2, l3, l4, hrun, hw, hc⟩ := walk915 s hs
   simp only [walkB, leavesOk, w915chk, List.length_cons, List.length_nil, beq_self_eq_true, Bool.true_and,
     List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at hw hc
   obtain ⟨h1, h2, h3, h4⟩ := hw
-  obtain ⟨⟨c1, g1⟩, ⟨⟨c2, -⟩, g2⟩, ⟨⟨⟨-, c3⟩, -⟩, g3⟩, ⟨⟨-, c4⟩, g4⟩⟩ := hc
+  obtain ⟨⟨⟨c1, g1⟩, -⟩, ⟨⟨⟨c2, -⟩, g2⟩, f2⟩, ⟨⟨⟨⟨-, c3⟩, -⟩, g3⟩, f3⟩, ⟨⟨⟨-, c4⟩, g4⟩, f4⟩⟩ := hc
+  have h0 : ∀ lf : Leaf, (limOf lf.S).all (fun q => !([] : List Nat).contains q.1) = true :=
+    fun _ => List.all_eq_true.mpr fun _ _ => rfl
   exact At2.walk hp hA hrun ⟨ret_edge h1 _ _, ret_edge h2 _ _, ret_edge h3 _ _, ret_edge h4 _ _, trivial⟩
     ⟨fun st' hl => .done _ (.inl (hnext h1 c1 g1 st' hl)),
-     fun st' hl => .done _ (.inr (.inl ⟨_, e915_955 h hS hs hA h2 c2 g2 hl⟩)),
-     fun st' hl => .done _ (.inr (.inr (.inl ⟨_, e915_1026 h hS hs hA h3 c3 g3 hl⟩))),
-     fun st' hl => .done _ (.inr (.inr (.inr ⟨_, e915_1052 h hS hs hA h4 c4 g4 hl⟩))), trivial⟩
+     fun st' hl => .done _ (.inr (.inl ⟨_, At2.wqb (At2.wqF h hS hA (fun hA0 => e915_955 h hS hs hA0 h2 c2 g2 hl) sq_wts
+       h2 (h0 _) hl f2 (wv_keep g2 (fun j hj => List.mem_append_right _ (keepSV_mem _ (keepA_sub _ hj)))))
+       (beta_in g2 (by simp [w915vs1]) (by simp [w915vs1]) (by simp [w915vs1])
+         ((At2.unwq hA).2 s hs).2)⟩)),
+     fun st' hl => .done _ (.inr (.inr (.inl ⟨_, At2.wqb (At2.wqF h hS hA (fun hA0 => e915_1026 h hS hs hA0 h3 c3 g3 hl) sq_wts
+       h3 (h0 _) hl f3 (wv_keep g3 (fun j hj => List.mem_append_right _ (keepSV_mem _ (keepA_sub _ hj)))))
+       (beta_in g3 (by simp [w915vs2]) (by simp [w915vs2]) (by simp [w915vs2])
+         ((At2.unwq hA).2 s hs).2)⟩))),
+     fun st' hl => .done _ (.inr (.inr (.inr ⟨_, At2.wqb (At2.wqF h hS hA (fun hA0 => e915_1052 h hS hs hA0 h4 c4 g4 hl) sq_wts
+       h4 (h0 _) hl f4 (wv_keep g4 (fun j hj => List.mem_append_right _ (keepSV_mem _ (keepA_sub _ hj)))))
+       (beta_in g4 (by simp [w915vs3]) (by simp [w915vs3]) (by simp [w915vs3])
+         ((At2.unwq hA).2 s hs).2)⟩))),
+     trivial⟩
 
 /-- **The 16-wide loop, one step**: again with fewer blocks left, or out to the scalar or the 4-wide loop. -/
 theorem step_c955 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {s : Nat}
     (hs : s < 3) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (c955 s)
-      (BaseE rt S σ0 m0 a [7] (c955 s) (Q955 a s)) g st) :
+      (BaseE rt S σ0 m0 a [7] (c955 s) (WQB a s (Q955 a s))) g st) :
     Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (c955 s)
-        (BaseE rt S σ0 m0 a [7] (c955 s) (Q955 a s)) g' st' ∧ (g' 35).toNat < (g 35).toNat) ∨
+        (BaseE rt S σ0 m0 a [7] (c955 s) (WQB a s (Q955 a s))) g' st' ∧ (g' 35).toNat < (g 35).toNat) ∨
       (∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (c1052 s)
-        (BaseE rt S σ0 m0 a [7] (c1052 s) (Q1052 a s)) g' st') ∨
+        (BaseE rt S σ0 m0 a [7] (c1052 s) (WQB a s (Q1052 a s))) g' st') ∨
       ∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (c1026 s)
-        (BaseE rt S σ0 m0 a [7] (c1026 s) (Q1026 a s)) g' st') st := by
+        (BaseE rt S σ0 m0 a [7] (c1026 s) (WQB a s (Q1026 a s))) g' st') st := by
   obtain ⟨l1, l2, l3, hrun, hw, hc⟩ := walk955 s hs
   simp only [walkB, leavesOk, w955chk, List.length_cons, List.length_nil, beq_self_eq_true, Bool.true_and,
     List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at hw hc
   obtain ⟨h1, h2, h3⟩ := hw
-  obtain ⟨⟨⟨m1, c1⟩, g1⟩, ⟨⟨⟨m2, -⟩, -⟩, g2⟩, ⟨⟨⟨m3, -⟩, c3⟩, g3⟩⟩ := hc
+  obtain ⟨⟨⟨⟨m1, c1⟩, g1⟩, f1⟩, ⟨⟨⟨⟨m2, -⟩, -⟩, g2⟩, f2⟩, ⟨⟨⟨⟨m3, -⟩, c3⟩, g3⟩, f3⟩⟩ := hc
+  obtain ⟨hAw, hβ⟩ := At2.unwqb hA
+  have hA0 := (At2.unwq hAw).1
   exact At2.walk hp hA hrun ⟨ret_edge h1 _ _, ret_edge h2 _ _, ret_edge h3 _ _, trivial⟩
-    ⟨fun st' hl => .done _ (.inl ⟨_, e955_955 h hS hs hA h1 m1 c1 g1 hl⟩),
-     fun st' hl => .done _ (.inr (.inl ⟨_, e955_1052 h hS hs hA h2 m2 g2 hl⟩)),
-     fun st' hl => .done _ (.inr (.inr ⟨_, e955_1026 h hS hs hA h3 m3 c3 g3 hl⟩)), trivial⟩
+    ⟨fun st' hl => .done _ (.inl ⟨_, At2.wqb (At2.wqF h hS hAw (fun hA0 => (e955_955 h hS hs hA0 h1 m1 c1 g1 hl).1) (fun _ _ _ _ hq => hq.1.1.wts) h1
+       m1 hl f1 (wv_keep g1 fun j hj => List.mem_append_right _ (keepSV_mem _ (keepA_sub _ hj)))) (beta_keep g1 (by simp [w955vs0]) (by simp [w955vs0]) (by simp [w955vs0]) hβ),
+       (e955_955 h hS hs hA0 h1 m1 c1 g1 hl).2⟩),
+     fun st' hl => .done _ (.inr (.inl ⟨_, At2.wqb (At2.wqF h hS hAw (fun hA0 => e955_1052 h hS hs hA0 h2 m2 g2 hl) (fun _ _ _ _ hq => hq.1.1.wts) h2
+       m2 hl f2 (wv_keep g2 fun j hj => List.mem_append_right _ (keepSV_mem _ (keepA_sub _ hj)))) (beta_keep g2 (by simp [w955vs1]) (by simp [w955vs1]) (by simp [w955vs1]) hβ)⟩)),
+     fun st' hl => .done _ (.inr (.inr ⟨_, At2.wqb (At2.wqF h hS hAw (fun hA0 => e955_1026 h hS hs hA0 h3 m3 c3 g3 hl) (fun _ _ _ _ hq => hq.1.1.wts) 
+       h3 m3 hl f3 (wv_keep g3 fun j hj => List.mem_append_right _ (keepSV_mem _ (keepA_sub _ hj)))) (beta_keep g3 (by simp [w955vs2]) (by simp [w955vs2]) (by simp [w955vs2]) hβ)⟩)), trivial⟩
 
 /-- **The 4-wide loop, one step**: again with fewer blocks left, or out to the scalar loop. -/
 theorem step_c1026 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {s : Nat}
     (hs : s < 3) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (c1026 s)
-      (BaseE rt S σ0 m0 a [7] (c1026 s) (Q1026 a s)) g st) :
+      (BaseE rt S σ0 m0 a [7] (c1026 s) (WQB a s (Q1026 a s))) g st) :
     Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (c1026 s)
-        (BaseE rt S σ0 m0 a [7] (c1026 s) (Q1026 a s)) g' st' ∧ (0 - g' 34).toNat < (0 - g 34).toNat) ∨
+        (BaseE rt S σ0 m0 a [7] (c1026 s) (WQB a s (Q1026 a s))) g' st' ∧ (0 - g' 34).toNat < (0 - g 34).toNat) ∨
       ∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (c1052 s)
-        (BaseE rt S σ0 m0 a [7] (c1052 s) (Q1052 a s)) g' st') st := by
+        (BaseE rt S σ0 m0 a [7] (c1052 s) (WQB a s (Q1052 a s))) g' st') st := by
   obtain ⟨l1, l2, hrun, hw, hc⟩ := walk1026 s hs
   simp only [walkB, leavesOk, w1026chk, List.length_cons, List.length_nil, beq_self_eq_true, Bool.true_and,
     List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at hw hc
   obtain ⟨h1, h2⟩ := hw
-  obtain ⟨⟨⟨m1, c1⟩, g1⟩, ⟨⟨m2, -⟩, g2⟩⟩ := hc
+  obtain ⟨⟨⟨⟨m1, c1⟩, g1⟩, f1⟩, ⟨⟨⟨m2, -⟩, g2⟩, f2⟩⟩ := hc
+  obtain ⟨hAw, hβ⟩ := At2.unwqb hA
+  have hA0 := (At2.unwq hAw).1
   exact At2.walk hp hA hrun ⟨ret_edge h1 _ _, ret_edge h2 _ _, trivial⟩
-    ⟨fun st' hl => .done _ (.inl ⟨_, e1026_1026 h hS hs hA h1 m1 c1 g1 hl⟩),
-     fun st' hl => .done _ (.inr ⟨_, e1026_1052 h hS hs hA h2 m2 g2 hl⟩), trivial⟩
+    ⟨fun st' hl => .done _ (.inl ⟨_, At2.wqb (At2.wqF h hS hAw (fun hA0 => (e1026_1026 h hS hs hA0 h1 m1 c1 g1 hl).1) (fun _ _ _ _ hq => hq.1.1.wts) 
+       h1 m1 hl f1 (wv_keep g1 fun j hj => List.mem_append_right _ (keepSV_mem _ (keepA_sub _ hj)))) (beta_keep g1 (by simp [w1026vs0]) (by simp [w1026vs0]) (by simp [w1026vs0]) hβ),
+       (e1026_1026 h hS hs hA0 h1 m1 c1 g1 hl).2⟩),
+     fun st' hl => .done _ (.inr ⟨_, At2.wqb (At2.wqF h hS hAw (fun hA0 => e1026_1052 h hS hs hA0 h2 m2 g2 hl) (fun _ _ _ _ hq => hq.1.1.wts) h2
+       m2 hl f2 (wv_keep g2 fun j hj => List.mem_append_right _ (keepSV_mem _ (keepA_sub _ hj)))) (beta_keep g2 (by simp [w1026vs1]) (by simp [w1026vs1]) (by simp [w1026vs1]) hβ)⟩), trivial⟩
 
 /-- **The scalar loop, one step**: again with a block fewer left, or out to the blocks' loop. -/
 theorem step_c1052 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {s : Nat}
     (hs : s < 3) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (c1052 s)
-      (BaseE rt S σ0 m0 a [7] (c1052 s) (Q1052 a s)) g st) :
+      (BaseE rt S σ0 m0 a [7] (c1052 s) (WQB a s (Q1052 a s))) g st) :
     Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (c1052 s)
-        (BaseE rt S σ0 m0 a [7] (c1052 s) (Q1052 a s)) g' st' ∧ (g' 33).toNat < (g 33).toNat) ∨
+        (BaseE rt S σ0 m0 a [7] (c1052 s) (WQB a s (Q1052 a s))) g' st' ∧ (g' 33).toNat < (g 33).toNat) ∨
       ∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (c1065 s)
-        (BaseE rt S σ0 m0 a [8] (c1065 s) (Q1065 a s)) g' st') st := by
+        (BaseE rt S σ0 m0 a [8] (c1065 s) (WQB a s (Q1065 a s))) g' st') st := by
   obtain ⟨l1, l2, hrun, hw, hc⟩ := walk1052 s hs
   simp only [walkB, leavesOk, w1052chk, List.length_cons, List.length_nil, beq_self_eq_true, Bool.true_and,
     List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at hw hc
   obtain ⟨h1, h2⟩ := hw
-  obtain ⟨⟨⟨m1, c1⟩, g1⟩, ⟨⟨m2, -⟩, g2⟩⟩ := hc
+  obtain ⟨⟨⟨⟨m1, c1⟩, g1⟩, f1⟩, ⟨⟨⟨m2, -⟩, g2⟩, f2⟩⟩ := hc
+  obtain ⟨hAw, hβ⟩ := At2.unwqb hA
+  have hA0 := (At2.unwq hAw).1
   exact At2.walk hp hA hrun ⟨ret_edge h1 _ _, ret_edge h2 _ _, trivial⟩
-    ⟨fun st' hl => .done _ (.inl ⟨_, e1052_1052 h hS hs hA h1 m1 c1 g1 hl⟩),
-     fun st' hl => .done _ (.inr ⟨_, e1052_1065 h hS hs hA h2 m2 g2 hl⟩), trivial⟩
+    ⟨fun st' hl => .done _ (.inl ⟨_, At2.wqb (At2.wqF h hS hAw (fun hA0 => (e1052_1052 h hS hs hA0 h1 m1 c1 g1 hl).1) (fun _ _ _ _ hq => hq.1.1.wts) 
+       h1 m1 hl f1 (wv_keep g1 fun j hj => List.mem_append_right _ (keepSV_mem _ (keepA_sub _ hj)))) (beta_keep g1 (by simp [w1052vs0]) (by simp [w1052vs0]) (by simp [w1052vs0]) hβ),
+       (e1052_1052 h hS hs hA0 h1 m1 c1 g1 hl).2⟩),
+     fun st' hl => .done _ (.inr ⟨_, At2.wqb (At2.wqF h hS hAw (fun hA0 => e1052_1065 h hS hs hA0 h2 m2 g2 hl) (fun _ _ _ _ hq => hq.1.1.wts) h2
+       m2 hl f2 (wv_keep g2 fun j hj => List.mem_append_right _ (keepSV_mem _ (keepA_sub _ hj)))) (beta_keep g2 (by simp [w1052vs1]) (by simp [w1052vs1]) (by simp [w1052vs1]) hβ)⟩), trivial⟩
 
 /-! ## The loops -/
 
 /-- **The 16-wide loop**: from its head, out to the scalar or the 4-wide loop. -/
 theorem loop955 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {s : Nat}
     (hs : s < 3) : ∀ j g st, (g 35).toNat = j →
-      At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (c955 s) (BaseE rt S σ0 m0 a [7] (c955 s) (Q955 a s)) g st →
+      At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (c955 s) (BaseE rt S σ0 m0 a [7] (c955 s) (WQB a s (Q955 a s))) g st →
       Eventually (step1 Host.exe) (fun st' =>
         (∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (c1052 s)
-          (BaseE rt S σ0 m0 a [7] (c1052 s) (Q1052 a s)) g' st') ∨
+          (BaseE rt S σ0 m0 a [7] (c1052 s) (WQB a s (Q1052 a s))) g' st') ∨
         ∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (c1026 s)
-          (BaseE rt S σ0 m0 a [7] (c1026 s) (Q1026 a s)) g' st') st := by
+          (BaseE rt S σ0 m0 a [7] (c1026 s) (WQB a s (Q1026 a s))) g' st') st := by
   intro j
   induction j using Nat.strong_induction_on with
   | _ j ih =>
@@ -1011,10 +1039,10 @@ theorem loop955 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc 
 /-- **The 4-wide loop**: from its head, out to the scalar loop. -/
 theorem loop1026 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {s : Nat}
     (hs : s < 3) : ∀ j g st, (0 - g 34).toNat = j →
-      At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (c1026 s) (BaseE rt S σ0 m0 a [7] (c1026 s) (Q1026 a s)) g st →
+      At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (c1026 s) (BaseE rt S σ0 m0 a [7] (c1026 s) (WQB a s (Q1026 a s))) g st →
       Eventually (step1 Host.exe) (fun st' =>
         ∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (c1052 s)
-          (BaseE rt S σ0 m0 a [7] (c1052 s) (Q1052 a s)) g' st') st := by
+          (BaseE rt S σ0 m0 a [7] (c1052 s) (WQB a s (Q1052 a s))) g' st') st := by
   intro j
   induction j using Nat.strong_induction_on with
   | _ j ih =>
@@ -1027,10 +1055,10 @@ theorem loop1026 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc
 /-- **The scalar loop**: from its head, out to the blocks' loop at block 0. -/
 theorem loop1052 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {s : Nat}
     (hs : s < 3) : ∀ j g st, (g 33).toNat = j →
-      At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (c1052 s) (BaseE rt S σ0 m0 a [7] (c1052 s) (Q1052 a s)) g st →
+      At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (c1052 s) (BaseE rt S σ0 m0 a [7] (c1052 s) (WQB a s (Q1052 a s))) g st →
       Eventually (step1 Host.exe) (fun st' =>
         ∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (c1065 s)
-          (BaseE rt S σ0 m0 a [8] (c1065 s) (Q1065 a s)) g' st') st := by
+          (BaseE rt S σ0 m0 a [8] (c1065 s) (WQB a s (Q1065 a s))) g' st') st := by
   intro j
   induction j using Nat.strong_induction_on with
   | _ j ih =>
@@ -1044,22 +1072,22 @@ theorem loop1052 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc
 theorem sizes_run (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {s : Nat}
     (hs : s < 3) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (c915 s)
-      (BaseE rt S σ0 m0 a [] (c915 s) (Q915 a s)) g st) {R : MachineState → Prop}
+      (BaseE rt S σ0 m0 a [] (c915 s) (WQ a (Q915 a s))) g st) {R : MachineState → Prop}
     (hnext : ∀ {lf : Leaf} {σo : Option (List (Nat × Sym))} {wo : Option (List Write)},
       leafOk (c915 s) (.edge (nxt s) 7 σo wo) lf = true → condIn (isZ (.var (cntG s))) true lf = true →
       hasG (c915 s) (nxt s) [] w915vs0 lf = true → ∀ st', lf.Holds ((c915 s).envAt k g st.data) k st' → R st') :
     Eventually (step1 Host.exe) (fun st' => R st' ∨
       ∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (c1065 s)
-        (BaseE rt S σ0 m0 a [8] (c1065 s) (Q1065 a s)) g' st') st := by
+        (BaseE rt S σ0 m0 a [8] (c1065 s) (WQB a s (Q1065 a s))) g' st') st := by
   have l1052 : ∀ {g1 st1}, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (c1052 s)
-      (BaseE rt S σ0 m0 a [7] (c1052 s) (Q1052 a s)) g1 st1 → Eventually (step1 Host.exe) (fun st' => R st' ∨
+      (BaseE rt S σ0 m0 a [7] (c1052 s) (WQB a s (Q1052 a s))) g1 st1 → Eventually (step1 Host.exe) (fun st' => R st' ∨
       ∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (c1065 s)
-        (BaseE rt S σ0 m0 a [8] (c1065 s) (Q1065 a s)) g' st') st1 := fun hA1 =>
+        (BaseE rt S σ0 m0 a [8] (c1065 s) (WQB a s (Q1065 a s))) g' st') st1 := fun hA1 =>
     (loop1052 hp h hS hs _ _ _ rfl hA1).mono fun _ h => .inr h
   have l1026 : ∀ {g1 st1}, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (c1026 s)
-      (BaseE rt S σ0 m0 a [7] (c1026 s) (Q1026 a s)) g1 st1 → Eventually (step1 Host.exe) (fun st' => R st' ∨
+      (BaseE rt S σ0 m0 a [7] (c1026 s) (WQB a s (Q1026 a s))) g1 st1 → Eventually (step1 Host.exe) (fun st' => R st' ∨
       ∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (c1065 s)
-        (BaseE rt S σ0 m0 a [8] (c1065 s) (Q1065 a s)) g' st') st1 := fun hA1 =>
+        (BaseE rt S σ0 m0 a [8] (c1065 s) (WQB a s (Q1065 a s))) g' st') st1 := fun hA1 =>
     (loop1026 hp h hS hs _ _ _ rfl hA1).bind fun _ ⟨_, h2⟩ => l1052 h2
   refine (step_c915 hp h hS hs hA hnext).bind fun st1 h1 => ?_
   rcases h1 with h1 | ⟨g1, hA1⟩ | ⟨g1, hA1⟩ | ⟨g1, hA1⟩

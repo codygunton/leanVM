@@ -32,24 +32,17 @@ def BF (a : BalanceArgs) (s b w : Nat) (g : Nat → BitVec 64) : Prop :=
   (g b).toNat < len a s ∧ g 1004 = g (ptrG s) + BitVec.ofNat 64 (40 * (g b).toNat) ∧ g w = g (1240 + 8 * s) ∧
     g 1013 = g (1239 + 8 * s) ∧ g 1020 = BitVec.ofNat 64 r9max ∧ g 1029 = g (ptrG s) + BitVec.ofNat 64 (40 * len a s)
 
-/-- **At the store** (1159): `SQ`, the `Vec`'s length below its capacity, the block's facts (RBP, ghost 32, the
-block; R12, 33, the weights' count). -/
+/-- **At the store** (1159): `SQ`, region 7 (1414) the slot `buf + 88 len`, the `Vec`'s length below its capacity,
+the block's facts (RBP, ghost 32, the block; R12, 33, the weights' count). -/
 def Q1159 (a : BalanceArgs) (s : Nat) : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop :=
-  fun _ L g _ => SQ a L g ∧ (g 1002).toNat < (g 1081).toNat ∧ BF a s 32 33 g
+  fun _ L g _ => SQ a L g ∧ g 1414 = g 1001 + g 1002 * BitVec.ofNat 64 88 ∧ (g 1002).toNat < (g 1081).toNat ∧
+    BF a s 32 33 g
 
 section
 variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {a : BalanceArgs} {m0 : MachineData} {k : Nat}
 
 /-! ## A runtime call that regrows a block -/
-
-omit [Host] in
-/-- A byte in a block's range, the block one of `L`, is in a block of `L`. -/
-theorem inBlk_of_range {L : List (BitVec 64 × Nat)} {x : BitVec 64 × Nat} (hx : x ∈ L) (hnw : NoWrap x.1 x.2)
-    {q : BitVec 64} (hq : InRange x.1 x.2 q) : InBlk L q := by
-  unfold NoWrap at hnw
-  rw [NativeRustcX64.Sym.inRange_iff (by omega)] at hq
-  exact ⟨x, hx, hq.1, hq.2⟩
 
 /-- **The state's facts across a runtime call that regrows a block** `old` of `L` into `new`: the call, entered at
 the frame's base with `Sr` bytes of stack, returns as `RtPost` with a gift `G` within `old` or bytes of the entry's
@@ -332,7 +325,7 @@ theorem e1159_1065 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   refine edge_blk h hS hA rfl rfl rfl rfl rfl rfl (le_refl 7) hok (List.all_eq_true.mpr fun _ _ => rfl) hl hs
     fun σ L _ _ hq => ?_
   rw [← hg']
-  obtain ⟨hSQ, hlt, hb, h1004, h33, h1013, h1020, h1029⟩ := hq
+  obtain ⟨hSQ, -, hlt, hb, h1004, h33, h1013, h1020, h1029⟩ := hq
   obtain ⟨hp, -⟩ := side915 h hs hA hSQ.1
   have hlen := len_lt h s
   have hb1 : (g 32).toNat + 1 < len a s := by
@@ -391,7 +384,7 @@ theorem e1159_915 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤
   refine edge_plain h hS hA rfl rfl (by rw [List.append_nil]; rfl) rfl rfl hok
     (List.all_eq_true.mpr fun _ _ => rfl) hl fun σ L _ _ hq => ?_
   rw [← hg']
-  obtain ⟨hSQ, hlt, -, -, -, -, h1020, -⟩ := hq
+  obtain ⟨hSQ, -, hlt, -, -, -, -, h1020, -⟩ := hq
   have e1002 : (g' 1002).toNat = (g 1002).toNat + 1 := by
     rw [hv 1002 len1 (by simp [w1159vs1])]
     exact len1_toNat hlt hSQ.2.1.2.1
@@ -425,7 +418,7 @@ theorem e1159_1195 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
     (List.all_eq_true.mpr fun _ _ => rfl) hl fun σ L hs' _ hq => ⟨fun r b n h7 hb => (no_new hl7 h7 hb).elim,
       fun r hr => absurd hr List.not_mem_nil, fun r _ _ _ _ _ h7 _ _ hb _ _ => (no_new hl7 h7 hb).elim,
       fun _ hq => absurd (show _ ∈ ([] : List (Sym × Nat × Int)) from hq) List.not_mem_nil, fun q hq => (by cases hq), ?_⟩)
-  obtain ⟨⟨-, hV, -⟩, hlt, -⟩ := hq
+  obtain ⟨⟨-, hV, -⟩, -, hlt, -⟩ := hq
   have e1002 : (gOf (sigmaOf (c1159 2) c1195 lf.S) env 1002).toNat = (g 1002).toNat + 1 := by
     rw [hv 1002 len1 (by simp [w1159vs2])]
     exact len1_toNat hlt hV.2.1
@@ -582,11 +575,12 @@ theorem e1138_1159 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
     rw [hv 1414 (slot 1001) (by simp [w1138vs0])]
     show g 1001 + g 1002 * BitVec.ofNat 64 88 = _
     rw [hSQ.2.2]
-  refine ⟨by rw [e1414]; exact slot_in hs'.2.2.1 hx hlt, ?_, hSQ.keep hk hlow, ?_,
+  have hsl : g' 1414 = g' 1001 + g' 1002 * BitVec.ofNat 64 88 := by
+    rw [e1414, hk 1001 (by simp [keepS]), hk 1002 (by simp [keepS]), hSQ.2.2]
+  refine ⟨by rw [e1414]; exact slot_in hs'.2.2.1 hx hlt, hsl, hSQ.keep hk hlow, hsl, ?_,
     hBF.shift (hv 32 (.var 31) (by simp [w1138vs0])) (hv 33 (.var 32) (by simp [w1138vs0])) hkB (hk _ hkm.1)
       (hk _ hkm.2.2.2.1) (hk _ hkm.2.2.1)⟩
-  · rw [e1414, hk 1001 (by simp [keepS]), hk 1002 (by simp [keepS]), hSQ.2.2]
-  · rw [hk 1002 (by simp [keepS]), hk 1081 (by simp [keepS])]; exact hlt
+  rw [hk 1002 (by simp [keepS]), hk 1081 (by simp [keepS])]; exact hlt
 
 /-- **After `grow_one` to the store**: `8(%rsp)` the new buffer. -/
 theorem e1157_1159 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {s : Nat} (hs : s < 3)
@@ -620,7 +614,8 @@ theorem e1157_1159 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   have e1414 : g' 1414 = g 1082 + g 1002 * BitVec.ofNat 64 88 := hv 1414 (slot 1082) (by simp [w1157vs])
   obtain ⟨-, hc, h3⟩ := hV
   refine ⟨by rw [e1414]; exact slot_in hs'.2.2.1 hx hlt, by rw [e1414, e1001, e 1002 (by simp)],
-    ⟨hPA.keep (fun x hx => hx) hkA hlow, ?_, by rw [e1001, e 1082 (by simp)]⟩, by rw [e 1002 (by simp), e 1081 (by simp)]; exact hlt, ?_⟩
+    ⟨hPA.keep (fun x hx => hx) hkA hlow, ?_, by rw [e1001, e 1082 (by simp)]⟩, by rw [e1414, e1001, e 1002 (by simp)],
+    by rw [e 1002 (by simp), e 1081 (by simp)]; exact hlt, ?_⟩
   · unfold VecI
     rw [e 1002 (by simp), e 1081 (by simp), e 1082 (by simp)]
     exact ⟨hlt.le, hc, h3.imp_right fun ⟨L1, L2, hL, hP⟩ => ⟨L1, L2, hL, hP.keep (fun x hx => hx) hkA hlow⟩⟩
@@ -701,7 +696,7 @@ theorem step_c1138 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell 
   simp only [walkB, leavesOk, w1138chk, List.length_cons, List.length_nil, beq_self_eq_true, Bool.true_and,
     List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at hw hc
   obtain ⟨h1, h2⟩ := hw
-  obtain ⟨⟨⟨m1, c1⟩, g1⟩, ⟨⟨m2, c2⟩, g2⟩⟩ := hc
+  obtain ⟨⟨⟨⟨m1, c1⟩, g1⟩, -⟩, ⟨⟨⟨m2, c2⟩, g2⟩, -⟩⟩ := hc
   exact At2.walk hp hA hrun ⟨ret_edge h1 _ _, ret_call h2 rfl _ _, trivial⟩
     ⟨fun st' hl => .done _ (.inr ⟨_, e1138_1159 h hS hs hA h1 m1 c1 g1 hl⟩),
      fun st1 hl => (hgrow h2 m2 c2 g2 st1 hl).mono fun _ h => .inl h, trivial⟩
@@ -715,9 +710,9 @@ theorem step_c1157 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell 
         (BaseE rt S σ0 m0 a [] (c1159 s) (Q1159 a s)) g' st') st := by
   obtain ⟨l1, hrun, hw, hc⟩ := walk1157 s hs
   simp only [walkB, leavesOk, w1157chk, List.length_cons, List.length_nil, beq_self_eq_true, Bool.true_and,
-    List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil, Bool.and_true] at hw hc
+    List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at hw hc
   exact At2.walk hp hA hrun ⟨ret_edge hw _ _, trivial⟩
-    ⟨fun st' hl => .done _ ⟨_, e1157_1159 h hS hs hA hw hc hl⟩, trivial⟩
+    ⟨fun st' hl => .done _ ⟨_, e1157_1159 h hS hs hA hw hc.1 hl⟩, trivial⟩
 
 /-- **The store**: the next block's head, or the last leaf (`R`: the next side's head or the levels' cut). -/
 theorem step_c1159 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {s : Nat}
@@ -734,7 +729,7 @@ theorem step_c1159 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell 
   simp only [walkB, leavesOk, w1159chk, List.length_cons, List.length_nil, beq_self_eq_true, Bool.true_and,
     List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at hw hc
   obtain ⟨h1, h2⟩ := hw
-  obtain ⟨⟨c1, g1⟩, ⟨-, g2⟩⟩ := hc
+  obtain ⟨⟨⟨c1, g1⟩, -⟩, ⟨⟨-, g2⟩, -⟩⟩ := hc
   exact At2.walk hp hA hrun ⟨ret_edge h1 _ _, ret_edge h2 _ _, trivial⟩
     ⟨fun st' hl => .done _ (.inr ⟨_, e1159_1065 h hS hs hA h1 c1 g1 hl⟩),
      fun st' hl => .done _ (.inl (hnext h2 g2 st' hl)), trivial⟩
@@ -873,18 +868,19 @@ theorem mul48_toNat (x : BitVec 64) (h : x.toNat ≤ r9max) :
 theorem e1065_1094 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz ≤ S) (hmal : MallocSpec rt Sr)
     {s : Nat} (hs : s < 3) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (c1065 s)
-      (BaseE rt S σ0 m0 a [8] (c1065 s) (Q1065 a s)) g st)
+      (BaseE rt S σ0 m0 a [8] (c1065 s) (WQ a (Q1065 a s))) g st)
     {lf : Leaf} (hok : leafOk (c1065 s) (.callTo (call1065 s)) lf = true) (hmiss : missesR [8] lf = true)
+    (hfo : frameOnly lf = true)
     (hc1 : condIn (.cmp .eq .W64 (.bin .and .W64 (.load 8 16 8) (.load 8 16 8)) (.lit 0)) false lf = true)
     (hc2 : condIn (.and (.not (.cmp .ult .W64 (.load 8 16 8) (.var 32))) (.not (.cmp .eq .W64 (.load 8 16 8) (.var 32))))
       false lf = true)
     (hg : hasG (c1065 s) (c1094 s) [31] w1065vs1 lf = true)
     {st1 : MachineState} (hl : lf.Holds ((c1065 s).envAt k g st.data) k st1) (hstop : lf.stop = .call "malloc" 1094) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (c1094 s)
-      (BaseE rt S σ0 m0 a [7] (c1094 s) (Q1094 a s)) g' st2) st1 := by
+      (BaseE rt S σ0 m0 a [7] (c1094 s) (WQ a (Q1094 a s))) g' st2) st1 := by
   have hS : fsz ≤ S := by omega
   set env := (c1065 s).envAt k g st.data
-  obtain ⟨-, hargs, σ, L, hst, -, hq⟩ := hA.p
+  obtain ⟨-, hargs, σ, L, hst, -, hq, -⟩ := hA.p
   obtain ⟨hSQ, h32, h34, h1013, hb, h1412, h1411, h1029⟩ := hq
   obtain ⟨hp, -⟩ := side915 h hs hA hSQ.1
   have hb8 : env.base 8 = g 1412 :=
@@ -941,7 +937,7 @@ theorem e1065_1094 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
   have hk : ∀ j ∈ keepS, g' j = g j := fun j hj => hv j (.var j) (List.mem_append_right _ (keepSV_mem j hj))
     (by intro he; subst he; revert hj; decide)
   have hkm := keepS_mem hs
-  obtain ⟨hSQ', h32', h34', h1013', hb', h1412', h1411', h1029'⟩ := hq'
+  obtain ⟨⟨hSQ', h32', h34', h1013', hb', h1412', h1411', h1029'⟩, hwv⟩ := hq'
   have e1412 : g' 1412 = g 1412 := hv 1412 (.var 1412) (by simp [w1065vs1]) (by decide)
   have e1004 : g' 1004 = g 1412 := by
     rw [hv 1004 (.ptr 8 0) (by simp [w1065vs1]) (by decide)]
@@ -994,6 +990,8 @@ theorem e1065_1094 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
       (by rcases ho with rfl | rfl | rfl | rfl <;> decide)
   · have hn35 : (g' 35).toNat = n := by rw [e35, hnn]
     have hSQk : SQ a L' g' := hSQ'.keep hk hlo
+    refine ⟨?_, WV.call h hS hA hreg' hs1.2.2.1 hok hmiss hl hfo hSQ'.wts
+      (fun j hj => hk _ (keepA_sub _ (keepA_wv _ hj))) hkeep hwv⟩
     refine ⟨hSQk.app _, ⟨by rw [e32]; exact hb', by rw [e1004, h1412', hk _ hkm.1, e32],
       by rw [hv 33 (.var 34) (by simp [w1065vs1]) (by decide), hk _ hkm.2.2.2.1]; exact h34',
       by rw [hv 1013 (.var 1013) (by simp [w1065vs1]) (by decide), hk _ hkm.2.2.1]; exact h1013',
@@ -1030,19 +1028,19 @@ theorem walk1065 : ∀ s < 3, ∃ l1 l2 l3 l4 l5 l6,
 theorem step_c1065 (hp : Placed code k) (hmal : MallocSpec rt Sr) (h : BalancePre rt S σ0 T pool wp cell sc a m0)
     (hSr : Sr + fsz ≤ S) {s : Nat} (hs : s < 3) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (c1065 s)
-      (BaseE rt S σ0 m0 a [8] (c1065 s) (Q1065 a s)) g st) :
+      (BaseE rt S σ0 m0 a [8] (c1065 s) (WQ a (Q1065 a s))) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
       (∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (c1138 s)
-        (BaseE rt S σ0 m0 a [8] (c1138 s) (Q1138 a s)) g' st') ∨
+        (BaseE rt S σ0 m0 a [8] (c1138 s) (WQ a (Q1138 a s))) g' st') ∨
       ∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (c1094 s)
-        (BaseE rt S σ0 m0 a [7] (c1094 s) (Q1094 a s)) g' st') st := by
+        (BaseE rt S σ0 m0 a [7] (c1094 s) (WQ a (Q1094 a s))) g' st') st := by
   have hS : fsz ≤ S := by omega
   obtain ⟨l1, l2, l3, l4, l5, l6, hrun, hw, hc⟩ := walk1065 s hs
   simp only [walkB, leavesOk, w1065chk, List.length_cons, List.length_nil, beq_self_eq_true, Bool.true_and,
     List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true,
     beq_iff_eq] at hw hc
   obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hw
-  obtain ⟨⟨⟨m5, -⟩, g5⟩, ⟨⟨⟨⟨⟨m6, -⟩, c6⟩, c6'⟩, g6⟩, st6⟩⟩ := hc
+  obtain ⟨⟨⟨⟨m5, -⟩, g5⟩, f5⟩, ⟨⟨⟨⟨⟨⟨m6, -⟩, c6⟩, c6'⟩, g6⟩, st6⟩, f6⟩⟩ := hc
   have h0 : (c1065 s).rs[0]? = some (17, fsz + 72) := by rw [show (c1065 s).rs = rsF ++ _ from rfl, rsF_eq]; rfl
   exact At2.walk hp hA hrun ⟨ret_stop h1 _ _, ret_stop h2 _ _, ret_stop h3 _ _, ret_stop h4 _ _, ret_edge h5 _ _,
       ret_call h6 rfl _ _, trivial⟩
@@ -1050,8 +1048,10 @@ theorem step_c1065 (hp : Placed code k) (hmal : MallocSpec rt Sr) (h : BalancePr
      fun st' hl => (stop_ok hp hA h0 h2 hl).mono fun _ h => .inl h,
      fun st' hl => (stop_ok hp hA h0 h3 hl).mono fun _ h => .inl h,
      fun st' hl => (stop_ok hp hA h0 h4 hl).mono fun _ h => .inl h,
-     fun st' hl => .done _ (.inr (.inl ⟨_, e1065_1138 h hS hs hA h5 m5 g5 hl⟩)),
-     fun st1 hl => (e1065_1094 h hSr hmal hs hA h6 m6 c6 c6' g6 hl st6).mono fun _ h => .inr (.inr h), trivial⟩
+     fun st' hl => .done _ (.inr (.inl ⟨_, At2.wqF h hS hA (fun hA0 => e1065_1138 h hS hs hA0 h5 m5 g5 hl)
+       (fun _ _ _ _ hq => hq.1.wts) h5 m5 hl f5
+       (wv_keep g5 fun j hj => List.mem_append_right _ (keepSV_mem _ (keepA_sub _ hj)))⟩)),
+     fun st1 hl => (e1065_1094 h hSr hmal hs hA h6 m6 f6 c6 c6' g6 hl st6).mono fun _ h => .inr (.inr h), trivial⟩
 
 end
 
