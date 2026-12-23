@@ -276,7 +276,7 @@ theorem x0_step (hp : Placed code k) (hpre : VFoldPre S inputs r eq dst i inp m0
     intro q hq
     show gC [] [] resCp env st2.data _ = _
     rw [Products.VMessage.gC_res (resCp_find q hq), Env.base_eq h8]
-    apply ProverAsm.Bus.X64.word_of_bytes
+    apply ProverAsm.Commit.X64.word_of_bytes
     intro t ht
     rw [addr_add, show 1664 + 8 * q + t = 1664 + (8 * q + t) by omega, hcp _ (by omega)]
     exact hsrc q hq t ht
@@ -388,7 +388,7 @@ theorem x1_step (hp : Placed code k) (hpre : VFoldPre S inputs r eq dst i inp m0
       (by rw [hrsp, l8]; omega) (by rw [hrsp, l8]; omega) (a := g 23 + BitVec.ofNat 64 1664)
       (by rw [eo]; omega) (by rw [eo]; omega)
     refine ⟨hstk, by rw [hrdi]; exact hMA, by rw [hrdi, eo]; omega, hlt,
-      ⟨envW m0 1, ?_, (splitEq_now hpre hk1).1, hnwE, by rw [hrdi]; exact hapE, ?_⟩, ?_, htab,
+      ⟨envW m0 1, ?_, (splitEq_now hpre hk1).1, hnwE, by rw [hrdi]; exact hapE, ?_⟩, ⟨?_, ?_⟩, htab,
       by rw [hrdi]; exact haptab⟩
     · rw [hrdi]
       have := hE
@@ -400,6 +400,7 @@ theorem x1_step (hp : Placed code k) (hpre : VFoldPre S inputs r eq dst i inp m0
       rw [scratchRet_iff hpre]
       rw [hrdi, inRange_iff (by rw [eo]; omega), eo] at hin2
       omega
+    · unfold NoWrap; rw [hrdi, eo]; omega
     · unfold Apart
       rw [hrdi, hrsp, eo, toNat_sub_ofNat (by rw [l8]; omega), l8]
       omega
@@ -498,7 +499,7 @@ theorem x2_step (hp : Placed code k) (hpre : VFoldPre S inputs r eq dst i inp m0
     rw [ProverAsm.Bus.X64.FoldWindow.load_word (fun t ht => by
         show (st.data.dmem.get? (env.base 1 + BitVec.ofNat 64 (8 * w) + BitVec.ofNat 64 t)).isSome
         rw [Env.base_eq b1, hb t ht]; rfl), Env.base_eq b1]
-    exact ProverAsm.Bus.X64.word_of_bytes hb
+    exact ProverAsm.Commit.X64.word_of_bytes hb
   let xs := (List.finRange 3).flatMap fun t => List.ofFn (vfoldValue inputs r eq i t)
   have hlen : xs.length = 12 := rfl
   have hxs : ∀ e (he : e < 12), xs[e]'(by rw [hlen]; exact he) =

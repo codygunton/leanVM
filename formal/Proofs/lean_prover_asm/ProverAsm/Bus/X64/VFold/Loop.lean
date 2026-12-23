@@ -143,7 +143,7 @@ theorem runs_facts (hpre : VFoldPre S inputs r eq dst i inp m0) {t : Nat} (ht : 
   have hb : rbuf m0 t = p := by
     rw [rbuf, ho, word_of_usizeAt hp, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   rw [hb, hv, ho]
-  exact ⟨hp, hl, hrs, hwp, sorted_coarsen (hpre.2.2.2 ⟨t, ht⟩).2.2.1 1, hp0⟩
+  exact ⟨hp, hl, hrs, hwp, sorted_coarsen (hpre.2.2.2 ⟨t, ht⟩).2.2.1.1 1, hp0⟩
 
 /-- **An object within the bytes the task reads** is shorter than memory. -/
 theorem size_lt (hpre : VFoldPre S inputs r eq dst i inp m0) (hS : 48 ≤ S) {a : BitVec 64} {n : Nat}

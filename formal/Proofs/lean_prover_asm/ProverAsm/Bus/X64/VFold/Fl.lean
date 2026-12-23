@@ -244,7 +244,10 @@ theorem splitEq_apart (hpre : VFoldPre S inputs r eq dst i inp m0) (hS : 48 ≤ 
   unfold NoWrap at hnw
   rw [inRange_iff (by omega)] at hp
   obtain ⟨j, hj, rfl⟩ := addr_of_range hp.1 hp.2
-  apply (inp_off hpre hS (hw80 j hj)).1
+  have hj' : (envW m0 1 + BitVec.ofNat 64 j).toNat = (envW m0 1).toNat + j := toNat_add_ofNat _ _ (by omega)
+  have hin := hw80 j hj
+  simp only [off] at hin
+  apply (inp_off hpre hS hin).1
   rw [scratchRet_iff hpre]
   rw [inRange_iff (by omega)] at hpa
   omega
@@ -255,9 +258,8 @@ theorem outs_pos : ∀ q ∈ outs inputs dst i m0, 0 < q.2 := by
   intro q hq
   simp only [outs, List.mem_cons, List.mem_map] at hq
   rcases hq with rfl | ⟨j, -, rfl⟩
-  · decide
-  · show 0 < 1536
-    decide
+  · exact Nat.succ_pos _
+  · exact Nat.succ_pos _
 
 /-- **The message's block** (`fk`): the group's block the message's, to `mq`; else `flush` of the
 message at 3232, to `fl`, or a stop. The task's other facts `Y` carried. -/
@@ -379,7 +381,7 @@ theorem fk_step (hp : Placed code k) (hpre : VFoldPre S inputs r eq dst i inp m0
         (by rw [hrsp, l8]; omega) (by rw [hrsp, l8]; omega) (a := g 23 + BitVec.ofNat 64 3232)
         (by rw [eo]; omega) (by rw [eo]; omega)
       refine ⟨hstk, by rw [hrdi]; exact hMA, by rw [hrdi, eo]; omega, hlt,
-        ⟨envW m0 1, ?_, (splitEq_now hpre hk1).1, hnwE, by rw [hrdi]; exact hapE, ?_⟩, ?_, htab,
+        ⟨envW m0 1, ?_, (splitEq_now hpre hk1).1, hnwE, by rw [hrdi]; exact hapE, ?_⟩, ⟨?_, ?_⟩, htab,
         by rw [hrdi]; exact haptab⟩
       · rw [hrdi]
         have := hE
@@ -391,6 +393,7 @@ theorem fk_step (hp : Placed code k) (hpre : VFoldPre S inputs r eq dst i inp m0
         rw [scratchRet_iff hpre]
         rw [hrdi, inRange_iff (by rw [eo]; omega), eo] at hin2
         omega
+      · unfold NoWrap; rw [hrdi, eo]; omega
       · unfold Apart
         rw [hrdi, hrsp, eo, toNat_sub_ofNat (by rw [l8]; omega), l8]
         omega
@@ -417,7 +420,7 @@ theorem fk_step (hp : Placed code k) (hpre : VFoldPre S inputs r eq dst i inp m0
           have gw : ∀ q (hq : q < 4), gC σFl [] resFl env st2.data (100 + 12 * kk + 4 * cc + q) = w ⟨cc, hc⟩ ⟨q, hq⟩ :=
             fun q hq => by
               rw [show 100 + 12 * kk + 4 * cc + q = 100 + (12 * kk + 4 * cc + q) by omega, hres _ (by omega)]
-              apply ProverAsm.Bus.X64.word_of_bytes
+              apply ProverAsm.Commit.X64.word_of_bytes
               intro t ht
               have := hw' ⟨cc, hc⟩ ⟨q, hq⟩ t ht
               simp only [off] at this
