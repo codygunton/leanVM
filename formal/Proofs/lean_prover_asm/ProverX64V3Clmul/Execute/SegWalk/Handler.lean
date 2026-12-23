@@ -70,16 +70,18 @@ abbrev HCtx.regs (c : HCtx) : List Region :=
 /-- The stack of the handler's callees and their return slot, below the frame. -/
 def HCtx.below (c : HCtx) : BitVec 64 → Prop := InRange (c.R - 8#64 - BitVec.ofNat 64 c.S) c.S
 
-/-- **The hint's 40 bytes**: data memory that does not wrap, not the runtime's or a GOT slot, apart
-from the frame, the machine's regions, the static empty groups, `TABLE`, its blocks and the stack. -/
+/-- **The hint's 40 bytes**: data memory that does not wrap, not the runtime's, apart from the
+frame, the segment, its pages and blocks, `TABLE`, its blocks and the stack. The hint is only
+read, so it needs to be apart only from what a handler writes: not from the read-only g-power
+table and its blocks, the page table, the static empty groups or a GOT slot (the loop's `Held`
+does not give those). A handler that writes through such a region takes that apartness from its
+own precondition. -/
 structure HintOk [Kraken.Labels] (c : HCtx) : Prop where
   mapped : Mapped c.m0.dmem c.q hintBytes
   noWrap : NoWrap c.q hintBytes
   notOwned : NotOwned c.σ [(c.q, hintBytes)]
-  got : GotApart c.q hintBytes
   frame : Apart c.q hintBytes (frameReg c.R).1 (frameReg c.R).2
-  seg : ∀ r ∈ c.regs, Apart c.q hintBytes r.1 r.2
-  empty : ∀ e ∈ emptyCtrls c.h, Apart c.q hintBytes e 16
+  seg : ∀ r ∈ (c.sa, segBytes) :: pageRegs c.pg c.n ++ c.h.blocks, Apart c.q hintBytes r.1 r.2
   table : OffTable c.tb [(c.q, hintBytes)]
   stack : Apart c.q hintBytes (c.R - 8#64 - BitVec.ofNat 64 c.S) (c.S + 16)
 
@@ -208,21 +210,27 @@ structure SitesFoot [Kraken.Labels] (c : HCtx) (P : BitVec 64 → Prop) : Prop w
   table : ∀ p, P p → ¬ TableMem c.tb p
   w : ∀ p, P p → ¬ c.W p
 
-/-- **What every handler's precondition holds** at its entry `c.m0`, hint or opcode: `HFrame`,
-R10 the segment, the loop's locals, the program's sites by their bytes (`SitesFoot`). -/
-structure HCore [Kraken.Labels] (c : HCtx) : Prop extends HFrame c where
-  r10 : reg c.m0 .r10 = c.sa
+/-- **What a piece of a handler holds at its entry** `c.m0`: `HFrame`, the loop's locals, the
+program's sites by their bytes (`SitesFoot`), the strings `ExecError::new` reads. A handler's
+entry adds R10 the segment (`HCore`); a piece entered after R10 is clobbered (`Alloc`'s path at
+4242, after `GPow::find`) has only this. -/
+structure PieceCore [Kraken.Labels] (c : HCtx) : Prop extends HFrame c where
   locals : HintLocals c.m0.dmem c.R c.sa c.fp c.prog c.pc
   sites : ∃ P, SitesFoot c P
   /-- The strings `ExecError::new` reads (`ErrBytesAt`): not wrapping, apart from the callees'
   stack and return slot; none of their bytes the runtime's, the handler's (`c.W`: its callees'
   stack and the frame), the segment's (`SegW`) or `TABLE`'s, so that a step keeps them
-  (`HCore.errConstsAt_step`). -/
+  (`PieceCore.errConstsAt_step`). -/
   errConsts : ErrBytesAt c.m0.dmem ∧ ∀ r ∈ errConstRegions, NoWrap r.1 r.2 ∧
     Apart r.1 r.2 (c.R - 8#64 - BitVec.ofNat 64 c.S) (c.S + 8) ∧
     ∀ i < r.2, ¬ c.σ.own (r.1 + BitVec.ofNat 64 i) ∧ ¬ c.W (r.1 + BitVec.ofNat 64 i) ∧
       ¬ SegW c.sa c.h c.s.seg c.pg c.n (r.1 + BitVec.ofNat 64 i) ∧
       ¬ TableMem c.tb (r.1 + BitVec.ofNat 64 i)
+
+/-- **What every handler's precondition holds** at its entry `c.m0`, hint or opcode: a piece's
+core (`PieceCore`) and R10 the segment. -/
+structure HCore [Kraken.Labels] (c : HCtx) : Prop extends PieceCore c where
+  r10 : reg c.m0 .r10 = c.sa
 
 /-- **A hint handler's precondition** at its entry `c.m0`: `HCore`, RDI the hint, the hint's
 40 bytes. -/
@@ -254,8 +262,9 @@ structure HandlerNext [Kraken.Labels] (c : HCtx) (fw : BitVec 64 → Prop) (kept
 /-- **At an error exit**: the handler's end; the runtime from `c.σ` to `σ'`, memory changed only
 in what a call on the segment writes, `TABLE`'s memory and `c.W`; the machine `s'` held in the
 tables `h'`; the segment's blocks swapped for `h'`'s, `TABLE`'s and the error's `eb`, each new one
-handed out; the error `Res eb m` (as `ErrAt` at `192(%rsp)` with its fault's tag, or partly in
-registers at an exit that has not stored it). -/
+handed out, none of `eb` the machine's or `TABLE`'s new blocks; the new tables' static empty
+groups old ones (`SegStep.empty`); the error `Res eb m` (as `ErrAt` at `192(%rsp)` with its
+fault's tag, or partly in registers at an exit that has not stored it). -/
 structure ErrOut [Kraken.Labels] (c : HCtx) (fw : BitVec 64 → Prop) (kept : List Reg64)
     (s' : SegMem GPow) (Res : List Region → MachineData → Prop) (m : MachineData) : Prop
     extends HandlerEnd c fw kept m where
@@ -265,9 +274,11 @@ structure ErrOut [Kraken.Labels] (c : HCtx) (fw : BitVec 64 → Prop) (kept : Li
       (InRegions c.h.blocks) c.m0 m ∧
     SegHeld σ' m.dmem c.sa h' s' c.pg c.pgt c.ga c.n c.gh tb' ∧ s'.mem.g = c.s.mem.g ∧
     TableStep c.tb tb' ∧ LiveSwap c.σ σ' c.h.blocks (h'.blocks ++ tableNew c.tb tb' ++ eb) ∧
-    (∀ b ∈ h'.blocks ++ tableNew c.tb tb' ++ eb,
+    (∀ b ∈ h'.blocks ++ eb,
       b ∈ c.h.blocks ∨ Handed (c.S + 8) c.σ σ' (InRegions c.h.blocks) c.m0 m b.1 b.2) ∧
-    Res eb m
+    (∀ b ∈ tableNew c.tb tb', Handed (c.S + 8) c.σ σ' (InRegions c.h.blocks) c.m0 m b.1 b.2) ∧
+    (∀ e ∈ emptyCtrls h', e ∈ emptyCtrls c.h) ∧
+    (∀ b ∈ eb, b ∉ h'.blocks ++ tableNew c.tb tb') ∧ Res eb m
 
 /-- The error stored at `192(%rsp)`, its fault's tag `tag`. -/
 def ErrStored (c : HCtx) (tag : Nat) (eb : List Region) (m : MachineData) : Prop :=
@@ -346,7 +357,7 @@ theorem SitesFoot.sitesAt_step (hP : SitesFoot c P) {S : Nat} {W : BitVec 64 →
   hP.sites d fun p hp ↦ (hd p hp).trans (hP.step hW hs hp)
 
 /-- **The sites in memory that agrees with the entry outside the frame.** -/
-theorem HCore.sitesAt_off (H : HCore c) (d : DataMem)
+theorem PieceCore.sitesAt_off (H : PieceCore c) (d : DataMem)
     (hd : ∀ p, ¬ InRange (frameReg c.R).1 (frameReg c.R).2 p → d.get? p = c.m0.dmem.get? p) :
     SitesAt d (BitVec.ofNat 64 c.prog) :=
   have ⟨_, hP⟩ := H.sites
@@ -354,7 +365,7 @@ theorem HCore.sitesAt_off (H : HCore c) (d : DataMem)
 
 /-- **The sites' bytes are `ExecError::new`'s to read** at a call (RSP `R - 8`, `S` bytes of
 stack) from memory that agrees with the entry outside the frame (`SitesOff`). -/
-theorem HCore.sitesOff (H : HCore c) {m : MachineData} (hrsp : rspOf m = c.R - 8#64)
+theorem PieceCore.sitesOff (H : PieceCore c) {m : MachineData} (hrsp : rspOf m = c.R - 8#64)
     (hd : ∀ p, ¬ InRange (frameReg c.R).1 (frameReg c.R).2 p → m.dmem.get? p = c.m0.dmem.get? p) :
     SitesOff c.σ m c.S (BitVec.ofNat 64 c.prog) := by
   obtain ⟨P, hP⟩ := H.sites
@@ -369,7 +380,7 @@ theorem HCore.sitesOff (H : HCore c) {m : MachineData} (hrsp : rspOf m = c.R - 8
 
 /-- **The strings `ExecError::new` reads** at a call (RSP `R - 8`, `S` bytes of stack) from memory
 that agrees with the entry outside the frame (`ErrConstsAt`). -/
-theorem HCore.errConstsAt (H : HCore c) {m : MachineData} (hrsp : rspOf m = c.R - 8#64)
+theorem PieceCore.errConstsAt (H : PieceCore c) {m : MachineData} (hrsp : rspOf m = c.R - 8#64)
     (hd : ∀ p, ¬ InRange (frameReg c.R).1 (frameReg c.R).2 p → m.dmem.get? p = c.m0.dmem.get? p) :
     ErrConstsAt c.σ m c.S := by
   refine ⟨fun pr hpr i hi ↦ (hd _ ?_).trans (H.errConsts.1 pr hpr i hi), fun r hr ↦ ?_⟩
@@ -379,7 +390,7 @@ theorem HCore.errConstsAt (H : HCore c) {m : MachineData} (hrsp : rspOf m = c.R 
     exact ⟨hnw, by rw [hrsp]; exact hap, fun i hi ↦ (hb i hi).1⟩
 
 /-- A call's stack and return slot (RSP `R - 8`, `S` bytes) are the handler's (`c.W`). -/
-theorem HCore.w_of_scratch (H : HCore c) {m : MachineData} (hrsp : rspOf m = c.R - 8#64)
+theorem PieceCore.w_of_scratch (H : PieceCore c) {m : MachineData} (hrsp : rspOf m = c.R - 8#64)
     {q : BitVec 64} (hs : scratchRet m c.S q) : c.W q := by
   left
   unfold scratchRet at hs ⊢
@@ -395,7 +406,7 @@ variable {S : Nat} {σ' : RtState} {h' : SegHdrs} {s' : SegMem GPow} {tb' : Opti
 /-- **The sites after a step** from the handler's entry, at a call (RSP `R - 8`) from memory that
 agrees with the step's end outside the frame: `SitesAt`, and their bytes `ExecError::new`'s to
 read under the step's runtime (`SitesOff`). -/
-theorem HCore.sitesOff_step (H : HCore c)
+theorem PieceCore.sitesOff_step (H : PieceCore c)
     (hs : SegStep c.rt S c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W σ' h' s' tb' c.m0 m)
     (hrsp : rspOf m' = c.R - 8#64)
     (hd : ∀ p, ¬ InRange (frameReg c.R).1 (frameReg c.R).2 p → m'.dmem.get? p = m.dmem.get? p) :
@@ -411,7 +422,7 @@ theorem HCore.sitesOff_step (H : HCore c)
 /-- **The strings `ExecError::new` reads after a step** from the handler's entry, at a call (RSP
 `R - 8`) from memory that agrees with the step's end outside the frame (`ErrConstsAt` under the
 step's runtime). -/
-theorem HCore.errConstsAt_step (H : HCore c)
+theorem PieceCore.errConstsAt_step (H : PieceCore c)
     (hs : SegStep c.rt S c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W σ' h' s' tb' c.m0 m)
     (hrsp : rspOf m' = c.R - 8#64)
     (hd : ∀ p, ¬ InRange (frameReg c.R).1 (frameReg c.R).2 p → m'.dmem.get? p = m.dmem.get? p) :

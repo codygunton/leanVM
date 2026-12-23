@@ -33,7 +33,7 @@ namespace ProverX64V3Clmul.Execute.SegWalk.Loop
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open LeanVM LeanVM.Parameters LeanVM.Semantics
-open ProverAsm.Model.Execute (Mem Run Plan RHint Op)
+open ProverAsm.Model.Execute (Mem Run Plan RHint Op PlanWF)
 open ProverAsm.Model.Segments (SegMem Segment Stop)
 open ProverAsm.Model.Hints (GPow)
 open ProverX64V3Clmul.Hints
@@ -62,10 +62,16 @@ structure LoopKit where
   /-- An op's fields lie in its 48 bytes. -/
   opAt_frame : ∀ d d' a op, OpAt d a op →
     (∀ i < 48, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) → OpAt d' a op
+  /-- `FrameAddress`'s offset: the `u32` at `4`. -/
+  hintAt_frameAddress : ∀ d q o, HintAt d q (.frameAddress o) → WordAt d (q + 4#64) 4 o
   /-- `Xor`'s and `Mul`'s fields: `a` the `u32` at `4`, `b` and `c` the low and high `u32`s of
   the word at `8`. -/
   opAt_arith : ∀ d q op a b c, OpAt d q op → (op = .xor a b c ∨ op = .mul a b c) →
     WordAt d (q + 4#64) 4 a ∧ WordAt d (q + 8#64) 4 b ∧ WordAt d (q + 12#64) 4 c
+  /-- `Set`'s fields: `o` the `u32` at `4`, `k`'s three lanes the words at `8`, `16`, `24`. -/
+  opAt_set : ∀ d q o (k : E), OpAt d q (.set o k) →
+    WordAt d (q + 4#64) 4 o ∧ WordAt d (q + 8#64) 8 k.c0.lane.toNat ∧
+      WordAt d (q + 16#64) 8 k.c1.lane.toNat ∧ WordAt d (q + 24#64) 8 k.c2.lane.toNat
 
 /-! ## The call -/
 
@@ -91,6 +97,8 @@ structure Ctx where
   /-- Each pc's hint list's pointers, which the prologue's `at` and lists give (`ListPtrs`): the
   hints' and their streams' indices' (`streams + 4 first`). -/
   lp : Nat → BitVec 64 × BitVec 64
+  /-- The plan's hints well formed, none a print hint (`SegWalkPre.planWF`). -/
+  planWF : PlanWF plan
 
 /-- The frame below the entry's RSP: six pushes and `2744` bytes. -/
 abbrev walkFrame : Nat := 2792

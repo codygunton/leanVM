@@ -227,8 +227,9 @@ a register for the `Ok` niche's test, then copies the error to the result from t
 frame's `204..296`. `.LBB520_1550` (9593, `Jump`'s): RAX and EBX; `.LBB520_1555` (9660): RAX and
 R12D; `.LBB520_1583` (9884): RAX and the `u32` stored at `48(%rsp)`; `.LBB520_1587` (9927): RAX and
 EBP; `.LBB520_1667` (10452, `Set`'s): RAX and the `u32` stored at `64(%rsp)`; `.LBB520_1668`
-(10464, `Jump`'s, through `.LBB520_1669`): RAX and R14D. The other exits copy all 104 bytes from
-the frame. -/
+(10464, `Jump`'s, through `.LBB520_1669`): RAX and R14D; `.LBB520_1567` (9716, the hints'
+`FrameAddress` and `CellAddress`, through `.LBB520_1552`): RCX and EAX. The other exits copy all
+104 bytes from the frame. -/
 def ErrExitRegs (c : OpCtx) (e : Nat) (m : MachineData) : Prop :=
   match e with
   | 9593 => ErrRegsR c .rbx m
@@ -237,6 +238,8 @@ def ErrExitRegs (c : OpCtx) (e : Nat) (m : MachineData) : Prop :=
   | 9927 => ErrRegsR c .rbp m
   | 10452 => ErrRegsW c 64 m
   | 10464 => ErrRegsR c .r14 m
+  | 9716 => WordAt m.dmem (c.R + 192#64) 8 (reg m .rcx).toNat ∧
+      WordAt m.dmem (c.R + 200#64) 4 ((reg m .rax).setWidth 32).toNat
   | _ => True
 
 /-- **At the error exit `e`** after `ExecError::new`: the handler's end; the machine stepped to
