@@ -357,6 +357,44 @@ theorem cur_lt {A cur B : List Nat} (hpre : QuicksortPre rt S σ L sizes xs e c 
     (hperm : (A ++ cur ++ B).Perm xs) : cur.length < 2 ^ 64 := by
   have := v_end hpre; have hlen := hperm.length_eq; simp only [List.length_append] at hlen; omega
 
+/-- **A leaf at a copy by sixteen words** (`Bc`: `w16` or `x16`), its facts `Q'` at the leaf's
+state, given the copy's (`PW16`). -/
+theorem to_c16 (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S) {A' Bc : Cut2}
+    {Q Q' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
+    {Sy : SState} (hA : At2 k m0 128 (Out σ S m0) (Hv m0) A' (Pq rt σ S m0 A' Q) g st)
+    (hcA : FrameCut A') (hcB : FrameCut Bc) (hdB : (0, 0, 128) ∈ Bc.dirty) (hbd : Bc.bounds = [])
+    (hrs : Bc.rs = rs0 ++ [(67, 8 * 16), (68, 8 * 16)]) (hb : Bc.born = [5, 6])
+    (hro : 0 ∉ Bc.ro ∧ 1 ∈ Bc.ro ∧ 2 ∈ Bc.ro ∧ 3 ∈ Bc.ro ∧ 4 ∈ Bc.ro ∧ 5 ∉ Bc.ro ∧ 6 ∉ Bc.ro)
+    (halB : Bc.aliases = clos2 ++ [(add64 (.var 61) (mul8 (.var 62)), 5, 96), (.var 63, 6, 96)])
+    (hm : Match (A'.envAt k g st.data) Sy st'.data)
+    (hpc : st'.pc = Host.addrOf (k + Bc.i)) {σ' : List (Nat × Sym)} {p : Nat}
+    (hok : edgeOkF 18 σ' A' Bc p Sy (writable A') = true) (hk' : Keeps σ S m0 st'.data.dmem)
+    {q : Nat → Bool} {ℓ pp cc : Nat} {A cur B : List Nat}
+    (hP : PW16 q L ℓ m0 sizes xs A cur B e c sp pp cc (gOf σ' (A'.envAt k g st.data)) st'.data)
+    (hQ : Q' (gOf σ' (A'.envAt k g st.data)) st'.data) :
+    At2 k m0 128 (Out σ S m0) (Hv m0) Bc (Pq rt σ S m0 Bc Q') (gOf σ' (A'.envAt k g st.data)) st' := by
+  set g' := gOf σ' (A'.envAt k g st.data) with hg'
+  obtain ⟨⟨⟨-, ⟨-, -, -, hperm, -⟩, -⟩, -, hcr⟩, e61, e62, e63, -, -, e67, e68, -, hc16⟩ :=
+    _root_.id hP
+  have hlr := List.length_eq_length_filter_add (l := cur) q
+  have hrl : 16 * ((cur.filter fun x => !q x).length / 16) ≤ (cur.filter fun x => !q x).length :=
+    Nat.mul_div_le _ _
+  have hn := cur_lt hpre hperm
+  refine to_cpc hpre hS hA hcA hcB hdB hbd (w := 16) (by decide) hrs hb hro halB
+    hm hpc hok hk' hP.1 e67 e68 (by omega) (by omega) (fun a ha => ?_) hQ
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
+  rcases ha with rfl | rfl
+  · refine al_eq (j := 67) (n := 128) (by rw [hrs]; rfl) ?_
+    rw [ev_add, ev_mul8]
+    show g' 61 + g' 62 * BitVec.ofNat 64 8 = g' 67 + BitVec.ofInt 64 96
+    rw [e61, e62, e67, neg_ofNat (by omega), ofNat_mul8',
+      show BitVec.ofInt 64 96 = BitVec.ofNat 64 96 from rfl, addr_add, addr_add]
+    congr 1
+    exact ofNat_congr (by omega)
+  · refine al_eq (j := 68) (n := 128) (by rw [hrs]; rfl) ?_
+    show g' 63 = g' 68 + BitVec.ofInt 64 96
+    rw [e63, e68, show BitVec.ofInt 64 96 = BitVec.ofNat 64 96 from rfl, addr_add, Nat.mul_add]
+
 /-- **A leaf at `w16`**, its facts at the leaf's state. -/
 theorem to_w16 (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S) {A' : Cut2}
     {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
@@ -367,28 +405,8 @@ theorem to_w16 (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ 
     {q : Nat → Bool} {ℓ pp cc : Nat} {A cur B : List Nat}
     (hP : PW16 q L ℓ m0 sizes xs A cur B e c sp pp cc (gOf σ' (A'.envAt k g st.data)) st'.data) :
     At2 k m0 128 (Out σ S m0) (Hv m0) w16 (Pq rt σ S m0 w16 (PW16 q L ℓ m0 sizes xs A cur B e c sp pp cc))
-      (gOf σ' (A'.envAt k g st.data)) st' := by
-  set g' := gOf σ' (A'.envAt k g st.data) with hg'
-  obtain ⟨⟨⟨-, ⟨-, -, -, hperm, -⟩, -⟩, -, hcr⟩, e61, e62, e63, -, -, e67, e68, -, hc16⟩ :=
-    _root_.id hP
-  have hlr := List.length_eq_length_filter_add (l := cur) q
-  have hrl : 16 * ((cur.filter fun x => !q x).length / 16) ≤ (cur.filter fun x => !q x).length :=
-    Nat.mul_div_le _ _
-  have hn := cur_lt hpre hperm
-  refine to_cpc hpre hS hA hcA frameCut_w16 (by decide) rfl (w := 16) (by decide) rfl rfl (by decide) rfl
-    hm hpc hok hk' hP.1 e67 e68 (by omega) (by omega) (fun a ha => ?_) hP
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
-  rcases ha with rfl | rfl
-  · refine al_eq (j := 67) (n := 128) rfl ?_
-    rw [ev_add, ev_mul8]
-    show g' 61 + g' 62 * BitVec.ofNat 64 8 = g' 67 + BitVec.ofInt 64 96
-    rw [e61, e62, e67, neg_ofNat (by omega), ofNat_mul8',
-      show BitVec.ofInt 64 96 = BitVec.ofNat 64 96 from rfl, addr_add, addr_add]
-    congr 1
-    exact ofNat_congr (by omega)
-  · refine al_eq (j := 68) (n := 128) rfl ?_
-    show g' 63 = g' 68 + BitVec.ofInt 64 96
-    rw [e63, e68, show BitVec.ofInt 64 96 = BitVec.ofNat 64 96 from rfl, addr_add, Nat.mul_add]
+      (gOf σ' (A'.envAt k g st.data)) st' :=
+  to_c16 hpre hS hA hcA frameCut_w16 (by decide) rfl rfl rfl (by decide) rfl hm hpc hok hk' hP hP
 
 /-- **A leaf at `w4`**, its facts at the leaf's state. -/
 theorem to_w4 (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S) {A' : Cut2}
@@ -419,6 +437,38 @@ theorem to_w4 (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S
     show g' 63 + g' 62 * BitVec.ofNat 64 8 = g' 68 + BitVec.ofInt 64 0
     rw [z0, BitVec.add_zero, e63, e62, e68, ofNat_mul8', addr_add, ← Nat.mul_add]
 
+/-- **A leaf at a copy by one word** (`Bc`: `w1` or `x1`), its facts `Q'` at the leaf's state, given
+the copy's (`PW1`). -/
+theorem to_c1 (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S) {A' Bc : Cut2}
+    {Q Q' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
+    {Sy : SState} (hA : At2 k m0 128 (Out σ S m0) (Hv m0) A' (Pq rt σ S m0 A' Q) g st)
+    (hcA : FrameCut A') (hcB : FrameCut Bc) (hdB : (0, 0, 128) ∈ Bc.dirty) (hbd : Bc.bounds = [])
+    (hrs : Bc.rs = rs0 ++ [(67, 8 * 1), (68, 8 * 1)]) (hb : Bc.born = [5, 6])
+    (hro : 0 ∉ Bc.ro ∧ 1 ∈ Bc.ro ∧ 2 ∈ Bc.ro ∧ 3 ∈ Bc.ro ∧ 4 ∈ Bc.ro ∧ 5 ∉ Bc.ro ∧ 6 ∉ Bc.ro)
+    (halB : Bc.aliases = clos2 ++ [(.var 61, 5, 0), (add64 (.var 22) (mul8 (.var 62)), 6, 0)])
+    (hm : Match (A'.envAt k g st.data) Sy st'.data)
+    (hpc : st'.pc = Host.addrOf (k + Bc.i)) {σ' : List (Nat × Sym)} {p : Nat}
+    (hok : edgeOkF 18 σ' A' Bc p Sy (writable A') = true) (hk' : Keeps σ S m0 st'.data.dmem)
+    {q : Nat → Bool} {ℓ pp cc : Nat} {A cur B : List Nat}
+    (hP : PW1 q L ℓ m0 sizes xs A cur B e c sp pp cc (gOf σ' (A'.envAt k g st.data)) st'.data)
+    (hQ : Q' (gOf σ' (A'.envAt k g st.data)) st'.data) :
+    At2 k m0 128 (Out σ S m0) (Hv m0) Bc (Pq rt σ S m0 Bc Q') (gOf σ' (A'.envAt k g st.data)) st' := by
+  set g' := gOf σ' (A'.envAt k g st.data) with hg'
+  obtain ⟨⟨⟨-, ⟨-, -, -, hperm, -⟩, -⟩, -, hcr⟩, e61, e62, e67, e68, hc1⟩ := _root_.id hP
+  have hlr := List.length_eq_length_filter_add (l := cur) q
+  have z0 : BitVec.ofInt 64 0 = 0#64 := rfl
+  refine to_cpc hpre hS hA hcA hcB hdB hbd (w := 1) (by decide) hrs hb hro halB
+    hm hpc hok hk' hP.1 (e67.trans e61) e68 (by omega) (by omega) (fun a ha => ?_) hQ
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
+  rcases ha with rfl | rfl
+  · refine al_eq (j := 67) (n := 8) (by rw [hrs]; rfl) ?_
+    show g' 61 = g' 67 + BitVec.ofInt 64 0
+    rw [z0, BitVec.add_zero, e67]
+  · refine al_eq (j := 68) (n := 8) (by rw [hrs]; rfl) ?_
+    rw [ev_add, ev_mul8]
+    show g' 22 + g' 62 * BitVec.ofNat 64 8 = g' 68 + BitVec.ofInt 64 0
+    rw [z0, BitVec.add_zero, e62, e68, ofNat_mul8']
+
 /-- **A leaf at `w1`**, its facts at the leaf's state. -/
 theorem to_w1 (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S) {A' : Cut2}
     {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
@@ -429,22 +479,8 @@ theorem to_w1 (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S
     {q : Nat → Bool} {ℓ pp cc : Nat} {A cur B : List Nat}
     (hP : PW1 q L ℓ m0 sizes xs A cur B e c sp pp cc (gOf σ' (A'.envAt k g st.data)) st'.data) :
     At2 k m0 128 (Out σ S m0) (Hv m0) w1 (Pq rt σ S m0 w1 (PW1 q L ℓ m0 sizes xs A cur B e c sp pp cc))
-      (gOf σ' (A'.envAt k g st.data)) st' := by
-  set g' := gOf σ' (A'.envAt k g st.data) with hg'
-  obtain ⟨⟨⟨-, ⟨-, -, -, hperm, -⟩, -⟩, -, hcr⟩, e61, e62, e67, e68, hc1⟩ := _root_.id hP
-  have hlr := List.length_eq_length_filter_add (l := cur) q
-  have z0 : BitVec.ofInt 64 0 = 0#64 := rfl
-  refine to_cpc hpre hS hA hcA frameCut_w1 (by decide) rfl (w := 1) (by decide) rfl rfl (by decide) rfl
-    hm hpc hok hk' hP.1 (e67.trans e61) e68 (by omega) (by omega) (fun a ha => ?_) hP
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
-  rcases ha with rfl | rfl
-  · refine al_eq (j := 67) (n := 8) rfl ?_
-    show g' 61 = g' 67 + BitVec.ofInt 64 0
-    rw [z0, BitVec.add_zero, e67]
-  · refine al_eq (j := 68) (n := 8) rfl ?_
-    rw [ev_add, ev_mul8]
-    show g' 22 + g' 62 * BitVec.ofNat 64 8 = g' 68 + BitVec.ofInt 64 0
-    rw [z0, BitVec.add_zero, e62, e68, ofNat_mul8']
+      (gOf σ' (A'.envAt k g st.data)) st' :=
+  to_c1 hpre hS hA hcA frameCut_w1 (by decide) rfl rfl rfl (by decide) rfl hm hpc hok hk' hP hP
 
 /-! ## A round of a copy -/
 
