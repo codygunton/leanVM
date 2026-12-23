@@ -10,13 +10,12 @@ public meta import ProverAsm.Bus.X64.Products.RL.CD.Step
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.GkrProveProductsWith
 
 /-!
-# `gkr::prove_products_with`: `RL`'s vertical message, part c's walks and edges
+# `gkr::prove_products_with`: `RL`'s vertical message, part c's walks
 
-The walks from part c's cuts (`CD.Cuts`, `stopsCD`), from the entry `c0` to the groups' blocks
-of the three trees, each leaf at a cut checked: `edgeOk2` under the ghosts the leaf gives the next
-cut (`srcσ`), or `callOk2` at `free` (no results; its own stops `cf0`, `cf1`, `cf2`) and
-`posix_memalign` (EAX, the block at 672, its range `[672, 680)`). Leaves at a panic are not
-checked.
+The walks from part c's cuts (`CD.Cuts`, `stopsCD`), from the entry `c0` to the groups' blocks of
+the three trees, each checked by `walkCD` against its cuts `ts<c>` and its calls' cuts `cs<c>`:
+`free` (no results; its own stops `cf0`, `cf1`, `cf2`) and `posix_memalign` (EAX, the block at 672,
+its range `[672, 680)`); a leaf at a panic's call has RSP the local area's base.
 -/
 
 namespace ProverAsm.Bus.X64.Products.RL.CD
@@ -28,13 +27,29 @@ set_option Elab.async false
 
 @[expose] public section
 
+/-- `posix_memalign`'s results: EAX (1230), the block at 672 (1231), its range. -/
+def pmRes : List (Reg64 × Nat) := [(.rax, 1230)]
+def pmResM : List (Nat × Nat × Nat) := [(8, 672, 1231)]
+def pmClim : List (Nat × Nat × Nat) := [(8, 672, 680)]
+
+end
+
+@[expose] public section
+
 sym_walk wc0 := run code jumpTargets stopsCD c0.i c0.S
+
+/-- `wc0`'s cuts. -/
+def tsc0 : List Tgt := [⟨h721, gs721⟩]
+
+/-- `wc0`'s calls' cuts. -/
+def csc0 : List CTgt := []
 
 end
 
 public section
 
-theorem okC0 : edgesTo c0 h721 gs721 (run code jumpTargets stopsCD c0.i c0.S) = true := by heavy_decide
+theorem okc0 : walkCD c0 tsc0 csc0 (run code jumpTargets stopsCD c0.i c0.S) = true := by
+  heavy_decide
 
 end
 
@@ -42,23 +57,18 @@ end
 
 sym_walk wh721 := run code jumpTargets stopsCD h721.i h721.S
 
+/-- `wh721`'s cuts. -/
+def tsh721 : List Tgt := [⟨cf0, gsCf0⟩, ⟨fr0, gsH⟩, ⟨cf1, gsCf1⟩, ⟨fr1, gsFr1⟩, ⟨cf2, gsCf2⟩, ⟨fr2, gsFr2⟩, ⟨d0, gsD0⟩]
+
+/-- `wh721`'s calls' cuts. -/
+def csh721 : List CTgt := []
+
 end
 
 public section
 
-theorem wh721_0 : edgeOk2 (srcσ wh721.S0 gsD0) h721 d0 26 wh721.S0 lims = true := by heavy_decide
-
-theorem wh721_1 : edgeOk2 (srcσ wh721.S1 gsFr2) h721 fr2 26 wh721.S1 lims = true := by heavy_decide
-
-theorem wh721_2 : edgeOk2 (srcσ wh721.S2 gsCf2) h721 cf2 26 wh721.S2 lims = true := by heavy_decide
-
-theorem wh721_3 : edgeOk2 (srcσ wh721.S3 gsFr1) h721 fr1 26 wh721.S3 lims = true := by heavy_decide
-
-theorem wh721_4 : edgeOk2 (srcσ wh721.S4 gsCf1) h721 cf1 26 wh721.S4 lims = true := by heavy_decide
-
-theorem wh721_5 : edgeOk2 (srcσ wh721.S5 gsH) h721 fr0 26 wh721.S5 lims = true := by heavy_decide
-
-theorem wh721_6 : edgeOk2 (srcσ wh721.S6 gsCf0) h721 cf0 26 wh721.S6 lims = true := by heavy_decide
+theorem okh721 : walkCD h721 tsh721 csh721 (run code jumpTargets stopsCD h721.i h721.S) = true := by
+  heavy_decide
 
 end
 
@@ -66,11 +76,18 @@ end
 
 sym_walk wcf0 := run code jumpTargets stopsCD cf0.i cf0.S
 
+/-- `wcf0`'s cuts. -/
+def tscf0 : List Tgt := []
+
+/-- `wcf0`'s calls' cuts. -/
+def cscf0 : List CTgt := [{ c := fr0, gs := gsH }]
+
 end
 
 public section
 
-theorem wcf0_0 : callOk2 (srcσ wcf0.S0 gsH) [] [] cf0 fr0 26 wcf0.S0 lims [] [] = true := by heavy_decide
+theorem okcf0 : walkCD cf0 tscf0 cscf0 (run code jumpTargets stopsCD cf0.i cf0.S) = true := by
+  heavy_decide
 
 end
 
@@ -78,21 +95,18 @@ end
 
 sym_walk wfr0 := run code jumpTargets stopsCD fr0.i fr0.S
 
+/-- `wfr0`'s cuts. -/
+def tsfr0 : List Tgt := [⟨cf1, gsCf1⟩, ⟨fr1, gsFr1⟩, ⟨cf2, gsCf2⟩, ⟨fr2, gsFr2⟩, ⟨d0, gsD0⟩]
+
+/-- `wfr0`'s calls' cuts. -/
+def csfr0 : List CTgt := [{ c := pm0, gs := gsPm0, res := pmRes, resM := pmResM, clim := pmClim }]
+
 end
 
 public section
 
-theorem wfr0_1 : edgeOk2 (srcσ wfr0.S1 gsD0) fr0 d0 26 wfr0.S1 lims = true := by heavy_decide
-
-theorem wfr0_2 : edgeOk2 (srcσ wfr0.S2 gsFr2) fr0 fr2 26 wfr0.S2 lims = true := by heavy_decide
-
-theorem wfr0_3 : edgeOk2 (srcσ wfr0.S3 gsCf2) fr0 cf2 26 wfr0.S3 lims = true := by heavy_decide
-
-theorem wfr0_4 : edgeOk2 (srcσ wfr0.S4 gsFr1) fr0 fr1 26 wfr0.S4 lims = true := by heavy_decide
-
-theorem wfr0_5 : edgeOk2 (srcσ wfr0.S5 gsCf1) fr0 cf1 26 wfr0.S5 lims = true := by heavy_decide
-
-theorem wfr0_6 : callOk2 (srcσ wfr0.S6 gsPm0) [(.rax, 1230)] [(8, 672, 1231)] fr0 pm0 26 wfr0.S6 lims [(8, 672, 680)] [] = true := by heavy_decide
+theorem okfr0 : walkCD fr0 tsfr0 csfr0 (run code jumpTargets stopsCD fr0.i fr0.S) = true := by
+  heavy_decide
 
 end
 
@@ -100,19 +114,18 @@ end
 
 sym_walk wpm0 := run code jumpTargets stopsCD pm0.i pm0.S
 
+/-- `wpm0`'s cuts. -/
+def tspm0 : List Tgt := [⟨cf1, gsCf1⟩, ⟨fr1, gsFr1⟩, ⟨cf2, gsCf2⟩, ⟨fr2, gsFr2⟩, ⟨d0, gsD0⟩]
+
+/-- `wpm0`'s calls' cuts. -/
+def cspm0 : List CTgt := []
+
 end
 
 public section
 
-theorem wpm0_2 : edgeOk2 (srcσ wpm0.S2 gsD0) pm0 d0 26 wpm0.S2 lims = true := by heavy_decide
-
-theorem wpm0_3 : edgeOk2 (srcσ wpm0.S3 gsFr2) pm0 fr2 26 wpm0.S3 lims = true := by heavy_decide
-
-theorem wpm0_4 : edgeOk2 (srcσ wpm0.S4 gsCf2) pm0 cf2 26 wpm0.S4 lims = true := by heavy_decide
-
-theorem wpm0_5 : edgeOk2 (srcσ wpm0.S5 gsFr1) pm0 fr1 26 wpm0.S5 lims = true := by heavy_decide
-
-theorem wpm0_6 : edgeOk2 (srcσ wpm0.S6 gsCf1) pm0 cf1 26 wpm0.S6 lims = true := by heavy_decide
+theorem okpm0 : walkCD pm0 tspm0 cspm0 (run code jumpTargets stopsCD pm0.i pm0.S) = true := by
+  heavy_decide
 
 end
 
@@ -120,11 +133,18 @@ end
 
 sym_walk wcf1 := run code jumpTargets stopsCD cf1.i cf1.S
 
+/-- `wcf1`'s cuts. -/
+def tscf1 : List Tgt := []
+
+/-- `wcf1`'s calls' cuts. -/
+def cscf1 : List CTgt := [{ c := fr1, gs := gsFr1 }]
+
 end
 
 public section
 
-theorem wcf1_0 : callOk2 (srcσ wcf1.S0 gsFr1) [] [] cf1 fr1 26 wcf1.S0 lims [] [] = true := by heavy_decide
+theorem okcf1 : walkCD cf1 tscf1 cscf1 (run code jumpTargets stopsCD cf1.i cf1.S) = true := by
+  heavy_decide
 
 end
 
@@ -132,17 +152,18 @@ end
 
 sym_walk wfr1 := run code jumpTargets stopsCD fr1.i fr1.S
 
+/-- `wfr1`'s cuts. -/
+def tsfr1 : List Tgt := [⟨cf2, gsCf2⟩, ⟨fr2, gsFr2⟩, ⟨d0, gsD0⟩]
+
+/-- `wfr1`'s calls' cuts. -/
+def csfr1 : List CTgt := [{ c := pm1, gs := gsPm1, res := pmRes, resM := pmResM, clim := pmClim }]
+
 end
 
 public section
 
-theorem wfr1_1 : edgeOk2 (srcσ wfr1.S1 gsD0) fr1 d0 26 wfr1.S1 lims = true := by heavy_decide
-
-theorem wfr1_2 : edgeOk2 (srcσ wfr1.S2 gsFr2) fr1 fr2 26 wfr1.S2 lims = true := by heavy_decide
-
-theorem wfr1_3 : edgeOk2 (srcσ wfr1.S3 gsCf2) fr1 cf2 26 wfr1.S3 lims = true := by heavy_decide
-
-theorem wfr1_4 : callOk2 (srcσ wfr1.S4 gsPm1) [(.rax, 1230)] [(8, 672, 1231)] fr1 pm1 26 wfr1.S4 lims [(8, 672, 680)] [] = true := by heavy_decide
+theorem okfr1 : walkCD fr1 tsfr1 csfr1 (run code jumpTargets stopsCD fr1.i fr1.S) = true := by
+  heavy_decide
 
 end
 
@@ -150,15 +171,18 @@ end
 
 sym_walk wpm1 := run code jumpTargets stopsCD pm1.i pm1.S
 
+/-- `wpm1`'s cuts. -/
+def tspm1 : List Tgt := [⟨cf2, gsCf2⟩, ⟨fr2, gsFr2⟩, ⟨d0, gsD0⟩]
+
+/-- `wpm1`'s calls' cuts. -/
+def cspm1 : List CTgt := []
+
 end
 
 public section
 
-theorem wpm1_2 : edgeOk2 (srcσ wpm1.S2 gsD0) pm1 d0 26 wpm1.S2 lims = true := by heavy_decide
-
-theorem wpm1_3 : edgeOk2 (srcσ wpm1.S3 gsFr2) pm1 fr2 26 wpm1.S3 lims = true := by heavy_decide
-
-theorem wpm1_4 : edgeOk2 (srcσ wpm1.S4 gsCf2) pm1 cf2 26 wpm1.S4 lims = true := by heavy_decide
+theorem okpm1 : walkCD pm1 tspm1 cspm1 (run code jumpTargets stopsCD pm1.i pm1.S) = true := by
+  heavy_decide
 
 end
 
@@ -166,11 +190,18 @@ end
 
 sym_walk wcf2 := run code jumpTargets stopsCD cf2.i cf2.S
 
+/-- `wcf2`'s cuts. -/
+def tscf2 : List Tgt := []
+
+/-- `wcf2`'s calls' cuts. -/
+def cscf2 : List CTgt := [{ c := fr2, gs := gsFr2 }]
+
 end
 
 public section
 
-theorem wcf2_0 : callOk2 (srcσ wcf2.S0 gsFr2) [] [] cf2 fr2 26 wcf2.S0 lims [] [] = true := by heavy_decide
+theorem okcf2 : walkCD cf2 tscf2 cscf2 (run code jumpTargets stopsCD cf2.i cf2.S) = true := by
+  heavy_decide
 
 end
 
@@ -178,13 +209,18 @@ end
 
 sym_walk wfr2 := run code jumpTargets stopsCD fr2.i fr2.S
 
+/-- `wfr2`'s cuts. -/
+def tsfr2 : List Tgt := [⟨d0, gsD0⟩]
+
+/-- `wfr2`'s calls' cuts. -/
+def csfr2 : List CTgt := [{ c := pm2, gs := gsPm2, res := pmRes, resM := pmResM, clim := pmClim }]
+
 end
 
 public section
 
-theorem wfr2_1 : edgeOk2 (srcσ wfr2.S1 gsD0) fr2 d0 26 wfr2.S1 lims = true := by heavy_decide
-
-theorem wfr2_2 : callOk2 (srcσ wfr2.S2 gsPm2) [(.rax, 1230)] [(8, 672, 1231)] fr2 pm2 26 wfr2.S2 lims [(8, 672, 680)] [] = true := by heavy_decide
+theorem okfr2 : walkCD fr2 tsfr2 csfr2 (run code jumpTargets stopsCD fr2.i fr2.S) = true := by
+  heavy_decide
 
 end
 
@@ -192,11 +228,18 @@ end
 
 sym_walk wpm2 := run code jumpTargets stopsCD pm2.i pm2.S
 
+/-- `wpm2`'s cuts. -/
+def tspm2 : List Tgt := [⟨d0, gsD0⟩]
+
+/-- `wpm2`'s calls' cuts. -/
+def cspm2 : List CTgt := []
+
 end
 
 public section
 
-theorem wpm2_2 : edgeOk2 (srcσ wpm2.S2 gsD0) pm2 d0 26 wpm2.S2 lims = true := by heavy_decide
+theorem okpm2 : walkCD pm2 tspm2 cspm2 (run code jumpTargets stopsCD pm2.i pm2.S) = true := by
+  heavy_decide
 
 end
 

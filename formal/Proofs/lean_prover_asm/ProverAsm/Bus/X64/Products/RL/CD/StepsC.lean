@@ -40,10 +40,12 @@ theorem c0_h721 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
     (hS : 3200 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) c0
       (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a (XC σ0 m0 a) g d) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) h721
-      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a (XC σ0 m0 a) g d) g' st') st :=
-  cd_walk hp hpre hS c0_plain h721_plain hA wc0 (gs := gs721) (by decide) (by decide) (wc0 ▸ okC0)
-    (fun _ _ _ hg hk hx => xc_carry hg hk hx)
+    Eventually (step1 Host.exe)
+      (fun s => CDAt k rt S σ0 T pool wp cell dtpoff sc a m0 h721 (XC σ0 m0 a) s ∨ AtStop s) st :=
+  (cd_walk_to hp hpre hS c0_plain (Ts := tsc0) (X' := fun _ => XC σ0 m0 a)
+    (fun U hU => by simp only [tsc0, List.mem_singleton] at hU; subst hU; exact h721_plain) (by decide) hA wc0
+    (wc0 ▸ okc0) (fun _ _ _ _ _ hg hk hx => xc_carry hg hk hx)).mono fun s h =>
+    h.imp_left fun ⟨U, hU, h⟩ => by simp only [tsc0, List.mem_singleton] at hU; subst hU; exact h
 
 end
 
