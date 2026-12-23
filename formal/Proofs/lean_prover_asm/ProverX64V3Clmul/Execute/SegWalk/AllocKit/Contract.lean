@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Alloc.Contract
 public import ProverX64V3Clmul.Execute.SegWalk.AllocKit.Outcome
+public import ProverX64V3Clmul.Execute.WalkMem.Fields
 
 /-!
 # `walk::<Segment>`'s `AllocFrames`, `AllocDyn` and `AllocArm` hints (x86-64): their contracts
@@ -85,12 +86,23 @@ def Spec [Host] (k entry : Nat) (exits : List Nat) (c : HCtx)
 def DynAt (d : DataMem) (q : BitVec 64) (ptr size : Nat) : Prop :=
   WordAt d (q + 4#64) 4 ptr ∧ WordAt d (q + 8#64) 4 size
 
-/-- **`AllocArm { ptr, sel, sizes }` at `q`**: `ptr`'s `u32` at `4`, `sel`'s at `8`; the sizes'
-`u32`s at the pointer at `24`, their count at `32`. -/
-def ArmAt (d : DataMem) (q : BitVec 64) (ptr sel : Nat) (sizes : List Nat) : Prop :=
-  WordAt d (q + 4#64) 4 ptr ∧ WordAt d (q + 8#64) 4 sel ∧ WordAt d (q + 32#64) 8 sizes.length ∧
-    ∃ sp : Nat, WordAt d (q + 24#64) 8 sp ∧
-      ∀ i (hi : i < sizes.length), WordAt d (BitVec.ofNat 64 (sp + 4 * i)) 4 sizes[i]
+/-- **`n` bytes at `a` a handler only reads**, as the hint's (`HintOk`): data memory that does not
+wrap, not the runtime's, apart from the frame, the segment, its pages and blocks, `TABLE`, its
+blocks and the stack. -/
+structure ReadOk [Kraken.Labels] (c : HCtx) (a : BitVec 64) (n : Nat) : Prop where
+  mapped : Mapped c.m0.dmem a n
+  noWrap : NoWrap a n
+  notOwned : NotOwned c.σ [(a, n)]
+  frame : Apart a n (frameReg c.R).1 (frameReg c.R).2
+  seg : ∀ r ∈ (c.sa, segBytes) :: pageRegs c.pg c.n ++ c.h.blocks, Apart a n r.1 r.2
+  table : OffTable c.tb [(a, n)]
+  stack : Apart a n (c.R - 8#64 - BitVec.ofNat 64 c.S) (c.S + 16)
+
+/-- **`AllocArm { ptr, sel, sizes }` at the hint `c.q`** (`WalkMem.allocArmFields`: `ptr`, `sel`,
+the sizes' slice), the sizes' bytes (`WalkMem.hintRefs`) only read. -/
+def ArmAt [Kraken.Labels] (c : HCtx) (ptr sel : Nat) (sizes : List Nat) : Prop :=
+  WalkMem.allocArmFields c.m0.dmem c.q ptr sel sizes ∧
+    ∀ p : BitVec 64, WordAt c.m0.dmem (c.q + 24#64) 8 p.toNat → ReadOk c p (4 * sizes.length)
 
 /-- **`AllocFrames { ptr, size, end, start_inverse, tail }` at `q`**: the `u32`s `ptr`, `size`,
 `end`, `tail` at `4`, `8`, `12`, `16`; `start_inverse`'s lane at `24`. -/
