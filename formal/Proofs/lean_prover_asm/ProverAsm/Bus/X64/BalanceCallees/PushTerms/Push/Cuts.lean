@@ -32,25 +32,19 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- The jump table's label. -/
+/-- The jump table's label and the nibble table's. -/
 def jtL : Label := ".LJTI383_0"
+def nibL : Label := ".LCPI383_0"
 
-/-- The arms, by tag. -/
-def armsL : List Label :=
-  [".LLeafPushTerms_11", ".LLeafPushTerms_1", ".LLeafPushTerms_2", ".LLeafPushTerms_3", ".LLeafPushTerms_4",
-    ".LLeafPushTerms_7", ".LLeafPushTerms_8"]
+/-- The nibble table's words, region `r`. -/
+def nibW (r : Nat) : List Write := [⟨r, 0, 8, .lit tab0⟩, ⟨r, 8, 8, .lit tab1⟩]
 
-/-- The jump table's words (region 4) and the nibble table's (region 5). -/
-def tabW : List Write :=
-  ((List.range 7).map fun j => ⟨4, 4 * j, 4, .bin .sub .W64 (.label (armsL.getD j "")) (.label jtL)⟩) ++
-    [⟨5, 0, 8, .lit tab0⟩, ⟨5, 8, 8, .lit tab1⟩]
-
-/-- The entry: the frame (112 bytes), the coordinate, `w`, the constant, the tables; the tag below 7, the
-nibble table 16-aligned. -/
+/-- The entry: the frame (112 bytes), `w` (region 1), the constant (2), the coordinate's tag (3), the jump table
+(4) and the nibble table (5); the tag below 7, the nibble table 16-aligned. The jump table's words are not
+known: the walk stops at the indirect jump, which the proof resolves from `JumpTableAt`. -/
 def entry : Cut2 :=
-  { Cut2.entry 112 [(Reg64.rdi.idx, 32), (Reg64.rsi.idx, 24), (Reg64.r8.idx, 24)]
-      [(jtL, 28), (".LCPI383_0", 16)] tabW 0 [1, 2, 4, 5] with
-    bounds := [(.load 1 0 8, 7), alignFact 5 16] }
+  Cut2.entry 112 [(Reg64.rsi.idx, 24), (Reg64.r8.idx, 24), (Reg64.rdi.idx, 8)] [(jtL, 28), (nibL, 16)]
+    (nibW 5) 0 [1, 3, 4, 5] [(.load 3 0 8, 7), alignFact 5 16]
 
 /-- The pushed callee-saved registers and the return address. -/
 def pushW : List Write :=
@@ -60,53 +54,62 @@ def pushW : List Write :=
 
 /-- The registers after the prologue: the frame, the coordinate, `w`, the constant, the terms, `public`. -/
 def armRegs : List (Reg64 × Sym) :=
-  [(.rsp, .ptr 0 8), (.rdi, .ptr 1 0), (.r15, .ptr 2 0), (.r14, .ptr 3 0), (.rbx, .var Reg64.rcx.idx),
+  [(.rsp, .ptr 0 8), (.rdi, .ptr 4 0), (.r15, .ptr 1 0), (.r14, .ptr 2 0), (.rbx, .var Reg64.rcx.idx),
     (.r12, .var Reg64.rdx.idx), (.rbp, .var Reg64.rbp.idx), (.r13, .var Reg64.r13.idx)]
 
-/-- An arm at directive `i`. -/
-def arm (i : Nat) : Cut2 where
+/-- An arm at directive `i`: the frame, `w`, the constant, the nibble table (3) and the coordinate's `n` bytes
+(4, new at the entry's edge). -/
+def arm (i n : Nat) : Cut2 where
   i := i
-  rs := entry.rs
+  rs := [(17, 120), (Reg64.rsi.idx, 24), (Reg64.r8.idx, 24), (19, 16), (Reg64.rdi.idx, n)]
   regs := armRegs
-  words := pushW ++ tabW
-  bounds := [alignFact 5 16]
-  ro := entry.ro
-  labels := entry.labels
+  words := pushW ++ nibW 3
+  bounds := [alignFact 3 16]
+  ro := [1, 3, 4]
+  labels := [(nibL, 3)]
   dirty := [(0, 0, 112)]
   ret := 145
 
-/-- After the arm (145): the frame popped next; the constant maybe written. -/
+/-- The arms, by tag: `Const`, `Col`, `Scaled`, `Prod`, `Index`, `Public`, `Sum`. -/
+def aConst : Cut2 := arm 17 16
+def aCol : Cut2 := arm 127 16
+def aScaled : Cut2 := arm 55 24
+def aProd : Cut2 := arm 91 32
+def aIndex : Cut2 := arm 52 8
+def aPub : Cut2 := arm 132 16
+def aSum : Cut2 := arm 154 32
+
+/-- After the arm (145): the frame popped next; the constant (region 1) maybe written. -/
 def done : Cut2 where
   i := 145
-  rs := entry.rs
-  regs := [(.rsp, .ptr 0 8), (.rbp, .var Reg64.rbp.idx), (.r13, .var Reg64.r13.idx)]
-  words := pushW ++ tabW
-  ro := entry.ro
-  labels := entry.labels
-  dirty := [(0, 0, 112), (3, 0, 24)]
+  rs := [(17, 120), (Reg64.r8.idx, 24)]
+  regs := [(.rsp, .ptr 0 8)]
+  words := pushW
+  dirty := [(0, 0, 112), (1, 0, 24)]
 
-/-- The `Sum` loop's head (160): RDI the child (region 6, ghost 21), R13 the bytes left (ghost 20). -/
+/-- The registers the `Sum` loop keeps: the frame, `w`, the constant, the terms, `public`, the bytes left. -/
+def loopRegs : List (Reg64 × Sym) :=
+  [(.rsp, .ptr 0 8), (.r15, .ptr 1 0), (.r14, .ptr 2 0), (.rbx, .var Reg64.rcx.idx),
+    (.r12, .var Reg64.rdx.idx), (.r13, .var 20)]
+
+/-- The `Sum` loop's head (160): RDI the child (ghost 21), R13 the bytes left (ghost 20). -/
 def sumHead : Cut2 where
   i := 160
-  rs := entry.rs ++ [(21, 32)]
-  regs := [(.rsp, .ptr 0 8), (.rdi, .ptr 6 0), (.r15, .ptr 2 0), (.r14, .ptr 3 0),
-    (.rbx, .var Reg64.rcx.idx), (.r12, .var Reg64.rdx.idx), (.r13, .var 20)]
-  words := pushW ++ tabW
-  ro := entry.ro ++ [6]
-  labels := entry.labels
-  dirty := [(0, 0, 112), (3, 0, 24)]
+  rs := [(17, 120), (Reg64.rsi.idx, 24), (Reg64.r8.idx, 24)]
+  regs := loopRegs ++ [(.rdi, .var 21)]
+  words := pushW
+  ro := [1]
+  dirty := [(0, 0, 112), (2, 0, 24)]
   ret := 167
 
-/-- After a child (167): RBP the next child, R13 the bytes left. -/
+/-- After a child (167): RBP the next child (ghost 21). -/
 def sumNext : Cut2 where
   i := 167
-  rs := entry.rs
-  regs := [(.rsp, .ptr 0 8), (.rbp, .var 21), (.r15, .ptr 2 0), (.r14, .ptr 3 0),
-    (.rbx, .var Reg64.rcx.idx), (.r12, .var Reg64.rdx.idx), (.r13, .var 20)]
-  words := pushW ++ tabW
-  ro := entry.ro
-  labels := entry.labels
-  dirty := [(0, 0, 112), (3, 0, 24)]
+  rs := [(17, 120), (Reg64.rsi.idx, 24), (Reg64.r8.idx, 24)]
+  regs := loopRegs ++ [(.rbp, .var 21)]
+  words := pushW
+  ro := [1]
+  dirty := [(0, 0, 112), (2, 0, 24)]
 
 /-- The walks' cuts. -/
 def cuts : List Nat := [17, 52, 55, 91, 127, 132, 154, 145, 160, 167]

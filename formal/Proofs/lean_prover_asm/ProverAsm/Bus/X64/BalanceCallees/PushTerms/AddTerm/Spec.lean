@@ -35,7 +35,7 @@ def AddTermPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (ts : Arr
     Regions σ m S [(reg m .rdi, 24), (reg m .rsi, 48), (tp, 48 * cap)]
 
 /-- `add_term`'s return: the terms are the model's `addTerm`, their buffer of `cap'` entries the old one or
-one handed out during the call, live; every other live block kept; the direction flag clear; memory
+one handed out during the call (of positive capacity), live; every other live block kept; the direction flag clear; memory
 changed only in the `Vec`, the old buffer, the runtime's memory and the stack. -/
 def AddTermPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (ts : Array Term) (t : Term)
     (tp : BitVec 64) (cap : Nat) (m m' : MachineData) : Prop :=
@@ -44,7 +44,7 @@ def AddTermPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (ts : Ar
     Statement.TranscriptTier.NotOwned σ' [(reg m .rdi, 24)] ∧
     TermsAt m'.dmem (reg m .rdi) tp' (addTerm ts t) ∧
     UsizeAt m'.dmem (reg m .rdi) cap' ∧ (cap' = 0 ∨ (tp', 48 * cap') ∈ σ'.live) ∧
-    ((tp', cap') = (tp, cap) ∨ Owned S σ σ' (InRange tp (48 * cap)) m m' tp' (48 * cap'))
+    ((tp', cap') = (tp, cap) ∨ 0 < cap' ∧ Owned S σ σ' (InRange tp (48 * cap)) m m' tp' (48 * cap'))
 
 /-- **`add_term`'s contract.** -/
 def AddTermSpec [Host] (rt : Runtime) (S : Nat) : Prop :=

@@ -119,7 +119,7 @@ theorem slot_step (hp : Placed code k) (hS : 32 ≤ S) (hpre : AddTermPre rt S �
         rfl
   · rcases hh with ⟨h1, h2⟩ | hh
     · exact .inl (by rw [h1, h2])
-    · exact .inr (.inr ⟨48 * cap', le_rfl, Handed.kept hh hk, hlive⟩)
+    · exact .inr ⟨by omega, .inr ⟨48 * cap', le_rfl, Handed.kept hh hk, hlive⟩⟩
 
 /-- The facts of a removal's return. -/
 theorem zero_exit (hpre : AddTermPre rt S σ0 ts t tp cap m0) {Q : Nat → (Nat → BitVec 64) → Prop}
