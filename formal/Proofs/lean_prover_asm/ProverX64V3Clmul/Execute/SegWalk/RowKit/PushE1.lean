@@ -43,7 +43,7 @@ namespace DC
 variable {T : DT} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- The table's outer header at the drain's end, as `drainedCut`'s loads read it. -/
-theorem drained_outer (P : r.Pre) (hTr : r.T = T)
+theorem drained_outer (P : r.Loc) (hTr : r.T = T)
     (hA : r.At k (drainedCut T) r.qDrained g st) :
     (Sym.load 0 (T.off + 16) 8).eval ((drainedCut T).envAt k g st.data) = r.xT.outer.ptr ∧
       (Sym.load 0 (T.off + 24) 8).eval ((drainedCut T).envAt k g st.data) =
@@ -56,7 +56,7 @@ theorem drained_outer (P : r.Pre) (hTr : r.T = T)
   rw [tA_load hTr hrs hg (j := 8) (by omega) w8, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
 /-- **The drain's end, no new chunk**: to the last chunk's header. -/
-theorem drained_hdr (P : r.Pre) (hTr : r.T = T) (W : DW T)
+theorem drained_hdr (P : r.Loc) (hTr : r.T = T) (W : DW T)
     {st' : MachineState} (hA : r.At k (drainedCut T) r.qDrained g st)
     (hm : Match ((drainedCut T).envAt k g st.data) W.drained1 st'.data)
     (hc : CondsOk ((drainedCut T).envAt k g st.data) [(chunkC, false)])
@@ -66,14 +66,16 @@ theorem drained_hdr (P : r.Pre) (hTr : r.T = T) (W : DW T)
   set E := (drainedCut T).envAt k g st.data with hE
   have hrs : (drainedCut T).rs = rs0 ++ [] := rfl
   have hchk := W.ok
-  simp only [drainOk, drainChecks, List.all_cons, List.all_nil, id_eq, Bool.and_true,
+  simp only [drainOk, drainChecks, drainDChecks, drainedChecks, newChecks, rowChecks,
+    List.cons_append, List.nil_append, List.all_cons, List.all_nil, id_eq, Bool.and_true,
     Bool.and_eq_true, beq_iff_eq] at hchk
   obtain ⟨-, -, -, -, -, -, -, -, ⟨hok, hcov⟩, -⟩ := hchk
   have hz : chunkC.eval E = false := hc.1
   rw [chunkC_eval (x := r.nR) (by rw [show E.vars 45 = g 45 from rfl, h45, r.rowsD])] at hz
   have hmod : r.nR % chunkRows ≠ 0 := of_decide_eq_false hz
   obtain ⟨hk, hso⟩ := RC.leaf_same hA hm hok
-  obtain ⟨σ1, h1, tb1, hS1⟩ := drained_seg P hA hm hk (hso.mono fun _ ha ↦ inLim_cons ha)
+  obtain ⟨σ1, h1, tb1, hS1⟩ := drained_seg P hA hm hk (lim := limDrained)
+    (fun q hq ↦ by simp only [limDrained, List.mem_cons, List.not_mem_nil, or_false] at hq; rcases hq with rfl | rfl | rfl <;> simp) hso
     (fun i hi ↦ by rw [W.mDrained.2]; revert i; decide)
   have hr' : rspOf st'.data = r.c.R := by
     rw [leaf_rsp hrs hg hm W.rsp.2.1]; exact BitVec.sub_add_cancel _ _
@@ -126,7 +128,7 @@ theorem drained_hdr (P : r.Pre) (hTr : r.T = T) (W : DW T)
     congr 2
 
 /-- **The drain's end, a new chunk**: `malloc` of a chunk, to `mretCut`, or a stop entry in it. -/
-theorem drained_mret (P : r.Pre) (hTr : r.T = T) (W : DW T)
+theorem drained_mret (P : r.Loc) (hTr : r.T = T) (W : DW T)
     (hM : MallocSpec r.c.rt r.c.S) {st1 : MachineState}
     (hA : r.At k (drainedCut T) r.qDrained g st)
     (hm : Match ((drainedCut T).envAt k g st.data) W.drained0 st1.data)
@@ -139,7 +141,8 @@ theorem drained_mret (P : r.Pre) (hTr : r.T = T) (W : DW T)
   set E := (drainedCut T).envAt k g st.data with hE
   have hrs : (drainedCut T).rs = rs0 ++ [] := rfl
   have hchk := W.ok
-  simp only [drainOk, drainChecks, List.all_cons, List.all_nil, id_eq, Bool.and_true,
+  simp only [drainOk, drainChecks, drainDChecks, drainedChecks, newChecks, rowChecks,
+    List.cons_append, List.nil_append, List.all_cons, List.all_nil, id_eq, Bool.and_true,
     Bool.and_eq_true, beq_iff_eq] at hchk
   obtain ⟨-, -, -, -, -, -, -, ⟨⟨⟨⟨hcall, hwl⟩, hcov⟩, hrdi⟩, hrsp1⟩, -⟩ := hchk
   have hz : chunkC.eval E = true := hc.1
@@ -147,7 +150,8 @@ theorem drained_mret (P : r.Pre) (hTr : r.T = T) (W : DW T)
   have hmod : r.nR % chunkRows = 0 := of_decide_eq_true hz
   have hk1 := hm.kept_ro hA.wf
   have hso1 := hm.sameOutside_within hA.wf hwl
-  obtain ⟨σ1, h1, tb1, hS1⟩ := drained_seg P hA hm hk1 hso1
+  obtain ⟨σ1, h1, tb1, hS1⟩ := drained_seg P hA hm hk1 (lim := (0, 0, 8) :: limDrained)
+    (fun q hq ↦ by simp only [limDrained, List.mem_cons, List.not_mem_nil, or_false] at hq; rcases hq with rfl | rfl | rfl <;> simp) hso1
     (fun i hi ↦ by rw [W.mDrained.1]; revert i; decide)
   have hr1 : rspOf st1.data = r.c.R - 8#64 := by
     rw [leaf_rsp hrs hg hm hrsp1]; exact BitVec.add_zero _

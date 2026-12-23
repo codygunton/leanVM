@@ -141,7 +141,7 @@ theorem post_chg (hS : r.Seg σc hc sc tbc d) {d1 d2 : MachineData}
 
 /-- The bytes of a cut's regions below `3` (the frame, the segment, `malloc`'s GOT slot) are data
 memory at the entry and not the callees' outer memory. -/
-theorem low_regions (P : r.Pre) {A : Cut2} {more : List (Nat × Nat)} (hrs : A.rs = rs0 ++ more)
+theorem low_regions (P : r.Loc) {A : Cut2} {more : List (Nat × Nat)} (hrs : A.rs = rs0 ++ more)
     {g : Nat → BitVec 64} (hg : r.Gh g) {d : MachineData} {j : Nat} (hj : j < 3) {b : BitVec 64}
     {n : Nat} (hb : (A.envAt k g d).regions[j]? = some (b, n)) :
     ∀ i < n, ¬ r.O (b + BitVec.ofNat 64 i) ∧ ¬ Unm r.m (b + BitVec.ofNat 64 i) := by
@@ -180,7 +180,7 @@ the walk's writes before the call (`lim`: the return slot, the segment, the fram
 area, regions from `3` on that a call on the segment writes) leave it on its segment as `sc1`; the
 callee's `SegCallPost` to `sc'`, its result `ret`; at `B` with the facts `Q'`, the new regions
 `Fresh2` and `B`'s aliases from the callee's return, or a stop entry. -/
-theorem callSegW (P : r.Pre) {A B : Cut2} {more : List (Nat × Nat)} (hrs : A.rs = rs0 ++ more)
+theorem callSegW (P : r.Loc) {A B : Cut2} {more : List (Nat × Nat)} (hrs : A.rs = rs0 ++ more)
     (hrsp : A.S.reg .rsp = some (.ptr 0 8)) {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState} (hA : r.At k A Q g st)
     (hS : r.Seg σc hc sc tbc st.data) {S : SState} {st1 : MachineState}
@@ -280,7 +280,7 @@ theorem callSegW (P : r.Pre) {A B : Cut2} {more : List (Nat × Nat)} (hrs : A.rs
     · exact .inr (.inr ha)
 
 /-- **A call on the segment's machine** writing nothing of its own (`callSegW`). -/
-theorem callSeg (P : r.Pre) {A B : Cut2} {more : List (Nat × Nat)} (hrs : A.rs = rs0 ++ more)
+theorem callSeg (P : r.Loc) {A B : Cut2} {more : List (Nat × Nat)} (hrs : A.rs = rs0 ++ more)
     (hrsp : A.S.reg .rsp = some (.ptr 0 8)) {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState} (hA : r.At k A Q g st)
     (hS : r.Seg σc hc sc tbc st.data) {S : SState} {st1 : MachineState}

@@ -69,13 +69,13 @@ theorem SegStep.congr' [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtStat
 namespace RC
 
 /-- The piece's entry is the step's start: a step from it. -/
-theorem Pre.seg (P : r.Pre) : r.Seg r.σ r.h r.s r.tb r.m :=
+theorem Loc.seg (P : r.Loc) : r.Seg r.σ r.h r.s r.tb r.m :=
   ⟨rfl, SegStep.of_writes (X := fun _ ↦ False) P.on.rt.2.1 P.on.rt.2.2.1 P.on.rt.2.2.2.2.1
     P.on.held.live (fun _ h ↦ h) (fun _ _ ↦ rfl) (fun _ h ↦ h.elim) (fun _ h ↦ h.elim)
     (fun _ _ _ _ h ↦ h.elim) P.on.held rfl⟩
 
 /-- **The piece's writes are no read-only data.** -/
-theorem Pre.W_ro (P : r.Pre) {p : BitVec 64} (hW : r.W p) : ¬ RoByte p := by
+theorem Loc.W_ro (P : r.Loc) {p : BitVec 64} (hW : r.W p) : ¬ RoByte p := by
   intro hro
   have hnwF : NoWrap (frameReg r.c.R).1 (frameReg r.c.R).2 := P.fr.noWrap
   rcases hW with hs | ⟨hf, -⟩
@@ -98,13 +98,13 @@ variable {σc : RtState} {hc : SegHdrs} {sc sc' : SegMem GPow} {tbc : Option GPo
   {d d' : MachineData}
 
 /-- **At a cut the machine is on its segment**, RSP `R`. -/
-theorem Seg.on (P : r.Pre) (hS : r.Seg σc hc sc tbc d) (hr : rspOf d = r.c.R)
+theorem Seg.on (P : r.Loc) (hS : r.Seg σc hc sc tbc d) (hr : rspOf d = r.c.R)
     (hdf : d.df = false) :
     SegOn r.c.rt (r.c.S + 8) σc r.c.sa hc sc r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh tbc d :=
   P.on.of_step hS.step (by rw [hr, P.mid.rsp]) hdf fun _ h ↦ P.W_ro h
 
 /-- **At a cut the frame is apart from the machine.** -/
-theorem Seg.frameOk (P : r.Pre) (hS : r.Seg σc hc sc tbc d) :
+theorem Seg.frameOk (P : r.Loc) (hS : r.Seg σc hc sc tbc d) :
     FrameOk σc d.dmem r.c.R r.c.sa hc sc r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh tbc ∧
       ∀ l ∈ lookupLabels, OffTable tbc [(addrOf l, 16)] :=
   FrameOk.of_step P.on P.fr P.lk hS.step
@@ -112,7 +112,7 @@ theorem Seg.frameOk (P : r.Pre) (hS : r.Seg σc hc sc tbc d) :
 /-- **The machine's own writes are a step**: from a cut's machine `d` on its segment as `sc`,
 memory changed only in `X` (what a call on the segment writes) and frame bytes off the rows'
 area, RSP and the direction flag as the piece's: the machine at `d'` on its segment as `sc'`. -/
-theorem Seg.write (P : r.Pre) (hS : r.Seg σc hc sc tbc d) (hr : rspOf d = r.c.R)
+theorem Seg.write (P : r.Loc) (hS : r.Seg σc hc sc tbc d) (hr : rspOf d = r.c.R)
     (hdf : d.df = false) {X : BitVec 64 → Prop} (hk : Kept d.dmem d'.dmem)
     (hw : SameOutside d.dmem d'.dmem fun p ↦ X p ∨
       (InRange (frameReg r.c.R).1 (frameReg r.c.R).2 p ∧ ¬ rowsArea r.c.R p))
@@ -148,7 +148,7 @@ theorem Seg.write (P : r.Pre) (hS : r.Seg σc hc sc tbc d) (hr : rspOf d = r.c.R
     fun p hp ↦ hp.elim id id⟩
 
 /-- **At a call** (RSP `R - 8`, the direction flag clear): the callee's `SegCallPre`. -/
-theorem Seg.callPre (P : r.Pre) (hS : r.Seg σc hc sc tbc d) (hr : rspOf d = r.c.R - 8#64)
+theorem Seg.callPre (P : r.Loc) (hS : r.Seg σc hc sc tbc d) (hr : rspOf d = r.c.R - 8#64)
     (hdf : d.df = false) :
     SegCallPre r.c.rt r.c.S σc r.c.sa hc sc r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh tbc d := by
   let m' : MachineData := { d with regs := d.regs.set64 .rsp r.c.R }
@@ -160,7 +160,7 @@ theorem Seg.callPre (P : r.Pre) (hS : r.Seg σc hc sc tbc d) (hr : rspOf d = r.c
     (fun _ h ↦ h) (fun _ _ ↦ rfl)
 
 /-- A callee's stack at `R - 8` lies in the piece's callees' window. -/
-theorem scratch_ret (P : r.Pre) (hr : rspOf d = r.c.R - 8#64) {p : BitVec 64}
+theorem scratch_ret (P : r.Loc) (hr : rspOf d = r.c.R - 8#64) {p : BitVec 64}
     (h : scratch d r.c.S p) : scratchRet r.m (r.c.S + 8) p := by
   have hT1 := P.on.rt.1.1
   have hT2 := P.on.rt.1.2.1
@@ -176,7 +176,7 @@ theorem scratch_ret (P : r.Pre) (hr : rspOf d = r.c.R - 8#64) {p : BitVec 64}
 /-- **A callee's return is a step**: from the call's machine `d` (RSP `R - 8`) on its segment, the
 callee's `SegCallPost` to `d'`, its own writes `W'` frame bytes off the rows' area (a result in the
 frame): the machine at `d'` on its segment as the callee left it. -/
-theorem Seg.callW (P : r.Pre) (hS : r.Seg σc hc sc tbc d) (hr : rspOf d = r.c.R - 8#64)
+theorem Seg.callW (P : r.Loc) (hS : r.Seg σc hc sc tbc d) (hr : rspOf d = r.c.R - 8#64)
     {W' : BitVec 64 → Prop} {ret : SegHdrs → MachineData → Prop}
     (hW' : ∀ p, W' p → InRange (frameReg r.c.R).1 (frameReg r.c.R).2 p ∧ ¬ rowsArea r.c.R p)
     (hown : sc'.seg.own = sc.seg.own)
@@ -190,7 +190,7 @@ theorem Seg.callW (P : r.Pre) (hS : r.Seg σc hc sc tbc d) (hr : rspOf d = r.c.R
       (fun h ↦ .inl (scratch_ret P hr h)) fun h ↦ .inr (hW' p h)
 
 /-- **A callee's return is a step**, the callee writing nothing of its own. -/
-theorem Seg.call (P : r.Pre) (hS : r.Seg σc hc sc tbc d) (hr : rspOf d = r.c.R - 8#64)
+theorem Seg.call (P : r.Loc) (hS : r.Seg σc hc sc tbc d) (hr : rspOf d = r.c.R - 8#64)
     {W' : BitVec 64 → Prop} {ret : SegHdrs → MachineData → Prop}
     (hW' : ∀ p, ¬ W' p) (hown : sc'.seg.own = sc.seg.own)
     (hp : SegCallPost r.c.rt r.c.S σc r.c.sa hc sc r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh tbc sc' W' ret

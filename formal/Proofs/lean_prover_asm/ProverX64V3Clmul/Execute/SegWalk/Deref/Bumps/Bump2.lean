@@ -40,10 +40,10 @@ abbrev gEnt2 (r : RC) (a3 : Nat) : Nat → BitVec 64 := r.gE fun _ ↦ BitVec.of
 theorem entry2_match (P : r.Pre) (a3W48 : WordAt r.m.dmem (r.c.R + 48#64) 8 a3)
     (hrdi : reg r.m .rdi = r.c.sa) (hr8 : reg r.m .r8 = BitVec.ofNat 64 a3) :
     Match (entry2.envAt k (gEnt2 r a3) r.m) entry2.S r.m := by
-  have hg := gE_gh P (fun _ ↦ BitVec.ofNat 64 a3)
+  have hg := gE_gh P.toLoc (fun _ ↦ BitVec.ofNat 64 a3)
   have hfx : Fixed r.m 8 (gEnt2 r a3) := gE_fixed _
   obtain ⟨b0, b1, b2⟩ := base_gh (k := k) (B := entry2) (more := []) rfl hg (d := r.m)
-  obtain ⟨hgw, -⟩ := got_facts P
+  obtain ⟨hgw, -⟩ := got_facts P.toLoc
   refine Cut2.match_of (fun p hp ↦ ?_) (fun w hw i hi ↦ ?_) (fun p hp ↦ ?_)
     (fun p hp ↦ by cases hp) (fun p hp ↦ by cases hp) (fun p hp ↦ by cases hp)
   · simp only [entry2, RowKit.entryOf, RowKit.mkCut, List.cons_append, List.nil_append,
@@ -100,7 +100,7 @@ theorem entry2_at (B : r.BPre a3) (a3W48 : WordAt r.m.dmem (r.c.R + 48#64) 8 a3)
   frame := fun _ _ ↦ rfl
   outer i b n hr _ := by
     have hreg := regions_gh (k := k) (B := entry2) (more := []) rfl
-      (gE_gh B.pre (fun _ ↦ BitVec.ofNat 64 a3)) (d := r.m)
+      (gE_gh B.pre.toLoc (fun _ ↦ BitVec.ofNat 64 a3)) (d := r.m)
     have hr' : (entry2.envAt k (gEnt2 r a3) r.m).regions[i]? = some (b, n) := hr
     rw [hreg] at hr'
     have hi3 : i < 3 := (List.getElem?_eq_some_iff.mp hr').1

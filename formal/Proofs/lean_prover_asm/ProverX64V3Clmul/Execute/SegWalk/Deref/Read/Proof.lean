@@ -97,7 +97,7 @@ theorem dirty_fw_read (P : r.Pre) {B : Cut2} (hrs : B.rs = rs0 ++ [])
     (hd : B.dirty = kitDirty ++ readDirty ++ []) {g : Nat → BitVec 64} (hg : r.Gh g)
     {d : MachineData} {p : BitVec 64} (hp : InRange (frameReg r.c.R).1 (frameReg r.c.R).2 p)
     (hin : InLim (B.envAt k g d) B.dirty p) : fw r.c p := by
-  obtain ⟨h8, e8, htop⟩ := RowKit.RC.frame_nums P
+  obtain ⟨h8, e8, htop⟩ := RowKit.RC.frame_nums P.toLoc
   have hnw : NoWrap (r.c.R - 8#64) 2808 := P.fr.noWrap
   have hpn := (ProverX64V3Clmul.Runtime.inRange_iff hnw).1 hp
   rw [e8] at hpn
@@ -120,7 +120,7 @@ theorem dirty_fw_read (P : r.Pre) {B : Cut2} (hrs : B.rs = rs0 ++ [])
       unfold Apart at hap
       rw [e8] at hap
       omega
-    · have hap := (RowKit.RC.got_facts P).2.2.1
+    · have hap := (RowKit.RC.got_facts P.toLoc).2.2.1
       unfold Apart at hap
       rw [e8] at hap
       omega
@@ -164,7 +164,7 @@ theorem R0_at (B : r.BPre a) {g : Nat → BitVec 64} {st : MachineState}
     (rb r a st.data σc hc tbc).At k R0 ((rb r a st.data σc hc tbc).qE a)
       ((rb r a st.data σc hc tbc).gE (xb r a o3)) ⟨st.data, Host.addrOf (k + 5304)⟩ := by
   have hfx := RowKit.RC.gE_fixed (r := rb r a st.data σc hc tbc) (xb r a o3)
-  have hg' := RowKit.RC.gE_gh P' (xb r a o3)
+  have hg' := RowKit.RC.gE_gh P'.toLoc (xb r a o3)
   obtain ⟨hg, -, h30, h54, h41, h42, hL, -⟩ := hA.p
   obtain ⟨b0, b1, -⟩ := RowKit.RC.base_gh (k := k) (B := R0) (more := []) rfl hg (d := st.data)
   obtain ⟨b0', b1', -⟩ := RowKit.RC.base_gh (k := k)

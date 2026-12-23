@@ -22,12 +22,6 @@ open ProverAsm.Model.Hints (GPow)
 
 public section
 
-/-- The six tables' frame bytes are 32 apart. -/
-theorem rowsOff_sep : ∀ u < 6, ∀ v < 6, u ≠ v →
-    rowsOff u + 32 ≤ rowsOff v ∨ rowsOff v + 32 ≤ rowsOff u := by decide
-
-theorem rowsOff_le : ∀ u < 6, 1152 ≤ rowsOff u ∧ rowsOff u ≤ 1424 := by decide
-
 /-- **A table where memory agrees** on its 32 bytes at `a` and its blocks. -/
 theorem rowTableAt_agree {d d' : DataMem} {a : BitVec 64} {x : RowTable} {t : Nat}
     (h : RowTableAt d a x)
@@ -70,7 +64,7 @@ theorem mem_rb' {x : RowTable} {y : Region} :
   exact this.mem_iff.trans List.mem_append
 
 /-- **A byte of table `u ≠ t`'s 32 frame bytes**: a frame byte, none of the push's writes. -/
-theorem frame_u (P : r.Pre) {u : Nat} (hu : u < 6) (hne : u ≠ r.t) {p : BitVec 64}
+theorem frame_u (P : r.Loc) {u : Nat} (hu : u < 6) (hne : u ≠ r.t) {p : BitVec 64}
     (hp : InRange (r.c.R + BitVec.ofNat 64 (rowsOff u)) 32 p) :
     InRange (frameReg r.c.R).1 (frameReg r.c.R).2 p ∧ ¬ r.PW p := by
   have hle := rowsOff_le u hu
@@ -93,38 +87,36 @@ theorem frame_u (P : r.Pre) {u : Nat} (hu : u < 6) (hne : u ≠ r.t) {p : BitVec
     rw [P.mid.rsp] at hs
     have := ((FrameAddress.window_iff (p := p) (S := r.c.S) (by omega) (by omega)).1).1 hs
     omega
-  · have := (ProverX64V3Clmul.Runtime.inRange_iff ht'.1).1 hs
-    rw [ht'.2.1] at this
-    have := rowsOff_sep u hu r.t r.Tok.ht hne
-    omega
+  · exact hs.2 u hu hne hp
 
 namespace Push
 
-/-- **The push's end**: table `t` in place as `x`, the count `n + 1`, its blocks the push's. -/
-theorem finish (P : r.Pre) (hb : r.BaseOk b) {x : RowTable} (H : r.Push b σc (x.blocks r.t) d)
+/-- **The live blocks at the push's end**: table `t`'s blocks `x`'s. -/
+theorem liveSwap (P : r.Loc) (hb : r.BaseOk b) {x : RowTable} (H : r.Push b σc (x.blocks r.t) d) :
+    LiveSwap b.σ1 σc (rowBlocks r.c.rs) (rowBlocks (Function.update r.c.rs r.t x)) := fun y ↦ by
+  obtain ⟨RA, -⟩ := hb.rows P
+  rw [H.live y, mem_rb, mem_rb']
+  constructor
+  · rintro (⟨h1, h2⟩ | h)
+    · by_cases ho : y ∈ r.oth
+      · exact .inr (.inl ho)
+      · exact .inl ⟨h1, fun h ↦ h.elim ho h2⟩
+    · exact .inr (.inr h)
+  · rintro (⟨h1, h2⟩ | h | h)
+    · exact .inl ⟨h1, fun h ↦ h2 (.inr h)⟩
+    · exact .inl ⟨(RA.live y (oth_rows h)).1, oth_not_ob P h⟩
+    · exact .inr h
+
+/-- **The rows' tables at the push's end**: table `t` in place as `x`, the count `n + 1`, its
+blocks the push's; the rows' tables in place for `sR` (`RowsAt`, table `t` replaced by `x`). -/
+theorem rows (P : r.Loc) (hb : r.BaseOk b) {x : RowTable} (H : r.Push b σc (x.blocks r.t) d)
     (hT : RowTableAt d.dmem r.tA x) (hcnt : x.count = r.s.seg.rows r.t + 1) :
-    RowsAt σc d.dmem r.c.R r.sR.seg (Function.update r.c.rs r.t x) ∧
-      OpStep r.c.rt (r.c.S + 8) r.c.σ r.c.sa r.c.h r.c.s r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh
-        r.c.tb r.c.W (rowBlocks r.c.rs) σc b.h1 r.sR b.tb1
-        (rowBlocks (Function.update r.c.rs r.t x)) r.c.m0 d := by
-  obtain ⟨RA, RO⟩ := hb.rows P
+    RowsAt σc d.dmem r.c.R r.sR.seg (Function.update r.c.rs r.t x) := by
+  obtain ⟨RA, -⟩ := hb.rows P
   have F := hb.frameOk P
   have hla := H.liveApart
   have hdj := oth_disj P
-  -- The live blocks.
-  have hls : LiveSwap b.σ1 σc (rowBlocks r.c.rs) (rowBlocks (Function.update r.c.rs r.t x)) :=
-    fun y ↦ by
-      rw [H.live y, mem_rb, mem_rb']
-      constructor
-      · rintro (⟨h1, h2⟩ | h)
-        · by_cases ho : y ∈ r.oth
-          · exact .inr (.inl ho)
-          · exact .inl ⟨h1, fun h ↦ h.elim ho h2⟩
-        · exact .inr (.inr h)
-      · rintro (⟨h1, h2⟩ | h | h)
-        · exact .inl ⟨h1, fun h ↦ h2 (.inr h)⟩
-        · exact .inl ⟨(RA.live y (oth_rows h)).1, oth_not_ob P h⟩
-        · exact .inr h
+  have hls := H.liveSwap P hb
   have hlive' : ∀ y ∈ rowBlocks (Function.update r.c.rs r.t x), y ∈ σc.live :=
     fun y hy ↦ (hls y).2 (.inr hy)
   -- A block of `x` apart from the frame.
@@ -138,8 +130,8 @@ theorem finish (P : r.Pre) (hb : r.BaseOk b) {x : RowTable} (H : r.Push b σc (x
       · exact F.notOwned p ⟨_, List.mem_singleton_self _, hq⟩ h1
       · exact not_isNone_of_isSome (mapped_byte F.mapped hq) h1
       · exact BaseOk.rb_not_frame P (mem_ob hz) hin hq
-  refine ⟨⟨fun u hu ↦ ?_, fun u hu ↦ ?_, fun y hy ↦ ⟨hlive' y hy, (hla.2.2 y (hlive' y hy)).1,
-    (hla.2.2 y (hlive' y hy)).2.1⟩, ?_, fun y hy ↦ ?_⟩, ?_⟩
+  refine ⟨fun u hu ↦ ?_, fun u hu ↦ ?_, fun y hy ↦ ⟨hlive' y hy, (hla.2.2 y (hlive' y hy)).1,
+    (hla.2.2 y (hlive' y hy)).2.1⟩, ?_, fun y hy ↦ ?_⟩
   · -- the tables
     by_cases hut : u = r.t
     · subst hut; rw [Function.update_self]; exact hT
@@ -162,7 +154,7 @@ theorem finish (P : r.Pre) (hb : r.BaseOk b) {x : RowTable} (H : r.Push b σc (x
         · exact not_own_of_live (hb.on P).rt.2.2.1 (RA.live y hyr).1 hin h
         · rcases h with h | h
           · exact BaseOk.rb_not_scratch P hyr hin h
-          · exact BaseOk.rb_not_frame P hyr hin (BaseOk.tA_frame P h)
+          · exact BaseOk.rb_not_frame P hyr hin h.1
         · exact hnot h
         · exact hnot h
         · exact not_isNone_of_isSome (mapped_byte (RA.live y hyr).2.1 hin) h
@@ -183,6 +175,17 @@ theorem finish (P : r.Pre) (hb : r.BaseOk b) {x : RowTable} (H : r.Push b σc (x
     rcases mem_rb'.1 hy with h | h
     · exact P.rows.frame y (oth_rows h)
     · exact hfr y h
+
+/-- **The push's end**: the rows' tables (`rows`), and the handler's `OpStep` from its entry. -/
+theorem finish (P : r.Pre) (hb : r.BaseOk b) {x : RowTable} (H : r.Push b σc (x.blocks r.t) d)
+    (hT : RowTableAt d.dmem r.tA x) (hcnt : x.count = r.s.seg.rows r.t + 1) :
+    RowsAt σc d.dmem r.c.R r.sR.seg (Function.update r.c.rs r.t x) ∧
+      OpStep r.c.rt (r.c.S + 8) r.c.σ r.c.sa r.c.h r.c.s r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh
+        r.c.tb r.c.W (rowBlocks r.c.rs) σc b.h1 r.sR b.tb1
+        (rowBlocks (Function.update r.c.rs r.t x)) r.c.m0 d := by
+  obtain ⟨RA, RO⟩ := hb.rows P
+  have hls := H.liveSwap P hb
+  refine ⟨H.rows P hb hT hcnt, ?_⟩
   · -- the handler's step
     have hs0 : SegStep r.c.rt (r.c.S + 8) r.c.σ r.c.sa r.c.h r.c.s r.c.pg r.c.pgt r.c.ga r.c.n
         r.c.gh r.c.tb r.c.W b.σ1 b.h1 r.sZ b.tb1 r.c.m0 b.m1 :=
@@ -198,7 +201,7 @@ theorem finish (P : r.Pre) (hb : r.BaseOk b) {x : RowTable} (H : r.Push b σc (x
     · rcases hp with (h | h) | ⟨z, hz, hin⟩
       · refine .inl (.inl ?_)
         unfold scratchRet at h ⊢; rw [P.mid.rsp] at h; rw [P.entry.1]; exact h
-      · exact .inl (.inr (BaseOk.tA_frame P h))
+      · exact .inl (.inr h.1)
       · exact .inr ⟨z, mem_ob hz, hin⟩
     · rcases mem_rb'.1 hy with h | h
       · exact .inl (mem_rb.2 (.inl h))
@@ -235,6 +238,85 @@ theorem finish (P : r.Pre) (hb : r.BaseOk b) {x : RowTable} (H : r.Push b σc (x
         · exact (hb.on P).held.apart_fresh (hb.on P).rt.2.2.1
             (fun q hq ↦ (RA.live q (mem_ob hq)).2.2) hz (fun q hq ↦ apart_symm (old q (mem_ob hq)))
             (H.blk h).2.1 (H.pos y h) fun p hp ↦ (handed_byte hd hp).1
+
+/-- **The new rows' blocks apart from `TABLE`'s blocks at the piece's entry**, built from `tb0`:
+old ones by `RowsOff`, handed ones as they were the runtime's, unmapped, or table `t`'s. -/
+theorem tableApart (P : r.Loc) (hb : r.BaseOk b) {x : RowTable} (H : r.Push b σc (x.blocks r.t) d)
+    (tb0 : Option GPowHdr) :
+    ∀ y ∈ rowBlocks (Function.update r.c.rs r.t x), ∀ z ∈ tableNew tb0 r.tb,
+      Apart y.1 y.2 z.1 z.2 := by
+  intro y hy z hz
+  obtain ⟨RA, RO⟩ := hb.rows P
+  obtain ⟨-, x', hx', hzx⟩ := mem_tableNew hz
+  have hx1 : b.tb1 = some x' := hb.seg.step.table (by rw [hx']; rfl) ▸ hx'
+  have hz1 : z ∈ b.h1.blocks ++ tableNew none b.tb1 :=
+    List.mem_append_right _ (by rw [hx1]; exact hzx)
+  have old : ∀ y ∈ rowBlocks r.c.rs, Apart y.1 y.2 z.1 z.2 := fun y hy ↦
+    (RO.table y hy).2 x' hx1 z hzx
+  rcases mem_rb'.1 hy with h | h
+  · exact old y (oth_rows h)
+  · rcases H.handed y h with h' | hd
+    · exact old y (mem_ob h')
+    · exact (hb.on P).held.apart_fresh (hb.on P).rt.2.2.1
+        (fun q hq ↦ (RA.live q (mem_ob hq)).2.2) hz1 (fun q hq ↦ apart_symm (old q (mem_ob hq)))
+        (H.blk h).2.1 (H.pos y h) fun p hp ↦ (handed_byte hd hp).1
+
+/-- **The push's end from the piece's entry**: the rows' tables (`rows`), and the `OpStep` from the
+piece's entry `r.m` (its runtime, tables and machine), writing the callees' stack and the frame. A
+handler that reached the piece by its own steps (`KECCAK`'s `keccak_steps` push) composes it with
+them. -/
+theorem finishL (P : r.Loc) (hb : r.BaseOk b) {x : RowTable} (H : r.Push b σc (x.blocks r.t) d)
+    (hT : RowTableAt d.dmem r.tA x) (hcnt : x.count = r.s.seg.rows r.t + 1) :
+    RowsAt σc d.dmem r.c.R r.sR.seg (Function.update r.c.rs r.t x) ∧
+      OpStep r.c.rt (r.c.S + 8) r.σ r.c.sa r.h r.s r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh r.tb
+        (fun p ↦ scratchRet r.m (r.c.S + 8) p ∨ InRange (frameReg r.c.R).1 (frameReg r.c.R).2 p)
+        (rowBlocks r.c.rs) σc b.h1 r.sR b.tb1 (rowBlocks (Function.update r.c.rs r.t x)) r.m d := by
+  obtain ⟨RA, RO⟩ := hb.rows P
+  have hls := H.liveSwap P hb
+  refine ⟨H.rows P hb hT hcnt, ?_⟩
+  have hs0 := hb.seg.step.mono fun p hp ↦ hp.imp id (·.1)
+  refine opStep_of_push P.on.rt.2.2.1 P.on.held.live hs0 (by rw [hb.rsp, P.mid.rsp])
+    (H.frame.mono (fun p hp ↦ ?_) fun p ⟨z, hz, hin⟩ ↦ ⟨z, mem_ob hz, hin⟩)
+    (by rw [r.sR_sZ]; exact held_rows (H.held P hb) _) (by rw [r.sR_sZ]) hls
+    (fun y hy ↦ ?_) (fun y hy ↦ ?_) (fun y hy hyt ↦ ?_) fun y hy z hz ↦ ?_
+  · rcases hp with (h | h) | ⟨z, hz, hin⟩
+    · exact .inl (.inl h)
+    · exact .inl (.inr h.1)
+    · exact .inr ⟨z, mem_ob hz, hin⟩
+  · rcases mem_rb'.1 hy with h | h
+    · exact .inl (mem_rb.2 (.inl h))
+    · rcases H.handed y h with h | hd
+      · exact .inl (mem_rb.2 (.inr h))
+      · exact .inr ⟨hd.1, hd.2.1, fun i hi ↦ ⟨(hd.2.2 i hi).1.imp_right
+          (·.imp_right fun ⟨z, hz, hin⟩ ↦ ⟨z, mem_ob hz, hin⟩), (hd.2.2 i hi).2⟩⟩
+  · have hpos := rb_pos hy
+    refine ⟨(P.rows.live y hy).1, fun hyh ↦ ?_, hpos⟩
+    have := apart_self_pos (P.off.seg y hy y (mem_segRegions hyh))
+    omega
+  · -- a row block is no new block of `TABLE`
+    have hpos := rb_pos hy
+    have hin : InRange y.1 y.2 y.1 := by
+      have := inRange_off0 (b := y.1) (n := y.2) hpos
+      rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
+    obtain ⟨-, hm, hnw⟩ := P.rows.live y hy
+    rcases (handed_byte (hs0.tableHanded y hyt) hin).1 with h | h | ⟨z, hz, hz'⟩
+    · exact not_own_of_live P.on.rt.2.2.1 (P.rows.live y hy).1 hin h
+    · exact not_isNone_of_isSome (mapped_byte hm hin) h
+    · exact not_inRange_of_apart' hnw (P.on.held.disj.1 z (mem_segRegions hz))
+        (P.off.seg y hy z (mem_segRegions hz)) hin hz'
+  · -- the new rows' blocks apart from the machine's and `TABLE`'s
+    have old : ∀ y ∈ rowBlocks r.c.rs, Apart y.1 y.2 z.1 z.2 := fun y hy ↦ by
+      rcases List.mem_append.1 hz with hz | hz
+      · exact RO.seg y hy z (mem_segRegions hz)
+      · obtain ⟨-, x', hx', hzx⟩ := mem_tableNew hz
+        exact (RO.table y hy).2 x' hx' z hzx
+    rcases mem_rb'.1 hy with h | h
+    · exact old y (oth_rows h)
+    · rcases H.handed y h with h' | hd
+      · exact old y (mem_ob h')
+      · exact (hb.on P).held.apart_fresh (hb.on P).rt.2.2.1
+          (fun q hq ↦ (RA.live q (mem_ob hq)).2.2) hz (fun q hq ↦ apart_symm (old q (mem_ob hq)))
+          (H.blk h).2.1 (H.pos y h) fun p hp ↦ (handed_byte hd hp).1
 
 end Push
 
