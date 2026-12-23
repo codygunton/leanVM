@@ -127,6 +127,28 @@ theorem okJ969 : eOk (j969) (run code jumpTargets stopsE (j969).i (j969).S) = tr
 theorem okRd : eOk (rd) (run code jumpTargets stopsE (rd).i (rd).S) = true := by
   heavy_decide
 
+/-! ### `j969`: to the slots' reduction (`rd`), the teardown, or `free` of the slots' block -/
+
+theorem weJ969 : walkR j969 [cutF 8350] [cutF 8350] (fun C => callee C.i) [rd.i] eStops
+    (run code jumpTargets stopsE (j969).i (j969).S) = true := by
+  heavy_decide
+
+theorem crJ969 : callR j969 (cutF 8350) (fun C => callee C.i) [(.rdi, .var 1407)]
+    (run code jumpTargets stopsE (j969).i (j969).S) = true := by
+  heavy_decide
+
+theorem lbJ969 : lbOk (cutF 8350) "free" (run code jumpTargets stopsE (j969).i (j969).S) = true := by
+  heavy_decide
+
+theorem glJ969 : glOk eKeep j969 [cutF 8350] [cutF 8350] (fun C => callee C.i)
+    (run code jumpTargets stopsE (j969).i (j969).S) = true := by
+  heavy_decide
+
+/-- `j969`: to the teardown with the capacity `0`, to `free` with it not. -/
+theorem slJ969 : (cdOk (atN 8350) (cCap, true) (run code jumpTargets stopsE (j969).i (j969).S) &&
+    cdOk (callN 8350) (cCap, false) (run code jumpTargets stopsE (j969).i (j969).S)) = true := by
+  heavy_decide
+
 end
 
 end ProverAsm.Bus.X64.Products.RL.E

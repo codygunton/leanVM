@@ -204,7 +204,7 @@ theorem d0_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
     ⟨3, by rw [show reg st1.data .rsi = _ from hm.regs .rsi _ (hregs (.rsi, .lit 8) (by simp))]; rfl⟩
   refine Eventually.mono (rl_rustAlloc hpre hS hSr hal d0_plain (by decide) hCi.2.1 hA hm hrsp hlb hpc hok'
     hp26 hkeys hres (fun j hj => hkr j (rlKeep_PRG hj)) (fun j hj => hexr j (rlKeep_PRG hj))
-    (by simpa using hlim) hn0 hpw (X' := xdAt T sc (Blk σ0 m0 T pool wp cell sc a) C.i)
+    (fun q hq => .inl (by simpa using hlim q (by simpa using hq))) hn0 hpw (X' := xdAt T sc (Blk σ0 m0 T pool wp cell sc a) C.i)
     fun σ σ' st2 _ hx hc hout => ?_) fun s h => .inl ⟨C, hCi.2.2, _, h⟩
   obtain ⟨cap, hcp, ho⟩ := hx
   have hg : ∀ j, rlKeep j = true → gC (σOf (exOf [(.rax, 1320)] []) d0 C lf.S) [(.rax, 1320)] []
@@ -216,7 +216,7 @@ theorem d0_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
       chunkB ((sv (σOf (exOf [(.rax, 1320)] []) d0 C lf.S) 1327).eval (d0.envAt k g st.data)) (reg st2.data .rax) := by
     rw [hCi.1]; rfl
   refine ⟨cap, caps_carry hg' hcp, ?_⟩
-  rw [eBlocks_carry cap hg hg', hchunk]
+  rw [eBlocks_carry hg hg', hchunk]
   rcases hout with ⟨h0, hlv⟩ | ⟨h0, hlv, hla, hblk⟩
   · simp only [chunkB, h0, ↓reduceIte, List.append_nil]
     exact ho.keep hc fun b hb => by rw [hlv]; exact hb
