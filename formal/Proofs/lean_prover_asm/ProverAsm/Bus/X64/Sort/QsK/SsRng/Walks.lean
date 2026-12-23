@@ -5,6 +5,7 @@ public import ProverAsm.Bus.X64.Sort.QsK.Edges
 public import Elf.X64.Sym.Cfg.Call2
 public import Bridge.ProverX64V3Clmul.Code.Bus.Closure10Closure2Closure05
 public import Elf.X64.Sym.WalkCmd
+public import ProverAsm.Bus.X64.Sort.QsK.SsSym
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Sort.QsK.SsRng.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.Closure10Closure2Closure05
@@ -14,7 +15,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Bus.Closure10Closure2Closure05
 
 Each cut's walk (`sym_walk`) and, by the kernel on the walks' states, each edge's check (`edgeOk2`), the
 `sort8_stable` calls' (`callOk2`, the callee writing the frame below its pushes, `clim8`) and the returns'
-(`exitOk`). The edges `top285 → s8`, `top388 → s2` and `topRp → rp` run no code: they place the born regions of
+(`exitOk`); the ghosts each edge gives (`gsOk`). The edges `top285 → s8`, `top388 → s2` and `topRp → rp` run no code: they place the born regions of
 the cut the frame's top reaches. The leaves at the panic block (`panicI`) have no check: the facts rule them out.
 -/
 
@@ -22,6 +23,7 @@ namespace ProverAsm.Bus.X64.Sort.QsK.SsRng
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.Bus.Closure10Closure2Closure05
+open ProverAsm.Bus.X64.Sort.QsK.Ss
 
 set_option Elab.async false
 
@@ -165,6 +167,119 @@ theorem okOdRet2 : exitOk F' od.toCut wOd.S2 (.var 16) (limOf od) = true := by d
 theorem okOdRet4 : exitOk F' od.toCut wOd.S4 (.var 16) (limOf od) = true := by decide +kernel
 
 theorem okOdRet7 : exitOk F' od.toCut wOd.S7 (.var 16) (limOf od) = true := by decide +kernel
+
+
+/-! ## The ghosts each edge gives -/
+
+theorem gSsT388 : gsOk (σOf t388 wSs.S1) (idG [20, 21] ++ [(31, hS)]) := by decide +kernel
+
+theorem gSsT285 : gsOk (σOf t285 wSs.S1) (idG [20, 21] ++ [(31, hS)]) := by decide +kernel
+
+theorem gSs26 : gsOk (σOf c26 wSs.S2) (idG [20, 21]) := by decide +kernel
+
+theorem g_2634 : gsOk (σOf c34 w26.S0) (idG [20, 21]) := by decide +kernel
+
+theorem g_34L : gsOk (σOf tLp w34.S0) (idG [20, 21] ++ [(31, hS), (30, (.lit 8)),
+    (32, (.bin .sub .W64 (.var 21) hS))]) := by decide +kernel
+
+theorem g_34R : gsOk (σOf tRp w34.S0) (idG [20, 21] ++ [(31, hS), (30, (.lit 8)),
+    (32, (.bin .sub .W64 (.var 21) hS))]) := by decide +kernel
+
+theorem gTS2 : gsOk (σOf s2 top388.S) (idG [20, 21, 31] ++ [(25, (.bin .add .W64 (.var 20) (sh4 (.var 31)))),
+    (26, (.ptr 0 (-776))), (27, (addL (spAdd (sh4 (.var 31))) 32))]) := by decide +kernel
+
+theorem gTS8 : gsOk (σOf s8 top285.S) (idG [20, 21, 31]) := by decide +kernel
+
+theorem gTRp : gsOk (σOf rp topRp.S) (idG [20, 21, 31, 30, 32] ++ [(42, (.ptr 0 (-800)))]) := by decide +kernel
+
+theorem gQ2Lp : gsOk (σOf lp wQ2.S0) (idG [20, 21, 31] ++ [(30, (.lit 4)),
+    (32, (.bin .sub .W64 (.var 21) (.var 31)))]) := by decide +kernel
+
+theorem gQ2Rp : gsOk (σOf rp wQ2.S0) (idG [20, 21, 31] ++ [(30, (.lit 4)), (32, (.bin .sub .W64 (.var 21) (.var 31))),
+    (42, (.ptr 0 (-800)))]) := by decide +kernel
+
+theorem gS2Rp : gsOk (σOf rp wS2.S0) (idG [20, 21, 31] ++ [(30, (.lit 1)), (32, (.bin .sub .W64 (.var 21) (.var 31))),
+    (42, (.ptr 0 (-800)))]) := by decide +kernel
+
+theorem gS2Lp : gsOk (σOf lp wS2.S0) (idG [20, 21, 31] ++ [(30, (.lit 1)),
+    (32, (.bin .sub .W64 (.var 21) (.var 31)))]) := by decide +kernel
+
+theorem gLpLa : gsOk (σOf la wLp.S0) (idG [20, 21, 31, 30, 32] ++ [(22, (.var 30)),
+    (29, (.bin .shl .W32 (.un .trunc .W32 (.var 30)) (.lit 4))), (23, (.bin .add .W64 (.var 20) (sh4 (.var 30)))),
+    (24, (addL (spAdd (sh4 (.var 30))) 16))]) := by decide +kernel
+
+theorem gLaRp : gsOk (σOf rp wLa.S0) (idG [20, 21, 31, 30, 32] ++ [(42, (.ptr 0 (-800)))]) := by decide +kernel
+
+theorem gLaLa : gsOk (σOf la wLa.S0) (idG [20, 21, 31, 30, 32] ++ [(22, (addL (.var 22) 1)),
+    (29, (addC 16 (.var 29))), (23, (.bin .add .W64 (.var 20) (sh4 (addL (.var 22) 1)))),
+    (24, (addL (spAdd (sh4 (addL (.var 22) 1))) 16))]) := by decide +kernel
+
+theorem gLaLb : gsOk (σOf lb wLa.S1) (idG [20, 21, 31, 30, 32, 22, 29] ++ [(25, (.var 29)), (26, (.load 1 0 8)),
+    (27, (.load 1 8 8)), (24, (spAdd (.var 29)))]) := by decide +kernel
+
+theorem gLbLz : gsOk (σOf lz wLb.S0) (idG [20, 21, 31, 30, 32, 22, 29, 26, 27] ++ [(24, (.ptr 0 (-776)))]) := by
+  decide +kernel
+
+theorem gLbLb : gsOk (σOf lb wLb.S1) (idG [20, 21, 31, 30, 32, 22, 29, 26, 27] ++ [(25, (addL (.var 25) m16)),
+    (24, (spAdd (addL (.var 25) m16)))]) := by decide +kernel
+
+theorem gLbRp : gsOk (σOf rp wLb.S2) (idG [20, 21, 31, 30, 32] ++ [(42, (.ptr 0 (-800)))]) := by decide +kernel
+
+theorem gLbLa : gsOk (σOf la wLb.S2) (idG [20, 21, 31, 30, 32] ++ [(22, (addL (.var 22) 1)),
+    (29, (addC 16 (.var 29))), (23, (.bin .add .W64 (.var 20) (sh4 (addL (.var 22) 1)))),
+    (24, (addL (spAdd (sh4 (addL (.var 22) 1))) 16))]) := by decide +kernel
+
+theorem gLzRp : gsOk (σOf rp wLz.S0) (idG [20, 21, 31, 30, 32] ++ [(42, (.ptr 0 (-800)))]) := by decide +kernel
+
+theorem gLzLa : gsOk (σOf la wLz.S0) (idG [20, 21, 31, 30, 32] ++ [(22, (addL (.var 22) 1)),
+    (29, (addC 16 (.var 29))), (23, (.bin .add .W64 (.var 20) (sh4 (addL (.var 22) 1)))),
+    (24, (addL (spAdd (sh4 (addL (.var 22) 1))) 16))]) := by decide +kernel
+
+theorem gRpMg : gsOk (σOf mg wRp.S0) (idG [] ++ [(41, (.var 31)), (35, (addC 32 (spAdd (sh4 (.var 31))))),
+    (36, (.ptr 0 (-776))), (37, (.var 20)), (38, (addL (spAdd (sh4 (.var 21))) 16)),
+    (39, (addL (addC 32 (spAdd (sh4 (.var 31)))) m16)), (40, (addC m16 (.bin .add .W64 (.var 20) (sh4 (.var 21))))),
+    (42, (.ptr 0 (-800)))]) := by decide +kernel
+
+theorem gRpRa : gsOk (σOf ra wRp.S1) (idG [20, 21, 31, 32] ++ [(22, (.var 30)),
+    (33, (.bin .add .W64 (.var 20) (sh4 (.var 31)))), (34, (addC 32 (spAdd (sh4 (.var 31))))),
+    (29, (.bin .shl .W32 (.un .trunc .W32 (.var 30)) (.lit 4))),
+    (23, (.bin .add .W64 (.bin .add .W64 (.var 20) (sh4 (.var 31))) (sh4 (.var 30)))),
+    (24, (addL (.bin .add .W64 (addC 32 (spAdd (sh4 (.var 31)))) (sh4 (.var 30))) m16)), (42, (.ptr 0 (-800)))]) := by
+  decide +kernel
+
+theorem gRaMg : gsOk (σOf mg wRa.S0) (idG [] ++ [(41, (.var 31)), (35, (.var 34)), (36, (.ptr 0 (-776))),
+    (37, (.var 20)), (38, (addL (spAdd (sh4 (.var 21))) 16)), (39, (addL (.var 34) m16)),
+    (40, (addC m16 (.bin .add .W64 (.var 20) (sh4 (.var 21))))), (42, (.ptr 0 (-800)))]) := by decide +kernel
+
+theorem gRaRa : gsOk (σOf ra wRa.S1) (idG [20, 21, 31, 32, 33, 34] ++ [(22, (addL (.var 22) 1)),
+    (29, (addC 16 (.var 29))), (23, (.bin .add .W64 (.var 33) (sh4 (addL (.var 22) 1)))),
+    (24, (addL (.bin .add .W64 (.var 34) (sh4 (addL (.var 22) 1))) m16)), (42, (.ptr 0 (-800)))]) := by decide +kernel
+
+theorem gRaRb : gsOk (σOf rb wRa.S2) (idG [20, 21, 31, 22, 32, 33, 34, 29] ++ [(25, (.var 29)), (26, (.load 1 0 8)),
+    (27, (.load 1 8 8)), (24, (addL (.bin .add .W64 (.var 34) (.var 29)) m32)), (42, (.ptr 0 (-800)))]) := by
+  decide +kernel
+
+theorem gRbRz : gsOk (σOf rz wRb.S0) (idG [20, 21, 31, 22, 32, 33, 34, 29, 26, 27] ++ [(24, (.var 34)),
+    (42, (.ptr 0 (-800)))]) := by decide +kernel
+
+theorem gRbRb : gsOk (σOf rb wRb.S1) (idG [20, 21, 31, 22, 32, 33, 34, 29, 26, 27] ++ [(25, (addL (.var 25) m16)),
+    (24, (addL (.bin .add .W64 (.var 34) (addL (.var 25) m16)) m32)), (42, (.ptr 0 (-800)))]) := by decide +kernel
+
+theorem gRbMg : gsOk (σOf mg wRb.S2) (idG [] ++ [(41, (.var 31)), (35, (.var 34)), (36, (.ptr 0 (-776))),
+    (37, (.var 20)), (38, (addL (spAdd (sh4 (.var 21))) 16)), (39, (addL (.var 34) m16)),
+    (40, (addC m16 (.bin .add .W64 (.var 20) (sh4 (.var 21))))), (42, (.ptr 0 (-800)))]) := by decide +kernel
+
+theorem gRbRa : gsOk (σOf ra wRb.S3) (idG [20, 21, 31, 32, 33, 34] ++ [(22, (addL (.var 22) 1)),
+    (29, (addC 16 (.var 29))), (23, (.bin .add .W64 (.var 33) (sh4 (addL (.var 22) 1)))),
+    (24, (addL (.bin .add .W64 (.var 34) (sh4 (addL (.var 22) 1))) m16)), (42, (.ptr 0 (-800)))]) := by decide +kernel
+
+theorem gRzMg : gsOk (σOf mg wRz.S0) (idG [] ++ [(41, (.var 31)), (35, (.var 34)), (36, (.ptr 0 (-776))),
+    (37, (.var 20)), (38, (addL (spAdd (sh4 (.var 21))) 16)), (39, (addL (.var 34) m16)),
+    (40, (addC m16 (.bin .add .W64 (.var 20) (sh4 (.var 21))))), (42, (.ptr 0 (-800)))]) := by decide +kernel
+
+theorem gRzRa : gsOk (σOf ra wRz.S1) (idG [20, 21, 31, 32, 33, 34] ++ [(22, (addL (.var 22) 1)),
+    (29, (addC 16 (.var 29))), (23, (.bin .add .W64 (.var 33) (sh4 (addL (.var 22) 1)))),
+    (24, (addL (.bin .add .W64 (.var 34) (sh4 (addL (.var 22) 1))) m16)), (42, (.ptr 0 (-800)))]) := by decide +kernel
 
 end
 

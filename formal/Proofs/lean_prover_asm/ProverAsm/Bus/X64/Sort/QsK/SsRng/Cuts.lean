@@ -137,8 +137,8 @@ def s8 : Cut2 := { top285 with rs := [fr48, (20, 64)], born := [1], ro := [1], a
 def scrA (r : Nat) : List (Sym × Nat × Int) :=
   (List.range 8).map fun j => (.ptr 0 (-776 + 8 * (j : Int)), r, 8 * (j : Int))
 
-/-- The first `sort4_stable` before its fifth comparison: its minimum (RCX, ghost 33), `unknown_right` (R11, 34),
-`unknown_left` (RDI, 35) and maximum (RAX, 36), regions 3 to 6 (read only); `v[h, h + 4)` (region 1, read only), the
+/-- The first `sort4_stable` before its fifth comparison: its minimum (RCX, ghost 33), `unknown_left` (R11, 34),
+`unknown_right` (RDI, 35) and maximum (RAX, 36), regions 3 to 6 (read only); `v[h, h + 4)` (region 1, read only), the
 scratch's `[0, 4)` (region 2). -/
 def q1 : Cut2 := { top 319 (keepW ++ [(.r12, .var 31), (.rcx, .var 33), (.r11, .var 34), (.rdi, .var 35),
     (.rax, .var 36)]) with
@@ -150,7 +150,7 @@ def q1 : Cut2 := { top 319 (keepW ++ [(.r12, .var 31), (.rcx, .var 33), (.r11, .
     [(.var 33, 3, 0), (.var 34, 4, 0), (.var 35, 5, 0), (.var 36, 6, 0)] }
 
 /-- The second before its fifth comparison, the first's minimum and middle two stored: the first's maximum (RAX, ghost
-36), the second's minimum (R8, 37), maximum (RDX, 38), `unknown_left` (RDI, 39), `unknown_right` (R13, 40), regions 3
+36), the second's minimum (R8, 37), maximum (RDX, 38), `unknown_right` (RDI, 39), `unknown_left` (R13, 40), regions 3
 to 7 (read only); the scratch's `[0, 4)` and `[h, h + 4)` (regions 1, 2); RCX `16 h`. -/
 def q2 : Cut2 := { top 367 (keepW ++ [(.r12, .var 31), (.rcx, sh4 (.var 31)), (.rax, .var 36), (.r8, .var 37),
     (.rdx, .var 38), (.rdi, .var 39), (.r13, .var 40)]) with

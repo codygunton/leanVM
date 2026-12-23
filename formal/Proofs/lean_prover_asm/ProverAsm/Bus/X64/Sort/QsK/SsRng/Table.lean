@@ -1,0 +1,147 @@
+module
+
+public import ProverAsm.Bus.X64.Sort.QsK.SsRng.Cuts
+public import ProverAsm.Bus.X64.Sort.QsK.SsFacts
+
+/-!
+# `quicksort<Range<usize>>`'s small sort: its facts and the frame's top as a table of cuts
+
+Ranges compare by their start: the order `LeR`, the key `Prod.fst` (`QsK.Ss`'s facts over them).
+
+The facts of the presort from `8` elements, as `SmallP`'s over `cur` (`s4`, `grp`):
+- `PS8`: `cur` in place, `8 ≤ n < 16`, `h` (ghost 31).
+- `PQ1`: the first group's choices (ghosts 33 to 36: its minimum, `unknown_left`, `unknown_right`, maximum).
+- `PQ2`: the first group's three below its maximum in the scratch, the maximum (ghost 36); the second group's choices
+  (37 to 40: its minimum, maximum, `unknown_right`, `unknown_left`).
+
+The merge spills `n` to the scratch's `8` bytes below (`Spill`), which its end reads.
+
+After `ss_step`, the small sort runs in the frame's top: the cuts `s8` to `od` (`node`), their facts (`fact`) and the
+measure each step decreases (`μ`).
+-/
+
+namespace ProverAsm.Bus.X64.Sort.QsK.SsRng
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Contract.Sort ProverAsm.Model.Sort
+open ProverAsm.Bus.X64.Sort.Qs ProverAsm.Bus.X64.Sort.SmallP ProverAsm.Bus.X64.Sort.QsK.Ss
+
+set_option Elab.async false
+
+@[expose] public section
+
+/-- Ranges by their start. -/
+abbrev LeR (x y : T) : Prop := x.1 ≤ y.1
+
+/-- A range's start, its key. -/
+abbrev keyR (x : T) : Nat := x.1
+
+section
+variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List T) (m0 : MachineData) (σc : RtState)
+  (pre cur : List T)
+
+/-- From `8` elements, before the presort. -/
+def PS8 (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  Base LeR rt S σ xs m0 σc pre cur d ∧ Gs m0 pre cur g ∧ 8 ≤ cur.length ∧ cur.length < 16 ∧
+    EAt d (vC m0 pre) cur ∧ g 31 = BitVec.ofNat 64 (hl cur)
+
+/-- The first group's choices (ghosts 33 to 36). -/
+def PQ1 (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  PS8 rt S σ xs m0 σc pre cur g d ∧ let s := s4 (ltI keyR cur) 0
+    g 33 = el (vC m0 pre) s.1 ∧ g 34 = el (vC m0 pre) s.2.1 ∧ g 35 = el (vC m0 pre) s.2.2.1 ∧
+      g 36 = el (vC m0 pre) s.2.2.2
+
+/-- The first group's three below its maximum (ghost 36) in the scratch; the second group's choices (37 to 40). -/
+def PQ2 (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  PS8 rt S σ xs m0 σc pre cur g d ∧ EAt d (sp m0) ((grp keyR cur 0).take 3) ∧
+    g 36 = el (vC m0 pre) (s4 (ltI keyR cur) 0).2.2.2 ∧ let s := s4 (ltI keyR cur) (hl cur)
+    g 37 = el (vC m0 pre) s.1 ∧ g 38 = el (vC m0 pre) s.2.2.2 ∧ g 39 = el (vC m0 pre) s.2.2.1 ∧
+      g 40 = el (vC m0 pre) s.2.1
+
+/-- The spill's `n`, `8` bytes below the scratch. -/
+def Spill (d : MachineData) : Prop := UsizeAt d.dmem (sp m0 - BitVec.ofNat 64 8) cur.length
+
+end
+
+/-! ## The table -/
+
+/-- The cuts of the frame's top. -/
+def node : Nat → Cut2
+  | 0 => s8 | 1 => q1 | 2 => q2 | 3 => s2 | 4 => lp | 5 => la | 6 => lb | 7 => lz | 8 => rp | 9 => ra | 10 => rb
+  | 11 => rz | 12 => mg | _ => od
+
+/-- The cuts' facts, each for some runtime state `σc` and slice `pre ++ cur`. -/
+def fact [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List T) (m0 : MachineData) :
+    Nat → (Nat → BitVec 64) → MachineData → Prop
+  | 0 => fun g d => ∃ σc pre cur, PS8 rt S σ xs m0 σc pre cur g d
+  | 1 => fun g d => ∃ σc pre cur, PQ1 rt S σ xs m0 σc pre cur g d
+  | 2 => fun g d => ∃ σc pre cur, PQ2 rt S σ xs m0 σc pre cur g d
+  | 3 => fun g d => ∃ σc pre cur, PS2 LeR rt S σ xs m0 σc pre cur g d
+  | 4 => fun g d => ∃ σc pre cur, PLp LeR keyR rt S σ xs m0 σc pre cur g d
+  | 5 => fun g d => ∃ σc pre cur, PLa LeR keyR rt S σ xs m0 σc pre cur g d
+  | 6 => fun g d => ∃ σc pre cur, PLb LeR keyR rt S σ xs m0 σc pre cur g d
+  | 7 => fun g d => ∃ σc pre cur, PLz LeR keyR rt S σ xs m0 σc pre cur g d
+  | 8 => fun g d => ∃ σc pre cur, PRp LeR keyR rt S σ xs m0 σc pre cur g d
+  | 9 => fun g d => ∃ σc pre cur, PRa LeR keyR rt S σ xs m0 σc pre cur g d
+  | 10 => fun g d => ∃ σc pre cur, PRb LeR keyR rt S σ xs m0 σc pre cur g d
+  | 11 => fun g d => ∃ σc pre cur, PRz LeR keyR rt S σ xs m0 σc pre cur g d
+  | 12 => fun g d => ∃ σc pre cur, PMg LeR keyR rt S σ xs m0 σc pre cur g d ∧ Spill m0 cur d
+  | _ => fun g d => ∃ σc pre cur, POd LeR keyR rt S σ xs m0 σc pre cur g d ∧ Spill m0 cur d
+
+/-- The stage: the presort, below `8` elements, the left half's insertion, the right half's, the merge, its end. -/
+def rank : Nat → Nat
+  | 0 => 9 | 1 => 8 | 2 => 7 | 3 => 7 | 4 => 6 | 5 | 6 | 7 => 5 | 8 => 4 | 9 | 10 | 11 => 3 | 12 => 1 | _ => 0
+
+/-- Within an insertion, the element and the phase: the head, the hole by its place, the hole at `0`; within the
+merge, the steps left. -/
+def inner (n : Nat) (g : Nat → BitVec 64) : Nat :=
+  match n with
+  | 5 | 9 => (64 - min 64 (g 22).toNat) * 2048 + 1000
+  | 6 | 10 => (64 - min 64 (g 22).toNat) * 2048 + min 999 (g 25).toNat
+  | 7 | 11 => (64 - min 64 (g 22).toNat) * 2048
+  | 12 => min 1000 (g 41).toNat
+  | _ => 0
+
+/-- The measure. -/
+def μ (n : Nat) (g : Nat → BitVec 64) (_ : MachineData) : Nat := rank n * 2 ^ 20 + inner n g
+
+theorem inner_lt (n : Nat) (g : Nat → BitVec 64) : inner n g < 2 ^ 20 := by
+  unfold inner
+  split <;> omega
+
+/-- A step to a later stage. -/
+theorem μ_rank {n n' : Nat} (h : rank n' < rank n) (g g' : Nat → BitVec 64) (d d' : MachineData) :
+    μ n' g' d' < μ n g d := by
+  have := inner_lt n' g'
+  unfold μ
+  have : rank n' * 2 ^ 20 + 2 ^ 20 ≤ rank n * 2 ^ 20 := by rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right _ h
+  omega
+
+/-- A step within a stage. -/
+theorem μ_inner {n n' : Nat} (h : rank n' = rank n) {g g' : Nat → BitVec 64} (hi : inner n' g' < inner n g)
+    (d d' : MachineData) : μ n' g' d' < μ n g d := by
+  unfold μ; rw [h]; omega
+
+section
+variable [Host]
+
+/-- Where a step from cut `n` ends: the function's end, or a cut of smaller measure. -/
+def Next (k S : Nat) (rt : Runtime) (σ : RtState) (xs : List T) (m0 : MachineData) (n : Nat)
+    (g : Nat → BitVec 64) (d : MachineData) : MachineState → Prop := fun st' =>
+  DoneP PairAt 16 LeR rt S σ xs m0 st' ∨
+    ∃ n' g', AtQ 16 F' k S σ xs m0 (node n') (fact rt S σ xs m0 n') g' st' ∧ μ n' g' st'.data < μ n g d
+
+variable {k S : Nat} {rt : Runtime} {σ : RtState} {xs : List T} {m0 : MachineData}
+
+/-- At cut `n'`, of smaller measure. -/
+theorem Next.to {n : Nat} {g : Nat → BitVec 64} {d : MachineData} (n' : Nat) {g' : Nat → BitVec 64}
+    {st' : MachineState} (h : AtQ 16 F' k S σ xs m0 (node n') (fact rt S σ xs m0 n') g' st')
+    (hμ : μ n' g' st'.data < μ n g d) : Next k S rt σ xs m0 n g d st' :=
+  .inr ⟨n', g', h, hμ⟩
+
+end
+
+end
+
+end ProverAsm.Bus.X64.Sort.QsK.SsRng
