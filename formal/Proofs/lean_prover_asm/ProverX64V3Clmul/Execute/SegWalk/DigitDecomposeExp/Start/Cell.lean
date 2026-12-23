@@ -196,14 +196,14 @@ theorem evS_next (hp : Placed code k) (H : LPre (X2 c y t n) fr []) (hbo : b.seg
       hl.2.2 hbo), trivial⟩
 
 /-- **The observe**: from the own test, the observe done at `obs`, or a stop entry. -/
-theorem obs_done (hp : Placed code k) (hO : OverSpec c.rt c.S) (hpg : OwnPaged c)
+theorem obs_done (hp : Placed code k) (hO : OverSpec c.rt c.S)
     (hG : ProverAsm.Statement.RawVec.GrowOneSpecFor
       ProverAsm.Statement.RawVec.eventGrowOneSym 32 8 c.rt c.S)
     (HL : LPre (X2 c y t n) fr []) (hbo : b.seg.own = c.s.seg.own) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 8 (Out c) NoH own1 (PF (X2 c y t n) fr b fun _ ↦ True) g st) :
     Eventually (step1 Host.exe) (fun st' ↦
       AtP k (X2 c y t n) obs (ODAt b (X2 c y t n) fr) st' ∨ AtStop st') st :=
-  ObsKit.obs_run (own_run hp hO hpg HL hbo hA)
+  ObsKit.obs_run (own_run hp hO HL hbo hA)
     (fun C hC _ ⟨_, h⟩ ↦ by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hC
       rcases hC with rfl | rfl

@@ -10,8 +10,8 @@ From the own test (`own1`, the entry's machine) to the slot's cell over the entr
 (`PutKit.PCb`): a cell of the first own range through its page's slot (`pgO`) to `cellO` (the cell
 addressed through the page's pointer, `pgCell_leafA`); of the second through its slot (`pg2`) to
 `cell` (`pgCell_leaf`); any other through `Segment::over` (`overR`) to `cell` (`cell_move`)
-(`own_run`). The page table's bound (the bounds panic, 9665) is dead: an own cell lies in the
-segment's pages (`OwnPaged`).
+(`own_run`). The page table's bound (the bounds panic, 9665) is a stop entry
+(`PutKit.panic_leaf`).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.DigitDecomposeExp.Obs
@@ -81,7 +81,7 @@ theorem pgO_cellO (hp : Placed code k) (H : LPre (X c y) fr [])
 
 /-- **The own test**: from `own1`, the slot's cell at `cellO` (the first own range) or `cell` (the
 second, or any other cell through `Segment::over`), or a stop entry (`over`'s). -/
-theorem own_run (hp : Placed code k) (hO : OverSpec c.rt c.S) (hpg : OwnPaged c)
+theorem own_run (hp : Placed code k) (hO : OverSpec c.rt c.S)
     (H : LPre (X c y) fr []) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 8 (Out c) NoH own1 (PF (X c y) fr c.s fun _ ↦ True) g st) :
     Eventually (step1 Host.exe) (fun st' ↦
@@ -151,22 +151,16 @@ theorem own_run (hp : Placed code k) (hO : OverSpec c.rt c.S) (hpg : OwnPaged c)
     ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩ <;> intro st' ⟨hm, hcd, hpc⟩ <;>
     simp only [CondsOk, AllOf, eA, eB, eF, eI, Bool.and_eq_true, Bool.and_eq_false_iff,
       decide_eq_true_eq, decide_eq_false_iff_not, not_not, and_true] at hcd
-  · have : (X c y).t / pageCells < (X c y).d.n :=
-      hpg _ (own_true2 (s := (X c y).d.s) (t := (X c y).t) ⟨by omega, by omega⟩)
-    simp only [pageCells] at this
-    omega
+  · exact PutKit.panic_leaf hp H.toHFrame (B := own1) (rest := []) rfl hA hg ok_own1Panic.1 hm hpc
+      fun _ h ↦ .inr h
   · exact pg2_ st' hm hpc (by omega) (by omega) (by omega)
   · exact over_ st' hm hpc (by omega) (by omega)
-  · have : (X c y).t / pageCells < (X c y).d.n :=
-      hpg _ (own_true2 (s := (X c y).d.s) (t := (X c y).t) ⟨by omega, by omega⟩)
-    simp only [pageCells] at this
-    omega
+  · exact PutKit.panic_leaf hp H.toHFrame (B := own1) (rest := []) rfl hA hg ok_own1Panic.1 hm hpc
+      fun _ h ↦ .inr h
   · exact pg2_ st' hm hpc (by omega) (by omega) (by omega)
   · exact over_ st' hm hpc (by omega) (by omega)
-  · have : (X c y).t / pageCells < (X c y).d.n :=
-      hpg _ (own_true1 (s := (X c y).d.s) (t := (X c y).t) ⟨by omega, by omega⟩)
-    simp only [pageCells] at this
-    omega
+  · exact PutKit.panic_leaf hp H.toHFrame (B := own1) (rest := []) rfl hA hg ok_own1Panic.2 hm hpc
+      fun _ h ↦ .inr h
   · exact pgO_ st' hm hpc (by omega) (by omega) (by omega)
 
 end

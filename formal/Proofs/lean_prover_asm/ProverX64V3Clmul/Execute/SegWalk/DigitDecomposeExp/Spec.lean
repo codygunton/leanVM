@@ -9,8 +9,8 @@ import ProverAsm.Heavy
 
 `spec`: from the handler's entry (directive 347) under `HandlerPre`, the hint's fields (`HintAt`)
 and the loop's locals (`HintLocals2`), `Spec` (`PutEach.HSpec` of `digitDecomposeExpM`), given its
-callees' contracts, the hint's shape (`nbits < 81`, `digit_bits ≤ 64`) and the segment's own cells
-in its pages (`OwnPaged`, under which the page table's bounds panics at 9665 are dead):
+callees' contracts and the hint's shape (`nbits < 81`, `digit_bits ≤ 64`). The page table's bounds
+panics (9665, in the two observes and the loop's `put`) end as stop entries (decision 14 (c)):
 
 - the value's cell past `MAX_CELLS`: the error exit 9593 (`Obs.entry_run`);
 - else the value's observe and `bounded_dlog` (`Obs.front_run`: `NotInK` 10190, `NotAGPower`
@@ -70,7 +70,7 @@ theorem spec (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (hO : OverSpe
     (hSp : SpreadSpec c.rt c.S) (hHB : HeapBaseSpec c.rt c.S) {Sd : Nat} (hD : DlogSpec c.rt Sd)
     (hSd : Sd + dlogFrame = c.S) (H : HandlerPre c) (hl2 : HintLocals2 c.m0.dmem c.R c.prog c.pc)
     (hh : HintAt c.m0.dmem c.q value dst nbits ndigits digitBits start startCell)
-    (hnb : nbits < 81) (hdb : digitBits ≤ 64) (hpg : OwnPaged c) :
+    (hnb : nbits < 81) (hdb : digitBits ≤ 64) :
     Spec k c value dst nbits ndigits digitBits start startCell := by
   set y : DHint := ⟨value, dst, nbits, ndigits, digitBits, start, startCell⟩
   have HO := opre H hl2 hh
@@ -85,7 +85,7 @@ theorem spec (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (hO : OverSpe
   · exact .done _ (.inr (.inl ⟨9593, by decide, hpc, _, _, c.s, dde_cell_err hge, rfl, hEo,
       fun _ ↦ hR⟩))
   · have T : Obs.TCtx k c Sd y :=
-      ⟨hp, hE, hO, hG, hSp, hHB, hD, hSd, HO, ht, hnb, hdb, hpg, hsc⟩
+      ⟨hp, hE, hO, hG, hSp, hHB, hD, hSd, HO, ht, hnb, hdb, hsc⟩
     exact Obs.front_run T (fun _ h ↦ h)
       (fun n st hk hdl hn hS ↦ Start.start_run T (fun _ h ↦ h) hk hdl hn
         (fun st0 s1 st' hs hown hrows hst0 hB ↦
