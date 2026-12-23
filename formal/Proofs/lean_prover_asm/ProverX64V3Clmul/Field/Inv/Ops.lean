@@ -4,8 +4,6 @@ public import ProverX64V3Clmul.Field.Inv.Asm
 public meta import ProverX64V3Clmul.Pool.GPowers.SeedModel
 public meta import Kraken.X64.SIMD
 public import ProverAsm.Runtime.GPowersSite
-public import ProverAsm.Heavy
-public meta import ProverAsm.Heavy
 public import Elf.X64.Sym
 
 /-!
@@ -74,7 +72,7 @@ public section
 theorem shuffle_spill : ∀ c : Fin 16,
     lane64 (@BitVec.shuffleBytes .W128 spillVec (BitVec.ofNat 64 c.val ++ BitVec.ofNat 64 c.val)) 0 =
       BitVec.ofNat 64 (spillByte c.val) := by
-  heavy_decide
+  decide +kernel
 
 variable [Kraken.Labels] (env : Env)
 
