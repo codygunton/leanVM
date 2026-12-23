@@ -150,6 +150,89 @@ theorem free_call (hfree : FreeSpec rt Sc) (hSc : Sc + fsz ≤ S) (hr : r.Ok rt 
       rw [Option.isNone_iff_eq_none.mp h] at this
       cases this
 
+/-- **A call of `__rust_alloc`** of `n` bytes, align 8 (RDI ghost `j`, RSI `8`), from a cut of the
+base regions alone: a null result, or a new block `(RAX, n)` the function holds besides, the others
+as they were. -/
+theorem alloc_call (hra : RustAllocSpec rt Sc) (hSc : Sc + fsz ≤ S) (hr : r.Ok rt S)
+    {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+    {st st1 : MachineState} (hA : r.At S A P g st) (hbA : Iv.BaseOk A = true)
+    (hlen : A.rs.length = 11) {Sy : SState}
+    (hm : Match (A.envAt r.k g st.data) Sy st1.data) {i : Nat}
+    (hpc : Stop.Ok (A.envAt r.k g st.data) r.k st1 (.call rustAllocLabel i))
+    (hww : writesWithin Sy [(0, 0, 8)] = true) (hrspS : Sy.reg .rsp = some (.ptr 0 0))
+    {j n : Nat} (hrdiS : Sy.reg .rdi = some (.var j)) (hj : g j = BitVec.ofNat 64 n) (hn : 0 < n)
+    (hn64 : n < 2 ^ 64) (hrsiS : Sy.reg .rsi = some (.lit 8))
+    {nb : List HeapBlock} (hrt : RtIn rt r.σ0 r.m0 nb st.data) (hi : B.i = i)
+    (hok : callOk2 [] [(.rax, 73)] [] A B 11 Sy [(0, 0, 8)] [] [] = true)
+    (hcov : (A.dirty ++ [(0, 0, 8)] ++ []).all (covered [] (exOf [(.rax, 73)] []) A B) = true)
+    (hal : B.aliases = []) (hbd : B.bounds = []) (hfr : B.rs.length = 11)
+    (hP : ∀ (d2 : MachineData) (g' : Nat → BitVec 64), (∀ q, q ≠ 73 → g' q = g q) →
+      Kept st.data.dmem d2.dmem →
+      (g' 73 = 0 ∨ (RtIn rt r.σ0 r.m0 (nb ++ [(g' 73, n)]) d2 ∧ AgreeOn nb st.data.dmem d2.dmem ∧
+        Mapped d2.dmem (g' 73) n ∧ NoWrap (g' 73) n)) → P' g' d2) :
+    Eventually (step1 Host.exe) (fun st2 => ∃ g', r.At S B P' g' st2) st1 := by
+  have hpre := hr.2
+  have hS : fsz ≤ S := by omega
+  have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
+  have hk0 : Kept r.m0.dmem st1.data.dmem := hA.kept.trans hk1
+  have hrsp := Iv.rsp_call hA hbA hm hrspS
+  have hso1 := hm.sameOutside_within hA.wf hww
+  have hstk : ∀ a, InLim (A.envAt r.k g st.data) [(0, 0, 8)] a → scratchRet r.m0 S a :=
+    fun a ha => Iv.lim_stack hpre hS hA hbA (by decide) ha
+  have hrt1 := RtIn.stack hpre hrt hso1 hk1 hm.df hstk
+  have hag1 := RtIn.agree hpre hrt hso1 hstk
+  obtain ⟨σ1, hB⟩ := rtIn_iff.mp hrt1
+  have hB0 := hB
+  obtain ⟨hdf1, hrtA, -, -, -, ⟨hnd, how⟩, hnf, -, -⟩ := hB0
+  have hrdi : (reg st1.data .rdi).toNat = n := by
+    rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hrdiS]
+    show (g j).toNat = n
+    rw [hj, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn64]
+  have hrsi : reg st1.data .rsi = BitVec.ofNat 64 8 := hm.regs .rsi _ hrsiS
+  have hPc : RtPre rt Sc σ1 st1.data ∧ 0 < (reg st1.data .rdi).toNat ∧
+      PowTwo (reg st1.data .rsi).toNat ∧ st1.data.df = false :=
+    ⟨rtPre_call hpre hSc hrtA hk0 hrsp, by rw [hrdi]; exact hn, ⟨3, by rw [hrsi]; rfl⟩, hdf1⟩
+  refine Eventually.mono (At2.call (B := B) (P' := P') (H' := Hp r.σ0 r.m0) hA hm hpc (hra σ1) hPc hi
+    (σ := []) (res := [(.rax, 73)]) (resM := []) (p := 11) (lim := [(0, 0, 8)]) (clim := []) (cp := [])
+    (Rc := fun a => σ1.own a ∨ scratch st1.data Sc a ∨ False ∨ (st1.data.dmem.get? a).isNone) hok ?_)
+    fun st2 h => ⟨_, h⟩
+  rintro st2 ⟨⟨σ2, hal2⟩, hdf2⟩
+  have hpost := hal2.1
+  have hk2 : Kept st.data.dmem st2.data.dmem := hk1.trans hpost.1.2
+  have hg73 : gC [] [(.rax, 73)] [] (A.envAt r.k g st.data) st2.data 73 = reg st2.data .rax := rfl
+  -- the blocks the function holds are kept
+  have hkeep : AgreeOn nb st.data.dmem st2.data.dmem := by
+    intro b hb q hq
+    have hbl := (how b hb).2.1
+    obtain ⟨hmapb, -, -, -, -, -⟩ := hrtA.2.1.1.2.2 b hbl
+    rw [hpost.2.2.2.1 _ fun h => ?_]
+    · exact hag1 b hb q hq
+    · rcases h with h | h | h | h
+      · exact hrtA.2.1.1.1 b hbl q hq h
+      · exact live_off_stack hpre hnf hbl hq (Iv.scratch_m0 hpre hSc hrsp h)
+      · exact h
+      · have := hmapb q hq
+        rw [Option.isNone_iff_eq_none.mp h] at this
+        cases this
+  refine ⟨Iv.rt_callEff hpre hSc hA hbA hlen hm hrsp hrtA hpost (fun _ h => h.elim),
+    (fun c hc => by cases hc), fresh2_none (by omega), (fun q hq => by rw [hal] at hq; cases hq),
+    (fun q hq => by rw [hbd] at hq; cases hq),
+    fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [(.rax, 73)] []) (gC_gok _ _ _ _ _) hcov h))
+      (fun h => .inr (.inl h)),
+    hP _ _ (fun q hq => by
+      show gC [] [(.rax, 73)] [] (A.envAt r.k g st.data) st2.data q = g q
+      have h1 : ([(.rax, 73)] : List (Reg64 × Nat)).find? (fun x => x.2 == q) = none := by
+        simp [Ne.symm hq]
+      unfold gC
+      rw [h1]
+      rfl) hk2 ?_⟩
+  rcases hal2.2 with ⟨h0, -⟩ | ⟨h0, hH, -, -⟩
+  · exact .inl (hg73.trans h0)
+  · obtain ⟨hB2, -⟩ := RtInAt.alloc hpre hB hal2 h0 hk0 hdf2 fun a h => Iv.scratch_m0 hpre hSc hrsp h
+    rw [hrdi] at hH hB2
+    rw [hg73]
+    exact .inr ⟨rtIn_iff.mpr ⟨σ2, hB2⟩, hkeep, hH.1, hH.2.1⟩
+
 end
 
 end
