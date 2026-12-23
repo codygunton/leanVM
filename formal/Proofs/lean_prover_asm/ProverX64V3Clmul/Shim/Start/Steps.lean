@@ -368,7 +368,8 @@ theorem give_call (h : SHyp c) {A B : Cut2}
       RtPre c.rt c.S σ s1.data → s1.data.df = false → Kept c.m0.dmem s1.data.dmem →
       rspOf s1.data = c.base →
       (∀ a, ¬ InLim (A.envAt c.k g s.data) lim a → s1.data.dmem.get? a = s.data.dmem.get? a) →
-      Pc σ s1.data ∧ ∀ m', Qc σ s1.data m' → m'.df = false ∧ ∃ σ', Gives c σ σ' G s1.data m')
+      Pc σ s1.data ∧ ∀ m', Qc σ s1.data m' →
+        m'.df = false ∧ HoleKept s1.data m' ∧ ∃ σ', Gives c σ σ' G s1.data m')
     (hP : ∀ s2 : MachineState, SBase c todo' s2.data →
       (∀ b ∈ todo, b ∉ G → ∀ j < b.2,
         s2.data.dmem.get? (b.1 + BitVec.ofNat 64 j) = s.data.dmem.get? (b.1 + BitVec.ofNat 64 j)) →
@@ -378,7 +379,7 @@ theorem give_call (h : SHyp c) {A B : Cut2}
     Eventually (step1 Host.exe)
       (fun s2 ↦ AtS c B P' (gOf sg (A.envAt c.k g s.data)) s2) s1 := by
   obtain ⟨hb1, hk1, hsame⟩ := leaf_base h h.got hrs hA hm hw hlim hb0
-  obtain ⟨hdf1, ⟨σ, hn1, ht1, hlf1⟩, hR1⟩ := hb1
+  obtain ⟨hdf1, ⟨σ, hn1, ht1, hlf1⟩, hR1, hH1⟩ := hb1
   have hA0 : A.rs[0]? = some (17, fsz + 8) := by
     rw [← List.getElem?_take_of_lt (show 0 < 6 by decide), hrs]; rfl
   have hrsp1 : rspOf s1.data = c.base := by
@@ -395,7 +396,7 @@ theorem give_call (h : SHyp c) {A B : Cut2}
     (resM := []) (p := 6) (lim := lim) (clim := []) (cp := [])
     (Rc := Rc c σ (ProverX64V3Clmul.KeccakGkr.InBlocks G) s1.data) hok ?_) fun s2 h' ↦ h'
   intro s2 hq
-  obtain ⟨hdf2, σ', hgv⟩ := hQ s2.data hq
+  obtain ⟨hdf2, hH2, σ', hgv⟩ := hQ s2.data hq
   have hrp := hgv.1
   have hscr : ∀ a, scratch s1.data c.S a → ¬ c.rc.Fresh a := fun a hs ↦ by
     unfold scratch at hs
@@ -413,7 +414,7 @@ theorem give_call (h : SHyp c) {A B : Cut2}
     exact hbd s2.data
   · rw [hgC s2.data]
     have hso := hrp.2.2.2.1
-    refine hP s2 ⟨hdf2, ⟨σ', hrt2⟩, fun p hp hm0 ↦ ?_⟩ (fun b' hb' hne j hj ↦ ?_)
+    refine hP s2 ⟨hdf2, ⟨σ', hrt2⟩, fun p hp hm0 ↦ ?_, hH1.trans hH2⟩ (fun b' hb' hne j hj ↦ ?_)
       fun a ha hl ↦ ?_
     · rw [← hR1 p hp hm0]
       refine hso p fun hx ↦ ?_

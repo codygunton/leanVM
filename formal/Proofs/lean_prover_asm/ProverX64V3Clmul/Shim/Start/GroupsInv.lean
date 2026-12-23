@@ -149,7 +149,7 @@ theorem FCore.frame {c : SC} {g : Nat → BitVec 64} {d d' : MachineData} {names
       hintsBlocks d'.dmem c.mapA = hintsBlocks d.dmem c.mapA := by
   obtain ⟨hb0, hN, hO, hS, ⟨hM, hgr⟩, hA⟩ := hF
   have hR : ∀ a, c.R a → (c.m0.dmem.get? a).isSome → d'.dmem.get? a = d.dmem.get? a :=
-    fun a hr hm ↦ (hb.2.2 a hr hm).trans (hb0.2.2 a hr hm).symm
+    fun a hr hm ↦ (hb.2.2.1 a hr hm).trans (hb0.2.2.1 a hr hm).symm
   obtain ⟨hM', hbeq⟩ := MapHolds.frame hM hhdr
     (fun h0 ↦ absurd h0 (MapRoom.mask_ne ⟨hM, hgr⟩ h1))
     (fun b hb i hi ↦ hblk b (List.mem_append_right _ hb) i hi)

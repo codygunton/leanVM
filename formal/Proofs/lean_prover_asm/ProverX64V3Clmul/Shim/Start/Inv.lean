@@ -170,6 +170,23 @@ def FgSpecL [Host] (sym : Label) (rt : Runtime) (S size : Nat) : Prop :=
 
 end
 
+/-- **The witness's drop's contract with the hole left alone**: `WitnessVecDropSpec`'s
+(`GlueSpec`), and `HoleKept` (decision 11). -/
+def WitnessVecDropSpecH [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ bl, Spec (Kraken.label! ProverX64V3Clmul.Field.Gf264x3F192Vec4.entryLabel)
+    (fun m ↦ WitnessVecOk m.dmem (reg m .rdi) ∧
+      ProverX64V3Clmul.DropGlue.GluePre rt S σ [(reg m .rdi, 24)] (witnessVecFree m.dmem (reg m .rdi))
+        (witnessVecReads m.dmem (reg m .rdi)) bl m)
+    (fun m m' ↦ ProverX64V3Clmul.DropGlue.GluePost rt S σ bl m m' ∧ HoleKept m m')
+
+/-- **The hint map's drop's contract with the hole left alone**: `HintsDropSpec`'s, and
+`HoleKept` (decision 11). -/
+def HintsDropSpecH [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ (h : BitVec 64) (all : List Drop.Blk) (σ : RtState),
+    Spec (Kraken.label! ProverX64V3Clmul.Isa.IsaRHintHashMap.entryLabel)
+      (fun m ↦ Drop.Pre Drop.Hints.hF rt S σ (Drop.Hints.objs h) all m ∧ Drop.Hints.HX h all m)
+      (fun m m' ↦ Drop.Post Drop.Hints.hF rt S σ all m m' ∧ HoleKept m m')
+
 /-- **`start`'s callees' contracts**, with `S` bytes of stack, for the hasher `H`, the statics
 memory `SM`, the thread's block of thread-local storage `tb`. -/
 structure StartCallees [Host] (rt : Runtime) (S : Nat) (H : Hasher) (SM : BitVec 64 → Prop)
@@ -196,9 +213,13 @@ structure StartCallees [Host] (rt : Runtime) (S : Nat) (H : Hasher) (SM : BitVec
   optRHintVecDrop : OptRHintVecDropSpec rt S
   rhintVecDrop : RHintVecDropSpec rt S
   f192VecVecDrop : F192VecVecDropSpec rt S
-  witnessVecDrop : WitnessVecDropSpec rt S
+  /-- The witness's drop, the hole left alone (owed: the drop glue's proof, from `free`'s
+  `HoleKept`). -/
+  witnessVecDrop : WitnessVecDropSpecH rt S
   hintsDropFits : Drop.Hints.hF.P + 8 ≤ S
-  hintsDrop : Drop.Hints.HintsDropSpec rt (hintsDropS S)
+  /-- The hint map's drop, the hole left alone (owed: the drop's proof, from `free`'s
+  `HoleKept`). -/
+  hintsDrop : HintsDropSpecH rt (hintsDropS S)
   programNew : ProgramNew.ProgramNewSpec rt S
   free : FreeSpec rt S
 

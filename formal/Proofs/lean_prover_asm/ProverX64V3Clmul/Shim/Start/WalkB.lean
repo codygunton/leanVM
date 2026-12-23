@@ -631,7 +631,7 @@ theorem stepL44 (h : SHyp c) (hp : Placed code c.k) (hu8 : FromUtf8Spec c.S) (hS
       hn hk1 hrsp (hu8 _) hpre rfl (σs := σU) (res := []) (resM := u8M) (lim := dirty0)
       (clim := [(0, 24, 48)]) (G := fun _ ↦ False) (fun _ h ↦ h.elim) (by decide +kernel)
       (by decide) rfl rfl (by decide +kernel) fun s2 hq ↦ ?_).bind fun s2 h2 ↦ kU _ s2 h2
-    obtain ⟨hsv, hdf2, hso, hiff, hval⟩ := hq
+    obtain ⟨hsv, hdf2, hso, hhole2, hiff, hval⟩ := hq
     have hWF : ∀ a, InRange (reg s1.data .rdi) 24 a → InRange c.base (fsz + 8) a := fun a ha ↦
       inFrameOf h (o := 24) (n := 24) (by decide) (by decide) (by rw [← hrdi]; exact ha)
     have hrp : RtPost c.rt c.S σ σ (InRange (reg s1.data .rdi) 24) s1.data s2.data :=
@@ -656,13 +656,6 @@ theorem stepL44 (h : SHyp c) (hp : Placed code c.k) (hu8 : FromUtf8Spec c.S) (hS
         rw [hkeep p (fun hf ↦ (h.areas p hp).2.1 (frame_scratch h hf))
           fun hb' ↦ (h.areas p hp).2.1 ((stack_scratch h).mp (below_stack h hb'))]
         exact hin1 p hp hm0
-    have hstk := (rtpre_of h hn hk1 hrsp).1
-    have hhole2 : HoleKept s1.data s2.data := HoleKept.of_sameOutside hso fun a ha ↦ by
-      rcases ha with hx | hx
-      · exact hk1 a (held_inFrame h (hWF a hx)).1
-      · obtain ⟨i, hi, rfl⟩ := ProverX64V3Clmul.Shim.inRange_exists
-          (by unfold NoWrap; rw [hrsp, BitVec.toNat_sub, BitVec.toNat_ofNat]; omega) hx
-        exact hstk.2.2 i (by omega)
     have hbt31 : (BitVec.ofNat 64 (g 31).toNat, 16 * c.A.names.length) ∈
         vecBlock 16 c.A.names.length (g 31).toNat := by simp [vecBlock, hn0]
     have hbuf : AgreeAt s.data.dmem s2.data.dmem (g 31) (16 * j) := fun i hi ↦ by

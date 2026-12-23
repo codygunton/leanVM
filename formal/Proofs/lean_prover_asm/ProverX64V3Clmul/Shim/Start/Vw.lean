@@ -39,11 +39,12 @@ def VwOut (al size : Nat) (n : BitVec 64) (d : DataMem) (out : BitVec 64) (new :
 
 /-- **`vec_with`'s postcondition with the live blocks kept on `ALLOC_FAILED`**: `VwPostAl`, the
 runtime's live blocks unchanged on failure (requested of `VwPostAl` and `finish_grow`'s `FgPost`;
-until then `vw_call` takes the contract in this form). -/
+until then `vw_call` takes the contract in this form), the hole left alone (`HoleKept`, decision
+11). -/
 def VwPostL [Kraken.Labels] (al size : Nat) (rt : Runtime) (S : Nat) (σ : RtState)
     (m m' : MachineData) : Prop :=
   let out := reg m .rdi; let n := (reg m .rsi).toNat; let q := word m'.dmem (out + 8#64)
-  m'.df = false ∧ ∃ σ', RtPost rt S σ σ' (InRange out 24) m m' ∧
+  m'.df = false ∧ HoleKept m m' ∧ ∃ σ', RtPost rt S σ σ' (InRange out 24) m m' ∧
     (∀ a, σ'.own a → σ.own a ∨ (m.dmem.get? a).isNone) ∧
     ((word m'.dmem out = BitVec.ofNat 64 (2 ^ 64 - 1) ∧ BytesAt m'.dmem (out + 8#64) [4, 0, 0, 0] ∧
         σ'.live = σ.live) ∨
@@ -147,7 +148,7 @@ theorem vw_call (h : SHyp c) {sym : Label} {al size : Nat} (hsz : 0 < size)
     Eventually (step1 Host.exe)
       (fun s2 ↦ AtS c B P' (gC σs res resM (A.envAt c.k g s.data) s2.data) s2) s1 := by
   obtain ⟨hb1, hk1, hsame⟩ := leaf_base h h.got hrs hA hm hw hlim hb
-  obtain ⟨hdf1, ⟨σ, hn, ht, hlv⟩, hin⟩ := hb1
+  obtain ⟨hdf1, ⟨σ, hn, ht, hlv⟩, hin, hhole1⟩ := hb1
   have hrsp : rspOf s1.data = c.base := by
     have := leaf_ptr0 hA0 hA.fixed hm hrsp0
     rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
@@ -169,7 +170,7 @@ theorem vw_call (h : SHyp c) {sym : Label} {al size : Nat} (hsz : 0 < size)
     subst ho
     rw [hrdi]
     exact obj_frame h hn hk1 hrsp (o := 24) (n := 24) (by decide) (by decide) (by decide)
-  obtain ⟨hdf2, σ', hpost, hown, hres⟩ := hq
+  obtain ⟨hdf2, hhole2, σ', hpost, hown, hres⟩ := hq
   have hWF : ∀ a, InRange (reg s1.data .rdi) 24 a → InFrame c a := fun a ha ↦
     inFrame_of h (o := 24) (n := 24) (by decide) (by decide) (by rw [← hrdi]; exact ha)
   obtain ⟨new, hlive, hnd, hnew, hout⟩ := vw_new (c := c) (σ := σ) hsz hres
@@ -183,6 +184,7 @@ theorem vw_call (h : SHyp c) {sym : Label} {al size : Nat} (hsz : 0 < size)
   · rw [hlive]; exact List.mem_append_right _ (ht.2 b hbm).1
   · exact (held_inFrame h (hWF _ hwj)).not_fresh ((ht.2 b hbm).2.1 j hj)
   have hbase := base_call h hn ht hlv hin hk1 hrsp hpost hdf2 hW (fun _ h ↦ h.elim) hown hlive hnd hnew
+    (hhole1.trans hhole2)
   refine hP s2.data new hbase (fun a ha hno hnl ↦ ?_) (fun b hbm j hj ↦ ?_) (by rw [← hrdi]; exact hout)
   · rw [call_frame h hn hk1 hrsp hpost ha (by rw [hrdi]; exact hno)]
     exact hsame a hnl

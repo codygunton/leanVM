@@ -76,7 +76,7 @@ theorem retS_final (h : SHyp c) (hp : Placed code c.k) : Ends c retS (PRet c) :=
     rw [List.append_nil] at this
     exact this
   refine exit_final h hA hrs rfl (by decide +kernel) hb.1 hm hpc (lim := [(1, 0, 12)])
-    (by decide +kernel) (by decide) hn1 (startPost_of h (o := o) ?_)
+    (by decide +kernel) (by decide) hn1 hb.2.2.2 (startPost_of h (o := o) ?_)
   unfold StartRes
   rw [hcons]
   refine ⟨?_, ?_⟩
@@ -119,11 +119,11 @@ theorem free_gives {σ : RtState} {todo : List HeapBlock}
     (hpre : RtPre c.rt c.S σ m) (hdf : m.df = false) {b : HeapBlock} (hb : b ∈ todo)
     (hrdi : reg m .rdi = b.1) :
     (FreePre c.rt c.S σ b.2 m ∧ m.df = false) ∧ ∀ m', (FreePost c.rt c.S σ b.2 m m' ∧ m'.df = false) →
-      m'.df = false ∧ ∃ σ', Gives c σ σ' [b] m m' := by
+      m'.df = false ∧ HoleKept m m' ∧ ∃ σ', Gives c σ σ' [b] m m' := by
   obtain ⟨hlb, -⟩ := ht.2 b hb
   obtain ⟨hmb, hnwb, hne⟩ := hn.2.1.2.2 b hlb
   refine ⟨⟨⟨hpre, .inr ⟨by rw [hrdi]; exact hlb, by rw [hrdi]; exact hmb, by rw [hrdi]; exact hnwb⟩⟩, hdf⟩,
-    fun m' ⟨hp, hd⟩ ↦ ⟨hd, gives_free hrdi hne.1 hp⟩⟩
+    fun m' ⟨hp, hd⟩ ↦ ⟨hd, hp.elim fun _ h ↦ h.2, gives_free hrdi hne.1 hp⟩⟩
 
 /-- **`errNames`**: the names' buffer freed, the status's return. -/
 theorem errNames_final (h : SHyp c) (hp : Placed code c.k) (hfree : FreeSpec c.rt c.S) :
@@ -251,7 +251,7 @@ theorem errMap_final (h : SHyp c) (hp : Placed code c.k) (C : StartCallees c.rt 
   refine ⟨⟨⟨Drop.Hints.hF_ok, by rw [hS]; exact hpre, hdf, ?_, ?_,
       fun b hb ↦ (ht.2 b (List.mem_append_right _ hb)).1,
       hnd.sublist (List.sublist_append_right _ _), ?_⟩, hrdi, hHB.symm, hok1, hjt⟩,
-    fun m' ⟨σ', hrp, hlive, hdf'⟩ ↦ ⟨hdf', σ', by rw [hS] at hrp; exact hrp,
+    fun m' ⟨⟨σ', hrp, hlive, hdf'⟩, hH⟩ ↦ ⟨hdf', hH, σ', by rw [hS] at hrp; exact hrp,
       fun b hb ↦ mem_of_mem_eraseAll (by rw [hlive] at hb; exact hb),
       fun b hb hn ↦ by rw [hlive]; exact KeccakGkr.mem_eraseAll hb hn⟩⟩
   · intro q hq
@@ -369,7 +369,7 @@ theorem errWit_final (h : SHyp c) (hp : Placed code c.k) (C : StartCallees c.rt 
     rw [hrdi]
     refine ⟨⟨hOk, hpre, hdf, ?_, ?_, by rw [hF]; exact hwfree, hnd.sublist (List.sublist_append_right _ _),
       fun b hb ↦ ⟨(ht.2 b (List.mem_append_right _ hb)).1, (ht.2 b (List.mem_append_right _ hb)).2.2.2⟩,
-      ?_, by rw [hR]; exact hwreads⟩, fun m' ⟨σ', hrp, hlive, hdf'⟩ ↦ ⟨hdf', σ', hrp,
+      ?_, by rw [hR]; exact hwreads⟩, fun m' ⟨⟨σ', hrp, hlive, hdf'⟩, hH⟩ ↦ ⟨hdf', hH, σ', hrp,
       fun b hb ↦ mem_of_mem_eraseAll (by rw [hlive] at hb; exact hb),
       fun b hb hn ↦ by rw [hlive]; exact KeccakGkr.mem_eraseAll hb hn⟩⟩
     · exact callerObjs_frame h hn hk hrsp fun q hq ↦ ⟨248, 24, by
