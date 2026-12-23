@@ -48,11 +48,11 @@ theorem next_leaves : run ExecuteMem.code jt [3251, 249] 242 (handlerS [] [] [] 
 /-- The leaves' state: the name's pointer zeroed; RDX the next index, RBP the `Mem`. -/
 theorem next_leaf : wNext.S0.mem = [⟨2, 744, 8, .lit 0⟩] ∧ wNext.S0.reg .rdx = some nextI ∧
     wNext.S0.reg .rbp = some (.ptr 2 0) ∧ wNext.S0.reg .rsp = some (.ptr 0 8) := by
-  heavy_decide
+  decide +kernel
 
 /-- Its writes lie in `nextLim`, which the spills allow, the hint loop's locals kept. -/
 theorem next_lim : writesWithin wNext.S0 nextLim = true ∧ frameFree true [] nextLim = true := by
-  heavy_decide
+  decide +kernel
 
 variable [Host] {k : Nat} {c : Ctx} {a : Start} {L : Nat}
 

@@ -197,17 +197,17 @@ theorem allOf_append {α : Type} {P : α → Prop} : ∀ {l l' : List α}, AllOf
 XMM0 to XMM3 their atoms. -/
 theorem match_body {F ma vp : BitVec 64} {st : MachineData} {rs : List (BitVec 64 × Nat)}
     {ro sizes : List Nat} {k : List (Reg64 × Sym)} {lab : List (Label × Nat)}
-    {al : List (Sym × Nat × Int)} (hreg : RegionsOk sizes rs)
-    (hk : AllOf (fun p => st.regs.get64 p.1 = p.2.eval (senv F ma vp st rs ro)) k)
+    {al : List (Sym × Nat × Int)} {ret : BitVec 64} (hreg : RegionsOk sizes rs)
+    (hk : AllOf (fun p => st.regs.get64 p.1 = p.2.eval (senv F ma vp st rs ro (fun _ ↦ 0) ret)) k)
     (hrsp : rspOf st = F + 8#64) (hr12 : reg st .r12 = ma) (hr15 : reg st .r15 = vp)
-    (hlab : AllOf (fun p => (senv F ma vp st rs ro).base p.2 = (Kraken.Labels.label! p.1).toBitVec) lab)
-    (hal : AllOf (fun p => p.1.eval (senv F ma vp st rs ro) =
-      (senv F ma vp st rs ro).base p.2.1 + BitVec.ofInt 64 p.2.2) al) :
-    Match (senv F ma vp st rs ro) (bodyS ro sizes k lab al) st := by
-  have hk' : AllOf (fun p => st.regs.get64 p.1 = p.2.eval (senv F ma vp st rs ro)) (k ++ body) := by
+    (hlab : AllOf (fun p => (senv F ma vp st rs ro (fun _ ↦ 0) ret).base p.2 = (Kraken.Labels.label! p.1).toBitVec) lab)
+    (hal : AllOf (fun p => p.1.eval (senv F ma vp st rs ro (fun _ ↦ 0) ret) =
+      (senv F ma vp st rs ro (fun _ ↦ 0) ret).base p.2.1 + BitVec.ofInt 64 p.2.2) al) :
+    Match (senv F ma vp st rs ro (fun _ ↦ 0) ret) (bodyS ro sizes k lab al) st := by
+  have hk' : AllOf (fun p => st.regs.get64 p.1 = p.2.eval (senv F ma vp st rs ro (fun _ ↦ 0) ret)) (k ++ body) := by
     refine allOf_append hk ⟨senv_rsp hrsp, senv_ptr senv_base1 hr12, senv_ptr senv_base2 hr15, trivial⟩
   exact (((match_ofMachine_ro (m := st) (regions := (F, frameBytes) :: (ma, 768) :: (vp, 24) :: rs)
-    (vars := fun _ ↦ 0) (ret := 0) (ro := 2 :: ro) (sregions := [frameBytes, 768, 24] ++ sizes)
+    (vars := fun _ ↦ 0) (ret := ret) (ro := 2 :: ro) (sregions := [frameBytes, 768, 24] ++ sizes)
     (known := k ++ body) (labels := lab) (bounds := []) (aliases := al)
     (by simp only [List.cons_append, List.nil_append, RegionsOk, true_and]; exact hreg)
     hk' hlab trivial hal).withVReg .mm0 (vecOk_vreg .mm0)).withVReg .mm1 (vecOk_vreg .mm1)

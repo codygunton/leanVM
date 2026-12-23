@@ -276,7 +276,7 @@ theorem put_conf (hpl : Placed ExecuteMem.code k) (hC : MemConflictSpec c.rt c.S
     rw [hrdi, hrsi] at hQ
     obtain ⟨eb, hdf, σ', hm', tb', h1, h2, h3, h4, h5, h6, h7, h8, h9, f, pc, hnew, -, htag, hfr⟩ := hQ
     exact ⟨s.mem, eb, hdf, σ', hm', tb', h1, h2, h3, h4, h5, h6, h7, h8, h9, rfl, f, pc, hnew, htag,
-      hfr⟩
+      hfr.1⟩
   intro st2 hpc2 x' eb σ' hm' tb' hon hstep ⟨hx', f, pc, hnew, htag, hfr⟩ hfo hkeep hsv hfrm hs
   subst hx'
   have hwf2 : (c.env st2.data [] [] 0).WFRo :=

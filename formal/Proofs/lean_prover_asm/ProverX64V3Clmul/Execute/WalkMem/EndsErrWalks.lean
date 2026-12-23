@@ -154,28 +154,28 @@ sym_walk wErrEpi := run ExecuteMem.code jt [] 7823 (dropS [])
 public section
 
 theorem groupWalks0 : GroupWalks 0 :=
-  ⟨⟨_, wErrH0, by heavy_decide⟩, ⟨_, wErrB0, by heavy_decide⟩, ⟨_, wErrI0, by heavy_decide⟩,
-    ⟨_, wErrO0, by heavy_decide⟩⟩
+  ⟨⟨_, wErrH0, by decide +kernel⟩, ⟨_, wErrB0, by decide +kernel⟩, ⟨_, wErrI0, by decide +kernel⟩,
+    ⟨_, wErrO0, by decide +kernel⟩⟩
 
 theorem groupWalks1 : GroupWalks 1 :=
-  ⟨⟨_, wErrH1, by heavy_decide⟩, ⟨_, wErrB1, by heavy_decide⟩, ⟨_, wErrI1, by heavy_decide⟩,
-    ⟨_, wErrO1, by heavy_decide⟩⟩
+  ⟨⟨_, wErrH1, by decide +kernel⟩, ⟨_, wErrB1, by decide +kernel⟩, ⟨_, wErrI1, by decide +kernel⟩,
+    ⟨_, wErrO1, by decide +kernel⟩⟩
 
 theorem groupWalks2 : GroupWalks 2 :=
-  ⟨⟨_, wErrH2, by heavy_decide⟩, ⟨_, wErrB2, by heavy_decide⟩, ⟨_, wErrI2, by heavy_decide⟩,
-    ⟨_, wErrO2, by heavy_decide⟩⟩
+  ⟨⟨_, wErrH2, by decide +kernel⟩, ⟨_, wErrB2, by decide +kernel⟩, ⟨_, wErrI2, by decide +kernel⟩,
+    ⟨_, wErrO2, by decide +kernel⟩⟩
 
 theorem groupWalks3 : GroupWalks 3 :=
-  ⟨⟨_, wErrH3, by heavy_decide⟩, ⟨_, wErrB3, by heavy_decide⟩, ⟨_, wErrI3, by heavy_decide⟩,
-    ⟨_, wErrO3, by heavy_decide⟩⟩
+  ⟨⟨_, wErrH3, by decide +kernel⟩, ⟨_, wErrB3, by decide +kernel⟩, ⟨_, wErrI3, by decide +kernel⟩,
+    ⟨_, wErrO3, by decide +kernel⟩⟩
 
 theorem groupWalks4 : GroupWalks 4 :=
-  ⟨⟨_, wErrH4, by heavy_decide⟩, ⟨_, wErrB4, by heavy_decide⟩, ⟨_, wErrI4, by heavy_decide⟩,
-    ⟨_, wErrO4, by heavy_decide⟩⟩
+  ⟨⟨_, wErrH4, by decide +kernel⟩, ⟨_, wErrB4, by decide +kernel⟩, ⟨_, wErrI4, by decide +kernel⟩,
+    ⟨_, wErrO4, by decide +kernel⟩⟩
 
 theorem groupWalks5 : GroupWalks 5 :=
-  ⟨⟨_, wErrH5, by heavy_decide⟩, ⟨_, wErrB5, by heavy_decide⟩, ⟨_, wErrI5, by heavy_decide⟩,
-    ⟨_, wErrO5, by heavy_decide⟩⟩
+  ⟨⟨_, wErrH5, by decide +kernel⟩, ⟨_, wErrB5, by decide +kernel⟩, ⟨_, wErrI5, by decide +kernel⟩,
+    ⟨_, wErrO5, by decide +kernel⟩⟩
 
 /-- **The six groups' walks.** -/
 theorem groupWalks : ∀ g < 6, GroupWalks g
@@ -187,16 +187,16 @@ theorem groupWalks : ∀ g < 6, GroupWalks g
   | 5, _ => groupWalks5
 
 theorem profWalk : ∃ lv, run ExecuteMem.code jt [7811] 7803 (dropS []) = some lv ∧
-    meets lv profSp = true := ⟨_, wErrProf, by heavy_decide⟩
+    meets lv profSp = true := ⟨_, wErrProf, by decide +kernel⟩
 
 theorem countsWalk : ∃ lv, run ExecuteMem.code jt [7817] 7811 (dropS []) = some lv ∧
-    meets lv countsSp = true := ⟨_, wErrCnt, by heavy_decide⟩
+    meets lv countsSp = true := ⟨_, wErrCnt, by decide +kernel⟩
 
 theorem streamsWalk : ∃ lv, run ExecuteMem.code jt [7823] 7817 (dropS []) = some lv ∧
-    meets lv streamsSp = true := ⟨_, wErrStr, by heavy_decide⟩
+    meets lv streamsSp = true := ⟨_, wErrStr, by decide +kernel⟩
 
 theorem epiWalk : ∃ lv, run ExecuteMem.code jt [] 7823 (dropS []) = some lv ∧
-    meets lv epiSp = true := ⟨_, wErrEpi, by heavy_decide⟩
+    meets lv epiSp = true := ⟨_, wErrEpi, by decide +kernel⟩
 
 end
 

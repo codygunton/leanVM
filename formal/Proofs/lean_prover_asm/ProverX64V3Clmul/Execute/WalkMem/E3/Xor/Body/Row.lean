@@ -152,32 +152,33 @@ theorem AtRow.emit {isXor : Bool} {a b cc : Nat} {xp : Mem GPow} {s : LS}
 /-- **The op's cut at its push**, past the bump. -/
 theorem AtRow.pushRun {isXor : Bool} {a b cc : Nat} {xp : Mem GPow} {s : LS}
     (h : AtRow c s0 L m0 isXor a b cc xp s m) : PushRun c s0 L m0 s m :=
-  ⟨h.run.on, h.run.step, h.run.keeps, h.run.pc, h.run.steps, h.same.1, h.same.2.1, h.same.2.2.1,
-    h.same.2.2.2.1⟩
+  ⟨h.run.on, h.run.step, h.run.keeps, h.run.pc, h.run.steps, h.same⟩
 
 /-- **The op's push** at its copy `D` of `Rows::push` (`D.j` the op's table), past the bump: the
 table's `n` rows a multiple of `CHUNK`, into a new chunk (from `D.iM`, `newChunkG`); else into the
-last chunk (from `D.i0`, R13 the chunks' pointer, RBX their count, `push_inChunkG`); the back edge
-(`RowPost`), or a stop. -/
+last chunk (from `D.i0`, `D.rP` the chunks' pointer, RBX their count, `push_inChunkG`); the back
+edge (`D.iE`, `RowPost`), or a stop. -/
 theorem rowPush {isXor : Bool} {D : PushCode} (hNW : NewChunkWalksAt D) (hRW : RowWalksAt D)
-    (hD : rowTable isXor = D.j) (hmal : MallocSpec c.rt c.S)
+    (hD : rowTable isXor = D.j) (hE : D.iE = 5720) (hcs : calleeSaved D.rK = true)
+    (hmal : MallocSpec c.rt c.S)
     (hgo : GrowOneSpecFor drowVecGrowOneSym 24 8 c.rt c.S) (hpl : Placed ExecuteMem.code k)
     (h0 : On c s0 L m0) {a b cc : Nat} {xp : Mem GPow} {s : LS}
     (h : AtRow c s0 L m0 isXor a b cc xp s m) {n : Nat}
     (hn : RowsAt m.dmem (tableAddr c D.j) (tableHdr s0.rh D.j) n) :
     (n % chunkRows = 0 → Eventually (step1 Host.exe)
       (fun st ↦ RowPost c k s0 L m0 isXor a b cc xp st ∨ AtStop st) ⟨m, Host.addrOf (k + D.iM)⟩) ∧
-    (n % chunkRows ≠ 0 → reg m .r13 = (tableHdr s0.rh D.j).outer.ptr →
+    (n % chunkRows ≠ 0 → reg m D.rP = (tableHdr s0.rh D.j).outer.ptr →
       reg m .rbx = BitVec.ofNat 64 (tableHdr s0.rh D.j).chunks.length →
       Eventually (step1 Host.exe)
         (fun st ↦ RowPost c k s0 L m0 isXor a b cc xp st ∨ AtStop st) ⟨m, Host.addrOf (k + D.i0)⟩) := by
   obtain ⟨htab, he3, hepc, hefp⟩ := h.emit
   have hj : D.j < 6 := by rw [← hD]; cases isXor <;> decide
   have hsz : rowBytes.getD D.j 0 = 24 := by rw [← hD]; cases isXor <;> rfl
-  have post : ∀ st, PushPost c k s0 L m0 (emitOf c.prog s0.mem s0.r (arithOp isXor a b cc)) s.mem st →
-      RowPost c k s0 L m0 isXor a b cc xp st := fun st hp ↦ by
-    rw [h.mem] at hp; exact hp
-  exact ⟨fun hmod ↦ (newChunkG hNW hRW hj hsz hmal hgo hpl h0 h.pushRun hn hmod (htab.trans hD) he3
+  have post : ∀ st, PushOut c k D s0 L m0 m (emitOf c.prog s0.mem s0.r (arithOp isXor a b cc))
+      s.mem st → RowPost c k s0 L m0 isXor a b cc xp st := fun st hp ↦ by
+    have H := hp.post hE
+    rw [h.mem] at H; exact H
+  exact ⟨fun hmod ↦ (newChunkG hNW hRW hj hsz hcs hmal hgo hpl h0 h.pushRun hn hmod (htab.trans hD) he3
       hepc hefp).mono fun st ↦ Or.imp_left (post st),
     fun hmod h13 hbx ↦ (push_inChunkG hRW hj hsz hpl h0 h.pushRun (by rw [← tab_slot]; exact hn)
       hmod h13 hbx (htab.trans hD) he3 hepc hefp).mono fun st ↦ Or.imp_left (post st)⟩
@@ -278,7 +279,7 @@ theorem rowOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S)
     have hz : n % chunkRows = 0 := by have := htest.symm.trans hc.1; simpa using this
     rw [hrh] at hn
     rw [state_eta hpc1]
-    exact (rowPush newChunkWalks_xor rowWalks_xor rfl hmal hgo hpl h0 hA hn).1 hz
+    exact (rowPush newChunkWalks_xor rowWalks_xor rfl rfl rfl hmal hgo hpl h0 hA hn).1 hz
   · -- `Xor`, the last chunk (`5691`).
     have hX : isXor = true := (tag_eval h.tag rfl).symm.trans hc.2.1
     subst hX
@@ -287,7 +288,7 @@ theorem rowOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S)
     have hmod : n % chunkRows ≠ 0 := by have := htest.symm.trans hc.1; simpa using this
     rw [hrh] at hn hp hl
     rw [state_eta hpc1]
-    exact (rowPush newChunkWalks_xor rowWalks_xor rfl hmal hgo hpl h0 hA hn).2 hmod
+    exact (rowPush newChunkWalks_xor rowWalks_xor rfl rfl rfl hmal hgo hpl h0 hA hn).2 hmod
       ((hm1.regs .r13 _ h13X).trans hp) ((hm1.regs .rbx _ hbxX).trans hl)
   · -- `Mul`, a new chunk (`5620`).
     have hX : isXor = false := by
@@ -298,7 +299,7 @@ theorem rowOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S)
     have hz : n % chunkRows = 0 := by have := htest.symm.trans hc.1; simpa using this
     rw [hrh] at hn
     rw [state_eta hpc1]
-    exact (rowPush newChunkWalks_mul rowWalks_mul rfl hmal hgo hpl h0 hA hn).1 hz
+    exact (rowPush newChunkWalks_mul rowWalks_mul rfl rfl rfl hmal hgo hpl h0 hA hn).1 hz
   · -- `Mul`, the last chunk (`5641`).
     have hX : isXor = false := by
       have := (tag_eval h.tag rfl).symm.trans hc.2.1; simpa using this
@@ -308,7 +309,7 @@ theorem rowOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S)
     have hmod : n % chunkRows ≠ 0 := by have := htest.symm.trans hc.1; simpa using this
     rw [hrh] at hn hp hl
     rw [state_eta hpc1]
-    exact (rowPush newChunkWalks_mul rowWalks_mul rfl hmal hgo hpl h0 hA hn).2 hmod
+    exact (rowPush newChunkWalks_mul rowWalks_mul rfl rfl rfl hmal hgo hpl h0 hA hn).2 hmod
       ((hm1.regs .r13 _ h13M).trans hp) ((hm1.regs .rbx _ hbxM).trans hl)
 
 end
