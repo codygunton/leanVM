@@ -167,8 +167,8 @@ def arm (j : Nat) : Cut2 :=
 /-- **The encode loop's end** (`.LBB188_90`, P2's start): RBP `3 n`. -/
 def valid0 : Cut2 := mk label_90Offset [(.rbp, .var 41)] encW
 
-/-- **A `KECCAK` whose flags no word encodes** (`.LBB188_87`). -/
-def err87 : Cut2 := mk label_87Offset [] encW
+/-- **A `KECCAK` whose flags no word encodes** (`.LBB188_87`); `free` returns to `.LBB188_89`. -/
+def err87 : Cut2 := mk label_87Offset [] encW (ret := label_89Offset)
 
 /-- **The failure** (`.LBB188_132`): the stacked bytecode's buffer and capacity; `drop_glue`'s call
 returns to directive `859`. -/

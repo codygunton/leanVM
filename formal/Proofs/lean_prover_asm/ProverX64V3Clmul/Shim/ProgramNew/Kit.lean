@@ -330,7 +330,7 @@ theorem tables_safe (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {i : N
 theorem jt_safe (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {t : Label × List Label}
     (ht : t ∈ jumpTables) {i : Nat} (hi : i < 4 * t.2.length) :
     Safe σ0 S m0 cbl ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i) := by
-  obtain ⟨hoff, hmap, hap, hown, -⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 t ht
+  obtain ⟨hoff, hmap, hap, hown, -⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 t ht
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   refine ⟨⟨hmap i hi, hown i hi, not_scratch_of_offStack hS0 hS1 hoff hi⟩, fun h => ?_⟩
   refine not_inRegions_of hap hi ?_
@@ -472,32 +472,90 @@ theorem gPowBlocks_frame {d d' : DataMem}
 
 end
 
+
+/-- `TABLES`' buffers are live. -/
+theorem gPowBlocks_live [Kraken.Labels] {σ : RtState} {d : DataMem} (h : GPowTablesAt σ d)
+    {t : HeapBlock} (ht : t ∈ gPowBlocks d) : t ∈ σ.live := by
+  obtain ⟨-, -, -, -, hst⟩ := h
+  unfold gPowBlocks at ht
+  dsimp only at ht
+  split at ht
+  · rename_i h0
+    obtain ⟨j, hj, rfl⟩ := List.mem_map.mp ht
+    have hj2 := List.mem_range.mp hj
+    rcases hst with h3 | ⟨-, hk2⟩
+    · rw [h3.2] at h0
+      cases h0
+    · obtain ⟨buf, cap, hc, hp, -, -, hlive, -⟩ := hk2 j hj2
+      have hwp := (ProverAsm.Bus.X64.wordAt_of_usizeAt hp).2
+      have hwc := (ProverAsm.Bus.X64.wordAt_of_usizeAt hc).2
+      simp only [off] at hwp hwc
+      rw [hwp, hwc, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+      exact hlive
+  · cases ht
+
+/-- Two distinct members of a list of pairwise apart blocks are apart. -/
+theorem pairwise_apart {l : List HeapBlock} (h : l.Pairwise fun x y ↦ Apart x.1 x.2 y.1 y.2)
+    {a b : HeapBlock} (ha : a ∈ l) (hb : b ∈ l) (hne : a ≠ b) : Apart a.1 a.2 b.1 b.2 := by
+  induction l with
+  | nil => cases ha
+  | cons x xs ih =>
+    rw [List.pairwise_cons] at h
+    rcases List.mem_cons.mp ha with rfl | ha'
+    · rcases List.mem_cons.mp hb with rfl | hb'
+      · exact absurd rfl hne
+      · exact h.1 b hb'
+    · rcases List.mem_cons.mp hb with rfl | hb'
+      · exact Or.symm (h.1 a ha')
+      · exact ih h.2 ha' hb'
+
+/-- **The function's blocks are apart from `TABLES`' buffers**: both live, distinct. -/
+theorem nb_tables_apart [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {m0 d : MachineData}
+    {nb : List HeapBlock} (h : RtIn rt σ0 m0 nb d) :
+    ∀ b ∈ nb, ∀ t ∈ gPowBlocks d.dmem, Apart b.1 b.2 t.1 t.2 := by
+  obtain ⟨-, σ, hrt, htab, -, -, how, -, hnt⟩ := h
+  intro b hb t ht
+  have hbl := (how.2 b hb).2.1
+  have htl := gPowBlocks_live htab ht
+  have hne : b ≠ t := fun he => hnt b hb (he ▸ ht)
+  exact pairwise_apart hrt.2.1.1.2.1 hbl htl hne
+
 /-! ## The runtime along the function -/
 
 section
 variable [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {m0 d d' : MachineData}
   {nb : List HeapBlock}
 
-/-- **`RtIn` across writes** outside `R`, keeping data memory, where `R` holds no byte of the
-runtime's (at the entry's or now), of its GOT slots or of `TABLES`. -/
+/-- **`RtIn` across writes** outside `R`, keeping data memory, where each byte of `R` is the
+function's (neither the runtime's at the entry nor unmapped then) or in one of its blocks `nb`, and
+`R` holds no byte of the GOT slots, of `TABLES` or of its buffers (`nb_tables_apart` for `nb`'s). -/
 theorem RtIn.frame (h : RtIn rt σ0 m0 nb d) {R : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem) (hdf : d'.df = d.df)
-    (hR : ∀ a, R a → ¬σ0.own a ∧ ¬Unm m0 a)
+    (hR : ∀ a, R a → (¬σ0.own a ∧ ¬Unm m0 a) ∨ InRegions nb a)
     (hg : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬R (gotAddr l + BitVec.ofNat 64 i))
     (ht : ∀ i < 56, ¬R (addrOf gPowTablesLabel + BitVec.ofNat 64 i))
     (hb : ∀ b ∈ gPowBlocks d.dmem, ∀ i < b.2, ¬R (b.1 + BitVec.ofNat 64 i)) :
     RtIn rt σ0 m0 nb d' := by
-  obtain ⟨hdf0, σ, hrt, htab, hkl, hnl, how, hnf⟩ := h
-  have hR' : ∀ a, R a → ¬σ.own a := fun a hr ho =>
-    (hrt.2.2 a ho).elim (hR a hr).1 (hR a hr).2
+  obtain ⟨hdf0, σ, hrt, htab, hkl, hnl, how, hnf, hnt⟩ := h
+  have hR' : ∀ a, R a → ¬σ.own a := fun a hr ho => by
+    rcases hR a hr with h | ⟨b, hb, hin⟩
+    · exact (hrt.2.2 a ho).elim h.1 h.2
+    · have hnw := (hrt.2.1.1.2.2 b (how.2 b hb).2.1).2.1
+      unfold NoWrap at hnw
+      rw [inRange_iff hnw] at hin
+      obtain ⟨i, hi, rfl⟩ := addr_of_range (b := b.1) (a := a) (n := b.2) hin.1 hin.2
+      exact hrt.2.1.1.1 b (how.2 b hb).2.1 i hi ho
   have hsame : ∀ i < 56, d'.dmem.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) =
       d.dmem.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) := fun i hi => hs _ (ht i hi)
-  refine ⟨hdf.trans hdf0, σ, hrt.frame hs hk hR' hg, ?_, hkl, ?_, how, hnf⟩
+  refine ⟨hdf.trans hdf0, σ, hrt.frame hs hk hR' hg, ?_, hkl, ?_, how, hnf, ?_⟩
   · exact gPowTablesAt_frame htab hk hsame fun b hb' i hi => hs _ (hb b hb' i hi)
   · intro b hb hb0
     rcases hnl b hb hb0 with h | h
     · exact .inl h
     · exact .inr (by rw [gPowBlocks_frame hsame]; exact h)
+  · intro b hb
+    rw [gPowBlocks_frame hsame]
+    exact hnt b hb
 
 end
 
