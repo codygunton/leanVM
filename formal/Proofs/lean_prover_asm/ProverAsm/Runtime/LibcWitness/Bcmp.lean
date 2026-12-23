@@ -108,7 +108,8 @@ theorem tlsGetAddr_run (hp : Placed libc k) (rt : Runtime) (σ : RtState) {m : M
     Eventually (step1 Host.exe) (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       ∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m st.data ∧ σ'.live = σ.live ∧
         reg st.data .rax = BitVec.ofNat 64 tlsBase +
-          BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8)) ⟨m, Kraken.label! "__tls_get_addr"⟩ := by
+          BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8) ∧ HoleKept m st.data)
+      ⟨m, Kraken.label! "__tls_get_addr"⟩ := by
   rw [lbl hp (i := 18) rfl]
   let env := Env.ofMachine m [(reg m .rdi, 16)]
   have hwf : env.WF := Env.wf_of ⟨⟨hmap, hnw⟩, trivial⟩ (List.pairwise_singleton _ _)
@@ -133,18 +134,18 @@ theorem tlsGetAddr_run (hp : Placed libc k) (rt : Runtime) (σ : RtState) {m : M
     rw [Env.base_ofMachine _ _ _ _ rfl, Env.ofMachine_mem0, ← addr_add]
   refine Eventually.mono (ret0 hp rfl (by simp [tlsr]) e_tlsr rfl rfl rfl (by decide) hpc1
     (stackOk_zero hpre.1) hrsp1 hd1) fun st ⟨h1, h2, h3, h4, h5⟩ => ⟨h1, h2, σ, ?_, rfl,
-      h4.trans hrax1⟩
+      h4.trans hrax1, fun _ _ h => by rw [h3]; exact h⟩
   exact rtPost_same hpre (hs1.trans h5) h3 _
 
 /-- **The witness's procedure linkage table entry of `__tls_get_addr`** jumps through the
 function's GOT slot: the label, then `jmpq *__tls_get_addr@GOTPCREL(%rip)`, which reads the slot. -/
 theorem tlsGetAddr_plt (hp : Placed libc k) : PltJmp "__tls_get_addr" := by
   intro m hw
-  have hl : Kraken.label! ("__tls_get_addr" ++ "@PLT") = Host.addrOf (k + off 57) := lbl hp rfl
-  have hk : tlsp.IsInfixAt Host.prog (k + off 57) := blk hp rfl (by simp [tlsp])
+  have hl : Kraken.label! ("__tls_get_addr" ++ "@PLT") = Host.addrOf (k + off 62) := lbl hp rfl
+  have hk : tlsp.IsInfixAt Host.prog (k + off 62) := blk hp rfl (by simp [tlsp])
   rw [hl]
   refine (Host.eventually_of_interp (p := tlsp.tail) hk
-    (post := fun st ↦ st = ⟨m, Host.addrOf (k + off 57 + 1)⟩) ?_).bind fun st e ↦ ?_
+    (post := fun st ↦ st = ⟨m, Host.addrOf (k + off 62 + 1)⟩) ?_).bind fun st e ↦ ?_
   · simp [Directive.interp, Kraken.Effects.All]
   · subst e
     refine Host.eventually_of_interp (p := []) hk.cons.2 ?_

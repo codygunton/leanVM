@@ -4,12 +4,14 @@
 Usage: wrappers.py USES REJECTED DEMANGLER OUT [PARTS]
 
 Writes, under OUT (Bridge's directory), `rustc_prover/ingest/prover-names.txt`: each component function's symbol (a
-function of `gaps.py`'s rules and closures; not the standard library or the runtime), its Lean name, its directory and
-whether it is ingested (Kraken parses its every instruction). With PARTS (`Parts.lean`'s table of the functions whose
-ingestion splits into `Part<p>` modules), also the wrappers `ProverX64V3Clmul/Code/<Dir>/<Short>.lean` of the ingested
-functions: one module per function, or for a split function also `<Short>/Names.lean` and `<Short>/Part<p>.lean`, so
-that its parts build in parallel; and then checks `callees.txt` (`gaps.check_callees`): every function the ingested
-code calls and does not ingest has a contract of the prover's statement, or is listed as `unproved`.
+function of `gaps.py`'s rules and closures; not the standard library or the runtime, and each function of `RUNTIME`),
+its Lean name, its directory and whether it is ingested (Kraken parses its every instruction). With PARTS
+(`Parts.lean`'s table of the functions whose ingestion splits into `Part<p>` modules), also the wrappers
+`ProverX64V3Clmul/Code/<Dir>/<Short>.lean` of the ingested functions: one module per function, or for a split function
+also `<Short>/Names.lean` and `<Short>/Part<p>.lean`, so that its parts build in parallel (a function of `CUT`, up to
+the label where its tail Kraken does not parse begins, `ingest_x64_prover_cut`); and then checks `callees.txt`
+(`gaps.check_callees`): every function the ingested code calls and does not ingest has a contract of the prover's
+statement, or is listed as `unproved`.
 """
 
 import collections
@@ -23,8 +25,28 @@ from gaps import check_callees, components, owner_frags  # noqa: E402
 
 DIRS = {"C1": "Field", "C2": "Keccak", "C3": "Transcript", "C4": "Ntt", "C5": "Commit", "C6": "Execute",
         "C7": "Witness", "C8": "Bus", "C9": "KeccakGkr", "C10": "Whir", "C11": "Prove", "C12": "Pool",
-        "C13": "Verifier", "C14": "Isa"}
+        "C13": "Verifier", "C14": "Isa", "C15": "Std"}
+STD = DIRS["C15"]
 TIER = "_x86v3clmul"
+# Standard-library functions the runtime's proofs ingest, by symbol: (Lean name, directory, label of the tail
+# dropped). The tail is the part Kraken does not parse and the proofs do not enter.
+CUT = {
+    "_RNvNtNtNtNtCs8ZKwes1zzDd_3std3sys12thread_local11destructors10linux_like8register":
+        ("Register", "Runtime", ".LBB1017_2"),
+}
+
+# Standard-library functions compiled into a component's crate that the proofs prove against a contract of their own
+# (`ProverAsm/Statement/RawVec.lean`): symbol and Lean name, in `Runtime`.
+RUNTIME = [
+    ("_RINvNvMs2_NtCsgFX3jaOk65H_5alloc7raw_vecINtB8_11RawVecInnerpE7reserve21do_reserve_and_handleNtNtBa_5alloc6Global"
+     "ECsfRVUItdVKpH_23lean_vm_core_x86v3clmul", "ReserveCore"),
+    ("_RNvMs5_NtCsgFX3jaOk65H_5alloc7raw_vecNtB5_11RawVecInner11finish_growCsfRVUItdVKpH_23lean_vm_core_x86v3clmul",
+     "FinishGrowCore"),
+    ("_RINvNvMs2_NtCsgFX3jaOk65H_5alloc7raw_vecINtB8_11RawVecInnerpE7reserve21do_reserve_and_handleNtNtBa_5alloc6Global"
+     "ECsfJm4CibwiLm_29fiat_shamir_prover_x86v3clmul", "ReserveFiatShamir"),
+    ("_RNvMs5_NtCsgFX3jaOk65H_5alloc7raw_vecNtB5_11RawVecInner11finish_growCsfJm4CibwiLm_29fiat_shamir_prover_x86v3clmul",
+     "FinishGrowFiatShamir"),
+]
 
 
 def camel(word: str) -> str:
@@ -109,6 +131,26 @@ def write_wrappers(out: str, sym: str, name: str, d: str, dm: str, parts: int, l
             )
 
 
+def write_cut(out: str, sym: str, name: str, d: str, dm: str, cut: str) -> None:
+    """The wrapper of a function of `CUT`: its lines up to the label `cut`, by `ingest_x64_prover_cut`."""
+    path = os.path.join(out, "ProverX64V3Clmul", "Code", d, f"{name}.lean")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(
+            "module\n\n"
+            "public import Kraken.X64.Syntax\n"
+            "public import Bridge.Elf.Infix\n"
+            "public meta import Bridge.RustcIngest.X64Cut\n\n"
+            "/-!\n"
+            f"# Ingested rustc code: `{dm}`\n\n"
+            "Written by `rustc_prover/ingest/wrappers.sh`. `ingest_x64_prover_cut` elaborates "
+            f"`ProverX64V3Clmul.{d}.{name}.code` from the\nassembly `rustc_prover/build.sh` writes, up to the label "
+            f"`{cut}` (the tail is not ingested). `wrappers.sh --check` fails when this file is stale.\n"
+            "-/\n\n"
+            f'ingest_x64_prover_cut "{d}" "{sym}" "{name}" "{cut}"\n'
+        )
+
+
 def main() -> None:
     uses_path, rejected_path, demangler, out = sys.argv[1:5]
     parts_path = sys.argv[5] if len(sys.argv) > 5 else None
@@ -127,23 +169,31 @@ def main() -> None:
     taken: dict[tuple[str, str], str] = {}
     rows = []
     for sym in syms:
-        comp = comps[sym]
-        if comp not in DIRS:
+        if sym in CUT:
+            base, d, _ = CUT[sym]
+            parses[sym] = True
+        elif comps.get(sym) not in DIRS:
             continue
-        d, base = DIRS[comp], short_name(demangled[sym], comp)
+        else:
+            d, base = DIRS[comps[sym]], short_name(demangled[sym], comps[sym])
         name, k = base, 1
         while (d, name) in taken:
             k += 1
             name = f"{base}{k}"
         taken[(d, name)] = sym
         rows.append((sym, name, d, parses[sym], demangled[sym]))
+    for sym, name in RUNTIME:
+        rows.append((sym, name, "Runtime", parses[sym], demangled[sym]))
 
     # Local labels are `.L<short>_k`: a short name two directories share would name two functions' labels alike (one of
-    # them could never be placed in the program), so those functions' labels get the directory in front.
+    # them could never be placed in the program), so those functions' labels get the directory in front. The standard
+    # library's instances (`Std`, whose names repeat the other directories' library code) always get it, so that they
+    # change no other function's labels.
     dirs_of: dict[str, set[str]] = {}
     for _, name, d, _, _ in rows:
-        dirs_of.setdefault(name, set()).add(d)
-    lbl = {(d, name): (d + name if len(dirs_of[name]) > 1 else name) for _, name, d, _, _ in rows}
+        if d != STD:
+            dirs_of.setdefault(name, set()).add(d)
+    lbl = {(d, name): (d + name if d == STD or len(dirs_of[name]) > 1 else name) for _, name, d, _, _ in rows}
     seen: dict[str, str] = {}
     for sym, name, d, ok, _ in rows:
         if ok and seen.setdefault(lbl[(d, name)], sym) != sym:
@@ -152,7 +202,9 @@ def main() -> None:
     if parts_path is not None:
         parts = {l.split()[0]: int(l.split()[1]) for l in open(parts_path, encoding="utf-8")}
         for sym, name, d, ok, dm in rows:
-            if ok:
+            if sym in CUT:
+                write_cut(out, sym, name, d, dm, CUT[sym][2])
+            elif ok:
                 write_wrappers(out, sym, name, d, dm, parts.get(sym, 1), lbl[(d, name)])
     with open(os.path.join(out, "rustc_prover", "ingest", "prover-names.txt"), "w", encoding="utf-8") as f:
         f.write("# Written by rustc_prover/ingest/wrappers.sh. SYMBOL NAME DIR INGESTED (1, or 0 if Kraken rejects an\n"
