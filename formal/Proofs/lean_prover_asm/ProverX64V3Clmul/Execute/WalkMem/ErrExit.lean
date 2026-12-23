@@ -252,13 +252,14 @@ def okAt (o : Nat) : SBool := .cmp .eq .W64 (.load 0 (o + 8) 8) (.lit 1844674407
 /-- Not `ExecError::new`'s `Ok` niche at slot `o`. -/
 def nicheAt (o : Nat) : SBool := .not (okAt o)
 
-/-- **A leaf of the walk from `ExecError::new`'s return into slot `o`**: at the error exit (7658),
-slot `o` copied to the result (`copiesAt`, or `E4.Deref.Modes.copiesAt'` when the error went
-through a frame buffer whose moves overlap, as `AllocDyn`'s through slot `752`), frame scratch
-`lim2` written besides (off the locals), RSP `R`; or at a directive under the `Ok` niche's
-condition, in either polarity (`okAt` taken, or `nicheAt` not taken), which `NewErrAt` rules out. -/
-def exitLeafOk (o : Nat) (lim2 : List (Nat × Nat × Nat)) (lf : Leaf) : Bool :=
-  (decide (lf.stop = .at 7658) &&
+/-- **A leaf of the walk from `ExecError::new`'s return into slot `o`, to `t`**: at `t` (the error
+exit, or where the handler frees blocks it holds before it), slot `o` copied to the result
+(`copiesAt`, or `E4.Deref.Modes.copiesAt'` when the error went through a frame buffer whose moves
+overlap, as `AllocDyn`'s through slot `752`), frame scratch `lim2` written besides (off the
+locals), RSP `R`; or at a directive under the `Ok` niche's condition, in either polarity (`okAt`
+taken, or `nicheAt` not taken), which `NewErrAt` rules out. -/
+def exitLeafOkAt (t o : Nat) (lim2 : List (Nat × Nat × Nat)) (lf : Leaf) : Bool :=
+  (decide (lf.stop = .at t) &&
       (copiesAt lf.S.mem 1 0 104 (o + 8) || E4.Deref.Modes.copiesAt' lf.S.mem 1 0 104 (o + 8)) &&
       writesWithin lf.S ((1, 0, 104) :: lim2) && frameFree true [] lim2 &&
       lf.S.reg .rsp == some (.ptr 0 8)) ||
@@ -266,6 +267,10 @@ def exitLeafOk (o : Nat) (lim2 : List (Nat × Nat × Nat)) (lf : Leaf) : Bool :=
       match lf.stop with
       | .at _ => true
       | _ => false)
+
+/-- `exitLeafOkAt` to the error exit (7658). -/
+abbrev exitLeafOk (o : Nat) (lim2 : List (Nat × Nat × Nat)) (lf : Leaf) : Bool :=
+  exitLeafOkAt 7658 o lim2 lf
 
 omit [Host] in
 /-- **A return walk of a single leaf at the error exit** whose leaf copies slot `o` to the result
@@ -275,8 +280,8 @@ theorem exitLeafOk_exit {o : Nat} {lim2 : List (Nat × Nat × Nat)} {S : SState}
       frameFree true [] lim2 = true ∧ S.reg .rsp = some (.ptr 0 8)) :
     [(⟨[], S, .at 7658⟩ : Leaf)].all (exitLeafOk o lim2) = true := by
   obtain ⟨h1, h2, h3, h4⟩ := h
-  simp only [List.all_cons, List.all_nil, Bool.and_true, exitLeafOk, decide_true, h1, h2, h3, h4,
-    beq_self_eq_true, Bool.and_self, Bool.true_or, Bool.and_true]
+  simp only [List.all_cons, List.all_nil, Bool.and_true, exitLeafOk, exitLeafOkAt, decide_true, h1,
+    h2, h3, h4, beq_self_eq_true, Bool.and_self, Bool.true_or, Bool.and_true]
 
 /-- **The error exit after a fault**: the error at the result, owning new blocks `eb`, the locals
 kept since `m0`, the loop in a state `s'` of the call's runtime; or a stop. -/
@@ -299,10 +304,10 @@ theorem prog_load {m : MachineData} {op : Nat} {r : BitVec 64}
 /-- **From `ExecError::new`'s return to the error exit**: from the loop at `s2` (`On`) at `i1`, the
 error `NewErrAt` at frame slot `oo` (its fault's tag `ft` not `Stop`'s `5`), a walk from the bounds
 `bd` (`hbd`, given the loop's state) whose leaves copy slot `oo` to the result, write at most frame
-scratch `lim2` besides and jump to the error exit (7658), unless the result is `Ok`'s niche
-(`exitLeafOk`), which the error's capacity below `2^63` rules out. The machine reaches the error
-exit with the loop still at `s2`, the locals kept, every step to `st2` a step to it, and the error
-at the result; or a stop. -/
+scratch `lim2` besides and jump to `t` (the error exit 7658, or a block that frees what the
+handler holds before it), unless the result is `Ok`'s niche (`exitLeafOkAt`), which the error's
+capacity below `2^63` rules out. The machine reaches `t` with the loop still at `s2`, the locals
+kept, every step to `st2` a step to it, and the error at the result; or a stop. -/
 theorem err_tailG (hpl : Placed ExecuteMem.code k) {s2 : LS} {st2 : MachineState}
     (hon2 : On c s2 L st2.data) {i1 oo ft pc : Nat} (hpc2 : st2.pc = Host.addrOf (k + i1))
     (hooF : oo + 8 + 104 ≤ frameBytes) {f : Nat → Option UInt8} {eb : List Region}
@@ -312,8 +317,8 @@ theorem err_tailG (hpl : Placed ExecuteMem.code k) {s2 : LS} {st2 : MachineState
     (hbd : ∀ q ∈ bd, (q.1.eval (c.env st2.data [] [] 0)).toNat < q.2)
     {cuts : List Nat} {lv : List Leaf}
     (hw2 : run ExecuteMem.code jt cuts i1 (handlerS [] [] [] [] [] [] bd) = some lv)
-    (hlv : lv.all (exitLeafOk oo lim2) = true) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 7658) ∧
+    {t : Nat} (hlv : lv.all (exitLeafOkAt t oo lim2) = true) :
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + t) ∧
       On c s2 L st.data ∧ KeepsLocals c true st2.data st.data ∧
       (∀ {s0 : LS} {eb0 : List Region} {m0 : MachineData}, Step c s0 s2 eb0 m0 st2.data →
         Step c s0 s2 eb0 m0 st.data) ∧ ErrAt st.data.dmem c.res eb) ∨ AtStop st) st2 := by
@@ -327,15 +332,16 @@ theorem err_tailG (hpl : Placed ExecuteMem.code k) {s2 : LS} {st2 : MachineState
     hon2.handler_match (fun _ h ↦ absurd h List.not_mem_nil) hbd
       (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil)
       (fun _ h ↦ absurd h List.not_mem_nil)
-  have hok : ∀ lf ∈ lv, exitLeafOk oo lim2 lf = true := fun lf hlf ↦ List.all_eq_true.mp hlv lf hlf
+  have hok : ∀ lf ∈ lv, exitLeafOkAt t oo lim2 lf = true := fun lf hlf ↦
+    List.all_eq_true.mp hlv lf hlf
   refine walk_cases hpl hw2 hwf2 (fun lf hlf ↦ ?_) hpc2 hm2 fun lf hlf st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_
   · have h := hok lf hlf
-    simp only [exitLeafOk, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at h
+    simp only [exitLeafOkAt, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at h
     rcases h with ⟨⟨⟨⟨hs, -⟩, -⟩, -⟩, -⟩ | ⟨-, h⟩
     · rw [hs]; trivial
     · revert h; cases lf.stop <;> simp [Stop.RetOk]
   have h := hok lf hlf
-  simp only [exitLeafOk, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at h
+  simp only [exitLeafOkAt, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at h
   rcases h with ⟨⟨⟨⟨hs, hcopy⟩, hww3⟩, hff3⟩, hrsp3⟩ | ⟨hc, -⟩
   rotate_left
   · -- `ExecError::new`'s `Ok` niche, which its error's capacity below `2^63` rules out.
@@ -356,7 +362,7 @@ theorem err_tailG (hpl : Placed ExecuteMem.code k) {s2 : LS} {st2 : MachineState
     omega
   rw [hs] at hpc3
   refine .done _ (.inl ⟨hpc3, ?_⟩)
-  -- 7658: the result written, the locals kept, the loop's state the call's.
+  -- At `t`: the result written, the locals kept, the loop's state the call's.
   have hmap : ∀ i < 104,
       (env2.mem0.get? (env2.base 0 + BitVec.ofNat 64 (oo + 8 + i))).isSome := fun i hi ↦ by
     rw [Env.base_eq hb0₂]
@@ -583,7 +589,7 @@ theorem oom_exit (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.
   · rw [hmem1]; interval_cases t <;> rfl
   · have hff : frameFree true [] [] = true := rfl
     simp only [List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true]
-    refine ⟨?_, ?_⟩ <;> simp [exitLeafOk, hc3, hw3, hr3, hff]
+    refine ⟨?_, ?_⟩ <;> simp [exitLeafOk, exitLeafOkAt, hc3, hw3, hr3, hff]
 
 #guard_axioms err_tailG
 #guard_axioms fault_exitT

@@ -75,22 +75,25 @@ theorem Step.of_tempWrites (h : Step c s0 s eb m0 m) {m' : MachineData} (hk : Ke
         (h.frame.live_off ((h.live b).2 (.inr hb)) hp).1)
 
 /-- **`free` of a block the step hands out** (`free_call`'s `Frame`, called at RSP `R - 8`, the
-block given back): the step hands out the others. The block is none of the entry's, not empty,
-and none of the step's other blocks. -/
+block given back): the step hands out the others. The block is not empty, and none of the step's
+other blocks. -/
 theorem Step.free (hon0 : On c s0 L0 m0) (h : Step c s0 s eb m0 m) {b : Region} (hb : b ∈ eb)
-    (hbs0 : b ∉ s0.blocks) (hpos : 0 < b.2)
+    (hpos : 0 < b.2)
     (hbs : b ∉ s.blocks ++ tableNew s0.tb s.tb ++ eb.erase b) (hrsp : rspOf m = c.R - 8#64)
     {σ' : RtState} {m' : MachineData}
     (hF : Frame c.rt s.σ σ' (scratch m c.S) (InRange b.1 b.2) m m')
     (hl : σ'.live = s.σ.live.erase b) :
     Step c s0 { s with σ := σ' } (eb.erase b) m0 m' := by
   have hla := h.frame.2.2.1
-  -- The block was not live at the entry: the step handed it out.
-  have hbh : Handed (c.S + 8) s0.σ s.σ (InRegions s0.blocks) m0 m b.1 b.2 := by
-    rcases h.handed b (List.mem_append_right _ hb) with hb0 | hd
-    · exact absurd hb0 hbs0
-    · exact hd
-  have hb0 : b ∉ s0.σ.live := fun hbl ↦ Step.not_handed hon0 hbl hbs0 hpos hbh
+  -- Unless one of the entry's blocks, the step handed it out; it was not live at the entry.
+  have hbh : b ∉ s0.blocks → Handed (c.S + 8) s0.σ s.σ (InRegions s0.blocks) m0 m b.1 b.2 :=
+    fun hbs0 ↦ by
+      rcases h.handed b (List.mem_append_right _ hb) with hb0 | hd
+      · exact absurd hb0 hbs0
+      · exact hd
+  have hb0 : b ∈ s0.σ.live → b ∈ s0.blocks := fun hbl ↦ by
+    by_contra hbs0
+    exact Step.not_handed hon0 hbl hbs0 hpos (hbh hbs0)
   have hlive : LiveSwap s0.σ σ' s0.blocks (s.blocks ++ tableNew s0.tb s.tb ++ eb.erase b) := by
     intro b'
     rw [hl, mem_erase_apart hla.2.1 hpos, h.live b']
@@ -102,20 +105,22 @@ theorem Step.free (hon0 : On c s0 L0 m0) (h : Step c s0 s eb m0 m) {b : Region} 
         · exact .inr (.inl h1)
         · exact .inr (.inr (List.mem_erase_of_ne hne |>.2 h1))
     · rintro (h0 | h1)
-      · exact ⟨.inl h0, fun e ↦ hb0 (e ▸ h0.1)⟩
+      · exact ⟨.inl h0, fun e ↦ by subst e; exact h0.2 (hb0 h0.1)⟩
       · refine ⟨.inr ?_, fun e ↦ hbs (e ▸ h1)⟩
         simp only [List.mem_append] at h1 ⊢
         rcases h1 with h1 | h1
         · exact .inl h1
         · exact .inr (List.mem_of_mem_erase h1)
   refine ⟨?_, hlive, fun b' hb' ↦ ?_, h.table, h.g, h.mask⟩
-  · -- memory: the callee's stack, and the block, handed out from the entry
+  · -- memory: the callee's stack, and the block, one of the entry's or handed out from it
     refine frame_absorb (G' := InRange b.1 b.2)
-      ((Frame.trans h.frame hF).mono (fun p hp ↦ ?_) (fun _ h ↦ h)) fun p hp ↦
-        (handed_byte hbh hp).1
-    rcases hp with hp | hp
-    · exact hp
-    · exact .inr (.inr (scratch_callee' hrsp hp))
+      ((Frame.trans h.frame hF).mono (fun p hp ↦ ?_) (fun _ h ↦ h)) fun p hp ↦ ?_
+    · rcases hp with hp | hp
+      · exact hp
+      · exact .inr (.inr (scratch_callee' hrsp hp))
+    · by_cases hbs0 : b ∈ s0.blocks
+      · exact .inr (.inr ⟨b, hbs0, hp⟩)
+      · exact (handed_byte (hbh hbs0) hp).1
   · have hm : b' ∈ s.blocks ++ tableNew s0.tb s.tb ++ eb := by
       simp only [List.mem_append] at hb' ⊢
       rcases hb' with hb' | hb'

@@ -38,9 +38,10 @@ theorem ev_at {R : MachineState → Prop} {st : MachineState} {i : Nat}
   exact h
 
 /-- `PutPostAt` depends on the loop's `Mem` only through its `put`. -/
-theorem PutPostAt.congr {P : PutCode} {eo : Nat} {s0 s s' : LS} {m0 m1 : MachineData} {a : Nat}
+theorem PutPostAt.congr {P : PutCode} {eo tE : Nat} {s0 s s' : LS} {m0 m1 : MachineData} {a : Nat}
     {v : E} (he : s'.mem.put a v = s.mem.put a v) {st : MachineState}
-    (h : PutPostAt c k hl s0 L m0 P eo m1 s' a v st) : PutPostAt c k hl s0 L m0 P eo m1 s a v st := by
+    (h : PutPostAt c k hl s0 L m0 P eo tE m1 s' a v st) :
+    PutPostAt c k hl s0 L m0 P eo tE m1 s a v st := by
   unfold PutPostAt at h ⊢
   rw [he] at h
   exact h
@@ -197,7 +198,7 @@ theorem put_look (hpl : Placed ExecuteMem.code k) (hC : MemConflictSpec c.rt c.S
     (he0 : P.e0.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c0.lane.toNat)
     (he8 : P.e8.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c1.lane.toNat)
     (he16 : P.e16.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c2.lane.toNat) :
-    Eventually (step1 Host.exe) (PutPostAt c k hl s0 L m0 P P.eo m1 s a v)
+    Eventually (step1 Host.exe) (PutPostAt c k hl s0 L m0 P P.eo P.tE m1 s a v)
       ⟨m, Host.addrOf (k + P.iL)⟩ := by
   obtain ⟨hmrR, hrR, -, hal, hq, hqF, hl0, hl8, hl16, -, -, hrkOk, hres⟩ := PutCode.wf_spec hW.wf
   have heo := (PutCode.resOk_spec hres).2.1
@@ -367,10 +368,10 @@ theorem growOk_spec {P : PutCode} {hl : Bool} {S : SState} (h : growOk P hl S = 
     writesWithin S [(0, 0, 8)] = true ∧ frameFree hl [] [(0, 0, 8)] = true ∧
       S.reg .rsp = some (.ptr 0 0) ∧
       (S.reg .rdi = some (.ptr 2 0) ∨ (P.mrPre = true ∧ S.reg .rdi = some (.reg P.mr))) ∧
-      S.reg .rsi = some P.r ∧ keepsRegs (P.rs ++ P.rl) S = true := by
+      S.reg .rsi = some P.r ∧ keepsRegs (P.rs ++ P.rl) S = true ∧ savedOk P (·.2.2) S = true := by
   simp only [growOk, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at h
-  obtain ⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩ := h
-  exact ⟨h1, h2, h3, h4, h5, h6⟩
+  obtain ⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩ := h
+  exact ⟨h1, h2, h3, h4, h5, h6, h7⟩
 
 /-- **`Mem::grow`** (from `iG`), `a` at or past `used`: the call, its return to the lookup with the
 grown `Mem`, then `put_look`. -/
@@ -386,7 +387,7 @@ theorem put_growCall (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S
     (he0 : P.e0.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c0.lane.toNat)
     (he8 : P.e8.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c1.lane.toNat)
     (he16 : P.e16.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c2.lane.toNat) :
-    Eventually (step1 Host.exe) (PutPostAt c k hl s0 L m0 P P.eo m1 s a v)
+    Eventually (step1 Host.exe) (PutPostAt c k hl s0 L m0 P P.eo P.tE m1 s a v)
       ⟨m1, Host.addrOf (k + P.iG)⟩ := by
   obtain ⟨-, hrR, -, -, -, -, -, -, -, hcs, -, -, hres⟩ := PutCode.wf_spec hW.wf
   obtain ⟨-, heo, hff⟩ := PutCode.resOk_spec hres
@@ -400,7 +401,7 @@ theorem put_growCall (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S
     h.on.handler_match (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil)
       (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil)
       (fun _ h ↦ absurd h List.not_mem_nil)
-  obtain ⟨hw1, hff1, hrsp1, hrdi1, hrsi1, hk1⟩ := growOk_spec hcG
+  obtain ⟨hw1, hff1, hrsp1, hrdi1, hrsi1, hk1, hsv1⟩ := growOk_spec hcG
   refine walk_then hpl hwG hwf ⟨rfl, trivial⟩ rfl hm ⟨fun st1 ⟨hm1, _, hpc1⟩ ↦ ?_, trivial⟩
   have hb2 : (c.env m1 [] [] (Host.addrOf (k + P.jG)).toBitVec).regions[2]? =
     some (c.ma, memBytes) := rfl
@@ -422,8 +423,6 @@ theorem put_growCall (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S
     exact ⟨s.mem.grow a, [], hdf, σ', hm', tb', h1, h2, h3, h4, h5, h6, h7, h8, h9, rfl, rfl⟩
   intro st2 hpc2 x' eb σ' hm' tb' hon hstep ⟨hx', heb⟩ _ hkeep hsv hfrm hs
   subst hx' heb
-  obtain ⟨hst2, hreg2⟩ := h.of_call hm1 hk1 (fun x hx ↦ List.mem_append_left _ hx) hcs hon hstep
-    ⟨rfl, rfl, rfl, rfl, rfl⟩ hkeep hsv hfrm (fun _ hp ↦ hp.elim) hs heo (hff hl)
   have hwf2 : (c.env st2.data [] [] 0).WFRo :=
     hon.env_wf (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil)
       fun _ _ _ _ _ _ hj _ ↦ by simp at hj
@@ -432,11 +431,13 @@ theorem put_growCall (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S
       (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil)
       (fun _ h ↦ absurd h List.not_mem_nil)
   refine walk_then hpl hwGR hwf2 ⟨trivial, trivial⟩ hpc2 hm2 ⟨fun st3 ⟨hm3, _, hpc3⟩ ↦ ?_, trivial⟩
-  obtain ⟨hst3, hreg3⟩ := hst2.quiet hwf2 hm3 hcGR (fun x hx ↦ List.mem_append_left _ hx)
+  obtain ⟨hst3, hreg3, -⟩ := h.of_callSv hm1 hk1 (fun x hx ↦ List.mem_append_left _ hx) hcs.1
+    (fun t ht ↦ (hcs.2.1 t ht).2) hsv1 hon hstep ⟨rfl, rfl, rfl, rfl, rfl⟩ hkeep hsv hfrm
+    (fun _ hp ↦ hp.elim) hs heo (hff hl) hwf2 hm3 hcGR
   have hlt : a < (s.mem.grow a).used := by
     simp [ProverAsm.Model.Execute.Mem.grow, ProverAsm.Model.Execute.Mem.reserve]
   refine ev_at hpc3 ((put_look hpl hC hSp hW hT hst3 ha hlt
-    (fun x hx ↦ (hreg3 x hx).trans (hreg2 x hx)) hr hrr hmr hv hvS he0 he8 he16).mono
+    hreg3 hr hrr hmr hv hvS he0 he8 he16).mono
       fun st hp ↦ PutPostAt.congr ?_ hp)
   exact (E2.put_grow s.mem v hge).symm
 
@@ -456,7 +457,7 @@ theorem put_cell : PutCellOk := by
       (by rw [hW.nDirect]; decide)
   have := put_cellG k hpl c hG hC hSp P hl hW.toPutCore hW.tail s0 s L m0 m1 (he ▸ h) a v ha hr
     hrr hmr hv hvS he0 he8 he16 i (hi.imp_right fun h ↦ ⟨h.1, h.2.1, h.2.2.toPutGrowWalks⟩)
-  rwa [he] at this
+  rwa [he, hW.tExit] at this
 
 #guard_axioms put_cellG
 #guard_axioms put_cell

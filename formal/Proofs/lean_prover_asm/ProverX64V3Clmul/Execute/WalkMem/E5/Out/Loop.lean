@@ -338,7 +338,7 @@ theorem loop_body (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c
   have hu : env.load 2 736 8 = BitVec.ofNat 64 s.mem.used := E3.mem_load (o := 736) H.mem.mem.used
   have hu64 : s.mem.used < 2 ^ 64 := by have := E1.wordAt_lt H.mem.mem.used; simpa using this
   have hP : Eventually (step1 Host.exe)
-      (E2.PutPostAt c k false s L st1.data putK putK.eo st1.data s (base + j) v) st1 := by
+      (E2.PutPostAt c k false s L st1.data putK putK.eo putK.tE st1.data s (base + j) v) st1 := by
     rcases hst with ⟨hstop, hc⟩ | ⟨hstop, hc⟩
     · rw [hstop] at hpc1
       have h1 := E2.cond_of hcs hc

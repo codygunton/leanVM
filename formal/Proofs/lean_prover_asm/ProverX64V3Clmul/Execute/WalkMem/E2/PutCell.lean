@@ -225,13 +225,14 @@ structure PutSt (c : Ctx) (hl : Bool) (s0 : LS) (L : Nat) (m0 : MachineData)
   frame : FrameKeptAt c eo m1 m
 
 /-- **Past a put** of `v` at cell `a`, the loop at `s` at the put's start `m1`: a stop; the error
-exit (7658) with the error at the result, its blocks new and none of the loop's, `put` failing; or
+at the result at `tE` (the error exit 7658, or a block that frees what the handler holds before
+it), its blocks new and none of the loop's, `put` failing; or
 a continuation (`iN`, `iN2`) with the loop at `put`'s `Mem`, the registers `rm` the `Mem`'s, the
 registers `rk` their values at `m1`, at `iN` the registers `ld` their frame slots' words. -/
 def PutPostAt (c : Ctx) (k : Nat) (hl : Bool) (s0 : LS) (L : Nat) (m0 : MachineData) (P : PutCode)
-    (eo : Nat) (m1 : MachineData) (s : LS) (a : Nat) (v : E) (st : MachineState) : Prop :=
+    (eo tE : Nat) (m1 : MachineData) (s : LS) (a : Nat) (v : E) (st : MachineState) : Prop :=
   AtStop st ∨
-  (st.pc = Host.addrOf (k + 7658) ∧ KeepsLocals c hl m0 st.data ∧
+  (st.pc = Host.addrOf (k + tE) ∧ KeepsLocals c hl m0 st.data ∧
     ∃ (s' : LS) (eb : List Region) (f : Fault), On c s' L st.data ∧ Step c s0 s' eb m0 st.data ∧
       ErrAt st.data.dmem c.res eb ∧ (∀ b ∈ eb, b ∉ s'.blocks) ∧ s.mem.put a v = .error f ∧
       s'.ks = s0.ks ∧ s'.es = s0.es) ∨
@@ -243,10 +244,10 @@ def PutPostAt (c : Ctx) (k : Nat) (hl : Bool) (s0 : LS) (L : Nat) (m0 : MachineD
         WordAt st.data.dmem (c.slot p.2) 8 w → reg st.data p.1 = BitVec.ofNat 64 w) ∨
         st.pc = Host.addrOf (k + P.iN2)))
 
-/-- `PutPostAt` with the calls' result at `144(%rsp)`. -/
+/-- `PutPostAt` with the calls' result at `144(%rsp)`, the error at the error exit. -/
 abbrev PutPost (c : Ctx) (k : Nat) (hl : Bool) (s0 : LS) (L : Nat) (m0 : MachineData) (P : PutCode)
     (m1 : MachineData) (s : LS) (a : Nat) (v : E) (st : MachineState) : Prop :=
-  PutPostAt c k hl s0 L m0 P 144 m1 s a v st
+  PutPostAt c k hl s0 L m0 P 144 7658 m1 s a v st
 
 /-! ## Moves between the cuts -/
 
@@ -376,6 +377,85 @@ theorem PutSt.of_call {eo : Nat} {s0 s : LS} {m0 m1 m : MachineData} {rs rs' : L
   exact (hfr p (E3.local_above hnw hp) fun hw ↦ hloc p hp (hWc p hw)).trans
     ((hkeep p hp).trans (h.keeps p hp))
 
+omit [Host] in
+/-- `keepsRegsSv`, as propositions: each register of `rs` kept (none of `sv`'s), or one of `sv`'s
+restored from its copy `y t`. -/
+theorem keepsRegsSv_spec {P : PutCode} {y : Reg64 × Reg64 × Reg64 → Reg64} {rs : List Reg64}
+    {S : SState} (h : keepsRegsSv P y rs S = true) {x : Reg64} (hx : x ∈ rs) :
+    (P.svKey x = false ∧ S.reg x = some (.reg x)) ∨
+      ∃ t ∈ P.sv, t.1 = x ∧ S.reg x = some (.reg (y t)) := by
+  have := List.all_eq_true.mp h x hx
+  simp only [Bool.or_eq_true, Bool.and_eq_true, Bool.not_eq_true', beq_iff_eq, List.any_eq_true,
+    decide_eq_true_eq] at this
+  rcases this with ⟨h1, h2⟩ | ⟨t, ht, h1, h2⟩
+  · exact .inl ⟨h1, h2⟩
+  · exact .inr ⟨t, ht, h1, h2⟩
+
+omit [Host] in
+theorem PutCode.svKey_of {P : PutCode} {t : Reg64 × Reg64 × Reg64} (ht : t ∈ P.sv) :
+    P.svKey t.1 = true :=
+  List.any_eq_true.mpr ⟨t, ht, decide_eq_true rfl⟩
+
+/-- **Back from a call on the `Mem`, the return walk restoring the saved registers** (`sv`): the
+call's leaf copies each of `sv`'s registers to its callee-saved copy `y t` and keeps the others
+of `rs'` (callee-saved); the return walk's leaf (`quietLeafSv`) restores them. `PutSt` at the
+return walk's leaf, the registers `rs'` as at the call's walk's start, there and (but `sv`'s) at
+the return. -/
+theorem PutSt.of_callSv {P : PutCode} {eo : Nat} {s0 s : LS} {m0 m1 m : MachineData}
+    {rs rs' : List Reg64} (h : PutSt c hl s0 L m0 rs m1 s m eo) {ex : List Region} {ro : List Nat}
+    {ret : BitVec 64} {S : SState} {st1 st2 : MachineData}
+    (hm1 : Match (c.env m ex ro ret) S st1) (hk : keepsRegs rs' S = true)
+    (hsub : ∀ x ∈ rs, x ∈ rs') (hcs : ∀ x ∈ rs', calleeSaved x = true ∨ P.svKey x = true)
+    {y : Reg64 × Reg64 × Reg64 → Reg64} (hy : ∀ t ∈ P.sv, calleeSaved (y t) = true)
+    (hsvd : savedOk P y S = true) {s2 : LS} (hon : On c s2 L st2)
+    (hstep : Step c s s2 [] m st2)
+    (hsame : s2.r = s.r ∧ s2.ks = s.ks ∧ s2.es = s.es ∧ s2.rh = s.rh ∧ s2.hk = s.hk)
+    (hkeep : KeepsLocals c hl m st1) (hsv : Saved st1 st2) {Wc : BitVec 64 → Prop}
+    (hfr : ∀ p, InRange c.R walkFrame p → ¬ Wc p → st2.dmem.get? p = st1.dmem.get? p)
+    (hWc : ∀ p, Wc p → InRange (c.slot eo) errBytes p)
+    (hs : SameOutside m.dmem st1.dmem (E3.LeafW c m ex ro ret [(0, 0, 8)]))
+    (heo : eo + 112 ≤ frameBytes) (hff : frameFree hl [] [(0, eo + 8, eo + 112)] = true)
+    (hwf3 : (c.env st2 [] [] 0).WFRo) {S3 : SState} {st3 : MachineData}
+    (hm3 : Match (c.env st2 [] [] 0) S3 st3) (hq : quietLeafSv P y rs' S3 = true) :
+    PutSt c hl s0 L m0 rs m1 s2 st3 eo ∧ (∀ x ∈ rs', reg st3 x = reg m x) ∧
+      ∀ x ∈ rs', P.svKey x = false → reg st2 x = reg m x := by
+  -- The registers but `sv`'s: `of_call`, then the return walk's quiet leaf.
+  have hN : ∀ {x : Reg64} {l : List Reg64}, x ∈ l.filter (fun x ↦ !P.svKey x) ↔
+      x ∈ l ∧ P.svKey x = false := by
+    intro x l; rw [List.mem_filter, Bool.not_eq_true']
+  have hq' := hq
+  simp only [quietLeafSv, Bool.and_eq_true] at hq'
+  obtain ⟨⟨hmem, hrsp⟩, hkS⟩ := hq'
+  have hkN : keepsRegs (rs'.filter fun x ↦ !P.svKey x) S = true := by
+    simp only [keepsRegs, List.all_eq_true] at hk ⊢
+    exact fun x hx ↦ hk x (hN.1 hx).1
+  have hqN : quietLeaf (rs'.filter fun x ↦ !P.svKey x) S3 = true := by
+    simp only [quietLeaf, Bool.and_eq_true, hmem, hrsp, and_self, true_and, keepsRegs,
+      List.all_eq_true, beq_iff_eq]
+    intro x hx
+    rcases keepsRegsSv_spec hkS (hN.1 hx).1 with ⟨-, h1⟩ | ⟨t, ht, rfl, -⟩
+    · exact h1
+    · exact absurd (hN.1 hx).2 (by rw [PutCode.svKey_of ht]; decide)
+  have h0 : PutSt c hl s0 L m0 (rs.filter fun x ↦ !P.svKey x) m1 s m eo :=
+    ⟨h.on0, h.on, h.step, h.keeps, h.same, fun x hx ↦ h.regs x (hN.1 hx).1, h.frame⟩
+  obtain ⟨hst2, hreg2⟩ := h0.of_call hm1 hkN (fun x hx ↦ hN.2 ⟨hsub x (hN.1 hx).1, (hN.1 hx).2⟩)
+    (fun x hx ↦ (hcs x (hN.1 hx).1).resolve_right (by rw [(hN.1 hx).2]; decide)) hon hstep hsame
+    hkeep hsv hfr hWc hs heo hff
+  obtain ⟨hst3, hreg3⟩ := hst2.quiet hwf3 hm3 hqN fun x hx ↦
+    hN.2 ⟨hsub x (hN.1 hx).1, (hN.1 hx).2⟩
+  -- `sv`'s registers: copied to `y t` at the call, kept by the callee, restored.
+  have hall : ∀ x ∈ rs', reg st3 x = reg m x := by
+    intro x hx
+    rcases keepsRegsSv_spec hkS hx with ⟨h1, -⟩ | ⟨t, ht, rfl, h1⟩
+    · exact (hreg3 x (hN.2 ⟨hx, h1⟩)).trans (hreg2 x (hN.2 ⟨hx, h1⟩))
+    · have hc : S.reg (y t) = some (.reg t.1) := by
+        have := List.all_eq_true.mp hsvd t ht
+        simpa using this
+      exact (hm3.regs t.1 _ h1).trans ((hsv.1 (y t) (hy t ht)).trans (hm1.regs (y t) _ hc))
+  exact ⟨⟨hst3.on0, hst3.on, hst3.step, hst3.keeps, hst3.same,
+    fun x hx ↦ (hall x (hsub x hx)).trans (h.regs x hx), hst3.frame⟩, hall,
+    fun x hx h1 ↦ hreg2 x (hN.2 ⟨hx, h1⟩)⟩
+
 /-! ## The statement -/
 
 /-- **One inlined put's walks from its lookup**, each run and checked: the lookup (`iL`);
@@ -410,18 +490,21 @@ abbrev ExitWalk (P : PutCode) : Prop :=
       S.reg .rsp = some (.ptr 0 8))
 
 /-- **The direct error tails** (`direct`): the walks from `Mem::conflict`'s and `Mem::spread`'s
-returns, their errors' leaves at the error exit with the result copied (`exitLeafOk eo lim2`), their
+returns, their errors' leaves at `tE` with the result copied (`exitLeafOkAt tE eo lim2`), their
 `Ok` leaves under the `Ok` niche's condition. -/
 abbrev DirectWalks (P : PutCode) : Prop :=
-  (∃ lv, run code jt [P.iCok, P.iSt] P.jC putS0 = some lv ∧ lv.all (exitLeafOk P.eo P.lim2) = true) ∧
-    ∃ lv, run code jt [P.iE, P.iN2] P.jS putS0 = some lv ∧ lv.all (exitLeafOk P.eo P.lim2) = true
+  (∃ lv, run code jt [P.iCok, P.iSt] P.jC putS0 = some lv ∧
+      lv.all (exitLeafOkAt P.tE P.eo P.lim2) = true) ∧
+    ∃ lv, run code jt [P.iE, P.iN2] P.jS putS0 = some lv ∧
+      lv.all (exitLeafOkAt P.tE P.eo P.lim2) = true
 
 /-- **The error tail**: `.LBB484_1179`'s and `.LBB484_1186`'s walks, or `E3/ErrExit`'s
-(`eShape`, `iSt = 8094`, `iE = 8113`), or the direct tails (`direct`, `iSt = iE = 7658`). -/
+(`eShape`, `iSt = 8094`, `iE = 8113`), both to the error exit (`tE = 7658`); or the direct tails
+(`direct`, `iSt = iE = tE`). -/
 def PutTail (P : PutCode) : Prop :=
-  (P.direct = false ∧ P.eShape = false ∧ StageWalk P ∧ ExitWalk P) ∨
-    (P.direct = false ∧ P.eShape = true ∧ P.iSt = 8094 ∧ P.iE = 8113) ∨
-    (P.direct = true ∧ P.iSt = 7658 ∧ P.iE = 7658 ∧ DirectWalks P)
+  (P.direct = false ∧ P.eShape = false ∧ P.tE = 7658 ∧ StageWalk P ∧ ExitWalk P) ∨
+    (P.direct = false ∧ P.eShape = true ∧ P.tE = 7658 ∧ P.iSt = 8094 ∧ P.iE = 8113) ∨
+    (P.direct = true ∧ P.iSt = P.tE ∧ P.iE = P.tE ∧ DirectWalks P)
 
 /-- **One inlined put's walks from its lookup**: the lookup (`iL`); `Mem::conflict`'s call (`iC`)
 and its return (`jC`); the error's staging (`iSt`) and exit (`iE`); the store's cut (`iA`) to
@@ -429,6 +512,7 @@ and its return (`jC`); the error's staging (`iSt`) and exit (`iE`); the store's 
 structure PutLookWalks (P : PutCode) (hl : Bool) : Prop extends PutCore P hl where
   dShape : P.eShape = false := by decide
   nDirect : P.direct = false := by decide
+  tExit : P.tE = 7658 := by decide
   stage : StageWalk P
   exit : ExitWalk P
 
@@ -439,22 +523,23 @@ structure PutLookWalksE (P : PutCode) (hl : Bool) : Prop extends PutCore P hl wh
   iSt : P.iSt = 8094
   iE : P.iE = 8113
   nDirect : P.direct = false := by decide
+  tExit : P.tE = 7658 := by decide
 
 /-- **A put's walks from its lookup with direct error tails** (`direct`): `PutCore`, the tails
 `DirectWalks`. -/
 structure PutLookWalksD (P : PutCode) (hl : Bool) : Prop extends PutCore P hl where
   direct : P.direct = true
-  iSt : P.iSt = 7658
-  iE : P.iE = 7658
+  iSt : P.iSt = P.tE
+  iE : P.iE = P.tE
   tails : DirectWalks P
 
 omit [Host] in
 theorem PutLookWalks.tail {P : PutCode} {hl : Bool} (h : PutLookWalks P hl) : PutTail P :=
-  .inl ⟨h.nDirect, h.dShape, h.stage, h.exit⟩
+  .inl ⟨h.nDirect, h.dShape, h.tExit, h.stage, h.exit⟩
 
 omit [Host] in
 theorem PutLookWalksE.tail {P : PutCode} {hl : Bool} (h : PutLookWalksE P hl) : PutTail P :=
-  .inr (.inl ⟨h.nDirect, h.eShape, h.iSt, h.iE⟩)
+  .inr (.inl ⟨h.nDirect, h.eShape, h.tExit, h.iSt, h.iE⟩)
 
 omit [Host] in
 theorem PutLookWalksD.tail {P : PutCode} {hl : Bool} (h : PutLookWalksD P hl) : PutTail P :=
@@ -465,7 +550,7 @@ structure PutGrowWalks (P : PutCode) (hl : Bool) : Prop where
   grow : ∃ S, run code jt [] P.iG putS0 = some [⟨[], S, .call memGrowLabel P.jG⟩] ∧
     growOk P hl S = true
   growRet : ∃ S, run code jt [P.iL] P.jG putS0 = some [⟨[], S, .at P.iL⟩] ∧
-    quietLeaf (P.rs ++ P.rl) S = true
+    quietLeafSv P (·.2.2) (P.rs ++ P.rl) S = true
 
 /-- **One inlined put's walks**: those from its lookup (`PutLookWalks`), and `Mem::grow`'s call
 (`iG`) and its return (`jG`) to the lookup. -/
@@ -491,8 +576,8 @@ def PutCellOk : Prop :=
     Eventually (step1 Host.exe) (PutPost c k hl s0 L m0 P m1 s a v) ⟨m1, Host.addrOf (k + i)⟩
 
 /-- **One inlined put, either error tail** (`PutCode` `P`, its walks `PutCore`, its error tail
-`PutTail`, `Mem::grow`'s `PutGrowWalks`): as `PutCellOk`. (`put_cellG`; an op handler's copy,
-`PutLookWalksE`, uses it.) -/
+`PutTail`, `Mem::grow`'s `PutGrowWalks`): as `PutCellOk`, the error at `tE`. (`put_cellG`; an op
+handler's copy, `PutLookWalksE`, uses it.) -/
 def PutCellGOk : Prop :=
   ∀ k, Placed ExecuteMem.code k → ∀ c : Ctx, MemGrowSpec c.rt c.S → MemConflictSpec c.rt c.S →
     MemSpreadSpec c.rt c.S → ∀ (P : PutCode) (hl : Bool), PutCore P hl → PutTail P →
@@ -504,7 +589,8 @@ def PutCellGOk : Prop :=
     P.e8.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c1.lane.toNat →
     P.e16.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c2.lane.toNat →
     ∀ i, (i = P.iL ∧ a < s.mem.used) ∨ (i = P.iG ∧ s.mem.used ≤ a ∧ PutGrowWalks P hl) →
-    Eventually (step1 Host.exe) (PutPostAt c k hl s0 L m0 P P.eo m1 s a v) ⟨m1, Host.addrOf (k + i)⟩
+    Eventually (step1 Host.exe) (PutPostAt c k hl s0 L m0 P P.eo P.tE m1 s a v)
+      ⟨m1, Host.addrOf (k + i)⟩
 
 end
 
