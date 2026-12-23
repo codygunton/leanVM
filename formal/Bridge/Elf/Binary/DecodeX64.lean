@@ -187,6 +187,97 @@ def decodeModRM (w : Width) (rex : Rex) (bs : ByteArray) (off : Nat) : Except St
       | _ => readS32 bs pos
     return { regField := regFull, rm := .mem { base := some (.reg br), idx := none, disp := .int64 disp }, nextOff := pos2 }
 
+/-- A decoded VEX prefix (`0xC5` with one byte, `0xC4` with two): the ModRM extensions `r`, `x`, `b`,
+the opcode map (`1`: `0x0F`, `2`: `0x0F 0x38`, `3`: `0x0F 0x3A`), `W`, the register `vvvv` names
+(uncomplemented), `L` (256 bits) and `pp` (`0`: none, `1`: `0x66`, `2`: `0xF3`, `3`: `0xF2`). -/
+structure Vex where
+  r    : Bool
+  x    : Bool
+  b    : Bool
+  map  : Nat
+  w    : Bool
+  vvvv : Nat
+  l    : Bool
+  pp   : Nat
+
+/-- Parse a VEX prefix at `off`, returning it and the offset of its opcode byte. -/
+def parseVex (bs : ByteArray) (off : Nat) : Option (Vex × Nat) :=
+  match readU8 bs off, readU8 bs (off + 1), readU8 bs (off + 2) with
+  | some 0xC5, some b1, _ =>
+    let n := b1.toNat
+    some ({ r := (n &&& 0x80) == 0, x := false, b := false, map := 1, w := false,
+            vvvv := 15 - ((n >>> 3) &&& 15), l := (n &&& 4) != 0, pp := n &&& 3 }, off + 2)
+  | some 0xC4, some b1, some b2 =>
+    let n1 := b1.toNat
+    let n2 := b2.toNat
+    some ({ r := (n1 &&& 0x80) == 0, x := (n1 &&& 0x40) == 0, b := (n1 &&& 0x20) == 0,
+            map := n1 &&& 0x1F, w := (n2 &&& 0x80) != 0, vvvv := 15 - ((n2 >>> 3) &&& 15),
+            l := (n2 &&& 4) != 0, pp := n2 &&& 3 }, off + 3)
+  | _, _, _ => none
+
+/-- The ModRM operand of a VEX instruction: the `reg` field, the `r/m` field's register index
+(`.inl`) or memory address (`.inr`), and the offset after it. -/
+structure VexModRM where
+  reg     : Nat
+  rm      : Nat ⊕ AddrExpr
+  nextOff : Nat
+
+/-- Decode the ModRM byte (with SIB and displacement) of a VEX instruction at `off`. -/
+def decodeVexModRM (v : Vex) (bs : ByteArray) (off : Nat) : Except String VexModRM := do
+  let m ← decodeModRM .W64 { present := true, w := v.w, r := v.r, x := v.x, b := v.b } bs off
+  match m.rm with
+  | .mem a => pure { reg := m.regField, rm := .inr a, nextOff := m.nextOff }
+  | .reg _ =>
+    let some byte := readU8 bs off | throw s!"truncated ModRM byte at offset {off}"
+    pure { reg := m.regField, rm := .inl ((if v.b then 8 else 0) + (byte.toNat &&& 7)),
+           nextOff := m.nextOff }
+
+/-- A general-purpose register operand of a VEX instruction, of width `w`, by its index (`0..15`). -/
+def vexGpReg (w : Width) (n : Nat) : Except String (Reg w) :=
+  match decodeReg w true n with
+  | some r => pure r
+  | none => throw s!"invalid register index {n}"
+
+/-- The `r/m` operand of a VEX instruction as a general-purpose register or memory of width `w`. -/
+def vexGpRm (w : Width) (m : VexModRM) : Except String (RegOrMem w) :=
+  match m.rm with
+  | .inl n => return .reg (← vexGpReg w n)
+  | .inr a => pure (.mem a)
+
+/-- Decode a VEX-encoded BMI1 or BMI2 instruction (`andn`, `blsr`, `bzhi`, `shlx`, `shrx`, `mulx`,
+`pdep`, `rorx`) whose opcode byte is at `pos`, at `off`; `none` if `v` and the opcode name none of
+them. Each takes `L = 0`; `W` selects 64 bits. -/
+def decodeVexBmi (v : Vex) (bs : ByteArray) (off pos : Nat) : Except String (Option (Instr × Nat)) := do
+  let some opByte := readU8 bs pos | throw "truncated VEX opcode"
+  let op := opByte.toNat
+  let isBmi :=
+    (v.map == 2 && ((v.pp == 0 && (op == 0xF2 || op == 0xF3 || op == 0xF5)) ||
+      (op == 0xF7 && (v.pp == 1 || v.pp == 3)) || (v.pp == 3 && (op == 0xF6 || op == 0xF5)))) ||
+    (v.map == 3 && v.pp == 3 && op == 0xF0)
+  if !isBmi then return none
+  if v.l then throw "VEX.L = 1 in a BMI instruction"
+  let w : Width := if v.w then .W64 else .W32
+  let m ← decodeVexModRM v bs (pos + 1)
+  let rm ← vexGpRm w m
+  let d ← vexGpReg w m.reg
+  let s ← vexGpReg w v.vvvv
+  let done (o : Operation w) := some (Instr.regular .W64 w o, m.nextOff - off)
+  if v.map == 3 then
+    if v.vvvv != 0 then throw "VEX.vvvv in rorx"
+    let (imm, next) ← readImmU8 bs m.nextOff
+    return some (.regular .W64 w (.rorx d rm (.int64 imm)), next - off)
+  match v.pp, op with
+  | 0, 0xF2 => return done (.andn d s rm)
+  | 0, 0xF3 =>
+    if (m.reg &&& 7) != 1 then throw s!"unsupported VEX 0F38 F3 /{m.reg &&& 7}"
+    return done (.blsr s rm)
+  | 0, 0xF5 => return done (.bzhi d rm s)
+  | 1, 0xF7 => return done (.shlx d rm s)
+  | 3, 0xF7 => return done (.shrx d rm s)
+  | 3, 0xF6 => return done (.mulx d s rm)
+  | 3, 0xF5 => return done (.pdep d s rm)
+  | _, _ => throw s!"unsupported VEX BMI opcode {hexNat op}"
+
 /-- Decode an ALU operation selector (`0..7`: `add, or, adc, sbb, and, sub, xor, cmp`). -/
 def mkAluOp {w : Width} (sel : Nat) (dst : RegOrMem w) (src : Operand w) : Option (Operation w) :=
   match sel with
@@ -808,6 +899,14 @@ def x64InstrMatches (expected decoded : Instr) (pc nextPc : Nat)
         | .lzcnt d1 s1, .lzcnt d2 s2 => d1 == d2 && rmMatches pc nextPc lookupLabel allowExt s1 s2
         | .popcnt d1 s1, .popcnt d2 s2 => d1 == d2 && rmMatches pc nextPc lookupLabel allowExt s1 s2
         | .bsr d1 s1, .bsr d2 s2 => d1 == d2 && rmMatches pc nextPc lookupLabel allowExt s1 s2
+        | .andn d1 s1 t1, .andn d2 s2 t2 => d1 == d2 && s1 == s2 && rmMatches pc nextPc lookupLabel allowExt t1 t2
+        | .pdep d1 s1 t1, .pdep d2 s2 t2 => d1 == d2 && s1 == s2 && rmMatches pc nextPc lookupLabel allowExt t1 t2
+        | .mulx d1 s1 t1, .mulx d2 s2 t2 => d1 == d2 && s1 == s2 && rmMatches pc nextPc lookupLabel allowExt t1 t2
+        | .blsr d1 s1, .blsr d2 s2 => d1 == d2 && rmMatches pc nextPc lookupLabel allowExt s1 s2
+        | .bzhi d1 s1 t1, .bzhi d2 s2 t2 => d1 == d2 && rmMatches pc nextPc lookupLabel allowExt s1 s2 && t1 == t2
+        | .shlx d1 s1 t1, .shlx d2 s2 t2 => d1 == d2 && rmMatches pc nextPc lookupLabel allowExt s1 s2 && t1 == t2
+        | .shrx d1 s1 t1, .shrx d2 s2 t2 => d1 == d2 && rmMatches pc nextPc lookupLabel allowExt s1 s2 && t1 == t2
+        | .rorx d1 s1 i1, .rorx d2 s2 i2 => d1 == d2 && rmMatches pc nextPc lookupLabel allowExt s1 s2 && constMatches .W8 pc nextPc lookupLabel allowExt i1 i2
         | .imul1 s1, .imul1 s2 => rmMatches pc nextPc lookupLabel allowExt s1 s2
         | .imul od1 s1 t1, .imul od2 s2 t2 =>
           (match od1, od2 with
