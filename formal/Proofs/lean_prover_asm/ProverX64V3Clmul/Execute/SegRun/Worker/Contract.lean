@@ -376,7 +376,7 @@ runtime goes to `σ'`, memory changing only in what the walk writes (`WalkW`) an
 (`TableMem`, the table built in it), the runtime owning no byte it did not own but the blocks `bl`
 (those the walk frees) and unmapped ones, the direction flag clear; the objects hold a state (the
 walk's end if it returned) and own `bl'`, the live blocks `bl` swapped for `bl'`, the error's `eb`
-and the blocks of the table built `tn` (`bl'` and `eb` pairwise apart, `bl'` none empty), each new
+and the blocks of the table built `tn` (`bl'`, `eb` and `tn` pairwise apart, `bl'` none empty), each new
 one handed out; `TABLE` from its state `tb` at the entry to `tb'`, `tn` its new blocks, none empty
 (as the next segment's `SegWalkPre.table` asks);
 the result is `Ok(b)` (`-1`, then `b`) or an error owning `eb` (`ErrAt`); if it returned, the
@@ -392,7 +392,7 @@ def SegWalkPost [Kraken.Labels] {T : Type} [GPowTable T] [SharedGPowTable T] (K 
     m'.df = false ∧
     (∀ q, σ'.own q → σ.own q ∨ (m.dmem.get? q).isNone ∨ InRegions bl q) ∧
     ObjsAt K m'.dmem (reg m .rcx) (reg m .rdx) (reg m .r8) pgt ga n y bl' ∧
-    LiveSwap σ σ' bl (bl' ++ eb ++ tn) ∧ Disjoint (bl' ++ eb) ∧ (∀ b ∈ bl', 0 < b.2) ∧
+    LiveSwap σ σ' bl (bl' ++ eb ++ tn) ∧ Disjoint (bl' ++ eb ++ tn) ∧ (∀ b ∈ bl', 0 < b.2) ∧
     (∀ b ∈ bl' ++ eb ++ tn, b ∈ bl ∨ Handed S σ σ' (InRegions bl) m m' b.1 b.2) ∧
     (∀ tb, Hints.DlogTableAt σ m.dmem tb → Hints.DlogTableAt σ' m'.dmem tb' ∧
       Hints.TableStep tb tb' ∧ tn = Hints.tableNew tb tb' ∧
