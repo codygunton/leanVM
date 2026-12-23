@@ -290,7 +290,7 @@ theorem cell_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c
         writesWithin S1 [(0, 0, 8), (0, of + 8, of + 12)] = true ∧
         frameFree true [] [(0, 0, 8), (0, of + 8, of + 12)] = true) →
       run ExecuteMem.code jt cuts i1 (handlerS [] [] [] []) = some lv →
-      lv.all (errRetLeafAt oo) = true → Eventually (step1 Host.exe) R st1 := by
+      lv.all (exitLeafOk oo []) = true → Eventually (step1 Host.exe) R st1 := by
     intro st1 oo of i0 i1 S1 cuts lv hon1 hks1 hst1 hrsi hpc1 he hoo hof hap hfo hw1 hl1 hw2 hl2
     refine (oom_exitAt hpl hS hbaby hoo hof hap hfo hw1 hl1 hw2 hl2 hon1 hpc1 hrsi).mono ?_
     rintro st' (⟨hpc', hkl, s', eb, hon', hstep', herrAt, hfresh, -, -⟩ | hstop)

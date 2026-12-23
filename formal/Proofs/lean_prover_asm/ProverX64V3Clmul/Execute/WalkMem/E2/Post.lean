@@ -7,7 +7,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.StepTrans
 # `walk::<Mem>`'s hint handlers (x86-64): a fault's exit as `HintPost`
 
 `hintPost_of_fault`: a handler that reached the loop at `s2` by a step from its entry (the loop at
-`s`), then took a fault to the error exit (`BitsBase.FaultPost`), ends in `HintPost`'s error
+`s`), then took a fault to the error exit (`FaultPost`), ends in `HintPost`'s error
 branch when the model's `runHint` fails.
 -/
 
@@ -27,7 +27,7 @@ loop at `s2`, the Keccak steps and the rows handed kept, the locals too), then a
 theorem hintPost_of_fault (hon : On c s L m) (hon2 : On c s2 L m2) (hstep : Step c s s2 [] m m2)
     (hkl : KeepsLocals c true m m2) (hks : s2.ks = s.ks) (hes : s2.es = s.es) {f : Fault}
     (hrun : runHint s.mem s.r h sid = .error f) {st : MachineState}
-    (hP : BitsBase.FaultPost c k s2 L m2 st) : HintPost c k s L h sid m st := by
+    (hP : FaultPost c k s2 L m2 st) : HintPost c k s L h sid m st := by
   rcases hP with ⟨hpc, kl, s', eb, hon', hst', herr, hfr, hks', hes'⟩ | hstop
   · exact .inl ⟨hkl.trans kl, .inr ⟨hpc, s', eb, f, hon', Step.trans hon hon2 hstep hst', herr,
       hfr, hrun, hks'.trans hks, hes'.trans hes⟩⟩

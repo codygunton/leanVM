@@ -43,11 +43,21 @@ def usedCW (wide : Bool) : SBool :=
 def ptAW : Sym :=
   .bin .add .W64 (.load 2 8 8) (.bin .mul .W64 (.bin .shr .W64 (.reg .rax) (.lit 16)) (.lit 8))
 
+/-- At `Mem::get`'s test with R14 not the hint (`AllocFrames`): `hintS` without R14. -/
+def hintSN : SState := handlerS [40] [5] [(.rbp, .ptr 2 0)] []
+
+/-- `Mem::get`'s start: `hintS`, or `hintSN` when R14 is not the hint (`nh`). -/
+def getS (nh : Bool) : SState := cond nh hintSN hintS
+
+/-- R14 at a leaf of `Mem::get`'s walks: kept (`nh`), else the hint, region `r`. -/
+def r14S (nh : Bool) (r : Nat) : Sym := cond nh (.reg .r14) (.ptr r 0)
+
 /-- At the hit's start: region `5` the page's entry (the page `ptA`, or `ptAW` in 64 bits for
-`wide`), `6` the cell's 32 bytes, `7` the hint, all read-only; the registers `ex` also the `Mem`'s
-pointer. -/
-def sHitG (ex : List Reg64) (wide : Bool) : SState :=
-  handlerS [8, 32, 40] [5, 6, 7] ([(.r14, .ptr 7 0), (.rbp, .ptr 2 0)] ++ ex.map (·, .ptr 2 0)) []
+`wide`), `6` the cell's 32 bytes, `7` the hint, all read-only; R14 the hint unless `nh`; the
+registers `ex` also the `Mem`'s pointer. -/
+def sHitG (ex : List Reg64) (wide : Bool) (nh : Bool := false) : SState :=
+  handlerS [8, 32, 40] [5, 6, 7]
+    (cond nh [] [(.r14, .ptr 7 0)] ++ (.rbp, .ptr 2 0) :: ex.map (·, .ptr 2 0)) []
     [(cond wide ptAW (ptA .rax), 5, 0), (cellA 5 .rax, 6, 0)]
 
 /-- At the hit's start (`sHitG`), the page in 32 bits. -/
@@ -66,23 +76,26 @@ def hitRax : Sym := .ite nullC (.label zeroWordLabel) (cellA 5 .rax)
 `iHit` below), nothing written; from `iHit` the page bound's panic or the `cmove`'s cut `iCut`,
 RAX `hitRax`; from `iMiss` the cut, RAX `Cell::UNWRITTEN`. Every cut leaf keeps RBP, R14, RSP and
 the registers `kr`, and writes nothing. `wide`: the cell and its page in 64 bits (`cellR`,
-`ptAW`). -/
+`ptAW`). `nh`: R14 is not the hint (`getS`), the walks keep it. -/
 structure GetWalks (i0 iHit iMiss iCut : Nat) (ex : List Reg64 := []) (wide : Bool := false)
-    (kr : List Reg64 := []) : Prop where
-  w0 : ∃ S : SState, run ExecuteMem.code jt [iHit, iMiss] i0 hintS =
+    (kr : List Reg64 := []) (nh : Bool := false) : Prop where
+  w0 : ∃ S : SState, run ExecuteMem.code jt [iHit, iMiss] i0 (getS nh) =
       some [⟨[(usedCW wide, true)], S, .at iMiss⟩, ⟨[(usedCW wide, false)], S, .at iHit⟩] ∧
     S.mem = [] ∧ S.reg .rax = some (cellR wide) ∧
-    S.reg .rbp = some (.ptr 2 0) ∧ S.reg .r14 = some (.ptr 5 0) ∧ S.reg .rsp = some (.ptr 0 8) ∧
+    S.reg .rbp = some (.ptr 2 0) ∧ S.reg .r14 = some (r14S nh 5) ∧ S.reg .rsp = some (.ptr 0 8) ∧
     ex.all (fun x ↦ S.reg x == some (.ptr 2 0)) = true ∧ ∀ r ∈ kr, S.reg r = some (.reg r)
   hit : ∃ (cP cH : List (SBool × Bool)) (lP : Label) (SP SH : SState),
-    run ExecuteMem.code jt [iCut] iHit (sHitG ex wide) =
+    run ExecuteMem.code jt [iCut] iHit (sHitG ex wide nh) =
       some [⟨cP, SP, .call lP 8090⟩, ⟨cH, SH, .at iCut⟩] ∧
     stopEntries.contains lP = true ∧
     SH.mem = [] ∧ SH.reg .rax = some hitRax ∧ SH.reg .rbp = some (.ptr 2 0) ∧
-    SH.reg .r14 = some (.ptr 7 0) ∧ SH.reg .rsp = some (.ptr 0 8) ∧ ∀ r ∈ kr, SH.reg r = some (.reg r)
-  miss : ∃ SM : SState, run ExecuteMem.code jt [iCut] iMiss hintS = some [⟨[], SM, .at iCut⟩] ∧
+    SH.reg .r14 = some (r14S nh 7) ∧ SH.reg .rsp = some (.ptr 0 8) ∧
+    ∀ r ∈ kr, SH.reg r = some (.reg r)
+  miss : ∃ SM : SState, run ExecuteMem.code jt [iCut] iMiss (getS nh) =
+      some [⟨[], SM, .at iCut⟩] ∧
     SM.mem = [] ∧ SM.reg .rax = some (.label zeroWordLabel) ∧ SM.reg .rbp = some (.ptr 2 0) ∧
-    SM.reg .r14 = some (.ptr 5 0) ∧ SM.reg .rsp = some (.ptr 0 8) ∧ ∀ r ∈ kr, SM.reg r = some (.reg r)
+    SM.reg .r14 = some (r14S nh 5) ∧ SM.reg .rsp = some (.ptr 0 8) ∧
+    ∀ r ∈ kr, SM.reg r = some (.reg r)
 
 /-- **Past `Mem::get`**, from the entry `m`: at `iCut`, memory, RSP, the direction flag, RBP and
 R14 as at `m`; RAX the address of the word `v`'s 24 bytes, data memory that does not wrap, apart
@@ -153,12 +166,26 @@ theorem pageW_eval {a : Nat} (h : env.regs .rax = BitVec.ofNat 64 a) (ha : a < 2
 
 end
 
+omit [Host] in
+/-- **R14 at a leaf of `Mem::get`'s walks** (`r14S`) from `d`: as at `d`, given R14 the hint
+(region `r` at `a`) unless `nh`. -/
+theorem r14_leaf [Kraken.Labels] {nh : Bool} {d d' : MachineData} {ex : List Region}
+    {ro : List Nat} {ret : BitVec 64} {S : SState} {r sz : Nat} {a : BitVec 64}
+    (hm : Match (c.env d ex ro ret) S d') (hS : S.reg .r14 = some (r14S nh r))
+    (hb : (c.env d ex ro ret).regions[r]? = some (a, sz)) (h0 : nh = false → reg d .r14 = a) :
+    reg d' .r14 = reg d .r14 := by
+  refine (hm.regs .r14 _ hS).trans ?_
+  cases nh
+  · exact ((eval_ptr hb 0).trans (BitVec.add_zero _)).trans (h0 rfl).symm
+  · rfl
+
 /-- **`Mem::get` of the value's cell**: from `AtCellAt` below `MAX_CELLS` at `i0` (in `HintPre`),
 `GetWalks` take the machine to a stop or to `GotWord` of `Mem.word`, the registers `kr` as at
-the start. -/
+the start; R14 the hint unless `nh`. -/
 theorem get_wordG (hpl : Placed ExecuteMem.code k) {i0 iHit iMiss iCut iE : Nat}
-    {ex : List Reg64} {wide : Bool} {kr : List Reg64} (hw : GetWalks i0 iHit iMiss iCut ex wide kr)
-    (hon : On c s L m) (hr14m : reg m .r14 = hintAt hp i) (hrbpm : reg m .rbp = c.ma)
+    {ex : List Reg64} {wide : Bool} {kr : List Reg64} {nh : Bool}
+    (hw : GetWalks i0 iHit iMiss iCut ex wide kr nh)
+    (hon : On c s L m) (hr14m : nh = false → reg m .r14 = hintAt hp i) (hrbpm : reg m .rbp = c.ma)
     (hok : (Mapped m.dmem (hintAt hp i) 40 ∧ NoWrap (hintAt hp i) 40) ∧
       ∀ r ∈ c.fixedRegs, Apart (hintAt hp i) 40 r.1 r.2) {cell : Nat} {st0 : MachineState} (hA : AtCellAt k i0 iE m cell st0)
     (hpc : st0.pc = Host.addrOf (k + i0)) (hlt : cell < maxCells) :
@@ -184,16 +211,31 @@ theorem get_wordG (hpl : Placed ExecuteMem.code k) {i0 iHit iMiss iCut iE : Nat}
   have hwf0 : env0.WFRo := hon0.env_wf_ro (fun e he ↦ by
       rw [hintEx, List.mem_singleton] at he; subst he; exact hint_ok hd0)
     (fun j hj ↦ by simp [hintEx] at hj; subst hj; simp)
-  have hm0 : Match env0 hintS st0.data := by
-    refine hon0.handler_match (regs := [(.r14, .ptr 5 0), (.rbp, .ptr 2 0)]) (ws := []) (al := [])
-      (labs := []) (bd := []) (fun _ h ↦ absurd h List.not_mem_nil)
-      (fun _ h ↦ absurd h List.not_mem_nil) ?_ (fun _ h ↦ absurd h List.not_mem_nil)
-      (fun _ h ↦ absurd h List.not_mem_nil)
-    intro p hp'
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hp'
-    rcases hp' with rfl | rfl
-    · exact hr140.trans (hr14m.trans ((eval_ptr hb05 0).trans (BitVec.add_zero _)).symm)
-    · exact hrbp0.trans (hrbpm.trans hb2.symm)
+  -- `getS nh` at a machine of RBP the `Mem` and (unless `nh`) R14 the hint, region `5`.
+  have hmS : ∀ {d : MachineData}, On c s L d → reg d .rbp = c.ma →
+      (nh = false → reg d .r14 = hintAt hp i) →
+      Match (c.env d (hintEx hp i) [5] 0) (getS nh) d := by
+    intro d hond hbp h14
+    have hb5 : (c.env d (hintEx hp i) [5] 0).regions[5]? = some (hintAt hp i, 40) := rfl
+    cases nh
+    · refine hond.handler_match (regs := [(.r14, .ptr 5 0), (.rbp, .ptr 2 0)]) (ws := [])
+        (al := []) (labs := []) (bd := []) (fun _ h ↦ absurd h List.not_mem_nil)
+        (fun _ h ↦ absurd h List.not_mem_nil) ?_ (fun _ h ↦ absurd h List.not_mem_nil)
+        (fun _ h ↦ absurd h List.not_mem_nil)
+      intro p hp'
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hp'
+      rcases hp' with rfl | rfl
+      · exact (h14 rfl).trans ((eval_ptr hb5 0).trans (BitVec.add_zero _)).symm
+      · exact hbp.trans hb2.symm
+    · refine hond.handler_match (regs := [(.rbp, .ptr 2 0)]) (ws := []) (al := []) (labs := [])
+        (bd := []) (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil) ?_
+        (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil)
+      intro p hp'
+      rw [List.mem_singleton] at hp'
+      subst hp'
+      exact hbp.trans hb2.symm
+  have hm0 : Match env0 (getS nh) st0.data :=
+    hmS hon0 (hrbp0.trans hrbpm) fun h ↦ hr140.trans (hr14m h)
   have hused : env0.load 2 736 8 = BitVec.ofNat 64 s.mem.used :=
     E3.mem_load (o := 736) (by rw [hd0]; exact Hh.mem.mem.used)
   have hu := usedCW_eval (wide := wide) (env := env0) hused hul hrax0 hcl
@@ -206,8 +248,8 @@ theorem get_wordG (hpl : Placed ExecuteMem.code k) {i0 iHit iMiss iCut iE : Nat}
     have hdf1m : st1.data.df = m.df := hdf1.trans hdf0
     have hrax : reg st1.data .rax = BitVec.ofNat 64 cell :=
       (hm1.regs .rax _ hrax0').trans (cellR_eval hrax0 hcl)
-    have hr14 : reg st1.data .r14 = hintAt hp i :=
-      (hm1.regs .r14 _ hr140').trans ((eval_ptr hb05 0).trans (BitVec.add_zero _))
+    have hr14 : reg st1.data .r14 = reg m .r14 :=
+      (r14_leaf hm1 hr140' hb05 fun h ↦ hr140.trans (hr14m h)).trans hr140
     have hrbp : reg st1.data .rbp = c.ma := (hm1.regs .rbp _ hrbp0').trans hb2
     have hc1' : (usedCW wide).eval env0 = _ := hc1
     rw [hu] at hc1'
@@ -220,16 +262,8 @@ theorem get_wordG (hpl : Placed ExecuteMem.code k) {i0 iHit iMiss iCut iE : Nat}
     have hwf1 : env1.WFRo := hon1.env_wf_ro (fun e he ↦ by
         rw [hintEx, List.mem_singleton] at he; subst he; exact hint_ok hd1m)
       (fun j hj ↦ by simp [hintEx] at hj; subst hj; simp)
-    have hm1' : Match env1 hintS st1.data := by
-      refine hon1.handler_match (regs := [(.r14, .ptr 5 0), (.rbp, .ptr 2 0)]) (ws := [])
-        (al := []) (labs := []) (bd := []) (fun _ h ↦ absurd h List.not_mem_nil)
-        (fun _ h ↦ absurd h List.not_mem_nil) ?_ (fun _ h ↦ absurd h List.not_mem_nil)
-        (fun _ h ↦ absurd h List.not_mem_nil)
-      intro p hp'
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hp'
-      rcases hp' with rfl | rfl
-      · exact hr14.trans ((eval_ptr hb15 0).trans (BitVec.add_zero _)).symm
-      · exact hrbp.trans hb2.symm
+    have hm1' : Match env1 (getS nh) st1.data :=
+      hmS hon1 hrbp fun h ↦ hr14.trans (hr14m h)
     refine walk_then hpl hwM hwf1 ⟨trivial, trivial⟩ hpc1 hm1'
       ⟨fun st2 ⟨hm2, _, hpc2⟩ ↦ .done _ (.inr ⟨?_, fun r hr ↦ (hm2.regs r _ (hkrM r hr)).trans
         (hk1 r hr)⟩), trivial⟩
@@ -238,8 +272,7 @@ theorem get_wordG (hpl : Placed ExecuteMem.code k) {i0 iHit iMiss iCut iE : Nat}
     have hro := hon1.roData_ok zeroWord_mem_roData
     refine ⟨hpc2, hd2.trans hd1m, hr2.trans hr1m, hdf2.trans hdf1m,
       ((hm2.regs .rbp _ hrbpM).trans hb2).trans hrbpm.symm,
-      ((hm2.regs .r14 _ hr14M).trans ((eval_ptr hb15 0).trans (BitVec.add_zero _))).trans
-        hr14m.symm, ?_, ?_⟩
+      (r14_leaf hm2 hr14M hb15 fun h ↦ hr14.trans (hr14m h)).trans hr14, ?_, ?_⟩
     · rw [hrax2]
       refine wordE_of_lanes fun j hj ↦ ?_
       have := Hh.wconsts.2.2.2.2.2.2 j hj
@@ -274,23 +307,28 @@ theorem get_wordG (hpl : Placed ExecuteMem.code k) {i0 iHit iMiss iCut iE : Nat}
     have hcellA : (cellA 5 .rax).eval env2 = cellAddr s.hm.pg cell :=
       E3.cell_eval hpgp (E3.low16_eval hrax2) (Nat.mod_lt _ (by decide))
     have hz : ∀ b : BitVec 64, b + BitVec.ofInt 64 0 = b := fun b ↦ BitVec.add_zero b
-    have hregs : ∀ p ∈ [(Reg64.r14, Sym.ptr 7 0), (.rbp, .ptr 2 0)] ++ ex.map (·, .ptr 2 0),
-        st1.data.regs.get64 p.1 = p.2.eval env2 := by
+    have hregs : ∀ p ∈ cond nh [] [(Reg64.r14, Sym.ptr 7 0)] ++ (.rbp, .ptr 2 0) ::
+        ex.map (·, .ptr 2 0), st1.data.regs.get64 p.1 = p.2.eval env2 := by
       intro p hp'
       rcases List.mem_append.mp hp' with hp' | hp'
-      · simp only [List.mem_cons, List.not_mem_nil, or_false] at hp'
-        rcases hp' with rfl | rfl
-        · exact hr14.trans ((eval_ptr hb27 0).trans (BitVec.add_zero _)).symm
-        · exact hrbp.trans hb2.symm
+      · cases nh
+        · rw [show cond false [] [(Reg64.r14, Sym.ptr 7 0)] = [(.r14, .ptr 7 0)] from rfl,
+            List.mem_singleton] at hp'
+          subst hp'
+          exact (hr14.trans (hr14m rfl)).trans ((eval_ptr hb27 0).trans (BitVec.add_zero _)).symm
+        · exact absurd hp' List.not_mem_nil
+      rcases List.mem_cons.mp hp' with rfl | hp'
+      · exact hrbp.trans hb2.symm
       · obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hp'
         have := List.all_eq_true.mp hex0 x hx
         rw [beq_iff_eq] at this
         exact (hm1.regs x _ this).trans (hb2.trans hb2.symm)
     have hcellA' : (cellA 5 .rax).eval env2 = env2.base 6 + BitVec.ofInt 64 0 := by
       rw [Env.base_eq hb26, hz]; exact hcellA
-    have hm2 : Match env2 (sHitG ex wide) st1.data := by
+    have hm2 : Match env2 (sHitG ex wide nh) st1.data := by
       cases wide
-      · refine hon1.handler_match (regs := [(.r14, .ptr 7 0), (.rbp, .ptr 2 0)] ++ ex.map (·, .ptr 2 0))
+      · refine hon1.handler_match
+          (regs := cond nh [] [(.r14, .ptr 7 0)] ++ (.rbp, .ptr 2 0) :: ex.map (·, .ptr 2 0))
           (ws := []) (al := [(ptA .rax, 5, 0), (cellA 5 .rax, 6, 0)]) (labs := []) (bd := [])
           (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil) hregs
           (fun _ h ↦ absurd h List.not_mem_nil) ?_
@@ -301,7 +339,8 @@ theorem get_wordG (hpl : Placed ExecuteMem.code k) {i0 iHit iMiss iCut iE : Nat}
           rw [Env.base_eq hb25, hz]
           exact E3.entry_eval hptr (E3.pageS_eval hrax2 hcl)
         · exact hcellA'
-      · refine hon1.handler_match (regs := [(.r14, .ptr 7 0), (.rbp, .ptr 2 0)] ++ ex.map (·, .ptr 2 0))
+      · refine hon1.handler_match
+          (regs := cond nh [] [(.r14, .ptr 7 0)] ++ (.rbp, .ptr 2 0) :: ex.map (·, .ptr 2 0))
           (ws := []) (al := [(ptAW, 5, 0), (cellA 5 .rax, 6, 0)]) (labs := []) (bd := [])
           (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil) hregs
           (fun _ h ↦ absurd h List.not_mem_nil) ?_
@@ -325,8 +364,7 @@ theorem get_wordG (hpl : Placed ExecuteMem.code k) {i0 iHit iMiss iCut iE : Nat}
       rw [hnull]; exact hcellA
     refine ⟨hpc2, hd2.trans hd1m, hr2.trans hr1m, hdf2.trans hdf1m,
       ((hm3.regs .rbp _ hrbpH).trans hb2).trans hrbpm.symm,
-      ((hm3.regs .r14 _ hr14H).trans ((eval_ptr hb27 0).trans (BitVec.add_zero _))).trans
-        hr14m.symm, ?_, ?_⟩
+      (r14_leaf hm3 hr14H hb27 fun h ↦ hr14.trans (hr14m h)).trans hr14, ?_, ?_⟩
     · rw [hrax3]; exact ⟨hcell.c0, hcell.c1, hcell.c2⟩
     · obtain ⟨⟨hmap, hnw⟩, hap⟩ := hcx _ (List.mem_cons_of_mem _ List.mem_cons_self)
       dsimp only at hmap hnw hap
@@ -336,13 +374,14 @@ theorem get_wordG (hpl : Placed ExecuteMem.code k) {i0 iHit iMiss iCut iE : Nat}
 
 /-- **`Mem::get` of the value's cell** (`get_wordG`, in `HintPre`). -/
 theorem get_wordK (hpl : Placed ExecuteMem.code k) {i0 iHit iMiss iCut iE : Nat}
-    {ex : List Reg64} {wide : Bool} {kr : List Reg64} (hw : GetWalks i0 iHit iMiss iCut ex wide kr)
+    {ex : List Reg64} {wide : Bool} {kr : List Reg64} {nh : Bool}
+    (hw : GetWalks i0 iHit iMiss iCut ex wide kr nh)
     (H : HintPre c s L i n hp sp h sid m) {cell : Nat} {st0 : MachineState}
     (hA : AtCellAt k i0 iE m cell st0) (hpc : st0.pc = Host.addrOf (k + i0))
     (hlt : cell < maxCells) :
     Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨ (GotWord c k iCut m (s.mem.word cell) st ∧
       ∀ r ∈ kr, reg st.data r = reg st0.data r)) st0 :=
-  get_wordG hpl hw H.on H.r14 H.rbp H.hint_ok hA hpc hlt
+  get_wordG hpl hw H.on (fun _ ↦ H.r14) H.rbp H.hint_ok hA hpc hlt
 
 /-- **`Mem::get` of a cell** (`get_wordG`, no register kept). -/
 theorem get_word' (hpl : Placed ExecuteMem.code k) {i0 iHit iMiss iCut iE : Nat}
@@ -354,7 +393,7 @@ theorem get_word' (hpl : Placed ExecuteMem.code k) {i0 iHit iMiss iCut iE : Nat}
     (hlt : cell < maxCells) :
     Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨ GotWord c k iCut m (s.mem.word cell) st)
       st0 :=
-  (get_wordG hpl hw hon hr14m hrbpm hok hA hpc hlt).mono fun _ h ↦ h.imp_right And.left
+  (get_wordG hpl hw hon (fun _ ↦ hr14m) hrbpm hok hA hpc hlt).mono fun _ h ↦ h.imp_right And.left
 
 /-- **`Mem::get` of the value's cell** (`get_word'`, in `HintPre`). -/
 theorem get_word (hpl : Placed ExecuteMem.code k) {i0 iHit iMiss iCut iE : Nat}
@@ -366,6 +405,7 @@ theorem get_word (hpl : Placed ExecuteMem.code k) {i0 iHit iMiss iCut iE : Nat}
       st0 :=
   get_word' hpl hw H.on H.r14 H.rbp H.hint_ok hA hpc hlt
 
+#guard_axioms r14_leaf
 #guard_axioms get_wordG
 #guard_axioms get_wordK
 #guard_axioms get_word'

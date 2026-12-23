@@ -113,6 +113,65 @@ theorem keccakReads_append (m : Mem T) :
         cases h2 : keccakReads p.2 l₂ <;>
           simp [bind, Except.bind, pure, Except.pure, h2]
 
+/-- **The cells `cs` read in turn**, without `keccakReads`' test: each read's word and count before
+it, and the `Mem` after the last. -/
+def readsAll (m : Mem T) : List Nat → List (E × Nat) × Mem T
+  | [] => ([], m)
+  | c :: cs =>
+    (((m.read c).1, (m.read c).2.1) :: (readsAll (m.read c).2.2 cs).1, (readsAll (m.read c).2.2 cs).2)
+
+theorem readsAll_length (m : Mem T) : ∀ l, (readsAll m l).1.length = l.length
+  | [] => rfl
+  | c :: l => by
+    show ((readsAll (m.read c).2.2 l).1).length + 1 = l.length + 1
+    rw [readsAll_length]
+
+/-- **`readsAll` of `l₁ ++ l₂`**: those of `l₁`, then those of `l₂` from the `Mem` after. -/
+theorem readsAll_append (m : Mem T) : ∀ (l₁ l₂ : List Nat), readsAll m (l₁ ++ l₂) =
+    ((readsAll m l₁).1 ++ (readsAll (readsAll m l₁).2 l₂).1, (readsAll (readsAll m l₁).2 l₂).2)
+  | [], _ => rfl
+  | c :: l₁, l₂ => by
+    show (_ :: (readsAll (m.read c).2.2 (l₁ ++ l₂)).1, (readsAll (m.read c).2.2 (l₁ ++ l₂)).2) = _
+    rw [readsAll_append (m.read c).2.2 l₁ l₂]
+    rfl
+
+/-- **One more read**: the first `j + 1` cells of `l` read are the first `j`, then `l[j]`. -/
+theorem readsAll_take_succ (m : Mem T) (l : List Nat) {j : Nat} (hj : j < l.length) :
+    readsAll m (l.take (j + 1)) =
+      ((readsAll m (l.take j)).1 ++ [(((readsAll m (l.take j)).2.read l[j]).1,
+        ((readsAll m (l.take j)).2.read l[j]).2.1)], ((readsAll m (l.take j)).2.read l[j]).2.2) := by
+  rw [List.take_add_one, List.getElem?_eq_getElem hj, Option.toList_some, readsAll_append]
+  rfl
+
+/-- **The reads pass** where no word read has a top limb: the words' low limbs and `readsAll`'s
+`Mem`. -/
+theorem keccakReads_all (m : Mem T) : ∀ l, (∀ p ∈ (readsAll m l).1, p.1.c2 = 0) →
+    keccakReads m l = .ok ((readsAll m l).1.map (fun p ↦ (p.1.c0, p.1.c1)), (readsAll m l).2)
+  | [], _ => rfl
+  | c :: l, h => by
+    have h' : ∀ p ∈ ((m.read c).1, (m.read c).2.1) :: (readsAll (m.read c).2.2 l).1, p.1.c2 = 0 := h
+    rw [keccakReads_cons]
+    split
+    · exact absurd (h' _ List.mem_cons_self) (by assumption)
+    · rw [keccakReads_all (m.read c).2.2 l fun p hp ↦ h' p (List.mem_cons_of_mem _ hp)]
+      rfl
+
+/-- **The reads fail** at a read `j` whose word has a top limb, those before passing. -/
+theorem keccakReads_err (m : Mem T) (l : List Nat) {j : Nat} (hj : j < l.length)
+    (h : ∀ p ∈ (readsAll m (l.take j)).1, p.1.c2 = 0)
+    (hc : ((readsAll m (l.take j)).2.read l[j]).1.c2 ≠ 0) :
+    keccakReads m l = .error .keccakInput := by
+  have hl : l = l.take j ++ l[j] :: l.drop (j + 1) := by simp
+  conv_lhs => rw [hl]
+  rw [keccakReads_append, keccakReads_all m _ h]
+  show (do
+      let (w₂, m₂) ← keccakReads (readsAll m (l.take j)).2 (l[j] :: l.drop (j + 1))
+      pure (_ ++ w₂, m₂)) = _
+  rw [keccakReads_cons]
+  split
+  · rfl
+  · contradiction
+
 /-! ## The op -/
 
 /-- **A cell past `MAX_CELLS`**: read `c0`'s cell fails, those before do not: `OutOfMemory`. -/
@@ -127,6 +186,18 @@ theorem runOp_keccak_cell_error [GPowTable T] (plan : Plan) (ks : Array KeccakSt
   simp only [keccakCellAt] at h
   simp only [runOp, h]
   rfl
+
+/-- **The reads failing**: every cell in range (`g`), the reads of them fail with `e`. -/
+theorem runOp_keccak_reads_error [GPowTable T] (plan : Plan) (ks : Array KeccakState) (x : Mem T)
+    (r : Run) (mo : Vector Nat 4) (tail b8 cap out : Nat) (xs : Vector Nat 2) (flags : KeccakFlags)
+    (g : Nat → Nat)
+    (hok : ∀ c < 17, keccakCellAt (keccakOffsets mo tail b8 cap out xs) r.fp c = .ok (g c))
+    {e : Fault} (he : keccakReads x ((List.range 17).map g) = .error e) :
+    runOp plan ks x r (.keccak mo tail b8 cap out xs flags) = .error e := by
+  have h := mapM_range_ok (fun c ↦ keccakCellAt (keccakOffsets mo tail b8 cap out xs) r.fp c) g
+    17 hok
+  simp only [keccakCellAt, bind, Except.bind] at h
+  simp only [runOp, bind, Except.bind, h, he]
 
 end
 
