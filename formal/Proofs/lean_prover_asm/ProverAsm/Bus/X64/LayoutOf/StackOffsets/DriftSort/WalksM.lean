@@ -204,6 +204,20 @@ theorem wPs_push : PushW wPs.S0 = true ∧ PushW wPs.S1 = true ∧ PushW wPs.S2 
     PushW wPs.S3 = true ∧ PushW wPs.S4 = true := by
   decide +kernel
 
+/-- `ilog2 (len | 1) xor 63`, as the code computes it. -/
+def lz63S : Sym := .bin .xor .W32 (bsrS (.bin .or .W64 (.var 4) (.lit 1)) (.reg .r8)) (.lit 63)
+
+/-- The final `quicksort`'s limit, `2 ilog2 (len | 1)`, as the code computes it. -/
+def limS : Sym := .bin .xor .W32 (.bin .add .W32 lz63S lz63S) (.lit 126)
+
+/-- The final `quicksort`'s call: the closure `e` (R9 at the entry) in the frame's word 8, the stack
+argument; RSP the frame's base; the limit; `v`, its length, the scratch, its length, no ancestor. -/
+theorem wPs_call : (∀ t < 8, findWrite 0 (8 + t) wPs.S4.mem = some (.var 9, t)) ∧
+    wPs.S4.reg .rsp = some (.ptr 0 0) ∧ wPs.S4.reg .r8 = some limS ∧ wPs.S4.reg .rdi = some (.var 5) ∧
+    wPs.S4.reg .rsi = some (.var 4) ∧ wPs.S4.reg .rdx = some (.var 3) ∧ wPs.S4.reg .rcx = some (.var 2) ∧
+    wPs.S4.reg .r9 = some (.lit 0) := by
+  decide +kernel
+
 end
 
 end ProverAsm.Bus.X64.LayoutOf.StackOffsets.DriftSort
