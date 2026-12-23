@@ -135,11 +135,11 @@ abbrev lenHS : Sym := .un (.zext .W16) .W32 (sideS (.load 6 0 2) (.load 7 0 2))
 abbrev j3S : Sym := .bin .add .W64 (.var 132) (.bin .mul .W64 (.var 132) (.lit 2))
 
 /-- The key's slot in the half. -/
-abbrev slotS : Sym := .bin .add .W64 (.lit 8) (.bin .add .W64 (sideS (.var 100) (.var 130)) (.bin .mul .W64 j3S (.lit 8)))
+abbrev slotPS : Sym := .bin .add .W64 (.lit 8) (.bin .add .W64 (sideS (.var 100) (.var 130)) (.bin .mul .W64 j3S (.lit 8)))
 
 /-- The ghosts `un6 → ui3` sets. -/
 abbrev σUi3 : List (Nat × Sym) :=
-  [(151, slotS), (153, j3S), (152, sideS (.var 100) (.var 130)), (158, lenHS), (157, .bin .sub .W64 lenHS (.var 132)),
+  [(151, slotPS), (153, j3S), (152, sideS (.var 100) (.var 130)), (158, lenHS), (157, .bin .sub .W64 lenHS (.var 132)),
     (150, .bin .add .W64 (.var 132) (.lit 1)), (159, .var 143), (160, .var 144), (161, .var 145)]
 
 /-- `8 (L - j)` as the code computes it. -/
@@ -147,7 +147,7 @@ abbrev e8S : Sym := .bin .shl .W32 (.bin .sub .W32 lenHS (.var 132)) (.lit 3)
 
 /-- The ghosts `un6 → ui0` sets. -/
 abbrev σUi0 : List (Nat × Sym) :=
-  [(150, .bin .add .W64 (.var 132) (.lit 1)), (159, .var 143), (160, .var 144), (161, .var 145), (151, slotS),
+  [(150, .bin .add .W64 (.var 132) (.lit 1)), (159, .var 143), (160, .var 144), (161, .var 145), (151, slotPS),
     (152, sideS (.var 100) (.var 130)), (153, j3S),
     (154, .bin .add .W64 (.bin .mul .W64 (.bin .add .W64 (.var 132) (.lit 1)) (.lit 8))
       (.bin .mul .W64 (.bin .mul .W64 (.bin .add .W64 (.var 132) (.lit 1)) (.lit 8)) (.lit 2))),
@@ -591,7 +591,7 @@ theorem un6_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec Sr) (hSr : S
       exact ⟨hk1 _ this.1, this.2.2⟩
     have hrsp := rsp_leaf hA hc hm (by decide +kernel)
     have hk01 : Kept m0.dmem st1.data.dmem := hk0.trans hk1
-    have hslot : slotS.eval env = off H.addr (8 + 24 * j) := by
+    have hslot : slotPS.eval env = off H.addr (8 + 24 * j) := by
       show BinOp.apply .add .W64 (BitVec.ofNat 64 8) (BinOp.apply .add .W64 ((sideS (.var 100) (.var 130)).eval env)
         (BinOp.apply .mul .W64 (j3S.eval env) (BitVec.ofNat 64 8))) = _
       rw [show j3S.eval env = BitVec.ofNat 64 (3 * j) from h153, slot_at, v152]
@@ -608,7 +608,7 @@ theorem un6_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec Sr) (hSr : S
         rw [hHa]; split <;> rfl
       rw [e8, slot_next]
     have hrsi : reg st1.data .rsi = off H.addr (8 + 24 * j) := by
-      rw [show reg st1.data .rsi = _ from hm.regs .rsi slotS (by decide +kernel)]; exact hslot
+      rw [show reg st1.data .rsi = _ from hm.regs .rsi slotPS (by decide +kernel)]; exact hslot
     have hrdx : (reg st1.data .rdx).toNat = 24 * (L - j) := by
       rw [show reg st1.data .rdx = _ from hm.regs .rdx (.bin .add .W64 e8S (.bin .mul .W64 e8S (.lit 2)))
         (by decide +kernel)]
