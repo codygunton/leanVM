@@ -55,7 +55,7 @@ theorem apart_mid {A B C : List (BitVec 64 × Nat)} (h : (A ++ B ++ C).Pairwise 
 `filled`'s next block (`nextOf`), its terms' buffer in RBX (31), their capacity (ghost `pc`) and count (`pn`), its
 fields (`DeltaF`, the last limb `pl`); `filled`'s length `j + 1` (`pk`). -/
 def DeltaP (L : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) (w i : Nat)
-    (Ln : List (BitVec 64 × Nat)) (ns : List Nat) (p : BitVec 64) (ks : List (Nat × Nat)) (cap : Nat)
+    (Ln : List (BitVec 64 × Nat)) (ns : List (List LeafBlock)) (p : BitVec 64) (ks : List (Nat × Nat)) (cap : Nat)
     (xs : List Nat) (bs : List LeafBlock) (tq : Nat → BitVec 64) (Lf1 Ld Lf2 L1 : List (BitVec 64 × Nat)) (j : Nat)
     (pc pn pl pk : Nat) : Prop :=
   L = Lf1 ++ Ld ++ Lf2 ++ L1 ∧ WinC L1 (Lf1 ++ Lf2) g d w i Ln ns p ks cap xs bs tq j ∧
@@ -69,7 +69,7 @@ def deltaPG (pc pn pl pk : Nat) : List Nat :=
 
 /-- `DeltaP` where its blocks' bytes are kept, the ghosts it reads as they were. -/
 theorem DeltaP.keep {L : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64} {d d' : MachineData} {w i : Nat}
-    {Ln : List (BitVec 64 × Nat)} {ns : List Nat} {p : BitVec 64} {ks : List (Nat × Nat)} {cap : Nat}
+    {Ln : List (BitVec 64 × Nat)} {ns : List (List LeafBlock)} {p : BitVec 64} {ks : List (Nat × Nat)} {cap : Nat}
     {xs : List Nat} {bs : List LeafBlock} {tq : Nat → BitVec 64} {Lf1 Ld Lf2 L1 : List (BitVec 64 × Nat)} {j : Nat}
     {pc pn pl pk : Nat} (h : DeltaP L g d w i Ln ns p ks cap xs bs tq Lf1 Ld Lf2 L1 j pc pn pl pk)
     (hg : ∀ q ∈ deltaPG pc pn pl pk, g' q = g q) (hnw : ∀ x ∈ L, NoWrap x.1 x.2)
@@ -261,7 +261,7 @@ variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp c
 /-- **The pair's words** at 2169: `group[j + 1]`'s terms' count (region 7), its fields (region 8) and the delta's
 constant's limbs, `group[j + 1]`'s XOR `group[j]`'s (regions 8 and 9). -/
 theorem pair_loads {g : Nat → BitVec 64} {d : MachineData} {L1 Lf : List (BitVec 64 × Nat)} {w i : Nat}
-    {Ln : List (BitVec 64 × Nat)} {ns : List Nat} {p : BitVec 64} {ks : List (Nat × Nat)} {cap : Nat}
+    {Ln : List (BitVec 64 × Nat)} {ns : List (List LeafBlock)} {p : BitVec 64} {ks : List (Nat × Nat)} {cap : Nat}
     {xs : List Nat} {bs : List LeafBlock} {tq : Nat → BitVec 64} {j : Nat}
     (hW : WinC L1 Lf g d w i Ln ns p ks cap xs bs tq j) (h121 : g 121 = BitVec.ofNat 64 (xs.getD (j + 1) 0))
     (h122 : g 122 = g 121) :

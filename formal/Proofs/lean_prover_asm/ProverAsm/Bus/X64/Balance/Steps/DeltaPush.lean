@@ -45,7 +45,7 @@ theorem next_end {tp : BitVec 64} {n t : Nat} (hnw : NoWrap tp (48 * n)) (htp : 
 
 /-- The loop's context, term `t + 1` next. -/
 theorem DeltaC.next {L1 Lf : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData} {w i : Nat}
-    {Ln : List (BitVec 64 × Nat)} {ns : List Nat} {p : BitVec 64} {ks : List (Nat × Nat)} {cap : Nat}
+    {Ln : List (BitVec 64 × Nat)} {ns : List (List LeafBlock)} {p : BitVec 64} {ks : List (Nat × Nat)} {cap : Nat}
     {xs : List Nat} {bs : List LeafBlock} {tq : Nat → BitVec 64} {j t : Nat}
     (h : DeltaC L1 Lf g d w i Ln ns p ks cap xs bs tq j t) (ht : t + 1 < (bs.getD (j + 1) default).terms.size) :
     DeltaC L1 Lf g d w i Ln ns p ks cap xs bs tq j (t + 1) :=
@@ -53,7 +53,7 @@ theorem DeltaC.next {L1 Lf : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d
 
 /-- Group `j + 1`'s terms do not wrap. -/
 theorem DeltaC.nowrap {L1 Lf : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData} {w i : Nat}
-    {Ln : List (BitVec 64 × Nat)} {ns : List Nat} {p : BitVec 64} {ks : List (Nat × Nat)} {cap : Nat}
+    {Ln : List (BitVec 64 × Nat)} {ns : List (List LeafBlock)} {p : BitVec 64} {ks : List (Nat × Nat)} {cap : Nat}
     {xs : List Nat} {bs : List LeafBlock} {tq : Nat → BitVec 64} {j t : Nat}
     (h : DeltaC L1 Lf g d w i Ln ns p ks cap xs bs tq j t) :
     NoWrap (tq (j + 1)) (48 * (bs.getD (j + 1) default).terms.size) ∧ tq (j + 1) ≠ 0 := by

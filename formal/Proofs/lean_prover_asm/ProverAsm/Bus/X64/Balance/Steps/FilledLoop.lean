@@ -24,7 +24,7 @@ open ProverAsm.Bus.X64.LayoutOf.DyingNext (add_eq cmp_ult)
 
 /-- `n - j` read from the group's length: below `2^64`. -/
 theorem left_lt {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData} {w i : Nat}
-    {Ln : List (BitVec 64 × Nat)} {ns : List Nat} {p : BitVec 64} {ks : List (Nat × Nat)} {cap : Nat}
+    {Ln : List (BitVec 64 × Nat)} {ns : List (List LeafBlock)} {p : BitVec 64} {ks : List (Nat × Nat)} {cap : Nat}
     {xs : List Nat} {bs : List LeafBlock} {tq : Nat → BitVec 64} (hG : GS' L g d w i Ln ns p ks cap xs bs tq)
     (j : Nat) : bs.length - j < 2 ^ 64 := by
   obtain ⟨⟨-, -, -, -, hle, h63, -⟩, hb⟩ := hG

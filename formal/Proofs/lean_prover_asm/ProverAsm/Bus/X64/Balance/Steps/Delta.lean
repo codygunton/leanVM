@@ -223,7 +223,7 @@ theorem term_of_words {d : DataMem} {a tag f8 f16 : BitVec 64} {s : Source} {c :
 the model's group's first `j + 1` blocks in the blocks `Lf`, `j + 1` at `2104(%rsp)` (1262); `n - j` at `608(%rsp)`
 (1076); `group[j]`'s address at `240(%rsp)` (1029). -/
 def WinC (L1 Lf : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) (w i : Nat)
-    (Ln : List (BitVec 64 × Nat)) (ns : List Nat) (p : BitVec 64) (ks : List (Nat × Nat)) (cap : Nat)
+    (Ln : List (BitVec 64 × Nat)) (ns : List (List LeafBlock)) (p : BitVec 64) (ks : List (Nat × Nat)) (cap : Nat)
     (xs : List Nat) (bs : List LeafBlock) (tq : Nat → BitVec 64) (j : Nat) : Prop :=
   GS' L1 g d w i Ln ns p ks cap xs bs tq ∧ g 1012 = BitVec.ofNat 64 cap ∧
     FilledIn Lf d.dmem (g 1261) (g 1260).toNat ((filledOf bs).take (j + 1)) ∧ g 1262 = BitVec.ofNat 64 (j + 1) ∧
@@ -234,7 +234,7 @@ def winCG : List Nat := gsG' ++ [1012, 1029, 1076, 1260, 1261, 1262]
 
 /-- `WinC` where its blocks' bytes are kept, the ghosts it reads as they were. -/
 theorem WinC.keep {L1 Lf : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64} {d d' : MachineData} {w i : Nat}
-    {Ln : List (BitVec 64 × Nat)} {ns : List Nat} {p : BitVec 64} {ks : List (Nat × Nat)} {cap : Nat}
+    {Ln : List (BitVec 64 × Nat)} {ns : List (List LeafBlock)} {p : BitVec 64} {ks : List (Nat × Nat)} {cap : Nat}
     {xs : List Nat} {bs : List LeafBlock} {tq : Nat → BitVec 64} {j : Nat}
     (h : WinC L1 Lf g d w i Ln ns p ks cap xs bs tq j) (hg : ∀ q ∈ winCG, g' q = g q)
     (hnw : ∀ x ∈ Lf, NoWrap x.1 x.2) (h1 : ∀ q, InBlk L1 q → d'.dmem.get? q = d.dmem.get? q)
@@ -248,7 +248,7 @@ theorem WinC.keep {L1 Lf : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64} {
 
 /-- **The next pair's slot**, `group[j + 1]` of window `j + 1`: in the group's buffer, a block of `L1`. -/
 theorem WinC.slot {L1 Lf : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData} {w i : Nat}
-    {Ln : List (BitVec 64 × Nat)} {ns : List Nat} {p : BitVec 64} {ks : List (Nat × Nat)} {cap : Nat}
+    {Ln : List (BitVec 64 × Nat)} {ns : List (List LeafBlock)} {p : BitVec 64} {ks : List (Nat × Nat)} {cap : Nat}
     {xs : List Nat} {bs : List LeafBlock} {tq : Nat → BitVec 64} {j : Nat}
     (h : WinC L1 Lf g d w i Ln ns p ks cap xs bs tq j) : InL L1 (off (g 1020) (8 * (j + 1))) 8 := by
   obtain ⟨hG, -, -, -, hj, -, -⟩ := h
@@ -261,7 +261,7 @@ theorem WinC.slot {L1 Lf : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d :
 /-- **The delta's loop's context**, term `t` of `group[j + 1]`'s `n` next (`t < n`): window `j`'s (`WinC`), its pair's
 slot at `104(%rsp)` (1013); `group[j + 1]`'s address at `192(%rsp)` (1024), its terms' end at `8(%rsp)` (1001). -/
 def DeltaC (L1 Lf : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) (w i : Nat)
-    (Ln : List (BitVec 64 × Nat)) (ns : List Nat) (p : BitVec 64) (ks : List (Nat × Nat)) (cap : Nat)
+    (Ln : List (BitVec 64 × Nat)) (ns : List (List LeafBlock)) (p : BitVec 64) (ks : List (Nat × Nat)) (cap : Nat)
     (xs : List Nat) (bs : List LeafBlock) (tq : Nat → BitVec 64) (j t : Nat) : Prop :=
   WinC L1 Lf g d w i Ln ns p ks cap xs bs tq j ∧ g 1013 = off (g 1020) (8 * j) ∧
     g 1024 = BitVec.ofNat 64 (xs.getD (j + 1) 0) ∧ t < (bs.getD (j + 1) default).terms.size ∧
@@ -271,7 +271,7 @@ def DeltaC (L1 Lf : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : Machin
 def deltaCG : List Nat := winCG ++ [1001, 1013, 1024]
 
 theorem DeltaC.keep {L1 Lf : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64} {d d' : MachineData} {w i : Nat}
-    {Ln : List (BitVec 64 × Nat)} {ns : List Nat} {p : BitVec 64} {ks : List (Nat × Nat)} {cap : Nat}
+    {Ln : List (BitVec 64 × Nat)} {ns : List (List LeafBlock)} {p : BitVec 64} {ks : List (Nat × Nat)} {cap : Nat}
     {xs : List Nat} {bs : List LeafBlock} {tq : Nat → BitVec 64} {j t : Nat}
     (h : DeltaC L1 Lf g d w i Ln ns p ks cap xs bs tq j t) (hg : ∀ q ∈ deltaCG, g' q = g q)
     (hnw : ∀ x ∈ Lf, NoWrap x.1 x.2) (h1 : ∀ q, InBlk L1 q → d'.dmem.get? q = d.dmem.get? q)
@@ -307,7 +307,7 @@ theorem inBlk3 {Ld Lf L1 : List (BitVec 64 × Nat)} {q : BitVec 64} :
 /-- **The loop's context and the delta's terms kept**, across a step that keeps the ghosts they read and the blocks'
 bytes. -/
 theorem DeltaC.keepT {Ld Lf L1 : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64} {d d' : MachineData} {w i : Nat}
-    {Ln : List (BitVec 64 × Nat)} {ns : List Nat} {p : BitVec 64} {ks : List (Nat × Nat)} {cap : Nat}
+    {Ln : List (BitVec 64 × Nat)} {ns : List (List LeafBlock)} {p : BitVec 64} {ks : List (Nat × Nat)} {cap : Nat}
     {xs : List Nat} {bs : List LeafBlock} {tq : Nat → BitVec 64} {j t : Nat} {ts : Array Term}
     (hC : DeltaC L1 Lf g d w i Ln ns p ks cap xs bs tq j t) (hD : DeltaT Ld d.dmem (g 1035) (g 1034).toNat ts)
     (hg : ∀ q ∈ deltaCG ++ [1034, 1035], g' q = g q) (hnw : ∀ x ∈ Ld ++ Lf ++ L1, NoWrap x.1 x.2)
@@ -320,7 +320,7 @@ theorem DeltaC.keepT {Ld Lf L1 : List (BitVec 64 × Nat)} {g g' : Nat → BitVec
 
 /-- `DeltaV` kept, as `DeltaC.keepT`, `288(%rsp)` too. -/
 theorem DeltaC.keepV {Ld Lf L1 : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64} {d d' : MachineData} {w i : Nat}
-    {Ln : List (BitVec 64 × Nat)} {ns : List Nat} {p : BitVec 64} {ks : List (Nat × Nat)} {cap : Nat}
+    {Ln : List (BitVec 64 × Nat)} {ns : List (List LeafBlock)} {p : BitVec 64} {ks : List (Nat × Nat)} {cap : Nat}
     {xs : List Nat} {bs : List LeafBlock} {tq : Nat → BitVec 64} {j t : Nat} {ts : Array Term}
     (hC : DeltaC L1 Lf g d w i Ln ns p ks cap xs bs tq j t) (hD : DeltaV Ld g d ts)
     (hg : ∀ q ∈ deltaCG ++ [1034, 1035, 1036], g' q = g q) (hnw : ∀ x ∈ Ld ++ Lf ++ L1, NoWrap x.1 x.2)
@@ -381,7 +381,7 @@ theorem DeltaT.entry {Ld : List (BitVec 64 × Nat)} {d : DataMem} {tp : BitVec 6
 
 /-- **Term `t` of `group[j + 1]`** in memory, in a block of `L1`. -/
 theorem DeltaC.term {L1 Lf : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData} {w i : Nat}
-    {Ln : List (BitVec 64 × Nat)} {ns : List Nat} {p : BitVec 64} {ks : List (Nat × Nat)} {cap : Nat}
+    {Ln : List (BitVec 64 × Nat)} {ns : List (List LeafBlock)} {p : BitVec 64} {ks : List (Nat × Nat)} {cap : Nat}
     {xs : List Nat} {bs : List LeafBlock} {tq : Nat → BitVec 64} {j t : Nat}
     (h : DeltaC L1 Lf g d w i Ln ns p ks cap xs bs tq j t) :
     TermAt d.dmem (off (tq (j + 1)) (48 * t)) (uT bs j t) ∧ InL L1 (off (tq (j + 1)) (48 * t)) 48 := by

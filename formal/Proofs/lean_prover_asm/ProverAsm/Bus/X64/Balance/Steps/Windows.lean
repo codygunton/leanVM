@@ -59,37 +59,6 @@ theorem filledOf_take_one {bs : List LeafBlock} (h : 0 < bs.length) :
   | nil => exact absurd h (Nat.lt_irrefl 0)
   | cons b bs => rfl
 
-/-! ## `filled`'s blocks -/
-
-/-- **`filled`'s blocks** `Lf`: its buffer `fp` of capacity `fcap` one of them, holding `fs`; block `j`'s terms at
-`tp`, their capacity `tc` its first word, their buffer one of `Lf` apart from `filled`'s unless `tc = 0`. -/
-def FilledIn (Lf : List (BitVec 64 × Nat)) (d : DataMem) (fp : BitVec 64) (fcap : Nat) (fs : List LeafBlock) :
-    Prop :=
-  (fp, 88 * fcap) ∈ Lf ∧ fs.length ≤ fcap ∧
-    ∀ j (h : j < fs.length), ∃ tp tc, LeafBlockAt d (off fp (88 * j)) tp fs[j] ∧ UsizeAt d (off fp (88 * j)) tc ∧
-      fs[j].terms.size ≤ tc ∧ (tc = 0 ∨ (tp, 48 * tc) ∈ Lf ∧ Apart tp (48 * tc) fp (88 * fcap))
-
-/-- `filled`'s blocks where memory agrees on their bytes. -/
-theorem FilledIn.keep {Lf : List (BitVec 64 × Nat)} {d d' : DataMem} {fp : BitVec 64} {fcap : Nat}
-    {fs : List LeafBlock} (h : FilledIn Lf d fp fcap fs) (hnw : ∀ x ∈ Lf, NoWrap x.1 x.2)
-    (hk : ∀ q, InBlk Lf q → d'.get? q = d.get? q) : FilledIn Lf d' fp fcap fs := by
-  obtain ⟨hm, hle, hb⟩ := h
-  refine ⟨hm, hle, fun j hj => ?_⟩
-  obtain ⟨tp, tc, hlb, hu, hn, htc⟩ := hb j hj
-  have hfw := hnw _ hm
-  unfold NoWrap at hfw
-  dsimp only at hfw
-  have hin : InL Lf (off fp (88 * j)) 88 :=
-    ⟨_, hm, by dsimp only; rw [off_toNat (by omega)]; omega, by dsimp only; rw [off_toNat (by omega)]; omega⟩
-  have ha := hin.agree (by unfold NoWrap; rw [off_toNat (by omega)]; omega) hk
-  refine ⟨tp, tc, lb_agree hlb ha ?_, usize_move hu (ha.head (by omega)), hn, htc⟩
-  rcases htc with h0 | htm
-  · intro o ho
-    omega
-  · have htw := hnw _ htm.1
-    exact (InL.agree ⟨_, htm.1, Nat.le_refl _, by dsimp only; omega⟩
-      (by unfold NoWrap at htw ⊢; dsimp only at htw; omega) hk)
-
 /-! ## The facts -/
 
 /-- **`filled` done** (1958): the group's `Vec` (`GS'`) of capacity `cap` at `96(%rsp)` (1012), its buffer to free;

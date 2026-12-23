@@ -111,13 +111,13 @@ theorem PtrsIn.sorted {p : BitVec 64} {n : Nat} {ps xs : List Nat} (h : PtrsIn p
 /-- **Shape `i`'s group, the model's blocks** (from 1896): the groups' context and the group's `Vec<&LeafBlock>` at
 `160(%rsp)` (ghost 1020) of capacity `cap` holding the pointers `xs`, at least one, to the blocks `bs` (`GBs`). -/
 def GS' (L : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) (w i : Nat)
-    (Ln : List (BitVec 64 × Nat)) (ns : List Nat) (p : BitVec 64) (ks : List (Nat × Nat)) (cap : Nat)
+    (Ln : List (BitVec 64 × Nat)) (ns : List (List LeafBlock)) (p : BitVec 64) (ks : List (Nat × Nat)) (cap : Nat)
     (xs : List Nat) (bs : List LeafBlock) (tq : Nat → BitVec 64) : Prop :=
   GrpV L g d w i Ln ns p ks (g 1020) cap xs ∧ GBs L d.dmem xs bs tq
 
 /-- **The group sorted** (from 1884): `GS'`, its capacity at `96(%rsp)` (1012), its length at `608(%rsp)` (1076). -/
 def GS (L : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) (w i : Nat)
-    (Ln : List (BitVec 64 × Nat)) (ns : List Nat) (p : BitVec 64) (ks : List (Nat × Nat)) (cap : Nat)
+    (Ln : List (BitVec 64 × Nat)) (ns : List (List LeafBlock)) (p : BitVec 64) (ks : List (Nat × Nat)) (cap : Nat)
     (xs : List Nat) (bs : List LeafBlock) (tq : Nat → BitVec 64) : Prop :=
   GS' L g d w i Ln ns p ks cap xs bs tq ∧ g 1012 = BitVec.ofNat 64 cap ∧ g 1076 = BitVec.ofNat 64 xs.length
 
@@ -141,7 +141,7 @@ theorem gsG_keep [Kraken.Labels] {A B : Cut2} {Sy : SState} {σl : List (Nat × 
 
 /-- `GS'` where the blocks' bytes are kept, the ghosts it reads as they were. -/
 theorem GS'.keep {L : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64} {d d' : MachineData} {w i : Nat}
-    {Ln : List (BitVec 64 × Nat)} {ns : List Nat} {p : BitVec 64} {ks : List (Nat × Nat)} {cap : Nat}
+    {Ln : List (BitVec 64 × Nat)} {ns : List (List LeafBlock)} {p : BitVec 64} {ks : List (Nat × Nat)} {cap : Nat}
     {xs : List Nat} {bs : List LeafBlock} {tq : Nat → BitVec 64} (h : GS' L g d w i Ln ns p ks cap xs bs tq)
     (hg : ∀ j ∈ gsG', g' j = g j) (hk : ∀ q, InBlk L q → d'.dmem.get? q = d.dmem.get? q) :
     GS' L g' d' w i Ln ns p ks cap xs bs tq := by
@@ -151,7 +151,7 @@ theorem GS'.keep {L : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64} {d d' 
 
 /-- `GS` where the blocks' bytes are kept, the ghosts it reads as they were. -/
 theorem GS.keep {L : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64} {d d' : MachineData} {w i : Nat}
-    {Ln : List (BitVec 64 × Nat)} {ns : List Nat} {p : BitVec 64} {ks : List (Nat × Nat)} {cap : Nat}
+    {Ln : List (BitVec 64 × Nat)} {ns : List (List LeafBlock)} {p : BitVec 64} {ks : List (Nat × Nat)} {cap : Nat}
     {xs : List Nat} {bs : List LeafBlock} {tq : Nat → BitVec 64} (h : GS L g d w i Ln ns p ks cap xs bs tq)
     (hg : ∀ j ∈ gsG, g' j = g j) (hk : ∀ q, InBlk L q → d'.dmem.get? q = d.dmem.get? q) :
     GS L g' d' w i Ln ns p ks cap xs bs tq :=
@@ -160,7 +160,7 @@ theorem GS.keep {L : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64} {d d' :
 
 /-- The blocks' array's `LeafBlock`s, from the groups' context under the group's buffer. -/
 theorem GrpV.lbs {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData} {w i : Nat}
-    {Ln : List (BitVec 64 × Nat)} {ns : List Nat} {p : BitVec 64} {ks : List (Nat × Nat)} {b : BitVec 64}
+    {Ln : List (BitVec 64 × Nat)} {ns : List (List LeafBlock)} {p : BitVec 64} {ks : List (Nat × Nat)} {b : BitVec 64}
     {cap : Nat} {xs : List Nat} (h : GrpV L g d w i Ln ns p ks b cap xs) : LBsAt L d.dmem p ks := by
   obtain ⟨L1, hL, ⟨⟨L0, cap0, hL1, -, -, -, -, -, -, -, -, -, hbg⟩, -⟩, -⟩ := h
   exact hbg.2.2.mono fun x hx => by rw [hL, hL1]; simp [hx]
@@ -414,7 +414,7 @@ theorem c_and_eq [Kraken.Labels] {env : Env} {v : Sym} (h : (Sym.bin .and .W64 v
 
 /-- `group[0]`, the model's, in the group's facts. -/
 theorem GS.first {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData} {w i : Nat}
-    {Ln : List (BitVec 64 × Nat)} {ns : List Nat} {p : BitVec 64} {ks : List (Nat × Nat)} {cap : Nat}
+    {Ln : List (BitVec 64 × Nat)} {ns : List (List LeafBlock)} {p : BitVec 64} {ks : List (Nat × Nat)} {cap : Nat}
     {xs : List Nat} {bs : List LeafBlock} {tq : Nat → BitVec 64} (h : GS' L g d w i Ln ns p ks cap xs bs tq) :
     LeafBlockAt d.dmem (BitVec.ofNat 64 (xs.getD 0 0)) (tq 0) (bs.getD 0 default) ∧
       InL L (BitVec.ofNat 64 (xs.getD 0 0)) 88 ∧
@@ -431,7 +431,7 @@ theorem GS.first {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : Mach
 
 /-- The group's buffer holds `group[0]`'s address first. -/
 theorem GrpV.first {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData} {w i : Nat}
-    {Ln : List (BitVec 64 × Nat)} {ns : List Nat} {p : BitVec 64} {ks : List (Nat × Nat)} {b : BitVec 64}
+    {Ln : List (BitVec 64 × Nat)} {ns : List (List LeafBlock)} {p : BitVec 64} {ks : List (Nat × Nat)} {b : BitVec 64}
     {cap : Nat} {xs : List Nat} (h : GrpV L g d w i Ln ns p ks b cap xs) :
     UsizeAt d.dmem b (xs.getD 0 0) := by
   obtain ⟨-, -, -, h0, -, -, -, he⟩ := h
