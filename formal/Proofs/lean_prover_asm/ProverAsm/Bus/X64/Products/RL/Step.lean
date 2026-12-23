@@ -649,11 +649,12 @@ theorem lbOk_leaf {C : Cut2} {lb : Label} {lv : List Leaf} (h : lbOk C lb (some 
   exact h'
 
 /-- **A walk of `RL` from a `Plain` cut with `PR`** (`walkR`), to what `R` holds of: a leaf at a
-panic's call reaches a stop (`hstop`); one at a stop of `outs` is left to `hout`; one at a `Plain` cut
+panic's call reaches a stop, its conditions holding (`hstop`, which may refute the leaf from them); one
+at a stop of `outs` is left to `hout`; one at a `Plain` cut
 `B` of `Bs` is at `B` with `PR`, the part's facts there given by `hX` from the leaf's conditions and
 state (`Match`) at the edge's ghosts (`gOf`, which keep `rlKeep`'s; `hnext`); a call of a `OnceLock` setup is never taken, one returning
 to a cut of `Cs` is left to `hcall` with its check. -/
-theorem rl_walkR {jt : List (Nat × Nat)} {stops : List Nat} (hp : Placed code k)
+theorem rl_walkRc {jt : List (Nat × Nat)} {stops : List Nat} (hp : Placed code k)
     (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
     {A : Cut2} {Bs Cs : List Cut2} {callee : Cut2 → Callee} (hAp : Plain A) (hBs : ∀ B ∈ Bs, Plain B)
     {X : RtState → (Nat → BitVec 64) → MachineData → Prop}
@@ -667,7 +668,9 @@ theorem rl_walkR {jt : List (Nat × Nat)} {stops : List Nat} (hp : Placed code k
       (∀ j, rlKeep j = true → gOf (σOf [] A B lf.S) (A.envAt k g st.data) j = g j) →
       Kept st.data.dmem d'.dmem → CellsKept T sc st.data.dmem d'.dmem → X σr g st.data →
       X' B σr (gOf (σOf [] A B lf.S) (A.envAt k g st.data)) d')
-    {R : MachineState → Prop} (hstop : ps ≠ [] → ∀ s, AtStop s → R s)
+    {R : MachineState → Prop}
+    (hstop : ∀ lf ∈ lv, ∀ n ∈ ps, lf.stop = .at n → CondsOk (A.envAt k g st.data) lf.conds →
+      ∀ s, AtStop s → R s)
     (hnext : ∀ B ∈ Bs, ∀ s (g' : Nat → BitVec 64), At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
       (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a (X' B) g d) g' s →
       Eventually (step1 Host.exe) R s)
@@ -707,7 +710,7 @@ theorem rl_walkR {jt : List (Nat × Nat)} {stops : List Nat} (hp : Placed code k
   rcases hleaf lf hlf with ⟨n, hn, hst, hr⟩ | ⟨n, hn, hst⟩ | ⟨l, hst, hd | ⟨C, hC, hi, he⟩⟩ | ⟨B, hB, hst, he⟩
   · rw [hst] at hpc
     exact Eventually.mono (panic_leaf hp hpre hS hAp.std hA hm hr (hps n hn) hpc)
-      (hstop (List.ne_nil_of_mem hn))
+      (hstop lf hlf n hn hst hc)
   · exact hout lf hlf n hn hst st' ⟨hm, hc, hpc⟩
   · exact absurd hc (onceOff_dead hAp.std hA hd)
   · exact hcall lf hlf l C hC (by rw [hst, hi]) he st' ⟨hm, hc, hpc⟩
@@ -736,6 +739,33 @@ theorem rl_walkR {jt : List (Nat × Nat)} {stops : List Nat} (hp : Placed code k
     hkeep (fun q hq => (hstk' q hq).imp_right .inl) hR
     (fun σr _ hx => hX lf hlf B hB hst hc σr _ hm hg (hm.kept_ro hA.wf)
       hcells hx))
+
+/-- **A walk of `RL` from a `Plain` cut with `PR`** (`walkR`): `rl_walkRc`, a leaf at a panic's call
+a stop of the run. -/
+theorem rl_walkR {jt : List (Nat × Nat)} {stops : List Nat} (hp : Placed code k)
+    (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+    {A : Cut2} {Bs Cs : List Cut2} {callee : Cut2 → Callee} (hAp : Plain A) (hBs : ∀ B ∈ Bs, Plain B)
+    {X : RtState → (Nat → BitVec 64) → MachineData → Prop}
+    {X' : Cut2 → RtState → (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X g d) g st)
+    {lv : List Leaf} (hw : run code jt stops A.i A.S = some lv) {outs ps : List Nat}
+    (hok : walkR A Bs Cs callee outs ps (some lv) = true) (hps : ∀ n ∈ ps, n ∈ panicSites)
+    (hX : ∀ lf ∈ lv, ∀ B ∈ Bs, lf.stop = .at B.i → CondsOk (A.envAt k g st.data) lf.conds →
+      ∀ σr (d' : MachineData), Match (A.envAt k g st.data) lf.S d' →
+      (∀ j, rlKeep j = true → gOf (σOf [] A B lf.S) (A.envAt k g st.data) j = g j) →
+      Kept st.data.dmem d'.dmem → CellsKept T sc st.data.dmem d'.dmem → X σr g st.data →
+      X' B σr (gOf (σOf [] A B lf.S) (A.envAt k g st.data)) d')
+    {R : MachineState → Prop} (hstop : ps ≠ [] → ∀ s, AtStop s → R s)
+    (hnext : ∀ B ∈ Bs, ∀ s (g' : Nat → BitVec 64), At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a (X' B) g d) g' s →
+      Eventually (step1 Host.exe) R s)
+    (hcall : ∀ lf ∈ lv, ∀ l, ∀ C ∈ Cs, lf.stop = .call l C.i → callE (callee C) A C lf.S = true →
+      ∀ st1, lf.Holds (A.envAt k g st.data) k st1 → Eventually (step1 Host.exe) R st1)
+    (hout : ∀ lf ∈ lv, ∀ n ∈ outs, lf.stop = .at n → ∀ st', lf.Holds (A.envAt k g st.data) k st' →
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st :=
+  rl_walkRc hp hpre hS hAp hBs hA hw hok hps hX (fun _ _ _ hn _ _ => hstop (List.ne_nil_of_mem hn)) hnext hcall hout
 
 /-- **A walk between `Plain` cuts that writes only the stack and `IN_TASK`'s byte** (`stackOk`):
 `PR` at one of `Bs`, the part's facts carried by `hX` under the ghosts `rlKeep` keeps (`rl_walkR`). -/

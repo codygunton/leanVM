@@ -241,6 +241,16 @@ theorem glC944 : glOk eKeep c944 [c967, c947] [] (fun _ => {}) (run code jumpTar
 theorem glTq : glOk glKeep tq [zs] [pm] (fun C => callee C.i) (run code jumpTargets stopsE (tq).i (tq).S) = true := by
   rw [wTq]; decide +kernel
 
+/-- A leaf at a stop entry's call (`eStops`). -/
+def atStopE : Stop → Bool
+  | .at m => eStops.contains m
+  | _ => false
+
+/-- `tq`'s stops: every leaf at a stop entry's call (`handle_error`, `.LBB384_1090`) has the slots'
+count `sN` above `slotsMax` (the overflow of `384 sN`). -/
+theorem ovTq : cdOk atStopE (cMax sN, true) (run code jumpTargets stopsE (tq).i (tq).S) = true := by
+  rw [wTq]; decide +kernel
+
 end
 
 end ProverAsm.Bus.X64.Products.RL.E

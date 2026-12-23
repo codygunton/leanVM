@@ -53,15 +53,30 @@ theorem e_walk (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell 
       (fun h => absurd rfl h) (fun B hB _ g' h => .done _ ⟨B, hB, g', h⟩)
       (fun _ _ _ _ hC => absurd hC List.not_mem_nil) (fun _ _ _ hn => absurd hn List.not_mem_nil)
 
-/-- **`tq → zs`, `pm` or a stop**: `TOPOLOGY` ready, the slots' count; with no slot the tags'
+omit [Host] in
+/-- `s` above `slotsMax`. -/
+theorem cMax_true [Kraken.Labels] {env : Env} {s : Sym} (h : (cMax s).eval env = true) :
+    slotsMax < (s.eval env).toNat := by
+  have hb : (BitVec.ofNat 64 slotsMax).toNat = slotsMax := rfl
+  simp only [cMax, SBool.eval, CmpOp.apply, low_W64, Sym.eval, Bool.and_eq_true, Bool.not_eq_true',
+    BitVec.ult, decide_eq_false_iff_not, beq_eq_false_iff_ne] at h
+  obtain ⟨h1, h2⟩ := h
+  rw [hb] at h1
+  have : (s.eval env).toNat ≠ slotsMax := fun e => h2 (BitVec.eq_of_toNat_eq (by rw [e, hb]))
+  omega
+
+/-- **`tq → zs` or `pm`**: `TOPOLOGY` ready, the slots' count; with no slot the tags'
 setup (`XS` with no block: the count and the capacity `0`), else `posix_memalign(672(%rsp), 128,
 384 n)` (`rl_posixMemalign`; `XP`: on success the block its status and its word at 672 name joins
-the blocks part e holds), its overflow a stop. -/
+the blocks part e holds). The overflow's stop (`handle_error` from 7704, `ovTq`: the count above
+`slotsMax`) is refuted by the threads' bound `hT` (the count is `T`, `sN_T`). -/
 theorem tq_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
-    (hS : 3200 ≤ S) {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hpm : PosixMemalignSpec rt Sr) {st : MachineState}
+    (hS : 3200 ≤ S) {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hpm : PosixMemalignSpec rt Sr)
+    -- ← the pool's setup (`TopologyAt`, lane B's decision 14(c) change), kind (b)
+    (hT : T < 2 ^ 32) {st : MachineState}
     (hA : AtE k rt S σ0 T pool wp cell dtpoff sc a m0 tq st) :
     Eventually (step1 Host.exe) (fun st' => AtE k rt S σ0 T pool wp cell dtpoff sc a m0 zs st' ∨
-      AtE k rt S σ0 T pool wp cell dtpoff sc a m0 pm st' ∨ AtStop st') st := by
+      AtE k rt S σ0 T pool wp cell dtpoff sc a m0 pm st') st := by
   obtain ⟨g, hA⟩ := hA
   cases hw : run code jumpTargets stopsE tq.i tq.S with
   | none => have := weTq; rw [hw] at this; cases this
@@ -71,14 +86,22 @@ theorem tq_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
     have hgl := glTq
     have hlb := lbTq
     have hsl := slTq
-    rw [hw] at hok hcr hgl hlb hsl
+    have hov := ovTq
+    rw [hw] at hok hcr hgl hlb hsl hov
     simp only [Bool.and_eq_true] at hsl
     obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h8, h3⟩, hz⟩, hmx⟩, h3p⟩, hzp⟩, hmp⟩, h4⟩, h5⟩, h4p⟩, h5p⟩ := hsl
-    refine rl_walkR hp hpre hS tq_plain (by simp [zs_plain]) hA hw hok eStops_sub
+    refine rl_walkRc hp hpre hS tq_plain (by simp [zs_plain]) hA hw hok eStops_sub
       (X' := fun B => xeAt T sc (Blk σ0 m0 T pool wp cell sc a) B.i)
-      (fun lf hlf B hB hst hc _ _ _ hg _ hcl hx => ?_) (fun _ _ h => .inr (.inr h))
+      (fun lf hlf B hB hst hc _ _ _ hg _ hcl hx => ?_) (fun lf hlf n hn hst hc _ _ => ?_)
       (fun B hB _ g' h => by simp only [List.mem_singleton] at hB; subst hB; exact .done _ (.inl ⟨g', h⟩))
       ?_ (fun _ _ _ hn => absurd hn List.not_mem_nil)
+    swap
+    · /- the overflow: the count `T` above `slotsMax` -/
+      have hat : atStopE lf.stop = true := by rw [hst]; exact List.contains_iff_mem.mpr hn
+      have hgt := cMax_true (mem_of_allOf hc (cdOk_leaf hov hlf hat))
+      rw [sN_T tq_plain.std hA] at hgt
+      have : slotsMax = 24019198012642645 := rfl
+      omega
     · /- no slot: the tags' setup with no block -/
       simp only [List.mem_singleton] at hB
       subst hB
@@ -119,7 +142,7 @@ theorem tq_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
       (o := 672) (by decide) he hp26 hkeys hres (fun j hj => rlKeep_lookup hkp (rlKeep_PRG hj))
       (fun j hj => hex j (rlKeep_PRG hj)) hlim (hregs (.rdi, .ptr 8 672) (by simp)) hrsi
       (X' := xeAt T sc (Blk σ0 m0 T pool wp cell sc a) pm.i) fun σ σ' st2 _ hx hcl hout => ?_)
-      fun s h => .inr (.inl ⟨_, h⟩)
+      fun s h => .inr ⟨_, h⟩
     rw [xeAt_E (i := tq.i) (by decide) (by decide)] at hx
     rw [xeAt_P (i := pm.i) (by decide)]
     obtain ⟨cap, hcap, ho⟩ := hx
