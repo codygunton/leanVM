@@ -123,12 +123,11 @@ theorem inLim_one {e : Env} {lim : List (Nat × Nat × Nat)} {x : BitVec 64} (h 
   obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
   exact ⟨q, hq, q, List.mem_singleton_self q, b, sz, hb, h1, h2⟩
 
-/-- **A leaf at a cut that writes the stack, `IN_TASK`'s byte and new memory, `PR` carried**:
+/-- **A leaf at a cut that writes the stack, `IN_TASK`'s byte and live blocks, `PR` carried**:
 `b_edge` with each of the leaf's ranges the stack's or, at `PR`'s `σ` with the part's facts `X`,
-`IN_TASK`'s byte or bytes the runtime owned or that were not data memory at the entry and that it
-does not own now (`hnew`: a block it handed out during the call), and `PR`'s ghosts kept
-(`hkeep`); the dirty ranges on the heap regions in the heap part (`hH`); `B`'s new regions, extra
-aliases and bounds and the part's own facts (`hX`) given. -/
+`IN_TASK`'s byte or bytes of a live block that `PoolReady` does not read (`hnew`: a `Blk`), and
+`PR`'s ghosts kept (`hkeep`); the dirty ranges on the heap regions in the heap part (`hH`); `B`'s
+new regions, extra aliases and bounds and the part's own facts (`hX`) given. -/
 theorem b_fresh (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
     {A B : Cut2} (hAs : Std A) (hBs : Std B) {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState}
@@ -139,7 +138,7 @@ theorem b_fresh (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
     (hm : Match (A.envAt k g st.data) l.S st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
     (hnew : ∀ σr, RtAtM rt σ0 m0 T sc.lines a.taken σr st.data → X σr g st.data → ∀ q ∈ limOf l.S,
       StackLim q = false → ∀ x, InLim (A.envAt k g st.data) [q] x →
-        x = sc.tbs 0 + dtpoff ∨ ((σ0.own x ∨ Unm m0 x) ∧ ¬σr.own x))
+        x = sc.tbs 0 + dtpoff ∨ (InRegions σr.live x ∧ ¬PoolFoot T pool wp cell sc x))
     (hkeep : ∀ j, PRG j → (σOf [] A B l.S).lookup j = none)
     (hH : ∀ q ∈ A.dirty.tail ++ limOf l.S, q.1 ∈ heap → ∀ x, InLim (A.envAt k g st.data) [q] x →
       Hp S σ0 T pool wp sc a m0 g x)
