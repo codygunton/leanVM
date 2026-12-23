@@ -988,6 +988,40 @@ theorem RtStep.entry [Kraken.Labels] {taken : List (BitVec 64 × Nat)} {σ σ' :
         .inl ⟨_, List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩, h⟩))
       fun h => .inr (.inr (.inr h))⟩
 
+omit [Host] in
+/-- **A dispatch as a runtime call** (`RtPost`): the runtime from `σ` to `σ'` with the workers'
+scratches from `lines` to `lines'` (`RtStep`), the callee-saved registers kept, memory changed only
+on the stack of `Sr` bytes, in memory the runtime may change (`RtMem`) and in `W`. The bytes it gives
+the runtime are the scratches' old lines and `W`. -/
+theorem RtStep.rtPost [Kraken.Labels] {rt : Runtime} {T : Nat} {tbs : Nat → BitVec 64} {off Sr : Nat}
+    {σ σ' : RtState} {lines lines' : Nat → BitVec 64 × Nat} {m m' : MachineData}
+    (hs : RtStep rt T tbs off σ lines σ' lines' m m') (hsv : Saved m m') {W : BitVec 64 → Prop}
+    (hso : SameOutside m.dmem m'.dmem (fun p => scratch m Sr p ∨ RtMem σ T lines m.dmem p ∨ W p)) :
+    RtPost rt Sr σ σ' (fun p => (∃ i < T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 p) ∨ W p)
+      m m' :=
+  ⟨hsv, hs.1.1, hs.1.2.1, fun p hp => hso p fun h => hp (by
+      rcases h with h | (h | h | h) | h
+      · exact .inr (.inl h)
+      · exact .inl h
+      · exact .inr (.inr (.inr h))
+      · exact .inr (.inr (.inl (.inl h)))
+      · exact .inr (.inr (.inl (.inr h)))),
+    fun p hp => (hs.2.2.2.2.1 p hp).imp_right (Or.imp_right .inl), hs.1.2.2⟩
+
+/-- **The pool ready now across a dispatch** (`RtStep` from the lines `L` to `L'`): `PoolReady`'s
+pool, statics and `WORKER_ID` kept across writes that miss its bytes, the scratches holding `L'`
+(`RtStep.entry`). -/
+theorem PoolNow.dispatch {σ σ' : RtState}
+    {d1 d2 : MachineData} (hrt : RtAtM rt σ0 m0 T sc.lines (freedB a) σ d1) (hk0 : Kept m0.dmem d1.dmem)
+    {L L' : Nat → BitVec 64 × Nat} (hpr : PoolReady σ T pool wp cell { sc with lines := L } d1.dmem)
+    (hLi : LinesIn σ0 m0 T sc (freedB a) L) (hk : Kept d1.dmem d2.dmem) {W : BitVec 64 → Prop}
+    (hs : SameOutside d1.dmem d2.dmem W) (hW : ∀ q, W q → ¬PoolFoot T pool wp cell sc q)
+    (hstep : RtStep rt T sc.tbs sc.off σ L σ' L' d1 d2) :
+    PoolNow σ0 m0 σ' T pool wp cell sc (freedB a) d2.dmem := by
+  have h2 := PoolReady.keep hpr hk hs hW (fun i hi h0 => (hpr.2.2.2 i hi).2.1 h0) fun _ _ _ _ h => h
+  obtain ⟨-, hts, hli⟩ := RtStep.entry hrt hLi hk0 hstep
+  exact ⟨L', ⟨h2.1, h2.2.1, h2.2.2.1, hts⟩, hli⟩
+
 end
 
 end
