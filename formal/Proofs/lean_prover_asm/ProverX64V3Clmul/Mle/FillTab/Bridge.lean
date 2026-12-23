@@ -496,18 +496,18 @@ theorem dispatchPost (h : DispParts rt S σ T pool wp cell sc rs ro m) {w0 : Nat
     · exact not_isNone_of_isSome (h.poolAt.2.2.2.2.2.2.2.2.2.2.2.1 q hq) hu
     · obtain ⟨i, hi, hl⟩ := hG q hg
       exact h.reads_not_sc (.inl hq) (line_mem sc hi) hl
-  -- A block the dispatch made live is a new line, of bytes the runtime could change: none of the pool's, which
-  -- was neither the runtime's, unmapped, nor in an old line, live and so off the pool's memory (`PoolOffLive`).
-  have hpoff : PoolOffLive pool wp T σ' m'.dmem :=
-    PoolOffLive.of_new h.ready.2.2.2.2 h.poolPre.own (fun q hq ↦ h.poolAt.2.2.2.2.2.2.2.2.2.2.2.1 q hq)
-      (fun q hq ↦ (poolMem_congr harr' q).mp hq) fun b hb hnb q hq hin ↦ by
-        obtain ⟨i, hi, rfl⟩ := hkept b hb (.inl hnb)
-        rcases hlines i hi q hin with ho | hn | ⟨j, hj, hl⟩
-        · exact .inl ho
-        · exact .inr hn
-        · exact absurd hl (h.ready.2.2.2.2 q hq _ ((h.ready.2.2.2.1 j hj).2.1 (lines_pos hl)))
+  -- The pool's blocks stay live: a live block holding a pool byte is no scratch line (`reads_not_sc`), and the
+  -- dispatch keeps every live block but the scratch lines.
+  have hplive : PoolLive σ' pool wp T m'.dmem := by
+    have hT : 0 < T := by
+      obtain ⟨_, _, -, -, -, -, h1⟩ := h.ready.1
+      omega
+    refine h.ready.2.2.2.2.2.2.of_agree hT harr' fun b hb ⟨q, hqb, hqp⟩ ↦ hlive b hb fun hs ↦ ?_
+    obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hs
+    exact h.reads_not_sc (.inl hqp) (line_mem sc (List.mem_range.mp hi)) hqb
   refine ⟨lines', ⟨⟨hinv, hla, hgot⟩, fun b hb hs _ ↦ hlive b hb hs,
-      ⟨hD.pub.topo, h.poolPre.of_pool hpool harr' hpown, ⟨w0, hD.pub.cellW, hD.pub.w0⟩, hD.tls, hpoff⟩, fun q hq ↦ (poolMem_congr harr' q).mp hq,
+      ⟨hD.pub.topo, h.poolPre.of_pool hpool harr' hpown, ⟨w0, hD.pub.cellW, hD.pub.w0⟩, hD.tls,
+        h.ready.2.2.2.2.1, h.ready.2.2.2.2.2.1, hplive⟩, fun q hq ↦ (poolMem_congr harr' q).mp hq,
       fun i hi q hq ↦ .inl (hlines i hi q hq), fun b hb hnb q hq ↦ ?_, fun q hq ↦ ?_⟩, hsv, hdf,
     fun p hp ↦ hso p fun hc ↦ hp ?_⟩
   · obtain ⟨i, hi, rfl⟩ := hkept b hb (.inl hnb)
@@ -613,13 +613,13 @@ theorem _root_.ProverAsm.Contract.Commit.MleEvalPar.MleEvalParPre.parts {rt : Ru
     (h : MleEvalParPre rt S σ T pool wp cell sc table point m) :
     DispParts rt S σ T pool wp cell sc
       (mleRegions m table.length point.length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
-        tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
+        tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++
         (tableRegions oodTables ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables))))
       (tableRegions oodTables ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) ++
-        tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ [(TranscriptTier.panicCountAddr, 8)]) m := by
+        tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++ [(TranscriptTier.panicCountAddr, 8)]) m := by
   obtain ⟨-, -, hrt, hpr, -, -, -, -, -, -, htab, hvt, hro, hrg, hsp, hpf, hsa, hss, htm, htw, hin⟩ := h
   exact { rt := hrt, ready := hpr, regions := hrg, scratchPre := hsp, shared := hsa, rodata := hro,
-          offStack := hss, panicNw := hpf.1.1, inTask := hin, itMem := by simp,
+          offStack := hss, panicNw := hpf.1.1, inTask := hin.1, itMem := by simp,
           tlsMem := ⟨by simp [tlsIndexRegions], by simp [tlsIndexRegions]⟩, tlsWord := htw, tlsMapped := htm,
           vtMem := ⟨by simp only [List.mem_append]; exact .inr (.inr vtMem_mleEval),
             by simp only [List.mem_append]; exact .inl (.inl (.inr vtMem_mleEval))⟩,

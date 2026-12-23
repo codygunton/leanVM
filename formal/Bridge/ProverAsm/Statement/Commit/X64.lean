@@ -178,19 +178,29 @@ def Scratches.blocks (sc : Scratches) (T : Nat) : List (BitVec 64 × Nat) :=
 /-- The pool is set up, with `num_threads()` `T`, at `pool` and its workers at `wp`, no thread panicking, its
 memory apart from the statics, the dispatcher's `IN_TASK` (at its `@DTPOFF`, `inTaskDtpoffLabel`, in its block
 `sc.tbs 0`) and `WORKER_ID` (at `cell`), none of the runtime's and of its GOT slots, the started workers' parker
-words apart from it (`PoolPre`), and in no live heap block (`PoolOffLive`, which the pool's setup gives); the dispatcher's `WORKER_ID` holds its worker index, one of the `T` workers
-(`drain`'s `w0 < T`); and the `T` workers' scratches hold their lines (`TlsScratch`).
+words apart from it (`PoolPre`); the dispatcher's `WORKER_ID` holds its worker index, one of the `T` workers
+(`drain`'s `w0 < T`); the `T` workers' scratches hold their lines (`TlsScratch`); and `cell` is `sc.tbs 0` plus
+`WORKER_ID`'s `@DTPOFF` (`workerIdDtpoffLabel`), where the code reads `WORKER_ID`: `__tls_get_addr`'s result
+(`TlsGetAddrSpec`: the block plus the `tls_index`'s offset, `0` for a local-dynamic `…@TLSLD`) plus `@DTPOFF`;
+its 8 bytes do not wrap around. `cell` is `WORKER_ID`'s 8-byte `.tbss` word
+(`_RNvNCNKNvCsbEINLP2WzYj_8parallel9WORKER_ID0s_023___RUST_STD_INTERNAL_VAL`, `.zero 8`: pinned asm
+`rustc_prover/shim/asm/prover-x86v3clmul.s`, lines 456849 to 456854), not the `SCRATCH` cell (`scratchCell`).
+The `Pool`, the workers' array and each started worker's thread block are live heap blocks of `σ` (`PoolLive`), so
+the runtime's `LiveDisjoint` keeps them apart (`poolSep_of_ready`), and no other live block holds a byte of the
+pool's memory. The pool's setup gives `PoolLive` (`PoolInitSpec`).
 
 `WORKER_ID` is `parallel`'s `thread_local!` `Cell<usize>` with the const initializer `0`
-(`crates/prover/parallel/src/lib.rs`), so every thread starts with `0` from the static TLS image, and only a
-pool worker's entry, `worker_main`, sets it, to the worker's index `1 ≤ id < num_threads()`. A dispatcher is
-never a pool worker: `worker_main` sets `IN_TASK` for good and `for_each_chunk` asserts `IN_TASK` clear, so the
-dispatcher (the main thread or another thread outside the pool) holds `0`, below `T ≥ 1` (`TopologyAt`). -/
+(`crates/prover/parallel/src/lib.rs:50`, `const { Cell::new(0) }`; the `.tbss` word above), so every thread
+starts with `0` from the static TLS image, and only a pool worker's entry, `worker_main`, sets it
+(lib.rs:178), to the worker's index `1 ≤ id < num_threads()`. A dispatcher is never a pool worker:
+`worker_main` sets `IN_TASK` for good and `for_each_chunk` asserts `IN_TASK` clear, so the dispatcher (the
+main thread or another thread outside the pool) holds `0`, below `T ≥ 1` (`TopologyAt`); after the pool's
+setup this is `ProverAsm.Runtime.workerId_of_poolInit`. -/
 def PoolReady [Kraken.Labels] (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (d : DataMem) : Prop :=
   TopologyAt T d ∧ PoolPre pool wp T (sc.tbs 0 + addrOf inTaskDtpoffLabel) cell σ d ∧
     (∃ w0, ProverAsm.Runtime.WordAt d cell 8 w0 ∧ w0 < T) ∧ TlsScratch σ T sc.tbs sc.off sc.lines d ∧
-    PoolOffLive pool wp T σ d
+    cell = sc.tbs 0 + addrOf workerIdDtpoffLabel ∧ NoWrap cell 8 ∧ PoolLive σ pool wp T d
 
 /-- **The memory a dispatch reads, safe from the call's other writes** (`DispatchReads`): the pool's memory
 (`PoolMem`), `TOPOLOGY`'s first 20 bytes (`topoBytes`), `POOL`'s first 12 (`poolStaticBytes`), the
