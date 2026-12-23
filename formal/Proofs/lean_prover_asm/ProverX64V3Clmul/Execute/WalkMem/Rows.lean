@@ -79,7 +79,7 @@ def countsOf : LeanIsaInstruction → Nat
 /-- **A step's row's fields**, `(offset, bytes, value)`, the step `e` with access counts `cs` and
 bytecode count `br`, in rustc's layout: `Xrow`, `Drow`, `Jrow` (24 bytes) and `Srow` (16) `pc`, `fp`,
 the counts, `bytecode_read`, as `u32`s; `Krow` (176) `placed` at `0`, the counts at `32`, `fill` at
-`152`, `pc`, `fp`, `bytecode_read` at `160`, `164`, `168` (`.LBB484_969`'s stores). -/
+`152`, `pc`, `fp`, `bytecode_read` at `160`, `164`, `168` (staged at `.LBB484_961`, stored at `.LBB484_969`). -/
 def rowFields (e : Emit) (cs : List Nat) (br : Nat) : List (Nat × Nat × Nat) :=
   match e.ins with
   | .keccak .. =>
