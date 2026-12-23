@@ -44,13 +44,36 @@ def σL : List (Nat × Sym) := [(110, .label tabA), (111, .label tabB), (160, .p
 /-- `w = 0` and `.LCPI648_1`'s words at `hO`. -/
 def σO : List (Nat × Sym) := [(112, .lit 0), (113, .load 7 0 8), (114, .load 7 8 8)]
 
+/-- `cA`'s dirty ranges below the weights, and the sponge's: `cL`'s own. The rest, the weights' and the copies'
+past them, are the heap part and region 8's (`Ring.LoopSteps`). -/
+def dirtyA : List (Nat × Nat × Nat) :=
+  [(0, 0, 8), (0, 32, 48), (0, 64, 80), (0, 104, 112), (0, 160, 184), (0, 200, 208), (0, 240, 264),
+    (0, 648, 672), (4, 0, 240)]
+
 /-- **To the tables' loads**: no write, the tables and the frame past the weights new. -/
-theorem wA_ok : edgeOk2 σL cA cL 6 wA.S0 [] = true ∧ writesWithin wA.S0 [] = true := by
+theorem wA_ok : edgeOk2 σL cA cL 6 wA.S0 [] = true ∧ dirtyA.all (covered σL [] cA cL) = true ∧
+    writesWithin wA.S0 [] = true := by
   decide +kernel
 
 /-- **To the first weight's head**: no write, `w = 0`. -/
 theorem wL_ok : edgeOk2 σO cL hO 9 wL.S0 [] = true ∧ cL.dirty.all (covered σO [] cL hO) = true ∧
     writesWithin wL.S0 [] = true := by
+  decide +kernel
+
+sym_walk wO := run code jtL cutsL hO.i hO.S
+
+/-- Limb `j` of the basis element: `x^(w mod 64)` in limb `w >> 6`. -/
+def basisS (j : Nat) : Sym := .ite (.cmp .eq .W64 limbS (.lit j)) (.bin .shl .W64 (.lit 1) (.var 112)) (.lit 0)
+
+/-- The edge from a weight's head to `Ψ`'s: R9 and the sum `0`, the value the basis element. -/
+def σV : List (Nat × Sym) :=
+  [(115, .lit 0), (116, .lit 0), (117, .lit 0), (118, .lit 0), (119, basisS 2), (120, basisS 0), (121, basisS 1)]
+
+/-- The basis element's slots at `640(%rsp)` and `w` at `32(%rsp)`. -/
+def limO : List (Nat × Nat × Nat) := [(0, 40, 48), (0, 648, 672)]
+
+/-- **The basis element**, to `Ψ`'s head: written to `640(%rsp)`, loaded into XMM2 and R10. -/
+theorem wO_ok : edgeOk2 σV hO hG 9 wO.S0 limO = true ∧ (hO.dirty ++ limO).all (covered σV [] hO hG) = true := by
   decide +kernel
 
 sym_walk wG := run code jtL cutsL hG.i hG.S
@@ -191,6 +214,22 @@ theorem net_c2 : red ((netC2 cl a0 a1 a2 v0 v1 v2).eval env) ((netC2 ch a0 a1 a2
 end
 
 
+sym_walk wF := run code jtL cutsL hF.i hF.S
+
+/-- `Φ`'s stage's limb `j`, `f_p`'s, at `9888 + 8 j + 24 p(%rsp)` (`32 + 8 j` in region 8), R9 `24 p`. -/
+def fS (j : Nat) : Sym := .loadx 8 (32 + 8 * j) (.var 115) 8
+
+/-- The edge from `Φ`'s head to the squarings: EBP `8`, the stage's value saved, `f_p` loaded. -/
+def σT : List (Nat × Sym) :=
+  [(122, .lit 8), (134, .var 116), (135, .var 117), (136, .var 118), (137, fS 0), (138, fS 1), (139, fS 2)]
+
+/-- The stage's value's third limb at `24(%rsp)`. -/
+def limF : List (Nat × Nat × Nat) := [(0, 32, 40)]
+
+/-- **`Φ`'s stage**, to the first squaring: the stage's value saved, `f_p` loaded. -/
+theorem wF_ok : edgeOk2 σT hF hS 9 wF.S0 limF = true ∧ (hF.dirty ++ limF).all (covered σT [] hF hS) = true := by
+  decide +kernel
+
 sym_walk wH := run code jtL cutsL hS.i hS.S
 sym_walk wE := run code jtL cutsL eF.i eF.S
 sym_walk wQ := run code jtL cutsL pF.i pF.S
@@ -259,9 +298,28 @@ def accF2 : Sym :=
 /-- The edge from `pF` back to `Φ`'s head: the sum plus `f_p` times the stage's value. -/
 def σQ : List (Nat × Sym) := [(119, accF2), (120, accF 0), (121, accF 1)]
 
-/-- **`Φ`'s sum**, back to its head (`S0`): no write. -/
+/-- `3 w`, RAX at the weight's store. -/
+def w3S : Sym := .bin .add .W64 (.var 112) (.bin .mul .W64 (.var 112) (.lit 2))
+
+/-- The edge from `pF` to the weight's store: the sum, RAX `3 w`, the weight's slot at `5248 + 24 w(%rsp)`. -/
+def σW : List (Nat × Sym) :=
+  [(119, accF2), (120, accF 0), (121, accF 1), (143, w3S), (144, .bin .add .W64 (.ptr 0 5256) (.bin .mul .W64 w3S (.lit 8)))]
+
+/-- **`Φ`'s sum**, back to its head (`S0`) or, after the last stage, to the weight's store (`S1`): no write. -/
 theorem wQ_ok : edgeOk2 σQ pF hF 9 wQ.S0 [] = true ∧ pF.dirty.all (covered σQ [] pF hF) = true ∧
-    writesWithin wQ.S0 [] = true := by
+    writesWithin wQ.S0 [] = true ∧ edgeOk2 σW pF cW 9 wQ.S1 [] = true ∧
+    pF.dirty.all (covered σW [] pF cW) = true ∧ writesWithin wQ.S1 [] = true := by
+  decide +kernel
+
+sym_walk wW := run code jtL cutsL cW.i cW.S
+
+/-- The weight's slot. -/
+def limW : List (Nat × Nat × Nat) := [(9, 0, 24)]
+
+/-- **The weight's store**, to the next weight's head (`w + 1`) or the stop: the slot written. -/
+theorem wW_ok : edgeOk2 [(112, .bin .add .W64 (.var 112) (.lit 1))] cW hO 9 wW.S0 limW = true ∧
+    cW.dirty.all (covered [(112, .bin .add .W64 (.var 112) (.lit 1))] [] cW hO) = true ∧
+    edgeOk2 [] cW cZ 9 wW.S0 limW = true ∧ cW.dirty.all (covered [] [] cW cZ) = true := by
   decide +kernel
 
 
