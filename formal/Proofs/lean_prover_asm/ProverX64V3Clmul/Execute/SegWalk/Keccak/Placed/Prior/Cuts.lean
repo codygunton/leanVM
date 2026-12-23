@@ -189,6 +189,7 @@ def obsT : Cut2 where
 `144` (66), `2c` at `1320` (67). -/
 def pv : Cut2 where
   i := 7917
+  ret := 7929
   rs := rs
   regs := [(.rsp, .ptr 0 8), (.rbp, .var 62), (.r15, .var 15)]
   words := segW :: ⟨0, 152, 8, .var 66⟩ :: ⟨0, 1328, 8, .var 67⟩ :: startSeg

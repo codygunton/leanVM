@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Placed.Prior.Iter
+public import ProverX64V3Clmul.Execute.SegWalk.PutKit.Move
 
 /-!
 # `walk::<Segment>`'s `KECCAK` handler (x86-64), the prior words: an iteration's observe
@@ -48,7 +49,7 @@ theorem head_obs (hp : Placed code k) (hO : OverSpec c.rt c.S)
   have hex : ExOk X := exOk_of (by show ([60, 61, 62, 63] : List Nat).Nodup; decide)
     (fun p hp ↦ by
       simp only [X, XP, exH, List.mem_cons, List.not_mem_nil, or_false] at hp
-      rcases hp with rfl | rfl | rfl | rfl <;> decide)
+      rcases hp with rfl | rfl | rfl | rfl <;> exact Nat.le_of_ble_eq_true rfl)
   have hg0 : Gh X (gE X) := gE_gh HF hex
   have e60 : gE X 60 = pp + BitVec.ofNat 64 (16 * j) :=
     gE_ex HF hex (List.mem_of_getElem? (i := 0) rfl)
@@ -71,10 +72,16 @@ theorem head_obs (hp : Placed code k) (hO : OverSpec c.rt c.S)
     rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
   simp only [e0] at bm bnw bF bS bout
   have hS := M.on.held.full
-  obtain ⟨b0, b1⟩ := PutKit.base_rs (k := k) (B := hd) (rest := [(63, 16)]) rfl (g := gE X)
+  obtain ⟨b0', b1'⟩ := PutKit.base_rs (k := k) (B := hd) (rest := [(63, 16)]) rfl (g := gE X)
     (d := m)
-  rw [hg0.base] at b0
-  rw [hg0.sa] at b1
+  have b0 : (hd.envAt k (gE X) m).base 0 = c.R - 8#64 := b0'.trans hg0.base
+  have b1 : (hd.envAt k (gE X) m).base 1 = c.sa := b1'.trans hg0.sa
+  have o0 : gE X 40 = BitVec.ofNat 64 sj.seg.own.1.1 := hg0.own0
+  have o1 : gE X 41 = BitVec.ofNat 64 sj.seg.own.1.2 := hg0.own1
+  have o2 : gE X 42 = BitVec.ofNat 64 sj.seg.own.2.1 := hg0.own2
+  have o3 : gE X 43 = BitVec.ofNat 64 sj.seg.own.2.2 := hg0.own3
+  have e45 : gE X 45 = c.pgt := hg0.pgt
+  have e46 : gE X 46 = BitVec.ofNat 64 c.n := hg0.n
   have b2 : (hd.envAt k (gE X) m).base 2 = cp := by
     rw [← e63]
     exact Env.base_eq (by rw [PutKit.regions_eq (k := k) (B := hd) (rest := [(63, 16)]) rfl hg0]; rfl)
@@ -113,22 +120,22 @@ theorem head_obs (hp : Placed code k) (hO : OverSpec c.rt c.S)
           FrameAddress.sub8_add _ 104 (by decide)]
         exact W.hdrs.cellsP
       · show WordAt m.dmem ((hd.envAt k (gE X) m).base 1 + BitVec.ofNat 64 224) 4 (gE X 40).toNat
-        rw [b1, hg0.own0, toNat_ofNat_of_wordAt hS.seg.own.1 (by decide)]
+        rw [b1, o0, toNat_ofNat_of_wordAt hS.seg.own.1 (by decide)]
         exact hS.seg.own.1
       · show WordAt m.dmem ((hd.envAt k (gE X) m).base 1 + BitVec.ofNat 64 228) 4 (gE X 41).toNat
-        rw [b1, hg0.own1, toNat_ofNat_of_wordAt hS.seg.own.2.1 (by decide)]
+        rw [b1, o1, toNat_ofNat_of_wordAt hS.seg.own.2.1 (by decide)]
         exact hS.seg.own.2.1
       · show WordAt m.dmem ((hd.envAt k (gE X) m).base 1 + BitVec.ofNat 64 232) 4 (gE X 42).toNat
-        rw [b1, hg0.own2, toNat_ofNat_of_wordAt hS.seg.own.2.2.1 (by decide)]
+        rw [b1, o2, toNat_ofNat_of_wordAt hS.seg.own.2.2.1 (by decide)]
         exact hS.seg.own.2.2.1
       · show WordAt m.dmem ((hd.envAt k (gE X) m).base 1 + BitVec.ofNat 64 236) 4 (gE X 43).toNat
-        rw [b1, hg0.own3, toNat_ofNat_of_wordAt hS.seg.own.2.2.2 (by decide)]
+        rw [b1, o3, toNat_ofNat_of_wordAt hS.seg.own.2.2.2 (by decide)]
         exact hS.seg.own.2.2.2
       · show WordAt m.dmem ((hd.envAt k (gE X) m).base 1 + BitVec.ofNat 64 72) 8 (gE X 45).toNat
-        rw [b1, hg0.pgt]
+        rw [b1, e45]
         exact hS.pages.1
       · show WordAt m.dmem ((hd.envAt k (gE X) m).base 1 + BitVec.ofNat 64 80) 8 (gE X 46).toNat
-        rw [b1, hg0.n, toNat_ofNat_of_wordAt hS.pages.2 le_rfl]
+        rw [b1, e46, toNat_ofNat_of_wordAt hS.pages.2 le_rfl]
         exact hS.pages.2)
   -- The cell into R13, then the own test.
   obtain ⟨hw, hok, hcov⟩ := ok_hd
@@ -148,7 +155,7 @@ theorem head_obs (hp : Placed code k) (hO : OverSpec c.rt c.S)
     by_cases hi : i = 33
     · subst hi
       show cellJ.eval _ = gE X 33
-      rw [hcell, hg0.t]
+      exact hcell.trans hg0.t.symm
     · have hi' : (i == 33) = false := by simpa using hi
       show (sv [(33, cellJ)] i).eval _ = gE X i
       simp only [sv, List.lookup, hi', Option.getD_none]
@@ -158,11 +165,12 @@ theorem head_obs (hp : Placed code k) (hO : OverSpec c.rt c.S)
     (fresh2_none (by decide)) (fun q hq ↦ by simp [own1, mkCut] at hq)
     (Shape.bd L (⟨rfl, rfl, rfl⟩ : Shape own1 [] os) hg') id
   have hpg : X.d.s.own X.t = true → X.t / 65536 < X.d.n := fun ho ↦ by
-    have h := sd.ownPaged X.t (by
-      unfold ProverAsm.Model.Segments.SegMem.own at ho
-      unfold segOwn
-      rwa [M.own] at ho)
-    exact Nat.div_lt_of_lt_mul (by simpa [pageCells, Nat.mul_comm] using h)
+    have ho' : (ProverAsm.Model.Segments.inRange sj.seg.own.1 X.t ||
+        ProverAsm.Model.Segments.inRange sj.seg.own.2 X.t) = true := ho
+    rw [M.own] at ho'
+    have h : X.t < pageCells * c.n := sd.ownPaged X.t ho'
+    have h' : X.t < 65536 * X.d.n := h
+    exact Nat.div_lt_of_lt_mul h'
   refine (obs_done hp hO hG L hpg hA1).mono fun st h ↦ ?_
   rcases h with ⟨g, hB⟩ | h
   · exact .inl (obs_out hj M W L hB)

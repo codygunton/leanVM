@@ -47,7 +47,7 @@ theorem st0_run (hp : Placed code k) {σ1 : RtState} {h1 : SegHdrs} {tb1 : Optio
   have hex : ExOk Z := exOk_of (by show ([60, 62] : List Nat).Nodup; decide)
     (fun p hp ↦ by
       simp only [Z, XP, List.mem_cons, List.not_mem_nil, or_false] at hp
-      rcases hp with rfl | rfl <;> decide)
+      rcases hp with rfl | rfl <;> exact Nat.le_of_ble_eq_true rfl)
   have hg0 : Gh Z (gE Z) := gE_gh HF hex
   have e60 : gE Z 60 = pp :=
     gE_ex HF hex (List.mem_of_getElem? (i := 0) rfl)
@@ -69,8 +69,8 @@ theorem st0_run (hp : Placed code k) {σ1 : RtState} {h1 : SegHdrs} {tb1 : Optio
       rw [e60]; exact W.hdrs.priorP)
     M.segW M.df
   obtain ⟨hrbx1, hr141, hrbp1, hrsp1, hr151, hww⟩ := ok_st0
-  obtain ⟨b0, -⟩ := PutKit.base_rs (k := k) (B := st0) (rest := []) (by rfl) (g := gE Z) (d := m)
-  rw [hg0.base] at b0
+  obtain ⟨b0', -⟩ := PutKit.base_rs (k := k) (B := st0) (rest := []) (by rfl) (g := gE Z) (d := m)
+  have b0 : (st0.envAt k (gE Z) m).base 0 = c.R - 8#64 := b0'.trans hg0.base
   refine hA.walk hp ok_st0_conds ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨_, hcd, _⟩ ↦ ?_, fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   · -- `n = 0`: dead.
@@ -96,11 +96,11 @@ theorem st0_run (hp : Placed code k) {σ1 : RtState} {h1 : SegHdrs} {tb1 : Optio
     have M' := M.of_writes hk1 (X := fun _ ↦ False) (fun p _ ↦ heq p) (fun _ h ↦ h.elim) hrsp
       (hm.df.trans M.df) hr15 (M.segW.of_agree fun i _ ↦ heq _)
     refine .done _ ⟨hpc, ⟨σ1, h1, tb1, hk', M'⟩, W.of_agree fun p _ ↦ heq p, ?_, ?_, ?_⟩
-    · rw [hm.regs .rbp _ hrbp1]; exact e62
-    · rw [hm.regs .rbx _ hrbx1]
+    · exact (hm.regs .rbp _ hrbp1).trans e62
+    · refine (hm.regs .rbx _ hrbx1).trans ?_
       show gE Z 60 = _
       rw [e60, show BitVec.ofNat 64 (16 * 0) = 0#64 from rfl, BitVec.add_zero]
-    · rw [hm.regs .r14 _ hr141]; rfl
+    · exact (hm.regs .r14 _ hr141).trans rfl
 
 /-- **The loop**: from the head before iteration `j`, `j + d + 1 = n`, at 7917 `LoopAt n`, or a
 stop entry. -/
@@ -150,7 +150,7 @@ theorem prior_spec (hp : Placed code k) (hO : OverSpec c.rt c.S)
     (hG : ProverAsm.Statement.RawVec.GrowOneSpecFor ProverAsm.Statement.RawVec.eventGrowOneSym
       32 8 c.rt c.S)
     (hPV : PlaceValueSpec c.rt c.S) : PriorSpec k c la hk ks := by
-  intro mo tail b8 cap out x flags lanes cc base s m P sd _ AC
+  intro mo tail b8 cap out x flags lanes cc base s m _ sd _ AC
   obtain ⟨σ1, h1, tb1, hk', cp, pp, M, hdrs, hcells, hrbp, hlanes, h1320, hroom, hmax⟩ := AC
   have hn2 := (placedCells_le cc).1
   refine (st0_run (s := s) hp M ⟨hdrs, hcells, hlanes, h1320, limbsAt_nil⟩ hrbp).bind
@@ -163,7 +163,7 @@ theorem prior_spec (hp : Placed code k) (hO : OverSpec c.rt c.S)
   · obtain ⟨dt', pc'⟩ := st
     simp only at hpc
     subst hpc
-    exact pv_run hp hPV P.toOpPre hroom hmax LA'
+    exact pv_run hp hPV hroom hmax LA'
   · exact .done _ (.inr h)
 
 end

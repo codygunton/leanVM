@@ -32,10 +32,12 @@ public section
 variable [Host] {k : Nat} {c : OpCtx} {la : BitVec 64} {hk : VecHdr} {ks : Array KeccakState}
   {lanes : KeccakState} {cc : Fin 8} {base : Nat} {s : SegMem GPow} {cp pp : BitVec 64}
 
+omit [Host] in
 theorem take_outs (cc : Fin 8) (base : Nat) :
     (outs cc base).take (placedCells cc) = outs cc base :=
   List.take_of_length_le (le_of_eq (outs_length cc base))
 
+omit [Host] in
 /-- A `Vec`'s block is not empty and does not wrap, given its bytes handed out. -/
 theorem vec_block {hv : VecHdr} {b : Region} (hb : b ∈ hv.block 16) : 0 < b.2 := by
   unfold VecHdr.block at hb
@@ -47,6 +49,7 @@ theorem vec_block {hv : VecHdr} {b : Region} (hb : b ∈ hv.block 16) : 0 < b.2 
     show 0 < 16 * hv.cap.toNat
     omega
 
+omit [Host] in
 theorem vec_disjoint {hv : VecHdr} (hnw : ∀ b ∈ hv.block 16, NoWrap b.1 b.2) :
     Disjoint (hv.block 16) := by
   refine ⟨hnw, ?_⟩
@@ -55,8 +58,19 @@ theorem vec_disjoint {hv : VecHdr} (hnw : ∀ b ∈ hv.block 16, NoWrap b.1 b.2)
   · exact List.Pairwise.nil
   · exact List.pairwise_singleton _ _
 
+/-- `call_leafS` from a `SpecOrStop` contract, its pre- and postcondition first-order. -/
+theorem call_specOrStop {env : Env} {l : Label} {i : Nat} {st : MachineState}
+    {P : MachineData → Prop} {Q : MachineData → MachineData → Prop} {R : MachineState → Prop}
+    (hpc : Stop.Ok env k st (.call l i)) (hspec : SpecOrStop (Kraken.label! l) P Q)
+    (hP : P st.data)
+    (cont : ∀ st', st'.pc = Host.addrOf (k + i) → rspOf st'.data = rspOf st.data + 8#64 →
+      Q st.data st'.data → Eventually (step1 Host.exe) R st')
+    (hstop : ∀ st', AtStop st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st :=
+  call_leafS hpc hspec hP cont hstop
+
 /-- **`place_value` and back** (7917 to 7929): from `LoopAt n`, `AtPlaced`, or a stop entry. -/
-theorem pv_run (hp : Placed code k) (hPV : PlaceValueSpec c.rt c.S) (P : OpPre c)
+theorem pv_run (hp : Placed code k) (hPV : PlaceValueSpec c.rt c.S)
     (hroom : Room s) (hmax : base + placedCells cc ≤ maxCells) {m : MachineData}
     (LA : LoopAt c la hk ks lanes cc base s cp pp (placedCells cc) m) :
     Eventually (step1 Host.exe)
@@ -73,7 +87,7 @@ theorem pv_run (hp : Placed code k) (hPV : PlaceValueSpec c.rt c.S) (P : OpPre c
   have hex : ExOk Z := exOk_of (by show ([62, 66, 67] : List Nat).Nodup; decide)
     (fun p hp ↦ by
       simp only [Z, XP, List.mem_cons, List.not_mem_nil, or_false] at hp
-      rcases hp with rfl | rfl | rfl <;> decide)
+      rcases hp with rfl | rfl | rfl <;> exact Nat.le_of_ble_eq_true rfl)
   have hg0 : Gh Z (gE Z) := gE_gh HF hex
   have e62 : gE Z 62 = BitVec.ofNat 64 n :=
     gE_ex HF hex (List.mem_of_getElem? (i := 0) rfl)
@@ -97,12 +111,14 @@ theorem pv_run (hp : Placed code k) (hPV : PlaceValueSpec c.rt c.S) (P : OpPre c
         rw [e67, toNat_small (by omega)]; exact W.w1320)
     M.segW M.df
   obtain ⟨hww, hrsp1, hrdi1, hrsi1, hrdx1, hrcx1, hr81, hrbx1, hrbp1, hr151⟩ := ok_pv_leaf
-  obtain ⟨b0, b1⟩ := PutKit.base_rs (k := k) (B := pv) (rest := []) (by rfl) (g := gE Z) (d := m)
-  rw [hg0.base] at b0
-  rw [hg0.sa] at b1
+  obtain ⟨b0', b1'⟩ := PutKit.base_rs (k := k) (B := pv) (rest := []) (by rfl) (g := gE Z) (d := m)
+  have b0 : (pv.envAt k (gE Z) m).base 0 = c.R - 8#64 := b0'.trans hg0.base
+  have b1 : (pv.envAt k (gE Z) m).base 1 = c.sa := b1'.trans hg0.sa
   obtain ⟨hS8, htop, e8⟩ := pat_nums M
-  refine hA.walk hp ok_pv ⟨trivial, trivial⟩ ⟨fun st1 ⟨hm1, -, hpc1⟩ ↦ ?_, trivial⟩
+  refine hA.walk hp ok_pv ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm1, _, hpc1⟩ ↦ ?_, trivial⟩
   set env := pv.envAt k (gE Z) m with henv
+  have rr : ∀ {r : Reg64} {v : Sym}, wPv.S0.reg r = some v → reg st1.data r = v.eval env :=
+    fun h ↦ hm1.regs _ _ h
   have hk1 : Kept m.dmem st1.data.dmem := hm1.kept_ro hA.wf
   have hb0 : env.regions[0]? = some (c.R - 8#64, 2808) := by
     rw [PutKit.regions_eq (k := k) (B := pv) (rest := []) (by rfl) hg0]; rfl
@@ -130,16 +146,16 @@ theorem pv_run (hp : Placed code k) (hPV : PlaceValueSpec c.rt c.S) (P : OpPre c
     M.T_not_frame hT ((pat_inFrame M).2 ⟨h.1, by omega⟩)
   -- The arguments.
   have hrdi : reg st1.data .rdi = c.R + BitVec.ofNat 64 528 := by
-    rw [hm1.regs .rdi _ hrdi1]
+    rw [rr hrdi1]
     show env.base 0 + BitVec.ofInt 64 536 = _
     rw [b0, show BitVec.ofInt 64 536 = BitVec.ofNat 64 536 from rfl,
       FrameAddress.sub8_add _ 536 (by decide)]
   have hrcx : reg st1.data .rcx = c.R + BitVec.ofNat 64 848 := by
-    rw [hm1.regs .rcx _ hrcx1]
+    rw [rr hrcx1]
     show env.base 0 + BitVec.ofInt 64 856 = _
     rw [b0, show BitVec.ofInt 64 856 = BitVec.ofNat 64 856 from rfl,
       FrameAddress.sub8_add _ 856 (by decide)]
-  have hrsi : reg st1.data .rsi = pp := (hm1.regs .rsi _ hrsi1).trans e66
+  have hrsi : reg st1.data .rsi = pp := (rr hrsi1).trans e66
   have hlenW : (getRun (outs cc base) s).1.length = n := by
     rw [getRun_length, outs_length]
   have hprior := W.prior
@@ -155,12 +171,13 @@ theorem pv_run (hp : Placed code k) (hPV : PlaceValueSpec c.rt c.S) (P : OpPre c
     · rw [hrspE1]
       unfold Apart
       right
-      rw [toNat_sub_of_le (by rw [e8]; omega), e8, oe]
+      have oe' : (c.R + 528#64).toNat = c.R.toNat - 8 + (528 + 8) := oe
+      rw [ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (by rw [e8]; omega), e8, oe']
       omega
-  refine call_leafS (Stp := AtStop) hpc1
+  refine call_specOrStop (env := env) (l := placeValueLabel) hpc1
     (hPV σ1 (priorOf (getRun (outs cc base) s).1) (keccakF1600 lanes) cc)
     ⟨hCP.rt, hdf1, hCP.align, by rw [hrdi]; exact hout,
-      by rw [hm1.regs .rdx _ hrdx1]; show (gE Z 62).toNat = _
+      by rw [rr hrdx1]; show (gE Z 62).toNat = _
          rw [e62, toNat_small (by omega), priorOf_length, hlenW],
       by
         rw [hrsi]
@@ -173,14 +190,14 @@ theorem pv_run (hp : Placed code k) (hPV : PlaceValueSpec c.rt c.S) (P : OpPre c
         rw [hrcx, add_ofNat]
         exact (W.lanesW l hl).of_agree fun t ht ↦ keep1 _ (by
           rw [add_ofNat, pat_R_add M (by omega)]; omega),
-      by rw [hm1.regs .r8 _ hr81]; show (gE Z 67).toNat = _; rw [e67, toNat_small (by omega)]⟩
+      by rw [rr hr81]; show (gE Z 67).toNat = _; rw [e67, toNat_small (by omega)]⟩
     (fun st2 hpc2 hrsp2 hpost ↦ ?_) (fun st h ↦ .done _ (.inr h))
   obtain ⟨hdf2, σ', hv, hrt, hno, hvec, hlimbs2, hls, hhand⟩ := hpost
   rw [hrdi] at hrt hno hvec
   have hrsp2' : rspOf st2.data = c.R := by
     rw [hrsp2, hrspE1]; exact BitVec.sub_add_cancel _ _
   have hr15m1 : reg st1.data .r15 = reg m .r15 :=
-    (hm1.regs .r15 _ hr151).trans ((PutKit.gE_fixed (X := Z)).regs .r15)
+    (rr hr151).trans ((PutKit.gE_fixed (X := Z)).regs .r15)
   have hGnum : ∀ p, InRange (c.R + BitVec.ofNat 64 528) placedBytes p →
       c.R.toNat + 528 ≤ p.toNat ∧ p.toNat < c.R.toNat + 584 := fun p h ↦
     (pat_inR M (o := 528) (n := 56) (by decide)).1 h
@@ -206,15 +223,15 @@ theorem pv_run (hp : Placed code k) (hPV : PlaceValueSpec c.rt c.S) (P : OpPre c
       · have hbL := mem_L_of_T (la := la) (hk' := hk') hb
         have hstk : NoWrap (c.R - 8#64 - BitVec.ofNat 64 c.S) (c.S + 16) := by
           unfold NoWrap
-          rw [toNat_sub_of_le (by rw [e8]; omega), e8]
+          rw [ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (by rw [e8]; omega), e8]
           omega
         refine not_inRange_of_apart' (M.mapped b hbL).2.1 hstk (M.off.stack b hbL) hpb ?_
         unfold scratch at hsc
         rw [hrspE1] at hsc
         have := (ProverX64V3Clmul.Runtime.inRange_iff (by
-          unfold NoWrap; rw [toNat_sub_of_le (by rw [e8]; omega), e8]; omega)).1 hsc
-        rw [toNat_sub_of_le (by rw [e8]; omega), e8] at this
-        rw [ProverX64V3Clmul.Runtime.inRange_iff hstk, toNat_sub_of_le (by rw [e8]; omega), e8]
+          rw [ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (by rw [e8]; omega), e8]; omega)).1 hsc
+        rw [ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (by rw [e8]; omega), e8] at this
+        rw [ProverX64V3Clmul.Runtime.inRange_iff hstk, ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (by rw [e8]; omega), e8]
         omega
     · exact hg (hGnum p hG)
     · exact ProverX64V3Clmul.KeccakGkr.not_isNone_of_isSome (hk1 p hm) hun
@@ -256,12 +273,11 @@ theorem pv_run (hp : Placed code k) (hPV : PlaceValueSpec c.rt c.S) (P : OpPre c
     exact keep2 _ (.inr hin) (hTnum _ hin) fun h ↦
       M.T_not_frame hin ((pat_inFrame M).2 ⟨by omega, by omega⟩)
   have hrbx : reg st2.data .rbx = c.sa := by
-    rw [hrt.1.1 .rbx rfl, hm1.regs .rbx _ hrbx1]
+    refine ((hrt.1.1 .rbx rfl).trans (rr hrbx1)).trans ?_
     show env.base 1 + BitVec.ofInt 64 0 = _
     rw [b1, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
   have hrbp2 : (reg st2.data .rbp).toNat = n := by
-    rw [hrt.1.1 .rbp rfl, hm1.regs .rbp _ hrbp1]
-    show (gE Z 62).toNat = _
+    rw [show reg st2.data .rbp = gE Z 62 from (hrt.1.1 .rbp rfl).trans (rr hrbp1)]
     rw [e62, toNat_small (by omega)]
   have hlenV : (placeValue (priorOf (getRun (outs cc base) s).1) (keccakF1600 lanes) cc).length =
       n := by

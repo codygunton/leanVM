@@ -31,8 +31,7 @@ theorem prefix_not_slot {pp : BitVec 64} {N j i : Nat} (hnw : NoWrap pp N) (hj :
     (hi : i < 16 * j) : ¬ InRange (pp + BitVec.ofNat 64 (16 * j)) 16 (pp + BitVec.ofNat 64 i) := by
   intro h
   unfold NoWrap at hnw
-  rw [ProverX64V3Clmul.Runtime.inRange_iff (by
-      unfold NoWrap; rw [toNat_add_of_lt (by omega)]; omega),
+  rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [toNat_add_of_lt (by omega)]; omega),
     toNat_add_of_lt (by omega), toNat_add_of_lt (by omega)] at h
   omega
 
@@ -57,7 +56,7 @@ theorem obs_next (hp : Placed code k) {j : Nat} (hj : j < placedCells cc) {m : M
   have hex : ExOk Y := exOk_of (by show ([60, 61, 62, 64, 65, 66, 67] : List Nat).Nodup; decide)
     (fun p hp ↦ by
       simp only [Y, XP, exS, List.mem_cons, List.not_mem_nil, or_false] at hp
-      rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+      rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> exact Nat.le_of_ble_eq_true rfl)
   have hgY : Gh Y (gE Y) := gE_gh HF hex
   have e60 : gE Y 60 = pp + BitVec.ofNat 64 (16 * j) :=
     gE_ex HF hex (List.mem_of_getElem? (i := 0) rfl)
@@ -79,10 +78,10 @@ theorem obs_next (hp : Placed code k) {j : Nat} (hj : j < placedCells cc) {m : M
     (b := (pp, 16 * placedCells cc)) pp_mem (o := 16 * j) (n := 16) hslotLe (by decide)
   have hnwPP : NoWrap pp (16 * placedCells cc) :=
     (M.mapped _ (mem_L_of_T (la := la) (hk' := hk') pp_mem)).2.1
-  obtain ⟨b0, b1⟩ := PutKit.base_rs (k := k) (B := obsT) (rest := [(60, 16)]) rfl (g := gE Y)
+  obtain ⟨b0', b1'⟩ := PutKit.base_rs (k := k) (B := obsT) (rest := [(60, 16)]) rfl (g := gE Y)
     (d := m)
-  rw [hgY.base] at b0
-  rw [hgY.sa] at b1
+  have b0 : (obsT.envAt k (gE Y) m).base 0 = c.R - 8#64 := b0'.trans hgY.base
+  have b1 : (obsT.envAt k (gE Y) m).base 1 = c.sa := b1'.trans hgY.sa
   have b2 : (obsT.envAt k (gE Y) m).base 2 = pp + BitVec.ofNat 64 (16 * j) := by
     rw [← e60]
     exact Env.base_eq (by rw [PutKit.regions_eq (k := k) (B := obsT) (rest := [(60, 16)]) rfl hgY]; rfl)
@@ -192,11 +191,11 @@ theorem obs_next (hp : Placed code k) {j : Nat} (hj : j < placedCells cc) {m : M
       · exact hs0
       · exact hs1
     · exact (hm.regs .rbp _ hrbp').trans (by show gE Y 62 = _; rw [e62])
-    · rw [hm.regs .rbx _ hrbx']
+    · refine (hm.regs .rbx _ hrbx').trans ?_
       show (obsT.envAt k (gE Y) m).base 2 + BitVec.ofInt 64 16 = _
       rw [b2, show BitVec.ofInt 64 16 = BitVec.ofNat 64 16 from rfl, add_ofNat,
         show 16 * j + 16 = 16 * (j + 1) by omega]
-    · rw [hm.regs .r14 _ hr14']
+    · refine (hm.regs .r14 _ hr14').trans ?_
       show BinOp.apply .add .W64 (gE Y 61) (BitVec.ofNat 64 1) = _
       rw [e61, ofNat_add_one]
   refine hA.walk hp ok_obsT ⟨trivial, trivial, trivial⟩
