@@ -249,16 +249,6 @@ def TermAt (d : DataMem) (a : BitVec 64) (t : ProverAsm.Model.Bus.Leaves.Term) :
 def TermsAt (d : DataMem) (a p : BitVec 64) (ts : Array ProverAsm.Model.Bus.Leaves.Term) : Prop :=
   VecAt d a p ts.size ∧ ∀ i (h : i < ts.size), TermAt d (off p (48 * i)) ts[i]
 
-/-- `push_terms`' jump table, on the coordinate's discriminant. -/
-def pushTermsJT : Label := ".LJTI383_0"
-
-/-- The jump table's targets, by the discriminant (`Const`, `Col`, `Scaled`, `Prod`, `Index`, `Public`, `Sum`):
-`.LBB383_11`, `.LBB383_1`, `.LBB383_2`, `.LBB383_3`, `.LBB383_4`, `.LBB383_7`, `.LBB383_8` of the pinned assembly, as
-the ingested code names them. -/
-def pushTermsArms : List Label :=
-  [".LLeafPushTerms_11", ".LLeafPushTerms_1", ".LLeafPushTerms_2", ".LLeafPushTerms_3", ".LLeafPushTerms_4",
-    ".LLeafPushTerms_7", ".LLeafPushTerms_8"]
-
 /-- `push_terms`' constant: `G_SPILL_256`'s first 16 bytes (`.LCPI383_0`), which its `mul_base`s read; the entry of
 `prove_balance`'s read-only data (`pushTermsTable_mem`). -/
 def pushTermsTable : Label × List UInt8 := (".LCPI383_0", reduceNibbles)
