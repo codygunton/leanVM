@@ -172,8 +172,18 @@ jobs:
           Bridge/rustc_prover/build.sh
           git diff --exit-code -- Bridge/rustc_prover/SHA256SUMS
           Bridge/rustc_prover/ingest/wrappers.sh --check
+          Bridge/rustc_prover/ingest/placement.py --check
           (cd Bridge && lake build ProverX64V3ClmulCode)
           Bridge/rustc_prover/ingest/faithful.sh --no-panic-skip
+      # Every ingested function placed: the pin linked with a driver (`run/link-prover.sh`) passes
+      # `check-linked-elf-prover-x64`, whose acceptance is `AllPlaced` for the host it builds (`ProverAsm.LinkedX64`).
+      - name: Check the linked prover pin's layout
+        if: inputs.targets == ''
+        working-directory: formal/Proofs/lean_prover_asm
+        run: |
+          lake build ProverAsmPlacement check-linked-elf-prover-x64
+          run/link-prover.sh "$RUNNER_TEMP/prover.elf"
+          .lake/build/bin/check-linked-elf-prover-x64 "$RUNNER_TEMP/prover.elf"
       # The gates fail on a real change: a changed instruction or relocation against the ingestion, a changed shared
       # function or alignment file, a flipped byte of the known answers, and a changed statement that still elaborates
       # against its proofs. A hypothesis that no proof uses is listed there as one.
