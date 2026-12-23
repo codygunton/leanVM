@@ -189,7 +189,9 @@ theorem pre_walkConsts_const : ∀ r ∈ walkConsts, ConstArea σ m S r.1 r.2 :=
       rcases List.mem_append.1 hr with hr | hr
       · exact P.pools.2.2.2.2.1 r hr
       · exact (P.segConsts.2 r hr).1
-  · rw [List.mem_singleton.1 hr]; exact P.pools.2.2.2.2.2.2.1
+  · rcases List.mem_cons.1 hr with rfl | hr
+    · exact P.pools.2.2.2.2.2.2.1
+    · exact P.keccakConsts.2.1 r hr
 
 include P in
 /-- **A byte of the walk's read-only data**: off the entry's stack, what the walk writes, the page
@@ -429,6 +431,33 @@ theorem Opened.held_leaf {d : DataMem} (hk : Kept m.dmem d)
           · exact (pre_ro_ok P hrw hz).2.2 h
           · exact (pre_ro_ok P hrw hz).2.1 (pageByte_walkT h)
         · rw [List.mem_singleton.1 hr']; exact P.errConsts.2 _ htd r hr⟩
+    kconsts := ⟨WalkMem.keccakConsts_of_agree P.keccakConsts.1 fun o ho i hi ↦ by
+        have hr : ((addrOf o.1, o.2) : Region) ∈ walkConsts :=
+          List.mem_append_left _ (List.mem_append_right _
+            (List.mem_cons_of_mem _ (List.mem_map_of_mem ho)))
+        have hin : InRange (addrOf o.1) o.2 (addrOf o.1 + BitVec.ofNat 64 i) := inRange_off0 hi
+        exact agW _ (pre_ro_ok P hr hin).1 fun hw ↦ (pre_ro_ok P hr hin).2.1 (.inl hw),
+      fun r hr ↦ by
+        have hca := P.keccakConsts.2.1 r hr
+        have hrw : r ∈ walkConsts :=
+          List.mem_append_left _ (List.mem_append_right _ (List.mem_cons_of_mem _ hr))
+        have hpos : 0 < r.2 := by
+          simp only [keccakRoRegions, WalkMem.keccakRoLabels, List.map_cons, List.map_nil,
+            List.mem_cons, List.not_mem_nil, or_false] at hr
+          rcases hr with rfl | rfl | rfl <;> exact Nat.zero_lt_succ _
+        refine ⟨hca.1, fun q ⟨r', hr', hq⟩ ↦ ?_, fun q hq ↦ ?_, fun r' hr' ↦ ?_, caC hca hpos⟩
+        · rw [List.mem_singleton.1 hr'] at hq
+          have := hca.2.2 _ hq
+          rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at this
+        · obtain ⟨hnw, hp, hin⟩ := (E.regions_kind P hS) q hq
+          refine apart_of_sep hca.1 hnw hpos hp (A := fun q ↦ ¬ entryByte K m S bl pg pgt n q)
+            (fun z hz h ↦ ?_) fun z hz h ↦ h (hin z hz)
+          rcases h with h | h | h | h
+          · exact pre_const_scratch P hca hz h
+          · exact (pre_ro_ok P hrw hz).2.1 (.inl (.inl h))
+          · exact (pre_ro_ok P hrw hz).2.2 h
+          · exact (pre_ro_ok P hrw hz).2.1 (pageByte_walkT h)
+        · rw [List.mem_singleton.1 hr']; exact P.keccakConsts.2.2 _ htd r hr⟩
     live := fun b hb ↦ by
       obtain ⟨hl, hmp, hnw⟩ := P.live b (E.s_bl hb)
       exact ⟨hl, fun i hi ↦ hk _ (hmp i hi), hnw⟩

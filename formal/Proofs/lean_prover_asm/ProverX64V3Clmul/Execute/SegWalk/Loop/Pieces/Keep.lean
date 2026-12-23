@@ -130,6 +130,27 @@ theorem Held.err_mapped (H : Held c s d) {r : Region} (hr : r ∈ errConstRegion
   obtain ⟨pr, hpr, j, hj, -, rfl⟩ := errConst_byte hr hp
   rw [H.errConsts.1 pr hpr j hj]; rfl
 
+/-- A byte of `KECCAK`'s tables is off the frame. -/
+theorem Held.kc_off (H : Held c s d) {r : Region} (hr : r ∈ keccakRoRegions) {p : BitVec 64}
+    (hp : InRange r.1 r.2 p) : ¬ c.inFrame p := fun hf ↦
+  not_inRange_of_apart' (H.kconsts.2 r hr).1 (H.disj.1 _ (List.mem_append_left _ List.mem_cons_self))
+    ((H.kconsts.2 r hr).2.2.1 _ (List.mem_append_left _ List.mem_cons_self)) hp hf
+
+/-- A byte of `KECCAK`'s tables is one of an object's of `keccakRoLabels`. -/
+theorem keccakRo_byte {r : Region} (hr : r ∈ keccakRoRegions) {p : BitVec 64}
+    (hp : InRange r.1 r.2 p) :
+    ∃ o ∈ WalkMem.keccakRoLabels, ∃ j < o.2, r = (addrOf o.1, o.2) ∧
+      p = addrOf o.1 + BitVec.ofNat 64 j := by
+  obtain ⟨o, ho, rfl⟩ := List.mem_map.1 hr
+  exact ⟨o, ho, (p - addrOf o.1).toNat, hp, rfl,
+    by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]; abel⟩
+
+/-- A byte of `KECCAK`'s tables is mapped. -/
+theorem Held.kc_mapped (H : Held c s d) {r : Region} (hr : r ∈ keccakRoRegions) {p : BitVec 64}
+    (hp : InRange r.1 r.2 p) : (d.get? p).isSome := by
+  obtain ⟨o, ho, j, hj, -, rfl⟩ := keccakRo_byte hr hp
+  exact WalkMem.keccakRo_mapped H.kconsts.1 o ho j hj
+
 /-! ## The objects where memory agrees -/
 
 /-- **The jump tables stay** where memory agrees on their bytes. -/
@@ -397,16 +418,17 @@ theorem Held.plan_agree (H : Held c s d) (hag : ∀ p, c.K.reads p → d'.get? p
 
 /-- **What `Held` reads outside the frame and the bytecode counts**: the shared reads, the taken
 streams', rows' and Keccak steps' blocks, the `Run`, the `Vec<Lanes>`'s header, the jump tables,
-the program's sites. -/
+the program's sites, the strings, `KECCAK`'s tables. -/
 @[expose] def heldReads (c : Ctx) (s : LS) (d : DataMem) (p : BitVec 64) : Prop :=
   c.K.reads p ∨ InRegions (s.hs.block 40 ++ rowBlocks s.rs ++ s.lb) p ∨ InRange c.ra runBytes p ∨
     InRange c.la 24 p ∨ (∃ r ∈ segJtRegions, InRange r.1 r.2 p) ∨
-    sitesFoot d (BitVec.ofNat 64 c.ph.program.toNat) p ∨ InRegions errConstRegions p
+    sitesFoot d (BitVec.ofNat 64 c.ph.program.toNat) p ∨ InRegions errConstRegions p ∨
+    InRegions keccakRoRegions p
 
 /-- A byte of the frame is none `Held` reads outside it. -/
 theorem Held.frame_not_reads (H : Held c s d) {p : BitVec 64} (hp : c.inFrame p) :
     ¬ heldReads c s d p := by
-  rintro (h | h | h | h | ⟨r, hr, h⟩ | h | ⟨r, hr, h⟩)
+  rintro (h | h | h | h | ⟨r, hr, h⟩ | h | ⟨r, hr, h⟩ | ⟨r, hr, h⟩)
   · exact H.reads_off h hp
   · obtain ⟨b, hb, hin⟩ := h
     refine H.blocks_off ⟨b, ?_, hin⟩ hp
@@ -420,6 +442,7 @@ theorem Held.frame_not_reads (H : Held c s d) {p : BitVec 64} (hp : c.inFrame p)
   · exact H.jt_off hr h hp
   · exact (H.sites.2 p h).2.1 ⟨frameReg c.R, List.mem_append_left _ List.mem_cons_self, hp⟩
   · exact H.err_off hr h hp
+  · exact H.kc_off hr h hp
 
 /-- **`Held` where memory agrees** on what it reads outside the frame and the bytecode counts
 (`heldReads`) and on what it reads in the frame (`heldFrame`), the step count `n` in its slot, the
@@ -485,8 +508,13 @@ theorem Held.agreeR (H : Held c s d) (hk : Kept d d')
       H.jt.2⟩
     sites := ⟨SitesAt.of_foot H.sites.1 hsites, fun q hq ↦ H.sites.2 q (sitesFoot_of_agree hsites hq)⟩
     errConsts := ⟨fun pr hpr ↦ Hints.BytesAt.of_agree (H.errConsts.1 pr hpr) fun i hi ↦
-        hag _ (.inr (.inr (.inr (.inr (.inr (.inr ⟨_, List.mem_map_of_mem hpr, inRange_off0 hi⟩)))))),
+        hag _ (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨_, List.mem_map_of_mem hpr,
+          inRange_off0 hi⟩))))))),
       H.errConsts.2⟩
+    kconsts := ⟨WalkMem.keccakConsts_of_agree H.kconsts.1 fun o ho i hi ↦
+        hag _ (.inr (.inr (.inr (.inr (.inr (.inr (.inr ⟨_, List.mem_map_of_mem ho,
+          inRange_off0 hi⟩))))))),
+      H.kconsts.2⟩
     live := fun b hb ↦ ⟨(H.live b hb).1, fun i hi ↦ hk _ ((H.live b hb).2.1 i hi), (H.live b hb).2.2⟩
     mapped := fun r hr i hi ↦ hk _ (H.mapped r hr i hi)
     disj := H.disj

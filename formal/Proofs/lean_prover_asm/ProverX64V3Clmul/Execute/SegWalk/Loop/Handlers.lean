@@ -35,9 +35,8 @@ As `walk::<Mem>`'s (`WalkMem/Handlers.lean`):
   list, with `S` bytes of stack below a call from the loop (`S - (walkFrame + 8)` for the walk's
   stack `S`). `ExecError::new` enters through its proof (`ErrNew.execErrorNew_spec`): its own
   callees' contracts (`malloc`, `memcpy`, `format_inner`) with `144` bytes fewer, its frame.
-- `OpenHandlers`: what is not proved yet: `KECCAK`'s (`5`) open pieces (`Keccak.OpenPieces`) and
-  its read-only data at every entry (`Keccak.ConstsOk`), from which `Keccak.keccak_ok` proves its
-  `OpOk`.
+- `OpenHandlers`: what is not proved yet: `KECCAK`'s (`5`) open pieces (`Keccak.OpenPieces`), from
+  which `Keccak.keccak_ok` proves its `OpOk`.
 - `handlersOk`: every handler's obligation. The proved ones: the hints `FrameAddress` (`0`,
   `FrameAddress.hintOk`), `AllocFrames` (`1`, `AllocFrames.hintOk`), `Alloc` (`2`,
   `Alloc.hintOk`), `AllocDyn` (`3`, `AllocDyn.hintOk`), `AllocArm` (`4`, `AllocArm.hintOk`),
@@ -172,11 +171,9 @@ theorem deref : Deref.Callees rt S :=
 end SegWalkCallees
 
 /-- **What is not proved yet**: `KECCAK`'s open pieces on the callees' stack below the walk's frame
-and its return slot (`Keccak.OpenPieces`), and its read-only data at every entry
-(`Keccak.ConstsOk`). -/
+and its return slot (`Keccak.OpenPieces`). -/
 structure OpenHandlers (K : WalkKit GPow) (LK : LoopKit) (rt : Runtime) (S : Nat) : Prop where
   keccakPieces : Keccak.OpenPieces rt (S - (walkFrame + 8))
-  keccakConsts : Keccak.ConstsOk K LK rt S
 
 /-- **Every handler's obligation**, from the callees' contracts, the program's length law
 (`Jump.PlanLenLaw`) and what is not proved yet. -/
@@ -229,7 +226,7 @@ theorem handlersOk {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : Nat}
     | 0, _ => exact hXM.1 | 1, _ => exact hXM.2 | 2, _ => exact Set.set_ok C.set
     | 3, _ => exact Deref.deref_ok C.deref PL
     | 4, _ => exact Jump.jump_ok C.jump PL
-    | 5, _ => exact Keccak.keccak_ok U.keccakPieces C.execErrorNew U.keccakConsts
+    | 5, _ => exact Keccak.keccak_ok U.keccakPieces C.execErrorNew
     | _ + 6, h => exact absurd h (by omega)
 
 /-- **`walk::<Segment>` meets its contract**, its code at `k`, from its callees' contracts

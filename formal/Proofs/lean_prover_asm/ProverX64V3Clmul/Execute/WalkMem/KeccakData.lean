@@ -102,6 +102,74 @@ theorem rcWords_of_rcAt [Kraken.Labels] {d : DataMem} (h : RcAt d) :
     ∀ i (hi : i < keccakRC.length), WordAt d (rcAddr + BitVec.ofNat 64 (8 * i)) 8 keccakRC[i].toNat :=
   wordAt_of_bytesAt_words h
 
+/-- **Each byte of the handler's read-only objects is a byte of `KeccakConsts`'**: an offset `i`
+into `cell_parts` (17 entries of two words), the round constants or the absent cell's 3 words. -/
+private theorem keccakRo_cases [Kraken.Labels] {P : BitVec 64 → Prop}
+    (hcp : ∀ c < keccakCells.length, ∀ j < 8,
+      P (addrOf cellPartsLabel + BitVec.ofNat 64 (16 * c) + BitVec.ofNat 64 j) ∧
+      P (addrOf cellPartsLabel + BitVec.ofNat 64 (16 * c + 8) + BitVec.ofNat 64 j))
+    (hrc : ∀ i < 192, P (rcAddr + BitVec.ofNat 64 i))
+    (hz : ∀ c < 3, ∀ j < 8, P (addrOf zeroWordLabel + BitVec.ofNat 64 (8 * c) + BitVec.ofNat 64 j)) :
+    ∀ o ∈ keccakRoLabels, ∀ i < o.2, P (addrOf o.1 + BitVec.ofNat 64 i) := by
+  intro o ho i hi
+  simp only [keccakRoLabels, List.mem_cons, List.not_mem_nil, or_false] at ho
+  rcases ho with rfl | rfl | rfl
+  · simp only at hi ⊢
+    have hc : i / 16 < keccakCells.length := by
+      rw [show keccakCells.length = 17 from rfl]; omega
+    by_cases h8 : i % 16 < 8
+    · have := (hcp (i / 16) hc (i % 16) h8).1
+      rwa [BitVec.add_assoc, ← BitVec.ofNat_add, show 16 * (i / 16) + i % 16 = i by omega] at this
+    · have := (hcp (i / 16) hc (i % 16 - 8) (by omega)).2
+      rwa [BitVec.add_assoc, ← BitVec.ofNat_add,
+        show 16 * (i / 16) + 8 + (i % 16 - 8) = i by omega] at this
+  · exact hrc i hi
+  · simp only at hi ⊢
+    have := hz (i / 8) (by omega) (i % 8) (by omega)
+    rwa [BitVec.add_assoc, ← BitVec.ofNat_add, show 8 * (i / 8) + i % 8 = i by omega] at this
+
+/-- **The handler's read-only objects are mapped** where `KeccakConsts` holds. -/
+theorem keccakRo_mapped [Kraken.Labels] {d : DataMem} (h : KeccakConsts d) :
+    ∀ o ∈ keccakRoLabels, ∀ i < o.2, (d.get? (addrOf o.1 + BitVec.ofNat 64 i)).isSome := by
+  obtain ⟨hcp, hrc, hz⟩ := h
+  refine keccakRo_cases (P := fun p ↦ (d.get? p).isSome)
+    (fun c hc j hj ↦ ⟨(hcp c hc).1.1 j hj, (hcp c hc).2.1 j hj⟩)
+    (fun i hi ↦ ?_) fun c hc j hj ↦ (hz c hc).1 j hj
+  rw [hrc i (by rw [rcBytes_length]; exact hi)]
+  rfl
+
+/-- **`KeccakConsts` survives a change of memory** that keeps the handler's read-only objects. -/
+theorem keccakConsts_of_agree [Kraken.Labels] {d d' : DataMem} (h : KeccakConsts d)
+    (hag : ∀ o ∈ keccakRoLabels, ∀ i < o.2,
+      d'.get? (addrOf o.1 + BitVec.ofNat 64 i) = d.get? (addrOf o.1 + BitVec.ofNat 64 i)) :
+    KeccakConsts d' := by
+  have hb := keccakRo_cases (P := fun p ↦ d'.get? p = d.get? p)
+  have cp : ∀ c < keccakCells.length, ∀ j < 8,
+      d'.get? (addrOf cellPartsLabel + BitVec.ofNat 64 (16 * c) + BitVec.ofNat 64 j) =
+          d.get? (addrOf cellPartsLabel + BitVec.ofNat 64 (16 * c) + BitVec.ofNat 64 j) ∧
+        d'.get? (addrOf cellPartsLabel + BitVec.ofNat 64 (16 * c + 8) + BitVec.ofNat 64 j) =
+          d.get? (addrOf cellPartsLabel + BitVec.ofNat 64 (16 * c + 8) + BitVec.ofNat 64 j) := by
+    intro c hc j hj
+    have hc' : c < 17 := by rwa [show keccakCells.length = 17 from rfl] at hc
+    refine ⟨?_, ?_⟩
+    · have := hag _ (List.mem_cons_self ..) (16 * c + j) (by simp only; omega)
+      rwa [BitVec.ofNat_add, ← BitVec.add_assoc] at this
+    · have := hag _ (List.mem_cons_self ..) (16 * c + 8 + j) (by simp only; omega)
+      rwa [BitVec.ofNat_add (16 * c + 8), ← BitVec.add_assoc] at this
+  have zw : ∀ c < 3, ∀ j < 8,
+      d'.get? (addrOf zeroWordLabel + BitVec.ofNat 64 (8 * c) + BitVec.ofNat 64 j) =
+        d.get? (addrOf zeroWordLabel + BitVec.ofNat 64 (8 * c) + BitVec.ofNat 64 j) := by
+    intro c hc j hj
+    have := hag (zeroWordLabel, 24) (by simp [keccakRoLabels]) (8 * c + j) (by simp only; omega)
+    rwa [BitVec.ofNat_add, ← BitVec.add_assoc] at this
+  obtain ⟨hcp, hrc, hz⟩ := h
+  refine ⟨fun c hc ↦ ⟨(hcp c hc).1.of_agree fun j hj ↦ (cp c hc j hj).1,
+      (hcp c hc).2.of_agree fun j hj ↦ (cp c hc j hj).2⟩, fun i hi ↦ ?_,
+    fun c hc ↦ (hz c hc).of_agree fun j hj ↦ zw c hc j hj⟩
+  have := hag (ProverAsm.Statement.Keccak.rcLabel, 192) (by simp [keccakRoLabels]) i
+    (by rw [rcBytes_length] at hi; exact hi)
+  exact this.trans (hrc i hi)
+
 /-- **A step's Keccak lanes pushed**, from `d` to `d'`, the `Vec<Lanes>` at `la` going from `hk` and
 `ks` to `hk'` and `ks'`: none (a step other than `KECCAK`: the `Vec`'s 24 bytes and its block
 unchanged), or one lane state `lanes` (`keccak_steps.push`, `execute.rs:1436`): the `Vec` grown to

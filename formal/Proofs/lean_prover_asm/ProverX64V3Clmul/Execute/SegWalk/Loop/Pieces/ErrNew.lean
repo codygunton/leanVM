@@ -212,7 +212,11 @@ theorem Held.of_rt {d : DataMem} (H : Held c s d) {d' : DataMem} {σ' : RtState}
     errConsts := ⟨H1.errConsts.1, fun r hr ↦ ⟨(H1.errConsts.2 r hr).1, fun p ⟨r', hr', hp⟩ ↦ by
       rw [List.mem_singleton.1 hr'] at hp
       exact hno ((H.errConsts.2 r hr).2.1 p ⟨r, List.mem_singleton_self _, hp⟩)
-        (H.err_mapped hr hp), (H1.errConsts.2 r hr).2.2⟩⟩ }
+        (H.err_mapped hr hp), (H1.errConsts.2 r hr).2.2⟩⟩
+    kconsts := ⟨H1.kconsts.1, fun r hr ↦ ⟨(H1.kconsts.2 r hr).1, fun p ⟨r', hr', hp⟩ ↦ by
+      rw [List.mem_singleton.1 hr'] at hp
+      exact hno ((H.kconsts.2 r hr).2.1 p ⟨r, List.mem_singleton_self _, hp⟩)
+        (H.kc_mapped hr hp), (H1.kconsts.2 r hr).2.2⟩⟩ }
 
 /-! ## The frame and the callees' stack -/
 
@@ -523,7 +527,7 @@ theorem On.of_errNew (h : On c s m0) (hrsp : rspOf m = c.R - 8#64) (hdf : m.df =
         · exact List.mem_append_left _ hr)) p hin)
   have hagR : ∀ p, heldReads c s m0.dmem p → m'.dmem.get? p = m0.dmem.get? p := by
     intro p hp
-    rcases hp with hr | ⟨r, hr, hin⟩ | hin | hin | ⟨r, hr, hin⟩ | hq | ⟨r, hr, hin⟩
+    rcases hp with hr | ⟨r, hr, hin⟩ | hin | hin | ⟨r, hr, hin⟩ | hq | ⟨r, hr, hin⟩ | ⟨r, hr, hin⟩
     · obtain ⟨h1, h2, -, h4⟩ := H.readsOk p hr
       exact keep p h1 h2 (H.reads_off hr) (by rw [← hwin]; exact h4)
     · exact hblkK r (List.mem_append_right _ (LS.mem_blocks_rest hr)) p hin
@@ -538,6 +542,9 @@ theorem On.of_errNew (h : On c s m0) (hrsp : rspOf m = c.R - 8#64) (hdf : m.df =
     · obtain ⟨hnw, hown', -, -, hst⟩ := H.errConsts.2 r hr
       exact keep p (hown' p ⟨r, List.mem_singleton_self _, hin⟩) (H.err_mapped hr hin)
         (H.err_off hr hin) (offW hnw hst p hin)
+    · obtain ⟨hnw, hown', -, -, hst⟩ := H.kconsts.2 r hr
+      exact keep p (hown' p ⟨r, List.mem_singleton_self _, hin⟩) (H.kc_mapped hr hin)
+        (H.kc_off hr hin) (offW hnw hst p hin)
   -- The frame's bytes the loop keeps.
   have hagF : ∀ p, c.inFrame p → ¬ W0 p → ¬ InRange (reg m .rdi) errBytes p →
       m'.dmem.get? p = m0.dmem.get? p := fun p hf hw ho ↦ hsame p fun hh ↦ by
@@ -784,7 +791,8 @@ theorem On.of_res {m m' : MachineData} (h : On c s m) (hrsp : rspOf m' = c.R)
     List.mem_append_left _ (List.mem_append_left _ hmem)
   have hnr : ∀ p, heldReads c s m.dmem p → ¬ InRange c.res walkResBytes p := by
     intro p hp hr
-    rcases hp with hp | ⟨y, hy, hin⟩ | hin | hin | ⟨r, hr', hin⟩ | hq | ⟨r, hr', hin⟩
+    rcases hp with hp | ⟨y, hy, hin⟩ | hin | hin | ⟨r, hr', hin⟩ | hq | ⟨r, hr', hin⟩ |
+      ⟨r, hr', hin⟩
     · exact H.reads p ⟨_, c.loopRegs_own s _ (List.mem_append_left _ hmem), hr⟩ hp
     · exact hblk y (LS.mem_blocks_rest hy) p hin hr
     · exact not_inRange_of_apart' hnw (H.disj.1 _ (List.mem_append_left _ (List.mem_append_left _
@@ -795,6 +803,8 @@ theorem On.of_res {m m' : MachineData} (h : On c s m) (hrsp : rspOf m' = c.R)
       exact not_inRange_of_apart' hnw hnwr (hap _ hreg).symm hr hin
     · exact (H.sites.2 p hq).2.1 ⟨(c.res, walkResBytes), hreg, hr⟩
     · obtain ⟨hnwr, -, hap, -, -⟩ := H.errConsts.2 r hr'
+      exact not_inRange_of_apart' hnw hnwr (hap _ hreg).symm hr hin
+    · obtain ⟨hnwr, -, hap, -, -⟩ := H.kconsts.2 r hr'
       exact not_inRange_of_apart' hnw hnwr (hap _ hreg).symm hr hin
   have hHeld : Held c (s.mod s.r.steps s.mem.seg.abandoned s.r.bytecodeCount) m'.dmem := H.agreeR (n := s.r.steps) (b := s.mem.seg.abandoned)
     (f := s.r.bytecodeCount) hk
