@@ -62,7 +62,8 @@ theorem leaf_panic (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp c
   exact panic_leaf hp hpre hS hAs hA hm hrsp (panics_sites n hd) hpc
 
 /-- **A walk of tree `t` from `A`**: its panics reach a stop (`R` holds there, `hR`); a leaf at a cut
-`B` of `tgts t` goes on by `hcut`, a call leaf returning to one by `hcall`. -/
+`B` of `tgts t` goes on by `hcut`, a call leaf returning to one by `hcall` (each given the leaf's
+branch, `CondsOk`). -/
 theorem b_walk (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
     (hS : 3200 ≤ S) {A : Cut2} (hAs : Std A) {Q : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState}
@@ -70,13 +71,14 @@ theorem b_walk (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell 
     {lv : List Leaf} (hrun : run code jumpTargets (stops t) A.i A.S = some lv)
     (hw : walkOk t A (tgts t) (some lv) = true) {R : MachineState → Prop} (hR : ∀ st, AtStop st → R st)
     (hcut : ∀ l ∈ lv, ∀ n B, l.stop = .at n → (tgts t).find? (·.i == n) = some B →
-      ∀ st', Match (A.envAt k g st.data) l.S st'.data → st'.pc = Host.addrOf (k + B.i) →
-        Eventually (step1 Host.exe) R st')
+      ∀ st', Match (A.envAt k g st.data) l.S st'.data → CondsOk (A.envAt k g st.data) l.conds →
+        st'.pc = Host.addrOf (k + B.i) → Eventually (step1 Host.exe) R st')
     (hcall : ∀ l ∈ lv, ∀ lb n B, l.stop = .call lb n → (tgts t).find? (·.i == n) = some B →
-      ∀ st1, Match (A.envAt k g st.data) l.S st1.data → Stop.Ok (A.envAt k g st.data) k st1 (.call lb n) →
-        Eventually (step1 Host.exe) R st1) :
+      ∀ st1, Match (A.envAt k g st.data) l.S st1.data → CondsOk (A.envAt k g st.data) l.conds →
+        Stop.Ok (A.envAt k g st.data) k st1 (.call lb n) → Eventually (step1 Host.exe) R st1) :
     Eventually (step1 Host.exe) R st := by
-  refine At2.walk hp hA hrun (allOf_of_forall fun l hl => ?_) (allOf_of_forall fun l hl st' ⟨hm, _, hpc⟩ => ?_)
+  refine At2.walk hp hA hrun (allOf_of_forall fun l hl => ?_)
+    (allOf_of_forall fun l hl st' ⟨hm, hc, hpc⟩ => ?_)
   · rcases walkOk_stops hw hl with ⟨n, hs⟩ | ⟨lb, n, -, hs, -⟩
     · rw [hs]; trivial
     · rw [hs, walkOk_ret hw hl hs]; rfl
@@ -86,9 +88,9 @@ theorem b_walk (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell 
       | none => exact Eventually.mono (leaf_panic hp hpre hS hAs hA hw hl hs hB hm hpc) hR
       | some B =>
         have hi : B.i = n := by have h := List.find?_some hB; simpa using h
-        exact hcut l hl n B hs hB st' hm (by rw [hi]; exact hpc)
+        exact hcut l hl n B hs hB st' hm hc (by rw [hi]; exact hpc)
     · rw [hs] at hpc
-      exact hcall l hl lb n B hs hB st' hm hpc
+      exact hcall l hl lb n B hs hB st' hm hc hpc
 
 /-- **A leaf at a cut**: the leaf of a `walkOk` walk at a cut `B` of `Bs`, `B` under the ghosts the
 leaf gives (`σOf`); its writes on the heap regions in the heap part (`hH`), `B`'s new regions,

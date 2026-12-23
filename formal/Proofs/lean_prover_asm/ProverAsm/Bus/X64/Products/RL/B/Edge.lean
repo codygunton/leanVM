@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Bus.X64.Products.RL.B.Blocks
 public import ProverAsm.Bus.X64.Products.RL.B.Cuts
 public import ProverAsm.Bus.X64.Products.RL.Step
 
@@ -9,8 +10,10 @@ public import ProverAsm.Bus.X64.Products.RL.Step
 A walk from a cut of tree `k` (`RL.B.turn k`) ends at a cut of `tgts k`, at a call returning to a
 cut of it, or at a panic (`panics`). `walkOk k A Bs` checks every leaf:
 `Products.leafOk` (the edge or the call's edge, the callee `callee k`), `RL.leafLims` (the ghosts
-keep the base ones, the ranges `limsE`'s, the heap regions `heap`), and at a panic
-RSP the local area's base (`stopRsp`).
+keep the base ones, the ranges `limsE`'s, the heap regions `heap`), at a panic RSP the local area's
+base (`stopRsp`), and the `Vec`s the cut there holds part of `A`'s under the leaf's ghosts
+(`blocksOk`: `edgeBlk`, `callBlk` but those the call hands out, `nNew`; a `free`'s or a `realloc`'s
+block taken out).
 
 `callee k n` is what the step lemmas assume of the call returning to `n` (its contract): the result
 in RAX when the cut there names RAX; `posix_memalign`'s block at 1472 (6658); the closure's message
@@ -56,10 +59,28 @@ def retOk (A : Cut2) (l : Leaf) : Bool :=
   | .call _ n => n == A.ret
   | _ => true
 
+/-- A call that frees a block: `free`, `__rust_realloc`. -/
+def frees (lb : Label) : Bool := lb == "free" || lb == ProverAsm.Runtime.rustReallocLabel
+
+/-- The `Vec`s a leaf of tree `k` from `A` holds at a cut `B` of `Bs`: under the leaf's ghosts part of
+`A`'s; after a call, but those it hands out (`nNew`), `A`'s but the block it frees. -/
+def blocksOk (k : Nat) (A : Cut2) (Bs : List Cut2) (l : Leaf) : Bool :=
+  match l.stop with
+  | .at n => match Bs.find? (·.i == n) with
+    | some B => edgeBlk A (σOf [] A B l.S) l.conds (bsS k A.i) (bsS k B.i)
+    | none => true
+  | .call lb n => match Bs.find? (·.i == n) with
+    | some B =>
+      callBlk A (σOf (exOf (callee k n).res (callee k n).resM) A B l.S)
+        (exOf (callee k n).res (callee k n).resM) l.conds l.S (frees lb) (bsS k A.i)
+        ((bsS k B.i).drop (nNew n))
+    | none => true
+  | _ => true
+
 /-- A leaf of tree `k` from `A`. -/
 def leafOk (k : Nat) (A : Cut2) (Bs : List Cut2) (l : Leaf) : Bool :=
   Products.leafOk (callee k) panics A Bs l && leafLims (callee k) A Bs heap l && stopRsp Bs l &&
-    retOk A l
+    retOk A l && blocksOk k A Bs l
 
 /-- A walk of tree `k` from `A` whose every leaf is `leafOk`. -/
 def walkOk (k : Nat) (A : Cut2) (Bs : List Cut2) : Option (List Leaf) → Bool
@@ -76,7 +97,7 @@ theorem walkOk_parts (h : walkOk k A Bs (some lv) = true) :
   refine ⟨List.all_eq_true.mpr fun l hl => ?_, List.all_eq_true.mpr fun l hl => ?_⟩ <;>
   · have := h' l hl
     simp only [leafOk, Bool.and_eq_true] at this
-    first | exact this.1.1.1 | exact this.1.1.2
+    first | exact this.1.1.1.1 | exact this.1.1.1.2
 
 /-- **A leaf at no cut**: of a `walkOk` walk, at a panic, RSP the local area's base. -/
 theorem walkOk_stop (h : walkOk k A Bs (some lv) = true) {l : Leaf} (hl : l ∈ lv) {n : Nat}
@@ -86,14 +107,36 @@ theorem walkOk_stop (h : walkOk k A Bs (some lv) = true) {l : Leaf} (hl : l ∈ 
   have h' := List.all_eq_true.mp h l hl
   simp only [leafOk, stopRsp, hs, hB, Bool.and_eq_true, Option.isSome_none, Bool.false_or,
     beq_iff_eq] at h'
-  exact h'.1.2
+  exact h'.1.1.2
 
 /-- **A call leaf returns to `A`'s return directive**, of a `walkOk` walk. -/
 theorem walkOk_ret (h : walkOk k A Bs (some lv) = true) {l : Leaf} (hl : l ∈ lv) {lb : Label}
     {n : Nat} (hs : l.stop = .call lb n) : n = A.ret := by
   have h' := List.all_eq_true.mp h l hl
   simp only [leafOk, retOk, hs, Bool.and_eq_true, beq_iff_eq] at h'
-  exact h'.2
+  exact h'.1.2
+
+/-- **A leaf at a cut keeps `B`'s `Vec`s**, of a `walkOk` walk. -/
+theorem walkOk_edgeBlk (h : walkOk k A Bs (some lv) = true) {l : Leaf} (hl : l ∈ lv) {n : Nat}
+    (hs : l.stop = .at n) {B : Cut2} (hB : Bs.find? (·.i == n) = some B) :
+    edgeBlk A (σOf [] A B l.S) l.conds (bsS k A.i) (bsS k B.i) = true := by
+  have h' := List.all_eq_true.mp h l hl
+  simp only [leafOk, Bool.and_eq_true] at h'
+  have h2 := h'.2
+  simp only [blocksOk, hs, hB] at h2
+  exact h2
+
+/-- **A call leaf keeps `B`'s `Vec`s but those it hands out**, of a `walkOk` walk. -/
+theorem walkOk_callBlk (h : walkOk k A Bs (some lv) = true) {l : Leaf} (hl : l ∈ lv) {lb : Label}
+    {n : Nat} (hs : l.stop = .call lb n) {B : Cut2} (hB : Bs.find? (·.i == n) = some B) :
+    callBlk A (σOf (exOf (callee k n).res (callee k n).resM) A B l.S)
+      (exOf (callee k n).res (callee k n).resM) l.conds l.S (frees lb) (bsS k A.i)
+      ((bsS k B.i).drop (nNew n)) = true := by
+  have h' := List.all_eq_true.mp h l hl
+  simp only [leafOk, Bool.and_eq_true] at h'
+  have h2 := h'.2
+  simp only [blocksOk, hs, hB] at h2
+  exact h2
 
 end
 
