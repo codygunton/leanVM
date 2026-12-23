@@ -336,7 +336,9 @@ theorem walkPre_of {cc : Nat} (hlo : c.lo ≤ cc) (hhi : cc < c.hi) {g : Nat →
       shared := by
         rw [hrsi, x0_g]
         exact c.K.shared_frame _ _ _ _ _ _ he.shared fun p hp ↦ hmid.read he hhi (.inr (.inl hp))
-      objs := by rw [hrcx, hrdx, hr8]; exact objsAt_of he hhi hv hF hg hmid hO hSD hCD hR
+      objs := by
+        rw [hrcx, hrdx, hr8]
+        exact objsAt_of he hhi hv hF hg hmid hO hSD hCD hR fun b hb ↦ (hhand b (hbl b hb)).1
       caps := ?_
       fresh := ⟨rfl, rfl, rfl⟩
       live := fun b hb ↦ ⟨hlive b (hbl b hb), (hhand b (hbl b hb)).1, (hhand b (hbl b hb)).2.1⟩

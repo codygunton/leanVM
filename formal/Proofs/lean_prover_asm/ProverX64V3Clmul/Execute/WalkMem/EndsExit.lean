@@ -28,7 +28,7 @@ open ProverX64V3Clmul.Hints (GPowHdr tableNew TableMem)
 open ProverX64V3Clmul.Execute.SegRun (walkResBytes runBytes RunAt)
 open ProverX64V3Clmul.KeccakGkr (Frame eraseAll InBlocks not_inRange_of_apart')
 open ProverX64V3Clmul.Execute.WalkMem.Glue (rowSetFree rowSetReads RowSetOk)
-open ProverX64V3Clmul.Execute.Ends (LimW limMisses Match.word_written wordAt_move wordAt_moveOff vecHdrAt_move
+open ProverX64V3Clmul.Execute.Ends (LimW limMisses Match.word_written wordAt_moveOff vecHdrAt_move
   inRange_shift frame_extend setWidth_replaceLow)
 
 public section

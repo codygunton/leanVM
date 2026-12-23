@@ -78,8 +78,10 @@ def segBytes : Nat := 272
 `0` and dangling pointer `8`, and its count `0`, at `48 + 32 i`), its profile `None` (`-1` at
 `240`); the segment's empty `events`, `fixups` and `pending` (`Vec::new()`: capacity `0` at `0`,
 `24`, `48`), its empty `overlay`, `links` and cache (`HashMap::default()`, at `120`, `152`, `192`:
-hashbrown's static empty group `e` and bucket mask `0`) and `nbump` `0` (at `265`); an empty
-`Vec<Lanes>`. The segment's tables then own no block and read only the static empty group. -/
+hashbrown's static empty group `e`, bucket mask `0`, `growth_left` and `items` `0`; the worker
+writes the overlay's and the links' last two at frame `360`, `368`, `392`, `400`, `segInitWords`)
+and `nbump` `0` (at `265`); an empty `Vec<Lanes>`. The segment's tables then own no block and read
+only the static empty group. -/
 structure FreshAt (d : DataMem) (ra sa la e : BitVec 64) : Prop where
   rows : ∀ i < 6, WordAt d (ra + BitVec.ofNat 64 (48 + 32 * i)) 8 0 ∧
     WordAt d (ra + BitVec.ofNat 64 (56 + 32 * i)) 8 8 ∧
@@ -91,6 +93,8 @@ structure FreshAt (d : DataMem) (ra sa la e : BitVec 64) : Prop where
     WordAt d (sa + 208#64) 8 0 ∧ WordAt d (sa + 216#64) 8 0 ∧
     WordAt d (sa + 120#64) 8 e.toNat ∧ WordAt d (sa + 128#64) 8 0 ∧
     WordAt d (sa + 152#64) 8 e.toNat ∧ WordAt d (sa + 160#64) 8 0
+  tabs : WordAt d (sa + 136#64) 8 0 ∧ WordAt d (sa + 144#64) 8 0 ∧ WordAt d (sa + 168#64) 8 0 ∧
+    WordAt d (sa + 176#64) 8 0
   nbump : WordAt d (sa + 265#64) 1 0
   lanes : WordAt d la 8 0 ∧ WordAt d (la + 8#64) 8 8 ∧ WordAt d (la + 16#64) 8 0
 
@@ -114,7 +118,11 @@ with the laws the worker needs:
   read-only data `ro` (an empty table's control bytes are hashbrown's static empty group), wherever
   they are (`heap_move`); and it holds for the fresh objects the worker builds, which own the
   streams', the counts' and the seeds' blocks, their empty tables at a static group `e` among `ro`
-  (`heap_init`). An out's representation (`OutAt`)
+  (`heap_init`): `e` 16-aligned and its 16 bytes `EMPTY`; the seeds' table at `88` the
+  `RawTable<(u32, Cell)>` `Prediction::args` returned (`SeedTableAt`, the header the worker copied
+  to `sa + 88`), its block data memory (the buckets' padding); the overlay and the links
+  hashbrown's empty table (every control byte `EMPTY`, the links' keys `u32`s); no cache, pending
+  count, bump or row. An out's representation (`OutAt`)
   whose objects own `bl` reads only the out's bytes, the blocks, the shared reads and `ro`
   (`out_frame`); and the objects copied into an out's bytes, their blocks, the shared reads and `ro`
   unchanged, are an out (`objs_out`, the worker's output's `memcpy`s). -/
@@ -141,8 +149,14 @@ structure WalkKit (T : Type) where
     (∀ p, InRegions ro p → d'.get? p = d.get? p) → Heap d' ra' sa' la' r g ks bl
   heap_init : ∀ d ra sa la e (r : Run) (g : Segment) hs es hc pcs x, RunAt d ra hs es hc pcs r →
     SegAt d sa x g → FreshAt d ra sa la e → (∀ p, InRange e 16 p → InRegions ro p) →
-    (x.seeds.mask = 0 → x.seedCtrl = e) → g.cache = (fun _ ↦ none) → g.pending = #[] →
-    g.nbump = 0 → Heap d ra sa la r g #[] (hs.block 40 ++ hc.block 4 ++ seedBlock x)
+    BytesAt d e (List.replicate 16 HashTable.ctrlEmpty) → e.toNat % 16 = 0 →
+    (x.seeds.mask = 0 → x.seedCtrl = e) →
+    (∃ ts mp, Args.SeedTableAt d (sa + 88#64) x.seedCtrl ts mp ∧ ts.toSeg = x.seeds) →
+    (∀ b ∈ seedBlock x, Mapped d b.1 b.2) →
+    (∀ j, x.over.ctrl j = HashTable.ctrlEmpty) → (∀ j, x.links.ctrl j = HashTable.ctrlEmpty) →
+    (∀ i, x.links.key i < 2 ^ 32) →
+    g.cache = (fun _ ↦ none) → g.pending = #[] → g.nbump = 0 → g.rows = (fun _ ↦ 0) →
+    Heap d ra sa la r g #[] (hs.block 40 ++ hc.block 4 ++ seedBlock x)
   out_frame : ∀ d d' o x (g : SegOut) bl,
     Heap d o (o + 288#64) (o + 560#64) g.1 g.2.1 g.2.2 bl → OutAt d o x g →
     (∀ p, InRange o outBytes p ∨ InRegions bl p ∨ reads p → d'.get? p = d.get? p) →

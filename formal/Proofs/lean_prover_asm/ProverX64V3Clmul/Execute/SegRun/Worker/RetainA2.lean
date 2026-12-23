@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegRun.Worker.RetainOwn
 public import ProverX64V3Clmul.Execute.SegRun.Worker.RetainStep
+public import ProverX64V3Clmul.Execute.SegRun.WordMove
 
 /-!
 # The segment worker (x86-64): loop A's copy and erase (nodes 15 to 18)
@@ -42,23 +43,13 @@ public section
 
 /-! ## Bytes -/
 
-/-- A word read at another address whose bytes are the same. -/
-theorem wordAt_move {d d' : DataMem} {a b : BitVec 64} {n v : Nat} (h : WordAt d b n v)
-    (he : ∀ i < n, d'.get? (a + BitVec.ofNat 64 i) = d.get? (b + BitVec.ofNat 64 i)) :
-    WordAt d' a n v := by
-  refine ⟨fun i hi ↦ by rw [he i hi]; exact h.1 i hi, ?_⟩
-  rw [← h.2]
-  unfold wordOf
-  congr 1
-  exact List.map_congr_left fun i hi ↦ by rw [he i (List.mem_range.mp hi)]
-
 /-- **A cell copied**: the 32 bytes at `a` those of a cell at `b`. -/
 theorem cellAt_move {d d' : DataMem} {a b : BitVec 64} {x : Cell} (h : CellAt d b x)
     (he : ∀ i < cellBytes, d'.get? (a + BitVec.ofNat 64 i) = d.get? (b + BitVec.ofNat 64 i)) :
     CellAt d' a x := by
   have w : ∀ (o n v : Nat), o + n ≤ cellBytes → WordAt d (b + BitVec.ofNat 64 o) n v →
       WordAt d' (a + BitVec.ofNat 64 o) n v := fun o n v ho hw ↦
-    wordAt_move hw fun i hi ↦ by rw [addr_add, addr_add]; exact he _ (by omega)
+    hw.move fun i hi ↦ by rw [addr_add, addr_add]; exact he _ (by omega)
   have z : ∀ (y : BitVec 64), y = y + BitVec.ofNat 64 0 := fun y ↦ (BitVec.add_zero y).symm
   exact ⟨by rw [z a]; exact w 0 8 _ (by decide) (by rw [← z]; exact h.c0),
     w 8 8 _ (by decide) h.c1, w 16 8 _ (by decide) h.c2, w 24 4 _ (by decide) h.count,

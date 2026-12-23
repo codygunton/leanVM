@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Execute.LoopEnv
 public import ProverX64V3Clmul.Execute.SegWalk.Step
 public import ProverX64V3Clmul.KeccakGkr.Blocks
 public import ProverX64V3Clmul.Hints.Words
+public import ProverX64V3Clmul.Execute.SegRun.WordMove
 public import ProverX64V3Clmul.Pool.Basic
 public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.Frame
@@ -18,7 +19,7 @@ walk in it:
 - `LSpec`, `meets`, `walk_meets`: a walk's leaves checked against shapes (the conditions, the stop,
   the writes, some registers), and run by their shape;
 - `writesWords`, `Match.word_written`: the words a walk wrote;
-- `wordAt_move`, `vecHdrAt_move`: words that moved with their bytes;
+- `wordAt_moveOff`, `vecHdrAt_move`: words that moved with their bytes (`WordAt.move`);
 - `mem_eraseAll_iff`: the live blocks after blocks were given back;
 - `frame_extend`, `errAt_of_agree`, `wordAt_retOf`.
 -/
@@ -320,22 +321,12 @@ theorem inRange_shift {a p : BitVec 64} {o n : Nat} (h : InRange (a + BitVec.ofN
   rw [BitVec.add_comm]
   exact BitVec.sub_add_cancel _ _
 
-/-- A word moves with its bytes. -/
-theorem wordAt_move {d d' : DataMem} {a a' : BitVec 64} {n v : Nat} (h : WordAt d a n v)
-    (hc : ∀ i < n, d'.get? (a' + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) :
-    WordAt d' a' n v := by
-  refine ⟨fun i hi ↦ by rw [hc i hi]; exact h.1 i hi, ?_⟩
-  rw [← h.2]
-  unfold wordOf
-  congr 1
-  exact List.map_congr_left fun i hi ↦ by rw [hc i (List.mem_range.mp hi)]
-
 /-- A word at an offset of a place, moved with its bytes. -/
 theorem wordAt_moveOff {d d' : DataMem} {a a' : BitVec 64} {o n v : Nat}
     (h : WordAt d (a + BitVec.ofNat 64 o) n v)
     (hc : ∀ i < n, d'.get? (a' + BitVec.ofNat 64 (o + i)) = d.get? (a + BitVec.ofNat 64 (o + i))) :
     WordAt d' (a' + BitVec.ofNat 64 o) n v :=
-  wordAt_move h fun i hi ↦ by
+  h.move fun i hi ↦ by
     rw [BitVec.add_assoc, ← BitVec.ofNat_add, BitVec.add_assoc, ← BitVec.ofNat_add]; exact hc i hi
 
 /-- A `Vec`'s header moves with its 24 bytes. -/
@@ -344,7 +335,7 @@ theorem vecHdrAt_move {d d' : DataMem} {a a' : BitVec 64} {h : VecHdr} {len : Na
     (hc : ∀ i < 24, d'.get? (a' + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) :
     VecHdrAt d' a' h len := by
   obtain ⟨h0, h8, h16, hl⟩ := H
-  refine ⟨wordAt_move h0 fun i hi ↦ hc i (by omega),
+  refine ⟨h0.move fun i hi ↦ hc i (by omega),
     wordAt_moveOff (o := 8) h8 fun i hi ↦ hc _ (by omega),
     wordAt_moveOff (o := 16) h16 fun i hi ↦ hc _ (by omega), hl⟩
 
