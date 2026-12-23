@@ -51,9 +51,10 @@ def hintKeepOffs : List (Nat × Nat) :=
 the loop's state `s` at `m`, the handler's frame writes `fw`, the registers it keeps `kept`, its
 error exits `exits`: at the next hint (250) with `HandlerNext` to `mem'`, `runHintS` stepping to
 `(r', mem')`, `r'` keeping `next_free`, the step count, the streams, the bytecode counts and `fp`,
-the rows and the pending counts kept; at an error exit with `ErrOut`, the error stored with its
-fault's tag, the registers the exit copies from (`ErrExitRegs`), the rows kept and `runHintS`
-failing; at the next hint after a pop of the taken stream `sid` (a witness hint): the handler's
+the rows and the pending counts kept; at an error exit `e` with `ErrOut`, the error stored at
+`errOff e` with its fault's tag, the registers the exit copies from (`ErrExitRegs`), the rows
+kept and `runHintS` failing; at the next hint after a pop of the taken stream `sid` (a witness
+hint): the handler's
 end, a run on the segment's machine that may also write the stream's cursor (its 8 bytes at `32`),
 the streams after in the taken streams' block (`StreamAt` at the loop's entries' slices `s.ent`),
 each the old one but its cursor, `runHintS` stepping to `(r', mem')` as for the next hint but
@@ -70,7 +71,8 @@ def HintOut [Host] (k : Nat) (c : Ctx) (s : LS) (q : BitVec 64) (h : RHint) (sid
       mem'.seg.nbump = s.mem.seg.nbump) ∨
   (∃ e ∈ exits, st.pc = Host.addrOf (k + e) ∧ ∃ (f : Fault) (tag : Nat) (mem' : SegMem GPow),
       runHintS s.r h sid s.mem = .error f ∧
-      ErrOut (c.hctx s q sid m) fw kept mem' (ErrStored (c.hctx s q sid m) tag) st.data ∧
+      ErrOut (c.hctx s q sid m) fw kept mem' (ErrStoredAt (c.hctx s q sid m) (errOff e) tag)
+        st.data ∧
       ErrExitRegs (c.opc s m) e st.data ∧ mem'.seg.rows = s.mem.seg.rows) ∨
   (st.pc = Host.addrOf (k + 250) ∧ ∃ (r' : Run) (mem' : SegMem GPow),
       runHintS s.r h sid s.mem = .ok (r', mem') ∧
