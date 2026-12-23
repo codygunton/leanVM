@@ -350,17 +350,18 @@ theorem ln_rv (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
     (hAd : A.dirty.tail = [(24, 0, 1)]) (hAt : ∀ g, (A.regions g)[24]? = some (g taskG, 1)) (hAb : A.born = [8, 9])
     (hR0 : Rv.rs[own 0]? = some (3, 288)) (hRl : Rv.rs.length = 26) (hRt : ∀ g, (Rv.regions g)[24]? = some (g taskG, 1))
     (hRd : (24, 0, 1) ∈ Rv.dirty) (hRa : Rv.aliases.tail = psA) (hRb : Rv.bounds.drop 17 = [])
-    {t : Fin 3} {kr : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8} {h : Sponge}
+    {L : (Nat → BitVec 64) → Prop} {x : E} {xg : Nat} (hxl : ∀ g, L g → XLanes x xg g)
+    {kr : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8} {h : Sponge}
     {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
-      (fun g d => Base m0 g d ∧ PL rt S σ0 m0 T pool wp cell dtpoff sc a (root a t) (.send (root a t) kr) sp bytes h g d)
+      (fun g d => Base m0 g d ∧ PL rt S σ0 m0 T pool wp cell dtpoff sc a L x (.send x kr) sp bytes h g d)
       g st)
     {c : Nat} (hc : (g 144).toNat = c) {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call TranscriptTier.reserveSym Rv.i))
-    (hst : StoredAt Sy (135 + 3 * t.val) c) (hw : writesWithin Sy lnLim = true)
+    (hst : StoredAt Sy xg c) (hw : writesWithin Sy lnLim = true)
     (hok : callOk2 [] [] [] A Rv 26 Sy lims reserveLim [] = true) (hcall : LnCall Sy) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) Rv
-      (fun g d => Base m0 g d ∧ PV rt S σ0 m0 T pool wp cell dtpoff sc a (root a t) kr sp bytes g d)
+      (fun g d => Base m0 g d ∧ PV rt S σ0 m0 T pool wp cell dtpoff sc a L x kr sp bytes g d)
       (gC [] [] [] (A.envAt k g st.data) st2.data) st2 ∨ AtStop st2) st1 := by
   have hb := hA.p.1
   obtain ⟨hpr, hla0, -, -, -⟩ := hA.p.2
@@ -384,7 +385,7 @@ theorem ln_rv (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
   have hR := lnLim_scratch (k := k) hpre hS hAs hA0 hfx hb
   have hb1 : Base m0 g st1.data := Base.next (fun _ _ => rfl) hb (hm.df.trans hb.df)
   have hpr1 := PR.frame hpre hpr hb1 (fun _ _ => rfl) hso1 hk1 (fun y h => (hR y h).imp_right (sponge_arg hpre))
-    (psHdr_not hpre hR) hpr.rest fun σ' hp => PsAt.frame hpre hp hso1 hk1 hR (ln_stored hA0 hA hc hm hst)
+    (psHdr_not hpre hR) hpr.rest fun σ' hp => PsAt.frame hpre hp hso1 hk1 hR (ln_stored hA0 hxl hA hc hm hst)
   have hpa1 := hpr1.proofApart
   obtain ⟨σ, hrt, hlive, hpool, hcl, ⟨pv, hP, hprov, hrc⟩, hly, -⟩ := hpr1.rt
   have hpf := hP.2.1
@@ -486,7 +487,7 @@ theorem ln_rv (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
   refine Eventually.mono (pcallS hpre hS hAs hRs hA hm hpc (fun m hm' => hres σ pv m hm') hPc
     (σ := []) (res := []) (p := 26) (lim := lims) (clim := reserveLim) hok (by decide) (by decide) ?_
     (Rc := fun x => RtFoot σ Sr st1.data x ∨ InRegions (pv.block 1) x)
-    (Q' := PV rt S σ0 m0 T pool wp cell dtpoff sc a (root a t) kr sp bytes) ?_) fun _ h => h
+    (Q' := PV rt S σ0 m0 T pool wp cell dtpoff sc a L x kr sp bytes) ?_) fun _ h => h
   · -- the leaf's and the callee's ranges
     intro q hq
     simp only [hAd, lims, reserveLim, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
@@ -570,7 +571,7 @@ theorem ln_rv (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
   obtain ⟨hce, hrt2⟩ := rt_callEffE (B := Rv) (p := 26) (g' := g) hpre hSr hA hm hr (List.Subset.refl _) hrt hpost
     (E := InRegions (pv.block 1)) (fun x hx => (hold x hx).1) hGc hG'c hapc
   /- the new block -/
-  have hpsAt2 : PsAt S σ0 m0 T sc a σ' (reg m0 .rdx) (ProverAsm.Statement.Transcript.observed sp (root a t)) bytes
+  have hpsAt2 : PsAt S σ0 m0 T sc a σ' (reg m0 .rdx) (ProverAsm.Statement.Transcript.observed sp x) bytes
       st2.data := by
     refine PsAt.grown hpre hP hprov hrc hrt hk0 (W := fun y => σ.own y ∨ scratch st1.data Sr y ∨
       (InRange (reg st1.data .rdi) 16 y ∨ InRegions (pv.block 1) y) ∨ (st1.data.dmem.get? y).isNone)
@@ -626,7 +627,7 @@ theorem ln_rv (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
   /- the live blocks the call keeps -/
   have hkeep : ∀ b ∈ σ.live, b ∉ pv.block 1 → b ∈ σ'.live := fun b hb hn => (hswap b).mpr (.inl ⟨hb, hn⟩)
   refine ⟨hce, fresh2_none (by rw [hRl]), fun q hq => ?_, (fun q hq => by rw [hRb] at hq; cases hq), hdf2,
-    ⟨⟨Base.next (fun _ _ => rfl) hb1 hdf2, hpr.D, hpr.D64, hpr.task, hpr.vals, hpr.rest, hpa2,
+    ⟨⟨Base.next (fun _ _ => rfl) hb1 hdf2, hpr.D, hpr.D64, hpr.task, hpr.ones, hpr.rest, hpa2,
       hpr1.callApart.frame (fun _ _ => rfl) hso2 hlay hcell, σ', hrt2,
       fun b hb h1 h2 => hkeep b (hlive b hb h1 h2) fun hin => ?_, ?_, fun t => ?_, hpsAt2, fun t => ?_,
       trivial⟩,
@@ -687,16 +688,16 @@ theorem ln0_rv0 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
     {kr : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8} {h : Sponge}
     {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) ln0
-      (fun g d => Base m0 g d ∧ PL rt S σ0 m0 T pool wp cell dtpoff sc a (root a 0) (.send (root a 0) kr) sp bytes h g d)
+      (fun g d => Base m0 g d ∧ PL rt S σ0 m0 T pool wp cell dtpoff sc a (LanesAt a) (root a 0) (.send (root a 0) kr) sp bytes h g d)
       g st)
     {c : Nat} (hc : (g 144).toNat = c) (hm : Match (ln0.envAt k g st.data) (wkLn0 c).1 st1.data)
     (hpc : Stop.Ok (ln0.envAt k g st.data) k st1 (.call TranscriptTier.reserveSym rv0.i)) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) rv0
-      (fun g d => Base m0 g d ∧ PV rt S σ0 m0 T pool wp cell dtpoff sc a (root a 0) kr sp bytes g d)
+      (fun g d => Base m0 g d ∧ PV rt S σ0 m0 T pool wp cell dtpoff sc a (LanesAt a) (root a 0) kr sp bytes g d)
       (gC [] [] [] (ln0.envAt k g st.data) st2.data) st2 ∨ AtStop st2) st1 :=
   have hok := okLn0 c (by have := hA.p.2.2.2.2.1; have := hA.p.2.2.2.2.2; omega)
-  ln_rv (t := 0) hpre hS hSr hres ln_std cut2_std rfl rfl rfl ln_task rfl rfl rfl cut3_task (by decide) rfl
-    (List.drop_eq_nil_of_le (by simp [cut2, alignB, constAl, consts_length])) hA hc hm hpc hok.1.1 hok.1.2.2.1
+  ln_rv hpre hS hSr hres ln_std cut2_std rfl rfl rfl ln_task rfl rfl rfl cut3_task (by decide) rfl
+    (List.drop_eq_nil_of_le (by simp [cut2, alignB, constAl, consts_length])) (fun _ h => h.xlanes 0) hA hc hm hpc hok.1.1 hok.1.2.2.1
     hok.1.2.2.2.2.1 hok.2
 
 /-- **`ln2 → rv2`**: with `c` scalars waiting (`ln2`'s walk `wkLn2 c`), the root of tree 2 stored,
@@ -706,16 +707,16 @@ theorem ln2_rv2 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
     {kr : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8} {h : Sponge}
     {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) ln2
-      (fun g d => Base m0 g d ∧ PL rt S σ0 m0 T pool wp cell dtpoff sc a (root a 2) (.send (root a 2) kr) sp bytes h g d)
+      (fun g d => Base m0 g d ∧ PL rt S σ0 m0 T pool wp cell dtpoff sc a (LanesAt a) (root a 2) (.send (root a 2) kr) sp bytes h g d)
       g st)
     {c : Nat} (hc : (g 144).toNat = c) (hm : Match (ln2.envAt k g st.data) (wkLn2 c).1 st1.data)
     (hpc : Stop.Ok (ln2.envAt k g st.data) k st1 (.call TranscriptTier.reserveSym rv2.i)) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) rv2
-      (fun g d => Base m0 g d ∧ PV rt S σ0 m0 T pool wp cell dtpoff sc a (root a 2) kr sp bytes g d)
+      (fun g d => Base m0 g d ∧ PV rt S σ0 m0 T pool wp cell dtpoff sc a (LanesAt a) (root a 2) kr sp bytes g d)
       (gC [] [] [] (ln2.envAt k g st.data) st2.data) st2 ∨ AtStop st2) st1 :=
   have hok := okLn2 c (by have := hA.p.2.2.2.2.1; have := hA.p.2.2.2.2.2; omega)
-  ln_rv (t := 2) hpre hS hSr hres ln_std cut2_std rfl rfl rfl ln_task rfl rfl rfl cut3_task (by decide) rfl
-    (List.drop_eq_nil_of_le (by simp [cut2, alignB, constAl, consts_length])) hA hc hm hpc hok.1.1 hok.1.2.2.1
+  ln_rv hpre hS hSr hres ln_std cut2_std rfl rfl rfl ln_task rfl rfl rfl cut3_task (by decide) rfl
+    (List.drop_eq_nil_of_le (by simp [cut2, alignB, constAl, consts_length])) (fun _ h => h.xlanes 2) hA hc hm hpc hok.1.1 hok.1.2.2.1
     hok.1.2.2.2.2.1 hok.2
 
 end

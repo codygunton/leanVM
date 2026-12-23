@@ -159,7 +159,7 @@ theorem callCp : callOk2 [] [] [] cp dx0 26 wkCp.S5 lims duplexLim [] = true := 
 /-- From `cp` to `ln0` and to the call of `duplex`, and from `dx0` to `ln0`, the leaves write only
 the stack. -/
 theorem stkCp : writesWithin wkCp.S4 stk = true ∧ writesWithin wkCp.S5 stk = true ∧
-    writesWithin wkDx0.S0 stk = true := by
+    writesWithin wkDx0.S0 stk = true ∧ writesWithin wkCp.S5 lnLim = true := by
   decide +kernel
 
 /-- The call of `duplex` from `cp`: RSP 8 below the local area, RDI `672(%rsp)`, RSI `ps`. -/
