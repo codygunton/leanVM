@@ -387,9 +387,9 @@ theorem input_ok (hpl : Placed ExecuteMem.code k) (hIn : KeccakInputSpec c.rt c.
     simp only [hki] at hres
     obtain ⟨hon3, hkl3, hst3⟩ := hon2.leaf hwf2 hm3 hrspO hwwO (hl := false) hffO
     have keep3 : ∀ {o n v : Nat}, o + 8 + n ≤ frameBytes → 0 < n → (o + n ≤ 464 ∨ 960 ≤ o) →
-        (o + n ≤ 2072 ∨ 2080 ≤ o) → WordAt st.data.dmem (c.slot o) n v →
-        WordAt st3.data.dmem (c.slot o) n v :=
-      fun hle hn h1 h2 hw ↦ hon2.slot_kept hwf2 hm3 hwwO (by simp) hle hn
+        (o + n ≤ 1024 ∨ 1224 ≤ o) → (o + n ≤ 2072 ∨ 2080 ≤ o) →
+        WordAt st.data.dmem (c.slot o) n v → WordAt st3.data.dmem (c.slot o) n v :=
+      fun hle hn h1 h2 h3 hw ↦ hon2.slot_kept hwf2 hm3 hwwO (by simp) hle hn
         (by simp [inLim]; omega) (keep2 hle hn (by omega) (keep1 hle hn hw))
     have hv : ∀ l (hl : l < 25), ((Sym.load 0 (480 + 8 * l) 8).eval env2).toNat = lanes[l].toNat :=
       fun l hl ↦ by
@@ -403,18 +403,18 @@ theorem input_ok (hpl : Placed ExecuteMem.code k) (hIn : KeccakInputSpec c.rt c.
     refine ⟨lanes, hon3, Step.trans h0 hon2 hst2 hst3,
       fun p hp ↦ (hkl3 p (.inl hp)).trans ((kl12 p hp).trans (hL.keeps p hp)), hL.same,
       fun w hw ↦ ?_,
-      ⟨fun i hi ↦ keep3 (by omega) (by omega) (by omega) (by omega) (hent.offs i hi),
-        keep3 (by decide) (by decide) (by decide) (by decide) hent.flags,
-        keep3 (by decide) (by decide) (by decide) (by decide) hent.w1344,
-        keep3 (by decide) (by decide) (by decide) (by decide) hent.w1348⟩,
-      keep3 (by decide) (by decide) (by decide) (by decide) hL.out,
-      keep3 (by decide) (by decide) (by decide) (by decide) hL.pb, hreads, hki,
+      ⟨fun i hi ↦ keep3 (by omega) (by omega) (by omega) (by omega) (by omega) (hent.offs i hi),
+        keep3 (by decide) (by decide) (by decide) (by decide) (by decide) hent.flags,
+        keep3 (by decide) (by decide) (by decide) (by decide) (by decide) hent.w1344,
+        keep3 (by decide) (by decide) (by decide) (by decide) (by decide) hent.w1348⟩,
+      keep3 (by decide) (by decide) (by decide) (by decide) (by decide) hL.out,
+      keep3 (by decide) (by decide) (by decide) (by decide) (by decide) hL.pb, hreads, hki,
       fun l hl ↦ ?_, fun l hl ↦ ?_, hL.bound, hL.inr, ?_, ?_⟩
     · have hw' := hL.words w hw
       simp only [kWords, List.mem_cons, List.not_mem_nil, or_false] at hw
       rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
         exact keep3 (by dsimp only; omega) (by dsimp only; omega) (by dsimp only; omega)
-          (by dsimp only; omega) hw'
+          (by dsimp only; omega) (by dsimp only; omega) hw'
     · have h := E2.FieldLimbs.Match.slotWord hm3 hb0₂ (o := 464 + 8 * l) (by omega)
         fun i hi ↦ by
           rw [show 464 + 8 * l + 8 + i = 472 + 8 * l + i by omega]; exact (hcopy l hl i hi).1

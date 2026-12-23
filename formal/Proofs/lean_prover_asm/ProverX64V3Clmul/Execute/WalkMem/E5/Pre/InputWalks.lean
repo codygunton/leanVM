@@ -15,9 +15,9 @@ public meta import Elf.X64.Sym.WalkCmd
 From the reads done (`4151`) to the inlined `keccak_f` (`4237`):
 
 - `wIn`: `keccak_input(464(%rsp), flags, 144(%rsp))` (`inFlagsS`), back at `4165`;
-- `wInR`: its result's tag (`464(%rsp)`): `Err` to `7916`; `Ok`, the lanes copied to `464(%rsp)`
-  and to `752(%rsp)`, RBX the `Vec<Lanes>`'s length, then `grow_one` (`4214`, the `Vec` full) or
-  the push (`4217`);
+- `wInR`: its result's tag (`464(%rsp)`): `Err` to `7916`; `Ok`, the lanes copied to `464(%rsp)`,
+  `752(%rsp)` and `1024(%rsp)`, RBX the `Vec<Lanes>`'s length, then `grow_one` (`4214`, the `Vec`
+  full) or the push (`4217`);
 - `wInE`: `{closure#20}(1680(%rsp), program, pc, 2336(%rsp), c)`, back at `7923`; `wInEr` the
   error's copy and the exit (`7658`);
 - `wLg`: `RawVec<Lanes>::grow_one(la)`, back at `4217`; `wLp`: the lanes from `464(%rsp)` to the
@@ -50,9 +50,10 @@ def laneElA : Sym := .bin .add .W64 (.load 4 8 8) (.bin .mul .W64 (.reg .rbx) (.
 /-- At the push (`4217`): region `5` the new element's 200 bytes. -/
 def sLanePush : SState := handlerS [200] [] [] [] [(laneElA, 5, 0)]
 
-/-- The `Ok` leaf's frame writes: the lanes at `464(%rsp)`, their copy at `752(%rsp)`, the fill at
-`2072(%rsp)`. -/
-def inLim : List (Nat × Nat × Nat) := [(0, 472, 672), (0, 760, 960), (0, 2080, 2088)]
+/-- The `Ok` leaf's frame writes: the lanes at `464(%rsp)`, their copies at `752(%rsp)` and
+`1024(%rsp)`, the fill at `2072(%rsp)`. -/
+def inLim : List (Nat × Nat × Nat) :=
+  [(0, 472, 672), (0, 760, 960), (0, 1032, 1232), (0, 2080, 2088)]
 
 /-- The `Err` exit's frame scratch: the error's copies at `848(%rsp)` and `1024(%rsp)`. -/
 def inErrLim : List (Nat × Nat × Nat) := [(0, 856, 864), (0, 1032, 1136)]
@@ -92,7 +93,8 @@ public theorem inR_eq : run code jt [7916, 4214, 4217] 4165 sNone =
   wInR
 
 /-- **The result's leaves**: `Err`'s nothing written, RSP `R`; `Ok`'s the lanes (from `472(%rsp)`)
-to `464(%rsp)` and `752(%rsp)`, RBX the `Vec<Lanes>`'s length, RAX its address, RSP `R`. -/
+to `464(%rsp)` and `752(%rsp)` (and to `1024(%rsp)`, within `inLim`), RBX the `Vec<Lanes>`'s
+length, RAX its address, RSP `R`. -/
 public theorem inR_leaves : (writesWithin wInR.S0 [] = true ∧ wInR.S0.reg .rsp = some (.ptr 0 8)) ∧
     (writesWithin wInR.S1 inLim = true ∧ frameFree false [] inLim = true ∧
       wInR.S1.reg .rsp = some (.ptr 0 8) ∧ wInR.S1.reg .rbx = some (.load 4 16 8) ∧
