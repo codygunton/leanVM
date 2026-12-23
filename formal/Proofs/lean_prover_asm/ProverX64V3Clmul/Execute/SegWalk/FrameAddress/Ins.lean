@@ -54,8 +54,8 @@ theorem ins_model (H : HandlerPre c) (hh : HintAt c.m0.dmem c.q o) (hk : c.fp + 
     (hrdx : reg d .rdx = kSym.eval E) :
     cacheNote c.s (cacheArgs d).1 (cacheArgs d).2 = c.s.gNote (c.fp + o) := by
   obtain ⟨hfp, ho, -⟩ := nums H hh
-  have hwS := (stride_facts H hj).1
-  have hwF := (first_facts (o := o) H).1
+  have hwS := (CovKit.stride_facts H.toHFrame hj).1
+  have hwF := (CovKit.first_facts H.toHFrame (c.fp + o)).1
   have hkey : ProverAsm.FieldE.kOf (reg d .rsi) = c.s.mem.g.pow (c.fp + o) := by
     rw [hrsi, ProverX64V3Clmul.Field.Inv.eval_mulT, load_entry hsame h5 hwS,
       load_entry hsame h6 hwF]
