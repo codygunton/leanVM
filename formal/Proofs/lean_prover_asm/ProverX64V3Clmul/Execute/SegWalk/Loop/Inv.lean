@@ -105,6 +105,14 @@ structure ModelOk (c : Ctx) (a : Start) (s : LS) : Prop where
   /-- Room for `cellBumps` bumps of each cell per step left (`Loop/Room.lean`): the code's `u32`
   counts match the model's. -/
   room : CountsFit (cellBumps * (maxSteps - s.r.steps)) s.mem
+  /-- The start's own cells lie in the pages (`SegWalkPre.ownPaged`). -/
+  ownPaged : ∀ k, segOwn a.x0.2.2.1 k = true → k < pageCells * c.n
+
+/-- `segOwn` depends only on the own ranges. -/
+theorem segOwn_congr {g g' : ProverAsm.Model.Segments.Segment} (h : g.own = g'.own) (k : Nat) :
+    segOwn g k = segOwn g' k := by
+  unfold segOwn
+  rw [h]
 
 /-- **The loop's invariant at its head**: the machine at the loop's state (`On`), the run since
 the entry (`Acc`), the model's part (`ModelOk`). -/
@@ -128,6 +136,7 @@ structure Pass (c : Ctx) (a : Start) (s0 : LS) : Prop where
   fpLt : s0.r.fp < 2 ^ 32
   counts : ∀ i, s0.r.bytecodeCount i ≤ s0.r.steps
   room : CountsFit (cellBumps * (maxSteps - s0.r.steps)) s0.mem
+  ownPaged : ∀ k, segOwn a.x0.2.2.1 k = true → k < pageCells * c.n
 
 /-- What an opcode handler's model needs of the op's state `s` (`opFrom`'s, the step not yet
 counted): under the step limit, the rows at most the steps (so below `2^32`), the pending counts
@@ -175,6 +184,8 @@ structure HintPre [Kraken.Labels] (c : Ctx) (s : LS) (i n : Nat) (hp sp : BitVec
   /-- An `AllocArm`'s fields in full, its sizes past its 40 bytes. -/
   armFields : ∀ ptr sel sizes, h = .allocArm ptr sel sizes →
     WalkMem.allocArmFields m.dmem (hintAddr hp i) ptr sel sizes
+  /-- The segment's own cells lie in the pages (`ModelOk.ownPaged`, the own ranges the start's). -/
+  ownPaged : ∀ k, segOwn s.mem.seg k = true → k < pageCells * c.n
 
 /-- A hint keeps the segment's rows and pending counts: it records no row and bumps no count (the
 handler's `RowsAt` in `On` and its machine trace show it). -/
@@ -231,6 +242,8 @@ structure OpPre [Kraken.Labels] (c : Ctx) (s : LS) (op : Op) (m : MachineData) :
   opBytes : WordAt m.dmem (opAddr c s.r.pc) 1 (opTag op) ∧ c.LK.OpAt m.dmem (opAddr c s.r.pc) op
   opReads : NoWrap (opAddr c s.r.pc) 48 ∧
     ∀ j < 48, c.K.reads (opAddr c s.r.pc + BitVec.ofNat 64 j)
+  /-- The segment's own cells lie in the pages (`ModelOk.ownPaged`, the own ranges the start's). -/
+  ownPaged : ∀ k, segOwn s.mem.seg k = true → k < pageCells * c.n
 
 /-- **An op handler's end**, the op `op` run from `s`: at the back edge `.LBB520_1545` (9534), the
 loop in `s'` whose model is `runOpS`'s (the step not yet counted), at most one row recorded and the

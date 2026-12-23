@@ -77,11 +77,14 @@ def LanesW (c : OpCtx) (d : DataMem) (a : KeccakState) : Prop :=
   ∀ i (hi : i < 25), WordAt d (c.R + BitVec.ofNat 64 (848 + 8 * i)) 8 a[i].toNat
 
 /-- **What the pieces know of the model at the entry**: the rows' counts and the next pc `u32`s,
-each cell's count with room for a step's bumps (`OpModel`'s). -/
+each cell's count with room for a step's bumps (`OpModel`'s), the own cells in the pages. -/
 structure Side (c : OpCtx) : Prop where
   rows : ∀ t, c.s.seg.rows t < 2 ^ 32
   room : ProverX64V3Clmul.Execute.SegWalk.CountsFit cellBumps c.s
   pcNext : c.pc + 1 < 2 ^ 32
+  /-- The segment's own cells lie in the pages (`Loop.OpPre.ownPaged`): an own cell's page bounds
+  check (`.LBB520_898`, 9665) is dead. -/
+  ownPaged : ∀ t, segOwn c.s.seg t = true → t < pageCells * c.n
 
 /-! ## Between the pieces -/
 

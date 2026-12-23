@@ -712,7 +712,8 @@ theorem disp_piece (hpl : Placed code k) {s0 : LS} {st : MachineState} (h : Disp
   refine .done _ (.inl ⟨s.mod s.r.steps b' f, s.mem, s.r, op, pass, hf, hrows.1, hrows.2.1,
     hrows.2.2, getElem!_pos c.plan.prog pc hpcLt, ?_, hks, ⟨hon', ?_, hpcLt,
     Array.getElem?_eq_getElem hpcLt, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_,
-    ⟨(H'.plan.ops pc hpcLt).1, (H'.plan.ops pc hpcLt).2.2⟩, H.planReads _ hqO⟩,
+    ⟨(H'.plan.ops pc hpcLt).1, (H'.plan.ops pc hpcLt).2.2⟩, H.planReads _ hqO,
+    fun k hk ↦ pass.ownPaged k (by rw [← segOwn_congr hown]; exact hk)⟩,
     acc.step hon hown hstep, ?_⟩)
   · unfold opFrom
     rw [gGrow_eq]
