@@ -87,13 +87,16 @@ def ConstsOk (σ : RtState) (m : MachineData) (S : Nat) (rs : List (BitVec 64 ×
 
 /-- `g_pow`'s `TABLES` built or not (`GPowTablesAt`), off the stack, apart from the runtime's GOT
 slots, from the regions `rs` and from every live block (its buffers among them); its initializer's
-vtable holding the closure, its slot off the
-stack. -/
+vtable holding the closure, its slot off the stack, none of the runtime's, apart from `TABLES` and
+from the regions `rs`. -/
 def TablesOk (σ : RtState) (m : MachineData) (S : Nat) (rs : List (BitVec 64 × Nat)) : Prop :=
   GPowTablesAt σ m.dmem ∧ OffStack m S tablesRegion.1 56 ∧ GotApart tablesRegion.1 56 ∧
     RegionsApart [tablesRegion] rs ∧ (∀ b ∈ σ.live, Apart b.1 b.2 tablesRegion.1 56) ∧
     GPowInitVtableAt m.dmem ∧
-    OffStack m S (addrOf gPowInitVtableLabel + 32#64) 8
+    OffStack m S (addrOf gPowInitVtableLabel + 32#64) 8 ∧
+    (∀ i < 8, ¬ σ.own (addrOf gPowInitVtableLabel + 32#64 + BitVec.ofNat 64 i)) ∧
+    Apart (addrOf gPowInitVtableLabel + 32#64) 8 tablesRegion.1 56 ∧
+    RegionsApart [(addrOf gPowInitVtableLabel + 32#64, 8)] rs
 
 /-- `Program::new`'s jump tables: `.LJTI188_0` on the `Op`'s tag (`encode`'s arms) and `.LJTI188_1`
 on the opcode's index (`is_valid_encoding_of_a_leanisa_program`'s), each `.long target - table`;

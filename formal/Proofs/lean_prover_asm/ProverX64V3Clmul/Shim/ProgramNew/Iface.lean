@@ -123,11 +123,12 @@ def NewFrom (σ0 : RtState) (m0 : MachineData) (σ : RtState) : Prop :=
 /-- **The runtime along the function**, the function holding the blocks `nb`: the direction flag
 clear; the runtime at `σ`; `TABLES`; every block live at the entry live; the blocks live now and
 not then among `nb` or `TABLES`' buffers, all handed out since the entry (`NewFrom`); `nb` handed
-out since the entry. -/
+out since the entry, none of them `TABLES`' buffers. -/
 def RtIn [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (nb : List HeapBlock)
     (d : MachineData) : Prop :=
   d.df = false ∧ ∃ σ, ProverAsm.Bus.X64.RtAt rt σ0 m0 σ d ∧ GPowTablesAt σ d.dmem ∧
-    KeepsLive σ0 σ ∧ NewLiveIn σ0 σ d.dmem nb ∧ Owned σ0 m0 σ nb ∧ NewFrom σ0 m0 σ
+    KeepsLive σ0 σ ∧ NewLiveIn σ0 σ d.dmem nb ∧ Owned σ0 m0 σ nb ∧ NewFrom σ0 m0 σ ∧
+    ∀ b ∈ nb, b ∉ gPowBlocks d.dmem
 
 /-! ## `bytecode.blocks`' trees -/
 
