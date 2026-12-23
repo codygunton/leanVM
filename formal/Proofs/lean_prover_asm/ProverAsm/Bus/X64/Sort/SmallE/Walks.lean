@@ -64,6 +64,9 @@ theorem wS8_picks : rg wS8.S0 .rdx = minS 1 pa1 pb1 pc1 pd1 ∧ rg wS8.S0 .r15 =
 theorem wQ1_picks : rg wQ1.S0 .r10 = minS 2 pa2 pb2 pc2 pd2 ∧ rg wQ1.S0 .r13 = ulS 2 pa2 pb2 pc2 pd2 ∧
     rg wQ1.S0 .r9 = urS 2 pa2 pb2 pc2 pd2 ∧ rg wQ1.S0 .rax = maxS 2 pa2 pb2 pc2 pd2 := by decide +kernel
 
+/-- The first group's maximum, kept in RCX. -/
+theorem wQ1_max : rg wQ1.S0 .rcx = .var 25 := by decide +kernel
+
 /-! ## The leaves' registers -/
 
 theorem rQ20 : toMg wQ2.S0 scH (subL scH 32) = true := by decide +kernel
