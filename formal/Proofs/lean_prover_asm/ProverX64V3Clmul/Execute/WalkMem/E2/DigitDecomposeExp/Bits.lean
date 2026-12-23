@@ -255,7 +255,8 @@ theorem bits_step (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewSpec c.rt c
           st1 := by
       intro x' R cont hQ
       refine hon.memCall_leaf hwf hm1 hrsp2 hww2 hff2 hpc1 (hH s1.σ s1.hm s1.mem s1.tb)
-        (fun hP ↦ ⟨by rw [hrsi1]; exact hP, by rw [hrsi1, hrdi1]; exact hout⟩)
+        (fun hP ↦ ⟨by rw [hrsi1]; exact hP, by rw [hrsi1, hrdi1]; exact hout,
+          hon.unwrittenOk hrsp1 hk1 hs1' (fun p hp ↦ (hW1 p hp).2.1) (o := 144) (by decide) hrdi1⟩)
         (ret' := fun x'' eb hm'' m'' ↦ x'' = x' ∧ eb = [] ∧ R hm'' m'')
         (fun m' hq ↦ ⟨x', [], (hQ m' (by
           dsimp only at hq
