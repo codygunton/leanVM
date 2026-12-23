@@ -141,7 +141,7 @@ public section
 
 theorem ok_entryPage : edgeOk2 σPage entry pageCut 3 wEntry.S2 [(1, 248, 256)] = true ∧
     (low (entry.dirty ++ [(1, 248, 256)])).all (covered σPage [] entry pageCut) = true := by
-  heavy_decide
+  decide +kernel
 
 /-- The over call's leaves' checks: `Segment::over(self, ac)`, the overlay cell in RAX. -/
 @[expose] def overLeafOk (S : SState) : Bool :=
@@ -151,25 +151,25 @@ theorem ok_entryPage : edgeOk2 σPage entry pageCut 3 wEntry.S2 [(1, 248, 256)] 
       (covered [] (exOf [(.rax, 23)] []) entry overRet) &&
     S.reg .rsp == some (.ptr 0 0) && S.reg .rdi == some (.ptr 1 0) && S.reg .rsi == some acS
 
-theorem ok_entryOver0 : overLeafOk wEntry.S0 = true := by heavy_decide
+theorem ok_entryOver0 : overLeafOk wEntry.S0 = true := by decide +kernel
 
-theorem ok_entryOver1 : overLeafOk wEntry.S1 = true := by heavy_decide
+theorem ok_entryOver1 : overLeafOk wEntry.S1 = true := by decide +kernel
 
 theorem ok_pageCell : edgeOk2 σCell pageCut cellCut 3 wPage.S0 [] = true ∧
-    (low pageCut.dirty).all (covered σCell [] pageCut cellCut) = true := by heavy_decide
+    (low pageCut.dirty).all (covered σCell [] pageCut cellCut) = true := by decide +kernel
 
 @[expose] def limCell : List (Nat × Nat × Nat) := [(0, 40, 48), (1, 260, 264), (1, 265, 266), (3, 24, 28)]
 
 theorem ok_cellTag : ∀ T ∈ [mulT, xorT],
     edgeOk2 [] cellCut (tagCut T) 3 wCell.S0 limCell = true ∧
     (low (cellCut.dirty ++ limCell)).all (covered [] [] cellCut (tagCut T)) = true := by
-  heavy_decide
+  decide +kernel
 
 @[expose] def limOver : List (Nat × Nat × Nat) := [(0, 40, 48), (3, 24, 28)]
 
 theorem ok_overPend : edgeOk2 σPend overRet pendCut 3 wOver.S0 limOver = true ∧
     (low (overRet.dirty ++ limOver)).all (covered σPend [] overRet pendCut) = true := by
-  heavy_decide
+  decide +kernel
 
 /-- What `grow_one<(u8, u32)>`'s call may write of the cut's regions: the segment and, the
 overlay cell being in the segment's blocks, region 3. -/
@@ -180,22 +180,22 @@ theorem ok_overGrow : callOk2 σPend [] [] overRet pendCut 3 wOver.S1 ((0, 0, 8)
     writesWithin wOver.S1 ((0, 0, 8) :: limOver) = true ∧
     (low (overRet.dirty ++ (0, 0, 8) :: limOver ++ climOverGrow)).all
       (covered σPend [] overRet pendCut) = true ∧
-    wOver.S1.reg .rdi = some (.ptr 1 48) ∧ wOver.S1.reg .rsp = some (.ptr 0 0) := by heavy_decide
+    wOver.S1.reg .rdi = some (.ptr 1 48) ∧ wOver.S1.reg .rsp = some (.ptr 0 0) := by decide +kernel
 
 theorem ok_pendStore : edgeOk2 σPendS pendCut pendStore 3 wPend.S0 [] = true ∧
     (low pendCut.dirty).all (covered σPendS [] pendCut pendStore) = true := by
-  heavy_decide
+  decide +kernel
 
 @[expose] def limPendS : List (Nat × Nat × Nat) := [(1, 64, 72), (1, 265, 266), (3, 0, 1), (3, 4, 8)]
 
 theorem ok_pendTag : ∀ T ∈ [mulT, xorT],
     edgeOk2 [] pendStore (tagCut T) 3 wPendS.S0 limPendS = true ∧
     (low (pendStore.dirty ++ limPendS)).all (covered [] [] pendStore (tagCut T)) = true := by
-  heavy_decide
+  decide +kernel
 
 /-- RSP at the leaves that end at a stop entry: the bounds panic, the allocation failure. -/
 theorem rsp_stops : wEntry.S2.reg .rsp = some (.ptr 0 8) ∧ wMretM.S0.reg .rsp = some (.ptr 0 8) ∧
-    wMretX.S0.reg .rsp = some (.ptr 0 8) := by heavy_decide
+    wMretX.S0.reg .rsp = some (.ptr 0 8) := by decide +kernel
 
 /-! ## The drain, per table -/
 
@@ -270,11 +270,11 @@ theorem rsp_stops : wEntry.S2.reg .rsp = some (.ptr 0 8) ∧ wMretM.S0.reg .rsp 
 
 theorem ok_drainM : drainOk mulT wTagM.S0 wTagM.S1 wLoopM.S0 wLoopM.S1 wGrownM.S0 wBodyM.S0
     wDrainedM.S0 wDrainedM.S1 wMretM.S1 wMretM.S2 wPushedM.S0 wHdrSM.S0 wHdrM.S0 wRowM.S0 = true := by
-  heavy_decide
+  decide +kernel
 
 theorem ok_drainX : drainOk xorT wTagX.S0 wTagX.S1 wLoopX.S0 wLoopX.S1 wGrownX.S0 wBodyX.S0
     wDrainedX.S0 wDrainedX.S1 wMretX.S1 wMretX.S2 wPushedX.S0 wHdrSX.S0 wHdrX.S0 wRowX.S0 = true := by
-  heavy_decide
+  decide +kernel
 
 end
 
@@ -302,18 +302,18 @@ def countsS : Sym :=
 /-- `nbump + 1` (`u8`). -/
 def nbumpW : Write := ⟨1, 265, 1, .bin .add .W8 (.load 1 265 1) (.lit 1)⟩
 
-theorem mem_entryOver0 : wEntry.S0.mem = [⟨0, 0, 8, .retAddr⟩, usedW] := by heavy_decide
-theorem mem_entryOver1 : wEntry.S1.mem = [⟨0, 0, 8, .retAddr⟩, usedW] := by heavy_decide
-theorem mem_entryPage : wEntry.S2.mem = [usedW] := by heavy_decide
+theorem mem_entryOver0 : wEntry.S0.mem = [⟨0, 0, 8, .retAddr⟩, usedW] := by decide +kernel
+theorem mem_entryOver1 : wEntry.S1.mem = [⟨0, 0, 8, .retAddr⟩, usedW] := by decide +kernel
+theorem mem_entryPage : wEntry.S2.mem = [usedW] := by decide +kernel
 theorem mem_cell : wCell.S0.mem =
     [nbumpW, ⟨1, 260, 4, .un .trunc .W32 countsS⟩, ⟨3, 24, 4, cntS⟩, ⟨0, 40, 8, .load 3 24 4⟩] := by
-  heavy_decide
-theorem mem_over0 : wOver.S0.mem = [⟨3, 24, 4, cntS⟩, ⟨0, 40, 8, .load 3 24 4⟩] := by heavy_decide
+  decide +kernel
+theorem mem_over0 : wOver.S0.mem = [⟨3, 24, 4, cntS⟩, ⟨0, 40, 8, .load 3 24 4⟩] := by decide +kernel
 theorem mem_over1 : wOver.S1.mem =
-    [⟨0, 0, 8, .retAddr⟩, ⟨3, 24, 4, cntS⟩, ⟨0, 40, 8, .load 3 24 4⟩] := by heavy_decide
+    [⟨0, 0, 8, .retAddr⟩, ⟨3, 24, 4, cntS⟩, ⟨0, 40, 8, .load 3 24 4⟩] := by decide +kernel
 theorem mem_pendS : wPendS.S0.mem =
     [nbumpW, ⟨1, 64, 8, .bin .add .W64 (.var 36) (.lit 1)⟩, ⟨3, 4, 4, .un .trunc .W32 (.var 30)⟩,
-      ⟨3, 0, 1, .un .trunc .W8 (.un (.zext .W8) .W32 (.var 37))⟩] := by heavy_decide
+      ⟨3, 0, 1, .un .trunc .W8 (.un (.zext .W8) .W32 (.var 37))⟩] := by decide +kernel
 
 /-- The drain's start's writes, table `T`'s count read at `T.off + 32`. -/
 def tagMem (T : Tbl) : List Write :=
@@ -334,20 +334,41 @@ def hdrSMem (T : Tbl) : List Write :=
   [⟨0, T.off + 24, 8, .bin .add .W64 (.var 49) (.lit 1)⟩, ⟨3, 16, 8, .lit 0⟩, ⟨3, 8, 8, .var 48⟩,
     ⟨3, 0, 8, .lit 16384⟩]
 
-theorem mem_tagM : wTagM.S0.mem = tagMem mulT ∧ wTagM.S1.mem = tagMem mulT := by heavy_decide
-theorem mem_tagX : wTagX.S0.mem = tagMem xorT ∧ wTagX.S1.mem = tagMem xorT := by heavy_decide
-theorem mem_loopM : wLoopM.S0.mem = [] ∧ wLoopM.S1.mem = [⟨0, 0, 8, .retAddr⟩] := by heavy_decide
-theorem mem_loopX : wLoopX.S0.mem = [] ∧ wLoopX.S1.mem = [⟨0, 0, 8, .retAddr⟩] := by heavy_decide
-theorem mem_bodyM : wBodyM.S0.mem = bodyMem mulT := by heavy_decide
-theorem mem_bodyX : wBodyX.S0.mem = bodyMem xorT := by heavy_decide
+theorem mem_tagM : wTagM.S0.mem = tagMem mulT ∧ wTagM.S1.mem = tagMem mulT := by decide +kernel
+theorem mem_tagX : wTagX.S0.mem = tagMem xorT ∧ wTagX.S1.mem = tagMem xorT := by decide +kernel
+theorem mem_loopM : wLoopM.S0.mem = [] ∧ wLoopM.S1.mem = [⟨0, 0, 8, .retAddr⟩] := by decide +kernel
+theorem mem_loopX : wLoopX.S0.mem = [] ∧ wLoopX.S1.mem = [⟨0, 0, 8, .retAddr⟩] := by decide +kernel
+theorem mem_bodyM : wBodyM.S0.mem = bodyMem mulT := by decide +kernel
+theorem mem_bodyX : wBodyX.S0.mem = bodyMem xorT := by decide +kernel
 theorem mem_drainedM : wDrainedM.S0.mem = ⟨0, 0, 8, .retAddr⟩ :: drainedMem ∧
-    wDrainedM.S1.mem = drainedMem := by heavy_decide
+    wDrainedM.S1.mem = drainedMem := by decide +kernel
 theorem mem_drainedX : wDrainedX.S0.mem = ⟨0, 0, 8, .retAddr⟩ :: drainedMem ∧
-    wDrainedX.S1.mem = drainedMem := by heavy_decide
-theorem mem_mretM : wMretM.S1.mem = [] ∧ wMretM.S2.mem = [⟨0, 0, 8, .retAddr⟩] := by heavy_decide
-theorem mem_mretX : wMretX.S1.mem = [] ∧ wMretX.S2.mem = [⟨0, 0, 8, .retAddr⟩] := by heavy_decide
-theorem mem_hdrSM : wHdrSM.S0.mem = hdrSMem mulT := by heavy_decide
-theorem mem_hdrSX : wHdrSX.S0.mem = hdrSMem xorT := by heavy_decide
+    wDrainedX.S1.mem = drainedMem := by decide +kernel
+theorem mem_mretM : wMretM.S1.mem = [] ∧ wMretM.S2.mem = [⟨0, 0, 8, .retAddr⟩] := by decide +kernel
+theorem mem_mretX : wMretX.S1.mem = [] ∧ wMretX.S2.mem = [⟨0, 0, 8, .retAddr⟩] := by decide +kernel
+theorem mem_hdrSM : wHdrSM.S0.mem = hdrSMem mulT := by decide +kernel
+theorem mem_hdrSX : wHdrSX.S0.mem = hdrSMem xorT := by decide +kernel
+
+/-- The row's push's writes: table `T`'s count raised, the last chunk's length raised. -/
+def rowMemOk (T : Tbl) (S : SState) : Prop :=
+  ∀ i < 8, findWrite 0 (T.off + 32 + i) S.mem =
+      some (.bin .add .W64 (.load 0 (T.off + 32) 8) (.lit 1), i) ∧
+    findWrite 3 (16 + i) S.mem = some (.bin .add .W64 (.var 51) (.lit 1), i)
+
+theorem mem_rowM : rowMemOk mulT wRowM.S0 := by unfold rowMemOk; decide +kernel
+theorem mem_rowX : rowMemOk xorT wRowX.S0 := by unfold rowMemOk; decide +kernel
+
+/-- RSP at the push's leaves: `R` at a cut, `R - 8` at a call, `R` at the allocation failure. -/
+def pushRsp (mret0 drained1 mret1 pushed hdrS hdr0 row : SState) : Prop :=
+  mret0.reg .rsp = some (.ptr 0 8) ∧ drained1.reg .rsp = some (.ptr 0 8) ∧
+    mret1.reg .rsp = some (.ptr 0 8) ∧ pushed.reg .rsp = some (.ptr 0 8) ∧
+    hdrS.reg .rsp = some (.ptr 0 8) ∧ hdr0.reg .rsp = some (.ptr 0 8) ∧
+    row.reg .rsp = some (.ptr 0 8)
+
+theorem rsp_pushM : pushRsp wMretM.S0 wDrainedM.S1 wMretM.S1 wPushedM.S0 wHdrSM.S0 wHdrM.S0
+    wRowM.S0 := by unfold pushRsp; decide +kernel
+theorem rsp_pushX : pushRsp wMretX.S0 wDrainedX.S1 wMretX.S1 wPushedX.S0 wHdrSX.S0 wHdrX.S0
+    wRowX.S0 := by unfold pushRsp; decide +kernel
 
 end
 

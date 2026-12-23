@@ -48,7 +48,7 @@ theorem apart_sub {b x : BitVec 64} {n m o len : Nat} (hnw : NoWrap b n) (hol : 
       mretCut T, pushedCut T, hdrStore T, hdrCut T, rowCut T]
 
 /-- **RSP at every cut** is region 0's `8`. -/
-theorem rsp_cuts : ∀ B ∈ cuts, B.S.reg .rsp = some (.ptr 0 8) := by heavy_decide
+theorem rsp_cuts : ∀ B ∈ cuts, B.S.reg .rsp = some (.ptr 0 8) := by decide +kernel
 
 variable [Host] {k : Nat} {r : RC}
 

@@ -87,6 +87,8 @@ structure TblW (T : Tbl) where
   mDrained : drained0.mem = ⟨0, 0, 8, .retAddr⟩ :: drainedMem ∧ drained1.mem = drainedMem
   mMret : mret1.mem = [] ∧ mret2.mem = [⟨0, 0, 8, .retAddr⟩]
   mHdrS : hdrS.mem = hdrSMem T
+  mRow : rowMemOk T row
+  rsp : pushRsp mret0 drained1 mret1 pushed hdrS hdr0 row
 
 /-- `MUL`'s. -/
 def tblWM : TblW mulT where
@@ -123,6 +125,8 @@ def tblWM : TblW mulT where
   mDrained := mem_drainedM
   mMret := mem_mretM
   mHdrS := mem_hdrSM
+  mRow := mem_rowM
+  rsp := rsp_pushM
 
 /-- `XOR`'s. -/
 def tblWX : TblW xorT where
@@ -159,6 +163,8 @@ def tblWX : TblW xorT where
   mDrained := mem_drainedX
   mMret := mem_mretX
   mHdrS := mem_hdrSX
+  mRow := mem_rowX
+  rsp := rsp_pushX
 
 end
 
