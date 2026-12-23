@@ -84,6 +84,28 @@ def cellS : Sym := .bin .add .W64 (.var 30) (.un (.bytes 0 4) .W64 (.var 33))
 def hiS : Sym := .bin .shr .W32 nfS (.lit 6)
 def loS : Sym := .bin .and .W32 nfS (.lit 63)
 
+/-- The tests: `next_free' ≤ MAX_CELLS` (`next_free' < 2^28 + 1`), `next_free < next_free'` (`u32`),
+`g_note`'s and `g_pow`'s cover test of `next_free`, `g_grow`'s of `next_free'`. -/
+def regionS : SBool := .cmp .ult .W64 nf'S (.lit 268435457)
+def nfLtS : SBool := .cmp .ult .W32 nfS nf'S
+def covS : SBool := .cmp .ult .W64 hiS (.var 34)
+def growS : SBool := .cmp .ult .W64 (.bin .shr .W64 nf'S (.lit 6)) (.var 34)
+
+/-- `ensure`'s new `used` (`cmpq; cmovaq`): `next_free'` over `used` (`248` of the segment). -/
+def usedS : Sym :=
+  .ite ((SBool.cmp .ult .W64 nf'S (.load 1 248 8)).not.and
+      (SBool.cmp .eq .W64 nf'S (.load 1 248 8)).not) nf'S (.load 1 248 8)
+
+/-- `g_grow`'s abandoned flag (`setae; orb`): the flag or'd with the cover test's failure. -/
+def flagS : Sym :=
+  .bin .or .W8 (.load 1 264 1)
+    (.bin .merge .W8 (.bin .shr .W64 nf'S (.lit 6)) (.ite growS.not (.lit 1) (.lit 0)))
+
+/-- The stride's address, `strides + 8 (next_free / 64)`, and the first power's,
+`g + 136 + 8 (next_free % 64)`. -/
+def strideS : Sym := .bin .add .W64 (.var 35) (.bin .mul .W64 hiS (.lit 8))
+def firstS : Sym := .bin .add .W64 (.bin .add .W64 (.ptr 2 0) (.bin .mul .W64 loS (.lit 8))) (.lit 136)
+
 /-- `next_free'` at `1092(%rsp)`, from `join1` on. -/
 def nf'W : Write := ⟨0, 1100, 4, .un .trunc .W32 nf'S⟩
 
@@ -126,6 +148,15 @@ def covRs : List (Nat × Nat) := rs ++ [(24, 8), (25, 8)]
 
 /-- The new regions' ghosts at an edge to a product. -/
 def σCov : List (Nat × Sym) := covAl.mapIdx fun j q ↦ (24 + j, q.1)
+
+/-- `.LBB520_76`, `Alloc`'s entry (507): RDI the hint (region 1, its 12 bytes read); the offset
+`ptr` to `48(%rsp)`, the size to R12D, then the path. -/
+def start : Cut2 where
+  i := 507
+  rs := [(17, frameBytes), (21, 12)]
+  regs := [(.rsp, .ptr 0 8), (.rdi, .ptr 1 0)]
+  words := []
+  ro := [1]
 
 /-- `.LBB520_579`, the path's entry: the size in R12; `ExecError::new` of the cell returns at
 `4254`. -/
@@ -173,7 +204,7 @@ def exitErr2 : Cut2 := mkCut 9580 rs [(.rsp, .ptr 0 8)] (frameWords ++ nfW :: er
 
 /-- The jumps the path's walks meet (`jumpTable code`'s entries). -/
 def jt : List (Nat × Nat) :=
-  [(246, 4441), (4246, 4258), (4257, 9593), (4263, 9644), (4274, 4319), (4294, 4301), (4305, 4325),
+  [(246, 4441), (511, 4242), (4246, 4258), (4257, 9593), (4263, 9644), (4274, 4319), (4294, 4301), (4305, 4325),
     (4318, 4328), (4323, 4295), (4324, 4301), (4340, 4345), (4342, 4345), (4344, 4355),
     (4354, 4366), (4360, 9665), (4365, 4370), (4373, 4384), (4375, 4380), (4377, 4380),
     (4379, 4399), (4383, 247), (4390, 244), (4394, 232), (4398, 232), (4403, 247), (4447, 247),

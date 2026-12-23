@@ -17,9 +17,10 @@ Each walk's leaf states are definitions of this module (`sym_walk`), so the edge
 here, one per leaf: `edgeOk2` to a cut, `callOk2` to a call's return cut with the call's
 arguments. The leaves of a walk, in order:
 
-- `wEntry`: `ExecError::new` of the region (`S0`), `join1` with and without `used`'s update
-  (`S1`, `S2`), `cov1` (`S3`), `ExecError::new` of the cell (`S4`);
-- `wCov1`: the cache's insert; `wIns`: `join1` without and with `used`'s update;
+- `wEntry`: `chk2` (`S0`), `ExecError::new` of the cell (`S1`);
+- `wChk2`: `ExecError::new` of the region (`S0`), `join1` with and without `used`'s update
+  (`S1`, `S2`), `cov1` (`S3`);
+- `wCov1`: the cache's insert; `wIns`: `join1` without and with `used`'s update (`S0`, `S1`);
 - `wJoin1`: `join2` with the word `1` (`S0`), `cov2` (`S1`); `wCov2`: `join2` with the product;
 - `wErr1`: the error exit (`S0`), the `Ok` niche (`S0`, contradicted); `wErr2`: the error exit.
 -/
@@ -31,6 +32,7 @@ open ProverX64V3Clmul.Execute.SegmentsSegment
 
 set_option Elab.async false
 
+sym_walk wStart := run code jt [4242] start.i start.S
 sym_walk wEntry := run code jt [250, 9593, 9580, 4258, 4277, 4302] entry.i entry.S
 sym_walk wChk2 := run code jt [250, 9593, 9580, 4277, 4302] chk2.i chk2.S
 sym_walk wCov1 := run code jt [250, 9593, 9580] cov1.i cov1.S
@@ -68,6 +70,16 @@ end
 
 public section
 
+/-! ## `Alloc`'s entry -/
+
+/-- The leaf at the path: `ptr` (the hint's `u32` at `4`) at `48(%rsp)`, the size (its `u32` at
+`8`) in R12, R15 and RBP as they were; only `48` to `52` written. -/
+theorem ok_start : writesWithin wStart.S0 [(0, 56, 60)] = true ∧
+    (∀ i < 4, findWrite 0 (56 + i) wStart.S0.mem = some (.load 1 4 4, i)) ∧
+    wStart.S0.reg .r12 = some (.load 1 8 4) ∧
+    wStart.S0.reg .r15 = some (.reg .r15) ∧ wStart.S0.reg .rbp = some (.reg .rbp) ∧
+    wStart.S0.reg .rsp = some (.ptr 0 8) := by decide +kernel
+
 /-! ## The entry and the region's check -/
 
 theorem ok_entryChk2 : edgeOk2 [] entry chk2 4 wEntry.S0 [] = true ∧
@@ -103,6 +115,19 @@ theorem ok_chk2J1b : edgeOk2 [] chk2 join1 4 wChk2.S2 limJ1b = true ∧
 theorem ok_chk2Cov1 : edgeOk2 σCov chk2 cov1 4 wChk2.S3 limFlag = true ∧
     (chk2.dirty ++ limFlag).all (covered σCov [] chk2 cov1) = true := by decide +kernel
 
+/-- The leaves' writes of `used` and the flag. -/
+theorem ok_chk2J1a_used : ∀ i < 8, findWrite 1 (248 + i) wChk2.S1.mem = some (usedS, i) := by
+  decide +kernel
+
+theorem ok_chk2J1a_flag : ∀ i < 1, findWrite 1 (264 + i) wChk2.S1.mem = some (.lit 1, i) := by
+  decide +kernel
+
+theorem ok_chk2J1b_flag : ∀ i < 1, findWrite 1 (264 + i) wChk2.S2.mem = some (.lit 1, i) := by
+  decide +kernel
+
+theorem ok_chk2Cov1_flag : ∀ i < 1, findWrite 1 (264 + i) wChk2.S3.mem = some (flagS, i) := by
+  decide +kernel
+
 /-! ## `g_note` -/
 
 theorem ok_ins : callOk2 [] [] [] cov1 afterIns 4 wCov1.S0 limRet segClim [] = true ∧
@@ -110,6 +135,11 @@ theorem ok_ins : callOk2 [] [] [] cov1 afterIns 4 wCov1.S0 limRet segClim [] = t
     wCov1.S0.reg .rsp = some (.ptr 0 0) ∧ wCov1.S0.reg .rdi = some (.ptr 1 192) ∧
     wCov1.S0.reg .rdx = some nfS ∧
     wCov1.S0.reg .rsi = some (ProverX64V3Clmul.Field.Inv.mulT (.load 4 0 8) (.load 5 0 8)) := by
+  decide +kernel
+
+theorem ok_ins_lim : writesWithin wCov1.S0 limRet = true := by decide +kernel
+
+theorem ok_insJ1b_used : ∀ i < 8, findWrite 1 (248 + i) wIns.S1.mem = some (usedS, i) := by
   decide +kernel
 
 theorem ok_insJ1a : edgeOk2 [] afterIns join1 4 wIns.S0 limInsA = true ∧
@@ -122,6 +152,9 @@ theorem ok_insJ1b : edgeOk2 [] afterIns join1 4 wIns.S1 limInsB = true ∧
 
 theorem ok_join1Join2 : edgeOk2 [(27, .lit 1)] join1 join2 4 wJoin1.S0 limFlag = true ∧
     (join1.dirty ++ limFlag).all (covered [(27, .lit 1)] [] join1 join2) = true := by decide +kernel
+
+theorem ok_join1Join2_flag : ∀ i < 1, findWrite 1 (264 + i) wJoin1.S0.mem = some (.lit 1, i) := by
+  decide +kernel
 
 theorem ok_join1Cov2 : edgeOk2 σCov join1 cov2 4 wJoin1.S1 [] = true ∧
     join1.dirty.all (covered σCov [] join1 cov2) = true := by decide +kernel
