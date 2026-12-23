@@ -231,7 +231,7 @@ def cuts : List Nat :=
     (List.range 8).map (label_257Offset + 1 + ·) ++
     [label_259Offset, label_259Offset + 11, label_266Offset] ++ (List.range 8).map (label_302Offset + 1 + ·) ++
     [label_303Offset, label_305Offset + 4, label_305Offset + 5, label_307Offset + 3, label_308Offset,
-      label_309Offset, label_310Offset, label_316Offset, label_318Offset, label_321Offset + 2,
+      label_309Offset, label_310Offset, label_310Offset + 8, label_316Offset, label_318Offset, label_321Offset + 2,
       label_137Offset, label_325Offset, label_322Offset, label_333Offset, label_336Offset,
       label_346Offset, label_347Offset, label_268Offset]
 

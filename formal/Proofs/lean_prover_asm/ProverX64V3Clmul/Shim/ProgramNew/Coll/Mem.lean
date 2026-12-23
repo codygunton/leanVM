@@ -76,17 +76,16 @@ theorem arrayBlocks_congr {size ptr n : Nat} {f f' : BitVec 64 → List HeapBloc
   congr 1
   exact List.map_congr_left fun j hj => h j (List.mem_range.mp hj)
 
-/-- **`bytecode.blocks` in memory that agrees on its blocks**: the same shape and blocks. -/
-theorem blocks_congr {d d' : DataMem} {cap ptr len : Nat} (hs : BlocksShape d cap ptr len)
-    (ha : AgreeOn (bytecodeBlocks d cap ptr len) d d') :
+/-- **`bytecode.blocks` in memory that agrees on its slots and its inner buffers**: the same shape
+and blocks. -/
+theorem blocks_congr2 {d d' : DataMem} {cap ptr len : Nat} (hs : BlocksShape d cap ptr len)
+    (hslot : ∀ j < len, ∀ t < 24, d'.get? (elemAddr ptr 24 j + BitVec.ofNat 64 t) =
+      d.get? (elemAddr ptr 24 j + BitVec.ofNat 64 t))
+    (hin : ∀ j < len, AgreeOn (vecBlock 32 (u64At d (elemAddr ptr 24 j) 0)
+      (u64At d (elemAddr ptr 24 j) 8)) d d') :
     BlocksShape d' cap ptr len ∧ bytecodeBlocks d' cap ptr len = bytecodeBlocks d cap ptr len := by
   unfold BlocksShape at hs ⊢
   obtain ⟨hlc, hcap, hJ⟩ := hs
-  have hout : ∀ j < len, (BitVec.ofNat 64 ptr, 24 * cap) ∈ bytecodeBlocks d cap ptr len :=
-    fun j hj => List.mem_append_right _ (mem_vecBlock (by omega))
-  have hslot : ∀ j < len, ∀ t < 24, d'.get? (elemAddr ptr 24 j + BitVec.ofNat 64 t) =
-      d.get? (elemAddr ptr 24 j + BitVec.ofNat 64 t) := fun j hj t ht =>
-    agree_elem ha (hout j hj) (by omega) ht
   have hw : ∀ j < len, ∀ o, o + 8 ≤ 24 → u64At d' (elemAddr ptr 24 j) o = u64At d (elemAddr ptr 24 j) o :=
     fun j hj o ho => u64At_congr fun t ht => hslot j hj t (by omega)
   have helem : ∀ j < len, ∀ k < u64At d (elemAddr ptr 24 j) 16, ∀ t < 32,
@@ -94,9 +93,8 @@ theorem blocks_congr {d d' : DataMem} {cap ptr len : Nat} (hs : BlocksShape d ca
         d.get? (elemAddr (u64At d (elemAddr ptr 24 j) 8) 32 k + BitVec.ofNat 64 t) := by
     intro j hj k hk t ht
     have hle := (hJ j hj).2.1
-    refine agree_elem ha (cap := u64At d (elemAddr ptr 24 j) 0) ?_ (by omega) ht
-    refine List.mem_append_left _ (mem_arrayBlocks hj (List.mem_append_right _ ?_))
-    exact mem_vecBlock (by omega)
+    exact agree_elem (hin j hj) (cap := u64At d (elemAddr ptr 24 j) 0) (mem_vecBlock (by omega))
+      (by omega) ht
   have hew : ∀ j < len, ∀ k < u64At d (elemAddr ptr 24 j) 16, ∀ o, o + 8 ≤ 32 →
       u64At d' (elemAddr (u64At d (elemAddr ptr 24 j) 8) 32 k) o =
         u64At d (elemAddr (u64At d (elemAddr ptr 24 j) 8) 32 k) o :=
@@ -114,6 +112,15 @@ theorem blocks_congr {d d' : DataMem} {cap ptr len : Nat} (hs : BlocksShape d ca
     refine congrArg (· ++ vecBlock 32 (u64At d (elemAddr ptr 24 j) 0) (u64At d (elemAddr ptr 24 j) 8))
       (arrayBlocks_congr fun k hk => ?_)
     rw [hew j hjl k hk 8 (by omega), hew j hjl k hk 16 (by omega)]
+
+/-- **`bytecode.blocks` in memory that agrees on its blocks**: the same shape and blocks. -/
+theorem blocks_congr {d d' : DataMem} {cap ptr len : Nat} (hs : BlocksShape d cap ptr len)
+    (ha : AgreeOn (bytecodeBlocks d cap ptr len) d d') :
+    BlocksShape d' cap ptr len ∧ bytecodeBlocks d' cap ptr len = bytecodeBlocks d cap ptr len := by
+  have hlc := hs.1
+  refine blocks_congr2 hs (fun j hj t ht => agree_elem ha (cap := cap)
+    (List.mem_append_right _ (mem_vecBlock (by omega))) (by omega) ht) fun j hj => ?_
+  exact ha.mono fun b hb => List.mem_append_left _ (mem_arrayBlocks hj (List.mem_append_right _ hb))
 
 /-- The stacked words' count. -/
 theorem stackBytecode_size (ts : List (List Nat)) :
@@ -159,52 +166,12 @@ theorem elems_congr {d d' : DataMem} {buf : Nat} {es : List (Nat × Nat × Nat �
   exact ProverAsm.Bus.X64.UsizeAt.of_eq h0 fun t ht => hb t (by omega)
 
 
-/-! ## The runtime across writes on the stack -/
-
-section
-variable [Kraken.Labels]
-
-/-- `TABLES`' buffers are `Live`. -/
-theorem gPowBlocks_live {Live : BitVec 64 × Nat → Prop} {d : DataMem}
-    (h : ProverAsm.Statement.Build.X64.GPowTablesMem Live d) {b : HeapBlock}
-    (hb : b ∈ ProverAsm.Statement.Build.X64.gPowBlocks d) : Live b := by
-  unfold ProverAsm.Statement.Build.X64.GPowTablesMem at h
-  unfold ProverAsm.Statement.Build.X64.gPowBlocks at hb
-  obtain ⟨-, -, -, hst⟩ := h
-  dsimp only at hb
-  split at hb
-  · rename_i h0
-    rcases hst with h3 | ⟨-, hk2⟩
-    · have := h3.2; rw [h0] at this; cases this
-    · obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hb
-      have hj := List.mem_range.mp hj
-      obtain ⟨buf, cap, hc, hp, -, -, hlive, -⟩ := hk2 j hj
-      rw [(ProverAsm.Bus.X64.wordAt_of_usizeAt hp).2, (ProverAsm.Bus.X64.wordAt_of_usizeAt hc).2,
-        BitVec.ofNat_toNat, BitVec.setWidth_eq]
-      exact hlive
-  · cases hb
-
-end
+/-! ## The runtime across writes on the stack and in the function's blocks -/
 
 section
 variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {cbs : List UInt8}
   {prog : List ProverAsm.Model.Execute.Op} {hints : List (Nat × List ProverAsm.Model.Execute.RHint)}
   {cbl : List HeapBlock} {m0 : MachineData}
-
-/-- **The runtime across writes on the call's stack.** -/
-theorem RtIn.stack (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {nb : List HeapBlock}
-    {d d' : MachineData} (h : RtIn rt σ0 m0 nb d) {R : BitVec 64 → Prop}
-    (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem) (hdf : d'.df = d.df)
-    (hR : ∀ a, R a → scratchRet m0 S a) : RtIn rt σ0 m0 nb d' := by
-  have h0 := h
-  obtain ⟨-, σ, -, htab, -, -, -, hnf⟩ := h0
-  refine RtIn.frame h hs hk hdf (fun a ha => ?_) (fun l hl i hi ha => ?_) (fun i hi ha => ?_)
-    (fun b hb i hi ha => ?_)
-  · have := stack_ok hpre (hR a ha)
-    exact ⟨this.2, fun hu => by unfold Unm at hu; rw [Option.isNone_iff_eq_none.mp hu] at this; simp at this⟩
-  · exact (pre_rt hpre).2.2.2.2.2 l hl i hi (hR _ ha)
-  · exact (tables_safe hpre hi).1.2.2 (hR _ ha)
-  · exact live_off_stack hpre hnf (gPowBlocks_live htab.2 hb) hi (hR _ ha)
 
 /-- **The blocks the function holds are off the stack**: memory changed only on the stack agrees on
 them. -/
@@ -212,7 +179,7 @@ theorem RtIn.agree (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {nb : L
     {d d' : MachineData} (h : RtIn rt σ0 m0 nb d) {R : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem R) (hR : ∀ a, R a → scratchRet m0 S a) :
     AgreeOn nb d.dmem d'.dmem := by
-  obtain ⟨-, σ, -, -, -, -, ⟨-, how⟩, hnf⟩ := h
+  obtain ⟨-, σ, -, -, -, -, ⟨-, how⟩, hnf, -⟩ := h
   intro b hb i hi
   exact (hs _ fun ha => live_off_stack hpre hnf (how b hb).2.1 hi (hR _ ha))
 
@@ -227,56 +194,48 @@ theorem off_of_inRange {b a : BitVec 64} {n : Nat} (hnw : NoWrap b n) (h : InRan
   rw [toNat_add_ofNat _ _ (by omega)]
   omega
 
-/-- **The runtime across writes on the stack and in blocks the function holds** that are not
-`TABLES`' buffers. -/
+/-- **The runtime across writes on the call's stack and in the blocks the function holds.** -/
 theorem RtIn.write (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {nb : List HeapBlock}
     {d d' : MachineData} (h : RtIn rt σ0 m0 nb d) {R : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem) (hdf : d'.df = d.df)
-    (hR : ∀ a, R a → scratchRet m0 S a ∨
-      ∃ b ∈ nb, b ∉ ProverAsm.Statement.Build.X64.gPowBlocks d.dmem ∧ InRange b.1 b.2 a) :
-    RtIn rt σ0 m0 nb d' := by
-  obtain ⟨hdf0, σ, hrt, htab, hkl, hnl, how, hnf⟩ := h
+    (hR : ∀ a, R a → scratchRet m0 S a ∨ InRegions nb a) : RtIn rt σ0 m0 nb d' := by
+  have h0 := h
+  obtain ⟨-, σ, hrt, htab, -, -, how, hnf, -⟩ := h0
   have hlive : ∀ b ∈ nb, b ∈ σ.live := fun b hb => (how.2 b hb).2.1
-  have hR' : ∀ a, R a → ¬σ.own a := fun a hr ho => by
-    rcases hR a hr with hst | ⟨b, hb, -, hin⟩
+  have hheap : ∀ a, InRegions nb a → (σ0.own a ∨ Unm m0 a) ∧ ∃ b ∈ nb, InRange b.1 b.2 a := by
+    rintro a ⟨b, hb, hin⟩
+    obtain ⟨i, hi, rfl⟩ := off_of_inRange (hrt.2.1.1.2.2 b (hlive b hb)).2.1 hin
+    exact ⟨(how.2 b hb).2.2 i hi, b, hb, hin⟩
+  refine RtIn.frame h hs hk hdf (fun a ha => ?_) (fun l hl i hi ha => ?_) (fun i hi ha => ?_)
+    (fun t ht i hi ha => ?_)
+  · rcases hR a ha with hst | hin
     · have := stack_ok hpre hst
-      rcases hrt.2.2 a ho with h | h
-      · exact this.2 h
-      · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at this; simp at this
-    · obtain ⟨hnw, -⟩ := (hrt.2.1.1.2.2 b (hlive b hb)).2
-      obtain ⟨i, hi, rfl⟩ := off_of_inRange (hrt.2.1.1.2.2 b (hlive b hb)).2.1 hin
-      exact hrt.2.1.1.1 b (hlive b hb) i hi ho
-  have hsame : ∀ i < 56, d'.dmem.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) =
-      d.dmem.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) := fun i hi => by
-    refine hs _ fun hr => ?_
-    have hsafe := (tables_safe hpre hi).1
-    rcases hR _ hr with hst | ⟨b, hb, -, hin⟩
-    · exact hsafe.2.2 hst
-    · obtain ⟨j, hj, he⟩ := off_of_inRange (hrt.2.1.1.2.2 b (hlive b hb)).2.1 hin
-      rcases (how.2 b hb).2.2 j hj with h | h
-      · exact hsafe.2.1 (he ▸ h)
-      · have := hsafe.1; rw [he] at this; rw [Option.isNone_iff_eq_none.mp h] at this
-        simp at this
-  have hgp : ∀ b ∈ ProverAsm.Statement.Build.X64.gPowBlocks d.dmem, ∀ i < b.2,
-      d'.dmem.get? (b.1 + BitVec.ofNat 64 i) = d.dmem.get? (b.1 + BitVec.ofNat 64 i) := by
-    intro b' hb' i hi
-    have hl' := gPowBlocks_live htab.2 hb'
-    refine hs _ fun hr => ?_
-    rcases hR _ hr with hst | ⟨b, hb, hng, hin⟩
-    · exact live_off_stack hpre hnf hl' hi hst
-    · have hne : b ≠ b' := fun he => hng (he ▸ hb')
-      have hap := ProverAsm.Bus.X64.BTree.apart_of_mem hrt.2.1.1.2.1 (hlive b hb) hl' hne
-      exact not_inRange_of_apart (hrt.2.1.1.2.2 b' hl').2.1 (hrt.2.1.1.2.2 b (hlive b hb)).2.1
-        (ProverAsm.Bus.X64.BTree.apart_symm hap) hi hin
-  refine ⟨hdf.trans hdf0, σ, hrt.frame hs hk hR' fun l hl i hi hr => ?_, ?_, hkl, ?_, how, hnf⟩
-  · rcases hR _ hr with hst | ⟨b, hb, -, hin⟩
+      exact .inl ⟨this.2, fun hu => by
+        unfold Unm at hu; rw [Option.isNone_iff_eq_none.mp hu] at this; simp at this⟩
+    · exact .inr hin
+  · rcases hR _ ha with hst | hin
     · exact (pre_rt hpre).2.2.2.2.2 l hl i hi hst
-    · exact hrt.2.1.2.2.1 b (hlive b hb) l hl i hi hin
-  · exact gPowTablesAt_frame htab hk hsame hgp
-  · intro b hb hb0
-    rcases hnl b hb hb0 with h | h
-    · exact .inl h
-    · exact .inr (by rw [gPowBlocks_frame hsame]; exact h)
+    · obtain ⟨-, b, hb, hin⟩ := hheap _ hin
+      exact hrt.2.1.2.2.1 b (hlive b hb) l hl i hi hin
+  · have hsafe := (tables_safe hpre hi).1
+    rcases hR _ ha with hst | hin
+    · exact hsafe.2.2 hst
+    · rcases (hheap _ hin).1 with ho | hu
+      · exact hsafe.2.1 ho
+      · have := hsafe.1; unfold Unm at hu; rw [Option.isNone_iff_eq_none.mp hu] at this; simp at this
+  · have hl' := gPowBlocks_live htab ht
+    rcases hR _ ha with hst | hin
+    · exact live_off_stack hpre hnf hl' hi hst
+    · obtain ⟨-, b, hb, hin⟩ := hheap _ hin
+      exact not_inRange_of_apart (hrt.2.1.1.2.2 t hl').2.1 (hrt.2.1.1.2.2 b (hlive b hb)).2.1
+        (ProverAsm.Bus.X64.BTree.apart_symm (nb_tables_apart h b hb t ht)) hi hin
+
+/-- **The runtime across writes on the call's stack.** -/
+theorem RtIn.stack (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {nb : List HeapBlock}
+    {d d' : MachineData} (h : RtIn rt σ0 m0 nb d) {R : BitVec 64 → Prop}
+    (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem) (hdf : d'.df = d.df)
+    (hR : ∀ a, R a → scratchRet m0 S a) : RtIn rt σ0 m0 nb d' :=
+  RtIn.write hpre h hs hk hdf fun a ha => .inl (hR a ha)
 
 end
 
