@@ -50,16 +50,16 @@ abbrev LysAt [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (
     (∀ j < 16, TupleAt d.dmem (g 33) (g 26) n j) ∧ RtAt rt σ0 m0 σ d ∧ (g 33, 256) ∈ σ.live ∧
     NewBlk σ0 m0 σ d (g 33) 256 ∧ ∀ j < l, LayAt σ0 m0 a σ d g j
 
-/-- **After `l` layouts**: `LysAt` at some `σ`. -/
+/-- **After `l` layouts**: `LysAt` at some `σ`, the `ProverState` as at the entry. -/
 def PLy [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (n l : Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ σ, LysAt rt σ0 m0 a n l σ g d
+  ∃ σ, LysAt rt σ0 m0 a n l σ g d ∧ PsKept σ0 m0 a σ d
 
 theorem ply_of_p75 [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {m0 : MachineData} {a : BalanceArgs} {n : Nat}
-    {g : Nat → BitVec 64} {d : MachineData} (h : P75 rt σ0 m0 n g d) : PLy rt σ0 m0 a n 0 g d := by
-  obtain ⟨⟨hdf, hargs, h33, h16, σ1, hrt, hl, hnb⟩, h27, h40, htup⟩ := h
-  exact ⟨σ1, hdf, hargs, h33, h16, h27, h40, htup, hrt, by rw [hl]; exact List.mem_cons_self, hnb,
-    fun j hj => absurd hj (Nat.not_lt_zero _)⟩
+    {g : Nat → BitVec 64} {d : MachineData} (h : P75 rt σ0 m0 a n g d) : PLy rt σ0 m0 a n 0 g d := by
+  obtain ⟨⟨hdf, hargs, h33, h16, σ1, hrt, hl, hnb, hpk⟩, h27, h40, htup⟩ := h
+  exact ⟨σ1, ⟨hdf, hargs, h33, h16, h27, h40, htup, hrt, by rw [hl]; exact List.mem_cons_self, hnb,
+    fun j hj => absurd hj (Nat.not_lt_zero _)⟩, hpk⟩
 
 /-- The model's offsets: one per block. -/
 theorem offsets_len (bs : List Block) : (layout bs).offsets.length = bs.length := by
@@ -163,7 +163,7 @@ theorem layout_call (hlay : LeafLayoutSpec rt Sr) (h : BalancePre rt S σ0 T poo
         AtStop st') st1 := by
   have hfz : fsz = 2464 := rfl
   obtain ⟨hS0, hS1⟩ := stack_facts h
-  obtain ⟨σ, hdf, hargs, h33, h16, h27, h40, htup, hrt, hlv, hnb, hlays⟩ := hA.p
+  obtain ⟨σ, ⟨hdf, hargs, h33, h16, h27, h40, htup, hrt, hlv, hnb, hlays⟩, hpk⟩ := hA.p
   have h0 : A.rs[0]? = some (17, fsz + 72) := by rw [hrs]; rfl
   have hrs' : A.rs = rsF ++ [] := by rw [hrs, List.append_nil]
   have hd : ∀ q ∈ A.dirty, (q.1 = 0 ∧ q.2.2 ≤ fsz + 72) ∨ (q.1 = 1 ∧ q.2.2 ≤ 120) ∨
@@ -274,8 +274,10 @@ theorem layout_call (hlay : LeafLayoutSpec rt Sr) (h : BalancePre rt S σ0 T poo
     refine ⟨(0, 1304 + 32 * l, 1336 + 32 * l), List.mem_singleton_self _, _, _, hb0, ?_, ?_⟩ <;>
       (dsimp only; rw [toNat_sub_ofNat (by omega)]; omega)
   · -- the facts after the call
-    refine ⟨σ2, hdf2, fun j hj => ?_, by rw [hkeep 33 (by omega)]; exact h33, by rw [hkeep 33 (by omega)]; exact h16,
-      by rw [hkeep 27 (by omega)]; exact h27, by rw [hkeep 40 (by omega)]; exact h40, fun j hj => ?_, hrt2, by rw [hkeep 33 (by omega)]; exact hlive _ hlv, ?_, fun j hj => ?_⟩
+    refine ⟨σ2, ⟨hdf2, fun j hj => ?_, by rw [hkeep 33 (by omega)]; exact h33, by rw [hkeep 33 (by omega)]; exact h16,
+      by rw [hkeep 27 (by omega)]; exact h27, by rw [hkeep 40 (by omega)]; exact h40, fun j hj => ?_, hrt2,
+      by rw [hkeep 33 (by omega)]; exact hlive _ hlv, ?_, fun j hj => ?_⟩,
+      (hpk.leaf h hS hA h0 hm hw').rtCall h hSr hrt1 hrsp hpost (fun p hp hg => ?_) hlive hk0⟩
     · rw [hkeep _ (by omega)]; exact hargs j hj
     · rw [hkeep 33 (by omega), hkeep 26 (by omega)]
       obtain ⟨t1, t2⟩ := htup j hj
@@ -315,12 +317,17 @@ theorem layout_call (hlay : LeafLayoutSpec rt Sr) (h : BalancePre rt S σ0 T poo
           rcases lb with he | ⟨hm', hb⟩
           · exact .inl he
           · exact .inr ⟨hlive _ hm', hnew hb⟩
+    · -- the slot is the entry's stack, the `ProverState` off it
+      rw [inRange_iff (by rw [slot_toNat h hS hl]; omega), slot_toNat h hS hl] at hg
+      obtain ⟨j, hj, he⟩ := addr_of_range (b := slotA m0 l) (a := p) (n := 32)
+        (by rw [slot_toNat h hS hl]; omega) (by rw [slot_toNat h hS hl]; omega)
+      exact (ps_facts h hp).2.1 (he ▸ (slot_facts h hS hl hj).2.2)
 
 /-- **The three `layout` calls**: from `c75` with the sixteen tuples, the run reaches `cL 2` with the three layouts
 in the frame, or a stop. -/
 theorem layouts_step (hp : Placed code k) (hlay : LeafLayoutSpec rt Sr) (h : BalancePre rt S σ0 T pool wp cell sc a m0)
     (hS : fsz ≤ S) (hSr : Sr + fsz ≤ S) {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c75 (P75 rt σ0 m0 n) g st) :
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c75 (P75 rt σ0 m0 a n) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
       ∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cL 2) (PLy rt σ0 m0 a n 3) g' st') st := by
   have hA0 : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c75 (PLy rt σ0 m0 a n 0) g st :=

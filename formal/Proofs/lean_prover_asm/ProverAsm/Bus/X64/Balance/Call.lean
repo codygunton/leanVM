@@ -235,6 +235,17 @@ theorem rtAt_leaf {rt : Runtime} {cell : BitVec 64}
       exact entry_not_own hrt hm0 hn)
     fun l hl i hi hp => (pre_rt h).2.2.2.2.2 l hl i hi (frame_lim h hS hA h0 hp).1
 
+/-- **A byte off the entry's stack is kept by a leaf** that writes only the frame below the return address. -/
+theorem leaf_kept {rt : Runtime} {cell : BitVec 64}
+    (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {c : Cut2}
+    {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H c P g st) (h0 : c.rs[0]? = some (17, fsz + 72))
+    {Sy : SState} {st1 : MachineState} (hm : Match (c.envAt k g st.data) Sy st1.data)
+    (hw : writesWithin Sy [(0, 0, fsz)] = true) {p : BitVec 64} (hret : ¬scratchRet m0 S p) :
+    st1.data.dmem.get? p = st.data.dmem.get? p :=
+  hm.sameOutside_within hA.wf hw p fun hp => hret (frame_lim h hS hA h0 hp).1
+
 /-- The runtime at the entry. -/
 theorem rtAt_entry {rt : Runtime} {cell : BitVec 64}
     {a : BalanceArgs} (h : BalancePre rt S σ0 T pool wp cell sc a m0) : RtAt rt σ0 m0 σ0 m0 :=

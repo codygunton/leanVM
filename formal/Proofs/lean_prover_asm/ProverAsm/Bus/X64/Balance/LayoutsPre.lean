@@ -368,15 +368,6 @@ theorem table_kept (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
     · exact List.mem_cons_of_mem _ List.mem_cons_self
   exact not_inRange_of_apart (tables_apart h hx' hy) ((pre_regs h).1 x (List.mem_append_left _ hx')).1.1 hoff.1 hin hq
 
-/-- **A byte off the entry's stack is kept by a leaf** that writes only the frame below the return address. -/
-theorem leaf_kept (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {c : Cut2}
-    {H : (Nat → BitVec 64) → BitVec 64 → Prop}
-    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H c P g st) (h0 : c.rs[0]? = some (17, fsz + 72))
-    {Sy : SState} {st1 : MachineState} (hm : Match (c.envAt k g st.data) Sy st1.data)
-    (hw : writesWithin Sy [(0, 0, fsz)] = true) {p : BitVec 64} (hret : ¬scratchRet m0 S p) :
-    st1.data.dmem.get? p = st.data.dmem.get? p :=
-  hm.sameOutside_within hA.wf hw p fun hp => hret (frame_lim h hS hA h0 hp).1
 
 end
 
