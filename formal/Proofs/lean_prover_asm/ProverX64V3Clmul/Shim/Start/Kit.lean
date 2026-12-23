@@ -15,7 +15,7 @@ The facts of `start`'s frame and of its calls into the runtime, over a call `SC`
   empty table's (`held_base`, every base region of a cut);
 - `rtpre_of`: the runtime's precondition at a call, RSP the frame's base;
 - `callerObjs_frame`: ranges of the frame as a callee's objects;
-- `callEff_rt`: a call's `RtPost` as the `CallEff` the cut rule takes;
+- `callEff_rt`, `callEff_rtSM`: a call's `RtPost` as the `CallEff` the cut rule takes (`SM` written);
 - `rtNow_post`, `todo_post`: the runtime's state and the blocks still owned after a call;
 - `leaf_base`: a leaf writing the frame, `res` or the output's words keeps `SBase`;
 - `frame_word`, `leaf_ptr0`: a cut's frame words and a leaf's frame pointers.
@@ -345,15 +345,16 @@ theorem fresh_of_new {σ : RtState} {d : DataMem} (hn : RtNow c.rc σ d) (hk : K
 
 /-- **A call into the runtime is a `CallEff`**: the runtime's `RtPost` writing `W`, RSP the frame's
 base, the runtime's memory fresh, the cut's base regions those of every cut and its others (from
-`6`) clear of the footprint. `W` is the call's ranges `clim` or the fresh blocks `G`. -/
-theorem callEff_rt (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
+`6`) clear of the footprint. `W` is the call's ranges `clim` or the bytes `G`, fresh or the statics
+memory's (`Program::new`'s `g_pow` builds `TABLES` there). -/
+theorem callEff_rtSM (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
     (hlab : A.labels = labsIdx) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 c.k c.m0 fsz c.Out H A P g st) {σ σ' : RtState} {W G : BitVec 64 → Prop}
     {d1 d2 : MachineData} (hpost : RtPost c.rt c.S σ σ' W d1 d2)
     (hown : ∀ a, σ.own a → c.rc.Fresh a) (hk0 : Kept c.m0.dmem d1.dmem) (hrsp : rspOf d1 = c.base)
     {clim : List (Nat × Nat × Nat)} (hW : ∀ a, W a → InLim (A.envAt c.k g st.data) clim a ∨ G a)
-    (hG : ∀ a, G a → c.rc.Fresh a)
+    (hG : ∀ a, G a → c.rc.Fresh a ∨ c.SM a)
     (hborn : ∀ r b n, 6 ≤ r → (A.envAt c.k g st.data).regions[r]? = some (b, n) → ∀ i < n,
       ¬ Rc c σ G d1 (b + BitVec.ofNat 64 i))
     {B : Cut2} {g' : Nat → BitVec 64} {p : Nat} :
@@ -373,7 +374,9 @@ theorem callEff_rt (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
     rcases ha with ha | ha | ha | ha
     · exact hf a (hown a ha)
     · exact .inl (.inr (.inl ha))
-    · exact hf a (hG a ha)
+    · rcases hG a ha with hg | hg
+      · exact hf a hg
+      · exact .inl (.inr (.inr hg))
     · refine .inr ?_
       unfold Unm
       cases h0 : c.m0.dmem.get? a with
@@ -388,13 +391,30 @@ theorem callEff_rt (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
       rintro (ha | ha | ha | ha)
       · exact hh.not_fresh (hown _ ha)
       · exact hh.2.2.1 ha
-      · exact hh.not_fresh (hG _ ha)
+      · rcases hG _ ha with hg | hg
+        · exact hh.not_fresh hg
+        · exact hh.2.2.2 hg
       · have := hk0 _ hh.1
         rw [Option.isNone_iff_eq_none.mp ha] at this
         cases this
     · exact hborn r b n (by omega) hr i hi
   kept := hpost.1.2
   saved := hpost.1.1
+
+/-- `callEff_rtSM` for a callee whose writes beyond the leaf's are fresh. -/
+theorem callEff_rt (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
+    (hlab : A.labels = labsIdx) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 c.k c.m0 fsz c.Out H A P g st) {σ σ' : RtState} {W G : BitVec 64 → Prop}
+    {d1 d2 : MachineData} (hpost : RtPost c.rt c.S σ σ' W d1 d2)
+    (hown : ∀ a, σ.own a → c.rc.Fresh a) (hk0 : Kept c.m0.dmem d1.dmem) (hrsp : rspOf d1 = c.base)
+    {clim : List (Nat × Nat × Nat)} (hW : ∀ a, W a → InLim (A.envAt c.k g st.data) clim a ∨ G a)
+    (hG : ∀ a, G a → c.rc.Fresh a)
+    (hborn : ∀ r b n, 6 ≤ r → (A.envAt c.k g st.data).regions[r]? = some (b, n) → ∀ i < n,
+      ¬ Rc c σ G d1 (b + BitVec.ofNat 64 i))
+    {B : Cut2} {g' : Nat → BitVec 64} {p : Nat} :
+    CallEff (A.envAt c.k g st.data) c.Out c.m0 B g' p clim (Rc c σ G d1) d1 d2 :=
+  callEff_rtSM h hrs hlab hA hpost hown hk0 hrsp hW (fun a ha ↦ .inl (hG a ha)) hborn
 
 /-- **The runtime after a call** that gives back fresh blocks and writes the call's held ranges `W`,
 its memory fresh before. -/
