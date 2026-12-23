@@ -157,6 +157,9 @@ def leafOk (o : Nat) (S : SState) : Bool :=
   S.reg .rdi == some (.ptr 0 o) && S.reg .rsi == some (.var 30) && S.reg .rsp == some (.ptr 0 0) &&
     (List.range 8).all fun t => findWrite 7 t S.mem == some (.lit 0, t)
 
+/-- `malloc`'s call after `check_bus_shape`: RDI `w`'s 384 bytes, RSP the frame's base. -/
+theorem w432_args : w432.S0.reg .rdi = some (.lit 384) ∧ w432.S0.reg .rsp = some (.ptr 0 0) := by decide +kernel
+
 /-- The walk after `malloc` leaves to a panic, `w`'s block null, with RSP the return slot's. -/
 theorem w437_rsp : w437.S0.reg .rsp = some (.ptr 0 8) := by decide +kernel
 
