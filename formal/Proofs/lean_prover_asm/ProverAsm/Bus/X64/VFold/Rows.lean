@@ -138,7 +138,7 @@ theorem rows_copy (hpre : VFoldPre lanes S inputs r eq dst i inp m0) (hS : 8888 
       rfl)
     (by unfold NoWrap; rw [e1664]; omega)
     (by unfold Apart; rw [eod, e1664]; omega)
-    (σ := σ) (res := []) (resM := resS od b) (p := 15) hok hcv
+    (σ := σ) (res := []) (resM := resS od b) (p := 15) nil_W hok hcv
     fun st2 hM2 hdf2 hcp hout => ?_) fun st2 h => ⟨_, h⟩
   let G := gC σ [] (resS od b) env st2.data
   have hlow : ∀ j < b, G j = (sv σ j).eval env := fun j hj => gC_low hj

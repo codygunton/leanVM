@@ -119,7 +119,7 @@ theorem fo_step (hp : Placed code k) (hpre : VFoldPre lanes S inputs r eq dst i 
           alias_ret (k := k) (c := fo) rfl hP.ret st.data, Env.base_eq h9, hP.ret,
           show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero])
     (by rw [show reg st'.data .rsi = _ from hm.regs .rsi _ rsi]; rfl)
-    (σ := σFz) (res := []) (resM := []) (p := 15) fo_ok.1 fo_ok.2.1
+    (σ := σFz) (res := []) (resM := []) (p := 15) nil_W fo_ok.1 fo_ok.2.1
     fun st2 hM2 hdf2 hz hout => ?_) fun st2 h => ⟨_, h⟩
   have hlow : ∀ j < 60, gC σFz [] [] env st2.data j = g j := fun j hj => sv_keep (σFz_none hj)
   have hPh := hP.toPh.keep hM2 hdf2 (fun j hj => hlow j (by omega)) (sv_keep rfl)

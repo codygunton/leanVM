@@ -272,7 +272,7 @@ theorem pad_copy (hpre : VFoldPre lanes S inputs r eq dst i inp m0) (hS : 8888 �
     have h := hok
     simp only [callOk2, Bool.and_eq_true] at h
     exact h.1.1.1.1.2
-  have hM1 := mem_dirtyC hpre hS hAc hA hP.toBase hm hw
+  have hM1 := mem_dirtyC hpre hS hAc hA hP.toBase hm nil_W hw
   obtain ⟨o1, o2⟩ := one_words hpre hP.mem (env := env) rfl (hA.m.labels _ _ hAo)
   refine Eventually.mono (copy_call hpre hS hcpy hSm (A := A) (B := B) (P' := fun G d => P' G d ∧ X G d)
     hAc hAb hA hP.toBase hm hpc
@@ -299,7 +299,7 @@ theorem pad_copy (hpre : VFoldPre lanes S inputs r eq dst i inp m0) (hS : 8888 �
       · unfold Apart; omega
       · exact apart_on_stack hpre (within_off hpre (by omega) hwin hnw (by omega)).1 (by rw [e4096]; omega)
           (by rw [e4096]; omega))
-    (σ := []) (res := []) (resM := []) (p := 15) hok hcv
+    (σ := []) (res := []) (resM := []) (p := 15) nil_W hok hcv
     fun st2 hM2 hdf2 hcp hout => ?_) fun st2 h => ⟨_, h⟩
   have eG : gC [] [] [] env st2.data = g := funext fun _ => rfl
   rw [eG]

@@ -339,7 +339,7 @@ theorem fk_step (hp : Placed code k) (hpre : VFoldPre lanes S inputs r eq dst i 
       have hok := fk_fl.1
       simp only [callOk2, Bool.and_eq_true] at hok
       exact hok.1.1.1.1.2
-    have hM1 : Mem S inputs dst i m0 st1.data := mem_dirtyC hpre hS rfl hA hP.toBase hm hw
+    have hM1 : Mem S inputs dst i m0 st1.data := mem_dirtyC hpre hS rfl hA hP.toBase hm nil_W hw
     -- the message's words at the call
     have hbyte : ∀ q < 62, ∀ t < 8, st1.data.dmem.get? (g 23 + BitVec.ofNat 64 3232 + BitVec.ofNat 64 (8 * q + t)) =
         some (Sym.byteOf ((msgV q).eval env) t) := by
@@ -376,7 +376,7 @@ theorem fk_step (hp : Placed code k) (hpre : VFoldPre lanes S inputs r eq dst i 
     refine Eventually.mono (stop_call hpre hS (Sm := Sf) (l := flushLabel) (Pc := FlushPre lanes Sf eq m)
       (Qc := FlushPost lanes Sf eq m) (Stp := AtStop) (fun mm h => hF eq m mm h) hSf (A := fk) (B := fl) rfl rfl
       hA hP.toBase hm hpc (o := 3232) (n := 480) (N := 480) (by decide) le_rfl hrdi hrsp ?_ ?_ (σ := σFl) (res := [])
-      (resM := resFl) (p := 15) (P' := P') fk_fl.1 fk_fl.2 ?_) fun st2 h => ?_
+      (resM := resFl) (p := 15) (P' := P') nil_W fk_fl.1 fk_fl.2 ?_) fun st2 h => ?_
     · intro hstk _ _ _ _ _
       refine ⟨hstk, by rw [hrdi]; exact hMA, hlt, ⟨envW m0 1, ?_, (splitEq_now hpre hk1).1, ?_⟩, ?_, ?_⟩
       · rw [hrdi]
