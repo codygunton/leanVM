@@ -409,20 +409,20 @@ theorem world_not_got (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hW : World rt
     (hm : l ∈ runtimeSyms) {t : Nat} (ht : t < 8) : a ≠ gotAddr l + BitVec.ofNat 64 t :=
   worldM_not_got hpre (world_m hW) ha hm ht
 
-/-- **A byte of the world's blocks is in none of a `Std0` cut's first six regions.** -/
-theorem world_not_std (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {k : Nat} {c : Cut2}
+/-- **A byte of the world's blocks (`WorldM`'s) is in none of a `Std0` cut's first six regions.** -/
+theorem worldM_not_std (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {k : Nat} {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g' : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) c P g' st) (hc : Std0 c = true)
-    (hk0 : Kept m0.dmem d.dmem) (hW : World rt σ0 m0 tf σ fc n xs d) {D : MachineData} {r : Nat} (hr : r < 6)
-    {b : BitVec 64} {sz : Nat} (hb : (c.envAt k g' D).regions[r]? = some (b, sz)) {j : Nat} (hj : j < sz) :
-    ¬InRegions (formBlocks n ++ xs) (b + BitVec.ofNat 64 j) := fun hin => by
+    (hk0 : Kept m0.dmem d.dmem) {bl : List (BitVec 64 × Nat)} (hW : WorldM rt σ0 m0 tf σ bl d) {D : MachineData}
+    {r : Nat} (hr : r < 6) {b : BitVec 64} {sz : Nat} (hb : (c.envAt k g' D).regions[r]? = some (b, sz)) {j : Nat}
+    (hj : j < sz) : ¬InRegions bl (b + BitVec.ofNat 64 j) := fun hin => by
   have hC := ctx hpre hS
   rcases Nat.lt_or_ge r 5 with h5 | h5
   · rcases (std_cut hpre hA hc).cases h5 hb with ⟨-, rfl, rfl⟩ | ⟨-, -, -, hmine⟩
-    · exact (world_byte hpre hS hk0 hW (.inr hin)).2.2 (frame_stack hC (frame_in hC hj).1 (frame_in hC hj).2)
+    · exact (worldM_byte hpre hS hk0 hW (.inr hin)).2.2 (frame_stack hC (frame_in hC hj).1 (frame_in hC hj).2)
     · have hM := hmine j hj
       obtain ⟨b', hb', i, hi, he⟩ := InRegions.cases hin
-      rcases hW.2.2.2.2.2.1 b' hb' with hbt | hnb
+      rcases hW.2.2.2.1 b' hb' with hbt | hnb
       · exact hM.2.2.2 ⟨b', List.mem_cons_of_mem _ hbt, he ▸ Clone.inRange_add hi⟩
       · rw [he] at hM
         rcases (hnb.2.2 i hi).1 with h | h
@@ -431,7 +431,16 @@ theorem world_not_std (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ 
   · obtain rfl : r = 5 := by omega
     rw [self_region hA hc, Option.some.injEq, Prod.mk.injEq] at hb
     obtain ⟨rfl, rfl⟩ := hb
-    exact world_not_self hpre hS hW hin (Clone.inRange_add hj)
+    exact worldM_not_self hpre hS hW hin (Clone.inRange_add hj)
+
+/-- **A byte of the world's blocks is in none of a `Std0` cut's first six regions.** -/
+theorem world_not_std (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {k : Nat} {c : Cut2}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g' : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) c P g' st) (hc : Std0 c = true)
+    (hk0 : Kept m0.dmem d.dmem) (hW : World rt σ0 m0 tf σ fc n xs d) {D : MachineData} {r : Nat} (hr : r < 6)
+    {b : BitVec 64} {sz : Nat} (hb : (c.envAt k g' D).regions[r]? = some (b, sz)) {j : Nat} (hj : j < sz) :
+    ¬InRegions (formBlocks n ++ xs) (b + BitVec.ofNat 64 j) :=
+  worldM_not_std hpre hS hA hc hk0 (world_m hW) hr hb hj
 
 /-- **Ranges of the world's blocks (`WorldM`'s), new at a cut and written**: born, apart from each other, from the
 frame, the GOT slots and `self`. -/
