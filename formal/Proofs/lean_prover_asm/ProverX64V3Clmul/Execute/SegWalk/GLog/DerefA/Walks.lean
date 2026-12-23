@@ -7,7 +7,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.Held
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment
 public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment
 public import Elf.X64.Sym.WalkCmd
-public import ProverX64V3Clmul.Execute.SegWalk.GLog.CacheProbe
+public import ProverX64V3Clmul.Execute.SegWalk.GLog.Entry
 public meta import Elf.X64.Sym.WalkCmd
 
 /-!
@@ -46,12 +46,6 @@ def bigE : SBool := (SBool.cmp .ult .W32 (.load 3 8 4) (.lit 268435456)).not
 
 /-- The exponent (region `3`'s `8`) below `MAX_CELLS`. -/
 def smallE : SBool := .cmp .ult .W32 (.load 3 8 4) (.lit 268435456)
-
-/-- The cache has no items (the segment's `216`). -/
-def emptyC : SBool := .cmp .eq .W64 (.load 1 216 8) (.lit 0)
-
-/-- `GPow::find`'s `None` (EAX not `1`). -/
-def noneF : SBool := (SBool.cmp .eq .W32 (.reg .rax) (.lit 1)).not
 
 /-- The logarithm in R12D below `MAX_CELLS`. -/
 def smallR : SBool := .cmp .ult .W32 (.reg .r12) (.lit 268435456)
@@ -134,30 +128,32 @@ public theorem cache_leaves :
   refine ⟨wC, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> decide +kernel
 
 /-- **`GPow::find`'s call** (5537): the return address at `R - 8`; RDI the `GPow`, RSI the key,
-RDX `MAX_CELLS`; R12 and the kept registers kept. Back (5543): `None` to the miss (6312), else the
+RDX `MAX_CELLS`; the kept registers kept. Back (5543): `None` to the miss (6312), else the
 cache's insert with R12 the logarithm (EDX), RDI the cache, RSI the key, RDX kept. -/
 public theorem find_leaves :
     run code jt cuts 5537 sNone = some [⟨[], wF.S0, .call gpowFindLabel 5543⟩] ∧
-    writesWithin wF.S0 [(0, 0, 8)] = true ∧ wF.S0.reg .rsp = some (.ptr 0 0) ∧
-    wF.S0.reg .rdi = some (.ptr 2 0) ∧ wF.S0.reg .rsi = some (.reg .rbx) ∧
-    wF.S0.reg .rdx = some (.lit 268435456) ∧
-    (∀ r ∈ Reg64.r12 :: kept, wF.S0.reg r = some (.reg r)) ∧
+    (writesWithin wF.S0 [(0, 0, 8)] = true ∧ wF.S0.reg .rsp = some (.ptr 0 0) ∧
+      wF.S0.reg .rdi = some (.ptr 2 0) ∧ wF.S0.reg .rsi = some (.reg .rbx) ∧
+      wF.S0.reg .rdx = some (.lit 268435456) ∧ ∀ r ∈ kept, wF.S0.reg r = some (.reg r)) ∧
     run code jt cuts 5543 (sNone []) = some
-      [⟨[(noneF, true)], wR.S0, .at 6312⟩,
+      [⟨[(noneF, true)], wR.S0, .at derefA.miss⟩,
        ⟨[(noneF, false)], wR.S1, .call cacheInsertLabel 5549⟩] ∧
-    Quiet wR.S0 (.r12 :: kept) ∧
-    writesWithin wR.S1 [(0, 0, 8)] = true ∧ wR.S1.reg .rsp = some (.ptr 0 0) ∧
-    wR.S1.reg .rdi = some (.ptr 1 192) ∧ wR.S1.reg .rsi = some (.reg .rbx) ∧
-    wR.S1.reg .r12 = some (.un .trunc .W32 (.reg .rdx)) ∧ wR.S1.reg .rdx = some (.reg .rdx) ∧
-    (∀ r ∈ kept, wR.S1.reg r = some (.reg r)) := by
-  refine ⟨wF, ?_, ?_, ?_, ?_, ?_, ?_, wR, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> decide +kernel
+    (writesWithin wR.S0 derefA.dst.lim = true ∧ wR.S0.reg .rsp = some (.ptr 0 8) ∧
+      ∀ r ∈ kept, wR.S0.reg r = some (.reg r)) ∧
+    (writesWithin wR.S1 ((0, 0, 8) :: derefA.dst.lim) = true ∧
+      wR.S1.reg .rsp = some (.ptr 0 0) ∧ wR.S1.reg .rdi = some (.ptr 1 192) ∧
+      wR.S1.reg .rsi = some (.reg .rbx) ∧ wR.S1.reg .rdx = some (.reg .rdx) ∧
+      ResW derefA.dst wR.S1 (.un .trunc .W32 (.reg .rdx)) ∧
+      ∀ r ∈ kept, wR.S1.reg r = some (.reg r)) := by
+  refine ⟨wF, ?_, wR, ?_, ?_⟩ <;> decide +kernel
 
 /-- **Back from the insert** (5549): the logarithm below `MAX_CELLS` to the join (6305), else the
 miss (6312). -/
 public theorem ins_leaves :
     run code jt cuts 5549 (sNone []) = some
       [⟨[(smallR, true)], wI.S0, .at 6305⟩, ⟨[(smallR, false)], wI.S0, .at 6312⟩] ∧
-    Quiet wI.S0 (.r12 :: kept) := by
+    (wI.S0.mem = [] ∧ wI.S0.reg .rsp = some (.ptr 0 8) ∧
+      ∀ r ∈ derefA.dst.regs ++ kept, wI.S0.reg r = some (.reg r)) := by
   refine ⟨wI, ?_⟩
   decide +kernel
 
