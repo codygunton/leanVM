@@ -627,7 +627,7 @@ theorem ln_rv (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
   /- the live blocks the call keeps -/
   have hkeep : ∀ b ∈ σ.live, b ∉ pv.block 1 → b ∈ σ'.live := fun b hb hn => (hswap b).mpr (.inl ⟨hb, hn⟩)
   refine ⟨hce, fresh2_none (by rw [hRl]), fun q hq => ?_, (fun q hq => by rw [hRb] at hq; cases hq), hdf2,
-    ⟨⟨Base.next (fun _ _ => rfl) hb1 hdf2, hpr.D, hpr.D64, hpr.task, hpr.vals, hpr.rest, hpa2,
+    ⟨⟨Base.next (fun _ _ => rfl) hb1 hdf2, hpr.D, hpr.D64, hpr.task, hpr.ones, hpr.rest, hpa2,
       hpr1.callApart.frame (fun _ _ => rfl) hso2 hlay hcell, σ', hrt2,
       fun b hb h1 h2 => hkeep b (hlive b hb h1 h2) fun hin => ?_, ?_, fun t => ?_, hpsAt2, fun t => ?_,
       trivial⟩,

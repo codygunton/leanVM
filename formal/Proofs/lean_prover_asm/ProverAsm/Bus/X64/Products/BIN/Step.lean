@@ -69,12 +69,12 @@ theorem lp_hd (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
   have hb' : Base m0 g' st'.data := Base.next hgg hb (hm.df.trans hb.df)
   have hpr' := PR.stack hpre hpr hb'
       (fun j hj => hg j (by
-        rcases hj with rfl | rfl | ⟨t, rfl⟩ | hj | rfl
+        rcases hj with rfl | rfl | ⟨t, rfl⟩ | hj | ⟨hj1, hj2⟩
         · decide
         · decide
         · fin_cases t <;> decide
         · omega
-        · decide))
+        · interval_cases j <;> decide))
       hso hk hR (X := fun σ g d => PointAt S σ0 m0 T sc a (g 150) (g 151) s.point σ g d) fun σ _ hcb hx => by
         rw [hg 150 (by decide), hg 151 (by decide)]
         exact PointAt.stack hx hso hk hR (psHdr_not hpre fun x h => .inl (hR x h)) hcb

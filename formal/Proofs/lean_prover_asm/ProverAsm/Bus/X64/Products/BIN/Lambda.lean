@@ -192,12 +192,12 @@ theorem to_lb (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
   have hpr0 : PR rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes h g st.data := hpr.withX fun _ => trivial
   have hpr' := PR.frame hpre hpr0 hb'
       (fun j hj => hg j (by
-        rcases hj with rfl | rfl | ⟨t, rfl⟩ | hj | rfl
+        rcases hj with rfl | rfl | ⟨t, rfl⟩ | hj | ⟨hj1, hj2⟩
         · decide
         · decide
         · fin_cases t <;> decide
         · omega
-        · decide))
+        · interval_cases j <;> decide))
       hso hk (fun y h => (hR y h).imp_right (sponge_arg hpre)) (psHdr_not hpre hR) hrest
       (fun σ' hp => PsAt.frame hpre hp hso hk hR hfs1)
   have hown0 : ∀ x, InLim env [(own 0, 0, 288)] x → InRegions (a.regions m0) x := by

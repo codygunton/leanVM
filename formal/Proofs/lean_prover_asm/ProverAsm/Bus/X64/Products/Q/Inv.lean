@@ -129,13 +129,13 @@ theorem PQ.of_PR [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : 
     {pool wp cell dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {k : Script (List E × List E)}
     {sp : Sponge} {bytes : List UInt8} {held : Sponge} {X : RtState → (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {d : MachineData}
-    (h : R.PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g d) (hones : OnesG a g)
+    (h : R.PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g d)
     (hl : 2 ≤ (g 201).toNat ∧ (g 201).toNat ≤ a.D ∧ (g 201).toNat % 2 = 0)
     (hlo : ∀ σ, RtAtM rt σ0 m0 T sc.lines (freedB a) σ d → LiveOff m0 S σ)
     (hX : ∀ σ, RtAtM rt σ0 m0 T sc.lines (freedB a) σ d → X σ g d) :
     PQ rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held X g d :=
   let ⟨σ, hrt, hlive, hpool, hcl, hps, hly, _⟩ := h.rt
-  ⟨h.base, hones, h.D, h.D64, hl, h.task, h.rest, h.proofApart, h.callApart, σ, hrt, hlive, hlo σ hrt, hpool, hcl, hps,
+  ⟨h.base, h.ones, h.D, h.D64, hl, h.task, h.rest, h.proofApart, h.callApart, σ, hrt, hlive, hlo σ hrt, hpool, hcl, hps,
     fun t => let ⟨ls, hls, hof⟩ := hly t; ⟨ls, hls, LayersOf.but hof⟩, hX σ hrt⟩
 
 section

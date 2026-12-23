@@ -252,12 +252,12 @@ theorem chl_ml (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
       rw [List.drop_eq_nil_of_le (by simp [BIN.ml, BIN.cutB, cut3, cut2, alignB, constAl, consts_length])]
       exact List.not_mem_nil), hdf2, ?_, ?_, ?_, ?_⟩
   · exact PR.rtCall (X' := fun σ g d => g 181 = 0 ∨ NewPt S σ0 m0 T sc a (g 181) σ g d) hpre hSr hpr1 hr hb2 (fun j hj => hg2 j (by
-      rcases hj with rfl | rfl | ⟨t, rfl⟩ | hj | rfl
+      rcases hj with rfl | rfl | ⟨t, rfl⟩ | hj | ⟨hj1, hj2⟩
       · decide
       · decide
       · fin_cases t <;> decide
       · omega
-      · decide)) hσ hpost hkl (fun _ h => h.elim) hrt2 hX (fun _ h => h.elim) (fun _ h => h.elim)
+      · interval_cases j <;> decide)) hσ hpost hkl (fun _ h => h.elim) hrt2 hX (fun _ h => h.elim) (fun _ h => h.elim)
   · exact BinL.congr (fun j _ hj => hg2 j (by omega)) hbl
   · exact fun j => by rw [hg2 _ (by have := j.isLt; omega)]; exact hy j
   · rw [hg2 24 (by decide)]

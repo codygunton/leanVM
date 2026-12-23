@@ -60,7 +60,7 @@ theorem PR.withX {k : Script (List E × List E)} {sp : Sponge} {bytes : List UIn
     {X : RtState → (Nat → BitVec 64) → MachineData → Prop} (hX : ∀ σ, X σ g d) :
     PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g d X := by
   obtain ⟨σ, h1, h2, h3, h4, h5, h6, -⟩ := h.rt
-  exact ⟨h.base, h.D, h.D64, h.task, h.vals, h.rest, h.proofApart, h.callApart, σ, h1, h2, h3, h4, h5, h6, hX σ⟩
+  exact ⟨h.base, h.D, h.D64, h.task, h.ones, h.rest, h.proofApart, h.callApart, σ, h1, h2, h3, h4, h5, h6, hX σ⟩
 
 omit [Host] in
 /-- An `E` and then more, 24 bytes on. -/
@@ -130,7 +130,7 @@ theorem push2_bin (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
       (fun g d => Base m0 g d ∧ PBin rt S σ0 m0 T pool wp cell dtpoff sc a
         (ProverAsm.Statement.Transcript.observed sp (root a 2)) (bytes ++ (root a 2).toBytes) g d)
       (gOf [] (push2.envAt k g st.data)) st' := by
-  have hvals := hA.p.2.1.1.vals
+  have hvals := hA.p.2.1.1.ones.2
   have h2 : 2 ≤ (g 423).toNat := by
     simp only [SBool.eval, CmpOp.apply, Sym.eval, low_W64, Bool.not_eq_true'] at hcond
     rw [BitVec.ult, decide_eq_false_iff_not] at hcond
@@ -212,7 +212,7 @@ theorem push2_res (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
       (gOf [(150, .lit 0), (151, .lit 8)] (push2.envAt k g st.data)) st' := by
   have hb := hA.p.1
   have hfx := hA.fixed
-  have hvals := hA.p.2.1.1.vals
+  have hvals := hA.p.2.1.1.ones.2
   let env := push2.envAt k g st.data
   let g' := gOf [(150, .lit 0), (151, .lit 8)] env
   have hg : ∀ j, j ≠ 150 ∧ j ≠ 151 → g' j = g j := fun j hj => resσ_keep hj
@@ -339,12 +339,12 @@ theorem bin_lp (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
   have hb' : Base m0 g' st'.data := Base.next hgg hb (hm.df.trans hb.df)
   have hpr' := PR.stack hpre hpr hb'
       (fun j hj => hg j (by
-        rcases hj with rfl | rfl | ⟨t, rfl⟩ | hj | rfl
+        rcases hj with rfl | rfl | ⟨t, rfl⟩ | hj | ⟨hj1, hj2⟩
         · decide
         · decide
         · fin_cases t <;> decide
         · omega
-        · decide))
+        · interval_cases j <;> decide))
       hso hk hR
   have h152 : g' 152 = g 26 := rfl
   have hDg : (g' 152).toNat = a.D := by rw [h152]; exact hpr.D

@@ -1097,6 +1097,13 @@ def OnesG (a : ProductsArgs) (g : Nat → BitVec 64) : Prop :=
   (∀ t : Fin 3, (g (420 + t.val)).toNat = (a.leaves t).ones.length ∧ g (424 + t.val) = (a.bufs t).ones.1) ∧
     (g 423).toNat = (a.leaves 0).values.length
 
+/-- `OnesG` under ghosts that keep 420 to 426. -/
+theorem OnesG.keep {a : ProductsArgs} {g g' : Nat → BitVec 64} (h : OnesG a g)
+    (hg : ∀ j, 420 ≤ j → j < 427 → g' j = g j) : OnesG a g' := by
+  refine ⟨fun t => ?_, by rw [hg 423 (by omega) (by omega)]; exact h.2⟩
+  rw [hg (420 + t.val) (by omega) (by omega), hg (424 + t.val) (by omega) (by omega)]
+  exact h.1 t
+
 /-- **`f`'s fact**: `Base`, the runtime as at the entry, the `Leaves`' ghosts (`OnesG`), the `Leaves`
 as at the entry. -/
 structure PF [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : ProductsArgs)

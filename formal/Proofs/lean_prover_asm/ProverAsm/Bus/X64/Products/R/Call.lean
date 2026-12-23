@@ -105,7 +105,7 @@ theorem PR.rtCall (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64}
     {d1 d2 : MachineData} (h : PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g d1 X)
     (hd : rspOf d1 = g 24 - 8#64) (hb : Base m0 g' d2)
-    (hg : ∀ j, (j = 26 ∨ j = taskG ∨ (∃ t, j = E.blkG t) ∨ (120 ≤ j ∧ j < 129) ∨ j = 423) → g' j = g j)
+    (hg : ∀ j, (j = 26 ∨ j = taskG ∨ (∃ t, j = E.blkG t) ∨ (120 ≤ j ∧ j < 129) ∨ (420 ≤ j ∧ j < 427)) → g' j = g j)
     {G : BitVec 64 → Prop} {σ σ' : RtState} (hσ : PRRt rt S σ0 m0 T pool wp cell sc a bytes held X σ g d1)
     (hpost : RtPost rt Sr σ σ' G d1 d2) (hkl : KeepsLive σ σ') (hGl : ∀ x, G x → ¬InRegions σ.live x)
     (hrt' : RtAtM rt σ0 m0 T sc.lines (freedB a) σ' d2) (hx' : X' σ' g' d2)
@@ -122,7 +122,7 @@ theorem PR.rtCall (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     (fun j hj => hg j (hj.elim (fun h => .inr (.inr (.inl h))) fun h => .inr (.inr (.inr (.inl h)))))
     hpost.2.2.2.1 hhdr hlay hcell
   refine ⟨hb, by rw [hg 26 (.inl rfl)]; exact h.D, h.D64, by rw [hg taskG (.inr (.inl rfl))]; exact h.task,
-    by rw [hg 423 (.inr (.inr (.inr (.inr rfl))))]; exact h.vals, h.rest, hpa, hca, σ', hrt',
+    h.ones.keep fun j h1 h2 => hg j (.inr (.inr (.inr (.inr ⟨h1, h2⟩)))), h.rest, hpa, hca, σ', hrt',
     fun b hb0 h1 h2 => hkl b (hlive b hb0 h1 h2),
     PoolNow.rtCall hpre hSr hl hd hrt hpool hpost (F := fun _ => True) (fun b hb _ => hkl b hb)
       (fun _ _ _ _ _ => trivial) hGp, fun t => ?_,

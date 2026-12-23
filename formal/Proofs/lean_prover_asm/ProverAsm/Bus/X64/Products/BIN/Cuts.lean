@@ -50,11 +50,11 @@ def cutB (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (rs : List 
 
 /-- The loop's words: `ps` and its ground's value and proof's bytes, `D`, the result, the layers'
 `Vec`s' copy, `1712` the address of the local `1472`, `640` that of the local `672` (the `RawVec`
-errors' out slot, `.LBB384_1054`; `IN_TASK`'s address is `cut3`'s). -/
+errors' out slot, `.LBB384_1054`; `IN_TASK`'s address is `cut3`'s), the clones (`wClones`). -/
 def wLoop : List Write :=
   [⟨8, 64, 8, v 3⟩, ⟨8, 600, 8, .bin .add .W64 (v 3) (.lit 8)⟩,
     ⟨8, 592, 8, .bin .add .W64 (v 3) (.lit 240)⟩, ⟨8, 120, 8, v 26⟩, ⟨8, 2912, 8, v 5⟩,
-    ⟨8, 1712, 8, .ptr 8 1472⟩, ⟨8, 640, 8, .ptr 8 672⟩] ++ wCp
+    ⟨8, 1712, 8, .ptr 8 1472⟩, ⟨8, 640, 8, .ptr 8 672⟩] ++ wCp ++ wClones
 
 /-- In the binary layer: the point's cap and pointer, the layer below. -/
 def wBin : List Write := wLoop ++ [⟨8, 80, 8, v 150⟩, ⟨8, 32, 8, v 151⟩]
@@ -219,7 +219,7 @@ open BIN in
 /-- **`BIN`'s entry** (`.LBB384_176`, directive 1401), `LH`'s exit: RDX `ps`. -/
 def bin : Cut2 :=
   cutB 1401 [(.rdx, v 3)] ([⟨8, 64, 8, v 3⟩, ⟨8, 592, 8, .bin .add .W64 (v 3) (.lit 240)⟩,
-    ⟨8, 120, 8, v 26⟩, ⟨8, 2912, 8, v 5⟩] ++ R.wCp) (rs := R.psR) (al := R.psA)
+    ⟨8, 120, 8, v 26⟩, ⟨8, 2912, 8, v 5⟩] ++ R.wCp ++ R.wClones) (rs := R.psR) (al := R.psA)
 
 /-- **The layers' loop's head** (`.LBB384_177`, directive 1435), `CH`'s exit. -/
 def lp : Cut2 := BIN.lpC

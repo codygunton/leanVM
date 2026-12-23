@@ -71,7 +71,7 @@ theorem PR.mapX [Kraken.Labels] {kr : Script (List E × List E)} {sp : Sponge} {
     (hX : ∀ σ, RtAtM rt σ0 m0 T sc.lines (freedB a) σ d → X σ g d → X' σ g d) :
     PR rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held g d X' := by
   obtain ⟨σ, h1, h2, h3, h4, h5, h6, hx⟩ := h.rt
-  exact ⟨h.base, h.D, h.D64, h.task, h.vals, h.rest, h.proofApart, h.callApart, σ, h1, h2, h3, h4, h5, h6,
+  exact ⟨h.base, h.D, h.D64, h.task, h.ones, h.rest, h.proofApart, h.callApart, σ, h1, h2, h3, h4, h5, h6,
     hX σ h1 hx⟩
 
 omit [Host] in
@@ -338,12 +338,12 @@ theorem mk_nx (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
   have hb' : Base m0 g' st'.data := Base.next hgg hb (hm.df.trans hb.df)
   have hpr' := PR.frameB hpre hpr hb'
       (fun j hj => hg j (by
-        rcases hj with rfl | rfl | ⟨t, rfl⟩ | hj | rfl
+        rcases hj with rfl | rfl | ⟨t, rfl⟩ | hj | ⟨hj1, hj2⟩
         · decide
         · decide
         · fin_cases t <;> decide
         · omega
-        · decide))
+        · interval_cases j <;> decide))
       hso hk (bs := [(g 181, 24)]) (fun x hx => .inr (.inr (.inr ⟨_, List.mem_singleton_self _, hRb x hx⟩)))
       (fun σ hx c hc => by
         obtain rfl := List.mem_singleton.mp hc
@@ -449,12 +449,12 @@ theorem nx_hd (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
   have hb' : Base m0 g' st'.data := Base.next hgg hb (hm.df.trans hb.df)
   have hpr' := PR.stack hpre hpr hb'
       (fun j hj => hg j (by
-        rcases hj with rfl | rfl | ⟨t, rfl⟩ | hj | rfl
+        rcases hj with rfl | rfl | ⟨t, rfl⟩ | hj | ⟨hj1, hj2⟩
         · decide
         · decide
         · fin_cases t <;> decide
         · omega
-        · decide))
+        · interval_cases j <;> decide))
       hso hk hR (X := fun σ g d => PointAt S σ0 m0 T sc a 1 (g 151) [y] σ g d) fun σ _ hcb hx => by
         show PointAt S σ0 m0 T sc a 1 (g' 151) [y] σ g' st'.data
         rw [e151]
@@ -547,12 +547,12 @@ theorem nx_res (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
   have hb' : Base m0 g' st'.data := Base.next hgg hb (hm.df.trans hb.df)
   have hpr' := PR.stack hpre hpr hb'
       (fun j hj => hg j (by
-        rcases hj with rfl | rfl | ⟨t, rfl⟩ | hj | rfl
+        rcases hj with rfl | rfl | ⟨t, rfl⟩ | hj | ⟨hj1, hj2⟩
         · decide
         · decide
         · fin_cases t <;> decide
         · omega
-        · decide))
+        · interval_cases j <;> decide))
       hso hk hR (X := fun σ g d => PointAt S σ0 m0 T sc a 1 (g 151) [y] σ g d) fun σ _ hcb hx => by
         show PointAt S σ0 m0 T sc a 1 (g' 151) [y] σ g' st'.data
         rw [e151]

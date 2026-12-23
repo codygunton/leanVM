@@ -190,7 +190,7 @@ theorem push_to (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
       (fun g d => Base m0 g d ∧ PH rt S σ0 m0 T pool wp cell dtpoff sc a L x kr sp bytes g d) g st)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
     {σ : List (Nat × Sym)} {p : Nat} (hok : edgeOk2 σ A B p Sy lims = true) (hkeys : KeepsBase σ = true)
-    (hσ : ∀ j, (j < 144 ∨ j = 423) → gOf σ (A.envAt k g st.data) j = g j)
+    (hσ : ∀ j, (j < 144 ∨ (420 ≤ j ∧ j < 427)) → gOf σ (A.envAt k g st.data) j = g j)
     (hLσ : L g → L (gOf σ (A.envAt k g st.data)))
     (hpush : PushedAt Sy xg) (hw : writesWithin Sy pushLim = true)
     {Q' : (Nat → BitVec 64) → MachineData → Prop}

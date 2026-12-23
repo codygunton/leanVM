@@ -213,12 +213,12 @@ theorem to_node (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
   have hb' : Base m0 (gOf τ (A.envAt k g st.data)) st'.data := Base.next hgg hb (hm.df.trans hb.df)
   have hpr' := PR.stack hpre hpr hb'
       (fun j hj => hg j (by
-        rcases hj with rfl | rfl | ⟨u, rfl⟩ | hj | rfl
+        rcases hj with rfl | rfl | ⟨u, rfl⟩ | hj | ⟨hj1, hj2⟩
         · decide
         · decide
         · fin_cases u <;> decide
         · omega
-        · decide))
+        · interval_cases j <;> decide))
       hso hk hR
   have hhdr' : HdrG a (gOf τ (A.envAt k g st.data)) := fun u => by
     rw [hg _ (.inl (by omega)), hg _ (.inl (by omega)), hg 154 (by decide)]

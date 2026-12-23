@@ -149,7 +149,8 @@ def ProofApart (m0 : MachineData) (T : Nat) (sc : Scratches) (a : ProductsArgs) 
 
 /-- **At a cut from `rt` on**, the transcript the sponge `sp` after the bytes `bytes`, `k` left of
 `productsA`, the `ProverState` holding the sponge `held` (`sp`, or within a send the sponge whose
-`observed` is `sp`'s): `Base`, `D` (ghost 26) below `64`, `IN_TASK`'s address (ghost 41) the dispatcher's; at
+`observed` is `sp`'s): `Base`, `D` (ghost 26) below `64`, `IN_TASK`'s address (ghost 41) the dispatcher's, the
+`Leaves`' ghosts (`OnesG`, 420 to 426); at
 the runtime's `σ` the live blocks kept but those the call may take (the `Leaves`', the proof's, the
 scratches' lines), the pool ready with the scratches' lines now (`PoolNow`), the three clones of
 the `ones`, the `ProverState` (`PsAt`), and
@@ -164,7 +165,7 @@ structure PR [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : Mach
   D : (g 26).toNat = a.D
   D64 : a.D < 64
   task : g taskG = sc.tbs 0 + dtpoff
-  vals : (g 423).toNat = (a.leaves 0).values.length
+  ones : OnesG a g
   rest : Rest a k sp bytes
   proofApart : ProofApart m0 T sc a g d
   callApart : CallApart T sc a g d
@@ -1038,7 +1039,7 @@ theorem PR.frameB (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     {k k' : Script (List E × List E)} {sp sp' : Sponge} {bytes bytes' : List UInt8} {held held' : Sponge}
     {g g' : Nat → BitVec 64} {d d' : MachineData} {X : RtState → (Nat → BitVec 64) → MachineData → Prop}
     (h : PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g d X)
-    (hb : Base m0 g' d') (hg : ∀ j, (j = 26 ∨ j = taskG ∨ (∃ t, j = E.blkG t) ∨ (120 ≤ j ∧ j < 129) ∨ j = 423) → g' j = g j)
+    (hb : Base m0 g' d') (hg : ∀ j, (j = 26 ∨ j = taskG ∨ (∃ t, j = E.blkG t) ∨ (120 ≤ j ∧ j < 129) ∨ (420 ≤ j ∧ j < 427)) → g' j = g j)
     {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem)
     {bs : List (BitVec 64 × Nat)}
     (hR : ∀ x, R x → scratchRet m0 S x ∨ (InRegions (a.regions m0) x ∧ ¬InRegions (freedB a) x) ∨ ProofBlk m0 d x ∨
@@ -1118,7 +1119,7 @@ theorem PR.frameB (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     fun i hi o _ ho hr => hpool' _ hr (.inr (.inr (.inr (.inr ⟨i, hi, inRange_add_self (Nat.lt_of_lt_of_le ho
       (by decide))⟩))))
   refine ⟨hb, by rw [hg 26 (.inl rfl)]; exact h.D, h.D64, by rw [hg taskG (.inr (.inl rfl))]; exact h.task,
-    by rw [hg 423 (.inr (.inr (.inr (.inr rfl))))]; exact h.vals, hrest,
+    h.ones.keep fun j h1 h2 => hg j (.inr (.inr (.inr (.inr ⟨h1, h2⟩)))), hrest,
     h.proofApart.frame hgk hs hhdr hlay hcell, h.callApart.frame hgk hs hlay hcell, σ, hrt', hlive,
     PoolNow.keep hpool hk hs hpool', fun t => ?_, hps σ hrt hx hpsAt, fun t => ?_,
     hX σ hrt (fun _ => CallBlk.frame hgk hs hlay hcell) hx⟩
@@ -1144,7 +1145,7 @@ theorem PR.frameP (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     {k k' : Script (List E × List E)} {sp sp' : Sponge} {bytes bytes' : List UInt8} {held held' : Sponge}
     {g g' : Nat → BitVec 64} {d d' : MachineData} {X : RtState → (Nat → BitVec 64) → MachineData → Prop}
     (h : PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g d X)
-    (hb : Base m0 g' d') (hg : ∀ j, (j = 26 ∨ j = taskG ∨ (∃ t, j = E.blkG t) ∨ (120 ≤ j ∧ j < 129) ∨ j = 423) → g' j = g j)
+    (hb : Base m0 g' d') (hg : ∀ j, (j = 26 ∨ j = taskG ∨ (∃ t, j = E.blkG t) ∨ (120 ≤ j ∧ j < 129) ∨ (420 ≤ j ∧ j < 427)) → g' j = g j)
     {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem)
     (hR : ∀ x, R x → scratchRet m0 S x ∨ (InRegions (a.regions m0) x ∧ ¬InRegions (freedB a) x) ∨ ProofBlk m0 d x)
     (hhdr : ∀ i < 16, ¬R (reg m0 .rdx + BitVec.ofNat 64 (240 + i))) (hrest : Rest a k' sp' bytes')
@@ -1161,7 +1162,7 @@ theorem PR.frame (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
     {k k' : Script (List E × List E)} {sp sp' : Sponge} {bytes bytes' : List UInt8} {held held' : Sponge}
     {g g' : Nat → BitVec 64} {d d' : MachineData} {X : RtState → (Nat → BitVec 64) → MachineData → Prop}
     (h : PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g d X)
-    (hb : Base m0 g' d') (hg : ∀ j, (j = 26 ∨ j = taskG ∨ (∃ t, j = E.blkG t) ∨ (120 ≤ j ∧ j < 129) ∨ j = 423) → g' j = g j)
+    (hb : Base m0 g' d') (hg : ∀ j, (j = 26 ∨ j = taskG ∨ (∃ t, j = E.blkG t) ∨ (120 ≤ j ∧ j < 129) ∨ (420 ≤ j ∧ j < 427)) → g' j = g j)
     {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem)
     (hR : ∀ x, R x → scratchRet m0 S x ∨ InRegions (a.regions m0) x ∧ ¬InRegions (freedB a) x)
     (hhdr : ∀ i < 16, ¬R (reg m0 .rdx + BitVec.ofNat 64 (240 + i))) (hrest : Rest a k' sp' bytes')
@@ -1176,7 +1177,7 @@ theorem PR.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
     {k : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8} {held : Sponge} {g g' : Nat → BitVec 64}
     {d d' : MachineData} {X : RtState → (Nat → BitVec 64) → MachineData → Prop}
     (h : PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g d X)
-    (hb : Base m0 g' d') (hg : ∀ j, (j = 26 ∨ j = taskG ∨ (∃ t, j = E.blkG t) ∨ (120 ≤ j ∧ j < 129) ∨ j = 423) → g' j = g j)
+    (hb : Base m0 g' d') (hg : ∀ j, (j = 26 ∨ j = taskG ∨ (∃ t, j = E.blkG t) ∨ (120 ≤ j ∧ j < 129) ∨ (420 ≤ j ∧ j < 427)) → g' j = g j)
     {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem)
     (hR : ∀ x, R x → scratchRet m0 S x)
     (hX : ∀ σ, RtAtM rt σ0 m0 T sc.lines (freedB a) σ d → (∀ b, CallBlk T sc a g' d' b → CallBlk T sc a g d b) →

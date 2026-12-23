@@ -160,12 +160,12 @@ theorem pd5_chl (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
   have hb' : Base m0 g' st'.data := Base.next hgg hb (hm.df.trans hb.df)
   have hpr' := PR.frame hpre hpr hb'
       (fun j hj => hg j (by
-        rcases hj with rfl | rfl | ⟨t, rfl⟩ | hj | rfl
+        rcases hj with rfl | rfl | ⟨t, rfl⟩ | hj | ⟨hj1, hj2⟩
         · decide
         · decide
         · fin_cases t <;> decide
         · omega
-        · decide))
+        · interval_cases j <;> decide))
       hso hk (fun y h => (hR y h).imp_right (sponge_arg hpre)) (psHdr_not hpre hR) hrest
       (fun σ' hp => PsAt.frame hpre hp hso hk hR hfs1)
   refine pstep hpre hS hAs hBs hA hm hpc hok (by decide) (fun q hq => ?_) (fresh2_none (by decide))
@@ -249,12 +249,12 @@ theorem pd5_chl_dx (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
     (o := 672) (by decide) rfl (by decide) (L := BinL a)
     (L' := fun g => BinL a g ∧ XLanes (challengeOf (duplexed sp).state) 178 g) hA hm hpc hcall hw0
     hrsp hrdi hrsi hfs1 (fun d2 j hj => gC_chl_keep (by
-      rcases hj with rfl | rfl | ⟨t, rfl⟩ | hj | rfl
+      rcases hj with rfl | rfl | ⟨t, rfl⟩ | hj | ⟨hj1, hj2⟩
       · decide
       · decide
       · fin_cases t <;> decide
       · omega
-      · decide)) fun d2 hl hes => ⟨BinL.congr (fun j _ hj => gC_chl_keep (by omega)) hl, fun j => ?_⟩).mono
+      · interval_cases j <;> decide)) fun d2 hl hes => ⟨BinL.congr (fun j _ hj => gC_chl_keep (by omega)) hl, fun j => ?_⟩).mono
     fun st2 h => h.mapP fun ⟨hb, hpr2, hl, hx⟩ => ⟨hb, by
       unfold PChl
       rw [hsm]

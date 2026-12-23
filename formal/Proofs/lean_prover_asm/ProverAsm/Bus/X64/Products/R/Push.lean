@@ -474,7 +474,7 @@ theorem duplex_call (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff 
     (hw : writesWithin Sy lnLim = true) (hrsp : Sy.reg .rsp = some (.ptr 8 (-8)))
     (hrdi : Sy.reg .rdi = some (.ptr 8 o)) (hrsi : Sy.reg .rsi = some (.var 3))
     (hfs1 : TranscriptTier.FsAt st1.data.dmem (reg m0 .rdx) h1)
-    (hgk : ∀ d2 j, (j = 26 ∨ j = taskG ∨ (∃ t, j = E.blkG t) ∨ (120 ≤ j ∧ j < 129) ∨ j = 423) →
+    (hgk : ∀ d2 j, (j = 26 ∨ j = taskG ∨ (∃ t, j = E.blkG t) ∨ (120 ≤ j ∧ j < 129) ∨ (420 ≤ j ∧ j < 427)) →
       gC [] [] resM (A.envAt k g st.data) d2 j = g j)
     (hL : ∀ d2 : MachineData, L g → EsAt d2.dmem (g 24 + BitVec.ofNat 64 o) [challengeOf (duplexed h1).state] →
       L' (gC [] [] resM (A.envAt k g st.data) d2)) :
