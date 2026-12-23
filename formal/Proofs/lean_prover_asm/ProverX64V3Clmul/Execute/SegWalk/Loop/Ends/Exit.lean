@@ -693,7 +693,7 @@ theorem exit_main (hpl : Placed SegmentsSegment.code k) (hlaws : HeapLaws c.K c.
     have htab := D3.table hon hnil
     refine ⟨htab, acc.table, rfl, fun hb hbt b' hb' ↦ ?_⟩
     rw [hbt] at htab
-    exact ProverX64V3Clmul.Hints.LogMissProof.table_pos htab.2.2.2.2.2 hb'
+    exact ProverX64V3Clmul.Hints.TableBuilt.blocks_pos htab.2.2.2.2.2 hb'
   · unfold segOwn at hown0 ⊢
     rw [hown]
     exact hown0

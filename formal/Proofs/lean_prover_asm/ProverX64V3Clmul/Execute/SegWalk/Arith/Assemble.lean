@@ -1,6 +1,18 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Pieces
+public import ProverX64V3Clmul.Execute.SegWalk.Arith.Cells.Proof
+public import ProverX64V3Clmul.Execute.SegWalk.Arith.Back.Xor
+public import ProverX64V3Clmul.Execute.SegWalk.Arith.Back.Mul
+public import ProverX64V3Clmul.Execute.SegWalk.Arith.Back.Inv.Proof
+public import ProverX64V3Clmul.Execute.SegWalk.Arith.Back.Zero.Proof
+public import ProverX64V3Clmul.Execute.SegWalk.Arith.Back.Put.Proof
+public import ProverX64V3Clmul.Execute.SegWalk.Arith.Put.Spec
+public import ProverX64V3Clmul.Execute.SegWalk.Arith.Back.ObsC.Second
+public import ProverX64V3Clmul.Execute.SegWalk.Arith.Back.ObsAB.Proof
+public import ProverX64V3Clmul.Execute.SegWalk.Arith.Reads.Spec
+public import ProverX64V3Clmul.Execute.SegWalk.Arith.Back.Get.Proof
+public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.Proof
 import ProverAsm.Heavy
 
 /-!
@@ -11,6 +23,16 @@ import ProverAsm.Heavy
 or `OutOfMemory`), then `arithRun_eq` (`backRun`, `readsOut`, `put`, `rowOut`). The run `r` is the
 walk's (`r.pc`, `r.fp` the frame's), and the machine's counts leave room for the handler's three
 bumps (`CountsFit 3`).
+
+`arith_spec`: the handler's contract from the proved pieces: `cells` (`cells_spec`), `back`
+(`back_xor` for `XOR`; for `MUL`, `back_mul_of_pieces` with `written(c)`'s `obsC_spec`,
+`written(a)`, `written(b)`'s `obs_ab_spec`, `get(k)`, `get(c)`'s `get_spec`, the quotient's
+`inv_spec`, the zero's `zero_spec` and `back`'s `put`'s `put_bspec`), `reads` (`reads_spec`),
+`put` (`put_spec`), `row` (`row_spec`). Its only hypotheses on the code's environment are the
+callees' contracts, one bundle `Callees`: `ExecError::new`, `F64::inv` (its stack within the
+handler's callees', `invStack ≤ S`), `Segment::over`, `Segment::spread`, `grow_one` of `Event`,
+of the pending counts' `(u8, u32)`, of `Fixup` and of a table's chunks' `Vec<Drow>`, `malloc`
+(`row`'s, `Row.Callees`).
 
 `arithRun_eq` splits the model's `arithRun` at `backRun`.
 -/
@@ -71,19 +93,32 @@ theorem arithRun_eq (isXor : Bool) (r : Run) (aa ab ac : Nat) (s : SegMem GPow) 
     have hrow : ∀ (t : SegMem GPow) c, Machine.row t c = t.row c := fun _ _ ↦ rfl
     simp only [hput, hread, hbump, hrow, readsOut, rowOut, arithVal]
 
+/-- **The handler's callees' contracts**, with `S` bytes of stack: `row`'s (`Row.Callees`:
+`Segment::over`, `grow_one` of the pending counts, of `Fixup`, of the chunks, `malloc`), and
+`ExecError::new`, `F64::inv` on at most `S` bytes, `Segment::spread`, `grow_one<Event>`. -/
+structure Callees [Host] (rt : Runtime) (S : Nat) : Prop extends Row.Callees rt S where
+  errNew : ExecErrorNewSpec rt S
+  inv : NativeRustcX64.Spec (Kraken.Labels.label! Back.Inv.invLabel) Field.Inv.InvPre
+    Field.Inv.InvPost
+  invStack : Field.Inv.invStack ≤ S
+  spread : SpreadSpec rt S
+  event : ProverAsm.Statement.RawVec.GrowOneSpecFor ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
+    rt S
+
 variable [Host] {k : Nat} {c : OpCtx} {isXor : Bool} {r : Run} {a b c' : Nat}
 
 /-- **The handler's contract from its pieces'.** -/
 theorem arith_of_pieces (hC : CellsSpec k c isXor a b c') (hB : BackSpec k c isXor)
     (hR : ReadsSpec k c isXor) (hP : PutSpec k c isXor) (hW : RowSpec k c isXor)
-    (hpre : OpPre c) (hfr : ArithFrame c) (hpcLt : c.pc + 1 < 2 ^ 32) (hfit : CountsFit 3 c.s) (hpc : r.pc = c.pc)
-    (hfp : r.fp = c.fp) :
+    (hpre : OpPre c) (hfr : ArithFrame c) (hpcLt : c.pc + 1 < 2 ^ 32)
+    (hrows : c.s.seg.rows (if isXor then 0 else 1) < 2 ^ 32) (hfit : CountsFit 3 c.s)
+    (hpc : r.pc = c.pc) (hfp : r.fp = c.fp) :
     Spec k c isXor r a b c' := by
   have hstep := arith_step isXor r a b c' c.s
   rw [hfp] at hstep
   refine Eventually.bind hC fun st h ↦ ?_
   obtain ⟨d, pc⟩ := st
-  rcases h with ⟨hpc1, hok, hBP⟩ | ⟨⟨e, he, hpc1⟩, hno, hE⟩ | hs
+  rcases h with ⟨hpc1, hok, hBP⟩ | ⟨e, he, hpc1, hno, hE⟩ | hs
   · -- the cells below `MAX_CELLS`: `back`
     dsimp only at hpc1 hBP
     subst hpc1
@@ -107,7 +142,7 @@ theorem arith_of_pieces (hC : CellsSpec k c isXor a b c') (hB : BackSpec k c isX
         · obtain ⟨d4, pc4⟩ := st
           dsimp only at hpc4 hRwP
           subst hpc4
-          refine (hW hpcLt _ _ d4 hRwP).mono fun st h ↦ ?_
+          refine (hW hpre hpcLt hrows _ _ d4 hRwP).mono fun st h ↦ ?_
           rcases h with ⟨hpc5, hN⟩ | hs
           · refine .inl ⟨hpc5, { r with pc := r.pc + 1 }, rowOut isXor
               ((readsOut s1 (c.fp + a) (c.fp + b)).2.2.put (c.fp + c')
@@ -120,22 +155,41 @@ theorem arith_of_pieces (hC : CellsSpec k c isXor a b c') (hB : BackSpec k c isX
         · exact .done _ (.inr (.inr hs))
       · exact .done _ (.inr (.inr hs))
     · -- the back-solve through zero
-      exact .done _ (.inr (.inl ⟨⟨9807, by decide, hpc2⟩, f,
+      exact .done _ (.inr (.inl ⟨9807, by decide, hpc2, f,
         by rw [hrun, arithRun_eq, hb], hE⟩))
     · exact .done _ (.inr (.inr hs))
   · -- a cell past `MAX_CELLS`
     have he' : e ∈ errExits := by
       simp only [cellsErrExits, List.mem_cons, List.not_mem_nil, or_false] at he
       rcases he with rfl | rfl | rfl <;> decide
-    exact .done _ (.inr (.inl ⟨⟨e, he', hpc1⟩, .outOfMemory, by
+    exact .done _ (.inr (.inl ⟨e, he', hpc1, .outOfMemory, by
       have hno' : ¬ (c.fp + a < maxCells ∧ c.fp + b < maxCells ∧ c.fp + c' < maxCells) := hno
       rw [hstep]
       simp only [hno', ↓reduceIte], hE⟩))
   · exact .done _ (.inr (.inr hs))
 
+/-- **The handler's contract**, its code placed at `k`, under its callees' contracts (`Callees`,
+at the handler's callees' stack `c.S`). -/
+theorem arith_spec (hp : Placed SegmentsSegment.code k) (hC : Callees c.rt c.S) (hpre : OpPre c)
+    (hA0 : ArithAt c isXor a b c') (hfr : ArithFrame c) (hpcLt : c.pc + 1 < 2 ^ 32)
+    (hrows : c.s.seg.rows (if isXor then 0 else 1) < 2 ^ 32) (hfit : CountsFit 3 c.s)
+    (hpc : r.pc = c.pc) (hfp : r.fp = c.fp) :
+    Spec k c isXor r a b c' := by
+  have hB : BackSpec k c isXor := by
+    cases isXor
+    · exact Back.back_mul_of_pieces (Back.ObsC.obsC_spec hp hC.over hC.event)
+        (Back.ObsAB.obs_ab_spec hp hC.over hC.event) (Back.Get.get_spec hp hC.over hC.event)
+        (Back.Inv.inv_spec hp hC.inv hC.invStack)
+        (Back.Put.put_bspec hp hC.over hC.event hC.spread) (Back.zero_spec hp hC.errNew)
+    · exact Back.back_xor hp
+  exact arith_of_pieces (Cells.cells_spec hp hC.errNew hpre hA0) hB
+    (Reads.reads_spec hp hC.over hC.pend) (Put.put_spec hp hC.over hC.event hC.spread)
+    (Row.row_spec hp hC.toCallees) hpre hfr hpcLt hrows hfit hpc hfp
+
 end
 
 #guard_axioms arithRun_eq
 #guard_axioms arith_of_pieces
+#guard_axioms arith_spec
 
 end ProverX64V3Clmul.Execute.SegWalk.Arith

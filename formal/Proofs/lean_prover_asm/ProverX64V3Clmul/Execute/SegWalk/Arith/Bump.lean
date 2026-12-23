@@ -543,6 +543,34 @@ theorem SegHeld.countOwn (H : SegHeld σ d sa h s pg pgt ga n gh tb) (hk : Kept 
       exact inRange_widen (o := 12) (k := 4) (N := 18) (by decide) (by decide) hq)
     rw [patch_off hns]
 
+/-- **A full overlay bucket lies in the overlay's block**: bucket `i` (full, `i ≤ mask`) is the 48
+bytes at offset `o` of a block `(ob, L)` of the segment, which does not wrap. -/
+theorem SegHeld.overBucket (H : SegHeld σ d sa h s pg pgt ga n gh tb) {i : Nat}
+    (hi : i ≤ h.x.over.mask) (hf : (h.x.over.ctrl i).toNat < 0x80) :
+    ∃ ob L o, (ob, L) ∈ h.blocks ∧ (ob, L) ∈ segRegions sa ga pgt n pg h gh s.mem.g ∧
+      NoWrap ob L ∧ o + 48 ≤ L ∧
+      ∀ k, bucketAt h.x.overCtrl i + BitVec.ofNat 64 k = ob + BitVec.ofNat 64 (o + k) := by
+  -- The overlay is allocated (bucket `i` is full).
+  obtain ⟨g, -, hgm, -, hgc, -, -, mp, hrep, -⟩ := H.full.overGen
+  have hm0 : h.x.over.mask ≠ 0 := fun h0 ↦ by
+    have e := (hrep.empty (by rw [hgm]; exact h0)).2.2 i (by omega)
+    rw [hgc] at e
+    rw [e] at hf
+    exact absurd hf (by decide)
+  have hB : (h.x.overCtrl - BitVec.ofNat 64 (48 * (h.x.over.mask + 1)),
+      48 * (h.x.over.mask + 1) + h.x.over.mask + 1 + 16) ∈ h.blocks := by
+    rw [blocks_over h, overBlock, block_of_dvd (show 48 % 16 = 0 by decide) hm0]
+    simp
+  have hR : (h.x.overCtrl - BitVec.ofNat 64 (48 * (h.x.over.mask + 1)),
+      48 * (h.x.over.mask + 1) + h.x.over.mask + 1 + 16) ∈
+        segRegions sa ga pgt n pg h gh s.mem.g := by
+    rw [segRegions_split (blocks_over h), overBlock,
+      block_of_dvd (show 48 % 16 = 0 by decide) hm0]
+    simp
+  refine ⟨_, _, 48 * (h.x.over.mask - i), hB, hR, H.disj.1 _ hR, ?_, fun k ↦ bucket_off hi k⟩
+  have := Nat.sub_le h.x.over.mask i
+  omega
+
 /-- **An overlay cell's count raised** (`count + 1` at the cell's `24`), the cell `c` not the
 segment's own, in the overlay's full bucket `i` (the cell at the bucket's `8`): memory changed on
 the footprint only in those 4 bytes; the machine `s.setSlot c` of the cell with its count raised, in
@@ -556,24 +584,8 @@ theorem SegHeld.countOver (H : SegHeld σ d sa h s pg pgt ga n gh tb) (hk : Kept
     (hcnt : WordAt d' (bucketAt h.x.overCtrl i + 32#64) 4 (x.count + 1)) :
     SegHeld σ d' sa (h.setOver i { x with count := x.count + 1 })
       (s.setSlot c { x with count := x.count + 1 }) pg pgt ga n gh tb := by
-  -- The overlay is allocated (bucket `i` is full); its block `(ob, L)` holds the bucket.
-  obtain ⟨g, -, hgm, -, hgc, -, -, mp, hrep, -⟩ := H.full.overGen
-  have hm0 : h.x.over.mask ≠ 0 := fun h0 ↦ by
-    have e := (hrep.empty (by rw [hgm]; exact h0)).2.2 i (by omega)
-    rw [hgc] at e
-    rw [e] at hf
-    exact absurd hf (by decide)
-  obtain ⟨ob, hob⟩ : ∃ ob, ob = h.x.overCtrl - BitVec.ofNat 64 (48 * (h.x.over.mask + 1)) :=
-    ⟨_, rfl⟩
-  obtain ⟨L, hL⟩ : ∃ L, L = 48 * (h.x.over.mask + 1) + h.x.over.mask + 1 + 16 := ⟨_, rfl⟩
-  have hqR : (ob, L) ∈ segRegions sa ga pgt n pg h gh s.mem.g := by
-    rw [segRegions_split (blocks_over h), overBlock, hob, hL,
-      block_of_dvd (show 48 % 16 = 0 by decide) hm0]
-    simp
-  have hnwq : NoWrap ob L := H.disj.1 _ hqR
-  obtain ⟨o, ho⟩ : ∃ o, o = 48 * (h.x.over.mask - i) := ⟨_, rfl⟩
-  have hoff : ∀ k, bucketAt h.x.overCtrl i + BitVec.ofNat 64 k = ob + BitVec.ofNat 64 (o + k) :=
-    fun k ↦ by rw [bucket_off hi, ← hob, ← ho]
+  -- The overlay's block `(ob, L)` holds the bucket.
+  obtain ⟨ob, L, o, -, hqR, hnwq, hoL, hoff⟩ := H.overBucket hi hf
   -- The bucket's bytes but the count agree.
   have agB : ∀ k j, k + j ≤ 48 → (k + j ≤ 32 ∨ 36 ≤ k) →
       AgreeAt d d' (bucketAt h.x.overCtrl i + BitVec.ofNat 64 k) j := fun k j hkj hsep ↦ by
@@ -1061,6 +1073,7 @@ theorem growVec_seg [Host] {rt : Runtime} {S : Nat} {sym : Label} (v : SegVec) {
 end
 
 #guard_axioms SegHeld.countOwn
+#guard_axioms SegHeld.overBucket
 #guard_axioms SegHeld.countOver
 #guard_axioms SegHeld.pendPush
 #guard_axioms SegHeld.nbumpInc

@@ -111,10 +111,11 @@ variable [Host] {c : OpCtx} {isXor : Bool} {ac : Nat}
 
 /-- **`Mid` from the frame's writes alone**: memory changed since the handler's entry only in
 `frontW`'s ranges, RSP `R`, the direction flag clear, `ac` below `MAX_CELLS` at `48` and `96`,
-the tag at `112`: the segment's machine still `c.s`. -/
+the tag at `112`, R15 the entry's: the segment's machine still `c.s`. -/
 theorem mid_of_frame (H : OpPre c) (hF : ArithFrame c) {m : MachineData}
     {X : BitVec 64 → Prop} (hrsp : rspOf m = c.R) (hdf : m.df = false)
-    (hk : Kept c.m0.dmem m.dmem) (hs : SameOutside c.m0.dmem m.dmem X)
+    (hr15 : reg m .r15 = reg c.m0 .r15) (hk : Kept c.m0.dmem m.dmem)
+    (hs : SameOutside c.m0.dmem m.dmem X)
     (hX : ∀ p, X p → ∃ q ∈ frontW, InRange (c.R + BitVec.ofNat 64 q.1) q.2 p)
     (hac : ac < maxCells) (hacW : WordAt m.dmem (c.R + 96#64) 8 ac)
     (hacW48 : WordAt m.dmem (c.R + 48#64) 8 ac)
@@ -151,6 +152,7 @@ theorem mid_of_frame (H : OpPre c) (hF : ArithFrame c) {m : MachineData}
     rsp := hrsp
     df := hdf
     keep := fun p _ hfw ↦ hs p fun hx ↦ hfw (frontW_fw (hX p hx))
+    r15 := hr15
     step := ⟨c.σ, c.h, c.tb, hstep, hrows, hOn, hFr, H.lookupsOff,
       ⟨H.rowsSeg, H.rowsEmpty, H.rowsTable, H.rowsStack⟩⟩
     entry := ⟨H.rsp, H.on.rt.2.2.1, H.on.held.live⟩
@@ -351,8 +353,8 @@ variable [Host] {c : OpCtx} {isXor : Bool} {ac : Nat} {s s' : SegMem GPow} {m m'
 /-- **`Mid` across a piece's step**: `Mid` at `m` (its `step`'s witnesses `σ1`, `h1`, `tb1` and
 facts given), a step of the machine from `m` to `m'` whose own writes `W` are the callees' stack
 or frame bytes off the rows' area, none read-only; the model's step keeping the segment's own
-ranges and the rows' counts; RSP `R`, the direction flag clear, the frame's bytes outside `fw` and
-`Mid`'s words kept: `Mid` at `m'`. -/
+ranges and the rows' counts; RSP `R`, the direction flag clear, R15, the frame's bytes outside
+`fw` and `Mid`'s words kept: `Mid` at `m'`. -/
 theorem Mid.of_step (M : Mid c isXor ac s m)
     (hs0 : SegStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W
       σ1 h1 s tb1 c.m0 m)
@@ -365,7 +367,7 @@ theorem Mid.of_step (M : Mid c isXor ac s m)
       (InRange (frameReg c.R).1 (frameReg c.R).2 p ∧ ¬ rowsArea c.R p))
     (hWro : ∀ p, W p → ¬ RoByte p)
     (hown : s'.seg.own = s.seg.own) (hrows : s'.seg.rows = s.seg.rows)
-    (hrsp : rspOf m' = c.R) (hdf : m'.df = false)
+    (hrsp : rspOf m' = c.R) (hdf : m'.df = false) (hr15 : reg m' .r15 = reg m .r15)
     (hkeep : ∀ p, InRange (frameReg c.R).1 (frameReg c.R).2 p → ¬ fw c p →
       m'.dmem.get? p = m.dmem.get? p)
     (hacW : WordAt m'.dmem (c.R + 96#64) 8 ac) (hacW48 : WordAt m'.dmem (c.R + 48#64) 8 ac)
@@ -429,6 +431,7 @@ theorem Mid.of_step (M : Mid c isXor ac s m)
     rsp := hrsp
     df := hdf
     keep := fun p hp hfw ↦ (hkeep p hp hfw).trans (M.keep p hp hfw)
+    r15 := hr15.trans M.r15
     step := ⟨σ2, h2, tb2, hst, hra', hOn', hF', hlk', hro'⟩
     entry := M.entry
     own := hown.trans M.own

@@ -11,6 +11,8 @@ public meta import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment
 public meta import ProverAsm.Heavy
 import Mathlib.Tactic.IntervalCases
 
+-- `segJtTargets`' labels (`s!".LSegmentsSegment_{n}"`), reduced by the kernel.
+import all Init.Data.Repr
 /-!
 # `walk::<Segment>`'s op dispatch (x86-64)
 
@@ -63,14 +65,6 @@ theorem gGrow_eq (s : SegMem GPow) (k : Nat) :
   cases s.mem.g.covers k <;> rfl
 
 /-! ## Regions -/
-
-/-- Four bytes written little-endian are the word, below `2 ^ 32`. -/
-theorem wordAt4_of_bytes {d : DataMem} {a x : BitVec 64} (hx : x.toNat < 2 ^ 32)
-    (h : BytesAt d a ((List.range 4).map (NativeRustcX64.Sym.byteOf x))) : WordAt d a 4 x.toNat :=
-  ProverAsm.Runtime.wordAt_of_digits (by simpa using hx) fun i hi ↦ by
-    have := h i (by simpa using hi)
-    simp only [List.getElem_map, List.getElem_range] at this
-    rw [this, ProverAsm.Runtime.LibcWitness.byteOf_eq]
 
 section
 variable [Kraken.Labels] {c : Ctx} {s : LS} {d : DataMem}
@@ -142,7 +136,7 @@ end
 /-- **The op handlers' entries are `.LJTI520_1`'s targets.** -/
 theorem opEntry_label :
     ∀ t < 6, SegmentsSegment.code[opEntry t]? = ((segJtTargets 1)[t]?).map .label := by
-  heavy_decide
+  decide +kernel
 
 variable [Host] {k : Nat} {c : Ctx} {a : Start}
 

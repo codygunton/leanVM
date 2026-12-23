@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Loop.Inv
 public import ProverX64V3Clmul.Execute.SegWalk.Loop.AccStep
+public import ProverX64V3Clmul.Execute.SegWalk.Loop.Room
 public import ProverAsm.Model.Segments.E3Facts
 public import ProverAsm.Model.Segments.Frame
 public import ProverAsm.Heavy
@@ -419,9 +420,17 @@ theorem op_step (hok : ∀ t : Fin 6, OpOk K LK rt S t) (hpl : Placed SegmentsSe
     rw [hm]; exact (gGrow_grows m1 _).1.trans ((fold_grows hf).1.trans pass.own)
   have hrows : ∀ t, s.mem.seg.rows t ≤ s.r.steps := fun t ↦ by
     rw [hm, gGrow_rows, hr1, hsteps]; exact pass.rows t
+  -- The hints and the g-power cover raise no count: the pass's room, `30` per step left.
+  have hlim := pass.lim
+  have hroom : CountsFit (30 * (maxSteps - (s0.r.steps + 1)) + 30) s.mem := by
+    have h := pass.room.of_grow0
+      (((hintsFold_grow _ s0.r) s0.mem r1 m1 hf).trans (grow_gGrow m1 (max (r1.pc + 2) r1.fp)))
+    rw [hm]
+    exact h.mono (by omega)
   have hmodel : OpModel s :=
     ⟨hsteps ▸ pass.lim, hrows, by
-      rw [Drained, hm, gGrow_pending, gGrow_nbump, hp1, hn1]; exact pass.drained⟩
+      rw [Drained, hm, gGrow_pending, gGrow_nbump, hp1, hn1]; exact pass.drained,
+      hroom.mono (by omega), by have := pre.on.held.plan.fits; have := pre.pcLt; omega⟩
   have hrun_eq : ∀ x, runOpS c.plan s.ks s.r op s.mem = x →
       runOpS c.plan s0.ks (opFrom m1 r1).2 c.plan.prog[r1.pc]! (opFrom m1 r1).1 = x := by
     intro x hx
@@ -438,7 +447,8 @@ theorem op_step (hok : ∀ t : Fin 6, OpOk K LK rt S t) (hpl : Placed SegmentsSe
       (runOpS_pres (grows_preserves s.mem) c.plan s.ks s.r op s.mem _ _ (Grows.refl _) hrun).1.trans
         hown
     refine .inl ⟨hpc', s', pass, pass.rel_next hy, hon', acc.step pre.on hown hstp, hs', hrbp,
-      hpclt, hfplt, fun t ↦ ?_, hrows'.2, hown', fun i ↦ ?_⟩
+      hpclt, hfplt, fun t ↦ ?_, hrows'.2, hown', fun i ↦ ?_,
+      hroom.of_grow (runOpS_grow c.plan s.ks s.r op s.mem _ _ hrun)⟩
     swap
     · rw [runOpS_counts c.plan s.ks s.r op s.mem _ _ hrun]; exact hcounts i
     have := hrows'.1 t
@@ -515,7 +525,8 @@ theorem walk_spec_of_pieces [Host] {k : Nat} {K : WalkKit GPow} {LK : LoopKit} {
   refine (hP.entry hS σ plan x stop pg pgt ga n bl m hpre).bind fun st h ↦ ?_
   rcases h with h | ⟨c, tb, hc, hm, hplan, hstop, hpg, hpgt, hga, hn, hH⟩
   · exact .done _ (.inr h)
-  refine (head_run hP hh ho hpl hc maxSteps x.2.1.steps st (by omega) hH).mono fun st' h' ↦ ?_
+  refine (head_run hP hh ho hpl hc maxSteps x.2.1.steps st (by omega) hH).mono
+    fun st' h' ↦ ?_
   rcases h' with ⟨hpc, hrsp, hpost⟩ | h'
   · obtain ⟨hK, -, hrt, hSS⟩ := hc
     subst hK hrt hSS hm hplan hstop hpg hpgt hga hn

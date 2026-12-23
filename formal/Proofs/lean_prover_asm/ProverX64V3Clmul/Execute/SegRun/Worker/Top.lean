@@ -57,7 +57,8 @@ structure Callees (K : WalkKit T) (rt : Runtime) (S : Nat) : Prop where
     K.gBlocks d' ga g = K.gBlocks d ga g
 
 /-- **The body's steps**, from each cut of nodes `2` to `46`. -/
-theorem body_steps (hp : Placed code k) {c : Call T} (he : c.Entry) (hc : Callees c.K c.rt c.S) :
+theorem body_steps (hp : Placed code k) {c : Call T} (he : c.Entry)
+    (hroom : WorkerRoom c.plan c.s c.p c.bs c.m0) (hc : Callees c.K c.rt c.S) :
     BodySteps k c := by
   intro j hj2 hj46 g st hA
   if h31 : 31 ≤ j then
@@ -93,16 +94,16 @@ theorem body_steps (hp : Placed code k) {c : Call T} (he : c.Entry) (hc : Callee
   | 25, _, hA => exact copyS_step he hp hA
   | 26, _, hA => exact cntS_step hp he hc.calloc hA
   | 27, _, hA => exact callocC_step hp he hA
-  | 28, _, hA => exact atW_step hp he hc.walk hc.gBlocks hA
+  | 28, _, hA => exact atW_step hp he hroom hc.walk hc.gBlocks hA
   | i + 29, h, _ => exact absurd h (by omega)
 
 /-- **The segment worker meets its contract** (`WorkerSpec`), placed anywhere, given its callees'
 contracts (`Callees`). -/
 theorem worker_spec (hp : Placed code k) {K : WalkKit T} {rt : Runtime} {S : Nat}
     (hc : Callees K rt S) : WorkerSpec K rt S :=
-  worker_spec_of hp hc.malloc fun c hK hrt hS he ↦ by
+  worker_spec_of hp hc.malloc fun c hK hrt hS he hroom ↦ by
     subst hK hrt hS
-    exact body_steps hp he hc
+    exact body_steps hp he hroom hc
 
 #guard_axioms worker_spec
 

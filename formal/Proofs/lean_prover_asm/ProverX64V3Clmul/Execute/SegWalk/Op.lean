@@ -184,12 +184,15 @@ def faultTag : ProverAsm.Model.Execute.Fault → Nat
   | .keccakInput => 9
 
 /-- **The end of an opcode handler**, at `m`: RSP `R`, the direction flag clear, the frame's
-bytes outside `fw` as at the entry. -/
+bytes outside `fw` as at the entry, R15 as at the entry. -/
 structure OpEnd (c : OpCtx) (fw : BitVec 64 → Prop) (m : MachineData) : Prop where
   rsp : rspOf m = c.R
   df : m.df = false
   keep : ∀ p, InRange (frameReg c.R).1 (frameReg c.R).2 p → ¬ fw p →
     m.dmem.get? p = c.m0.dmem.get? p
+  /-- R15 the free pointer (`On.r15`): `walk::<Segment>` writes it only in its prologue
+  (directive 112) and its write-back (9971, 10027), so a handler keeps it. -/
+  r15 : reg m .r15 = reg c.m0 .r15
 
 /-- **A run on the segment's machine and the rows** from `m` to `m'`: a `SegStep` whose writes
 also take the rows' blocks `rb`, which the run may swap for `rb'` as the segment's blocks. -/
@@ -209,6 +212,10 @@ structure OpStep [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sa : B
     Handed S σ σ' (fun p ↦ InRegions h.blocks p ∨ InRegions rb p) m m' b.1 b.2
   tableHanded : ∀ b ∈ tableNew tb tb',
     Handed S σ σ' (fun p ↦ InRegions h.blocks p ∨ InRegions rb p) m m' b.1 b.2
+  /-- An empty table's static group is an old one (`SegStep.empty`). -/
+  empty : ∀ e ∈ emptyCtrls h', e ∈ emptyCtrls h
+  /-- The new rows' blocks apart from the new segment's and `TABLE`'s. -/
+  apart : ∀ b ∈ rb', ∀ r ∈ h'.blocks ++ tableNew tb tb', Apart b.1 b.2 r.1 r.2
 
 /-- **At the back edge**: the handler's end, EBP the next pc `pc'`, `124(%rsp)` the next `fp`,
 the machine stepped to `s'`, the rows' tables in place. -/
@@ -219,16 +226,35 @@ structure OpNext [Kraken.Labels] (c : OpCtx) (fw : BitVec 64 → Prop) (s' : Seg
   step : ∃ σ' h' tb' rs', OpStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb
     c.W (rowBlocks c.rs) σ' h' s' tb' (rowBlocks rs') c.m0 m ∧ RowsAt σ' m.dmem c.R s'.seg rs'
 
-/-- **At an error exit** after `ExecError::new`: the handler's end; the machine stepped to some
-`s'` (an error ends the walk, which drops the machine but frees its blocks), the rows' tables in
-place, the error at `192(%rsp)` (`ErrAt`) with the fault's tag `tag`, owning the new blocks `eb`,
-which the step hands out as it does the rows'. -/
-structure OpErrOut [Kraken.Labels] (c : OpCtx) (fw : BitVec 64 → Prop) (tag : Nat)
+/-- **The registers an error exit `e` copies the error's first 12 bytes from**: each exit after
+`ExecError::new` loads the error's word at `192(%rsp)` into RAX and its `u32` at `200(%rsp)` into
+a register for the `Ok` niche's test, then copies the error to the result from them and from the
+frame's `204..296`. `.LBB520_1555` (9660): RAX and R12D; `.LBB520_1583` (9884): RAX and the `u32`
+stored at `48(%rsp)`; `.LBB520_1587` (9927): RAX and EBP. The other exits copy all 104 bytes from
+the frame. -/
+def ErrExitRegs (c : OpCtx) (e : Nat) (m : MachineData) : Prop :=
+  match e with
+  | 9660 => WordAt m.dmem (c.R + 192#64) 8 (reg m .rax).toNat ∧
+      WordAt m.dmem (c.R + 200#64) 4 ((reg m .r12).setWidth 32).toNat
+  | 9884 => WordAt m.dmem (c.R + 192#64) 8 (reg m .rax).toNat ∧
+      ∃ v, WordAt m.dmem (c.R + 200#64) 4 v ∧ WordAt m.dmem (c.R + 48#64) 8 v
+  | 9927 => WordAt m.dmem (c.R + 192#64) 8 (reg m .rax).toNat ∧
+      WordAt m.dmem (c.R + 200#64) 4 ((reg m .rbp).setWidth 32).toNat
+  | _ => True
+
+/-- **At the error exit `e`** after `ExecError::new`: the handler's end; the machine stepped to
+some `s'` (an error ends the walk, which drops the machine but frees its blocks), the rows' tables
+in place, the error at `192(%rsp)` (`ErrAt`) with the fault's tag `tag`, owning the new blocks
+`eb`, which the step hands out as it does the rows', none of them the machine's, the rows' or
+`TABLE`'s new blocks; the registers the exit copies from (`ErrExitRegs`). -/
+structure OpErrOut [Kraken.Labels] (c : OpCtx) (fw : BitVec 64 → Prop) (tag : Nat) (e : Nat)
     (m : MachineData) : Prop extends OpEnd c fw m where
   err : ∃ σ' h' s' tb' rs' eb, OpStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh
       c.tb c.W (rowBlocks c.rs) σ' h' s' tb' (rowBlocks rs' ++ eb) c.m0 m ∧
     RowsAt σ' m.dmem c.R s'.seg rs' ∧ ErrAt m.dmem (c.R + 192#64) eb ∧
-    WordAt m.dmem (c.R + 216#64) 4 tag
+    WordAt m.dmem (c.R + 216#64) 4 tag ∧
+    ∀ b ∈ eb, b ∉ h'.blocks ++ rowBlocks rs' ++ tableNew c.tb tb'
+  regs : ErrExitRegs c e m
 
 end
 

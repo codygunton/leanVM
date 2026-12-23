@@ -127,6 +127,15 @@ public section
 variable [Kraken.Labels] {c : Ctx} {s : LS}
 
 omit [Kraken.Labels] in
+/-- Four bytes written little-endian are the word, below `2 ^ 32`. -/
+theorem wordAt4_of_bytes {d : DataMem} {a x : BitVec 64} (hx : x.toNat < 2 ^ 32)
+    (h : BytesAt d a ((List.range 4).map (NativeRustcX64.Sym.byteOf x))) : WordAt d a 4 x.toNat :=
+  ProverAsm.Runtime.wordAt_of_digits (by simpa using hx) fun i hi ↦ by
+    have := h i (by simpa using hi)
+    simp only [List.getElem_map, List.getElem_range] at this
+    rw [this, ProverAsm.Runtime.LibcWitness.byteOf_eq]
+
+omit [Kraken.Labels] in
 /-- A block of the taken streams', rows' or Keccak steps' is a block of the loop's. -/
 theorem LS.mem_blocks_rest {y : Region} (hy : y ∈ s.hs.block 40 ++ rowBlocks s.rs ++ s.lb) :
     y ∈ s.blocks := by
@@ -337,9 +346,7 @@ theorem On.errNewPre (h : On c s m0) (hrsp : rspOf m = c.R - 8#64) (hdf : m.df =
     {oo of : Nat} (hrdi : reg m .rdi = c.slot oo) (hoo : oo + 8 + errBytes ≤ frameRegBytes)
     (hrcx : reg m .rcx = c.slot of) (hof : of + 8 + faultBytes ≤ frameRegBytes)
     (hap : oo + errBytes ≤ of ∨ of + faultBytes ≤ oo) (hrsi : reg m .rsi = c.ph.program) :
-    RtPre c.rt c.hS s.σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
-      OutOk s.σ m c.hS (reg m .rdi) errBytes ∧ Mapped m.dmem (reg m .rcx) faultBytes ∧
-      Apart (reg m .rcx) faultBytes (reg m .rdi) errBytes ∧ SitesAt m.dmem (reg m .rsi) := by
+    ErrNewPre c.rt c.hS s.σ m := by
   have H := h.held
   have hPc := SegOn.call h.on H.frame h.rsp h.align hrsp hdf hk0
     (fun p hp ↦ hs0 p fun hw ↦ hp (hW0 p hw))
@@ -362,7 +369,17 @@ theorem On.errNewPre (h : On c s m0) (hrsp : rspOf m = c.R - 8#64) (hdf : m.df =
   have htf := slot_toNat hnw (o := of) (by omega)
   have hstk : (rspOf m - BitVec.ofNat 64 c.hS).toNat = c.R.toNat - 8 - c.hS := by
     rw [hrsp, toNat_sub_of_le (by rw [e8]; omega), e8]
-  refine ⟨hPc.rt, hdf, hPc.align, ⟨?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_⟩
+  -- The callee's stack and return slot: the bytes below the loop's frame.
+  have hscr : rspOf m - BitVec.ofNat 64 c.hS = c.R - 8#64 - BitVec.ofNat 64 c.hS := by rw [hrsp]
+  have hstkR : c.R - 8#64 - BitVec.ofNat 64 c.hS = c.R - BitVec.ofNat 64 (c.hS + 8) := by
+    rw [BitVec.ofNat_add]; abel
+  -- The sites' bytes: off the frame, so as at `m0`.
+  have hsag : ∀ q, sitesFoot m0.dmem c.ph.program q → m.dmem.get? q = m0.dmem.get? q :=
+    fun q hq ↦ hs0 q fun hw ↦ (H.sites.2 q (by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]; exact hq)).2.1
+      ⟨_, List.mem_append_left _ List.mem_cons_self, hW0 q hw⟩
+  have hs := H.sites.1
+  rw [BitVec.ofNat_toNat, BitVec.setWidth_eq] at hs
+  refine ⟨hPc.rt, hdf, hPc.align, ⟨?_, ?_, ?_, ?_, ?_⟩, ?_, ⟨?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩
   · rw [hrdi]; exact mapped hoo
   · rw [hrdi]; unfold NoWrap; rw [hto]; omega
   · rintro p ⟨r, hr, hp⟩
@@ -373,14 +390,32 @@ theorem On.errNewPre (h : On c s m0) (hrsp : rspOf m = c.R - 8#64) (hdf : m.df =
     exact H.got _ hfr l hl i hi (slot_inFrame hnw hoo (by decide) hp)
   · rw [hrdi]; unfold Apart; rw [hto, hstk]; omega
   · rw [hrcx]; exact mapped hof
+  · rw [hrcx]; unfold NoWrap; rw [htf]; omega
+  · rw [hrcx]; unfold Apart; rw [htf, hstk]; omega
+  · intro i hi
+    rw [hrcx]
+    exact H.notOwned _ ⟨_, hfr, slot_inFrame hnw hof (by decide) (inRange_off0 hi)⟩
   · rw [hrcx, hrdi]; unfold Apart; rw [hto, htf]; omega
   · rw [hrsi]
-    have hs := H.sites.1
-    rw [BitVec.ofNat_toNat, BitVec.setWidth_eq] at hs
-    refine SitesAt.of_foot hs fun q hq ↦ hs0 q fun hw ↦ ?_
-    have hq' : sitesFoot m0.dmem (BitVec.ofNat 64 c.ph.program.toNat) q := by
-      rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]; exact hq
-    exact (H.sites.2 q hq').2.1 ⟨_, List.mem_append_left _ List.mem_cons_self, hW0 q hw⟩
+    exact SitesAt.of_foot hs hsag
+  · intro q hq
+    rw [hrsi] at hq
+    have hq0 := sitesFoot_of_agree hsag hq
+    obtain ⟨hown, -, -, hstq⟩ :=
+      H.sites.2 q (by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]; exact hq0)
+    refine ⟨hown, fun hin ↦ hstq ?_⟩
+    unfold scratchRet at hin
+    rw [hscr, hstkR] at hin
+    exact LoopEnv.inRange_mono (by omega) hin
+  · intro pr hpr
+    exact Hints.BytesAt.of_agree (H.errConsts.1 pr hpr) fun i hi ↦ hs0 _ fun hw ↦
+      H.err_off (List.mem_map_of_mem hpr) (inRange_off0 hi) (hW0 _ hw)
+  · intro r hr
+    obtain ⟨hnwr, hno, -, -, hst⟩ := H.errConsts.2 r hr
+    refine ⟨hnwr, ?_, fun i hi ↦ hno _ ⟨r, List.mem_singleton_self _, inRange_off0 hi⟩⟩
+    rw [hscr]
+    unfold Apart at hst ⊢
+    omega
 
 /-- **The loop after `ExecError::new`**: from the loop's state `s` at `m0`, the walk writes frame
 bytes `W0` off what the loop keeps there and calls `ExecError::new` (RSP `R - 8`) into `out` (RDI),

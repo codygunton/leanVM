@@ -17,7 +17,8 @@ its `Run`), for every stack budget `S` the witness's stack holds. Two instances:
 - `workerPre_one`: the one segment `0..1`, which owns the one cell `LOW` (`seg0_own`) in its
   second page and writes it and its slot.
 
-So `WorkerSpec`'s contract, and `WalkKit`'s laws for `workerKit`, are not vacuous.
+Both also give `WorkerRoom` (`workerRoom`: every cell starts unwritten, count `0`), so
+`WorkerSpec`'s precondition, and `WalkKit`'s laws for `workerKit`, are not vacuous.
 
 The worker's objects are in the objects' zone from `dBase + 0x800` (`workerWords`): the
 environment, the bounds, the prediction, the page pointers, `par_lo`, the streams' and the
@@ -1052,18 +1053,53 @@ theorem workerPre_sat {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : 
   sites := sites_w hS hhi
 
 
-/-- **The empty range** (`lo = hi = 0`): `WorkerPre` holds. -/
+/-! ## Room for the walks -/
+
+/-- A segment's memory of unwritten cells, with no seed and an empty overlay: `slot` gives an
+unwritten cell, its own or the one `over` enters. -/
+theorem slot_unwritten {T : Type} (s : ProverAsm.Model.Segments.SegMem T)
+    (hm : ∀ i, s.mem.cells i = Cell.unwritten) (hs : s.seg.seeds = [])
+    (ho : ∀ i, s.seg.overlay i = none) (k : Nat) : (s.slot k).1 = Cell.unwritten := by
+  unfold ProverAsm.Model.Segments.SegMem.slot
+  split
+  · exact hm k
+  · cases hf : s.foreign k <;>
+      simp [ProverAsm.Model.Segments.SegMem.over, ProverAsm.Model.Segments.SegMem.fresh,
+        ProverAsm.Model.Segments.SegMem.abandon, hf, ho, hs, hm]
+
+/-- **`WorkerRoom`**: every segment starts from `wS`'s unwritten cells (`wPred` has no argument,
+so no seed), each of count `0`, and `30` bumps for each of `maxSteps` steps stay below `2^32`. -/
+theorem workerRoom (m : MachineData) : WorkerRoom wPlan wS wPred wBs m := by
+  intro c _ _
+  have hm : ∀ i, (segInit wS wPred wBs c).1.1.cells i = Cell.unwritten := fun i ↦ by
+    unfold segInit
+    dsimp only
+    split <;> rfl
+  have hu := slot_unwritten
+    (⟨(segInit wS wPred wBs c).1.1, (segInit wS wPred wBs c).2.2.1⟩ : ProverAsm.Model.Segments.SegMem GPow)
+    hm rfl (fun _ ↦ rfl)
+  intro k
+  show (ProverAsm.Model.Segments.SegMem.slot
+      ⟨(segInit wS wPred wBs c).1.1, (segInit wS wPred wBs c).2.2.1⟩ k).1.count +
+      30 * (ProverAsm.Model.Execute.maxSteps - (segInit wS wPred wBs c).2.1.steps) < 2 ^ 32
+  rw [hu k]
+  exact Nat.lt_of_le_of_lt (Nat.add_le_add_left (Nat.mul_le_mul_left 30 (Nat.sub_le _ _)) _)
+    (by decide)
+
+/-- **The empty range** (`lo = hi = 0`): `WorkerSpec`'s precondition, `WorkerPre` and
+`WorkerRoom`, holds. -/
 theorem workerPre_empty {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) :
     WorkerPre wwKit wrt S wσ wPlan wS wPred wBs wkE wHd wHd wHd wHp wHs wHcv wEs 1 wPg 2
-      (wwm 0) :=
-  workerPre_sat hS (Nat.zero_le _)
+      (wwm 0) ∧ WorkerRoom wPlan wS wPred wBs (wwm 0) :=
+  ⟨workerPre_sat hS (Nat.zero_le _), workerRoom _⟩
 
-/-- **One segment** (`0..1`): `WorkerPre` holds, the range not empty and the segment owning the
-cell `LOW` in the second page, which it writes with its slot. -/
+/-- **One segment** (`0..1`): `WorkerSpec`'s precondition, `WorkerPre` and `WorkerRoom`, holds,
+the range not empty and the segment owning the cell `LOW` in the second page, which it writes with
+its slot. -/
 theorem workerPre_one {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) :
     WorkerPre wwKit wrt S wσ wPlan wS wPred wBs wkE wHd wHd wHd wHp wHs wHcv wEs 1 wPg 2
-      (wwm 1) :=
-  workerPre_sat hS (Nat.le_refl _)
+      (wwm 1) ∧ WorkerRoom wPlan wS wPred wBs (wwm 1) :=
+  ⟨workerPre_sat hS (Nat.le_refl _), workerRoom _⟩
 
 /-- The one segment's range is not empty, and it owns a cell of the pages. -/
 theorem one_owns : (reg (wwm 1) .rsi).toNat < (reg (wwm 1) .rdx).toNat ∧
@@ -1072,6 +1108,7 @@ theorem one_owns : (reg (wwm 1) .rsi).toNat < (reg (wwm 1) .rdx).toNat ∧
 
 #guard_axioms workerPre_empty
 #guard_axioms workerPre_one
+#guard_axioms workerRoom
 
 end ProverX64V3Clmul.Execute.WalkMem.Witness
 

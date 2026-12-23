@@ -56,8 +56,8 @@ def CellsSpec [Host] (k : Nat) (c : OpCtx) (isXor : Bool) (a b c' : Nat) : Prop 
     (fun st ↦
       (st.pc = Host.addrOf (k + 4567) ∧ CellsOk c.fp a b c' ∧
         BackPre c isXor (c.fp + a) (c.fp + b) (c.fp + c') st.data) ∨
-      ((∃ e ∈ cellsErrExits, st.pc = Host.addrOf (k + e)) ∧ ¬ CellsOk c.fp a b c' ∧
-        OpErrOut c (fw c) (faultTag .outOfMemory) st.data) ∨ AtStop st)
+      (∃ e ∈ cellsErrExits, st.pc = Host.addrOf (k + e) ∧ ¬ CellsOk c.fp a b c' ∧
+        OpErrOut c (fw c) (faultTag .outOfMemory) e st.data) ∨ AtStop st)
     ⟨c.m0, Host.addrOf (k + 4510)⟩
 
 end

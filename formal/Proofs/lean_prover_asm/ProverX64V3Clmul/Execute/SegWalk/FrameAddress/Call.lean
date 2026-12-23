@@ -132,7 +132,8 @@ theorem scratch_W (H : HFrame c) {m1 : MachineData} (hr1 : rspOf m1 = c.R - 8#64
 ranges `clim`, the callees' outer memory or unmapped at the entry; one in a region of the cut
 before the call is neither (`At2.outer`, mapped at the entry), so such a byte is `RcIns`'s. -/
 theorem rc_frame {B : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 8 (Out c) NoH B P g st) (hborn : B.born = [])
+    {st : MachineState} {Hh : (Nat → BitVec 64) → BitVec 64 → Prop}
+    (hA : At2 k c.m0 8 (Out c) Hh B P g st) (hborn : B.born = [])
     (hmap0 : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (B.envAt k g st.data).regions[r]? = some (b, n) →
       ∀ i < n, (c.m0.dmem.get? (b + BitVec.ofNat 64 i)).isSome) {d1 d2 : MachineData}
     {clim : List (Nat × Nat × Nat)} {N : BitVec 64 → Prop}

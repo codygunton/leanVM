@@ -510,7 +510,8 @@ theorem atW_words_le : ∀ w ∈ atW.words, w.r = 0 → w.off + w.n ≤ frameSiz
 
 /-- **`walk::<Segment>`'s call** (`atW`, node 30): by its contract, to `postWalk` with the walk's
 end in the frame's objects (`PpW`), or a stop. -/
-theorem atW_step (hp : Placed code k) (he : c.Entry) (hwalk : SegWalkSpec c.K c.rt c.S)
+theorem atW_step (hp : Placed code k) (he : c.Entry) (hroom : WorkerRoom c.plan c.s c.p c.bs c.m0)
+    (hwalk : SegWalkSpec c.K c.rt c.S)
     (hgb : ∀ d d' ga g, (∀ p, c.K.reads p → d'.get? p = d.get? p) →
       c.K.gBlocks d' ga g = c.K.gBlocks d ga g)
     {g : Nat → BitVec 64} {st : MachineState}
@@ -588,7 +589,7 @@ theorem atW_step (hp : Placed code k) (he : c.Entry) (hwalk : SegWalkSpec c.K c.
   have hrcx := hreg .rcx 496 rcx1
   have hr8 := hreg .r8 96 r81
   have hpre := walkPre_of he hlo hhi hv hF hg hmid1 hO1 hSD1 hCD1 hR (hm.df.trans hdf) hrsp hrdi
-    hrsi hrdx hrcx hr8 (hreg .r9 888 r91) hgb
+    hrsi hrdx hrcx hr8 (hreg .r9 888 r91) hgb (hroom cc hlo hhi)
   have hpc' : Stop.Ok E k st1 (.call SegmentsSegment.entryLabel postWalk.i) := hpc
   have hspec := hwalk σ' c.plan (c.x0 cc) (c.p.stop (c.kb cc)) c.pg c.hp.ptr c.E.ga c.n
     (sx ++ xc ++ sb)

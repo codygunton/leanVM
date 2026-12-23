@@ -2,11 +2,12 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Loop.Inv
 public import ProverX64V3Clmul.Execute.SegWalk.Loop.Heap
-public import ProverX64V3Clmul.Execute.SegWalk.Loop.Pieces.Keep
+public import ProverX64V3Clmul.Execute.SegWalk.Loop.Pieces.ErrNew
 public import ProverX64V3Clmul.Execute.SegWalk.Callee.ReadK.Writes
 public import ProverX64V3Clmul.Execute.Ends.Drop
 public import ProverX64V3Clmul.Hints.DlogUnique
 public import ProverX64V3Clmul.Hints.LogMiss.Call
+public import ProverX64V3Clmul.Hints.Dlog.Ends
 
 /-!
 # `walk::<Segment>`'s exits: the loop's state they start from, the walk's end (x86-64)
@@ -64,11 +65,6 @@ theorem Ctx.mem_regions_seg {r : Region}
 omit [Kraken.Labels] in
 theorem Ctx.mem_regions_block {r : Region} (hr : r ∈ s.blocks) : r ∈ s.regions c :=
   List.mem_append_right _ hr
-
-/-- A fixed region is apart from the segment's machine's. -/
-theorem Held.fixed_seg (H : Held c s d) {r q : Region} (hr : r ∈ c.fixedRegs)
-    (hq : q ∈ segRegions c.sa c.ga c.pgt c.n c.pg s.h c.gh s.mem.mem.g) : Apart r.1 r.2 q.1 q.2 :=
-  (List.pairwise_append.mp (List.pairwise_append.mp H.disj.2).1).2.2 r hr q hq
 
 /-- A fixed region is apart from the loop's blocks. -/
 theorem Held.fixed_block (H : Held c s d) {r q : Region} (hr : r ∈ c.fixedRegs) (hq : q ∈ s.blocks) :
@@ -149,7 +145,7 @@ theorem On.seg_not_exitW (h : On c s me) {r : Region}
     (hp : InRange r.1 r.2 p) : ¬ c.ExitW p := fun hx ↦ by
   obtain ⟨q, hq, hin⟩ := c.exitW_fixed hx
   exact h.held.not_both (Ctx.mem_regions_seg hr) (Ctx.mem_regions_fixed hq)
-    (ProverX64V3Clmul.KeccakGkr.apart_symm (h.held.fixed_seg hq hr)) hp hin
+    (ProverX64V3Clmul.KeccakGkr.apart_symm (h.held.fixed_seg _ hq _ hr)) hp hin
 
 /-- A byte of a block of the loop's is none an exit writes. -/
 theorem On.block_not_exitW (h : On c s me) {b : Region} (hb : b ∈ s.blocks) {p : BitVec 64}
@@ -363,7 +359,7 @@ theorem On.tableNew_nodup (h : On c s me) {tb0 : Option GPowHdr} : (tableNew tb0
   rw [htb] at ht
   obtain ⟨-, -, -, -, -, -, -, -, hdj, -⟩ := ht
   exact Ends.nodup_of_apart (List.pairwise_cons.mp hdj.2).2
-    fun b hb ↦ ProverX64V3Clmul.Hints.LogMissProof.table_pos (by
+    fun b hb ↦ ProverX64V3Clmul.Hints.TableBuilt.blocks_pos (by
       have ht' := h.on.held.table; rw [htb] at ht'; exact ht'.2.2.2.2.2) hb
 
 /-- **The walk's end**: from the run since the entry (`Acc`) and the exit's run giving back `ds` of

@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Held
 public import ProverX64V3Clmul.KeccakGkr.Blocks
+public import ProverX64V3Clmul.Hints.Words
 
 /-!
 # A run on a segment's machine (x86-64)
@@ -116,6 +117,22 @@ theorem handed_byte {S : Nat} {σ σ' : RtState} {G : BitVec 64 → Prop} {m m' 
   have := hd.2.2 _ hp
   rwa [base_off] at this
 
+omit [Kraken.Labels] in
+/-- `Handed` for a larger gift. -/
+theorem _root_.ProverAsm.Runtime.Handed.mono_gift {S : Nat} {σ σ' : RtState}
+    {G G' : BitVec 64 → Prop} {m m' : MachineData}
+    {b : BitVec 64} {k : Nat} (hd : Handed S σ σ' G m m' b k) (hG : ∀ p, G p → G' p) :
+    Handed S σ σ' G' m m' b k :=
+  ⟨hd.1, hd.2.1, fun i hi ↦ ⟨(hd.2.2 i hi).1.imp_right (Or.imp_right (hG _)), (hd.2.2 i hi).2⟩⟩
+
+omit [Kraken.Labels] in
+/-- **A block handed with no gift** was the runtime's or unmapped. -/
+theorem _root_.ProverAsm.Runtime.Handed.fresh {S : Nat} {σ σ' : RtState} {m m' : MachineData}
+    {b : BitVec 64} {k : Nat}
+    (hd : Handed S σ σ' (fun _ ↦ False) m m' b k) {p : BitVec 64} (hp : InRange b k p) :
+    σ.own p ∨ (m.dmem.get? p).isNone :=
+  (handed_byte hd hp).1.imp_right (Or.resolve_right · id)
+
 variable {S1 : Nat} {σ1 σ2 : RtState} {h1 h2 : SegHdrs} {s1 s2 : SegMem GPow}
   {tb1 tb2 : Option GPowHdr} {W1 W2 : BitVec 64 → Prop} {m1 m2 : MachineData}
 
@@ -183,6 +200,36 @@ theorem not_own_of_live {d : DataMem} (hl : LiveApart σ d) {b : Region} (hb : b
     {p : BitVec 64} (hp : InRange b.1 b.2 p) : ¬ σ.own p := by
   have := hl.1 b hb _ hp
   rwa [base_off] at this
+
+omit [Kraken.Labels] in
+/-- **An error's blocks are not empty.** -/
+theorem _root_.ProverX64V3Clmul.Execute.SegRun.ErrAt.pos {d : DataMem} {a : BitVec 64}
+    {eb : List Region} (h : ErrAt d a eb) :
+    ∀ b ∈ eb, 0 < b.2 := by
+  obtain ⟨cap, ptr, tag, cap', ptr', -, -, -, -, -, -, rfl⟩ := h
+  intro b hb
+  rcases List.mem_append.1 hb with hb | hb
+  · split at hb
+    · cases hb
+    · rename_i hc
+      rw [List.mem_singleton.1 hb]
+      exact Nat.pos_of_ne_zero hc
+  · split at hb
+    · rename_i hc
+      rw [List.mem_singleton.1 hb]
+      exact Nat.pos_of_ne_zero hc.2
+    · cases hb
+
+omit [Kraken.Labels] in
+/-- **Blocks of bytes the runtime owned or that were unmapped are no live block.** -/
+theorem fresh_not_mem {d : DataMem} (hl : LiveApart σ d) {eb L : List Region}
+    (hL : ∀ z ∈ L, z ∈ σ.live) (hpos : ∀ b ∈ eb, 0 < b.2)
+    (hf : ∀ b ∈ eb, ∀ p, InRange b.1 b.2 p → σ.own p ∨ (d.get? p).isNone) :
+    ∀ b ∈ eb, b ∉ L := fun b hb hbL ↦ by
+  have hin := inRange_off0 (b := b.1) (hpos b hb)
+  rcases hf b hb _ hin with h | h
+  · exact not_own_of_live hl (hL b hbL) hin h
+  · exact not_isNone_of_isSome ((hl.2.2 b (hL b hbL)).1 0 (hpos b hb)) h
 
 /-- A live block of the start that a step did not take as the old tables' is not a new one. -/
 theorem SegStep.not_new (hs : SegStep rt S σ sa h s pg pgt ga n gh tb W σ1 h1 s1 tb1 m m1)

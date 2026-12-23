@@ -32,18 +32,20 @@ variable [Kraken.Labels] {σ : RtState} {d d' : DataMem} {sa : BitVec 64} {h : S
   {s : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat} {gh : GPowHdr}
   {tb : Option GPowHdr}
 
-/-- **`ensure(c)`** (`used = max(used, c + 1)`, `movq %rcx, 248(sa)`): memory changed only in
-`used`'s 8 bytes, which hold the new `used`. -/
+/-- **`ensure(c)`** (`used = max(used, c + 1)`, `movq %rcx, 248(sa)`): memory changed on the
+footprint only in `used`'s 8 bytes, which hold the new `used`. -/
 theorem SegHeld.ensure (H : SegHeld σ d sa h s pg pgt ga n gh tb) (hk : Kept d d') {c : Nat}
-    (hs : SameOutside d d' (InRange (sa + 248#64) 8))
+    (hag : ∀ p, Foot sa h s pg pgt ga n gh tb p → ¬ InRange (sa + 248#64) 8 p →
+      d'.get? p = d.get? p)
     (hu : WordAt d' (sa + 248#64) 8 (max s.seg.used (c + 1))) :
     SegHeld σ d' sa h (s.ensure c) pg pgt ga n gh tb := by
   have hnwS : NoWrap sa segBytes := H.disj.1 _ List.mem_cons_self
   have hout : ∀ o k, o + k ≤ segBytes → (o + k ≤ 248 ∨ 256 ≤ o) →
       AgreeAt d d' (sa + BitVec.ofNat 64 o) k := fun o k hk' hsep ↦ AgreeAt.of_inRange fun p hp ↦
-    hs p (not_both_off hnwS (o := o) (o' := 248) (k' := 8) hk' (by decide) (by omega) hp)
+    hag p (.inl ⟨_, List.mem_cons_self, inRange_of_off hnwS hk' hp⟩)
+      (not_both_off hnwS (o := o) (o' := 248) (k' := 8) hk' (by decide) (by omega) hp)
   have sc := Scalars.of_full H.full
-  refine H.scalars hk (fun p _ hp ↦ hs p fun h' ↦ hp ?_) rfl
+  refine H.scalars hk (fun p hf hp ↦ hag p hf fun h' ↦ hp ?_) rfl
     ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
     ⟨hu, WordAt.of_agree sc.parLo (hout 256 4 (by decide) (by decide)),
       WordAt.of_agree sc.counts (hout 260 4 (by decide) (by decide)),

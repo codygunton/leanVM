@@ -12,6 +12,8 @@ public import ProverAsm.Heavy
 import Mathlib.Tactic.IntervalCases
 public meta import ProverAsm.Heavy
 
+-- `segJtTargets`' labels (`s!".LSegmentsSegment_{n}"`), reduced by the kernel.
+import all Init.Data.Repr
 /-!
 # `walk::<Segment>`'s hint loop's body and the hint dispatch (x86-64)
 
@@ -80,14 +82,14 @@ theorem top_leaf : wTop.S0.mem = [⟨0, 40, 8, topHintA⟩, ⟨0, 120, 8, .reg .
     wTop.S0.reg .r14 = some (.load 6 0 4) ∧ wTop.S0.reg .rdi = some topHintA ∧
     wTop.S0.reg .r10 = some (.reg .r10) ∧ wTop.S0.reg .rsp = some (.ptr 0 8) ∧
     wTop.S0.reg .r15 = some (.reg .r15) := by
-  heavy_decide
+  decide +kernel
 
 theorem top_lim : writesWithin wTop.S0 topLim = true ∧ frameFree true [5, 6, 7] topLim = true := by
-  heavy_decide
+  decide +kernel
 
 /-- **The hint handlers' entries are `.LJTI520_0`'s targets.** -/
 theorem hintEntry_label : ∀ t < 16, SegmentsSegment.code[hintEntry t]? = ((segJtTargets 0)[t]?).map .label := by
-  heavy_decide
+  decide +kernel
 
 /-! ## The pass's facts -/
 

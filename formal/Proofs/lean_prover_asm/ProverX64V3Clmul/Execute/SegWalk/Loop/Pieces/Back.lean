@@ -57,11 +57,11 @@ theorem back_leaf : wBack.S0.mem = [⟨0, 1392, 8, backSteps⟩] ∧
     wBack.S0.reg .rax = some (.load 0 132 4) ∧ wBack.S0.reg .r10 = some (.ptr 4 0) ∧
     wBack.S0.reg .rbp = some (.reg .rbp) ∧ wBack.S0.reg .rsp = some (.ptr 0 8) ∧
     wBack.S0.reg .r15 = some (.reg .r15) := by
-  heavy_decide
+  decide +kernel
 
 theorem back_lim : writesWithin wBack.S0 [(0, 1392, 1400)] = true ∧
     frameFree false [] [(0, 1392, 1400)] = true := by
-  heavy_decide
+  decide +kernel
 
 variable [Host] {k : Nat} {c : Ctx} {a : Start}
 
@@ -69,7 +69,7 @@ variable [Host] {k : Nat} {c : Ctx} {a : Start}
 theorem back_piece (hpl : Placed code k) {s0 : LS} {st : MachineState} (h : BackSt k c a s0 st) :
     Eventually (step1 Host.exe)
       (fun st ↦ HeadSt k c a (s0.r.steps + 1) st ∨ AtStop st) st := by
-  obtain ⟨hpc, s, pass, rel, hon, acc, hsteps, hrbp, hpclt, hfplt, hrows, hdr, hown, hcnt⟩ := h
+  obtain ⟨hpc, s, pass, rel, hon, acc, hsteps, hrbp, hpclt, hfplt, hrows, hdr, hown, hcnt, hroom⟩ := h
   set env := c.env st.data [] [] 0 with henv
   have hwf : env.WFRo := hon.env_wf (by simp) (by simp) (by simp)
   have hm : Match env (handlerS [] [] [] []) st.data :=
@@ -116,7 +116,7 @@ theorem back_piece (hpl : Placed code k) {s0 : LS} {st : MachineState} (h : Back
       hv ▸ ProverAsm.Runtime.LibcWitness.wordAt_of_byteOf hb
     obtain ⟨hon', hstep, -⟩ := hon.leafS hwf hm' hrsp hr15 back_lim.1 back_lim.2 hst
     refine ⟨s.withSteps (s0.r.steps + 1), ⟨hon', acc.step hon hown hstep,
-      ⟨rel, hown, hrows, hdr, hpclt, hfplt, hcnt⟩⟩, rfl, ?_, ?_, rfl, rfl, ?_⟩
+      ⟨rel, hown, hrows, hdr, hpclt, hfplt, hcnt, hroom⟩⟩, rfl, ?_, ?_, rfl, rfl, ?_⟩
     · rw [show reg st'.data .rbp = _ from hm'.regs _ _ hrbp']; exact hrbp
     · rw [show reg st'.data .r10 = _ from hm'.regs _ _ hr10]
       have := LoopEnv.env_ptr (m := st.data) (ex := []) (ro := []) (ret := 0) (fixed := c.loopRegs)

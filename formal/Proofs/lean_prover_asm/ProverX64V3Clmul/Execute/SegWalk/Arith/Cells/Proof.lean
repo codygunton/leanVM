@@ -62,7 +62,7 @@ theorem back_pre (H : OpPre c) (hA0 : ArithAt c isXor a b c') {g : Nat → BitVe
   have htl : tagOf isXor < 256 := by unfold tagOf; split <;> decide
   have hreg : ∀ r v, exitBack.S.reg r = some v →
       reg st.data r = v.eval (exitBack.envAt k g st.data) := fun r v h ↦ hA.m.regs r v h
-  refine { op_end H rfl rfl rfl hA hg hdf with
+  refine { op_end H rfl rfl rfl rfl hA hg hdf with
     kept := hA.kept
     same := hsame
     r10 := ?_
@@ -150,9 +150,9 @@ theorem cells_spec (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : Op
         · refine hE4.walk hp wEC ⟨trivial, trivial, trivial⟩
             ⟨fun st5 hl ↦ ?_, fun st5 hl ↦ ?_, trivial⟩
           · obtain ⟨hm, -, hpc⟩ := hl
-            exact .done _ (.inr (.inl ⟨⟨9884, by decide, hpc⟩, hno,
+            exact .done _ (.inr (.inl ⟨9884, by decide, hpc, hno,
               err_out H (ret := 4560) (e := 9884) hE4 hm hpc
-                ok_ECExit.1 ok_ECExit.2 fun q hq ↦ List.mem_singleton.1 hq⟩))
+                ok_ECExit.1 ok_ECExit.2 (fun q hq ↦ List.mem_singleton.1 hq) ok_ECRegs⟩))
           · exact (niche_exit hE4 hl.2.1.1).elim
         · exact .done _ (.inr (.inr hs))
     · -- `ab` past it
@@ -170,9 +170,9 @@ theorem cells_spec (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : Op
       · refine hE4.walk hp wEB ⟨trivial, trivial, trivial⟩
           ⟨fun st5 hl ↦ ?_, fun st5 hl ↦ ?_, trivial⟩
         · obtain ⟨hm, -, hpc⟩ := hl
-          exact .done _ (.inr (.inl ⟨⟨9927, by decide, hpc⟩, hno,
+          exact .done _ (.inr (.inl ⟨9927, by decide, hpc, hno,
             err_out H (ret := 4541) (e := 9927) hE4 hm hpc
-              ok_EBExit.1 ok_EBExit.2 fun q hq ↦ by cases hq⟩))
+              ok_EBExit.1 ok_EBExit.2 (fun q hq ↦ by cases hq) ok_EBRegs⟩))
         · exact (niche_exit hE4 hl.2.1.1).elim
       · exact .done _ (.inr (.inr hs))
   · -- `aa` past it
@@ -194,9 +194,9 @@ theorem cells_spec (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : Op
     · refine hE4.walk hp wEA ⟨trivial, trivial, trivial⟩
         ⟨fun st5 hl ↦ ?_, fun st5 hl ↦ ?_, trivial⟩
       · obtain ⟨hm, -, hpc⟩ := hl
-        exact .done _ (.inr (.inl ⟨⟨9660, by decide, hpc⟩, hno,
+        exact .done _ (.inr (.inl ⟨9660, by decide, hpc, hno,
           err_out H (ret := 4523) (e := 9660) hE4 hm hpc
-            ok_EAExit.1 ok_EAExit.2 fun q hq ↦ by cases hq⟩))
+            ok_EAExit.1 ok_EAExit.2 (fun q hq ↦ by cases hq) ok_EARegs⟩))
       · exact (niche_exit hE4 hl.2.1.1).elim
     · exact .done _ (.inr (.inr hs))
 

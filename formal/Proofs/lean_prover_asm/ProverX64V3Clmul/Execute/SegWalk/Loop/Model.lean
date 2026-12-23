@@ -79,3 +79,18 @@ def opFrom (s1 : SegMem GPow) (r1 : Run) : SegMem GPow × Run :=
 end
 
 end ProverX64V3Clmul.Execute.SegWalk.Loop
+
+namespace ProverX64V3Clmul.Execute.SegWalk
+
+open ProverAsm.Model.Segments (SegMem)
+open ProverAsm.Model.Hints (GPow)
+
+@[expose] public section
+
+/-- **The counts fit**: every cell's count (`(s.slot k).1`, its own or its overlay cell) is at
+least `j` below `2^32`, so `j` more bumps do not wrap the code's `u32`. -/
+def CountsFit {T : Type} (j : Nat) (s : SegMem T) : Prop := ∀ k, (s.slot k).1.count + j < 2 ^ 32
+
+end
+
+end ProverX64V3Clmul.Execute.SegWalk

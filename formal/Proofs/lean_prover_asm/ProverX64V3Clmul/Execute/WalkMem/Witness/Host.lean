@@ -19,6 +19,9 @@ public meta import Bridge.NativeRustcX64.Code.Common.Memcpy
 public meta import Bridge.NativeRustcX64.Code.Common.Memset
 public meta import Bridge.ProverAsm.Statement.Runtime.Pool
 
+-- `SegRun.segJtTargets`' labels (`s!".LSegmentsSegment_{n}"`), reduced by the kernel.
+import all Init.Data.Repr
+
 /-!
 # A host that places `walk::<Mem>`
 
@@ -263,25 +266,26 @@ theorem addr_segConst : addrOf ".LCPI520_1" = BitVec.ofNat 64 (roAddr 36) :=
 
 /-! ## `walk::<Segment>`'s jump tables -/
 
-/-- `SegRun.segJtTargets t` as literal strings, so the kernel compares them without printing a
-number. -/
-def segJtTgtL : Nat → List Label
+/-- Table `t`'s entries' targets: the indices of their labels' directives in `SegmentsSegment.code`,
+the ingestion's offsets of `.LSegmentsSegment_<n>` (`segJt_label` checks them), as literals for the
+kernel (rule 19: no search of the code). -/
+def segJtTargetL : Nat → List Nat
   | 0 =>
-    [".LSegmentsSegment_32", ".LSegmentsSegment_125", ".LSegmentsSegment_76",
-      ".LSegmentsSegment_87", ".LSegmentsSegment_52", ".LSegmentsSegment_132",
-      ".LSegmentsSegment_146", ".LSegmentsSegment_92", ".LSegmentsSegment_180",
-      ".LSegmentsSegment_68", ".LSegmentsSegment_173", ".LSegmentsSegment_45",
-      ".LSegmentsSegment_60", ".LSegmentsSegment_138", ".LSegmentsSegment_38",
-      ".LSegmentsSegment_77"]
-  | _ => [".LSegmentsSegment_809", ".LSegmentsSegment_809", ".LSegmentsSegment_838",
-      ".LSegmentsSegment_829", ".LSegmentsSegment_855", ".LSegmentsSegment_845"]
+    [SegmentsSegment.label_32Offset, SegmentsSegment.label_125Offset,
+      SegmentsSegment.label_76Offset, SegmentsSegment.label_87Offset,
+      SegmentsSegment.label_52Offset, SegmentsSegment.label_132Offset,
+      SegmentsSegment.label_146Offset, SegmentsSegment.label_92Offset,
+      SegmentsSegment.label_180Offset, SegmentsSegment.label_68Offset,
+      SegmentsSegment.label_173Offset, SegmentsSegment.label_45Offset,
+      SegmentsSegment.label_60Offset, SegmentsSegment.label_138Offset,
+      SegmentsSegment.label_38Offset, SegmentsSegment.label_77Offset]
+  | _ =>
+    [SegmentsSegment.label_809Offset, SegmentsSegment.label_809Offset,
+      SegmentsSegment.label_838Offset, SegmentsSegment.label_829Offset,
+      SegmentsSegment.label_855Offset, SegmentsSegment.label_845Offset]
 
-/-- Table `t`'s entry `j`'s target: the index of its label's directive in `SegmentsSegment.code`
-(`segJt_label` checks it is that label). -/
-def segJtTarget (t j : Nat) : Nat :=
-  SegmentsSegment.code.findIdx fun
-    | .label m => m == (segJtTgtL t).getD j ""
-    | _ => false
+/-- Table `t`'s entry `j`'s target: the index of its label's directive in `SegmentsSegment.code`. -/
+def segJtTarget (t j : Nat) : Nat := (segJtTargetL t).getD j 0
 
 /-- Table `t`'s entry `j`'s target's address: `walk::<Segment>`'s address plus the bytes of the
 directives before the target (`codeOffset`, as `structuralOk_addrOf` places them). -/

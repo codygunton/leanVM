@@ -777,7 +777,7 @@ theorem err_main (hpl : Placed SegmentsSegment.code k) (hlaws : HeapLaws c.K c.L
     rw [← hd5] at htab
     refine ⟨htab, acc.table, rfl, fun hb hbt b' hb' ↦ ?_⟩
     rw [hbt] at htab
-    exact ProverX64V3Clmul.Hints.LogMissProof.table_pos htab.2.2.2.2.2 hb'
+    exact ProverX64V3Clmul.Hints.TableBuilt.blocks_pos htab.2.2.2.2.2 hb'
   · exact Ends.errAt_of_agree herr fun p hp ↦ hfx (r := (c.res, walkResBytes))
       (by simp [Ctx.fixedRegs]) p hp
 
