@@ -42,17 +42,6 @@ def selEq (w x y : Sym) : SBool :=
 /-- `cmpb $1, %sil; jne`: the byte is not `1`. -/
 def selLe (w x y : Sym) : SBool := .not (.cmp .eq .W8 (ordSel w x y) (.lit 1))
 
-theorem setWidth_replaceLow {n : Nat} (hn : n ≤ 64) (v : BitVec 64) (y : BitVec n) :
-    (v.replaceLow y).setWidth n = y := by
-  apply BitVec.eq_of_getLsbD_eq
-  intro i hi
-  simp only [BitVec.replaceLow, BitVec.getLsbD_setWidth, hi, decide_true, Bool.true_and]
-  have h := BitVec.getLsbD_append (x := v.drop n) (y := y) (i := i)
-  simp only [hi, ite_true] at h
-  rw [BitVec.getLsbD_eq_getElem hi, BitVec.getLsbD_eq_getElem (by omega)] at h
-  simp [hi, show i < 64 by omega]
-  exact h
-
 theorem low_replaceLow (w : Width) (v : BitVec 64) (y : w.type) : low w (v.replaceLow y) = y :=
   setWidth_replaceLow (bits_le w) v y
 

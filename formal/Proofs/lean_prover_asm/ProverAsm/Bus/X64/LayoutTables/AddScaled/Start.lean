@@ -167,17 +167,6 @@ end
 
 /-! ## The entry's walk -/
 
-/-- The low byte of a merge is the merged byte. -/
-theorem setWidth_replaceLow (v : BitVec 64) (y : BitVec 8) : BitVec.setWidth 8 (v.replaceLow y) = y := by
-  apply BitVec.eq_of_getLsbD_eq
-  intro i hi
-  simp only [BitVec.replaceLow, BitVec.getLsbD_setWidth, hi, decide_true, Bool.true_and]
-  have h := BitVec.getLsbD_append (x := v.drop 8) (y := y) (i := i)
-  simp only [hi, ite_true] at h
-  rw [BitVec.getLsbD_eq_getElem hi, BitVec.getLsbD_eq_getElem (by omega)] at h
-  simp [hi, show i < 64 by omega]
-  exact h
-
 /-- `testq; setne` of `x` and of `y`, `andb`, `cmpb $1`: both nonzero. -/
 theorem both_nz [Kraken.Labels] {env : Env} (x y a : Sym) :
     (SBool.cmp .eq .W8
@@ -186,7 +175,7 @@ theorem both_nz [Kraken.Labels] {env : Env} (x y a : Sym) :
           (.bin .merge .W8 a (.ite (SBool.cmp .eq .W64 (.bin .and .W64 y y) (.lit 0)).not (.lit 1) (.lit 0)))))
       (.lit 1)).eval env = (x.eval env != 0 && y.eval env != 0) := by
   by_cases hX : x.eval env = 0#64 <;> by_cases hY : y.eval env = 0#64 <;>
-    simp [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low, ext, Width.bits, setWidth_replaceLow, hX, hY]
+    simp [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low, ext, Width.bits, setWidth_replaceLow (show 8 ≤ 64 by decide), hX, hY]
 
 sym_walk wEntry := run code jt cuts entry.i entry.S
 

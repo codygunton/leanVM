@@ -681,6 +681,18 @@ theorem insertAt_leaf {b : BitVec 64} {ks : List KV} {i : Nat} (k : KV) (as : Li
     (h : ks.length < 11) : insertAt [] (.mk b ks []) i k as = .mk b (ks.insertIdx i k) [] := by
   simp [insertAt, ins, h, insEdge, plug]
 
+/-- The low `n` bits of a merge are the merged bits. -/
+theorem setWidth_replaceLow {n : Nat} (hn : n ≤ 64) (v : BitVec 64) (y : BitVec n) :
+    (v.replaceLow y).setWidth n = y := by
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  simp only [BitVec.replaceLow, BitVec.getLsbD_setWidth, hi, decide_true, Bool.true_and]
+  have h := BitVec.getLsbD_append (x := v.drop n) (y := y) (i := i)
+  simp only [hi, ite_true] at h
+  rw [BitVec.getLsbD_eq_getElem hi, BitVec.getLsbD_eq_getElem (by omega)] at h
+  simp [hi, show i < 64 by omega]
+  exact h
+
 end ProverAsm.Bus.X64.LayoutTables.AddScaled
 
 end
