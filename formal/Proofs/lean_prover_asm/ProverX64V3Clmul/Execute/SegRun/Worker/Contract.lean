@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Contract
 public import ProverX64V3Clmul.Execute.SegRun.Worker.Pools
 public import ProverX64V3Clmul.Execute.ErrConsts
 public import ProverX64V3Clmul.Execute.SegWalk.Sites
+public import ProverX64V3Clmul.Execute.SegWalk.Loop.Model
 public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteRunClosure0.Names
 public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment.Names
 public import ProverX64V3Clmul.Execute.SegRun.Args.Contract
@@ -286,6 +287,17 @@ def SegJtAt [Kraken.Labels] (d : DataMem) : Prop :=
     WordAt d (addrOf (segJtLabel t) + BitVec.ofNat 64 (4 * j)) 4 v.toNat ∧
       addrOf (segJtLabel t) + v.signExtend 64 = (Kraken.label! (segJtTargets t)[j]).toBitVec
 
+/-- **Room for `30` bumps of each cell per step left** at the state `x` (`ROW_CELLS`, a step's
+most): every cell's count as the segment sees it (`slot`'s cell, its own or its overlay cell),
+plus `30` for each of the `maxSteps - steps` steps left, is below `2^32`.
+
+A segment's run restarts its steps at `0` while its cells carry the run's counts, so the
+dispatcher cannot give this for every start (`walkPre_of` takes it as its one hypothesis beyond
+`WorkerPre`): its discharge is the user's decision 9 (a segment's walk capped at `MAX_STEPS`
+minus the run's steps, or counts modulo `2^32`). -/
+def CountsRoom {T : Type} (x : WalkState T × SegOut) : Prop :=
+  SegWalk.CountsFit (30 * (maxSteps - x.2.1.steps)) (⟨x.1.1, x.2.2.1⟩ : SegMem T)
+
 /-- **`walk::<Segment>`'s precondition**, the runtime at `σ` with `S` bytes of stack, from the
 state `x` to `stop`: RDI the result's bytes, RSI the plan, RDX the segment, RCX the run, R8 the
 Keccak steps, R9 the stop (`StopAt`); the objects hold `x` (`ObjsAt`) and own the live blocks
@@ -325,14 +337,9 @@ structure SegWalkPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (
   /-- Each op's bytecode count at most the steps: the dispatch's `incl` on the `u32` count
   (`bytecode_count[pc] += 1`, directives 4478 to 4486) does not wrap (`ModelOk.counts`). -/
   countsLe : ∀ i, x.2.1.bytecodeCount i ≤ x.2.1.steps
-  /-- Room for `30` bumps of each cell (`ROW_CELLS`, a step's most) per step left: every cell's
-  count as the segment sees it (`slot`'s cell, its own or its overlay cell) stays below `2^32`
-  through the walk, so the code's `u32` counts (`incl`) match the model's (`ModelOk.room`).
-  A segment's run restarts its steps at `0` while its cells carry the run's counts, so the
-  dispatcher cannot give this for every start: its discharge is the user's decision 9 (a
-  segment's walk capped at `MAX_STEPS` minus the run's steps, or counts modulo `2^32`). -/
-  countsRoom : ∀ k, ((⟨x.1.1, x.2.2.1⟩ : SegMem T).slot k).1.count +
-    30 * (maxSteps - x.2.1.steps) < 2 ^ 32
+  /-- Room for the walk's count bumps (`CountsRoom`), so the code's `u32` counts (`incl`) match
+  the model's (`ModelOk.room`). -/
+  countsRoom : CountsRoom x
   /-- The stop's 24 bytes: data memory, not wrapping, none of what the walk writes or of the stack.
   The prologue reads them (directives 77 to 83) as a read-only region of its walk. -/
   stopOk : Mapped m.dmem (reg m .r9) 24 ∧ NoWrap (reg m .r9) 24 ∧
@@ -842,12 +849,25 @@ def WorkerPost [Kraken.Labels] {T : Type} [GPowTable T] [SharedGPowTable T] (K :
     (∀ b, b ∈ σ'.live ↔ b ∈ σ.live ∨ (∃ c, lo ≤ c ∧ c < hi ∧ b ∈ bl c) ∨
       b ∈ Hints.tableNew tb tb')
 
-/-- **The contract of the segment worker**, at its entry. -/
+/-- **Room for every segment's walk**, at the worker's entry `m`: each segment `c` of `lo..hi`
+starts (`segMachine`'s `init`) with room for its count bumps (`CountsRoom`), as `walk::<Segment>`
+needs (`SegWalkPre.countsRoom`). `WorkerPre` does not give it: a segment's run restarts its steps at
+`0` while its cells carry the run's counts. It is the worker's one hypothesis beyond `WorkerPre`,
+until the user's decision 9 discharges it (a segment's walk capped at `MAX_STEPS` minus the run's
+steps, or counts modulo `2^32`). -/
+def WorkerRoom {T : Type} [GPowTable T] [SharedGPowTable T] (plan : Plan) (s : WalkState T)
+    (p : Prediction Arg) (bs : List Nat) (m : MachineData) : Prop :=
+  ∀ c, (reg m .rsi).toNat ≤ c → c < (reg m .rdx).toNat →
+    CountsRoom ((segMachine plan).init s p bs c)
+
+/-- **The contract of the segment worker**, at its entry: `WorkerPre` and room for the segments'
+walks (`WorkerRoom`). -/
 def WorkerSpec [Host] {T : Type} [GPowTable T] [SharedGPowTable T] (K : WalkKit T)
     (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ plan (s : WalkState T) p bs E hc hd ha hp hs hcv es pcs pg n,
     SpecOrStop (Kraken.label! ExecuteRunClosure0.entryLabel)
-      (WorkerPre K rt S σ plan s p bs E hc hd ha hp hs hcv es pcs pg n)
+      (fun m ↦ WorkerPre K rt S σ plan s p bs E hc hd ha hp hs hcv es pcs pg n m ∧
+        WorkerRoom plan s p bs m)
       (WorkerPost K rt S σ plan s p bs E pg n)
 
 end

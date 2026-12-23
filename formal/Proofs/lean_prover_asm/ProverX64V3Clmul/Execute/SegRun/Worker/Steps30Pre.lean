@@ -285,7 +285,7 @@ theorem walkPre_of {cc : Nat} (hlo : c.lo ≤ cc) (hhi : cc < c.hi) {g : Nat →
     (hrdx : reg d .rdx = c.fw 224) (hrcx : reg d .rcx = c.fw 496) (hr8 : reg d .r8 = c.fw 96)
     (hr9 : reg d .r9 = c.fw 888)
     (hgb : ∀ d d' ga g, (∀ p, c.K.reads p → d'.get? p = d.get? p) →
-      c.K.gBlocks d' ga g = c.K.gBlocks d ga g) :
+      c.K.gBlocks d' ga g = c.K.gBlocks d ga g) (hroom : CountsRoom (c.x0 cc)) :
     SegWalkPre c.K c.rt c.S σ' c.plan (c.x0 cc) (c.p.stop (c.kb cc)) c.pg c.hp.ptr c.E.ga c.n
       (sx ++ xc ++ sb) d := by
   have hbl : ∀ b ∈ sx ++ xc ++ sb, b ∈ xc ++ sx ++ sb ++ cb := fun b hb ↦ by
@@ -369,6 +369,7 @@ theorem walkPre_of {cc : Nat} (hlo : c.lo ≤ cc) (hhi : cc < c.hi) {g : Nat →
       jt := ?_
       sites := ?_
       countsLe := fun _ ↦ show 0 ≤ _ from Nat.zero_le _
+      countsRoom := hroom
       stopOk := ?_
       pos := fun b hb ↦ hmid.xbDisj.2 b (hbl b hb)
       objsMapped := ?_
