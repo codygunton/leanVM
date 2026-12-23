@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Layout.Jobs.MemoryImage.Frame
+public import ProverAsm.Layout.Jobs.MemoryImage.Run
 public import ProverAsm.Heavy
 public meta import ProverAsm.Layout.Jobs.MemoryImage.Walks
 
@@ -14,8 +14,9 @@ of the worker running it.
 - `empty_run`: on a claim with `stop ≤ start` the closure returns at once (`wZ`: its prologue, the
   emptiness test, its epilogue), memory changed only on its stack, the runtime as it was;
 - `memoryImage_serial`: the direct call's contract, the claim `[0, ⌊cells / 1024⌋)`: `empty_run` when it is
-  empty, the trampoline's contract (`MemoryImageJobSpec`) otherwise. The closure needs `480` bytes of stack
-  of its own; the caller's call takes `8` more.
+  empty, the trampoline's contract (`memoryImage_spec`, from `memcpy`'s contract with `S'` bytes of stack)
+  otherwise. The closure needs `480` bytes of stack of its own, above `memcpy`'s `S'`; the caller's call
+  takes `8` more.
 -/
 
 namespace ProverAsm.Layout.Jobs.MemoryImage
@@ -94,11 +95,11 @@ theorem empty_run (hp : Placed code k) (hdk : DfKept) {S : Nat} (hS : 480 ≤ S)
       unfold scratch InRange at h; unfold scratchRet InRange; omega))
 
 /-- **The direct call of the memory image's closure** (directive `2335`): on the claim `[0, ⌊cells / 1024⌋)` of
-a worker `w < T`, under the trampoline's contract with `S ≥ 480` bytes of stack, the closure returns with the
+a worker `w < T`, with `S ≥ S' + 480` bytes of stack and `memcpy`'s contract with `S'`, the closure returns with the
 claim's effect (the blocks' words of the four columns) and the runtime's state as the contract states it, or
 stops (a failed bound check). When the claim is empty it returns at once (`empty_run`). -/
-theorem memoryImage_serial (hp : Placed code k) (hdk : DfKept) {S : Nat} (hS : 480 ≤ S) {rt : Runtime}
-    {off : Nat} {cell : BitVec 64} (hj : MemoryImageJobSpec rt S off cell) {T : Nat} {tbs : Nat → BitVec 64}
+theorem memoryImage_serial (hp : Placed code k) (hdk : DfKept) {S S' : Nat} (hS : S' + 480 ≤ S)
+    (hmc : MemcpySpec S') {rt : Runtime} {off : Nat} {cell : BitVec 64} {T : Nat} {tbs : Nat → BitVec 64}
     {y : MemoryImageEnv} {vt : BitVec 64} {mem : ProverAsm.Model.Witness.Columns.Memory}
     {gpow : Array LeanVM.Parameters.K} {cells w : Nat} (hw : w < T) (σ : RtState)
     (lines : Nat → BitVec 64 × Nat) :
@@ -111,9 +112,9 @@ theorem memoryImage_serial (hp : Placed code k) (hdk : DfKept) {S : Nat} (hS : 4
           ⟨0, cells / 1024, w⟩ m m' ∧ RtStep rt T tbs off σ lines σ' lines' m m') := by
   intro m ⟨hpre, hrt, htls, hoff⟩
   by_cases hn : cells / 1024 = 0
-  · refine (empty_run hp hdk hS (c := ⟨0, cells / 1024, w⟩) (by simp [hn]) hpre hrt htls hoff).mono
+  · refine (empty_run hp hdk (by omega) (c := ⟨0, cells / 1024, w⟩) (by simp [hn]) hpre hrt htls hoff).mono
       fun st ⟨hpc, hsp, hpost, hstep⟩ ↦ .inl ⟨hpc, hsp, σ, lines, hpost, hstep⟩
-  · refine (hj T tbs y vt mem gpow cells (fun _ _ ↦ True) ⟨0, cells / 1024, w⟩
+  · refine (memoryImage_spec hp hS hmc rt off cell T tbs y vt mem gpow cells (fun _ _ ↦ True) ⟨0, cells / 1024, w⟩
       ⟨Nat.pos_of_ne_zero hn, le_rfl, hw⟩ σ lines m
       ⟨hpre, ⟨fun _ h ↦ (nomatch h), fun _ h ↦ (nomatch h)⟩, hrt, htls, hoff⟩).mono fun st h ↦ ?_
     rcases h with ⟨hpc, hsp, σ', lines', hpost, hstep, -⟩ | h
