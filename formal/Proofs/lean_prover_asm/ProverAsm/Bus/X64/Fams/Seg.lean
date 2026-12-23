@@ -231,13 +231,13 @@ theorem h_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity values
     (hS : 3840 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) h
       (FoldP pairs rows identity values r identityPairs eq dst index S m0 (HQ values r identity index m0)) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually (step1 Host.exe) (fun st' => ∃ g', g' 40 = g 40 ∧ (
       At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) rr
         (FoldP pairs rows identity values r identityPairs eq dst index S m0
           (fun g d => RQ identity index m0 g ∧ WQ values r identity index g d)) g' st' ∨
       At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) sg
         (FoldP pairs rows identity values r identityPairs eq dst index S m0
-          (fun g d => GQ identity index m0 g ∧ WQ values r identity index g d)) g' st') st := by
+          (fun g d => GQ identity index m0 g ∧ WQ values r identity index g d)) g' st')) st := by
   obtain ⟨hB, tq, fa, h32, hlt, runs, hst⟩ := hA.p
   have hf := hA.fixed
   let env := h.envAt k g st.data
@@ -255,7 +255,7 @@ theorem h_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity values
       (List.range 14).all (fun j => σ.lookup (18 + j) == none) = true →
       σ.lookup 40 = none → σ.lookup 51 = some (.var 33) → σ.lookup 41 = some (.lit 0) →
       (h.dirty ++ limF).all (covered σ [] h sg) = true →
-      ∃ g', At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) sg
+      ∃ g', g' 40 = g 40 ∧ At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) sg
         (FoldP pairs rows identity values r identityPairs eq dst index S m0
           (fun g d => GQ identity index m0 g ∧ WQ values r identity index g d)) g' st' :=
     fun {σ Sy st'} hκ hm hpc hok hkeep hk18 h40 h51 h41 hcov => by
@@ -267,7 +267,7 @@ theorem h_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity values
       have e51 : gOf σ env 51 = g 33 := by rw [gOf_lookup h51]; rfl
       have e41 : gOf σ env 41 = 0#64 := by rw [gOf_lookup h41]; rfl
       subst hκ
-      refine ⟨_, fstep hpre hS hA (fun h => h.1) (A := h) (B := sg) (locA := 712) (locB := 712) rfl rfl
+      refine ⟨_, e40, fstep hpre hS hA (fun h => h.1) (A := h) (B := sg) (locA := 712) (locB := 712) rfl rfl
         ⟨by decide, by decide⟩ rfl rfl hm hpc hok (List.append_nil _).symm (fun _ ⟨_, hq, _⟩ => nomatch hq)
         hk18 (by decide) hcov (ksL 712) sg_kinds rfl
         (fun j b len hj hh => absurd (no_new (B := sg) rfl hj hh) id)
@@ -294,8 +294,8 @@ theorem h_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity values
       rwa [kp_eval] at this
     rcases hk1 hkp with ⟨hκ, h42, -, -⟩ | ⟨hκ, -, -⟩
     · exact absurd (h42.symm.trans h0) (runs_addr hpre hκ).2.1
-    · obtain ⟨g', hg'⟩ := gap hκ hm hpc eHs0 (by decide) (by decide) rfl rfl rfl (by decide)
-      exact .done _ ⟨g', .inr hg'⟩
+    · obtain ⟨g', h40', hg'⟩ := gap hκ hm hpc eHs0 (by decide) (by decide) rfl rfl rfl (by decide)
+      exact .done _ ⟨g', h40', .inr hg'⟩
   · -- kept, a run: read it
     have h0 := nzero_cond hc.1
     have hkp : (g 41).getLsbD 0 = true := by
@@ -305,7 +305,7 @@ theorem h_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity values
     rcases hk1 hkp with ⟨hκ, h42, h43, -⟩ | ⟨-, h42, -⟩
     · obtain ⟨tq', fa'⟩ := tqfa_keep hv (σ := σHr1) (by decide) tq fa
       have e42 : gOf σHr1 env 42 = g 42 := rfl
-      refine .done _ ⟨_, .inl (fstep hpre hS hA (fun h => h.1) (A := h) (B := rr) (locA := 712) (locB := 712) rfl rfl
+      refine .done _ ⟨gOf σHr1 (h.envAt k g st.data), rfl, .inl (fstep hpre hS hA (fun h => h.1) (A := h) (B := rr) (locA := 712) (locB := 712) rfl rfl
         ⟨by decide, by decide⟩ rfl rfl hm hpc eHr1 (List.append_nil _).symm (fun _ ⟨_, hq, _⟩ => nomatch hq)
         (by decide) (by decide) (by decide) (ksL 712 ++ [.rd]) rr_kinds rfl (fun j b len hj hh => ?_)
         (fun hB' => fold_alias rfl hB' tq'.2.2 fa'.g63 fa'.g64) (fun q hq => by cases hq)
@@ -332,8 +332,8 @@ theorem h_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity values
         rw [eq64, h43, fa.g46, beq_false_of_ne (runs_addr hpre hκ).2.2]
         rfl
       rw [← h43, ← e]; exact h0
-    obtain ⟨g', hg'⟩ := gap hκ hm hpc eHs2 (by decide) (by decide) rfl rfl rfl (by decide)
-    exact .done _ ⟨g', .inr hg'⟩
+    obtain ⟨g', h40', hg'⟩ := gap hκ hm hpc eHs2 (by decide) (by decide) rfl rfl rfl (by decide)
+    exact .done _ ⟨g', h40', .inr hg'⟩
   · -- not kept, fetch the next run and read it
     have h0 := nzero_cond hc.1
     have hkp : (g 41).getLsbD 0 = false := by
@@ -364,7 +364,7 @@ theorem h_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity values
       rw [show BinOp.apply .shl .W32 (BinOp.apply .merge .W8 (BitVec.ofNat 64 0) (BitVec.ofNat 64 1))
         (BitVec.ofNat 64 4) = 16#64 from adv_one, add64, h43, Nat.mul_succ, BitVec.ofNat_add, BitVec.add_comm,
         BitVec.add_assoc]
-    refine .done _ ⟨_, .inl (fstep hpre hS hA (fun h => h.1) (A := h) (B := rr) (locA := 712) (locB := 712) rfl rfl
+    refine .done _ ⟨gOf σHr3 (h.envAt k g st.data), rfl, .inl (fstep hpre hS hA (fun h => h.1) (A := h) (B := rr) (locA := 712) (locB := 712) rfl rfl
       ⟨by decide, by decide⟩ rfl rfl hm hpc eHr3 (List.append_nil _).symm (fun _ ⟨_, hq, _⟩ => nomatch hq)
       (by decide) (by decide) (by decide) (ksL 712 ++ [.rd]) rr_kinds rfl (fun j b len hj hh => ?_)
       (fun hB' => fold_alias rfl hB' tq'.2.2 fa'.g63 fa'.g64) (fun q hq => by cases hq)
@@ -388,7 +388,7 @@ theorem rr_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity value
     (hA : At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) rr
       (FoldP pairs rows identity values r identityPairs eq dst index S m0
         (fun g d => RQ identity index m0 g ∧ WQ values r identity index g d)) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually (step1 Host.exe) (fun st' => ∃ g', g' 40 = g 40 ∧
       At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) sg
         (FoldP pairs rows identity values r identityPairs eq dst index S m0
           (fun g d => GQ identity index m0 g ∧ WQ values r identity index g d)) g' st') st := by
@@ -429,7 +429,7 @@ theorem rr_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity value
       show min (g 33).toNat (env.load 17 8 8).toNat = _
       rw [eE, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hE64]
     have e40 : gOf σRs0 env 40 = g 40 := rfl
-    refine .done _ ⟨_, fstep hpre hS hA (fun h => h.1) (A := rr) (B := sg) (locA := 712) (locB := 712) rfl rfl
+    refine .done _ ⟨gOf σRs0 (rr.envAt k g st.data), rfl, fstep hpre hS hA (fun h => h.1) (A := rr) (B := sg) (locA := 712) (locB := 712) rfl rfl
       ⟨by decide, by decide⟩ rfl rfl hm hpc eRs0 (List.append_nil _).symm (fun _ ⟨_, hq, _⟩ => nomatch hq)
       (by decide) (by decide) (by decide) (ksL 712) sg_kinds rfl
       (fun j b len hj hh => absurd (no_new (B := sg) rfl hj hh) id)
@@ -470,7 +470,7 @@ theorem rr_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity value
       rw [gOf_lookup (T := .ptr 17 0) rfl]
       show env.base 17 + BitVec.ofInt 64 0 = g 42
       rw [hb, h42, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
-    refine .done _ ⟨_, fstep hpre hS hA (fun h => h.1) (A := rr) (B := sg) (locA := 712) (locB := 712) rfl rfl
+    refine .done _ ⟨gOf σRs1 (rr.envAt k g st.data), rfl, fstep hpre hS hA (fun h => h.1) (A := rr) (B := sg) (locA := 712) (locB := 712) rfl rfl
       ⟨by decide, by decide⟩ rfl rfl hm hpc eRs1 (List.append_nil _).symm (fun _ ⟨_, hq, _⟩ => nomatch hq)
       (by decide) (by decide) (by decide) (ksL 712) sg_kinds rfl
       (fun j b len hj hh => absurd (no_new (B := sg) rfl hj hh) id)
@@ -496,12 +496,12 @@ theorem nx_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity value
     (hA : At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) nx
       (FoldP pairs rows identity values r identityPairs eq dst index S m0
         (fun g d => NQ identity index m0 g ∧ WQ values r identity index g d)) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually (step1 Host.exe) (fun st' => ∃ g', g' 40 = g 40 ∧ (
       At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) ms
         (fun g d => Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d ∧
           TQ pairs rows index m0 g ∧ MQ values r identity index g d) g' st' ∨
       At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) h
-        (FoldP pairs rows identity values r identityPairs eq dst index S m0 (HQ values r identity index m0)) g' st') st := by
+        (FoldP pairs rows identity values r identityPairs eq dst index S m0 (HQ values r identity index m0)) g' st')) st := by
   obtain ⟨hB, tq, fa, ⟨h32, hle, runs⟩, hst⟩ := hA.p
   have hf := hA.fixed
   let env := nx.envAt k g st.data
@@ -516,7 +516,7 @@ theorem nx_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity value
       change (!CmpOp.apply .ult .W64 (g 40) (g 33)) = true at this
       rw [ult64] at this; simpa using this
     have e : (g 40).toNat = (g 33).toNat := by omega
-    refine .done _ ⟨_, .inl (fstep hpre hS hA (fun h => h.1) (A := nx) (B := ms) (locA := 712) (locB := 712) rfl rfl
+    refine .done _ ⟨gOf [] (nx.envAt k g st.data), rfl, .inl (fstep hpre hS hA (fun h => h.1) (A := nx) (B := ms) (locA := 712) (locB := 712) rfl rfl
       ⟨by decide, by decide⟩ rfl rfl hm hpc eNm (List.append_nil _).symm (fun _ ⟨_, hq, _⟩ => nomatch hq)
       (by decide) (by decide) (by decide) (ksL 712) ms_kinds rfl
       (fun j b len hj hh => absurd (no_new (B := ms) rfl hj hh) id) (fun hB' => task_alias rfl hB' tq.2.2)
@@ -528,7 +528,7 @@ theorem nx_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity value
       have := hc.1
       change (!CmpOp.apply .ult .W64 (g 40) (g 33)) = false at this
       rw [ult64] at this; simpa using this
-    refine .done _ ⟨_, .inr (fstep hpre hS hA (fun h => h.1) (A := nx) (B := h) (locA := 712) (locB := 712) rfl rfl
+    refine .done _ ⟨gOf [] (nx.envAt k g st.data), rfl, .inr (fstep hpre hS hA (fun h => h.1) (A := nx) (B := h) (locA := 712) (locB := 712) rfl rfl
       ⟨by decide, by decide⟩ rfl rfl hm hpc eNh (List.append_nil _).symm (fun _ ⟨_, hq, _⟩ => nomatch hq)
       (by decide) (by decide) (by decide) (ksL 712) h_kinds rfl
       (fun j b len hj hh => absurd (no_new (B := h) rfl hj hh) id)

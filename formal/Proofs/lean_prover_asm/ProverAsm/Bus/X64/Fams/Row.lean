@@ -434,6 +434,13 @@ theorem body_next (hpre : FamsPre S pairs rows identity values r identityPairs e
     (fo_load hpre (by omega) hAr hB hq)
 
 omit [Host] in
+/-- A step of the body keeps the row. -/
+theorem body_row [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {b : Bool}
+    (hkc : (((List.range 100).all fun j => σ.lookup j == none) && b) = true) : rowOf (gOf σ env) = rowOf env.vars := by
+  rw [Bool.and_eq_true] at hkc
+  rw [rowOf, rowOf, gOf_keep (beq_iff_eq.mp (List.all_eq_true.mp hkc.1 54 (by simp)))]
+
+omit [Host] in
 theorem c248_kinds : kindsOk c248 ksFo 17 = true := fo_kinds
 omit [Host] in
 theorem c271_kinds : kindsOk c271 ksFo 17 = true := fo_kinds
@@ -447,7 +454,7 @@ theorem fo_body (hp : Placed code k) (hpre : FamsPre S pairs rows identity value
     (hS : 3840 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) fo
       (FoldP pairs rows identity values r identityPairs eq dst index S m0 (FB values r identity index m0 [])) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually (step1 Host.exe) (fun st' => ∃ g', rowOf g' = rowOf g ∧
       At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) c323
         (FoldP pairs rows identity values r identityPairs eq dst index S m0 (FB values r identity index m0 F323))
         g' st') st := by
@@ -458,7 +465,8 @@ theorem fo_body (hp : Placed code k) (hpre : FamsPre S pairs rows identity value
   refine At2.walk hp h2 (cuts := cuts) (jt := jumpTargets) wB3 ⟨trivial, trivial⟩ ⟨fun s3 ⟨hm3, _, hpc3⟩ => ?_, trivial⟩
   have h3 := body_next hpre hS h2 (A := c271) (B := c296) rfl rfl rfl rfl c296_kinds hm3 hpc3 eB3 kB3 fB3
   refine At2.walk hp h3 (cuts := cuts) (jt := jumpTargets) wB4 ⟨trivial, trivial⟩ ⟨fun s4 ⟨hm4, _, hpc4⟩ => ?_, trivial⟩
-  exact .done _ ⟨_, body_next hpre hS h3 (A := c296) (B := c323) rfl rfl rfl rfl c323_kinds hm4 hpc4 eB4 kB4 fB4⟩
+  exact .done _ ⟨_, (body_row kB4).trans ((body_row kB3).trans ((body_row kB2).trans (body_row kB1))),
+    body_next hpre hS h3 (A := c296) (B := c323) rfl rfl rfl rfl c323_kinds hm4 hpc4 eB4 kB4 fB4⟩
 
 end
 
@@ -646,11 +654,13 @@ theorem c323_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity val
     (hA : At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) c323
       (FoldP pairs rows identity values r identityPairs eq dst index S m0 (FB values r identity index m0 F323)) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g',
-      At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) fo
-        (FoldP pairs rows identity values r identityPairs eq dst index S m0 (FB values r identity index m0 [])) g' st' ∨
-      At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) nx
-        (FoldP pairs rows identity values r identityPairs eq dst index S m0
-          (fun g d => NQ identity index m0 g ∧ WQ values r identity index g d)) g' st') st := by
+      (rowOf g' = rowOf g + 1 ∧
+        At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) fo
+          (FoldP pairs rows identity values r identityPairs eq dst index S m0 (FB values r identity index m0 [])) g' st') ∨
+      ((g' 40).toNat = rowOf g + 1 ∧
+        At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) nx
+          (FoldP pairs rows identity values r identityPairs eq dst index S m0
+            (fun g d => NQ identity index m0 g ∧ WQ values r identity index g d)) g' st')) st := by
   have hP := hA.p
   obtain ⟨hB, tq, fa, hq, -⟩ := hP
   have hf := hA.fixed
@@ -751,12 +761,12 @@ theorem c323_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity val
         · simp only [show ¬(8 * (rowOf g + 1) + 7 < values.size) by omega, decide_false, Bool.not_false,
             ↓reduceIte, hr]
       · rw [es, show 4 * (rowOf g + 1 - 32 * index) = 4 * (rowOf g - 32 * index) + 4 by omega]; exact hstg
-    refine .done _ (.inr ⟨g', .inl (fstep hpre hS hA (fun h => h.1) (A := c323) (B := fo) (locA := 712) (locB := 712)
+    refine .done _ (.inr ⟨g', .inl ⟨hrow, fstep hpre hS hA (fun h => h.1) (A := c323) (B := fo) (locA := 712) (locB := 712)
       rfl rfl ⟨by decide, by decide⟩ rfl rfl hm hpc eB5r (limB := limF) (limX := [(17, 0, 96)]) rfl
       (stage_lim hpre hS hf hB.g22 rfl (by decide) e22 b17 ⟨by rw [t58]; omega, by rw [t58]; omega⟩)
       (by decide) (by decide) (by decide) ksFo fo_kinds rfl (fo_new hpre hS rfl h22 hf' tq' (by rw [← hrow] at hq'; exact hq'))
       (fun hB' => fo_alias rfl hB' tq' fa' hq') (fun q hq => by cases hq)
-      ⟨tq', fa', by unfold FoQ; rw [hrow]; exact hq', fun q hq => absurd hq List.not_mem_nil⟩)⟩)
+      ⟨tq', fa', by unfold FoQ; rw [hrow]; exact hq', fun q hq => absurd hq List.not_mem_nil⟩⟩⟩)
   · -- the segment done
     have hend : rowOf g + 1 = (g 51).toNat := by
       have := hc.1
@@ -771,13 +781,14 @@ theorem c323_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity val
     have e40 : (gOf σN (c323.envAt k g st.data)) 40 = g 51 := rfl
     have e41 : (gOf σN (c323.envAt k g st.data)) 41 = g 48 := rfl
     have hstg := stage_row hpre hS hA hm (hw eB5n) fun j hj t ht => (sB j hj t ht).2
-    refine .done _ (.inr ⟨(gOf σN (c323.envAt k g st.data)), .inr (fstep hpre hS hA (fun h => h.1) (A := c323) (B := nx) (locA := 712) (locB := 712)
+    refine .done _ (.inr ⟨(gOf σN (c323.envAt k g st.data)), .inr ⟨by show (g 51).toNat = _; omega,
+      fstep hpre hS hA (fun h => h.1) (A := c323) (B := nx) (locA := 712) (locB := 712)
       rfl rfl ⟨by decide, by decide⟩ rfl rfl hm hpc eB5n (limB := limF) (limX := [(17, 0, 96)]) rfl
       (stage_lim hpre hS hf hB.g22 rfl (by decide) e22 b17 ⟨by rw [t58]; omega, by rw [t58]; omega⟩)
       (by decide) (by decide) (by decide) (ksL 712) nx_kinds rfl
       (fun j b len hj hh => absurd (no_new (B := nx) rfl hj hh) id)
       (fun hB' => fold_alias rfl hB' tq'.2.2 fa'.g63 fa'.g64) (fun q hq => by cases hq)
-      ⟨tq', fa', ⟨?_, ?_, ?_⟩, ?_⟩)⟩)
+      ⟨tq', fa', ⟨?_, ?_, ?_⟩, ?_⟩⟩⟩)
     · rw [e40]; omega
     · rw [e40, kp 33 (by decide)]; exact h51
     · intro h

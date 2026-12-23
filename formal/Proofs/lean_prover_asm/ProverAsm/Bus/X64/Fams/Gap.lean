@@ -124,14 +124,14 @@ def mS : Sym := .ite (.cmp .ult .W64 leftS gapS) leftS gapS
 /-- An identity run's element `e` of the stage (`on`): the segment `pos .. seg` (ghosts 40, 51) the
 identity's, the runs read from `seg` on, RAX `3072 index + 24 e` (49), RDX `96 seg` (50), the
 element's address (52); the stage written up to `e`. -/
-def OQ (values : Array E) (r : E) (identity : List (Nat × Nat)) (index : Nat) (m0 : MachineData)
+def OQ (values : Array E) (r : E) (identity : List (Nat × Nat)) (index : Nat) (m0 : MachineData) (e : Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   32 * index ≤ (g 40).toNat ∧ (g 40).toNat < (g 51).toNat ∧ (g 51).toNat ≤ (g 33).toNat ∧
     (∀ p, (g 40).toNat ≤ p → p < (g 51).toNat → Covered identity p) ∧
     ((g 51).toNat < (g 33).toNat → RunsAt identity m0 g (g 51).toNat ((g 48).getLsbD 0)) ∧
-    ∃ e, 4 * ((g 40).toNat - 32 * index) ≤ e ∧ e < 4 * ((g 51).toNat - 32 * index) ∧
-      g 49 = BitVec.ofNat 64 (3072 * index + 24 * e) ∧ g 50 = BitVec.ofNat 64 (96 * (g 51).toNat) ∧
-      g 52 = g 44 + g 49 ∧ StageAt d.dmem (stg g) e (stageVal values r identity index)
+    4 * ((g 40).toNat - 32 * index) ≤ e ∧ e < 4 * ((g 51).toNat - 32 * index) ∧
+    g 49 = BitVec.ofNat 64 (3072 * index + 24 * e) ∧ g 50 = BitVec.ofNat 64 (96 * (g 51).toNat) ∧
+    g 52 = g 44 + g 49 ∧ StageAt d.dmem (stg g) e (stageVal values r identity index)
 
 /-- The ghosts `σSf`, `σSo` keep. -/
 def keepSf : List Nat := (List.range 53) ++ [60, 61, 62, 63, 64]
@@ -287,10 +287,12 @@ theorem sg_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity value
       (FoldP pairs rows identity values r identityPairs eq dst index S m0
         (fun g d => GQ identity index m0 g ∧ WQ values r identity index g d)) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g',
-      At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) fo
-        (FoldP pairs rows identity values r identityPairs eq dst index S m0 (FB values r identity index m0 [])) g' st' ∨
+      (rowOf g' = (g 40).toNat ∧
+        At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) fo
+          (FoldP pairs rows identity values r identityPairs eq dst index S m0 (FB values r identity index m0 [])) g' st') ∨
       At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) on
-        (FoldP pairs rows identity values r identityPairs eq dst index S m0 (OQ values r identity index m0)) g' st') st := by
+        (FoldP pairs rows identity values r identityPairs eq dst index S m0
+          (OQ values r identity index m0 (4 * ((g 40).toNat - 32 * index)))) g' st') st := by
   obtain ⟨hB, tq, fa, ⟨h40, hlt, h51, hid, hruns⟩, hst⟩ := hA.p
   have hf := hA.fixed
   let env := sg.envAt k g st.data
@@ -408,11 +410,11 @@ theorem sg_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity value
           (BitVec.ofNat 64 6)))) (BitVec.ofNat 64 96) = _
         rw [e192, sub64, add64, hvp, BitVec.ofNat_add, ← BitVec.add_assoc, BitVec.add_sub_cancel]
       · exact hst'
-    refine .done _ (.inr ⟨g', .inl (fstep hpre hS hA (fun h => h.1) (A := sg) (B := fo) (locA := 712) (locB := 712)
+    refine .done _ (.inr ⟨g', .inl ⟨hrow, fstep hpre hS hA (fun h => h.1) (A := sg) (B := fo) (locA := 712) (locB := 712)
       rfl rfl ⟨by decide, by decide⟩ rfl rfl hm hpc eSf (List.append_nil _).symm (fun _ ⟨_, hq, _⟩ => nomatch hq)
       (by decide) (by decide) (by decide) ksFo fo_kinds rfl (fo_new hpre hS rfl h22 hf' tq' hq')
       (fun hB' => fo_alias rfl hB' tq' fa' hq') (fun q hq => by cases hq)
-      ⟨tq', fa', by unfold FoQ; rw [hrow]; exact hq', fun q hq => absurd hq List.not_mem_nil⟩)⟩)
+      ⟨tq', fa', by unfold FoQ; rw [hrow]; exact hq', fun q hq => absurd hq List.not_mem_nil⟩⟩⟩)
   · -- an empty identity segment: none
     have := hc.1
     change CmpOp.apply .eq .W64 ((q4 (.var 51)).eval env) ((q4 (.var 40)).eval env) = true at this
@@ -446,8 +448,8 @@ theorem sg_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity value
       rw [t96_eval]
     have hr' : (g 51).toNat < (g 33).toNat → RunsAt identity m0 g' (g 51).toNat ((g 48).getLsbD 0) := fun h =>
       RunsAt.congr (kp 42 (by decide)) (kp 43 (by decide)) (hruns h)
-    have hoq : OQ values r identity index m0 g' st'.data :=
-      ⟨h40, hlt, h51, fun p h1 h2 => (hid p h1 h2).mpr hid1, hr', 4 * ((g 40).toNat - 32 * index), le_rfl,
+    have hoq : OQ values r identity index m0 (4 * ((g 40).toNat - 32 * index)) g' st'.data :=
+      ⟨h40, hlt, h51, fun p h1 h2 => (hid p h1 h2).mpr hid1, hr', le_rfl,
         by show 4 * ((g 40).toNat - 32 * index) < 4 * ((g 51).toNat - 32 * index); omega, e49, e50, e52, hst'⟩
     refine .done _ (.inr ⟨g', .inr (fstep hpre hS hA (fun h => h.1) (A := sg) (B := on) (locA := 712) (locB := 712)
       rfl rfl ⟨by decide, by decide⟩ rfl rfl hm hpc eSo (List.append_nil _).symm (fun _ ⟨_, hq, _⟩ => nomatch hq)
@@ -458,15 +460,16 @@ theorem sg_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity value
 /-- **From an identity element**: the next element, or the segment done. -/
 theorem on_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0)
     (hS : 3840 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) on
-      (FoldP pairs rows identity values r identityPairs eq dst index S m0 (OQ values r identity index m0)) g st) :
+    {e : Nat} (hA : At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) on
+      (FoldP pairs rows identity values r identityPairs eq dst index S m0 (OQ values r identity index m0 e)) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g',
       At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) on
-        (FoldP pairs rows identity values r identityPairs eq dst index S m0 (OQ values r identity index m0)) g' st' ∨
-      At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) nx
-        (FoldP pairs rows identity values r identityPairs eq dst index S m0
-          (fun g d => NQ identity index m0 g ∧ WQ values r identity index g d)) g' st') st := by
-  obtain ⟨hB, tq, fa, ⟨h40, hlt, h51, hid, hruns, e, he1, he2, h49, h50, h52, hst⟩⟩ := hA.p
+        (FoldP pairs rows identity values r identityPairs eq dst index S m0 (OQ values r identity index m0 (e + 1))) g' st' ∨
+      (4 * ((g' 40).toNat - 32 * index) = e + 1 ∧
+        At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) nx
+          (FoldP pairs rows identity values r identityPairs eq dst index S m0
+            (fun g d => NQ identity index m0 g ∧ WQ values r identity index g d)) g' st')) st := by
+  obtain ⟨hB, tq, fa, ⟨h40, hlt, h51, hid, hruns, he1, he2, h49, h50, h52, hst⟩⟩ := hA.p
   have hf := hA.fixed
   let env := on.envAt k g st.data
   have hv : env.vars = g := rfl
@@ -515,8 +518,8 @@ theorem on_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity value
     have e52 : g' 52 = g' 44 + g' 49 := by
       show BinOp.apply .add .W64 (g 44) _ = g 44 + _
       exact add64 _ _
-    have hoq : OQ values r identity index m0 g' st'.data :=
-      ⟨h40, hlt, h51, hid, fun h => RunsAt.congr (kp 42 (by decide)) (kp 43 (by decide)) (hruns h), e + 1,
+    have hoq : OQ values r identity index m0 (e + 1) g' st'.data :=
+      ⟨h40, hlt, h51, hid, fun h => RunsAt.congr (kp 42 (by decide)) (kp 43 (by decide)) (hruns h),
         by show 4 * ((g 40).toNat - 32 * index) ≤ e + 1; omega, hlt', e49, h50, e52, stage hm⟩
     refine .done _ ⟨g', .inl (fstep hpre hS hA (fun h => h.1) (A := on) (B := on) (locA := 712) (locB := 712)
       rfl rfl ⟨by decide, by decide⟩ rfl rfl hm hpc eOo (limB := limF) (limX := [(17, 0, 24)]) rfl
@@ -537,11 +540,12 @@ theorem on_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity value
       · exact RunsAt.congr (gOf_keepL keepN_ok (j := 42)) (gOf_keepL keepN_ok (j := 43)) (hruns h)
       · show StageAt _ (stg g) (4 * ((g 51).toNat - 32 * index)) _
         rw [← heq]; exact stage hm
-    refine .done _ ⟨_, .inr (fstep hpre hS hA (fun h => h.1) (A := on) (B := nx) (locA := 712) (locB := 712)
+    refine .done _ ⟨_, .inr ⟨by show 4 * ((g 51).toNat - 32 * index) = e + 1; omega,
+      fstep hpre hS hA (fun h => h.1) (A := on) (B := nx) (locA := 712) (locB := 712)
       rfl rfl ⟨by decide, by decide⟩ rfl rfl hm hpc eOn (limB := limF) (limX := [(17, 0, 24)]) rfl
       (hX rfl (by decide) rfl) (by decide) (by decide) (by decide) (ksL 712) nx_kinds rfl
       (fun j b len hj hh => absurd (no_new (B := nx) rfl hj hh) id)
-      (fun hB' => fold_alias rfl hB' tq'.2.2 fa'.g63 fa'.g64) (fun q hq => by cases hq) ⟨tq', fa', hnq⟩)⟩
+      (fun hB' => fold_alias rfl hB' tq'.2.2 fa'.g63 fa'.g64) (fun q hq => by cases hq) ⟨tq', fa', hnq⟩⟩⟩
 
 end
 
