@@ -12,7 +12,9 @@ Decodes raw linked x86-64 machine-code bytes directly into Kraken's `Instr` AST
 - Covers every scalar general-purpose instruction used across `sphincs_verify`,
   `sphincs_verify_bool`, `sphincs_verify_checked`, `memcpy`, `memset`, `keccak_f`,
   `Hasher::update`, and `Hasher::finalize`, plus multi-byte alignment NOPs (`0x90`,
-  `0x66 0x90`, `0x0F 0x1F`, `0x66 [0x2E] 0x0F 0x1F`).
+  `0x66 0x90`, `0x0F 0x1F`, `0x66 [0x2E] 0x0F 0x1F`), and the scalar forms of the ingested
+  functions of the `x86v3clmul` prover pin: `lock`, `xchg` with memory, `div`, `ud2`, `pause`,
+  `sfence`, `tzcnt`, `lzcnt`, `popcnt`, `bsr`, `bt` with an immediate, `movslq` and 16-bit forms.
 - Explicitly rejects VEX/EVEX/SSE/AVX/x87/address-size-override (`0x67`)/unknown encodings.
   Rejecting `0x67` and requiring exact RIP-relative memory forms for `@GOTPCREL` operands
   automatically rejects linker `GOTPCRELX` relaxations (`movq@GOTPCREL -> leaq`,
@@ -254,53 +256,32 @@ def checkNopPadding (bs : ByteArray) (off targetLen : Nat) : Bool :=
   targetLen > 0 && go off targetLen targetLen
 
 /-- Decode a single x86-64 scalar instruction at `(bs, off)` with virtual address `pc`.
-Returns `(decodedInstr, byteLen)`. Rejects VEX/EVEX/SSE/AVX/x87/`addr32` (`0x67`)/unknown opcodes. Only the string moves allow `0xF3`, and only the documented NOP, 16-bit store and compare forms allow `0x66`. -/
+Returns `(decodedInstr, byteLen)`. Rejects VEX/EVEX/SSE/AVX/x87/`addr32` (`0x67`)/unknown opcodes.
+The legacy prefixes it accepts are `0xF3` (the string moves, `pause`, `tzcnt`, `lzcnt`, `popcnt`),
+`0xF0` (`lock` `cmpxchg`, `xadd`, `inc`, `dec` to memory) and `0x66` (the NOPs and the listed 16-bit
+forms). `F3 0F BC/BD/B8` decode as TZCNT/LZCNT/POPCNT. On a CPU without BMI1/LZCNT, the bytes
+`F3 0F BC` and `F3 0F BD` execute as BSF and BSR, with other results. The decoding is the
+instruction's meaning only on a CPU with those features. -/
 def decodeX64Instr (bs : ByteArray) (off pc : Nat) : Except String (Instr × Nat) := do
   let err {α : Type} (msg : String) : Except String α :=
     throw s!"x86-64 decode error at {hexNat pc} (off {off}): {msg}"
-  let some firstByte := readU8 bs off | err "unexpected EOF"
+  if readU8 bs off == none then err "unexpected EOF"
 
   -- Canonical NOP forms first (including 0x66/0x2E-prefixed multi-byte NOPs)
   if let some nopLen := tryDecodeNop bs off then
     return (.regular .W64 .W64 .nop, nopLen)
 
-  -- The operand-size-prefixed forms rustc emits for 16-bit stores and compares.
-  if firstByte.toNat == 0x66 then
-    let (rex, pos0) := parseRex bs (off + 1)
-    let some op16 := readU8 bs pos0 | err "truncated opcode after 0x66"
-    if op16 != 0x89 && op16 != 0xC7 && op16 != 0x39 && op16 != 0x3B && op16 != 0x83 then
-      err s!"disallowed prefix byte {hexNat 0x66}"
-    if rex.w then err "REX.W with the 0x66 prefix"
-    let m ← decodeModRM .W16 rex bs (pos0 + 1)
-    if op16 == 0x83 then
-      if (m.regField &&& 7) != 7 then err s!"unsupported 83 /{(m.regField &&& 7)} with 0x66"
-      let (imm, next) ← readS8 bs m.nextOff
-      return (.regular .W64 .W16 (.cmp m.rm (.imm (.int64 imm))), next - off)
-    if op16 == 0x39 || op16 == 0x3B then
-      let some r := decodeReg .W16 rex.present m.regField | err "invalid cmp16 register"
-      let cmp := if op16 == 0x39 then .cmp m.rm (.reg r) else .cmp (.reg r) (.regOrMem m.rm)
-      return (.regular .W64 .W16 cmp, m.nextOff - off)
-    let .mem _ := m.rm | err "register destination of the 16-bit mov"
-    if op16 == 0x89 then
-      let some src := decodeReg .W16 rex.present m.regField | err "invalid mov16 src"
-      return (.regular .W64 .W16 (.mov m.rm (.reg src)), m.nextOff - off)
-    else
-      if (m.regField &&& 7) != 0 then err s!"unsupported C7 /{(m.regField &&& 7)} with 0x66"
-      let some imm := readU16LE bs m.nextOff | err "truncated imm16"
-      let n := imm.toNat
-      let v : Int64 := if n ≥ 0x8000 then Int64.ofInt ((n : Int) - 0x10000) else Int64.ofNat n
-      return (.regular .W64 .W16 (.mov m.rm (.imm (.int64 v))), m.nextOff + 2 - off)
-
-  -- The `rep` string moves: REP (0xF3), an optional REX, then MOVSB (0xA4) or MOVSL/MOVSQ (0xA5)
-  if firstByte.toNat == 0xF3 then
-    let (rex, pos0) := parseRex bs (off + 1)
-    let some op := readU8 bs pos0 | err "truncated opcode after 0xF3"
-    if op != 0xA4 && op != 0xA5 then err s!"disallowed prefix byte {hexNat 0xF3}"
-    let w : Width := if op == 0xA4 then .W8 else if rex.w then .W64 else .W32
-    return (.regular .W64 w (.movs true), pos0 + 1 - off)
-
-  -- Reject legacy prefixes we never allow in proved code (0x67 addr32, segment overrides, LOCK, REP but for the string moves, 0x66 non-NOP)
-  let fb := firstByte.toNat
+  -- Legacy prefixes: only `0x66`, `0xF3` (or `0x66 0xF3`, in this order) and `0xF0`, each at most once.
+  let (p66, pF3, pF0, posP) : Bool × Bool × Bool × Nat :=
+    match readU8 bs off, readU8 bs (off + 1) with
+    | some 0x66, some 0xF3 => (true, true, false, off + 2)
+    | some 0x66, _ => (true, false, false, off + 1)
+    | some 0xF3, _ => (false, true, false, off + 1)
+    | some 0xF0, _ => (false, false, true, off + 1)
+    | _, _ => (false, false, false, off)
+  -- Reject every other legacy prefix (0x67 addr32, segment overrides, 0xF2, a repeated prefix)
+  let some pb := readU8 bs posP | err "truncated instruction after its prefixes"
+  let fb := pb.toNat
   if fb == 0x67 || fb == 0x66 || fb == 0xF0 || fb == 0xF2 || fb == 0xF3 ||
      fb == 0x26 || fb == 0x2E || fb == 0x36 || fb == 0x3E || fb == 0x64 || fb == 0x65 then
     err s!"disallowed prefix byte {hexNat fb}"
@@ -308,17 +289,101 @@ def decodeX64Instr (bs : ByteArray) (off pc : Nat) : Except String (Instr × Nat
   if fb == 0xC4 || fb == 0xC5 || fb == 0x62 then
     err s!"VEX/EVEX SIMD prefix {hexNat fb} rejected"
 
-  let (rex, pos0) := parseRex bs off
-  let opW : Width := if rex.w then .W64 else .W32
+  let (rex, pos0) := parseRex bs posP
+  if p66 && rex.w then err "REX.W with the 0x66 prefix"
+  let opW : Width := if p66 then .W16 else if rex.w then .W64 else .W32
   let some opByte := readU8 bs pos0 | err "truncated opcode after REX"
   let op := opByte.toNat
   let pos1 := pos0 + 1
+  -- The byte after the opcode (`0` past the end), which only the prefixed forms read before decoding it
+  let next := ((readU8 bs pos1).map (·.toNat)).getD 0
+
+  -- 0xF3: the `rep` string moves (MOVSB 0xA4, MOVSL/MOVSQ 0xA5), PAUSE (0x90), and TZCNT (0x0F 0xBC),
+  -- LZCNT (0x0F 0xBD) and POPCNT (0x0F 0xB8), these three also of 16 bits with 0x66 before 0xF3.
+  if pF3 then
+    if !p66 && (op == 0xA4 || op == 0xA5) then
+      let w : Width := if op == 0xA4 then .W8 else if rex.w then .W64 else .W32
+      return (.regular .W64 w (.movs true), pos1 - off)
+    if !p66 && !rex.present && op == 0x90 then
+      return (.regular .W64 .W64 .pause, pos1 - off)
+    if op == 0x0F && (next == 0xBC || next == 0xBD || next == 0xB8) then
+      let m ← decodeModRM opW rex bs (pos1 + 1)
+      let some dst := decodeReg opW rex.present m.regField | err "invalid tzcnt/lzcnt/popcnt dst"
+      let ins : Operation opW :=
+        if next == 0xBC then .tzcnt dst m.rm else if next == 0xBD then .lzcnt dst m.rm else .popcnt dst m.rm
+      return (.regular .W64 opW ins, m.nextOff - off)
+    err s!"disallowed prefix byte {hexNat 0xF3}"
+
+  -- 0xF0: LOCK CMPXCHG (0x0F 0xB1), LOCK XADD (0x0F 0xC1), LOCK INC and DEC (0xFF /0, /1), to memory
+  if pF0 then
+    let lockMem (w : Width) (lop : LockOp w) (m : DecodedModRM w) : Except String (Instr × Nat) :=
+      match m.rm with
+      | .mem a => pure (.regular .W64 w (.lock lop a), m.nextOff - off)
+      | .reg _ => err "register destination with the 0xF0 prefix"
+    if op == 0x0F && (next == 0xB1 || next == 0xC1) then
+      let m ← decodeModRM opW rex bs (pos1 + 1)
+      let some src := decodeReg opW rex.present m.regField | err "invalid lock cmpxchg/xadd src"
+      return (← lockMem opW (if next == 0xB1 then .cmpxchg src else .xadd src) m)
+    if op == 0xFF then
+      let m ← decodeModRM opW rex bs pos1
+      match m.regField &&& 7 with
+      | 0 => return (← lockMem opW .inc m)
+      | 1 => return (← lockMem opW .dec m)
+      | sel => err s!"unsupported FF /{sel} with 0xF0"
+    err s!"disallowed prefix byte {hexNat 0xF0}"
+
+  -- 0x66 alone: the 16-bit forms rustc emits, decoded below at width 16: MOV r/m16, r16 (0x89) and
+  -- MOV r/m16, imm16 (0xC7 /0), both to memory; CMP (0x39, 0x3B, 0x81 /7, 0x83 /7); XOR r/m16, imm8
+  -- (0x83 /6); TEST r/m16, r16 (0x85); AND r/m16, r16 (0x21); ADD r16, r/m16 (0x03); INC r/m16
+  -- (0xFF /0); DIV r/m16 (0xF7 /6); MOV r16, imm16 (0xB8..0xBF).
+  if p66 then
+    let sel := (next >>> 3) &&& 7
+    let isMem := next >>> 6 != 3
+    let ok :=
+      (op == 0x89 && isMem) || (op == 0xC7 && sel == 0 && isMem) || op == 0x39 || op == 0x3B ||
+      (op == 0x81 && sel == 7) || (op == 0x83 && (sel == 7 || sel == 6)) || op == 0x85 ||
+      op == 0x21 || op == 0x03 || (op == 0xFF && sel == 0) || (op == 0xF7 && sel == 6) ||
+      (0xB8 ≤ op && op ≤ 0xBF)
+    if !ok then err s!"unsupported opcode {hexNat op} with the 0x66 prefix"
+
+  -- The immediate of operand size (`iz`): 16 bits at width 16, else 32 bits, sign-extended.
+  let readImmZ (p : Nat) : Except String (Int64 × Nat) :=
+    if p66 then
+      match readU16LE bs p with
+      | some imm =>
+        let n := imm.toNat
+        pure (if n ≥ 0x8000 then Int64.ofInt ((n : Int) - 0x10000) else Int64.ofNat n, p + 2)
+      | none => err "truncated imm16"
+    else readS32 bs p
 
   -- Two-byte 0x0F escape
   if op == 0x0F then
     let some op2Byte := readU8 bs pos1 | err "truncated 0x0F second opcode byte"
     let op2 := op2Byte.toNat
     let pos2 := pos1 + 1
+
+    -- UD2 (0x0F 0x0B)
+    if op2 == 0x0B then
+      return (.regular .W64 .W64 .ud2, pos2 - off)
+
+    -- SFENCE (0x0F 0xAE 0xF8)
+    if op2 == 0xAE then
+      if rex.present || readU8 bs pos2 != some 0xF8 then err "unsupported 0x0F 0xAE form"
+      return (.regular .W64 .W64 (.fence .s), pos2 + 1 - off)
+
+    -- BSR r, r/m (0x0F 0xBD)
+    if op2 == 0xBD then
+      let m ← decodeModRM opW rex bs pos2
+      let some dst := decodeReg opW rex.present m.regField | err "invalid bsr dst"
+      return (.regular .W64 opW (.bsr dst m.rm), m.nextOff - off)
+
+    -- BT r, imm8 (0x0F 0xBA /4)
+    if op2 == 0xBA then
+      let m ← decodeModRM opW rex bs pos2
+      if (m.regField &&& 7) != 4 then err s!"unsupported 0F BA /{(m.regField &&& 7)}"
+      let .reg _ := m.rm | err "memory operand in bt imm8 unsupported"
+      let (imm, pos3) ← readImmU8 bs m.nextOff
+      return (.regular .W64 opW (.bt m.rm (.imm (.int64 imm))), pos3 - off)
 
     -- CMOVcc r, r/m (0x0F 0x40..0x4F)
     if 0x40 ≤ op2 && op2 ≤ 0x4F then
@@ -443,6 +508,21 @@ def decodeX64Instr (bs : ByteArray) (off pc : Nat) : Except String (Instr × Nat
     let some r := decodeReg64 regIdx | err "invalid pop reg"
     return (.regular .W64 .W64 (.pop (.reg (.low r .W64))), pos1 - off)
 
+  -- MOVSXD r64, r/m32 (REX.W 0x63; AT&T `movslq`)
+  if op == 0x63 then
+    if !rex.w then err "0x63 without REX.W"
+    let m ← decodeModRM .W32 rex bs pos1
+    let some dst := decodeReg .W64 rex.present m.regField | err "invalid movslq dst"
+    return (.regular .W64 .W64 (.movsx (.reg dst) m.rm), m.nextOff - off)
+
+  -- XCHG r/m, r (0x86 W8, 0x87 W16/W32/W64), with memory
+  if op == 0x86 || op == 0x87 then
+    let w : Width := if op == 0x86 then .W8 else opW
+    let m ← decodeModRM w rex bs pos1
+    let .mem _ := m.rm | err "register operands in xchg unsupported"
+    let some src := decodeReg w rex.present m.regField | err "invalid xchg reg"
+    return (.regular .W64 w (.xchg m.rm src), m.nextOff - off)
+
   -- PUSH sign-extended imm32 (0x68) / imm8 (0x6A)
   if op == 0x68 || op == 0x6A then
     let (imm, pos2) ← if op == 0x68 then readS32 bs pos1 else readS8 bs pos1
@@ -468,7 +548,7 @@ def decodeX64Instr (bs : ByteArray) (off pc : Nat) : Except String (Instr × Nat
     let w : Width := if op == 0x80 then .W8 else opW
     let m ← decodeModRM w rex bs pos1
     let sel := m.regField &&& 7
-    let (imm, pos2) ← if op == 0x81 then readS32 bs m.nextOff else readS8 bs m.nextOff
+    let (imm, pos2) ← if op == 0x81 then readImmZ m.nextOff else readS8 bs m.nextOff
     let some ins := mkAluOp sel m.rm (.imm (.int64 imm)) | err "invalid grp1 sel"
     return (.regular .W64 w ins, pos2 - off)
 
@@ -518,7 +598,7 @@ def decodeX64Instr (bs : ByteArray) (off pc : Nat) : Except String (Instr × Nat
   if 0xB8 ≤ op && op ≤ 0xBF then
     let regIdx := (if rex.b then 8 else 0) + (op - 0xB8)
     let some dst := decodeReg opW rex.present regIdx | err "invalid mov r imm dst"
-    let (imm, pos2) ← if rex.w then readS64 bs pos1 else readS32 bs pos1
+    let (imm, pos2) ← if rex.w then readS64 bs pos1 else readImmZ pos1
     return (.regular .W64 opW (.mov (.reg dst) (.imm (.int64 imm))), pos2 - off)
 
   -- Group 2 shifts/rotates (0xC0/C1 imm8, 0xD0/D1 1, 0xD2/D3 %cl)
@@ -546,7 +626,7 @@ def decodeX64Instr (bs : ByteArray) (off pc : Nat) : Except String (Instr × Nat
     let w : Width := if op == 0xC6 then .W8 else opW
     let m ← decodeModRM w rex bs pos1
     if (m.regField &&& 7) != 0 then err s!"unsupported C6/C7 /{(m.regField &&& 7)}"
-    let (imm, pos2) ← if op == 0xC6 then readS8 bs m.nextOff else readS32 bs m.nextOff
+    let (imm, pos2) ← if op == 0xC6 then readS8 bs m.nextOff else readImmZ m.nextOff
     return (.regular .W64 w (.mov m.rm (.imm (.int64 imm))), pos2 - off)
 
   -- CALL rel32 (0xE8)
@@ -563,7 +643,7 @@ def decodeX64Instr (bs : ByteArray) (off pc : Nat) : Except String (Instr × Nat
     let target := Int64.ofNat (pc + len) + rel
     return (.regular .W64 .W64 (.jmp (.rel (.int64 target))), len)
 
-  -- Group 3 (0xF6 W8, 0xF7 W32/W64): /0 test imm, /2 not, /3 neg, /4 mul, /5 imul1
+  -- Group 3 (0xF6 W8, 0xF7 W16/W32/W64): /0 test imm, /2 not, /3 neg, /4 mul, /5 imul1, /6 div
   if op == 0xF6 || op == 0xF7 then
     let w : Width := if op == 0xF6 then .W8 else opW
     let m ← decodeModRM w rex bs pos1
@@ -576,6 +656,7 @@ def decodeX64Instr (bs : ByteArray) (off pc : Nat) : Except String (Instr × Nat
     | 3 => return (.regular .W64 w (.neg m.rm), m.nextOff - off)
     | 4 => return (.regular .W64 w (.mul m.rm), m.nextOff - off)
     | 5 => return (.regular .W64 w (.imul1 m.rm), m.nextOff - off)
+    | 6 => return (.regular .W64 w (.div m.rm), m.nextOff - off)
     | _ => err s!"unsupported grp3 sel={sel}"
 
   -- Group 4/5 (0xFE W8, 0xFF W32/W64): /0 inc, /1 dec, /2 call *r/m64, /4 jmp *r/m64, /6 push r/m64
@@ -720,6 +801,13 @@ def x64InstrMatches (expected decoded : Instr) (pc nextPc : Nat)
         | .inc d1, .inc d2 => rmMatches pc nextPc lookupLabel allowExt d1 d2
         | .dec d1, .dec d2 => rmMatches pc nextPc lookupLabel allowExt d1 d2
         | .mul s1, .mul s2 => rmMatches pc nextPc lookupLabel allowExt s1 s2
+        | .div s1, .div s2 => rmMatches pc nextPc lookupLabel allowExt s1 s2
+        | .xchg d1 s1, .xchg d2 s2 => rmMatches pc nextPc lookupLabel allowExt d1 d2 && s1 == s2
+        | .lock o1 a1, .lock o2 a2 => o1 == o2 && addrMatches pc nextPc lookupLabel allowExt a1 a2
+        | .tzcnt d1 s1, .tzcnt d2 s2 => d1 == d2 && rmMatches pc nextPc lookupLabel allowExt s1 s2
+        | .lzcnt d1 s1, .lzcnt d2 s2 => d1 == d2 && rmMatches pc nextPc lookupLabel allowExt s1 s2
+        | .popcnt d1 s1, .popcnt d2 s2 => d1 == d2 && rmMatches pc nextPc lookupLabel allowExt s1 s2
+        | .bsr d1 s1, .bsr d2 s2 => d1 == d2 && rmMatches pc nextPc lookupLabel allowExt s1 s2
         | .imul1 s1, .imul1 s2 => rmMatches pc nextPc lookupLabel allowExt s1 s2
         | .imul od1 s1 t1, .imul od2 s2 t2 =>
           (match od1, od2 with
