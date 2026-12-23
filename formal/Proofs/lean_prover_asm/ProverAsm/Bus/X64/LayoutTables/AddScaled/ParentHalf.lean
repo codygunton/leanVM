@@ -435,7 +435,7 @@ theorem chalf_step (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hP : PSp rt S σ0 m0 f g tf tg false (CHalf m0 S mk mv me kh kv E) g' d) (hk : Kept d.dmem d'.dmem)
     (hdf : d'.df = false) {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
     (hR : ∀ H j, E H j g' → ∀ q, R q → scratchRet m0 S q ∨ InRange H.addr 640 q)
-    (hH : ∀ H j par kup, E H j g' → HSide (S := S) (m0 := m0) d.dmem H j kup →
+    (hH : ∀ H j par kup, E H j g' → UpKey kup g' → HSide (S := S) (m0 := m0) d.dmem H j kup →
       HalfAt d.dmem H j par kup mk mv me kh kv → HalfAt d'.dmem H j par kup mk' mv' me' kh' kv')
     (hg : ∀ j, BaseG j → g'' j = g' j) (hE : ∀ H j, E H j g' → E' H j g'') :
     PSp rt S σ0 m0 f g tf tg false (CHalf m0 S mk' mv' me' kh' kv' E') g'' d' := by
@@ -479,7 +479,7 @@ theorem chalf_step (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     · have hcap : H.keys[k].2.1.length ≤ H.keys[k].1.cap := ((hHA.1 k hk').1).1.2.2.2.1
       exact hkeyP _ (hmemP _ (List.getElem_mem hk')) q hq hcap
     · exact hkeyP kup ((List.mem_insertIdx hjL).mpr (.inl rfl)) q hq hkupB.1
-  have hHA' := hH H j (halfPar cx i) kup hE0 hside hHA
+  have hHA' := hH H j (halfPar cx i) kup hE0 hK hside hHA
   -- the other part: off the half's 640 bytes and the stack
   have hO' : NodeAt d'.dmem ((g' 103).toNat + 1) (otherPar cx i) (otherN (g' 130) p i l) :=
     Clone.nodeAt_congr _ hO fun q hq => hs q fun hr => by

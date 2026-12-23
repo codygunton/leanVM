@@ -239,7 +239,7 @@ theorem leaf_link {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
 theorem chalf_flags (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     {mk mv me kh kv mk' mv' me' kh' kv' : Bool} {E E' : HFacts} {d : MachineData}
     (hP : PSp rt S σ0 m0 f g tf tg false (CHalf m0 S mk mv me kh kv E) g' d)
-    (hH : ∀ H j par kup, E H j g' → HSide (S := S) (m0 := m0) d.dmem H j kup →
+    (hH : ∀ H j par kup, E H j g' → UpKey kup g' → HSide (S := S) (m0 := m0) d.dmem H j kup →
       HalfAt d.dmem H j par kup mk mv me kh kv → HalfAt d.dmem H j par kup mk' mv' me' kh' kv')
     (hE : ∀ H j, E H j g' → E' H j g') :
     PSp rt S σ0 m0 f g tf tg false (CHalf m0 S mk' mv' me' kh' kv' E') g' d :=
@@ -460,7 +460,7 @@ theorem un6_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec Sr) (hSr : S
       rw [h153, slot_at]
       exact congrArg (off · _) w152
     have hP3 : PSp rt S σ0 m0 f g tf tg false (CHalf m0 S true true true false false EU3) g'' st'.data := by
-      refine chalf_flags hpre hS hP2 (fun H' j' par kup' hE hside hHA => ?_) fun _ _ h => h
+      refine chalf_flags hpre hS hP2 (fun H' j' par kup' hE _ hside hHA => ?_) fun _ _ h => h
       obtain ⟨-, -, hHe', -⟩ := hside
       obtain ⟨-, -, hjL'⟩ := hE
       obtain ⟨hgap, hegap, hlen', hpar', -, -⟩ := hHA
@@ -632,7 +632,7 @@ theorem un6_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec Sr) (hSr : S
     rw [hgC st2]
     -- the half with its keys moved
     have hP3 : PSp rt S σ0 m0 f g tf tg false (CHalf m0 S true false false false false EU0) gq st2.data := by
-      refine chalf_step hpre hS hP2 hk12 hdf2 hs12 (fun H' j' hE' q hq => ?_) (fun H' j' par kup' hE' hside hHA => ?_)
+      refine chalf_step hpre hS hP2 hk12 hdf2 hs12 (fun H' j' hE' q hq => ?_) (fun H' j' par kup' hE' _ hside hHA => ?_)
         (fun _ _ => rfl) fun _ _ h => h
       · rcases hq with h | h
         · exact .inl (callee_out hC hSr hrsp h).2.2
