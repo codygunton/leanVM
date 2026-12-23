@@ -202,7 +202,7 @@ public theorem store_ok :
     pushLeafG .rbp readKeep [.r13] [(.rdi, 128)] (.un .trunc .W32 (.reg .rbx)) rP.S0 = true := by
   exact ⟨⟨_, rS, by decide +kernel, by decide +kernel⟩, by decide +kernel, by decide +kernel⟩
 
-/-- **`KeccakInput`'s call** (`rKe`, as `BitsBase.fault_exitG` takes it): `ExecError::new` into
+/-- **`KeccakInput`'s call** (`rKe`, as `fault_exitG` takes it): `ExecError::new` into
 `464(%rsp)`, the fault's tag `9` at `752(%rsp)`; **and the return** (`rKer`) to the error exit. -/
 public theorem keccakInput_leaves :
     (rKe.S0.reg .rdi = some (.ptr 0 ((464 + 8 : Nat) : Int)) ∧
@@ -212,7 +212,7 @@ public theorem keccakInput_leaves :
       frameFree true [] [(0, 0, 8), (0, 760, 768)] = true ∧
       (List.range 4).all (fun t ↦ findWrite 0 (752 + 8 + t) rKe.S0.mem == some (.lit 9, t)) = true) ∧
     ∃ lv, run code jt [7658] 7039 (handlerS [] [] [] [] [] [] []) = some lv ∧
-      lv.all (E2.BitsBase.exitLeafOk 464 []) = true :=
+      lv.all (exitLeafOk 464 []) = true :=
   ⟨by decide +kernel, _, rKer, by decide +kernel⟩
 
 end ProverX64V3Clmul.Execute.WalkMem.E5.Pre
