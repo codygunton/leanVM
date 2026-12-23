@@ -1,20 +1,22 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.BitDecompose.Body.Setup
+public import ProverX64V3Clmul.Execute.SegWalk.PutKit.Leaves
 
 /-!
 # `walk::<Segment>`'s `BitDecompose` handler (x86-64), the loop: the code's values
 
 The values the loop's walks compute from the ghosts, as numbers: the bit's lane `j >> 6`
 (`laneIdx_eval`), the bit (`bit_eval`), the cell `bb + j` (`cell_eval`), `ensure`'s new `used`
-(`usedT_eval`), the page's index and the cell's offset in its page as the loop forms them from
-`t`'s `u32` (`idxT_eval`, `offT_eval`, `pageLtT_eval`); the bit's word's lanes (`bitOf_lanes`).
+(`usedT_eval`); the bit's word's lanes (`bitOf_lanes`). The page's index and the cell's offset
+in its page are the kit's (`PutKit.idxT_eval`, `PutKit.offT_eval`).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.BitDecompose.Body
 
 open NativeRustcX64 NativeRustcX64.Sym
 open ProverX64V3Clmul.Execute.SegWalk.FrameAddress (toNat_ofNat_lt ult_ofNat)
+open ProverX64V3Clmul.Execute.SegWalk.PutKit (trunc_eval)
 open ProverAsm.Model.Execute (wordOf wordBit)
 open LeanVM.Parameters (E)
 
@@ -60,15 +62,6 @@ theorem cell_eval {bb j : Nat} (h52 : env.vars 52 = BitVec.ofNat 64 bb)
   simp only [BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq]
   rw [BitVec.ofNat_add]
 
-/-- `u32` truncation of a value below `2^32`. -/
-theorem trunc_eval {e : Sym} {a : Nat} (h : e.eval env = BitVec.ofNat 64 a) (ha : a < 2 ^ 32) :
-    (Sym.un .trunc .W32 e).eval env = BitVec.ofNat 64 a := by
-  apply BitVec.eq_of_toNat_eq
-  show (((e.eval env).setWidth 32).setWidth 64).toNat = _
-  rw [h]
-  simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat]
-  omega
-
 /-- **`ensure`'s new `used`**, the cell `bb + j` below `2^32`: `max used (bb + j + 1)`. -/
 theorem usedT_eval {bb j u : Nat} (h52 : env.vars 52 = BitVec.ofNat 64 bb)
     (h50 : env.vars 50 = BitVec.ofNat 64 j) (h44 : env.vars 44 = BitVec.ofNat 64 u)
@@ -100,47 +93,6 @@ theorem usedT_eval {bb j u : Nat} (h52 : env.vars 52 = BitVec.ofNat 64 bb)
   · by_cases h2 : bb + j + 1 = u
     · simp [h2]
     · simp [h1, h2, Nat.max_eq_right (by omega : u ≤ bb + j + 1)]
-
-/-- **The page's index** `t >> 16` from `t`'s `u32`. -/
-theorem idxT_eval {c : Nat} (h : env.vars 33 = BitVec.ofNat 64 c) (hc : c < 2 ^ 32) :
-    (Sym.bin .shr .W32 (.un .trunc .W32 (.var 33)) (.lit 16)).eval env =
-      BitVec.ofNat 64 (c / 65536) := by
-  have ht := trunc_eval (e := .var 33) (env := env) h hc
-  apply BitVec.eq_of_toNat_eq
-  show (BinOp.apply .shr .W32 ((Sym.un .trunc .W32 (.var 33)).eval env)
-    (BitVec.ofNat 64 16)).toNat = _
-  have h16 : shiftCount .W32 (BitVec.ofNat 64 16) = 16 := rfl
-  rw [ht]
-  simp only [BinOp.apply, h16, low, ext, Width.bits, BitVec.toNat_setWidth]
-  have hu : ∀ x : BitVec 32, (x.ushiftRight 16).toNat = x.toNat / 65536 := fun x ↦ by
-    rw [BitVec.ushiftRight_eq, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
-  rw [hu, BitVec.toNat_setWidth, toNat_ofNat_lt (by omega), Nat.mod_eq_of_lt hc,
-    toNat_ofNat_lt (by omega)]
-  exact Nat.mod_eq_of_lt (by omega)
-
-/-- **The page table's bound** `t >> 16 < n`. -/
-theorem pageLtT_eval {c n : Nat} (h33 : env.vars 33 = BitVec.ofNat 64 c)
-    (h46 : env.vars 46 = BitVec.ofNat 64 n) (hc : c < 2 ^ 32) (hn : n < 2 ^ 64) :
-    (SBool.cmp .ult .W64 (.bin .shr .W32 (.un .trunc .W32 (.var 33)) (.lit 16)) (.var 46)).eval
-      env = decide (c / 65536 < n) := by
-  show CmpOp.apply .ult .W64 ((Sym.bin .shr .W32 _ _).eval env) (env.vars 46) = _
-  rw [idxT_eval h33 hc, h46, ult_ofNat (by omega) hn]
-
-/-- **The cell's offset in its page** `32 (t mod 2^16)` from `t`'s `u32`. -/
-theorem offT_eval {c : Nat} (h : env.vars 33 = BitVec.ofNat 64 c) (hc : c < 2 ^ 32) :
-    (Sym.bin .shl .W32 (.un (.zext .W16) .W32 (.un .trunc .W32 (.var 33))) (.lit 5)).eval env =
-      BitVec.ofNat 64 (32 * (c % 65536)) := by
-  have ht := trunc_eval (e := .var 33) (env := env) h hc
-  have h5 : shiftCount .W32 (BitVec.ofNat 64 5) = 5 := rfl
-  have hm := Nat.mod_lt c (show 0 < 65536 by decide)
-  apply BitVec.eq_of_toNat_eq
-  show (BinOp.apply .shl .W32 (UnOp.apply (.zext .W16) .W32 ((Sym.un .trunc .W32 (.var 33)).eval env))
-    (BitVec.ofNat 64 5)).toNat = _
-  rw [ht]
-  simp only [BinOp.apply, UnOp.apply, h5, low, ext, Width.bits, BitVec.toNat_setWidth,
-    BitVec.toNat_shiftLeft, BitVec.zeroExtend_eq_setWidth, Nat.shiftLeft_eq]
-  rw [toNat_ofNat_lt (show 32 * (c % 65536) < 2 ^ 64 by omega), toNat_ofNat_lt (by omega)]
-  omega
 
 /-- **Bit `j` of the lane `x`** (`shrxq`, `andl $1`). -/
 theorem bit_eval {j : Nat} (h50 : env.vars 50 = BitVec.ofNat 64 j) {L : Sym} {x : BitVec 64}
