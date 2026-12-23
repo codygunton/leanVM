@@ -267,6 +267,17 @@ def topologyLabel : Label := "_RNvNtCsbEINLP2WzYj_8parallel8topology8TOPOLOGY"
 /-- The label of the static `parallel::pool::POOL`, a `OnceLock<&'static Pool>`. -/
 def poolLabel : Label := "_RNvNvCsbEINLP2WzYj_8parallel4pool4POOL"
 
+/-- The label of the `tls_index` (a module id and an offset, 8 bytes each) of the local-dynamic access to the
+thread-local `parallel::IN_TASK` in the pinned prover: the shim's `…IN_TASK…@TLSLD` operand, RDI at each
+`callq __tls_get_addr@PLT` that reaches `IN_TASK` (`fill_eq_table`'s, `prove_execution`'s, `grind`'s). -/
+def inTaskTlsIndexLabel : Label :=
+  "_RNvNCNKNvCsbEINLP2WzYj_8parallel7IN_TASK0s_023___RUST_STD_INTERNAL_VAL@TLSLD"
+
+/-- The label of `IN_TASK`'s offset in its module's block of thread-local storage in the pinned prover:
+the shim's `…IN_TASK…@DTPOFF` operand, which the code adds to `__tls_get_addr`'s result. -/
+def inTaskDtpoffLabel : Label :=
+  "_RNvNCNKNvCsbEINLP2WzYj_8parallel7IN_TASK0s_023___RUST_STD_INTERNAL_VAL@DTPOFF"
+
 /-- A label's address. -/
 def addrOf [Kraken.Labels] (l : Label) : BitVec 64 := (Kraken.label! l).toBitVec
 
@@ -567,10 +578,17 @@ def WorkersFresh (S : Nat) (σ σ' : RtState) (p wp : BitVec 64) (T : Nat) (tbs 
         ¬ PoolMem p wp T m'.dmem q ∧
         ∀ j, 0 < j → j < T → j ≠ i → ¬ InRange (scratchCell (tbs j) off) scratchCellBytes q
 
+/-- The pool's memory at `p`, its `T` workers at `wp`, is in no live heap block of `σ`. The pool and
+its workers' array are allocated once and never freed or reallocated, so the program never hands them
+back to the allocator, and the runtime's ghost state does not count them among the live blocks. -/
+def PoolOffLive [Kraken.Labels] (p wp : BitVec 64) (T : Nat) (σ : RtState) (d : DataMem) : Prop :=
+  ∀ q, PoolMem p wp T d q → ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q
+
 /-- **The pool's setup**: called while `POOL` is data memory and not initialized, with
 `num_threads()` `T`, it creates the pool and its `T - 1` worker threads, in memory taken from the
-runtime's or unmapped, which the runtime no longer owns and which is apart from the scratch stack
-and the return address, and writes the 16 bytes of `POOL`, a static it does not take (`NoGift`);
+runtime's or unmapped, which the runtime no longer owns, which is apart from the scratch stack
+and the return address and which is in no live heap block (`PoolOffLive`), and writes the 16 bytes
+of `POOL`, a static it does not take (`NoGift`);
 then the pool is at some `p`, between two dispatches, and each worker's thread has its block of
 thread-local storage with its `SCRATCH` (at `@DTPOFF` `off`) as `.tdata` holds it (`WorkersFresh`:
 the C library copies `.tdata` into a thread's block when it creates the thread).
@@ -590,7 +608,7 @@ def PoolInitSpec [Host] (rt : Runtime) (S off : Nat) : Prop :=
       NoGift σ σ' m ∧ KeepsLive σ σ' ∧ PoolAt p wp T m'.dmem ∧
       (∀ q, PoolMem p wp T m'.dmem q →
         (σ.own q ∨ (m.dmem.get? q).isNone) ∧ ¬ σ'.own q ∧ ¬ scratchRet m S q) ∧
-      WorkersFresh S σ σ' p wp T tbs off m m')
+      PoolOffLive p wp T σ' m'.dmem ∧ WorkersFresh S σ σ' p wp T tbs off m m')
 
 /-! ## The pool at a dispatch -/
 
