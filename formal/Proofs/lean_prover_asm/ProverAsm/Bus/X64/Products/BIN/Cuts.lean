@@ -14,7 +14,8 @@ from `BIN.nx`, `.LBB384_178`, 1447, after a binary layer) it samples `λ` (the g
 odd one is the binary layer: per tree the layer below's `Vec` (`ptr_t + 24 (layer - 1)`, own
 regions 1 to 3, read-only; `layer - 1 < len` else `.LBB384_1088`, 8932), its left node and its right
 one (its second node, or `F192::ONE` at `.Lanon…51` when it has one; else `.LBB384_1055`, 8764),
-at `BIN.t0`, `BIN.t1`, `BIN.t2` (own regions 4 and 5, read-only); the six nodes added
+at `BIN.t0`, `BIN.t1`, `BIN.t2` (own regions 4 and 5, read-only), or with one node `BIN.t0One`,
+`BIN.t1One`, `BIN.t2One` (RCX the constant); the six nodes added
 (`ps.add_scalars`, inlined as in `R`: the ground's tag zero else `.LBB384_1047`, 8742; `duplex`;
 the lane bound, else `.LBB384_1045`, 8733; the push, through `do_reserve_and_handle`), the
 challenge sampled (`BIN.ch`, `.LBB384_227`, 1810: at 672), the values folded (at 2944), the point
@@ -92,6 +93,13 @@ def nodes (i t : Nat) (regs : List (Reg64 × Sym)) (w : List Write) (ret : Nat :
     (born := [own 1, own 2, own 3, own 4, own 5])
     (ret := ret)
 
+/-- A tree's nodes, its level below storing one: RAX the left (own region 4), RCX the identity's
+constant (`oneLabel`, a constant's region), read-only. -/
+def nodes1 (i t : Nat) (regs : List (Reg64 × Sym)) (w : List Write) (ret : Nat := 0) : Cut2 :=
+  cutB i ((.rax, .ptr (own 4) 0) :: (.rcx, .label ProverAsm.Statement.Bus.oneLabel) :: regs) w
+    (rs := hdR ++ [(132 + 2 * t, 24)]) (al := hdA) (ro := [own 1, own 2, own 3, own 4])
+    (born := [own 1, own 2, own 3, own 4]) (ret := ret)
+
 /-- The loop's head after a layer: RAX, R15 the point's cap and pointer, R14 the layer; the
 point's length at 80. -/
 def lpC : Cut2 :=
@@ -122,6 +130,24 @@ def t1 : Cut2 := nodes 1523 1 [(.r12, v 154), (.rbx, v 163), (.r14, v 164)] (wBi
 
 /-- Tree 2's (`.LBB384_194`, 1552): R15 tree 1's right node's second lane. -/
 def t2 : Cut2 := nodes 1552 2 keep (wBin1 ++ wT0 ++ wT1) (ret := 1572)
+
+/-- Tree 0's nodes, its level below storing one (`.LBB384_186`, 1497). -/
+def t0One : Cut2 := nodes1 1497 0 [(.r12, v 154)] wBin1
+
+/-- Tree 1's, its level below storing one (`.LBB384_190`, 1523). -/
+def t1One : Cut2 := nodes1 1523 1 [(.r12, v 154), (.rbx, v 163), (.r14, v 164)] (wBin1 ++ wT0)
+
+/-- Tree 2's, its level below storing one (`.LBB384_194`, 1552). -/
+def t2One : Cut2 := nodes1 1552 2 keep (wBin1 ++ wT0 ++ wT1) (ret := 1572)
+
+/-- Tree `t`'s nodes' cut, its level below storing two nodes or one. -/
+def nodeC : Nat → Bool → Cut2
+  | 0, true => t0
+  | 0, false => t0One
+  | 1, true => t1
+  | 1, false => t1One
+  | _, true => t2
+  | _, false => t2One
 
 /-- A push: the directives of `duplex`'s return, of the lane store, of `do_reserve_and_handle`'s
 return, of the push's head, and of the return of the head's `duplex` (the next push's, or the

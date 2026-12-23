@@ -70,12 +70,18 @@ theorem FsAt.untag {d d' : DataMem} {p : BitVec 64} {s : Sponge} (h : Transcript
 def BinG (a : ProductsArgs) (g : Nat → BitVec 64) : Prop :=
   (g 152).toNat = a.D ∧ g 150 = 0 ∧ g 154 + 8#64 = g 152 * 24#64
 
+/-- **The layer below's `Vec` headers** (ghosts 129 to 131): `ptr_t + 24 (D - 1)`, `below t` 16 bytes
+in. -/
+def HdrG (a : ProductsArgs) (g : Nat → BitVec 64) : Prop :=
+  ∀ t : Fin 3, g (129 + t.val) + 16#64 = g (121 + 3 * t.val) + g 154 ∧
+    g (129 + t.val) = off (g (121 + 3 * t.val)) (24 * (a.D - 1))
+
 /-- **At `BIN.lb`**, the combiner drawn, the sponge `sp` after the bytes `bytes`: `PR` with
-`afterLambda` left and the `ProverState` holding `sp`, `BinG`, `D` odd. -/
+`afterLambda` left and the `ProverState` holding `sp`, `BinG`, `D` odd, the layer below's headers. -/
 def PLb [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (T : Nat)
     (pool wp cell dtpoff : BitVec 64) (sc : Scratches) (a : ProductsArgs) (sp : Sponge) (bytes : List UInt8)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PR rt S σ0 m0 T pool wp cell dtpoff sc a (afterLambda a) sp bytes sp g d ∧ BinG a g ∧ a.D % 2 = 1
+  PR rt S σ0 m0 T pool wp cell dtpoff sc a (afterLambda a) sp bytes sp g d ∧ BinG a g ∧ a.D % 2 = 1 ∧ HdrG a g
 
 /-- The edge into `BIN.lb`. -/
 abbrev σLb : List (Nat × Sym) := BIN.σLbS
@@ -190,7 +196,8 @@ theorem to_lb (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
     exact ⟨_, hps, (inRange_iff hnw3).mpr ⟨by simp only at h1; omega, by simp only at h2; omega⟩⟩
   refine pstep hpre hS hAs hBs hA hm hpc hok (by decide) (fun q hq => ?_) ?_ ?_ ?_
     ⟨hpr', ⟨by rw [σLb_keep (by decide)]; exact hD152, by rw [σLb_keep (by decide)]; exact h150,
-      by rw [σLb_keep (by decide), σLb_keep (by decide)]; exact h154⟩, hodd⟩
+      by rw [σLb_keep (by decide), σLb_keep (by decide)]; exact h154⟩, hodd, fun t => ⟨?_, (hown t).1.trans
+        (by rw [σLb_keep (by omega)]; rfl)⟩⟩
   · -- the writes: the stack, `IN_TASK`'s byte, the `ProverState`
     simp only [hAd, lims, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl | rfl | rfl
@@ -269,6 +276,13 @@ theorem to_lb (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
     exact absurd hq (by
       rw [List.drop_eq_nil_of_le (by simp [BIN.lb, BIN.cutB, cut3, cut2, alignB, constAl, consts_length])]
       exact List.not_mem_nil)
+  · -- the header 16 bytes before `below t`
+    have e2 : g' (129 + t.val) = env.vars (121 + 3 * t.val) + env.vars 154 + 18446744073709551600#64 := by
+      fin_cases t <;> rfl
+    show g' (129 + t.val) + 16#64 = g' (121 + 3 * t.val) + g' 154
+    rw [e2, BitVec.add_assoc, show (18446744073709551600#64 : BitVec 64) + 16#64 = 0#64 from rfl, BitVec.add_zero,
+      hg _ (.inl (by omega)), hg 154 (by decide)]
+    rfl
 
 omit [Host] in
 /-- `test $1` of the low byte: the parity. -/

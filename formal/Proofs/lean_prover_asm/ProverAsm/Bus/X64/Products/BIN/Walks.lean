@@ -103,6 +103,9 @@ sym_walk wkLb := run code jumpTargets BIN.stops lb.i lb.S
 sym_walk wkT0 := run code jumpTargets BIN.stops t0.i t0.S
 sym_walk wkT1 := run code jumpTargets BIN.stops t1.i t1.S
 sym_walk wkT2 := run code jumpTargets BIN.stops t2.i t2.S
+sym_walk wkT0One := run code jumpTargets BIN.stops t0One.i t0One.S
+sym_walk wkT1One := run code jumpTargets BIN.stops t1One.i t1One.S
+sym_walk wkT2One := run code jumpTargets BIN.stops t2One.i t2One.S
 sym_walk wkChl := run code jumpTargets BIN.stops chl.i chl.S
 sym_walk wkMl := run code jumpTargets BIN.stops ml.i ml.S
 sym_walk wkMk := run code jumpTargets BIN.stops mk.i mk.S
@@ -165,22 +168,43 @@ theorem okHdLb : edgeOk2 (srcσ wkHd.S1 belowσ) hd lb 26 wkHd.S1 R.lims = true 
 theorem okDlLb : edgeOk2 (srcσ wkDl.S0 belowσ) dl lb 26 wkDl.S0 R.lims = true := by
   decide +kernel
 
-theorem okLbT0 : edgeOk2 (srcσ wkLb.S2 σLbT0) lb t0 29 wkLb.S2 R.lims = true := by
+/-- Into the nodes' cuts: `lb`'s leaves at tree 0's (`S2` one node, `S3` two), each node cut's at the
+next tree's; the leaves write only the stack. -/
+theorem okLbT0 : edgeOk2 (srcσ wkLb.S3 σLbT0) lb t0 29 wkLb.S3 R.stk = true := by decide +kernel
+theorem okLbT0One : edgeOk2 (srcσ wkLb.S2 σLbT0) lb t0One 29 wkLb.S2 R.stk = true := by decide +kernel
+theorem okT0T1 : edgeOk2 (srcσ wkT0.S3 σT0T1) t0 t1 29 wkT0.S3 R.stk = true := by decide +kernel
+theorem okT0T1One : edgeOk2 (srcσ wkT0.S2 σT0T1) t0 t1One 29 wkT0.S2 R.stk = true := by decide +kernel
+theorem okT0OneT1 : edgeOk2 (srcσ wkT0One.S3 σT0T1) t0One t1 29 wkT0One.S3 R.stk = true := by decide +kernel
+theorem okT0OneT1One : edgeOk2 (srcσ wkT0One.S2 σT0T1) t0One t1One 29 wkT0One.S2 R.stk = true := by
+  decide +kernel
+theorem okT1T2 : edgeOk2 (srcσ wkT1.S3 σT1T2) t1 t2 29 wkT1.S3 R.stk = true := by decide +kernel
+theorem okT1T2One : edgeOk2 (srcσ wkT1.S2 σT1T2) t1 t2One 29 wkT1.S2 R.stk = true := by decide +kernel
+theorem okT1OneT2 : edgeOk2 (srcσ wkT1One.S3 σT1T2) t1One t2 29 wkT1One.S3 R.stk = true := by decide +kernel
+theorem okT1OneT2One : edgeOk2 (srcσ wkT1One.S2 σT1T2) t1One t2One 29 wkT1One.S2 R.stk = true := by
   decide +kernel
 
-theorem okLbT0_2 : edgeOk2 (srcσ wkLb.S3 σLbT0) lb t0 29 wkLb.S3 R.lims = true := by
-  decide +kernel
-
-theorem okT0T1 : edgeOk2 (srcσ wkT0.S2 σT0T1) t0 t1 29 wkT0.S2 R.lims = true := by
-  decide +kernel
-
-theorem okT0T1_2 : edgeOk2 (srcσ wkT0.S3 σT0T1) t0 t1 29 wkT0.S3 R.lims = true := by
-  decide +kernel
-
-theorem okT1T2 : edgeOk2 (srcσ wkT1.S2 σT1T2) t1 t2 29 wkT1.S2 R.lims = true := by
-  decide +kernel
-
-theorem okT1T2_2 : edgeOk2 (srcσ wkT1.S3 σT1T2) t1 t2 29 wkT1.S3 R.lims = true := by
+/-- The nodes' edges' ghosts. -/
+theorem srcNodes :
+    srcσ wkLb.S3 σLbT0 = [(132, .load 26 8 8), (133, .bin .add .W64 (.load 26 8 8) (.lit 24)),
+      (155, .bin .add .W64 (.var 152) (.lit 18446744073709551615))] ∧
+    srcσ wkLb.S2 σLbT0 = [(132, .load 26 8 8), (133, .label ProverAsm.Statement.Bus.oneLabel),
+      (155, .bin .add .W64 (.var 152) (.lit 18446744073709551615))] ∧
+    srcσ wkT0.S3 σT0T1 = [(134, .load 27 8 8), (135, .bin .add .W64 (.load 27 8 8) (.lit 24)), (160, .load 29 0 8),
+      (161, .load 29 8 8), (162, .load 29 16 8), (165, .load 30 16 8), (163, .load 30 0 8), (164, .load 30 8 8)] ∧
+    srcσ wkT0.S2 σT0T1 = [(134, .load 27 8 8), (135, .label ProverAsm.Statement.Bus.oneLabel), (160, .load 29 0 8),
+      (161, .load 29 8 8), (162, .load 29 16 8), (165, .load 30 16 8), (163, .load 30 0 8), (164, .load 30 8 8)] ∧
+    srcσ wkT0One.S3 σT0T1 = [(134, .load 27 8 8), (135, .bin .add .W64 (.load 27 8 8) (.lit 24)),
+      (160, .load 29 0 8), (161, .load 29 8 8), (162, .load 29 16 8), (165, .lit 0), (163, .lit 1), (164, .lit 0)] ∧
+    srcσ wkT0One.S2 σT0T1 = [(134, .load 27 8 8), (135, .label ProverAsm.Statement.Bus.oneLabel),
+      (160, .load 29 0 8), (161, .load 29 8 8), (162, .load 29 16 8), (165, .lit 0), (163, .lit 1), (164, .lit 0)] ∧
+    srcσ wkT1.S3 σT1T2 = [(136, .load 28 8 8), (137, .bin .add .W64 (.load 28 8 8) (.lit 24)), (166, .load 29 0 8),
+      (167, .load 29 8 8), (168, .load 29 16 8), (169, .load 30 0 8), (171, .load 30 16 8), (170, .load 30 8 8)] ∧
+    srcσ wkT1.S2 σT1T2 = [(136, .load 28 8 8), (137, .label ProverAsm.Statement.Bus.oneLabel), (166, .load 29 0 8),
+      (167, .load 29 8 8), (168, .load 29 16 8), (169, .load 30 0 8), (171, .load 30 16 8), (170, .load 30 8 8)] ∧
+    srcσ wkT1One.S3 σT1T2 = [(136, .load 28 8 8), (137, .bin .add .W64 (.load 28 8 8) (.lit 24)),
+      (166, .load 29 0 8), (167, .load 29 8 8), (168, .load 29 16 8), (169, .lit 1), (171, .lit 0), (170, .lit 0)] ∧
+    srcσ wkT1One.S2 σT1T2 = [(136, .load 28 8 8), (137, .label ProverAsm.Statement.Bus.oneLabel),
+      (166, .load 29 0 8), (167, .load 29 8 8), (168, .load 29 16 8), (169, .lit 1), (171, .lit 0), (170, .lit 0)] := by
   decide +kernel
 
 theorem okT2Ln0 : edgeOk2 (srcσ wkT2.S1 σT2Ln0) t2 (P 0).lnC 26 wkT2.S1 R.lims = true := by
