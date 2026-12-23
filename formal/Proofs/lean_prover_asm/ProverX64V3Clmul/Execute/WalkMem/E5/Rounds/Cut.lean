@@ -9,7 +9,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.KeccakData
 
 `primitives::hash::keccak_f(&mut lanes)` (`execute.rs:1437`) is inlined into `walk::<Mem>` as the
 loop `.LBB484_700` (directive 4303), two rounds a turn, the turn's second round from directive
-4492; the round constants are `.Lanon.94652743c5a109e45c8ff487e7f2c5e1.142` (`keccakRcLabel`),
+4492; the round constants are `.Lanon.94652743c5a109e45c8ff487e7f2c5e1.142` (`Keccak.rcLabel`),
 read at the turn's counter (`112(%rsp)`, `8 + 16 k` in turn `k`) less 8, then at it. The lanes go
 in from the frame's slots `752 + 8 i` (directive 4237, after their push on `keccak_steps`) and come
 back to them (directive 4718, after the loop).
@@ -71,7 +71,7 @@ def slotLoc : List (SLoc × Nat) := (List.range 25).map fun i ↦ (.slot (760 + 
 def cutRs : List (Nat × Nat) := [(17, 2696), (18, 192)]
 
 /-- The round constants' label is region 1's base. -/
-def rcAlias : List (Sym × Nat × Int) := [(.label keccakRcLabel, 1, 0)]
+def rcAlias : List (Sym × Nat × Int) := [(.label ProverAsm.Statement.Keccak.rcLabel, 1, 0)]
 
 /-- The counter's slot (`112(%rsp)`). -/
 def ctrOff : Nat := 120
@@ -195,14 +195,14 @@ def Xr (g : Nat → BitVec 64) (a : BitVec 64) : Prop :=
 first `j` rounds of `a`, the parities theirs, the direction flag `df`. -/
 def Fact [Kraken.Labels] (a : KeccakState) (df : Bool) (j : Nat) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  j < 24 ∧ g 18 = (Kraken.label! keccakRcLabel).toBitVec ∧ lanesG g = afterRounds a j ∧
+  j < 24 ∧ g 18 = (Kraken.label! ProverAsm.Statement.Keccak.rcLabel).toBitVec ∧ lanesG g = afterRounds a j ∧
     parG g = parities u64Ops (lanesG g) ∧ d.df = df
 
 /-- Before the loop: ghost 18 the round constants' label, the lanes `a`, the direction flag
 `df`. -/
 def PreFact [Kraken.Labels] (a : KeccakState) (df : Bool) (g : Nat → BitVec 64) (d : MachineData) :
     Prop :=
-  g 18 = (Kraken.label! keccakRcLabel).toBitVec ∧ lanesG g = a ∧ d.df = df
+  g 18 = (Kraken.label! ProverAsm.Statement.Keccak.rcLabel).toBitVec ∧ lanesG g = a ∧ d.df = df
 
 /-- After the loop: the lanes Keccak-f[1600] of `a`, the direction flag `df`. -/
 def PostFact (a : KeccakState) (df : Bool) (g : Nat → BitVec 64) (d : MachineData) : Prop :=

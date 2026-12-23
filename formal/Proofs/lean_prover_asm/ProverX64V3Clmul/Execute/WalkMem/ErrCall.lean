@@ -232,15 +232,15 @@ theorem NewErrAt.tag {d : DataMem} {out : BitVec 64} {f : Nat → Option UInt8} 
 
 /-- **The error written to the result**: from the loop at `s` at `m`, a walk's leaf (from
 `sNone`'s environment) whose RSP is `R` and which wrote only the result's 104 bytes, holding the
-bytes of the `NewErrAt` at slot `144` of the memory `d0` (its tag not `5`): the loop still at `s`,
+bytes of the `NewErrAt` at `src` of the memory `d0` (its tag not `5`): the loop still at `s`,
 the locals kept, every step to `m` a step to the leaf, and the error at the result. -/
 theorem On.err_exit {m m' : MachineData} (h : On c s L m) {ret : BitVec 64} {S : SState}
     (hm : Match (c.env m [] [] ret) S m') (hrsp : S.reg .rsp = some (.ptr 0 8))
     (hww : writesWithin S [(1, 0, 104)] = true) {d0 : DataMem} {f : Nat → Option UInt8}
-    {pc t : Nat} {eb : List Region} (hnew : NewErrAt d0 (c.slot 144) f pc eb)
-    (ht : WordAt d0 (c.slot 144 + 24#64) 4 t) (h5 : t ≠ 5)
+    {pc t : Nat} {eb : List Region} {src : BitVec 64} (hnew : NewErrAt d0 src f pc eb)
+    (ht : WordAt d0 (src + 24#64) 4 t) (h5 : t ≠ 5)
     (hres : ∀ i < 104, m'.dmem.get? (c.res + BitVec.ofNat 64 i) =
-      d0.get? (c.slot 144 + BitVec.ofNat 64 i)) :
+      d0.get? (src + BitVec.ofNat 64 i)) :
     On c s L m' ∧ KeepsLocals c true m m' ∧
       (∀ {s0 : LS} {eb0 : List Region} {m0 : MachineData}, Step c s0 s eb0 m0 m →
         Step c s0 s eb0 m0 m') ∧ ErrAt m'.dmem c.res eb := by
