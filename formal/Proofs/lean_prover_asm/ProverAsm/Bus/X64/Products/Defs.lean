@@ -488,13 +488,15 @@ end SlotView
 /-- **A `drain_into_slots` job's contract**, trampoline `i`, `tasks` tasks on the `y.T` workers'
 slots: from the map closure's environment `P`, read from the bytes `inputs` apart from the slots, a
 claim writes each of its tasks' outputs (`out`, its bytes `W`, apart from the rest) and folds their
-values `val` into its worker's slot. -/
+values `val` into its worker's slot. Every byte of `inputs` and `W` is mapped: the closures' `TaskPre`
+needs their outputs mapped, and `__tls_get_addr`'s `RtPost` may change unmapped bytes. -/
 def SlotJobSpec [Host] (rt : Runtime) (S dtp : Nat) (cell : BitVec 64) (i : Fin 6) (y : SlotView)
     (vt : BitVec 64) (tasks : Nat) (P : DataMem → Prop) (inputs : BitVec 64 → Prop)
     (val : Nat → List E) (out : Nat → DataMem → DataMem) (W : BitVec 64 → Prop) : Prop :=
   ∀ tbs, JobSpec rt S y.T tbs dtp ⟨y.data, vt, tasks, Kraken.label! (trampoline i)⟩ cell
     (fun d ↦ y.Inv d ∧ RodataIn d ∧ Reads inputs P d ∧
-      ∀ p, inputs p ∨ RodataBytes p → ¬ y.Slots p ∧ ¬ W p)
+      (∀ p, inputs p ∨ RodataBytes p → ¬ y.Slots p ∧ ¬ W p) ∧
+      ∀ p, inputs p ∨ W p → (d.get? p).isSome)
     (fun p ↦ y.J cell p ∨ RodataBytes p ∨ inputs p ∨ W p) (fun _ _ ↦ True)
     (fun c d ↦ y.slotEff val c (loopEff out c d)) Eq (fun _ ↦ [])
 
@@ -607,11 +609,11 @@ def ChunksJobSpec [Host] (rt : Runtime) (S dtp : Nat) (cell : BitVec 64) (i : Fi
     (fun p ↦ y.J p ∨ RodataBytes p ∨ inputs p) (fun _ _ ↦ True) (y.eff vals) Eq (fun _ ↦ [])
 
 /-- **`fold_scalar`'s job** (trampoline `4`): windows of `R` rows, `4·R` scalars a chunk, the
-window's closure environment at `e`, reached by the chain `w0 → a`, `a → b`, `a + 8 → c`, `c → R`,
-`b → e`. -/
+window's closure environment at `e`, reached by the chain `w0 → a`, `a → b`, `b → p`, `b + 8 → c`,
+`c → R`, `p → e`. -/
 def FoldScalarJobSpec [Host] (rt : Runtime) (S dtp : Nat) (cell : BitVec 64) : Prop :=
-  ∀ (y : ChunksView) vt (a b c e : BitVec 64) R fullRows identity values r inputs,
-    y.chain = [(y.w0, a.toNat), (a, b.toNat), (off a 8, c.toNat), (c, R), (b, e.toNat)] →
+  ∀ (y : ChunksView) vt (a b p c e : BitVec 64) R fullRows identity values r inputs,
+    y.chain = [(y.w0, a.toNat), (a, b.toNat), (b, p.toNat), (off b 8, c.toNat), (c, R), (p, e.toNat)] →
     y.width = 4 * R → y.len = 4 * fullRows → y.dst.toNat % 8 = 0 → Sorted identity → 0 < R →
     2 * fullRows ≤ values.size / 4 → 24 * values.size < 2 ^ 63 →
     ChunksJobSpec rt S dtp cell 4 y vt (fun d ↦ FoldWindowEnvAt inputs d e identity values r) inputs

@@ -4,6 +4,8 @@ public import ProverAsm.Bus.X64.Products.Closure.Kit
 public import Elf.X64.Sym.Lanes
 public import Elf.X64.Sym.Bytes
 public import ProverAsm.Model.Gkr.Vertical.Model
+public import ProverAsm.FieldE.Equiv
+public import ProverAsm.Bus.X64.ProductsInto.Kernel.Stage
 import Common.FieldLaws
 
 /-!
@@ -18,13 +20,17 @@ lane `j`'s limb `k`.
 - `wordsAt_of_writes`: a walk's writes of twelve words, at a leaf;
 - `onesGroup_eq`: the identity group, register 0's words `1`, the others `0`;
 - `groupAt_of_words`: sixteen blocks of twelve words hold a group (`GroupAt`), block `b` lanes
-  `4 (b % 2) ..` of its vector `b / 2`.
+  `4 (b % 2) ..` of its vector `b / 2`;
+- `sum4_of_words`, `words_of_sum4`: an unreduced `Sum4` in memory is twelve words, coefficient `c`
+  the reduction of qwords `0 ^ 2` and `1 ^ 3` of register `c` (`sum4_limb`).
 -/
 
 namespace ProverAsm.Bus.X64.Products.Closure
 
 open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters ProverAsm.FieldLanes
 open ProverAsm.Contract.Bus.Callees ProverAsm.Statement.Commit
+open ProverAsm.Bus.X64.ProductsInto.Kernel (lwk lwk_eq)
+open ProverAsm.Field.Lanes (red)
 
 @[expose] public section
 
@@ -147,6 +153,77 @@ theorem groupAt_of_words {d : DataMem} {a : BitVec 64} {w : Fin 16 → Fin 3 →
     convert hx using 2 with p
     simp only [show 4 + p.val < 8 by omega, ↓reduceDIte, groupOf]
     congr 2 <;> (try apply Fin.ext) <;> simp
+
+/-- An element is its three limbs' words. -/
+theorem E_eq_of_lwk {x y : E} (h : ∀ c : Fin 3, lwk c.val x = lwk c.val y) : x = y := by
+  have hl : ∀ c : Fin 3, x.limb c = y.limb c := fun c => by
+    have := h c
+    rw [lwk_eq c.isLt, lwk_eq c.isLt] at this
+    rw [← K.ofBitVec_toBitVec (x.limb c), ← K.ofBitVec_toBitVec (y.limb c)]
+    exact congrArg K.ofBitVec this
+  obtain ⟨a0, a1, a2⟩ := x
+  obtain ⟨b0, b1, b2⟩ := y
+  rw [show a0 = b0 from hl 0, show a1 = b1 from hl 1, show a2 = b2 from hl 2]
+
+/-- **A `Sum4`'s reduced limb `c`**: the reduction of qwords `0 ^ 2` and `1 ^ 3` of register `c`. -/
+theorem sum4_limb (r : Fin 3 → BitVec 256) (c : Fin 3) :
+    lwk c.val (Sum4.reduce ⟨r⟩) =
+      red (lane64 (r c) 0 ^^^ lane64 (r c) 2) (lane64 (r c) 1 ^^^ lane64 (r c) 3) := by
+  have hp : ∀ x : BitVec 256, ∀ j : Nat, j < 2 →
+      ((x.lane 128 0 ^^^ x.lane 128 1).lane 64 j) = x.lane 64 j ^^^ x.lane 64 (2 + j) := fun x j hj => by
+    rw [ProverAsm.Lanes.lane_xor, show (128 : Nat) = 64 * 2 from rfl, lane_lane _ _ _ _ _ hj,
+      lane_lane _ _ _ _ _ hj, Nat.mul_zero, Nat.zero_add, Nat.mul_one]
+  rw [lwk_eq c.isLt]
+  show ((F192Unreduced.reduce fun k => (r k).lane 128 0 ^^^ (r k).lane 128 1).limb c).lane.toBitVec = _
+  unfold F192Unreduced.reduce
+  have e : ∀ k : Fin 3, ((toK ((r k).lane 128 0 ^^^ (r k).lane 128 1)).lane.toBitVec) =
+      red (lane64 (r k) 0 ^^^ lane64 (r k) 2) (lane64 (r k) 1 ^^^ lane64 (r k) 3) := fun k => by
+    show ProverAsm.Field.reduce _ = _
+    rw [ProverAsm.FieldE.reduce_eq_lanes, hp _ 0 (by decide), hp _ 1 (by decide),
+      ProverAsm.Field.reduceHalves_eq]
+    rfl
+  match c with
+  | 0 => exact e 0
+  | 1 => exact e 1
+  | 2 => exact e 2
+
+/-- **Twelve words in memory hold a `Sum4` reducing to `x`** when each coefficient's qwords reduce to
+`x`'s limb. -/
+theorem sum4_of_words {d : DataMem} {a : BitVec 64} {w : Fin 3 → Fin 4 → BitVec 64} (h : WordsAt d a w)
+    {x : E} (hx : ∀ c : Fin 3, red (w c 0 ^^^ w c 2) (w c 1 ^^^ w c 3) = lwk c.val x) :
+    ∃ bs, bs.length = 96 ∧ BytesAt d a bs ∧ lanes.sum4 bs x := by
+  let r : Fin 3 → BitVec 256 := fun k => BitVec.ofLanes .W256 .W64 (fun i => w k ⟨i.val, i.isLt⟩) (by decide)
+  have hr : ∀ k (j : Fin 4), lane64 (r k) j.val = w k j := fun k j =>
+    lane64_ofLanes .W256 _ (by decide) (j := j.val) j.isLt
+  refine ⟨regBytes r, regBytes_length r, fun q hq => ?_, ⟨⟨r⟩, rfl, E_eq_of_lwk fun c => ?_⟩⟩
+  · rw [regBytes_length] at hq
+    have e := idx96 hq
+    rw [← Option.some_inj, ← List.getElem?_eq_getElem, e, regBytes_get r _ _ (Nat.mod_lt _ (by decide)), hr,
+      ← h _ _ _ (Nat.mod_lt _ (by decide)), ← e]
+  · rw [sum4_limb, ← hx c, ← hr c 0, ← hr c 1, ← hr c 2, ← hr c 3]
+    rfl
+
+/-- **A `Sum4` in memory reducing to `x` is twelve words** whose qwords reduce to `x`'s limbs. -/
+theorem words_of_sum4 {d : DataMem} {a : BitVec 64} {x : E}
+    (h : ∃ bs, bs.length = 96 ∧ BytesAt d a bs ∧ lanes.sum4 bs x) :
+    ∃ w : Fin 3 → Fin 4 → BitVec 64, WordsAt d a w ∧
+      ∀ c : Fin 3, red (w c 0 ^^^ w c 2) (w c 1 ^^^ w c 3) = lwk c.val x := by
+  obtain ⟨bs, -, hb, s, rfl, hs⟩ := h
+  refine ⟨fun k j => lane64 (s.regs k) j.val, fun k j t ht => ?_, fun c => ?_⟩
+  · have hq : 32 * k.val + 8 * j.val + t < (regBytes s.regs).length := by
+      rw [regBytes_length]; omega
+    rw [hb _ hq, ← Option.some_inj.mpr rfl, ← List.getElem?_eq_getElem, regBytes_get _ _ _ ht]
+  · rw [← hs, sum4_limb]
+    rfl
+
+/-- **An `F192x4` in memory, byte by byte**: lane `i`'s limb `m` at `32 m + 8 i`. -/
+theorem x4At_byte {d : DataMem} {a : BitVec 64} {v : Fin 4 → E} (h : X4At lanes d a v) {m i t : Nat}
+    (hm : m < 3) (hi : i < 4) (ht : t < 8) :
+    d.get? (a + BitVec.ofNat 64 (32 * m + 8 * i + t)) = some (byteOf (lwk m (v ⟨i, hi⟩)) t) := by
+  obtain ⟨w, hwd, hl⟩ := words_of_x4At h
+  rw [hwd ⟨m, hm⟩ ⟨i, hi⟩ t ht, ← hl, lwk_eq hm]
+  congr 2
+  rcases (show m = 0 ∨ m = 1 ∨ m = 2 by omega) with rfl | rfl | rfl <;> rfl
 
 end
 
