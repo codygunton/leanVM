@@ -152,7 +152,10 @@ stack `S - (walkFrame + 8)`; the inlined `g_log_below` copies' `GLog.Spec` take 
 `T` with `T + findFrame = S`, and `cacheInsert`), `OpenHandlers` (one `HintOk`/`OpOk` field per
 handler not proved yet), `handlersOk`, and `walk_seg_spec`, `walk_spec` with the callees and what
 is open. `Print` is closed by `Print.hintOk_print`: the plan has no print hint
-(`HintPre.noPrint`).
+(`HintPre.noPrint`). `Jump` writes `fp` (`124`), so its lift is `op_post_fp` (the frame's kept
+bytes but `fp`'s; an error exit's run takes `fp` from the frame), and its bound `g_log_below(d,
+prog.len())` needs the program's length at most `MAX_INDEX` and its word apart from the g-power
+table: `Jump.PlanLenLaw`, a law of the shared objects that `handlersOk` and `walk_seg_spec` take.
 
 ## The other 20 handlers
 

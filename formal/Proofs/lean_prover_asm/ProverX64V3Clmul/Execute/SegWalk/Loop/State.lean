@@ -97,6 +97,10 @@ structure LoopKit where
   opAt_set : ∀ d q o (k : E), OpAt d q (.set o k) →
     WordAt d (q + 4#64) 4 o ∧ WordAt d (q + 8#64) 8 k.c0.lane.toNat ∧
       WordAt d (q + 16#64) 8 k.c1.lane.toNat ∧ WordAt d (q + 24#64) 8 k.c2.lane.toNat
+  /-- `Jump`'s fields: `oc` the `u32` at `4`, `od` and `of` the low and high `u32`s of the word
+  at `8`. -/
+  opAt_jump : ∀ d q oc od of, OpAt d q (.jump oc od of) →
+    WordAt d (q + 4#64) 4 oc ∧ WordAt d (q + 8#64) 4 od ∧ WordAt d (q + 12#64) 4 of
 
 /-! ## The call -/
 
