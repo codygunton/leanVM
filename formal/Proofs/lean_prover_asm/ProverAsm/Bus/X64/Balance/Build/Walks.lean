@@ -1,12 +1,12 @@
 module
 
 public import ProverAsm.Bus.X64.Balance.Build.Cuts
-public import ProverAsm.Bus.X64.Balance.LeafChk
+public import ProverAsm.Bus.X64.Balance.Build.LevChk
 public import ProverAsm.Bus.X64.Balance.Samples
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Balance.Build.Cuts
-public meta import ProverAsm.Bus.X64.Balance.LeafChk
+public meta import ProverAsm.Bus.X64.Balance.Build.LevChk
 public meta import ProverAsm.Bus.X64.Balance.Samples
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.LeafProveBalance
 
@@ -16,7 +16,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Bus.LeafProveBalance
 The walk from each cut of this part to the cuts it reaches (`cutsC`), and what their leaves are (`walkB`): an edge,
 a panic, or a call returning to a cut (`malloc`, `memcpy`, `push_terms`, `grow_one`, `__rust_alloc`). `push_terms`
 writes the terms' `Vec` at `1392(%rsp)` and the constant at `2080(%rsp)`, `grow_one` the blocks' `Vec` at
-`648(%rsp)` (`clim`).
+`648(%rsp)` (`clim`). The levels' walks (from 1195) are checked by `walkL`.
 -/
 
 namespace ProverAsm.Bus.X64.Balance
@@ -81,6 +81,15 @@ sym_walk w1432 := run code jumpTargets cutsC c1432.i c1432.S
 sym_walk w1476 := run code jumpTargets cutsC c1476.i c1476.S
 sym_walk w1508 := run code jumpTargets cutsC c1508.i c1508.S
 sym_walk w1550 := run code jumpTargets cutsC c1550.i c1550.S
+sym_walk w1215 := run code jumpTargets cutsC c1215.i c1215.S
+sym_walk w1240 := run code jumpTargets cutsC c1240.i c1240.S
+sym_walk w1280 := run code jumpTargets cutsC c1280.i c1280.S
+sym_walk w1356 := run code jumpTargets cutsC c1356.i c1356.S
+sym_walk w1389 := run code jumpTargets cutsC c1389.i c1389.S
+sym_walk w1431 := run code jumpTargets cutsC c1431.i c1431.S
+sym_walk w1475 := run code jumpTargets cutsC c1475.i c1475.S
+sym_walk w1507 := run code jumpTargets cutsC c1507.i c1507.S
+sym_walk w1549 := run code jumpTargets cutsC c1549.i c1549.S
 
 theorem wB_ok : (run code jumpTargets cutsC cB.i cB.S).all (walkB cB
     [.callTo { B := c779, p := 7, res := [(.rax, 31)] }]) = true := by
@@ -312,144 +321,180 @@ theorem w1159_2_ok : (run code jumpTargets cutsC (c1159 2).i (c1159 2).S).all (w
     .edge c1195 7]) = true := by
   rw [w1159_2]; decide +kernel
 
-theorem w1195_ok : (run code jumpTargets cutsC c1195.i c1195.S).all (walkB c1195
+theorem w1195_ok : (run code jumpTargets cutsC c1195.i c1195.S).all (walkL c1195 none
     [.stop,
     .stop,
     .stop,
-    .edge c1584 7,
-    .callTo { B := c1550, p := 7, res := [(.rax, 31)] },
+    .scan,
+    .go 17,
     .stop,
-    .callTo { B := c1508, p := 7, res := [(.rax, 31)] },
-    .callTo { B := c1476, p := 7, res := [(.rax, 31)] },
+    .go 15,
+    .go 13,
     .stop,
-    .callTo { B := c1432, p := 7, res := [(.rax, 31)] },
+    .go 11,
     .stop,
-    .callTo { B := c1390, p := 7, res := [(.rax, 31)] },
-    .callTo { B := c1357, p := 7, res := [(.rax, 31)] },
+    .go 9,
+    .go 7,
     .stop,
-    .callTo { B := c1281, p := 7, res := [(.rax, 31)] },
+    .go 5,
     .stop,
-    .callTo { B := c1241, p := 7, res := [(.rax, 31)] },
-    .callTo { B := c1216, p := 7, res := [(.rax, 31)] },
+    .go 3,
+    .go 1,
     .stop]) = true := by
   rw [w1195]; decide +kernel
 
-theorem w1216_ok : (run code jumpTargets cutsC c1216.i c1216.S).all (walkB c1216
+theorem w1216_ok : (run code jumpTargets cutsC c1216.i c1216.S).all (walkL c1216 none
     [.stop,
     .stop,
     .stop,
-    .edge c1584 7,
-    .callTo { B := c1550, p := 7, res := [(.rax, 31)] },
+    .scan,
+    .go 17,
     .stop,
-    .callTo { B := c1508, p := 7, res := [(.rax, 31)] },
-    .callTo { B := c1476, p := 7, res := [(.rax, 31)] },
+    .go 15,
+    .go 13,
     .stop,
-    .callTo { B := c1432, p := 7, res := [(.rax, 31)] },
+    .go 11,
     .stop,
-    .callTo { B := c1390, p := 7, res := [(.rax, 31)] },
-    .callTo { B := c1357, p := 7, res := [(.rax, 31)] },
+    .go 9,
+    .go 7,
     .stop,
-    .callTo { B := c1281, p := 7, res := [(.rax, 31)] },
+    .go 5,
     .stop,
-    .callTo { B := c1241, p := 7, res := [(.rax, 31)] },
+    .go 3,
     .stop]) = true := by
   rw [w1216]; decide +kernel
 
-theorem w1241_ok : (run code jumpTargets cutsC c1241.i c1241.S).all (walkB c1241
+theorem w1241_ok : (run code jumpTargets cutsC c1241.i c1241.S).all (walkL c1241 none
     [.stop,
     .stop,
-    .edge c1584 7,
-    .callTo { B := c1550, p := 7, res := [(.rax, 31)] },
+    .scan,
+    .go 17,
     .stop,
-    .callTo { B := c1508, p := 7, res := [(.rax, 31)] },
-    .callTo { B := c1476, p := 7, res := [(.rax, 31)] },
+    .go 15,
+    .go 13,
     .stop,
-    .callTo { B := c1432, p := 7, res := [(.rax, 31)] },
+    .go 11,
     .stop,
-    .callTo { B := c1390, p := 7, res := [(.rax, 31)] },
-    .callTo { B := c1357, p := 7, res := [(.rax, 31)] },
+    .go 9,
+    .go 7,
     .stop,
-    .callTo { B := c1281, p := 7, res := [(.rax, 31)] },
+    .go 5,
     .stop,
     .stop]) = true := by
   rw [w1241]; decide +kernel
 
-theorem w1281_ok : (run code jumpTargets cutsC c1281.i c1281.S).all (walkB c1281
+theorem w1281_ok : (run code jumpTargets cutsC c1281.i c1281.S).all (walkL c1281 none
     [.stop,
     .stop,
-    .edge c1584 7,
-    .callTo { B := c1550, p := 7, res := [(.rax, 31)] },
+    .scan,
+    .go 17,
     .stop,
-    .callTo { B := c1508, p := 7, res := [(.rax, 31)] },
-    .callTo { B := c1476, p := 7, res := [(.rax, 31)] },
+    .go 15,
+    .go 13,
     .stop,
-    .callTo { B := c1432, p := 7, res := [(.rax, 31)] },
+    .go 11,
     .stop,
-    .callTo { B := c1390, p := 7, res := [(.rax, 31)] },
-    .callTo { B := c1357, p := 7, res := [(.rax, 31)] },
+    .go 9,
+    .go 7,
     .stop,
     .stop]) = true := by
   rw [w1281]; decide +kernel
 
-theorem w1357_ok : (run code jumpTargets cutsC c1357.i c1357.S).all (walkB c1357
+theorem w1357_ok : (run code jumpTargets cutsC c1357.i c1357.S).all (walkL c1357 none
     [.stop,
     .stop,
     .stop,
-    .edge c1584 7,
-    .callTo { B := c1550, p := 7, res := [(.rax, 31)] },
+    .scan,
+    .go 17,
     .stop,
-    .callTo { B := c1508, p := 7, res := [(.rax, 31)] },
-    .callTo { B := c1476, p := 7, res := [(.rax, 31)] },
+    .go 15,
+    .go 13,
     .stop,
-    .callTo { B := c1432, p := 7, res := [(.rax, 31)] },
+    .go 11,
     .stop,
-    .callTo { B := c1390, p := 7, res := [(.rax, 31)] }]) = true := by
+    .go 9]) = true := by
   rw [w1357]; decide +kernel
 
-theorem w1390_ok : (run code jumpTargets cutsC c1390.i c1390.S).all (walkB c1390
+theorem w1390_ok : (run code jumpTargets cutsC c1390.i c1390.S).all (walkL c1390 none
     [.stop,
     .stop,
-    .edge c1584 7,
-    .callTo { B := c1550, p := 7, res := [(.rax, 31)] },
+    .scan,
+    .go 17,
     .stop,
-    .callTo { B := c1508, p := 7, res := [(.rax, 31)] },
-    .callTo { B := c1476, p := 7, res := [(.rax, 31)] },
+    .go 15,
+    .go 13,
     .stop,
-    .callTo { B := c1432, p := 7, res := [(.rax, 31)] },
+    .go 11,
     .stop]) = true := by
   rw [w1390]; decide +kernel
 
-theorem w1432_ok : (run code jumpTargets cutsC c1432.i c1432.S).all (walkB c1432
+theorem w1432_ok : (run code jumpTargets cutsC c1432.i c1432.S).all (walkL c1432 none
     [.stop,
-    .edge c1584 7,
-    .callTo { B := c1550, p := 7, res := [(.rax, 31)] },
+    .scan,
+    .go 17,
     .stop,
-    .callTo { B := c1508, p := 7, res := [(.rax, 31)] },
-    .callTo { B := c1476, p := 7, res := [(.rax, 31)] },
+    .go 15,
+    .go 13,
     .stop,
     .stop]) = true := by
   rw [w1432]; decide +kernel
 
-theorem w1476_ok : (run code jumpTargets cutsC c1476.i c1476.S).all (walkB c1476
+theorem w1476_ok : (run code jumpTargets cutsC c1476.i c1476.S).all (walkL c1476 none
     [.stop,
-    .edge c1584 7,
-    .callTo { B := c1550, p := 7, res := [(.rax, 31)] },
+    .scan,
+    .go 17,
     .stop,
-    .callTo { B := c1508, p := 7, res := [(.rax, 31)] },
+    .go 15,
     .stop]) = true := by
   rw [w1476]; decide +kernel
 
-theorem w1508_ok : (run code jumpTargets cutsC c1508.i c1508.S).all (walkB c1508
-    [.edge c1584 7,
-    .callTo { B := c1550, p := 7, res := [(.rax, 31)] },
+theorem w1508_ok : (run code jumpTargets cutsC c1508.i c1508.S).all (walkL c1508 none
+    [.scan,
+    .go 17,
     .stop,
     .stop]) = true := by
   rw [w1508]; decide +kernel
 
-theorem w1550_ok : (run code jumpTargets cutsC c1550.i c1550.S).all (walkB c1550
-    [.edge c1584 7,
+theorem w1550_ok : (run code jumpTargets cutsC c1550.i c1550.S).all (walkL c1550 none
+    [.scan,
     .stop]) = true := by
   rw [w1550]; decide +kernel
+
+theorem w1215_ok : (run code jumpTargets cutsC c1215.i c1215.S).all (walkL c1215 (some 32)
+    [.alloc 2]) = true := by
+  rw [w1215]; decide +kernel
+
+theorem w1240_ok : (run code jumpTargets cutsC c1240.i c1240.S).all (walkL c1240 (some 32)
+    [.alloc 4]) = true := by
+  rw [w1240]; decide +kernel
+
+theorem w1280_ok : (run code jumpTargets cutsC c1280.i c1280.S).all (walkL c1280 (some 31)
+    [.alloc 6]) = true := by
+  rw [w1280]; decide +kernel
+
+theorem w1356_ok : (run code jumpTargets cutsC c1356.i c1356.S).all (walkL c1356 (some 32)
+    [.alloc 8]) = true := by
+  rw [w1356]; decide +kernel
+
+theorem w1389_ok : (run code jumpTargets cutsC c1389.i c1389.S).all (walkL c1389 (some 32)
+    [.alloc 10]) = true := by
+  rw [w1389]; decide +kernel
+
+theorem w1431_ok : (run code jumpTargets cutsC c1431.i c1431.S).all (walkL c1431 (some 32)
+    [.alloc 12]) = true := by
+  rw [w1431]; decide +kernel
+
+theorem w1475_ok : (run code jumpTargets cutsC c1475.i c1475.S).all (walkL c1475 (some 32)
+    [.alloc 14]) = true := by
+  rw [w1475]; decide +kernel
+
+theorem w1507_ok : (run code jumpTargets cutsC c1507.i c1507.S).all (walkL c1507 (some 32)
+    [.alloc 16]) = true := by
+  rw [w1507]; decide +kernel
+
+theorem w1549_ok : (run code jumpTargets cutsC c1549.i c1549.S).all (walkL c1549 (some 32)
+    [.alloc 18]) = true := by
+  rw [w1549]; decide +kernel
 
 end
 

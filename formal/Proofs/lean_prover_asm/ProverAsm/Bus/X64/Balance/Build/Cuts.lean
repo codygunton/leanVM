@@ -29,8 +29,8 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 /-- The frame's 16-aligned slots this part's aligned vector moves read or write (`o(%rsp)` at `o + 8`). -/
 def alignL : List (Sym × Nat) := alignF ++ [120, 1144, 1224, 2088].map fun o => alignFactAt 0 o 16
 
-/-- The cuts this part adds to `Balance.cuts`: the blocks' and the coordinates' loops' bodies, the levels' start. -/
-def extraC : List Nat := [781, 889, 1109, 1138, 1159, 1195]
+/-- The cuts this part adds to `Balance.cuts`: the blocks' and the coordinates' loops' bodies, the levels' start and their calls of `__rust_alloc`. -/
+def extraC : List Nat := [781, 889, 1109, 1138, 1159, 1195, 1215, 1240, 1280, 1356, 1389, 1431, 1475, 1507, 1549]
 
 /-- The cuts this part's walks stop at. -/
 def cutsC : List Nat := cuts ++ extraC
@@ -54,6 +54,7 @@ def c781 : Cut2 where
   labels := labsF
   ro := roF ++ [8]
   born := [7]
+  ret := 871
   bounds := alignL
   aliases := [(.label ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.51", 8, 0)]
 
@@ -65,6 +66,7 @@ def c871 : Cut2 where
   dirty := dirtyF
   labels := labsF
   ro := roF
+  ret := 880
   bounds := alignL
 
 def c880 : Cut2 where
@@ -75,6 +77,7 @@ def c880 : Cut2 where
   dirty := dirtyF
   labels := labsF
   ro := roF
+  ret := 888
   bounds := alignL
 
 def c888 : Cut2 where
@@ -151,6 +154,7 @@ def c1065 (s : Nat) : Cut2 where
   labels := labsF
   ro := roF ++ [7, 8]
   born := [7]
+  ret := 1094
   bounds := alignL
   aliases := [(mkAdd64 (.var (1163 + 4 * s)) (mkBin .mul .W64 (.var 31) (.lit 8)), 7, 0), (mkAdd64 (mkBin .mul .W64 (.var 31) (.lit 8)) (.var (1163 + 4 * s)), 7, 0)]
 
@@ -183,6 +187,7 @@ def c1109 (s : Nat) : Cut2 where
   labels := labsF
   ro := roF ++ [7]
   born := [7]
+  ret := 1119
   bounds := alignL
 
 def c1119 (s : Nat) : Cut2 where
@@ -204,6 +209,7 @@ def c1138 (s : Nat) : Cut2 where
   labels := labsF
   ro := roF ++ [7, 8]
   born := [7]
+  ret := 1157
   bounds := alignL
   aliases := [(mkAdd64 (.var (1163 + 4 * s)) (mkBin .mul .W64 (.var 31) (.lit 8)), 7, 0), (mkAdd64 (mkBin .mul .W64 (.var 31) (.lit 8)) (.var (1163 + 4 * s)), 7, 0), (.var 1004, 8, 0)]
 
@@ -237,7 +243,7 @@ def c1195 : Cut2 where
   dirty := dirtyF
   labels := labsF
   ro := roF
-  bounds := alignL
+  bounds := alignF
 
 def c1216 : Cut2 where
   i := 1216
@@ -247,7 +253,7 @@ def c1216 : Cut2 where
   dirty := dirtyF
   labels := labsF
   ro := roF
-  bounds := alignL
+  bounds := alignF
 
 def c1241 : Cut2 where
   i := 1241
@@ -257,7 +263,7 @@ def c1241 : Cut2 where
   dirty := dirtyF
   labels := labsF
   ro := roF
-  bounds := alignL
+  bounds := alignF
 
 def c1281 : Cut2 where
   i := 1281
@@ -267,7 +273,7 @@ def c1281 : Cut2 where
   dirty := dirtyF
   labels := labsF
   ro := roF
-  bounds := alignL
+  bounds := alignF
 
 def c1357 : Cut2 where
   i := 1357
@@ -277,7 +283,7 @@ def c1357 : Cut2 where
   dirty := dirtyF
   labels := labsF
   ro := roF
-  bounds := alignL
+  bounds := alignF
 
 def c1390 : Cut2 where
   i := 1390
@@ -287,7 +293,7 @@ def c1390 : Cut2 where
   dirty := dirtyF
   labels := labsF
   ro := roF
-  bounds := alignL
+  bounds := alignF
 
 def c1432 : Cut2 where
   i := 1432
@@ -297,7 +303,7 @@ def c1432 : Cut2 where
   dirty := dirtyF
   labels := labsF
   ro := roF
-  bounds := alignL
+  bounds := alignF
 
 def c1476 : Cut2 where
   i := 1476
@@ -307,7 +313,7 @@ def c1476 : Cut2 where
   dirty := dirtyF
   labels := labsF
   ro := roF
-  bounds := alignL
+  bounds := alignF
 
 def c1508 : Cut2 where
   i := 1508
@@ -317,7 +323,7 @@ def c1508 : Cut2 where
   dirty := dirtyF
   labels := labsF
   ro := roF
-  bounds := alignL
+  bounds := alignF
 
 def c1550 : Cut2 where
   i := 1550
@@ -327,7 +333,106 @@ def c1550 : Cut2 where
   dirty := dirtyF
   labels := labsF
   ro := roF
-  bounds := alignL
+  bounds := alignF
+
+def c1215 : Cut2 where
+  i := 1215
+  rs := rsF
+  regs := [(.rsp, .ptr 0 8), (.rbx, .var 31), (.rsi, .lit 8), (.rdi, .var 32), (.r12, .var 33), (.r13, .var 34), (.r14, .var 35), (.r15, .var 36)]
+  words := baseW ++ frameW [16, 56, 64, 208, 240, 592, 600, 648, 656, 664, 728, 872, 880, 888, 1096] ++ keepW ++ [⟨0, 1296, 8, .ptr 1 0⟩]
+  dirty := dirtyF
+  labels := labsF
+  ro := roF
+  ret := 1216
+  bounds := alignF
+
+def c1240 : Cut2 where
+  i := 1240
+  rs := rsF
+  regs := [(.rsp, .ptr 0 8), (.rbx, .var 31), (.rsi, .lit 8), (.rdi, .var 32), (.rbp, .var 33), (.r12, .var 34), (.r14, .var 35), (.r15, .var 36)]
+  words := baseW ++ frameW [16, 56, 64, 208, 240, 272, 280, 288, 592, 600, 648, 656, 664, 728, 872, 880, 888, 1096] ++ keepW ++ [⟨0, 1296, 8, .ptr 1 0⟩]
+  dirty := dirtyF
+  labels := labsF
+  ro := roF
+  ret := 1241
+  bounds := alignF
+
+def c1280 : Cut2 where
+  i := 1280
+  rs := rsF
+  regs := [(.rsp, .ptr 0 8), (.rsi, .lit 8), (.rdi, .var 31), (.rbp, .var 32), (.r12, .var 33), (.r14, .var 34), (.r15, .var 35)]
+  words := baseW ++ frameW [16, 56, 64, 208, 240, 272, 280, 288, 296, 304, 312, 592, 600, 648, 656, 664, 728, 872, 880, 888, 1096] ++ keepW ++ [⟨0, 1296, 8, .ptr 1 0⟩]
+  dirty := dirtyF
+  labels := labsF
+  ro := roF
+  ret := 1281
+  bounds := alignF
+
+def c1356 : Cut2 where
+  i := 1356
+  rs := rsF
+  regs := [(.rsp, .ptr 0 8), (.rbx, .var 31), (.rsi, .lit 8), (.rdi, .var 32), (.r12, .var 33), (.r13, .var 34), (.r14, .var 35), (.r15, .var 36)]
+  words := baseW ++ frameW [16, 56, 64, 208, 240, 592, 600, 648, 656, 664, 728, 872, 880, 888, 896, 904, 912, 920, 928, 936, 944, 952, 960, 1096] ++ keepW ++ [⟨0, 1296, 8, .ptr 1 0⟩]
+  dirty := dirtyF
+  labels := labsF
+  ro := roF
+  ret := 1357
+  bounds := alignF
+
+def c1389 : Cut2 where
+  i := 1389
+  rs := rsF
+  regs := [(.rsp, .ptr 0 8), (.rbx, .var 31), (.rsi, .lit 8), (.rdi, .var 32), (.rbp, .var 33), (.r12, .var 34), (.r14, .var 35), (.r15, .var 36)]
+  words := baseW ++ frameW [16, 56, 64, 208, 240, 272, 280, 288, 592, 600, 648, 656, 664, 728, 872, 880, 888, 896, 904, 912, 920, 928, 936, 944, 952, 960, 1096] ++ keepW ++ [⟨0, 1296, 8, .ptr 1 0⟩]
+  dirty := dirtyF
+  labels := labsF
+  ro := roF
+  ret := 1390
+  bounds := alignF
+
+def c1431 : Cut2 where
+  i := 1431
+  rs := rsF
+  regs := [(.rsp, .ptr 0 8), (.rbx, .var 31), (.rsi, .lit 8), (.rdi, .var 32), (.rbp, .var 33), (.r12, .var 34), (.r14, .var 35), (.r15, .var 36)]
+  words := baseW ++ frameW [16, 56, 64, 208, 240, 272, 280, 288, 296, 304, 312, 592, 600, 648, 656, 664, 728, 872, 880, 888, 896, 904, 912, 920, 928, 936, 944, 952, 960, 1096] ++ keepW ++ [⟨0, 1296, 8, .ptr 1 0⟩]
+  dirty := dirtyF
+  labels := labsF
+  ro := roF
+  ret := 1432
+  bounds := alignF
+
+def c1475 : Cut2 where
+  i := 1475
+  rs := rsF
+  regs := [(.rsp, .ptr 0 8), (.rbx, .var 31), (.rsi, .lit 8), (.rdi, .var 32), (.r13, .var 33), (.r14, .var 34), (.r15, .var 35)]
+  words := baseW ++ frameW [16, 56, 64, 208, 240, 592, 600, 648, 656, 664, 728, 736, 744, 752, 760, 768, 776, 784, 792, 800, 872, 880, 888, 896, 904, 912, 920, 928, 936, 944, 952, 960, 1096] ++ keepW ++ [⟨0, 1296, 8, .ptr 1 0⟩]
+  dirty := dirtyF
+  labels := labsF
+  ro := roF
+  ret := 1476
+  bounds := alignF
+
+def c1507 : Cut2 where
+  i := 1507
+  rs := rsF
+  regs := [(.rsp, .ptr 0 8), (.rbx, .var 31), (.rsi, .lit 8), (.rdi, .var 32), (.r12, .var 33), (.r14, .var 34)]
+  words := baseW ++ frameW [16, 56, 64, 208, 240, 272, 280, 288, 592, 600, 648, 656, 664, 728, 736, 744, 752, 760, 768, 776, 784, 792, 800, 872, 880, 888, 896, 904, 912, 920, 928, 936, 944, 952, 960, 1096] ++ keepW ++ [⟨0, 1296, 8, .ptr 1 0⟩]
+  dirty := dirtyF
+  labels := labsF
+  ro := roF
+  ret := 1508
+  bounds := alignF
+
+def c1549 : Cut2 where
+  i := 1549
+  rs := rsF
+  regs := [(.rsp, .ptr 0 8), (.rbx, .var 31), (.rsi, .lit 8), (.rdi, .var 32), (.r12, .var 33), (.r14, .var 34)]
+  words := baseW ++ frameW [16, 56, 208, 240, 272, 280, 288, 296, 304, 312, 592, 600, 648, 656, 664, 728, 736, 744, 752, 760, 768, 776, 784, 792, 800, 872, 880, 888, 896, 904, 912, 920, 928, 936, 944, 952, 960, 1096] ++ keepW ++ [⟨0, 1296, 8, .ptr 1 0⟩]
+  dirty := dirtyF
+  labels := labsF
+  ro := roF
+  ret := 1550
+  bounds := alignF
 
 end
 
