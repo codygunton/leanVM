@@ -44,16 +44,40 @@ block (`1207 + 10 t`), from part d on. -/
 def glKeep (j : Nat) : Bool :=
   j == 1205 || j == 1207 || j == 1215 || j == 1217 || j == 1225 || j == 1227
 
-/-- Tree `t`'s blocks part e holds: its values' and runs' (its state's, `stG`), and, its halved count
-(`1205 + 10 t`) not `0`, its groups' block (`1207 + 10 t`) of `1536` bytes a group, `cap` groups. -/
-def treeE (g : Nat → BitVec 64) (cap : Nat → Nat) (t : Nat) : List (BitVec 64 × Nat) :=
-  vblk 24 (stG g t 0) (stG g t 1) ++ vblk 16 (stG g t 3) (stG g t 4) ++
-    if g (1205 + 10 * t) = 0 then [] else [(g (1207 + 10 * t), 1536 * cap t)]
+/-- Tree `t`'s values' and runs' blocks (its state's, `stG`). -/
+def vrB (g : Nat → BitVec 64) (t : Nat) : List (BitVec 64 × Nat) :=
+  vblk 24 (stG g t 0) (stG g t 1) ++ vblk 16 (stG g t 3) (stG g t 4)
 
-/-- The blocks part e holds: the `SplitEq`'s tables' and the trees' (`treeE`). -/
+/-- Tree `t`'s groups' block from part d on: none when its halved count (`1205 + 10 t`) is `0`, else
+the block at `1207 + 10 t`, `1536` bytes a group, `n` groups. -/
+def grpE (g : Nat → BitVec 64) (n t : Nat) : List (BitVec 64 × Nat) :=
+  if g (1205 + 10 * t) = 0 then [] else [(g (1207 + 10 * t), 1536 * n)]
+
+/-- The `SplitEq`'s tables' blocks. -/
+def seB (g : Nat → BitVec 64) : List (BitVec 64 × Nat) :=
+  vblk 24 (g 1012) (g 1002) ++ vblk 24 (g 1009) (g 1010) ++ vblk 192 (g 1000 >>> 3) (g 1004)
+
+/-- Tree `t`'s blocks part e holds, its groups' of `cap t` groups. -/
+def treeE (g : Nat → BitVec 64) (cap : Nat → Nat) (t : Nat) : List (BitVec 64 × Nat) :=
+  vrB g t ++ grpE g (cap t) t
+
+/-- The blocks part e holds: the trees' (`treeE`) and the `SplitEq`'s tables'. -/
 def eBlocks (g : Nat → BitVec 64) (cap : Nat → Nat) : List (BitVec 64 × Nat) :=
-  vblk 24 (g 1012) (g 1002) ++ vblk 24 (g 1009) (g 1010) ++ vblk 192 (g 1000 >>> 3) (g 1004) ++
-    treeE g cap 0 ++ treeE g cap 1 ++ treeE g cap 2
+  treeE g cap 0 ++ treeE g cap 1 ++ treeE g cap 2 ++ seB g
+
+/-- `vrB` reads only ghosts `rlKeep` keeps. -/
+theorem vrB_carry {g g' : Nat → BitVec 64} {t : Nat} (ht : t < 3) (hg : ∀ j, rlKeep j = true → g' j = g j) :
+    vrB g' t = vrB g t := by
+  have e : ∀ i, i < 10 → stG g' t i = stG g t i := fun i hi => hg _ (by
+    simp only [rlKeep, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq]; omega)
+  unfold vrB
+  rw [e 0 (by omega), e 1 (by omega), e 3 (by omega), e 4 (by omega)]
+
+/-- `seB` reads only ghosts `rlKeep` keeps. -/
+theorem seB_carry {g g' : Nat → BitVec 64} (hg : ∀ j, rlKeep j = true → g' j = g j) : seB g' = seB g := by
+  unfold seB
+  rw [hg 1012 (by decide), hg 1002 (by decide), hg 1009 (by decide), hg 1010 (by decide),
+    hg 1000 (by decide), hg 1004 (by decide)]
 
 /-- **Part e's own facts**: it holds (`Owns`) the `SplitEq`'s tables and the trees' values, runs and
 groups (`eBlocks`), each tree's groups' block of some capacity `cap t` no less than its halved
@@ -65,21 +89,18 @@ def XE (T : Nat) (sc : Scratches) (bk : BitVec 64 × Nat → Prop) (σ : RtState
 theorem treeE_carry {g g' : Nat → BitVec 64} {cap : Nat → Nat} {t : Nat} (ht : t < 3)
     (hg : ∀ j, rlKeep j = true → g' j = g j) (hgl : ∀ j, glKeep j = true → g' j = g j) :
     treeE g' cap t = treeE g cap t := by
-  have e : ∀ i, i < 10 → stG g' t i = stG g t i := fun i hi => hg _ (by
-    simp only [rlKeep, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq]; omega)
   have e5 : g' (1205 + 10 * t) = g (1205 + 10 * t) := hgl _ (by
     simp only [glKeep, Bool.or_eq_true, beq_iff_eq]; omega)
   have e7 : g' (1207 + 10 * t) = g (1207 + 10 * t) := hgl _ (by
     simp only [glKeep, Bool.or_eq_true, beq_iff_eq]; omega)
-  unfold treeE
-  rw [e 0 (by omega), e 1 (by omega), e 3 (by omega), e 4 (by omega), e5, e7]
+  unfold treeE grpE
+  rw [vrB_carry ht hg, e5, e7]
 
 theorem eBlocks_carry {g g' : Nat → BitVec 64} {cap : Nat → Nat} (hg : ∀ j, rlKeep j = true → g' j = g j)
     (hgl : ∀ j, glKeep j = true → g' j = g j) : eBlocks g' cap = eBlocks g cap := by
   unfold eBlocks
   rw [treeE_carry (by decide) hg hgl, treeE_carry (by decide) hg hgl, treeE_carry (by decide) hg hgl,
-    hg 1012 (by decide), hg 1002 (by decide), hg 1009 (by decide), hg 1010 (by decide),
-    hg 1000 (by decide), hg 1004 (by decide)]
+    seB_carry hg]
 
 theorem caps_carry {g g' : Nat → BitVec 64} {cap : Nat → Nat} (hgl : ∀ j, glKeep j = true → g' j = g j)
     (h : ∀ t < 3, (g (1205 + 10 * t)).toNat ≤ cap t) : ∀ t < 3, (g' (1205 + 10 * t)).toNat ≤ cap t :=
