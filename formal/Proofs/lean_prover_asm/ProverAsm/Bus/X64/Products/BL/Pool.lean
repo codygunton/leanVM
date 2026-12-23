@@ -125,10 +125,54 @@ theorem foot_not_out (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff
   · have := hpk.parker hpre.2.2.2.1.2.1 h
     exact hx.elim this.1 this.2
 
+/-- **A dispatch's cut's last region** `B` (region `r`, its bytes `P`'s), new at the edge from `A`
+(`Fresh2`): data memory now (`hmap`), not wrapping (`hnw`), apart from `B`'s base regions (`A`'s,
+`hbase`), `IN_TASK`'s byte (`htk`) and the regions from 25 (`hmid`); no outer memory if not born
+(`hout`), outer memory or not data memory then if born (`hborn`). -/
+theorem last_fresh (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+    {P : BitVec 64 → Prop}
+    (hbase : ∀ x, (scratchRet m0 S x ∨ InRegions (a.regions m0) x ∨ (∃ l ∈ gots, InRange (gotAddr l) 8 x) ∨
+      (∃ c ∈ consts, InRange (addrOf c.1) c.2 x)) → ¬P x) (htk : ¬P (sc.tbs 0 + dtpoff))
+    {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A B : Cut2} (hAs : Std A) (hBs : Std B)
+    {Q : (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) H A (fun g d => Base m0 g d ∧ Q g d) g st)
+    (hgg : ∀ j, BaseG j → g' j = g j) (htask : (B.regions g')[24]? = some (g' taskG, 1))
+    (hgt : g' taskG = sc.tbs 0 + dtpoff) {r : Nat} (hlen : B.rs.length = r + 1) {b : BitVec 64}
+    {n : Nat} (hp : (B.regions g')[r]? = some (b, n)) (hn : 0 < n) {d : MachineData}
+    (hmap : Mapped d.dmem b n) (hnw : NoWrap b n) (hin : ∀ i < n, P (b + BitVec.ofNat 64 i))
+    (hmid : ∀ r2 b2 n2, 25 ≤ r2 → r2 < r → (B.regions g')[r2]? = some (b2, n2) → Apart b n b2 n2)
+    (hout : r ∉ B.born → ∀ i < n, ¬Out σ0 S m0 T sc a (b + BitVec.ofNat 64 i))
+    (hborn : r ∈ B.born → ∀ i < n, Out σ0 S m0 T sc a (b + BitVec.ofNat 64 i) ∨
+      m0.dmem.get? (b + BitVec.ofNat 64 i) = none) :
+    Fresh2 m0 d (Out σ0 S m0 T sc a) B g' r := by
+  intro r' hr' b' n' hb
+  obtain rfl : r = r' := by have := R.regions_lt hb; omega
+  rw [hp] at hb
+  obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
+  refine ⟨hmap, hnw, fun r2 b2 n2 hne hb2 _ => ?_, hout, hborn⟩
+  have hr2 : r2 < r := by have := R.regions_lt hb2; omega
+  rcases Nat.lt_or_ge r2 24 with h24 | h24
+  · have e : (A.envAt k g st.data).regions[r2]? = some (b2, n2) := (Std.region_eq hAs hBs hgg h24).symm.trans hb2
+    obtain ⟨p, hpm, hpe⟩ := Option.map_eq_some_iff.mp ((hBs.region g' h24).symm.trans hb2)
+    have hn2 : 0 < n2 := by
+      have e2 := congrArg Prod.snd hpe
+      simp only at e2
+      rw [← e2]
+      exact baseRs_pos p (List.mem_of_getElem? hpm)
+    exact LayoutTables.apart_of_sep (Q := P) hn hn2 hin fun i hi hx =>
+      hbase _ (Std.byte hpre hS hAs hA h24 e hi) hx
+  rcases Nat.lt_or_ge r2 25 with h25 | h25
+  · obtain rfl : r2 = 24 := by omega
+    rw [htask] at hb2
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb2)
+    refine LayoutTables.apart_of_sep (Q := P) hn Nat.one_pos hin fun i hi hx => ?_
+    obtain rfl : i = 0 := by omega
+    rw [hgt, BitVec.add_zero] at hx
+    exact htk hx
+  · exact hmid r2 b2 n2 h25 hr2 hb2
+
 /-- **A region of the pool's bytes at a dispatch's cut** `B` (region `r ≥ 25`, the last, not born),
-new at the edge from `A` (`Fresh2`): data memory now (`hmap`), not wrapping (`hnw`), apart from
-`B`'s base regions (`A`'s, `base_not_foot`), `IN_TASK`'s byte (`task_off`) and the regions from 25
-(`hmid`), no outer memory (`foot_not_out`). -/
+new at the edge from `A` (`last_fresh`: `base_not_foot`, `task_off`, `foot_not_out`). -/
 theorem foot_fresh (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
     (hpk : ParkerApart pool wp T m0.dmem)
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A B : Cut2} (hAs : Std A) (hBs : Std B)
@@ -139,33 +183,10 @@ theorem foot_fresh (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
     {n : Nat} (hp : (B.regions g')[r]? = some (b, n)) (hn : 0 < n) (hrb : r ∉ B.born) {d : MachineData}
     (hmap : Mapped d.dmem b n) (hnw : NoWrap b n) (hin : ∀ i < n, PoolArr pool wp T (b + BitVec.ofNat 64 i))
     (hmid : ∀ r2 b2 n2, 25 ≤ r2 → r2 < r → (B.regions g')[r2]? = some (b2, n2) → Apart b n b2 n2) :
-    Fresh2 m0 d (Out σ0 S m0 T sc a) B g' r := by
-  intro r' hr' b' n' hb
-  obtain rfl : r = r' := by have := R.regions_lt hb; omega
-  rw [hp] at hb
-  obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
-  refine ⟨hmap, hnw, fun r2 b2 n2 hne hb2 _ => ?_,
-    fun _ i hi => foot_not_out hpre (by omega) hpk (hin i hi), fun h => absurd h hrb⟩
-  have hr2 : r2 < r := by have := R.regions_lt hb2; omega
-  rcases Nat.lt_or_ge r2 24 with h24 | h24
-  · have e : (A.envAt k g st.data).regions[r2]? = some (b2, n2) := (Std.region_eq hAs hBs hgg h24).symm.trans hb2
-    obtain ⟨p, hpm, hpe⟩ := Option.map_eq_some_iff.mp ((hBs.region g' h24).symm.trans hb2)
-    have hn2 : 0 < n2 := by
-      have e2 := congrArg Prod.snd hpe
-      simp only at e2
-      rw [← e2]
-      exact baseRs_pos p (List.mem_of_getElem? hpm)
-    exact LayoutTables.apart_of_sep (Q := PoolArr pool wp T) hn hn2 hin fun i hi hx =>
-      base_not_foot hpre (Std.byte hpre hS hAs hA h24 e hi) hx
-  rcases Nat.lt_or_ge r2 25 with h25 | h25
-  · obtain rfl : r2 = 24 := by omega
-    rw [htask] at hb2
-    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb2)
-    refine LayoutTables.apart_of_sep (Q := PoolArr pool wp T) hn Nat.one_pos hin fun i hi hx => ?_
-    obtain rfl : i = 0 := by omega
-    rw [hgt, BitVec.add_zero] at hx
-    exact (task_off hpre).2.2.2.2.1 hx.foot
-  · exact hmid r2 b2 n2 h25 hr2 hb2
+    Fresh2 m0 d (Out σ0 S m0 T sc a) B g' r :=
+  last_fresh hpre hS (fun x hx => base_not_foot hpre hx) (fun hx => (task_off hpre).2.2.2.2.1 hx.foot) hAs hBs hA
+    hgg htask hgt hlen hp hn hmap hnw hin hmid (fun _ i hi => foot_not_out hpre (by omega) hpk (hin i hi))
+    fun h => absurd h hrb
 
 /-- **The pool's region at a dispatch's cut** `B` (region 25, `pool`, not born; 26 regions), new at
 the edge from `A` (`foot_fresh`). -/
