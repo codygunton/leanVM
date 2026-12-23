@@ -170,7 +170,7 @@ theorem us5_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
   obtain ⟨h130, ⟨a, ks, es⟩, i, cx, l, kup, r, d1, hU, g100, g101, g102, hK, hlen, g111, hSI, hk, hdf, hs0, hn, hu0,
     hw538, hcp8, hcp272, g138, g139, hmk, g137, g134, g140⟩ := hA.p
   have hcp272 := hcp272 rfl
-  obtain ⟨σ, bl, hWM, hk0, hpb, hbb, hap, hnwp, hnwb⟩ := psp_world hpre hS hU hk hdf hs0
+  obtain ⟨σ, bl, hWM, hk0, hpb, hbb, hap, hnwp, hnwb, -, -⟩ := psp_world hpre hS hU hk hdf hs0
   replace hlen : ks.length = 11 := hlen
   set mid := midOld i with hmid
   have hmb := midOld_bounds i
@@ -274,10 +274,7 @@ theorem us5_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
   · rcases hq with h | h | h
     · exact h
     · exact .inl h
-    · exact .inr (.inr (.inl ⟨_, own_blk _, by
-        show InRange a (Node.size (es.set i l)) q
-        rw [hsz12]
-        exact Clone.inRange_sub (o := 538) (n := 640) h (by omega) (by decide)⟩))
+    · exact .inr (.inr (.inl (.inl (Clone.inRange_sub (o := 538) (n := 640) h (by omega) (by decide)))))
   · rw [hg 103 (by decide)]; exact hL
   · intro j hj hj'
     rw [hg 103 (by decide)]

@@ -113,8 +113,6 @@ theorem split_blocks {p : Node} {i : Nat} (hel : p.edges.length = p.keys.length 
   exact List.perm_iff_count.mpr fun x => by
     simp only [List.count_cons, List.count_append, List.count_nil]; omega
 
-end
-
 section
 variable [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {m0 : MachineData} {tf : Option Node}
 
@@ -124,6 +122,8 @@ theorem worldM_perm {σ : RtState} {bl bl' : List (BitVec 64 × Nat)} {d : Machi
   obtain ⟨hrt, hdf, ⟨rest, h1, h2⟩, hnew, hpw⟩ := h
   exact ⟨hrt, hdf, ⟨rest, h1, h2.trans (hp.append_right rest)⟩, fun b hb => hnew b (hp.mem_iff.mpr hb),
     (hp.pairwise_iff fun h => apart_symm h).mp hpw⟩
+
+end
 
 end
 

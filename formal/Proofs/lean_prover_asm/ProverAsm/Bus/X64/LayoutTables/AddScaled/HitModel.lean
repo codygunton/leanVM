@@ -168,11 +168,13 @@ theorem halves_hole {E : List Node} {s j : Nat} {c : Node} (h : E[j]? = some c) 
   · exact .inr ⟨hj, by rw [List.getElem?_drop, Nat.add_sub_cancel' hj]; exact h⟩
 
 /-- **The key's leaf below a split parent's halves**: `insP`'s edges cut at `s + 1`, the half holding the
-key's leaf holds it at `pH` and its edge. -/
+key's leaf holds it at `pH` and its edge `j`, one of its edges. -/
 theorem insP_split_plug {p : Node} {i : Nat} (hi : i < p.edges.length) {l : Node} {kup : KV} {r : Node}
     {side : Bool} {pH : Path} {nd : Node} (h : (if side then l else r) = plug pH nd) (s : Nat)
     (aL aR : BitVec 64) (KL KR : List KV) :
     ∃ side' : Bool, ∃ j,
+      j < (if side' then Node.mk aL KL ((insP p i l kup r).edges.take (s + 1))
+        else Node.mk aR KR ((insP p i l kup r).edges.drop (s + 1))).edges.length ∧
       (if side' then Node.mk aL KL ((insP p i l kup r).edges.take (s + 1))
         else Node.mk aR KR ((insP p i l kup r).edges.drop (s + 1))) =
       plug (pH ++ [(if side' then Node.mk aL KL ((insP p i l kup r).edges.take (s + 1))
@@ -184,11 +186,11 @@ theorem insP_split_plug {p : Node} {i : Nat} (hi : i < p.edges.length) {l : Node
     · exact h1
   rw [h] at hE
   rcases halves_hole (s := s) hE with ⟨-, hL⟩ | ⟨-, hR⟩
-  · refine ⟨true, if side then i else i + 1, ?_⟩
+  · refine ⟨true, if side then i else i + 1, (List.getElem?_eq_some_iff.mp hL).1, ?_⟩
     simp only [ite_true]
     rw [plug_append]
     exact (Hole.plug ⟨(List.getElem?_eq_some_iff.mp hL).1, hL⟩).symm
-  · refine ⟨false, (if side then i else i + 1) - (s + 1), ?_⟩
+  · refine ⟨false, (if side then i else i + 1) - (s + 1), (List.getElem?_eq_some_iff.mp hR).1, ?_⟩
     simp only [Bool.false_eq_true, ite_false]
     rw [plug_append]
     exact (Hole.plug ⟨(List.getElem?_eq_some_iff.mp hR).1, hR⟩).symm

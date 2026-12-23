@@ -28,7 +28,8 @@ with its children from `J` on not relinked; the middle key and value, the new no
 `E`. -/
 abbrev CNew (J : Nat) (E : Node → Nat → Node → (Nat → BitVec 64) → Prop) : SpC := fun p i cx l _ _ g' d =>
   NodeAt d ((g' 103).toNat + 1) (parOf cx) (hL0 p i l) ∧ LinkAt d (g' 103).toNat none (hR0 (g' 130) p i l) J ∧
-    MidKey p i g' ∧ MidVal p i g' ∧ (g' 141).toNat = 10 - midOld i ∧ E p i l g'
+    MidKey p i g' ∧ MidVal p i g' ∧ (g' 141).toNat = 10 - midOld i ∧
+    (hR0 (g' 130) p i l).edges.length = 11 - midOld i ∧ E p i l g'
 
 /-- A node's first keys and edges: their blocks the node's. -/
 theorem blocks_take {a : BitVec 64} {ks : List KV} {es : List Node} {m n : Nat} (hes : es ≠ []) (hn : 1 ≤ n) :
@@ -114,7 +115,7 @@ theorem us7_step (hp : Placed code k) {Sr : Nat} (hcpy : MemcpySpec Sr) (hSr : S
   have hc : Std0 us7 = true := by decide +kernel
   obtain ⟨h130, ⟨a, ks, es⟩, i, cx, l, kup, r, d1, hU, g100, g101, g102, hK, hlen, g111, hSI, hk, hdf, hs0, hL, hRe,
     hu0, hw538, hbR, hmk, hmv, g141, g142⟩ := hA.p
-  obtain ⟨σ, bl, hWM, hk0, hpb, hbb, hap, hnwp, hnwb⟩ := psp_world hpre hS hU hk hdf hs0
+  obtain ⟨σ, bl, hWM, hk0, hpb, hbb, hap, hnwp, hnwb, -, -⟩ := psp_world hpre hS hU hk hdf hs0
   replace hlen : ks.length = 11 := hlen
   obtain ⟨hie, hel, -⟩ := up_head hU
   replace hel : es.length = 12 := by have : es.length = ks.length + 1 := hel; omega
@@ -202,11 +203,14 @@ theorem us7_step (hp : Placed code k) {Sr : Nat} (hcpy : MemcpySpec Sr) (hSr : S
       rw [inRange_iff hnw544] at h'
       omega
   refine ⟨h130, ⟨a, ks, es⟩, i, cx, l, kup, r, d1, hU, g100, g101, g102, hK, hlen, g111, hSI, hk.trans hk2, hdf2,
-    (hs0.trans hs2).mono fun q hq => ?_, hkeep hsubL hL, ?_, hmk, hmv, g141, trivial⟩
+    (hs0.trans hs2).mono fun q hq => ?_, hkeep hsubL hL, ?_, hmk, hmv, g141, ?_, trivial⟩
   · rcases hq with h | h | h
     · exact h
     · exact .inl h
     · exact .inr (.inl (Clone.inRange_sub (o := 544) (n := 640) h (by omega) (by decide)))
+  rotate_left
+  · show ((es.set i l).drop (mid + 1)).length = _
+    rw [List.length_drop, List.length_set]; omega
   -- the right part: its keys, length, no parent, its edges copied, its children in memory
   have hRl : (ks.drop (mid + 1)).length = 10 - mid := by rw [List.length_drop]; omega
   have hEl : ((es.set i l).drop (mid + 1)).length = 11 - mid := by rw [List.length_drop, List.length_set]; omega
