@@ -73,12 +73,12 @@ theorem into_la (hpre : Pre LexLe rt S L σ xs m0) (hS : 848 ≤ S) (hA : AtQ 16
     (hA0 : A.rs[0]? = some fr48) (hAd : A.dirty = [(0, 0, F')]) (hAp : Parts 840 xs m0 pre A g)
     (hm : Match (A.envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + la.i))
     (hok : edgeOk2 (σOf la Sy) A la 1 Sy (limOf A) = true) {σc : RtState} {cur : List T}
-    (hP : PLa rt S σ xs m0 σc pre cur (gOf (σOf la Sy) (A.envAt k g st.data)) st'.data) :
+    (hP : SsF.PLa LexLe keyUU rt S σ xs m0 σc pre cur (gOf (σOf la Sy) (A.envAt k g st.data)) st'.data) :
     AtQ 16 F' k S σ xs m0 (node 2) (fact rt S σ xs m0 2) (gOf (σOf la Sy) (A.envAt k g st.data)) st' := by
   set g' := gOf (σOf la Sy) (A.envAt k g st.data) with hg'
   have e17 : g' 17 = rspOf m0 - BitVec.ofNat 64 48 := (e17_of hok).trans (base_fr hA)
   have hP' := hP
-  obtain ⟨⟨hb, ⟨g20, -, h33⟩, -, -, -⟩, -, ⟨i, Lh, hi1, hil, -, -, g22, g29, g23, g24⟩, -⟩ := hP'
+  obtain ⟨⟨hb, ⟨g20, -, h33⟩, -, -, -, -⟩, ⟨i, Lh, hi1, hil, -, -, g22, g29, g23, g24⟩, -⟩ := hP'
   obtain ⟨hS0, hS1, hend, hsl⟩ := nums hpre
   have hpl : pre.length + cur.length = xs.length := by simpa using hb.2.2.2.1.length_eq
   have hh : hl cur = cur.length / 2 := rfl
@@ -120,12 +120,12 @@ theorem into_lb (hpre : Pre LexLe rt S L σ xs m0) (hS : 848 ≤ S) (hA : AtQ 16
     (hA0 : A.rs[0]? = some fr48) (hAd : A.dirty = [(0, 0, F')]) (hAp : Parts 840 xs m0 pre A g)
     (hm : Match (A.envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + lb.i))
     (hok : edgeOk2 (σOf lb Sy) A lb 1 Sy (limOf A) = true) {σc : RtState} {cur : List T}
-    (hP : PLb rt S σ xs m0 σc pre cur (gOf (σOf lb Sy) (A.envAt k g st.data)) st'.data) :
+    (hP : SsF.PLb LexLe keyUU rt S σ xs m0 σc pre cur (gOf (σOf lb Sy) (A.envAt k g st.data)) st'.data) :
     AtQ 16 F' k S σ xs m0 (node 3) (fact rt S σ xs m0 3) (gOf (σOf lb Sy) (A.envAt k g st.data)) st' := by
   set g' := gOf (σOf lb Sy) (A.envAt k g st.data) with hg'
   have e17 : g' 17 = rspOf m0 - BitVec.ofNat 64 48 := (e17_of hok).trans (base_fr hA)
   have hP' := hP
-  obtain ⟨⟨hb, ⟨-, -, h33⟩, -, -, -⟩, -, ⟨p, hp1, ⟨i, Lh, hi1, hil, -, hpi, -⟩, g25, g24⟩, -⟩ := hP'
+  obtain ⟨⟨hb, ⟨-, -, h33⟩, -, -, -, -⟩, ⟨p, hp1, ⟨i, Lh, hi1, hil, -, hpi, -⟩, g25, g24⟩, -⟩ := hP'
   obtain ⟨hS0, hS1, hend, hsl⟩ := nums hpre
   have hpl : pre.length + cur.length = xs.length := by simpa using hb.2.2.2.1.length_eq
   have hh : hl cur = cur.length / 2 := rfl
@@ -159,11 +159,11 @@ theorem into_lz (hpre : Pre LexLe rt S L σ xs m0) (hS : 848 ≤ S) (hA : AtQ 16
     (hA0 : A.rs[0]? = some fr48) (hAd : A.dirty = [(0, 0, F')]) (hAp : Parts 840 xs m0 pre A g)
     (hm : Match (A.envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + lz.i))
     (hok : edgeOk2 (σOf lz Sy) A lz 1 Sy (limOf A) = true) {σc : RtState} {cur : List T}
-    (hP : PLz rt S σ xs m0 σc pre cur (gOf (σOf lz Sy) (A.envAt k g st.data)) st'.data) :
+    (hP : SsF.PLz LexLe keyUU rt S σ xs m0 σc pre cur (gOf (σOf lz Sy) (A.envAt k g st.data)) st'.data) :
     AtQ 16 F' k S σ xs m0 (node 4) (fact rt S σ xs m0 4) (gOf (σOf lz Sy) (A.envAt k g st.data)) st' := by
   set g' := gOf (σOf lz Sy) (A.envAt k g st.data) with hg'
   have e17 : g' 17 = rspOf m0 - BitVec.ofNat 64 48 := (e17_of hok).trans (base_fr hA)
-  have g24 : g' 24 = sp m0 := hP.2.2.2.1
+  have g24 : g' 24 = sp m0 := hP.2.2.1
   obtain ⟨hS0, hS1, hend, hsl⟩ := nums hpre
   have hR0 := el_sp_nat hpre hS (j := 0) (by omega)
   rw [el_zero] at hR0
@@ -197,7 +197,7 @@ element or the right half's insertion; else the inner loop, the hole at `i`. -/
 theorem la_step (hp : Placed code k) (hpre : Pre LexLe rt S L σ xs m0) (hS : 848 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtQ 16 F' k S σ xs m0 la (fact rt S σ xs m0 2) g st) :
     Eventually (step1 Host.exe) (Next k S rt σ xs m0 2 g st.data) st := by
-  obtain ⟨σc, pre, cur, ⟨hb, ⟨g20, g21, h33⟩, h2, g31, g32⟩, hv, ⟨i, Lh, hi1, hil, hI, hsc, g22, g29, g23, g24⟩,
+  obtain ⟨σc, pre, cur, ⟨hb, ⟨g20, g21, h33⟩, h2, g31, g32, hv⟩, ⟨i, Lh, hi1, hil, hI, hsc, g22, g29, g23, g24⟩,
     ⟨p0, R, hR⟩⟩ := hA.p
   obtain ⟨hS0, hS1, hend, hsl⟩ := nums hpre
   have hpl : pre.length + cur.length = xs.length := by simpa using hb.2.2.2.1.length_eq
@@ -301,7 +301,7 @@ theorem la_step (hp : Placed code k) (hpre : Pre LexLe rt S L σ xs m0) (hS : 84
     refine .done _ (Next.to 5 (to_topc hpre hS hA rfl rfl hpA hm hpc okLaRp rfl rfl (fun r h1 h2 => by
         have : (node 5).rs.length = 1 := rfl; omega) rfl (parts_zero rfl _) (hap_zero rfl _)
         (fun q hq => by cases hq) ⟨σc, pre, cur, hb', ⟨(gk 20 (by decide)).trans g20, (gk 21 (by decide)).trans g21,
-          h33⟩, h2, hv', p0, R, Lh, hR.mv (gk 30 (by decide)) (gk 31 (by decide)) (gk 32 (by decide)) hR', hperm,
+          h33⟩, h2, hv', p0, R, Lh, RPres.mv hR (gk 30 (by decide)) (gk 31 (by decide)) (gk 32 (by decide)) hR', hperm,
           hsort, hsc'⟩) (μ_rank (by decide) _ _ _ _))
   · -- not below: the next element
     have v1 : decide (i + 1 = hl cur) = false := e1.symm.trans hc.1
@@ -326,9 +326,9 @@ theorem la_step (hp : Placed code k) (hpre : Pre LexLe rt S L σ xs m0) (hS : 84
       exact rs_el m0 i
     have hA' := into_la hpre hS hA rfl rfl hpA hm hpc okLaLa (σc := σc) (cur := cur)
       ⟨⟨hb', ⟨(gk 20 (by decide)).trans g20, (gk 21 (by decide)).trans g21, h33⟩, h2,
-        (gk 31 (by decide)).trans g31, (gk 32 (by decide)).trans g32⟩, hv',
+        (gk 31 (by decide)).trans g31, (gk 32 (by decide)).trans g32, hv'⟩,
         ⟨i + 1, Lh, by omega, by rw [hsrc]; omega, hIn v2, hsc', f22, f29, f23, f24⟩,
-        ⟨p0, R, hR.mv (gk 30 (by decide)) (gk 31 (by decide)) (gk 32 (by decide)) hR'⟩⟩
+        ⟨p0, R, RPres.mv hR (gk 30 (by decide)) (gk 31 (by decide)) (gk 32 (by decide)) hR'⟩⟩
     have h22' : (gOf (σOf la wLa.S0) E 22).toNat = i + 1 := by
       rw [f22, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
     have hg22 : (g 22).toNat = i := by rw [g22, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
@@ -355,12 +355,12 @@ theorem la_step (hp : Placed code k) (hpre : Pre LexLe rt S L σ xs m0) (hS : 84
       exact rs_el m0 (i - 1)
     have hA' := into_lb hpre hS hA rfl rfl hpA hm hpc okLaLb (σc := σc) (cur := cur)
       ⟨⟨hb', ⟨(gk 20 (by decide)).trans g20, (gk 21 (by decide)).trans g21, h33⟩, h2,
-        (gk 31 (by decide)).trans g31, (gk 32 (by decide)).trans g32⟩, hv',
+        (gk 31 (by decide)).trans g31, (gk 32 (by decide)).trans g32, hv'⟩,
         ⟨i, hi1, ⟨i, Lh, hi1, by rw [hsrc]; omega, hI, le_rfl, by rw [holeAt_self (by omega)]; exact hsc',
           (gk 22 (by decide)).trans g22, (gk 29 (by decide)).trans g29, f26, f27, fun r h1 h2 => by
             obtain rfl : r = i - 1 := by omega
             exact v2⟩, f25, f24⟩,
-        ⟨p0, R, hR.mv (gk 30 (by decide)) (gk 31 (by decide)) (gk 32 (by decide)) hR'⟩⟩
+        ⟨p0, R, RPres.mv hR (gk 30 (by decide)) (gk 31 (by decide)) (gk 32 (by decide)) hR'⟩⟩
     have h22' : (gOf (σOf lb wLa.S1) E 22).toNat = i := by
       rw [gk 22 (by decide), ev_var, show E.vars 22 = g 22 from rfl, g22, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
     have h25' : (gOf (σOf lb wLa.S1) E 25).toNat = 16 * i := by
@@ -405,7 +405,7 @@ theorem left_next (hpre : Pre LexLe rt S L σ xs m0) (hS : 848 ≤ S) (hA : AtQ 
     rw [el_zero, List.take_of_length_le (by rw [hI'.1]; omega)] at hsc'
     have gk := fun j (hj : (j, Sym.var j) ∈ idG [20, 21, 30, 31, 32]) => gOf_of hg hj E
     exact .done _ (Next.to 5 (into_rp hpre hS hA hA0 hAd hAp hm hpc hok ⟨hb', ⟨(gk 20 (by decide)).trans g20,
-      (gk 21 (by decide)).trans g21, h33⟩, h2, hv', p0, R, L', hR.mv (gk 30 (by decide)) (gk 31 (by decide))
+      (gk 21 (by decide)).trans g21, h33⟩, h2, hv', p0, R, L', RPres.mv hR (gk 30 (by decide)) (gk 31 (by decide))
       (gk 32 (by decide)) hR', hperm, hsort, hsc'⟩) (μ_rank (by rw [hn]; decide) _ _ _ _))
   · have gk := fun j (hj : (j, Sym.var j) ∈ gLaN) => gOf_of hg hj E
     have f22 : gOf (σOf la Sy) E 22 = BitVec.ofNat 64 (i + 1) :=
@@ -426,9 +426,9 @@ theorem left_next (hpre : Pre LexLe rt S L σ xs m0) (hS : 848 ≤ S) (hA : AtQ 
       exact rs_el m0 i
     have hA' := into_la hpre hS hA hA0 hAd hAp hm hpc hok (σc := σc) (cur := cur)
       ⟨⟨hb', ⟨(gk 20 (by decide)).trans g20, (gk 21 (by decide)).trans g21, h33⟩, h2,
-        (gk 31 (by decide)).trans g31, (gk 32 (by decide)).trans g32⟩, hv',
+        (gk 31 (by decide)).trans g31, (gk 32 (by decide)).trans g32, hv'⟩,
         ⟨i + 1, L', by omega, by rw [hsrc]; omega, hI', hsc', f22, f29, f23, f24⟩,
-        ⟨p0, R, hR.mv (gk 30 (by decide)) (gk 31 (by decide)) (gk 32 (by decide)) hR'⟩⟩
+        ⟨p0, R, RPres.mv hR (gk 30 (by decide)) (gk 31 (by decide)) (gk 32 (by decide)) hR'⟩⟩
     have h22' : (gOf (σOf la Sy) E 22).toNat = i + 1 := by
       rw [f22, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
     exact .done _ (Next.to 2 hA' (μ_inner (n := n) (n' := 2) (by rw [hn]; rfl) (by
@@ -441,7 +441,7 @@ theorem left_next (hpre : Pre LexLe rt S L σ xs m0) (hS : 848 ≤ S) (hA : AtQ 
 theorem lz_step (hp : Placed code k) (hpre : Pre LexLe rt S L σ xs m0) (hS : 848 ≤ S)
     (hA : AtQ 16 F' k S σ xs m0 lz (fact rt S σ xs m0 4) g st) :
     Eventually (step1 Host.exe) (Next k S rt σ xs m0 4 g st.data) st := by
-  obtain ⟨σc, pre, cur, ⟨hb, ⟨g20, g21, h33⟩, h2, g31, g32⟩, hv,
+  obtain ⟨σc, pre, cur, ⟨hb, ⟨g20, g21, h33⟩, h2, g31, g32, hv⟩,
     ⟨i, Lh, hi1, hil, hI, -, hsc, g22, g29, g26, g27, hlt⟩, g24, ⟨p0, R, hR⟩⟩ := hA.p
   obtain ⟨hS0, hS1, hend, hsl⟩ := nums hpre
   have hpl : pre.length + cur.length = xs.length := by simpa using hb.2.2.2.1.length_eq
@@ -536,7 +536,7 @@ is below `[p - 2]` the hole at `p - 1`; else `tmp` into it, then the next elemen
 theorem lb_step (hp : Placed code k) (hpre : Pre LexLe rt S L σ xs m0) (hS : 848 ≤ S)
     (hA : AtQ 16 F' k S σ xs m0 lb (fact rt S σ xs m0 3) g st) :
     Eventually (step1 Host.exe) (Next k S rt σ xs m0 3 g st.data) st := by
-  obtain ⟨σc, pre, cur, ⟨hb, ⟨g20, g21, h33⟩, h2, g31, g32⟩, hv,
+  obtain ⟨σc, pre, cur, ⟨hb, ⟨g20, g21, h33⟩, h2, g31, g32, hv⟩,
     ⟨p, hp1, ⟨i, Lh, hi1, hil, hI, hpi, hsc, g22, g29, g26, g27, hlt⟩, g25, g24⟩, ⟨p0, R, hR⟩⟩ := hA.p
   obtain ⟨hS0, hS1, hend, hsl⟩ := nums hpre
   have hpl : pre.length + cur.length = xs.length := by simpa using hb.2.2.2.1.length_eq
@@ -696,10 +696,10 @@ theorem lb_step (hp : Placed code k) (hpre : Pre LexLe rt S L σ xs m0) (hS : 84
       exact sp_eq m0
     have hA' := into_lz hpre hS hA rfl rfl hpA hm hpc okLbLz (σc := σc) (cur := cur)
       ⟨⟨hb', ⟨(gk 20 (by decide)).trans g20, (gk 21 (by decide)).trans g21, h33⟩, h2,
-        (gk 31 (by decide)).trans g31, (gk 32 (by decide)).trans g32⟩, hv',
+        (gk 31 (by decide)).trans g31, (gk 32 (by decide)).trans g32, hv'⟩,
         ⟨i, Lh, hi1, by rw [hsrc]; omega, hI, Nat.zero_le _, hsc', (gk 22 (by decide)).trans g22,
           (gk 29 (by decide)).trans g29, (gk 26 (by decide)).trans g26, (gk 27 (by decide)).trans g27, hlt⟩, f24,
-        ⟨p0, R, hR.mv (gk 30 (by decide)) (gk 31 (by decide)) (gk 32 (by decide)) hR'⟩⟩
+        ⟨p0, R, RPres.mv hR (gk 30 (by decide)) (gk 31 (by decide)) (gk 32 (by decide)) hR'⟩⟩
     have h22' : (gOf (σOf lz wLb.S0) E 22).toNat = i := by rw [gk 22 (by decide), ev_var]; exact hg22
     exact .done _ (Next.to 4 hA' (μ_inner (n := 3) (n' := 4) rfl (by
       show (64 - min 64 (gOf (σOf lz wLb.S0) E 22).toNat) * 2048 <
@@ -726,14 +726,14 @@ theorem lb_step (hp : Placed code k) (hpre : Pre LexLe rt S L σ xs m0) (hS : 84
       exact rs_el m0 (p - 1 - 1)
     have hA' := into_lb hpre hS hA rfl rfl hpA hm hpc okLbLb (σc := σc) (cur := cur)
       ⟨⟨hb', ⟨(gk 20 (by decide)).trans g20, (gk 21 (by decide)).trans g21, h33⟩, h2,
-        (gk 31 (by decide)).trans g31, (gk 32 (by decide)).trans g32⟩, hv',
+        (gk 31 (by decide)).trans g31, (gk 32 (by decide)).trans g32, hv'⟩,
         ⟨p - 1, by omega, ⟨i, Lh, hi1, by rw [hsrc]; omega, hI, by omega, hsc', (gk 22 (by decide)).trans g22,
           (gk 29 (by decide)).trans g29, (gk 26 (by decide)).trans g26, (gk 27 (by decide)).trans g27,
           fun r h1 h2 => by
             by_cases hr : r = p - 2
             · subst hr; exact v2
             · exact hlt r (by omega) h2⟩, f25, f24⟩,
-        ⟨p0, R, hR.mv (gk 30 (by decide)) (gk 31 (by decide)) (gk 32 (by decide)) hR'⟩⟩
+        ⟨p0, R, RPres.mv hR (gk 30 (by decide)) (gk 31 (by decide)) (gk 32 (by decide)) hR'⟩⟩
     have h22' : (gOf (σOf lb wLb.S1) E 22).toNat = i := by rw [gk 22 (by decide), ev_var]; exact hg22
     have h25' : (gOf (σOf lb wLb.S1) E 25).toNat = 16 * (p - 1) := by
       rw [f25, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
@@ -823,9 +823,9 @@ theorem lp_step (hp : Placed code k) (hpre : Pre LexLe rt S L σ xs m0) (hS : 84
     exact rs_el m0 (p0 - 1)
   have hA' := into_la hpre hS hA rfl rfl hpA hm hpc okLpLa (σc := σc) (cur := cur)
     ⟨⟨hb', ⟨(gk 20 (by decide)).trans g20, (gk 21 (by decide)).trans g21, h33⟩, h2,
-      (gk 31 (by decide)).trans g31, (gk 32 (by decide)).trans g32⟩, hv',
+      (gk 31 (by decide)).trans g31, (gk 32 (by decide)).trans g32, hv'⟩,
       ⟨p0, Lh, h1p, by rw [hsrc]; omega, hI, by rw [el_zero]; exact hsL', f22, f29, f23, f24⟩,
-      ⟨p0, R, hR.mv (gk 30 (by decide)) (gk 31 (by decide)) (gk 32 (by decide)) hR'⟩⟩
+      ⟨p0, R, RPres.mv hR (gk 30 (by decide)) (gk 31 (by decide)) (gk 32 (by decide)) hR'⟩⟩
   exact .done _ (Next.to 2 hA' (μ_rank (by decide) _ _ _ _))
 
 end
