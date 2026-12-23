@@ -22,14 +22,6 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- `a - b` of words. -/
-theorem ofNat_sub_le {a b : Nat} (hb : b ≤ a) (ha : a < 2 ^ 64) :
-    BitVec.ofNat 64 a - BitVec.ofNat 64 b = BitVec.ofNat 64 (a - b) := by
-  apply BitVec.eq_of_toNat_eq
-  rw [BitVec.toNat_sub, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha,
-    Nat.mod_eq_of_lt (show b < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show a - b < 2 ^ 64 by omega)]
-  omega
-
 /-- One pair at `a`. -/
 theorem run_one {d : DataMem} {a : BitVec 64} {x : T} (hx : PairAt d a x) : ElemsAt PairAt 16 d a [x] :=
   run_snoc (M := []) (fun i hi => absurd hi (by simp)) (by simpa [el] using hx)

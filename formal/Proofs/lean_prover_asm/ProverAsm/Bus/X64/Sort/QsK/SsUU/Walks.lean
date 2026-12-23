@@ -7,6 +7,7 @@ public import Bridge.ProverX64V3Clmul.Code.Std.UsizeUsizeLt6
 public import Elf.X64.Sym.WalkCmd
 public import ProverAsm.Bus.X64.Sort.SmallP.Mem
 public import ProverAsm.Bus.X64.Sort.QsK.SsSym
+public import ProverAsm.Bus.X64.Sort.InsUU.Facts
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Sort.QsK.SsUU.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Std.UsizeUsizeLt6
@@ -237,6 +238,46 @@ theorem wZero : writesWithin wLz.S0 [frW, (1, 0, 16)] ∧ writesWithin wRz.S0 [f
     writesWithin wRz.S1 [frW, (1, 0, 16)] := by decide +kernel
 
 theorem wS2w : writesWithin wS2.S0 [frW, (3, 0, 16), (4, 0, 16)] := by decide +kernel
+
+/-! ## The merge: the ghosts its edges set, the elements its leaves store -/
+
+/-- The code's compare of the pairs at regions `a` and `b`: `1` when `a`'s is below `b`'s, as a byte. -/
+abbrev lessL (a b : Nat) : Sym := InsUU.lessF (.load a 0 8) (.load a 8 8) (.load b 0 8) (.load b 8 8)
+
+/-- `16` for a compare's `1`: a run's step. -/
+abbrev adv (x : Sym) : Sym := .bin .shl .W32 (.un (.zext .W8) .W32 x) (.lit 4)
+
+/-- Into the merge's end: the fronts (35 right, 36 left) and the backs (38 right, 39 left) stepped by the compares,
+the output's front one on. -/
+abbrev gOdM : List (Nat × Sym) := idG [20, 21] ++ [(35, .bin .add .W64 (adv (lessL 2 1)) (.var 35)),
+  (36, .bin .add .W64 (adv (.bin .merge .W8 (lessL 2 1) (.bin .xor .W8 (lessL 2 1) (.lit 1)))) (.var 36)),
+  (37, addC 16 (.var 37)), (38, addC m16 (.bin .add .W64 (adv (lessL 4 3)) (.var 38))),
+  (39, .bin .sub .W64 (.var 39) (adv (lessL 4 3)))]
+
+/-- Into the merge's loop: also the output's back one back, a step less. -/
+abbrev gMgM : List (Nat × Sym) := gOdM ++ [(40, addC m16 (.var 40)), (41, .bin .sub .W64 (.var 41) (.lit 1))]
+
+theorem gMg : gsOk (σOf mg wMg.S0) gMgM ∧ gsOk (σOf mg wMg.S1) gMgM ∧ gsOk (σOf mg wMg.S2) gMgM ∧
+    gsOk (σOf mg wMg.S3) gMgM ∧ gsOk (σOf od wMg.S0) gOdM ∧ gsOk (σOf od wMg.S1) gOdM ∧
+    gsOk (σOf od wMg.S2) gOdM ∧ gsOk (σOf od wMg.S3) gOdM := by decide +kernel
+
+/-- The fronts' pick (the right one's below the left, `S0`, `S1`) to the output's front (region 5), the backs' (the
+right one's below the left, `S0`, `S2`) to its back (region 6). -/
+theorem cMg : cpB wMg.S0 5 0 16 (ldw 2 0) ∧ cpB wMg.S0 6 0 16 (ldw 3 0) ∧ cpB wMg.S1 5 0 16 (ldw 2 0) ∧
+    cpB wMg.S1 6 0 16 (ldw 4 0) ∧ cpB wMg.S2 5 0 16 (ldw 1 0) ∧ cpB wMg.S2 6 0 16 (ldw 3 0) ∧
+    cpB wMg.S3 5 0 16 (ldw 1 0) ∧ cpB wMg.S3 6 0 16 (ldw 4 0) := by decide +kernel
+
+theorem wMgW : writesWithin wMg.S0 [frW, (5, 0, 16), (6, 0, 16)] ∧ writesWithin wMg.S1 [frW, (5, 0, 16), (6, 0, 16)] ∧
+    writesWithin wMg.S2 [frW, (5, 0, 16), (6, 0, 16)] ∧ writesWithin wMg.S3 [frW, (5, 0, 16), (6, 0, 16)] := by
+  decide +kernel
+
+/-- The merge's end's odd pick: the left front while it is below the left run's end. -/
+abbrev cOdd : SBool := .cmp .ult .W64 (.var 36) (.bin .add .W64 (.lit 16) (.var 39))
+
+/-- For an odd length, the pick to the output's middle (region 3). -/
+theorem cOd : cpB wOd.S1 3 0 16 (fun w => .ite cOdd (ldw 1 0 w) (ldw 2 0 w)) := by decide +kernel
+
+theorem wOdW : writesWithin wOd.S1 [frW, (3, 0, 16)] ∧ writesWithin wOd.S7 [frW] := by decide +kernel
 
 end
 
