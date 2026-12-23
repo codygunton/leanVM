@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Shim.ProgramNew.Iv.Rt
+public import ProverX64V3Clmul.Shim.ProgramNew.Kit.Rt
 public import ProverX64V3Clmul.Shim.ProgramNew.Iv.Model
 public import ProverX64V3Clmul.Shim.ProgramNew.Iv.Cuts
 
