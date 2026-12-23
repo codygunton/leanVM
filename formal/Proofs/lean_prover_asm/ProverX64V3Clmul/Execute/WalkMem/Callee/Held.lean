@@ -341,7 +341,9 @@ theorem MemCallPost.of_keep (P : MemCallPre rt S σ ma hm x tb m) {out : BitVec 
     (hdf : m'.df = false) (hno : NotOwned σ' [(out, n)]) (hswap : LiveSwap σ σ' [] eb)
     (hhand : ∀ b ∈ eb, Handed S σ σ' (fun _ ↦ False) m m' b.1 b.2) (hret : ret hm m') :
     MemCallPost rt S σ ma hm x tb x (InRange out n) eb ret m m' :=
-  MemCallPost.of_keepW P hout hF hsv hdf (fun p hp ↦ hno p ⟨_, List.mem_singleton_self _, hp⟩) hswap hhand hret
+  MemCallPost.of_keepW P hout hF hsv hdf (fun p hp ↦ hno p ⟨_, List.mem_singleton_self _, hp⟩)
+    hswap hhand hret
+
 end
 
 end ProverX64V3Clmul.Execute.WalkMem

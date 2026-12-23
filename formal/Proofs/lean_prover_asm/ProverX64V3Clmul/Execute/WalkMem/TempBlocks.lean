@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.WalkMem.RowChunkProof
+public import ProverX64V3Clmul.Execute.WalkMem.ErrCall
 public import ProverX64V3Clmul.KeccakGkr.PolyEval.Rt
 import ProverAsm.Heavy
 
@@ -17,7 +18,8 @@ error's blocks `ef`):
 - `Step.of_tempWrites`: the handler's own writes into the blocks it holds keep the step;
 - `Step.free`: `free` of one of them takes it out of the blocks the step hands out.
 
-A malloc is a call that writes no frame byte and hands out its block (`On.of_frameCallW`).
+- `On.of_malloc`: `malloc` is a call that writes no frame byte and hands out its block, if any
+  (`On.of_frameCallW`).
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem
@@ -117,8 +119,48 @@ theorem Step.free (hon0 : On c s0 L0 m0) (h : Step c s0 s eb m0 m) {b : Region} 
     · exact .inr (handed_later hd hF.1 fun p hp ↦
         (hF.live_off ((hlive b').2 (.inr hb')) hp).1)
 
+/-- **`malloc(n)` from the loop** (`n > 0`): from the loop's state `s` at `m0`, the handler's
+spills (`W0`) and the call (RSP `R - 8`), `malloc` returns (RSP `R`) with RAX the block or null:
+the loop holds the state with the runtime's new state, a `Step` from `m0` handing out the block
+(none if null), which is none of the loop's; the frame kept. -/
+theorem On.of_malloc {L : Nat} {m0 m m' : MachineData} (h : On c s L m0)
+    (hrsp : rspOf m = c.R - 8#64) (hdf : m.df = false) (hk0 : Kept m0.dmem m.dmem)
+    {W0 : BitVec 64 → Prop} (hs0 : SameOutside m0.dmem m.dmem W0)
+    (hW0 : ∀ p, W0 p → (InRange (c.R - 8#64) frameBytes p ∨ c.memScratch p) ∧
+      ¬ HeldReads c s p ∧ ¬ slotBytes c p)
+    {σ' : RtState} {n : Nat} {al : BitVec 64 → Prop}
+    (hal : Allocated c.rt c.S s.σ σ' m m' (reg m' .rax) n al) (hdf' : m'.df = false)
+    (hrsp' : rspOf m' = c.R) (hn : 0 < n) (hbaby : BabyBlocksPos) :
+    ∃ (σ'' : RtState) (tb' : Option GPowHdr),
+      On c { s with σ := σ'', tb := tb' } L m' ∧
+      Step c s { s with σ := σ'', tb := tb' }
+        (if reg m' .rax = 0 then [] else [(reg m' .rax, n)]) m0 m' ∧
+      (∀ b ∈ (if reg m' .rax = 0 then [] else [(reg m' .rax, n)]), b ∉ s.blocks) ∧
+      ∀ p, InRange (c.R - 8#64) frameBytes p → m'.dmem.get? p = m.dmem.get? p := by
+  obtain ⟨hpost, hcase⟩ := hal
+  have key : LiveSwap s.σ σ' [] (if reg m' .rax = 0 then [] else [(reg m' .rax, n)]) ∧
+      (∀ b ∈ (if reg m' .rax = 0 then [] else [(reg m' .rax, n)]),
+        Handed c.S s.σ σ' (fun _ ↦ False) m m' b.1 b.2) ∧
+      ∀ b ∈ (if reg m' .rax = 0 then [] else [(reg m' .rax, n)]), 0 < b.2 := by
+    by_cases h0 : reg m' .rax = 0
+    · simp only [h0, ↓reduceIte]
+      rcases hcase with ⟨-, hl⟩ | ⟨hne, -⟩
+      · exact ⟨fun b ↦ by rw [hl]; simp, by simp, by simp⟩
+      · exact absurd h0 hne
+    · simp only [h0, ↓reduceIte]
+      rcases hcase with ⟨h0', -⟩ | ⟨-, hd, -, hl⟩
+      · exact absurd h0' h0
+      · refine ⟨fun b ↦ by rw [hl]; simp [or_comm], fun b hb ↦ ?_, fun b hb ↦ ?_⟩
+        · rw [List.mem_singleton.1 hb]; exact hd
+        · rw [List.mem_singleton.1 hb]; exact hn
+  obtain ⟨σ'', tb', hon, hstep, hfresh, hkeep⟩ :=
+    h.of_frameCallW hrsp hdf hk0 hs0 hW0 (W := fun _ ↦ False) (fun _ h ↦ h.elim) hpost hdf'
+      (fun _ h ↦ h.elim) key.1 key.2.1 key.2.2 hrsp' hbaby
+  exact ⟨σ'', tb', hon, hstep, hfresh, fun p hp ↦ hkeep p hp id⟩
+
 end
 
+#guard_axioms On.of_malloc
 #guard_axioms Step.of_tempWrites
 #guard_axioms Step.free
 
