@@ -109,7 +109,8 @@ omit [Kraken.Labels] [GPowTable T] [SharedGPowTable T] in
 its first word (the streams' capacity) below `2 ^ 63`. -/
 theorem objs_img {y : WalkState T × SegOut} {bo : List Region} {dw d : DataMem} {o : BitVec 64}
     (hob : ObjsAt c.K dw c.runF c.segF c.lanesF c.hp.ptr c.E.ga c.n y bo)
-    (hk : ∀ p, InRegions bo p ∨ c.K.reads p → d.get? p = dw.get? p) (himg : Img c d dw o 0 584) :
+    (hk : ∀ p, InRegions bo p ∨ c.K.reads p → d.get? p = dw.get? p)
+    (hro : ∀ p, InRegions c.K.ro p → d.get? p = dw.get? p) (himg : Img c d dw o 0 584) :
     (∃ x, OutAt d o x y.2) ∧ c.K.Heap d o (o + 288#64) (o + 560#64) y.2.1 y.2.2.1 y.2.2.2 bo ∧
       ∃ v, WordAt d o 8 v ∧ v < 2 ^ 63 := by
   obtain ⟨⟨hs, es, hc, pcs, hrun, hcap, -⟩, ⟨x, hseg⟩, ⟨hl, hlanes⟩, hheap, -, -⟩ := hob
@@ -135,9 +136,9 @@ theorem objs_img {y : WalkState T × SegOut} {bo : List Region} {dw d : DataMem}
     exact this
   have hw := hrun.streams.1
   refine ⟨c.K.objs_out dw d c.runF c.segF c.lanesF o y.2.1 y.2.2.1 y.2.2.2 bo hs es hc pcs x hl
-      hheap hrun hseg hlanes h1 h2 h3 hk,
+      hheap hrun hseg hlanes h1 h2 h3 hk hro,
     c.K.heap_move dw d c.runF c.segF c.lanesF o (o + 288#64) (o + 560#64) y.2.1 y.2.2.1 y.2.2.2 bo
-      hheap h1 h2 h3 fun p hp ↦ hk p (.inl hp), hs.cap.toNat, ?_, hcap⟩
+      hheap h1 h2 h3 (fun p hp ↦ hk p (.inl hp)) hro, hs.cap.toNat, ?_, hcap⟩
   have h8 : ∀ i < 8, d.get? (o + BitVec.ofNat 64 i) = dw.get? (c.runF + BitVec.ofNat 64 i) :=
     fun i hi ↦ h1 i (by unfold runBytes; omega)
   refine ⟨fun i hi ↦ by rw [h8 i hi]; exact hw.1 i hi, ?_⟩
@@ -404,7 +405,7 @@ theorem slot_step (he : c.Entry) (hcpy : MemcpySpec c.S) (hp : Placed code k)
       · intro b hb
         cases hb
     | some g0 =>
-      rintro ⟨⟨b, rfl⟩, hob, -, hkp, himg, h165⟩
+      rintro ⟨⟨b, rfl⟩, hob, -, hkp, hdro, himg, h165⟩
       have hb : b = true ∧ y.2.2.1.abandoned = false := by
         cases b
         · cases ho
@@ -431,7 +432,14 @@ theorem slot_step (he : c.Entry) (hcpy : MemcpySpec c.S) (hp : Placed code k)
           exact himg i (by omega) hi
       have hkp2 : ∀ p, InRegions bo p ∨ c.K.reads p → st2.data.dmem.get? p = dw.get? p :=
         fun p hp ↦ (hs p (notR p hp)).trans (hkp p hp)
-      obtain ⟨hout, hheap, hcap⟩ := objs_img hob hkp2 himg2
+      have hro2 : ∀ p, InRegions c.K.ro p → st2.data.dmem.get? p = dw.get? p := fun p hp ↦ by
+        have hq := kitRo_safe he hp
+        rw [hdro p hp, ← hmid.same_ro h2 hq]
+        refine hs p fun hr ↦ ?_
+        rcases hr with hr | hr
+        · exact hq.2.2.1 (hr.scratchRet he)
+        · exact hq.2.2.2.1 (slotW hr)
+      obtain ⟨hout, hheap, hcap⟩ := objs_img hob hkp2 hro2 himg2
       refine ⟨.ok (true, y), hw, ?_, ?_, ?_, ?_, hmid.xbDisj.2⟩
       · rw [ho]; exact hout
       · intro x g1 hx k' hk'
@@ -454,7 +462,7 @@ theorem slot_step (he : c.Entry) (hcpy : MemcpySpec c.S) (hp : Placed code k)
       · exact .inr (.inr hq)
     · rcases hq with hq | hq
       · exact (foot_facts he h2.le hmid.rt hmid.kept hf).2.2 (hq.scratchRet he)
-      · rcases hf with ⟨c', a, b, hf | hf⟩ | ⟨bb, hbb, hin⟩ | hf | hf
+      · rcases hf with ⟨c', a, b, hf | hf⟩ | ⟨bb, hbb, hin⟩ | hf | hf | hf
         · exact absurd (slot_eq he h2 (by omega) hq hf) (by omega)
         · obtain ⟨k', hk', hin⟩ := hf
           obtain ⟨a1, a2⟩ := ownsAt c' a (by omega) k' hk'
@@ -464,6 +472,7 @@ theorem slot_step (he : c.Entry) (hcpy : MemcpySpec c.S) (hp : Placed code k)
             (hmid.rt.heapish (List.mem_append_right _ hbb) i hi)
         · exact he.read_notW (.inr (.inl hf)) (slotW hq)
         · exact (he.tabW hf).2.2.2 (slotW hq)
+        · exact (kitRo_safe he hf).2.2.2.1 (slotW hq)
     · refine hrt1.keep hso hkept fun a ha ↦ ?_
       rcases ha with ha | ha
       · have hq := dstIn ha

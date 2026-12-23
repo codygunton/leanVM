@@ -586,6 +586,8 @@ structure Walked (c : Call T) (g : Nat → BitVec 64) (cc : Nat)
   objs : ObjsAt c.K dw c.runF c.segF c.lanesF c.hp.ptr c.E.ga c.n y bo
   res : ResG g r y eb
   disj : ProverAsm.Statement.TranscriptTier.Disjoint (bo ++ eb)
+  /-- The kit's read-only data as at the entry: the walk writes none of it. -/
+  ro : ∀ p, InRegions c.K.ro p → dw.get? p = c.m0.dmem.get? p
 
 /-- After `walk::<Segment>`: the prediction's ghosts, the cursors' blocks, the walk's end in the
 frame's objects. -/
@@ -710,6 +712,7 @@ structure Decided (c : Call T) (g : Nat → BitVec 64) (cc : Nat)
     | none => g 165 = BitVec.ofNat 64 (2 ^ 64 - 1) ∧ bo = []
     | some _ => (∃ b, r = .ok (b, y)) ∧ ObjsAt c.K dw c.runF c.segF c.lanesF c.hp.ptr c.E.ga c.n y bo ∧
         ProverAsm.Statement.TranscriptTier.Disjoint bo ∧ (∀ p, InRegions bo p ∨ c.K.reads p → d.dmem.get? p = dw.get? p) ∧
+        (∀ p, InRegions c.K.ro p → dw.get? p = c.m0.dmem.get? p) ∧
         Img c d.dmem dw (c.fr.base + 1464#64) 8 584 ∧ g 165 = BitVec.ofNat 64 (wordOf dw c.runF 8)
 
 /-- At `fr1` (both cursors' blocks to free), `free1` (`start(a)`'s), `free2` (none), `slot`. -/

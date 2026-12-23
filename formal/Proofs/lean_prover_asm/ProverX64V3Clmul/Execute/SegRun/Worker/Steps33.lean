@@ -156,7 +156,7 @@ theorem out_full (he : c.Entry) {A : Cut2} {j : Nat} {P : (Nat → BitVec 64) �
     simp only [srcOff, show ¬i < 288 by omega, show ¬i < 560 by omega, ↓reduceIte]
 
 /-- **The out at frame 888 is an out** (`objs_out`) owning the walk's blocks (`heap_move`). -/
-theorem out_objs {g : Nat → BitVec 64} {cc : Nat}
+theorem out_objs (he : c.Entry) {g : Nat → BitVec 64} {cc : Nat}
     {r : Except ExecError (Bool × (WalkState T × SegOut))} {y : WalkState T × SegOut}
     {bo eb xb : List Region} {dw : DataMem} {d : MachineData}
     (hout : OutAt' c g cc r y bo eb xb dw d) (himg : Img c d.dmem dw c.outF 0 584) :
@@ -187,10 +187,13 @@ theorem out_objs {g : Nat → BitVec 64} {cc : Nat}
     exact this
   have hk : ∀ p, InRegions bo p ∨ c.K.reads p → d.dmem.get? p = dw.get? p := fun p hp ↦
     hout.keep p (hp.imp_left fun ⟨b, hb, h⟩ ↦ ⟨b, List.mem_append_left _ hb, h⟩)
+  have hro : ∀ p, InRegions c.K.ro p → d.dmem.get? p = dw.get? p := fun p hp ↦ by
+    obtain ⟨-, -, -, -, σ', bl, hmid⟩ := hout.seg
+    rw [hmid.same_ro hout.seg.hi (kitRo_safe he hp), hout.walked.ro p hp]
   exact ⟨c.K.objs_out dw d.dmem c.runF c.segF c.lanesF c.outF y.2.1 y.2.2.1 y.2.2.2 bo hs es hc
-      pcs x hl hheap hrun hseg hlanes h1 h2 h3 hk,
+      pcs x hl hheap hrun hseg hlanes h1 h2 h3 hk hro,
     c.K.heap_move dw d.dmem c.runF c.segF c.lanesF c.outF (c.outF + 288#64) (c.outF + 560#64)
-      y.2.1 y.2.2.1 y.2.2.2 bo hheap h1 h2 h3 fun p hp ↦ hk p (.inl hp)⟩
+      y.2.1 y.2.2.1 y.2.2.2 bo hheap h1 h2 h3 (fun p hp ↦ hk p (.inl hp)) hro⟩
 
 /-! ## The steps -/
 
@@ -225,7 +228,7 @@ theorem mc2_step (he : c.Entry) (hdrop : OutDropSpec c.K c.rt c.S) (hp : Placed 
     have hW : writesWithin wMc2.S1 (retLim ++ lanesLim) = true := by
       simp only [callL, callOk2, Bool.and_eq_true] at ok5; exact ok5.1.1.1.1.1.2
     obtain ⟨hout1, himg1⟩ := out_full he hA h0 hm hW (by decide) (by decide) hl1 hout hbx himg
-    obtain ⟨hob, hheap⟩ := out_objs hout1 himg1
+    obtain ⟨hob, hheap⟩ := out_objs he hout1 himg1
     have ha : y.2.2.1.abandoned = true := by rw [hcond hc.1]; rfl
     refine (drop_call (B := dropOk) he hdrop hA rfl rfl rfl rfl rfl hm hpc ok5
       (fun a h ↦ inLim_frame he h0 (by decide) h) r0 r1 hout.seg hout.seg.gh hpost.n hpost.nlt
@@ -250,7 +253,7 @@ theorem mcE2_step (he : c.Entry) (hdrop : OutDropSpec c.K c.rt c.S) (hp : Placed
     simp only [callL, callOk2, Bool.and_eq_true] at ok13; exact ok13.1.1.1.1.1.2
   obtain ⟨hout1, himg1⟩ := out_full he hA h0 hm hW (by decide) (by decide) hl2 hout
     (fun b hb ↦ List.mem_append_left _ hb) himg
-  obtain ⟨hob, hheap⟩ := out_objs hout1 himg1
+  obtain ⟨hob, hheap⟩ := out_objs he hout1 himg1
   have hseg : InSeg c g cc (bo ++ (eb ++ cb)) (cellsOf r y) st.data := by
     rw [← List.append_assoc]; exact hout.seg
   refine (drop_call (B := dropE) he hdrop hA rfl rfl rfl rfl rfl hm hpc ok13

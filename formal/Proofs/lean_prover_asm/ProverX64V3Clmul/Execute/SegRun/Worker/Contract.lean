@@ -110,12 +110,13 @@ with the laws the worker needs:
 - `Heap d ra sa la r g ks bl`: the run at `ra`, the segment at `sa` and the Keccak steps' `Vec` at
   `la` hold, beyond `RunAt`, `SegAt` and the `Vec`'s header, the values `r`, `g`, `ks` (the run's
   rows, its profile, the segment's cache, pending counts and `nbump`, the steps' lanes), and own
-  exactly the heap blocks `bl`. It reads only their 288, 272, 24 bytes and the blocks, wherever
+  exactly the heap blocks `bl`. It reads only their 288, 272, 24 bytes, the blocks and the
+  read-only data `ro` (an empty table's control bytes are hashbrown's static empty group), wherever
   they are (`heap_move`); and it holds for the fresh objects the worker builds, which own the
   streams', the counts' and the seeds' blocks (`heap_init`). An out's representation (`OutAt`)
-  whose objects own `bl` reads only the out's bytes, the blocks and the shared reads (hashbrown's
-  static empty group among them) (`out_frame`); and the objects copied into an out's bytes, their
-  blocks and the shared reads unchanged, are an out (`objs_out`, the worker's output's `memcpy`s). -/
+  whose objects own `bl` reads only the out's bytes, the blocks, the shared reads and `ro`
+  (`out_frame`); and the objects copied into an out's bytes, their blocks, the shared reads and `ro`
+  unchanged, are an out (`objs_out`, the worker's output's `memcpy`s). -/
 structure WalkKit (T : Type) where
   Shared : DataMem → BitVec 64 → BitVec 64 → Plan → T → Prop
   Entries : DataMem → BitVec 64 × Nat → ProverAsm.Model.Execute.Stream → Prop
@@ -126,26 +127,31 @@ structure WalkKit (T : Type) where
   entries_frame : ∀ d d' e st, Entries d e st → (∀ p, reads p → d'.get? p = d.get? p) →
     Entries d' e st
   entries_next : ∀ d e st k, Entries d e st → Entries d e { st with next := k }
+  /-- The read-only data the kit's predicates may read, which the laws require kept
+  (`WorkerPre.kitRo` bounds it by `walkConsts`). -/
+  ro : List Region
   Heap : DataMem → BitVec 64 → BitVec 64 → BitVec 64 → Run → Segment →
     Array LeanVM.Semantics.KeccakState → List Region → Prop
   heap_move : ∀ d d' ra sa la ra' sa' la' r g ks bl, Heap d ra sa la r g ks bl →
     (∀ i < runBytes, d'.get? (ra' + BitVec.ofNat 64 i) = d.get? (ra + BitVec.ofNat 64 i)) →
     (∀ i < segBytes, d'.get? (sa' + BitVec.ofNat 64 i) = d.get? (sa + BitVec.ofNat 64 i)) →
     (∀ i < 24, d'.get? (la' + BitVec.ofNat 64 i) = d.get? (la + BitVec.ofNat 64 i)) →
-    (∀ p, InRegions bl p → d'.get? p = d.get? p) → Heap d' ra' sa' la' r g ks bl
+    (∀ p, InRegions bl p → d'.get? p = d.get? p) →
+    (∀ p, InRegions ro p → d'.get? p = d.get? p) → Heap d' ra' sa' la' r g ks bl
   heap_init : ∀ d ra sa la (r : Run) (g : Segment) hs es hc pcs x, RunAt d ra hs es hc pcs r →
     SegAt d sa x g → FreshAt d ra sa la → g.cache = (fun _ ↦ none) → g.pending = #[] →
     g.nbump = 0 → Heap d ra sa la r g #[] (hs.block 40 ++ hc.block 4 ++ seedBlock x)
   out_frame : ∀ d d' o x (g : SegOut) bl,
     Heap d o (o + 288#64) (o + 560#64) g.1 g.2.1 g.2.2 bl → OutAt d o x g →
     (∀ p, InRange o outBytes p ∨ InRegions bl p ∨ reads p → d'.get? p = d.get? p) →
-    OutAt d' o x g
+    (∀ p, InRegions ro p → d'.get? p = d.get? p) → OutAt d' o x g
   objs_out : ∀ d d' ra sa la o r g ks bl hs es hc pcs x h, Heap d ra sa la r g ks bl →
     RunAt d ra hs es hc pcs r → SegAt d sa x g → VecHdrAt d la h ks.size →
     (∀ i < runBytes, d'.get? (o + BitVec.ofNat 64 i) = d.get? (ra + BitVec.ofNat 64 i)) →
     (∀ i < segBytes, d'.get? (o + 288#64 + BitVec.ofNat 64 i) = d.get? (sa + BitVec.ofNat 64 i)) →
     (∀ i < 24, d'.get? (o + 560#64 + BitVec.ofNat 64 i) = d.get? (la + BitVec.ofNat 64 i)) →
-    (∀ p, InRegions bl p ∨ reads p → d'.get? p = d.get? p) → ∃ x', OutAt d' o x' (r, g, ks)
+    (∀ p, InRegions bl p ∨ reads p → d'.get? p = d.get? p) →
+    (∀ p, InRegions ro p → d'.get? p = d.get? p) → ∃ x', OutAt d' o x' (r, g, ks)
 
 /-! ## `walk::<Segment>` -/
 
@@ -659,6 +665,8 @@ structure WorkerPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (S
   the stack. -/
   segConsts : HashTable.PoolsAt m.dmem SegWalk.segConsts ∧
     ∀ r ∈ HashTable.poolRegions SegWalk.segConsts, Hints.ConstArea σ m (S + workerFrame) r.1 r.2
+  /-- The kit's read-only data (`WalkKit.ro`, which its laws keep) is among `walkConsts`. -/
+  kitRo : ∀ q, InRegions K.ro q → InRegions walkConsts q
   /-- The read-only data (`walkConsts`, `segConsts`) is none of what the worker writes, the page
   pointers, the pages (`WorkerT`) or the shared reads. -/
   roApart : ∀ r ∈ walkConsts ++ HashTable.poolRegions SegWalk.segConsts, ∀ q, InRange r.1 r.2 q →

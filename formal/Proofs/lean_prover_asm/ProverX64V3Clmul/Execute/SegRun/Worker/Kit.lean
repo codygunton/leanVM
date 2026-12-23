@@ -254,7 +254,7 @@ theorem foot_facts (he : c.Entry) {cc : Nat} (hcc : cc ≤ c.hi) {σ' : RtState}
       (d.dmem.get? q).isSome ∧ ¬σ'.own q ∧ ¬scratchRet c.m0 (c.S + workerFrame) q :=
     fun hm hown hscr ↦ ⟨hk _ hm, fun h ↦ (hrt.own q h).elim hown (fun h ↦ by
       unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm; cases hm), hscr⟩
-  rcases hq with ⟨c', h1, h2, hs | ho⟩ | ⟨b, hbm, hin⟩ | hK | hT
+  rcases hq with ⟨c', h1, h2, hs | ho⟩ | ⟨b, hbm, hin⟩ | hK | hT | hR
   · have hw : c.W q := .inl ⟨c', h1, by omega, hs⟩
     exact ofW (he.wMapped q hw) (he.wOk q hw).2.1 (he.wOk q hw).2.2.1
   · have hw : c.W q := .inr ⟨c', h1, by omega, owned_own he h1 (by omega) ho⟩
@@ -266,6 +266,8 @@ theorem foot_facts (he : c.Entry) {cc : Nat} (hcc : cc ≤ c.hi) {σ' : RtState}
   · obtain ⟨hm, hown, hscr⟩ := he.rOk q (.inr (.inl hK))
     exact ofW hm hown hscr
   · obtain ⟨hm, hown, hscr, -⟩ := he.tabW hT
+    exact ofW hm hown hscr
+  · obtain ⟨hm, hown, hscr, -⟩ := kitRo_safe he hR
     exact ofW hm hown hscr
 
 /-- **A block `malloc` hands out is off the done segments' footprint.** -/
@@ -436,6 +438,24 @@ theorem Mid.word (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Re
     WordAt d.dmem (R.1 + BitVec.ofNat 64 o) n v :=
   wordAt_of_same hw fun i hi ↦ h.read he h2 (.inl ⟨R, hR, by
     rw [addr_add]; exact inRange_of_lt _ (by omega)⟩)
+
+
+/-- **A `SafeRo` byte is as at the entry**, inside a segment. -/
+theorem Mid.same_ro {cc : Nat} {σ' : RtState} {bl : Nat → List Region} {xb : List Region}
+    {F : Option (Nat → Cell)} {d : MachineData} (h : Mid c cc σ' bl xb F d) (hhi : cc < c.hi)
+    {q : BitVec 64} (hq : c.SafeRo q) : d.dmem.get? q = c.m0.dmem.get? q :=
+  h.frame q fun hf ↦ by
+    rcases hf with hH | hs | ⟨c', h1, h2, hw⟩ | hT
+    · exact hq.not_heapish hH
+    · exact hq.2.2.1 (scratch_ret hs)
+    · exact hq.2.2.2.1 (segW_workerW h1 (by omega) hw)
+    · exact hq.2.2.2.2 hT
+
+/-- A `SafeRo` byte is not the runtime's inside a segment. -/
+theorem Mid.not_own_ro {cc : Nat} {σ' : RtState} {bl : Nat → List Region} {xb : List Region}
+    {F : Option (Nat → Cell)} {d : MachineData} (h : Mid c cc σ' bl xb F d) {q : BitVec 64}
+    (hq : c.SafeRo q) : ¬σ'.own q :=
+  fun ho ↦ hq.not_heapish (h.rt.own q ho)
 
 end
 

@@ -147,8 +147,8 @@ theorem Decided.keep {g : Nat → BitVec 64} {cc : Nat}
   cases o with
   | none => exact id
   | some _ =>
-    rintro ⟨hb, hob, hdj, hk, hi, h165⟩
-    refine ⟨hb, hob, hdj, fun p hp ↦ ?_, fun i h1 h2 ↦ ?_, h165⟩
+    rintro ⟨hb, hob, hdj, hk, hro, hi, h165⟩
+    refine ⟨hb, hob, hdj, fun p hp ↦ ?_, hro, fun i h1 h2 ↦ ?_, h165⟩
     · exact (hs p (hp.elim (hbo p) (hrd p))).trans (hk p hp)
     · have e : c.fr.base + 1464#64 + BitVec.ofNat 64 i = c.fb (1464 + i) := by
         rw [addr_add]

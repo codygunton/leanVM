@@ -184,7 +184,7 @@ theorem Mid.copy (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Re
   have hfoot : ∀ i < cellBytes, ¬DoneFoot c cc bl (cellAddr c.pg k + BitVec.ofNat 64 i) := by
     intro i hi
     obtain ⟨hsl, hoc⟩ := he.ownApart cc h1 h2 k hkn ho _ (inRange_of_lt _ hi)
-    rintro (⟨c', h1', h2', hs' | ho'⟩ | ⟨b, hbm, hin⟩ | hK | hT)
+    rintro (⟨c', h1', h2', hs' | ho'⟩ | ⟨b, hbm, hin⟩ | hK | hT | hR)
     · exact hsl ⟨c', h1', Nat.lt_trans h2' h2, hs'⟩
     · exact hoc c' h1' (Nat.lt_trans h2' h2) (Nat.ne_of_lt h2')
         (owned_own he h1' (Nat.lt_trans h2' h2) ho')
@@ -194,6 +194,7 @@ theorem Mid.copy (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Re
       exact h.rt.heapish (List.mem_append_right _ hbm) j hj
     · exact (he.wOk _ (hW i hi)).1 (.inr (.inl hK))
     · exact (he.tabW hT).2.2.2 (hW i hi)
+    · exact (kitRo_safe he hR).2.2.2.1 (hW i hi)
   have hsafe : ∀ a, (InLim env lim0 a ∨ InRange (cellAddr c.pg k) cellBytes a) → Safe σ' a := by
     intro a ha
     rcases ha with ha | ha

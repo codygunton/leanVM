@@ -304,7 +304,8 @@ theorem OutAt'.frame (he : c.Entry) {g g' : Nat → BitVec 64} {cc : Nat}
     (hsrc : ∀ i < outBytes, ¬W (c.src i)) (hdf : d'.df = false)
     (hg : ∀ j ∈ keepIdx, g' j = g j) (hres : ResG g' r y eb) : OutAt' c g' cc r y bo eb xb dw d' := by
   obtain ⟨-, -, -, -, σ', bl, hmid⟩ := h.seg
-  refine ⟨h.seg.frame he hk hs hW hdf hg, ⟨h.walked.walk, h.walked.objs, hres, h.walked.disj⟩,
+  refine ⟨h.seg.frame he hk hs hW hdf hg,
+    ⟨h.walked.walk, h.walked.objs, hres, h.walked.disj, h.walked.ro⟩,
     fun p hp ↦ ?_, fun i hi ↦ (hs _ (hsrc i hi)).trans (h.src i hi)⟩
   refine (hs p fun hw ↦ ?_).trans (h.keep p hp)
   rcases hp with ⟨b, hb, hin⟩ | hp

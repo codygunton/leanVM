@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Execute.SegRun.Worker.Call
+public import ProverX64V3Clmul.Execute.SegRun.Worker.Ro
 public import ProverX64V3Clmul.Hints.DlogUnique
 
 /-!
@@ -61,10 +61,10 @@ def OwnedCells (c : Call T) (c' : Nat) (q : BitVec 64) : Prop :=
   ∃ k, c.p.Owns (c.bs.getD c' 0) (c.bs.getD (c' + 1) 0) k ∧ InRange (cellAddr c.pg k) cellBytes q
 
 /-- **What the done segments' results read**: their slots and owned cells, their outs' blocks, the
-shared reads. A write elsewhere keeps them (`done_keepS`). -/
+shared reads, the kit's read-only data. A write elsewhere keeps them (`done_keepS`). -/
 def SegFoot (c : Call T) (cc : Nat) (bl : Nat → List Region) (q : BitVec 64) : Prop :=
   (∃ c', c.lo ≤ c' ∧ c' < cc ∧ (InRange (SegRun.slot c.E.base c') outBytes q ∨ OwnedCells c c' q)) ∨
-    InRegions (segBlocks bl c.lo cc) q ∨ c.K.reads q
+    InRegions (segBlocks bl c.lo cc) q ∨ c.K.reads q ∨ InRegions c.K.ro q
 
 /-- **What the worker keeps between segments**: the done segments' footprint (`SegFoot`), the
 table's blocks (`bl tabIdx`) and `TABLE`'s memory at the entry (`TabW`). A write elsewhere keeps
@@ -72,7 +72,7 @@ the done segments and `TABLE` (`Between.keep`). -/
 def DoneFoot [Kraken.Labels] (c : Call T) (cc : Nat) (bl : Nat → List Region) (q : BitVec 64) :
     Prop :=
   (∃ c', c.lo ≤ c' ∧ c' < cc ∧ (InRange (SegRun.slot c.E.base c') outBytes q ∨ OwnedCells c c' q)) ∨
-    InRegions (doneBlocks bl c.lo cc) q ∨ c.K.reads q ∨ c.TabW q
+    InRegions (doneBlocks bl c.lo cc) q ∨ c.K.reads q ∨ c.TabW q ∨ InRegions c.K.ro q
 
 /-- **Between two segments**: segments `lo` to `cc - 1` done, each `Some` output owning `bl c'`
 (`SegRan`); `TABLE` now (`TabNow`); the runtime at `σ'` with their blocks and the table's live;
@@ -186,10 +186,11 @@ theorem mem_doneBlocks_tabGrow {bl : Nat → List Region} {tn : List Region} {lo
 /-- The done segments' footprint is the worker's. -/
 theorem SegFoot.done [Kraken.Labels] {c : Call T} {cc : Nat} {bl : Nat → List Region}
     {q : BitVec 64} (h : SegFoot c cc bl q) : DoneFoot c cc bl q := by
-  rcases h with h | ⟨b, hb, hin⟩ | h
+  rcases h with h | ⟨b, hb, hin⟩ | h | h
   · exact .inl h
   · exact .inr (.inl ⟨b, List.mem_append_left _ hb, hin⟩)
   · exact .inr (.inr (.inl h))
+  · exact .inr (.inr (.inr (.inr h)))
 
 variable [GPowTable T] [SharedGPowTable T] [Kraken.Labels] {c : Call T}
 
@@ -208,13 +209,13 @@ theorem TabNow.foot {cc : Nat} {bl : Nat → List Region}
     (hst : Hints.TableStep tb0 tb) (hnew : bl tabIdx = Hints.tableNew tb0 tb) {q : BitVec 64}
     (hq : Hints.TableMem tb q) : DoneFoot c cc bl q := by
   rcases hq with hin | ⟨g, rfl, b, hb, hin⟩
-  · exact .inr (.inr (.inr ⟨tb0, h0, .inl hin⟩))
+  · exact .inr (.inr (.inr (.inl ⟨tb0, h0, .inl hin⟩)))
   · cases tb0 with
     | none =>
       exact .inr (.inl ⟨b, mem_doneBlocks_tab (by rw [hnew]; exact hb), hin⟩)
     | some g0 =>
       obtain rfl : g = g0 := Option.some.inj (hst rfl)
-      exact .inr (.inr (.inr ⟨some g, h0, .inr ⟨g, rfl, b, hb, hin⟩⟩))
+      exact .inr (.inr (.inr (.inl ⟨some g, h0, .inr ⟨g, rfl, b, hb, hin⟩⟩)))
 
 omit [GPowTable T] [SharedGPowTable T] in
 /-- **`TABLE` stays** across writes off the worker's footprint (`DoneFoot`), the runtime then at
@@ -356,13 +357,14 @@ theorem done_keepS {cc : Nat} {bl : Nat → List Region} {d d' : MachineData}
     | none, hsl => exact wordAt_of_same hsl fun i hi ↦ sl _ (inRange_of_lt _ (by
         simp only [outBytes]; omega))
     | some g, ⟨x, hx⟩ =>
-      exact ⟨x, c.K.out_frame _ _ _ x g (bl c') (hheap g rfl).1 hx fun p hp ↦ by
-        rcases hp with hp | hp | hp
-        · exact sl p hp
-        · exact blk p hp
-        · exact eq p (.inr (.inr hp))⟩
+      refine ⟨x, c.K.out_frame _ _ _ x g (bl c') (hheap g rfl).1 hx (fun p hp ↦ ?_)
+        fun p hp ↦ eq p (.inr (.inr (.inr hp)))⟩
+      rcases hp with hp | hp | hp
+      · exact sl p hp
+      · exact blk p hp
+      · exact eq p (.inr (.inr (.inl hp)))
   · refine c.K.heap_move _ _ _ _ _ _ _ _ _ _ _ _ (hheap g hg).1 (fun i hi ↦ sl _ ?_)
-      (fun i hi ↦ sl _ ?_) (fun i hi ↦ sl _ ?_) blk
+      (fun i hi ↦ sl _ ?_) (fun i hi ↦ sl _ ?_) blk fun p hp ↦ eq p (.inr (.inr (.inr hp)))
     · exact inRange_of_lt _ (by simp only [runBytes, outBytes] at hi ⊢; omega)
     · rw [addr_add]; exact inRange_of_lt _ (by simp only [segBytes, outBytes] at hi ⊢; omega)
     · rw [addr_add]; exact inRange_of_lt _ (by simp only [outBytes] at hi ⊢; omega)
@@ -410,13 +412,14 @@ theorem Between.stack_foot (he : c.Entry) {cc : Nat} (hcc : cc ≤ max c.lo c.hi
     {bl : Nat → List Region} {d : MachineData} (hb : Between c cc σ' bl d) {q : BitVec 64}
     (hq : scratchRet c.m0 (c.S + workerFrame) q) : ¬DoneFoot c cc bl q := by
   obtain ⟨hw, hr, hh⟩ := stack_apart he hq
-  rintro (⟨c', h1, h2, hs | ho⟩ | ⟨b, hbm, hin⟩ | hk | hk)
+  rintro (⟨c', h1, h2, hs | ho⟩ | ⟨b, hbm, hin⟩ | hk | hk | hk)
   · exact hw (.inl ⟨c', h1, by omega, hs⟩)
   · exact hw (.inr ⟨c', h1, by omega, owned_own he h1 (by omega) ho⟩)
   · obtain ⟨i, hi, rfl⟩ := inRange_addr hin
     exact hh (hb.rt.heapish hbm i hi)
   · exact hr (.inr (.inl hk))
   · exact (he.tabW hk).2.2.1 hq
+  · exact (kitRo_safe he hk).2.2.1 hq
 
 /-- **Between, after writes** the runtime allows (`Safe`), off the done segments' footprint, into
 what the runtime may hand out or the stack below the entry's RSP. -/

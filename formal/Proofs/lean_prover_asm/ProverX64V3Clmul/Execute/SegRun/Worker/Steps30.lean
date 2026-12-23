@@ -75,20 +75,22 @@ theorem Mid.tab_notSegFoot {σ' : RtState} {bl0 : Nat → List Region} {xb : Lis
       fun h ↦ .inr ⟨_, h1, Nat.lt_trans h2 hhi, owned_own he h1 (Nat.lt_trans h2 hhi) h⟩
   rcases hq with hT | ⟨b, hb, hin⟩
   · obtain ⟨hm, hno, -, hnw⟩ := he.tabW hT
-    rintro (⟨c', h1, h2, h⟩ | ⟨b, hb, hin⟩ | hK)
+    rintro (⟨c', h1, h2, h⟩ | ⟨b, hb, hin⟩ | hK | hR)
     · exact hnw (wNot h1 h2 h)
     · obtain ⟨i, hi, rfl⟩ := inRange_addr hin
       exact not_heapish_of hm hno
         (hmid.rt.heapish (List.mem_append_right _ (List.mem_append_left _ hb)) i hi)
     · obtain ⟨tb, h0, hm'⟩ := hT
       exact (he.readsOk q hK).2 tb h0 hm'
+    · exact (kitRo_safe he hR).2.2.2.2 hT
   · have hH := hmid.tab_heapish hb hin
-    rintro (⟨c', h1, h2, h⟩ | hs | hK)
+    rintro (⟨c', h1, h2, h⟩ | hs | hK | hR)
     · have hw := wNot h1 h2 h
       exact not_heapish_of (he.wMapped q hw) (he.wOk q hw).2.1 hH
     · exact hmid.tabApart q hs ⟨b, hb, hin⟩
     · obtain ⟨hm, hno, -⟩ := he.rOk q (.inr (.inl hK))
       exact not_heapish_of hm hno hH
+    · exact (kitRo_safe he hR).not_heapish hH
 
 /-- **The segment's facts after `walk::<Segment>`**, called from the frame's base with the
 segment's blocks `bw ++ cb`, the walk's `bw`: its writes in the frame, `bw`, segment `cc`'s own
@@ -164,7 +166,7 @@ theorem Mid.walk {σ' σ'' : RtState} {bl0 : Nat → List Region} {bw cb bl' eb 
       · obtain ⟨i, hi, rfl⟩ := inRange_addr hin
         obtain ⟨-, hnh, -⟩ := own_facts he hlo hhi hk ho hi
         obtain ⟨hsl, hoc⟩ := he.ownApart cc hlo hhi k hk ho _ (inRange_of_lt _ hi)
-        rcases hf with ⟨c', h1, h2, hs | hoc'⟩ | ⟨b, hb, hin⟩ | hK
+        rcases hf with ⟨c', h1, h2, hs | hoc'⟩ | ⟨b, hb, hin⟩ | hK | hR
         · exact hsl ⟨c', h1, Nat.lt_trans h2 hhi, hs⟩
         · exact hoc c' h1 (Nat.lt_trans h2 hhi) (Nat.ne_of_lt h2)
             (owned_own he h1 (Nat.lt_trans h2 hhi) hoc')
@@ -172,6 +174,7 @@ theorem Mid.walk {σ' σ'' : RtState} {bl0 : Nat → List Region} {bw cb bl' eb 
           rw [hje] at hnh
           exact hnh (hmid.rt.heapish (List.mem_append_right _ (List.mem_append_left _ hb)) j hj)
         · exact (he.wOk _ (.inr ⟨cc, hlo, hhi, k, hk, ho, inRange_of_lt _ hi⟩)).1 (.inr (.inl hK))
+        · exact (kitRo_safe he hR).2.2.2.1 (.inr ⟨cc, hlo, hhi, k, hk, ho, inRange_of_lt _ hi⟩)
       · rcases htm q h with h | h | h
         · exact Mid.tab_notSegFoot he hhi hmid (.inl h) hf
         · exact Mid.tab_notSegFoot he hhi hmid (.inr h) hf
@@ -353,7 +356,7 @@ theorem Mid.walk_blk {σ' σ'' : RtState} {bl0 : Nat → List Region} {bw cb : L
       exact hnh (hmid.rt.heapish hb' i hi)
     · have hxf := hmid.xbFoot b (List.mem_append_right _ hb) i hi
       rcases hmid.tableMem' htb hst htn hT with hT | ⟨t, ht, hin⟩ | htn'
-      · exact hxf (.inr (.inr (.inr hT)))
+      · exact hxf (.inr (.inr (.inr (.inl hT))))
       · exact hxf (.inr (.inl ⟨t, mem_doneBlocks_tab ht, hin⟩))
       · rcases htnF _ htn' with h | h | ⟨b0, hb0, hin0⟩
         · exact hmid.rt.at'.2.1.1 b ((hmid.rt.live b).mpr (.inl hb')) i hi h
@@ -774,7 +777,7 @@ theorem atW_step (hp : Placed code k) (he : c.Entry) (hwalk : SegWalkSpec c.K c.
       show _ = word _ (c.fr.base + BitVec.ofNat 64 784 + BitVec.ofNat 64 (8 * i))
       rw [addr_add]) hres
   exact ⟨cc, cb, r, y, bl', eb, ⟨hlo, hhi, hg2, hdf2, σ'', _, hmid2⟩, hpg', hcurs,
-    ⟨hwk, hobjs, hresG, hdj'⟩⟩
+    ⟨hwk, hobjs, hresG, hdj', fun p hp ↦ hmid2.same_ro hhi (kitRo_safe he hp)⟩⟩
 
 #guard_axioms atW_step
 
