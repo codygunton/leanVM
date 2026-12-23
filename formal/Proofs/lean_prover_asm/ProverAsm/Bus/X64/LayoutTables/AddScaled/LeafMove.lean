@@ -40,8 +40,8 @@ theorem add3_off {x a : BitVec 64} {c : Nat} (hc : c < 2 ^ 64) :
   rw [add_eq, add_eq, off, ← e]
   ac_rfl
 
-/-- A byte of a range of the leaf, at its offset. -/
-theorem inRange_off_iff {a p : BitVec 64} {o n : Nat} (hnw : NoWrap a 544) (ho : o < 544) (h : o + n ≤ 544) :
+/-- A byte of a range of a node of `N` bytes, at its offset. -/
+theorem inRange_off_iff {a p : BitVec 64} {o n N : Nat} (hnw : NoWrap a N) (ho : o < N) (h : o + n ≤ N) :
     InRange (off a o) n p ↔ a.toNat + o ≤ p.toNat ∧ p.toNat < a.toNat + o + n := by
   unfold NoWrap at hnw
   rw [inRange_iff (by rw [off, toNat_add_ofNat _ _ (by omega)]; omega), off, toNat_add_ofNat _ _ (by omega)]

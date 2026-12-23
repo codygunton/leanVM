@@ -152,7 +152,7 @@ theorem split_pb (hpre : AddScaledPre rt S σ0 f g tf tg m0) {hl : Nat} {p : Nod
     {cx : Path} {l : Node} {kup : KV} {r : Node} {b : BitVec 64} {g' : Nat → BitVec 64} {d : MachineData}
     (hU : Up rt S σ0 m0 f g tf tg hl ((p, i) :: cx) l kup r [(b, 640)] g' d) :
     ∃ σ bl, WorldM rt σ0 m0 tf σ bl d ∧ Kept m0.dmem d.dmem ∧ (p.addr, 640) ∈ bl ∧ (b, 640) ∈ bl ∧
-      Apart p.addr 640 b 640 ∧ NoWrap p.addr 640 ∧ NoWrap b 640 := by
+      Apart p.addr 640 b 640 ∧ NoWrap p.addr 640 ∧ NoWrap b 640 ∧ ∀ x ∈ (insP p i l kup r).blocks, x ∈ bl := by
   obtain ⟨σ, bl, hWM, hk0, hbo, hbl, -⟩ := up_insP_ws hpre hU
   obtain ⟨hie, -, -⟩ := up_head hU
   have hpm : (p.addr, 640) ∈ (insP p i l kup r).blocks := by
@@ -160,7 +160,7 @@ theorem split_pb (hpre : AddScaledPre rt S σ0 f g tf tg m0) {hl : Nat} {p : Nod
     rwa [insP_size hie] at this
   exact ⟨σ, bl, hWM, hk0, hbl _ (List.mem_append_left _ hpm), hbl _ (List.mem_append_right _ (List.mem_singleton_self _)),
     (List.pairwise_append.mp hbo.1).2.2 _ hpm (b, 640) (List.mem_singleton_self _), hbo.2 _ (List.mem_append_left _ hpm),
-    hbo.2 _ (List.mem_append_right _ (List.mem_singleton_self _))⟩
+    hbo.2 _ (List.mem_append_right _ (List.mem_singleton_self _)), fun x hx => hbl x (List.mem_append_left _ hx)⟩
 
 end
 
@@ -213,7 +213,7 @@ theorem us1_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
   have hk' : Kept st.data.dmem st'.data.dmem := fun a h => by rw [hmem]; exact h
   obtain ⟨h17, h5, h18, h19, h20, h21⟩ := base0 hA hc
   have hg : gOf [] (us1.envAt k g' st.data) = g' := funext fun _ => rfl
-  obtain ⟨σ, bl, hWM, hk0, hpb, hbb, hap, -, -⟩ := split_pb hpre hU
+  obtain ⟨σ, bl, hWM, hk0, hpb, hbb, hap, -, -, -⟩ := split_pb hpre hU
   have e6 : (us2.regions g')[6]? = some (g' 100, 640) := rfl
   have e7 : (us2.regions g')[7]? = some (g' 130, 640) := rfl
   have hU' : Up rt S σ0 m0 f g tf tg (g' 103).toNat ((p, i) :: cx) l kup r [(g' 130, 640)] g' st'.data :=
@@ -268,7 +268,7 @@ theorem us2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
   obtain ⟨h130, p, i, cx, l, kup, r, hU, g100, g101, g102, hK, hlen, g111, hSI⟩ := hA.p
   obtain ⟨hie, hel, -⟩ := up_head hU
   have hn := up_parent hpre hS hU
-  obtain ⟨σ, bl, hWM, hk0, hpb, hbb, hap, hnwp, hnwb⟩ := split_pb hpre hU
+  obtain ⟨σ, bl, hWM, hk0, hpb, hbb, hap, hnwp, hnwb, -⟩ := split_pb hpre hU
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wUs2 ⟨rfl, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
     fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
