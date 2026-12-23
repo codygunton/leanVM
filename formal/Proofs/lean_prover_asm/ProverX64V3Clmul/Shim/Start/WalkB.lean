@@ -459,6 +459,58 @@ theorem stepX43 (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
     rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq] at this
   · rw [hb1.2.2.1 p hRp hmp, hb.2.2.1 p hRp hmp]
 
+/-! ## From `l44` -/
+
+/-- `from_utf8`'s result's words at `16(%rsp)`. -/
+def u8M : List (Nat × Nat × Nat) := [(0, 24, 130), (0, 32, 131), (0, 40, 132)]
+
+/-- Past name `j`'s byte count: the count (ghost 129), the bytes left past it (133). -/
+def σU : List (Nat × Sym) := [(129, .load 6 0 8), (133, .bin .sub .W64 (.var 123) (.load 6 0 8))]
+
+/-- The names' bytes' count below `2 ^ 32`. -/
+theorem tot_lt (h : SHyp c) : c.tot < 2 ^ 32 := (area_ok h (j := 3) (by decide)).1
+
+/-- **Name `j`'s bytes at the entry**, from the names' bytes' pointer as `start` keeps it: in the
+input's areas, data memory, not wrapping. -/
+theorem name_bytes (h : SHyp c) {j : Nat} (hj : j < c.A.names.length) :
+    NoWrap (BitVec.ofNat 64 (c.aptr 3 + c.off j)) (c.sz j) ∧ ∀ t < c.sz j,
+      c.R (BitVec.ofNat 64 (c.aptr 3 + c.off j) + BitVec.ofNat 64 t) ∧
+      c.m0.dmem.get? (BitVec.ofNat 64 (c.aptr 3 + c.off j) + BitVec.ofNat 64 t) =
+        c.A.names[j].toUTF8.toList[t]? := by
+  have hle := c.off_sz_le hj
+  by_cases h0 : c.tot = 0
+  · have hs : c.sz j = 0 := by omega
+    rw [hs]
+    refine ⟨?_, fun t ht ↦ absurd ht (Nat.not_lt_zero _)⟩
+    unfold NoWrap
+    have := (BitVec.ofNat 64 (c.aptr 3 + c.off j)).isLt
+    omega
+  · obtain ⟨-, -, -, hNB, -⟩ := h.input.2.2.2
+    obtain ⟨-, hne⟩ := hNB
+    have hne' : ProverAsm.Statement.nameBytes c.A.names ≠ [] := fun he ↦ h0 (by
+      unfold SC.tot; rw [he]; rfl)
+    obtain ⟨-, hlen, hbs, hR⟩ := hne hne'
+    have hap : c.aptr 3 = c.pNB := by
+      simp only [SC.aptr, areaPtr, SC.cnt, SC.ptr, hdrW]
+      simp [h0]
+      sorry
+    rw [hap]
+    have hpt : c.pNB < 2 ^ 64 := ptr_lt h (j := 3) (by decide)
+    refine ⟨?_, fun t ht ↦ ?_⟩
+    · unfold NoWrap
+      rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by unfold SC.tot at hle; omega)]
+      unfold SC.tot at hle
+      omega
+    · have hk : c.off j + t < (ProverAsm.Statement.nameBytes c.A.names).length := by
+        unfold SC.tot at hle; omega
+      have ha : BitVec.ofNat 64 (c.pNB + c.off j) + BitVec.ofNat 64 t =
+          BitVec.ofNat 64 c.pNB + BitVec.ofNat 64 (c.off j + t) := by
+        rw [← BitVec.ofNat_add, ← BitVec.ofNat_add, Nat.add_assoc]
+      rw [ha]
+      refine ⟨hR _ hk, ?_⟩
+      rw [hbs _ hk, ← nameBytes_get c hj (by rw [← c.sz_eq hj]; exact ht),
+        List.getElem?_eq_getElem hk]
+
 end
 
 end

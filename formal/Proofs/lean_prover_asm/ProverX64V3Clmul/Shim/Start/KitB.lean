@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Shim.Start.Step
 public import ProverX64V3Clmul.Shim.Start.Eval
 public import ProverX64V3Clmul.Shim.Start.Entry
+public import ProverX64V3Clmul.Shim.Start.Exit
 
 /-!
 # `start`'s walk: writes into its own blocks, leaf callees
@@ -259,6 +260,126 @@ theorem todo_same (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
     st1.data.dmem.get? (b.1 + BitVec.ofNat 64 i) = st.data.dmem.get? (b.1 + BitVec.ofNat 64 i) := by
   obtain ⟨-, ⟨σ, -, ht, -⟩, -⟩ := hb
   exact hsame _ fun hl ↦ (writable_lim h h.got hrs hA.fixed hlim hl).1.not_fresh ((ht.2 b hbt).2.1 i hi)
+
+/-- A mapped word is the word `wordOf` reads. -/
+theorem wordEq {d : DataMem} {a : BitVec 64} (hmap : Mapped d a 8) :
+    word d a = BitVec.ofNat 64 (wordOf d a 8) := by
+  have hget : ∀ i < 8, d.get? (a + BitVec.ofNat 64 i) =
+      some ((d.get? (a + BitVec.ofNat 64 i)).getD 0) := fun i hi ↦ by
+    obtain ⟨y, hy⟩ := Option.isSome_iff_exists.mp (hmap i hi)
+    rw [hy]
+    rfl
+  unfold word
+  rw [loadInt_of_get? d a 8 _ hget, Option.getD_some, ofBytes_natCast, BitVec.ofInt_natCast,
+    LibcWitness.wordOf_eq_ofBytes]
+
+theorem outpWords (h : SHyp c) {a : BitVec 64} (ha : InRange (at' c.outp 16) 16 a) :
+    InRange c.outp 32 a := by
+  obtain ⟨-, hnw, -⟩ := h.objs (c.outp, 32) (by simp [SC.outp])
+  have hnw' : c.outp.toNat + 32 ≤ 2 ^ 64 := hnw
+  unfold at' at ha
+  rw [inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega), toNat_add_ofNat _ _ (by omega)] at ha
+  rw [inRange_iff (show NoWrap c.outp 32 from hnw')]
+  omega
+
+/-- **A read-only region's bytes** (`startRo`) at a cut past phase A: as at the entry, where they
+were data memory. -/
+theorem staticKept (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs) (hdirty : A.dirty = dirty0)
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s : MachineState}
+    (hA : AtS c A P g s) {r : BitVec 64 × Nat} (hro : r ∈ startRo) {i : Nat} (hi : i < r.2)
+    (hm : (c.m0.dmem.get? (r.1 + BitVec.ofNat 64 i)).isSome) :
+    s.data.dmem.get? (r.1 + BitVec.ofNat 64 i) = c.m0.dmem.get? (r.1 + BitVec.ofNat 64 i) := by
+  have hr : r ∈ staticRegions := by simp [staticRegions, hro]
+  obtain ⟨-, gb, -, hreg, hown⟩ := h.statics
+  obtain ⟨-, -, hx⟩ := hreg r (List.mem_append_left _ hr)
+  obtain ⟨hstk, hobj⟩ := hx i hi
+  have hs : ¬ scratchRet c.m0 (c.S + fsz) (r.1 + BitVec.ofNat 64 i) := hstk
+  refine hA.frame _ fun hx' ↦ ?_
+  rcases hx' with hd | hH | hO | hU
+  · rw [hdirty] at hd
+    rcases dirty0_final h hrs hA.fixed hd with hs' | hw | hw
+    · exact hs (inRange_mono hs' (by omega))
+    · exact hobj (c.res, 296) List.mem_cons_self hw
+    · rcases hw with hw | hw
+      · exact hobj (c.outp, 32) (List.mem_cons_of_mem _ List.mem_cons_self) (outpWords h hw)
+      · exact (h.sm _ hw).2.2.2.2.2.2 r hro (inRange_ofs _ hi)
+  · exact hH
+  · rcases hO with hO | hO | hO
+    · exact hown r hr i hi hO
+    · exact hs ((stack_scratch h).mp (below_stack h hO))
+    · exact (h.sm _ hO).2.2.2.2.2.2 r hro (inRange_ofs _ hi)
+  · unfold Unm at hU
+    rw [Option.isNone_iff_eq_none.mp hU] at hm
+    cases hm
+
+/-- A static region's byte is in none of a leaf's writes (`limOk`). -/
+theorem staticNotLim (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs) {g : Nat → BitVec 64}
+    (hfx : Fixed c.m0 fsz g) {d : MachineData} {ret : BitVec 64} {lim : List (Nat × Nat × Nat)}
+    (hlim : limOk A lim = true) {r : BitVec 64 × Nat} (hr : r ∈ staticRegions) {i : Nat}
+    (hi : i < r.2) : ¬ InLim (A.env g d ret) lim (r.1 + BitVec.ofNat 64 i) := fun hl ↦ by
+  obtain ⟨-, gb, -, hreg, -⟩ := h.statics
+  obtain ⟨-, -, hx⟩ := hreg r (List.mem_append_left _ hr)
+  obtain ⟨hstk, hobj⟩ := hx i hi
+  have := h.rsp
+  have hbt := SC.base_toNat h
+  rcases lim_cases h hrs hfx hlim hl with ⟨t, ht, he⟩ | ⟨t, ht, he⟩ | ⟨t, ht, he⟩
+  · refine hstk ?_
+    show scratchRet c.m0 (c.S + fsz) _
+    rw [← stack_scratch h, he, inRange_iff (by rw [low_toNat h]; omega), low_toNat h,
+      toNat_add_ofNat _ _ (by omega), hbt]
+    omega
+  · obtain ⟨-, hnw, -⟩ := h.objs (c.res, 296) (by simp [SC.res])
+    exact hobj (c.res, 296) List.mem_cons_self (he ▸ inRange_of hnw ht)
+  · obtain ⟨-, hnw, -⟩ := h.objs (c.outp, 32) (by simp [SC.outp])
+    exact hobj (c.outp, 32) (List.mem_cons_of_mem _ List.mem_cons_self)
+      (he ▸ inRange_of hnw (show 16 + t < 32 by omega))
+
+/-- **`from_utf8`'s width table at a call's leaf** of a cut past phase A, RSP the frame's base:
+its bytes as at the entry, apart from the callee's stack. -/
+theorem utf8At (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs) (hdirty : A.dirty = dirty0)
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s : MachineState}
+    (hA : AtS c A P g s) {todo : List HeapBlock} (hb : SBase c todo s.data) {S : SState}
+    {s1 : MachineState} (hm : Match (A.envAt c.k g s.data) S s1.data)
+    {lim : List (Nat × Nat × Nat)} (hw : writesWithin S lim = true) (hlim : limOk A lim = true)
+    (hrsp : rspOf s1.data = c.base) :
+    ProverAsm.Statement.TablesAt s1.data c.S [(utf8WidthLabel, utf8WidthBytes)] := by
+  intro t ht
+  simp only [List.mem_singleton] at ht
+  subst ht
+  have hro : ((Kraken.label! utf8WidthLabel).toBitVec, 256) ∈ startRo := by simp [startRo]
+  have hr : ((Kraken.label! utf8WidthLabel).toBitVec, 256) ∈ staticRegions := by
+    simp [staticRegions, hro]
+  have hlen : utf8WidthBytes.length = 256 := by decide
+  obtain ⟨hc, -⟩ := h.statics
+  obtain ⟨hbytes, hal⟩ := hc.2.2.2.2.2.2.2.2.2.1
+  obtain ⟨-, gb, -, hreg, -⟩ := h.statics
+  obtain ⟨hnw, -, hx⟩ := hreg _ (List.mem_append_left _ hr)
+  have hsame := (leaf_base h h.got hrs hA hm hw hlim hb).2.2
+  have e : ∀ i < 256, s1.data.dmem.get? ((Kraken.label! utf8WidthLabel).toBitVec + BitVec.ofNat 64 i) =
+      c.m0.dmem.get? ((Kraken.label! utf8WidthLabel).toBitVec + BitVec.ofNat 64 i) := fun i hi ↦ by
+    rw [hsame _ (staticNotLim h hrs hA.fixed hlim hr (i := i) hi)]
+    refine staticKept h hrs hdirty hA hro hi ?_
+    rw [hbytes i (by rw [hlen]; exact hi)]
+    rfl
+  have := h.rsp
+  have hbt := SC.base_toNat h
+  refine ⟨⟨fun i hi ↦ by rw [e i (by rw [← hlen]; exact hi)]; exact hbytes i hi, hal⟩,
+    fun i hi ↦ ?_, by rw [hlen]; exact hnw, ?_⟩
+  · rw [e i (by rw [← hlen]; exact hi), hbytes i hi]
+    rfl
+  · rw [hlen]
+    unfold ProverAsm.Statement.stackOf
+    rw [hrsp]
+    have hsb : (c.base - BitVec.ofNat 64 c.S).toNat = c.base.toNat - c.S := by
+      rw [BitVec.toNat_sub, BitVec.toNat_ofNat]
+      omega
+    refine apart_of_bytes hnw (by unfold NoWrap; omega) (by decide) (by omega) fun i hi hin ↦ ?_
+    obtain ⟨t, ht, he⟩ := ProverX64V3Clmul.Shim.inRange_exists hnw hin
+    refine (hx t ht).1 ?_
+    show scratchRet c.m0 (c.S + fsz) _
+    rw [← he, ← stack_scratch h]
+    rw [inRange_iff (by omega), toNat_add_ofNat _ _ (by omega), hsb]
+    omega
 
 /-- **A read-only region `6` of the input's areas, new at a cut** past phase A: data memory, not
 wrapping, apart from the frame, `res` and the output, none of the outer memory. -/
