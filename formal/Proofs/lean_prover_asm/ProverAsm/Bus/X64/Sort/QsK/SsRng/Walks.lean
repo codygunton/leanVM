@@ -6,6 +6,7 @@ public import Elf.X64.Sym.Cfg.Call2
 public import Bridge.ProverX64V3Clmul.Code.Bus.Closure10Closure2Closure05
 public import Elf.X64.Sym.WalkCmd
 public import ProverAsm.Bus.X64.Sort.QsK.SsSym
+public import ProverAsm.Bus.X64.Sort.SmallP.Mem
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Sort.QsK.SsRng.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.Closure10Closure2Closure05
@@ -24,6 +25,7 @@ namespace ProverAsm.Bus.X64.Sort.QsK.SsRng
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.Bus.Closure10Closure2Closure05
 open ProverAsm.Bus.X64.Sort.QsK.Ss
+open ProverAsm.Bus.X64.Sort.SmallP (cpB)
 
 set_option Elab.async false
 
@@ -171,6 +173,16 @@ theorem okOdRet7 : exitOk F' od.toCut wOd.S7 (.var 16) (limOf od) = true := by d
 
 /-! ## The ghosts each edge gives -/
 
+/-- Into the left half's head of the next step. -/
+abbrev gLaN : List (Nat × Sym) :=
+  idG [20, 21, 31, 30, 32] ++ [(22, (addL (.var 22) 1)),
+    (29, (addC 16 (.var 29))), (23, (.bin .add .W64 (.var 20) (sh4 (addL (.var 22) 1)))),
+    (24, (addL (spAdd (sh4 (addL (.var 22) 1))) 16))]
+
+/-- Into the right half's insertion from the left half's end, the spill born. -/
+abbrev gRpN : List (Nat × Sym) := idG [20, 21, 31, 30, 32] ++ [(42, (.ptr 0 (-800)))]
+
+
 theorem gSsT388 : gsOk (σOf t388 wSs.S1) (idG [20, 21] ++ [(31, hS)]) := by decide +kernel
 
 theorem gSsT285 : gsOk (σOf t285 wSs.S1) (idG [20, 21] ++ [(31, hS)]) := by decide +kernel
@@ -190,7 +202,7 @@ theorem gTS2 : gsOk (σOf s2 top388.S) (idG [20, 21, 31] ++ [(25, (.bin .add .W6
 
 theorem gTS8 : gsOk (σOf s8 top285.S) (idG [20, 21, 31]) := by decide +kernel
 
-theorem gTRp : gsOk (σOf rp topRp.S) (idG [20, 21, 31, 30, 32] ++ [(42, (.ptr 0 (-800)))]) := by decide +kernel
+theorem gTRp : gsOk (σOf rp topRp.S) gRpN := by decide +kernel
 
 theorem gQ2Lp : gsOk (σOf lp wQ2.S0) (idG [20, 21, 31] ++ [(30, (.lit 4)),
     (32, (.bin .sub .W64 (.var 21) (.var 31)))]) := by decide +kernel
@@ -208,11 +220,9 @@ theorem gLpLa : gsOk (σOf la wLp.S0) (idG [20, 21, 31, 30, 32] ++ [(22, (.var 3
     (29, (.bin .shl .W32 (.un .trunc .W32 (.var 30)) (.lit 4))), (23, (.bin .add .W64 (.var 20) (sh4 (.var 30)))),
     (24, (addL (spAdd (sh4 (.var 30))) 16))]) := by decide +kernel
 
-theorem gLaRp : gsOk (σOf rp wLa.S0) (idG [20, 21, 31, 30, 32] ++ [(42, (.ptr 0 (-800)))]) := by decide +kernel
+theorem gLaRp : gsOk (σOf rp wLa.S0) gRpN := by decide +kernel
 
-theorem gLaLa : gsOk (σOf la wLa.S0) (idG [20, 21, 31, 30, 32] ++ [(22, (addL (.var 22) 1)),
-    (29, (addC 16 (.var 29))), (23, (.bin .add .W64 (.var 20) (sh4 (addL (.var 22) 1)))),
-    (24, (addL (spAdd (sh4 (addL (.var 22) 1))) 16))]) := by decide +kernel
+theorem gLaLa : gsOk (σOf la wLa.S0) gLaN := by decide +kernel
 
 theorem gLaLb : gsOk (σOf lb wLa.S1) (idG [20, 21, 31, 30, 32, 22, 29] ++ [(25, (.var 29)), (26, (.load 1 0 8)),
     (27, (.load 1 8 8)), (24, (spAdd (.var 29)))]) := by decide +kernel
@@ -223,17 +233,13 @@ theorem gLbLz : gsOk (σOf lz wLb.S0) (idG [20, 21, 31, 30, 32, 22, 29, 26, 27] 
 theorem gLbLb : gsOk (σOf lb wLb.S1) (idG [20, 21, 31, 30, 32, 22, 29, 26, 27] ++ [(25, (addL (.var 25) m16)),
     (24, (spAdd (addL (.var 25) m16)))]) := by decide +kernel
 
-theorem gLbRp : gsOk (σOf rp wLb.S2) (idG [20, 21, 31, 30, 32] ++ [(42, (.ptr 0 (-800)))]) := by decide +kernel
+theorem gLbRp : gsOk (σOf rp wLb.S2) gRpN := by decide +kernel
 
-theorem gLbLa : gsOk (σOf la wLb.S2) (idG [20, 21, 31, 30, 32] ++ [(22, (addL (.var 22) 1)),
-    (29, (addC 16 (.var 29))), (23, (.bin .add .W64 (.var 20) (sh4 (addL (.var 22) 1)))),
-    (24, (addL (spAdd (sh4 (addL (.var 22) 1))) 16))]) := by decide +kernel
+theorem gLbLa : gsOk (σOf la wLb.S2) gLaN := by decide +kernel
 
-theorem gLzRp : gsOk (σOf rp wLz.S0) (idG [20, 21, 31, 30, 32] ++ [(42, (.ptr 0 (-800)))]) := by decide +kernel
+theorem gLzRp : gsOk (σOf rp wLz.S0) gRpN := by decide +kernel
 
-theorem gLzLa : gsOk (σOf la wLz.S0) (idG [20, 21, 31, 30, 32] ++ [(22, (addL (.var 22) 1)),
-    (29, (addC 16 (.var 29))), (23, (.bin .add .W64 (.var 20) (sh4 (addL (.var 22) 1)))),
-    (24, (addL (spAdd (sh4 (addL (.var 22) 1))) 16))]) := by decide +kernel
+theorem gLzLa : gsOk (σOf la wLz.S0) gLaN := by decide +kernel
 
 theorem gRpMg : gsOk (σOf mg wRp.S0) (idG [] ++ [(41, (.var 31)), (35, (addC 32 (spAdd (sh4 (.var 31))))),
     (36, (.ptr 0 (-776))), (37, (.var 20)), (38, (addL (spAdd (sh4 (.var 21))) 16)),
@@ -280,6 +286,43 @@ theorem gRzMg : gsOk (σOf mg wRz.S0) (idG [] ++ [(41, (.var 31)), (35, (.var 34
 theorem gRzRa : gsOk (σOf ra wRz.S1) (idG [20, 21, 31, 32, 33, 34] ++ [(22, (addL (.var 22) 1)),
     (29, (addC 16 (.var 29))), (23, (.bin .add .W64 (.var 33) (sh4 (addL (.var 22) 1)))),
     (24, (addL (.bin .add .W64 (.var 34) (sh4 (addL (.var 22) 1))) m16)), (42, (.ptr 0 (-800)))]) := by decide +kernel
+
+/-! ## The elements each leaf of the frame's top stores, the bytes it writes -/
+
+/-- `v[i]` (region 1) into the scratch's `[i]` (region 2's second element). -/
+theorem cHead : cpB wLa.S0 2 16 16 (ldw 1 0) ∧ cpB wLa.S1 2 16 16 (ldw 1 0) ∧ cpB wRa.S0 2 16 16 (ldw 1 0) ∧
+    cpB wRa.S1 2 16 16 (ldw 1 0) ∧ cpB wRa.S2 2 16 16 (ldw 1 0) := by decide +kernel
+
+/-- The inner loop's move, `[p - 1]` to `[p]`, and `tmp` into the hole at `p - 1`. -/
+theorem cHole : cpB wLb.S0 1 32 16 (ldw 1 16) ∧ cpB wLb.S1 1 32 16 (ldw 1 16) ∧ cpB wLb.S2 1 32 16 (ldw 1 16) ∧
+    cpB wLb.S2 1 16 16 tmpS ∧ cpB wRb.S0 1 32 16 (ldw 1 16) ∧ cpB wRb.S1 1 32 16 (ldw 1 16) ∧
+    cpB wRb.S2 1 32 16 (ldw 1 16) ∧ cpB wRb.S2 1 16 16 tmpS ∧ cpB wRb.S3 1 32 16 (ldw 1 16) ∧
+    cpB wRb.S3 1 16 16 tmpS := by decide +kernel
+
+/-- `tmp` into the hole at `0`. -/
+theorem cZero : cpB wLz.S0 1 0 16 tmpS ∧ cpB wRz.S0 1 0 16 tmpS ∧ cpB wRz.S1 1 0 16 tmpS := by decide +kernel
+
+/-- Below `8` elements, `v[0]` and `v[h]` into the scratch's `[0]` and `[h]`. -/
+theorem cS2 : cpB wS2.S0 3 0 16 (ldw 1 0) ∧ cpB wS2.S0 4 0 16 (ldw 2 0) := by decide +kernel
+
+/-- The frame's top. -/
+abbrev frW : Nat × Nat × Nat := (0, 0, 48)
+
+theorem wHead : writesWithin wLa.S0 [frW, (2, 16, 32)] ∧ writesWithin wLa.S1 [frW, (2, 16, 32)] ∧
+    writesWithin wRa.S1 [frW, (2, 16, 32)] ∧ writesWithin wRa.S2 [frW, (2, 16, 32)] := by decide +kernel
+
+theorem wHole : writesWithin wLb.S0 [frW, (1, 32, 48)] ∧ writesWithin wLb.S1 [frW, (1, 32, 48)] ∧
+    writesWithin wLb.S2 [frW, (1, 16, 48)] ∧ writesWithin wRb.S0 [frW, (1, 32, 48)] ∧
+    writesWithin wRb.S1 [frW, (1, 32, 48)] ∧ writesWithin wRb.S3 [frW, (1, 16, 48)] := by decide +kernel
+
+theorem wZero : writesWithin wLz.S0 [frW, (1, 0, 16)] ∧ writesWithin wRz.S1 [frW, (1, 0, 16)] := by decide +kernel
+
+/-- Into the merge, the right half's last step also spills `v`, `16 n` and `n`. -/
+theorem wIntoMg : writesWithin wRa.S0 [frW, (2, 16, 32), (3, 0, 24)] ∧
+    writesWithin wRb.S2 [frW, (1, 16, 48), (2, 0, 24)] ∧ writesWithin wRz.S0 [frW, (1, 0, 16), (2, 0, 24)] := by
+  decide +kernel
+
+theorem wS2w : writesWithin wS2.S0 [frW, (3, 0, 16), (4, 0, 16)] := by decide +kernel
 
 end
 
