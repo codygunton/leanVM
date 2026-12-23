@@ -13,8 +13,9 @@ public meta import Bridge.ProverX64V3Clmul.Code.Verifier.StackOffsetsClosure0Clo
 # `drift::sort`'s walks: the entry and the runs' creation
 
 From each cut to the next: the entry through `c0` to `c1`, which stops at a division (32 or 64
-bits); after it (`wD32`, `wD64`, from the state `step_div` leaves) to the loop's head `hd` or, for an
-empty slice, the push. From `hd` the run's creation: eager `quicksort`, an unsorted run, or
+bits). The 32-bit one is never taken (its dividend is at least `2^62`); after the 64-bit one (`wD64`,
+from the state `step_div` leaves) to the loop's head `hd`; its paths to the push, for an empty slice,
+are refuted by `0 < len`. From `hd` the run's creation: eager `quicksort`, an unsorted run, or
 `find_existing_run` (`f`, its scans and the reverse) to the run's depth (`dp`). Every edge check is its
 own theorem, by the kernel on the walk's states.
 -/
@@ -33,8 +34,6 @@ sym_walk wEntry := run code (jumpTable code) cuts entry.i entry.S
 sym_walk wC0 := run code (jumpTable code) cuts c0.i c0.S
 
 sym_walk wC1 := run code (jumpTable code) cuts c1.i c1.S
-
-sym_walk wD32 := run code (jumpTable code) cuts 25 (afterDiv 21 22 wC1.S0)
 
 sym_walk wD64 := run code (jumpTable code) cuts 21 (afterDiv 21 22 wC1.S0)
 
@@ -62,13 +61,10 @@ sym_walk wRv := run code (jumpTable code) cuts rv.i rv.S
 
 sym_walk wDp := run code (jumpTable code) cuts dp.i dp.S
 
-/-! ## The divisions -/
+/-! ## The division -/
 
 /-- The 64-bit division: `divq %rsi`. -/
 theorem code20 : code[20]? = some (divDir .W64 .rsi) := by decide +kernel
-
-/-- The 32-bit division: `divl %esi`. -/
-theorem code24 : code[24]? = some (divDir .W32 .rsi) := by decide +kernel
 
 /-- At either division (the walk's two leaves, one state): RAX `2^62 - 1 + len`, RDX zero, RSI
 `len`. -/
@@ -76,7 +72,7 @@ theorem wC1_div : wC1.S0.reg .rax = some (add64 (.var 4) (.lit 46116860184273879
     wC1.S0.reg .rdx = some (.lit 0) ∧ wC1.S0.reg .rsi = some (.var 4) := by
   decide +kernel
 
-/-- `c1` does not mention the divisions' ghosts. -/
+/-- `c1` does not mention the division's ghosts. -/
 theorem c1_free : stFree (some 21) c1.S = true ∧ stFree (some 22) c1.S = true := by decide +kernel
 
 /-! ## The edges' checks -/
@@ -87,25 +83,7 @@ theorem okEC0 : edgeOkF 18 σC0 entry c0 2 wEntry.S0 (writable entry) = true := 
 theorem okC0C1 : edgeOkF 18 σC1 c0 c1 3 wC0.S0 (writable c0) = true := by
   decide +kernel
 
-theorem okD32Ps : edgeOkF 18 (σPs0 mgBig) c1 ps 4 wD32.S0 (writable c1) = true := by
-  decide +kernel
-
-theorem okD32Hd : edgeOkF 18 (σHd0 mgBig) c1 hd 4 wD32.S1 (writable c1) = true := by
-  decide +kernel
-
-theorem okD32Ps2 : edgeOkF 18 (σPs0 mgSmall) c1 ps 4 wD32.S2 (writable c1) = true := by
-  decide +kernel
-
-theorem okD32Hd2 : edgeOkF 18 (σHd0 mgSmall) c1 hd 4 wD32.S3 (writable c1) = true := by
-  decide +kernel
-
-theorem okD64Ps : edgeOkF 18 (σPs0 mgBig) c1 ps 4 wD64.S0 (writable c1) = true := by
-  decide +kernel
-
 theorem okD64Hd : edgeOkF 18 (σHd0 mgBig) c1 hd 4 wD64.S1 (writable c1) = true := by
-  decide +kernel
-
-theorem okD64Ps2 : edgeOkF 18 (σPs0 mgSmall) c1 ps 4 wD64.S2 (writable c1) = true := by
   decide +kernel
 
 theorem okD64Hd2 : edgeOkF 18 (σHd0 mgSmall) c1 hd 4 wD64.S3 (writable c1) = true := by

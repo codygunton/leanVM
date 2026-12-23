@@ -371,11 +371,6 @@ and empty, the stack empty, the good run's length `mg`. -/
 def σHd0 (mg : Sym) : List (Nat × Sym) :=
   [(23, .lit 0), (24, .var 4), (25, .lit 1), (26, .lit 0), (27, mg)]
 
-/-- The edge from the divisions into `ps` (an empty slice): the scan at `0`, the empty run sorted, the
-stack empty, depth `0`. -/
-def σPs0 (mg : Sym) : List (Nat × Sym) :=
-  [(23, .lit 0), (25, .lit 1), (26, .lit 0), (27, mg), (33, .lit 1), (49, .lit 0)]
-
 /-- The edge into `f`: the run's start. -/
 def σF : List (Nat × Sym) := [(28, add64 (.var 5) (mul8 (.var 23)))]
 
