@@ -234,6 +234,32 @@ theorem rest_facts (h : SHyp c) {i : Nat} {rest : List (List Nat)}
   simp only [List.length_drop]
   omega
 
+/-! ## `tw`'s two calls of `vec_with::<RHint>`: the leaves' checks
+
+`wTw`'s states are checked here, in the walk's module: a `decide +kernel` on them from another
+module does not reduce in the kernel. -/
+
+/-- The count's end at another `pc`: RBX the records past the run, RBP its count. -/
+def σVw1 : List (Nat × Sym) := [(60, .bin .sub .W64 (.var 60) (.var 66)), (68, .var 66)]
+
+/-- The count past every record. -/
+def σVw4 : List (Nat × Sym) := [(60, .bin .sub .W64 (.var 60) (.var 64)), (68, .var 64)]
+
+/-- `vec_with`'s result's words at `16(%rsp)`. -/
+def vwM : List (Nat × Nat × Nat) := [(0, 24, 69), (0, 32, 70), (0, 40, 71)]
+
+/-- The checks of `tw`'s leaf `S` calling `vec_with::<RHint>` under `σs`, the count in ghost `n`. -/
+def TwVwOk (S : SState) (σs : List (Nat × Sym)) (n : Nat) : Prop :=
+  writesWithin S [(0, 0, 8)] = true ∧ S.reg .rsp = some (.ptr 0 (0 : Nat)) ∧
+    S.reg .rdi = some (.ptr 0 (24 : Nat)) ∧ S.reg .rsi = some (.var n) ∧
+    callOk2 σs [] vwM tw vw4 6 S [(0, 0, 8)] [(0, 24, 48)] [] = true
+
+theorem twVw1_ok : TwVwOk wTw.S1 σVw1 66 := by
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> decide +kernel
+
+theorem twVw4_ok : TwVwOk wTw.S4 σVw4 64 := by
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> decide +kernel
+
 /-! ## `head4` to `tw` -/
 
 /-- `head4`'s substitution at `tw`: R13 the first record's `pc`, RCX `88 n`, RAX `run_all`'s

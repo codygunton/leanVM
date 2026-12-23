@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Shim.Start.Run
 public import ProverX64V3Clmul.Shim.Start.Vw
+import ProverAsm.Heavy
 
 /-!
 # `start`'s phase F: the run's `Vec`
@@ -132,15 +133,6 @@ theorem pc_lt (h : SHyp c) {todo : List HeapBlock} {d : MachineData} (hb : SBase
   exact LibcWitness.wordOf_lt _ _
 
 /-! ## `tw` to `vw4` -/
-
-/-- The count's end at another `pc`: RBX the records past the run, RBP its count. -/
-def σVw1 : List (Nat × Sym) := [(60, .bin .sub .W64 (.var 60) (.var 66)), (68, .var 66)]
-
-/-- The count past every record. -/
-def σVw4 : List (Nat × Sym) := [(60, .bin .sub .W64 (.var 60) (.var 64)), (68, .var 64)]
-
-/-- `vec_with`'s result's words at `16(%rsp)`. -/
-def vwM : List (Nat × Nat × Nat) := [(0, 24, 69), (0, 32, 70), (0, 40, 71)]
 
 /-- **`vw4`'s facts** from `tw`'s and the count's end: the run's count `n = runLen rest`, the
 records past it, the result. -/
@@ -311,9 +303,9 @@ theorem tw_vw (h : SHyp c) (hvw : VwSpecL Callees.VecWith.rhintSym 8 40 c.rt c.S
   intro g s hA s1 hleaf
   have henv : (tw.envAt c.k g s.data).vars = g := rfl
   rcases hleaf with ⟨hm, hc, hpc⟩ | ⟨hm, hc, hpc⟩
-  · refine (tw_vw_leaf h hvw hA hm hpc (σs := σVw1) (by decide) rfl rfl (by decide +kernel)
-      (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
-      (by unfold NativeRustcX64.reg; rw [hm.regs .rsi (.var 66) (by decide +kernel)]; rfl)
+  · obtain ⟨hw, hrsp0, hrdi0, hrsi, hok⟩ := twVw1_ok
+    refine (tw_vw_leaf h hvw hA hm hpc (σs := σVw1) (by decide) rfl rfl hw hrsp0 hrdi0 hok
+      (by decide +kernel) (by unfold NativeRustcX64.reg; rw [hm.regs .rsi (.var 66) hrsi]; rfl)
       fun rest i hrest hne h32 h60 h62 h63 h64 h66 h65 hpre hload hpcs ↦ ?_).bind
       fun s2 h2 ↦ kVw4 _ s2 h2
     have hult : BitVec.ult (g 60) (g 66) = false := by
@@ -330,9 +322,9 @@ theorem tw_vw (h : SHyp c) (hvw : VwSpecL Callees.VecWith.rhintSym 8 40 c.rt c.S
     show (BinOp.apply .sub .W64 (g 60) (g 66)).toNat = _
     simp only [BinOp.apply, low_W64, ext_W64]
     rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; exact hle), hrun, h60]
-  · refine (tw_vw_leaf h hvw hA hm hpc (σs := σVw4) (by decide) rfl rfl (by decide +kernel)
-      (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
-      (by unfold NativeRustcX64.reg; rw [hm.regs .rsi (.var 64) (by decide +kernel)]; rfl)
+  · obtain ⟨hw, hrsp0, hrdi0, hrsi, hok⟩ := twVw4_ok
+    refine (tw_vw_leaf h hvw hA hm hpc (σs := σVw4) (by decide) rfl rfl hw hrsp0 hrdi0 hok
+      (by decide +kernel) (by unfold NativeRustcX64.reg; rw [hm.regs .rsi (.var 64) hrsi]; rfl)
       fun rest i hrest hne h32 h60 h62 h63 h64 h66 h65 hpre hload hpcs ↦ ?_).bind
       fun s2 h2 ↦ kVw4 _ s2 h2
     have heq := cond_eq hc.2.2.1
@@ -361,5 +353,11 @@ theorem tw_vw (h : SHyp c) (hvw : VwSpecL Callees.VecWith.rhintSym 8 40 c.rt c.S
 end
 
 end
+
+#guard_axioms head4_step
+#guard_axioms tw_loop
+#guard_axioms tw_vw
+#guard_axioms vw_call
+#guard_axioms base_call
 
 end ProverX64V3Clmul.Shim.Start
