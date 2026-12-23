@@ -94,18 +94,21 @@ def loopRs : List (Nat × Nat) := baseRs ++ [(25, 80), (26, 192), (27, 24), (28,
 /-- The message's words at 3232: its sums (ghosts 100 to 147), its total (148 to 159). -/
 def msgW : List Write := (List.range 60).map fun j => ⟨8, 3232 + 8 * j, 8, .var (100 + j)⟩
 
-/-- The words every cut of the loop knows: the input's address at 240, `3 t` at 776 (ghost 36), the
-result's address at 784, the outputs' at 792, the runs' `Vec` at 800, `t` at 808 (ghost 30), the
-challenge at 816, the end at 824 (ghost 32), the splat of `.LCPI400_0`'s word (ghost 99, `1`) at
-3200, the message (`msgW`), its block at 3712 (ghost 33) and its `SplitEq` at 3720. A cut's word or
+/-- The words every cut of the loop knows, but the message: the input's address at 240, `3 t` at 776
+(ghost 36), the result's address at 784, the outputs' at 792, the runs' `Vec` at 800, `t` at 808
+(ghost 30), the challenge at 816, the end at 824 (ghost 32), the splat of `.LCPI400_0`'s word (ghost
+99, `1`) at 3200, the message's block at 3712 (ghost 33) and its `SplitEq` at 3720. A cut's word or
 register is a ghost, never a load: the edge checks rewrite only ghosts, pointers and operations. -/
-def loopW : List Write :=
+def loopW0 : List Write :=
   pushW ++ gotW ++
   [⟨8, 240, 8, .ptr 14 0⟩, ⟨8, 776, 8, .var 36⟩, ⟨8, 784, 8, .ptr 1 0⟩,
     ⟨8, 792, 8, .ptr 12 0⟩, ⟨8, 800, 8, .ptr 13 0⟩, ⟨8, 808, 8, .var 30⟩, ⟨8, 816, 8, .ptr 11 0⟩,
     ⟨8, 824, 8, .var 32⟩, ⟨8, 3200, 8, .var 99⟩, ⟨8, 3208, 8, .var 99⟩,
     ⟨8, 3216, 8, .var 99⟩, ⟨8, 3224, 8, .var 99⟩, ⟨8, 3712, 8, .var 33⟩,
-    ⟨8, 3720, 8, .ptr 10 0⟩] ++ msgW
+    ⟨8, 3720, 8, .ptr 10 0⟩]
+
+/-- The loop's words and the message. -/
+def loopW : List Write := loopW0 ++ msgW
 
 /-- The group's words: `3072 g + 1360` at 568 (ghost 34), `3072 g + 2896` at 560 (35), `g` at 248 (31). -/
 def grpW : List Write := [⟨8, 568, 8, .var 34⟩, ⟨8, 560, 8, .var 35⟩, ⟨8, 248, 8, .var 31⟩]
