@@ -19,7 +19,7 @@ put on a cell not its own (`grow_one` of the events' `Vec`), `spread` from a lin
 
 - `4242` (`entry`): `fp + ptr < MAX_CELLS`, else `ExecError::new` (back at `4254`,
   `afterErr1`), the error exit `9593` (`.LBB520_1550`);
-- `next_free + size ≤ MAX_CELLS`, else `ExecError::new` (`.LBB520_1553`, back at `9654`,
+- `4258` (`chk2`): `next_free + size ≤ MAX_CELLS`, else `ExecError::new` (`.LBB520_1553`, back at `9654`,
   `afterErr2`), then `9580` (`.LBB520_1586`), where the error goes to the result;
 - `g_grow`, then the cover test of `next_free`: covered, `4277` (`cov1`, the product of the
   stride and the first power) and the cache's insert (back at `4292`, `afterIns`), the `ensure`
@@ -134,8 +134,14 @@ def covRs : List (Nat × Nat) := rs ++ [(24, 8), (25, 8)]
 /-- The new regions' ghosts at an edge to a product. -/
 def σCov : List (Nat × Sym) := covAl.mapIdx fun j q ↦ (24 + j, q.1)
 
-/-- `.LBB520_579`, the path's entry: the size in R12. -/
-def entry : Cut2 := mkCut 4242 rs [(.rsp, .ptr 0 8), (.r12, .var 36), bp] words
+/-- `.LBB520_579`, the path's entry: the size in R12; `ExecError::new` of the cell returns at
+`4254`. -/
+def entry : Cut2 := mkCut 4242 rs [(.rsp, .ptr 0 8), (.r12, .var 36), bp] words (ret := 4254)
+
+/-- Directive 4258, the cell below `MAX_CELLS` (in RBX): the region's check; `ExecError::new` of the region
+returns at `9654`. -/
+def chk2 : Cut2 := mkCut 4258 rs (base ++ [(.r12, .var 36), bp]) words (ret := 9654)
+
 
 /-- The first product, `next_free` covered: the cache's insert returns to `4292`. -/
 def cov1 : Cut2 :=
@@ -191,16 +197,23 @@ def afterGrow : Cut2 :=
 /-- After `spread`. -/
 def afterSpread : Cut2 := mkCut 4447 rs base (words ++ [nf'W])
 
-/-- After `ExecError::new`: the error's site capacity (ghost 40) at `192(%rsp)`. -/
-def afterErr1 : Cut2 := mkCut 4254 rs [(.rsp, .ptr 0 8)] (words ++ [⟨0, 200, 8, .var 40⟩])
-def afterErr2 : Cut2 := mkCut 9654 rs [(.rsp, .ptr 0 8)] (words ++ [⟨0, 200, 8, .var 40⟩])
+/-- `ExecError::new`'s result words at `192(%rsp)`: the error's site capacity (ghost 40), the
+next word (ghost 42). -/
+def errWords : List Write := [⟨0, 200, 8, .var 40⟩, ⟨0, 208, 8, .var 42⟩]
+
+/-- After `ExecError::new`. -/
+def afterErr1 : Cut2 := mkCut 4254 rs [(.rsp, .ptr 0 8)] (words ++ errWords)
+def afterErr2 : Cut2 := mkCut 9654 rs [(.rsp, .ptr 0 8)] (words ++ errWords)
 
 /-- The hint loop's next hint: `next_free'` at `524(%rsp)`. -/
 def exitNext : Cut2 := mkCut 250 rs [(.rsp, .ptr 0 8)] (frameWords ++ [⟨0, 532, 4, .un .trunc .W32 nf'S⟩])
 
-/-- The error exits: `.LBB520_1550` (the cell past `MAX_CELLS`) and `.LBB520_1586` (the region). -/
-def exitErr1 : Cut2 := mkCut 9593 rs [(.rsp, .ptr 0 8)] (frameWords ++ [nfW, ⟨0, 200, 8, .var 40⟩])
-def exitErr2 : Cut2 := mkCut 9580 rs [(.rsp, .ptr 0 8)] (frameWords ++ [nfW, ⟨0, 200, 8, .var 40⟩])
+/-- The error exits: `.LBB520_1550` (the cell past `MAX_CELLS`; the error's first 12 bytes in RAX
+and EBX) and `.LBB520_1586` (the region). -/
+def exitErr1 : Cut2 :=
+  mkCut 9593 rs [(.rsp, .ptr 0 8), (.rax, .var 40), (.rbx, .un (.bytes 0 4) .W64 (.var 42))]
+    (frameWords ++ nfW :: errWords)
+def exitErr2 : Cut2 := mkCut 9580 rs [(.rsp, .ptr 0 8)] (frameWords ++ nfW :: errWords)
 
 /-- The jumps the path's walks meet (`jumpTable code`'s entries). -/
 def jt : List (Nat × Nat) :=

@@ -37,7 +37,8 @@ open ProverX64V3Clmul.Execute.SegmentsSegment
 
 set_option Elab.async false
 
-sym_walk wEntry := run code jt [250, 9593, 9580, 4277, 4302] entry.i entry.S
+sym_walk wEntry := run code jt [250, 9593, 9580, 4258, 4277, 4302] entry.i entry.S
+sym_walk wChk2 := run code jt [250, 9593, 9580, 4277, 4302] chk2.i chk2.S
 sym_walk wCov1 := run code jt [250, 9593, 9580] cov1.i cov1.S
 sym_walk wIns := run code jt [4302] afterIns.i afterIns.S
 sym_walk wJoin1 := run code jt [4307, 4328] join1.i join1.S
@@ -57,8 +58,9 @@ sym_walk wErr2 := run code jt [9580] afterErr2.i afterErr2.S
 g-power table's pointer (`184`), which `SegHeld` keeps. -/
 def segClim : List (Nat × Nat × Nat) := [(1, 0, 72), (1, 88, 184), (1, 192, 272)]
 
-/-- `ExecError::new`'s result: the error's site capacity (ghost 40); its 104 bytes. -/
-def resErr : List (Nat × Nat × Nat) := [(0, 200, 40)]
+/-- `ExecError::new`'s result: the error's site capacity (ghost 40), the next word (ghost 42);
+its 104 bytes (`ErrStep.errRes`, `ErrStep.errClim`). -/
+def resErr : List (Nat × Nat × Nat) := [(0, 200, 40), (0, 208, 42)]
 def climErr : List (Nat × Nat × Nat) := [(0, 200, 304)]
 
 /-- The leaves' writes. -/
@@ -110,28 +112,40 @@ end
 
 public section
 
-/-! ## The entry -/
+/-! ## The entry and the region's check -/
 
-theorem ok_entryErr2 : callOk2 [] [] resErr entry afterErr2 4 wEntry.S0 limErr2 climErr [] = true ∧
-    (entry.dirty ++ limErr2 ++ climErr).all (covered [] (exOf [] resErr) entry afterErr2) = true ∧
-    wEntry.S0.reg .rsp = some (.ptr 0 0) ∧ wEntry.S0.reg .rdi = some (.ptr 0 200) ∧
-    wEntry.S0.reg .rcx = some (.ptr 0 536) ∧ wEntry.S0.reg .rsi = some (.var 38) ∧
-    wEntry.S0.reg .rdx = some (.un (.bytes 0 4) .W64 (.var 39)) := by decide +kernel
+theorem ok_entryChk2 : edgeOk2 [] entry chk2 4 wEntry.S0 [] = true ∧
+    writesWithin wEntry.S0 [] = true ∧
+    entry.dirty.all (covered [] [] entry chk2) = true := by decide +kernel
 
-theorem ok_entryJ1a : edgeOk2 [] entry join1 4 wEntry.S1 limJ1a = true ∧
-    (entry.dirty ++ limJ1a).all (covered [] [] entry join1) = true := by decide +kernel
-
-theorem ok_entryJ1b : edgeOk2 [] entry join1 4 wEntry.S2 limJ1b = true ∧
-    (entry.dirty ++ limJ1b).all (covered [] [] entry join1) = true := by decide +kernel
-
-theorem ok_entryCov1 : edgeOk2 σCov entry cov1 4 wEntry.S3 limFlag = true ∧
-    (entry.dirty ++ limFlag).all (covered σCov [] entry cov1) = true := by decide +kernel
-
-theorem ok_entryErr1 : callOk2 [] [] resErr entry afterErr1 4 wEntry.S4 limErr1 climErr [] = true ∧
+theorem ok_entryErr1 : callOk2 [] [] resErr entry afterErr1 4 wEntry.S1 limErr1 climErr [] = true ∧
+    writesWithin wEntry.S1 limErr1 = true ∧
     (entry.dirty ++ limErr1 ++ climErr).all (covered [] (exOf [] resErr) entry afterErr1) = true ∧
-    wEntry.S4.reg .rsp = some (.ptr 0 0) ∧ wEntry.S4.reg .rdi = some (.ptr 0 200) ∧
-    wEntry.S4.reg .rcx = some (.ptr 0 536) ∧ wEntry.S4.reg .rsi = some (.var 31) ∧
-    wEntry.S4.reg .rdx = some (.un (.bytes 0 4) .W64 (.var 32)) := by decide +kernel
+    wEntry.S1.reg .rsp = some (.ptr 0 0) ∧ wEntry.S1.reg .rdi = some (.ptr 0 200) ∧
+    wEntry.S1.reg .rcx = some (.ptr 0 536) ∧ wEntry.S1.reg .rsi = some (.var 31) ∧
+    wEntry.S1.reg .rdx = some (.un (.bytes 0 4) .W64 (.var 32)) := by decide +kernel
+
+theorem ok_entryErr1_tag : ∀ i < 4, findWrite 0 (536 + i) wEntry.S1.mem = some (.lit 6, i) := by
+  decide +kernel
+
+theorem ok_chk2Err2 : callOk2 [] [] resErr chk2 afterErr2 4 wChk2.S0 limErr2 climErr [] = true ∧
+    writesWithin wChk2.S0 limErr2 = true ∧
+    (chk2.dirty ++ limErr2 ++ climErr).all (covered [] (exOf [] resErr) chk2 afterErr2) = true ∧
+    wChk2.S0.reg .rsp = some (.ptr 0 0) ∧ wChk2.S0.reg .rdi = some (.ptr 0 200) ∧
+    wChk2.S0.reg .rcx = some (.ptr 0 536) ∧ wChk2.S0.reg .rsi = some (.var 38) ∧
+    wChk2.S0.reg .rdx = some (.un (.bytes 0 4) .W64 (.var 39)) := by decide +kernel
+
+theorem ok_chk2Err2_tag : ∀ i < 4, findWrite 0 (536 + i) wChk2.S0.mem = some (.lit 6, i) := by
+  decide +kernel
+
+theorem ok_chk2J1a : edgeOk2 [] chk2 join1 4 wChk2.S1 limJ1a = true ∧
+    (chk2.dirty ++ limJ1a).all (covered [] [] chk2 join1) = true := by decide +kernel
+
+theorem ok_chk2J1b : edgeOk2 [] chk2 join1 4 wChk2.S2 limJ1b = true ∧
+    (chk2.dirty ++ limJ1b).all (covered [] [] chk2 join1) = true := by decide +kernel
+
+theorem ok_chk2Cov1 : edgeOk2 σCov chk2 cov1 4 wChk2.S3 limFlag = true ∧
+    (chk2.dirty ++ limFlag).all (covered σCov [] chk2 cov1) = true := by decide +kernel
 
 /-! ## `g_note` -/
 

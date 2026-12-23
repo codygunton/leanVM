@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.BitDecompose.Body.Eval
+public import ProverX64V3Clmul.Execute.SegWalk.PutKit.Leaves
 
 /-!
 # `walk::<Segment>`'s `BitDecompose` handler (x86-64), the loop: from the head to the slot's cell
@@ -29,11 +30,12 @@ open LeanVM.Parameters (E)
 
 @[expose] public section
 
-/-- **An iteration's piece's facts**: the handler's frame at the head, the loop's own ghosts, the
-cell below `MAX_CELLS`, the bit's word's zero lanes. -/
-structure BPre [Kraken.Labels] (X : PCtx) : Prop extends HFrame X.d where
-  ex : ExOk X
-  tlt : X.t < 2 ^ 28
+/-- The frame words the loop's cuts state 16-aligned: `48(%rsp)`, `192(%rsp)`. -/
+def alOs : List Nat := [56, 200]
+
+/-- **An iteration's piece's facts**: the kit's (`LPre`: the handler's frame at the head, the
+loop's own ghosts, the cell below `2^28`), the bit's word's zero lanes. -/
+structure BPre [Kraken.Labels] (X : PCtx) : Prop extends LPre X fr alOs where
   v1 : X.v.c1.lane.toNat = 0
   v2 : X.v.c2.lane.toNat = 0
 
@@ -53,6 +55,8 @@ theorem LoopAt.bpre (H : HFrame X.d) (L : LoopAt X nbits bb w j) : BPre X where
   tlt := by
     have := L.bbLt; have := L.jlt; rw [L.t]
     unfold maxCells at *; omega
+  frIn := frIn_of H (by decide)
+  osOk := by decide
   v1 := by rw [L.v]; exact (bitOf_lanes w j).2.1
   v2 := by rw [L.v]; exact (bitOf_lanes w j).2.2
 
@@ -153,14 +157,13 @@ theorem lane_ens (hp : Placed code k) (H : BPre X) (L : LoopAt X nbits bb w j)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k X.d.m0 8 (Out X.d) NoH lane (PLn X j) g st) :
     Eventually (step1 Host.exe) (AtP k X ens (PN X fr)) st := by
-  obtain ⟨⟨hg, hdf, hst⟩, h49⟩ := hA.p
+  obtain ⟨⟨hg, -, -⟩, h49⟩ := hA.p
   have hl := L.lgh hg
   have hj : j < 192 := by have := L.jlt; have := L.nb; omega
   have hc : X.t < 2 ^ 28 := H.tlt
   have htj : X.t = bb + j := L.t
   refine hA.walk hp wLn ⟨trivial, trivial⟩ ⟨fun st' hl' ↦ ?_, trivial⟩
   obtain ⟨hm, -, hpc⟩ := hl'
-  have hreg := regions_eq (k := k) (B := lane) (rest := []) rfl hg (d := st.data)
   -- The new ghosts: the bit's word's lanes, the cell, `used`.
   have e : ∀ i, gOf (σE wLn.S0) (lane.envAt k g st.data) i =
       (sv [(30, bitT), (31, .lit 0), (32, .lit 0), (33, cellT), (47, usedT)] i).eval
@@ -206,57 +209,9 @@ theorem lane_ens (hp : Placed code k) (H : BPre X) (L : LoopAt X nbits bb w j)
         beq_eq_false_iff_ne.2 (show i ≠ 31 by omega), beq_eq_false_iff_ne.2 (show i ≠ 32 by omega),
         beq_eq_false_iff_ne.2 (show i ≠ 33 by omega), beq_eq_false_iff_ne.2 h47', Option.getD_none]
       rfl
-  have hused : WordAt st'.data.dmem (X.d.sa + 248#64) 8 (max X.d.s.seg.used (X.t + 1)) := by
-    have hB := hA.next (B := ens) (P' := fun _ _ ↦ True) (H' := NoH) hm hpc ok_LE.1
-      (fresh2_none (by decide)) (fun q hq ↦ by cases hq)
-      (bounds_ok H.align (by
-        rw [(base_rs (k := k) (B := ens) (rest := []) rfl).1]; exact hg'.base)
-        (os := [56, 200]) (by decide))
-      (fun a ha ↦ .inl (covered_all (σ := σE wLn.S0) (ex := []) (fun _ _ ↦ rfl) ok_LE.2
-        (ha.elim id False.elim))) trivial
-    have hmem : (usedW : Write) ∈ ens.words := by simp [ens, mkCut, usedW]
-    have hx : ((Sym.var 47).eval (ens.envAt k (gOf (σE wLn.S0) (lane.envAt k g st.data))
-        st'.data)).toNat = max X.d.s.seg.used (X.t + 1) := by
-      rw [Sym.eval, show (ens.envAt k (gOf (σE wLn.S0) (lane.envAt k g st.data)) st'.data).vars 47 =
-        gOf (σE wLn.S0) (lane.envAt k g st.data) 47 from rfl, h47]
-      exact FrameAddress.toNat_ofNat_lt (by omega)
-    have := cut_word hB hmem hx (by show _ < 2 ^ (8 * 8); omega)
-    rwa [(base_rs (k := k) (B := ens) (rest := []) rfl).2, hg'.sa] at this
-  -- The walk wrote the word and `used`.
-  have hW := hm.sameOutside_within hA.wf (FrameAddress.edgeOk2_lim ok_LE.1)
-  have hY : ∀ p, (∃ q ∈ limE, ∃ b sz, (lane.envAt k g st.data).regions[q.1]? = some (b, sz) ∧
-      b.toNat + q.2.1 ≤ p.toNat ∧ p.toNat < b.toNat + q.2.2) →
-      ((InRange (X.d.sa + 248#64) 8 p ∧ InRange X.d.sa segBytes p) ∨
-        InRange (frameReg X.d.R).1 (frameReg X.d.R).2 p) ∧
-        (InRange (frameReg X.d.R).1 (frameReg X.d.R).2 p → WP X fr p) := by
-    rintro p ⟨q, hq, b, sz, hb, h1, h2⟩
-    rw [hreg] at hb
-    simp only [limE, List.mem_cons, List.not_mem_nil, or_false] at hq
-    rcases hq with rfl | rfl <;>
-      simp only [List.map_nil, List.getElem?_cons_succ, List.getElem?_cons_zero,
-        Option.some.injEq, Prod.mk.injEq] at hb <;> obtain ⟨rfl, rfl⟩ := hb <;> dsimp only at h1 h2
-    · obtain ⟨hr, hf⟩ := lim0_in H.toHFrame (lo := 536) (hi := 560) (by decide) (by decide) h1 h2
-      exact ⟨.inr hf, fun _ ↦ .inr (.inr ⟨(528, 24), by simp [fr], hr⟩)⟩
-    · obtain ⟨hr, hs⟩ := lim1_in H.toHFrame (lo := 248) (hi := 256) (by decide) h1 h2
-      refine ⟨.inl ⟨hr, hs⟩, fun hf ↦ absurd hs ?_⟩
-      exact ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart' H.frame.noWrap
-        (H.on.held.disj.1 _ List.mem_cons_self) (H.frame.seg _ List.mem_cons_self) hf
-  have hstep : Stepped X fr (s0 X) (fun _ ↦ True) st'.data := by
-    refine stepped_write H.toHFrame hst (cut_rsp (B := lane) (rest := []) rfl rfl hA hg)
-      (hm.kept_ro hA.wf) hW (fun p hp ↦ ?_) (fun σ2 h2 tb2 hs _ ↦ ⟨?_, trivial⟩) rfl rfl
-    · obtain ⟨h1, h2⟩ := hY p hp
-      exact ⟨h1.imp_left (·.2), h2⟩
-    · refine hs.held.ensure (hm.kept_ro hA.wf) (fun p hf hn ↦ hW p fun hy ↦ ?_) hused
-      rcases (hY p hy).1 with h | h
-      · exact hn h.1
-      · exact frame_not_foot H.toHFrame hs h hf
-  exact .done _ ⟨_, hA.next (B := ens) (P' := PN X fr) (H' := NoH) hm hpc ok_LE.1
-    (fresh2_none (by decide)) (fun q hq ↦ by cases hq)
-    (bounds_ok H.align (by
-      rw [(base_rs (k := k) (B := ens) (rest := []) rfl).1]; exact hg'.base)
-      (os := [56, 200]) (by decide))
-    (fun a ha ↦ .inl (covered_all (σ := σE wLn.S0) (ex := []) (fun _ _ ↦ rfl) ok_LE.2
-      (ha.elim id False.elim))) ⟨hg', hm.df.trans hdf, hstep⟩⟩
+  exact .done _ (ens_leaf H.toLPre (A := lane) (B := ens) (limF := [(0, 536, 560)]) rfl rfl
+    ⟨rfl, rfl, rfl⟩ rfl
+    (by simp [ens, mkCut, usedW]) hA (fun h ↦ h.1) ok_LE.1 ok_LE.2 (by decide) hg' h47 hm hpc)
 
 end
 

@@ -24,6 +24,7 @@ event (region 2).
 - the model along the cuts: `s0` (after `ensure`), `cx`, `s1` (the slot's cell and machine), `s2`
   (stored), `s3` (the event pushed if not own), then `put`;
 - `Stepped`, `PF`, `SlotPlace`, `Flag`, and each cut's facts (`PN` … `PX`), as `Arith/Put/`'s;
+  `PPb`, `PCb` the slot's over any machine `b` (an `observe`'s too);
 - the entry: `gE_gh`, `gE_fixed`, `wf_rs`, `stepped_refl`, `bounds_ok` (a copy's 16-aligned
   frame words).
 -/
@@ -148,19 +149,32 @@ def PN [Kraken.Labels] (X : PCtx) (fr : List (Nat × Nat)) :
     (Nat → BitVec 64) → MachineData → Prop :=
   PF X fr (s0 X) fun _ ↦ True
 
-/-- At the page's slot: an own cell, its page one of the `n`; the slot (ghost 21), the cell's
-offset in its page (ghost 36), the page's index (ghost 37); the not-own flag. -/
-def PP [Kraken.Labels] (X : PCtx) (fr : List (Nat × Nat)) (g : Nat → BitVec 64) :
-    MachineData → Prop :=
-  PF X fr (s0 X) (fun _ ↦ X.d.s.own X.t = true ∧ X.t / pageCells < X.d.n ∧
+/-- At the page's slot, the machine at `b` (`s0 X` in a `put`, `X.d.s` in an `observe`): an own
+cell, its page one of the `n`; the slot (ghost 21), the cell's offset in its page (ghost 36), the
+page's index (ghost 37); the not-own flag. -/
+def PPb [Kraken.Labels] (X : PCtx) (fr : List (Nat × Nat)) (b : SegMem GPow)
+    (g : Nat → BitVec 64) : MachineData → Prop :=
+  PF X fr b (fun _ ↦ X.d.s.own X.t = true ∧ X.t / pageCells < X.d.n ∧
     g 21 = X.d.pgt + BitVec.ofNat 64 (8 * (X.t / pageCells)) ∧
     g 36 = BitVec.ofNat 64 (cellBytes * (X.t % pageCells)) ∧
     g 37 = BitVec.ofNat 64 (X.t / pageCells) ∧ Flag X g) g
 
-/-- At the cell: the slot's cell at ghost 22, where it lies; the not-own flag. -/
+/-- At the page's slot after `ensure`. -/
+def PP [Kraken.Labels] (X : PCtx) (fr : List (Nat × Nat)) (g : Nat → BitVec 64) :
+    MachineData → Prop :=
+  PPb X fr (s0 X) g
+
+/-- At the cell, the machine at `b`: `b`'s slot's cell at ghost 22, where it lies; the not-own
+flag; the machine after the slot. -/
+def PCb [Kraken.Labels] (X : PCtx) (fr : List (Nat × Nat)) (b : SegMem GPow)
+    (g : Nat → BitVec 64) (m : MachineData) : Prop :=
+  PF X fr (b.slot X.t).2 (fun h2 ↦ CellAt m.dmem (g 22) (b.slot X.t).1 ∧ SlotPlace X h2 (g 22) ∧
+    Flag X g) g m
+
+/-- At the cell after `ensure`. -/
 def PC [Kraken.Labels] (X : PCtx) (fr : List (Nat × Nat)) (g : Nat → BitVec 64)
     (m : MachineData) : Prop :=
-  PF X fr (s1 X) (fun h2 ↦ CellAt m.dmem (g 22) (cx X) ∧ SlotPlace X h2 (g 22) ∧ Flag X g) g m
+  PCb X fr (s0 X) g m
 
 /-- The cell stored: it was not written; its old state (ghost 48); the flag. -/
 def PT [Kraken.Labels] (X : PCtx) (fr : List (Nat × Nat)) (g : Nat → BitVec 64) :

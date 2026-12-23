@@ -15,11 +15,14 @@ frame words `os`), proves its walks' checks (`edgeOk2`, `callOk2`, the leaves' v
 
 - after `ensure`: `ens_leaf` (from the leaf that stores `used`);
 - the own test: `pg_leaf` (an own cell's page slot), `pgCell_leaf` (the slot's cell), `over_leaf`
-  (`Segment::over`, any other cell);
+  (`Segment::over`, any other cell), over any machine `b` with the entry's own ranges (`s0 X` after
+  `ensure` in a `put`, the entry's in an `observe`);
 - the store's tests: `store_leaf`, `conflict_leaf`, `same_leaf`;
 - the event: `own_leaf`, `room_leaf`, `grow_leaf` (`grow_one<Event>`), `gret_leaf`, `evSlot_leaf`,
   `push_leaf`;
 - `spread`: `spread_leaf`; `put` done: `keep_leaf`.
+
+The own test's conditions from the kit's ghosts: `own_evals`.
 
 The values a copy's walks compute from the cell: `trunc_eval`, `idxT_eval`, `pageLtT_eval`,
 `offT_eval`; the word's lanes as the code writes them: `LaneSym`.
@@ -33,7 +36,7 @@ open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.SegWalk.FrameAddress (Out NoH toNat_ofNat_lt ult_ofNat)
 open ProverX64V3Clmul.Execute.SegWalk.Arith.Put (load_word state_eval stateReg_eval inLim_range
   lane_eval eq64_eval word_eq_iff same_of_nil at2_nextO mapped_sub noWrap_sub apart_sub inRange_add
-  inRange_sub linked_eval limCall climSeg limAb)
+  inRange_sub linked_eval limCall climSeg limAb below_eval atLeast_eval inRange_eval u32v)
 open ProverX64V3Clmul.Execute.SegWalk.Arith (slot_own slot_over_eq)
 open ProverAsm.Model.Segments (SegMem)
 open ProverAsm.Model.Hints (GPow)
@@ -124,7 +127,8 @@ keeps. -/
 def LaneSym [Kraken.Labels] (X : PCtx) (x : UInt64) (l : Sym) : Prop :=
   ∀ env : Env, Gh X env.vars → (l.eval env).toNat % 256 ^ 8 = x.toNat
 
-/-- The word's three lanes (ghosts `30`, `31`, `32`) in the frame from `vo` (region 0 from `R - 8`). -/
+/-- The word's three lanes (ghosts `30`, `31`, `32`) in the frame from `vo` (region 0 from
+`R - 8`). -/
 def valAt (vo : Nat) : List Write :=
   [⟨0, vo + 8, 8, .var 30⟩, ⟨0, vo + 16, 8, .var 31⟩, ⟨0, vo + 24, 8, .var 32⟩]
 
@@ -156,6 +160,36 @@ theorem LaneSym.v2 : LaneSym X X.v.c2.lane (.var 32) := .var fun _ hg ↦ hg.v2
 theorem LaneSym.zero {x : UInt64} (hx : x.toNat = 0) : LaneSym X x (.lit 0) := fun _ _ ↦ by
   rw [hx]; rfl
 
+/-! ## The own test -/
+
+/-- **The own test's conditions** as every copy's walk computes them from the kit's ghosts (`R1`,
+`R2` the copy's scratch registers of the second range's `setbe`/`setb`): below the first range,
+at or past its end, outside the second range, the page past the page table. -/
+theorem own_evals (H : LPre X fr os) {env : Env} (hg : Gh X env.vars) (R1 R2 : Sym) :
+    ((SBool.cmp .ult .W32 (u32v 40) (.var 33)).not.and
+        (SBool.cmp .eq .W32 (u32v 40) (.var 33)).not).eval env =
+      decide (X.t < X.d.s.seg.own.1.1) ∧
+    (SBool.cmp .ult .W32 (.var 33) (u32v 41)).not.eval env = decide (X.d.s.seg.own.1.2 ≤ X.t) ∧
+    (SBool.cmp .eq .W8 (.bin .and .W8 (.bin .merge .W8 R1 (.ite ((SBool.cmp .ult .W32 (u32v 42)
+      (.var 33)).or (SBool.cmp .eq .W32 (u32v 42) (.var 33))) (.lit 1) (.lit 0)))
+      (.bin .merge .W8 R2 (.ite (SBool.cmp .ult .W32 (.var 33) (u32v 43)) (.lit 1) (.lit 0))))
+      (.lit 0)).eval env = decide (¬ (X.d.s.seg.own.2.1 ≤ X.t ∧ X.t < X.d.s.seg.own.2.2)) ∧
+    (SBool.cmp .ult .W64 (.bin .shr .W32 (.un .trunc .W32 (.var 33)) (.lit 16)) (.var 46)).not.eval
+      env = decide (¬ X.t / 65536 < X.d.n) := by
+  have hc : X.t < 2 ^ 28 := H.tlt
+  obtain ⟨ho0, ho1, ho2, ho3⟩ := own_lt H.toHFrame
+  have hn : X.d.n < 2 ^ 64 := by
+    have e : (256 : Nat) ^ 8 = 2 ^ 64 := by norm_num
+    exact e ▸ FrameAddress.wordAt_lt H.on.held.full.pages.2
+  have h33 : env.vars 33 = BitVec.ofNat 64 X.t := hg.t
+  refine ⟨below_eval h33 hg.own0 (by omega) ho0, atLeast_eval h33 hg.own1 (by omega) ho1, ?_, ?_⟩
+  · rw [inRange_eval R1 R2 h33 hg.own2 hg.own3 (by omega) ho2 ho3]
+    by_cases h1 : X.d.s.seg.own.2.1 ≤ X.t <;> by_cases h2 : X.t < X.d.s.seg.own.2.2 <;>
+      simp [h1, h2]
+  · show (!(SBool.cmp .ult .W64 _ (.var 46)).eval env) = _
+    rw [pageLtT_eval h33 hg.n (by omega) hn]
+    by_cases h : X.t / 65536 < X.d.n <;> simp [h]
+
 /-! ## The cuts -/
 
 /-- **A cut's bounds**: the aligned frame words. -/
@@ -180,10 +214,12 @@ theorem Shape.rsp_at {A : Cut2} {rest : List (Nat × Nat)} (SA : Shape A rest os
 
 /-! ## After `ensure` -/
 
-/-- **`ensure(t)` done**: a leaf from `A` (stepped to the handler's machine) at `B`, the cut after
-`ensure` (`used`, ghost 47, at `248` of the segment). The walk wrote `used` and frame ranges
+/-- **`ensure(t)` done**: a leaf from `A` (any cut over the frame and the segment, RSP `R`,
+stepped to the handler's machine) at `B`, the cut after `ensure` (`used`, ghost 47, at `248` of
+the segment). The walk wrote `used` and frame ranges
 `limF` of the copy's `fr`; its new ghosts keep the kit's (`hg'`), `used` the new one. -/
-theorem ens_leaf (H : LPre X fr os) {A B : Cut2} (SA : Shape A [] os) (SB : Shape B [] os)
+theorem ens_leaf (H : LPre X fr os) {A B : Cut2} (hArs : A.rs = rs)
+    (hArsp : A.S.reg .rsp = some (.ptr 0 8)) (SB : Shape B [] os)
     (hBa : B.aliases = []) (hBu : (⟨1, 248, 8, .var 47⟩ : Write) ∈ B.words)
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k X.d.m0 8 (Out X.d) NoH A P g st) {Q : SegHdrs → Prop}
@@ -197,7 +233,8 @@ theorem ens_leaf (H : LPre X fr os) {A B : Cut2} (SA : Shape A [] os) (SB : Shap
     (hpc : st'.pc = Host.addrOf (k + B.i)) : AtP k X B (PN X fr) st' := by
   obtain ⟨hg, hdf, hst⟩ := hP hA.p
   have hc : X.t < 2 ^ 28 := H.tlt
-  have hreg := regions_eq (k := k) (B := A) (rest := []) SA.rs hg (d := st.data)
+  have hreg := regions_eq (k := k) (B := A) (rest := []) (by rw [hArs, List.append_nil]) hg
+    (d := st.data)
   have hu : X.d.s.seg.used < 2 ^ 64 := FrameAddress.wordAt_lt H.on.held.full.seg.used
   have hcv : ∀ a, InLim (A.envAt k g st.data) (A.dirty ++ (limF ++ [(1, 248, 256)])) a ∨
       NoH g a → InLim (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) B.dirty a ∨
@@ -241,7 +278,9 @@ theorem ens_leaf (H : LPre X fr os) {A B : Cut2} (SA : Shape A [] os) (SB : Shap
       exact ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart' H.frame.noWrap
         (H.on.held.disj.1 _ List.mem_cons_self) (H.frame.seg _ List.mem_cons_self) hf
   have hstep : Stepped X fr (s0 X) (fun _ ↦ True) st'.data := by
-    refine stepped_write H.toHFrame hst (SA.rsp_at hA hg) (hm.kept_ro hA.wf) hW
+    refine stepped_write H.toHFrame hst
+      (cut_rsp (B := A) (rest := []) (by rw [hArs, List.append_nil]) hArsp hA hg)
+      (hm.kept_ro hA.wf) hW
       (fun p hp ↦ ?_) (fun σ2 h2 tb2 hs _ ↦ ⟨?_, trivial⟩) rfl rfl
     · obtain ⟨h1, h2⟩ := hY p hp
       exact ⟨h1.imp_left (·.2), h2⟩
@@ -260,7 +299,8 @@ theorem pg_leaf (H : LPre X fr os) {A B : Cut2} (SA : Shape A [] os)
     (SB : Shape B [(21, 8)] os)
     (hBa : B.aliases = [(mkAdd64 (.var 45) (mkBin .mul .W64 (.var 37) (.lit 8)), 2, 0)])
     (hBb : B.born = []) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k X.d.m0 8 (Out X.d) NoH A (PN X fr) g st) {S : SState} {a34 a36 a37 : Sym}
+    {b : SegMem GPow} (hA : At2 k X.d.m0 8 (Out X.d) NoH A (PF X fr b fun _ ↦ True) g st)
+    (hbo : b.seg.own = X.d.s.seg.own) {S : SState} {a34 a36 a37 : Sym}
     (hok : edgeOk2 (σPg a34 a36 a37) A B 2 S [] = true)
     (hcov : A.dirty.all (covered (σPg a34 a36 a37) [] A B) = true)
     (h36 : a36.eval (A.envAt k g st.data) = BitVec.ofNat 64 (32 * (X.t % 65536)))
@@ -268,7 +308,7 @@ theorem pg_leaf (H : LPre X fr os) {A B : Cut2} (SA : Shape A [] os)
     (hfl : (a34.eval (A.envAt k g st.data)).setWidth 8 = 0#8)
     (hown : X.d.s.own X.t = true) (hidx : X.t / 65536 < X.d.n)
     {st' : MachineState} (hm : Match (A.envAt k g st.data) S st'.data)
-    (hpc : st'.pc = Host.addrOf (k + B.i)) : AtP k X B (PP X fr) st' := by
+    (hpc : st'.pc = Host.addrOf (k + B.i)) : AtP k X B (PPb X fr b) st' := by
   obtain ⟨hg, hdf, hst⟩ := hA.p
   have hg' : Gh X (gOf (σPg a34 a36 a37) (A.envAt k g st.data)) :=
     hg.over H.ex (lookup_none (ks := [21, 34, 36, 37]) rfl (by decide))
@@ -295,7 +335,8 @@ theorem pg_leaf (H : LPre X fr os) {A B : Cut2} (SA : Shape A [] os)
   have hk0 : Kept X.d.m0.dmem st'.data.dmem := hA.kept.trans hk
   have hmapP : Mapped X.d.m0.dmem X.d.pgt (8 * X.d.n) :=
     H.on.held.mapped (X.d.pgt, 8 * X.d.n) (by simp)
-  have hfr : Fresh2 X.d.m0 st'.data (Out X.d) B (gOf (σPg a34 a36 a37) (A.envAt k g st.data)) 2 := by
+  have hfr : Fresh2 X.d.m0 st'.data (Out X.d) B
+      (gOf (σPg a34 a36 a37) (A.envAt k g st.data)) 2 := by
     refine fresh3 (B := B) (j := 21) (n := 8) SB.rs hg' ?_ ?_ ?_ ?_ ?_
       (fun h ↦ by rw [hBb] at h; cases h)
     all_goals rw [h21]
@@ -308,16 +349,17 @@ theorem pg_leaf (H : LPre X fr os) {A B : Cut2} (SA : Shape A [] os)
       rw [BitVec.add_assoc, ← BitVec.ofNat_add]
       exact out_pgt H.toHFrame _ (by omega)
   have hsame := same_of_nil hA.wf hm (FrameAddress.edgeOk2_lim hok)
-  have hstep : Stepped X fr (s0 X) (fun _ ↦ X.d.s.own X.t = true ∧ X.t / pageCells < X.d.n ∧
+  have hstep : Stepped X fr b (fun _ ↦ X.d.s.own X.t = true ∧ X.t / pageCells < X.d.n ∧
       gOf (σPg a34 a36 a37) (A.envAt k g st.data) 21 =
         X.d.pgt + BitVec.ofNat 64 (8 * (X.t / pageCells)) ∧
       gOf (σPg a34 a36 a37) (A.envAt k g st.data) 36 =
         BitVec.ofNat 64 (cellBytes * (X.t % pageCells)) ∧
       gOf (σPg a34 a36 a37) (A.envAt k g st.data) 37 = BitVec.ofNat 64 (X.t / pageCells) ∧
       Flag X (gOf (σPg a34 a36 a37) (A.envAt k g st.data))) st'.data :=
-    stepped_keep H.toHFrame hst (SA.rsp_at hA hg) hk hsame rfl
-      fun _ _ ↦ ⟨hown, hidx, h21, h36', h37', by unfold Flag; simp only [hown, ↓reduceIte]; exact hfl⟩
-  refine ⟨_, hA.next (B := B) (P' := PP X fr) (H' := NoH) hm hpc hok hfr ?_ (SB.bd H hg')
+    stepped_keep H.toHFrame hst (SA.rsp_at hA hg) hk hsame hbo
+      fun _ _ ↦ ⟨hown, hidx, h21, h36', h37',
+        by unfold Flag; simp only [hown, ↓reduceIte]; exact hfl⟩
+  refine ⟨_, hA.next (B := B) (P' := PPb X fr b) (H' := NoH) hm hpc hok hfr ?_ (SB.bd H hg')
     (fun a ha ↦ .inl (covered_all (σ := σPg a34 a36 a37) (ex := []) (fun _ _ ↦ rfl) hcov
       (by rw [List.append_nil] at ha; exact ha.elim id False.elim)))
     ⟨hg', hm.df.trans hdf, hstep⟩⟩
@@ -335,16 +377,17 @@ theorem pg_leaf (H : LPre X fr os) {A B : Cut2} (SA : Shape A [] os)
 ghost 22, born), the cell's address `a22` the page's base plus the cell's offset. -/
 theorem pgCell_leaf (H : LPre X fr os) {A B : Cut2} (SA : Shape A [(21, 8)] os)
     (SB : Shape B [(22, 32)] os) (hBa : B.aliases = []) (hBb : B.born = [2])
-    {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k X.d.m0 8 (Out X.d) NoH A (PP X fr) g st) {S : SState} {a22 : Sym}
+    {g : Nat → BitVec 64} {st : MachineState} {b : SegMem GPow}
+    (hA : At2 k X.d.m0 8 (Out X.d) NoH A (PPb X fr b) g st) (hbo : b.seg.own = X.d.s.seg.own)
+    {S : SState} {a22 : Sym}
     (hok : edgeOk2 [(22, a22)] A B 2 S [] = true)
     (hcov : A.dirty.all (covered [(22, a22)] [] A B) = true)
     (h22 : a22.eval (A.envAt k g st.data) =
       BinOp.apply .add .W64 ((A.envAt k g st.data).load 2 0 8) (g 36))
     {st' : MachineState} (hm : Match (A.envAt k g st.data) S st'.data)
-    (hpc : st'.pc = Host.addrOf (k + B.i)) : AtP k X B (PC X fr) st' := by
+    (hpc : st'.pc = Host.addrOf (k + B.i)) : AtP k X B (PCb X fr b) st' := by
   obtain ⟨hg, hdf, σ2, h2, tb2, hs, hown, hidx, h21, h36, -, hflag⟩ := hA.p
-  have hown0 : (s0 X).own X.t = true := hown
+  have hown0 : b.own X.t = true := by unfold SegMem.own; rw [hbo]; exact hown
   obtain ⟨hpgW, hcellA, hs1⟩ := slot_own hs.held hown0 hidx
   have hlt : X.t < pageCells * X.d.n := by
     have := hidx
@@ -388,18 +431,18 @@ theorem pgCell_leaf (H : LPre X fr os) {A B : Cut2} (SA : Shape A [(21, 8)] os)
         (apart_symm ((List.pairwise_cons.1 H.on.held.disj.2).1 _ (List.mem_cons_of_mem _
           (List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _ hpR))))))
     · exact fun _ i hi ↦ .inl (.inr (.inr (.inr (.inl ⟨X.t, hlt, hown, inRange_add hi⟩))))
-  have hcell' : CellAt st'.data.dmem (cellAddr X.d.pg X.t) (cx X) :=
+  have hcell' : CellAt st'.data.dmem (cellAddr X.d.pg X.t) (b.slot X.t).1 :=
     CellAt.agree hcellA fun i _ ↦ hsame _
-  have hstep : Stepped X fr (s1 X) (fun h2 ↦
-      CellAt st'.data.dmem (gOf [(22, a22)] (A.envAt k g st.data) 22) (cx X) ∧
+  have hstep : Stepped X fr (b.slot X.t).2 (fun h2 ↦
+      CellAt st'.data.dmem (gOf [(22, a22)] (A.envAt k g st.data) 22) (b.slot X.t).1 ∧
       SlotPlace X h2 (gOf [(22, a22)] (A.envAt k g st.data) 22) ∧
       Flag X (gOf [(22, a22)] (A.envAt k g st.data))) st'.data := by
-    have e1 : s1 X = s0 X := hs1
+    have e1 : (b.slot X.t).2 = b := hs1
     rw [e1]
     exact stepped_keep H.toHFrame (Q := fun _ ↦ True) ⟨σ2, h2, tb2, hs, trivial⟩
-      (SA.rsp_at hA hg) hk hsame rfl
+      (SA.rsp_at hA hg) hk hsame hbo
       fun _ _ ↦ ⟨by rw [h22']; exact hcell', .inl ⟨hown, h22', hlt⟩, hflag⟩
-  exact ⟨_, hA.next (B := B) (P' := PC X fr) (H' := NoH) hm hpc hok hfr
+  exact ⟨_, hA.next (B := B) (P' := PCb X fr b) (H' := NoH) hm hpc hok hfr
     (fun q hq ↦ by rw [hBa] at hq; cases hq) (SB.bd H hg')
     (fun a ha ↦ .inl (covered_all (σ := [(22, a22)]) (ex := []) (fun _ _ ↦ rfl) hcov
       (by rw [List.append_nil] at ha; exact ha.elim id False.elim)))
@@ -411,7 +454,8 @@ bucket's cell, ghost 22 from RAX, born), or a stop entry in `over`. -/
 theorem over_leaf (hO : OverSpec X.d.rt X.d.S) (H : LPre X fr os) {A B : Cut2}
     (SA : Shape A [] os) (hAb : A.born = []) (SB : Shape B [(22, 32)] os) (hBa : B.aliases = [])
     (hBb : B.born = [2]) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k X.d.m0 8 (Out X.d) NoH A (PN X fr) g st) (hown : X.d.s.own X.t = false)
+    {b : SegMem GPow} (hA : At2 k X.d.m0 8 (Out X.d) NoH A (PF X fr b fun _ ↦ True) g st)
+    (hbo : b.seg.own = X.d.s.seg.own) (hown : X.d.s.own X.t = false)
     {S : SState} {a34 : Sym}
     (hok : callOk2 [(34, a34)] [(.rax, 22)] [] A B 2 S limCall climSeg [] = true)
     (hlim : writesWithin S limCall = true)
@@ -422,7 +466,7 @@ theorem over_leaf (hO : OverSpec X.d.rt X.d.S) (H : LPre X fr os) {A B : Cut2}
     (hfl : (a34.eval (A.envAt k g st.data)).setWidth 8 = 1#8)
     {st1 : MachineState} (hm : Match (A.envAt k g st.data) S st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call overLabel B.i)) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtP k X B (PC X fr) st' ∨ AtStop st') st1 := by
+    Eventually (step1 Host.exe) (fun st' ↦ AtP k X B (PCb X fr b) st' ∨ AtStop st') st1 := by
   obtain ⟨hg, hdf, hst⟩ := hA.p
   have hc : X.t < 2 ^ 28 := H.tlt
   have hwf := hA.wf
@@ -461,9 +505,10 @@ theorem over_leaf (hO : OverSpec X.d.rt X.d.S) (H : LPre X fr os) {A B : Cut2}
       unfold NoWrap at hnwF
       exact (ProverX64V3Clmul.Runtime.inRange_iff (by omega)).2 ⟨by omega, h2⟩)
   obtain ⟨σ2, h2, tb2, -, hPc, hpost⟩ :=
-    stepped_call H.toHFrame H.frIn hst hr0 hdf rfl hr1 (hm.df.trans hdf) hk1 hw1
+    stepped_call H.toHFrame H.frIn hst hr0 hdf hbo hr1 (hm.df.trans hdf) hk1 hw1
       fun p h ↦ ⟨slot_frame H.toHFrame h, .inr (.inl h)⟩
-  have e : (s0 X).slot X.t = (s0 X).over X.t := slot_over_eq (s := s0 X) hown
+  have hownb : b.own X.t = false := by unfold SegMem.own; rw [hbo]; exact hown
+  have e : b.slot X.t = b.over X.t := slot_over_eq (s := b) hownb
   have hmap0 : ∀ (r : Nat) (b : BitVec 64) (n : Nat),
       (A.envAt k g st.data).regions[r]? = some (b, n) → ∀ i < n,
         (X.d.m0.dmem.get? (b + BitVec.ofNat 64 i)).isSome := by
@@ -478,28 +523,28 @@ theorem over_leaf (hO : OverSpec X.d.rt X.d.S) (H : LPre X fr os) {A B : Cut2}
       obtain ⟨rfl, rfl⟩ := hb
       exact H.on.held.mapped _ List.mem_cons_self i hi
     · simp at hb
-  have hS := hO σ2 h2 (s0 X) X.d.pg X.d.pgt X.d.ga X.d.n X.d.gh tb2
+  have hS := hO σ2 h2 b X.d.pg X.d.pgt X.d.ga X.d.n X.d.gh tb2
   unfold SpecOrStop at hS
-  have hPc' : SegCallPre X.d.rt X.d.S σ2 (reg st1.data .rdi) h2 (s0 X) X.d.pg X.d.pgt X.d.ga
+  have hPc' : SegCallPre X.d.rt X.d.S σ2 (reg st1.data .rdi) h2 b X.d.pg X.d.pgt X.d.ga
       X.d.n X.d.gh tb2 st1.data := by rw [hrdi1]; exact hPc
   refine (hA.callS (Stp := AtStop) (B := B) (σ := [(34, a34)]) (res := [(.rax, 22)]) (resM := [])
-    (p := 2) (cp := []) (H' := NoH) (P' := PC X fr) (lim := limCall) (clim := climSeg)
+    (p := 2) (cp := []) (H' := NoH) (P' := PCb X fr b) (lim := limCall) (clim := climSeg)
     (Rc := FrameAddress.RcIns (A.envAt k g st.data) X.d)
-    (Pc := fun m ↦ SegCallPre X.d.rt X.d.S σ2 (reg m .rdi) h2 (s0 X) X.d.pg X.d.pgt X.d.ga X.d.n
+    (Pc := fun m ↦ SegCallPre X.d.rt X.d.S σ2 (reg m .rdi) h2 b X.d.pg X.d.pgt X.d.ga X.d.n
       X.d.gh tb2 m)
-    (Qc := fun m m' ↦ SegCallPost X.d.rt X.d.S σ2 (reg m .rdi) h2 (s0 X) X.d.pg X.d.pgt X.d.ga
-      X.d.n X.d.gh tb2 ((s0 X).over (u32Arg m .rsi)).2 (fun _ ↦ False)
+    (Qc := fun m m' ↦ SegCallPost X.d.rt X.d.S σ2 (reg m .rdi) h2 b X.d.pg X.d.pgt X.d.ga
+      X.d.n X.d.gh tb2 (b.over (u32Arg m .rsi)).2 (fun _ ↦ False)
       (fun h' m' ↦ ∃ i ≤ h'.x.over.mask, (h'.x.over.ctrl i).toNat < 0x80 ∧
         h'.x.over.key i = u32Arg m .rsi ∧ reg m' .rax = bucketAt h'.x.overCtrl i + 8#64 ∧
-        CellAt m'.dmem (reg m' .rax) ((s0 X).over (u32Arg m .rsi)).1) m m')
+        CellAt m'.dmem (reg m' .rax) (b.over (u32Arg m .rsi)).1) m m')
     hm hpc hS hPc' rfl hok ?_).mono
     fun _ h ↦ h.imp (fun h ↦ ⟨_, h⟩) id
   intro st2 hq
-  have hq' : SegCallPost X.d.rt X.d.S σ2 X.d.sa h2 (s0 X) X.d.pg X.d.pgt X.d.ga X.d.n X.d.gh tb2
-      ((s0 X).over X.t).2 (fun _ ↦ False)
+  have hq' : SegCallPost X.d.rt X.d.S σ2 X.d.sa h2 b X.d.pg X.d.pgt X.d.ga X.d.n X.d.gh tb2
+      (b.over X.t).2 (fun _ ↦ False)
       (fun h' m' ↦ ∃ i ≤ h'.x.over.mask, (h'.x.over.ctrl i).toNat < 0x80 ∧
         h'.x.over.key i = X.t ∧ reg m' .rax = bucketAt h'.x.overCtrl i + 8#64 ∧
-        CellAt m'.dmem (reg m' .rax) ((s0 X).over X.t).1) st1.data st2.data := by
+        CellAt m'.dmem (reg m' .rax) (b.over X.t).1) st1.data st2.data := by
     have := hq
     simp only [hrsi1, hrdi1] at this
     exact this
@@ -546,12 +591,10 @@ theorem over_leaf (hO : OverSpec X.d.rt X.d.S) (H : LPre X fr os) {A B : Cut2}
     SB.bd H hg2,
     fun a ha ↦ Or.inl (covered_all (gC_gok _ _ _ _ _) hcov (ha.elim id False.elim)),
     hg2, hdf2, σ3, h3, tb3, ?_, ?_⟩
-  · unfold s1
-    rw [e]
+  · rw [e]
     exact hs3
   · refine ⟨?_, .inr ⟨hown, i, hi, hfull, hkey, hrax⟩, ?_⟩
-    · unfold cx
-      rw [e]
+    · rw [e]
       exact hcell
     · unfold Flag
       simp only [hown, Bool.false_eq_true, ↓reduceIte]
@@ -760,11 +803,13 @@ theorem same_leaf (H : LPre X fr os) {A B : Cut2} (SA : Shape A [(22, 32)] os)
         (by omega) (by omega)
       rcases Nat.lt_or_ge i 8 with h8 | h8
       · rw [get?_of_wordAt hn1 h8, get?_of_wordAt hcell.c1 h8]
+        rfl
       · have e : g 22 + BitVec.ofNat 64 8 + BitVec.ofNat 64 i =
             g 22 + BitVec.ofNat 64 16 + BitVec.ofNat 64 (i - 8) := by
           rw [BitVec.add_assoc, BitVec.add_assoc, ← BitVec.ofNat_add, ← BitVec.ofNat_add,
             show 8 + i = 16 + (i - 8) by omega]
         rw [e, get?_of_wordAt hn2 (by omega), get?_of_wordAt hcell.c2 (by omega)]
+        rfl
     · exact hm.sameOutside_within hA.wf (FrameAddress.edgeOk2_lim hok) p hp
   have hput : X.d.s.put X.t X.v = s1 X :=
     ProverAsm.Model.Segments.SegMem.put_same' s1_slot hw heq
