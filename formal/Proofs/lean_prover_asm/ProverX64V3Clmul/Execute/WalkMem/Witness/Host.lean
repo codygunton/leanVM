@@ -1,0 +1,202 @@
+module
+
+public import ProverAsm.Runtime.LibcWitness.Host
+public import ProverX64V3Clmul.Execute.WalkMem.Contract
+public import ProverX64V3Clmul.Execute.ErrConsts
+public meta import ProverAsm.Runtime.LibcWitness.Host
+public meta import ProverX64V3Clmul.Execute.WalkMem.Contract
+public meta import ProverX64V3Clmul.Execute.ErrConsts
+public meta import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteMem
+public meta import ProverAsm.Runtime.LibcWitness.Code
+public meta import Bridge.NativeRustcX64.Code.Common.Memcpy
+public meta import Bridge.NativeRustcX64.Code.Common.Memset
+public meta import Bridge.ProverAsm.Statement.Runtime.Pool
+
+/-!
+# A host that places `walk::<Mem>`
+
+`whost`: the `Host` that `mkX64Host` builds from the witness's C library, rustc's `memcpy` and
+`memset` (`LibcWitness.spec`), `ExecuteMem.code` at `0x400000`, and the read-only objects
+`walk::<Mem>`'s precondition names as sections (`roSecs`): the jump tables, the hints' names'
+tables, the product's lookups, the Keccak handler's tables, the hints' callees' lookups,
+`FROBENIUS`, the closure's vtable and `TABLE`, section `j` at `roAddr j`. The runtime's GOT slots
+are `LibcWitness.lay`'s.
+
+The labels' addresses come from the layout (`host_ro`, `host_got`), never from evaluating it. The
+jump tables' entries are offsets the layout fixes: `jtVal t j` is table `t`'s entry `j`, and
+`jt_val` checks that it reaches its target's label, which `jt_label` checks is the directive
+`jtTarget t j` of the code.
+-/
+
+@[expose] public section
+
+namespace ProverX64V3Clmul.Execute.WalkMem.Witness
+
+open NativeRustcX64 NativeRustcX64.BinaryBridge ProverAsm.Runtime ProverAsm.Runtime.LibcWitness
+open ProverX64V3Clmul.Hints ProverX64V3Clmul.Execute
+
+/-- The read-only sections and their sizes: `0`–`2` the jump tables, `3`, `4` the hints' names'
+tables, `5`, `6` the product's lookups, `7`–`9` the Keccak handler's tables, `10`–`16` the hints'
+callees' lookups (`lookupLabels`), `17` `FROBENIUS`, `18` the closure's vtable, `19` `TABLE`,
+`20`, `21` the strings `ExecError::new` reads (`errConsts`). -/
+def roSecs : List (Label × Nat) :=
+  [(jtLabel 0, 64), (jtLabel 1, 16), (jtLabel 2, 24), (hintNamesLabel, 16), (hintNamesRelLabel, 64),
+    (lcpi0Label, 16), (lcpi1Label, 16), (cellPartsLabel, 272),
+    (ProverAsm.Statement.Keccak.rcLabel, 192), (zeroWordLabel, 24)] ++ lookupLabels.map (·, 16) ++
+    [(Field.Inv.frobLabel, 6144), (vtableLabel, 40), (tableLabel, 664), (unknownFnLabel, 12),
+      (lineTemplateLabel, 13)]
+
+/-- The first read-only section's address. -/
+abbrev roBase : Nat := 0x600000
+
+/-- Section `j`'s address: `8 KiB` apart. -/
+abbrev roAddr (j : Nat) : Nat := roBase + 0x2000 * j
+
+/-- `TOPOLOGY`, `POOL` and `GLOBAL_PANIC_COUNT`, as in `LibcWitness.spec`. -/
+def staticSecs : List (Label × List UInt8) :=
+  [(topologyLabel, List.replicate 24 0), (poolLabel, List.replicate 16 0),
+    (globalPanicCountLabel, List.replicate 8 0)]
+
+/-- The witness's functions and sections: `LibcWitness.spec`'s, `ExecuteMem.code`, `roSecs`. -/
+def spec : X64ElfSpec where
+  codeFns := [("libc", libc), (Common.Memcpy.entryLabel, Common.Memcpy.code),
+    (Common.Memset.entryLabel, Common.Memset.code), (ExecuteMem.entryLabel, ExecuteMem.code)]
+  rodataSecs := staticSecs ++ roSecs.map fun s ↦ (s.1, List.replicate s.2 0)
+  gotSyms := []
+  hiddenSyms := []
+
+/-- `LibcWitness.lay` with `ExecuteMem.code` at `0x400000` and the sections at `roAddr`. -/
+def lay : X64ElfLayout where
+  codeAddrs := [0x100000, 0x200000, 0x300000, 0x400000]
+  instrSizes := (spec.codeFns.zip [0x100000, 0x200000, 0x300000, 0x400000]).map fun (f, a) ↦
+    witnessSizes a f.2
+  rodataAddrs := [0x8000, 0x8800, 0x9800] ++ (List.range roSecs.length).map roAddr
+  gotAddrs := runtimeSyms.zipIdx.map fun (l, j) ↦ (l, gotW.toNat + 8 * j)
+
+/-- The layout passes `mkX64Host`'s checks. By `heavy_decide`, not `decide +kernel`:
+`witnessSizes`' body is not exposed to the kernel, and the kernel's evaluation of `structuralOk`
+over `ExecuteMem.code`'s directives recurses too deep; a kernel-checkable placement of the host is
+lane A's (the Bridge's). Under `--kernel-checks` this check, and so the witness, does not pass
+until then. -/
+theorem lay_structuralOk : lay.structuralOk spec = true := by heavy_decide
+
+/-- **The witness host.** It takes precedence over `LibcWitness.host` where both are imported. -/
+instance (priority := high) whost : Host := mkX64Host spec lay lay_structuralOk
+
+/-- `walk::<Mem>` is placed. -/
+theorem host_placed : ∃ k, Placed ExecuteMem.code k :=
+  (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 3 (by decide)
+
+/-- **Section `j`'s label is at `roAddr j`.** -/
+theorem host_ro {j : Nat} (hj : j < roSecs.length) :
+    addrOf roSecs[j].1 = BitVec.ofNat 64 (roAddr j) := by
+  have hl : 3 + j < spec.rodataSecs.length := by
+    simp only [spec, staticSecs, List.length_append, List.length_map, List.length_cons,
+      List.length_nil]
+    omega
+  have h := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.1 (3 + j) hl
+  have e1 : spec.rodataSecs[3 + j].1 = roSecs[j].1 := by
+    simp only [spec]
+    rw [List.getElem_append_right (by simp [staticSecs])]
+    simp [staticSecs]
+  have e2 : lay.rodataAddrs.getD (3 + j) 0 = roAddr j := by
+    simp only [lay, List.getD_eq_getElem?_getD]
+    rw [List.getElem?_append_right (by simp)]
+    simp [hj]
+  unfold addrOf
+  rw [← e1, h, e2]
+  rfl
+
+theorem addr_jt {t : Nat} (ht : t < 3) : addrOf (jtLabel t) = BitVec.ofNat 64 (roAddr t) := by
+  match t, ht with
+  | 0, _ => exact host_ro (j := 0) (by decide)
+  | 1, _ => exact host_ro (j := 1) (by decide)
+  | 2, _ => exact host_ro (j := 2) (by decide)
+
+theorem addr_names : addrOf hintNamesLabel = BitVec.ofNat 64 (roAddr 3) := host_ro (j := 3) (by decide)
+theorem addr_namesRel : addrOf hintNamesRelLabel = BitVec.ofNat 64 (roAddr 4) :=
+  host_ro (j := 4) (by decide)
+theorem addr_lcpi0 : addrOf lcpi0Label = BitVec.ofNat 64 (roAddr 5) := host_ro (j := 5) (by decide)
+theorem addr_lcpi1 : addrOf lcpi1Label = BitVec.ofNat 64 (roAddr 6) := host_ro (j := 6) (by decide)
+theorem addr_cellParts : addrOf cellPartsLabel = BitVec.ofNat 64 (roAddr 7) :=
+  host_ro (j := 7) (by decide)
+theorem addr_rc : addrOf ProverAsm.Statement.Keccak.rcLabel = BitVec.ofNat 64 (roAddr 8) :=
+  host_ro (j := 8) (by decide)
+theorem addr_zeroWord : addrOf zeroWordLabel = BitVec.ofNat 64 (roAddr 9) :=
+  host_ro (j := 9) (by decide)
+theorem addr_frob : addrOf Field.Inv.frobLabel = BitVec.ofNat 64 (roAddr 17) :=
+  host_ro (j := 17) (by decide)
+theorem addr_vtable : addrOf vtableLabel = BitVec.ofNat 64 (roAddr 18) :=
+  host_ro (j := 18) (by decide)
+theorem addr_table : addrOf tableLabel = BitVec.ofNat 64 (roAddr 19) := host_ro (j := 19) (by decide)
+theorem addr_unknownFn : addrOf unknownFnLabel = BitVec.ofNat 64 (roAddr 20) :=
+  host_ro (j := 20) (by decide)
+theorem addr_lineTemplate : addrOf lineTemplateLabel = BitVec.ofNat 64 (roAddr 21) :=
+  host_ro (j := 21) (by decide)
+
+/-- The hints' callees' lookups are sections `10` to `16`. -/
+theorem addr_lookup {l : Label} (hl : l ∈ lookupLabels) :
+    ∃ i < 7, addrOf l = BitVec.ofNat 64 (roAddr (10 + i)) := by
+  simp only [lookupLabels, List.mem_cons, List.not_mem_nil, or_false] at hl
+  rcases hl with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact ⟨0, by decide, host_ro (j := 10) (by decide)⟩
+  · exact ⟨1, by decide, host_ro (j := 11) (by decide)⟩
+  · exact ⟨2, by decide, host_ro (j := 12) (by decide)⟩
+  · exact ⟨3, by decide, host_ro (j := 13) (by decide)⟩
+  · exact ⟨4, by decide, host_ro (j := 14) (by decide)⟩
+  · exact ⟨5, by decide, host_ro (j := 15) (by decide)⟩
+  · exact ⟨6, by decide, host_ro (j := 16) (by decide)⟩
+
+/-! ## The jump tables -/
+
+/-- The targets' labels (`.LBB484_<n>`, ingested as `.LExecuteMem_<n>`), as `.LJTI484_<t>` lists
+them; literal strings, so the kernel compares them without printing a number. -/
+def jtTgtL : Nat → List Label
+  | 0 =>
+    [".LExecuteMem_50", ".LExecuteMem_28", ".LExecuteMem_28", ".LExecuteMem_28", ".LExecuteMem_28",
+      ".LExecuteMem_128", ".LExecuteMem_154", ".LExecuteMem_100", ".LExecuteMem_183",
+      ".LExecuteMem_71", ".LExecuteMem_176", ".LExecuteMem_43", ".LExecuteMem_63",
+      ".LExecuteMem_146", ".LExecuteMem_36", ".LExecuteMem_83"]
+  | 1 => [".LExecuteMem_29", ".LExecuteMem_405", ".LExecuteMem_79", ".LExecuteMem_93"]
+  | _ => [".LExecuteMem_548", ".LExecuteMem_548", ".LExecuteMem_584", ".LExecuteMem_567",
+      ".LExecuteMem_595", ".LExecuteMem_586"]
+
+/-- Table `t`'s entry `j`'s target's label. -/
+def jtTgt (t j : Nat) : Label := (jtTgtL t).getD j ""
+
+/-- Table `t`'s entry `j`: its target's offset from the table, as an `i32`. -/
+def jtVal (t j : Nat) : BitVec 32 :=
+  ((Kraken.label! (jtTgt t j)).toBitVec - BitVec.ofNat 64 (roAddr t)).setWidth 32
+
+/-- Each target is its label's directive in the code. -/
+theorem jt_label : ∀ t < 3, ∀ j < jtSize t,
+    ExecuteMem.code[jtTarget t j]? = some (Kraken.Directive.label (jtTgt t j)) := by
+  decide +kernel
+
+/-- Each entry reaches its target's label from its table. By `heavy_decide`, not
+`decide +kernel`: the labels' addresses are `mkX64Host`'s, whose body is not exposed to the kernel,
+and `structuralOk_layout` gives no code label's address; a kernel-checkable placement is lane A's
+(the Bridge's). Under `--kernel-checks` this check does not pass until then. -/
+theorem jt_val : ∀ t < 3, ∀ j < jtSize t,
+    BitVec.ofNat 64 (roAddr t) + (jtVal t j).signExtend 64 = (Kraken.label! (jtTgt t j)).toBitVec := by
+  heavy_decide
+
+/-! ## The GOT -/
+
+/-- The runtime's GOT slots: the `j`-th of `runtimeSyms` at `gotW + 8 j`. -/
+theorem host_got : ∀ l ∈ runtimeSyms,
+    gotAddr l = gotW + BitVec.ofNat 64 (8 * runtimeSyms.idxOf l) := by
+  have h := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2
+  have hc : ∀ l ∈ runtimeSyms, (Int64.ofNat ((lay.lookupGot l).getD 0)).toBitVec =
+      gotW + BitVec.ofNat 64 (8 * runtimeSyms.idxOf l) := by decide +kernel
+  have hs : ∀ l ∈ runtimeSyms, (lay.lookupGot l).isSome = true := by decide +kernel
+  intro l hl
+  obtain ⟨a, ha⟩ := Option.isSome_iff_exists.mp (hs l hl)
+  unfold gotAddr
+  rw [h l a ha]
+  have := hc l hl
+  rwa [ha, Option.getD_some] at this
+
+end ProverX64V3Clmul.Execute.WalkMem.Witness
+
+end
