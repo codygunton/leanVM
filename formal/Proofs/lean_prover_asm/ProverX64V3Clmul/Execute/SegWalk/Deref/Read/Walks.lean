@@ -49,7 +49,7 @@ def limOwn : List (Nat × Nat × Nat) :=
   limCopy ++ [(0, 168, 176), (4, 24, 28), (1, 260, 264), (1, 265, 266)]
 
 /-- The overlay cell's count's leaf: the kit's, `nbump` spilled to `32(%rsp)`. -/
-def limOv : List (Nat × Nat × Nat) := limOverAt 168 ++ [(0, 40, 41)]
+def limOv : List (Nat × Nat × Nat) := limOverAt 168 [(0, 40, 41)]
 
 end
 
