@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.CellAddress.Err
+import ProverAsm.Heavy
 
 /-!
 # `walk::<Segment>`'s `CellAddress` handler (x86-64): the contract from the put
@@ -93,5 +94,7 @@ theorem spec_of_put (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : H
       (fun h ↦ .inr (.inl ⟨h.1, hge, h.2⟩)) (fun h ↦ .inr (.inr (.inr h)))
 
 end
+
+#guard_axioms spec_of_put
 
 end ProverX64V3Clmul.Execute.SegWalk.CellAddress

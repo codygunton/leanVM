@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.FrameAddress.Err
 public import ProverX64V3Clmul.Execute.SegWalk.OnStep
+import ProverAsm.Heavy
 
 /-!
 # `walk::<Segment>`'s hints: `ExecError::new` after the machine stepped
@@ -566,5 +567,8 @@ theorem err_out (H : HFrame c) {s1 : SegMem GPow} {tag : Nat} {Q : (Nat → BitV
     (hbody.of_same hsame fun _ h ↦ h.of_same hsame)⟩
 
 end
+
+#guard_axioms err_call
+#guard_axioms err_out
 
 end ProverX64V3Clmul.Execute.SegWalk
