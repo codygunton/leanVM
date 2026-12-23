@@ -73,7 +73,7 @@ theorem crcf0 : callR cf0 fr0 cdCallee [(.rdi, .var (1700 + 10 * cdIdx cf0.i + 8
     (run code jumpTargets stopsCD cf0.i cf0.S) = true := by
   heavy_decide
 
-theorem frcf0 : freeOk fr0 (run code jumpTargets stopsCD cf0.i cf0.S) = true := by
+theorem frcf0 : lbOk fr0 "free" (run code jumpTargets stopsCD cf0.i cf0.S) = true := by
   heavy_decide
 
 end
@@ -88,6 +88,16 @@ public section
 
 theorem okfr0 : walkR fr0 [cf1, fr1, cf2, fr2, d0] [pm0] cdCallee [] cdPanics
     (run code jumpTargets stopsCD fr0.i fr0.S) = true := by
+  heavy_decide
+
+theorem xcfr0 : xcOk fr0 [cf1, fr1, cf2, fr2, d0] (run code jumpTargets stopsCD fr0.i fr0.S) = true := by
+  heavy_decide
+
+theorem crfr0 : callR fr0 pm0 cdCallee [(.rdi, .ptr 8 672), (.rsi, .lit 64)]
+    (run code jumpTargets stopsCD fr0.i fr0.S) = true := by
+  heavy_decide
+
+theorem lbfr0 : lbOk pm0 "posix_memalign" (run code jumpTargets stopsCD fr0.i fr0.S) = true := by
   heavy_decide
 
 end
@@ -125,7 +135,7 @@ theorem crcf1 : callR cf1 fr1 cdCallee [(.rdi, .var (1700 + 10 * cdIdx cf1.i + 8
     (run code jumpTargets stopsCD cf1.i cf1.S) = true := by
   heavy_decide
 
-theorem frcf1 : freeOk fr1 (run code jumpTargets stopsCD cf1.i cf1.S) = true := by
+theorem frcf1 : lbOk fr1 "free" (run code jumpTargets stopsCD cf1.i cf1.S) = true := by
   heavy_decide
 
 end
@@ -140,6 +150,16 @@ public section
 
 theorem okfr1 : walkR fr1 [cf2, fr2, d0] [pm1] cdCallee [] cdPanics
     (run code jumpTargets stopsCD fr1.i fr1.S) = true := by
+  heavy_decide
+
+theorem xcfr1 : xcOk fr1 [cf2, fr2, d0] (run code jumpTargets stopsCD fr1.i fr1.S) = true := by
+  heavy_decide
+
+theorem crfr1 : callR fr1 pm1 cdCallee [(.rdi, .ptr 8 672), (.rsi, .lit 64)]
+    (run code jumpTargets stopsCD fr1.i fr1.S) = true := by
+  heavy_decide
+
+theorem lbfr1 : lbOk pm1 "posix_memalign" (run code jumpTargets stopsCD fr1.i fr1.S) = true := by
   heavy_decide
 
 end
@@ -177,7 +197,7 @@ theorem crcf2 : callR cf2 fr2 cdCallee [(.rdi, .var (1700 + 10 * cdIdx cf2.i + 8
     (run code jumpTargets stopsCD cf2.i cf2.S) = true := by
   heavy_decide
 
-theorem frcf2 : freeOk fr2 (run code jumpTargets stopsCD cf2.i cf2.S) = true := by
+theorem frcf2 : lbOk fr2 "free" (run code jumpTargets stopsCD cf2.i cf2.S) = true := by
   heavy_decide
 
 end
@@ -192,6 +212,16 @@ public section
 
 theorem okfr2 : walkR fr2 [d0] [pm2] cdCallee [] cdPanics
     (run code jumpTargets stopsCD fr2.i fr2.S) = true := by
+  heavy_decide
+
+theorem xcfr2 : xcOk fr2 [d0] (run code jumpTargets stopsCD fr2.i fr2.S) = true := by
+  heavy_decide
+
+theorem crfr2 : callR fr2 pm2 cdCallee [(.rdi, .ptr 8 672), (.rsi, .lit 64)]
+    (run code jumpTargets stopsCD fr2.i fr2.S) = true := by
+  heavy_decide
+
+theorem lbfr2 : lbOk pm2 "posix_memalign" (run code jumpTargets stopsCD fr2.i fr2.S) = true := by
   heavy_decide
 
 end

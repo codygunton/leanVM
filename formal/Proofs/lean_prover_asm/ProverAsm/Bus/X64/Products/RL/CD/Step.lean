@@ -90,12 +90,19 @@ def xcOk (A : Cut2) (Bs : List Cut2) : Option (List Leaf) → Bool
     | _ => true
   | none => false
 
-/-- Each call of a walk from `A` returning to `C` is `free`'s. -/
-def freeOk (C : Cut2) : Option (List Leaf) → Bool
+/-- Each call of a walk returning to `C` is to `lb`. -/
+def lbOk (C : Cut2) (lb : Label) : Option (List Leaf) → Bool
   | some lv => lv.all fun l => match l.stop with
-    | .call lb n => n != C.i || lb == "free"
+    | .call lb' n => n != C.i || lb' == lb
     | _ => true
   | none => false
+
+omit [Host] in
+theorem lbOk_leaf {C : Cut2} {lb : Label} {lv : List Leaf} (h : lbOk C lb (some lv) = true) {l : Leaf}
+    (hl : l ∈ lv) {lb' : Label} (hs : l.stop = .call lb' C.i) : lb' = lb := by
+  have h' := List.all_eq_true.mp h l hl
+  simp only [hs, bne_self_eq_false, Bool.false_or, beq_iff_eq] at h'
+  exact h'
 
 /-- At a cut of parts c and d with `PR`, `X` its part's facts. -/
 abbrev CDAt (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell dtpoff : BitVec 64)

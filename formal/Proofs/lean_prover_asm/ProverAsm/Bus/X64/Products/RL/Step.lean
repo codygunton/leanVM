@@ -968,7 +968,9 @@ theorem rl_callG (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
     (hkeys : KeepsBase σs = true) (hres : (exOf res resM).all keyOk = true)
     (hkeep : ∀ j, PRG j → σs.lookup j = none) (hex : ∀ j, PRG j → (exOf res resM).contains j = false)
     (hlim : ∀ q ∈ lim ++ clim, StackLim q = true)
-    (hcall : ∀ σ, RtAtM rt σ0 m0 T sc.lines (freedB a) σ st1.data → CellsKept T sc st.data.dmem st1.data.dmem →
+    (hcall : ∀ σ, RtAtM rt σ0 m0 T sc.lines (freedB a) σ st1.data →
+      (∀ b ∈ σ0.live, b ∉ freedB a → b ∉ sc.blocks T → b ∈ σ.live) →
+      PoolNow σ0 m0 σ T pool wp cell sc (freedB a) st1.data.dmem → CellsKept T sc st.data.dmem st1.data.dmem →
       X σ g st.data →
       ∃ (Pc : MachineData → Prop) (Qc : MachineData → MachineData → Prop),
         Spec (Kraken.Labels.label! l) Pc Qc ∧ Pc st1.data ∧ ∀ st2 : MachineState, Qc st1.data st2.data →
@@ -1000,7 +1002,7 @@ theorem rl_callG (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
   have hc1 : CellsKept T sc st.data.dmem st1.data.dmem := CellsKept.of_pool fun x hf =>
     hm.sameOutside_within hA.wf (E.writes_of_call hok) x fun hx =>
       PoolFoot.not_stack hpre (hstk x (inLim_append.mpr (.inl hx))) hf
-  obtain ⟨Pc, Qc, hspec, hPc, hQ⟩ := hcall σ hrt hc1 hx
+  obtain ⟨Pc, Qc, hspec, hPc, hQ⟩ := hcall σ hrt hlive hpool hc1 hx
   have h41 : g 41 = sc.tbs 0 + dtpoff := hA.p.2.inTask.2
   refine pcall hpre hS hAp.std hBp.std hA hm hpc hspec hPc hok hkeys hres (fun q hq => ?_)
     (Rc := RtFootG σ0 T sc (freedB a) m0 σ Sr st1.data) fun st2 hq2 => ?_
@@ -1065,7 +1067,7 @@ theorem rl_call (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
       (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X' g d)
       (gC σs res resM (A.envAt k g st.data) st2.data) st2) st1 :=
-  rl_callG hpre hS hSr hAp hAb hBp hA hm hrsp hpc hok hp hkeys hres hkeep hex hlim fun σ hrt _ hx => by
+  rl_callG hpre hS hSr hAp hAb hBp hA hm hrsp hpc hok hp hkeys hres hkeep hex hlim fun σ hrt _ _ _ hx => by
     obtain ⟨Pc, Qc, hs, hPc, hQ⟩ := hcall σ hrt hx
     refine ⟨Pc, Qc, hs, hPc, fun st2 hq => ?_⟩
     obtain ⟨σ', G, F, h1, hG, h2⟩ := hQ st2 hq
@@ -1102,7 +1104,7 @@ theorem rl_free (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
   have hr : rspOf st1.data = g 24 - 8#64 := E.rsp_call hAp.std hm hrsp
   have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   refine rl_callG hpre hS hSr hAp hAb hBp hA hm hrsp hpc hok hp hkeys hres hkeep hex
-    (by rw [List.append_nil]; exact hlim) fun σ hrt hc1 hx => ?_
+    (by rw [List.append_nil]; exact hlim) fun σ hrt _ _ hc1 hx => ?_
   refine ⟨_, _, hfree σ n, ⟨⟨callee_rtPreM hpre hSr hA.p.1.loc hr hk0 hrt, ?_⟩, hm.df.trans hA.p.1.df⟩,
     fun st2 ⟨⟨σ', hσ⟩, hdf⟩ => ?_⟩
   · by_cases h0 : reg st1.data .rdi = 0
@@ -1163,6 +1165,74 @@ theorem stack_out (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
   · intro l hl i hi hin
     rw [inRange_iff (by rw [hb]; omega), hb] at hin
     exact (pre_rt hpre).2.2.2.2.2 l hl i hi (hsr _ (by omega) (by omega))
+
+/-- **`posix_memalign(out, al, n)` between two `Plain` cuts** (`PosixMemalignSpec`, the call's label
+`posix_memalign`), `PR` carried (`rl_callG`): `out` the word at offset `o` of the local area (RDI,
+the callee's range `[(8, o, o + 8)]`), the alignment a power of two of at least 8 (RSI), `n` RDX.
+After it the part's facts `X'` at `σ'` given its outcome: a new live block of `n` bytes, a `Blk`
+when nonempty, the live blocks apart; or the live blocks as they were. -/
+theorem rl_posixMemalign (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+    (hS : 3200 ≤ S) {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hpm : PosixMemalignSpec rt Sr) {A B : Cut2}
+    (hAp : Plain A) (hAb : ∀ r ∈ A.born, r = 8 ∨ r = 9) (hBp : Plain B)
+    {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X g d) g st)
+    {Sy : SState} {st1 : MachineState} (hm : Match (A.envAt k g st.data) Sy st1.data)
+    (hrsp : Sy.reg .rsp = some (.ptr 8 (-8))) {l : Label} (hl : l = "posix_memalign")
+    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l B.i))
+    {σs : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)} {p : Nat}
+    {lim : List (Nat × Nat × Nat)} {o : Nat} (ho : o + 8 ≤ 3072)
+    (hok : callOk2 σs res resM A B p Sy lim [(8, o, o + 8)] [] = true) (hp : 26 ≤ p)
+    (hkeys : KeepsBase σs = true) (hres : (exOf res resM).all keyOk = true)
+    (hkeep : ∀ j, PRG j → σs.lookup j = none) (hex : ∀ j, PRG j → (exOf res resM).contains j = false)
+    (hlim : ∀ q ∈ lim ++ [(8, o, o + 8)], StackLim q = true)
+    (hrdi : Sy.reg .rdi = some (.ptr 8 (o : Int))) (hrsi : ∃ j, 3 ≤ j ∧ (reg st1.data .rsi).toNat = 2 ^ j)
+    (hX : ∀ σ σ' (st2 : MachineState), RtAtM rt σ0 m0 T sc.lines (freedB a) σ st1.data → X σ g st.data →
+      CellsKept T sc st.data.dmem st2.data.dmem →
+      ((∃ q, σ'.live = (q, (reg st1.data .rdx).toNat) :: σ.live ∧ LiveDisjoint σ' ∧
+          (0 < (reg st1.data .rdx).toNat → Blk σ0 m0 T pool wp cell sc a (q, (reg st1.data .rdx).toNat))) ∨
+        σ'.live = σ.live) →
+      X' σ' (gC σs res resM (A.envAt k g st.data) st2.data) st2.data) :
+    Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X' g d)
+      (gC σs res resM (A.envAt k g st.data) st2.data) st2) st1 := by
+  subst hl
+  have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
+  have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
+  have hr : rspOf st1.data = g 24 - 8#64 := E.rsp_call hAp.std hm hrsp
+  have he8 : (A.envAt k g st.data).regions[8]? = some (g 24, 3072) := by
+    show (A.regions g)[8]? = _
+    rw [hAp.std.region g (by omega)]; rfl
+  have hnw8 : (g 24).toNat + 3072 ≤ 2 ^ 64 := hA.wf.noWrap 8 _ _ he8
+  have hbo : (g 24 + BitVec.ofNat 64 o).toNat = (g 24).toNat + o := toNat_add_ofNat _ _ (by omega)
+  have hrdi' : reg st1.data .rdi = g 24 + BitVec.ofNat 64 o := by
+    rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hrdi]
+    show (A.envAt k g st.data).base 8 + BitVec.ofInt 64 (o : Int) = _
+    rw [hAp.std.base (by omega)]; rfl
+  refine rl_callG hpre hS hSr hAp hAb hBp hA hm hrsp hpc hok hp hkeys hres hkeep hex hlim
+    fun σ hrt hlive hpool _ hx => ?_
+  obtain ⟨hmap, hnw, hown, hgot⟩ := stack_out hpre hS hSr hAp.std hA hk1 hr hrt ho
+  refine ⟨_, _, hpm σ, ?_, fun st2 hq => ?_⟩
+  · dsimp only
+    rw [hrdi']
+    exact ⟨callee_rtPreM hpre hSr hA.p.1.loc hr hk0 hrt, hrsi, hmap, hnw, hown, hgot,
+      hm.df.trans hA.p.1.df⟩
+  dsimp only at hq
+  obtain ⟨⟨σ', hσ⟩, hdf⟩ := hq
+  rcases hσ with ⟨-, q, hpost, hng, -, hh, -, hlv⟩ | ⟨-, hpost, hlv⟩
+  · have hkl : KeepsLive σ σ' := fun b hb => by rw [hlv]; exact List.mem_cons_of_mem _ hb
+    refine ⟨σ', InRange (reg st1.data .rdi) 8, fun _ => True, hpost, fun x hx => ?_,
+      fun x _ ho => noGift_own hk0 hrt hng ho, fun b hb _ => hkl b hb, fun _ _ _ _ => trivial,
+      fun _ _ _ _ _ => trivial, hdf, fun hc => hX σ σ' st2 hrt hx hc (.inl ⟨q, hlv, hpost.2.2.1.2.1,
+        fun hn => Blk.handed hpre hSr hA.p.1.loc hr hk0 hrt hpool (fun _ h => h.elim) hn hh hpost.2.2.1 hlv
+          hlive⟩)⟩
+    rw [hrdi', inRange_iff (by rw [hbo]; omega), hbo] at hx
+    exact .inl ⟨(8, o, o + 8), List.mem_singleton_self _, g 24, 3072, he8, by dsimp only; omega,
+      by dsimp only; omega⟩
+  · have hkl : KeepsLive σ σ' := fun b hb => by rw [hlv]; exact hb
+    exact ⟨σ', fun _ => False, fun _ => True, hpost, fun _ h => h.elim, fun _ h => h.elim,
+      fun b hb _ => hkl b hb, fun _ _ _ _ => trivial, fun _ _ _ _ _ => trivial, hdf,
+      fun hc => hX σ σ' st2 hrt hx hc (.inr hlv)⟩
 
 end
 
