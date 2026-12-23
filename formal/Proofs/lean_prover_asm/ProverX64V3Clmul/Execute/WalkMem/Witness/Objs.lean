@@ -12,12 +12,13 @@ The state the witness's walk starts from, in `wmem`:
   four-bucket links' table (`wLinks`, bucket `1`, control bytes at `ctrlA`); cell `1` read
   unwritten; its g-power table `wGPow` (one stride, `first[i] = g^i`, both indices `Index.new`);
   its blocks `wHm`;
-- the `Run` at `runA` (`wRun`): one step, no stream, one bytecode count (`0`), an empty `RowSet`,
-  the profile `None`;
+- the `Run` at `runA` (`wRun`): one step, one stream (`wStream`, one entry of one value, its
+  `Vec<F192>` at `entA` among the plan's bytes), one bytecode count (`0`), an empty `RowSet`, the
+  profile `None`;
 - the `Vec<Lanes>` at `lanesA`, empty.
 
-`objsAt`: `ObjsAt` of these, owning the eleven heap blocks `wBl`, for any kit whose `Held` holds of
-nothing pushed and whose `Entries` is not asked (no stream).
+`objsAt`: `ObjsAt` of these, owning the twelve heap blocks `wBl`, for any kit whose `Held` holds of
+nothing pushed and whose `Entries` holds of the stream.
 -/
 
 @[expose] public section
@@ -51,7 +52,13 @@ def wLinksF (k : Nat) : List Nat := if k = 1 then [2] else []
 
 def wMem : Mem GPow := ⟨wCells, 1, 2, 1, wLinksF, #[1], wGPow⟩
 
-def wRun : Run := ⟨0, 0, 0, 1, #[], fun _ ↦ 0⟩
+/-- The stream's one entry's value. -/
+def wE : E := .ofLimbs (K.ofBits 3) (K.ofBits 0) (K.ofBits 0)
+
+/-- The one stream: one entry, of one value; nothing popped. -/
+def wStream : ProverAsm.Model.Execute.Stream := ⟨some #[[wE]], 0⟩
+
+def wRun : Run := ⟨0, 0, 0, 1, #[wStream], fun _ ↦ 0⟩
 
 /-- The links' four-bucket table, as the segments' model has it: bucket `1` holds key `1`. -/
 def wLinks : ProverAsm.Model.Segments.RawTable (List Nat) := ⟨3, 1, ctrlByte, fun _ ↦ 1, fun _ ↦ [2]⟩
@@ -70,7 +77,7 @@ def wLinksG : HashTable.RawTable UInt32 (Vector UInt8 28) :=
 def wGh : GPowHdr := ⟨1, A (blkAddr 0), ⟨A (blkAddr 1), A (blkAddr 2)⟩, ⟨A (blkAddr 3), A (blkAddr 4)⟩⟩
 
 /-- The page. -/
-abbrev pageA : Nat := blkAddr 10
+abbrev pageA : Nat := blkAddr 11
 
 /-- The `Mem`'s headers. -/
 def wHm : MemHdrs :=
@@ -78,36 +85,36 @@ def wHm : MemHdrs :=
     wGh⟩
 
 /-- The live blocks' numbers, in the order `ObjsAt` lists them. -/
-def wBlN : List Nat := [6, 10, 7, 8, 9, 0, 1, 2, 3, 4, 5]
+def wBlN : List Nat := [6, 11, 7, 8, 9, 0, 1, 2, 3, 4, 10, 5]
 
-/-- The eleven live blocks. -/
+/-- The twelve live blocks. -/
 def wBl : List Region := wBlN.map fun k ↦ (A (blkAddr k), blkSize k)
 
 /-- The `RowSet`'s six empty `Rows<_>`. -/
 def wRh : List RowsHdr := List.replicate 6 ⟨⟨0, 8⟩, []⟩
 
-theorem wBl_eq : wBl = wHm.blocks wMem ++ VecHdr.block ⟨0, 8⟩ 40 ++ VecHdr.block ⟨1, A (blkAddr 5)⟩ 4 ++
+theorem wBl_eq : wBl = wHm.blocks wMem ++ VecHdr.block ⟨1, A (blkAddr 10)⟩ 40 ++ VecHdr.block ⟨1, A (blkAddr 5)⟩ 4 ++
     rowSetBlocks wRh ++ VecHdr.block ⟨0, 8⟩ lanesBytes := by
   decide +kernel
 
 theorem mem_wBl {b : Region} (hb : b ∈ wBl) :
-    ∃ k < 11, b = (A (blkAddr k), blkSize k) := by
+    ∃ k < 12, b = (A (blkAddr k), blkSize k) := by
   obtain ⟨k, hk, rfl⟩ := List.mem_map.mp hb
   exact ⟨k, by simp only [wBlN, List.mem_cons, List.not_mem_nil, or_false] at hk; omega, rfl⟩
 
-theorem blkSize_le {k : Nat} (hk : k < 11) : 0 < blkSize k ∧ blkSize k ≤ 0x200000 := by
+theorem blkSize_le {k : Nat} (hk : k < 12) : 0 < blkSize k ∧ blkSize k ≤ 0x200000 := by
   match k, hk with
-  | 0, _ | 1, _ | 2, _ | 3, _ | 4, _ | 5, _ | 6, _ | 7, _ | 8, _ | 9, _ | 10, _ => decide
+  | 0, _ | 1, _ | 2, _ | 3, _ | 4, _ | 5, _ | 6, _ | 7, _ | 8, _ | 9, _ | 10, _ | 11, _ => decide
 
 /-- The blocks but the page are at most `256` bytes. -/
-theorem blkSize_small {k : Nat} (hk : k < 10) : blkSize k ≤ 256 := by
-  match k, hk with
-  | 0, _ | 1, _ | 2, _ | 3, _ | 4, _ | 5, _ | 6, _ | 7, _ | 8, _ | 9, _ => decide
-
-/-- Every block ends by `heapTop`. -/
-theorem blk_end {k : Nat} (hk : k < 11) : blkAddr k + blkSize k ≤ heapTop := by
+theorem blkSize_small {k : Nat} (hk : k < 11) : blkSize k ≤ 256 := by
   match k, hk with
   | 0, _ | 1, _ | 2, _ | 3, _ | 4, _ | 5, _ | 6, _ | 7, _ | 8, _ | 9, _ | 10, _ => decide
+
+/-- Every block ends by `heapTop`. -/
+theorem blk_end {k : Nat} (hk : k < 12) : blkAddr k + blkSize k ≤ heapTop := by
+  match k, hk with
+  | 0, _ | 1, _ | 2, _ | 3, _ | 4, _ | 5, _ | 6, _ | 7, _ | 8, _ | 9, _ | 10, _ | 11, _ => decide
 
 /-- **The g-power table is sound.** -/
 theorem wGPow_inv : wGPow.Inv := by
@@ -147,7 +154,7 @@ theorem toNat_A_sub {a n : Nat} (ha : a < 2 ^ 64) (hn : n ≤ a) :
 
 /-- The tactic for an address's value. -/
 macro "addr" : tactic => `(tactic| ((try simp only [A, blkAddr, dBase, resA, memA, runA, lanesA,
-  stopA, emptyA, planA, progA, atA, opsA, roAddr, roBase, wGh, indexOff, coarseOff, firstOff, pageA,
+  stopA, emptyA, planA, progA, atA, opsA, entA, valA, roAddr, roBase, wGh, indexOff, coarseOff, firstOff, pageA,
   tableBytes, onceOff, giantOff,
   BitVec.toNat_add, BitVec.toNat_ofNat] at *) <;> omega))
 
@@ -222,7 +229,7 @@ theorem gpowAt : GPowAt wmem (A memA + 48#64) wGh wGPow := by
 
 /-! ## The page -/
 
-theorem heapByte_page {q : Nat} (hq : q < 0x200000) : heapByte (0x1420 + q) = pageByte q := by
+theorem heapByte_page {q : Nat} (hq : q < 0x200000) : heapByte (0x1620 + q) = pageByte q := by
   unfold heapByte
   rw [ite_eq_right (by omega), ite_eq_left (by omega), ite_eq_left (by omega),
     Nat.add_sub_cancel_left]
@@ -231,7 +238,7 @@ theorem pageByte_hi {q : Nat} (hq : 64 ≤ q) : pageByte q = 0 := by
   unfold pageByte; rw [ite_eq_right (by omega)]
 
 /-- A word of the page at offset `q`, from `pageByte`. -/
-theorem pageWord {a : BitVec 64} {q n v : Nat} (ha : a.toNat = 0x10000000 + (0x1420 + q))
+theorem pageWord {a : BitVec 64} {q n v : Nat} (ha : a.toNat = 0x10000000 + (0x1620 + q))
     (hq : q + n ≤ 0x200000) (hv : v < 256 ^ n) (h : ∀ i < n, pageByte (q + i) = wb v i) :
     WordAt wmem a n v :=
   heapWord ha (by omega) hv fun i hi ↦ by
@@ -241,7 +248,7 @@ theorem stateCode_lt (s : ProverAsm.Model.Execute.CellState) : stateCode s < 256
   cases s <;> decide
 
 /-- A cell of the page at offset `q`, from its bytes. -/
-theorem cellAt_of {a : BitVec 64} {q : Nat} (ha : a.toNat = 0x10000000 + (0x1420 + q))
+theorem cellAt_of {a : BitVec 64} {q : Nat} (ha : a.toNat = 0x10000000 + (0x1620 + q))
     (hq : q + 32 ≤ 0x200000) {x : Cell} (hc : x.count < 256 ^ 4)
     (h0 : ∀ i < 8, pageByte (q + i) = wb x.word.c0.lane.toNat i)
     (h1 : ∀ i < 8, pageByte (q + 8 + i) = wb x.word.c1.lane.toNat i)
@@ -258,7 +265,7 @@ theorem cellAt_of {a : BitVec 64} {q : Nat} (ha : a.toNat = 0x10000000 + (0x1420
 theorem cellAt {c : Nat} (hc : c < pageCells) :
     CellAt wmem (cellAddr (fun _ ↦ A pageA) c) (wCells c) := by
   have hc' : c < 65536 := hc
-  have ha : (cellAddr (fun _ ↦ A pageA) c).toNat = 0x10000000 + (0x1420 + 32 * c) := by
+  have ha : (cellAddr (fun _ ↦ A pageA) c).toNat = 0x10000000 + (0x1620 + 32 * c) := by
     unfold cellAddr
     rw [show c % pageCells = c from Nat.mod_eq_of_lt hc, show cellBytes = 32 from rfl,
       toNat_add_ofNat _ _ (by addr)]
@@ -399,17 +406,28 @@ theorem memFullAt : MemFullAt wmem (A memA) wHm wMem where
 
 /-! ## The `Run` and the `Vec<Lanes>` -/
 
+/-- **The stream at block `10`**: its entries' slice at `entA`, one entry; its cursor `0`. -/
+theorem streamAt : StreamAt wmem (A (blkAddr 10)) (A entA, 1) wStream :=
+  ⟨heapWord (o := 0x1430) (by addr) (by omega) (lt256 _) (by decide),
+    heapWord (o := 0x1438) (by addr) (by omega) (by decide) (by decide), rfl,
+    fun es h ↦ by cases h; rfl,
+    heapWord (o := 0x1440) (by addr) (by omega) (by decide) (by decide)⟩
+
 /-- **The `Run` at `runA`.** -/
-theorem runAt : RunAt wmem (A runA) ⟨0, 8⟩ (fun _ ↦ (0, 0)) ⟨1, A (blkAddr 5)⟩ 1 wRun := by
-  refine ⟨?_, ?_, ?_, ?_, ⟨?_, ?_, ?_, (by decide)⟩, fun _ hi ↦ absurd hi (Nat.not_lt_zero _),
+theorem runAt : RunAt wmem (A runA) ⟨1, A (blkAddr 10)⟩ (fun _ ↦ (A entA, 1)) ⟨1, A (blkAddr 5)⟩ 1
+    wRun := by
+  refine ⟨?_, ?_, ?_, ?_, ⟨?_, ?_, ?_, (by decide)⟩, fun i hi ↦ ?_,
     ⟨?_, ?_, ?_, (by decide)⟩, fun i hi ↦ ?_⟩
   · exact dataWord (o := 0x510) (by addr) (by omega) (by decide) (by decide)
   · exact dataWord (o := 0x514) (by addr) (by omega) (by decide) (by decide)
   · exact dataWord (o := 0x518) (by addr) (by omega) (by decide) (by decide)
   · exact dataWord (o := 0x508) (by addr) (by omega) (by decide) (by decide)
   · exact dataWord (o := 0x400) (by addr) (by omega) (by decide) (by decide)
-  · exact dataWord (o := 0x408) (by addr) (by omega) (by decide) (by decide)
+  · exact dataWord (o := 0x408) (by addr) (by omega) (lt256 _) (by decide)
   · exact dataWord (o := 0x410) (by addr) (by omega) (by decide) (by decide)
+  · obtain rfl : i = 0 := by simp [wRun] at hi; omega
+    show StreamAt wmem (A (blkAddr 10) + BitVec.ofNat 64 (40 * 0)) (A entA, 1) wStream
+    exact streamAt
   · exact dataWord (o := 0x418) (by addr) (by omega) (by decide) (by decide)
   · exact dataWord (o := 0x420) (by addr) (by omega) (lt256 _) (by decide)
   · exact dataWord (o := 0x428) (by addr) (by omega) (by decide) (by decide)
@@ -443,12 +461,16 @@ theorem lanesAt : VecHdrAt wmem (A lanesA) ⟨0, 8⟩ 0 :=
     dataWord (o := 0x548) (by addr) (by omega) (by decide) (by decide),
     dataWord (o := 0x550) (by addr) (by omega) (by decide) (by decide), Nat.le_refl _⟩
 
-/-- **The objects**, for a kit whose `Held` holds of nothing pushed. -/
+/-- **The objects**, for a kit whose `Held` holds of nothing pushed and whose `Entries` holds of
+the stream. -/
 theorem objsAt (K : MemWalkKit)
-    (hK : K.Held wmem (A runA + 48#64) (A lanesA) [] #[] (rowSetBlocks wRh ++ VecHdr.block ⟨0, 8⟩ lanesBytes)) :
+    (hK : K.Held wmem (A runA + 48#64) (A lanesA) [] #[] (rowSetBlocks wRh ++ VecHdr.block ⟨0, 8⟩ lanesBytes))
+    (hE : K.Entries wmem (A entA, 1) wStream) :
     ObjsAt K wmem (A memA) (A runA) (A lanesA) (wMem, wRun, #[]) [] wBl :=
-  ⟨⟨wHm, ⟨0, 8⟩, fun _ ↦ (0, 0), ⟨1, A (blkAddr 5)⟩, 1, wRh, ⟨0, 8⟩, memFullAt, runAt,
-    fun _ hi ↦ absurd hi (Nat.not_lt_zero _), profileNone, rowSetAt, lanesAt, hK, wBl_eq⟩⟩
+  ⟨⟨wHm, ⟨1, A (blkAddr 10)⟩, fun _ ↦ (A entA, 1), ⟨1, A (blkAddr 5)⟩, 1, wRh, ⟨0, 8⟩, memFullAt,
+    runAt, fun i hi ↦ by
+      obtain rfl : i = 0 := by simp [wRun] at hi; omega
+      exact hE, profileNone, rowSetAt, lanesAt, hK, wBl_eq⟩⟩
 
 end ProverX64V3Clmul.Execute.WalkMem.Witness
 
