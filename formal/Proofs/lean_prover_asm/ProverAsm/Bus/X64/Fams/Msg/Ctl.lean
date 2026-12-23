@@ -1,0 +1,118 @@
+module
+
+public import ProverAsm.Bus.X64.Fams.Msg.Cuts
+public import ProverAsm.Bus.X64.Rms.Ctl
+public import ProverAsm.Heavy
+public import Elf.X64.Sym.WalkCmd
+public meta import Elf.X64.Sym.WalkCmd
+public meta import ProverAsm.Bus.X64.Fams.Msg.Cuts
+public meta import ProverAsm.Bus.X64.Rms.Ctl
+public meta import Bridge.ProverX64V3Clmul.Code.Bus.FoldAndMessageScalarClosure0
+
+/-!
+# `fold_and_message_scalar`'s task: the message part's walks outside the pair's body
+
+From `ms` through the second search (`wMs`, `wP2`, `wF2`) and the setup (`wE2`); the runs' loop (`w427`,
+`w440`); the blocks' head (`w459`); the pairs' loop's head and its bounds checks (`w994`, `w1004`). Each
+leaf at a cut, its edge checked, its `σ` `Rms.σE`'s: each region new at the target its base the value
+its pointer has in the leaf, then the ghosts from 34 on.
+-/
+
+namespace ProverAsm.Bus.X64.Fams
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Bus.X64.Products.Closure
+open ProverAsm.Bus.X64.Rms (σE)
+open ProverX64V3Clmul.Bus.FoldAndMessageScalarClosure0 (code jumpTargets)
+
+set_option Elab.async false
+
+sym_walk wMs := run code jumpTargets [p2.i, f2.i, e2.i] ms.i ms.S
+sym_walk wP2 := run code jumpTargets [p2.i, f2.i] p2.i p2.S
+sym_walk wF2 := run code jumpTargets [e2.i] f2.i f2.S
+sym_walk wE2 := run code jumpTargets [r427.i, f1243.i] e2.i e2.S
+sym_walk w427 := run code jumpTargets [r427.i, q440.i, k459.i, f1243.i] r427.i r427.S
+sym_walk w440 := run code jumpTargets [r427.i, k459.i, f1243.i] q440.i q440.S
+sym_walk w459 := run code jumpTargets [h994.i, e1034.i] k459.i k459.S
+sym_walk w994 := run code jumpTargets [k1004.i, p1315.i, p1352.i] h994.i h994.S
+sym_walk w1004 := run code jumpTargets [b501s.i, b501o.i, p1322.i] k1004.i k1004.S
+
+public section
+
+theorem eMs_0 : edgeOk2 (σE wMs.S0 e2 17 34) ms e2 17 wMs.S0 limM = true := by
+  heavy_decide
+
+theorem eMs_1 : edgeOk2 (σE wMs.S1 p2 17 34) ms p2 17 wMs.S1 limM = true := by
+  heavy_decide
+
+theorem eMs_2 : edgeOk2 (σE wMs.S2 f2 17 34) ms f2 17 wMs.S2 limM = true := by
+  heavy_decide
+
+theorem eP2_0 : edgeOk2 (σE wP2.S0 p2 17 34) p2 p2 17 wP2.S0 limM = true := by
+  heavy_decide
+
+theorem eP2_1 : edgeOk2 (σE wP2.S1 f2 17 34) p2 f2 17 wP2.S1 limM = true := by
+  heavy_decide
+
+theorem eF2_0 : edgeOk2 (σE wF2.S0 e2 17 34) f2 e2 17 wF2.S0 limM = true := by
+  heavy_decide
+
+theorem eE2_0 : edgeOk2 (σE wE2.S0 f1243 17 34) e2 f1243 17 wE2.S0 limM = true := by
+  heavy_decide
+
+theorem eE2_1 : edgeOk2 (σE wE2.S1 r427 17 34) e2 r427 17 wE2.S1 limM = true := by
+  heavy_decide
+
+theorem e427_0 : edgeOk2 (σE w427.S0 f1243 17 34) r427 f1243 17 w427.S0 limM = true := by
+  heavy_decide
+
+theorem e427_1 : edgeOk2 (σE w427.S0 r427 17 34) r427 r427 17 w427.S0 limM = true := by
+  heavy_decide
+
+theorem e427_2 : edgeOk2 (σE w427.S1 k459 17 34) r427 k459 17 w427.S1 limM = true := by
+  heavy_decide
+
+theorem e427_3 : edgeOk2 (σE w427.S2 q440 17 34) r427 q440 17 w427.S2 limM = true := by
+  heavy_decide
+
+theorem e440_0 : edgeOk2 (σE w440.S0 f1243 17 34) q440 f1243 17 w440.S0 limM = true := by
+  heavy_decide
+
+theorem e440_1 : edgeOk2 (σE w440.S0 r427 17 34) q440 r427 17 w440.S0 limM = true := by
+  heavy_decide
+
+theorem e440_2 : edgeOk2 (σE w440.S1 f1243 17 34) q440 f1243 17 w440.S1 limM = true := by
+  heavy_decide
+
+theorem e440_3 : edgeOk2 (σE w440.S1 r427 17 34) q440 r427 17 w440.S1 limM = true := by
+  heavy_decide
+
+theorem e440_4 : edgeOk2 (σE w440.S2 k459 17 34) q440 k459 17 w440.S2 limM = true := by
+  heavy_decide
+
+theorem e459_0 : edgeOk2 (σE w459.S0 e1034 17 34) k459 e1034 17 w459.S0 limM = true := by
+  heavy_decide
+
+theorem e459_1 : edgeOk2 (σE w459.S1 h994 17 34) k459 h994 17 w459.S1 limM = true := by
+  heavy_decide
+
+theorem e994_0 : edgeOk2 (σE w994.S0 p1352 17 34) h994 p1352 17 w994.S0 limM = true := by
+  heavy_decide
+
+theorem e994_1 : edgeOk2 (σE w994.S1 p1315 17 34) h994 p1315 17 w994.S1 limM = true := by
+  heavy_decide
+
+theorem e994_2 : edgeOk2 (σE w994.S1 k1004 17 34) h994 k1004 17 w994.S1 limM = true := by
+  heavy_decide
+
+theorem e1004_0 : edgeOk2 (σE w1004.S0 b501o 18 34) k1004 b501o 18 w1004.S0 limM = true := by
+  heavy_decide
+
+theorem e1004_1 : edgeOk2 (σE w1004.S1 p1322 17 34) k1004 p1322 17 w1004.S1 limM = true := by
+  heavy_decide
+
+theorem e1004_2 : edgeOk2 (σE w1004.S2 b501s 18 34) k1004 b501s 18 w1004.S2 limM = true := by
+  heavy_decide
+
+end
+
+end ProverAsm.Bus.X64.Fams
