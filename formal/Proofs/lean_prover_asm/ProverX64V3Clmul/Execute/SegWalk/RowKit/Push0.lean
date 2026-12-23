@@ -35,6 +35,9 @@ variable (r : DC)
 raised. -/
 def sR : SegMem GPow := r.sD.row r.t
 
+/-- `sR` is `row(t)` of the drain's start's machine. -/
+theorem sR_eq : r.sR = r.sD.row r.t := by unfold sR; rfl
+
 /-- `sR` is the drain's end with `nbump` cleared, but for the rows. -/
 theorem sR_drained : r.sR = { r.D r.P0.size with
     seg.nbump := 0
