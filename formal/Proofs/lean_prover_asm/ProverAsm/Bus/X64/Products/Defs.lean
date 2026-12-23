@@ -127,7 +127,8 @@ writes, the regions `outs`; its environment `P` read from the bytes `inputs` (`R
 mapped, off the stack and pairwise apart; the inputs apart from them and from the stack. -/
 def TaskPre [Kraken.Labels] (S : Nat) (inputs : BitVec 64 → Prop) (P : DataMem → Prop)
     (outs : List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
-  m.df = false ∧ StackOk m S ∧ (rspOf m).toNat % 16 = 8 ∧ RodataPre S productsRodata outs m ∧
+  m.df = false ∧ StackOk m S ∧ (rspOf m).toNat % 16 = 8 ∧
+    (TablesAt m S productsRodata ∧ RegionsApart (tableRegions productsRodata) outs) ∧
     GotAt m S outs ["memcpy", "memset"] ∧ Reads inputs P m.dmem ∧
     (∀ r ∈ outs, Mapped m.dmem r.1 r.2 ∧ OffStack m S r.1 r.2) ∧
     outs.Pairwise (fun a b ↦ Apart a.1 a.2 b.1 b.2) ∧

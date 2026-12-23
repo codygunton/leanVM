@@ -490,6 +490,12 @@ theorem regionsE (m : MachineData) (rs : List (BitVec 64 × Nat)) (h1 : ∀ r �
   ⟨fun r hr ↦ ⟨h1 r hr, fun _ _ h ↦ h, gotApart_at (g := 0x91000) (by decide +kernel) (h1 r hr).1 (by decide)
     (h3 r hr)⟩, h2⟩
 
+/-- The constants' regions `ts` off the runtime's GOT slots (the 13 words from `0x91000`). -/
+theorem gotTabE (ts : List (Label × List UInt8))
+    (h : ∀ r ∈ tableRegions ts, r.1.toNat + r.2 ≤ 2 ^ 64 ∧ (0x91068 ≤ r.1.toNat ∨ r.1.toNat + r.2 ≤ 0x91000)) :
+    ∀ r ∈ tableRegions ts, GotApart r.1 r.2 :=
+  fun r hr ↦ gotApart_at (g := 0x91000) (by decide +kernel) (h r hr).1 (by decide) (h r hr).2
+
 /-- The scratch: its cell at `sc`, its lines empty. -/
 theorem tlsScratchE : TlsScratch σE 1 scr.tbs scr.off scr.lines dmE := by
   intro i hi
@@ -713,7 +719,7 @@ theorem products_pre : ProductsPre rt 0 σE 1 0x4000 0x5000 0x6000 0x38000 0x200
   have htb : TablesAt sP 0 productsRodata := tablesAtE _ rfl _ (by unfold Apart; decide)
   refine ⟨rfl, by decide, rtPreE _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOkE sP 39 (by decide) rfl rfl (by decide) (by decide)), poolReadyE,
     mapped_of (holdE 40 (by decide)) 96 (by decide), fun t ↦ ⟨leavesAtE t.val t.isLt, leavesOf_P16⟩,
-    fun _ h ↦ h, by decide, psPreE, ⟨htb, regionsApart_of _ _ (by decide)⟩,
+    fun _ h ↦ h, by decide, psPreE, ⟨htb, regionsApart_of _ _ (by decide), gotTabE _ (by decide)⟩,
     vtablesAtE_products,
     panicFreeE _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide)),
     rodataSafeE _ (by decide) (mapped_regions_append (mapped_regions_append (mapped_tables htb)
@@ -784,7 +790,7 @@ theorem table_pre : TablePre rt 0 σE 1 0x4000 0x5000 0x6000 scr aT sT := by
   refine ⟨rfl, by decide, rtPreE _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOkE sT 56 (by decide) rfl rfl (by decide) (by decide)), poolReadyE,
     mapped_of (holdE 57 (by decide)) 24 (by decide), rfl, rfl, fun i hi ↦ ?_, six_shape, rfl,
     ⟨noWrap_of (by decide), holdE 58 (by decide)⟩, six_n, psPreE,
-    ⟨ht, regionsApart_of _ _ (by decide)⟩, vtablesAtE_table,
+    ⟨ht, regionsApart_of _ _ (by decide), gotTabE _ (by decide)⟩, vtablesAtE_table,
     panicFreeE _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide)),
     rodataSafeE _ (by decide) (mapped_regions_append (mapped_tables ht) mappedSharedE),
     regionsE _ _ (by decide) (by decide) (by decide), scratchPreE _ (by decide)⟩
@@ -1015,7 +1021,7 @@ theorem balance_pre : BalancePre rt 0 σE 1 0x4000 0x5000 0x6000 scr aB sB := by
   have ht : TablesAt sB 0 balanceRodata := tablesAtE _ rfl _ (by unfold Apart; decide)
   refine ⟨rfl, by decide, rtPreE _ rfl (by unfold GotOffStack scratchRet InRange; decide) stackOkB, poolReadyE, mapped_of holdRes 120 (by decide),
     mapped_at holdStack 8 64 (by decide +kernel), inputsAt_of (fun i h ↦ holdIn i h), ?_, by decide, ?_, by decide,
-    psPreE, ⟨ht, regionsApart_of _ _ (by decide)⟩,
+    psPreE, ⟨ht, regionsApart_of _ _ (by decide), gotTabE _ (by decide)⟩,
     vtablesAtE_balance, regionsE _ _ (by decide) (by decide) (by decide), scratchPreE _ (by decide),
     panicFreeE _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide)),
     rodataSafeE _ (by decide) (mapped_regions_append (mapped_tables ht) mappedSharedE), ?_⟩

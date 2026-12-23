@@ -438,7 +438,7 @@ theorem tbl_facts (hpre : ProductsIntoPre S cur m0) :
     TableAt m0 S (".LCPI308_0", reduceNibbles ++ reduceNibbles) ∧
       RegionsApart [(tblAddr, 32)]
         [(reg m0 .rdi, 24 * cur.length), (reg m0 .rdx, 24 * (cur.length / 4))] := by
-  obtain ⟨-, -, ⟨ht, hap⟩, -⟩ := pre_parts hpre
+  obtain ⟨-, -, ⟨ht, hap, -⟩, -⟩ := pre_parts hpre
   refine ⟨ht _ (by simp [productsIntoRodata]), fun p hp => hap p ?_⟩
   obtain ⟨x, hx, h⟩ := hp
   exact ⟨x, by simp only [List.mem_singleton] at hx; subst hx; simp [tableRegions, productsIntoRodata,
@@ -449,7 +449,7 @@ theorem ktbl_facts (hpre : ProductsIntoPre S cur m0) :
     TableAt m0 S kernelTable ∧
       RegionsApart [(ktblAddr, 32)]
         [(reg m0 .rdi, 24 * cur.length), (reg m0 .rdx, 24 * (cur.length / 4))] := by
-  obtain ⟨-, -, ⟨ht, hap⟩, -⟩ := pre_parts hpre
+  obtain ⟨-, -, ⟨ht, hap, -⟩, -⟩ := pre_parts hpre
   refine ⟨ht _ (by simp [productsIntoRodata, kernelTable]), fun p hp => hap p ?_⟩
   obtain ⟨x, hx, h⟩ := hp
   exact ⟨x, by simp only [List.mem_singleton] at hx; subst hx; simp [tableRegions, productsIntoRodata,

@@ -470,12 +470,17 @@ theorem static_ok (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
 /-- The constants apart from the arguments (`RodataPre`). -/
 theorem rodata_args (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) :
     RegionsApart (tableRegions productsRodata) (a.regions m0) := fun _ hp ⟨r, hr, hx⟩ =>
-  hpre.2.2.2.2.2.2.2.2.2.1.2 _ hp ⟨r, List.mem_append_left _ hr, hx⟩
+  hpre.2.2.2.2.2.2.2.2.2.1.2.1 _ hp ⟨r, List.mem_append_left _ hr, hx⟩
+
+/-- The constants apart from the runtime's GOT slots (`RodataPre`). -/
+theorem rodata_got (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) :
+    ∀ r ∈ tableRegions productsRodata, GotApart r.1 r.2 :=
+  hpre.2.2.2.2.2.2.2.2.2.1.2.2
 
 /-- `IN_TASK`'s byte is no constant's (`RodataPre`). -/
 theorem rodata_task (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) :
     ¬RodataBytes (sc.tbs 0 + dtpoff) := fun h =>
-  hpre.2.2.2.2.2.2.2.2.2.1.2 _ h ⟨_, List.mem_append_right _ (List.mem_singleton_self _), by unfold InRange; simp⟩
+  hpre.2.2.2.2.2.2.2.2.2.1.2.1 _ h ⟨_, List.mem_append_right _ (List.mem_singleton_self _), by unfold InRange; simp⟩
 
 /-- **The constants' regions at the entry.** -/
 theorem consts_ok (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) : ∀ c ∈ consts, ConstOk σ0 S m0 a c := by

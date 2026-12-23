@@ -109,11 +109,24 @@ theorem tables_exist : ∃ (ts : List TableInputData) (zeta : List E), ts.length
 /-- A level of four scalars. -/
 def cur4 : List E := List.replicate 4 0
 
-/-- The constant at `0` (its label's address), `memcpy`'s GOT slot at `40` (the labels' slot of the sixth of
-`runtimeSyms`) holding its label, the level at `0x2000`, the output at `0x3000`, the stack's return address at
-`0x10000`. -/
+/-- The labels of `ProverAsm.Witness.Commit` but `products_into`'s two constants, at `0x7000` and `0x7020`, off
+the runtime's GOT slots (the 13 words from `0`). -/
+@[reducible] def labelsPi : Kraken.Labels where
+  label? l := if l = ".LCPI308_0" then some 0x7000 else if l = ".LCPI311_0" then some 0x7020
+    else ProverAsm.Witness.Commit.labels.label? l
+
+attribute [local instance high] labelsPi
+
+/-- The runtime's GOT slots, the 13 words from `0`. -/
+theorem gotAddr_pi : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (0 + 8 * runtimeSyms.idxOf l) := by
+  decide +kernel
+
+/-- The constants at `0x7000` and `0x7020` (their labels' addresses), `memcpy`'s GOT slot at `40` (the labels'
+slot of the sixth of `runtimeSyms`) holding its label, the level at `0x2000`, the output at `0x3000`, the stack's
+return address at `0x10000`. -/
 def entsPi : List Ent := [
-  (0, 32, reduceNibbles ++ reduceNibbles),
+  (0x7000, 32, reduceNibbles ++ reduceNibbles),
+  (0x7020, 32, reduceNibbles ++ reduceNibbles),
   (40, 8, Int.toBytes 8 (Kraken.label! "memcpy").toBitVec.toInt),
   (0x2000, 96, cur4.flatMap E.toBytes),
   (0x3000, 24, List.replicate 24 0),
@@ -137,20 +150,24 @@ theorem gotPi : gotAddr "memcpy" = 40#64 := by decide
 
 /-- **`products_into`'s precondition holds** on a level of four scalars, `memcpy`'s GOT slot apart from it. -/
 theorem productsInto_pre : ProductsIntoPre 0 cur4 sPi := by
-  refine ⟨rfl, ⟨Nat.zero_le _, by decide, ?_⟩, ⟨fun t ht ↦ ?_, ?_⟩, rfl,
-    ⟨by unfold NoWrap; decide, holdPi 2 (by decide)⟩, rfl, mapped_of (holdPi 3 (by decide)) 24 (by decide),
+  refine ⟨rfl, ⟨Nat.zero_le _, by decide, ?_⟩, ⟨fun t ht ↦ ?_, ?_, fun r hr ↦ ?_⟩, rfl,
+    ⟨by unfold NoWrap; decide, holdPi 3 (by decide)⟩, rfl, mapped_of (holdPi 4 (by decide)) 24 (by decide),
     by unfold OffStack NoWrap Apart; decide, by unfold OffStack NoWrap Apart; decide, by unfold Apart; decide,
     ⟨fun l hl ↦ ?_, List.pairwise_singleton _ _⟩, by decide⟩
-  · exact mapped_of (holdPi 4 (by decide)) 8 (by decide)
+  · exact mapped_of (holdPi 5 (by decide)) 8 (by decide)
   · simp only [productsIntoRodata, List.mem_cons, List.not_mem_nil, or_false] at ht
-    rcases ht with rfl | rfl <;>
-      exact ⟨holdPi 0 (by decide), ⟨mapped_of (holdPi 0 (by decide)) _ (by decide), by unfold NoWrap; decide,
+    rcases ht with rfl | rfl
+    · exact ⟨holdPi 0 (by decide), ⟨mapped_of (holdPi 0 (by decide)) _ (by decide), by unfold NoWrap; decide,
+        by unfold Apart; decide⟩, by decide⟩
+    · exact ⟨holdPi 1 (by decide), ⟨mapped_of (holdPi 1 (by decide)) _ (by decide), by unfold NoWrap; decide,
         by unfold Apart; decide⟩, by decide⟩
   · exact regionsApart_of _ _ (by decide)
+  · simp [ProverAsm.Statement.tableRegions, productsIntoRodata] at hr
+    rcases hr with rfl | rfl <;> exact gotApart_at gotAddr_pi (by decide) (by decide) (.inl (by decide))
   · simp only [List.mem_singleton] at hl
     subst hl
     rw [gotPi]
-    exact ⟨holdPi 1 (by decide), by unfold NoWrap; decide, by unfold Apart; decide,
+    exact ⟨holdPi 2 (by decide), by unfold NoWrap; decide, by unfold Apart; decide,
       fun a ha ↦ by simp only [List.mem_cons, List.not_mem_nil, or_false] at ha; rcases ha with rfl | rfl <;>
         (unfold Apart; decide)⟩
 

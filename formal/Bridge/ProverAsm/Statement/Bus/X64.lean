@@ -181,10 +181,11 @@ constants. -/
 def busShared [Kraken.Labels] : List (BitVec 64 × Nat) :=
   [(TranscriptTier.panicCountAddr, 8), (TranscriptTier.rcAddr, TranscriptTier.rcSize)]
 
-/-- An entry point's constants: in place, aligned and apart from the stack (`TablesAt`) and from the regions `rs`. -/
+/-- An entry point's constants: in place, aligned and apart from the stack (`TablesAt`), from the regions `rs`,
+and apart from the runtime's GOT slots (`GotApart`). -/
 def RodataPre [Kraken.Labels] (S : Nat) (ts : List (Label × List UInt8)) (rs : List (BitVec 64 × Nat)) (m : MachineData) :
     Prop :=
-  TablesAt m S ts ∧ RegionsApart (tableRegions ts) rs
+  TablesAt m S ts ∧ RegionsApart (tableRegions ts) rs ∧ ∀ r ∈ tableRegions ts, GotApart r.1 r.2
 
 /-- The return of a call into code that dispatches and frees the blocks `taken`: the runtime's invariant holds for
 some `σ'` that keeps every other live block but the workers' scratches' lines, the live blocks are apart from the

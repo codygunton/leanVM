@@ -184,9 +184,16 @@ theorem pi_pre (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m
     rcases hx' with rfl | rfl
     · exact hx.inro q (hx.slice_in hcur hqx) hrod
     · exact hx.J q (hsgR q hqx) (.inr (.inl hrod))
+  /- the constants apart from the GOT slots: the job's bytes are off the runtime's state -/
+  have hgotR : ∀ r ∈ tableRegions productsIntoRodata, GotApart r.1 r.2 := fun r hr l hl i hi hin => by
+    have hrod : RodataBytes (gotAddr l + BitVec.ofNat 64 i) := by
+      refine ⟨r, ?_, hin⟩
+      obtain ⟨tb, htb, rfl⟩ := List.mem_map.mp hr
+      exact List.mem_map_of_mem (productsInto_sub tb htb)
+    exact (hoff _ (.inl (.inr (.inl hrod)))).2.1 l hl i hi (inRange_self1 _)
   unfold ProductsIntoPre
   rw [hc.di, hc.dx, hc.si, hc.cx, hlen', show 4 * nOf y t / 4 = nOf y t by omega]
-  refine ⟨hc.df, hst4, ⟨hTables, hRA⟩, ofNat_toNat_lt' (by omega), ?_, ofNat_toNat_lt' (by omega),
+  refine ⟨hc.df, hst4, ⟨hTables, hRA, hgotR⟩, ofNat_toNat_lt' (by omega), ?_, ofNat_toNat_lt' (by omega),
     fun i hi ↦ ?_, ⟨hslNW, ?_⟩, ⟨hsgNW, ?_⟩, ?_, hgot, by have := hx.cur63; omega⟩
   · exact hes'
   · rw [BitVec.add_assoc, ← BitVec.ofNat_add]
