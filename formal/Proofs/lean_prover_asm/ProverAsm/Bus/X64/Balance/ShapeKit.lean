@@ -80,13 +80,13 @@ theorem gOf_78 [Kraken.Labels] {σ : List (Nat × Sym)} (h : keeps78 σ = true) 
   rfl
 
 /-- A ghost an edge leaf gives. -/
-theorem edgeSh_g [Kraken.Labels] {A B : Cut2} {p : Nat} {gs : List (Nat × Sym)} {lf : Leaf}
-    (hok : edgeSh A B p gs lf = true) {j : Nat} {v : Sym} (hq : (j, v) ∈ gs) (env : Env) :
+theorem edgeSh_g [Kraken.Labels] {A B : Cut2} {p : Nat} {gs : List (Nat × Sym)} {os : List Nat} {lf : Leaf}
+    (hok : edgeSh A B p gs os lf = true) {j : Nat} {v : Sym} (hq : (j, v) ∈ gs) (env : Env) :
     gOf (sigmaOf A B lf.S) env j = v.eval env := by
   unfold edgeSh at hok
   simp only [Bool.and_eq_true, List.all_eq_true, beq_iff_eq] at hok
   show (sv _ j).eval env = _
-  rw [hok.2 _ hq]
+  rw [hok.1.2 _ hq]
 
 /-! ## The edges -/
 
@@ -94,11 +94,11 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {a : BalanceArgs} {m0 : MachineData} {n : Nat}
 
-/-- **An edge of `check_bus_shape`**: a leaf that `edgeSh A B p gs` checks, from `A` with `PSh EA`, is at `B` with
+/-- **An edge of `check_bus_shape`**: a leaf that `edgeSh A B p gs os` checks, from `A` with `PSh EA`, is at `B` with
 `PSh EB`, given `B`'s new regions, its aliases, its bounds and `EB`. -/
 theorem shape_edge {A B : Cut2} {EA EB : (Nat → BitVec 64) → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) A (PSh rt σ0 m0 a n EA) g st) {lf : Leaf} {p : Nat}
-    {gs : List (Nat × Sym)} (hok : edgeSh A B p gs lf = true) (hl : lf.Holds (A.envAt k g st.data) k st')
+    {gs : List (Nat × Sym)} {os : List Nat} (hok : edgeSh A B p gs os lf = true) (hl : lf.Holds (A.envAt k g st.data) k st')
     (hfr : Fresh2 m0 st'.data (Out σ0 S pool wp T sc a m0) B (gOf (sigmaOf A B lf.S) (A.envAt k g st.data)) p)
     (hal : ∀ q ∈ B.aliases, q.1.eval (B.envAt k (gOf (sigmaOf A B lf.S) (A.envAt k g st.data)) st'.data) =
       (B.envAt k (gOf (sigmaOf A B lf.S) (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
@@ -110,7 +110,7 @@ theorem shape_edge {A B : Cut2} {EA EB : (Nat → BitVec 64) → Prop} {g : Nat 
   have hok' := hok
   unfold edgeSh at hok'
   simp only [Bool.and_eq_true] at hok'
-  obtain ⟨⟨hlf, h78⟩, -⟩ := hok'
+  obtain ⟨⟨⟨hlf, h78⟩, -⟩, -⟩ := hok'
   have hw := leafOk_edge_within hlf
   rw [limOf, leafOk_edge_ws hlf, List.map_nil] at hw
   have hmem := dmem_same hl.1 hA.wf hw

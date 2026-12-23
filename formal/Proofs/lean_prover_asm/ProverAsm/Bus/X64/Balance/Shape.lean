@@ -2,10 +2,11 @@ module
 
 public import ProverAsm.Bus.X64.Balance.Samples
 public import ProverAsm.Bus.X64.Balance.Edge
-public import ProverAsm.Heavy
+public import ProverAsm.Bus.X64.Balance.MaxTree
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Balance.Samples
+public meta import ProverAsm.Bus.X64.Balance.MaxTree
 public meta import ProverAsm.Bus.X64.Balance.LeafChk
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.LeafProveBalance
 
@@ -219,61 +220,85 @@ def gsP (x : Sym) : List (Nat × Sym) := [(135, endS), (139, x)]
 /-- `σ` keeps the ghosts below 78, which the layouts' facts read. -/
 def keeps78 (σ : List (Nat × Sym)) : Bool := (List.range 78).all fun j => sv σ j == .var j
 
+/-- The ghosts holding the widest so far at cut `i`: the sixteen lanes (136, 301), the four (225, 390), RSI (the
+scalar loops, 271 and 429); none before the loops and after the check. -/
+def jOf (i : Nat) : List Nat :=
+  if i = 136 ∨ i = 301 then List.range' 140 16
+  else if i = 225 ∨ i = 390 then List.range' 140 4
+  else if i = 256 ∨ i = 421 ∨ i = 271 ∨ i = 429 then [138]
+  else []
+
+/-- The cuts of the vector loops, where ghosts 156 to 159 hold the sign flips. -/
+def flOf (i : Nat) : Bool := i == 136 || i == 225 || i == 301 || i == 390
+
+/-- The widest crosses an edge from `A` to `B` under `σ`: each of `A`'s maxima, and the count at `o` of region 9 for
+each `o` of `os`, is a leaf of one of `B`'s (through blends when `A`'s a vector loop's); at a vector loop's cut, each
+sign flip is `A`'s (a vector loop's) or `.LCPI332_0`'s word. -/
+def maxOk (A B : Cut2) (σ : List (Nat × Sym)) (os : List Nat) : Bool :=
+  ((jOf B.i).isEmpty ||
+    (jOf A.i).all (fun j => (jOf B.i).any fun j' => (maxLeaves (flOf A.i) 16 (sv σ j')).contains (.var j)) &&
+      os.all fun o => (jOf B.i).any fun j' => (maxLeaves (flOf A.i) 16 (sv σ j')).contains (.load 9 o 8)) &&
+    (!flOf B.i || flips.all fun c => sv σ c == .var c && flOf A.i || sv σ c == .load 7 0 8)
+
 /-- An edge leaf of a walk from `A` to `B`, `B`'s regions from `p` new, that writes nothing, keeps the ghosts below
-78 and gives the ghosts `gs`. -/
-def edgeSh (A B : Cut2) (p : Nat) (gs : List (Nat × Sym)) (lf : Leaf) : Bool :=
+78, gives the ghosts `gs` and carries the widest (`maxOk`, with the counts at `os`). -/
+def edgeSh (A B : Cut2) (p : Nat) (gs : List (Nat × Sym)) (os : List Nat) (lf : Leaf) : Bool :=
   leafOk A (.edge B p none (some [])) lf && keeps78 (sigmaOf A B lf.S) &&
-    gs.all fun q => sv (sigmaOf A B lf.S) q.1 == q.2
+    gs.all (fun q => sv (sigmaOf A B lf.S) q.1 == q.2) && maxOk A B (sigmaOf A B lf.S) os
 
 /-- The leaves `lv` of a walk from `A`, one by one: an edge (`edgeSh`) or a panic (`none`). -/
-def walkSh (A : Cut2) (es : List (Option (Cut2 × Nat × List (Nat × Sym)))) (lv : List Leaf) : Bool :=
+def walkSh (A : Cut2) (es : List (Option (Cut2 × Nat × List (Nat × Sym) × List Nat))) (lv : List Leaf) : Bool :=
   es.length == lv.length && (es.zip lv).all fun q => match q.1 with
-    | some (B, p, gs) => edgeSh A B p gs q.2
+    | some (B, p, gs, os) => edgeSh A B p gs os q.2
     | none => leafOk A .stop q.2
 
+/-- The counts a sixteen lanes' round reads, a four lanes', a scalar's; a block's first. -/
+def os16 : List Nat := (List.range 16).map (40 * ·)
+def os4 : List Nat := (List.range 4).map (40 * ·)
+
 theorem wL2_ok : (run code jumpTargets cutsSh (cL 2).i (cL 2).S).all (walkSh (cL 2)
-    [none, none, some (c432n, 7, []), some (c107, 7, [(78, r9S)]), some (c93, 7, [(78, r9S)])]) = true := by
-  rw [wL2]; heavy_decide
+    [none, none, some (c432n, 7, [], []), some (c107, 7, [(78, r9S)], []), some (c93, 7, [(78, r9S)], [])]) = true := by
+  rw [wL2]; decide +kernel
 
 theorem w93_ok : (run code jumpTargets cutsSh c93.i c93.S).all (walkSh c93
-    [some (c429, 7, []), some (c271, 7, gsP (.var 2)), some (cV 0, 9, gsV 0), some (cF 0, 9, gsF 0),
-      some (cS1 0, 9, gsS 0)]) = true := by
-  rw [w93]; heavy_decide
+    [some (c429, 7, [], [16]), some (c271, 7, gsP (.var 2), [16]), some (cV 0, 9, gsV 0, [16]), some (cF 0, 9, gsF 0, [16]),
+      some (cS1 0, 9, gsS 0, [16])]) = true := by
+  rw [w93]; decide +kernel
 
 theorem w107_ok : (run code jumpTargets cutsSh c107.i c107.S).all (walkSh c107
-    [some (c271, 7, gsP (addS (.var 2) (.lit 40))), some (c429, 7, [])]) = true := by
-  rw [w107]; heavy_decide
+    [some (c271, 7, gsP (addS (.var 2) (.lit 40)), [16]), some (c429, 7, [], [16])]) = true := by
+  rw [w107]; decide +kernel
 
 theorem wV0_ok : (run code jumpTargets cutsSh (cV 0).i (cV 0).S).all (walkSh (cV 0)
-    [some (cV 0, 9, gsVV), some (cS1 0, 9, gsVS 0), some (cF 0, 9, gsVF 0)]) = true := by
-  rw [wV0]; heavy_decide
+    [some (cV 0, 9, gsVV, os16), some (cS1 0, 9, gsVS 0, os16), some (cF 0, 9, gsVF 0, os16)]) = true := by
+  rw [wV0]; decide +kernel
 
 theorem wF0_ok : (run code jumpTargets cutsSh (cF 0).i (cF 0).S).all (walkSh (cF 0)
-    [some (cF 0, 9, gsFF), some (cS1 0, 9, gsVS 0)]) = true := by
-  rw [wF0]; heavy_decide
+    [some (cF 0, 9, gsFF, os4), some (cS1 0, 9, gsVS 0, os4)]) = true := by
+  rw [wF0]; decide +kernel
 
 theorem wSc0_ok : (run code jumpTargets cutsSh (cS1 0).i (cS1 0).S).all (walkSh (cS1 0)
-    [some (cS1 0, 9, gsSS), some (c429, 7, []), some (c271, 7, gsP (.var 2))]) = true := by
-  rw [wSc0]; heavy_decide
+    [some (cS1 0, 9, gsSS, [0]), some (c429, 7, [], [0]), some (c271, 7, gsP (.var 2), [0])]) = true := by
+  rw [wSc0]; decide +kernel
 
 theorem w271_ok : (run code jumpTargets cutsSh c271.i c271.S).all (walkSh c271
-    [some (cV 1, 9, gsV 1), some (cF 1, 9, gsF 1), some (cS1 1, 9, gsS 1)]) = true := by
-  rw [w271]; heavy_decide
+    [some (cV 1, 9, gsV 1, []), some (cF 1, 9, gsF 1, []), some (cS1 1, 9, gsS 1, [])]) = true := by
+  rw [w271]; decide +kernel
 
 theorem wV1_ok : (run code jumpTargets cutsSh (cV 1).i (cV 1).S).all (walkSh (cV 1)
-    [some (cV 1, 9, gsVV), some (cS1 1, 9, gsVS 1), some (cF 1, 9, gsVF 1)]) = true := by
-  rw [wV1]; heavy_decide
+    [some (cV 1, 9, gsVV, os16), some (cS1 1, 9, gsVS 1, os16), some (cF 1, 9, gsVF 1, os16)]) = true := by
+  rw [wV1]; decide +kernel
 
 theorem wF1_ok : (run code jumpTargets cutsSh (cF 1).i (cF 1).S).all (walkSh (cF 1)
-    [some (cF 1, 9, gsFF), some (cS1 1, 9, gsVS 1)]) = true := by
-  rw [wF1]; heavy_decide
+    [some (cF 1, 9, gsFF, os4), some (cS1 1, 9, gsVS 1, os4)]) = true := by
+  rw [wF1]; decide +kernel
 
 theorem wSc1_ok : (run code jumpTargets cutsSh (cS1 1).i (cS1 1).S).all (walkSh (cS1 1)
-    [some (cS1 1, 9, gsSS), some (c429, 7, [])]) = true := by
-  rw [wSc1]; heavy_decide
+    [some (cS1 1, 9, gsSS, [0]), some (c429, 7, [], [0])]) = true := by
+  rw [wSc1]; decide +kernel
 
-theorem w429_ok : (run code jumpTargets cutsSh c429.i c429.S).all (walkSh c429 [none, some (c432n, 7, [])]) = true := by
-  rw [w429]; heavy_decide
+theorem w429_ok : (run code jumpTargets cutsSh c429.i c429.S).all (walkSh c429 [none, some (c432n, 7, [], [])]) = true := by
+  rw [w429]; decide +kernel
 
 end
 
