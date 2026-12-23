@@ -8,10 +8,9 @@ public meta import ProverAsm.Bus.X64.Products.Q.Cuts
 /-!
 # `gkr::prove_products_with`: `BIN`'s walks and their edges
 
-A walk from each cut of `BIN` (`BIN.stops`), and each leaf at a cut checked: the edges (`edgeOk2`)
-under the ghosts the leaf gives the next cut (`srcσ`), the calls of `duplex` (`λ`, the six pushes'
-and the challenge's, its 24 bytes at 672 the challenge's ghosts 178 to 180), of
-`do_reserve_and_handle`, of `malloc(24)` (RAX the new point's block, ghost 181) and of `free`. An even layer
+A walk from each cut of `BIN` (`BIN.stops`) but the pushes' (`BIN/PushWalks`), and each leaf at a cut
+checked: the edges (`edgeOk2`) under the ghosts the leaf gives the next cut (`srcσ`), the calls of
+`duplex` (`λ`'s), of `malloc(24)` (RAX the new point's block, ghost 181) and of `free`. An even layer
 goes to `Q`'s `qs` (2039, from `BIN.hd` or `BIN.dl`: RBX the point's length, R14 the layer). A leaf
 at a panic's call of a stop entry reaches it by `panic_site` (`Products/Stops`).
 -/
@@ -28,16 +27,10 @@ namespace BIN
 @[expose] public section
 
 /-- The `j`th push's cuts. -/
-abbrev P (j : Nat) : Push := pushes.getD j ⟨0, 0, 0, 0, 0⟩
+abbrev P (j : Nat) : Push := pushes.getD j ⟨0, 0, 0, 0, 0, 0⟩
 
 /-- A word of the local area at `o` as ghost `g`, for each `(g, o)`. -/
 def words (l : List (Nat × Nat)) : List (Nat × Src) := l.map fun q => (q.1, .word q.2)
-
-/-- The count of the scalars waiting (`232(ps)`). -/
-def cntσ : List (Nat × Src) := [(144, .lit (R.ldp 232))]
-
-/-- A push's head: the proof's length (`256(ps)`) and its end. -/
-def hdσ : List (Nat × Src) := (R.pushσ 146).map fun q => (q.1, .lit q.2)
 
 /-- The layer below's `Vec`s: `below t` less 16 (`ptr_t + 24 (layer - 1)`). -/
 def belowσ : List (Nat × Src) :=
@@ -78,8 +71,6 @@ def σT1T2 : List (Nat × Src) :=
 /-- Tree 2's nodes' lanes in the frame. -/
 def wT2σ : List (Nat × Src) := words [(172, 384), (173, 392), (174, 304), (175, 352), (176, 360), (177, 512)]
 
-def σT2Ln0 : List (Nat × Src) := cntσ ++ wT2σ
-
 /-- The challenge at 672. -/
 def σChl : List (Nat × Src) := words [(178, 672), (179, 680), (180, 688)]
 
@@ -110,30 +101,6 @@ sym_walk wkChl := run code jumpTargets BIN.stops chl.i chl.S
 sym_walk wkMl := run code jumpTargets BIN.stops ml.i ml.S
 sym_walk wkMk := run code jumpTargets BIN.stops mk.i mk.S
 sym_walk wkFr := run code jumpTargets BIN.stops fr.i fr.S
-sym_walk wkDx0 := run code jumpTargets BIN.stops (P 0).dxC.i (P 0).dxC.S
-sym_walk wkLn0 := run code jumpTargets BIN.stops (P 0).lnC.i (P 0).lnC.S
-sym_walk wkRv0 := run code jumpTargets BIN.stops (P 0).rvC.i (P 0).rvC.S
-sym_walk wkPh0 := run code jumpTargets BIN.stops (P 0).hdC.i (P 0).hdC.S
-sym_walk wkDx1 := run code jumpTargets BIN.stops (P 1).dxC.i (P 1).dxC.S
-sym_walk wkLn1 := run code jumpTargets BIN.stops (P 1).lnC.i (P 1).lnC.S
-sym_walk wkRv1 := run code jumpTargets BIN.stops (P 1).rvC.i (P 1).rvC.S
-sym_walk wkPh1 := run code jumpTargets BIN.stops (P 1).hdC.i (P 1).hdC.S
-sym_walk wkDx2 := run code jumpTargets BIN.stops (P 2).dxC.i (P 2).dxC.S
-sym_walk wkLn2 := run code jumpTargets BIN.stops (P 2).lnC.i (P 2).lnC.S
-sym_walk wkRv2 := run code jumpTargets BIN.stops (P 2).rvC.i (P 2).rvC.S
-sym_walk wkPh2 := run code jumpTargets BIN.stops (P 2).hdC.i (P 2).hdC.S
-sym_walk wkDx3 := run code jumpTargets BIN.stops (P 3).dxC.i (P 3).dxC.S
-sym_walk wkLn3 := run code jumpTargets BIN.stops (P 3).lnC.i (P 3).lnC.S
-sym_walk wkRv3 := run code jumpTargets BIN.stops (P 3).rvC.i (P 3).rvC.S
-sym_walk wkPh3 := run code jumpTargets BIN.stops (P 3).hdC.i (P 3).hdC.S
-sym_walk wkDx4 := run code jumpTargets BIN.stops (P 4).dxC.i (P 4).dxC.S
-sym_walk wkLn4 := run code jumpTargets BIN.stops (P 4).lnC.i (P 4).lnC.S
-sym_walk wkRv4 := run code jumpTargets BIN.stops (P 4).rvC.i (P 4).rvC.S
-sym_walk wkPh4 := run code jumpTargets BIN.stops (P 4).hdC.i (P 4).hdC.S
-sym_walk wkDx5 := run code jumpTargets BIN.stops (P 5).dxC.i (P 5).dxC.S
-sym_walk wkLn5 := run code jumpTargets BIN.stops (P 5).lnC.i (P 5).lnC.S
-sym_walk wkRv5 := run code jumpTargets BIN.stops (P 5).rvC.i (P 5).rvC.S
-sym_walk wkPh5 := run code jumpTargets BIN.stops (P 5).hdC.i (P 5).hdC.S
 
 public section
 
@@ -207,79 +174,14 @@ theorem srcNodes :
       (166, .load 29 0 8), (167, .load 29 8 8), (168, .load 29 16 8), (169, .lit 1), (171, .lit 0), (170, .lit 0)] := by
   decide +kernel
 
-theorem okT2Ln0 : edgeOk2 (srcσ wkT2.S1 σT2Ln0) t2 (P 0).lnC 26 wkT2.S1 R.lims = true := by
-  decide +kernel
-
-theorem okDx0Ln0 : edgeOk2 (srcσ wkDx0.S0 cntσ) (P 0).dxC (P 0).lnC 26 wkDx0.S0 R.lims = true := by
-  decide +kernel
-
-theorem okLn0Hd0 : edgeOk2 (srcσ wkLn0.S2 hdσ) (P 0).lnC (P 0).hdC 26 wkLn0.S2 R.lims = true := by
-  decide +kernel
-
-theorem okRv0Hd0 : edgeOk2 (srcσ wkRv0.S0 hdσ) (P 0).rvC (P 0).hdC 26 wkRv0.S0 R.lims = true := by
-  decide +kernel
-
-theorem okDx1Ln1 : edgeOk2 (srcσ wkDx1.S0 cntσ) (P 1).dxC (P 1).lnC 26 wkDx1.S0 R.lims = true := by
-  decide +kernel
-
-theorem okLn1Hd1 : edgeOk2 (srcσ wkLn1.S2 hdσ) (P 1).lnC (P 1).hdC 26 wkLn1.S2 R.lims = true := by
-  decide +kernel
-
-theorem okRv1Hd1 : edgeOk2 (srcσ wkRv1.S0 hdσ) (P 1).rvC (P 1).hdC 26 wkRv1.S0 R.lims = true := by
-  decide +kernel
-
-theorem okDx2Ln2 : edgeOk2 (srcσ wkDx2.S0 cntσ) (P 2).dxC (P 2).lnC 26 wkDx2.S0 R.lims = true := by
-  decide +kernel
-
-theorem okLn2Hd2 : edgeOk2 (srcσ wkLn2.S2 hdσ) (P 2).lnC (P 2).hdC 26 wkLn2.S2 R.lims = true := by
-  decide +kernel
-
-theorem okRv2Hd2 : edgeOk2 (srcσ wkRv2.S0 hdσ) (P 2).rvC (P 2).hdC 26 wkRv2.S0 R.lims = true := by
-  decide +kernel
-
-theorem okDx3Ln3 : edgeOk2 (srcσ wkDx3.S0 cntσ) (P 3).dxC (P 3).lnC 26 wkDx3.S0 R.lims = true := by
-  decide +kernel
-
-theorem okLn3Hd3 : edgeOk2 (srcσ wkLn3.S2 hdσ) (P 3).lnC (P 3).hdC 26 wkLn3.S2 R.lims = true := by
-  decide +kernel
-
-theorem okRv3Hd3 : edgeOk2 (srcσ wkRv3.S0 hdσ) (P 3).rvC (P 3).hdC 26 wkRv3.S0 R.lims = true := by
-  decide +kernel
-
-theorem okDx4Ln4 : edgeOk2 (srcσ wkDx4.S0 cntσ) (P 4).dxC (P 4).lnC 26 wkDx4.S0 R.lims = true := by
-  decide +kernel
-
-theorem okLn4Hd4 : edgeOk2 (srcσ wkLn4.S2 hdσ) (P 4).lnC (P 4).hdC 26 wkLn4.S2 R.lims = true := by
-  decide +kernel
-
-theorem okRv4Hd4 : edgeOk2 (srcσ wkRv4.S0 hdσ) (P 4).rvC (P 4).hdC 26 wkRv4.S0 R.lims = true := by
-  decide +kernel
-
-theorem okDx5Ln5 : edgeOk2 (srcσ wkDx5.S0 cntσ) (P 5).dxC (P 5).lnC 26 wkDx5.S0 R.lims = true := by
-  decide +kernel
-
-theorem okLn5Hd5 : edgeOk2 (srcσ wkLn5.S2 hdσ) (P 5).lnC (P 5).hdC 26 wkLn5.S2 R.lims = true := by
-  decide +kernel
-
-theorem okRv5Hd5 : edgeOk2 (srcσ wkRv5.S0 hdσ) (P 5).rvC (P 5).hdC 26 wkRv5.S0 R.lims = true := by
-  decide +kernel
-
-theorem okHd0Ln1 : edgeOk2 (srcσ wkPh0.S1 cntσ) (P 0).hdC (P 1).lnC 26 wkPh0.S1 R.lims = true := by
-  decide +kernel
-
-theorem okHd1Ln2 : edgeOk2 (srcσ wkPh1.S1 cntσ) (P 1).hdC (P 2).lnC 26 wkPh1.S1 R.lims = true := by
-  decide +kernel
-
-theorem okHd2Ln3 : edgeOk2 (srcσ wkPh2.S1 cntσ) (P 2).hdC (P 3).lnC 26 wkPh2.S1 R.lims = true := by
-  decide +kernel
-
-theorem okHd3Ln4 : edgeOk2 (srcσ wkPh3.S1 cntσ) (P 3).hdC (P 4).lnC 26 wkPh3.S1 R.lims = true := by
-  decide +kernel
-
-theorem okHd4Ln5 : edgeOk2 (srcσ wkPh4.S1 cntσ) (P 4).hdC (P 5).lnC 26 wkPh4.S1 R.lims = true := by
-  decide +kernel
-
-theorem okHd5Chl : edgeOk2 (srcσ wkPh5.S1 σChl) (P 5).hdC chl 26 wkPh5.S1 R.lims = true := by
+/-- Tree 2's nodes copied to the frame (`t2 → t2x`, `t2One → t2x`): their limbs, the second node's
+the identity's when the level stores one; the leaves write only the stack. -/
+theorem okT2T2x : edgeOk2 (srcσ wkT2.S1 wT2σ) t2 t2x 26 wkT2.S1 R.stk = true ∧
+    edgeOk2 (srcσ wkT2One.S1 wT2σ) t2One t2x 26 wkT2One.S1 R.stk = true ∧
+    srcσ wkT2.S1 wT2σ = [(172, .load 29 0 8), (173, .load 29 8 8), (174, .load 29 16 8), (175, .load 30 0 8),
+      (176, .load 30 8 8), (177, .load 30 16 8)] ∧
+    srcσ wkT2One.S1 wT2σ = [(172, .load 29 0 8), (173, .load 29 8 8), (174, .load 29 16 8), (175, .lit 1),
+      (176, .lit 0), (177, .lit 0)] := by
   decide +kernel
 
 theorem okMlMk : edgeOk2 (srcσ wkMl.S1 []) ml mk 26 wkMl.S1 R.lims = true := by
@@ -310,58 +212,6 @@ theorem stkDl : writesWithin wkDl.S0 R.stk = true ∧ writesWithin wkDl.S0 R.lnL
 
 /-- The edges into `BIN.lb`, from `BIN.hd` and from `BIN.dl`: the layer below's `Vec` headers. -/
 theorem srcLb : srcσ wkHd.S1 belowσ = σLbS ∧ srcσ wkDl.S0 belowσ = σLbS := by
-  decide +kernel
-
-theorem callT2Dx0 :
-    callOk2 (srcσ wkT2.S2 wT2σ) [] [] t2 (P 0).dxC 26 wkT2.S2 R.lims R.duplexLim [] = true := by
-  decide +kernel
-
-theorem callLn0Rv0 :
-    callOk2 (srcσ wkLn0.S1 []) [] [] (P 0).lnC (P 0).rvC 26 wkLn0.S1 R.lims R.reserveLim [] = true := by
-  decide +kernel
-
-theorem callLn1Rv1 :
-    callOk2 (srcσ wkLn1.S1 []) [] [] (P 1).lnC (P 1).rvC 26 wkLn1.S1 R.lims R.reserveLim [] = true := by
-  decide +kernel
-
-theorem callLn2Rv2 :
-    callOk2 (srcσ wkLn2.S1 []) [] [] (P 2).lnC (P 2).rvC 26 wkLn2.S1 R.lims R.reserveLim [] = true := by
-  decide +kernel
-
-theorem callLn3Rv3 :
-    callOk2 (srcσ wkLn3.S1 []) [] [] (P 3).lnC (P 3).rvC 26 wkLn3.S1 R.lims R.reserveLim [] = true := by
-  decide +kernel
-
-theorem callLn4Rv4 :
-    callOk2 (srcσ wkLn4.S1 []) [] [] (P 4).lnC (P 4).rvC 26 wkLn4.S1 R.lims R.reserveLim [] = true := by
-  decide +kernel
-
-theorem callLn5Rv5 :
-    callOk2 (srcσ wkLn5.S1 []) [] [] (P 5).lnC (P 5).rvC 26 wkLn5.S1 R.lims R.reserveLim [] = true := by
-  decide +kernel
-
-theorem callHd0Dx1 :
-    callOk2 (srcσ wkPh0.S2 []) [] [] (P 0).hdC (P 1).dxC 26 wkPh0.S2 R.lims R.duplexLim [] = true := by
-  decide +kernel
-
-theorem callHd1Dx2 :
-    callOk2 (srcσ wkPh1.S2 []) [] [] (P 1).hdC (P 2).dxC 26 wkPh1.S2 R.lims R.duplexLim [] = true := by
-  decide +kernel
-
-theorem callHd2Dx3 :
-    callOk2 (srcσ wkPh2.S2 []) [] [] (P 2).hdC (P 3).dxC 26 wkPh2.S2 R.lims R.duplexLim [] = true := by
-  decide +kernel
-
-theorem callHd3Dx4 :
-    callOk2 (srcσ wkPh3.S2 []) [] [] (P 3).hdC (P 4).dxC 26 wkPh3.S2 R.lims R.duplexLim [] = true := by
-  decide +kernel
-
-theorem callHd4Dx5 :
-    callOk2 (srcσ wkPh4.S2 []) [] [] (P 4).hdC (P 5).dxC 26 wkPh4.S2 R.lims R.duplexLim [] = true := by
-  decide +kernel
-
-theorem callHd5Chl :
-    callOk2 (srcσ wkPh5.S0 []) [] chlM (P 5).hdC chl 26 wkPh5.S0 R.lims R.duplexLim [] = true := by
   decide +kernel
 
 theorem callChlMl :

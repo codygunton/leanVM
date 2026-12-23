@@ -15,10 +15,10 @@ odd one is the binary layer: per tree the layer below's `Vec` (`ptr_t + 24 (laye
 regions 1 to 3, read-only; `layer - 1 < len` else `.LBB384_1088`, 8932), its left node and its right
 one (its second node, or `F192::ONE` at `.Lanon…51` when it has one; else `.LBB384_1055`, 8764),
 at `BIN.t0`, `BIN.t1`, `BIN.t2` (own regions 4 and 5, read-only), or with one node `BIN.t0One`,
-`BIN.t1One`, `BIN.t2One` (RCX the constant); the six nodes added
+`BIN.t1One`, `BIN.t2One` (RCX the constant), tree 2's nodes copied (`BIN.t2x`); the six nodes added
 (`ps.add_scalars`, inlined as in `R`: the ground's tag zero else `.LBB384_1047`, 8742; `duplex`;
-the lane bound, else `.LBB384_1045`, 8733; the push, through `do_reserve_and_handle`), the
-challenge sampled (`BIN.ch`, `.LBB384_227`, 1810: at 672), the values folded (at 2944), the point
+the lane bound, else `.LBB384_1045`, 8733; the push, through `do_reserve_and_handle`; the count after
+it, `pd`), the challenge sampled (`BIN.ch`, `.LBB384_227`, 1810: at 672), the values folded (at 2944), the point
 `vec![challenge]` (`malloc(24)`, `BIN.ml`, null at `.LBB384_1057`, 8780; `BIN.mk` its block,
 own region 1, born), the old point freed (`BIN.fr`), then `BIN.nx`; at layer 0 `RET`'s `res`.
 
@@ -130,7 +130,7 @@ def t0 : Cut2 := nodes 1497 0 [(.r12, v 154)] wBin1
 def t1 : Cut2 := nodes 1523 1 [(.r12, v 154), (.rbx, v 163), (.r14, v 164)] (wBin1 ++ wT0)
 
 /-- Tree 2's (`.LBB384_194`, 1552): R15 tree 1's right node's second lane. -/
-def t2 : Cut2 := nodes 1552 2 keep (wBin1 ++ wT0 ++ wT1) (ret := 1572)
+def t2 : Cut2 := nodes 1552 2 keep (wBin1 ++ wT0 ++ wT1)
 
 /-- Tree 0's nodes, its level below storing one (`.LBB384_186`, 1497). -/
 def t0One : Cut2 := nodes1 1497 0 [(.r12, v 154)] wBin1
@@ -139,7 +139,11 @@ def t0One : Cut2 := nodes1 1497 0 [(.r12, v 154)] wBin1
 def t1One : Cut2 := nodes1 1523 1 [(.r12, v 154), (.rbx, v 163), (.r14, v 164)] (wBin1 ++ wT0)
 
 /-- Tree 2's, its level below storing one (`.LBB384_194`, 1552). -/
-def t2One : Cut2 := nodes1 1552 2 keep (wBin1 ++ wT0 ++ wT1) (ret := 1572)
+def t2One : Cut2 := nodes1 1552 2 keep (wBin1 ++ wT0 ++ wT1)
+
+/-- After tree 2's nodes copied to the frame (1564), the count's load: RDX `ps`; the nodes' regions
+dropped. -/
+def t2x : Cut2 := cutB 1564 ((.rdx, v 3) :: keep) wAll (rs := psR) (al := psA) (ret := 1572)
 
 /-- Tree `t`'s nodes' cut, its level below storing two nodes or one. -/
 def nodeC : Nat → Bool → Cut2
@@ -151,13 +155,14 @@ def nodeC : Nat → Bool → Cut2
   | _, false => t2One
 
 /-- A push: the directives of `duplex`'s return, of the lane store, of `do_reserve_and_handle`'s
-return, of the push's head, and of the return of the head's `duplex` (the next push's, or the
-challenge's). -/
+return, of the push's head, of the count's load after the push (`pd`), and of the return of `pd`'s
+`duplex` (the next push's, or the challenge's). -/
 structure Push where
   dx : Nat
   ln : Nat
   rv : Nat
   hd : Nat
+  pd : Nat
   nx : Nat
 
 /-- After `duplex`: R13 `ps`. -/
@@ -174,12 +179,15 @@ def Push.rvC (p : Push) : Cut2 := cutB p.rv keep wAll (rs := psR) (al := psA)
 /-- The push's head: RSI the proof's length, its 24 bytes after (own region 1). -/
 def Push.hdC (p : Push) : Cut2 :=
   cutB p.hd ((.rsi, v 145) :: keep) wAll (rs := psR ++ [(146, 24)]) (al := psA ++ [(tail, own 1, 0)]) (born := [own 1])
-    (ret := p.nx)
+
+/-- After the push (its tag check passed), the count's load: RCX `ps`. -/
+def Push.pdC (p : Push) : Cut2 := cutB p.pd ((.rcx, v 3) :: keep) wAll (rs := psR) (al := psA) (ret := p.nx)
 
 /-- The six pushes: tree 0's left and right nodes, tree 1's, tree 2's. -/
 def pushes : List Push :=
-  [⟨1572, 1574, 1996, 1592, 1613⟩, ⟨1613, 1615, 2004, 1631, 1650⟩, ⟨1650, 1652, 2012, 1670, 1691⟩,
-    ⟨1691, 1693, 2020, 1710, 1730⟩, ⟨1730, 1732, 2028, 1748, 1767⟩, ⟨1767, 1769, 2036, 1785, 1810⟩]
+  [⟨1572, 1574, 1996, 1592, 1605, 1613⟩, ⟨1613, 1615, 2004, 1631, 1642, 1650⟩,
+    ⟨1650, 1652, 2012, 1670, 1683, 1691⟩, ⟨1691, 1693, 2020, 1710, 1722, 1730⟩,
+    ⟨1730, 1732, 2028, 1748, 1759, 1767⟩, ⟨1767, 1769, 2036, 1785, 1794, 1810⟩]
 
 /-- The challenge (`.LBB384_227`, 1810), at 672 (`chl`). -/
 def wCh : List Write := wAll ++ [⟨8, 672, 8, v 178⟩, ⟨8, 680, 8, v 179⟩, ⟨8, 688, 8, v 180⟩]
@@ -199,8 +207,8 @@ def fr : Cut2 := cutB 1990 [(.r12, v 154), (.r15, v 181)] (wLoop ++ [⟨8, 128, 
 
 /-- `BIN`'s walks' stops: its cuts, `qs` (2039), `res` (1358), the panics' calls of stop entries. -/
 def stops : List Nat :=
-  [1435, 1447, 1457, 1476, 1478, 1497, 1523, 1552] ++
-    pushes.flatMap (fun p => [p.dx, p.ln, p.rv, p.hd]) ++
+  [1435, 1447, 1457, 1476, 1478, 1497, 1523, 1552, 1564] ++
+    pushes.flatMap (fun p => [p.dx, p.ln, p.rv, p.hd, p.pd]) ++
     [1810, 1979, 1981, 1990, 2039, 1358, 8740, 8749, 8771, 8785, 8938]
 
 end BIN
