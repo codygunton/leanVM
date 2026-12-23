@@ -48,10 +48,15 @@ namespace R
 
 open E
 
-/-- `bl`'s words over ghosts (not the `Leaves`' loads at 1200, 1208, 2304: a cut's words are
-checked over ghosts) but the tree, 3 after the layers' loop. -/
+/-- `bl`'s words but the tree, 3 after the layers' loop. -/
 def wR : List Write :=
-  wB.filter (fun w => w.off ∉ [128, 1200, 1208, 2304]) ++ [⟨8, 128, 8, .lit 3⟩]
+  wB.filter (fun w => w.off ≠ 128) ++ [⟨8, 128, 8, .lit 3⟩]
+
+/-- The clones of the `ones`, which `RET` frees: their lengths (ghosts 420 to 422) at 1208, 1200,
+2304 and their blocks (ghosts 28, 38, 39) at 1720, 480, 632. -/
+def wClones : List Write :=
+  [⟨8, 1208, 8, n0⟩, ⟨8, 1200, 8, n1⟩, ⟨8, 2304, 8, n2⟩, ⟨8, 1720, 8, .var 28⟩, ⟨8, 480, 8, .var 38⟩,
+    ⟨8, 632, 8, .var 39⟩]
 
 /-- The nine words from `o` over the ghosts from `g`. -/
 def nine (o g : Nat) : List Write := (List.range 9).map fun k => ⟨8, o + 8 * k, 8, .var (g + k)⟩
