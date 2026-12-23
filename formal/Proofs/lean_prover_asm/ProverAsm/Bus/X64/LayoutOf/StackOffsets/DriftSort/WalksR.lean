@@ -187,6 +187,20 @@ theorem wDp_stack : StackKept wDp.S0 = true ∧ StackKept wDp.S1 = true := by
   decide +kernel
 
 
+/-- The run's creation from `hd` and after the eager `quicksort` keeps the run stack. -/
+theorem wHd_stack : StackKept wHd.S0 = true ∧ StackKept wHd.S1 = true ∧ StackKept wHd.S2 = true ∧
+    StackKept wHd.S3 = true ∧ StackKept wQ1r.S0 = true := by
+  decide +kernel
+
+/-- The eager `quicksort`'s call from `hd`: the closure `e` (R9 at the entry) in the frame's word 8,
+the stack argument; RSP the frame's base; the rest's first `min rest 32` words; the scratch; the limit
+`0`, no ancestor. -/
+theorem wHd_call : (∀ t < 8, findWrite 0 (8 + t) wHd.S3.mem = some (.var 9, t)) ∧
+    wHd.S3.reg .rsp = some (.ptr 0 0) ∧ wHd.S3.reg .rdi = some (add64 (.var 5) (mul8 (.var 23))) ∧
+    wHd.S3.reg .rsi = some min32 ∧ wHd.S3.reg .rdx = some (.var 3) ∧ wHd.S3.reg .rcx = some (.var 2) ∧
+    wHd.S3.reg .r8 = some (.lit 0) ∧ wHd.S3.reg .r9 = some (.lit 0) := by
+  decide +kernel
+
 end
 
 end ProverAsm.Bus.X64.LayoutOf.StackOffsets.DriftSort
