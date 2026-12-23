@@ -79,15 +79,27 @@ theorem e853_1 : walkB (c853 1) (tgts 1) (run code jumpTargets stops (c853 1).i 
 /-- **`c704`'s leaves**: the inline call of the trampoline (`tramp5`, back at `c723`) passes
 `callOk2` with no ghost set, the return slot and `IN_TASK`'s byte its ranges, RSP the return slot,
 RDI the job's data, RSI `0`, RDX the chunks' count; such a leaf exists. The branch to `c748`
-passes `edgeOk2`, its only ghost the pool (69). -/
+passes `edgeOk2`, its only ghost the pool (69, `POOL`'s word, region 22), its new region the
+pool's (25), its only write `IN_TASK`'s byte. -/
 theorem ok704_1 : ((run code jumpTargets stops (c704 1).i (c704 1).S).getD []).all (fun l =>
     (l.stop != .call tramp5 723 || (callOk2 [] [] [] (c704 1) (c723 1) 25 l.S [(9, 0, 8), (24, 0, 1)] [] [] &&
       l.S.reg .rsp == some (.ptr 8 (-8)) && l.S.reg .rdi == some (.ptr 8 992) &&
       l.S.reg .rsi == some (.lit 0) && l.S.reg .rdx == some tasksS)) &&
-    (l.stop != .at 748 || (edgeOk2 (σOf [] (c704 1) (c748 1) l.S) (c704 1) (c748 1)
-      (pOf (σOf [] (c704 1) (c748 1) l.S) [] (c704 1) (c748 1)) l.S (limOf l.S) &&
-      (σOf [] (c704 1) (c748 1) l.S).map (·.1) == [69]))) &&
+    (l.stop != .at 748 || (σOf [] (c704 1) (c748 1) l.S == [(69, .load 22 0 8)] &&
+      edgeOk2 [(69, .load 22 0 8)] (c704 1) (c748 1) 25 l.S [(24, 0, 1)]))) &&
     ((run code jumpTargets stops (c704 1).i (c704 1).S).getD []).any (·.stop == .call tramp5 723) = true := by
+  decide +kernel
+
+/-- **The pool's path's leaves** (`ok748L` to `ok790L`): the publication, the wake loop, `drain`
+and the join, each leaf's edge or refuted slow path. -/
+theorem okPool_1 :
+    ((run code jumpTargets stops (c748 1).i (c748 1).S).getD []).all (ok748L 1) &&
+    ((run code jumpTargets stops (c1013 1).i (c1013 1).S).getD []).all (ok1013L 1) &&
+    ((run code jumpTargets stops (c1021 1).i (c1021 1).S).getD []).all (ok1021L 1) &&
+    ((run code jumpTargets stops (c1032 1).i (c1032 1).S).getD []).all (ok1032L 1) &&
+    ((run code jumpTargets stops (c782 1).i (c782 1).S).getD []).all (ok782L 1) &&
+    ((run code jumpTargets stops (c787 1).i (c787 1).S).getD []).all (ok787L 1) &&
+    ((run code jumpTargets stops (c790 1).i (c790 1).S).getD []).all (ok790L 1) = true := by
   decide +kernel
 
 end

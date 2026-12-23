@@ -164,16 +164,17 @@ theorem loc_word (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
   dsimp only
   omega
 
-/-- **`XN` across writes to the stack and off the heap** (`OffHeap`), from the cut's runtime facts
-(`RtB`), under ghosts `g'` that keep its (44, 58, 60, 61, 62, 72, 84, the clones', the earlier trees'
+/-- **`XN` across writes to the stack and off the heap but for the pool's** (`HeapFree`), from the
+cut's runtime facts (`RtBP`), under ghosts `g'` that keep its (44, 58, 60, 61, 62, 72, 84, the clones', the earlier trees'
 layers'). -/
-theorem XN.frameT (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {t : Fin 3} {σ : RtState}
-    {g g' : Nat → BitVec 64} {d d' : MachineData} (hB : RtB rt S σ0 m0 T pool wp cell sc a t.val σ g d)
+theorem XN.frameF (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {t : Fin 3}
+    {Pl : RtState → DataMem → Prop} {σ : RtState}
+    {g g' : Nat → BitVec 64} {d d' : MachineData} (hB : RtBP rt S σ0 m0 T sc a t.val Pl σ g d)
     (h : XN σ0 m0 T sc.lines a t σ g d)
     (hg : ∀ j, (j = 44 ∨ j = 58 ∨ j = 60 ∨ j = 61 ∨ j = 62 ∨ j = 72 ∨ j = 84 ∨ (∃ t, j = E.blkG t) ∨
       (111 ≤ j ∧ j < 120)) → g' j = g j)
     {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W) (hk : Kept d.dmem d'.dmem)
-    (hR : ∀ x, W x → scratchRet m0 S x ∨ OffHeap σ0 m0 T pool wp cell sc a x) :
+    (hR : ∀ x, W x → scratchRet m0 S x ∨ HeapFree σ0 m0 T sc a x) :
     XN σ0 m0 T sc.lines a t σ g' d' := by
   have hH : ∀ y, (RtMem σ0 T sc.lines m0.dmem y ∨ InRegions (freedB a) y) → ¬W y := fun y hy hr =>
     (hR y hr).elim (rtMemT_not_stack hpre hy) fun ho => ho.not_heap hy
@@ -206,6 +207,17 @@ theorem XN.frameT (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
   rw [e60, e61, e62, e84]
   exact ⟨hnb.1, hnb.2.1.kept hk, hnb.2.2.1, hnb.2.2.2.1,
     fun b hb => hnb.2.2.2.2 b (OldBlk.frameT hpre hB h.loop.built hs hR ((OldBlk.congr hgo).mp hb))⟩
+
+/-- **`XN` across writes to the stack and off the heap** (`OffHeap`, `XN.frameF`). -/
+theorem XN.frameT (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {t : Fin 3} {σ : RtState}
+    {g g' : Nat → BitVec 64} {d d' : MachineData} (hB : RtB rt S σ0 m0 T pool wp cell sc a t.val σ g d)
+    (h : XN σ0 m0 T sc.lines a t σ g d)
+    (hg : ∀ j, (j = 44 ∨ j = 58 ∨ j = 60 ∨ j = 61 ∨ j = 62 ∨ j = 72 ∨ j = 84 ∨ (∃ t, j = E.blkG t) ∨
+      (111 ≤ j ∧ j < 120)) → g' j = g j)
+    {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W) (hk : Kept d.dmem d'.dmem)
+    (hR : ∀ x, W x → scratchRet m0 S x ∨ OffHeap σ0 m0 T pool wp cell sc a x) :
+    XN σ0 m0 T sc.lines a t σ g' d' :=
+  h.frameF hpre hB hg hs hk fun x hx => (hR x hx).imp_right OffHeap.free
 
 /-- **`XN` across writes to the stack** (`XN.frameT`). -/
 theorem XN.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {t : Fin 3} {σ : RtState}
@@ -299,10 +311,10 @@ the destination's bytes memory a call may change at the entry or a block it may 
 `next`'s block ends below `2^64` (every live block does, user decision 5); `hdt`: the cut's dirty
 ranges past the frame miss the constants (`E.rodataIn`). -/
 theorem disp_view (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
-    {c : Cut2} (hcs : Std c) {t : Fin 3} {X : RtState → (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState}
+    {c : Cut2} (hcs : Std c) {t : Fin 3} {Pl : RtState → DataMem → Prop}
+    {X : RtState → (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) c
-      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell dtpoff sc a t.val X g d) g st)
+      (fun g d => Base m0 g d ∧ PBP rt S σ0 m0 T dtpoff sc a t.val Pl X g d) g st)
     (hX : ∀ σ, X σ g st.data → XN σ0 m0 T sc.lines a t σ g st.data)
     (henv : ∀ w ∈ envW, w ∈ c.words) (hpos : 0 < (g 62).toNat / 4)
     (hend : (g 60).toNat + 24 * ((g 62).toNat / 4) < 2 ^ 64)
