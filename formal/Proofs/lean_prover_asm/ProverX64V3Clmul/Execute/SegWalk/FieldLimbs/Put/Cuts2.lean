@@ -120,12 +120,12 @@ def linked : Cut2 :=
 /-- Directive 4468, after `spread`. -/
 def afterSpread : Cut2 := mkCut 4468 rs [(.rsp, .ptr 0 8), (.rbp, .var 50)] frameWords
 
-/-- Directive 4216, `put` done. -/
-def exit : Cut2 := mkCut 4216 rs [(.rsp, .ptr 0 8), (.rbp, .var 50)] frameWords
+/-- Directive 4216, `put` done; past `len = 3`, the bounds panic's call returns to 10686. -/
+def exit : Cut2 := mkCut 4216 rs [(.rsp, .ptr 0 8), (.rbp, .var 50)] frameWords (ret := 10686)
 
 /-- The jumps of the copy (`jumpTable code`'s entries). -/
 def jt : List (Nat × Nat) :=
-  [(3788, 3793), (3790, 3793), (3792, 3803), (3802, 4166), (3808, 9665), (3813, 4170), (4173, 4185), (4176, 4181), (4178, 4181), (4180, 4436), (4184, 4216), (4192, 4213), (4196, 4200), (4215, 4462), (4218, 250), (4219, 10694), (4440, 4216), (4468, 4216), (3774, 250)]
+  [(3788, 3793), (3790, 3793), (3792, 3803), (3802, 4166), (3808, 9665), (3813, 4170), (4173, 4185), (4176, 4181), (4178, 4181), (4180, 4436), (4184, 4216), (4192, 4213), (4196, 4200), (4215, 4462), (4218, 250), (4219, 10694), (4440, 4216), (4468, 4216), (3774, 250), (10700, 10680)]
 
 end
 

@@ -36,7 +36,7 @@ sym_walk wL := run code jt [exit.i] linked.i linked.S
 
 sym_walk wS := run code jt [exit.i] afterSpread.i afterSpread.S
 
-sym_walk wX := run code jt [250, 10694] exit.i exit.S
+sym_walk wX := run code jt [250] exit.i exit.S
 
 sym_walk wSt := run code jt [250, ens.i] start.i start.S
 

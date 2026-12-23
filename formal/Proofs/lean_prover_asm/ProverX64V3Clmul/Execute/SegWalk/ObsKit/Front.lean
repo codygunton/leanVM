@@ -138,9 +138,10 @@ theorem gOf_σBR {A : Cut2} {g : Nat → BitVec 64} {d : MachineData} {j : Nat} 
     have h : (j == 49) = false := by simpa using hj
     simp [σBR, List.lookup, h])
 
-/-- **The hint's bytes are data memory** at a cut that re-opened it. -/
-theorem hint_mapped {c : HCtx} (H : HandlerPre c) {B : Cut2} (hrs : B.rs = rs ++ [(50, 24)])
-    {g : Nat → BitVec 64} (hq : g 50 = c.q) {d : MachineData} :
+/-- **The hint's bytes are data memory** at a cut that re-opened its first `nh` bytes. -/
+theorem hint_mapped {c : HCtx} (H : HandlerPre c) {B : Cut2} {nh : Nat}
+    (hrs : B.rs = rs ++ [(50, nh)]) {g : Nat → BitVec 64} (hq : g 50 = c.q) {d : MachineData}
+    (hnh : nh ≤ hintBytes := by decide) :
     ∀ (r : Nat) (b : BitVec 64) (n : Nat), (B.envAt k g d).regions[r]? = some (b, n) → 2 ≤ r →
       ∀ i < n, (c.m0.dmem.get? (b + BitVec.ofNat 64 i)).isSome := by
   intro r b n hb hr i hi
@@ -152,7 +153,7 @@ theorem hint_mapped {c : HCtx} (H : HandlerPre c) {B : Cut2} (hrs : B.rs = rs ++
       Option.some.injEq, Prod.mk.injEq] at hb
     obtain ⟨rfl, rfl⟩ := hb
     rw [hq]
-    exact H.hint.mapped i (by simp only [hintBytes]; omega)
+    exact H.hint.mapped i (by simp only [hintBytes] at hnh ⊢; omega)
   · simp at hb
 
 /-- A cut over the frame and the segment alone: no region past the segment. -/
