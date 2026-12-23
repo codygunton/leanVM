@@ -828,6 +828,11 @@ theorem callee_rtPreM (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpof
     fun x hx ho => rtMemT_not_stack hpre (hrt.2.2 x ho) (callee_stack hpre hSr hl hd hx).1,
     hrt.2.1.2, fun l' hl' i hi h => (pre_rt hpre).2.2.2.2.2 l' hl' i hi (callee_stack hpre hSr hl hd h).1⟩
 
+omit [Host] in
+/-- A `Leaves`' block's byte is a freed block's. -/
+theorem taken_freed {x : BitVec 64} (h : InRegions a.taken x) : InRegions (freedB a) x :=
+  let ⟨r, hr, hx⟩ := h; ⟨r, List.mem_append_left _ hr, hx⟩
+
 /-- **An argument's byte** is none of the runtime's at the entry. -/
 theorem regions_not_own (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {x : BitVec 64}
     (hx : InRegions (a.regions m0) x) : ¬σ0.own x := by
@@ -1024,13 +1029,14 @@ structure PF [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (
 
 /-- **A layer's `Vec<F192>`** at `x` (cap, pointer, length) holding `l`: empty (cap `0`), or its
 buffer a live block the runtime handed out during the call (`NewBlkM`: an entry scratch line's bytes
-among them) or one of the `Leaves`' (`a.taken`, the leaves' values, `fours` and `sixteens` moved in
+among them, or a `Leaves`' block's, never the proof's: `build_layers` allocates while the proof's
+block is live) or one of the `Leaves`' (`a.taken`, the leaves' values, `fours` and `sixteens` moved in
 as layers 0, 2 and 4). -/
 def LayerAt (σ0 : RtState) (m0 : MachineData) (T : Nat) (lines : Nat → BitVec 64 × Nat) (a : ProductsArgs)
     (σ : RtState) (d : MachineData) (x : BitVec 64) (l : List LeanVM.Parameters.E) : Prop :=
   ∃ cap q, UsizeAt d.dmem x cap ∧ UsizeAt d.dmem (off x 8) q.toNat ∧ UsizeAt d.dmem (off x 16) l.length ∧
     l.length ≤ cap ∧ EsAt d.dmem q l ∧
-    (cap = 0 ∨ (q, 24 * cap) ∈ σ.live ∧ (NewBlkM σ0 m0 T lines (freedB a) σ d q (24 * cap) ∨ (q, 24 * cap) ∈ a.taken))
+    (cap = 0 ∨ (q, 24 * cap) ∈ σ.live ∧ (NewBlkM σ0 m0 T lines a.taken σ d q (24 * cap) ∨ (q, 24 * cap) ∈ a.taken))
 
 /-- **A tree's layers' `Vec<Vec<F192>>`** with cap, pointer and length `cap`, `p`, `len` (the words
 at `672 + 24 t`, ghosts `120 + 3 t` on in `R`): `ls`, layer `j` at `p + 24 j`, the buffer a live
@@ -1038,7 +1044,7 @@ block the runtime handed out during the call. -/
 def LayersAt (σ0 : RtState) (m0 : MachineData) (T : Nat) (lines : Nat → BitVec 64 × Nat) (a : ProductsArgs)
     (σ : RtState) (d : MachineData) (cap p len : BitVec 64) (ls : List (Array LeanVM.Parameters.E)) : Prop :=
   len.toNat = ls.length ∧ ls.length ≤ cap.toNat ∧ (p, 24 * cap.toNat) ∈ σ.live ∧
-    NewBlkM σ0 m0 T lines (freedB a) σ d p (24 * cap.toNat) ∧
+    NewBlkM σ0 m0 T lines a.taken σ d p (24 * cap.toNat) ∧
     ∀ j (h : j < ls.length), LayerAt σ0 m0 T lines a σ d (off p (24 * j)) ls[j].toList
 
 /-- **A tree's stored layers** `ls`: `D + 1` of them, each even level and the root a stored prefix of

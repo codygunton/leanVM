@@ -309,7 +309,7 @@ theorem rt_hd (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
     obtain ⟨ls, ⟨-, hc, -, hnew, -⟩, hof⟩ := hly t
     rw [hof.1] at hc
     rw [e, ev]
-    exact hnew.sub (by omega) (by omega)
+    exact (hnew.sub (by omega) (by omega)).mono fun _ => taken_freed
   have hb' : Base m0 (gOf σHd env) st'.data :=
     Base.next (fun j hj => gOf_base (by decide) hj) hb (hm.df.trans hb.df)
   have hfx' : Fixed m0 48 (gOf σHd env) := hfx.of_low fun j hj => hg j (.inl (by omega))
@@ -417,7 +417,8 @@ theorem hd_hd2 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
     have h1 : ls[a.D].toList.length = 1 := by rw [hroot1]; rfl
     rw [h1] at hle
     rw [← hvec t] at h8
-    refine ⟨by rw [hvec t]; exact hnew.sub (by omega) (by omega), q, h8, fun i hi => ?_, ?_, hroot1 ▸ hes,
+    refine ⟨by rw [hvec t]; exact (hnew.sub (by omega) (by omega)).mono fun _ => taken_freed, q, h8,
+      fun i hi => ?_, ?_, hroot1 ▸ hes,
       fun i hi => ?_⟩
     · rw [hes.2 i (by rw [esBytes_length, h1]; omega)]
       rfl
@@ -425,7 +426,7 @@ theorem hd_hd2 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
       rwa [h1] at this
     · rcases hblk with h0 | ⟨-, hn | ht⟩
       · omega
-      · exact (hn.2.2 i (by omega)).1
+      · exact (hn.2.2 i (by omega)).1.imp_right taken_freed
       · exact .inr ⟨_, List.mem_append_left _ ht, inRange_add_self (by omega)⟩
   have hb' : Base m0 g' st'.data := Base.next (fun j hj => gOf_base (by decide) hj) hb (hm.df.trans hb.df)
   have hfx' : Fixed m0 48 g' := hfx.of_low fun j hj => hg j (.inl (by omega))

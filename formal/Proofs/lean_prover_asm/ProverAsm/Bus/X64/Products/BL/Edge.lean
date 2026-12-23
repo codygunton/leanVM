@@ -74,6 +74,24 @@ theorem walkB_retOk [Host] {A : Cut2} {Bs : List Cut2} {lv : List Leaf} (h : wal
   | cons l lv ih =>
     exact ⟨hall l (List.mem_cons_self ..), ih fun l' hl' => hall l' (List.mem_cons_of_mem _ hl')⟩
 
+/-! ## The levels' loop: `next`'s `malloc` -/
+
+/-- The tail's flag off `layers[level]`'s length (the word at 16 of region `o0`). -/
+def neL : Sym :=
+  .bin .merge .W8 (.lit 0)
+    (.ite (.not (.cmp .eq .W64 (.bin .and .W64 (.load o0 16 8) (.lit 3)) (.lit 0))) (.lit 1) (.lit 0))
+
+/-- `next`'s capacity off `layers[level]`'s length: `capS` before the edge sets ghosts 62 and 84. -/
+def capL : Sym :=
+  .bin .and .W64 (.bin .add .W64 (.lit 3) (.bin .add .W64 (.bin .shr .W64 (.load o0 16 8) (.lit 2)) neL)) mask
+
+/-- The edge from `c641` to `c670` (`next`'s `malloc`): `current`'s pointer and length (61, 62) off
+`layers[level]`, the tail's flag (84). -/
+abbrev σ641 : List (Nat × Sym) := [(61, .load o0 8 8), (62, .load o0 16 8), (84, neL)]
+
+/-- `next`'s block (ghost 60) not null: the walk from `c670` reaches `c678` under it. -/
+def nz60 : SBool := .not (.cmp .eq .W64 (.bin .and .W64 (.var 60) (.var 60)) (.lit 0))
+
 /-! ## The refuted stops -/
 
 /-- `D`'s bits `112` are `48`: the walk from `c389` reaches 403 when this is false. -/
