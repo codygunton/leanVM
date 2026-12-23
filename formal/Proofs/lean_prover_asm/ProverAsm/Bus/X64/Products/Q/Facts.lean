@@ -26,10 +26,9 @@ open ProverAsm.Statement ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64
 
 /-- **The trees' states live** at a cut of `Q` from `mc` on: tree `t`'s values and coarsened runs
 (`RL.VecLive`). -/
-def QTrees (σ0 : RtState) (m0 : MachineData) (a : ProductsArgs) (σ : RtState) (g : Nat → BitVec 64)
-    (d : MachineData) : Prop :=
-  ∀ t : Fin 3, RL.VecLive σ0 m0 a σ d 24 (g (218 + 3 * t.val)) (g (219 + 3 * t.val)) ∧
-    RL.VecLive σ0 m0 a σ d 16 (g (680 + 3 * t.val)) (g (681 + 3 * t.val))
+def QTrees (bk : BitVec 64 × Nat → Prop) (σ : RtState) (g : Nat → BitVec 64) : Prop :=
+  ∀ t : Fin 3, RL.VecLive bk σ 24 (g (218 + 3 * t.val)) (g (219 + 3 * t.val)) ∧
+    RL.VecLive bk σ 16 (g (680 + 3 * t.val)) (g (681 + 3 * t.val))
 
 /-- The exit edge's ghosts of the trees' states: `1700 + 10 t + i` the cut's word at
 `1808 + 104 t + stOffs[i]` (the values' capacity and pointer, the runs' capacity and pointer, the
@@ -53,11 +52,11 @@ theorem exitTrees_gsS8 (S : SState) : ExitTrees (srcσ S gsS8) := by
   intro t
   fin_cases t <;> exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
 
-/-- **`TreesLive` at `rl`**: `QTrees` at the exit's leaf (its ghosts the environment's) and the exit
-edge's ghosts the trees' words (`ExitTrees`). -/
-theorem treesLive_exit [Kraken.Labels] {σ0 : RtState} {m0 : MachineData} {a : ProductsArgs} {σr : RtState}
-    {env : Env} {d : MachineData} {σ : List (Nat × Sym)} (hσ : ExitTrees σ)
-    (h : QTrees σ0 m0 a σr env.vars d) : RL.TreesLive σ0 m0 a σr (gOf σ env) d := fun t => by
+/-- **`TreesLive` at `rl`**: `QTrees` at the exit's leaf (its ghosts the environment's, its blocks
+`bk`'s) and the exit edge's ghosts the trees' words (`ExitTrees`). -/
+theorem treesLive_exit [Kraken.Labels] {bk : BitVec 64 × Nat → Prop} {σr : RtState} {env : Env}
+    {σ : List (Nat × Sym)} (hσ : ExitTrees σ) (h : QTrees bk σr env.vars) :
+    RL.TreesLive bk σr (gOf σ env) := fun t => by
   obtain ⟨e0, e1, e3, e4, e7, e8⟩ := hσ t
   obtain ⟨hv, hr⟩ := h t
   have hs : ∀ i, RL.stG (gOf σ env) t i = (sv σ (1700 + 10 * t.val + i)).eval env := fun _ => rfl

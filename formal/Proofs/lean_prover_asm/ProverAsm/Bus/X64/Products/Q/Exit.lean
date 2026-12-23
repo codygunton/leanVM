@@ -56,24 +56,19 @@ theorem q_walk {cs : List Cut2} (Xc : Cut2 → RtState → (Nat → BitVec 64) �
     (fun _ st ⟨A, hA, g, hn, h⟩ => (step A hA g st h).mono fun _ h' =>
       h'.imp id fun ⟨B, hB, g', h2, hlt⟩ => ⟨_, hn ▸ hlt, B, hB, g', rfl, h2⟩) ⟨A, hA, g, rfl, h⟩
 
-omit [Host] in
-/-- `QTrees` across a change of memory that keeps mapped memory mapped. -/
-theorem QTrees.kept {σ : RtState} {g : Nat → BitVec 64} {d d' : MachineData}
-    (h : QTrees σ0 m0 a σ g d) (hk : Kept d.dmem d'.dmem) : QTrees σ0 m0 a σ g d' :=
-  fun t => ⟨(h t).1.kept hk, (h t).2.kept hk⟩
-
 /-- **`Q`'s exit into `RL`**: from `fin 5157` with `PQ` and `X` (writes to the stack keep it, it gives
-`QTrees`), a stop or `rl` with `PQ`, `X` and `RL.TreesLive`. -/
-theorem q_exit (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pl wp cell tlsIndex dtpoff scr a m0)
-    (hS : 3200 ≤ S) (hX : StableQ m0 S qK X) (hT : ∀ σr g d, X σr g d → QTrees σ0 m0 a σr g d)
+`QTrees` over the blocks `bk` allows), a stop or `rl` with `PQ`, `X` and `RL.TreesLive`. -/
+theorem q_exit {bk : BitVec 64 × Nat → Prop} (hp : Placed code k)
+    (hpre : ProductsPre rt S σ0 T pl wp cell tlsIndex dtpoff scr a m0)
+    (hS : 3200 ≤ S) (hX : StableQ m0 S qK X) (hT : ∀ σr g d, X σr g d → QTrees bk σr g)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : QAt k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held X (fin 5157) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', QAt k rt S σ0 m0 T pl wp cell dtpoff scr a kr
-      spg bytes held (fun σr g d => X σr g d ∧ RL.TreesLive σ0 m0 a σr g d) rl g' st') st := by
+      spg bytes held (fun σr g d => X σr g d ∧ RL.TreesLive bk σr g) rl g' st') st := by
   refine hA.walk hp wkS8 (BL.retsOk_retOk (by decide +kernel)) ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   refine .done _ (.inr ⟨_, q_next (B := rl) hpre hS hA hm hpc okS8_0 okS8_q fun σr _ hx =>
     ⟨stableQ_next hpre hS hX hA hm okS8_0 okS8_q okS8_k hx, ?_⟩⟩)
-  exact treesLive_exit (exitTrees_gsS8 _) ((hT σr g st.data hx).kept (hm.kept_ro hA.wf))
+  exact treesLive_exit (exitTrees_gsS8 _) (hT σr g _ hx)
 
 end
 
