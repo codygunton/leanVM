@@ -274,4 +274,65 @@ end
 
 end
 
+/-! ## Across a `free` -/
+
+@[expose] public section
+
+/-- A `Vec`'s block, `sz` bytes an element, as a list: none when its capacity is `0`. -/
+def vblk (sz : Nat) (cap ptr : BitVec 64) : List (BitVec 64 × Nat) :=
+  if cap = 0 then [] else [(ptr, sz * cap.toNat)]
+
+/-- The blocks of the trees' states (`TreesLive`'s) and of the `SplitEq`'s tables (`SplitEqLive`'s). -/
+def liveBlocks (g : Nat → BitVec 64) : List (BitVec 64 × Nat) :=
+  ((List.finRange 3).flatMap fun t => vblk 24 (stG g t 0) (stG g t 1) ++ vblk 16 (stG g t 3) (stG g t 4) ++
+    vblk 1536 (stG g t 7) (stG g t 8)) ++
+  (vblk 24 (g 1012) (g 1002) ++ vblk 24 (g 1009) (g 1010) ++ vblk 192 (g 1000 >>> 3) (g 1004))
+
+/-- **The trees' and the `SplitEq`'s blocks pairwise different** (no two of their `Vec`s share a
+block), so that freeing one keeps the others live (`VecLive.free`). -/
+def TreesApart (g : Nat → BitVec 64) : Prop := (liveBlocks g).Nodup
+
+theorem pairwise_ne {α : Type} {R : α → α → Prop} (hs : ∀ x y, R x y → R y x) {l : List α}
+    (h : l.Pairwise R) {x y : α} (hx : x ∈ l) (hy : y ∈ l) (hne : x ≠ y) : R x y := by
+  induction l with
+  | nil => cases hx
+  | cons z l ih =>
+    rw [List.pairwise_cons] at h
+    rcases List.mem_cons.mp hx with hx' | hx' <;> rcases List.mem_cons.mp hy with hy' | hy'
+    · exact absurd (hx'.trans hy'.symm) hne
+    · subst hx'; exact h.1 y hy'
+    · subst hy'; exact hs _ _ (h.1 x hx')
+    · exact ih h.2 hx' hy'
+
+variable {σ0 : RtState} {m0 : MachineData} {a : ProductsArgs}
+
+/-- **A `Vec`'s block across a `free` of another live block `b`**: the runtime's live blocks after
+it `σ`'s but `b`, its memory `σ`'s, unmapped bytes or `b`'s (as `FreePost`'s `RtPost`). -/
+theorem VecLive.free {σ σ' : RtState} {d d' : MachineData} {sz : Nat} {cap ptr : BitVec 64}
+    {b : BitVec 64 × Nat} (h : VecLive σ0 m0 a σ d sz cap ptr) (hk : Kept d.dmem d'.dmem)
+    (hb : b ∈ σ.live) (hla : LiveApart σ d.dmem) (hl : σ'.live = σ.live.erase b)
+    (hown : ∀ x, σ'.own x → σ.own x ∨ (d.dmem.get? x).isNone ∨ InRange b.1 b.2 x)
+    (hne : cap ≠ 0 → (ptr, sz * cap.toNat) ≠ b) : VecLive σ0 m0 a σ' d' sz cap ptr := by
+  rcases h with h | ⟨hl0, hn⟩
+  · exact .inl h
+  by_cases h0 : cap = 0
+  · exact .inl h0
+  have hne' := hne h0
+  refine .inr ⟨by rw [hl]; exact (List.mem_erase_of_ne hne').mpr hl0, hn.imp_left fun hn => ?_⟩
+  refine ⟨fun i hi => hk _ (hn.1 i hi), hn.2.1, fun i hi => ⟨(hn.2.2 i hi).1, fun ho => ?_⟩⟩
+  rcases hown _ ho with ho | ho | ho
+  · exact (hn.2.2 i hi).2 ho
+  · have := hn.1 i hi
+    rw [Option.isNone_iff_eq_none.mp ho] at this
+    cases this
+  · have hap := pairwise_ne (fun _ _ h => Or.symm h) hla.2.1 hl0 hb hne'
+    have hnw := hn.2.1
+    have hbw := (hla.2.2 b hb).2.1
+    unfold NoWrap at hnw hbw
+    rw [inRange_iff hbw, toNat_add_ofNat _ _ (by omega)] at ho
+    dsimp only at hap
+    omega
+
+end
+
 end ProverAsm.Bus.X64.Products.RL

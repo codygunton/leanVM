@@ -572,9 +572,11 @@ theorem TreesLive.rtCall {σ σ' : RtState} {g : Nat → BitVec 64} {d d' : Mach
 
 /-- **`PR` across a runtime call** (`RtPost`, the runtime from `σ` to `σ'`, the caller giving it
 `G`), entered at `d1` from the local area's base (RSP `l - 8`, `Sr` bytes of stack) with `PR`'s
-runtime facts at `σ` (`hrt`, `hlive`, `hpool`, from `h.rt`): the call keeps the live blocks
-(`KeepsLive`), and `G` misses `PoolReady`'s bytes (`hGp`) and is memory a call may change at the
-entry (`hGm`); the call's other footprint (the runtime's bytes, the callee's stack, unmapped bytes)
+runtime facts at `σ` (`hrt`, `hlive`, `hpool`, from `h.rt`): the call keeps the live blocks of `F`
+(`hkl`: a `KeepsLive` call takes `F` everything, `free(p)` all but `p`'s block), which hold the
+entry's live blocks `PR` keeps (`hF0`) and the pool's lines (`hFl`); `G` misses `PoolReady`'s bytes
+(`hGp`), and a byte of `G` the runtime owns after the call is memory a call may change along the
+dispatch (`hGo`: by `NoGift`, or `G` memory a call may change at the entry); the call's other footprint (the runtime's bytes, the callee's stack, unmapped bytes)
 misses the pool by `foot_not_pool`. `Base` at the new ghosts `g'`, which keep `PR`'s (`PRG`), and the
 part's facts `X'` at `σ'` given. -/
 theorem PR.rtCall (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
@@ -585,8 +587,12 @@ theorem PR.rtCall (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     (hrt : RtAtM rt σ0 m0 T sc.lines a.taken σ d1)
     (hlive : ∀ b ∈ σ0.live, b ∉ freedB a → b ∉ sc.blocks T → b ∈ σ.live)
     (hpool : PoolNow σ0 m0 σ T pool wp cell sc a.taken d1.dmem)
-    {G : BitVec 64 → Prop} (hpost : RtPost rt Sr σ σ' G d1 d2) (hkl : KeepsLive σ σ')
-    (hGp : ∀ x, G x → ¬PoolFoot T pool wp cell sc x) (hGm : ∀ x, G x → RtMem σ0 T sc.lines m0.dmem x)
+    {G : BitVec 64 → Prop} (hpost : RtPost rt Sr σ σ' G d1 d2) {F : BitVec 64 × Nat → Prop}
+    (hkl : ∀ b ∈ σ.live, F b → b ∈ σ'.live) (hF0 : ∀ b ∈ σ0.live, b ∉ freedB a → b ∉ sc.blocks T → F b)
+    (hFl : ∀ lines, PoolReady σ T pool wp cell { sc with lines := lines } d1.dmem → ∀ i < T,
+      0 < (lines i).2 → F (lineBlock (lines i)))
+    (hGp : ∀ x, G x → ¬PoolFoot T pool wp cell sc x)
+    (hGo : ∀ x, G x → σ'.own x → RtMem σ0 T sc.lines m0.dmem x ∨ InRegions a.taken x)
     (hb : Base m0 g' d2) (hg : ∀ j, PRG j → g' j = g j) (hX : X' σ' g' d2) :
     PR rt σ0 m0 T pool wp cell dtpoff sc a X' g' d2 := by
   obtain ⟨hsv, hinv, hla, hso, hown, hgot⟩ := hpost
@@ -599,9 +605,10 @@ theorem PR.rtCall (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     · exact foot_not_pool hpre hSr hl hd hrt hpr hf (.inr (.inl hx))
     · exact hGp x hx hf
     · exact foot_not_pool hpre hSr hl hd hrt hpr hf (.inr (.inr hx))
-  refine h.at hb hg ⟨hinv, ⟨hla, hgot⟩, fun p hp => ?_⟩ (fun b hb h1 h2 => hkl b (hlive b hb h1 h2))
+  refine h.at hb hg ⟨hinv, ⟨hla, hgot⟩, fun p hp => ?_⟩
+    (fun b hb h1 h2 => hkl b (hlive b hb h1 h2) (hF0 b hb h1 h2))
     ⟨lines, PoolReady.keep hpr hk hso (fun q hr hf => hfoot q hr hf)
-      (fun i hi h0 => hkl _ ((hpr.2.2.2 i hi).2.1 h0)) (fun i hi p hp ho => ?_), hli⟩
+      (fun i hi h0 => hkl _ ((hpr.2.2.2 i hi).2.1 h0) (hFl lines hpr i hi h0)) (fun i hi p hp ho => ?_), hli⟩
     hX
   · rcases hown p hp with h | h | h
     · exact hrt.2.2 p h
@@ -611,7 +618,7 @@ theorem PR.rtCall (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
       · have := hk0 p (by rw [h0]; rfl)
         rw [Option.isNone_iff_eq_none.mp h] at this
         cases this
-    · exact .inl (hGm p h)
+    · exact hGo p h hp
   · rcases hown p ho with h | h | h
     · exact h
     · have := poolFoot_mapped hpr (q := p) (.inr (.inr (.inr (.inr ⟨i, hi, hp⟩))))

@@ -3,8 +3,13 @@ module
 public import ProverAsm.Bus.X64.Products.RL.Cuts
 public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Div
+public import Elf.X64.Sym.Cfg.Call2
+public import ProverAsm.Bus.X64.Products.Ghosts
+public import ProverAsm.Heavy
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Div
+public meta import Elf.X64.Sym.Cfg.Call2
+public meta import ProverAsm.Bus.X64.Products.Ghosts
 public meta import ProverAsm.Bus.X64.Products.RL.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.GkrProveProductsWith
 
@@ -30,6 +35,25 @@ sym_walk wAs5397 := run code jumpTargets stopsA (asR 5397).i (asR 5397).S
 sym_walk wAs5400 := run code jumpTargets stopsA (asR 5400).i (asR 5400).S
 sym_walk wDx := run code jumpTargets stopsA dx.i dx.S
 sym_walk wPu := run code jumpTargets stopsA pu.i pu.S
+
+/-- Into `eqr`: `eq_table`'s arguments kept (R12, R14, R15); the trees' states' ghosts kept. -/
+def gsEqr : List (Nat × Src) := [(293, .reg .r12), (294, .reg .r14), (295, .reg .r15)]
+
+/-- The ranges `pu`'s walk writes: the local area, its return slot, the round point's slot. -/
+def puLims : List (Nat × Nat × Nat) := [(8, 0, 3072), (9, 0, 8), (own 1, 0, 24)]
+
+end
+
+public section
+
+/-- `pu` to `eqr` over `eq_table`, which writes its `Vec` at 1472. -/
+theorem okPuEqr :
+    callOk2 (srcσ wPu.S2 gsEqr) [] [] pu eqr 26 wPu.S2 puLims [(8, 1472, 1496)] [] = true := by
+  heavy_decide
+
+end
+
+@[expose] public section
 
 sym_walk wA5454 := run code jumpTargets stopsA2 eqr.i eqr.S
 sym_walk wA5468 := run code jumpTargets stopsA2 pmA.i pmA.S
