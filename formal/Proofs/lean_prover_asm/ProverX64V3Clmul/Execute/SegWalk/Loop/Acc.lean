@@ -60,8 +60,10 @@ def heldBlocks (a : Start) (s : LS) (eb : List Region) : List Region :=
 /-- **The run since the entry**, to the loop's state `s` at `m`, the error's blocks `eb`. -/
 structure Acc [Kraken.Labels] (c : Ctx) (a : Start) (s : LS) (eb : List Region) (m : MachineData) :
     Prop where
+  /-- At the entry: the runtime's live blocks apart, the start's blocks live, the walk's stack,
+  `TABLE` in the start's state `tb0`. -/
   start : LiveApart a.σ0 c.m0.dmem ∧ BlocksLive a.σ0 c.m0.dmem a.bl0 ∧ StackOk c.m0 c.S ∧
-    walkFrame + 8 ≤ c.S
+    walkFrame + 8 ≤ c.S ∧ Hints.DlogTableAt a.σ0 c.m0.dmem a.tb0
   frame : ProverX64V3Clmul.KeccakGkr.Frame c.rt a.σ0 s.σ (fun p ↦ InRegions c.fixedRegs p ∨
     segW0 c a p ∨ TableMem s.tb p ∨ InRange (c.R - BitVec.ofNat 64 (c.hS + 8)) (c.hS + 8) p)
     (InRegions a.bl0) c.m0 m
