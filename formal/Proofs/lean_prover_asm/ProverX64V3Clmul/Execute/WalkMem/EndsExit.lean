@@ -601,7 +601,7 @@ theorem exit_main (hpl : Placed ExecuteMem.code k) (hdrop : Glue.RowSetDropSpec 
     simp only [BitVec.sub_eq_add_neg, BitVec.add_assoc]
     congr 1
   refine .done _ (.inl ⟨?_, ?_, σ', s.blocks, [], tableNew a.tb0 s.tb, s.tb, hRt, hdf3, hown, hswap,
-    hhand, ?_⟩)
+    hhand, table_post hon acc D3 hnil (mf := st3.data) rfl, ?_⟩)
   · rw [hpc3]
     show Int64.ofBitVec (env2.load 0 (2680 + 8) 8) = _
     rw [load_slot (hslot2 hss.2.2.2.2.2.2 (by decide) (by decide)), BitVec.ofNat_toNat,

@@ -80,7 +80,8 @@ def cellA : Sym := .bin .add .W64 (.load 2 0 8) (.bin .shl .W32 (.un (.zext .W16
 def unwrittenL : Label := ".Lanon.fa7bb112913a791c48da4d7d7df50f96.58"
 
 /-- RAX after the `cmov`: the cell, unless its address is null. -/
-def raxV : Sym := .ite (SBool.cmp .eq .W64 (.bin .and .W64 cellA cellA) (.lit 0)) (.label unwrittenL) cellA
+def raxV : Sym :=
+  .ite (SBool.cmp .eq .W64 (.bin .and .W64 cellA cellA) (.lit 0)).not cellA (.label unwrittenL)
 
 theorem ent_rax : wEnt.S2.reg .rax = some raxV := by decide +kernel
 theorem ent_keeps : keeps entS wEnt.S2 = true := by decide +kernel
@@ -121,7 +122,7 @@ omit [Kraken.Labels] in
 theorem c32_eval (x : BitVec 64) :
     UnOp.apply .trunc .W32 x = BitVec.ofNat 64 ((x.setWidth 32).toNat) := by
   apply BitVec.eq_of_toNat_eq
-  simp [UnOp.apply, low, ext] <;> omega
+  simp [UnOp.apply, low, ext]
 
 omit [Kraken.Labels] in
 /-- `cell >> 16`, in 32 bits. -/
@@ -129,7 +130,8 @@ theorem page_eval (c : Nat) (hc : c < 2 ^ 32) :
     BinOp.apply .shr .W32 (BitVec.ofNat 64 c) (BitVec.ofNat 64 16) = BitVec.ofNat 64 (c / 65536) := by
   apply BitVec.eq_of_toNat_eq
   simp [BinOp.apply, shiftCount, shiftMask, low, ext, BitVec.toNat_ushiftRight,
-    Nat.shiftRight_eq_div_pow] <;> omega
+    Nat.shiftRight_eq_div_pow]
+  omega
 
 end
 
@@ -177,23 +179,23 @@ public theorem memConflict_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
   -- The page table's slot `i`.
   have hpt := H.full.mem.pages
   have hcap : hm.pt.cap ≠ 0 := fun h0 ↦ by
-    have := hpt.le
-    rw [h0] at this
-    simp at this
-    omega
+    have h := lt_of_lt_of_le hi hpt.le
+    rw [h0] at h
+    simp at h
   have hptb : (hm.pt.ptr, 8 * hm.pt.cap.toNat) ∈ hm.blocks x := by
-    simp [MemHdrs.blocks, VecHdr.block, hcap]
+    simp [MemHdrs.blocks, VecHdr.block]
+    exact Or.inl hcap
   obtain ⟨hptm, hptnw, -, hpts⟩ := hblk _ hptb
+  dsimp only at hptm hptnw hpts
   set ea := hm.pt.ptr + BitVec.ofNat 64 (8 * i) with hea
   have hiN : 8 * i + 8 ≤ 8 * hm.pt.cap.toNat := by
     have := hpt.le
     omega
   have heaN : ea.toNat = hm.pt.ptr.toNat + 8 * i := by
-    rw [hea, KeccakGkr.toNat_add_of_lt (by unfold NoWrap at hptnw; dsimp only at hptnw; omega)]
+    rw [hea, KeccakGkr.toNat_add_of_lt (by unfold NoWrap at hptnw; omega)]
   have heaW : WordAt m.dmem ea 8 (hm.pg i).toNat := hpt.ptr i hi
   have heaNW : NoWrap ea 8 := by
     unfold NoWrap at *
-    dsimp only at hptnw
     omega
   have heaS : Apart ea 8 (rspOf m - BitVec.ofNat 64 (S + 80)) (S + 80 + 8) :=
     apart_sub hpts (by rw [heaN]; omega) (by rw [heaN]; omega)
@@ -201,16 +203,17 @@ public theorem memConflict_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
   have hpgb : (hm.pg i, pageBytes) ∈ hm.blocks x :=
     (hm.blocks_perm x).mem_iff.mpr (List.mem_append_left _ (page_mem hcl))
   obtain ⟨hpgm, hpgnw, hpg0, hpgs⟩ := hblk _ hpgb
+  dsimp only at hpgm hpgnw hpg0 hpgs
   set ca := cellAddr hm.pg c with hca
   have hjN : cellBytes * (c % pageCells) + 32 ≤ pageBytes := by
     have := Nat.mod_lt c (show 0 < pageCells by decide)
     unfold cellBytes pageBytes pageCells cellBytes at *
     omega
   have hcaN : ca.toNat = (hm.pg i).toNat + cellBytes * (c % pageCells) := by
-    rw [hca, cellAddr, KeccakGkr.toNat_add_of_lt (by unfold NoWrap at hpgnw; dsimp only at hpgnw; omega)]
+    rw [hca, cellAddr, ← hidef,
+      KeccakGkr.toNat_add_of_lt (by unfold NoWrap at hpgnw; omega)]
   have hcaNW : NoWrap ca 24 := by
     unfold NoWrap at *
-    dsimp only at hpgnw
     omega
   have hca0 : ca ≠ 0 := fun h0 ↦ by
     have : ca.toNat = 0 := by rw [h0]; rfl
@@ -224,12 +227,12 @@ public theorem memConflict_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
   -- The `Mem`'s bytes.
   have hmaNW : NoWrap ma memBytes := H.disj.1 _ List.mem_cons_self
   have hmaS := P.stack _ (List.mem_cons_self (a := (ma, memBytes)))
-  obtain ⟨hout, hvo, hreg, hoff, hemp, hapov, -, R, hsites, hR⟩ := hargs
+  obtain ⟨hout, hvo, hreg, hoff, -, hemp, hapov, -, R, hsites, hR⟩ := hargs
   have hmaM : Mapped m.dmem ma memBytes := H.mapped
   -- The `Mem`'s words the code reads.
   have hptrW : WordAt m.dmem (ma + 8#64) 8 hm.pt.ptr.toNat := hpt.hdr.2
   have husedW : WordAt m.dmem (ma + 736#64) 8 x.used := H.full.mem.used
-  have hused64 : x.used < 2 ^ 64 := husedW.2 ▸ HeapBaseRun.wordOf8_lt _ _
+  have hused64 : x.used < 2 ^ 64 := husedW.2 ▸ ProverAsm.Runtime.LibcWitness.wordOf_lt _ _
   /- The walk to the `cmov`: region 0 the frame, 1 the `Mem`, 2 the page's entry. -/
   let env : Env := { Env.ofMachine m [(stackBelow m 80, 88), (ma, memBytes), (ea, 8)] (fun _ ↦ 0)
     (Host.addrOf (k + 45)).toBitVec with roRegions := [1, 2] }
@@ -287,6 +290,7 @@ public theorem memConflict_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
           (BinOp.apply .shr .W32 (UnOp.apply .trunc .W32 (env.regs .rdx)) (BitVec.ofNat 64 16))
           (BitVec.ofNat 64 8)) = ea + BitVec.ofInt 64 0
       rw [Word.add_ofInt_zero', hC, page_eval c hc32, Word.mul8_eval, hL8, Word.add64_eval]
+      rfl
   refine walk_then hp wEnt hwf ⟨trivial, rfl, trivial, trivial⟩ rfl hm0 ⟨?_, ?_, ?_, trivial⟩
   · -- `cell ≥ used`: refuted by `cell < used`.
     rintro st ⟨-, hcs, -⟩
@@ -314,14 +318,16 @@ public theorem memConflict_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
   have hrax : reg st1.data .rax = ca := by
     show st1.data.regs.get64 .rax = _
     rw [hm1.regs .rax _ ent_rax]
-    show (if SBool.eval env (SBool.cmp .eq .W64 (.bin .and .W64 cellA cellA) (.lit 0)) then _
-      else cellA.eval env) = _
+    show (if SBool.eval env (SBool.cmp .eq .W64 (.bin .and .W64 cellA cellA) (.lit 0)).not
+      then cellA.eval env else _) = _
     have hne : SBool.eval env (SBool.cmp .eq .W64 (.bin .and .W64 cellA cellA) (.lit 0)) = false := by
       show CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (cellA.eval env) (cellA.eval env))
         (BitVec.ofNat 64 0) = false
       rw [hcellA]
-      simp [CmpOp.apply, BinOp.apply, low, ext, hca0]
-    rw [hne, if_neg Bool.false_ne_true, hcellA]
+      simp only [CmpOp.apply, BinOp.apply, low, ext, BitVec.and_self]
+      simpa using hca0
+    rw [SBool.eval, hne]
+    exact hcellA
   have hsv01 := Word.saved_ro hm0 hm1 hwf rfl ent_keeps
   /- The walk to the call: region 0 the frame, 1 the `Mem`, 2 the cell's word, 3 `v`. -/
   let env2 : Env := { Env.ofMachine st1.data [(stackBelow m 80, 88), (ma, memBytes), (ca, 24),
@@ -369,7 +375,7 @@ public theorem memConflict_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
       rw [hrax, Word.add_ofInt_zero']
     · show reg st1.data .rcx = reg m .rcx + BitVec.ofInt 64 0
       rw [hrcx, Word.add_ofInt_zero']
-  refine walk_then hp wMid hwf2.toWFRo ⟨rfl, trivial⟩ hpc1 hm2 ⟨?_, trivial⟩
+  refine walk_then hp wMid hwf2 ⟨rfl, trivial⟩ hpc1 hm2 ⟨?_, trivial⟩
   rintro st2 ⟨hm2', -, hpc2⟩
   obtain ⟨hrsp2, hrsi2, hrdx2, hrcx2, hrdi2⟩ := mid_leaf
   obtain ⟨-, h80, h81, h82, h83, hwr⟩ := mid_mem
@@ -393,7 +399,6 @@ public theorem memConflict_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
     simp only [env2, Env.ofMachine, List.getElem?_cons_zero, Option.some.injEq,
       Prod.mk.injEq] at hb
     obtain ⟨rfl, rfl⟩ := hb
-    dsimp only at h1 h2
     rw [Sym.inRange_iff (by omega)]
     omega
   have hin : ∀ q, InRange (stackBelow m 80) 80 q →
@@ -403,10 +408,10 @@ public theorem memConflict_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
     rw [Sym.inRange_iff (by rw [KeccakGkr.toNat_sub_of_le hT]; omega), KeccakGkr.toNat_sub_of_le hT]
     omega
   have hk2 : Kept m.dmem st2.data.dmem := by
-    have := hm2'.kept_ro hwf2.toWFRo
+    have := hm2'.kept_ro hwf2
     rwa [show env2.mem0 = m.dmem from hd1] at this
   have hs2 : SameOutside m.dmem st2.data.dmem (InRange (stackBelow m 80) 80) :=
-    fun p hp ↦ (hm2'.get?_mem0_ro hwf2.toWFRo fun h ↦ hp (hW p h)).trans
+    fun p hp ↦ (hm2'.get?_mem0_ro hwf2 fun h ↦ hp (hW p h)).trans
       (by show st1.data.dmem.get? p = _; rw [hd1])
   have hrt2 : RtPre rt S σ st2.data := RtPre.of_push hrt hr2 hk2 hs2
   obtain ⟨hom, honw, hoown, hogot, hoap⟩ := hout
@@ -421,7 +426,9 @@ public theorem memConflict_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
   obtain ⟨pp, hppW, hppS⟩ := hsites
   have hrsi' : reg st2.data .rsi = pp := by
     show st2.data.regs.get64 .rsi = _
-    rw [hm2'.regs .rsi _ hrsi2, ProverX64V3Clmul.Pool.load_eq_wordOf]
+    rw [hm2'.regs .rsi _ hrsi2]
+    show env2.load 1 728 8 = _
+    rw [ProverX64V3Clmul.Pool.load_eq_wordOf]
     show BitVec.ofNat 64 (wordOf st1.data.dmem (ma + BitVec.ofNat 64 728) 8) = _
     rw [hd1, hppW.2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   have hpre2 : RtPre rt S σ st2.data ∧ st2.data.df = false ∧ (rspOf st2.data).toNat % 16 = 8 ∧
@@ -447,7 +454,7 @@ public theorem memConflict_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
       unfold faultBytes errBytes at *
       omega
     · rw [hrsi']
-      exact hppS _ fun q hq ↦ hs2 q fun h ↦ (hR q hq).2.2.2.2 (hin q h)
+      exact hppS _ fun q hq ↦ hs2 q fun h ↦ (hR q hq).2.2.2.2.1 (hin q h)
   refine call_leafS (env := env2) (Stp := AtStop) hpc2 (he σ) hpre2
     (fun st3 hpc3 hrsp3 hQ ↦ ?_) (fun st h ↦ .done _ (.inr h))
   obtain ⟨hdf3, σ', eb, hpost, hno', hnew, hswap, hhand⟩ := hQ
@@ -507,7 +514,7 @@ public theorem memConflict_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
         rcases h with h | h
         · exact h.elim
         · rwa [hrdi'] at h
-  have hsv12 := Word.saved_ro hm2 hm2' hwf2.toWFRo rfl mid_keeps
+  have hsv12 := Word.saved_ro hm2 hm2' hwf2 rfl mid_keeps
   have hsv34 := Word.saved_ro hm3 hm4 hwf3.toWFRo rfl ret_keeps
   have hsv : Saved m st4.data :=
     ⟨fun r hr ↦ (hsv34.1 r hr).trans ((hpost.1.1 r hr).trans ((hsv12.1 r hr).trans
@@ -519,20 +526,21 @@ public theorem memConflict_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
   have hpcW : WordAt m.dmem (ma + 764#64) 4 (u32Arg st2.data .rdx) := by
     have hrdx' : reg st2.data .rdx = BitVec.ofNat 64 (wordOf m.dmem (ma + 764#64) 4) := by
       show st2.data.regs.get64 .rdx = _
-      rw [hm2'.regs .rdx _ hrdx2, ProverX64V3Clmul.Pool.load_eq_wordOf]
+      rw [hm2'.regs .rdx _ hrdx2]
+      show env2.load 1 764 4 = _
+      rw [ProverX64V3Clmul.Pool.load_eq_wordOf]
       show BitVec.ofNat 64 (wordOf st1.data.dmem (ma + BitVec.ofNat 64 764) 4) = _
       rw [hd1]
-      rfl
     refine ⟨fun i hi ↦ ?_, ?_⟩
     · have := hmaM (764 + i) (by unfold memBytes; omega)
       rwa [BitVec.ofNat_add, ← BitVec.add_assoc] at this
     · have hlt := WalkNext.wordOf4_lt m.dmem (ma + 764#64)
       unfold u32Arg
-      rw [hrdx', BitVec.toNat_setWidth, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega),
-        Nat.mod_eq_of_lt hlt]
+      rw [hrdx', BitVec.toNat_setWidth, BitVec.toNat_ofNat]
+      omega
   refine ⟨eb, MemCallPost.of_keep P (H.out_off honw (fun r hr ↦ (hreg r hr).1) hemp hoff) hF hsv
     ((hm4.df).trans hdf3) (by rw [← hrdi']; exact hno') hswap ?_ ⟨fun i ↦ st2.data.dmem.get?
-      (reg st2.data .rcx + BitVec.ofNat 64 i), u32Arg st2.data .rdx, ?_, hpcW, ?_⟩⟩
+      (reg st2.data .rcx + BitVec.ofNat 64 i), u32Arg st2.data .rdx, ?_, hpcW, ?_, ?_⟩⟩
   · intro b hb
     obtain ⟨h1, h2, h3⟩ := hhand b hb
     refine ⟨hd4 ▸ h1, h2, fun i hi ↦ ?_⟩
@@ -552,7 +560,20 @@ public theorem memConflict_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
   · intro i hi
     show st2.data.dmem.get? (reg st2.data .rcx + BitVec.ofNat 64 i) = some 0
     rw [hrcx', h0 i (by simp; omega)]
-    interval_cases i <;> rfl
+    interval_cases i <;> simp [Sym.eval, Sym.byteOf]
+  · -- The error's block is new: its first byte was the runtime's or unmapped, none of a block's.
+    intro b hb hbm
+    have hpos : 0 < b.2 := by
+      obtain ⟨cap, ptr, -, -, -, heb, -⟩ := hnew
+      rcases heb with ⟨-, rfl⟩ | ⟨hc, rfl⟩
+      · cases hb
+      · rw [List.mem_singleton.mp hb]; exact Nat.pos_of_ne_zero hc
+    have h0 := Hints.inRange_off0 (b := b.1) hpos
+    obtain ⟨-, hmap, -⟩ := H.live b hbm
+    rcases ((hhand b hb).2.2 0 hpos).1 with ho | hu | hf
+    · exact H.notOwned _ ⟨b, List.mem_cons_of_mem _ hbm, h0⟩ ho
+    · exact not_isNone_of_isSome (hk2 _ (hmap 0 hpos)) hu
+    · exact hf
 
 end
 

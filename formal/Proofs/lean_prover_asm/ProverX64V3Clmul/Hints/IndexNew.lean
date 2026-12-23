@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Heavy
 public import ProverX64V3Clmul.Hints.Words
 public import ProverX64V3Clmul.KeccakGkr.Frame
 public import ProverX64V3Clmul.Calib.Run
@@ -817,5 +818,7 @@ theorem index_new_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : N
     · exact handed_lift hh2 Fm4 F57 (fun _ _ h ↦ h) hsr
 
 end
+
+#guard_axioms ProverX64V3Clmul.Hints.IndexNewProof.index_new_spec
 
 end ProverX64V3Clmul.Hints.IndexNewProof

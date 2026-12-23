@@ -589,7 +589,8 @@ theorem err_piece {K : MemWalkKit} {rt : Runtime} {S : Nat} (hpl : Placed Execut
       st5.data.dmem.get? p = st.data.dmem.get? p := fun hr p hp ↦ by
     rw [hd5]; exact D4.fixed_eq hon hdA hr hp id
   refine .done _ (.inl ⟨?_, ?_, σ4, _, eb, tableNew a.tb0 s.tb, s.tb, hRt,
-    hm5.df.trans D4.df, hown, hswap, hhand, ?_⟩)
+    hm5.df.trans D4.df, hown, hswap, hhand, 
+    table_post hon acc D4 hdA hd5, ?_⟩)
   · rw [his.2.1] at hst5
     rw [hst5]
     show Int64.ofBitVec ((Sym.load 0 (2680 + 8) 8).eval (c.denv st4.data [] (Host.addrOf (k + 0)).toBitVec)) = _

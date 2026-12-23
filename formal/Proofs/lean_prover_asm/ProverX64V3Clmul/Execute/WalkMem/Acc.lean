@@ -7,7 +7,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.Step
 # `walk::<Mem>`'s run since its entry
 
 `Acc c a s eb m`: what the walk did from its entry (`c.m0`, the start `a`) to the loop's state `s`
-at `m`, the error's blocks `eb` handed out: memory changed only in the regions the loop writes
+at `m`, the error's blocks `eb` handed out: `TABLE` at the entry in the start's state; memory changed only in the regions the loop writes
 (`Ctx.fixedRegs`), `TABLE`'s memory and the callees' stack, besides the start's blocks; the runtime owns only what it
 owned, what was unmapped and the start's blocks; the start's live blocks swapped for the loop's,
 the error's and `TABLE`'s new ones; each block it holds was the start's, or its bytes were the
@@ -53,7 +53,7 @@ def heldBlocks (a : Start) (s : LS) (eb : List Region) : List Region :=
 structure Acc [Kraken.Labels] (c : Ctx) (a : Start) (s : LS) (eb : List Region) (m : MachineData) :
     Prop where
   start : LiveApart a.σ0 c.m0.dmem ∧ BlocksLive a.σ0 c.m0.dmem a.bl0 ∧
-    StackOk c.m0 (c.S + walkFrame)
+    StackOk c.m0 (c.S + walkFrame) ∧ DlogTableAt a.σ0 c.m0.dmem a.tb0
   frame : Frame c.rt a.σ0 s.σ (fun p ↦ InRegions c.fixedRegs p ∨ TableMem s.tb p ∨
     InRange (c.R - BitVec.ofNat 64 (c.S + 8)) (c.S + 8) p) (InRegions a.bl0) c.m0 m
   table : TableStep a.tb0 s.tb
@@ -231,7 +231,7 @@ theorem Acc.step {L : Nat} (h : Acc c a s [] m) (hon : On c s L m) (hst : Step c
           · exact .inr (.inl (isNone_of_kept h.frame.1 h'))
           · exact hblk _ h'
         refine ⟨hsrc0, fun hs0 ↦ ?_⟩
-        have hfr := scratch_split hon.rsp h.start.2.2 hs0 hsr
+        have hfr := scratch_split hon.rsp h.start.2.2.1 hs0 hsr
         obtain ⟨hmap, hown⟩ := hon.held.frame_mapped hfr
         rcases hsrc with h' | h' | h'
         · exact hown h'
