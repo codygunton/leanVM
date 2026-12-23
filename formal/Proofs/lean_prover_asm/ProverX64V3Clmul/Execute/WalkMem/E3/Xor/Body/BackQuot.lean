@@ -142,8 +142,7 @@ theorem quot_zero (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c
 /-- **`Mem::grow(ma, t)`** (`.LBB484_1011`, 6886), `t` at `48(%rsp)` at or past `used`: at the put
 (`6292`) the loop with the `Mem` grown (the runtime and the headers perhaps changed), a step, RBX
 and the quotient's registers and the frame above `R` kept; or a stop. -/
-theorem grow_put (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
-    (hbaby : BabyBlocksPos) {s : LS} {st1 : MachineState} (hon1 : On c s L st1.data)
+theorem grow_put (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S) {s : LS} {st1 : MachineState} (hon1 : On c s L st1.data)
     (hpc1 : st1.pc = Host.addrOf (k + 6886)) {t : Nat} (ht : t < 2 ^ 32)
     (h48 : WordAt st1.data.dmem (c.slot 48) 8 t) (hge : s.mem.used ≤ t) {R : MachineState → Prop}
     (hstop : ∀ st, AtStop st → Eventually (step1 Host.exe) R st)
@@ -552,7 +551,7 @@ theorem quot_prod (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
     have hge : x.used ≤ tu := by
       have := hle.symm.trans hc7.1; simpa using this
     have O := out st7 hm7
-    refine grow_put hpl hg hbaby O.run.on hpc7 (t := tu) (by omega) O.t48 hge
+    refine grow_put hpl hg O.run.on hpc7 (t := tu) (by omega) O.t48 hge
       (fun st h ↦ .done _ (.inr h)) fun st8 hpc8 σ'' hm'' tb'' hon8 hst8 hr8 hfr8 ↦
         .done _ (.inl ⟨hpc8, _, (O.next h0 hon8 hst8 hr8 hfr8).atQPut P.op hsame
           (ensure_of_ge hge).symm P.wc P.wne P.nz⟩)
