@@ -142,8 +142,8 @@ theorem quot_zero (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c
 /-- **`Mem::grow(ma, t)`** (`.LBB484_1011`, 6886), `t` at `48(%rsp)` at or past `used`: at the put
 (`6292`) the loop with the `Mem` grown (the runtime and the headers perhaps changed), a step, RBX
 and the quotient's registers and the frame above `R` kept; or a stop. -/
-theorem grow_put (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
-    (hbaby : BabyBlocksPos) {s : LS} {st1 : MachineState} (hon1 : On c s L st1.data)
+theorem grow_put (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S) {s : LS}
+    {st1 : MachineState} (hon1 : On c s L st1.data)
     (hpc1 : st1.pc = Host.addrOf (k + 6886)) {t : Nat} (ht : t < 2 ^ 32)
     (h48 : WordAt st1.data.dmem (c.slot 48) 8 t) (hge : s.mem.used ≤ t) {R : MachineState → Prop}
     (hstop : ∀ st, AtStop st → Eventually (step1 Host.exe) R st)
@@ -170,7 +170,7 @@ theorem grow_put (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
     show st2.data.regs.get64 .rsi = _
     rw [hm2.regs .rsi _ hrsiG]
     exact E3.slot_load (o := 48) h48
-  refine honv.growCall hg hbaby hpc2 rfl (hm2.df.trans hon1.df) (rsp_call hm2 hrspG)
+  refine honv.growCall hg hpc2 rfl (hm2.df.trans hon1.df) (rsp_call hm2 hrspG)
     (reg_ma hm2 hrdiG) hrsi ht hge hstop fun st3 hpc3 σ' hm' tb' hon3 hst3 hcs3 hfr3 ↦ ?_
   have hwf3 : (c.env st3.data [] [] 0).WFRo := hon3.env_wf (by simp) (by simp) (by simp)
   have hm3 : Match (c.env st3.data [] [] 0) sNone st3.data :=
@@ -552,7 +552,7 @@ theorem quot_prod (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
     have hge : x.used ≤ tu := by
       have := hle.symm.trans hc7.1; simpa using this
     have O := out st7 hm7
-    refine grow_put hpl hg hbaby O.run.on hpc7 (t := tu) (by omega) O.t48 hge
+    refine grow_put hpl hg O.run.on hpc7 (t := tu) (by omega) O.t48 hge
       (fun st h ↦ .done _ (.inr h)) fun st8 hpc8 σ'' hm'' tb'' hon8 hst8 hr8 hfr8 ↦
         .done _ (.inl ⟨hpc8, _, (O.next h0 hon8 hst8 hr8 hfr8).atQPut P.op hsame
           (ensure_of_ge hge).symm P.wc P.wne P.nz⟩)

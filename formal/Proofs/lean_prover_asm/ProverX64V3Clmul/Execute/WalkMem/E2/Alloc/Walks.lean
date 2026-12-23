@@ -3,6 +3,8 @@ module
 public import ProverX64V3Clmul.Execute.WalkMem.E2.FieldLimbs.States
 public import ProverX64V3Clmul.Execute.WalkMem.ErrExit
 public import ProverX64V3Clmul.Execute.WalkMem.Jt
+public import ProverX64V3Clmul.Execute.WalkMem.E1.Note
+public meta import ProverX64V3Clmul.Execute.WalkMem.E1.Note
 public meta import ProverX64V3Clmul.Execute.WalkMem.E2.FieldLimbs.States
 public meta import ProverX64V3Clmul.Execute.WalkMem.Jt
 public meta import ProverX64V3Clmul.Execute.WalkMem.ErrCopy
@@ -35,6 +37,7 @@ namespace ProverX64V3Clmul.Execute.WalkMem.E2.Alloc
 open NativeRustcX64 NativeRustcX64.Sym
 open ProverX64V3Clmul.Execute.ExecuteMem ProverX64V3Clmul.Execute.WalkMem
 open ProverX64V3Clmul.Execute.WalkMem.E2.FieldLimbs (sLimb sNone)
+open ProverX64V3Clmul.Execute.WalkMem.E2 (quietLeaf CallWalk)
 
 set_option Elab.async false
 
@@ -78,7 +81,7 @@ theorem t2450_eq : run code jt [2456, 2469] 2450 sLimb =
 theorem t2450_leaves : t2450.S0.mem = [] ∧ t2450.S0.reg .rsp = some (.ptr 0 8) ∧
     t2450.S1.mem = [] ∧ t2450.S1.reg .rsp = some (.ptr 0 8) ∧ t2450.S1.reg .r14 = some cellS ∧
     t2450.S1.reg .r13 = some (.reg .r13) ∧ t2450.S1.reg .rbp = some (.ptr 2 0) := by
-  heavy_decide
+  decide +kernel
 
 /-- **`tOom`'s leaf**: `ExecError::new` into slot `144` with `OutOfMemory` (tag `6`) at slot
 `464`, the program from slot `72`. -/
@@ -86,7 +89,7 @@ theorem tOom_leaf : tOom.S0.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 472, 4, .lit 6
     tOom.S0.reg .rdi = some (.ptr 0 152) ∧ tOom.S0.reg .rcx = some (.ptr 0 472) ∧
     tOom.S0.reg .rsi = some (.load 0 80 8) ∧ tOom.S0.reg .rsp = some (.ptr 0 0) ∧
     writesWithin tOom.S0 [(0, 0, 8), (0, 472, 476)] = true ∧
-    frameFree true [] [(0, 0, 8), (0, 472, 476)] = true := by heavy_decide
+    frameFree true [] [(0, 0, 8), (0, 472, 476)] = true := by decide +kernel
 
 theorem tOomR_eq : run code jt [7658, 2469] 2464 sNone =
     some [⟨[(nicheC, true)], tOomR.S0, .at 7658⟩, ⟨[(nicheC, false)], tOomR.S1, .at 2469⟩] := tOomR
@@ -94,7 +97,7 @@ theorem tOomR_eq : run code jt [7658, 2469] 2464 sNone =
 /-- **`tOomR`'s error leaf**: the result's 104 bytes from slot `144`. -/
 theorem tOomR_leaf : copiesAt tOomR.S0.mem 1 0 104 152 = true ∧
     writesWithin tOomR.S0 [(1, 0, 104)] = true ∧ tOomR.S0.reg .rsp = some (.ptr 0 8) := by
-  heavy_decide
+  decide +kernel
 
 /-- **`t2469`'s leaves**: `next_free + size` (R13) past `MAX_CELLS` (7050); its stride not
 covered (3023); `next_free`'s (R12) not covered (3034); else 2484. -/
@@ -115,7 +118,7 @@ theorem t2469_leaves : t2469.S0.mem = [] ∧ t2469.S0.reg .rsp = some (.ptr 0 8)
     t2469.S2.mem = [] ∧ t2469.S2.reg .rsp = some (.ptr 0 8) ∧ t2469.S2.reg .r13 = some endS ∧
     t2469.S2.reg .rbx = some nfS ∧ t2469.S2.reg .r12 = some nfHiS ∧
     t2469.S2.reg .rsi = some (.load 2 64 8) ∧ t2469.S2.reg .r14 = some (.reg .r14) := by
-  heavy_decide
+  decide +kernel
 
 /-- **`tRun`'s leaf**: `ExecError::new` into slot `144` with `OutOfMemory` (tag `6`) at slot
 `464`, the program from slot `40`. -/
@@ -124,7 +127,7 @@ theorem tRun_leaf : tRun.S0.reg .rdi = some (.ptr 0 152) ∧ tRun.S0.reg .rcx = 
     writesWithin tRun.S0 [(0, 0, 8), (0, 472, 480)] = true ∧
     frameFree true [] [(0, 0, 8), (0, 472, 480)] = true ∧
     (List.range 4).all (fun t ↦ findWrite 0 (472 + t) tRun.S0.mem == some (.lit 6, t)) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem tRun_eq : run code jt [] 7050 sNone =
     some [⟨[], tRun.S0, .call SegWalk.execErrorNewLabel 7060⟩] := tRun
@@ -132,7 +135,52 @@ theorem tRun_eq : run code jt [] 7050 sNone =
 /-- **`tRunR`'s leaf**: the result's 104 bytes from slot `144`. -/
 theorem tRunR_leaf : copiesAt tRunR.S0.mem 1 0 104 152 = true ∧
     writesWithin tRunR.S0 [(1, 0, 104)] = true ∧ tRunR.S0.reg .rsp = some (.ptr 0 8) := by
-  heavy_decide
+  decide +kernel
+
+/-- The registers `GPow::note`'s probe keeps: the callee-saved ones but RBP and R15. -/
+def kpA : List Reg64 := [.rbx, .r12, .r13, .r14]
+
+/-- **`t3028`'s leaf**: nothing written; R12 `next_free / 64` again, RBP the `Mem`, RSI the
+strides' count; RBX, R13, R14 kept. -/
+theorem t3028_leaf : quietLeaf [.rbx, .r13, .r14] t3028.S0 = true ∧
+    t3028.S0.reg .r12 = some (.bin .shr .W32 (.un .trunc .W32 (.reg .rbx)) (.lit 6)) ∧
+    t3028.S0.reg .rbp = some (.ptr 2 0) ∧ t3028.S0.reg .rsi = some (.load 2 64 8) := by
+  decide +kernel
+
+
+/-- **`t2484`'s leaf** (2487): nothing written, RBP and `kpA` kept. -/
+theorem t2484_leaf : quietLeaf (.rbp :: kpA) t2484.S1 = true := by decide +kernel
+
+
+/-- **`t2469`'s leaves** to 3023 and 2484: RBP the `Mem`. -/
+theorem t2469_rbp : t2469.S1.reg .rbp = some (.ptr 2 0) ∧ t2469.S2.reg .rbp = some (.ptr 2 0) := by
+  decide +kernel
+
+
+/-- **`t2541`'s leaves**: nothing written; RBX, R12, R13, R14 kept; at `3050`, RSI
+`next_free + size - 1`. -/
+theorem t2541_leaves : quietLeaf [.rbx, .r12, .r13, .r14] t2541.S0 = true ∧
+    quietLeaf [.rbx, .r12, .r13, .r14] t2541.S1 = true ∧
+    t2541.S1.reg .rsi = some (.bin .sub .W64 (.reg .r13) (.lit 1)) := by decide +kernel
+
+
+/-- **`Mem::grow`'s call** (`3050`): RDI the `Mem`, RSI kept; RBX, R12, R13, R14 kept. -/
+theorem ens_leaf : CallWalk 3050 memGrowLabel 3054 [.rbx, .r12, .r13, .r14] tEns.S0 ∧
+    tEns.S0.reg .rdi = some (.ptr 2 0) ∧ tEns.S0.reg .rsi = some (.reg .rsi) :=
+  ⟨⟨tEns, by decide +kernel⟩, by decide +kernel⟩
+
+
+/-- **`tEnsR`'s leaf** (`2549`): nothing written, RBX, R12, R13, R14 kept. -/
+theorem ensR_leaf : quietLeaf [.rbx, .r12, .r13, .r14] tEnsR.S0 = true := by decide +kernel
+
+
+/-- **`tEnd`'s leaf** (`242`): `next_free + size` (R13's low half) at `956(%rsp)` and
+`1476(%rsp)`, nothing else written. -/
+theorem tEnd_leaf : tEnd.S0.reg .rsp = some (.ptr 0 8) ∧
+    writesWithin tEnd.S0 [(0, 964, 968), (0, 1484, 1488)] = true ∧
+    ∀ i < 4, findWrite 0 (964 + i) tEnd.S0.mem = some (.un .trunc .W32 (.reg .r13), i) := by
+  decide +kernel
+
 
 end
 

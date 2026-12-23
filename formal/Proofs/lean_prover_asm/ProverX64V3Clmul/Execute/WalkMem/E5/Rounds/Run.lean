@@ -30,19 +30,16 @@ open ProverX64V3Clmul.Execute.WalkMem (jt)
 
 @[expose] public section
 
-/-- The round constants' address. -/
-abbrev rcAt [Kraken.Labels] : BitVec 64 := addrOf keccakRcLabel
-
 /-- **At directive 4237**, the lanes `a`: the frame's 2696 bytes from `R - 8` and the round
 constants' 192 data memory that does not wrap, apart; the constants in place; the lanes in the
 slots `752 + 8 i`. -/
 structure RoundsPre [Kraken.Labels] (m : MachineData) (a : KeccakState) : Prop where
   frame : Mapped m.dmem (rspOf m - 8#64) 2696
   frameNoWrap : NoWrap (rspOf m - 8#64) 2696
-  rc : Mapped m.dmem rcAt 192
-  rcNoWrap : NoWrap rcAt 192
-  apart : Apart (rspOf m - 8#64) 2696 rcAt 192
-  rcWords : ∀ i (h : i < keccakRC.length), WordAt m.dmem (rcAt + BitVec.ofNat 64 (8 * i)) 8 keccakRC[i].toNat
+  rc : Mapped m.dmem ProverAsm.Statement.TranscriptTier.rcAddr 192
+  rcNoWrap : NoWrap ProverAsm.Statement.TranscriptTier.rcAddr 192
+  apart : Apart (rspOf m - 8#64) 2696 ProverAsm.Statement.TranscriptTier.rcAddr 192
+  rcWords : ∀ i (h : i < keccakRC.length), WordAt m.dmem (ProverAsm.Statement.TranscriptTier.rcAddr + BitVec.ofNat 64 (8 * i)) 8 keccakRC[i].toNat
   lanes : ∀ i (h : i < 25), WordAt m.dmem (rspOf m - 8#64 + BitVec.ofNat 64 (760 + 8 * i)) 8 a[i].toNat
 
 /-- The frame's bytes the loop writes, from the frame's base `b` (`R - 8`). -/
@@ -133,8 +130,8 @@ theorem load_of_word {r o n v : Nat} {b : BitVec 64} (hb : E.base r = b)
 
 /-- **A round constant at its place**: the load of the `j`th word of region 1, the round
 constants' words there. -/
-theorem load_rc (hb : E.base 1 = rcAt)
-    (hw : ∀ i (h : i < keccakRC.length), WordAt E.mem0 (rcAt + BitVec.ofNat 64 (8 * i)) 8
+theorem load_rc (hb : E.base 1 = ProverAsm.Statement.TranscriptTier.rcAddr)
+    (hw : ∀ i (h : i < keccakRC.length), WordAt E.mem0 (ProverAsm.Statement.TranscriptTier.rcAddr + BitVec.ofNat 64 (8 * i)) 8
       keccakRC[i].toNat) {j : Nat} (hj : j < 24) :
     E.load 1 (8 * j) 8 = (keccakRC.getD j 0).toBitVec := by
   rw [load_of_word hb (hw j (by rw [keccakRC_length]; exact hj)),
@@ -179,14 +176,14 @@ theorem frame_reg {c : Cut} (hc : c.rs = cutRs) {g : Nat → BitVec 64} {d : Mac
 
 /-- A cut's alias holds when ghost 18 is the round constants' address. -/
 theorem alias_ok [Kraken.Labels] {c : Cut} (hrs : c.rs = cutRs) (hal : c.aliases = rcAlias)
-    {g : Nat → BitVec 64} {d : MachineData} {ret : BitVec 64} (h : g 18 = rcAt) :
+    {g : Nat → BitVec 64} {d : MachineData} {ret : BitVec 64} (h : g 18 = ProverAsm.Statement.TranscriptTier.rcAddr) :
     ∀ q ∈ c.aliases, q.1.eval (c.env g d ret) =
       (c.env g d ret).base q.2.1 + BitVec.ofInt 64 q.2.2 := by
   intro q hq
   rw [hal] at hq
   simp only [rcAlias, List.mem_singleton] at hq
   subst hq
-  show rcAt = _ + BitVec.ofInt 64 0
+  show ProverAsm.Statement.TranscriptTier.rcAddr = _ + BitVec.ofInt 64 0
   rw [cut_base1 hrs, h, BitVec.ofInt_ofNat, BitVec.add_zero]
 
 /-- A write of a walk within `lim0` is in `Xr`. -/
@@ -236,7 +233,7 @@ theorem frame_regAt {c : Cut} (hc : c.rs = cutRs) {g : Nat → BitVec 64} {d : M
 /-- The round constants stay: the loop writes only the frame's ranges `lim0`. -/
 theorem rc_kept (hpre : RoundsPre m0 a) {d : DataMem} {g : Nat → BitVec 64}
     (hf : Fixed m0 8 g) (hfr : SameOutside m0.dmem d (Xr g)) :
-    ∀ i (h : i < keccakRC.length), WordAt d (rcAt + BitVec.ofNat 64 (8 * i)) 8 keccakRC[i].toNat := by
+    ∀ i (h : i < keccakRC.length), WordAt d (ProverAsm.Statement.TranscriptTier.rcAddr + BitVec.ofNat 64 (8 * i)) 8 keccakRC[i].toNat := by
   intro i h
   refine (hpre.rcWords i h).of_agree fun t ht ↦ hfr _ ?_
   rintro ⟨q, hq, h1, h2⟩
@@ -248,7 +245,7 @@ theorem rc_kept (hpre : RoundsPre m0 a) {d : DataMem} {g : Nat → BitVec 64}
   have hi : 8 * i + t < 192 := by rw [keccakRC_length] at h; omega
   have hnw := hpre.rcNoWrap
   unfold NoWrap at hnw
-  have hp : (rcAt + BitVec.ofNat 64 (8 * i) + BitVec.ofNat 64 t).toNat = rcAt.toNat + (8 * i + t) := by
+  have hp : (ProverAsm.Statement.TranscriptTier.rcAddr + BitVec.ofNat 64 (8 * i) + BitVec.ofNat 64 t).toNat = ProverAsm.Statement.TranscriptTier.rcAddr.toNat + (8 * i + t) := by
     rw [BitVec.add_assoc, ← BitVec.ofNat_add, BitVec.toNat_add, BitVec.toNat_ofNat,
       Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
   have hap := hpre.apart
@@ -258,17 +255,17 @@ theorem rc_kept (hpre : RoundsPre m0 a) {d : DataMem} {g : Nat → BitVec 64}
 
 /-- The ghosts at `pre`: the fixed ones, the round constants' address, the lanes. -/
 def g0 [Kraken.Labels] (m : MachineData) (a : KeccakState) (j : Nat) : BitVec 64 :=
-  if j = 18 then rcAt else if h : 20 ≤ j ∧ j < 45 then (a[j - 20]'(by omega)).toBitVec
+  if j = 18 then ProverAsm.Statement.TranscriptTier.rcAddr else if h : 20 ≤ j ∧ j < 45 then (a[j - 20]'(by omega)).toBitVec
   else fixedG m 8 j
 
 /-- **The loop's entry**: the state at directive 4237 is at `pre`. -/
 theorem pre_at (hpre : RoundsPre m0 a) :
     At k m0 8 pre Xr (PreFact a m0.df) (g0 m0 a) ⟨m0, Host.addrOf (k + 4237)⟩ := by
   have h17 : g0 m0 a 17 = rspOf m0 - 8#64 := rfl
-  have h18 : g0 m0 a 18 = rcAt := rfl
+  have h18 : g0 m0 a 18 = ProverAsm.Statement.TranscriptTier.rcAddr := rfl
   have hfx : Fixed m0 8 (fixedG m0 8) := ⟨fixedG_reg m0 8, rfl, BitVec.sub_add_cancel _ _⟩
   have hreg : ∀ {r b n}, (pre.envAt k (g0 m0 a) m0).regions[r]? = some (b, n) →
-      (r = 0 ∧ b = rspOf m0 - 8#64 ∧ n = 2696) ∨ (r = 1 ∧ b = rcAt ∧ n = 192) := by
+      (r = 0 ∧ b = rspOf m0 - 8#64 ∧ n = 2696) ∨ (r = 1 ∧ b = ProverAsm.Statement.TranscriptTier.rcAddr ∧ n = 192) := by
     intro r b n h
     rw [Cut.envAt, cut_regions (c := pre) rfl] at h
     match r, h with

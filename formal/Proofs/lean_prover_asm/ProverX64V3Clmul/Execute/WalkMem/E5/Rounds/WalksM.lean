@@ -1,6 +1,5 @@
 module
 
-public import ProverAsm.Heavy
 public import ProverX64V3Clmul.Execute.WalkMem.E5.Rounds.Cut
 public meta import ProverX64V3Clmul.Execute.WalkMem.E5.Rounds.Cut
 public import ProverX64V3Clmul.Execute.WalkMem.Jt
@@ -84,11 +83,36 @@ public theorem runM : ∀ k < 12, run code jt cuts 4492 (mid k).S =
   | 10, _ => exact wM10
   | 11, _ => exact wM11
 
+-- Each turn's check on its own, to bound each kernel check.
+theorem chkM0 : EdgeChk (σM 0) (mid 0) (head 1) (outM 0) 8 := by decide +kernel
+theorem chkM1 : EdgeChk (σM 1) (mid 1) (head 2) (outM 1) 24 := by decide +kernel
+theorem chkM2 : EdgeChk (σM 2) (mid 2) (head 3) (outM 2) 40 := by decide +kernel
+theorem chkM3 : EdgeChk (σM 3) (mid 3) (head 4) (outM 3) 56 := by decide +kernel
+theorem chkM4 : EdgeChk (σM 4) (mid 4) (head 5) (outM 4) 72 := by decide +kernel
+theorem chkM5 : EdgeChk (σM 5) (mid 5) (head 6) (outM 5) 88 := by decide +kernel
+theorem chkM6 : EdgeChk (σM 6) (mid 6) (head 7) (outM 6) 104 := by decide +kernel
+theorem chkM7 : EdgeChk (σM 7) (mid 7) (head 8) (outM 7) 120 := by decide +kernel
+theorem chkM8 : EdgeChk (σM 8) (mid 8) (head 9) (outM 8) 136 := by decide +kernel
+theorem chkM9 : EdgeChk (σM 9) (mid 9) (head 10) (outM 9) 152 := by decide +kernel
+theorem chkM10 : EdgeChk (σM 10) (mid 10) (head 11) (outM 10) 168 := by decide +kernel
+
 /-- Each second round's leaf but the last is the next turn's head a round further. -/
 public theorem chkM : ∀ k < 11, EdgeChk (σM k) (mid k) (head (k + 1)) (outM k) (8 * (2 * k + 1)) := by
-  heavy_decide
+  intro k hk
+  match k, hk with
+  | 0, _ => exact chkM0
+  | 1, _ => exact chkM1
+  | 2, _ => exact chkM2
+  | 3, _ => exact chkM3
+  | 4, _ => exact chkM4
+  | 5, _ => exact chkM5
+  | 6, _ => exact chkM6
+  | 7, _ => exact chkM7
+  | 8, _ => exact chkM8
+  | 9, _ => exact chkM9
+  | 10, _ => exact chkM10
 
 /-- The last walk's leaf is after the loop, the lanes the last round's. -/
-public theorem chkX : ExitChk σX (outM 11) := by heavy_decide
+public theorem chkX : ExitChk σX (outM 11) := by decide +kernel
 
 end ProverX64V3Clmul.Execute.WalkMem.E5.Rounds

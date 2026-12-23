@@ -103,42 +103,42 @@ theorem wA_S0 : wA.S0.mem = [⟨0, 28, 4, .un .trunc .W32 (.reg .rdi)⟩] ∧
     wA.S0.reg .rdi = some (.reg .rdi) ∧ wA.S0.reg .rcx = some (.reg .rcx) ∧
     wA.S0.reg .rax = some (.reg .rax) ∧ wA.S0.reg .rsp = some (.ptr 0 8) ∧
     wA.S0.reg .rbp = some (.ptr 2 0) ∧ wA.S0.reg .r14 = some (.ptr 3 0) ∧
-    writesWithin wA.S0 [(0, 28, 32)] = true ∧ headFree [] [(0, 28, 32)] = true := by heavy_decide
+    writesWithin wA.S0 [(0, 28, 32)] = true ∧ headFree [] [(0, 28, 32)] = true := by decide +kernel
 
 theorem wA_S2 : wA.S2.mem = [⟨0, 28, 4, .un .trunc .W32 (.reg .rdi)⟩] ∧
     wA.S2.reg .rdi = some (.un .trunc .W32 (.reg .rdi)) ∧ wA.S2.reg .rcx = some (.reg .rcx) ∧
     wA.S2.reg .rax = some (.reg .rax) ∧ wA.S2.reg .rsp = some (.ptr 0 8) ∧
     wA.S2.reg .rbp = some (.ptr 2 0) ∧ wA.S2.reg .r14 = some (.ptr 3 0) ∧
-    writesWithin wA.S2 [(0, 28, 32)] = true ∧ headFree [] [(0, 28, 32)] = true := by heavy_decide
+    writesWithin wA.S2 [(0, 28, 32)] = true ∧ headFree [] [(0, 28, 32)] = true := by decide +kernel
 
 theorem wA_S3 : wA.S3.mem = [⟨0, 28, 4, .un .trunc .W32 (.reg .rdi)⟩] ∧
     wA.S3.reg .rax = some (.lit 0) ∧ wA.S3.reg .rbx = some (.lit 0) ∧
     wA.S3.reg .rcx = some (.reg .rcx) ∧ wA.S3.reg .rdx = some (.reg .rdx) ∧
     wA.S3.reg .rsp = some (.ptr 0 8) ∧ wA.S3.reg .rbp = some (.ptr 2 0) ∧
     wA.S3.reg .r14 = some (.ptr 3 0) ∧
-    writesWithin wA.S3 [(0, 28, 32)] = true ∧ headFree [] [(0, 28, 32)] = true := by heavy_decide
+    writesWithin wA.S3 [(0, 28, 32)] = true ∧ headFree [] [(0, 28, 32)] = true := by decide +kernel
 
 theorem wB_S1 : wB.S1.mem = [⟨0, 440, 8, .un .trunc .W32 (.reg .rdi)⟩] ∧
     wB.S1.reg .rcx = some (.reg .rcx) ∧ wB.S1.reg .rsp = some (.ptr 0 8) ∧
     wB.S1.reg .rbp = some (.ptr 2 0) ∧ wB.S1.reg .r14 = some (.ptr 3 0) ∧
-    writesWithin wB.S1 [(0, 440, 448)] = true ∧ headFree [5] [(0, 440, 448)] = true := by heavy_decide
+    writesWithin wB.S1 [(0, 440, 448)] = true ∧ headFree [5] [(0, 440, 448)] = true := by decide +kernel
 
 theorem wB_S2 : wB.S2.mem = [⟨0, 440, 8, .un .trunc .W32 (.reg .rdi)⟩] ∧
     wB.S2.reg .rcx = some (.reg .rcx) ∧ wB.S2.reg .rsp = some (.ptr 0 8) ∧
     wB.S2.reg .rbp = some (.ptr 2 0) ∧ wB.S2.reg .r14 = some (.ptr 3 0) ∧
-    writesWithin wB.S2 [(0, 440, 448)] = true ∧ headFree [5] [(0, 440, 448)] = true := by heavy_decide
+    writesWithin wB.S2 [(0, 440, 448)] = true ∧ headFree [5] [(0, 440, 448)] = true := by decide +kernel
 
 theorem wB_S3 : wB.S3.mem = [⟨0, 440, 8, .un .trunc .W32 (.reg .rdi)⟩] ∧
     wB.S3.reg .rcx = some (.reg .rcx) ∧ wB.S3.reg .rsp = some (.ptr 0 8) ∧
     wB.S3.reg .rbp = some (.ptr 2 0) ∧ wB.S3.reg .r14 = some (.ptr 3 0) ∧
-    writesWithin wB.S3 [(0, 440, 448)] = true ∧ headFree [5] [(0, 440, 448)] = true := by heavy_decide
+    writesWithin wB.S3 [(0, 440, 448)] = true ∧ headFree [5] [(0, 440, 448)] = true := by decide +kernel
 
 theorem wB_S5 : wB.S5.mem = [⟨0, 440, 8, .un .trunc .W32 (.reg .rdi)⟩] ∧
     wB.S5.reg .rcx = some (.reg .rcx) ∧ wB.S5.reg .rdi = some (.reg .rdi) ∧
     wB.S5.reg .rax = some (.load 0 1816 8) ∧ wB.S5.reg .r12 = some lsI ∧
     wB.S5.reg .rsp = some (.ptr 0 8) ∧
     wB.S5.reg .rbp = some (.ptr 2 0) ∧ wB.S5.reg .r14 = some (.ptr 3 0) ∧
-    writesWithin wB.S5 [(0, 440, 448)] = true ∧ headFree [5] [(0, 440, 448)] = true := by heavy_decide
+    writesWithin wB.S5 [(0, 440, 448)] = true ∧ headFree [5] [(0, 440, 448)] = true := by decide +kernel
 
 /-- `HaltOutsideMain`'s call: `out` the slot `144`, the fault the slot `464` (its tag `7`, `fp`). -/
 theorem wA_S1 : wA.S1.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 472, 4, .lit 7⟩, ⟨0, 476, 4, .load 0 100 4⟩,
@@ -146,47 +146,47 @@ theorem wA_S1 : wA.S1.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 472, 4, .lit 7⟩, �
     wA.S1.reg .rdi = some (.ptr 0 152) ∧ wA.S1.reg .rcx = some (.ptr 0 472) ∧
     wA.S1.reg .rsi = some (.load 0 48 8) ∧ wA.S1.reg .rsp = some (.ptr 0 0) ∧
     writesWithin wA.S1 [(0, 0, 8), (0, 28, 32), (0, 472, 480)] = true ∧
-    headFree [] [(0, 0, 8), (0, 28, 32), (0, 472, 480)] = true := by heavy_decide
+    headFree [] [(0, 0, 8), (0, 28, 32), (0, 472, 480)] = true := by decide +kernel
 
 theorem wC_S0 : wC.S0.mem = [] ∧ writesWithin wC.S0 [] = true ∧ wC.S0.reg .rcx = some (.reg .rcx) ∧
     wC.S0.reg .rsp = some (.ptr 0 8) ∧ wC.S0.reg .rbp = some (.ptr 2 0) ∧
-    wC.S0.reg .r14 = some (.ptr 3 0) := by heavy_decide
+    wC.S0.reg .r14 = some (.ptr 3 0) := by decide +kernel
 
 theorem wC_S2 : wC.S2.mem = [] ∧ writesWithin wC.S2 [] = true ∧ wC.S2.reg .rax = some mk5 ∧
     wC.S2.reg .rdi = some (.reg .rdi) ∧
     wC.S2.reg .rcx = some (.load 0 1280 8) ∧ wC.S2.reg .rdx = some (.reg .rcx) ∧
     wC.S2.reg .rsp = some (.ptr 0 8) ∧ wC.S2.reg .rbp = some (.ptr 2 0) ∧
-    wC.S2.reg .r14 = some (.ptr 3 0) := by heavy_decide
+    wC.S2.reg .r14 = some (.ptr 3 0) := by decide +kernel
 
 theorem wC2_S0 : wC2.S0.mem = [] ∧ writesWithin wC2.S0 [] = true ∧ wC2.S0.reg .rcx = some (.reg .rdx) ∧
     wC2.S0.reg .rsp = some (.ptr 0 8) ∧ wC2.S0.reg .rbp = some (.ptr 2 0) ∧
-    wC2.S0.reg .r14 = some (.ptr 3 0) := by heavy_decide
+    wC2.S0.reg .r14 = some (.ptr 3 0) := by decide +kernel
 
 theorem wC2_S1 : wC2.S1.mem = [] ∧ writesWithin wC2.S1 [] = true ∧ wC2.S1.reg .rax = some (.load 0 100 4) ∧
     wC2.S1.reg .rbx = some (.bin .merge .W8 (.reg .rbx) (.lit 1)) ∧
     wC2.S1.reg .rcx = some (.reg .rdx) ∧ wC2.S1.reg .rdx = some (.load 0 28 4) ∧
     wC2.S1.reg .rsp = some (.ptr 0 8) ∧ wC2.S1.reg .rbp = some (.ptr 2 0) ∧
-    wC2.S1.reg .r14 = some (.ptr 3 0) := by heavy_decide
+    wC2.S1.reg .r14 = some (.ptr 3 0) := by decide +kernel
 
 theorem wD_S0 : wD.S0.mem = [] ∧ writesWithin wD.S0 [] = true ∧ wD.S0.reg .rcx = some (.reg .rcx) ∧
     wD.S0.reg .rsp = some (.ptr 0 8) ∧ wD.S0.reg .rbp = some (.ptr 2 0) ∧
-    wD.S0.reg .r14 = some (.ptr 3 0) := by heavy_decide
+    wD.S0.reg .r14 = some (.ptr 3 0) := by decide +kernel
 
 theorem wD_S2 : wD.S2.mem = [] ∧ writesWithin wD.S2 [] = true ∧ wD.S2.reg .rax = some (.load 0 2120 8) ∧
     wD.S2.reg .rdx = some (.load 0 2112 8) ∧ wD.S2.reg .rcx = some (.reg .rcx) ∧
     wD.S2.reg .rsp = some (.ptr 0 8) ∧ wD.S2.reg .rbp = some (.ptr 2 0) ∧
-    wD.S2.reg .r14 = some (.ptr 3 0) := by heavy_decide
+    wD.S2.reg .r14 = some (.ptr 3 0) := by decide +kernel
 
 theorem wD2_S0 : wD2.S0.mem = [] ∧ writesWithin wD2.S0 [] = true ∧ wD2.S0.reg .rcx = some (.reg .rcx) ∧
     wD2.S0.reg .rsp = some (.ptr 0 8) ∧ wD2.S0.reg .rbp = some (.ptr 2 0) ∧
-    wD2.S0.reg .r14 = some (.ptr 3 0) := by heavy_decide
+    wD2.S0.reg .r14 = some (.ptr 3 0) := by decide +kernel
 
 /-- `StepLimit`'s call: `out` the slot `144`, the fault the slot `464` (its tag `8`). -/
 theorem wE_S0 : wE.S0.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 472, 4, .lit 8⟩] ∧
     wE.S0.reg .rdi = some (.ptr 0 152) ∧ wE.S0.reg .rcx = some (.ptr 0 472) ∧
     wE.S0.reg .rsi = some (.load 0 48 8) ∧ wE.S0.reg .rsp = some (.ptr 0 0) ∧
     writesWithin wE.S0 [(0, 0, 8), (0, 472, 476)] = true ∧
-    headFree [] [(0, 0, 8), (0, 472, 476)] = true := by heavy_decide
+    headFree [] [(0, 0, 8), (0, 472, 476)] = true := by decide +kernel
 
 /-- The pc (`80`), the program (`72`), the step count (`1232`) and the `Mem`'s pc written. -/
 theorem wE_S1 : wE.S1.mem = [⟨0, 88, 4, .load 0 28 4⟩, ⟨0, 80, 8, .load 0 48 8⟩,
@@ -195,28 +195,28 @@ theorem wE_S1 : wE.S1.mem = [⟨0, 88, 4, .load 0 28 4⟩, ⟨0, 80, 8, .load 0 
     wE.S1.reg .rsp = some (.ptr 0 8) ∧ wE.S1.reg .rbp = some (.ptr 2 0) ∧
     wE.S1.reg .r14 = some (.ptr 3 0) ∧
     writesWithin wE.S1 [(0, 80, 92), (0, 1240, 1248), (2, 764, 768)] = true ∧
-    headFree [] [(0, 80, 92), (0, 1240, 1248), (2, 764, 768)] = true := by heavy_decide
+    headFree [] [(0, 80, 92), (0, 1240, 1248), (2, 764, 768)] = true := by decide +kernel
 
 /-- `fp` (`48`), the reduction constant (`128`) and `136` written. -/
 theorem wF_S0 : wF.S0.mem = [⟨0, 144, 8, .lit 0⟩, ⟨0, 136, 8, .lit 27⟩, ⟨0, 56, 8, .load 0 100 4⟩] ∧
     wF.S0.reg .rsp = some (.ptr 0 8) ∧ wF.S0.reg .rbp = some (.ptr 2 0) ∧
     wF.S0.reg .r14 = some (.ptr 3 0) ∧
     writesWithin wF.S0 [(0, 56, 64), (0, 136, 152)] = true ∧
-    headFree [5] [(0, 56, 64), (0, 136, 152)] = true := by heavy_decide
+    headFree [5] [(0, 56, 64), (0, 136, 152)] = true := by decide +kernel
 
 theorem wF_S2 : wF.S2.mem = [⟨0, 144, 8, .lit 0⟩, ⟨0, 136, 8, .lit 27⟩, ⟨0, 56, 8, .load 0 100 4⟩] ∧
     wF.S2.reg .rax = some lsI ∧ wF.S2.reg .rdx = some (.load 0 1816 8) ∧
     wF.S2.reg .rsp = some (.ptr 0 8) ∧ wF.S2.reg .rbp = some (.ptr 2 0) ∧
     wF.S2.reg .r14 = some (.ptr 3 0) ∧
     writesWithin wF.S2 [(0, 56, 64), (0, 136, 152)] = true ∧
-    headFree [5] [(0, 56, 64), (0, 136, 152)] = true := by heavy_decide
+    headFree [5] [(0, 56, 64), (0, 136, 152)] = true := by decide +kernel
 
 /-- No hints: the count (`1016`) written. -/
 theorem wG_S1 : wG.S1.mem = [⟨0, 1024, 8, cntS⟩] ∧
     wG.S1.reg .rsp = some (.ptr 0 8) ∧ wG.S1.reg .rbp = some (.ptr 2 0) ∧
     wG.S1.reg .r14 = some (.ptr 3 0) ∧
     writesWithin wG.S1 [(0, 1024, 1032)] = true ∧ headFree [5, 6] [(0, 1024, 1032)] = true := by
-  heavy_decide
+  decide +kernel
 
 /-- The hint loop's locals written: the count (`1016`), the hints' pointer (`744`), the streams'
 (`968`); RDX the index `0`. -/
@@ -225,18 +225,18 @@ theorem wG_S2 : wG.S2.mem = [⟨0, 976, 8, spS⟩, ⟨0, 752, 8, .load 6 0 8⟩,
     wG.S2.reg .rsp = some (.ptr 0 8) ∧ wG.S2.reg .rbp = some (.ptr 2 0) ∧
     wG.S2.reg .r14 = some (.ptr 3 0) ∧
     writesWithin wG.S2 [(0, 752, 760), (0, 976, 984), (0, 1024, 1032)] = true ∧
-    headFree [5, 6] [(0, 752, 760), (0, 976, 984), (0, 1024, 1032)] = true := by heavy_decide
+    headFree [5, 6] [(0, 752, 760), (0, 976, 984), (0, 1024, 1032)] = true := by decide +kernel
 
 /-- **After `StepLimit`'s `ExecError::new`** (7951): the error's 104 bytes copied from the slot
 `144` (region `0`'s `152`) to the result (`.LBB484_1056`), then the error exit (7658). -/
 theorem wErrS_leaf : copiesAt wErrS.S0.mem 1 0 104 152 = true ∧
     writesWithin wErrS.S0 [(1, 0, 104)] = true ∧ wErrS.S0.reg .rsp = some (.ptr 0 8) := by
-  heavy_decide
+  decide +kernel
 
 /-- **After `HaltOutsideMain`'s `ExecError::new`** (8018): as `wErrS_leaf`. -/
 theorem wErrH_leaf : copiesAt wErrH.S0.mem 1 0 104 152 = true ∧
     writesWithin wErrH.S0 [(1, 0, 104)] = true ∧ wErrH.S0.reg .rsp = some (.ptr 0 8) := by
-  heavy_decide
+  decide +kernel
 
 end
 
