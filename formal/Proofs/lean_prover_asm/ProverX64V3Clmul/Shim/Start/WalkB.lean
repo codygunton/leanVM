@@ -148,7 +148,7 @@ theorem b39_fg (h : SHyp c) (hfg : FgSpecL ProverAsm.Runtime.X64.GrowOneCopies.p
   refine call_step h hrs rfl hA (fun r b n h6 hr ↦ absurd (regions_lt hr) (by
       show ¬ r < 6
       omega)) hm hpc (todo := []) hn hk1 hrsp (hfg σ) hpre rfl
-    (σs := []) (res := []) (resM := fgM) (clim := [(0, 24, 48)]) (G := fun _ ↦ False)
+    (σs := []) (res := []) (resM := fgM) (lim := dirty0) (clim := [(0, 24, 48)]) (G := fun _ ↦ False)
     (fun _ h ↦ h.elim) (by decide +kernel) (by decide) rfl rfl (by decide +kernel)
     fun s2 hq ↦ ?_
   obtain ⟨hdf2, hhole2, σ', hrp, hown', hres⟩ := hq
@@ -288,7 +288,7 @@ theorem stepFgR (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
         [(g 126, 16 * c.A.names.length)] := by
       rw [h31]
       simp [vecBlock, hn0]
-    refine ⟨0, Nat.pos_of_ne_zero hn0, by rw [hv]; exact hb1, ⟨by rw [h30, toNat_ofNat_lt hlt],
+    refine ⟨0, Nat.pos_of_ne_zero hn0, by rw [hv]; exact hb1, ⟨by rw [h30, toNat_ofNat_lt (show c.A.names.length < 2 ^ 64 from hlt)],
       hroom, rfl, rfl, ?_, ?_, fun j hj ↦ absurd hj (by simp), fun i hi ↦ absurd hi (by simp)⟩,
       ?_, ga_keep henv (fun j h1 h2 ↦ by interval_cases j <;> rfl) hg⟩
     · show BinOp.apply .shl .W64 (g 108) (BitVec.ofNat 64 3) = _
@@ -313,7 +313,7 @@ theorem stepFgR (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
     exact kR _ s1 (edge_step h hrs hA hb hm hpc (B := retS) (σs := [(29, .lit 4)]) (p := 6)
       (lim := dirty0) (by decide +kernel) (by decide +kernel) (by decide +kernel)
       (fresh2_none (by decide)) (fun q hq ↦ by cases hq) (fun q hq ↦ by cases hq)
-      fun hb1 _ ↦ ⟨[false], allocFailed, leads_names_fail h, rfl, by decide, hb1⟩)
+      fun hb1 _ ↦ ⟨[false], ProverAsm.Model.Shim.allocFailed, leads_names_fail h, rfl, by decide, hb1⟩)
 
 end
 
