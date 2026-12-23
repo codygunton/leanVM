@@ -241,7 +241,6 @@ theorem ev_picks {pa pb pc pd : Sym} (ha : pa.eval E = el v (nA cur o)) (hb' : p
 
 end
 
-end
 
 /-! ## Into `s8`: the groups' regions -/
 
@@ -859,6 +858,8 @@ theorem q2_step (hp : Placed code k) (hpre : Pre LexLe rt S L σ xs m0) (hS : uu
       rwa [List.drop_of_length_le (by omega), List.append_nil] at this)
     exact .done _ ⟨5, _, into_rp hpre (by omega) hA rfl rfl hpA hm hpc okQ2Rp ⟨hB', ⟨g20, g21, h33⟩, by omega, hv',
       4, _, _, ⟨by omega, by omega, hR, by rw [tR]; exact hR4, g30, g31, g32⟩, hperm, hsort, hL4⟩⟩
+
+end
 
 end
 

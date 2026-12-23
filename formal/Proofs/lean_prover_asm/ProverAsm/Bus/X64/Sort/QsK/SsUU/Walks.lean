@@ -192,6 +192,8 @@ theorem ww34 : writesWithin w34.S0 [] = true := by decide +kernel
 
 theorem wwSsT : writesWithin wSs.S1 [] = true := by decide +kernel
 
+theorem wwSsRet : writesWithin wSs.S0 [] = true := by decide +kernel
+
 theorem rspSs26 : wSs.S2.reg .rsp = some (.ptr 0 0) := by decide +kernel
 
 theorem shrLp : Qs.ShrinkOk tLp uu.F dF = true := by decide +kernel
