@@ -21,38 +21,12 @@ namespace ProverAsm.Bus.X64.LayoutOf.StackOffsets
 
 open NativeRustcX64 ProverAsm.Runtime
 open ProverX64V3Clmul.Verifier.MultilinearStackOffsets
+open ProverX64V3Clmul.Runtime (scratch_mono scratchRet_mono)
 
 @[expose] public section
 
 section stack
-variable {S S' : Nat} {m : MachineData}
-
-/-- `p - (rsp - S)` is `p - (rsp - S')` and `S - S'`. -/
-theorem scratch_off {p : BitVec 64} (hs : StackOk m S) (hle : S' ≤ S) :
-    (p - (rspOf m - BitVec.ofNat 64 S)).toNat =
-      ((p - (rspOf m - BitVec.ofNat 64 S')).toNat + (S - S')) % 2 ^ 64 := by
-  have := hs.1
-  have := (rspOf m).isLt
-  have := p.isLt
-  simp only [BitVec.toNat_sub, BitVec.toNat_ofNat]
-  omega
-
-/-- The scratch stack of `S'` bytes is in that of `S ≥ S'`. -/
-theorem scratch_le {p : BitVec 64} (hs : StackOk m S) (hle : S' ≤ S) (h : scratch m S' p) :
-    scratch m S p := by
-  unfold scratch InRange at h ⊢
-  rw [scratch_off hs hle]
-  have := hs.1
-  omega
-
-/-- The scratch stack and return address of `S'` bytes are in those of `S ≥ S'`. -/
-theorem scratchRet_le {p : BitVec 64} (hs : StackOk m S) (hle : S' ≤ S) (h : scratchRet m S' p) :
-    scratchRet m S p := by
-  unfold scratchRet InRange at h ⊢
-  rw [scratch_off hs hle]
-  have := hs.1
-  have := hs.2.1
-  omega
+variable {S : Nat} {m : MachineData}
 
 /-- The scratch stack and the return address are mapped. -/
 theorem scratchRet_mapped {p : BitVec 64} (hs : StackOk m S) (h : scratchRet m S p) :
@@ -68,14 +42,14 @@ variable [Kraken.Labels] {rt : Runtime} {S S' : Nat} {σ σ' : RtState} {m m' : 
 /-- `RtPre` with more stack gives it with less. -/
 theorem RtPre.le (h : RtPre rt S σ m) (hle : S' ≤ S) : RtPre rt S' σ m :=
   ⟨ProverX64V3Clmul.Runtime.StackOk.mono h.1 hle, h.2.1, h.2.2.1,
-    fun p hp => h.2.2.2.1 p (scratchRet_le h.1 hle hp), h.2.2.2.2.1,
-    fun l hl i hi hs => h.2.2.2.2.2 l hl i hi (scratchRet_le h.1 hle hs)⟩
+    fun p hp => h.2.2.2.1 p (scratchRet_mono h.1 hle hp), h.2.2.2.2.1,
+    fun l hl i hi hs => h.2.2.2.2.2 l hl i hi (scratchRet_mono h.1 hle hs)⟩
 
 /-- `RtPost` with less stack gives it with more. -/
 theorem RtPost.le {G : BitVec 64 → Prop} (hs : StackOk m S) (hle : S' ≤ S)
     (h : RtPost rt S' σ σ' G m m') : RtPost rt S σ σ' G m m' :=
   ⟨h.1, h.2.1, h.2.2.1,
-    fun p hp => h.2.2.2.1 p fun h' => hp (h'.imp_right (Or.imp_left (scratch_le hs hle))),
+    fun p hp => h.2.2.2.1 p fun h' => hp (h'.imp_right (Or.imp_left (scratch_mono hs hle))),
     h.2.2.2.2⟩
 
 /-- An allocation with less stack is one with more, from a state that meets `RtPre`. -/

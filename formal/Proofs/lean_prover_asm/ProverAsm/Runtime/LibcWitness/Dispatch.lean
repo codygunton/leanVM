@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Runtime.LibcWitness.Pool
+public import ProverX64V3Clmul.Runtime.Common
 
 /-!
 # `drain` meets its contract
@@ -60,37 +61,6 @@ def DrainDone [Kraken.Labels] (S T : Nat) (job : Job) (c : Nat) (eff : Claim →
       JobHeap σ' T tbs dtpoff lines' H st.data.dmem) ∧
     Saved m st.data ∧ st.data.df = false
 
-omit [Host] in
-theorem scratch_mono {m : MachineData} {S S' : Nat} (hs : StackOk m S') (hle : S ≤ S') {p : BitVec 64}
-    (h : scratchRet m S p) : scratchRet m S' p := by
-  obtain ⟨h1, h2, -⟩ := hs
-  unfold scratchRet InRange at h ⊢
-  have e : p - (rspOf m - BitVec.ofNat 64 S') =
-      (p - (rspOf m - BitVec.ofNat 64 S)) + BitVec.ofNat 64 (S' - S) := by
-    bv_omega
-  rw [e, toNat_add_ofNat _ _ (by omega)]
-  omega
-
-omit [Host] in
-theorem scratch_mono' {m : MachineData} {S S' : Nat} (hs : StackOk m S') (hle : S ≤ S') {p : BitVec 64}
-    (h : scratch m S p) : scratch m S' p := by
-  obtain ⟨h1, h2, -⟩ := hs
-  unfold scratch InRange at h ⊢
-  have e : p - (rspOf m - BitVec.ofNat 64 S') =
-      (p - (rspOf m - BitVec.ofNat 64 S)) + BitVec.ofNat 64 (S' - S) := by
-    bv_omega
-  rw [e, toNat_add_ofNat _ _ (by omega)]
-  omega
-
-omit [Host] in
-theorem StackOk.down {m : MachineData} {S S' : Nat} (hs : StackOk m S') (hle : S ≤ S') :
-    StackOk m S := by
-  obtain ⟨h1, h2, h3⟩ := hs
-  refine ⟨by omega, h2, fun i hi => ?_⟩
-  have := h3 (S' - S + i) (by omega)
-  rwa [show rspOf m - BitVec.ofNat 64 S' + BitVec.ofNat 64 (S' - S + i) =
-    rspOf m - BitVec.ofNat 64 S + BitVec.ofNat 64 i by bv_omega] at this
-
 /-- **`drain`'s run**, on the pool's and the vtable's words that do not wrap around. -/
 theorem drain_run (hp : Placed libc k) (hdf : DfKept) {S T : Nat} {job : Job} {cell : BitVec 64}
     {c w0 : Nat} {eff : Claim → DataMem → DataMem} {Same : DataMem → DataMem → Prop}
@@ -133,12 +103,14 @@ theorem drain_run (hp : Placed libc k) (hdf : DfKept) {S T : Nat} {job : Job} {c
     · let cl : Claim := ⟨c, job.tasks, w0⟩
       have hr : rspOf st.data = rspOf m := h3
       have hsr : ∀ q, scratchRet st.data S q → scratchRet m (S + drainFrame) q := fun q hq =>
-        scratch_mono hstk (Nat.le_add_right _ _) (by unfold scratchRet at hq ⊢; rwa [hr] at hq)
+        ProverX64V3Clmul.Runtime.scratchRet_mono hstk (Nat.le_add_right _ _)
+          (by unfold scratchRet at hq ⊢; rwa [hr] at hq)
       have hcp : ClaimPre S job cell Inv J Ready cl st.data := by
         refine ⟨h6, h7, h8, ?_, by rw [hr]; exact halign, fun q hq => hJ q (hsr q hq),
           by rw [h2]; exact hcell, by rw [h2]; exact hinv,
           by rw [h2]; exact hready cl ⟨h5, Nat.le_refl _, hw0⟩ (Nat.le_refl _), hd.trans hdf0⟩
-        · obtain ⟨a1, a2, a3⟩ := StackOk.down (S := S) hstk (Nat.le_add_right _ _)
+        · obtain ⟨a1, a2, a3⟩ :=
+            ProverX64V3Clmul.Runtime.StackOk.mono (S' := S) hstk (Nat.le_add_right _ _)
           exact ⟨by rw [hr]; exact a1, by rw [hr]; exact a2, by rw [hr, h2]; exact a3⟩
       refine Eventually.mono (SpecOrStop.apply (hJob cl ⟨h5, Nat.le_refl _, hw0⟩ σ lines) h1
           ⟨hcp, ⟨by rw [h2]; exact hheap.1, fun b hb q hq hs => hheap.2 b (by rwa [h2] at hb) q hq
@@ -148,7 +120,7 @@ theorem drain_run (hp : Placed libc k) (hdf : DfKept) {S T : Nat} {job : Job} {c
           ⟨?_, by rw [g2, hr],
           ⟨[cl], ?_, d, σ', lines', ?_, fun q hq => hd2 q fun hs => by
             rcases hs with hs | hs
-            · exact hq (.inl (scratch_mono' hstk (Nat.le_add_right _ _)
+            · exact hq (.inl (ProverX64V3Clmul.Runtime.scratch_mono hstk (Nat.le_add_right _ _)
                 (by unfold scratch at hs ⊢; rwa [hr] at hs)))
             · exact hq (.inr (.inr (by rwa [h2] at hs))),
           by unfold RtStep at gr ⊢; rwa [h2] at gr, gh⟩, h4.trans g4, g5⟩

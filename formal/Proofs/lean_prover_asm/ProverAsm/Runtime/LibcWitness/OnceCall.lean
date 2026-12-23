@@ -37,8 +37,8 @@ theorem RtPre.down_same [Kraken.Labels] {rt : Runtime} {S S' : Nat} {σ : RtStat
     (hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ W (gotAddr l + BitVec.ofNat 64 i)) : RtPre rt S σ m' := by
   obtain ⟨hs, hinv, hla, hsc, hg, hgo⟩ := h
   have hsr : ∀ p, scratchRet m' S p → scratchRet m S' p := fun p hp =>
-    scratch_mono hs hle (by unfold scratchRet at hp ⊢; rwa [hr] at hp)
-  obtain ⟨a1, a2, a3⟩ := StackOk.down hs hle
+    ProverX64V3Clmul.Runtime.scratchRet_mono hs hle (by unfold scratchRet at hp ⊢; rwa [hr] at hp)
+  obtain ⟨a1, a2, a3⟩ := ProverX64V3Clmul.Runtime.StackOk.mono hs hle
   exact ⟨⟨by rw [hr]; exact a1, by rw [hr]; exact a2, fun i hi => by rw [hr]; exact hk _ (a3 i hi)⟩,
     rt.inv_frame σ _ _ hinv fun p hp => hw p fun hW => hown p hW hp, LiveApart.kept hla hk,
     fun p hp => hsc p (hsr p hp), GotSlots.frame hg fun l hl i hi => hw _ (hgot l hl i hi),
