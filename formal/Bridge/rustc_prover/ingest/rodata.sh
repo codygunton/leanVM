@@ -4,11 +4,12 @@
 # `rodata-contracts.json` marks `clean` has a label its closure reads missing from its lists or an alignment mismatch.
 # The tables' alignments and bytes are the Lean values `dump-tables` prints (`Proofs/lean_prover_asm/cli/DumpTables.lean`,
 # `lake build dump-tables` in the package first, or `DUMP_TABLES=path`); `--check` also fails when a table's bytes or size
-# differ from the assembly's data under its label, and when a label of a Lean list has no contract entry; it needs the
-# executable. The jump tables the proofs state are `cli/DumpJumpTables.lean`'s (`lake env lean --run`, in the package,
-# after building its `roots`), joined to the dump: `--check` fails when one differs from the assembly's entries in order.
-# The lists the proofs state outside the statement (`runRoData`, `placeValueTables`) are `cli/DumpProofTables.lean`'s,
-# joined the same way. A failing program fails the script (`set -e`).
+# differ from the assembly's data under its label, when a label of a Lean list has no contract entry, and when
+# `constants-lean.py`'s Lean file is stale; it needs the executable. The jump tables the proofs state are
+# `cli/DumpJumpTables.lean`'s (`lake env lean --run`, in the package, after building its `roots`), joined to the dump:
+# `--check` fails when one differs from the assembly's entries in order. The lists the proofs state outside the
+# statement (`runRoData`, `placeValueTables`) are `cli/DumpProofTables.lean`'s, joined the same way. A failing program
+# fails the script (`set -e`).
 # Usage, from anywhere: ingest/rodata.sh [--check]
 set -euo pipefail
 
@@ -34,3 +35,4 @@ elif [[ -n ${1:-} ]]; then
   exit 1
 fi
 python3 -B "$here/rodata-closure.py" "$asm" --check "$here/rodata-contracts.json" "${tables[@]}" ${1:+--fail-on-missing}
+[[ -z ${1:-} ]] || python3 -B "$here/constants-lean.py" --check
