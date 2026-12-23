@@ -162,7 +162,8 @@ def ProgSitesAt (d : DataMem) (ma : BitVec 64) (R : BitVec 64 → Prop) : Prop :
 and the word's 24 bytes at RCX (`OutOk`'s conditions: data memory apart from the stack, none the
 runtime's or a GOT slot), each apart from the `Mem`'s regions and from `TABLE` and its blocks (`Mem::spread`
 reads the word again after `Mem::grow`, which may write `TABLE`'s memory), the result apart from the
-word and from the links' static empty group;
+word and from the links' static empty group, from the read-only constants and from the vtable's
+word (`Mem::spread` may write the result, and its callees read those after);
 the word `v`; the program's sites (`ProgSitesAt`), whose reads `R` are mapped, none of the
 runtime's, apart from the `Mem`'s regions, the result and the stack, and off `TABLE`'s memory
 (`Mem::spread` calls `Mem::conflict` after `Mem::grow`, which may write it). -/
@@ -172,7 +173,8 @@ def ErrArgs [Kraken.Labels] (σ : RtState) (S : Nat) (ma : BitVec 64) (hm : MemH
     (∀ r ∈ memRegions ma hm x, Apart (reg m .rdi) errBytes r.1 r.2 ∧ Apart (reg m .rcx) 24 r.1 r.2) ∧
     OffTable tb [(reg m .rdi, errBytes)] ∧ OffTable tb [(reg m .rcx, 24)] ∧
     (hm.t.mask = 0 → Apart hm.ctrl 16 (reg m .rdi) errBytes) ∧
-    Apart (reg m .rdi) errBytes (reg m .rcx) 24 ∧ WordE m.dmem (reg m .rcx) v ∧
+    Apart (reg m .rdi) errBytes (reg m .rcx) 24 ∧ ConstsOff [(reg m .rdi, errBytes)] ∧
+    Apart (addrOf vtableLabel + 32#64) 8 (reg m .rdi) errBytes ∧ WordE m.dmem (reg m .rcx) v ∧
     ∃ R : BitVec 64 → Prop, ProgSitesAt m.dmem ma R ∧ ∀ q, R q → ¬ σ.own q ∧ (m.dmem.get? q).isSome ∧
       ¬ InRegions (memRegions ma hm x) q ∧ ¬ InRange (reg m .rdi) errBytes q ∧
       ¬ InRange (rspOf m - BitVec.ofNat 64 S) (S + 8) q ∧ ¬ TableMem tb q
@@ -194,7 +196,9 @@ def MemSpreadSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 
 /-- **`Mem::conflict(out, self, c, &v)`** (RDI, RSI, EDX, RCX; `execute.rs:643`), the cell `c`
 below `used`: the `ExecError` of `Fault::Conflict` (tag `0`) at the `Mem`'s pc (`764`), its site's
-block `eb` new, none of the `Mem`'s blocks; the `Mem` unchanged. -/
+block `eb` new, none of the `Mem`'s blocks; the `Mem` unchanged; `TABLE`'s `Once` word (at
+`onceOff`) unchanged, so that a table not built stays not built and the error's block is none of
+its blocks (`MemCallPost` alone would let the call build it). -/
 def MemConflictSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ hm (x : Mem GPow) tb (v : E), SpecOrStop (Kraken.label! memConflictLabel)
     (fun m ↦ MemCallPre rt S σ (reg m .rsi) hm x tb m ∧ ErrArgs σ S (reg m .rsi) hm x tb v m ∧
@@ -203,7 +207,9 @@ def MemConflictSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
       ∃ eb, MemCallPost rt S σ (reg m .rsi) hm x tb x (InRange out errBytes) eb
         (fun hm' m' ↦ ∃ f pc, NewErrAt m'.dmem out f pc eb ∧
           WordAt m.dmem (reg m .rsi + 764#64) 4 pc ∧ (∀ i < 4, f i = some 0) ∧
-          ∀ b ∈ eb, b ∉ hm'.blocks x) m m')
+          (∀ b ∈ eb, b ∉ hm'.blocks x) ∧
+          ∀ w, WordAt m.dmem (addrOf tableLabel + BitVec.ofNat 64 onceOff) 4 w →
+            WordAt m'.dmem (addrOf tableLabel + BitVec.ofNat 64 onceOff) 4 w) m m')
 
 /-! ## `Mem::link` -/
 

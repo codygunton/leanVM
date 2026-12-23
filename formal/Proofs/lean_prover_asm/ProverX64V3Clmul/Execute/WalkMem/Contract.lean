@@ -381,6 +381,10 @@ structure WalkMemPre [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : RtSt
     (∀ r ∈ roData, ¬ InRange r.1 r.2 p) ∧ (∀ l ∈ lookupLabels, ¬ InRange (addrOf l) 16 p) ∧
     ¬ InRange (addrOf Field.Inv.frobLabel) 6144 p ∧ ¬ InRange (addrOf vtableLabel + 32#64) 8 p
   wGot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ WalkW m bl (gotAddr l + BitVec.ofNat 64 i)
+  /-- The strings `ExecError::new` reads (`ErrConstsAt`): off `TABLE`, none of what the walk writes
+  or the shared reads. -/
+  errConsts : ErrConstsAt σ m (S + walkFrame) ∧ OffTable tb errConstRegions ∧
+    ∀ p, InRegions errConstRegions p → ¬ WalkW m bl p ∧ ¬ K.reads p
 
 /-- **`walk::<Mem>`'s postcondition**: the model's `walk` from `x` to `stop` ends in `r`; the runtime
 goes to `σ'`, memory changing only in what the walk writes and `TABLE`'s memory, and it comes to

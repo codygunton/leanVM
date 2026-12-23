@@ -1,26 +1,24 @@
 module
 
-public import ProverX64V3Clmul.Execute.WalkMem.Bridge
-public import ProverX64V3Clmul.Field.Inv.Ops
-public import Elf.X64.Sym.Cfg.Cut2
+public import ProverX64V3Clmul.Execute.WalkMem.E1.Note
 
 /-!
 # `walk::<Mem>`'s `FrameAddress` handler (x86-64): the walks' states
 
-`RHint::FrameAddress { offset }` (`execute.rs:1015`): `m.g_note(at(fp, offset)?)`, with
-`GPow::note` (`hints.rs:171`) inlined. Directives of `ProverX64V3Clmul.Execute.ExecuteMem.code`:
+`RHint::FrameAddress { offset }` (`execute.rs:1015`): `m.g_note(at(fp, offset)?)`, `Machine::g_note`
+and `GPow::note` (`hints.rs:171`) inlined. Directives of `ProverX64V3Clmul.Execute.ExecuteMem.code`:
 
 | directive | what |
 |---|---|
-| `374` (`.LBB484_50`) | the entry: `k = fp + offset` (`48(%rsp)` plus the hint's `u32` at `4`), its check |
-| `379` | `k ≥ MAX_CELLS`: `ExecError::new(144(%rsp), program, pc, &OutOfMemory)`, back at `386` |
+| `374` (`.LBB484_50`) | the entry: `K = fp + offset` (`48(%rsp)` plus the hint's `u32` at `4`) in R15, its check |
+| `379` | `K ≥ MAX_CELLS`: `ExecError::new(144(%rsp), program, pc, &OutOfMemory)`, back at `386` |
 | `386` | the error's `Ok` niche test; `.LBB484_1040` copies the error to the result, then `7658` |
-| `3095` (`.LBB484_520`) | `k`'s stride not covered: `GPow::extend(ma + 48, k)`, back at `3101` |
+| `3095` (`.LBB484_520`) | `K`'s stride not covered: `GPow::extend(704(%rsp), K)`, back at `3101` |
 | `3101` | the cover's bounds check again, then `399` |
-| `399` (`.LBB484_56`) | `g^k = strides[k / 64] · first[k % 64]` (the product inlined), its home slot |
-| `427` | the home slot's tag bit; not set: `1197` (`.LBB484_25`) |
-| `435` (`.LBB484_60`) | the probe loop: an empty slot, `1197`; `g^k`'s slot, `242` |
-| `1197` | `Index::insert(ma + 72, g^k, k)`, back at `1202`, then `242` |
+| `399` (`.LBB484_56`) | `g^K = strides[K / 64] · first[K % 64]` (the product inlined), its home slot |
+| `427` | the home slot's tag bit; clear: `Index::insert`'s block (`1197`) |
+| `435` (`.LBB484_60`) | the probe loop: an empty slot, the insert; `g^K`'s slot, `242` |
+| `1197` (`.LBB484_25`) | `Index::insert(1360(%rsp), g^K, K)`, back at `1202`, then `242` |
 | `242` (`.LBB484_26`) | the hint loop's next hint |
 
 The panics (`panic_bounds_check`, back at `8290`) are stops. Every walk's states are `handlerS`
@@ -29,44 +27,24 @@ The panics (`panic_bounds_check`, back at `8290`) are stops. Every walk's states
 
 namespace ProverX64V3Clmul.Execute.WalkMem.E1.FrameAddress
 
-open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open NativeRustcX64 NativeRustcX64.Sym
 
 @[expose] public section
 
-/-- At the entry: region `5` the hint (R14, read-only), RBP the `Mem`. -/
-def sEnt : SState := handlerS [40] [5] [(.r14, .ptr 5 0), (.rbp, .ptr 2 0)] []
-
-/-- After a call or at a cut where nothing else is needed: the fixed regions alone. -/
+/-- At a call or at a cut where nothing else is needed: the fixed regions alone. -/
 def sNone : SState := handlerS [] [] [] []
 
-/-- The stride's address: the strides' pointer (`56(%rbp)`) plus `8 (k / 64)` (R15). -/
-def strideA : Sym := .bin .add .W64 (.load 2 56 8) (.bin .mul .W64 (.reg .r15) (.lit 8))
+/-- `K % 64`, the first power's index (EDX `K`). -/
+def kLo : Sym := E4.Deref.kLoOf (.un .trunc .W32 (.reg .rdx))
 
-/-- `k % 64`, the first power's index (EDX `k`). -/
-def kLo : Sym := .bin .and .W32 (.un .trunc .W32 (.reg .rdx)) (.lit 63)
+/-- At the product (`399`): RBP the `Mem`, R15 `K / 64`, EDX `K`. -/
+def sProd : SState := E1.sPowG .rbp .r15 kLo
 
-/-- The product's lookup. -/
-def lcpiLabel : Label := ".LCPI484_1"
+/-- At the tag test (`427`): RSI the tags, R15 the home slot, RBP the `Mem`. -/
+def sTagF : SState := E4.Deref.sTag .rsi .r15 [(.rbp, .ptr 2 0)]
 
-/-- At the product (`399`): RBP the `Mem`; region `5` the stride, `6` the lookup `.LCPI484_1`
-(16-aligned, its words `G_SPILL`'s); `k % 64` below `64`. -/
-def s399 : SState :=
-  { handlerS [8, 16] [5, 6] [(.rbp, .ptr 2 0)]
-      [⟨6, 0, 8, .lit ProverX64V3Clmul.Field.Inv.spillLo⟩,
-        ⟨6, 8, 8, .lit ProverX64V3Clmul.Field.Inv.spillHi⟩] [(strideA, 5, 0)] with
-    labels := [(lcpiLabel, 6)], bounds := [(kLo, 64), alignFact 6 16] }
-
-/-- The home slot's tag byte: the tags' pointer (RSI) plus the slot (R15). -/
-def tagA : Sym := .bin .add .W64 (.reg .rsi) (.reg .r15)
-
-/-- At the tag test (`427`): region `5` the tag byte. -/
-def s427 : SState := handlerS [1] [5] [(.rbp, .ptr 2 0)] [] [(tagA, 5, 0)]
-
-/-- The probe's slot: the slots' pointer (RSI) plus `16` times the slot (R15). -/
-def slotA : Sym := .bin .add .W64 (.reg .rsi) (.bin .shl .W64 (.reg .r15) (.lit 4))
-
-/-- At the probe loop's head (`435`): region `5` the slot's 16 bytes. -/
-def s435 : SState := handlerS [16] [5] [] [] [(slotA, 5, 0)]
+/-- At the probe loop's head (`435`): RSI the slots, R15 the slot. -/
+def sLoopF : SState := E4.Deref.sSlot .rsi .r15
 
 end
 

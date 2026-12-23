@@ -78,7 +78,7 @@ theorem wEntry_regs : wEntry.S0.reg .rsp = some (.ptr 0 8) ∧
     wEntry.S0.reg .rdi = some (.load 3 272 4) ∧ wEntry.S0.reg .rdx = some endS ∧
     wEntry.S0.reg .rcx = some (.load 3 264 8) ∧ wEntry.S0.reg .rax = some (.load 5 32 8) ∧
     wEntry.S0.reg .rbp = some (.ptr 2 0) ∧ wEntry.S0.reg .r14 = some (.ptr 3 0) ∧
-    writesWithin wEntry.S0 [(0, 16, 2688), (3, 0, 248)] = true := by heavy_decide
+    writesWithin wEntry.S0 [(0, 16, 2688), (3, 0, 248)] = true := by decide +kernel
 
 /-- **The fixed locals written** (a slot `o` at `o + 8` of region `0`): the objects' and the
 plan's words, the taken parts' headers, the stop's fields, the limit, the saved registers. -/
@@ -106,7 +106,7 @@ theorem wEntry_slots :
     wrote wEntry.S0.mem 0 2640 8 (.reg .rbx) = true ∧ wrote wEntry.S0.mem 0 2648 8 (.reg .r12) = true ∧
     wrote wEntry.S0.mem 0 2656 8 (.reg .r13) = true ∧ wrote wEntry.S0.mem 0 2664 8 (.reg .r14) = true ∧
     wrote wEntry.S0.mem 0 2672 8 (.reg .r15) = true ∧
-    wrote wEntry.S0.mem 0 2680 8 (.reg .rbp) = true := by heavy_decide
+    wrote wEntry.S0.mem 0 2680 8 (.reg .rbp) = true := by decide +kernel
 
 /-- **The run's parts taken**: `fp` and `next_free` to the frame (`92`, `956`), the `RowSet` copied
 to the frame's `1488`; the `Run`'s placeholders: empty streams and counts, an empty `RowSet`, the
@@ -122,7 +122,7 @@ theorem wEntry_taken :
       wrote wEntry.S0.mem 3 (56 + 32 * j) 8 (.lit 8) = true ∧
       wrote wEntry.S0.mem 3 (64 + 32 * j) 8 (.lit 0) = true ∧
       wrote wEntry.S0.mem 3 (72 + 32 * j) 8 (.lit 0) = true) ∧
-    wrote wEntry.S0.mem 3 240 8 (.lit (2 ^ 64 - 1)) = true := by heavy_decide
+    wrote wEntry.S0.mem 3 240 8 (.lit (2 ^ 64 - 1)) = true := by decide +kernel
 
 end
 

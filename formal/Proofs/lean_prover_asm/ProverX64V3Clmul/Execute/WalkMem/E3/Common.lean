@@ -514,7 +514,7 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.errArgs {m0 : MachineData} (h
   rw [hrdi, hrcx]
   refine ⟨h.slotOut hrsp hk0 hoo (by decide), h.slotOut hrsp hk0 hov (by decide),
     fun r hr ↦ ⟨subAp hoo (by decide) (hcross _ hFo _ hr), subAp hov (by decide) (hcross _ hFo _ hr)⟩,
-    fun r hr ↦ ?_, fun r hr ↦ ?_, fun hm0 ↦ ?_, ?_, hv, c.K.reads, ⟨c.ph.program, H1.prog, fun d' hag ↦
+    fun r hr ↦ ?_, fun r hr ↦ ?_, fun hm0 ↦ ?_, ?_, ?_, ?_, hv, c.K.reads, ⟨c.ph.program, H1.prog, fun d' hag ↦
       c.K.shared_sites _ _ _ _ _ (c.K.shared_frame _ d' _ _ _ _ H1.shared hag)⟩, fun q hq ↦ ?_⟩
   · simp only [List.mem_singleton] at hr
     subst hr
@@ -530,6 +530,14 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.errArgs {m0 : MachineData} (h
     obtain ⟨-, -, -, -, hapE⟩ := H1.empty.1 s.hm.ctrl H1.mem.mem.links.hdr.ptr hmask
     exact (subAp hoo (by decide) (hapE _ hFr).symm).symm
   · unfold Apart; rw [hto, htv]; omega
+  · -- The constants and the vtable's word are apart from the frame, so from its slot.
+    intro r hr
+    simp only [List.mem_singleton] at hr
+    subst hr
+    obtain ⟨hL, hFrob⟩ := H.consts _ hFr
+    exact ⟨fun l hl ↦ (subAp hoo (by decide) (hL l hl).symm).symm,
+      (subAp hoo (by decide) hFrob.symm).symm⟩
+  · exact (subAp hoo (by decide) (H.vtable _ hFr).symm).symm
   · obtain ⟨ho, hmap, hT, hst⟩ := H.readsOk q hq
     refine ⟨ho, by
       have := hk0 q hmap; exact this, fun hin ↦ H.reads q ?_ hq, fun hin ↦ H.reads q
