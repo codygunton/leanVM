@@ -166,6 +166,10 @@ mode's exponent, a `u32`), and its fields come from `LoopKit.opAt_deref`. Its mo
 (`Loop/WitnessLift.lean`, `HintPre.toWitness`): the streams in the taken streams' `Vec`, each
 stream's 40 bytes in its block (`streamBlock_ok`), the reads the kit's. `WitnessHeap`'s pointer
 cell past `MAX_CELLS` exits at `.LBB520_1602` (10079, `exit_10079`, RAX and EDX).
+`WindowsExp` (`WindowsExp/Lift.lean`) lifts through `hint_post_hspec`, its fields from
+`LoopKit.hintAt_windowsExp`; its `width ≤ 64` and `WinBound` (`start + width · count < 193`,
+which makes its `assert!` at 10592 and the shift's at 10600 dead) are the plan's `hintWF`
+(`HintPre.wf`). `LoopKit.hintAt_digitDecomposeExp` is there for `DigitDecomposeExp`'s.
 
 ## Internal panics
 

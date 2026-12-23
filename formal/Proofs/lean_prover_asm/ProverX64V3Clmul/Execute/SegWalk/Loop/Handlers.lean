@@ -18,6 +18,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.Jump.Lift
 public import ProverX64V3Clmul.Execute.SegWalk.Deref.Lift
 public import ProverX64V3Clmul.Execute.SegWalk.FieldLimbs.Lift
 public import ProverX64V3Clmul.Execute.SegWalk.WitnessHeap.Lift
+public import ProverX64V3Clmul.Execute.SegWalk.WindowsExp.Lift
 public import ProverX64V3Clmul.Execute.SegWalk.Streams
 public import ProverX64V3Clmul.Execute.Pop
 public import ProverX64V3Clmul.Execute.SegWalk.HeapBase.Spec
@@ -170,7 +171,6 @@ end SegWalkCallees
 (`hintTag`, `opTag`). -/
 structure OpenHandlers (K : WalkKit GPow) (LK : LoopKit) (rt : Runtime) (S : Nat) : Prop where
   digitDecomposeExp : HintOk K LK rt S 11
-  windowsExp : HintOk K LK rt S 12
   keccak : OpOk K LK rt S 5
 
 /-- **Every handler's obligation**, from the callees' contracts, the program's length law
@@ -205,6 +205,8 @@ theorem handlersOk {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : Nat}
     C.pop C.popStack C.popFail
   have hWH : HintOk K LK rt S 7 := WitnessHeap.hintOk C.execErrorNew C.heapBaseOk C.over C.event
     C.spread C.pop C.popStack C.popFail
+  have hWE : HintOk K LK rt S 12 := WindowsExp.hintOk C.execErrorNew C.over C.event C.spread
+    C.heapBaseOk
   rintro (⟨t, ht⟩ | ⟨t, ht⟩)
   · show HintOk K LK rt S t
     match t, ht with
@@ -212,7 +214,7 @@ theorem handlersOk {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : Nat}
     | 3, _ => exact hAD | 4, _ => exact hAA | 5, _ => exact hCA
     | 6, _ => exact hWS | 7, _ => exact hWH | 8, _ => exact hLC
     | 9, _ => exact hBD | 10, _ => exact hBE
-    | 11, _ => exact U.digitDecomposeExp | 12, _ => exact U.windowsExp
+    | 11, _ => exact U.digitDecomposeExp | 12, _ => exact hWE
     | 13, _ => exact hFL | 14, _ => exact hIv | 15, _ => exact Print.hintOk_print
     | _ + 16, h => exact absurd h (by omega)
   · show OpOk K LK rt S t

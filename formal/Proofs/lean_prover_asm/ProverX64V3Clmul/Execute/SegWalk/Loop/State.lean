@@ -91,6 +91,17 @@ structure LoopKit where
   hintAt_bitDecomposeExp : ∀ d q value bits nbits,
     HintAt d q (.bitDecomposeExp value bits nbits) →
     WalkMem.bitDecomposeExpFields d q value bits nbits
+  /-- `DigitDecomposeExp`'s fields: `value`, `nbits`, `ndigits`, `digit_bits`, `start` the `u32`s
+  at `4` to `20`, the destination at `24`, `start_cell` at `32`
+  (`WalkMem.digitDecomposeExpFields`). -/
+  hintAt_digitDecomposeExp : ∀ d q value dst nbits ndigits digitBits start startCell,
+    HintAt d q (.digitDecomposeExp value dst nbits ndigits digitBits start startCell) →
+    WalkMem.digitDecomposeExpFields d q value dst nbits ndigits digitBits start startCell
+  /-- `WindowsExp`'s fields: `value`, `at`, `start`, `width`, `count` the `u32`s at `4` to `20`,
+  the destination at `24` (`WalkMem.windowsExpFields`). -/
+  hintAt_windowsExp : ∀ d q value dest pos start width count,
+    HintAt d q (.windowsExp value dest pos start width count) →
+    WalkMem.windowsExpFields d q value dest pos start width count
   /-- `Inverse`'s fields: `value` the `u32` at `4`, `dst` the `u32` at `8`. -/
   hintAt_inverse : ∀ d q value dst, HintAt d q (.inverse value dst) →
     WordAt d (q + 4#64) 4 value ∧ WordAt d (q + 8#64) 4 dst
