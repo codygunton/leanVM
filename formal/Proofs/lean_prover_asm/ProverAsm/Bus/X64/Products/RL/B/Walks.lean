@@ -54,6 +54,12 @@ theorem e6416 : ∀ k < 3, walkOk k (cutAt k 6416) (tgts k) (run code jumpTarget
   | 2, _ => e6416_2
   | _ + 3, h => absurd h (by omega)
 
+theorem e6427 : ∀ k < 3, walkOk k (cutAt k 6427) (tgts k) (run code jumpTargets (stops k) (cutAt k 6427).i (cutAt k 6427).S) = true
+  | 0, _ => e6427_0
+  | 1, _ => e6427_1
+  | 2, _ => e6427_2
+  | _ + 3, h => absurd h (by omega)
+
 theorem e6431 : ∀ k < 3, walkOk k (cutAt k 6431) (tgts k) (run code jumpTargets (stops k) (cutAt k 6431).i (cutAt k 6431).S) = true
   | 0, _ => e6431_0
   | 1, _ => e6431_1
@@ -76,6 +82,12 @@ theorem e6441 : ∀ k < 3, walkOk k (cutAt k 6441) (tgts k) (run code jumpTarget
   | 0, _ => e6441_0
   | 1, _ => e6441_1
   | 2, _ => e6441_2
+  | _ + 3, h => absurd h (by omega)
+
+theorem e6453 : ∀ k < 3, walkOk k (cutAt k 6453) (tgts k) (run code jumpTargets (stops k) (cutAt k 6453).i (cutAt k 6453).S) = true
+  | 0, _ => e6453_0
+  | 1, _ => e6453_1
+  | 2, _ => e6453_2
   | _ + 3, h => absurd h (by omega)
 
 theorem e6475 : ∀ k < 3, walkOk k (cutAt k 6475) (tgts k) (run code jumpTargets (stops k) (cutAt k 6475).i (cutAt k 6475).S) = true
@@ -120,6 +132,12 @@ theorem e6507 : ∀ k < 3, walkOk k (cutAt k 6507) (tgts k) (run code jumpTarget
   | 2, _ => e6507_2
   | _ + 3, h => absurd h (by omega)
 
+theorem e6518 : ∀ k < 3, walkOk k (cutAt k 6518) (tgts k) (run code jumpTargets (stops k) (cutAt k 6518).i (cutAt k 6518).S) = true
+  | 0, _ => e6518_0
+  | 1, _ => e6518_1
+  | 2, _ => e6518_2
+  | _ + 3, h => absurd h (by omega)
+
 theorem e6522 : ∀ k < 3, walkOk k (cutAt k 6522) (tgts k) (run code jumpTargets (stops k) (cutAt k 6522).i (cutAt k 6522).S) = true
   | 0, _ => e6522_0
   | 1, _ => e6522_1
@@ -142,6 +160,12 @@ theorem e6532 : ∀ k < 3, walkOk k (cutAt k 6532) (tgts k) (run code jumpTarget
   | 0, _ => e6532_0
   | 1, _ => e6532_1
   | 2, _ => e6532_2
+  | _ + 3, h => absurd h (by omega)
+
+theorem e6544 : ∀ k < 3, walkOk k (cutAt k 6544) (tgts k) (run code jumpTargets (stops k) (cutAt k 6544).i (cutAt k 6544).S) = true
+  | 0, _ => e6544_0
+  | 1, _ => e6544_1
+  | 2, _ => e6544_2
   | _ + 3, h => absurd h (by omega)
 
 theorem e6566 : ∀ k < 3, walkOk k (cutAt k 6566) (tgts k) (run code jumpTargets (stops k) (cutAt k 6566).i (cutAt k 6566).S) = true
@@ -436,6 +460,42 @@ theorem p6476 : ∀ k < 3, plainOk k (cutAt k 6476) (tgts k) [6480] (run code ju
   | 0, _ => p6476_0
   | 1, _ => p6476_1
   | 2, _ => p6476_2
+  | _ + 3, h => absurd h (by omega)
+
+theorem p6427 : ∀ k < 3, plainOk k (cutAt k 6427) (tgts k) [6431] (run code jumpTargets (stops k) (cutAt k 6427).i (cutAt k 6427).S) = true
+  | 0, _ => p6427_0
+  | 1, _ => p6427_1
+  | 2, _ => p6427_2
+  | _ + 3, h => absurd h (by omega)
+
+theorem p6453 : ∀ k < 3, plainOk k (cutAt k 6453) (tgts k) [6475, 6476] (run code jumpTargets (stops k) (cutAt k 6453).i (cutAt k 6453).S) = true
+  | 0, _ => p6453_0
+  | 1, _ => p6453_1
+  | 2, _ => p6453_2
+  | _ + 3, h => absurd h (by omega)
+
+theorem p6475 : ∀ k < 3, plainOk k (cutAt k 6475) (tgts k) [6480] (run code jumpTargets (stops k) (cutAt k 6475).i (cutAt k 6475).S) = true
+  | 0, _ => p6475_0
+  | 1, _ => p6475_1
+  | 2, _ => p6475_2
+  | _ + 3, h => absurd h (by omega)
+
+theorem p6518 : ∀ k < 3, plainOk k (cutAt k 6518) (tgts k) [6522] (run code jumpTargets (stops k) (cutAt k 6518).i (cutAt k 6518).S) = true
+  | 0, _ => p6518_0
+  | 1, _ => p6518_1
+  | 2, _ => p6518_2
+  | _ + 3, h => absurd h (by omega)
+
+theorem p6544 : ∀ k < 3, plainOk k (cutAt k 6544) (tgts k) [6566, 6567] (run code jumpTargets (stops k) (cutAt k 6544).i (cutAt k 6544).S) = true
+  | 0, _ => p6544_0
+  | 1, _ => p6544_1
+  | 2, _ => p6544_2
+  | _ + 3, h => absurd h (by omega)
+
+theorem p6566 : ∀ k < 3, plainOk k (cutAt k 6566) (tgts k) [6571] (run code jumpTargets (stops k) (cutAt k 6566).i (cutAt k 6566).S) = true
+  | 0, _ => p6566_0
+  | 1, _ => p6566_1
+  | 2, _ => p6566_2
   | _ + 3, h => absurd h (by omega)
 
 theorem p6567 : ∀ k < 3, plainOk k (cutAt k 6567) (tgts k) [6571] (run code jumpTargets (stops k) (cutAt k 6567).i (cutAt k 6567).S) = true

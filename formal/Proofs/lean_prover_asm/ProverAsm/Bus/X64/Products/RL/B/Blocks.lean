@@ -185,15 +185,15 @@ def bsS (k i : Nat) : List SBlk :=
   let L := LS
   if i == 6371 || i == 7062 || i == 8474 then L
   else if i == 6394 then VVg :: L
-  else if i == 6399 || i == 6413 || i == 6416 || i == 6476 then VV :: L
+  else if i == 6399 || i == 6413 || i == 6416 || i == 6427 || i == 6476 then VV :: L
   else if i == 6431 then MMg :: VV :: L
   else if i == 6433 then MM :: VV :: L
-  else if i == 6438 || i == 6441 || i == 6486 then WW :: VV :: L
+  else if i == 6438 || i == 6441 || i == 6453 || i == 6486 then WW :: VV :: L
   else if i == 6475 || i == 6480 then WWg :: VV :: L
-  else if i == 6498 || i == 6504 || i == 6507 || i == 6567 then R1 :: VV :: L
+  else if i == 6498 || i == 6504 || i == 6507 || i == 6518 || i == 6567 then R1 :: VV :: L
   else if i == 6522 then MMg :: R1 :: VV :: L
   else if i == 6524 then MM :: R1 :: VV :: L
-  else if i == 6529 || i == 6532 || i == 6577 then WW :: R1 :: VV :: L
+  else if i == 6529 || i == 6532 || i == 6544 || i == 6577 then WW :: R1 :: VV :: L
   else if i == 6566 || i == 6571 then WWg :: R1 :: VV :: L
   else if i == 6589 || i == 6662 || i == 6686 || i == 6692 || i == 7107 || i == 6632 || i == 7025 then R2 :: R1 :: VV :: L
   else if i == 6658 then ZTg :: R2 :: R1 :: VV :: L
@@ -465,16 +465,15 @@ theorem callBlk_keep {A : Cut2} {e : Env} (hb : BasesOf A e) {cs : List (SBool �
   rw [blks_subL hb hc σ, ← blks_relax hb hc] at *
   exact Owns.subperm ho (subperm_flatMap (subOk_subperm h.2) _)
 
-/-- **A call that frees the block RDI points to** (`n` bytes): of `A`'s blocks, and `B`'s `Vec`s
-`rest` after it held given `A`'s blocks but it. -/
+/-- **A call that frees the block RDI points to** (`A`'s `Vec` `x`, found by its pointer, of
+`x.sz · cap` bytes): of `A`'s blocks, and `B`'s `Vec`s `rest` after it part of `A`'s blocks but it. -/
 theorem callBlk_free {A : Cut2} {e : Env} (hb : BasesOf A e) {cs : List (SBool × Bool)} (hc : CondsOk e cs)
     {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)} {S : SState}
     {d1 : MachineData} (hm : Match e S d1)
     {bsA rest : List SBlk} (h : callBlk A σ (exOf res resM) cs S true bsA rest = true) :
-    ∃ n, (reg d1 .rdi, n) ∈ blks e.vars bsA ∧ ∀ (d2 : MachineData)
-      {bk : BitVec 64 × Nat → Prop} {T : Nat} {sc : Scratches} {σr : RtState} {d : DataMem},
-      Owns bk T sc ((blks e.vars bsA).erase (reg d1 .rdi, n)) σr d →
-      Owns bk T sc (blks (gC σ res resM e d2) rest) σr d := by
+    ∃ s x, S.reg .rdi = some s ∧ (bsA.map (relax A cs ∘ symB)).find? (·.ptr == normA A s) = some x ∧
+      (reg d1 .rdi, x.sz * (x.cap.eval e).toNat) ∈ blks e.vars bsA ∧ ∀ d2 : MachineData,
+      (blks (gC σ res resM e d2) rest).Subperm ((blks e.vars bsA).erase (reg d1 .rdi, x.sz * (x.cap.eval e).toNat)) := by
   have hr := callBlk_rest h e
   simp only [callBlk, Bool.and_eq_true, ↓reduceIte] at h
   obtain ⟨-, h⟩ := h
@@ -507,9 +506,9 @@ theorem callBlk_free {A : Cut2} {e : Env} (hb : BasesOf A e) {cs : List (SBool �
               rw [List.flatMap_cons, hsx]; rfl
             rw [← blks_relax hb hc, e1]
             exact (List.perm_cons_erase hxm).flatMap_right _
-          refine ⟨_, hp.mem_iff.mpr (List.mem_cons_self ..), fun d2 bk T sc σr d ho => ?_⟩
+          refine ⟨s, x, hs, hx, hp.mem_iff.mpr (List.mem_cons_self ..), fun d2 => ?_⟩
           rw [hr, blks_subL hb hc σ]
-          refine Owns.subperm ho (List.Subperm.trans (subperm_flatMap (subOk_subperm h) _) ?_)
+          refine List.Subperm.trans (subperm_flatMap (subOk_subperm h) _) ?_
           have := hp.erase (reg d1 .rdi, x.sz * (x.cap.eval e).toNat)
           rw [List.erase_cons_head] at this
           exact this.symm.subperm

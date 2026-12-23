@@ -83,9 +83,10 @@ def wN (k : Nat) : List Write :=
 def wV1 : List Write := [⟨8, 2128, 8, v 1126⟩, ⟨8, 2136, 8, v 1127⟩, ⟨8, 2144, 8, v 1128⟩]
 
 /-- One inlined `coarsen` by two: the first loop's head `h1` (`bl`, `rn`, `en` the bytes left, the
-run, the end) and body; after `malloc(64)` (`pm`: RAX the block, `lo`, `hi` the kept run, `nx` the
-next); the block (`pm + 2`); the second loop's head `h2` (R15 the run, RAX the `Vec`'s pointer,
-`len` its length, RSI its capacity, RDX the end) and body; the growth by `__rust_alloc` (`ga0`, RCX
+run, the end) and body; the kept run before `malloc(64)` (`mc`: `lo`, `hi` the run, `nx` the next,
+`en` the end), after it (`pm`: RAX the block); the block (`pm + 2`); the second loop's head `h2`
+(R15 the run, RAX the `Vec`'s pointer, `len` its length, RSI its capacity, RDX the end) and body;
+the run to push into a full `Vec` (`pu`); the growth by `__rust_alloc` (`ga0`, RCX
 the new size) and after it or `__rust_realloc` (`gb`, `ga`: RAX the new pointer, R15 the new
 capacity; RDI, which the call clobbers, saved at 96); the push (`st`: `plo`, `phi` the run, `pnx`
 the next); the join (`jn`: RAX, RSI, `len`). -/
@@ -98,6 +99,8 @@ structure Co where
   gb : Nat
   st : Nat
   jn : Nat
+  mc : Nat
+  pu : Nat
   bl : Reg64
   rn : Reg64
   en : Reg64
@@ -122,6 +125,10 @@ def Co.b1C (c : Co) : Cut2 :=
   cutL (c.h1 + 3) [(c.bl, v 1112), (c.rn, .ptr (own 1) 0), (c.en, v 1114)] c.words [(1113, 16)]
     (ro := [own 1])
 
+/-- The kept run, before `malloc(64)`: the walks from here on hold no run of the runs' block. -/
+def Co.mcC (c : Co) : Cut2 :=
+  cutL c.mc [(c.lo, v 1116), (c.hi, v 1117), (c.nx, v 1118), (c.en, v 1114)] c.words
+
 def Co.pmC (c : Co) : Cut2 :=
   cutL c.pm [(.rax, v 1115), (c.lo, v 1116), (c.hi, v 1117), (c.nx, v 1118)] (c.words ++ w128)
 
@@ -136,6 +143,9 @@ def Co.b2C (c : Co) : Cut2 :=
 
 /-- The run to push and the next, and the length. -/
 def Co.pR (c : Co) : List (Reg64 × Sym) := [(c.plo, v 1116), (c.phi, v 1117), (c.pnx, v 1118), (c.len, v 1121)]
+
+/-- The run to push into a full `Vec` (its length its capacity), before the growth. -/
+def Co.puC (c : Co) : Cut2 := cutL c.pu (c.vec ++ c.pR) (c.words ++ w128)
 
 /-- The new size. -/
 def nsz : Sym := .bin .shl .W64 (v 1124) (.lit 4)
@@ -156,15 +166,17 @@ def Co.jnC (c : Co) (cap ptr ln : Nat) : Cut2 := cutL c.jn [(.rax, v ptr), (.rsi
 
 /-- The first `coarsen` (`.LBB384_736` to `.LBB384_751`), over the state's runs. -/
 def co1 (k : Nat) : Co :=
-  ⟨6413, 6431, 6438, 6475, 6476, 6480, 6486, 6498, .rax, .rcx, .rdx, .rbx, .r14, .r15, .r12, .rbx, .rdi, .r14, wN k⟩
+  ⟨6413, 6431, 6438, 6475, 6476, 6480, 6486, 6498, 6427, 6453, .rax, .rcx, .rdx, .rbx, .r14, .r15, .r12, .rbx,
+    .rdi, .r14, wN k⟩
 
 /-- The second (`.LBB384_752` to `.LBB384_767`), over the first's runs. -/
 def co2 (k : Nat) : Co :=
-  ⟨6504, 6522, 6529, 6566, 6567, 6571, 6577, 6589, .r14, .rax, .rcx, .rbx, .r12, .r15, .r14, .rbx, .r12, .rdi, wN k ++ wV1⟩
+  ⟨6504, 6522, 6529, 6566, 6567, 6571, 6577, 6589, 6518, 6544, .r14, .rax, .rcx, .rbx, .r12, .r15, .r14, .rbx,
+    .r12, .rdi, wN k ++ wV1⟩
 
 def Co.cuts (c : Co) (cap ptr ln : Nat) : List Cut2 :=
-  [c.h1C, c.b1C, c.pmC, c.bkC, c.h2C, c.b2C, c.grC c.ga, c.grC c.ga0 (.rcx, nsz), c.grC c.gb, c.stC,
-    c.jnC cap ptr ln]
+  [c.h1C, c.b1C, c.mcC, c.pmC, c.bkC, c.h2C, c.b2C, c.puC, c.grC c.ga, c.grC c.ga0 (.rcx, nsz), c.grC c.gb,
+    c.stC, c.jnC cap ptr ln]
 
 /-! ### The job and `map_reduce` -/
 
@@ -340,7 +352,7 @@ def mf (k : Nat) : Cut2 := cutL 7062 [(.r14, sl (k + 1)), (.r15, .lit k)] (wE (w
 
 /-- The return directive of the call a cut's walk makes (`Cut.ret`; one per walk). -/
 def rets : List (Nat × Nat) :=
-  [(6371, 6394), (6416, 6431), (6441, 6475), (6476, 6480), (6507, 6522), (6532, 6566), (6567, 6571),
+  [(6371, 6394), (6427, 6431), (6453, 6475), (6476, 6480), (6518, 6522), (6544, 6566), (6567, 6571),
     (6589, 7107), (6662, 7035), (6686, 6692), (6692, 7035), (6632, 6658), (6765, 7111), (6781, 7115),
     (6895, 6901), (6794, 7120), (6798, 7127), (6802, 6830), (7120, 7127), (7127, 6830), (7084, 7103),
     (6826, 6830), (6848, 7137), (6855, 7145), (6859, 7179), (7137, 7145), (7145, 7179), (6874, 7159),

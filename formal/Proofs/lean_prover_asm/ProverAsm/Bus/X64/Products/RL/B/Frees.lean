@@ -61,6 +61,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
 `B`): a free's or an allocation's. -/
 theorem b_plainStep (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
     (hS : 3200 ≤ S) {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hfree : FreeSpec rt Sr) (hal : RustAllocSpec rt Sr)
+    (hmal : MallocSpec rt Sr) (hral : RustReallocSpec rt Sr)
     {t i o : Nat} {B : Cut2}
     (hw : walkOk t (cutAt t i) (tgts t) (run code jumpTargets (stops t) (cutAt t i).i (cutAt t i).S) = true)
     (hpl : plainOk t (cutAt t i) (tgts t) [o] (run code jumpTargets (stops t) (cutAt t i).i (cutAt t i).S) = true)
@@ -73,23 +74,31 @@ theorem b_plainStep (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp 
   | none => rw [hr] at hpl; cases hpl
   | some lv =>
     rw [hr] at hw hpl
-    refine (b_plainWalk hp hpre hS hSr hfree hal hA hr hw hpl).mono fun s h => h.imp_left ?_
+    refine (b_plainWalk hp hpre hS hSr hfree hal hmal hral hA hr hw hpl).mono fun s h => h.imp_left ?_
     rintro ⟨n, hn, B', hB', h⟩
     rw [List.mem_singleton.mp hn, hB] at hB'
     cases hB'
     rw [hi] at h
     exact h
 
+/-- `PR` with weaker facts of the part's. -/
+theorem _root_.ProverAsm.Bus.X64.Products.RL.PR.imp {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+    {d : MachineData} (h : PR rt σ0 m0 T pool wp cell dtpoff sc a X g d) (hX : ∀ σ, X σ g d → X' σ g d) :
+    PR rt σ0 m0 T pool wp cell dtpoff sc a X' g d :=
+  let ⟨σ, hrt, hl, hp, hx⟩ := h.rt
+  h.at h.base (fun _ _ => rfl) hrt hl hp (hX σ hx)
+
 /-- **The frees after tree `t`'s message**: from after the slots' `free` (7025) to `next t`, the
 old values and runs freed, part b's facts carried. -/
 theorem b_frees (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
     (hS : 3200 ≤ S) {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hfree : FreeSpec rt Sr) (hal : RustAllocSpec rt Sr)
+    (hmal : MallocSpec rt Sr) (hral : RustReallocSpec rt Sr)
     {t : Nat} (ht : t < 3)
     {st : MachineState} (hA : BAt t k rt S σ0 T pool wp cell dtpoff sc a m0 (cutAt t 7025) st) :
     Eventually (step1 Host.exe)
       (fun s => BAt (tB t (next t).i) k rt S σ0 T pool wp cell dtpoff sc a m0 (next t) s ∨ AtStop s) st := by
   have step := fun {i o : Nat} {B : Cut2} hw hpl hB {st : MachineState} hA =>
-    b_plainStep (t := t) (i := i) (o := o) (B := B) hp hpre hS hSr hfree hal hw hpl hB (st := st) hA
+    b_plainStep (t := t) (i := i) (o := o) (B := B) hp hpre hS hSr hfree hal hmal hral hw hpl hB (st := st) hA
   refine (step (e7025 t ht) (p7025 t ht) (tgts_7035 t ht) hA).bind fun s h => ?_
   rcases h with h | h
   swap
@@ -106,6 +115,43 @@ theorem b_frees (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
   · exact .done _ (.inr h)
   rw [tB_ne (by decide : (7062 : Nat) ≠ 6371)] at h
   exact step (e7062 t ht) (p7062 t ht) (tgts_next t ht) h
+
+/-- **Part b's facts at its exit** (part f's `.LBB384_1001`, 8474): the trees' and the `SplitEq`'s
+`Vec`s held (`xb_LS`), each tree's values within their capacity (`ValsFit`). -/
+def XF (T : Nat) (sc : Scratches) (bk : BitVec 64 × Nat → Prop) (σ : RtState) (g : Nat → BitVec 64)
+    (d : MachineData) : Prop :=
+  ((TreesLive bk σ g ∧ SplitEqLive bk σ g) ∧ TreesApart g ∧ NoLine T sc (liveBlocks g) d.dmem ∧
+    LinesLive T sc σ d.dmem) ∧ ValsFit g
+
+/-- **After tree `t`'s message**: from after the slots' `free` (7025) at the next tree's turn with
+its facts (`t < 2`), at part f's `.LBB384_1001` (8474) with `XF` after the third (`t = 2`), or at a
+stop. -/
+theorem b_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+    (hS : 3200 ≤ S) {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hfree : FreeSpec rt Sr) (hal : RustAllocSpec rt Sr)
+    (hmal : MallocSpec rt Sr) (hral : RustReallocSpec rt Sr) {t : Nat} (ht : t < 3)
+    {st : MachineState} (hA : BAt t k rt S σ0 T pool wp cell dtpoff sc a m0 (cutAt t 7025) st) :
+    Eventually (step1 Host.exe) (fun s => (t < 2 ∧ BAt (t + 1) k rt S σ0 T pool wp cell dtpoff sc a m0
+        (cutAt (t + 1) 6371) s) ∨
+      (t = 2 ∧ ∃ g, At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (cutF 8474)
+        (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a
+          (XF T sc (Blk σ0 m0 T pool wp cell sc a)) g d) g s) ∨ AtStop s) st := by
+  refine (b_frees hp hpre hS hSr hfree hal hmal hral ht hA).mono fun s h => ?_
+  rcases h with ⟨g, h⟩ | h
+  · rcases (show t = 0 ∨ t = 1 ∨ t = 2 by omega) with rfl | rfl | rfl
+    · exact .inl ⟨by decide, g, h⟩
+    · exact .inl ⟨by decide, g, h⟩
+    · refine .inr (.inl ⟨rfl, g, h.mapP fun ⟨hb, hpr⟩ => ⟨hb, hpr.imp fun σ hx => ?_⟩⟩)
+      have hx' := (xb_LS (t := 2) (i := 8474) rfl).mp hx
+      exact ⟨hx'.1, hx'.2.2⟩
+  · exact .inr (.inr h)
+
+/-- **Part b's facts at a tree's turn from `XF`** (what part b leaves at its exit, and takes at its
+first tree's turn): the values' ranges from their fit and the live blocks (`xb_turn`). -/
+theorem _root_.ProverAsm.Bus.X64.Products.RL.PR.xbTurn {t : Nat} {bk : BitVec 64 × Nat → Prop} {g : Nat → BitVec 64} {d : MachineData}
+    (h : PR rt σ0 m0 T pool wp cell dtpoff sc a (XF T sc bk) g d) :
+    PR rt σ0 m0 T pool wp cell dtpoff sc a (XB t T sc bk 6371) g d :=
+  let ⟨_, hrt, hl, hp, hx⟩ := h.rt
+  h.at h.base (fun _ _ => rfl) hrt hl hp (xb_turn hrt.2.1.1.2.2 hx.1 hx.2)
 
 end
 

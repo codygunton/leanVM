@@ -63,6 +63,12 @@ def TreesLive (bk : BitVec 64 × Nat → Prop) (σ : RtState) (g : Nat → BitVe
 (`stG g t 3`). Part b gives it at part c's entry; it reads only ghosts every `RL` edge keeps. -/
 def RunsFit (g : Nat → BitVec 64) : Prop := ∀ t < 3, (stG g t 5).toNat ≤ (stG g t 3).toNat
 
+/-- **Each tree's values within their capacity**: the length (`stG g t 2`) no more than the capacity
+(`stG g t 0`). With the values' block live (`TreesLive`, below `2^63` bytes) the length is below
+`2^59`, which the new values' `__rust_alloc` of part b needs. Part b keeps it (`RL.B.vfOk`) and
+gives it at part f's entry (`RL.B.XF`); it reads only ghosts every `RL` edge keeps. -/
+def ValsFit (g : Nat → BitVec 64) : Prop := ∀ t < 3, (stG g t 2).toNat ≤ (stG g t 0).toNat
+
 /-- **The `SplitEq`'s tables live** (`wSE`): `lo` (capacity 1012, pointer 1002) and `hi` (1009,
 1010), 24 bytes a value, and `lo` by groups (capacity `loQ`, `len / 8` of ghost 1000; pointer 1004),
 192 bytes a group. -/
@@ -128,6 +134,14 @@ theorem RunsFit.carry {g g' : Nat → BitVec 64} (h : RunsFit g)
     (hg : ∀ j, 1700 ≤ j → j < 1730 → g' j = g j) : RunsFit g' := fun t ht => by
   unfold stG
   rw [hg (1700 + 10 * t + 5) (by omega) (by omega), hg (1700 + 10 * t + 3) (by omega) (by omega)]
+  exact h t ht
+
+omit [Host] in
+/-- The values' fit across a change of ghosts that keeps 1700 to 1729. -/
+theorem ValsFit.carry {g g' : Nat → BitVec 64} (h : ValsFit g)
+    (hg : ∀ j, 1700 ≤ j → j < 1730 → g' j = g j) : ValsFit g' := fun t ht => by
+  unfold stG
+  rw [hg (1700 + 10 * t + 2) (by omega) (by omega), hg (1700 + 10 * t + 0) (by omega) (by omega)]
   exact h t ht
 
 omit [Host] in

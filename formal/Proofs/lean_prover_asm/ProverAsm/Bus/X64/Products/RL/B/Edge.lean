@@ -64,6 +64,14 @@ def retOk (A : Cut2) (l : Leaf) : Bool :=
 /-- A call that frees a block: `free`, `__rust_realloc`. -/
 def frees (lb : Label) : Bool := lb == "free" || lb == ProverAsm.Runtime.rustReallocLabel
 
+/-- **The values' fit along a leaf** (ghosts `σ`, results `ex`): each tree's values' capacity and
+length both kept, or both the same term (a `Vec` stored with its length its capacity). -/
+def vfOk (σ : List (Nat × Sym)) (ex : List Nat) : Bool :=
+  (List.range 3).all fun u =>
+    !ex.contains (1700 + 10 * u) && !ex.contains (1702 + 10 * u) &&
+      ((Cfg.sv σ (1700 + 10 * u) == .var (1700 + 10 * u) && Cfg.sv σ (1702 + 10 * u) == .var (1702 + 10 * u)) ||
+        Cfg.sv σ (1700 + 10 * u) == Cfg.sv σ (1702 + 10 * u))
+
 /-- The `Vec`s a leaf of tree `k` from `A` holds at a cut `B` of `Bs`: under the leaf's ghosts part of
 `A`'s; after a call, but those it hands out (`nNew`), `A`'s but the block it frees. And `B`'s ranges
 (`bdS`) from `A`'s (`bndOk`, `callBnd`). -/
@@ -71,7 +79,7 @@ def blocksOk (k : Nat) (A : Cut2) (Bs : List Cut2) (l : Leaf) : Bool :=
   match l.stop with
   | .at n => match Bs.find? (·.i == n) with
     | some B => edgeBlk A (σOf [] A B l.S) l.conds (bsS k A.i) (bsS (tB k B.i) B.i) &&
-        bndOk (bdS k A.i) (σOf [] A B l.S) l.conds (bdS (tB k B.i) B.i)
+        bndOk (bdS k A.i) (σOf [] A B l.S) l.conds (bdS (tB k B.i) B.i) && vfOk (σOf [] A B l.S) []
     | none => true
   | .call lb n => match Bs.find? (·.i == n) with
     | some B =>
@@ -79,7 +87,8 @@ def blocksOk (k : Nat) (A : Cut2) (Bs : List Cut2) (l : Leaf) : Bool :=
         (exOf (callee k n).res (callee k n).resM) l.conds l.S (frees lb) (bsS k A.i)
         ((bsS (tB k B.i) B.i).drop (nNew n)) &&
       callBnd (bdS k A.i) (σOf (exOf (callee k n).res (callee k n).resM) A B l.S)
-        (exOf (callee k n).res (callee k n).resM) l.conds (bdS (tB k B.i) B.i)
+        (exOf (callee k n).res (callee k n).resM) l.conds (bdS (tB k B.i) B.i) &&
+      vfOk (σOf (exOf (callee k n).res (callee k n).resM) A B l.S) (exOf (callee k n).res (callee k n).resM)
     | none => true
   | _ => true
 
@@ -107,16 +116,17 @@ def pmOk (A B : Cut2) (l : Leaf) : Bool :=
 
 /-- **A call's `__rust_alloc`** (`l`, of tree `t` from `A` to `B`): the new `Vec` `Y` (first of `B`'s,
 `nNew` 1; its pointer and guard the result `j` in RAX, the callee's only result), the alignment 8
-(RSI), RDI `Y`'s bytes: `16 c` as `c << 4` (a `coarsen`'s growth) or `96 x` as `32 x + 64 x` with
-`Y`'s capacity `4 x` (the new values), the count from `1` by the ranges (`rng`) below `2^60`, `2^57`. -/
-def allocChk (t : Nat) (A B : Cut2) (l : Leaf) : Bool :=
-  match bsS t B.i, l.S.reg .rdi with
+(`ra`, RSI), `rs` (RDI) `Y`'s bytes: `16 c` as `c << 4` (a `coarsen`'s growth) or `96 x` as
+`32 x + 64 x` with `Y`'s capacity `4 x` (the new values), the count from `1` by the ranges (`rng`)
+below `2^60`, `2^57`. -/
+def allocChk (t : Nat) (A B : Cut2) (l : Leaf) (rs : Reg64 := .rdi) (ra : Reg64 := .rsi) : Bool :=
+  match bsS t B.i, l.S.reg rs with
   | Y :: _, some r =>
     match Y.gd, Y.ptr with
     | some (.var j, .W64, false), .var j' =>
       j == j' && !Y.cap.vars.contains j && decide ((callee t B.i).res = [(.rax, j)]) &&
         (callee t B.i).resM.isEmpty && (callee t B.i).clim.isEmpty && nNew B.i == 1 && B.i != 6371 &&
-        l.S.reg .rsi == some (.lit 8) &&
+        l.S.reg ra == some (.lit 8) &&
         let c := Y.cap.sub (σOf (exOf [(.rax, j)] []) A B l.S)
         let R := rng (symBd (bdS t A.i)) l.conds 4
         ((Y.sz == 16 && r == .bin .shl .W64 c (.lit 4) && decide (1 ≤ (R c).1) && decide ((R c).2 ≤ 2 ^ 60)) ||
@@ -127,6 +137,25 @@ def allocChk (t : Nat) (A B : Cut2) (l : Leaf) : Bool :=
           | _ => false)
     | _, _ => false
   | _, _ => false
+
+/-- **A call's `__rust_realloc`** (`l`, of tree `t` from `A` to `B`): the new `Vec` as `allocChk`'s,
+its bytes in RCX and the alignment 8 in RDX; RDI the old block (`A`'s `Vec` `x` as `eraseAt` finds
+it), of `16` bytes an element, RSI its bytes `x.cap << 4`. -/
+def reallocChk (t : Nat) (A B : Cut2) (l : Leaf) : Bool :=
+  allocChk t A B l .rcx .rdx &&
+  match l.S.reg .rdi, l.S.reg .rsi with
+  | some p, some n0 =>
+    match ((bsS t A.i).map (relax A l.conds ∘ symB)).find? (·.ptr == normA A p) with
+    | some x => x.sz == 16 && normA A n0 == .bin .shl .W64 x.cap (.lit 4)
+    | none => false
+  | _, _ => false
+
+/-- **A call's `malloc(64)`** (`l`, of tree `t` to `B`): a `coarsen`'s first block, `MMg` (first of
+`B`'s, `nNew` 1; its pointer and guard the result 1115 in RAX, the callee's only result), RDI `64`. -/
+def mallocChk (t : Nat) (B : Cut2) (l : Leaf) : Bool :=
+  decide ((bsS t B.i).head? = some MMg) && decide ((callee t B.i).res = [(.rax, 1115)]) &&
+    (callee t B.i).resM.isEmpty && (callee t B.i).clim.isEmpty && nNew B.i == 1 && B.i != 6371 &&
+    l.S.reg .rdi == some (.lit 64)
 
 /-- `c` is `Plain`: `cut3`'s regions, aliases, bounds and dirty ranges, `IN_TASK`'s byte and the
 `ProverState` (`R.psR`), none of its own. -/
@@ -162,8 +191,9 @@ theorem prgFree_lookup {σ : List (Nat × Sym)} (h : prgFree (σ.map (·.1)) = t
 
 /-- A leaf of a walk of tree `k` from a `Plain` cut that goes on to `Plain` cuts of `Bs` with indices
 `outs`, writing only the stack: at a cut, every region kept (`pOf` 26) and `PR`'s ghosts; a call, a
-`free` that hands nothing out and no range of the callee's or a `__rust_alloc` (`allocChk`), RSP 8 below the local area's base, `PR`'s
-ghosts kept and none a result. -/
+`free` that hands nothing out and no range of the callee's, a `__rust_alloc` (`allocChk`), a
+`malloc(64)` (`mallocChk`) or a `__rust_realloc` (`reallocChk`), RSP 8 below the local area's base,
+`PR`'s ghosts kept and none a result. -/
 def plainLeaf (k : Nat) (A : Cut2) (Bs : List Cut2) (outs : List Nat) (l : Leaf) : Bool :=
   (limOf l.S).all StackLim && match l.stop with
   | .at n => match Bs.find? (·.i == n) with
@@ -175,7 +205,8 @@ def plainLeaf (k : Nat) (A : Cut2) (Bs : List Cut2) (outs : List Nat) (l : Leaf)
       let ex := exOf (callee k n).res (callee k n).resM
       outs.contains n && isPlain B &&
         (lb == "free" && nNew n == 0 && (callee k n).clim.isEmpty ||
-          lb == ProverAsm.Runtime.rustAllocLabel && allocChk k A B l) &&
+          lb == ProverAsm.Runtime.rustAllocLabel && allocChk k A B l || lb == "malloc" && mallocChk k B l ||
+          lb == ProverAsm.Runtime.rustReallocLabel && reallocChk k A B l) &&
         decide (26 ≤ pOf (σOf ex A B l.S) ex A B) && l.S.reg .rsp == some (.ptr 8 (-8)) &&
         prgFree ((σOf ex A B l.S).map (·.1)) && prgFree ex
     | none => false
@@ -237,12 +268,12 @@ theorem walkOk_ret (h : walkOk k A Bs (some lv) = true) {l : Leaf} (hl : l ∈ l
 theorem walkOk_edgeBlk (h : walkOk k A Bs (some lv) = true) {l : Leaf} (hl : l ∈ lv) {n : Nat}
     (hs : l.stop = .at n) {B : Cut2} (hB : Bs.find? (·.i == n) = some B) :
     edgeBlk A (σOf [] A B l.S) l.conds (bsS k A.i) (bsS (tB k B.i) B.i) = true ∧
-      bndOk (bdS k A.i) (σOf [] A B l.S) l.conds (bdS (tB k B.i) B.i) = true := by
+      bndOk (bdS k A.i) (σOf [] A B l.S) l.conds (bdS (tB k B.i) B.i) = true ∧ vfOk (σOf [] A B l.S) [] = true := by
   have h' := List.all_eq_true.mp h l hl
   simp only [leafOk, Bool.and_eq_true] at h'
   have h2 := h'.2
   simp only [blocksOk, hs, hB, Bool.and_eq_true] at h2
-  exact h2
+  exact ⟨h2.1.1, h2.1.2, h2.2⟩
 
 /-- **A call leaf keeps `B`'s `Vec`s but those it hands out, and its ranges**, of a `walkOk` walk. -/
 theorem walkOk_callBlk (h : walkOk k A Bs (some lv) = true) {l : Leaf} (hl : l ∈ lv) {lb : Label}
@@ -251,12 +282,50 @@ theorem walkOk_callBlk (h : walkOk k A Bs (some lv) = true) {l : Leaf} (hl : l �
       (exOf (callee k n).res (callee k n).resM) l.conds l.S (frees lb) (bsS k A.i)
       ((bsS (tB k B.i) B.i).drop (nNew n)) = true ∧
     callBnd (bdS k A.i) (σOf (exOf (callee k n).res (callee k n).resM) A B l.S)
-      (exOf (callee k n).res (callee k n).resM) l.conds (bdS (tB k B.i) B.i) = true := by
+      (exOf (callee k n).res (callee k n).resM) l.conds (bdS (tB k B.i) B.i) = true ∧
+    vfOk (σOf (exOf (callee k n).res (callee k n).resM) A B l.S) (exOf (callee k n).res (callee k n).resM) = true := by
   have h' := List.all_eq_true.mp h l hl
   simp only [leafOk, Bool.and_eq_true] at h'
   have h2 := h'.2
   simp only [blocksOk, hs, hB, Bool.and_eq_true] at h2
-  exact h2
+  exact ⟨h2.1.1, h2.1.2, h2.2⟩
+
+end
+
+public section
+variable [Host]
+
+/-- **The values' fit along a leaf** (`vfOk`): `A`'s at its ghosts `e.vars` gives `B`'s at the
+leaf's (`gOf σ e`). -/
+theorem vfOk_gOf {σ : List (Nat × Sym)} {ex : List Nat} (h : vfOk σ ex = true) {e : Env}
+    (hA : ValsFit e.vars) : ValsFit (gOf σ e) := fun t ht => by
+  have hu := List.all_eq_true.mp h t (List.mem_range.mpr ht)
+  simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at hu
+  have e2 : 1700 + 10 * t + 2 = 1702 + 10 * t := by omega
+  unfold stG
+  rw [Nat.add_zero, e2]
+  show ((Cfg.sv σ (1702 + 10 * t)).eval e).toNat ≤ ((Cfg.sv σ (1700 + 10 * t)).eval e).toNat
+  rcases hu.2 with ⟨h0, h2⟩ | heq
+  · rw [h0, h2]
+    have := hA t ht
+    unfold stG at this
+    rw [Nat.add_zero, e2] at this
+    exact this
+  · rw [heq]
+
+/-- **The values' fit along a call's leaf** (`vfOk`, its results `ex` none of the trees' values'
+ghosts): `A`'s gives `B`'s at the ghosts after the call (`gC`). -/
+theorem vfOk_gC {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)}
+    (h : vfOk σ (exOf res resM) = true) {e : Env} (hA : ValsFit e.vars) (d2 : MachineData) :
+    ValsFit (gC σ res resM e d2) := fun t ht => by
+  have hu := List.all_eq_true.mp h t (List.mem_range.mpr ht)
+  simp only [Bool.and_eq_true, Bool.not_eq_true'] at hu
+  have hg := vfOk_gOf h hA t ht
+  unfold stG at hg ⊢
+  rw [show 1700 + 10 * t + 2 = 1702 + 10 * t by omega] at hg ⊢
+  rw [Nat.add_zero] at hg ⊢
+  rw [gC_gOf hu.1.2, gC_gOf hu.1.1]
+  exact hg
 
 end
 

@@ -79,13 +79,13 @@ omit [Kraken.Labels] in
 theorem shl_toNat {x : BitVec 64} {k : Nat} (h : x.toNat * 2 ^ k < 2 ^ 64) : (x <<< k).toNat = x.toNat * 2 ^ k := by
   rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, Nat.mod_eq_of_lt h]
 
-/-- **`allocChk`'s sizes**: RDI's bytes are `Y`'s, not `0`, at the leaf's environment `e` (`A`'s
+/-- **`allocChk`'s sizes**: `rs`'s bytes are `Y`'s, not `0`, at the leaf's environment `e` (`A`'s
 ranges there, the leaf's branch). -/
-theorem allocChk_size {t : Nat} {A B : Cut2} {l : Leaf} (h : allocChk t A B l = true) {e : Env}
-    (hA : BdOk e.vars (bdS t A.i)) (hc : CondsOk e l.conds) :
-    ∃ Y rest j r, bsS t B.i = Y :: rest ∧ l.S.reg .rdi = some r ∧ Y.gd = some (.var j, .W64, false) ∧
+theorem allocChk_size {t : Nat} {A B : Cut2} {l : Leaf} {rs ra : Reg64} (h : allocChk t A B l rs ra = true)
+    {e : Env} (hA : BdOk e.vars (bdS t A.i)) (hc : CondsOk e l.conds) :
+    ∃ Y rest j r, bsS t B.i = Y :: rest ∧ l.S.reg rs = some r ∧ Y.gd = some (.var j, .W64, false) ∧
       Y.ptr = .var j ∧ j ∉ Y.cap.vars ∧ (callee t B.i).res = [(.rax, j)] ∧ (callee t B.i).resM = [] ∧
-      (callee t B.i).clim = [] ∧ nNew B.i = 1 ∧ B.i ≠ 6371 ∧ l.S.reg .rsi = some (.lit 8) ∧
+      (callee t B.i).clim = [] ∧ nNew B.i = 1 ∧ B.i ≠ 6371 ∧ l.S.reg ra = some (.lit 8) ∧
       (r.eval e).toNat = Y.sz * ((Y.cap.sub (σOf (exOf [(.rax, j)] []) A B l.S)).eval e).toNat ∧
       0 < (r.eval e).toNat := by
   unfold allocChk at h
@@ -180,11 +180,11 @@ theorem b_posix (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
   obtain ⟨hk, hr, -⟩ := limsOk_call hp'.2 hl hs hB
   have hcall := Products.walkOk_call hp'.1 hl hs hB
   have hi : B.i = 6658 := by have h := List.find?_some hB; simpa using h
-  obtain ⟨hcb, hbd⟩ := walkOk_callBlk hw hl hs hB
+  obtain ⟨hcb, hbd, hvf⟩ := walkOk_callBlk hw hl hs hB
   rw [hlb, show frees "posix_memalign" = false from rfl, nNew_6658, hi, tB_ne (by decide), bsS_6658,
     List.drop_one, List.tail_cons] at hcb
   rw [hi, tB_ne (by decide)] at hbd
-  simp only [σB, callee_6658 t ht] at hp hkeep hex hcb hbd hk hr hcall ⊢
+  simp only [σB, callee_6658 t ht] at hp hkeep hex hcb hbd hvf hk hr hcall ⊢
   simp only [callE] at hcall
   simp only [pmOk, Bool.and_eq_true, beq_iff_eq, List.contains_iff_mem] at hok
   obtain ⟨⟨⟨⟨⟨hrsp, hrdi⟩, hrsi⟩, hrdx⟩, hov⟩, hnz⟩ := hok
@@ -221,9 +221,9 @@ theorem b_posix (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
     exact GT.eval_congr _ fun j hj => gC_gOf (by
       simp only [ZTg, GT.vars, List.mem_append, List.mem_singleton] at hj
       rcases hj with rfl | rfl <;> rfl)
-  show Owns _ T sc (blks g' (bsS (tB t B.i) B.i)) σ' st2.data.dmem ∧ BdOk g' (bdS (tB t B.i) B.i)
+  show Owns _ T sc (blks g' (bsS (tB t B.i) B.i)) σ' st2.data.dmem ∧ BdOk g' (bdS (tB t B.i) B.i) ∧ ValsFit g'
   rw [hi, tB_ne (by decide)]
-  refine ⟨?_, callBnd_sound hbd hx'.2 hc st2.data⟩
+  refine ⟨?_, callBnd_sound hbd hx'.2.1 hc st2.data, vfOk_gC hvf hx'.2.2 st2.data⟩
   rw [bsS_6658]
   show Owns _ T sc (blk g' ZTg ++ blks g' (R2 :: R1 :: VV :: LS)) σ' st2.data.dmem
   rcases hout with ⟨q, hrax, hwq, hlv, hld, hblk⟩ | ⟨hrax, hlv⟩
@@ -281,11 +281,11 @@ theorem b_rustAlloc (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff 
   obtain ⟨hk, hr, -⟩ := limsOk_call hp'.2 hl hs hB
   have hcall := Products.walkOk_call hp'.1 hl hs hB
   have hi : B.i = n := by have h := List.find?_some hB; simpa using h
-  obtain ⟨hcb, hbd⟩ := walkOk_callBlk hw hl hs hB
+  obtain ⟨hcb, hbd, hvf⟩ := walkOk_callBlk hw hl hs hB
   set e := A.envAt k g st.data
   have hbA : BdOk e.vars (bdS t A.i) := by
     obtain ⟨_, -, -, -, hxb⟩ := hA.p.2.rt
-    exact hxb.2
+    exact hxb.2.1
   obtain ⟨Y, rest, j, r, hY, hrdi, hYg, hYp, hYv, hres, hresM, hcl, hn1, hn6, hrsi, hsz, hpos⟩ :=
     allocChk_size hok hbA hc
   rw [hi] at hY hres hresM hcl hn1 hn6 hbd
@@ -294,7 +294,7 @@ theorem b_rustAlloc (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff 
   rw [hlb, show frees rustAllocLabel = false from rfl, hn1, hi, tB_ne hn6, hY, List.drop_one,
     List.tail_cons] at hcb
   rw [tB_ne hn6] at hbd
-  simp only [σB, hcal] at hp hkeep hex hcb hbd hk hr hcall ⊢
+  simp only [σB, hcal] at hp hkeep hex hcb hbd hvf hk hr hcall ⊢
   simp only [callE] at hcall
   have hrdi' : reg st1.data .rdi = r.eval e := hm.regs .rdi _ hrdi
   refine rl_rustAlloc hpre hS hSr hal hAp hAb hBp hA hm hrsp hlb (by rw [hi]; exact hpc) hcall hp hk hr hkeep hex
@@ -303,9 +303,9 @@ theorem b_rustAlloc (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff 
   have ho := callBlk_keep basesOf_envAt hc hcb st2.data hx.1
   set σs := σOf (exOf [(.rax, j)] []) A B l.S
   set g' := gC σs [(.rax, j)] [] e st2.data
-  show Owns _ T sc (blks g' (bsS (tB t B.i) B.i)) σ' st2.data.dmem ∧ BdOk g' (bdS (tB t B.i) B.i)
+  show Owns _ T sc (blks g' (bsS (tB t B.i) B.i)) σ' st2.data.dmem ∧ BdOk g' (bdS (tB t B.i) B.i) ∧ ValsFit g'
   rw [hi, tB_ne hn6]
-  refine ⟨?_, callBnd_sound hbd hx.2 hc st2.data⟩
+  refine ⟨?_, callBnd_sound hbd hx.2.1 hc st2.data, vfOk_gC hvf hx.2.2 st2.data⟩
   rw [hY]
   show Owns _ T sc (blk g' Y ++ blks g' rest) σ' st2.data.dmem
   have hcap : Y.cap.eval g' = (Y.cap.sub σs).eval e := by
@@ -339,13 +339,252 @@ theorem b_rustAlloc (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff 
     rw [hz]
     exact ho.alloc (by rw [hrdi']; exact hpos) hblk hcl' hlv hla fun b hb _ => hb
 
+/-- **`malloc(n)` between two `Plain` cuts** (`MallocSpec`, the call's label `malloc`), `PR` carried
+(`rl_callG`): `n` (RDI) not `0`. After it the part's facts `X'` at `σ'` given its outcome: RAX `0`,
+the live blocks as they were; or RAX a new live `Blk` of `n` bytes, the live blocks apart. -/
+theorem rl_malloc (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+    (hS : 3200 ≤ S) {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hmal : MallocSpec rt Sr) {A B : Cut2}
+    (hAp : Plain A) (hAb : ∀ r ∈ A.born, r = 8 ∨ r = 9) (hBp : Plain B)
+    {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X g d) g st)
+    {Sy : SState} {st1 : MachineState} (hm : Match (A.envAt k g st.data) Sy st1.data)
+    (hrsp : Sy.reg .rsp = some (.ptr 8 (-8))) {l : Label} (hl : l = "malloc")
+    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l B.i))
+    {σs : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)} {p : Nat}
+    {lim : List (Nat × Nat × Nat)} (hok : callOk2 σs res resM A B p Sy lim [] [] = true) (hp : 26 ≤ p)
+    (hkeys : KeepsBase σs = true) (hres : (exOf res resM).all keyOk = true)
+    (hkeep : ∀ j, PRG j → σs.lookup j = none) (hex : ∀ j, PRG j → (exOf res resM).contains j = false)
+    (hlim : ∀ q ∈ lim, StackLim q = true ∨ q = (24, 0, 1)) (hn : 0 < (reg st1.data .rdi).toNat)
+    (hX : ∀ σ σ' (st2 : MachineState), RtAtM rt σ0 m0 T sc.lines (freedB a) σ st1.data → X σ g st.data →
+      CellsKept T sc st.data.dmem st2.data.dmem →
+      ((reg st2.data .rax = 0 ∧ σ'.live = σ.live) ∨
+        (reg st2.data .rax ≠ 0 ∧ σ'.live = (reg st2.data .rax, (reg st1.data .rdi).toNat) :: σ.live ∧
+          LiveDisjoint σ' ∧ Blk σ0 m0 T pool wp cell sc a (reg st2.data .rax, (reg st1.data .rdi).toNat))) →
+      X' σ' (gC σs res resM (A.envAt k g st.data) st2.data) st2.data) :
+    Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X' g d)
+      (gC σs res resM (A.envAt k g st.data) st2.data) st2) st1 := by
+  subst hl
+  have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have hr : rspOf st1.data = g 24 - 8#64 := E.rsp_call hAp.std hm hrsp
+  refine rl_callG hpre hS hSr hAp hAb hBp hA hm hrsp hpc hok hp hkeys hres hkeep hex
+    (by rw [List.append_nil]; exact hlim) fun σ hrt hlive hpool _ hx => ?_
+  refine ⟨_, _, hmal σ, ⟨callee_rtPreM hpre hSr hA.p.1.loc hr hk0 hrt, hm.df.trans hA.p.1.df⟩,
+    fun st2 hq => ?_⟩
+  obtain ⟨⟨σ', hpost, hσ⟩, hdf⟩ := hq
+  rcases hσ with ⟨h0, hlv⟩ | ⟨h0, hh, -, hlv⟩
+  · exact ⟨σ', fun _ => False, fun _ => True, hpost, fun _ h => h.elim, fun _ h => h.elim,
+      fun b hb _ => by rw [hlv]; exact hb, fun _ _ _ _ => trivial, fun _ _ _ _ _ => trivial, hdf,
+      fun hc => hX σ σ' st2 hrt hx hc (.inl ⟨h0, hlv⟩)⟩
+  · exact ⟨σ', fun _ => False, fun _ => True, hpost, fun _ h => h.elim, fun _ h => h.elim,
+      fun b hb _ => by rw [hlv]; exact List.mem_cons_of_mem _ hb, fun _ _ _ _ => trivial,
+      fun _ _ _ _ _ => trivial, hdf, fun hc => hX σ σ' st2 hrt hx hc (.inr ⟨h0, hlv, hpost.2.2.1.2.1,
+        Blk.handed hpre hSr hA.p.1.loc hr hk0 hrt hpool (fun _ h => h.elim) hn hh hpost.2.2.1 hlv hlive⟩)⟩
+
+/-- **A leaf's `malloc(64)`** of a `coarsen`'s first block `MMg` (`mallocChk`) from a `Plain` cut `A`
+to a `Plain` cut `B`, part b's facts carried (`rl_malloc`): the `Vec`s after it but `MMg` `A`'s
+(`callBlk_keep`), `MMg`'s 64 bytes joining them when RAX is not `0` (`Owns.alloc`), else its guard
+drops it. The call's leaf's other facts given (`hp`, `hrsp`, `hkeep`, `hex`, `hlim`). -/
+theorem b_malloc (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+    {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hmal : MallocSpec rt Sr) {A B : Cut2} (hAp : Plain A)
+    (hAb : ∀ r ∈ A.born, r = 8 ∨ r = 9) (hBp : Plain B) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a
+        (XB t T sc (Blk σ0 m0 T pool wp cell sc a) A.i) g d) g st)
+    {Bs : List Cut2} {lv : List Leaf} (hw : walkOk t A Bs (some lv) = true) {l : Leaf} (hl : l ∈ lv)
+    {lb : Label} {n : Nat} (hs : l.stop = .call lb n) (hB : Bs.find? (·.i == n) = some B)
+    (hlb : lb = "malloc") (hok : mallocChk t B l = true) {st1 : MachineState}
+    (hm : Match (A.envAt k g st.data) l.S st1.data) (hc : CondsOk (A.envAt k g st.data) l.conds)
+    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call lb n))
+    (hp : 26 ≤ pOf (σB t n A B l.S) (exOf (callee t n).res (callee t n).resM) A B)
+    (hrsp : l.S.reg .rsp = some (.ptr 8 (-8))) (hkeep : ∀ j, PRG j → (σB t n A B l.S).lookup j = none)
+    (hex : ∀ j, PRG j → (exOf (callee t n).res (callee t n).resM).contains j = false)
+    (hlim : ∀ q ∈ limOf l.S, StackLim q = true) :
+    Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a
+        (XB (tB t B.i) T sc (Blk σ0 m0 T pool wp cell sc a) B.i) g d)
+      (gC (σB t n A B l.S) (callee t n).res (callee t n).resM (A.envAt k g st.data) st2.data) st2) st1 := by
+  have hp' := walkOk_parts hw
+  obtain ⟨hk, hr, -⟩ := limsOk_call hp'.2 hl hs hB
+  have hcall := Products.walkOk_call hp'.1 hl hs hB
+  have hi : B.i = n := by have h := List.find?_some hB; simpa using h
+  obtain ⟨hcb, hbd, hvf⟩ := walkOk_callBlk hw hl hs hB
+  simp only [mallocChk, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq, List.isEmpty_iff, bne_iff_ne,
+    ne_eq] at hok
+  obtain ⟨⟨⟨⟨⟨⟨hY, hres⟩, hresM⟩, hcl⟩, hn1⟩, hn6⟩, hrdi⟩ := hok
+  obtain ⟨rest, hY'⟩ : ∃ rest, bsS t B.i = MMg :: rest := by
+    cases h : bsS t B.i with
+    | nil => rw [h] at hY; cases hY
+    | cons Y rest => rw [h] at hY; cases hY; exact ⟨rest, rfl⟩
+  rw [hi] at hY' hres hresM hcl hn1 hn6 hbd
+  have hcal : callee t n = { res := [(.rax, 1115)] } := by
+    cases hcn : callee t n; rw [hcn] at hres hresM hcl; simp only at hres hresM hcl; rw [hres, hresM, hcl]
+  rw [hlb, show frees "malloc" = false from rfl, hn1, hi, tB_ne hn6, hY', List.drop_one,
+    List.tail_cons] at hcb
+  rw [tB_ne hn6] at hbd
+  simp only [σB, hcal] at hp hkeep hex hcb hbd hvf hk hr hcall ⊢
+  simp only [callE] at hcall
+  set e := A.envAt k g st.data
+  have hrdi' : reg st1.data .rdi = BitVec.ofNat 64 64 := hm.regs .rdi _ hrdi
+  have h64 : (reg st1.data .rdi).toNat = 64 := by rw [hrdi']; rfl
+  refine rl_malloc hpre hS hSr hmal hAp hAb hBp hA hm hrsp hlb (by rw [hi]; exact hpc) hcall hp hk hr hkeep hex
+    (fun q hq => .inl (hlim q hq)) (by rw [h64]; decide) fun σ σ' st2 _ hx hcl' hout => ?_
+  have ho := callBlk_keep basesOf_envAt hc hcb st2.data hx.1
+  set σs := σOf (exOf [(.rax, 1115)] []) A B l.S
+  set g' := gC σs [(.rax, 1115)] [] e st2.data
+  show Owns _ T sc (blks g' (bsS (tB t B.i) B.i)) σ' st2.data.dmem ∧ BdOk g' (bdS (tB t B.i) B.i) ∧ ValsFit g'
+  rw [hi, tB_ne hn6]
+  refine ⟨?_, callBnd_sound hbd hx.2.1 hc st2.data, vfOk_gC hvf hx.2.2 st2.data⟩
+  rw [hY']
+  show Owns _ T sc (blk g' MMg ++ blks g' rest) σ' st2.data.dmem
+  have hj : g' 1115 = reg st2.data .rax := by
+    show gC σs [(.rax, 1115)] [] e st2.data 1115 = _
+    simp only [gC, List.find?, beq_self_eq_true]
+  rcases hout with ⟨h0, hlv⟩ | ⟨h0, hlv, hla, hblk⟩
+  · have hz : blk g' MMg = [] := by
+      have hg : gdG g' MMg.gd = false := by
+        show (CmpOp.apply .eq .W64 (g' 1115) (BitVec.ofNat 64 0) == false) = false
+        rw [hj, h0]; decide
+      unfold blk
+      rw [hg]; rfl
+    rw [hz, List.nil_append]
+    exact ho.keep hcl' fun b hb => by rw [hlv]; exact hb
+  · have hz : blk g' MMg = [(reg st2.data .rax, (reg st1.data .rdi).toNat)] := by
+      have hg : gdG g' MMg.gd = true := by
+        show (CmpOp.apply .eq .W64 (g' 1115) (BitVec.ofNat 64 0) == false) = true
+        rw [hj]; simpa [CmpOp.apply, low] using h0
+      unfold blk
+      rw [hg, h64]
+      show vblk 16 (BitVec.ofNat 64 4) (g' 1115) = _
+      rw [hj]
+      rfl
+    rw [hz]
+    exact ho.alloc (by show 0 < (reg st1.data .rdi).toNat; rw [h64]; decide) hblk hcl' hlv hla fun b hb _ => hb
+
+/-- **A leaf's `__rust_realloc`** of a full `Vec` (`reallocChk`) from a `Plain` cut `A` to a `Plain`
+cut `B`, part b's facts carried (`rl_rustRealloc`): the old block RDI points to is `A`'s `Vec` of
+`16 · cap` bytes, RSI (`callBlk_free`; its bytes below `2^63`, as a live block's); the `Vec`s after
+it but the new one `A`'s but the old block; the new block `(RAX, RCX)` joining them in the old one's
+place when RAX is not `0` (`Owns.realloc`), else its guard drops it. The call's leaf's other facts
+given (`hp`, `hrsp`, `hkeep`, `hex`, `hlim`). -/
+theorem b_rustRealloc (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+    {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hral : RustReallocSpec rt Sr) {A B : Cut2} (hAp : Plain A)
+    (hAb : ∀ r ∈ A.born, r = 8 ∨ r = 9) (hBp : Plain B) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a
+        (XB t T sc (Blk σ0 m0 T pool wp cell sc a) A.i) g d) g st)
+    {Bs : List Cut2} {lv : List Leaf} (hw : walkOk t A Bs (some lv) = true) {l : Leaf} (hl : l ∈ lv)
+    {lb : Label} {n : Nat} (hs : l.stop = .call lb n) (hB : Bs.find? (·.i == n) = some B)
+    (hlb : lb = rustReallocLabel) (hok : reallocChk t A B l = true) {st1 : MachineState}
+    (hm : Match (A.envAt k g st.data) l.S st1.data) (hc : CondsOk (A.envAt k g st.data) l.conds)
+    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call lb n))
+    (hp : 26 ≤ pOf (σB t n A B l.S) (exOf (callee t n).res (callee t n).resM) A B)
+    (hrsp : l.S.reg .rsp = some (.ptr 8 (-8))) (hkeep : ∀ j, PRG j → (σB t n A B l.S).lookup j = none)
+    (hex : ∀ j, PRG j → (exOf (callee t n).res (callee t n).resM).contains j = false)
+    (hlim : ∀ q ∈ limOf l.S, StackLim q = true) :
+    Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a
+        (XB (tB t B.i) T sc (Blk σ0 m0 T pool wp cell sc a) B.i) g d)
+      (gC (σB t n A B l.S) (callee t n).res (callee t n).resM (A.envAt k g st.data) st2.data) st2) st1 := by
+  have hp' := walkOk_parts hw
+  obtain ⟨hk, hr, -⟩ := limsOk_call hp'.2 hl hs hB
+  have hcall := Products.walkOk_call hp'.1 hl hs hB
+  have hi : B.i = n := by have h := List.find?_some hB; simpa using h
+  obtain ⟨hcb, hbd, hvf⟩ := walkOk_callBlk hw hl hs hB
+  set e := A.envAt k g st.data
+  have hbA : BdOk e.vars (bdS t A.i) := by
+    obtain ⟨_, -, -, -, hxb⟩ := hA.p.2.rt
+    exact hxb.2.1
+  simp only [reallocChk, Bool.and_eq_true] at hok
+  obtain ⟨hal, hold⟩ := hok
+  obtain ⟨Y, rest, j, r, hY, hrcx, hYg, hYp, hYv, hres, hresM, hcl, hn1, hn6, hrdx, hsz, hpos⟩ :=
+    allocChk_size hal hbA hc
+  rw [hi] at hY hres hresM hcl hn1 hn6 hbd
+  have hcal : callee t n = { res := [(.rax, j)] } := by
+    cases hcn : callee t n; rw [hcn] at hres hresM hcl; simp only at hres hresM hcl; rw [hres, hresM, hcl]
+  rw [hlb, show frees rustReallocLabel = true from rfl, hn1, hi, tB_ne hn6, hY, List.drop_one,
+    List.tail_cons] at hcb
+  rw [tB_ne hn6] at hbd
+  simp only [σB, hcal] at hp hkeep hex hcb hbd hvf hk hr hcall ⊢
+  simp only [callE] at hcall
+  obtain ⟨s, x, hs', hx, hmem, hsub⟩ := callBlk_free basesOf_envAt hc hm hcb
+  /- the old block: `16 · cap` bytes, RSI `cap << 4` -/
+  have hold' : x.sz = 16 ∧ reg st1.data .rsi = x.cap.eval e <<< 4 := by
+    rw [hs'] at hold
+    cases hsi : l.S.reg .rsi with
+    | none => rw [hsi] at hold; cases hold
+    | some n0 =>
+      rw [hsi] at hold
+      simp only [hx, Bool.and_eq_true, beq_iff_eq] at hold
+      refine ⟨hold.1, ?_⟩
+      rw [show reg st1.data .rsi = _ from hm.regs .rsi _ hsi, ← normA_eval basesOf_envAt n0, hold.2,
+        shl_eval (by decide)]
+  have hrsi : ∀ σ, RtAtM rt σ0 m0 T sc.lines (freedB a) σ st1.data →
+      XB t T sc (Blk σ0 m0 T pool wp cell sc a) A.i σ g st.data →
+      (reg st1.data .rsi).toNat = x.sz * (x.cap.eval e).toNat := fun σ hrt hx' => by
+    have hlt : x.sz * (x.cap.eval e).toNat < 2 ^ 63 := (hrt.2.1.1.2.2 _ (hx'.1.live _ hmem).1).2.2.2
+    rw [hold'.1] at hlt ⊢
+    rw [hold'.2, shl_toNat (by show (x.cap.eval e).toNat * 16 < 18446744073709551616; omega)]
+    show (x.cap.eval e).toNat * 16 = _
+    omega
+  have hrcx' : reg st1.data .rcx = r.eval e := hm.regs .rcx _ hrcx
+  refine rl_rustRealloc hpre hS hSr hral hAp hAb hBp hA hm hrsp hlb (by rw [hi]; exact hpc) hcall hp hk hr hkeep
+    hex (fun q hq => .inl (hlim q hq)) (by rw [hrcx']; exact hpos)
+    ⟨3, by rw [show reg st1.data .rdx = _ from hm.regs .rdx _ hrdx]; rfl⟩
+    (fun σ hrt hx' => by
+      rw [hrsi σ hrt hx']
+      exact ⟨(hx'.1.live _ hmem).1, (hx'.1.live _ hmem).2, hx'.1.noLine.keep (fun _ _ _ _ => rfl) fun b hb => by
+        rw [List.mem_singleton.mp hb]; exact hmem⟩)
+    fun σ σ' st2 hrt hx' hcl' hout => ?_
+  rw [hrsi σ hrt hx'] at hout
+  set σs := σOf (exOf [(.rax, j)] []) A B l.S
+  set g' := gC σs [(.rax, j)] [] e st2.data
+  show Owns _ T sc (blks g' (bsS (tB t B.i) B.i)) σ' st2.data.dmem ∧ BdOk g' (bdS (tB t B.i) B.i) ∧ ValsFit g'
+  rw [hi, tB_ne hn6]
+  refine ⟨?_, callBnd_sound hbd hx'.2.1 hc st2.data, vfOk_gC hvf hx'.2.2 st2.data⟩
+  rw [hY]
+  show Owns _ T sc (blk g' Y ++ blks g' rest) σ' st2.data.dmem
+  have hcap : Y.cap.eval g' = (Y.cap.sub σs).eval e := by
+    rw [GT.eval_sub]
+    exact GT.eval_congr _ fun i hi' => gC_gOf (by
+      have hne : i ≠ j := fun he => hYv (he ▸ hi')
+      simp [exOf, hne])
+  have hj : g' j = reg st2.data .rax := by
+    show gC σs [(.rax, j)] [] e st2.data j = _
+    simp only [gC, List.find?, beq_self_eq_true]
+  rcases hout with ⟨h0, hlv⟩ | ⟨h0, hlv, hla, hblk⟩
+  · have hz : blk g' Y = [] := by
+      unfold blk
+      rw [hYg]
+      have hg : gdG g' (some (GT.var j, Width.W64, false)) = false := by
+        show (CmpOp.apply .eq .W64 (g' j) (BitVec.ofNat 64 0) == false) = false
+        rw [hj, h0]; decide
+      rw [hg]; rfl
+    rw [hz, List.nil_append]
+    exact Owns.subperm ((hx'.1.keep hcl' fun b hb => by rw [hlv]; exact hb).sub (List.erase_sublist ..))
+      (hsub st2.data)
+  · have hz : blk g' Y = [(reg st2.data .rax, (reg st1.data .rcx).toNat)] := by
+      unfold blk
+      rw [hYg]
+      have hg : gdG g' (some (GT.var j, Width.W64, false)) = true := by
+        show (CmpOp.apply .eq .W64 (g' j) (BitVec.ofNat 64 0) == false) = true
+        rw [hj]; simpa [CmpOp.apply, low] using h0
+      have hc0 : (Y.cap.sub σs).eval e ≠ 0 := fun h0' => by
+        rw [h0'] at hsz; simp at hsz; omega
+      rw [hg]
+      simp only [↓reduceIte, vblk, hYp, GT.eval, hj, hcap, hrcx', hsz, hc0]
+    rw [hz]
+    exact Owns.subperm (hx'.1.realloc hmem (by rw [hrcx']; exact hpos) hblk hcl' hlv hla)
+      ((List.subperm_cons _).mpr (hsub st2.data))
+
 /-- **A walk of tree `t` between `Plain` cuts writing only the stack** (`plainOk`): from `A` with
 `PR` and part b's facts, at a cut of `tgts t` with index in `outs` with theirs (the next tree's at
 its turn, `tB`) (`b_stack` and `xb_edge` at a cut, `b_free` at a `free`, `b_rustAlloc` at a
 `__rust_alloc`), or at a stop. -/
 theorem b_plainWalk (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
     (hS : 3200 ≤ S) {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hfree : FreeSpec rt Sr) (hal : RustAllocSpec rt Sr)
-    {A : Cut2} {g : Nat → BitVec 64} {st : MachineState}
+    (hmal : MallocSpec rt Sr) (hral : RustReallocSpec rt Sr) {A : Cut2} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
       (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a
         (XB t T sc (Blk σ0 m0 T pool wp cell sc a) A.i) g d) g st)
@@ -378,11 +617,17 @@ theorem b_plainWalk (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp 
     have hex' : ∀ j, PRG j → (exOf (callee t n).res (callee t n).resM).contains j = false := fun j hj => by
       rw [Bool.eq_false_iff, Ne, List.contains_iff_mem]; exact prgFree_not hex hj
     have hlim := fun q hq => List.all_eq_true.mp hst q hq
-    rcases hcl with ⟨⟨hlb, hn0⟩, hcl⟩ | ⟨hlb, hok⟩
+    rcases hcl with ((⟨⟨hlb, hn0⟩, hcl⟩ | ⟨hlb, hok⟩) | ⟨hlb, hok⟩) | ⟨hlb, hok⟩
     · exact (b_free hpre hS hSr hfree hAp hAb (isPlain_plain hBp) hA hw hl hs hB hlb hn0
         (List.isEmpty_iff.mp hcl) hm hc hpc (of_decide_eq_true h26) hrsp hkeep hex' hlim).mono
         fun s h => .inl ⟨n, List.contains_iff_mem.mp hn, B, hB, _, h⟩
     · exact (b_rustAlloc hpre hS hSr hal hAp hAb (isPlain_plain hBp) hA hw hl hs hB hlb hok hm hc hpc
+        (of_decide_eq_true h26) hrsp hkeep hex' hlim).mono
+        fun s h => .inl ⟨n, List.contains_iff_mem.mp hn, B, hB, _, h⟩
+    · exact (b_malloc hpre hS hSr hmal hAp hAb (isPlain_plain hBp) hA hw hl hs hB hlb hok hm hc hpc
+        (of_decide_eq_true h26) hrsp hkeep hex' hlim).mono
+        fun s h => .inl ⟨n, List.contains_iff_mem.mp hn, B, hB, _, h⟩
+    · exact (b_rustRealloc hpre hS hSr hral hAp hAb (isPlain_plain hBp) hA hw hl hs hB hlb hok hm hc hpc
         (of_decide_eq_true h26) hrsp hkeep hex' hlim).mono
         fun s h => .inl ⟨n, List.contains_iff_mem.mp hn, B, hB, _, h⟩
 
