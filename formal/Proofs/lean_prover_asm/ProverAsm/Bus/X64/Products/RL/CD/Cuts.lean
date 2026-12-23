@@ -80,14 +80,15 @@ def hR : List (Reg64 × Sym) := [(.r14, g 0 5), (.r13, g 1 5), (.rbx, g 2 5)]
 def pmR : List (Reg64 × Sym) := [(.rax, v 1230), (.r15, v 1232)]
 def pmW : List Write := [⟨8, 672, 8, v 1231⟩]
 
-/-- **Part c's entry** (`.LBB384_719`'s body, 6253), from part a's `eqA`. -/
-def c0 : Cut2 := cutL 6253 [] wSE
+/-- **Part c's entry** (`.LBB384_719`'s body, 6253), from part a's `eqA`: the trees' states too
+(`wTrees 0`), which the `free`s read. -/
+def c0 : Cut2 := cutL 6253 [] (wSE ++ wTrees 0)
 
 /-- The counts before halving (`.LBB384_721`, 6312; ghosts `1200 + 10 t + 8`), RSI `2^63`, the
-descriptors written. -/
+descriptors written, the trees' states. -/
 def h721 : Cut2 :=
   cutL 6312 [(.r14, g 0 8), (.r13, g 1 8), (.rbx, g 2 8), (.rsi, .lit 9223372036854775808)]
-    (wSE ++ wDesc 0 ++ wDesc 1 ++ wDesc 2 ++ [⟨8, 160, 8, g 0 3⟩, ⟨8, 224, 8, g 0 4⟩])
+    (wSE ++ wDesc 0 ++ wDesc 1 ++ wDesc 2 ++ [⟨8, 160, 8, g 0 3⟩, ⟨8, 224, 8, g 0 4⟩] ++ wTrees 0)
 
 /-- Tree 0: after the old block's `free` (`.LBB384_724`, 6335). -/
 def fr0 : Cut2 := withRet (cutL 6335 hR wC0) 6352
