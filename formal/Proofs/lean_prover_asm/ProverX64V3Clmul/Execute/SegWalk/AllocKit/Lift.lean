@@ -275,7 +275,7 @@ theorem ErrOut.of_step (H : HFrame c) {fw fw' : BitVec 64 → Prop} {kept : List
 
 end
 
-section
+public section
 
 variable [Host] {c : HCtx} {σ1 : RtState} {h1 : SegHdrs} {s1 : SegMem GPow}
   {tb1 : Option GPowHdr} {m1 : MachineData}
