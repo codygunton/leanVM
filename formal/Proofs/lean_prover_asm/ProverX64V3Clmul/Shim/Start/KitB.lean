@@ -248,6 +248,18 @@ theorem objFrame (h : SHyp c) {σ : RtState} {d : MachineData} (hn : RtNow c.rc 
     omega
   · exact h.rtpre.2.2.2.2.2 l hl i hi (frame_scratch h (inFrameOf h hn0 hon hin))
 
+/-- **A leaf writing only the frame, `res` or the output's words** keeps the blocks `start` owns. -/
+theorem todo_same (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
+    {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 c.k c.m0 fsz c.Out H A P g st)
+    {todo : List HeapBlock} (hb : SBase c todo st.data) {st1 : MachineState}
+    {lim : List (Nat × Nat × Nat)} (hlim : limOk A lim = true)
+    (hsame : ∀ a, ¬ InLim (A.envAt c.k g st.data) lim a → st1.data.dmem.get? a = st.data.dmem.get? a)
+    {b : HeapBlock} (hbt : b ∈ todo) {i : Nat} (hi : i < b.2) :
+    st1.data.dmem.get? (b.1 + BitVec.ofNat 64 i) = st.data.dmem.get? (b.1 + BitVec.ofNat 64 i) := by
+  obtain ⟨-, ⟨σ, -, ht, -⟩, -⟩ := hb
+  exact hsame _ fun hl ↦ (writable_lim h h.got hrs hA.fixed hlim hl).1.not_fresh ((ht.2 b hbt).2.1 i hi)
+
 /-- **A read-only region `6` of the input's areas, new at a cut** past phase A: data memory, not
 wrapping, apart from the frame, `res` and the output, none of the outer memory. -/
 theorem fresh2_R (h : SHyp c) {B : Cut2} (hrs : B.rs.take 6 = baseRs) (hlen : B.rs.length = 7)
@@ -375,9 +387,8 @@ theorem ev_trunc32 [Kraken.Labels] (env : Env) (v : Sym) :
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt]
   show (ext .W32 (low .W32 (v.eval env))).toNat = _
   rw [toNat_ext, toNat_low]
-  rfl
 
-theorem ev_shr32 [Kraken.Labels] (env : Env) (v : Sym) :
+theorem ev_shrw32 [Kraken.Labels] (env : Env) (v : Sym) :
     (Sym.bin .shr .W64 v (.lit 32)).eval env = BitVec.ofNat 64 ((v.eval env).toNat / 2 ^ 32) := by
   have hs : shiftCount .W64 (BitVec.ofNat 64 32) = 32 := by decide
   show BinOp.apply .shr .W64 (v.eval env) (BitVec.ofNat 64 32) = _
@@ -399,7 +410,7 @@ theorem halves_bytes [Kraken.Labels] (env : Env) {d : DataMem} {a : BitVec 64} {
   by_cases h4 : i < 4
   · rw [hlo i h4, ev_trunc32, byteOf_trunc32 _ h4]
   · have := hhi (i - 4) (by omega)
-    rw [show 4 + (i - 4) = i by omega, ev_trunc32, ev_shr32, byteOf_trunc32 _ (by omega),
+    rw [show 4 + (i - 4) = i by omega, ev_trunc32, ev_shrw32, byteOf_trunc32 _ (by omega),
       byteOf_shr32, show i - 4 + 4 = i by omega] at this
     exact this
 

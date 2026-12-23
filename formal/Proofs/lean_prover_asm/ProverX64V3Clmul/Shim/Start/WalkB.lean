@@ -403,13 +403,17 @@ theorem into_l44 (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs) {P : (Nat 
   have hk : Kept c.m0.dmem s1.data.dmem := (leaf_base h h.got hrs hA hm (by
     simp only [edgeOk2, Bool.and_eq_true] at hok
     exact hok.1.1.2) (by decide +kernel) hb).2.1
+  have hσ : σs.all (fun q ↦ decide (18 ≤ q.1)) = true := by
+    simp only [edgeOk2, Bool.and_eq_true] at hok
+    exact hok.1.1.1.1.1.1.1.1
+  have hfx : Fixed c.m0 fsz (gOf σs (A.envAt c.k g s.data)) :=
+    hA.fixed.of_low fun j hj ↦ by simp only [gOf, fixed_sv hσ hj]; rfl
   refine edge_step h hrs hA hb hm hpc hok (by decide +kernel) hcv ?_ (fun q hq ↦ ?_)
     (fun q hq ↦ by cases hq) hP
-  · refine fresh2_R h rfl rfl (by decide) ⟨by decide, by decide, by decide⟩ (by decide)
-      (fun r ↦ ?_) hk (b := BitVec.ofNat 64 (c.pNL + 8 * j)) (n := 8) ?_ (by decide) hnw hR
-    · sorry
-    · show some (gOf σs (A.envAt c.k g s.data) 128, 8) = _
-      rw [h128]
+  · refine fresh2_R h rfl rfl (by decide) ⟨by decide, by decide, by decide⟩ (by decide) hfx hk
+      (b := BitVec.ofNat 64 (c.pNL + 8 * j)) (n := 8) ?_ (by decide) hnw hR
+    show some (gOf σs (A.envAt c.k g s.data) 128, 8) = _
+    rw [h128]
   · simp only [l44, mk, List.mem_singleton] at hq
     subst hq
     show _ = (l44.envAt c.k (gOf σs (A.envAt c.k g s.data)) s1.data).base 6 + BitVec.ofInt 64 0
@@ -448,7 +452,10 @@ theorem stepX43 (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
   refine kL _ s1 (into_l44 h hrs hA hm hpc (by decide +kernel) (by decide +kernel) hb hj h128 rfl
     fun hb1 hsame ↦ ⟨j, hj, hb1, hN.frame (fun i hi ↦ ?_) fun p hRp hmp ↦ ?_, h123,
       ga_keep rfl (fun j h1 h2 ↦ by interval_cases j <;> rfl) hg⟩)
-  · sorry
+  · have hbt : (BitVec.ofNat 64 (g 31).toNat, 16 * c.A.names.length) ∈
+        vecBlock 16 c.A.names.length (g 31).toNat := by simp [vecBlock, hn0]
+    have := todo_same h hrs hA hb (by decide +kernel) hsame hbt (i := i) (by omega)
+    rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq] at this
   · rw [hb1.2.2.1 p hRp hmp, hb.2.2.1 p hRp hmp]
 
 end
