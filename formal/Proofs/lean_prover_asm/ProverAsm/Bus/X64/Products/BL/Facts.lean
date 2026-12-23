@@ -11,11 +11,12 @@ public import ProverAsm.Bus.X64.Products.BL.Cuts
   live blocks those take (`freedB`), with those trees' layers built (`LayersAt`, the `Vec`s at
   `672 + 24 t'`, ghosts `111 + 3 t'` on, as `build_layers` leaves them: `LayersOf`), the transcript
   as at the entry (`R.PsAt`), and the cut's own facts `X` at the runtime's state; `PsAt.ofPre`: the
-  entry's transcript (`PsPre`) as `PsAt`;
+  entry's transcript (`PsPre`) as `PsAt`; the runtime's part of it `RtB`, with `RtB.stack`;
 - the levels' loop: `Built` (the layers up to a level in `layers`' block), `XL` (at `c641`), `XN`
   (from `next`'s `malloc` on: the current level, `next`'s block `NextBlk`);
 - `LvG t`: from `c339` on, ghosts 90 to 100 are tree `t`'s `Leaves`' words; `LvG.cap4`: the
-  `fours`' capacity (ghost 93) is below `2^63`, so `stop536` refutes directive 536.
+  `fours`' capacity (ghost 93) is below `2^63`, so `stop536` refutes directive 536;
+- `capS_toNat`: `next`'s capacity, `⌈(⌊|cur| / 4⌋ + tail) / 4⌉ · 4` (`and_mask`).
 -/
 
 namespace ProverAsm.Bus.X64.Products.BL
@@ -201,6 +202,42 @@ theorem LvG.cap4 {m0 : MachineData} {t : Nat} {g : Nat → BitVec 64} (hlv : LvG
     word_of_usizeAt hu] at h3
   rw [h3, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   exact hc
+
+
+/-! ## `next`'s capacity -/
+
+/-- `y`'s bits from 2 to 58: `y` rounded down to a multiple of four, `y < 2^59`. -/
+theorem and_mask (y : Nat) (h : y < 2 ^ 59) : y &&& 576460752303423484 = y / 4 * 4 := by
+  apply Nat.eq_of_testBit_eq
+  intro i
+  rw [Nat.testBit_and, show 576460752303423484 = 2 ^ 2 * (2 ^ 57 - 1) + 0 by rfl,
+    show y / 4 * 4 = 2 ^ 2 * (y / 2 ^ 2) + 0 by omega, ← Nat.div_add_mod y (2 ^ 2),
+    Nat.testBit_two_pow_mul_add _ (Nat.mod_lt _ (by decide)), Nat.testBit_two_pow_mul_add _ (by decide),
+    Nat.testBit_two_pow_mul_add _ (by decide)]
+  rw [Nat.mul_add_div (by decide), Nat.mod_div_self, Nat.add_zero]
+  split
+  · simp
+  · rw [Nat.testBit_two_pow_sub_one]
+    rcases Nat.lt_or_ge (i - 2) 57 with h2 | h2
+    · simp [h2]
+    · simp [show ¬ (i - 2 < 57) by omega]
+      exact Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le (Nat.div_lt_of_lt_mul (by omega))
+        (Nat.pow_le_pow_right (by decide) h2))
+
+/-- **`next`'s capacity** (the code's `capS`, the word at 96): `⌊|cur| / 4⌋` plus the tail's flag
+(ghost 84), rounded up to a multiple of four, for a level (ghost 62) below `2^60`. -/
+theorem capS_toNat [Kraken.Labels] (env : Env) (hn : (env.vars 62).toNat < 2 ^ 60) (hne : (env.vars 84).toNat ≤ 1) :
+    (capS.eval env).toNat = ((env.vars 62).toNat / 4 + (env.vars 84).toNat + 3) / 4 * 4 := by
+  have h2 : shiftCount .W64 (BitVec.ofNat 64 2) = 2 := by decide
+  simp only [capS, fullS, neS, nL, mask, Sym.eval, BinOp.apply, low_W64, ext_W64, h2, BitVec.toNat_and,
+    BitVec.toNat_add, BitVec.toNat_ofNat]
+  rw [show ((env.vars 62).ushiftRight 2).toNat = (env.vars 62).toNat / 2 ^ 2 from by
+    rw [BitVec.ushiftRight_eq, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]]
+  have e : (3 % 2 ^ 64 + ((env.vars 62).toNat / 2 ^ 2 + (env.vars 84).toNat) % 2 ^ 64) % 2 ^ 64 =
+      (env.vars 62).toNat / 4 + (env.vars 84).toNat + 3 := by
+    rw [Nat.mod_eq_of_lt (a := 3) (by decide), Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
+    omega
+  rw [e, Nat.mod_eq_of_lt (a := 576460752303423484) (by decide), and_mask _ (by omega)]
 
 end
 

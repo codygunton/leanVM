@@ -14,7 +14,8 @@ Per cut `c` of `c505`, `c528`, `c548`, `c573`, `c574`, `c582`, `c641`, `c603`, `
 (`walkB`): every leaf at a cut of `tgts 0` passes `edgeOk2`, every call leaf `callOk2` and
 returns to the cut's `ret`, every other leaf is at a refuted stop or a call of a stop entry,
 decided on the compiled walk. The walks' states are shared (`sym_walk_shared`): the tail's
-product's values repeat their subterms.
+product's values repeat their subterms. `ok641_0`: the call of `next`'s
+`malloc` from `c641` (`σ641`, RDI `24 capL`), for `BL`'s step.
 -/
 
 namespace ProverAsm.Bus.X64.Products.BL
@@ -77,6 +78,14 @@ theorem w505_536_0 : ∀ lv, run code jumpTargets stops (c505 0).i (c505 0).S = 
     ∀ l ∈ lv, l.stop = .at 536 → l.conds.head? = some (capMax, true) := by
   intro lv hw; rw [w505_0] at hw; cases hw; decide
 
+/-- **`c641 → c670`**, `next`'s `malloc` of `24 capL` bytes: the call leaf passes `callOk2` under
+`σ641`, its block in RAX (60), its writes in the frame's slot and the local area; RSP 8 below the
+local area, RDI `24 capL`. -/
+theorem ok641_0 : ((run code jumpTargets stops (c641 0).i (c641 0).S).getD []).all (fun l =>
+    l.stop != .call "malloc" 670 ||
+      (callOk2 σ641 [(.rax, 60)] [] (c641 0) (c670 0) 25 l.S [(9, 0, 8), (8, 40, 1448)] [] [] &&
+        l.S.reg .rsp == some (.ptr 8 (-8)) && l.S.reg .rdi == some (x3 (.bin .mul .W64 capL (.lit 8))))) = true := by
+  heavy_decide
 
 end
 
