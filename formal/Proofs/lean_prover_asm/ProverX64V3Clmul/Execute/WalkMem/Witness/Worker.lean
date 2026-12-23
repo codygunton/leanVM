@@ -347,7 +347,7 @@ theorem planOk_w {d : DataMem} (hd : SegWalk.Kit.Agree wwReads d wmem) :
     SegWalk.Kit.PlanOk wwReads d (A planA) wPh wPlan := by
   have h := planAt fun p hp ↦ hd p (.inl hp)
   refine ⟨⟨h.atPtr, h.atLen, h.listsPtr, h.listsLen, h.streamsPtr, h.streamsLen, h.program, h.opsPtr,
-    h.opsLen, h.atEntry, h.ops, h.nonempty, h.fits⟩, ?_⟩
+    h.opsLen, h.atEntry, h.ops, h.nonempty, h.fits⟩, ?_, fun _ _ l hl ↦ absurd hl (by simp [wPlan])⟩
   rintro c hpl hph hplan - q hq
   have ok : ∀ {a : BitVec 64} {o n : Nat}, a.toNat = dBase + o → 0x600 ≤ o → o + n ≤ 0x800 →
       NoWrap a n ∧ ∀ j < n, wwReads (a + BitVec.ofNat 64 j) := fun ha h1 h2 ↦

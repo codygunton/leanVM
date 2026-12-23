@@ -59,12 +59,12 @@ def FwFreeIn (keeps l : List (Nat × Nat)) : Bool :=
 /-- **A handler's frame writes miss `KeepB`** (`keepOffs`). -/
 def FwFree (l : List (Nat × Nat)) : Bool := FwFreeIn keepOffs l
 
-/-- **From the error exit `e` to the walk's** (10251): from the loop at `s`, the error at
-`errOff e` (`192(%rsp)` but at `AllocDyn`'s 9896) owning `eb` and the registers the exit copies
-from (`ErrExitRegs`, over a handler's
-context `oc` at the loop's RSP), the code reaches 10251 with the error at the result, the loop
-still at `s`, every step to the exit a step to there, the frame kept. -/
-def ExitOk [Host] (k e : Nat) : Prop :=
+/-- **From the error exit `e` to the walk's** (10251), through the frame's scratch `sc` (ranges
+`(offset, bytes)` from `R`): from the loop at `s`, the error at `errOff e` (`192(%rsp)` but at
+`AllocDyn`'s 9896) owning `eb` and the registers the exit copies from (`ErrExitRegs`, over a
+handler's context `oc` at the loop's RSP), the code reaches 10251 with the error at the result,
+the loop still at `s`, every step to the exit a step to there, the frame kept but `sc`. -/
+def ExitOk [Host] (k e : Nat) (sc : List (Nat × Nat)) : Prop :=
   ∀ (c : Ctx) (s : LS) (oc : OpCtx) (st : MachineState) (eb : List Region), oc.R = c.R →
     On c s st.data → st.pc = Host.addrOf (k + e) →
     ErrAt st.data.dmem (c.R + BitVec.ofNat 64 (errOff e)) eb →
@@ -72,7 +72,17 @@ def ExitOk [Host] (k e : Nat) : Prop :=
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 10251) ∧ On c s st'.data ∧
       (∀ {s0 : LS} {eb0 : List Region} {m0 : MachineData}, Step c s0 s eb0 m0 st.data →
         Step c s0 s eb0 m0 st'.data) ∧ ErrAt st'.data.dmem c.res eb ∧
-      ∀ p, c.inFrame p → st'.data.dmem.get? p = st.data.dmem.get? p) st
+      ∀ p, c.inFrame p → (∀ r ∈ sc, ¬ InRange (c.slot r.1) r.2 p) →
+        st'.data.dmem.get? p = st.data.dmem.get? p) st
+
+/-- `ExitOk` through more scratch. -/
+theorem ExitOk.mono [Host] {k e : Nat} {sc sc' : List (Nat × Nat)} (h : ExitOk k e sc)
+    (hsub : ∀ r ∈ sc, r ∈ sc') : ExitOk k e sc' := fun c s oc st eb hR hon hpc herr hregs ↦
+  (h c s oc st eb hR hon hpc herr hregs).mono fun _ ⟨hpc', hon', hst, herr', hfr⟩ ↦
+    ⟨hpc', hon', hst, herr', fun p hp hn ↦ hfr p hp fun r hr ↦ hn r (hsub r hr)⟩
+
+/-- A scratch range `r` as a walk's write range of region `0` (`limW`). -/
+def scLim (r : Nat × Nat) : Nat × Nat × Nat := (0, r.1 + 8, r.1 + 8 + r.2)
 
 /-- **An op handler's end in the model's terms**, the op `op` run from the loop's state `s` at
 `m`, the handler's frame writes `fw`, its error exits `exits`: at the back edge (9534) with
@@ -146,6 +156,36 @@ theorem keepB_inFrame (hnw : NoWrap (c.R - 8#64) frameRegBytes) {p : BitVec 64} 
   omega
 
 omit [Kraken.Labels] in
+/-- **Ranges `l` that `FwFreeIn keeps` passes miss `keeps`' ranges** inside the frame. -/
+theorem scratch_miss {keeps l : List (Nat × Nat)} (hl : FwFreeIn keeps l = true)
+    (hnw : NoWrap (c.R - 8#64) frameRegBytes) {p : BitVec 64} {r : Nat × Nat} (hr : r ∈ keeps)
+    (hr1 : r.1 + 8 + r.2 ≤ frameRegBytes) (hr2 : 0 < r.2) (hp : InRange (c.slot r.1) r.2 p)
+    {q : Nat × Nat} (hq : q ∈ l) (hw : InRange (c.slot q.1) q.2 p) : False := by
+  obtain ⟨h1, h2⟩ := slot_range (c := c) hnw hr1 hr2 hp
+  have hq' := List.all_eq_true.1 hl q hq
+  simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq, List.all_eq_true] at hq'
+  obtain ⟨⟨hq1, hq2⟩, hq3⟩ := hq'
+  have hqr := slot_range (c := c) hnw hq1 hq2 hw
+  have := hq3 r hr
+  omega
+
+omit [Kraken.Labels] in
+/-- **A byte of slot `o`'s `n` bytes, as numbers**: region `0`'s offsets `[o + 8, o + 8 + n)`
+(`slot_range`'s converse). -/
+theorem slot_of_range (hnw : NoWrap (c.R - 8#64) frameRegBytes) {o n : Nat}
+    (hle : o + 8 + n ≤ frameRegBytes) {p : BitVec 64}
+    (h1 : (c.R - 8#64).toNat + (o + 8) ≤ p.toNat) (h2 : p.toNat < (c.R - 8#64).toNat + (o + 8) + n) :
+    InRange (c.slot o) n p := by
+  have hF : frameRegBytes = 2808 := rfl
+  unfold NoWrap at hnw
+  rw [hF] at hnw hle
+  have hta : (c.slot o).toNat = (c.R - 8#64).toNat + (o + 8) := by
+    rw [← c.slot_eq, BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (a := o + 8) (by omega),
+      Nat.mod_eq_of_lt (by omega)]
+  rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hta]; omega), hta]
+  exact ⟨h1, h2⟩
+
+omit [Kraken.Labels] in
 /-- **A handler's frame writes miss the ranges `keeps`**, given `FwFreeIn`: a byte the handler
 writes (`frameW` over a context at RSP `R`) is in no range `r` of `keeps` inside the frame. -/
 theorem frameW_miss {oc : OpCtx} (hR : oc.R = c.R) {keeps l : List (Nat × Nat)}
@@ -163,13 +203,17 @@ theorem frameW_miss {oc : OpCtx} (hR : oc.R = c.R) {keeps l : List (Nat × Nat)}
     have hnw8 : (c.R - 8#64).toNat + 8 ≤ 2 ^ 64 := by omega
     rw [ProverX64V3Clmul.Runtime.inRange_iff hnw8] at hw
     omega
-  · have hq' := List.all_eq_true.1 hl q hq
-    simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq, List.all_eq_true] at hq'
-    obtain ⟨⟨hq1, hq2⟩, hq3⟩ := hq'
-    change InRange (c.slot q.1) q.2 p at hw
-    have hqr := slot_range (c := c) hnw hq1 hq2 hw
-    have := hq3 r hr
-    omega
+  · exact scratch_miss hl hnw hr hr1 hr2 hp hq hw
+
+omit [Kraken.Labels] in
+/-- **Scratch that `FwFree` passes misses `KeepB`.** -/
+theorem keepB_scratch {sc : List (Nat × Nat)} (hsc : FwFree sc = true)
+    (hnw : NoWrap (c.R - 8#64) frameRegBytes) {p : BitVec 64} (hk : KeepB c p) :
+    ∀ r ∈ sc, ¬ InRange (c.slot r.1) r.2 p := fun _ hq hw ↦ by
+  obtain ⟨r, hr, hp⟩ := keepB_offs hk
+  have hok := List.all_eq_true.1 keepOffs_ok r hr
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
+  exact scratch_miss hsc hnw hr hok.1 hok.2 hp hq hw
 
 omit [Kraken.Labels] in
 /-- **A handler's frame writes miss `KeepB`**, given `FwFree`. -/
@@ -283,32 +327,50 @@ theorem OpPre.toOp (P : OpPre c s op m) (M : OpModel s) : SegWalk.OpPre (c.opc s
 
 /-- **From a walk to the walk's error exit**: a walk from `e` to 10251 from a state `S0` the loop
 matches (`hSA` by default), its leaf RSP `R`, R15 kept, writing only the result's 104 bytes, those
-of the error at `errOff e` (`hres`, given the exit's registers). -/
-theorem exit_of_leaf (hpl : Placed code k) {jt : List (Nat × Nat)} {e : Nat} {S0 S : SState}
-    (hw : run code jt [10251] e S0 = some [⟨[], S, .at 10251⟩])
+of the error at `errOff e` (`hres`, given the exit's registers), and the frame's scratch `sc`
+inside the frame, which `frameFree` passes. -/
+theorem exit_of_leaf (hpl : Placed code k) (sc : List (Nat × Nat)) {jt : List (Nat × Nat)} {e : Nat}
+    {S0 S : SState} (hw : run code jt [10251] e S0 = some [⟨[], S, .at 10251⟩])
     (hrsp : S.reg .rsp = some (.ptr 0 8)) (hr15 : S.reg .r15 = some (.reg .r15))
-    (hww : writesWithin S [(1, 0, 104)] = true)
+    (hww : writesWithin S ((1, 0, 104) :: sc.map scLim) = true)
     (hres : ∀ (c : Ctx) (s : LS) (oc : OpCtx) (m m' : MachineData), oc.R = c.R → On c s m →
       ErrExitRegs oc e m → Match (c.env m [] [] 0) S m' → ∀ i < errBytes,
         m'.dmem.get? (c.res + BitVec.ofNat 64 i) =
           m.dmem.get? (c.R + BitVec.ofNat 64 (errOff e) + BitVec.ofNat 64 i))
     (hS0 : ∀ (c : Ctx) (s : LS) (m : MachineData), On c s m → Match (c.env m [] [] 0) S0 m := by
-      exact fun _ _ _ h ↦ h.match0) :
-    ExitOk k e := by
+      exact fun _ _ _ h ↦ h.match0)
+    (hin : sc.all (fun r ↦ decide (r.1 + 8 + r.2 ≤ frameRegBytes)) = true := by decide)
+    (hok : frameFree true [] (sc.map scLim) = true := by decide) :
+    ExitOk k e sc := by
   intro c s oc st eb hR h hpc herr hregs
+  have hnw : NoWrap (c.R - 8#64) frameRegBytes :=
+    (h.loop_ok _ (List.mem_append_left _ List.mem_cons_self)).2
   have hwf : (c.env st.data [] [] 0).WFRo := h.env_wf (fun _ h ↦ absurd h List.not_mem_nil)
     (fun _ h ↦ absurd h List.not_mem_nil) fun _ _ _ _ _ _ hj _ ↦ by simp at hj
   refine walk_then hpl hw hwf ⟨trivial, trivial⟩ hpc (hS0 c s st.data h)
     ⟨fun st' ⟨hm, _, hpc'⟩ ↦ .done _ ?_, trivial⟩
-  obtain ⟨hon, hst, herr', hfr⟩ := h.err_exit_res hwf hm hrsp hr15 hww herr
+  have hok' := h.frameFree_ok (ex := []) (ret := 0) hok
+  obtain ⟨hon, hst, herr', hfr⟩ := h.err_exit_res hwf hm hrsp hr15 hww
+    (fun p hp ↦ ⟨(hok' p hp).1, fun h ↦ (hok' p hp).2 (.inl h), fun h ↦ (hok' p hp).2 (.inr (.inl h)),
+      fun h ↦ (hok' p hp).2 (.inr (.inr ⟨rfl, h⟩))⟩) herr
     (hres c s oc st.data st'.data hR h hregs hm)
-  exact ⟨hpc', hon, hst, herr', hfr⟩
+  refine ⟨hpc', hon, hst, herr', fun p hp hn ↦ hfr p hp ?_⟩
+  -- A byte of the leaf's scratch is in a range of `sc`.
+  rintro ⟨q, hq, b, sz, hb, h1, h2⟩
+  obtain ⟨r, hr, rfl⟩ := List.mem_map.1 hq
+  have hb0 : (c.env st.data [] [] 0).regions[0]? = some (c.R - 8#64, frameRegBytes) := rfl
+  rw [show (scLim r).1 = 0 from rfl, hb0, Option.some.injEq, Prod.mk.injEq] at hb
+  obtain ⟨rfl, -⟩ := hb
+  have hle := of_decide_eq_true (List.all_eq_true.1 hin r hr)
+  have e : (scLim r).2.2 = r.1 + 8 + r.2 := rfl
+  exact hn r hr (slot_of_range hnw hle h1 (by omega))
 
 /-- **An op handler's end lifted to the loop's** (`OpPost`): the back edge by `On.of_opStep`; an
 error exit by `On.of_opStep` (the run's state `s.r`) then `ExitOk`; a stop. An op's exits have
 the error at `192(%rsp)` (`hoff`). -/
 theorem op_post (P : OpPre c s op m) {fw : BitVec 64 → Prop} (hfw : ∀ p, fw p → ¬ KeepB c p)
-    {exits : List Nat} (hex : ∀ e ∈ exits, ExitOk k e) (hoff : ∀ e ∈ exits, errOff e = 192)
+    {exits : List Nat} {sc : List (Nat × Nat)} (hsc : FwFree sc = true)
+    (hex : ∀ e ∈ exits, ExitOk k e sc) (hoff : ∀ e ∈ exits, errOff e = 192)
     {st : MachineState}
     (ho : OpOut k c s op m fw exits st) : Eventually (step1 Host.exe) (OpPost c k s op m) st := by
   have h := P.on
@@ -341,7 +403,7 @@ theorem op_post (P : OpPre c s op m) {fw : BitVec 64 → Prop} (hfw : ∀ p, fw 
     refine (hex e he c _ (c.opc s m) st eb rfl hon hpc herr0 hE.regs).mono
       fun st' ⟨hpc', hon', hlift, herr', hfr⟩ ↦ .inl ⟨fun p hp ↦ ?_,
         .inr ⟨hpc', _, eb, f, hon', hlift hstp, herr', fun b hb hin ↦ ?_, hrun⟩⟩
-    · rw [hfr p (keepB_inFrame hnw (.inl hp))]
+    · rw [hfr p (keepB_inFrame hnw (.inl hp)) (keepB_scratch hsc hnw (.inl hp))]
       exact hk p (.inl hp)
     · have h1 := hfresh b hb
       have h2 := hebK b hb

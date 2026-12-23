@@ -15,7 +15,6 @@ namespace ProverX64V3Clmul.Execute.SegWalk.RowKit
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
 open ProverX64V3Clmul.Execute.SegmentsSegment (code)
-open ProverX64V3Clmul.Execute.SegWalk.Arith.Row (fixupGrowOneSym)
 
 public section
 

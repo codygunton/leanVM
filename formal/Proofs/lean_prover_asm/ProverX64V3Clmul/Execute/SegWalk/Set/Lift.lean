@@ -2,7 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Set.Assemble
 public import ProverX64V3Clmul.Execute.SegWalk.Set.Exit
-public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.Drain
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Bump.Plan
 import ProverAsm.Heavy
 
 /-!
@@ -38,7 +38,7 @@ theorem setMem_rows (s : SegMem GPow) (c : Nat) (k : E) :
       (setMem s c k).seg.nbump = 0 := by
   rw [setMem_eq]
   refine ⟨fun t ↦ ?_, rfl, rfl⟩
-  simp only [SegMem.row, ProverAsm.Model.Segments.setAt, Arith.Row.bump_rows,
+  simp only [SegMem.row, ProverAsm.Model.Segments.setAt, RowKit.bump_rows,
     SegMem.put_rows]
   by_cases ht : t = 2
   · subst ht
@@ -70,8 +70,8 @@ theorem set_post {k : Nat} (hpl : Placed code k) {c : Ctx} {s : LS} {o : Nat} {v
     have := M.fit x
     omega
   refine (set_spec hpl hC (P.toOp M) hS0 hfr hfit M.pcNext hrows).bind fun st hst ↦
-    op_post (fw := fw (c.opc s m)) (exits := [10452]) P
-      (fun p hw hk ↦ frameW_free (by decide) hnw hw hk)
+    op_post (fw := fw (c.opc s m)) (exits := [10452]) (sc := []) P
+      (fun p hw hk ↦ frameW_free (by decide) hnw hw hk) (by decide)
       (fun e he ↦ by rw [List.mem_singleton.1 he]; exact exit_10452 hpl) (by decide) ?_
   rcases hst with ⟨hpc, hlt, hN⟩ | ⟨hpc, hge, hE⟩ | hs
   · have hlt' : s.r.fp + o < maxCells := hlt

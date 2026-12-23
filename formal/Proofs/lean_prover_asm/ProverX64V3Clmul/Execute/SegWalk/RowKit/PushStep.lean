@@ -14,7 +14,7 @@ the rows' blocks go from `rb` to `rb'` (`LiveSwap`), the machine's bytes kept. `
 composes the two into the `OpStep` of `OpNext`.
 -/
 
-namespace ProverX64V3Clmul.Execute.SegWalk.Arith.Row
+namespace ProverX64V3Clmul.Execute.SegWalk.RowKit
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
@@ -113,4 +113,4 @@ theorem opStep_of_push (hl : LiveApart σ m0.dmem) (hb : BlocksLive σ m0.dmem h
 
 end
 
-end ProverX64V3Clmul.Execute.SegWalk.Arith.Row
+end ProverX64V3Clmul.Execute.SegWalk.RowKit

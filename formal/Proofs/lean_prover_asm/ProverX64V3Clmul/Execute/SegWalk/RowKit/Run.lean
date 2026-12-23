@@ -2,7 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.RowKit.PushE4
 public import ProverX64V3Clmul.Execute.SegWalk.RowKit.DrainRun
-public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.Stop
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Stop
 
 /-!
 # An opcode handler's row (x86-64): the drain and the push, composed
@@ -23,7 +23,6 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
 open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.SegmentsSegment (code)
-open ProverX64V3Clmul.Execute.SegWalk.Arith.Row (fixupGrowOneSym stop10657)
 open ProverAsm.Model.Segments (SegMem)
 open ProverX64V3Clmul.Execute.SegWalk.Arith (RowsOff)
 open ProverAsm.Model.Hints (GPow)

@@ -56,6 +56,7 @@ structure Opened [Kraken.Labels] (K : WalkKit GPow) (LK : LoopKit) (S : Nat) (σ
   planAt : PlanAt LK.HintAt LK.OpAt m.dmem (reg m .rsi) ph plan
   planReads : ∀ c : Ctx, c.pl = reg m .rsi → c.ph = ph → c.plan = plan → c.lp = lpOf ph →
     ∀ q, PlanRange c q → NoWrap q.1 q.2 ∧ ∀ j < q.2, K.reads (q.1 + BitVec.ofNat 64 j)
+  refs : RefsOk K.reads m.dmem (lpOf ph) plan
   gpow : GPowAt m.dmem ga gh x.1.1.g
   inv : x.1.1.g.Inv
   gBlocks : gh.blocks x.1.1.g = K.gBlocks m.dmem ga x.1.1.g
@@ -83,7 +84,7 @@ variable [Kraken.Labels] {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : N
 theorem Opened.exists_of (P : SegWalkPre K rt S σ plan x stop pg pgt ga n bl m)
     (HL : HeapLaws K LK) (SL : SharedLaws K LK) :
     Nonempty (Opened K LK S σ plan x pg pgt ga n bl m) := by
-  obtain ⟨ph, hPA, hPR⟩ := SL.shared_plan _ _ _ _ _ P.shared
+  obtain ⟨ph, hPA, hPR, hRf⟩ := SL.shared_plan _ _ _ _ _ P.shared
   obtain ⟨gh, hG, hinv, hgb, hgd, hgp, hgr⟩ := SL.shared_gpow _ _ _ _ _ P.shared
   obtain ⟨tb, htab⟩ := P.table
   obtain ⟨hs, es, hc, pcs, hrun, hcap, hent⟩ := P.objs.run
@@ -108,6 +109,7 @@ theorem Opened.exists_of (P : SegWalkPre K rt S σ plan x stop pg pgt ga n bl m)
       lb := lb
       planAt := hPA
       planReads := hPR
+      refs := hRf
       gpow := hG
       inv := hinv
       gBlocks := hgb

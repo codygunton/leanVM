@@ -94,7 +94,7 @@ theorem arith_ok_eq {isXor : Bool} {r r' : Run} {a b c : Nat} {mem mem' : SegMem
     · cases h
     · obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj h)
       refine ⟨rfl, fun t ↦ ?_, rfl, rfl⟩
-      simp only [rowOut, SegMem.row, ProverAsm.Model.Segments.setAt, Row.bump_rows,
+      simp only [rowOut, SegMem.row, ProverAsm.Model.Segments.setAt, RowKit.bump_rows,
         SegMem.put_rows, Reads.readsOut_rows, backRun_rows hb]
       by_cases ht : t = (if isXor then 0 else 1)
       · subst ht
@@ -129,7 +129,7 @@ theorem arith_post {k : Nat} (hpl : Placed code k) {c : Ctx} {s : LS} {isXor : B
     lt_of_le_of_lt (M.rows _) (lt_trans M.lim (by decide))
   refine (arith_spec (r := s.r) hpl hC (P.toOp M) hA0 hfr M.pcNext hrows M.fit rfl rfl).bind
     fun st hst ↦ op_post (fw := fw (c.opc s m)) (exits := errExits) P
-      (fun p hw hk ↦ frameW_free (by decide) hnw hw hk) (exits_ok hpl) (by decide) ?_
+      (fun p hw hk ↦ frameW_free (by decide) hnw hw hk) (by decide) (exits_ok hpl) (by decide) ?_
   rcases hst with ⟨hpc, r', s', hrun, hN⟩ | ⟨e, he, hpc, f, hrun, hE⟩ | hs
   all_goals try change runArithS (M := SegMem GPow) isXor s.r a b c' s.mem = _ at hrun
   · obtain ⟨rfl, hrows', hpend, hnb⟩ := arith_ok_eq hrun

@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Back.Zero.Walks
-public import ProverX64V3Clmul.Execute.SegWalk.Arith.Cells.Err
+public import ProverX64V3Clmul.Execute.SegWalk.CellsKit.Err
 
 /-!
 # `walk::<Segment>`'s `Xor`/`Mul` handler (x86-64), `back`'s zero error: the call
@@ -14,8 +14,8 @@ the segment's machine there, `HFrame z`): the walk stores `BackSolveThroughZero`
 with `ErrBody z 4` and memory changed since `z.m0` only in the cuts' dirty ranges, the callees'
 outer memory and unmapped bytes.
 
-`ErrReads`: what `ExecError::new` reads besides its arguments (the program's sites, their bytes,
-the strings), which the frame's writes keep.
+`CellsKit.ErrReads`: what `ExecError::new` reads besides its arguments (the program's sites, their
+bytes, the strings), which the frame's writes keep.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.Arith.Back.Zero
@@ -30,19 +30,11 @@ open ProverX64V3Clmul.Execute.SegWalk.FrameAddress (Out NoH ErrBody RcIns rc_fra
   known_of_wordAt toNat_ofNat_of_wordAt edgeOk2_lim)
 open ProverAsm.Model.Segments (SegMem)
 open ProverAsm.Model.Hints (GPow)
-open ProverX64V3Clmul.Execute.SegWalk.Arith.Cells (afterErr exitErr limErr climErr resErr
-  regions_rs frameBytes dirtyRs)
+open ProverX64V3Clmul.Execute.SegWalk.Arith.Cells (dirtyRs)
+open ProverX64V3Clmul.Execute.SegWalk.CellsKit (afterErr exitErr limErr climErr resErr regions_rs
+  frameBytes ErrReads)
 
 @[expose] public section
-
-/-- **What `ExecError::new` reads, kept by the frame's writes**: at a call (RSP `R - 8`) from
-memory that agrees with `z.m0` outside the frame, the program's sites (`SitesAt`), their bytes
-(`SitesOff`) and the strings (`ErrConstsAt`), under `z.σ`. -/
-def ErrReads [Kraken.Labels] (z : HCtx) : Prop :=
-  ∀ m : MachineData, rspOf m = z.R - 8#64 →
-    (∀ p, ¬ InRange (frameReg z.R).1 (frameReg z.R).2 p → m.dmem.get? p = z.m0.dmem.get? p) →
-    SitesAt m.dmem (BitVec.ofNat 64 z.prog) ∧ SitesOff z.σ m z.S (BitVec.ofNat 64 z.prog) ∧
-      ErrConstsAt z.σ m z.S
 
 /-- **The handler's context at `m`**: `c`'s, the runtime `σ1`, the tables `h1`, the machine `s`,
 `TABLE` `tb1` (a step's witnesses at `m`). -/
@@ -106,7 +98,7 @@ theorem gZ_fixed (H : HFrame z) : Fixed z.m0 8 (gZ z) where
     rw [this, H.rsp, BitVec.sub_add_cancel]
 
 /-- **A cut over the frame alone is well formed** where the frame is mapped. -/
-theorem wf_rs (H : HFrame z) {B : Cut2} (hrs : B.rs = Cells.rs) {g : Nat → BitVec 64}
+theorem wf_rs (H : HFrame z) {B : Cut2} (hrs : B.rs = CellsKit.rs) {g : Nat → BitVec 64}
     (hg : Gh z g) {d : MachineData} (hmap : Mapped d.dmem (z.R - 8#64) (frameBytes + 8)) :
     (B.envAt k g d).WFRo := by
   have hreg := regions_rs (k := k) hrs (g := g) (d := d)
@@ -130,16 +122,16 @@ theorem entry_at (H : HFrame z) (hdf : z.m0.df = false)
     have hg := gZ_gh H
     have hfx := gZ_fixed H
     have b0 : (entry.envAt k (gZ z) z.m0).base 0 = z.R - 8#64 := by
-      rw [Cells.base_rs (k := k) rfl]; exact hg.base
+      rw [CellsKit.base_rs (k := k) rfl]; exact hg.base
     refine Cut2.match_of (fun p hp ↦ ?_) (fun w hw i hi ↦ ?_) (fun p hp ↦ by cases hp)
       (fun p hp ↦ by cases hp) (fun p hp ↦ by cases hp) (fun p hp ↦ by cases hp)
-    · simp only [entry, Cells.mkCut, List.cons_append, List.nil_append, List.mem_cons,
+    · simp only [entry, CellsKit.mkCut, List.cons_append, List.nil_append, List.mem_cons,
         List.not_mem_nil, or_false] at hp
       rcases hp with rfl | rfl
       · show rspOf z.m0 = (entry.envAt k (gZ z) z.m0).base 0 + BitVec.ofInt 64 8
         rw [b0, H.rsp]; exact (BitVec.sub_add_cancel _ _).symm
       · exact (hfx.regs .r15).symm
-    · simp only [entry, Cells.mkCut, List.mem_cons, List.not_mem_nil, or_false] at hw
+    · simp only [entry, CellsKit.mkCut, List.mem_cons, List.not_mem_nil, or_false] at hw
       change z.m0.dmem.get? ((entry.envAt k (gZ z) z.m0).base w.r + BitVec.ofNat 64 (w.off + i)) =
         some (Sym.byteOf (w.v.eval (entry.envAt k (gZ z) z.m0)) i)
       rcases hw with rfl | rfl <;> dsimp only at hi ⊢ <;> rw [b0]
@@ -181,14 +173,14 @@ theorem inLim_frame (H : HFrame z) {env : Env}
   omega
 
 /-- **The call of `ExecError::new`** from the walk's call leaf: at the cut after it
-(`afterErr 10505`) with `PA`, or a stop entry in the call. -/
+(`afterErr dirtyRs 10505`) with `PA`, or a stop entry in the call. -/
 theorem zero_call (hE : ExecErrorNewSpec z.rt z.S) (H : HFrame z)
     (hrd : ErrReads z)
     (hA : At2 k z.m0 8 (Out z) NoH entry (PZ z) (gZ z) ⟨z.m0, Host.addrOf (k + 10497)⟩)
     {st1 : MachineState} (hm : Match (entry.envAt k (gZ z) z.m0) wZ.S0 st1.data)
     (hpc : Stop.Ok (entry.envAt k (gZ z) z.m0) k st1 (.call execErrorNewLabel 10505)) :
     Eventually (step1 Host.exe) (fun st2 ↦
-      At2 k z.m0 8 (Out z) NoH (afterErr 10505) (PA z)
+      At2 k z.m0 8 (Out z) NoH (afterErr dirtyRs 10505) (PA z)
         (gC [] [] resErr (entry.envAt k (gZ z) z.m0) st2.data) st2 ∨ AtStop st2) st1 := by
   obtain ⟨hok, hlim, hcov, hrsp, hrdi, hrcx, hrsi⟩ := ok_ZErr
   obtain ⟨hg, hdf⟩ := hA.p
@@ -268,7 +260,8 @@ theorem zero_call (hE : ExecErrorNewSpec z.rt z.S) (H : HFrame z)
       rw [eE, eF]
       simp only [errBytes]
       omega
-  refine Eventually.bind (hA.callS (Stp := AtStop) (B := afterErr 10505) (σ := []) (res := [])
+  refine Eventually.bind (hA.callS (Stp := AtStop) (B := afterErr dirtyRs 10505) (σ := [])
+    (res := [])
     (resM := resErr) (p := 1) (cp := []) (H' := NoH) (P' := PA z)
     (Rc := RcIns env z) hm hpc (hE z.σ) key rfl hok ?_) ?_
   · intro st2 hq
@@ -392,25 +385,27 @@ theorem zero_call (hE : ExecErrorNewSpec z.rt z.S) (H : HFrame z)
 
 /-- **From the cut after `ExecError::new` to the error exit** (9807): `ZOut`. -/
 theorem zero_exit (hp : Placed code k) (H : HFrame z) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k z.m0 8 (Out z) NoH (afterErr 10505) (PA z) g st) :
+    (hA : At2 k z.m0 8 (Out z) NoH (afterErr dirtyRs 10505) (PA z) g st) :
     Eventually (step1 Host.exe)
       (fun st' ↦ st'.pc = Host.addrOf (k + 9807) ∧ ZOut z st'.data) st := by
   obtain ⟨hg, hdf, hbody⟩ := hA.p
   refine hA.walk hp wZE ⟨trivial, trivial⟩ ⟨fun st' hl ↦ ?_, trivial⟩
   obtain ⟨hm, -, hpc⟩ := hl
   obtain ⟨hok, hcov, hrspE⟩ := ok_ZExit
-  have hreg : ((afterErr 10505).envAt k g st.data).regions = [(z.R - 8#64, frameBytes + 8)] := by
+  have hreg : ((afterErr dirtyRs 10505).envAt k g st.data).regions =
+      [(z.R - 8#64, frameBytes + 8)] := by
     rw [regions_rs (k := k) rfl, hg.base]
   have hsame : ∀ q, st'.data.dmem.get? q = st.data.dmem.get? q := fun q ↦
     hm.sameOutside_within hA.wf (edgeOk2_lim hok) q fun ⟨_, hq, _⟩ ↦ by cases hq
-  have hg' : Gh z (gOf [] ((afterErr 10505).envAt k g st.data)) := hg
-  have hB : At2 k z.m0 8 (Out z) NoH (exitErr 9807) (fun g _ ↦ Gh z g)
-      (gOf [] ((afterErr 10505).envAt k g st.data)) st' :=
-    hA.next (B := exitErr 9807) (σ := []) (p := 1) hm hpc hok (fresh2_none (Nat.le_of_eq rfl))
+  have hg' : Gh z (gOf [] ((afterErr dirtyRs 10505).envAt k g st.data)) := hg
+  have hB : At2 k z.m0 8 (Out z) NoH (exitErr dirtyRs 9807) (fun g _ ↦ Gh z g)
+      (gOf [] ((afterErr dirtyRs 10505).envAt k g st.data)) st' :=
+    hA.next (B := exitErr dirtyRs 9807) (σ := []) (p := 1) hm hpc hok
+      (fresh2_none (Nat.le_of_eq rfl))
       (fun q hq ↦ by cases hq) (fun q hq ↦ by cases hq)
       (fun a ha ↦ .inl (covered_all (σ := []) (ex := []) (fun _ _ ↦ rfl) hcov
         (ha.elim (fun h ↦ by rw [List.append_nil] at h; exact h) False.elim))) hg'
-  have hreg' : ((exitErr 9807).envAt k (gOf [] ((afterErr 10505).envAt k g st.data))
+  have hreg' : ((exitErr dirtyRs 9807).envAt k (gOf [] ((afterErr dirtyRs 10505).envAt k g st.data))
       st'.data).regions = [(z.R - 8#64, frameBytes + 8)] := by
     rw [regions_rs (k := k) rfl, hg'.base]
   have hT1 := H.on.rt.1.1
@@ -420,13 +415,13 @@ theorem zero_exit (hp : Placed code k) (H : HFrame z) {g : Nat → BitVec 64} {s
   · -- RSP: region 0's base plus 8
     show st'.data.regs.get64 .rsp = _
     rw [hm.regs .rsp _ hrspE]
-    show ((afterErr 10505).envAt k g st.data).base 0 + BitVec.ofInt 64 8 = _
+    show ((afterErr dirtyRs 10505).envAt k g st.data).base 0 + BitVec.ofInt 64 8 = _
     rw [Env.base_eq (by rw [hreg]; rfl)]
     exact BitVec.sub_add_cancel _ _
   · rcases h with ⟨q, hq, b, sz, hb, h1, h2⟩ | h | h | h
     · rw [hreg'] at hb
       have hq0 : q.1 = 0 := by
-        simp only [exitErr, Cells.mkCut, dirtyRs, List.mem_cons, List.not_mem_nil,
+        simp only [exitErr, CellsKit.mkCut, dirtyRs, List.mem_cons, List.not_mem_nil,
           or_false] at hq
         rcases hq with rfl | rfl | rfl | rfl | rfl <;> rfl
       rw [hq0] at hb

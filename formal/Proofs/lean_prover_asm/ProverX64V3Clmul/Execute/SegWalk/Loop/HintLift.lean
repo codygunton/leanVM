@@ -20,10 +20,13 @@ handler, as `OpLift.lean` does for the ops:
 - `On.opStep_of`: a hint's run on the segment's machine (`SegStep`, or an error exit's `ErrOut`)
   is an opcode handler's run (`OpStep`) that keeps the rows' blocks, so that `On.of_opStep` lifts
   it; `On.rowsAt_of`: the rows' tables stay in place.
-- `hint_post`: the handler's end in the model's terms (`HintOut`: the next hint with
-  `HandlerNext`, an error exit with `ErrOut`, the error stored and the exit's registers, the next
-  hint after a pop of stream `sid`, or a stop) gives `HintPost`, by `On.of_opStep` (a pop's by
-  `On.of_opStepT`, the taken streams' `Vec` by `TakenAt.popped`) and, at an error exit, `ExitOk`.
+- `hint_postNF`: the handler's end in the model's terms (`HintOutNF`: the next hint with
+  `HandlerNext` and `next_free` at `524`, an error exit with `ErrOut`, the error stored and the
+  exit's registers, the next hint after a pop of stream `sid`, or a stop) gives `HintPost`, by
+  `On.of_opStepW` (a pop's by `On.of_opStepT`, the taken streams' `Vec` by `TakenAt.popped`) and,
+  at an error exit, `ExitOk`. The handler's frame writes may touch `next_free` (`HintKeepNF`: what
+  the loop keeps but it), as the allocations' do.
+- `hint_post`: the same for a handler that keeps `next_free` (`HintOut`, `HintOut.toNF`).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.Loop
@@ -46,6 +49,55 @@ def HintKeep (c : Ctx) (p : BitVec 64) : Prop :=
 def hintKeepOffs : List (Nat × Nat) :=
   keepOffs ++ [(12, 4), (184, 8), (136, 4), (64, 8), (128, 8), (96, 8), (104, 8), (112, 8),
     (792, 8), (472, 8), (512, 8), (1152, 160), (1424, 32)]
+
+/-- **`HintKeep` but `next_free`** (`524`): the bytes the loop keeps past a hint that writes
+`next_free`. -/
+def HintKeepNF (c : Ctx) (p : BitVec 64) : Prop :=
+  slotBytes c p ∨ InRange (c.slot 124) 4 p ∨ InRange (c.slot 1384) 8 p ∨ iterBytes c p ∨
+    hintLoopBytes c p ∨ rowsArea c.R p
+
+/-- `HintKeepNF`'s ranges `(offset, bytes)` from `R`: `hintKeepOffs` but `(524, 4)`. -/
+def hintKeepOffsNF : List (Nat × Nat) :=
+  slotOffs ++ [(1392, 4), (1088, 4), (1840, 8), (1456, 8), (1832, 8), (2744, 56), (124, 4),
+    (1384, 8), (12, 4), (184, 8), (136, 4), (64, 8), (128, 8), (96, 8), (104, 8), (112, 8),
+    (792, 8), (472, 8), (512, 8), (1152, 160), (1424, 32)]
+
+/-- **A hint handler's end in the model's terms, `next_free` written**: as `HintOut`, but at the
+next hint, plain or after a pop, the run `r'`'s `next_free` is the word at `524`, not the old one;
+`r'` keeps the rest of the run's state. -/
+def HintOutNF [Host] (k : Nat) (c : Ctx) (s : LS) (q : BitVec 64) (h : RHint) (sid : Nat)
+    (m : MachineData) (fw : BitVec 64 → Prop) (kept : List Reg64) (exits : List Nat)
+    (st : MachineState) : Prop :=
+  (st.pc = Host.addrOf (k + 250) ∧ ∃ (r' : Run) (mem' : SegMem GPow),
+      runHintS s.r h sid s.mem = .ok (r', mem') ∧
+      HandlerNext (c.hctx s q sid m) fw kept mem' st.data ∧
+      WordAt st.data.dmem (c.slot 524) 4 r'.nextFree ∧
+      (r'.steps = s.r.steps ∧ r'.streams = s.r.streams ∧
+        r'.bytecodeCount = s.r.bytecodeCount ∧ r'.fp = s.r.fp) ∧
+      mem'.seg.rows = s.mem.seg.rows ∧ mem'.seg.pending = s.mem.seg.pending ∧
+      mem'.seg.nbump = s.mem.seg.nbump) ∨
+  (∃ e ∈ exits, st.pc = Host.addrOf (k + e) ∧ ∃ (f : Fault) (tag : Nat) (mem' : SegMem GPow),
+      runHintS s.r h sid s.mem = .error f ∧
+      ErrOut (c.hctx s q sid m) fw kept mem' (ErrStoredAt (c.hctx s q sid m) (errOff e) tag)
+        st.data ∧
+      ErrExitRegs (c.opc s m) e st.data ∧ mem'.seg.rows = s.mem.seg.rows) ∨
+  (st.pc = Host.addrOf (k + 250) ∧ ∃ (r' : Run) (mem' : SegMem GPow),
+      runHintS s.r h sid s.mem = .ok (r', mem') ∧
+      HandlerEnd (c.hctx s q sid m) fw kept st.data ∧
+      (∃ σ' h' tb', SegStep c.rt (c.hS + 8) s.σ c.sa s.h s.mem c.pg c.pgt c.ga c.n c.gh s.tb
+        (fun p ↦ (c.hctx s q sid m).W p ∨
+          InRange (s.hs.ptr + BitVec.ofNat 64 (40 * sid) + 32#64) 8 p) σ' h' mem' tb' m st.data) ∧
+      sid < s.r.streams.size ∧
+      (∀ i (hi : i < r'.streams.size),
+        StreamAt st.data.dmem (s.hs.ptr + BitVec.ofNat 64 (40 * i)) (s.ent i) r'.streams[i]) ∧
+      (∀ i (hi : i < r'.streams.size) (hi' : i < s.r.streams.size),
+        r'.streams[i] = { s.r.streams[i] with next := r'.streams[i].next }) ∧
+      WordAt st.data.dmem (c.slot 524) 4 r'.nextFree ∧
+      (r'.steps = s.r.steps ∧ r'.streams.size = s.r.streams.size ∧
+        r'.bytecodeCount = s.r.bytecodeCount ∧ r'.fp = s.r.fp) ∧
+      mem'.seg.rows = s.mem.seg.rows ∧ mem'.seg.pending = s.mem.seg.pending ∧
+      mem'.seg.nbump = s.mem.seg.nbump) ∨
+  AtStop st
 
 /-- **A hint handler's end in the model's terms**, the hint `h` at `q` of stream `sid` run from
 the loop's state `s` at `m`, the handler's frame writes `fw`, the registers it keeps `kept`, its
@@ -101,6 +153,12 @@ theorem hintKeepOffs_ok :
       true := by
   decide
 
+/-- `HintKeepNF`'s ranges lie in the frame and miss `next_free`'s. -/
+theorem hintKeepOffsNF_ok :
+    hintKeepOffsNF.all (fun r ↦ decide (r.1 + 8 + r.2 ≤ frameRegBytes) && decide (0 < r.2)) =
+      true ∧ FwFreeIn hintKeepOffsNF [(524, 4)] = true := by
+  decide
+
 section
 variable [Kraken.Labels] {c : Ctx}
 
@@ -129,6 +187,65 @@ theorem hintKeep_offs {p : BitVec 64} (h : HintKeep c p) :
   · exact ⟨(1424, 32), hm (by simp), h⟩
 
 omit [Kraken.Labels] in
+/-- A `HintKeepNF` byte is in one of `hintKeepOffsNF`' ranges. -/
+theorem HintKeepNF.offs {p : BitVec 64} (h : HintKeepNF c p) :
+    ∃ r ∈ hintKeepOffsNF, InRange (c.slot r.1) r.2 p := by
+  have hm : ∀ {r : Nat × Nat}, r ∈ [(1392, 4), (1088, 4), (1840, 8), (1456, 8), (1832, 8),
+      (2744, 56), (124, 4), (1384, 8), (12, 4), (184, 8), (136, 4), (64, 8), (128, 8), (96, 8),
+      (104, 8), (112, 8), (792, 8), (472, 8), (512, 8), (1152, 160), (1424, 32)] →
+      r ∈ hintKeepOffsNF := List.mem_append_right _
+  rcases h with (⟨w, hw, h⟩ | h | h | h | h | h | h) | h | h | (h | h | h | h | h | h | h) |
+    (h | h | h | h) | (h | h)
+  · exact ⟨w, List.mem_append_left _ hw, h⟩
+  · exact ⟨(1392, 4), hm (by simp), h⟩
+  · exact ⟨(1088, 4), hm (by simp), h⟩
+  · exact ⟨(1840, 8), hm (by simp), h⟩
+  · exact ⟨(1456, 8), hm (by simp), h⟩
+  · exact ⟨(1832, 8), hm (by simp), h⟩
+  · exact ⟨(2744, 56), hm (by simp), h⟩
+  · exact ⟨(124, 4), hm (by simp), h⟩
+  · exact ⟨(1384, 8), hm (by simp), h⟩
+  · exact ⟨(12, 4), hm (by simp), h⟩
+  · exact ⟨(184, 8), hm (by simp), h⟩
+  · exact ⟨(136, 4), hm (by simp), h⟩
+  · exact ⟨(64, 8), hm (by simp), h⟩
+  · exact ⟨(128, 8), hm (by simp), h⟩
+  · exact ⟨(96, 8), hm (by simp), h⟩
+  · exact ⟨(104, 8), hm (by simp), h⟩
+  · exact ⟨(112, 8), hm (by simp), h⟩
+  · exact ⟨(792, 8), hm (by simp), h⟩
+  · exact ⟨(472, 8), hm (by simp), h⟩
+  · exact ⟨(512, 8), hm (by simp), h⟩
+  · exact ⟨(1152, 160), hm (by simp), h⟩
+  · exact ⟨(1424, 32), hm (by simp), h⟩
+
+omit [Kraken.Labels] in
+/-- A `HintKeepNF` byte is a `HintKeep` byte. -/
+theorem HintKeepNF.hintKeep {p : BitVec 64} (h : HintKeepNF c p) : HintKeep c p := by
+  rcases h with h | h | h | h | h | h
+  exacts [.inl (.inl h), .inl (.inr (.inl h)), .inl (.inr (.inr (.inr h))), .inr (.inl h),
+    .inr (.inr (.inl h)), .inr (.inr (.inr h))]
+
+omit [Kraken.Labels] in
+/-- **A `HintKeepNF` byte is none of `next_free`'s.** -/
+theorem HintKeepNF.not_nf (hnw : NoWrap (c.R - 8#64) frameRegBytes) {p : BitVec 64}
+    (h : HintKeepNF c p) : ¬ InRange (c.slot 524) 4 p := fun h5 ↦ by
+  obtain ⟨r, hr, hp⟩ := h.offs
+  have hok := List.all_eq_true.1 hintKeepOffsNF_ok.1 r hr
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
+  exact scratch_miss (q := (524, 4)) hintKeepOffsNF_ok.2 hnw hr hok.1 hok.2 hp
+    List.mem_cons_self h5
+
+omit [Kraken.Labels] in
+/-- **A `HintKeep` byte is `next_free`'s or a `HintKeepNF` byte.** -/
+theorem hintKeep_nf {p : BitVec 64} (h : HintKeep c p) :
+    InRange (c.slot 524) 4 p ∨ HintKeepNF c p := by
+  rcases h with (h | h | h | h) | h | h | h
+  exacts [.inr (.inl h), .inr (.inr (.inl h)), .inl h, .inr (.inr (.inr (.inl h))),
+    .inr (.inr (.inr (.inr (.inl h)))), .inr (.inr (.inr (.inr (.inr (.inl h))))),
+    .inr (.inr (.inr (.inr (.inr (.inr h)))))]
+
+omit [Kraken.Labels] in
 /-- **A `HintKeep` byte is the frame's.** -/
 theorem hintKeep_inFrame (hnw : NoWrap (c.R - 8#64) frameRegBytes) {p : BitVec 64}
     (h : HintKeep c p) : c.inFrame p := by
@@ -141,6 +258,16 @@ theorem hintKeep_inFrame (hnw : NoWrap (c.R - 8#64) frameRegBytes) {p : BitVec 6
   show InRange (c.R - 8#64) frameRegBytes p
   rw [ProverX64V3Clmul.Runtime.inRange_iff hnw']
   omega
+
+omit [Kraken.Labels] in
+/-- **Scratch that `FwFreeIn hintKeepOffs` passes misses `HintKeep`.** -/
+theorem hintKeep_scratch {sc : List (Nat × Nat)} (hsc : FwFreeIn hintKeepOffs sc = true)
+    (hnw : NoWrap (c.R - 8#64) frameRegBytes) {p : BitVec 64} (hk : HintKeep c p) :
+    ∀ r ∈ sc, ¬ InRange (c.slot r.1) r.2 p := fun _ hq hw ↦ by
+  obtain ⟨r, hr, hp⟩ := hintKeep_offs hk
+  have hok := List.all_eq_true.1 hintKeepOffs_ok r hr
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
+  exact scratch_miss hsc hnw hr hok.1 hok.2 hp hq hw
 
 omit [Kraken.Labels] in
 /-- **A hint handler's frame writes miss `HintKeep`**, given `FwFreeIn hintKeepOffs`. -/
@@ -444,61 +571,102 @@ theorem TakenAt.popped (h : TakenAt c s d) {σ' : RtState} {mem' : SegMem GPow} 
 
 end
 
+/-- **An error exit's end with a weaker result.** -/
+theorem _root_.ProverX64V3Clmul.Execute.SegWalk.ErrOut.mono [Kraken.Labels] {c : HCtx}
+    {fw : BitVec 64 → Prop} {kept : List Reg64} {s' : SegMem GPow}
+    {R R' : List Region → MachineData → Prop} {m : MachineData} (h : ErrOut c fw kept s' R m)
+    (hR : ∀ eb, R eb m → R' eb m) : ErrOut c fw kept s' R' m :=
+  { h with
+    err := let ⟨σ', h', tb', eb, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10⟩ := h.err
+      ⟨σ', h', tb', eb, a1, a2, a3, a4, a5, a6, a7, a8, a9, hR eb a10⟩ }
+
 /-! ## The end -/
 
 variable [Host] {k : Nat} {c : Ctx} {s : LS} {m : MachineData} {i n : Nat} {hp sp : BitVec 64}
   {h : RHint} {sid : Nat}
 
-/-- **A hint handler's end lifted to the loop's** (`HintPost`): the next hint by `On.opStep_of`
-and `On.of_opStep`; an error exit by the same (the run's state `s.r`), then `ExitOk`; a stop.
-`kept` holds R15, the frame writes `fw` miss `HintKeep`. -/
-theorem hint_post (P : HintPre c s i n hp sp h sid m) {fw : BitVec 64 → Prop} {kept : List Reg64}
-    (hr15 : Reg64.r15 ∈ kept) (hfw : ∀ p, fw p → ¬ HintKeep c p) {exits : List Nat}
-    (hex : ∀ e ∈ exits, ExitOk k e) {st : MachineState}
+/-- **A handler's end that keeps `next_free`, in `HintOutNF`'s terms**: the frame writes missing
+`HintKeep`, its bytes at `524` are the loop's, the run's `next_free`. -/
+theorem HintOut.toNF (P : HintPre c s i n hp sp h sid m) {fw : BitVec 64 → Prop}
+    {kept : List Reg64} (hfw : ∀ p, fw p → ¬ HintKeep c p) {exits : List Nat} {st : MachineState}
     (ho : HintOut k c s (hintAddr hp i) h sid m fw kept exits st) :
+    HintOutNF k c s (hintAddr hp i) h sid m fw kept exits st := by
+  have hn := P.on
+  have hnw : NoWrap (c.R - 8#64) frameRegBytes :=
+    (hn.loop_ok _ (List.mem_append_left _ List.mem_cons_self)).2
+  have nf : ∀ {m' : MachineData} {r' : Run},
+      HandlerEnd (c.hctx s (hintAddr hp i) sid m) fw kept m' → r'.nextFree = s.r.nextFree →
+      WordAt m'.dmem (c.slot 524) 4 r'.nextFree := fun hE hnf ↦ by
+    rw [hnf]
+    refine hn.held.nextFree.of_agree fun j hj ↦ ?_
+    have hk : HintKeep c (c.slot 524 + BitVec.ofNat 64 j) :=
+      .inl (.inr (.inr (.inl (inRange_off0 hj))))
+    exact hE.keep _ (hintKeep_inFrame hnw hk) fun hf ↦ hfw _ hf hk
+  rcases ho with ⟨hpc, r', mem', hrun, hN, ⟨hnf, hst, hstr, hcnt, hfp'⟩, hrows, hpend, hnb⟩ |
+    he | ⟨hpc, r', mem', hrun, hE, hstep, hsid, hstA, hnx, ⟨hnf, hst, hsz, hcnt, hfp'⟩, hrows,
+      hpend, hnb⟩ | hs
+  · exact .inl ⟨hpc, r', mem', hrun, hN, nf hN.toHandlerEnd hnf, ⟨hst, hstr, hcnt, hfp'⟩, hrows,
+      hpend, hnb⟩
+  · exact .inr (.inl he)
+  · exact .inr (.inr (.inl ⟨hpc, r', mem', hrun, hE, hstep, hsid, hstA, hnx, nf hE hnf,
+      ⟨hst, hsz, hcnt, hfp'⟩, hrows, hpend, hnb⟩))
+  · exact .inr (.inr (.inr hs))
+
+/-- **A hint handler's end lifted to the loop's** (`HintPost`), `next_free` written: the next hint
+by `On.opStep_of` and `On.of_opStepW` (the run's `next_free` at `524`); an error exit by the same,
+the run's state `s.r` with `next_free` the word the handler left at `524`, then `ExitOk` through
+scratch `sc`; a stop. `kept` holds R15, the frame writes `fw` miss `HintKeep` but `next_free`'s
+bytes, and `sc` misses `HintKeep`. -/
+theorem hint_postNF (P : HintPre c s i n hp sp h sid m) {fw : BitVec 64 → Prop}
+    {kept : List Reg64} (hr15 : Reg64.r15 ∈ kept)
+    (hfw : ∀ p, fw p → HintKeep c p → InRange (c.slot 524) 4 p) {exits : List Nat}
+    {sc : List (Nat × Nat)} (hsc : FwFreeIn hintKeepOffs sc = true)
+    (hex : ∀ e ∈ exits, ExitOk k e sc) {st : MachineState}
+    (ho : HintOutNF k c s (hintAddr hp i) h sid m fw kept exits st) :
     Eventually (step1 Host.exe) (HintPost c k s h sid m) st := by
   have hn := P.on
   have H := hn.held
   have hnw : NoWrap (c.R - 8#64) frameRegBytes :=
     (hn.loop_ok _ (List.mem_append_left _ List.mem_cons_self)).2
-  -- The frame's bytes the loop keeps, at an end of the handler.
+  -- The frame's bytes the loop keeps but `next_free`, at an end of the handler.
   have keep : ∀ {m' : MachineData}, HandlerEnd (c.hctx s (hintAddr hp i) sid m) fw kept m' →
-      ∀ p, HintKeep c p → m'.dmem.get? p = m.dmem.get? p :=
-    fun hE p hp ↦ hE.keep p (hintKeep_inFrame hnw hp) fun hf ↦ hfw p hf hp
-  have sub : ∀ {p}, slotBytes c p ∨ InRange (c.slot 524) 4 p ∨ InRange (c.slot 1384) 8 p →
-      HintKeep c p := fun hp ↦ by
-    rcases hp with hp | hp | hp
-    exacts [.inl (.inl hp), .inl (.inr (.inr (.inl hp))), .inl (.inr (.inr (.inr hp)))]
+      ∀ p, HintKeepNF c p → m'.dmem.get? p = m.dmem.get? p :=
+    fun hE p hp ↦ hE.keep p (hintKeep_inFrame hnw hp.hintKeep) fun hf ↦
+      hp.not_nf hnw (hfw p hf hp.hintKeep)
+  have sub : ∀ {p}, slotBytes c p ∨ InRange (c.slot 1384) 8 p → HintKeepNF c p :=
+    fun hp ↦ hp.elim .inl fun hp ↦ .inr (.inr (.inl hp))
   have locals : ∀ {p}, slotBytes c p ∨ iterBytes c p ∨ (true = true ∧ hintLoopBytes c p) →
-      HintKeep c p := fun hp ↦ by
+      HintKeepNF c p := fun hp ↦ by
     rcases hp with hp | hp | ⟨-, hp⟩
-    exacts [.inl (.inl hp), .inr (.inl hp), .inr (.inr (.inl hp))]
+    exacts [.inl hp, .inr (.inr (.inr (.inl hp))), .inr (.inr (.inr (.inr (.inl hp))))]
+  have rows : ∀ {p}, rowsArea c.R p → HintKeepNF c p :=
+    fun hp ↦ .inr (.inr (.inr (.inr (.inr hp))))
   have hW : ∀ p, (c.hctx s (hintAddr hp i) sid m).W p → scratchRet m (c.hS + 8) p ∨ c.inFrame p :=
     fun _ hp ↦ hp
-  have hfp : ∀ {m' : MachineData}, (∀ p, HintKeep c p → m'.dmem.get? p = m.dmem.get? p) →
+  have hfp : ∀ {m' : MachineData}, (∀ p, HintKeepNF c p → m'.dmem.get? p = m.dmem.get? p) →
       WordAt m'.dmem (c.slot 124) 4 s.r.fp := fun hk ↦
-    H.fp.of_agree fun j hj ↦ hk _ (.inl (.inr (.inl (inRange_off0 hj))))
+    H.fp.of_agree fun j hj ↦ hk _ (.inr (.inl (inRange_off0 hj)))
   have hW3 : ∀ {X : BitVec 64 → Prop}, (∀ p, X p → InRegions (s.hs.block 40) p) →
       ∀ p, (c.hctx s (hintAddr hp i) sid m).W p ∨ X p →
         scratchRet m (c.hS + 8) p ∨ c.inFrame p ∨ InRegions (s.hs.block 40) p :=
     fun hX p hp ↦ hp.elim (fun h ↦ (hW p h).imp_right .inl) fun hx ↦ .inr (.inr (hX p hx))
-  rcases ho with ⟨hpc, r', mem', hrun, hN, ⟨hnf, hst, hstr, hcnt, hfp'⟩, hrows, hpend, hnb⟩ |
+  rcases ho with ⟨hpc, r', mem', hrun, hN, hnf, ⟨hst, hstr, hcnt, hfp'⟩, hrows, hpend, hnb⟩ |
     ⟨e, he, hpc, f, tag, mem', hrun, hE, hregs, hrows⟩ |
-    ⟨hpc, r', mem', hrun, hE, ⟨σ', h', tb', hstep⟩, hsid, hstA, hnx,
-      ⟨hnf, hst, hsz, hcnt, hfp'⟩, hrows, hpend, hnb⟩ | hs
+    ⟨hpc, r', mem', hrun, hE, ⟨σ', h', tb', hstep⟩, hsid, hstA, hnx, hnf,
+      ⟨hst, hsz, hcnt, hfp'⟩, hrows, hpend, hnb⟩ | hs
   · have hk := keep hN.toHandlerEnd
     obtain ⟨σ', h', tb', hstep⟩ := hN.step
     have hlive : ∀ b ∈ rowBlocks s.rs, b ∈ σ'.live := fun b hb ↦
       (hstep.live b).2 (.inl ⟨(H.rows.live b hb).1, hn.row_not_seg hb⟩)
     have hra := hn.rowsAt_of (fun p hp ↦ (hW p hp).imp_right .inl) hstep.frame hstep.table
-      hstep.tableHanded hlive (fun p hp ↦ hk p (.inr (.inr (.inr hp)))) hrows
+      hstep.tableHanded hlive (fun p hp ↦ hk p (rows hp)) hrows
     have hos := hn.opStep_of (eb := []) hstep.frame hstep.held hstep.g hstep.table
       (by rw [List.append_nil]; exact hstep.live)
       (fun b hb ↦ hstep.handed b (by rw [List.append_nil] at hb; exact hb)) hstep.tableHanded
       hstep.empty (fun _ hb ↦ by cases hb)
-    obtain ⟨hon, hstp, -⟩ := hn.of_opStep hos hW hra (fun _ hb ↦ by cases hb) hN.rsp hN.df
-      (hN.saved _ hr15) (fun p hp ↦ hk p (sub hp)) (r' := r') (by rw [hfp']; exact hfp hk)
-      ⟨hnf, hst, hstr, hcnt⟩
+    obtain ⟨hon, hstp, -⟩ := hn.of_opStepW hos hW hra (fun _ hb ↦ by cases hb) hN.rsp hN.df
+      (hN.saved _ hr15) (fun p hp ↦ hk p (sub hp)) (r' := r') (by rw [hfp']; exact hfp hk) hnf
+      ⟨hst, hstr, hcnt⟩
     exact .done _ (.inl ⟨fun p hp ↦ hk p (locals hp),
       .inl ⟨hpc, _, hon, hstp, hrun, rfl, hrows, hpend, hnb⟩⟩)
   · have hk := keep hE.toHandlerEnd
@@ -507,14 +675,20 @@ theorem hint_post (P : HintPre c s i n hp sp h sid m) {fw : BitVec 64 → Prop} 
     have hlive : ∀ b ∈ rowBlocks s.rs, b ∈ σ'.live := fun b hb ↦
       (hls b).2 (.inl ⟨(H.rows.live b hb).1, hn.row_not_seg hb⟩)
     have hra := hn.rowsAt_of (fun p hp ↦ (hW p hp).imp_right .inl) hfr ht hth hlive
-      (fun p hp ↦ hk p (.inr (.inr (.inr hp)))) hrows
+      (fun p hp ↦ hk p (rows hp)) hrows
     have hos := hn.opStep_of hfr hH hg ht hls hhd hth hem hnot
-    obtain ⟨hon, hstp, hebK⟩ := hn.of_opStep (r' := s.r) hos hW hra hpos hE.rsp hE.df
-      (hE.saved _ hr15) (fun p hp ↦ hk p (sub hp)) (hfp hk) ⟨rfl, rfl, rfl, rfl⟩
+    -- `next_free`'s bytes stay data memory, whatever the handler left there: the run's state with
+    -- that word.
+    have hmap : Mapped m.dmem (c.slot 524) 4 := H.nextFree.1
+    obtain ⟨v, hnf⟩ : ∃ v, WordAt st.data.dmem (c.slot 524) 4 v :=
+      ⟨_, fun j hj ↦ hfr.1 _ (hmap j hj), rfl⟩
+    obtain ⟨hon, hstp, hebK⟩ := hn.of_opStepW (r' := { s.r with nextFree := v }) hos hW hra hpos
+      hE.rsp hE.df (hE.saved _ hr15) (fun p hp ↦ hk p (sub hp)) (hfp hk) hnf ⟨rfl, rfl, rfl⟩
     refine (hex e he c _ (c.opc s m) st eb rfl hon hpc herr hregs).mono
       fun st' ⟨hpc', hon', hlift, herr', hfr'⟩ ↦ .inl ⟨fun p hp ↦ ?_,
         .inr ⟨hpc', _, eb, f, hon', hlift hstp, herr', fun b hb hin ↦ ?_, hrun⟩⟩
-    · rw [hfr' p (hintKeep_inFrame hnw (locals hp))]
+    · rw [hfr' p (hintKeep_inFrame hnw (locals hp).hintKeep)
+        (hintKeep_scratch hsc hnw (locals hp).hintKeep)]
       exact hk p (locals hp)
     · have h1 := hnot b hb
       have h2 := hebK b hb
@@ -535,7 +709,7 @@ theorem hint_post (P : HintPre c s i n hp sp h sid m) {fw : BitVec 64 → Prop} 
     have hlive : ∀ b ∈ rowBlocks s.rs, b ∈ σ'.live := fun b hb ↦
       (hstep.live b).2 (.inl ⟨(H.rows.live b hb).1, hn.row_not_seg hb⟩)
     have hra := hn.rowsAt_of (hW3 hX) hstep.frame hstep.table hstep.tableHanded hlive
-      (fun p hp ↦ hk p (.inr (.inr (.inr hp)))) hrows
+      (fun p hp ↦ hk p (rows hp)) hrows
     have hos := hn.opStep_of (eb := []) hstep.frame hstep.held hstep.g hstep.table
       (by rw [List.append_nil]; exact hstep.live)
       (fun b hb ↦ hstep.handed b (by rw [List.append_nil] at hb; exact hb)) hstep.tableHanded
@@ -543,12 +717,22 @@ theorem hint_post (P : HintPre c s i n hp sp h sid m) {fw : BitVec 64 → Prop} 
     obtain ⟨hon, hstp, -⟩ := hn.of_opStepT hX hos
       (fun p hp ↦ hp.elim (fun h ↦ (hW p h).imp_right .inl) fun hx ↦ .inr (.inr hx)) hra
       (fun _ hb ↦ by cases hb) hE.rsp hE.df (hE.saved _ hr15) (fun p hp ↦ hk p (sub hp))
-      (r' := r') (by rw [hfp']; exact hfp hk) ⟨hnf, hst, hsz⟩ fun hag ↦
+      (r' := r') (by rw [hfp']; exact hfp hk) hnf ⟨hst, hsz⟩ fun hag ↦
         H.taken.popped hsz hcnt hstA hnx fun p hp ↦
           hag p (hp.elim (fun h ↦ .inr (.inl h)) fun h ↦ .inr (.inr h))
     exact .done _ (.inl ⟨fun p hp ↦ hk p (locals hp),
       .inl ⟨hpc, _, hon, hstp, hrun, rfl, hrows, hpend, hnb⟩⟩)
   · exact .done _ (.inr hs)
+
+/-- **A hint handler's end lifted to the loop's** (`HintPost`), `next_free` kept: `hint_postNF`
+through `HintOut.toNF`. `kept` holds R15, the frame writes `fw` and `sc` miss `HintKeep`. -/
+theorem hint_post (P : HintPre c s i n hp sp h sid m) {fw : BitVec 64 → Prop} {kept : List Reg64}
+    (hr15 : Reg64.r15 ∈ kept) (hfw : ∀ p, fw p → ¬ HintKeep c p) {exits : List Nat}
+    {sc : List (Nat × Nat)} (hsc : FwFreeIn hintKeepOffs sc = true)
+    (hex : ∀ e ∈ exits, ExitOk k e sc) {st : MachineState}
+    (ho : HintOut k c s (hintAddr hp i) h sid m fw kept exits st) :
+    Eventually (step1 Host.exe) (HintPost c k s h sid m) st :=
+  hint_postNF P hr15 (fun p hf hk ↦ (hfw p hf hk).elim) hsc hex (ho.toNF P hfw)
 
 end
 
@@ -556,6 +740,7 @@ end
 #guard_axioms ProverX64V3Clmul.Execute.SegWalk.Loop.On.opStep_of
 #guard_axioms ProverX64V3Clmul.Execute.SegWalk.Loop.On.rowsAt_of
 #guard_axioms ProverX64V3Clmul.Execute.SegWalk.Loop.TakenAt.popped
+#guard_axioms ProverX64V3Clmul.Execute.SegWalk.Loop.hint_postNF
 #guard_axioms ProverX64V3Clmul.Execute.SegWalk.Loop.hint_post
 
 end ProverX64V3Clmul.Execute.SegWalk.Loop
