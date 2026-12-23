@@ -22,7 +22,8 @@ lanes (`wLp`) and reaches the inlined `keccak_f` (4237): `PushDone`, from which 
 - `push_at`: the push from its state (`LanesAt`) to 4237, the loop with the lanes pushed
   (`On.of_lanesAt`).
 - `push_ok`: from `InputDone` to `PushDone` at 4237, through `grow_one` (its contract
-  `GrowOneSpecFor lanesGrowOneSym 200 8`) or not; `PushDone.roundsPre`.
+  `GrowOneSpecFor lanesGrowOneSym 200 8`) or not; `PushDone.roundsPre`, the rounds' precondition;
+  `PushDone.afterRounds`, the loop's state at 4718 from the rounds' postcondition.
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem.E5.Pre
@@ -371,9 +372,46 @@ theorem PushDone.roundsPre {s0 : LS} {m0 : MachineData} {offs : List Nat} {fl : 
   · rw [show 760 + 8 * i = (752 + 8 * i) + 8 by omega, slot_eq]
     exact hP.at752 i hi
 
+omit [Host] in
+/-- The rounds' frame ranges are an op handler's spills (`slotFree`). -/
+theorem rounds_slotFree : slotFree [] Rounds.lim0 = true := by decide
+
+/-- **After the inlined `keccak_f`** (4718, `RoundsPost` from `PushDone`'s machine `m`): the
+rounds wrote only their frame ranges (`Rounds.lim0`), off what `Held` reads and the fixed locals,
+so the loop holds `s` still, a `Step` from the op's entry `m0`, the fixed locals kept, the slots
+`752 + 8 i` the permuted lanes. -/
+theorem PushDone.afterRounds {s0 : LS} {m0 : MachineData} {offs : List Nat} {fl : KeccakFlags}
+    {pb out : Nat} {lanes : KeccakState} {s : LS} {m : MachineData}
+    (h0 : On c s0 L m0) (hP : PushDone c s0 L m0 offs fl pb out lanes s m) {st' : MachineState}
+    (hR : Rounds.RoundsPost m lanes st') :
+    On c s L st'.data ∧ Step c s0 s [] m0 st'.data ∧ KeepsSlots c m0 st'.data ∧
+      ∀ i (h : i < 25), WordAt st'.data.dmem (c.slot (752 + 8 * i)) 8
+        (LeanVM.Semantics.keccakF1600 lanes)[i].toNat := by
+  have hon := hP.on
+  obtain ⟨hrsp, hdf, hk, hs, hw⟩ := hR
+  rw [hon.rsp] at hs hrsp hw
+  set env := c.env m [] [] 0 with henv
+  have hb0 : env.regions[0]? = some (c.R - 8#64, frameBytes) := rfl
+  -- The rounds' writes, as the leaf's ranges of region `0`.
+  have hW : ∀ p, Rounds.Wr (c.R - 8#64) p → limW env Rounds.lim0 p := by
+    rintro p ⟨q, hq, h1, h2⟩
+    have hq0 : q.1 = 0 := by
+      simp only [Rounds.lim0, List.mem_cons, List.not_mem_nil, or_false] at hq
+      rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+        rfl | rfl <;> rfl
+    exact ⟨q, hq, _, _, by rw [hq0]; exact hb0, h1, h2⟩
+  have hok := hon.spills_okS (ex := []) (ret := 0) rounds_slotFree
+  have hs' : SameOutside m.dmem st'.data.dmem (limW env Rounds.lim0) := fun p hp ↦
+    hs p fun hw' ↦ hp (hW p hw')
+  refine ⟨hon.of_frame hrsp (hdf.trans hon.df) hk hs' hok,
+    Step.trans h0 hon hP.step (Step.of_fixed hon hk hs' fun p hp ↦ c.frame_or_name (hok p hp).1),
+    fun p hp ↦ (hs' p fun hw' ↦ (hok p hw').2.2 hp).trans (hP.keeps p hp), fun i hi ↦ ?_⟩
+  have := hw i hi
+  rwa [show 760 + 8 * i = (752 + 8 * i) + 8 by omega, slot_eq] at this
 end
 
 #guard_axioms ProverX64V3Clmul.Execute.WalkMem.E5.Pre.push_ok
 #guard_axioms ProverX64V3Clmul.Execute.WalkMem.E5.Pre.PushDone.roundsPre
+#guard_axioms ProverX64V3Clmul.Execute.WalkMem.E5.Pre.PushDone.afterRounds
 
 end ProverX64V3Clmul.Execute.WalkMem.E5.Pre
