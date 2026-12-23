@@ -45,7 +45,9 @@ variable [Host]
 /-- **The callees' contracts** of `walk::<Segment>` and its proved handlers, with `S` bytes of
 stack below a call from the loop: `Xor`/`Mul`'s row (`Arith.Row.Callees`: `over`, the pending
 counts', fixups' and chunks' `grow_one`, `malloc`), `F64::inv`, `spread`, the events'
-`grow_one`; `FrameAddress`'s cache insert; the loop's `drop_glue::<RowSet>` and `free`;
+`grow_one`; the cache's insert (`FrameAddress`'s, and the inlined `g_log_below` copies',
+`GLog.Spec`); `GPow::find` on the stack `T` below its frame (`findFrame`), called from those
+copies; the loop's `drop_glue::<RowSet>` and `free`;
 `Stream::pop`, its success path (`Pop.pop_spec`) with its frame and return slot, and its failing
 call (`PopFailOk`); `ExecError::new`'s code placed, and its callees `malloc`, `memcpy` and
 `format_inner` with `144` bytes fewer. -/
@@ -56,6 +58,7 @@ structure SegWalkCallees (rt : Runtime) (S : Nat) : Prop extends Arith.Row.Calle
   spread : SpreadSpec rt S
   event : GrowOneSpecFor eventGrowOneSym 32 8 rt S
   cacheInsert : CacheInsertSpec rt S
+  find : ∃ T, T + Hints.findFrame = S ∧ Hints.FindSpec rt T
   rowSetDrop : WalkMem.Glue.RowSetDropSpec rt S
   free : FreeSpec rt S
   pop : NativeRustcX64.Spec (Kraken.Labels.label! Execute.StreamPop.entryLabel) Pop.PopPre

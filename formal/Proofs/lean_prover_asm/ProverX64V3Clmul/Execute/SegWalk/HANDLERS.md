@@ -147,9 +147,11 @@ contracts (`Arith.Callees`: `over`, `spread`, `F64::inv`, `grow_one`, `malloc`,
   failure is one premise per hint (`PopFailOk`, user decision 7), as walk::<Mem>'s.
 
 The table (`Loop/Handlers.lean`): `SegWalkCallees` (every callee contract once, on the callees'
-stack `S - (walkFrame + 8)`), `OpenHandlers` (one `HintOk`/`OpOk` field per handler not proved
-yet), `handlersOk`, and `walk_seg_spec`, `walk_spec` with the callees and what is open. `Print`
-is closed by `Print.hintOk_print`: the plan has no print hint (`HintPre.noPrint`).
+stack `S - (walkFrame + 8)`; the inlined `g_log_below` copies' `GLog.Spec` take its `find`, on
+`T` with `T + findFrame = S`, and `cacheInsert`), `OpenHandlers` (one `HintOk`/`OpOk` field per
+handler not proved yet), `handlersOk`, and `walk_seg_spec`, `walk_spec` with the callees and what
+is open. `Print` is closed by `Print.hintOk_print`: the plan has no print hint
+(`HintPre.noPrint`).
 
 ## The other 20 handlers
 
