@@ -87,8 +87,8 @@ theorem endC_eval {E : Env} (hi : i < r.P0.size) (h41 : E.vars 41 = ph.ptr + Bit
 
 /-- **A fixup's store** (`bodyMem`): the machine `D (i + 1)` on its segment, the pending counts'
 bytes kept. -/
-theorem body_seg (P : r.Pre) (hTr : r.T = T)
-    (hrl : r.s.seg.rows r.t < 2 ^ 32) (W : DW T)
+theorem body_seg (P : r.Loc) (hTr : r.T = T)
+    (hrl : r.s.seg.rows r.t < 2 ^ 32) (W : DWD T)
     (hA : r.At k (bodyCut T) (r.qBody ph i) g st) {σ : List (Nat × Sym)} {B : Cut2}
     {d' : MachineData} (hm : Match ((bodyCut T).envAt k g st.data) W.body d')
     (hok : edgeOk2 σ (bodyCut T) B 3 W.body limBody = true) :
@@ -197,8 +197,8 @@ theorem P0_fit (hA : r.At k (bodyCut T) (r.qBody ph i) g st) :
   omega
 
 /-- **A fixup's store, the last pending count**: the drain's end. -/
-theorem body_done (P : r.Pre) (hTr : r.T = T)
-    (hrl : r.s.seg.rows r.t < 2 ^ 32) (W : DW T) {st' : MachineState}
+theorem body_done (P : r.Loc) (hTr : r.T = T)
+    (hrl : r.s.seg.rows r.t < 2 ^ 32) (W : DWD T) {st' : MachineState}
     (hA : r.At k (bodyCut T) (r.qBody ph i) g st)
     (hm : Match ((bodyCut T).envAt k g st.data) W.body st'.data)
     (hc : CondsOk ((bodyCut T).envAt k g st.data) [(endC, true)])
@@ -206,9 +206,9 @@ theorem body_done (P : r.Pre) (hTr : r.T = T)
     r.At k (drainedCut T) r.qDrained (gOf [] ((bodyCut T).envAt k g st.data)) st' := by
   obtain ⟨hg, -, -, -, hL, -⟩ := hA.p
   have hchk := W.ok
-  simp only [drainOk, drainChecks, List.all_cons, List.all_nil, id_eq, Bool.and_true,
+  simp only [drainDChecks, List.all_cons, List.all_nil, id_eq, Bool.and_true,
     Bool.and_eq_true, beq_iff_eq] at hchk
-  obtain ⟨-, -, -, -, -, -, ⟨hok, hcov⟩, -⟩ := hchk
+  obtain ⟨-, -, -, -, -, -, hok, hcov⟩ := hchk
   obtain ⟨hi, σc, hc', tbc, hSeg, -, -⟩ := body_seg P hTr hrl W hA hm hok
   have he : endC.eval ((bodyCut T).envAt k g st.data) = true := hc.1
   rw [endC_eval hi hL.1 hL.2.2.2.1 (P0_fit hA)] at he
@@ -218,8 +218,8 @@ theorem body_done (P : r.Pre) (hTr : r.T = T)
     rfl ⟨⟨σc, hc', tbc, by rw [← hN]; exact hSeg, trivial⟩, hL.2.2.2.2⟩
 
 /-- **A fixup's store, more pending counts**: the drain's head at pass `i + 1`. -/
-theorem body_loop (P : r.Pre) (hTr : r.T = T)
-    (hrl : r.s.seg.rows r.t < 2 ^ 32) (W : DW T) {st' : MachineState}
+theorem body_loop (P : r.Loc) (hTr : r.T = T)
+    (hrl : r.s.seg.rows r.t < 2 ^ 32) (W : DWD T) {st' : MachineState}
     (hA : r.At k (bodyCut T) (r.qBody ph i) g st)
     (hm : Match ((bodyCut T).envAt k g st.data) W.body st'.data)
     (hc : CondsOk ((bodyCut T).envAt k g st.data) [(endC, false)])
@@ -228,7 +228,7 @@ theorem body_loop (P : r.Pre) (hTr : r.T = T)
   obtain ⟨hg, -, -, -, hL, -⟩ := hA.p
   set E := (bodyCut T).envAt k g st.data with hE
   have hchk := W.ok
-  simp only [drainOk, drainChecks, List.all_cons, List.all_nil, id_eq, Bool.and_true,
+  simp only [drainDChecks, List.all_cons, List.all_nil, id_eq, Bool.and_true,
     Bool.and_eq_true, beq_iff_eq] at hchk
   obtain ⟨-, -, -, -, -, ⟨hok, hcov⟩, -⟩ := hchk
   obtain ⟨hi, σc, hc', tbc, hSeg, hph, hPI⟩ := body_seg P hTr hrl W hA hm hok

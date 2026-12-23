@@ -229,7 +229,7 @@ theorem a2_spec (hpl : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : OpPr
   have E := A.toEarly
   obtain ⟨σ1, h1, tb1, hw⟩ := E.step
   have P := pre_of H E.toMid hw
-  have hS0 : (rcOf c s m σ1 h1 tb1).Seg σ1 h1 s tb1 m := RowKit.RC.Pre.seg P
+  have hS0 : (rcOf c s m σ1 h1 tb1).Seg σ1 h1 s tb1 m := RowKit.RC.Loc.seg P.toLoc
   have hz := RowKit.RC.Seg.hf P hS0 E.rsp E.df
   have hgw : GWords (pctx c σ1 h1 s tb1 m) m.dmem := ⟨E.segW, E.cacheW, hz.on.held.full.g⟩
   -- `derefA`'s step, its writes the callees' stack.

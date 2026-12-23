@@ -69,7 +69,7 @@ theorem Push.chg (hb : r.BaseOk b) (H : r.Push b σc nb d) (hr : rspOf d = r.c.R
 /-- **A call into the runtime** from a cut `A` over the base regions: what it changed is the
 callees' outer memory, unmapped at the entry, or in its ranges `clim`; at `B` with the facts `Q'`,
 or a stop entry. -/
-theorem callRt (P : r.Pre) {A B : Cut2} (hrs : A.rs = rs0)
+theorem callRt (P : r.Loc) {A B : Cut2} (hrs : A.rs = rs0)
     {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState} (hA : r.At k A Q g st) {S : SState}
     {st1 : MachineState} (hm : Match (A.envAt k g st.data) S st1.data) {l : Label} {i : Nat}
@@ -134,7 +134,7 @@ theorem callRt (P : r.Pre) {A B : Cut2} (hrs : A.rs = rs0)
 
 /-- **A cut's new region inside a block of the push**: `len` bytes at `o` of `y ∈ nb`, apart from
 the regions `more` before it. -/
-theorem fresh2_nb (P : r.Pre) (hb : r.BaseOk b) (H : r.Push b σc nb d) {B : Cut2}
+theorem fresh2_nb (P : r.Loc) (hb : r.BaseOk b) (H : r.Push b σc nb d) {B : Cut2}
     {more : List (Nat × Nat)} {j len : Nat} (hlen : 0 < len)
     (hrs : B.rs = rs0 ++ more ++ [(j, len)]) (h2ro : 2 ∈ B.ro)
     (hborn : (3 + more.length) ∈ B.born) {g' : Nat → BitVec 64} (hg : r.Gh g')

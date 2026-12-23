@@ -35,7 +35,7 @@ variable [Host] {k : Nat} {r : RC} {c : Nat}
 namespace RC
 
 /-- **The page's cut to the cell's**: the page's pointer (the slot's word), the cell's address. -/
-theorem page_cell (B : r.BPre c) {coff : Sym} (hco : CellOff coff)
+theorem page_cell (B : r.BLoc c) {coff : Sym} (hco : CellOff coff)
     {D : List (Nat × Nat × Nat)} {ip ic : Nat} {regs regs' : List (Reg64 × Sym)}
     {ws ws' : List Write} {pidx : Sym} (hrspA : (pageOf D ip regs ws pidx).S.reg .rsp = some (.ptr 0 8))
     {g : Nat → BitVec 64} {st st' : MachineState}
@@ -122,7 +122,7 @@ theorem page_cell (B : r.BPre c) {coff : Sym} (hco : CellOff coff)
 /-- **The cell's cut to `bump(c)`'s end**: the cell's count, `counts` and `nbump` raised,
 `bump(c)` done (`sB_own`); ghost 40 the pending counts' length, the segment's word at `64`. The
 code spills the count to the frame's `o` (region 0's, `32(%rsp)` by default). -/
-theorem cell_tag (B : r.BPre c) {D : List (Nat × Nat × Nat)} {ic it : Nat}
+theorem cell_tag (B : r.BLoc c) {D : List (Nat × Nat × Nat)} {ic it : Nat}
     {regs regt : List (Reg64 × Sym)} {ws wst : List Write} {coff : Sym} {o : Nat}
     (hrspA : (cellOf D ic regs ws coff).S.reg .rsp = some (.ptr 0 8))
     {g : Nat → BitVec 64} {st st' : MachineState}
@@ -154,7 +154,7 @@ theorem cell_tag (B : r.BPre c) {D : List (Nat × Nat × Nat)} {ic it : Nat}
   have hcell : CellAt st.data.dmem (cellAddr r.c.pg c) ((s1 r.s c).mem.cells c) :=
     H.cells c hacn (by simp only [segReads, Bool.or_eq_true]; exact .inl hown)
   have hfit : (r.s.mem.cells c).count + 1 < 2 ^ 32 := by
-    have := B.fit c
+    have := B.fit
     simp only [SegMem.slot, hown, ↓reduceIte] at this
     exact this
   have hload : (Sym.load 3 24 4).eval (A.envAt k g st.data) =

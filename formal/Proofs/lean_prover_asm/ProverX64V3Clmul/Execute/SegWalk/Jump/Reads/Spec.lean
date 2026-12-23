@@ -113,7 +113,7 @@ theorem fault_at (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : OpPr
       (fun st ↦ (st.pc = Host.addrOf (k + 10053) ∧ OpErrOut c (fw c) 2 10053 st.data) ∨ AtStop st)
       ⟨d, Host.addrOf (k + i)⟩ := by
   obtain ⟨σ1, h1, tb1, hs0, hra, hOn, hFr, hlk, hro⟩ := M'.step
-  obtain ⟨h8, -, htop⟩ := RowKit.RC.frame_nums (Mid.pre H M')
+  obtain ⟨h8, -, htop⟩ := RowKit.RC.frame_nums ((Mid.pre H M')).toLoc
   exact ErrCall.err_spec hp hE H (by decide) (fun _ ↦ dirty_fw H (by decide)) M'.toOpEnd hs0 hra hOn hFr hlk hro M'.entry
     M'.own M'.progW (Mid.pre H M').pcW (by simp only [errBytes]; omega) ho2 (by decide)
     (by decide) hw hok
@@ -382,7 +382,7 @@ theorem reads_spec (hp : Placed code k) (hK : ReadKSpec c.rt c.S)
   let x : Nat → BitVec 64 := fun j ↦
     if j = 31 then BitVec.ofNat 64 c.prog else if j = 40 then reg m .rbx
     else if j = 41 then reg m .r12 else if j = 42 then reg m .r14 else 0
-  have hg := RowKit.RC.gE_gh P x
+  have hg := RowKit.RC.gE_gh P.toLoc x
   have b0 := (RowKit.RC.base_gh (k := k) (B := Reads.E) rfl hg (d := M.rc.m)).1
   have hA0 : M.rc.At k Reads.E (fun _ _ ↦ True) (M.rc.gE x) ⟨m, Host.addrOf (k + 4830)⟩ :=
     RowKit.RC.entry_at P (D := Reads.D) (i := 4830)

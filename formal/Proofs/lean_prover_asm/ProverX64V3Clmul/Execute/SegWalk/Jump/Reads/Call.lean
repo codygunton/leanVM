@@ -220,7 +220,7 @@ theorem read_call (hK : ReadKSpec r.c.rt r.c.S) (P : r.Pre) {A B : Cut2} (hrs : 
     rw [hq0, h0] at hb
     simp only [Option.some.injEq, Prod.mk.injEq] at hb
     obtain ⟨rfl, rfl⟩ := hb
-    obtain ⟨h8, e8, htop⟩ := RowKit.RC.frame_nums P
+    obtain ⟨h8, e8, htop⟩ := RowKit.RC.frame_nums P.toLoc
     refine foot_not_frame hS.step.held (RowKit.RC.Seg.frameOk P hS).1 hp ?_
     show InRange (r.c.R - 8#64) 2808 p
     rw [ProverX64V3Clmul.Runtime.inRange_iff (show (r.c.R - 8#64).toNat + 2808 ≤ 2 ^ 64 by
@@ -228,7 +228,7 @@ theorem read_call (hK : ReadKSpec r.c.rt r.c.S) (P : r.Pre) {A B : Cut2} (hrs : 
     rw [e8] at hlo hhi'
     omega
   · -- the result: in the call's ranges
-    obtain ⟨h8, e8, htop⟩ := RowKit.RC.frame_nums P
+    obtain ⟨h8, e8, htop⟩ := RowKit.RC.frame_nums P.toLoc
     obtain ⟨hnw, he, -⟩ := FrameAddress.frame_sub Z (j := o + 8) (n := faultBytes) (by omega)
       (by unfold frameRegBytes faultBytes; omega) (by decide)
     rw [Nat.add_sub_cancel] at hnw he

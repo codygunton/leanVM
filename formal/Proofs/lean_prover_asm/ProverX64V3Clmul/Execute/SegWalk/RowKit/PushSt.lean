@@ -71,8 +71,11 @@ def cB (cs : List (VecHdr × Nat)) : List Region :=
 
 variable [Kraken.Labels]
 
-/-- **The push's own writes**: the callees' stack, table `t`'s frame bytes. -/
-def PW (p : BitVec 64) : Prop := scratchRet r.m (r.c.S + 8) p ∨ InRange r.tA 32 p
+/-- **The push's own writes**: the callees' stack, the frame's bytes but the other tables' (table
+`t`'s, a new chunk's header `push_mut` reads, the row's bytes staged for its copy). -/
+def PW (p : BitVec 64) : Prop :=
+  scratchRet r.m (r.c.S + 8) p ∨ (InRange (frameReg r.c.R).1 (frameReg r.c.R).2 p ∧
+    ∀ u < 6, u ≠ r.t → ¬ InRange (r.c.R + BitVec.ofNat 64 (rowsOff u)) 32 p)
 
 /-- **The drain's end**: the machine on its segment as `sZ`, RSP `R`, the direction flag clear. -/
 structure BaseOk (b : PB) : Prop where
@@ -95,6 +98,13 @@ end
 /-! ## Lists of blocks -/
 
 public section
+
+/-- The six tables' frame bytes are 32 apart. -/
+theorem rowsOff_sep : ∀ u < 6, ∀ v < 6, u ≠ v →
+    rowsOff u + 32 ≤ rowsOff v ∨ rowsOff v + 32 ≤ rowsOff u := by decide
+
+theorem rowsOff_le : ∀ u < 6, 1152 ≤ rowsOff u ∧ rowsOff u ≤ 1424 := by decide
+
 
 theorem mem_othersOf {rs : Nat → RowTable} {t : Nat} {y : Region} :
     y ∈ othersOf rs t ↔ ∃ u < 6, u ≠ t ∧ y ∈ (rs u).blocks u := by
@@ -198,7 +208,7 @@ theorem rb_pos {y : Region} (hy : y ∈ rowBlocks r.c.rs) : 0 < y.2 := by
       exact Nat.mul_pos this (by omega)
 
 /-- **The other tables' and table `t`'s blocks, apart.** -/
-theorem oth_disj (P : r.Pre) : Disjoint (r.oth ++ r.ob) :=
+theorem oth_disj (P : r.Loc) : Disjoint (r.oth ++ r.ob) :=
   ⟨fun y hy ↦ P.rows.disj.1 y ((rowBlocks_perm r.c.rs r.Tok.ht).mem_iff.2 hy),
     ((rowBlocks_perm r.c.rs r.Tok.ht).pairwise P.rows.disj.2 fun h ↦ Hints.apart_symm h)⟩
 
@@ -207,7 +217,7 @@ theorem oth_rows {y : Region} (hy : y ∈ r.oth) : y ∈ rowBlocks r.c.rs :=
   (rowBlocks_perm r.c.rs r.Tok.ht).mem_iff.2 (List.mem_append_left _ hy)
 
 /-- A block of another table is none of table `t`'s. -/
-theorem oth_not_ob (P : r.Pre) {y : Region} (hy : y ∈ r.oth) : y ∉ r.ob := fun hy' ↦ by
+theorem oth_not_ob (P : r.Loc) {y : Region} (hy : y ∈ r.oth) : y ∉ r.ob := fun hy' ↦ by
   have := apart_self_pos (List.pairwise_append.1 (oth_disj P).2 |>.2.2 y hy y hy')
   have := rb_pos (oth_rows hy)
   omega
@@ -216,15 +226,15 @@ variable {b : PB}
 
 namespace BaseOk
 
-theorem on (P : r.Pre) (hb : r.BaseOk b) :
+theorem on (P : r.Loc) (hb : r.BaseOk b) :
     SegOn r.c.rt (r.c.S + 8) b.σ1 r.c.sa b.h1 r.sZ r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh b.tb1 b.m1 :=
   RC.Seg.on P hb.seg hb.rsp hb.df
 
-theorem frameOk (P : r.Pre) (hb : r.BaseOk b) :
+theorem frameOk (P : r.Loc) (hb : r.BaseOk b) :
     FrameOk b.σ1 b.m1.dmem r.c.R r.c.sa b.h1 r.sZ r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh b.tb1 :=
   (RC.Seg.frameOk P hb.seg).1
 
-theorem rows (P : r.Pre) (hb : r.BaseOk b) :
+theorem rows (P : r.Loc) (hb : r.BaseOk b) :
     RowsAt b.σ1 b.m1.dmem r.c.R r.sZ.seg r.c.rs ∧ RowsOff r.c b.h1 r.sZ b.tb1 :=
   RC.Seg.rows P hb.seg r.sZ_rows
 
@@ -234,12 +244,12 @@ theorem kept (hb : r.BaseOk b) : Kept r.m.dmem b.m1.dmem := hb.seg.step.frame.1
 theorem own (hb : r.BaseOk b) {p : BitVec 64} (hp : b.σ1.own p) : r.O p ∨ Unm r.m p :=
   hb.seg.own_out hp
 
-theorem scratch_eq (P : r.Pre) (hb : r.BaseOk b) {p : BitVec 64} :
+theorem scratch_eq (P : r.Loc) (hb : r.BaseOk b) {p : BitVec 64} :
     scratchRet r.m (r.c.S + 8) p ↔ scratchRet b.m1 (r.c.S + 8) p := by
   unfold scratchRet; rw [hb.rsp, P.mid.rsp]
 
 /-- A row block is no byte of the callees' stack. -/
-theorem rb_not_scratch (P : r.Pre) {y : Region} (hy : y ∈ rowBlocks r.c.rs) {p : BitVec 64}
+theorem rb_not_scratch (P : r.Loc) {y : Region} (hy : y ∈ rowBlocks r.c.rs) {p : BitVec 64}
     (hp : InRange y.1 y.2 p) : ¬ scratchRet r.m (r.c.S + 8) p := fun h ↦ by
   have hstkNW : NoWrap (rspOf r.m - BitVec.ofNat 64 (r.c.S + 8)) (r.c.S + 8 + 8) :=
     stack_noWrap P.on.rt.1
@@ -251,12 +261,12 @@ theorem rb_not_scratch (P : r.Pre) {y : Region} (hy : y ∈ rowBlocks r.c.rs) {p
   exact not_inRange_of_apart' (P.rows.live y hy).2.2 hstkNW hap hp h
 
 /-- A row block is no byte of the frame. -/
-theorem rb_not_frame (P : r.Pre) {y : Region} (hy : y ∈ rowBlocks r.c.rs) {p : BitVec 64}
+theorem rb_not_frame (P : r.Loc) {y : Region} (hy : y ∈ rowBlocks r.c.rs) {p : BitVec 64}
     (hp : InRange y.1 y.2 p) : ¬ InRange (frameReg r.c.R).1 (frameReg r.c.R).2 p :=
   not_inRange_of_apart' (P.rows.live y hy).2.2 P.fr.noWrap (P.rows.frame y hy) hp
 
 /-- Table `t`'s frame bytes are frame bytes. -/
-theorem tA_frame (P : r.Pre) {p : BitVec 64} (hp : InRange r.tA 32 p) :
+theorem tA_frame (P : r.Loc) {p : BitVec 64} (hp : InRange r.tA 32 p) :
     InRange (frameReg r.c.R).1 (frameReg r.c.R).2 p := by
   have hk : rowsOff r.t ≤ 1424 := (show ∀ u < 6, rowsOff u ≤ 1424 by decide) _ r.Tok.ht
   have h := FrameAddress.frame_sub P.hf (j := rowsOff r.t + 8) (n := 32) (by omega)
@@ -266,7 +276,7 @@ theorem tA_frame (P : r.Pre) {p : BitVec 64} (hp : InRange r.tA 32 p) :
 
 /-- **A byte of the push's own writes** is not the runtime's at the drain's end, data memory
 there, no row block's and no GOT slot's. -/
-theorem pw (P : r.Pre) (hb : r.BaseOk b) {p : BitVec 64} (hp : r.PW p) :
+theorem pw (P : r.Loc) (hb : r.BaseOk b) {p : BitVec 64} (hp : r.PW p) :
     ¬ b.σ1.own p ∧ (b.m1.dmem.get? p).isSome ∧ ¬ InRegions (rowBlocks r.c.rs) p ∧
       ∀ l ∈ runtimeSyms, ∀ i < 8, p ≠ gotAddr l + BitVec.ofNat 64 i := by
   have O := hb.on P
@@ -274,13 +284,13 @@ theorem pw (P : r.Pre) (hb : r.BaseOk b) {p : BitVec 64} (hp : r.PW p) :
   · rw [hb.scratch_eq P] at hp
     exact ⟨O.rt.2.2.2.1 p hp, mapped_byte O.rt.1.2.2 hp, fun ⟨y, hy, hin⟩ ↦ rb_not_scratch P hy hin
       ((hb.scratch_eq P).2 hp), fun l hl i hi he ↦ O.rt.2.2.2.2.2 l hl i hi (he ▸ hp)⟩
-  · have hf := tA_frame P hp
+  · have hf := hp.1
     have F := hb.frameOk P
     refine ⟨F.notOwned p ⟨_, List.mem_singleton_self _, hf⟩, mapped_byte F.mapped hf,
       fun ⟨y, hy, hin⟩ ↦ rb_not_frame P hy hin hf, fun l hl i hi he ↦ F.got l hl i hi (he ▸ hf)⟩
 
 /-- **A byte of the machine's footprint is no row block's.** -/
-theorem foot_not_rb (P : r.Pre) (hb : r.BaseOk b) {p : BitVec 64}
+theorem foot_not_rb (P : r.Loc) (hb : r.BaseOk b) {p : BitVec 64}
     (hp : Foot r.c.sa b.h1 r.sZ r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh b.tb1 p)
     (hy : InRegions (rowBlocks r.c.rs) p) : False := by
   obtain ⟨y, hy, hin⟩ := hy
@@ -297,6 +307,24 @@ theorem foot_not_rb (P : r.Pre) (hb : r.BaseOk b) {p : BitVec 64}
   · exact not_inRange_of_apart' hnw (H.empty e he).1 (RO.empty y hy e he) hin hpx
 
 end BaseOk
+
+/-- **Table `t`'s frame bytes are the push's own writes.** -/
+theorem pw_tA (P : r.Loc) {p : BitVec 64} (hp : InRange r.tA 32 p) : r.PW p := by
+  refine .inr ⟨BaseOk.tA_frame P hp, fun u hu hne hu' ↦ ?_⟩
+  have hle := rowsOff_le u hu
+  have hlt := rowsOff_le r.t r.Tok.ht
+  obtain ⟨h8, e8, htop⟩ := RC.frame_nums P
+  have eu : (r.c.R + BitVec.ofNat 64 (rowsOff u)).toNat = r.c.R.toNat + rowsOff u := by
+    rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
+  have et : r.tA.toNat = r.c.R.toNat + rowsOff r.t := by
+    show (r.c.R + BitVec.ofNat 64 (rowsOff r.t)).toNat = _
+    rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
+  have h1 := (ProverX64V3Clmul.Runtime.inRange_iff (by rw [eu]; omega)).1 hu'
+  have h2 := (ProverX64V3Clmul.Runtime.inRange_iff (by rw [et]; omega)).1 hp
+  rw [eu] at h1; rw [et] at h2
+  have := rowsOff_sep u hu r.t r.Tok.ht hne
+  omega
+
 
 /-! ## The push -/
 
@@ -318,7 +346,7 @@ theorem own (hb : r.BaseOk b) (H : r.Push b σc nb d) {p : BitVec 64} (hp : σc.
   · exact .inl (.inr ⟨y, mem_ob hy, hin⟩)
 
 /-- The push's own writes are not the runtime's. -/
-theorem pw_not_own (P : r.Pre) (hb : r.BaseOk b) (H : r.Push b σc nb d) {p : BitVec 64}
+theorem pw_not_own (P : r.Loc) (hb : r.BaseOk b) (H : r.Push b σc nb d) {p : BitVec 64}
     (hp : r.PW p) : ¬ σc.own p := fun ho ↦ by
   obtain ⟨h1, h2, h3, -⟩ := hb.pw P hp
   rcases H.own0 ho with h | h | ⟨y, hy, hin⟩
@@ -354,7 +382,7 @@ theorem not_got (H : r.Push b σc nb d) {y : Region} (hy : y ∈ nb) {p : BitVec
   fun l hl i hi he ↦ H.frame.2.2.2.2.2.2.1 y (H.mem_live hy) l hl i hi (he ▸ hp)
 
 /-- **The machine on its segment** under the push's runtime. -/
-theorem held (P : r.Pre) (hb : r.BaseOk b) (H : r.Push b σc nb d) :
+theorem held (P : r.Loc) (hb : r.BaseOk b) (H : r.Push b σc nb d) :
     SegHeld σc d.dmem r.c.sa b.h1 r.sZ r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh b.tb1 := by
   have O := hb.on P
   have H0 := hb.seg.step.held
@@ -367,7 +395,7 @@ theorem held (P : r.Pre) (hb : r.BaseOk b) (H : r.Push b σc nb d) :
     · exact ho h
     · rcases h with h | h
       · exact hs ((hb.scratch_eq P).1 h)
-      · exact foot_not_frame H0 (hb.frameOk P) hp (BaseOk.tA_frame P h)
+      · exact foot_not_frame H0 (hb.frameOk P) hp h.1
     · exact hfoot p hp h
     · exact hfoot p hp h
     · exact not_isNone_of_isSome hm h
@@ -389,14 +417,14 @@ theorem held (P : r.Pre) (hb : r.BaseOk b) (H : r.Push b σc nb d) :
     · exact absurd h (hfoot p hp)
 
 /-- **The runtime's precondition at a call** (RSP `R - 8`). -/
-theorem rtPre (P : r.Pre) (hb : r.BaseOk b) (H : r.Push b σc nb d)
+theorem rtPre (P : r.Loc) (hb : r.BaseOk b) (H : r.Push b σc nb d)
     (hr : rspOf d = r.c.R - 8#64) : RtPre r.c.rt r.c.S σc d :=
   ProverX64V3Clmul.KeccakGkr.RtPre.at_frame (hb.on P).rt H.frame
     (fun p ⟨y, hy, hin⟩ hs ↦ BaseOk.rb_not_scratch P (mem_ob hy) hin ((hb.scratch_eq P).2 hs))
     (by rw [hr, hb.rsp])
 
 /-- The push at the drain's end. -/
-theorem init (P : r.Pre) (hb : r.BaseOk b) : r.Push b b.σ1 r.ob b.m1 where
+theorem init (P : r.Loc) (hb : r.BaseOk b) : r.Push b b.σ1 r.ob b.m1 where
   frame := ProverX64V3Clmul.KeccakGkr.Frame.refl (hb.on P).rt
   live y := ⟨fun h ↦ if hy : y ∈ r.ob then .inr hy else .inl ⟨h, hy⟩, fun h ↦ h.elim (·.1)
     fun hy ↦ ((hb.rows P).1.live y (mem_ob hy)).1⟩
@@ -414,7 +442,7 @@ theorem congr (H : r.Push b σc nb d) {d' : MachineData} (he : d'.dmem = d.dmem)
   pos := H.pos
 
 /-- **The push after own writes** `X`: the push's writes or bytes of `nb`'s blocks. -/
-theorem write (P : r.Pre) (hb : r.BaseOk b) (H : r.Push b σc nb d) {d' : MachineData}
+theorem write (P : r.Loc) (hb : r.BaseOk b) (H : r.Push b σc nb d) {d' : MachineData}
     (hk : Kept d.dmem d'.dmem) {X : BitVec 64 → Prop} (hw : SameOutside d.dmem d'.dmem X)
     (hX : ∀ p, X p → r.PW p ∨ InRegions nb p) : r.Push b σc nb d' := by
   have hown : ∀ p, X p → ¬ σc.own p := fun p hp ↦ by
