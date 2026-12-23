@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.Products.VMessage.Base
 public import ProverAsm.Bus.X64.Products.VMessage.Block.All
+public import ProverAsm.Bus.X64.Products.Closure.KitLanes
 
 /-!
 # `vertical::message`'s task: the loop's invariant
@@ -222,6 +223,73 @@ theorem run_load (hpre : VMessagePre R S values ones eq task inp m0) (hS : 48 �
   have hz : BitVec.ofNat 64 0 = 0#64 := rfl
   refine ⟨fun hb => load_inp hpre hS hB h0 (by rw [hb, hz, BitVec.add_zero]) (within_sub hw (by omega)) h1,
     fun hb => load_inp hpre hS hB h0 (by rw [hb, hz, BitVec.add_zero]) (within_sub hw (by omega)) h2⟩
+
+/-- **The rows**: at the environment's word 4, within the bytes the task reads. -/
+theorem vals_facts (hpre : VMessagePre R S values ones eq task inp m0) :
+    EsAt m0.dmem (envW m0 4) values.toList ∧ Within inp (envW m0 4) (24 * values.size) := by
+  obtain ⟨g, e, op, vp, -, -, -, -, -, -, hvp, -, -, -, -, hes, -, -, -, hw⟩ := env_m0 hpre
+  have : envW m0 4 = vp := ProverAsm.Bus.X64.FoldWindow.ptr_word hvp
+  rw [this]
+  exact ⟨hes, hw⟩
+
+/-- **The rows' bytes `[o, o + n)`**: read-only data of the task's input. -/
+theorem vals_obj (hpre : VMessagePre R S values ones eq task inp m0) {o n : Nat}
+    (ho : o + n ≤ 24 * values.size) (hn : 0 < n) :
+    InK S inp (outs m0) labRs m0 .rd (envW m0 4 + BitVec.ofNat 64 o) n ∧ 0 < n := by
+  obtain ⟨hes, hw⟩ := vals_facts hpre
+  have hnw := hes.1
+  simp only [Array.length_toList] at hnw
+  unfold NoWrap at hnw
+  have hl : (values.toList.flatMap E.toBytes).length = 24 * values.size := by
+    rw [ProverAsm.Bus.X64.ProductsInto.flatMap_length_uniform _ ProverAsm.Bus.X64.ProductsInto.E.toBytes_length,
+      Array.length_toList]
+  refine ⟨⟨by unfold NoWrap; rw [toNat_add_ofNat _ _ (by omega)]; omega, fun t ht => ?_,
+    fun t ht => .inl (within_sub hw (by omega) t ht)⟩, hn⟩
+  rw [addr_add, ProverAsm.Bus.X64.ProductsInto.BytesAt.get? hes.2 (by rw [hl]; omega),
+    List.getElem?_eq_getElem (by rw [hl]; omega)]
+  rfl
+
+/-- **A limb of a row, loaded** while `Bs` holds: limb `k` of row `e`. -/
+theorem val_load (hpre : VMessagePre R S values ones eq task inp m0) (hS : 48 ≤ S) {g : Nat → BitVec 64}
+    {d : MachineData} (hB : Bs S m0 g d) {env : Env} (h0 : env.mem0 = d.dmem) {r o e k : Nat}
+    (he : e < values.size) (hk : k < 3)
+    (hb : env.base r + BitVec.ofNat 64 o = envW m0 4 + BitVec.ofNat 64 (24 * e + 8 * k)) :
+    env.load r o 8 = ProverAsm.Bus.X64.ProductsInto.limbW values[e] ⟨k, hk⟩ := by
+  obtain ⟨hes, hw⟩ := vals_facts hpre
+  have hl : (values.toList.flatMap E.toBytes).length = 24 * values.size := by
+    rw [ProverAsm.Bus.X64.ProductsInto.flatMap_length_uniform _ ProverAsm.Bus.X64.ProductsInto.E.toBytes_length,
+      Array.length_toList]
+  apply ProverAsm.Bus.X64.ProductsInto.Kernel.load_of_byteOf
+  intro t ht
+  rw [← addr_add, hb, addr_add, h0, hB.mem _ (inp_not_wr hpre hS (by
+      have := within_sub hw (o := 24 * e + 8 * k + t) (len := 1) (by omega) 0 (by decide)
+      simpa [off] using this)),
+    ProverAsm.Bus.X64.ProductsInto.BytesAt.get? hes.2 (by rw [hl]; omega),
+    show 24 * e + 8 * k + t = 24 * e + (8 * k + t) by omega,
+    ProverAsm.Bus.X64.ProductsInto.inBytes_getElem? values.toList (by simpa using he) hk ht]
+  rfl
+
+/-- **The `SplitEq`'s header**: at the environment's word 1, 80 bytes the task reads. -/
+theorem eqh_obj (hpre : VMessagePre R S values ones eq task inp m0) :
+    InK S inp (outs m0) labRs m0 .rd (envW m0 1) 80 ∧ 0 < 80 := by
+  obtain ⟨g, e, op, vp, -, he, -, -, -, -, -, -, -, hsp, -, -, -, -, -, -⟩ := env_m0 hpre
+  have : envW m0 1 = e := ProverAsm.Bus.X64.FoldWindow.ptr_word he
+  rw [this]
+  obtain ⟨⟨⟨⟨p1, ⟨cap, h0, h8, h16, -⟩, -⟩, ⟨p2, ⟨cap2, h24, h32, h40, -⟩, -⟩, h72⟩, hw80, -⟩, hnw, p3,
+    ⟨cap3, h48, h56, h64, -⟩, -⟩ := hsp
+  have hz : off e 0 = e := by rw [off, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
+  refine ⟨inK_inp hnw (mapped_words (k := 10) fun w hw => ?_) hw80, by decide⟩
+  match w, hw with
+  | 0, _ => exact ⟨_, by rw [hz]; exact h0⟩
+  | 1, _ => exact ⟨_, h8⟩
+  | 2, _ => exact ⟨_, h16⟩
+  | 3, _ => exact ⟨_, h24⟩
+  | 4, _ => exact ⟨_, by have := h32; rwa [off, off, BitVec.add_assoc, ← BitVec.ofNat_add] at this⟩
+  | 5, _ => exact ⟨_, by have := h40; rwa [off, off, BitVec.add_assoc, ← BitVec.ofNat_add] at this⟩
+  | 6, _ => exact ⟨_, h48⟩
+  | 7, _ => exact ⟨_, by have := h56; rwa [off, off, BitVec.add_assoc, ← BitVec.ofNat_add] at this⟩
+  | 8, _ => exact ⟨_, by have := h64; rwa [off, off, BitVec.add_assoc, ← BitVec.ofNat_add] at this⟩
+  | 9, _ => exact ⟨_, h72.1, h72.2⟩
 
 end
 
