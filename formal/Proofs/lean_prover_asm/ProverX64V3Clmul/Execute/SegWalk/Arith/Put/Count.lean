@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Model.Segments.SegMachine
+public import ProverAsm.Model.Segments.MemInv
 public import ProverX64V3Clmul.Execute.SegWalk.Callee.ReadK.Model
 
 /-!
@@ -8,7 +9,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.Callee.ReadK.Model
 
 `put` writes words and states, never a count: every cell's slot (`slot k`, its own cell or its
 overlay cell, `fresh` if not in the overlay yet) has the count it had (`put_count`). The proof
-reads a slot's cell off the fields it depends on (`slot_fst`) and carries `SameCounts` through
+reads a slot's cell off the fields it depends on (`slot_fst_cases`) and carries `SameCounts` through
 `ensure`, the slot, the store's `setSlot`, the event, `abandon` and `spread`'s stores.
 -/
 
@@ -22,7 +23,7 @@ variable {T : Type}
 public section
 
 /-- **The cell `slot k` gives**: the own cell in memory, else the overlay's, else `fresh k`. -/
-theorem slot_fst (s : SegMem T) (k : Nat) :
+theorem slot_fst_cases (s : SegMem T) (k : Nat) :
     (s.slot k).1 = if s.own k then s.mem.cells k else
       ((s.seg.overlay k).map Over.cell).getD (s.fresh k) := by
   by_cases ho : s.own k
@@ -33,18 +34,8 @@ theorem slot_fst (s : SegMem T) (k : Nat) :
     simp only [slot, over, ho, hf, hv, ha, hfa, ↓reduceIte, Bool.false_eq_true, Option.map,
       Option.getD]
 
-/-- `over` keeps what a slot reads but the overlay. -/
-theorem over_own (s : SegMem T) (c : Nat) : (s.over c).2.own = s.own := by
-  have ha : s.abandon.seg.overlay = s.seg.overlay := rfl
-  by_cases hf : s.foreign c = true <;> cases hv : s.seg.overlay c <;>
-    simp only [over, hf, hv, ha, ↓reduceIte, Bool.false_eq_true] <;> rfl
-
+/-- `over` keeps what a slot reads but the overlay (`over_own`, `over_mem`: `MemInv`). -/
 theorem over_fresh (s : SegMem T) (c : Nat) : (s.over c).2.fresh = s.fresh := by
-  have ha : s.abandon.seg.overlay = s.seg.overlay := rfl
-  by_cases hf : s.foreign c = true <;> cases hv : s.seg.overlay c <;>
-    simp only [over, hf, hv, ha, ↓reduceIte, Bool.false_eq_true] <;> rfl
-
-theorem over_mem (s : SegMem T) (c : Nat) : (s.over c).2.mem = s.mem := by
   have ha : s.abandon.seg.overlay = s.seg.overlay := rfl
   by_cases hf : s.foreign c = true <;> cases hv : s.seg.overlay c <;>
     simp only [over, hf, hv, ha, ↓reduceIte, Bool.false_eq_true] <;> rfl
@@ -60,8 +51,6 @@ theorem over_overlay_cell (s : SegMem T) (c k : Nat) :
     simp only [over, hf, hv, ha, hfa, hk, ↓reduceIte, Bool.false_eq_true, setAt, Option.map,
       Option.getD]
 
-theorem setSlot_own (s : SegMem T) (c : Nat) (x : Cell) : (s.setSlot c x).own = s.own := by
-  unfold setSlot; split <;> rfl
 
 theorem setSlot_of_own {s : SegMem T} {c : Nat} (h : s.own c = true) (x : Cell) :
     s.setSlot c x = { s with mem := s.mem.setCell c x } := by simp [setSlot, h]
@@ -87,7 +76,7 @@ theorem SameCounts.of_fields {s s' : SegMem T} (hc : s'.mem.cells = s.mem.cells)
     (hv : s'.seg.overlay = s.seg.overlay) : SameCounts s s' := fun k ↦ by
   have hown : s'.own k = s.own k := by simp [own, ho]
   have hfr : s'.fresh k = s.fresh k := by simp [fresh, foreign, hs, hn, hl, hp, hc]
-  rw [slot_fst, slot_fst, hown, hv, hfr, hc]
+  rw [slot_fst_cases, slot_fst_cases, hown, hv, hfr, hc]
 
 theorem sameCounts_ensure (s : SegMem T) (c : Nat) : SameCounts s (s.ensure c) :=
   .of_fields rfl rfl rfl rfl rfl rfl rfl
@@ -104,7 +93,7 @@ theorem sameCounts_slot (s : SegMem T) (c : Nat) : SameCounts s (s.slot c).2 := 
   · simp only [slot, ho, ↓reduceIte]; exact .refl s
   have e : (s.slot c).2 = (s.over c).2 := by simp [slot, ho]
   intro k
-  rw [e, slot_fst, slot_fst, over_own, over_mem, over_fresh, over_overlay_cell]
+  rw [e, slot_fst_cases, slot_fst_cases, over_own, over_mem, over_fresh, over_overlay_cell]
   by_cases hk : k = c
   · subst hk; simp [ho]
   · simp [hk]
@@ -113,8 +102,8 @@ theorem sameCounts_slot (s : SegMem T) (c : Nat) : SameCounts s (s.slot c).2 := 
 theorem sameCounts_setSlot (s : SegMem T) (c : Nat) (x : Cell)
     (hx : x.count = (s.slot c).1.count) : SameCounts s (s.setSlot c x) := by
   intro k
-  rw [slot_fst] at hx
-  rw [slot_fst, slot_fst, setSlot_own]
+  rw [slot_fst_cases] at hx
+  rw [slot_fst_cases, slot_fst_cases, setSlot_own]
   cases hoc : s.own c
   · simp only [hoc, Bool.false_eq_true, ↓reduceIte] at hx
     rw [setSlot_of_not_own hoc]
@@ -257,6 +246,10 @@ theorem sameOwnRows_put (s : SegMem T) (c : Nat) (v : E) : SameOwnRows s (s.put 
   split
   · exact h1.trans (sameOwnRows_spreadLoop v _ _ _)
   · exact h1
+
+/-- **The slot keeps the rows.** -/
+theorem slot_rows (s : SegMem T) (c : Nat) : (s.slot c).2.seg.rows = s.seg.rows :=
+  (sameOwnRows_slot s c).2
 
 /-- **The slot keeps the own ranges.** -/
 theorem slot_ownR (s : SegMem T) (c : Nat) : (s.slot c).2.seg.own = s.seg.own :=

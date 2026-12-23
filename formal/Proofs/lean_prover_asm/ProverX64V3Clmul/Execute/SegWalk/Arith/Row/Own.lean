@@ -11,7 +11,7 @@ import Mathlib.Tactic.IntervalCases
 - `entry_page`: the entry to `pageCut` (9278), `ensure`'s `used` written;
 - `page_cell`: `pageCut` to `cellCut` (9282), the page's pointer and the cell's address;
 - `cell_tag`: `cellCut` to the table's drain (`tagCut`), the cell's count, `counts` and `nbump`
-  raised: `bump(ac)` done (`bump_own`).
+  raised: `bump(ac)` done (`bump_own_eq`).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.Arith.Row
@@ -251,7 +251,7 @@ theorem page_cell (P : r.Pre) {g : Nat → BitVec 64} {st st' : MachineState}
       BitVec.add_zero]
 
 /-- **`cellCut` to the op's table's drain**: the cell's count, `counts` and `nbump` raised,
-`bump(ac)` done (`bump_own`). -/
+`bump(ac)` done (`bump_own_eq`). -/
 theorem cell_tag (P : r.Pre) {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : r.At k cellCut r.qCell g st) (hm : Match (cellCut.envAt k g st.data) wCell.S0 st'.data)
     (hpc : st'.pc = Host.addrOf (k + (tagCut r.T).i)) :
@@ -304,7 +304,7 @@ theorem cell_tag (P : r.Pre) {g : Nat → BitVec 64} {st st' : MachineState}
         { r.s1.mem.cells r.ac with count := (r.s1.mem.cells r.ac).count + 1 }
       seg.counts := max r.s1.seg.counts ((r.s1.mem.cells r.ac).count + 1)
       seg.nbump := r.s1.seg.nbump + 1 } := by
-    rw [RC.sB, SegMem.bump_own _ _ hown]; rfl
+    rw [RC.sB, SegMem.bump_own_eq _ _ hown]; rfl
   have hH : SegHeld σc st'.data.dmem r.c.sa hc r.sB r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh tbc := by
     rw [e]
     refine H.bumpOwn hk hown hacn (fun p hf hn1 hn2 hn3 ↦ hso p fun hin ↦ ?_) wCnt wCts wNb
