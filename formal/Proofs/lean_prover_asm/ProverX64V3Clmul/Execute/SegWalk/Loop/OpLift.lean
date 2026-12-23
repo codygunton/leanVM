@@ -50,11 +50,14 @@ def keepOffs : List (Nat × Nat) :=
   slotOffs ++ [(1392, 4), (1088, 4), (1840, 8), (1456, 8), (1832, 8), (2744, 56), (124, 4),
     (524, 4), (1384, 8)]
 
-/-- **A handler's frame writes miss `KeepB`**: each range `(offset, bytes)` of `frameW`'s list,
-inside the frame and not empty, misses each of `keepOffs`. -/
-def FwFree (l : List (Nat × Nat)) : Bool :=
+/-- **A handler's frame writes miss the ranges `keeps`**: each range `(offset, bytes)` of
+`frameW`'s list, inside the frame and not empty, misses each of `keeps`. -/
+def FwFreeIn (keeps l : List (Nat × Nat)) : Bool :=
   l.all fun q ↦ decide (q.1 + 8 + q.2 ≤ frameRegBytes) && decide (0 < q.2) &&
-    keepOffs.all fun r ↦ decide (q.1 + q.2 ≤ r.1) || decide (r.1 + r.2 ≤ q.1)
+    keeps.all fun r ↦ decide (q.1 + q.2 ≤ r.1) || decide (r.1 + r.2 ≤ q.1)
+
+/-- **A handler's frame writes miss `KeepB`** (`keepOffs`). -/
+def FwFree (l : List (Nat × Nat)) : Bool := FwFreeIn keepOffs l
 
 /-- **From the error exit `e` to the walk's** (10251): from the loop at `s`, the error at
 `192(%rsp)` owning `eb` and the registers the exit copies from (`ErrExitRegs`, over a handler's
@@ -141,11 +144,15 @@ theorem keepB_inFrame (hnw : NoWrap (c.R - 8#64) frameRegBytes) {p : BitVec 64} 
   omega
 
 omit [Kraken.Labels] in
-/-- **A handler's frame writes miss `KeepB`**, given `FwFree`. -/
-theorem frameW_free {s : LS} {m : MachineData} {l : List (Nat × Nat)} (hl : FwFree l = true)
-    (hnw : NoWrap (c.R - 8#64) frameRegBytes) {p : BitVec 64} (hw : frameW (c.opc s m) l p)
-    (hk : KeepB c p) : False := by
-  obtain ⟨r, hr, h1, h2⟩ := keepB_range hnw hk
+/-- **A handler's frame writes miss the ranges `keeps`**, given `FwFreeIn`: a byte the handler
+writes (`frameW` over a context at RSP `R`) is in no range `r` of `keeps` inside the frame. -/
+theorem frameW_miss {oc : OpCtx} (hR : oc.R = c.R) {keeps l : List (Nat × Nat)}
+    (hl : FwFreeIn keeps l = true) (hnw : NoWrap (c.R - 8#64) frameRegBytes) {p : BitVec 64}
+    (hw : frameW oc l p) {r : Nat × Nat} (hr : r ∈ keeps) (hr1 : r.1 + 8 + r.2 ≤ frameRegBytes)
+    (hr2 : 0 < r.2) (hp : InRange (c.slot r.1) r.2 p) : False := by
+  obtain ⟨h1, h2⟩ := slot_range (c := c) hnw hr1 hr2 hp
+  unfold frameW at hw
+  rw [hR] at hw
   rcases hw with hw | ⟨q, hq, hw⟩
   · change InRange (c.R - 8#64) 8 p at hw
     have hnw' := hnw
@@ -162,6 +169,16 @@ theorem frameW_free {s : LS} {m : MachineData} {l : List (Nat × Nat)} (hl : FwF
     have := hq3 r hr
     omega
 
+omit [Kraken.Labels] in
+/-- **A handler's frame writes miss `KeepB`**, given `FwFree`. -/
+theorem frameW_free {s : LS} {m : MachineData} {l : List (Nat × Nat)} (hl : FwFree l = true)
+    (hnw : NoWrap (c.R - 8#64) frameRegBytes) {p : BitVec 64} (hw : frameW (c.opc s m) l p)
+    (hk : KeepB c p) : False := by
+  obtain ⟨r, hr, hp⟩ := keepB_offs hk
+  have hok := List.all_eq_true.1 keepOffs_ok r hr
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
+  exact frameW_miss rfl hl hnw hw hr hok.1 hok.2 hp
+
 /-- **The frame's `KeepB` bytes kept** to a handler's end whose writes miss them. -/
 theorem _root_.ProverX64V3Clmul.Execute.SegWalk.OpEnd.keeps {s : LS} {m m' : MachineData}
     {fw : BitVec 64 → Prop} (hE : OpEnd (c.opc s m) fw m') (h : On c s m)
@@ -174,12 +191,13 @@ end
 
 variable [Host] {k : Nat} {c : Ctx} {s : LS} {op : Op} {m : MachineData}
 
-/-- **The handler's precondition from the loop's**: at an op handler's entry (`OpPre`), the op's
-state `OpModel`, the handler's `SegWalk.OpPre` over `Ctx.opc`. -/
-theorem OpPre.toOp (P : OpPre c s op m) (M : OpModel s) : SegWalk.OpPre (c.opc s m) := by
-  have h := P.on
+/-- **What every handler's precondition holds, from the loop's**: at a state of the loop (`On`)
+with the iteration's locals and R10 the segment, `HCore` over the handler's context `Ctx.hctx`,
+for any hint or op address `q` and stream `sid`. -/
+theorem On.hcore (h : On c s m) (hit : IterLocals c s.r.pc s.r.fp m.dmem)
+    (hr10 : reg m .r10 = c.sa) (q : BitVec 64) (sid : Nat) : HCore (c.hctx s q sid m) := by
   have H := h.held
-  obtain ⟨i12, i184, i136, i64, i128, i96, i104⟩ := P.iter
+  obtain ⟨-, -, i136, i64, i128, i96, i104⟩ := hit
   have hnwW : NoWrap (c.R - 8#64 - BitVec.ofNat 64 c.hS) (c.hS + 16) := by
     have := ProverX64V3Clmul.Execute.SegWalk.stack_noWrap h.on.rt.1
     rwa [h.rsp, c.win_eq] at this
@@ -203,19 +221,11 @@ theorem OpPre.toOp (P : OpPre c s op m) (M : OpModel s) : SegWalk.OpPre (c.opc s
       align := h.align
       frame := H.frame
       lookupsOff := H.lookupsOff
-      r10 := P.r10
+      r10 := hr10
       locals := ⟨hseg0, i64, lt_of_wordAt4 H.fp, ⟨i96, i104⟩, i128, i136,
         h.slot (w := (496, 8, (c.sa + 192#64).toNat)) (by simp [slotWords])⟩
       sites := ?_
-      errConsts := ?_
-      regs := P.regs
-      opLocals := ⟨i12, i184, H.fp, P.cnt⟩
-      rows := H.rows
-      pending := M.drained
-      rowsSeg := H.rowsSeg
-      rowsEmpty := H.rowsEmpty
-      rowsTable := H.rowsTable
-      rowsStack := fun b hb ↦ H.stack b (List.mem_append_left _ (LS.rows_blocks hb)) }
+      errConsts := ?_ }
   · obtain ⟨hsa, hfoot⟩ := H.sites
     refine ⟨_, SitesFoot.of_sitesAt hsa fun q hq ↦ ?_⟩
     obtain ⟨ho, hreg, htb, hstk⟩ := hfoot q hq
@@ -252,6 +262,22 @@ theorem OpPre.toOp (P : OpPre c s op m) (M : OpModel s) : SegWalk.OpPre (c.opc s
         obtain ⟨-, -, -, -, -, -, -, -, hdj, -⟩ := hT
         exact not_inRange_of_apart' hnw (hdj.1 b (List.mem_cons_of_mem _ hb)) (hTb y hy b hb)
           hin hpb
+
+/-- **The handler's precondition from the loop's**: at an op handler's entry (`OpPre`), the op's
+state `OpModel`, the handler's `SegWalk.OpPre` over `Ctx.opc`. -/
+theorem OpPre.toOp (P : OpPre c s op m) (M : OpModel s) : SegWalk.OpPre (c.opc s m) := by
+  have H := P.on.held
+  obtain ⟨i12, i184, -, -, -, -, -⟩ := P.iter
+  exact
+    { toHCore := P.on.hcore P.iter P.r10 (opAddr c s.r.pc) 0
+      regs := P.regs
+      opLocals := ⟨i12, i184, H.fp, P.cnt⟩
+      rows := H.rows
+      pending := M.drained
+      rowsSeg := H.rowsSeg
+      rowsEmpty := H.rowsEmpty
+      rowsTable := H.rowsTable
+      rowsStack := fun b hb ↦ H.stack b (List.mem_append_left _ (LS.rows_blocks hb)) }
 
 /-- **From a walk to the walk's error exit**: a walk from `e` (from `hSA`) to 10251, its leaf
 RSP `R`, R15 kept, writing only the result's 104 bytes, those of the error at `192(%rsp)`

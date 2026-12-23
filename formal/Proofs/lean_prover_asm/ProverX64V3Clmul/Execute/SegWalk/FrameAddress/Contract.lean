@@ -43,13 +43,22 @@ abbrev outOfMemoryTag : Nat := 6
 /-- The registers `FrameAddress` keeps: the callee-saved ones. -/
 def kept : List Reg64 := [.rbx, .rbp, .r12, .r13, .r14, .r15]
 
+/-- **The registers the error exit copies from** (`.LBB520_1567`, 9716): RCX the error's word at
+`192(%rsp)`, EAX its `u32` at `200(%rsp)`, as the `Ok` niche's test after `ExecError::new` loads
+them. -/
+def ErrRegs (c : HCtx) (m : MachineData) : Prop :=
+  WordAt m.dmem (c.R + 192#64) 8 (reg m .rcx).toNat ∧
+    WordAt m.dmem (c.R + 200#64) 4 ((reg m .rax).setWidth 32).toNat
+
 /-- **`FrameAddress`'s contract**, its code placed at `k`: from the entry (directive 269), the
-next hint with `g_note(fp + o)`, the error exit with `OutOfMemory`, or a stop entry. -/
+next hint with `g_note(fp + o)`, the error exit with `OutOfMemory` (the registers it copies from,
+`ErrRegs`), or a stop entry. -/
 def Spec [Host] (k : Nat) (c : HCtx) (o : Nat) : Prop :=
   Eventually (step1 Host.exe)
     (fun st ↦ (st.pc = Host.addrOf (k + 250) ∧ c.fp + o < maxCells ∧
         HandlerNext c (fw c) kept (c.s.gNote (c.fp + o)) st.data) ∨
-      (st.pc = Host.addrOf (k + 9716) ∧ maxCells ≤ c.fp + o ∧ ErrOut c (fw c) kept c.s (ErrStored c outOfMemoryTag) st.data) ∨
+      (st.pc = Host.addrOf (k + 9716) ∧ maxCells ≤ c.fp + o ∧
+        ErrOut c (fw c) kept c.s (ErrStored c outOfMemoryTag) st.data ∧ ErrRegs c st.data) ∨
       AtStop st)
     ⟨c.m0, Host.addrOf (k + 269)⟩
 

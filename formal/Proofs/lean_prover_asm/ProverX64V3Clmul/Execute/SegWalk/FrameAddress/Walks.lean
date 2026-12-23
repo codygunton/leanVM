@@ -85,6 +85,10 @@ theorem ok_entryErr_tag : ∀ i < 4, findWrite 0 (536 + i) wEntry.S2.mem = some 
 theorem ok_errExit : edgeOk2 [] afterErr exitErr 5 wAfterErr.S0 [] = true ∧
     afterErr.dirty.all (covered [] [] afterErr exitErr) = true := by decide +kernel
 
+/-- The leaf to the error exit: RCX the error's word (ghost 40), RAX its `u32` at `200(%rsp)`. -/
+theorem ok_errExit_regs : wAfterErr.S0.reg .rcx = some (.var 40) ∧
+    wAfterErr.S0.reg .rax = some (.load 0 208 4) := by decide +kernel
+
 theorem ok_cov : callOk2 [] [] [] cov afterIns 5 wCov.S0 limIns climIns [] = true ∧
     writesWithin wCov.S0 limIns = true ∧
     (cov.dirty ++ limIns ++ climIns).all (covered [] [] cov afterIns) = true ∧

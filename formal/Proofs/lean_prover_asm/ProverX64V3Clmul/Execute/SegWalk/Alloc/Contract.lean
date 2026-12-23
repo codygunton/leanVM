@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Streams
 public import ProverX64V3Clmul.Execute.SegWalk.ErrStep
+public import ProverX64V3Clmul.Execute.SegWalk.CellAddress.Contract
 public import ProverX64V3Clmul.Execute.SegWalk.Alloc.Model
 public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment
 
@@ -17,7 +18,8 @@ the cache when `GPow::find` resolves their size), under `PathPre`:
 - `fp + ptr < MAX_CELLS` and `next_free + size ≤ MAX_CELLS`: at the hint loop's next hint (250),
   the machine stepped to `allocTail` (`Alloc/Model.lean`, the model's `allocateS`), `next_free`
   at `524(%rsp)` moved past the region (`HandlerNext`, `NextFreeAt`);
-- `fp + ptr ≥ MAX_CELLS`: at the error exit `.LBB520_1550` (9593) with `OutOfMemory`;
+- `fp + ptr ≥ MAX_CELLS`: at the error exit `.LBB520_1550` (9593) with `OutOfMemory`, the
+  error's first 12 bytes in RAX and EBX (`CellAddress.ErrIn`);
 - else at `.LBB520_1586` (9580), the error written, with `OutOfMemory`;
 - or a stop entry, in a callee or past the pages.
 
@@ -77,7 +79,7 @@ def PathSpec [Host] (k : Nat) (c : HCtx) (ptr size nf : Nat) : Prop :=
         HandlerNext c (fw c) kept (allocTail c.s nf (nf + size) (c.fp + ptr)) st.data ∧
         NextFreeAt c (nf + size) st.data) ∨
       (st.pc = Host.addrOf (k + 9593) ∧ maxCells ≤ c.fp + ptr ∧
-        ErrOut c (fw c) kept c.s (ErrStored c outOfMemoryTag) st.data) ∨
+        ErrOut c (fw c) kept c.s (CellAddress.ErrIn c .rax .rbx outOfMemoryTag) st.data) ∨
       (st.pc = Host.addrOf (k + 9580) ∧ c.fp + ptr < maxCells ∧ maxCells < nf + size ∧
         ErrOut c (fw c) kept c.s (ErrStored c outOfMemoryTag) st.data) ∨
       AtStop st)
@@ -91,7 +93,7 @@ def Spec [Host] (k : Nat) (c : HCtx) (ptr size nf : Nat) : Prop :=
         HandlerNext c (fw c) kept (allocTail c.s nf (nf + size) (c.fp + ptr)) st.data ∧
         NextFreeAt c (nf + size) st.data) ∨
       (st.pc = Host.addrOf (k + 9593) ∧ maxCells ≤ c.fp + ptr ∧
-        ErrOut c (fw c) kept c.s (ErrStored c outOfMemoryTag) st.data) ∨
+        ErrOut c (fw c) kept c.s (CellAddress.ErrIn c .rax .rbx outOfMemoryTag) st.data) ∨
       (st.pc = Host.addrOf (k + 9580) ∧ c.fp + ptr < maxCells ∧ maxCells < nf + size ∧
         ErrOut c (fw c) kept c.s (ErrStored c outOfMemoryTag) st.data) ∨
       AtStop st)
