@@ -1,11 +1,13 @@
 module
 
 public import ProverAsm.Bus.X64.Fams.Msg.Cuts
+public import ProverAsm.Bus.X64.Fams.Search
 public import ProverAsm.Bus.X64.Rms.Ctl
 public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Fams.Msg.Cuts
+public meta import ProverAsm.Bus.X64.Fams.Search
 public meta import ProverAsm.Bus.X64.Rms.Ctl
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.FoldAndMessageScalarClosure0
 
@@ -112,6 +114,32 @@ theorem e1004_1 : edgeOk2 (σE w1004.S1 p1322 17 34) k1004 p1322 17 w1004.S1 lim
 
 theorem e1004_2 : edgeOk2 (σE w1004.S2 b501s 18 34) k1004 b501s 18 w1004.S2 limM = true := by
   heavy_decide
+
+/-! ## The second search's edges' values
+
+As the first search's (`Fams.Search`): the identity pairs' runs' `Vec` header region 14, the key
+`first`. -/
+
+@[expose] def σMs0 : List (Nat × Sym) := [(62, ptrS 14), (61, lenS 14), (36, lenS 14), (60, .var 60)]
+@[expose] def σMs1 : List (Nat × Sym) :=
+  [(39, .bin .add .W64 (ptrS 14) (shl4S (halfS (lenS 14)))), (62, ptrS 14), (61, lenS 14), (34, .lit 0),
+    (35, halfS (lenS 14)), (36, halfS (lenS 14)), (37, lenS 14), (38, shl4S (halfS (lenS 14))), (60, .var 60)]
+@[expose] def σMs2 : List (Nat × Sym) :=
+  [(39, .bin .add .W64 (ptrS 14) (.lit 0)), (62, ptrS 14), (61, lenS 14), (36, .lit 0), (38, .lit 0), (60, .var 60)]
+@[expose] def σP2a : List (Nat × Sym) :=
+  [(39, .bin .add .W64 (.var 62) (shl4S (midS first))), (62, .var 62), (61, .var 61), (34, baseS first),
+    (35, halfS szS), (36, midS first), (37, szS), (38, shl4S (midS first)), (60, .var 60)]
+@[expose] def σP2b : List (Nat × Sym) :=
+  [(39, .bin .add .W64 (.var 62) (shl4S (baseS first))), (62, .var 62), (61, .var 61), (36, baseS first),
+    (38, shl4S (baseS first)), (60, .var 60)]
+@[expose] def σF2a : List (Nat × Sym) := [(62, .var 62), (61, .var 61), (36, finS first), (60, .var 60)]
+
+theorem σMs_0 : σE wMs.S0 e2 17 34 = σMs0 := by decide +kernel
+theorem σMs_1 : σE wMs.S1 p2 17 34 = σMs1 := by decide +kernel
+theorem σMs_2 : σE wMs.S2 f2 17 34 = σMs2 := by decide +kernel
+theorem σP2_0 : σE wP2.S0 p2 17 34 = σP2a := by decide +kernel
+theorem σP2_1 : σE wP2.S1 f2 17 34 = σP2b := by decide +kernel
+theorem σF2_0 : σE wF2.S0 e2 17 34 = σF2a := by decide +kernel
 
 end
 

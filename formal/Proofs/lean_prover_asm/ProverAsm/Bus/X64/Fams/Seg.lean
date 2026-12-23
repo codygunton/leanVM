@@ -312,7 +312,7 @@ theorem h_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity values
         ⟨tq', fa', ⟨h32, hlt, ?_, κ, hκ, hah, h42, h43⟩, wq hm eHr1 rfl rfl⟩)⟩
       · obtain ⟨rfl, rfl, rfl⟩ := one_new (B := rr) rfl hj hh
         rw [e42, h42]
-        exact ⟨run_inK hpre hκ, by decide⟩
+        exact ⟨run_inK (env_runs hpre) hκ, by decide⟩
       · show (BinOp.apply .merge .W8 _ 1#64).getLsbD 0 = true
         exact kp_set _
     · exact absurd h42 h0
@@ -371,7 +371,7 @@ theorem h_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity values
       ⟨tq', fa', ⟨h32, hlt, ?_, κ, hκ, hah, by rw [e42, h43], e43⟩, wq hm eHr3 rfl rfl⟩)⟩
     · obtain ⟨rfl, rfl, rfl⟩ := one_new (B := rr) rfl hj hh
       rw [e42, h43]
-      exact ⟨run_inK hpre hκ, by decide⟩
+      exact ⟨run_inK (env_runs hpre) hκ, by decide⟩
     · show (BinOp.apply .merge .W8 _ 1#64).getLsbD 0 = true
       exact kp_set _
 
@@ -402,7 +402,7 @@ theorem rr_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity value
     have : (rr.regions g)[17]? = some (g 42, 16) := by rw [Cut.regions_get]; rfl
     rw [Env.base_eq (env := env) this, h42]
   have eS := start_load hpre (by omega) hB (env := env) rfl hκ hb
-  have eE := end_load hpre (by omega) hB (env := env) rfl hκ hb
+  have eE := end_load hpre (by omega) hB (env := env) rfl (env_runs hpre) hκ hb
   have hS64 := (hr.2 κ hκ).1.1
   have hE64 := (hr.2 κ hκ).2.1
   have hend := hah.2.2 hκ

@@ -115,7 +115,7 @@ theorem fold_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity val
     (hS : 3840 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) e1
       (fun g d => Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d ∧
-        TQ pairs rows index m0 g ∧ SQ identity m0 g ∧ Q80 identity index g) g st) :
+        TQ pairs rows index m0 g ∧ SQ identity (runsP m0) g ∧ Q80 identity (32 * index) g) g st) :
     Eventually (step1 Host.exe) (FoldDone pairs rows identity values r identityPairs eq dst index S k m0) st :=
   (e1_step hp hpre hS hA).bind fun st' ⟨g', hx⟩ => hx.elim (fun hx => .done _ (.inr ⟨g', hx⟩))
     fun hx => fold_loop hp hpre hS _ g' st' (.inl ⟨hx, Nat.lt_succ_self _⟩)
