@@ -416,11 +416,11 @@ def FlushPre (R : LaneReps) (S : Nat) (eq : ProverAsm.Model.Gkr.SplitEq)
     OffStack m S (reg m .rdi) 512
 
 /-- `flush`'s return: the message is the model's `Message.flush`; memory changed only in its sums and totals and
-the stack. -/
+the stack; the direction flag as it was. -/
 def FlushPost (R : LaneReps) (S : Nat) (eq : ProverAsm.Model.Gkr.SplitEq)
     (msg : ProverAsm.Model.Gkr.Vertical.Message) (m m' : MachineData) : Prop :=
   MessageAt R m'.dmem (reg m .rdi) (ProverAsm.Model.Gkr.Vertical.Message.flush eq msg) ∧
-    SameOutside m.dmem m'.dmem (fun p ↦ InRange (reg m .rdi) 480 p ∨ scratch m S p) ∧ Saved m m'
+    SameOutside m.dmem m'.dmem (fun p ↦ InRange (reg m .rdi) 480 p ∨ scratch m S p) ∧ Saved m m' ∧ m'.df = m.df
 
 /-- **`flush`'s contract**, with the lanes' meaning `R`. -/
 def FlushSpec [Host] (R : LaneReps) (S : Nat) : Prop :=
