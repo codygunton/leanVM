@@ -50,6 +50,53 @@ def cdPanics : List Nat := [8896, 8906]
 omit [Host] in
 theorem cdPanics_sites : ∀ n ∈ cdPanics, n ∈ panicSites := by decide
 
+/-- The trees part c has handled at its cut `i` (by directive): `t` at `cf<t>` (its old groups'
+block being freed), `t + 1` after tree `t`'s `free` or allocation, `3` at part d's entry. -/
+def cdIdx (i : Nat) : Nat :=
+  match i with
+  | 6334 => 0
+  | 7248 => 1
+  | 7306 => 2
+  | 6335 | 6352 => 1
+  | 7249 | 7267 => 2
+  | 7307 | 7325 | 7429 => 3
+  | _ => 0
+
+/-- The `free`s of the groups' old blocks (`cf<t>`). -/
+def cfCut (i : Nat) : Bool := i == 6334 || i == 7248 || i == 7306
+
+omit [Host] in
+theorem cfCut_lt {i : Nat} (h : cfCut i = true) : cdIdx i < 3 := by
+  simp only [cfCut, Bool.or_eq_true, beq_iff_eq] at h
+  rcases h with (rfl | rfl) | rfl <;> decide
+
+/-- Ghost `j` not `0`: the branch a leaf takes when `j` is not `0` (`test`, `je`). -/
+def nzC (j : Nat) : SBool := .cmp .eq .W64 (.bin .and .W64 (.var j) (.var j)) (.lit 0)
+
+theorem nzC_ne {env : Env} {j : Nat} (h : (nzC j).eval env = false) : env.vars j ≠ 0 := by
+  intro h0
+  revert h
+  show (CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (env.vars j) (env.vars j)) (BitVec.ofNat 64 0)) = false → False
+  rw [h0]
+  decide
+
+/-- Each leaf of a walk from `A` at a cut of `Bs` goes on to trees part c has handled no fewer of
+(`cdIdx`), and to a `cf<t>` only when tree `t`'s groups' capacity (ghost `1700 + 10 t + 7`) is not
+`0`. -/
+def xcOk (A : Cut2) (Bs : List Cut2) : Option (List Leaf) → Bool
+  | some lv => lv.all fun l => match l.stop with
+    | .at n => !(Bs.any (·.i == n)) || (decide (cdIdx A.i ≤ cdIdx n) &&
+        (!cfCut n || l.conds.contains (nzC (1700 + 10 * cdIdx n + 7), false)))
+    | _ => true
+  | none => false
+
+/-- Each call of a walk from `A` returning to `C` is `free`'s. -/
+def freeOk (C : Cut2) : Option (List Leaf) → Bool
+  | some lv => lv.all fun l => match l.stop with
+    | .call lb n => n != C.i || lb == "free"
+    | _ => true
+  | none => false
+
 /-- At a cut of parts c and d with `PR`, `X` its part's facts. -/
 abbrev CDAt (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell dtpoff : BitVec 64)
     (sc : Scratches) (a : ProductsArgs) (m0 : MachineData) (A : Cut2)
@@ -72,7 +119,7 @@ theorem cd_to (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell t
     Eventually (step1 Host.exe)
       (fun s => (∃ B ∈ Bs, CDAt k rt S σ0 T pool wp cell dtpoff sc a m0 B X' s) ∨ AtStop s) st :=
   rl_walkR hp hpre hS hAp hBs hA hw hok cdPanics_sites (X' := fun _ => X')
-    (fun _ _ _ _ _ _ σr g' d' hg hk hx => hX σr g' d' hg hk hx) (fun _ _ h => .inr h)
+    (fun _ _ _ _ _ _ σr d' _ hg hk _ hx => hX σr _ d' hg hk hx) (fun _ _ h => .inr h)
     (fun B hB _ g' h => .done _ (.inl ⟨B, hB, g', h⟩)) (fun _ _ _ _ hC => absurd hC List.not_mem_nil)
     (fun _ _ _ hn => absurd hn List.not_mem_nil)
 

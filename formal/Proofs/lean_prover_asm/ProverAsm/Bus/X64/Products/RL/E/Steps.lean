@@ -80,7 +80,7 @@ theorem tq_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
     have hcr := crTq
     rw [hw] at hcr
     refine rl_walkR hp hpre hS tq_plain (by simp [zs_plain]) hA hw hok eStops_sub (X' := fun _ => XE σ0 m0 a)
-      (fun _ _ _ _ _ _ _ _ _ hg hk hx => xe_carry hg hk hx) (fun _ _ h => .inr (.inr h))
+      (fun _ _ _ _ _ _ _ _ _ hg hk _ hx => xe_carry hg hk hx) (fun _ _ h => .inr (.inr h))
       (fun B hB _ g' h => by simp only [List.mem_singleton] at hB; subst hB; exact .done _ (.inl ⟨g', h⟩))
       ?_ (fun _ _ _ hn => absurd hn List.not_mem_nil)
     intro lf hlf lb C hC hs he st1 ⟨hm, -, hpc⟩
@@ -133,12 +133,12 @@ theorem tq_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
     · have hkl : KeepsLive σ σ' := fun b hb => by rw [hlive]; exact List.mem_cons_of_mem _ hb
       refine ⟨σ', InRange (reg st1.data .rdi) 8, fun _ => True, hpost, fun x hx => ?_,
         fun x _ ho => (hng x ho).elim (hrt.2.2 x) fun h => .inl (.inr (.inl (unm x h))),
-        fun b hb _ => hkl b hb, fun _ _ _ _ => trivial, fun _ _ _ _ _ => trivial, hdf, hX hpost hkl⟩
+        fun b hb _ => hkl b hb, fun _ _ _ _ => trivial, fun _ _ _ _ _ => trivial, hdf, fun _ => hX hpost hkl⟩
       rw [hrdi, inRange_iff (by rw [hb672]; omega), hb672] at hx
       exact ⟨(8, 672, 680), by decide, g 24, 3072, he8, by dsimp only; omega, by dsimp only; omega⟩
     · have hkl : KeepsLive σ σ' := fun b hb => by rw [hlive]; exact hb
       exact ⟨σ', fun _ => False, fun _ => True, hpost, fun _ h => h.elim, fun _ h => h.elim,
-        fun b hb _ => hkl b hb, fun _ _ _ _ => trivial, fun _ _ _ _ _ => trivial, hdf, hX hpost hkl⟩
+        fun b hb _ => hkl b hb, fun _ _ _ _ => trivial, fun _ _ _ _ _ => trivial, hdf, fun _ => hX hpost hkl⟩
 
 /-- **`ti0 → tq`**: after `TOPOLOGY`'s initialization, `TOPOLOGY` ready. -/
 theorem ti0_tq (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)

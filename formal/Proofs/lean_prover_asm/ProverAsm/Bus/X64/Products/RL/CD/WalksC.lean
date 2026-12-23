@@ -35,6 +35,9 @@ theorem okc0 : walkR c0 [h721] [] cdCallee [] cdPanics
     (run code jumpTargets stopsCD c0.i c0.S) = true := by
   heavy_decide
 
+theorem xcc0 : xcOk c0 [h721] (run code jumpTargets stopsCD c0.i c0.S) = true := by
+  heavy_decide
+
 end
 
 @[expose] public section
@@ -49,6 +52,9 @@ theorem okh721 : walkR h721 [cf0, fr0, cf1, fr1, cf2, fr2, d0] [] cdCallee [] cd
     (run code jumpTargets stopsCD h721.i h721.S) = true := by
   heavy_decide
 
+theorem xch721 : xcOk h721 [cf0, fr0, cf1, fr1, cf2, fr2, d0] (run code jumpTargets stopsCD h721.i h721.S) = true := by
+  heavy_decide
+
 end
 
 @[expose] public section
@@ -61,6 +67,13 @@ public section
 
 theorem okcf0 : walkR cf0 [] [fr0] cdCallee [] cdPanics
     (run code jumpTargets stopsCD cf0.i cf0.S) = true := by
+  heavy_decide
+
+theorem crcf0 : callR cf0 fr0 cdCallee [(.rdi, .var (1700 + 10 * cdIdx cf0.i + 8))]
+    (run code jumpTargets stopsCD cf0.i cf0.S) = true := by
+  heavy_decide
+
+theorem frcf0 : freeOk fr0 (run code jumpTargets stopsCD cf0.i cf0.S) = true := by
   heavy_decide
 
 end
@@ -91,6 +104,9 @@ theorem okpm0 : walkR pm0 [cf1, fr1, cf2, fr2, d0] [] cdCallee [] cdPanics
     (run code jumpTargets stopsCD pm0.i pm0.S) = true := by
   heavy_decide
 
+theorem xcpm0 : xcOk pm0 [cf1, fr1, cf2, fr2, d0] (run code jumpTargets stopsCD pm0.i pm0.S) = true := by
+  heavy_decide
+
 end
 
 @[expose] public section
@@ -103,6 +119,13 @@ public section
 
 theorem okcf1 : walkR cf1 [] [fr1] cdCallee [] cdPanics
     (run code jumpTargets stopsCD cf1.i cf1.S) = true := by
+  heavy_decide
+
+theorem crcf1 : callR cf1 fr1 cdCallee [(.rdi, .var (1700 + 10 * cdIdx cf1.i + 8))]
+    (run code jumpTargets stopsCD cf1.i cf1.S) = true := by
+  heavy_decide
+
+theorem frcf1 : freeOk fr1 (run code jumpTargets stopsCD cf1.i cf1.S) = true := by
   heavy_decide
 
 end
@@ -133,6 +156,9 @@ theorem okpm1 : walkR pm1 [cf2, fr2, d0] [] cdCallee [] cdPanics
     (run code jumpTargets stopsCD pm1.i pm1.S) = true := by
   heavy_decide
 
+theorem xcpm1 : xcOk pm1 [cf2, fr2, d0] (run code jumpTargets stopsCD pm1.i pm1.S) = true := by
+  heavy_decide
+
 end
 
 @[expose] public section
@@ -145,6 +171,13 @@ public section
 
 theorem okcf2 : walkR cf2 [] [fr2] cdCallee [] cdPanics
     (run code jumpTargets stopsCD cf2.i cf2.S) = true := by
+  heavy_decide
+
+theorem crcf2 : callR cf2 fr2 cdCallee [(.rdi, .var (1700 + 10 * cdIdx cf2.i + 8))]
+    (run code jumpTargets stopsCD cf2.i cf2.S) = true := by
+  heavy_decide
+
+theorem frcf2 : freeOk fr2 (run code jumpTargets stopsCD cf2.i cf2.S) = true := by
   heavy_decide
 
 end
@@ -173,6 +206,9 @@ public section
 
 theorem okpm2 : walkR pm2 [d0] [] cdCallee [] cdPanics
     (run code jumpTargets stopsCD pm2.i pm2.S) = true := by
+  heavy_decide
+
+theorem xcpm2 : xcOk pm2 [d0] (run code jumpTargets stopsCD pm2.i pm2.S) = true := by
   heavy_decide
 
 end

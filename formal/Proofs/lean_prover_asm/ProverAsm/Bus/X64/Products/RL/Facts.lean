@@ -326,6 +326,10 @@ theorem CellsKept.of_pool [Kraken.Labels] {T : Nat} {pool wp cell : BitVec 64} {
     {d d' : DataMem} (h : ∀ x, PoolFoot T pool wp cell sc x → d'.get? x = d.get? x) : CellsKept T sc d d' :=
   fun i hi x hx => h x (.inr (.inr (.inr (.inr ⟨i, hi, hx⟩))))
 
+theorem CellsKept.trans {T : Nat} {sc : Scratches} {d d' d'' : DataMem} (h : CellsKept T sc d d')
+    (h' : CellsKept T sc d' d'') : CellsKept T sc d d'' :=
+  fun i hi x hx => (h' i hi x hx).trans (h i hi x hx)
+
 /-- `NoLine` across a change of memory that keeps the scratches' cells, of fewer blocks. -/
 theorem NoLine.keep {T : Nat} {sc : Scratches} {bs bs' : List (BitVec 64 × Nat)} {d d' : DataMem}
     (h : NoLine T sc bs d) (hc : CellsKept T sc d d') (hbs : ∀ b ∈ bs', b ∈ bs) : NoLine T sc bs' d' := by
