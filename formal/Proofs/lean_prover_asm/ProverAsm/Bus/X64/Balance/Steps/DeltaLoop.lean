@@ -223,9 +223,10 @@ theorem e2069_2070 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
   obtain ⟨-, -, -, -, -, -, -, h31, -⟩ := hA.p
   have hrdi : reg st1.data .rdi = g 17 + BitVec.ofNat 64 280 :=
     (hl.1.regs .rdi _ (leafOk_call_arg hok List.mem_cons_self)).trans h31
-  refine grown_stepB (sz := 48) (align := 8) (Pre := fun σ hd => GrowOnePreFor 48 rt Sr σ hd)
-    (Post := fun σ hd => GrowOnePostFor 48 8 rt Sr σ hd) h hSr hgrow hA (List.append_nil _).symm rfl (by decide)
-    (by decide) hok hl hstop rfl rfl rfl rfl rfl rfl (List.append_nil _).symm (List.append_nil _).symm rfl
+  refine grown_stepB (sz := 48) (align := 8) (o := 280) (gc := 1034) (gp := 1035)
+    (Pre := fun σ hd => GrowOnePreFor 48 rt Sr σ hd) (Post := fun σ hd => GrowOnePostFor 48 8 rt Sr σ hd) h hSr hgrow
+    hA (List.append_nil _).symm rfl (by decide) (by decide) (by decide) (by decide) (by decide) hok hl hstop rfl rfl
+    rfl rfl rfl rfl (List.append_nil _).symm (List.append_nil _).symm rfl
     (fun σ L hq => ?_) hrdi (fun σ hdf hrt hraw h63 hbl hdis hno hgot => ⟨hdf, hrt, hraw, h63, hbl, hdis, hno, hgot⟩)
     (fun σ d2 hq => GrownPost.mono (fun c (hc : c = max (2 * (g 1034).toNat) 4) => by
       rw [hc]
@@ -233,14 +234,14 @@ theorem e2069_2070 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
       · exact Nat.lt_of_lt_of_le h4 (Nat.le_max_right _ _)
       · exact Nat.lt_of_lt_of_le (by omega) (Nat.le_max_left _ _)) hq) ?_
   · obtain ⟨⟨w, i, Ln, ns, p, ks, cap, xs, bs, tq, Ld, Lf, L1, j, t, hL, -, hV, -⟩, -⟩ := hq
-    exact ⟨Lf ++ L1, by rw [hL, ← deltaT_block hV.1, List.append_assoc]⟩
-  intro st2 σ σ' L L0 h' hq hLe hs2 hkeep hkB hroom hcap' hby hmap hnwL hnwN hal g1034 g1035
+    intro x hx
+    rw [hL, ← deltaT_block hV.1] at *
+    exact List.mem_append_left _ (List.mem_append_left _ hx)
+  intro st2 σ σ' L h' hq hs2 hkeep hkB hroom hcap' hby hmap hnwL hnwN hal g1034 g1035
   obtain ⟨⟨w, i, Ln, ns, p, ks, cap, xs, bs, tq, Ld, Lf, L1, j, t, hL, hC, hV, hcf, hsw, hpa, hpn, hnew⟩, -, h34⟩ := hq
-  have hLd := deltaT_block hV.1
-  have hL0 : L0 = Lf ++ L1 := by
-    rw [hL, ← hLd, List.append_assoc] at hLe
-    exact (List.append_cancel_left hLe).symm
-  subst hL0
+  have hrest : (VecHdr.block ⟨g 1034, g 1035⟩ 48).foldl List.erase L = Lf ++ L1 := by
+    rw [hL, deltaT_block hV.1, List.append_assoc, VecHdr.block_foldl_erase]
+  rw [hrest] at hs2 hkeep ⊢
   simp only [CallB.ghosts] at g1034 g1035 ⊢
   rw [hσ] at g1034 g1035 ⊢
   set g' := gC [(31, .var 32), (32, .var 33), (33, .var 34), (34, .var 35), (35, .var 36)] []

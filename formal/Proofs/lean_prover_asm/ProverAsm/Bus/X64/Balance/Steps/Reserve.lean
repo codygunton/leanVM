@@ -15,6 +15,10 @@ replaces the old one as the newest of the blocks (`StateB.regrow`).
 
 The call's gift is the `RawVecInner` in the frame, within the call's ranges `clim` of region 0, and the old buffer,
 which no region of `c1620` covers (`rt_call_eff_mix`, from `CallEff.of_rtpost_mix`).
+
+`grown_stepB` is the step of any call that grows a full `Vec` whose `RawVecInner` is in the frame
+(`do_reserve_and_handle` here and at 1867, `grow_one` at 2069), of capacity 0 (its buffer dangling, no
+block) or with a block; `reserve_stepB` is its form for `do_reserve_and_handle`.
 -/
 
 namespace ProverAsm.Bus.X64.Balance.Steps
@@ -239,6 +243,15 @@ theorem block_ofNat {sz len : Nat} {p : BitVec 64} (hpos : 0 < len) (hlen : len 
   rw [block_pos hc, toNat_ofNat_lt hlen]
 
 omit [Host] in
+/-- The blocks past a `Vec`'s block, that block erased. -/
+theorem VecHdr.block_foldl_erase (hd : VecHdr) (sz : Nat) (R : List (BitVec 64 × Nat)) :
+    (hd.block sz).foldl List.erase (hd.block sz ++ R) = R := by
+  unfold VecHdr.block
+  split
+  · rfl
+  · exact List.erase_cons_head _ _
+
+omit [Host] in
 /-- A `Vec` grown to a capacity with `P` is grown to one with `P'` when `P` implies `P'`. -/
 theorem GrownPost.mono [Kraken.Labels] {sz align S : Nat} {σ : RtState} {hd : VecHdr} {P P' : Nat → Prop} {keep : Nat}
     {m m' : MachineData} (hP : ∀ c, P c → P' c) (h : GrownPost sz align rt S σ hd P keep m m') :
@@ -246,8 +259,9 @@ theorem GrownPost.mono [Kraken.Labels] {sz align S : Nat} {σ : RtState} {hd : V
   obtain ⟨σ', h', h1, h2, h3, h4⟩ := h
   exact ⟨σ', h', h1, h2, hP _ h3, h4⟩
 
-/-- **A call that grows the full `Vec` at `272(%rsp)`** (`do_reserve_and_handle(&vec.buf, len, 1)` or
-`grow_one(&vec.buf)`, at `lbl`), of elements of `sz` bytes: its capacity (ghost 1034) and buffer (1035), its block
+/-- **A call that grows the full `Vec` whose `RawVecInner` is at `o(%rsp) + 8`** (`do_reserve_and_handle(&vec.buf,
+len, 1)` or `grow_one(&vec.buf)`, at `lbl`), of elements of `sz` bytes: its capacity (ghost `gc`) and buffer (`gp`), its
+block
 (none for capacity 0, the buffer then dangling) the newest of the blocks; from `A` (the frame's regions only) with
 `BaseB A Q`, returning at `c.B` (the frame's regions only), the `Vec`'s capacity and buffer the call's memory results.
 The callee's precondition from the `Vec`'s and the call's facts (`hpre`); its postcondition the `Vec` grown, with room
@@ -260,34 +274,37 @@ theorem grown_stepB (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr +
     (hspec : ∀ σ hd, SpecOrStop (Kraken.label! lbl) (Pre σ hd) (Post σ hd)) {A : Cut2}
     {Q Q' : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) A (BaseB rt S σ0 m0 a A Q) g st)
-    (hrsA : A.rs = rsF ++ []) (hlabA : A.labels = labsF) (hw280 : (⟨0, 280, 8, .var 1034⟩ : Write) ∈ A.words)
-    (hw288 : (⟨0, 288, 8, .var 1035⟩ : Write) ∈ A.words) {c : CallB} {lf : Leaf}
+    (hrsA : A.rs = rsF ++ []) (hlabA : A.labels = labsF) {o gc gp : Nat} (ho8 : 8 ≤ o) (ho : o + 16 ≤ fsz + 8)
+    (hgcp : gc ≠ gp) (hwc : (⟨0, o, 8, .var gc⟩ : Write) ∈ A.words) (hwp : (⟨0, o + 8, 8, .var gp⟩ : Write) ∈ A.words)
+    {c : CallB} {lf : Leaf}
     (hok : leafOk A (.callTo c) lf = true) {st1 : MachineState} (hl : lf.Holds (A.envAt k g st.data) k st1)
     (hstop : lf.stop = .call lbl c.B.i) (hp7 : c.p = 7) (hcp : c.cp = []) (hres0 : c.res = [])
-    (hresM : c.resM = [(0, 280, 1034), (0, 288, 1035)]) (hclim : c.clim = [(0, 280, 296)])
+    (hresM : c.resM = [(0, o, gc), (0, o + 8, gp)]) (hclim : c.clim = [(0, o, o + 16)])
     (hwsc : c.ws = some [⟨0, 0, 8, .retAddr⟩]) (hrsB : c.B.rs = rsF ++ []) (hbdB : c.B.bounds = alignF ++ [])
     (halB : c.B.aliases = [])
-    (hQ : ∀ σ L, Q σ L g st.data → ∃ L0, L = VecHdr.block ⟨g 1034, g 1035⟩ sz ++ L0)
-    (hrdi : reg st1.data .rdi = g 17 + BitVec.ofNat 64 280)
+    (hQ : ∀ σ L, Q σ L g st.data → ∀ x ∈ VecHdr.block ⟨g gc, g gp⟩ sz, x ∈ L)
+    (hrdi : reg st1.data .rdi = g 17 + BitVec.ofNat 64 o)
     (hpre : ∀ σ, st1.data.df = false → RtPre rt Sr σ st1.data →
-      RawVecAt st1.data.dmem (reg st1.data .rdi) ⟨g 1034, g 1035⟩ → sz * (g 1034).toNat < 2 ^ 63 →
-      BlocksLive σ st1.data.dmem (VecHdr.block ⟨g 1034, g 1035⟩ sz) →
-      Disjoint ((reg st1.data .rdi, 16) :: stackRegion st1.data Sr :: VecHdr.block ⟨g 1034, g 1035⟩ sz) →
-      NotOwned σ [(reg st1.data .rdi, 16)] → GotApart (reg st1.data .rdi) 16 → Pre σ ⟨g 1034, g 1035⟩ st1.data)
-    (hpost : ∀ σ d2, Post σ ⟨g 1034, g 1035⟩ st1.data d2 →
-      GrownPost sz align rt Sr σ ⟨g 1034, g 1035⟩ ((g 1034).toNat < ·) (g 1034).toNat st1.data d2)
-    (hB : ∀ (st2 : MachineState) σ σ' L L0 (h' : VecHdr), Q σ L g st.data →
-      L = VecHdr.block ⟨g 1034, g 1035⟩ sz ++ L0 →
-      StateB rt σ0 m0 a σ' ((h'.ptr, sz * h'.cap.toNat) :: L0) st2.data →
-      (∀ q, InBlk L0 q → st2.data.dmem.get? q = st.data.dmem.get? q) →
-      (∀ q, InBlk L q → st1.data.dmem.get? q = st.data.dmem.get? q) → (g 1034).toNat < h'.cap.toNat →
+      RawVecAt st1.data.dmem (reg st1.data .rdi) ⟨g gc, g gp⟩ → sz * (g gc).toNat < 2 ^ 63 →
+      BlocksLive σ st1.data.dmem (VecHdr.block ⟨g gc, g gp⟩ sz) →
+      Disjoint ((reg st1.data .rdi, 16) :: stackRegion st1.data Sr :: VecHdr.block ⟨g gc, g gp⟩ sz) →
+      NotOwned σ [(reg st1.data .rdi, 16)] → GotApart (reg st1.data .rdi) 16 → Pre σ ⟨g gc, g gp⟩ st1.data)
+    (hpost : ∀ σ d2, Post σ ⟨g gc, g gp⟩ st1.data d2 →
+      GrownPost sz align rt Sr σ ⟨g gc, g gp⟩ ((g gc).toNat < ·) (g gc).toNat st1.data d2)
+    (hB : ∀ (st2 : MachineState) σ σ' L (h' : VecHdr), Q σ L g st.data →
+      StateB rt σ0 m0 a σ' ((h'.ptr, sz * h'.cap.toNat) :: (VecHdr.block ⟨g gc, g gp⟩ sz).foldl List.erase L)
+        st2.data →
+      (∀ q, InBlk ((VecHdr.block ⟨g gc, g gp⟩ sz).foldl List.erase L) q →
+        st2.data.dmem.get? q = st.data.dmem.get? q) →
+      (∀ q, InBlk L q → st1.data.dmem.get? q = st.data.dmem.get? q) → (g gc).toNat < h'.cap.toNat →
       sz * h'.cap.toNat < 2 ^ 63 →
-      BytesAt st2.data.dmem h'.ptr (NativeRustcX64.bytesOf st1.data.dmem (g 1035) (sz * (g 1034).toNat)) →
-      Mapped st1.data.dmem (g 1035) (sz * (g 1034).toNat) → (∀ x ∈ L, NoWrap x.1 x.2) →
+      BytesAt st2.data.dmem h'.ptr (NativeRustcX64.bytesOf st1.data.dmem (g gp) (sz * (g gc).toNat)) →
+      Mapped st1.data.dmem (g gp) (sz * (g gc).toNat) → (∀ x ∈ L, NoWrap x.1 x.2) →
       NoWrap h'.ptr (sz * h'.cap.toNat) → h'.ptr.toNat % align = 0 →
-      c.ghosts A lf.S (A.envAt k g st.data) st2.data 1034 = BitVec.ofNat 64 h'.cap.toNat →
-      c.ghosts A lf.S (A.envAt k g st.data) st2.data 1035 = h'.ptr →
-      Q' σ' ((h'.ptr, sz * h'.cap.toNat) :: L0) (c.ghosts A lf.S (A.envAt k g st.data) st2.data) st2.data) :
+      c.ghosts A lf.S (A.envAt k g st.data) st2.data gc = BitVec.ofNat 64 h'.cap.toNat →
+      c.ghosts A lf.S (A.envAt k g st.data) st2.data gp = h'.ptr →
+      Q' σ' ((h'.ptr, sz * h'.cap.toNat) :: (VecHdr.block ⟨g gc, g gp⟩ sz).foldl List.erase L)
+        (c.ghosts A lf.S (A.envAt k g st.data) st2.data) st2.data) :
     Eventually (step1 Host.exe) (fun st2 => (∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c.B
       (BaseB rt S σ0 m0 a c.B Q') g' st2) ∨ AtStop st2) st1 := by
   have hS : fsz ≤ S := by omega
@@ -298,7 +315,18 @@ theorem grown_stepB (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr +
   have hw := leafOk_call_within hok
   have hws := leafOk_call_ws hwsc hok
   obtain ⟨hdf, hargs, σ, L, hs, hreg, hq⟩ := hA.p
-  obtain ⟨L0, hLe⟩ := hQ σ L hq
+  set L0 := (VecHdr.block ⟨g gc, g gp⟩ sz).foldl List.erase L with hL0
+  have hperm : L.Perm (VecHdr.block ⟨g gc, g gp⟩ sz ++ L0) := by
+    have hsub := hQ σ L hq
+    rw [hL0]
+    unfold VecHdr.block at hsub ⊢
+    split
+    · exact List.Perm.refl _
+    · rename_i hc
+      refine List.perm_cons_erase (hsub _ ?_)
+      split
+      · exact absurd ‹_› hc
+      · exact List.mem_singleton_self _
   have hm := hl.1
   have h0 : A.rs[0]? = some (17, fsz + 72) := by rw [hrsA, List.append_nil, rsF_eq]; rfl
   have hb0 := region0 hA h0 (d := st.data)
@@ -315,22 +343,23 @@ theorem grown_stepB (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr +
   have hfr : ∀ o, o < fsz + 72 → (fb + BitVec.ofNat 64 o).toNat = fb.toNat + o := fun o ho =>
     toNat_add_ofNat _ _ (by rw [hlf]; omega)
   -- the `Vec`'s block: none, or a live block of fewer than `2 ^ 63` bytes
-  have hB1 : Blocks σ0 m0 σ st1.data (VecHdr.block ⟨g 1034, g 1035⟩ sz ++ L0) := by rw [← hLe]; exact hs1.2.2.1
-  have hblkF : ∀ x ∈ VecHdr.block ⟨g 1034, g 1035⟩ sz, 0 < x.2 ∧ NewBlk σ0 m0 σ st1.data x.1 x.2 ∧ x ∈ σ.live :=
+  have hB1 : Blocks σ0 m0 σ st1.data (VecHdr.block ⟨g gc, g gp⟩ sz ++ L0) :=
+    ⟨(hperm.pairwise_iff fun h => Or.symm h).mp hs1.2.2.1.1, fun x hx => hs1.2.2.1.2 x (hperm.mem_iff.mpr hx)⟩
+  have hblkF : ∀ x ∈ VecHdr.block ⟨g gc, g gp⟩ sz, 0 < x.2 ∧ NewBlk σ0 m0 σ st1.data x.1 x.2 ∧ x ∈ σ.live :=
     fun x hx => hB1.2 x (List.mem_append_left _ hx)
-  have h63 : sz * (g 1034).toNat < 2 ^ 63 := by
-    by_cases hc : g 1034 = 0
+  have h63 : sz * (g gc).toNat < 2 ^ 63 := by
+    by_cases hc : g gc = 0
     · rw [hc, show (0 : BitVec 64).toNat = 0 from rfl, Nat.mul_zero]
       exact Nat.two_pow_pos _
-    · have hx := (hblkF (g 1035, sz * (g 1034).toNat) (by rw [block_pos hc]; exact List.mem_cons_self)).2.2
+    · have hx := (hblkF (g gp, sz * (g gc).toNat) (by rw [block_pos hc]; exact List.mem_cons_self)).2.2
       exact (hs1.1.2.1.1.2.2 _ hx).2.2.2.1
-  have hmapO : Mapped st1.data.dmem (g 1035) (sz * (g 1034).toNat) := by
-    by_cases hc : g 1034 = 0
+  have hmapO : Mapped st1.data.dmem (g gp) (sz * (g gc).toNat) := by
+    by_cases hc : g gc = 0
     · intro o ho
       rw [hc, show (0 : BitVec 64).toNat = 0 from rfl, Nat.mul_zero] at ho
       exact absurd ho (Nat.not_lt_zero o)
-    · exact (hblkF (g 1035, sz * (g 1034).toNat) (by rw [block_pos hc]; exact List.mem_cons_self)).2.1.1
-  have hsrc : ∀ q, InRegions (VecHdr.block ⟨g 1034, g 1035⟩ sz) q → σ0.own q ∨ Unm m0 q := fun q ⟨x, hx, hq⟩ => by
+    · exact (hblkF (g gp, sz * (g gc).toNat) (by rw [block_pos hc]; exact List.mem_cons_self)).2.1.1
+  have hsrc : ∀ q, InRegions (VecHdr.block ⟨g gc, g gp⟩ sz) q → σ0.own q ∨ Unm m0 q := fun q ⟨x, hx, hq⟩ => by
     obtain ⟨-, ⟨-, hnwB, hsrcB⟩, -⟩ := hblkF x hx
     rw [inRange_iff hnwB] at hq
     obtain ⟨j, hj, rfl⟩ := addr_of_range hq.1 hq.2
@@ -342,26 +371,26 @@ theorem grown_stepB (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr +
     · rename_i hc
       omega
     · rfl
-  have hcapU : UsizeAt st1.data.dmem (fb + BitVec.ofNat 64 280) (g 1034).toNat :=
-    LayoutTables.known_usize hA hm (r := 0) (o := 280) (v := .var 1034) hw280 hb0 (by omega) (hnone 280 (by omega))
-  have hptrU : UsizeAt st1.data.dmem (fb + BitVec.ofNat 64 288) (g 1035).toNat :=
-    LayoutTables.known_usize hA hm (r := 0) (o := 288) (v := .var 1035) hw288 hb0 (by omega) (hnone 288 (by omega))
-  have hframe : ∀ j < 16, (m0.dmem.get? (fb + BitVec.ofNat 64 280 + BitVec.ofNat 64 j)).isSome ∧
-      ¬σ0.own (fb + BitVec.ofNat 64 280 + BitVec.ofNat 64 j) := fun j hj => by
+  have hcapU : UsizeAt st1.data.dmem (fb + BitVec.ofNat 64 o) (g gc).toNat :=
+    LayoutTables.known_usize hA hm (r := 0) (o := o) (v := .var gc) hwc hb0 (by omega) (hnone o ho8)
+  have hptrU : UsizeAt st1.data.dmem (fb + BitVec.ofNat 64 (o + 8)) (g gp).toNat :=
+    LayoutTables.known_usize hA hm (r := 0) (o := o + 8) (v := .var gp) hwp hb0 (by omega) (hnone (o + 8) (by omega))
+  have hframe : ∀ j < 16, (m0.dmem.get? (fb + BitVec.ofNat 64 o + BitVec.ofNat 64 j)).isSome ∧
+      ¬σ0.own (fb + BitVec.ofNat 64 o + BitVec.ofNat 64 j) := fun j hj => by
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-    obtain ⟨h1, h2, -⟩ := frame_entry h hS (i := 280 + j) (by omega)
+    obtain ⟨h1, h2, -⟩ := frame_entry h hS (i := o + j) (by omega)
     exact ⟨h1, h2⟩
-  have hinR : ∀ q, InRange (fb + BitVec.ofNat 64 280) 16 q →
-      ∃ j < 16, q = fb + BitVec.ofNat 64 280 + BitVec.ofNat 64 j :=
+  have hinR : ∀ q, InRange (fb + BitVec.ofNat 64 o) 16 q →
+      ∃ j < 16, q = fb + BitVec.ofNat 64 o + BitVec.ofNat 64 j :=
     fun q hq => by
-      rw [inRange_iff (by rw [hfr 280 (by omega)]; omega)] at hq
+      rw [inRange_iff (by rw [hfr o (by omega)]; omega)] at hq
       exact addr_of_range hq.1 hq.2
   have hstkU : ∀ j < Sr + 8, scratchRet m0 S (rspOf st1.data - BitVec.ofNat 64 Sr + BitVec.ofNat 64 j) := fun j hj =>
     (callee_stack h hSr hrsp1 (by
       unfold scratchRet InRange
       rw [BitVec.add_comm, BitVec.add_sub_cancel, toNat_ofNat_lt (by omega)]
       exact hj)).1
-  have hdr : Pre σ ⟨g 1034, g 1035⟩ st1.data := by
+  have hdr : Pre σ ⟨g gc, g gp⟩ st1.data := by
     refine hpre σ (hm.df.trans hdf) (callee_rtPre h hSr hrsp1 hs1.2.1 hs1.1) ?_ h63 (fun x hx => ?_) ?_ ?_ ?_
     · rw [hrdi]
       refine ⟨wordAt_of_usizeAt hcapU, ?_⟩
@@ -377,12 +406,12 @@ theorem grown_stepB (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr +
         (List.Pairwise.cons (fun r hr => ?_) (List.pairwise_append.mp hB1.1).1)⟩
       · simp only [List.mem_cons] at hr
         rcases hr with rfl | rfl | hr
-        · unfold NoWrap; rw [hfr 280 (by omega)]; omega
+        · unfold NoWrap; rw [hfr o (by omega)]; omega
         · unfold NoWrap; dsimp only; rw [hst, hlf]; omega
         · exact (hblkF r hr).2.1.2.1
       · simp only [List.mem_cons] at hr
         rcases hr with rfl | hr
-        · unfold Apart; dsimp only; rw [hfr 280 (by omega), hst, hlf]; omega
+        · unfold Apart; dsimp only; rw [hfr o (by omega), hst, hlf]; omega
         · have hapF := blk_apart hB1 (List.mem_append_left _ hr) (by decide : 0 < 16) hframe
           unfold Apart at hapF ⊢; dsimp only at hapF ⊢; omega
       · have hapS := blk_apart hB1 (List.mem_append_left _ hr) (n := Sr + 8) (by omega) fun j hj => by
@@ -404,8 +433,8 @@ theorem grown_stepB (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr +
       exact frame_scr h hS (by omega)
   have he : callEntry (A.envAt k g st.data) lf.stop = some (Kraken.Labels.label! lbl) := by
     rw [hstop]; rfl
-  refine (Balance.At2.callStep (Stp := AtStop) hA hok hl he (hspec σ ⟨g 1034, g 1035⟩) hdr
-    (Rc := fun q => σ.own q ∨ scratch st1.data Sr q ∨ InRegions (VecHdr.block ⟨g 1034, g 1035⟩ sz) q ∨
+  refine (Balance.At2.callStep (Stp := AtStop) hA hok hl he (hspec σ ⟨g gc, g gp⟩) hdr
+    (Rc := fun q => σ.own q ∨ scratch st1.data Sr q ∨ InRegions (VecHdr.block ⟨g gc, g gp⟩ sz) q ∨
       (st1.data.dmem.get? q).isNone)
     (H' := Hp σ0 m0) (P' := BaseB rt S σ0 m0 a c.B Q') (fun _ _ h => .inl h) fun st2 hq2 => ?_).mono
     fun _ h => h.imp (fun h => ⟨_, h⟩) id
@@ -421,10 +450,10 @@ theorem grown_stepB (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr +
   -- the gift: the `RawVecInner` in the frame, or the old buffer
   have hcall := rt_call_eff_mix (B := c.B)
     (g' := c.ghosts A lf.S (A.envAt k g st.data) st2.data) (p := 7) h hSr hA h0 hrsp1 hk1 hs1.1 hpost'
-    (Gx := InRegions (VecHdr.block ⟨g 1034, g 1035⟩ sz)) (clim := [(0, 280, 296)])
+    (Gx := InRegions (VecHdr.block ⟨g gc, g gp⟩ sz)) (clim := [(0, o, o + 16)])
     (fun q hq => hq.imp_left fun hq => by
-      rw [inRange_iff (by rw [hfr 280 (by omega)]; omega), hfr 280 (by omega)] at hq
-      exact ⟨(0, 280, 296), List.mem_singleton_self _, fb, fsz + 72, hb0, hq.1, by dsimp only; omega⟩)
+      rw [inRange_iff (by rw [hfr o (by omega)]; omega), hfr o (by omega)] at hq
+      exact ⟨(0, o, o + 16), List.mem_singleton_self _, fb, fsz + 72, hb0, hq.1, by dsimp only; omega⟩)
     hsrc
     (fun r b n hr j hj hc => by
       rcases Nat.lt_or_ge r 7 with h7 | h7
@@ -435,8 +464,8 @@ theorem grown_stepB (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr +
   -- the state's facts after the call
   have hn' : 0 < sz * h'.cap.toNat :=
     (hpost'.2.2.1.2.2 _ (by rw [hlive]; exact List.mem_append_left _ List.mem_cons_self)).2.2.2.2.1
-  rw [hLe] at hs1
-  obtain ⟨hs2, hkeep⟩ := StateB.regrow (b' := h'.ptr) (n' := sz * h'.cap.toNat) h hSr hrsp1 hs1 hpost'
+  obtain ⟨hs2, hkeep⟩ := StateB.regrow (b' := h'.ptr) (n' := sz * h'.cap.toNat) h hSr hrsp1
+    ⟨hs1.1, hs1.2.1, hB1, hs1.2.2.2⟩ hpost'
     (fun q hq => hq.imp_left fun hq => by
       obtain ⟨j, hj, rfl⟩ := hinR q hq
       rw [BitVec.add_assoc, ← BitVec.ofNat_add]
@@ -453,16 +482,26 @@ theorem grown_stepB (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr +
   -- the ghosts after the call
   set g' := c.ghosts A lf.S (A.envAt k g st.data) st2.data with hg'
   have hg : ∀ j < 31, g' j = g j := fun j hj => gC_low hlow hex _ _ hj
-  have g1034 : g' 1034 = BitVec.ofNat 64 h'.cap.toNat := by
-    show gC (sigmaOf A c.B lf.S (exOf c.res c.resM)) c.res c.resM _ _ 1034 = _
+  have hfc : ([(0, o, gc), (0, o + 8, gp)] : List (Nat × Nat × Nat)).find? (fun q => q.2.2 == gc) =
+      some (0, o, gc) := by
+    simp
+  have hfp : ([(0, o, gc), (0, o + 8, gp)] : List (Nat × Nat × Nat)).find? (fun q => q.2.2 == gp) =
+      some (0, o + 8, gp) := by
+    simp [hgcp]
+  have gcv : g' gc = BitVec.ofNat 64 h'.cap.toNat := by
+    show gC (sigmaOf A c.B lf.S (exOf c.res c.resM)) c.res c.resM _ _ gc = _
     rw [hres0, hresM]
-    show word st2.data.dmem ((A.envAt k g st.data).base 0 + BitVec.ofNat 64 280) = _
+    unfold gC
+    rw [hfc]
+    show word st2.data.dmem ((A.envAt k g st.data).base 0 + BitVec.ofNat 64 o) = _
     rw [Env.base_eq hb0]
     exact word_of_usizeAt (usizeAt_of_wordAt hraw.1 h'.cap.isLt)
-  have g1035 : g' 1035 = h'.ptr := by
-    show gC (sigmaOf A c.B lf.S (exOf c.res c.resM)) c.res c.resM _ _ 1035 = _
+  have gpv : g' gp = h'.ptr := by
+    show gC (sigmaOf A c.B lf.S (exOf c.res c.resM)) c.res c.resM _ _ gp = _
     rw [hres0, hresM]
-    show word st2.data.dmem ((A.envAt k g st.data).base 0 + BitVec.ofNat 64 288) = _
+    unfold gC
+    rw [hfp]
+    show word st2.data.dmem ((A.envAt k g st.data).base 0 + BitVec.ofNat 64 (o + 8)) = _
     rw [Env.base_eq hb0]
     have := hraw.2
     rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, BitVec.add_assoc, ← BitVec.ofNat_add] at this
@@ -481,9 +520,10 @@ theorem grown_stepB (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr +
     (fun _ hq => by rw [halB] at hq; cases hq),
     fun q hq => alignF_ok h hS h0B q (by rw [hbdB, List.append_nil] at hq; exact hq), hdf2,
     fun j hj => (hg _ (by omega)).trans (hargs j hj), σ', (h'.ptr, sz * h'.cap.toNat) :: L0, hs2, hregB,
-    hB st2 σ σ' L L0 h' hq hLe hs2
-      (fun q hq => (hkeep q hq).trans (hkB q (by rw [hLe]; exact InBlk.of_append_right hq))) hkB hroom hcap' hby
-      hmapO hnwL hnwN hal g1034 g1035⟩
+    hB st2 σ σ' L h' hq hs2
+      (fun q ⟨y, hy, h1, h2⟩ => (hkeep q ⟨y, hy, h1, h2⟩).trans
+        (hkB q ⟨y, hperm.mem_iff.mpr (List.mem_append_right _ hy), h1, h2⟩)) hkB hroom hcap' hby
+      hmapO hnwL hnwN hal gcv gpv⟩
 
 /-- **`do_reserve_and_handle(&vec.buf, len, 1)` on the `Vec` at `272(%rsp)`**, of elements of `sz` bytes aligned to
 8, full (its capacity `len` (ghost 1034), its buffer (1035) the newest of the blocks `(g 1035, sz len) :: L0`), from
@@ -536,26 +576,30 @@ theorem reserve_stepB (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr
       rw [h1034, toNat_ofNat_lt hl64]
       exact ⟨block_ofNat hpos hl64, rfl, by omega⟩
   have hsz := (hblk h1034 hpos h63).2.2
-  refine grown_stepB (align := 8) (Pre := fun σ hd => ReservePreFor sz 8 true rt Sr σ hd)
-    (Post := fun σ hd => ReservePostFor sz 8 rt Sr σ hd) h hSr hres hA hrsA hlabA hw280 hw288 hok hl hstop hp7 hcp
-        hres0 hresM hclim hwsc
-    hrsB hbdB halB (fun σ L hq => ?_) hrdi
+  refine grown_stepB (align := 8) (o := 280) (gc := 1034) (gp := 1035)
+    (Pre := fun σ hd => ReservePreFor sz 8 true rt Sr σ hd)
+    (Post := fun σ hd => ReservePostFor sz 8 rt Sr σ hd) h hSr hres hA hrsA hlabA (by decide) (by decide) (by decide)
+    hw280 hw288 hok hl hstop hp7 hcp hres0 hresM hclim hwsc hrsB hbdB halB (fun σ L hq => ?_) hrdi
     (fun σ hdf hrt hraw _ hbl hdis hno hgot => ⟨hdf, hrt, hraw, Nat.le_of_eq (congrArg BitVec.toNat hrsi), hbl,
       fun _ => ⟨by rw [hrcx]; rfl, by rw [hr8, toNat_ofNat_lt hsz]⟩, hdis, hno, hgot⟩)
-    (fun σ d2 hq => ?_) fun st2 σ σ' L L0 h' hq hLe hs2 hkeep hkB hroom hcap' hby _ _ hnwN _ g1034 g1035 => ?_
+    (fun σ d2 hq => ?_) fun st2 σ σ' L h' hq hs2 hkeep hkB hroom hcap' hby _ _ hnwN _ g1034 g1035 => ?_
   · obtain ⟨len, L0, hL, h1034, hpos, h63⟩ := hQ σ L hq
-    exact ⟨L0, by rw [(hblk h1034 hpos h63).1, List.singleton_append]; exact hL⟩
+    rw [(hblk h1034 hpos h63).1, hL]
+    exact List.forall_mem_singleton.mpr List.mem_cons_self
   · have hq' : ReservePostFor sz 8 rt Sr σ ⟨g 1034, g 1035⟩ st1.data d2 := hq
     unfold ReservePostFor at hq'
     rw [hrsi, hrdx] at hq'
     exact GrownPost.mono (fun c (hc : (g 1034).toNat + (BitVec.ofNat 64 1).toNat ≤ c) => by
       have : (BitVec.ofNat 64 1).toNat = 1 := rfl
       omega) hq'
-  · obtain ⟨len, L1, -, h1034, hpos, h63⟩ := hQ σ L hq
+  · obtain ⟨len, L0, hL, h1034, hpos, h63⟩ := hQ σ L hq
     obtain ⟨hb, hlen, -⟩ := hblk h1034 hpos h63
-    rw [hb, List.singleton_append] at hLe
+    have hrest : (VecHdr.block ⟨g 1034, g 1035⟩ sz).foldl List.erase L = L0 := by
+      rw [hb, hL]
+      exact List.erase_cons_head _ _
+    rw [hrest] at hs2 hkeep ⊢
     rw [hlen] at hroom hby
-    exact hB st2 σ σ' L len L0 h' hq hLe h1034 hs2 hkeep hkB hroom hcap' hby hnwN g1034 g1035
+    exact hB st2 σ σ' L len L0 h' hq hL h1034 hs2 hkeep hkB hroom hcap' hby hnwN g1034 g1035
 
 /-- **`do_reserve_and_handle` at 1620**: after it, the room for block `i`'s pair (`c1621`), or a stop. -/
 theorem e1620_1621 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz ≤ S)
