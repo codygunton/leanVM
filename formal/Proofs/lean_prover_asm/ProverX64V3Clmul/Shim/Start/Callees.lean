@@ -311,8 +311,7 @@ def DecodeHintPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (names
 giving nothing; for some oracle `o` the model's `decodeHint` consumes whole, its result at `out`
 (`StatusRHintAt`, `Consumes`); on success the slice at `arm` advanced past the sizes used (its
 pointer modulo `2^64`), the hint's blocks
-(`rhintBlocks`) handed out and live, and on failure the live blocks unchanged; the hole left alone
-(`HoleKept`). -/
+(`rhintBlocks`) handed out and live, and on failure the live blocks unchanged. -/
 def DecodeHintPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (names : List String)
     (arms : List Nat) (m m' : MachineData) : Prop :=
   let o := reg m .rdi; let arm := reg m .r8
@@ -320,19 +319,25 @@ def DecodeHintPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (name
     NoGift σ σ' m ∧ ∃ (orc : List Bool) (r : Except Nat (RHint × List Nat)),
       ProverAsm.Model.Shim.Consumes
         (ProverAsm.Model.Shim.decodeHint (recWords m.dmem (reg m .rsi)) names arms) orc r ∧
-      (match r with
+      match r with
       | .error s => StatusRHintAt m'.dmem o (.error s) ∧ σ'.live = σ.live
       | .ok (h, arms') => StatusRHintAt (restrict m'.dmem ((o, 40) ::
             ProverAsm.Model.End.rhintBlocks m'.dmem o)) o (.ok h) ∧
           fieldOf m'.dmem arm 1 = arms'.length ∧
           fieldOf m'.dmem arm 0 = (fieldOf m.dmem arm 0 + 8 * (arms.length - arms'.length)) % 2 ^ 64 ∧
           (∀ b ∈ ProverAsm.Model.End.rhintBlocks m'.dmem o, Handed S σ σ' (fun _ ↦ False) m m' b.1 b.2) ∧
-          σ'.live = ProverAsm.Model.End.rhintBlocks m'.dmem o ++ σ.live) ∧ HoleKept m m'
+          σ'.live = ProverAsm.Model.End.rhintBlocks m'.dmem o ++ σ.live
 
 /-- **`decode_hint`'s contract.** -/
 def DecodeHintSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ names arms, Spec (Kraken.label! ProverX64V3Clmul.Prove.LeanvmProverPinDecodeHint.entryLabel)
     (DecodeHintPre rt S σ names arms) (DecodeHintPost rt S σ names arms)
+
+/-- **`decode_hint`'s contract with the hole left alone**: `DecodeHintSpec`'s, and `HoleKept`
+(decision 11; owed by `decode_hint`'s proof). -/
+def DecodeHintSpecH [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ names arms, Spec (Kraken.label! ProverX64V3Clmul.Prove.LeanvmProverPinDecodeHint.entryLabel)
+    (DecodeHintPre rt S σ names arms) (fun m m' ↦ DecodeHintPost rt S σ names arms m m' ∧ HoleKept m m')
 
 /-! ## `extend_trusted` and `push_mut` -/
 
