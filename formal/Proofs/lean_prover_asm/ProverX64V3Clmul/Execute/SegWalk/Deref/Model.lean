@@ -21,7 +21,8 @@ public import ProverX64V3Clmul.Execute.SegWalk.GLog.Model
 The step is proved over any `Machine M` (`deref_apply`), where the kernel cannot unfold
 `gLogBelow`: on `SegMem`, a proof step that reduces a `match` on `g_log_below`'s result, or
 rewrites under one, made the kernel evaluate `SegMem.gLogBelow` (out of memory at 9 GB).
-`deref_step` instantiates it and rewrites only the instance's projections.
+`deref_step` instantiates it and rewrites only the instance's fields (`GLog/Model.lean`'s
+`read_seg`, `put_seg`, …, through the instance's equation).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.Deref
@@ -29,7 +30,7 @@ namespace ProverX64V3Clmul.Execute.SegWalk.Deref
 open LeanVM LeanVM.Parameters LeanVM.Semantics
 open ProverAsm.Model.Execute (Machine MachineM runOpS cellAt maxCells Fault Run Plan asBase)
 open ProverAsm.Model.Execute.Except (ok_bind' bind_assoc')
-open ProverAsm.Model.Segments (SegMem instMachineSegMemOfGPowTableOfSharedGPowTable)
+open ProverAsm.Model.Segments (SegMem)
 open ProverAsm.Model.Hints (GPow)
 
 @[expose] public section
@@ -152,30 +153,6 @@ end Generic
 section Seg
 
 variable (t : SegMem GPow)
-
-/-- Each projection of the segment's machine through its instance's equation, so that no check
-unfolds a `SegMem` operation. -/
-theorem read_seg (c : Nat) : Machine.read t c = t.read c :=
-  congrArg (fun i : Machine (SegMem GPow) ↦ @Machine.read _ i t c)
-    (instMachineSegMemOfGPowTableOfSharedGPowTable.eq_1 (T := GPow))
-theorem derefCell_seg (a b : Nat) : Machine.derefCell t a b = .ok (t.derefCell a b) :=
-  congrArg (fun i : Machine (SegMem GPow) ↦ @Machine.derefCell _ i t a b)
-    (instMachineSegMemOfGPowTableOfSharedGPowTable.eq_1 (T := GPow))
-theorem put_seg (c : Nat) (v : E) : Machine.put t c v = .ok (t.put c v) :=
-  congrArg (fun i : Machine (SegMem GPow) ↦ @Machine.put _ i t c v)
-    (instMachineSegMemOfGPowTableOfSharedGPowTable.eq_1 (T := GPow))
-theorem bump_seg (c : Nat) : Machine.bump t c = t.bump c :=
-  congrArg (fun i : Machine (SegMem GPow) ↦ @Machine.bump _ i t c)
-    (instMachineSegMemOfGPowTableOfSharedGPowTable.eq_1 (T := GPow))
-theorem row_seg (k : Nat) : Machine.row t k = t.row k :=
-  congrArg (fun i : Machine (SegMem GPow) ↦ @Machine.row _ i t k)
-    (instMachineSegMemOfGPowTableOfSharedGPowTable.eq_1 (T := GPow))
-theorem gNote_seg (k : Nat) : Machine.gNote t k = t.gNote k :=
-  congrArg (fun i : Machine (SegMem GPow) ↦ @Machine.gNote _ i t k)
-    (instMachineSegMemOfGPowTableOfSharedGPowTable.eq_1 (T := GPow))
-theorem gPow_seg (k : Nat) : Machine.gPow t k = t.gPow k :=
-  congrArg (fun i : Machine (SegMem GPow) ↦ @Machine.gPow _ i t k)
-    (instMachineSegMemOfGPowTableOfSharedGPowTable.eq_1 (T := GPow))
 
 /-- **`DEREF`'s write by its mode** on a segment's machine: `deref_cell`, or `g^(pc + 2)`,
 `g^fp` into `a2`. -/
