@@ -9,11 +9,12 @@ public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Sort.QsU.Small.Cuts
 
 /-!
-# `small_sort_network`'s walks and their checks: the presort
+# `small_sort_network`'s walks and their checks
 
 Each cut's walk (`sym_walk`), and, by the kernel on the walks' states, each edge's check (`edgeOk2` under the ghosts
 `QsL.σOf` reads from the target cut, the leaf's writes within the source's writable bytes `QsL.limOf`), the frame's
-dirty range carried (`covered`), the return's (`exitOk`). A network's values (`netOk`): each ghost of the next cut
+dirty range carried (`covered`), the call of `memcpy` (`callOk2`), the return (`exitOk`) and the cuts `Qs.AtQ.shrink`
+takes (`ShrinkOk`). A network's values (`netOk`): each ghost of the next cut
 the stage's min/max term (`NetSym.isMM`) over the cut's values, the first the region's words; its stores (`outOk`)
 the last stage's.
 -/
@@ -48,6 +49,11 @@ sym_walk wIb := run code jt cutsN ib.i ib.S
 sym_walk wIc := run code jt cutsN ic.i ic.S
 sym_walk wIe := run code jt cutsN ie.i ie.S
 sym_walk wN20 := run code jt cutsN n20.i n20.S
+sym_walk wM653 := run code jt cutsN m653.i m653.S
+sym_walk wMg := run code jt cutsN mg.i mg.S
+sym_walk wOd := run code jt cutsN od.i od.S
+sym_walk wCpF := run code jt cutsN cpF.i cpF.S
+sym_walk wCr := run code jt cutsN cr.i cr.S
 
 /-! ## The networks -/
 
@@ -78,7 +84,8 @@ theorem outC9c : outOk wC9c.S0 (net9[3]!) = true := by decide +kernel
 
 /-! ## The edges -/
 
-theorem okSmRet : exitOk F sm.toCut wSm.S0 (.var 16) (limOf sm) = true := by decide +kernel
+theorem okSmCr : edgeOk2 (σOf cr wSm.S0) sm cr 2 wSm.S0 (limOf sm) = true := by decide +kernel
+theorem covSmCr : sm.dirty.all (covered (σOf cr wSm.S0) [] sm cr) = true := by decide +kernel
 theorem okSmN6 : edgeOk2 (σOf n6 wSm.S1) sm n6 2 wSm.S1 (limOf sm) = true := by decide +kernel
 theorem covSmN6 : sm.dirty.all (covered (σOf n6 wSm.S1) [] sm n6) = true := by decide +kernel
 theorem okN6N9 : edgeOk2 (σOf n9 wN6.S0) n6 n9 2 wN6.S0 (limOf n6) = true := by decide +kernel
@@ -133,7 +140,31 @@ theorem okIeIa : edgeOk2 (σOf ia wIe.S0) ie ia 2 wIe.S0 (limOf ie) = true := by
 theorem covIeIa : ie.dirty.all (covered (σOf ia wIe.S0) [] ie ia) = true := by decide +kernel
 theorem okN20N6 : edgeOk2 (σOf n6 wN20.S1) n20 n6 2 wN20.S1 (limOf n20) = true := by decide +kernel
 theorem covN20N6 : n20.dirty.all (covered (σOf n6 wN20.S1) [] n20 n6) = true := by decide +kernel
-theorem okN20Ret : exitOk F n20.toCut wN20.S0 (.var 16) (limOf n20) = true := by decide +kernel
+theorem okN20Cr : edgeOk2 (σOf cr wN20.S0) n20 cr 2 wN20.S0 (limOf n20) = true := by decide +kernel
+theorem covN20Cr : n20.dirty.all (covered (σOf cr wN20.S0) [] n20 cr) = true := by decide +kernel
+
+/-! ## The merge's edges -/
+
+theorem okN20T653 : edgeOk2 (σOf t653 wN20.S1) n20 t653 2 wN20.S1 (limOf n20) = true := by decide +kernel
+theorem covN20T653 : n20.dirty.all (covered (σOf t653 wN20.S1) [] n20 t653) = true := by decide +kernel
+theorem okM653Mg : edgeOk2 (σOf mg wM653.S0) m653 mg 2 wM653.S0 (limOf m653) = true := by decide +kernel
+theorem covM653Mg : m653.dirty.all (covered (σOf mg wM653.S0) [] m653 mg) = true := by decide +kernel
+theorem okMgMg : edgeOk2 (σOf mg wMg.S0) mg mg 2 wMg.S0 (limOf mg) = true := by decide +kernel
+theorem covMgMg : mg.dirty.all (covered (σOf mg wMg.S0) [] mg mg) = true := by decide +kernel
+theorem okMgOd : edgeOk2 (σOf od wMg.S1) mg od 2 wMg.S1 (limOf mg) = true := by decide +kernel
+theorem covMgOd : mg.dirty.all (covered (σOf od wMg.S1) [] mg od) = true := by decide +kernel
+theorem okMgCp2 : edgeOk2 (σOf cp wMg.S2) mg cp 2 wMg.S2 (limOf mg) = true := by decide +kernel
+theorem covMgCp2 : mg.dirty.all (covered (σOf cp wMg.S2) [] mg cp) = true := by decide +kernel
+theorem okMgCp3 : edgeOk2 (σOf cp wMg.S3) mg cp 2 wMg.S3 (limOf mg) = true := by decide +kernel
+theorem covMgCp3 : mg.dirty.all (covered (σOf cp wMg.S3) [] mg cp) = true := by decide +kernel
+theorem okOdCp0 : edgeOk2 (σOf cp wOd.S0) od cp 2 wOd.S0 (limOf od) = true := by decide +kernel
+theorem covOdCp0 : od.dirty.all (covered (σOf cp wOd.S0) [] od cp) = true := by decide +kernel
+theorem okOdCp1 : edgeOk2 (σOf cp wOd.S1) od cp 2 wOd.S1 (limOf od) = true := by decide +kernel
+theorem covOdCp1 : od.dirty.all (covered (σOf cp wOd.S1) [] od cp) = true := by decide +kernel
+theorem okCpFCr : callOk2 (σOf cr wCpF.S0) [] [] cpF cr 2 wCpF.S0 (limOf cpF) [] [] = true := by decide +kernel
+theorem okCrRet : exitOk F cr.toCut wCr.S0 (.var 16) (limOf cr) = true := by decide +kernel
+theorem shrT653 : Qs.ShrinkOk t653 F dF = true := by decide +kernel
+theorem shrCpF : Qs.ShrinkOk cpF F dF = true := by decide +kernel
 
 end
 

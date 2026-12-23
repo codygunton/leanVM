@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.Sort.QsU.Cuts
 public import ProverAsm.Model.Sort.Net
+public import ProverAsm.Bus.X64.Sort.Qs.Shrink
 
 /-!
 # `quicksort<usize>`'s `small_sort_network`: the cuts of its presorting networks
@@ -20,7 +21,14 @@ The cuts, with their directives:
 - `s13` (33), `s9` (264): a network's start, the region's first `13` or `9` elements region 2 (born: the slice);
 - `c13 k` (119, 181, 201), `c9 k` (306, 334, 354): inside a network, its values ghosts 26 to 38 in registers and the
   frame (`c13R`, `c13W`, `c9R`), the region's length spilled to `24(%rsp)` (`lenW`);
-- `n9` (387, `.LBB612_9`): the presorted count.
+- `n9` (387, `.LBB612_9`): the presorted count;
+- `ia`, `ib`, `ic`, `ie` (415, 422, 426, 408), `n20` (391, `.LBB612_20`): the insertion, in place;
+- `t653` (653, `.LBB612_22`): before the merge, the whole frame; `m653` the same with the frame's top as the frame
+  (`Qs.shrinkC`): the scratch `72(%rsp)` on is then the stack below the frame, its parts born regions;
+- `mg` (662), `od` (720): `bidirectional_merge` of `v`'s sorted halves into the scratch, its loop and an odd `n`'s last
+  element; the code checks that the ends met, else calls `panic_on_ord_violation` (740, a cut the facts rule out);
+- `cp` (705): before `memcpy` back into `v`, with the frame's top, `cpF` the same with the whole frame (the callee is
+  entered at the frame's base); `cr` (711): the return.
 
 `net13` and `net9` are the networks as min/max terms (`Model.Sort.Net`), a stage per cut and the last the stores.
 -/
@@ -167,8 +175,76 @@ def ie : Cut2 := icut 408 (iR ++ [(.r8, .var 52), (.rdi, .var 48)]) 52 8 [(.var 
 /-- After a region's insertion. -/
 def n20 : Cut2 := scut 391 0 (nR.take 6)
 
+/-! ## The merge -/
+
+/-- Before the merge: `v`, `n`, `v + 8 h`, `h`; the frame and the GOT slot only, as `Qs.AtQ.shrink` takes it. -/
+def t653 : Cut2 := cut 653 [] [(.rsp, .ptr 0 8), (.r12, .var 20), (.r13, .var 21), (.rbp, .var 41), (.r10, .var 40)]
+
+/-- The frame's top: the pushes, its `48` bytes below the return address. -/
+abbrev F' : Nat := 48
+
+/-- How far the frame's top is above the frame's base. -/
+abbrev dF : Nat := F - F'
+
+/-- RSP, below the frame's top. -/
+def rspT : Sym := .ptr 0 (-328)
+
+/-- A cut of the frame's top at `i`: the GOT slot region 1, its other regions `rs` (from region 2). -/
+def tcut (i : Nat) (rs : List (Nat × Nat)) (regs : List (Reg64 × Sym)) (born ro : List Nat)
+    (aliases : List (Sym × Nat × Int)) (ret : Nat := 0) : Cut2 where
+  i := i
+  rs := [(17, F' + 8), (18, 8)] ++ rs
+  regs := regs
+  words := (Qs.shrinkC t653 dF F').words
+  dirty := [(0, 0, F')]
+  born := born
+  labels := QsU.labels0
+  ro := 1 :: ro
+  aliases := aliases
+  ret := ret
+
+/-- The merge's start: `t653` with the frame's top as the frame. -/
+def m653 : Cut2 := Qs.shrinkC t653 dF F'
+
+/-- The output's back, as the loop's store at directive 688 forms it: `rsp + 8 n + 64` plus `8` times R9. -/
+def backA : Sym :=
+  .bin .add .W64 (.bin .add .W64 (.lit 64) (.bin .add .W64 rspT (.bin .mul .W64 (.var 21) (.lit 8))))
+    (.bin .mul .W64 (.var 32) (.lit 8))
+
+/-- The merge's loop: the left run's front (RDI, ghost 26) and back (RDX, 28), the right run's front (RBP, 27) and
+back (RSI, 29), each a region of the slice (2 to 5, read only); the output's front (RCX, 30) and back (31, `backA`)
+in the scratch (regions 6, 7); R9 minus the steps done (32), R10 minus `h` (33). -/
+def mg : Cut2 :=
+  tcut 662 [(26, 8), (27, 8), (28, 8), (29, 8), (30, 8), (31, 8)]
+    [(.rsp, rspT), (.r12, .var 20), (.r13, .var 21), (.rdi, .var 26), (.rbp, .var 27), (.rdx, .var 28),
+      (.rsi, .var 29), (.rcx, .var 30), (.r9, .var 32), (.r10, .var 33)]
+    [2, 3, 4, 5, 6, 7] [2, 3, 4, 5]
+    [(.var 26, 2, 0), (.var 27, 3, 0), (.var 28, 4, 0), (.var 29, 5, 0), (.var 30, 6, 0), (backA, 7, 0)]
+
+/-- An odd `n`'s last element (directive 720, `.LBB612_25`): the fronts (RDI ghost 34, RBP 35; regions 2, 3 of the
+slice, read only), the backs past their ends (RDX 36, RSI 37), the output's front (RCX 38, region 4). -/
+def od : Cut2 :=
+  tcut 720 [(34, 8), (35, 8), (38, 8)]
+    [(.rsp, rspT), (.r12, .var 20), (.r13, .var 21), (.rdi, .var 34), (.rbp, .var 35), (.rdx, .var 36),
+      (.rsi, .var 37), (.rcx, .var 38)]
+    [2, 3, 4] [2, 3] [(.var 34, 2, 0), (.var 35, 3, 0), (.var 38, 4, 0)]
+
+/-- Before `memcpy` of the scratch back into `v` (directive 705, `.LBB612_29`), with the whole frame: the call returns
+to `cr`. -/
+def cpF : Cut2 := cut 705 [] [(.rsp, .ptr 0 8), (.r12, .var 20), (.r13, .var 21)] [] [] [1] 711
+
+/-- `cpF` with the frame's top as the frame, as the merge reaches it. -/
+def cp : Cut2 := Qs.shrinkC cpF dF F'
+
+/-- After `memcpy` (directive 711): the return. -/
+def cr : Cut2 := cut 711 [] [(.rsp, .ptr 0 8)]
+
+/-- The panic block, `panic_on_ord_violation`'s call (directive 740): a cut the facts rule out. -/
+def panicI : Nat := 740
+
 /-- The small sort's cuts' directives. -/
-def cutsN : List Nat := [12, 30, 33, 119, 181, 201, 264, 306, 334, 354, 387, 391, 408, 415, 422, 426, 653]
+def cutsN : List Nat :=
+  [12, 30, 33, 119, 181, 201, 264, 306, 334, 354, 387, 391, 408, 415, 422, 426, 653, 662, 705, 711, 720, panicI]
 
 end
 
