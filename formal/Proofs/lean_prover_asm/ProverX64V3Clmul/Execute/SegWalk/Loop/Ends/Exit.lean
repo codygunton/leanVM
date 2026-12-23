@@ -668,7 +668,7 @@ theorem exit_main (hpl : Placed SegmentsSegment.code k) (hlaws : HeapLaws c.K c.
     tableNew a.tb0 s.tb, s.tb, rel _ hw, hRt, hdf3, hown',
     ⟨⟨s.hs, s.ent, s.hc, s.pcs, hrunAt, hT.2.1, hent3⟩, ⟨s.h.x, hseg.seg⟩,
       c.LK.lanes_hdr _ _ _ _ hlanes3, hheap, hseg.pages, hseg.g⟩,
-    by simpa using hswap, by simpa using hdisj.1, hdisj.2, by simpa using hhand, fun tb htb ↦ ?_,
+    by simpa using hswap, ?_, hdisj.2, by simpa using hhand, fun tb htb ↦ ?_,
     rfl, rfl, wr0, wr8, fun kk hkk hown0 ↦ D3.cells hon hnil hkk ?_⟩)
   · show st3.pc = retOf c.m0
     rw [hpc3]
@@ -681,6 +681,14 @@ theorem exit_main (hpl : Placed SegmentsSegment.code k) (hlaws : HeapLaws c.K c.
     unfold Ctx.R
     simp only [BitVec.sub_eq_add_neg, BitVec.add_assoc]
     congr 1
+  · -- the blocks after: live, without repeats
+    refine Ends.disjoint_of_live hRt.2.2.1 (fun x hx ↦ (hswap x).mpr (.inr (by simpa using hx))) ?_
+    rw [List.append_nil, List.nodup_append]
+    refine ⟨Ends.nodup_of_apart hdisj.1.2 hdisj.2, hon.tableNew_nodup, fun x hx y hy e ↦ ?_⟩
+    subst e
+    rcases mem_heapBlocks.mp hx with hx | hx
+    · exact hon.tableNew_not_seg hy hx
+    · exact hon.tableNew_not_block hy hx
   · obtain rfl := Hints.dlog_unique acc.start.2.2.2.2 htb fun _ _ ↦ rfl
     have htab := D3.table hon hnil
     refine ⟨htab, acc.table, rfl, fun hb hbt b' hb' ↦ ?_⟩

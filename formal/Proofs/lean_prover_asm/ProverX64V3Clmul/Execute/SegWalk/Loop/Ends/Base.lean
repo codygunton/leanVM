@@ -347,6 +347,25 @@ theorem On.tableNew_not_block (h : On c s me) {tb0 : Option GPowHdr} {b : Region
   unfold Apart at hap
   omega
 
+/-- `TABLE`'s new blocks are none of the segment's. -/
+theorem On.tableNew_not_seg (h : On c s me) {tb0 : Option GPowHdr} {b : Region}
+    (hbt : b ∈ tableNew tb0 s.tb) (hb : b ∈ s.h.blocks) : False := by
+  obtain ⟨-, x, hx, hbx⟩ := ProverX64V3Clmul.Execute.SegWalk.mem_tableNew hbt
+  have hap := (h.on.held.offTable b (mem_segRegions hb)).2 x hx b hbx
+  have := h.on.held.pos b hb
+  unfold Apart at hap
+  omega
+
+/-- `TABLE`'s new blocks have no repeats. -/
+theorem On.tableNew_nodup (h : On c s me) {tb0 : Option GPowHdr} : (tableNew tb0 s.tb).Nodup := by
+  have ht := h.on.held.table
+  cases tb0 <;> cases htb : s.tb <;> simp only [tableNew, List.nodup_nil]
+  rw [htb] at ht
+  obtain ⟨-, -, -, -, -, -, -, -, hdj, -⟩ := ht
+  exact Ends.nodup_of_apart (List.pairwise_cons.mp hdj.2).2
+    fun b hb ↦ ProverX64V3Clmul.Hints.LogMissProof.table_pos (by
+      have ht' := h.on.held.table; rw [htb] at ht'; exact ht'.2.2.2.2.2) hb
+
 /-- **The walk's end**: from the run since the entry (`Acc`) and the exit's run giving back `ds` of
 the loop's blocks, the walk's `RtPost` (its writes `WalkW` and `TABLE`'s memory), what the runtime
 owns, the live blocks (the segment's and the loop's but `ds`, which are `bl'`; the error's;
