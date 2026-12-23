@@ -9,6 +9,7 @@ public import Elf.X64.Sym.Cfg.Call2
 public meta import Elf.X64.Sym.Cfg.Call2
 public import ProverX64V3Clmul.Execute.SegWalk.ObsKit.Dlog
 public import ProverX64V3Clmul.Execute.SegWalk.ObsKit.Tests
+public import ProverX64V3Clmul.Execute.SegWalk.ObsKit.Front
 
 /-!
 # `walk::<Segment>`'s `BitDecomposeExp` handler (x86-64), to the loop: the walks from the cuts
@@ -18,6 +19,7 @@ namespace ProverX64V3Clmul.Execute.SegWalk.BitDecomposeExp.Obs
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.Execute.SegmentsSegment
+open ProverX64V3Clmul.Execute.SegWalk.ObsKit (σOom σHBF σBR)
 
 set_option Elab.async false
 
@@ -274,13 +276,6 @@ def limHBE : List (Nat × Nat × Nat) := [(0, 856, 920), (0, 1144, 1152)]
 def σHS : List (Nat × Sym) := [(35, .load 2 8 4), (49, .un .trunc .W32 ObsKit.offH)]
 def σHH : List (Nat × Sym) := [(35, .load 2 8 4), (49, .un .trunc .W32 (.var 49))]
 
-/-- To the hint read again after `heap_base`: the heap's base, the high `u32` of its result's
-word. -/
-def σBR : List (Nat × Sym) := [(49, .un (.bytes 4 4) .W64 (.var 27))]
-
-/-- `OutOfMemory`'s tag (`6`) or `heap_base`'s fault's, to `errB`. -/
-def σOom : List (Nat × Sym) := [(49, .lit 6)]
-def σHBF : List (Nat × Sym) := [(49, .un (.bytes 0 4) .W64 (.var 27))]
 
 end
 

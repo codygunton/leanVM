@@ -7,6 +7,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.Call2
 public meta import Elf.X64.Sym.Cfg.Call2
+public import ProverX64V3Clmul.Execute.SegWalk.PutKit.Run
 
 /-!
 # `walk::<Segment>`'s `FieldLimbs` handler (x86-64): put 0's walks
@@ -35,7 +36,7 @@ sym_walk wL := run code jt [exit.i] linked.i linked.S
 
 sym_walk wS := run code jt [exit.i] afterSpread.i afterSpread.S
 
-sym_walk wX := run code jt [250, 3196] exit.i exit.S
+sym_walk wSt := run code jt [250, ens.i] start.i start.S
 
 @[expose] public section
 
@@ -61,6 +62,13 @@ def σG (S : SState) : List (Nat × Sym) := [(38, rg S .r12)]
 
 /-- To the event's slot: its address, the events' pointer. -/
 def σV (S : SState) : List (Nat × Sym) := [(23, mkAdd64 (rg S .rax) (rg S .rcx)), (39, rg S .rax)]
+
+/-- To `ens` from the start: the word's zero lanes, the cell, `ensure`'s `used`. -/
+def σE (S : SState) : List (Nat × Sym) :=
+  [(31, .lit 0), (32, .lit 0), (47, (findWrite 1 248 S.mem).elim (.lit 0) (·.1))]
+
+/-- The start's writes: the word at `192(%rsp)`, `used`. -/
+def limE : List (Nat × Nat × Nat) := [(0, 200, 224), (1, 248, 256)]
 
 /-- A call's return slot; the callee's ranges, the segment. -/
 def limCall : List (Nat × Nat × Nat) := [(0, 0, 8)]
@@ -203,9 +211,15 @@ end
 
 public section
 
-/-- `exit`'s walk writes nothing. -/
-theorem ok_X : writesWithin wX.S0 [] = true ∧ wX.S0.reg .rsp = some (.ptr 0 8) ∧
-    wX.S0.reg .r15 = some (.var 15) := by decide +kernel
+/-- From the start: `len = 0` to the next hint (250), writing nothing; else `ensure` to `ens`. -/
+theorem ok_St : writesWithin wSt.S0 [] = true ∧ wSt.S0.reg .rsp = some (.ptr 0 8) ∧
+    wSt.S0.reg .r15 = some (.var 15) := by decide +kernel
+
+theorem ok_SE : edgeOk2 (σE wSt.S1) start ens 2 wSt.S1 limE = true ∧
+    (start.dirty ++ limE).all (covered (σE wSt.S1) [] start ens) = true := by decide +kernel
+
+theorem ok_E_vals : σE wSt.S1 = [(31, .lit 0), (32, .lit 0), (47, PutKit.usedT (.var 33))] := by
+  decide +kernel
 
 end
 

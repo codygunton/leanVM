@@ -170,38 +170,43 @@ def idxT : Sym := .bin .shr .W32 (.un .trunc .W32 (.var 33)) (.lit 16)
 /-- The cell's offset in its page, `32 (t mod 2^16)`. -/
 def offT : Sym := .bin .shl .W32 (.un (.zext .W16) .W32 (.un .trunc .W32 (.var 33))) (.lit 5)
 
-/-- `ensure`'s new `used` from the cell `e` (`leaq 1(%rax); cmpq; cmovaq`): `cmova` of `t + 1` (from
-`t`'s `u32`) over `used` (ghost 44). -/
-def usedT (e : Sym) : Sym :=
-  .ite ((SBool.cmp .ult .W64 (.bin .add .W64 (.un .trunc .W32 e) (.lit 1)) (.var 44)).not.and
-      (SBool.cmp .eq .W64 (.bin .add .W64 (.un .trunc .W32 e) (.lit 1)) (.var 44)).not)
-    (.bin .add .W64 (.un .trunc .W32 e) (.lit 1)) (.var 44)
+/-- `ensure`'s new `used` from `t + 1` (`x`): `cmova` of `x` over `used` (ghost 44). -/
+def usedS (x : Sym) : Sym :=
+  .ite ((SBool.cmp .ult .W64 x (.var 44)).not.and (SBool.cmp .eq .W64 x (.var 44)).not) x (.var 44)
+
+/-- `ensure`'s new `used` from the cell `e` (`leaq 1(%rax); cmpq; cmovaq`): `usedS` of `t + 1`
+from `t`'s `u32`. -/
+def usedT (e : Sym) : Sym := usedS (.bin .add .W64 (.un .trunc .W32 e) (.lit 1))
 
 end
 
 public section
+
+/-- **`ensure`'s new `used`** from `t + 1` (`x`), below `2^64`: `max used (t + 1)`. -/
+theorem usedS_eval [Kraken.Labels] {env : Env} {x : Sym} {t u : Nat}
+    (hx : x.eval env = BitVec.ofNat 64 (t + 1)) (h44 : env.vars 44 = BitVec.ofNat 64 u)
+    (hc : t + 1 < 2 ^ 64) (hu : u < 2 ^ 64) :
+    (usedS x).eval env = BitVec.ofNat 64 (max u (t + 1)) := by
+  show (if ((CmpOp.apply .ult .W64 (x.eval env) (env.vars 44)) = false &&
+      (CmpOp.apply .eq .W64 (x.eval env) (env.vars 44)) = false) then x.eval env
+    else env.vars 44) = _
+  rw [hx, h44, FrameAddress.ult_ofNat hc hu, Arith.Put.eq64 hc hu]
+  by_cases h1 : t + 1 < u
+  · simp [h1, Nat.max_eq_left (Nat.le_of_lt h1)]
+  · by_cases h2 : t + 1 = u
+    · simp [h2]
+    · simp [h1, h2, Nat.max_eq_right (by omega : u ≤ t + 1)]
 
 /-- **`ensure`'s new `used`**, the cell `t` below `2^32`: `max used (t + 1)`. -/
 theorem usedT_eval [Kraken.Labels] {env : Env} {e : Sym} {t u : Nat}
     (he : e.eval env = BitVec.ofNat 64 t) (h44 : env.vars 44 = BitVec.ofNat 64 u)
     (ht : t < 2 ^ 32) (hu : u < 2 ^ 64) :
     (usedT e).eval env = BitVec.ofNat 64 (max u (t + 1)) := by
-  have h1 : (Sym.bin .add .W64 (.un .trunc .W32 e) (.lit 1)).eval env =
-      BitVec.ofNat 64 (t + 1) := by
-    show BinOp.apply .add .W64 ((Sym.un .trunc .W32 e).eval env) (BitVec.ofNat 64 1) = _
-    rw [trunc_eval he ht]
-    simp only [BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq]
-    rw [← BitVec.ofNat_add]
-  have hc : t + 1 < 2 ^ 64 := by omega
-  show (if ((CmpOp.apply .ult .W64 (Sym.eval env _) (env.vars 44)) = false &&
-      (CmpOp.apply .eq .W64 (Sym.eval env _) (env.vars 44)) = false) then Sym.eval env _
-    else env.vars 44) = _
-  rw [h1, h44, FrameAddress.ult_ofNat hc hu, Arith.Put.eq64 hc hu]
-  by_cases h1 : t + 1 < u
-  · simp [h1, Nat.max_eq_left (Nat.le_of_lt h1)]
-  · by_cases h2 : t + 1 = u
-    · simp [h2]
-    · simp [h1, h2, Nat.max_eq_right (by omega : u ≤ t + 1)]
+  refine usedS_eval ?_ h44 (by omega) hu
+  show BinOp.apply .add .W64 ((Sym.un .trunc .W32 e).eval env) (BitVec.ofNat 64 1) = _
+  rw [trunc_eval he ht]
+  simp only [BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq]
+  rw [← BitVec.ofNat_add]
 
 end
 

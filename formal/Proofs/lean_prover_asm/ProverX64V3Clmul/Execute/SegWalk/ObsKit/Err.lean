@@ -32,11 +32,12 @@ open ProverAsm.Model.Hints (GPow)
 @[expose] public section
 
 /-- **A cut's dirty ranges are the handler's writes `fwRs`** (offsets from `R`): the segment's,
-the return slot, or frame ranges `(lo, hi)` of region 0 with `(lo - 8, hi - lo)` in `fwRs`. -/
+the return slot, or frame ranges `(lo, hi)` of region 0 inside a range of `fwRs` (shifted by the
+region's `8`) that lies in the frame. -/
 def DirtyIn (D : List (Nat × Nat × Nat)) (fwRs : List (Nat × Nat)) : Bool :=
   D.all fun q ↦ (q.1 == 1 && decide (q.2.2 ≤ 272)) || (q.1 == 0 && ((q.2.1 == 0 && q.2.2 == 8) ||
     (decide (8 ≤ q.2.1) && decide (q.2.1 ≤ q.2.2) && decide (q.2.2 ≤ 2808) &&
-      fwRs.contains (q.2.1 - 8, q.2.2 - q.2.1))))
+      fwRs.any fun r ↦ decide (r.1 + 8 ≤ q.2.1 ∧ q.2.2 ≤ r.1 + r.2 + 8 ∧ r.1 + r.2 + 8 ≤ 2808))))
 
 end
 
@@ -63,16 +64,15 @@ theorem dirty_fw {c : HCtx} (H : HFrame c) {fwRs : List (Nat × Nat)} {D : List 
     obtain ⟨rfl, rfl⟩ := Option.some.inj hb |> Prod.mk.inj
     simp only [show ((0 : Nat) == 1) = false from rfl, Bool.false_and, Bool.false_or,
       beq_self_eq_true, Bool.true_and, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq,
-      decide_eq_true_eq, List.contains_iff_mem] at hq'
-    rcases hq' with ⟨rfl, rfl⟩ | ⟨⟨⟨hlo, hle⟩, hhi⟩, hmem⟩
+      decide_eq_true_eq, List.any_eq_true] at hq'
+    rcases hq' with ⟨rfl, rfl⟩ | ⟨⟨⟨hlo, hle⟩, hhi⟩, r, hmem, hr1, hr2, hr3⟩
     · refine .inl ?_
       rw [ProverX64V3Clmul.Runtime.inRange_iff (by unfold NoWrap at hnwF; omega)]
       omega
-    · refine .inr ⟨_, hmem, ?_⟩
-      have e := ProverX64V3Clmul.KeccakGkr.toNat_add_of_lt (a := c.R - 8#64) (i := lo)
+    · refine .inr ⟨r, hmem, ?_⟩
+      have e := ProverX64V3Clmul.KeccakGkr.toNat_add_of_lt (a := c.R - 8#64) (i := r.1 + 8)
         (by unfold NoWrap at hnwF; omega)
-      rw [FrameAddress.sub8_add _ _ hlo] at e
-      dsimp only
+      rw [FrameAddress.sub8_add _ _ (by omega), Nat.add_sub_cancel] at e
       rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [e]; unfold NoWrap at hnwF; omega), e]
       omega
   · rw [h1] at hb

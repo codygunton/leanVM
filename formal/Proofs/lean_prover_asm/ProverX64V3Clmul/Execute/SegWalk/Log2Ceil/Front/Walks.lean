@@ -8,6 +8,7 @@ public meta import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.Call2
 public meta import Elf.X64.Sym.Cfg.Call2
 public import ProverX64V3Clmul.Execute.SegWalk.ObsKit.HeapBase
+public import ProverX64V3Clmul.Execute.SegWalk.ObsKit.Front
 
 /-!
 # `walk::<Segment>`'s `Log2Ceil` handler (x86-64), to the read loop: the walks from the cuts
@@ -20,6 +21,7 @@ namespace ProverX64V3Clmul.Execute.SegWalk.Log2Ceil.Front
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.Execute.SegmentsSegment
+open ProverX64V3Clmul.Execute.SegWalk.ObsKit (σOom σHBF σBR)
 
 set_option Elab.async false
 
@@ -60,13 +62,6 @@ def σS : List (Nat × Sym) := [(35, u32 61), (49, .un .trunc .W32 offS)]
 
 /-- To the loop's head after `heap_base`: `nbits` from the hint, the heap's base. -/
 def σR : List (Nat × Sym) := [(35, .load 2 8 4), (49, .un .trunc .W32 (.var 49))]
-
-/-- `OutOfMemory`'s tag (`6`), `heap_base`'s fault's, to `errB`. -/
-def σOom : List (Nat × Sym) := [(49, .lit 6)]
-def σHBF : List (Nat × Sym) := [(49, .un (.bytes 0 4) .W64 (.var 27))]
-
-/-- To the hint read again after `heap_base`: the heap's base. -/
-def σBR : List (Nat × Sym) := [(49, .un (.bytes 4 4) .W64 (.var 27))]
 
 /-- Into `heap_base`: `nbits` (ghost 35, RBX). -/
 def σHB : List (Nat × Sym) := [(35, u32 61)]
