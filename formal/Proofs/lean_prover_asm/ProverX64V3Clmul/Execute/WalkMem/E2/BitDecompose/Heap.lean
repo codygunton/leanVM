@@ -196,13 +196,15 @@ theorem heap_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c
         Eventually (step1 Host.exe) (BitsOut c k s L m v (.heap ptr) nbits) st1 := by
       intro x' R cont hQ
       refine hon.memCall_leaf hwf1 hmB hrspB hwwB hffB hpcB (hH s.σ s.hm s.mem s.tb)
-        (fun hP ↦ ⟨by rw [hrsi1]; exact hP, by rw [hrsi1, hrdi1]; exact hout⟩) (x' := x')
-        (fun m' hq ↦ hQ m' (by
+        (fun hP ↦ ⟨by rw [hrsi1]; exact hP, by rw [hrsi1, hrdi1]; exact hout⟩)
+        (ret' := fun x'' eb hm'' m'' ↦ x'' = x' ∧ eb = [] ∧ R hm'' m'')
+        (fun m' hq ↦ ⟨x', [], (hQ m' (by
           dsimp only at hq
           rw [hu32, hrsi1, hrdi1] at hq
-          exact hq))
-        hWc hbaby hstop fun st2 hpc2 σ' hm' tb' hon2 hstep2 hret hkeep hsv hfr _ ↦
-          cont st2 hpc2 σ' hm' tb' hon2 hstep2 hret hkeep hsv hfr
+          exact hq)).ret_mono fun _ _ hR ↦ ⟨rfl, rfl, hR⟩⟩)
+        hWc hbaby hstop fun st2 hpc2 x'' eb σ' hm' tb' hon2 hstep2 ⟨hx, heb, hret⟩ hkeep hsv hfr _ ↦ by
+          subst hx heb
+          exact cont st2 hpc2 σ' hm' tb' hon2 hstep2 hret hkeep hsv hfr
     -- What every return gives: the loop at `s2`, the word's slots, the hint, `wHeap`'s start.
     have hF' : ∀ {o : Nat}, o + 8 ≤ 144 → ∀ p, InRange (c.slot o) 8 p →
         InRange c.R walkFrame p ∧ ¬ InRange (c.slot 144) 48 p := fun ho p hp ↦ by

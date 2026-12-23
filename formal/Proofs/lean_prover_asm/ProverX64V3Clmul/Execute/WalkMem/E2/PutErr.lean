@@ -13,6 +13,8 @@ the walk's result (`.LBB484_1186`), then jumps to the error exit (7658): `PutPos
 - `staged_leaf`: a walk's leaf that staged the error (`stagedOk`).
 - `err_760`: from the error staged at `752(%rsp)` at `iE`, `PutPost`.
 - `err_472`: from the error staged at `464(%rsp)` at `iSt`, `PutPost`.
+- `staged_leafE`, `err_760E`, `err_472E`: the same in `E3/ErrExit`'s shape (`eShape`; `stage_8094`,
+  `exit_8113`).
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem.E2
@@ -101,6 +103,51 @@ theorem err_472 (hpl : Placed ExecuteMem.code k) {P : PutCode} {SSt : SState}
   (stage_at hpl hwSt hcSt hon hpc hE).bind fun _ ⟨hpc', hon', kl, hlift, hE'⟩ ↦
     err_760 hpl hwE hcE hput hpc' hon' (hlift hstep) (KeepsLocals.trans hkl (KeepsLocals.of_true kl)) hfresh
       hks hes hE' hnew htag
+
+/-- **A leaf that staged the error in `E3/ErrExit`'s shape** (`stagedOkE`): as `staged_leaf`. -/
+theorem staged_leafE {s : LS} {m m' : MachineData} (h : On c s L m) {ret : BitVec 64}
+    {S : SState} (hm : Match (c.env m [] [] ret) S m') {o : Nat} (hok : stagedOkE hl o S = true)
+    (ho : o + 92 ≤ frameBytes) :
+    On c s L m' ∧ KeepsLocals c hl m m' ∧
+      (∀ {s0 : LS} {eb0 : List Region} {m0 : MachineData}, Step c s0 s eb0 m0 m →
+        Step c s0 s eb0 m0 m') ∧ E3.ErrStagedE c m.dmem o m' := by
+  simp only [stagedOkE, Bool.and_eq_true, beq_iff_eq] at hok
+  obtain ⟨⟨⟨⟨⟨⟨hrax, hrcx⟩, hrdx⟩, hcp⟩, hww⟩, hff⟩, hrsp⟩ := hok
+  have hwf : (c.env m [] [] ret).WFRo := h.env_wf (fun _ h ↦ absurd h List.not_mem_nil)
+    (fun _ h ↦ absurd h List.not_mem_nil) fun _ _ _ _ _ _ hj _ ↦ by simp at hj
+  obtain ⟨hon', kl, -⟩ := h.leaf hwf hm hrsp hww hff
+  have hk : Kept m.dmem m'.dmem := hm.kept_ro hwf
+  have hs := hm.sameOutside_within hwf hww
+  have hok' := h.spills_ok (ex := []) (ret := ret) hff
+  exact ⟨hon', kl, fun hst ↦ hst.then_fixed h hk hs fun p hp ↦ c.frame_or_name (hok' p hp).1.1,
+    E3.ErrStagedE.of_leaf h hm hrax hrcx hrdx hcp ho⟩
+
+/-- **The error exit** from the error staged at `752(%rsp)` in `E3/ErrExit`'s shape (`8113`). -/
+theorem err_760E (hpl : Placed ExecuteMem.code k) {P : PutCode} {s0 s s2 : LS} {m0 m1 : MachineData}
+    {a : Nat} {v : E} {fl : Fault} (hput : s.mem.put a v = .error fl) {eb : List Region}
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + 8113)) (hon : On c s2 L st.data)
+    (hstep : Step c s0 s2 eb m0 st.data) (hkl : KeepsLocals c hl m0 st.data)
+    (hfresh : ∀ b ∈ eb, b ∉ s2.blocks) (hks : s2.ks = s0.ks) (hes : s2.es = s0.es)
+    {d0 : DataMem} (hE : E3.ErrStagedE c d0 760 st.data) {f : Nat → Option UInt8} {pc : Nat}
+    (hnew : NewErrAt d0 (c.slot 144) f pc eb) (htag : ∀ i < 4, f i = some 0) :
+    Eventually (step1 Host.exe) (PutPost c k hl s0 L m0 P m1 s a v) st :=
+  (E3.exit_8113 hpl hon hpc hE hnew (tag0 hnew htag) (by decide)).mono
+    fun _ ⟨hpc', hon', kl, hlift, herr⟩ ↦ .inr (.inl ⟨hpc', KeepsLocals.trans hkl (KeepsLocals.of_true kl),
+      s2, eb, fl, hon', hlift hstep, herr, hfresh, hput, hks, hes⟩)
+
+/-- **The error exit** from the error staged at `464(%rsp)` in `E3/ErrExit`'s shape (`8094`, then
+`8113`). -/
+theorem err_472E (hpl : Placed ExecuteMem.code k) {P : PutCode} {s0 s s2 : LS} {m0 m1 : MachineData}
+    {a : Nat} {v : E} {fl : Fault} (hput : s.mem.put a v = .error fl) {eb : List Region}
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + 8094)) (hon : On c s2 L st.data)
+    (hstep : Step c s0 s2 eb m0 st.data) (hkl : KeepsLocals c hl m0 st.data)
+    (hfresh : ∀ b ∈ eb, b ∉ s2.blocks) (hks : s2.ks = s0.ks) (hes : s2.es = s0.es)
+    {d0 : DataMem} (hE : E3.ErrStagedE c d0 472 st.data) {f : Nat → Option UInt8} {pc : Nat}
+    (hnew : NewErrAt d0 (c.slot 144) f pc eb) (htag : ∀ i < 4, f i = some 0) :
+    Eventually (step1 Host.exe) (PutPost c k hl s0 L m0 P m1 s a v) st :=
+  (E3.stage_8094 hpl hon hpc hE).bind fun _ ⟨hpc', hon', kl, hlift, hE'⟩ ↦
+    err_760E (P := P) (m1 := m1) hpl hput hpc' hon' (hlift hstep)
+      (KeepsLocals.trans hkl (KeepsLocals.of_true kl)) hfresh hks hes hE' hnew htag
 
 end
 
