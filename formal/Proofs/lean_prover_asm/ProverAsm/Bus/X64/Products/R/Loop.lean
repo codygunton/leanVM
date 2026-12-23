@@ -74,14 +74,16 @@ theorem PointAt.empty [Kraken.Labels] {S : Nat} {σ0 : RtState} {m0 : MachineDat
 after the bytes `bytes`: the layer (ghost 152) between `1` and `D`; `PR` with what remains of
 `productsA` from the layer (`fromLayer`), the `ProverState` holding `sp`, and the point's `Vec`
 (ghosts 150, 151; its length ghost 153) holding the walk's point (`PointAt`); the walk's values at
-`2944(%rsp)`. -/
+`2944(%rsp)`; the layer `D` or even (the binary layer only first), the point one coordinate per level
+walked, and at the layer `D` the point's `Vec` the empty one of capacity `0` (`bin`'s). -/
 def PLoop [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (T : Nat)
     (pool wp cell dtpoff : BitVec 64) (sc : Scratches) (a : ProductsArgs) (s : GkrState) (sp : Sponge)
     (bytes : List UInt8) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PR rt S σ0 m0 T pool wp cell dtpoff sc a (fromLayer a (g 152).toNat s) sp bytes sp g d
       (fun σ g d => PointAt S σ0 m0 T sc a (g 150) (g 151) s.point σ g d) ∧
     0 < (g 152).toNat ∧ (g 152).toNat ≤ a.D ∧ (g 153).toNat = s.point.length ∧
-    EsAt d.dmem (g 24 + BitVec.ofNat 64 2944) s.values
+    EsAt d.dmem (g 24 + BitVec.ofNat 64 2944) s.values ∧ ((g 152).toNat = a.D ∨ (g 152).toNat % 2 = 0) ∧
+    s.point.length = a.D - (g 152).toNat ∧ ((g 152).toNat = a.D → g 150 = 0)
 
 end
 

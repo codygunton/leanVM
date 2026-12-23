@@ -364,7 +364,7 @@ theorem bin_lp (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
     (ps_alias rfl rfl) (fun q hq => absurd hq (by
       rw [List.drop_eq_nil_of_le (by simp [cut2, alignB, constAl, consts_length])]
       exact List.not_mem_nil))
-    ⟨?_, by rw [hDg]; exact hD, by rw [hDg], rfl, hv'⟩
+    ⟨?_, by rw [hDg]; exact hD, by rw [hDg], rfl, hv', .inl hDg, by rw [hDg]; simp, fun _ => rfl⟩
   · -- the writes: the stack, `IN_TASK`'s byte, the `ProverState`
     simp only [show bin.dirty.tail = [(24, 0, 1)] from rfl, lims, List.cons_append, List.nil_append,
       List.mem_cons, List.not_mem_nil, or_false] at hq
