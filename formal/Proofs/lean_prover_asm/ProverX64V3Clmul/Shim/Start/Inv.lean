@@ -273,14 +273,14 @@ def AreasW (c : SC) (g : Nat → BitVec 64) : Prop :=
 
 /-- **At `group`** (phase F's start): for some oracle prefix `o`, the names `names`, the
 instructions `prog` and the count of lists `lists` (`checkPcs`'s), `start` leads to phase F's loop
-head on the empty map (`leads_group`); the names', the instructions' and the table's blocks
+head on the empty map (`leads_group`), fewer than `2 ^ 32` instructions (the map's keys are `u32`); the names', the instructions' and the table's blocks
 `start`'s; the hint map an empty table (the static one, or one `reserve_rehash` grew) with room for
 `lists` entries, under the keys at `640(%rsp)`; the areas' words. -/
 def PGroup (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ (o : List Bool) (names : List String) (prog : List Op) (lists : Nat)
     (t : RawTable UInt32 VecWords),
     Leads (start c.hd c.ct) o (hintsAt names [] c.ct.hints c.ct.armSizes >>= restF c.hd c.ct names prog) ∧
-    checkPcs prog.length c.ct.hints none 0 [] = .ok (lists, []) ∧
+    checkPcs prog.length c.ct.hints none 0 [] = .ok (lists, []) ∧ prog.length < 2 ^ 32 ∧
     SBase c (nameOpBlocks g ++ block 32 (g 44) t.mask) d ∧
     NamesVec c d.dmem g names ∧ OpsVec d.dmem g prog ∧
     RawTableAtBy 32 hintE d.dmem c.mapA (g 44) t ∧ t.Rep (c.H (g 48) (g 49)) (fun _ ↦ none) ∧

@@ -896,11 +896,12 @@ past it, byte count `j + 1`'s address. -/
 def σN : List (Nat × Sym) :=
   [(120, .bin .add .W64 (.var 120) (.lit 1)), (121, .bin .add .W64 (.lit 16) (.var 121)),
     (122, .bin .add .W64 (.lit 18446744073709551608) (.var 122)),
-    (124, .bin .add .W64 (.var 124) (.var 129)), (123, .var 133),
+    (124, .bin .add .W64 (.var 129) (.var 124)), (123, .var 133),
     (128, .bin .add .W64 (.var 109) (.bin .mul .W64 (.bin .add .W64 (.var 120) (.lit 1)) (.lit 8)))]
 
 /-- Past the last name: the length. -/
 def σC : List (Nat × Sym) := [(32, .bin .add .W64 (.var 120) (.lit 1))]
+
 
 /-- `8 (n - j)` less `8`, as `s48` computes it: `8 (n - j - 1)`. -/
 theorem s48_left (h : SHyp c) {g : Nat → BitVec 64} {env : Env} (henv : env.vars = g) {j : Nat}
@@ -1060,10 +1061,10 @@ theorem stepS48 (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop} 
       simp only [BinOp.apply, low_W64, ext_W64]
       rw [← BitVec.ofNat_add, show 16 + 16 * j = 16 * (j + 1) by omega]
     have h124' : gOf σN (s48.envAt c.k g s.data) 124 = BitVec.ofNat 64 (c.aptr 3 + c.off (j + 1)) := by
-      show BinOp.apply .add .W64 (g 124) (g 129) = _
+      show BinOp.apply .add .W64 (g 129) (g 124) = _
       rw [h124, h129]
       simp only [BinOp.apply, low_W64, ext_W64]
-      rw [← BitVec.ofNat_add, c.off_succ hj, Nat.add_assoc]
+      rw [← BitVec.ofNat_add, c.off_succ hj, Nat.add_comm (c.sz j), Nat.add_assoc]
     have h123' : gOf σN (s48.envAt c.k g s.data) 123 = BitVec.ofNat 64 (c.tot - c.off (j + 1)) := by
       show g 133 = _
       rw [h133, c.off_succ hj, Nat.sub_sub]
