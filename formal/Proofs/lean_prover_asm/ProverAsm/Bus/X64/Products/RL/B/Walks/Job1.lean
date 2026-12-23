@@ -1,7 +1,6 @@
 module
 
 public import ProverAsm.Bus.X64.Products.RL.B.Edge
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Products.RL.B.Edge
@@ -39,46 +38,46 @@ sym_walk_shared w7050_1 := run code jumpTargets (stops 1) (cutAt 1 7050).i (cutA
 sym_walk_shared w7062_1 := run code jumpTargets (stops 1) (cutAt 1 7062).i (cutAt 1 7062).S
 
 theorem e6662_1 : walkOk 1 (cutAt 1 6662) (tgts 1) (run code jumpTargets (stops 1) (cutAt 1 6662).i (cutAt 1 6662).S) = true := by
-  heavy_decide
+  rw [w6662_1]; decide +kernel
 
 theorem e6686_1 : walkOk 1 (cutAt 1 6686) (tgts 1) (run code jumpTargets (stops 1) (cutAt 1 6686).i (cutAt 1 6686).S) = true := by
-  heavy_decide
+  rw [w6686_1]; decide +kernel
 
 theorem e6692_1 : walkOk 1 (cutAt 1 6692) (tgts 1) (run code jumpTargets (stops 1) (cutAt 1 6692).i (cutAt 1 6692).S) = true := by
-  heavy_decide
+  rw [w6692_1]; decide +kernel
 
 theorem e7107_1 : walkOk 1 (cutAt 1 7107) (tgts 1) (run code jumpTargets (stops 1) (cutAt 1 7107).i (cutAt 1 7107).S) = true := by
-  heavy_decide
+  rw [w7107_1]; decide +kernel
 
 theorem e6632_1 : walkOk 1 (cutAt 1 6632) (tgts 1) (run code jumpTargets (stops 1) (cutAt 1 6632).i (cutAt 1 6632).S) = true := by
-  heavy_decide
+  rw [w6632_1]; decide +kernel
 
 theorem e6658_1 : walkOk 1 (cutAt 1 6658) (tgts 1) (run code jumpTargets (stops 1) (cutAt 1 6658).i (cutAt 1 6658).S) = true := by
-  heavy_decide
+  rw [w6658_1]; decide +kernel
 
 theorem e6744_1 : walkOk 1 (cutAt 1 6744) (tgts 1) (run code jumpTargets (stops 1) (cutAt 1 6744).i (cutAt 1 6744).S) = true := by
-  heavy_decide
+  rw [w6744_1]; decide +kernel
 
 theorem e6760_1 : walkOk 1 (cutAt 1 6760) (tgts 1) (run code jumpTargets (stops 1) (cutAt 1 6760).i (cutAt 1 6760).S) = true := by
-  heavy_decide
+  rw [w6760_1]; decide +kernel
 
 theorem e6765_1 : walkOk 1 (cutAt 1 6765) (tgts 1) (run code jumpTargets (stops 1) (cutAt 1 6765).i (cutAt 1 6765).S) = true := by
-  heavy_decide
+  rw [w6765_1]; decide +kernel
 
 theorem e6928_1 : walkOk 1 (cutAt 1 6928) (tgts 1) (run code jumpTargets (stops 1) (cutAt 1 6928).i (cutAt 1 6928).S) = true := by
-  heavy_decide
+  rw [w6928_1]; decide +kernel
 
 theorem e7025_1 : walkOk 1 (cutAt 1 7025) (tgts 1) (run code jumpTargets (stops 1) (cutAt 1 7025).i (cutAt 1 7025).S) = true := by
-  heavy_decide
+  rw [w7025_1]; decide +kernel
 
 theorem e7035_1 : walkOk 1 (cutAt 1 7035) (tgts 1) (run code jumpTargets (stops 1) (cutAt 1 7035).i (cutAt 1 7035).S) = true := by
-  heavy_decide
+  rw [w7035_1]; decide +kernel
 
 theorem e7050_1 : walkOk 1 (cutAt 1 7050) (tgts 1) (run code jumpTargets (stops 1) (cutAt 1 7050).i (cutAt 1 7050).S) = true := by
-  heavy_decide
+  rw [w7050_1]; decide +kernel
 
 theorem e7062_1 : walkOk 1 (cutAt 1 7062) (tgts 1) (run code jumpTargets (stops 1) (cutAt 1 7062).i (cutAt 1 7062).S) = true := by
-  heavy_decide
+  rw [w7062_1]; decide +kernel
 
 end
 

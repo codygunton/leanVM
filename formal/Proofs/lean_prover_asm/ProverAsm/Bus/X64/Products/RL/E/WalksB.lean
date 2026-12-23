@@ -1,7 +1,6 @@
 module
 
 public import ProverAsm.Bus.X64.Products.RL.E.Step
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Products.RL.E.Step
@@ -53,79 +52,79 @@ sym_walk_shared wJ969 := run code jumpTargets stopsE (j969).i (j969).S
 sym_walk_shared wRd := run code jumpTargets stopsE (rd).i (rd).S
 
 theorem okLk8544 : eOk (lk 8544) (run code jumpTargets stopsE (lk 8544).i (lk 8544).S) = true := by
-  heavy_decide
+  rw [wLk8544]; decide +kernel
 
 theorem okC1019 : eOk (c1019) (run code jumpTargets stopsE (c1019).i (c1019).S) = true := by
-  heavy_decide
+  rw [wC1019]; decide +kernel
 
 theorem okLk8033 : eOk (lk 8033) (run code jumpTargets stopsE (lk 8033).i (lk 8033).S) = true := by
-  heavy_decide
+  rw [wLk8033]; decide +kernel
 
 theorem okPz1 : eOk (pz1) (run code jumpTargets stopsE (pz1).i (pz1).S) = true := by
-  heavy_decide
+  rw [wPz1]; decide +kernel
 
 theorem okSk : eOk (sk) (run code jumpTargets stopsE (sk).i (sk).S) = true := by
-  heavy_decide
+  rw [wSk]; decide +kernel
 
 theorem okSk2 : eOk (sk2) (run code jumpTargets stopsE (sk2).i (sk2).S) = true := by
-  heavy_decide
+  rw [wSk2]; decide +kernel
 
 theorem okC952 : eOk (c952) (run code jumpTargets stopsE (c952).i (c952).S) = true := by
-  heavy_decide
+  rw [wC952]; decide +kernel
 
 theorem okDrn : eOk (drn) (run code jumpTargets stopsE (drn).i (drn).S) = true := by
-  heavy_decide
+  rw [wDrn]; decide +kernel
 
 theorem okCx : eOk (cx) (run code jumpTargets stopsE (cx).i (cx).S) = true := by
-  heavy_decide
+  rw [wCx]; decide +kernel
 
 theorem okWt : eOk (wt) (run code jumpTargets stopsE (wt).i (wt).S) = true := by
-  heavy_decide
+  rw [wWt]; decide +kernel
 
 theorem okC957 : eOk (c957) (run code jumpTargets stopsE (c957).i (c957).S) = true := by
-  heavy_decide
+  rw [wC957]; decide +kernel
 
 theorem okLk8560 : eOk (lk2 8560) (run code jumpTargets stopsE (lk2 8560).i (lk2 8560).S) = true := by
-  heavy_decide
+  rw [wLk8560]; decide +kernel
 
 theorem okLk8086 : eOk (lk2 8086) (run code jumpTargets stopsE (lk2 8086).i (lk2 8086).S) = true := by
-  heavy_decide
+  rw [wLk8086]; decide +kernel
 
 theorem okC1021 : eOk (c1021) (run code jumpTargets stopsE (c1021).i (c1021).S) = true := by
-  heavy_decide
+  rw [wC1021]; decide +kernel
 
 theorem okPz2 : eOk (pz2) (run code jumpTargets stopsE (pz2).i (pz2).S) = true := by
-  heavy_decide
+  rw [wPz2]; decide +kernel
 
 theorem okC1024 : eOk (c1024) (run code jumpTargets stopsE (c1024).i (c1024).S) = true := by
-  heavy_decide
+  rw [wC1024]; decide +kernel
 
 theorem okPz3 : eOk (pz3) (run code jumpTargets stopsE (pz3).i (pz3).S) = true := by
-  heavy_decide
+  rw [wPz3]; decide +kernel
 
 theorem okC962 : eOk (c962) (run code jumpTargets stopsE (c962).i (c962).S) = true := by
-  heavy_decide
+  rw [wC962]; decide +kernel
 
 theorem okFw1 : eOk (fw1) (run code jumpTargets stopsE (fw1).i (fw1).S) = true := by
-  heavy_decide
+  rw [wFw1]; decide +kernel
 
 theorem okC964 : eOk (c964) (run code jumpTargets stopsE (c964).i (c964).S) = true := by
-  heavy_decide
+  rw [wC964]; decide +kernel
 
 theorem okPz4 : eOk (pz4) (run code jumpTargets stopsE (pz4).i (pz4).S) = true := by
-  heavy_decide
+  rw [wPz4]; decide +kernel
 
 theorem okC965 : eOk (c965) (run code jumpTargets stopsE (c965).i (c965).S) = true := by
-  heavy_decide
+  rw [wC965]; decide +kernel
 
 theorem okFw2 : eOk (fw2) (run code jumpTargets stopsE (fw2).i (fw2).S) = true := by
-  heavy_decide
+  rw [wFw2]; decide +kernel
 
 theorem okJ969 : eOk (j969) (run code jumpTargets stopsE (j969).i (j969).S) = true := by
-  heavy_decide
+  rw [wJ969]; decide +kernel
 
 theorem okRd : eOk (rd) (run code jumpTargets stopsE (rd).i (rd).S) = true := by
-  heavy_decide
+  rw [wRd]; decide +kernel
 
 end
 
