@@ -51,6 +51,12 @@ def nodeσ (t : Nat) : List (Nat × Src) := [(132 + 2 * t, .reg .rax), (133 + 2 
 /-- Into the loop: the point empty (cap `0`, dangling pointer `8`, length `0`), R14 the layer. -/
 def σBinLp : List (Nat × Src) := [(150, .lit (.lit 0)), (151, .lit (.lit 8)), (152, .reg .r14), (153, .lit (.lit 0))]
 
+/-- The edge into `lb`: the layer below's `Vec` headers, `ptr_t + 24 layer - 24`. -/
+def σLbS : List (Nat × Sym) :=
+  [(129, .bin .add .W64 (below 0) (.lit 18446744073709551600)),
+    (130, .bin .add .W64 (below 1) (.lit 18446744073709551600)),
+    (131, .bin .add .W64 (below 2) (.lit 18446744073709551600))]
+
 /-- Into the head from the loop's: R12 `24 layer - 8`, RBX the point's length. -/
 def σLpHd : List (Nat × Src) := [(154, .reg .r12), (153, .reg .rbx)]
 
@@ -275,7 +281,11 @@ theorem callHdDl :
   decide +kernel
 
 /-- From `BIN.dl`, the leaves write only the stack. -/
-theorem stkDl : writesWithin wkDl.S0 R.stk = true := by
+theorem stkDl : writesWithin wkDl.S0 R.stk = true ∧ writesWithin wkDl.S0 R.lnLim = true := by
+  decide +kernel
+
+/-- The edges into `BIN.lb`, from `BIN.hd` and from `BIN.dl`: the layer below's `Vec` headers. -/
+theorem srcLb : srcσ wkHd.S1 belowσ = σLbS ∧ srcσ wkDl.S0 belowσ = σLbS := by
   decide +kernel
 
 theorem callT2Dx0 :

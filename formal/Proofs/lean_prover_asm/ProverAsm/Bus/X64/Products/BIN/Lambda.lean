@@ -77,11 +77,8 @@ def PLb [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineDa
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PR rt S σ0 m0 T pool wp cell dtpoff sc a (afterLambda a) sp bytes sp g d ∧ BinG a g ∧ a.D % 2 = 1
 
-/-- The edge into `BIN.lb`: the layer below's `Vec` headers, `ptr_t + 24 layer - 24`. -/
-abbrev σLb : List (Nat × Sym) :=
-  [(129, .bin .add .W64 (BIN.below 0) (.lit 18446744073709551600)),
-    (130, .bin .add .W64 (BIN.below 1) (.lit 18446744073709551600)),
-    (131, .bin .add .W64 (BIN.below 2) (.lit 18446744073709551600))]
+/-- The edge into `BIN.lb`. -/
+abbrev σLb : List (Nat × Sym) := BIN.σLbS
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
@@ -90,7 +87,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
 omit [Host] in
 theorem σLb_keep [Kraken.Labels] {env : Env} {j : Nat} (h : j < 129 ∨ 131 < j) : gOf σLb env j = env.vars j := by
   have e : σLb.lookup j = none := by
-    simp only [List.lookup]
+    simp only [σLb, BIN.σLbS, List.lookup]
     rcases h with h | h <;>
       simp [show (j == 129) = false by simp; omega, show (j == 130) = false by simp; omega,
         show (j == 131) = false by simp; omega]
@@ -272,6 +269,192 @@ theorem to_lb (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
     exact absurd hq (by
       rw [List.drop_eq_nil_of_le (by simp [BIN.lb, BIN.cutB, cut3, cut2, alignB, constAl, consts_length])]
       exact List.not_mem_nil)
+
+omit [Host] in
+/-- `test $1` of the low byte: the parity. -/
+theorem parity8 (x : BitVec 64) :
+    CmpOp.apply .eq .W8 (BinOp.apply .and .W8 x (BitVec.ofNat 64 1)) (BitVec.ofNat 64 0) = decide (x.toNat % 2 = 0) := by
+  simp only [CmpOp.apply, BinOp.apply, low, ext]
+  rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff, ← BitVec.toNat_inj]
+  simp only [BitVec.toNat_and, BitVec.toNat_setWidth, BitVec.toNat_ofNat, Width.bits]
+  rw [Nat.and_one_is_mod]
+  omega
+
+omit [Host] in
+/-- The branch on the layer's parity: odd. -/
+theorem layer_odd [Kraken.Labels] {env : Env}
+    (h : (SBool.cmp .eq .W8 (.bin .and .W8 (.var 152) (.lit 1)) (.lit 0)).not.eval env = true) :
+    (env.vars 152).toNat % 2 = 1 := by
+  simp only [SBool.eval, Sym.eval, parity8, Bool.not_eq_true', decide_eq_false_iff_not] at h
+  omega
+
+omit [Host] in
+/-- At the binary layer, `PHd`'s facts: the layer `D`, odd, the point empty, `BinG`. -/
+theorem PHd.bin [Kraken.Labels] {s : GkrState} {sp : Sponge} {bytes : List UInt8} {g : Nat → BitVec 64}
+    {d : MachineData} (h : PHd rt S σ0 m0 T pool wp cell dtpoff sc a s sp bytes g d) (hodd : (g 152).toNat % 2 = 1) :
+    (g 152).toNat = a.D ∧ a.D % 2 = 1 ∧ s.point = [] ∧ BinG a g := by
+  obtain ⟨⟨-, h0, hD, -, -, hpar, hlen, hcap, -⟩, h154⟩ := h
+  have hD' : (g 152).toNat = a.D := hpar.resolve_right (by omega)
+  exact ⟨hD', hD' ▸ hodd, List.eq_nil_of_length_eq_zero (by omega), hD', hcap hD', h154⟩
+
+/-- **The binary layer's combiner drawn**: at the binary layer, the run's rest after `λ` is
+`afterLambda`, at the sponge the draw left. -/
+theorem rest_lambda (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {s : GkrState} {sp : Sponge}
+    {bytes : List UInt8} {n : Nat} (hn : n = a.D) (hodd : a.D % 2 = 1) (hs : s.point = [])
+    (h : Rest a (fromLayer a n s) sp bytes) : Rest a (afterLambda a) (sampled sp).2 bytes := by
+  rw [hn, fromLayer_bin a hodd (fun t => (hpre.2.2.2.2.2.1 t).2.1) hs] at h
+  exact h.sample
+
+omit [Host] in
+/-- The byte a leaf leaves at `i` of a region: its write's, else the cut's. -/
+theorem get_written [Kraken.Labels] {env : Env} {Sy : SState} {d : MachineData} (hm : Match env Sy d) {r : Nat}
+    {b : BitVec 64} {n : Nat} (hrb : env.regions[r]? = some (b, n)) {i : Nat} (hi : i < n) :
+    d.dmem.get? (b + BitVec.ofNat 64 i) = memByte env Sy.mem r b i :=
+  hm.mem r b n hrb i hi
+
+/-- **`λ`'s leaves at `BIN.hd`**: the tag zeroed, the rest of the sponge kept, the sponge with nothing
+grounding. -/
+theorem hd_untag {g : Nat → BitVec 64}
+    {st st' : MachineState} {sp : Sponge} (hfx : Fixed m0 48 g)
+    (hfs : TranscriptTier.FsAt st.data.dmem (reg m0 .rdx) sp) {Sy : SState}
+    (hm : Match (BIN.hd.envAt k g st.data) Sy st'.data)
+    (hw : ∀ j < 240, findWrite (own 0) j Sy.mem = if j < 8 then some (.lit 0, j) else none) :
+    TranscriptTier.FsAt st'.data.dmem (reg m0 .rdx) { sp with ground := none } := by
+  have h3 : g 3 = reg m0 .rdx := hfx.regs .rdx
+  have hreg0 : (BIN.hd.envAt k g st.data).regions[own 0]? = some (g 3, 288) :=
+    regions_some (show BIN.hd.rs[own 0]? = some (3, 288) from rfl)
+  refine FsAt.untag hfs (fun i hi => ?_) fun i h8 hi => ?_
+  · rw [← h3, get_written hm hreg0 (by omega)]
+    unfold memByte
+    rw [hw i (by omega)]
+    simp only [hi, ↓reduceIte]
+    simp [Sym.byteOf, Sym.eval]
+  · rw [← h3, get_written hm hreg0 (by omega)]
+    unfold memByte
+    rw [hw i hi]
+    simp only [show ¬i < 8 by omega, ↓reduceIte]
+    rfl
+
+/-- **`hd → lb`**, a challenge grounded: taken (the tag zeroed), at `BIN.lb` with the binary layer's
+combiner drawn. -/
+theorem hd_lb (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+    {s : GkrState} {sp : Sponge} {bytes : List UInt8} {g : Nat → BitVec 64} {st st' : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) BIN.hd
+      (fun g d => Base m0 g d ∧ PHd rt S σ0 m0 T pool wp cell dtpoff sc a s sp bytes g d) g st)
+    (hm : Match (BIN.hd.envAt k g st.data) BIN.wkHd.S1 st'.data) (hpc : st'.pc = Host.addrOf (k + BIN.lb.i))
+    (hodd : (SBool.cmp .eq .W8 (.bin .and .W8 (.var 152) (.lit 1)) (.lit 0)).not.eval (BIN.hd.envAt k g st.data) = true)
+    (htag : (SBool.cmp .eq .W64 (.load (own 0) 0 8) (.lit 1)).not.eval (BIN.hd.envAt k g st.data) = false) :
+    At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) BIN.lb
+      (fun g d => Base m0 g d ∧ PLb rt S σ0 m0 T pool wp cell dtpoff sc a (sampled sp).2 bytes g d)
+      (gOf σLb (BIN.hd.envAt k g st.data)) st' := by
+  have hph := hA.p.2
+  obtain ⟨hD', hodd', hs, hbg⟩ := hph.bin (layer_odd hodd)
+  have hpr := hph.1.1
+  have hfx := hA.fixed
+  obtain ⟨σ, -, -, -, -, ⟨pv, ⟨hfs, -⟩, -⟩, -⟩ := hpr.rt
+  have h3 : g 3 = reg m0 .rdx := hfx.regs .rdx
+  /- the tag `1`: a challenge grounded -/
+  obtain ⟨c, hc⟩ : ∃ c, sp.ground = some c := by
+    cases hg : sp.ground with
+    | some c => exact ⟨c, rfl⟩
+    | none =>
+      exfalso
+      have hl := ProverAsm.Transcript.X64Tier.load_tag (env := BIN.hd.envAt k g st.data) (r := own 0)
+        (by rw [Env.base_eq (regions_some (show BIN.hd.rs[own 0]? = some (3, 288) from rfl)), h3]; exact hfs) hg
+      simp only [SBool.eval, CmpOp.apply, Sym.eval, Bool.not_eq_false', beq_iff_eq] at htag
+      rw [show (BIN.hd.envAt k g st.data).load (own 0) 0 8 = 0 from hl] at htag
+      exact absurd htag (by decide)
+  have hsm := NativeProver.Transcript.sampled_ground (sponge := sp) hc
+  have hrest := rest_lambda hpre hD' hodd' hs hpr.rest
+  rw [hsm] at hrest ⊢
+  exact to_lb hpre hS cut2_std rfl (by decide) rfl cut3_task rfl (hA.mapP fun h => ⟨h.1, h.2.1.1⟩) hrest hbg hodd'
+    hm hpc (by have := BIN.okHdLb; rwa [BIN.srcLb.1] at this) BIN.hdTag.2.2.2.1 (hd_untag hfx hfs hm BIN.hdTag.2.1)
+
+/-- **At `BIN.dl`**, after the combiner's `duplex`: `PR` with the binary layer's rest from `D`, the
+`ProverState` holding the sponge `duplexed sp`, nothing grounding `sp`; `BinG`, `D` odd, the point
+empty. -/
+def PDl [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (T : Nat)
+    (pool wp cell dtpoff : BitVec 64) (sc : Scratches) (a : ProductsArgs) (s : GkrState) (sp : Sponge)
+    (bytes : List UInt8) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  PR rt S σ0 m0 T pool wp cell dtpoff sc a (fromLayer a a.D s) sp bytes (duplexed sp) g d ∧
+    (BinG a g ∧ a.D % 2 = 1 ∧ s.point = [] ∧ sp.ground = none)
+
+/-- **`hd → dl`**, nothing grounded: the tag zeroed, the call of `duplex(2816(%rsp), ps)`, back at
+`BIN.dl` with the `ProverState`'s sponge `duplexed`. -/
+theorem hd_dl (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+    (hSd : duplexStack + 3200 ≤ S) (hD : DuplexSpec)
+    {s : GkrState} {sp : Sponge} {bytes : List UInt8} {g : Nat → BitVec 64} {st st1 : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) BIN.hd
+      (fun g d => Base m0 g d ∧ PHd rt S σ0 m0 T pool wp cell dtpoff sc a s sp bytes g d) g st)
+    (hodd : (g 152).toNat % 2 = 1)
+    (htag : (SBool.cmp .eq .W64 (.load (own 0) 0 8) (.lit 1)).not.eval (BIN.hd.envAt k g st.data) = true)
+    (hm : Match (BIN.hd.envAt k g st.data) BIN.wkHd.S0 st1.data)
+    (hpc : Stop.Ok (BIN.hd.envAt k g st.data) k st1 (.call duplexSym BIN.dl.i)) :
+    Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) BIN.dl
+      (fun g d => Base m0 g d ∧ PDl rt S σ0 m0 T pool wp cell dtpoff sc a s sp bytes g d)
+      (gC [] [] [] (BIN.hd.envAt k g st.data) st2.data) st2) st1 := by
+  have hph := hA.p.2
+  obtain ⟨hD', hodd', hs, hbg⟩ := hph.bin hodd
+  have hpr := hph.1.1
+  have hfx := hA.fixed
+  obtain ⟨σ, -, -, -, -, ⟨pv, ⟨hfs, -⟩, -⟩, -⟩ := hpr.rt
+  have h3 : g 3 = reg m0 .rdx := hfx.regs .rdx
+  /- the tag not `1`: nothing grounded -/
+  have hg : sp.ground = none := by
+    cases hg : sp.ground with
+    | none => rfl
+    | some c =>
+      exfalso
+      obtain ⟨B, hB, hat⟩ := hfs
+      obtain ⟨-, spare, -, rfl⟩ := hB
+      rw [hg, NativeProver.Transcript.groundBytes_some] at hat
+      have h1 : BytesAt (BIN.hd.envAt k g st.data).mem0 ((BIN.hd.envAt k g st.data).base (own 0) + BitVec.ofNat 64 0)
+          (LeanVM.Protocol.KeccakHash.wordBytes 1) := fun i hi => by
+        rw [Env.base_eq (regions_some (show BIN.hd.rs[own 0]? = some (3, 288) from rfl)), h3,
+          show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
+        show st.data.dmem.get? _ = _
+        rw [hat i (by simp only [List.length_append] at hi ⊢; omega)]
+        simp only [List.append_assoc]
+        rw [List.getElem_append_left hi]
+      have hl := NativeRustcProverX64.Transcript.load_word h1
+      simp only [SBool.eval, CmpOp.apply, Sym.eval, Bool.not_eq_true', beq_eq_false_iff_ne] at htag
+      exact htag (by rw [show (BIN.hd.envAt k g st.data).load (own 0) 0 8 = _ from hl]; rfl)
+  have hfs1 := hd_untag hfx hfs hm BIN.hdTag.1
+  have e : ({ sp with ground := none } : Sponge) = sp := by
+    obtain ⟨st0, pd, gr⟩ := sp
+    cases hg
+    rfl
+  rw [e] at hfs1
+  exact duplex_call (A := BIN.hd) (B := BIN.dl) hpre hS hSd hD cut2_std cut2_std rfl rfl rfl cut3_task rfl rfl
+    (by decide) cut3_task (by decide) rfl
+    (List.drop_eq_nil_of_le (by simp [BIN.dl, BIN.cutB, cut3, cut2, alignB, constAl, consts_length]))
+    (o := 2816) (by decide) rfl (by decide)
+    (L := fun g => BinG a g ∧ a.D % 2 = 1 ∧ s.point = [] ∧ sp.ground = none)
+    (hA.mapP fun h => ⟨h.1, by rw [← hD']; exact h.2.1.1.withX fun _ => trivial, hbg, hodd', hs, hg⟩) hm hpc BIN.callHdDl BIN.hdTag.2.2.1
+    BIN.hdTag.2.2.2.2.1 BIN.hdTag.2.2.2.2.2.1 BIN.hdTag.2.2.2.2.2.2 hfs1 (fun _ _ _ => rfl) fun _ h _ => h
+
+/-- **`dl → lb`**: after the combiner's `duplex`, at `BIN.lb` with the combiner drawn. -/
+theorem dl_lb (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+    {s : GkrState} {sp : Sponge} {bytes : List UInt8} {g : Nat → BitVec 64} {st st' : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) BIN.dl
+      (fun g d => Base m0 g d ∧ PDl rt S σ0 m0 T pool wp cell dtpoff sc a s sp bytes g d) g st)
+    (hm : Match (BIN.dl.envAt k g st.data) BIN.wkDl.S0 st'.data) (hpc : st'.pc = Host.addrOf (k + BIN.lb.i)) :
+    At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) BIN.lb
+      (fun g d => Base m0 g d ∧ PLb rt S σ0 m0 T pool wp cell dtpoff sc a (sampled sp).2 bytes g d)
+      (gOf σLb (BIN.dl.envAt k g st.data)) st' := by
+  obtain ⟨hpr, hbg, hodd, hs, hg⟩ := hA.p.2
+  have hR : ∀ x, InLim (BIN.dl.envAt k g st.data) stk x → scratchRet m0 S x := fun x h =>
+    E.stackLim_scratch hpre hS cut2_std hA.fixed hA.p.1 (by decide) h
+  obtain ⟨σ, -, -, -, -, hpsAt, -⟩ := hpr.rt
+  obtain ⟨pv, ⟨hfs1, -⟩, -⟩ := PsAt.stack hpre hpsAt (hm.sameOutside_within hA.wf BIN.stkDl.1) (hm.kept_ro hA.wf) hR
+  have hsm : (sampled sp).2 = duplexed sp := by
+    obtain ⟨st0, pd, gr⟩ := sp
+    cases hg
+    rfl
+  have hrest := rest_lambda hpre rfl hodd hs hpr.rest
+  rw [hsm] at hrest ⊢
+  exact to_lb hpre hS cut2_std rfl (by decide) rfl cut3_task rfl (hA.mapP fun h => ⟨h.1, h.2.1⟩) hrest hbg hodd
+    hm hpc (by have := BIN.okDlLb; rwa [BIN.srcLb.2] at this) BIN.stkDl.2 hfs1
 
 end
 
