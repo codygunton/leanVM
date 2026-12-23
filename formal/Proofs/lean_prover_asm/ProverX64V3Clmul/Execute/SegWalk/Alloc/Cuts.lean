@@ -84,6 +84,28 @@ def cellS : Sym := .bin .add .W64 (.var 30) (.un (.bytes 0 4) .W64 (.var 33))
 def hiS : Sym := .bin .shr .W32 nfS (.lit 6)
 def loS : Sym := .bin .and .W32 nfS (.lit 63)
 
+/-- The tests: `next_free' ≤ MAX_CELLS` (`next_free' < 2^28 + 1`), `next_free < next_free'` (`u32`),
+`g_note`'s and `g_pow`'s cover test of `next_free`, `g_grow`'s of `next_free'`. -/
+def regionS : SBool := .cmp .ult .W64 nf'S (.lit 268435457)
+def nfLtS : SBool := .cmp .ult .W32 nfS nf'S
+def covS : SBool := .cmp .ult .W64 hiS (.var 34)
+def growS : SBool := .cmp .ult .W64 (.bin .shr .W64 nf'S (.lit 6)) (.var 34)
+
+/-- `ensure`'s new `used` (`cmpq; cmovaq`): `next_free'` over `used` (`248` of the segment). -/
+def usedS : Sym :=
+  .ite ((SBool.cmp .ult .W64 nf'S (.load 1 248 8)).not.and
+      (SBool.cmp .eq .W64 nf'S (.load 1 248 8)).not) nf'S (.load 1 248 8)
+
+/-- `g_grow`'s abandoned flag (`setae; orb`): the flag or'd with the cover test's failure. -/
+def flagS : Sym :=
+  .bin .or .W8 (.load 1 264 1)
+    (.bin .merge .W8 (.bin .shr .W64 nf'S (.lit 6)) (.ite growS.not (.lit 1) (.lit 0)))
+
+/-- The stride's address, `strides + 8 (next_free / 64)`, and the first power's,
+`g + 136 + 8 (next_free % 64)`. -/
+def strideS : Sym := .bin .add .W64 (.var 35) (.bin .mul .W64 hiS (.lit 8))
+def firstS : Sym := .bin .add .W64 (.bin .add .W64 (.ptr 2 0) (.bin .mul .W64 loS (.lit 8))) (.lit 136)
+
 /-- `next_free'` at `1092(%rsp)`, from `join1` on. -/
 def nf'W : Write := ⟨0, 1100, 4, .un .trunc .W32 nf'S⟩
 

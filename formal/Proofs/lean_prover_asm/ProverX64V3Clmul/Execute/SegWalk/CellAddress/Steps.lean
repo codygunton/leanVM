@@ -29,7 +29,7 @@ open ProverAsm.Model.Execute (maxCells)
 open ProverAsm.Model.Segments (SegMem)
 open ProverAsm.Model.Hints (GPow)
 open FrameAddress (Out NoH frameBytes spillLabel kHi kSum kLt_eval cover_eval strideSym firstSym
-  strideSym_eval firstSym_eval stride_facts first_facts load_entry lk_bound strideA firstA
+  strideSym_eval firstSym_eval load_entry lk_bound strideA firstA
   covers_iff pow_of_words edgeOk2_lim toNat_ofNat_lt wordAt_lt toNat_ofNat_of_wordAt)
 
 @[expose] public section
