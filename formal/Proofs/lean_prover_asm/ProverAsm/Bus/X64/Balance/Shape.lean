@@ -212,8 +212,11 @@ def gsFF : List (Nat × Sym) := [(133, subS (addS (.lit 160) (.var 160)) (.lit 1
 /-- Round the scalar loop. -/
 def gsSS : List (Nat × Sym) := [(133, .ptr 9 40), (134, subS (.var 134) (.lit 1))]
 
+/-- The ghosts `js` kept. -/
+def kept (js : List Nat) : List (Nat × Sym) := js.map fun j => (j, .var j)
+
 /-- The pull side's first block (ghost 139) kept. -/
-def k139 : List (Nat × Sym) := [(139, .var 139)]
+def k139 : List (Nat × Sym) := kept [139]
 
 /-- Into the pull side, its first block at `x`. -/
 def gsP (x : Sym) : List (Nat × Sym) := [(135, endS), (139, x)]
@@ -289,11 +292,12 @@ theorem w107_ok : (run code jumpTargets cutsSh c107.i c107.S).all (walkSh c107
   rw [w107]; decide +kernel
 
 theorem wV0_ok : (run code jumpTargets cutsSh (cV 0).i (cV 0).S).all (walkSh (cV 0)
-    [some (cV 0, 9, gsVV, os16), some (cS1 0, 9, gsVS 0, os16), some (cF 0, 9, gsVF 0, os16)]) = true := by
+    [some (cV 0, 9, gsVV ++ kept [135, 136, 137], os16), some (cS1 0, 9, gsVS 0, os16),
+      some (cF 0, 9, gsVF 0 ++ kept [137], os16)]) = true := by
   rw [wV0]; decide +kernel
 
 theorem wF0_ok : (run code jumpTargets cutsSh (cF 0).i (cF 0).S).all (walkSh (cF 0)
-    [some (cF 0, 9, gsFF, os4), some (cS1 0, 9, gsVS 0, os4)]) = true := by
+    [some (cF 0, 9, gsFF ++ kept [136, 137], os4), some (cS1 0, 9, gsVS 0, os4)]) = true := by
   rw [wF0]; decide +kernel
 
 theorem wSc0_ok : (run code jumpTargets cutsSh (cS1 0).i (cS1 0).S).all (walkSh (cS1 0)
@@ -305,11 +309,12 @@ theorem w271_ok : (run code jumpTargets cutsSh c271.i c271.S).all (walkSh c271
   rw [w271]; decide +kernel
 
 theorem wV1_ok : (run code jumpTargets cutsSh (cV 1).i (cV 1).S).all (walkSh (cV 1)
-    [some (cV 1, 9, gsVV ++ k139, os16), some (cS1 1, 9, gsVS 1 ++ k139, os16), some (cF 1, 9, gsVF 1 ++ k139, os16)]) = true := by
+    [some (cV 1, 9, gsVV ++ kept [135, 136, 137] ++ k139, os16), some (cS1 1, 9, gsVS 1 ++ k139, os16),
+      some (cF 1, 9, gsVF 1 ++ kept [137] ++ k139, os16)]) = true := by
   rw [wV1]; decide +kernel
 
 theorem wF1_ok : (run code jumpTargets cutsSh (cF 1).i (cF 1).S).all (walkSh (cF 1)
-    [some (cF 1, 9, gsFF ++ k139, os4), some (cS1 1, 9, gsVS 1 ++ k139, os4)]) = true := by
+    [some (cF 1, 9, gsFF ++ kept [136, 137] ++ k139, os4), some (cS1 1, 9, gsVS 1 ++ k139, os4)]) = true := by
   rw [wF1]; decide +kernel
 
 theorem wSc1_ok : (run code jumpTargets cutsSh (cS1 1).i (cS1 1).S).all (walkSh (cS1 1)

@@ -112,6 +112,24 @@ theorem walkSh_none {A : Cut2} {es : List (Option (Cut2 × Nat × List (Nat × S
     beq_iff_eq] at h ⊢
   exact ⟨h.2.1, h.1, h.2.2⟩
 
+theorem edgeSh_max {A B : Cut2} {p : Nat} {gs : List (Nat × Sym)} {os : List Nat} {lf : Leaf}
+    (hok : edgeSh A B p gs os lf = true) : maxOk A B (sigmaOf A B lf.S) os = true := by
+  unfold edgeSh at hok
+  simp only [Bool.and_eq_true] at hok
+  exact hok.1.1.2
+
+theorem edgeSh_lab {A B : Cut2} {p : Nat} {gs : List (Nat × Sym)} {os : List Nat} {lf : Leaf}
+    (hok : edgeSh A B p gs os lf = true) : labOk A B (sigmaOf A B lf.S) = true ∧ winOk B (sigmaOf A B lf.S) = true := by
+  unfold edgeSh at hok
+  simp only [Bool.and_eq_true] at hok
+  exact ⟨hok.1.2, hok.2⟩
+
+theorem edgeSh_78 {A B : Cut2} {p : Nat} {gs : List (Nat × Sym)} {os : List Nat} {lf : Leaf}
+    (hok : edgeSh A B p gs os lf = true) : keeps78 (sigmaOf A B lf.S) = true := by
+  unfold edgeSh at hok
+  simp only [Bool.and_eq_true] at hok
+  exact hok.1.1.1.1.2
+
 /-- A panic leaf: its stop a panic, RSP 8 into the frame. -/
 theorem stop_of_leafOk {A : Cut2} {lf : Leaf} (h : leafOk A .stop lf = true) :
     (∃ d ∈ panics, lf.stop = .at d) ∧ lf.S.reg .rsp = some (.ptr 0 8) := by
@@ -197,6 +215,47 @@ theorem At2.c432_of {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat �
           rw [hb7, Nat.zero_add, htag i hi]
           simp [byteOf, Sym.eval] } }
 
+/-- **An edge to `c432`**: a leaf that `edgeSh` checks, from a cut of `check_bus_shape`, is at `c432` with every
+block of at most 16 coordinates, given that. -/
+theorem to432 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {A : Cut2}
+    {EA : (Nat → BitVec 64) → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) A (PSh rt σ0 m0 a n EA) g st)
+    {rest : List (Nat × Nat)} (hrs : A.rs = rsF ++ rest) (hlab : A.labels = labsF) {lf : Leaf} {os : List Nat}
+    (h1 : edgeSh A c432n 7 [] os lf = true) (hl : lf.Holds (A.envAt k g st.data) k st')
+    (hall : ∀ l < 2, ∀ b ∈ sideBs a l, b.coords.length ≤ 16) :
+    ∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c432 (P432 rt σ0 m0 a (ShQ a) n) g' st' := by
+  obtain ⟨hP, -, -⟩ := hA.p
+  -- the leaf writes nothing: the `ProverState` as at the cut
+  have hk : Kept m0.dmem st'.data.dmem := hA.kept.trans (hl.1.kept_ro hA.wf)
+  set g' := gOf (sigmaOf A c432n lf.S) (A.envAt k g st.data) with hg'
+  have h78 : ∀ j < 78, g' j = g j := fun j hj => gOf_78 (edgeSh_78 h1) _ hj
+  have hargs : ArgsG g' m0 := fun i hi => (h78 _ (by omega)).trans (hP.choose_spec.1.2.1 i hi)
+  have h30 : g' 30 = psOf m0 := g30_eq h hargs
+  have hregs : ∀ r < 7, (c432n.regions g')[r]? = (startRegions m0)[r]? := fun r hr => by
+    rw [← regions_rsF hA hrs hlab hr, Cut.regions_get, Cut.regions_get]
+    show (rsS[r]?).map _ = (A.rs[r]?).map _
+    rw [hrs, show rsS = rsF ++ [(30, 240)] from rfl, List.getElem?_append_left (by rw [rsF_eq]; simp; omega),
+      List.getElem?_append_left (by rw [rsF_eq]; simp; omega)]
+    rw [rsF_eq]
+    obtain rfl | rfl | rfl | rfl | rfl | rfl | rfl : r = 0 ∨ r = 1 ∨ r = 2 ∨ r = 3 ∨ r = 4 ∨ r = 5 ∨ r = 6 := by
+      omega
+    all_goals simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.map_some]; rw [h78 _ (by decide)]
+  have hb7 : (c432n.regions g')[7]? = some (psOf m0, 240) := by rw [Cut.regions_get, ← h30]; rfl
+  have hB := shape_edge (EB := fun _ => ∀ l < 2, ∀ b ∈ sideBs a l, b.coords.length ≤ 16) hA h1 hl
+    (fresh_ps h hS hregs hb7 fun i hi => hk _ (ps_mapped h (ps240_in (ProverAsm.Transcript.X64Tier.inRange_add _ hi))))
+    (fun q hq => by
+      simp only [c432n, c432, List.mem_cons, List.not_mem_nil, or_false] at hq
+      subst hq
+      show g' 30 = _
+      rw [Env.base_eq (show (c432n.regions g')[7]? = some (g' 30, 240) by rw [Cut.regions_get]; rfl)]
+      simp)
+    (fun q hq => by cases hq) hall
+  refine ⟨g', At2.c432_of ?_ fun i hi => ?_⟩
+  · exact { hB with p := ⟨hB.p.1, hB.p.2.1, hB.p.2.2⟩ }
+  · obtain ⟨σ, -, hpk⟩ := hB.p.1
+    rw [h30, hpk.2 _ (ps240_in (ProverAsm.Transcript.X64Tier.inRange_add _ (by omega)))]
+    exact ProverAsm.Transcript.X64Tier.FsAt.tag_zero (pre_ps h).1.1 (pre_ps h).2.1 i hi
+
 /-- **The check** (429): `widest <= 16` panics, or at `c432` with every block of at most 16 coordinates. -/
 theorem step429 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
@@ -209,7 +268,6 @@ theorem step429 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc 
   simp only [Option.all] at hw
   obtain ⟨h0, hw⟩ := walkSh_none hw
   obtain ⟨h1, -⟩ := walkSh_some hw
-  obtain ⟨hP, hQ, hW⟩ := hA.p
   refine At2.walk hp hA (cuts := cutsSh) (jt := jumpTargets) w429 ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => ?_, fun st' hl => ?_, trivial⟩
   · obtain ⟨⟨d, hd, hs⟩, hrsp⟩ := stop_of_leafOk h0
@@ -217,40 +275,7 @@ theorem step429 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc 
   · have hc := hl.2.1.1
     simp only [SBool.eval, CmpOp.apply, Sym.eval, low, Width.bits, BitVec.setWidth_eq, Bool.not_eq_false'] at hc
     have h17 : (g 138).toNat < 17 := by simpa [BitVec.ult] using hc
-    have hall := wide_all hW h17
-    -- the leaf writes nothing: the `ProverState` as at the cut
-    have hk : Kept m0.dmem st'.data.dmem := hA.kept.trans (hl.1.kept_ro hA.wf)
-    set g' := gOf (sigmaOf c429 c432n _) (c429.envAt k g st.data) with hg'
-    have h78 : ∀ j < 78, g' j = g j := fun j hj => by
-      unfold edgeSh at h1
-      simp only [Bool.and_eq_true] at h1
-      exact gOf_78 h1.1.1.1.1.2 _ hj
-    have hargs : ArgsG g' m0 := fun i hi => (h78 _ (by omega)).trans (hP.choose_spec.1.2.1 i hi)
-    have h30 : g' 30 = psOf m0 := g30_eq h hargs
-    have hregs : ∀ r < 7, (c432n.regions g')[r]? = (startRegions m0)[r]? := fun r hr => by
-      rw [← regions_rsF hA (rest := []) (by simp [c429]) rfl hr, Cut.regions_get, Cut.regions_get]
-      show (rsS[r]?).map _ = (rsF ++ [])[r]?.map _
-      rw [List.append_nil, show rsS = rsF ++ [(30, 240)] from rfl,
-        List.getElem?_append_left (by rw [rsF_eq]; simp; omega)]
-      rw [rsF_eq]
-      obtain rfl | rfl | rfl | rfl | rfl | rfl | rfl : r = 0 ∨ r = 1 ∨ r = 2 ∨ r = 3 ∨ r = 4 ∨ r = 5 ∨ r = 6 := by
-        omega
-      all_goals simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.map_some]; rw [h78 _ (by decide)]
-    have hb7 : (c432n.regions g')[7]? = some (psOf m0, 240) := by rw [Cut.regions_get, ← h30]; rfl
-    have hB := shape_edge (EB := fun _ => ∀ l < 2, ∀ b ∈ sideBs a l, b.coords.length ≤ 16) hA h1 hl
-      (fresh_ps h hS hregs hb7 fun i hi => hk _ (ps_mapped h (ps240_in (ProverAsm.Transcript.X64Tier.inRange_add _ hi))))
-      (fun q hq => by
-        simp only [c432n, c432, List.mem_cons, List.not_mem_nil, or_false] at hq
-        subst hq
-        show g' 30 = _
-        rw [Env.base_eq (show (c432n.regions g')[7]? = some (g' 30, 240) by rw [Cut.regions_get]; rfl)]
-        simp)
-      (fun q hq => by cases hq) hall
-    refine .done _ (.inr ⟨g', At2.c432_of ?_ fun i hi => ?_⟩)
-    · exact { hB with p := ⟨hB.p.1, hB.p.2.1, hB.p.2.2⟩ }
-    · obtain ⟨σ, -, hpk⟩ := hB.p.1
-      rw [h30, hpk.2 _ (ps240_in (ProverAsm.Transcript.X64Tier.inRange_add _ (by omega)))]
-      exact ProverAsm.Transcript.X64Tier.FsAt.tag_zero (pre_ps h).1.1 (pre_ps h).2.1 i hi
+    exact .done _ (.inr (to432 h hS hA (rest := []) (by simp [c429]) rfl h1 hl (wide_all hA.p.2.2 h17)))
 
 end
 
@@ -312,24 +337,6 @@ end
 
 /-! ## An edge into a loop's head -/
 
-theorem edgeSh_max {A B : Cut2} {p : Nat} {gs : List (Nat × Sym)} {os : List Nat} {lf : Leaf}
-    (hok : edgeSh A B p gs os lf = true) : maxOk A B (sigmaOf A B lf.S) os = true := by
-  unfold edgeSh at hok
-  simp only [Bool.and_eq_true] at hok
-  exact hok.1.1.2
-
-theorem edgeSh_lab {A B : Cut2} {p : Nat} {gs : List (Nat × Sym)} {os : List Nat} {lf : Leaf}
-    (hok : edgeSh A B p gs os lf = true) : labOk A B (sigmaOf A B lf.S) = true ∧ winOk B (sigmaOf A B lf.S) = true := by
-  unfold edgeSh at hok
-  simp only [Bool.and_eq_true] at hok
-  exact ⟨hok.1.2, hok.2⟩
-
-theorem edgeSh_78 {A B : Cut2} {p : Nat} {gs : List (Nat × Sym)} {os : List Nat} {lf : Leaf}
-    (hok : edgeSh A B p gs os lf = true) : keeps78 (sigmaOf A B lf.S) = true := by
-  unfold edgeSh at hok
-  simp only [Bool.and_eq_true] at hok
-  exact hok.1.1.1.1.2
-
 /-- The constants' ghosts across an edge that `labOk` checks. -/
 theorem labOk_g [Kraken.Labels] {A B : Cut2} {σ : List (Nat × Sym)} {env : Env} (h : labOk A B σ = true)
     (hB : tabOf B.i = true)
@@ -353,22 +360,23 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {a : BalanceArgs} {m0 : MachineData} {n : Nat}
 
-/-- **An edge into a loop's head**: from a cut with the constants, a leaf that `edgeSh` checks is at `B`, which
-carries the constants and a window of `w` bytes of side `l`'s blocks (region 9, ghost 133), given where the window
-lies and `B`'s facts. -/
+/-- **An edge into a loop's head**: a leaf that `edgeSh` checks is at `B`, which carries the constants and a window
+of `w` bytes of side `l`'s blocks (region 9, ghost `jw`; its aliases ghost 160 at an offset, or `jw` itself), given
+where the window lies and `B`'s facts; when `A` carries the constants, given its ghosts of them (`lab_ghosts`). -/
 theorem sh_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {A B : Cut2}
     {EA EB : (Nat → BitVec 64) → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) A (PSh rt σ0 m0 a n EA) g st)
-    {wA : List (Nat × Nat)} {alA : List (Sym × Nat × Int)} (hrsA : A.rs = rsL ++ wA)
-    (halA : A.aliases = aliL ++ alA) {lf : Leaf} {p : Nat} {gs : List (Nat × Sym)} {os : List Nat}
+    (hlabA : tabOf A.i = true → g 131 = (Kraken.Labels.label! ".LCPI332_0").toBitVec ∧
+      g 132 = (Kraken.Labels.label! ".LCPI332_1").toBitVec)
+    {lf : Leaf} {p : Nat} {gs : List (Nat × Sym)} {os : List Nat}
     (hok : edgeSh A B p gs os lf = true) (hl : lf.Holds (A.envAt k g st.data) k st') (hp7 : 7 ≤ p)
     (htB : tabOf B.i = true) {win : List (Nat × Nat)} (hrsB : B.rs = rsL ++ win) {alB : List (Sym × Nat × Int)}
-    (halB : B.aliases = aliL ++ alB) (halB' : ∀ q ∈ alB, q.1 = .var 160 ∧ q.2.1 = 9 ∧ 0 ≤ q.2.2)
-    (hbA : A.bounds = [alignFact 8 16]) (hbB : B.bounds = [alignFact 8 16]) (hroB : B.ro = roF ++ [7, 8, 9])
+    (halB : B.aliases = aliL ++ alB) (hbB : B.bounds = [alignFact 8 16]) (hroB : B.ro = roF ++ [7, 8, 9])
     (hbornB : B.born = [])
-    (hwin : win = [] ∧ alB = [] ∨ ∃ w l ow, win = [(133, w)] ∧ 0 < w ∧ l < 2 ∧
-      gOf (sigmaOf A B lf.S) (A.envAt k g st.data) 133 = sideP m0 l + BitVec.ofNat 64 ow ∧
-      ow + w ≤ 40 * (sideBs a l).length)
+    (hwin : win = [] ∧ alB = [] ∨ ∃ jw w l ow, win = [(jw, w)] ∧ 0 < w ∧ l < 2 ∧
+      gOf (sigmaOf A B lf.S) (A.envAt k g st.data) jw = sideP m0 l + BitVec.ofNat 64 ow ∧
+      ow + w ≤ 40 * (sideBs a l).length ∧
+      ∀ q ∈ alB, (q.1 = .var 160 ∧ q.2.1 = 9 ∧ 0 ≤ q.2.2 ∧ jw = 133) ∨ q = (.var jw, 9, 0))
     (hE : EB (gOf (sigmaOf A B lf.S) (A.envAt k g st.data))) :
     At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) B (PSh rt σ0 m0 a n EB)
       (gOf (sigmaOf A B lf.S) (A.envAt k g st.data)) st' := by
@@ -377,8 +385,7 @@ theorem sh_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
   have hk : Kept m0.dmem st'.data.dmem := hA.kept.trans (hl.1.kept_ro hA.wf)
   have h78 : ∀ j < 78, g' j = g j := fun j hj => gOf_78 (edgeSh_78 hok) _ hj
   obtain ⟨hlab, hwok⟩ := edgeSh_lab hok
-  have hlabA := lab_ghosts hA.m hrsA halA rfl
-  have hg13 := labOk_g (env := env) hlab htB fun _ => hlabA
+  have hg13 := labOk_g (env := env) hlab htB hlabA
   have g131 : g' 131 = (Kraken.Labels.label! ".LCPI332_0").toBitVec := hg13.1
   have g132 : g' 132 = (Kraken.Labels.label! ".LCPI332_1").toBitVec := hg13.2
   have hroF : roF = [2, 3, 4, 5, 6] := by decide
@@ -395,12 +402,12 @@ theorem sh_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
     · rw [hreg, hrsB]; simp only [rsL, rsF_eq, List.cons_append, List.getElem?_cons_succ, List.getElem?_cons_zero,
         Option.map_some]
       rw [h78 5 (by decide), show (5 : Nat) = Reg64.rdi.idx from rfl, hA.fixed.regs .rdi]
-    · have hwl : win.length ≤ 1 := by rcases hwin with ⟨rfl, -⟩ | ⟨w, -, -, rfl, -⟩ <;> simp
+    · have hwl : win.length ≤ 1 := by rcases hwin with ⟨rfl, -⟩ | ⟨jw, w, -, -, rfl, -⟩ <;> simp
       rw [hrsB] at hr; rw [hroB, hroF]; simp [rsL, rsF_eq] at hr; simp; omega
-    · have hwl : win.length ≤ 1 := by rcases hwin with ⟨rfl, -⟩ | ⟨w, -, -, rfl, -⟩ <;> simp
+    · have hwl : win.length ≤ 1 := by rcases hwin with ⟨rfl, -⟩ | ⟨jw, w, -, -, rfl, -⟩ <;> simp
       rw [hrsB] at hr; rw [hroB, hroF] at hro; simp [rsL, rsF_eq] at hr; simp at hro; omega
     · rw [hreg, hrsB] at hb
-      have hwl : win.length ≤ 1 := by rcases hwin with ⟨rfl, -⟩ | ⟨w, -, -, rfl, -⟩ <;> simp
+      have hwl : win.length ≤ 1 := by rcases hwin with ⟨rfl, -⟩ | ⟨jw, w, -, -, rfl, -⟩ <;> simp
       have hr' : r = 7 ∨ r = 8 ∨ r = 9 := by
         rcases Nat.lt_or_ge r 10 with h10 | h10
         · omega
@@ -414,11 +421,11 @@ theorem sh_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
         obtain ⟨rfl, rfl⟩ := hb
         rw [g132]
         exact table_safe (t := (".LCPI332_1", wordsLE [2 ^ 63, 2 ^ 63])) h hS hk (by decide) (by decide)
-      · rcases hwin with ⟨rfl, -⟩ | ⟨w, l, ow, rfl, hw, hl2, h133, how⟩
+      · rcases hwin with ⟨rfl, -⟩ | ⟨jw, w, l, ow, rfl, hw, hl2, hjw, how, -⟩
         · simp [rsL, rsF_eq] at hb
         · simp [rsL, rsF_eq] at hb
           obtain ⟨rfl, rfl⟩ := hb
-          rw [h133]
+          rw [hjw]
           exact win_safe h hS hk (by omega) hw how
   refine shape_edge hA hok hl hfr (fun q hq => ?_) (fun q hq => ?_) hE
   · rw [halB] at hq
@@ -429,35 +436,36 @@ theorem sh_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
         rw [e7, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero, g131]; rfl
       · show _ = _ + BitVec.ofInt 64 0
         rw [e8, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero, g132]; rfl
-    · obtain ⟨h1, h2, h3⟩ := halB' q hq
-      rcases hwin with ⟨-, rfl⟩ | ⟨w, -, -, rfl, -⟩
+    · rcases hwin with ⟨-, rfl⟩ | ⟨jw, w, -, -, rfl, -, -, -, -, halB'⟩
       · cases hq
-      have e9 : (B.envAt k g' st'.data).base 9 = g' 133 :=
+      have e9 : (B.envAt k g' st'.data).base 9 = g' jw :=
         Env.base_eq (n := w) (by rw [hregB, hrsB]; simp [rsL, rsF_eq])
-      obtain ⟨x, r, o⟩ := q
-      simp only at h1 h2 h3
-      subst h1 h2
-      have hwo := List.all_eq_true.mp hwok _ (by rw [halB]; exact List.mem_append_right _ hq)
-      simp only [beq_iff_eq] at hwo
-      show g' 160 = _
-      rw [e9]
-      have e133 : g' 133 = g' 160 - BitVec.ofNat 64 o.toNat := by
-        show (sv _ 133).eval env = _
-        rw [hwo]; rfl
-      rw [e133, show BitVec.ofInt 64 o = BitVec.ofNat 64 o.toNat by
-        rw [← Int.toNat_of_nonneg h3]; rfl, BitVec.sub_add_cancel]
+      rcases halB' q hq with ⟨h1, h2, h3, rfl⟩ | rfl
+      · obtain ⟨x, r, o⟩ := q
+        simp only at h1 h2 h3
+        subst h1 h2
+        have hwo := List.all_eq_true.mp hwok _ (by rw [halB]; exact List.mem_append_right _ hq)
+        simp only [beq_iff_eq] at hwo
+        show g' 160 = _
+        rw [e9]
+        have e133 : g' 133 = g' 160 - BitVec.ofNat 64 o.toNat := by
+          show (sv _ 133).eval env = _
+          rw [hwo]; rfl
+        rw [e133, show BitVec.ofInt 64 o = BitVec.ofNat 64 o.toNat by
+          rw [← Int.toNat_of_nonneg h3]; rfl, BitVec.sub_add_cancel]
+      · show g' jw = _ + BitVec.ofInt 64 0
+        rw [e9, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
   · rw [hbB] at hq
     simp only [List.mem_singleton] at hq
     subst hq
     show ((Sym.bin .and .W64 (.ptr 8 0) (.lit 15)).eval _).toNat < 1
-    have hb := hA.m.bounds (alignFact 8 16).1 (alignFact 8 16).2
-      (by show _ ∈ A.bounds; rw [hbA]; exact List.mem_singleton_self _)
-    have e8A : env.base 8 = g 132 := Env.base_eq (n := 16) (by
-      show (A.regions g)[8]? = _; rw [Cut.regions_get, hrsA]; simp [rsL, rsF_eq])
-    simp only [alignFact, Sym.eval] at hb ⊢
-    rw [e8, g132]
-    rw [e8A, show g 132 = env.vars 132 from rfl, hlabA.2] at hb
-    exact hb
+    have hal := (pre_tables h _ (show (".LCPI332_1", wordsLE [2 ^ 63, 2 ^ 63]) ∈ balanceRodata by decide)).2.2
+    rw [show ProverAsm.Statement.tableAlign ".LCPI332_1" = 16 by decide] at hal
+    simp only [Sym.eval, BinOp.apply]
+    rw [e8, g132, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+    simp only [ext, low, Width.bits, BitVec.setWidth_eq, BitVec.toNat_and, BitVec.toNat_ofNat]
+    rw [show (15 : Nat) % 2 ^ 64 = 2 ^ 4 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
+    exact Nat.lt_one_iff.mpr hal
 
 end
 
