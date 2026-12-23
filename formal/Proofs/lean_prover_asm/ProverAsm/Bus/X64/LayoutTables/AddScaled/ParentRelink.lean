@@ -6,8 +6,9 @@ public import ProverAsm.Bus.X64.LayoutTables.AddScaled.ParentLoop
 # `Form::add_scaled`: the relink loops' state
 
 `PLink J C` holds `insP` with its children from `J` on to relink. A loop's cut loads an edge or holds a child:
-`plink_edge` reads `insP`'s edges, `plink_fresh` gives the cut's regions in `insP`'s blocks, `plink_relink`
-takes a relink to `J + 1`, `plink_done` ends at `v` with the length one more (`fit_done`).
+`plink_edges` gives `insP`'s edges in memory, `plink_child` a child's bytes, `plink_fresh` the cut's regions in
+`insP`'s blocks; `plink_relink` takes a relink to `J + 1`, `plink_done` relinks the last child and ends at `v` with
+the length one more (`fit_done`).
 -/
 
 namespace ProverAsm.Bus.X64.LayoutTables.AddScaled
@@ -29,6 +30,29 @@ theorem own_child_apart {a : BitVec 64} {ks : List KV} {es : List Node} (hbo : B
   rw [Clone.blocks_mk] at hpw
   exact (List.pairwise_cons.mp hpw).1 _ (List.mem_append_right _
     (List.mem_flatten.mpr ⟨_, List.mem_map_of_mem (List.getElem_mem hj), own_blk _⟩))
+
+/-- A child's block is its node's. -/
+theorem child_blk {P : Node} {j : Nat} (hj : j < P.edges.length) :
+    (P.edges[j].addr, Node.size P.edges[j].edges) ∈ P.blocks := by
+  obtain ⟨a, ks, es⟩ := P
+  exact child_mem hj (own_blk _)
+
+/-- A range of an internal node's own 640 bytes is apart from a child's first 544. -/
+theorem edges_child_apart {P : Node} (hbo : BlocksOk P.blocks) (hsz : Node.size P.edges = 640) {j : Nat}
+    (hj : j < P.edges.length) {o n : Nat} (hon : o + n ≤ 640) (hn : 0 < n) :
+    Apart (off P.addr o) n P.edges[j].addr 544 := by
+  have h1 : Apart P.addr 640 P.edges[j].addr (Node.size P.edges[j].edges) := by
+    obtain ⟨a, ks, es⟩ := P
+    have := own_child_apart hbo hj
+    rwa [show Node.size es = 640 from hsz] at this
+  have hnw : NoWrap _ _ := hbo.2 _ (own_blk P)
+  dsimp only at hnw
+  rw [hsz] at hnw
+  have := (Clone.size_le P.edges[j].edges).1
+  unfold Apart at h1 ⊢
+  unfold NoWrap at hnw
+  rw [off, toNat_add_ofNat _ _ (by omega)]
+  omega
 
 section
 variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
@@ -137,49 +161,98 @@ theorem plink_relink (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S
     obtain ⟨he, hk'⟩ := insP_len hel hie l kup r
     omega
 
-/-- **The relinks done**: `insP` below the parents, the length one more, on to the value's update. -/
+/-- **The last child relinked**: child `J`, the last, below `insP`, so `insP` below the parents; the length one
+more; on to the value's update. -/
 theorem plink_done (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
-    (hP : PLink rt S σ0 m0 f g tf tg J C g' d) (hJ : J = (g' 111).toNat + 2) {d' : MachineData}
+    (hP : PLink rt S σ0 m0 f g tf tg J C g' d) (hJ : J = (g' 111).toNat + 1) {cA : BitVec 64}
+    (hC : ∀ P, C P → ∃ h : J < P.edges.length, cA = P.edges[J].addr) {d' : MachineData}
     (hk : Kept d.dmem d'.dmem) (hdf : d'.df = false) {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
-    (hR : ∀ q, R q → LenByte m0 q)
+    (hR : ∀ q, R q → LenByte m0 q ∨ InW cA [(0, 8), (536, 2)] q)
+    (hp : UsizeAt d'.dmem cA (g' 100).toNat) (hj : WordAt d'.dmem (off cA 536) 2 J)
     (hlen : ∀ v, UsizeAt d.dmem (off (reg m0 .rdi) 16) v → v + 1 < 2 ^ 64 →
       UsizeAt d'.dmem (off (reg m0 .rdi) 16) (v + 1))
     {g'' : Nat → BitVec 64} (hg : ∀ j, 22 ≤ j → j ≤ 28 → g'' j = g' j) (h30 : g'' 30 = g' 73)
     (h49 : g'' 49 = g' 62) : PV rt σ0 m0 f g tf tg g'' d' := by
-  obtain ⟨p, i, cx, l, kup, r, d1, hU, g100, g110, g111, hroom, hk1, -, hs1, hL, -, -, -⟩ := hP
+  obtain ⟨p, i, cx, l, kup, r, d1, hU, g100, g110, g111, hroom, hk1, -, hs1, hL, -, -, hCP⟩ := hP
   obtain ⟨hie, hel, -⟩ := up_head hU
   obtain ⟨σ, bl, hWM, hk0, hbo, hPbl, -⟩ := up_insP hpre hU
   obtain ⟨he, hk'⟩ := insP_len hel hie l kup r
-  have hkd : Kept m0.dmem d.dmem := hk0.trans hk1
+  obtain ⟨hJl, hcA⟩ := hC _ hCP
   -- a byte of `self` is in no block of `insP`, nor on the stack
   have hself : ∀ q, InRange (reg m0 .rdi) 24 q → ¬scratchRet m0 S q ∧ ¬InRegions (insP p i l kup r).blocks q :=
     fun q hq => ⟨(worldM_byte hpre hS hk0 hWM (.inl hq)).2.2, fun ⟨b, hb, hin⟩ =>
       worldM_not_self hpre hS hWM ⟨b, hPbl b hb, hin⟩ hq⟩
   have hlb : ∀ q, LenByte m0 q → InRange (reg m0 .rdi) 24 q := fun q ⟨j, _, hj, he⟩ => he ▸ Clone.inRange_add hj
-  have hn : NodeAt d.dmem ((g' 103).toNat + 1) (parOf cx) (insP p i l kup r) := by
-    have hlenE : (insP p i l kup r).edges.length = (g' 111).toNat + 2 := by rw [he, hk', g111]
-    revert hL hlenE
+  have hinW : ∀ q, InW cA [(0, 8), (536, 2)] q → InRegions (insP p i l kup r).blocks q := by
+    intro q hq
+    revert hbo hJl hcA
     generalize insP p i l kup r = P
     obtain ⟨a, ks, es⟩ := P
-    intro hL hlenE
-    change es.length = _ at hlenE
-    rw [hJ, ← hlenE] at hL
-    exact link_done hL
-  have hn' : NodeAt d'.dmem ((g' 103).toNat + 1) (parOf cx) (insP p i l kup r) :=
-    Clone.nodeAt_congr _ hn fun q hq => hs q fun hr => (hself q (hlb q (hR q hr))).2 (not_not.mp hq)
+    intro hbo hJl hcA
+    rw [hcA] at hq
+    exact Clone.inRegions_child hJl (inW_child (hbo.2 _ (child_mem hJl (own_blk _))) hq)
+  have hn' : NodeAt d'.dmem ((g' 103).toNat + 1) (parOf cx) (insP p i l kup r) := by
+    have hlenE : (insP p i l kup r).edges.length = J + 1 := by rw [he, hk', hJ, g111]
+    have hpa : (insP p i l kup r).addr = p.addr := rfl
+    have hself' : ∀ q, LenByte m0 q → ¬InRegions (insP p i l kup r).blocks q := fun q h => (hself q (hlb q h)).2
+    generalize insP p i l kup r = P at hL hlenE hbo hJl hcA hpa hself' ⊢
+    obtain ⟨a, ks, es⟩ := P
+    change es.length = J + 1 at hlenE
+    change a = p.addr at hpa
+    change cA = es[J].addr at hcA
+    have hL' := link_step hL hbo hJl (by rw [← hcA, hpa, ← g100]; exact hp) (by rw [← hcA]; exact hj) hs
+      fun q hq => (hR q hq).elim (fun h' => .inl (hself' q h')) fun h' => .inr (by rw [← hcA]; exact h')
+    rw [← hlenE] at hL'
+    exact link_done hL'
   refine fit_done hpre hS hU hroom hn' (hk1.trans hk) hdf ((hs1.trans hs).mono fun q hq => ?_) (fun v hv hv1 => ?_)
     hg h30 h49
   · rcases hq with h' | h'
     · rcases h' with h'' | h''
       · exact .inl h''
       · exact .inr (.inr h'')
-    · exact .inr (.inl (hR q h'))
+    · rcases hR q h' with h'' | h''
+      · exact .inr (.inl h'')
+      · exact .inr (.inr (hinW q h''))
   · refine hlen v (Clone.usizeAt_congr hs1 hv fun t ht hr => ?_) hv1
     have hq : InRange (reg m0 .rdi) 24 (off (reg m0 .rdi) 16 + BitVec.ofNat 64 t) := by
       rw [off, addr_add]; exact Clone.inRange_add (by omega)
     rcases hr with h' | h'
     · exact (hself _ hq).1 h'
     · exact (hself _ hq).2 h'
+
+/-- `insP`'s edges, in memory `d`: its address (100), its length `L + 2` (111) with `L < 11`, its edge words. -/
+def EdgesAt (g' : Nat → BitVec 64) (d : MachineData) (P : Node) : Prop :=
+  P.addr = g' 100 ∧ P.edges.length = (g' 111).toNat + 2 ∧ (g' 111).toNat < 11 ∧
+    ∀ j (hj : j < P.edges.length), UsizeAt d.dmem (off P.addr (544 + 8 * j)) P.edges[j].addr.toNat
+
+/-- **`PLink` with `insP`'s edges** (`EdgesAt`), for the loads of the loops. -/
+theorem plink_edges (hP : PLink rt S σ0 m0 f g tf tg J C g' d) :
+    PLink rt S σ0 m0 f g tf tg J (fun P => C P ∧ EdgesAt g' d P) g' d := by
+  obtain ⟨p, i, cx, l, kup, r, d1, hU, g100, g110, g111, hroom, hk, hdf, hs, hL, hJ1, hJ2, hC⟩ := hP
+  obtain ⟨hie, hel, -⟩ := up_head hU
+  obtain ⟨he, hk'⟩ := insP_len hel hie l kup r
+  refine ⟨p, i, cx, l, kup, r, d1, hU, g100, g110, g111, hroom, hk, hdf, hs, hL, hJ1, hJ2,
+    ⟨hC, g100.symm, by rw [he, hk', g111], by rw [g111]; exact hroom, ?_⟩⟩
+  revert hL
+  generalize insP p i l kup r = P
+  obtain ⟨a, ks, es⟩ := P
+  exact fun hL j hj => (hL.2.2.2.2.2 j hj).1
+
+/-- **A child of `insP` in the loops**: its first 544 bytes do not wrap and are outer memory or the heap part. -/
+theorem plink_child (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hP : PLink rt S σ0 m0 f g tf tg J C g' d)
+    {cA : BitVec 64} (hC : ∀ P, C P → ∃ j, ∃ h : j < P.edges.length, cA = P.edges[j].addr) :
+    NoWrap cA 544 ∧ ∀ q, InRange cA 544 q → ∀ g'' : Nat → BitVec 64,
+      Out 368 (xs0 m0 tf) σ0 S m0 q ∨ Hp σ0 m0 g'' q := by
+  obtain ⟨P, hCP, -, -, -, -, hbo, -, -, σ, bl, d1, hWM, -, -, hPbl⟩ := plink_node hpre hP
+  obtain ⟨j, hj, rfl⟩ := hC P hCP
+  have hb := child_blk hj
+  have hsz := (Clone.size_le P.edges[j].edges).1
+  have hnw : NoWrap _ _ := hbo.2 _ hb
+  dsimp only at hnw
+  refine ⟨by unfold NoWrap at hnw ⊢; omega, fun q hq g'' => worldM_out hWM ⟨_, hPbl _ hb, ?_⟩⟩
+  unfold InRange at hq ⊢
+  dsimp only
+  omega
 
 end
 
