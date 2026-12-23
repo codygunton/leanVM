@@ -232,7 +232,7 @@ theorem drift_pre (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {S' : Nat} 
   refine ⟨callee_rtPre hpre hS' hd hk hkeep hinv, (UsizesAt.split (UsizesAt.split hv).1).2, ?_,
     fun x hx => (cur_word hpre hperm hx).1, cur_nodup hpre hperm, fun i hi => hk _ (hms i hi),
     by omega, h48, fun _ => hr8, clos_of hpre hkeep,
-    callee_regions hpre hS' hd (fun x hx => hrs x (hsub.subset hx)) (hpw.sublist hsub), hdf, ?_⟩
+    callee_regions hpre hS' hd (fun x hx => hrs x (hsub.subset hx)) (hpw.sublist hsub), hdf, ?_, h0⟩
   · rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   · have := v_end hpre
     rw [toNat_add_ofNat _ _ (by omega)]

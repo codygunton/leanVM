@@ -230,7 +230,8 @@ def QuicksortSpec [Host] (rt : Runtime) (S L : Nat) : Prop :=
 
 /-- `drift::sort`'s entry: as `quicksort`'s, with `k ≥ len - len / 2`, no limit and no ancestor, the
 closure at `e` in R9; when `eager`, the eager flag (R8's low byte) set; `v`'s end below `2^64`, for
-`quicksort`'s partition. -/
+`quicksort`'s partition; `v` not empty, as the code divides by its length first
+(`merge_tree_scale_factor`; its callers sort at least two words). -/
 def DriftSortPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (eager : Bool)
     (sizes xs : List Nat) (c sp : BitVec 64) (m : MachineData) : Prop :=
   let v := reg m .rdi; let scr := reg m .rdx; let k := (reg m .rcx).toNat; let e := reg m .r9
@@ -239,7 +240,7 @@ def DriftSortPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (eager 
     (∀ x ∈ xs, x < sizes.length) ∧ xs.Nodup ∧ Mapped m.dmem scr (8 * k) ∧
     xs.length - xs.length / 2 ≤ k ∧ 48 ≤ k ∧ (eager → (reg m .r8).toNat % 256 ≠ 0) ∧
     ClosAt m.dmem e c sp sizes ∧
-    Regions σ m S rs ∧ m.df = false ∧ v.toNat + 8 * xs.length < 2 ^ 64
+    Regions σ m S rs ∧ m.df = false ∧ v.toNat + 8 * xs.length < 2 ^ 64 ∧ 0 < xs.length
 
 /-- `drift::sort`'s return: memory changes only in `xs` and the scratch, `xs` sorted in place. -/
 def DriftSortPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sizes xs : List Nat) (m m' : MachineData) :
