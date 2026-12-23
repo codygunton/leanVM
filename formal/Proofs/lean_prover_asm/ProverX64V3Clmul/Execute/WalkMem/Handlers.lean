@@ -70,7 +70,7 @@ structure WalkMemCallees (rt : Runtime) (S : Nat) : Prop where
   logMiss : ∃ Sl, Sl + logMissFrame = S ∧ LogMissSpec rt Sl
   dlog : ∃ Sd, Sd + dlogFrame = S ∧ DlogSpec rt Sd
   heapBase : ∃ k Sh, Placed ExecuteMem2.code k ∧ budget Sh = S ∧ LogMissSpec rt Sh ∧
-    HeapModelFacts
+    HeapBase.HeapModelFacts
 
 namespace WalkMemCallees
 
