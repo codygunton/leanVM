@@ -236,44 +236,53 @@ def d11 : Cut2 := mk 240 247 regsK mainW
 /-- After `bytecode`; `malloc(16)` returns to 250. -/
 def c6 : Cut2 := mk 247 250 regsK mainW
 
+/-- The registers the main line keeps once `memory_cols`' first key is sorted (RBX the larger column) and its second
+(R15 likewise). -/
+def regsK1 : List (Reg64 × Sym) := [(.rbp, .var 31), (.r15, .var 34), (.r12, .var 39)]
+def regsK2 : List (Reg64 × Sym) := [(.rbp, .var 31), (.r12, .var 39)]
+
 /-- A two-column key's buffer `malloc(16)` returned (ghost 50), R13 its size; `handle_alloc_error` back at `he`. -/
-def mK2 (pc he : Nat) : Cut2 := mk pc he (regsK ++ [(.r13, .lit 16), (.rax, .var 50)]) mainW
+def mK2 (pc he : Nat) (regs : List (Reg64 × Sym)) : Cut2 := mk pc he (regs ++ [(.r13, .lit 16), (.rax, .var 50)]) mainW
 
 /-- The key's buffer (region 9). -/
-def bK2 (pc ret : Nat) : Cut2 := mk pc ret (regsK ++ [(.r13, .lit 16), (.rax, .ptr 9 0)]) mainW [(50, 16)]
+def bK2 (pc ret : Nat) (regs : List (Reg64 × Sym)) : Cut2 :=
+  mk pc ret (regs ++ [(.r13, .lit 16), (.rax, .ptr 9 0)]) mainW [(50, 16)]
 
 /-- The key `[x, y]` (ghosts 55, 56) in its buffer (R14). -/
 def key2W : List Write := keyW 9 [.var 55, .var 56]
 
 /-- `malloc(544)` returned (ghost 51). -/
 def mL2 (pc he : Nat) (regs : List (Reg64 × Sym)) : Cut2 :=
-  mk pc he (regsK ++ regs ++ [(.r14, .ptr 9 0), (.rax, .var 51)]) (mainW ++ key2W) [(50, 16)]
+  mk pc he (regs ++ [(.r14, .ptr 9 0), (.rax, .var 51)]) (mainW ++ key2W) [(50, 16)]
 
 /-- The leaf (region 10). -/
 def bL2 (pc ret : Nat) (regs : List (Reg64 × Sym)) : Cut2 :=
-  mk pc ret (regsK ++ regs ++ [(.r14, .ptr 9 0), (.rax, .ptr 10 0)]) (mainW ++ key2W) [(50, 16), (51, 544)]
+  mk pc ret (regs ++ [(.r14, .ptr 9 0), (.rax, .ptr 10 0)]) (mainW ++ key2W) [(50, 16), (51, 544)]
 
-def p12 : Cut2 := mK2 250 864
-def n12 : Cut2 := bK2 252 262
-def p13 : Cut2 := mL2 262 919 []
-def n13 : Cut2 := bL2 264 281 []
+/-- The address's height word `0` at the frame's 224, which `memory_cols` reads. -/
+def htA : List Write := [⟨0, 224, 8, .lit 0⟩]
+
+def p12 : Cut2 := mK2 250 864 regsK
+def n12 : Cut2 := bK2 252 262 regsK
+def p13 : Cut2 := mL2 262 919 regsK1
+def n13 : Cut2 := bL2 264 0 regsK1
 
 /-- The address at the frame's 216, a record; `memory_cols` returns to 281. -/
-def d13 : Cut2 := mk 275 281 regsK mainW
+def d13 : Cut2 := mk 275 281 regsK1 (mainW ++ htA)
 
 /-- After the first `memory_cols`; `malloc(16)` returns to 284. -/
-def c7 : Cut2 := mk 281 284 regsK mainW
+def c7 : Cut2 := mk 281 284 regsK1 mainW
 
-def p14 : Cut2 := mK2 284 864
-def n14 : Cut2 := bK2 286 296
-def p15 : Cut2 := mL2 296 924 []
-def n15 : Cut2 := bL2 298 315 []
+def p14 : Cut2 := mK2 284 864 regsK1
+def n14 : Cut2 := bK2 286 296 regsK1
+def p15 : Cut2 := mL2 296 924 regsK2
+def n15 : Cut2 := bL2 298 0 regsK2
 
 /-- The address at the frame's 216, a record; `memory_cols` returns to 315. -/
-def d15 : Cut2 := mk 309 315 regsK mainW
+def d15 : Cut2 := mk 309 315 regsK2 (mainW ++ htA)
 
 /-- After the second `memory_cols`: the branch on `multiply`. -/
-def c8 : Cut2 := mk 315 0 regsK mainW
+def c8 : Cut2 := mk 315 0 regsK2 mainW
 
 /-- The main line's cut directives. -/
 def cutsM : List Nat :=

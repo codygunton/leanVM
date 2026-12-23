@@ -70,7 +70,7 @@ theorem GA.gC {n : Nat} {g : Nat → BitVec 64} (h : GA n g) {σs : List (Nat ×
   exact h i hi
 
 /-- **A leaf and `malloc(sz)`**, from a cut `A` (blocks `pad`, the regions from 9 on) to `B`: `HMal`, its result
-ghost `j`. -/
+ghost `j`, the ghosts' facts `P` becoming `Q`. -/
 theorem a_mal (hmal : MallocSpec rt Sr) (hSr : Sr + 688 ≤ S) (h : FlushesArithPre rt S σ0 mul m0)
     {A B : Cut2} (hAs : Std A = true) {p : Nat} (hBl : B.rs.length ≤ p) (hBal : B.aliases = [])
     (hBb : B.bounds = []) {P : (Nat → BitVec 64) → Prop} {r : GRecs}
@@ -85,9 +85,9 @@ theorem a_mal (hmal : MallocSpec rt Sr) (hSr : Sr + 688 ≤ S) (h : FlushesArith
     (h8 : 8 ≤ sz) (hun : (r.recs.all fun q => untouched Sy 0 q.1 q.2) = true) (hrec : RecsIn 688 r)
     (hj : ∀ d2, gC σs [(.rax, j)] [] (A.envAt k g st.data) d2 j = reg d2 .rax)
     (hpad : ∀ d2, padF (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2) = padF g)
-    (hP : ∀ d2, P g → P (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2)) :
+    {Q : (Nat → BitVec 64) → Prop} (hP : ∀ d2, P g → Q (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2)) :
     Eventually (step1 Host.exe)
-      (fun st2 => ∃ g', AtA k S σ0 m0 B (fun g' d => HMal rt σ0 m0 688 P r (padF g') j sz g' d) g' st2) st1 := by
+      (fun st2 => ∃ g', AtA k S σ0 m0 B (fun g' d => HMal rt σ0 m0 688 Q r (padF g') j sz g' d) g' st2) st1 := by
   have hC := ctx h (by omega)
   have hstd := (std_cut h hC hA hAs).regsOk
   have hF := Held.leaf hC hA hA.p hstd (hbl _ fun _ h => h) hm (callOk2_within hok) hwo hun hrec
