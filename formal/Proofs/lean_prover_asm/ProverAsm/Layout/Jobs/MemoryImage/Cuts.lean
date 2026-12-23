@@ -161,20 +161,20 @@ def lineRegs : List (Reg64 × Sym) :=
   [(.rbx, .var 39), (.rbp, .var 40), (.r9, .var 22), (.r10, .label unwrittenCellLabel), (.r11, .var 29)]
 
 /-- **A line's head** (directive `113`). -/
-def cLH : Cut2 := base 113 rsB lineRegs lineWords (al := aliasesB)
+def cLH : Cut2 := base 113 rsB lineRegs lineWords (al := aliasesB) (ret := 539)
 
 /-- **Cell `j`'s load** (`lAt j`): RDI the cell (region `9`), RAX `gpow`'s `Vec`. -/
 def cL (j : Nat) : Cut2 :=
-  base (lAt j) (rsB ++ [(26, 32)]) ((.rdi, .ptr 9 0) :: lineRegs) (lineWords ++ bufWords j)
-    (al := aliasesB ++ [(.reg .rax, 8, 0)]) (ro := roB ++ [9])
+  base (lAt j) (rsB ++ [(26, 28)]) ((.rdi, .ptr 9 0) :: lineRegs) (lineWords ++ bufWords j)
+    (al := aliasesB ++ [(.reg .rax, 8, 0)]) (ro := roB ++ [9]) (ret := 539)
 
 /-- **After cell `j`'s check** (`mAt j`): RCX its count (`41`), region `10` `gpow`'s word of it. -/
 def cM (j : Nat) : Cut2 :=
-  base (mAt j) (rsB ++ [(26, 32), (27, 8)]) ((.rdi, .ptr 9 0) :: (.rcx, .var 41) :: lineRegs)
+  base (mAt j) (rsB ++ [(26, 28), (27, 8)]) ((.rdi, .ptr 9 0) :: (.rcx, .var 41) :: lineRegs)
     (lineWords ++ bufWords j)
     (al := aliasesB ++ [(.reg .rax, 8, 0),
       (.bin .add .W64 (.load 8 8 8) (.bin .mul .W64 (.var 41) (.lit 8)), 10, 0)])
-    (ro := roB ++ [9, 10])
+    (ro := roB ++ [9, 10]) (ret := if j = 7 then r1At 0 else 539)
 
 /-- The copies' callee-saved registers: RBX the column (`44`), RBP (`45`), R12 (`46`), R13 (`47`),
 R14 (`48`), R15 (`49`). -/
@@ -185,25 +185,33 @@ def copyRegs : List (Reg64 × Sym) :=
 /-- **After column `c`'s first `memcpy`** (`r1At c`). -/
 def cR1 (c : Nat) : Cut2 := base (r1At c) rsB copyRegs copyWords (al := aliasesB)
 
+/-- The second store's address of column `c`'s non-temporal copy, `32` into region `9`: the
+destination (`47` for column `0`, `48` for the others) plus the first `memcpy`'s count (`45`, `47`),
+`0`, plus `32`, as the walk computes it. -/
+def ntHi (c : Nat) : Sym :=
+  if c = 0 then .bin .add .W64 (.var 47) (.bin .add .W64 (.var 45) (.lit 32))
+  else .bin .add .W64 (.lit 32) (.bin .add .W64 (.var 48) (.var 47))
+
 /-- **Column `c`'s non-temporal copy** (`nAt c`): RCX the line's 64 bytes of the column, region `9`
 (32-aligned, born: the columns are the closure's outer memory), reached when the first `memcpy` copied nothing (its count `45` for column `0`, `47` for the
 others, is `0`); the source at `41 + 42`, the line buffer (frame word `160`); RDX the frame word `8`.
-Column `3`'s source base is RBP, the others' RSI. -/
+Column `3`'s source base is RBP, the others' RSI. The second store's address is `ntHi c`. -/
 def cN (c : Nat) : Cut2 :=
   base (nAt c) (rsB ++ [(26, 64)])
     ([(.rcx, .ptr 9 0), (.rbx, .var 44), (.r12, .var 46), (.r13, .var 47), (.r14, .var 48),
         (.r15, .var 49), (.rdx, .var 30), (.rax, .var 42)] ++
       if c = 3 then [(.rbp, .var 41)] else [(.rbp, .var 45), (.rsi, .var 41)])
-    copyWords (al := aliasesB ++ [(.bin .add .W64 (.var 41) (.var 42), 0, 168)])
+    copyWords (al := aliasesB ++ [(.bin .add .W64 (.var 41) (.var 42), 0, 168), (ntHi c, 9, 32)])
     (born := [9]) (bounds := [alignFact 9 32])
 
 /-- **Column `c`'s tail** (`tAt c`): RSI the line's RBP (frame word `40`) for columns `1` and `2`. -/
 def cT (c : Nat) : Cut2 :=
   base (tAt c) rsB (copyRegs ++ [(.rdx, .var 30)] ++ if c = 1 ∨ c = 2 then [(.rsi, .var 41)] else [])
-    copyWords (al := aliasesB)
+    copyWords (al := aliasesB) (ret := r2At c)
 
-/-- **After column `c`'s second `memcpy`** (`r2At c`). -/
-def cR2 (c : Nat) : Cut2 := base (r2At c) rsB copyRegs copyWords (al := aliasesB)
+/-- **After column `c`'s second `memcpy`** (`r2At c`): for `c < 3`, the next column's first
+`memcpy` returns to `r1At (c + 1)`. -/
+def cR2 (c : Nat) : Cut2 := base (r2At c) rsB copyRegs copyWords (al := aliasesB) (ret := r1At (c + 1))
 
 /-- **A block's end** (directive `38`): R9 the pair, R10 `Cell::UNWRITTEN`. -/
 def c38 : Cut2 :=

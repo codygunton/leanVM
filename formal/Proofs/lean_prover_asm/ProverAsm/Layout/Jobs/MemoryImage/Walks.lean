@@ -19,6 +19,7 @@ namespace ProverAsm.Layout.Jobs.MemoryImage
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.Witness.Closure5Closure2
+open ProverAsm.Statement.Build.X64 (unwrittenCellLabel)
 
 -- One declaration at a time, to bound the memory of this module's kernel checks.
 set_option Elab.async false
@@ -310,6 +311,431 @@ theorem cR2_1_R1 : callOk2 (σOf (cR2 1) (cR1 2) wR2_1.S0) [] [] (cR2 1) (cR1 2)
 
 theorem cR2_2_R1 : callOk2 (σOf (cR2 2) (cR1 3) wR2_2.S0) [] [] (cR2 2) (cR1 3) (pOf (σOf (cR2 2) (cR1 3) wR2_2.S0) (cR2 2) (cR1 3)) wR2_2.S0
     (limOf wR2_2.S0) [] [] = true := by decide +kernel
+
+
+/-! ## The edges as literals
+
+Each edge's substitution (`σOf`), the regions it inherits (`pOf`) and its frame (`covered`), as the
+proofs of the steps use them. The substitutions of the cells' edges are functions of the cell. -/
+
+/-- The page log's mask, `pageLog & 63`. -/
+def plMask : Sym := .bin .and .W32 (.un (.zext .W8) .W32 (.load 4 0 1)) (.lit 63)
+
+/-- Cell `j`'s index from the line's RBX (`39`, `1024·t + 8·L + 7`). -/
+def cellIdx (j : Nat) : Sym := if j = 7 then .var 39 else .bin .add .W64 (.var 39) (.lit (2 ^ 64 - 7 + j))
+
+/-- Cell `j`'s address in the line's page (`29`). -/
+def cellSym (j : Nat) : Sym :=
+  .bin .add .W64 (.var 29) (.bin .shl .W64 (.bin .bzhi .W64 (cellIdx j) plMask) (.lit 5))
+
+/-- `gpow`'s word of the cell's count, the count read from the cell. -/
+def gwSym : Sym := .bin .add .W64 (.load 8 8 8) (.bin .mul .W64 (.load 9 24 4) (.lit 8))
+
+/-- Block `t`'s index of its page, `1024 t >> pageLog`. -/
+def pidxSym : Sym := .bin .shr .W64 (.bin .shl .W64 (.var 28) (.lit 10)) (.un (.zext .W8) .W32 (.load 4 0 1))
+
+def σE50 : List (Nat × Sym) :=
+  [(28, .var 4), (30, .bin .sub .W64 (.ptr 0 168) (.bin .shl .W64 (.var 4) (.lit 13))), (22, .load 1 16 8), (23, .load 1 24 8), (31, .bin .or .W64 (.bin .shl .W64 (.var 4) (.lit 10)) (.lit 7)), (32, .bin .add .W64 (.bin .shl .W64 (.var 4) (.lit 13)) (.lit 64)), (33, .bin .add .W64 (.bin .shl .W64 (.var 4) (.lit 13)) (.lit 63)), (34, .bin .shl .W64 (.var 4) (.lit 13)), (35, .un .neg .W64 (.bin .shl .W64 (.var 4) (.lit 13))), (21, .load 1 8 8), (24, .load 1 0 8)]
+
+def σ50LH : List (Nat × Sym) := [(39, .var 31), (40, .lit 0), (29, .lit 0), (36, .var 34), (37, .var 33), (38, .var 32), (25, .load 5 8 8)]
+
+def σ50_61 : List (Nat × Sym) :=
+  [(41, pidxSym), (42, .bin .shl .W64 (.var 28) (.lit 10)),
+    (26, .bin .add .W64 (.load 7 8 8) (.bin .mul .W64 pidxSym (.lit 8)))]
+
+def σ61LH : List (Nat × Sym) := [(39, .var 31), (40, .lit 0), (29, .load 8 0 8), (36, .var 34), (37, .var 33), (38, .var 32), (25, .load 5 8 8)]
+
+def σLM : List (Nat × Sym) := [(41, .load 9 24 4), (27, gwSym)]
+
+/-- The buffer's word of a cell's column `c`, as the walk loads it: limb `c` of the cell (region `9`),
+or `gpow`'s word of its count (region `10`). -/
+def bufSym (c : Nat) : Sym := [Sym.load 9 0 8, .load 9 8 8, .load 9 16 8, .load 10 0 8].getD c (.lit 0)
+
+/-- From cell `j`'s check to cell `j + 1`, at the address `v`: the buffer's words of cell `j`. -/
+def σMx (v : Sym) (j : Nat) : List (Nat × Sym) :=
+  [(26, v), (50 + j, .load 9 0 8), (58 + j, .load 9 8 8), (66 + j, .load 9 16 8), (74 + j, .load 10 0 8)]
+
+/-- From cell `j`'s check to cell `j + 1`, an unwritten page (`a`) or the page (`b`). -/
+def σMLa (j : Nat) : List (Nat × Sym) := σMx (.label unwrittenCellLabel) j
+
+def σMLb (j : Nat) : List (Nat × Sym) := σMx (cellSym (j + 1)) j
+
+def σM7 : List (Nat × Sym) :=
+  [(44, .load 6 0 8), (45, .bin .sub .W64 (.bin .add .W64 (.bin .add .W64 (.var 40) (.var 35)) (.bin .and .W64 (.bin .add .W64 (.load 6 0 8) (.var 37)) (.lit 18446744073709551552))) (.load 6 0 8)), (46, .bin .add .W64 (.lit 64) (.bin .sub .W64 (.bin .add .W64 (.load 6 0 8) (.var 36)) (.bin .and .W64 (.bin .add .W64 (.load 6 0 8) (.var 37)) (.lit 18446744073709551552)))), (47, .bin .add .W64 (.load 6 0 8) (.var 36)), (48, .un .neg .W64 (.load 6 0 8)), (49, .bin .and .W64 (.bin .add .W64 (.load 6 0 8) (.var 37)) (.lit 18446744073709551552)), (57, .load 9 0 8), (65, .load 9 8 8), (73, .load 9 16 8), (81, .load 10 0 8), (43, .bin .add .W64 (.var 40) (.var 35))]
+
+def σR1N0 : List (Nat × Sym) := [(26, .bin .add .W64 (.var 45) (.var 47)), (42, .bin .add .W64 (.var 49) (.bin .add .W64 (.var 30) (.var 48))), (41, .var 40)]
+
+/-- Column `c ≥ 1`'s first `memcpy` to its non-temporal copy. -/
+def σR1N : List (Nat × Sym) := [(26, .bin .add .W64 (.var 48) (.var 47)), (42, .bin .add .W64 (.var 30) (.bin .sub .W64 (.var 49) (.var 44))), (41, .var 40)]
+
+def σT0 : List (Nat × Sym) :=
+  [(44, .label "memcpy"), (45, .var 43), (46, .bin .and .W32 (.var 46) (.lit 63)), (47, .bin .add .W64 (.bin .sub .W64 (.bin .add .W64 (.bin .add .W64 (.var 49) (.bin .and .W32 (.bin .sub .W32 (.bin .add .W32 (.var 44) (.var 38)) (.var 49)) (.lit 64))) (.var 43)) (.var 44)) (.var 47)), (48, .bin .add .W64 (.bin .add .W64 (.var 49) (.bin .and .W32 (.bin .sub .W32 (.bin .add .W32 (.var 44) (.var 38)) (.var 49)) (.lit 64))) (.bin .add .W64 (.var 40) (.bin .add .W64 (.var 30) (.var 48))))]
+
+/-- Columns `1` and `2`'s tails. -/
+def σT12 : List (Nat × Sym) :=
+  [(45, .label "memcpy"), (46, .bin .and .W32 (.var 46) (.lit 63)), (47, .var 43), (48, .bin .add .W64 (.bin .add .W64 (.var 43) (.bin .sub .W64 (.bin .add .W64 (.var 49) (.bin .and .W32 (.bin .sub .W32 (.bin .add .W32 (.var 44) (.var 38)) (.var 49)) (.lit 64))) (.var 44))) (.var 48))]
+
+def σT3 : List (Nat × Sym) :=
+  [(46, .bin .and .W32 (.var 46) (.lit 63)), (47, .var 38), (48, .bin .add .W64 (.bin .add .W64 (.bin .sub .W64 (.bin .add .W64 (.var 49) (.bin .and .W32 (.bin .sub .W32 (.un .trunc .W32 (.bin .add .W64 (.var 44) (.var 38))) (.var 49)) (.lit 64))) (.var 44)) (.var 43)) (.var 48))]
+
+/-- Column `c + 1`'s first `memcpy`, the column's address at `8 (c + 1)` in region `6`, its `h`
+from the frame word `56`'s ghost (`45` for column `1`, `47` for the others). -/
+def σR2 (c : Nat) : List (Nat × Sym) :=
+  let col : Sym := .load 6 (8 * (c + 1)) 8
+  let al : Sym := .bin .and .W64 (.bin .add .W64 col (.var 37)) (.lit 18446744073709551552)
+  [(44, col), (46, .bin .add .W64 (.lit 64) (.bin .sub .W64 (.bin .add .W64 col (.var 36)) al)),
+    (47, .bin .sub .W64 (.bin .add .W64 al (.var (if c = 0 then 45 else 47))) col),
+    (48, .bin .add .W64 col (.var 36)), (49, al)]
+
+def σR23LH : List (Nat × Sym) := [(39, .bin .add .W64 (.lit 8) (.var 39)), (40, .bin .add .W64 (.lit 18446744073709551552) (.var 45)), (36, .bin .add .W64 (.lit 64) (.var 36)), (37, .bin .add .W64 (.lit 64) (.var 37)), (38, .bin .add .W64 (.lit 64) (.var 47))]
+
+def σ3850 : List (Nat × Sym) := [(28, .bin .add .W64 (.var 28) (.lit 1)), (30, .bin .add .W64 (.lit 18446744073709543424) (.var 30)), (31, .bin .add .W64 (.lit 1024) (.var 31)), (32, .bin .add .W64 (.lit 8192) (.var 32)), (33, .bin .add .W64 (.lit 8192) (.var 33)), (34, .bin .add .W64 (.lit 8192) (.var 34)), (35, .bin .add .W64 (.lit 18446744073709543424) (.var 35))]
+
+/-! ## The leaves by cell and column -/
+
+/-- The null-page test (`testq %r11, %r11`). -/
+def zc29 : SBool := .cmp .eq .W64 (.bin .and .W64 (.var 29) (.var 29)) (.lit 0)
+
+/-- The page index's bound check of cell `j` (`ja`: above `65535`). -/
+def idxBig (j : Nat) : SBool :=
+  (SBool.cmp .ult .W64 (.bin .bzhi .W64 (cellIdx j) plMask) (.lit 65535)).not.and
+    (SBool.cmp .eq .W64 (.bin .bzhi .W64 (cellIdx j) plMask) (.lit 65535)).not
+
+/-- The count's bound check (`jbe`: `gpow`'s length at most the count). -/
+def cntBig : SBool :=
+  (SBool.cmp .ult .W64 (.load 8 16 8) (.load 9 24 4)).or (SBool.cmp .eq .W64 (.load 8 16 8) (.load 9 24 4))
+
+/-- `panic_bounds_check`. -/
+def panicL : Label := "_RNvNtCskADBYZwJmSU_4core9panicking18panic_bounds_check"
+
+/-- The leaves of cell `j`'s load: the panic, cell `j`'s check passed. -/
+def wLp : Nat → SState
+  | 0 => wL0.S0 | 1 => wL1.S0 | 2 => wL2.S0 | 3 => wL3.S0 | 4 => wL4.S0 | 5 => wL5.S0 | 6 => wL6.S0
+  | _ => wL7.S0
+
+def wLo : Nat → SState
+  | 0 => wL0.S1 | 1 => wL1.S1 | 2 => wL2.S1 | 3 => wL3.S1 | 4 => wL4.S1 | 5 => wL5.S1 | 6 => wL6.S1
+  | _ => wL7.S1
+
+theorem wL_leaves {j : Nat} (hj : j < 8) : run code jt cuts (cL j).i (cL j).S =
+    some [⟨[(cntBig, true)], wLp j, .call panicL 539⟩, ⟨[(cntBig, false)], wLo j, .at (mAt j)⟩] := by
+  match j, hj with
+  | 0, _ => exact wL0 | 1, _ => exact wL1 | 2, _ => exact wL2 | 3, _ => exact wL3
+  | 4, _ => exact wL4 | 5, _ => exact wL5 | 6, _ => exact wL6 | 7, _ => exact wL7
+
+/-- The leaves of cell `j < 7`'s check: cell `j + 1` unwritten (`a`), the panic (`p`), in its page (`b`). -/
+def wMa : Nat → SState
+  | 0 => wM0.S0 | 1 => wM1.S0 | 2 => wM2.S0 | 3 => wM3.S0 | 4 => wM4.S0 | 5 => wM5.S0 | _ => wM6.S0
+
+def wMp : Nat → SState
+  | 0 => wM0.S1 | 1 => wM1.S1 | 2 => wM2.S1 | 3 => wM3.S1 | 4 => wM4.S1 | 5 => wM5.S1 | _ => wM6.S1
+
+def wMb : Nat → SState
+  | 0 => wM0.S2 | 1 => wM1.S2 | 2 => wM2.S2 | 3 => wM3.S2 | 4 => wM4.S2 | 5 => wM5.S2 | _ => wM6.S2
+
+theorem wM_leaves {j : Nat} (hj : j < 7) : run code jt cuts (cM j).i (cM j).S =
+    some [⟨[(zc29, true)], wMa j, .at (lAt (j + 1))⟩,
+      ⟨[(idxBig (j + 1), true), (zc29, false)], wMp j, .call panicL 539⟩,
+      ⟨[(idxBig (j + 1), false), (zc29, false)], wMb j, .at (lAt (j + 1))⟩] := by
+  match j, hj with
+  | 0, _ => exact wM0 | 1, _ => exact wM1 | 2, _ => exact wM2 | 3, _ => exact wM3
+  | 4, _ => exact wM4 | 5, _ => exact wM5 | 6, _ => exact wM6
+
+theorem wLH_leaves : run code jt cuts cLH.i cLH.S =
+    some [⟨[(zc29, true)], wLH.S0, .at (lAt 0)⟩,
+      ⟨[(idxBig 0, true), (zc29, false)], wLH.S1, .call panicL 539⟩,
+      ⟨[(idxBig 0, false), (zc29, false)], wLH.S2, .at (lAt 0)⟩] := wLH
+
+/-! ## The edges, by their literals -/
+
+theorem eE50 : edgeOkF 18 σE50 entry c50 4 wEntry.S1 (limOf wEntry.S1) = true ∧
+    (entry.dirty ++ limOf wEntry.S1).all (covered σE50 [] entry c50) = true := by
+  have e1 : σOf entry c50 wEntry.S1 = σE50 := rfl
+  have e2 : pOf σE50 entry c50 = 4 := rfl
+  refine ⟨?_, by decide +kernel⟩
+  have := e_entry_50
+  rwa [e1, e2] at this
+
+theorem e50LH : edgeOkF 18 σ50LH c50 cLH 8 w50.S1 (limOf w50.S1) = true ∧
+    (c50.dirty ++ limOf w50.S1).all (covered σ50LH [] c50 cLH) = true := by
+  have e1 : σOf c50 cLH w50.S1 = σ50LH := rfl
+  have e2 : pOf σ50LH c50 cLH = 8 := rfl
+  refine ⟨?_, by decide +kernel⟩
+  have := e50_LH
+  rwa [e1, e2] at this
+
+/-- The substitution `σOf` gives region `8`'s base by `c61`'s alias, in `c61`'s ghosts; this one
+gives it in `c50`'s. -/
+theorem e50_61' : edgeOkF 18 σ50_61 c50 c61 8 w50.S2 (limOf w50.S2) = true ∧
+    (c50.dirty ++ limOf w50.S2).all (covered σ50_61 [] c50 c61) = true := by
+  decide +kernel
+
+theorem e61LH : edgeOkF 18 σ61LH c61 cLH 8 w61.S1 (limOf w61.S1) = true ∧
+    (c61.dirty ++ limOf w61.S1).all (covered σ61LH [] c61 cLH) = true := by
+  have e1 : σOf c61 cLH w61.S1 = σ61LH := rfl
+  have e2 : pOf σ61LH c61 cLH = 8 := rfl
+  refine ⟨?_, by decide +kernel⟩
+  have := e61_LH
+  rwa [e1, e2] at this
+
+theorem eLHa : edgeOkF 18 [(26, .label unwrittenCellLabel)] cLH (cL 0) 9 wLH.S0 (limOf wLH.S0) = true ∧
+    (cLH.dirty ++ limOf wLH.S0).all (covered [(26, .label unwrittenCellLabel)] [] cLH (cL 0)) = true := by
+  have e1 : σOf cLH (cL 0) wLH.S0 = [(26, .label unwrittenCellLabel)] := rfl
+  have e2 : pOf [(26, .label unwrittenCellLabel)] cLH (cL 0) = 9 := rfl
+  refine ⟨?_, by decide +kernel⟩
+  have := eLH_L0a
+  rwa [e1, e2] at this
+
+theorem eLHb : edgeOkF 18 [(26, cellSym 0)] cLH (cL 0) 9 wLH.S2 (limOf wLH.S2) = true ∧
+    (cLH.dirty ++ limOf wLH.S2).all (covered [(26, cellSym 0)] [] cLH (cL 0)) = true := by
+  have e1 : σOf cLH (cL 0) wLH.S2 = [(26, cellSym 0)] := rfl
+  have e2 : pOf [(26, cellSym 0)] cLH (cL 0) = 9 := rfl
+  refine ⟨?_, by decide +kernel⟩
+  have := eLH_L0b
+  rwa [e1, e2] at this
+
+theorem eLM {j : Nat} (hj : j < 8) : edgeOkF 18 σLM (cL j) (cM j) 10 (wLo j) (limOf (wLo j)) = true ∧
+    ((cL j).dirty ++ limOf (wLo j)).all (covered σLM [] (cL j) (cM j)) = true := by
+  match j, hj with
+  | 0, _ => decide +kernel
+  | 1, _ => decide +kernel
+  | 2, _ => decide +kernel
+  | 3, _ => decide +kernel
+  | 4, _ => decide +kernel
+  | 5, _ => decide +kernel
+  | 6, _ => decide +kernel
+  | 7, _ => decide +kernel
+
+theorem eMLa {j : Nat} (hj : j < 7) :
+    edgeOkF 18 (σMLa j) (cM j) (cL (j + 1)) 9 (wMa j) (limOf (wMa j)) = true ∧
+    ((cM j).dirty ++ limOf (wMa j)).all (covered (σMLa j) [] (cM j) (cL (j + 1))) = true := by
+  match j, hj with
+  | 0, _ => exact ⟨by have := eM0_La; rwa [show σOf (cM 0) (cL 1) wM0.S0 = σMLa 0 from rfl,
+      show pOf (σMLa 0) (cM 0) (cL 1) = 9 from rfl] at this, by decide +kernel⟩
+  | 1, _ => exact ⟨by have := eM1_La; rwa [show σOf (cM 1) (cL 2) wM1.S0 = σMLa 1 from rfl,
+      show pOf (σMLa 1) (cM 1) (cL 2) = 9 from rfl] at this, by decide +kernel⟩
+  | 2, _ => exact ⟨by have := eM2_La; rwa [show σOf (cM 2) (cL 3) wM2.S0 = σMLa 2 from rfl,
+      show pOf (σMLa 2) (cM 2) (cL 3) = 9 from rfl] at this, by decide +kernel⟩
+  | 3, _ => exact ⟨by have := eM3_La; rwa [show σOf (cM 3) (cL 4) wM3.S0 = σMLa 3 from rfl,
+      show pOf (σMLa 3) (cM 3) (cL 4) = 9 from rfl] at this, by decide +kernel⟩
+  | 4, _ => exact ⟨by have := eM4_La; rwa [show σOf (cM 4) (cL 5) wM4.S0 = σMLa 4 from rfl,
+      show pOf (σMLa 4) (cM 4) (cL 5) = 9 from rfl] at this, by decide +kernel⟩
+  | 5, _ => exact ⟨by have := eM5_La; rwa [show σOf (cM 5) (cL 6) wM5.S0 = σMLa 5 from rfl,
+      show pOf (σMLa 5) (cM 5) (cL 6) = 9 from rfl] at this, by decide +kernel⟩
+  | 6, _ => exact ⟨by have := eM6_La; rwa [show σOf (cM 6) (cL 7) wM6.S0 = σMLa 6 from rfl,
+      show pOf (σMLa 6) (cM 6) (cL 7) = 9 from rfl] at this, by decide +kernel⟩
+
+theorem eMLb {j : Nat} (hj : j < 7) :
+    edgeOkF 18 (σMLb j) (cM j) (cL (j + 1)) 9 (wMb j) (limOf (wMb j)) = true ∧
+    ((cM j).dirty ++ limOf (wMb j)).all (covered (σMLb j) [] (cM j) (cL (j + 1))) = true := by
+  match j, hj with
+  | 0, _ => exact ⟨by have := eM0_Lb; rwa [show σOf (cM 0) (cL 1) wM0.S2 = σMLb 0 from rfl,
+      show pOf (σMLb 0) (cM 0) (cL 1) = 9 from rfl] at this, by decide +kernel⟩
+  | 1, _ => exact ⟨by have := eM1_Lb; rwa [show σOf (cM 1) (cL 2) wM1.S2 = σMLb 1 from rfl,
+      show pOf (σMLb 1) (cM 1) (cL 2) = 9 from rfl] at this, by decide +kernel⟩
+  | 2, _ => exact ⟨by have := eM2_Lb; rwa [show σOf (cM 2) (cL 3) wM2.S2 = σMLb 2 from rfl,
+      show pOf (σMLb 2) (cM 2) (cL 3) = 9 from rfl] at this, by decide +kernel⟩
+  | 3, _ => exact ⟨by have := eM3_Lb; rwa [show σOf (cM 3) (cL 4) wM3.S2 = σMLb 3 from rfl,
+      show pOf (σMLb 3) (cM 3) (cL 4) = 9 from rfl] at this, by decide +kernel⟩
+  | 4, _ => exact ⟨by have := eM4_Lb; rwa [show σOf (cM 4) (cL 5) wM4.S2 = σMLb 4 from rfl,
+      show pOf (σMLb 4) (cM 4) (cL 5) = 9 from rfl] at this, by decide +kernel⟩
+  | 5, _ => exact ⟨by have := eM5_Lb; rwa [show σOf (cM 5) (cL 6) wM5.S2 = σMLb 5 from rfl,
+      show pOf (σMLb 5) (cM 5) (cL 6) = 9 from rfl] at this, by decide +kernel⟩
+  | 6, _ => exact ⟨by have := eM6_Lb; rwa [show σOf (cM 6) (cL 7) wM6.S2 = σMLb 6 from rfl,
+      show pOf (σMLb 6) (cM 6) (cL 7) = 9 from rfl] at this, by decide +kernel⟩
+
+theorem eM7 : callOk2 σM7 [] [] (cM 7) (cR1 0) 9 wM7.S0 (limOf wM7.S0) [] [] = true ∧
+    ((cM 7).dirty ++ limOf wM7.S0 ++ []).all (covered σM7 [] (cM 7) (cR1 0)) = true := by
+  refine ⟨?_, by decide +kernel⟩
+  have := cM7_R1
+  rwa [show σOf (cM 7) (cR1 0) wM7.S0 = σM7 from rfl, show pOf σM7 (cM 7) (cR1 0) = 9 from rfl] at this
+
+theorem eR1T0 : edgeOkF 18 [] (cR1 0) (cT 0) 9 wR1_0.S0 (limOf wR1_0.S0) = true ∧
+    ((cR1 0).dirty ++ limOf wR1_0.S0).all (covered [] [] (cR1 0) (cT 0)) = true := by
+  refine ⟨?_, by decide +kernel⟩
+  have := eR1_0_T
+  rwa [show σOf (cR1 0) (cT 0) wR1_0.S0 = [] from rfl,
+    show pOf [] (cR1 0) (cT 0) = 9 from rfl] at this
+
+theorem eR1N0 : edgeOkF 18 σR1N0 (cR1 0) (cN 0) 9 wR1_0.S1 (limOf wR1_0.S1) = true ∧
+    ((cR1 0).dirty ++ limOf wR1_0.S1).all (covered σR1N0 [] (cR1 0) (cN 0)) = true := by
+  refine ⟨?_, by decide +kernel⟩
+  have := eR1_0_N
+  rwa [show σOf (cR1 0) (cN 0) wR1_0.S1 = σR1N0 from rfl,
+    show pOf σR1N0 (cR1 0) (cN 0) = 9 from rfl] at this
+
+theorem eNT0 : edgeOkF 18 [] (cN 0) (cT 0) 9 wN0.S0 (limOf wN0.S0) = true ∧
+    (cN 0).dirty.all (covered [] [] (cN 0) (cT 0)) = true := by
+  refine ⟨?_, by decide +kernel⟩
+  have := eN0_T
+  rwa [show σOf (cN 0) (cT 0) wN0.S0 = [] from rfl,
+    show pOf [] (cN 0) (cT 0) = 9 from rfl] at this
+
+theorem eT0 : callOk2 σT0 [] [] (cT 0) (cR2 0) 9 wT0.S0 (limOf wT0.S0) [] [] = true ∧
+    ((cT 0).dirty ++ limOf wT0.S0 ++ []).all (covered σT0 [] (cT 0) (cR2 0)) = true := by
+  refine ⟨?_, by decide +kernel⟩
+  have := cT0_R2
+  rwa [show σOf (cT 0) (cR2 0) wT0.S0 = σT0 from rfl,
+    show pOf σT0 (cT 0) (cR2 0) = 9 from rfl] at this
+
+theorem eR1T1 : edgeOkF 18 [(41, .var 40)] (cR1 1) (cT 1) 9 wR1_1.S0 (limOf wR1_1.S0) = true ∧
+    ((cR1 1).dirty ++ limOf wR1_1.S0).all (covered [(41, .var 40)] [] (cR1 1) (cT 1)) = true := by
+  refine ⟨?_, by decide +kernel⟩
+  have := eR1_1_T
+  rwa [show σOf (cR1 1) (cT 1) wR1_1.S0 = [(41, .var 40)] from rfl,
+    show pOf [(41, .var 40)] (cR1 1) (cT 1) = 9 from rfl] at this
+
+theorem eR1N1 : edgeOkF 18 σR1N (cR1 1) (cN 1) 9 wR1_1.S1 (limOf wR1_1.S1) = true ∧
+    ((cR1 1).dirty ++ limOf wR1_1.S1).all (covered σR1N [] (cR1 1) (cN 1)) = true := by
+  refine ⟨?_, by decide +kernel⟩
+  have := eR1_1_N
+  rwa [show σOf (cR1 1) (cN 1) wR1_1.S1 = σR1N from rfl,
+    show pOf σR1N (cR1 1) (cN 1) = 9 from rfl] at this
+
+theorem eNT1 : edgeOkF 18 [] (cN 1) (cT 1) 9 wN1.S0 (limOf wN1.S0) = true ∧
+    (cN 1).dirty.all (covered [] [] (cN 1) (cT 1)) = true := by
+  refine ⟨?_, by decide +kernel⟩
+  have := eN1_T
+  rwa [show σOf (cN 1) (cT 1) wN1.S0 = [] from rfl,
+    show pOf [] (cN 1) (cT 1) = 9 from rfl] at this
+
+theorem eT1 : callOk2 σT12 [] [] (cT 1) (cR2 1) 9 wT1.S0 (limOf wT1.S0) [] [] = true ∧
+    ((cT 1).dirty ++ limOf wT1.S0 ++ []).all (covered σT12 [] (cT 1) (cR2 1)) = true := by
+  refine ⟨?_, by decide +kernel⟩
+  have := cT1_R2
+  rwa [show σOf (cT 1) (cR2 1) wT1.S0 = σT12 from rfl,
+    show pOf σT12 (cT 1) (cR2 1) = 9 from rfl] at this
+
+theorem eR1T2 : edgeOkF 18 [(41, .var 40)] (cR1 2) (cT 2) 9 wR1_2.S0 (limOf wR1_2.S0) = true ∧
+    ((cR1 2).dirty ++ limOf wR1_2.S0).all (covered [(41, .var 40)] [] (cR1 2) (cT 2)) = true := by
+  refine ⟨?_, by decide +kernel⟩
+  have := eR1_2_T
+  rwa [show σOf (cR1 2) (cT 2) wR1_2.S0 = [(41, .var 40)] from rfl,
+    show pOf [(41, .var 40)] (cR1 2) (cT 2) = 9 from rfl] at this
+
+theorem eR1N2 : edgeOkF 18 σR1N (cR1 2) (cN 2) 9 wR1_2.S1 (limOf wR1_2.S1) = true ∧
+    ((cR1 2).dirty ++ limOf wR1_2.S1).all (covered σR1N [] (cR1 2) (cN 2)) = true := by
+  refine ⟨?_, by decide +kernel⟩
+  have := eR1_2_N
+  rwa [show σOf (cR1 2) (cN 2) wR1_2.S1 = σR1N from rfl,
+    show pOf σR1N (cR1 2) (cN 2) = 9 from rfl] at this
+
+theorem eNT2 : edgeOkF 18 [] (cN 2) (cT 2) 9 wN2.S0 (limOf wN2.S0) = true ∧
+    (cN 2).dirty.all (covered [] [] (cN 2) (cT 2)) = true := by
+  refine ⟨?_, by decide +kernel⟩
+  have := eN2_T
+  rwa [show σOf (cN 2) (cT 2) wN2.S0 = [] from rfl,
+    show pOf [] (cN 2) (cT 2) = 9 from rfl] at this
+
+theorem eT2 : callOk2 σT12 [] [] (cT 2) (cR2 2) 9 wT2.S0 (limOf wT2.S0) [] [] = true ∧
+    ((cT 2).dirty ++ limOf wT2.S0 ++ []).all (covered σT12 [] (cT 2) (cR2 2)) = true := by
+  refine ⟨?_, by decide +kernel⟩
+  have := cT2_R2
+  rwa [show σOf (cT 2) (cR2 2) wT2.S0 = σT12 from rfl,
+    show pOf σT12 (cT 2) (cR2 2) = 9 from rfl] at this
+
+theorem eR1T3 : edgeOkF 18 [(45, .var 40)] (cR1 3) (cT 3) 9 wR1_3.S0 (limOf wR1_3.S0) = true ∧
+    ((cR1 3).dirty ++ limOf wR1_3.S0).all (covered [(45, .var 40)] [] (cR1 3) (cT 3)) = true := by
+  refine ⟨?_, by decide +kernel⟩
+  have := eR1_3_T
+  rwa [show σOf (cR1 3) (cT 3) wR1_3.S0 = [(45, .var 40)] from rfl,
+    show pOf [(45, .var 40)] (cR1 3) (cT 3) = 9 from rfl] at this
+
+theorem eR1N3 : edgeOkF 18 σR1N (cR1 3) (cN 3) 9 wR1_3.S1 (limOf wR1_3.S1) = true ∧
+    ((cR1 3).dirty ++ limOf wR1_3.S1).all (covered σR1N [] (cR1 3) (cN 3)) = true := by
+  refine ⟨?_, by decide +kernel⟩
+  have := eR1_3_N
+  rwa [show σOf (cR1 3) (cN 3) wR1_3.S1 = σR1N from rfl,
+    show pOf σR1N (cR1 3) (cN 3) = 9 from rfl] at this
+
+theorem eNT3 : edgeOkF 18 [(45, .var 41)] (cN 3) (cT 3) 9 wN3.S0 (limOf wN3.S0) = true ∧
+    (cN 3).dirty.all (covered [(45, .var 41)] [] (cN 3) (cT 3)) = true := by
+  refine ⟨?_, by decide +kernel⟩
+  have := eN3_T
+  rwa [show σOf (cN 3) (cT 3) wN3.S0 = [(45, .var 41)] from rfl,
+    show pOf [(45, .var 41)] (cN 3) (cT 3) = 9 from rfl] at this
+
+theorem eT3 : callOk2 σT3 [] [] (cT 3) (cR2 3) 9 wT3.S0 (limOf wT3.S0) [] [] = true ∧
+    ((cT 3).dirty ++ limOf wT3.S0 ++ []).all (covered σT3 [] (cT 3) (cR2 3)) = true := by
+  refine ⟨?_, by decide +kernel⟩
+  have := cT3_R2
+  rwa [show σOf (cT 3) (cR2 3) wT3.S0 = σT3 from rfl,
+    show pOf σT3 (cT 3) (cR2 3) = 9 from rfl] at this
+
+theorem eR2_0 : callOk2 (σR2 0) [] [] (cR2 0) (cR1 1) 9 wR2_0.S0 (limOf wR2_0.S0) [] [] = true ∧
+    ((cR2 0).dirty ++ limOf wR2_0.S0 ++ []).all (covered (σR2 0) [] (cR2 0) (cR1 1)) = true := by
+  refine ⟨?_, by decide +kernel⟩
+  have := cR2_0_R1
+  rwa [show σOf (cR2 0) (cR1 1) wR2_0.S0 = σR2 0 from rfl,
+    show pOf (σR2 0) (cR2 0) (cR1 1) = 9 from rfl] at this
+
+theorem eR2_1 : callOk2 (σR2 1) [] [] (cR2 1) (cR1 2) 9 wR2_1.S0 (limOf wR2_1.S0) [] [] = true ∧
+    ((cR2 1).dirty ++ limOf wR2_1.S0 ++ []).all (covered (σR2 1) [] (cR2 1) (cR1 2)) = true := by
+  refine ⟨?_, by decide +kernel⟩
+  have := cR2_1_R1
+  rwa [show σOf (cR2 1) (cR1 2) wR2_1.S0 = σR2 1 from rfl,
+    show pOf (σR2 1) (cR2 1) (cR1 2) = 9 from rfl] at this
+
+theorem eR2_2 : callOk2 (σR2 2) [] [] (cR2 2) (cR1 3) 9 wR2_2.S0 (limOf wR2_2.S0) [] [] = true ∧
+    ((cR2 2).dirty ++ limOf wR2_2.S0 ++ []).all (covered (σR2 2) [] (cR2 2) (cR1 3)) = true := by
+  refine ⟨?_, by decide +kernel⟩
+  have := cR2_2_R1
+  rwa [show σOf (cR2 2) (cR1 3) wR2_2.S0 = σR2 2 from rfl,
+    show pOf (σR2 2) (cR2 2) (cR1 3) = 9 from rfl] at this
+
+theorem eR23LH : edgeOkF 18 σR23LH (cR2 3) cLH 9 wR2_3.S0 (limOf wR2_3.S0) = true ∧
+    ((cR2 3).dirty ++ limOf wR2_3.S0).all (covered σR23LH [] (cR2 3) cLH) = true := by
+  refine ⟨?_, by decide +kernel⟩
+  have := eR2_3_LH
+  rwa [show σOf (cR2 3) cLH wR2_3.S0 = σR23LH from rfl, show pOf σR23LH (cR2 3) cLH = 9 from rfl] at this
+
+theorem eR2338 : edgeOkF 18 [] (cR2 3) c38 9 wR2_3.S0 (limOf wR2_3.S0) = true ∧
+    ((cR2 3).dirty ++ limOf wR2_3.S0).all (covered [] [] (cR2 3) c38) = true := by
+  refine ⟨?_, by decide +kernel⟩
+  have := eR2_3_38
+  rwa [show σOf (cR2 3) c38 wR2_3.S0 = [] from rfl, show pOf [] (cR2 3) c38 = 9 from rfl] at this
+
+theorem e38519 : edgeOkF 18 [] c38 c519 4 w38.S0 (limOf w38.S0) = true ∧
+    (c38.dirty ++ limOf w38.S0).all (covered [] [] c38 c519) = true := by
+  refine ⟨?_, by decide +kernel⟩
+  have := e38_519
+  rwa [show σOf c38 c519 w38.S0 = [] from rfl, show pOf [] c38 c519 = 4 from rfl] at this
+
+theorem e3850 : edgeOkF 18 σ3850 c38 c50 8 w38.S0 (limOf w38.S0) = true ∧
+    (c38.dirty ++ limOf w38.S0).all (covered σ3850 [] c38 c50) = true := by
+  refine ⟨?_, by decide +kernel⟩
+  have := e38_50
+  rwa [show σOf c38 c50 w38.S0 = σ3850 from rfl, show pOf σ3850 c38 c50 = 8 from rfl] at this
+
+/-! ## Facts of the leaves -/
+
+theorem wLo_rax {j : Nat} (hj : j < 8) : (wLo j).reg .rax = some (.reg .rax) := by
+  match j, hj with
+  | 0, _ | 1, _ | 2, _ | 3, _ | 4, _ | 5, _ | 6, _ | 7, _ => rfl
+
+theorem wLo_lim {j : Nat} (hj : j < 8) :
+    (limOf (wLo j)).all (fun q ↦ q.1 == 0 && decide (q.2.2 ≤ 480)) = true := by
+  match j, hj with
+  | 0, _ | 1, _ | 2, _ | 3, _ | 4, _ | 5, _ | 6, _ | 7, _ => decide +kernel
+
+theorem wM_facts {j : Nat} (hj : j < 7) :
+    (wMa j).reg .rax = some (.reg .rax) ∧ (wMb j).reg .rax = some (.reg .rax) ∧
+    (limOf (wMa j)).all (fun q ↦ q.1 == 0 && decide (q.2.2 ≤ 480)) = true ∧
+    (limOf (wMb j)).all (fun q ↦ q.1 == 0 && decide (q.2.2 ≤ 480)) = true := by
+  match j, hj with
+  | 0, _ | 1, _ | 2, _ | 3, _ | 4, _ | 5, _ | 6, _ => exact ⟨rfl, rfl, by decide +kernel, by decide +kernel⟩
+
+theorem wLH_rax : wLH.S0.reg .rax = some (.load 5 8 8) ∧ wLH.S2.reg .rax = some (.load 5 8 8) := ⟨rfl, rfl⟩
+
+/-! ## Facts of the leaves
+
+The registers the steps' proofs read, the non-temporal copies' words. -/
+
+theorem w519_ret : run code jt cuts c519.i c519.S = some [⟨[], w519.S0, .ret (.var 16)⟩] := w519
+
+theorem w519_exit : exitOk 480 c519.toCut w519.S0 (.var 16) (limOf w519.S0) = true ∧
+    (limOf w519.S0).all (fun q ↦ q.1 == 0 && decide (q.2.2 ≤ 480)) = true := by
+  decide +kernel
 
 end
 
