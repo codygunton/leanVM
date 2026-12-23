@@ -375,6 +375,7 @@ theorem Held.agree (H : Held c s d) (hk : Kept d d')
       fun b hb ↦ (H.rows.live b hb).1
     rowsSeg := H.rowsSeg
     emptyOff := H.emptyOff
+    blocksRo := H.blocksRo
     rowsTable := H.rowsTable
     lanes := c.LK.lanes_frame _ _ _ _ _ H.lanes fun p hp ↦ hp.elim
       (fun h ↦ hag p (H.la_off h)) fun h ↦ hbl p (inRegions_mono (fun _ ↦ LS.lb_blocks) h)
