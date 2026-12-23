@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Bus.X64.Sort.QsU.Small.Walks
+public import ProverAsm.Bus.X64.Sort.QsU.Small.MgWalks
 public import ProverAsm.Bus.X64.Sort.QsU.Facts
 
 /-!
