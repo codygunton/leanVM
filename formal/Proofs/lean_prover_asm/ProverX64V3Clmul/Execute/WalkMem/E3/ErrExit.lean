@@ -33,6 +33,7 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.Tra
 open ProverX64V3Clmul.Execute.ExecuteMem ProverX64V3Clmul.Execute.WalkMem
 open ProverX64V3Clmul.Execute.SegWalk (NewErrAt errBytes)
 open ProverX64V3Clmul.Execute.SegRun (ErrAt walkResBytes)
+open ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Modes (byteOf_eq_of_getLsbD)
 
 set_option Elab.async false
 
@@ -68,23 +69,6 @@ theorem w8113_leaf : (∀ i < 8, findWrite 1 (0 + i) w8113.S0.mem = some (.reg .
   decide +kernel
 
 /-! ## The staged bytes -/
-
-/-- Two bytes of values are equal when their bits are. -/
-theorem byteOf_eq_of_getLsbD {x y : BitVec 64} {t u : Nat}
-    (h : ∀ j < 8, x.getLsbD (8 * t + j) = y.getLsbD (8 * u + j)) : Sym.byteOf x t = Sym.byteOf y u := by
-  unfold Sym.byteOf
-  apply UInt8.toNat.inj
-  simp only [UInt8.toNat_ofNat']
-  apply Nat.eq_of_testBit_eq
-  intro j
-  rw [Nat.testBit_mod_two_pow, Nat.testBit_mod_two_pow,
-    Nat.testBit_div_two_pow, Nat.testBit_div_two_pow]
-  by_cases hj : j < 8
-  · simp only [hj, decide_true, Bool.true_and]
-    have := h j hj
-    rw [← BitVec.testBit_toNat, ← BitVec.testBit_toNat] at this
-    rwa [Nat.add_comm j, Nat.add_comm j]
-  · simp [hj]
 
 section
 variable [Kraken.Labels] {env : Env}

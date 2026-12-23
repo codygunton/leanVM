@@ -13,7 +13,7 @@ with overlapping moves, and two of the written values are not plain loads: the b
 
 - `byteSrc`: the frame byte (region `0`'s offset) that a written value's byte holds, through
   loads, `trunc` (each byte within its width), `zext` at byte `0`, `bytes j 1` and the merge
-  `b + (y << 8)` of a byte `b`.
+  `b + (y << 8)` of a byte `b`, and the 32-bit `a | (y << k)` of `a` zero-extended from `k` bits.
 - `copiesAt'`: `copiesAt` with `byteSrc` for each written byte (also `WalkMem.exitLeafOk`'s copy
   through a second frame buffer, `AllocDyn`'s slot `752`, whose result word `8` is a 32-bit store
   of a 64-bit load).
@@ -56,6 +56,16 @@ def srcShl (rec : Sym → Nat → Option Nat) (b y : Sym) : Sym → Nat → Opti
   | .lit n, t => if n = 8 then srcMerge rec b y t else none
   | _, _ => none
 
+/-- `a | (y << k)` at 32 bits, `a` zero-extended from `k` bits (`k` the literal `8` or `16`): its
+bytes below `k` are `a`'s operand's, those above `y`'s (`EDX | ESI << 16`, then `CL | EDX << 8`, as
+an error's bytes `8` to `11` are staged). -/
+def srcOr (rec : Sym → Nat → Option Nat) : Sym → Sym → Nat → Option Nat
+  | .un (.zext .W8) .W32 x, .bin .shl .W32 y (.lit 8), t =>
+    if t = 0 then rec x 0 else if t < 4 then rec y (t - 1) else none
+  | .un (.zext .W16) .W32 x, .bin .shl .W32 y (.lit 16), t =>
+    if t < 2 then rec x t else if t < 4 then rec y (t - 2) else none
+  | _, _, _ => none
+
 /-- `b + z` at 64 bits, `z` a shift left at 64 bits. -/
 def srcAdd (rec : Sym → Nat → Option Nat) (b : Sym) : Sym → Nat → Option Nat
   | .bin op w y k, t => if op = .shl ∧ w = .W64 then srcShl rec b y k t else none
@@ -65,7 +75,9 @@ def srcAdd (rec : Sym → Nat → Option Nat) (b : Sym) : Sym → Nat → Option
 def byteStep (rec : Sym → Nat → Option Nat) : Sym → Nat → Option Nat
   | .load r o n, t => if r = 0 then srcLoad o n t else none
   | .un op w x, t => srcUn rec op w x t
-  | .bin op w b z, t => if op = .add ∧ w = .W64 then srcAdd rec b z t else none
+  | .bin op w b z, t =>
+    if op = .add ∧ w = .W64 then srcAdd rec b z t
+    else if op = .or ∧ w = .W32 then srcOr rec b z t else none
   | _, _ => none
 
 /-- **The frame byte a written value's byte `t` holds**, region `0`'s offset, within `fuel`
@@ -82,6 +94,24 @@ def copiesAt' (mem : List Write) (r d n o : Nat) : Bool :=
     | none => false
 
 /-! ## Soundness -/
+
+/-- Two bytes of values are equal when their bits are. -/
+theorem byteOf_eq_of_getLsbD {x y : BitVec 64} {t u : Nat}
+    (h : ∀ j < 8, x.getLsbD (8 * t + j) = y.getLsbD (8 * u + j)) : Sym.byteOf x t = Sym.byteOf y u := by
+  unfold Sym.byteOf
+  apply UInt8.toNat.inj
+  simp only [UInt8.toNat_ofNat']
+  apply Nat.eq_of_testBit_eq
+  intro j
+  rw [Nat.testBit_mod_two_pow, Nat.testBit_mod_two_pow,
+    Nat.testBit_div_two_pow, Nat.testBit_div_two_pow]
+  by_cases hj : j < 8
+  · simp only [hj, decide_true, Bool.true_and]
+    have := h j hj
+    rw [← BitVec.testBit_toNat, ← BitVec.testBit_toNat] at this
+    rwa [Nat.add_comm j, Nat.add_comm j]
+  · simp [hj]
+
 
 /-- A byte of a value from its `toNat`. -/
 theorem byteOf_eq {x y : BitVec 64} {t u : Nat}
@@ -270,6 +300,51 @@ theorem src_add {rec : Sym → Nat → Option Nat} (hrec : RecOk env rec) {b z :
   | .loadx _ _ _ _, h | .retAddr, h | .vreg _ _, h | .un _ _ _, h | .tern _ _ _ _ _, h
   | .ite _ _ _, h => simp [srcAdd] at h
 
+theorem src_or {rec : Sym → Nat → Option Nat} (hrec : RecOk env rec) {a z : Sym} {t q : Nat}
+    (h : srcOr rec a z t = some q) : Src env (.bin .or .W32 a z) t q := by
+  unfold Src
+  unfold srcOr at h
+  split at h
+  · -- `zext8 x | (y << 8)`.
+    rename_i x y
+    split at h
+    · rename_i ht
+      subst ht
+      rw [← hrec x 0 q h]
+      apply byteOf_eq_of_getLsbD
+      intro j hj
+      simp only [Sym.eval, BinOp.apply, UnOp.apply, low, ext, Width.bits, shiftCount, shiftMask]
+      interval_cases j <;> simp
+    · split at h
+      · rename_i ht0 ht
+        rw [← hrec y (t - 1) q h]
+        apply byteOf_eq_of_getLsbD
+        intro j hj
+        simp only [Sym.eval, BinOp.apply, UnOp.apply, low, ext, Width.bits, shiftCount, shiftMask]
+        obtain rfl | rfl | rfl : t = 1 ∨ t = 2 ∨ t = 3 := by omega
+        all_goals interval_cases j <;> simp
+      · cases h
+  · -- `zext16 x | (y << 16)`.
+    rename_i x y
+    split at h
+    · rename_i ht
+      rw [← hrec x t q h]
+      apply byteOf_eq_of_getLsbD
+      intro j hj
+      simp only [Sym.eval, BinOp.apply, UnOp.apply, low, ext, Width.bits, shiftCount, shiftMask]
+      obtain rfl | rfl : t = 0 ∨ t = 1 := by omega
+      all_goals interval_cases j <;> simp
+    · split at h
+      · rename_i ht0 ht
+        rw [← hrec y (t - 2) q h]
+        apply byteOf_eq_of_getLsbD
+        intro j hj
+        simp only [Sym.eval, BinOp.apply, UnOp.apply, low, ext, Width.bits, shiftCount, shiftMask]
+        obtain rfl | rfl : t = 2 ∨ t = 3 := by omega
+        all_goals interval_cases j <;> simp
+      · cases h
+  · cases h
+
 /-- **One step is sound** when `rec` is. -/
 theorem byteStep_spec {rec : Sym → Nat → Option Nat} (hrec : RecOk env rec) :
     RecOk env (byteStep rec) := by
@@ -289,7 +364,11 @@ theorem byteStep_spec {rec : Sym → Nat → Option Nat} (hrec : RecOk env rec) 
     · rename_i hc
       obtain ⟨rfl, rfl⟩ := hc
       exact src_add hrec h
-    · cases h
+    · split at h
+      · rename_i hc
+        obtain ⟨rfl, rfl⟩ := hc
+        exact src_or hrec h
+      · cases h
   | .lit _, h | .reg _, h | .var _, h | .ptr _ _, h | .label _, h | .loadx _ _ _ _, h
   | .retAddr, h | .vreg _ _, h | .tern _ _ _ _ _, h | .ite _ _ _, h => simp [byteStep] at h
 
