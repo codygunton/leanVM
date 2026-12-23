@@ -7,8 +7,8 @@ public import ProverX64V3Clmul.Shim.ProgramNew.Enc.Regions
 
 At a call from the loop (the callee entered `fsz` below the entry's RSP, `Sc + fsz ≤ S`), with
 the runtime along the function (`RtIn`'s parts) and the bytes the function only reads as at the
-entry (`hkeep`): `g_pow`'s precondition (`gpowPre_of`) and `TABLES`' initializer's
-(`ginitPre_of`).
+entry (`hkeep`): the parts of the precondition of `g_pow`'s and `TABLES`' initializer's calls
+(`stackOffLive_call`, `tablesOk_call`, `constsOk_call`).
 -/
 
 namespace ProverX64V3Clmul.Shim.ProgramNew.Enc

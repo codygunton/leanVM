@@ -222,7 +222,7 @@ def FrOnly (lim : List (Nat × Nat × Nat)) : Bool :=
 section
 variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {cbs : List UInt8} {prog : List Op}
   {hints : List (Nat × List RHint)} {cbl : List HeapBlock} {m0 : MachineData}
-  {k : Nat} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+  {k : Nat} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g g0 : Nat → BitVec 64}
   {st st' : MachineState}
 
 /-- **A byte of a range of `lim` in the frame** is a frame byte. -/
@@ -241,17 +241,18 @@ theorem inLim_frame (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) (hS : 
   rw [base17 hA, toNat_sub_ofNat (by omega)] at h1 h2
   exact ⟨by omega, by omega⟩
 
-/-- **`Core` across a leaf that writes the frame only**, its ghosts `30` to `55` kept. -/
+/-- **`Core` across a leaf that writes the frame only**, its ghosts `30` to `55` those of `g`
+(the cut's, or others `Core` holds with). -/
 theorem core_leaf {r : Run} (hpre : ProgramNewPre rt S r.σ0 r.cbs r.prog r.hints r.cbl r.m0)
-    (hS : fsz ≤ S) (hA : At2 k r.m0 fsz (Out r.σ0 S r.m0) (Hp r.σ0 r.m0) c P g st)
-    (hc0 : c.rs[0]? = some (17, fsz + 8)) {Sy : SState} (hm : Match (c.envAt k g st.data) Sy st'.data)
+    (hS : fsz ≤ S) (hA : At2 k r.m0 fsz (Out r.σ0 S r.m0) (Hp r.σ0 r.m0) c P g0 st)
+    (hc0 : c.rs[0]? = some (17, fsz + 8)) {Sy : SState} (hm : Match (c.envAt k g0 st.data) Sy st'.data)
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true) (hl : FrOnly lim = true)
     {pc j : Nat} (hcore : Core rt r pc j g st.data) {g' : Nat → BitVec 64}
     (hg : ∀ i, 30 ≤ i → i < 56 → g' i = g i) : Core rt r pc j g' st'.data := by
   obtain ⟨hpc, ht, h32, h34, h35, ⟨hn0, hn1, hal, h30, h33, h36, hmul, h48⟩, hrt, hws⟩ := hcore
-  have hs : SameOutside st.data.dmem st'.data.dmem (InLim (c.envAt k g st.data) lim) :=
+  have hs : SameOutside st.data.dmem st'.data.dmem (InLim (c.envAt k g0 st.data) lim) :=
     hm.sameOutside_within hA.wf hw
-  have hR : ∀ a, InLim (c.envAt k g st.data) lim a → FrameB r.m0 a := fun a ha =>
+  have hR : ∀ a, InLim (c.envAt k g0 st.data) lim a → FrameB r.m0 a := fun a ha =>
     inLim_frame hpre hS hA hc0 hl ha
   have hrt' := RtIn.frame2 hpre hS hrt hs
     (hm.kept_ro hA.wf) hm.df fun a ha => .inl (hR a ha)

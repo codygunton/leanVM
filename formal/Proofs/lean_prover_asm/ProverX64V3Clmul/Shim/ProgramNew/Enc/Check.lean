@@ -3,7 +3,6 @@ module
 public import ProverX64V3Clmul.Shim.ProgramNew.Enc.Cuts
 public import ProverX64V3Clmul.Shim.ProgramNew.Enc.Flags
 public import ProverX64V3Clmul.Shim.ProgramNew.Kit
-public import ProverAsm.Contract.Layout.GPowInit
 
 /-!
 # The checks of the encode loop's walks' leaves
@@ -128,9 +127,13 @@ def armLeafOk (j : Nat) (lf : Leaf) : Bool :=
     (j != 5 || flagsWord lf.conds ((lf.S.reg .r15).getD (.lit 0))) ||
   (j == 5 && lf.stop == .at label_87Offset && flagsRefuted lf.conds)
 
+/-- `OnceLock<[Vec<K>; 2]>::initialize` for `g_pow`'s `TABLES`. -/
+def gInitLabel : Label :=
+  "_RINvMNtNtCs8ZKwes1zzDd_3std4sync9once_lockINtB3_8OnceLockAINtNtCsgFX3jaOk65H_5alloc3vec3VecNtNtCs2L9M1WNSt1a_8verifier5field1KEj2_E10initializeNCINvB2_11get_or_initNCNvNtCsd8h9mZOP97a_3isa7program5g_pow0E0zEB2I_"
+
 /-- **The initializer's call**: `OnceLock::initialize`, back at `rin j`. -/
 def iniLeafOk (j : Nat) (lf : Leaf) : Bool :=
-  lf.stop == .call ProverAsm.Contract.Layout.GPowInit.gPowInitializeLabel (iniAt.getD j 0 + 2) &&
+  lf.stop == .call gInitLabel (iniAt.getD j 0 + 2) &&
     callEdgeOk [] [] (ini j) (rin j) lf.S
 
 /-- **Back from the initializer**: to `tab j b`. -/

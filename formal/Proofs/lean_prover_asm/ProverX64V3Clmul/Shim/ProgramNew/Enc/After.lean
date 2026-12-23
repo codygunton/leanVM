@@ -6,8 +6,8 @@ public import ProverX64V3Clmul.Shim.ProgramNew.Enc.CallPre
 # The runtime after a call of the encode loop
 
 `rtIn_after`: `RtIn` across a call that keeps the live blocks, whose new live blocks are `TABLES`'
-buffers handed out during the call, and which keeps `TABLES`' buffers; `g_pow`'s return
-(`rtIn_gpow`) and `TABLES`' initializer's (`rtIn_ginit`) are such calls. `words_after`: the stacked
+buffers handed out during the call, and which keeps `TABLES`' buffers (`TabPost`'s calls, `g_pow`
+and `TABLES`' initializer). `words_after`: the stacked
 words across a call whose memory changes only in the runtime's memory, the scratch stack, `TABLES`
 and what was not data memory.
 -/

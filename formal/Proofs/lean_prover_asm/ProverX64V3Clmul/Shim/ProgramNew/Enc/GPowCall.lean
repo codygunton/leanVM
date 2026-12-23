@@ -7,10 +7,10 @@ public import ProverX64V3Clmul.Shim.ProgramNew.Enc.Edge
 # The calls of the encode loop
 
 The loop calls `g_pow` and `TABLES`' initializer, which may build `TABLES` and change memory only
-there (`TabPost`: `gpowPost_tab`, `ginitPost_tab`). `tab_call`: at such a call leaf from an inner
-cut `A` of the arm of instruction `pc` (`Core`), the machine reaches the cut `B` after the call
-with `Core`, `TABLES` built and the callee's result, or a stop entry (the contracts are
-`SpecOrStop`).
+there (`TabPost`: `gpowPost_tab`; the initializer's call `GInitCall`, from its precondition with
+`TABLES` not built). `tab_call`: at such a call leaf from an inner cut `A` of the arm of
+instruction `pc` (`Core`), the machine reaches the cut `B` after the call with `Core`, `TABLES`
+built and the callee's result, or a stop entry (the contracts are `SpecOrStop`).
 -/
 
 namespace ProverX64V3Clmul.Shim.ProgramNew.Enc
@@ -23,7 +23,6 @@ open ProverAsm.Statement.Build.X64 ProverAsm.Model.End ProverAsm.Model.End.Repr
 open ProverAsm.Model.Shim (gPowWord)
 open ProverAsm.Model.Execute (Op RHint)
 open ProverX64V3Clmul.Shim.ProgramNew
-open ProverAsm.Contract.Layout.GPowInit (GPowInitPost)
 
 set_option Elab.async false
 
@@ -94,30 +93,48 @@ theorem gpowPost_tab {rt : Runtime} {Sc : Nat} {σ : RtState} {e : Nat} {d1 d2 :
   · cases h
   · exact h
 
-/-- **`TABLES`' initializer's return** from a call with `TABLES` not built. -/
-theorem ginitPost_tab {rt : Runtime} {Sc : Nat} {σ : RtState} {d1 d2 : MachineData}
-    (h : GPowInitPost rt Sc σ d1 d2)
-    (hn : wordOf d1.dmem (addrOf gPowTablesLabel + 48#64) 4 ≠ 0) : TabPost rt Sc σ d1 d2 := by
-  obtain ⟨σ', hdf, hpost, hkl, ⟨hnew, hnot⟩, htab, hbw⟩ := h
-  have hnil : gPowBlocks d1.dmem = [] := by
-    unfold gPowBlocks
-    dsimp only
-    rw [ite_eq_right_iff.mpr fun h => absurd h hn]
-  refine ⟨σ', hdf, hpost, fun p hp => ?_, hkl, fun b hb hb0 => ⟨(hnew b hb hb0).1, fun i hi => ?_⟩,
-    htab, hbw, fun b (h : b ∈ gPowBlocks d1.dmem) => absurd (hnil ▸ h) List.not_mem_nil,
-    fun b h => .inr (hnot hn b h)⟩
-  · rcases hpost.2.2.2.2.1 p hp with h | h | h
-    · exact .inl h
-    · exact .inr h
-    · have hnw : NoWrap (addrOf gPowTablesLabel) 56 := htab.2.2.1
-      unfold NoWrap at hnw
-      have h' := (inRange_iff hnw).mp h
-      obtain ⟨i, hi, rfl⟩ := addr_of_range h'.1 h'.2
-      exact absurd hp (htab.1 i hi)
-  · rcases ((hnew b hb hb0).2.1.2.2 i hi).1 with h | h | h
-    · exact .inl h
-    · exact .inr h
-    · exact h.elim
+/-- The precondition of a call of the loop that may build `TABLES`, the runtime at `σ`, with `Sc`
+bytes of stack: the runtime's, the direction flag clear, RSP `8` modulo `16`, the stack off the
+live blocks; `TABLES` and the callees' constants. -/
+def CallPre (rt : Runtime) (Sc : Nat) (σ : RtState) (m : MachineData) : Prop :=
+  RtPre rt Sc σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
+    StackOffLive σ (rspOf m - BitVec.ofNat 64 Sc) (Sc + 8) ∧ TablesOk σ m Sc [] ∧
+    ConstsOk σ m Sc [tablesRegion]
+
+end
+
+/-- **The loop's call of `TABLES`' initializer** (`OnceLock::initialize`, `gInitLabel`), with `Sc`
+bytes of stack, for every runtime state: from `CallPre` with `TABLES` not built (its `Once` word
+not `0`), `TABLES` built and memory changed only there (`TabPost`), or a stop entry. Lane A's
+`GPowInitSpec` (`Contract.Layout.GPowInit`, the `TABLES` initializer's contract) gives it at
+integration: its precondition from `CallPre`'s parts, `TabPost` from its return. -/
+def GInitCall [Host] (rt : Runtime) (Sc : Nat) : Prop :=
+  ∀ σ, SpecOrStop (Kraken.label! gInitLabel)
+    (fun m ↦ CallPre rt Sc σ m ∧ wordOf m.dmem (addrOf gPowTablesLabel + 48#64) 4 ≠ 0)
+    (TabPost rt Sc σ)
+
+section
+variable [Host] {rt : Runtime} {Sc : Nat}
+
+/-- The call of `TABLES`' initializer, in `tab_call`'s form. -/
+theorem ginit_call (hi : GInitCall rt Sc) {d : MachineData}
+    (hn : wordOf d.dmem (addrOf gPowTablesLabel + 48#64) 4 ≠ 0) (σ : RtState)
+    (h : CallPre rt Sc σ d) :
+    Eventually (step1 Host.exe) (fun st2 ↦ (st2.pc = retOf d ∧
+      rspOf st2.data = rspOf d + 8#64 ∧ TabPost rt Sc σ d st2.data ∧ True) ∨ AtStop st2)
+      ⟨d, Kraken.Labels.label! gInitLabel⟩ :=
+  (hi σ d ⟨h, hn⟩).mono fun _ h => h.imp (fun ⟨a, b, c⟩ => ⟨a, b, c, trivial⟩) id
+
+/-- The call of `g_pow` on `e` with `TABLES` built, in `tab_call`'s form: RAX `g^e`'s word. -/
+theorem gpow_call (hg : GPowSpec rt Sc) {d : MachineData} (hb : Built d) {e : Nat}
+    (he : (reg d .rdi).toNat % 2 ^ 32 = e) (σ : RtState) (h : CallPre rt Sc σ d) :
+    Eventually (step1 Host.exe) (fun st2 ↦ (st2.pc = retOf d ∧
+      rspOf st2.data = rspOf d + 8#64 ∧ TabPost rt Sc σ d st2.data ∧
+      (reg st2.data .rax).toNat = gPowWord e) ∨ AtStop st2)
+      ⟨d, Kraken.Labels.label! gPowLabel⟩ := by
+  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h
+  exact (hg σ e d ⟨h1, h2, h3, h4, he, h5, h6⟩).mono fun _ h =>
+    h.imp (fun ⟨a, b, c⟩ => ⟨a, b, (gpowPost_tab c hb).1, (gpowPost_tab c hb).2⟩) id
 
 end
 
@@ -160,10 +177,7 @@ theorem tab_call (hr : r.Ok rt S) (hS : Sc + fsz ≤ S) {A B : Cut2}
     {σc : List (Nat × Sym)} {res : List (Reg64 × Nat)}
     (hok : callEdgeOk σc res A B Sy = true) (hres : ∀ p ∈ res, ¬(30 ≤ p.2 ∧ p.2 < 56))
     {Res : MachineData → Prop}
-    (hcall : ∀ σ, RtPre rt Sc σ st1.data → st1.data.df = false →
-      (rspOf st1.data).toNat % 16 = 8 →
-      StackOffLive σ (rspOf st1.data - BitVec.ofNat 64 Sc) (Sc + 8) →
-      TablesOk σ st1.data Sc [] → ConstsOk σ st1.data Sc [tablesRegion] →
+    (hcall : ∀ σ, CallPre rt Sc σ st1.data →
       Eventually (step1 Host.exe) (fun st2 ↦ (st2.pc = retOf st1.data ∧
         rspOf st2.data = rspOf st1.data + 8#64 ∧ TabPost rt Sc σ st1.data st2.data ∧
         Res st2.data) ∨ AtStop st2) ⟨st1.data, Kraken.Labels.label! l⟩)
@@ -207,8 +221,8 @@ theorem tab_call (hr : r.Ok rt S) (hS : Sc + fsz ≤ S) {A B : Cut2}
     have hf : fsz = 544 := rfl
     rw [hrsp1, toNat_sub_ofNat (by omega)]
     omega
-  have hrun := hcall σ (rtPre_call hpre hS hrt hk0 hrsp1) hdf1 h16
-    (stackOffLive_call hpre hS hrt.2.1.1 hnf hrsp1) htok (constsOk_call hpre hS hrt hrsp1 hk0 hkeep)
+  have hrun := hcall σ ⟨rtPre_call hpre hS hrt hk0 hrsp1, hdf1, h16,
+    stackOffLive_call hpre hS hrt.2.1.1 hnf hrsp1, htok, constsOk_call hpre hS hrt hrsp1 hk0 hkeep⟩
   -- a region byte of `A` is the frame's, the function's to read, or a live block's
   have hreg : ∀ q b n, (A.regions g)[q]? = some (b, n) → ∀ o < n,
       RegOk r.σ0 S r.m0 σ (b + BitVec.ofNat 64 o) := fun q b n hb o ho => by
