@@ -24,6 +24,10 @@ adds the registers and the frame's words in `fw` that the next pieces read: the 
 `144(%rsp)` (stored by `read`), `o3` at `48(%rsp)` (the dispatch's) then `a3`, `a2` at
 `32(%rsp)`, the pc's `pc + 2` in RBP (the dispatch's, for `.pc`'s `g^(pc + 2)`), `fp` at
 `64(%rsp)` (`HintLocals`' scratch word, which `write` overwrites).
+
+From `a3` on, `a2` at `32(%rsp)` is a `u32` (`GLog.derefB` spills `GPow::find`'s EDX with
+`movq %rdx`, the upper half unknown): every later reader takes only its low 32 bits (ESI, EAX, a
+`movl` store, or `u32Arg` of `over`, `spread`, `link`).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.Deref
@@ -170,32 +174,32 @@ structure A2Pre [Kraken.Labels] (c : OpCtx) (o2 o3 : Nat) (mode : DerefMode) (pA
   rdi : reg m .rdi = c.sa
 
 /-- **At `a3`'s entry** (directive 6485, `.LBB520_1050`, `GLog.derefB`'s join): `a2` at
-`32(%rsp)`, below `MAX_CELLS`; `o3` at `48(%rsp)`. -/
+`32(%rsp)` (a `u32`), below `MAX_CELLS`; `o3` at `48(%rsp)`. -/
 structure A3Pre [Kraken.Labels] (c : OpCtx) (o3 : Nat) (mode : DerefMode) (a2 : Nat)
     (s : SegMem GPow) (m : MachineData) : Prop extends Early c mode s m where
   a2Lt : a2 < maxCells
-  a2W : WordAt m.dmem (c.R + 32#64) 8 a2
+  a2W : WordAt m.dmem (c.R + 32#64) 4 a2
   o3W : WordAt m.dmem (c.R + 48#64) 8 o3
 
-/-- **At the write's entry** (directive 6503, `.LBB520_1053`): `a2` at `32(%rsp)`, `a3` at
-`48(%rsp)`, both below `MAX_CELLS`. -/
+/-- **At the write's entry** (directive 6503, `.LBB520_1053`): `a2` at `32(%rsp)` (a `u32`),
+`a3` at `48(%rsp)`, both below `MAX_CELLS`. -/
 structure WritePre [Kraken.Labels] (c : OpCtx) (mode : DerefMode) (a2 a3 : Nat) (s : SegMem GPow)
     (m : MachineData) : Prop extends Early c mode s m where
   a2Lt : a2 < maxCells
   a3Lt : a3 < maxCells
-  a2W : WordAt m.dmem (c.R + 32#64) 8 a2
+  a2W : WordAt m.dmem (c.R + 32#64) 4 a2
   a3W : WordAt m.dmem (c.R + 48#64) 8 a3
 
 /-- **At the bumps' entry** (directive 8317, `.LBB520_1395`, `bump(a2)`'s `ensure`): `a2` at
-`32(%rsp)` and in R12, R14 `a2 + 1`, `a3` at `24(%rsp)` (`bump(a3)`'s page index, 8325) and
-`48(%rsp)` (its own-range tests, 8382), both below `MAX_CELLS`. The row (8525 to 8536) stores the
-pc (`12(%rsp)`), `fp` (`124`), the three counts (`160`, `64`, `32`) and the op's count (`816`):
-the model records no row, so only the table's shape is kept. -/
+`32(%rsp)` (a `u32`) and in R12, R14 `a2 + 1`, `a3` at `24(%rsp)` (`bump(a3)`'s page index,
+8325) and `48(%rsp)` (its own-range tests, 8382), both below `MAX_CELLS`. The row (8525 to
+8536) stores the pc (`12(%rsp)`), `fp` (`124`), the three counts (`160`, `64`, `32`) and the op's
+count (`816`): the model records no row, so only the table's shape is kept. -/
 structure BumpsPre [Kraken.Labels] (c : OpCtx) (a2 a3 : Nat) (s : SegMem GPow) (m : MachineData) :
     Prop extends Mid c s m where
   a2Lt : a2 < maxCells
   a3Lt : a3 < maxCells
-  a2W : WordAt m.dmem (c.R + 32#64) 8 a2
+  a2W : WordAt m.dmem (c.R + 32#64) 4 a2
   a3W : WordAt m.dmem (c.R + 24#64) 8 a3
   a3W48 : WordAt m.dmem (c.R + 48#64) 8 a3
   r12 : (reg m .r12).toNat = a2
