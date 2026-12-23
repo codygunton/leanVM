@@ -93,6 +93,14 @@ theorem okJ1Pm2 : callOk2 [(422, onesLen 2), (426, onesPtr 2)] [(.rax, 39)] [] j
     [(8, 0, 3072), (9, 0, 8)] [] [] = true := by
   heavy_decide
 
+/-- At `j2`'s `__tls_get_addr` leaf: RSP 8 below the local area's base, RDI `IN_TASK`'s `tls_index`. -/
+theorem wkJ2_S0_rsp : wkJ2.S0.reg .rsp = some (.ptr 8 (-8)) := by decide +kernel
+theorem wkJ2_S0_rdi : wkJ2.S0.reg .rdi = some (.label tlsLd) := by decide +kernel
+
+/-- `j2 → tl`: `__tls_get_addr`, its result (ghost 40) in RAX. -/
+theorem okJ2Tl : callOk2 [] [(.rax, 40)] [] j2 tl 24 wkJ2.S0 [(8, 0, 3072), (9, 0, 8)] [] [] = true := by
+  heavy_decide
+
 end
 
 end ProverAsm.Bus.X64.Products.E

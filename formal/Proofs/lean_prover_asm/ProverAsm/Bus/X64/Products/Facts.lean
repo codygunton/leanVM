@@ -839,6 +839,65 @@ theorem regionsRc_mapped (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dt
     rw [hrc i (hlen ▸ hi)]
     rfl
 
+/-- **`IN_TASK`'s byte and the `tls_index`** (`ProductsPre`'s regions beside the arguments'): data memory at
+the entry, none of the runtime's, off the stack, apart from the arguments, the dispatch's memory and the
+outer memory. -/
+theorem tls_ok (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 48 ≤ S)
+    {r : BitVec 64 × Nat} (hr : r ∈ [(sc.tbs 0 + dtpoff, 1), (tlsIndex, 16)]) {x : BitVec 64}
+    (hx : InRange r.1 r.2 x) :
+    (m0.dmem.get? x).isSome ∧ ¬σ0.own x ∧ ¬scratchRet m0 S x ∧ ¬InRegions (a.regions m0) x ∧
+      ¬DispatchMem S σ0 pool wp T sc m0 x ∧ ¬Out σ0 S m0 a x := by
+  have hs := pre_stack hpre
+  have hS0 := hs.1
+  have hS1 := hs.2.1
+  have hrs : r ∈ a.regions m0 ++ [(sc.tbs 0 + dtpoff, 1)] ++ tlsIndexRegions [tlsIndex] ++
+      [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] := by
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with rfl | rfl <;> simp [tlsIndexRegions]
+  have hR := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  obtain ⟨⟨hnw, hap⟩, hown, -⟩ := hR.1 r hrs
+  obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hx
+  have hx' : (r.1 + BitVec.ofNat 64 i) = off r.1 i := rfl
+  have hstk : ¬scratchRet m0 S (r.1 + BitVec.ofNat 64 i) := fun h => by
+    have hnw' : NoWrap (rspOf m0 - BitVec.ofNat 64 S) (S + 8) := by
+      unfold NoWrap; rw [rsp_sub_toNat hs le_rfl]; omega
+    exact ProverAsm.Commit.X64.not_inRange_of_apart' hap hnw hnw' hx h
+  have hargs : ¬InRegions (a.regions m0) (r.1 + BitVec.ofNat 64 i) := fun ⟨q, hq, hqx⟩ => by
+    have hP := List.pairwise_append.mp (List.pairwise_append.mp (List.pairwise_append.mp hR.2).1).1
+    have hqr : Apart q.1 q.2 r.1 r.2 := by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+      rcases hr with rfl | rfl
+      · exact hP.2.2 q hq _ (List.mem_singleton_self _)
+      · exact (List.pairwise_append.mp (List.pairwise_append.mp hR.2).1).2.2 q
+          (List.mem_append_left _ hq) _ (by simp [tlsIndexRegions])
+    exact ProverAsm.Commit.X64.not_inRange_of_apart' hqr (region_ok hpre hq).1 hnw hqx hx
+  have hmap : (m0.dmem.get? (r.1 + BitVec.ofNat 64 i)).isSome := by
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with rfl | rfl
+    · exact hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 i hi
+    · exact hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 i hi
+  have hsc : ¬InRegions (sc.regions T) (r.1 + BitVec.ofNat 64 i) := fun h =>
+    hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 _ h ⟨r, hrs, hx⟩
+  have hdr : ¬DispatchReads pool wp T cell m0.dmem (r.1 + BitVec.ofNat 64 i) := fun h =>
+    (hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2 _ h).2.2.2 ⟨r, List.mem_append_right _ (List.mem_append_left _ hrs), hx⟩
+  refine ⟨hmap, hown i hi, hstk, hargs, fun h => ?_, fun h => ?_⟩
+  · rcases h with h | h | h | h | h
+    · exact hstk (Nat.lt_of_lt_of_le h (Nat.le_add_right _ _))
+    · exact hown i hi h
+    · rw [Option.isNone_iff_eq_none.mp h] at hmap; cases hmap
+    · exact hdr (.inl h)
+    · rcases h with ⟨j, hj, h | h⟩ | h | h
+      · exact hsc ⟨_, List.mem_flatMap.mpr ⟨j, List.mem_range.mpr hj, List.mem_cons_self ..⟩, h⟩
+      · exact hsc ⟨_, List.mem_flatMap.mpr ⟨j, List.mem_range.mpr hj,
+          List.mem_cons_of_mem _ (List.mem_singleton_self _)⟩, h⟩
+      · exact hown i hi h
+      · rw [Option.isNone_iff_eq_none.mp h] at hmap; cases hmap
+  · rcases h with h | h | h
+    · exact hown i hi h
+    · exact hstk ((scratchRet_iff hs).mpr (by
+        rw [below_iff hs hS] at h; omega))
+    · exact hargs (freed_regions h)
+
 /-- An argument's byte or the round constants' is off the stack. -/
 theorem regionsRc_not_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {x : BitVec 64}
     (hx : InRegions (a.regions m0 ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]) x) : ¬scratchRet m0 S x := by

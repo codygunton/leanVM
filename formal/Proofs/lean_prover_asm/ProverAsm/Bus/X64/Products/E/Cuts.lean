@@ -191,6 +191,9 @@ def wT : List Write :=
 def tl : Cut2 :=
   cut2 279 [(.rax, .var 40), (.rbx, .var 26), (.r13, .ptr 1 0), (.r15, .lit 576460752303423488)] (wC2 ++ wT)
 
+/-- `IN_TASK`'s `tls_index` (`@TLSLD`), RDI at `__tls_get_addr`. -/
+def tlsLd : Label := "_RNvNCNKNvCsbEINLP2WzYj_8parallel7IN_TASK0s_023___RUST_STD_INTERNAL_VAL@TLSLD"
+
 /-- `IN_TASK`'s `@DTPOFF`. -/
 def dtp : Label := "_RNvNCNKNvCsbEINLP2WzYj_8parallel7IN_TASK0s_023___RUST_STD_INTERNAL_VAL@DTPOFF"
 
