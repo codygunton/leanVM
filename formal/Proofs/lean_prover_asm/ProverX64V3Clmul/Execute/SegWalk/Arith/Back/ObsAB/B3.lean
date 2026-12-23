@@ -96,7 +96,8 @@ theorem from_OB (hp : Placed code k) (P : r.Pre) (hA : AtP k r OB (QOB r) g st)
   have hB := AtP.step (B := CB) (Q' := QCB r) (σ := []) (p := 3) hA hm hpc hok OB_ok CB_ok hfr
     (no_alias rfl) hg' fun hr hdf h12 hbp h15 ↦ by
       refine ⟨⟨hg', ?_, ?_, ?_⟩, xj_of rfl hX⟩
-      · exact MulMid.frame P.op M (leaf_kept' hA hm) (fun p _ ↦ hsame p) hr (hdf.trans M.df) h12 hbp h15
+      · exact MulMid.frame P.op M (leaf_kept' hA hm) (fun p _ ↦ hsame p) hr
+          (hdf.trans M.df) h12 hbp h15
       · rw [h63]
         exact ProverX64V3Clmul.Execute.SegWalk.CellAt.agree hcell fun i _ ↦ hsame _
       · rw [h65, ho]

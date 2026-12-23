@@ -529,7 +529,7 @@ theorem from_KO (hp : Placed code k) (P : r.Pre)
       Stop.Ok E k st1 (.call ProverAsm.Statement.RawVec.eventGrowOneSym G0.i) →
       callOk2 σlen [] [] KO G0 2 S limR climC [] = true →
       S.reg .rsp = some (.ptr 0 0) → S.reg .r12 = some (.var 12) →
-      S.reg .rbp = some (.var 7) → S.reg .rdi = some (.ptr 1 0) →
+      S.reg .rbp = some (.var 7) → S.reg .r15 = some (.var 15) → S.reg .rdi = some (.ptr 1 0) →
       Eventually (step1 Host.exe) (Post k r.c r.aa r.ab r.ac r.s) st1 :=
     fun hobs hnw hm hpc hok hrsp h12 hbp h15 hrdi ↦
       AtP.callGrow hG P hA KO_ok G0_ok hg M hm hpc hok ⟨rfl, rfl, rfl, rfl⟩
@@ -562,7 +562,9 @@ theorem from_KO (hp : Placed code k) (P : r.Pre)
     rw [hU] at c2
     have hun : (r.s.slot r.ac).1.state = .unwritten := by simpa using c2
     obtain ⟨hok, -, hrsp, h12, hbp, hrdi, -⟩ := ok_KO_grow
-    exact evGrow (obs_over_unw hown hun) (by rw [hfst, hun]; decide) hm hpc hok hrsp h12 hbp h15 hrdi
+    have h15 := ok_KO_grow15.1
+    exact evGrow (obs_over_unw hown hun) (by rw [hfst, hun]; decide) hm hpc hok hrsp h12 hbp
+      h15 hrdi
   · -- written, `a` below the first own range: 6287
     obtain ⟨hm, hc, hpc⟩ := hl
     have c0 : (cBelow (.load 1 224 4) 12).eval E = true := hc.1
@@ -601,6 +603,7 @@ theorem from_KO (hp : Placed code k) (P : r.Pre)
     rw [hL] at c3
     have hlk : (r.s.slot r.ac).1.state = .linked := by simpa using c3
     obtain ⟨-, hok, -, -, -, -, hrsp, h12, hbp, hrdi⟩ := ok_KO_grow
+    have h15 := ok_KO_grow15.2
     exact evGrow (obs_over_out hown hlk (notInRange_below rfl c1)) (by rw [hfst, hlk]; decide)
       hm hpc hok hrsp h12 hbp h15 hrdi
   · -- linked, past the next segment's first frame: the event
@@ -620,6 +623,7 @@ theorem from_KO (hp : Placed code k) (P : r.Pre)
     rw [hL] at c4
     have hlk : (r.s.slot r.ac).1.state = .linked := by simpa using c4
     obtain ⟨-, hok, -, -, -, -, hrsp, h12, hbp, hrdi⟩ := ok_KO_grow
+    have h15 := ok_KO_grow15.2
     exact evGrow (obs_over_out hown hlk (notInRange_past rfl c1)) (by rw [hfst, hlk]; decide)
       hm hpc hok hrsp h12 hbp h15 hrdi
   · -- linked inside the next segment's first frame: given up on

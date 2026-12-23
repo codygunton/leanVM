@@ -394,7 +394,8 @@ theorem entry_KE (P : r.Pre) (hK : KPre r.c r.aa r.ab r.ac r.s ha r.m) :
   have h64 : gK r 64 = reg r.m .rdx := by simp [gK]
   have h58 : gK r 58 = BitVec.ofNat 64 r.ac := by simp [gK]
   refine AtP.mk rfl hfx (PC.entry_wf P rfl hg) ?_ ⟨hg, P.pre.toMulMid, ?_, h58⟩
-  · have hregs : KE.regs = (.rsp, .ptr 0 8) :: (.r10, .ptr 1 0) :: (.rdx, .var 64) :: keepR := rfl
+  · have hregs : KE.regs =
+        (.rsp, .ptr 0 8) :: (.r10, .ptr 1 0) :: (.rdx, .var 64) :: keepR ++ [(.r15, .var 15)] := rfl
     have hws : KE.words = eWG := rfl
     refine Cut2.match_of (fun p hp ↦ ?_) (fun w hw i hi ↦ ?_)
       (fun p hp ↦ by rw [show KE.labels = [] from rfl] at hp; cases hp)
@@ -402,8 +403,9 @@ theorem entry_KE (P : r.Pre) (hK : KPre r.c r.aa r.ab r.ac r.s ha r.m) :
       (fun p hp ↦ by rw [show KE.vregs = [] from rfl] at hp; cases hp)
       (fun p hp ↦ by rw [show KE.bounds = [] from rfl] at hp; cases hp)
     · rw [hregs] at hp
-      simp only [keepR, List.mem_cons, List.not_mem_nil, or_false] at hp
-      rcases hp with rfl | rfl | rfl | rfl | rfl
+      simp only [keepR, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
+        or_false] at hp
+      rcases hp with rfl | rfl | rfl | rfl | rfl | rfl
       · show rspOf r.m = (KE.envAt k _ r.m).base 0 + BitVec.ofInt 64 8
         rw [b0, P.pre.rsp]; exact (BitVec.sub_add_cancel _ _).symm
       · show reg r.m .r10 = (KE.envAt k _ r.m).base 1 + BitVec.ofInt 64 0
@@ -411,6 +413,7 @@ theorem entry_KE (P : r.Pre) (hK : KPre r.c r.aa r.ab r.ac r.s ha r.m) :
       · exact h64.symm
       · exact (hfx.regs .r12).symm
       · exact (hfx.regs .rbp).symm
+      · exact (hfx.regs .r15).symm
     · rw [hws] at hw
       simp only [eWG, eW, List.cons_append, List.nil_append, List.mem_cons,
         List.not_mem_nil, or_false] at hw

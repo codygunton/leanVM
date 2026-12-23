@@ -165,25 +165,63 @@ theorem ok_GB_XR : edgeOk2 [] GB XR 2 wGB.S0 GB.dirty = true ∧
 
 /-! ## The cuts' common facts -/
 
-theorem E1_ok : CutOk E1 [] := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
-theorem E2_ok : CutOk E2 [] := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
-theorem PA1_ok : CutOk PA1 slotR := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
-theorem CA1_ok : CutOk CA1 cellR := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
-theorem PA2_ok : CutOk PA2 slotR := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
-theorem OA_ok : CutOk OA cellR := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
-theorem CA_ok : CutOk CA cellR := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
-theorem GA0_ok : CutOk GA0 [] := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
-theorem GA_ok : CutOk GA [(61, 8)] := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
-theorem J_ok : CutOk J [] := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
-theorem PB1_ok : CutOk PB1 slotR := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
-theorem CB1_ok : CutOk CB1 cellR := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
-theorem PB2_ok : CutOk PB2 slotR := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
-theorem OB_ok : CutOk OB cellR := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
-theorem CB_ok : CutOk CB cellR := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
-theorem GB0_ok : CutOk GB0 [] := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
-theorem GB_ok : CutOk GB [(61, 8)] := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
-theorem XK_ok : CutOk XK [] := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
-theorem XR_ok : CutOk XR [] := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
+theorem E1_ok : CutOk E1 [] :=
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fun _ h ↦ by cases h⟩
+theorem E2_ok : CutOk E2 [] :=
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fun _ h ↦ by cases h⟩
+theorem PA1_ok : CutOk PA1 slotR :=
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fun _ h ↦ by cases h⟩
+theorem CA1_ok : CutOk CA1 cellR :=
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fun _ h ↦ by cases h⟩
+theorem PA2_ok : CutOk PA2 slotR :=
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fun _ h ↦ by cases h⟩
+theorem OA_ok : CutOk OA cellR :=
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fun _ h ↦ by cases h⟩
+theorem CA_ok : CutOk CA cellR :=
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fun _ h ↦ by cases h⟩
+theorem GA0_ok : CutOk GA0 [] :=
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fun _ h ↦ by cases h⟩
+theorem GA_ok : CutOk GA [(61, 8)] :=
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fun _ h ↦ by cases h⟩
+theorem J_ok : CutOk J [] :=
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fun _ h ↦ by cases h⟩
+theorem PB1_ok : CutOk PB1 slotR :=
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fun _ h ↦ by cases h⟩
+theorem CB1_ok : CutOk CB1 cellR :=
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fun _ h ↦ by cases h⟩
+theorem PB2_ok : CutOk PB2 slotR :=
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fun _ h ↦ by cases h⟩
+theorem OB_ok : CutOk OB cellR :=
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fun _ h ↦ by cases h⟩
+theorem CB_ok : CutOk CB cellR :=
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fun _ h ↦ by cases h⟩
+theorem GB0_ok : CutOk GB0 [] :=
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fun _ h ↦ by cases h⟩
+theorem GB_ok : CutOk GB [(61, 8)] :=
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fun _ h ↦ by cases h⟩
+theorem XK_ok : CutOk XK [] :=
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fun _ h ↦ by cases h⟩
+theorem XR_ok : CutOk XR [] :=
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fun _ h ↦ by cases h⟩
 
 /-! ## The leaves' writes -/
 
@@ -238,9 +276,10 @@ theorem wr_J : writesWithin wJ.S0 limJ = true ∧ writesWithin wJ.S1 limJ = true
 
 /-! ## The call leaves' registers -/
 
-/-- The call leaves keep R12, RBP (the cells). -/
+/-- The call leaves keep R12, RBP (the cells) and R15. -/
 theorem call_keep : (∀ S ∈ [wE2.S2, wCA.S2, wCA.S6, wJ.S2, wCB.S2],
-    S.reg .r12 = some (.var 12) ∧ S.reg .rbp = some (.var 7)) := by heavy_decide
+    S.reg .r12 = some (.var 12) ∧ S.reg .rbp = some (.var 7) ∧ S.reg .r15 = some (.var 15)) := by
+  decide +kernel
 
 /-- A leaf's RSP, the frame's `8`. -/
 theorem leaf_rsp8 : ∀ S ∈ [wE1.S0, wE2.S0, wE2.S1, wCA.S0, wCA.S1, wCA.S3, wCA.S5, wGA0.S0,

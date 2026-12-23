@@ -558,7 +558,8 @@ theorem MulMid.call (H : OpPre c) (M : MulMid c aa ab ac s m) {σ1 : RtState} {h
     {tb1 : Option GPowHdr} (hw : StepW c s σ1 h1 tb1 m) (hk : Kept m.dmem m1.dmem)
     (hs : SameOutside m.dmem m1.dmem (backW c)) (hr1 : rspOf m1 = c.R - 8#64)
     (hdf1 : m1.df = false) (h12 : reg m1 .r12 = reg m .r12) (hbp : reg m1 .rbp = reg m .rbp)
-    (h15 : reg m1 .r15 = reg m .r15) {s' : SegMem GPow} {ret : SegHdrs → MachineData → Prop} {m2 : MachineData}
+    (h15 : reg m1 .r15 = reg m .r15) {s' : SegMem GPow} {ret : SegHdrs → MachineData → Prop}
+    {m2 : MachineData}
     (hpost : SegCallPost c.rt c.S σ1 c.sa h1 s c.pg c.pgt c.ga c.n c.gh tb1 s' (fun _ ↦ False)
       ret m1 m2)
     (hrsp2 : rspOf m2 = rspOf m1 + 8#64) (hK : Keeps s s') :

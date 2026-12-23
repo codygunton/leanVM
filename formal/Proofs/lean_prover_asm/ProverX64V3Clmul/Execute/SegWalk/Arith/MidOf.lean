@@ -114,7 +114,8 @@ variable [Host] {c : OpCtx} {isXor : Bool} {ac : Nat}
 the tag at `112`, R15 the entry's: the segment's machine still `c.s`. -/
 theorem mid_of_frame (H : OpPre c) (hF : ArithFrame c) {m : MachineData}
     {X : BitVec 64 → Prop} (hrsp : rspOf m = c.R) (hdf : m.df = false)
-    (hr15 : reg m .r15 = reg c.m0 .r15) (hk : Kept c.m0.dmem m.dmem) (hs : SameOutside c.m0.dmem m.dmem X)
+    (hr15 : reg m .r15 = reg c.m0 .r15) (hk : Kept c.m0.dmem m.dmem)
+    (hs : SameOutside c.m0.dmem m.dmem X)
     (hX : ∀ p, X p → ∃ q ∈ frontW, InRange (c.R + BitVec.ofNat 64 q.1) q.2 p)
     (hac : ac < maxCells) (hacW : WordAt m.dmem (c.R + 96#64) 8 ac)
     (hacW48 : WordAt m.dmem (c.R + 48#64) 8 ac)

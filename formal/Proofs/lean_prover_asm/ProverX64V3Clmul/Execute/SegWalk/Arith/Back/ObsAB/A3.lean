@@ -104,7 +104,7 @@ theorem from_CA (hp : Placed code k) {align : Nat}
         (.call ProverAsm.Statement.RawVec.eventGrowOneSym GA0.i) →
       callOk2 σlenA [] [] CA GA0 2 S limR climC [] = true →
       S.reg .rsp = some (.ptr 0 0) → S.reg .rdi = some (.ptr 1 0) →
-      S.reg .r12 = some (.var 12) → S.reg .rbp = some (.var 7) →
+      S.reg .r12 = some (.var 12) → S.reg .rbp = some (.var 7) → S.reg .r15 = some (.var 15) →
       r.s.observe r.aa = (cl, t.event (.unwritten r.aa)) →
       Eventually (step1 Host.exe) (TA k r) st1 := by
     intro st1 S hm hpc hok hrsp hrdi h12 hbp h15 hev
@@ -138,7 +138,7 @@ theorem from_CA (hp : Placed code k) {align : Nat}
     exact toGA0 hm hpc ok_CA_GA0.1 wr_none.2.2.2.2.2.2.2.2.2.1 hne (obs_event (.inl hu) ho)
   · obtain ⟨-, ho, hu⟩ := hc
     have hk := call_keep wCA.S2 (by simp)
-    exact toGrow hm hpc ok_CA_GA0c.1 ok_CA_GA0c.2.2.1 ok_CA_GA0c.2.2.2 hk.1 hk.2
+    exact toGrow hm hpc ok_CA_GA0c.1 ok_CA_GA0c.2.2.1 ok_CA_GA0c.2.2.2 hk.1 hk.2.1 hk.2.2
       (obs_event (.inl hu) ho)
   · -- written: kept, code 2
     obtain ⟨hnl, hnu⟩ := hc
@@ -168,7 +168,7 @@ theorem from_CA (hp : Placed code k) {align : Nat}
     have hin : inRange t.seg.next r.aa = false := by
       rw [inRange_eq]; simp only [Bool.and_eq_false_iff, decide_eq_false_iff_not]; omega
     have hk := call_keep wCA.S6 (by simp)
-    exact toGrow hm hpc ok_CA_GA6.1 ok_CA_GA6.2.2.1 ok_CA_GA6.2.2.2 hk.1 hk.2
+    exact toGrow hm hpc ok_CA_GA6.1 ok_CA_GA6.2.2.1 ok_CA_GA6.2.2.2 hk.1 hk.2.1 hk.2.2
       (obs_event (.inr ⟨hl, hin⟩) ho)
   · obtain ⟨hne, hp2, -, ho, hl, -⟩ := hc
     have hin : inRange t.seg.next r.aa = false := by
@@ -179,7 +179,7 @@ theorem from_CA (hp : Placed code k) {align : Nat}
     have hin : inRange t.seg.next r.aa = false := by
       rw [inRange_eq]; simp only [Bool.and_eq_false_iff, decide_eq_false_iff_not]; omega
     have hk := call_keep wCA.S6 (by simp)
-    exact toGrow hm hpc ok_CA_GA6.1 ok_CA_GA6.2.2.1 ok_CA_GA6.2.2.2 hk.1 hk.2
+    exact toGrow hm hpc ok_CA_GA6.1 ok_CA_GA6.2.2.1 ok_CA_GA6.2.2.2 hk.1 hk.2.1 hk.2.2
       (obs_event (.inr ⟨hl, hin⟩) ho)
   · -- linked, in the next segment's first frame: given up on, code 1
     obtain ⟨hp2, hp1, ho, hl, -⟩ := hc

@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Held
 public import ProverX64V3Clmul.KeccakGkr.Blocks
+public import ProverX64V3Clmul.Hints.Words
 
 /-!
 # A run on a segment's machine (x86-64)
@@ -118,14 +119,16 @@ theorem handed_byte {S : Nat} {σ σ' : RtState} {G : BitVec 64 → Prop} {m m' 
 
 omit [Kraken.Labels] in
 /-- `Handed` for a larger gift. -/
-theorem Handed.mono_gift {S : Nat} {σ σ' : RtState} {G G' : BitVec 64 → Prop} {m m' : MachineData}
+theorem _root_.ProverAsm.Runtime.Handed.mono_gift {S : Nat} {σ σ' : RtState}
+    {G G' : BitVec 64 → Prop} {m m' : MachineData}
     {b : BitVec 64} {k : Nat} (hd : Handed S σ σ' G m m' b k) (hG : ∀ p, G p → G' p) :
     Handed S σ σ' G' m m' b k :=
   ⟨hd.1, hd.2.1, fun i hi ↦ ⟨(hd.2.2 i hi).1.imp_right (Or.imp_right (hG _)), (hd.2.2 i hi).2⟩⟩
 
 omit [Kraken.Labels] in
 /-- **A block handed with no gift** was the runtime's or unmapped. -/
-theorem Handed.fresh {S : Nat} {σ σ' : RtState} {m m' : MachineData} {b : BitVec 64} {k : Nat}
+theorem _root_.ProverAsm.Runtime.Handed.fresh {S : Nat} {σ σ' : RtState} {m m' : MachineData}
+    {b : BitVec 64} {k : Nat}
     (hd : Handed S σ σ' (fun _ ↦ False) m m' b k) {p : BitVec 64} (hp : InRange b k p) :
     σ.own p ∨ (m.dmem.get? p).isNone :=
   (handed_byte hd hp).1.imp_right (Or.resolve_right · id)

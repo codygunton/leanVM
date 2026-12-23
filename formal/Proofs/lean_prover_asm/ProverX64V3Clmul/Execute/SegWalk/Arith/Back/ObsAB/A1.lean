@@ -73,7 +73,8 @@ theorem to_J {A : Cut2} {Q : (Nat → BitVec 64) → MachineData → Prop} {more
     (hm : Match (A.envAt k g st.data) S st1.data) (hpc : st1.pc = Host.addrOf (k + 7620))
     {v : Sym} (hok : edgeOk2 [(64, v)] A J 2 S A.dirty = true)
     (hQ : rspOf st1.data = r.c.R → st1.data.df = st.data.df →
-      reg st1.data .r12 = reg st.data .r12 → reg st1.data .rbp = reg st.data .rbp → reg st1.data .r15 = reg st.data .r15 →
+      reg st1.data .r12 = reg st.data .r12 → reg st1.data .rbp = reg st.data .rbp →
+      reg st1.data .r15 = reg st.data .r15 →
       MulMid r.c r.aa r.ab r.ac (r.s.observe r.aa).2 st1.data ∧
         (v.eval (A.envAt k g st.data)).toNat % 256 = stateCode (r.s.observe r.aa).1.state) :
     TA k r st1 := by

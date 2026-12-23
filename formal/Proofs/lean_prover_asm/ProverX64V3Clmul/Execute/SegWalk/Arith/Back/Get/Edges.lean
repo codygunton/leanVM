@@ -48,29 +48,66 @@ public section
 
 /-! ## The cuts' shapes -/
 
-theorem KE_ok : CutOk KE [] := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
-theorem KO_ok : CutOk KO slotR := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
-theorem KC_ok : CutOk KC cellR := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
-theorem KA_ok : CutOk KA [] := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
-theorem KS_ok : CutOk KS slotR := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
-theorem KR_ok : CutOk KR cellR := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
-theorem KV_ok : CutOk KV cellR := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
-theorem KG0_ok : CutOk KG0 [] := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
-theorem KGS_ok : CutOk KGS [(61, 8)] := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
-theorem KZ_ok : CutOk KZ [] := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
-theorem CE_ok : CutOk CE [] := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
-theorem CO_ok : CutOk CO slotR := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
+theorem KE_ok : CutOk KE [] :=
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fun _ h ↦ by cases h⟩
+theorem KO_ok : CutOk KO slotR :=
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fun _ h ↦ by cases h⟩
+theorem KC_ok : CutOk KC cellR :=
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fun _ h ↦ by cases h⟩
+theorem KA_ok : CutOk KA [] :=
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fun _ h ↦ by cases h⟩
+theorem KS_ok : CutOk KS slotR :=
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fun _ h ↦ by cases h⟩
+theorem KR_ok : CutOk KR cellR :=
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fun _ h ↦ by cases h⟩
+theorem KV_ok : CutOk KV cellR :=
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fun _ h ↦ by cases h⟩
+theorem KG0_ok : CutOk KG0 [] :=
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fun _ h ↦ by cases h⟩
+theorem KGS_ok : CutOk KGS [(61, 8)] :=
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fun _ h ↦ by cases h⟩
+theorem KZ_ok : CutOk KZ [] :=
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fun _ h ↦ by cases h⟩
+theorem CE_ok : CutOk CE [] :=
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fun _ h ↦ by cases h⟩
+theorem CO_ok : CutOk CO slotR :=
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fun _ h ↦ by cases h⟩
 theorem CC_ok : CutOk CC cellR :=
-  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ List.mem_singleton.1 h⟩
-theorem CT_ok : CutOk CT [] := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
-theorem CS_ok : CutOk CS slotR := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fun _ h ↦ List.mem_singleton.1 h⟩
+theorem CT_ok : CutOk CT [] :=
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fun _ h ↦ by cases h⟩
+theorem CS_ok : CutOk CS slotR :=
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fun _ h ↦ by cases h⟩
 theorem CR_ok : CutOk CR cellR :=
-  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ List.mem_singleton.1 h⟩
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fun _ h ↦ List.mem_singleton.1 h⟩
 theorem CV_ok : CutOk CV cellR :=
-  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ List.mem_singleton.1 h⟩
-theorem CG0_ok : CutOk CG0 [] := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
-theorem CGS_ok : CutOk CGS [(61, 8)] := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
-theorem XI_ok : CutOk XI [] := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fun _ h ↦ List.mem_singleton.1 h⟩
+theorem CG0_ok : CutOk CG0 [] :=
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fun _ h ↦ by cases h⟩
+theorem CGS_ok : CutOk CGS [(61, 8)] :=
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fun _ h ↦ by cases h⟩
+theorem XI_ok : CutOk XI [] :=
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fun _ h ↦ by cases h⟩
 
 /-! ## `get(k)`'s edges -/
 
@@ -142,16 +179,18 @@ theorem XI_facts : XI.S.reg .r13 = some (.var 80) ∧ XI.S.reg .r14 = some (.var
 /-! ## The leaves' memory and registers -/
 
 /-- The leaves that leave the piece (the zero's path, the bounds panic) write nothing, or the
-abandoned flag (`limAb`), or `k`'s lanes; RSP the frame's `8`, R12 and RBP kept. -/
-theorem exit_leaves : writesWithin wKC.S1 limAb = true ∧ writesWithin wKV.S4 (limKL ++ limAb) = true ∧
-    writesWithin wKZ.S0 [] = true ∧
+abandoned flag (`limAb`), or `k`'s lanes; RSP the frame's `8`, R12, RBP and R15 kept. -/
+theorem exit_leaves : writesWithin wKC.S1 limAb = true ∧
+    writesWithin wKV.S4 (limKL ++ limAb) = true ∧ writesWithin wKZ.S0 [] = true ∧
     (∀ S ∈ [wKE.S2, wKA.S0, wKC.S1, wKV.S4, wKZ.S0, wCE.S2, wCT.S0],
-      S.reg .rsp = some (.ptr 0 8) ∧ S.reg .r12 = some (.var 12) ∧ S.reg .rbp = some (.var 7)) := by
+      S.reg .rsp = some (.ptr 0 8) ∧ S.reg .r12 = some (.var 12) ∧ S.reg .rbp = some (.var 7) ∧
+        S.reg .r15 = some (.var 15)) := by
   heavy_decide
 
-/-- The call leaves keep R12, RBP. -/
+/-- The call leaves keep R12, RBP and R15. -/
 theorem call_keep : ∀ S ∈ [wKA.S1, wKV.S2, wCT.S1, wCV.S2, wCV.S6],
-    S.reg .r12 = some (.var 12) ∧ S.reg .rbp = some (.var 7) := by heavy_decide
+    S.reg .r12 = some (.var 12) ∧ S.reg .rbp = some (.var 7) ∧ S.reg .r15 = some (.var 15) := by
+  heavy_decide
 
 /-- The events' pushes: the length plus one, the tag `2`, the cell. -/
 theorem wr_ev :

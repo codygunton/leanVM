@@ -40,7 +40,8 @@ theorem to_XI (hA : AtP k r A Q g st) {more : List (Nat × Nat)} (hAk : CutOk A 
     (hσ : σ.lookup 17 = none ∧ σ.lookup 20 = none ∧ σ.lookup 56 = none ∧ σ.lookup 57 = none)
     (hQ : r.Gh (gOf σ (A.envAt k g st.data)) → rspOf st1.data = r.c.R →
       st1.data.df = st.data.df → reg st1.data .r12 = reg st.data .r12 →
-      reg st1.data .rbp = reg st.data .rbp → reg st1.data .r15 = reg st.data .r15 → QXI r ha (gOf σ (A.envAt k g st.data)) st1.data) :
+      reg st1.data .rbp = reg st.data .rbp →
+      reg st1.data .r15 = reg st.data .r15 → QXI r ha (gOf σ (A.envAt k g st.data)) st1.data) :
     Eventually (step1 Host.exe) (TG k r ha) st1 :=
   .done _ (exitI (AtP.plain hA hAk XI_ok rfl hg hm hpc hok hσ hQ))
 
@@ -78,7 +79,8 @@ theorem from_CE (hp : Placed code k) (P : r.Pre) (hA : AtP k r CE (QCE r ha) g s
     intro st1 S hm hpc hok hout
     exact hCT (AtP.plain hA CE_ok CT_ok rfl hg hm hpc hok ⟨rfl, rfl, rfl, rfl⟩
       fun hg' hr hdf h12 hbp h15 ↦ ⟨hg', MulMid.frame P.op M (leaf_kept' hA hm)
-        (leaf_back P hA CE_ok hg hm (edgeOk2_writes hok) (by decide)) hr (hdf.trans M.df) h12 hbp h15,
+        (leaf_back P hA CE_ok hg hm (edgeOk2_writes hok) (by decide)) hr (hdf.trans M.df) h12
+          hbp h15,
         hout, hX' rfl rfl rfl rfl rfl⟩)
   refine hA.walk hp wCE ⟨trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, trivial⟩

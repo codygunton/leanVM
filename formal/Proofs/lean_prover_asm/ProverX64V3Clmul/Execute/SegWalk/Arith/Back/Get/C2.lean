@@ -86,7 +86,7 @@ theorem from_CT (hp : Placed code k) (hO : OverSpec r.c.rt r.c.S) (P : r.Pre)
     have hsi : u32Arg st1.data .rsi = r.ac :=
       ObsAB.u32_of_lo hc ((hm.regs .rsi _ ok_CT_CR.2.2.2).trans hX.1.2)
     exact AtP.callOver hO P hA CT_ok CR_ok hg M hm hpc ok_CT_CR.1 ⟨rfl, rfl, rfl, rfl⟩ (by decide)
-      ok_CT_CR.2.1 hk.1 hk.2 ok_CT_CR.2.2.1 ho hsi rfl
+      ok_CT_CR.2.1 hk.1 hk.2.1 hk.2.2 ok_CT_CR.2.2.1 ho hsi rfl
       (fun st2 hB ↦ hCR (hB.withQ ⟨hB.p, by rw [gC_sv (by decide) rfl, ownC, hblow, ho]; rfl, ho,
         hX.of (gC_var (by decide) rfl) (gC_var (by decide) rfl) (gC_var (by decide) rfl)
           (gC_var (by decide) rfl) (gC_var (by decide) rfl)⟩))
@@ -139,7 +139,8 @@ theorem from_CR (hp : Placed code k) (P : r.Pre) (hA : AtP k r CR (QCR r ha) g s
     (p := 3) (by decide)
   exact hCV (AtP.step (B := CV) (Q' := QCV r ha) (σ := []) (p := 3) hA hm hpc ok_CR_CV CR_ok
     CV_ok hfr (no_alias rfl) hg' fun hr hdf h12 hbp h15 ↦
-      ⟨⟨hg', MulMid.frame P.op M (leaf_kept' hA hm) (fun p _ ↦ hsame p) hr (hdf.trans M.df) h12 hbp h15,
+      ⟨⟨hg', MulMid.frame P.op M (leaf_kept' hA hm) (fun p _ ↦ hsame p) hr (hdf.trans M.df) h12
+        hbp h15,
         by rw [h63]; exact ProverX64V3Clmul.Execute.SegWalk.CellAt.agree hcell fun i _ ↦ hsame _,
         by rw [h65, ho]; exact hbl⟩,
         hX.of (gOf_var rfl) (gOf_var rfl) (gOf_var rfl) (gOf_var rfl) (gOf_var rfl)⟩)

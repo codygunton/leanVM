@@ -60,7 +60,8 @@ theorem AtP.toNew (hA : AtP k r A Q g st) {moreA : List (Nat × Nat)} (hAk : Cut
     (hal : ∀ q ∈ B.aliases, q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st1.data) =
       (B.envAt k (gOf σ (A.envAt k g st.data)) st1.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
     (hQ : rspOf st1.data = r.c.R → st1.data.df = st.data.df →
-      reg st1.data .r12 = reg st.data .r12 → reg st1.data .rbp = reg st.data .rbp → reg st1.data .r15 = reg st.data .r15 →
+      reg st1.data .r12 = reg st.data .r12 → reg st1.data .rbp = reg st.data .rbp →
+      reg st1.data .r15 = reg st.data .r15 →
       Q' (gOf σ (A.envAt k g st.data)) st1.data) :
     AtP k r B Q' (gOf σ (A.envAt k g st.data)) st1 := by
   have hg' := gh_of (k := k) (A := A) (d := st.data) hg hσ

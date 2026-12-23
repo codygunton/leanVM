@@ -89,7 +89,7 @@ theorem from_J (hp : Placed code k) (hO : OverSpec r.c.rt r.c.S) (P : r.Pre)
     have hsi : u32Arg st1.data .rsi = r.ab :=
       u32_of_lo hx.lt ((hm.regs .rsi _ hrsi).trans (trunc32_eval hx))
     exact AtP.callOver hO P hA J_ok OB_ok hg M hm hpc hok ⟨rfl, rfl, rfl, rfl⟩ (by decide)
-      hrsp hk.1 hk.2 hrdi ho hsi rfl
+      hrsp hk.1 hk.2.1 hk.2.2 hrdi ho hsi rfl
       (fun st2 hB ↦ hOB (hB.withQ ⟨hB.p, by rw [gC_sv (by decide) rfl, hblow, h2]; rfl, ho, by
         unfold XJ; rw [gC_var (by decide) rfl]; exact hX'⟩))
       fun st2 h ↦ .done _ (.inr (.inr h))

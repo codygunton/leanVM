@@ -71,7 +71,8 @@ theorem from_CV (hp : Placed code k) {align : Nat}
       Match (CV.envAt k g st.data) S st1.data → st1.pc = Host.addrOf (k + XI.i) →
       edgeOk2 σc CV XI 2 S lim = true → (s1 r ha).observe r.ac = (cl, t') →
       (rspOf st1.data = r.c.R → st1.data.df = st.data.df →
-        reg st1.data .r12 = reg st.data .r12 → reg st1.data .rbp = reg st.data .rbp → reg st1.data .r15 = reg st.data .r15 →
+        reg st1.data .r12 = reg st.data .r12 → reg st1.data .rbp = reg st.data .rbp →
+        reg st1.data .r15 = reg st.data .r15 →
         MulMid r.c r.aa r.ab r.ac t' st1.data) → Eventually (step1 Host.exe) (TG k r ha) st1 := by
     intro st1 S lim t' hm hpc hok hobs hM
     have hs2 : s2 r ha = t' := by rw [s2, hobs]
@@ -104,7 +105,7 @@ theorem from_CV (hp : Placed code k) {align : Nat}
         (.call ProverAsm.Statement.RawVec.eventGrowOneSym CG0.i) →
       callOk2 (σc ++ [(66, .load 1 16 8)]) [] [] CV CG0 2 S (limR ++ limCL) climC [] = true →
       S.reg .rsp = some (.ptr 0 0) → S.reg .rdi = some (.ptr 1 0) →
-      S.reg .r12 = some (.var 12) → S.reg .rbp = some (.var 7) →
+      S.reg .r12 = some (.var 12) → S.reg .rbp = some (.var 7) → S.reg .r15 = some (.var 15) →
       (s1 r ha).observe r.ac = (cl, t.event (.unwritten r.ac)) →
       Eventually (step1 Host.exe) (TG k r ha) st1 := by
     intro st1 S hm hpc hok hrsp hrdi h12 hbp h15 hev
@@ -134,7 +135,7 @@ theorem from_CV (hp : Placed code k) {align : Nat}
     exact toCG0 hm hpc ok_CV_CG0.1 hne (obs_event (.inl hu) ho)
   · obtain ⟨-, ho, hu⟩ := hc'
     have hk := call_keep wCV.S2 (by simp)
-    exact toGrow hm hpc ok_CV_CG0c.1 ok_CV_CG0c.2.2.1 ok_CV_CG0c.2.2.2.1 hk.1 hk.2
+    exact toGrow hm hpc ok_CV_CG0c.1 ok_CV_CG0c.2.2.1 ok_CV_CG0c.2.2.2.1 hk.1 hk.2.1 hk.2.2
       (obs_event (.inl hu) ho)
   · -- written: kept
     obtain ⟨hnl, hnu⟩ := hc'
@@ -158,7 +159,7 @@ theorem from_CV (hp : Placed code k) {align : Nat}
     have hin : inRange t.seg.next r.ac = false := by
       rw [inRange_eq]; simp only [Bool.and_eq_false_iff, decide_eq_false_iff_not]; omega
     have hk := call_keep wCV.S6 (by simp)
-    exact toGrow hm hpc ok_CV_CG0c.2.1 ok_CV_CG0c.2.2.2.2.1 ok_CV_CG0c.2.2.2.2.2 hk.1 hk.2
+    exact toGrow hm hpc ok_CV_CG0c.2.1 ok_CV_CG0c.2.2.2.2.1 ok_CV_CG0c.2.2.2.2.2 hk.1 hk.2.1 hk.2.2
       (obs_event (.inr ⟨hl, hin⟩) ho)
   · obtain ⟨hne, hp2, -, ho, hl, -⟩ := hc'
     have hin : inRange t.seg.next r.ac = false := by
@@ -168,7 +169,7 @@ theorem from_CV (hp : Placed code k) {align : Nat}
     have hin : inRange t.seg.next r.ac = false := by
       rw [inRange_eq]; simp only [Bool.and_eq_false_iff, decide_eq_false_iff_not]; omega
     have hk := call_keep wCV.S6 (by simp)
-    exact toGrow hm hpc ok_CV_CG0c.2.1 ok_CV_CG0c.2.2.2.2.1 ok_CV_CG0c.2.2.2.2.2 hk.1 hk.2
+    exact toGrow hm hpc ok_CV_CG0c.2.1 ok_CV_CG0c.2.2.2.2.1 ok_CV_CG0c.2.2.2.2.2 hk.1 hk.2.1 hk.2.2
       (obs_event (.inr ⟨hl, hin⟩) ho)
   · -- linked, in the next segment's first frame: given up on
     obtain ⟨hp2, hp1, ho, hl, -⟩ := hc'

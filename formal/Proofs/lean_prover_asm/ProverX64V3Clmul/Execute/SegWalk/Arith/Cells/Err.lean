@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Cells.Steps
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Rows
 public import ProverX64V3Clmul.Execute.SegWalk.FrameAddress.Err
+public import ProverX64V3Clmul.Execute.SegWalk.OnStep
 import ProverX64V3Clmul.Execute.WalkMem.Disp
 
 /-!
@@ -220,7 +221,7 @@ theorem err_call (hE : ExecErrorNewSpec c.rt c.S) (H : OpPre c)
       (fun q hq ↦ by cases hq),
       fun a ha ↦ .inl (covered_all (gC_gok [] [] resErr _ _) hcov (ha.elim id False.elim)),
       hgh, hdf2, hcap, σ', eb, ⟨hk01.trans hrt.1.2, hrt.2.1, hrt.2.2.1, fun p hp ↦ ?_,
-        fun p ho ↦ ?_, hrt.2.2.2.2.2⟩, ?_, fun b ↦ ?_, fun b hb ↦ ?_, hfresh, ?_, htagW ?_⟩
+        fun p ho ↦ ?_, hrt.2.2.2.2.2⟩, ?_, fun b ↦ ?_, hfresh, ?_, htagW ?_⟩
     · -- the frame, mapped at the entry
       rw [hreg] at hb
       have hr0 : r < 1 := (List.getElem?_eq_some_iff.mp hb).1
@@ -261,11 +262,6 @@ theorem err_call (hE : ExecErrorNewSpec c.rt c.S) (H : OpPre c)
         · rcases List.mem_append.1 hb with hb | hb
           · exact .inl ⟨(H.on.held.live b hb).1, fun h ↦ by cases h⟩
           · exact .inr hb
-    · -- the error's blocks, handed out
-      rw [tableNew_self, List.append_nil] at hb
-      rcases List.mem_append.1 hb with hb | hb
-      · exact .inl hb
-      · exact .inr (Handed.mono_gift (hfresh b hb) fun _ h ↦ h.elim)
     · -- the error at `192(%rsp)`
       refine ⟨cap, ptr, 6, 0, 0, hcapW, hlt, hptr, htagW fun i _ ↦ addr_add _ 24 i,
         fun h ↦ absurd h (by decide), ?_⟩
@@ -361,7 +357,7 @@ theorem opErrOut_of (H : OpPre c) {tag e : Nat} {m : MachineData} (hE : OpEnd c 
     (hrows : ∀ σ' : RtState, (∀ b ∈ rowBlocks c.rs, b ∈ σ'.live) →
       RowsAt σ' m.dmem c.R c.s.seg c.rs) (hR : ErrExitRegs c e m) :
     OpErrOut c (fw c) tag e m := by
-  obtain ⟨σ', eb, hfr, hH, hls, hhd, hfresh, hres⟩ := hb
+  obtain ⟨σ', eb, hfr, hH, hls, hfresh, hres⟩ := hb
   have hrl : ∀ b ∈ rowBlocks c.rs, b ∈ c.σ.live := fun b hb ↦ (H.rows.live b hb).1
   have hpos := ErrAt.pos hres.1
   have hnot : ∀ b ∈ eb, b ∉ c.h.blocks ++ rowBlocks c.rs ++ tableNew c.tb c.tb :=
@@ -405,11 +401,9 @@ theorem opErrOut_of (H : OpPre c) {tag e : Nat} {m : MachineData} (hE : OpEnd c 
     · exact .inl (List.mem_append_left _ hb)
     · rcases List.mem_append.1 hb with hb | hb
       · exact .inl (List.mem_append_right _ hb)
-      · rcases hhd b (by rw [tableNew_self, List.append_nil]; exact List.mem_append_right _ hb)
-          with h | ⟨hm, hnw, hall⟩
-        · exact .inl (List.mem_append_left _ h)
-        · exact .inr ⟨hm, hnw, fun i hi ↦ ⟨((hall i hi).1).imp_right (·.imp_right .inl),
-            (hall i hi).2⟩⟩
+      · obtain ⟨hm, hnw, hall⟩ := hfresh b hb
+        exact .inr ⟨hm, hnw, fun i hi ↦ ⟨((hall i hi).1).imp_right (·.imp_right False.elim),
+          (hall i hi).2⟩⟩
   · rw [tableNew_self] at hb
     cases hb
   · -- the rows' blocks and the error's apart from the machine's
@@ -450,7 +444,7 @@ theorem acSlot_frame (H : OpPre c) {p : BitVec 64} (h : acSlot c p) :
 theorem errBody_of_frame (H : OpPre c) {tag : Nat} {m1 m2 : MachineData}
     (h : ErrBody c.toHCtx tag m1) (hk : Kept m1.dmem m2.dmem)
     (he : ∀ p, ¬ acSlot c p → m2.dmem.get? p = m1.dmem.get? p) : ErrBody c.toHCtx tag m2 := by
-  obtain ⟨σ', eb, ⟨hk0, hinv, hla, hso, hown, hgs⟩, hH, hls, hhd, hfr,
+  obtain ⟨σ', eb, ⟨hk0, hinv, hla, hso, hown, hgs⟩, hH, hls, hfr,
     ⟨cap, ptr, tg, cap', ptr', h1, h2, h3, h4, h5, h6⟩, hw⟩ := h
   -- `48(%rsp)` is not the runtime's after the call.
   have hXo : ∀ p, acSlot c p → ¬ σ'.own p := fun p hp ho ↦ by
@@ -473,8 +467,7 @@ theorem errBody_of_frame (H : OpPre c) {tag : Nat} {m1 m2 : MachineData}
     ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside (W := acSlot c) hgs (fun p hp ↦ he p hp)
       fun l hl i hi hx ↦ H.frame.got l hl i hi (acSlot_frame H hx)⟩,
     hH.agree hk fun p hp ↦ he p fun hx ↦ foot_not_frame H.on.held H.frame hp (acSlot_frame H hx),
-    hls, fun b hb ↦ (hhd b hb).imp_right fun hd ↦ ⟨fun i hi ↦ hk _ (hd.1 i hi), hd.2⟩,
-    fun b hb ↦ ⟨fun i hi ↦ hk _ ((hfr b hb).1 i hi), (hfr b hb).2⟩,
+    hls, fun b hb ↦ ⟨fun i hi ↦ hk _ ((hfr b hb).1 i hi), (hfr b hb).2⟩,
     ⟨⟨cap, ptr, tg, cap', ptr', h1.of_agree (hag e192 (by decide) (by decide)), h2,
       h3.of_agree (hag (eo 8) (by decide) (by decide)), h4.of_agree (hag (eo 24) (by decide)
         (by decide)),

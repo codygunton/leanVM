@@ -274,7 +274,8 @@ theorem from_C0 (hp : Placed code k) (P : r.Pre) (hO : OverSpec r.c.rt r.c.S)
       rw [hg.ac]; exact ObsAB.Lo32.ofNat hac32
     refine AtP.callOver hO P hA C0_ok KO_ok
       hg.toGh M hm hpc hok ⟨rfl, rfl, rfl, rfl⟩ (by decide) hrsp ok_C0_KO_regs.1
-      ok_C0_KO_regs.2 hrdi hown hrsi' rfl (fun st2 hB ↦ hKO (hB.withQ ⟨hB.p, ?_, hown, ?_⟩))
+      ok_C0_KO_regs.2.1 ok_C0_KO_regs.2.2 hrdi hown hrsi' rfl
+      (fun st2 hB ↦ hKO (hB.withQ ⟨hB.p, ?_, hown, ?_⟩))
       fun st2 h ↦ .done _ (.inr (.inr h))
     · show (gC σbl [(.rax, 63)] [] (C0.envAt k g st.data) st2.data) 58 = _
       rw [ObsAB.gC_var (by decide) rfl]; exact hg.ac

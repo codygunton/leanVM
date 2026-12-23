@@ -136,7 +136,7 @@ theorem zero_spec (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) :
       H.toHCore.errConstsAt_step hs0 hr hd⟩) hA hm hpc1).bind fun st2 h2 ↦ ?_
   rcases h2 with hA2 | hs
   · refine (Zero.zero_exit (z := z) hp HZ hA2).mono fun st3 ⟨hpc3, hO⟩ ↦ .inl ⟨hpc3, ?_⟩
-    obtain ⟨σ2, eb, hfr, hH, hls, hhd, hfresh, hst⟩ := hO.body
+    obtain ⟨σ2, eb, hfr, hH, hls, hfresh, hst⟩ := hO.body
     have hpos := ErrAt.pos hst.1
     have hlv : ∀ z ∈ h1.blocks ++ rowBlocks c.rs ++ tableNew c.tb tb1, z ∈ σ1.live := by
       intro z hz
@@ -218,7 +218,7 @@ theorem zero_spec (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) :
           exact hp'
         · exact .inr (.inr (.inr hp))) fun _ h ↦ h
     have hstep := opStep_of_err M.entry.2.1 M.entry.2.2 hs0 M.own (by rw [M.rsp, M.entry.1]) hfr'
-      hH hls (fun b hb ↦ hhd b (List.mem_append_right _ hb)) (rb := rowBlocks c.rs)
+      hH hls (fun b hb ↦ .inr ((hfresh b hb).mono_gift fun _ h ↦ h.elim)) (rb := rowBlocks c.rs)
       (fun b hb ↦ ⟨(H.rows.live b hb).1, notTab ⟨H.rowsSeg, H.rowsEmpty, H.rowsTable, H.rowsStack⟩
         b hb, rowBlocks_pos hb⟩) fun b hb z hz ↦ by
         rcases List.mem_append.1 hb with hb | hb
@@ -232,6 +232,7 @@ theorem zero_spec (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) :
     exact {
       rsp := hO.rsp
       df := hO.df
+      r15 := hO.r15.trans M.r15
       keep := fun p hpF hfw ↦ (frameByte p hpF fun hd ↦ hfw (dirty_fw H hd)).trans
         (M.keep p hpF hfw)
       err := ⟨σ2, h1, s, tb1, c.rs, eb, hstep, hrows, hst.1, hst.2, hnot⟩

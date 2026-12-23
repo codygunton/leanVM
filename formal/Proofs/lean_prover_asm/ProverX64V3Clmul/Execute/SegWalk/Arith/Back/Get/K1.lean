@@ -116,8 +116,8 @@ theorem from_KE (hp : Placed code k) (P : r.Pre) (hA : AtP k r KE (QKE r ha) g s
     intro st1 S hm hpc hok hout
     have hsame := leaf_none hA hm (edgeOk2_writes hok)
     exact hKA (AtP.plain hA KE_ok KA_ok rfl hg hm hpc hok ⟨rfl, rfl, rfl, rfl⟩
-      fun hg' hr hdf h12 hbp h15 ↦ ⟨hg', MulMid.frame P.op M (leaf_kept' hA hm) (fun p _ ↦ hsame p) hr
-        (hdf.trans M.df) h12 hbp h15, hout, hX.of (gOf_var rfl) (gOf_var rfl), hk⟩)
+      fun hg' hr hdf h12 hbp h15 ↦ ⟨hg', MulMid.frame P.op M (leaf_kept' hA hm) (fun p _ ↦ hsame p)
+        hr (hdf.trans M.df) h12 hbp h15, hout, hX.of (gOf_var rfl) (gOf_var rfl), hk⟩)
   refine hA.walk hp wKE ⟨trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, trivial⟩
   all_goals obtain ⟨hm, hc', hpc⟩ := hl
@@ -215,7 +215,8 @@ theorem from_KC (hp : Placed code k) (P : r.Pre) (hA : AtP k r KC (QKC r ha) g s
     rw [hz] at hz1
     have hMM : ∀ {st1 : MachineState}, Match (KC.envAt k g st.data) wKC.S1 st1.data → rspOf st1.data = r.c.R →
         st1.data.df = st.data.df → reg st1.data .r12 = reg st.data .r12 →
-        reg st1.data .rbp = reg st.data .rbp → reg st1.data .r15 = reg st.data .r15 → MulMid r.c r.aa r.ab r.ac (s1 r ha) st1.data :=
+        reg st1.data .rbp = reg st.data .rbp →
+        reg st1.data .r15 = reg st.data .r15 → MulMid r.c r.aa r.ab r.ac (s1 r ha) st1.data :=
       fun hm hr hdf h12 hbp h15 ↦ by
         rw [s1, hobs]
         exact MulMid.abandon P.op M (leaf_kept' hA hm)

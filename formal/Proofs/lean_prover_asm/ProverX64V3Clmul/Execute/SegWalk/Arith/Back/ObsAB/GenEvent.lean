@@ -218,8 +218,8 @@ theorem AtP.pushEvent (P : r.Pre) (hB : AtP k r B Q g st) (hQ : QS r s0 g st.dat
   have hk := leaf_kept' hB hm
   exact AtP.step hB hm hpc hok hBk hCk (fresh_le (by rw [hCk.rs]; decide))
     (by rw [hal]; intro q hq; cases hq)
-    (gh_of hg hσ) fun hr hdf h12 hbp h15 ↦ hQ' (MulMid.event P.op M hk hcapW hptrW hlt hs hlenW hev hr
-      (hdf.trans M.df) h12 hbp h15)
+    (gh_of hg hσ) fun hr hdf h12 hbp h15 ↦ hQ' (MulMid.event P.op M hk hcapW hptrW hlt hs hlenW hev
+      hr (hdf.trans M.df) h12 hbp h15)
 
 end
 

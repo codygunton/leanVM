@@ -9,8 +9,9 @@ public import ProverX64V3Clmul.Execute.SegWalk.FrameAddress.Call
 - `inLim_frame`: the walks' writes are in the frame;
 - `next_rs`: a leaf at a cut over `rs`, `PF` carried (the ghosts, the direction flag, memory
   changed only in the frame);
-- `op_end`: at a cut over `rs` with `dirtyRs`, R15 the entry's, the handler's end so far (`OpEnd`): a frame byte
-  outside `fw` is in no dirty range, not the callees' outer memory and mapped, so the entry's;
+- `op_end`: at a cut over `rs` with `dirtyRs`, R15 the entry's, the handler's end so far (`OpEnd`):
+  a frame byte outside `fw` is in no dirty range, not the callees' outer memory and mapped, so the
+  entry's;
 - `back_pre`: the cut `exitBack` is `back`'s precondition.
 -/
 

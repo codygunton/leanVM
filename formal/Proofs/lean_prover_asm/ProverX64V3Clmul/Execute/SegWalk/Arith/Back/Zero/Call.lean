@@ -72,11 +72,13 @@ def PA [Kraken.Labels] (z : HCtx) (g : Nat → BitVec 64) (d : MachineData) : Pr
 def DirtyN (R p : BitVec 64) : Prop :=
   ∃ q ∈ dirtyRs, R.toNat - 8 + q.2.1 ≤ p.toNat ∧ p.toNat < R.toNat - 8 + q.2.2
 
-/-- **At the error exit** (9807): RSP `R`, the direction flag clear, the exit's body, memory
-changed since `z.m0` only in the dirty ranges, the callees' outer memory and unmapped bytes. -/
+/-- **At the error exit** (9807): RSP `R`, the direction flag clear, R15 kept, the exit's body,
+memory changed since `z.m0` only in the dirty ranges, the callees' outer memory and unmapped
+bytes. -/
 structure ZOut [Kraken.Labels] (z : HCtx) (d : MachineData) : Prop where
   rsp : rspOf d = z.R
   df : d.df = false
+  r15 : reg d .r15 = reg z.m0 .r15
   body : ErrBody z 4 d
   same : SameOutside z.m0.dmem d.dmem fun p ↦ DirtyN z.R p ∨ Out z p ∨ Unm z.m0 p
 
@@ -131,10 +133,12 @@ theorem entry_at (H : HFrame z) (hdf : z.m0.df = false)
       rw [Cells.base_rs (k := k) rfl]; exact hg.base
     refine Cut2.match_of (fun p hp ↦ ?_) (fun w hw i hi ↦ ?_) (fun p hp ↦ by cases hp)
       (fun p hp ↦ by cases hp) (fun p hp ↦ by cases hp) (fun p hp ↦ by cases hp)
-    · simp only [entry, Cells.mkCut, List.mem_cons, List.not_mem_nil, or_false] at hp
-      subst hp
-      show rspOf z.m0 = (entry.envAt k (gZ z) z.m0).base 0 + BitVec.ofInt 64 8
-      rw [b0, H.rsp]; exact (BitVec.sub_add_cancel _ _).symm
+    · simp only [entry, Cells.mkCut, List.cons_append, List.nil_append, List.mem_cons,
+        List.not_mem_nil, or_false] at hp
+      rcases hp with rfl | rfl
+      · show rspOf z.m0 = (entry.envAt k (gZ z) z.m0).base 0 + BitVec.ofInt 64 8
+        rw [b0, H.rsp]; exact (BitVec.sub_add_cancel _ _).symm
+      · exact (hfx.regs .r15).symm
     · simp only [entry, Cells.mkCut, List.mem_cons, List.not_mem_nil, or_false] at hw
       change z.m0.dmem.get? ((entry.envAt k (gZ z) z.m0).base w.r + BitVec.ofNat 64 (w.off + i)) =
         some (Sym.byteOf (w.v.eval (entry.envAt k (gZ z) z.m0)) i)
@@ -335,7 +339,7 @@ theorem zero_call (hE : ExecErrorNewSpec z.rt z.S) (H : HFrame z)
       (fun q hq ↦ by cases hq),
       fun a ha ↦ .inl (covered_all (gC_gok [] [] resErr _ _) hcov (ha.elim id False.elim)),
       hgh, hdf2, σ', eb, ⟨hk01.trans hrt.1.2, hrt.2.1, hrt.2.2.1, fun p hp ↦ ?_,
-        fun p ho ↦ ?_, hrt.2.2.2.2.2⟩, ?_, fun b ↦ ?_, fun b hb ↦ ?_, hfresh, ?_, htagW ?_⟩
+        fun p ho ↦ ?_, hrt.2.2.2.2.2⟩, ?_, fun b ↦ ?_, hfresh, ?_, htagW ?_⟩
     · -- the frame, mapped at the entry
       rw [hreg] at hb
       have hr0 : r < 1 := (List.getElem?_eq_some_iff.mp hb).1
@@ -376,11 +380,6 @@ theorem zero_call (hE : ExecErrorNewSpec z.rt z.S) (H : HFrame z)
         · rcases List.mem_append.1 hb with hb | hb
           · exact .inl ⟨(H.on.held.live b hb).1, fun h ↦ by cases h⟩
           · exact .inr hb
-    · -- the error's blocks, handed out
-      rw [tableNew_self, List.append_nil] at hb
-      rcases List.mem_append.1 hb with hb | hb
-      · exact .inl hb
-      · exact .inr (Handed.mono_gift (hfresh b hb) fun _ h ↦ h.elim)
     · -- the error at `192(%rsp)`
       refine ⟨cap, ptr, 4, 0, 0, hcapW, hlt, hptr, htagW fun i _ ↦ addr_add _ 24 i,
         fun h ↦ absurd h (by decide), ?_⟩
@@ -416,7 +415,8 @@ theorem zero_exit (hp : Placed code k) (H : HFrame z) {g : Nat → BitVec 64} {s
     rw [regions_rs (k := k) rfl, hg'.base]
   have hT1 := H.on.rt.1.1
   rw [H.rsp] at hT1
-  refine .done _ ⟨hpc, ?_, hm.df.trans hdf, hbody.of_same hsame, fun p hp ↦ hB.frame p fun h ↦ hp ?_⟩
+  refine .done _ ⟨hpc, ?_, hm.df.trans hdf, (hB.m.regs .r15 _ rfl).trans (hB.fixed.regs .r15),
+    hbody.of_same hsame, fun p hp ↦ hB.frame p fun h ↦ hp ?_⟩
   · -- RSP: region 0's base plus 8
     show st'.data.regs.get64 .rsp = _
     rw [hm.regs .rsp _ hrspE]

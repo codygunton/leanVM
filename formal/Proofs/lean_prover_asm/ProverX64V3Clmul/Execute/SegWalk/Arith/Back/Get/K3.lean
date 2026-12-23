@@ -88,7 +88,8 @@ theorem from_KV (hp : Placed code k) {align : Nat}
       Match (KV.envAt k g st.data) S st1.data → st1.pc = Host.addrOf (k + KZ.i) →
       edgeOk2 σk KV KZ 2 S lim = true → r.s.observe (kc r ha) = (cl, t') →
       (rspOf st1.data = r.c.R → st1.data.df = st.data.df →
-        reg st1.data .r12 = reg st.data .r12 → reg st1.data .rbp = reg st.data .rbp → reg st1.data .r15 = reg st.data .r15 →
+        reg st1.data .r12 = reg st.data .r12 → reg st1.data .rbp = reg st.data .rbp →
+        reg st1.data .r15 = reg st.data .r15 →
         MulMid r.c r.aa r.ab r.ac t' st1.data) → Eventually (step1 Host.exe) (TG k r ha) st1 :=
     fun hm hpc hok hobs hM ↦ hKZ (AtP.plain hA KV_ok KZ_ok rfl hg hm hpc hok ⟨rfl, rfl, rfl, rfl⟩
       fun _ hr hdf h12 hbp h15 ↦ ⟨hgk, (by rw [s1, hobs]; exact hM hr hdf h12 hbp h15), hX0,
@@ -119,7 +120,7 @@ theorem from_KV (hp : Placed code k) {align : Nat}
         (.call ProverAsm.Statement.RawVec.eventGrowOneSym KG0.i) →
       callOk2 (σk ++ [(66, .load 1 16 8)]) [] [] KV KG0 2 S (limR ++ limKL) climC [] = true →
       S.reg .rsp = some (.ptr 0 0) → S.reg .rdi = some (.ptr 1 0) →
-      S.reg .r12 = some (.var 12) → S.reg .rbp = some (.var 7) →
+      S.reg .r12 = some (.var 12) → S.reg .rbp = some (.var 7) → S.reg .r15 = some (.var 15) →
       r.s.observe (kc r ha) = (cl, t.event (.unwritten (kc r ha))) →
       Eventually (step1 Host.exe) (TG k r ha) st1 := by
     intro st1 S hm hpc hok hrsp hrdi h12 hbp h15 hev
@@ -134,7 +135,8 @@ theorem from_KV (hp : Placed code k) {align : Nat}
   -- own and linked: given up on, then the zero test
   have hAbM : ∀ {st1 : MachineState}, Match (KV.envAt k g st.data) wKV.S4 st1.data →
       rspOf st1.data = r.c.R → st1.data.df = st.data.df → reg st1.data .r12 = reg st.data .r12 →
-      reg st1.data .rbp = reg st.data .rbp → reg st1.data .r15 = reg st.data .r15 → MulMid r.c r.aa r.ab r.ac t.abandon st1.data :=
+      reg st1.data .rbp = reg st.data .rbp →
+      reg st1.data .r15 = reg st.data .r15 → MulMid r.c r.aa r.ab r.ac t.abandon st1.data :=
     fun hm hr hdf h12 hbp h15 ↦ MulMid.abandon P.op M (leaf_kept' hA hm)
       (leaf_mem P hA KV_ok hg hm exit_leaves.2.1 (by decide)) (flag_byte KV_ok.rs hg hm wr_ab.2.1)
       hr (hdf.trans M.df) h12 hbp h15
@@ -155,7 +157,7 @@ theorem from_KV (hp : Placed code k) {align : Nat}
     exact toKG0 hm hpc ok_KV_KG0 hne (obs_event (.inl hu) ho)
   · obtain ⟨-, ho, hu⟩ := hc'
     have hk := call_keep wKV.S2 (by simp)
-    exact toGrow hm hpc ok_KV_KG0c.1 ok_KV_KG0c.2.1 ok_KV_KG0c.2.2 hk.1 hk.2
+    exact toGrow hm hpc ok_KV_KG0c.1 ok_KV_KG0c.2.1 ok_KV_KG0c.2.2 hk.1 hk.2.1 hk.2.2
       (obs_event (.inl hu) ho)
   · -- written: kept
     obtain ⟨hnl, hnu⟩ := hc'
@@ -185,7 +187,7 @@ theorem from_KV (hp : Placed code k) {align : Nat}
     have hin : inRange t.seg.next (kc r ha) = false := by
       rw [inRange_eq]; simp only [Bool.and_eq_false_iff, decide_eq_false_iff_not]; omega
     have hk := call_keep wKV.S2 (by simp)
-    exact toGrow hm hpc ok_KV_KG0c.1 ok_KV_KG0c.2.1 ok_KV_KG0c.2.2 hk.1 hk.2
+    exact toGrow hm hpc ok_KV_KG0c.1 ok_KV_KG0c.2.1 ok_KV_KG0c.2.2 hk.1 hk.2.1 hk.2.2
       (obs_event (.inr ⟨hl, hin⟩) ho)
   · obtain ⟨hne, hp2, -, ho, hl, -⟩ := hc'
     have hin : inRange t.seg.next (kc r ha) = false := by
@@ -195,7 +197,7 @@ theorem from_KV (hp : Placed code k) {align : Nat}
     have hin : inRange t.seg.next (kc r ha) = false := by
       rw [inRange_eq]; simp only [Bool.and_eq_false_iff, decide_eq_false_iff_not]; omega
     have hk := call_keep wKV.S2 (by simp)
-    exact toGrow hm hpc ok_KV_KG0c.1 ok_KV_KG0c.2.1 ok_KV_KG0c.2.2 hk.1 hk.2
+    exact toGrow hm hpc ok_KV_KG0c.1 ok_KV_KG0c.2.1 ok_KV_KG0c.2.2 hk.1 hk.2.1 hk.2.2
       (obs_event (.inr ⟨hl, hin⟩) ho)
   · -- linked, in the next segment's first frame: given up on
     obtain ⟨hp2, hp1, ho, hl, -⟩ := hc'
@@ -258,7 +260,8 @@ theorem from_KZ (hp : Placed code k) (P : r.Pre) (hA : AtP k r KZ (QKZ r ha) g s
         hr (hdf.trans M.df) h12 hbp h15, hX0.of (gOf_var rfl) (gOf_var rfl),
         hL.of (gOf_var rfl) (gOf_var rfl) (gOf_var rfl), by simpa using h0⟩)
   · have hsame := leaf_none hA hm exit_leaves.2.2.1
-    exact to_zero hA KZ_ok hg hm hpc (exit_leaves.2.2.2 _ (by simp)) (by simpa using h0) fun hr hdf h12 hbp h15 ↦
+    exact to_zero hA KZ_ok hg hm hpc (exit_leaves.2.2.2 _ (by simp)) (by simpa using h0)
+      fun hr hdf h12 hbp h15 ↦
       MulMid.frame P.op M (leaf_kept' hA hm) (fun p _ ↦ hsame p) hr (hdf.trans M.df) h12 hbp h15
 
 end

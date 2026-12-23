@@ -168,7 +168,8 @@ theorem from_K1 (hp : Placed code k) (P : r.Pre) (hA : AtP k r K1 (QK1 r) g st) 
     simp only [hlk, ↓reduceIte] at hobs
     have hok : edgeOk2 [] K1 XR 2 wK1.S0 K1.dirty = true := exit_edge ok_K1.1
     have hQ : rspOf st1.data = r.c.R → st1.data.df = st.data.df →
-        reg st1.data .r12 = reg st.data .r12 → reg st1.data .rbp = reg st.data .rbp → reg st1.data .r15 = reg st.data .r15 →
+        reg st1.data .r12 = reg st.data .r12 → reg st1.data .rbp = reg st.data .rbp →
+        reg st1.data .r15 = reg st.data .r15 →
         MulMid r.c r.aa r.ab r.ac r.s.abandon st1.data := fun hr hdf h12 hbp h15 ↦
       MulMid.abandon P.op M (leaf_kept' hA hm)
         ((flag_same hA hrs hg.toGh hm wr_K1.1.1).mono fun _ h ↦ .inr h)
