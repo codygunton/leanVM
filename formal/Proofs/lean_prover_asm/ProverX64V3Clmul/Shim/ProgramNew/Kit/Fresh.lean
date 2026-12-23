@@ -3,9 +3,10 @@ module
 public import ProverX64V3Clmul.Shim.ProgramNew.Kit
 
 /-!
-# `Program::new`'s IV phase: the regions of its cuts, and the bytes a call may touch
+# `Program::new`'s `mk` cuts: their regions, and the bytes a call may touch
 
-Every cut of the IV phase is one of `Cuts.lean`'s `mk` cuts (`BaseOk`): its first eleven regions
+Shared by the phases' steps (lifted from the IV phase's proof; the names keep its namespace).
+Every cut of a phase is one of `Cuts.lean`'s `mk` cuts (`BaseOk`): its first eleven regions
 are the frame (region `0`) and bytes the function only reads (`Mine`: the slot, the compiled
 program, the GOT slots, `TABLES`, the jump tables; `base_cases`). A region past them is a block
 the function holds (born). A byte handed out during the call (`Fresh`: the runtime's at the entry or

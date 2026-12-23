@@ -1,10 +1,11 @@
 module
 
-public import ProverX64V3Clmul.Shim.ProgramNew.Iv.Cuts
+public import ProverX64V3Clmul.Shim.ProgramNew.Cuts
 public import Elf.X64.Sym.Cfg.Rt
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
-public meta import ProverX64V3Clmul.Shim.ProgramNew.Iv.Cuts
+public meta import ProverX64V3Clmul.Shim.ProgramNew.Cuts
+public meta import Elf.X64.Sym.Cfg.Rt
 public meta import Bridge.ProverX64V3Clmul.Code.Isa.ProgramNew
 
 /-!
@@ -12,6 +13,13 @@ public meta import Bridge.ProverX64V3Clmul.Code.Isa.ProgramNew
 
 A null block from `__rust_alloc` jumps to `.LBB188_348`, which calls `raw_vec::handle_error` with
 the layout (an allocation failure, a stop entry): `herr_leaf`.
+
+`handle_error(e: TryReserveError)` takes the error in RDI and RSI: `AllocError { layout }` is
+the layout's alignment (nonzero) and size, `CapacityOverflow` the niche `RDI = 0`. `.LBB188_348`
+passes `movq %r14, %rdi` and both jumps to it (the IV phase's two `__rust_alloc` calls, the only
+sites) follow `movl $1, %r14d` or `movl $8, %r14d`, R14 callee-saved across the call: RDI is the
+alignment `1` or `8`, so the call takes the `AllocError` arm (`handle_alloc_error`), an allowed
+environmental stop, never the `CapacityOverflow` panic (decision 14 (c)).
 -/
 
 namespace ProverX64V3Clmul.Shim.ProgramNew.Iv
@@ -34,7 +42,9 @@ section
 variable [Host] {k : Nat}
 
 /-- **A leaf that jumps to `.LBB188_348`** reaches `raw_vec::handle_error`, a stop entry, from a cut
-whose region `0` (RSP `8` into it at the leaf) is the frame. -/
+whose region `0` (RSP `8` into it at the leaf) is the frame. An allocation failure, allowed under
+decision 14 (c): RDI is R14, the failed allocation's alignment (`1` or `8`), never `0`, so
+`handle_error` takes its `AllocError` arm (the module's docstring). -/
 theorem herr_leaf (hp : Placed ProverX64V3Clmul.Isa.ProgramNew.code k) {m0 : MachineData}
     {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}

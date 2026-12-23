@@ -1,9 +1,11 @@
 module
 
-public import ProverX64V3Clmul.Shim.ProgramNew.Iv.Kit
+public import ProverX64V3Clmul.Shim.ProgramNew.Kit.Fresh
 
 /-!
-# `Program::new`'s IV phase: the runtime across its writes and calls
+# `Program::new`: the runtime across its writes and calls
+
+Shared by the phases' steps (lifted from the IV phase's proof; the names keep its namespace).
 
 `RtIn`'s body at a runtime state `σ` (`RtB`), across
 
