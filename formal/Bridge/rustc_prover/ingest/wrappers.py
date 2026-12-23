@@ -29,8 +29,8 @@ STD = DIRS["C15"]
 TIER = "_x86v3clmul"
 
 # Standard-library functions compiled into a component's crate that the proofs prove against a contract of their own
-# (`ProverAsm/Statement/RawVec.lean`), and `std::io::stdio::_eprint`, which the components call and whose own labels
-# (the return of its call of `panic_fmt`) the proofs name: symbol and Lean name, in `Runtime`.
+# (`ProverAsm/Statement/RawVec.lean`), and `std::io::stdio::_eprint` (`LABELS_ONLY`): symbol and Lean name, in
+# `Runtime`.
 RUNTIME = [
     ("_RINvNvMs2_NtCsgFX3jaOk65H_5alloc7raw_vecINtB8_11RawVecInnerpE7reserve21do_reserve_and_handleNtNtBa_5alloc6Global"
      "ECsfRVUItdVKpH_23lean_vm_core_x86v3clmul", "ReserveCore"),
@@ -42,6 +42,10 @@ RUNTIME = [
      "FinishGrowFiatShamir"),
     ("_RNvNtNtCs8ZKwes1zzDd_3std2io5stdio7__eprint", "StdioEprint"),
 ]
+# Functions ingested only for their labels: `_eprint`, whose contract is trusted (decision 17 (a): a content-free
+# contract on stderr) and names its own labels (the return of its call of `panic_fmt`). `callees.txt` lists such a
+# function as a callee, as if not ingested, and not the functions it calls, which no proof calls.
+LABELS_ONLY = frozenset({"_RNvNtNtCs8ZKwes1zzDd_3std2io5stdio7__eprint"})
 
 
 def camel(word: str) -> str:
@@ -185,7 +189,7 @@ def main() -> None:
     print(f"{n} of {len(rows)} component functions ingested", file=sys.stderr)
     if parts_path is not None:
         calls = os.path.join(os.path.dirname(uses_path), "calls.tsv")
-        errors, unproved = check_callees({r[0] for r in rows if r[3]}, calls)
+        errors, unproved = check_callees({r[0] for r in rows if r[3] and r[0] not in LABELS_ONLY}, calls)
         for e in errors:
             print(f"callees.txt: {e}", file=sys.stderr)
         if errors:
