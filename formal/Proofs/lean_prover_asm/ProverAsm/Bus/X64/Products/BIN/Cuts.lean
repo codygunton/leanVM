@@ -41,7 +41,7 @@ open R
 def v (j : Nat) : Sym := .var j
 
 /-- A cut of `BIN`: R13 `2^59` (the lanes' constant, live from `R` through `Q`) unless `regs` sets
-R13; `ret` its call's return directive. -/
+R13; `ret` its call's return directive, `dirty` and `task` `cut3`'s. -/
 def cutB (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (rs : List (Nat × Nat) := [])
     (al : List (Sym × Nat × Int) := []) (ro born : List Nat := []) (ret : Nat := 0)
     (dirty : List (Nat × Nat × Nat) := []) (task : Sym := .lit 0) : Cut2 :=

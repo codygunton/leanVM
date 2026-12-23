@@ -91,11 +91,19 @@ def LnOk (A Rv P : Cut2) (S0 S1 : SState) (x c g : Nat) : Prop :=
 after the proof's bytes (own region 1). -/
 def pushLim : List (Nat × Nat × Nat) := stk ++ [(own 0, 256, 264), (own 1, 0, 24)]
 
+/-- The proof's length 24 more, as the code adds: `24 + len` or `len + 24` (ghost 145). -/
+def lenSyms : List Sym := [.bin .add .W64 (.lit 24) (.var 145), .bin .add .W64 (.var 145) (.lit 24)]
+
 /-- **A root pushed** at a leaf `S` from a push's head: its limbs (ghosts `x`, `x + 1`, `x + 2`)
-the 24 bytes after the proof's (own region 1), the proof's length (ghost 145) 24 more. -/
+the 24 bytes after the proof's (own region 1), the proof's length (ghost 145) 24 more (`lenSyms`). -/
 def PushedAt (S : SState) (x : Nat) : Prop :=
   (∀ j < 24, findWrite (own 1) j S.mem = some (.var (x + j / 8), j % 8)) ∧
-    ∀ j < 8, findWrite (own 0) (256 + j) S.mem = some (.bin .add .W64 (.lit 24) (.var 145), j)
+    ∃ v ∈ lenSyms, ∀ j < 8, findWrite (own 0) (256 + j) S.mem = some (v, j)
+
+/-- **The roots' values** at a leaf `S`: the word at `2944 + 8 k` of the local area the lane ghost
+`135 + k` (the three roots, `2944(%rsp)` the layers' loop's values). -/
+def ValuesAt (S : SState) : Prop :=
+  ∀ q < 9, ∀ t < 8, findWrite 8 (2944 + 8 * q + t) S.mem = some (.var (135 + q), t)
 
 /-- **The call of `do_reserve_and_handle`** at a lane store's leaf `S`: RDI the proof's
 `RawVecInner` (`240(ps)`), RSI its length (`256(ps)`), RDX `24`, RSP 8 below the local area. -/
@@ -239,6 +247,20 @@ theorem okRv2Push2 : edgeOk2 (pushσ 147) rv2 push2 26 wkRv2.S0 lims = true := b
 /-! ## `LH`'s exits: the binary layer, or the result with one layer -/
 
 theorem okPush2Bin : edgeOk2 [] push2 bin 26 wkPush2.S0 lims = true := by decide +kernel
+
+/-- From `push2`, to `bin` and to `res`, the leaves push the root of tree 2. -/
+theorem pushedPush2 : PushedAt wkPush2.S0 141 ∧ writesWithin wkPush2.S0 pushLim = true ∧
+    PushedAt wkPush2.S1 141 ∧ writesWithin wkPush2.S1 pushLim = true := by
+  unfold PushedAt; decide +kernel
+
+/-- From `push2`, to `bin` and to `res`, the leaves store the roots' values at 2944. -/
+theorem valsPush2 : ValuesAt wkPush2.S0 ∧ ValuesAt wkPush2.S1 := by
+  unfold ValuesAt; decide +kernel
+
+/-- To `res`: the point's length `0` at 80, the result's word (2912) unwritten. -/
+theorem resPush2 : (∀ t < 8, findWrite 8 (80 + t) wkPush2.S1.mem = some (.lit 0, t)) ∧
+    ∀ t < 8, findWrite 8 (2912 + t) wkPush2.S1.mem = none := by
+  decide +kernel
 
 /-- The result with the empty point: its cap `0`, its pointer dangling (`8`). -/
 theorem okPush2Res : edgeOk2 [(150, .lit 0), (151, .lit 8)] push2 res 25 wkPush2.S1 lims = true := by

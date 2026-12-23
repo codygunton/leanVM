@@ -787,16 +787,18 @@ theorem ProofApart.apart {g : Nat → BitVec 64} {d : MachineData} (h : ProofApa
   hla.2.1.forall (hpl c hc).1 hbl fun e => h pv hv.1 hv.2.1 c hc (e ▸ hb)
 
 omit [Host] in
-/-- **The block from a key across writes** that miss the layers' `Vec`s' words (`hlay`) and the
-scratch cells' capacities and pointers (`hcell`), under ghosts that keep the layers' and the
-clones': the block from `k` after them was the block from `k` before. -/
-theorem KeyBlk.frame {g g' : Nat → BitVec 64} {d d' : MachineData}
+/-- **The block from a key across writes** that miss the words `k` reads: a layer's words for
+`k = .lvl t j` (`hlay`), a scratch cell's capacity and pointer for `k = .line i` (`hcell`), under
+ghosts that keep the layers' and the clones': the block from `k` after them was the block from `k`
+before. -/
+theorem KeyBlk.frameK {g g' : Nat → BitVec 64} {d d' : MachineData}
     (hg : ∀ j, ((∃ t, j = E.blkG t) ∨ (120 ≤ j ∧ j < 129)) → g' j = g j)
-    {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
-    (hlay : ∀ t : Fin 3, ∀ j < (g (122 + 3 * t.val)).toNat, ∀ i < 16,
+    {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R) {k : BlkKey}
+    (hlay : ∀ (t : Fin 3) j, k = .lvl t j → j < (g (122 + 3 * t.val)).toNat → ∀ i < 16,
       ¬R (off (g (121 + 3 * t.val)) (24 * j) + BitVec.ofNat 64 i))
-    (hcell : ∀ i < T, ∀ o, 8 ≤ o → o < 24 → ¬R (scratchCell (sc.tbs i) sc.off + BitVec.ofNat 64 o))
-    {k : BlkKey} {c : BitVec 64 × Nat} (hcb : KeyBlk T sc a g' d' k c) : KeyBlk T sc a g d k c := by
+    (hcell : ∀ i, k = .line i → i < T → ∀ o, 8 ≤ o → o < 24 →
+      ¬R (scratchCell (sc.tbs i) sc.off + BitVec.ofNat 64 o))
+    {c : BitVec 64 × Nat} (hcb : KeyBlk T sc a g' d' k c) : KeyBlk T sc a g d k c := by
   have hs' : SameOutside d'.dmem d.dmem R := fun p hp => (hs p hp).symm
   have e0 (t : Fin 3) := hg (120 + 3 * t.val) (.inr ⟨by omega, by omega⟩)
   have e1 (t : Fin 3) := hg (121 + 3 * t.val) (.inr ⟨by omega, by omega⟩)
@@ -807,16 +809,29 @@ theorem KeyBlk.frame {g g' : Nat → BitVec 64} {d d' : MachineData}
   | .lvl t j, ⟨hj, cap, q, hc0, hc8, he⟩ =>
     rw [e1 t] at hc0 hc8
     rw [e2 t] at hj
-    refine ⟨hj, cap, q, UsizeAt.keep hc0 hs' fun i hi => hlay t j hj i (by omega), UsizeAt.keep hc8 hs' fun i hi => ?_, he⟩
+    refine ⟨hj, cap, q, UsizeAt.keep hc0 hs' fun i hi => hlay t j rfl hj i (by omega),
+      UsizeAt.keep hc8 hs' fun i hi => ?_, he⟩
     rw [off, addr_add]
-    exact hlay t j hj _ (by omega)
+    exact hlay t j rfl hj _ (by omega)
   | .line i, ⟨hi, cap, q, h8, h16, hcap, he⟩ =>
     refine ⟨hi, cap, q, ProverAsm.Transcript.X64Tier.WordAt.keep h8 hs' fun j hj => ?_,
       ProverAsm.Transcript.X64Tier.WordAt.keep h16 hs' fun j hj => ?_, hcap, he⟩
     · rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, addr_add]
-      exact hcell i hi _ (by omega) (by omega)
+      exact hcell i rfl hi _ (by omega) (by omega)
     · rw [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, addr_add]
-      exact hcell i hi _ (by omega) (by omega)
+      exact hcell i rfl hi _ (by omega) (by omega)
+
+omit [Host] in
+/-- **The block from a key across writes** that miss the layers' `Vec`s' words (`hlay`) and the
+scratch cells' capacities and pointers (`hcell`) (`KeyBlk.frameK`). -/
+theorem KeyBlk.frame {g g' : Nat → BitVec 64} {d d' : MachineData}
+    (hg : ∀ j, ((∃ t, j = E.blkG t) ∨ (120 ≤ j ∧ j < 129)) → g' j = g j)
+    {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
+    (hlay : ∀ t : Fin 3, ∀ j < (g (122 + 3 * t.val)).toNat, ∀ i < 16,
+      ¬R (off (g (121 + 3 * t.val)) (24 * j) + BitVec.ofNat 64 i))
+    (hcell : ∀ i < T, ∀ o, 8 ≤ o → o < 24 → ¬R (scratchCell (sc.tbs i) sc.off + BitVec.ofNat 64 o))
+    {k : BlkKey} {c : BitVec 64 × Nat} (hcb : KeyBlk T sc a g' d' k c) : KeyBlk T sc a g d k c :=
+  KeyBlk.frameK hg hs (fun t j _ => hlay t j) (fun i _ => hcell i) hcb
 
 omit [Host] in
 /-- **A block of the call's across writes** (`KeyBlk.frame`): a block of the call's after them was
