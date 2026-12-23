@@ -365,45 +365,45 @@ sym_walk wkSc0_31 := run code jumpTargets stops ((sdCs 0).getD 19 qs).i ((sdCs 0
 public section
 
 theorem okSc0_2_0 :
-    edgeOk2 [] (sp 0) snSc0_2_0 25 wkSc0_2.S0 [(8, 40, 1696)] = true := by
+    edgeOk2 [] (sp 0) snSc0_2_0 26 wkSc0_2.S0 [(8, 40, 1696)] = true := by
   heavy_decide
 
 theorem okSc0_2_2 :
-    edgeOk2 (srcσ wkSc0_2.S2 [(645, (.reg .r8)), (258, (.reg .rax)), (259, (.reg .r14)), (260, (.word 48)), (690, (.word 56)), (228, (.lit (.bin .add .W64 (.var 40) (.label "_RNvNCNKNvCsbEINLP2WzYj_8parallel7IN_TASK0s_023___RUST_STD_INTERNAL_VAL@DTPOFF")))), (229, (.lit (.var 229)))]) (sp 0) (sd 0).zC 25 wkSc0_2.S2
+    edgeOk2 (srcσ wkSc0_2.S2 [(645, (.reg .r8)), (258, (.reg .rax)), (259, (.reg .r14)), (260, (.word 48)), (690, (.word 56)), (229, (.lit (.var 229)))]) (sp 0) (sd 0).zC 26 wkSc0_2.S2
       [(8, 40, 1696)] = true := by
   heavy_decide
 
 theorem okSc0_2_3 :
-    edgeOk2 [] (sp 0) snSc0_2_3 25 wkSc0_2.S3 [(8, 40, 1696)] = true := by
+    edgeOk2 [] (sp 0) snSc0_2_3 26 wkSc0_2.S3 [(8, 40, 1696)] = true := by
   heavy_decide
 
 theorem okSc0_3_1 :
-    edgeOk2 (srcσ wkSc0_3.S1 [(645, (.reg .r8)), (258, (.reg .rax)), (259, (.reg .r14)), (260, (.word 48)), (690, (.word 56)), (228, (.lit (.bin .add .W64 (.var 40) (.label "_RNvNCNKNvCsbEINLP2WzYj_8parallel7IN_TASK0s_023___RUST_STD_INTERNAL_VAL@DTPOFF")))), (229, (.lit (.var 229)))]) (sp' 0) (sd 0).zC 25 wkSc0_3.S1
+    edgeOk2 (srcσ wkSc0_3.S1 [(645, (.reg .r8)), (258, (.reg .rax)), (259, (.reg .r14)), (260, (.word 48)), (690, (.word 56)), (229, (.lit (.var 229)))]) (sp' 0) (sd 0).zC 26 wkSc0_3.S1
       [(8, 48, 168)] = true := by
   heavy_decide
 
 theorem okSc0_4_0 :
-    edgeOk2 (srcσ wkSc0_4.S0 []) (ss 0) (ta 0) 25 wkSc0_4.S0
+    edgeOk2 (srcσ wkSc0_4.S0 []) (ss 0) (ta 0) 26 wkSc0_4.S0
       [(8, 1088, 2376)] = true := by
   heavy_decide
 
 theorem okSc0_4_1 :
-    edgeOk2 (srcσ wkSc0_4.S1 [(256, (.reg .r15))]) (ss 0) (sl 0 3438) 25 wkSc0_4.S1
+    edgeOk2 (srcσ wkSc0_4.S1 [(256, (.reg .r15))]) (ss 0) (sl 0 3438) 26 wkSc0_4.S1
       [(8, 1088, 2376)] = true := by
   heavy_decide
 
 theorem okSc0_6_0 :
-    edgeOk2 (srcσ wkSc0_6.S0 [(256, (.reg .r15))]) (sl 0 3444) (sl 0 3438) 25 wkSc0_6.S0
+    edgeOk2 (srcσ wkSc0_6.S0 [(256, (.reg .r15))]) (sl 0 3444) (sl 0 3438) 26 wkSc0_6.S0
       [(8, 1088, 1184)] = true := by
   heavy_decide
 
 theorem okSc0_6_1 :
-    edgeOk2 (srcσ wkSc0_6.S0 []) (sl 0 3444) (ta 0) 25 wkSc0_6.S0
+    edgeOk2 (srcσ wkSc0_6.S0 []) (sl 0 3444) (ta 0) 26 wkSc0_6.S0
       [(8, 1088, 1184)] = true := by
   heavy_decide
 
 theorem okSc0_7_2 :
-    edgeOk2 (srcσ wkSc0_7.S1 [(690, (.word 56)), (228, (.lit (.bin .add .W64 (.var 40) (.label "_RNvNCNKNvCsbEINLP2WzYj_8parallel7IN_TASK0s_023___RUST_STD_INTERNAL_VAL@DTPOFF")))), (229, (.lit (.var 229)))]) (spm 0) (sd 0).zC 25 wkSc0_7.S1
+    edgeOk2 (srcσ wkSc0_7.S1 [(690, (.word 56)), (229, (.lit (.var 229)))]) (spm 0) (sd 0).zC 26 wkSc0_7.S1
       [(8, 56, 64)] = true := by
   heavy_decide
 
@@ -447,9 +447,9 @@ theorem okSc0_10_1 :
       [(27, 0, 8)] = true := by
   heavy_decide
 
-theorem okSc0_11_2 :
-    edgeOk2 (srcσ wkSc0_11.S2 []) (sd 0).zjC ((sdCs 0).getD 0 qs) 27 wkSc0_11.S2
-      [(25, 0, 1), (8, 224, 2144)] = true := by
+theorem okSc0_11_1 :
+    edgeOk2 (srcσ wkSc0_11.S1 []) (sd 0).zjC ((sdCs 0).getD 0 qs) 27 wkSc0_11.S1
+      [(24, 0, 1), (8, 224, 2144)] = true := by
   heavy_decide
 
 theorem okSc0_12_0 :
@@ -808,12 +808,12 @@ theorem okSc0_28_0 :
 
 theorem okSc0_29_0 :
     edgeOk2 (srcσ wkSc0_29.S0 [(254, (.word 128)), (268, (.lit (.var 268))), (209, (.word 160))]) ((sdCs 0).getD 17 qs) ((sdCs 0).getD 19 qs) 27 wkSc0_29.S0
-      [(8, 128, 1184), (25, 0, 1)] = true := by
+      [(8, 128, 1184), (24, 0, 1)] = true := by
   heavy_decide
 
 theorem okSc0_29_2 :
     edgeOk2 (srcσ wkSc0_29.S2 [(239, (.reg .r15)), (240, (.reg .rcx)), (206, (.reg .r11)), (207, (.reg .r10)), (208, (.reg .rdi)), (210, (.reg .r12)), (211, (.reg .r8)), (212, (.reg .rdx)), (214, (.reg .r9)), (215, (.reg .rbx)), (216, (.reg .r14)), (217, (.reg .rsi)), (268, (.lit (.var 268))), (209, (.word 160)), (213, (.word 128)), (241, (.lit (.bin .add .W64 (.var 645) (.lit 0))))]) ((sdCs 0).getD 17 qs) ((sdCs 0).getD 18 qs) 27 wkSc0_29.S2
-      [(8, 128, 168), (25, 0, 1)] = true := by
+      [(8, 128, 168), (24, 0, 1)] = true := by
   heavy_decide
 
 theorem okSc0_30_0 :
@@ -837,7 +837,7 @@ theorem okSc0_30_5 :
   heavy_decide
 
 theorem okSc0_31_0 :
-    edgeOk2 (srcσ wkSc0_31.S0 []) ((sdCs 0).getD 19 qs) (ta 0) 25 wkSc0_31.S0
+    edgeOk2 (srcσ wkSc0_31.S0 []) ((sdCs 0).getD 19 qs) (ta 0) 26 wkSc0_31.S0
       [] = true := by
   heavy_decide
 

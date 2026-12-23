@@ -55,50 +55,50 @@ sym_walk wkS8 := run code jumpTargets stops (fin 5157).i (fin 5157).S
 public section
 
 theorem okS0_1 :
-    edgeOk2 (srcσ wkS0.S1 [(689, (.word 2184))]) rp se 25 wkS0.S1
+    edgeOk2 (srcσ wkS0.S1 [(689, (.word 2184))]) rp se 26 wkS0.S1
       [(8, 1192, 2208)] = true := by
   heavy_decide
 
 theorem okS0_2 :
-    edgeOk2 (srcσ wkS0.S1 []) rp ch 25 wkS0.S1
+    edgeOk2 (srcσ wkS0.S1 []) rp ch 26 wkS0.S1
       [(8, 1192, 2208)] = true := by
   heavy_decide
 
 theorem okS2_0 :
-    edgeOk2 [] et1 snS2_0 25 wkS2.S0 [(8, 128, 296)] = true := by
+    edgeOk2 [] et1 snS2_0 26 wkS2.S0 [(8, 128, 296)] = true := by
   heavy_decide
 
 theorem okS2_1 :
-    edgeOk2 [] et1 snS2_1 25 wkS2.S1 [(8, 128, 680)] = true := by
+    edgeOk2 [] et1 snS2_1 26 wkS2.S1 [(8, 128, 680)] = true := by
   heavy_decide
 
 theorem okS3_2 :
-    edgeOk2 (srcσ wkS3.S2 [(253, (.reg .rax)), (254, (.reg .rcx)), (255, (.lit (.bin .sub .W64 (.bin .add .W64 (.var 249) (.lit 160)) (.lit 160)))), (256, (.lit (.bin .sub .W64 (.bin .add .W64 (.var 252) (.lit 160)) (.lit 160))))]) pa l8 25 wkS3.S2
+    edgeOk2 (srcσ wkS3.S2 [(253, (.reg .rax)), (254, (.reg .rcx)), (255, (.lit (.bin .sub .W64 (.bin .add .W64 (.var 249) (.lit 160)) (.lit 160)))), (256, (.lit (.bin .sub .W64 (.bin .add .W64 (.var 252) (.lit 160)) (.lit 160))))]) pa l8 26 wkS3.S2
       [] = true := by
   heavy_decide
 
 theorem okS4_0 :
-    edgeOk2 (srcσ wkS4.S0 [(253, (.reg .rax)), (254, (.reg .rcx))]) l8 l8 27 wkS4.S0
-      [(26, 0, 192)] = true := by
+    edgeOk2 (srcσ wkS4.S0 [(253, (.reg .rax)), (254, (.reg .rcx))]) l8 l8 28 wkS4.S0
+      [(27, 0, 192)] = true := by
   heavy_decide
 
 theorem okS5_0 :
-    edgeOk2 (srcσ wkS5.S0 []) et2 (tl 0) 25 wkS5.S0
+    edgeOk2 (srcσ wkS5.S0 []) et2 (tl 0) 26 wkS5.S0
       [(8, 272, 1368)] = true := by
   heavy_decide
 
 theorem okS6_0 :
-    edgeOk2 (srcσ wkS6.S0 []) (fin 5145) (fin 5151) 25 wkS6.S0
+    edgeOk2 (srcσ wkS6.S0 []) (fin 5145) (fin 5151) 26 wkS6.S0
       [] = true := by
   heavy_decide
 
 theorem okS7_0 :
-    edgeOk2 (srcσ wkS7.S0 []) (fin 5151) (fin 5157) 25 wkS7.S0
+    edgeOk2 (srcσ wkS7.S0 []) (fin 5151) (fin 5157) 26 wkS7.S0
       [] = true := by
   heavy_decide
 
 theorem okS8_0 :
-    edgeOk2 (srcσ wkS8.S0 [(280, (.reg .rbx))]) (fin 5157) rl 25 wkS8.S0
+    edgeOk2 (srcσ wkS8.S0 [(280, (.reg .rbx))]) (fin 5157) rl 26 wkS8.S0
       [] = true := by
   heavy_decide
 

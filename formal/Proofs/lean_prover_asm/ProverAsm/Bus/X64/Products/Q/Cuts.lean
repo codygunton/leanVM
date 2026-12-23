@@ -46,7 +46,7 @@ def retT : List (Nat × Nat) :=
   [(2053, 8612), (2149, 8625), (2241, 8639), (2310, 2332), (2344, 2358), (2449, 2463), (2559, 2573),
     (2648, 2674), (2773, 2792), (3110, 3155), (3242, 3267), (3283, 4890), (3321, 3327), (3438, 3444),
     (3574, 3578), (3679, 3776), (3890, 3893), (3993, 4091), (4094, 4830), (4622, 4830), (4840, 4859),
-    (4869, 4887), (4897, 3410), (3512, 4901), (3651, 3776), (3827, 4904), (3965, 4091), (4913, 4920), (4932, 4938), (5041, 4994), (5061, 5021), (5145, 5151),
+    (4869, 4887), (4897, 3410), (3512, 4901), (3651, 3776), (3827, 4904), (3965, 4091), (4913, 4920), (4932, 4938), (5041, 4994), (5061, 5021), (5145, 5151), (3192, 5145),
     (5151, 5157)]
 
 /-- A cut of `Q` (`BIN.cutB`): R13 the constant `2^59` throughout (`RL`'s head needs it), the
@@ -115,6 +115,12 @@ def gcut (A : Cut2) (S : SState) (i g : Nat) : Cut2 :=
     regs := (rs.map (·.1)).zip rv
     vregs := vr
     words := (ws.map (·.1)).zip wv |>.map fun (q, v) ↦ ⟨q.1, q.2.1, q.2.2, v⟩ }
+
+/-- Leaf `j`'s state of a walk's leaves (a compiled check reads it from the walk). -/
+def leafAt (lv : Option (List Leaf)) (j : Nat) : SState :=
+  match (lv.getD [])[j]? with
+  | some lf => lf.S
+  | none => init [] [] [] [] []
 
 /-- The calls' directives in `Q`'s range: the walks whose calls return to two places stop there. -/
 def calls : List Nat :=
@@ -761,8 +767,12 @@ def th (k : Nat) : Cut2 :=
 /-- After the identity's `free` (directive 4830): R14 `lo_bits & 63`. -/
 def tf (k : Nat) : Cut2 := qcut 4830 [(.r14, loM)] (wM ++ wTurn k)
 
-/-- The messages kept and the `SplitEq` dropped (`.LBB384_582` on): after each `free`. -/
-def fin (i : Nat) : Cut2 := qcut i [] wM
+/-- The messages kept and the `SplitEq` dropped (`.LBB384_582` on): after each `free`; the words the
+messages' moves (5067 to 5140) overwrite dropped. -/
+def fin (i : Nat) : Cut2 :=
+  qcut i [] (wM.filter fun w ↦ w.off ∉ [32, 80, 216, 272, 280, 288, 296, 304, 328, 352, 368, 376, 384, 408,
+    416, 424, 432, 440, 448, 456, 512, 528, 536, 544, 552, 560, 568, 576, 608, 1088, 1120, 1152, 2208, 2464,
+    2496, 2528])
 
 /-- Tree `k`'s turn's cuts. -/
 def turn (k : Nat) : List Cut2 :=

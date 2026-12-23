@@ -1,0 +1,846 @@
+module
+
+public import ProverAsm.Bus.X64.Products.Q.Cuts
+public import ProverAsm.Bus.X64.Products.RL.Cuts
+public import ProverAsm.Bus.X64.Products.Ghosts
+public import ProverAsm.Heavy
+public import Elf.X64.Sym.WalkCmd
+public import Elf.X64.Sym.Cfg.Call2
+public meta import Elf.X64.Sym.WalkCmd
+public meta import ProverAsm.Bus.X64.Products.Q.Cuts
+public meta import ProverAsm.Bus.X64.Products.RL.Cuts
+public meta import ProverAsm.Bus.X64.Products.Ghosts
+public meta import Bridge.ProverX64V3Clmul.Code.Bus.GkrProveProductsWith
+
+/-!
+# `gkr::prove_products_with`: `Q`'s walks, `round_message_scalar` of tree 1 and its dispatch
+
+A walk from each cut, and each leaf at a cut checked (`edgeOk2`, the next cut's ghosts read off the
+leaf, `srcσ`; the leaf's writes' ranges). A walk whose calls return to two places stops at each call
+(`Q.calls`), at a cut `snap` of its leaf there, whose walk is the call. A leaf at a panic label is not
+checked here; the calls' leaves are checked against their callees' contracts.
+-/
+
+namespace ProverAsm.Bus.X64.Products.Q
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverX64V3Clmul.Bus.GkrProveProductsWith
+
+set_option Elab.async false
+
+sym_walk wkSc1_0 := run code jumpTargets stops (sc 1 3283).i (sc 1 3283).S
+sym_walk wkSc1_1 := run code jumpTargets stops (sc 1 4890).i (sc 1 4890).S
+sym_walk wkSc1_2 := run code jumpTargets (stops ++ calls) (sp 1).i (sp 1).S
+@[expose] public section
+
+def snSc1_2_0 : Cut2 := snap (sp 1) wkSc1_2.S0 4896
+
+end
+
+sym_walk wkSc1_2_0 := run code jumpTargets stops snSc1_2_0.i snSc1_2_0.S
+@[expose] public section
+
+def snSc1_2_3 : Cut2 := snap (sp 1) wkSc1_2.S3 3409
+
+end
+
+sym_walk wkSc1_2_3 := run code jumpTargets stops snSc1_2_3.i snSc1_2_3.S
+sym_walk wkSc1_3 := run code jumpTargets stops (sp' 1).i (sp' 1).S
+sym_walk wkSc1_4 := run code jumpTargets stops (ss 1).i (ss 1).S
+sym_walk wkSc1_5 := run code jumpTargets stops (sl 1 3438).i (sl 1 3438).S
+sym_walk wkSc1_6 := run code jumpTargets stops (sl 1 3444).i (sl 1 3444).S
+sym_walk wkSc1_7 := run code jumpTargets stops (spm 1).i (spm 1).S
+sym_walk wkSc1_8 := run code jumpTargets stops (sd 1).zC.i (sd 1).zC.S
+sym_walk wkSc1_9 := run code jumpTargets stops (sd 1).z4C.i (sd 1).z4C.S
+sym_walk wkSc1_10 := run code jumpTargets stops (sd 1).z1C.i (sd 1).z1C.S
+sym_walk wkSc1_11 := run code jumpTargets stops (sd 1).zjC.i (sd 1).zjC.S
+sym_walk wkSc1_12 := run code jumpTargets (stops ++ calls) ((sdCs 1).getD 0 qs).i ((sdCs 1).getD 0 qs).S
+@[expose] public section
+
+def snSc1_12_1 : Cut2 := snap ((sdCs 1).getD 0 qs) wkSc1_12.S1 3964
+
+end
+
+sym_walk wkSc1_12_1 := run code jumpTargets stops snSc1_12_1.i snSc1_12_1.S
+@[expose] public section
+
+def snSc1_12_3 : Cut2 := snap ((sdCs 1).getD 0 qs) wkSc1_12.S3 3964
+
+end
+
+sym_walk wkSc1_12_3 := run code jumpTargets stops snSc1_12_3.i snSc1_12_3.S
+@[expose] public section
+
+def snSc1_12_4 : Cut2 := snap ((sdCs 1).getD 0 qs) wkSc1_12.S4 4927
+
+end
+
+sym_walk wkSc1_12_4 := run code jumpTargets stops snSc1_12_4.i snSc1_12_4.S
+sym_walk wkSc1_13 := run code jumpTargets stops ((sdCs 1).getD 1 qs).i ((sdCs 1).getD 1 qs).S
+sym_walk wkSc1_14 := run code jumpTargets stops ((sdCs 1).getD 2 qs).i ((sdCs 1).getD 2 qs).S
+sym_walk wkSc1_15 := run code jumpTargets stops ((sdCs 1).getD 3 qs).i ((sdCs 1).getD 3 qs).S
+sym_walk wkSc1_16 := run code jumpTargets stops ((sdCs 1).getD 4 qs).i ((sdCs 1).getD 4 qs).S
+sym_walk wkSc1_17 := run code jumpTargets stops ((sdCs 1).getD 5 qs).i ((sdCs 1).getD 5 qs).S
+sym_walk wkSc1_18 := run code jumpTargets stops ((sdCs 1).getD 6 qs).i ((sdCs 1).getD 6 qs).S
+sym_walk wkSc1_19 := run code jumpTargets stops ((sdCs 1).getD 7 qs).i ((sdCs 1).getD 7 qs).S
+sym_walk wkSc1_20 := run code jumpTargets stops ((sdCs 1).getD 8 qs).i ((sdCs 1).getD 8 qs).S
+sym_walk wkSc1_21 := run code jumpTargets (stops ++ calls) ((sdCs 1).getD 9 qs).i ((sdCs 1).getD 9 qs).S
+@[expose] public section
+
+def snSc1_21_0 : Cut2 := snap ((sdCs 1).getD 9 qs) wkSc1_21.S0 4966
+
+end
+
+sym_walk wkSc1_21_0 := run code jumpTargets stops snSc1_21_0.i snSc1_21_0.S
+@[expose] public section
+
+def snSc1_21_2 : Cut2 := snap ((sdCs 1).getD 9 qs) wkSc1_21.S2 5050
+
+end
+
+sym_walk wkSc1_21_2 := run code jumpTargets stops snSc1_21_2.i snSc1_21_2.S
+@[expose] public section
+
+def snSc1_21_3 : Cut2 := snap ((sdCs 1).getD 9 qs) wkSc1_21.S3 5020
+
+end
+
+sym_walk wkSc1_21_3 := run code jumpTargets stops snSc1_21_3.i snSc1_21_3.S
+@[expose] public section
+
+def snSc1_21_6 : Cut2 := snap ((sdCs 1).getD 9 qs) wkSc1_21.S5 5060
+
+end
+
+sym_walk wkSc1_21_6 := run code jumpTargets stops snSc1_21_6.i snSc1_21_6.S
+@[expose] public section
+
+def snSc1_21_7 : Cut2 := snap ((sdCs 1).getD 9 qs) wkSc1_21.S3 5020
+
+end
+
+sym_walk wkSc1_21_7 := run code jumpTargets stops snSc1_21_7.i snSc1_21_7.S
+@[expose] public section
+
+def snSc1_21_10 : Cut2 := snap ((sdCs 1).getD 9 qs) wkSc1_21.S6 4960
+
+end
+
+sym_walk wkSc1_21_10 := run code jumpTargets stops snSc1_21_10.i snSc1_21_10.S
+sym_walk wkSc1_22 := run code jumpTargets (stops ++ calls) ((sdCs 1).getD 10 qs).i ((sdCs 1).getD 10 qs).S
+@[expose] public section
+
+def snSc1_22_1 : Cut2 := snap ((sdCs 1).getD 10 qs) wkSc1_22.S1 4966
+
+end
+
+sym_walk wkSc1_22_1 := run code jumpTargets stops snSc1_22_1.i snSc1_22_1.S
+@[expose] public section
+
+def snSc1_22_3 : Cut2 := snap ((sdCs 1).getD 10 qs) wkSc1_22.S3 5050
+
+end
+
+sym_walk wkSc1_22_3 := run code jumpTargets stops snSc1_22_3.i snSc1_22_3.S
+@[expose] public section
+
+def snSc1_22_4 : Cut2 := snap ((sdCs 1).getD 10 qs) wkSc1_22.S4 5020
+
+end
+
+sym_walk wkSc1_22_4 := run code jumpTargets stops snSc1_22_4.i snSc1_22_4.S
+@[expose] public section
+
+def snSc1_22_7 : Cut2 := snap ((sdCs 1).getD 10 qs) wkSc1_22.S6 5060
+
+end
+
+sym_walk wkSc1_22_7 := run code jumpTargets stops snSc1_22_7.i snSc1_22_7.S
+@[expose] public section
+
+def snSc1_22_8 : Cut2 := snap ((sdCs 1).getD 10 qs) wkSc1_22.S4 5020
+
+end
+
+sym_walk wkSc1_22_8 := run code jumpTargets stops snSc1_22_8.i snSc1_22_8.S
+@[expose] public section
+
+def snSc1_22_11 : Cut2 := snap ((sdCs 1).getD 10 qs) wkSc1_22.S7 4960
+
+end
+
+sym_walk wkSc1_22_11 := run code jumpTargets stops snSc1_22_11.i snSc1_22_11.S
+sym_walk wkSc1_23 := run code jumpTargets (stops ++ calls) ((sdCs 1).getD 11 qs).i ((sdCs 1).getD 11 qs).S
+@[expose] public section
+
+def snSc1_23_1 : Cut2 := snap ((sdCs 1).getD 11 qs) wkSc1_23.S1 5050
+
+end
+
+sym_walk wkSc1_23_1 := run code jumpTargets stops snSc1_23_1.i snSc1_23_1.S
+@[expose] public section
+
+def snSc1_23_2 : Cut2 := snap ((sdCs 1).getD 11 qs) wkSc1_23.S2 5007
+
+end
+
+sym_walk wkSc1_23_2 := run code jumpTargets stops snSc1_23_2.i snSc1_23_2.S
+@[expose] public section
+
+def snSc1_23_3 : Cut2 := snap ((sdCs 1).getD 11 qs) wkSc1_23.S3 5020
+
+end
+
+sym_walk wkSc1_23_3 := run code jumpTargets stops snSc1_23_3.i snSc1_23_3.S
+@[expose] public section
+
+def snSc1_23_6 : Cut2 := snap ((sdCs 1).getD 11 qs) wkSc1_23.S5 5060
+
+end
+
+sym_walk wkSc1_23_6 := run code jumpTargets stops snSc1_23_6.i snSc1_23_6.S
+@[expose] public section
+
+def snSc1_23_7 : Cut2 := snap ((sdCs 1).getD 11 qs) wkSc1_23.S3 5020
+
+end
+
+sym_walk wkSc1_23_7 := run code jumpTargets stops snSc1_23_7.i snSc1_23_7.S
+@[expose] public section
+
+def snSc1_23_10 : Cut2 := snap ((sdCs 1).getD 11 qs) wkSc1_23.S6 4966
+
+end
+
+sym_walk wkSc1_23_10 := run code jumpTargets stops snSc1_23_10.i snSc1_23_10.S
+sym_walk wkSc1_24 := run code jumpTargets (stops ++ calls) ((sdCs 1).getD 12 qs).i ((sdCs 1).getD 12 qs).S
+@[expose] public section
+
+def snSc1_24_0 : Cut2 := snap ((sdCs 1).getD 12 qs) wkSc1_24.S0 5007
+
+end
+
+sym_walk wkSc1_24_0 := run code jumpTargets stops snSc1_24_0.i snSc1_24_0.S
+@[expose] public section
+
+def snSc1_24_1 : Cut2 := snap ((sdCs 1).getD 12 qs) wkSc1_24.S1 5020
+
+end
+
+sym_walk wkSc1_24_1 := run code jumpTargets stops snSc1_24_1.i snSc1_24_1.S
+@[expose] public section
+
+def snSc1_24_4 : Cut2 := snap ((sdCs 1).getD 12 qs) wkSc1_24.S3 5060
+
+end
+
+sym_walk wkSc1_24_4 := run code jumpTargets stops snSc1_24_4.i snSc1_24_4.S
+@[expose] public section
+
+def snSc1_24_5 : Cut2 := snap ((sdCs 1).getD 12 qs) wkSc1_24.S1 5020
+
+end
+
+sym_walk wkSc1_24_5 := run code jumpTargets stops snSc1_24_5.i snSc1_24_5.S
+@[expose] public section
+
+def snSc1_24_8 : Cut2 := snap ((sdCs 1).getD 12 qs) wkSc1_24.S4 5050
+
+end
+
+sym_walk wkSc1_24_8 := run code jumpTargets stops snSc1_24_8.i snSc1_24_8.S
+@[expose] public section
+
+def snSc1_24_9 : Cut2 := snap ((sdCs 1).getD 12 qs) wkSc1_24.S0 5007
+
+end
+
+sym_walk wkSc1_24_9 := run code jumpTargets stops snSc1_24_9.i snSc1_24_9.S
+@[expose] public section
+
+def snSc1_24_10 : Cut2 := snap ((sdCs 1).getD 12 qs) wkSc1_24.S1 5020
+
+end
+
+sym_walk wkSc1_24_10 := run code jumpTargets stops snSc1_24_10.i snSc1_24_10.S
+@[expose] public section
+
+def snSc1_24_13 : Cut2 := snap ((sdCs 1).getD 12 qs) wkSc1_24.S3 5060
+
+end
+
+sym_walk wkSc1_24_13 := run code jumpTargets stops snSc1_24_13.i snSc1_24_13.S
+@[expose] public section
+
+def snSc1_24_14 : Cut2 := snap ((sdCs 1).getD 12 qs) wkSc1_24.S1 5020
+
+end
+
+sym_walk wkSc1_24_14 := run code jumpTargets stops snSc1_24_14.i snSc1_24_14.S
+sym_walk wkSc1_25 := run code jumpTargets (stops ++ calls) ((sdCs 1).getD 13 qs).i ((sdCs 1).getD 13 qs).S
+@[expose] public section
+
+def snSc1_25_0 : Cut2 := snap ((sdCs 1).getD 13 qs) wkSc1_25.S0 5007
+
+end
+
+sym_walk wkSc1_25_0 := run code jumpTargets stops snSc1_25_0.i snSc1_25_0.S
+@[expose] public section
+
+def snSc1_25_1 : Cut2 := snap ((sdCs 1).getD 13 qs) wkSc1_25.S1 5020
+
+end
+
+sym_walk wkSc1_25_1 := run code jumpTargets stops snSc1_25_1.i snSc1_25_1.S
+@[expose] public section
+
+def snSc1_25_4 : Cut2 := snap ((sdCs 1).getD 13 qs) wkSc1_25.S3 5060
+
+end
+
+sym_walk wkSc1_25_4 := run code jumpTargets stops snSc1_25_4.i snSc1_25_4.S
+@[expose] public section
+
+def snSc1_25_5 : Cut2 := snap ((sdCs 1).getD 13 qs) wkSc1_25.S1 5020
+
+end
+
+sym_walk wkSc1_25_5 := run code jumpTargets stops snSc1_25_5.i snSc1_25_5.S
+@[expose] public section
+
+def snSc1_25_8 : Cut2 := snap ((sdCs 1).getD 13 qs) wkSc1_25.S4 5007
+
+end
+
+sym_walk wkSc1_25_8 := run code jumpTargets stops snSc1_25_8.i snSc1_25_8.S
+@[expose] public section
+
+def snSc1_25_9 : Cut2 := snap ((sdCs 1).getD 13 qs) wkSc1_25.S5 5020
+
+end
+
+sym_walk wkSc1_25_9 := run code jumpTargets stops snSc1_25_9.i snSc1_25_9.S
+@[expose] public section
+
+def snSc1_25_12 : Cut2 := snap ((sdCs 1).getD 13 qs) wkSc1_25.S7 5060
+
+end
+
+sym_walk wkSc1_25_12 := run code jumpTargets stops snSc1_25_12.i snSc1_25_12.S
+@[expose] public section
+
+def snSc1_25_13 : Cut2 := snap ((sdCs 1).getD 13 qs) wkSc1_25.S5 5020
+
+end
+
+sym_walk wkSc1_25_13 := run code jumpTargets stops snSc1_25_13.i snSc1_25_13.S
+sym_walk wkSc1_26 := run code jumpTargets (stops ++ calls) ((sdCs 1).getD 14 qs).i ((sdCs 1).getD 14 qs).S
+@[expose] public section
+
+def snSc1_26_0 : Cut2 := snap ((sdCs 1).getD 14 qs) wkSc1_26.S0 5060
+
+end
+
+sym_walk wkSc1_26_0 := run code jumpTargets stops snSc1_26_0.i snSc1_26_0.S
+@[expose] public section
+
+def snSc1_26_1 : Cut2 := snap ((sdCs 1).getD 14 qs) wkSc1_26.S1 5020
+
+end
+
+sym_walk wkSc1_26_1 := run code jumpTargets stops snSc1_26_1.i snSc1_26_1.S
+@[expose] public section
+
+def snSc1_26_4 : Cut2 := snap ((sdCs 1).getD 14 qs) wkSc1_26.S1 5020
+
+end
+
+sym_walk wkSc1_26_4 := run code jumpTargets stops snSc1_26_4.i snSc1_26_4.S
+sym_walk wkSc1_27 := run code jumpTargets stops ((sdCs 1).getD 15 qs).i ((sdCs 1).getD 15 qs).S
+sym_walk wkSc1_28 := run code jumpTargets stops ((sdCs 1).getD 16 qs).i ((sdCs 1).getD 16 qs).S
+sym_walk wkSc1_29 := run code jumpTargets stops ((sdCs 1).getD 17 qs).i ((sdCs 1).getD 17 qs).S
+sym_walk wkSc1_30 := run code jumpTargets stops ((sdCs 1).getD 18 qs).i ((sdCs 1).getD 18 qs).S
+sym_walk wkSc1_31 := run code jumpTargets stops ((sdCs 1).getD 19 qs).i ((sdCs 1).getD 19 qs).S
+
+public section
+
+theorem okSc1_2_0 :
+    edgeOk2 [] (sp 1) snSc1_2_0 26 wkSc1_2.S0 [(8, 40, 1696)] = true := by
+  heavy_decide
+
+theorem okSc1_2_2 :
+    edgeOk2 (srcσ wkSc1_2.S2 [(645, (.reg .r8)), (258, (.reg .rax)), (259, (.reg .r14)), (260, (.word 48)), (690, (.word 56)), (229, (.lit (.var 229)))]) (sp 1) (sd 1).zC 26 wkSc1_2.S2
+      [(8, 40, 1696)] = true := by
+  heavy_decide
+
+theorem okSc1_2_3 :
+    edgeOk2 [] (sp 1) snSc1_2_3 26 wkSc1_2.S3 [(8, 40, 1696)] = true := by
+  heavy_decide
+
+theorem okSc1_3_1 :
+    edgeOk2 (srcσ wkSc1_3.S1 [(645, (.reg .r8)), (258, (.reg .rax)), (259, (.reg .r14)), (260, (.word 48)), (690, (.word 56)), (229, (.lit (.var 229)))]) (sp' 1) (sd 1).zC 26 wkSc1_3.S1
+      [(8, 48, 168)] = true := by
+  heavy_decide
+
+theorem okSc1_4_0 :
+    edgeOk2 (srcσ wkSc1_4.S0 []) (ss 1) (ta 1) 26 wkSc1_4.S0
+      [(8, 1088, 2376)] = true := by
+  heavy_decide
+
+theorem okSc1_4_1 :
+    edgeOk2 (srcσ wkSc1_4.S1 [(256, (.reg .r15))]) (ss 1) (sl 1 3438) 26 wkSc1_4.S1
+      [(8, 1088, 2376)] = true := by
+  heavy_decide
+
+theorem okSc1_6_0 :
+    edgeOk2 (srcσ wkSc1_6.S0 [(256, (.reg .r15))]) (sl 1 3444) (sl 1 3438) 26 wkSc1_6.S0
+      [(8, 1088, 1184)] = true := by
+  heavy_decide
+
+theorem okSc1_6_1 :
+    edgeOk2 (srcσ wkSc1_6.S0 []) (sl 1 3444) (ta 1) 26 wkSc1_6.S0
+      [(8, 1088, 1184)] = true := by
+  heavy_decide
+
+theorem okSc1_7_2 :
+    edgeOk2 (srcσ wkSc1_7.S1 [(690, (.word 56)), (229, (.lit (.var 229)))]) (spm 1) (sd 1).zC 26 wkSc1_7.S1
+      [(8, 56, 64)] = true := by
+  heavy_decide
+
+theorem okSc1_8_0 :
+    edgeOk2 (srcσ wkSc1_8.S0 []) (sd 1).zC (sd 1).zjC 27 wkSc1_8.S0
+      [] = true := by
+  heavy_decide
+
+theorem okSc1_8_1 :
+    edgeOk2 (srcσ wkSc1_8.S1 [(646, (.reg .rcx)), (647, (.reg .rdx)), (648, (.reg .rax)), (649, (.lit (.bin .sub .W64 (.bin .add .W64 (.var 645) (.lit 384)) (.lit 384))))]) (sd 1).zC (sd 1).z4C 27 wkSc1_8.S1
+      [] = true := by
+  heavy_decide
+
+theorem okSc1_8_2 :
+    edgeOk2 (srcσ wkSc1_8.S2 [(650, (.reg .rcx)), (651, (.reg .rdx)), (648, (.reg .rax)), (649, (.lit (.bin .add .W64 (.var 645) (.lit 0))))]) (sd 1).zC (sd 1).z1C 27 wkSc1_8.S2
+      [] = true := by
+  heavy_decide
+
+theorem okSc1_9_0 :
+    edgeOk2 (srcσ wkSc1_9.S0 [(646, (.reg .rcx)), (649, (.lit (.bin .sub .W64 (.ptr 27 896) (.lit 384))))]) (sd 1).z4C (sd 1).z4C 27 wkSc1_9.S0
+      [(27, 0, 392)] = true := by
+  heavy_decide
+
+theorem okSc1_9_1 :
+    edgeOk2 (srcσ wkSc1_9.S1 []) (sd 1).z4C (sd 1).zjC 27 wkSc1_9.S1
+      [(27, 0, 392)] = true := by
+  heavy_decide
+
+theorem okSc1_9_2 :
+    edgeOk2 (srcσ wkSc1_9.S2 [(650, (.reg .rcx)), (651, (.reg .rdx)), (648, (.reg .rax))]) (sd 1).z4C (sd 1).z1C 28 wkSc1_9.S2
+      [(27, 0, 392)] = true := by
+  heavy_decide
+
+theorem okSc1_10_0 :
+    edgeOk2 (srcσ wkSc1_10.S0 [(651, (.reg .rdx))]) (sd 1).z1C (sd 1).z1C 28 wkSc1_10.S0
+      [(27, 0, 8)] = true := by
+  heavy_decide
+
+theorem okSc1_10_1 :
+    edgeOk2 (srcσ wkSc1_10.S0 []) (sd 1).z1C (sd 1).zjC 27 wkSc1_10.S0
+      [(27, 0, 8)] = true := by
+  heavy_decide
+
+theorem okSc1_11_1 :
+    edgeOk2 (srcσ wkSc1_11.S1 []) (sd 1).zjC ((sdCs 1).getD 0 qs) 27 wkSc1_11.S1
+      [(24, 0, 1), (8, 224, 2144)] = true := by
+  heavy_decide
+
+theorem okSc1_12_0 :
+    edgeOk2 (srcσ wkSc1_12.S0 [(268, (.lit (.var 255)))]) ((sdCs 1).getD 0 qs) ((sdCs 1).getD 17 qs) 27 wkSc1_12.S0
+      [(8, 216, 224)] = true := by
+  heavy_decide
+
+theorem okSc1_12_1 :
+    edgeOk2 [] ((sdCs 1).getD 0 qs) snSc1_12_1 27 wkSc1_12.S1 [(8, 216, 224)] = true := by
+  heavy_decide
+
+theorem okSc1_12_2 :
+    edgeOk2 (srcσ wkSc1_12.S2 [(268, (.lit (.var 255)))]) ((sdCs 1).getD 0 qs) ((sdCs 1).getD 17 qs) 27 wkSc1_12.S2
+      [(8, 216, 224)] = true := by
+  heavy_decide
+
+theorem okSc1_12_3 :
+    edgeOk2 [] ((sdCs 1).getD 0 qs) snSc1_12_3 27 wkSc1_12.S3 [(8, 216, 224)] = true := by
+  heavy_decide
+
+theorem okSc1_12_4 :
+    edgeOk2 [] ((sdCs 1).getD 0 qs) snSc1_12_4 27 wkSc1_12.S4 [(8, 216, 224)] = true := by
+  heavy_decide
+
+theorem okSc1_13_0 :
+    edgeOk2 (srcσ wkSc1_13.S0 []) ((sdCs 1).getD 1 qs) ((sdCs 1).getD 0 qs) 27 wkSc1_13.S0
+      [] = true := by
+  heavy_decide
+
+theorem okSc1_15_2 :
+    edgeOk2 (srcσ wkSc1_15.S2 [(269, (.reg .r14)), (270, (.reg .rbx)), (271, (.reg .r12)), (268, (.lit (.lit 0))), (272, (.lit (.bin .add .W64 (.bin .add .W64 (.load 26 576 8) (.lit 0)) (.lit 24))))]) ((sdCs 1).getD 3 qs) ((sdCs 1).getD 6 qs) 27 wkSc1_15.S2
+      [(26, 0, 536), (8, 40, 1448)] = true := by
+  heavy_decide
+
+theorem okSc1_15_3 :
+    edgeOk2 (srcσ wkSc1_15.S3 [(268, (.lit (.lit 0)))]) ((sdCs 1).getD 3 qs) ((sdCs 1).getD 5 qs) 27 wkSc1_15.S3
+      [(26, 0, 536), (8, 40, 1448)] = true := by
+  heavy_decide
+
+theorem okSc1_16_1 :
+    edgeOk2 (srcσ wkSc1_16.S1 [(269, (.reg .r14)), (270, (.reg .rbx)), (271, (.reg .r12)), (268, (.lit (.un .trunc .W32 (.bin .merge .W8 (.reg .rax) (.bin .xor .W8 (.reg .rax) (.lit 1)))))), (272, (.lit (.bin .add .W64 (.bin .add .W64 (.load 26 576 8) (.lit 0)) (.lit 24))))]) ((sdCs 1).getD 4 qs) ((sdCs 1).getD 6 qs) 27 wkSc1_16.S1
+      [(26, 0, 536), (8, 40, 1448)] = true := by
+  heavy_decide
+
+theorem okSc1_16_2 :
+    edgeOk2 (srcσ wkSc1_16.S2 [(268, (.lit (.un .trunc .W32 (.bin .merge .W8 (.reg .rax) (.bin .xor .W8 (.reg .rax) (.lit 1))))))]) ((sdCs 1).getD 4 qs) ((sdCs 1).getD 5 qs) 27 wkSc1_16.S2
+      [(26, 0, 536), (8, 40, 1448)] = true := by
+  heavy_decide
+
+theorem okSc1_18_0 :
+    edgeOk2 (srcσ wkSc1_18.S0 [(268, (.lit (.var 268)))]) ((sdCs 1).getD 6 qs) ((sdCs 1).getD 5 qs) 27 wkSc1_18.S0
+      [] = true := by
+  heavy_decide
+
+theorem okSc1_18_1 :
+    edgeOk2 (srcσ wkSc1_18.S0 [(270, (.reg .rbx)), (268, (.lit (.var 268)))]) ((sdCs 1).getD 6 qs) ((sdCs 1).getD 6 qs) 29 wkSc1_18.S0
+      [] = true := by
+  heavy_decide
+
+theorem okSc1_18_2 :
+    edgeOk2 (srcσ wkSc1_18.S1 [(268, (.lit (.var 268)))]) ((sdCs 1).getD 6 qs) ((sdCs 1).getD 5 qs) 27 wkSc1_18.S1
+      [] = true := by
+  heavy_decide
+
+theorem okSc1_18_3 :
+    edgeOk2 (srcσ wkSc1_18.S1 [(270, (.reg .rbx)), (268, (.lit (.var 268)))]) ((sdCs 1).getD 6 qs) ((sdCs 1).getD 6 qs) 29 wkSc1_18.S1
+      [] = true := by
+  heavy_decide
+
+theorem okSc1_18_4 :
+    edgeOk2 (srcσ wkSc1_18.S2 [(268, (.lit (.var 268)))]) ((sdCs 1).getD 6 qs) ((sdCs 1).getD 5 qs) 27 wkSc1_18.S2
+      [(28, 40, 44)] = true := by
+  heavy_decide
+
+theorem okSc1_18_5 :
+    edgeOk2 (srcσ wkSc1_18.S2 [(270, (.reg .rbx)), (268, (.lit (.var 268)))]) ((sdCs 1).getD 6 qs) ((sdCs 1).getD 6 qs) 29 wkSc1_18.S2
+      [(28, 40, 44)] = true := by
+  heavy_decide
+
+theorem okSc1_19_0 :
+    edgeOk2 (srcσ wkSc1_19.S0 [(268, (.lit (.var 268)))]) ((sdCs 1).getD 7 qs) ((sdCs 1).getD 5 qs) 27 wkSc1_19.S0
+      [] = true := by
+  heavy_decide
+
+theorem okSc1_19_1 :
+    edgeOk2 (srcσ wkSc1_19.S0 [(270, (.reg .rbx)), (268, (.lit (.var 268))), (272, (.lit (.bin .add .W64 (.bin .add .W64 (.var 269) (.bin .add .W64 (.lit 24) (.var 270))) (.lit 24))))]) ((sdCs 1).getD 7 qs) ((sdCs 1).getD 6 qs) 27 wkSc1_19.S0
+      [] = true := by
+  heavy_decide
+
+theorem okSc1_20_0 :
+    edgeOk2 (srcσ wkSc1_20.S0 [(274, (.reg .rax)), (268, (.lit (.var 268)))]) ((sdCs 1).getD 8 qs) ((sdCs 1).getD 9 qs) 27 wkSc1_20.S0
+      [] = true := by
+  heavy_decide
+
+theorem okSc1_21_0 :
+    edgeOk2 [] ((sdCs 1).getD 9 qs) snSc1_21_0 27 wkSc1_21.S0 [(26, 256, 548)] = true := by
+  heavy_decide
+
+theorem okSc1_21_2 :
+    edgeOk2 [] ((sdCs 1).getD 9 qs) snSc1_21_2 27 wkSc1_21.S2 [(8, 128, 344), (26, 256, 560)] = true := by
+  heavy_decide
+
+theorem okSc1_21_3 :
+    edgeOk2 [] ((sdCs 1).getD 9 qs) snSc1_21_3 27 wkSc1_21.S3 [(26, 256, 560)] = true := by
+  heavy_decide
+
+theorem okSc1_21_4 :
+    edgeOk2 (srcσ wkSc1_21.S4 [(268, (.lit (.var 268)))]) ((sdCs 1).getD 9 qs) ((sdCs 1).getD 17 qs) 27 wkSc1_21.S4
+      [(26, 256, 560)] = true := by
+  heavy_decide
+
+theorem okSc1_21_6 :
+    edgeOk2 [] ((sdCs 1).getD 9 qs) snSc1_21_6 27 wkSc1_21.S5 [(8, 128, 136), (26, 256, 560)] = true := by
+  heavy_decide
+
+theorem okSc1_21_7 :
+    edgeOk2 [] ((sdCs 1).getD 9 qs) snSc1_21_7 27 wkSc1_21.S3 [(26, 256, 560)] = true := by
+  heavy_decide
+
+theorem okSc1_21_8 :
+    edgeOk2 (srcσ wkSc1_21.S4 [(268, (.lit (.var 268)))]) ((sdCs 1).getD 9 qs) ((sdCs 1).getD 17 qs) 27 wkSc1_21.S4
+      [(26, 256, 560)] = true := by
+  heavy_decide
+
+theorem okSc1_21_10 :
+    edgeOk2 [] ((sdCs 1).getD 9 qs) snSc1_21_10 27 wkSc1_21.S6 [(26, 256, 264)] = true := by
+  heavy_decide
+
+theorem okSc1_21_11 :
+    edgeOk2 (srcσ wkSc1_21.S7 [(275, (.reg .rax)), (268, (.lit (.var 268)))]) ((sdCs 1).getD 9 qs) ((sdCs 1).getD 10 qs) 27 wkSc1_21.S7
+      [(26, 256, 264)] = true := by
+  heavy_decide
+
+theorem okSc1_21_12 :
+    edgeOk2 (srcσ wkSc1_21.S8 [(274, (.reg .rax)), (268, (.lit (.var 268)))]) ((sdCs 1).getD 9 qs) ((sdCs 1).getD 9 qs) 27 wkSc1_21.S8
+      [] = true := by
+  heavy_decide
+
+theorem okSc1_22_0 :
+    edgeOk2 (srcσ wkSc1_22.S0 [(268, (.lit (.var 268)))]) ((sdCs 1).getD 10 qs) ((sdCs 1).getD 10 qs) 27 wkSc1_22.S0
+      [] = true := by
+  heavy_decide
+
+theorem okSc1_22_1 :
+    edgeOk2 [] ((sdCs 1).getD 10 qs) snSc1_22_1 27 wkSc1_22.S1 [(26, 544, 548)] = true := by
+  heavy_decide
+
+theorem okSc1_22_3 :
+    edgeOk2 [] ((sdCs 1).getD 10 qs) snSc1_22_3 27 wkSc1_22.S3 [(8, 128, 344), (26, 544, 560)] = true := by
+  heavy_decide
+
+theorem okSc1_22_4 :
+    edgeOk2 [] ((sdCs 1).getD 10 qs) snSc1_22_4 27 wkSc1_22.S4 [(26, 536, 560)] = true := by
+  heavy_decide
+
+theorem okSc1_22_5 :
+    edgeOk2 (srcσ wkSc1_22.S5 [(268, (.lit (.var 268)))]) ((sdCs 1).getD 10 qs) ((sdCs 1).getD 17 qs) 27 wkSc1_22.S5
+      [(26, 536, 560)] = true := by
+  heavy_decide
+
+theorem okSc1_22_7 :
+    edgeOk2 [] ((sdCs 1).getD 10 qs) snSc1_22_7 27 wkSc1_22.S6 [(8, 128, 136), (26, 544, 560)] = true := by
+  heavy_decide
+
+theorem okSc1_22_8 :
+    edgeOk2 [] ((sdCs 1).getD 10 qs) snSc1_22_8 27 wkSc1_22.S4 [(26, 536, 560)] = true := by
+  heavy_decide
+
+theorem okSc1_22_9 :
+    edgeOk2 (srcσ wkSc1_22.S5 [(268, (.lit (.var 268)))]) ((sdCs 1).getD 10 qs) ((sdCs 1).getD 17 qs) 27 wkSc1_22.S5
+      [(26, 536, 560)] = true := by
+  heavy_decide
+
+theorem okSc1_22_11 :
+    edgeOk2 [] ((sdCs 1).getD 10 qs) snSc1_22_11 27 wkSc1_22.S7 [] = true := by
+  heavy_decide
+
+theorem okSc1_23_1 :
+    edgeOk2 [] ((sdCs 1).getD 11 qs) snSc1_23_1 27 wkSc1_23.S1 [(8, 128, 344), (26, 552, 560)] = true := by
+  heavy_decide
+
+theorem okSc1_23_2 :
+    edgeOk2 [] ((sdCs 1).getD 11 qs) snSc1_23_2 27 wkSc1_23.S2 [(8, 128, 136), (26, 544, 560)] = true := by
+  heavy_decide
+
+theorem okSc1_23_3 :
+    edgeOk2 [] ((sdCs 1).getD 11 qs) snSc1_23_3 27 wkSc1_23.S3 [(26, 536, 560)] = true := by
+  heavy_decide
+
+theorem okSc1_23_4 :
+    edgeOk2 (srcσ wkSc1_23.S4 [(268, (.lit (.var 268)))]) ((sdCs 1).getD 11 qs) ((sdCs 1).getD 17 qs) 27 wkSc1_23.S4
+      [(26, 536, 560)] = true := by
+  heavy_decide
+
+theorem okSc1_23_6 :
+    edgeOk2 [] ((sdCs 1).getD 11 qs) snSc1_23_6 27 wkSc1_23.S5 [(8, 128, 136), (26, 544, 560)] = true := by
+  heavy_decide
+
+theorem okSc1_23_7 :
+    edgeOk2 [] ((sdCs 1).getD 11 qs) snSc1_23_7 27 wkSc1_23.S3 [(26, 536, 560)] = true := by
+  heavy_decide
+
+theorem okSc1_23_8 :
+    edgeOk2 (srcσ wkSc1_23.S4 [(268, (.lit (.var 268)))]) ((sdCs 1).getD 11 qs) ((sdCs 1).getD 17 qs) 27 wkSc1_23.S4
+      [(26, 536, 560)] = true := by
+  heavy_decide
+
+theorem okSc1_23_10 :
+    edgeOk2 [] ((sdCs 1).getD 11 qs) snSc1_23_10 27 wkSc1_23.S6 [] = true := by
+  heavy_decide
+
+theorem okSc1_24_0 :
+    edgeOk2 [] ((sdCs 1).getD 12 qs) snSc1_24_0 27 wkSc1_24.S0 [(8, 128, 136), (26, 544, 560)] = true := by
+  heavy_decide
+
+theorem okSc1_24_1 :
+    edgeOk2 [] ((sdCs 1).getD 12 qs) snSc1_24_1 27 wkSc1_24.S1 [(26, 536, 560)] = true := by
+  heavy_decide
+
+theorem okSc1_24_2 :
+    edgeOk2 (srcσ wkSc1_24.S2 [(268, (.lit (.var 268)))]) ((sdCs 1).getD 12 qs) ((sdCs 1).getD 17 qs) 27 wkSc1_24.S2
+      [(26, 536, 560)] = true := by
+  heavy_decide
+
+theorem okSc1_24_4 :
+    edgeOk2 [] ((sdCs 1).getD 12 qs) snSc1_24_4 27 wkSc1_24.S3 [(8, 128, 136), (26, 544, 560)] = true := by
+  heavy_decide
+
+theorem okSc1_24_5 :
+    edgeOk2 [] ((sdCs 1).getD 12 qs) snSc1_24_5 27 wkSc1_24.S1 [(26, 536, 560)] = true := by
+  heavy_decide
+
+theorem okSc1_24_6 :
+    edgeOk2 (srcσ wkSc1_24.S2 [(268, (.lit (.var 268)))]) ((sdCs 1).getD 12 qs) ((sdCs 1).getD 17 qs) 27 wkSc1_24.S2
+      [(26, 536, 560)] = true := by
+  heavy_decide
+
+theorem okSc1_24_8 :
+    edgeOk2 [] ((sdCs 1).getD 12 qs) snSc1_24_8 27 wkSc1_24.S4 [(8, 128, 344), (26, 552, 560)] = true := by
+  heavy_decide
+
+theorem okSc1_24_9 :
+    edgeOk2 [] ((sdCs 1).getD 12 qs) snSc1_24_9 27 wkSc1_24.S0 [(8, 128, 136), (26, 544, 560)] = true := by
+  heavy_decide
+
+theorem okSc1_24_10 :
+    edgeOk2 [] ((sdCs 1).getD 12 qs) snSc1_24_10 27 wkSc1_24.S1 [(26, 536, 560)] = true := by
+  heavy_decide
+
+theorem okSc1_24_11 :
+    edgeOk2 (srcσ wkSc1_24.S2 [(268, (.lit (.var 268)))]) ((sdCs 1).getD 12 qs) ((sdCs 1).getD 17 qs) 27 wkSc1_24.S2
+      [(26, 536, 560)] = true := by
+  heavy_decide
+
+theorem okSc1_24_13 :
+    edgeOk2 [] ((sdCs 1).getD 12 qs) snSc1_24_13 27 wkSc1_24.S3 [(8, 128, 136), (26, 544, 560)] = true := by
+  heavy_decide
+
+theorem okSc1_24_14 :
+    edgeOk2 [] ((sdCs 1).getD 12 qs) snSc1_24_14 27 wkSc1_24.S1 [(26, 536, 560)] = true := by
+  heavy_decide
+
+theorem okSc1_24_15 :
+    edgeOk2 (srcσ wkSc1_24.S2 [(268, (.lit (.var 268)))]) ((sdCs 1).getD 12 qs) ((sdCs 1).getD 17 qs) 27 wkSc1_24.S2
+      [(26, 536, 560)] = true := by
+  heavy_decide
+
+theorem okSc1_25_0 :
+    edgeOk2 [] ((sdCs 1).getD 13 qs) snSc1_25_0 27 wkSc1_25.S0 [(8, 128, 136), (26, 544, 548)] = true := by
+  heavy_decide
+
+theorem okSc1_25_1 :
+    edgeOk2 [] ((sdCs 1).getD 13 qs) snSc1_25_1 27 wkSc1_25.S1 [(26, 536, 548)] = true := by
+  heavy_decide
+
+theorem okSc1_25_2 :
+    edgeOk2 (srcσ wkSc1_25.S2 [(254, (.word 128)), (268, (.lit (.var 268)))]) ((sdCs 1).getD 13 qs) ((sdCs 1).getD 17 qs) 27 wkSc1_25.S2
+      [(26, 536, 548)] = true := by
+  heavy_decide
+
+theorem okSc1_25_4 :
+    edgeOk2 [] ((sdCs 1).getD 13 qs) snSc1_25_4 27 wkSc1_25.S3 [(8, 128, 136), (26, 544, 548)] = true := by
+  heavy_decide
+
+theorem okSc1_25_5 :
+    edgeOk2 [] ((sdCs 1).getD 13 qs) snSc1_25_5 27 wkSc1_25.S1 [(26, 536, 548)] = true := by
+  heavy_decide
+
+theorem okSc1_25_6 :
+    edgeOk2 (srcσ wkSc1_25.S2 [(254, (.word 128)), (268, (.lit (.var 268)))]) ((sdCs 1).getD 13 qs) ((sdCs 1).getD 17 qs) 27 wkSc1_25.S2
+      [(26, 536, 548)] = true := by
+  heavy_decide
+
+theorem okSc1_25_8 :
+    edgeOk2 [] ((sdCs 1).getD 13 qs) snSc1_25_8 27 wkSc1_25.S4 [(8, 128, 136), (26, 544, 549)] = true := by
+  heavy_decide
+
+theorem okSc1_25_9 :
+    edgeOk2 [] ((sdCs 1).getD 13 qs) snSc1_25_9 27 wkSc1_25.S5 [(26, 536, 549)] = true := by
+  heavy_decide
+
+theorem okSc1_25_10 :
+    edgeOk2 (srcσ wkSc1_25.S6 [(254, (.word 128)), (268, (.lit (.var 268)))]) ((sdCs 1).getD 13 qs) ((sdCs 1).getD 17 qs) 27 wkSc1_25.S6
+      [(26, 536, 549)] = true := by
+  heavy_decide
+
+theorem okSc1_25_12 :
+    edgeOk2 [] ((sdCs 1).getD 13 qs) snSc1_25_12 27 wkSc1_25.S7 [(8, 128, 136), (26, 544, 549)] = true := by
+  heavy_decide
+
+theorem okSc1_25_13 :
+    edgeOk2 [] ((sdCs 1).getD 13 qs) snSc1_25_13 27 wkSc1_25.S5 [(26, 536, 549)] = true := by
+  heavy_decide
+
+theorem okSc1_25_14 :
+    edgeOk2 (srcσ wkSc1_25.S6 [(254, (.word 128)), (268, (.lit (.var 268)))]) ((sdCs 1).getD 13 qs) ((sdCs 1).getD 17 qs) 27 wkSc1_25.S6
+      [(26, 536, 549)] = true := by
+  heavy_decide
+
+theorem okSc1_26_0 :
+    edgeOk2 [] ((sdCs 1).getD 14 qs) snSc1_26_0 27 wkSc1_26.S0 [(8, 128, 136)] = true := by
+  heavy_decide
+
+theorem okSc1_26_1 :
+    edgeOk2 [] ((sdCs 1).getD 14 qs) snSc1_26_1 27 wkSc1_26.S1 [(26, 536, 540)] = true := by
+  heavy_decide
+
+theorem okSc1_26_2 :
+    edgeOk2 (srcσ wkSc1_26.S2 [(254, (.word 128)), (268, (.lit (.var 268)))]) ((sdCs 1).getD 14 qs) ((sdCs 1).getD 17 qs) 27 wkSc1_26.S2
+      [(26, 536, 540)] = true := by
+  heavy_decide
+
+theorem okSc1_26_4 :
+    edgeOk2 [] ((sdCs 1).getD 14 qs) snSc1_26_4 27 wkSc1_26.S1 [(26, 536, 540)] = true := by
+  heavy_decide
+
+theorem okSc1_26_5 :
+    edgeOk2 (srcσ wkSc1_26.S2 [(254, (.word 128)), (268, (.lit (.var 268)))]) ((sdCs 1).getD 14 qs) ((sdCs 1).getD 17 qs) 27 wkSc1_26.S2
+      [(26, 536, 540)] = true := by
+  heavy_decide
+
+theorem okSc1_27_1 :
+    edgeOk2 (srcσ wkSc1_27.S1 [(254, (.word 128)), (268, (.lit (.var 268)))]) ((sdCs 1).getD 15 qs) ((sdCs 1).getD 17 qs) 27 wkSc1_27.S1
+      [(26, 536, 540)] = true := by
+  heavy_decide
+
+theorem okSc1_27_4 :
+    edgeOk2 (srcσ wkSc1_27.S3 [(254, (.word 128)), (268, (.lit (.var 268)))]) ((sdCs 1).getD 15 qs) ((sdCs 1).getD 17 qs) 27 wkSc1_27.S3
+      [(26, 536, 541)] = true := by
+  heavy_decide
+
+theorem okSc1_28_0 :
+    edgeOk2 (srcσ wkSc1_28.S0 [(268, (.lit (.var 268)))]) ((sdCs 1).getD 16 qs) ((sdCs 1).getD 17 qs) 27 wkSc1_28.S0
+      [] = true := by
+  heavy_decide
+
+theorem okSc1_29_0 :
+    edgeOk2 (srcσ wkSc1_29.S0 [(254, (.word 128)), (268, (.lit (.var 268))), (209, (.word 160))]) ((sdCs 1).getD 17 qs) ((sdCs 1).getD 19 qs) 27 wkSc1_29.S0
+      [(8, 128, 1184), (24, 0, 1)] = true := by
+  heavy_decide
+
+theorem okSc1_29_2 :
+    edgeOk2 (srcσ wkSc1_29.S2 [(239, (.reg .r15)), (240, (.reg .rcx)), (206, (.reg .r11)), (207, (.reg .r10)), (208, (.reg .rdi)), (210, (.reg .r12)), (211, (.reg .r8)), (212, (.reg .rdx)), (214, (.reg .r9)), (215, (.reg .rbx)), (216, (.reg .r14)), (217, (.reg .rsi)), (268, (.lit (.var 268))), (209, (.word 160)), (213, (.word 128)), (241, (.lit (.bin .add .W64 (.var 645) (.lit 0))))]) ((sdCs 1).getD 17 qs) ((sdCs 1).getD 18 qs) 27 wkSc1_29.S2
+      [(8, 128, 168), (24, 0, 1)] = true := by
+  heavy_decide
+
+theorem okSc1_30_0 :
+    edgeOk2 (srcσ wkSc1_30.S0 [(254, (.word 128)), (268, (.lit (.var 268)))]) ((sdCs 1).getD 18 qs) ((sdCs 1).getD 19 qs) 27 wkSc1_30.S0
+      [(8, 1088, 1184)] = true := by
+  heavy_decide
+
+theorem okSc1_30_2 :
+    edgeOk2 (srcσ wkSc1_30.S2 [(239, (.reg .r15)), (268, (.lit (.var 268)))]) ((sdCs 1).getD 18 qs) ((sdCs 1).getD 18 qs) 28 wkSc1_30.S2
+      [] = true := by
+  heavy_decide
+
+theorem okSc1_30_3 :
+    edgeOk2 (srcσ wkSc1_30.S3 [(254, (.word 128)), (268, (.lit (.var 268))), (209, (.word 160))]) ((sdCs 1).getD 18 qs) ((sdCs 1).getD 19 qs) 27 wkSc1_30.S3
+      [(8, 128, 1184)] = true := by
+  heavy_decide
+
+theorem okSc1_30_5 :
+    edgeOk2 (srcσ wkSc1_30.S5 [(239, (.reg .r15)), (206, (.reg .r11)), (207, (.reg .r10)), (208, (.reg .rdi)), (210, (.reg .r12)), (211, (.reg .r8)), (212, (.reg .rdx)), (214, (.reg .r9)), (215, (.reg .rbx)), (216, (.reg .r14)), (217, (.reg .rsi)), (268, (.lit (.var 268))), (209, (.word 160)), (213, (.word 128))]) ((sdCs 1).getD 18 qs) ((sdCs 1).getD 18 qs) 28 wkSc1_30.S5
+      [(8, 128, 168)] = true := by
+  heavy_decide
+
+theorem okSc1_31_0 :
+    edgeOk2 (srcσ wkSc1_31.S0 []) ((sdCs 1).getD 19 qs) (ta 1) 26 wkSc1_31.S0
+      [] = true := by
+  heavy_decide
+
+end
+
+end ProverAsm.Bus.X64.Products.Q
