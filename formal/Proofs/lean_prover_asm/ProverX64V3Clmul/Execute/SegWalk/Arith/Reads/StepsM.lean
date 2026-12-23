@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Execute.SegWalk.Arith.Reads.Steps
+public import ProverX64V3Clmul.Execute.SegWalk.Arith.Reads.Leaf
 import ProverAsm.Heavy
 
 /-!

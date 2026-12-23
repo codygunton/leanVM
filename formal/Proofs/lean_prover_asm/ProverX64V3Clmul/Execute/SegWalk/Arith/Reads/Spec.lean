@@ -4,6 +4,9 @@ public import ProverX64V3Clmul.Execute.SegWalk.Arith.Reads.StepsM
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Reads.Exit
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Reads.StepsC
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Reads.StepsP
+public import ProverX64V3Clmul.Execute.SegWalk.Arith.Reads.StepsO
+public import ProverX64V3Clmul.Execute.SegWalk.Arith.Reads.StepsV
+public import ProverX64V3Clmul.Execute.SegWalk.Arith.Reads.StepsH
 import ProverAsm.Heavy
 
 /-!
@@ -12,6 +15,10 @@ import ProverAsm.Heavy
 `reads_spec`: from `reads`' entry (8895) under `ReadsPre`, `Mid`'s witnesses give the piece's
 context (`RC`, `RC.Pre`); the entry is at the cut `E` (`entry_at`), the machine on its segment as
 `s`; the steps (`from_*`) from the end back to `E` give `ReadsSpec`'s goal.
+
+Each cut's facts (`Reads.Plan`, `q*`) are satisfiable: the entry establishes `qE` (`Pre.at`), and
+each step establishes the facts of every cut its walk reaches from its own (`from_*`), so every
+fact is reached from `ReadsPre`.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.Arith.Reads
@@ -90,5 +97,7 @@ theorem reads_spec (hp : Placed code k) {c : OpCtx} {isXor : Bool} (hO : OverSpe
   exact hg
 
 end
+
+#guard_axioms reads_spec
 
 end ProverX64V3Clmul.Execute.SegWalk.Arith.Reads

@@ -272,4 +272,15 @@ theorem rsp_O : wO1.S0.reg .rsp = some (.ptr 0 8) ∧ wO3.S0.reg .rsp = some (.p
 
 end
 
+/-! ## ArithReads4's leaf checks -/
+
+public section
+
+/-- RSP at the leaves of the own tests and the bounds panic: the frame's `8`. -/
+theorem rsp_stop : wE.S0.reg .rsp = some (.ptr 0 8) ∧ wJ.S0.reg .rsp = some (.ptr 0 8) ∧
+    wC1o.S2.reg .rsp = some (.ptr 0 8) ∧ wC1v.S2.reg .rsp = some (.ptr 0 8) ∧
+    wC2o.S2.reg .rsp = some (.ptr 0 8) ∧ wC2v.S2.reg .rsp = some (.ptr 0 8) := by heavy_decide
+
+end
+
 end ProverX64V3Clmul.Execute.SegWalk.Arith.Reads
