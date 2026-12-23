@@ -252,7 +252,7 @@ theorem callFind (C : Ctx c) (hfind : FindSpec c.rt (c.S + 32))
       fun g hg b hb ↦ apart_callee C hrsp (cr.tbstk g hg b hb)⟩
   refine Init.eventually_at hpc (Eventually.bind (hfind c.σ0 c.h0 c.t0 c.tb0 st.data hpre)
     fun st' h' ↦ ?_)
-  rcases h' with ⟨hpc', hrsp', σ', tb', hpost, htab', hstep, hofft', hopt⟩ | hst
+  rcases h' with ⟨hpc', hrsp', σ', tb', hpost, htab', hstep, hofft', hopt, -⟩ | hst
   swap
   · exact .done _ (hstop _ hst)
   rw [n_find, hrdi] at hpost
