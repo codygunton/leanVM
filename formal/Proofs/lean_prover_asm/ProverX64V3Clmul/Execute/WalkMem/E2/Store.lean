@@ -40,7 +40,7 @@ theorem Step.of_mem {m m' : MachineData} (h : On c s L m) (hk : Kept m.dmem m'.d
   have hr := Step.refl h
   have ht : Hints.tableNew s.tb s.tb = [] := by cases s.tb <;> rfl
   refine ⟨(h.frame_of_same hk fun p hp ↦ hs p fun hw ↦ hp (hW p hw)).mono
-    (fun p hp ↦ .inl hp) fun p hp ↦ hp, ?_, fun b hb' ↦ .inl ?_, hr.table, hr.g⟩
+    (fun p hp ↦ .inl hp) fun p hp ↦ hp, ?_, fun b hb' ↦ .inl ?_, hr.table, hr.g, hr.mask⟩
   · rw [hbl]; exact hr.live
   · rw [hbl] at hb'; simpa only [ht, List.append_nil] using hb'
 

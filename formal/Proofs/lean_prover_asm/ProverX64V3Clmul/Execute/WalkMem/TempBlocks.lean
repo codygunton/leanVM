@@ -20,7 +20,7 @@ error's blocks `ef`):
 
 - `Step.of_spill`: the handler's spills keep the step;
 - `TempSafe`: a temporary block apart from what the loop holds; `TempSafe.of_step`: a step keeps it
-  (its bytes too), the links' table empty after the step only if it was before;
+  (its bytes too);
 - `On.of_free`: the loop after `free` of a temporary block (`On.of_swap`).
 
 - `On.of_alloc`, `Step.of_alloc`, `TempSafe.of_alloc`: `malloc` from the loop, the state exact
@@ -56,7 +56,7 @@ theorem Step.of_tempWrites (h : Step c s0 s eb m0 m) {m' : MachineData} (hk : Ke
   obtain ⟨hk', hinv, hla, hso, ho, hgs⟩ := h.frame.ext hk hs (fun p hp ↦ (hoff p hp).1)
     fun l hl i hi hw ↦ (hoff _ hw).2 l hl i hi rfl
   refine ⟨⟨hk', hinv, hla, fun p hp ↦ hso p fun h' ↦ hp ?_, ho, hgs⟩, h.live, fun b hb ↦ ?_,
-    h.table, h.g⟩
+    h.table, h.g, h.mask⟩
   · rcases h' with h' | (h' | h') | h' | h'
     · exact .inl h'
     · exact .inr (.inl h')
@@ -108,7 +108,7 @@ theorem Step.free (hon0 : On c s0 L0 m0) (h : Step c s0 s eb m0 m) {b : Region} 
         rcases h1 with h1 | h1
         · exact .inl h1
         · exact .inr (List.mem_of_mem_erase h1)
-  refine ⟨?_, hlive, fun b' hb' ↦ ?_, h.table, h.g⟩
+  refine ⟨?_, hlive, fun b' hb' ↦ ?_, h.table, h.g, h.mask⟩
   · -- memory: the callee's stack, and the block, handed out from the entry
     refine frame_absorb (G' := InRange b.1 b.2)
       ((Frame.trans h.frame hF).mono (fun p hp ↦ ?_) (fun _ h ↦ h)) fun p hp ↦
@@ -132,7 +132,7 @@ theorem Step.of_spill {L : Nat} (h0 : Step c s0 s eb m0 m) (h : On c s L m) {m1 
   obtain ⟨W', F, hW'⟩ := h.spill_frame (ProverX64V3Clmul.KeccakGkr.Frame.refl
     (W := fun _ ↦ False) (G := fun _ ↦ False) h.rt) (fun _ h ↦ h.elim) hsl
   refine ⟨(h0.frame.trans F).mono (fun p hp ↦ ?_) (fun p hp ↦ hp.elim id False.elim), h0.live,
-    fun b hb ↦ ?_, h0.table, h0.g⟩
+    fun b hb ↦ ?_, h0.table, h0.g, h0.mask⟩
   · rcases hp with hp | hp
     · exact hp
     · exact .inl ⟨_, List.mem_cons_self, (hW' p hp).1⟩
@@ -191,12 +191,9 @@ theorem TempSafe.tempOff {m : MachineData} {b : Region} (h : TempSafe c s m b) :
   obtain ⟨-, -, h1, h2, h3, h4⟩ := h.2 p hp
   exact ⟨h1, h2, h3, h4⟩
 
-/-- **A step keeps a temporary block**: its bytes, and its safety at the step's end, the links'
-table empty after the step only if it was, at the same control bytes. -/
+/-- **A step keeps a temporary block**: its bytes, and its safety at the step's end. -/
 theorem TempSafe.of_step {L' : Nat} {s s' : LS} {eb : List Region} {m m' : MachineData}
-    (hon' : On c s' L' m') (h : Step c s s' eb m m')
-    (hmask : s'.hm.t.mask = 0 → s.hm.t.mask = 0 ∧ s'.hm.ctrl = s.hm.ctrl) {b : Region}
-    (hb : TempSafe c s m b) :
+    (hon' : On c s' L' m') (h : Step c s s' eb m m') {b : Region} (hb : TempSafe c s m b) :
     TempSafe c s' m' b ∧ ∀ p, InRange b.1 b.2 p → m'.dmem.get? p = m.dmem.get? p := by
   have key : ∀ p, InRange b.1 b.2 p → ¬ TableMem s'.tb p ∧ ¬ InRegions s'.blocks p ∧
       m'.dmem.get? p = m.dmem.get? p := by
@@ -256,12 +253,12 @@ theorem TempSafe.of_step {L' : Nat} {s s' : LS} {eb : List Region} {m m' : Machi
     · exact hR (.inr (.inr (.inr (.inr (.inr (.inl h1))))))
     · exact hBl h1
     · rcases hon'.held.links_split (.inl h1) with ⟨hm0, hin⟩ | h2
-      · obtain ⟨hm0', hc'⟩ := hmask hm0
+      · obtain ⟨hm0', hc'⟩ := h.mask hm0
         exact hR (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl
           (by rw [hm0', Nat.zero_add, ← hc']; exact hin)))))))))
       · exact hBl h2
     · rcases hon'.held.links_split (.inr h1) with ⟨hm0, hin⟩ | h2
-      · obtain ⟨hm0', hc'⟩ := hmask hm0
+      · obtain ⟨hm0', hc'⟩ := h.mask hm0
         exact hR (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl
           (by rw [hm0', Nat.zero_add, ← hc']; exact hin)))))))))
       · exact hBl h2
@@ -350,7 +347,7 @@ theorem On.of_alloc {L : Nat} {m m1 m' : MachineData} (h : On c s L m) (hsl : Sp
     fun b hb i hi ↦ by
       rcases ((key.2 b hb).2.2 i hi).1 with h1 | h1 | h1
       · exact .inl h1
-      · exact .inr (isNone_of_kept hsl.1 h1)
+      · exact .inr (.inl (isNone_of_kept hsl.1 h1))
       · exact h1.elim
   exact ⟨hon, hkeep, key.2⟩
 
@@ -381,7 +378,7 @@ theorem Step.of_alloc {L : Nat} {m m1 m' : MachineData} (h : On c s L m) (hsl : 
         rw [List.mem_singleton.1 hb]; exact hd
   have htn : tableNew s.tb s.tb = [] := by cases s.tb <;> rfl
   refine ⟨F.mono (fun p hp ↦ ?_) (fun p hp ↦ hp.elim False.elim False.elim), fun b ↦ ?_,
-    fun b hb ↦ ?_, fun _ ↦ rfl, rfl, rfl, rfl, rfl⟩
+    fun b hb ↦ ?_, fun _ ↦ rfl, ⟨rfl, rfl, rfl, rfl⟩, fun h ↦ ⟨h, rfl⟩⟩
   · rcases hp with hp | hp
     · exact .inl ⟨_, List.mem_cons_self, (hW' p hp).1⟩
     · exact .inr (.inr (scratch_callee' hrsp hp))

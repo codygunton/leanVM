@@ -276,8 +276,8 @@ the temporary blocks `T` (`TempOff`), writing the callees' stack, the handler's 
 object's bytes `X` (in the fixed regions, none of the locals, none of what `Held` reads off the
 object, `hoff`) and the new blocks `N`, each an old one or fresh; the object `hobj` (the rows, the
 lanes' header and the steps) held after the run wherever memory agrees on what `Held` reads off
-`X` and `Ob`; the run may hand out fresh blocks `E` besides (each byte the runtime's or unmapped),
-which the loop does not hold. Then the loop holds `s` with the runtime at `σ'` and the object's new
+`X` and `Ob`; the run may hand out blocks `E` besides (each byte the runtime's, unmapped or a
+temporary block's), which the loop does not hold. Then the loop holds `s` with the runtime at `σ'` and the object's new
 fields, the handler's locals kept. -/
 theorem On.of_swap {L : Nat} {m m' : MachineData} (h : On c s L m) {σ' : RtState}
     {W X : BitVec 64 → Prop} {Ob N KB T E : List Region} {es' : List ProverAsm.Model.Trace.Emit}
@@ -305,7 +305,7 @@ theorem On.of_swap {L : Nat} {m m' : MachineData} (h : On c s L m) {σ' : RtStat
     (hNS : ∀ b ∈ N, Apart b.1 b.2 (c.R - BitVec.ofNat 64 (c.S + 8)) (c.S + 8))
     (hT : TempOff c s T) (hTpos : ∀ b ∈ T, 0 < b.2)
     (hE : ∀ b ∈ E, ∀ i < b.2, s.σ.own (b.1 + BitVec.ofNat 64 i) ∨
-      (m.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone) :
+      (m.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone ∨ InRegions T (b.1 + BitVec.ofNat 64 i)) :
     On c { s with σ := σ', es := es', ks := ks', rh := rh', hk := hk' } L m' ∧
       KeepsLocals c false m m' := by
   have H := h.held
@@ -725,9 +725,10 @@ theorem On.of_swap {L : Nat} {m m' : MachineData} (h : On c s L m) {σ' : RtStat
             rcases List.mem_append.1 hb with hb | hb
             · exact hNfresh p a1 a2 a3 ⟨b, hb, hpb⟩
             · obtain ⟨i, hi, rfl⟩ := inRange_byte hpb
-              rcases hE b hb i hi with h' | h'
+              rcases hE b hb i hi with h' | h' | h'
               · exact a2 h'
               · exact not_isNone_of_isSome a1 h'
+              · exact tReg (memOld (.inl hMaF)) hpm h'
         roOk := fun q hq ↦ ⟨fun i hi ↦ hk _ ((H.roOk q hq).1 i hi), (H.roOk q hq).2.1,
           fun i hi ↦ let f := (hsafeRo q hq).2.2 _ (inRange_off0 hi)
             notOwn' _ f.1 f.2.1 f.2.2 (tHR (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr
@@ -832,7 +833,7 @@ theorem Step.of_swap {L : Nat} {m m' : MachineData} (h : On c s L m) {σ' : RtSt
     exact hla'.1 b ((hls b).2 (.inr hb)) i hi
   have htn : Hints.tableNew s.tb s.tb = [] := by cases s.tb <;> rfl
   refine ⟨frame_mono_fresh hF (fun p hp ↦ ?_) fun p hp ↦ ?_, fun b ↦ ?_, fun b hb ↦ ?_,
-    fun _ ↦ rfl, rfl, rfl, rfl, rfl⟩
+    fun _ ↦ rfl, ⟨rfl, rfl, rfl, rfl⟩, fun h ↦ ⟨h, rfl⟩⟩
   · rcases hW p hp with h1 | h1 | h1 | ⟨b, hb, hpb⟩
     · exact .inr (.inl (.inr (.inr h1)))
     · exact .inr (.inl (.inl ⟨_, hFrF, h1.1⟩))

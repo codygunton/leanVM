@@ -29,7 +29,7 @@ variable [Host] {c : Ctx} {s s1 s2 s3 : LS} {L L1 L2 : Nat} {eb : List Region}
 /-- **No run** is a step. -/
 theorem Step.refl (h : On c s L m) : Step c s s [] m m := by
   refine ⟨ProverX64V3Clmul.KeccakGkr.Frame.refl h.rt, fun b ↦ ?_, fun b hb ↦ ?_, fun _ ↦ rfl,
-    rfl, rfl, rfl, rfl⟩
+    ⟨rfl, rfl, rfl, rfl⟩, fun h ↦ ⟨h, rfl⟩⟩
   · have ht : tableNew s.tb s.tb = [] := by cases s.tb <;> rfl
     simp only [ht, List.append_nil]
     constructor
@@ -177,8 +177,9 @@ theorem Step.trans_eb {eb1 eb2 : List Region} (hon1 : On c s1 L1 m1) (hon2 : On 
       · exact .inr (hlift1 b hb hd1)
     · exact .inr (hlift2 b hd)
   refine ⟨?_, hlive, fun b hb ↦ ?_, tableStep_trans h1.table h2.table,
-    h2.g.1.trans h1.g.1, h2.g.2.1.trans h1.g.2.1, h2.g.2.2.1.trans h1.g.2.2.1,
-    h2.g.2.2.2.trans h1.g.2.2.2⟩
+    ⟨h2.g.1.trans h1.g.1, h2.g.2.1.trans h1.g.2.1, h2.g.2.2.1.trans h1.g.2.2.1,
+    h2.g.2.2.2.trans h1.g.2.2.2⟩, fun h0 ↦ ⟨(h1.mask (h2.mask h0).1).1,
+      (h2.mask h0).2.trans (h1.mask (h2.mask h0).1).2⟩⟩
   · -- memory
     refine ProverX64V3Clmul.Execute.WalkMem.frame_absorb (G' := InRegions s2.blocks)
       ((ProverX64V3Clmul.KeccakGkr.Frame.trans h1.frame h2.frame).mono (fun p hp ↦ ?_)
