@@ -11,9 +11,10 @@ cells and its check, `Stream::pop` of the hint's stream, then `put(b + j, vs[j])
 `Segment::put` inlined (a `PutKit` copy). Directives of
 `ProverX64V3Clmul.Execute.SegmentsSegment.code`:
 
-- `886` (`entry`, `.LBB520_146`): `b + len ≤ MAX_CELLS`, else `ExecError::new` (back at `900`,
-  `afterErr`), the error exit `9593` (`exitErr`); the stream's bounds check (`.LBB520_1701`, a
-  bounds panic); the call of `Stream::pop` (back at `915`, `popRet`);
+- `886` (`entry`, `.LBB520_146`): `b + len ≤ MAX_CELLS` (to `chk`, 904), else `ExecError::new`
+  (back at `900`, `afterErr`), the error exit `9593` (`exitErr`);
+- `904` (`chk`, `.LBB520_149`): the stream's bounds check (`.LBB520_1701`, 10663, a bounds panic);
+  the call of `Stream::pop` (back at `915`, `popRet`);
 - `915` (`popRet`): the pop's result at `2312(%rsp)`: an `Err`, `ExecError::new` of its fault
   (`.LBB520_1569`, back at `9734`, `afterErrP`), the error exit `9849` (`exitPop`, `.LBB520_1580`);
   no values, the hint loop's next hint (250); else the values' loop's head (`head`, 950), the
@@ -74,10 +75,18 @@ def mkCutH (i : Nat) (regs : List (Reg64 × Sym)) (ws : List Write) (ret : Nat :
   ret := ret
 
 /-- `.LBB520_146`, the handler's entry: RDI the hint, R10 the segment, R14 the stream (ghost 43);
-`ExecError::new` returns at `900`, `Stream::pop` at `915`. -/
+`ExecError::new` returns at `900`. -/
 def entry : Cut2 :=
   mkCutH 886 [(.rsp, .ptr 0 8), (.rdi, .ptr 2 0), (.r10, .ptr 1 0), (.r14, .var 43)] wordsH
     (ret := 900)
+
+/-- `.LBB520_149`, the run within `MAX_CELLS`: RBX `b`, R14 the stream; the stream's bounds
+check (its panic at `panicI`), then `Stream::pop`, which returns at `915`. -/
+def chk : Cut2 :=
+  mkCutH 904 [(.rsp, .ptr 0 8), (.rbx, bSym), (.r14, .var 43)] wordsH (ret := 915)
+
+/-- The stream's bounds panic (`.LBB520_1701`). -/
+def panicI : Nat := 10663
 
 /-- The error's first 16 bytes at `192(%rsp)` (ghosts 40, 42). -/
 def errWords : List Write := [⟨0, 200, 8, .var 40⟩, ⟨0, 208, 8, .var 42⟩]
@@ -165,22 +174,23 @@ def mkCut (i : Nat) (r : List (Nat × Nat)) (regs : List (Reg64 × Sym)) (ws : L
 /-- Value `j`'s address, the values' pointer plus `24 j` (R13, ghost 50). -/
 def valSym : Sym := mkAdd64 (.var 52) (.var 50)
 
-/-- `.LBB520_157`, the loop's head: R13 `24 j`, RBX the cell (ghost 33); value `j` (region 2,
-ghost 22) read-only, its lanes the word's (ghosts 30 to 32). -/
-def head : Cut2 :=
-  mkCut 950 (rs ++ [(22, 24)]) [(.rsp, .ptr 0 8), (.r13, .var 50), (.rbx, .var 33)]
+/-- `.LBB520_157` (`i`, 950), the loop's head: R13 `24 j`, RBX the cell (ghost 33); value `j`
+(region 2, ghost 22) read-only, its lanes the word's (ghosts 30 to 32). The loop's other cuts are at
+fixed offsets from it (`WitnessHeap`'s copy of the loop is the same code from 671). -/
+def headAt (i : Nat) : Cut2 :=
+  mkCut i (rs ++ [(22, 24)]) [(.rsp, .ptr 0 8), (.r13, .var 50), (.rbx, .var 33)]
     (frameWords ++ [⟨2, 0, 8, .var 30⟩, ⟨2, 8, 8, .var 31⟩, ⟨2, 16, 8, .var 32⟩,
       ⟨1, 248, 8, .var 44⟩] ++ segWords) [(valSym, 2, 0)] (ro := [2])
 
 /-- `ensure`'s `used`, ghost 47. -/
 def usedW : Write := ⟨1, 248, 8, .var 47⟩
 
-/-- Directive 968, after `ensure(t)`: R14 the word's first lane, RAX `t` as a `u32`, RDI the
-segment; `over` returns at 1000. -/
-def ens : Cut2 :=
-  mkCut 968 rs [(.rsp, .ptr 0 8), (.r13, .var 50), (.rbx, .var 33), (.r14, .var 30),
+/-- `i + 18` (968), after `ensure(t)`: R14 the word's first lane, RAX `t` as a `u32`, RDI the
+segment; `over` returns at `i + 50`. -/
+def ensAt (i : Nat) : Cut2 :=
+  mkCut (i + 18) rs [(.rsp, .ptr 0 8), (.r13, .var 50), (.rbx, .var 33), (.r14, .var 30),
       (.rax, .un .trunc .W32 (.var 33)), (.rdi, .ptr 1 0)]
-    (frameWords ++ valWords ++ usedW :: segWords) (ret := 1000)
+    (frameWords ++ valWords ++ usedW :: segWords) (ret := i + 50)
 
 /-- The registers the store keeps: `24 j`, `t`, the word's first lane, the not-own flag (RBP,
 ghost 34). -/
@@ -190,56 +200,73 @@ def keptRegs : List (Reg64 × Sym) :=
 /-- The page table's slot's address, `pages + 8 (t >> 16)`. -/
 def slotSym : Sym := mkAdd64 (.var 45) (mkBin .mul .W64 (.var 37) (.lit 8))
 
-/-- Directive 994, the page's slot (region 2, ghost 21) new: RDX the page table, RCX the page's
+/-- `i + 44` (994), the page's slot (region 2, ghost 21) new: RDX the page table, RCX the page's
 index (ghost 37), RAX the cell's offset in its page (ghost 36). -/
-def pgSlot : Cut2 :=
-  mkCut 994 (rs ++ [(21, 8)]) (keptRegs ++ [(.rax, .var 36), (.rdx, .var 45), (.rcx, .var 37)])
+def pgSlotAt (i : Nat) : Cut2 :=
+  mkCut (i + 44) (rs ++ [(21, 8)])
+    (keptRegs ++ [(.rax, .var 36), (.rdx, .var 45), (.rcx, .var 37)])
     (frameWords ++ valWords ++ usedW :: segWords) [(slotSym, 2, 0)] (ro := [2])
 
 /-- The cell's bytes, dirty: `over` may have entered it. -/
 def cellDirty : List (Nat × Nat × Nat) := [(2, 0, 32)]
 
-/-- `.LBB520_164`, the slot's cell (region 2, ghost 22, at RAX) new, born, dirty. -/
-def cell : Cut2 :=
-  mkCut 1000 (rs ++ [(22, 32)]) (keptRegs ++ [(.rax, .ptr 2 0)]) (frameWords ++ valWords)
+/-- `i + 50` (`.LBB520_164`, 1000), the slot's cell (region 2, ghost 22, at RAX) new, born,
+dirty. -/
+def cellAt (i : Nat) : Cut2 :=
+  mkCut (i + 50) (rs ++ [(22, 32)]) (keptRegs ++ [(.rax, .ptr 2 0)]) (frameWords ++ valWords)
     (born := [2]) (dirty := dirtyRs ++ cellDirty)
 
-/-- Directive 1024, the cell stored: R12 its old state (ghost 48); `grow_one` returns at 1032. -/
-def stored : Cut2 :=
-  mkCut 1024 rs (keptRegs ++ [(.r12, .var 48)]) (frameWords ++ valWords) (ret := 1032)
+/-- `i + 74` (1024), the cell stored: R12 its old state (ghost 48); `grow_one` returns at
+`i + 82`. -/
+def storedAt (i : Nat) : Cut2 :=
+  mkCut (i + 74) rs (keptRegs ++ [(.r12, .var 48)]) (frameWords ++ valWords) (ret := i + 82)
 
 /-- The registers after the store: RBP the events' length (ghost 38). -/
 def lenRegs : List (Reg64 × Sym) :=
   [(.rsp, .ptr 0 8), (.r13, .var 50), (.rbx, .var 33), (.r14, .var 30), (.r12, .var 48),
     (.rbp, .var 38)]
 
-/-- Directive 1032, back from `grow_one<Event>`. -/
-def gret : Cut2 := mkCut 1032 rs lenRegs (frameWords ++ valWords)
+/-- `i + 82` (1032), back from `grow_one<Event>`. -/
+def gretAt (i : Nat) : Cut2 := mkCut (i + 82) rs lenRegs (frameWords ++ valWords)
 
-/-- `.LBB520_154`, the events' `Vec` with room. -/
-def grow : Cut2 := mkCut 928 rs lenRegs (frameWords ++ valWords)
+/-- `i - 22` (`.LBB520_154`, 928), the events' `Vec` with room. -/
+def growAt (i : Nat) : Cut2 := mkCut (i - 22) rs lenRegs (frameWords ++ valWords)
 
 /-- The new event's address, the events' pointer (ghost 39) and `32 len`. -/
 def evSym : Sym := mkAdd64 (.var 39) (.bin .shl .W64 (.var 38) (.lit 5))
 
-/-- Directive 933, the new event's 32 bytes (region 2, ghost 23) new, born: RAX the events'
+/-- `i - 17` (933), the new event's 32 bytes (region 2, ghost 23) new, born: RAX the events'
 pointer, RCX `32 len`, RDX the segment. -/
-def evSlot : Cut2 :=
-  mkCut 933 (rs ++ [(23, 32)])
+def evSlotAt (i : Nat) : Cut2 :=
+  mkCut (i - 17) (rs ++ [(23, 32)])
     (lenRegs ++ [(.rax, .var 39), (.rcx, .bin .shl .W64 (.var 38) (.lit 5)), (.rdx, .ptr 1 0)])
     (frameWords ++ valWords) [(evSym, 2, 0)] (born := [2])
 
-/-- `.LBB520_155`, the old state's test; `spread` returns at 1038. -/
-def linked : Cut2 :=
-  mkCut 942 rs [(.rsp, .ptr 0 8), (.r13, .var 50), (.rbx, .var 33), (.r12, .var 48)]
-    (frameWords ++ valWords) (ret := 1038)
+/-- `i - 8` (`.LBB520_155`, 942), the old state's test; `spread` returns at `i + 88`. -/
+def linkedAt (i : Nat) : Cut2 :=
+  mkCut (i - 8) rs [(.rsp, .ptr 0 8), (.r13, .var 50), (.rbx, .var 33), (.r12, .var 48)]
+    (frameWords ++ valWords) (ret := i + 88)
 
-/-- After `spread`. -/
-def afterSpread : Cut2 := mkCut 1038 rs [(.rsp, .ptr 0 8), (.r13, .var 50), (.rbx, .var 33)]
-  frameWords
+/-- `i + 88` (1038), after `spread`. -/
+def afterSpreadAt (i : Nat) : Cut2 :=
+  mkCut (i + 88) rs [(.rsp, .ptr 0 8), (.r13, .var 50), (.rbx, .var 33)] frameWords
 
-/-- `.LBB520_156`, `put` done. -/
-def exit : Cut2 := mkCut 945 rs [(.rsp, .ptr 0 8), (.r13, .var 50), (.rbx, .var 33)] frameWords
+/-- `i - 5` (`.LBB520_156`, 945), `put` done. -/
+def exitAt (i : Nat) : Cut2 :=
+  mkCut (i - 5) rs [(.rsp, .ptr 0 8), (.r13, .var 50), (.rbx, .var 33)] frameWords
+
+/-- `WitnessStack`'s loop, its head at 950. -/
+abbrev head : Cut2 := headAt 950
+abbrev ens : Cut2 := ensAt 950
+abbrev pgSlot : Cut2 := pgSlotAt 950
+abbrev cell : Cut2 := cellAt 950
+abbrev stored : Cut2 := storedAt 950
+abbrev gret : Cut2 := gretAt 950
+abbrev grow : Cut2 := growAt 950
+abbrev evSlot : Cut2 := evSlotAt 950
+abbrev linked : Cut2 := linkedAt 950
+abbrev afterSpread : Cut2 := afterSpreadAt 950
+abbrev exit : Cut2 := exitAt 950
 
 end
 

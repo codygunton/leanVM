@@ -8,6 +8,7 @@ public meta import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.Call2
 public meta import Elf.X64.Sym.Cfg.Call2
 public import ProverX64V3Clmul.Execute.SegWalk.PutKit.Run
+public import ProverX64V3Clmul.Execute.SegWalk.ErrStep
 
 /-!
 # `walk::<Segment>`'s `WitnessStack` handler (x86-64): the walks from the cuts
@@ -29,7 +30,8 @@ open ProverX64V3Clmul.Execute.SegWalk.Arith.Put (limCall climSeg limAb)
 
 set_option Elab.async false
 
-sym_walk wEntry := run code jt cutsH entry.i entry.S
+sym_walk wEntry := run code jt (cutsH ++ [chk.i]) entry.i entry.S
+sym_walk wChk := run code jt (cutsH ++ [panicI]) chk.i chk.S
 sym_walk wAfterErr := run code jt (cutsH ++ [904]) afterErr.i afterErr.S
 sym_walk wPopRet := run code jt cutsH popRet.i popRet.S
 sym_walk wAfterErrP := run code jt cutsH afterErrP.i afterErrP.S
@@ -50,32 +52,102 @@ sym_walk wX := run code jt [head.i, 250] exit.i exit.S
 /-- The frame words the loop's cuts state 16-aligned: `192(%rsp)`. -/
 def alOs : List Nat := [200]
 
-/-- The loop's `put` as a `PutKit` copy. -/
-def cuts : Cuts where
-  ens := ens
-  pgSlot := pgSlot
-  cell := cell
-  stored := stored
-  ret := gret
-  grow := grow
-  evSlot := evSlot
-  linked := linked
-  afterSpread := afterSpread
-  exit := exit
+/-- The loop's `put` as a `PutKit` copy, its head at `i`. -/
+def cutsAt (i : Nat) : Cuts where
+  ens := ensAt i
+  pgSlot := pgSlotAt i
+  cell := cellAt i
+  stored := storedAt i
+  ret := gretAt i
+  grow := growAt i
+  evSlot := evSlotAt i
+  linked := linkedAt i
+  afterSpread := afterSpreadAt i
+  exit := exitAt i
   D := dirtyRs
   vo := 192
   w1 := .var 31
   w2 := .var 32
   sameRw := false
 
+/-- `WitnessStack`'s loop's `put`. -/
+abbrev cuts : Cuts := cutsAt 950
+
+/-- The stream: `sp + 40 sid` as the code forms it. -/
+def streamSym : Sym :=
+  .bin .add .W64 (.var 39)
+    (.bin .mul .W64 (.bin .add .W64 (.var 43) (.bin .mul .W64 (.var 43) (.lit 4))) (.lit 8))
+
+/-- `t + 1` from `t`'s `u32`. -/
+def cell1T : Sym := .bin .add .W64 (.un .trunc .W32 (.var 33)) (.lit 1)
+
+/-- `ensure`'s new `used`: `cmova` of `t + 1` over `used` (ghost 44). -/
+def usedT : Sym :=
+  .ite ((SBool.cmp .ult .W64 cell1T (.var 44)).not.and (SBool.cmp .eq .W64 cell1T (.var 44)).not)
+    cell1T (.var 44)
+
+/-- To `ens`: `ensure`'s `used`. -/
+def σHE (S : SState) : List (Nat × Sym) := [(47, (findWrite 1 248 S.mem).elim (.lit 0) (·.1))]
+
+/-- The head's frame writes: `32(%rsp)`, `48(%rsp)`, the value's copy at `192(%rsp)`. -/
+def limHF : List (Nat × Nat × Nat) := [(0, 40, 48), (0, 56, 64), (0, 200, 224)]
+
+/-- `24 len`, as the code forms it. -/
+def len24T : Sym :=
+  .bin .add .W64 (.bin .shl .W64 (.var 46) (.lit 3))
+    (.bin .mul .W64 (.bin .shl .W64 (.var 46) (.lit 3)) (.lit 2))
+
 /-- A leaf's register, `0` if unknown. -/
 def rg (S : SState) (r : Reg64) : Sym := (S.reg r).getD (.lit 0)
+
+/-! ## Before the loop: the calls' ranges -/
+
+/-- `ExecError::new`'s calls: the return slot and the fault's tag (the error's 104 bytes and its
+first 16 bytes, the results, are `errClim`, `errRes`). -/
+def limErr : List (Nat × Nat × Nat) := [(0, 0, 8), (0, 536, 540)]
+
+/-- `Stream::pop`'s call: the return slot; its result's 72 bytes and the stream's cursor; its
+result's tag, pointer and count the results. -/
+def limRet : List (Nat × Nat × Nat) := [(0, 0, 8)]
+def climPop : List (Nat × Nat × Nat) := [(0, 2320, 2392), (3, 32, 40)]
+def resPop : List (Nat × Nat × Nat) := [(0, 2320, 44), (0, 2328, 45), (0, 2336, 46)]
+
+
+/-- `exit`'s test: the last value (`24 len = 24 (j + 1)`). -/
+def xCond : SBool := .cmp .eq .W64 (.var 51) (.bin .add .W64 (.lit 24) (.var 50))
+
+/-- **The head's leaf**: to `ens`, `ensure`'s `used` (`usedT`). -/
+def HdLeaf (i : Nat) (lf : Leaf) : Prop :=
+  lf.stop = .at (ensAt i).i ∧
+    edgeOk2 (σHE lf.S) (headAt i) (ensAt i) 2 lf.S (limHF ++ [(1, 248, 256)]) = true ∧
+    ((headAt i).dirty ++ (limHF ++ [(1, 248, 256)])).all
+      (covered (σHE lf.S) [] (headAt i) (ensAt i)) = true ∧
+    σHE lf.S = [(47, usedT)]
+
+/-- **`exit`'s leaves**: writing nothing; RSP, R13 `24 (j + 1)`, RBX the next cell, R15; after the
+last value the next hint (250), else the head. -/
+def XLeaf (i : Nat) (lf : Leaf) : Prop :=
+  writesWithin lf.S [] = true ∧ lf.S.reg .rsp = some (.ptr 0 8) ∧
+    lf.S.reg .r13 = some (.bin .add .W64 (.lit 24) (.var 50)) ∧
+    lf.S.reg .rbx = some (.bin .add .W32 (.var 33) (.lit 1)) ∧
+    lf.S.reg .r15 = some (.var 15) ∧
+    ((lf.stop = .at 250 ∧ (xCond, true) ∈ lf.conds) ∨ (lf.stop = .at i ∧ (xCond, false) ∈ lf.conds))
+
+/-- **A copy of the values' loop** in `walk::<Segment>`, its head at `i`, `jt` its jumps: the
+`put`'s cuts and walks (`PutKit`), the head's and `exit`'s walks. `WitnessStack`'s is at 950,
+`WitnessHeap`'s at 671. -/
+structure LoopCode where
+  i : Nat
+  jt : List (Nat × Nat)
+  walks : Walks (cutsAt i) jt
+  hd : WalkOf jt (headAt i) (HdLeaf i)
+  ex : WalkOf jt (exitAt i) (XLeaf i)
 
 end
 
 public section
 
-theorem cuts_ok : cuts.Ok alOs where
+theorem cutsAt_ok (i : Nat) : (cutsAt i).Ok alOs where
   ens := ⟨rfl, rfl, rfl⟩
   ensB := rfl
   ensR := rfl
@@ -86,8 +158,9 @@ theorem cuts_ok : cuts.Ok alOs where
   cellA := rfl
   cellB := rfl
   cellD := rfl
-  covConf := by decide +kernel
-  covSame := by decide +kernel
+  -- The cuts' coverage and words do not depend on where the loop is: closed checks.
+  covConf := by rfl
+  covSame := by rfl
   stored := ⟨rfl, rfl, rfl⟩
   storedA := rfl
   storedB := rfl
@@ -103,64 +176,55 @@ theorem cuts_ok : cuts.Ok alOs where
   linkedA := rfl
   linkedB := rfl
   linkedR := rfl
-  vo := by decide
+  vo := by show 192 + 24 ≤ 2800; decide
   val := fun _ hw ↦ by
-    simp only [cuts, PutKit.valAt, List.mem_cons, List.not_mem_nil, or_false] at hw
+    simp only [cutsAt, PutKit.valAt, List.mem_cons, List.not_mem_nil, or_false] at hw
+    show _ ∈ frameWords ++ valWords
     rcases hw with rfl | rfl | rfl <;> decide
   after := ⟨rfl, rfl, rfl⟩
   afterA := rfl
   exit := ⟨rfl, rfl, rfl⟩
   exitA := rfl
 
-/-! ## Before the loop -/
+theorem cuts_ok : cuts.Ok alOs := cutsAt_ok 950
 
-/-- `ExecError::new`'s calls: the return slot and the fault's tag; the error's 104 bytes; its
-first 16 bytes the results. -/
-def limErr : List (Nat × Nat × Nat) := [(0, 0, 8), (0, 536, 540)]
-def climErr : List (Nat × Nat × Nat) := [(0, 200, 304)]
-def resErr : List (Nat × Nat × Nat) := [(0, 200, 40), (0, 208, 42)]
+/-- The entry's leaves: the run within `MAX_CELLS` (to `chk`), `ExecError::new`. -/
+theorem ok_entryChk : edgeOk2 [] entry chk 4 wEntry.S0 [] = true ∧
+    entry.dirty.all (covered [] [] entry chk) = true := by decide +kernel
 
-/-- `Stream::pop`'s call: the return slot; its result's 72 bytes and the stream's cursor; its
-result's tag, pointer and count the results. -/
-def limRet : List (Nat × Nat × Nat) := [(0, 0, 8)]
-def climPop : List (Nat × Nat × Nat) := [(0, 2320, 2392), (3, 32, 40)]
-def resPop : List (Nat × Nat × Nat) := [(0, 2320, 44), (0, 2328, 45), (0, 2336, 46)]
+theorem ok_entryErr : callOk2 [] [] errRes entry afterErr 4 wEntry.S1 limErr errClim [] = true ∧
+    writesWithin wEntry.S1 limErr = true ∧
+    (entry.dirty ++ limErr ++ errClim).all (covered [] (exOf [] errRes) entry afterErr) = true ∧
+    wEntry.S1.reg .rsp = some (.ptr 0 0) ∧
+    wEntry.S1.reg .rdi = some (.ptr 0 200) ∧ wEntry.S1.reg .rcx = some (.ptr 0 536) ∧
+    wEntry.S1.reg .rsi = some (.var 37) ∧ wEntry.S1.reg .rdx = some (.un (.bytes 0 4) .W64 (.var 38)) ∧
+    (∀ i < 4, findWrite 0 (536 + i) wEntry.S1.mem = some (.lit 6, i)) := by decide +kernel
 
-/-- The entry's leaves: the bounds panic, `Stream::pop`, `ExecError::new`. -/
-theorem ok_entry_stops : wEntry.S0.reg .rsp = some (.ptr 0 0) ∧
-    wEntry.S1.reg .rsp = some (.ptr 0 0) ∧ wEntry.S2.reg .rsp = some (.ptr 0 0) := by
-  decide +kernel
-
-theorem ok_entryErr : callOk2 [] [] resErr entry afterErr 4 wEntry.S2 limErr climErr [] = true ∧
-    writesWithin wEntry.S2 limErr = true ∧
-    (entry.dirty ++ limErr ++ climErr).all (covered [] (exOf [] resErr) entry afterErr) = true ∧
-    wEntry.S2.reg .rdi = some (.ptr 0 200) ∧ wEntry.S2.reg .rcx = some (.ptr 0 536) ∧
-    wEntry.S2.reg .rsi = some (.var 37) ∧ wEntry.S2.reg .rdx = some (.un (.bytes 0 4) .W64 (.var 38)) ∧
-    (∀ i < 4, findWrite 0 (536 + i) wEntry.S2.mem = some (.lit 6, i)) := by decide +kernel
+/-- `chk`'s leaves: the bounds panic, `Stream::pop`. -/
+theorem ok_chkPanic : wChk.S0.reg .rsp = some (.ptr 0 8) := by decide +kernel
 
 theorem ok_errExit : edgeOk2 [] afterErr exitErr 4 wAfterErr.S0 [] = true ∧
     afterErr.dirty.all (covered [] [] afterErr exitErr) = true := by decide +kernel
 
-/-- The stream: `sp + 40 sid` as the code forms it. -/
-def streamSym : Sym :=
-  .bin .add .W64 (.var 39)
-    (.bin .mul .W64 (.bin .add .W64 (.var 43) (.bin .mul .W64 (.var 43) (.lit 4))) (.lit 8))
+theorem ok_pop : callOk2 [] [] resPop chk popRet 4 wChk.S1 limRet climPop [] = true ∧
+    writesWithin wChk.S1 limRet = true ∧
+    (chk.dirty ++ limRet ++ climPop).all (covered [] (exOf [] resPop) chk popRet) = true ∧
+    wChk.S1.reg .rsp = some (.ptr 0 0) ∧
+    wChk.S1.reg .rdi = some (.ptr 0 2320) ∧ wChk.S1.reg .rsi = some streamSym ∧
+    wChk.S1.reg .rdx = some (.un (.bytes 0 4) .W64 (.var 36)) := by decide +kernel
 
-theorem ok_pop : callOk2 [] [] resPop entry popRet 4 wEntry.S1 limRet climPop [] = true ∧
-    writesWithin wEntry.S1 limRet = true ∧
-    (entry.dirty ++ limRet ++ climPop).all (covered [] (exOf [] resPop) entry popRet) = true ∧
-    wEntry.S1.reg .rdi = some (.ptr 0 2320) ∧ wEntry.S1.reg .rsi = some streamSym ∧
-    wEntry.S1.reg .rdx = some (.un (.bytes 0 4) .W64 (.var 36)) := by decide +kernel
-
-theorem ok_popErr : callOk2 [] [] resErr popRet afterErrP 4 wPopRet.S0 limRet climErr [] = true ∧
+theorem ok_popErr : callOk2 [] [] errRes popRet afterErrP 4 wPopRet.S0 limRet errClim [] = true ∧
     writesWithin wPopRet.S0 limRet = true ∧
-    (popRet.dirty ++ limRet ++ climErr).all (covered [] (exOf [] resErr) popRet afterErrP) = true ∧
+    (popRet.dirty ++ limRet ++ errClim).all (covered [] (exOf [] errRes) popRet afterErrP) = true ∧
     wPopRet.S0.reg .rsp = some (.ptr 0 0) ∧ wPopRet.S0.reg .rdi = some (.ptr 0 200) ∧
     wPopRet.S0.reg .rcx = some (.ptr 0 2320) ∧ wPopRet.S0.reg .rsi = some (.var 37) ∧
     wPopRet.S0.reg .rdx = some (.un (.bytes 0 4) .W64 (.var 38)) := by decide +kernel
 
 theorem ok_popExit : edgeOk2 [] afterErrP exitPop 4 wAfterErrP.S0 [] = true ∧
     afterErrP.dirty.all (covered [] [] afterErrP exitPop) = true := by decide +kernel
+
+/-- No values: the walk to the next hint writes nothing. -/
+theorem ok_popEmptyW : writesWithin wPopRet.S1 [] = true := by decide +kernel
 
 theorem ok_popEmpty : wPopRet.S1.mem = [] ∧ wPopRet.S1.reg .rsp = some (.ptr 0 8) ∧
     wPopRet.S1.reg .r15 = some (.var 15) := by decide +kernel
@@ -300,6 +364,33 @@ theorem walks : Walks cuts jt where
         ok_LS.2.2.2.2.1, ok_LS.2.2.2.2.2.1, ok_LS.2.2.2.2.2.2⟩,
       .inr ⟨rfl, by decide +kernel, ok_LX.1, ok_LX.2⟩, trivial⟩
   a := .of wS ⟨⟨rfl, ok_SX.1, ok_SX.2⟩, trivial⟩
+
+/-! ## The loop's head and its end -/
+
+theorem ok_HE : edgeOk2 (σHE wH.S0) head ens 2 wH.S0 (limHF ++ [(1, 248, 256)]) = true ∧
+    (head.dirty ++ (limHF ++ [(1, 248, 256)])).all (covered (σHE wH.S0) [] head ens) = true := by
+  decide +kernel
+
+theorem ok_HE_used : σHE wH.S0 = [(47, usedT)] := by decide +kernel
+
+/-- `exit`'s walk writes nothing; RSP, R13 `24 (j + 1)`, RBX the next cell, R15. -/
+theorem ok_X : writesWithin wX.S0 [] = true ∧ wX.S0.reg .rsp = some (.ptr 0 8) ∧
+    wX.S0.reg .r13 = some (.bin .add .W64 (.lit 24) (.var 50)) ∧
+    wX.S0.reg .rbx = some (.bin .add .W32 (.var 33) (.lit 1)) ∧
+    wX.S0.reg .r15 = some (.var 15) := by decide +kernel
+
+/-- **`WitnessStack`'s loop.** -/
+@[expose] def loopCode : LoopCode where
+  i := 950
+  jt := jt
+  walks := walks
+  hd := .of wH ⟨⟨rfl, ok_HE.1, ok_HE.2, ok_HE_used⟩, trivial⟩
+  ex := .of wX ⟨⟨ok_X.1, ok_X.2.1, ok_X.2.2.1, ok_X.2.2.2.1, ok_X.2.2.2.2, .inl ⟨rfl,
+      List.mem_cons_self⟩⟩, ⟨ok_X.1, ok_X.2.1, ok_X.2.2.1, ok_X.2.2.2.1, ok_X.2.2.2.2,
+      .inr ⟨rfl, List.mem_cons_self⟩⟩, trivial⟩
+
+theorem ok_popLen : ∀ i < 8, findWrite 0 (152 + i) wPopRet.S2.mem = some (len24T, i) := by
+  decide +kernel
 
 end
 
