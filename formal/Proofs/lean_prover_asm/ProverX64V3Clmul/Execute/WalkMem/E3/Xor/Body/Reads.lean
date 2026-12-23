@@ -53,7 +53,7 @@ theorem readB_seg (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
       have := eval_ptr hb2 0
       simpa using this.symm) (by simp) (by simp)
   obtain ⟨hq0, hqG, hqR⟩ := ensB_leaves
-  refine On.ensure_step hpl hg hbaby hon (aS := .reg .r12) hb32 h.r12 (r := .r12) (by decide)
+  refine On.ensure_step hpl hg hon (aS := .reg .r12) hb32 h.r12 (r := .r12) (by decide)
     (rs := [.rbp, .r13, .r15]) (by decide) rB0 hm0 rGB rGBRet hq0 hqG hqR hstop ?_
   intro st1 hpc1 σ' hm' tb' hon1 hstep1 hlt h12 hrs hfr1
   set s1 : LS := { s with σ := σ', mem := s.mem.ensure (s0.r.fp + b), hm := hm', tb := tb' }
@@ -185,7 +185,7 @@ theorem readsOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hg : MemGrowSpec rt S
         subst hp
         exact hrax.trans (mem_load (o := 736) hon.held.mem.mem.used).symm) (by simp) (by simp)
     obtain ⟨hq0, hqG, hqR⟩ := ensA_leaves
-    refine On.ensure_step hpl hg hbaby hon (aS := .reg .rbp) ha32 hA.rbp (r := .rbp) (by decide)
+    refine On.ensure_step hpl hg hon (aS := .reg .rbp) ha32 hA.rbp (r := .rbp) (by decide)
       (rs := [.r12, .r13, .r14, .r15]) (by decide) rA0 hm0 rGA rGARet hq0 hqG hqR hstop ?_
     intro st1 hpc1 σ' hm' tb' hon1 hstep1 hlt hbp hrs hfr1
     obtain ⟨d1, pc1⟩ := st1
