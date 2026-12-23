@@ -247,6 +247,49 @@ theorem load_inp (hpre : VMessagePre R S values ones eq task inp m0) (hS : 48 �
   rw [NativeRustcProverX64.Transcript.load_word hk.2]
   rfl
 
+/-- **The return slot's alias** at a cut with the base regions, `Bs` holding. -/
+theorem base_alias {g : Nat → BitVec 64} {d : MachineData} (hB : Bs S m0 g d) {B : Cut2}
+    (hBr : B.rs.take 8 = baseRs) :
+    (Sym.ptr 6 (-8)).eval (B.envAt k g d) = (B.envAt k g d).base 7 + BitVec.ofInt 64 0 := by
+  show (B.envAt k g d).base 6 + BitVec.ofInt 64 (-8) = _
+  rw [ProverAsm.Bus.X64.FoldWindow.base_rs (rs := baseRs) hBr (by decide : 6 < 8),
+    ProverAsm.Bus.X64.FoldWindow.base_rs (rs := baseRs) hBr (by decide : 7 < 8)]
+  show g 21 + _ = g 22 + _
+  rw [hB.ret, show BitVec.ofInt 64 (-8) = -8#64 by decide, BitVec.sub_eq_add_neg,
+    show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+
+/-- **The local area's and the table's alignment** at a cut with the base regions, `Bs` holding. -/
+theorem base_bounds (hpre : VMessagePre R S values ones eq task inp m0) (hS : 5816 ≤ S)
+    {g : Nat → BitVec 64} {d : MachineData} (hB : Bs S m0 g d) {B : Cut2} (hBr : B.rs.take 8 = baseRs) :
+    ∀ q ∈ alignB, (q.1.eval (B.envAt k g d)).toNat < q.2 := by
+  intro q hq
+  have hlt := locTop_le hpre hS
+  obtain ⟨htab, -⟩ := hpre.1.2.2.2.1
+  have htal := (htab (".LCPI396_0", reduceNibbles ++ reduceNibbles)
+    (consts_ok _ (by simp [consts])).1).2.2
+  have htal' : (Kraken.label! ".LCPI396_0").toBitVec.toNat % 32 = 0 := by
+    simpa [tableAlign] using htal
+  have hal' : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (B.envAt k g d).base r = b → b.toNat % 2 ^ n = 0 → n ≤ 6 →
+      ((Sym.bin .and .W64 (.ptr r 0) (.lit (2 ^ n - 1))).eval (B.envAt k g d)).toNat < 1 :=
+    fun r b n hb hbn hn => by
+      show (BinOp.apply .and .W64 ((B.envAt k g d).base r + BitVec.ofInt 64 0)
+        (BitVec.ofNat 64 (2 ^ n - 1))).toNat < 1
+      rw [hb]
+      simp only [BinOp.apply, NativeRustcX64.Sym.low, ext, BitVec.ofInt_ofNat, BitVec.add_zero,
+        BitVec.setWidth_eq]
+      rw [BitVec.toNat_and, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by
+        have : 2 ^ n ≤ 2 ^ 64 := Nat.pow_le_pow_right (by decide) (by omega); omega),
+        Nat.and_two_pow_sub_one_eq_mod]
+      omega
+  have hb6 := ProverAsm.Bus.X64.FoldWindow.base_rs (rs := baseRs) hBr (by decide : 6 < 8) (k := k) (g := g) (d := d)
+  have hb4 := ProverAsm.Bus.X64.FoldWindow.base_rs (rs := baseRs) hBr (by decide : 4 < 8) (k := k) (g := g) (d := d)
+  have t21 := hB.loc
+  simp only [alignB, alignFact, List.mem_cons, List.not_mem_nil, or_false] at hq
+  rcases hq with rfl | rfl | rfl
+  · exact hal' 6 _ 6 hb6 (by show (g 21).toNat % 64 = 0; rw [t21]; omega) le_rfl
+  · exact hal' 6 _ 5 hb6 (by show (g 21).toNat % 32 = 0; rw [t21]; omega) (by omega)
+  · exact hal' 4 _ 5 hb4 (by show (g 19).toNat % 32 = 0; rw [hB.tab]; exact htal') (by omega)
+
 /-- **A leaf at the next cut**, `Bs` carried: the ghosts 18 to 22 kept, the leaf's writes in `Wr`,
 the new regions (from 8 on) of the kinds `ks`. The writes' ranges `lim` are the base regions'
 (`limB`, checked) and the others' (`limX`, in `Wr` and `B`'s dirty ranges by the caller). -/
@@ -302,15 +345,6 @@ theorem fstep (hpre : VMessagePre R S values ones eq task inp m0) (hS : 5816 ≤
   have hksB : ∀ j < 8, ks.getD j .frm = ksB.getD j .frm := fun j hj => by
     rw [← hks0, List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_take,
       ite_eq_left_iff.mpr (fun h => absurd hj h)]
-  have hbase : ∀ j < 8, (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base j =
-      gOf σ (A.envAt k g st.data) (baseRs.getD j (0, 0)).1 := fun j hj => by
-    have h' : (B.regions (gOf σ (A.envAt k g st.data)))[j]? =
-        some (gOf σ (A.envAt k g st.data) (baseRs.getD j (0, 0)).1, (baseRs.getD j (0, 0)).2) := by
-      have e : B.rs[j]? = baseRs[j]? := by
-        rw [← hBr, List.getElem?_take, ite_eq_left_iff.mpr (fun h => absurd hj h)]
-      rw [Cut.regions_get, e, List.getElem?_eq_getElem (by simp [baseRs]; omega), Option.map_some,
-        List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simp [baseRs]; omega), Option.getD_some]
-    exact Env.base_eq (env := B.envAt k _ st'.data) h'
   refine hA.next (B := B) hm hpc (σ := σ) (p := 8) (lim := lim) hok
     (fresh_by hpre.1 (labs_ok hpre) (by omega) hk ks hks hnew fun j b len hj h => by
       rw [hksB j hj]; exact base_inK hpre hS hB' hf' hBr j hj b len h) ?_ ?_
@@ -319,52 +353,16 @@ theorem fstep (hpre : VMessagePre R S values ones eq task inp m0) (hS : 5816 ≤
       rcases inLim_append.mp h with h | h
       · exact covered_all (ex := []) (fun _ _ => rfl) hcov h
       · exact (hX a h).2) ⟨hB', hQ⟩
-  · -- the aliases: the return slot's, `B`'s own
-    rw [hBal]
+  · rw [hBal]
     intro q hq
     rcases List.mem_cons.mp hq with rfl | hq
-    · show (B.envAt k _ st'.data).base 6 + BitVec.ofInt 64 (-8) = (B.envAt k _ st'.data).base 7 + BitVec.ofInt 64 0
-      rw [hbase 6 (by decide), hbase 7 (by decide)]
-      show gOf σ (A.envAt k g st.data) 21 + _ = gOf σ (A.envAt k g st.data) 22 + _
-      rw [hB'.ret, show BitVec.ofInt 64 (-8) = -8#64 by decide, BitVec.sub_eq_add_neg,
-        show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+    · exact base_alias hB' hBr
     · exact hal hB' q hq
-  · -- the bounds: the local area's and the table's alignment, `B`'s own
-    rw [hBbd]
+  · rw [hBbd]
     intro q hq
     rcases List.mem_append.mp hq with hq | hq
-    swap
+    · exact base_bounds hpre hS hB' hBr q hq
     · exact hbd q hq
-    have hlt := locTop_le hpre hS
-    obtain ⟨htab, -⟩ := hpre.1.2.2.2.1
-    have htal := (htab (".LCPI396_0", reduceNibbles ++ reduceNibbles)
-      (consts_ok _ (by simp [consts])).1).2.2
-    have htal' : (Kraken.label! ".LCPI396_0").toBitVec.toNat % 32 = 0 := by
-      simpa [tableAlign] using htal
-    have hal' : ∀ (r : Nat) (b : BitVec 64) (n : Nat),
-        (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base r = b → b.toNat % 2 ^ n = 0 → n ≤ 6 →
-        ((Sym.bin .and .W64 (.ptr r 0) (.lit (2 ^ n - 1))).eval
-          (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data)).toNat < 1 :=
-      fun r b n hb hbn hn => by
-        show (BinOp.apply .and .W64 ((B.envAt k _ st'.data).base r + BitVec.ofInt 64 0)
-          (BitVec.ofNat 64 (2 ^ n - 1))).toNat < 1
-        rw [hb]
-        simp only [BinOp.apply, NativeRustcX64.Sym.low, ext, BitVec.ofInt_ofNat, BitVec.add_zero,
-          BitVec.setWidth_eq]
-        rw [BitVec.toNat_and, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by
-          have : 2 ^ n ≤ 2 ^ 64 := Nat.pow_le_pow_right (by decide) (by omega); omega),
-          Nat.and_two_pow_sub_one_eq_mod]
-        omega
-    have hb6 := hbase 6 (by decide)
-    have hb4 := hbase 4 (by decide)
-    have t21 := hB'.loc
-    simp only [alignB, alignFact, List.mem_cons, List.not_mem_nil, or_false] at hq
-    rcases hq with rfl | rfl | rfl
-    · exact hal' 6 _ 6 hb6 (by show (gOf σ (A.envAt k g st.data) 21).toNat % 64 = 0; rw [t21]; omega) le_rfl
-    · exact hal' 6 _ 5 hb6 (by show (gOf σ (A.envAt k g st.data) 21).toNat % 32 = 0; rw [t21]; omega)
-        (by omega)
-    · exact hal' 4 _ 5 hb4 (by show (gOf σ (A.envAt k g st.data) 19).toNat % 32 = 0; rw [hB'.tab]; exact htal')
-        (by omega)
 
 end
 

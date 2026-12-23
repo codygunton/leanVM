@@ -62,7 +62,7 @@ theorem vcall (hpre : VMessagePre R S values ones eq task inp m0) (hS : 5816 ≤
     (hP : P g st.data → Bs S m0 g st.data) (hm : Match (A.envAt k g st.data) Sy st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l B.i)) (hrsp : rspOf st1.data = g 21 - 8#64)
     {o n : Nat} (hon : o + n ≤ 5696)
-    (hPc : StackOk st1.data Sc → st1.data.df = false → Pc st1.data)
+    (hPc : StackOk st1.data Sc → st1.data.df = false → SameOutside m0.dmem st1.data.dmem (Wr S m0) → Pc st1.data)
     (hQc : ∀ m', Qc st1.data m' → SameOutside st1.data.dmem m'.dmem
         (fun a => InRange (g 21 + BitVec.ofNat 64 o) n a ∨ scratch st1.data Sc a) ∧
       Kept st1.data.dmem m'.dmem ∧ (∀ r, calleeSaved r = true → m'.regs.get64 r = st1.data.regs.get64 r) ∧
@@ -112,7 +112,7 @@ theorem vcall (hpre : VMessagePre R S values ones eq task inp m0) (hS : 5816 ≤
       (g 21).toNat + o ≤ a.toNat ∧ a.toNat < (g 21).toNat + o + n := fun h => by
     rw [inRange_iff (by rw [eo]; omega), eo] at h
     exact h
-  refine At2.callS hA hm hpc hspec (hPc hstk hdf1) rfl (lim := dirtyB) (clim := [(6, o, o + n)]) (cp := [])
+  refine At2.callS hA hm hpc hspec (hPc hstk hdf1 hmem1) rfl (lim := dirtyB) (clim := [(6, o, o + n)]) (cp := [])
     (Rc := scratch st1.data Sc) hok fun st2 hq => ?_
   obtain ⟨hso, hkept, hsaved, hdf2⟩ := hQc _ hq
   have hmem2 : SameOutside m0.dmem st2.data.dmem (Wr S m0) :=
