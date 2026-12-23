@@ -10,6 +10,9 @@ public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment.Names
 public import ProverX64V3Clmul.Execute.SegRun.Args.Contract
 public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteRunVec2
 public import ProverAsm.Model.Execute.Plan
+public import ProverAsm.Model.Execute.CountBound
+public import ProverAsm.Model.Segments.CountBound
+public import ProverAsm.Heavy
 
 /-!
 # The segment worker: its contract and its callees' (x86-64)
@@ -68,10 +71,11 @@ namespace ProverX64V3Clmul.Execute.SegRun
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open LeanVM.Parameters
-open ProverAsm.Model.Execute (Cell Mem Run Plan WalkState ExecError GPowTable maxSteps PlanWF)
+open ProverAsm.Model.Execute (Cell Mem Run Plan WalkState ExecError GPowTable maxSteps PlanWF
+  cellBumps cellBumps_room)
 open ProverX64V3Clmul.Execute.SegRun.Args (cellTableBlock emptyTableLabel emptyGroupLabel)
 open ProverAsm.Model.Segments (Prediction Arg Segment SegMem SegOut SharedGPowTable segMachine
-  segInterp segOut segInit Walk Stop inRange low parLo predArgs)
+  segInterp segOut segInit Walk Stop inRange low parLo predArgs CountsAtMost segInit_view_count_le)
 
 @[expose] public section
 
@@ -288,16 +292,28 @@ def SegJtAt [Kraken.Labels] (d : DataMem) : Prop :=
     WordAt d (addrOf (segJtLabel t) + BitVec.ofNat 64 (4 * j)) 4 v.toNat ∧
       addrOf (segJtLabel t) + v.signExtend 64 = (Kraken.label! (segJtTargets t)[j]).toBitVec
 
-/-- **Room for `30` bumps of each cell per step left** at the state `x` (`ROW_CELLS`, a step's
-most): every cell's count as the segment sees it (`slot`'s cell, its own or its overlay cell),
-plus `30` for each of the `maxSteps - steps` steps left, is below `2^32`.
+/-- **Room for `cellBumps` bumps of each cell per step left** at the state `x` (the most one step
+bumps a cell, `ProverAsm.Model.Execute.CountBound`): every cell's count as the segment sees it
+(`slot`'s cell, its own or its overlay cell), plus `cellBumps` for each of the `maxSteps - steps`
+steps left, is below `2^32`.
 
-A segment's run restarts its steps at `0` while its cells carry the run's counts, so the
-dispatcher cannot give this for every start (`walkPre_of` takes it as its one hypothesis beyond
-`WorkerPre`): its discharge is the user's decision 9 (a segment's walk capped at `MAX_STEPS`
-minus the run's steps, or counts modulo `2^32`). -/
+A segment's run restarts its steps at `0` while its cells carry the run's counts: it holds at a
+segment's start when those counts are at most `cellBumps · maxSteps` (`CountsRoom.of_le`), as a
+serial run's are (`walk_cnt_le`). -/
 def CountsRoom {T : Type} (x : WalkState T × SegOut) : Prop :=
-  SegWalk.CountsFit (30 * (maxSteps - x.2.1.steps)) (⟨x.1.1, x.2.2.1⟩ : SegMem T)
+  SegWalk.CountsFit (cellBumps * (maxSteps - x.2.1.steps)) (⟨x.1.1, x.2.2.1⟩ : SegMem T)
+
+/-- **Room from a bound on the counts**: counts at most `cellBumps` times the step limit leave room
+for `cellBumps` bumps per step left (`cellBumps_room`, `2 · 10 · 2^27 < 2^32`). -/
+theorem CountsRoom.of_le {T : Type} {x : WalkState T × SegOut}
+    (h : ∀ k, ((⟨x.1.1, x.2.2.1⟩ : SegMem T).view k).count ≤ cellBumps * maxSteps) :
+    CountsRoom x := fun k ↦ by
+  rw [ProverAsm.Model.Segments.SegMem.slot_fst]
+  have h1 := h k
+  have h2 := cellBumps_room
+  have h3 : cellBumps * (maxSteps - x.2.1.steps) ≤ cellBumps * maxSteps :=
+    Nat.mul_le_mul_left _ (Nat.sub_le _ _)
+  omega
 
 /-- **`walk::<Segment>`'s precondition**, the runtime at `σ` with `S` bytes of stack, from the
 state `x` to `stop`: RDI the result's bytes, RSI the plan, RDX the segment, RCX the run, R8 the
@@ -858,13 +874,23 @@ def WorkerPost [Kraken.Labels] {T : Type} [GPowTable T] [SharedGPowTable T] (K :
 /-- **Room for every segment's walk**, at the worker's entry `m`: each segment `c` of `lo..hi`
 starts (`segMachine`'s `init`) with room for its count bumps (`CountsRoom`), as `walk::<Segment>`
 needs (`SegWalkPre.countsRoom`). `WorkerPre` does not give it: a segment's run restarts its steps at
-`0` while its cells carry the run's counts. It is the worker's one hypothesis beyond `WorkerPre`,
-until the user's decision 9 discharges it (a segment's walk capped at `MAX_STEPS` minus the run's
-steps, or counts modulo `2^32`). -/
+`0` while its cells carry the run's counts. The caller gives it from a bound on the run's counts and
+the prediction's (`workerRoom_of_le`). -/
 def WorkerRoom {T : Type} [GPowTable T] [SharedGPowTable T] (plan : Plan) (s : WalkState T)
     (p : Prediction Arg) (bs : List Nat) (m : MachineData) : Prop :=
   ∀ c, (reg m .rsi).toNat ≤ c → c < (reg m .rdx).toNat →
     CountsRoom ((segMachine plan).init s p bs c)
+
+/-- **Room for every segment's walk from the run's counts**: memory's counts and the predicted
+arguments' (cells of memory, `predictArgs_count_le`) at most `cellBumps` times the step limit, as a
+serial run's are (`walk_cnt_le` from a count-free start). -/
+theorem workerRoom_of_le {T : Type} [GPowTable T] [SharedGPowTable T] {plan : Plan}
+    {s : WalkState T} {p : Prediction Arg} {bs : List Nat} {m : MachineData}
+    (hm : CountsAtMost (cellBumps * maxSteps) s.1)
+    (hp : ∀ a ∈ p.args, a.2.1.count ≤ cellBumps * maxSteps) : WorkerRoom plan s p bs m :=
+  fun _ _ _ ↦ CountsRoom.of_le (segInit_view_count_le hm hp)
+
+#guard_axioms ProverX64V3Clmul.Execute.SegRun.workerRoom_of_le
 
 /-- **The contract of the segment worker**, at its entry: `WorkerPre` and room for the segments'
 walks (`WorkerRoom`). -/

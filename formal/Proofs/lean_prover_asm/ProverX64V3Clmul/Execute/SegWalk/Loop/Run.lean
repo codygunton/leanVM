@@ -31,7 +31,8 @@ namespace ProverX64V3Clmul.Execute.SegWalk.Loop
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open LeanVM LeanVM.Parameters LeanVM.Semantics
 open ProverAsm.Model.Execute (Run Plan RHint Op Fault HintList walkHead maxSteps runHintS runOpS
-  stepAtS walkStepM MachineM ResS PresS allocateS runArithS runHintS_pres runOpS_pres WalkState)
+  stepAtS walkStepM MachineM ResS PresS allocateS runArithS runHintS_pres runOpS_pres WalkState
+  cellBumps three_le_cellBumps)
 open ProverAsm.Model.Segments (SegMem SegOut Walk segInterp reached toSegMem)
 open ProverAsm.Model.Segments.SegMem (Grows grows_preserves gGrow_grows)
 open ProverAsm.Model.Hints (GPow)
@@ -420,17 +421,22 @@ theorem op_step (hok : ∀ t : Fin 6, OpOk K LK rt S t) (hpl : Placed SegmentsSe
     rw [hm]; exact (gGrow_grows m1 _).1.trans ((fold_grows hf).1.trans pass.own)
   have hrows : ∀ t, s.mem.seg.rows t ≤ s.r.steps := fun t ↦ by
     rw [hm, gGrow_rows, hr1, hsteps]; exact pass.rows t
-  -- The hints and the g-power cover raise no count: the pass's room, `30` per step left.
+  -- The hints and the g-power cover raise no count: the pass's room, `cellBumps` per step left.
   have hlim := pass.lim
-  have hroom : CountsFit (30 * (maxSteps - (s0.r.steps + 1)) + 30) s.mem := by
+  have hroom : CountsFit (cellBumps * (maxSteps - (s0.r.steps + 1)) + cellBumps) s.mem := by
     have h := pass.room.of_grow0
       (((hintsFold_grow _ s0.r) s0.mem r1 m1 hf).trans (grow_gGrow m1 (max (r1.pc + 2) r1.fp)))
-    rw [hm]
-    exact h.mono (by omega)
+    have hstep : cellBumps * (maxSteps - (s0.r.steps + 1)) + cellBumps =
+        cellBumps * (maxSteps - s0.r.steps) := by
+      rw [← Nat.mul_succ]; congr 1; omega
+    rw [hm, hstep]
+    exact h
   have hmodel : OpModel s :=
     ⟨hsteps ▸ pass.lim, hrows, by
       rw [Drained, hm, gGrow_pending, gGrow_nbump, hp1, hn1]; exact pass.drained,
-      hroom.mono (by omega), by have := pre.on.held.plan.fits; have := pre.pcLt; omega⟩
+      hroom.mono (by have := three_le_cellBumps; omega),
+      by have := pre.on.held.plan.fits; have := pre.pcLt; omega,
+      hroom.mono (Nat.le_add_left _ _)⟩
   have hrun_eq : ∀ x, runOpS c.plan s.ks s.r op s.mem = x →
       runOpS c.plan s0.ks (opFrom m1 r1).2 c.plan.prog[r1.pc]! (opFrom m1 r1).1 = x := by
     intro x hx
