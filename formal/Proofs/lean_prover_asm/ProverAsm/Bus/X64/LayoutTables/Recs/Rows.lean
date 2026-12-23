@@ -9,7 +9,7 @@ public import ProverAsm.Bus.X64.LayoutTables.Tables.G.Rows
 `Tables.g_rows` for `Held`: `bytecode`, `memory_cols` and `memory` each take the `Flushes` on the frame, its two
 buffers and the blocks of the forms moved in, and push one row (`RowsPost`). `held_rows` is that call for any of
 them: `held_call`, the records the call keeps given by the caller (`hsplit`), the precondition by the caller (`hPc`),
-the postcondition read as `RowsPost` (`hQc`).
+the postcondition read as `RowsPost` (`hQc`), the words the call writes ghosts if the caller names them (`resM`).
 -/
 
 namespace ProverAsm.Bus.X64.LayoutTables.Recs
@@ -29,7 +29,8 @@ variable [Host] {k : Nat} {rt : Runtime} {S F N : Nat} {σ0 : RtState} {m0 : Mac
 /-- **A `Flushes` builder's call**, from a cut `A` to `B`: the records `r`, the `Flushes` `f` at the frame's `r.fo`;
 the call (`Pc`, `Qc`, with `S'` bytes of stack) writes the frame's ranges `ws` (the `Flushes` first), takes the
 `Flushes`' two buffers and the blocks `X s` of the forms moved in, and pushes the row `(push, pull)` (`RowsPost`,
-`hQc`); the other records `rk` (no `Flushes`), at the shape `sk s` (`hsplit`), it keeps. No block is being filled. -/
+`hQc`); the other records `rk` (no `Flushes`), at the shape `sk s` (`hsplit`), it keeps. No block is being filled.
+The words `resM` of `A`'s regions after the call are ghosts at `B`. -/
 theorem held_rows {l : Label} {S' : Nat} {Pc : RtState → GShape → MachineData → Prop}
     {Qc : RtState → GShape → MachineData → MachineData → Prop}
     (hspec : ∀ σ s, SpecOrStop (Kraken.label! l) (Pc σ s) (Qc σ s)) (hC : Ctx F S [] σ0 m0) (hSr : S' + F ≤ S)
@@ -45,21 +46,22 @@ theorem held_rows {l : Label} {S' : Nat} {Pc : RtState → GShape → MachineDat
       (s.blocks r).Perm (s.fl.push.buf.block 24 ++ s.fl.pull.buf.block 24 ++ X s ++
         (rowsBlocks s.fl ++ (sk s).blocks rk)))
     (hbl : ∀ s, GAt r st1.data.dmem (frB F m0) s → BlkIn N A g ([] ++ (rowsBlocks s.fl ++ (sk s).blocks rk)))
-    {ws : List (Nat × Nat)} (hws : ∀ w ∈ (r.fo, 48) :: ws, w.1 + w.2 ≤ F + 8) {lim : List (Nat × Nat × Nat)}
-    (hok : callOk2 [] [] [] A B p Sy lim (((r.fo, 48) :: ws).map fun w : Nat × Nat => (0, w.1, w.1 + w.2)) [] = true)
+    {ws : List (Nat × Nat)} (hws : ∀ w ∈ (r.fo, 48) :: ws, w.1 + w.2 ≤ F + 8) {lim resM : List (Nat × Nat × Nat)}
+    (hok : callOk2 [] [] resM A B p Sy lim (((r.fo, 48) :: ws).map fun w : Nat × Nat => (0, w.1, w.1 + w.2)) [] =
+      true)
     (hcv : (A.dirty ++ lim ++ ((r.fo, 48) :: ws).map fun w : Nat × Nat => (0, w.1, w.1 + w.2)).all
-      (Tables.coveredP [] (exOf [] []) A B N) = true)
+      (Tables.coveredP [] (exOf [] resM) A B N) = true)
     (hrsp : Sy.reg .rsp = some (.ptr 0 0))
     (hrec : ∀ q ∈ rk.recs, ∀ w ∈ (r.fo, 48) :: ws, q.1 + q.2 ≤ w.1 ∨ w.1 + w.2 ≤ q.1) (hrec2 : RecsIn F rk)
     (hbd : ∀ d2, ∀ q ∈ B.bounds,
-      (q.1.eval (B.envAt k (gC [] [] [] (A.envAt k g st.data) d2) d2)).toNat < q.2)
+      (q.1.eval (B.envAt k (gC [] [] resM (A.envAt k g st.data) d2) d2)).toNat < q.2)
     (hPc : ∀ σ s, RtOk rt σ0 m0 σ st1.data → σ.live.Perm ([] ++ s.blocks r ++ σ0.live) →
       (∀ x ∈ [] ++ s.blocks r, NewBlk σ0 m0 σ st1.data x.1 x.2) →
       GAt r st1.data.dmem (frB F m0) s → rspOf st1.data = frB F m0 → Kept m0.dmem st1.data.dmem →
       st1.data.df = false → Pc σ s st1.data)
     (hQc : ∀ σ s d2, Qc σ s st1.data d2 → RowsPost rt S' σ (frB F m0 + BitVec.ofNat 64 r.fo) s.fl.push.buf
       s.fl.pull.buf f.push.length f.pull.length push pull (X s) st1.data d2)
-    {Q : (Nat → BitVec 64) → Prop} (hQg : ∀ d2, Q (gC [] [] [] (A.envAt k g st.data) d2)) :
+    {Q : (Nat → BitVec 64) → Prop} (hQg : ∀ d2, Q (gC [] [] resM (A.envAt k g st.data) d2)) :
     Eventually (step1 Host.exe) (fun st2 => AtStop st2 ∨ ∃ g', At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) B
       (fun g' d => Held rt σ0 m0 F Q { rk with fl := some (f.pair push pull) } [] g' d) g' st2) st1 := by
   refine held_call (l := l) (B := B) (σs := []) (res := []) (padF := fun _ => []) (r := r) (rk := rk)

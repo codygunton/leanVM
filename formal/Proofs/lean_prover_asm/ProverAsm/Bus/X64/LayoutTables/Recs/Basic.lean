@@ -171,15 +171,18 @@ theorem region_cases {c : Cut2} {g : Nat → BitVec 64} (hstd : RegsOk F N σ0 S
 
 /-! ## A leaf -/
 
-/-- **The facts across a leaf, the records rebuilt** (`hT`): a leaf that writes the frame and the regions from `N`
-on (the blocks `pad`) leaves the records' blocks alone; from the records `r` at the cut and that agreement, `hT`
-gives the records `r'` after it and the blocks being filled `pad'`, the same blocks in all. -/
-theorem Held.leafWith (hC : Ctx F S [] σ0 m0) {c : Cut2} {P0 : (Nat → BitVec 64) → MachineData → Prop}
+/-- **The facts across a leaf, the records rebuilt** (`hT`): a leaf that writes the frame, the regions `W` below `N`
+(the function's own, none born, apart from the GOT slots: the result) and the regions from `N` on (the blocks `pad`)
+leaves the records' blocks alone; from the records `r` at the cut and that agreement, `hT` gives the records `r'`
+after it and the blocks being filled `pad'`, the same blocks in all. -/
+theorem Held.leafWithW (hC : Ctx F S [] σ0 m0) {c : Cut2} {P0 : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) c P0 g st)
     {P : (Nat → BitVec 64) → Prop} {r r' : GRecs} {pad pad' : List (BitVec 64 × Nat)}
     (hF : Held rt σ0 m0 F P r pad g st.data) (hstd : RegsOk F N σ0 S m0 c g) (hbl : BlkIn N c g pad)
+    {W : List Nat} (hWm : ∀ i ∈ W, 0 < i ∧ i < N ∧ i ∉ c.born)
+    (hWg : ∀ i ∈ W, ∀ b n, (c.regions g)[i]? = some (b, n) → GotApart b n)
     {Sy : SState} {d1 : MachineData} (hm : Match (c.envAt k g st.data) Sy d1) {lim : List (Nat × Nat × Nat)}
-    (hw : writesWithin Sy lim = true) (hl : WriteOk N [] c lim = true) (hpad : PadOk pad')
+    (hw : writesWithin Sy lim = true) (hl : WriteOk N W c lim = true) (hpad : PadOk pad')
     (hT : ∀ s, GAt r st.data.dmem ((rspOf m0 - BitVec.ofNat 64 F)) s → Agree st.data.dmem d1.dmem (s.blocks r) →
       ∃ s', GAt r' d1.dmem ((rspOf m0 - BitVec.ofNat 64 F)) s' ∧ (pad ++ s.blocks r).Perm (pad' ++ s'.blocks r')) :
     Held rt σ0 m0 F P r' pad' g d1 := by
@@ -189,26 +192,31 @@ theorem Held.leafWith (hC : Ctx F S [] σ0 m0) {c : Cut2} {P0 : (Nat → BitVec 
   have hpw := live_pairwise hrt hperm
   have hnw : ∀ x ∈ pad ++ s.blocks r, NoWrap x.1 x.2 := fun x hx => (hnb x hx).2.1
   have hlive : ∀ x ∈ pad ++ s.blocks r, x ∈ σ.live := fun x hx => hperm.mem_iff.mpr (List.mem_append_left _ hx)
-  -- a byte the leaf writes: a frame byte, or a byte of `pad`
-  have hW : ∀ {a}, InLim (c.envAt k g st.data) lim a → (∃ j < F + 8, a = (rspOf m0 - BitVec.ofNat 64 F) + BitVec.ofNat 64 j) ∨
-      InRegions pad a := by
+  -- a byte the leaf writes: a frame byte, a byte of `W` (the function's, apart from the GOT slots), or of `pad`
+  have hW : ∀ {a}, InLim (c.envAt k g st.data) lim a →
+      (∃ j < F + 8, a = (rspOf m0 - BitVec.ofNat 64 F) + BitVec.ofNat 64 j) ∨
+      (Mine [] σ0 S m0 a ∧ ∀ l ∈ runtimeSyms, ∀ t < 8, a ≠ gotAddr l + BitVec.ofNat 64 t) ∨ InRegions pad a := by
     intro a ⟨q, hq, b, sz, hb, h1, h2⟩
     have hle := List.all_eq_true.mp hl q hq
-    simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, List.contains_nil, Bool.or_false,
+    simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, List.contains_iff_mem,
       decide_eq_true_eq] at hle
     have hb' : (c.regions g)[q.1]? = some (b, sz) := hb
     rw [sizeAt_of hb'] at hle
     obtain ⟨i, hi, rfl⟩ := addr_of_range (b := b) (a := a) (n := sz) (by omega) (by omega)
-    rcases hle.1 with h0 | hN
+    rcases hle.1 with (h0 | hWq) | hN
     · rw [h0, hstd.frame, Option.some.injEq, Prod.mk.injEq] at hb'
       obtain ⟨rfl, rfl⟩ := hb'
       exact .inl ⟨i, hi, rfl⟩
-    · exact .inr ((hbl q.1 (.inl hN) b sz hb').2 i hi)
+    · obtain ⟨h0, hN, hnb0⟩ := hWm q.1 hWq
+      refine .inr (.inl ⟨hstd.mine q.1 b sz h0 hN hnb0 hb' i hi, fun l hl t ht he => ?_⟩)
+      exact hWg q.1 hWq b sz hb' l hl t ht (he ▸ inRange_add hi)
+    · exact .inr (.inr ((hbl q.1 (.inl hN) b sz hb').2 i hi))
   -- which misses the records' blocks
   have hmiss : ∀ {a}, InLim (c.envAt k g st.data) lim a → ¬InRegions (s.blocks r) a := by
     intro a h hin
-    rcases hW h with ⟨j, hj, rfl⟩ | ⟨x, hx, hxa⟩
+    rcases hW h with ⟨j, hj, rfl⟩ | ⟨hmn, -⟩ | ⟨x, hx, hxa⟩
     · exact frame_not_new hC (L := s.blocks r) (fun x hx => hnb x (List.mem_append_right _ hx)) hj hin
+    · exact mine_not_new (fun x hx => hnb x (List.mem_append_right _ hx)) hmn hin
     · obtain ⟨y, hy, hya⟩ := hin
       have hp := List.pairwise_append.mp hpw
       exact apart_ne (hp.2.2 x hx y hy) (hnw x (List.mem_append_left _ hx))
@@ -217,9 +225,22 @@ theorem Held.leafWith (hC : Ctx F S [] σ0 m0) {c : Cut2} {P0 : (Nat → BitVec 
   have hall : (pad' ++ s'.blocks r').Perm (pad ++ s.blocks r) := hp.symm
   refine ⟨hm.df.trans hdf, hP, hpad, σ, s', Tables.RtOk.write hrt hs1 hk1 fun a ha => ?_,
     hperm.trans (hall.append_right σ0.live).symm, fun x hx => (hnb x (hall.mem_iff.mp hx)).kept hk1, hat'⟩
-  rcases hW ha with ⟨j, hj, rfl⟩ | ⟨x, hx, hxa⟩
+  rcases hW ha with ⟨j, hj, rfl⟩ | ⟨hmn, hgot⟩ | ⟨x, hx, hxa⟩
   · exact ⟨frame_not_own hC hrt (frame_in hC hj).1 (frame_in hC hj).2, (frame_byte hC hj).2.2.2.2⟩
+  · exact ⟨mine_not_own hrt hmn, hgot⟩
   · exact safe_live hrt (hlive x (List.mem_append_left _ hx)) hxa
+
+/-- **`Held.leafWithW` with no region `W`.** -/
+theorem Held.leafWith (hC : Ctx F S [] σ0 m0) {c : Cut2} {P0 : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) c P0 g st)
+    {P : (Nat → BitVec 64) → Prop} {r r' : GRecs} {pad pad' : List (BitVec 64 × Nat)}
+    (hF : Held rt σ0 m0 F P r pad g st.data) (hstd : RegsOk F N σ0 S m0 c g) (hbl : BlkIn N c g pad)
+    {Sy : SState} {d1 : MachineData} (hm : Match (c.envAt k g st.data) Sy d1) {lim : List (Nat × Nat × Nat)}
+    (hw : writesWithin Sy lim = true) (hl : WriteOk N [] c lim = true) (hpad : PadOk pad')
+    (hT : ∀ s, GAt r st.data.dmem ((rspOf m0 - BitVec.ofNat 64 F)) s → Agree st.data.dmem d1.dmem (s.blocks r) →
+      ∃ s', GAt r' d1.dmem ((rspOf m0 - BitVec.ofNat 64 F)) s' ∧ (pad ++ s.blocks r).Perm (pad' ++ s'.blocks r')) :
+    Held rt σ0 m0 F P r' pad' g d1 :=
+  Held.leafWithW hC hA hF hstd hbl (W := []) (fun _ h => nomatch h) (fun _ h => nomatch h) hm hw hl hpad hT
 
 /-- **The facts across a leaf** that writes the frame and the regions from `N` on (the blocks `pad`), and leaves the
 records' frame bytes alone. -/
@@ -232,6 +253,21 @@ theorem Held.leaf (hC : Ctx F S [] σ0 m0) {c : Cut2} {P0 : (Nat → BitVec 64) 
     (hun : (r.recs.all fun q => untouched Sy 0 q.1 q.2) = true) (hrec : RecsIn F r) :
     Held rt σ0 m0 F P r pad g d1 :=
   Held.leafWith hC hA hF hstd hbl hm hw hl hF.2.2.1 fun s hat hag => ⟨s, hat.move hag fun q hq =>
+    untouched_same hm hstd.frame' (hrec q hq) (List.all_eq_true.mp hun q hq), .refl _⟩
+
+/-- **The facts across a leaf** that writes the frame, the regions `W` (`Held.leafWithW`) and the regions from `N`
+on (the blocks `pad`), and leaves the records' frame bytes alone. -/
+theorem Held.leafW (hC : Ctx F S [] σ0 m0) {c : Cut2} {P0 : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) c P0 g st)
+    {P : (Nat → BitVec 64) → Prop} {r : GRecs} {pad : List (BitVec 64 × Nat)}
+    (hF : Held rt σ0 m0 F P r pad g st.data) (hstd : RegsOk F N σ0 S m0 c g) (hbl : BlkIn N c g pad)
+    {W : List Nat} (hWm : ∀ i ∈ W, 0 < i ∧ i < N ∧ i ∉ c.born)
+    (hWg : ∀ i ∈ W, ∀ b n, (c.regions g)[i]? = some (b, n) → GotApart b n)
+    {Sy : SState} {d1 : MachineData} (hm : Match (c.envAt k g st.data) Sy d1) {lim : List (Nat × Nat × Nat)}
+    (hw : writesWithin Sy lim = true) (hl : WriteOk N W c lim = true)
+    (hun : (r.recs.all fun q => untouched Sy 0 q.1 q.2) = true) (hrec : RecsIn F r) :
+    Held rt σ0 m0 F P r pad g d1 :=
+  Held.leafWithW hC hA hF hstd hbl hWm hWg hm hw hl hF.2.2.1 fun s hat hag => ⟨s, hat.move hag fun q hq =>
     untouched_same hm hstd.frame' (hrec q hq) (List.all_eq_true.mp hun q hq), .refl _⟩
 
 /-! ## An edge that drops regions -/
