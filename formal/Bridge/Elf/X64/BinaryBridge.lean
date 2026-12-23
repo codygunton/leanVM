@@ -40,11 +40,14 @@ open NativeRustcX64
 
 @[expose] public section
 
-/-- An item of a relocated read-only table (`X64ElfSpec.relroSecs`): bytes the file holds, or an
-8-byte word the loader fills with a label's address (`R_X86_64_RELATIVE`). -/
+/-- An item of a relocated read-only table (`X64ElfSpec.relroSecs`): bytes the file holds, an
+8-byte word the loader fills with a label's address (`R_X86_64_RELATIVE`), or a 4-byte word the
+linker fills with a label's address minus the table's (`.long l - table`, a relative switch table),
+truncated to 32 bits, signed. -/
 inductive RelroItem where
   | bytes (bs : List UInt8)
   | sym (l : Label)
+  | rel32 (l : Label)
   deriving Repr, BEq, DecidableEq
 
 /-- Specification of the x86-64 functions, `.rodata` tables, and GOT slots to verify in a linked ELF. -/
@@ -99,20 +102,27 @@ def x64GotFlatSec (sym : Label) (vaddr : Nat) : FlatSec Instr ConstExpr where
   dirSizes := [1, 1]
   byteLen  := 8
 
-/-- The directive of a relocated table's item: its bytes, or the 8-byte word of a label. -/
-def RelroItem.directive : RelroItem → Directive
+/-- The directive of an item of the relocated table `tbl`: its bytes, the 8-byte word of a label,
+or the 4-byte word of a label minus `tbl`. -/
+def RelroItem.directive (tbl : Label) : RelroItem → Directive
   | .bytes bs => .byteArray ⟨bs.toArray⟩
   | .sym l => .word 8 (.label l)
+  | .rel32 l => .word 4 (.sub (.label l) (.label tbl))
 
 /-- The bytes a relocated table's item takes. -/
 def RelroItem.size : RelroItem → Nat
   | .bytes bs => bs.length
   | .sym _ => 8
+  | .rel32 _ => 4
+
+/-- The little-endian bytes of a 32-bit word. -/
+def le32Bytes (w : BitVec 32) : List UInt8 :=
+  (List.range 4).map fun i => (w.toNat / 256 ^ i % 256).toUInt8
 
 /-- Build a `FlatSec` for one relocated read-only table: its label, then its items. -/
 def x64RelroFlatSec (lbl : Label) (items : List RelroItem) (vaddr : Nat) : FlatSec Instr ConstExpr where
   vaddr    := vaddr
-  prog     := .label lbl :: items.map RelroItem.directive
+  prog     := .label lbl :: items.map (RelroItem.directive lbl)
   dirSizes := 1 :: items.map fun _ => 1
   byteLen  := (items.map RelroItem.size).sum
 
@@ -256,6 +266,15 @@ def verifyX64ElfBytes (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLa
         | none =>
           if !spec.allowExt sym then
             throw s!"word {hexNat off} of relocated table `{lbl}` names `{sym}`, neither placed nor allowed external"
+      | .rel32 sym =>
+        let some target := lookupLabel sym
+          | throw s!"word {hexNat off} of relocated table `{lbl}` names `{sym}`, which is not placed"
+        if !elf.noRelasInRange off 4 then
+          throw s!"dynamic relocation overlaps word {hexNat off} of relocated table `{lbl}`"
+        let some slice := elf.vaddrToSlice off 4
+          | throw s!"failed to read relocated table `{lbl}` at {hexNat off}"
+        if slice.data.toList != le32Bytes (BitVec.ofInt 32 ((target : Int) - vaddr)) then
+          throw s!"word {hexNat off} of relocated table `{lbl}` is not `{sym}` at {hexNat target} minus the table at {hexNat vaddr}"
       off := off + item.size
   for sym in spec.gotSyms do
     let some slotVaddr := lay.lookupGot sym
@@ -540,11 +559,26 @@ def discoverX64ElfLayout (spec : X64ElfSpec) (elfBytes : ByteArray)
     match roMap.find? (fun p => p.1 == lbl) with
     | some (_, va) => pure va
     | none => throw s!"could not locate x86-64 rodata section `{lbl}`"
-  let gotAddrs := gotMap.reverse
   let relroAddrs ← spec.relroSecs.mapM fun (lbl, _) =>
     match roMap.find? (fun p => p.1 == lbl) with
     | some (_, va) => pure va
     | none => throw s!"could not locate x86-64 relocated table `{lbl}`"
+  -- The labels only a relative switch table names: at the table's address plus its word.
+  for ((_, items), va) in spec.relroSecs.zip relroAddrs do
+    let mut off := va
+    for item in items do
+      if let .rel32 sym := item then
+        if (roMap.find? (fun p => p.1 == sym)).isNone then
+          if let some slice := elf.vaddrToSlice off 4 then
+            let w := (slice.data.toList.zip (List.range 4)).foldl
+              (fun acc (b, i) => acc + b.toNat * 256 ^ i) 0
+            roMap := (sym, ((va : Int) + (BitVec.ofNat 32 w).toInt).toNat) :: roMap
+      off := off + item.size
+  let rodataAddrs ← spec.rodataSecs.mapM fun (lbl, _) =>
+    match roMap.find? (fun p => p.1 == lbl) with
+    | some (_, va) => pure va
+    | none => throw s!"could not locate x86-64 rodata section `{lbl}`"
+  let gotAddrs := gotMap.reverse
   pure { codeAddrs, instrSizes, rodataAddrs, gotAddrs, relroAddrs }
 
 /-- Discover and certify a linked x86-64 ELF binary against `spec`. -/
@@ -842,6 +876,34 @@ theorem X64ElfLayout.structuralOk_relro (spec : X64ElfSpec) (lay : X64ElfLayout)
   rw [hgetD]
   exact label_of_headSec spec lay hst ((mem_sortByVaddr _ _).mpr (mem_rawSections_relro spec lay hlenT hj))
     (rest := _) rfl
+
+private theorem setWidth_ofNat_sub (a b : Nat) :
+    (Int64.ofNat a - Int64.ofNat b).toBitVec.setWidth 32 = BitVec.ofInt 32 ((a : Int) - b) := by
+  have h (n : Nat) : (Int64.ofNat n).toBitVec.toNat = n % 2 ^ 64 := rfl
+  apply BitVec.eq_of_toNat_eq
+  simp only [BitVec.toNat_setWidth, Int64.toBitVec_sub, BitVec.toNat_sub, BitVec.toNat_ofInt, h]
+  omega
+
+/-- **The relative words of the relocated tables of an accepted layout.** If `verifyX64Elf` accepts
+`lay`, then for every table `t` of `spec.relroSecs` and every `.rodata` table `s` that a 4-byte word
+`.rel32 s` of `t` names, the `Host` that `mkX64Host` builds has `label! s − label! t`, truncated to
+32 bits (signed, as `movslq` reads it back), equal to the layout's addresses' difference truncated
+the same way. That is the word `verifyX64ElfBytes` compares with the file's 4 bytes at that item
+(`le32Bytes`), after checking that no dynamic relocation touches them: the file's word is
+`label! s − label! t`, truncated to 32 bits, signed. -/
+theorem verifyX64Elf_rel32 (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLayout)
+    (hok : verifyX64Elf spec elfBytes lay = .ok ()) :
+    ∀ j (hj : j < spec.relroSecs.length) k (hk : k < spec.rodataSecs.length),
+      RelroItem.rel32 spec.rodataSecs[k].1 ∈ spec.relroSecs[j].2 →
+      (@Kraken.Labels.label! (@instLabelsOfHost (mkX64Host spec lay (verifyX64Elf_structuralOk hok)))
+          spec.rodataSecs[k].1 -
+        @Kraken.Labels.label! (@instLabelsOfHost (mkX64Host spec lay (verifyX64Elf_structuralOk hok)))
+          spec.relroSecs[j].1).toBitVec.setWidth 32 =
+        BitVec.ofInt 32 ((lay.rodataAddrs.getD k 0 : Int) - lay.relroAddrs.getD j 0) := by
+  intro j hj k hk _
+  rw [(X64ElfLayout.structuralOk_layout spec lay (verifyX64Elf_structuralOk hok)).2.1 k hk,
+    X64ElfLayout.structuralOk_relro spec lay (verifyX64Elf_structuralOk hok) j hj]
+  exact setWidth_ofNat_sub _ _
 
 /-- **The relocated tables of an accepted layout** (`X64ElfLayout.structuralOk_relro`). -/
 theorem verifyX64Elf_relro (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLayout)

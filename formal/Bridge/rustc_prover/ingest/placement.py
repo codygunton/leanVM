@@ -10,11 +10,14 @@ Reads `prover-names.txt` (`wrappers.sh`), `rodata-contracts.json`, `callees.txt`
   entry label and its ingested code, their list `proverDirs`, `proverFunctions` their concatenation, and `AllPlaced`,
   every one of them placed in the host's program;
 - `Bridge/ProverAsm/StatementX64/Rodata.lean`: `proverRodata`, the read-only tables of the lists
-  `rodata-contracts.json` names (their Lean names from `Proofs/lean_prover_asm/cli/DumpTables.lean`), and
-  `proverExtern`, the labels the ingested code names outside itself and those tables: the callees of `callees.txt`,
-  the functions whose address it takes and does not ingest, the vtables the contracts state (`labels`, relocated data
-  that no byte check reads), the config's `unstated` labels, the labels only a panic reads (`rodata-closure.py`'s
-  `panic_operand`), and the other labels an ingested function reads (`externUnlisted`: no contract states them yet);
+  `rodata-contracts.json` names (their Lean names from `Proofs/lean_prover_asm/cli/DumpTables.lean`); `proverRelro`,
+  the relocated read-only tables (the ELF bridge's `relroSecs`): the vtables the contracts state (`labels`) and the
+  config's `relocated` labels, each as its bytes and the 8-byte words the loader fills with a symbol's address, from
+  the assembly; and `proverExtern`, the labels the ingested code and those tables name outside the ingested code and
+  the tables: the callees of `callees.txt`, the functions whose address it takes and does not ingest, the config's
+  `unstated` labels, the labels only a panic reads (`rodata-closure.py`'s `panic_operand`), the symbols a word of
+  `proverRelro` names (`externRelro`), and the other labels an ingested function reads (`externUnlisted`: no
+  contract states them yet);
 - `Proofs/lean_prover_asm/ProverAsm/Placement.lean`: `ProverAsm.Placement.<Dir>.placed_of_<Short>`, from `AllPlaced`,
   for every function.
 
@@ -25,8 +28,11 @@ count of unlisted labels and of those a function the end statements reach reads 
 points over calls and taken addresses), and with `--report FILE` writes each with its readers, `*` marking the reached:
 those must be stated in `rodata-contracts.json` before the end theorem. `--state LABELS_FILE` adds to its `constants` an
 entry for each label of the file (one per line): the label, its bytes from the assembly and the ingested functions that
-read it. A `constants` entry is a table of `proverRodata` (`proverConstants`), and the generator fails when its bytes
-are not the assembly's, its data is relocated, no ingested function reads it, or a table list also holds it.
+read it, or for a label whose data is relocated, adds it to `relocated`. A `constants` entry is a table of
+`proverRodata` (`proverConstants`), and the generator fails when its bytes are not the assembly's, its data is
+relocated, no ingested function reads it, or a table list also holds it. It fails when a table of `proverRelro` is not
+relocated data of the assembly, holds a directive other than bytes and 8-byte words of a symbol, or no ingested
+function reads it (the linked-ELF check finds a table by a RIP-relative reference to it).
 """
 
 import importlib.util
@@ -175,16 +181,110 @@ def reached(asm, ingested):
     return seen
 
 
-def extern_labels(dirs, cfg, lean, asm, tables):
-    """The labels the ingested code names outside itself and `tables`, by class; the readers of each unlisted label;
-    and the errors."""
+def relro_items(path, labels):
+    """Each label of `labels` with its data in the assembly as `RelroItem`s: ("bytes", bytes) for a run of `.ascii`,
+    `.asciz`, `.zero`, `.byte` and numeric words, ("sym", symbol) for a `.quad SYMBOL`, ("rel32", symbol) for a
+    `.long SYMBOL-LABEL`; with its `.size` and its section."""
+    out, label, section = {}, None, ""
+    with open(path, encoding="utf-8", errors="replace") as f:
+        for line in f:
+            line = line.rstrip("\n")
+            if not line:
+                continue
+            if line[0] != "\t":
+                if line.endswith(":") and not line.startswith("#"):
+                    label = line[:-1] if line[:-1] in labels else None
+                    if label is not None:
+                        out[label] = ([], None, section)
+                continue
+            op, _, arg = line[1:].partition("\t")
+            if op == ".section":
+                section = arg.split(",")[0].strip('"')
+            elif op in (".text", ".data", ".bss"):
+                section = op
+            if label is None:
+                continue
+            items, size, _ = out[label]
+            if op in (".section", ".text", ".data", ".bss"):
+                label = None
+            elif op in (".type", ".p2align", ".balign", ".align"):
+                continue
+            elif op == ".size":
+                sym, _, sz = arg.partition(",")
+                if sym.strip() == label:
+                    out[label] = (items, int(sz), out[label][2])
+                label = None
+            else:
+                bs = None
+                if op in (".ascii", ".asciz", ".string"):
+                    s = bytes(arg.strip()[1:-1], "utf-8").decode("unicode_escape").encode("latin-1")
+                    bs = s + (b"\0" if op != ".ascii" else b"")
+                elif op == ".zero":
+                    cnt, _, val = arg.partition(",")
+                    bs = bytes([int(val, 0) & 0xFF if val else 0] * int(cnt))
+                elif op == ".byte":
+                    bs = bytes(int(v, 0) & 0xFF for v in arg.split(","))
+                elif op == ".quad" and re.fullmatch(r"[A-Za-z_.$][\w.$]*", arg.strip()):
+                    items.append(("sym", arg.strip()))
+                elif op == ".long" and re.fullmatch(r"[A-Za-z_.$][\w.$]*-" + re.escape(label), arg.strip()):
+                    items.append(("rel32", arg.strip().rsplit("-", 1)[0]))
+                elif op in (".long", ".quad") and re.fullmatch(r"-?(0x[0-9a-fA-F]+|\d+)", arg.strip()):
+                    w = 4 if op == ".long" else 8
+                    bs = (int(arg.strip(), 0) & ((1 << 8 * w) - 1)).to_bytes(w, "little")
+                else:
+                    sys.exit(f"placement.py: {label}: `{op} {arg[:60]}` is neither bytes, an 8-byte word of a symbol nor a 4-byte "
+                             "word of a symbol minus the table")
+                if bs is not None:
+                    if items and items[-1][0] == "bytes":
+                        items[-1] = ("bytes", items[-1][1] + bs)
+                    else:
+                        items.append(("bytes", bs))
+    return out
+
+
+def relro_tables(cfg, lean, asm, dirs):
+    """`proverRelro`: the vtables the contracts state (`labels`, those in `.data.rel.ro`) and the config's `relocated`
+    labels, sorted, each with its items from the assembly. The contracts' other labels are writable data, which the
+    linked-ELF check leaves external (`proverExtern`)."""
+    ingested = {sym for _, fns in dirs for sym, _ in fns}
+    stated = {lean.consts[n] for c in cfg["contracts"] for n in c.get("labels", [])}
+    labels = stated | set(cfg.get("relocated", []))
+    items = relro_items(ASM, labels)
+    writable = {lab for lab in stated if lab in items and not items[lab][2].startswith((".data.rel.ro", ".rodata"))}
+    labels -= writable
+    bad = []
+    for lab in sorted(labels):
+        d = asm.data.get(lab)
+        if lab not in items or d is None:
+            bad.append(f"{lab}: no data under the label in the assembly")
+            continue
+        if not d["unknown"]:
+            bad.append(f"{lab}: not relocated data (state it in `constants`)")
+        its, size, _ = items[lab]
+        if size != sum({"sym": 8, "rel32": 4}.get(k) or len(v) for k, v in its):
+            bad.append(f"{lab}: its items do not add up to its `.size` {size}")
+        if not any(lab in asm.reads.get(f, {}) for f in ingested):
+            bad.append(f"{lab}: no ingested function reads it")
+    if bad:
+        sys.exit("placement.py: relocated tables:\n  " + "\n  ".join(bad))
+    return [(lab, items[lab][0]) for lab in sorted(labels)]
+
+
+def relro_lean(relro):
+    def item(k, v):
+        return f".{k} {lean_str(v)}" if k != "bytes" else f".bytes [{', '.join(str(b) for b in v)}]"
+    return ",\n".join(f"    ({lean_str(lab)}, [{', '.join(item(k, v) for k, v in its)}])" for lab, its in relro)
+
+
+def extern_labels(dirs, cfg, lean, asm, tables, relro):
+    """The labels the ingested code and `relro` name outside the ingested code and `tables`, by class; the readers of
+    each unlisted label; and the errors."""
     ingested = {sym for _, fns in dirs for sym, _ in fns}
     unstated = {lab for g in cfg.get("unstated", []) for lab in g["labels"]}
-    vtables = {lean.consts[n] for c in cfg["contracts"] for n in c.get("labels", [])}
     panics = lean.stop_entries()
     with open(CALLEES) as f:
         callees = {line.split()[0] for line in f if line.strip() and not line.startswith("#")}
-    out = {"callee": set(), "function": set(), "vtable": set(), "unstated": set(), "panic": set(), "unlisted": set()}
+    out = {"callee": set(), "function": set(), "unstated": set(), "panic": set(), "relro": set(), "unlisted": set()}
     bad = []
     readers = {}
     for sym in sorted(ingested):
@@ -200,9 +300,7 @@ def extern_labels(dirs, cfg, lean, asm, tables):
         for lab, (kinds, _, _, _) in asm.reads[sym].items():
             if lab in tables:
                 continue
-            if lab in vtables:
-                out["vtable"].add(lab)
-            elif lab in unstated:
+            if lab in unstated:
                 out["unstated"].add(lab)
             elif kinds == {"lea"} and asm.panic_operand(lab, [sym], panics):
                 out["panic"].add(lab)
@@ -210,6 +308,11 @@ def extern_labels(dirs, cfg, lean, asm, tables):
                 out["unlisted"].add(lab)
                 readers.setdefault(lab, []).append(sym)
     out["function"] -= out["callee"]
+    named = set().union(*out.values())
+    for _, its in relro:
+        for k, v in its:
+            if k == "sym" and v not in ingested and v not in tables and v not in named:
+                out["relro"].add(v)
     return out, readers, bad
 
 
@@ -228,57 +331,81 @@ def rodata_lean(cfg, lean, asm, dirs):
     if bad_consts:
         sys.exit("placement.py: `constants` of rodata-contracts.json:\n  " + "\n  ".join(bad_consts))
     tables |= {c["label"] for c in consts}
-    ext, readers, bad = extern_labels(dirs, cfg, lean, asm, tables)
+    relro = relro_tables(cfg, lean, asm, dirs)
+    tables |= {lab for lab, _ in relro}
+    # The data a relative word of `proverRelro` names, which the check places at the table's address plus the word.
+    targets = []
+    for lab in sorted({v for _, its in relro for k, v in its if k == "rel32"} - tables):
+        d = asm.data.get(lab)
+        if d is None or d["unknown"]:
+            sys.exit(f"placement.py: {lab}: a relative word names it, and it holds no data, or relocated data")
+        targets.append((lab, bytes(d["bytes"])))
+    tables |= {lab for lab, _ in targets}
+    ext, readers, bad = extern_labels(dirs, cfg, lean, asm, tables, relro)
     if bad:
         sys.exit("placement.py: " + "\n  ".join(bad))
     UNLISTED.update(readers)
     notes = {"callee": "the callees of `callees.txt`",
              "function": "functions the ingested code calls or takes the address of and does not ingest",
-             "vtable": "the vtables the contracts state (`labels`), relocated data",
              "unstated": "`rodata-contracts.json`'s `unstated` labels",
              "panic": "labels only a panic reads (`rodata-closure.py`'s `panic_operand`)",
+             "relro": "the other symbols a word of `proverRelro` names: functions not ingested, and data",
              "unlisted": "labels the ingested code reads that no contract states yet: not checked against the binary"}
     groups = []
-    for k in ("callee", "function", "vtable", "unstated", "panic", "unlisted"):
+    for k in ("callee", "function", "unstated", "panic", "relro", "unlisted"):
         rows = ",\n".join(f"    {lean_str(lab)}" for lab in sorted(ext[k]))
         groups.append(f"/-- {notes[k][0].upper() + notes[k][1:]}. -/\ndef extern{k.capitalize()} : List Label := [\n"
                       f"{rows} ]\n")
     imp = "".join(f"public import {m}\n" for m in imports)
-    flat = ",\n    ".join([names[t] for t in lists] + ["proverConstants"])
+    flat = ",\n    ".join([names[t] for t in lists] + ["proverConstants", "proverRelroTargets"])
+    target_rows = ",\n".join(f"    ({lean_str(lab)}, [{', '.join(str(b) for b in bs)}])" for lab, bs in targets)
     const_rows = ",\n".join(f"    ({lean_str(c['label'])}, [{', '.join(str(b) for b in bytes.fromhex(c['bytes']))}])"
                             for c in consts)
     total = sum(len(v) for v in ext.values())
     return f"""module
 
-public import Bridge.Elf.X64.Basic
+public import Bridge.Elf.X64.BinaryBridge
 {imp}
 /-!
 # The read-only data and the external labels of the x86-64 prover pin
 
-Written by `rustc_prover/ingest/placement.py` from `rustc_prover/ingest/rodata-contracts.json`. `proverRodata`: the
-tables of the lists the contracts state, each label once. `proverExtern`: the {total} labels the ingested code names
-outside itself and `proverRodata`, which the linked-ELF check (`proverX64ElfSpec`'s `allowExt`) does not resolve.
+Written by `rustc_prover/ingest/placement.py` from `rustc_prover/ingest/rodata-contracts.json` and the pinned
+assembly. `proverRodata`: the tables of the lists the contracts state, each label once. `proverRelro`: the {len(relro)}
+relocated tables, the vtables the contracts state and the `relocated` labels. `proverExtern`: the {total} labels the
+ingested code and `proverRelro` name outside the ingested code, `proverRodata` and `proverRelro`, which the linked-ELF
+check (`proverX64ElfSpec`'s `allowExt`) does not resolve.
 -/
 
 @[expose] public section
 
 namespace ProverAsm.Statement.X64
 
-open NativeRustcX64 ProverAsm.Statement
+open NativeRustcX64 NativeRustcX64.BinaryBridge ProverAsm.Statement
 
 /-- The read-only constants `rodata-contracts.json` states by their bytes (`constants`), each read by an ingested
 function, its bytes the assembly's. -/
 def proverConstants : List (Label × List UInt8) := [
 {const_rows} ]
 
-/-- The read-only tables the contracts state, and `proverConstants`. -/
+/-- The read-only data only a relative word of `proverRelro` names (`.rel32`), its bytes the assembly's. -/
+def proverRelroTargets : List (Label × List UInt8) := [
+{target_rows} ]
+
+/-- The read-only tables the contracts state, `proverConstants` and `proverRelroTargets`. -/
 def proverRodata : List (Label × List UInt8) := List.eraseDups (List.flatten [
     {flat} ])
 
+/-- The relocated read-only tables: the vtables the contracts state (`labels`) and `rodata-contracts.json`'s
+`relocated` labels, each its bytes, the 8-byte words the loader fills with a symbol's address and the 4-byte words the
+linker fills with a symbol's address minus the table's, the assembly's. -/
+def proverRelro : List (Label × List RelroItem) := [
+{relro_lean(relro)} ]
+
 {chr(10).join(groups)}
-/-- The labels the ingested code names outside itself and `proverRodata`. -/
+/-- The labels the ingested code and `proverRelro` name outside the ingested code, `proverRodata` and
+`proverRelro`. -/
 def proverExtern : List Label :=
-  List.flatten [externCallee, externFunction, externVtable, externUnstated, externPanic, externUnlisted]
+  List.flatten [externCallee, externFunction, externUnstated, externPanic, externRelro, externUnlisted]
 
 end ProverAsm.Statement.X64
 """
@@ -325,8 +452,7 @@ def state_constants(labels, cfg, asm, dirs):
     """`rodata-contracts.json`'s `constants` with an entry for each of `labels`: its bytes from the assembly and the
     ingested functions that read it."""
     fns = {sym: short for _, fs in dirs for sym, short in fs}
-    have = {c["label"] for c in cfg.get("constants", [])}
-    relocated = []
+    have = {c["label"] for c in cfg.get("constants", [])} | set(cfg.get("relocated", []))
     for lab in labels:
         if lab in have:
             continue
@@ -334,16 +460,19 @@ def state_constants(labels, cfg, asm, dirs):
         if d is None:
             sys.exit(f"placement.py: {lab}: no data under the label in the assembly")
         if d["unknown"]:
-            relocated.append(lab)
+            cfg.setdefault("relocated", []).append(lab)
             continue
         readers = sorted(fns[f] for f in fns if lab in asm.reads.get(f, {}))
         cfg.setdefault("constants", []).append({"label": lab, "bytes": bytes(d["bytes"]).hex(), "readers": readers})
-    cfg["constants"].sort(key=lambda c: c["label"])
-    # The file is written by hand, an entry a line: only the `constants` block, last in it, is rewritten.
-    block = '  "constants": [\n' + ",\n".join(f"    {json.dumps(c)}" for c in cfg["constants"]) + "\n  ]\n"
+    cfg.setdefault("relocated", []).sort()
+    cfg.setdefault("constants", []).sort(key=lambda c: c["label"])
+    # The file is written by hand, an entry a line: only the `relocated` and `constants` blocks, last in it, are
+    # rewritten.
+    block = ('  "relocated": [\n' + ",\n".join(f"    {json.dumps(l)}" for l in cfg["relocated"]) + "\n  ],\n" +
+             '  "constants": [\n' + ",\n".join(f"    {json.dumps(c)}" for c in cfg["constants"]) + "\n  ]\n")
     with open(CONTRACTS) as f:
         text = f.read()
-    i = text.find('  "constants": [\n')
+    i = min((k for k in (text.find('  "relocated": [\n'), text.find('  "constants": [\n')) if k >= 0), default=-1)
     if i < 0:
         j = text.rstrip().rfind("}")
         text = text[:j].rstrip() + ",\n" + block + "}\n"
@@ -353,9 +482,6 @@ def state_constants(labels, cfg, asm, dirs):
         f.write(text)
     if json.loads(text) != cfg:
         sys.exit("placement.py: internal: the rewritten rodata-contracts.json differs from its entries")
-    if relocated:
-        print(f"placement.py: {len(relocated)} labels hold relocated data, not stated as constants (a relocated "
-              "table's, the ELF bridge's relro section): " + " ".join(relocated), file=sys.stderr)
 
 
 def mem_term(j):
