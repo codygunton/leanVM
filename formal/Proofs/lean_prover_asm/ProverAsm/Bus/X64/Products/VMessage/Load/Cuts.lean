@@ -52,14 +52,14 @@ def eqR : Nat × Nat := (23, 80)
 
 def eqAl : List (Sym × Nat × Int) := [(.var 23, 8, 0)]
 
-/-- The block's test. -/
-def bt : Cut2 := mk8 439 [] [vg .mm4 100] copyW eqR eqAl
+/-- The block's test, its call `flush`'s returning to 451. -/
+def bt : Cut2 := { mk8 439 [] [vg .mm4 100] copyW eqR eqAl with ret := 451 }
 
 /-- `flush`'s return. -/
 def fr : Cut2 := mk8 451 [(.r14, .var 46), (.rbx, .var 32)] [] (copyW ++ wg 160 100) eqR eqAl
 
-/-- The block current. -/
-def bk : Cut2 := mk8 455 [(.rax, .var 23), (.rbx, .var 32)] [vg .mm4 100] copyW eqR eqAl
+/-- The block current, its call `panic_bounds_check`'s returning to 2255. -/
+def bk : Cut2 := { mk8 455 [(.rax, .var 23), (.rbx, .var 32)] [vg .mm4 100] copyW eqR eqAl with ret := 2255 }
 
 end
 

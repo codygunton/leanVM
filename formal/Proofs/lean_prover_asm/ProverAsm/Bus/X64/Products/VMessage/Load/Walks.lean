@@ -14,8 +14,8 @@ public meta import Bridge.ProverX64V3Clmul.Code.Bus.MessageClosure0
 
 From `sn` (`wN`: the group within the rows to `gi`, else to the padded copy `gp`); the group in place
 (`wI`: its 48 slots' lanes loaded, `slotOff`, to the block's test `bt`); the block's test (`wT`: the
-block current to `bk`, else `flush`); the block current (`wK`: `eq`'s low factor in range to the
-block's entry `k0`, else `panic_bounds_check`). Each edge checked.
+block current to `bk`, else `flush`). Each edge checked; the block current's walk is `Load.Block`'s
+`wKk`.
 -/
 
 namespace ProverAsm.Bus.X64.Products.VMessage
@@ -65,7 +65,6 @@ end
 sym_walk wN := run code jt gcuts sn.i sn.S
 sym_walk wI := run code jt gcuts gi.i gi.S
 sym_walk wT := run code jt gcuts bt.i bt.S
-sym_walk wK := run code jt gcuts bk.i bk.S
 
 public section
 
