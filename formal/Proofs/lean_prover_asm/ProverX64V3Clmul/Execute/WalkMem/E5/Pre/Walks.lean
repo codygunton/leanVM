@@ -203,13 +203,13 @@ public theorem e2_leaf : (∀ t < 4, findWrite 0 (464 + 8 + t) wE2.S0.mem = some
 sym_walk wE1r := run code jt [7658, 3574] 3570 sNone
 sym_walk wE2r := run code jt [7658, 3550] 3585 sNone
 
-/-- **The errors' returns** (`errRetLeafAt`: the result's copy and the error exit, or on). -/
+/-- **The errors' returns** (`exitLeafOk`: the result's copy and the error exit, or on). -/
 public theorem e1r_ok : ∃ lv, run code jt [7658, 3574] 3570 (handlerS [] [] [] []) = some lv ∧
-    lv.all (errRetLeafAt 464) = true :=
+    lv.all (exitLeafOk 464 []) = true :=
   ⟨_, wE1r, by decide +kernel⟩
 
 public theorem e2r_ok : ∃ lv, run code jt [7658, 3550] 3585 (handlerS [] [] [] []) = some lv ∧
-    lv.all (errRetLeafAt 752) = true :=
+    lv.all (exitLeafOk 752 []) = true :=
   ⟨_, wE2r, by decide +kernel⟩
 sym_walk w623 := run code jt [3736] 3730 sNone
 

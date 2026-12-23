@@ -24,7 +24,7 @@ handler is in `PutSt` (no register held, `rs = []`).
   `MAX_CELLS`.
 - `PutSt.logMiss`: `GPow::log_miss(&mut g, y, b)` (`MemLogMissSpec`) from a cut, back with
   `PutSt` at the callee's `Mem`, its result in EAX:EDX (`OptU32`).
-- `PutSt.faultG`: a fault's `ExecError::new` and the error exit (`BitsBase.fault_exitG`),
+- `PutSt.faultG`: a fault's `ExecError::new` and the error exit (`fault_exitG`),
   `HintPost`'s error branch; `PutSt.fault` its instance `BitsBase.fault_exit_at`.
 -/
 
@@ -290,7 +290,7 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.prog {s : LS} {d : MachineDat
   h.slot (w := (40, 8, c.ph.program.toNat)) (by simp [slotWords])
 
 /-- **A fault from `PutSt`**: `ExecError::new` into slot `oo` with the fault (tag `ft`) at slot
-`of` and the program from slot `op` (`BitsBase.fault_exitG`), then the walk from its return `i1`
+`of` and the program from slot `op` (`fault_exitG`), then the walk from its return `i1`
 (`exitLeafOk`); `HintPost`'s error branch, `runHint` failing with `f`. -/
 theorem PutSt.faultG (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewSpec c.rt c.S)
     {s' : LS} {h : RHint} {sid : Nat} {st : MachineState}
@@ -308,13 +308,14 @@ theorem PutSt.faultG (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewSpec c.r
     (hprog : WordAt st.data.dmem (c.slot op) 8 c.ph.program.toNat) (hft : ft < 2 ^ 32)
     (hft5 : ft ≠ 5) {cuts : List Nat} {lim2 : List (Nat × Nat × Nat)}
     (hw2 : ∃ lv, run ExecuteMem.code jt cuts i1 (handlerS [] [] [] []) = some lv ∧
-      lv.all (BitsBase.exitLeafOk oo lim2) = true)
+      lv.all (exitLeafOk oo lim2) = true)
     (hpc : st.pc = Host.addrOf (k + i0)) {f : Fault}
     (hrun : runHint s0.mem s0.r h sid = .error f) :
     Eventually (step1 Host.exe) (HintPost c k s0 L h sid m0) st := by
   obtain ⟨lv, hw2, hlv⟩ := hw2
-  exact (BitsBase.fault_exitG hpl hE babyBlocksPos hoo hooF hof hap hw1 h1 P.on hpc
-    (fun _ ↦ rfl) hft hft5 hprog (bd := []) (.inl rfl) hw2 hlv).mono
+  exact (fault_exitG hpl hE babyBlocksPos hoo hooF hof hap hw1 h1 P.on hpc
+    (prog_load hprog) (fun _ ↦ rfl) hft hft5 (bd := []) (fun _ _ h ↦ absurd h List.not_mem_nil)
+    hw2 hlv).mono
     fun _ hf ↦ P.faultPost hrun hf
 
 /-- **A fault from `PutSt`**: `ExecError::new` (from `i0`, `FaultCall` of tag `ft`), then the walk

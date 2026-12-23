@@ -246,13 +246,24 @@ theorem NewErrAt.tag {d : DataMem} {out : BitVec 64} {f : Nat → Option UInt8} 
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
   exact (hb i (by have : faultBytes = 72 := rfl; omega)).trans (hf i hi)
 
-/-- **The error written to the result**: from the loop at `s` at `m`, a walk's leaf (from
-`sNone`'s environment) whose RSP is `R` and which wrote only the result's 104 bytes, holding the
-bytes of the `NewErrAt` at `src` of the memory `d0` (its tag not `5`): the loop still at `s`,
-the locals kept, every step to `m` a step to the leaf, and the error at the result. -/
-theorem On.err_exit {m m' : MachineData} (h : On c s L m) {ret : BitVec 64} {S : SState}
+omit [Host] in
+/-- A byte a leaf wrote in a range of `a :: l` is in `a` or in `l`. -/
+theorem limW_cons {env : Env} {a : Nat × Nat × Nat} {l : List (Nat × Nat × Nat)} {p : BitVec 64}
+    (h : limW env (a :: l) p) : limW env [a] p ∨ limW env l p := by
+  obtain ⟨q, hq, rest⟩ := h
+  rcases List.mem_cons.mp hq with rfl | hq
+  · exact .inl ⟨q, List.mem_singleton_self _, rest⟩
+  · exact .inr ⟨q, hq, rest⟩
+
+/-- **The error written to the result, the leaf also writing frame scratch**: from the loop at
+`s` at `m`, a walk's leaf (from `sNone`'s environment) whose RSP is `R` and which wrote only the
+result's 104 bytes and frame scratch `lim` off the locals (`frameFree`), holding the bytes of the
+`NewErrAt` at `src` of the memory `d0` (its tag not `5`): the loop still at `s`, the locals kept,
+every step to `m` a step to the leaf, and the error at the result. -/
+theorem On.err_exit_scr {m m' : MachineData} (h : On c s L m) {ret : BitVec 64} {S : SState}
     (hm : Match (c.env m [] [] ret) S m') (hrsp : S.reg .rsp = some (.ptr 0 8))
-    (hww : writesWithin S [(1, 0, 104)] = true) {d0 : DataMem} {f : Nat → Option UInt8}
+    {lim : List (Nat × Nat × Nat)} (hww : writesWithin S ((1, 0, 104) :: lim) = true)
+    (hff : frameFree true [] lim = true) {d0 : DataMem} {f : Nat → Option UInt8}
     {pc t : Nat} {eb : List Region} {src : BitVec 64} (hnew : NewErrAt d0 src f pc eb)
     (ht : WordAt d0 (src + 24#64) 4 t) (h5 : t ≠ 5)
     (hres : ∀ i < 104, m'.dmem.get? (c.res + BitVec.ofNat 64 i) =
@@ -267,7 +278,9 @@ theorem On.err_exit {m m' : MachineData} (h : On c s L m) {ret : BitVec 64} {S :
     (fun _ h ↦ absurd h List.not_mem_nil) fun _ _ _ _ _ _ hj _ ↦ by simp at hj
   have hnw := h.frame_noWrap
   have hk : Kept m.dmem m'.dmem := hm.kept_ro hwf
-  have hs : SameOutside m.dmem m'.dmem (limW env [(1, 0, 104)]) := hm.sameOutside_within hwf hww
+  have hs : SameOutside m.dmem m'.dmem (limW env ((1, 0, 104) :: lim)) :=
+    hm.sameOutside_within hwf hww
+  have hok := h.spills_ok (ex := []) (ro := []) (ret := ret) hff
   have hmemR : (c.res, walkResBytes) ∈ c.fixedRegs := by simp [Ctx.fixedRegs]
   have hnwR : NoWrap c.res walkResBytes := h.fixed_noWrap hmemR
   have hres' : ∀ p, limW env [(1, 0, 104)] p → InRange c.res walkResBytes p := by
@@ -290,10 +303,34 @@ theorem On.err_exit {m m' : MachineData} (h : On c s L m) {ret : BitVec 64} {S :
     rw [hm.regs .rsp _ hrsp]
     exact (eval_ptr hb0 8).trans (BitVec.sub_add_cancel _ _)
   have hdf : m'.df = false := hm.df.trans h.df
-  refine ⟨h.of_res hrsp' hdf hk (hs.mono hres'), fun p hp ↦ hs p fun hw ↦
-      not_inRange_of_apart hapRF hnw hnwR (local_inFrame hnw hp) (hres' p hw),
-    fun hst ↦ hst.then_fixed h hk hs fun p hp ↦ ⟨_, hmemR, hres' p hp⟩,
-    ErrAt.of_copy hnew ht h5 fun i hi ↦ hres i hi⟩
+  have hfix : ∀ p, limW env ((1, 0, 104) :: lim) p → InRegions c.fixedRegs p := fun p hp ↦ by
+    rcases limW_cons hp with hp | hp
+    · exact ⟨_, hmemR, hres' p hp⟩
+    · exact c.frame_or_name (hok p hp).1.1
+  refine ⟨h.of_fixed hrsp' hdf hk hs fun p hp ↦ ?_, fun p hp ↦ hs p fun hw ↦ ?_,
+    fun hst ↦ hst.then_fixed h hk hs hfix, ErrAt.of_copy hnew ht h5 fun i hi ↦ hres i hi⟩
+  · refine ⟨hfix p hp, ?_⟩
+    rcases limW_cons hp with hp | hp
+    · exact ⟨h.res_not_heldReads (hres' p hp),
+        fun hl ↦ h.res_not_frame (hres' p hp) (local_inFrame (hl := false) hnw (.inl hl))⟩
+    · exact (hok p hp).1.2
+  · rcases limW_cons hw with hw | hw
+    · exact not_inRange_of_apart hapRF hnw hnwR (local_inFrame hnw hp) (hres' p hw)
+    · exact (hok p hw).2 hp
+
+/-- **The error written to the result**: `On.err_exit_scr` with no frame scratch, the leaf writing
+only the result's 104 bytes. -/
+theorem On.err_exit {m m' : MachineData} (h : On c s L m) {ret : BitVec 64} {S : SState}
+    (hm : Match (c.env m [] [] ret) S m') (hrsp : S.reg .rsp = some (.ptr 0 8))
+    (hww : writesWithin S [(1, 0, 104)] = true) {d0 : DataMem} {f : Nat → Option UInt8}
+    {pc t : Nat} {eb : List Region} {src : BitVec 64} (hnew : NewErrAt d0 src f pc eb)
+    (ht : WordAt d0 (src + 24#64) 4 t) (h5 : t ≠ 5)
+    (hres : ∀ i < 104, m'.dmem.get? (c.res + BitVec.ofNat 64 i) =
+      d0.get? (src + BitVec.ofNat 64 i)) :
+    On c s L m' ∧ KeepsLocals c true m m' ∧
+      (∀ {s0 : LS} {eb0 : List Region} {m0 : MachineData}, Step c s0 s eb0 m0 m →
+        Step c s0 s eb0 m0 m') ∧ ErrAt m'.dmem c.res eb :=
+  h.err_exit_scr hm hrsp (lim := []) hww rfl hnew ht h5 hres
 
 end
 

@@ -76,7 +76,7 @@ exit from `s1` at a machine `m2` of `m1`'s memory and RSP. -/
 theorem EndAt.of_fault {s1 : LS} {m1 m2 : MachineData} (hon : On c s L m) (hon1 : On c s1 L m1)
     (h1 : Step c s s1 [] m m1) (kl1 : KeepsLocals c true m m1)
     (hsame : s1.ks = s.ks ∧ s1.es = s.es) {st : MachineState}
-    (h : BitsBase.FaultPost c k s1 L m2 st) (hd : m1.dmem = m2.dmem) (hr : rspOf m1 = rspOf m2)
+    (h : FaultPost c k s1 L m2 st) (hd : m1.dmem = m2.dmem) (hr : rspOf m1 = rspOf m2)
     {f : Fault} : EndAt c k s L m (.error f) st := by
   rcases h with ⟨hpc, kl, s', eb, hon', hstep, herr, hfresh, hks, hes⟩ | hstop
   · exact .inl ⟨kl1.trans (kl.congr hd), .inr ⟨hpc, s', eb, f, hon',
