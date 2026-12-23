@@ -5,6 +5,9 @@ public import ProverAsm.Bus.X64.LayoutTables.Tables.E.Table
 public import ProverAsm.Bus.X64.LayoutTables.Tables.F.Phase
 public import ProverAsm.Bus.X64.LayoutTables.Tables.G.Phase
 public import ProverAsm.Bus.X64.LayoutTables.VerifierKeccakF
+public import ProverAsm.Bus.X64.LayoutTables.Arith.Run
+public import ProverAsm.Bus.X64.LayoutTables.Col.Exit
+public import ProverAsm.Bus.X64.LayoutTables.SD.Exit
 public import ProverAsm.Heavy
 
 /-!
@@ -13,7 +16,8 @@ public import ProverAsm.Heavy
 `fromBEnd` runs phases C to H in order: from `bEnd` (KECCAK's columns split, its `Flushes` at the frame's 88) to
 the return with `TablesPost`, or a stop entry. `tables_spec` is `TablesSpec` from phases A and B as a hypothesis
 (`ToBEnd`: from the entry to `bEnd`, or a stop entry) and the callees' contracts; `keccak_f`'s is
-`verifierKeccakF_spec`, given its code placed.
+`verifierKeccakF_spec` and `flushes_arith`'s `flushesArith_spec` (its `col` and `state_derived` by `col_spec` and
+`state_derived_spec`), given their code placed.
 -/
 
 namespace ProverAsm.Bus.X64.LayoutTables.Tables
@@ -71,13 +75,25 @@ def ToBEnd (k : Nat) (rt : Runtime) (S : Nat) : Prop :=
     (fun st => AtStop st ∨ ∃ g, AtT k S σ0 m0 bEnd (GFacts rt σ0 m0 0 rBEnd []) g st)
     ⟨m0, Kraken.label! tablesLabel⟩
 
-/-- **`tables` meets `TablesSpec`**, given phases A and B (`ToBEnd`), `keccak_f`'s code placed, and its other callees'
-contracts. -/
+/-- The stack `flushes_arith` gives its callees `col` and `state_derived`, and `drop_glue::<[Form]>`, within its own. -/
+theorem fa_callees (Sr : Nat) :
+    Sr + 64 + 688 ≤ flushesArithStack Sr ∧ Sr + 128 + 688 ≤ flushesArithStack Sr ∧ Sr + 688 ≤ flushesArithStack Sr := by
+  simp only [flushesArithStack, memoryColsStack, memoryStack, bytecodeStack, countedClosureStack, specExtendStack]
+  omega
+
+/-- **`tables` meets `TablesSpec`**, given phases A and B (`ToBEnd`), the code of `keccak_f`, `flushes_arith`, `col`
+and `state_derived` placed, and the other callees' contracts; `flushes_arith`'s for `Sr` bytes of stack. -/
 theorem tables_spec (hp : Placed code k) (hAB : ToBEnd k rt S) (hmal : MallocSpec rt Sr)
     (hfree : FreeSpec rt Sr) (hset : MemsetSpec Sr) (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 2064 ≤ S)
     (hpk : Placed ProverX64V3Clmul.Verifier.HashKeccakF.code kf) (hSk' : verifierKeccakFStack + 2064 ≤ S)
-    (hnamed : NamedSpec rt Sn) (hSn : namedStack Sn + 2064 ≤ S) (hfa : FlushesArithSpec rt Sz)
-    (hSz : flushesArithStack Sz + 2064 ≤ S) (hc9 : ColsSpec 9 Sc) (hc5 : ColsSpec 5 Sc) (hc4 : ColsSpec 4 Sc) (hc3 : ColsSpec 3 Sc) (hSc : Sc + 2064 ≤ S)
+    (hnamed : NamedSpec rt Sn) (hSn : namedStack Sn + 2064 ≤ S)
+    {ka kc kd : Nat} (hpa : Placed ProverX64V3Clmul.Verifier.LayoutFlushesArith.code ka)
+    (hpc : Placed ProverX64V3Clmul.Verifier.LayoutCol.code kc)
+    (hpd : Placed ProverX64V3Clmul.Verifier.FlushesStateDerived.code kd) (hmul : EMulSpec Sr)
+    (hpairR : PairSpec rt Sr) (hbcR : BytecodeSpec rt Sr) (hmcR : MemoryColsSpec rt Sr) (haddR : FormAddSpec rt Sr)
+    (hads : AddScaledSpec rt Sr) (hmemR : MemorySpec rt Sr) (hSz : flushesArithStack Sr + 2064 ≤ S)
+    (hScA : Sc + 688 ≤ flushesArithStack Sr)
+    (hc9 : ColsSpec 9 Sc) (hc5 : ColsSpec 5 Sc) (hc4 : ColsSpec 4 Sc) (hc3 : ColsSpec 3 Sc) (hSc : Sc + 2064 ≤ S)
     (hprod : ProdSpec rt Sp) (hSp : Sp + 2064 ≤ S) (hadd : FormAddSpec rt Sa) (hSa : formAddStack Sa + 2064 ≤ S)
     (hcol : ColSpec rt Sl) (hSl : Sl + 2064 ≤ S) (hsd : StateDerivedSpec rt Sd) (hSd : Sd + 2064 ≤ S)
     (hbc : BytecodeSpec rt Sb) (hSb : bytecodeStack Sb 0 + 2064 ≤ S) (hmc : MemoryColsSpec rt Sm)
@@ -85,6 +101,10 @@ theorem tables_spec (hp : Placed code k) (hAB : ToBEnd k rt S) (hmal : MallocSpe
     (hcl : Clone.CloneSubtreeSpec rt Sk) (hSk : Clone.cloneStack Sk 0 + 2064 ≤ S) (hcc : ConcatFormsSpec rt Sx)
     (hSx : concatFormsStack Sx 0 + 2064 ≤ S) (hpair : PairSpec rt Sq) (hSq : Sq + 2064 ≤ S) :
     TablesSpec rt S := by
+  obtain ⟨hlA, hdA, hxA⟩ := fa_callees Sr
+  have hfa : FlushesArithSpec rt Sr :=
+    Arith.flushesArith_spec hpa hc9 hc3 hScA (Col.col_spec hpc hmal hmul le_rfl) hlA hmal
+      (SD.state_derived_spec hpd hmal hpairR le_rfl) hdA hbcR hmcR haddR hads hfree hmemR hdrop hxA
   intro σ0 m0 hpre
   refine Eventually.bind (hAB σ0 m0 hpre) fun st h => ?_
   obtain h | ⟨g, hA⟩ := h
