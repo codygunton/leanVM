@@ -277,8 +277,9 @@ def fr1Ws : List Nat :=
   List.replicate 14 0 ++ [1] ++ List.replicate 9 0 ++ [ex.toNat] ++ List.replicate 279 0
 
 /-- The layout's 26 words: three empty `Vec<Block>`s, a `Vec<Option<Placement>>` of `N_COLUMNS = 210` at `pl`,
-then `mu`, `n_lanes`, the `taus` and the `rows`, all `0`. -/
-def layWs : List Nat := [0, 8, 0, 0, 8, 0, 0, 8, 0, 210, pl.toNat, 210] ++ List.replicate 14 0
+then `mu` `6` and `n_lanes` `16` (a committed length of `16`, the two placed columns' slots), the `taus` and the
+`rows`, all `0`. -/
+def layWs : List Nat := [0, 8, 0, 0, 8, 0, 0, 8, 0, 210, pl.toNat, 210, 6, 16] ++ List.replicate 12 0
 
 /-- The execution's 37 words: no page (the dangling `8`), the memory's length `1`; no unconstrained read (the
 dangling `4`); six empty tables of rows; one bytecode count at `bc`, `0`; `counts` `1`, past it; `cycles`,
@@ -517,7 +518,7 @@ theorem roTail_in : ∀ r ∈ (vtableRegions buildVtables ++ tlsIndexRegions [0x
       (addrOf gPowersConst, 16), (ProverAsm.Statement.TranscriptTier.panicCountAddr, 8), (addrOf gPowTablesLabel, 56)],
     r.1.toNat + r.2 ≤ 2 ^ 64 ∧ ∀ i < r.2,
       entsB.any (fun e ↦ decide (e.1.toNat ≤ r.1.toNat + i ∧ r.1.toNat + i < e.1.toNat + e.2.2.length)) = true := by
-  heavy_decide
+  decide +kernel
 
 /-- A region whose every byte is in a region of the memory is data memory. -/
 theorem mapped_in {a : BitVec 64} {n : Nat} (hn : a.toNat + n ≤ 2 ^ 64)
@@ -660,11 +661,11 @@ theorem nColumns_210 : ProverAsm.Model.Layout.Verifier.nColumnsRs = 210 := by de
 theorem plWs_ok : ∀ i < 210, ∀ j < 3, (j = 0 → plWs[3 * i + j]! = (pls[i]!).elim 0 (fun _ ↦ 1)) ∧
     (j = 1 → ∀ p, pls[i]! = some p → plWs[3 * i + j]! = p.variableCount) ∧
     (j = 2 → ∀ p, pls[i]! = some p → plWs[3 * i + j]! = p.index) ∧ plWs[3 * i + j]! ≤ 8 := by
-  heavy_decide
+  decide +kernel
 
 /-- The layout: no block, the placements `pls`, every height and row count `0`. -/
 def layout0 : ProverAsm.Model.Layout.LayoutRs :=
-  ⟨[], [], [], pls, ⟨0, 0⟩, Vector.replicate 6 0, Vector.replicate 6 0⟩
+  ⟨[], [], [], pls, ⟨6, 16⟩, Vector.replicate 6 0, Vector.replicate 6 0⟩
 
 /-- The empty trace. -/
 def trace0 : ProverAsm.Model.Witness.Tables.Trace := ⟨#[], #[], #[], #[], #[], #[]⟩
@@ -953,6 +954,87 @@ theorem gptApart_rsB :
     RegionsApart [(0x7000, 56)] ((rspOf sB, proveBuildLoc.frameBytes) :: rsB) :=
   regionsApart_of _ _ (by decide +kernel)
 
+/-- `pls`' placements: columns `0` and `2`, over `3` variables. -/
+theorem pls_some {c : Nat} {p : LeanVM.Protocol.Verifier.Placement} (h : pls.getD c none = some p) :
+    (c = 0 ∨ c = 2) ∧ p.variableCount = 3 := by
+  rcases c with _ | _ | _ | _ | c
+  · simp only [pls, List.getD_eq_getElem?_getD] at h; cases h; exact ⟨.inl rfl, rfl⟩
+  · simp [pls] at h
+  · simp only [pls, List.getD_eq_getElem?_getD] at h; cases h; exact ⟨.inr rfl, rfl⟩
+  · simp [pls] at h
+  · have h4 : pls.getD (c + 4) none = none := by
+      simp only [pls, List.getD_eq_getElem?_getD]
+      rw [List.getElem?_append_right (by simp), List.getElem?_replicate]
+      split <;> rfl
+    exact absurd (h.symm.trans h4) (Option.some_ne_none _)
+
+/-- The layout's shifts fit in 64 bits. -/
+theorem shiftsFitB : ShiftsFit argsB.layout :=
+  ⟨by decide, by decide, by decide, fun _ _ h => by rw [(pls_some h).2]; decide⟩
+
+/-- No table column is placed. -/
+theorem tableVarsB : TableVars argsB.layout := fun t ht i _ _ h => by
+  have hb : 6 ≤ LeanVM.Protocol.Verifier.globalColumnBases.getD t 0 := by
+    rcases (show t = 0 ∨ t = 1 ∨ t = 2 ∨ t = 3 ∨ t = 4 ∨ t = 5 by omega) with rfl | rfl | rfl | rfl | rfl | rfl <;>
+      decide
+  rcases (pls_some h).1 with h0 | h0 <;> omega
+
+/-- `pls`' placed columns sorted by index: `0`, then `2`. -/
+theorem placedOrder_pls : ProverAsm.Model.Witness.Columns.placedOrder pls = [(0, ⟨3, 0⟩), (2, ⟨3, 8⟩)] := by
+  have h : (pls.zipIdx.filterMap fun (p?, i) ↦ p?.map (i, ·)) = [(0, ⟨3, 0⟩), (2, ⟨3, 8⟩)] := by
+    decide +kernel
+  unfold ProverAsm.Model.Witness.Columns.placedOrder
+  rw [h]
+  simp
+
+/-- `split_stack` carves the stack: columns `0` and `2` take slots `0` to `8` and `8` to `16` of the `16`. -/
+theorem carveOkB : CarveOk argsB.layout := by
+  show ∃ qLen r, ProverAsm.Model.Witness.Columns.committedLen 6 16 = some qLen ∧
+    ProverAsm.Model.Witness.Columns.carve qLen (ProverAsm.Model.Witness.Columns.placedOrder pls)
+      (Array.replicate pls.length ProverAsm.Model.Witness.Columns.Win.empty) 0 = some r
+  rw [placedOrder_pls]
+  exact ⟨16, _, rfl, rfl⟩
+
+/-- The layout's placements' buffer: the block of its `Vec` at `72` is `pl`'s `5040` bytes, data memory, inputs off the frame. -/
+theorem placementsB : let pb := vecBlock sB.dmem (off (proveBuildLoc.layout sB) 72) 24
+    Mapped sB.dmem pb.1 pb.2 ∧ NoWrap pb.1 pb.2 ∧
+      ∀ p, InRange pb.1 pb.2 p → argsB.inputs p ∧ ¬ InRange (rspOf sB) proveBuildLoc.frameBytes p := by
+  have hL : proveBuildLoc.layout sB = rsp + 2432#64 := by decide
+  have e1 : wordOf dmB (off (off (rsp + 2432#64) 72) 8) 8 = pl.toNat :=
+    wordOf_ws h_lay 10 pl.toNat (by decide) (by decide) (by decide) (by decide)
+  have e2 : wordOf dmB (off (rsp + 2432#64) 72) 8 = 210 :=
+    wordOf_ws h_lay 9 210 (by decide) (by decide) (by decide) (by decide)
+  have hv : vecBlock sB.dmem (off (proveBuildLoc.layout sB) 72) 24 = (pl, 5040) := by
+    unfold vecBlock
+    rw [hL, show sB.dmem = dmB from rfl, e1, e2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  intro pb
+  rw [show pb = (pl, 5040) from hv]
+  refine ⟨mapped_of h_pl 5040 (by rw [length_ws]; decide), noWrap_of (by decide), fun p hp => ?_⟩
+  have := inRange_bound (by decide : pl.toNat = 0x214000) hp (by decide)
+  refine ⟨⟨_, by decide, hp⟩, ?_⟩
+  rw [show proveBuildLoc.frameBytes = 2888 from rfl]
+  exact notIn (by decide : (rspOf sB).toNat = 0x100000) (by decide) (by omega)
+
+/-- **The fills' read-only data placed as `Table::fill` asks** in the witness: each region at or above `0x80000`
+(`Cell::UNWRITTEN` at `0`), below `2^64`, and `TABLES` at `0x7000`. -/
+theorem fillRodataPlacedB : FillRodataPlaced := by
+  have hb : ∀ r ∈ tableRegions (tableFillTables ++ unwrittenCellTables ++ ProverAsm.Statement.Keccak.keccakFTables) ++
+      [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize),
+        (addrOf gPowInitVtableLabel, 40)], ∀ r' ∈ [((0x7000 : BitVec 64), 56)],
+      r.1.toNat + r.2 ≤ 2 ^ 64 ∧ r'.1.toNat + r'.2 ≤ 2 ^ 64 ∧
+        (r.1.toNat + r.2 ≤ r'.1.toNat ∨ r'.1.toNat + r'.2 ≤ r.1.toNat) := by
+    decide +kernel
+  intro r hr
+  refine ⟨(hb r hr _ List.mem_cons_self).1, fun i hi hin ↦ ?_⟩
+  rw [addr_gpt] at hin
+  exact regionsApart_of _ _ hb _ ⟨r, hr, inRange_add hi⟩ ⟨_, List.mem_cons_self, hin⟩
+
+/-- The empty trace's rows fit every height. -/
+theorem rowsFitB : RowsFitTaus argsB := fun t _ => by
+  show fillRows _ trace0 ≤ _
+  generalize ProverAsm.Model.Witness.Tables.tables.getD t .set = k
+  cases k <;> simp [fillRows, trace0]
+
 /-- **The build fragment's preconditions hold** at `prove_execution`'s location, with `136` bytes of stack, on one
 started thread. -/
 theorem build_pre :
@@ -978,22 +1060,15 @@ theorem build_pre :
       split <;> rfl,
     fun b hb ↦ absurd (gPowBlocksB ▸ hb) List.not_mem_nil,
     fun p ⟨b, hb, _⟩ ↦ absurd (gPowBlocksB ▸ hb) List.not_mem_nil,
-    by rw [addr_gpt]; exact gotApart_at gotAddr_B (by decide) (by decide) (Or.inl (by decide)),
-    ⟨by decide, by decide, by decide, fun c p h ↦ by
-      change pls.getD c none = some p at h
-      rw [List.getD_eq_getElem?_getD] at h
-      rcases hc : pls[c]? with _ | x <;> rw [hc] at h
-      · cases h
-      · have hm := List.mem_of_getElem? hc
-        rw [show x = some p from h] at hm
-        simp [pls] at hm
-        rcases hm with rfl | rfl <;> decide⟩, fun i hi ↦ by
+    by rw [addr_gpt]; exact gotApart_at gotAddr_B (by decide) (by decide) (Or.inl (by decide)), shiftsFitB,
+    tableVarsB, carveOkB, fun p h ↦ by
+      change pls.getD 4 none = some p at h
+      exact absurd (h.symm.trans (rfl : pls.getD 4 none = none) : some p = none) (Option.some_ne_none _),
+      fun i hi ↦ by
       obtain rfl : i = 0 := by change i < 1 at hi; omega
       decide, fun i hi ↦ by
       obtain rfl : i = 0 := by change i < 1 at hi; omega
-      decide, fun p h ↦ by
-      change pls.getD 4 none = some p at h
-      cases h.symm.trans (rfl : pls.getD 4 none = none)⟩
+      decide +revert, fillRodataPlacedB, rowsFitB, placementsB⟩
   all_goals rw [traceBlocksB]
   all_goals rw [ht]
   all_goals try rw [buildReadsB]
