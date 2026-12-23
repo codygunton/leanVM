@@ -178,13 +178,13 @@ public theorem m2_leaves :
     run code jt [] 4133 sNone = some [⟨[], jM2.S0, .call gpowLogMissLabel 4139⟩] ∧
     writesWithin jM2.S0 [(0, 0, 8)] = true ∧ jM2.S0.reg .rsp = some (.ptr 0 0) ∧
     jM2.S0.reg .rdi = some (.ptr 2 48) ∧ jM2.S0.reg .rsi = some fS ∧
-    jM2.S0.reg .rdx = some (.lit 268435456) ∧
+    jM2.S0.reg .rdx = some (.lit 268435456) ∧ jM2.S0.reg .rbx = some (.reg .rbx) ∧
     run code jt [4141] 4139 sNone = some [⟨[], jR2.S0, .at 4141⟩] ∧
     (writesWithin jR2.S0 [(0, 100, 104)] = true ∧ jR2.S0.reg .rsp = some (.ptr 0 8) ∧
       (∀ i < 4, findWrite 0 (100 + i) jR2.S0.mem = some (.un .trunc .W32 (.reg .rdx), i)) ∧
       jR2.S0.reg .rax = some (.reg .rax) ∧ jR2.S0.reg .rbx = some (.reg .rbx) ∧
       jR2.S0.reg .rbp = some (.ptr 2 0)) := by
-  refine ⟨jM2, ?_, ?_, ?_, ?_, ?_, jR2, ?_, ?_, ?_, ?_, ?_⟩ <;> decide +kernel
+  refine ⟨jM2, ?_, ?_, ?_, ?_, ?_, ?_, jR2, ?_, ?_, ?_, ?_, ?_⟩ <;> decide +kernel
 
 /-- **The jump** (4141): AL not `1` to 7885 (`NotAGPower`'s spills); else the loop's head (126)
 with EDI the new pc (EBX), EDX `ending_pc`, RCX the steps one more, RAX the lists' count, R14 the

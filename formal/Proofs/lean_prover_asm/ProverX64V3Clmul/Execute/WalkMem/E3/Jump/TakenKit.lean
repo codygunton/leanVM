@@ -52,9 +52,19 @@ public theorem runOp_jump_taken (hc : r.fp + oc < maxCells) (hd : r.fp + od < ma
         let (fp, z) ← y.gLogOr (readF x (r.fp + oc) (r.fp + od) (r.fp + of)).1.c0 maxCells
           (.notAGPower (readF x (r.fp + oc) (r.fp + od) (r.fp + of)).1.c0)
         pure (z, { r with pc, fp }, ks)) := by
-  rw [runOp_jump_go plan ks x r oc od of hc hd hf kc kd kf, if_pos h0]
+  rw [runOp_jump_go plan ks x r oc od of hc hd hf kc kd kf, ite_cond_eq_true _ _ (eq_true h0)]
 
 end
+
+/-- A bind of a success: the continuation at its value. -/
+public theorem bind_ok {α β : Type} {e : Except Fault α} {a : α} (h : e = .ok a)
+    (k : α → Except Fault β) : e >>= k = k a := by
+  subst h; rfl
+
+/-- A bind of a failure: the failure. -/
+public theorem bind_error {α β : Type} {e : Except Fault α} {f : Fault} (h : e = .error f)
+    (k : α → Except Fault β) : e >>= k = .error f := by
+  subst h; rfl
 
 /-! ## The leaves' terms -/
 
@@ -91,6 +101,27 @@ end
 
 @[expose] public section
 
+/-- The `Mem` past the three reads. -/
+abbrev xJ (s0 : LS) (oc od of : Nat) : Mem GPow :=
+  (readF s0.mem (s0.r.fp + oc) (s0.r.fp + od) (s0.r.fp + of)).2.2
+
+/-- `d`'s low limb, the new pc's logarithm's argument. -/
+abbrev dJ (s0 : LS) (oc od : Nat) : K := (readD s0.mem (s0.r.fp + oc) (s0.r.fp + od)).1.c0
+
+/-- `f`'s low limb, the new `fp`'s logarithm's argument. -/
+abbrev fJ (s0 : LS) (oc od of : Nat) : K :=
+  (readF s0.mem (s0.r.fp + oc) (s0.r.fp + od) (s0.r.fp + of)).1.c0
+
+/-- **The taken jump's facts**: the op's entry, its cells in range, its words in `K`, `c`'s low
+limb nonzero. -/
+structure JTk [Host] (c : Ctx) (s0 : LS) (L : Nat) (m0 : MachineData) (oc od of : Nat) : Prop where
+  pre : OpPre c s0 L (.jump oc od of) m0
+  op : JOp c s0 oc od of
+  kc : InK (s0.mem.read (s0.r.fp + oc)).1
+  kd : InK (readD s0.mem (s0.r.fp + oc) (s0.r.fp + od)).1
+  kf : InK (readF s0.mem (s0.r.fp + oc) (s0.r.fp + od) (s0.r.fp + of)).1
+  c0 : (s0.mem.read (s0.r.fp + oc)).1.c0 ≠ 0
+
 /-- **Between the jump's cuts**, from the op's entry `m0` in `s0`: the loop at `s` (`On`), a `Step`
 from `s0`, the fixed locals kept; the step count (`1232`) and `f`'s low lane `fw` (`128`). -/
 structure JSt [Host] (c : Ctx) (s0 : LS) (L : Nat) (m0 : MachineData) (fw : Nat) (s : LS)
@@ -107,6 +138,29 @@ end
 public section
 
 variable [Host] {k : Nat} {c : Ctx} {s0 : LS} {L : Nat} {m0 : MachineData} {fw : Nat} {s : LS}
+
+omit [Host] in
+/-- The `Mem`'s pointer, region `2`'s base. -/
+theorem ptr2_eval [Kraken.Labels] (m : MachineData) (ex : List Region) (ro : List Nat)
+    (ret : BitVec 64) : (Sym.ptr 2 0).eval (c.env m ex ro ret) = c.ma :=
+  (eval_ptr (c.env_base_fixed m ex ro ret (j := 2) rfl) 0).trans (BitVec.add_zero _)
+
+omit [Host] in
+/-- The `Run`'s pointer, region `3`'s base. -/
+theorem ptr3_eval [Kraken.Labels] (m : MachineData) (ex : List Region) (ro : List Nat)
+    (ret : BitVec 64) : (Sym.ptr 3 0).eval (c.env m ex ro ret) = c.ra :=
+  (eval_ptr (c.env_base_fixed m ex ro ret (j := 3) rfl) 0).trans (BitVec.add_zero _)
+
+omit [Host] in
+/-- **The model's jump taken**, from `JTk`: `d`'s logarithm, then `f`'s. -/
+theorem JTk.run [Host] {oc od of : Nat} (H : JTk c s0 L m0 oc od of) :
+    runOp c.plan s0.ks s0.mem s0.r (.jump oc od of) = (do
+      let (pc, y) ← (xJ s0 oc od of).gLogOr (dJ s0 oc od) c.plan.prog.size
+        (.notAGPower (dJ s0 oc od))
+      let (fp, z) ← y.gLogOr (fJ s0 oc od of) maxCells (.notAGPower (fJ s0 oc od of))
+      pure (z, { s0.r with pc, fp }, s0.ks)) :=
+  runOp_jump_taken c.plan s0.ks s0.mem s0.r oc od of H.op.lt.1 H.op.lt.2.1 H.op.lt.2.2 H.kc H.kd
+    H.kf H.c0
 
 /-- **A leaf that writes nothing** keeps `JSt`; memory as before. -/
 theorem JSt.quiet {m m' : MachineData} (P : JSt c s0 L m0 fw s m) {ex : List Region}
@@ -176,8 +230,8 @@ theorem JSt.fpWrite {m m' : MachineData} (P : JSt c s0 L m0 fw s m) {ex : List R
       omega
     refine ⟨⟨c.frameReg, by simp [Ctx.fixedRegs], hfr⟩,
       hon.not_heldReadsO_of_fixed (i0 := 0) rfl (by decide) hfr (fun h ↦ absurd h (by decide))
-        (fun h ↦ hoff (o := 956) (by rw [hF]) (by decide) (by decide) p h hp)
-        (fun h ↦ hoff (o := 1488) (by rw [hF]) (by decide) (by decide) p h hp),
+        (fun h ↦ hoff (o := 956) (by rw [hF]; decide) (by decide) (by decide) p h hp)
+        (fun h ↦ hoff (o := 1488) (by rw [hF]; decide) (by decide) (by decide) p h hp),
       fun h ↦ hslots p h hp⟩
   have hstep : Step c s { s with r := { s.r with fp := w } } [] m m' :=
     (Step.of_fixed hon hk hs fun p hp ↦ ⟨c.frameReg, by simp [Ctx.fixedRegs], by
@@ -188,8 +242,8 @@ theorem JSt.fpWrite {m m' : MachineData} (P : JSt c s0 L m0 fw s m) {ex : List R
       omega⟩).withR _
   exact ⟨P.on0, hon', Step.trans P.on0 hon P.step hstep,
     fun p hp ↦ (hs p (hslots p hp)).trans (P.keeps p hp),
-    wordAt_keep P.steps fun p hp ↦ hs p (hoff (o := 1232) (by rw [hF]) (by decide) (by decide) p hp),
-    wordAt_keep P.f128 fun p hp ↦ hs p (hoff (o := 128) (by rw [hF]) (by decide) (by decide) p hp)⟩
+    wordAt_keep P.steps fun p hp ↦ hs p (hoff (o := 1232) (by rw [hF]; decide) (by decide) (by decide) p hp),
+    wordAt_keep P.f128 fun p hp ↦ hs p (hoff (o := 128) (by rw [hF]; decide) (by decide) (by decide) p hp)⟩
 
 /-- **A call on the `Mem`** from a leaf that writes only the return address (`R - 8`): at the
 return, `JSt` with the callee's `Mem` `x'`, runtime and `TABLE`; the call's result; the callee-saved
