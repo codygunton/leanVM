@@ -24,16 +24,6 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- The walk's test `n ≤ c`. -/
-theorem ev_leL [Kraken.Labels] {E : Env} {n : Nat} (h21 : E.vars 21 = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) (c : Nat)
-    (hc : c < 2 ^ 64) :
-    ((SBool.cmp .ult .W64 (.var 21) (.lit c)).or (SBool.cmp .eq .W64 (.var 21) (.lit c))).eval E = decide (n ≤ c) := by
-  show ((SBool.cmp .ult .W64 (.var 21) (.lit c)).eval E || (SBool.cmp .eq .W64 (.var 21) (.lit c)).eval E) = _
-  rw [ev_ultL h21 hn c hc, ev_eqL h21 hn c hc]
-  by_cases h : n ≤ c
-  · rw [decide_eq_true h]; rcases Nat.lt_or_eq_of_le h with h | h <;> simp [h]
-  · rw [decide_eq_false h]; simp [show ¬n < c by omega, show n ≠ c by omega]
-
 section
 variable [Host] {rt : Runtime} {S L k : Nat} {σ : RtState} {xs : List T} {m0 : MachineData}
 
@@ -131,7 +121,8 @@ theorem ss_step (hs8 : Sort8Spec sort8UULabel rt 40 PairAt 16 LexLe) (hp : Place
     have e0 : el (vC m0 pre) 0 = vC m0 pre := el_zero _
     have hc8 := eat_drop_take hcv (j := 0) (by omega) 8
     rw [e0, List.drop_zero] at hc8
-    refine (call8 (B := c26) (P' := fun g d => ∃ σc pre cur, P26 rt S σ xs m0 σc pre cur g d) hs8 hpre hSt hA rfl rfl
+    refine (call8 (B := c26) (P' := fun g d => ∃ σc pre cur, P26 rt S σ xs m0 σc pre cur g d) frameOk_uu (by decide)
+      hs8 hpre hSt hA rfl rfl
       hrt hdf rfl rfl rfl rfl hm rsp wwSs26 hpc rfl okSs26 (ys := cur.take 8) (by simp only [List.length_take]; omega)
       hc8 hvs hrdi hrsi hrdx (by omega) (by omega) (by omega)
       fun d2 σc' Y hrt2 hdf2 hkS hkF hY2 hp2 hs2 => ?_).bind fun st2 h => ?_

@@ -77,6 +77,15 @@ theorem ev_eqL (h21 : E.vars 21 = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) (c : Nat)
       rwa [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn, Nat.mod_eq_of_lt hc] at this)
     simp [h, this]
 
+/-- The walk's test `n ≤ c`. -/
+theorem ev_leL (h21 : E.vars 21 = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) (c : Nat) (hc : c < 2 ^ 64) :
+    ((SBool.cmp .ult .W64 (.var 21) (.lit c)).or (SBool.cmp .eq .W64 (.var 21) (.lit c))).eval E = decide (n ≤ c) := by
+  show ((SBool.cmp .ult .W64 (.var 21) (.lit c)).eval E || (SBool.cmp .eq .W64 (.var 21) (.lit c)).eval E) = _
+  rw [ev_ultL h21 hn c hc, ev_eqL h21 hn c hc]
+  by_cases h : n ≤ c
+  · rw [decide_eq_true h]; rcases Nat.lt_or_eq_of_le h with h | h <;> simp [h]
+  · rw [decide_eq_false h]; simp [show ¬n < c by omega, show n ≠ c by omega]
+
 /-- `16 x`. -/
 theorem ev_shl4 {x : Sym} {h : Nat} (hx : x.eval E = BitVec.ofNat 64 h) (hh : h < 2 ^ 60) :
     (Sym.bin .shl .W64 x (.lit 4)).eval E = BitVec.ofNat 64 (16 * h) := by

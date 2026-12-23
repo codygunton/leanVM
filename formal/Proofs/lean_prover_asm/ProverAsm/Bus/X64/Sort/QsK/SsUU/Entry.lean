@@ -6,11 +6,9 @@ public import ProverAsm.Bus.X64.Sort.Qs.Tails
 public import ProverAsm.Bus.X64.Sort.QsK.SsTop
 
 /-!
-# `quicksort<(usize, usize)>`'s small sort: from `ss`
+# `quicksort<(usize, usize)>`'s small sort: the addresses its cuts name
 
-`ss_step`: below `2` elements the return, the slice sorted as it is; below `8`, `s2`, the frame seen as its top
-(`Qs.AtQ.shrink`) and the scratch's `[0]` and `[h]` born; from `16`, the first `sort8_stable` call; from `8`, the
-inlined `sort4_stable`s at `357`.
+RSP from the frame's top (`rsp_eq`) and `16 x` (`ev_sh4`). `ss` unpacked is `Ss.pss_elim`.
 -/
 
 namespace ProverAsm.Bus.X64.Sort.QsK.SsUU
@@ -41,28 +39,6 @@ variable [Kraken.Labels] {E : Env}
 theorem ev_sh4 {x : Sym} {h : Nat} (hx : x.eval E = BitVec.ofNat 64 h) (hh : h < 2 ^ 60) :
     (sh4 x).eval E = BitVec.ofNat 64 (16 * h) :=
   ev_shl4 hx hh
-
-end
-
-/-! ## The return -/
-
-section
-variable [Host] {rt : Runtime} {S L k : Nat} {σ : RtState} {xs : List T} {m0 : MachineData}
-  {g : Nat → BitVec 64} {st : MachineState}
-
-/-- At `ss`, unpacked. -/
-theorem pss_elim (hpre : Pre LexLe rt S L σ xs m0) {d : MachineData} (h : PSs LexLe rt S σ xs m0 g d) :
-    ∃ σc pre cur, d.df = false ∧ cur.length < 33 ∧ RtNow 16 rt S σ xs m0 σc d ∧
-      EAt d (reg m0 .rdi) pre ∧ EAt d (vC m0 pre) cur ∧ (pre ++ cur).Perm xs ∧ Model.Sort.Done LexLe pre cur ∧
-      g 20 = vC m0 pre ∧ g 21 = BitVec.ofNat 64 cur.length := by
-  obtain ⟨hdf, h33, σc, pre, cur, hrt, hv, hp, hd, h20, h21⟩ := h
-  have hlb := len_bound hpre
-  have hl : pre.length + cur.length = xs.length := by simpa using hp.length_eq
-  have h33' : cur.length < 33 := by
-    rw [h21, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at h33
-    exact h33
-  obtain ⟨h1, h2⟩ := ElemsAt.append.mp hv
-  exact ⟨σc, pre, cur, hdf, h33', hrt, h1, by simpa [vC, off] using h2, hp, hd, h20, h21⟩
 
 end
 

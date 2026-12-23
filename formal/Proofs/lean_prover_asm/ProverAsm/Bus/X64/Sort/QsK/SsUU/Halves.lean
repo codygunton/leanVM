@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.Sort.QsK.SsUU.Calls
 public import ProverAsm.Bus.X64.Sort.QsK.SsUU.Table
+public import ProverAsm.Bus.X64.Sort.QsK.SsIns
 
 /-!
 # `quicksort<(usize, usize)>`'s small sort: from `16` elements, the halves presorted
@@ -16,7 +17,7 @@ namespace ProverAsm.Bus.X64.Sort.QsK.SsUU
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Sort ProverAsm.Model.Sort
-open ProverAsm.Bus.X64.Sort.Qs
+open ProverAsm.Bus.X64.Sort.Qs ProverAsm.Bus.X64.Sort.QsK.Ss
 open ProverAsm.Bus.X64.LayoutTables (rsp_sub)
 open ProverX64V3Clmul.Std.UsizeUsizeLt6
 open ProverAsm.Bus.X64.Sort.SmallP (hl srcL srcR Ins)
@@ -59,7 +60,8 @@ theorem c26_step (hs8 : Sort8Spec sort8UULabel rt 40 PairAt 16 LexLe) (hp : Plac
       ev_sh4 (x := .var 21) (h := cur.length) v21 (by omega), arg_sp8, sp_base]
   have hvs : InSl 16 xs m0 (el (vC m0 pre) (hl cur)) (8 * 16) :=
     ⟨16 * (pre.length + hl cur), by omega, by show reg m0 .rdi + _ + _ = _; rw [addr_add, Nat.mul_add]⟩
-  refine call8 (B := c34) hs8 hpre hS hA rfl rfl hrt hdf rfl rfl rfl rfl hm rsp ww2634 hpc rfl ok2634
+  refine call8 (B := c34) frameOk_uu (by decide) hs8 hpre hS hA rfl rfl hrt hdf rfl rfl rfl rfl hm rsp ww2634 hpc rfl
+    ok2634
     (ys := (cur.drop (hl cur)).take 8) (by simp only [List.length_take, List.length_drop]; omega)
     (eat_drop_take hcv (by omega) 8) hvs hrdi hrsi hrdx (by omega) (by omega) (by omega)
     fun d2 σc' Y2 hrt2 hdf2 hkS hkF hY2 hp2 hs2 => ?_
@@ -73,7 +75,7 @@ theorem c26_step (hs8 : Sort8Spec sort8UULabel rt 40 PairAt 16 LexLe) (hp : Plac
     rwa [e0] at this
   · exact eat_keepS (o := pre.length) (Ls := cur) hkS hend (by omega) hcv
   · have e0 : el (sp m0) 0 = sp m0 := BitVec.add_zero _
-    have := eat_keepF hpre (by omega) hkF (j := 0) (by omega) (by omega) (by omega) (by omega) (by omega)
+    have := eat_keepF hpre (by decide) (by omega) hkF (j := 0) (by omega) (by omega) (by omega) (by omega) (by omega)
       (by rw [hY.length_eq, List.length_take]; omega) (by rw [e0]; exact hYv)
     rwa [e0] at this
 

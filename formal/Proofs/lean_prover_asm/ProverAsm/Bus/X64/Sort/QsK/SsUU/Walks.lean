@@ -60,19 +60,16 @@ sym_walk wMg := run code uuJt cutsS mg.i mg.S
 
 sym_walk wOd := run code uuJt cutsS od.i od.S
 
-/-- The bytes the `sort8_stable` calls write: the frame below its pushes, past RSP's `16`. -/
-def clim8 : List (Nat × Nat × Nat) := [(0, 24, 800)]
-
 /-! ## The checks, by the kernel on the walks' states -/
 
 theorem okSsT : edgeOk2 (σOf t530 wSs.S1) (ss uu) t530 1 wSs.S1 (limOf (ss uu)) = true := by decide +kernel
 
 theorem okSsRet : exitOk uu.F (ss uu).toCut wSs.S0 (.var 16) (limOf (ss uu)) = true := by decide +kernel
 
-theorem okSs26 : callOk2 (σOf c26 wSs.S2) [] [] (ss uu) c26 1 wSs.S2 (limOf (ss uu)) clim8 [] = true := by
+theorem okSs26 : callOk2 (σOf c26 wSs.S2) [] [] (ss uu) c26 1 wSs.S2 (limOf (ss uu)) (clim8 uu.F) [] = true := by
   decide +kernel
 
-theorem ok2634 : callOk2 (σOf c34 w26.S0) [] [] c26 c34 1 w26.S0 (limOf c26) clim8 [] = true := by
+theorem ok2634 : callOk2 (σOf c34 w26.S0) [] [] c26 c34 1 w26.S0 (limOf c26) (clim8 uu.F) [] = true := by
   decide +kernel
 
 theorem ok34Lp : edgeOk2 (σOf tLp w34.S0) c34 tLp 1 w34.S0 (limOf c34) = true := by decide +kernel
