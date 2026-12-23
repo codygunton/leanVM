@@ -217,6 +217,20 @@ theorem Prot.not_own {rt : Runtime} {σ0 σ : RtState} {T : Nat} {pool wp cell :
   · exact not_new_of h.1 h.2.1 (.inr h1)
   · exact h.2.2 (blocks_regions h1)
 
+/-- A protected byte in no block live at the start is in no block live after the dispatches since the start: a
+block handed out since was the runtime's, unmapped or a scratch's line then (`DispatchRt`). -/
+theorem Prot.not_live {rt : Runtime} {σ0 σ : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+    {lines : Nat → BitVec 64 × Nat} {m0 d : MachineData} (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d)
+    {p : BitVec 64} (h : Prot σ0 T sc m0 p) (h0 : ∀ b ∈ σ0.live, ¬ InRange b.1 b.2 p) :
+    ∀ b ∈ σ.live, ¬ InRange b.1 b.2 p := fun b hb hin => by
+  by_cases hold : b ∈ σ0.live
+  · exact h0 b hold hin
+  rcases hrt.2.2.2.2.2.1 b hb hold p hin with (h1 | h1 | ⟨j, hj, h1⟩) | ⟨r, hr, -⟩
+  · exact h.1 h1
+  · exact not_new_of h.1 h.2.1 (.inr h1)
+  · exact h.2.2 ⟨_, List.mem_flatMap.mpr ⟨j, List.mem_range.mpr hj, List.mem_cons_of_mem _ List.mem_cons_self⟩, h1⟩
+  · exact absurd hr List.not_mem_nil
+
 /-- A protected byte is in no worker's scratch after the dispatches since the start. -/
 theorem Prot.not_scratch {rt : Runtime} {σ0 σ : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
     {lines : Nat → BitVec 64 × Nat} {m0 d : MachineData} (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d)
@@ -675,12 +689,12 @@ theorem call_regions (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc ms
         unfold ProverAsm.Statement.tableRegions commitTables
         rw [List.map_append]
         exact List.mem_append_right _ hr
-      exact ⟨hp.not_own hrt, fun hpm => (hRO r (List.mem_append_left _ (List.mem_append_left _ hc)) i hi).2
-        (hrt.2.2.2.1 _ hpm)⟩
+      have hro := hRO r (List.mem_append_left _ (List.mem_append_left _ hc)) i hi
+      exact ⟨hp.not_own hrt, fun hpm => hro.2.1 (hrt.2.2.2.1 _ hpm), hp.not_live hrt hro.2.2⟩
     · rw [List.mem_singleton.mp hr] at hi ⊢
       have hp := prot_panic (msg := msg) h (inRange_add _ hi (by have := hPF.1.1; unfold NoWrap at this; omega))
-      exact ⟨hp.not_own hrt, fun hpm => (hRO _ (List.mem_append_right _ List.mem_cons_self) i hi).2
-        (hrt.2.2.2.1 _ hpm)⟩
+      have hro := hRO _ (List.mem_append_right _ List.mem_cons_self) i hi
+      exact ⟨hp.not_own hrt, fun hpm => hro.2.1 (hrt.2.2.2.1 _ hpm), hp.not_live hrt hro.2.2⟩
   · -- the bytes a dispatch reads: the start's, protected, so apart from the regions and the new lines
     have hFF := h.2.2.1
     have hsh := hFF.sharedApart

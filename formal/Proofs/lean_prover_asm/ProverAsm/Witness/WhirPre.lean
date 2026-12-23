@@ -754,12 +754,13 @@ theorem sharedApart_w (S : Nat) (m : MachineData) (hd : m.dmem = dm) (rs : List 
 /-- Regions of data memory apart from the pool (`0x4000`, `0x5000`) are none of the runtime's or the pool's. -/
 theorem rodataSafe_of (rs : List (BitVec 64 × Nat))
     (h : ∀ r ∈ rs, r.1.toNat + r.2 ≤ 2 ^ 64 ∧ (r.1.toNat + r.2 ≤ 0x4000 ∨ 0x4000 + 640 ≤ r.1.toNat) ∧
-      (r.1.toNat + r.2 ≤ 0x5000 ∨ 0x5000 + 24 ≤ r.1.toNat)) (hm : ∀ r ∈ rs, Mapped dm r.1 r.2) :
+      (r.1.toNat + r.2 ≤ 0x5000 ∨ 0x5000 + 24 ≤ r.1.toNat) ∧
+      ∀ b ∈ σ0.live, (r.1.toNat + r.2 ≤ b.1.toNat ∨ b.1.toNat + b.2 ≤ r.1.toNat) ∧ b.1.toNat + b.2 ≤ 2 ^ 64) (hm : ∀ r ∈ rs, Mapped dm r.1 r.2) :
     RodataSafe σ0 0x4000 0x5000 1 dm rs := by
   intro r hr
   refine ⟨hm r hr, fun i hi ↦ ?_⟩
-  obtain ⟨hno, hp, hw⟩ := h r hr
-  refine ⟨fun h ↦ h, ?_⟩
+  obtain ⟨hno, hp, hw, hl⟩ := h r hr
+  refine ⟨fun h ↦ h, ?_, fun b hb ↦ Apart.not_inRange (hl b hb).1 hno (hl b hb).2 hi⟩
   rintro (hq | hq | ⟨j, hj, ⟨-, hz⟩, -⟩)
   · simp only [InRange, poolBytes] at hq; bv_omega
   · simp only [InRange, workerBytes] at hq; bv_omega
@@ -795,7 +796,8 @@ theorem calleesPre_of (m : MachineData) (hd : m.dmem = dm) (hs : 0x10000 ≤ (st
         (Statement.TranscriptTier.rcAddr, Statement.TranscriptTier.rcSize),
         (addrOf Statement.TranscriptTier.grindVtableLabel, 48)],
       r.1.toNat + r.2 ≤ 2 ^ 64 ∧ (r.1.toNat + r.2 ≤ 0x4000 ∨ 0x4000 + 640 ≤ r.1.toNat) ∧
-        (r.1.toNat + r.2 ≤ 0x5000 ∨ 0x5000 + 24 ≤ r.1.toNat)) :
+        (r.1.toNat + r.2 ≤ 0x5000 ∨ 0x5000 + 24 ≤ r.1.toNat) ∧
+        ∀ b ∈ σ0.live, (r.1.toNat + r.2 ≤ b.1.toNat ∨ b.1.toNat + b.2 ≤ r.1.toNat) ∧ b.1.toNat + b.2 ≤ 2 ^ 64) :
     CalleesPre S0 σ0 1 0x4000 0x5000 tbW 0x6000 ts rs m := by
   have hv := hold 16 (by decide) 0 (by decide)
   have ht := hold 16 (by decide) 2 (by decide)

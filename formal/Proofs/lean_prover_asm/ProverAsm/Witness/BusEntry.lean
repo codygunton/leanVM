@@ -537,12 +537,13 @@ theorem panicFreeE (m : MachineData) (rs : List (BitVec 64 × Nat))
 runtime's or the pool's. -/
 theorem rodataSafeE (rs : List (BitVec 64 × Nat))
     (h : ∀ r ∈ rs, r.1.toNat + r.2 ≤ 2 ^ 64 ∧ (r.1.toNat + r.2 ≤ 0x4000 ∨ 0x4000 + 640 ≤ r.1.toNat) ∧
-      (r.1.toNat + r.2 ≤ 0x5000 ∨ 0x5000 + 24 ≤ r.1.toNat)) (hm : ∀ r ∈ rs, Mapped dmE r.1 r.2) :
+      (r.1.toNat + r.2 ≤ 0x5000 ∨ 0x5000 + 24 ≤ r.1.toNat) ∧
+      ∀ b ∈ σE.live, (r.1.toNat + r.2 ≤ b.1.toNat ∨ b.1.toNat + b.2 ≤ r.1.toNat) ∧ b.1.toNat + b.2 ≤ 2 ^ 64) (hm : ∀ r ∈ rs, Mapped dmE r.1 r.2) :
     RodataSafe σE 0x4000 0x5000 1 dmE rs := by
   intro r hr
   refine ⟨hm r hr, fun i hi ↦ ?_⟩
-  obtain ⟨hno, hp, hw⟩ := h r hr
-  refine ⟨fun h ↦ h, ?_⟩
+  obtain ⟨hno, hp, hw, hl⟩ := h r hr
+  refine ⟨fun h ↦ h, ?_, fun b hb ↦ Apart.not_inRange (hl b hb).1 hno (hl b hb).2 hi⟩
   rintro (hq | hq | ⟨j, hj, ⟨-, hz⟩, -⟩)
   · simp only [InRange, poolBytes] at hq; bv_omega
   · simp only [InRange, workerBytes] at hq; bv_omega

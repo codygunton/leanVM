@@ -504,6 +504,34 @@ theorem _root_.ProverAsm.Runtime.StackOffLive.of_dispatchRt {rt : Runtime} {σ �
     ⟨(hD.1.2.1.2.2 b hb).2.2.2.2.1, (hD.1.2.1.2.2 b hb).2.1, fun i hi => hD.2.2.2.2.2.1 b hb hnb _
       (inRange_add (by have := (hD.1.2.1.2.2 b hb).2.2.2; omega) hi)⟩
 
+omit [Kraken.Labels] in
+/-- **Read-only data stays safe across calls into the runtime** (`RodataSafe`): from `σ` and `d` to `σ'` and `d'`,
+when the mapped memory is kept, the pool's memory at `d'` was at `d`, and each byte the runtime owns at `σ'` and each
+byte of a block live at `σ'` and not at `σ` is of `F`, memory that was the runtime's, unmapped or in a live block
+at `σ` (`RtMem` with the scratches' lines live, `Handed`'s bytes, a dispatch's `DispatchRt`). -/
+theorem _root_.ProverAsm.Statement.RodataSafe.keep {σ σ' : RtState} {pool wp : BitVec 64} {T : Nat}
+    {d d' : DataMem} {rs : List (BitVec 64 × Nat)} {F : BitVec 64 → Prop}
+    (h : ProverAsm.Statement.RodataSafe σ pool wp T d rs) (hk : Kept d d')
+    (hpool : ∀ q, PoolMem pool wp T d' q → PoolMem pool wp T d q)
+    (hF : ∀ p, F p → σ.own p ∨ (d.get? p).isNone ∨ ∃ b ∈ σ.live, InRange b.1 b.2 p)
+    (hown : ∀ p, σ'.own p → F p) (hnew : ∀ b ∈ σ'.live, b ∉ σ.live → ∀ p, InRange b.1 b.2 p → F p) :
+    ProverAsm.Statement.RodataSafe σ' pool wp T d' rs := by
+  intro r hr
+  obtain ⟨hm, hb⟩ := h r hr
+  refine ⟨fun i hi ↦ hk _ (hm i hi), fun i hi ↦ ?_⟩
+  obtain ⟨ho, hp, hl⟩ := hb i hi
+  have hnF : ¬ F (r.1 + BitVec.ofNat 64 i) := fun hf ↦ by
+    rcases hF _ hf with h1 | h1 | ⟨b, hb, h1⟩
+    · exact ho h1
+    · have h2 := hm i hi
+      rw [Option.isNone_iff_eq_none.mp h1] at h2
+      cases h2
+    · exact hl b hb h1
+  refine ⟨fun h1 ↦ hnF (hown _ h1), fun h1 ↦ hp (hpool _ h1), fun b hb' h1 ↦ ?_⟩
+  by_cases hold : b ∈ σ.live
+  · exact hl b hold h1
+  · exact hnF (hnew b hb' hold _ h1)
+
 /-- **The enclosing frame stays off the live blocks across code that dispatches** from the fragment's start, the
 blocks `freed` apart from the frame. -/
 theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.stackOffLive_dispatch {rt : Runtime}
