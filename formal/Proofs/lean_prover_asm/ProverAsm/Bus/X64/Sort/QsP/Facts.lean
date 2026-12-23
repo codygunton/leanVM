@@ -143,6 +143,14 @@ theorem sP_ok : QsL.ShapeOk sP where
       by_cases hc : (env.vars 33).toNat < kx
       · rw [ite_eq_left hc, ite_eq_right (by omega), Nat.add_zero, BitVec.add_sub_cancel]
       · rw [ite_eq_right hc, ite_eq_left (by omega), BitVec.sub_zero, BitVec.ofNat_add]
+  hnSz env N h21 hN := by
+    show BinOp.apply .add .W64 (BinOp.apply .mul .W64 (env.vars 21) (BitVec.ofNat 64 8))
+      (BinOp.apply .mul .W64 (BinOp.apply .mul .W64 (env.vars 21) (BitVec.ofNat 64 8)) (BitVec.ofNat 64 2)) = _
+    simp only [BinOp.apply, low_W64, ext_W64]
+    rw [h21, ← BitVec.ofNat_mul, ← BitVec.ofNat_mul, ← BitVec.ofNat_add]
+    congr 1
+    show N * 8 + N * 8 * 2 = 24 * N
+    omega
   sz8 := by decide
   sz_w := by decide
   ko_w := by decide

@@ -25,8 +25,7 @@ set_option Elab.async false
 def PivNext [Host] (s : Shape) {α : Type} [Inhabited α] (E : Elem α s.sz s.ko) (k S L : Nat) (rt : Runtime)
     (σ : RtState) (xs : List α) (m0 : MachineData) (st : MachineState) : Prop :=
   (∃ born g, AtP s k S σ xs m0 (anC s born) (PAn E.At s.sz E.Le rt S L σ xs m0 born) g st) ∨
-    (∃ r o g, AtP s k S σ xs m0 (pl s r o) (PPl s E rt S L σ xs m0 r o) g st) ∨
-    (∃ r o g, AtP s k S σ xs m0 (pe s r o) (PPe s E rt S L σ xs m0 r o) g st)
+    ∃ eq r o g, AtP s k S σ xs m0 (part s (if eq then s.iPe else s.iPl) r o) (PPc s E rt S L σ xs m0 eq r o) g st
 
 section
 variable [Host] {s : Shape} {α : Type} {E : Elem α s.sz s.ko} {rt : Runtime} {S L k : Nat} {σ : RtState} {xs : List α} {m0 : MachineData}
@@ -151,12 +150,12 @@ theorem piv_pl [Inhabited α] (hs : ShapeOk s) (hpre : Pre s E rt S L σ xs m0) 
     (h : PcIn s E rt S L σ xs m0 A k g st.data Sy (pl s) σ' σc pre cur i) :
     PivNext s E k S L rt σ xs m0 st' := by
   rcases pos_of i with hp | hp | hp
-  · exact .inr (.inl ⟨1, 0, _, to_pc hs hpre hS hA hA0 hAd hm (by rw [show (pl s 1 0).i = s.iPl from rfl]; exact hpc)
-      (h.ok _ _ hp) rfl rfl rfl rfl rfl (h.piv _ _ hp) (fun h2 => absurd h2 (by decide)) hp hp⟩)
-  · exact .inr (.inl ⟨1, s.sz, _, to_pc hs hpre hS hA hA0 hAd hm (by rw [show (pl s 1 s.sz).i = s.iPl from rfl]; exact hpc)
-      (h.ok _ _ hp) rfl rfl rfl rfl rfl (h.piv _ _ hp) (fun h2 => absurd h2 (by decide)) hp hp⟩)
-  · exact .inr (.inl ⟨2, 0, _, to_pc hs hpre hS hA hA0 hAd hm (by rw [show (pl s 2 0).i = s.iPl from rfl]; exact hpc)
-      (h.ok _ _ hp) rfl rfl rfl rfl rfl (h.piv _ _ hp) (fun _ => h.h29 _ hp) hp hp⟩)
+  · exact .inr ⟨false, 1, 0, _, to_pc hs hpre hS hA hA0 hAd hm (by rw [show (pl s 1 0).i = s.iPl from rfl]; exact hpc)
+      (h.ok _ _ hp) rfl rfl rfl rfl rfl (h.piv _ _ hp) (fun h2 => absurd h2 (by decide)) hp ⟨hp, fun h => nomatch h⟩⟩
+  · exact .inr ⟨false, 1, s.sz, _, to_pc hs hpre hS hA hA0 hAd hm (by rw [show (pl s 1 s.sz).i = s.iPl from rfl]; exact hpc)
+      (h.ok _ _ hp) rfl rfl rfl rfl rfl (h.piv _ _ hp) (fun h2 => absurd h2 (by decide)) hp ⟨hp, fun h => nomatch h⟩⟩
+  · exact .inr ⟨false, 2, 0, _, to_pc hs hpre hS hA hA0 hAd hm (by rw [show (pl s 2 0).i = s.iPl from rfl]; exact hpc)
+      (h.ok _ _ hp) rfl rfl rfl rfl rfl (h.piv _ _ hp) (fun _ => h.h29 _ hp) hp ⟨hp, fun h => nomatch h⟩⟩
 
 /-- **To the equal partition**, the pivot at most every element of `cur`. -/
 theorem piv_pe [Inhabited α] (hs : ShapeOk s) (hpre : Pre s E rt S L σ xs m0) (hS : 96 ≤ S) (hA : AtP s k S σ xs m0 A P g st)
@@ -167,12 +166,12 @@ theorem piv_pe [Inhabited α] (hs : ShapeOk s) (hpre : Pre s E rt S L σ xs m0) 
     (hle : ∀ y ∈ cur, E.Le (cur.getD i default) y) :
     PivNext s E k S L rt σ xs m0 st' := by
   rcases pos_of i with hp | hp | hp
-  · exact .inr (.inr ⟨1, 0, _, to_pc hs hpre hS hA hA0 hAd hm (by rw [show (pe s 1 0).i = s.iPe from rfl]; exact hpc)
-      (h.ok _ _ hp) rfl rfl rfl rfl rfl (h.piv _ _ hp) (fun h2 => absurd h2 (by decide)) hp ⟨hp, hle⟩⟩)
-  · exact .inr (.inr ⟨1, s.sz, _, to_pc hs hpre hS hA hA0 hAd hm (by rw [show (pe s 1 s.sz).i = s.iPe from rfl]; exact hpc)
-      (h.ok _ _ hp) rfl rfl rfl rfl rfl (h.piv _ _ hp) (fun h2 => absurd h2 (by decide)) hp ⟨hp, hle⟩⟩)
-  · exact .inr (.inr ⟨2, 0, _, to_pc hs hpre hS hA hA0 hAd hm (by rw [show (pe s 2 0).i = s.iPe from rfl]; exact hpc)
-      (h.ok _ _ hp) rfl rfl rfl rfl rfl (h.piv _ _ hp) (fun _ => h.h29 _ hp) hp ⟨hp, hle⟩⟩)
+  · exact .inr ⟨true, 1, 0, _, to_pc hs hpre hS hA hA0 hAd hm (by rw [show (pe s 1 0).i = s.iPe from rfl]; exact hpc)
+      (h.ok _ _ hp) rfl rfl rfl rfl rfl (h.piv _ _ hp) (fun h2 => absurd h2 (by decide)) hp ⟨hp, fun _ => hle⟩⟩
+  · exact .inr ⟨true, 1, s.sz, _, to_pc hs hpre hS hA hA0 hAd hm (by rw [show (pe s 1 s.sz).i = s.iPe from rfl]; exact hpc)
+      (h.ok _ _ hp) rfl rfl rfl rfl rfl (h.piv _ _ hp) (fun h2 => absurd h2 (by decide)) hp ⟨hp, fun _ => hle⟩⟩
+  · exact .inr ⟨true, 2, 0, _, to_pc hs hpre hS hA hA0 hAd hm (by rw [show (pe s 2 0).i = s.iPe from rfl]; exact hpc)
+      (h.ok _ _ hp) rfl rfl rfl rfl rfl (h.piv _ _ hp) (fun _ => h.h29 _ hp) hp ⟨hp, fun _ => hle⟩⟩
 end
 
 end

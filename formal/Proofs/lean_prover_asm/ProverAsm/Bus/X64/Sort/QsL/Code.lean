@@ -205,6 +205,33 @@ def tOk (eq last same : Bool) (lf : Leaf) : Bool :=
   | .stuck _ => last && condB (.cmp .ult .W64 (s.cntOf eq (xW s true (s.ko / 8))) (.var 21)) false lf
   | _ => false
 
+/-! ## The partition's start -/
+
+/-- The partition's start's writes: the pivot to `v[0]`, `v[0]` to the pivot's place (region 2, or `v[1]`), `v[1]`
+kept but when it is the pivot. -/
+def pcW (s : Shape) (r : Nat) (o : Int) (ws : List Write) : Bool :=
+  (List.range s.sz).all fun t =>
+    let lw := fun (r' o' : Nat) => some (Sym.load r' (o' + 8 * (t / 8)) 8, t % 8)
+    if r == 2 then findWrite 2 t ws == lw 1 0 && findWrite 1 t ws == lw 2 0 && findWrite 1 (s.sz + t) ws == none
+    else if o == 0 then (findWrite 1 t ws == none || findWrite 1 t ws == lw 1 0) && findWrite 1 (s.sz + t) ws == none
+    else findWrite 1 t ws == lw 1 s.sz && findWrite 1 (s.sz + t) ws == lw 1 0
+
+/-- Where the partition's start copies `ys[0]` from in region 1: `v[0]` when the pivot was `v[1]`, else `v[1]`. -/
+def cpo (s : Shape) (o : Int) : Nat := if o == (s.sz : Int) then 0 else s.sz
+
+/-- The leaf of a partition's start `part s i r o`: into the first turn, `k = 0`, the gap `v + sz`, the next element,
+the end, the counters, the pivot's key, the copy's words; its writes. -/
+def pcOk (eq : Bool) (r : Nat) (o : Int) (lf : Leaf) : Bool :=
+  let A := part s (if eq then s.iPe else s.iPl) r o
+  let B := tcut s eq false true
+  let σ := σOf B lf.S
+  lf.stop == .at B.i && edgeOk2 σ A B 1 lf.S (limOf A) && keeps σ [20, 21, 22, 23] && sv σ 30 == .lit 0 &&
+    sv σ 44 == .bin .add .W64 (.var 20) (.lit (2 * s.sz)) &&
+    sv σ 31 == .bin .add .W64 (sv σ 44) (.lit (2 ^ 64 - s.sz)) &&
+    sv σ 32 == .bin .add .W64 (.var 20) s.nSz && sv σ 34 == .bin .add .W64 (.lit (2 ^ 64 - 3 * s.sz)) s.nSz &&
+    sv σ 35 == .bin .add .W64 (.lit (2 ^ 64 - 2 * s.sz)) s.nSz && sv σ 33 == .load r (o.toNat + s.ko) 8 &&
+    (List.range (s.sz / 8)).all (fun j => sv σ (45 + j) == .load 1 (cpo s o + 8 * j) 8) && pcW s r o lf.S.mem
+
 /-- **A monomorph of the Lomuto `quicksort`** of shape `s`: its code, jump table, the labels of the small sort,
 `heapsort` and `median3_rec`, and its walks with their checks. -/
 structure Code (s : Shape) where
@@ -224,6 +251,10 @@ structure Code (s : Shape) where
   wM3 : ∃ lv, run code jt (cuts s) (m3 s).i (m3 s).S = some lv ∧ lv.all (m3Ok s) = true
   /-- The ancestor test. -/
   wAn : ∀ b, ∃ lv, run code jt (cuts s) (anC s b).i (anC s b).S = some lv ∧ lv.all (anOk s (anC s b)) = true
+  /-- The partitions' starts. -/
+  wPc : ∀ eq r o, (r, o) ∈ [((1 : Nat), (0 : Int)), (1, (s.sz : Int)), (2, 0)] → ∃ lv,
+    run code jt (cuts s) (part s (if eq then s.iPe else s.iPl) r o).i (part s (if eq then s.iPe else s.iPl) r o).S =
+      some lv ∧ lv.all (pcOk s eq r o) = true
   /-- The partition's turns. -/
   wT : ∀ eq last same, ∃ lv, run code jt (cuts s) (tcut s eq last same).i (tcut s eq last same).S = some lv ∧
     lv.all (tOk s eq last same) = true

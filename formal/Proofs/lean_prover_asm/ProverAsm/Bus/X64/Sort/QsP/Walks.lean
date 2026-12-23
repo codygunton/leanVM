@@ -260,6 +260,24 @@ theorem chkTeS : ∀ lv, run code (jumpTable code) cuts teS.i teS.S = some lv �
 theorem chkTeA : ∀ lv, run code (jumpTable code) cuts teA.i teA.S = some lv → lv.all (QsL.tOk sP true true false) = true := by
   intro lv h; rw [wTeA] at h; cases h; heavy_decide
 
+theorem chkPl0 : ∀ lv, run code (jumpTable code) cuts pl0.i pl0.S = some lv → lv.all (QsL.pcOk sP false 1 0) = true := by
+  intro lv h; rw [wPl0] at h; cases h; heavy_decide
+
+theorem chkPl1 : ∀ lv, run code (jumpTable code) cuts pl1.i pl1.S = some lv → lv.all (QsL.pcOk sP false 1 24) = true := by
+  intro lv h; rw [wPl1] at h; cases h; heavy_decide
+
+theorem chkPlA : ∀ lv, run code (jumpTable code) cuts plA.i plA.S = some lv → lv.all (QsL.pcOk sP false 2 0) = true := by
+  intro lv h; rw [wPlA] at h; cases h; heavy_decide
+
+theorem chkPe0 : ∀ lv, run code (jumpTable code) cuts pe0.i pe0.S = some lv → lv.all (QsL.pcOk sP true 1 0) = true := by
+  intro lv h; rw [wPe0] at h; cases h; heavy_decide
+
+theorem chkPe1 : ∀ lv, run code (jumpTable code) cuts pe1.i pe1.S = some lv → lv.all (QsL.pcOk sP true 1 24) = true := by
+  intro lv h; rw [wPe1] at h; cases h; heavy_decide
+
+theorem chkPeA : ∀ lv, run code (jumpTable code) cuts peA.i peA.S = some lv → lv.all (QsL.pcOk sP true 2 0) = true := by
+  intro lv h; rw [wPeA] at h; cases h; heavy_decide
+
 end
 
 end ProverAsm.Bus.X64.Sort.QsP

@@ -73,6 +73,8 @@ structure Shape where
   /-- The count after a turn on the element of key `x`: one more when `x` goes left of the pivot (ghost 33's key),
   in the equal partition (`eq`) `x ≤ p`, else `x < p`. -/
   cntOf : Bool → Sym → Sym
+  /-- `sz n`, `n` ghost 21, as the partition's start computes it. -/
+  nSz : Sym
   bounds : List (Sym × Nat)
   iLp : Nat
   iM3 : Nat

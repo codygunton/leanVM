@@ -9,7 +9,7 @@ public import ProverAsm.Bus.X64.Sort.Qs.Call
 The monomorph's element (`Elem`): `At` of `sz` bytes, ordered by a `usize` key (`key`, the word at `ko`); its shape's
 facts (`ShapeOk`): the frame's facts at the entry's alignment, the code's element addresses. The shared facts
 (`Qs.Base`) at these; and the function's own: the pivot's place at a partition's start (`PosOk`), the partition by
-`qOf`, its turns (`PMl`), its last turn on the copy (`PTl`, the copy `Copy`), the pivot back to the count (`PFs`), the
+`qOf`, the pivot back to the count (`PFs`), the
 call's return (`PRq`). The entry's cut (`entry_at`).
 -/
 
@@ -60,6 +60,8 @@ structure ShapeOk (s : Shape) : Prop where
     k < 2 ^ 60 → x.eval env = BitVec.ofNat 64 kx → kx < 2 ^ 64 → (env.vars 33).toNat < 2 ^ 64 →
     (s.cntOf eq x).eval env = BitVec.ofNat 64
       (k + if (if eq then kx ≤ (env.vars 33).toNat else kx < (env.vars 33).toNat) then 1 else 0)
+  hnSz : ∀ [Kraken.Labels] (env : Env) (N : Nat), env.vars 21 = BitVec.ofNat 64 N → N < 2 ^ 60 →
+    s.nSz.eval env = BitVec.ofNat 64 (s.sz * N)
   sz8 : 8 ≤ s.sz
   /-- Elements are whole words, the key one of them. -/
   sz_w : s.sz % 8 = 0
@@ -93,35 +95,16 @@ variable [Kraken.Labels] (s : Shape) {α : Type} [Inhabited α] (E : Elem α s.s
 region 2. -/
 def PosOk (r : Nat) (o : Int) (i : Nat) : Prop := (r = 2 ∧ o = 0 ∧ 2 ≤ i) ∨ (r = 1 ∧ o = s.sz * (i : Int) ∧ i ≤ 1)
 
-/-- At `pl r o`. -/
-def PPl (r : Nat) (o : Int) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  Qs.Piv E.At s.sz E.Le rt S L σ xs m0 (fun _ _ i => PosOk s r o i) g d
-
-/-- At `pe r o`: the pivot at most every element. -/
-def PPe (r : Nat) (o : Int) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  Qs.Piv E.At s.sz E.Le rt S L σ xs m0 (fun _ cur i => PosOk s r o i ∧ ∀ y ∈ cur, E.Le (cur.getD i default) y) g d
+/-- At a partition's start `part s i r o` (`pl r o`, `pe r o`): the pivot at `o` of region `r`; in the equal
+partition (`eq`) at most every element. -/
+def PPc (eq : Bool) (r : Nat) (o : Int) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  Qs.Piv E.At s.sz E.Le rt S L σ xs m0
+    (fun _ cur i => PosOk s r o i ∧ (eq = true → ∀ y ∈ cur, E.Le (cur.getD i default) y)) g d
 
 /-- The partition's predicate: `is_less(x, p)`, or `!is_less(p, x)` in the equal partition (`eq`). -/
 def qOf (eq : Bool) (p x : α) : Prop := if eq then E.key x ≤ E.key p else E.key x < E.key p
 
 instance (eq : Bool) (p : α) : DecidablePred (qOf s E eq p) := fun x => by unfold qOf; split <;> infer_instance
-
-/-- The partition's copy of `ys[0]`, at `8` in the frame. -/
-def Copy (g : Nat → BitVec 64) (d : MachineData) (ys : List α) : Prop := E.At d.dmem (off (g 17) 8) (ys.getD 0 default)
-
-/-- A turn of the partition, the gap at `gp`, the count `k` (`same`: the count at the gap). -/
-def PMl (eq same : Bool) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ σc pre p ys M gp k, Qs.Part E.At s.sz E.Le rt S L σ xs m0 eq g d σc pre p ys M ∧ Cyc (qOf s E eq p) ys M gp k ∧
-    gp + 2 < ys.length ∧ (same = true ↔ k = gp) ∧ g 30 = BitVec.ofNat 64 k ∧
-    g 31 = off (g 20) (s.sz * (gp + 1)) ∧ g 44 = off (g 20) (s.sz * (gp + 2)) ∧ g 32 = off (g 20) (s.sz * (ys.length + 1)) ∧
-    g 33 = BitVec.ofNat 64 (E.key p) ∧ g 34 = BitVec.ofNat 64 (s.sz * (ys.length - 2 - gp)) ∧
-    g 35 = BitVec.ofNat 64 (s.sz * (ys.length - 1 - gp)) ∧ Copy s E g d ys
-
-/-- The last turn, on the copy. -/
-def PTl (eq same : Bool) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ σc pre p ys M gp k, Qs.Part E.At s.sz E.Le rt S L σ xs m0 eq g d σc pre p ys M ∧ Cyc (qOf s E eq p) ys M gp k ∧
-    gp + 1 = ys.length ∧ (same = true ↔ k = gp) ∧ g 30 = BitVec.ofNat 64 k ∧ g 31 = off (g 20) (s.sz * (gp + 1)) ∧
-    g 33 = BitVec.ofNat 64 (E.key p) ∧ g 38 = 0 ∧ g 39 = BitVec.ofNat 64 s.sz ∧ Copy s E g d ys
 
 /-- The partition done, split at the count `k` (`zero`: `k = 0`), the pivot still at the front. -/
 def PFs (eq zero : Bool) (g : Nat → BitVec 64) (d : MachineData) : Prop :=

@@ -57,6 +57,7 @@ def sP : QsL.Shape where
   vCOf := vCOf
   leftA := leftA
   cntA := cntA
+  nSz := .bin .add .W64 (.bin .mul .W64 (.var 21) (.lit 8)) (.bin .mul .W64 (.bin .mul .W64 (.var 21) (.lit 8)) (.lit 2))
   cntOf
     | false, x => .bin .add .W64 (.var 30) (.ite (.cmp .ult .W64 x (.var 33)) (.lit 1) (.lit 0))
     | true, x => .bin .sub .W64 (.bin .sub .W64 (.var 30) (.lit (2 ^ 64 - 1))) (.ite (.cmp .ult .W64 (.var 33) x) (.lit 1) (.lit 0))

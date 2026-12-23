@@ -32,6 +32,11 @@ def CP : QsL.Code sP where
   wAn
     | false => ⟨_, wAn, chkAn _ wAn⟩
     | true => ⟨_, wAnB, chkAnB _ wAnB⟩
+  wPc eq r o h := by
+    simp only [List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at h
+    rcases h with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> cases eq
+    exacts [⟨_, wPl0, chkPl0 _ wPl0⟩, ⟨_, wPe0, chkPe0 _ wPe0⟩, ⟨_, wPl1, chkPl1 _ wPl1⟩, ⟨_, wPe1, chkPe1 _ wPe1⟩,
+      ⟨_, wPlA, chkPlA _ wPlA⟩, ⟨_, wPeA, chkPeA _ wPeA⟩]
   wT
     | false, false, true => ⟨_, wMlS, chkMlS _ wMlS⟩
     | false, false, false => ⟨_, wMlA, chkMlA _ wMlA⟩
