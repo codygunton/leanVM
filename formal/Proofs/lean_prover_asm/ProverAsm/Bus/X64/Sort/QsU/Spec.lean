@@ -2,6 +2,8 @@ module
 
 public import ProverAsm.Bus.X64.Sort.QsU.Call
 public import ProverAsm.Bus.X64.Sort.QsU.Small.Spec
+public import ProverAsm.Bus.X64.Sort.HeapK.U
+public import ProverAsm.Bus.X64.Sort.Median3K.U
 public import ProverAsm.Heavy
 
 /-!
@@ -11,6 +13,8 @@ public import ProverAsm.Heavy
   a partition the loop goes on with fewer.
 - `spec`: `quicksort<usize>` meets `QuicksortSpec` for limits at most `L` with `B + 384 (L + 1)` bytes of stack, `B`
   its callees', by induction on the limit: the call on the left part is on a limit one less, `384` bytes lower.
+- `quicksort_spec`: with `heapsort<usize>` and `median3_rec<usize>` placed, given `memcpy`'s contract with `Sc` bytes,
+  `Sc + 1408 + 384 (L + 1)` bytes of stack.
 -/
 
 namespace ProverAsm.Bus.X64.Sort.QsU
@@ -122,7 +126,18 @@ theorem spec (hp : Placed code k) (hl : Kraken.label! quicksortUsizeLabel = Host
     exact fun St hS => spec_step hp hl hcpy hSc hheap hm3 (Lm + 1) St hS fun _ =>
       ih (St - F) (stk_succ hS)
 
+/-- **`quicksort<usize>` meets its contract** for limits at most `L` with `Sc + 1408 + 384 (L + 1)` bytes of stack,
+placed at `k`, `heapsort<usize>` at `kH` and `median3_rec<usize>` at `kM`, given `memcpy`'s with `Sc`. -/
+theorem quicksort_spec (hp : Placed code k) {kH kM Sc : Nat} (hpH : Placed ProverX64V3Clmul.Std.UsizeLt3.code kH)
+    (hpM : Placed ProverX64V3Clmul.Std.UsizeLt2.code kM) (hcpy : MemcpySpec Sc) (Lm St : Nat)
+    (hS : Sc + 1408 + 384 * (Lm + 1) ≤ St) : QuicksortSpec quicksortUsizeLabel rt St UsizeAt 8 (· ≤ ·) Lm :=
+  spec hp (hp.label (j := 0) rfl) hcpy (Nat.add_le_add_left (by decide) Sc)
+    (fun _ _ h => HeapK.U.heapsort_spec hpH (Nat.le_trans (by decide) (Nat.le_trans (Nat.le_add_left 1408 Sc) h)))
+    (fun _ h => Median3K.U.median3_spec hpM (Nat.le_trans (Nat.le_add_left 1408 Sc) h)) Lm St hS
+
 end
+
+#guard_axioms quicksort_spec
 
 end
 
