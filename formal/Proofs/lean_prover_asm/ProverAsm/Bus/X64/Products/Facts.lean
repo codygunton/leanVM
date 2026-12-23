@@ -200,7 +200,8 @@ theorem parker_shared (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpof
     (hx : ParkerW T m0.dmem x) :
     ¬scratchRet m0 S x ∧ ¬σ0.own x ∧ GotApart x 1 ∧
       ¬InRegions (sc.regions T ++ (a.regions m0 ++ [(sc.tbs 0 + dtpoff, 1)] ++
-        ProverAsm.Statement.tlsIndexRegions [tlsIndex] ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++
+        ProverAsm.Statement.tlsIndexRegions [tlsIndex] ++
+        (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions (dispatchVtables gkrVtables) ++
         tableRegions productsRodata)) x :=
   hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2 x (.inl (ParkerW.poolMem hpre.2.2.2.1.2.1 hx))
 
