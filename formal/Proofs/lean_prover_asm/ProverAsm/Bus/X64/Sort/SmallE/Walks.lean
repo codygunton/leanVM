@@ -159,6 +159,11 @@ theorem wwQ2 : (writesWithin wQ2.S0 (frD ++ [(3, 96, 128), (4, 0, 128), (5, 0, 6
     writesWithin wQ2.S1 (frD ++ [(3, 96, 128), (4, 0, 128), (5, 0, 64)]) &&
     writesWithin wQ2.S2 (frD ++ [(3, 96, 128), (4, 0, 128), (5, 0, 64)])) = true := by decide +kernel
 
+/-- The odd tail's writes: the frame and the output's middle element. -/
+theorem wwOd1 : writesWithin wOd.S1 (frD ++ [(4, 0, 32), (4, 0, 32)]) = true := by decide +kernel
+/-- The even end writes only the frame. -/
+theorem wwOd7 : writesWithin wOd.S7 limF = true := by decide +kernel
+
 /-! ## The edges -/
 
 theorem okEntryS2 : edgeOk2 σS entry s2 1 wEntry.S1 limF = true := by decide +kernel
