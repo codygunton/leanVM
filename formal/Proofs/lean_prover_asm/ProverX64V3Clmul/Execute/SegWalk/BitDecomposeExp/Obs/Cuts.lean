@@ -69,8 +69,8 @@ def hintWords : List Write := ObsKit.hintWords [(4, 4, 0), (8, 4, 0), (12, 4, 0)
 logarithm's lanes at `24(%rsp)` and `48`, the error at `192`, the fault at `528`,
 `bounded_dlog`'s result at `848`, the bits' base at `1136`; the segment. -/
 def dirtyRs : List (Nat × Nat × Nat) :=
-  [(0, 0, 8), (0, 32, 40), (0, 56, 64), (0, 200, 304), (0, 536, 624), (0, 856, 920),
-    (0, 1144, 1152), (1, 0, 272)]
+  [(0, 0, 8), (0, 32, 40), (0, 40, 48), (0, 56, 64), (0, 200, 304), (0, 536, 624),
+    (0, 856, 920), (0, 1144, 1152), (1, 0, 272)]
 
 /-- A born region 2 of 32 bytes (the slot's cell, the new event), dirty whole. -/
 def cellDirty : List (Nat × Nat × Nat) := [(2, 0, 32)]
@@ -195,11 +195,14 @@ def exitErrK : Cut2 := mkCut 10190 rs [(.rsp, .ptr 0 8)] (frameWords ++ [⟨0, 2
 28, 29). -/
 def dlogWords : List Write := [⟨0, 856, 8, .var 27⟩, ⟨0, 872, 8, .var 28⟩, ⟨0, 880, 8, .var 29⟩]
 
-/-- Directive 3516, back from `bounded_dlog`: its result at `848(%rsp)`. -/
-def afterDlog : Cut2 := mkCut 3516 rs [(.rsp, .ptr 0 8)] (frameWords ++ dlogWords)
+/-- Directive 3516, back from `bounded_dlog`: its result at `848(%rsp)`; R12 the word's first
+lane, `bounded_dlog`'s argument. -/
+def afterDlog : Cut2 :=
+  mkCut 3516 rs [(.rsp, .ptr 0 8), (.r12, .var 24)] (frameWords ++ dlogWords)
 
-/-- `.LBB520_1578`, no logarithm; `ExecError::new` returns to 9842. -/
-def errD : Cut2 := mkCut 9831 rs ((.rsp, .ptr 0 8) :: laneRegs) frameWords (ret := 9842)
+/-- `.LBB520_1578`, no logarithm: R12 the word's first lane, the fault's; `ExecError::new` returns
+to 9842. -/
+def errD : Cut2 := mkCut 9831 rs [(.rsp, .ptr 0 8), (.r12, .var 24)] frameWords (ret := 9842)
 
 /-- After `ExecError::new` (`NotAGPower`): the error's word (ghost 40). -/
 def afterErrD : Cut2 := mkCut 9842 rs [(.rsp, .ptr 0 8)] (frameWords ++ [⟨0, 200, 8, .var 40⟩])
@@ -216,12 +219,27 @@ def hintH : Cut2 :=
   mkCut 3523 rsH [(.rsp, .ptr 0 8), (.rax, .var 50)] (frameWords ++ nWords) [(.var 50, 2, 0)]
     (ro := [2]) (ret := 3535)
 
-/-- Directive 3535, back from `heap_base`: its result's tag (ghost 27) and value (ghost 47) at
-`192(%rsp)`; RBX `nbits` as read from the hint (ghost 35). -/
+/-- Directive 3535, back from `heap_base`: its result's tag (ghost 27) and base (ghost 47), the
+low `u32`s of the words at `192(%rsp)` and `196` (a call's memory result is a word); RBX `nbits`
+as read from the hint (ghost 35). -/
 def afterHB : Cut2 :=
-  mkCut 3535 rsH [(.rsp, .ptr 0 8), (.rbx, .var 35)]
-    (frameWords ++ nWords ++ [⟨0, 200, 4, .var 27⟩, ⟨0, 204, 4, .var 47⟩])
+  mkCut 3535 rs [(.rsp, .ptr 0 8), (.rbx, .var 35)]
+    (frameWords ++ nWords ++ [⟨0, 200, 8, .var 27⟩, ⟨0, 204, 8, .var 47⟩])
+
+/-- Directive 3543, the hint (region 2) read again after `heap_base`: RAX its address, RDX the
+heap's base (ghost 49). -/
+def reHB : Cut2 :=
+  mkCut 3543 rsH [(.rsp, .ptr 0 8), (.rax, .var 50), (.rdx, .var 49)] (frameWords ++ nWords)
     [(.var 50, 2, 0)] (ro := [2])
+
+/-- `.LBB520_665`, the loop's head (3579) on entry: RBP `0`, the segment at `0(%rsp)`, the
+logarithm's lanes, `nbits` at `32(%rsp)` (ghost 35), the bits' base at `1136(%rsp)` (ghost 49). -/
+def headO : Cut2 :=
+  mkCut 3579 rs [(.rsp, .ptr 0 8), (.rbp, .lit 0)]
+    (⟨0, 8, 8, .ptr 1 0⟩ :: nWords ++ [⟨0, 40, 8, .var 35⟩, ⟨0, 1144, 8, .var 49⟩])
+
+/-- The handler's exit to the next hint (250). -/
+def exitNext : Cut2 := mkCut 250 rs [(.rsp, .ptr 0 8)] frameWords
 
 /-- `.LBB520_1613`, the bits' fault: its tag in EAX (ghost 49); `ExecError::new` returns to
 10221. -/

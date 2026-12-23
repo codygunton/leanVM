@@ -84,8 +84,7 @@ theorem heapBase_rows {cell b : Nat} {s' s'' : SegMem GPow}
       exact (Arith.Back.keeps_observe m c).rows.trans hm
   have hlog : ∀ x bd f, ProverAsm.Model.Execute.PresS P
       (ProverAsm.Model.Execute.Machine.gLogOrS x bd f) := fun x bd f m a m' hm hx ↦ by
-    have hr : (m.gLogBelow x bd).2.seg.rows = m.seg.rows := by
-      unfold SegMem.gLogBelow; split <;> split <;> rfl
+    have hr : (m.gLogBelow x bd).2.seg.rows = m.seg.rows := gLogBelow_rows m x bd
     rw [gLogOrS_seg, gLogE] at hx
     rcases hb : m.gLogBelow x bd with ⟨_ | k, m1⟩ <;> rw [hb] at hx hr
     · simp [gLogRes] at hx
