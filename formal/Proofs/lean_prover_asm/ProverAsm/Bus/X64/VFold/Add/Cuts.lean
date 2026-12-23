@@ -103,18 +103,24 @@ theorem mulSumSpec_arith (G : ProverAsm.Model.Gkr.Vertical.Group) (e : Fin 8 →
 section
 variable [Host] {k : Nat}
 
-/-- A block cut's region `r`. -/
-theorem blk_base {c : Cut2} (hc : c.rs = blkRs) (g : Nat → BitVec 64) (d : MachineData) {r : Nat}
-    {p : Nat × Nat} (hr : blkRs[r]? = some p) : (c.envAt k g d).base r = g p.1 := by
-  have : (c.envAt k g d).regions[r]? = some (g p.1, p.2) := by
-    show (c.regions g)[r]? = _
-    rw [Cut.regions_get, hc, hr]; rfl
-  exact Env.base_eq this
+/-- Region `r` of a cut whose regions' ghosts are the block's (their sizes any). -/
+theorem blk_base {c : Cut2} (hc : c.rs.map Prod.fst = blkRs.map Prod.fst) (g : Nat → BitVec 64)
+    (d : MachineData) {r : Nat} {p : Nat × Nat} (hr : blkRs[r]? = some p) :
+    (c.envAt k g d).base r = g p.1 := by
+  have h1 : (c.rs.map Prod.fst)[r]? = some p.1 := by rw [hc, List.getElem?_map, hr]; rfl
+  rw [List.getElem?_map] at h1
+  cases hq : c.rs[r]? with
+  | none => simp [hq] at h1
+  | some q =>
+    have e : q.1 = p.1 := by simpa [hq] using h1
+    rw [← e]
+    exact Env.base_eq (show (c.regions g)[r]? = some (g q.1, q.2) by rw [Cut.regions_get, hq]; rfl)
 
 /-- The block cuts' aliases. -/
-theorem blk_alias {c : Cut2} (hc : c.rs = blkRs) (ha : c.aliases = blkAl) {g : Nat → BitVec 64}
+theorem blk_alias {c : Cut2} (hc' : c.rs = blkRs) (ha : c.aliases = blkAl) {g : Nat → BitVec 64}
     (hg : BlkG g) (d : MachineData) :
     ∀ q ∈ c.aliases, q.1.eval (c.envAt k g d) = (c.envAt k g d).base q.2.1 + BitVec.ofInt 64 q.2.2 := by
+  have hc : c.rs.map Prod.fst = blkRs.map Prod.fst := by rw [hc']
   obtain ⟨h24, h50, -⟩ := hg
   intro q hq
   rw [ha] at hq
@@ -128,10 +134,12 @@ theorem blk_alias {c : Cut2} (hc : c.rs = blkRs) (ha : c.aliases = blkAl) {g : N
     rw [add64, blk_base hc g d (p := (50, 192)) rfl, h50, show BitVec.ofInt 64 0 = 0#64 from rfl,
       BitVec.add_zero]
 
-/-- The block cuts' bounds. -/
-theorem blk_bounds {c : Cut2} (hc : c.rs = blkRs) (hb : c.bounds = blkBd) {g : Nat → BitVec 64}
-    (hg : BlkG g) (d : MachineData) : ∀ q ∈ c.bounds, (q.1.eval (c.envAt k g d)).toNat < q.2 := by
-  obtain ⟨-, -, h23, h21, h26, h30, h50⟩ := hg
+/-- The bounds `blkBd` at a cut whose regions' ghosts are the block's: the local area 64-aligned,
+the table, the challenge and region 15 32-aligned, the tree below 3. -/
+theorem blk_bounds {c : Cut2} (hc : c.rs.map Prod.fst = blkRs.map Prod.fst) (hb : c.bounds = blkBd)
+    {g : Nat → BitVec 64} (h23 : (g 23).toNat % 64 = 0) (h21 : (g 21).toNat % 32 = 0)
+    (h26 : (g 26).toNat % 32 = 0) (h30 : (g 30).toNat < 3) (h50 : (g 50).toNat % 32 = 0) (d : MachineData) :
+    ∀ q ∈ c.bounds, (q.1.eval (c.envAt k g d)).toNat < q.2 := by
   have hal : ∀ (r j sz n : Nat), blkRs[r]? = some (j, sz) → (g j).toNat % 2 ^ n = 0 → n ≤ 6 →
       ((Sym.bin .and .W64 (.ptr r 0) (.lit (2 ^ n - 1))).eval (c.envAt k g d)).toNat < 1 :=
     fun r j sz n hr hbn hn => by
@@ -175,7 +183,8 @@ theorem blk_bounds {c : Cut2} (hc : c.rs = blkRs) (hb : c.bounds = blkBd) {g : N
       h 52 (by decide), h 21 (by decide), h 26 (by decide), h 30 (by decide)]
     exact ⟨a, b, c, d, e, f, i⟩
   al_ok := fun _ hc ha g d hg => blk_alias hc ha hg d
-  bd_ok := fun _ hc hb g d hg => blk_bounds hc hb hg d
+  bd_ok := fun _ hc hb g d hg => blk_bounds (by rw [hc]) hb hg.2.2.1 hg.2.2.2.1 hg.2.2.2.2.1
+    hg.2.2.2.2.2.1 hg.2.2.2.2.2.2 d
 
 end
 

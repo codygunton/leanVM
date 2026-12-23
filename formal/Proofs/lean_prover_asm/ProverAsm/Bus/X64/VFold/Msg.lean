@@ -67,6 +67,34 @@ theorem MsgQ.keep {m : Vertical.Message} {g g' : Nat → BitVec 64} (h : MsgQ m 
     exact hm n (by omega)
   exact ⟨j0, j1, j2, j3, e0, e1, e2, e3, by rw [hr e0, hr e1, hr e2, hr e3]; exact hv⟩
 
+/-- **A group's step of the message**, from the task's first group on. -/
+theorem vmsgAt_succ {inputs : Fin 3 → Vertical.Input} {r : E} {eq : SplitEq} {i n : Nat}
+    (ht : (task inputs i).1 < 3) (hn : (task inputs i).2 ≤ n) :
+    vmsgAt inputs r eq i (n + 1) = vstep inputs r eq ⟨_, ht⟩ (vmsgAt inputs r eq i n) n := by
+  simp only [vmsgAt, ht, ↓reduceDIte]
+  rw [show n + 1 - (task inputs i).2 = n - (task inputs i).2 + 1 by omega, List.range'_concat,
+    List.foldl_append, List.foldl_cons, List.foldl_nil, show (task inputs i).2 + 1 * (n - (task inputs i).2) = n by
+      omega]
+
+/-- **A covered group leaves the message.** -/
+theorem vmsgAt_cov {inputs : Fin 3 → Vertical.Input} {r : E} {eq : SplitEq} {i n : Nat}
+    (ht : (task inputs i).1 < 3) (hn : (task inputs i).2 ≤ n)
+    (hc : Vertical.covered (coarsen (inputs ⟨_, ht⟩).ones 1) (16 * n) (16 * n + 16) = true) :
+    vmsgAt inputs r eq i (n + 1) = vmsgAt inputs r eq i n := by
+  rw [vmsgAt_succ ht hn, vstep]; simp only [hc, ↓reduceIte]
+
+/-- **A group not covered is added**: the message `vpreM`, its sums `addTwo` of the folded group
+under the `eq` factors of `n mod 2 ^ shift`. -/
+theorem vmsgAt_add {inputs : Fin 3 → Vertical.Input} {r : E} {eq : SplitEq} {i n : Nat}
+    (ht : (task inputs i).1 < 3) (hn : (task inputs i).2 ≤ n)
+    (hc : Vertical.covered (coarsen (inputs ⟨_, ht⟩).ones 1) (16 * n) (16 * n + 16) = false) :
+    vmsgAt inputs r eq i (n + 1) = { vpreM inputs r eq i n with
+      sums := ProverAsm.Bus.X64.Products.VMessage.addTwo
+        (Vertical.foldGroup inputs (Vertical.splat r) ⟨_, ht⟩ n) (eq.lo8 (n % 2 ^ (eq.loBits - 3)))
+        (vpreM inputs r eq i n).sums } := by
+  rw [vmsgAt_succ ht hn, vstep]; simp only [hc, Bool.false_eq_true, ↓reduceIte]
+  rfl
+
 /-- **The new message**: its block `first >> shift`, its words zero. -/
 theorem msgQ_new {eq : SplitEq} {first : Nat} {g : Nat → BitVec 64}
     (h33 : (g 33).toNat = first / 2 ^ (eq.loBits - 3)) (h0 : ∀ j < 60, g (100 + j) = 0#64) :
