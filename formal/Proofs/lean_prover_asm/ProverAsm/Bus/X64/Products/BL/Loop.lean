@@ -271,7 +271,7 @@ theorem c641_c670 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
       exact hfoot i hi)
   refine pcall hpre hS hAs hBs hA hm hpc (hmal σ) ⟨callee_rtPreM hpre hSr hb.loc hr hk0 hB.rt, hm.df.trans hb.df⟩
     (σ := σ641) (res := [(.rax, 60)]) (resM := []) (p := 25) (lim := [(9, 0, 8), (8, 40, 1448)]) (clim := [])
-    hok (by decide) (by decide) (fun q hq => ?_) (Rc := RtFoot σ Sr st1.data) fun st2 ⟨⟨σ', hal⟩, hdf2⟩ => ?_
+    hok (by decide) (by decide) (fun q hq => ?_) (Rc := fun x => RtFoot σ Sr st1.data x ∨ False) fun st2 ⟨⟨σ', hal⟩, hdf2⟩ => ?_
   · simp only [show (c641 t.val).dirty.tail = [(24, 0, 1)] from rfl, List.cons_append, List.nil_append,
       List.append_nil, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl
@@ -281,8 +281,10 @@ theorem c641_c670 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     · exact .inl rfl
     · exact .inl rfl
   have hpost := hal.1
-  obtain ⟨hce, hrt2⟩ := rt_callEffM hpre hSr hA hm hr hB.rt hpost (clim := []) (fun _ h => h.elim)
-    (fun _ h => h.elim) hap (B := c670 t.val) (p := 25) (g' := gC σ641 [(.rax, 60)] [] env st2.data)
+  obtain ⟨hce, hrt2⟩ := rt_callEffE hpre hSr hA hm hr (List.Subset.refl _) hB.rt hpost (E := fun _ => False)
+    (fun _ h => h.elim) (clim := []) (fun _ h => h.elim) (fun _ h => h.elim)
+    (fun r b n hbr i hi h => h.elim (hap r b n hbr i hi) id) (B := c670 t.val) (p := 25)
+    (g' := gC σ641 [(.rax, 60)] [] env st2.data)
   have hkl : KeepsLive σ σ' := by
     intro b hb'
     rcases hal.2 with ⟨-, hl'⟩ | ⟨-, -, -, hl'⟩ <;> rw [hl'] <;> simp [hb']
