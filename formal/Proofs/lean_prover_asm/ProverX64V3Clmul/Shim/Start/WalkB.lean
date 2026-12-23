@@ -119,6 +119,7 @@ theorem b39_fg (h : SHyp c) (hfg : FgSpecL ProverAsm.Runtime.X64.GrowOneCopies.p
     rw [hrcx, g108 hg, toNat_ofNat_lt (show c.A.names.length < 2 ^ 64 from hlt)]
   have := h.rsp
   have hbt := SC.base_toNat h
+  have hfsz : fsz = 976 := rfl
   have hb0 : (a39.envAt c.k g s.data).base 0 = c.base := Env.base_eq (base0 rfl hA.fixed s.data _)
   obtain ⟨hmo, hnwo, hapo, hno, hgo⟩ :=
     objFrame h hn hk1 hrsp (o := 24) (n := 24) (by decide) (by decide) (by decide)
@@ -193,10 +194,10 @@ theorem b39_fg (h : SHyp c) (hfg : FgSpecL ProverAsm.Runtime.X64.GrowOneCopies.p
       (hhole1.trans hhole2), .inl ⟨?_, rfl⟩⟩
     rw [h125, ← hrdi]
     exact hw1
-  · have hblk : (word s2.data.dmem (reg s1.data .rdi + 8#64), nbOf 16 s1.data) =
-        (gC [] [] fgM (a39.envAt c.k g s.data) s2.data 126, 16 * c.A.names.length) := by
-      rw [h126, hrdi, hnb]
-    rw [hblk] at hl hhand
+  · have hq : word s2.data.dmem (reg s1.data .rdi + 8#64) =
+        gC [] [] fgM (a39.envAt c.k g s.data) s2.data 126 := by
+      rw [h126, hrdi]
+    rw [hq, hnb] at hl hhand
     refine ⟨hn0, hg', _, base_call h hn ht hlv hin hk1 hrsp hrp hdf2 hW (fun _ h ↦ h.elim) hown
       (new := [(_, 16 * c.A.names.length)]) hl (List.nodup_singleton _) (fun b hb ↦ ?_)
       (hhole1.trans hhole2), .inr ⟨?_, by rw [← hnb]; exact hnb8, rfl⟩⟩
