@@ -300,7 +300,8 @@ theorem c0_step (hp : Placed code k)
     have hgt : (g 114).toNat < (g 101).toNat := Nat.lt_of_not_le (of_decide_eq_false h2)
     rw [hg, h101, h114] at hgt
     refine .done _ (.inr ⟨1, _, c0_toR hJ hS8 hA hst hg hm hpc edge_c0_cR_2 key_c0_cR_2 hw2 hu2 hk2 hsv2 hgt, ?_⟩)
-    show 64 * (J.len - (gOf (mkσ [] c0 cR w0.S2) (c0.envAt k g st.data) 27).toNat) + 40 - rank 1 < 64 * 33 + 100
+    show 64 * (J.len - (gOf (mkσ edgeCap [] c0 cR w0.S2) (c0.envAt k g st.data) 27).toNat) + 40 - rank 1 <
+      64 * 33 + 100
     have := blen_le J.a J.t
     have : J.len = blen J.a J.t := rfl
     have : rank 1 = 0 := rfl
