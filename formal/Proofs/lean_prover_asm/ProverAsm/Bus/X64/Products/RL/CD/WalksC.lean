@@ -30,6 +30,10 @@ sym_walk wc0 := run code jumpTargets stopsCD c0.i c0.S
 -- walk's module).
 sym_walk wEqA := run code jumpTargets stopsA2 eqA.i eqA.S
 
+/-- Tree 0's `leave_groups`, called from `eqA`'s walk and returning to `lgA 6359`: it writes the
+state's 104 bytes at 1808 (`tb 0`), its argument (`LeaveGroupsPost`). -/
+def lgCallee : Callee := { clim := [(8, 1808, 1912)] }
+
 end
 
 public section
@@ -41,12 +45,11 @@ theorem okc0 : walkR c0 [h721] [] cdCallee [] cdPanics
 theorem ckc0 : cOk c0 [h721] [] cdCallee (run code jumpTargets stopsCD c0.i c0.S) = true := by
   rw [wc0]; decide +kernel
 
-/-- **Part a's edge into part c** (`eqA → c0`): each leaf of `eqA`'s walk at `c0` an edge into it
-(`stackEdge`; the `hi` table's ghosts copied from 672 to the `SplitEq`, `knownLoad`). -/
-theorem okEqAc0 : (run code jumpTargets stopsA2 eqA.i eqA.S).any (fun lv => lv.all fun l =>
-    match l.stop with
-    | .at n => n != c0.i || stackEdge eqA c0 l.S
-    | _ => true) = true := by
+/-- **Part a's last walk** (`eqA`): its leaf at `c0` an edge into it (`stackEdge`; the `hi` table's
+ghosts copied from 672 to the `SplitEq`, `knownLoad`), its call tree 0's `leave_groups` returning to
+`lgA 6359` (`lgCallee`). -/
+theorem okEqA : walkR eqA [c0] [lgA 6359] (fun _ => lgCallee) [] []
+    (run code jumpTargets stopsA2 eqA.i eqA.S) = true := by
   rw [wEqA]; decide +kernel
 
 end

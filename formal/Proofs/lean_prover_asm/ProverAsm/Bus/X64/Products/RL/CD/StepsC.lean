@@ -131,6 +131,18 @@ theorem xcAt_c0 {T : Nat} {sc : Scratches} {bk : BitVec 64 × Nat → Prop} {σ 
   ⟨⟨fun _ => 0, fun t ht => absurd ht (by rw [show doneIdx c0.i = 0 from rfl]; exact Nat.not_lt_zero _),
     by rw [cBlocks_c0]; exact h⟩, fun h => absurd h (by decide), hrf, fun h => absurd rfl h⟩
 
+/-- The trees' and the `SplitEq`'s blocks across a change of ghosts that keeps `rlKeep`'s. -/
+theorem liveBlocks_carry {g g' : Nat → BitVec 64} (hg : ∀ j, rlKeep j = true → g' j = g j) :
+    liveBlocks g' = liveBlocks g := by
+  have e : ∀ j, (1000 ≤ j ∧ j < 1013) ∨ (1700 ≤ j ∧ j < 1730) → g' j = g j := fun j hj => hg j (by
+    simp only [rlKeep, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq]; omega)
+  have hs : ∀ (t : Fin 3) i, i < 10 → stG g' t.val i = stG g t.val i := fun t i hi =>
+    e _ (.inr (by have := t.isLt; omega))
+  unfold liveBlocks
+  simp only [hs _ 0 (by omega), hs _ 1 (by omega), hs _ 3 (by omega), hs _ 4 (by omega),
+    hs _ 7 (by omega), hs _ 8 (by omega), e 1000 (by omega), e 1002 (by omega), e 1004 (by omega),
+    e 1009 (by omega), e 1010 (by omega), e 1012 (by omega)]
+
 /-- **Part c's facts at part d's entry are part e's** (`XE`). -/
 theorem xcAt_d0 {T : Nat} {sc : Scratches} {bk : BitVec 64 × Nat → Prop} {σ : RtState}
     {g : Nat → BitVec 64} {d : MachineData} (h : xcAt T sc bk d0.i σ g d) : XE T sc bk σ g d := by
@@ -592,6 +604,39 @@ theorem c0_h721 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
     (hA : XAt k rt S σ0 T pool wp cell dtpoff sc a m0 c0 g st) :
     Eventually (step1 Host.exe) (XNextC k rt S σ0 T pool wp cell dtpoff sc a m0 [h721]) st :=
   xc_to hp hpre hS c0_plain (by simp [h721_plain]) hA wc0 (wc0 ▸ okc0) (wc0 ▸ ckc0)
+
+omit [Host] in
+theorem eqA_plain : Plain eqA := cutL_plain
+
+/-- **Part a's last cut into part c** (`eqA → c0`): from `eqA` with `PR` and part a's facts `X`,
+which hold the trees' and the `SplitEq`'s blocks (`Owns` of `liveBlocks`) with each tree's runs within
+their capacity (`RunsFit`), the walk (`okEqA`) reaches `c0` with part c's facts (`xcAt_c0`), or tree
+0's `leave_groups` call returning to `lgA 6359` (its check `callE lgCallee`), left to `hlg`. -/
+theorem eqA_c0 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+    (hS : 3200 ≤ S) {X : RtState → (Nat → BitVec 64) → MachineData → Prop}
+    (hX : ∀ σr g d, X σr g d →
+      Owns (Blk σ0 m0 T pool wp cell sc a) T sc (liveBlocks g) σr d.dmem ∧ RunsFit g)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) eqA
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X g d) g st)
+    {R : MachineState → Prop}
+    (hlg : ∀ lv, run code jumpTargets stopsA2 eqA.i eqA.S = some lv → ∀ lf ∈ lv, ∀ l,
+      lf.stop = .call l (lgA 6359).i → callE lgCallee eqA (lgA 6359) lf.S = true →
+      ∀ st1, lf.Holds (eqA.envAt k g st.data) k st1 → Eventually (step1 Host.exe) R st1) :
+    Eventually (step1 Host.exe)
+      (fun s => (∃ g', XAt k rt S σ0 T pool wp cell dtpoff sc a m0 c0 g' s) ∨ R s) st :=
+  rl_walkR hp hpre hS eqA_plain (by simp [c0_plain]) hA wEqA (wEqA ▸ okEqA)
+    (fun _ h => absurd h List.not_mem_nil)
+    (X' := fun _ => xcAt T sc (Blk σ0 m0 T pool wp cell sc a) c0.i)
+    (fun _ _ _ _ _ _ σr _ _ hg _ hcl hx => by
+      obtain ⟨ho, hrf⟩ := hX σr g st.data hx
+      exact xcAt_c0 (by rw [liveBlocks_carry hg]; exact ho.keep hcl fun _ h => h) (RunsFit.carryR hrf hg))
+    (fun h => absurd rfl h)
+    (fun B hB s g' h => .done _ (.inl ⟨g', by obtain rfl := List.mem_singleton.mp hB; exact h⟩))
+    (fun lf hlf l C hC hs he st1 hh => by
+      obtain rfl := List.mem_singleton.mp hC
+      exact (hlg _ wEqA lf hlf l hs he st1 hh).mono fun _ h => .inr h)
+    (fun _ _ _ hn => absurd hn List.not_mem_nil)
 
 /-- **From `h721`: the old blocks' `free`s or the next tree, or part d**. -/
 theorem h721_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)

@@ -62,8 +62,8 @@ parameters `Xd` (`hXT` to `hXit`) with the lines `L` that `PQ`'s pool holds and 
 dispatch may write (`Disp.W`), entered from the local area's base, the leaf's writes the stack's
 (`lim`): `out` on the stack (`hout`); `out`, `IN_TASK` and, with two threads, the `Pool` in the leaf's
 call ranges (`hclimW`); the workers' array as at the entry (`hak`); `B`'s born regions apart from the
-started workers' parker words (`hpk`); the blocks `PQ` reads apart from `IN_TASK` and the pool's
-memory (`hDq`). The precondition (`hPc`); the contract's `Frame` and the rest that `hlv` names;
+started workers' parker words (`hpk`). The blocks `PQ` reads miss `IN_TASK` and the pool's memory
+(`qrd_apart`). The precondition (`hPc`); the contract's `Frame` and the rest that `hlv` names;
 after the call (`hQc`) the blocks `PQ` reads no old line, `A`'s regions from 25 on apart from the old
 lines, `B`'s new regions, aliases and bounds and `X'`. -/
 theorem q_eqTableS (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
@@ -96,8 +96,6 @@ theorem q_eqTableS (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
         ¬RtFoot σr Sr st1.data (b + BitVec.ofNat 64 i) ∧ ¬scratchRet m0 S (b + BitVec.ofNat 64 i))
     (hpk : ∀ r ∈ A.born, ∀ b n, (A.envAt k g st.data).regions[r]? = some (b, n) → ∀ i < n,
       ¬ParkerW T m0.dmem (b + BitVec.ofNat 64 i))
-    (hDq : ∀ b, QBlk σ0 m0 T sc a g st1.data b → ∀ x, InRange (g taskG) 1 x ∨ PoolMem pool wp T m0.dmem x →
-      ¬InRange b.1 b.2 x)
     (hXl : ∀ σr, X σr g st.data → X σr g st1.data) {pt : List E}
     (hPc : ∀ σr L, RtAtM rt σ0 m0 T sc.lines (freedB a) σr st1.data →
       PoolReady σr T pool wp cell { sc with lines := L } st1.data.dmem → LinesIn σ0 m0 T sc (freedB a) L →
@@ -283,18 +281,72 @@ theorem q_eqTableS (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
         exact hoffT.2.2.2.2.1 (.inr (.inr (.inr (.inr ⟨i, hi, hc⟩))))
       · exact (poolMem_off hpre (.inl h')).2.2 i hi hc
       · exact (poolMem_off hpre (ParkerW.poolMem hPA h')).2.2 i hi hc
-  have hWF : ∀ x, W x → ∀ b ∈ σr.live, QBlk σ0 m0 T sc a g st1.data b → ¬InRange b.1 b.2 x :=
+  have hWF : ∀ x, W x → ∀ b ∈ σr.live, QRd m0 a g st1.data b → ¬InRange b.1 b.2 x :=
     fun x hx b hb hF hin => by
+      have hDq := qrd_apart hpre hσ hq1.task hF (x := x)
       rcases hx with h' | h' | ⟨-, h' | h'⟩
       · obtain ⟨j, hj, e⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hin
         exact hlo b hb j hj (by rw [← e]; exact hout x h')
-      · exact hDq b hF x (.inl h') hin
-      · exact hDq b hF x (.inr (.inl h')) hin
-      · exact hDq b hF x (.inr (ParkerW.poolMem hPA h')) hin
+      · exact hDq (.inl h') hin
+      · exact hDq (.inr (.inl h')) hin
+      · exact hDq (.inr (ParkerW.poolMem hPA h')) hin
   refine ⟨hce, hfr, hal, hbd, hdf2, ?_⟩
   exact PQP.dispatch hpre hSr hq1 hr hk0 (Base.next (fun j hj => gC_base hkeys hres hj) hb hdf2) (hg st2) hσ
     hpr.2.2.2 hLi hne ⟨σ', L', hs, hsv, hso, hPl, hX' σ' hent.1⟩ hWa hWc hWF
     fun i hi q hc => foot_not_pool hpre hSr hl hr hrt hpr (.inr (.inr (.inr (.inr ⟨i, hi, hc⟩))))
+
+/-- **`q_eqTableS`'s `hout` and `hclimW` at a call site** from the leaf's call ranges `clim`: `out`
+(RDI) the local area's slot at offset `o` inside a range of `clim` on region 8, `IN_TASK`'s byte
+(region 24, `hAt`) a range of `clim`, and with two threads a region of `A` the `Pool` whole in
+`clim`. -/
+theorem eqTable_ranges (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+    {A : Cut2} (hAs : Std A) {g : Nat → BitVec 64} {d : MachineData} (hb : Base m0 g d)
+    (hAt : (A.regions g)[24]? = some (g taskG, 1)) {clim : List (Nat × Nat × Nat)} {o : Nat}
+    {rdi : BitVec 64} (hrdi : rdi = g 24 + BitVec.ofNat 64 o)
+    (hoc : ∃ q ∈ clim, q.1 = 8 ∧ q.2.1 ≤ o ∧ o + 24 ≤ q.2.2 ∧ q.2.2 ≤ 3072) (htk : (24, 0, 1) ∈ clim)
+    (hpl : 2 ≤ T → ∃ r, (A.regions g)[r]? = some (pool, poolBytes) ∧ (r, 0, poolBytes) ∈ clim) :
+    (∀ x, InRange rdi 24 x → scratchRet m0 S x) ∧
+      ∀ x, InRange rdi 24 x ∨ InRange (g taskG) 1 x ∨ (2 ≤ T ∧ InRange pool poolBytes x) →
+        InLim (A.envAt k g d) clim x := by
+  have hs := pre_stack hpre
+  have := hs.1
+  have := hs.2.1
+  obtain ⟨-, hl1, hl2⟩ := hb.loc
+  obtain ⟨qo, hqo, h8, hlo, hhi, hq3⟩ := hoc
+  have e8 : (A.envAt k g d).regions[8]? = some (g 24, 3072) := (hAs.region g (by omega)).trans rfl
+  have hle : ∀ j, rdi + BitVec.ofNat 64 j = g 24 + BitVec.ofNat 64 (o + j) := fun j => by
+    rw [hrdi, addr_add]
+  refine ⟨fun x hx => ?_, fun x hx => ?_⟩
+  · obtain ⟨j, hj, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hx
+    rw [hle]
+    exact R.loc_scratch hpre hS hb (by omega)
+  rcases hx with hx | hx | ⟨hT, hx⟩
+  · obtain ⟨j, hj, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hx
+    rw [hle]
+    refine ⟨qo, hqo, g 24, 3072, h8 ▸ e8, ?_, ?_⟩ <;> rw [toNat_add_ofNat _ _ (by omega)] <;> omega
+  · obtain ⟨j, hj, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hx
+    obtain rfl : j = 0 := by omega
+    refine ⟨(24, 0, 1), htk, g taskG, 1, hAt, ?_, ?_⟩ <;> simp
+  · obtain ⟨r, hr, hrc⟩ := hpl hT
+    have hnw : pool.toNat + poolBytes ≤ 2 ^ 64 := hpre.2.2.2.1.2.1.2.2.2.1
+    obtain ⟨j, hj, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hx
+    refine ⟨(r, 0, poolBytes), hrc, pool, poolBytes, hr, ?_, ?_⟩ <;> dsimp only <;>
+      rw [toNat_add_ofNat _ _ (by omega)] <;> omega
+
+/-- **`q_eqTableS`'s `hak` at a call site**: the workers' array as at the entry at the cut stays so
+through the leaf, whose writes are the stack's (`lim`), none of `PoolReady`'s bytes. -/
+theorem arrKept_call (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+    {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A B : Cut2} (hAs : Std A)
+    {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) H A (fun g d => Base m0 g d ∧ Q g d) g st)
+    {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st1.data)
+    {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)} {p : Nat}
+    {lim clim : List (Nat × Nat × Nat)} (hok : callOk2 σ res resM A B p Sy lim clim [] = true)
+    (hlimS : ∀ q ∈ lim, StackLim q = true) (h : BL.ArrKept m0 wp T st.data.dmem) :
+    BL.ArrKept m0 wp T st1.data.dmem :=
+  BL.ArrKept.keep (pool := pool) (cell := cell) (sc := sc) h
+    (hm.sameOutside_within hA.wf (E.writes_of_call hok)) fun _ hq hf =>
+      PoolFoot.not_stack hpre (E.stackLim_scratch hpre hS hAs hA.fixed hA.p.1 hlimS hq) hf
 
 end
 

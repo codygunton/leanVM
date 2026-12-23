@@ -153,6 +153,12 @@ public section
 theorem qkS2_0 : edgeQK (snapσ et1 wkS2.S0) et1 snS2_0 26 [(8, 128, 296)] = true := by decide +kernel
 theorem qkS2_1 : edgeQK (snapσ et1 wkS2.S1) et1 snS2_1 26 [(8, 128, 680)] = true := by decide +kernel
 
+/-- The exit edge's side conditions (`edgeQ`, `Q/Exit`'s `q_exit`). -/
+theorem okS8_q : edgeQ (srcσ wkS8.S0 gsS8) (fin 5157) rl 26 [] = true := by decide +kernel
+
+/-- The exit edge's ghosts are none of `qK`'s. -/
+theorem okS8_k : (srcσ wkS8.S0 gsS8).all (fun q => !qK q.1) = true := by decide +kernel
+
 end
 
 end ProverAsm.Bus.X64.Products.Q
