@@ -386,7 +386,7 @@ theorem ln_rv (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
   have hpr1 := PR.frame hpre hpr hb1 (fun _ _ => rfl) hso1 hk1 (fun y h => (hR y h).imp_right (sponge_arg hpre))
     (psHdr_not hpre hR) hpr.rest fun σ' hp => PsAt.frame hpre hp hso1 hk1 hR (ln_stored hA0 hA hc hm hst)
   have hpa1 := hpr1.proofApart
-  obtain ⟨σ, hrt, hlive, hpool, hcl, ⟨pv, hP, hprov, hrc⟩, hly⟩ := hpr1.rt
+  obtain ⟨σ, hrt, hlive, hpool, hcl, ⟨pv, hP, hprov, hrc⟩, hly, -⟩ := hpr1.rt
   have hpf := hP.2.1
   have hla : LiveApart σ st1.data.dmem := hrt.2.1.1
   have hdj := hP.2.2.2.2.2.2
@@ -626,8 +626,10 @@ theorem ln_rv (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
   /- the live blocks the call keeps -/
   have hkeep : ∀ b ∈ σ.live, b ∉ pv.block 1 → b ∈ σ'.live := fun b hb hn => (hswap b).mpr (.inl ⟨hb, hn⟩)
   refine ⟨hce, fresh2_none (by rw [hRl]), fun q hq => ?_, (fun q hq => by rw [hRb] at hq; cases hq), hdf2,
-    ⟨⟨Base.next (fun _ _ => rfl) hb1 hdf2, hpr.D, hpr.D64, hpr.task, hpr.rest, hpa2, σ', hrt2,
-      fun b hb h1 h2 => hkeep b (hlive b hb h1 h2) fun hin => ?_, ?_, fun t => ?_, hpsAt2, fun t => ?_⟩,
+    ⟨⟨Base.next (fun _ _ => rfl) hb1 hdf2, hpr.D, hpr.D64, hpr.task, hpr.vals, hpr.rest, hpa2,
+      hpr1.callApart.frame (fun _ _ => rfl) hso2 hlay hcell, σ', hrt2,
+      fun b hb h1 h2 => hkeep b (hlive b hb h1 h2) fun hin => ?_, ?_, fun t => ?_, hpsAt2, fun t => ?_,
+      trivial⟩,
       hla0, pv'.cap.toNat, hraw.1, by omega⟩⟩
   · -- the alias: `ps` the region's base
     rw [hRa] at hq
@@ -677,6 +679,44 @@ theorem ln_rv (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
       have hap := pairwise_mem hla.2.1 hb (hpf.2.1 c0 hc0).1 fun e => hn (e ▸ hc0)
       exact not_both (hla.2.2 b hb).2.1 (hpf.2.1 c0 hc0).2.2
         (hap.elim id ProverAsm.Transcript.X64Tier.Apart.symm) hxb hxc
+
+/-- **`ln0 → rv0`**: with `c` scalars waiting (`ln0`'s walk `wkLn0 c`), the root of tree 0 stored,
+`do_reserve_and_handle` stops or returns at `rv0` with room for its push. -/
+theorem ln0_rv0 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+    {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hres : TranscriptTier.ReserveSpec rt Sr)
+    {kr : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8} {h : Sponge}
+    {g : Nat → BitVec 64} {st st1 : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) ln0
+      (fun g d => Base m0 g d ∧ PL rt S σ0 m0 T pool wp cell dtpoff sc a (root a 0) (.send (root a 0) kr) sp bytes h g d)
+      g st)
+    {c : Nat} (hc : (g 144).toNat = c) (hm : Match (ln0.envAt k g st.data) (wkLn0 c).1 st1.data)
+    (hpc : Stop.Ok (ln0.envAt k g st.data) k st1 (.call TranscriptTier.reserveSym rv0.i)) :
+    Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) rv0
+      (fun g d => Base m0 g d ∧ PV rt S σ0 m0 T pool wp cell dtpoff sc a (root a 0) kr sp bytes g d)
+      (gC [] [] [] (ln0.envAt k g st.data) st2.data) st2 ∨ AtStop st2) st1 :=
+  have hok := okLn0 c (by have := hA.p.2.2.2.2.1; have := hA.p.2.2.2.2.2; omega)
+  ln_rv (t := 0) hpre hS hSr hres ln_std cut2_std rfl rfl rfl ln_task rfl rfl rfl cut3_task (by decide) rfl
+    (List.drop_eq_nil_of_le (by simp [cut2, alignB, constAl, consts_length])) hA hc hm hpc hok.1.1 hok.1.2.2.1
+    hok.1.2.2.2.2.1 hok.2
+
+/-- **`ln2 → rv2`**: with `c` scalars waiting (`ln2`'s walk `wkLn2 c`), the root of tree 2 stored,
+`do_reserve_and_handle` stops or returns at `rv2` with room for its push. -/
+theorem ln2_rv2 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+    {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hres : TranscriptTier.ReserveSpec rt Sr)
+    {kr : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8} {h : Sponge}
+    {g : Nat → BitVec 64} {st st1 : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) ln2
+      (fun g d => Base m0 g d ∧ PL rt S σ0 m0 T pool wp cell dtpoff sc a (root a 2) (.send (root a 2) kr) sp bytes h g d)
+      g st)
+    {c : Nat} (hc : (g 144).toNat = c) (hm : Match (ln2.envAt k g st.data) (wkLn2 c).1 st1.data)
+    (hpc : Stop.Ok (ln2.envAt k g st.data) k st1 (.call TranscriptTier.reserveSym rv2.i)) :
+    Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) rv2
+      (fun g d => Base m0 g d ∧ PV rt S σ0 m0 T pool wp cell dtpoff sc a (root a 2) kr sp bytes g d)
+      (gC [] [] [] (ln2.envAt k g st.data) st2.data) st2 ∨ AtStop st2) st1 :=
+  have hok := okLn2 c (by have := hA.p.2.2.2.2.1; have := hA.p.2.2.2.2.2; omega)
+  ln_rv (t := 2) hpre hS hSr hres ln_std cut2_std rfl rfl rfl ln_task rfl rfl rfl cut3_task (by decide) rfl
+    (List.drop_eq_nil_of_le (by simp [cut2, alignB, constAl, consts_length])) hA hc hm hpc hok.1.1 hok.1.2.2.1
+    hok.1.2.2.2.2.1 hok.2
 
 end
 

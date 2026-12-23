@@ -171,6 +171,21 @@ theorem okLn03 : LnOk ln0 rv0 push0 wkLn03.S0 wkLn03.S1 135 3 146 := by unfold L
 theorem callLn0 : LnCall wkLn00.S0 ∧ LnCall wkLn01.S0 ∧ LnCall wkLn02.S0 ∧ LnCall wkLn03.S0 := by
   unfold LnCall; decide +kernel
 
+/-- `ln0`'s walk with `c` scalars waiting: its leaves to the call of `do_reserve_and_handle` and to
+the push. -/
+def wkLn0 : Nat → SState × SState
+  | 0 => (wkLn00.S0, wkLn00.S1)
+  | 1 => (wkLn01.S0, wkLn01.S1)
+  | 2 => (wkLn02.S0, wkLn02.S1)
+  | _ => (wkLn03.S0, wkLn03.S1)
+
+/-- `ln0`'s walk with `c < 4` scalars waiting: `LnOk`, and the call's registers. -/
+theorem okLn0 : ∀ c < 4, LnOk ln0 rv0 push0 (wkLn0 c).1 (wkLn0 c).2 135 c 146 ∧ LnCall (wkLn0 c).1
+  | 0, _ => ⟨okLn00, callLn0.1⟩
+  | 1, _ => ⟨okLn01, callLn0.2.1⟩
+  | 2, _ => ⟨okLn02, callLn0.2.2.1⟩
+  | 3, _ => ⟨okLn03, callLn0.2.2.2⟩
+
 /-- After `do_reserve_and_handle`, the leaves to the pushes write only the stack. -/
 theorem stkRv : writesWithin wkRv0.S0 stk = true ∧ writesWithin wkRv0.S0 lnLim = true ∧
     writesWithin wkRv2.S0 stk = true ∧ writesWithin wkRv2.S0 lnLim = true := by
@@ -204,6 +219,20 @@ theorem okLn23 : LnOk ln2 rv2 push2 wkLn23.S0 wkLn23.S1 141 3 147 := by unfold L
 /-- The calls of `do_reserve_and_handle` from `ln2`. -/
 theorem callLn2 : LnCall wkLn20.S0 ∧ LnCall wkLn21.S0 ∧ LnCall wkLn22.S0 ∧ LnCall wkLn23.S0 := by
   unfold LnCall; decide +kernel
+
+/-- `ln2`'s walk with `c` scalars waiting. -/
+def wkLn2 : Nat → SState × SState
+  | 0 => (wkLn20.S0, wkLn20.S1)
+  | 1 => (wkLn21.S0, wkLn21.S1)
+  | 2 => (wkLn22.S0, wkLn22.S1)
+  | _ => (wkLn23.S0, wkLn23.S1)
+
+/-- `ln2`'s walk with `c < 4` scalars waiting: `LnOk`, and the call's registers. -/
+theorem okLn2 : ∀ c < 4, LnOk ln2 rv2 push2 (wkLn2 c).1 (wkLn2 c).2 141 c 147 ∧ LnCall (wkLn2 c).1
+  | 0, _ => ⟨okLn20, callLn2.1⟩
+  | 1, _ => ⟨okLn21, callLn2.2.1⟩
+  | 2, _ => ⟨okLn22, callLn2.2.2.1⟩
+  | 3, _ => ⟨okLn23, callLn2.2.2.2⟩
 
 theorem okRv2Push2 : edgeOk2 (pushσ 147) rv2 push2 26 wkRv2.S0 lims = true := by decide +kernel
 
