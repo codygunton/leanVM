@@ -110,20 +110,8 @@ theorem opOk_xorMul_of {K : MemWalkKit} {rt : Runtime} {S : Nat} (hB : BackOk K 
   opOk_xorMul_of_segs hB (readsOk hg hgo hbaby) (valueOk hg) (putOk hg hC hSp)
     (rowOk hmal hgoD) hS hbaby
 
-/-- **`Xor`'s and `Mul`'s handler meets `OpOk 0` and `OpOk 1`** with the back-solve's tests
-proved (`testsOk`): from `Mul`'s quotient (`QuotOk`) and its put (`QPutOk`), with the callees'
-specifications. -/
-theorem opOk_xorMul_of_pieces {K : MemWalkKit} {rt : Runtime} {S : Nat} (hQ : QuotOk K rt S)
-    (hQP : QPutOk K rt S) (hmal : MallocSpec rt S)
-    (hgoD : GrowOneSpecFor drowVecGrowOneSym 24 8 rt S) (hg : MemGrowSpec rt S)
-    (hC : MemConflictSpec rt S) (hSp : MemSpreadSpec rt S) (hgo : ReadsGrowOneSpec rt S)
-    (hS : ExecErrorNewSpec rt S) (hbaby : BabyBlocksPos) : OpOk K rt S 0 ∧ OpOk K rt S 1 :=
-  opOk_xorMul_of (backOk_of_pieces testsOk (solveOk_of_pieces hQ hQP)) hmal hgoD hg hC hSp hgo hS
-    hbaby
-
 end
 
-#guard_axioms opOk_xorMul_of_pieces
 #guard_axioms bodyOk_of_segs
 #guard_axioms opOk_xorMul_of_segs
 #guard_axioms opOk_xorMul_of

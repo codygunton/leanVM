@@ -10,7 +10,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.E2.WindowsExp.Hint
 public import ProverX64V3Clmul.Execute.WalkMem.E3.Set.OpOk
 public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Ok
 public import ProverX64V3Clmul.Execute.WalkMem.E3.Xor.Body.OpOk
-public import ProverX64V3Clmul.Execute.WalkMem.E3.Xor.Body.BackQPut
+public import ProverX64V3Clmul.Execute.WalkMem.E3.Xor.Body.Back
 public import ProverX64V3Clmul.Execute.WalkMem.E3.Jump.Assemble
 public import ProverX64V3Clmul.Execute.WalkMem.E5.OpOk
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Conflict
@@ -28,11 +28,11 @@ import ProverAsm.Heavy
   each with the stack its own frame leaves.
 - `OpenHandlers`: what is not proved yet. The handlers with no proof, each typed by its
   `HintOk`/`OpOk` instance: the hints `FrameAddress` to `WitnessHeap` (tags `0`–`7`),
-  `Inverse` (`14`), `Print` (`15`). The open pieces of the proved handlers: `XOR`'s and `MUL`'s
-  `QuotOk`, and `KECCAK`'s handler around its inlined `keccak_f` (`E5.AroundOk`).
+  `Inverse` (`14`), `Print` (`15`). The open piece of a proved handler: `KECCAK`'s handler around
+  its inlined `keccak_f` (`E5.AroundOk`).
 - `handlersOk`: every handler's obligation. The proved ones: `Log2Ceil` (`8`), `BitDecompose` (`9`),
   `BitDecomposeExp` (`10`), `DigitDecomposeExp` (`11`), `WindowsExp` (`12`), `FieldLimbs` (`13`);
-  `XOR` and `MUL` (`0`, `1`, `opOk_xorMul_of_pieces`, with `qPutOk`), `SET` (`2`), `DEREF` (`3`),
+  `XOR` and `MUL` (`0`, `1`, `opOk_xorMul_of`, with `backOk`), `SET` (`2`), `DEREF` (`3`),
   `JUMP` (`4`, `opOk_jump`, with `takenOk`), `KECCAK` (`5`, `E5.opOk_keccak`).
 - `walk_mem_spec'`: `walk::<Mem>` meets its contract from the callees' list and what is open.
 -/
@@ -55,7 +55,8 @@ variable [Host]
 below a call from the loop. A callee entered through its bridge has the stack its frame leaves:
 `Mem::conflict` (80), `GPow::extend` (`extendFrame`), `GPow::log_miss` (`logMissFrame`),
 `bounded_dlog` (`dlogFrame`), `heap_base::<Mem>` (`budget`); the bridged code placed somewhere.
-`GPow::extend` comes with its assertion's stop past `MAX_INDEX` (`ExtendStopSpec`).
+`GPow::extend` comes with its assertion's stop past `MAX_INDEX` (`ExtendStopSpec`). `F64::inv`
+(`XOR`'s and `MUL`'s back-solve) is called with its stack (`invStack`) within `S`.
 `HeapModelFacts` is the model's `heap_base` facts, `heap_base::<Mem>`'s open hypothesis. -/
 structure WalkMemCallees (rt : Runtime) (S : Nat) : Prop where
   execErrorNew : ExecErrorNewSpec rt S
@@ -75,6 +76,8 @@ structure WalkMemCallees (rt : Runtime) (S : Nat) : Prop where
   dlog : ∃ Sd, Sd + dlogFrame = S ∧ DlogSpec rt Sd
   heapBase : ∃ k Sh, Placed ExecuteMem2.code k ∧ budget Sh = S ∧ LogMissSpec rt Sh ∧
     HeapBase.HeapModelFacts
+  inv : Spec (Kraken.Labels.label! E3.Xor.invLabel) Field.Inv.InvPre Field.Inv.InvPost
+  invStack : Field.Inv.invStack ≤ S
 
 namespace WalkMemCallees
 
@@ -100,7 +103,7 @@ theorem memHeapBase : MemHeapBaseSpec rt S := by
 end WalkMemCallees
 
 /-- **What is not proved yet**: the handlers with no proof, each its `HintOk`/`OpOk` instance
-(`hintTag`, `opTag`), and the open pieces of `XOR`'s and `MUL`'s handler and of `KECCAK`'s. -/
+(`hintTag`, `opTag`), and the open piece of `KECCAK`'s handler. -/
 structure OpenHandlers (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop where
   frameAddress : HintOk K rt S 0
   allocFrames : HintOk K rt S 1
@@ -113,16 +116,16 @@ structure OpenHandlers (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop where
   inverse : HintOk K rt S 14
   print : HintOk K rt S 15
   keccak : E5.AroundOk K rt S
-  quot : E3.Xor.QuotOk K rt S
 
 /-- **Every handler's obligation**, from the callees' contracts and what is not proved yet. -/
 theorem handlersOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (C : WalkMemCallees rt S)
     (U : OpenHandlers K rt S) : ∀ h, HandlerOk K rt S h := by
   obtain ⟨Sd, hSd, hD⟩ := C.dlog
-  have hXM := E3.Xor.opOk_xorMul_of_pieces U.quot
-    (E3.Xor.qPutOk C.memGrow C.memConflict C.memSpread) C.malloc C.drowVecGrowOne C.memGrow
-    C.memConflict
-    C.memSpread C.readsGrowOne C.execErrorNew babyBlocksPos
+  have hXM := E3.Xor.opOk_xorMul_of
+    (E3.Xor.backOk C.execErrorNew C.memGrow C.memConflict C.memSpread babyBlocksPos C.inv
+      C.invStack)
+    C.malloc C.drowVecGrowOne C.memGrow C.memConflict C.memSpread C.readsGrowOne C.execErrorNew
+    babyBlocksPos
   have hL2 : HintOk K rt S 8 := E2.Log2Ceil.hintOk_log2Ceil C.memGrow C.memConflict
     C.memSpread C.execErrorNew C.memHeapBase
   have hBD : HintOk K rt S 9 := E2.BitDecompose.hintOk_bitDecompose C.memGrow C.memConflict
