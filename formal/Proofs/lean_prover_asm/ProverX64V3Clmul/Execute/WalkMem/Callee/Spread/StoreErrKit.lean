@@ -31,7 +31,8 @@ theorem SInv.callPost (h : SInv c s tmp m) (hP : c.Pre) (hr : rspOf m = c.F) {x'
     (hp : MemCallPost c.rt c.S s.σ c.ma s.hm s.x s.tb x' Wc eb ret m m')
     (heb : ∀ hm', ret hm' m' → (eb = [] ∨ ∃ b, eb = [b]) ∧ (∀ b ∈ eb, 0 < b.2) ∧
       ∀ b ∈ eb, b ∉ hm'.blocks x')
-    (htb : ∀ σ' tb', DlogTableAt σ' m'.dmem tb' → TableStep s.tb tb' → tb' = s.tb) :
+    (htb : ∀ hm' σ' tb', ret hm' m' → DlogTableAt σ' m'.dmem tb' → TableStep s.tb tb' →
+      tb' = s.tb) :
     ∃ σ' hm', SInv c ⟨σ', hm', x', s.tb⟩ (tmp ++ eb) m' ∧ ret hm' m' ∧ Saved m m' ∧
       (∀ o, 8 ≤ o → o < frameBytes → ¬ Wc (c.F + BitVec.ofNat 64 o) →
         m'.dmem.get? (c.F + BitVec.ofNat 64 o) = m.dmem.get? (c.F + BitVec.ofNat 64 o)) ∧
@@ -49,7 +50,7 @@ theorem SInv.callPost (h : SInv c s tmp m) (hP : c.Pre) (hr : rspOf m = c.F) {x'
     unfold Apart at h1; omega
   obtain ⟨σ', hm', tb', hs, hsv, hdf, hkept, hheld, hmask, hret, hhand, hthand, hrp⟩ :=
     BStep.of_memPost (O := tmp) (fun b hb ↦ ⟨(h.tmpLive b hb).1, hnotM b hb⟩) hp
-  have htb' : tb' = s.tb := htb σ' tb' hheld.table hs.table
+  have htb' : tb' = s.tb := htb hm' σ' tb' hret hheld.table hs.table
   subst htb'
   obtain ⟨heb1, hebpos, hebM⟩ := heb hm' hret
   have hfr : Frame c.rt s.σ σ' (scratch m c.S)
