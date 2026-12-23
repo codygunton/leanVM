@@ -14,8 +14,9 @@ The words part e's cuts hold for its three dispatch sites, from the local area's
   1680, the slots' view at 672, the closures at 2448, the environment at 2128 (`wEnv`), its view
   `jobY` (`SlotJobSpec`'s `SlotView`: slots of 384 bytes, an `Option<[[F192; 4]; 3]>` each).
 
-`envW_ptrs`: the environment's seven pointers (`VFoldEnvAt`'s); `jobY_words`: the view's words
-(`SlotView.Inv`'s first part).
+`envW_ptrs`: the environment's seven pointers (`VFoldEnvAt`'s); `jobY_words`: the view's words;
+`jobY_inv`: `SlotView.Inv` from them and the slots' block's facts, the premise of the job's
+`SlotJobSpec` (`VFoldJobSpec`) at 8040 and 8129.
 -/
 
 namespace ProverAsm.Bus.X64.Products.RL.E
@@ -57,6 +58,42 @@ theorem wJob_wQ : ∀ w ∈ wJob, w ∈ wQ := by decide
 
 theorem off_off (a : BitVec 64) (i j : Nat) : off (off a i) j = off a (i + j) := by
   rw [off, off, off, BitVec.add_assoc, ← BitVec.ofNat_add]
+
+/-- A byte at `o` of the local area at `l`, its 3072 bytes not wrapping around. -/
+theorem off_toNat {l : BitVec 64} (hl : NoWrap l 3072) {o : Nat} (ho : o < 3072) :
+    (off l o).toNat = l.toNat + o := by
+  unfold NoWrap at hl
+  rw [off, BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : o < 2 ^ 64),
+    Nat.mod_eq_of_lt (by omega)]
+
+/-- **The job's view's invariant** (`SlotView.Inv`) from its words in the local area at `l`
+(`jobY_words`), the slots mapped, not wrapping around and apart from the local area and the
+`tls_index`, the `tls_index` in place. -/
+theorem jobY_inv [Kraken.Labels] {l slots : BitVec 64} {T : Nat} {d : DataMem} (hl : NoWrap l 3072)
+    (hw : ∀ w ∈ (jobY l slots T).words, WordAt d w.1 8 w.2)
+    (hap : ∀ p, InRange l 3072 p → ¬(jobY l slots T).Slots p)
+    (hmap : Mapped d slots (384 * T)) (hnw : slots.toNat + 384 * T < 2 ^ 64) (htls : TlsIndexAt d)
+    (htap : ∀ i < 16, ¬(jobY l slots T).Slots (addrOf tlsIndex + BitVec.ofNat 64 i)) :
+    (jobY l slots T).Inv d := by
+  have hin : ∀ o i, o + i < 3072 → InRange l 3072 (off l o + BitVec.ofNat 64 i) := fun o i h => by
+    rw [show off l o + BitVec.ofNat 64 i = off l (o + i) from off_off l o i,
+      ProverX64V3Clmul.Runtime.inRange_iff hl, off_toNat hl h]
+    omega
+  have hw' : ∀ o, o + 8 ≤ 3072 → (off l o).toNat + 8 ≤ 2 ^ 64 ∧
+      ∀ i < 8, ¬(jobY l slots T).Slots (off l o + BitVec.ofNat 64 i) := fun o ho => by
+    unfold NoWrap at hl
+    exact ⟨by rw [off_toNat hl (by omega)]; omega, fun i hi => hap _ (hin o i (by omega))⟩
+  refine ⟨fun w hw0 => ⟨hw w hw0, ?_⟩, hmap, hnw, (show 8 + 24 * 12 ≤ 384 by omega), htls, htap, ?_, ?_⟩
+  · simp only [SlotView.words, jobY, List.mem_cons, List.not_mem_nil, or_false] at hw0
+    rcases hw0 with rfl | rfl | rfl | rfl | rfl | rfl
+    · exact hw' 1680 (by omega)
+    · rw [off_off]; exact hw' 1688 (by omega)
+    · exact hw' 672 (by omega)
+    · rw [off_off]; exact hw' 680 (by omega)
+    · rw [off_off]; exact hw' 688 (by omega)
+    · exact hw' 2448 (by omega)
+  · unfold NoWrap at hl ⊢; show (off l 1680).toNat + 16 ≤ _; rw [off_toNat hl (by omega)]; omega
+  · unfold NoWrap at hl ⊢; show (off l 672).toNat + 24 ≤ _; rw [off_toNat hl (by omega)]; omega
 
 section
 variable [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
