@@ -3,11 +3,9 @@ module
 public import ProverAsm.Bus.X64.Sort.SmallP.Into
 
 /-!
-# `small_sort_general<(usize, Placement)>`: the insertions' lists and the scratch's memory
+# `small_sort_general<(usize, Placement)>`: the scratch's memory
 
-The insertion's steps on lists (`ins_step`, from `Model.Sort.holeAt`), the presort's groups as its first steps
-(`ins_grp`), and the elements a leaf stores (`put_elem`: by the leaf's writes, `cpB`) or keeps in the scratch
-(`sp_keep`: a byte the leaf's ranges miss).
+The scratch's elements a leaf keeps (`sp_keep`: a byte the leaf's ranges miss) or appends (`sp_eat_snoc`).
 -/
 
 namespace ProverAsm.Bus.X64.Sort.SmallP
@@ -20,32 +18,6 @@ open ProverAsm.Bus.X64.LayoutTables (rsp_sub)
 set_option Elab.async false
 
 @[expose] public section
-
-/-! ## Lists -/
-
-/-! ## Elements a leaf stores -/
-
-/-- The bytes a leaf's writes `src` give at byte `o` of region `r`. -/
-theorem put_bytes [Kraken.Labels] {E : Env} {Sy : SState} {d : MachineData} (hm : Match E Sy d) {r o m n : Nat}
-    {b : BitVec 64} (hr : E.regions[r]? = some (b, n)) {src : Nat → Sym} (hc : cpB Sy r o m src = true)
-    (hon : o + m ≤ n) :
-    ∀ i < m, d.dmem.get? (b + BitVec.ofNat 64 (o + i)) = some (byteOf ((src (i / 8)).eval E) (i % 8)) := by
-  intro i hi
-  have hf := List.all_eq_true.mp hc i (List.mem_range.mpr hi)
-  rw [beq_iff_eq] at hf
-  rw [hm.mem _ _ _ hr (o + i) (by omega)]
-  unfold memByte
-  rw [hf]
-
-/-- **An element a leaf stores**: its words `src`, each the load of a word of an element at byte `o'` of region
-`r'`. -/
-theorem put_elem [Kraken.Labels] {β : Type} {At : DataMem → BitVec 64 → β → Prop} {sz : Nat} (hmv : Moves At sz)
-    (hmap : ElemMapped At sz) {E : Env} {Sy : SState} {d : MachineData} (hm : Match E Sy d) {r o n : Nat}
-    {b : BitVec 64} (hr : E.regions[r]? = some (b, n)) {src : Nat → Sym} (hc : cpB Sy r o sz src = true)
-    (hon : o + sz ≤ n) {r' o' : Nat} (hsrc : ∀ w, 8 * w < sz → (src w).eval E = E.load r' (o' + 8 * w) 8) {x : β}
-    (hx : At E.mem0 (E.base r' + BitVec.ofNat 64 o') x) : At d.dmem (b + BitVec.ofNat 64 o) x :=
-  copy_bytes hmv hmap (fun i hi => by
-    rw [addr_add, put_bytes hm hr hc hon i hi, hsrc _ (by omega)]) hx
 
 /-! ## The scratch kept -/
 

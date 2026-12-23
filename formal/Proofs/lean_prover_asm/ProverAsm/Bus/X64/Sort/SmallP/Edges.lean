@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.Sort.SmallP.Cuts
+public import ProverAsm.Bus.X64.Sort.SmallP.Mem
 
 /-!
 # `small_sort_general<(usize, Placement)>`'s edges
@@ -179,10 +180,6 @@ def mgStep2 (S : SState) : Bool :=
   rg S .r9 == .bin .add .W64 (.lit (2 ^ 64 - 24)) (.var 35) && rg S .rax == .bin .sub .W64 (.var 36) (.lit 1)
 
 /-! ## The elements the leaves store -/
-
-/-- An element's first `m` bytes stored at byte `o` of region `r`, word `w` the value `src w`. -/
-def cpB (S : SState) (r o m : Nat) (src : Nat → Sym) : Bool :=
-  (List.range m).all fun i => findWrite r (o + i) S.mem == some (src (i / 8), i % 8)
 
 /-- An element's three words. -/
 abbrev cpW (S : SState) (r o : Nat) (src : Nat → Sym) : Bool := cpB S r o 24 src

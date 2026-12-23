@@ -203,18 +203,6 @@ theorem left_to_ra (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {A : Cut2} {P :
       ⟨L, hLp, hLs, hLsc, f27, f28⟩⟩⟩
 
 omit [Host] in
-/-- Elements at `a` and after them. -/
-theorem eat_append {d : MachineData} {a : BitVec 64} {L R : List T} (h1 : EAt d a L) (h2 : EAt d (el a L.length) R) :
-    EAt d a (L ++ R) := fun j hj => by
-  rcases Nat.lt_or_ge j L.length with h | h
-  · rw [List.getElem_append_left h]; exact h1 j h
-  · rw [List.getElem_append_right h]
-    have hjR : j - L.length < R.length := by simp only [List.length_append] at hj; omega
-    have : TripleAt d.dmem (el (el a L.length) (j - L.length)) R[j - L.length] := h2 (j - L.length) hjR
-    rw [el_el, Nat.add_sub_cancel' h] at this
-    exact this
-
-omit [Host] in
 /-- The element before `j`, from the one past it. -/
 theorem pred_of {x b : BitVec 64} {j : Nat} (hj : 1 ≤ j) (h : x + BitVec.ofNat 64 24 = el b j) : x = el b (j - 1) := by
   have e : el b j = el b (j - 1) + BitVec.ofNat 64 24 := by rw [el_succ, Nat.sub_add_cancel hj]
