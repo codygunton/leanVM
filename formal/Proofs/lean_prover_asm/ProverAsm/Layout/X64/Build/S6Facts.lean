@@ -184,6 +184,54 @@ section
 variable [Host] {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {pool wp cell tb : BitVec 64}
   {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
 
+omit [Host] in
+/-- **A call into the runtime after a region's block was given back** is a `CallEff`: as `CallEff.of_rtpost_in`,
+the footprint the runtime's memory, the scratch stack and the bytes that were not data memory, but the callee's
+ranges `clim` (the freed region, which the runtime may now own and write); the caller's regions apart from the
+footprint off `clim`. -/
+theorem callEff_lim [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {G : BitVec 64 → Prop}
+    {d1 d2 m0 : MachineData} {E : Env} {Out : BitVec 64 → Prop} {B : Cut2}
+    {g' : Nat → BitVec 64} {p : Nat} {clim : List (Nat × Nat × Nat)}
+    (hpost : RtPost rt S σ σ' G d1 d2) (hk0 : Kept m0.dmem d1.dmem)
+    (hown : ∀ a, σ.own a → Out a ∨ Unm m0 a) (hscr : ∀ a, scratch d1 S a → Out a ∨ Unm m0 a)
+    (hG : ∀ a, G a → InLim E clim a)
+    (hmapped : ∀ (r : Nat) (b : BitVec 64) (n : Nat), E.regions[r]? = some (b, n) →
+      ∀ i < n, (d1.dmem.get? (b + BitVec.ofNat 64 i)).isSome)
+    (happ : ∀ (r : Nat) (b : BitVec 64) (n : Nat), E.regions[r]? = some (b, n) →
+      ∀ i < n, ¬ InLim E clim (b + BitVec.ofNat 64 i) →
+        ¬(σ.own (b + BitVec.ofNat 64 i) ∨ scratch d1 S (b + BitVec.ofNat 64 i))) :
+    CallEff E Out m0 B g' p clim
+      (fun a => (σ.own a ∨ scratch d1 S a ∨ (d1.dmem.get? a).isNone) ∧ ¬ InLim E clim a) d1 d2 where
+  frame := hpost.2.2.2.1.mono fun a h => by
+    by_cases hl : InLim E clim a
+    · exact .inl hl
+    rcases h with h | h | h | h
+    · exact .inr (.inl ⟨.inl h, hl⟩)
+    · exact .inr (.inl ⟨.inr (.inl h), hl⟩)
+    · exact .inl (hG a h)
+    · exact .inr (.inl ⟨.inr (.inr h), hl⟩)
+  rc a h := by
+    rcases h.1 with h | h | h
+    · exact hown a h
+    · exact hscr a h
+    · refine .inr ?_
+      unfold Unm
+      cases h0 : m0.dmem.get? a with
+      | none => rfl
+      | some _ =>
+        have := hk0 a (by rw [h0]; rfl)
+        rw [Option.isNone_iff_eq_none.mp h] at this
+        cases this
+  apart r b n hr i hi h := by
+    rcases h.1 with h' | h' | h'
+    · exact happ r b n hr i hi h.2 (.inl h')
+    · exact happ r b n hr i hi h.2 (.inr h')
+    · have := hmapped r b n hr i hi
+      rw [Option.isNone_iff_eq_none.mp h'] at this
+      cases this
+  kept := hpost.1.2
+  saved := hpost.1.1
+
 /-- **The pages' buffer holds its bytes of the start** at a cut of S3's regions with S4's outer memory (`OutF`):
 it is none of the cut's regions, of the outer memory or of memory unmapped at the start. -/
 theorem pagesKept_at {k : Nat} (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
