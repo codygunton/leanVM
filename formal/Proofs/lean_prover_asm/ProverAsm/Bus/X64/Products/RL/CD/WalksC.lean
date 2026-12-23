@@ -48,7 +48,7 @@ end
 
 public section
 
-theorem okc0 : walkCD c0 tsc0 csc0 (run code jumpTargets stopsCD c0.i c0.S) = true := by
+theorem okc0 : walkCD c0 tsc0 csc0 [] (run code jumpTargets stopsCD c0.i c0.S) = true := by
   heavy_decide
 
 end
@@ -67,7 +67,7 @@ end
 
 public section
 
-theorem okh721 : walkCD h721 tsh721 csh721 (run code jumpTargets stopsCD h721.i h721.S) = true := by
+theorem okh721 : walkCD h721 tsh721 csh721 [] (run code jumpTargets stopsCD h721.i h721.S) = true := by
   heavy_decide
 
 end
@@ -86,7 +86,7 @@ end
 
 public section
 
-theorem okcf0 : walkCD cf0 tscf0 cscf0 (run code jumpTargets stopsCD cf0.i cf0.S) = true := by
+theorem okcf0 : walkCD cf0 tscf0 cscf0 [] (run code jumpTargets stopsCD cf0.i cf0.S) = true := by
   heavy_decide
 
 end
@@ -105,7 +105,7 @@ end
 
 public section
 
-theorem okfr0 : walkCD fr0 tsfr0 csfr0 (run code jumpTargets stopsCD fr0.i fr0.S) = true := by
+theorem okfr0 : walkCD fr0 tsfr0 csfr0 [] (run code jumpTargets stopsCD fr0.i fr0.S) = true := by
   heavy_decide
 
 end
@@ -124,7 +124,7 @@ end
 
 public section
 
-theorem okpm0 : walkCD pm0 tspm0 cspm0 (run code jumpTargets stopsCD pm0.i pm0.S) = true := by
+theorem okpm0 : walkCD pm0 tspm0 cspm0 [] (run code jumpTargets stopsCD pm0.i pm0.S) = true := by
   heavy_decide
 
 end
@@ -143,7 +143,7 @@ end
 
 public section
 
-theorem okcf1 : walkCD cf1 tscf1 cscf1 (run code jumpTargets stopsCD cf1.i cf1.S) = true := by
+theorem okcf1 : walkCD cf1 tscf1 cscf1 [] (run code jumpTargets stopsCD cf1.i cf1.S) = true := by
   heavy_decide
 
 end
@@ -162,7 +162,7 @@ end
 
 public section
 
-theorem okfr1 : walkCD fr1 tsfr1 csfr1 (run code jumpTargets stopsCD fr1.i fr1.S) = true := by
+theorem okfr1 : walkCD fr1 tsfr1 csfr1 [] (run code jumpTargets stopsCD fr1.i fr1.S) = true := by
   heavy_decide
 
 end
@@ -181,7 +181,7 @@ end
 
 public section
 
-theorem okpm1 : walkCD pm1 tspm1 cspm1 (run code jumpTargets stopsCD pm1.i pm1.S) = true := by
+theorem okpm1 : walkCD pm1 tspm1 cspm1 [] (run code jumpTargets stopsCD pm1.i pm1.S) = true := by
   heavy_decide
 
 end
@@ -200,7 +200,7 @@ end
 
 public section
 
-theorem okcf2 : walkCD cf2 tscf2 cscf2 (run code jumpTargets stopsCD cf2.i cf2.S) = true := by
+theorem okcf2 : walkCD cf2 tscf2 cscf2 [] (run code jumpTargets stopsCD cf2.i cf2.S) = true := by
   heavy_decide
 
 end
@@ -219,7 +219,7 @@ end
 
 public section
 
-theorem okfr2 : walkCD fr2 tsfr2 csfr2 (run code jumpTargets stopsCD fr2.i fr2.S) = true := by
+theorem okfr2 : walkCD fr2 tsfr2 csfr2 [] (run code jumpTargets stopsCD fr2.i fr2.S) = true := by
   heavy_decide
 
 end
@@ -238,7 +238,7 @@ end
 
 public section
 
-theorem okpm2 : walkCD pm2 tspm2 cspm2 (run code jumpTargets stopsCD pm2.i pm2.S) = true := by
+theorem okpm2 : walkCD pm2 tspm2 cspm2 [] (run code jumpTargets stopsCD pm2.i pm2.S) = true := by
   heavy_decide
 
 end

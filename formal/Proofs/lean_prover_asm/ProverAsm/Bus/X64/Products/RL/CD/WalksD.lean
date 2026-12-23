@@ -15,7 +15,8 @@ public meta import Bridge.ProverX64V3Clmul.Code.Bus.GkrProveProductsWith
 The walks from part d's cuts (`CD.Cuts`, `stopsCD`), the chunks' `Vec` and the three `coarsen`s,
 up to part e's entry `ve`, each checked by `walkCD` against its cuts `ts<c>` and its calls' cuts
 `cs<c>`: `__rust_alloc` and `__rust_realloc` (RAX) and `coarsen` (its result at 1344, the range
-`[1344, 1368)`); a leaf at a panic's call has RSP the local area's base.
+`[1344, 1368)`); a leaf at a panic's call has RSP the local area's base; the chunks' failed growth (8898)
+is left to the caller (`outs`).
 -/
 
 namespace ProverAsm.Bus.X64.Products.RL.CD
@@ -51,7 +52,7 @@ end
 
 public section
 
-theorem okd0 : walkCD d0 tsd0 csd0 (run code jumpTargets stopsCD d0.i d0.S) = true := by
+theorem okd0 : walkCD d0 tsd0 csd0 [] (run code jumpTargets stopsCD d0.i d0.S) = true := by
   heavy_decide
 
 end
@@ -70,7 +71,7 @@ end
 
 public section
 
-theorem okchA1 : walkCD (chA 1) tschA1 cschA1 (run code jumpTargets stopsCD (chA 1).i (chA 1).S) = true := by
+theorem okchA1 : walkCD (chA 1) tschA1 cschA1 [] (run code jumpTargets stopsCD (chA 1).i (chA 1).S) = true := by
   heavy_decide
 
 end
@@ -89,7 +90,7 @@ end
 
 public section
 
-theorem okchB1 : walkCD (chB 1) tschB1 cschB1 (run code jumpTargets stopsCD (chB 1).i (chB 1).S) = true := by
+theorem okchB1 : walkCD (chB 1) tschB1 cschB1 [] (run code jumpTargets stopsCD (chB 1).i (chB 1).S) = true := by
   heavy_decide
 
 end
@@ -108,7 +109,7 @@ end
 
 public section
 
-theorem okchL1 : walkCD (chL 1) tschL1 cschL1 (run code jumpTargets stopsCD (chL 1).i (chL 1).S) = true := by
+theorem okchL1 : walkCD (chL 1) tschL1 cschL1 [8898] (run code jumpTargets stopsCD (chL 1).i (chL 1).S) = true := by
   heavy_decide
 
 end
@@ -127,7 +128,7 @@ end
 
 public section
 
-theorem okchG1 : walkCD (chG 1) tschG1 cschG1 (run code jumpTargets stopsCD (chG 1).i (chG 1).S) = true := by
+theorem okchG1 : walkCD (chG 1) tschG1 cschG1 [] (run code jumpTargets stopsCD (chG 1).i (chG 1).S) = true := by
   heavy_decide
 
 end
@@ -146,7 +147,7 @@ end
 
 public section
 
-theorem okchN1 : walkCD (chN 1) tschN1 cschN1 (run code jumpTargets stopsCD (chN 1).i (chN 1).S) = true := by
+theorem okchN1 : walkCD (chN 1) tschN1 cschN1 [] (run code jumpTargets stopsCD (chN 1).i (chN 1).S) = true := by
   heavy_decide
 
 end
@@ -165,7 +166,7 @@ end
 
 public section
 
-theorem okchA2 : walkCD (chA 2) tschA2 cschA2 (run code jumpTargets stopsCD (chA 2).i (chA 2).S) = true := by
+theorem okchA2 : walkCD (chA 2) tschA2 cschA2 [] (run code jumpTargets stopsCD (chA 2).i (chA 2).S) = true := by
   heavy_decide
 
 end
@@ -184,7 +185,7 @@ end
 
 public section
 
-theorem okchB2 : walkCD (chB 2) tschB2 cschB2 (run code jumpTargets stopsCD (chB 2).i (chB 2).S) = true := by
+theorem okchB2 : walkCD (chB 2) tschB2 cschB2 [] (run code jumpTargets stopsCD (chB 2).i (chB 2).S) = true := by
   heavy_decide
 
 end
@@ -203,7 +204,7 @@ end
 
 public section
 
-theorem okchL2 : walkCD (chL 2) tschL2 cschL2 (run code jumpTargets stopsCD (chL 2).i (chL 2).S) = true := by
+theorem okchL2 : walkCD (chL 2) tschL2 cschL2 [8898] (run code jumpTargets stopsCD (chL 2).i (chL 2).S) = true := by
   heavy_decide
 
 end
@@ -222,7 +223,7 @@ end
 
 public section
 
-theorem okchG2 : walkCD (chG 2) tschG2 cschG2 (run code jumpTargets stopsCD (chG 2).i (chG 2).S) = true := by
+theorem okchG2 : walkCD (chG 2) tschG2 cschG2 [] (run code jumpTargets stopsCD (chG 2).i (chG 2).S) = true := by
   heavy_decide
 
 end
@@ -241,7 +242,7 @@ end
 
 public section
 
-theorem okchN2 : walkCD (chN 2) tschN2 cschN2 (run code jumpTargets stopsCD (chN 2).i (chN 2).S) = true := by
+theorem okchN2 : walkCD (chN 2) tschN2 cschN2 [] (run code jumpTargets stopsCD (chN 2).i (chN 2).S) = true := by
   heavy_decide
 
 end
@@ -260,7 +261,7 @@ end
 
 public section
 
-theorem okchA3 : walkCD (chA 3) tschA3 cschA3 (run code jumpTargets stopsCD (chA 3).i (chA 3).S) = true := by
+theorem okchA3 : walkCD (chA 3) tschA3 cschA3 [] (run code jumpTargets stopsCD (chA 3).i (chA 3).S) = true := by
   heavy_decide
 
 end
@@ -279,7 +280,7 @@ end
 
 public section
 
-theorem okchB3 : walkCD (chB 3) tschB3 cschB3 (run code jumpTargets stopsCD (chB 3).i (chB 3).S) = true := by
+theorem okchB3 : walkCD (chB 3) tschB3 cschB3 [] (run code jumpTargets stopsCD (chB 3).i (chB 3).S) = true := by
   heavy_decide
 
 end
@@ -298,7 +299,7 @@ end
 
 public section
 
-theorem okchL3 : walkCD (chL 3) tschL3 cschL3 (run code jumpTargets stopsCD (chL 3).i (chL 3).S) = true := by
+theorem okchL3 : walkCD (chL 3) tschL3 cschL3 [8898] (run code jumpTargets stopsCD (chL 3).i (chL 3).S) = true := by
   heavy_decide
 
 end
@@ -317,7 +318,7 @@ end
 
 public section
 
-theorem okchG3 : walkCD (chG 3) tschG3 cschG3 (run code jumpTargets stopsCD (chG 3).i (chG 3).S) = true := by
+theorem okchG3 : walkCD (chG 3) tschG3 cschG3 [] (run code jumpTargets stopsCD (chG 3).i (chG 3).S) = true := by
   heavy_decide
 
 end
@@ -336,7 +337,7 @@ end
 
 public section
 
-theorem okchN3 : walkCD (chN 3) tschN3 cschN3 (run code jumpTargets stopsCD (chN 3).i (chN 3).S) = true := by
+theorem okchN3 : walkCD (chN 3) tschN3 cschN3 [] (run code jumpTargets stopsCD (chN 3).i (chN 3).S) = true := by
   heavy_decide
 
 end
@@ -355,7 +356,7 @@ end
 
 public section
 
-theorem okcc0 : walkCD cc0 tscc0 cscc0 (run code jumpTargets stopsCD cc0.i cc0.S) = true := by
+theorem okcc0 : walkCD cc0 tscc0 cscc0 [] (run code jumpTargets stopsCD cc0.i cc0.S) = true := by
   heavy_decide
 
 end
@@ -374,7 +375,7 @@ end
 
 public section
 
-theorem okco0 : walkCD co0 tsco0 csco0 (run code jumpTargets stopsCD co0.i co0.S) = true := by
+theorem okco0 : walkCD co0 tsco0 csco0 [] (run code jumpTargets stopsCD co0.i co0.S) = true := by
   heavy_decide
 
 end
@@ -393,7 +394,7 @@ end
 
 public section
 
-theorem okco1 : walkCD co1 tsco1 csco1 (run code jumpTargets stopsCD co1.i co1.S) = true := by
+theorem okco1 : walkCD co1 tsco1 csco1 [] (run code jumpTargets stopsCD co1.i co1.S) = true := by
   heavy_decide
 
 end
@@ -412,7 +413,7 @@ end
 
 public section
 
-theorem okco2 : walkCD co2 tsco2 csco2 (run code jumpTargets stopsCD co2.i co2.S) = true := by
+theorem okco2 : walkCD co2 tsco2 csco2 [] (run code jumpTargets stopsCD co2.i co2.S) = true := by
   heavy_decide
 
 end

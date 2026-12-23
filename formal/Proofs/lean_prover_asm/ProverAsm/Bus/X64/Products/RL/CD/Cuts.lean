@@ -248,10 +248,12 @@ def lims : List (Nat × Nat × Nat) := [(8, 0, 3072), (9, 0, 8), (own 1, 0, 16)]
 def cdCuts : List Cut2 := [c0, h721, cf0, fr0, pm0, cf1, fr1, pm1, cf2, fr2, pm2, d0] ++
     ([1, 2, 3].flatMap fun k => [chA k, chB k, chL k, chG k, chN k]) ++ [cc0, co0, co1, co2]
 
-/-- Their stops: the cuts, part e's entry, the panics. -/
+/-- Their stops: the cuts, part e's entry, the panics' calls of `handle_error` (8896, 8906; `panicSites`),
+and the chunks' failed growth (`.LBB384_1080`, 8898), which writes the error through the pointer at
+640 before its call. -/
 def stopsCD : List Nat :=
   [6253, 6312, 6334, 6335, 7248, 7306, 7628, 6352, 7249, 7267, 7307, 7325, 7429, 7500, 7502, 7526, 7597, 7509, 7629, 7640, 7652, 7659,
-    8825, 8891, 8893, 8898, 9316, 9319]
+    8896, 8906, 8898]
 
 end RL.CD
 
