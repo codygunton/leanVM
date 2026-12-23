@@ -1,0 +1,192 @@
+module
+
+public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.DriftSort.Cuts
+public import Elf.X64.Sym.WalkCmd
+public import Elf.X64.Sym.Cfg.EdgeFast
+public import Elf.X64.Sym.Cfg.Call2
+public import Elf.X64.Sym.Cfg.Div
+public meta import Elf.X64.Sym.WalkCmd
+public meta import ProverAsm.Bus.X64.LayoutOf.StackOffsets.DriftSort.Cuts
+public meta import Bridge.ProverX64V3Clmul.Code.Verifier.StackOffsetsClosure0Closure05
+
+/-!
+# `drift::sort`'s walks: the merges, the push and the return
+
+From the merge loop's head (`mh`, `mh2`) to a merge (`m51`) or the push (`ps`); a merge's `quicksort`s
+of its unsorted runs (`qa`, `ql`, `qb`, `qr`) and the physical merge (`cp`): `memcpy` of the shorter
+run into the scratch (`mc`), the merge from the end (`md`, `md1`) or from the start (`mu`, `mu1`) and
+the last `memcpy` (`mf`); the push to the next run, the merge loop, the final `quicksort` or the
+return (`x`). Every edge check is its own theorem, by the kernel on the walk's states.
+-/
+
+namespace ProverAsm.Bus.X64.LayoutOf.StackOffsets.DriftSort
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure05
+
+set_option Elab.async false
+
+@[expose] public section
+
+sym_walk wMh := run code (jumpTable code) cuts mh.i mh.S
+
+sym_walk wMh2 := run code (jumpTable code) cuts mh2.i mh2.S
+
+sym_walk wM51 := run code (jumpTable code) cuts m51.i m51.S
+
+sym_walk wQa := run code (jumpTable code) cuts qa.i qa.S
+
+sym_walk wQl := run code (jumpTable code) cuts ql.i ql.S
+
+sym_walk wQb := run code (jumpTable code) cuts qb.i qb.S
+
+sym_walk wQr := run code (jumpTable code) cuts qr.i qr.S
+
+sym_walk wCp := run code (jumpTable code) cuts cp.i cp.S
+
+sym_walk wMc := run code (jumpTable code) cuts mc.i mc.S
+
+sym_walk wMd := run code (jumpTable code) cuts md.i md.S
+
+sym_walk wMd1 := run code (jumpTable code) cuts md1.i md1.S
+
+sym_walk wMu := run code (jumpTable code) cuts mu.i mu.S
+
+sym_walk wMu1 := run code (jumpTable code) cuts mu1.i mu1.S
+
+sym_walk wMf := run code (jumpTable code) cuts mf.i mf.S
+
+sym_walk wPs := run code (jumpTable code) cuts ps.i ps.S
+
+sym_walk wX := run code (jumpTable code) cuts x.i x.S
+
+/-- The physical merge's leaves may write the merge's three words (regions 4 to 6). -/
+def clim3 : List (Nat × Nat × Nat) := [(4, 0, 8), (5, 0, 8), (6, 0, 8)]
+
+/-! ## The edges' checks -/
+
+theorem okMhPs : edgeOkF 18 [] mh ps 4 wMh.S0 (writable mh) = true := by
+  decide +kernel
+
+theorem okMhMh2 : edgeOkF 18 σMh2 mh mh2 4 wMh.S1 (writable mh) = true := by
+  decide +kernel
+
+theorem okMh2M : edgeOkF 18 σM51 mh2 m51 4 wMh2.S0 (writable mh2) = true := by
+  decide +kernel
+
+theorem okMh2M1 : edgeOkF 18 σM51 mh2 m51 4 wMh2.S1 (writable mh2) = true := by
+  decide +kernel
+
+theorem okMh2Mh : edgeOkF 18 (σJoin (.var 50)) mh2 mh 4 wMh2.S2 (writable mh2) = true := by
+  decide +kernel
+
+theorem okMh2Ps : edgeOkF 18 (σJoin (.lit 1)) mh2 ps 4 wMh2.S3 (writable mh2) = true := by
+  decide +kernel
+
+theorem okM51Qa : edgeOkF 18 σStart m51 qa 4 wM51.S0 (writable m51) = true := by
+  decide +kernel
+
+theorem okM51Qb : edgeOkF 18 σStart m51 qb 4 wM51.S1 (writable m51) = true := by
+  decide +kernel
+
+theorem okM51Cp : edgeOkF 18 σStart m51 cp 4 wM51.S2 (writable m51) = true := by
+  decide +kernel
+
+theorem okM51Ps : edgeOkF 18 (σMerged (.lit 1)) m51 ps 4 wM51.S3 (writable m51) = true := by
+  decide +kernel
+
+theorem okM51Mh : edgeOkF 18 (σMerged (.var 50)) m51 mh 4 wM51.S4 (writable m51) = true := by
+  decide +kernel
+
+theorem okQaQl : callOk2 [] [] [] qa ql 4 wQa.S0 (writable qa) [] [] = true := by
+  decide +kernel
+
+theorem okQbQr : callOk2 [] [] [] qb qr 4 wQb.S0 (writable qb) [] [] = true := by
+  decide +kernel
+
+theorem okQlCp : edgeOkF 18 [] ql cp 4 wQl.S0 (writable ql) = true := by
+  decide +kernel
+
+theorem okQlPs : edgeOkF 18 (σMerged (.lit 1)) ql ps 4 wQl.S1 (writable ql) = true := by
+  decide +kernel
+
+theorem okQlMh : edgeOkF 18 (σMerged (.var 50)) ql mh 4 wQl.S2 (writable ql) = true := by
+  decide +kernel
+
+theorem okQlQb : edgeOkF 18 [] ql qb 4 wQl.S3 (writable ql) = true := by
+  decide +kernel
+
+theorem okQrPs : edgeOkF 18 (σMerged (.lit 1)) qr ps 4 wQr.S0 (writable qr) = true := by
+  decide +kernel
+
+theorem okQrMh : edgeOkF 18 (σMerged (.var 50)) qr mh 4 wQr.S1 (writable qr) = true := by
+  decide +kernel
+
+theorem okQrCp : edgeOkF 18 [] qr cp 4 wQr.S2 (writable qr) = true := by
+  decide +kernel
+
+theorem okCpPs : edgeOkF 18 (σMerged (.lit 1)) cp ps 4 wCp.S0 (writable cp) = true := by
+  decide +kernel
+
+theorem okCpMh : edgeOkF 18 (σMerged (.var 50)) cp mh 4 wCp.S1 (writable cp) = true := by
+  decide +kernel
+
+theorem okCpMc : callOk2 σMc [] [] cp mc 4 wCp.S2 (writable cp) [] [] = true := by
+  decide +kernel
+
+theorem okMcMu : edgeOkF 18 σMu mc mu 4 wMc.S0 (writable mc) = true := by
+  decide +kernel
+
+theorem okMcMd : edgeOkF 18 σMd mc md 4 wMc.S1 (writable mc) = true := by
+  decide +kernel
+
+theorem okMdMd1 : edgeOkF 18 σMd1 md md1 7 wMd.S1 (writable md) = true := by
+  decide +kernel
+
+theorem okMd1Mf : callOk2 [] [] [] md1 mf 4 wMd1.S0 (writable md1) clim3 [] = true := by
+  decide +kernel
+
+theorem okMd1Md : edgeOkF 18 σMdN md1 md 4 wMd1.S1 (writable md1) = true := by
+  decide +kernel
+
+theorem okMd1Mf2 : callOk2 [] [] [] md1 mf 4 wMd1.S2 (writable md1) clim3 [] = true := by
+  decide +kernel
+
+theorem okMuMu1 : edgeOkF 18 σMu1 mu mu1 7 wMu.S1 (writable mu) = true := by
+  decide +kernel
+
+theorem okMu1Mf : callOk2 [] [] [] mu1 mf 4 wMu1.S0 (writable mu1) clim3 [] = true := by
+  decide +kernel
+
+theorem okMu1Mu : edgeOkF 18 σMuN mu1 mu 4 wMu1.S1 (writable mu1) = true := by
+  decide +kernel
+
+theorem okMu1Mf2 : callOk2 [] [] [] mu1 mf 4 wMu1.S2 (writable mu1) clim3 [] = true := by
+  decide +kernel
+
+theorem okMfPs : edgeOkF 18 (σMerged (.lit 1)) mf ps 4 wMf.S0 (writable mf) = true := by
+  decide +kernel
+
+theorem okMfMh : edgeOkF 18 (σMerged (.var 50)) mf mh 4 wMf.S1 (writable mf) = true := by
+  decide +kernel
+
+theorem okPsHd : edgeOkF 18 σPsHd ps hd 4 wPs.S0 (writable ps) = true := by
+  decide +kernel
+
+theorem okPsMh : edgeOkF 18 σPsEnd ps mh 4 wPs.S1 (writable ps) = true := by
+  decide +kernel
+
+theorem okPsPs : edgeOkF 18 σPsEnd ps ps 4 wPs.S2 (writable ps) = true := by
+  decide +kernel
+
+theorem okPsX : edgeOkF 18 [] ps x 1 wPs.S3 (writable ps) = true := by
+  decide +kernel
+
+theorem okPsQX : callOk2 [] [] [] ps x 1 wPs.S4 (writable ps) [] [] = true := by
+  decide +kernel
+
+theorem okXR : exitOk 816 x.toCut wX.S0 (.var 16) [] = true := by decide +kernel
+
+end
+
+end ProverAsm.Bus.X64.LayoutOf.StackOffsets.DriftSort
