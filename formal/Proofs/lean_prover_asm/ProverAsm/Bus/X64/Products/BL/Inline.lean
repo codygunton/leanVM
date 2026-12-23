@@ -345,7 +345,7 @@ theorem heap_not_leaves (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtp
 entry or a block it may free, is off the runtime's state. -/
 theorem offRt_live (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {σ : RtState}
     {d : MachineData} (hrt : RtAtM rt σ0 m0 T sc.lines (freedB a) σ d) {L : Nat → BitVec 64 × Nat}
-    (hpr : PoolReady σ T pool wp cell { sc with lines := L } d.dmem) {b : BitVec 64 × Nat} (hb : b ∈ σ.live)
+    (hts : TlsScratch σ T sc.tbs sc.off L d.dmem) {b : BitVec 64 × Nat} (hb : b ∈ σ.live)
     (hne : ∀ i < T, 0 < (L i).2 → b ≠ lineBlock (L i)) {p : BitVec 64} (hin : InRange b.1 b.2 p)
     (hp : RtMem σ0 T sc.lines m0.dmem p ∨ InRegions (freedB a) p) : OffRt σ T sc.tbs sc.off L p := by
   have hla := hrt.2.1.1
@@ -359,7 +359,7 @@ theorem offRt_live (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
     · unfold InRange lineBlock at hl
       simp only [h0, Nat.mul_zero] at hl
       exact Nat.not_lt_zero _ hl
-    · exact apart_live hla hb ((hpr.2.2.2 i hi).2.1 (Nat.pos_of_ne_zero h0)) (hne i hi (Nat.pos_of_ne_zero h0))
+    · exact apart_live hla hb ((hts i hi).2.1 (Nat.pos_of_ne_zero h0)) (hne i hi (Nat.pos_of_ne_zero h0))
         hin hl
 
 /-- **A byte of the stack** is off the runtime's state, the scratches' lines memory a call may
@@ -414,8 +414,8 @@ local area's base, that keeps the live blocks `BL` tracks (`OldBlk`) and `next`'
 blocks `BL` reads (`OldRd`). -/
 theorem XN.rtCallF (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
     (hSr : Sr + 3200 ≤ S) {l : BitVec 64} (hl : LocOk m0 l) {t : Fin 3} {σ σ' : RtState}
-    {g : Nat → BitVec 64} {d1 d2 : MachineData} (hd : rspOf d1 = l - 8#64)
-    (hB : RtB rt S σ0 m0 T pool wp cell sc a t.val σ g d1) (h : XN σ0 m0 T sc.lines a t σ g d1)
+    {g : Nat → BitVec 64} {d1 d2 : MachineData} (hd : rspOf d1 = l - 8#64) {Pl : RtState → DataMem → Prop}
+    (hB : RtBP rt S σ0 m0 T sc a t.val Pl σ g d1) (h : XN σ0 m0 T sc.lines a t σ g d1)
     {G : BitVec 64 → Prop} (hpost : RtPost rt Sr σ σ' G d1 d2)
     (hkl : ∀ b ∈ σ.live, OldBlk σ0 T sc.lines a t.val g d1 b → b ∈ σ'.live) (hkn : nextB g ∈ σ'.live)
     (hG : ∀ x, G x → ∀ b ∈ σ.live, OldRd a t.val g d1 b → ¬InRange b.1 b.2 x) :
@@ -553,7 +553,7 @@ theorem c704_c723 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
   have hoff : ∀ p, NextJ (dispView (g 24) (g 60) (cur.length / 4) (g 61) cur.length)
       (InRange (g 61) (24 * cur.length)) p ∨ scratchRet st1.data Sr p → OffRt σ T sc.tbs sc.off L p := by
     rintro p (((hd | ⟨wd, hwd, hin⟩) | hro | hin) | hsr)
-    · exact offRt_live hpre hrt hpr hnb.1 (hne' _ (.inr rfl))
+    · exact offRt_live hpre hrt hpr.2.2.2 hnb.1 (hne' _ (.inr rfl))
         (inRange_mono (b := g 60) (n := 24 * (cur.length / 4)) hd (by omega)) (hheap p (.inr hd))
     · exact offRt_stack hpre hrt hLi ((scratchRet_iff (pre_stack hpre)).mpr (by
         have := view_word hlo hwd hin
@@ -562,7 +562,7 @@ theorem c704_c723 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
         have := (pre_stack hpre).1
         omega))
     · exact offRt_rodata hpre hrt hLi hgot hro
-    · exact offRt_live hpre hrt hpr hlvc (hne' _ (.inl hOc))
+    · exact offRt_live hpre hrt hpr.2.2.2 hlvc (hne' _ (.inl hOc))
         (inRange_mono (b := g 61) (n := 24 * cur.length) hin (by omega)) (hheap p (.inl hin))
     · exact offRt_stack hpre hrt hLi (callee_stack hpre hSr hlo hr hsr).1
   have e5 : tramp5 = trampoline 5 := rfl
