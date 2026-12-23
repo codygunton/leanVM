@@ -490,12 +490,16 @@ theorem born_out {B : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {
   · exact .inl h
   · exact .inr (by unfold Unm; rw [h]; rfl)
 
-/-- **A leaf at the bounds panic** (9665), RSP `R`: a stop entry. -/
-theorem panic_leaf (hp : Placed code k) (H : HFrame X.d) {B : Cut2} {rest : List (Nat × Nat)}
+/-- **A leaf at a stop block** `i` (one that reaches a stop entry from any machine whose 8 bytes
+below RSP are data memory, `hstop`), RSP `R`: a stop entry. -/
+theorem stop_leaf {i : Nat}
+    (hstop : ∀ m : MachineData, Mapped m.dmem (rspOf m - 8#64) 8 → NoWrap (rspOf m - 8#64) 8 →
+      Eventually (step1 Host.exe) AtStop ⟨m, Host.addrOf (k + i)⟩)
+    (H : HFrame X.d) {B : Cut2} {rest : List (Nat × Nat)}
     (hrs : B.rs = rs ++ rest) {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k X.d.m0 8 (Out X.d) NoH B P g st) (hg : Gh X g)
     {S : SState} (hrsp : S.reg .rsp = some (.ptr 0 8)) {st' : MachineState}
-    (hm : Match (B.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + 9665))
+    (hm : Match (B.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + i))
     {R' : MachineState → Prop} (hR : ∀ st, AtStop st → R' st) :
     Eventually (step1 Host.exe) R' st' := by
   have hr : rspOf st'.data = X.d.R := by
@@ -511,8 +515,18 @@ theorem panic_leaf (hp : Placed code k) (H : HFrame X.d) {B : Cut2} {rest : List
   | mk d' pc' =>
     dsimp only at hpc hr hk
     subst hpc
-    refine (Arith.stop898 hp (m := d') (by rw [hr]; exact fun i hi ↦ hk _ (hmF i (by omega)))
+    refine (hstop d' (by rw [hr]; exact fun i hi ↦ hk _ (hmF i (by omega)))
       (by rw [hr]; unfold NoWrap at hnwF ⊢; omega)).mono fun _ h ↦ hR _ h
+
+/-- **A leaf at the bounds panic** (9665), RSP `R`: a stop entry. -/
+theorem panic_leaf (hp : Placed code k) (H : HFrame X.d) {B : Cut2} {rest : List (Nat × Nat)}
+    (hrs : B.rs = rs ++ rest) {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k X.d.m0 8 (Out X.d) NoH B P g st) (hg : Gh X g)
+    {S : SState} (hrsp : S.reg .rsp = some (.ptr 0 8)) {st' : MachineState}
+    (hm : Match (B.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + 9665))
+    {R' : MachineState → Prop} (hR : ∀ st, AtStop st → R' st) :
+    Eventually (step1 Host.exe) R' st' :=
+  stop_leaf (fun _ ↦ Arith.stop898 hp) H hrs hA hg hrsp hm hpc hR
 
 /-! ## A call on the segment -/
 
