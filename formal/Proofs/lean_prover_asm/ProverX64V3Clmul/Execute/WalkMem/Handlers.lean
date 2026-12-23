@@ -9,6 +9,8 @@ public import ProverX64V3Clmul.Execute.WalkMem.E2.Alloc.Hint
 public import ProverX64V3Clmul.Execute.WalkMem.E2.AllocArm.Hint
 public import ProverX64V3Clmul.Execute.WalkMem.E2.AllocDyn.Hint
 public import ProverX64V3Clmul.Execute.WalkMem.E2.AllocFrames.Hint
+public import ProverX64V3Clmul.Execute.WalkMem.E2.Witness.StackHint
+public import ProverX64V3Clmul.Execute.WalkMem.E2.Witness.HeapHint
 public import ProverX64V3Clmul.Execute.WalkMem.E2.BitDecompose.Hint
 public import ProverX64V3Clmul.Execute.WalkMem.E2.BitDecomposeExp.Hint
 public import ProverX64V3Clmul.Execute.WalkMem.E2.DigitDecomposeExp.Hint
@@ -36,12 +38,13 @@ import ProverAsm.Heavy
   enter through their bridges or proofs (`memExtend_spec`, `memLogMiss_spec`,
   `memHeapBase_spec_of`, `memConflict_spec`, `mem_spread_spec`), each with the stack its own
   frame leaves.
-- `OpenHandlers`: what is not proved yet. The handlers with no proof, each typed by its
-  `HintOk`/`OpOk` instance: the hints `WitnessStack` (`6`) and `WitnessHeap` (`7`). The open
-  piece of a proved handler: `KECCAK`'s handler around its inlined `keccak_f` (`E5.AroundOk`).
+- `OpenHandlers`: what is not proved yet, the open pieces of proved handlers: the witness hints'
+  pop failing (`WitnessStack` `6`, `WitnessHeap` `7`: `E2.PopFailOk`, decision 7), and
+  `KECCAK`'s handler around its inlined `keccak_f` (`E5.AroundOk`).
 - `handlersOk`: every handler's obligation. The proved ones: `FrameAddress` (`0`),
   `AllocFrames` (`1`), `Alloc` (`2`), `AllocDyn` (`3`), `AllocArm` (`4`), `CellAddress` (`5`),
-  `Log2Ceil` (`8`), `BitDecompose` (`9`), `BitDecomposeExp` (`10`), `DigitDecomposeExp` (`11`), `WindowsExp` (`12`), `FieldLimbs` (`13`),
+  `WitnessStack` (`6`), `WitnessHeap` (`7`), `Log2Ceil` (`8`), `BitDecompose` (`9`),
+  `BitDecomposeExp` (`10`), `DigitDecomposeExp` (`11`), `WindowsExp` (`12`), `FieldLimbs` (`13`),
   `Inverse` (`14`), `Print` (`15`, vacuous: the plan has no print hint);
   `XOR` and `MUL` (`0`, `1`, `opOk_xorMul_of`, with `backOk`), `SET` (`2`), `DEREF` (`3`),
   `JUMP` (`4`, `opOk_jump`, with `takenOk`), `KECCAK` (`5`, `E5.opOk_keccak`).
@@ -68,7 +71,8 @@ below a call from the loop. A callee entered through its bridge has the stack it
 `conflict`'s), `GPow::extend` (`extendFrame`), `GPow::log_miss` (`logMissFrame`), `bounded_dlog`
 (`dlogFrame`), `heap_base::<Mem>` (`budget`); the bridged code placed somewhere.
 `GPow::extend` comes with its assertion's stop past `MAX_INDEX` (`ExtendStopSpec`). `F64::inv`
-(`XOR`'s and `MUL`'s back-solve) is called with its stack (`invStack`) within `S`.
+(`XOR`'s and `MUL`'s back-solve) is called with its stack (`invStack`) within `S`, `Stream::pop`
+(the witness hints') with its frame (`popStack`).
 `HeapModelFacts` is the model's `heap_base` facts, `heap_base::<Mem>`'s open hypothesis. -/
 structure WalkMemCallees (rt : Runtime) (S : Nat) : Prop where
   execErrorNew : ExecErrorNewSpec rt S
@@ -92,6 +96,8 @@ structure WalkMemCallees (rt : Runtime) (S : Nat) : Prop where
     HeapBase.HeapModelFacts
   inv : Spec (Kraken.Labels.label! E3.Xor.invLabel) Field.Inv.InvPre Field.Inv.InvPost
   invStack : Field.Inv.invStack ≤ S
+  pop : Spec (Kraken.Labels.label! E2.popLabel) Pop.PopPre Pop.PopPost
+  popStack : Pop.popFrame ≤ S
 
 namespace WalkMemCallees
 
@@ -121,11 +127,11 @@ theorem memHeapBase : MemHeapBaseSpec rt S := by
 
 end WalkMemCallees
 
-/-- **What is not proved yet**: the handlers with no proof, each its `HintOk`/`OpOk` instance
-(`hintTag`, `opTag`), and the open piece of `KECCAK`'s handler. -/
+/-- **What is not proved yet**: the witness hints' pop failing (`PopFailOk`, at the pop's call
+946 and 671) and the open piece of `KECCAK`'s handler. -/
 structure OpenHandlers (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop where
-  witnessStack : HintOk K rt S 6
-  witnessHeap : HintOk K rt S 7
+  witnessStackFail : E2.PopFailOk K rt S 6 946
+  witnessHeapFail : E2.PopFailOk K rt S 7 671
   keccak : E5.AroundOk K rt S
 
 /-- **Every handler's obligation**, from the callees' contracts and what is not proved yet. -/
@@ -145,6 +151,10 @@ theorem handlersOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (C : WalkMemCallees
     C.memNote C.memGrow C.memConflict C.memSpread C.memLogMiss
   have hAD : HintOk K rt S 3 := E2.AllocDyn.hintOk_allocDyn C.execErrorNew C.memExtend C.memNote
     C.memGrow C.memConflict C.memSpread C.memLogMiss
+  have hWS : HintOk K rt S 6 := E2.Witness.hintOk_witnessStack C.memGrow C.memConflict
+    C.memSpread C.execErrorNew C.pop C.popStack U.witnessStackFail
+  have hWH : HintOk K rt S 7 := E2.Witness.hintOk_witnessHeap C.memGrow C.memConflict
+    C.memSpread C.execErrorNew C.memHeapBase C.pop C.popStack U.witnessHeapFail
   have hAA : HintOk K rt S 4 := E2.AllocArm.hintOk_allocArm C.execErrorNew C.memExtend C.memNote
     C.memGrow C.memConflict C.memSpread C.memLogMiss
   have hInv : HintOk K rt S 14 := E1.Inverse.hintOk_inverse C.execErrorNew C.memGrow
@@ -175,7 +185,7 @@ theorem handlersOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (C : WalkMemCallees
     match t, ht with
     | 0, _ => exact hFA | 1, _ => exact hAF | 2, _ => exact hAl
     | 3, _ => exact hAD | 4, _ => exact hAA | 5, _ => exact hCA
-    | 6, _ => exact U.witnessStack | 7, _ => exact U.witnessHeap | 8, _ => exact hL2
+    | 6, _ => exact hWS | 7, _ => exact hWH | 8, _ => exact hL2
     | 9, _ => exact hBD | 10, _ => exact hBDE | 11, _ => exact hDDE
     | 12, _ => exact hWE | 13, _ => exact hFL | 14, _ => exact hInv
     | 15, _ => exact E1.Print.hintOk_print | _ + 16, h => exact absurd h (by omega)

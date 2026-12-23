@@ -223,6 +223,54 @@ public theorem structuralOk_of_linear (spec : X64ElfSpec) (lay : X64ElfLayout)
   simp only [X64ElfLayout.structuralOk, hc, hi, hr, Bool.and_eq_true, decide_eq_true_eq, hb, hf, hn,
     and_self]
 
+/-! ## A check over every directive -/
+
+private theorem flattenProg_all {I C : Type} (p : Directive I C → Bool) (z : C)
+    (hword : ∀ n, p (.word n z) = true) :
+    ∀ secs : List (FlatSec I C), (∀ s ∈ secs, s.prog.all p = true) → (flattenProg z secs).all p = true
+  | [], _ => rfl
+  | [s], h => h s List.mem_cons_self
+  | s₁ :: s₂ :: rest, h => by
+    simp only [flattenProg, List.all_append, List.all_cons, List.all_nil, Bool.and_true,
+      Bool.and_eq_true]
+    exact ⟨⟨h s₁ List.mem_cons_self, hword _⟩,
+      flattenProg_all p z hword (s₂ :: rest) fun s hs => h s (List.mem_cons_of_mem _ hs)⟩
+
+/-- **A check over the flattened program.** A directive check `p` holds on every directive of
+`lay.flatProg spec` (the program of the `Host` that `mkX64Host` builds) if it holds on every
+directive of every code function of `spec`, and on every label, byte array and word: the
+`.rodata` sections, the GOT slots and the gaps between sections are made of these. The kernel
+evaluates only the code functions' check, without sorting or flattening the sections. -/
+public theorem X64ElfLayout.flatProg_all (spec : X64ElfSpec) (lay : X64ElfLayout) (p : Directive → Bool)
+    (hcode : spec.codeFns.all (fun f => f.2.all p) = true) (hlabel : ∀ l, p (.label l) = true)
+    (hbytes : ∀ a, p (.byteArray a) = true) (hword : ∀ n c, p (.word n c) = true) :
+    (lay.flatProg spec).all p = true := by
+  refine flattenProg_all p _ (fun n => hword n _) _ fun s hs => ?_
+  rw [X64ElfLayout.sortedSections, mem_sortByVaddr] at hs
+  simp only [X64ElfLayout.rawSections, List.mem_append, List.mem_map] at hs
+  rcases hs with ⟨⟨⟨f, a⟩, szs⟩, hm, rfl⟩ | ⟨⟨⟨l, bs⟩, a⟩, _, rfl⟩ | ⟨⟨sym, a⟩, _, rfl⟩
+  · exact List.all_eq_true.mp hcode f (List.of_mem_zip (List.of_mem_zip hm).1).1
+  · simp [x64RodataFlatSec, hlabel, hbytes]
+  · simp [x64GotFlatSec, hlabel, hword]
+
+private theorem mkX64Host_prog' (spec : X64ElfSpec) (lay : X64ElfLayout) (hst : lay.structuralOk spec = true) :
+    (mkX64Host spec lay hst).prog = lay.flatProg spec := rfl
+
+/-- The program of the `Host` that `mkX64Host` builds is `lay.flatProg spec`; not by `rfl` where
+`mkX64Host`'s body is not exposed. -/
+public theorem mkX64Host_prog (spec : X64ElfSpec) (lay : X64ElfLayout) (hst : lay.structuralOk spec = true) :
+    (mkX64Host spec lay hst).prog = lay.flatProg spec :=
+  mkX64Host_prog' spec lay hst
+
+/-- `X64ElfLayout.flatProg_all` for the program of the `Host` that `mkX64Host` builds. -/
+public theorem mkX64Host_prog_all (spec : X64ElfSpec) (lay : X64ElfLayout) (hst : lay.structuralOk spec = true)
+    (p : Directive → Bool) (hcode : spec.codeFns.all (fun f => f.2.all p) = true)
+    (hlabel : ∀ l, p (.label l) = true) (hbytes : ∀ a, p (.byteArray a) = true)
+    (hword : ∀ n c, p (.word n c) = true) :
+    (mkX64Host spec lay hst).prog.all p = true := by
+  rw [mkX64Host_prog]
+  exact X64ElfLayout.flatProg_all spec lay p hcode hlabel hbytes hword
+
 /-! ## The addresses of a placed function -/
 
 private theorem length_instrSizeList {I C : Type} :

@@ -29,7 +29,7 @@ open ProverX64V3Clmul.Execute.SegRun (walkResBytes runBytes RunAt)
 open ProverX64V3Clmul.KeccakGkr (Frame eraseAll InBlocks not_inRange_of_apart')
 open ProverX64V3Clmul.Execute.WalkMem.Glue (rowSetFree rowSetReads RowSetOk)
 open ProverX64V3Clmul.Execute.Ends (LimW limMisses Match.word_written wordAt_move wordAt_moveOff vecHdrAt_move
-  inRange_shift frame_extend setWidth_replaceLow)
+  inRange_shift frame_extend)
 
 public section
 
@@ -668,7 +668,8 @@ theorem exit_piece {K : MemWalkKit} {rt : Runtime} {S : Nat} (hpl : Placed Execu
       exact BitVec.add_zero _
     · rw [hreg hrbx]
       show (BinOp.apply .merge .W8 (reg st.data .rbx) (BitVec.ofNat 64 1)).toNat % 256 = 1
-      have := congrArg BitVec.toNat (setWidth_replaceLow (reg st.data .rbx) (low .W8 (BitVec.ofNat 64 1)))
+      have := congrArg BitVec.toNat
+        (Ends.setWidth_replaceLow (reg st.data .rbx) (low .W8 (BitVec.ofNat 64 1)))
       rw [BitVec.toNat_setWidth] at this
       exact this
 
