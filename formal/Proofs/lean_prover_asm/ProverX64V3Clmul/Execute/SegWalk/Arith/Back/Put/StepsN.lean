@@ -25,29 +25,17 @@ open ProverX64V3Clmul.Execute.SegWalk.FrameAddress (Out NoH not_out below_of_win
   apart_sub' not_out_sub)
 open ProverX64V3Clmul.Execute.SegWalk.Arith.Put (PCtx PPre pctx Gh Stepped WP s0 base_rs
   regions_rs cut_rsp lim0_in hframe)
+open ProverX64V3Clmul.Execute.SegWalk.Arith.Put (own_false own_true1 own_true2 setSlot_g
+  setSlot_ownR s1_slot s1_seg_own put_s3 wordAt_of_bytes toBitVec_eq_ofNat word_eq load_word
+  cellAt_written linked_eval events_block stepped_withQ stepped_same blocks_out out_pgt
+  stepped_setSlot)
 open ProverAsm.Model.Segments (SegMem inRange)
 open ProverAsm.Model.Hints (GPow)
 
 public section
 
-theorem own_false {s : SegMem GPow} {t : Nat}
-    (h1 : t < s.seg.own.1.1 ∨ s.seg.own.1.2 ≤ t) (h2 : ¬ (s.seg.own.2.1 ≤ t ∧ t < s.seg.own.2.2)) :
-    s.own t = false := by
-  cases h : s.own t
-  · rfl
-  · simp only [SegMem.own, inRange, Bool.or_eq_true, Bool.and_eq_true, Nat.ble_eq,
-      Nat.blt_eq] at h
-    omega
 
-theorem own_true1 {s : SegMem GPow} {t : Nat} (h : s.seg.own.1.1 ≤ t ∧ t < s.seg.own.1.2) :
-    s.own t = true := by
-  simp only [SegMem.own, inRange, Bool.or_eq_true, Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq]
-  exact .inl h
 
-theorem own_true2 {s : SegMem GPow} {t : Nat} (h : s.seg.own.2.1 ≤ t ∧ t < s.seg.own.2.2) :
-    s.own t = true := by
-  simp only [SegMem.own, inRange, Bool.or_eq_true, Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq]
-  exact .inr h
 
 variable [Host] {k : Nat} {X : PCtx}
 
@@ -63,26 +51,7 @@ theorem nums (H : PPre X) :
   · have := FrameAddress.wordAt_lt hS.seg.own.2.2.2; simpa using this
   · have := FrameAddress.wordAt_lt hS.pages.2; simpa using this
 
-/-- `Stepped` with other facts of the tables. -/
-theorem stepped_withQ {fr : List (Nat × Nat)} {s' : SegMem GPow} {Q Q' : SegHdrs → Prop}
-    {d : MachineData} (h : Stepped X fr s' Q d) (hq : ∀ h, Q h → Q' h) : Stepped X fr s' Q' d := by
-  obtain ⟨σ2, h2, tb2, hs, q⟩ := h
-  exact ⟨σ2, h2, tb2, hs, hq _ q⟩
 
-/-- **The page table's bytes are no outer memory.** -/
-theorem out_pgt (H : PPre X) : ∀ i < 8 * X.c.n, ¬ Out (pctx X) (X.c.pgt + BitVec.ofNat 64 i) := by
-  have HF := hframe H
-  have hm : (X.c.pgt, 8 * X.c.n) ∈ segRegions X.c.sa X.c.ga X.c.pgt X.c.n X.c.pg X.h1 X.c.gh
-      X.s.mem.g := by simp [segRegions]
-  exact not_out HF (H.on.held.disj.1 _ hm)
-    (fun i hi ho ↦ H.on.held.notOwned _ ⟨_, hm, ProverX64V3Clmul.Hints.inRange_off0 hi⟩ ho)
-    (below_of_window HF (H.on.stack _ hm))
-    (fun r hr ↦ (List.pairwise_cons.1 (List.pairwise_cons.1 (List.pairwise_cons.1
-      H.on.held.disj.2).2).2).1 r (by
-        rcases List.mem_append.1 hr with h | h
-        · exact List.mem_append_left _ (List.mem_append_left _ h)
-        · exact List.mem_append_left _ (List.mem_append_right _ h)))
-    (fun r hr ↦ H.on.held.offTable r (by rw [List.mem_singleton.1 hr]; exact hm))
 
 /-- **The bounds panic**: from a leaf at 9665 with RSP `R`, a stop entry. -/
 theorem ens_panic (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}

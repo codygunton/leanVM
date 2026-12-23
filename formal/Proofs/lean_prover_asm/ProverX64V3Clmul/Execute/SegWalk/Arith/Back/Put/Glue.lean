@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Back.Put.Setup
+public import ProverX64V3Clmul.Execute.SegWalk.Arith.Put.Shared
 
 /-!
 # `walk::<Segment>`'s `Xor`/`Mul` handler (x86-64), `back`'s `put`: the steps' glue
@@ -10,48 +11,10 @@ public import ProverX64V3Clmul.Execute.SegWalk.Arith.Back.Put.Setup
 - `Gh.of_gok`: the kept ghosts across an edge or a call;
 - `frIn`: the piece's frame ranges `bFr` are frame bytes;
 - `stepped_frame`: `Stepped` carried over the machine's writes of `bFr`'s bytes;
-- `SegStep.then_writes_hdrs`, `stepped_hdrs`: as `then_writes`, `stepped_write`, into tables
-  of the same blocks (an overlay cell rewritten);
-- `blocks_out`: a block of the tables after a step from the entry is outer memory or was not data
-  memory.
+- `stepped_segW`: `Stepped` over the machine's writes of its own bytes.
+
+The steps both inlined `put`s share are `Arith/Put/Shared.lean`'s.
 -/
-
-namespace ProverX64V3Clmul.Execute.SegWalk
-
-open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
-open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
-open ProverAsm.Model.Segments (SegMem)
-open ProverAsm.Model.Hints (GPow)
-
-public section
-
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {sa : BitVec 64}
-  {h h' h'' : SegHdrs} {s s' s'' : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64}
-  {n : Nat} {gh : GPowHdr} {tb tb' : Option GPowHdr} {W : BitVec 64 → Prop}
-  {m m1 m2 : MachineData}
-
-/-- **A step, then the machine's own writes into tables of the same blocks**: as
-`SegStep.then_writes`, the tables `h''` after the writes of `h'`'s blocks and static groups. -/
-theorem SegStep.then_writes_hdrs {Y : BitVec 64 → Prop}
-    (hs : SegStep rt S σ sa h s pg pgt ga n gh tb W σ' h' s' tb' m m1)
-    (hl : LiveApart σ m.dmem) (hb : BlocksLive σ m.dmem h.blocks) (hr : rspOf m1 = rspOf m)
-    (hk : Kept m1.dmem m2.dmem) (hw : SameOutside m1.dmem m2.dmem Y)
-    (hY : ∀ p, Y p → SegW sa h' s'.seg pg n p ∨ W p) (hown : ∀ p, Y p → ¬ σ'.own p)
-    (hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ Y (gotAddr l + BitVec.ofNat 64 i))
-    (hbl : h''.blocks = h'.blocks) (he : ∀ c ∈ emptyCtrls h'', c ∈ emptyCtrls h')
-    (hh : SegHeld σ' m2.dmem sa h'' s'' pg pgt ga n gh tb') (hg : s''.mem.g = s'.mem.g)
-    (ho : s'.seg.own = s.seg.own) :
-    SegStep rt S σ sa h s pg pgt ga n gh tb W σ' h'' s'' tb' m m2 := by
-  have h2 : SegStep rt S σ' sa h' s' pg pgt ga n gh tb' W σ' h'' s'' tb' m1 m2 :=
-    SegStep.of_writes_hdrs hs.frame.2.1 hs.frame.2.2.1 hs.frame.2.2.2.2.2 hs.held.live hk hw hY
-      hown hgot hbl he hh hg
-  refine (SegStep.trans hl hb hs h2 ho fun p h1 h2 ↦ absurd ?_ h2).mono fun p hp ↦ hp.elim id id
-  unfold scratchRet at h1 ⊢
-  rwa [hr]
-
-end
-
-end ProverX64V3Clmul.Execute.SegWalk
 
 namespace ProverX64V3Clmul.Execute.SegWalk.Arith.Back.Put
 
@@ -61,6 +24,10 @@ open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.SegWalk.FrameAddress (Out NoH)
 open ProverX64V3Clmul.Execute.SegWalk.Arith.Put (PCtx PPre pctx gE Gh Stepped WP FrIn keptGh
   hframe regions_rs frame_not_own frame_not_foot)
+open ProverX64V3Clmul.Execute.SegWalk.Arith.Put (own_false own_true1 own_true2 setSlot_g
+  setSlot_ownR s1_slot s1_seg_own put_s3 wordAt_of_bytes toBitVec_eq_ofNat word_eq load_word
+  cellAt_written linked_eval events_block stepped_withQ stepped_same blocks_out out_pgt
+  stepped_setSlot)
 open ProverAsm.Model.Segments (SegMem)
 open ProverAsm.Model.Hints (GPow)
 
@@ -154,20 +121,6 @@ theorem stepped_frame (H : PPre X) {fr : List (Nat × Nat)} {s' : SegMem GPow}
     (fun _ _ _ hs hq ↦ ⟨hs.held.agree hk fun p hf ↦ hw p fun hy ↦
       frame_not_foot H hs (hY p hy).1 hf, hq⟩) rfl ho
 
-/-- **A block of the tables after a step from the entry** is outer memory or was not data memory
-at the entry. -/
-theorem blocks_out {σ2 : RtState} {h2 : SegHdrs} {s' : SegMem GPow} {tb2 : Option GPowHdr}
-    {W : BitVec 64 → Prop} {d : MachineData}
-    (hs : SegStep X.c.rt (X.c.S + 8) X.σ1 X.c.sa X.h1 X.s X.c.pg X.c.pgt X.c.ga X.c.n X.c.gh X.tb1
-      W σ2 h2 s' tb2 X.m d) {p : BitVec 64} (hp : InRegions h2.blocks p) :
-    Out (pctx X) p ∨ Unm X.m p := by
-  obtain ⟨b, hb, hpb⟩ := hp
-  rcases hs.handed b hb with h | hd
-  · exact .inl (.inr (.inr (.inl ⟨b, h, hpb⟩)))
-  · rcases (handed_byte hd hpb).1 with h | h | h
-    · exact .inl (.inl h)
-    · exact .inr h
-    · exact .inl (.inr (.inr (.inl h)))
 
 /-- **`Stepped` over the machine's writes of its own bytes**: memory changed only in `Y`, bytes of
 the machine's regions in the step's tables that a call on the segment may write, to a machine

@@ -20,6 +20,10 @@ open ProverX64V3Clmul.Execute.SegmentsSegment (code)
 open ProverX64V3Clmul.Execute.SegWalk.FrameAddress (Out NoH RcIns rc_frame inLim_of)
 open ProverX64V3Clmul.Execute.SegWalk.Arith.Put (PCtx PPre pctx Gh Stepped WP s2 s3 cx Flag
   base_rs regions_rs cut_rsp lim0_in slot_frame stepped_call)
+open ProverX64V3Clmul.Execute.SegWalk.Arith.Put (own_false own_true1 own_true2 setSlot_g
+  setSlot_ownR s1_slot s1_seg_own put_s3 wordAt_of_bytes toBitVec_eq_ofNat word_eq load_word
+  cellAt_written linked_eval events_block stepped_withQ stepped_same blocks_out out_pgt
+  stepped_setSlot)
 open ProverAsm.Model.Segments (SegMem)
 open ProverAsm.Model.Hints (GPow)
 
@@ -40,12 +44,6 @@ theorem flag_eval {E : Env} (hfl : Flag X E.vars) :
   rw [byte0_low, hfl]
   cases X.s.own X.t <;> decide
 
-/-- `Stepped` at memory that reads the same. -/
-theorem stepped_same {fr : List (Nat × Nat)} {s' : SegMem GPow} {Q : SegHdrs → Prop}
-    {d1 d2 : MachineData} (h : Stepped X fr s' Q d1) (he : ∀ p, d2.dmem.get? p = d1.dmem.get? p) :
-    Stepped X fr s' Q d2 := by
-  obtain ⟨σ2, h2, tb2, hs, q⟩ := h
-  exact ⟨σ2, h2, tb2, hs.of_same he, q⟩
 
 /-- **The event `Put`'s room**: from the cell stored, an own cell to `linked`; any other's to
 `grow` (through `grow_one<Event>` if the events' `Vec` is full); or a stop entry in `grow_one`. -/
@@ -64,7 +62,7 @@ theorem stored_next (hp : Placed code k) (hG : GrowOneSpecFor eventGrowOneSym 32
   have hnwF : NoWrap (X.c.R - 8#64) 2808 := hA.wf.noWrap 0 _ _ h0
   have hrsp : rspOf st.data = X.c.R := cut_rsp (B := stored) (rest := []) rfl rfl hA hg
   have hown2 : (s2 X).seg.own = X.s.seg.own := by
-    unfold s2; rw [setSlot_ownR]; exact s1_own
+    unfold s2; rw [setSlot_ownR]; exact s1_seg_own
   -- The events' `Vec`: its capacity and length.
   have hV := hs.held.full.seg.events
   have lLen : (Sym.load 1 16 8).eval E = BitVec.ofNat 64 (s2 X).seg.events.size :=

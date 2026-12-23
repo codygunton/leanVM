@@ -20,6 +20,10 @@ open ProverX64V3Clmul.Execute.SegmentsSegment (code)
 open ProverX64V3Clmul.Execute.SegWalk.FrameAddress (Out NoH nw_sub apart_sub' toNat_ofNat_lt)
 open ProverX64V3Clmul.Execute.SegWalk.Arith.Put (PCtx PPre pctx Gh Stepped WP s2 s3 cx base_rs
   regions_rs cut_rsp lim1_in)
+open ProverX64V3Clmul.Execute.SegWalk.Arith.Put (own_false own_true1 own_true2 setSlot_g
+  setSlot_ownR s1_slot s1_seg_own put_s3 wordAt_of_bytes toBitVec_eq_ofNat word_eq load_word
+  cellAt_written linked_eval events_block stepped_withQ stepped_same blocks_out out_pgt
+  stepped_setSlot)
 open ProverAsm.Model.Segments (SegMem)
 open ProverAsm.Model.Hints (GPow)
 
@@ -41,14 +45,6 @@ variable [Kraken.Labels] {σ : RtState} {d : DataMem} {sa : BitVec 64} {h : SegH
   {s : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat} {gh : GPowHdr}
   {tb : Option GPowHdr}
 
-omit [Kraken.Labels] in
-/-- **The events' block**, of a `Vec` with room. -/
-theorem events_block (hlt : s.seg.events.size < h.x.events.cap.toNat) :
-    (h.x.events.ptr, 32 * h.x.events.cap.toNat) ∈ h.blocks := by
-  have hcap : h.x.events.cap ≠ 0 := fun e0 ↦ by rw [e0] at hlt; simp at hlt
-  rw [SegWalk.blocks_eq]
-  refine List.mem_append_left _ ?_
-  simp only [VecHdr.block, hcap, ↓reduceIte, List.mem_singleton]
 
 end
 
@@ -250,7 +246,7 @@ theorem evSlot_linked (hp : Placed code k) (H : PPre X) (htLt : X.t < 2 ^ 32) {g
       · rcases hY p hy with h | h
         · exact h1 h
         · exact h2 (h23' ▸ h)
-    · unfold s2; rw [setSlot_ownR]; exact s1_own
+    · unfold s2; rw [setSlot_ownR]; exact s1_seg_own
   have hs3 : s3 X = (s2 X).event (.put X.t X.v) := by unfold s3; rw [hown]; rfl
   have hv : GOk [] [] E (gOf [] E) := fun _ _ ↦ rfl
   have hg' : Gh X (gOf [] E) := Gh.of_gok hg hv (keys_ok (ks := []) rfl (by decide))

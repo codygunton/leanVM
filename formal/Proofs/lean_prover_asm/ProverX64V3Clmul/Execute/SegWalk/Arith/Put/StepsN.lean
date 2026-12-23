@@ -1,7 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Execute.SegWalk.Arith.Put.Glue
-public import ProverX64V3Clmul.Execute.SegWalk.Arith.Put.Eval
+public import ProverX64V3Clmul.Execute.SegWalk.Arith.Put.Kit
 
 
 /-!
@@ -84,21 +83,162 @@ theorem entry_ens (hp : Placed code k) (H : PPre X) (ht : X.t = X.ac) {g : Nat �
       · exact frame_not_foot H hs h hf
   exact .done _ ⟨_, at2_withP hB0 ⟨hg', hm.df.trans hdf, hstep⟩⟩
 
-/-- **The own test and the slot**: from `ens`, an own cell's page slot (`pgSlot`), any other's
-cell through `Segment::over` (`cell`), or a stop entry (the page table's bound, `over`). -/
-theorem ens_next (hp : Placed code k) (hO : OverSpec X.c.rt X.c.S) (H : PPre X)
-    (ht : X.t = X.ac)
-    {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k X.m 8 (Out (pctx X)) NoH ens (PN X) g st) :
-    Eventually (step1 Host.exe)
-      (fun st' ↦ AtP k X pgSlot (PP X) st' ∨ AtP k X cell (PC X) st' ∨ AtStop st') st := by
-  sorry
+/-- **To the page's slot**: a leaf of `wN` at `pgSlot`, an own cell, its page one of the `n`. -/
+theorem pg_leaf (H : PPre X) (ht : X.t = X.ac) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k X.m 8 (Out (pctx X)) NoH ens (PN X) g st) {S : SState}
+    (hok : edgeOk2 (σN S) ens pgSlot 2 S [] = true ∧
+      ens.dirty.all (covered (σN S) [] ens pgSlot) = true)
+    (hrax : rg S .rax = offSym) (hrcx : rg S .rcx = idxSym) (hown : X.s.own X.t = true)
+    (hidx : X.t / 65536 < X.c.n)
+    (hfl : ((rg S .rbp).eval (ens.envAt k g st.data)).setWidth 8 = 0#8)
+    {st' : MachineState} (hm : Match (ens.envAt k g st.data) S st'.data)
+    (hpc : st'.pc = Host.addrOf (k + 9204)) : AtP k X pgSlot (PP X) st' := by
+  obtain ⟨hg, hdf, hst⟩ := hA.p
+  have hc : X.t < 2 ^ 28 := ht ▸ H.mid.acLt
+  have h33 : (ens.envAt k g st.data).vars 33 = BitVec.ofNat 64 X.t := hg.t
+  have hg' : Gh X (gOf (σN S) (ens.envAt k g st.data)) :=
+    hg.over (lookup_none (ks := [21, 34, 36, 37]) rfl (by simp [keptGh]))
+  have hq : X.t / 65536 < 2 ^ 32 := by omega
+  -- `8 · q` as the code computes it.
+  have hmul : BinOp.apply .mul .W64 (BitVec.ofNat 64 (X.t / 65536)) (BitVec.ofNat 64 8) =
+      BitVec.ofNat 64 (8 * (X.t / 65536)) := by
+    simp only [BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq]
+    rw [Nat.mul_comm, BitVec.ofNat_mul]
+  have h37 : gOf (σN S) (ens.envAt k g st.data) 37 = BitVec.ofNat 64 (X.t / 65536) := by
+    show (rg S .rcx).eval _ = _
+    rw [hrcx]
+    exact pageIdx_eval h33 (by omega)
+  have h36 : gOf (σN S) (ens.envAt k g st.data) 36 = BitVec.ofNat 64 (32 * (X.t % 65536)) := by
+    show (rg S .rax).eval _ = _
+    rw [hrax]
+    exact cellOff_eval h33 (by omega)
+  have h21 : gOf (σN S) (ens.envAt k g st.data) 21 =
+      X.c.pgt + BitVec.ofNat 64 (8 * (X.t / 65536)) := by
+    show (mkAdd64 (.var 45) (mkBin .mul .W64 (rg S .rcx) (.lit 8))).eval _ = _
+    rw [eval_mkAdd64, eval_mkBin, hrcx, pageIdx_eval h33 (by omega)]
+    show g 45 + BinOp.apply .mul .W64 (BitVec.ofNat 64 (X.t / 65536)) (BitVec.ofNat 64 8) = _
+    rw [hg.pgt, hmul]
+  -- The page table's slot: in the page table's region.
+  have hmemP : (X.c.pgt, 8 * X.c.n) ∈
+      segRegions X.c.sa X.c.ga X.c.pgt X.c.n X.c.pg X.h1 X.c.gh X.s.mem.g := by
+    simp [segRegions]
+  have hnwP : NoWrap X.c.pgt (8 * X.c.n) := H.on.held.disj.1 _ hmemP
+  have hoff : 8 * (X.t / 65536) + 8 ≤ 8 * X.c.n := by omega
+  have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
+  have hk0 : Kept X.m.dmem st'.data.dmem := hA.kept.trans hk
+  have hmapP : Mapped X.m.dmem X.c.pgt (8 * X.c.n) := H.on.held.mapped (X.c.pgt, 8 * X.c.n) (by simp)
+  have hfr : Fresh2 X.m st'.data (Out (pctx X)) pgSlot (gOf (σN S) (ens.envAt k g st.data)) 2 := by
+    refine fresh3 (B := pgSlot) (j := 21) (n := 8) rfl hg' ?_ ?_ ?_ ?_ ?_
+      (fun h ↦ absurd h (by simp [pgSlot, mkCut]))
+    all_goals rw [h21]
+    · exact fun i hi ↦ hk0 _ (mapped_sub hmapP hoff i hi)
+    · exact noWrap_sub hnwP hoff (by decide)
+    · exact apart_sub hnwP hoff (by decide) (apart_symm (H.frame.seg _ hmemP))
+    · exact apart_sub hnwP hoff (by decide)
+        (apart_symm ((List.pairwise_cons.1 H.on.held.disj.2).1 (X.c.pgt, 8 * X.c.n) (by simp)))
+    · intro _ i hi
+      rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+      exact out_pgt H _ (by omega)
+  have hsame := same_of_nil hA.wf hm (FrameAddress.edgeOk2_lim hok.1)
+  have hstep : Stepped X putFr (s0 X) (fun _ ↦ X.s.own X.t = true ∧ X.t / pageCells < X.c.n ∧
+      gOf (σN S) (ens.envAt k g st.data) 21 = X.c.pgt + BitVec.ofNat 64 (8 * (X.t / pageCells)) ∧
+      gOf (σN S) (ens.envAt k g st.data) 36 = BitVec.ofNat 64 (cellBytes * (X.t % pageCells)) ∧
+      gOf (σN S) (ens.envAt k g st.data) 37 = BitVec.ofNat 64 (X.t / pageCells) ∧
+      Flag X (gOf (σN S) (ens.envAt k g st.data))) st'.data :=
+    stepped_keep H hst (cut_rsp (B := ens) (rest := []) rfl rfl hA hg) hk hsame rfl
+      fun _ _ ↦ ⟨hown, hidx, h21, h36, h37, by unfold Flag; simp only [hown, ↓reduceIte]; exact hfl⟩
+  refine ⟨_, hA.next (B := pgSlot) (P' := PP X) (H' := NoH) hm hpc hok.1 hfr ?_
+    (bounds_ok H.mid.align (by
+      rw [(base_rs (k := k) (B := pgSlot) (rest := [(21, 8)]) rfl).1]; exact hg'.base))
+    (fun a ha ↦ .inl (covered_all (σ := σN S) (ex := []) (fun _ _ ↦ rfl) hok.2
+      (by rw [List.append_nil] at ha; exact ha.elim id False.elim)))
+    ⟨hg', hm.df.trans hdf, hstep⟩⟩
+  -- The slot's alias: the page table plus `8 ·` the page's index.
+  intro q hq'
+  simp only [pgSlot, mkCut, List.mem_singleton] at hq'
+  subst hq'
+  show slotSym.eval _ = _ + BitVec.ofInt 64 0
+  rw [base2 (k := k) (B := pgSlot) (j := 21) (n := 8) rfl, h21,
+    show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+  show (mkAdd64 (.var 45) (mkBin .mul .W64 (.var 37) (.lit 8))).eval _ = _
+  rw [eval_mkAdd64, eval_mkBin]
+  show gOf (σN S) (ens.envAt k g st.data) 45 +
+    BinOp.apply .mul .W64 (gOf (σN S) (ens.envAt k g st.data) 37) (BitVec.ofNat 64 8) = _
+  rw [hg'.pgt, h37, hmul]
 
 /-- **An own cell's place**: from the page's slot, the cell in its page. -/
-theorem pgSlot_cell (hp : Placed code k) (H : PPre X) (ht : X.t = X.ac) {g : Nat → BitVec 64} {st : MachineState}
+theorem pgSlot_cell (hp : Placed code k) (H : PPre X) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k X.m 8 (Out (pctx X)) NoH pgSlot (PP X) g st) :
     Eventually (step1 Host.exe) (AtP k X cell (PC X)) st := by
-  sorry
+  obtain ⟨hg, hdf, σ2, h2, tb2, hs, hown, hidx, h21, h36, -, hflag⟩ := hA.p
+  refine hA.walk hp wP ⟨trivial, trivial⟩ ⟨fun st' hl ↦ ?_, trivial⟩
+  obtain ⟨hm, -, hpc⟩ := hl
+  have hown0 : (s0 X).own X.t = true := hown
+  -- The cell, in its page.
+  obtain ⟨hpgW, hcellA, hs1⟩ := slot_own hs.held hown0 hidx
+  have hlt : X.t < pageCells * X.c.n := by
+    have := hidx
+    rw [Nat.div_lt_iff_lt_mul (by decide)] at this
+    rwa [Nat.mul_comm]
+  have hg' : Gh X (gOf (σP wP.S0) (pgSlot.envAt k g st.data)) :=
+    hg.over (lookup_none (ks := [22]) rfl (by simp [keptGh]))
+  have h22 : gOf (σP wP.S0) (pgSlot.envAt k g st.data) 22 = cellAddr X.c.pg X.t := by
+    show (rg wP.S0 .rax).eval _ = _
+    rw [ok_P_rax]
+    show BinOp.apply .add .W64 ((pgSlot.envAt k g st.data).load 2 0 8) (g 36) = _
+    simp only [BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq]
+    rw [ProverX64V3Clmul.Pool.load_eq_wordOf, base2 (k := k) (B := pgSlot) (j := 21) (n := 8) rfl,
+      h21, h36, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
+    show BitVec.ofNat 64 (wordOf st.data.dmem _ 8) + _ = _
+    rw [hpgW.2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+    rfl
+  have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
+  have hk0 : Kept X.m.dmem st'.data.dmem := hA.kept.trans hk
+  have hsame := same_of_nil hA.wf hm (FrameAddress.edgeOk2_lim ok_PC.1)
+  -- The page, a region of the machine at the entry.
+  have hj : X.t / pageCells < X.c.n := hidx
+  have hmemP := page_mem (pg := X.c.pg) (sa := X.c.sa) (ga := X.c.ga) (pgt := X.c.pgt) (h := X.h1) (gh := X.c.gh)
+    hj X.s.mem.g
+  have hnwP := H.on.held.disj.1 _ hmemP
+  have hoff : cellBytes * (X.t % pageCells) + 32 ≤ cellBytes * pageCells := by
+    show 32 * (X.t % 65536) + 32 ≤ 32 * 65536
+    have := Nat.mod_lt X.t (show 0 < 65536 by decide)
+    omega
+  have hpR : (X.c.pg (X.t / pageCells), cellBytes * pageCells) ∈ pageRegs X.c.pg X.c.n :=
+    List.mem_map.2 ⟨_, List.mem_range.2 hj, rfl⟩
+  have hmapP : Mapped X.m.dmem (X.c.pg (X.t / pageCells)) (cellBytes * pageCells) :=
+    H.on.held.mapped _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+      (List.mem_cons_of_mem _ hpR)))
+  have hfr : Fresh2 X.m st'.data (Out (pctx X)) cell (gOf (σP wP.S0) (pgSlot.envAt k g st.data))
+      2 := by
+    refine fresh3 (B := cell) (j := 22) (n := 32) rfl hg' ?_ ?_ ?_ ?_
+      (fun h ↦ absurd (by decide) h) ?_
+    all_goals rw [h22]
+    · exact fun i hi ↦ hk0 _ (mapped_sub hmapP hoff i hi)
+    · exact noWrap_sub hnwP hoff (by decide)
+    · exact apart_sub hnwP hoff (by decide) (apart_symm (H.frame.seg _ hmemP))
+    · exact apart_sub hnwP hoff (by decide)
+        (apart_symm ((List.pairwise_cons.1 H.on.held.disj.2).1 _ (List.mem_cons_of_mem _
+          (List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _ hpR))))))
+    · exact fun _ i hi ↦ .inl (.inr (.inr (.inr (.inl ⟨X.t, hlt, hown, inRange_add hi⟩))))
+  have hcell' : CellAt st'.data.dmem (cellAddr X.c.pg X.t) (cx X) :=
+    CellAt.agree hcellA fun i _ ↦ hsame _
+  have hstep : Stepped X putFr (s1 X) (fun h2 ↦
+      CellAt st'.data.dmem (gOf (σP wP.S0) (pgSlot.envAt k g st.data) 22) (cx X) ∧
+      SlotPlace X h2 (gOf (σP wP.S0) (pgSlot.envAt k g st.data) 22) ∧
+      Flag X (gOf (σP wP.S0) (pgSlot.envAt k g st.data))) st'.data := by
+    have e1 : s1 X = s0 X := hs1
+    rw [e1]
+    exact stepped_keep H (Q := fun _ ↦ True) ⟨σ2, h2, tb2, hs, trivial⟩
+      (cut_rsp (B := pgSlot) (rest := [(21, 8)]) rfl rfl hA hg) hk hsame rfl
+      fun _ _ ↦ ⟨by rw [h22]; exact hcell', .inl ⟨hown, h22, hlt⟩, hflag⟩
+  exact .done _ ⟨_, hA.next (B := cell) (P' := PC X) (H' := NoH) hm hpc ok_PC.1 hfr
+    (fun q hq ↦ by cases hq)
+    (bounds_ok H.mid.align (by
+      rw [(base_rs (k := k) (B := cell) (rest := [(22, 32)]) rfl).1]; exact hg'.base))
+    (fun a ha ↦ .inl (covered_all (σ := σP wP.S0) (ex := []) (fun _ _ ↦ rfl) ok_PC.2
+      (by rw [List.append_nil] at ha; exact ha.elim id False.elim)))
+    ⟨hg', hm.df.trans hdf, hstep⟩⟩
 
 end
 

@@ -202,6 +202,9 @@ theorem ok_C_store : (∀ i < 8, findWrite 2 (0 + i) wC.S0.mem = some (.var 30, 
     (∀ i < 8, findWrite 2 (16 + i) wC.S0.mem = some (.var 32, i)) ∧
     (∀ i < 1, findWrite 2 (28 + i) wC.S0.mem = some (.lit 2, i)) := by heavy_decide
 
+/-- The store leaves the count's bytes. -/
+theorem ok_C_keep : ∀ i < 4, findWrite 2 (24 + i) wC.S0.mem = none := by heavy_decide
+
 /-- The flag `abandoned`'s store. -/
 theorem ok_C_ab : (∀ i < 1, findWrite 1 (264 + i) wC.S1.mem = some (.lit 1, i)) ∧
     (∀ i < 1, findWrite 1 (264 + i) wC.S2.mem = some (.lit 1, i)) ∧
