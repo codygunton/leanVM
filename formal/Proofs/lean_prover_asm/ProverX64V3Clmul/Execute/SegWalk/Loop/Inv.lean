@@ -157,6 +157,8 @@ structure HintPre [Kraken.Labels] (c : Ctx) (s : LS) (i n : Nat) (hp sp : BitVec
   rdi : reg m .rdi = hintAddr hp i
   w32 : WordAt m.dmem (c.slot 32) 8 (hintAddr hp i).toNat
   r14 : ((reg m .r14).setWidth 32).toNat = sid
+  /-- R14 the stream's index in full (the dispatch's `movl` zero-extends it). -/
+  r14Full : reg m .r14 = BitVec.ofNat 64 sid
   r10 : reg m .r10 = c.sa
   hint : WordAt m.dmem (hintAddr hp i) 4 (hintTag h) ∧ c.LK.HintAt m.dmem (hintAddr hp i) h
   hintReads : NoWrap (hintAddr hp i) 40 ∧ ∀ j < 40, c.K.reads (hintAddr hp i + BitVec.ofNat 64 j)
@@ -164,6 +166,11 @@ structure HintPre [Kraken.Labels] (c : Ctx) (s : LS) (i n : Nat) (hp sp : BitVec
   wf : hintWF h
   /-- Not a print hint (`Ctx.planWF`'s `Plan.NoPrint`): `Print`'s handler is never entered. -/
   noPrint : h.isPrint = false
+  /-- What the hint's fields point to (`AllocArm`'s sizes) among the shared reads. -/
+  refReads : ∀ p, WalkMem.hintRefs m.dmem (hintAddr hp i) h p → c.K.reads p
+  /-- An `AllocArm`'s fields in full, its sizes past its 40 bytes. -/
+  armFields : ∀ ptr sel sizes, h = .allocArm ptr sel sizes →
+    WalkMem.allocArmFields m.dmem (hintAddr hp i) ptr sel sizes
 
 /-- A hint keeps the segment's rows and pending counts: it records no row and bumps no count (the
 handler's `RowsAt` in `On` and its machine trace show it). -/

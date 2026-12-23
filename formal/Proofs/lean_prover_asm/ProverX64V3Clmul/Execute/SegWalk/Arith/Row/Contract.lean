@@ -5,6 +5,8 @@ public import ProverX64V3Clmul.Execute.SegWalk.Callees
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Reads.Plan
 public import Bridge.ProverAsm.Statement.RawVec
 public import Bridge.ProverAsm.Statement.Runtime.Alloc
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Cuts
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.TblCuts
 
 /-!
 # `walk::<Segment>`'s `Xor`/`Mul` handler (x86-64), `row`: its contract
@@ -37,28 +39,17 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier ProverA
 open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 open ProverAsm.Model.Segments (SegMem)
 open ProverAsm.Model.Hints (GPow)
+open ProverX64V3Clmul.Execute.SegWalk.RowKit (fixupGrowOneSym)
 
 @[expose] public section
-
-/-- `RawVec<Fixup>::grow_one` (12 bytes aligned to 4). -/
-def fixupGrowOneSym : Label :=
-  "_RNvMs4_NtCsgFX3jaOk65H_5alloc7raw_vecINtB5_6RawVecNtNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu8segments5FixupE8grow_oneBS_"
-
-/-- `RawVec<Vec<Drow>>::grow_one`, a table's chunks' (24 bytes aligned to 8); `XOR`'s and `MUL`'s
-rows share `Drow`'s layout, and rustc one copy. -/
-def chunksGrowOneSym : Label :=
-  "_RNvMs4_NtCsgFX3jaOk65H_5alloc7raw_vecINtB5_6RawVecINtNtB7_3vec3VecNtNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5trace4DrowEE8grow_oneB18_"
 
 /-- **The callees' contracts**, with `S` bytes of stack. -/
 structure Callees [Host] (rt : Runtime) (S : Nat) : Prop where
   over : OverSpec rt S
   pend : GrowOneSpecFor Reads.RC.pendGrowLabel 8 4 rt S
   fixup : GrowOneSpecFor fixupGrowOneSym 12 4 rt S
-  chunks : GrowOneSpecFor chunksGrowOneSym 24 8 rt S
+  chunks : GrowOneSpecFor RowKit.drowChunksSym 24 8 rt S
   malloc : MallocSpec rt S
-
-/-- The table of the op's row: `XOR` `0`, `MUL` `1`. -/
-def tableOf (isXor : Bool) : Nat := if isXor then 0 else 1
 
 end
 

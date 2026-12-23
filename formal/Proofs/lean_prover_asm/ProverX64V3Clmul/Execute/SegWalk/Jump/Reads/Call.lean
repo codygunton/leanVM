@@ -16,7 +16,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.Arith.Reads.Call
 (`RowKit.callSegW`), the machine after it `read`'s (`ReadOut`: the result's tag, word and count).
 
 - `ReadOut`: the result's words as `ReadKSpec` states them;
-- `outOk_frame`: a frame range above the rows' area is a call's `OutOk`, apart from the machine;
+- `outOk_frame`: a frame range above the rows' area is a call's `SegOutOk`;
 - `read_call`: the call leaf to the cut after it.
 -/
 
@@ -46,15 +46,33 @@ public section
 
 variable [Host] {k : Nat} {r : RC}
 
+/-- **A region apart from the frame is apart from a frame range** `n` bytes at `R + o`. -/
+theorem apart_frame {z : HCtx} (Z : HFrame z) {o n : Nat} (hn : 0 < n) (hlo : 1456 ≤ o)
+    (hon : o + n ≤ 2800) {y : BitVec 64} {l : Nat}
+    (hap : Apart (frameReg z.R).1 (frameReg z.R).2 y l) :
+    Apart (z.R + BitVec.ofNat 64 o) n y l := by
+  have hT1 := Z.on.rt.1.1
+  rw [Z.rsp] at hT1
+  obtain ⟨-, he, -⟩ := FrameAddress.frame_sub Z (j := o + 8) (n := n) (by omega)
+    (by unfold frameRegBytes; omega) hn
+  rw [Nat.add_sub_cancel] at he
+  have hfnw : NoWrap (frameReg z.R).1 (frameReg z.R).2 := Z.frame.noWrap
+  unfold Apart at hap ⊢
+  unfold frameReg frameRegBytes at hap hfnw
+  dsimp only at hap hfnw
+  rw [ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (S := 8) (by omega)] at hap
+  rw [he]
+  omega
+
 /-- **A frame range above the rows' area is a call's result**: at a call (RSP `R - 8`) from a
 cut's machine `d` (its frame `HFrame`), memory kept since `d`: the `n` bytes at `R + o` are
-`OutOk`, apart from the machine's regions, frame bytes off the rows' area. -/
+`SegOutOk` (`OutOk`, apart from the machine's regions and its empty tables' groups, off `TABLE`),
+frame bytes off the rows' area. -/
 theorem outOk_frame {z : HCtx} (Z : HFrame z) {d1 : MachineData}
     (hk : Kept z.m0.dmem d1.dmem) (hr1 : rspOf d1 = z.R - 8#64) {o n : Nat} (hn : 0 < n)
     (hlo : 1456 ≤ o) (hon : o + n ≤ 2800) :
-    OutOk z.σ d1 z.S (z.R + BitVec.ofNat 64 o) n ∧
-      (∀ x ∈ segRegions z.sa z.ga z.pgt z.n z.pg z.h z.gh z.s.mem.g,
-        Apart (z.R + BitVec.ofNat 64 o) n x.1 x.2) ∧
+    SegOutOk z.σ d1 z.S z.sa z.ga z.pgt z.n z.pg z.h z.gh z.s.mem.g z.tb
+        (z.R + BitVec.ofNat 64 o) n ∧
       ∀ p, InRange (z.R + BitVec.ofNat 64 o) n p →
         InRange (frameReg z.R).1 (frameReg z.R).2 p ∧ ¬ rowsArea z.R p := by
   have hT1 := Z.on.rt.1.1
@@ -67,9 +85,12 @@ theorem outOk_frame {z : HCtx} (Z : HFrame z) {d1 : MachineData}
         rw [ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (S := 8) (by omega)]; omega),
       ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (S := 8) (by omega)]
   have hfnw : NoWrap (frameReg z.R).1 (frameReg z.R).2 := Z.frame.noWrap
-  refine ⟨⟨fun i hi ↦ hk _ (FrameAddress.frame_byte Z (hin _ (inRange_off0 hi))).1, hnw,
+  have hT := Z.frame.table _ List.mem_cons_self
+  refine ⟨⟨⟨fun i hi ↦ hk _ (FrameAddress.frame_byte Z (hin _ (inRange_off0 hi))).1, hnw,
     fun p ⟨x, hx, hp⟩ ho ↦ ?_, fun l hl i hi hp ↦ Z.frame.got l hl i hi (hin _ hp), ?_⟩,
-    fun x hx ↦ ?_, fun p hp ↦ ⟨hin p hp, fun hra ↦ ?_⟩⟩
+    fun x hx ↦ apart_frame Z hn hlo hon (Z.frame.seg x hx),
+    fun x hx ↦ ?_, fun c hc ↦ apart_frame Z hn hlo hon (Z.frame.empty c hc)⟩,
+    fun p hp ↦ ⟨hin p hp, fun hra ↦ ?_⟩⟩
   · rw [List.mem_singleton.1 hx] at hp
     exact (FrameAddress.frame_byte Z (hin p hp)).2.1 ho
   · rw [hr1]
@@ -77,13 +98,9 @@ theorem outOk_frame {z : HCtx} (Z : HFrame z) {d1 : MachineData}
     right
     rw [e2, he]
     omega
-  · have hap := Z.frame.seg x hx
-    unfold Apart at hap ⊢
-    unfold frameReg frameRegBytes at hap hfnw
-    dsimp only at hap hfnw
-    rw [ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (S := 8) (by omega)] at hap
-    rw [he]
-    omega
+  · rw [List.mem_singleton.1 hx]
+    exact ⟨apart_frame Z hn hlo hon hT.1,
+      fun hb hhb b hb' ↦ apart_frame Z hn hlo hon (hT.2 hb hhb b hb')⟩
   · have h1 := (ProverX64V3Clmul.Runtime.inRange_iff hnw).1 hp
     rw [he] at h1
     have h2 := rowsArea_wide hra
@@ -108,9 +125,8 @@ theorem readK_spec (hK : ReadKSpec r.c.rt r.c.S) {σc : RtState} {hc : SegHdrs} 
     {tbc : Option GPowHdr} (a : Nat) (out : BitVec 64) :
     SpecOrStop (Kraken.label! readKLabel)
       (fun m ↦ (SegCallPre r.c.rt r.c.S σc r.c.sa hc sc r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh tbc m ∧
-          OutOk σc m r.c.S (reg m .rdi) faultBytes ∧
-          (∀ x ∈ segRegions r.c.sa r.c.ga r.c.pgt r.c.n r.c.pg hc r.c.gh sc.mem.g,
-            Apart (reg m .rdi) faultBytes x.1 x.2) ∧
+          SegOutOk σc m r.c.S r.c.sa r.c.ga r.c.pgt r.c.n r.c.pg hc r.c.gh sc.mem.g tbc
+            (reg m .rdi) faultBytes ∧
           sc.seg.nbump + 1 < 2 ^ 8 ∧ (sc.slot (u32Arg m .r8)).1.count + 1 < 2 ^ 32) ∧
         reg m .rsi = r.c.sa ∧ u32Arg m .r8 = a ∧ reg m .rdi = out)
       (fun m m' ↦ SegCallPost r.c.rt r.c.S σc r.c.sa hc sc r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh tbc
@@ -179,14 +195,14 @@ theorem read_call (hK : ReadKSpec r.c.rt r.c.S) (P : r.Pre) {A B : Cut2} (hrs : 
   have ha1 : u32Arg st1.data .r8 = a := (Arith.Reads.RC.u32_trunc hm hr8).trans ha
   -- The machine at the cut is a handler's frame.
   have Z := RowKit.RC.Seg.hf P hS hrA hdf
-  obtain ⟨hout, hapart, hW⟩ := outOk_frame Z hk1 hr1 (o := o) (n := faultBytes) (by decide) ho1
+  obtain ⟨hout, hW⟩ := outOk_frame Z hk1 hr1 (o := o) (n := faultBytes) (by decide) ho1
     (by simp only [faultBytes]; omega)
   refine RowKit.RC.callSegW (W' := fun _ ↦ InRange (r.c.R + BitVec.ofNat 64 o) faultBytes) P hrs hrsp hA hS
     hm hpc rfl hok hrsp1 hl (fun a' ha' ↦ by rw [hhi] at ha'; obtain ⟨_, hq, _⟩ := ha'; cases hq)
     rfl rfl ?_ rfl (fun _ h ↦ h)
     (readK_spec hK a (r.c.R + BitVec.ofNat 64 o) (σc := σc) (hc := hc) (sc := sc) (tbc := tbc))
-    hW (fun a' ha' ↦ ?_) (fun hPc ↦ ⟨⟨hPc, by rw [hrdi1]; exact hout, by rw [hrdi1]; exact hapart,
-      hnb, by rw [ha1]; exact hcnt⟩, hrsi1, ha1, hrdi1⟩)
+    hW (fun a' ha' ↦ ?_) (fun hPc ↦ ⟨⟨hPc, by rw [hrdi1]; exact hout, hnb, by rw [ha1]; exact hcnt⟩,
+      hrsi1, ha1, hrdi1⟩)
     (Arith.Reads.own_read sc a) (fun a' ha' ↦ ?_) (fun j hj b n hb ↦ ?_) hcov hborn hσ hbd
     fun st2 σ' h' tb' hS2 hret hdf2 ↦ ⟨fresh2_none hBrs, (fun q hq ↦ by rw [hal] at hq; cases hq),
       hB st2 σ' h' tb' hS2 hret hdf2⟩

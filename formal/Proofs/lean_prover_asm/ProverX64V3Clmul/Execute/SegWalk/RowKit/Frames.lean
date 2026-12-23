@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.PushStep
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.PushStep
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Bump
 
 /-!

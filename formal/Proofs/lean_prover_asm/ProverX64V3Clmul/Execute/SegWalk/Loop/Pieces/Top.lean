@@ -302,14 +302,16 @@ theorem top_piece (hpl : Placed code k) {s0 : LS} {i : Nat} {st : MachineState}
     exact hvt
   refine .done _ (.inl ⟨s, l, h, sid, hi, pass, hl, (Prod.eta _).symm, hup, hks, hrows,
     ⟨hon', hiter, ⟨w112, hkeep (by decide) (by decide) w792, hkeep (by decide) (by decide) w472,
-      hkeep (by decide) (by decide) w512⟩, ?_, w32, ?_, ?_, ⟨htag.of_agree fun j hj ↦ hHint j (by omega),
+      hkeep (by decide) (by decide) w512⟩, ?_, w32, ?_, ?_, ?_, ⟨htag.of_agree fun j hj ↦ hHint j (by omega),
       c.LK.hintAt_frame _ _ _ _ hfields hHint⟩, H.planReads _ hqH,
-      c.planWF.1 _ l hl _ (List.getElem_mem hi), c.planWF.2 _ l hl _ (List.getElem_mem hi)⟩,
+      c.planWF.1 _ l hl _ (List.getElem_mem hi), c.planWF.2 _ l hl _ (List.getElem_mem hi),
+      (hon'.held.refs pc hpcLt l hl i hi).1, (hon'.held.refs pc hpcLt l hl i hi).2⟩,
     acc.step hon hown hstep, ?_⟩)
   · rw [hreg hrdi, hHintA]
   · rw [hreg hr14, show (Sym.load 6 0 4).eval env = env.load 6 0 4 from rfl, hSid]
     simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat]
     omega
+  · rw [hreg hr14, show (Sym.load 6 0 4).eval env = env.load 6 0 4 from rfl, hSid]
   · rw [hreg hr10l]; exact hr10
   · rw [hpc']
     show Int64.ofBitVec (topJmp.eval env) = _

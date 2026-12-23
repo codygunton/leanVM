@@ -2,17 +2,16 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Bump.Cuts
 public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Call
-public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.Pend
-public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.Own
-public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.Over
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Evals
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Model
+public import ProverX64V3Clmul.Execute.SegWalk.Arith.Reads.Plan
 
 /-!
 # An opcode handler's row piece (x86-64): `bump(c)`, its cuts and what holds at them
 
 `walk::<Segment>` inlines `Machine::bump(c)` (`segments.rs:659`) in the handlers that push a row
 (`Arith.Row`'s for `Xor`/`Mul`; `Set`'s, `Deref`'s), with the same code up to the registers it
-picks and the order of its tests. This is `Arith.Row`'s bump on `RowKit`'s frame, for any op: the
-cuts are built by the `*Of` constructors from the instance's directives, registers and words; the
+picks and the order of its tests. On `RowKit`'s frame, for any op: the cuts are built by the `*Of` constructors from the instance's directives, registers and words; the
 cell `c` is ghost `30` at every cut.
 
 | cut | model | regions from 3 |
@@ -34,7 +33,6 @@ namespace ProverX64V3Clmul.Execute.SegWalk.RowKit
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
-open ProverX64V3Clmul.Execute.SegWalk.Arith.Row (anyE OverAt pendSlotS)
 open ProverAsm.Model.Segments (SegMem)
 open ProverAsm.Model.Execute (Cell maxCells)
 open ProverAsm.Model.Hints (GPow)
@@ -147,8 +145,8 @@ theorem s1_own (s : SegMem GPow) (c : Nat) : (s1 s c).own c = s.own c := rfl
 theorem sC_pending (s : SegMem GPow) (c : Nat) :
     (sC s c).seg.pending = s.seg.pending ∧ (sC s c).seg.nbump = s.seg.nbump ∧
       (sC s c).seg.own = s.seg.own ∧ (sC s c).mem.g = s.mem.g := by
-  obtain ⟨h1, h2, h3⟩ := Arith.Row.over_seg_pending (s.ensure c) c
-  have ho := Arith.Row.over_segOwn (s.ensure c) c
+  obtain ⟨h1, h2, h3⟩ := RowKit.over_seg_pending (s.ensure c) c
+  have ho := RowKit.over_segOwn (s.ensure c) c
   unfold sC SegMem.setSlot
   split
   · exact ⟨h1, h2, ho, by simp only [ProverAsm.Model.Execute.Mem.setCell]; rw [sO, h3]; rfl⟩
@@ -157,8 +155,8 @@ theorem sC_pending (s : SegMem GPow) (c : Nat) :
 theorem sC_own_g (s : SegMem GPow) (c : Nat) :
     (sC s c).seg.own = (sO s c).seg.own ∧ (sC s c).mem.g = (sO s c).mem.g := by
   obtain ⟨-, -, ho, hg⟩ := sC_pending s c
-  have h1 := Arith.Row.over_segOwn (s.ensure c) c
-  have h2 := (Arith.Row.over_seg_pending (s.ensure c) c).2.2
+  have h1 := RowKit.over_segOwn (s.ensure c) c
+  have h2 := (RowKit.over_seg_pending (s.ensure c) c).2.2
   exact ⟨ho.trans (by rw [sO, h1]; rfl), hg.trans (by rw [sO, h2]; rfl)⟩
 
 /-- **`bump(c)` on another cell**: the overlay cell's count raised (`sC`), the pending count
@@ -197,6 +195,9 @@ theorem sB_rows (s : SegMem GPow) (c : Nat) : (sB s c).seg.rows = s.seg.rows := 
     unfold sO SegMem.over
     cases (s.ensure c).foreign c <;> simp only [Bool.false_eq_true, ↓reduceIte] <;> split <;> rfl
   · rw [sB_own s h]; rfl
+
+/-- **`bump(c)` keeps the rows' counts**, on the model's machine. -/
+theorem bump_rows (s : SegMem GPow) (c : Nat) : (s.bump c).2.seg.rows = s.seg.rows := sB_rows s c
 
 end
 

@@ -70,11 +70,13 @@ variable (reads)
 /-! ## The shared data -/
 
 /-- **The plan at `pl` in the layout `ph`** (`PlanAt`, the loop kit's hints and ops), the ranges
-the loop reads not wrapping and among the shared reads: `SharedLaws.shared_plan`'s conclusion. -/
+the loop reads not wrapping and among the shared reads, what its hints point to (`RefsOk`):
+`SharedLaws.shared_plan`'s conclusion. -/
 def PlanOk (d : DataMem) (pl : BitVec 64) (ph : PlanHdr) (plan : Plan) : Prop :=
   PlanAt loopKit.HintAt loopKit.OpAt d pl ph plan ∧
-    ∀ c : Ctx, c.pl = pl → c.ph = ph → c.plan = plan → c.lp = lpOf ph →
-      ∀ q, PlanRange c q → NoWrap q.1 q.2 ∧ ∀ j < q.2, reads (q.1 + BitVec.ofNat 64 j)
+    (∀ c : Ctx, c.pl = pl → c.ph = ph → c.plan = plan → c.lp = lpOf ph →
+      ∀ q, PlanRange c q → NoWrap q.1 q.2 ∧ ∀ j < q.2, reads (q.1 + BitVec.ofNat 64 j)) ∧
+    RefsOk reads d (lpOf ph) plan
 
 /-- **The g-power table `g` at `ga` in the blocks `gh`**, sound, its regions pairwise apart, none
 empty, among the shared reads: `SharedLaws.shared_gpow`'s conclusion. -/

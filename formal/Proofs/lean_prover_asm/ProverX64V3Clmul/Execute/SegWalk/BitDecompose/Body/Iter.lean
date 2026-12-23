@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Execute.SegWalk.BitDecompose.Body.StepsL
+public import ProverX64V3Clmul.Execute.SegWalk.BitDecompose.Body.StepsN
 
 /-!
 # `walk::<Segment>`'s `BitDecompose` handler (x86-64), the loop: one iteration
@@ -55,18 +55,8 @@ theorem iter_run (hp : Placed code k) (hO : OverSpec X.d.rt X.d.S)
     Eventually (step1 Host.exe) (fun st ↦ AtP k X exit (PX X fr) st ∨ AtStop st)
       ⟨X.d.m0, Host.addrOf (k + 2953)⟩ := by
   have B := L.bpre H
-  have fromCell : ∀ st, AtP k X cell (PC X fr) st →
-      Eventually (step1 Host.exe) (fun st ↦ AtP k X exit (PX X fr) st ∨ AtStop st) st :=
-    fun _ ⟨_, hC⟩ ↦ (cell_next hp B hC).bind fun _ h ↦ h.elim
-      (fun ⟨_, hT⟩ ↦ (stored_next hp hG B hT).bind fun _ h ↦ h.elim
-        (fun ⟨_, hL⟩ ↦ linked_next hp hSp B hL) fun h ↦ .done _ (.inr h))
-      fun h ↦ .done _ (.inl h)
-  refine (head_lane hp B L (head_at H L)).bind fun _ ⟨_, hLn⟩ ↦
-    (lane_ens hp B L hLn).bind fun _ ⟨_, hN⟩ ↦ (ens_next hp hO B hN).bind fun st h ↦ ?_
-  rcases h with ⟨_, hP⟩ | h | h
-  · exact (pgSlot_cell hp B hP).bind fromCell
-  · exact fromCell st h
-  · exact .done _ (.inr h)
+  exact (head_lane hp B L (head_at H L)).bind fun _ ⟨_, hLn⟩ ↦ (lane_ens hp B L hLn).bind
+    fun _ hN ↦ PutKit.run_ens hp hO hG hSp B.toLPre cuts_ok walks B.v1 B.v2 hN
 
 /-- The frame's bounds: `R` at least 8, the frame's 2800 bytes from it not wrapping. -/
 theorem frame_num (H : HFrame X.d) : 8 ≤ X.d.R.toNat ∧ X.d.R.toNat + 2800 ≤ 2 ^ 64 := by

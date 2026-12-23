@@ -8,7 +8,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.Arith.Reads.Inv
 
 At a cut the piece's machine is on its segment as some `sc`, in the runtime `σc`, the tables `hc`
 and `TABLE` `tbc` (`RC.Seg`): a step from the piece's entry `m` whose own writes `RC.W` are the
-callees' stack and frame bytes off the rows' area (`Arith.Row.Inv`'s, for any op).
+callees' stack and frame bytes off the rows' area.
 
 - `Seg.on`, `Seg.frameOk`: the machine on its segment at a cut, its frame apart;
 - `Seg.write`: the machine's own writes to the segment and the frame are a step;
