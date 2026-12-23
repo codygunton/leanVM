@@ -45,10 +45,10 @@ def Core (pc j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
     RtIn rt r.σ0 r.m0 [(g 31, 128 * r.prog.length)] d ∧
     WordsAt d.dmem (g 31).toNat (stackedUpTo r.prog.length pc (tuplesOf (r.prog.take pc))).toList
 
-/-- The arm's offsets (`opnds`) in ghosts `100` on. -/
+/-- The arm's offsets (`opnds`, `u32`s) in ghosts `100` on. -/
 def Opnds (pc : Nat) (g : Nat → BitVec 64) : Prop :=
   ∀ op, r.prog[pc]? = some op → ∀ s (h : s < (opnds op).length),
-    g (100 + s) = BitVec.ofNat 64 ((opnds op)[s])
+    (opnds op)[s] < 2 ^ 32 ∧ g (100 + s) = BitVec.ofNat 64 ((opnds op)[s])
 
 /-- The tuple's words `known` in ghosts `80` on. -/
 def Tup (pc : Nat) (known : List Nat) (g : Nat → BitVec 64) : Prop :=
@@ -222,7 +222,7 @@ def FrOnly (lim : List (Nat × Nat × Nat)) : Bool :=
 section
 variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {cbs : List UInt8} {prog : List Op}
   {hints : List (Nat × List RHint)} {cbl : List HeapBlock} {m0 : MachineData}
-  {k : Nat} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+  {k : Nat} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g g0 : Nat → BitVec 64}
   {st st' : MachineState}
 
 /-- **A byte of a range of `lim` in the frame** is a frame byte. -/
@@ -241,24 +241,26 @@ theorem inLim_frame (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) (hS : 
   rw [base17 hA, toNat_sub_ofNat (by omega)] at h1 h2
   exact ⟨by omega, by omega⟩
 
-/-- **`Core` across a leaf that writes the frame only**, its ghosts `30` to `55` kept. -/
+/-- **`Core` across a leaf that writes the frame only**, its ghosts `30` to `55` those of `g`
+(the cut's, or others `Core` holds with). -/
 theorem core_leaf {r : Run} (hpre : ProgramNewPre rt S r.σ0 r.cbs r.prog r.hints r.cbl r.m0)
-    (hS : fsz ≤ S) (hA : At2 k r.m0 fsz (Out r.σ0 S r.m0) (Hp r.σ0 r.m0) c P g st)
-    (hc0 : c.rs[0]? = some (17, fsz + 8)) {Sy : SState} (hm : Match (c.envAt k g st.data) Sy st'.data)
+    (hS : fsz ≤ S) (hA : At2 k r.m0 fsz (Out r.σ0 S r.m0) (Hp r.σ0 r.m0) c P g0 st)
+    (hc0 : c.rs[0]? = some (17, fsz + 8)) {Sy : SState} (hm : Match (c.envAt k g0 st.data) Sy st'.data)
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true) (hl : FrOnly lim = true)
     {pc j : Nat} (hcore : Core rt r pc j g st.data) {g' : Nat → BitVec 64}
     (hg : ∀ i, 30 ≤ i → i < 56 → g' i = g i) : Core rt r pc j g' st'.data := by
   obtain ⟨hpc, ht, h32, h34, h35, ⟨hn0, hn1, hal, h30, h33, h36, hmul, h48⟩, hrt, hws⟩ := hcore
-  have hs : SameOutside st.data.dmem st'.data.dmem (InLim (c.envAt k g st.data) lim) :=
+  have hs : SameOutside st.data.dmem st'.data.dmem (InLim (c.envAt k g0 st.data) lim) :=
     hm.sameOutside_within hA.wf hw
-  have hR : ∀ a, InLim (c.envAt k g st.data) lim a → FrameB r.m0 a := fun a ha =>
+  have hR : ∀ a, InLim (c.envAt k g0 st.data) lim a → FrameB r.m0 a := fun a ha =>
     inLim_frame hpre hS hA hc0 hl ha
   have hrt' := RtIn.frame2 hpre hS hrt hs
     (hm.kept_ro hA.wf) hm.df fun a ha => .inl (hR a ha)
   have hown := hrt.2.choose_spec.2.2.2.2.1
   refine ⟨hpc, ht, (hg 32 (by omega) (by omega)).trans h32, (hg 34 (by omega) (by omega)).trans h34,
     by rw [hg 35 (by omega) (by omega), hg 33 (by omega) (by omega)]; exact h35,
-    ⟨hn0, hn1, by rw [hg 31 (by omega) (by omega)]; exact hal, (hg 30 (by omega) (by omega)).trans h30, (hg 33 (by omega) (by omega)).trans h33,
+    ⟨hn0, hn1, by rw [hg 31 (by omega) (by omega)]; exact hal,
+      (hg 30 (by omega) (by omega)).trans h30, (hg 33 (by omega) (by omega)).trans h33,
       (hg 36 (by omega) (by omega)).trans h36,
       fun i hi h8 => (hg (40 + i) (by omega) (by simp [encMult] at hi; omega)).trans (hmul i hi h8),
       by rw [hg 48 (by omega) (by omega), hg 31 (by omega) (by omega)]; exact h48⟩,

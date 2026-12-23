@@ -7,8 +7,8 @@ public import ProverX64V3Clmul.Shim.ProgramNew.Enc.Regions
 
 At a call from the loop (the callee entered `fsz` below the entry's RSP, `Sc + fsz ≤ S`), with
 the runtime along the function (`RtIn`'s parts) and the bytes the function only reads as at the
-entry (`hkeep`): `g_pow`'s precondition (`gpowPre_of`) and `TABLES`' initializer's
-(`ginitPre_of`).
+entry (`hkeep`): the parts of the precondition of `g_pow`'s and `TABLES`' initializer's calls
+(`stackOffLive_call`, `tablesOk_call`, `constsOk_call`).
 -/
 
 namespace ProverX64V3Clmul.Shim.ProgramNew.Enc
@@ -86,6 +86,22 @@ theorem mine_not_new {σ : RtState} (hnf : NewFrom σ0 m0 σ) {b : HeapBlock} (h
     False :=
   (hnf b hb h0 i hi).elim h.2.1 h.not_unm
 
+/-- **A live block is apart from `TABLES`**: live at the entry (`TablesOk`), or handed out since
+(`NewFrom`), its bytes then none of the function's to read. -/
+theorem live_tables_apart (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {σ : RtState}
+    {d : MachineData} (hrt : ProverAsm.Bus.X64.RtAt rt σ0 m0 σ d) (hnf : NewFrom σ0 m0 σ)
+    {b : HeapBlock} (hb : b ∈ σ.live) : Apart b.1 b.2 tablesRegion.1 56 := by
+  obtain ⟨-, hoff, -, -, hlive, -⟩ := pre_tables hpre
+  have hnwT : NoWrap (addrOf gPowTablesLabel) 56 := hoff.1
+  by_cases h0 : b ∈ σ0.live
+  · exact hlive b h0
+  · refine apart_of_bytes hnwT (hrt.2.1.1.2.2 b hb).2.2.2.2.1 (by omega) fun i hi hin => ?_
+    have hnwT' := hnwT
+    unfold NoWrap at hnwT'
+    rw [show tablesRegion.1 = addrOf gPowTablesLabel from rfl, inRange_iff hnwT'] at hin
+    obtain ⟨j, hj, he⟩ := addr_of_range hin.1 hin.2
+    exact mine_not_new hnf hb h0 hi (by rw [he]; exact (tables_safe hpre hj).1)
+
 /-- **`g_pow`'s `TABLES` facts** at a call from the loop. -/
 theorem tablesOk_call (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {Sc : Nat}
     (hS : Sc + fsz ≤ S) {σ : RtState} {d : MachineData} (hrt : ProverAsm.Bus.X64.RtAt rt σ0 m0 σ d)
@@ -93,26 +109,18 @@ theorem tablesOk_call (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {Sc 
     (hrsp : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) (hkeep : Keep σ0 S m0 d) :
     TablesOk σ d Sc [] := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  obtain ⟨-, hoff, hgot, -, hlive, hvt, hvoff, hvown, hvap, -⟩ := pre_tables hpre
+  obtain ⟨-, hoff, hgot, -, -, hvt, hvoff, hvown, hvap, -⟩ := pre_tables hpre
   have hnwT : NoWrap (addrOf gPowTablesLabel) 56 := hoff.1
   have hvmine : ∀ i < 8, Mine σ0 S m0 (addrOf gPowInitVtableLabel + 32#64 + BitVec.ofNat 64 i) :=
     fun i hi => ⟨hvt.1.1 i hi, hvown i hi,
       not_scratch_of_offStack hS0 hS1 hvoff hi⟩
   have hnil : ∀ x : BitVec 64 × Nat, RegionsApart [x] [] := fun _ _ _ h => by
     obtain ⟨_, h, _⟩ := h; cases h
-  refine ⟨htab, offStack_call hS hS0 hrsp hoff, hgot, hnil _, fun b hb => ?_, ?_,
+  refine ⟨htab, offStack_call hS hS0 hrsp hoff, hgot, hnil _,
+    fun b hb => live_tables_apart hpre hrt hnf hb, ?_,
     offStack_call hS hS0 hrsp hvoff,
     fun i hi ho => (hrt.2.2 _ ho).elim (hvmine i hi).2.1 (hvmine i hi).not_unm, hvap, hnil _⟩
-  · by_cases h0 : b ∈ σ0.live
-    · exact hlive b h0
-    · refine apart_of_bytes hnwT (hrt.2.1.1.2.2 b hb).2.2.2.2.1 (by omega)
-        fun i hi hin => ?_
-      have hnwT' := hnwT
-      unfold NoWrap at hnwT'
-      rw [show tablesRegion.1 = addrOf gPowTablesLabel from rfl, inRange_iff hnwT'] at hin
-      obtain ⟨j, hj, he⟩ := addr_of_range hin.1 hin.2
-      exact mine_not_new hnf hb h0 hi (by rw [he]; exact (tables_safe hpre hj).1)
-  · exact ⟨wordAt_congr hvt.1 fun i hi => hkeep _ (hvmine i hi)
+  exact ⟨wordAt_congr hvt.1 fun i hi => hkeep _ (hvmine i hi)
       (not_inRange_of_apart hvoff.1 hnwT hvap hi), hvt.2⟩
 
 /-- **The callees' constants** at a call from the loop. -/

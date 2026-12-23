@@ -6,8 +6,8 @@ public import ProverX64V3Clmul.Shim.ProgramNew.Enc.CallPre
 # The runtime after a call of the encode loop
 
 `rtIn_after`: `RtIn` across a call that keeps the live blocks, whose new live blocks are `TABLES`'
-buffers handed out during the call, and which keeps `TABLES`' buffers; `g_pow`'s return
-(`rtIn_gpow`) and `TABLES`' initializer's (`rtIn_ginit`) are such calls. `words_after`: the stacked
+buffers handed out during the call, and which keeps `TABLES`' buffers (`TabPost`'s calls, `g_pow`
+and `TABLES`' initializer). `words_after`: the stacked
 words across a call whose memory changes only in the runtime's memory, the scratch stack, `TABLES`
 and what was not data memory.
 -/
@@ -44,7 +44,7 @@ theorem rtIn_after (hk : Kept m0.dmem d1.dmem) (hdf : d2.df = false)
     (hnew : ∀ b ∈ σ'.live, b ∉ σ.live → b ∈ gPowBlocks d2.dmem ∧ ∀ i < b.2,
       σ.own (b.1 + BitVec.ofNat 64 i) ∨ (d1.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone)
     (htab' : GPowTablesAt σ' d2.dmem) (hgb : ∀ b ∈ gPowBlocks d1.dmem, b ∈ gPowBlocks d2.dmem)
-    (hnt' : ∀ b ∈ nb, b ∉ gPowBlocks d2.dmem) :
+    (hnt' : ∀ b ∈ nb, b ∉ gPowBlocks d2.dmem) (htf' : TabFrom σ0 m0 d2.dmem) :
     RtIn rt σ0 m0 nb d2 := by
   have hunm : ∀ p, (d1.dmem.get? p).isNone → Unm m0 p := fun p h => by
     unfold Unm
@@ -58,7 +58,7 @@ theorem rtIn_after (hk : Kept m0.dmem d1.dmem) (hdf : d2.df = false)
     h.elim (hrt.2.2 p) fun h => .inr (hunm p h)
   refine ⟨hdf, σ', ⟨hinv, ⟨hla, hgs⟩, fun a ha => hprov a (hown a ha)⟩, htab',
     fun b hb => hkl' b (hkl b hb), fun b hb hb0 => ?_, ⟨how.1, fun b hb => ?_⟩, fun b hb hb0 => ?_,
-    hnt'⟩
+    hnt', htf'⟩
   · by_cases hs : b ∈ σ.live
     · exact (hnl b hs hb0).imp id (hgb b)
     · exact .inr (hnew b hb hs).1
