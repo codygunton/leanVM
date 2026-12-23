@@ -95,10 +95,78 @@ def areaW : List Write :=
 /-- **Phase A's end** (`.LBB19_39`, 180): the areas checked, the arguments saved. -/
 def a39 : Cut2 :=
   mk 180 [(.rbp, .var 100), (.r13, .var 101), (.rbx, .var 102), (.r12, .var 103),
-    (.r14, .var 104), (.rax, .var 105)] areaW
+    (.r14, .var 104), (.rax, .var 105)] areaW (ret := 321)
 
 /-- Phase A's cuts, and the failures' labels `.LBB19_2` (41) and `.LBB19_135` (201). -/
 def cutsA : List Nat := [41, 50, 63, 80, 91, 112, 132, 151, 180, 201]
+
+/-! ## Phase B: the names
+
+From `a39`: no name (`64(%rsp)` zero), the empty `Vec<&str>` and the bytes' count checked, to
+`c56`; else `finish_grow` for `16 · n` bytes (`fgR`), its failure to `retS` (`.LBB19_134`, 199),
+its block to the loop's head `l44` (`.LBB19_44`, 611). Each iteration: the name's byte count
+(region 7, `208(%rsp)`'s word `j`), checked against the bytes left, `from_utf8` (`u8R`), the
+`&str` stored at the buffer's slot `j` (region 6), `j + 1`; the last back at `.LBB19_49` (189),
+the bytes left checked, to `c56`.
+
+| ghost | value | where |
+| --- | --- | --- |
+| 120 | `j`, the names stored | `88(%rsp)`, `112(%rsp)` |
+| 121 | `16 j` | `288(%rsp)` |
+| 122 | `8 (n - j)` | `64(%rsp)` |
+| 123, 124 | the names' bytes left, their pointer | `200(%rsp)`, `184(%rsp)` |
+| 125, 126 | `finish_grow`'s result: the tag, the block | `16(%rsp)`, `24(%rsp)` |
+| 127 | slot `j` of the buffer (region 6) | |
+| 128 | byte count `j` (region 7) | |
+| 129 | name `j`'s byte count | `296(%rsp)` |
+| 130, 131, 132 | `from_utf8`'s result | `16`, `24`, `32(%rsp)` |
+-/
+
+/-- The callee-saved registers of phases B and C: the instructions' count and pointer, the hint
+records' count and pointer. -/
+def bRegs : List (Reg64 × Sym) :=
+  [(.rbp, .var 100), (.r13, .var 101), (.rbx, .var 102), (.r12, .var 103)]
+
+/-- The streams' and values' words and the arm sizes' slice, as `a39` holds them. -/
+def bW : List Write :=
+  [slotW 120 (.var 111), slotW 128 (.var 110), slotW 176 (.var 113), slotW 312 (.var 112),
+    slotW 168 (.var 115), slotW 320 (.var 114), slotW 384 (.var 105), slotW 392 (.var 104)]
+
+/-- **After `finish_grow`** (321): its result at `16(%rsp)`; the names' count, byte counts, bytes. -/
+def fgR : Cut2 :=
+  mk 321 bRegs (bW ++ [slotW 64 (.var 108), slotW 208 (.var 109), slotW 200 (.var 106),
+    slotW 184 (.var 107), slotW 16 (.var 125), slotW 24 (.var 126)])
+
+/-- The names' loop's words: the buffer, the count stored (also the length), the slot's offset, the
+names left, the bytes left and their pointer, the byte counts' pointer. -/
+def lW : List Write :=
+  bW ++ [slotW 88 (.var 120), slotW 96 (.var 30), slotW 104 (.var 31), slotW 112 (.var 120),
+    slotW 288 (.var 121), slotW 64 (.var 122), slotW 200 (.var 123), slotW 184 (.var 124),
+    slotW 208 (.var 109)]
+
+/-- **The names' loop's head** (`.LBB19_44`, 611): byte count `j` in region 7; `from_utf8`
+returns to `623`. -/
+def l44 : Cut2 :=
+  mk 611 bRegs lW [(128, 8)]
+    (aliases := [(.bin .add .W64 (.var 109) (.bin .mul .W64 (.var 120) (.lit 8)), 6, 0)])
+    (ro := [6]) (ret := 623)
+
+/-- **After `from_utf8`** (623): its result at `16(%rsp)`, the name's byte count at `296(%rsp)`,
+the bytes left past it (ghost 133); slot `j` of the buffer in region 6. -/
+def u8R : Cut2 :=
+  mk 623 bRegs
+    (bW ++ [slotW 88 (.var 120), slotW 96 (.var 30), slotW 104 (.var 31), slotW 112 (.var 120),
+      slotW 288 (.var 121), slotW 64 (.var 122), slotW 200 (.var 133), slotW 184 (.var 124),
+      slotW 208 (.var 109), slotW 296 (.var 129), slotW 16 (.var 130), slotW 24 (.var 131),
+      slotW 32 (.var 132)]) [(127, 16)]
+    (aliases := [(.bin .add .W64 (.var 31) (.var 121), 6, 0)]) (ret := 633)
+
+/-- **Phase C's start** (`.LBB19_56`, 215): the names' `Vec`; `vec_with::<Op>` returns to `219`. -/
+def c56 : Cut2 :=
+  mk 215 bRegs (bW ++ namesW) (ret := 219)
+
+/-- Phase B's cuts: the failures (`errNames` 193, `retS` 199), `c56`, `fgR`, `l44`, `u8R`. -/
+def cutsB : List Nat := [193, 199, 215, 321, 611, 623]
 
 
 end

@@ -135,6 +135,11 @@ structure SHyp [Host] (c : SC) : Prop where
   pre : StartPre c.rt (c.S + fsz) c.SM c.σ₀ c.x c.R c.buf c.cap c.m0
   input : InputWith c
 
+/-- **`RandomState::new`'s statics at the entry** (`KeysPre` with `start`'s `S + fsz` bytes of
+stack), on the thread whose block of thread-local storage is at `tb`. A named hypothesis of
+`EntryWalk` until `StartPre` states it (EndTheorem5's 13(a) change; `keysEntry_of_pre` then). -/
+def KeysEntry [Host] (c : SC) (tb : BitVec 64) : Prop := KeysPre c.SM tb c.σ₀ c.m0 (c.S + fsz)
+
 /-! ## The callees -/
 
 /-- `drop_glue::<HashMap<u32, Vec<RHint>>>`'s callees' stack within `S`: its frame and return
