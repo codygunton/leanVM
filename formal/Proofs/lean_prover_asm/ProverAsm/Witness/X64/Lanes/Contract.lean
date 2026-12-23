@@ -2,6 +2,7 @@ module
 
 public import Bridge.ProverAsm.Statement.Runtime.Libc
 public import Bridge.Elf.X64.Spec.Got
+public import ProverAsm.Witness.X64.Consts
 
 /-!
 # The contracts of the witness's `lanes` closures (x86-64)
@@ -19,7 +20,8 @@ public import Bridge.Elf.X64.Spec.Got
 The contracts:
 - `lanesDst`, `LanesDsts`: the destination words and runs;
 - `lanesTables`, `fcLanesTables`, `TablesIn`: the constants each closure reads RIP-relative, at
-  their labels, with their bytes and alignments;
+  their labels, with their bytes and alignments (`fcLanesTables`'s bytes are `Consts`', the
+  assembly's from `rodata-contracts.json`);
 - `LanesPre`, `LanesPost`, `LanesSpec`: `run`'s closure. Bit `c` of destination word `z` of lane `l`
   and word `w` is bit `z` of the state's word `8·(64·l + c) + w`; memory changes only there and on
   the `S` bytes of scratch stack below RSP;
@@ -60,12 +62,12 @@ def lanesTables : List Table :=
     (".LCPI214_3", qwordBytes 6148914691236517205, 8),
     (".LCPI214_5", [255, 0], 2)]
 
-/-- `from_committed`'s closure's constants. -/
+/-- `from_committed`'s closure's constants, their bytes `rodata-contracts.json`'s (`Consts`). -/
 def fcLanesTables : List Table :=
-  [(".LCPI211_1", qwordBytes 1085102592571150095, 8),
-    (".LCPI211_2", qwordBytes 3689348814741910323, 8),
-    (".LCPI211_3", qwordBytes 6148914691236517205, 8),
-    (".LCPI211_4", [255, 0], 2)]
+  [(".LCPI211_1", Consts.lcpi211_1, 8),
+    (".LCPI211_2", Consts.lcpi211_2, 8),
+    (".LCPI211_3", Consts.lcpi211_3, 8),
+    (".LCPI211_4", Consts.lcpi211_4, 2)]
 
 section
 variable [Kraken.Labels]
