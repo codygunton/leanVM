@@ -159,37 +159,18 @@ def dhErr : Cut2 := mk 568 [(.r15, .var 29)] (fW ++ listW 74 75 76) (ret := 570)
 /-- A stream's failure (`.LBB19_113`, 636): R15 the status; the stream's drop returns to `639`. -/
 def dropS : Cut2 := mk 636 [(.r15, .var 29)] (gW ++ nameW ++ streamW 95 96 97) (ret := 639)
 
-/-- A failure with the name's `String` (`.LBB19_107`, 642): R15 the status; `free` returns to
-`645`. -/
-def freeName : Cut2 := mk 642 [(.r15, .var 29)] (gW ++ nameW) (ret := 645)
+/-- A failure with the name's `String` (`.LBB19_107`, 642): R15 the status; the name's capacity
+(`208(%rsp)`) and buffer (`64(%rsp)`), its length not yet saved on the path from `string_of`
+(`.LBB19_105`); `free` returns to `645`. -/
+def freeName : Cut2 :=
+  mk 642 [(.r15, .var 29)] (namesW ++ opsW ++ mapW ++ witW ++ [slotW 208 (.var 89), slotW 64 (.var 90)])
+    (ret := 645)
 
-/-- The cuts of the walks. -/
+/-- The cuts of the walks (`Shim/Start/FGChecks.lean` runs them). -/
 def cutsFG : List Nat :=
   [341, 350, 365, 383, 390, 403, 412, 415, 418, 426, 443, 448, 456, 469, 484, 492, 509, 512, 535,
     543, 568, 570, 636, 639, 642, 645, 744]
 
-sym_walk wGroup := run code jt cutsFG group.i group.S
-sym_walk wVw4 := run code jt cutsFG vw4.i vw4.S
-sym_walk wHint := run code jt cutsFG hint.i hint.S
-sym_walk wDh := run code jt cutsFG dh.i dh.S
-sym_walk wPushed := run code jt cutsFG pushed.i pushed.S
-sym_walk wIns := run code jt cutsFG ins.i ins.S
-sym_walk wDropt := run code jt cutsFG dropt.i dropt.S
-sym_walk wVwOp := run code jt cutsFG vwOp.i vwOp.S
-sym_walk wStreams := run code jt cutsFG streams.i streams.S
-sym_walk wName5 := run code jt cutsFG name5.i name5.S
-sym_walk wSo := run code jt cutsFG so.i so.S
-sym_walk wVwS := run code jt cutsFG vwS.i vwS.S
-sym_walk wEntry5 := run code jt cutsFG entry5.i entry5.S
-sym_walk wVwE := run code jt cutsFG vwE.i vwE.S
-sym_walk wExt := run code jt cutsFG ext.i ext.S
-sym_walk wPushE := run code jt cutsFG pushE.i pushE.S
-sym_walk wPushW5 := run code jt cutsFG pushW5.i pushW5.S
-sym_walk wErr639 := run code jt cutsFG err639.i err639.S
-sym_walk wL91 := run code jt cutsFG l91.i l91.S
-sym_walk wDhErr := run code jt cutsFG dhErr.i dhErr.S
-sym_walk wDropS := run code jt cutsFG dropS.i dropS.S
-sym_walk wFreeName := run code jt cutsFG freeName.i freeName.S
 
 
 end
