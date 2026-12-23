@@ -11,8 +11,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.Arith.Reads.Plan
 
 `walk::<Segment>` inlines `Machine::bump(c)` (`segments.rs:659`) in the handlers that push a row
 (`Arith.Row`'s for `Xor`/`Mul`; `Set`'s, `Deref`'s), with the same code up to the registers it
-picks and the order of its tests. This is `Arith.Row`'s bump on `RowKit`'s frame, for any op: the
-cuts are built by the `*Of` constructors from the instance's directives, registers and words; the
+picks and the order of its tests. On `RowKit`'s frame, for any op: the cuts are built by the `*Of` constructors from the instance's directives, registers and words; the
 cell `c` is ghost `30` at every cut.
 
 | cut | model | regions from 3 |
@@ -196,6 +195,9 @@ theorem sB_rows (s : SegMem GPow) (c : Nat) : (sB s c).seg.rows = s.seg.rows := 
     unfold sO SegMem.over
     cases (s.ensure c).foreign c <;> simp only [Bool.false_eq_true, ↓reduceIte] <;> split <;> rfl
   · rw [sB_own s h]; rfl
+
+/-- **`bump(c)` keeps the rows' counts**, on the model's machine. -/
+theorem bump_rows (s : SegMem GPow) (c : Nat) : (s.bump c).2.seg.rows = s.seg.rows := sB_rows s c
 
 end
 

@@ -1,22 +1,17 @@
 module
 
-public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.End
-public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.Run
-public import ProverX64V3Clmul.Execute.SegWalk.Arith.Pieces
+public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.Bump
+public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.TblW
+public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.Contract
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Run
+import ProverAsm.Heavy
 
 /-!
 # `walk::<Segment>`'s `Xor`/`Mul` handler (x86-64), `row`: the piece's contract
 
-`push_run`: from the drain's end (`drainedCut`) through the chunk and the row's push to the back
-edge (9534), the handler's `OpNext` (`end_next`), or a stop entry. `row_spec`: `RowSpec`, `bump(ac)`
-and the drain (`to_drained`), then `push_run`.
-
-The row's push is proved over the segment's machine (`Push`, `PreRow`, `postRow`) rather than
-through `WalkMem/RowPush.lean`'s `RowPushed.of_inChunk`/`of_newChunk`: those are stated over
-`walk::<Mem>`'s `RowSetAt`/`RowsHdr` (a `RowSet` at a frame word, a row count per table, no
-chunks' lengths) and conclude `RowPushed`, which says nothing on the live blocks, the runtime or
-`RowTableAt`'s counts and caps that `OpNext` needs; a bridge would restate both shapes and still
-leave the runtime's part (`LiveSwap`, `Handed`) to prove here.
+`RowSpec`: from `row`'s entry (directive 9257) under `RowPre`, `bump(c)` (`to_tag`), then the op's
+table's drain and the row's push (`RowKit.DC.row_run` on `tblOf isXor`, `tblW isXor`), to the back
+edge (9534) with `OpNext` to `rowOut` (`end_next`), or a stop entry.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.Arith.Row
@@ -25,101 +20,171 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
 open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.SegmentsSegment (code)
+open ProverX64V3Clmul.Execute.SegWalk.RowKit (RC DC)
+open ProverX64V3Clmul.Execute.SegWalk.RowKit.RC (env_gh frame_nums rsp_at)
+open ProverX64V3Clmul.KeccakGkr (not_inRange_of_apart' not_isNone_of_isSome)
 open ProverAsm.Model.Segments (SegMem)
 open ProverAsm.Model.Hints (GPow)
 
+/-! ## The back edge -/
+
 public section
 
-variable [Host] {k : Nat} {r : RC}
+variable [Host] {k : Nat} {r : DC}
 
-namespace RC
+omit [Host] in
+/-- The next pc, `pc + 1` at 32 bits. -/
+theorem pc1_eval {pc : Nat} (h : pc + 1 < 2 ^ 32) :
+    (BinOp.apply .add .W32 (UnOp.apply (.bytes 0 4) .W64 (BitVec.ofNat 64 pc))
+      (BitVec.ofNat 64 1)).toNat % 2 ^ 32 = pc + 1 := by
+  have hb : Sym.bytesOf (BitVec.ofNat 64 pc) 0 4 = BitVec.ofNat 64 pc := by
+    unfold Sym.bytesOf
+    rw [FrameAddress.toNat_ofNat_lt (by omega), Nat.mul_zero, Nat.pow_zero, Nat.div_one,
+      Nat.mod_eq_of_lt (show pc < 2 ^ (8 * 4) by omega)]
+  simp only [BinOp.apply, UnOp.apply, ext, Sym.low, Width.bits, hb, BitVec.toNat_setWidth,
+    BitVec.toNat_add, BitVec.toNat_ofNat]
+  omega
 
-/-- **The chunk and the row's push**: from the drain's end to the back edge, or a stop entry. -/
-theorem push_run {T : Tbl} (P : r.Pre) (hp : Placed code k) (hT : T = mulT ∨ T = xorT)
-    (hTr : r.T = T) (W : TblW T) (hM : MallocSpec r.c.rt r.c.S)
-    (hG : GrowOneSpecFor chunksGrowOneSym 24 8 r.c.rt r.c.S) (hrl : r.nR < 2 ^ 32)
+/-- **A dirty frame byte at the back edge is `fw`'s.** -/
+theorem dirty_fw (P : r.Pre) {g : Nat → BitVec 64} (hg : r.Gh g)
+    {d : MachineData} {p : BitVec 64} (hf : InRange (frameReg r.c.R).1 (frameReg r.c.R).2 p)
+    (hp : InLim (endCut.envAt k g d) endCut.dirty p) : fw r.c p := by
+  have HF := P.op.toHFrame
+  obtain ⟨h0, h1, -, -, -⟩ := env_gh (k := k) (B := endCut) (more := []) rfl hg (d := d)
+  obtain ⟨h8, e8, htop⟩ := frame_nums P
+  obtain ⟨q, hq, b, sz, hb, hlo, hhi⟩ := hp
+  have fwr : ∀ {o n : Nat}, (o, n) ∈ [(24, 24), (48, 8), (64, 16), (96, 8), (112, 1), (144, 32),
+      (192, errBytes), (472, 8), (528, 4), (rowsOff 0, 64), (2048, 32)] → 0 < n → o + n ≤ 2800 →
+      r.c.R.toNat + o ≤ p.toNat → p.toNat < r.c.R.toNat + o + n → fw r.c p :=
+    fun hm hn hle h1' h2' ↦ .inr ⟨_, hm, by
+      obtain ⟨hnw, he, -⟩ := frame_range HF hn hle
+      rw [ProverX64V3Clmul.Runtime.inRange_iff hnw, he]; exact ⟨h1', h2'⟩⟩
+  have hd : endCut.dirty =
+      [(0, 0, 8), (0, 56, 64), (0, 104, 112), (0, 200, 304), (1, 0, 272), (0, 32, 56),
+        (0, 1160, 1224)] := rfl
+  rw [hd] at hq
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
+  rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> dsimp only at hb hlo hhi
+  all_goals try (rw [h0, Option.some.injEq, Prod.mk.injEq] at hb; obtain ⟨rfl, rfl⟩ := hb; rw [e8] at hlo hhi)
+  · refine .inl ?_
+    rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [e8]; omega), e8]
+    omega
+  · exact fwr (o := 48) (n := 8) (by simp) (by decide) (by decide) (by omega) (by omega)
+  · exact fwr (o := 96) (n := 8) (by simp) (by decide) (by decide) (by omega) (by omega)
+  · exact fwr (o := 192) (n := errBytes) (by simp) (by decide) (by decide) (by omega)
+      (by unfold errBytes; omega)
+  · rw [h1] at hb
+    simp only [Option.some.injEq, Prod.mk.injEq] at hb
+    obtain ⟨rfl, rfl⟩ := hb
+    have hnwS : NoWrap r.c.sa 272 := P.on.held.disj.1 _ List.mem_cons_self
+    exact absurd ((ProverX64V3Clmul.Runtime.inRange_iff hnwS).2 ⟨by omega, by omega⟩)
+      (not_inRange_of_apart' P.fr.noWrap hnwS (P.fr.seg _ List.mem_cons_self) hf)
+  · exact fwr (o := 24) (n := 24) (by simp) (by decide) (by decide) (by omega) (by omega)
+  · exact fwr (o := rowsOff 0) (n := 64) (by simp) (by decide) (by decide)
+      (by unfold rowsOff rowsOffs; simp; omega) (by unfold rowsOff rowsOffs; simp; omega)
+
+/-- **A frame byte outside `fw` at the back edge** holds the handler's entry's. -/
+theorem end_keep (P : r.Pre) (hfw : r.fw = fw r.c) {g : Nat → BitVec 64} {st : MachineState}
+    {Q : (Nat → BitVec 64) → MachineData → Prop} (hA : r.At k endCut Q g st)
+    {p : BitVec 64} (hf : InRange (frameReg r.c.R).1 (frameReg r.c.R).2 p) (hn : ¬ fw r.c p) :
+    st.data.dmem.get? p = r.c.m0.dmem.get? p := by
+  obtain ⟨hg, -, -⟩ := hA.p
+  have hO : ¬ r.O p := DC.frame_not_O P hf
+  have hU : ¬ Unm r.m p := not_isNone_of_isSome (mapped_byte P.fr.mapped hf)
+  rw [hA.frame p fun h ↦ by
+    rcases h with h | (h | h) | h | h
+    · exact hn (dirty_fw P hg hf h)
+    · exact hO h
+    · exact hU h
+    · exact hO h
+    · exact hU h]
+  exact P.mid.keep p hf (by rw [hfw]; exact hn)
+
+/-- **The back edge**: `OpNext` to the row's machine `sD.row t`. -/
+theorem end_next (P : r.Pre) (hfw : r.fw = fw r.c)
     (hpc1 : r.c.pc + 1 < 2 ^ 32) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : r.At k (drainedCut T) r.qDrained g st) : Eventually (step1 Host.exe) (r.Goal k) st := by
-  have fin : ∀ g st, r.At k endCut r.qEnd g st → Eventually (step1 Host.exe) (r.Goal k) st :=
-    fun _ _ hE ↦ .done _ (.inl ⟨hE.pc, end_next P hpc1 hE⟩)
-  have row : ∀ g st, r.At k (rowCut T) r.qRow g st →
-      Eventually (step1 Host.exe) (r.Goal k) st := by
-    intro g st hR
-    refine hR.walk hp W.wRow ⟨trivial, trivial⟩ ⟨fun st1 hl ↦ ?_, trivial⟩
-    obtain ⟨hm, -, hpc⟩ := hl
-    exact fin _ _ (row_end P hT hTr W hrl hR hm hpc)
-  have hdr : ∀ g st, r.At k (hdrCut T) r.qHdr g st →
-      Eventually (step1 Host.exe) (r.Goal k) st := by
-    intro g st hH
-    refine hH.walk hp W.wHdr ⟨trivial, rfl, trivial⟩ ⟨fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, trivial⟩
-    · obtain ⟨hm, -, hpc⟩ := hl
-      exact row _ _ (hdr_row P hT W hH hm hpc)
-    · obtain ⟨-, hc, -⟩ := hl
-      exact (hdr_full hH hc).elim
-  have hdrS : ∀ g st, r.At k (hdrStore T) r.qHdrS g st →
-      Eventually (step1 Host.exe) (r.Goal k) st := by
-    intro g st hS
-    refine hS.walk hp W.wHdrS ⟨trivial, trivial⟩ ⟨fun st1 hl ↦ ?_, trivial⟩
-    obtain ⟨hm, -, hpc⟩ := hl
-    exact hdr _ _ (hdrS_hdr P hT hTr W hS hm hpc)
-  have pushed : ∀ g st, r.At k (pushedCut T) r.qPushed g st →
-      Eventually (step1 Host.exe) (r.Goal k) st := by
-    intro g st hS
-    refine hS.walk hp W.wPushed ⟨trivial, trivial⟩ ⟨fun st1 hl ↦ ?_, trivial⟩
-    obtain ⟨hm, -, hpc⟩ := hl
-    exact hdrS _ _ (pushed_hdrS P hT hTr W hS hm hpc)
-  have mret : ∀ g st, r.At k (mretCut T) r.qMret g st →
-      Eventually (step1 Host.exe) (r.Goal k) st := by
-    intro g st hS
-    refine hS.walk hp W.wMret ⟨trivial, trivial, rfl, trivial⟩
-      ⟨fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, trivial⟩
-    · obtain ⟨hm, -, hpc⟩ := hl
-      exact (mret_stop hp W hT hS hm hpc).mono fun _ h ↦ .inr h
-    · obtain ⟨hm, hc, hpc⟩ := hl
-      exact pushed _ _ (mret_pushed P hT hTr W hS hm hc hpc)
-    · obtain ⟨hm, hc, hpc⟩ := hl
-      refine (mret_grow P hT hTr W hG hS hm hc hpc).bind fun st2 h2 ↦ ?_
-      rcases h2 with h2 | h2
-      · exact pushed _ _ h2
-      · exact .done _ (.inr h2)
-  refine hA.walk hp W.wDrained ⟨rfl, trivial, trivial⟩ ⟨fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, trivial⟩
-  · obtain ⟨hm, hc, hpc⟩ := hl
-    refine (drained_mret P hT hTr W hM hA hm hc hpc).bind fun st2 h2 ↦ ?_
-    rcases h2 with h2 | h2
-    · exact mret _ _ h2
-    · exact .done _ (.inr h2)
-  · obtain ⟨hm, hc, hpc⟩ := hl
-    exact hdr _ _ (drained_hdr P hT hTr W hA hm hc hpc)
-
-end RC
+    (hA : r.At k endCut r.qEnd g st) :
+    OpNext r.c (fw r.c) (r.sD.row r.t) (r.c.pc + 1) r.c.fp st.data := by
+  obtain ⟨hg, hdf, -⟩ := hA.p
+  obtain ⟨b, σc, x, -, RA, OS⟩ := DC.end_facts P hA
+  rw [r.sR_eq] at RA OS
+  have hrs : endCut.rs = RowKit.rs0 ++ [] := rfl
+  refine ⟨⟨rsp_at hrs rfl hA, hdf, fun p hf hn ↦ end_keep P hfw hA hf hn,
+    ((hA.m.regs .r15 _ rfl).trans (hA.fixed.regs .r15)).trans P.mid.r15⟩,
+    ?_, ?_, ⟨σc, b.h1, b.tb1, _, OS, RA⟩⟩
+  · show (st.data.regs.get64 .rbp).toNat % 2 ^ 32 = _
+    rw [hA.m.regs .rbp _ rfl]
+    show (BinOp.apply .add .W32 (UnOp.apply (.bytes 0 4) .W64 (g 33)) (BitVec.ofNat 64 1)).toNat %
+      2 ^ 32 = _
+    rw [hg.pc]
+    exact pc1_eval hpc1
+  · have HF := P.op.toHFrame
+    refine P.op.opLocals.fp32.of_agree fun i hi ↦ ?_
+    rw [show (124#64 : BitVec 64) = BitVec.ofNat 64 124 from rfl, RowKit.add_lit_ofNat]
+    have hin : InRange (r.c.R + BitVec.ofNat 64 (124 + i)) 1 (r.c.R + BitVec.ofNat 64 (124 + i)) := by
+      have := inRange_off0 (b := r.c.R + BitVec.ofNat 64 (124 + i)) (n := 1) (i := 0) (by decide)
+      rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
+    refine end_keep P hfw hA ((frame_range HF (o := 124 + i) (k := 1) (by decide)
+      (by omega)).2.2 _ hin) ?_
+    have hp := frame_in HF (o := 124 + i) (k := 1) (by decide) (by omega) hin
+    rintro (h | ⟨q, hq, h⟩)
+    · unfold InRange at h
+      have e8 : r.c.R + BitVec.ofNat 64 (124 + i) - (r.c.R - 8#64) =
+          BitVec.ofNat 64 (124 + i + 8) := by
+        rw [BitVec.ofNat_add (124 + i)]; ring
+      rw [e8, FrameAddress.toNat_ofNat_lt (by omega)] at h
+      omega
+    · simp only [show rowsOff 0 = 1152 by decide, errBytes, List.mem_cons, List.not_mem_nil,
+        or_false] at hq
+      rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+      · have := frame_in HF (by decide) (by decide) h
+        omega
 
 end
+
+/-! ## The piece -/
 
 public section
 
 variable [Host] {k : Nat}
 
+omit [Host] in
+/-- `rowOut` is `row(t)` of `bump(c)`'s machine, `t` the op's table. -/
+theorem rowOut_eq (isXor : Bool) (s : SegMem GPow) (ac : Nat) :
+    rowOut isXor s ac = (RowKit.Bump.sB s ac).row (tblOf isXor).t := by
+  cases isXor <;> rfl
+
 /-- **`row`'s contract** (9257 → 9534). -/
 theorem row_spec (hp : Placed code k) {c : OpCtx} {isXor : Bool} (hC : Callees c.rt c.S) :
     Arith.RowSpec k c isXor := by
   intro hop hpc1 hrl ac s m hpre
-  obtain ⟨σ, h, tb, P⟩ := RC.Pre.of hop hpre
-  let r : RC := ⟨c, isXor, ac, s, m, σ, h, tb⟩
-  have P' : r.Pre := P
-  have hrl' : r.s.seg.rows r.t < 2 ^ 32 := by
-    have e1 := P'.rows.counts r.t r.t_lt
-    have e2 := P'.op.rows.counts r.t r.t_lt
+  obtain ⟨σ, h, tb, B⟩ := bpre_of hop hpre
+  let r : RC := rc c s m σ h tb
+  have B' : r.BPre ac := B
+  let d : DC := ⟨r, tblOf isXor, tblOk isXor, RowKit.Bump.sB s ac, RowKit.sB_rows s ac⟩
+  have P : d.Pre := B'.pre
+  have hrl' : d.nR < 2 ^ 32 := by
+    have e1 := P.rows.counts (tblOf isXor).t (tblOk isXor).ht
+    have e2 := P.op.rows.counts (tblOf isXor).t (tblOk isXor).ht
+    show s.seg.rows (tblOf isXor).t < 2 ^ 32
     rw [← e1, e2]
-    exact hrl
-  refine (RC.to_drained (r := r) P' hp hC.over hC.pend hC.fixup hrl').bind fun st h ↦ ?_
+    cases isXor <;> exact hrl
+  have hC' : RowKit.Callees (tblOf isXor) c.rt c.S := ⟨hC.fixup, by cases isXor <;> exact hC.chunks,
+    hC.malloc⟩
+  rw [rowOut_eq]
+  refine (to_tag B' hp hC.over hC.pend hpre.acW hpre.acW48 hpre.tag hpre.rbx).bind fun st h ↦ ?_
   rcases h with ⟨g, hA⟩ | h
-  · rcases hT : r.isXor
-    · have hTr : r.T = mulT := by rw [RC.T, hT]; rfl
-      rw [hTr] at hA
-      exact RC.push_run P' hp (.inl rfl) hTr tblWM hC.malloc hC.chunks hrl' hpc1 hA
-    · have hTr : r.T = xorT := by rw [RC.T, hT]; rfl
-      rw [hTr] at hA
-      exact RC.push_run P' hp (.inr rfl) hTr tblWX hC.malloc hC.chunks hrl' hpc1 hA
+  · obtain ⟨hg, hdf, -, σc, hc, tbc, hS, -⟩ := hA.p
+    have hA' : d.At k (RowKit.tagCut (tblOf isXor)) (d.qTag k) g st :=
+      { hA with p := ⟨hg, hdf, ⟨σc, hc, tbc, hS, trivial⟩, by
+          rw [tblOf_lenS]
+          exact (RowKit.RC.loads (k := k) (B := RowKit.tagCut (tblOf isXor)) (more := []) rfl hg
+            hS.step.held).plen⟩ }
+    refine (DC.row_run P hp rfl (tblW isXor) hC' hrl' hA').mono fun st' h' ↦ ?_
+    rcases h' with ⟨g', hE⟩ | h'
+    · rw [endCut_eq] at hE
+      exact .inl ⟨hE.pc, end_next (r := d) P rfl hpc1 hE⟩
+    · exact .inr h'
   · exact .done _ (.inr h)
 
 end

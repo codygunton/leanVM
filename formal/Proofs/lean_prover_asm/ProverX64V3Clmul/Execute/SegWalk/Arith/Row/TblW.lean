@@ -1,99 +1,97 @@
 module
 
-public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.Walks
-public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.Contract
-public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Cuts
+public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.Cuts
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Tbl
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.PushLem
+public meta import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.Cuts
+public meta import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment
+public import Elf.X64.Sym.WalkCmd
+public meta import Elf.X64.Sym.WalkCmd
+public import Elf.X64.Sym.Cfg.Call2
+public meta import Elf.X64.Sym.Cfg.Call2
 
 /-!
-# `walk::<Segment>`'s `Xor`/`Mul` handler (x86-64), `row`: a table's walks
+# `walk::<Segment>`'s `Xor`/`Mul` handler (x86-64), `row`: the tables' walks
 
-`MUL`'s and `XOR`'s drains and row pushes are the same code at other directives and frame
-offsets. `TblW T` gathers table `T`'s walks (their leaves with `T`'s directives and offsets), the
-checks (`drainOk`) and the leaves' writes, so that one proof covers both tables: `tblWM`,
-`tblWX`.
-
-The leaves' tests:
-
-| test | meaning |
-|---|---|
-| `lenZ` | the pending counts' length `0` |
-| `roomC` | the fixups not full |
-| `endC` | past the last pending count |
-| `chunkC` | the row's index a multiple of `2^14`: a new chunk |
-| `nullC` | `malloc`'s block null |
-| `fullC T` | the chunks' `Vec` not full |
-| `rowRoomC` | the last chunk not full |
+The walks from `mulT`'s and `xorT`'s cuts, their checks and their leaves' writes
+(`RowKit.DW mulT`, `RowKit.DW xorT`), and the tables' facts (`RowKit.DT.Ok`).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.Arith.Row
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.Execute.SegmentsSegment
-open ProverX64V3Clmul.Execute.SegWalk.RowKit (fixupGrowOneSym)
+open ProverX64V3Clmul.Execute.SegWalk.RowKit (DW loopCut grownCut bodyCut drainedCut mretCut
+  pushedCut hdrStore hdrCut rowCut drainOk bornList tagMem bodyMem drainedMem hdrSMem rowMemOk
+  pushRsp n3_8)
 
-@[expose] public section
+set_option Elab.async false
 
-def lenZ : SBool := .cmp .eq .W64 (.bin .and .W64 (.load 1 64 8) (.load 1 64 8)) (.lit 0)
-def roomC : SBool := (SBool.cmp .eq .W64 (.var 42) (.load 1 24 8)).not
-def endC : SBool := .cmp .eq .W64 (.bin .add .W64 (.var 41) (.lit 0)) (.var 44)
-def chunkC : SBool := .cmp .eq .W64 (.bin .shl .W64 (.var 45) (.lit 50)) (.lit 0)
-def nullC : SBool := .cmp .eq .W64 (.bin .and .W64 (.var 48) (.var 48)) (.lit 0)
-def fullC (T : Tbl) : SBool := (SBool.cmp .eq .W64 (.load 0 (T.off + 24) 8) (.load 0 (T.off + 8) 8)).not
-def rowRoomC : SBool := (SBool.cmp .eq .W64 (.load 3 16 8) (.load 3 0 8)).not
+/-! ## `MUL`, table `1` -/
 
-/-- `RawVec<Drow>::grow_one`, a full chunk's (never called: `wHdr`'s second leaf is excluded). -/
-def drowGrowOneSym : Label :=
-  "_RNvMs4_NtCsgFX3jaOk65H_5alloc7raw_vecINtB5_6RawVecNtNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5trace4DrowE8grow_oneBS_"
+sym_walk wTagM := run code jt [mulT.loop, mulT.drained] mulT.tag (RowKit.tagCut mulT).S
+sym_walk wLoopM := run code jt [mulT.body, mulT.grown] mulT.loop (loopCut mulT).S
+sym_walk wGrownM := run code jt [mulT.body] mulT.grown (grownCut mulT).S
+sym_walk wBodyM := run code jt [mulT.loop, mulT.drained] mulT.body (bodyCut mulT).S
+sym_walk wDrainedM := run code jt [mulT.mret, mulT.hdr] mulT.drained (drainedCut mulT).S
+sym_walk wMretM := run code jt [mulT.pushed, 10657] mulT.mret (mretCut mulT).S
+sym_walk wPushedM := run code jt [mulT.hdrS] mulT.pushed (pushedCut mulT).S
+sym_walk wHdrSM := run code jt [mulT.hdr] mulT.hdrS (hdrStore mulT).S
+sym_walk wHdrM := run code jt [mulT.row] mulT.hdr (hdrCut mulT).S
+sym_walk wRowM := run code jt [mulT.fin] mulT.row (rowCut mulT).S
 
-/-- **Table `T`'s walks**, their checks and their leaves' writes. -/
-structure TblW (T : Tbl) where
-  tag0 : SState
-  tag1 : SState
-  loop0 : SState
-  loop1 : SState
-  grown : SState
-  body : SState
-  drained0 : SState
-  drained1 : SState
-  mret0 : SState
-  mret1 : SState
-  mret2 : SState
-  pushed : SState
-  hdrS : SState
-  hdr0 : SState
-  hdr1 : SState
-  row : SState
-  wTag : run code jt [T.loop, T.drained] T.tag (tagCut T).S = some
-    [⟨[(lenZ, true)], tag0, .at T.drained⟩, ⟨[(lenZ, false)], tag1, .at T.loop⟩]
-  wLoop : run code jt [T.body, T.grown] T.loop (loopCut T).S = some
-    [⟨[(roomC, true)], loop0, .at T.body⟩, ⟨[(roomC, false)], loop1, .call fixupGrowOneSym T.grown⟩]
-  wGrown : run code jt [T.body] T.grown (grownCut T).S = some [⟨[], grown, .at T.body⟩]
-  wBody : run code jt [T.loop, T.drained] T.body (bodyCut T).S = some
-    [⟨[(endC, true)], body, .at T.drained⟩, ⟨[(endC, false)], body, .at T.loop⟩]
-  wDrained : run code jt [T.mret, T.hdr] T.drained (drainedCut T).S = some
-    [⟨[(chunkC, true)], drained0, .call "malloc" T.mret⟩, ⟨[(chunkC, false)], drained1, .at T.hdr⟩]
-  wMret : run code jt [T.pushed, 10657] T.mret (mretCut T).S = some
-    [⟨[(nullC, true)], mret0, .at 10657⟩, ⟨[(fullC T, true), (nullC, false)], mret1, .at T.pushed⟩,
-      ⟨[(fullC T, false), (nullC, false)], mret2, .call chunksGrowOneSym T.pushed⟩]
-  wPushed : run code jt [T.pushed + 4] T.pushed (pushedCut T).S = some
-    [⟨[], pushed, .at (T.pushed + 4)⟩]
-  wHdrS : run code jt [T.hdr] (T.pushed + 4) (hdrStore T).S = some [⟨[], hdrS, .at T.hdr⟩]
-  wHdr : run code jt [T.row] T.hdr (hdrCut T).S = some
-    [⟨[(rowRoomC, true)], hdr0, .at T.row⟩, ⟨[(rowRoomC, false)], hdr1, .call drowGrowOneSym T.row⟩]
-  wRow : run code jt [9534] T.row (rowCut T).S = some [⟨[], row, .at 9534⟩]
-  ok : drainOk T tag0 tag1 loop0 loop1 grown body drained0 drained1 mret1 mret2 pushed hdrS hdr0
-    row = true
-  mTag : tag0.mem = tagMem T ∧ tag1.mem = tagMem T
-  mLoop : loop0.mem = [] ∧ loop1.mem = [⟨0, 0, 8, .retAddr⟩]
-  mBody : body.mem = bodyMem T
-  mDrained : drained0.mem = ⟨0, 0, 8, .retAddr⟩ :: drainedMem ∧ drained1.mem = drainedMem
-  mMret : mret1.mem = [] ∧ mret2.mem = [⟨0, 0, 8, .retAddr⟩]
-  mHdrS : hdrS.mem = hdrSMem T
-  mRow : rowMemOk T row
-  rsp : pushRsp mret0 drained1 mret1 pushed hdrS hdr0 row
 
-/-- `MUL`'s. -/
-def tblWM : TblW mulT where
+/-! ## `XOR`, table `0` -/
+
+sym_walk wTagX := run code jt [xorT.loop, xorT.drained] xorT.tag (RowKit.tagCut xorT).S
+sym_walk wLoopX := run code jt [xorT.body, xorT.grown] xorT.loop (loopCut xorT).S
+sym_walk wGrownX := run code jt [xorT.body] xorT.grown (grownCut xorT).S
+sym_walk wBodyX := run code jt [xorT.loop, xorT.drained] xorT.body (bodyCut xorT).S
+sym_walk wDrainedX := run code jt [xorT.mret, xorT.hdr] xorT.drained (drainedCut xorT).S
+sym_walk wMretX := run code jt [xorT.pushed, 10657] xorT.mret (mretCut xorT).S
+sym_walk wPushedX := run code jt [xorT.hdrS] xorT.pushed (pushedCut xorT).S
+sym_walk wHdrSX := run code jt [xorT.hdr] xorT.hdrS (hdrStore xorT).S
+sym_walk wHdrX := run code jt [xorT.row] xorT.hdr (hdrCut xorT).S
+sym_walk wRowX := run code jt [xorT.fin] xorT.row (rowCut xorT).S
+
+public section
+
+/-- The row's offset in its chunk, `24 len`. -/
+theorem rowOffS_eval [Kraken.Labels] (E : Env) (x : Sym) (n : Nat)
+    (hx : x.eval E = BitVec.ofNat 64 n) :
+    (rowOffS x).eval E = BitVec.ofNat 64 (24 * n) := by
+  show (mkBin .mul .W64 (RowKit.n3Of x) (.lit 8)).eval E = _
+  rw [eval_mkBin]
+  show BinOp.apply .mul .W64 (BinOp.apply .add .W64 (x.eval E)
+    (BinOp.apply .mul .W64 (x.eval E) (BitVec.ofNat 64 2))) (BitVec.ofNat 64 8) = _
+  rw [hx]
+  simpa using n3_8 0 n
+
+/-- **Table `1`'s facts.** -/
+theorem mulOk : mulT.Ok where
+  ht := by decide
+  hoff := rfl
+  hrb := rfl
+  rowOff_eval E x n hx _ := rowOffS_eval E x n hx
+
+theorem ok_drainM : drainOk mulT wTagM.S0 wTagM.S1 wLoopM.S0 wLoopM.S1 wGrownM.S0 wBodyM.S0 wDrainedM.S0
+    wDrainedM.S1 wMretM.S1 wMretM.S2 wPushedM.S0 wHdrSM.S0 wHdrM.S0 wRowM.S0 = true := by
+  decide +kernel
+
+theorem ok_bornM : (bornList mulT).all id = true := by decide +kernel
+
+theorem mem_tagM : wTagM.S0.mem = tagMem mulT ∧ wTagM.S1.mem = tagMem mulT := by decide +kernel
+theorem mem_bodyM : wBodyM.S0.mem = bodyMem mulT := by decide +kernel
+theorem mem_drainedM : wDrainedM.S0.mem = ⟨0, 0, 8, .retAddr⟩ :: drainedMem ∧
+    wDrainedM.S1.mem = drainedMem := by decide +kernel
+theorem mem_hdrSM : wHdrSM.S0.mem = hdrSMem mulT := by decide +kernel
+theorem mem_rowM : rowMemOk mulT wRowM.S0 := by unfold rowMemOk; decide +kernel
+theorem rsp_pushM : pushRsp wMretM.S0 wDrainedM.S1 wMretM.S1 wPushedM.S0 wHdrSM.S0 wHdrM.S0 wRowM.S0 := by
+  unfold pushRsp; decide +kernel
+
+/-- **Table `1`'s walks** (`MUL`). -/
+@[expose] def mulW : DW mulT where
+  jt := jt
   tag0 := wTagM.S0
   tag1 := wTagM.S1
   loop0 := wLoopM.S0
@@ -121,17 +119,40 @@ def tblWM : TblW mulT where
   wHdr := wHdrM
   wRow := wRowM
   ok := ok_drainM
+  born := ok_bornM
   mTag := mem_tagM
-  mLoop := mem_loopM
   mBody := mem_bodyM
   mDrained := mem_drainedM
-  mMret := mem_mretM
   mHdrS := mem_hdrSM
   mRow := mem_rowM
   rsp := rsp_pushM
 
-/-- `XOR`'s. -/
-def tblWX : TblW xorT where
+
+/-- **Table `0`'s facts.** -/
+theorem xorOk : xorT.Ok where
+  ht := by decide
+  hoff := rfl
+  hrb := rfl
+  rowOff_eval E x n hx _ := rowOffS_eval E x n hx
+
+theorem ok_drainX : drainOk xorT wTagX.S0 wTagX.S1 wLoopX.S0 wLoopX.S1 wGrownX.S0 wBodyX.S0 wDrainedX.S0
+    wDrainedX.S1 wMretX.S1 wMretX.S2 wPushedX.S0 wHdrSX.S0 wHdrX.S0 wRowX.S0 = true := by
+  decide +kernel
+
+theorem ok_bornX : (bornList xorT).all id = true := by decide +kernel
+
+theorem mem_tagX : wTagX.S0.mem = tagMem xorT ∧ wTagX.S1.mem = tagMem xorT := by decide +kernel
+theorem mem_bodyX : wBodyX.S0.mem = bodyMem xorT := by decide +kernel
+theorem mem_drainedX : wDrainedX.S0.mem = ⟨0, 0, 8, .retAddr⟩ :: drainedMem ∧
+    wDrainedX.S1.mem = drainedMem := by decide +kernel
+theorem mem_hdrSX : wHdrSX.S0.mem = hdrSMem xorT := by decide +kernel
+theorem mem_rowX : rowMemOk xorT wRowX.S0 := by unfold rowMemOk; decide +kernel
+theorem rsp_pushX : pushRsp wMretX.S0 wDrainedX.S1 wMretX.S1 wPushedX.S0 wHdrSX.S0 wHdrX.S0 wRowX.S0 := by
+  unfold pushRsp; decide +kernel
+
+/-- **Table `0`'s walks** (`XOR`). -/
+@[expose] def xorW : DW xorT where
+  jt := jt
   tag0 := wTagX.S0
   tag1 := wTagX.S1
   loop0 := wLoopX.S0
@@ -159,14 +180,23 @@ def tblWX : TblW xorT where
   wHdr := wHdrX
   wRow := wRowX
   ok := ok_drainX
+  born := ok_bornX
   mTag := mem_tagX
-  mLoop := mem_loopX
   mBody := mem_bodyX
   mDrained := mem_drainedX
-  mMret := mem_mretX
   mHdrS := mem_hdrSX
   mRow := mem_rowX
   rsp := rsp_pushX
+
+/-- **The op's table's facts.** -/
+theorem tblOk : ∀ b, (tblOf b).Ok
+  | true => xorOk
+  | false => mulOk
+
+/-- **The op's table's walks.** -/
+@[expose] def tblW : (b : Bool) → DW (tblOf b)
+  | true => xorW
+  | false => mulW
 
 end
 
