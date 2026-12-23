@@ -298,7 +298,8 @@ theorem task_off (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
   have hmem : (sc.tbs 0 + dtpoff, 1) ∈ a.regions m0 ++ [(sc.tbs 0 + dtpoff, 1)] :=
     List.mem_append_right _ (List.mem_singleton_self _)
   have hrs : (sc.tbs 0 + dtpoff, 1) ∈ a.regions m0 ++ [(sc.tbs 0 + dtpoff, 1)] ++
-      ProverAsm.Statement.tlsIndexRegions [tlsIndex] ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] :=
+      ProverAsm.Statement.tlsIndexRegions [tlsIndex] ++
+      (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions (dispatchVtables gkrVtables) :=
     List.mem_append_left _ (List.mem_append_left _ hmem)
   have hreg := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 _ hrs
   have hin : InRange (sc.tbs 0 + dtpoff) 1 (sc.tbs 0 + dtpoff) := by unfold InRange; simp
@@ -310,9 +311,9 @@ theorem task_off (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
     · exact hh (.inr (.inr (.inl ⟨r, hr, hxr⟩)))
     · obtain rfl := List.mem_singleton.mp hr
       have hP := (List.pairwise_append.mp hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2).2.2 _
-        (List.mem_append_left _ hmem) _ (List.mem_singleton_self _)
+        (List.mem_append_left _ hmem) _ (List.mem_cons_self ..)
       obtain ⟨⟨hnwr, -⟩, -, -⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 _
-        (List.mem_append_right _ (List.mem_singleton_self (TranscriptTier.rcAddr, TranscriptTier.rcSize)))
+        (List.mem_append_right _ (List.mem_cons_self ..))
       exact not_both hreg.1.1 hnwr hP hin hxr
   · intro hf
     have sh : DispatchReads pool wp T cell m0.dmem (sc.tbs 0 + dtpoff) → False := fun hd =>
