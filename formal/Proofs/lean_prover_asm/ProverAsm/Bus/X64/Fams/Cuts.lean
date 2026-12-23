@@ -221,4 +221,4 @@ def fo : Cut2 :=
 the cut's facts); `first` at 40, the rows' count at 128. -/
 def ms : Cut2 := mk 332 [] [] (taskW ++ [⟨7, 40, 8, first⟩, ⟨7, 128, 8, nRows⟩]) taskAl
 
-def cuts : List Nat := [8, 70, 78, 80, 111, 117, 132, 151, 174, 211, 332]
+def cuts : List Nat := [8, 70, 78, 80, 111, 117, 132, 151, 174, 211, 248, 271, 296, 323, 332]
