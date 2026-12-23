@@ -11,8 +11,8 @@ public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.StepCalls
 
 `SInv c s tmp m`: the run from `m0` to `m` is a `BStep` from the `Mem`'s blocks to the `Mem` `s.x`'s
 blocks and the blocks `tmp` of `spread`'s own (its stack, the moved `Vec`, the error's), its writes
-on the stack and in the `Mem`'s bytes; the `Mem` held, its program and pc kept; `tmp` live, apart
-from the `Mem`'s regions, from each other and from `TABLE`.
+on the stack, in the `Mem`'s bytes and in the result; the `Mem` held, its program and pc kept;
+`tmp` live, apart from the `Mem`'s regions, from each other and from `TABLE`.
 
 `Src c p`: a byte a run may hand out: the runtime's, unmapped or a block's of the `Mem` at the start,
 off the stack. A byte of a block held is one (`SInv.src`); what the call reads besides (its stack, `v`,
@@ -62,8 +62,10 @@ def out (c : SCtx) : BitVec 64 := reg c.m0 .rdi
 /-- The `Mem`'s blocks at the start. -/
 def B0 (c : SCtx) : List Region := c.hm0.blocks c.x0
 
-/-- The body's writes besides the blocks and `TABLE`: its stack and the `Mem`'s bytes. -/
-def W (c : SCtx) (p : BitVec 64) : Prop := scratch c.m0 c.T p ∨ InRange c.ma memBytes p
+/-- The body's writes besides the blocks and `TABLE`: its stack, the `Mem`'s bytes and the
+result. -/
+def W (c : SCtx) (p : BitVec 64) : Prop :=
+  scratch c.m0 c.T p ∨ InRange c.ma memBytes p ∨ InRange c.out SegWalk.errBytes p
 
 /-- **A byte a run may hand out**: the runtime's, unmapped or a block's of the `Mem` at the start,
 off the stack. -/

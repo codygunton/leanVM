@@ -5,7 +5,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.Loop
 /-!
 # `Mem::spread` (x86-64): a pass
 
-A pass pops the stack's top `p`, moves `p`'s links out of the table into a `Vec<u32>` (none when `p`
+From the pop (`AtTop`), a pass pops the stack's top `p`, moves `p`'s links out of the table into a `Vec<u32>` (none when `p`
 has no entry), and stores `v` in each linked cell (`.LMemSpread_21`, directive `144`, R13 the byte
 offset of the next), pushing those that were linked; then (`.LMemSpread_34`, `215`) frees the
 moved `Vec` and goes back to the head.
@@ -30,7 +30,8 @@ open ProverAsm.Model.Hints (GPow)
 
 /-- **A cell of a pass's moved `Vec`**: the head's facts with the stack `todo` (the run's invariant
 holding the stack's and the moved `Vec`'s blocks), the moved `Vec` `mh` holding the cells `ps`
-(each a `u32`), its capacity and pointer in the frame, RBX `4 |ps|`, R13 `4 i`. -/
+(each a `u32`), its capacity and pointer in the frame; with a cell left, RBX `4 |ps|` and R13 `4 i`
+(at the free, the miss and an empty `Vec` leave them unset). -/
 structure Elem [Kraken.Labels] (c : SCtx) (s : St) (th : VecHdr) (todo : List Nat) (mh : VecHdr)
     (ps : List Nat) (i : Nat) (m : MachineData) : Prop where
   inv : SInv c s (th.block 4 ++ mh.block 4) m
@@ -45,8 +46,8 @@ structure Elem [Kraken.Labels] (c : SCtx) (s : St) (th : VecHdr) (todo : List Na
   ptr : WordAt m.dmem (c.F + 24#64) 8 mh.ptr.toNat
   len : ps.length ≤ mh.cap.toNat ∧ 4 * mh.cap.toNat < 2 ^ 63
   words : ∀ j (hj : j < ps.length), WordAt m.dmem (mh.ptr + BitVec.ofNat 64 (4 * j)) 4 ps[j]
-  rbx : reg m .rbx = BitVec.ofNat 64 (4 * ps.length)
-  r13 : reg m .r13 = BitVec.ofNat 64 (4 * i)
+  rbx : i < ps.length → reg m .rbx = BitVec.ofNat 64 (4 * ps.length)
+  r13 : i < ps.length → reg m .r13 = BitVec.ofNat 64 (4 * i)
   le : i ≤ ps.length
 
 variable [Host]
@@ -56,10 +57,10 @@ def ElemAt (c : SCtx) (k : Nat) (x : Mem GPow) (todo rest : List Nat) (st : Mach
   st.pc = Host.addrOf (k + if rest = [] then 215 else 144) ∧
     ∃ s th mh ps i, s.x = x ∧ rest = ps.drop i ∧ Elem c s th todo mh ps i st.data
 
-/-- **The pop**: from the head with the stack `p :: todo`, the machine reaches `p`'s first cell with
+/-- **The pop**: from the pop with the stack `p :: todo`, the machine reaches `p`'s first cell with
 its links moved out, or a stop. -/
 def Pop (c : SCtx) (k : Nat) : Prop :=
-  ∀ (x : Mem GPow) p todo (st : MachineState), AtHead c k x (p :: todo) st →
+  ∀ (x : Mem GPow) p todo (st : MachineState), AtTop c k x (p :: todo) st →
     Eventually (step1 Host.exe)
       (fun st' ↦ ElemAt c k (x.setLinks p []) todo (x.links p) st' ∨ AtStop st') st
 
