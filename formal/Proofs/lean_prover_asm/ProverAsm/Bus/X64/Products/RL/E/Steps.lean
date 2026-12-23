@@ -64,8 +64,7 @@ theorem e_walk (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell 
       (fun _ _ _ hg _ hx => xe_carry hg hx)) fun _ ⟨B, hB, g', h⟩ => ⟨B, hB, g', h⟩
 
 /-- **`tq → zs`, `pm` or a stop**: `TOPOLOGY` ready, the slots' count; with no slot the tags'
-setup, else `posix_memalign(672(%rsp), 128, 384 n)` (`PR.rtCall` through `rl_call`, the out word on
-the stack given by `NoGift`), its overflow a stop. -/
+setup, else `posix_memalign(672(%rsp), 128, 384 n)` (`rl_posixMemalign`), its overflow a stop. -/
 theorem tq_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
     (hS : 3200 ≤ S) {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hpm : PosixMemalignSpec rt Sr) {st : MachineState}
     (hA : AtE k rt S σ0 T pool wp cell dtpoff sc a m0 tq st) :
@@ -98,53 +97,18 @@ theorem tq_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
       fun j hj => Bool.eq_false_iff.mpr fun h => by
         have := List.any_eq_true.mpr ⟨j, List.contains_iff_mem.mp h, hj⟩
         rw [hexf] at this; cases this
-    have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-    have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
-    have hr := E.rsp_call tq_plain.std hm hrsp
-    have he8 : (tq.envAt k g st.data).regions[8]? = some (g 24, 3072) := by
-      show (tq.regions g)[8]? = _
-      rw [tq_plain.std.region g (by omega)]; rfl
-    have hnw8 : (g 24).toNat + 3072 ≤ 2 ^ 64 := hA.wf.noWrap 8 _ _ he8
-    have hb672 : (g 24 + BitVec.ofNat 64 672).toNat = (g 24).toNat + 672 := toNat_add_ofNat _ _ (by omega)
-    have hrdi : reg st1.data .rdi = g 24 + BitVec.ofNat 64 672 := by
-      rw [show reg st1.data .rdi = _ from hm.regs .rdi _ (hregs (.rdi, .ptr 8 672) (by simp))]
-      show (tq.envAt k g st.data).base 8 + BitVec.ofInt 64 672 = _
-      rw [tq_plain.std.base (by omega)]; rfl
-    have hrsi : (reg st1.data .rsi).toNat = 128 := by
-      rw [show reg st1.data .rsi = _ from hm.regs .rsi _ (hregs (.rsi, .lit 128) (by simp))]; rfl
-    refine Eventually.mono (rl_call hpre hS hSr tq_plain (by decide) pm_plain hA hm hrsp hpc he hp26 hkeys hres
-      (fun j hj => rlKeep_lookup hkp (rlKeep_PRG hj)) (fun j hj => hex j (rlKeep_PRG hj)) hlim
-      (X' := XE (Blk σ0 m0 T pool wp cell sc a)) fun σ hrt hx => ?_) fun s h => .inr (.inl ⟨_, h⟩)
-    obtain ⟨hmap, hnw, hown, hgot⟩ := stack_out hpre hS hSr tq_plain.std hA hk1 hr hrt (o := 672) (by decide)
-    refine ⟨_, _, hpm σ, ?_, fun st2 hq => ?_⟩
-    · dsimp only
-      rw [hrdi]
-      exact ⟨callee_rtPreM hpre hSr hA.p.1.loc hr hk0 hrt, ⟨7, by decide, hrsi⟩, hmap, hnw, hown, hgot,
-        hm.df.trans hA.p.1.df⟩
-    dsimp only at hq
-    obtain ⟨⟨σ', hσ⟩, hdf⟩ := hq
-    have unm : ∀ x, (st1.data.dmem.get? x).isNone → Unm m0 x := fun x h => by
-      unfold Unm
-      cases h0 : m0.dmem.get? x
-      · rfl
-      · have := hk0 x (by rw [h0]; rfl)
-        rw [Option.isNone_iff_eq_none.mp h] at this
-        cases this
-    have hX : ∀ {G : BitVec 64 → Prop}, RtPost rt Sr σ σ' G st1.data st2.data → KeepsLive σ σ' →
-        XE (Blk σ0 m0 T pool wp cell sc a) σ' (gC (σOf (exOf (callee pm.i).res (callee pm.i).resM) tq pm lf.S) (callee pm.i).res
-          (callee pm.i).resM (tq.envAt k g st.data) st2.data) st2.data := fun _ hkl =>
-      xe_carry (d := st.data) (fun j hj => gC_keep (rlKeep_lookup hkp hj) (hex j hj))
-        ⟨SplitEqLive.rtCall hx.1 hkl, TreesLive.rtCall hx.2 hkl⟩
-    rcases hσ with ⟨-, q, hpost, hng, -, -, -, hlive⟩ | ⟨-, hpost, hlive⟩
-    · have hkl : KeepsLive σ σ' := fun b hb => by rw [hlive]; exact List.mem_cons_of_mem _ hb
-      refine ⟨σ', InRange (reg st1.data .rdi) 8, fun _ => True, hpost, fun x hx => ?_,
-        fun x _ ho => (hng x ho).elim (hrt.2.2 x) fun h => .inl (.inr (.inl (unm x h))),
-        fun b hb _ => hkl b hb, fun _ _ _ _ => trivial, fun _ _ _ _ _ => trivial, hdf, fun _ => hX hpost hkl⟩
-      rw [hrdi, inRange_iff (by rw [hb672]; omega), hb672] at hx
-      exact ⟨(8, 672, 680), by decide, g 24, 3072, he8, by dsimp only; omega, by dsimp only; omega⟩
-    · have hkl : KeepsLive σ σ' := fun b hb => by rw [hlive]; exact hb
-      exact ⟨σ', fun _ => False, fun _ => True, hpost, fun _ h => h.elim, fun _ h => h.elim,
-        fun b hb _ => hkl b hb, fun _ _ _ _ => trivial, fun _ _ _ _ _ => trivial, hdf, fun _ => hX hpost hkl⟩
+    have hrsi : ∃ j, 3 ≤ j ∧ (reg st1.data .rsi).toNat = 2 ^ j :=
+      ⟨7, by decide, by rw [show reg st1.data .rsi = _ from hm.regs .rsi _ (hregs (.rsi, .lit 128) (by simp))]; rfl⟩
+    refine Eventually.mono (rl_posixMemalign hpre hS hSr hpm tq_plain (by decide) pm_plain hA hm hrsp rfl hpc
+      (o := 672) (by decide) he hp26 hkeys hres (fun j hj => rlKeep_lookup hkp (rlKeep_PRG hj))
+      (fun j hj => hex j (rlKeep_PRG hj)) hlim (hregs (.rdi, .ptr 8 672) (by simp)) hrsi
+      (X' := XE (Blk σ0 m0 T pool wp cell sc a)) fun σ σ' st2 _ hx _ hout => ?_) fun s h => .inr (.inl ⟨_, h⟩)
+    have hkl : KeepsLive σ σ' := fun b hb => by
+      rcases hout with ⟨q, hlv, -⟩ | hlv <;> rw [hlv]
+      · exact List.mem_cons_of_mem _ hb
+      · exact hb
+    exact xe_carry (d := st.data) (fun j hj => gC_keep (rlKeep_lookup hkp hj) (hex j hj))
+      ⟨SplitEqLive.rtCall hx.1 hkl, TreesLive.rtCall hx.2 hkl⟩
 
 /-- **`ti0 → tq`**: after `TOPOLOGY`'s initialization, `TOPOLOGY` ready. -/
 theorem ti0_tq (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
