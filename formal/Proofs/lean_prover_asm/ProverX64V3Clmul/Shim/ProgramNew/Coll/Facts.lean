@@ -80,7 +80,7 @@ end
 def srt : Cut2 :=
   mk label_309Offset [(.r13, .var 67)]
     (cwx ++ [slotW 48 (.var 67), slotW 312 (.var 77), slotW 320 (.var 73), slotW 328 (.var 77)])
-    (bounds := [alignFactAt 0 (slot 256) 16])
+    (bounds := [alignFactAt 0 (slot 256) 16]) (ret := label_321Offset + 3)
 
 /-- **The `Vec` sorted** (`.LBB188_310`): its capacity, buffer and length at `256(%rsp)`, R13 the
 words left. -/
@@ -88,6 +88,9 @@ def psh : Cut2 :=
   mk label_310Offset [(.r13, .var 67)]
     (cwx ++ [slotW 256 (.var 77), slotW 264 (.var 73), slotW 272 (.var 77)])
     (bounds := [alignFactAt 0 (slot 256) 16, alignFactAt 0 (slot 336) 16])
+
+/-- `psh` knowing `24(%rsp)` (ghost `104`), the next block's map's height that `chunk` carries. -/
+def pshK : Cut2 := { psh with words := psh.words ++ [slotW 24 (.var 104)] }
 
 /-- The outer slot of `bytecode.blocks` at R13 + 8 RCX, RCX three times its length (ghost `66`). -/
 def pushS : Sym :=
@@ -99,7 +102,7 @@ def pu0 : Cut2 :=
   mk (label_310Offset + 8) [(.r13, .var 67), (.rsi, .var 66), (.rdx, .var 65), (.rax, .var 77),
     (.rcx, .bin .add .W64 (.var 66) (.bin .mul .W64 (.var 66) (.lit 2)))]
     (cwx ++ [slotW 256 (.var 77), slotW 264 (.var 73), slotW 272 (.var 77), slotW 352 (.var 77),
-      slotW 336 (.var 77), slotW 344 (.var 73)])
+      slotW 336 (.var 77), slotW 344 (.var 73), slotW 24 (.var 104)])
     (extra := [(90, 24)]) (born := [11]) (aliases := [(pushS, 11, 0)])
 
 /-- **The push's store**: `bytecode.blocks`' slot `cj` (region `11`, 24 bytes, base ghost `90`). -/

@@ -50,11 +50,12 @@ variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {cbs : List UInt8}
   {cbl : List HeapBlock} {m0 : MachineData} {k : Nat} {c : Cut2}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
 
-/-- **A base region** is the frame (on the call's stack) or bytes the function only reads. -/
+/-- **A base region** is the frame (region `0`, on the call's stack) or bytes the function only reads. -/
 theorem base_cases (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) (hS : fsz ≤ S)
     (hA : At2 k m0 fsz (Out σ0 S m0) (Hp σ0 m0) c P g st) (hc : BaseOk c = true) {r : Nat}
     (hr : r < 11) {b : BitVec 64} {n : Nat} (hb : (c.regions g)[r]? = some (b, n)) :
-    (∀ i < n, scratchRet m0 S (b + BitVec.ofNat 64 i)) ∨ ∀ i < n, Mine σ0 S m0 (b + BitVec.ofNat 64 i) := by
+    (r = 0 ∧ b = g 17 ∧ n = fsz + 8 ∧ ∀ i < n, scratchRet m0 S (b + BitVec.ofNat 64 i)) ∨
+      ∀ i < n, Mine σ0 S m0 (b + BitVec.ofNat 64 i) := by
   simp only [BaseOk, Bool.and_eq_true, beq_iff_eq] at hc
   obtain ⟨hrs, hl⟩ := hc
   have hrs' : c.rs[r]? = baseRs[r]? := by rw [← hrs, List.getElem?_take_of_lt hr]
@@ -76,7 +77,7 @@ theorem base_cases (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) (hS : f
     simp only [baseRs, List.getElem?_cons_zero, Option.map_some, Option.some.injEq,
       Prod.mk.injEq] at hb
     obtain ⟨rfl, rfl⟩ := hb
-    refine .inl fun i hi => frame_stack hpre hS ?_ ?_ <;>
+    refine .inl ⟨rfl, rfl, rfl, fun i hi => frame_stack hpre hS ?_ ?_⟩ <;>
       rw [base17 hA, toNat_add_ofNat _ _ (by rw [toNat_sub_ofNat (by omega)]; omega),
         toNat_sub_ofNat (by omega)] <;> omega
   | 1, _ =>
@@ -122,7 +123,7 @@ theorem apart_base (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) (hS : f
   refine apart_of_bytes hxnw hnw (how.2 x hx).1 hn fun i hi hin => ?_
   obtain ⟨j, hj, he⟩ := off_of_inRange hnw hin
   rcases base_cases hpre hS hA hc hr hb with h | h
-  · exact live_off_stack hpre hnf hl hi (he ▸ h j hj)
+  · exact live_off_stack hpre hnf hl hi (he ▸ h.2.2.2 j hj)
   · have hm := h j hj
     rw [← he] at hm
     rcases (how.2 x hx).2.2 i hi with ho | hu
