@@ -241,7 +241,7 @@ theorem link_tail (hp : Placed code k) {c : OpCtx} (hL : LinkSpec c.rt c.S) :
   obtain ⟨σ', h', tb', hst', hra', hOn', hF', hlk', hro'⟩ := M1.step
   let X : PCtx := linkX c σ' h' s tb' m a2 a3 v32
   have hex : X.ex = putEx a3 v32 := rfl
-  have HX : HFrame X.d := ⟨M1.rsp, hOn', M1.align, hF', hlk'⟩
+  have HX : HFrame X.d := ⟨M1.rsp, hOn', M1.align, hF', hlk', ownPaged_of_own M1.ownPaged M1.own⟩
   have ha2 : a2 < 2 ^ 28 := by have := T.a2Lt; unfold maxCells at this; exact this
   have ha3 : a3 < 2 ^ 28 := by have := T.a3Lt; unfold maxCells at this; exact this
   have hv32 : v32 < 2 ^ 64 := by have := FrameAddress.wordAt_lt T.a2W8; simpa using this

@@ -330,7 +330,8 @@ theorem opErrOut_of (H : OpPre c) {W Dy : BitVec 64 → Prop} (hdW : ∀ p, Dy p
     (hOn : SegOn c.rt (c.S + 8) σ1 c.sa h1 s c.pg c.pgt c.ga c.n c.gh tb1 m)
     (hFr : FrameOk σ1 m.dmem c.R c.sa h1 s c.pg c.pgt c.ga c.n c.gh tb1)
     (hlk : ∀ l ∈ lookupLabels, OffTable tb1 [(addrOf l, 16)])
-    (hro : RowsOff { c with rs := rs' } h1 s tb1) {t x : Nat} {d : MachineData}
+    (hro : RowsOff { c with rs := rs' } h1 s tb1) (hown : s.seg.own = c.s.seg.own)
+    {t x : Nat} {d : MachineData}
     (hstep : ∀ {σ2 : RtState} {eb : List Region},
       ProverX64V3Clmul.KeccakGkr.Frame c.rt σ1 σ2
         (fun p ↦ SegW c.sa h1 s.seg c.pg c.n p ∨ TableMem tb1 p ∨ c.W p) (InRegions h1.blocks) m d →
@@ -346,7 +347,7 @@ theorem opErrOut_of (H : OpPre c) {W Dy : BitVec 64 → Prop} (hdW : ∀ p, Dy p
       fun p ↦ Dy p ∨ Out (zctx c σ1 h1 s tb1 m) p ∨ Unm m p)
     (hR : ErrExitRegs c x d) : OpErrOut c W t x d := by
   set z := zctx c σ1 h1 s tb1 m with hz
-  have HZ : HFrame z := ⟨hO.rsp, hOn, H.align, hFr, hlk⟩
+  have HZ : HFrame z := ⟨hO.rsp, hOn, H.align, hFr, hlk, ownPaged_of_own H.ownPaged hown⟩
   have hT := H.on.rt.1.1
   rw [H.rsp] at hT
   have e8 : (c.R - 8#64).toNat = c.R.toNat - 8 :=
@@ -467,7 +468,7 @@ theorem opErrOut_of_out (H : OpPre c) {W Dy : BitVec 64 → Prop} (hdW : ∀ p, 
     (hsame : SameOutside m.dmem d.dmem
       fun p ↦ Dy p ∨ Out (zctx c σ1 h1 s tb1 m) p ∨ Unm m p)
     (hR : ErrExitRegs c x d) : OpErrOut c W t x d :=
-  opErrOut_of H hdW hDy hO hra hOn hFr hlk hro
+  opErrOut_of H hdW hDy hO hra hOn hFr hlk hro hown
     (fun hf hH hls hhd hap ↦ opStep_of_err hent.2.1 hent.2.2 hs0 hown (by rw [hO.rsp, hent.1])
       hf hH hls hhd (rb := rowBlocks c.rs) (fun b hb ↦ ⟨(H.rows.live b hb).1,
         rows_not_mem ⟨H.rowsSeg, H.rowsEmpty, H.rowsTable, H.rowsStack⟩ b hb,
@@ -496,7 +497,7 @@ theorem opErrOut_of_op (H : OpPre c) {W Dy : BitVec 64 → Prop} (hdW : ∀ p, D
     (hsame : SameOutside m.dmem d.dmem
       fun p ↦ Dy p ∨ Out (zctx c σ1 h1 s tb1 m) p ∨ Unm m p)
     (hR : ErrExitRegs c x d) : OpErrOut c W t x d :=
-  opErrOut_of H hdW hDy hO hra hOn hFr hlk hro
+  opErrOut_of H hdW hDy hO hra hOn hFr hlk hro hown
     (fun hf hH hls hhd hap ↦ OpStep.err hs0 hown (by rw [hO.rsp, H.rsp]) hf hH hls hhd
       (fun b hb ↦ ⟨(hra.live b hb).1, rows_not_mem hro b hb⟩) hap)
     hrsp hdf hr15 hbody hsame hR
@@ -533,7 +534,7 @@ theorem err_spec (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : OpPr
       (fun st ↦ (st.pc = Host.addrOf (k + x) ∧ OpErrOut c W t x st.data) ∨ AtStop st)
       ⟨m, Host.addrOf (k + i)⟩ := by
   set z := zctx c σ1 h1 s tb1 m with hz
-  have HZ : HFrame z := ⟨hO.rsp, hOn, H.align, hFr, hlk⟩
+  have HZ : HFrame z := ⟨hO.rsp, hOn, H.align, hFr, hlk, ownPaged_of_own H.ownPaged hown⟩
   have hT := H.on.rt.1.1
   rw [H.rsp] at hT
   have e8 : (c.R - 8#64).toNat = c.R.toNat - 8 :=

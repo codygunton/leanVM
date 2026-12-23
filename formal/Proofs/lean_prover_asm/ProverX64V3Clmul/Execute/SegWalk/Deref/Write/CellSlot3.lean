@@ -361,7 +361,8 @@ theorem slot3 (hp : Placed code k) (hO : OverSpec X.d.rt X.d.S) (HL : LPre X fr3
     rw [tP] at h1
     rw [tlB] at h2
     rw [tbB] at h3
-    exact absurd (ownPaged_page_lt hpo (own_of (by unfold OwnP; simp at h2 h3; omega)))
+    exact absurd (ownPaged_page_lt hpo (t := X.t)
+        (own_of (by unfold OwnP; simp at h2 h3; omega)))
       (by simpa [pageCells] using h1)
   · have h1 : (pageF (.un .trunc .W32 (.var 56))).eval (a3t.envAt k g st.data) = false := hcd.1
     have h2 : (!(ltF (.var 56) (.un (.bytes 0 4) .W64 (.var 43))).eval
@@ -381,7 +382,8 @@ theorem slot3 (hp : Placed code k) (hO : OverSpec X.d.rt X.d.S) (HL : LPre X fr3
     rw [tP] at h1
     rw [tlA] at h2
     rw [tbA] at h3
-    exact absurd (ownPaged_page_lt hpo (own_of (by unfold OwnP; simp at h2 h3; omega)))
+    exact absurd (ownPaged_page_lt hpo (t := X.t)
+        (own_of (by unfold OwnP; simp at h2 h3; omega)))
       (by simpa [pageCells] using h1)
   · have h1 : (pageF (.un .trunc .W32 (.var 56))).eval (a3t.envAt k g st.data) = false := hcd.1
     have h2 : (ltF (.var 56) (.un (.bytes 0 4) .W64 (.var 41))).eval
@@ -418,7 +420,8 @@ theorem slot3 (hp : Placed code k) (hO : OverSpec X.d.rt X.d.S) (HL : LPre X fr3
     rw [tP] at h1
     rw [tlB] at h2
     rw [tbB] at h3
-    exact absurd (ownPaged_page_lt hpo (own_of (by unfold OwnP; simp at h2 h3; omega)))
+    exact absurd (ownPaged_page_lt hpo (t := X.t)
+        (own_of (by unfold OwnP; simp at h2 h3; omega)))
       (by simpa [pageCells] using h1)
   · have h1 : (pageF (.un .trunc .W32 (.var 56))).eval (a3t.envAt k g st.data) = false := hcd.1
     have h2 : (!(ltF (.var 56) (.un (.bytes 0 4) .W64 (.var 43))).eval

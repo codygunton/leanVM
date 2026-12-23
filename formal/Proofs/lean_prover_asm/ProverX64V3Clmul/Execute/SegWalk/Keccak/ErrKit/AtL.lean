@@ -90,7 +90,7 @@ theorem lanes_pos {b : Region} (hb : b ∈ hk.block lanesBytes) : 0 < b.2 := by
 /-- **The handler's frame at `m`** (`HFrame` of `zAt`). -/
 theorem AtL.hframe (H : OpPre c) (A : AtL c la hk ks σ1 h1 s tb1 rs' hk' ks' m) :
     HFrame (zAt c σ1 h1 s tb1 m) :=
-  ⟨A.rsp, A.on, H.align, A.frame, A.lookups⟩
+  ⟨A.rsp, A.on, H.align, A.frame, A.lookups, ownPaged_of_own H.ownPaged A.own⟩
 
 /-- **What `ExecError::new` reads at `m`** (`CellsKit.ErrReads` of `zAt`): `PieceCore.errReads_op`
 with `keccak_steps`' 24 bytes among the run's writes, the reads off them (`Pre.readsOff`). -/

@@ -72,7 +72,8 @@ theorem cellPre_spec (hp : Placed code k) (hO : OverSpec c.rt c.S)
   have hd2 : X2.d = W.c.toHCtx.at σ2 h2 (cellS1 W.s W.a2 W.a3) tb2 st1.data := by rw [hX2]; rfl
   have hex2 : X2.ex = putEx W.a3 W.v32 := by rw [hX2]; rfl
   have ht2 : X2.t = W.a2 := by rw [hX2]; rfl
-  have HX2 : HFrame X2.d := by rw [hd2]; exact ⟨M1.rsp, hOn2, M1.align, hF2, hlk2⟩
+  have HX2 : HFrame X2.d := by
+    rw [hd2]; exact ⟨M1.rsp, hOn2, M1.align, hF2, hlk2, ownPaged_of_own M1.ownPaged M1.own⟩
   have HL2 : LPre X2 fr2 cellOs :=
     { toHFrame := HX2, ex := exOk_putEx hex2, tlt := by rw [ht2]; exact ha2,
       frIn := PutKit.frIn_of HX2 (by decide), osOk := by decide }
@@ -139,7 +140,8 @@ theorem cellPre_spec (hp : Placed code k) (hO : OverSpec c.rt c.S)
     rw [hX3]; rfl
   have hex3 : X3.ex = ex3 W.a3 W.v32 ((cellS1 W.s W.a2 W.a3).slot W.a2).1 := by rw [hX3]; rfl
   have ht3 : X3.t = W.a3 := by rw [hX3]; rfl
-  have HX3 : HFrame X3.d := by rw [hd3]; exact ⟨M2.rsp, hOn3, M2.align, hF3, hlk3⟩
+  have HX3 : HFrame X3.d := by
+    rw [hd3]; exact ⟨M2.rsp, hOn3, M2.align, hF3, hlk3, ownPaged_of_own M2.ownPaged M2.own⟩
   have HL3 : LPre X3 fr3 cellOs :=
     { toHFrame := HX3, ex := exOk_ex3 hex3, tlt := by rw [ht3]; exact ha3,
       frIn := PutKit.frIn_of HX3 (by decide), osOk := by decide }

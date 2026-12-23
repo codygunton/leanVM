@@ -158,7 +158,7 @@ theorem pow_tail (hp : Placed code k) (hO : OverSpec W.c.rt W.c.S)
   obtain ⟨σ', h', tb', hst', hra', hOn', hF', hlk', hro'⟩ := M1.step
   -- The put piece.
   let X := putX W σ' h' tb' st.data j
-  have HX : HFrame X.d := ⟨M1.rsp, hOn', M1.align, hF', hlk'⟩
+  have HX : HFrame X.d := ⟨M1.rsp, hOn', M1.align, hF', hlk', ownPaged_of_own M1.ownPaged M1.own⟩
   have ha2 := a2_lt H
   have ha3 := a3_lt H
   have hv32 : W.v32 < 2 ^ 64 := by have := FrameAddress.wordAt_lt H.a2W8; simpa using this

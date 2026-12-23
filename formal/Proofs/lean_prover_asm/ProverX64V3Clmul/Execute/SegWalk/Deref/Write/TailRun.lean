@@ -113,7 +113,7 @@ theorem tail_run (hp : Placed code k) (hO : OverSpec c.rt c.S)
   have M : Deref.Mid c s m := T.toMid
   obtain ⟨σ', h', tb', hst', hra', hOn', hF', hlk', hro'⟩ := M.step
   let X := tailX c σ' h' tb' s m t v a3 v32
-  have HX : HFrame X.d := ⟨M.rsp, hOn', M.align, hF', hlk'⟩
+  have HX : HFrame X.d := ⟨M.rsp, hOn', M.align, hF', hlk', ownPaged_of_own M.ownPaged M.own⟩
   have ha2 : a2 < 2 ^ 28 := by have := T.a2Lt; unfold maxCells at this; exact this
   have ha3 : a3 < 2 ^ 28 := by have := T.a3Lt; unfold maxCells at this; exact this
   have hv32 : v32 < 2 ^ 64 := by have := FrameAddress.wordAt_lt T.a2W8; simpa using this

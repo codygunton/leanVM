@@ -219,12 +219,13 @@ theorem After.lenW {plan : Plan} (H : OpPre c) (A : After c s m) (hP : PlanLen c
   exact hs.keeps hm ho hseg htb hW hrb
 
 /-- **A copy's context at `After`'s machine** is a handler's frame. -/
-theorem After.hframe (A : After c s m) {σ' : RtState} {h' : SegHdrs} {tb' : Option GPowHdr}
+theorem After.hframe (A : After c s m) (H : OpPre c) {σ' : RtState} {h' : SegHdrs}
+    {tb' : Option GPowHdr}
     (hOn : SegOn c.rt (c.S + 8) σ' c.sa h' s c.pg c.pgt c.ga c.n c.gh tb' m)
     (hFr : FrameOk σ' m.dmem c.R c.sa h' s c.pg c.pgt c.ga c.n c.gh tb')
     (hlk : ∀ l ∈ lookupLabels, OffTable tb' [(addrOf l, 16)]) :
     HFrame (pctx c σ' h' s tb' m) :=
-  ⟨A.rsp, hOn, A.align, hFr, hlk⟩
+  ⟨A.rsp, hOn, A.align, hFr, hlk, ownPaged_of_own H.ownPaged A.own⟩
 
 /-- **The words a copy's walks know** at `After`'s machine. -/
 theorem After.gWords (A : After c s m) {σ' : RtState} {h' : SegHdrs} {tb' : Option GPowHdr}

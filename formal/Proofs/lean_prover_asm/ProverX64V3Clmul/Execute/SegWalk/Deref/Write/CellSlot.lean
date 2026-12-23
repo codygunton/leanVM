@@ -154,7 +154,8 @@ theorem mid_step {c : OpCtx} {s1 : SegMem GPow} {m1 : MachineData} (M : Mid c s1
   obtain ⟨d, t, v, ex⟩ := X
   dsimp only at hX
   subst hX
-  have HX : HFrame (c.toHCtx.at σ1 h1 s1 tb1 m1) := ⟨M.rsp, hOn, M.align, hF, hlk⟩
+  have HX : HFrame (c.toHCtx.at σ1 h1 s1 tb1 m1) :=
+    ⟨M.rsp, hOn, M.align, hF, hlk, ownPaged_of_own M.ownPaged M.own⟩
   obtain ⟨σ2, h2, tb2, hs, -⟩ := hst
   have hrsp' : rspOf st.data = c.R := PutKit.cut_rsp hrs hrsp hA hg
   have hr15' : reg st.data .r15 = reg m1 .r15 := by
@@ -364,7 +365,8 @@ theorem slot2 (hp : Placed code k) (hO : OverSpec X.d.rt X.d.S) (HL : LPre X fr2
     have h2 : (!rng2.eval (sl2.envAt k g st.data)) = true := hcd.2.1
     rw [tP] at h1
     rw [tR] at h2
-    exact absurd (ownPaged_page_lt hpo (own_of (by unfold OwnP; simp at h2; omega)))
+    exact absurd (ownPaged_page_lt hpo (t := X.t)
+        (own_of (by unfold OwnP; simp at h2; omega)))
       (by simpa [pageCells] using h1)
   · have h1 : (pageF (.var 63)).eval (sl2.envAt k g st.data) = false := hcd.1
     have h2 : (!rng2.eval (sl2.envAt k g st.data)) = true := hcd.2.1
@@ -395,7 +397,8 @@ theorem slot2 (hp : Placed code k) (hO : OverSpec X.d.rt X.d.S) (HL : LPre X fr2
     rw [tP] at h1
     rw [tL] at h2
     rw [tB] at h3
-    exact absurd (ownPaged_page_lt hpo (own_of (by unfold OwnP; simp at h2 h3; omega)))
+    exact absurd (ownPaged_page_lt hpo (t := X.t)
+        (own_of (by unfold OwnP; simp at h2 h3; omega)))
       (by simpa [pageCells] using h1)
   · have h1 : (pageF (.var 63)).eval (sl2.envAt k g st.data) = false := hcd.1
     have h2 : (!(ltF (.var 63) (.un (.bytes 0 4) .W64 (.var 43))).eval

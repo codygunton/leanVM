@@ -187,7 +187,8 @@ theorem a3_spec (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : OpPre
     A3Spec k c := by
   intro o3 mode a2 s m P
   obtain ⟨σ1, h1, tb1, hs0, hra, hOn, hFr, hlk, hro⟩ := P.step
-  have HZ : HFrame (RowKit.pctx c σ1 h1 s tb1 m) := ⟨P.rsp, hOn, P.align, hFr, hlk⟩
+  have HZ : HFrame (RowKit.pctx c σ1 h1 s tb1 m) :=
+    ⟨P.rsp, hOn, P.align, hFr, hlk, ownPaged_of_own P.ownPaged P.own⟩
   have L := a3_locals H P
   have hA : At2 k m 8 (Out (RowKit.pctx c σ1 h1 s tb1 m)) NoH entry
       (PF (RowKit.pctx c σ1 h1 s tb1 m) o3 cw) (CellsKit.gE (RowKit.pctx c σ1 h1 s tb1 m) o3)

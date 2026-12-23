@@ -40,7 +40,7 @@ theorem taken_spec (hD : DLog k c) (hF : FLog k c) (hMD : MissSpec k c 10066)
   intro cv d f s m H hplan hcv T
   obtain ⟨σ', h', tb', rs', hs, hra, hOn, hFr, hlk, hro⟩ := T.step
   have hx1 : GLog.jumpD.key.Key (pctx c σ' h' s tb' m) m d := T.dW
-  refine (hD σ' h' s tb' m d plan.prog.size (T.hframe hOn hFr hlk) (T.gWords hOn) hx1 T.progW
+  refine (hD σ' h' s tb' m d plan.prog.size (T.hframe H hOn hFr hlk) (T.gWords hOn) hx1 T.progW
     (T.lenW H hplan) hplan.noWrap (by
       simp only [GLog.gRegs, pctx, List.mem_cons, List.not_mem_nil, or_false]
       rintro r (rfl | rfl | rfl)
@@ -64,7 +64,7 @@ theorem taken_spec (hD : DLog k c) (hF : FLog k c) (hMD : MissSpec k c 10066)
       have h1 := Arith.frame_in H.toHFrame (o := 32) (k := 8) (by decide) (by decide) hin
       exact E1.keep _ ((Arith.frame_range H.toHFrame (o := 32) (k := 8) (by decide)
         (by decide)).2.2 _ hin) (not_slot H (by omega)) fun h ↦ h
-    refine (hF σ2 h2 s1 tb2 m2 f (A1.hframe hOn2 hFr2 hlk2) (A1.gWords hOn2) hx2).bind
+    refine (hF σ2 h2 s1 tb2 m2 f (A1.hframe H hOn2 hFr2 hlk2) (A1.gWords hOn2) hx2).bind
       fun st h ↦ ?_
     obtain ⟨m3, pc3⟩ := st
     rcases h with ⟨hpc3, e2, s2, hg2, hres2, E2⟩ | ⟨hpc3, hnone2, E2⟩ | hst

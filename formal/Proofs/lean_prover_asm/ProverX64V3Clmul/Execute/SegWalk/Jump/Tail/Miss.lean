@@ -43,7 +43,7 @@ theorem miss_spec (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S)
   intro s m H A
   obtain ⟨σ', h', tb', rs', hs, hra, hOn, hFr, hlk, hro⟩ := A.step
   set z : HCtx := ErrCall.zctx c σ' h' s tb' m with hz
-  have HZ : HFrame z := ⟨A.rsp, hOn, A.align, hFr, hlk⟩
+  have HZ : HFrame z := ⟨A.rsp, hOn, A.align, hFr, hlk, ownPaged_of_own H.ownPaged A.own⟩
   have hA := ErrCall.entry_at (k := k) (fb := 32) (i := i) (ret := ret) HZ A.df A.progW (A.pcW H)
   refine hA.walk hp hw ⟨rfl, trivial⟩ ⟨fun st1 hl ↦ ?_, trivial⟩
   obtain ⟨hm, -, hpc1⟩ := hl

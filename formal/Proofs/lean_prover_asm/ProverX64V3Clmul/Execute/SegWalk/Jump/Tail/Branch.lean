@@ -140,7 +140,7 @@ theorem tail_branch (hp : Placed code k) (H : OpPre c) (hpcLt : c.pc + 1 < 2 ^ 3
       ⟨m, Host.addrOf (k + 5153)⟩ := by
   obtain ⟨σ', h', tb', rs', -, -, hOn, hF, hlk, -⟩ := T.step
   set z : HCtx := ErrCall.zctx c σ' h' s tb' m with hz
-  have HZ : HFrame z := ⟨T.rsp, hOn, T.align, hF, hlk⟩
+  have HZ : HFrame z := ⟨T.rsp, hOn, T.align, hF, hlk, ownPaged_of_own H.ownPaged T.own⟩
   have hA := ErrCall.entry_at (k := k) (fb := 0) (i := 5153) (ret := 0) HZ T.df T.progW (T.pcW H)
   have hb0 : (Tail.T.envAt k (ErrCall.gZ z) m).base 0 = c.R - 8#64 := by
     rw [CellsKit.base_rs (k := k) rfl]

@@ -226,7 +226,7 @@ theorem from_C1o (H : r.Hyp k) (hJ : r.From k J r.qJ) : r.From k C1o r.qC1o := b
   have hb1 : (C1o.envAt k g st.data).base 1 = r.c.sa :=
     Env.base_eq (n := 272) (by rw [regions_gh (k := k) (B := C1o) rfl hg]; rfl)
   have L := segLoads Hd hb1
-  obtain ⟨lt1, lt2, lt3, lt4, -, -, -, -, -⟩ := L.lt
+  obtain ⟨lt1, lt2, lt3, lt4, ltn, -, -, -, -⟩ := L.lt
   have Llo2 : (Sym.load 1 232 4).eval (C1o.envAt k g st.data) =
       BitVec.ofNat 64 r.s.seg.own.2.1 := L.lo2
   have Lhi2 : (Sym.load 1 236 4).eval (C1o.envAt k g st.data) =
@@ -238,6 +238,12 @@ theorem from_C1o (H : r.Hyp k) (hJ : r.From k J r.qJ) : r.From k C1o r.qC1o := b
     low32_of (ghost_aa P hA) ha32
   have hcn : r.aa < pageCells * r.c.n := by
     rw [Nat.mul_comm]; exact (Nat.div_lt_iff_lt_mul (by decide)).1 hpn
+  -- The page bounds check (9665) passes: `a`'s page is in the table.
+  have hpg : (SBool.cmp .ult .W64 (.bin .shr .W32 (.var 56) (.lit 16)) (.load 1 80 8)).eval
+      (C1o.envAt k g st.data) = true := by
+    have hv : (Sym.var 56).eval (C1o.envAt k g st.data) = BitVec.ofNat 64 r.aa := hg.aa
+    rw [page_eval hv L.pages ha32 ltn]
+    exact decide_eq_true hpn
   have hfit : (r.s.mem.cells r.aa).count + 1 < 2 ^ 32 := by
     have := P.pre.fit r.aa
     rw [slot_fst] at this
@@ -302,7 +308,9 @@ theorem from_C1o (H : r.Hyp k) (hJ : r.From k J r.qJ) : r.From k C1o r.qC1o := b
     rw [below_eval (show (Sym.var 40).eval (C1o.envAt k g st.data) = _ from h40) he lt1 ha32] at c2
     simp only [decide_eq_true_eq] at c0 c2
     exact (not_own hown ⟨.inl c2, .inr c0⟩).elim
-  · done -- OWP-TODO C1o
+  · obtain ⟨c, -⟩ := hcs
+    rw [eval_not, hpg] at c
+    exact absurd c (by decide)
   · exact toJ st1 hm hpc
   · obtain ⟨c1, c0, -, -⟩ := hcs
     rw [below_eval Llo2 he lt3 ha32] at c1
@@ -314,10 +322,14 @@ theorem from_C1o (H : r.Hyp k) (hJ : r.From k J r.qJ) : r.From k C1o r.qC1o := b
     rw [past_eval (show (Sym.var 41).eval (C1o.envAt k g st.data) = _ from h41) he lt2 ha32] at c1
     simp only [decide_eq_true_eq] at c0 c1
     exact (not_own hown ⟨.inr c1, .inr c0⟩).elim
-  · done -- OWP-TODO C1o
+  · obtain ⟨c, -⟩ := hcs
+    rw [eval_not, hpg] at c
+    exact absurd c (by decide)
   · exact toJ st1 hm hpc
   · exact toJ st1 hm hpc
-  · done -- OWP-TODO C1o
+  · obtain ⟨c, -⟩ := hcs
+    rw [hpg] at c
+    exact absurd c (by decide)
 
 /-- `read a` bumps once from zero. -/
 theorem s2_nbump (P : r.Pre) : r.s2.seg.nbump = 1 := by
@@ -354,7 +366,7 @@ theorem from_C2o (H : r.Hyp k) (hM : r.From k M r.qM) (hX : r.From k X r.qX) :
   have hb1 : (C2o.envAt k g st.data).base 1 = r.c.sa :=
     Env.base_eq (n := 272) (by rw [regions_gh (k := k) (B := C2o) rfl hg]; rfl)
   have L := segLoads Hd hb1
-  obtain ⟨lt1, lt2, lt3, lt4, -, -, -, -, -⟩ := L.lt
+  obtain ⟨lt1, lt2, lt3, lt4, ltn, -, -, -, -⟩ := L.lt
   have Llo2 : (Sym.load 1 232 4).eval (C2o.envAt k g st.data) =
       BitVec.ofNat 64 r.s2.seg.own.2.1 := L.lo2
   have Lhi2 : (Sym.load 1 236 4).eval (C2o.envAt k g st.data) =
@@ -368,6 +380,12 @@ theorem from_C2o (H : r.Hyp k) (hM : r.From k M r.qM) (hX : r.From k X r.qX) :
   have h41' : (Sym.var 41).eval (C2o.envAt k g st.data) = BitVec.ofNat 64 r.s2.seg.own.1.2 := h41
   have hcn : r.ab < pageCells * r.c.n := by
     rw [Nat.mul_comm]; exact (Nat.div_lt_iff_lt_mul (by decide)).1 hpn
+  -- The page bounds check (9665) passes: `b`'s page is in the table.
+  have hpg : (SBool.cmp .ult .W64 (.bin .shr .W32 (.var 57) (.lit 16)) (.load 1 80 8)).eval
+      (C2o.envAt k g st.data) = true := by
+    have hv : (Sym.var 57).eval (C2o.envAt k g st.data) = BitVec.ofNat 64 r.ab := hg.ab
+    rw [page_eval hv L.pages hb32 ltn]
+    exact decide_eq_true hpn
   have hfit : (r.s2.mem.cells r.ab).count + 1 < 2 ^ 32 := by
     have := s2_fit P r.ab
     rw [slot_fst] at this
@@ -448,7 +466,9 @@ theorem from_C2o (H : r.Hyp k) (hM : r.From k M r.qM) (hX : r.From k X r.qX) :
     rw [below_eval h40' he lt1 hb32] at c2
     simp only [decide_eq_true_eq] at c0 c2
     exact (not_own hown ⟨.inl c2, .inr c0⟩).elim
-  · done -- OWP-TODO C2o
+  · obtain ⟨c, -⟩ := hcs
+    rw [eval_not, hpg] at c
+    exact absurd c (by decide)
   · obtain ⟨c, -⟩ := hcs
     exact toX wr_C2o.1 ok_C2o_X (htag ▸ c) st1 hm hpc
   · obtain ⟨c, -⟩ := hcs
@@ -463,7 +483,9 @@ theorem from_C2o (H : r.Hyp k) (hM : r.From k M r.qM) (hX : r.From k X r.qX) :
     rw [past_eval h41' he lt2 hb32] at c1
     simp only [decide_eq_true_eq] at c0 c1
     exact (not_own hown ⟨.inr c1, .inr c0⟩).elim
-  · done -- OWP-TODO C2o
+  · obtain ⟨c, -⟩ := hcs
+    rw [eval_not, hpg] at c
+    exact absurd c (by decide)
   · obtain ⟨c, -⟩ := hcs
     exact toX wr_C2o.1 ok_C2o_X (htag ▸ c) st1 hm hpc
   · obtain ⟨c, -⟩ := hcs
@@ -472,7 +494,9 @@ theorem from_C2o (H : r.Hyp k) (hM : r.From k M r.qM) (hX : r.From k X r.qX) :
     exact toX wr_C2o.1 ok_C2o_X (htag ▸ c) st1 hm hpc
   · obtain ⟨c, -⟩ := hcs
     exact toM (htag ▸ c) st1 hm hpc
-  · done -- OWP-TODO C2o
+  · obtain ⟨c, -⟩ := hcs
+    rw [hpg] at c
+    exact absurd c (by decide)
 
 end RC
 

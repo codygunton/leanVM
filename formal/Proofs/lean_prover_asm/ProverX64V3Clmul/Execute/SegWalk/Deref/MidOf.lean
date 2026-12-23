@@ -202,7 +202,8 @@ theorem Mid.of_frame (M : Mid c s m) (hk : Kept m.dmem m'.dmem)
       m'.dmem.get? p = m.dmem.get? p) :
     Mid c s m' := by
   obtain ⟨σ1, h1, tb1, hs0, hra, hOn, hFr, hlk, hro⟩ := M.step
-  have HZ : HFrame (RowKit.pctx c σ1 h1 s tb1 m) := ⟨M.rsp, hOn, M.align, hFr, hlk⟩
+  have HZ : HFrame (RowKit.pctx c σ1 h1 s tb1 m) :=
+    ⟨M.rsp, hOn, M.align, hFr, hlk, ownPaged_of_own M.ownPaged M.own⟩
   have hs : SegStep c.rt (c.S + 8) σ1 c.sa h1 s c.pg c.pgt c.ga c.n c.gh tb1
       (fun p ↦ InRange (frameReg c.R).1 (frameReg c.R).2 p ∧ ¬ rowsArea c.R p)
       σ1 h1 s tb1 m m' :=
