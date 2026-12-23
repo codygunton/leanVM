@@ -7,8 +7,6 @@ public import Bridge.ProverX64V3Clmul.Code.Execute.PredictionArgs
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.PredictionArgs
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
-public import ProverAsm.Heavy
-public meta import ProverAsm.Heavy
 
 /-!
 # `Prediction::args`' inlined `F64::pow` (x86-64)
@@ -87,7 +85,7 @@ theorem ok_pow :
     wMul.S0.reg .rdi = some (.var 33) ∧ wMul.S1.reg .rdi = some (.var 33) ∧
     wSq.S0.reg .rcx = some (.var 30) ∧ wSq.S0.reg .r8 = some (sqT (.var 31)) ∧
     wSq.S0.reg .rsi = some loS ∧ wSq.S0.reg .rdi = some hiS := by
-  heavy_decide
+  decide +kernel
 
 /-- The walks' conditions are `bitC` and `doneC`. -/
 theorem ok_conds :

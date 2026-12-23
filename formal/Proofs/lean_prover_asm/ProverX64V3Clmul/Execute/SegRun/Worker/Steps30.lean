@@ -506,7 +506,7 @@ theorem gW_res [Kraken.Labels] (E : Env) (d : MachineData) {i : Nat} (hi : i < 1
 omit [Host] in
 /-- `atW`'s words in the frame lie within it. -/
 theorem atW_words_le : ∀ w ∈ atW.words, w.r = 0 → w.off + w.n ≤ frameSize + 8 := by
-  heavy_decide
+  decide +kernel
 
 /-- **`walk::<Segment>`'s call** (`atW`, node 30): by its contract, to `postWalk` with the walk's
 end in the frame's objects (`PpW`), or a stop. -/
