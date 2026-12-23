@@ -1,6 +1,7 @@
 module
 
-public import ProverX64V3Clmul.Execute.SegWalk.Handler
+public import ProverX64V3Clmul.Execute.SegWalk.Op
+public import ProverX64V3Clmul.Execute.SegRun.Worker.Contract
 
 /-!
 # What the witness hints read beside `HandlerPre` (x86-64)
@@ -11,22 +12,32 @@ public import ProverX64V3Clmul.Execute.SegWalk.Handler
 loop's frame than the other hints. Until a second consumer lifts them into `Handler.lean`:
 
 - `HintLocals2`: the program at `88(%rsp)` and the pc (`u32`) at `12(%rsp)`;
-- `EntryAt`, `StreamsAt`: the run's streams in memory, their `Vec`'s pointer at `824(%rsp)` and
-  length at `480(%rsp)`, each stream's 40 bytes (`StreamAt`, `SegRun/Repr.lean`) and its entries'
-  `Vec<F192>`s with their values, apart from the frame, the machine's regions, the hint and
-  `TABLE`;
-- `WitnessPre`, `WitnessNext`: a witness hint's precondition and its end at the next hint.
+- `StreamsAt`: the run's streams in memory at `sp`, their `Vec`'s pointer at `824(%rsp)` and length
+  at `480(%rsp)`, each stream's 40 bytes (`StreamAt`, `SegRun/Repr.lean`);
+- `nextBytes`: a stream's cursor, the 8 bytes a pop writes beside the handler's own;
+- `WitnessPre`, `WitnessNext`: a witness hint's precondition, its entries' `Vec<F192>`s on the
+  shared reads `rd` (`EntryVecAt`, the walk's kit's form), and its end at the next hint, the
+  machine stepped writing also the popped stream's cursor;
+- `PopFailOk`: **the pop's failure, an open step** (user decision 7). `Stream::pop`'s failing
+  paths build a `Fault::Witness` message through `alloc::fmt::format`, whose contract is undecided.
+  The witness hints take this one contract of the failing call as a hypothesis: from the call, the
+  stream's pop failing in the model, it returns with the fault (`Witness`, tag `5`, its `String` at
+  `8`) at RDI, or stops. The handlers prove the rest, from the call's return on.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
-open ProverAsm.Model.Execute (Stream Run)
+open ProverAsm.Model.Execute (Stream Run Fault)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Segments (SegMem)
 
 @[expose] public section
+
+/-- `Stream::pop`. -/
+def popLabel : Label :=
+  "_RNvMs6_NtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu7executeNtB5_6Stream3pop"
 
 /-- **The loop's other copies of the program and the pc** at RSP `R`, which the witness hints and
 the allocations pass to `ExecError::new`: the program at `88`, the pc (`u32`) at `12`. -/
@@ -37,47 +48,81 @@ structure HintLocals2 (d : DataMem) (R : BitVec 64) (prog pc : Nat) : Prop where
 /-- A `Stream`'s bytes. -/
 abbrev streamBytes : Nat := 40
 
-/-- **A stream entry's `Vec<F192>` at `a` holds `vs`**: its header, its values (24 bytes each). -/
-def EntryAt (d : DataMem) (a : BitVec 64) (vs : List LeanVM.Parameters.E) : Prop :=
-  ∃ hv : VecHdr, VecHdrAt d a hv vs.length ∧ Mapped d hv.ptr (24 * vs.length) ∧
-    NoWrap hv.ptr (24 * vs.length) ∧
-    ∀ k (hk : k < vs.length), WordE d (hv.ptr + BitVec.ofNat 64 (24 * k)) vs[k]
+/-- **Stream `sid`'s cursor**, the streams at `sp`: the 8 bytes at `32` of its 40. -/
+def nextBytes (sp : BitVec 64) (sid : Nat) : BitVec 64 → Prop :=
+  InRange (sp + BitVec.ofNat 64 (40 * sid) + 32#64) 8
 
-/-- The regions a stream occupies: its 40 bytes, its entries' slice (`24` bytes an entry). -/
-def streamRegions (a : BitVec 64) (e : BitVec 64 × Nat) : List Region :=
-  [(a, streamBytes), (e.1, 24 * e.2)]
-
-/-- **The run's streams at RSP `R`**: the streams' pointer at `824(%rsp)` and count at
-`480(%rsp)`; stream `i`'s 40 bytes at `ptr + 40 i` (`StreamAt`, entries `es i`), each entry's
-`Vec` and values (`EntryAt`); the streams' bytes and their entries' slices data memory that does not
-wrap, none the runtime's, apart from the frame, the machine's regions, the hint, `TABLE` and the
-callees' stack. -/
-structure StreamsAt [Kraken.Labels] (c : HCtx) (d : DataMem) (streams : Array Stream)
+/-- **The run's streams at `sp`**, at RSP `R`: the streams' pointer `sp` at `824(%rsp)`, their
+count at `480(%rsp)`, stream `i`'s 40 bytes at `sp + 40 i` (`StreamAt`, its entries' slice
+`es i`). -/
+structure StreamsAt (c : HCtx) (d : DataMem) (sp : BitVec 64) (streams : Array Stream)
     (es : Nat → BitVec 64 × Nat) : Prop where
-  ptr : ∃ p : BitVec 64, WordAt d (c.R + 824#64) 8 p.toNat ∧
-    ∀ i (hi : i < streams.size),
-      StreamAt d (p + BitVec.ofNat 64 (40 * i)) (es i) streams[i] ∧
-      (∀ ents, streams[i].entries = some ents → ∀ j (hj : j < ents.size),
-        EntryAt d ((es i).1 + BitVec.ofNat 64 (24 * j)) ents[j]) ∧
-      ∀ r ∈ streamRegions (p + BitVec.ofNat 64 (40 * i)) (es i),
-        Mapped d r.1 r.2 ∧ NoWrap r.1 r.2 ∧ NotOwned c.σ [r] ∧
-        Apart r.1 r.2 (frameReg c.R).1 (frameReg c.R).2 ∧ (∀ x ∈ c.regs, Apart r.1 r.2 x.1 x.2) ∧
-        Apart r.1 r.2 c.q hintBytes ∧ OffTable c.tb [r] ∧
-        Apart r.1 r.2 (c.R - 8#64 - BitVec.ofNat 64 c.S) (c.S + 16)
+  ptr : WordAt d (c.R + 824#64) 8 sp.toNat
   count : WordAt d (c.R + 480#64) 8 streams.size
+  stream : ∀ i (hi : i < streams.size), StreamAt d (sp + BitVec.ofNat 64 (40 * i)) (es i) streams[i]
 
-/-- **A witness hint's precondition**: the handler's, the other copies of the program and the pc,
-the run's streams. -/
-structure WitnessPre [Kraken.Labels] (c : HCtx) (r : Run) (es : Nat → BitVec 64 × Nat) : Prop
-    extends HandlerPre c where
+/-- **A witness hint's precondition**: the handler's; the other copies of the program and the pc;
+the run's streams at `sp`; each entry of each stream a `Vec<F192>` on the shared reads `rd`
+(`EntryVecAt`); each stream's 40 bytes data memory that does not wrap, none of the runtime's,
+apart from the frame, the machine's regions, the hint, `TABLE` and the callees' stack; each byte of
+`rd` data memory, none of the runtime's, of the segment's writes, of `TABLE`'s, of the handler's,
+nor the popped stream's cursor. -/
+structure WitnessPre [Kraken.Labels] (c : HCtx) (rd : BitVec 64 → Prop) (r : Run)
+    (sp : BitVec 64) (es : Nat → BitVec 64 × Nat) : Prop extends HandlerPre c where
   locals2 : HintLocals2 c.m0.dmem c.R c.prog c.pc
-  streams : StreamsAt c c.m0.dmem r.streams es
+  streams : StreamsAt c c.m0.dmem sp r.streams es
+  entries : ∀ i (hi : i < r.streams.size) ents, r.streams[i].entries = some ents →
+    ∀ j (hj : j < ents.size),
+      EntryVecAt rd c.m0.dmem ((es i).1 + BitVec.ofNat 64 (24 * j)) ents[j]
+  block : ∀ i, i < r.streams.size →
+    let a := sp + BitVec.ofNat 64 (40 * i)
+    Mapped c.m0.dmem a streamBytes ∧ NoWrap a streamBytes ∧ NotOwned c.σ [(a, streamBytes)] ∧
+      Apart a streamBytes (frameReg c.R).1 (frameReg c.R).2 ∧
+      (∀ x ∈ c.regs, Apart a streamBytes x.1 x.2) ∧ Apart a streamBytes c.q hintBytes ∧
+      OffTable c.tb [(a, streamBytes)] ∧
+      Apart a streamBytes (c.R - 8#64 - BitVec.ofNat 64 c.S) (c.S + 16)
+  rdOk : ∀ p, rd p → ¬ c.σ.own p ∧ (c.m0.dmem.get? p).isSome ∧
+    ¬ SegW c.sa c.h c.s.seg c.pg c.n p ∧ ¬ TableMem c.tb p ∧ ¬ c.W p ∧ ¬ nextBytes sp c.sid p
 
-/-- **A witness hint at the next hint**: the handler's end, the run's streams `r'.streams`. -/
+/-- **A witness hint at the next hint**: the handler's end; the machine stepped to `s'` writing
+also the popped stream's cursor; the streams `streams'` at `sp`. -/
 structure WitnessNext [Kraken.Labels] (c : HCtx) (fw : BitVec 64 → Prop) (kept : List Reg64)
-    (s' : SegMem GPow) (r' : Run) (es : Nat → BitVec 64 × Nat) (m : MachineData) : Prop
-    extends HandlerNext c fw kept s' m where
-  streams : StreamsAt c m.dmem r'.streams es
+    (s' : SegMem GPow) (sp : BitVec 64) (streams' : Array Stream) (es : Nat → BitVec 64 × Nat)
+    (m : MachineData) : Prop extends HandlerEnd c fw kept m where
+  step : ∃ σ' h' tb', SegStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb
+    (fun p ↦ c.W p ∨ nextBytes sp c.sid p) σ' h' s' tb' c.m0 m
+  streams : ∀ i (hi : i < streams'.size),
+    StreamAt m.dmem (sp + BitVec.ofNat 64 (40 * i)) (es i) streams'[i]
+
+/-! ## The pop's failure -/
+
+/-- **`Stream::pop(out, self, len)`'s failing call** (RDI, RSI, EDX), the stream `st` with entries'
+slice `e` at RSI, on the reads `rd`: the runtime's precondition, the direction flag clear, RSP `8`
+modulo `16`; the result's 72 bytes (`OutOk`); `len` in EDX; the stream's 40 bytes and every byte
+of `rd` data memory, none of the runtime's, off the call's stack and apart from the result. -/
+def PopFailPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (st : Stream)
+    (e : BitVec 64 × Nat) (len : Nat) (rd : BitVec 64 → Prop) (m : MachineData) : Prop :=
+  RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
+    OutOk σ m S (reg m .rdi) faultBytes ∧ StreamAt m.dmem (reg m .rsi) e st ∧
+    u32Arg m .rdx = len ∧ (∀ q < streamBytes, rd (reg m .rsi + BitVec.ofNat 64 q)) ∧
+    ∀ p, rd p → (m.dmem.get? p).isSome ∧ ¬ σ.own p ∧ ¬ scratchRet m S p ∧
+      ¬ InRange (reg m .rdi) faultBytes p
+
+/-- **`Stream::pop`'s failing return**, the model's fault `f`: memory changed only in the result,
+which the runtime does not take; the result the fault `Witness` (its tag `faultTag f` at `0`, its
+message a new `String` at `8` owning the block `eb`, handed out and live); the direction flag
+clear. -/
+def PopFailPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (f : Fault)
+    (m m' : MachineData) : Prop :=
+  m'.df = false ∧ ∃ σ' eb, RtPost rt S σ σ' (InRange (reg m .rdi) faultBytes) m m' ∧
+    NotOwned σ' [(reg m .rdi, faultBytes)] ∧ WordAt m'.dmem (reg m .rdi) 4 (faultTag f) ∧
+    NewStringAt m'.dmem (reg m .rdi + 8#64) eb ∧ LiveSwap σ σ' [] eb ∧ HandedAll S σ σ' m m' eb
+
+/-- **The pop's failure, an open step** (user decision 7): `Stream::pop` called on a stream whose
+model pop fails with `f` returns that fault (`PopFailPost`), or stops. -/
+def PopFailOk [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ (st : Stream) e len rd (f : Fault), st.pop len = .error f →
+    SpecOrStop (Kraken.label! popLabel) (PopFailPre rt S σ st e len rd) (PopFailPost rt S σ f)
 
 end
 
