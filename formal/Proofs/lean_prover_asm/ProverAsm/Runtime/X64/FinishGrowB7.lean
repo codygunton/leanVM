@@ -163,7 +163,7 @@ theorem entry_step (hp : Placed code k) (hS : 48 ≤ S) (hpre : FgB7Pre rt S σ0
       rw [← hg2]
       exact of_decide_eq_true this
     obtain ⟨h1, h2, hdf', -, hpost, -, -⟩ := exit_rt syms_sub hpre.1 hS hA hreg hm hpc
-      (lim := [(0, 0, 48), (1, 0, 24)]) (by decide +kernel) (by decide +kernel) hA.p (rtAt0 hpre.1)
+      (lim := [(0, 0, 48), (1, 0, 24)]) (by decide +kernel) (by decide +kernel) hA.p (rtAt0 hpre.1.2.1)
     have hw := word_at hm (r := 1) (off := 0) (v := .lit 1) hb1 (by decide) (by decide +kernel)
     rw [BitVec.add_zero] at hw
     exact .done _ (.inl ⟨h1, h2, hdf', σ0, hpost, fun a h => .inl h, .inl ⟨hw, rfl⟩⟩)
@@ -235,7 +235,7 @@ theorem mal_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hS : Sr + 48 �
     have hso1 := hm.sameOutside_within hA.wf (lim := [(0, 0, 48)]) (by decide +kernel)
     have hinv : rt.Inv σ0 st1.data.dmem := rt.inv_frame σ0 _ _ hinv0 fun a ha =>
       hso1 a fun h => (inLim_ent syms_sub hpre.1 hS48 hreg (by decide) h).2 (.inl ha)
-    have hPc := rtpre_callee hpre.1 hS hrsp hk1 hinv (gotSlots_write hpre.1 hS48 hreg (by decide) hgs0 hso1)
+    have hPc := rtpre_callee hpre.1.2.1 hS hrsp hk1 hinv (gotSlots_write hpre.1 hS48 hreg (by decide) hgs0 hso1)
     have hrdi : reg st1.data .rdi = reg m0 .rcx := (hm.regs .rdi (.var 2) rfl).trans hg2
     refine Eventually.mono (At2.call hA hm hpc (hmal σ0)
       ⟨hPc, by rw [hrdi]; omega, hm.df.trans hdf⟩ rfl (σ := [])
@@ -245,7 +245,7 @@ theorem mal_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hS : Sr + 48 �
     intro st2 ⟨⟨σ1, hal⟩, hdf2⟩
     have hpost := hal.1
     refine ⟨CallEff.of_rtpost hpost hk1 (fun a h => .inl (.inl h))
-        (fun a h => .inl (scratch_out hpre.1 hS hrsp h)) (fun a h => h.elim)
+        (fun a h => .inl (scratch_out hpre.1.2.1 hS hrsp h)) (fun a h => h.elim)
         (fun r b n hr i hi => hm.kept_ro hA.wf _ (hA.wf.mapped r b n hr i hi))
         (fun r b n hr i hi h => ?_),
       (fun c hc => by cases hc), fresh2_none (by decide : postM.rs.length ≤ 4),
@@ -254,7 +254,7 @@ theorem mal_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hS : Sr + 48 �
         (by decide +kernel) (h.elim id False.elim)), ?_⟩
     · have he := (regions_ent syms_sub hpre.1 hS48 hreg hr).2 i hi
       exact h.elim (fun h => he.2 (.inl h)) fun h => h.elim
-        (fun h => he.2 (scratch_out hpre.1 hS hrsp h)) fun h => h.elim
+        (fun h => he.2 (scratch_out hpre.1.2.1 hS hrsp h)) fun h => h.elim
     · refine ⟨hdf2, hnz, hn63, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => ?_⟩, ?_⟩
       · rcases hpost.2.2.2.2.1 a ha with h | h | h
         · exact .inl h
@@ -264,7 +264,7 @@ theorem mal_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hS : Sr + 48 �
         rcases hal.2 with ⟨h0, hl⟩ | ⟨h0, hH, -, hlv⟩
         · exact .inl ⟨h0, hl⟩
         · rw [hrdi] at hH hlv
-          exact .inr ⟨h0, handed_up hpre.1 hk1 hH, hlv⟩
+          exact .inr ⟨h0, handed_up hpre.1.2.1 hk1 hH, hlv⟩
 
 /-- **After `malloc`, the return**: the error `1` when it failed, else `0` and the block. -/
 theorem postM_step (hp : Placed code k) (hS : 48 ≤ S) (hpre : FgB7Pre rt S σ0 m0)
