@@ -38,7 +38,7 @@ def endA (eq : SplitEq) (values : Array E) (p0 e : Nat) (T Sr : Msg) : Arith RB 
 def QX (R fullPairs index : Nat) (identity : List (Nat × Nat)) (eq : SplitEq) (values : Array E)
     (m0 : MachineData) (p0 e j' : Nat) (T Sr : Msg) (F : List (Nat × Fact RB)) (g : Nat → BitVec 64)
     (_ : MachineData) : Prop :=
-  RunCore R fullPairs index identity eq values m0 p0 j' T Sr g ∧ BlkW eq p0 g ∧ (g 33).toNat = e ∧
+  RunCore R fullPairs index identity eq values m0 p0 j' T Sr g ∧ BlkW 33 eq p0 g ∧ (g 33).toNat = e ∧
     p0 / 2 ^ eq.loBits < eq.hi.size ∧ g 105 = hiA m0 + BitVec.ofNat 64 (24 * (p0 / 2 ^ eq.loBits)) ∧
     FactsHold (endA eq values p0 e T Sr) F g
 
@@ -81,7 +81,7 @@ theorem qx_next {R fullPairs index : Nat} {identity : List (Nat × Nat)} {eq : S
     QX R fullPairs index identity eq values m0 p0 e j' T Sr F' g' d' := by
   obtain ⟨hC, hW, h33, hb, h105, -⟩ := hX
   have ha : ∀ j ∈ allG, g' j = g j := fun j hj => h j (List.mem_append_left _ hj)
-  exact ⟨hC.congr fun j hj => ha j (invG_allG j hj), hW.congr ha, by rw [ha 33 (by decide)]; exact h33, hb,
+  exact ⟨hC.congr fun j hj => ha j (invG_allG j hj), hW.congr (by decide) ha, by rw [ha 33 (by decide)]; exact h33, hb,
     by rw [h 105 (by decide)]; exact h105, hF⟩
 
 theorem qxG_lt : ∀ j ∈ qxG, j < 300 := by decide +kernel
@@ -144,7 +144,7 @@ theorem e715_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq value
         rw [base_of (j := 105) (n := 24) rfl, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero, g105]
         exact hiAt_val (by show gOf σ env 40 = _; rw [kv 40 (by decide)]; exact hB.hiP)
           (by show (gOf σ env 45).toNat = _; rw [kv 45 (by decide)]; exact hW.blk))
-      ⟨hC.congr fun j hj => kv j (invG_allG j hj), hW.congr kv, by rw [kv 33 (by decide)], c, g105, ?_⟩,
+      ⟨hC.congr fun j hj => kv j (invG_allG j hj), hW.congr (by decide) kv, by rw [kv 33 (by decide)], c, g105, ?_⟩,
       kv 42 (by decide)⟩)
     -- the facts: the block's sums reduced, the run's sums, the totals
     intro q hq

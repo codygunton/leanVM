@@ -40,7 +40,7 @@ set_option Elab.async false
 /-- **The peeked run `j`**, read at `q440` (region 17, ghost 104). -/
 def Q440 [Kraken.Labels] (pairs : Nat) (identityPairs : List (Nat × Nat)) (eq : SplitEq) (V : Array E)
     (index : Nat) (m0 : MachineData) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  LF identityPairs eq m0 g ∧ (g 102).toNat < (g 32).toNat ∧
+  LF identityPairs eq m0 g ∧ 16 * index ≤ (g 102).toNat ∧ (g 102).toNat < (g 32).toNat ∧
     ∃ T, j < identityPairs.length ∧ g 104 = pairsP m0 + BitVec.ofNat 64 (16 * j) ∧
       (flag (g 43) % 2 = 0 → g 100 = pairsP m0 + BitVec.ofNat 64 (16 * j)) ∧
       (flag (g 43) % 2 = 1 → g 100 = pairsP m0 + BitVec.ofNat 64 (16 * (j + 1))) ∧
@@ -52,6 +52,7 @@ def Q440 [Kraken.Labels] (pairs : Nat) (identityPairs : List (Nat × Nat)) (eq :
 structure RunF [Kraken.Labels] (pairs : Nat) (identityPairs : List (Nat × Nat)) (eq : SplitEq) (V : Array E)
     (index : Nat) (m0 : MachineData) (p : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   lf : LF identityPairs eq m0 g
+  fst : 16 * index ≤ p
   pe : p < (g 42).toNat
   eW : (g 42).toNat ≤ (g 32).toNat
   cont : ∃ j' T S, ((g 42).toNat < (g 32).toNat →
@@ -161,7 +162,7 @@ theorem r427_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity val
       (fun g d => QR4 pairs identityPairs eq V index m0 j g d) g st) :
     Eventually (step1 Host.exe)
       (Head4 pairs rows identity values r identityPairs eq dst index S k m0 V (g 102).toNat j) st := by
-  obtain ⟨hB, tq, mq, hL, hpos, T, hit, hpast, hmsg, hT⟩ := hA.p
+  obtain ⟨hB, tq, mq, hL, hfst, hpos, T, hit, hpast, hmsg, hT⟩ := hA.p
   have hfx := hA.fixed
   obtain ⟨hP0, hPn⟩ := pairsP_facts hpre
   have hpk := peek_run hP0 hPn hL.fin hit
@@ -216,7 +217,7 @@ theorem r427_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity val
       (fOk.ok hf).1 (by decide) (fOk.ok hf).2 (ksL 712) k459_kinds rfl
       (fun j b len hj h => absurd (no_new (B := k459) rfl hj h) id) (fun hB' => task_alias rfl hB' tq'.2.2)
       (fun q hq => by cases hq) ⟨tq', mq', ⟨lf_keep hL rfl (keeps_sub hk (by decide)) (h3 hok),
-        by rw [g54, g42]; exact hpos, by rw [g42, g32]; rfl,
+        by rw [g54]; exact hfst, by rw [g54, g42]; exact hpos, by rw [g42, g32]; rfl,
         ⟨j, T, 0, fun h => by rw [g42, g32] at h; exact absurd h (lt_irrefl _), ?_,
           qf_keep hT rfl (keeps_sub hk (by decide)),
           rs_zero fun j h1 h2 => by
@@ -254,7 +255,8 @@ theorem r427_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity val
       rfl rfl ⟨by decide, by decide⟩ rfl rfl hm hpc hok (List.append_nil _).symm (fun _ ⟨_, hq, _⟩ => nomatch hq)
       (fOk.ok hf).1 (by decide) (fOk.ok hf).2 (ksL 712 ++ [.rd]) q440_kinds rfl (fun j b len hj h => ?_)
       (fun hB' => task_alias rfl hB' tq'.2.2) (fun q hq => by cases hq)
-      ⟨tq', mq', lf_keep hL rfl (keeps_sub hk (by decide)) (h3 hok), by rw [kv 102 (by decide), kv 32 (by decide)]; exact hpos,
+      ⟨tq', mq', lf_keep hL rfl (keeps_sub hk (by decide)) (h3 hok), by rw [kv 102 (by decide)]; exact hfst,
+        by rw [kv 102 (by decide), kv 32 (by decide)]; exact hpos,
         T, hjl, g104, ?_, ?_, ?_, by rw [kv 102 (by decide)]; exact hpast, ?_,
         qf_keep hT rfl (keeps_sub hk (by decide))⟩, by rw [kv 102 (by decide)]⟩⟩
     · obtain ⟨rfl, rfl, rfl⟩ := one_new (B := q440) rfl hj h
@@ -286,7 +288,7 @@ theorem q440_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity val
       (Q440 pairs identityPairs eq V index m0 j) g st) :
     Eventually (step1 Host.exe)
       (Peeked4 pairs rows identity values r identityPairs eq dst index S k m0 V (g 102).toNat j) st := by
-  obtain ⟨hB, tq, mq, hL, hpos, T, hj, g104, c0, c1, g48, hpast, hmsg, hT⟩ := hA.p
+  obtain ⟨hB, tq, mq, hL, hfst, hpos, T, hj, g104, c0, c1, g48, hpast, hmsg, hT⟩ := hA.p
   have hfx := hA.fixed
   obtain ⟨hP0, hPn⟩ := pairsP_facts hpre
   obtain ⟨eS, eE, hst, hen⟩ := run_loads (k := k) (B := q440) hpre (by omega) rfl hB hj g104
@@ -365,7 +367,8 @@ theorem q440_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity val
       (fun _ ⟨_, hq, _⟩ => nomatch hq) (fOk.ok hf).1 (by decide) (fOk.ok hf).2 (ksL 712) r427_kinds rfl
       (fun j b len hj h => absurd (no_new (B := r427) rfl hj h) id) (fun hB' => task_alias rfl hB' tq'.2.2)
       (fun q hq => by cases hq)
-      ⟨tq', mq', lf_keep hL rfl (keeps_sub hk (by decide)) (h3 hok), by rw [g102, g32]; exact hend, T,
+      ⟨tq', mq', lf_keep hL rfl (keeps_sub hk (by decide)) (h3 hok),
+        by rw [g102]; exact hfst.trans (hpast _ (by rw [hd]; exact List.mem_cons_self ..)), by rw [g102, g32]; exact hend, T,
         ⟨hj, by rw [g101]; decide, fun _ => g100, fun h => by rw [g101] at h; cases h⟩,
         by rw [g102]; exact pastJ_next hs hj le_rfl, ?_, qf_keep hT rfl (keeps_sub hk (by decide))⟩,
       by rw [g102]; exact hpast _ (by rw [hd]; exact List.mem_cons_self ..)⟩)⟩
@@ -431,7 +434,8 @@ theorem q440_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity val
       (fun _ ⟨_, hq, _⟩ => nomatch hq) (fOk.ok hf).1 (by decide) (fOk.ok hf).2 (ksL 712) k459_kinds rfl
       (fun j b len hj h => absurd (no_new (B := k459) rfl hj h) id) (fun hB' => task_alias rfl hB' tq'.2.2)
       (fun q hq => by cases hq)
-      ⟨tq', mq', lf_keep hL rfl (keeps_sub hk (by decide)) (h3 hok), ?_, ?_, ⟨j, T, 0, ?_, ?_,
+      ⟨tq', mq', lf_keep hL rfl (keeps_sub hk (by decide)) (h3 hok), by rw [g54]; exact hfst, ?_, ?_,
+        ⟨j, T, 0, ?_, ?_,
         qf_keep hT rfl (keeps_sub hk (by decide)),
         rs_zero fun j h1 h2 => by
           rw [lv j (.lit 0) (List.mem_append_right _ (List.mem_map.mpr

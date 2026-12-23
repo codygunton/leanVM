@@ -317,35 +317,22 @@ theorem env_word (hpre : FamsPre S pairs rows identity values r identityPairs eq
 
 /-! ## The step -/
 
-/-- **A leaf at the next cut**, `Bs` carried: the ghosts 18 to 31 kept, the leaf's writes in `Wr`,
-the new regions (from 17 on) of the kinds `ks`. The writes' ranges `lim` are the base regions'
-(`limB`, checked) and the others' (`limX`, in `Wr` and `B`'s dirty ranges by the caller). -/
-theorem fstep (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 3840 ≤ S)
-    {A B : Cut2} {P Q' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    {locA locB : Nat}
+/-- **`Bs` across an edge**: the ghosts 18 to 31 kept, the leaf's writes in `Wr`. -/
+theorem bs_next (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 3840 ≤ S)
+    {A B : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    {locA : Nat}
     (hA : At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) A P g st)
     (hP : P g st.data → Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g st.data)
-    (hAr : A.rs.take 17 = baseRs locA) (hBr : B.rs.take 17 = baseRs locB) (hlocB : 0 < locB ∧ locB ≤ 3784)
-    {al : List (Sym × Nat × Int)} (hBal : B.aliases = (.ptr 7 (-8), 8, 0) :: envAl ++ al)
-    {bs : List (Sym × Nat)} (hBbd : B.bounds = alignB ++ bs)
+    (hAr : A.rs.take 17 = baseRs locA)
     {Sy : SState} {st' : MachineState} (hm : Match (A.envAt k g st.data) Sy st'.data)
-    (hpc : st'.pc = Host.addrOf (k + B.i)) {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)}
-    (hok : edgeOk2 σ A B 17 Sy lim = true) {limB limX : List (Nat × Nat × Nat)} (hsp : lim = limB ++ limX)
+    {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)} {p : Nat}
+    (hok : edgeOk2 σ A B p Sy lim = true) {limB limX : List (Nat × Nat × Nat)} (hsp : lim = limB ++ limX)
     (hX : ∀ a, InLim (A.envAt k g st.data) limX a →
-      Wr S (outs pairs rows identity values r identityPairs eq dst index m0) m0 a ∧
-        InLim (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) B.dirty a)
+      Wr S (outs pairs rows identity values r identityPairs eq dst index m0) m0 a)
     (hkeep : (List.range 14).all (fun j => σ.lookup (18 + j) == none) = true)
-    (hlim : limOk limB = true) (hcov : (A.dirty ++ limB).all (covered σ [] A B) = true)
-    (ks : List Kd) (hks : kindsOk B ks 17 = true) (hks0 : ks.take 17 = ksL locB)
-    (hnew : ∀ j b len, 17 ≤ j → (B.regions (gOf σ (A.envAt k g st.data)))[j]? = some (b, len) →
-      InK S inp (outs pairs rows identity values r identityPairs eq dst index m0) labRs m0 (ks.getD j .frm) b len ∧ 0 < len)
-    (hal : Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 (gOf σ (A.envAt k g st.data))
-        st'.data → ∀ q ∈ al, q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) =
-      (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
-    (hbd : ∀ q ∈ bs, (q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data)).toNat < q.2)
-    (hQ : Q' (gOf σ (A.envAt k g st.data)) st'.data) :
-    At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) B
-      (fun g d => Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d ∧ Q' g d) (gOf σ (A.envAt k g st.data)) st' := by
+    (hlim : limOk limB = true) :
+    Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 (gOf σ (A.envAt k g st.data))
+      st'.data ∧ Fixed m0 48 (gOf σ (A.envAt k g st.data)) := by
   have hB := hP hA.p
   have hf := hA.fixed
   have h18 := edgeOk2_low hok
@@ -370,13 +357,38 @@ theorem fstep (hpre : FamsPre S pairs rows identity values r identityPairs eq ds
     · rw [hsp] at h
       rcases inLim_append.mp h with h | h
       · exact lim_wr hpre hS hAr hB hf hlim h
-      · exact (hX a h).1
-  have hk : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
-  have hksB : ∀ j < 17, ks.getD j .frm = (ksL locB).getD j .frm := fun j hj => by
-    rw [← hks0, List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_take, ite_eq_left_iff.mpr (fun h => absurd hj h)]
-  refine hA.next (B := B) hm hpc (σ := σ) (p := 17) (lim := lim) hok
-    (fresh_by hpre.1 (labs_ok hpre) (by omega) hk ks hks hnew fun j b len hj h => by
-      rw [hksB j hj]; exact base_inK hpre hS hB' hf' hBr hlocB j hj b len h) ?_ ?_
+      · exact hX a h
+  exact ⟨hB', hf'⟩
+
+/-- **A leaf at the next cut**, `Bs` carried: the ghosts 18 to 31 kept, the leaf's writes in `Wr`,
+the new regions (from `p` on) fresh (`hfr`). The writes' ranges `lim` are the base regions' (`limB`,
+checked) and the others' (`limX`, in `Wr` and `B`'s dirty ranges by the caller). -/
+theorem fstepF (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 3840 ≤ S)
+    {A B : Cut2} {P Q' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    {locA locB : Nat}
+    (hA : At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) A P g st)
+    (hP : P g st.data → Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g st.data)
+    (hAr : A.rs.take 17 = baseRs locA) (hBr : B.rs.take 17 = baseRs locB)
+    {al : List (Sym × Nat × Int)} (hBal : B.aliases = (.ptr 7 (-8), 8, 0) :: envAl ++ al)
+    {bs : List (Sym × Nat)} (hBbd : B.bounds = alignB ++ bs)
+    {Sy : SState} {st' : MachineState} (hm : Match (A.envAt k g st.data) Sy st'.data)
+    (hpc : st'.pc = Host.addrOf (k + B.i)) {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)} {p : Nat}
+    (hok : edgeOk2 σ A B p Sy lim = true) {limB limX : List (Nat × Nat × Nat)} (hsp : lim = limB ++ limX)
+    (hX : ∀ a, InLim (A.envAt k g st.data) limX a →
+      Wr S (outs pairs rows identity values r identityPairs eq dst index m0) m0 a ∧
+        InLim (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) B.dirty a)
+    (hkeep : (List.range 14).all (fun j => σ.lookup (18 + j) == none) = true)
+    (hlim : limOk limB = true) (hcov : (A.dirty ++ limB).all (covered σ [] A B) = true)
+    (hfr : Fresh2 m0 st'.data (Out S m0) B (gOf σ (A.envAt k g st.data)) p)
+    (hal : Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 (gOf σ (A.envAt k g st.data))
+        st'.data → ∀ q ∈ al, q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) =
+      (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
+    (hbd : ∀ q ∈ bs, (q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data)).toNat < q.2)
+    (hQ : Q' (gOf σ (A.envAt k g st.data)) st'.data) :
+    At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) B
+      (fun g d => Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d ∧ Q' g d) (gOf σ (A.envAt k g st.data)) st' := by
+  obtain ⟨hB', hf'⟩ := bs_next hpre hS hA hP hAr hm hok hsp (fun a h => (hX a h).1) hkeep hlim
+  refine hA.next (B := B) hm hpc (σ := σ) (p := p) (lim := lim) hok hfr ?_ ?_
     (fun a h => h.imp_left fun h => by
       rw [hsp, ← List.append_assoc] at h
       rcases inLim_append.mp h with h | h
@@ -447,6 +459,65 @@ theorem fstep (hpre : FamsPre S pairs rows identity values r identityPairs eq ds
     · exact hal' 7 _ 4 hb7 (by rw [t22]; omega) (by omega)
     · exact hal' 4 _ 5 hb4 htal' (by omega)
     · exact hal' 4 _ 4 hb4 (by omega) (by omega)
+
+/-- **The new regions fresh** (from 17 on), of the kinds `ks`. -/
+theorem fresh_ks (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 3840 ≤ S)
+    {A B : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    {locA locB : Nat}
+    (hA : At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) A P g st)
+    (hP : P g st.data → Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g st.data)
+    (hAr : A.rs.take 17 = baseRs locA) (hBr : B.rs.take 17 = baseRs locB) (hlocB : 0 < locB ∧ locB ≤ 3784)
+    {Sy : SState} {st' : MachineState} (hm : Match (A.envAt k g st.data) Sy st'.data)
+    {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)} {p : Nat}
+    (hok : edgeOk2 σ A B p Sy lim = true) {limB limX : List (Nat × Nat × Nat)} (hsp : lim = limB ++ limX)
+    (hX : ∀ a, InLim (A.envAt k g st.data) limX a →
+      Wr S (outs pairs rows identity values r identityPairs eq dst index m0) m0 a)
+    (hkeep : (List.range 14).all (fun j => σ.lookup (18 + j) == none) = true)
+    (hlim : limOk limB = true)
+    (ks : List Kd) (hks : kindsOk B ks p = true) (hks0 : ks.take 17 = ksL locB)
+    (hnew : ∀ j b len, 17 ≤ j → (B.regions (gOf σ (A.envAt k g st.data)))[j]? = some (b, len) →
+      InK S inp (outs pairs rows identity values r identityPairs eq dst index m0) labRs m0 (ks.getD j .frm) b len ∧ 0 < len) :
+    Fresh2 m0 st'.data (Out S m0) B (gOf σ (A.envAt k g st.data)) p := by
+  obtain ⟨hB', hf'⟩ := bs_next hpre hS hA hP hAr hm hok hsp hX hkeep hlim
+  have hk : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have hksB : ∀ j < 17, ks.getD j .frm = (ksL locB).getD j .frm := fun j hj => by
+    rw [← hks0, List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_take, ite_eq_left_iff.mpr (fun h => absurd hj h)]
+  have hold : ∀ j b len, (B.regions (gOf σ (A.envAt k g st.data)))[j]? = some (b, len) →
+      InK S inp (outs pairs rows identity values r identityPairs eq dst index m0) labRs m0 (ks.getD j .frm) b len ∧ 0 < len :=
+    fun j b len h => (Nat.lt_or_ge j 17).elim
+      (fun hj => by rw [hksB j hj]; exact base_inK hpre hS hB' hf' hBr hlocB j hj b len h) (fun hj => hnew j b len hj h)
+  exact fresh_by hpre.1 (labs_ok hpre) (by omega) hk ks hks (fun j b len _ h => hold j b len h)
+    (fun j b len _ h => hold j b len h)
+
+/-- **A leaf at the next cut** (`fstepF`), the new regions (from 17 on) of the kinds `ks`. -/
+theorem fstep (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 3840 ≤ S)
+    {A B : Cut2} {P Q' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    {locA locB : Nat}
+    (hA : At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) A P g st)
+    (hP : P g st.data → Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g st.data)
+    (hAr : A.rs.take 17 = baseRs locA) (hBr : B.rs.take 17 = baseRs locB) (hlocB : 0 < locB ∧ locB ≤ 3784)
+    {al : List (Sym × Nat × Int)} (hBal : B.aliases = (.ptr 7 (-8), 8, 0) :: envAl ++ al)
+    {bs : List (Sym × Nat)} (hBbd : B.bounds = alignB ++ bs)
+    {Sy : SState} {st' : MachineState} (hm : Match (A.envAt k g st.data) Sy st'.data)
+    (hpc : st'.pc = Host.addrOf (k + B.i)) {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)}
+    (hok : edgeOk2 σ A B 17 Sy lim = true) {limB limX : List (Nat × Nat × Nat)} (hsp : lim = limB ++ limX)
+    (hX : ∀ a, InLim (A.envAt k g st.data) limX a →
+      Wr S (outs pairs rows identity values r identityPairs eq dst index m0) m0 a ∧
+        InLim (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) B.dirty a)
+    (hkeep : (List.range 14).all (fun j => σ.lookup (18 + j) == none) = true)
+    (hlim : limOk limB = true) (hcov : (A.dirty ++ limB).all (covered σ [] A B) = true)
+    (ks : List Kd) (hks : kindsOk B ks 17 = true) (hks0 : ks.take 17 = ksL locB)
+    (hnew : ∀ j b len, 17 ≤ j → (B.regions (gOf σ (A.envAt k g st.data)))[j]? = some (b, len) →
+      InK S inp (outs pairs rows identity values r identityPairs eq dst index m0) labRs m0 (ks.getD j .frm) b len ∧ 0 < len)
+    (hal : Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 (gOf σ (A.envAt k g st.data))
+        st'.data → ∀ q ∈ al, q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) =
+      (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
+    (hbd : ∀ q ∈ bs, (q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data)).toNat < q.2)
+    (hQ : Q' (gOf σ (A.envAt k g st.data)) st'.data) :
+    At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) B
+      (fun g d => Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d ∧ Q' g d) (gOf σ (A.envAt k g st.data)) st' :=
+  fstepF hpre hS hA hP hAr hBr hBal hBbd hm hpc hok hsp hX hkeep hlim hcov
+    (fresh_ks hpre hS hA hP hAr hBr hlocB hm hok hsp (fun a h => (hX a h).1) hkeep hlim ks hks hks0 hnew) hal hbd hQ
 
 end
 

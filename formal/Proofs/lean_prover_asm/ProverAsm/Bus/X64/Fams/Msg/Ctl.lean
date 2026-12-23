@@ -4,6 +4,7 @@ public import ProverAsm.Bus.X64.Fams.Msg.Cuts
 public import ProverAsm.Bus.X64.Fams.Search
 public import ProverAsm.Bus.X64.Rms.Ctl
 public import ProverAsm.Bus.X64.Rms.Runs
+public import ProverAsm.Bus.X64.Rms.Blocks
 public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
@@ -219,6 +220,53 @@ theorem t440_k : lkAll (σE w440.S2 k459 17 34) ([(54, .var 102), (42, ProverAsm
     (37, .var 100), (38, .ptr 17 0)] ++ run0) &&
     keeps (σE w440.S2 k459 17 34) ([43, 48] ++ lfG ++ totG) && fOk (σE w440.S2 k459 17 34) q440 k459 = true := by
   decide +kernel
+
+
+/-! ## The blocks' loop's edges' values -/
+
+/-- The block of the pair in R13 (ghost 54), the next block's start, the block's end, as the code
+computes them. -/
+@[expose] def blk4 : Sym := .bin .shr .W64 (.var 54) (.var 41)
+@[expose] def next4 : Sym := .bin .shl .W64 (.bin .add .W64 blk4 (.lit 1)) (.var 41)
+@[expose] def bend4 : Sym := ProverAsm.Bus.X64.Rms.minS next4 (.var 42)
+
+/-- The run's words the blocks' loop keeps: the cursor, the run, its end, the flag, the done byte. -/
+@[expose] def runKG : List Nat := [37, 38, 42, 43, 48]
+
+/-- The block's words: its end, the next block's start, the block. -/
+@[expose] def blkKG : List Nat := [52, 44, 45]
+
+/-- The pair's words: the pair, `8 (pair - first)`, `2 pair + 1`, its row in the stage. -/
+@[expose] def pairKG : List Nat := [54, 61, 62, 63]
+
+theorem t459_h : lkAll (σE w459.S1 h994 17 34) [(54, .var 54),
+      (61, .bin .add .W64 (.var 53) (.bin .mul .W64 (.var 54) (.lit 8))),
+      (62, .bin .add .W64 (.bin .mul .W64 (.var 54) (.lit 2)) (.lit 1)),
+      (63, .bin .add .W64 (.var 39) (.bin .shl .W64 (.bin .add .W64 (.var 54) (.bin .mul .W64 (.var 54) (.lit 2)))
+        (.lit 6))), (52, bend4), (44, next4), (45, blk4)] &&
+    lkAll (σE w459.S1 h994 17 34) (ProverAsm.Bus.X64.Rms.accG.map fun j => (j, .lit 0)) &&
+    keeps (σE w459.S1 h994 17 34) (lfG ++ totG ++ ProverAsm.Bus.X64.Rms.runG ++ runKG) &&
+    fOk (σE w459.S1 h994 17 34) k459 h994 = true := by decide +kernel
+
+theorem t994_k : lkAll (σE w994.S1 k1004 17 34) [(108, loAt)] &&
+    keeps (σE w994.S1 k1004 17 34) (pairKG ++ blkKG ++ ProverAsm.Bus.X64.Rms.accG ++ lfG ++ totG ++
+      ProverAsm.Bus.X64.Rms.runG ++ runKG) &&
+    fOk (σE w994.S1 k1004 17 34) h994 k1004 = true := by decide +kernel
+
+theorem f994_p : fOk (σE w994.S0 p1352 17 34) h994 p1352 = true := by decide +kernel
+
+theorem t1004_s : lkAll (σE w1004.S2 b501s 18 34) [(109, .var 63),
+      (111, .load 17 0 8), (112, .load 17 8 8), (113, .load 17 16 8)] &&
+    lkAll (σE w1004.S2 b501s 18 34) [(110, .bin .add .W64 (.var 63) (.lit 96))] &&
+    keeps (σE w1004.S2 b501s 18 34) ([108] ++ pairKG ++ blkKG ++ ProverAsm.Bus.X64.Rms.accG ++ lfG ++ totG ++
+      ProverAsm.Bus.X64.Rms.runG ++ runKG) &&
+    fOk (σE w1004.S2 b501s 18 34) k1004 b501s = true := by decide +kernel
+
+theorem t1004_o : lkAll (σE w1004.S0 b501o 18 34) [(109, .var 63),
+      (111, .load 17 0 8), (112, .load 17 8 8), (113, .load 17 16 8)] &&
+    keeps (σE w1004.S0 b501o 18 34) ([108] ++ pairKG ++ blkKG ++ ProverAsm.Bus.X64.Rms.accG ++ lfG ++ totG ++
+      ProverAsm.Bus.X64.Rms.runG ++ runKG) &&
+    fOk (σE w1004.S0 b501o 18 34) k1004 b501o = true := by decide +kernel
 
 end
 

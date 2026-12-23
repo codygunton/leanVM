@@ -29,25 +29,30 @@ open LeanVM.Parameters
 @[expose] public section
 
 /-- An 8-byte load's atom in a pair's body: the low factor (region 17), the pair's first row's scalar
-`o / 24` (region 18), its second row's (region 19, or the identity row, region 5). -/
-def msgLoad (rg off : Nat) : Option (RD × Nat × Nat) :=
+`o / 24` (region 18), its second row's from the region `sec` (19 in the stage, 5 the identity row;
+none past the loads). -/
+def msgLoad (sec : Option Nat) (rg off : Nat) : Option (RD × Nat × Nat) :=
   if rg = 17 ∧ off < 24 ∧ off % 8 = 0 then some (.w, off / 8, 0)
   else if rg = 18 ∧ off < 96 ∧ off % 8 = 0 then some (.v (off / 24), off % 24 / 8, 0)
-  else if (rg = 19 ∨ rg = 5) ∧ off < 96 ∧ off % 8 = 0 then some (.v (4 + off / 24), off % 24 / 8, 0)
+  else if sec = some rg ∧ off < 96 ∧ off % 8 = 0 then some (.v (4 + off / 24), off % 24 / 8, 0)
   else none
 
-/-- The arithmetic of a pair in the task: its scalars `x`, its low factor `e`. -/
-def msgArith (x : Nat → E) (e : E) : Arith RD := { arith 0 0 x e with load := msgLoad }
+/-- The arithmetic of a pair in the task: its scalars `x`, its low factor `e`, its second row from
+the region `sec`. -/
+def msgArith (sec : Option Nat) (x : Nat → E) (e : E) : Arith RD := { arith 0 0 x e with load := msgLoad sec }
 
-theorem msgArith_ok (x : Nat → E) (e : E) : (msgArith x e).Ok := arith_ok 0 0 x e
+theorem msgArith_ok (sec : Option Nat) (x : Nat → E) (e : E) : (msgArith sec x e).Ok := arith_ok 0 0 x e
 
-/-- The checks' arithmetic: every atom zero. -/
-def MX : Arith RD := msgArith (fun _ => 0) 0
+/-- The checks' arithmetic: every atom zero; the second row in the stage (`MXs`), the identity row
+(`MXo`), or past the loads (`MX`). -/
+def MX : Arith RD := msgArith none (fun _ => 0) 0
+def MXs : Arith RD := msgArith (some 19) (fun _ => 0) 0
+def MXo : Arith RD := msgArith (some 5) (fun _ => 0) 0
 
 /-- The checks read no value of the arithmetic. -/
-theorem factsOk_msg (x : Nat → E) (e : E) (σ : List (Nat × Sym)) (F F' : List (Nat × Fact RD))
+theorem factsOk_msg (sec : Option Nat) (x : Nat → E) (e : E) (σ : List (Nat × Sym)) (F F' : List (Nat × Fact RD))
     (spec : Nat → Nat → Nat → List (TermD (Lf RD))) :
-    factsOk (msgArith x e) σ F F' spec = factsOk MX σ F F' spec := rfl
+    factsOk (msgArith sec x e) σ F F' spec = factsOk (msgArith sec (fun _ => 0) 0) σ F F' spec := rfl
 
 /-- The pair's regions: the low factor (ghost 108), the first row (109), the second row (110) when
 in the stage. -/

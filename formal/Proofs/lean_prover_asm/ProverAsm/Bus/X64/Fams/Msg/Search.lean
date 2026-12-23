@@ -66,8 +66,8 @@ theorem first_toNat [Kraken.Labels] {env : Env} (h3 : (env.vars 3).toNat = index
 theorem tqm_keep (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 3840 ≤ S)
     {A B : Cut2} {loc : Nat} (hAr : A.rs.take 17 = baseRs loc) {g : Nat → BitVec 64} {st st' : MachineState}
     (hwf : (A.envAt k g st.data).WFRo) (hf : Fixed m0 48 g) (h22 : g 22 = g 17 - BitVec.ofNat 64 3784)
-    {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data) {σ : List (Nat × Sym)}
-    (hok : edgeOk2 σ A B 17 Sy limM = true) (hk : keeps σ [22, 32, 33, 60] = true) (tq : TQ pairs rows index m0 g)
+    {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data) {σ : List (Nat × Sym)} {p : Nat}
+    (hok : edgeOk2 σ A B p Sy limM = true) (hk : keeps σ [22, 32, 33, 60] = true) (tq : TQ pairs rows index m0 g)
     (mq : MQ values r identity index g st.data) :
     TQ pairs rows index m0 (gOf σ (A.envAt k g st.data)) ∧
       MQ values r identity index (gOf σ (A.envAt k g st.data)) st'.data := by

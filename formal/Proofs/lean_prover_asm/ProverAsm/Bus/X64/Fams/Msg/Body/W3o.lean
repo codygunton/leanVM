@@ -22,7 +22,7 @@ public section
 
 theorem edge3o : edgeOk2 (σAt w3o.S0 c625o 247) c603o c625o 19 w3o.S0 limM = true := by heavy_decide
 
-theorem facts3o : factsOk MX (σAt w3o.S0 c625o 247) Fc603o Fc625o (fun _ _ _ => []) = true := by heavy_decide
+theorem facts3o : factsOk MXo (σAt w3o.S0 c625o 247) Fc603o Fc625o (fun _ _ _ => []) = true := by heavy_decide
 
 end
 

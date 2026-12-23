@@ -56,12 +56,12 @@ structure LF [Kraken.Labels] (identityPairs : List (Nat × Nat)) (eq : SplitEq) 
   stage : g 39 = stgV (g 22) (g 3)
   neg : g 53 = UnOp.apply .neg .W64 (BinOp.apply .shl .W64 (g 3) (BitVec.ofNat 64 7))
 
-/-- **The runs' head** at run `j` of the identity pairs': the loops' words, the position below the
-task's last pair, the iterator at run `j`, the runs from `j` past the position, the message the totals
+/-- **The runs' head** at run `j` of the identity pairs': the loops' words, the position from the
+task's first pair and below its last, the iterator at run `j`, the runs from `j` past the position, the message the totals
 plus the open runs' sums from it. -/
 def QR4 [Kraken.Labels] (pairs : Nat) (identityPairs : List (Nat × Nat)) (eq : SplitEq) (V : Array E)
     (index : Nat) (m0 : MachineData) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  LF identityPairs eq m0 g ∧ (g 102).toNat < (g 32).toNat ∧
+  LF identityPairs eq m0 g ∧ 16 * index ≤ (g 102).toNat ∧ (g 102).toNat < (g 32).toNat ∧
     ∃ T, ItR identityPairs (pairsP m0) (g 100) (flag (g 101) % 2) (g 103) j ∧
       PastJ identityPairs (g 102).toNat j ∧
       rmsWindow 16 pairs identityPairs eq V index =
@@ -234,7 +234,7 @@ theorem e2_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity value
       (locB := 712) rfl rfl ⟨by decide, by decide⟩ rfl rfl hm hpc hok (List.append_nil _).symm
       (fun _ ⟨_, hq, _⟩ => nomatch hq) dE2_427 (by decide) cE2_427 (ksL 712) r427_kinds rfl
       (fun j b len hj h => absurd (no_new (B := r427) rfl hj h) id) (fun hB' => task_alias rfl hB' tq'.2.2)
-      (fun q hq => by cases hq) ⟨tq', mq', ⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, 0, ⟨?_, ?_, fun _ => ?_, fun h => ?_⟩, ?_, ?_, ?_⟩⟩⟩⟩
+      (fun q hq => by cases hq) ⟨tq', mq', ⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, e102.ge, ?_, 0, ⟨?_, ?_, fun _ => ?_, fun h => ?_⟩, ?_, ?_, ?_⟩⟩⟩⟩
     · rw [lk (T := .bin .add .W64 (.var 62) (shl4S (.var 61))) (by simp [setL])]
       show BinOp.apply .add .W64 (g 62) (BinOp.apply .shl .W64 (g 61) 4#64) = _
       rw [add64, shl4, shl4_eq, sq.1, sq.2]

@@ -22,7 +22,7 @@ public section
 
 theorem edge2s : edgeOk2 (σAt w2s.S0 c603s 231) c566s c603s 20 w2s.S0 limM = true := by heavy_decide
 
-theorem facts2s : factsOk MX (σAt w2s.S0 c603s 231) Fc566s Fc603s (fun _ _ _ => []) = true := by heavy_decide
+theorem facts2s : factsOk MXs (σAt w2s.S0 c603s 231) Fc566s Fc603s (fun _ _ _ => []) = true := by heavy_decide
 
 end
 
