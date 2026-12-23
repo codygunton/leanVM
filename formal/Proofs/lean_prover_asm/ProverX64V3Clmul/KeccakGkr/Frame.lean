@@ -23,7 +23,8 @@ runtime is in state `σ'` in `m'`.
   the same with `free`'s `HoleKept`.
 
 A run leaves the hole `[2^62, 2^63)` alone (`HoleKept`, user decision 11) when each of its calls does
-and its own writes are to data memory: `HoleKept.trans`, `HoleKept.congr`, `HoleKept.of_sameOutside`.
+and its own writes are to data memory (`Runtime/Basic.lean`'s `HoleKept.trans` and
+`HoleKept.of_sameOutside`); `HoleKept.congr` moves it to a state with the same memory.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr
@@ -139,28 +140,10 @@ theorem Frame.get_eq (h : Frame rt σ σ' W G m m') {a : BitVec 64} (ho : ¬ σ.
 /-! ## The hole -/
 
 omit [Kraken.Labels] in
-theorem _root_.ProverAsm.Runtime.HoleKept.refl (m : MachineData) : HoleKept m m := fun _ _ h ↦ h
-
-omit [Kraken.Labels] in
-/-- **Two runs in turn** leave the hole alone. -/
-theorem _root_.ProverAsm.Runtime.HoleKept.trans (h1 : HoleKept m m1) (h2 : HoleKept m1 m2) :
-    HoleKept m m2 :=
-  fun p hp hu ↦ h2 p hp (h1 p hp hu)
-
-omit [Kraken.Labels] in
 /-- `HoleKept` to a state with the same memory. -/
 theorem _root_.ProverAsm.Runtime.HoleKept.congr (h : HoleKept m m1) (hd : m2.dmem = m1.dmem) :
     HoleKept m m2 :=
   fun p hp hu ↦ by rw [hd]; exact h p hp hu
-
-omit [Kraken.Labels] in
-/-- **Writes to data memory leave the hole alone**: memory changed only in `R`, every byte of which
-was data memory. -/
-theorem _root_.ProverAsm.Runtime.HoleKept.of_sameOutside {R : BitVec 64 → Prop}
-    (hs : SameOutside m.dmem m'.dmem R) (hR : ∀ p, R p → (m.dmem.get? p).isSome = true) :
-    HoleKept m m' := fun p _ hu ↦ by
-  rw [hs p fun h ↦ not_isNone_of_isSome (hR p h) hu]
-  exact hu
 
 omit [Kraken.Labels] in
 /-- The stack below RSP and the return address are data memory. -/
