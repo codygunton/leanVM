@@ -3,7 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.SegWalk.Inverse.Setup
 public import ProverX64V3Clmul.Execute.SegWalk.ObsKit.Observe
 public import ProverX64V3Clmul.Execute.SegWalk.PutKit.Move
-public import ProverX64V3Clmul.Execute.SegWalk.Arith.Cells.Arith
+public import ProverX64V3Clmul.Execute.SegWalk.CellsKit.Arith
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Back.Get.Arith
 
 /-!
@@ -109,7 +109,7 @@ theorem entry_run (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S)
   have haS := aS_eval (env := entry.envAt k (gE (X c value dst)) c.m0) ho.fp h60 hfp hv
   have hlt : (SBool.cmp .ult .W64 aS (.lit 268435456)).eval (entry.envAt k (gE (X c value dst)) c.m0) =
       decide (c.fp + value < 268435456) :=
-    Arith.Cells.lt_eval haS (by omega)
+    CellsKit.cellLt_eval haS (by omega)
   refine hA.walk hp wEntry ⟨trivial, rfl, trivial⟩
     ⟨fun st' hl ↦ ?_, fun st' hl ↦ ?_, trivial⟩ <;> obtain ⟨hm, hcd, hpc⟩ := hl <;>
     simp only [CondsOk, AllOf, hlt, decide_eq_true_eq, decide_eq_false_iff_not, and_true] at hcd

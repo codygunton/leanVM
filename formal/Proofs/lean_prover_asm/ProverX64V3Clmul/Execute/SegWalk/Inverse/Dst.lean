@@ -137,7 +137,8 @@ theorem pD_next (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S)
     WordAt.of_agreeIn (H.fields (8, 4, dst) (by simp [fs])).1 (N := hintBytes) (by decide)
       fun q hq ↦ hint_kept H.toHandlerPre (B := pD) (rest := [(50, 12)]) rfl pD_dirty hA hg hq
   have hpS := pS_eval (env := pD.envAt k g st.data) ho.fp (load_word hb2 hdW)
-  have hlt := Arith.Cells.lt_eval hpS (by omega)
+  have hlt : (SBool.cmp .ult .W64 pS (.lit 268435456)).eval (pD.envAt k g st.data) = _ :=
+    CellsKit.cellLt_eval hpS (by omega)
   refine hA.walk hp wPD ⟨trivial, rfl, trivial⟩
     ⟨fun st' hl ↦ ?_, fun st' hl ↦ ?_, trivial⟩ <;> obtain ⟨hm, hcd, hpc⟩ := hl <;>
     simp only [CondsOk, AllOf, hlt, decide_eq_true_eq, decide_eq_false_iff_not, and_true] at hcd
