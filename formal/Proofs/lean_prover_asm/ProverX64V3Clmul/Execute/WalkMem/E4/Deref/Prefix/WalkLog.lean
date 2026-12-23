@@ -56,9 +56,9 @@ def wildC : SBool := (SBool.cmp .eq .W64 (.bin .or .W64 (.reg .r15) (.load 0 104
 /-- The home slot of `x` past the tags' length (`112`): the bounds check's panic. -/
 def boundC (x : Sym) : SBool := (SBool.cmp .ult .W64 (homeR x) (.load 2 112 8)).not
 
-/-- The tag bit clear: bit `RDX & 7` of the tag byte (region `5`). -/
-def clearC : SBool :=
-  (SBool.cmp .bit .W32 (.un (.zext .W8) .W32 (.load 5 0 1)) (.bin .and .W32 (.reg .rdx) (.lit 7))).not
+/-- The tag bit clear: bit `r & 7` of the tag byte (region `5`), `r` the tag bit's shift. -/
+def clearC (r : Reg64) : SBool :=
+  (SBool.cmp .bit .W32 (.un (.zext .W8) .W32 (.load 5 0 1)) (.bin .and .W32 (.reg r) (.lit 7))).not
 
 /-- No slots (RCX the slot count). -/
 def zeroC : SBool := .cmp .eq .W64 (.bin .and .W64 (.reg .rcx) (.reg .rcx)) (.lit 0)
@@ -66,8 +66,8 @@ def zeroC : SBool := .cmp .eq .W64 (.bin .and .W64 (.reg .rcx) (.reg .rcx)) (.li
 /-- The slot (region `5`) empty: its key zero. -/
 def emptyC : SBool := .cmp .eq .W64 (.bin .and .W64 (.load 5 0 8) (.load 5 0 8)) (.lit 0)
 
-/-- The slot's key is register `r`'s. -/
-def keyC (r : Reg64) : SBool := .cmp .eq .W64 (.load 5 0 8) (.reg r)
+/-- The slot's key is `y`. -/
+def keyC (y : Sym) : SBool := .cmp .eq .W64 (.load 5 0 8) y
 
 /-- The slot's exponent below `MAX_CELLS`, as `setb` leaves it in AL. -/
 def smallX : Sym :=
@@ -150,9 +150,9 @@ public theorem wildRet_leaves :
 (3479) with RCX the slots. -/
 public theorem tag_leaves :
     run code jt [3479, 3634, 8291] 3470 (sTag .rsi .r12) = some
-      [⟨[(clearC, true)], pTag.S0, .at 3634⟩,
-       ⟨[(zeroC, true), (clearC, false)], pTag.S1, .at 8291⟩,
-       ⟨[(zeroC, false), (clearC, false)], pTag.S2, .at 3479⟩] ∧
+      [⟨[(clearC .rdx, true)], pTag.S0, .at 3634⟩,
+       ⟨[(zeroC, true), (clearC .rdx, false)], pTag.S1, .at 8291⟩,
+       ⟨[(zeroC, false), (clearC .rdx, false)], pTag.S2, .at 3479⟩] ∧
     Quiet pTag.S0 [.rbx, .rbp, .r13, .r15] ∧
     Quiet pTag.S2 [.rax, .r12, .rbx, .rbp, .r13, .r15] ∧ pTag.S2.reg .rcx = some (.load 2 80 8) := by
   refine ⟨pTag, ?_, ?_, ?_⟩ <;> decide +kernel
@@ -163,9 +163,9 @@ else the next slot. -/
 public theorem slot_leaves :
     run code jt [3479, 3634, 3643, 4733] 3479 (sSlot .rcx .r12) = some
       [⟨[(emptyC, true)], pSlot.S0, .at 3634⟩,
-       ⟨[(small1C, true), (keyC .rbp, true), (emptyC, false)], pSlot.S1, .at 3643⟩,
-       ⟨[(small1C, false), (keyC .rbp, true), (emptyC, false)], pSlot.S1, .at 4733⟩,
-       ⟨[(keyC .rbp, false), (emptyC, false)], pSlot.S2, .at 3479⟩] ∧
+       ⟨[(small1C, true), (keyC (.reg .rbp), true), (emptyC, false)], pSlot.S1, .at 3643⟩,
+       ⟨[(small1C, false), (keyC (.reg .rbp), true), (emptyC, false)], pSlot.S1, .at 4733⟩,
+       ⟨[(keyC (.reg .rbp), false), (emptyC, false)], pSlot.S2, .at 3479⟩] ∧
     Quiet pSlot.S0 [.rbx, .rbp, .r13, .r15] ∧
     (Quiet pSlot.S1 [.rbx, .rbp, .r13, .r15] ∧ pSlot.S1.reg .rdx = some (.load 5 8 4) ∧
       ∀ p ∈ [(Reg64.r10, 112)], pSlot.S1.reg p.1 = some (.load 0 (p.2 + 8) 8)) ∧
