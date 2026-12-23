@@ -28,55 +28,78 @@ set_option Elab.async false
 
 /-! ### The cuts -/
 
-/-- A source of the tags' walks. -/
-abbrev ZCut (A : Cut2) : Prop := A = zs ∨ A = z4 ∨ A = z1
+/-- A source of the tags' or the reduction's walks. -/
+abbrev ZCut (A : Cut2) : Prop := A = zs ∨ A = z4 ∨ A = z1 ∨ A = j969 ∨ A = rd
 
-/-- A target of the tags' walks. -/
-abbrev ZTgt (B : Cut2) : Prop := B = zj ∨ B = z4 ∨ B = z1
+/-- A target of the tags' or the reduction's walks. -/
+abbrev ZTgt (B : Cut2) : Prop := B = zj ∨ B = z4 ∨ B = z1 ∨ B = rd ∨ B = c975
 
 theorem z4_std : Std z4 := ⟨⟨_, rfl⟩, rfl, ⟨_, rfl⟩, ⟨[], (List.append_nil _).symm⟩, ⟨_, rfl⟩⟩
 theorem z1_std : Std z1 := ⟨⟨_, rfl⟩, rfl, ⟨_, rfl⟩, ⟨[], (List.append_nil _).symm⟩, ⟨_, rfl⟩⟩
+theorem rd_std : Std rd := ⟨⟨_, rfl⟩, rfl, ⟨_, rfl⟩, ⟨[], (List.append_nil _).symm⟩, ⟨_, rfl⟩⟩
 
 theorem z4_rs : z4.rs = baseRs ++ constRs ++ (taskG, 1) :: psR ++ [(1412, 1160)] := rfl
 theorem z1_rs : z1.rs = baseRs ++ constRs ++ (taskG, 1) :: psR ++ [(1412, 8)] := rfl
+theorem rd_rs : rd.rs = baseRs ++ constRs ++ (taskG, 1) :: psR ++ [(1429, 296)] := rfl
+
+theorem plain_rs {c : Cut2} (h : Plain c) : ∃ t, c.rs = baseRs ++ constRs ++ (taskG, 1) :: psR ++ t :=
+  ⟨[], by rw [h.rs, List.append_nil]⟩
 
 theorem zc_std {A : Cut2} (h : ZCut A) : Std A := by
-  rcases h with rfl | rfl | rfl
+  rcases h with rfl | rfl | rfl | rfl | rfl
   · exact zs_plain.std
   · exact z4_std
   · exact z1_std
+  · exact j969_plain.std
+  · exact rd_std
 
 theorem zt_std {B : Cut2} (h : ZTgt B) : Std B := by
-  rcases h with rfl | rfl | rfl
+  rcases h with rfl | rfl | rfl | rfl | rfl
   · exact zj_plain.std
   · exact z4_std
   · exact z1_std
+  · exact rd_std
+  · exact c975_plain.std
 
 theorem zc_rs {A : Cut2} (h : ZCut A) : ∃ t, A.rs = baseRs ++ constRs ++ (taskG, 1) :: psR ++ t := by
-  rcases h with rfl | rfl | rfl
-  · exact ⟨[], by rw [zs_plain.rs, List.append_nil]⟩
+  rcases h with rfl | rfl | rfl | rfl | rfl
+  · exact plain_rs zs_plain
   · exact ⟨_, z4_rs⟩
   · exact ⟨_, z1_rs⟩
+  · exact plain_rs j969_plain
+  · exact ⟨_, rd_rs⟩
 
 theorem zt_rs {B : Cut2} (h : ZTgt B) : ∃ t, B.rs = baseRs ++ constRs ++ (taskG, 1) :: psR ++ t := by
-  rcases h with rfl | rfl | rfl
-  · exact ⟨[], by rw [zj_plain.rs, List.append_nil]⟩
+  rcases h with rfl | rfl | rfl | rfl | rfl
+  · exact plain_rs zj_plain
   · exact ⟨_, z4_rs⟩
   · exact ⟨_, z1_rs⟩
+  · exact ⟨_, rd_rs⟩
+  · exact plain_rs c975_plain
 
 theorem zc_born {A : Cut2} (h : ZCut A) : ∀ r ∈ A.born, r = 8 ∨ r = 9 ∨ 26 ≤ r := by
-  rcases h with rfl | rfl | rfl <;> decide
+  rcases h with rfl | rfl | rfl | rfl | rfl <;> decide
 
 theorem zc_i {A : Cut2} (h : ZCut A) : A.i ≠ 7714 ∧ slotCut A.i = true := by
-  rcases h with rfl | rfl | rfl <;> decide
+  rcases h with rfl | rfl | rfl | rfl | rfl <;> decide
 
 theorem zt_i {B : Cut2} (h : ZTgt B) : B.i ≠ 7714 ∧ slotCut B.i = true := by
-  rcases h with rfl | rfl | rfl <;> decide
+  rcases h with rfl | rfl | rfl | rfl | rfl <;> decide
+
+/-- The sources' regions `hsOf` names: their windows (region 26). -/
+theorem zc_hs {A : Cut2} (h : ZCut A) {r : Nat} (hr : r ∈ hsOf A.i) : r = 26 := by
+  have e : hsOf A.i = [] ∨ hsOf A.i = [26] := by rcases h with rfl | rfl | rfl | rfl | rfl <;> decide
+  rcases e with e | e <;> rw [e] at hr
+  · cases hr
+  · exact List.mem_singleton.mp hr
 
 theorem zt_bounds {B : Cut2} (h : ZTgt B) : B.bounds.drop 17 = [] := by
-  rcases h with rfl | rfl | rfl
+  rcases h with rfl | rfl | rfl | rfl | rfl
   · exact zj_plain.bounds_drop
-  all_goals simp [z4, z1, cutE, cutL, cutB, cut3, cut2, alignB, constAl, consts_length]
+  · simp [z4, cutE, cutL, cutB, cut3, cut2, alignB, constAl, consts_length]
+  · simp [z1, cutE, cutL, cutB, cut3, cut2, alignB, constAl, consts_length]
+  · simp [rd, cutE, cutL, cutB, cut3, cut2, alignB, constAl, consts_length]
+  · exact c975_plain.bounds_drop
 
 /-! ### The window in the slots' block -/
 
@@ -84,36 +107,42 @@ theorem zt_bounds {B : Cut2} (h : ZTgt B) : B.bounds.drop 17 = [] := by
 theorem xs_bound {T : Nat} {sc : Scratches} {bk : BitVec 64 × Nat → Prop} {σ : RtState}
     {g : Nat → BitVec 64} {d : MachineData} {d' : DataMem} (hx : XS T sc bk σ g d) (hm : LiveMapped σ d') :
     384 * (g 1403).toNat < 2 ^ 63 := by
-  obtain ⟨cap, -, h8, ho⟩ := hx
+  obtain ⟨cap, -, h8, -, ho⟩ := hx
   by_cases h0 : g 1408 = 0
   · rw [← h8, h0]; decide
   · have hb := (ho.live _ (List.mem_append_left _ (by rw [vblk_ne h0]; exact List.mem_singleton_self _))).1
     have := (hm _ hb).2.2.2
     rwa [h8] at this
 
-/-- **The tags' window in the slots' block**: at `z4` (`Z4`, 1160 bytes) or `z1` (`Z1`, 8 bytes), the
-window from 1412 lies in the block part e holds (`XS`), live and allowed, which does not wrap. -/
+/-- The windows: at `z4` 1160 bytes from 1412, at `z1` 8 bytes from 1412, at `rd` 296 bytes from 1429. -/
+abbrev ZW (i n u : Nat) : Prop :=
+  (i = 7971 ∧ n = 1160 ∧ u = 1412) ∨ (i = 7989 ∧ n = 8 ∧ u = 1412) ∨ (i = 8184 ∧ n = 296 ∧ u = 1429)
+
+/-- **The window in the slots' block**: at `z4` (`Z4`), `z1` (`Z1`) or `rd` (`RD`), the window (`ZW`)
+lies in the block part e holds (`XS`), live and allowed, which does not wrap. -/
 theorem zWin {T : Nat} {sc : Scratches} {bk : BitVec 64 × Nat → Prop} {σ : RtState}
-    {g : Nat → BitVec 64} {d : MachineData} {d' : DataMem} {i n : Nat} (hx : XS T sc bk σ g d)
-    (hz : zInv i g) (hi : (i = 7971 ∧ n = 1160) ∨ (i = 7989 ∧ n = 8)) (hm : LiveMapped σ d') :
+    {g : Nat → BitVec 64} {d : MachineData} {d' : DataMem} {i n u : Nat} (hx : XS T sc bk σ g d)
+    (hz : zInv i g) (hi : ZW i n u) (hm : LiveMapped σ d') :
     (g 1407, 384 * (g 1403).toNat) ∈ σ.live ∧ bk (g 1407, 384 * (g 1403).toNat) ∧
       NoWrap (g 1407) (384 * (g 1403).toNat) ∧
-      (g 1407).toNat ≤ (g 1412).toNat ∧ (g 1412).toNat + n ≤ (g 1407).toNat + 384 * (g 1403).toNat := by
-  obtain ⟨cap, -, h8, ho⟩ := hx
+      (g 1407).toNat ≤ (g u).toNat ∧ (g u).toNat + n ≤ (g 1407).toNat + 384 * (g 1403).toNat := by
+  obtain ⟨cap, -, h8, -, ho⟩ := hx
   have hc : g 1403 ≠ 0 := by
     intro h0
-    rcases hi with ⟨rfl, -⟩ | ⟨rfl, -⟩
+    rcases hi with ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩
     · obtain ⟨-, h2, -, h4, -⟩ := zInv_z4.mp hz
       rw [h0] at h4; simp at h4; omega
     · obtain ⟨c, -, h2, -, -, h5, -⟩ := zInv_z1.mp hz
       rw [h0] at h2; simp at h2; omega
+    · obtain ⟨h1, -, h3, -⟩ := zInv_rd.mp hz
+      rw [h0] at h1; simp at h1; omega
   have hmem : (g 1407, 384 * (g 1403).toNat) ∈ vblk 384 (g 1408) (g 1407) ++ eBlocks g cap := by
     rw [h8, vblk_ne hc]; exact List.mem_append_left _ (List.mem_singleton_self _)
   obtain ⟨hlv, hbk⟩ := ho.live _ hmem
   have hnw : NoWrap (g 1407) (384 * (g 1403).toNat) := (hm _ hlv).2.1
   unfold NoWrap at hnw
   refine ⟨hlv, hbk, hnw, ?_⟩
-  rcases hi with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+  rcases hi with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩
   · obtain ⟨-, h2, -, h4, -, h6⟩ := zInv_z4.mp hz
     rw [h6, toNat_add_ofNat _ _ (by omega)]
     omega
@@ -121,8 +150,11 @@ theorem zWin {T : Nat} {sc : Scratches} {bk : BitVec 64 × Nat → Prop} {σ : R
     have e13 : (g 1413).toNat = (g 1407).toNat + 384 * c := by rw [h1, toNat_add_ofNat _ _ (by omega)]
     rw [h6, BitVec.toNat_add, e13, Nat.mod_eq_of_lt (by omega)]
     omega
+  · obtain ⟨h1, h2, h3, h4⟩ := zInv_rd.mp hz
+    rw [h4, BitVec.toNat_add, Nat.mod_eq_of_lt (by omega)]
+    omega
 
-/-- A byte of the source's region 26 below its size: in the tags' window, so in the slots' block. -/
+/-- A byte of the source's region 26 below its size: in the window, so in the slots' block. -/
 theorem zWinA [Host] {k : Nat} {T : Nat} {sc : Scratches} {bk : BitVec 64 × Nat → Prop} {σ : RtState}
     {A : Cut2} (hA3 : ZCut A) {g : Nat → BitVec 64} {d : MachineData} {d' : DataMem}
     (hx : XS T sc bk σ g d) (hz : zInv A.i g) (hm : LiveMapped σ d') {q : Nat × Nat × Nat} (hq1 : q.1 = 26)
@@ -134,10 +166,10 @@ theorem zWinA [Host] {k : Nat} {T : Nat} {sc : Scratches} {bk : BitVec 64 × Nat
   subst hq'
   have hb' : (A.regions g)[q'.1]? = some (b, sz) := hb
   rw [hq1, Cut.regions_get] at hb'
-  have hw : ∀ n, (A.i = 7971 ∧ n = 1160) ∨ (A.i = 7989 ∧ n = 8) → A.rs[26]? = some (1412, n) →
+  have hw : ∀ n u, ZW A.i n u → A.rs[26]? = some (u, n) →
       (g 1407, 384 * (g 1403).toNat) ∈ σ.live ∧ bk (g 1407, 384 * (g 1403).toNat) ∧
         InRange (g 1407) (384 * (g 1403).toNat) x := by
-    intro n hi hr
+    intro n u hi hr
     obtain ⟨hlv, hbk, hnw, hlo, hhi⟩ := zWin hx hz hi hm
     have e : sizeAt A.toCut 26 = n := by
       unfold sizeAt; rw [show A.toCut.rs = A.rs from rfl, hr]; rfl
@@ -146,10 +178,12 @@ theorem zWinA [Host] {k : Nat} {T : Nat} {sc : Scratches} {bk : BitVec 64 × Nat
     simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at hb'
     obtain ⟨rfl, rfl⟩ := hb'
     exact ⟨hlv, hbk, (inRange_iff hnw).mpr (by omega)⟩
-  rcases hA3 with rfl | rfl | rfl
+  rcases hA3 with rfl | rfl | rfl | rfl | rfl
   · rw [zs_plain.rs] at hb'; cases hb'
-  · exact hw 1160 (.inl ⟨rfl, rfl⟩) rfl
-  · exact hw 8 (.inr ⟨rfl, rfl⟩) rfl
+  · exact hw 1160 1412 (.inl ⟨rfl, rfl, rfl⟩) rfl
+  · exact hw 8 1412 (.inr (.inl ⟨rfl, rfl, rfl⟩)) rfl
+  · rw [j969_plain.rs] at hb'; cases hb'
+  · exact hw 296 1429 (.inr (.inr ⟨rfl, rfl, rfl⟩)) rfl
 
 
 /-! ### The tags' facts along an edge -/
@@ -168,18 +202,29 @@ theorem filter_lookup {l : List (Nat × Sym)} {a j : Nat} (h : j ≠ a) :
       simp only [List.filter_cons, this, ↓reduceIte, List.lookup_cons]
       split <;> simp_all
 
+/-- Under `winσ` the window's ghost `w` is ghost `a` plus ghost `b`. -/
+theorem gOf_winσ [Kraken.Labels] {w a b : Nat} {σ : List (Nat × Sym)} (ha : a ≠ w) (hb : b ≠ w) (env : Env) :
+    gOf (winσ w a b σ) env w = gOf (winσ w a b σ) env a + gOf (winσ w a b σ) env b := by
+  have e : ∀ j, j ≠ w → (winσ w a b σ).lookup j = σ.lookup j := fun j hj => by
+    simp only [winσ, List.lookup_cons, show (j == w) = false by simpa using hj]
+    exact filter_lookup hj
+  have e3 : sv (winσ w a b σ) a = sv σ a := by unfold sv; rw [e a ha]
+  have e4 : sv (winσ w a b σ) b = sv σ b := by unfold sv; rw [e b hb]
+  unfold gOf
+  rw [e3, e4]
+  simp only [sv, winσ, List.lookup_cons, BEq.rfl, Option.getD_some, Sym.eval, BinOp.apply, low_W64, ext_W64]
+
 /-- Into `z1` the window's ghost (1412) is the slot's (1413) plus the offset (1414) (`zσ`). -/
 theorem zσ_1412 [Kraken.Labels] {A B : Cut2} {S : SState} (hB : B.i = 7989) (env : Env) :
     gOf (zσ A B S) env 1412 = gOf (zσ A B S) env 1413 + gOf (zσ A B S) env 1414 := by
-  have e : ∀ j, j ≠ 1412 → (zσ A B S).lookup j = (σOf [] A B S).lookup j := fun j hj => by
-    simp only [zσ, hB, ↓reduceIte, List.lookup_cons, show (j == 1412) = false by simpa using hj]
-    exact filter_lookup hj
-  have e3 : sv (zσ A B S) 1413 = sv (σOf [] A B S) 1413 := by unfold sv; rw [e 1413 (by decide)]
-  have e4 : sv (zσ A B S) 1414 = sv (σOf [] A B S) 1414 := by unfold sv; rw [e 1414 (by decide)]
-  unfold gOf
-  rw [e3, e4]
-  simp only [sv, zσ, hB, ↓reduceIte, List.lookup_cons, BEq.rfl, Option.getD_some, Sym.eval, BinOp.apply,
-    low_W64, ext_W64]
+  simp only [zσ, hB, ↓reduceIte]
+  exact gOf_winσ (by decide) (by decide) env
+
+/-- Into `rd` the window's ghost (1429) is the block's (1407) plus the offset (1426) (`zσ`). -/
+theorem zσ_1429 [Kraken.Labels] {A B : Cut2} {S : SState} (hB : B.i = 8184) (env : Env) :
+    gOf (zσ A B S) env 1429 = gOf (zσ A B S) env 1407 + gOf (zσ A B S) env 1426 := by
+  simp only [zσ, hB, ↓reduceIte]
+  exact gOf_winσ (by decide) (by decide) env
 
 theorem pos_of_ne {x : BitVec 64} (h : x ≠ 0) : 0 < x.toNat := by
   rcases Nat.eq_zero_or_pos x.toNat with h0 | h0
@@ -290,6 +335,50 @@ theorem z1_z1 {g g' : Nat → BitVec 64} (hz : Z1 g) (hne : g 1411 ≠ BinOp.app
   have a3 : (g' 1403).toNat = (g 1403).toNat := by rw [e3]
   exact ⟨⟨c, by rw [e13, e7]; exact h1, by omega, by omega, by omega, by omega, e12⟩, by omega⟩
 
+/-- The reduction's end as the code computes it (`sEnd`): the count's bytes (`ZS`). -/
+theorem end_toNat {a b c : BitVec 64} (hc : c = a + b) (hb : 384 * c.toNat < 2 ^ 63) :
+    (BinOp.apply .add .W64
+      (BinOp.apply .shl .W64 (BinOp.apply .add .W64 a (BinOp.apply .mul .W64 a (BitVec.ofNat 64 2))) (BitVec.ofNat 64 7))
+      (BinOp.apply .shl .W64 (BinOp.apply .add .W64 b (BinOp.apply .mul .W64 b (BitVec.ofNat 64 2)))
+        (BitVec.ofNat 64 7))).toNat = 384 * c.toNat := by
+  have h7 : shiftCount .W64 (BitVec.ofNat 64 7) = 7 := by decide
+  have h64 : (2 : Nat) ^ 64 = 18446744073709551616 := rfl
+  have h2 : (BitVec.ofNat 64 2).toNat = 2 := rfl
+  have hc' : c.toNat = (a.toNat + b.toNat) % 2 ^ 64 := by rw [hc, BitVec.toNat_add]
+  simp only [BinOp.apply, low_W64, ext_W64, h7]
+  rw [BitVec.toNat_add, BitVec.toNat_shiftLeft, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, Nat.shiftLeft_eq,
+    BitVec.toNat_add, BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_mul, h2, h64]
+  rw [h64] at hc'
+  omega
+
+/-- `j969` to the reduction: from the first slot to the count's bytes. -/
+theorem j969_rd {g g' : Nat → BitVec 64} (hzs : ZS g) (hb : 384 * (g 1403).toNat < 2 ^ 63) (h0 : g 1403 ≠ 0)
+    (e26 : g' 1426 = BitVec.ofNat 64 0)
+    (e27 : g' 1427 = BinOp.apply .add .W64
+      (BinOp.apply .shl .W64 (BinOp.apply .add .W64 (g 1405) (BinOp.apply .mul .W64 (g 1405) (BitVec.ofNat 64 2)))
+        (BitVec.ofNat 64 7))
+      (BinOp.apply .shl .W64 (BinOp.apply .add .W64 (g 1404) (BinOp.apply .mul .W64 (g 1404) (BitVec.ofNat 64 2)))
+        (BitVec.ofNat 64 7)))
+    (e29 : g' 1429 = g' 1407 + g' 1426) (e3 : g' 1403 = g 1403) : RD g' := by
+  have he := end_toNat hzs hb
+  have h1 := pos_of_ne h0
+  have a26 : (g' 1426).toNat = 0 := by rw [e26]; rfl
+  refine ⟨by rw [e27, e3, he], by omega, by rw [e27, he]; omega, e29⟩
+
+/-- The reduction to itself: the next slot. -/
+theorem rd_rd {g g' : Nat → BitVec 64} (hr : RD g) (hne : g 1427 ≠ BinOp.apply .add .W64 (BitVec.ofNat 64 384) (g 1426))
+    (e26 : g' 1426 = BinOp.apply .add .W64 (BitVec.ofNat 64 384) (g 1426)) (e27 : g' 1427 = g 1427)
+    (e29 : g' 1429 = g' 1407 + g' 1426) (e3 : g' 1403 = g 1403) :
+    RD g' ∧ (g' 1427).toNat - (g' 1426).toNat < (g 1427).toNat - (g 1426).toNat := by
+  obtain ⟨h1, h2, h3, -⟩ := hr
+  have h384 : (g 1426).toNat + 384 ≤ (g 1427).toNat := by omega
+  have hx := add384_toNat h384
+  have hne' : (g 1427).toNat ≠ (g 1426).toNat + 384 := fun h => hne (BitVec.eq_of_toNat_eq (by rw [hx]; exact h))
+  have a26 : (g' 1426).toNat = (g 1426).toNat + 384 := by rw [e26, hx]
+  have a27 : (g' 1427).toNat = (g 1427).toNat := by rw [e27]
+  have a3 : (g' 1403).toNat = (g 1403).toNat := by rw [e3]
+  exact ⟨⟨by omega, by omega, by omega, e29⟩, by omega⟩
+
 /-! ### The conditions of the tags' walks -/
 
 section
@@ -323,6 +412,10 @@ theorem cz4_false (h : cz4.eval env = false) :
 
 theorem c11_false (h : c11.eval env = false) : env.vars 1411 ≠ 0 := by
   simpa [c11, SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, v] using h
+
+theorem cRd_false (h : cRd.eval env = false) :
+    env.vars 1427 ≠ BinOp.apply .add .W64 (BitVec.ofNat 64 384) (env.vars 1426) := by
+  simpa [cRd, SBool.eval, CmpOp.apply, Sym.eval, v] using h
 
 theorem cz1_true (h : cz1.eval env = true) :
     env.vars 1411 ≠ BinOp.apply .add .W64 (BitVec.ofNat 64 384) (env.vars 1414) := by
@@ -387,15 +480,17 @@ abbrev AtE (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp
     (sc : Scratches) (a : ProductsArgs) (m0 : MachineData) (c : Cut2) (st : MachineState) : Prop :=
   ∃ g, At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) c (PE rt σ0 m0 T pool wp cell dtpoff sc a c.i) g st
 
-/-- **An edge of the tags' walks** (`zEdge`): `RL.rl_fresh` with the writes in the tags' window, a
-live `Blk` (`zWinA`), `B`'s window new in the block (`fresh2_win`, by `zWin`), `XS` carried and the
-tags' facts at `B` given (`hz`, the count's bytes below `2 ^ 63`). -/
+/-- **An edge of the tags' or the reduction's walks** (`zEdge`): `RL.rl_fresh` with the writes in the
+window, a live `Blk` (`zWinA`), or `IN_TASK`'s byte, `B`'s window new in the block (`fresh2_win`, by
+`zWin`), `XS` carried and the facts at `B` given (`hz`, from `ZS` and the count's bytes below
+`2 ^ 63`). -/
 theorem z_edge (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
     {A B : Cut2} (hA3 : ZCut A) (hB3 : ZTgt B) {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A (PE rt σ0 m0 T pool wp cell dtpoff sc a A.i) g st)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
     (he : zEdge A B Sy = true)
-    (hz : 384 * (g 1403).toNat < 2 ^ 63 → zInv A.i g → zInv B.i (gOf (zσ A B Sy) (A.envAt k g st.data))) :
+    (hz : ZS g → 384 * (g 1403).toNat < 2 ^ 63 → zInv A.i g →
+      zInv B.i (gOf (zσ A B Sy) (A.envAt k g st.data))) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B (PE rt σ0 m0 T pool wp cell dtpoff sc a B.i)
       (gOf (zσ A B Sy) (A.envAt k g st.data)) st' := by
   obtain ⟨hok, hkeys, hrl, hek, hL, hlim, hsz⟩ := zEdge_parts he
@@ -410,7 +505,8 @@ theorem z_edge (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
     rwa [xeAt_S hAi.1 hAi.2] at h
   obtain ⟨σ1, hrt1, -, -, hx1⟩ := hA.p.2.rt
   obtain ⟨hxs1, hzA⟩ := hxA hx1
-  have hzB := hz (xs_bound hxs1 hrt1.2.1.1.2.2) hzA
+  have hzs1 : ZS g := by obtain ⟨-, -, -, h, -⟩ := hxs1; exact h
+  have hzB := hz hzs1 (xs_bound hxs1 hrt1.2.1.1.2.2) hzA
   have hxs' : ∀ {σr : RtState} {d : MachineData}, XS T sc (Blk σ0 m0 T pool wp cell sc a) σr g d →
       XS T sc (Blk σ0 m0 T pool wp cell sc a) σr (gOf (zσ A B Sy) (A.envAt k g st.data)) d := fun h =>
     xs_carry hrlg (fun j hj => hekg j (eKeep_gl hj)) (fun j hj => hekg j (eKeep_sl hj)) (fun _ _ _ _ => rfl)
@@ -421,28 +517,23 @@ theorem z_edge (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
         (g 1407, 384 * (g 1403).toNat) ∈ σr.live ∧ Blk σ0 m0 T pool wp cell sc a (g 1407, 384 * (g 1403).toNat) ∧
           InRange (g 1407) (384 * (g 1403).toNat) x :=
     fun σr hrt hx q hq hq1 x hxq => zWinA hA3 hx hzA hrt.2.1.1.2.2 hq1 (hsz q hq hq1) hxq
-  have hhs : ∀ q : Nat × Nat × Nat, q.1 ∈ hsOf A.i → q.1 = 26 := by
-    rcases hA3 with rfl | rfl | rfl <;> intro q hq
-    · exact absurd hq (by rw [show hsOf zs.i = [] from rfl]; exact List.not_mem_nil)
-    · rwa [show hsOf z4.i = [26] from rfl, List.mem_singleton] at hq
-    · rwa [show hsOf z1.i = [26] from rfl, List.mem_singleton] at hq
   refine rl_fresh hpre hS (zc_std hA3) (zt_std hB3) hA hm hpc hok hkeys hL (fun σr hrt hx q hq hst x hxq => ?_)
     (fun j hj => hrl j (rlKeep_PRG hj)) (fun q hq hs x hxq => ?_) ?_ ?_
     (fun q hq => by rw [zt_bounds hB3] at hq; cases hq) (fun σr _ hx hc => ?_)
-  · /- the writes: the slots' block -/
-    have hq1 : q.1 = 26 := (hlim q hq).resolve_left (by rw [hst]; decide)
-    obtain ⟨hlv, hbk, hin⟩ := hw σr hrt (hxA hx).1 q (List.mem_append_right _ hq) hq1 x hxq
-    exact .inr ⟨⟨_, hlv, hin⟩, (hbk.1 x hin).1⟩
+  · /- the writes: the slots' block, or `IN_TASK`'s byte -/
+    rcases (hlim q hq).resolve_left (by rw [hst]; decide) with hq1 | rfl
+    · obtain ⟨hlv, hbk, hin⟩ := hw σr hrt (hxA hx).1 q (List.mem_append_right _ hq) hq1 x hxq
+      exact .inr ⟨⟨_, hlv, hin⟩, (hbk.1 x hin).1⟩
+    · exact .inl ((task_eq_rs (zc_rs hA3) hxq).trans h41)
   · /- the window's bytes: the heap part -/
-    obtain ⟨-, hbk, hin⟩ := hw σ1 hrt1 hxs1 q hq (hhs q hs) x hxq
+    obtain ⟨-, hbk, hin⟩ := hw σ1 hrt1 hxs1 q hq (zc_hs hA3 hs) x hxq
     exact hbk.hp hin g
   · /- `B`'s window new -/
     have e7 := hekg 1407 (by decide)
     have e3 := hekg 1403 (by decide)
-    have hfw : ∀ n, (B.i = 7971 ∧ n = 1160) ∨ (B.i = 7989 ∧ n = 8) →
-        B.rs = baseRs ++ constRs ++ (taskG, 1) :: psR ++ [(1412, n)] → 26 ∈ B.born →
+    have hfw : ∀ n u, ZW B.i n u → B.rs = baseRs ++ constRs ++ (taskG, 1) :: psR ++ [(u, n)] → 26 ∈ B.born →
         Fresh2 m0 st'.data (Out σ0 S m0 T sc a) B (gOf (zσ A B Sy) (A.envAt k g st.data)) 26 := by
-      intro n hi hrs hb26
+      intro n u hi hrs hb26
       obtain ⟨hlv, hbk, hnw, hlo, hhi⟩ := zWin (hxs' hxs1) hzB hi hrt1.2.1.1.2.2
       rw [e7, e3] at hlv hbk hnw
       rw [e7] at hlo
@@ -451,13 +542,15 @@ theorem z_edge (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
         (regs26 (zc_rs hA3) ⟨_, hrs⟩ fun p hp => (rsP_ghost hp).elim
           (fun h => gOf_base hkeys h) fun h => by rw [h]; exact hrlg 41 (by decide))
         hbk (fun i hi => hk1 _ ((hrt1.2.1.1.2.2 _ hlv).1 i hi)) hnw
-        (by rcases hi with ⟨-, rfl⟩ | ⟨-, rfl⟩ <;> decide) ⟨hlo, hhi⟩
-    rcases hB3 with rfl | rfl | rfl
+        (by rcases hi with ⟨-, rfl, -⟩ | ⟨-, rfl, -⟩ | ⟨-, rfl, -⟩ <;> decide) ⟨hlo, hhi⟩
+    rcases hB3 with rfl | rfl | rfl | rfl | rfl
     · exact fresh2_none (by rw [zj_plain.length])
-    · exact hfw 1160 (.inl ⟨rfl, rfl⟩) rfl (by decide)
-    · exact hfw 8 (.inr ⟨rfl, rfl⟩) rfl (by decide)
+    · exact hfw 1160 1412 (.inl ⟨rfl, rfl, rfl⟩) rfl (by decide)
+    · exact hfw 8 1412 (.inr (.inl ⟨rfl, rfl, rfl⟩)) rfl (by decide)
+    · exact hfw 296 1429 (.inr (.inr ⟨rfl, rfl, rfl⟩)) rfl (by decide)
+    · exact fresh2_none (by rw [c975_plain.length])
   · /- `B`'s aliases -/
-    rcases hB3 with rfl | rfl | rfl
+    rcases hB3 with rfl | rfl | rfl | rfl | rfl
     · exact zj_plain.alias _ _
     · exact psA_alias ⟨_, z4_rs⟩ _ _
     · intro q hq
@@ -473,6 +566,20 @@ theorem z_edge (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
         simp only [Env.base, own, e, Option.map_some, Option.getD_some, Sym.eval, v, BitVec.ofInt_ofNat,
           BitVec.add_zero, BinOp.apply, low_W64, ext_W64]
         exact h6.symm
+    · intro q hq
+      rcases List.mem_append.mp hq with hq | hq
+      · exact psA_alias ⟨_, rd_rs⟩ _ _ q hq
+      · simp only [List.mem_singleton] at hq
+        subst hq
+        obtain ⟨-, -, -, h4⟩ := zInv_rd.mp hzB
+        have e : (rd.envAt k (gOf (zσ A rd Sy) (A.envAt k g st.data)) st'.data).regions[26]? =
+            some (gOf (zσ A rd Sy) (A.envAt k g st.data) 1429, 296) := by
+          show (rd.regions _)[26]? = _
+          rw [Cut.regions_get, rd_rs]; rfl
+        simp only [Env.base, own, e, Option.map_some, Option.getD_some, Sym.eval, v, BitVec.ofInt_ofNat,
+          BitVec.add_zero, BinOp.apply, low_W64, ext_W64]
+        exact h4.symm
+    · exact c975_plain.alias _ _
   · /- part e's facts at `B` -/
     rw [xeAt_S hBi.1 hBi.2]
     exact ⟨xs_carry hrlg (fun j hj => hekg j (eKeep_gl hj)) (fun j hj => hekg j (eKeep_sl hj))

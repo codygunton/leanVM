@@ -21,7 +21,7 @@ mutex at 536 (`lock_contended` and the panic count's slow path out of line), the
 (`.LBB384_954`, `_956`), the result's mutex at 544, its payload taken (552, 560;
 `resume_unwind` unless empty, `.LBB384_1160`), both mutexes released (`futex` wakes out of line);
 `IN_TASK` cleared (`.LBB384_969`), the slots' results added into the accumulators
-(`.LBB384_972`, the slots whose tag is `1`), the slots freed).
+(`.LBB384_972`, the slots whose tag is `1`), the slots freed (`.LBB384_975`)).
 
 Every cut is `cutL`'s (`IN_TASK`'s byte `cut3`'s region 24: `0` in `cutE`'s, `1` from its setting
 (8007) to its clearing (8132) in `cutT`'s), from `POOL`'s load to the mutex's release `cutP`'s (the
@@ -258,21 +258,29 @@ def c965 : Cut2 := cutQ 8113 ((.r13, v 1407) :: yR) wF (ret := 8588)
 /-- After its `futex` wake (8588). -/
 def fw2 : Cut2 := cutQ 8588 ((.r13, v 1407) :: yR) wF
 
-/-- `IN_TASK` cleared (`.LBB384_969`, 8130; `drain_into_slots` returns here). -/
+/-- `IN_TASK` cleared (`.LBB384_969`, 8130; `drain_into_slots` returns here): to the reduction, or
+with no slot to `c975`. -/
 def j969 : Cut2 := cutT 8130 [(.r13, v 1407)] wQ (ret := 8350)
 
+/-- The words from the reduction on: the slots' capacity at 96, the accumulators. -/
+def wR : List Write := w0 ++ w2448 ++ [⟨8, 96, 8, v 1408⟩] ++ wAcc
+
 /-- The slots' reduction (`.LBB384_972`, 8184): RCX the slot's offset (1426), RAX the end (1427);
-the slot (own region 1, read-only, 296 bytes at `R13 + RCX`), the accumulators. -/
+the slot (own region 1, read-only and born: the block came from `posix_memalign`, 296 bytes at
+`R13 + RCX`), the accumulators. -/
 def rd : Cut2 :=
-  cutE 8184 [(.r13, v 1407), (.rcx, v 1426), (.rax, v 1427)]
-      (w0 ++ w2448 ++ [⟨8, 96, 8, v 1408⟩] ++ wAcc) [(1429, 296)]
-      [(.bin .add .W64 (v 1407) (v 1426), own 1, 0)] [own 1] (ret := 8350)
+  cutE 8184 [(.r13, v 1407), (.rcx, v 1426), (.rax, v 1427)] wR [(1429, 296)]
+      [(.bin .add .W64 (v 1407) (v 1426), own 1, 0)] [own 1] [own 1] (ret := 8350)
+
+/-- The slots' block's `free` unless its capacity is `0` (`.LBB384_975`, 8344), after the reduction
+or with no slot. -/
+def c975 : Cut2 := cutE 8344 [(.r13, v 1407)] wR (ret := 8350)
 
 /-- Part e's cuts. -/
 def eCuts : List Cut2 :=
   [sl, sf, ti0, tq, pm, zs, z4, z1, zj, ti 8535, ti 8539, c944, c967, c947, pb, lk 8544, c1019, lk 8033,
     pz1, sk, sk2, c952, drn, cx, wt, c957, lk2 8560, lk2 8086, c1021, pz2, c1024, pz3, c962, fw1, c964,
-    pz4, c965, fw2, j969, rd]
+    pz4, c965, fw2, j969, rd, c975]
 
 /-- The calls of stop entries part e's walks reach (`handle_error` at 8951, `panic_fmt` at 9239,
 `slice_index_fail` at 9251, `unwrap_failed` at 9264 and 9274, `resume_unwind` at 9327), each a
