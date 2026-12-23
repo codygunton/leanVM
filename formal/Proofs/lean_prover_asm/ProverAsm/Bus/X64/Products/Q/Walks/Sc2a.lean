@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.Products.Q.Cuts
+public import ProverAsm.Bus.X64.Products.Q.EdgeQ
 public import ProverAsm.Bus.X64.Products.RL.Cuts
 public import ProverAsm.Bus.X64.Products.Ghosts
 public import Elf.X64.Sym.WalkCmd
@@ -423,6 +424,18 @@ theorem rspSc2_15_S0 : wkSc2_15.S0.reg .rsp = some (.ptr 8 0) := by decide +kern
 theorem rspSc2_15_S1 : wkSc2_15.S1.reg .rsp = some (.ptr 8 0) := by decide +kernel
 theorem rspSc2_16_S0 : wkSc2_16.S0.reg .rsp = some (.ptr 8 0) := by decide +kernel
 theorem rspSc2_16_S3 : wkSc2_16.S3.reg .rsp = some (.ptr 8 0) := by decide +kernel
+
+end
+
+/-! ## The edges' side conditions on `snap` cuts (`edgeQK`), decided here on the walks' own states (`q_leafEdge`) -/
+
+public section
+
+theorem qkSc2_2_0 : edgeQK (snapσ (sp 2) wkSc2_2.S0) (sp 2) snSc2_2_0 26 [(8, 40, 1696)] = true := by decide +kernel
+theorem qkSc2_2_3 : edgeQK (snapσ (sp 2) wkSc2_2.S3) (sp 2) snSc2_2_3 26 [(8, 40, 1696)] = true := by decide +kernel
+theorem qkSc2_12_1 : edgeQK (snapσ ((sdCs 2).getD 0 qs) wkSc2_12.S1) ((sdCs 2).getD 0 qs) snSc2_12_1 27 [(8, 216, 224)] = true := by decide +kernel
+theorem qkSc2_12_3 : edgeQK (snapσ ((sdCs 2).getD 0 qs) wkSc2_12.S3) ((sdCs 2).getD 0 qs) snSc2_12_3 27 [(8, 216, 224)] = true := by decide +kernel
+theorem qkSc2_12_4 : edgeQK (snapσ ((sdCs 2).getD 0 qs) wkSc2_12.S4) ((sdCs 2).getD 0 qs) snSc2_12_4 27 [(8, 216, 224)] = true := by decide +kernel
 
 end
 

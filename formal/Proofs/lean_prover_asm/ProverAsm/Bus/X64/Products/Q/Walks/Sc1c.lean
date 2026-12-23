@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.Products.Q.Cuts
+public import ProverAsm.Bus.X64.Products.Q.EdgeQ
 public import ProverAsm.Bus.X64.Products.RL.Cuts
 public import ProverAsm.Bus.X64.Products.Ghosts
 public import Elf.X64.Sym.WalkCmd
@@ -364,11 +365,8 @@ theorem okCSc1_32_5_0 :
       [(9, 0, 8)] [(1000, 0, 0)] [] = true := by
   decide +kernel
 
-end
 
-/-! ## RSP at the panics: the local area's base (`q_leafPanic`) -/
 
-public section
 
 theorem rspSc1_25_S2 : wkSc1_25.S2.reg .rsp = some (.ptr 8 0) := by decide +kernel
 theorem rspSc1_25_S6 : wkSc1_25.S6.reg .rsp = some (.ptr 8 0) := by decide +kernel
@@ -378,6 +376,15 @@ theorem rspSc1_27_S3 : wkSc1_27.S3.reg .rsp = some (.ptr 8 0) := by decide +kern
 theorem rspSc1_28_S0 : wkSc1_28.S0.reg .rsp = some (.ptr 8 0) := by decide +kernel
 theorem rspSc1_32_S1 : wkSc1_32.S1.reg .rsp = some (.ptr 8 0) := by decide +kernel
 theorem rspSc1_32_S2 : wkSc1_32.S2.reg .rsp = some (.ptr 8 0) := by decide +kernel
+
+end
+
+/-! ## The edges' side conditions on `snap` cuts (`edgeQK`), decided here on the walks' own states (`q_leafEdge`) -/
+
+public section
+
+theorem qkSc1_26_0 : edgeQK (snapσ ((sdCs 1).getD 14 qs) wkSc1_26.S0) ((sdCs 1).getD 14 qs) snSc1_26_0 27 [(8, 128, 136)] = true := by decide +kernel
+theorem qkSc1_32_5 : edgeQK (snapσ ((sdCs 1).getD 20 qs) wkSc1_32.S5) ((sdCs 1).getD 20 qs) snSc1_32_5 27 [] = true := by decide +kernel
 
 end
 

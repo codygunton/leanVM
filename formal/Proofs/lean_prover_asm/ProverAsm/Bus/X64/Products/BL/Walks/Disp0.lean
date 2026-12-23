@@ -79,14 +79,14 @@ theorem e853_0 : walkB (c853 0) (tgts 0) (run code jumpTargets stops (c853 0).i 
 /-- **`c704`'s leaves**: the inline call of the trampoline (`tramp5`, back at `c723`) passes
 `callOk2` with no ghost set, the return slot and `IN_TASK`'s byte its ranges, RSP the return slot,
 RDI the job's data, RSI `0`, RDX the chunks' count; such a leaf exists. The branch to `c748`
-passes `edgeOk2`, its only ghost the pool (69). -/
+passes `edgeOk2`, its only ghost the pool (69, `POOL`'s word, region 22), its new region the
+pool's (25), its only write `IN_TASK`'s byte. -/
 theorem ok704_0 : ((run code jumpTargets stops (c704 0).i (c704 0).S).getD []).all (fun l =>
     (l.stop != .call tramp5 723 || (callOk2 [] [] [] (c704 0) (c723 0) 25 l.S [(9, 0, 8), (24, 0, 1)] [] [] &&
       l.S.reg .rsp == some (.ptr 8 (-8)) && l.S.reg .rdi == some (.ptr 8 992) &&
       l.S.reg .rsi == some (.lit 0) && l.S.reg .rdx == some tasksS)) &&
-    (l.stop != .at 748 || (edgeOk2 (σOf [] (c704 0) (c748 0) l.S) (c704 0) (c748 0)
-      (pOf (σOf [] (c704 0) (c748 0) l.S) [] (c704 0) (c748 0)) l.S (limOf l.S) &&
-      (σOf [] (c704 0) (c748 0) l.S).map (·.1) == [69]))) &&
+    (l.stop != .at 748 || (σOf [] (c704 0) (c748 0) l.S == [(69, .load 22 0 8)] &&
+      edgeOk2 [(69, .load 22 0 8)] (c704 0) (c748 0) 25 l.S [(24, 0, 1)]))) &&
     ((run code jumpTargets stops (c704 0).i (c704 0).S).getD []).any (·.stop == .call tramp5 723) = true := by
   decide +kernel
 
