@@ -145,34 +145,116 @@ theorem runs_facts (hpre : VFoldPre R S inputs r eq dst i inp m0) {t : Nat} (ht 
   rw [hb, hv, ho]
   exact ⟨hp, hl, hrs, hwp, sorted_coarsen (hpre.2.2.2 ⟨t, ht⟩).2.2.1 1, hp0⟩
 
-/-- **Run `j` of tree `t`** (16 bytes from `16 j` into the buffer): not wrapping, data memory,
+/-- **An object within the bytes the task reads** is shorter than memory. -/
+theorem size_lt (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 48 ≤ S) {a : BitVec 64} {n : Nat}
+    (hw : Within inp a n) (hnw : NoWrap a n) : n < 2 ^ 64 := by
+  rcases Nat.eq_zero_or_pos n with rfl | hn
+  · decide
+  have hap := (within_off hpre hS hw hnw hn).1
+  have hsf := stack_facts hpre
+  have := rsp_sub_toNat hpre (n := S) le_rfl
+  unfold Apart at hap
+  unfold NoWrap at hnw
+  omega
+
+omit [Host] in
+/-- **Run `j` of a list of runs at `buf`** (16 bytes from `16 j`): not wrapping, data memory,
 within the bytes the task reads; its start and end `usize`s. -/
-theorem run_obj (hpre : VFoldPre R S inputs r eq dst i inp m0) {t j : Nat} (ht : t < 3)
-    (hj : j < (vRuns inputs t).length) :
-    (NoWrap (off (rbuf m0 t) (16 * j)) 16 ∧ Mapped m0.dmem (off (rbuf m0 t) (16 * j)) 16 ∧
-      Within inp (off (rbuf m0 t) (16 * j)) 16) ∧
-    UsizeAt m0.dmem (off (rbuf m0 t) (16 * j)) ((vRuns inputs t).getD j (0, 0)).1 ∧
-    UsizeAt m0.dmem (off (rbuf m0 t) (16 * j + 8)) ((vRuns inputs t).getD j (0, 0)).2 := by
-  obtain ⟨-, -, ⟨hnw, hrs⟩, hw, -, -⟩ := runs_facts hpre (inputs := inputs) ht
+theorem rng_obj {buf : BitVec 64} {l : List (Nat × Nat)} (hrs : RangesAt m0.dmem buf l)
+    (hw : Within inp buf (16 * l.length)) {j : Nat} (hj : j < l.length) :
+    (NoWrap (off buf (16 * j)) 16 ∧ Mapped m0.dmem (off buf (16 * j)) 16 ∧
+      Within inp (off buf (16 * j)) 16) ∧
+    UsizeAt m0.dmem (off buf (16 * j)) (l.getD j (0, 0)).1 ∧
+    UsizeAt m0.dmem (off buf (16 * j + 8)) (l.getD j (0, 0)).2 := by
+  obtain ⟨hnw, hrs⟩ := hrs
   obtain ⟨h1, h2⟩ := hrs j hj
-  have hg : (vRuns inputs t).getD j (0, 0) = (vRuns inputs t)[j] := by
+  have hg : l.getD j (0, 0) = l[j] := by
     rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj, Option.getD_some]
   rw [hg]
-  refine ⟨obj_sub ⟨hnw, ?_, hw⟩ (show 16 * j + 16 ≤ 16 * (vRuns inputs t).length by omega) (by decide),
-    h1, h2⟩
+  refine ⟨obj_sub ⟨hnw, ?_, hw⟩ (show 16 * j + 16 ≤ 16 * l.length by omega) (by decide), h1, h2⟩
   refine mapped_cover fun x hx => ?_
   obtain ⟨u1, u2⟩ := hrs (x / 16) (by omega)
   by_cases hx8 : x % 16 < 8
   · exact ⟨16 * (x / 16), _, by omega, by omega, u1⟩
   · exact ⟨16 * (x / 16) + 8, _, by omega, by omega, u2⟩
 
-/-- The runs' count fits: `16 len < 2 ^ 64`. -/
-theorem runs_len (hpre : VFoldPre R S inputs r eq dst i inp m0) {t : Nat} (ht : t < 3) :
-    16 * (vRuns inputs t).length < 2 ^ 64 := by
-  obtain ⟨-, -, ⟨hnw, -⟩, -, -, h0⟩ := runs_facts hpre (inputs := inputs) ht
-  unfold NoWrap at hnw
-  have : (rbuf m0 t).toNat ≠ 0 := fun e => h0 (BitVec.eq_of_toNat_eq e)
-  omega
+/-- **A `usize` the task reads, as the code loads it** at `o` into region `rg` (based at `a`). -/
+theorem load_now (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 48 ≤ S) {env : Env} {d : MachineData}
+    (hM : Mem S inputs dst i m0 d) (h0 : env.mem0 = d.dmem) {rg o v : Nat} {a : BitVec 64}
+    (hb : env.base rg = a) (hu : UsizeAt m0.dmem (off a o) v) (hw : Within inp (off a o) 8) :
+    env.load rg o 8 = BitVec.ofNat 64 v :=
+  load_usize (by rw [hb, h0]; exact usize_now hpre hS hM hu hw)
+
+/-- **Run `j`'s start and end as the code loads them** (region `rg` at the run, or at its end). -/
+theorem rng_load (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 48 ≤ S) {env : Env} {d : MachineData}
+    (hM : Mem S inputs dst i m0 d) (h0 : env.mem0 = d.dmem) {buf : BitVec 64} {l : List (Nat × Nat)}
+    (hrs : RangesAt m0.dmem buf l) (hw : Within inp buf (16 * l.length)) {j rg : Nat} (hj : j < l.length) :
+    (env.base rg = off buf (16 * j) → env.load rg 0 8 = BitVec.ofNat 64 (l.getD j (0, 0)).1) ∧
+    (env.base rg = off buf (16 * j + 8) → env.load rg 0 8 = BitVec.ofNat 64 (l.getD j (0, 0)).2) := by
+  obtain ⟨⟨-, -, hw'⟩, u1, u2⟩ := rng_obj hrs hw hj
+  refine ⟨fun hb => load_usize ?_, fun hb => load_usize ?_⟩
+  · rw [hb, h0, BitVec.add_zero]
+    exact usize_now hpre hS hM u1 (by simpa [off] using within_sub hw' (o := 0) (n' := 8) (by omega))
+  · rw [hb, h0, BitVec.add_zero]
+    exact usize_now hpre hS hM u2 (by rw [← off_off]; exact within_sub hw' (o := 8) (n' := 8) (by omega))
+
+/-- Run `j` of tree `t`'s coarsened runs (`rng_obj`). -/
+theorem run_obj (hpre : VFoldPre R S inputs r eq dst i inp m0) {t j : Nat} (ht : t < 3)
+    (hj : j < (vRuns inputs t).length) :
+    (NoWrap (off (rbuf m0 t) (16 * j)) 16 ∧ Mapped m0.dmem (off (rbuf m0 t) (16 * j)) 16 ∧
+      Within inp (off (rbuf m0 t) (16 * j)) 16) ∧
+    UsizeAt m0.dmem (off (rbuf m0 t) (16 * j)) ((vRuns inputs t).getD j (0, 0)).1 ∧
+    UsizeAt m0.dmem (off (rbuf m0 t) (16 * j + 8)) ((vRuns inputs t).getD j (0, 0)).2 :=
+  rng_obj (runs_facts hpre ht).2.2.1 (runs_facts hpre ht).2.2.2.1 hj
+
+/-- Run `j` of tree `t`'s coarsened runs as the code loads it (`rng_load`). -/
+theorem run_load (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 48 ≤ S) {env : Env} {d : MachineData}
+    (hM : Mem S inputs dst i m0 d) (h0 : env.mem0 = d.dmem) {t j rg : Nat} (ht : t < 3)
+    (hj : j < (vRuns inputs t).length) :
+    (env.base rg = off (rbuf m0 t) (16 * j) →
+      env.load rg 0 8 = BitVec.ofNat 64 ((vRuns inputs t).getD j (0, 0)).1) ∧
+    (env.base rg = off (rbuf m0 t) (16 * j + 8) →
+      env.load rg 0 8 = BitVec.ofNat 64 ((vRuns inputs t).getD j (0, 0)).2) :=
+  rng_load (rg := rg) hpre hS hM h0 (runs_facts hpre ht).2.2.1 (runs_facts hpre ht).2.2.2.1 hj
+
+/-- Tree `t`'s coarsened runs' count fits. -/
+theorem runs_len (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 48 ≤ S) {t : Nat} (ht : t < 3) :
+    16 * (vRuns inputs t).length < 2 ^ 64 :=
+  size_lt hpre hS (runs_facts hpre ht).2.2.2.1 (runs_facts hpre ht).2.2.1.1
+
+/-- Tree `t`'s input; none past the three trees. -/
+def vIn (inputs : Fin 3 → Vertical.Input) (t : Nat) : Vertical.Input :=
+  if h : t < 3 then inputs ⟨t, h⟩ else ⟨.rows #[], []⟩
+
+/-- Tree `t`'s input's address. -/
+def inA (m0 : MachineData) (t : Nat) : BitVec 64 := off (envW m0 4) (40 * t)
+
+/-- Tree `t`'s input's identity runs' buffer. -/
+def ibuf (m0 : MachineData) (t : Nat) : BitVec 64 := word m0.dmem (off (inA m0 t) 24)
+
+/-- **Tree `t`'s input** at the entry, within the bytes the task reads. -/
+theorem input_at (hpre : VFoldPre R S inputs r eq dst i inp m0) {t : Nat} (ht : t < 3) :
+    InputAt R inp m0.dmem (inA m0 t) (vIn inputs t) ∧ Within inp (inA m0 t) 40 ∧ VInputOk (vIn inputs t) := by
+  obtain ⟨tv, e, n, o, i', x, q, tp, -, -, -, -, h4, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
+    -, -, -, -, -, -, htr⟩ := env_m0 hpre
+  have hi : envW m0 4 = i' := by rw [envW, word_of_usizeAt h4, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  have hv : vIn inputs t = inputs ⟨t, ht⟩ := by simp only [vIn, ht, ↓reduceDIte]
+  have hw := (env_objs hpre (j := 4) (by decide)).2.2
+  rw [hv, inA]
+  exact ⟨by rw [hi]; exact (htr ⟨t, ht⟩).2.2.1,
+    within_sub hw (show 40 * t + 40 ≤ envSz[4]! by simp [envSz]; omega), (hpre.2.2.2 ⟨t, ht⟩).2.2⟩
+
+/-- **Tree `t`'s input's identity runs**: their buffer and count at the entry, the runs there,
+sorted. -/
+theorem ones_facts (hpre : VFoldPre R S inputs r eq dst i inp m0) {t : Nat} (ht : t < 3) :
+    UsizeAt m0.dmem (off (inA m0 t) 24) (ibuf m0 t).toNat ∧
+      UsizeAt m0.dmem (off (inA m0 t) 32) (vIn inputs t).ones.length ∧
+      RangesAt m0.dmem (ibuf m0 t) (vIn inputs t).ones ∧
+      Within inp (ibuf m0 t) (16 * (vIn inputs t).ones.length) ∧ Sorted (vIn inputs t).ones := by
+  obtain ⟨⟨-, -, p, hp, hl, hrs, hw⟩, -, hok⟩ := input_at hpre ht
+  have hb : ibuf m0 t = p := by rw [ibuf, word_of_usizeAt hp, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  rw [hb]
+  exact ⟨hp, hl, hrs, hw, hok.1⟩
 
 /-- **The runs' header as the code loads it** (region `r` at tree `t`'s `Vec`): the buffer, the
 count. -/
@@ -188,20 +270,6 @@ theorem runs_hdr (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 48 ≤ S) 
   rw [load_usize (by rw [hb, h0]; exact usize_now hpre hS hM u8 (w 8 (by omega))), BitVec.ofNat_toNat,
     BitVec.setWidth_eq]
 
-/-- **Run `j`'s start and end as the code loads them** (region `rg` at the run, or at its end). -/
-theorem run_load (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 48 ≤ S) {env : Env} {d : MachineData}
-    (hM : Mem S inputs dst i m0 d) (h0 : env.mem0 = d.dmem) {t j rg : Nat} (ht : t < 3)
-    (hj : j < (vRuns inputs t).length) :
-    (env.base rg = off (rbuf m0 t) (16 * j) →
-      env.load rg 0 8 = BitVec.ofNat 64 ((vRuns inputs t).getD j (0, 0)).1) ∧
-    (env.base rg = off (rbuf m0 t) (16 * j + 8) →
-      env.load rg 0 8 = BitVec.ofNat 64 ((vRuns inputs t).getD j (0, 0)).2) := by
-  obtain ⟨⟨-, -, hw⟩, u1, u2⟩ := run_obj hpre ht hj
-  refine ⟨fun hb => load_usize ?_, fun hb => load_usize ?_⟩
-  · rw [hb, h0, BitVec.add_zero]
-    exact usize_now hpre hS hM u1 (by simpa [off] using within_sub hw (o := 0) (n' := 8) (by omega))
-  · rw [hb, h0, BitVec.add_zero]
-    exact usize_now hpre hS hM u2 (by rw [← off_off]; exact within_sub hw (o := 8) (n' := 8) (by omega))
 
 end
 

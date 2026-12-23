@@ -416,7 +416,7 @@ theorem h_step (hp : Placed code k) (hpre : VFoldPre R S inputs r eq dst i inp m
   have hb13 : env.base 13 = off (envW m0 3) (24 * (task inputs i).1) := by
     rw [Env.base_eq (show env.regions[13]? = some (g 28, 24) from rfl), hB.runs, hB.t]
   obtain ⟨hp8, hl16⟩ := runs_hdr hpre (by omega) hB.mem rfl ht3 hb13
-  have hlen := runs_len hpre (inputs := inputs) ht3
+  have hlen := runs_len hpre (inputs := inputs) (by omega) ht3
   have h31 := g31_lt hpre hB
   have h21 := g21_of hA rfl rfl
   have hk : ∀ {st' : MachineState} {Sy : SState}, Match env Sy st'.data → Kept m0.dmem st'.data.dmem :=
@@ -525,7 +525,7 @@ theorem h_step (hp : Placed code k) (hpre : VFoldPre R S inputs r eq dst i inp m
 
 /-- The facts a walk from a loop's cut shares: the tree below 3, the runs' count, the group, the
 label, the frame's and the result's bases. -/
-theorem loop_facts (hpre : VFoldPre R S inputs r eq dst i inp m0) {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+theorem loop_facts (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 48 ≤ S) {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) c P g st) (hc : c.rs.take 10 = baseRs)
     (hlab : c.S.labels.lookup ".LCPI400_1" = some 6) (hP : Ph S inputs dst i m0 g st.data) :
@@ -533,7 +533,7 @@ theorem loop_facts (hpre : VFoldPre R S inputs r eq dst i inp m0) {c : Cut2} {P 
       g 21 = (Kraken.label! ".LCPI400_1").toBitVec ∧ g 17 = rspOf m0 - BitVec.ofNat 64 48 ∧
       g 5 = reg m0 .rdi ∧ (g 30).toNat < 3 := by
   have ht3 : (task inputs i).1 < 3 := (task_facts hpre).2.2.2.2.2.2.1
-  exact ⟨ht3, runs_len hpre ht3, g31_lt hpre hP, g21_of hA hc hlab, hA.fixed.base_eq, hA.fixed.regs .rdi,
+  exact ⟨ht3, runs_len hpre hS ht3, g31_lt hpre hP, g21_of hA hc hlab, hA.fixed.base_eq, hA.fixed.regs .rdi,
     by rw [hP.t]; exact ht3⟩
 
 /-- **The probe**: the search halves its range, to the probe again or, one run left, to the last
@@ -545,7 +545,7 @@ theorem p1_step (hp : Placed code k) (hpre : VFoldPre R S inputs r eq dst i inp 
       AtC k S inputs dst i m0 f1 Pf1 st) st := by
   have hP := hA.p
   let env := p1.envAt k g st.data
-  obtain ⟨ht3, hlen, h31, h21, h17, h5, h30⟩ := loop_facts hpre hA rfl rfl hP.toPh
+  obtain ⟨ht3, hlen, h31, h21, h17, h5, h30⟩ := loop_facts hpre (by omega) hA rfl rfl hP.toPh
   have hmid := hP.mid_lt
   have hb15 : env.base 15 = off (rbuf m0 (task inputs i).1) (16 * ((g 40).toNat + (g 41).toNat / 2)) := by
     rw [Env.base_eq (show env.regions[15]? = some (g 44, 16) from rfl), hP.run]
@@ -598,7 +598,7 @@ theorem f1_step (hp : Placed code k) (hpre : VFoldPre R S inputs r eq dst i inp 
       AtC k S inputs dst i m0 e1 Pe1 st) st := by
   have hP := hA.p
   let env := f1.envAt k g st.data
-  obtain ⟨ht3, hlen, h31, h21, h17, h5, h30⟩ := loop_facts hpre hA rfl rfl hP.toPh
+  obtain ⟨ht3, hlen, h31, h21, h17, h5, h30⟩ := loop_facts hpre (by omega) hA rfl rfl hP.toPh
   have hbl := hP.toLast.lt
   have hb15 : env.base 15 = off (rbuf m0 (task inputs i).1) (16 * (g 39).toNat) := by
     rw [Env.base_eq (show env.regions[15]? = some (g 44, 16) from rfl), hP.run]
@@ -648,7 +648,7 @@ theorem e1_step (hp : Placed code k) (hpre : VFoldPre R S inputs r eq dst i inp 
       AtC k S inputs dst i m0 h Ph st ∨ AtC k S inputs dst i m0 n9 Pn9 st) st := by
   have hP := hA.p
   let env := e1.envAt k g st.data
-  obtain ⟨ht3, hlen, h31, h21, h17, h5, h30⟩ := loop_facts hpre hA rfl rfl hP.toPh
+  obtain ⟨ht3, hlen, h31, h21, h17, h5, h30⟩ := loop_facts hpre (by omega) hA rfl rfl hP.toPh
   have hj := hP.toEnd.lt
   have hb15 : env.base 15 = off (rbuf m0 (task inputs i).1)
       (16 * (pp (vRuns inputs (task inputs i).1) (16 * (g 31).toNat) - 1) + 8) := by
