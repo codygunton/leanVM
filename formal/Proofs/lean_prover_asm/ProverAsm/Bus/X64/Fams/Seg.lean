@@ -29,6 +29,7 @@ open ProverAsm.Bus.X64.Products.Closure
 open ProverAsm.Bus.X64.FoldWindow (gOf_keep gOf_lookup add_toNat Ahead next_none next_in next_gap ahead_in
   ahead_gap ahead_none)
 open ProverAsm.Bus.X64.Coarsen (add64 sub64 eq64 ult64 and64)
+open ProverAsm.Bus.X64.FoldWindow (sorted_lt)
 open ProverAsm.Model.Gkr
 open ProverX64V3Clmul.Bus.FoldAndMessageScalarClosure0
 
@@ -373,6 +374,166 @@ theorem h_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity values
       exact ⟨run_inK hpre hκ, by decide⟩
     · show (BinOp.apply .merge .W8 _ 1#64).getLsbD 0 = true
       exact kp_set _
+
+omit [Host] in
+/-- The segment's end: the smaller of the rows' end and `x`. -/
+theorem minS_toNat [Kraken.Labels] {env : Env} {x : Sym} :
+    ((minS x).eval env).toNat = min (env.vars 33).toNat (x.eval env).toNat := by
+  show (if CmpOp.apply .ult .W64 (env.vars 33) (x.eval env) = true then env.vars 33 else x.eval env).toNat = _
+  exact ite_ult_toNat _ _
+
+/-- **From the run read**: the segment it holds from the row, or the gap to its start. -/
+theorem rr_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0)
+    (hS : 3840 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) rr
+      (FoldP pairs rows identity values r identityPairs eq dst index S m0
+        (fun g d => RQ identity index m0 g ∧ WQ values r identity index g d)) g st) :
+    Eventually (step1 Host.exe) (fun st' => ∃ g',
+      At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) sg
+        (FoldP pairs rows identity values r identityPairs eq dst index S m0
+          (fun g d => GQ identity index m0 g ∧ WQ values r identity index g d)) g' st') st := by
+  obtain ⟨hB, tq, fa, ⟨h32, hlt, h48, κ, hκ, hah, h42, h43⟩, hst⟩ := hA.p
+  have hf := hA.fixed
+  let env := rr.envAt k g st.data
+  have hv : env.vars = g := rfl
+  have hs := hpre.2.2.2.2.1
+  obtain ⟨-, -, -, -, -, hr, -, -⟩ := env_parts hpre
+  have hb : env.base 17 = runsP m0 + BitVec.ofNat 64 (16 * κ) := by
+    have : (rr.regions g)[17]? = some (g 42, 16) := by rw [Cut.regions_get]; rfl
+    rw [Env.base_eq (env := env) this, h42]
+  have eS := start_load hpre (by omega) hB (env := env) rfl hκ hb
+  have eE := end_load hpre (by omega) hB (env := env) rfl hκ hb
+  have hS64 := (hr.2 κ hκ).1.1
+  have hE64 := (hr.2 κ hκ).2.1
+  have hend := hah.2.2 hκ
+  have hlo := FoldWindow.sorted_lt hs hκ
+  have wq : ∀ {σ : List (Nat × Sym)} {Sy : SState} {st' : MachineState},
+      Match env Sy st'.data → edgeOk2 σ rr sg 17 Sy limF = true → σ.lookup 22 = none → σ.lookup 40 = none →
+      WQ values r identity index (gOf σ env) st'.data := fun {σ Sy st'} hm hok h22 h40 => by
+    have := wq_keep (k := k) hpre hS (A := rr) rfl hA.wf hf hB.g22 hm hok h22 hst
+    rw [WQ, gOf_keep h40]; exact this
+  refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wRr ⟨trivial, trivial, trivial⟩ ?_
+  refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
+  · -- the run holds the row: its rows to its end, or the rows' end
+    have hin : identity[κ].1 ≤ (g 40).toNat := by
+      have := hc.1
+      change (CmpOp.apply .ult .W64 (env.load 17 0 8) (g 40) || CmpOp.apply .eq .W64 (env.load 17 0 8) (g 40)) = true
+        at this
+      rw [eS, ult64, eq64, Bool.or_eq_true] at this
+      rcases this with h | h
+      · simp only [decide_eq_true_eq, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hS64] at h; omega
+      · rw [← beq_iff_eq.mp h]; simp [Nat.mod_eq_of_lt hS64]
+    obtain ⟨tq', fa'⟩ := tqfa_keep hv (σ := σRs0) (by decide) tq fa
+    have e51 : (gOf σRs0 env 51).toNat = min (g 33).toNat identity[κ].2 := by
+      rw [gOf_lookup (T := minS (.load 17 8 8)) rfl, minS_toNat]
+      show min (g 33).toNat (env.load 17 8 8).toNat = _
+      rw [eE, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hE64]
+    have e40 : gOf σRs0 env 40 = g 40 := rfl
+    refine .done _ ⟨_, fstep hpre hS hA (fun h => h.1) (A := rr) (B := sg) (locA := 712) (locB := 712) rfl rfl
+      ⟨by decide, by decide⟩ rfl rfl hm hpc eRs0 (List.append_nil _).symm (fun _ ⟨_, hq, _⟩ => nomatch hq)
+      (by decide) (by decide) (by decide) (ksL 712) sg_kinds rfl
+      (fun j b len hj hh => absurd (no_new (B := sg) rfl hj hh) id)
+      (fun hB' => fold_alias rfl hB' tq'.2.2 fa'.g63 fa'.g64) (fun q hq => by cases hq)
+      ⟨tq', fa', ⟨by rw [e40]; exact h32, by rw [e40, e51]; exact Nat.lt_min.mpr ⟨hlt, hend⟩,
+        by rw [e51]; exact Nat.min_le_left _ _, fun row h1 h2 => ?_, fun h => ?_⟩, wq hm eRs0 rfl rfl⟩⟩
+    · rw [gOf_lookup (T := .bin .merge .W8 (.reg .rdx) (.lit 1)) rfl]
+      show _ ↔ idf (BinOp.apply .merge .W8 _ (BitVec.ofNat 64 1)) = true
+      rw [idf_set]
+      rw [e40] at h1
+      rw [e51] at h2
+      exact iff_of_true (FoldWindow.next_in hκ hin h1 (by omega)) rfl
+    · rw [e51, show gOf σRs0 env 33 = g 33 from rfl] at h
+      rw [e51]
+      have he : min (g 33).toNat identity[κ].2 = identity[κ].2 := by omega
+      rw [he]
+      refine ⟨κ + 1, ahead_in hs hah hκ, fun _ => by rw [gOf_keep (by decide)]; exact h43, fun h => absurd h ?_⟩
+      show ¬(BitVec.ofNat 64 0).getLsbD 0 = true
+      decide
+  · -- the run starts after the row: the gap to its start, or to the rows' end
+    have hgt : (g 40).toNat < identity[κ].1 := by
+      have := hc.1
+      change (CmpOp.apply .ult .W64 (env.load 17 0 8) (g 40) || CmpOp.apply .eq .W64 (env.load 17 0 8) (g 40)) = false
+        at this
+      rw [eS, ult64, eq64, Bool.or_eq_false_iff] at this
+      obtain ⟨h1, h2⟩ := this
+      simp only [decide_eq_false_iff_not, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hS64] at h1
+      have : identity[κ].1 ≠ (g 40).toNat := fun e => by
+        rw [show BitVec.ofNat 64 identity[κ].1 = g 40 by rw [e]; simp] at h2; simp at h2
+      omega
+    obtain ⟨tq', fa'⟩ := tqfa_keep hv (σ := σRs1) (by decide) tq fa
+    have e51 : (gOf σRs1 env 51).toNat = min (g 33).toNat identity[κ].1 := by
+      rw [gOf_lookup (T := minS (.load 17 0 8)) rfl, minS_toNat]
+      show min (g 33).toNat (env.load 17 0 8).toNat = _
+      rw [eS, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hS64]
+    have e40 : gOf σRs1 env 40 = g 40 := rfl
+    have e42 : gOf σRs1 env 42 = g 42 := by
+      rw [gOf_lookup (T := .ptr 17 0) rfl]
+      show env.base 17 + BitVec.ofInt 64 0 = g 42
+      rw [hb, h42, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+    refine .done _ ⟨_, fstep hpre hS hA (fun h => h.1) (A := rr) (B := sg) (locA := 712) (locB := 712) rfl rfl
+      ⟨by decide, by decide⟩ rfl rfl hm hpc eRs1 (List.append_nil _).symm (fun _ ⟨_, hq, _⟩ => nomatch hq)
+      (by decide) (by decide) (by decide) (ksL 712) sg_kinds rfl
+      (fun j b len hj hh => absurd (no_new (B := sg) rfl hj hh) id)
+      (fun hB' => fold_alias rfl hB' tq'.2.2 fa'.g63 fa'.g64) (fun q hq => by cases hq)
+      ⟨tq', fa', ⟨by rw [e40]; exact h32, by rw [e40, e51]; exact Nat.lt_min.mpr ⟨hlt, hgt⟩,
+        by rw [e51]; exact Nat.min_le_left _ _, fun row h1 h2 => ?_, fun h => ?_⟩, wq hm eRs1 rfl rfl⟩⟩
+    · have e41 : gOf σRs1 env 41 = 0#64 := rfl
+      rw [e41, idf_zero]
+      rw [e40] at h1
+      rw [e51] at h2
+      exact iff_of_false (FoldWindow.next_gap hs hah hκ h1 (by omega)) (by decide)
+    · rw [e51, show gOf σRs1 env 33 = g 33 from rfl] at h
+      rw [e51]
+      have he : min (g 33).toNat identity[κ].1 = identity[κ].1 := by omega
+      rw [he]
+      have e48 : gOf σRs1 env 48 = g 48 := rfl
+      refine ⟨κ, ahead_gap hs hah hκ (by omega) le_rfl, fun h' => absurd (h'.symm.trans (e48 ▸ h48)) Bool.false_ne_true, fun _ =>
+        .inl ⟨hκ, by rw [e42, h42], by rw [gOf_keep (by decide)]; exact h43, le_rfl⟩⟩
+
+/-- **A segment done**: the head at its end, or past the rows' end the message part. -/
+theorem nx_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0)
+    (hS : 3840 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) nx
+      (FoldP pairs rows identity values r identityPairs eq dst index S m0
+        (fun g d => NQ identity index m0 g ∧ WQ values r identity index g d)) g st) :
+    Eventually (step1 Host.exe) (fun st' => ∃ g',
+      At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) ms
+        (fun g d => Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d ∧
+          TQ pairs rows index m0 g ∧ MQ values r identity index g d) g' st' ∨
+      At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) h
+        (FoldP pairs rows identity values r identityPairs eq dst index S m0 (HQ values r identity index m0)) g' st') st := by
+  obtain ⟨hB, tq, fa, ⟨h32, hle, runs⟩, hst⟩ := hA.p
+  have hf := hA.fixed
+  let env := nx.envAt k g st.data
+  have hv : env.vars = g := rfl
+  have wq := fun {Sy : SState} {st' : MachineState} {B : Cut2} (hm : Match env Sy st'.data)
+      (hok : edgeOk2 [] nx B 17 Sy limF = true) =>
+    wq_keep (k := k) hpre hS (A := nx) rfl hA.wf hf hB.g22 hm hok rfl hst
+  refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wNx ⟨trivial, trivial, trivial⟩ ?_
+  refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
+  · have hge : (g 33).toNat ≤ (g 40).toNat := by
+      have := hc.1
+      change (!CmpOp.apply .ult .W64 (g 40) (g 33)) = true at this
+      rw [ult64] at this; simpa using this
+    have e : (g 40).toNat = (g 33).toNat := by omega
+    refine .done _ ⟨_, .inl (fstep hpre hS hA (fun h => h.1) (A := nx) (B := ms) (locA := 712) (locB := 712) rfl rfl
+      ⟨by decide, by decide⟩ rfl rfl hm hpc eNm (List.append_nil _).symm (fun _ ⟨_, hq, _⟩ => nomatch hq)
+      (by decide) (by decide) (by decide) (ksL 712) ms_kinds rfl
+      (fun j b len hj hh => absurd (no_new (B := ms) rfl hj hh) id) (fun hB' => task_alias rfl hB' tq.2.2)
+      (fun q hq => by cases hq) ⟨tq, ?_⟩)⟩
+    have := wq hm eNm
+    rw [MQ, show gOf [] env 33 = g 33 from rfl, ← e]
+    exact this
+  · have hlt' : (g 40).toNat < (g 33).toNat := by
+      have := hc.1
+      change (!CmpOp.apply .ult .W64 (g 40) (g 33)) = false at this
+      rw [ult64] at this; simpa using this
+    refine .done _ ⟨_, .inr (fstep hpre hS hA (fun h => h.1) (A := nx) (B := h) (locA := 712) (locB := 712) rfl rfl
+      ⟨by decide, by decide⟩ rfl rfl hm hpc eNh (List.append_nil _).symm (fun _ ⟨_, hq, _⟩ => nomatch hq)
+      (by decide) (by decide) (by decide) (ksL 712) h_kinds rfl
+      (fun j b len hj hh => absurd (no_new (B := h) rfl hj hh) id)
+      (fun hB' => fold_alias rfl hB' tq.2.2 fa.g63 fa.g64) (fun q hq => by cases hq)
+      ⟨tq, fa, h32, hlt', runs hlt', wq hm eNh⟩)⟩
 
 end
 
