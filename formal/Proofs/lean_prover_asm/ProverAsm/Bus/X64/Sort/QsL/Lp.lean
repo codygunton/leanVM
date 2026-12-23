@@ -151,11 +151,12 @@ theorem pivIn_of {B : Cut2} {Sy : SState} {piv : Sym → Bool} (hok : edgeOk2 (�
   change 0 < L ∧ (g 22).toNat - 1 < 2 ^ 32 ∧ (g 22).toNat - 1 ≤ L - 1
   omega
 
-/-- Where a step of the loop's head goes: the function's end, `m3`, or a pivot's cut. -/
+/-- Where a step of the loop's head goes: the function's end, `m3`, or a pivot's cut, ghost 21 still `n`. -/
 def LpNext (s : Shape) {α : Type} [Inhabited α] (E : Elem α s.sz s.ko) (k S L : Nat) (rt : Runtime) (σ : RtState)
-    (xs : List α) (m0 : MachineData) (st : MachineState) : Prop :=
-  DoneQ s E rt S σ xs m0 st ∨ (∃ g, AtP s k S σ xs m0 (m3 s) (PM3 E.At s.sz E.Le rt S L σ xs m0) g st) ∨
-    PivNext s E k S L rt σ xs m0 st
+    (xs : List α) (m0 : MachineData) (n : BitVec 64) (st : MachineState) : Prop :=
+  DoneQ s E rt S σ xs m0 st ∨
+    (∃ g, AtP s k S σ xs m0 (m3 s) (PM3 E.At s.sz E.Le rt S L σ xs m0) g st ∧ g 21 = n) ∨
+    PivNext s E k S L rt σ xs m0 n st
 
 /-- **A leaf to the pivot's cuts** from the loop's state, the pivot's offset `piv`'s, `sz j` of an element `j` of
 `cur`: to the ancestor test or the partition's start. -/
@@ -168,7 +169,7 @@ theorem piv_leaf (hs : ShapeOk s) (hpre : Pre s E rt S L σ xs m0) (hS : 96 ≤ 
     (hpv : ∀ x, piv x = true → ∃ j < cur.length, x.eval (A.envAt k g st.data) = BitVec.ofNat 64 (s.sz * j)) {i : Nat}
     (hpc : st'.pc = Host.addrOf (k + i))
     (h : (i = s.iAn ∧ edgesAn s A piv lf = true) ∨ (i = s.iPl ∧ edgesPc s A (pl s) piv lf = true)) :
-    PivNext s E k S L rt σ xs m0 st' := by
+    PivNext s E k S L rt σ xs m0 (g 21) st' := by
   rcases h with ⟨rfl, han⟩ | ⟨rfl, hpl⟩
   · simp only [edgesAn, Bool.and_eq_true, beq_iff_eq] at han
     obtain ⟨⟨⟨haz, hea⟩, heb⟩, -⟩ := han
@@ -189,7 +190,7 @@ theorem piv_leaf (hs : ShapeOk s) (hpre : Pre s E rt S L σ xs m0) (hS : 96 ≤ 
       · obtain rfl | rfl : j = 0 ∨ j = 1 := by omega
         · rw [show ((s.sz : Int) * ((0 : Nat) : Int)) = 0 by simp]; exact ⟨h0, by rw [e0]; exact ej⟩
         · rw [show ((s.sz : Int) * ((1 : Nat) : Int)) = s.sz by simp]; exact ⟨h1, by rw [e1]; exact ej⟩
-    exact piv_pl hs hpre hS hA hA0 hAd hm hpc (σ' := fun r o => σOf (pl s r o) lf.S)
+    exact .inr <| piv_pl hs hpre hS hA hA0 hAd hm hpc (σ' := fun r o => σOf (pl s r o) lf.S)
       ⟨fun r o hp => (edgeP_parts (hall r o hp).1).1,
         fun r o hp => pivIn_of (edgeP_parts (hall r o hp).1).1 (edgeP_parts (hall r o hp).1).2.1 hdf hrt hloop hbig hL
           hz hj (hall r o hp).2,
@@ -212,7 +213,7 @@ theorem lp_step (C : Code s) (hs : ShapeOk s) (hpre : Pre s E rt S L σ xs m0) (
     (hp : Placed C.code k) {n1 : Nat} (hn1 : xs.length ≤ n1) (hheap : UnstableSpec C.heapL rt S E.At s.sz 1 n1 E.Le)
     (hm3 : Median3Spec C.m3L rt S' E.At s.sz)
     (hA : AtP s k S σ xs m0 (lp s) (PLp E.At s.sz E.Le rt S L σ xs m0) g st) :
-    Eventually (step1 Host.exe) (LpNext s E k S L rt σ xs m0) st := by
+    Eventually (step1 Host.exe) (LpNext s E k S L rt σ xs m0 (g 21)) st := by
   have hS : 96 ≤ S := by omega
   obtain ⟨hdf, h33, ⟨hL1, hL2⟩, σc, pre, cur, hrt, hv, hperm, hdone, e20, e21, hanc⟩ := hA.p
   obtain ⟨lv, hw, hall⟩ := C.wLp
@@ -305,8 +306,9 @@ theorem lp_step (C : Code s) (hs : ShapeOk s) (hpre : Pre s E rt S L σ xs m0) (
       have hal := frame_al hpre hS hA
       rw [b17] at hal
       exact hs.hbd env _ h0 hal.1 hal.2
-    refine Eventually.mono (call_at (B := m3 s) (P' := PM3 E.At s.sz E.Le rt S L σ xs m0) hpre hS hS' hA hA0 hAd
-      hregs hrt rfl rfl hb0 rfl hm hrsp hpc (hm3 σc cur (g 20)) hPc rfl hok limF_ok (G := fun _ => False)
+    refine Eventually.mono (call_at (B := m3 s)
+      (P' := fun g' d => PM3 E.At s.sz E.Le rt S L σ xs m0 g' d ∧ g' 21 = g 21) hpre hS hS' hA hA0 hAd hregs hrt
+      rfl rfl hb0 rfl hm hrsp hpc (hm3 σc cur (g 20)) hPc rfl hok limF_ok (G := fun _ => False)
       (fun _ h => h.elim) (fun _ _ _ _ _ _ _ (h : False) => h.elim) (fun a ⟨q, hq, _⟩ => nomatch hq)
       (fun d2 ⟨hpost, _, hdf2⟩ => ⟨σc, hpost, rfl, fun _ h => h.elim, hdf2⟩)
       (fun d2 σc' hq2 hrt2 hpost hdf2 => ?_)) fun st2 h => ?_
@@ -330,7 +332,8 @@ theorem lp_step (C : Code s) (hs : ShapeOk s) (hpre : Pre s E rt S L σ xs m0) (
           rw [inRange_iff (by omega), toNat_add_ofNat _ _ (by omega)]
           omega) id
       have hz : 0 < (g 22).toNat := lim_pos hc hlz hL1
-      refine ⟨⟨hdf2, ?_, ?_, σc', pre, cur, hrt2, hvd2, hperm, hdone, ?_, ?_, ?_⟩, by rw [g22]; exact hz, i, ?_, ?_⟩
+      refine ⟨⟨⟨hdf2, ?_, ?_, σc', pre, cur, hrt2, hvd2, hperm, hdone, ?_, ?_, ?_⟩, by rw [g22]; exact hz, i, ?_, ?_⟩,
+        g21⟩
       · rw [g21]; exact h33
       · show (gC _ _ _ EE d2 22).toNat < _ ∧ (gC _ _ _ EE d2 22).toNat ≤ L
         rw [g22]; exact ⟨hL1, hL2⟩
@@ -339,8 +342,8 @@ theorem lp_step (C : Code s) (hs : ShapeOk s) (hpre : Pre s E rt S L σ xs m0) (
       · rw [g23]; exact hanc
       · rw [g21, e21, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; exact hi
       · rw [gC28, g20]; exact hrax
-    · rcases h with h | h
-      · exact .inr (.inl h)
+    · rcases h with ⟨g', hA2⟩ | h
+      · exact .inr (.inl ⟨g', AtQ.withP hA2 hA2.p.1, hA2.p.2⟩)
       · exact .inl (.inr h)
   | «at» i =>
     -- to the ancestor test or the partition
@@ -357,7 +360,7 @@ theorem lp_step (C : Code s) (hs : ShapeOk s) (hpre : Pre s E rt S L σ xs m0) (
 decremented. -/
 theorem m3_step (C : Code s) (hs : ShapeOk s) (hpre : Pre s E rt S L σ xs m0) (hS : 96 ≤ S)
     (hp : Placed C.code k) (hA : AtP s k S σ xs m0 (m3 s) (PM3 E.At s.sz E.Le rt S L σ xs m0) g st) :
-    Eventually (step1 Host.exe) (LpNext s E k S L rt σ xs m0) st := by
+    Eventually (step1 Host.exe) (PivNext s E k S L rt σ xs m0 (g 21)) st := by
   obtain ⟨⟨hdf, h33, hL, σc, pre, cur, hrt, hloop⟩, hz, i, hi, e28⟩ := hA.p
   obtain ⟨lv, hw, hall⟩ := C.wM3
   have hlb := len_bound hpre
@@ -392,7 +395,7 @@ theorem m3_step (C : Code s) (hs : ShapeOk s) (hpre : Pre s E rt S L σ xs m0) (
   | «at» i0 =>
     rw [hst] at hpc h
     simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at h
-    exact .done _ (.inr (.inr (piv_leaf hs hpre hS hA hA0 hAd hm hc hdf hrt hloop hc33 hL hz ej hpc h)))
+    exact .done _ (piv_leaf hs hpre hS hA hA0 hAd hm hc hdf hrt hloop hc33 hL hz ej hpc h)
   | _ => rw [hst] at h; exact absurd h (by simp)
 
 end

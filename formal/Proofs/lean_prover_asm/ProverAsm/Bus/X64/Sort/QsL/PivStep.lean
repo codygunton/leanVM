@@ -21,11 +21,17 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- Where a pivot's leaf goes. -/
+/-- A partition's start, ghost 21 `n`. -/
+abbrev PcNext [Host] (s : Shape) {α : Type} [Inhabited α] (E : Elem α s.sz s.ko) (k S L : Nat) (rt : Runtime)
+    (σ : RtState) (xs : List α) (m0 : MachineData) (n : BitVec 64) (st : MachineState) : Prop :=
+  ∃ eq r o g, AtP s k S σ xs m0 (part s (if eq then s.iPe else s.iPl) r o) (PPc s E rt S L σ xs m0 eq r o) g st ∧
+    g 21 = n
+
+/-- Where a pivot's leaf goes: the ancestor test or a partition's start, ghost 21 `n`. -/
 def PivNext [Host] (s : Shape) {α : Type} [Inhabited α] (E : Elem α s.sz s.ko) (k S L : Nat) (rt : Runtime)
-    (σ : RtState) (xs : List α) (m0 : MachineData) (st : MachineState) : Prop :=
-  (∃ born g, AtP s k S σ xs m0 (anC s born) (PAn E.At s.sz E.Le rt S L σ xs m0 born) g st) ∨
-    ∃ eq r o g, AtP s k S σ xs m0 (part s (if eq then s.iPe else s.iPl) r o) (PPc s E rt S L σ xs m0 eq r o) g st
+    (σ : RtState) (xs : List α) (m0 : MachineData) (n : BitVec 64) (st : MachineState) : Prop :=
+  (∃ born g, AtP s k S σ xs m0 (anC s born) (PAn E.At s.sz E.Le rt S L σ xs m0 born) g st ∧ g 21 = n) ∨
+    PcNext s E k S L rt σ xs m0 n st
 
 section
 variable [Host] {s : Shape} {α : Type} {E : Elem α s.sz s.ko} {rt : Runtime} {S L k : Nat} {σ : RtState} {xs : List α} {m0 : MachineData}
@@ -62,19 +68,19 @@ theorem piv_an [Inhabited α] (hs : ShapeOk s) (hpre : Pre s E rt S L σ xs m0) 
     (h : PivIn s E rt S L σ xs m0 g (gOf σ' (A.envAt k g st.data)) st.data σc pre cur i)
     (h29 : gOf σ' (A.envAt k g st.data) 29 = gOf σ' (A.envAt k g st.data) 20 + gOf σ' (A.envAt k g st.data) 24)
     (ha : g 23 ≠ 0) :
-    PivNext s E k S L rt σ xs m0 st' := by
+    PivNext s E k S L rt σ xs m0 (g 21) st' := by
   have hlen := h.loop.2.1.length_eq
   have hsz : 0 < s.sz := by have := hs.sz8; omega
   have h23 : gOf σ' (A.envAt k g st.data) 23 ≠ 0 := by rw [h.h23]; exact ha
   have go : ∀ born : Bool, (born = true ↔ pre ≠ []) →
       (∀ r, 1 ≤ r → ∀ b n, ((anC s born).regions (gOf σ' (A.envAt k g st.data)))[r]? = some (b, n) →
         RegOk s.sz 96 S σ xs m0 (anC s born) r b n) →
-      edgeOk2 σ' A (anC s born) 1 Sy limF = true → PivNext s E k S L rt σ xs m0 st' := fun born hb hreg hok => by
+      edgeOk2 σ' A (anC s born) 1 Sy limF = true → PivNext s E k S L rt σ xs m0 (g 21) st' := fun born hb hreg hok => by
     have hA' := to_piv (Q := fun pre _ _ => gOf σ' (A.envAt k g st.data) 23 ≠ 0 ∧ (born = true ↔ pre ≠ []))
       hpre hsz hS hA hA0 hAd hm (by rw [show (anC s born).i = s.iAn from rfl]; exact hpc) hok h.df h.rt h.loop
       h.big h.h17 h.h20 h.h21 h.h23 h.lim h.hi h.h24 ⟨h23, hb⟩
       rfl rfl hreg an_ro (an_al h29) (bd_of hs hpre hS hA rfl rfl h.h17 _)
-    exact .inl ⟨born, _, { hA' with p := hA'.p }⟩
+    exact .inl ⟨born, _, { hA' with p := hA'.p }, h.h21⟩
   have hanc := h.loop.2.2.2.2.2
   by_cases hp : pre = []
   · rcases hanc with h0 | ⟨-, h1, h2, p, hp', -⟩ | ⟨h1, -⟩
@@ -148,14 +154,17 @@ theorem piv_pl [Inhabited α] (hs : ShapeOk s) (hpre : Pre s E rt S L σ xs m0) 
     (hm : Match (A.envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + s.iPl))
     {σ' : Nat → Int → List (Nat × Sym)} {σc : RtState} {pre cur : List α} {i : Nat}
     (h : PcIn s E rt S L σ xs m0 A k g st.data Sy (pl s) σ' σc pre cur i) :
-    PivNext s E k S L rt σ xs m0 st' := by
+    PcNext s E k S L rt σ xs m0 (g 21) st' := by
   rcases pos_of i with hp | hp | hp
-  · exact .inr ⟨false, 1, 0, _, to_pc hs hpre hS hA hA0 hAd hm (by rw [show (pl s 1 0).i = s.iPl from rfl]; exact hpc)
-      (h.ok _ _ hp) rfl rfl rfl rfl rfl (h.piv _ _ hp) (fun h2 => absurd h2 (by decide)) hp ⟨hp, fun h => nomatch h⟩⟩
-  · exact .inr ⟨false, 1, s.sz, _, to_pc hs hpre hS hA hA0 hAd hm (by rw [show (pl s 1 s.sz).i = s.iPl from rfl]; exact hpc)
-      (h.ok _ _ hp) rfl rfl rfl rfl rfl (h.piv _ _ hp) (fun h2 => absurd h2 (by decide)) hp ⟨hp, fun h => nomatch h⟩⟩
-  · exact .inr ⟨false, 2, 0, _, to_pc hs hpre hS hA hA0 hAd hm (by rw [show (pl s 2 0).i = s.iPl from rfl]; exact hpc)
-      (h.ok _ _ hp) rfl rfl rfl rfl rfl (h.piv _ _ hp) (fun _ => h.h29 _ hp) hp ⟨hp, fun h => nomatch h⟩⟩
+  · exact ⟨false, 1, 0, _, to_pc hs hpre hS hA hA0 hAd hm (by rw [show (pl s 1 0).i = s.iPl from rfl]; exact hpc)
+      (h.ok _ _ hp) rfl rfl rfl rfl rfl (h.piv _ _ hp) (fun h2 => absurd h2 (by decide)) hp ⟨hp, fun h => nomatch h⟩,
+      (h.piv _ _ hp).h21⟩
+  · exact ⟨false, 1, s.sz, _, to_pc hs hpre hS hA hA0 hAd hm (by rw [show (pl s 1 s.sz).i = s.iPl from rfl]; exact hpc)
+      (h.ok _ _ hp) rfl rfl rfl rfl rfl (h.piv _ _ hp) (fun h2 => absurd h2 (by decide)) hp ⟨hp, fun h => nomatch h⟩,
+      (h.piv _ _ hp).h21⟩
+  · exact ⟨false, 2, 0, _, to_pc hs hpre hS hA hA0 hAd hm (by rw [show (pl s 2 0).i = s.iPl from rfl]; exact hpc)
+      (h.ok _ _ hp) rfl rfl rfl rfl rfl (h.piv _ _ hp) (fun _ => h.h29 _ hp) hp ⟨hp, fun h => nomatch h⟩,
+      (h.piv _ _ hp).h21⟩
 
 /-- **To the equal partition**, the pivot at most every element of `cur`. -/
 theorem piv_pe [Inhabited α] (hs : ShapeOk s) (hpre : Pre s E rt S L σ xs m0) (hS : 96 ≤ S) (hA : AtP s k S σ xs m0 A P g st)
@@ -164,14 +173,17 @@ theorem piv_pe [Inhabited α] (hs : ShapeOk s) (hpre : Pre s E rt S L σ xs m0) 
     {σ' : Nat → Int → List (Nat × Sym)} {σc : RtState} {pre cur : List α} {i : Nat}
     (h : PcIn s E rt S L σ xs m0 A k g st.data Sy (pe s) σ' σc pre cur i)
     (hle : ∀ y ∈ cur, E.Le (cur.getD i default) y) :
-    PivNext s E k S L rt σ xs m0 st' := by
+    PcNext s E k S L rt σ xs m0 (g 21) st' := by
   rcases pos_of i with hp | hp | hp
-  · exact .inr ⟨true, 1, 0, _, to_pc hs hpre hS hA hA0 hAd hm (by rw [show (pe s 1 0).i = s.iPe from rfl]; exact hpc)
-      (h.ok _ _ hp) rfl rfl rfl rfl rfl (h.piv _ _ hp) (fun h2 => absurd h2 (by decide)) hp ⟨hp, fun _ => hle⟩⟩
-  · exact .inr ⟨true, 1, s.sz, _, to_pc hs hpre hS hA hA0 hAd hm (by rw [show (pe s 1 s.sz).i = s.iPe from rfl]; exact hpc)
-      (h.ok _ _ hp) rfl rfl rfl rfl rfl (h.piv _ _ hp) (fun h2 => absurd h2 (by decide)) hp ⟨hp, fun _ => hle⟩⟩
-  · exact .inr ⟨true, 2, 0, _, to_pc hs hpre hS hA hA0 hAd hm (by rw [show (pe s 2 0).i = s.iPe from rfl]; exact hpc)
-      (h.ok _ _ hp) rfl rfl rfl rfl rfl (h.piv _ _ hp) (fun _ => h.h29 _ hp) hp ⟨hp, fun _ => hle⟩⟩
+  · exact ⟨true, 1, 0, _, to_pc hs hpre hS hA hA0 hAd hm (by rw [show (pe s 1 0).i = s.iPe from rfl]; exact hpc)
+      (h.ok _ _ hp) rfl rfl rfl rfl rfl (h.piv _ _ hp) (fun h2 => absurd h2 (by decide)) hp ⟨hp, fun _ => hle⟩,
+      (h.piv _ _ hp).h21⟩
+  · exact ⟨true, 1, s.sz, _, to_pc hs hpre hS hA hA0 hAd hm (by rw [show (pe s 1 s.sz).i = s.iPe from rfl]; exact hpc)
+      (h.ok _ _ hp) rfl rfl rfl rfl rfl (h.piv _ _ hp) (fun h2 => absurd h2 (by decide)) hp ⟨hp, fun _ => hle⟩,
+      (h.piv _ _ hp).h21⟩
+  · exact ⟨true, 2, 0, _, to_pc hs hpre hS hA hA0 hAd hm (by rw [show (pe s 2 0).i = s.iPe from rfl]; exact hpc)
+      (h.ok _ _ hp) rfl rfl rfl rfl rfl (h.piv _ _ hp) (fun _ => h.h29 _ hp) hp ⟨hp, fun _ => hle⟩,
+      (h.piv _ _ hp).h21⟩
 end
 
 end

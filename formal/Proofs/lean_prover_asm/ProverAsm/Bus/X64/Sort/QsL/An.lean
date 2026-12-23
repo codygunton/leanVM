@@ -7,7 +7,7 @@ public import ProverAsm.Bus.X64.Sort.QsL.Lp
 
 `an_step`: the pivot `cur[i]` against the ancestor pivot (`anc_elem`: the entry's, or the last of the done prefix,
 either at most every element of `cur`): at most it, the equal partition, the pivot then at most every element of
-`cur`; else the partition by `is_less`. Either way to the partition's start for the pivot's place.
+`cur`; else the partition by `is_less`. Either way to the partition's start for the pivot's place (`PcNext`).
 -/
 
 namespace ProverAsm.Bus.X64.Sort.QsL
@@ -97,7 +97,7 @@ theorem pivIn_keep {B : Cut2} {lf : Leaf} (he : edgeK A B lf = true) (hdf : st.d
 /-- **The ancestor test**: to the equal partition's start, the pivot at most every element, or the partition's. -/
 theorem an_step (C : Code s) (hs : ShapeOk s) (hpre : Pre s E rt S L σ xs m0) (hS : 96 ≤ S) (hp : Placed C.code k)
     {born : Bool} (hA : AtP s k S σ xs m0 (anC s born) (PAn E.At s.sz E.Le rt S L σ xs m0 born) g st) :
-    Eventually (step1 Host.exe) (PivNext s E k S L rt σ xs m0) st := by
+    Eventually (step1 Host.exe) (PcNext s E k S L rt σ xs m0 (g 21)) st := by
   obtain ⟨hdf, h33, hlim, σc, pre, cur, i, hrt, hloop, hi, e24, h23, -⟩ := hA.p
   obtain ⟨lv, hw, hall⟩ := C.wAn born
   have hlb := len_bound hpre
