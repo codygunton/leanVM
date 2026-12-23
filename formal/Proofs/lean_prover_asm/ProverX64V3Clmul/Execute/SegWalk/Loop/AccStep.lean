@@ -253,7 +253,7 @@ theorem Acc.step (h : Acc c a s [] m) (hon : On c s m) (hown : s.mem.seg.own = a
           · exact .inr (.inl (isNone_of_kept h.frame.1 h'))
           · exact hblk _ h'
         refine ⟨hsrc0, fun hs0 ↦ ?_⟩
-        have hfr := scratch_split hon.rsp h.start.2.2.1 h.start.2.2.2 hs0 hsr
+        have hfr := scratch_split hon.rsp h.start.2.2.1 h.start.2.2.2.1 hs0 hsr
         obtain ⟨hmap, hown'⟩ := hon.held.frame_mapped hfr
         rcases hsrc with h' | h' | (⟨b', hb', hin⟩ | ⟨b', hb', hin⟩)
         · exact hown' h'
