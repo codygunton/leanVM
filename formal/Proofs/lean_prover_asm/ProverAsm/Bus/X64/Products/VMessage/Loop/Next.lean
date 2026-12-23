@@ -22,24 +22,7 @@ open ProverX64V3Clmul.Bus.MessageClosure0 (code)
 
 set_option Elab.async false
 
-@[expose] public section
-
-/-- The loop's exit (directive 2220, `.LBB396_24`): the head's state but R12 and R13 (a group on);
-its call `memcpy`'s returning to 2227. -/
-def ex : Cut2 := { head with i := 2220, ret := 2227, regs := head.regs.filter fun q => q.1 != .r12 && q.1 != .r13 }
-
-/-- The edge from the head to the next group's body: R12 and R13 a group on. -/
-def σH : List (Nat × Sym) := [(29, .bin .add .W64 (.var 29) (.lit 1)), (30, .bin .add .W64 (.lit 1536) (.var 30))]
-
-end
-
 public section
-
-theorem eHn : edgeOk2 σH head lc 8 wHd.S0 dirtyB = true ∧ (head.dirty ++ dirtyB).all (covered σH [] head lc) = true := by
-  heavy_decide
-
-theorem eHx : edgeOk2 [] head ex 8 wHd.S0 dirtyB = true ∧ (head.dirty ++ dirtyB).all (covered [] [] head ex) = true := by
-  heavy_decide
 
 section
 variable [Host] {S : Nat} {values : Array E} {ones : List (Nat × Nat)} {eq : SplitEq}

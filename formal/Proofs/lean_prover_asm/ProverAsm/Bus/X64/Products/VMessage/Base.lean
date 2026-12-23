@@ -233,6 +233,13 @@ theorem bytesAt_keep {d d' : DataMem} {a : BitVec 64} {bs : List UInt8} (h : Byt
     (hk : ∀ i < bs.length, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) :
     BytesAt d' a bs := fun i hi => by rw [hk i hi]; exact h i hi
 
+omit [Host] in
+/-- A `usize` of a walk's start memory, loaded. -/
+theorem load_usize {env : Env} {rr o n : Nat} (hu : UsizeAt env.mem0 (env.base rr + BitVec.ofNat 64 o) n) :
+    env.load rr o 8 = BitVec.ofNat 64 n := by
+  rw [NativeRustcProverX64.Transcript.load_word hu.2]
+  rfl
+
 /-- **A word of an input, loaded at a cut**: the entry's, while `Bs` holds. -/
 theorem load_inp (hpre : VMessagePre R S values ones eq task inp m0) (hS : 48 ≤ S)
     {g : Nat → BitVec 64} {d : MachineData} (hB : Bs S m0 g d) {env : Env} (h0 : env.mem0 = d.dmem)
@@ -244,8 +251,7 @@ theorem load_inp (hpre : VMessagePre R S values ones eq task inp m0) (hS : 48 �
     have hl : (LeanVM.Protocol.KeccakHash.wordBytes n.toUInt64).length = 8 := by
       simp [LeanVM.Protocol.KeccakHash.wordBytes]
     omega
-  rw [NativeRustcProverX64.Transcript.load_word hk.2]
-  rfl
+  exact load_usize hk
 
 /-- **The return slot's alias** at a cut with the base regions, `Bs` holding. -/
 theorem base_alias {g : Nat → BitVec 64} {d : MachineData} (hB : Bs S m0 g d) {B : Cut2}
