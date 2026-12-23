@@ -30,14 +30,15 @@ open ProverX64V3Clmul.Bus.LeafProveBalance (code)
 @[expose] public section
 
 /-- **The blocks' `Vec`** (capacity ghost 1081, buffer 1082, length 1002): the length at most the capacity, the
-buffer's `88 cap` bytes below `2^63` and a block of `L` unless the capacity is `0`. -/
-def VecI (L : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) : Prop :=
+buffer's `88 cap` bytes below `2^63` and, unless the capacity is `0`, a block of `L` older than none of part A's
+(`PA` on the blocks after it), so that `grow_one` may free it. -/
+def VecI (a : BalanceArgs) (L : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) : Prop :=
   (g 1002).toNat ≤ (g 1081).toNat ∧ 88 * (g 1081).toNat < 2 ^ 63 ∧
-    ((g 1081).toNat = 0 ∨ (g 1082, 88 * (g 1081).toNat) ∈ L)
+    ((g 1081).toNat = 0 ∨ ∃ L1 L2, L = L1 ++ (g 1082, 88 * (g 1081).toNat) :: L2 ∧ PA a L2 g)
 
 /-- **What every cut of the sides' loop carries**: `PA`, the blocks' `Vec`, `8(%rsp)` its buffer. -/
 def SQ (a : BalanceArgs) (L : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) : Prop :=
-  PA a L g ∧ VecI L g ∧ g 1001 = g 1082
+  PA a L g ∧ VecI a L g ∧ g 1001 = g 1082
 
 /-- Side `s`'s blocks' count. -/
 abbrev len (a : BalanceArgs) (s : Nat) : Nat := (sideBs a s).length
@@ -106,9 +107,24 @@ theorem SQ.keep {a : BalanceArgs} {L : List (BitVec 64 × Nat)} {g g' : Nat → 
   refine ⟨hPA.keep (fun x hx => hx) (fun j hj => hk j (keepA_sub j hj)) hlo, ?_, ?_⟩
   · unfold VecI
     rw [e 1002 (by simp), e 1081 (by simp), e 1082 (by simp)]
-    exact ⟨h1, h2, h3⟩
+    refine ⟨h1, h2, h3.imp_right fun ⟨L1, L2, hL, hP⟩ => ⟨L1, L2, hL, ?_⟩⟩
+    exact hP.keep (fun x hx => hx) (fun j hj => hk j (keepA_sub j hj)) hlo
   · rw [e 1001 (by simp), e 1082 (by simp)]
     exact h4
+
+omit [Host] in
+/-- `SQ` with more, newer blocks. -/
+theorem SQ.app {a : BalanceArgs} {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} (h : SQ a L g)
+    (Lx : List (BitVec 64 × Nat)) : SQ a (Lx ++ L) g := by
+  obtain ⟨hPA, ⟨h1, h2, h3⟩, h4⟩ := h
+  refine ⟨hPA.keep (fun x hx => List.mem_append_right _ hx) (fun _ _ => rfl) (fun _ _ => rfl), ⟨h1, h2, ?_⟩, h4⟩
+  exact h3.imp_right fun ⟨L1, L2, hL, hP⟩ => ⟨Lx ++ L1, L2, by rw [hL, List.append_assoc], hP⟩
+
+omit [Host] in
+/-- The blocks' buffer is a block of `L` unless its capacity is `0`. -/
+theorem VecI.mem {a : BalanceArgs} {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} (h : VecI a L g) :
+    (g 1081).toNat = 0 ∨ (g 1082, 88 * (g 1081).toNat) ∈ L :=
+  h.2.2.imp_right fun ⟨L1, L2, hL, _⟩ => by rw [hL]; exact List.mem_append_right _ List.mem_cons_self
 
 omit [Host] in
 theorem keepSV_mem : ∀ j ∈ keepS, (j, Sym.var j) ∈ keepSV := fun _ hj => List.mem_map_of_mem hj

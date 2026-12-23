@@ -379,7 +379,9 @@ theorem e915_1195 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤
     (List.all_eq_true.mpr fun _ _ => rfl) hl fun σ L hs' _ hq => ⟨fun r b n h7 hb => (no_new hl7 h7 hb).elim,
       fun r hr => absurd hr List.not_mem_nil, fun r _ _ _ _ _ h7 _ _ hb _ _ => (no_new hl7 h7 hb).elim,
       fun _ hq => absurd (show _ ∈ ([] : List (Sym × Nat × Int)) from hq) List.not_mem_nil, fun q hq => (by cases hq), ?_⟩)
-  obtain ⟨⟨-, ⟨hle, -, hcap⟩, -⟩, h1083, h0s, -⟩ := hq
+  obtain ⟨⟨-, hV, -⟩, h1083, h0s, -⟩ := hq
+  have hle := hV.1
+  have hcap := hV.mem
   have h1 : 1 ≤ (g 1002).toNat := h0s.resolve_left (by decide)
   have hInL : InL L (g 1082) (88 * (g 1002).toNat) := by
     rcases hcap with h0 | hx
