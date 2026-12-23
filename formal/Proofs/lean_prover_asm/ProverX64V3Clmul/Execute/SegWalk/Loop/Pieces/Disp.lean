@@ -106,7 +106,7 @@ theorem Held.not_reads_of (H : Held c s d) {x : Region} (hx : x ∈ s.regions c)
     H.disj.1 y (List.mem_append_left _ (List.mem_append_left _ hy))
   intro hr0
   unfold heldReads at hr0
-  rcases hr0 with h | ⟨y, hy, h⟩ | h | h | ⟨r, hr, h⟩ | h
+  rcases hr0 with h | ⟨y, hy, h⟩ | h | h | ⟨r, hr, h⟩ | h | ⟨r, hr, h⟩
   · exact H.reads p ⟨x, hown, hp⟩ h
   · exact not_inRange_of_apart' hnw
       (H.disj.1 y (List.mem_append_right _ (LS.mem_blocks_rest hy))) (hblk y hy) hp h
@@ -115,6 +115,8 @@ theorem Held.not_reads_of (H : Held c s d) {x : Region} (hx : x ∈ s.regions c)
   · obtain ⟨hnwr, -, -, hap, -, -⟩ := H.jt.2 r hr
     exact not_inRange_of_apart' hnw hnwr (hap x hx).symm hp h
   · exact (H.sites.2 p h).2.1 ⟨x, hx, hp⟩
+  · obtain ⟨hnwr, -, hap, -, -⟩ := H.errConsts.2 r hr
+    exact not_inRange_of_apart' hnw hnwr (hap x hx).symm hp h
 
 /-- **A byte of a block of the loop's is none the segment's machine reads.** -/
 theorem On.foot_not_block {m : MachineData} (h : On c s m) {b : Region} (hb : b ∈ s.blocks) {p : BitVec 64}

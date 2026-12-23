@@ -109,6 +109,27 @@ theorem Held.jt_off (H : Held c s d) {r : Region} (hr : r ∈ segJtRegions) {p :
   not_inRange_of_apart' (H.jt.2 r hr).1 (H.disj.1 _ (List.mem_append_left _ List.mem_cons_self))
     ((H.jt.2 r hr).2.2.2.1 _ (List.mem_append_left _ List.mem_cons_self)) hp hf
 
+/-- A byte of a string `ExecError::new` reads is off the frame. -/
+theorem Held.err_off (H : Held c s d) {r : Region} (hr : r ∈ errConstRegions) {p : BitVec 64}
+    (hp : InRange r.1 r.2 p) : ¬ c.inFrame p := fun hf ↦
+  not_inRange_of_apart' (H.errConsts.2 r hr).1 (H.disj.1 _ (List.mem_append_left _ List.mem_cons_self))
+    ((H.errConsts.2 r hr).2.2.1 _ (List.mem_append_left _ List.mem_cons_self)) hp hf
+
+/-- A byte of a region of `errConsts` is one of its bytes. -/
+theorem errConst_byte {r : Region} (hr : r ∈ errConstRegions) {p : BitVec 64}
+    (hp : InRange r.1 r.2 p) :
+    ∃ pr ∈ errConsts, ∃ j < pr.2.length, r = (addrOf pr.1, pr.2.length) ∧
+      p = addrOf pr.1 + BitVec.ofNat 64 j := by
+  obtain ⟨pr, hpr, rfl⟩ := List.mem_map.1 hr
+  exact ⟨pr, hpr, (p - addrOf pr.1).toNat, hp, rfl,
+    by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]; abel⟩
+
+/-- A byte of a string `ExecError::new` reads is mapped. -/
+theorem Held.err_mapped (H : Held c s d) {r : Region} (hr : r ∈ errConstRegions) {p : BitVec 64}
+    (hp : InRange r.1 r.2 p) : (d.get? p).isSome := by
+  obtain ⟨pr, hpr, j, hj, -, rfl⟩ := errConst_byte hr hp
+  rw [H.errConsts.1 pr hpr j hj]; rfl
+
 /-! ## The objects where memory agrees -/
 
 /-- **The jump tables stay** where memory agrees on their bytes. -/
@@ -371,12 +392,12 @@ the program's sites. -/
 @[expose] def heldReads (c : Ctx) (s : LS) (d : DataMem) (p : BitVec 64) : Prop :=
   c.K.reads p ∨ InRegions (s.hs.block 40 ++ rowBlocks s.rs ++ s.lb) p ∨ InRange c.ra runBytes p ∨
     InRange c.la 24 p ∨ (∃ r ∈ segJtRegions, InRange r.1 r.2 p) ∨
-    sitesFoot d (BitVec.ofNat 64 c.ph.program.toNat) p
+    sitesFoot d (BitVec.ofNat 64 c.ph.program.toNat) p ∨ InRegions errConstRegions p
 
 /-- A byte of the frame is none `Held` reads outside it. -/
 theorem Held.frame_not_reads (H : Held c s d) {p : BitVec 64} (hp : c.inFrame p) :
     ¬ heldReads c s d p := by
-  rintro (h | h | h | h | ⟨r, hr, h⟩ | h)
+  rintro (h | h | h | h | ⟨r, hr, h⟩ | h | ⟨r, hr, h⟩)
   · exact H.reads_off h hp
   · obtain ⟨b, hb, hin⟩ := h
     refine H.blocks_off ⟨b, ?_, hin⟩ hp
@@ -389,6 +410,7 @@ theorem Held.frame_not_reads (H : Held c s d) {p : BitVec 64} (hp : c.inFrame p)
   · exact H.la_off h hp
   · exact H.jt_off hr h hp
   · exact (H.sites.2 p h).2.1 ⟨frameReg c.R, List.mem_append_left _ List.mem_cons_self, hp⟩
+  · exact H.err_off hr h hp
 
 /-- **`Held` where memory agrees** on what it reads outside the frame and the bytecode counts
 (`heldReads`) and on what it reads in the frame (`heldFrame`), the step count `n` in its slot, the
@@ -421,7 +443,7 @@ theorem Held.agreeR (H : Held c s d) (hk : Kept d d')
       fun i hi ↦ absurd hi (by simp [emptyRowTable]), fun i hi ↦ absurd hi (by simp [emptyRowTable]),
       hn, hcap⟩
   have hsites : ∀ q, sitesFoot d (BitVec.ofNat 64 c.ph.program.toNat) q → d'.get? q = d.get? q :=
-    fun q hq ↦ hag q (.inr (.inr (.inr (.inr (.inr hq)))))
+    fun q hq ↦ hag q (.inr (.inr (.inr (.inr (.inr (.inl hq))))))
   have hrows := H.rows.agree (d' := d') (σ' := s.σ) (fun p hp ↦ hp.elim
       (fun h ↦ hfr p (.inr (.inr h)))
       fun h ↦ hbl p (inRegions_mono (fun _ hb ↦ List.mem_append_left _ (List.mem_append_right _ hb)) h))
@@ -452,6 +474,9 @@ theorem Held.agreeR (H : Held c s d) (hk : Kept d d')
     jt := ⟨segJtAt_agree H.jt.1 fun r hr p hp ↦ hag p (.inr (.inr (.inr (.inr (.inl ⟨r, hr, hp⟩))))),
       H.jt.2⟩
     sites := ⟨SitesAt.of_foot H.sites.1 hsites, fun q hq ↦ H.sites.2 q (sitesFoot_of_agree hsites hq)⟩
+    errConsts := ⟨fun pr hpr ↦ Hints.BytesAt.of_agree (H.errConsts.1 pr hpr) fun i hi ↦
+        hag _ (.inr (.inr (.inr (.inr (.inr (.inr ⟨_, List.mem_map_of_mem hpr, inRange_off0 hi⟩)))))),
+      H.errConsts.2⟩
     live := fun b hb ↦ ⟨(H.live b hb).1, fun i hi ↦ hk _ ((H.live b hb).2.1 i hi), (H.live b hb).2.2⟩
     mapped := fun r hr i hi ↦ hk _ (H.mapped r hr i hi)
     disj := H.disj

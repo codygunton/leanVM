@@ -194,12 +194,16 @@ theorem Held.of_rt {d : DataMem} (H : Held c s d) {d' : DataMem} {σ' : RtState}
     readsOk := fun p hp ↦ ⟨hno (H.readsOk p hp).1 (H.readsOk p hp).2.1, (H1.readsOk p hp).2⟩
     sites := ⟨H1.sites.1, fun q hq ↦ by
       have hq' : sitesFoot d (BitVec.ofNat 64 c.ph.program.toNat) q :=
-        sitesFoot_of_agree (fun q hq ↦ hag q (.inr (.inr (.inr (.inr (.inr hq)))))) hq
+        sitesFoot_of_agree (fun q hq ↦ hag q (.inr (.inr (.inr (.inr (.inr (.inl hq))))))) hq
       exact ⟨hno (H.sites.2 q hq').1 (SitesAt.foot_mapped H.sites.1 hq'), (H1.sites.2 q hq).2⟩⟩
     jt := ⟨H1.jt.1, fun r hr ↦ ⟨(H1.jt.2 r hr).1, fun p ⟨r', hr', hp⟩ ↦ by
       rw [List.mem_singleton.1 hr'] at hp
       exact hno ((H.jt.2 r hr).2.1 p ⟨r, List.mem_singleton_self _, hp⟩)
-        (segJt_mapped H.jt.1 hr hp), (H1.jt.2 r hr).2.2⟩⟩ }
+        (segJt_mapped H.jt.1 hr hp), (H1.jt.2 r hr).2.2⟩⟩
+    errConsts := ⟨H1.errConsts.1, fun r hr ↦ ⟨(H1.errConsts.2 r hr).1, fun p ⟨r', hr', hp⟩ ↦ by
+      rw [List.mem_singleton.1 hr'] at hp
+      exact hno ((H.errConsts.2 r hr).2.1 p ⟨r, List.mem_singleton_self _, hp⟩)
+        (H.err_mapped hr hp), (H1.errConsts.2 r hr).2.2⟩⟩ }
 
 /-! ## The frame and the callees' stack -/
 
@@ -484,7 +488,7 @@ theorem On.of_errNew (h : On c s m0) (hrsp : rspOf m = c.R - 8#64) (hdf : m.df =
         · exact List.mem_append_left _ hr)) p hin)
   have hagR : ∀ p, heldReads c s m0.dmem p → m'.dmem.get? p = m0.dmem.get? p := by
     intro p hp
-    rcases hp with hr | ⟨r, hr, hin⟩ | hin | hin | ⟨r, hr, hin⟩ | hq
+    rcases hp with hr | ⟨r, hr, hin⟩ | hin | hin | ⟨r, hr, hin⟩ | hq | ⟨r, hr, hin⟩
     · obtain ⟨h1, h2, -, h4⟩ := H.readsOk p hr
       exact keep p h1 h2 (H.reads_off hr) (by rw [← hwin]; exact h4)
     · exact hblkK r (List.mem_append_right _ (LS.mem_blocks_rest hr)) p hin
@@ -496,6 +500,9 @@ theorem On.of_errNew (h : On c s m0) (hrsp : rspOf m = c.R - 8#64) (hdf : m.df =
     · obtain ⟨h1, h2, -, h4⟩ := H.sites.2 p hq
       exact keep p h1 (SitesAt.foot_mapped H.sites.1 hq) (fun hf ↦ h2 ⟨_, List.mem_append_left _
         List.mem_cons_self, hf⟩) (by rw [← hwin]; exact h4)
+    · obtain ⟨hnw, hown', -, -, hst⟩ := H.errConsts.2 r hr
+      exact keep p (hown' p ⟨r, List.mem_singleton_self _, hin⟩) (H.err_mapped hr hin)
+        (H.err_off hr hin) (offW hnw hst p hin)
   -- The frame's bytes the loop keeps.
   have hagF : ∀ p, c.inFrame p → ¬ W0 p → ¬ InRange (reg m .rdi) errBytes p →
       m'.dmem.get? p = m0.dmem.get? p := fun p hf hw ho ↦ hsame p fun hh ↦ by
@@ -727,7 +734,7 @@ theorem On.of_res {m m' : MachineData} (h : On c s m) (hrsp : rspOf m' = c.R)
     List.mem_append_left _ (List.mem_append_left _ hmem)
   have hnr : ∀ p, heldReads c s m.dmem p → ¬ InRange c.res walkResBytes p := by
     intro p hp hr
-    rcases hp with hp | ⟨y, hy, hin⟩ | hin | hin | ⟨r, hr', hin⟩ | hq
+    rcases hp with hp | ⟨y, hy, hin⟩ | hin | hin | ⟨r, hr', hin⟩ | hq | ⟨r, hr', hin⟩
     · exact H.reads p ⟨_, c.loopRegs_own s _ (List.mem_append_left _ hmem), hr⟩ hp
     · exact hblk y (LS.mem_blocks_rest hy) p hin hr
     · exact not_inRange_of_apart' hnw (H.disj.1 _ (List.mem_append_left _ (List.mem_append_left _
@@ -737,6 +744,8 @@ theorem On.of_res {m m' : MachineData} (h : On c s m) (hrsp : rspOf m' = c.R)
     · obtain ⟨hnwr, -, -, hap, -, -⟩ := H.jt.2 r hr'
       exact not_inRange_of_apart' hnw hnwr (hap _ hreg).symm hr hin
     · exact (H.sites.2 p hq).2.1 ⟨(c.res, walkResBytes), hreg, hr⟩
+    · obtain ⟨hnwr, -, hap, -, -⟩ := H.errConsts.2 r hr'
+      exact not_inRange_of_apart' hnw hnwr (hap _ hreg).symm hr hin
   have hHeld : Held c (s.mod s.r.steps s.mem.seg.abandoned s.r.bytecodeCount) m'.dmem := H.agreeR (n := s.r.steps) (b := s.mem.seg.abandoned)
     (f := s.r.bytecodeCount) hk (fun p hp ↦ hag p (hnr p hp))
     (fun p hp ↦ hag p fun hr ↦ H.res_off hr (inFrame_of_keep (st := true) hnwF (.inr (.inl hp))))
