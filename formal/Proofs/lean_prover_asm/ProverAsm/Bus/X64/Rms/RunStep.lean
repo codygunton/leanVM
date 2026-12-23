@@ -213,16 +213,16 @@ theorem peek_run (h0 : P ≠ 0#64) (hn : P.toNat + 16 * ps.length ≤ 2 ^ 64) {e
       rw [this, ite_eq_right_of_eq_false _ _ (eq_false (by omega))]
 
 /-- **The cursor after run `j`**, from the peeked run's cursor facts. -/
-theorem adv_run (h0 : P ≠ 0#64) (hn : P.toNat + 16 * ps.length ≤ 2 ^ 64) {e : Nat} {g : Nat → BitVec 64}
-    (ge : g e = P + BitVec.ofNat 64 (16 * ps.length)) {j : Nat} (hj : j < ps.length)
-    (c0 : flag (g 101) % 2 = 0 → g 100 = P + BitVec.ofNat 64 (16 * j))
-    (c1 : flag (g 101) % 2 = 1 → g 100 = P + BitVec.ofNat 64 (16 * (j + 1)))
-    (g48 : g 48 = if g 100 = g e then 1#64 else 0#64) :
-    advN (g 101) (g 48) (g 100) = P + BitVec.ofNat 64 (16 * (j + 1)) := by
+theorem adv_run (h0 : P ≠ 0#64) (hn : P.toNat + 16 * ps.length ≤ 2 ^ 64) {x c cur e : BitVec 64}
+    (ge : e = P + BitVec.ofNat 64 (16 * ps.length)) {j : Nat} (hj : j < ps.length)
+    (c0 : flag x % 2 = 0 → cur = P + BitVec.ofNat 64 (16 * j))
+    (c1 : flag x % 2 = 1 → cur = P + BitVec.ofNat 64 (16 * (j + 1)))
+    (g48 : c = if cur = e then 1#64 else 0#64) :
+    advN x c cur = P + BitVec.ofNat 64 (16 * (j + 1)) := by
   unfold advN
-  rcases Nat.mod_two_eq_zero_or_one (flag (g 101)) with hp | hp
+  rcases Nat.mod_two_eq_zero_or_one (flag x) with hp | hp
   · have hc := c0 hp
-    have hne : g 100 ≠ g e := fun h => by
+    have hne : cur ≠ e := fun h => by
       rw [hc, ge] at h; have := run_inj h0 hn (by omega) le_rfl h; omega
     rw [g48, ite_eq_right_of_eq_false _ _ (eq_false hne), ite_eq_right_of_eq_false _ _ (eq_false (by rw [hp, flag_lit (by decide)]; decide)), hc, BitVec.add_assoc, ← BitVec.ofNat_add]
     congr 2

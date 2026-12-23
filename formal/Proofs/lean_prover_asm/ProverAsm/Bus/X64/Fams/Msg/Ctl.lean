@@ -3,12 +3,14 @@ module
 public import ProverAsm.Bus.X64.Fams.Msg.Cuts
 public import ProverAsm.Bus.X64.Fams.Search
 public import ProverAsm.Bus.X64.Rms.Ctl
+public import ProverAsm.Bus.X64.Rms.Runs
 public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Fams.Msg.Cuts
 public meta import ProverAsm.Bus.X64.Fams.Search
 public meta import ProverAsm.Bus.X64.Rms.Ctl
+public meta import ProverAsm.Bus.X64.Rms.Runs
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.FoldAndMessageScalarClosure0
 
 /-!
@@ -23,7 +25,7 @@ its pointer has in the leaf, then the ghosts from 34 on.
 namespace ProverAsm.Bus.X64.Fams
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Bus.X64.Products.Closure
-open ProverAsm.Bus.X64.Rms (σE lkAll keeps)
+open ProverAsm.Bus.X64.Rms (σE lkAll keeps totG run0)
 open ProverX64V3Clmul.Bus.FoldAndMessageScalarClosure0 (code jumpTargets)
 
 set_option Elab.async false
@@ -178,6 +180,44 @@ theorem dE2_1243 : (List.range 14).all (fun j => (σE wE2.S0 f1243 17 34).lookup
   decide +kernel
 
 theorem cE2_1243 : (e2.dirty ++ limM).all (covered (σE wE2.S0 f1243 17 34) [] e2 f1243) = true := by
+  decide +kernel
+
+/-! ## The runs' loop's edges' values -/
+
+/-- The loops' words' ghosts (`LF`), and the task's. -/
+@[expose] def lfG : List Nat := [22, 32, 33, 60, 56, 57, 51, 40, 41, 46, 47, 39, 53]
+
+/-- What `fstep` reads of an edge's `σ`: the ghosts 18 to 31 kept, the dirty ranges covered. -/
+@[expose] def fOk (σ : List (Nat × Sym)) (A B : Cut2) : Bool :=
+  (List.range 14).all (fun j => σ.lookup (18 + j) == none) && (A.dirty ++ limM).all (covered σ [] A B)
+
+theorem fOk.ok {σ : List (Nat × Sym)} {A B : Cut2} (h : fOk σ A B = true) :
+    (List.range 14).all (fun j => σ.lookup (18 + j) == none) = true ∧
+      (A.dirty ++ limM).all (covered σ [] A B) = true := Eq.mp (Bool.and_eq_true _ _) h
+
+theorem t427_f : lkAll (σE w427.S0 f1243 17 34) [(106, .load 2 56 8)] && keeps (σE w427.S0 f1243 17 34) (lfG ++ totG) &&
+    fOk (σE w427.S0 f1243 17 34) r427 f1243 = true := by decide +kernel
+
+theorem t427_k : lkAll (σE w427.S1 k459 17 34) ([(54, .var 102), (42, .var 32), (37, .var 100),
+    (38, ProverAsm.Bus.X64.Rms.peekS 56), (43, .var 101), (48, ProverAsm.Bus.X64.Rms.doneS 56)] ++ run0) &&
+    keeps (σE w427.S1 k459 17 34) (lfG ++ totG) && fOk (σE w427.S1 k459 17 34) r427 k459 = true := by decide +kernel
+
+theorem t427_q : lkAll (σE w427.S2 q440 17 34) [(104, ProverAsm.Bus.X64.Rms.peekS 56),
+    (48, ProverAsm.Bus.X64.Rms.doneS 56), (43, .var 101)] &&
+    keeps (σE w427.S2 q440 17 34) ([100, 102] ++ lfG ++ totG) && fOk (σE w427.S2 q440 17 34) r427 q440 = true := by
+  decide +kernel
+
+theorem t440_f : lkAll (σE w440.S0 f1243 17 34) [(106, .load 2 56 8)] && keeps (σE w440.S0 f1243 17 34) (lfG ++ totG) &&
+    fOk (σE w440.S0 f1243 17 34) q440 f1243 = true := by decide +kernel
+
+theorem t440_r : lkAll (σE w440.S0 r427 17 34) [(101, .lit 0), (103, .ptr 17 0),
+    (100, ProverAsm.Bus.X64.Rms.advS (.var 43) (.var 48) (.var 100)),
+    (102, ProverAsm.Bus.X64.Rms.minS (.var 32) (.load 17 8 8))] && keeps (σE w440.S0 r427 17 34) (lfG ++ totG) &&
+    fOk (σE w440.S0 r427 17 34) q440 r427 = true := by decide +kernel
+
+theorem t440_k : lkAll (σE w440.S2 k459 17 34) ([(54, .var 102), (42, ProverAsm.Bus.X64.Rms.minS (.var 32) (.load 17 0 8)),
+    (37, .var 100), (38, .ptr 17 0)] ++ run0) &&
+    keeps (σE w440.S2 k459 17 34) ([43, 48] ++ lfG ++ totG) && fOk (σE w440.S2 k459 17 34) q440 k459 = true := by
   decide +kernel
 
 end
