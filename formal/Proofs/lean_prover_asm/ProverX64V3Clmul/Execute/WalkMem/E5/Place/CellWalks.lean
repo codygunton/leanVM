@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.WalkMem.E5.Place.Walks
 public import ProverX64V3Clmul.Execute.WalkMem.E5.Row.Walks
 public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Modes.CellCopy
+public import Elf.X64.Sym.ReplaceLow
 public meta import ProverX64V3Clmul.Execute.WalkMem.E5.Place.Walks
 public meta import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Modes.CellCopy
 public meta import ProverX64V3Clmul.Execute.WalkMem.E5.Row.Walks
@@ -94,19 +95,6 @@ def deadZ : SBool × Bool → Bool
 section
 variable [Kraken.Labels] {env : Env}
 
-omit [Kraken.Labels] in
-/-- The low byte of `replaceLow`. -/
-theorem setWidth_replaceLow8 (v : BitVec 64) (y : BitVec 8) :
-    BitVec.setWidth 8 (v.replaceLow y) = y := by
-  apply BitVec.eq_of_getLsbD_eq
-  intro i hi
-  simp only [BitVec.replaceLow, BitVec.getLsbD_setWidth, hi, decide_true, Bool.true_and]
-  have h := BitVec.getLsbD_append (x := v.drop 8) (y := y) (i := i)
-  simp only [hi, ite_true] at h
-  rw [BitVec.getLsbD_eq_getElem hi, BitVec.getLsbD_eq_getElem (by omega)] at h
-  simp [hi, show i < 64 by omega]
-  exact h
-
 /-- **`lowZero8`'s values have low byte zero.** -/
 theorem lowZero8_eval (x : Sym) (h : lowZero8 x = true) : (x.eval env).setWidth 8 = 0#8 := by
   fun_induction lowZero8 x with
@@ -117,7 +105,7 @@ theorem lowZero8_eval (x : Sym) (h : lowZero8 x = true) : (x.eval env).setWidth 
     omega
   | case2 x y ih =>
     show ((x.eval env).replaceLow (low .W8 (y.eval env))).setWidth 8 = _
-    rw [setWidth_replaceLow8]
+    rw [setWidth_replaceLow]
     exact ih h
   | case3 a b iha ihb =>
     simp only [Bool.and_eq_true] at h
@@ -180,10 +168,13 @@ def capOk (j : Nat) (lf : Leaf) : Bool :=
 def sMalC (j : Nat) : SState :=
   handlerS [8] [5] [(.r15, .lit (16 * j))] [⟨5, 0, 8, .label "malloc"⟩] [] [(gotLabel "malloc", 5)]
 
-/-- **`6102`'s leaf**: `malloc(16 j)`, back at `6106`, the return address the only write. -/
+/-- **`6102`'s leaf**: `malloc(16 j)`, back at `6106`, the return address the only write; RBX,
+RBP, R12 and R13 kept. -/
 def malCallOk (j : Nat) (lf : Leaf) : Bool :=
   isStop lf (.call "malloc" 6106) && writesWithin lf.S [(0, 0, 8)] &&
-    lf.S.reg .rsp == some (.ptr 0 0) && lf.S.reg .rdi == some (.lit (16 * j))
+    lf.S.reg .rsp == some (.ptr 0 0) && lf.S.reg .rdi == some (.lit (16 * j)) &&
+    lf.S.reg .rbx == some (.reg .rbx) && lf.S.reg .rbp == some (.reg .rbp) &&
+    lf.S.reg .r12 == some (.reg .r12) && lf.S.reg .r13 == some (.reg .r13)
 
 /-- **`8048`'s leaf**: the result's first 32 bytes RBX, R14, R15, R12, its rest `1024(%rsp)`'s 72
 bytes; the error exit. -/

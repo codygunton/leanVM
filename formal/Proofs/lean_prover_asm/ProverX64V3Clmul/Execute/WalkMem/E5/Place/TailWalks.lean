@@ -111,12 +111,13 @@ def priorAOk (j i : Nat) (lf : Leaf) : Bool :=
   lf.S.reg .rax == some (.reg .rax) && lf.S.reg .r8 == some (.reg .r8)
 
 /-- The prior loop's continuations: cell `i + 1` next (`6362`), or `place_value` (`6391`, EDX
-`j`); RCX `i + 1`, RAX `16` on, R8 kept. -/
+`j`); RCX `i + 1`, RAX `16` on, R8 and RBP kept, RBX the `Mem`. -/
 def priorNext (j i : Nat) (r : Nat) (lf : Leaf) : Bool :=
   (if i + 1 < j then isStop lf (.at 6362) else isStop lf (.at 6391) && lf.S.reg .rdx == some (.lit j)) &&
   lf.S.reg .rsp == some (.ptr 0 8) && lf.S.reg .rcx == some (.lit (i + 1)) &&
   lf.S.reg .rax == some (.ptr r ((16 * i + 16 : Nat) : Int)) && lf.S.reg .r13 == some (.lit j) &&
-  lf.S.reg .r8 == some (.reg .r8) && lf.S.reg .rbp == some (.reg .rbp)
+  lf.S.reg .r8 == some (.reg .r8) && lf.S.reg .rbp == some (.reg .rbp) &&
+  lf.S.reg .rbx == some (.ptr 2 0)
 
 /-- At `6366`, cell `i` of `j` below `used`, in EDX: regions `5` and `6` the page's entry and the
 cell (`ptAS`, `cellAS`), `7` the prior words' block (RAX at `16 i`), `8` `Cell::UNWRITTEN`. -/
@@ -126,9 +127,10 @@ def sPL (j i : Nat) : SState :=
     [(E2.ptAS (.reg .rdx), 5, 0), (E2.cellAS 5 (.reg .rdx), 6, 0)] [(zeroWordLabel, 8)]
 
 /-- **`6366`'s leaves**: the page past the table, the panic (`8362`, dead); the cell's address null
-(dead); else its 16 bytes to region `7`'s `16 i`, then on. -/
+(dead, on to `6362` or `6391`); else its 16 bytes to region `7`'s `16 i`, then on. -/
 def priorLOk (j i : Nat) (lf : Leaf) : Bool :=
-  (stopLeaf 8362 lf && condIs lf (pageLtC (.reg .rdx)) false) || condIs lf nullD true ||
+  (stopLeaf 8362 lf && condIs lf (pageLtC (.reg .rdx)) false) ||
+  (condIs lf nullD true && (isStop lf (.at 6362) || isStop lf (.at 6391))) ||
   (condIs lf nullD false && writesWithin lf.S [(7, 16 * i, 16 * i + 16)] &&
     copy16 lf.S 7 (16 * i) 6 && priorNext j i 7 lf)
 
@@ -146,12 +148,13 @@ def priorZOk (j i : Nat) (lf : Leaf) : Bool :=
 /-! ## `place_value` (6391, 6396) -/
 
 /-- **`place_value`'s call** (`6391`): RDI `464(%rsp)`, RSI the prior words (`448(%rsp)`), RCX the
-lanes (`752(%rsp)`), RDX and R8 kept. -/
+lanes (`752(%rsp)`), RDX, R8, R13 and RBP kept. -/
 def pvCallOk (lf : Leaf) : Bool :=
   isStop lf (.call SegWalk.placeValueLabel 6396) && writesWithin lf.S [(0, 0, 8)] &&
     lf.S.reg .rsp == some (.ptr 0 0) && lf.S.reg .rdi == some (.ptr 0 472) &&
     lf.S.reg .rsi == some (.load 0 456 8) && lf.S.reg .rcx == some (.ptr 0 760) &&
-    lf.S.reg .rdx == some (.reg .rdx) && lf.S.reg .r8 == some (.reg .r8)
+    lf.S.reg .rdx == some (.reg .rdx) && lf.S.reg .r8 == some (.reg .r8) &&
+    lf.S.reg .r13 == some (.reg .r13) && lf.S.reg .rbp == some (.reg .rbp)
 
 /-- At `place_value`'s return (`6396`): R13 `j`. -/
 def sPV (j : Nat) : SState := handlerS [] [] [(.r13, .lit j)] []
