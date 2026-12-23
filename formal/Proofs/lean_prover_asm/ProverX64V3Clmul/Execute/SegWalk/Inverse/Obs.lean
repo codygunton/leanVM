@@ -93,7 +93,8 @@ variable [Host] {k : Nat} {c : HCtx} {value dst : Nat}
 /-- **From the entry**: `a = fp + value` below `MAX_CELLS`, the own test (`own1`) with the
 entry's machine; past it, `ExecError::new` and the error exit 9593 (`OutOfMemory`), the machine
 as at the entry, the error's first 12 bytes in RAX and EBX; or a stop entry in the call. -/
-theorem entry_run (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : IPre c value dst) :
+theorem entry_run (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S)
+    (H : ObsKit.OPre c 12 (fs value dst)) :
     Eventually (step1 Host.exe) (fun st ↦
       (st.pc = Host.addrOf (k + 9593) ∧ maxCells ≤ c.fp + value ∧
         ErrOut c (fw c) kept c.s (CellAddress.ErrIn c .rax .rbx FrameAddress.outOfMemoryTag)
@@ -101,9 +102,9 @@ theorem entry_run (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : IPr
       (c.fp + value < maxCells ∧ AtP k (X c value dst) own1 (PE c value dst) st) ∨
       AtStop st) ⟨c.m0, Host.addrOf (k + 310)⟩ := by
   have hA := entry_at (k := k) H
-  have hg := gE_gh H
+  have hg : Gh (X c value dst) (gE (X c value dst)) := hA.p.1
   have ho := ogh hg
-  obtain ⟨hfp, hv, -⟩ := H.nums
+  obtain ⟨hfp, hv, -⟩ := nums H
   have h60 : gE (X c value dst) 60 = BitVec.ofNat 64 value := ho.field 0 (by simp [fs])
   have haS := aS_eval (env := entry.envAt k (gE (X c value dst)) c.m0) ho.fp h60 hfp hv
   have hlt : (SBool.cmp .ult .W64 aS (.lit 268435456)).eval (entry.envAt k (gE (X c value dst)) c.m0) =
@@ -125,7 +126,7 @@ theorem entry_run (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : IPr
         show (sv [(33, aS)] j).eval _ = gE (X c value dst) j
         simp only [sv, List.lookup, hj', Option.getD_none]
         rfl
-    exact .done _ (.inr (.inl ⟨ht, _, PutKit.frame_leaf (H.lpre ht) (A := entry) (B := own1)
+    exact .done _ (.inr (.inl ⟨ht, _, PutKit.frame_leaf (lpre H ht) (A := entry) (B := own1)
       (restA := [(50, 12)]) rfl rfl hA (P' := PE c value dst) id rfl
       (σ := [(33, aS)]) (lim := []) (p := 2) ok_entryOwn.1 ok_entryOwn.2
       (fun q hq ↦ by cases hq) hg' hm hpc (fresh2_none (by decide))
@@ -135,7 +136,7 @@ theorem entry_run (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : IPr
     obtain ⟨hok, hlim, hcov, hrsp, hrdi, hrcx, hrsi, htag⟩ := ok_entryErr
     refine (ObsKit.err_leaf (X := X c value dst) (fr := fr) (B := afterErr1)
       (restA := [(50, 12)]) (tag := 6) hE H.toPieceCore (PutKit.frIn_of H.toHFrame fr_ok)
-      rfl rfl rfl hA (entry_mapped H) hA.p rfl hm hpc rfl hok hlim limErr_ok hcov hrsp hrdi
+      rfl rfl rfl hA (hint_mapped H rfl hg) hA.p rfl hm hpc rfl hok hlim limErr_ok hcov hrsp hrdi
       hrcx hrsi ho.prog htag (by decide) (by decide) rfl rfl rfl).bind fun st2 h2 ↦ ?_
     rcases h2 with h2 | h2
     · refine h2.walk hp wAfterErr1 ⟨trivial, trivial, trivial⟩

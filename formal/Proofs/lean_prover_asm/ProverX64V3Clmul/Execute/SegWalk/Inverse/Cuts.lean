@@ -3,6 +3,7 @@ module
 public import Elf.X64.Sym.Cfg.Got
 public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Back.Inv.Cuts
+public import ProverX64V3Clmul.Execute.SegWalk.ObsKit.Cuts
 
 /-!
 # `walk::<Segment>`'s `Inverse` handler (x86-64): the cuts
@@ -25,7 +26,7 @@ Three pieces, each over its own context:
 
   | cut | directive | what |
   |---|---|---|
-  | `entry` | 310 (`.LBB520_38`) | RDI the hint (region 2); `ExecError::new` returns at 322 |
+  | `entry` | 310 (`.LBB520_38`) | RDI the hint (region 2), R10 the segment; `ExecError::new` returns at 322 |
   | `afterErr1` | 322 | its result at `192(%rsp)`; on to 9593 |
   | `own1` | 326 (`.LBB520_41`) | EBX the cell `a`; `over` returns at 1363 |
   | `pgO` | 338 | the first range's own cell: its page's slot (region 2, ghost 21) |
@@ -116,9 +117,11 @@ def mkCut (i : Nat) (r : List (Nat × Nat)) (regs : List (Reg64 × Sym)) (ws : L
 /-- The words of the observe's cuts before the slot's cell. -/
 def words : List Write := frameWords ++ segWords
 
-/-- `.LBB520_38`, the handler's entry: RDI the hint; `ExecError::new` returns at 322. -/
+/-- `.LBB520_38`, the handler's entry (`ObsKit.EntryShape`): RDI the hint, R10 the segment; the
+loop's locals and their other copies (`ObsKit.frameWords`); `ExecError::new` returns at 322. -/
 def entry : Cut2 :=
-  mkCut 310 rsH [(.rsp, .ptr 0 8), (.rdi, .ptr 2 0)] (words ++ hintWords) (ro := [2]) (ret := 322)
+  mkCut 310 rsH [(.rsp, .ptr 0 8), (.rdi, .ptr 2 0), (.r10, .ptr 1 0)]
+    (ObsKit.frameWords ++ ObsKit.segWords ++ hintWords) (ro := [2]) (ret := 322)
 
 /-- `ExecError::new`'s result at `192(%rsp)` (`ErrStep.errRes`): its word (ghost 40), the next
 (ghost 42). -/
