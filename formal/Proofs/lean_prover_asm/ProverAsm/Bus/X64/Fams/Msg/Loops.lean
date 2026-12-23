@@ -2,6 +2,8 @@ module
 
 public import ProverAsm.Bus.X64.Fams.Msg.BlockEnd
 public import ProverAsm.Bus.X64.Fams.Msg.Search
+public import ProverAsm.Bus.X64.Fams.Loop
+public import ProverAsm.Bus.X64.Fams.F
 
 /-!
 # `fold_and_message_scalar`'s task: the message part's loops
@@ -16,6 +18,8 @@ pairs' scalars `famsV`:
 
 `msg_part`: from the second search (`ms`, its loop `search2`) through the runs' and the blocks' loops
 to the final store with the message `rmsWindow 16 pairs identityPairs eq famsV index`, or a panic.
+`to_store`: the task from its entry, through the first search (by its size) and the fold
+(`fold_step`), to the final store.
 -/
 
 namespace ProverAsm.Bus.X64.Fams
@@ -181,6 +185,48 @@ theorem msg_part (hp : Placed code k) (hpre : FamsPre S pairs rows identity valu
   rcases h3 with ⟨hA3, -⟩ | hF
   · exact blocks_loop hp hpre hS ⟨g3, hA3, rfl⟩
   · exact .done _ (.inr ⟨g3, hF⟩)
+
+/-- **The task to its final store**: from the entry through the first search, the fold and the message
+part (or a panic). -/
+theorem to_store (hp : Placed code k) (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0)
+    (hS : 3840 ≤ S) :
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨
+      ∃ g, AtM pairs rows identity values r identityPairs eq dst index S k m0 f1243
+        (QE (rmsWindow 16 pairs identityPairs eq (famsV values r identity pairs rows index) index) m0) g st)
+      ⟨m0, Host.addrOf k⟩ := by
+  let P1 := fun (n : Nat) (st : MachineState) => ∃ g, At2 k m0 48 (Out S m0)
+    (Hw pairs rows identity values r identityPairs eq dst index m0) p1
+    (fun g d => Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d ∧
+      TQ pairs rows index m0 g ∧ SQ identity (runsP m0) g ∧ Q70 identity (32 * index) (runsP m0) g) g st ∧
+    n = (g 37).toNat
+  have search : ∀ {n : Nat} {st : MachineState}, P1 n st →
+      Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 48 (Out S m0)
+        (Hw pairs rows identity values r identityPairs eq dst index m0) f1
+        (fun g d => Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d ∧
+          TQ pairs rows index m0 g ∧ SQ identity (runsP m0) g ∧ Q78 identity (32 * index) (runsP m0) g) g st) st := by
+    refine loop P1 ?_
+    rintro _ _ ⟨g, hA, rfl⟩
+    refine (p1_step hp hpre hS hA).mono fun _ ⟨g', h⟩ => ?_
+    rcases h with ⟨hA', hlt⟩ | hA'
+    · exact .inr ⟨_, hlt, g', hA', rfl⟩
+    · exact .inl ⟨g', hA'⟩
+  have fold : ∀ {st : MachineState} {g : Nat → BitVec 64}, At2 k m0 48 (Out S m0)
+      (Hw pairs rows identity values r identityPairs eq dst index m0) e1
+      (fun g d => Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d ∧
+        TQ pairs rows index m0 g ∧ SQ identity (runsP m0) g ∧ Q80 identity (32 * index) g) g st →
+      Eventually (step1 Host.exe) (fun st => AtStop st ∨
+        ∃ g, AtM pairs rows identity values r identityPairs eq dst index S k m0 f1243
+          (QE (rmsWindow 16 pairs identityPairs eq (famsV values r identity pairs rows index) index) m0) g st) st :=
+    fun hA => (fold_step hp hpre hS hA).bind fun _ h => by
+      unfold FoldDone at h
+      rcases h with hs | ⟨_, hM⟩
+      · exact .done _ (.inl hs)
+      · exact msg_part hp hpre hS hM
+  refine (entry_step hp hpre hS).bind fun _ ⟨_, hA1⟩ => (f_step hp hpre hS hA1).bind fun _ ⟨g2, h2⟩ => ?_
+  rcases h2 with hE | hF | hP
+  · exact fold hE
+  · exact (f1_step hp hpre hS hF).bind fun _ ⟨_, hE⟩ => fold hE
+  · exact (search ⟨g2, hP, rfl⟩).bind fun _ ⟨_, hF⟩ => (f1_step hp hpre hS hF).bind fun _ ⟨_, hE⟩ => fold hE
 
 end
 

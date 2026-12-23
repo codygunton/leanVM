@@ -51,7 +51,7 @@ def FoldAt (pairs rows : Nat) (identity : List (Nat × Nat)) (values : Array E) 
   (At nx (fun g d => NQ identity index m0 g ∧ WQ values r identity index g d) ∧ μ (wr index g) 7 < n)
 
 /-- The fold done: the message part's start, the stage written up to the rows' end. -/
-def FoldDone (pairs rows : Nat) (identity : List (Nat × Nat)) (values : Array E) (r : E)
+@[expose] def FoldDone (pairs rows : Nat) (identity : List (Nat × Nat)) (values : Array E) (r : E)
     (identityPairs : List (Nat × Nat)) (eq : SplitEq) (dst : BitVec 64) (index S k : Nat) (m0 : MachineData)
     (st : MachineState) : Prop :=
   AtStop st ∨ ∃ g, At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) ms
