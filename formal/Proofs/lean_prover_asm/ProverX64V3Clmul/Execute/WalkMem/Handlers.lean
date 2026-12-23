@@ -8,6 +8,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.E2.WindowsExp.Hint
 public import ProverX64V3Clmul.Execute.WalkMem.E3.Set.OpOk
 public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Ok
 public import ProverX64V3Clmul.Execute.WalkMem.E3.Xor.Body.OpOk
+public import ProverX64V3Clmul.Execute.WalkMem.E3.Xor.Body.BackQPut
 public import ProverX64V3Clmul.Execute.WalkMem.E3.Jump.Assemble
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Conflict
 public import ProverX64V3Clmul.Execute.WalkMem.E2.Callee.Extend
@@ -25,11 +26,11 @@ import ProverAsm.Heavy
 - `OpenHandlers`: what is not proved yet. The handlers with no proof, each typed by its
   `HintOk`/`OpOk` instance: the hints `FrameAddress` to `Log2Ceil` (tags `0`–`8`),
   `DigitDecomposeExp` (`11`), `Inverse` (`14`), `Print` (`15`), and the op
-  `KECCAK` (`5`). The open pieces of the proved handlers: `XOR`'s and `MUL`'s (`QuotOk`, `QPutOk`,
+  `KECCAK` (`5`). The open pieces of the proved handlers: `XOR`'s and `MUL`'s (`QuotOk`,
   `NewChunkXOk`) and `JUMP`'s (`TakenOk`).
 - `handlersOk`: every handler's obligation. The proved ones: `BitDecompose` (`9`),
   `BitDecomposeExp` (`10`), `WindowsExp` (`12`), `FieldLimbs` (`13`); `XOR` and `MUL` (`0`, `1`,
-  `opOk_xorMul_of_pieces`), `SET` (`2`), `DEREF` (`3`), `JUMP` (`4`, `opOk_jump`).
+  `opOk_xorMul_of_pieces`, with `qPutOk`), `SET` (`2`), `DEREF` (`3`), `JUMP` (`4`, `opOk_jump`).
 - `walk_mem_spec'`: `walk::<Mem>` meets its contract from the callees' list and what is open.
 -/
 
@@ -112,7 +113,6 @@ structure OpenHandlers (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop where
   print : HintOk K rt S 15
   keccak : OpOk K rt S 5
   quot : E3.Xor.QuotOk K rt S
-  qPut : E3.Xor.QPutOk K rt S
   newChunkX : E3.Xor.NewChunkXOk K rt S
   taken : E3.Jump.TakenOk K rt S
 
@@ -120,7 +120,8 @@ structure OpenHandlers (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop where
 theorem handlersOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (C : WalkMemCallees rt S)
     (U : OpenHandlers K rt S) : ∀ h, HandlerOk K rt S h := by
   obtain ⟨Sd, hSd, hD⟩ := C.dlog
-  have hXM := E3.Xor.opOk_xorMul_of_pieces U.quot U.qPut U.newChunkX C.memGrow C.memConflict
+  have hXM := E3.Xor.opOk_xorMul_of_pieces U.quot
+    (E3.Xor.qPutOk C.memGrow C.memConflict C.memSpread) U.newChunkX C.memGrow C.memConflict
     C.memSpread C.readsGrowOne C.execErrorNew babyBlocksPos
   have hBD : HintOk K rt S 9 := E2.BitDecompose.hintOk_bitDecompose C.memGrow C.memConflict
     C.memSpread C.execErrorNew C.memHeapBase

@@ -73,7 +73,7 @@ variable [Host] {k : Nat} {c : Ctx} {s0 : LS} {L : Nat} {m0 : MachineData} {a b 
 `r`: at `i1` the loop with the `Mem` covering `a`, a step, `a` in `r`, the registers `rs` and the
 frame above `R` kept. (`On.ensure_step`'s grow, its test the other way round: `ja`.) -/
 theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.grow_step (hpl : Placed ExecuteMem.code k)
-    (hg : MemGrowSpec c.rt c.S) (hbaby : BabyBlocksPos) {s : LS} {m : MachineData}
+    (hg : MemGrowSpec c.rt c.S) {s : LS} {m : MachineData}
     (h : On c s L m) {a : Nat} (ha : a < 2 ^ 32) (hge : s.mem.used ≤ a) {r : Reg64}
     (hr : reg m r = BitVec.ofNat 64 a) (hcr : calleeSaved r = true) {rs : List Reg64} (hcs : ∀ x ∈ rs, calleeSaved x = true)
     {iG jG i1 : Nat} {SG SR : SState}
@@ -108,7 +108,7 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.grow_step (hpl : Placed Execu
     show st2.data.regs.get64 .rsi = _
     rw [hm2.regs .rsi _ hrsiG]
     exact hr
-  refine honv.growCall hg hbaby hpc2 rfl (hm2.df.trans h.df) (E4.Deref.Tail.rsp_call hm2 hrspG)
+  refine honv.growCall hg hpc2 rfl (hm2.df.trans h.df) (E4.Deref.Tail.rsp_call hm2 hrspG)
     (reg_ma hm2 hrdiG) hrsi ha hge hstop
     fun st3 hpc3 σ' hm' tb' hon3 hst3 hcs3 hfr3 ↦ ?_
   have hwf3 : (c.env st3.data [] [] 0).WFRo := hon3.env_wf (by simp) (by simp) (by simp)
@@ -139,7 +139,7 @@ def usedGtS (aS : Sym) : SBool :=
 /-- **From a continuation of the put**, its `Mem` past `s`: `aa`'s cover test (`w0`, from `i0`)
 and `Mem::grow`, then the first read past its test (5403). -/
 theorem qput_after (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
-    (hbaby : BabyBlocksPos) (h0 : On c s0 L m0) {s : LS} {m : MachineData}
+    (h0 : On c s0 L m0) {s : LS} {m : MachineData}
     (hx : XRun c s0 L m0 s m) (hop : XOp c s0 false a b cc) (hsame : SameRun s0 s)
     (hsol : Solved s0 false a b cc (s.mem.ensure (s0.r.fp + a)))
     (hbp : reg m .rbp = BitVec.ofNat 64 (s0.r.fp + a))
@@ -207,7 +207,7 @@ theorem qput_after (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
     obtain ⟨d1, pc1⟩ := st1
     change pc1 = _ at hpc1
     subst hpc1
-    refine hx1.on.grow_step hpl hg hbaby ha32 hge ((hk1 .rbp (by simp)).trans hbp) (r := .rbp) (by decide)
+    refine hx1.on.grow_step hpl hg ha32 hge ((hk1 .rbp (by simp)).trans hbp) (r := .rbp) (by decide)
       (rs := [.r12, .r13, .r14, .r15]) (by decide) rGA rGARet hqG hqR
       (fun st h ↦ .done _ (.inr (.inr h))) ?_
     intro st hpc σ' hm' tb' hon2 hstep2 hlt hbp2 hrs hfr2
@@ -223,7 +223,7 @@ theorem qput_after (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
 
 /-- **The quotient's put**: `QPutOk`. -/
 theorem qPutOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hg : MemGrowSpec rt S)
-    (hC : MemConflictSpec rt S) (hSp : MemSpreadSpec rt S) (hbaby : BabyBlocksPos) :
+    (hC : MemConflictSpec rt S) (hSp : MemSpreadSpec rt S) :
     QPutOk K rt S := by
   intro k hpl c s0 L a b cc m0 s m _ hrt hS hpre h
   subst hrt hS
@@ -317,7 +317,7 @@ theorem qPutOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hg : MemGrowSpec rt S)
     obtain ⟨d, pc⟩ := st
     change pc = _ at hpcN
     subst hpcN
-    exact qput_after hpl hg hbaby h0 hx2 h.op hsame hsol hbp h14 h12 h13 htag k128 k112 qE
+    exact qput_after hpl hg h0 hx2 h.op hsame hsol hbp h14 h12 h13 htag k128 k112 qE
       (qE_leaves _ (by simp))
   · -- 6901: R12's reload (to 6902), then the cover test.
     have hon2 := hx2.on
@@ -336,7 +336,7 @@ theorem qPutOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hg : MemGrowSpec rt S)
     obtain ⟨d, pc⟩ := st3
     change pc = _ at hpc3
     subst hpc3
-    exact qput_after hpl hg hbaby h0 (hx2.same h0 hd3 (rsp_R hm3 hrsp3) hm3.df) h.op hsame hsol
+    exact qput_after hpl hg h0 (hx2.same h0 hd3 (rsp_R hm3 hrsp3) hm3.df) h.op hsame hsol
       ((hk3' .rbp (by simp)).trans hbp) ((hk3' .r14 (by simp)).trans h14) h12
       ((hk3' .r13 (by simp)).trans h13)
       (by unfold TagR15; rw [hk3' .r15 (by simp)]; exact htag)
