@@ -4,9 +4,11 @@ public import ProverX64V3Clmul.Execute.SegWalk.BitDecomposeExp.Obs.Walks
 public import ProverX64V3Clmul.Execute.SegWalk.BitDecomposeExp.Contract
 public import ProverX64V3Clmul.Execute.SegWalk.ObsKit.Setup
 public import ProverX64V3Clmul.Execute.SegWalk.ObsKit.Err
+public import ProverX64V3Clmul.Execute.SegWalk.CellAddress.Err
 public import ProverX64V3Clmul.Execute.SegWalk.PutKit.Move
 public import ProverX64V3Clmul.Execute.SegWalk.CellsKit.Arith
 import Mathlib.Tactic.IntervalCases
+import ProverAsm.Heavy
 
 /-!
 # `walk::<Segment>`'s `BitDecomposeExp` handler (x86-64), to the loop: the entry
@@ -27,7 +29,7 @@ open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.SegmentsSegment (code)
 open ProverX64V3Clmul.Execute.SegWalk.FrameAddress (Out NoH toNat_ofNat_lt wordAt_lt niche_ne)
 open ProverX64V3Clmul.Execute.SegWalk.PutKit (PCtx Gh PF AtP LPre ExOk)
-open ProverX64V3Clmul.Execute.SegWalk.ObsKit (OPre EntryShape Base)
+open ProverX64V3Clmul.Execute.SegWalk.ObsKit (OPre EntryShape)
 open ProverAsm.Model.Execute (maxCells)
 open LeanVM.Prover
 
@@ -203,5 +205,7 @@ theorem entry_run (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S)
     · exact .done _ (.inr (.inr h2))
 
 end
+
+#guard_axioms entry_run
 
 end ProverX64V3Clmul.Execute.SegWalk.BitDecomposeExp.Obs
