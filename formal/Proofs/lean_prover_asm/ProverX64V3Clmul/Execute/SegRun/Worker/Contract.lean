@@ -379,8 +379,8 @@ walk's end if it returned) and own `bl'`, the live blocks `bl` swapped for `bl'`
 and the blocks of the table built `tn` (`bl'` and `eb` pairwise apart, `bl'` none empty), each new
 one handed out; `TABLE` from its state `tb` at the entry to `tb'`, `tn` its new blocks, none empty
 (as the next segment's `SegWalkPre.table` asks);
-the result is `Ok(b)` (`-1`, then `b`) or an error owning `eb` (`ErrAt`); the segment's own cells
-hold the end's memory's. -/
+the result is `Ok(b)` (`-1`, then `b`) or an error owning `eb` (`ErrAt`); if it returned, the
+segment's own cells hold the end's memory's. -/
 def SegWalkPost [Kraken.Labels] {T : Type} [GPowTable T] [SharedGPowTable T] (K : WalkKit T)
     (rt : Runtime) (S : Nat) (σ : RtState) (plan : Plan) (x : WalkState T × SegOut) (stop : Stop)
     (pg : Nat → BitVec 64) (pgt ga : BitVec 64) (n : Nat) (bl : List Region)
@@ -399,9 +399,9 @@ def SegWalkPost [Kraken.Labels] {T : Type} [GPowTable T] [SharedGPowTable T] (K 
       ∀ hb, tb' = some hb → ∀ b ∈ hb.blocks ProverAsm.Model.Hints.babyTable, 0 < b.2) ∧
     (match r with
       | .ok (b, y') => y = y' ∧ eb = [] ∧ WordAt m'.dmem (reg m .rdi) 8 (2 ^ 64 - 1) ∧
-          WordAt m'.dmem (reg m .rdi + 8#64) 1 (if b then 1 else 0)
-      | .error _ => ErrAt m'.dmem (reg m .rdi) eb) ∧
-    ∀ k < pageCells * n, segOwn x.2.2.1 k = true → CellAt m'.dmem (cellAddr pg k) (y.1.1.cells k)
+          WordAt m'.dmem (reg m .rdi + 8#64) 1 (if b then 1 else 0) ∧
+          ∀ k < pageCells * n, segOwn x.2.2.1 k = true → CellAt m'.dmem (cellAddr pg k) (y.1.1.cells k)
+      | .error _ => ErrAt m'.dmem (reg m .rdi) eb)
 
 /-- **The contract of `walk::<Segment>`**, at its entry. -/
 def SegWalkSpec [Host] {T : Type} [GPowTable T] [SharedGPowTable T] (K : WalkKit T)
