@@ -230,9 +230,9 @@ run. -/
 def wordsM : List Write := [⟨0, 24, 8, .var 49⟩, ⟨0, 120, 8, add64 (.var 5) (mul8 (.var 23))⟩,
   ⟨0, 112, 8, add64 (add64 m8 (.var 5)) (mul8 (.var 23))⟩, ⟨0, 160, 8, .var 23⟩, ⟨0, 152, 8, .var 33⟩]
 
-/-- `mh` (314): the merge loop's head: R9 the stack's length (26), RSI the right run (25), R13 the
-next run (33). -/
-def mh : Cut2 := mcut 314 (loopR ++ [(.r13, .var 33), (.rsi, .var 25)]) wordsM (bd := [(.var 26, 66)])
+/-- `mh` (314): the merge loop's head: R9 the stack's length (26), at most `66`, RSI the right run
+(25), R13 the next run (33). -/
+def mh : Cut2 := mcut 314 (loopR ++ [(.r13, .var 33), (.rsi, .var 25)]) wordsM (bd := [(.var 26, 67)])
 
 /-- `mh2` (319): R9 the top's index (50). -/
 def mh2 : Cut2 := mcut 319 [(.r12, .var 23), (.r9, .var 50), (.r14, .var 3), (.r13, .var 33), (.rsi, .var 25)]
@@ -332,6 +332,11 @@ def panics : List Nat := [527, 529, 533, 535, 541, 546]
 def cuts : List Nat :=
   [c0.i, c1.i, hd.i, q1r.i, f.i, f1.i, sw.i, a0.i, a1.i, d0.i, d1.i, rn.i, rv.i, dp.i, mf.i, mh.i, mh2.i,
     m51.i, qa.i, ql.i, qb.i, qr.i, cp.i, mc.i, md.i, md1.i, mu.i, mu1.i, ps.i, x.i] ++ panics
+
+/-- A walk's state writes no byte of the frame from `174` to `768`: the run stack's depths and
+encodings. -/
+def StackKept (Sy : SState) : Bool :=
+  (List.range 594).all fun o => (findWrite 0 (174 + o) Sy.mem).isNone
 
 /-! ## The edges' ghosts -/
 

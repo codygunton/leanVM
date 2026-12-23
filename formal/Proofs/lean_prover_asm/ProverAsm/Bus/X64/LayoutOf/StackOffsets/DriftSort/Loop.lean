@@ -12,7 +12,9 @@ the runs on the stack, bottom first, then the previous run (`RunsAt`). The stack
 `64` and strictly increase above the bottom (`DepthsOk`), so the stack has at most `66` entries
 (`DepthsOk.length_le`).
 
-`PHd`: the facts at a run's creation (`hd`).
+`PHd`: the facts at a run's creation (`hd`). `Next`: the next run's words follow `W`; the facts at
+its depth (`PDp`), the push (`PPs`) and the merge loop's head (`PMh`). A walk that writes no byte of
+the stack keeps it (`stackAt_leaf`).
 -/
 
 namespace ProverAsm.Bus.X64.LayoutOf.StackOffsets.DriftSort
@@ -52,6 +54,32 @@ def PHd [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) 
   Clo m0 c g ∧ MgOk m0 g ∧ ∃ W R rs ds, Loop m0 sizes xs eager W R rs ds (g 25).toNat d.dmem ∧
     (g 23).toNat = W.length ∧ (g 24).toNat = R.length ∧ 0 < R.length ∧ (g 26).toNat = rs.length
 
+/-- **The next run** (ghost 33, its words `N`) after the previous one (25): `v` holds `W ++ N ++ R`;
+`N` is empty only at the end; the scan (23) at `W`'s end, the stack's length (26); `Q` of `N` and the
+depths. -/
+def Next (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (g : Nat → BitVec 64) (d : DataMem)
+    (Q : List Nat → List Nat → Prop) : Prop :=
+  ∃ W N R rs ds, Loop m0 sizes xs eager W (N ++ R) rs ds (g 25).toNat d ∧
+    RunOk sizes (reg m0 .rcx).toNat eager (g 33).toNat N ∧ (N = [] → R = []) ∧
+    (g 23).toNat = W.length ∧ (g 26).toNat = rs.length ∧ Q N ds
+
+/-- **The facts at `dp`**, the next run's depth: the next run is not empty. -/
+def PDp [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c : BitVec 64)
+    (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  Clo m0 c g ∧ MgOk m0 g ∧ Next m0 sizes xs eager g d.dmem fun N _ => 0 < N.length
+
+/-- **The facts at `ps`**, the push: the depth (ghost 49) at most `64`, above the top's when the
+stack has two entries or more. -/
+def PPs [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c : BitVec 64)
+    (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  Clo m0 c g ∧ MgOk m0 g ∧ (g 49).toNat ≤ 64 ∧
+    Next m0 sizes xs eager g d.dmem fun _ ds => ds.length < 2 ∨ ds.getLastD 0 < (g 49).toNat
+
+/-- **The facts at `mh`**, the merge loop's head: the depth at most `64`, two entries or more. -/
+def PMh [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c : BitVec 64)
+    (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  Clo m0 c g ∧ MgOk m0 g ∧ (g 49).toNat ≤ 64 ∧ Next m0 sizes xs eager g d.dmem fun _ ds => 2 ≤ ds.length
+
 /-- **At most `66` entries**: the depths above the bottom are strictly increasing values at most
 `64`. -/
 theorem DepthsOk.length_le {ds : List Nat} (h : DepthsOk ds) : ds.length ≤ 66 := by
@@ -64,6 +92,30 @@ theorem stackAt_nil (d : DataMem) (b : BitVec 64) : StackAt d b [] [] :=
   ⟨rfl, fun _ h => absurd h (Nat.not_lt_zero _)⟩
 
 theorem depthsOk_nil : DepthsOk [] := ⟨fun _ h => absurd h List.not_mem_nil, List.Pairwise.nil⟩
+
+/-- The stack where its bytes are as before. -/
+theorem stackAt_of_eq {d d' : DataMem} {b : BitVec 64} {rs ds : List Nat} (h : StackAt d b rs ds)
+    (hle : rs.length ≤ 66)
+    (he : ∀ o, 174 ≤ o → o < 768 → d'.get? (b + BitVec.ofNat 64 o) = d.get? (b + BitVec.ofNat 64 o)) :
+    StackAt d' b rs ds := by
+  refine ⟨h.1, fun i hi => ⟨⟨(h.2 i hi).1.1, fun t ht => ?_⟩, fun t ht => ?_⟩⟩
+  · rw [NativeRustc.length_wordBytes] at ht
+    rw [off, addr_add, he _ (by omega) (by omega), ← addr_add]
+    exact (h.2 i hi).1.2 t (by rw [NativeRustc.length_wordBytes]; exact ht)
+  · simp only [List.length_singleton] at ht
+    rw [off, addr_add, he _ (by omega) (by omega), ← addr_add]
+    exact (h.2 i hi).2 t (by simpa using ht)
+
+/-- **The stack after a leaf** that writes none of its bytes (`StackKept`). -/
+theorem stackAt_leaf [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
+    {b : BitVec 64} (hb : env.regions[0]? = some (b, 824)) (hs : StackKept Sy = true) {rs ds : List Nat}
+    (h : StackAt env.mem0 b rs ds) (hd : DepthsOk ds) : StackAt m.dmem b rs ds :=
+  stackAt_of_eq h (by rw [← h.1]; exact hd.length_le) fun o h1 h2 => by
+    rw [hm.mem 0 b 824 hb o (by omega)]
+    have hn := List.all_eq_true.mp hs (o - 174) (List.mem_range.mpr (by omega))
+    rw [show 174 + (o - 174) = o by omega] at hn
+    unfold memByte
+    rw [Option.isNone_iff_eq_none.mp hn]
 
 /-- **A cut's facts with a ghost set** that the cut's regions do not use, its own facts kept. -/
 theorem pq_setG [Kraken.Labels] {rt : Runtime} {σ : RtState} {S : Nat} {m0 : MachineData} {B : Cut2}

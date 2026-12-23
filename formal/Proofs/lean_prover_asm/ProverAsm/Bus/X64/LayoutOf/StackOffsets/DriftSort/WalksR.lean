@@ -182,6 +182,10 @@ theorem okDpPs : edgeOkF 18 σDp dp ps 4 wDp.S0 (writable dp) = true := by
 theorem okDpMh : edgeOkF 18 σDp dp mh 4 wDp.S1 (writable dp) = true := by
   decide +kernel
 
+/-- The depth's walk keeps the run stack. -/
+theorem wDp_stack : StackKept wDp.S0 = true ∧ StackKept wDp.S1 = true := by
+  decide +kernel
+
 
 end
 
