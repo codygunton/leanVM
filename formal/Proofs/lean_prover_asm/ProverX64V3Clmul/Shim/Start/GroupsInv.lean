@@ -141,14 +141,15 @@ theorem MapRoom.mask_ne {c : SC} {d : DataMem} {a : BitVec 64} {m : List (Nat ×
 areas and on the hint map's header, `SBase` there, the map not the empty singleton (`1 ≤ lists`). -/
 theorem FCore.frame {c : SC} {g : Nat → BitVec 64} {d d' : MachineData} {names : List String}
     {prog : List Op} {m : List (Nat × List RHint)} {lists : Nat} {arms : List Nat}
-    {more : List HeapBlock} (hF : FCore c g d names prog m lists arms more) (h1 : 1 ≤ lists)
+    {more more' : List HeapBlock} (hF : FCore c g d names prog m lists arms more) (h1 : 1 ≤ lists)
     (hblk : Agree d.dmem d'.dmem (nameOpBlocks g ++ hintsBlocks d.dmem c.mapA))
-    (hR : ∀ a, c.R a → d'.dmem.get? a = d.dmem.get? a)
     (hhdr : AgreeAt d.dmem d'.dmem c.mapA 48)
-    (hb : SBase c (nameOpBlocks g ++ hintsBlocks d.dmem c.mapA ++ more) d') :
-    FCore c g d' names prog m lists arms more ∧
+    (hb : SBase c (nameOpBlocks g ++ hintsBlocks d.dmem c.mapA ++ more') d') :
+    FCore c g d' names prog m lists arms more' ∧
       hintsBlocks d'.dmem c.mapA = hintsBlocks d.dmem c.mapA := by
-  obtain ⟨-, hN, hO, hS, ⟨hM, hgr⟩, hA⟩ := hF
+  obtain ⟨hb0, hN, hO, hS, ⟨hM, hgr⟩, hA⟩ := hF
+  have hR : ∀ a, c.R a → (c.m0.dmem.get? a).isSome → d'.dmem.get? a = d.dmem.get? a :=
+    fun a hr hm ↦ (hb.2.2 a hr hm).trans (hb0.2.2 a hr hm).symm
   obtain ⟨hM', hbeq⟩ := MapHolds.frame hM hhdr
     (fun h0 ↦ absurd h0 (MapRoom.mask_ne ⟨hM, hgr⟩ h1))
     (fun b hb i hi ↦ hblk b (List.mem_append_right _ hb) i hi)
@@ -170,8 +171,9 @@ theorem FCore.frame {c : SC} {g : Nat → BitVec 64} {d d' : MachineData} {names
         fieldOf d'.dmem (g 31 + BitVec.ofNat 64 (16 * j)) 0 =
           fieldOf d.dmem (g 31 + BitVec.ofNat 64 (16 * j)) 0 := fun j hj ↦
       (hsl.shift (o := 16 * j) (m := 16) (by omega)).field (by omega)
-    refine ⟨h32, h30, hle, hcap, NamesAt.frame hNA hsl fun j hj i hi ↦ hR _ ?_, fun j hj i hi ↦ ?_⟩
-    · exact hNR j hj i (by simpa [ByteArray.length_toList] using hi)
+    refine ⟨h32, h30, hle, hcap, NamesAt.frame hNA hsl fun j hj i hi ↦ ?_, fun j hj i hi ↦ ?_⟩
+    · have hx := hNR j hj i (by simpa [ByteArray.length_toList] using hi)
+      exact hR _ hx.1 hx.2
     · rw [hf0 j hj]
       exact hNR j hj i hi
   · refine OpsVec.frame hO fun hc ↦ ?_
@@ -186,6 +188,33 @@ def RecsAt (c : SC) (prog : List Op) (m : List (Nat × List RHint)) (p : BitVec 
     (rest : List (List Nat)) (lists : Nat) : Prop :=
   (∃ i, rest = c.A.hints.drop i ∧ p = BitVec.ofNat 64 (c.pH + 88 * i)) ∧
     checkPcs prog.length rest none 0 [] = .ok (lists, []) ∧ ∀ e ∈ m, ∀ r ∈ rest, e.1 < r.getD 0 0
+
+/-- `checkPcs`' count of lists only grows. -/
+theorem checkPcs_ge (len : Nat) : ∀ (recs : List (List Nat)) (last : Option Nat) (acc : Nat)
+    (o : List Bool) (n : Nat) (o' : List Bool), checkPcs len recs last acc o = .ok (n, o') → acc ≤ n
+  | [], _, acc, o, n, o', h => by
+    simp only [checkPcs] at h
+    cases h
+    exact Nat.le_refl _
+  | r :: rs, last, acc, o, n, o', h => by
+    simp only [checkPcs] at h
+    split at h
+    · cases h
+    · have := checkPcs_ge len rs _ _ _ n o' h
+      omega
+
+/-- Records left make a list left. -/
+theorem RecsAt.lists_pos {c : SC} {prog : List Op} {m : List (Nat × List RHint)} {p : BitVec 64}
+    {rest : List (List Nat)} {lists : Nat} (h : RecsAt c prog m p rest lists) (hne : rest ≠ []) :
+    1 ≤ lists := by
+  obtain ⟨r, rs, rfl⟩ := List.exists_cons_of_ne_nil hne
+  have h2 := h.2.1
+  simp only [checkPcs] at h2
+  split at h2
+  · cases h2
+  · have := checkPcs_ge prog.length rs _ _ _ lists [] h2
+    simp at this
+    omega
 
 /-- A record's `pc`, its word `0`. -/
 abbrev pcOf (r : List Nat) : Nat := r.getD 0 0
@@ -217,7 +246,7 @@ def PTw (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 
 /-- **After `vec_with::<RHint>`** (365): RBP (ghost `68`) the run's count `runLen rest`, RBX
 (`60`) the records past it, R13 (`62`) its `pc`; the result's words at `16(%rsp)` (`69` to `71`):
-`ALLOC_FAILED` (the capacity word all ones, the status `4` at byte `8`) and `start` failing so; or
+`ALLOC_FAILED` (the capacity word all ones, the status's bytes `4, 0, 0, 0` at `24(%rsp)`) and `start` failing so; or
 the run's `Vec` (capacity the count, a new block of `40` bytes each, length `0`, owned) and `start`
 leading to the run's records (`listAt`). -/
 def PVw4 (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -225,7 +254,8 @@ def PVw4 (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
     (lists : Nat) (arms : List Nat) (rest : List (List Nat)),
     RecsAt c prog m (g 61) rest lists ∧ rest ≠ [] ∧ (g 68).toNat = runLen rest ∧
     (g 60).toNat = rest.length - runLen rest ∧ g 62 = BitVec.ofNat 64 (pcOf (rest.getD 0 [])) ∧
-    ((g 69 = BitVec.ofNat 64 (2 ^ 64 - 1) ∧ (g 70).toNat % 2 ^ 32 = allocFailed ∧
+    ((g 69 = BitVec.ofNat 64 (2 ^ 64 - 1) ∧
+        BytesAt d.dmem (c.base + BitVec.ofNat 64 24 + 8#64) [4, 0, 0, 0] ∧
         Leads (start c.hd c.ct) o (fail allocFailed) ∧ FCore c (lo g) d names prog m lists arms []) ∨
       (g 69 = g 68 ∧ g 71 = 0#64 ∧ g 70 ≠ 0#64 ∧ (g 70).toNat % 8 = 0 ∧
         40 * (g 68).toNat + 8 ≤ 2 ^ 63 ∧
