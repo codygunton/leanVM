@@ -60,9 +60,10 @@ theorem slot_clean (he : c.Entry) {cc : Nat} (h1 : c.lo ≤ cc) (h2 : cc < c.hi)
 /-- A byte of segment `cc`'s slot is not the worker's outer memory. -/
 theorem slot_notOut (he : c.Entry) {cc : Nat} (h1 : c.lo ≤ cc) (h2 : cc < c.hi) {i : Nat}
     (hi : i < outBytes) : ¬c.Out (SegRun.slot c.E.base cc + BitVec.ofNat 64 i) := by
-  rintro (h | ⟨c', a, b, k, hk, ho, hin⟩)
+  rintro (h | ⟨c', a, b, k, hk, ho, hin⟩ | h)
   · exact (slot_clean he h1 h2).2.2 i hi h
   · exact (he.ownApart c' a b k hk ho _ hin).1 ⟨cc, h1, h2, inRange_of_lt _ hi⟩
+  · exact (he.tabW h).2.2.2 (slot_W h1 h2 (inRange_of_lt _ hi))
 
 /-- A byte of segment `cc`'s slot is not what the runtime may hand out. -/
 theorem slot_not_heapish (he : c.Entry) {cc : Nat} (h1 : c.lo ≤ cc) (h2 : cc < c.hi)

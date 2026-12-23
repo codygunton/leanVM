@@ -10,8 +10,8 @@ The facts the row's walks (`RowWalk.lean`) and the pushes (`InChunk.lean`, `NewC
 beside `E3/Row.lean`'s (`Held.rows_le`, `On.withPc`, `Step.withR`, `Held.rowW_not_slot`).
 
 - `counts_room`: `TailOk`'s counts premise gives the bumps'.
-- `lastHdr_eval`, `endA_eval`, `rowA_eval`: the addresses the row's walks form (R13 the chunks'
-  pointer, where `Set`'s have R12; `E3/Set/Push.lean`'s `ofNat_24`, `ofNat_succ`, `trunc_lt`).
+- `lastHdr_eval`, `endA_eval`, `rowA_eval`: the addresses the row's walks form (the chunks' pointer
+  in a register `rP`, `3 n` in `rN`; `E3/Set/Push.lean`'s `ofNat_24`, `ofNat_succ`, `trunc_lt`).
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Tail
@@ -44,11 +44,11 @@ section
 variable [Kraken.Labels] {env : Env}
 
 omit [Host] in
-/-- **The last chunk's header** (`5330`): with `kk + 1` chunks at `P`, RBX `P + 24 kk`. -/
-theorem lastHdr_eval {P : BitVec 64} {kk : Nat} (hk : kk + 1 < 2 ^ 64)
-    (h13 : env.regs .r13 = P) (hbx : env.regs .rbx = BitVec.ofNat 64 (kk + 1)) :
-    (Sym.ite (SBool.not (.cmp .eq .W64 (.bin .and .W64 (.reg .rbx) (.reg .rbx)) (.lit 0))) lastHdr
-      (.reg .rbx)).eval env = P + BitVec.ofNat 64 (24 * kk) := by
+/-- **The last chunk's header** (`5330`): with `kk + 1` chunks at `P` (in `rP`), RBX `P + 24 kk`. -/
+theorem lastHdr_eval {rP : Reg64} {P : BitVec 64} {kk : Nat} (hk : kk + 1 < 2 ^ 64)
+    (h13 : env.regs rP = P) (hbx : env.regs .rbx = BitVec.ofNat 64 (kk + 1)) :
+    (Sym.ite (SBool.not (.cmp .eq .W64 (.bin .and .W64 (.reg .rbx) (.reg .rbx)) (.lit 0)))
+      (lastHdr rP) (.reg .rbx)).eval env = P + BitVec.ofNat 64 (24 * kk) := by
   have hne : BitVec.ofNat 64 (kk + 1) ≠ 0#64 := by
     intro h0
     have := congrArg BitVec.toNat h0
@@ -68,9 +68,9 @@ theorem lastHdr_eval {P : BitVec 64} {kk : Nat} (hk : kk + 1 < 2 ^ 64)
 
 omit [Host] in
 /-- The end of the chunks' headers (`endA`): `P + 24 (kk + 1)`, `24` past the last. -/
-theorem endA_eval {P : BitVec 64} {kk : Nat} (h13 : env.regs .r13 = P)
-    (hbp : env.regs .rbp = BitVec.ofNat 64 (kk + 1) + BitVec.ofNat 64 (kk + 1) * BitVec.ofNat 64 2) :
-    endA.eval env = P + BitVec.ofNat 64 (24 * kk) + BitVec.ofInt 64 24 := by
+theorem endA_eval {rP rN : Reg64} {P : BitVec 64} {kk : Nat} (h13 : env.regs rP = P)
+    (hbp : env.regs rN = BitVec.ofNat 64 (kk + 1) + BitVec.ofNat 64 (kk + 1) * BitVec.ofNat 64 2) :
+    (endA rP rN).eval env = P + BitVec.ofNat 64 (24 * kk) + BitVec.ofInt 64 24 := by
   simp only [endA, Sym.eval, BinOp.apply, low_W64, ext_W64, h13, hbp]
   rw [Set.ofNat_24, Set.ofNat_succ, show BitVec.ofInt 64 24 = 24 by decide,
     show BitVec.ofNat 64 2 = 2 from rfl, show BitVec.ofNat 64 8 = 8 from rfl]

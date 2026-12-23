@@ -281,7 +281,7 @@ theorem cntS_step (hp : Placed code k) (he : c.Entry) (hcal : CallocSpec c.rt c.
       (clean_call he hmid1.rt hbase hmid1.kept hal.1 (he.read_clean Call.group_mem) hi id).trans
         (leaf_off he h0 hs (read_off he Call.group_mem hi))
     refine ⟨callEff_seg he hmid1.rt hbase hmid1.kept (fun _ h ↦ h.elim) hal.1
-        (fun r b n hr ↦ .inl (seg_clean16 he rfl hbg hg hhi r b n hr)) (fun _ _ _ _ h ↦ h)
+        (fun r b n hr ↦ .inl (seg_clean16R he rfl hbg hg hhi r b n hr)) (fun _ _ _ _ h ↦ h)
         (fun r b n hr i hi ↦ hm.kept_ro hA.wf _ (hA.wf.mapped r b n hr i hi)),
       ?_, fresh2_none (by decide), ?_, ?_, ?_, fun hhdr ↦ ?_⟩
     · intro q hq; cases hq

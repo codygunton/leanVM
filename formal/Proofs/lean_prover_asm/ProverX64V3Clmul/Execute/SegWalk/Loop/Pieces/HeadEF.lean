@@ -180,7 +180,8 @@ theorem head_e (hpl : Placed code k) (hE : ExecErrorNewSpec c.rt c.hS) {n : Nat}
       rw [hb4]; simp
     · rw [show reg st'.data .rax = _ from hm'.regs _ _ hraxS]; exact hrax'
   have hpass : s.r.steps < maxSteps → s.mem.seg.abandoned = false → Pass c a s := fun hl hab ↦
-    ⟨hM.rel, hM.own, hhead, hnr, hl, hab, hM.rows, hM.drained, hM.pcLt, hM.fpLt, hM.counts⟩
+    ⟨hM.rel, hM.own, hhead, hnr, hl, hab, hM.rows, hM.drained, hM.pcLt, hM.fpLt, hM.counts,
+      hM.room⟩
   have hlim : ∀ {b : Bool}, hcEL.eval env = b → (b = true → maxSteps ≤ s.r.steps) ∧
       (b = false → s.r.steps < maxSteps) := fun {b} hb ↦ by
     rw [cEL] at hb

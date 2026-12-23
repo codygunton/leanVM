@@ -183,6 +183,10 @@ structure MemWalkKit where
   entries_frame : ∀ d d' e st, Entries d e st → (∀ p, reads p → d'.get? p = d.get? p) →
     Entries d' e st
   entries_next : ∀ d e st k, Entries d e st → Entries d e { st with next := k }
+  /-- A stream's entry `j` is a `Vec<F192>` at `24 j` into the entries' slice, as `Stream::pop`
+  reads it. -/
+  entries_vec : ∀ d e st es, Entries d e st → st.entries = some es → ∀ j (hj : j < es.size),
+    SegWalk.EntryVecAt reads d (e.1 + BitVec.ofNat 64 (24 * j)) es[j]
   Held : DataMem → BitVec 64 → BitVec 64 → List ProverAsm.Model.Trace.Emit →
     Array KeccakState → List Region → Prop
   held_move : ∀ d d' rw rw' la es ks hb, Held d rw la es ks hb →

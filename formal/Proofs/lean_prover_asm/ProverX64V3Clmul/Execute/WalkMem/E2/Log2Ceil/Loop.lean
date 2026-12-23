@@ -16,7 +16,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.E2.GetWord
 | `1263`, `1275` | its page's entry and address (a hit), or `Cell::UNWRITTEN` (a miss) |
 | `1282` (`.LBB484_211`) | the word's test (`cell_step`): `1 << j` or'ed into RDX:RAX if not `0`; `j + 1`, back at `1259` or on at `1116` |
 
-Every leaf writes nothing, so the loop stays at `bits_base`'s state `s1` (`Inv`). `loop_run`.
+Every leaf writes nothing, so the loop stays at `bits_base`'s state `s1` (`HintInv`). `loop_run`.
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem.E2.Log2Ceil
@@ -35,12 +35,12 @@ open ProverX64V3Clmul.Execute.WalkMem.E2.ExpPow (keeps reg_of_keeps)
 
 @[expose] public section
 
-/-- **At the loop's head** (`.LBB484_206`, 1259), bit `j < nb` next: `Inv` at `s1`, RBP the
+/-- **At the loop's head** (`.LBB484_206`, 1259), bit `j < nb` next: `HintInv` at `s1`, RBP the
 `Mem`; RCX `j`, the word of the first `j` bits in RDX (low) and RAX (high); RDI `used`, R8 the
 pages' pointer, RSI their count, R9 `nb`, R10 `b`. -/
 def AtHead [Host] (c : Ctx) (k : Nat) (s : LS) (L : Nat) (m : MachineData) (h : BitVec 64)
     (b nb : Nat) (s1 : LS) (j : Nat) (st : MachineState) : Prop :=
-  st.pc = Host.addrOf (k + 1259) ∧ j < nb ∧ Inv c s L m h s1 st.data ∧ reg st.data .rbp = c.ma ∧
+  st.pc = Host.addrOf (k + 1259) ∧ j < nb ∧ HintInv c s L m h s1 st.data ∧ reg st.data .rbp = c.ma ∧
     reg st.data .rcx = BitVec.ofNat 64 j ∧
     reg st.data .rdx = BitVec.ofNat 64 (bitsWord s1.mem b j % 2 ^ 64) ∧
     reg st.data .rax = BitVec.ofNat 64 (bitsWord s1.mem b j / 2 ^ 64) ∧
@@ -154,15 +154,6 @@ theorem or_words {w j : Nat} (hw : w < 2 ^ 128) (hj : j < 128) :
 
 variable [Host] {k : Nat} {c : Ctx} {s : LS} {L : Nat} {m : MachineData}
 
-/-- **`Inv` at another machine** of the same memory, RSP and direction flag. -/
-theorem Inv.quiet {h : BitVec 64} {s1 : LS} {d d' : MachineData} (hon0 : On c s L m)
-    (hI : Inv c s L m h s1 d) (hd : d'.dmem = d.dmem) (hr : rspOf d' = rspOf d)
-    (hdf : d'.df = d.df) : Inv c s L m h s1 d' := by
-  obtain ⟨hon, hstep, kl, hr', hsame, w96⟩ := hI
-  exact ⟨hon.congr hd hr hdf, Step.trans hon0 hon hstep (Step.of_fixed hon
-    (fun p hp ↦ by rw [hd]; exact hp) (W := fun _ ↦ False) (fun p _ ↦ by rw [hd])
-    (fun _ hp ↦ hp.elim)), fun p hp ↦ by rw [hd]; exact kl p hp, hr', hsame, by rw [hd]; exact w96⟩
-
 /-- **The setup** (1241): the head at bit `0`. -/
 theorem setup_step (hpl : Placed ExecuteMem.code k) (hon0 : On c s L m) {x0 : Mem GPow}
     {h : BitVec 64} {b nb : Nat} (hnb : nb ≠ 0) (hbb : b + nb ≤ maxCells) {st : MachineState}
@@ -206,7 +197,7 @@ def Next (c : Ctx) (k : Nat) (s : LS) (L : Nat) (m : MachineData) (h : BitVec 64
 mapped, apart from the fixed regions), the head's registers but R11, the next bit's state. -/
 theorem cell_step (hpl : Placed ExecuteMem.code k) (hon0 : On c s L m) {h : BitVec 64}
     {b nb j : Nat} {s1 : LS} (hnb : nb ≤ 128) (hj : j < nb) {st : MachineState}
-    (hpc : st.pc = Host.addrOf (k + 1282)) (hI : Inv c s L m h s1 st.data)
+    (hpc : st.pc = Host.addrOf (k + 1282)) (hI : HintInv c s L m h s1 st.data)
     (hrbp : reg st.data .rbp = c.ma) (hcx : reg st.data .rcx = BitVec.ofNat 64 j)
     (hdx : reg st.data .rdx = BitVec.ofNat 64 (bitsWord s1.mem b j % 2 ^ 64))
     (hax : reg st.data .rax = BitVec.ofNat 64 (bitsWord s1.mem b j / 2 ^ 64))
@@ -249,7 +240,7 @@ theorem cell_step (hpl : Placed ExecuteMem.code k) (hon0 : On c s L m) {h : BitV
         BitVec.ofNat_toNat, BitVec.setWidth_eq]
   -- Every leaf: quiet, `j + 1`, the loop's registers kept.
   have common : ∀ S ∈ [w1282.S0, w1282.S1], ∀ st1 : MachineState, Match env S st1.data →
-      Inv c s L m h s1 st1.data ∧ reg st1.data .rbp = c.ma ∧
+      HintInv c s L m h s1 st1.data ∧ reg st1.data .rbp = c.ma ∧
       reg st1.data .rcx = BitVec.ofNat 64 (j + 1) ∧
       reg st1.data .rdi = BitVec.ofNat 64 s1.mem.used ∧ reg st1.data .r8 = s1.hm.pt.ptr ∧
       reg st1.data .rsi = BitVec.ofNat 64 s1.mem.pages ∧ reg st1.data .r9 = BitVec.ofNat 64 nb ∧
@@ -341,14 +332,14 @@ theorem head_step (hpl : Placed ExecuteMem.code k) (hon0 : On c s L m) {h : BitV
   have hmiss := missC_eval (env := env) hdi hul hcell (by omega)
   obtain ⟨hmem0, hrsp0, hr110, hk0⟩ := w1259_leaf
   -- The registers a quiet leaf keeping `loopRegs` keeps.
-  have keepAll : ∀ {d d' : MachineData}, Inv c s L m h s1 d → d'.dmem = d.dmem →
+  have keepAll : ∀ {d d' : MachineData}, HintInv c s L m h s1 d → d'.dmem = d.dmem →
       rspOf d' = rspOf d → d'.df = d.df → (∀ x ∈ loopRegs, reg d' x = reg d x) →
       (∀ x ∈ loopRegs, reg d x = reg st.data x) →
-      Inv c s L m h s1 d' ∧ ∀ x ∈ loopRegs, reg d' x = reg st.data x :=
+      HintInv c s L m h s1 d' ∧ ∀ x ∈ loopRegs, reg d' x = reg st.data x :=
     fun hI' hd hr hdf hk hk' ↦ ⟨hI'.quiet hon0 hd hr hdf, fun x hx ↦ (hk x hx).trans (hk' x hx)⟩
   -- The word's test, from a leaf at 1282 keeping the head's registers.
   have toCell : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + 1282) →
-      Inv c s L m h s1 st2.data → (∀ x ∈ loopRegs, reg st2.data x = reg st.data x) →
+      HintInv c s L m h s1 st2.data → (∀ x ∈ loopRegs, reg st2.data x = reg st.data x) →
       ∀ {a : BitVec 64}, reg st2.data .r11 = a →
       ((Mapped st2.data.dmem a 24 ∧ NoWrap a 24) ∧ ∀ r ∈ c.fixedRegs, Apart a 24 r.1 r.2) →
       WordE st2.data.dmem a (s1.mem.word (b + j)) →

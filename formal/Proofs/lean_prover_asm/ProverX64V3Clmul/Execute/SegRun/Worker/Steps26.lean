@@ -11,7 +11,7 @@ next stream or the copy's end (`cntS`, `StreamsDone`).
 
 `copyS` has three windows, new at each edge into it (`fresh_copy`): the run's stream `i` (region
 16, read-only), its copy (17, in the copy's block, born) and the cursor (18, in `start(a)`'s
-block, read-only and born). `CopyW` gives their bases.
+block, read-only and born). `CopyWin` gives their bases.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Worker
@@ -54,7 +54,7 @@ theorem mul_lit (y : BitVec 64) (n : Nat) :
 
 /-- **The copy's windows at stream `i` (ghost 131)**: the run's stream (ghost 144), its copy in the
 block at ghost 121 (145), the cursor in `start(a)`'s block (146). -/
-structure CopyW {T : Type} (c : Call T) (g : Nat → BitVec 64) : Prop where
+structure CopyWin {T : Type} (c : Call T) (g : Nat → BitVec 64) : Prop where
   s : g 144 = c.hs.ptr + BitVec.ofNat 64 (40 * (g 131).toNat)
   w : g 145 = g 121 + BitVec.ofNat 64 (40 * (g 131).toNat)
   k : g 146 = g 41 + BitVec.ofNat 64 (8 * (g 131).toNat)
@@ -66,7 +66,7 @@ variable {T : Type} [Kraken.Labels] {c : Call T}
 theorem copyW_of {E : Env} {i : Sym} {g' : Nat → BitVec 64}
     (h : ∀ j ∈ [131, 144, 145, 146], g' j = (sv ((131, i) :: cpWin i) j).eval E)
     (h130 : E.vars 130 = c.hs.ptr) (h121 : g' 121 = E.vars 121) (h41 : g' 41 = E.vars 41) :
-    CopyW c g' := by
+    CopyWin c g' := by
   have e131 : g' 131 = i.eval E := h 131 (by simp)
   have ev : ∀ x, (Sym.bin .add .W64 (.bin .add .W64 x (.bin .add .W64 (.lit 24)
       (.bin .mul .W64 i (.lit 40)))) (.lit 18446744073709551592)).eval E =
@@ -92,8 +92,8 @@ theorem copyS_get18 (g : Nat → BitVec 64) : (copyS.regions g)[18]? = some (g 1
 omit [Kraken.Labels] in
 theorem copyS_take16 : copyS.rs.take 16 = segRs := rfl
 
-/-- **`copyS`'s aliases hold** at ghosts `g` with `CopyW`. -/
-theorem aliases_copy {g : Nat → BitVec 64} {cc : Nat} (hg : Ghosts c g cc) (hw : CopyW c g)
+/-- **`copyS`'s aliases hold** at ghosts `g` with `CopyWin`. -/
+theorem aliases_copy {g : Nat → BitVec 64} {cc : Nat} (hg : Ghosts c g cc) (hw : CopyWin c g)
     (h130 : g 130 = c.hs.ptr) {env : Env} (hb : ∀ r, r < 19 → env.regions[r]? = (copyS.regions g)[r]?)
     (hv : ∀ j, env.vars j = g j) :
     ∀ q ∈ copyS.aliases, q.1.eval env = env.base q.2.1 + BitVec.ofInt 64 q.2.2 := by
@@ -125,10 +125,10 @@ end
 section
 variable {T : Type} {c : Call T} [Host]
 
-/-- **`CopyW` at a `copyS` cut**, from its aliases. -/
+/-- **`CopyWin` at a `copyS` cut**, from its aliases. -/
 theorem copyW_at {k : Nat} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 frameSize c.Out H copyS P g st) (h130 : g 130 = c.hs.ptr) : CopyW c g := by
+    (hA : At2 k c.m0 frameSize c.Out H copyS P g st) (h130 : g 130 = c.hs.ptr) : CopyWin c g := by
   have base : ∀ r x n, (copyS.regions g)[r]? = some (x, n) →
       (copyS.envAt k g st.data).base r = x := fun _ _ _ h ↦ Env.base_eq h
   have al := fun x r o (h : copyS.aliases.lookup x = some (r, o)) ↦ hA.m.aliases x r o h
@@ -214,7 +214,7 @@ theorem seg_clean_lt (he : c.Entry) {B : Cut2} (hrs : B.rs.take 16 = segRs) {g :
 /-- **The copy's windows at stream `i` are fresh**: the run's stream clean and read-only, the copy
 in its block and the cursor in `start(a)`'s, both heapish and born. -/
 theorem fresh_copy (he : c.Entry) {g : Nat → BitVec 64} (hb : BaseG c g) {cc : Nat}
-    (hg : Ghosts c g cc) (hcc : cc < c.hi) (hw : CopyW c g) (hi : (g 131).toNat < c.ns)
+    (hg : Ghosts c g cc) (hcc : cc < c.hi) (hw : CopyWin c g) (hi : (g 131).toNat < c.ns)
     {σ' : RtState} {bl : Nat → List Region} {xb : List Region} {d : MachineData}
     (hrt : c.fr.RtNow σ' (xb ++ doneBlocks bl c.lo cc) d)
     (hq1 : (g 121, 40 * c.ns) ∈ xb) (hq2 : (g 41, c.blk) ∈ xb)
@@ -291,8 +291,6 @@ theorem fresh_copy (he : c.Entry) {g : Nat → BitVec 64} (hb : BaseG c g) {cc :
 
 end
 
-end
-
 /-! ## The steps -/
 
 section
@@ -352,7 +350,7 @@ theorem mallocS_step (hp : Placed code k) (he : c.Entry) {g : Nat → BitVec 64}
   have k' : ∀ j, j ≠ 131 → j ≠ 144 → j ≠ 145 → j ≠ 146 → g' j = g j := fun j a b c d ↦
     gOf_none (by simp only [σ, cpWin, List.lookup, beq_eq_false_iff_ne.mpr a,
       beq_eq_false_iff_ne.mpr b, beq_eq_false_iff_ne.mpr c, beq_eq_false_iff_ne.mpr d]) E
-  have hw : CopyW c g' := copyW_of (fun _ _ ↦ rfl) h130 (k' 121 (by decide) (by decide)
+  have hw : CopyWin c g' := copyW_of (fun _ _ ↦ rfl) h130 (k' 121 (by decide) (by decide)
     (by decide) (by decide)) (k' 41 (by decide) (by decide) (by decide) (by decide))
   have g131 : g' 131 = 0#64 := rfl
   have hg2 : Ghosts c g' cc := hg.keep hkeep
@@ -409,7 +407,7 @@ variable {T : Type} [GPowTable T] [SharedGPowTable T] {c : Call T} [Host] {k : N
 `next` the cursor. -/
 theorem copy_stream (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Region}
     {xb : List Region} {F : Nat → Cell} {d : MachineData} (hmid : Mid c cc σ' bl xb F d)
-    (hhi : cc < c.hi) {g : Nat → BitVec 64} (hw : CopyW c g) {i : Nat} (hi : i < c.ns)
+    (hhi : cc < c.hi) {g : Nat → BitVec 64} (hw : CopyWin c g) {i : Nat} (hi : i < c.ns)
     (h131 : (g 131).toNat = i) (hfil : Filled c d.dmem (g 41) (c.ka cc) c.nn) {st' : MachineState}
     {S : SState} (hm : Match (copyS.envAt k g d) S st'.data)
     (hwr : (∀ o ∈ [16, 24], ∀ j < 8, findWrite 17 (o + j) S.mem = some (.load 16 o 8, j)) ∧
@@ -565,7 +563,7 @@ theorem copyS_step (he : c.Entry) (hp : Placed code k) {g : Nat → BitVec 64} {
     have g131 : (g' 131).toNat = i + 1 := by
       show (g 131 + BitVec.ofNat 64 1).toNat = _
       rw [inc_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-    have hw' : CopyW c g' := copyW_of (fun _ _ ↦ rfl) h130 h121' h41'
+    have hw' : CopyWin c g' := copyW_of (fun _ _ ↦ rfl) h130 h121' h41'
     have hg2 : Ghosts c g' cc := hg.keep hkeep
     have hbg2 : BaseG c g' := hbg.keep hkeep
     have hk1 : ∀ j ∈ own1Idx, g' j = g j := fun j hj ↦ by
@@ -649,5 +647,7 @@ end
 
 #guard_axioms mallocS_step
 #guard_axioms copyS_step
+
+end
 
 end ProverX64V3Clmul.Execute.SegRun.Worker

@@ -7,8 +7,6 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.Call2
 public meta import Elf.X64.Sym.Cfg.Call2
-public import ProverAsm.Heavy
-public meta import ProverAsm.Heavy
 
 /-!
 # `Prediction::own` (x86-64): the walks from the cuts (`Own.Cuts`)
@@ -91,7 +89,7 @@ theorem ok_ent :
     writesWithin wEnt.S1 lim0 = true ∧ wEnt.S1.reg .rsp = some (.ptr 0 0) ∧
     wEnt.S1.reg .rdi = some (.bin .mul .W64 nMinS (.lit 8)) ∧
     wEnt.S2.reg .rsp = some (.ptr 0 8) ∧ writesWithin wEnt.S0 lim0 = true := by
-  heavy_decide
+  decide +kernel
 
 theorem ok_allocA :
     wAllocA.S0.reg .rsp = some (.ptr 0 0) ∧
@@ -100,7 +98,7 @@ theorem ok_allocA :
     edgeOk2 ((31, .lit 0) :: winσ (.lit 0) 32 21) allocA oneA 6 wAllocA.S2 lim0 = true ∧
     (allocA.dirty ++ lim0).all (covered ((31, .lit 0) :: winσ (.lit 0) 32 21) [] allocA oneA) =
       true := by
-  heavy_decide
+  decide +kernel
 
 theorem ok_vecA :
     edgeOk2 (σVecA (.bin .add .W64 (.lit 64) (.var 27))) vecA vecA 6 wVecA.S0 limV = true ∧
@@ -111,7 +109,7 @@ theorem ok_vecA :
     callOk2 [] [(.rax, 35)] [] vecA allocB 6 wVecA.S2 limV [] [] = true ∧
     ([(0, 0, frameSize)]).all (covered [] (exOf [(.rax, 35)] []) vecA allocB) = true ∧
     wVecA.S2.reg .rsp = some (.ptr 0 0) ∧ wVecA.S2.reg .rdi = some n8S := by
-  heavy_decide
+  decide +kernel
 
 theorem ok_oneA :
     edgeOk2 ((31, inc 31) :: winσ (inc 31) 32 21) oneA oneA 6 wOneA.S0 limO = true ∧
@@ -119,7 +117,7 @@ theorem ok_oneA :
     callOk2 [] [(.rax, 35)] [] oneA allocB 6 wOneA.S1 limO [] [] = true ∧
     ([(0, 0, frameSize)]).all (covered [] (exOf [(.rax, 35)] []) oneA allocB) = true ∧
     wOneA.S1.reg .rsp = some (.ptr 0 0) ∧ wOneA.S1.reg .rdi = some n8S := by
-  heavy_decide
+  decide +kernel
 
 theorem ok_allocB :
     wAllocB.S0.reg .rsp = some (.ptr 0 0) ∧
@@ -129,7 +127,7 @@ theorem ok_allocB :
     edgeOk2 ((37, .lit 0) :: winσ (.lit 0) 41 35) allocB oneB 6 wAllocB.S2 lim0 = true ∧
     (allocB.dirty ++ lim0).all (covered ((37, .lit 0) :: winσ (.lit 0) 41 35) [] allocB oneB) =
       true := by
-  heavy_decide
+  decide +kernel
 
 /-- `8 ⌊n / 8⌋`, `B`'s vector loop's end. -/
 @[expose] def endBS : Sym := .bin .and .W64 maskS nS
@@ -143,14 +141,14 @@ theorem ok_vecB :
     ([(0, 0, frameSize)]).all (covered [] [] vecB fin) = true ∧
     edgeOk2 ((37, endBS) :: winσ endBS 41 35) vecB oneB 6 wVecB.S1 limV = true ∧
     ([(0, 0, frameSize)]).all (covered ((37, endBS) :: winσ endBS 41 35) [] vecB oneB) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem ok_oneB :
     edgeOk2 ((37, inc 37) :: winσ (inc 37) 41 35) oneB oneB 6 wOneB.S0 limO = true ∧
     ([(0, 0, frameSize)]).all (covered ((37, inc 37) :: winσ (inc 37) 41 35) [] oneB oneB) = true ∧
     edgeOk2 [] oneB fin 6 wOneB.S0 limO = true ∧
     ([(0, 0, frameSize)]).all (covered [] [] oneB fin) = true := by
-  heavy_decide
+  decide +kernel
 
 
 theorem ok_fin :
@@ -160,13 +158,13 @@ theorem ok_fin :
     wFin.S1.reg .rsp = some (.ptr 0 0) ∧ wFin.S1.reg .rdi = some (.var 35) ∧
     (∀ i < 8, findWrite 1 (0 + i) wFin.S0.mem = some (resLo, i)) ∧
     (∀ i < 8, findWrite 1 (8 + i) wFin.S0.mem = some (resHi, i)) := by
-  heavy_decide
+  decide +kernel
 
 theorem ok_tail :
     wTail.S0.reg .rsp = some (.ptr 0 (frameSize : Nat)) ∧ wTail.S0.reg .rdi = some (.var 21) ∧
     [Reg64.rbx, .rbp, .r12, .r13, .r14, .r15].all (fun q => wTail.S0.reg q == some (.var q.idx)) ∧
     wTail.S0.mem = [] := by
-  heavy_decide
+  decide +kernel
 
 end
 

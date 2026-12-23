@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegRun.Worker.RetainOwn
 public import ProverX64V3Clmul.Execute.SegRun.Worker.RetainStep
+public import ProverX64V3Clmul.Execute.SegRun.WordMove
 
 /-!
 # The segment worker (x86-64): loop A's copy and erase (nodes 15 to 18)
@@ -42,23 +43,13 @@ public section
 
 /-! ## Bytes -/
 
-/-- A word read at another address whose bytes are the same. -/
-theorem wordAt_move {d d' : DataMem} {a b : BitVec 64} {n v : Nat} (h : WordAt d b n v)
-    (he : ∀ i < n, d'.get? (a + BitVec.ofNat 64 i) = d.get? (b + BitVec.ofNat 64 i)) :
-    WordAt d' a n v := by
-  refine ⟨fun i hi ↦ by rw [he i hi]; exact h.1 i hi, ?_⟩
-  rw [← h.2]
-  unfold wordOf
-  congr 1
-  exact List.map_congr_left fun i hi ↦ by rw [he i (List.mem_range.mp hi)]
-
 /-- **A cell copied**: the 32 bytes at `a` those of a cell at `b`. -/
 theorem cellAt_move {d d' : DataMem} {a b : BitVec 64} {x : Cell} (h : CellAt d b x)
     (he : ∀ i < cellBytes, d'.get? (a + BitVec.ofNat 64 i) = d.get? (b + BitVec.ofNat 64 i)) :
     CellAt d' a x := by
   have w : ∀ (o n v : Nat), o + n ≤ cellBytes → WordAt d (b + BitVec.ofNat 64 o) n v →
       WordAt d' (a + BitVec.ofNat 64 o) n v := fun o n v ho hw ↦
-    wordAt_move hw fun i hi ↦ by rw [addr_add, addr_add]; exact he _ (by omega)
+    hw.move fun i hi ↦ by rw [addr_add, addr_add]; exact he _ (by omega)
   have z : ∀ (y : BitVec 64), y = y + BitVec.ofNat 64 0 := fun y ↦ (BitVec.add_zero y).symm
   exact ⟨by rw [z a]; exact w 0 8 _ (by decide) (by rw [← z]; exact h.c0),
     w 8 8 _ (by decide) h.c1, w 16 8 _ (by decide) h.c2, w 24 4 _ (by decide) h.count,
@@ -184,7 +175,7 @@ theorem Mid.copy (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Re
   have hfoot : ∀ i < cellBytes, ¬DoneFoot c cc bl (cellAddr c.pg k + BitVec.ofNat 64 i) := by
     intro i hi
     obtain ⟨hsl, hoc⟩ := he.ownApart cc h1 h2 k hkn ho _ (inRange_of_lt _ hi)
-    rintro (⟨c', h1', h2', hs' | ho'⟩ | ⟨b, hbm, hin⟩ | hK)
+    rintro (⟨c', h1', h2', hs' | ho'⟩ | ⟨b, hbm, hin⟩ | hK | hT | hR)
     · exact hsl ⟨c', h1', Nat.lt_trans h2' h2, hs'⟩
     · exact hoc c' h1' (Nat.lt_trans h2' h2) (Nat.ne_of_lt h2')
         (owned_own he h1' (Nat.lt_trans h2' h2) ho')
@@ -193,31 +184,41 @@ theorem Mid.copy (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Re
       rw [hje]
       exact h.rt.heapish (List.mem_append_right _ hbm) j hj
     · exact (he.wOk _ (hW i hi)).1 (.inr (.inl hK))
-  refine ⟨h.rt.keep hs hk fun a ha ↦ ?_, h.kept.trans hk, (h.frame.trans hs).mono fun a ha ↦ ?_,
-    done_keep h.done hs fun a ha ↦ ?_, fun k' hk' ho' ↦ ?_, h.xbFoot, h.xbDisj⟩
-  · rcases ha with ha | ha
+    · exact (he.tabW hT).2.2.2 (hW i hi)
+    · exact (kitRo_safe he hR).2.2.2.1 (hW i hi)
+  have hsafe : ∀ a, (InLim env lim0 a ∨ InRange (cellAddr c.pg k) cellBytes a) → Safe σ' a := by
+    intro a ha
+    rcases ha with ha | ha
     · obtain ⟨i, hi, rfl⟩ := inRange_addr (frame_write he h0 ha).2
       exact he.ok.safe_frame h.rt.own hi
     · obtain ⟨i, hi, rfl⟩ := inRange_addr ha
       refine ⟨fun hown ↦ (own_facts he h1 h2 hkn ho hi).2.1 (h.rt.own _ hown), ?_⟩
       rintro ⟨l, hl, j, hj, hje⟩
       exact he.wGot l hl j hj (hje ▸ hW i hi)
+  have hfoot' : ∀ a, (InLim env lim0 a ∨ InRange (cellAddr c.pg k) cellBytes a) →
+      ¬DoneFoot c cc bl a := by
+    intro a ha
+    rcases ha with ha | ha
+    · exact fun hf ↦ (foot_facts he h2.le h.rt h.kept hf).2.2 (scratch_ret (frame_write he h0 ha).1)
+    · obtain ⟨i, hi, rfl⟩ := inRange_addr ha
+      exact hfoot i hi
+  have hrt := h.rt.keep hs hk hsafe
+  refine ⟨hrt, h.kept.trans hk, (h.frame.trans hs).mono fun a ha ↦ ?_,
+    done_keep h.done hs hfoot', h.table.keep hrt hk hs hfoot', h.tabApart, fun F' hF k' hk' ho' ↦ ?_, h.xbFoot,
+    h.xbDisj⟩
   · rcases ha with ha | ha
     · exact ha
     · rcases ha with ha | ha
       · exact .inr (.inl (frame_write he h0 ha).1)
-      · exact .inr (.inr ⟨cc, h1, le_refl _, .inr ⟨k, hkn, ho, ha⟩⟩)
-  · rcases ha with ha | ha
-    · exact fun hf ↦ (foot_facts he h2.le h.rt h.kept hf).2.2 (scratch_ret (frame_write he h0 ha).1)
-    · obtain ⟨i, hi, rfl⟩ := inRange_addr ha
-      exact hfoot i hi
-  · by_cases hkk : k' = k
+      · exact .inr (.inr (.inl ⟨cc, h1, le_refl _, .inr ⟨k, hkn, ho, ha⟩⟩))
+  · cases hF
+    by_cases hkk : k' = k
     · subst hkk
       rw [Function.update_self]
       exact hx
     · rw [Function.update_of_ne hkk]
       have hap := cellsApart_of_pages he.pageNoWrap he.pagesApart hk' hkn hkk
-      refine cellAt_of_same (h.cells k' hk' ho') fun i hi ↦ hs _ fun hr ↦ ?_
+      refine cellAt_of_same (h.cells F rfl k' hk' ho') fun i hi ↦ hs _ fun hr ↦ ?_
       rcases hr with hr | hr
       · exact (own_facts he h1 h2 hk' ho' hi).2.2 (scratch_ret (frame_write he h0 hr).1)
       · exact apart_bytes hap (cell_noWrap he hk') (cell_noWrap he hkn) hi hr
@@ -288,7 +289,7 @@ theorem Rt.write1 (he : c.Entry) {g g' : Nat → BitVec 64} {cc : Nat} {cb sb : 
     obtain ⟨t, ht, hte⟩ := inRange_addr hr
     exact Fr.heapish_not_clean (hm.rt.heapish (List.mem_append_left _ hq) i hi)
       he.ok.frame_clean ht hte
-  refine h.keepW hid (fun σ' bl hm ↦ hm.leaf_blk he hlo hhi hk h0 hbm (hs.mono fun a ha ↦ by
+  refine h.keepW hid (fun σ' bl hm ↦ hm.leaf_inBlk he hlo hhi hk h0 hbm (hs.mono fun a ha ↦ by
       rcases ha with ha | ha
       · exact .inl ha
       · exact .inr (by rw [ha]; exact hin))) (fun q hq i hi ↦ hs _ fun ha ↦ ?_) (fun hb ↦ ?_) hdf
@@ -572,7 +573,7 @@ theorem copyA_step (hp : Placed code k) (he : c.Entry) {g : Nat → BitVec 64} {
       rw [hte]
       exact hmid.rt.heapish (List.mem_append_left _ hbm) t ht
     · right
-      exact .inr ⟨cc, hlo, hhi, t0.key i, hkn, hown, by rw [h90, hb17]; exact inRange_of_lt _ ho⟩
+      exact .inr (.inl ⟨cc, hlo, hhi, t0.key i, hkn, hown, by rw [h90, hb17]; exact inRange_of_lt _ ho⟩)
   have hBn : At2 k c.m0 frameSize c.Out (heap c 16) eraseA (LoopA (PrE c)) g' st1 := by
     have hok := edge_cAeA
     unfold loopEdge at hok

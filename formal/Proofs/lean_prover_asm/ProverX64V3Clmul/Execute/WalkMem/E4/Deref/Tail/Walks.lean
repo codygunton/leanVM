@@ -121,17 +121,18 @@ public theorem l5285 :
 
 /-! ## The row -/
 
-/-- The last chunk's header (`5330`): `24 (n - 1)` past the chunks' pointer R13, RBX `n` chunks. -/
-@[expose] public def lastHdr : Sym :=
-  .bin .add .W64 (.bin .add .W64 (.reg .r13)
+/-- The last chunk's header (`5330`): `24 (n - 1)` past the chunks' pointer `rP` (R13 for `Deref`),
+RBX `n` chunks. -/
+@[expose] public def lastHdr (rP : Reg64) : Sym :=
+  .bin .add .W64 (.bin .add .W64 (.reg rP)
     (.bin .mul .W64 (.bin .add .W64 (.reg .rbx) (.bin .mul .W64 (.reg .rbx) (.lit 2))) (.lit 8)))
     (.lit 18446744073709551592)
 
 sym_walk w5330 := run code jt [5335] 5330 sNone
 
-sym_walk w5335 := run code jt [5340] 5335 s5335
+sym_walk w5335 := run code jt [5340] 5335 (s5335 .r13 .rbp)
 
-sym_walk w5340 := run code jt [5720] 5340 s5340
+sym_walk w5340 := run code jt [5720] 5340 (s5340 .r13 .rbp)
 
 /-! ## A new chunk -/
 
@@ -145,7 +146,9 @@ sym_walk w5322 := run code jt [5330] 5322 (s5322 1584)
 
 /-- **One copy of the inlined `Rows::push`** (`Drow` rows, 24 bytes): its table `j` of the
 `RowSet` (at slot `1488 + 32 j`); `malloc`'s block `iM`, its return `iR`, the new chunk's header
-`iH`; the last chunk's header `i0`, its length test `i1`, the row `i2`, then the back edge `5720`. -/
+`iH`; the last chunk's header `i0`, its length test `i1`, the row `i2`, then `iE` (the back edge
+`5720`, or `Jump`'s branch). At `i0` the chunks' pointer is in `rP` and the walk puts `3 n` in
+`rN`; every walk keeps the callee-saved register `rK`. -/
 public structure PushCode where
   j : Nat
   iM : Nat
@@ -154,6 +157,10 @@ public structure PushCode where
   i0 : Nat
   i1 : Nat
   i2 : Nat
+  iE : Nat
+  rP : Reg64
+  rN : Reg64
+  rK : Reg64
 
 /-- The table's slot: `1488 + 32 j`. -/
 @[expose] public def PushCode.t (P : PushCode) : Nat := 1488 + 32 * P.j
@@ -169,25 +176,26 @@ public structure PushCode where
 /-- The last chunk not full: its length against its capacity. -/
 @[expose] public def chunkRoomC : SBool := .not (.cmp .eq .W64 (.load 5 16 8) (.load 5 0 8))
 
-/-- **The push into the last chunk's walks** (`i0`, `i1`, `i2`, to the back edge `5720`), as
-`Deref`'s `w5330`, `w5335`, `w5340`: the last chunk's header in RBX (`lastHdr`, RBP `3 n`); not
-full, R15 its length; the row's six `u32`s (the pc, `fp`, three values and a fourth), the chunk's
-length and the row count (`t + 24`) one more, EDI the pc. -/
+/-- **The push into the last chunk's walks** (`i0`, `i1`, `i2`, to `iE`), as `Deref`'s `w5330`,
+`w5335`, `w5340`: the last chunk's header in RBX (`lastHdr rP`, `rN` `3 n`); not full, R15 its
+length; the row's six `u32`s (the pc, `fp`, three values and a fourth), the chunk's length and the
+row count (`t + 24`) one more, EDI the pc; `rK` kept throughout. -/
 @[expose] public def RowWalksAt (P : PushCode) : Prop :=
   (∃ S, run code jt [P.i1] P.i0 sNone = some [⟨[], S, .at P.i1⟩] ∧
     S.mem = [] ∧ S.reg .rsp = some (.ptr 0 8) ∧
     S.reg .rbx = some (.ite (SBool.not (.cmp .eq .W64 (.bin .and .W64 (.reg .rbx) (.reg .rbx))
-      (.lit 0))) lastHdr (.reg .rbx)) ∧
-    S.reg .rbp = some (.bin .add .W64 (.reg .rbx) (.bin .mul .W64 (.reg .rbx) (.lit 2))) ∧
-    S.reg .r13 = some (.reg .r13)) ∧
-  (∃ S S' l, run code jt [P.i2] P.i1 s5335 = some [⟨[(chunkRoomC, true)], S, .at P.i2⟩,
+      (.lit 0))) (lastHdr P.rP) (.reg .rbx)) ∧
+    S.reg P.rN = some (.bin .add .W64 (.reg .rbx) (.bin .mul .W64 (.reg .rbx) (.lit 2))) ∧
+    S.reg P.rP = some (.reg P.rP) ∧ S.reg P.rK = some (.reg P.rK)) ∧
+  (∃ S S' l, run code jt [P.i2] P.i1 (s5335 P.rP P.rN) = some [⟨[(chunkRoomC, true)], S, .at P.i2⟩,
       ⟨[(chunkRoomC, false)], S', .call l P.i2⟩] ∧
     S.mem = [] ∧ S.reg .rsp = some (.ptr 0 8) ∧ S.reg .r15 = some (.load 5 16 8) ∧
-    S.reg .rbx = some (.ptr 5 0) ∧ S.reg .r13 = some (.reg .r13) ∧
-    S.reg .rbp = some (.reg .rbp)) ∧
-  (∃ S, run code jt [5720] P.i2 s5340 = some [⟨[], S, .at 5720⟩] ∧
+    S.reg .rbx = some (.ptr 5 0) ∧ S.reg P.rP = some (.reg P.rP) ∧
+    S.reg P.rN = some (.reg P.rN) ∧ S.reg P.rK = some (.reg P.rK)) ∧
+  (∃ S, run code jt [P.iE] P.i2 (s5340 P.rP P.rN) = some [⟨[], S, .at P.iE⟩] ∧
     writesWithin S [(0, P.t + 24 + 8, P.t + 24 + 16), (5, 16, 24), (6, 0, 24)] = true ∧
     S.reg .rsp = some (.ptr 0 8) ∧ S.reg .rdi = some (.load 0 28 4) ∧
+    S.reg P.rK = some (.reg P.rK) ∧
     (∀ i < 8, findWrite 0 (P.t + 24 + 8 + i) S.mem =
       some (.bin .add .W64 (.load 0 (P.t + 24 + 8) 8) (.lit 1), i)) ∧
     (∀ i < 8, findWrite 5 (16 + i) S.mem = some (.bin .add .W64 (.reg .r15) (.lit 1), i)) ∧
@@ -198,11 +206,12 @@ length and the row count (`t + 24`) one more, EDI the pc. -/
 /-- **The push into a new chunk's walks** (`iM`, `iR`, `iH`, to `i0`), as `Deref`'s `w5309`,
 `w5314`, `w5322`: `malloc(CHUNK · 24)`; null, `handle_error`'s call (8304); the chunks' `Vec` with
 room, on; full, `grow_one` of the table's `RawVecInner` (RDI `t`); then the new chunk's header
-`(CHUNK, R15, 0)`, the chunks' count one more (RBX too), R13 the chunks' pointer. -/
+`(CHUNK, R15, 0)`, the chunks' count one more (RBX too), `rP` the chunks' pointer; `rK` kept
+throughout. -/
 @[expose] public def NewChunkWalksAt (P : PushCode) : Prop :=
   (∃ S, run code jt [P.iR] P.iM s5309 = some [⟨[], S, .call "malloc" P.iR⟩] ∧
     writesWithin S [(0, 0, 8)] = true ∧ S.reg .rsp = some (.ptr 0 0) ∧
-    S.reg .rdi = some (.lit 393216)) ∧
+    S.reg .rdi = some (.lit 393216) ∧ S.reg P.rK = some (.reg P.rK)) ∧
   (∃ S0 S1 S2, run code jt [8304, P.iH] P.iR sNone = some [⟨[(nullC, true)], S0, .at 8304⟩,
       ⟨[(roomC P.t, true), (nullC, false)], S1, .at P.iH⟩,
       ⟨[(roomC P.t, false), (nullC, false)], S2,
@@ -210,9 +219,11 @@ room, on; full, `grow_one` of the table's `RawVecInner` (RDI `t`); then the new 
     S0.mem = [] ∧ S0.reg .rsp = some (.ptr 0 8) ∧
     S1.mem = [] ∧ S1.reg .rsp = some (.ptr 0 8) ∧
     S1.reg .rbx = some (.load 0 (P.t + 16 + 8) 8) ∧ S1.reg .r15 = some (.reg .rax) ∧
+    S1.reg P.rK = some (.reg P.rK) ∧
     writesWithin S2 [(0, 0, 8)] = true ∧ S2.reg .rsp = some (.ptr 0 0) ∧
     S2.reg .rdi = some (.ptr 0 ((P.t + 8 : Nat) : Int)) ∧
-    S2.reg .rbx = some (.load 0 (P.t + 16 + 8) 8) ∧ S2.reg .r15 = some (.reg .rax)) ∧
+    S2.reg .rbx = some (.load 0 (P.t + 16 + 8) 8) ∧ S2.reg .r15 = some (.reg .rax) ∧
+    S2.reg P.rK = some (.reg P.rK)) ∧
   (∃ S, run code jt [P.i0] P.iH (s5322 P.t) = some [⟨[], S, .at P.i0⟩] ∧
     writesWithin S [(0, P.t + 16 + 8, P.t + 16 + 16), (5, 0, 24)] = true ∧
     S.reg .rsp = some (.ptr 0 8) ∧
@@ -222,17 +233,19 @@ room, on; full, `grow_one` of the table's `RawVecInner` (RDI `t`); then the new 
     (∀ i < 8, findWrite 5 (8 + i) S.mem = some (.reg .r15, i)) ∧
     (∀ i < 8, findWrite 5 (16 + i) S.mem = some (.lit 0, i)) ∧
     S.reg .rbx = some (.bin .add .W64 (.reg .rbx) (.lit 1)) ∧
-    S.reg .r13 = some (.load 0 (P.t + 8 + 8) 8))
+    S.reg P.rP = some (.load 0 (P.t + 8 + 8) 8) ∧ S.reg P.rK = some (.reg P.rK))
 
-/-- `Deref`'s copy: the `Drow` table (`3`, `1584(%rsp)`), from `5309` and `5330`. -/
+/-- `Deref`'s copy: the `Drow` table (`3`, `1584(%rsp)`), from `5309` and `5330` to the back edge;
+R13 the chunks' pointer, RBP `3 n`, R14 (`a2`'s count) kept. -/
 @[expose] public def derefPush : PushCode :=
-  { j := 3, iM := 5309, iR := 5314, iH := 5322, i0 := 5330, i1 := 5335, i2 := 5340 }
+  { j := 3, iM := 5309, iR := 5314, iH := 5322, i0 := 5330, i1 := 5335, i2 := 5340, iE := 5720,
+    rP := .r13, rN := .rbp, rK := .r14 }
 
 /-- `Deref`'s push into the last chunk meets `RowWalksAt`. -/
 public theorem rowWalks_deref : RowWalksAt derefPush :=
   ⟨⟨_, w5330, by decide +kernel⟩, ⟨_, _, _, w5335, by decide +kernel⟩,
     ⟨_, w5340, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
-      by decide +kernel, by decide +kernel, by decide +kernel, by
+      by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by
         intro o ho
         simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
         rcases ho with rfl | rfl | rfl | rfl

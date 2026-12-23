@@ -89,7 +89,7 @@ open ProverAsm.Model.Hints (GPow)
 
 /-- **The counts fit**: every cell's count (`(s.slot k).1`, its own or its overlay cell) is at
 least `j` below `2^32`, so `j` more bumps do not wrap the code's `u32`. -/
-def CountsFit (j : Nat) (s : SegMem GPow) : Prop := ∀ k, (s.slot k).1.count + j < 2 ^ 32
+def CountsFit {T : Type} (j : Nat) (s : SegMem T) : Prop := ∀ k, (s.slot k).1.count + j < 2 ^ 32
 
 end
 

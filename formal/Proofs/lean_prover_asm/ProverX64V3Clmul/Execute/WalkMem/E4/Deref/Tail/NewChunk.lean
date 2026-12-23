@@ -117,16 +117,11 @@ theorem slot_not_tab (D : PushCode) (hj : D.j < 6) (hnw : NoWrap (c.R - 8#64) fr
   have h2 := slot_range hnw (o := D.t) (n := 32) (by unfold PushCode.t; omega) (by decide) ht'
   omega
 
-/-- **A region apart from the frame** has no byte at `R` or above. -/
-theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.not_above {L : Nat} (h : On c s L m)
-    {a : BitVec 64} {n : Nat} (hnw : NoWrap a n) (hap : Apart a n (c.R - 8#64) frameBytes)
-    {p : BitVec 64} (hp : InRange a n p) : ¬ InRange c.R walkFrame p := fun hR ↦
-  not_inRange_of_apart hap hnw h.frame_noWrap hp (h.above_R hR).1
-
-/-- **From the new chunk's header** (`D.iH`, `5322` for `Deref`) **to the back edge**, at a machine
-`x` past the calls: the frame (from the loop's state at `m`, kept above `R` off table `D.j`), the
-chunks' `Vec` `o'` with room for one more header, the chunk `cp`, RBX the chunks' count, R15 the
-chunk. The loop's state after the push is `fin`'s (`newChunkPushOk`). -/
+/-- **From the new chunk's header** (`D.iH`, `5322` for `Deref`) **to the push's end** (`D.iE`), at
+a machine `x` past the calls: the frame (from the loop's state at `m`, kept above `R` off table
+`D.j`), the chunks' `Vec` `o'` with room for one more header, the chunk `cp`, RBX the chunks'
+count, R15 the chunk, `D.rK` as at `m`. The loop's state after the push is `fin`'s
+(`newChunkPushOk`). -/
 theorem atHdr {D : PushCode} (hNW : NewChunkWalksAt D) (hRW : RowWalksAt D) (hj : D.j < 6)
     (hsz : rowBytes.getD D.j 0 = 24) (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {sb : LS}
     (hb : PushRun c s0 L m0 sb m)
@@ -141,6 +136,7 @@ theorem atHdr {D : PushCode} (hNW : NewChunkWalksAt D) (hRW : RowWalksAt D) (hj 
     (hfixC : ∀ r ∈ c.fixedRegs, Apart cp (24 * chunkRows) r.1 r.2)
     (hOC : Apart o'.ptr (24 * o'.cap.toNat) cp (24 * chunkRows))
     (hbx : reg x .rbx = BitVec.ofNat 64 (tableHdr sb.rh D.j).chunks.length) (h15 : reg x .r15 = cp)
+    (hrK : reg x D.rK = reg m D.rK)
     (hpcW : WordAt x.dmem (c.slot 20) 4 s0.r.pc) (hfpW : WordAt x.dmem (c.slot 92) 4 s0.r.fp)
     {e : ProverAsm.Model.Trace.Emit} (he3 : RowOf3 e) (hepc : e.pc.toNat = s0.r.pc)
     (hefp : e.fp.toNat = s0.r.fp)
@@ -159,7 +155,7 @@ theorem atHdr {D : PushCode} (hNW : NewChunkWalksAt D) (hRW : RowWalksAt D) (hj 
       ∃ σ' : RtState,
         On c (sb.withChunk σ' e D.j o' cp) L m' ∧
         Step c sb (sb.withChunk σ' e D.j o' cp) [] m m' ∧ KeepsLocals c false m m') :
-    Eventually (step1 Host.exe) (fun st ↦ PushPost c k s0 L m0 e sb.mem st ∨ AtStop st)
+    Eventually (step1 Host.exe) (fun st ↦ PushOut c k D s0 L m0 m e sb.mem st ∨ AtStop st)
       ⟨x, Host.addrOf (k + D.iH)⟩ := by
   have hon := hb.on
   have H := hon.held
@@ -204,7 +200,7 @@ theorem atHdr {D : PushCode} (hNW : NewChunkWalksAt D) (hRW : RowWalksAt D) (hj 
       rw [tab_off] at hp
       exact Hints.inRange_sub (by omega) hp
   -- `D.iH`: the new chunk's header.
-  obtain ⟨-, -, ⟨S6, w5322, hw6, hrsp6, hwc6, hwh0, hwh8, hwh16, hbx6, h13_6⟩⟩ := hNW
+  obtain ⟨-, -, ⟨S6, w5322, hw6, hrsp6, hwc6, hwh0, hwh8, hwh16, hbx6, h13_6, hK6⟩⟩ := hNW
   have hFx : FrameAt c sb L x := FrameAt.of_kept hon hj hrsp hk hfk
   set env6 := c.env x [(hdr, 24)] [] 0 with henv6
   have hwf6 : env6.WFRo := hon.env_wf_mapped hFx.mapped
@@ -268,7 +264,7 @@ theorem atHdr {D : PushCode} (hNW : NewChunkWalksAt D) (hRW : RowWalksAt D) (hj 
     (fun h ↦ hon.not_above hnwH (hfixH _ hF) h hp)
   have hkm6 : Kept m.dmem st6.data.dmem := fun p hp ↦ hk6 p (hk p hp)
   have hrbx6 : reg st6.data .rbx = BitVec.ofNat 64 (len + 1) := (hm6'.regs .rbx _ hbx6).trans hrbx6v
-  have hr13_6 : reg st6.data .r13 = o'.ptr := (hm6'.regs .r13 _ h13_6).trans hptr
+  have hr13_6 : reg st6.data D.rP = o'.ptr := (hm6'.regs D.rP _ h13_6).trans hptr
   -- The row's walks, into the new chunk.
   have hF6 : FrameAt c sb L st6.data := FrameAt.of_kept hon hj hrsp6' hkm6 hfk6
   have hoff6 : ∀ {o n' : Nat}, D.t + o + 8 + n' ≤ frameBytes → 0 < n' → (o + n' ≤ 16 ∨ 24 ≤ o) →
@@ -303,7 +299,7 @@ theorem atHdr {D : PushCode} (hNW : NewChunkWalksAt D) (hRW : RowWalksAt D) (hj 
     (fun i hi ↦ hk6 _ (hmapH i hi)) hfixH (by rw [h24]; exact hnwR)
     (by rw [h24]; exact fun i hi ↦ hk6 _ (hmapR i hi)) (by rw [h24]; exact hfixR)
     (by rw [h24]; exact hHR) hcap6 hcp6 hz6 hcnt6 hpc6 hfp6 hr13_6 hrbx6
-    he3.2 hepc hefp fun st3 hpc3 hrsp3 hdf3 hk3 hW5 hcntW hclenW hrow hrdi ↦ ?_
+    he3.2 hepc hefp fun st3 hpc3 hrsp3 hdf3 hk3 hW5 hcntW hclenW hrow hrdi hK3 ↦ ?_
   obtain ⟨cs, br, hcs, hfs⟩ := hrow
   rw [h24] at hW5 hfs
   have hkx3 : Kept x.dmem st3.data.dmem := fun p hp ↦ hk3 p (hk6 p hp)
@@ -384,12 +380,14 @@ theorem atHdr {D : PushCode} (hNW : NewChunkWalksAt D) (hRW : RowWalksAt D) (hj 
     exact hne (hsame3 p hc.2.1 hc.2.2.1 hc.2.2.2)
   obtain ⟨σ', hon', hst', hloc⟩ := fin cs br st3.data hcs hrsp3 hdf3 hkx3 hvec hagT hnewH hcnt3
     (by simpa using hfs) hchg
-  obtain ⟨hsr, hsks, hses, -⟩ := hb.same
-  refine .done _ (.inl ⟨hpc3, fun p hp ↦ (hloc p (.inl hp)).trans (hb.keeps p hp),
-    { sb.withChunk σ' e D.j o' cp with r := { sb.r with pc := s0.r.pc + 1 } },
-    hon'.withPc (s0.r.pc + 1),
-    (Step.trans h0 hon hb.step hst').withR { sb.r with pc := s0.r.pc + 1 },
-    rfl, by rw [hsr], hsks, by simp only [LS.withChunk]; rw [hses], hrdi,
+  obtain ⟨hsr, hsks, hses, -, hshk⟩ := hb.same
+  -- The frame above `R`, off the table: as at `x`, so as at `m`.
+  have hfk3 : FrameKept c D.j m st3.data := fun p hp ht ↦
+    (hkeep3 p (fun h ↦ ht (hTsub (by decide) h)) (fun h ↦ ht (hTsub (o := 16) (n' := 8) (by decide) h))
+      (fun h ↦ tH h (hon.above_R hp).1) (fun h ↦ tR h (hon.above_R hp).1)).trans (hfk p hp ht)
+  refine .done _ (.inl ⟨hpc3, fun p hp ↦ (hloc p (.inl hp)).trans (hb.keeps p hp), hfk3,
+    hK3.trans ((reg_kept hm6' hK6).trans hrK), sb.withChunk σ' e D.j o' cp, hon',
+    Step.trans h0 hon hb.step hst', rfl, hsr, hsks, by simp only [LS.withChunk]; rw [hses], hshk, hrdi,
     wordAt_keep hb.steps fun p hp ↦ hloc p (.inr (.inl (.inr (.inr (.inr (.inl hp))))))⟩)
 
 

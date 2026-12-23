@@ -41,8 +41,8 @@ frame for its callees:
 - output `i` holds `os[i]` (`SlotAt`); a `Some` owns the blocks `bl i` (`Heap`), its first word below
   `2 ^ 63` (a capacity, not the `None` niche); a `None` owns none;
 - the buffer's and the outputs' blocks live, pairwise apart, none empty;
-- the caller's live blocks off the stack; the shared reads (`K.reads`) data memory, none of the
-  runtime's, off the stack and apart from the blocks. -/
+- the caller's live blocks off the stack; the shared reads (`K.reads`) and the kit's read-only data
+  (`K.ro`) data memory, none of the runtime's, off the stack and apart from the blocks. -/
 structure OutsDropPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (S : Nat)
     (σ : RtState) (os : List (Option SegOut)) (h : VecHdr) (bl : Nat → List Region)
     (m : MachineData) : Prop where
@@ -65,6 +65,9 @@ structure OutsDropPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) 
   pos : ∀ b ∈ outsAll h bl os.length, 0 < b.2
   liveOff : ∀ b ∈ σ.live, ∀ i < b.2, ¬scratchRet m (S + outsFrame) (b.1 + BitVec.ofNat 64 i)
   reads : ∀ p, K.reads p → (m.dmem.get? p).isSome ∧ ¬σ.own p ∧
+    ¬scratchRet m (S + outsFrame) p ∧ ¬InRegions (outsAll h bl os.length) p
+  /-- The kit's read-only data (`WalkKit.ro`), which the kit's laws keep, as the shared reads. -/
+  roOk : ∀ p, InRegions K.ro p → (m.dmem.get? p).isSome ∧ ¬σ.own p ∧
     ¬scratchRet m (S + outsFrame) p ∧ ¬InRegions (outsAll h bl os.length) p
 
 /-- **The outputs' drop's postcondition**: the runtime goes to `σ'` taking back the buffer's and

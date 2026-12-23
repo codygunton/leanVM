@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.SegWalk.Loop.Ends.Exit
 public import ProverX64V3Clmul.Execute.SegWalk.Loop.Ends.ErrWalks
 import Mathlib.Tactic.IntervalCases
+import ProverAsm.Heavy
 
 /-!
 # `walk::<Segment>`'s error exit (x86-64): `Pieces.err`
