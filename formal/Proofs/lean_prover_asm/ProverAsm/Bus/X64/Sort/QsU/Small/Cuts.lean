@@ -139,8 +139,36 @@ theorem net13_ok : ok01 net13 13 = true := by decide +kernel
 
 theorem net9_ok : ok01 net9 9 = true := by decide +kernel
 
+/-! ## The insertion -/
+
+/-- The insertion's registers: the region's end `base + 8 len` (ghost 43), `&region[i]` (44), `8 i` (45). -/
+def iR : List (Reg64 × Sym) :=
+  [(.rsp, .ptr 0 8), (.r12, .var 20), (.r13, .var 21), (.rbp, .var 41), (.r10, .var 40), (.rsi, .var 24),
+    (.rdx, .var 43), (.rax, .var 44), (.rcx, .var 45)]
+
+/-- A cut of the insertion at directive `i`: one region (base ghost `b`, `m` bytes), named by `al`. -/
+def icut (i : Nat) (regs : List (Reg64 × Sym)) (b m : Nat) (al : List (Sym × Nat × Int)) : Cut2 :=
+  { cut i [(b, m)] regs [2] al with words := words0 ++ sw }
+
+/-- Step `i`'s head: `region[i - 1, i + 1)` (ghost 46). -/
+def ia : Cut2 := icut 415 iR 46 16 [(.var 44, 2, 8)]
+
+/-- The hole at `p` (R8 `8 p`, ghost 47), `tmp` in RDI (48), `region[p - 1]` in R9 (49): `region[p]` (ghost 50). -/
+def ib : Cut2 :=
+  icut 422 (iR ++ [(.r8, .var 47), (.rdi, .var 48), (.r9, .var 49)]) 50 8 [(.bin .add .W64 (.var 24) (.var 47), 2, 0)]
+
+/-- The hole moved to `p - 1`, before `region[p - 2]` is read: `region[p - 2]` (ghost 51). -/
+def ic : Cut2 :=
+  icut 426 (iR ++ [(.r8, .var 47), (.rdi, .var 48)]) 51 8 [(.bin .add .W64 (.var 24) (.var 47), 2, 16)]
+
+/-- `tmp` into the hole at R8 (ghost 52). -/
+def ie : Cut2 := icut 408 (iR ++ [(.r8, .var 52), (.rdi, .var 48)]) 52 8 [(.var 52, 2, 0)]
+
+/-- After a region's insertion. -/
+def n20 : Cut2 := scut 391 0 (nR.take 6)
+
 /-- The small sort's cuts' directives. -/
-def cutsN : List Nat := [12, 30, 33, 119, 181, 201, 264, 306, 334, 354, 387]
+def cutsN : List Nat := [12, 30, 33, 119, 181, 201, 264, 306, 334, 354, 387, 391, 408, 415, 422, 426, 653]
 
 end
 

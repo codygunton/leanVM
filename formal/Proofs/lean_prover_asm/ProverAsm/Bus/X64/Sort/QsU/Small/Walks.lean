@@ -42,6 +42,12 @@ sym_walk wS9 := run code jt cutsN s9.i s9.S
 sym_walk wC9a := run code jt cutsN (c9 0).i (c9 0).S
 sym_walk wC9b := run code jt cutsN (c9 1).i (c9 1).S
 sym_walk wC9c := run code jt cutsN (c9 2).i (c9 2).S
+sym_walk wN9 := run code jt cutsN n9.i n9.S
+sym_walk wIa := run code jt cutsN ia.i ia.S
+sym_walk wIb := run code jt cutsN ib.i ib.S
+sym_walk wIc := run code jt cutsN ic.i ic.S
+sym_walk wIe := run code jt cutsN ie.i ie.S
+sym_walk wN20 := run code jt cutsN n20.i n20.S
 
 /-! ## The networks -/
 
@@ -99,6 +105,35 @@ theorem okC9bc : edgeOk2 (σOf (c9 2) wC9b.S0) (c9 1) (c9 2) 3 wC9b.S0 (limOf (c
 theorem covC9bc : (c9 1).dirty.all (covered (σOf (c9 2) wC9b.S0) [] (c9 1) (c9 2)) = true := by decide +kernel
 theorem okC9N9 : edgeOk2 (σOf n9 wC9c.S0) (c9 2) n9 2 wC9c.S0 (limOf (c9 2)) = true := by decide +kernel
 theorem covC9N9 : (c9 2).dirty.all (covered (σOf n9 wC9c.S0) [] (c9 2) n9) = true := by decide +kernel
+
+
+/-! ## The insertion's edges -/
+
+theorem okN9N20 : edgeOk2 (σOf n20 wN9.S0) n9 n20 2 wN9.S0 (limOf n9) = true := by decide +kernel
+theorem covN9N20 : n9.dirty.all (covered (σOf n20 wN9.S0) [] n9 n20) = true := by decide +kernel
+theorem okN9Ia : edgeOk2 (σOf ia wN9.S1) n9 ia 2 wN9.S1 (limOf n9) = true := by decide +kernel
+theorem covN9Ia : n9.dirty.all (covered (σOf ia wN9.S1) [] n9 ia) = true := by decide +kernel
+theorem okIaN20 : edgeOk2 (σOf n20 wIa.S0) ia n20 2 wIa.S0 (limOf ia) = true := by decide +kernel
+theorem covIaN20 : ia.dirty.all (covered (σOf n20 wIa.S0) [] ia n20) = true := by decide +kernel
+theorem okIaIa : edgeOk2 (σOf ia wIa.S0) ia ia 2 wIa.S0 (limOf ia) = true := by decide +kernel
+theorem covIaIa : ia.dirty.all (covered (σOf ia wIa.S0) [] ia ia) = true := by decide +kernel
+theorem okIaIb : edgeOk2 (σOf ib wIa.S1) ia ib 2 wIa.S1 (limOf ia) = true := by decide +kernel
+theorem covIaIb : ia.dirty.all (covered (σOf ib wIa.S1) [] ia ib) = true := by decide +kernel
+theorem okIbIe : edgeOk2 (σOf ie wIb.S0) ib ie 2 wIb.S0 (limOf ib) = true := by decide +kernel
+theorem covIbIe : ib.dirty.all (covered (σOf ie wIb.S0) [] ib ie) = true := by decide +kernel
+theorem okIbIc : edgeOk2 (σOf ic wIb.S1) ib ic 2 wIb.S1 (limOf ib) = true := by decide +kernel
+theorem covIbIc : ib.dirty.all (covered (σOf ic wIb.S1) [] ib ic) = true := by decide +kernel
+theorem okIcIb : edgeOk2 (σOf ib wIc.S0) ic ib 2 wIc.S0 (limOf ic) = true := by decide +kernel
+theorem covIcIb : ic.dirty.all (covered (σOf ib wIc.S0) [] ic ib) = true := by decide +kernel
+theorem okIcIe : edgeOk2 (σOf ie wIc.S1) ic ie 2 wIc.S1 (limOf ic) = true := by decide +kernel
+theorem covIcIe : ic.dirty.all (covered (σOf ie wIc.S1) [] ic ie) = true := by decide +kernel
+theorem okIeN20 : edgeOk2 (σOf n20 wIe.S0) ie n20 2 wIe.S0 (limOf ie) = true := by decide +kernel
+theorem covIeN20 : ie.dirty.all (covered (σOf n20 wIe.S0) [] ie n20) = true := by decide +kernel
+theorem okIeIa : edgeOk2 (σOf ia wIe.S0) ie ia 2 wIe.S0 (limOf ie) = true := by decide +kernel
+theorem covIeIa : ie.dirty.all (covered (σOf ia wIe.S0) [] ie ia) = true := by decide +kernel
+theorem okN20N6 : edgeOk2 (σOf n6 wN20.S1) n20 n6 2 wN20.S1 (limOf n20) = true := by decide +kernel
+theorem covN20N6 : n20.dirty.all (covered (σOf n6 wN20.S1) [] n20 n6) = true := by decide +kernel
+theorem okN20Ret : exitOk F n20.toCut wN20.S0 (.var 16) (limOf n20) = true := by decide +kernel
 
 end
 
