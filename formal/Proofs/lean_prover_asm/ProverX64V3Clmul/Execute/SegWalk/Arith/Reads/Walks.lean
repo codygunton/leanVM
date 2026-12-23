@@ -261,4 +261,15 @@ theorem nw_MAB : writesWithin wM.S0 [] = true ∧ writesWithin wA.S0 [] = true �
 
 end
 
+/-! ## ArithReads5's leaf checks -/
+
+public section
+
+/-- RSP at the leaves of `O1`, `O3`, `G1`, `G2`, `O2`, `O4`: the frame's `8`. -/
+theorem rsp_O : wO1.S0.reg .rsp = some (.ptr 0 8) ∧ wO3.S0.reg .rsp = some (.ptr 0 8) ∧
+    wG1.S0.reg .rsp = some (.ptr 0 8) ∧ wG2.S0.reg .rsp = some (.ptr 0 8) ∧
+    wO2.S0.reg .rsp = some (.ptr 0 8) ∧ wO4.S0.reg .rsp = some (.ptr 0 8) := by heavy_decide
+
+end
+
 end ProverX64V3Clmul.Execute.SegWalk.Arith.Reads

@@ -259,11 +259,12 @@ theorem gC_keep' {res : List (Reg64 × Nat)} {env : Env} {d2 : MachineData} {j :
 
 /-- **A call on the segment from a cut**, the walk's leaf calling `l` with RDI the segment's
 `off` and returning to `B`, the results `res`: from the callee's contract (`post`, `ret` of the
-machine at the call), the machine at `B` under `Q'`, or a stop entry. -/
-theorem seg_call (H : r.Hyp k) {A B : Cut2} {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
+machine at the call), the machine at `B` under `Q'`, or a stop entry. `B`'s regions past the
+lookup (`more`) are `Fresh2` after the call (`hfr`). -/
+theorem seg_call_fr (H : r.Hyp k) {A B : Cut2} {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st1 : MachineState} (hA : r.At k A Q g st)
-    (hArs : A.rs = rsFS ++ []) (hAb : A.born = []) (hBrs : B.rs = rsFS ++ [])
-    (hBb : B.bounds = bds) (hBal : B.aliases = [])
+    (hArs : A.rs = rsFS ++ []) (hAb : A.born = []) {more : List (Nat × Nat)}
+    (hBrs : B.rs = rsFS ++ more) (hBb : B.bounds = bds) (hBal : B.aliases = [])
     (hArsp : A.S.reg .rsp = some (.ptr 0 8)) {S : SState}
     (hm : Match (A.envAt k g st.data) S st1.data) {l : Label}
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l B.i)) {res : List (Reg64 × Nat)}
@@ -280,6 +281,11 @@ theorem seg_call (H : r.Hyp k) {A B : Cut2} {Q Q' : (Nat → BitVec 64) → Mach
       Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
         SegCallPost r.c.rt r.c.S σ r.c.sa h sc r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh tb (post m)
           (fun _ ↦ False) (ret h m) m st.data) ∨ AtStop st) ⟨m, Kraken.Labels.label! l⟩)
+    (hfr : ∀ g' d2, Gh r.c r.isXor r.aa r.ab r.ac g' →
+      (∀ j, res.all (·.2 != j) = true → g' j = g j) →
+      (∀ rg x, res.find? (·.2 == x) = some (rg, x) → g' x = reg d2 rg) →
+      rspOf d2 = r.c.R → d2.df = false →
+      r.Seg (post st1.data) (fun h' ↦ ∃ h0, ret h0 st1.data h' d2) d2 → Fresh2 r.m d2 r.O B g' 3)
     (hQ : ∀ g' d2, Gh r.c r.isXor r.aa r.ab r.ac g' →
       (∀ j, res.all (·.2 != j) = true → g' j = g j) →
       (∀ rg x, res.find? (·.2 == x) = some (rg, x) → g' x = reg d2 rg) →
@@ -319,9 +325,13 @@ theorem seg_call (H : r.Hyp k) {A B : Cut2} {Q Q' : (Nat → BitVec 64) → Mach
     (Pc := fun m ↦ SegCallPre r.c.rt r.c.S σ2 r.c.sa h2 sc r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh tb2 m ∧
       reg m .rdi = r.c.sa + BitVec.ofNat 64 off)
     (Qc := fun m m' ↦ SegCallPost r.c.rt r.c.S σ2 r.c.sa h2 sc r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh
-      tb2 (post m) (fun _ ↦ False) (ret h2 m) m m')
-    hm hpc (fun m hm' ↦ hsp σ2 h2 tb2 m hm'.1 hm'.2) ⟨hPc, hrdi1⟩ rfl hok ?_) ?_
-  · intro st2 hq
+      tb2 (post m) (fun _ ↦ False) (ret h2 m) m m' ∧ rspOf m' = rspOf m + 8#64)
+    hm hpc (fun m hm' ↦ (hsp σ2 h2 tb2 m hm'.1 hm'.2).mono fun _ h ↦
+      h.imp (fun ⟨e1, e2, e3⟩ ↦ ⟨e1, e2, e3, e2⟩) id) ⟨hPc, hrdi1⟩ rfl hok ?_) ?_
+  · intro st2 ⟨hq, hrsp2⟩
+    have hr2 : rspOf st2.data = r.c.R := by
+      rw [hrsp2, hr1]
+      exact BitVec.sub_add_cancel _ _
     obtain ⟨hsv, hdf2, ⟨σ3, h3, tb3, hs3, hret⟩, hchg⟩ := hpost hq
     have hgx : ∀ j, res.all (·.2 != j) = true →
         gC [] res [] (A.envAt k g st.data) st2.data j = g j := fun j hj ↦ gC_keep' hj
@@ -334,10 +344,12 @@ theorem seg_call (H : r.Hyp k) {A B : Cut2} {Q Q' : (Nat → BitVec 64) → Mach
     have hgr : ∀ rg x, res.find? (·.2 == x) = some (rg, x) →
         gC [] res [] (A.envAt k g st.data) st2.data x = reg st2.data rg := fun rg x h ↦ by
       simp only [gC, h]
+    have hSeg : r.Seg (post st1.data) (fun h' ↦ ∃ h0, ret h0 st1.data h' st2.data) st2.data :=
+      ⟨(hpown _).trans hS.1, σ3, h3, tb3, hs3, h2, hret⟩
     refine ⟨⟨rc_frame hA hAb (mapped_fs P hArs hA) fun a hne ↦ ?_, fun a h ↦ h.1,
       fun q b n hb i hi ↦ Rc.apart hb hi, hsv.2, fun rg hrg ↦ hsv.1 rg hrg⟩,
-      (fun _ h ↦ by cases h), fresh2_none (by rw [hBrs]; decide), no_al hBal,
-      bounds_of P hBrs hBb hg2, fun a ha ↦ ?_, hg2, hdf2, hQ _ _ hg2 hgx hgr ?_⟩
+      (fun _ h ↦ by cases h), hfr _ _ hg2 hgx hgr hr2 hdf2 hSeg, no_al hBal,
+      bounds_of P hBrs hBb hg2, fun a ha ↦ ?_, hg2, hdf2, hQ _ _ hg2 hgx hgr hSeg⟩
     · rcases hchg a hne with h | h | h
       · have hnwS : NoWrap r.c.sa 272 := P.on.held.disj.1 _ List.mem_cons_self
         have hS' := (ProverX64V3Clmul.Runtime.inRange_iff hnwS).1 h
@@ -347,10 +359,40 @@ theorem seg_call (H : r.Hyp k) {A B : Cut2} {Q Q' : (Nat → BitVec 64) → Mach
     · rcases ha with ha | ha
       · exact .inl (covered_all (gC_gok [] res [] _ _) hcov ha)
       · exact .inr (.inl ha)
-    · exact ⟨(hpown _).trans hS.1, σ3, h3, tb3, hs3, h2, hret⟩
   · intro st2 h
     exact .done _ (h.imp (fun h ↦ ⟨_, h⟩) id)
 
+/-- **A call on the segment from a cut**, the walk's leaf calling `l` with RDI the segment's
+`off` and returning to `B`, the results `res`: from the callee's contract (`post`, `ret` of the
+machine at the call), the machine at `B` under `Q'`, or a stop entry: `seg_call_fr`, `B` over the
+frame, the segment and the lookup alone. -/
+theorem seg_call (H : r.Hyp k) {A B : Cut2} {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st st1 : MachineState} (hA : r.At k A Q g st)
+    (hArs : A.rs = rsFS ++ []) (hAb : A.born = []) (hBrs : B.rs = rsFS ++ [])
+    (hBb : B.bounds = bds) (hBal : B.aliases = [])
+    (hArsp : A.S.reg .rsp = some (.ptr 0 8)) {S : SState}
+    (hm : Match (A.envAt k g st.data) S st1.data) {l : Label}
+    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l B.i)) {res : List (Reg64 × Nat)}
+    (hok : callOk2 [] res [] A B 3 S limR climS [] = true)
+    (hcov : (A.dirty ++ limR ++ climS).all (covered [] (exOf res []) A B) = true)
+    (hrsp : S.reg .rsp = some (.ptr 0 0)) {off : Nat} (hrdi : S.reg .rdi = some (.ptr 1 off))
+    (hres : ghKeys.all (fun j ↦ res.all (·.2 != j)) = true) {sc : SegMem GPow}
+    {X : SegHdrs → Prop} (hS : r.Seg sc X st.data)
+    {post : MachineData → SegMem GPow}
+    {ret : SegHdrs → MachineData → SegHdrs → MachineData → Prop}
+    (hpown : ∀ m, (post m).seg.own = sc.seg.own)
+    (hsp : ∀ σ h tb m, SegCallPre r.c.rt r.c.S σ r.c.sa h sc r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh
+        tb m → reg m .rdi = r.c.sa + BitVec.ofNat 64 off →
+      Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+        SegCallPost r.c.rt r.c.S σ r.c.sa h sc r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh tb (post m)
+          (fun _ ↦ False) (ret h m) m st.data) ∨ AtStop st) ⟨m, Kraken.Labels.label! l⟩)
+    (hQ : ∀ g' d2, Gh r.c r.isXor r.aa r.ab r.ac g' →
+      (∀ j, res.all (·.2 != j) = true → g' j = g j) →
+      (∀ rg x, res.find? (·.2 == x) = some (rg, x) → g' x = reg d2 rg) →
+      r.Seg (post st1.data) (fun h' ↦ ∃ h0, ret h0 st1.data h' d2) d2 → Q' g' d2) :
+    Eventually (step1 Host.exe) (fun st2 ↦ (∃ g', r.At k B Q' g' st2) ∨ AtStop st2) st1 :=
+  seg_call_fr H hA hArs hAb hBrs hBb hBal hArsp hm hpc hok hcov hrsp hrdi hres hS hpown hsp
+    (fun _ _ _ _ _ _ _ _ ↦ fresh2_none (by rw [hBrs]; decide)) hQ
 
 /-- **A call of `over` from a cut** (RDI the segment, ESI the cell `c` the ghost `v` holds,
 RAX the result ghost `x`): the machine at `B` on its segment as `over c`'s, the bucket of `c`
