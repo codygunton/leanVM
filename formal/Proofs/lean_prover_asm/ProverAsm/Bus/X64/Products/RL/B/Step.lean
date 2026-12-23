@@ -53,7 +53,7 @@ stop. -/
 theorem leaf_panic (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
     {A : Cut2} (hAs : Std A) {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st st' : MachineState}
-    (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
     {Bs : List Cut2} {lv : List Leaf} (hw : walkOk t A Bs (some lv) = true) {l : Leaf} (hl : l ∈ lv)
     {n : Nat} (hs : l.stop = .at n) (hB : Bs.find? (·.i == n) = none)
     (hm : Match (A.envAt k g st.data) l.S st'.data) (hpc : st'.pc = Host.addrOf (k + n)) :
@@ -66,7 +66,7 @@ theorem leaf_panic (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp c
 theorem b_walk (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
     (hS : 3200 ≤ S) {A : Cut2} (hAs : Std A) {Q : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
     {lv : List Leaf} (hrun : run code jumpTargets (stops t) A.i A.S = some lv)
     (hw : walkOk t A (tgts t) (some lv) = true) {R : MachineState → Prop} (hR : ∀ st, AtStop st → R st)
     (hcut : ∀ l ∈ lv, ∀ n B, l.stop = .at n → (tgts t).find? (·.i == n) = some B →
@@ -96,13 +96,13 @@ extra aliases and bounds and own facts given. -/
 theorem b_edge (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
     {A B : Cut2} (hAs : Std A) (hBs : Std B) {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
     {Bs : List Cut2} {lv : List Leaf} (hw : walkOk t A Bs (some lv) = true) {l : Leaf} (hl : l ∈ lv)
     {n : Nat} (hs : l.stop = .at n) (hB : Bs.find? (·.i == n) = some B)
     (hm : Match (A.envAt k g st.data) l.S st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
     (hH : ∀ q ∈ A.dirty.tail ++ limOf l.S, q.1 ∈ heap → ∀ x, InLim (A.envAt k g st.data) [q] x →
       Hp S σ0 T pool wp sc a m0 g x)
-    (hfr : Fresh2 m0 st'.data (Out σ0 S m0 a) B (gOf (σOf [] A B l.S) (A.envAt k g st.data))
+    (hfr : Fresh2 m0 st'.data (Out σ0 S m0 T sc a) B (gOf (σOf [] A B l.S) (A.envAt k g st.data))
       (pOf (σOf [] A B l.S) [] A B))
     (hal : ∀ q ∈ B.aliases.tail,
       q.1.eval (B.envAt k (gOf (σOf [] A B l.S) (A.envAt k g st.data)) st'.data) =
@@ -110,7 +110,7 @@ theorem b_edge (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
     (hbd : ∀ q ∈ B.bounds.drop 17,
       (q.1.eval (B.envAt k (gOf (σOf [] A B l.S) (A.envAt k g st.data)) st'.data)).toNat < q.2)
     (hQ : Q' (gOf (σOf [] A B l.S) (A.envAt k g st.data)) st'.data) :
-    At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) B (fun g d => Base m0 g d ∧ Q' g d)
+    At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B (fun g d => Base m0 g d ∧ Q' g d)
       (gOf (σOf [] A B l.S) (A.envAt k g st.data)) st' :=
   have hp := walkOk_parts hw
   have hk := limsOk_edge hp.2 hl hs hB
@@ -123,7 +123,7 @@ in the heap part (`hH`); `B`'s new regions, extra aliases and bounds and the par
 theorem b_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
     {A B : Cut2} (hAs : Std A) (hBs : Std B) {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) A
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
       (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X g d) g st)
     {Bs : List Cut2} {lv : List Leaf} (hw : walkOk t A Bs (some lv) = true) {l : Leaf} (hl : l ∈ lv)
     {n : Nat} (hs : l.stop = .at n) (hB : Bs.find? (·.i == n) = some B)
@@ -132,7 +132,7 @@ theorem b_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
     (hkeep : ∀ j, PRG j → (σOf [] A B l.S).lookup j = none)
     (hH : ∀ q ∈ A.dirty.tail, q.1 ∈ heap → ∀ x, InLim (A.envAt k g st.data) [q] x →
       Hp S σ0 T pool wp sc a m0 g x)
-    (hfr : Fresh2 m0 st'.data (Out σ0 S m0 a) B (gOf (σOf [] A B l.S) (A.envAt k g st.data))
+    (hfr : Fresh2 m0 st'.data (Out σ0 S m0 T sc a) B (gOf (σOf [] A B l.S) (A.envAt k g st.data))
       (pOf (σOf [] A B l.S) [] A B))
     (hal : ∀ q ∈ B.aliases.tail,
       q.1.eval (B.envAt k (gOf (σOf [] A B l.S) (A.envAt k g st.data)) st'.data) =
@@ -141,7 +141,7 @@ theorem b_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
       (q.1.eval (B.envAt k (gOf (σOf [] A B l.S) (A.envAt k g st.data)) st'.data)).toNat < q.2)
     (hX : ∀ σr, RtAtM rt σ0 m0 T sc.lines σr st'.data → X σr g st.data →
       X' σr (gOf (σOf [] A B l.S) (A.envAt k g st.data)) st'.data) :
-    At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) B
+    At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
       (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X' g d)
       (gOf (σOf [] A B l.S) (A.envAt k g st.data)) st' := by
   have hp := walkOk_parts hw
@@ -171,7 +171,7 @@ the call. -/
 theorem b_call (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
     {A B : Cut2} (hAs : Std A) (hBs : Std B) {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st1 : MachineState}
-    (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
     {Bs : List Cut2} {lv : List Leaf} (hw : walkOk t A Bs (some lv) = true) {l : Leaf} (hl : l ∈ lv)
     {lb : Label} {n : Nat} (hs : l.stop = .call lb n) (hB : Bs.find? (·.i == n) = some B)
     (hm : Match (A.envAt k g st.data) l.S st1.data) (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call lb n))
@@ -182,16 +182,16 @@ theorem b_call (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
     {Rc : BitVec 64 → Prop}
     (hC : ∀ st2 : MachineState, Qc st1.data st2.data →
       let g' := gC (σB t n A B l.S) (callee t n).res (callee t n).resM (A.envAt k g st.data) st2.data
-      CallEff (A.envAt k g st.data) (Out σ0 S m0 a) m0 B g'
+      CallEff (A.envAt k g st.data) (Out σ0 S m0 T sc a) m0 B g'
         (pOf (σB t n A B l.S) (exOf (callee t n).res (callee t n).resM) A B) (callee t n).clim
         Rc st1.data st2.data ∧
-      Fresh2 m0 st2.data (Out σ0 S m0 a) B g'
+      Fresh2 m0 st2.data (Out σ0 S m0 T sc a) B g'
         (pOf (σB t n A B l.S) (exOf (callee t n).res (callee t n).resM) A B) ∧
       (∀ q ∈ B.aliases.tail, q.1.eval (B.envAt k g' st2.data) =
         (B.envAt k g' st2.data).base q.2.1 + BitVec.ofInt 64 q.2.2) ∧
       (∀ q ∈ B.bounds.drop 17, (q.1.eval (B.envAt k g' st2.data)).toNat < q.2) ∧
       st2.data.df = false ∧ Q' g' st2.data) :
-    Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) B
+    Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
       (fun g d => Base m0 g d ∧ Q' g d)
       (gC (σB t n A B l.S) (callee t n).res (callee t n).resM (A.envAt k g st.data) st2.data) st2) st1 := by
   have hp := walkOk_parts hw

@@ -61,8 +61,8 @@ def SplitEqLive (σ0 : RtState) (m0 : MachineData) (a : ProductsArgs) (σ : RtSt
 40 plus its `@DTPOFF`, and ghost 41, the cut's region 24) the dispatcher's (its byte is the cut's
 word), the runtime at some `σ` (`RtAtM`: a dispatch may hand a scratch's line back to it) that keeps
 the entry's live blocks but those it takes back (`a.taken`) and the scratches' lines, the pool ready
-with the scratches' lines now (`PoolNow`), the trees' states live and `X` (a part's own facts at
-`σ`). -/
+with the scratches' lines now (`PoolNow`), and `X` (a part's own facts at `σ`: the trees' states
+live, `TreesLive`, but where part b frees a tree's old `Vec`s before it stores the new ones). -/
 structure PR [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (T : Nat)
     (pool wp cell dtpoff : BitVec 64) (sc : Scratches) (a : ProductsArgs)
     (X : RtState → (Nat → BitVec 64) → MachineData → Prop) (g : Nat → BitVec 64) (d : MachineData) : Prop where
@@ -72,10 +72,10 @@ structure PR [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (
   D64 : a.D < 64
   inTask : g 40 + (Kraken.Labels.label! E.dtp).toBitVec = sc.tbs 0 + dtpoff ∧ g 41 = sc.tbs 0 + dtpoff
   rt : ∃ σ, RtAtM rt σ0 m0 T sc.lines σ d ∧ (∀ b ∈ σ0.live, b ∉ a.taken → b ∉ sc.blocks T → b ∈ σ.live) ∧
-    PoolNow σ0 m0 σ T pool wp cell sc d.dmem ∧ TreesLive σ0 m0 a σ g d ∧ X σ g d
+    PoolNow σ0 m0 σ T pool wp cell sc d.dmem ∧ X σ g d
 
-/-- `PR`'s ghosts: `D`, `IN_TASK`'s address and region, the `Leaves`', the trees' states. -/
-def PRG (j : Nat) : Prop := j = 26 ∨ j = 40 ∨ j = 41 ∨ (420 ≤ j ∧ j < 427) ∨ (1700 ≤ j ∧ j < 1730)
+/-- `PR`'s ghosts: `D`, `IN_TASK`'s address and region, the `Leaves`'. -/
+def PRG (j : Nat) : Prop := j = 26 ∨ j = 40 ∨ j = 41 ∨ (420 ≤ j ∧ j < 427)
 
 /-! ## Across writes and calls -/
 
@@ -116,6 +116,17 @@ theorem SplitEqLive.carry {σ : RtState} {g g' : Nat → BitVec 64} {d d' : Mach
   rw [hg 1012 (by omega) (by omega), hg 1002 (by omega) (by omega), hg 1009 (by omega) (by omega),
     hg 1010 (by omega) (by omega), hg 1000 (by omega) (by omega), hg 1004 (by omega) (by omega)]
   exact ⟨h1.kept hk, h2.kept hk, h3.kept hk⟩
+
+omit [Host] in
+/-- The trees' states across a change of ghosts that keeps 1700 to 1729 and of memory that keeps
+mapped memory mapped. -/
+theorem TreesLive.carry {σ : RtState} {g g' : Nat → BitVec 64} {d d' : MachineData}
+    (h : TreesLive σ0 m0 a σ g d) (hg : ∀ j, 1700 ≤ j → j < 1730 → g' j = g j)
+    (hk : Kept d.dmem d'.dmem) : TreesLive σ0 m0 a σ g' d' := fun t => by
+  have e : ∀ i, i < 10 → stG g' t i = stG g t i := fun i hi =>
+    hg _ (by have := t.isLt; omega) (by have := t.isLt; omega)
+  rw [e 0 (by omega), e 1 (by omega), e 3 (by omega), e 4 (by omega), e 7 (by omega), e 8 (by omega)]
+  exact ⟨(h t).1.kept hk, (h t).2.1.kept hk, (h t).2.2.kept hk⟩
 
 /-- **Memory the runtime may change, as at the entry** (`RtMem`), is off the entry's stack. -/
 theorem rtMem_not_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
@@ -197,24 +208,20 @@ theorem task_off (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
         ⟨_, List.mem_append_left _ hin, hself⟩
 
 /-- **`PR` at `d'` from `PR` at `d`**: the ghosts `g'` keep `PR`'s (`PRG`), `Base` at `d'`; the
-runtime at `σ` with the entry's live blocks, the pool ready and the trees' states (at the old
-ghosts) at `d'`, and `X'`. -/
+runtime at `σ` with the entry's live blocks and the pool ready at `d'`, and `X'`. -/
 theorem PR.at {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64}
     {d d' : MachineData} (h : PR rt σ0 m0 T pool wp cell dtpoff sc a X g d) (hb : Base m0 g' d')
     (hg : ∀ j, PRG j → g' j = g j) {σ : RtState} (hrt : RtAtM rt σ0 m0 T sc.lines σ d')
     (hlive : ∀ b ∈ σ0.live, b ∉ a.taken → b ∉ sc.blocks T → b ∈ σ.live)
-    (hpool : PoolNow σ0 m0 σ T pool wp cell sc d'.dmem) (htr : TreesLive σ0 m0 a σ g d') (hX : X' σ g' d') :
+    (hpool : PoolNow σ0 m0 σ T pool wp cell sc d'.dmem) (hX : X' σ g' d') :
     PR rt σ0 m0 T pool wp cell dtpoff sc a X' g' d' := by
-  refine ⟨hb, ?_, by rw [hg 26 (.inl rfl)]; exact h.D, h.D64, ?_, σ, hrt, hlive, hpool, fun t => ?_, hX⟩
+  refine ⟨hb, ?_, by rw [hg 26 (.inl rfl)]; exact h.D, h.D64, ?_, σ, hrt, hlive, hpool, hX⟩
   · obtain ⟨h1, h2⟩ := h.ones
     refine ⟨fun t => ?_, by rw [hg 423 (by unfold PRG; omega)]; exact h2⟩
     rw [hg (420 + t.val) (by unfold PRG; omega), hg (424 + t.val) (by unfold PRG; omega)]
     exact h1 t
   · exact ⟨by rw [hg 40 (by unfold PRG; omega)]; exact h.inTask.1,
       by rw [hg 41 (by unfold PRG; omega)]; exact h.inTask.2⟩
-  · have e : ∀ i, i < 10 → stG g' t i = stG g t i := fun i hi => hg _ (by unfold PRG; have := t.isLt; omega)
-    rw [e 0 (by omega), e 1 (by omega), e 3 (by omega), e 4 (by omega), e 7 (by omega), e 8 (by omega)]
-    exact htr t
 
 /-- **`PR` across writes to `R`**, which at `PR`'s `σ` (with the part's facts `X`) miss the runtime's
 memory, `PoolReady`'s bytes (`PoolFoot`) and the runtime's GOT slots (`hR`); the runtime at the
@@ -228,12 +235,11 @@ theorem PR.frame {X X' : RtState → (Nat → BitVec 64) → MachineData → Pro
         ∀ l ∈ runtimeSyms, ∀ i < 8, ¬R (gotAddr l + BitVec.ofNat 64 i))
     (hX : ∀ σ, RtAtM rt σ0 m0 T sc.lines σ d' → X σ g d → X' σ g' d') :
     PR rt σ0 m0 T pool wp cell dtpoff sc a X' g' d' := by
-  obtain ⟨σ, hrt, hlive, ⟨lines, hpr, hli⟩, htr, hx⟩ := h.rt
+  obtain ⟨σ, hrt, hlive, ⟨lines, hpr, hli⟩, hx⟩ := h.rt
   obtain ⟨hRo, hRg⟩ := hR σ hrt hx
   have hrt' := hrt.frame hs hk (fun x hx => (hRo x hx).1) hRg
   exact h.at hb hg hrt' hlive ⟨lines, PoolReady.keep hpr hk hs (fun q hr hf => (hRo q hr).2 hf)
-    (fun i hi h0 => (hpr.2.2.2 i hi).2.1 h0) (fun _ _ _ _ h => h), hli⟩
-    (fun t => ⟨(htr t).1.kept hk, (htr t).2.1.kept hk, (htr t).2.2.kept hk⟩) (hX σ hrt' hx)
+    (fun i hi h0 => (hpr.2.2.2 i hi).2.1 h0) (fun _ _ _ _ h => h), hli⟩ (hX σ hrt' hx)
 
 /-- **`PR` across a leaf that writes only the stack and `IN_TASK`'s byte** (`R`): `PR.frame`, the
 stack's bytes none of the runtime's memory at the entry (`rtMem_not_stack`), of the pool's
@@ -259,7 +265,7 @@ theorem PR.stackT (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
 theorem PR.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
     {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64}
     {d d' : MachineData} (h : PR rt σ0 m0 T pool wp cell dtpoff sc a X g d) (hb : Base m0 g' d')
-    (hg : ∀ j, (j = 26 ∨ j = 40 ∨ j = 41 ∨ (420 ≤ j ∧ j < 427) ∨ (1700 ≤ j ∧ j < 1730)) → g' j = g j)
+    (hg : ∀ j, PRG j → g' j = g j)
     (hk : Kept d.dmem d'.dmem) {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
     (hR : ∀ x, R x → scratchRet m0 S x)
     (hX : ∀ σ, RtAtM rt σ0 m0 T sc.lines σ d' → X σ g d → X' σ g' d') :
