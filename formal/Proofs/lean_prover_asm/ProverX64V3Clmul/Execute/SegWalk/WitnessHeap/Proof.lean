@@ -1,0 +1,113 @@
+module
+
+public import ProverX64V3Clmul.Execute.SegWalk.WitnessHeap.HeapBase
+public import ProverX64V3Clmul.Execute.SegWalk.WitnessHeap.LoopWalks
+import ProverAsm.Heavy
+
+/-!
+# `walk::<Segment>`'s `WitnessHeap` handler (x86-64): the contract proved
+
+`spec`: from the entry (`entry_at`), the entry walk's two leaves: `a ≥ MAX_CELLS` (`oom_err`),
+else `heap_base`'s call (`hb_at`, `hb_call`) and its return (`hb_ret`: its fault to the error exit
+9580); at `hbOk` the run's test: `hb + lo + len > MAX_CELLS` (`run_err`), else the pop's `chk`
+(`chk_at`), then `WitnessStack.pop_run` over `WitnessHeap`'s pop and values' loop: the next hint, or
+the pop failing at its `ExecError::new`'s return, which is the error exit 9849 itself (`err_at`).
+The callees' contracts are hypotheses, as for `WitnessStack.spec`, and `heap_base`'s
+(`HeapBaseSpec`).
+-/
+
+namespace ProverX64V3Clmul.Execute.SegWalk.WitnessHeap
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
+open ProverAsm.Statement.TranscriptTier
+open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
+open ProverX64V3Clmul.Execute.SegmentsSegment (code)
+open ProverAsm.Model.Execute (maxCells Run heapBaseS popStream)
+open ProverAsm.Model.Segments (SegMem)
+open ProverAsm.Model.Hints (GPow)
+open FrameAddress (Out NoH)
+open WitnessStack (GhP)
+
+public section
+
+variable [Host] {k : Nat} {c : HCtx} {rd : BitVec 64 → Prop} {r : Run} {sp : BitVec 64}
+  {es : Nat → BitVec 64 × Nat} {ptr lo len : Nat}
+
+/-- **The pop's fault's error exit 9849**: `ExecError::new` of the fault returns at the exit
+itself, the error stored. -/
+theorem err_at (H : WitnessPre c rd r sp es) (hsid : c.sid < r.streams.size) {s1 : SegMem GPow}
+    {tag b : Nat} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 8 (Out c) NoH popAt.errP (PErr c s1 tag (GhP c r sp b len)) g st) :
+    st.pc = Host.addrOf (k + 9849) ∧
+      ErrOut c (fw c) WitnessStack.kept s1 (ErrStored c tag) st.data := by
+  obtain ⟨hg, hdf, -, hbody⟩ := hA.p
+  obtain ⟨h0, hd⟩ := exit_conds (k := k) (B := popAt.errP) (d := st.data) H rfl
+    (Or.inr ⟨rfl, hsid⟩) rfl hg.toGhR
+  exact ⟨hA.pc, ErrOut.of_body (exit_endG H.toHFrame hA h0 rfl
+    (fun x hx ↦ by simp only [WitnessStack.kept, List.mem_singleton] at hx; subst hx; rfl) hdf hd)
+    hbody⟩
+
+/-- **`WitnessHeap`'s contract** (`Spec`), its code placed at `k`. -/
+theorem spec (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (hHB : HeapBaseSpec c.rt c.S)
+    (hO : OverSpec c.rt c.S)
+    (hG : ProverAsm.Statement.RawVec.GrowOneSpecFor ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
+      c.rt c.S) (hSp : SpreadSpec c.rt c.S)
+    (hpop : NativeRustcX64.Spec (Kraken.label! ProverX64V3Clmul.Execute.StreamPop.entryLabel)
+      Pop.PopPre Pop.PopPost) (hps : Pop.popFrame + 8 ≤ c.S) (hfail : PopFailOk c.rt c.S)
+    (H : WitnessPre c rd r sp es) (hh : HintAt c.m0.dmem c.q ptr lo len) :
+    Spec k c r sp es ptr lo len := by
+  have hA := entry_at (k := k) H hh
+  have hg := gE_gh (r := r) (sp := sp) (ptr := ptr) (lo := lo) (len := len) H.toHandlerPre
+  obtain ⟨hfp, hpt, hlo, hl⟩ := nums H hh
+  refine hA.walk hp wEntry ⟨trivial, rfl, trivial⟩ ⟨fun st1 hl1 ↦ ?_, fun st1 hl1 ↦ ?_, trivial⟩
+  · -- `a < MAX_CELLS`: `heap_base`
+    obtain ⟨hm, hc, hpc⟩ := hl1
+    have hcell : c.fp + ptr < maxCells := by
+      have h0 : cellC.eval (entry.envAt k (gE c r sp ptr lo len) c.m0) = true := hc.1
+      rw [cellC_eval hg.1.fp hg.1.bs hfp hpt] at h0
+      exact of_decide_eq_true h0
+    have hA1 := hb_at H hh hm hpc hc.1
+    refine hA1.walk hp wHbCall ⟨rfl, trivial⟩ ⟨fun st2 hl2 ↦ ?_, trivial⟩
+    obtain ⟨hm2, -, hpc2⟩ := hl2
+    refine (hb_call hHB H hA1 hm2 hpc2).bind fun st3 h3 ↦ ?_
+    rcases h3 with hA3 | h3
+    swap
+    · exact .done _ (.inr (.inr (.inr (.inr (.inr h3)))))
+    refine (hb_ret hp hE H hA3).bind fun st4 h4 ↦ ?_
+    rcases h4 with ⟨g4, hA4⟩ | ⟨hpc4, he, s', tag, hrows, htag, hout⟩ | h4
+    · -- `heap_base`'s `Ok`: the run's test
+      refine hA4.walk hp wHbOk ⟨trivial, rfl, trivial⟩
+        ⟨fun st5 hl5 ↦ ?_, fun st5 hl5 ↦ ?_, trivial⟩
+      · obtain ⟨hm5, hc5, hpc5⟩ := hl5
+        obtain ⟨hb, s1, hhb, hA5⟩ := chk_at hlo hl hA4 hm5 hpc5 hc5.1
+        refine (WitnessStack.pop_run hp hE hO hG hSp hpop hps hfail H popCode loopCode rfl
+          (heapBaseS_own hhb) hl (F := fw c) (fun _ h ↦ .inl h)
+          (fun _ _ _ hsid hg h hp ↦ dirty_fw H rfl (Or.inr ⟨rfl, hsid⟩) rfl hg h hp)
+          hA5).mono fun st6 h6 ↦ ?_
+        rcases h6 with ⟨hpc6, hrun, vs, st0, hmod, hN⟩ | ⟨hsid, hrun, f, hmod, g', hA6⟩ | h6
+        · exact .inl ⟨hpc6, hcell, hb, s1, hhb, hrun, vs, st0, hmod, hN⟩
+        · obtain ⟨hpc6, hO6⟩ := err_at H hsid hA6
+          exact .inr (.inl ⟨hpc6, hcell, hb, s1, hhb, hrun, f, hmod, hO6⟩)
+        · exact .inr (.inr (.inr (.inr (.inr h6))))
+      · obtain ⟨hm5, hc5, hpc5⟩ := hl5
+        exact (run_err hp hE H hlo hl hA4 hm5 hpc5 hc5.1).mono fun _ h ↦
+          h.elim (fun ⟨h1, hb, s1, hhb, hgt, h2⟩ ↦ .inr (.inr (.inr (.inr (.inl
+            ⟨h1, hcell, hb, s1, hhb, hgt, h2⟩)))))
+            fun h ↦ .inr (.inr (.inr (.inr (.inr h))))
+    · exact .done _ (.inr (.inr (.inr (.inl ⟨hpc4, hcell, he, s', tag, hrows, htag, hout⟩))))
+    · exact .done _ (.inr (.inr (.inr (.inr (.inr h4)))))
+  · -- `a ≥ MAX_CELLS`
+    obtain ⟨hm, hc, hpc⟩ := hl1
+    have h0 : cellC.eval (entry.envAt k (gE c r sp ptr lo len) c.m0) = false := hc.1
+    rw [cellC_eval hg.1.fp hg.1.bs hfp hpt] at h0
+    have hge : maxCells ≤ c.fp + ptr := by
+      have := of_decide_eq_false h0
+      omega
+    exact (oom_err hp hE H hh hm hpc).mono fun _ h ↦
+      h.elim (fun h ↦ .inr (.inr (.inl ⟨h.1, hge, h.2⟩))) fun h ↦ .inr (.inr (.inr (.inr (.inr h))))
+
+end
+
+#guard_axioms spec
+
+end ProverX64V3Clmul.Execute.SegWalk.WitnessHeap
