@@ -240,17 +240,17 @@ theorem grp0 (c : BitVec 64) : c + BitVec.ofNat 64 (16 * 0) = c := by
   rw [Nat.mul_zero]; exact BitVec.add_zero _
 
 /-- **The hint map's drop's contract**, the form `Drop.Tail.callDrop` takes: for the map at RDI
-(`HX`), its blocks `all` given back to the runtime, its callees' stack `S`. -/
+(`HX`), its blocks `all` given back to the runtime, its callees' stack `S`, the hole left alone. -/
 @[expose] def HintsDropSpec (rt : Runtime) (S : Nat) : Prop :=
   ∀ (h : BitVec 64) (all : List Blk) (σ : RtState), Spec (Kraken.label! entryLabel)
-    (fun m ↦ Pre hF rt S σ (objs h) all m ∧ HX h all m) (Post hF rt S σ all)
+    (fun m ↦ Pre hF rt S σ (objs h) all m ∧ HX h all m) (fun m m' ↦ Post hF rt S σ all m m' ∧ HoleKept m m')
 
 /-- **The hint map's drop meets its contract**, using `free`'s (`FreeSpec`, its stack `Sf` within the
 drop's callees' `S`): the map at RDI, its blocks `all` given back. -/
 theorem hints_spec (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S)
     (h : BitVec 64) (all : List Blk) (σ : RtState) :
     Spec (Kraken.label! entryLabel) (fun m ↦ Pre hF rt S σ (objs h) all m ∧ HX h all m)
-      (Post hF rt S σ all) := by
+      (fun m m' ↦ Post hF rt S σ all m m' ∧ HoleKept m m') := by
   intro m0 ⟨V, hrdi, hall, htab, hjt⟩
   subst hall
   rw [hp.label entry_at, entry_eq]
@@ -277,7 +277,7 @@ theorem hints_spec (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt Sf) 
       unfold hintsBlocks; simp only [show fieldOf m0.dmem h 1 = 0 from hm0, ↓reduceIte]
     have P := V.pushed hwf hm1 q0_find q0_written q0_rsp
     have T : Tail hF rt S σ (hintsBlocks m0.dmem h) m0 st1.data [] st1 :=
-      ⟨P.rsp, hdf1.trans V.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.nil_prefix⟩
+      ⟨P.rsp, hdf1.trans V.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.nil_prefix, HoleKept.refl _⟩
     rw [hnil] at V T ⊢
     exact ret_done V P hdk T (rest := []) (b22_in_code.trans hp.1 (List.cons_ne_nil _ _))
       (q22_exit ▸ q22.run) (wf0 ⟨V.frm_mapped (T.kept P), V.frm_noWrap⟩) (m_n T.rsp 0) q22_mem q22_regs.1
@@ -291,7 +291,7 @@ theorem hints_spec (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt Sf) 
     have P := V.pushed hwf hm2 q1_find q1_written q1_regs.1
     have C : Cx k rt S Sf σ h m0 st2.data := ⟨V, P, hp, hdk, hfree, hSf, hrdi, htab, hjt, hm0⟩
     have T : Tail hF rt S σ (hintsBlocks m0.dmem h) m0 st2.data [] st2 :=
-      ⟨P.rsp, hdf2.trans (hdf1.trans V.df), ⟨σ, Frame.refl P.pre, rfl⟩, List.nil_prefix⟩
+      ⟨P.rsp, hdf2.trans (hdf1.trans V.df), ⟨σ, Frame.refl P.pre, rfl⟩, List.nil_prefix, HoleKept.refl _⟩
     have h8 : LW m0 st2.data.dmem 8 h.toNat := by
       unfold LW
       rw [loc_written hm2 rfl (by decide) q1_find8]
