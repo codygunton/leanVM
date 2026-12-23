@@ -490,7 +490,7 @@ theorem cJo_obs (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSo : observeS
       JmF.frame hLnw hag2 ⟨cs0, hjc, hv⟩
   · -- the inputs: off the stack, none of the `ProverState`'s
     refine (Classical.byContradiction fun hne => ?_ : st2.data.dmem.get? p = st1.data.dmem.get? p).trans (hin1 p hp)
-    obtain ⟨hreg, -, -, -, hret, -⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 p hp
+    obtain ⟨hreg, -, -, -, hret, -⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 p hp
     rcases hchg2 p hne with hc | hc
     · exact hret hc
     · rw [h30, inRange_iff (by (simp (config := { failIfUnchanged := false }) only [stateSize, psSize, rcSize] at *; omega))] at hc
