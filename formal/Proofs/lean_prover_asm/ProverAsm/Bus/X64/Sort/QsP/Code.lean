@@ -6,7 +6,7 @@ public import ProverAsm.Bus.X64.Sort.QsL.Entry
 /-!
 # `quicksort<(usize, Placement)>`'s code as a Lomuto `quicksort`
 
-`CP`: the ingested code, its jump table, the small sort's label and the walks from `QsP.Walks` with their checks.
+`CP`: the ingested code, its jump table, its callees' labels and the walks from `QsP.Walks` with their checks.
 -/
 
 namespace ProverAsm.Bus.X64.Sort.QsP
@@ -24,7 +24,14 @@ def CP : QsL.Code sP where
   code := code
   jt := jumpTable code
   smallL := smallSortLabel
+  heapL := heapsortLabel
+  m3L := median3Label
   wE := ⟨wEntry.S0, wEntry.S1, wEntry, okELp, okESmall, regsE1.1, regsE1.2⟩
+  wLp := ⟨_, wLp, chkLp _ wLp⟩
+  wM3 := ⟨_, wM3, chkM3 _ wM3⟩
+  wAn
+    | false => ⟨_, wAn, chkAn _ wAn⟩
+    | true => ⟨_, wAnB, chkAnB _ wAnB⟩
 
 end
 

@@ -26,22 +26,21 @@ set_option Elab.async false
 @[expose] public section
 
 /-- An element of `sz` bytes ordered by its `usize` key, the word at `ko`. -/
-structure Elem (α : Type) (sz : Nat) where
+structure Elem (α : Type) (sz ko : Nat) where
   At : DataMem → BitVec 64 → α → Prop
   key : α → Nat
-  ko : Nat
   moves : Moves At sz
   mapped : ElemMapped At sz
   hkey : ∀ d a x, At d a x → UsizeAt d (off a ko) (key x)
   hko : ko + 8 ≤ sz
 
 /-- The order: by the key. -/
-def Elem.Le {α : Type} {sz : Nat} (E : Elem α sz) (x y : α) : Prop := E.key x ≤ E.key y
+def Elem.Le {α : Type} {sz ko : Nat} (E : Elem α sz ko) (x y : α) : Prop := E.key x ≤ E.key y
 
-theorem Elem.le_trans {α : Type} {sz : Nat} (E : Elem α sz) : ∀ a b c : α, E.Le a b → E.Le b c → E.Le a c :=
+theorem Elem.le_trans {α : Type} {sz ko : Nat} (E : Elem α sz ko) : ∀ a b c : α, E.Le a b → E.Le b c → E.Le a c :=
   fun _ _ _ h1 h2 => Nat.le_trans h1 h2
 
-theorem Elem.le_total {α : Type} {sz : Nat} (E : Elem α sz) : ∀ a b : α, E.Le a b ∨ E.Le b a :=
+theorem Elem.le_total {α : Type} {sz ko : Nat} (E : Elem α sz ko) : ∀ a b : α, E.Le a b ∨ E.Le b a :=
   fun a b => Nat.le_total (E.key a) (E.key b)
 
 /-- A shape's facts: the frame's at the entry's alignment (`bounds`); the code's addresses of the median's
@@ -68,7 +67,7 @@ theorem limF_ok [Kraken.Labels] {sz : Nat} {α : Type} {xs : List α} {m0 : Mach
     {g : Nat → BitVec 64} : Qs.LimOk sz 96 xs m0 A g limF := fun q hq => .inl (limF_fr q hq)
 
 /-- The precondition. -/
-abbrev Pre [Kraken.Labels] (s : Shape) {α : Type} (E : Elem α s.sz) (rt : Runtime) (S L : Nat) (σ : RtState)
+abbrev Pre [Kraken.Labels] (s : Shape) {α : Type} (E : Elem α s.sz s.ko) (rt : Runtime) (S L : Nat) (σ : RtState)
     (xs : List α) (m0 : MachineData) : Prop :=
   Qs.Pre E.At s.sz E.Le rt S L σ xs m0
 
@@ -78,7 +77,7 @@ abbrev AtP [Host] (s : Shape) {α : Type} (k S : Nat) (σ : RtState) (xs : List 
   Qs.AtQ s.sz 96 k S σ xs m0 c P g st
 
 section
-variable [Kraken.Labels] (s : Shape) {α : Type} [Inhabited α] (E : Elem α s.sz) (rt : Runtime) (S L : Nat)
+variable [Kraken.Labels] (s : Shape) {α : Type} [Inhabited α] (E : Elem α s.sz s.ko) (rt : Runtime) (S L : Nat)
   (σ : RtState) (xs : List α) (m0 : MachineData)
 
 /-- The pivot's region and offset in a partition's start (`pl r o`, `pe r o`): `v[0]` or `v[1]` in region 1, or
@@ -130,7 +129,7 @@ def PRq (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 end
 
 section
-variable [Host] {s : Shape} {α : Type} {E : Elem α s.sz} {rt : Runtime} {S L : Nat} {σ : RtState} {xs : List α}
+variable [Host] {s : Shape} {α : Type} {E : Elem α s.sz s.ko} {rt : Runtime} {S L : Nat} {σ : RtState} {xs : List α}
   {m0 : MachineData} {k : Nat}
 
 /-- The entry's ghosts. -/

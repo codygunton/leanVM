@@ -25,10 +25,9 @@ set_option Elab.async false
 abbrev T := Nat × Nat × Nat
 
 /-- The element, by `index`. -/
-def EP : QsL.Elem T sP.sz where
+def EP : QsL.Elem T sP.sz sP.ko where
   At := TripleAt
   key := fun x => x.2.2
-  ko := 16
   moves := tripleAt_moves
   mapped := tripleAt_mapped
   hkey := fun _ _ _ h => h.2.2
@@ -45,15 +44,6 @@ abbrev Pre [Kraken.Labels] (rt : Runtime) (S L : Nat) (σ : RtState) (xs : List 
 
 section
 variable [Kraken.Labels] {E : Env}
-
-theorem ev_q8 {a : Sym} {n : Nat} (ha : a.eval E = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) :
-    (q8Of a).eval E = BitVec.ofNat 64 (n / 8) := by
-  show BinOp.apply .shr .W64 (a.eval E) (BitVec.ofNat 64 3) = _
-  apply BitVec.eq_of_toNat_eq
-  simp only [BinOp.apply, low, ext, shiftCount, shiftMask, Width.bits, BitVec.setWidth_eq, BitVec.toNat_ofNat]
-  rw [ha, show (BitVec.setWidth 8 3#64).toNat &&& 63 = 3 by decide, BitVec.ushiftRight_eq,
-    BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn,
-    Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) hn)]
 
 theorem ev_x3 {a : Sym} {m : Nat} (ha : a.eval E = BitVec.ofNat 64 m) :
     (x3 a).eval E = BitVec.ofNat 64 (3 * m) := by
@@ -76,7 +66,7 @@ theorem ev_shl5 {a : Sym} {y : Nat} (ha : a.eval E = BitVec.ofNat 64 y) (hy : 32
 /-- The second candidate's address, `v[4 (n / 8)]`. -/
 theorem ev_vB {v n : Sym} {w : BitVec 64} {N : Nat} (hv : v.eval E = w) (hn : n.eval E = BitVec.ofNat 64 N)
     (hN : N < 2 ^ 60) : (vBOf v n).eval E = w + BitVec.ofNat 64 (24 * (4 * (N / 8))) := by
-  have hq := ev_q8 hn (by omega)
+  have hq := QsL.ev_q8 hn (by omega)
   have h3 := ev_x3 hq
   rw [vBOf, ev_add, hv, ev_shl5 h3 (by omega)]
   congr 2
@@ -85,7 +75,7 @@ theorem ev_vB {v n : Sym} {w : BitVec 64} {N : Nat} (hv : v.eval E = w) (hn : n.
 /-- The third candidate's address, `v[7 (n / 8)]`. -/
 theorem ev_vC {v n : Sym} {w : BitVec 64} {N : Nat} (hv : v.eval E = w) (hn : n.eval E = BitVec.ofNat 64 N)
     (hN : N < 2 ^ 60) : (vCOf v n).eval E = w + BitVec.ofNat 64 (24 * (7 * (N / 8))) := by
-  have hq := ev_q8 hn (by omega)
+  have hq := QsL.ev_q8 hn (by omega)
   rw [vCOf, ev_add, hv]
   show w + BinOp.apply .mul .W64 ((q8Of n).eval E) (BitVec.ofNat 64 168) = _
   simp only [BinOp.apply, low_W64, ext_W64]

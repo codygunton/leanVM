@@ -53,6 +53,9 @@ def pushW : List Write :=
 /-- The partition's copy of `v[1]` at `8`, its `w` words (ghosts `45` on). -/
 def copyW (w : Nat) : List Write := (List.range w).map fun j => ⟨0, 8 + 8 * j, 8, .var (45 + j)⟩
 
+/-- `n / 8`, the median's runs' length. -/
+def q8Of (n : Sym) : Sym := .bin .shr .W64 n (.lit 3)
+
 /-- The pivot's address as `an` and `pl` index it. -/
 def pvA : Sym := .bin .add .W64 (.var 20) (.var 24)
 
@@ -61,6 +64,8 @@ the left count (ghost 30) after `v + sz` (`leftA`) and at the count (`cntA`), as
 facts (`bounds`). -/
 structure Shape where
   sz : Nat
+  /-- The key's offset in an element. -/
+  ko : Nat
   vBOf : Sym → Sym → Sym
   vCOf : Sym → Sym → Sym
   leftA : Sym

@@ -1,13 +1,11 @@
 module
 
-public import ProverAsm.Bus.X64.Sort.QsL.PivStep
+public import ProverAsm.Bus.X64.Sort.QsL.Code
 
 /-!
-# A Lomuto `quicksort`'s code and its entry
+# A Lomuto `quicksort`'s entry
 
-`Code s`: a monomorph of shape `s`: its code, jump table, its callees' labels, and its walks from the cuts with their
-checks, which its own module decides. `entry_step`: from the entry, fewer than `33` elements tail-call the small
-sort, else the loop's head.
+`entry_step`: from the entry, fewer than `33` elements tail-call the small sort, else the loop's head.
 -/
 
 namespace ProverAsm.Bus.X64.Sort.QsL
@@ -22,27 +20,12 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- The entry's test: `33` elements or more. -/
-def c33 : SBool := .not (.cmp .ult .W64 (.var 4) (.lit 33))
-
-/-- **A monomorph of the Lomuto `quicksort`** of shape `s`: its code, jump table, the small sort's label, and its
-walks with their checks. -/
-structure Code (s : Shape) where
-  code : List Directive
-  jt : List (Nat × Nat)
-  smallL : Label
-  /-- The entry: the loop's head from `33` elements, else the small sort's tail call. -/
-  wE : ∃ S0 S1, run code jt (cuts s) (entry s).i (entry s).S = some
-      [⟨[(c33, true)], S0, .at s.iLp⟩, ⟨[(c33, false)], S1, .out smallL⟩] ∧
-    edgeOk2 (σE s) (entry s) (lp s) 1 S0 limF = true ∧ tailOk 96 (entry s).toCut S1 limF = true ∧
-    S1.reg .rdi = some (.var 5) ∧ S1.reg .rsi = some (.var 4)
-
 section
-variable [Host] {s : Shape} {α : Type} {E : Elem α s.sz} {rt : Runtime} {S L k : Nat}
+variable [Host] {s : Shape} {α : Type} {E : Elem α s.sz s.ko} {rt : Runtime} {S L k : Nat}
   {σ : RtState} {xs : List α} {m0 : MachineData}
 
 /-- The function's end. -/
-abbrev DoneQ (s : Shape) {α : Type} (E : Elem α s.sz) (rt : Runtime) (S : Nat) (σ : RtState) (xs : List α)
+abbrev DoneQ (s : Shape) {α : Type} (E : Elem α s.sz s.ko) (rt : Runtime) (S : Nat) (σ : RtState) (xs : List α)
     (m0 : MachineData) : MachineState → Prop :=
   DoneP E.At s.sz E.Le rt S σ xs m0
 

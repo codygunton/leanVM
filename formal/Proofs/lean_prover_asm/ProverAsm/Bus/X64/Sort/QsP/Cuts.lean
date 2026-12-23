@@ -18,7 +18,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 
 @[expose] public section
 
-export QsL (rs0 frD pushW copyW pvA limF)
+export QsL (rs0 frD pushW copyW pvA limF q8Of)
 
 /-- The frame's base is 16-aligned (RSP 8 past a multiple of 16 at the entry, 88 bytes below): the copy's
 `vmovaps`. -/
@@ -33,9 +33,6 @@ def loopR : List (Reg64 × Sym) :=
 
 /-- `3 x`, as `lea (x, x, 2)` computes it. -/
 def x3 (x : Sym) : Sym := .bin .add .W64 x (.bin .mul .W64 x (.lit 2))
-
-/-- `n / 8` of `n`. -/
-def q8Of (n : Sym) : Sym := .bin .shr .W64 n (.lit 3)
 
 /-- `v[4 (n / 8)]`'s address. -/
 def vBOf (v n : Sym) : Sym := .bin .add .W64 v (.bin .shl .W64 (x3 (q8Of n)) (.lit 5))
@@ -55,6 +52,7 @@ def cntA : Sym := .bin .add .W64 (.var 20) (.bin .mul .W64 (x3 (.var 30)) (.lit 
 /-- The shape. -/
 def sP : QsL.Shape where
   sz := 24
+  ko := 16
   vBOf := vBOf
   vCOf := vCOf
   leftA := leftA

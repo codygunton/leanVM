@@ -35,6 +35,15 @@ theorem ev_sub (a b : Sym) : (Sym.bin .sub .W64 a b).eval E = a.eval E - b.eval 
   show BinOp.apply .sub .W64 (a.eval E) (b.eval E) = _
   simp only [BinOp.apply, low_W64, ext_W64]
 
+theorem ev_q8 {a : Sym} {n : Nat} (ha : a.eval E = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) :
+    (q8Of a).eval E = BitVec.ofNat 64 (n / 8) := by
+  show BinOp.apply .shr .W64 (a.eval E) (BitVec.ofNat 64 3) = _
+  apply BitVec.eq_of_toNat_eq
+  simp only [BinOp.apply, low, ext, shiftCount, shiftMask, Width.bits, BitVec.setWidth_eq, BitVec.toNat_ofNat]
+  rw [ha, show (BitVec.setWidth 8 3#64).toNat &&& 63 = 3 by decide, BitVec.ushiftRight_eq,
+    BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn,
+    Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) hn)]
+
 /-- The limit less one. -/
 theorem ev_dec32 (a : Sym) (h1 : 1 ≤ (a.eval E).toNat) (h2 : (a.eval E).toNat < 2 ^ 32) :
     ((Sym.bin .sub .W32 a (.lit 1)).eval E).toNat = (a.eval E).toNat - 1 := by
@@ -70,7 +79,7 @@ end
 /-! ## Into the loop's head -/
 
 section
-variable [Host] {s : Shape} {α : Type} {E : Elem α s.sz} {rt : Runtime} {S L k : Nat} {σ : RtState}
+variable [Host] {s : Shape} {α : Type} {E : Elem α s.sz s.ko} {rt : Runtime} {S L k : Nat} {σ : RtState}
   {xs : List α} {m0 : MachineData}
   {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
 

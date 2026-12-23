@@ -5,8 +5,12 @@ public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.EdgeFast
 public import Elf.X64.Sym.Cfg.Call2
 public import ProverAsm.Commit.X64.Finish.Kit
+public import ProverAsm.Bus.X64.Sort.QsL.Code
+public import ProverAsm.Heavy
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Sort.QsP.Cuts
+public meta import ProverAsm.Bus.X64.Sort.QsL.Code
+public meta import ProverAsm.Contract.Sort.Unstable
 public meta import Bridge.ProverX64V3Clmul.Code.Witness.SplitStackClosure1Closure05
 
 /-!
@@ -23,6 +27,7 @@ namespace ProverAsm.Bus.X64.Sort.QsP
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.Witness.SplitStackClosure1Closure05
 open ProverAsm.Commit.X64.Finish (tailOk)
+open ProverAsm.Contract.Sort (heapsortLabel median3Label)
 
 set_option Elab.async false
 
@@ -214,6 +219,22 @@ theorem covFe0Lp : (fe0.dirty ++ limF).all (covered (σFeLp wFe0.S1) [] fe0 lp) 
 theorem okFeASmall : tailOk 96 feA.toCut wFeA.S0 (lim2 24) = true := by decide +kernel
 theorem okFeALp : edgeOk2 (σFeLp wFeA.S1) feA lp 1 wFeA.S1 (lim2 24) = true := by decide +kernel
 theorem covFeALp : (feA.dirty ++ limF).all (covered (σFeLp wFeA.S1) [] feA lp) = true := by decide +kernel
+
+
+/-! ## The kit's checks -/
+
+theorem chkLp : ∀ lv, run code (jumpTable code) cuts lp.i lp.S = some lv →
+    lv.all (QsL.lpOk sP heapsortLabel median3Label) = true := by
+  intro lv h; rw [wLp] at h; cases h; heavy_decide
+
+theorem chkM3 : ∀ lv, run code (jumpTable code) cuts m3.i m3.S = some lv → lv.all (QsL.m3Ok sP) = true := by
+  intro lv h; rw [wM3] at h; cases h; heavy_decide
+
+theorem chkAn : ∀ lv, run code (jumpTable code) cuts an.i an.S = some lv → lv.all (QsL.anOk sP an) = true := by
+  intro lv h; rw [wAn] at h; cases h; heavy_decide
+
+theorem chkAnB : ∀ lv, run code (jumpTable code) cuts anB.i anB.S = some lv → lv.all (QsL.anOk sP anB) = true := by
+  intro lv h; rw [wAnB] at h; cases h; heavy_decide
 
 end
 

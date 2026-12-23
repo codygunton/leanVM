@@ -23,7 +23,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {s : Shape} {α : Type} {E : Elem α s.sz} {rt : Runtime} {S L k : Nat} {σ : RtState} {xs : List α} {m0 : MachineData}
+variable [Host] {s : Shape} {α : Type} {E : Elem α s.sz s.ko} {rt : Runtime} {S L k : Nat} {σ : RtState} {xs : List α} {m0 : MachineData}
   {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
 
 /-- **The entry's ancestor pivot** as a region: outside the outer memory and the stack, data memory. -/
@@ -167,7 +167,8 @@ theorem pc_regOk (hpre : Pre s E rt S L σ xs m0) (hsz : 0 < s.sz) {B : Cut2} {r
     (hrs : B.regions g' = [(g' 17, 104), (g' 20, 2 * s.sz)] ++ (if r = 2 then [(g' 29, s.sz)] else []))
     (hborn : B.born = if r = 2 then [1, 2] else [1]) {pre cur : List α}
     (hlen : (pre ++ cur).length = xs.length) {i : Nat} (hi : i < cur.length) (h2 : 2 ≤ cur.length)
-    (e20 : g' 20 = off (reg m0 .rdi) (s.sz * pre.length)) (e29 : g' 29 = off (reg m0 .rdi) (s.sz * (pre.length + i))) :
+    (e20 : g' 20 = off (reg m0 .rdi) (s.sz * pre.length))
+    (e29 : r = 2 → g' 29 = off (reg m0 .rdi) (s.sz * (pre.length + i))) :
     ∀ r', 1 ≤ r' → ∀ b n, (B.regions g')[r']? = some (b, n) → RegOk s.sz 96 S σ xs m0 B r' b n := by
   intro r' hr' b n hb
   rw [hrs] at hb
@@ -183,7 +184,7 @@ theorem pc_regOk (hpre : Pre s E rt S L σ xs m0) (hsz : 0 < s.sz) {B : Cut2} {r
     · simp only [h, ↓reduceIte, List.cons_append, List.getElem?_cons_succ, List.getElem?_cons_zero,
         List.nil_append, Option.some.injEq, Prod.mk.injEq] at hb
       obtain ⟨rfl, rfl⟩ := hb
-      exact el_regOk (m := 1) hpre (by simp [hborn, h]) hlen (by omega) (by decide) e29 (Nat.mul_one _).symm hsz
+      exact el_regOk (m := 1) hpre (by simp [hborn, h]) hlen (by omega) (by decide) (e29 h) (Nat.mul_one _).symm hsz
     · simp [h] at hb
   | r' + 3, hb => by_cases h : r = 2 <;> simp [h] at hb
 
@@ -192,7 +193,7 @@ theorem pc_ap (hpre : Pre s E rt S L σ xs m0) {B : Cut2} {r : Nat} {g' : Nat �
     (hrs : B.regions g' = [(g' 17, 104), (g' 20, 2 * s.sz)] ++ (if r = 2 then [(g' 29, s.sz)] else []))
     {pre cur : List α} (hlen : (pre ++ cur).length = xs.length) {i : Nat} (hi : i < cur.length)
     (hi2 : r = 2 → 2 ≤ i) (e20 : g' 20 = off (reg m0 .rdi) (s.sz * pre.length))
-    (e29 : g' 29 = off (reg m0 .rdi) (s.sz * (pre.length + i))) :
+    (e29 : r = 2 → g' 29 = off (reg m0 .rdi) (s.sz * (pre.length + i))) :
     ∀ r1 r2 b n b2 n2, 1 ≤ r1 → 1 ≤ r2 → r1 ≠ r2 → (B.regions g')[r1]? = some (b, n) →
       (B.regions g')[r2]? = some (b2, n2) → (r1 ∉ B.ro ∨ r2 ∉ B.ro) → Apart b n b2 n2 := by
   intro r1 r2 b n b2 n2 h1 h2 hne hb hb2 _
@@ -210,7 +211,7 @@ theorem pc_ap (hpre : Pre s E rt S L σ xs m0) {B : Cut2} {r : Nat} {g' : Nat �
     have a1 : (g' 20).toNat = (reg m0 .rdi).toNat + s.sz * pre.length := by
       rw [e20, off, toNat_add_ofNat _ _ (by omega)]
     have a2 : (g' 29).toNat = (reg m0 .rdi).toNat + s.sz * (pre.length + i) := by
-      rw [e29, off, toNat_add_ofNat _ _ (by omega)]
+      rw [e29 hr, off, toNat_add_ofNat _ _ (by omega)]
     have : r1 < 3 := by
       by_contra h; rw [List.getElem?_eq_none (by simp; omega)] at hb; cases hb
     have : r2 < 3 := by
@@ -237,7 +238,7 @@ theorem pc_ap (hpre : Pre s E rt S L σ xs m0) {B : Cut2} {r : Nat} {g' : Nat �
 theorem pc_al {B : Cut2} {r : Nat} {o : Int} {g' : Nat → BitVec 64} {d : MachineData}
     (hal : B.aliases = [(.var 20, 1, 0), (pvA, r, o)])
     (hrs : B.regions g' = [(g' 17, 104), (g' 20, 2 * s.sz)] ++ (if r = 2 then [(g' 29, s.sz)] else []))
-    {i : Nat} (hpos : PosOk s r o i) (h24 : g' 24 = BitVec.ofNat 64 (s.sz * i)) (h29 : g' 29 = g' 20 + g' 24) :
+    {i : Nat} (hpos : PosOk s r o i) (h24 : g' 24 = BitVec.ofNat 64 (s.sz * i)) (h29 : r = 2 → g' 29 = g' 20 + g' 24) :
     ∀ q ∈ B.aliases, q.1.eval (B.envAt k g' d) = (B.envAt k g' d).base q.2.1 + BitVec.ofInt 64 q.2.2 := by
   have hb1 : (B.envAt k g' d).base 1 = g' 20 := by
     show ((B.regions g')[1]?.map (·.1)).getD 0 = _; rw [hrs]; rfl
@@ -252,7 +253,7 @@ theorem pc_al {B : Cut2} {r : Nat} {o : Int} {g' : Nat → BitVec 64} {d : Machi
     rcases hpos with ⟨rfl, rfl, -⟩ | ⟨rfl, rfl, hi1⟩
     · have hb2 : (B.envAt k g' d).base 2 = g' 29 := by
         show ((B.regions g')[2]?.map (·.1)).getD 0 = _; rw [hrs]; rfl
-      rw [hb2, h29, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+      rw [hb2, h29 rfl, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
     · rw [hb1, h24, show (s.sz * (i : Int)) = ((s.sz * i : Nat) : Int) by omega, BitVec.ofInt_natCast]
 end
 
