@@ -427,10 +427,10 @@ abbrev RtFootG (σ0 : RtState) (T : Nat) (sc : Scratches) (taken : List (BitVec 
   RtFoot σ Sr d1 x ∨ RtMem σ0 T sc.lines m0.dmem x ∨ InRegions taken x
 
 /-- **A runtime call's effect after a dispatch** (`rt_callEff` over `RtAtM`): the call's footprint
-(`RtFoot`) or the extra bytes `E` it may change, memory a call may change along the dispatch, the
-outer memory's or not data memory at the entry, the runtime after it at `σ'`; `G` in the leaf's
-ranges `clim` or `E`, and what of it the runtime owns after the call such memory. -/
-theorem rt_callEffE (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
+(`RtFoot`) or the extra bytes `E` it may change, the outer memory's or not data memory at the entry,
+the runtime after it at `σ'`; `G` in the leaf's ranges `clim` or `E`, and what of it the runtime owns
+after the call memory a call may change along the dispatch. -/
+theorem rt_callEffO (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
     (hSr : Sr + 3200 ≤ S) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A B : Cut2}
     {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) H A (fun g d => Base m0 g d ∧ Q g d) g st)
@@ -438,7 +438,7 @@ theorem rt_callEffE (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff 
     (hr : rspOf st1.data = g 24 - 8#64) {taken : List (BitVec 64 × Nat)} (htk : taken ⊆ freedB a) {σ σ' : RtState}
     (hrt : RtAtM rt σ0 m0 T sc.lines taken σ st1.data)
     {G : BitVec 64 → Prop} (hpost : RtPost rt Sr σ σ' G st1.data st2.data)
-    {E : BitVec 64 → Prop} (hE : ∀ x, E x → RtMem σ0 T sc.lines m0.dmem x ∨ InRegions taken x)
+    {E : BitVec 64 → Prop} (hE : ∀ x, E x → Out σ0 S m0 T sc a x ∨ Unm m0 x)
     {clim : List (Nat × Nat × Nat)} (hG : ∀ x, G x → InLim (A.envAt k g st.data) clim x ∨ E x)
     (hG' : ∀ x, G x → σ'.own x → RtMem σ0 T sc.lines m0.dmem x ∨ InRegions taken x)
     (hap : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[r]? = some (b, n) →
@@ -469,11 +469,32 @@ theorem rt_callEffE (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff 
     · exact rtMem_out htk (hrt.2.2 x h)
     · exact .inl (callee_out hpre hSr hA.p.1.loc hr h)
     · exact .inr (unm x h)
-    · exact rtMem_out htk (hE x h)
+    · exact hE x h
   · rcases hown x h with h' | h' | h'
     · exact hrt.2.2 x h'
     · exact .inl (.inr (.inl (unm x h')))
     · exact hG' x h' h
+
+/-- **A runtime call's effect after a dispatch** (`rt_callEffO`), the extra bytes `E` memory a call
+may change along the dispatch (`rtMem_out`). -/
+theorem rt_callEffE (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
+    (hSr : Sr + 3200 ≤ S) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A B : Cut2}
+    {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) H A (fun g d => Base m0 g d ∧ Q g d) g st)
+    {Sy : SState} {st1 st2 : MachineState} (hm : Match (A.envAt k g st.data) Sy st1.data)
+    (hr : rspOf st1.data = g 24 - 8#64) {taken : List (BitVec 64 × Nat)} (htk : taken ⊆ freedB a) {σ σ' : RtState}
+    (hrt : RtAtM rt σ0 m0 T sc.lines taken σ st1.data)
+    {G : BitVec 64 → Prop} (hpost : RtPost rt Sr σ σ' G st1.data st2.data)
+    {E : BitVec 64 → Prop} (hE : ∀ x, E x → RtMem σ0 T sc.lines m0.dmem x ∨ InRegions taken x)
+    {clim : List (Nat × Nat × Nat)} (hG : ∀ x, G x → InLim (A.envAt k g st.data) clim x ∨ E x)
+    (hG' : ∀ x, G x → σ'.own x → RtMem σ0 T sc.lines m0.dmem x ∨ InRegions taken x)
+    (hap : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[r]? = some (b, n) →
+      ∀ i < n, ¬(RtFoot σ Sr st1.data (b + BitVec.ofNat 64 i) ∨ E (b + BitVec.ofNat 64 i)))
+    {g' : Nat → BitVec 64} {p : Nat} :
+    CallEff (A.envAt k g st.data) (Out σ0 S m0 T sc a) m0 B g' p clim (fun x => RtFoot σ Sr st1.data x ∨ E x)
+      st1.data st2.data ∧
+      RtAtM rt σ0 m0 T sc.lines taken σ' st2.data :=
+  rt_callEffO hpre hSr hA hm hr htk hrt hpost (fun x h => rtMem_out htk (hE x h)) hG hG' hap
 
 /-- **A runtime call's effect after a dispatch** (`rt_callEffE`), the extra bytes all memory a call
 may change along the dispatch: the footprint `RtFootG`. -/

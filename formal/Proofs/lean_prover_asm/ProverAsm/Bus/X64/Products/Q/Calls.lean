@@ -194,9 +194,10 @@ def CoarsenLive [Kraken.Labels] (S : Nat) (σ σ' : RtState) (m m' : MachineData
 /-- **`coarsen(out, runs, len)` from a cut of `Q`** (`q_rtcallS`), `out` the local area's slot at
 offset `o` (RDI, 24 bytes), in the leaf's call ranges `clim`: the bytes the call writes are `out`'s,
 which it does not give the runtime (`NoGift`); the result's block, if any, is off the stack
-(`handed_off`). `CoarsenPost`'s live blocks (`hlv`, `CoarsenLive`) a hypothesis until a-rlcd's
-5919da6e36 is merged; the precondition (`hPc`) and, after the call, `B`'s new regions, aliases and
-bounds and `X'` given. -/
+(`handed_off`). The live blocks after it (`CoarsenLive`) a named hypothesis (`hlv`, from
+`CoarsenPost`'s other conjuncts) until a-rlcd's 5919da6e36, whose `CoarsenPost` states them, is
+merged; the precondition (`hPc`) and, after the call, `B`'s new regions, aliases and bounds and `X'`
+given. -/
 theorem q_coarsen (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
     {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hco : ProverAsm.Contract.Bus.Balance.CoarsenSpec rt Sr)
     {A B : Cut2} (hAs : Std A)
@@ -223,9 +224,10 @@ theorem q_coarsen (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     (hoc : ∃ q ∈ clim, q.2.1 ≤ o ∧ o + 24 ≤ q.2.2) {ones : List (Nat × Nat)}
     (hPc : ∀ σr, RtAtM rt σ0 m0 T sc.lines (freedB a) σr st1.data → X σr g st1.data →
       ProverAsm.Contract.Bus.Balance.CoarsenPre rt Sr σr ones st1.data)
-    (hlv : ∀ σr m', ProverAsm.Contract.Bus.Balance.CoarsenPost rt Sr σr ones st1.data m' →
-      ∃ σ' p cap, m'.df = false ∧ RtPost rt Sr σr σ' (InRange (reg st1.data .rdi) 24) st1.data m' ∧
-        NoGift σr σ' st1.data ∧ KeepsLive σr σ' ∧ CoarsenLive Sr σr σ' st1.data m' p cap)
+    (hlv : ∀ σr m' σ' p cap, RtPost rt Sr σr σ' (InRange (reg st1.data .rdi) 24) st1.data m' →
+      NoGift σr σ' st1.data → KeepsLive σr σ' →
+      ProverAsm.Statement.Commit.UsizeAt m'.dmem (reg st1.data .rdi) cap →
+      Owned Sr σr σ' (fun _ ↦ False) st1.data m' p (16 * cap) → CoarsenLive Sr σr σ' st1.data m' p cap)
     (hg : ∀ st2 : MachineState, ∀ j, PQG j → gC σ res resM (A.envAt k g st.data) st2.data j = g j)
     (hpost : ∀ σr, RtAtM rt σ0 m0 T sc.lines (freedB a) σr st1.data → X σr g st1.data →
       ∀ (st2 : MachineState),
@@ -270,7 +272,8 @@ theorem q_coarsen (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
       exact R.loc_scratch hpre hS hb hi)
     hown hXl (fun σr hrt hx1 => hPc σr hrt hx1) hg fun σr hrt hx1 st2 hq => ?_
   obtain ⟨hfr, hal, hbd, hX'⟩ := hpost σr hrt hx1 st2 hq
-  obtain ⟨σ', p', cap, hdf2, hpost', hng, hkl, hcl⟩ := hlv σr st2.data hq
+  obtain ⟨σ', p', cap, hdf2, hpost', hng, hkl, -, -, hcap, how⟩ := id hq
+  have hcl := hlv σr st2.data σ' p' cap hpost' hng hkl hcap how
   refine ⟨σ', InRange (reg st1.data .rdi) 24, hpost', hkl, fun x hx => ?_, fun x hx ho => ?_,
     fun b hb => ?_, hdf2, hfr, hal, hbd, hX' σ'⟩
   · obtain ⟨j, hj, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hx
