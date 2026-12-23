@@ -87,6 +87,13 @@ theorem ok641_0 : ((run code jumpTargets stops (c641 0).i (c641 0).S).getD []).a
         l.S.reg .rsp == some (.ptr 8 (-8)) && l.S.reg .rdi == some (x3 (.bin .mul .W64 capL (.lit 8))))) = true := by
   heavy_decide
 
+/-- **`c670 → c678`**: the leaf at `c678` passes `edgeOk2` with no ghost set, its write `next`'s slot,
+under `next`'s block not null (`nz60`). -/
+theorem ok670_0 : ((run code jumpTargets stops (c670 0).i (c670 0).S).getD []).all (fun l =>
+    l.stop != .at 678 || (edgeOk2 [] (c670 0) (c678 0) 25 l.S [(8, 160, 168)] &&
+      decide (l.conds.head? = some (nz60, true)))) = true := by
+  heavy_decide
+
 end
 
 end ProverAsm.Bus.X64.Products.BL

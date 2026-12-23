@@ -89,6 +89,9 @@ def capL : Sym :=
 `layers[level]`, the tail's flag (84). -/
 abbrev σ641 : List (Nat × Sym) := [(61, .load o0 8 8), (62, .load o0 16 8), (84, neL)]
 
+/-- `next`'s block (ghost 60) not null: the walk from `c670` reaches `c678` under it. -/
+def nz60 : SBool := .not (.cmp .eq .W64 (.bin .and .W64 (.var 60) (.var 60)) (.lit 0))
+
 /-! ## The refuted stops -/
 
 /-- `D`'s bits `112` are `48`: the walk from `c389` reaches 403 when this is false. -/

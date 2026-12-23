@@ -42,9 +42,9 @@ cap, pointer, length) stored as `build_layers` leaves them (`LayersOf`). -/
 structure RtB [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (T : Nat)
     (pool wp cell : BitVec 64) (sc : Scratches) (a : ProductsArgs) (t : Nat) (σ : RtState)
     (g : Nat → BitVec 64) (d : MachineData) : Prop where
-  rt : RtAtM rt σ0 m0 T sc.lines a.taken σ d
+  rt : RtAtM rt σ0 m0 T sc.lines (freedB a) σ d
   live : ∀ b ∈ σ0.live, b ∉ freedB a → b ∉ sc.blocks T → b ∈ σ.live
-  pool : PoolNow σ0 m0 σ T pool wp cell sc a.taken d.dmem
+  pool : PoolNow σ0 m0 σ T pool wp cell sc (freedB a) d.dmem
   clones : ∀ t' : Fin 3, E.CloneOk σ0 m0 σ d (g (E.blkG t')) (a.leaves t').ones
   leaves : ∀ t' : Fin 3, t < t'.val →
     LeavesAt d.dmem (off (reg m0 .rsi) (leavesBytes * t'.val)) (a.bufs t') (a.leaves t')
@@ -92,19 +92,19 @@ theorem RtB.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     rw [hg (111 + 3 * t'.val) (.inr ⟨by omega, by omega⟩), hg (112 + 3 * t'.val) (.inr ⟨by omega, by omega⟩),
       hg (113 + 3 * t'.val) (.inr ⟨by omega, by omega⟩)]
     obtain ⟨ls, hl, hlo⟩ := h.layers t' ht'
-    exact ⟨ls, R.LayersAt.keep hl hs hk hN (fun y ⟨b, hb, hy⟩ => hA y (R.taken_regions hb hy)), hlo⟩
+    exact ⟨ls, R.LayersAt.keep hl hs hk hN (fun y hy => hA y (freed_regions hy)), hlo⟩
 
 /-- **`PB` across writes to the stack**, under ghosts `g'` that keep `PB`'s (`D`, `IN_TASK`'s
-address, the clones', `OnesG`'s, the earlier trees' layers'), the cut's facts carried by `hX`:
+address, the clones', `OnesG`'s, the earlier trees' layers'), the cut's facts `X` made `X'` by `hX`:
 `Base` given. -/
 theorem PB.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {t : Nat}
-    {X : RtState → (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64} {d d' : MachineData}
+    {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64} {d d' : MachineData}
     (h : PB rt S σ0 m0 T pool wp cell dtpoff sc a t X g d) (hb : Base m0 g' d')
     (hg : ∀ j, (j = 26 ∨ j = taskG ∨ (∃ t, j = E.blkG t) ∨ (420 ≤ j ∧ j < 427) ∨ (111 ≤ j ∧ j < 120)) →
       g' j = g j)
     {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W) (hk : Kept d.dmem d'.dmem)
-    (hR : ∀ x, W x → scratchRet m0 S x) (hX : ∀ σ, X σ g d → X σ g' d') :
-    PB rt S σ0 m0 T pool wp cell dtpoff sc a t X g' d' := by
+    (hR : ∀ x, W x → scratchRet m0 S x) (hX : ∀ σ, X σ g d → X' σ g' d') :
+    PB rt S σ0 m0 T pool wp cell dtpoff sc a t X' g' d' := by
   obtain ⟨σ, hB, hx⟩ := h.rt
   have ho := h.ones
   refine ⟨hb, ⟨fun t' => ?_, ?_⟩, by rw [hg 26 (.inl rfl)]; exact h.D, h.D64,
@@ -156,7 +156,7 @@ empty, its capacity `0` (`build_layers`' `Vec::new()`, which its `free` skips). 
 def Built (σ0 : RtState) (m0 : MachineData) (T : Nat) (lines : Nat → BitVec 64 × Nat)
     (a : ProductsArgs) (σ : RtState) (d : MachineData) (P : Array LeanVM.Parameters.E) (D level : Nat)
     (p : BitVec 64) : Prop :=
-  (p, 24 * (D + 1)) ∈ σ.live ∧ NewBlkM σ0 m0 T lines σ d p (24 * (D + 1)) ∧
+  (p, 24 * (D + 1)) ∈ σ.live ∧ NewBlkM σ0 m0 T lines (freedB a) σ d p (24 * (D + 1)) ∧
     ∀ j ≤ D, ∃ l, LayerAt σ0 m0 T lines a σ d (off p (24 * j)) l ∧
       if j ≤ level ∧ j % 2 = 0 then StoresLevel l ((LeanVM.Prover.treeLayers D P).getD j #[])
       else l = [] ∧ UsizeAt d.dmem (off p (24 * j)) 0
@@ -171,20 +171,140 @@ structure XL (σ0 : RtState) (m0 : MachineData) (T : Nat) (lines : Nat → BitVe
   next : (g 72).toNat = (g 58).toNat + 2
   le : (g 72).toNat ≤ a.D
 
-/-- **`next`'s block** (ghost 60) for the level `cur` (ghost 61, `|cur|` ghost 62): live and handed
-out during the call, of at least `|cur| / 4` scalars (the code's `capS`, the word at 96). -/
-def NextBlk (σ0 : RtState) (m0 : MachineData) (T : Nat) (lines : Nat → BitVec 64 × Nat)
-    (σ : RtState) (g : Nat → BitVec 64) (d : MachineData) (cap : Nat) : Prop :=
-  (g 60, 24 * cap) ∈ σ.live ∧ NewBlkM σ0 m0 T lines σ d (g 60) (24 * cap) ∧ (g 62).toNat / 4 ≤ cap
+/-- The header of `layers[level]` (ghost 44 `layers`' block, ghost 58 the level). -/
+def hdrL (g : Nat → BitVec 64) : BitVec 64 := off (g 44) (24 * (g 58).toNat)
 
-/-- **After `next`'s `malloc`** (`c670` on): the loop's facts, the current level (`layers[level]`,
-ghosts 61 and 62: pointer and length) as its header holds it, `next`'s block. -/
+/-- **The current level** (`layers[level]`) as the loop reads it: its header's pointer and length
+the ghosts 61 and 62, the tail's flag (84) whether its length is no multiple of four. The level's
+entries are `Built`'s layer at the header. -/
+def CurW (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  UsizeAt d.dmem (off (hdrL g) 8) (g 61).toNat ∧ UsizeAt d.dmem (off (hdrL g) 16) (g 62).toNat ∧
+    (g 84).toNat = if (g 62).toNat % 4 = 0 then 0 else 1
+
+/-- **`next`'s block** (ghost 60) for the level of length ghost 62: live and handed out during the
+call, of the code's capacity `capS` (the word at 96): `⌈(⌊|cur| / 4⌋ + tail) / 4⌉ · 4` scalars. -/
+def NextBlk (σ0 : RtState) (m0 : MachineData) (T : Nat) (lines : Nat → BitVec 64 × Nat)
+    (a : ProductsArgs) (σ : RtState) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  let cap := ((g 62).toNat / 4 + (g 84).toNat + 3) / 4 * 4
+  (g 60, 24 * cap) ∈ σ.live ∧ NewBlkM σ0 m0 T lines (freedB a) σ d (g 60) (24 * cap)
+
+/-- **At `c670`**, after `next`'s `malloc`: the loop's facts, the current level (`CurW`), `next`'s
+block null (the walk then stops at `handle_alloc_error`) or `NextBlk`. -/
+def X670 (σ0 : RtState) (m0 : MachineData) (T : Nat) (lines : Nat → BitVec 64 × Nat)
+    (a : ProductsArgs) (t : Fin 3) (σ : RtState) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  XL σ0 m0 T lines a t σ g d ∧ CurW g d ∧ (g 60 = 0 ∨ NextBlk σ0 m0 T lines a σ g d)
+
+/-- **From `next`'s slot on** (`c678`): the loop's facts, the current level (`CurW`), `next`'s
+block. -/
 structure XN (σ0 : RtState) (m0 : MachineData) (T : Nat) (lines : Nat → BitVec 64 × Nat)
     (a : ProductsArgs) (t : Fin 3) (σ : RtState) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   loop : XL σ0 m0 T lines a t σ g d
-  cur : ∃ l, EsAt d.dmem (g 61) l ∧ (g 62).toNat = l.length ∧
-    StoresLevel l ((LeanVM.Prover.treeLayers a.D (a.P t)).getD (g 58).toNat #[])
-  next : ∃ cap, NextBlk σ0 m0 T lines σ g d cap
+  cur : CurW g d
+  next : NextBlk σ0 m0 T lines a σ g d
+
+section
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
+  {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
+
+omit [Host] in
+/-- **`Built` across writes** that miss memory a call may change at the entry and the blocks it may
+free (the layers' block's bytes are one or the other). -/
+theorem Built.keep {σ : RtState} {d d' : MachineData} {P : Array LeanVM.Parameters.E} {D level : Nat}
+    {p : BitVec 64} (h : Built σ0 m0 T sc.lines a σ d P D level p) {W : BitVec 64 → Prop}
+    (hs : SameOutside d.dmem d'.dmem W) (hk : Kept d.dmem d'.dmem) (hN : ∀ y, RtMem σ0 T sc.lines m0.dmem y → ¬W y)
+    (hA : ∀ y, InRegions (freedB a) y → ¬W y) : Built σ0 m0 T sc.lines a σ d' P D level p := by
+  obtain ⟨hlv, hnew, hj⟩ := h
+  refine ⟨hlv, hnew.kept hk, fun j hjD => ?_⟩
+  obtain ⟨l, hl, hc⟩ := hj j hjD
+  have hx : ∀ i < 24, ¬W (off p (24 * j) + BitVec.ofNat 64 i) := fun i hi => by
+    rw [off, addr_add]
+    exact ((hnew.2.2 _ (by omega)).1).elim (hN _) (hA _)
+  refine ⟨l, R.LayerAt.keep hl hs hk hN hA hx, ?_⟩
+  revert hc
+  split
+  · exact id
+  · exact fun hc => ⟨hc.1, R.UsizeAt.keep hc.2 hs fun i hi => hx i (by omega)⟩
+
+/-- **`Built` across a runtime call** (`RtPost`) that keeps the live blocks and is given nothing,
+entered at `d1` from the local area's base with the live blocks apart from the runtime's memory. -/
+theorem Built.rtCall (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
+    (hSr : Sr + 3200 ≤ S) {l : BitVec 64} (hl : LocOk m0 l) {σ σ' : RtState} {d1 d2 : MachineData}
+    (hd : rspOf d1 = l - 8#64) {P : Array LeanVM.Parameters.E} {D level : Nat} {p : BitVec 64}
+    (h : Built σ0 m0 T sc.lines a σ d1 P D level p) (hla : LiveApart σ d1.dmem)
+    (hpost : RtPost rt Sr σ σ' (fun _ => False) d1 d2) (hkl : KeepsLive σ σ') :
+    Built σ0 m0 T sc.lines a σ' d2 P D level p := by
+  obtain ⟨hlv, hnew, hj⟩ := h
+  have hla' := hpost.2.2.1
+  refine ⟨hkl _ hlv, ⟨fun i hi => hpost.1.2 _ (hnew.1 i hi), hnew.2.1,
+    fun i hi => ⟨(hnew.2.2 i hi).1, hla'.1 _ (hkl _ hlv) i hi⟩⟩, fun j hjD => ?_⟩
+  obtain ⟨l, hlj, hc⟩ := hj j hjD
+  have hx : ∀ i < 24, ¬RtFoot σ Sr d1 (off p (24 * j) + BitVec.ofNat 64 i) := fun i hi => by
+    rw [off, addr_add]
+    exact R.blk_not_foot hpre hSr hl hd hla hlv hnew (by omega)
+  refine ⟨l, R.LayerAt.rtCall hpre hSr hl hd hlj hla hpost (fun i hi => ⟨hx i hi, id⟩)
+    fun _ _ _ _ _ hlv' => ⟨hkl _ hlv', fun _ _ => id⟩, ?_⟩
+  revert hc
+  split
+  · exact id
+  · exact fun hc => ⟨hc.1, R.UsizeAt.keep hc.2 hpost.2.2.2.1 fun i hi hr => by
+      rcases hr with hr | hr | hr | hr
+      · exact hx i (by omega) (.inl hr)
+      · exact hx i (by omega) (.inr (.inl hr))
+      · exact hr
+      · exact hx i (by omega) (.inr (.inr hr))⟩
+
+/-- **`RtB` across a runtime call** (`RtPost`) that keeps the live blocks and is given nothing,
+entered at `d1` from the local area's base, the runtime after it at `σ'` (`hrt'`, by
+`rt_callEffM`) with the pool ready (`hpool`), under ghosts `g'` that keep the clones' and the
+earlier trees' layers'. -/
+theorem RtB.rtCall (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
+    (hSr : Sr + 3200 ≤ S) {l : BitVec 64} (hl : LocOk m0 l) {t : Nat} {σ σ' : RtState}
+    {g g' : Nat → BitVec 64} {d1 d2 : MachineData} (hd : rspOf d1 = l - 8#64) (hk0 : Kept m0.dmem d1.dmem)
+    (h : RtB rt S σ0 m0 T pool wp cell sc a t σ g d1) (hpost : RtPost rt Sr σ σ' (fun _ => False) d1 d2)
+    (hkl : KeepsLive σ σ') (hrt' : RtAtM rt σ0 m0 T sc.lines (freedB a) σ' d2)
+    (hpool : PoolNow σ0 m0 σ' T pool wp cell sc (freedB a) d2.dmem)
+    (hg : ∀ j, ((∃ t, j = E.blkG t) ∨ (111 ≤ j ∧ j < 120)) → g' j = g j) :
+    RtB rt S σ0 m0 T pool wp cell sc a t σ' g' d2 := by
+  have hk : Kept d1.dmem d2.dmem := hpost.1.2
+  have hla' := hpost.2.2.1
+  have hso := hpost.2.2.2.1
+  have hown := hpost.2.2.2.2.1
+  have hla : LiveApart σ d1.dmem := h.rt.2.1.1
+  have hstk : ∀ y, scratch d1 Sr y → scratchRet m0 S y := fun y hy =>
+    (callee_stack hpre hSr hl hd (Nat.lt_of_lt_of_le hy (Nat.le_add_right _ _))).1
+  /- the `Leaves`' bytes: arguments', data memory -/
+  have hlvm : ∀ t' : Fin 3, ∀ x, InRegions (leavesFoot (off (reg m0 .rsi) (leavesBytes * t'.val)) (a.bufs t')
+      (a.leaves t')) x → (d1.dmem.get? x).isSome := fun t' x hx =>
+    hk0 x (regionsRc_mapped hpre (let ⟨r, hr, hxr⟩ := leaves_foot hpre t' hx; ⟨r, List.mem_append_left _ hr, hxr⟩))
+  refine ⟨hrt', fun b hb h1 h2 => hkl _ (h.live b hb h1 h2), hpool, fun t' => ?_, fun t' ht' => ?_,
+    fun t' ht' x hx ho => ?_, R.PsAt.rtCall hpre hSr hl hd h.ps h.rt hpost hkl
+      (fun _ h => h.elim), fun t' ht' => ?_⟩
+  · rw [hg _ (.inl ⟨t', rfl⟩)]
+    exact (h.clones t').keep hk hso (fun x hx hno hsome hr => by
+      rcases hr with hr | hr | hr | hr
+      · exact hno hr
+      · exact new_not_stack hpre hx (hstk _ hr)
+      · exact hr
+      · rw [Option.isNone_iff_eq_none.mp hr] at hsome; cases hsome) hkl hla'.1
+  · exact LeavesAt.keep (h.leaves t' ht') hso fun x hx hsome hr => by
+      rcases hr with hr | hr | hr | hr
+      · exact h.own t' ht' x hx hr
+      · exact regions_not_stack hpre (leaves_foot hpre t' hx) (hstk _ hr)
+      · exact hr
+      · rw [Option.isNone_iff_eq_none.mp hr] at hsome; cases hsome
+  · rcases hown x ho with ho | ho | ho
+    · exact h.own t' ht' x hx ho
+    · have := hlvm t' x hx
+      rw [Option.isNone_iff_eq_none.mp ho] at this
+      cases this
+    · exact ho
+  · have ht := t'.isLt
+    rw [hg (111 + 3 * t'.val) (.inr ⟨by omega, by omega⟩), hg (112 + 3 * t'.val) (.inr ⟨by omega, by omega⟩),
+      hg (113 + 3 * t'.val) (.inr ⟨by omega, by omega⟩)]
+    obtain ⟨ls, hL, hof⟩ := h.layers t' ht'
+    exact ⟨ls, R.LayersAt.rtCall hpre hSr hl hd hL hla hpost hkl (fun _ h => h.elim), hof⟩
+
+end
 
 /-- **Tree `t`'s `Leaves`' words** (`lv`): ghost `90 + i` the word at `8 i` of its 96 bytes at the
 entry. -/
@@ -224,20 +344,28 @@ theorem and_mask (y : Nat) (h : y < 2 ^ 59) : y &&& 576460752303423484 = y / 4 *
       exact Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le (Nat.div_lt_of_lt_mul (by omega))
         (Nat.pow_le_pow_right (by decide) h2))
 
-/-- **`next`'s capacity** (the code's `capS`, the word at 96): `⌊|cur| / 4⌋` plus the tail's flag
-(ghost 84), rounded up to a multiple of four, for a level (ghost 62) below `2^60`. -/
-theorem capS_toNat [Kraken.Labels] (env : Env) (hn : (env.vars 62).toNat < 2 ^ 60) (hne : (env.vars 84).toNat ≤ 1) :
-    (capS.eval env).toNat = ((env.vars 62).toNat / 4 + (env.vars 84).toNat + 3) / 4 * 4 := by
+/-- **`next`'s capacity** as the code computes it from a level's length `n` and the tail's flag
+`ne`: `⌊n / 4⌋ + ne` rounded up to a multiple of four, for `n` below `2^60`. -/
+theorem capOf_toNat [Kraken.Labels] (env : Env) (n ne : Sym) (hn : (n.eval env).toNat < 2 ^ 60)
+    (hne : (ne.eval env).toNat ≤ 1) :
+    ((Sym.bin .and .W64 (.bin .add .W64 (.lit 3) (.bin .add .W64 (.bin .shr .W64 n (.lit 2)) ne)) mask).eval
+      env).toNat = ((n.eval env).toNat / 4 + (ne.eval env).toNat + 3) / 4 * 4 := by
   have h2 : shiftCount .W64 (BitVec.ofNat 64 2) = 2 := by decide
-  simp only [capS, fullS, neS, nL, mask, Sym.eval, BinOp.apply, low_W64, ext_W64, h2, BitVec.toNat_and,
+  simp only [mask, Sym.eval, BinOp.apply, low_W64, ext_W64, h2, BitVec.toNat_and,
     BitVec.toNat_add, BitVec.toNat_ofNat]
-  rw [show ((env.vars 62).ushiftRight 2).toNat = (env.vars 62).toNat / 2 ^ 2 from by
+  rw [show ((n.eval env).ushiftRight 2).toNat = (n.eval env).toNat / 2 ^ 2 from by
     rw [BitVec.ushiftRight_eq, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]]
-  have e : (3 % 2 ^ 64 + ((env.vars 62).toNat / 2 ^ 2 + (env.vars 84).toNat) % 2 ^ 64) % 2 ^ 64 =
-      (env.vars 62).toNat / 4 + (env.vars 84).toNat + 3 := by
+  have e : (3 % 2 ^ 64 + ((n.eval env).toNat / 2 ^ 2 + (ne.eval env).toNat) % 2 ^ 64) % 2 ^ 64 =
+      (n.eval env).toNat / 4 + (ne.eval env).toNat + 3 := by
     rw [Nat.mod_eq_of_lt (a := 3) (by decide), Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
     omega
   rw [e, Nat.mod_eq_of_lt (a := 576460752303423484) (by decide), and_mask _ (by omega)]
+
+/-- **`next`'s capacity** (the code's `capS`, the word at 96), the level ghost 62, the tail's flag
+ghost 84. -/
+theorem capS_toNat [Kraken.Labels] (env : Env) (hn : (env.vars 62).toNat < 2 ^ 60) (hne : (env.vars 84).toNat ≤ 1) :
+    (capS.eval env).toNat = ((env.vars 62).toNat / 4 + (env.vars 84).toNat + 3) / 4 * 4 :=
+  capOf_toNat env nL neS hn hne
 
 end
 

@@ -407,6 +407,155 @@ theorem PsAt.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
   h.frame hpre hs hk (fun x hr => .inl (hR x hr)) (FsAt.keep hfs hs fun i hi hr =>
     regions_not_stack hpre ⟨_, ps_mem, inRange_add_self (Nat.lt_of_lt_of_le hi (by show 240 ≤ 288; decide))⟩ (hR _ hr))
 
+/-- **A round constants' byte is no argument's.** -/
+theorem rc_not_regions (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {x : BitVec 64}
+    (hx : InRange TranscriptTier.rcAddr TranscriptTier.rcSize x) : ¬InRegions (a.regions m0) x := by
+  rintro ⟨r, hr, hxr⟩
+  have hP := (List.pairwise_append.mp hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2).2.2 _
+    (show r ∈ a.regions m0 ++ [(sc.tbs 0 + dtpoff, 1)] ++ ProverAsm.Statement.tlsIndexRegions [tlsIndex] from
+      List.mem_append_left _ (List.mem_append_left _ hr)) _ (List.mem_singleton_self _)
+  obtain ⟨⟨hnwr, -⟩, -, -⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 _
+    (List.mem_append_right _ (List.mem_singleton_self (TranscriptTier.rcAddr, TranscriptTier.rcSize)))
+  exact not_both (region_ok hpre hr).1 hnwr hP hxr hx
+
+/-- **The `ProverState`'s 288 bytes and the round constants' are none of the runtime's** along the
+call (`RtAtM`): not memory a call may change at the entry, in no block it may free. -/
+theorem psRc_not_own (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {σ : RtState}
+    {d : MachineData} (hrt : RtAtM rt σ0 m0 T sc.lines (freedB a) σ d) {x : BitVec 64}
+    (hx : InRange (reg m0 .rdx) 288 x ∨ InRange TranscriptTier.rcAddr TranscriptTier.rcSize x) : ¬σ.own x := by
+  intro ho
+  rcases hx with hx | hx
+  · obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hx
+    exact (hrt.2.2 _ ho).elim (regions_not_rtMem hpre ⟨_, ps_mem, hx⟩) ((ps_apart hpre).2 i hi)
+  have hrc : InRegions (a.regions m0 ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]) x :=
+    ⟨_, List.mem_append_right _ (List.mem_singleton_self _), hx⟩
+  rcases hrt.2.2 _ ho with (h | h | ⟨i, hi, h⟩) | h
+  · exact regionsRc_not_own hpre hrc h
+  · have := regionsRc_mapped hpre hrc
+    rw [Option.isNone_iff_eq_none.mp h] at this
+    cases this
+  · exact hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 x (blocks_regions (line_blocks ⟨i, hi, h⟩))
+      ⟨_, List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _)), hx⟩
+  · exact rc_not_regions hpre hx (freed_regions h)
+
+/-- **The `ProverState` across a runtime call** (`RtPost`, the runtime from `σ` to `σ'` keeping the
+live blocks, the caller giving it `G`) entered at `d1` from the local area's base (RSP `l - 8`, `Sr`
+bytes of stack), the runtime at `σ` along the call (`RtAtM`): its bytes and its blocks', live, are
+none of the runtime's, data memory and off the stack; `G` misses the arguments, the round constants
+and the live blocks. -/
+theorem PsAt.rtCall (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
+    (hSr : Sr + 3200 ≤ S) {l : BitVec 64} (hl : LocOk m0 l) {σ σ' : RtState} {d1 d2 : MachineData}
+    (hd : rspOf d1 = l - 8#64) {sp : Sponge} {bytes : List UInt8}
+    (h : PsAt S σ0 m0 T sc a σ (reg m0 .rdx) sp bytes d1) (hrt : RtAtM rt σ0 m0 T sc.lines (freedB a) σ d1)
+    {G : BitVec 64 → Prop} (hpost : RtPost rt Sr σ σ' G d1 d2) (hkl : KeepsLive σ σ')
+    (hG : ∀ x, G x → ¬InRegions (a.regions m0 ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]) x ∧
+      ¬InRegions σ.live x) :
+    PsAt S σ0 m0 T sc a σ' (reg m0 .rdx) sp bytes d2 := by
+  have hla' := hpost.2.2.1
+  have hso := hpost.2.2.2.1
+  have hk : Kept d1.dmem d2.dmem := hpost.1.2
+  have hla : LiveApart σ d1.dmem := hrt.2.1.1
+  obtain ⟨pv, hP, hprov, hrcAt⟩ := h
+  have hstk : ∀ y, scratch d1 Sr y → scratchRet m0 S y := fun y hy =>
+    (callee_stack hpre hSr hl hd (Nat.lt_of_lt_of_le hy (Nat.le_add_right _ _))).1
+  /- the blocks: the entry's, off the stack, or the proof's handed out during the call -/
+  have hblk : ∀ b ∈ ({ a.ps.heap with proof := pv } : TranscriptTier.PsHeap).blocks, ∀ y, InRange b.1 b.2 y →
+      ¬scratchRet m0 S y := fun b hb y hy => by
+    have hent : b ∈ a.ps.heap.blocks → ¬scratchRet m0 S y := fun hb => regions_not_stack hpre ⟨b, by
+      simp only [ProductsArgs.regions, List.mem_append]
+      exact .inl (.inr (List.mem_cons_of_mem _ hb)), hy⟩
+    simp only [TranscriptTier.PsHeap.blocks, List.mem_append] at hb
+    rcases hb with (hb | hb) | hb
+    · rcases hprov with he | hh
+      · exact hent (by
+          simp only [TranscriptTier.PsHeap.blocks, List.mem_append]
+          exact .inl (.inl (by rw [show a.ps.heap.proof.block 1 = pv.block 1 from he.symm]; exact hb)))
+      · obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hy
+        exact ((hh b hb).2.2 i hi).2.2
+    · exact hent (by simp only [TranscriptTier.PsHeap.blocks, List.mem_append]; exact .inl (.inr hb))
+    · exact hent (by simp only [TranscriptTier.PsHeap.blocks, List.mem_append]; exact .inr hb)
+  have hlive := ProverAsm.Transcript.X64Tier.ProverStateAt.mapped hP
+  have hbl : ∀ b ∈ ({ a.ps.heap with proof := pv } : TranscriptTier.PsHeap).blocks, b ∈ σ.live := by
+    obtain ⟨-, hpr, -, hol, hsl, hslots, -⟩ := hP
+    intro r hr
+    unfold TranscriptTier.PsHeap.blocks at hr
+    rcases List.mem_append.mp hr with hr | hr
+    · rcases List.mem_append.mp hr with hr | hr
+      · exact (hpr.2.1 r hr).1
+      · exact (hol r hr).1
+    · obtain ⟨v, hv, hr⟩ := List.mem_flatMap.mp hr
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hv
+      exact ((hslots i (hsl ▸ hi) hi).2.1 r hr).1
+  have hR : ∀ p, InRegions ((reg m0 .rdx, TranscriptTier.psSize) ::
+      ({ a.ps.heap with proof := pv } : TranscriptTier.PsHeap).blocks) p →
+      ¬(σ.own p ∨ scratch d1 Sr p ∨ G p ∨ (d1.dmem.get? p).isNone) := by
+    rintro p ⟨b, hb, hp⟩ hr
+    obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hp
+    have hmap := hlive b hb i hi
+    rcases List.mem_cons.mp hb with rfl | hb'
+    · have hps : InRegions (a.regions m0 ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)])
+          (reg m0 .rdx + BitVec.ofNat 64 i) := ⟨_, List.mem_append_left _ ps_mem, hp⟩
+      rcases hr with hr | hr | hr | hr
+      · exact psRc_not_own hpre hrt (.inl hp) hr
+      · exact regionsRc_not_stack hpre hps (hstk _ hr)
+      · exact (hG _ hr).1 hps
+      · rw [Option.isNone_iff_eq_none.mp hr] at hmap; cases hmap
+    · rcases hr with hr | hr | hr | hr
+      · exact hla.1 b (hbl b hb') i hi hr
+      · exact hblk b hb' _ hp (hstk _ hr)
+      · exact (hG _ hr).2 ⟨b, hbl b hb', hp⟩
+      · rw [Option.isNone_iff_eq_none.mp hr] at hmap; cases hmap
+  refine ⟨pv, ProverAsm.Transcript.X64Tier.ProverStateAt.keep hP hkl hk hso hR,
+    hprov.imp_right fun hh b hb => ⟨fun i hi => hk _ ((hh b hb).1 i hi), (hh b hb).2.1, fun i hi =>
+      ⟨((hh b hb).2.2 i hi).1, hla'.1 b (hkl b (hbl b (List.mem_append_left _ (List.mem_append_left _ hb)))) i hi,
+        ((hh b hb).2.2 i hi).2.2⟩⟩,
+    BytesAt.keep hrcAt hso fun i hi hr => ?_⟩
+  have hlen : ProverAsm.Statement.Keccak.rcBytes.length = TranscriptTier.rcSize :=
+    ProverAsm.Keccak.X64.Scalar.rcBytes_length
+  have hx : InRange TranscriptTier.rcAddr TranscriptTier.rcSize (TranscriptTier.rcAddr + BitVec.ofNat 64 i) :=
+    inRange_add_self (hlen ▸ hi)
+  have hrc : InRegions (a.regions m0 ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)])
+      (TranscriptTier.rcAddr + BitVec.ofNat 64 i) := ⟨_, List.mem_append_right _ (List.mem_singleton_self _), hx⟩
+  rcases hr with hr | hr | hr | hr
+  · exact psRc_not_own hpre hrt (.inr hx) hr
+  · exact regionsRc_not_stack hpre hrc (hstk _ hr)
+  · exact (hG _ hr).1 hrc
+  · rw [hrcAt i hi] at hr; cases hr
+
+/-- **A live block handed out during the call** (`NewBlkM`) is off a runtime call's footprint
+(`RtFoot`), entered at `d1` from the local area's base: none of the runtime's (`LiveApart`), off the
+stack, data memory. -/
+theorem blk_not_foot (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
+    (hSr : Sr + 3200 ≤ S) {l : BitVec 64} (hl : LocOk m0 l) {σ : RtState} {d1 : MachineData}
+    (hd : rspOf d1 = l - 8#64) (hla : LiveApart σ d1.dmem) {p : BitVec 64} {n : Nat} (hlv : (p, n) ∈ σ.live)
+    (hnew : NewBlkM σ0 m0 T sc.lines (freedB a) σ d1 p n) {i : Nat} (hi : i < n) :
+    ¬RtFoot σ Sr d1 (p + BitVec.ofNat 64 i) := by
+  rintro (h | h | h)
+  · exact hla.1 _ hlv i hi h
+  · exact rtMemT_not_stack hpre (hnew.2.2 i hi).1
+      (callee_stack hpre hSr hl hd (Nat.lt_of_lt_of_le h (Nat.le_add_right _ _))).1
+  · have := hnew.1 i hi
+    rw [Option.isNone_iff_eq_none.mp h] at this
+    cases this
+
+/-- **A tree's layers across a runtime call** (`LayerAt.rtCall`) that keeps the live blocks, `G`
+missing them. -/
+theorem LayersAt.rtCall (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
+    (hSr : Sr + 3200 ≤ S) {l : BitVec 64} (hl : LocOk m0 l) {σ σ' : RtState} {d1 d2 : MachineData}
+    (hd : rspOf d1 = l - 8#64) {cap p len : BitVec 64} {ls : List (Array E)}
+    (h : LayersAt σ0 m0 T sc.lines a σ d1 cap p len ls) (hla : LiveApart σ d1.dmem) {G : BitVec 64 → Prop}
+    (hpost : RtPost rt Sr σ σ' G d1 d2) (hkl : KeepsLive σ σ') (hG : ∀ x, G x → ¬InRegions σ.live x) :
+    LayersAt σ0 m0 T sc.lines a σ' d2 cap p len ls := by
+  obtain ⟨hlen, hc, hlive, hnew, hj⟩ := h
+  have hla' := hpost.2.2.1
+  refine ⟨hlen, hc, hkl _ hlive, ⟨fun i hi => hpost.1.2 _ (hnew.1 i hi), hnew.2.1,
+    fun i hi => ⟨(hnew.2.2 i hi).1, hla'.1 _ (hkl _ hlive) i hi⟩⟩, fun j hjl =>
+      LayerAt.rtCall hpre hSr hl hd (hj j hjl) hla hpost (fun i hi => ?_)
+        fun _ q _ _ _ hlv => ⟨hkl _ hlv, fun i hi hg => hG _ hg ⟨_, hlv, inRange_add_self hi⟩⟩⟩
+  have hi' : 24 * j + i < 24 * cap.toNat := by omega
+  rw [off, addr_add]
+  exact ⟨blk_not_foot hpre hSr hl hd hla hlive hnew hi', fun hg => hG _ hg ⟨_, hlive, inRange_add_self hi'⟩⟩
+
 /-- **`PR` across writes to the stack and to arguments' bytes** in no block the call may free (`freedB`), under
 ghosts `g'` that keep `PR`'s: `Base`, the run (`Rest`) and the `ProverState` after the writes given. -/
 theorem PR.frame (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
