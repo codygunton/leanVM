@@ -380,6 +380,16 @@ theorem Owns.mono (h : Owns bk T sc bs σ d) {bs' : List (BitVec 64 × Nat)} (hb
     (hnd : bs'.Nodup) : Owns bk T sc bs' σ d :=
   ⟨fun b hb => h.live b (hbs b hb), hnd, h.noLine.keep (fun _ _ _ _ => rfl) hbs, h.lines⟩
 
+/-- `Owns` of a sublist. -/
+theorem Owns.sub (h : Owns bk T sc bs σ d) {bs' : List (BitVec 64 × Nat)} (hs : bs'.Sublist bs) :
+    Owns bk T sc bs' σ d :=
+  h.mono (fun _ hb => hs.subset hb) (h.nodup.sublist hs)
+
+/-- `Owns` of a permutation. -/
+theorem Owns.perm (h : Owns bk T sc bs σ d) {bs' : List (BitVec 64 × Nat)} (hp : bs.Perm bs') :
+    Owns bk T sc bs' σ d :=
+  h.mono (fun _ hb => hp.mem_iff.mpr hb) (hp.nodup_iff.mp h.nodup)
+
 /-- `Owns` across a change of memory that keeps the scratches' cells and of the runtime that keeps the
 live blocks live (writes off the pool, a `KeepsLive` runtime call). -/
 theorem Owns.keep (h : Owns bk T sc bs σ d) (hc : CellsKept T sc d d') (hkl : KeepsLive σ σ') :

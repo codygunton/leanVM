@@ -5,6 +5,7 @@ public import ProverAsm.Bus.X64.Products.RL.CD.Cuts
 public import ProverAsm.Bus.X64.Products.RL.Facts
 public import ProverAsm.Bus.X64.Products.RL.Step
 public import ProverAsm.Bus.X64.Products.E.Step
+public import ProverAsm.Bus.X64.Products.RL.E.Step
 
 /-!
 # `gkr::prove_products_with`: `RL`'s parts c and d, from cut to cut
@@ -50,25 +51,46 @@ def cdPanics : List Nat := [8896, 8906]
 omit [Host] in
 theorem cdPanics_sites : ∀ n ∈ cdPanics, n ∈ panicSites := by decide
 
-/-- The trees part c has handled at its cut `i` (by directive): `t` at `cf<t>` (its old groups'
-block being freed), `t + 1` after tree `t`'s `free` or allocation, `3` at part d's entry. -/
-def cdIdx (i : Nat) : Nat :=
+/-- The trees part c is done with at its cut `i` (by directive), their groups' blocks set from then
+on: `t` at tree `t`'s `free` (`cf<t>`), after it (`fr<t>`) and after its allocation (`pm<t>`), `3`
+at part d's entry. -/
+def doneIdx (i : Nat) : Nat :=
   match i with
-  | 6334 => 0
-  | 7248 => 1
-  | 7306 => 2
-  | 6335 | 6352 => 1
-  | 7249 | 7267 => 2
-  | 7307 | 7325 | 7429 => 3
+  | 7248 | 7249 | 7267 => 1
+  | 7306 | 7307 | 7325 => 2
+  | 7429 => 3
   | _ => 0
 
 /-- The `free`s of the groups' old blocks (`cf<t>`). -/
 def cfCut (i : Nat) : Bool := i == 6334 || i == 7248 || i == 7306
 
+/-- After a `free` of a groups' old block (`fr<t>`). -/
+def frCut (i : Nat) : Bool := i == 6335 || i == 7249 || i == 7307
+
+/-- After a groups' block's allocation (`pm<t>`). -/
+def pmCut (i : Nat) : Bool := i == 6352 || i == 7267 || i == 7325
+
 omit [Host] in
-theorem cfCut_lt {i : Nat} (h : cfCut i = true) : cdIdx i < 3 := by
+theorem cfCut_lt {i : Nat} (h : cfCut i = true) : doneIdx i < 3 := by
   simp only [cfCut, Bool.or_eq_true, beq_iff_eq] at h
   rcases h with (rfl | rfl) | rfl <;> decide
+
+/-- Where a tree's groups' block is at a cut of part c: its old block held (`old`), freed
+(`freed`), a new one allocated, by `posix_memalign`'s outcome (`alloc`), or done, its block the
+one part d holds (`done`). -/
+inductive GK
+  | old | freed | alloc | done
+  deriving DecidableEq
+
+/-- Tree `t`'s groups' state at part c's cut `i`. -/
+def kd (i t : Nat) : GK :=
+  if t < doneIdx i then .done else if t = doneIdx i ∧ frCut i = true then .freed
+  else if t = doneIdx i ∧ pmCut i = true then .alloc else .old
+
+omit [Host] in
+theorem kd_done {i t : Nat} : kd i t = .done ↔ t < doneIdx i := by
+  unfold kd
+  split_ifs <;> simp_all
 
 /-- Ghost `j` not `0`: the branch a leaf takes when `j` is not `0` (`test`, `je`). -/
 def nzC (j : Nat) : SBool := .cmp .eq .W64 (.bin .and .W64 (.var j) (.var j)) (.lit 0)
@@ -80,13 +102,58 @@ theorem nzC_ne {env : Env} {j : Nat} (h : (nzC j).eval env = false) : env.vars j
   rw [h0]
   decide
 
-/-- Each leaf of a walk from `A` at a cut of `Bs` goes on to trees part c has handled no fewer of
-(`cdIdx`), and to a `cf<t>` only when tree `t`'s groups' capacity (ghost `1700 + 10 t + 7`) is not
-`0`. -/
-def xcOk (A : Cut2) (Bs : List Cut2) : Option (List Leaf) → Bool
+/-- The bound on a halved count past which its groups' bytes overflow (`.LBB384_1064`). -/
+def szBnd : Nat := 6004799503160661
+
+/-- A count's groups' bytes, `1536` a group: `(c << 9) + 2 (c << 9)`. -/
+def szS (c : Sym) : Sym :=
+  .bin .add .W64 (.bin .shl .W64 c (.lit 9)) (.bin .mul .W64 (.bin .shl .W64 c (.lit 9)) (.lit 2))
+
+/-- The count past the bound (`szBnd`): the overflow's branch. -/
+def bndS (c : Sym) : SBool := .and (.not (.cmp .ult .W64 c (.lit szBnd))) (.not (.cmp .eq .W64 c (.lit szBnd)))
+
+/-- The value `s` is `0` (`test`, `je`). -/
+def zS (s : Sym) : SBool := .cmp .eq .W64 (.bin .and .W64 s s) (.lit 0)
+
+/-- `posix_memalign`'s status (EAX, ghost 1230) not `0`. -/
+def eaxS : SBool := .not (.cmp .eq .W32 (.bin .and .W32 (.var 1230) (.var 1230)) (.lit 0))
+
+/-- **An edge from `A` to `B` keeps tree `t`'s groups** (`σ` its ghosts, `cs` its conditions): a tree
+done at `A` keeps its count and block (`1205 + 10 t`, `1207 + 10 t`); one done at `B` but not at `A`
+has its old block kept, its capacity (ghost `1707 + 10 t`) no less than its count, its block the old
+one (`1708 + 10 t`), or its new one (ghost 1231, `posix_memalign`'s success, its count kept), or its
+count `0` (its bytes `0`, no overflow). -/
+def tOk (A B : Cut2) (σ : List (Nat × Sym)) (cs : List (SBool × Bool)) (t : Nat) : Bool :=
+  let c := sv σ (1205 + 10 * t)
+  let z := cs.contains (zS (szS c), true) && cs.contains (bndS c, false)
+  match kd A.i t, kd B.i t with
+  | .done, .done => (σ.lookup (1205 + 10 * t)).isNone && (σ.lookup (1207 + 10 * t)).isNone
+  | .old, .old => true
+  | .old, .freed => true
+  | .old, .done => (cs.contains (.not (.cmp .ult .W64 (.var (1707 + 10 * t)) c), true) &&
+      sv σ (1207 + 10 * t) == .var (1708 + 10 * t)) || z
+  | .freed, .done => z
+  | .alloc, .done => ((σ.lookup (1205 + 10 * t)).isNone && sv σ (1207 + 10 * t) == .var 1231 &&
+      cs.contains (eaxS, false)) || z
+  | _, _ => false
+
+/-- A call of tree `t`'s `posix_memalign` (`l`): RDX its count's bytes, no overflow, not `0`. -/
+def pmOk (t : Nat) (l : Leaf) : Bool :=
+  l.S.reg .rdx == some (szS (.var (1205 + 10 * t))) && l.conds.contains (bndS (.var (1205 + 10 * t)), false) &&
+    l.conds.contains (zS (szS (.var (1205 + 10 * t))), false)
+
+/-- **A walk of part c from `A`**: each leaf at a cut `B` of `Bs` keeps the trees' groups (`tOk`) and
+goes to a `free` of tree `t`'s groups' old block only when its capacity (ghost `1700 + 10 t + 7`) is
+not `0`; each call returning to a cut of `Cs` (`callee`) sets none of `glKeep`'s ghosts, and a
+`posix_memalign`'s is tree `doneIdx A.i`'s (`pmOk`). -/
+def cOk (A : Cut2) (Bs Cs : List Cut2) (callee : Cut2 → Callee) : Option (List Leaf) → Bool
   | some lv => lv.all fun l => match l.stop with
-    | .at n => !(Bs.any (·.i == n)) || (decide (cdIdx A.i ≤ cdIdx n) &&
-        (!cfCut n || l.conds.contains (nzC (1700 + 10 * cdIdx n + 7), false)))
+    | .at n => Bs.all fun B => B.i != n ||
+        ((List.range 3).all fun t => tOk A B (σOf [] A B l.S) l.conds t) &&
+          (!cfCut n || l.conds.contains (nzC (1700 + 10 * doneIdx n + 7), false))
+    | .call _ n => Cs.all fun C => C.i != n ||
+        let ex := exOf (callee C).res (callee C).resM
+        (σOf ex A C l.S).all (fun q => !E.glKeep q.1) && !ex.any E.glKeep && (!pmCut n || pmOk (doneIdx A.i) l)
     | _ => true
   | none => false
 

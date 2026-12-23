@@ -124,6 +124,29 @@ theorem lbTq : ((run code jumpTargets stopsE (tq).i (tq).S).getD []).all (fun l 
 theorem crTq : callR tq pm (fun C => callee C.i) [(.rdi, .ptr 8 672), (.rsi, .lit 128)] (run code jumpTargets stopsE (tq).i (tq).S) = true := by
   heavy_decide
 
+/-! ### The walks keep the trees' groups' ghosts (`glKeep`, `glOk`) -/
+
+theorem glTi0 : glOk ti0 [tq] [] (fun _ => {}) (run code jumpTargets stopsE (ti0).i (ti0).S) = true := by
+  heavy_decide
+
+theorem glTi8535 : glOk (ti 8535) [c944] [] (fun _ => {}) (run code jumpTargets stopsE (ti 8535).i (ti 8535).S) = true := by
+  heavy_decide
+
+theorem glTi8539 : glOk (ti 8539) [c947] [] (fun _ => {}) (run code jumpTargets stopsE (ti 8539).i (ti 8539).S) = true := by
+  heavy_decide
+
+theorem glSf : glOk sf [sl, cutF 8350] [] (fun _ => {}) (run code jumpTargets stopsE (sf).i (sf).S) = true := by
+  heavy_decide
+
+theorem glZj : glOk zj [c944] [] (fun _ => {}) (run code jumpTargets stopsE (zj).i (zj).S) = true := by
+  heavy_decide
+
+theorem glC944 : glOk c944 [c967, c947] [] (fun _ => {}) (run code jumpTargets stopsE (c944).i (c944).S) = true := by
+  heavy_decide
+
+theorem glTq : glOk tq [zs] [pm] (fun C => callee C.i) (run code jumpTargets stopsE (tq).i (tq).S) = true := by
+  heavy_decide
+
 end
 
 end ProverAsm.Bus.X64.Products.RL.E
