@@ -276,12 +276,19 @@ def rkSet (P : PutCode) (S : SState) : Bool := P.rk.all fun p ↦ S.reg p.1 == s
 /-- The registers `rk` kept. -/
 def rkKept (P : PutCode) (S : SState) : Bool := keepsRegs (P.rk.map (·.1)) S
 
-/-- **The lookup's leaves**: a panic; another word written in the cell (`iC`, nothing stored, the
+/-- The page of the cell `a` (`a >> 16` on 32 bits) below the page table's length (`16` of the
+`Mem`). -/
+def pageLtC (a : Sym) : SBool :=
+  .cmp .ult .W64 (.bin .shr .W32 (.un .trunc .W32 a) (.lit 16)) (.load 2 16 8)
+
+/-- **The lookup's leaves**: the page's bound's panic, under the page past the table (dead: the
+cell is below `used`); another word written in the cell (`iC`, nothing stored, the
 registers `rs` kept, the lookup's `rl` free; a lane's test either polarity, `condFalse`); or the
 store (`iA`): the word's lanes from the frame's `q`, the state `2`, the count untouched, CL the
 old state's `linked`. -/
 def lookLeafOk (P : PutCode) (lf : Leaf) : Bool :=
-  stopLeaf P.jP lf ||
+  (stopLeaf P.jP lf &&
+    (hasC lf.conds ((pageLtC P.r).not, true) || hasC lf.conds (pageLtC P.r, false))) ||
   (isStop lf (.at P.iC) && hasC lf.conds (.not stateC, false) &&
     ([(0, P.e0), (8, P.e8), (16, P.e16)].any fun oe ↦ condFalse lf.conds (laneC oe.1 oe.2)) &&
     quietLeafM P.mr P.rs lf.S && memAt P lf.S) ||

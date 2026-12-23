@@ -64,23 +64,27 @@ theorem tag0 {d0 : DataMem} {eo : Nat} {f : Nat → Option UInt8} {pc : Nat} {eb
 
 /-- **The error to `tE` by a direct tail** (`direct`): from a call's return (`i`) with the error
 at the result slot `eo` (`NewErrAt`, a conflict's, tag `0`), the walk whose leaves copy it to the
-result at `tE` (`exitLeafOkAt tE eo lim2`, `err_tailG`): `PutPostAt`'s error branch, or a stop. -/
+result at `tE` (`exitLeafOkAt tE eo lim2`, `err_tailF`): `PutPostF`'s error branch, the frame from the
+put's start `m1` kept off the result and `lim2` (`hfr` to the call's return), or a stop. -/
 theorem err_direct (hpl : Placed ExecuteMem.code k) {P : PutCode}
     (hooF : P.eo + 8 + 104 ≤ frameBytes) {s0 s s2 : LS} {m0 m1 : MachineData} {a : Nat} {v : E}
     {fl : Fault} (hput : s.mem.put a v = .error fl) {eb : List Region} {st : MachineState} {i : Nat}
     (hpc : st.pc = Host.addrOf (k + i)) (hon : On c s2 L st.data)
     (hstep : Step c s0 s2 eb m0 st.data) (hkl : KeepsLocals c hl m0 st.data)
     (hfresh : ∀ b ∈ eb, b ∉ s2.blocks) (hks : s2.ks = s0.ks) (hes : s2.es = s0.es)
+    (hfr : ∀ p, InRange c.R walkFrame p → ¬ InRange (c.slot P.eo) errBytes p →
+      st.data.dmem.get? p = m1.dmem.get? p)
     {f : Nat → Option UInt8} {pc : Nat} (hnew : NewErrAt st.data.dmem (c.slot P.eo) f pc eb)
     (htag : ∀ i < 4, f i = some 0) {cuts : List Nat} {lv : List Leaf}
     (hw : run code jt cuts i putS0 = some lv)
     (hlv : lv.all (exitLeafOkAt P.tE P.eo P.lim2) = true) :
-    Eventually (step1 Host.exe) (PutPostAt c k hl s0 L m0 P P.eo P.tE m1 s a v) st :=
-  (err_tailG hpl hon hpc hooF hnew (tag0 hnew htag) (by decide) (bd := [])
+    Eventually (step1 Host.exe) (PutPostF c k hl s0 L m0 P P.eo P.tE m1 s a v) st :=
+  (err_tailF hpl hon hpc hooF hnew (tag0 hnew htag) (by decide) (bd := [])
     (fun _ h ↦ absurd h List.not_mem_nil) hw hlv).mono fun _ h ↦ match h with
-    | .inl ⟨hpc', hon', kl, hlift, herr⟩ => .inr (.inl ⟨hpc', KeepsLocals.trans hkl
-        (KeepsLocals.of_true kl), s2, eb, fl, hon', hlift hstep, herr, hfresh, hput, hks, hes⟩)
-    | .inr hs => .inl hs
+    | .inl ⟨hpc', hon', kl, hlift, herr, hfr'⟩ => ⟨.inr (.inl ⟨hpc', KeepsLocals.trans hkl
+        (KeepsLocals.of_true kl), s2, eb, fl, hon', hlift hstep, herr, hfresh, hput, hks, hes⟩),
+        .inr fun _ p hp hn hl2 ↦ (hfr' p hp hl2).trans (hfr p hp hn)⟩
+    | .inr hs => PutPostF.stop hs
 
 /-- **The error exit** from the error staged at `752(%rsp)` (`iE`): the loop at `s2`, a step from
 the handler's entry handing out the error's blocks `eb`, none of `s2`'s; the put failing. -/

@@ -17,6 +17,7 @@ namespace ProverX64V3Clmul.Execute.WalkMem.E5.Place
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.WalkMem
 open ProverX64V3Clmul.Execute.WalkMem.E3.Xor (slot_notLim)
+open ProverX64V3Clmul.Execute.SegRun (walkResBytes)
 open ProverX64V3Clmul.KeccakGkr (Frame not_isNone_of_isSome)
 
 @[expose] public section
@@ -64,7 +65,8 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.TempSafe.of_frame {s : LS} {m m'
 the entry handing out `eb`, a leaf that spilled frame bytes `lim` (off the locals) and calls `free`
 with RDI a temporary block `b` of `eb` (held once): at `free`'s return (`i`), the loop at `s` with
 the runtime's new state, the step handing out `eb.erase b`; the locals kept, the callee-saved
-registers as at the call, the frame above `R` as at the call and, off `lim`, as at `m`, and the bytes of the other temporary blocks apart from `b` as at `m`. -/
+registers as at the call, the frame above `R` as at the call and, off `lim`, as at `m`, the bytes of
+the other temporary blocks apart from `b` as at `m`, and the result's as at the call. -/
 theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.free_leaf (hfree : FreeSpec c.rt c.S) (h0 : On c s0 L m0) (hon : On c s L m)
     (hst : Step c s0 s eb m0 m) {ex : List Region} {ro : List Nat} {ret : BitVec 64}
     (hwf : (c.env m ex ro ret).WFRo) {S : SState} {st1 : MachineState}
@@ -84,6 +86,7 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.free_leaf (hfree : FreeSpec c
       (∀ b' : Region, TempSafe c s m b' → NoWrap b'.1 b'.2 → Apart b'.1 b'.2 b.1 b.2 →
         TempSafe c { s with σ := σ' } st2.data b' ∧
           ∀ p, InRange b'.1 b'.2 p → st2.data.dmem.get? p = m.dmem.get? p) →
+      (∀ p, InRange c.res walkResBytes p → st2.data.dmem.get? p = st1.data.dmem.get? p) →
       Eventually (step1 Host.exe) R st2) :
     Eventually (step1 Host.exe) R st1 := by
   have H := hon.held
@@ -124,7 +127,19 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.free_leaf (hfree : FreeSpec c
       st2.data.dmem.get? p = m.dmem.get? p := fun p hp hnl ↦ (hfr p hp).trans (hsL p hnl)
   obtain ⟨W', F1, -⟩ := hon.spill_frame (Frame.refl (W := fun _ ↦ False) (G := fun _ ↦ False)
     hon.rt) (fun _ h ↦ h.elim) hsl
-  refine cont st2 σ' hpc2 hon2 hst2 kl2 (fun r hr ↦ hpost.1.1 r hr) hfr hfr' fun b' hT' hnw' hap ↦ ?_
+  -- The result: data memory none of the runtime's, off the callee's stack and the block.
+  have hres : ∀ p, InRange c.res walkResBytes p → st2.data.dmem.get? p = st1.data.dmem.get? p := by
+    intro p hp
+    have hr : (c.res, walkResBytes) ∈ c.fixedRegs := by simp [Ctx.fixedRegs]
+    have hrt : (c.res, walkResBytes) ∈ c.fixedRegs.tail := by simp [Ctx.fixedRegs]
+    have hop : ¬ s.σ.own p := H.notOwned p ⟨_, List.mem_append_left _ hr, hp⟩
+    have hmp : (m.dmem.get? p).isSome := by
+      have := H.mapped _ hr _ hp
+      rwa [ProverX64V3Clmul.Execute.SegWalk.base_off] at this
+    refine F2.get_eq hop (fun hsc ↦ not_inRange_of_apart (H.stack.1 _ (List.mem_append_right _ hrt))
+      (hon.fixed_noWrap hr) hon.stack_noWrap.1 hp (scratch_callee' hce.1 hsc))
+      (fun hb' ↦ (hT.2 p hb').2.2.2.1 ⟨_, List.mem_append_left _ hr, hp⟩) (hk1 p hmp)
+  refine cont st2 σ' hpc2 hon2 hst2 kl2 (fun r hr ↦ hpost.1.1 r hr) hfr hfr' (fun b' hT' hnw' hap ↦ ?_) hres
   have h1 : TempSafe c { s with σ := s.σ } st1.data b' := TempSafe.of_frame hT' F1 fun _ _ h ↦ h
   refine ⟨TempSafe.of_frame h1 F2 fun p hp hpb ↦ not_inRange_of_apart hap hnw' hbnw hp hpb,
     fun p hp ↦ ?_⟩
@@ -155,6 +170,7 @@ theorem PRun.free_leaf (hfree : FreeSpec c.rt c.S) (h0 : On c s0 L m0)
         lim.all (fun q ↦ decide (q.2.2 ≤ o + 8) || decide (o + 8 + n ≤ q.2.1)) = true →
         WordAt m.dmem (c.slot o) n v → WordAt st2.data.dmem (c.slot o) n v) →
       (∀ b' ∈ eb.erase b, ∀ p, InRange b'.1 b'.2 p → st2.data.dmem.get? p = m.dmem.get? p) →
+      (∀ p, InRange c.res walkResBytes p → st2.data.dmem.get? p = st1.data.dmem.get? p) →
       Eventually (step1 Host.exe) R st2) :
     Eventually (step1 Host.exe) R st1 := by
   have hnw := h.on.frame_noWrap
@@ -162,7 +178,7 @@ theorem PRun.free_leaf (hfree : FreeSpec c.rt c.S) (h0 : On c s0 L m0)
   have hl0' : lim.all (fun q ↦ q.1 == 0) = true :=
     List.all_eq_true.2 fun q hq ↦ by simp [(hl0 q hq).1]
   refine On.free_leaf hfree h0 h.on h.step hwf hm hrsp hw hok hl0 hpc hb (h.temp b hb) (h.nowrap b hb)
-    h.nodup.not_mem_erase hrdi fun st2 σ' hpc2 hon2 hst2 kl2 hsv hfr hfr' htmp ↦ ?_
+    h.nodup.not_mem_erase hrdi fun st2 σ' hpc2 hon2 hst2 kl2 hsv hfr hfr' htmp hres ↦ ?_
   have keep : ∀ {o n v : Nat}, o + 8 + n ≤ frameBytes → 0 < n →
       lim.all (fun q ↦ decide (q.2.2 ≤ o + 8) || decide (o + 8 + n ≤ q.2.1)) = true →
       WordAt m.dmem (c.slot o) n v → WordAt st2.data.dmem (c.slot o) n v := fun hle hn hmi hwd ↦
@@ -179,7 +195,7 @@ theorem PRun.free_leaf (hfree : FreeSpec c.rt c.S) (h0 : On c s0 L m0)
     keep (by decide) (by decide) m20 h.pc, keep (by decide) (by decide) m72 h.program,
     keep (by decide) (by decide) m1232 h.steps, keep (by decide) (by decide) m1264 h.count,
     fun b' hb' ↦ (hoth b' hb').1, fun b' hb' ↦ h.nowrap b' (List.mem_of_mem_erase hb'),
-    h.apart.sublist List.erase_sublist⟩ hsv hfr keep fun b' hb' ↦ (hoth b' hb').2
+    h.apart.sublist List.erase_sublist⟩ hsv hfr keep (fun b' hb' ↦ (hoth b' hb').2) hres
 
 end
 

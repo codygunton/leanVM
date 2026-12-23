@@ -37,15 +37,6 @@ theorem ev_at {R : MachineState → Prop} {st : MachineState} {i : Nat}
   cases hpc
   exact h
 
-/-- `PutPostAt` depends on the loop's `Mem` only through its `put`. -/
-theorem PutPostAt.congr {P : PutCode} {eo tE : Nat} {s0 s s' : LS} {m0 m1 : MachineData} {a : Nat}
-    {v : E} (he : s'.mem.put a v = s.mem.put a v) {st : MachineState}
-    (h : PutPostAt c k hl s0 L m0 P eo tE m1 s' a v st) :
-    PutPostAt c k hl s0 L m0 P eo tE m1 s a v st := by
-  unfold PutPostAt at h ⊢
-  rw [he] at h
-  exact h
-
 /-- **A lane's comparand** (`laneSymOk`) has the same value in any walk's environment at `m` as at
 `m1`, the registers `rs ++ rl` and the frame above `R` but the calls' result kept. -/
 theorem laneSym_eval {P : PutCode} (heo : P.eo + 112 ≤ frameBytes) {e : Sym}
@@ -198,7 +189,7 @@ theorem put_look (hpl : Placed ExecuteMem.code k) (hC : MemConflictSpec c.rt c.S
     (he0 : P.e0.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c0.lane.toNat)
     (he8 : P.e8.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c1.lane.toNat)
     (he16 : P.e16.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c2.lane.toNat) :
-    Eventually (step1 Host.exe) (PutPostAt c k hl s0 L m0 P P.eo P.tE m1 s a v)
+    Eventually (step1 Host.exe) (PutPostF c k hl s0 L m0 P P.eo P.tE m1 s a v)
       ⟨m, Host.addrOf (k + P.iL)⟩ := by
   obtain ⟨hmrR, hrR, -, hal, hq, hqF, hl0, hl8, hl16, -, -, hrkOk, hres⟩ := PutCode.wf_spec hW.wf
   have heo := (PutCode.resOk_spec hres).2.1
@@ -274,15 +265,28 @@ theorem put_look (hpl : Placed ExecuteMem.code k) (hC : MemConflictSpec c.rt c.S
   have hlf' := hokL lf hlf
   unfold lookLeafOk at hlf'
   simp only [Bool.or_eq_true, Bool.and_eq_true, isStop, hasC, decide_eq_true_eq] at hlf'
-  rcases hlf' with (hstop | ⟨⟨⟨⟨hstop, hns⟩, hany⟩, hq'⟩, hmA⟩) | hstore
-  · -- The page's bound's panic: a stop.
-    unfold stopLeaf at hstop
-    split at hstop
-    · rename_i l i he
-      simp only [Bool.and_eq_true, List.contains_iff_mem, beq_iff_eq] at hstop
-      rw [he] at hpc1
-      exact .done _ (.inl ⟨l, hstop.1, hpc1.1⟩)
-    · cases hstop
+  rcases hlf' with (⟨-, hpgc⟩ | ⟨⟨⟨⟨hstop, hns⟩, hany⟩, hq'⟩, hmA⟩) | hstore
+  · -- The page's bound's panic: dead, the cell's page in the table (`a < used`).
+    exfalso
+    have hlen : env.load 2 16 8 = BitVec.ofNat 64 s.mem.pages :=
+      E3.mem_load (o := 16) H.mem.mem.pages.len
+    have hp64 : s.mem.pages < 2 ^ 64 := by
+      have := E1.wordAt_lt H.mem.mem.pages.len; simpa using this
+    have hpq : a / pageCells < 2 ^ 64 := by unfold pageCells; omega
+    have hlt' : (pageLtC P.r).eval env = true := by
+      show CmpOp.apply .ult .W64 (Sym.eval env (.bin .shr .W32 (.un .trunc .W32 P.r) (.lit 16)))
+        (env.load 2 16 8) = true
+      rw [pageS_evalS hrA ha32, hlen]
+      simp only [CmpOp.apply, low, Width.bits, BitVec.setWidth_eq, BitVec.ult,
+        E1.toNat_ofNat_lt hpq, E1.toNat_ofNat_lt hp64]
+      simpa using hpgi
+    rcases hpgc with h1 | h1
+    · have := cond_of hcs h1
+      simp only [SBool.eval, hlt', Bool.not_true] at this
+      cases this
+    · have := cond_of hcs h1
+      rw [hlt'] at this
+      cases this
   · -- Another word written: `Mem::conflict`.
     rw [hstop] at hpc1
     have hw : (s.mem.cells a).state = .written := by
@@ -387,7 +391,7 @@ theorem put_growCall (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S
     (he0 : P.e0.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c0.lane.toNat)
     (he8 : P.e8.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c1.lane.toNat)
     (he16 : P.e16.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c2.lane.toNat) :
-    Eventually (step1 Host.exe) (PutPostAt c k hl s0 L m0 P P.eo P.tE m1 s a v)
+    Eventually (step1 Host.exe) (PutPostF c k hl s0 L m0 P P.eo P.tE m1 s a v)
       ⟨m1, Host.addrOf (k + P.iG)⟩ := by
   obtain ⟨-, hrR, -, -, -, -, -, -, -, hcs, -, -, hres⟩ := PutCode.wf_spec hW.wf
   obtain ⟨-, heo, hff⟩ := PutCode.resOk_spec hres
@@ -417,7 +421,7 @@ theorem put_growCall (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S
   refine memCallE h.on hwf hm1 hrsp1 hw1 hff1 hpc1 (hG s.σ s.hm s.mem s.tb)
     (fun _ _ _ _ hP ↦ ⟨by rw [hrdi]; exact hP, by rw [hrsiN]; exact ha32, by rw [hrsiN]; exact hge⟩)
     (ret' := fun x' eb _ _ ↦ x' = s.mem.grow a ∧ eb = []) (Wc := fun _ ↦ False)
-    (fun m' hQ ↦ ?_) (fun _ hp ↦ hp.elim) (fun st hs ↦ .done _ (.inl hs)) ?_
+    (fun m' hQ ↦ ?_) (fun _ hp ↦ hp.elim) (fun st hs ↦ .done _ (PutPostF.stop hs)) ?_
   · rw [hrdi, hrsiN] at hQ
     obtain ⟨hdf, σ', hm', tb', h1, h2, h3, h4, h5, h6, h7, h8, h9, -⟩ := hQ
     exact ⟨s.mem.grow a, [], hdf, σ', hm', tb', h1, h2, h3, h4, h5, h6, h7, h8, h9, rfl, rfl⟩
@@ -438,7 +442,7 @@ theorem put_growCall (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S
     simp [ProverAsm.Model.Execute.Mem.grow, ProverAsm.Model.Execute.Mem.reserve]
   refine ev_at hpc3 ((put_look hpl hC hSp hW hT hst3 ha hlt
     hreg3 hr hrr hmr hv hvS he0 he8 he16).mono
-      fun st hp ↦ PutPostAt.congr ?_ hp)
+      fun st hp ↦ PutPostF.congr ?_ hp)
   exact (E2.put_grow s.mem v hge).symm
 
 /-- **One inlined put, with `rk`** (`PutCellGOk`). -/
@@ -455,8 +459,9 @@ theorem put_cell : PutCellOk := by
   have he : P.eo = 144 :=
     (PutCode.resOk_spec (PutCode.wf_spec hW.wf).2.2.2.2.2.2.2.2.2.2.2.2).1.resolve_left
       (by rw [hW.nDirect]; decide)
-  have := put_cellG k hpl c hG hC hSp P hl hW.toPutCore hW.tail s0 s L m0 m1 (he ▸ h) a v ha hr
-    hrr hmr hv hvS he0 he8 he16 i (hi.imp_right fun h ↦ ⟨h.1, h.2.1, h.2.2.toPutGrowWalks⟩)
+  have := (put_cellG k hpl c hG hC hSp P hl hW.toPutCore hW.tail s0 s L m0 m1 (he ▸ h) a v ha hr
+    hrr hmr hv hvS he0 he8 he16 i (hi.imp_right fun h ↦ ⟨h.1, h.2.1, h.2.2.toPutGrowWalks⟩)).mono
+    fun _ h ↦ h.1
   rwa [he, hW.tExit] at this
 
 #guard_axioms put_cellG

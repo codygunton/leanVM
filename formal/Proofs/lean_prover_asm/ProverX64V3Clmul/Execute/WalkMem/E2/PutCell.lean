@@ -249,6 +249,42 @@ abbrev PutPost (c : Ctx) (k : Nat) (hl : Bool) (s0 : LS) (L : Nat) (m0 : Machine
     (m1 : MachineData) (s : LS) (a : Nat) (v : E) (st : MachineState) : Prop :=
   PutPostAt c k hl s0 L m0 P 144 7658 m1 s a v st
 
+/-- **The frame past a put's error**, from its start `m1`: above `R`, off the calls' result
+`eo(%rsp)` and the error tail's scratch `lim2`, as at `m1`. -/
+def FrameOff (c : Ctx) (P : PutCode) (eo : Nat) (m1 : MachineData) (st : MachineState) : Prop :=
+  ∀ p, InRange c.R walkFrame p → ¬ InRange (c.slot eo) errBytes p →
+    ¬ limW (c.env m1 [] [] 0) P.lim2 p → st.data.dmem.get? p = m1.dmem.get? p
+
+/-- **`PutPostAt` with the frame**: past a put by a direct tail (`direct`), the machine not at a
+stop has the frame of its start off the result and `lim2` (`FrameOff`), which a handler that frees
+blocks after the error reads. -/
+def PutPostF (c : Ctx) (k : Nat) (hl : Bool) (s0 : LS) (L : Nat) (m0 : MachineData) (P : PutCode)
+    (eo tE : Nat) (m1 : MachineData) (s : LS) (a : Nat) (v : E) (st : MachineState) : Prop :=
+  PutPostAt c k hl s0 L m0 P eo tE m1 s a v st ∧
+    (AtStop st ∨ (P.direct = true → FrameOff c P eo m1 st))
+
+/-- A stop is `PutPostF`. -/
+theorem PutPostF.stop {P : PutCode} {eo tE : Nat} {s0 s : LS} {m0 m1 : MachineData} {a : Nat}
+    {v : E} {st : MachineState} (h : AtStop st) : PutPostF c k hl s0 L m0 P eo tE m1 s a v st :=
+  ⟨.inl h, .inl h⟩
+
+/-- `PutPostAt` of a put whose tails are not direct is `PutPostF`. -/
+theorem PutPostF.of_nDirect {P : PutCode} {eo tE : Nat} {s0 s : LS} {m0 m1 : MachineData}
+    {a : Nat} {v : E} {st : MachineState} (h : PutPostAt c k hl s0 L m0 P eo tE m1 s a v st)
+    (hd : P.direct = false) : PutPostF c k hl s0 L m0 P eo tE m1 s a v st :=
+  ⟨h, .inr fun h' ↦ absurd (h'.symm.trans hd) (by decide)⟩
+
+/-- `PutPostF` depends on the loop's `Mem` only through its `put`. -/
+theorem PutPostF.congr {P : PutCode} {eo tE : Nat} {s0 s s' : LS} {m0 m1 : MachineData} {a : Nat}
+    {v : E} (he : s'.mem.put a v = s.mem.put a v) {st : MachineState}
+    (h : PutPostF c k hl s0 L m0 P eo tE m1 s' a v st) :
+    PutPostF c k hl s0 L m0 P eo tE m1 s a v st := by
+  refine ⟨?_, h.2⟩
+  have h1 := h.1
+  unfold PutPostAt at h1 ⊢
+  rw [he] at h1
+  exact h1
+
 /-! ## Moves between the cuts -/
 
 /-- **A leaf that wrote nothing** and keeps the registers `rs'` keeps `PutSt`. -/
@@ -576,8 +612,8 @@ def PutCellOk : Prop :=
     Eventually (step1 Host.exe) (PutPost c k hl s0 L m0 P m1 s a v) ⟨m1, Host.addrOf (k + i)⟩
 
 /-- **One inlined put, either error tail** (`PutCode` `P`, its walks `PutCore`, its error tail
-`PutTail`, `Mem::grow`'s `PutGrowWalks`): as `PutCellOk`, the error at `tE`. (`put_cellG`; an op
-handler's copy, `PutLookWalksE`, uses it.) -/
+`PutTail`, `Mem::grow`'s `PutGrowWalks`): as `PutCellOk`, the error at `tE`, past a direct tail's
+error the frame kept (`PutPostF`). (`put_cellG`; an op handler's copy, `PutLookWalksE`, uses it.) -/
 def PutCellGOk : Prop :=
   ∀ k, Placed ExecuteMem.code k → ∀ c : Ctx, MemGrowSpec c.rt c.S → MemConflictSpec c.rt c.S →
     MemSpreadSpec c.rt c.S → ∀ (P : PutCode) (hl : Bool), PutCore P hl → PutTail P →
@@ -589,7 +625,7 @@ def PutCellGOk : Prop :=
     P.e8.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c1.lane.toNat →
     P.e16.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c2.lane.toNat →
     ∀ i, (i = P.iL ∧ a < s.mem.used) ∨ (i = P.iG ∧ s.mem.used ≤ a ∧ PutGrowWalks P hl) →
-    Eventually (step1 Host.exe) (PutPostAt c k hl s0 L m0 P P.eo P.tE m1 s a v)
+    Eventually (step1 Host.exe) (PutPostF c k hl s0 L m0 P P.eo P.tE m1 s a v)
       ⟨m1, Host.addrOf (k + i)⟩
 
 end

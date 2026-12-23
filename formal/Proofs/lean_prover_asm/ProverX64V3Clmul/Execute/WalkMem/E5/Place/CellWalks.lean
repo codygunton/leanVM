@@ -22,7 +22,9 @@ the capacity's test folds.
 | `5774` | `wC1`: null, on to `8392` (`handle_error`, `wCN`); else `5776` |
 | `5776` | `wC2`: the cell at the block's `0`; capacity `4`, the pointer, length `1`; the iterator copied from `1968(%rsp)` to `1680(%rsp)`; R13 `1`, RBX the block; `next(1680(%rsp))`, back at `5796` |
 | `5796` | `cellLoopOk j`: `None`, on to `6085`; `Some`: the cell at the block's `4 j`, the length and R13 `j + 1`, `next` again |
-| `6085` | `collectOk j`: the residual an error: the error's words staged (RBX, R14, R15, R12, `1024(%rsp)`), `free` of the block, back at `8048`; else `malloc(16 j)`, back at `6106` |
+| `6085` | `collectOk j`: the residual an error: the error's words staged (RBX, R14, R15, R12, `1024(%rsp)`), `free` of the block, back at `8048`; else on to `6091`, RBP the block |
+| `6091` | `capOk j`: the capacity's overflow (`7108`, dead: `deadZ`); else on to `6102`, R15 `16 j`, RBX the `Mem` |
+| `6102` | `malCallOk j`: `malloc(16 j)`, back at `6106` |
 | `6077` | `wE0`: `next`'s first `None`: the residual an error, copied to the result (`8019`), the error exit (`exitLeafOk 464`); else `6091` |
 | `8048` | `wE2`: the staged error to the result, the error exit |
 -/
@@ -48,12 +50,10 @@ its pointer, R13 `j`, the capacity `4`. -/
 def sLoop (j : Nat) : SState :=
   handlerS [16] [] [(.rbx, .ptr 5 0), (.r13, .lit j)] [⟨0, 1328, 8, .lit 4⟩]
 
-/-- At `6085`, `j` cells collected: regions `5`, `6` the GOT slots of `malloc` and `free`, R13 `j`,
-the capacity `4`. -/
+/-- At `6085`, `j` cells collected: region `5` the GOT slot of `free`, R13 `j`, the capacity `4`. -/
 def sColl (j : Nat) : SState :=
-  handlerS [8, 8] [5, 6] [(.r13, .lit j)]
-    [⟨5, 0, 8, .label "malloc"⟩, ⟨6, 0, 8, .label "free"⟩, ⟨0, 1328, 8, .lit 4⟩] []
-    [(gotLabel "malloc", 5), (gotLabel "free", 6)]
+  handlerS [8] [5] [(.r13, .lit j)] [⟨5, 0, 8, .label "free"⟩, ⟨0, 1328, 8, .lit 4⟩] []
+    [(gotLabel "free", 5)]
 
 /-! ## The checks -/
 
@@ -76,22 +76,114 @@ def cellLoopOk (j : Nat) (lf : Leaf) : Bool :=
 def resOk (lf : Leaf) (b : Bool) : Bool :=
   hasC lf.conds (okAt 464, b) || hasC lf.conds (nicheAt 464, !b)
 
+/-- A value whose low byte is zero by its form: a literal, a byte merged in, an `or` or a
+truncation of such. -/
+def lowZero8 : Sym → Bool
+  | .lit n => n % 256 == 0
+  | .bin .merge .W8 _ y => lowZero8 y
+  | .bin .or .W8 a b => lowZero8 a && lowZero8 b
+  | .un .trunc .W8 a => lowZero8 a
+  | _ => false
+
+/-- A condition that cannot hold: an 8-bit value of low byte zero (`lowZero8`) not zero. -/
+def deadZ : SBool × Bool → Bool
+  | (.not (.cmp .eq .W8 v (.lit 0)), true) => lowZero8 v
+  | (.cmp .eq .W8 v (.lit 0), false) => lowZero8 v
+  | _ => false
+
+section
+variable [Kraken.Labels] {env : Env}
+
+omit [Kraken.Labels] in
+/-- The low byte of `replaceLow`. -/
+theorem setWidth_replaceLow8 (v : BitVec 64) (y : BitVec 8) :
+    BitVec.setWidth 8 (v.replaceLow y) = y := by
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  simp only [BitVec.replaceLow, BitVec.getLsbD_setWidth, hi, decide_true, Bool.true_and]
+  have h := BitVec.getLsbD_append (x := v.drop 8) (y := y) (i := i)
+  simp only [hi, ite_true] at h
+  rw [BitVec.getLsbD_eq_getElem hi, BitVec.getLsbD_eq_getElem (by omega)] at h
+  simp [hi, show i < 64 by omega]
+  exact h
+
+/-- **`lowZero8`'s values have low byte zero.** -/
+theorem lowZero8_eval (x : Sym) (h : lowZero8 x = true) : (x.eval env).setWidth 8 = 0#8 := by
+  fun_induction lowZero8 x with
+  | case1 n =>
+    apply BitVec.eq_of_toNat_eq
+    simp only [beq_iff_eq] at h
+    simp only [Sym.eval, BitVec.toNat_setWidth, BitVec.toNat_ofNat]
+    omega
+  | case2 x y ih =>
+    show ((x.eval env).replaceLow (low .W8 (y.eval env))).setWidth 8 = _
+    rw [setWidth_replaceLow8]
+    exact ih h
+  | case3 a b iha ihb =>
+    simp only [Bool.and_eq_true] at h
+    show (ext .W8 (low .W8 (a.eval env) ||| low .W8 (b.eval env))).setWidth 8 = _
+    have e1 : low .W8 (a.eval env) = 0#8 := iha h.1
+    have e2 : low .W8 (b.eval env) = 0#8 := ihb h.2
+    rw [e1, e2]
+    rfl
+  | case4 a iha =>
+    show (ext .W8 (low .W8 (a.eval env))).setWidth 8 = _
+    have e1 : low .W8 (a.eval env) = 0#8 := iha h
+    rw [e1]
+    rfl
+  | case5 => exact absurd h (by simp)
+
+/-- **A `deadZ` condition is false.** -/
+theorem deadZ_false {cb : SBool × Bool} (h : deadZ cb = true) : cb.1.eval env ≠ cb.2 := by
+  match cb, h with
+  | (.not (.cmp .eq .W8 v (.lit 0)), true), h =>
+    have e : low .W8 (v.eval env) = 0#8 := lowZero8_eval v h
+    show (!CmpOp.apply .eq .W8 (v.eval env) (BitVec.ofNat 64 0)) ≠ true
+    simp only [CmpOp.apply, e]
+    decide
+  | (.cmp .eq .W8 v (.lit 0), false), h =>
+    have e : low .W8 (v.eval env) = 0#8 := lowZero8_eval v h
+    show CmpOp.apply .eq .W8 (v.eval env) (BitVec.ofNat 64 0) ≠ false
+    simp only [CmpOp.apply, e]
+    decide
+
+end
+
 /-- **`6085`'s leaves**, `j` cells collected: the residual an error: its first 32 bytes in RBX,
 R14, R15, R12, the rest staged at `1024(%rsp)`, `free` of the block (`1328(%rsp)`), back at
-`8048`; the capacity's overflow (a stop, `7108`); else `malloc(16 j)`, back at `6106`, RBP the block, R12 the capacity, R13 `j`, RBX the
-`Mem`. -/
+`8048`; else on to `6091`, nothing written, RBP the block, R12 the capacity `4`, R13 `j`. -/
 def collectOk (j : Nat) (lf : Leaf) : Bool :=
-  isStop lf (.call "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec17capacity_overflow" 7110) ||
   (isStop lf (.call "free" 8048) && resOk lf false &&
     writesWithin lf.S [(0, 0, 8), (0, 1032, 1104)] && copiesAt' lf.S.mem 0 1032 72 504 &&
     lf.S.reg .rsp == some (.ptr 0 0) && lf.S.reg .rdi == some (.load 0 1336 8) &&
     lf.S.reg .rbx == some (.load 0 472 8) && lf.S.reg .r14 == some (.load 0 480 8) &&
     lf.S.reg .r15 == some (.load 0 488 8) && lf.S.reg .r12 == some (.load 0 496 8)) ||
-  (isStop lf (.call "malloc" 6106) && resOk lf true && writesWithin lf.S [(0, 0, 8)] &&
-    lf.S.reg .rsp == some (.ptr 0 0) && lf.S.reg .rdi == some (.lit (16 * j)) &&
-    lf.S.reg .r13 == some (.lit j) && lf.S.reg .r12 == some (.lit 4) &&
-    lf.S.reg .rbp == some (.load 0 1336 8) && lf.S.reg .rbx == some (.ptr 2 0) &&
-    lf.S.reg .r15 == some (.lit (16 * j)))
+  (isStop lf (.at 6091) && resOk lf true && lf.S.mem == [] && lf.S.reg .rsp == some (.ptr 0 8) &&
+    lf.S.reg .rbp == some (.load 0 1336 8) && lf.S.reg .r12 == some (.lit 4) &&
+    lf.S.reg .r13 == some (.lit j))
+
+/-- At `6091`, `j` cells collected: R13 `j`. -/
+def sCap (j : Nat) : SState := handlerS [] [] [(.r13, .lit j)] []
+
+/-- **`6091`'s leaves**: the capacity's overflow (a stop, `7108`) under a condition that cannot
+hold (`deadZ`: `16 j` and `j` against their bounds fold to `0`); else on to `6102`, nothing
+written, R15 `16 j`, RBX the `Mem`, R13 `j`, RBP and R12 kept. -/
+def capOk (j : Nat) (lf : Leaf) : Bool :=
+  (isStop lf (.call "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec17capacity_overflow" 7110) &&
+    lf.conds.any deadZ) ||
+  (isStop lf (.at 6102) && lf.S.mem == [] && lf.S.reg .rsp == some (.ptr 0 8) &&
+    lf.S.reg .r15 == some (.lit (16 * j)) && lf.S.reg .rbx == some (.ptr 2 0) &&
+    lf.S.reg .r13 == some (.lit j) && lf.S.reg .rbp == some (.reg .rbp) &&
+    lf.S.reg .r12 == some (.reg .r12))
+
+/-- At `6102`: region `5` `malloc`'s GOT slot, R15 `16 j`. -/
+def sMalC (j : Nat) : SState :=
+  handlerS [8] [5] [(.r15, .lit (16 * j))] [⟨5, 0, 8, .label "malloc"⟩] [] [(gotLabel "malloc", 5)]
+
+/-- **`6102`'s leaf**: `malloc(16 j)`, back at `6106`, the return address the only write. -/
+def malCallOk (j : Nat) (lf : Leaf) : Bool :=
+  isStop lf (.call "malloc" 6106) && writesWithin lf.S [(0, 0, 8)] &&
+    lf.S.reg .rsp == some (.ptr 0 0) && lf.S.reg .rdi == some (.lit (16 * j))
 
 /-- **`8048`'s leaf**: the result's first 32 bytes RBX, R14, R15, R12, its rest `1024(%rsp)`'s 72
 bytes; the error exit. -/
@@ -148,7 +240,15 @@ public theorem cellLoop_ok : ∀ j < 4, walkOk [6085, 5796] 5796 (sLoop j) (cell
 
 /-- **The collection's end's walks**, `1 ≤ j < 4` cells collected. -/
 public theorem collect_ok : ∀ j < 4, 1 ≤ j →
-    walkOk [8048, 6106] 6085 (sColl j) (collectOk j) = true := by
+    walkOk [6091, 8048] 6085 (sColl j) (collectOk j) = true := by
+  decide +kernel
+
+/-- **The capacity's test**, `1 ≤ j < 4` cells collected. -/
+public theorem cap_ok : ∀ j < 4, 1 ≤ j → walkOk [6102] 6091 (sCap j) (capOk j) = true := by
+  decide +kernel
+
+/-- **`malloc(16 j)`'s call**. -/
+public theorem malC_ok : ∀ j < 4, 1 ≤ j → walkOk [] 6102 (sMalC j) (malCallOk j) = true := by
   decide +kernel
 
 /-- **`next`'s first `None`** (`wE0`, `6077`): the residual an error, copied to the result, the

@@ -343,11 +343,11 @@ theorem loop_body (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c
     · rw [hstop] at hpc1
       have h1 := E2.cond_of hcs hc
       rw [usedC_eval hrcx ha32 hu hu64] at h1
-      exact ev_at hpc1 (hput 6050 (.inr ⟨rfl, by simpa using h1, putK_grow⟩))
+      exact ev_at hpc1 ((hput 6050 (.inr ⟨rfl, by simpa using h1, putK_grow⟩)).mono fun _ h ↦ h.1)
     · rw [hstop] at hpc1
       have h1 := E2.cond_of hcs hc
       rw [usedC_eval hrcx ha32 hu hu64] at h1
-      exact ev_at hpc1 (hput 5970 (.inl ⟨rfl, by simpa using h1⟩))
+      exact ev_at hpc1 ((hput 5970 (.inl ⟨rfl, by simpa using h1⟩)).mono fun _ h ↦ h.1)
   -- The model's step `j`: `put_counted` of `v` at `base + j`.
   have hstepj : ∀ {r : Except ProverAsm.Model.Execute.Fault (ProverAsm.Model.Execute.Mem GPow)},
       (s.mem.putCounted (base + j) v).map (·.2) = r →
