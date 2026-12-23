@@ -666,6 +666,249 @@ theorem lz_step (hp : Placed code k) (hpre : Pre LexLe rt S L σ xs m0) (hS : 84
     exact left_next hpre hS hA rfl rfl hpA rfl hm hin h33 h2 hil g20 g21 g22 g29 g31 g32 hR hb' hv' hR' hI' hsc'
       (.inr ⟨hpc, by omega, okLzLa, gLz.2⟩)
 
+omit [Host] in
+/-- `16 p - 16`. -/
+theorem m16_sh {p : Nat} (hp : 1 ≤ p) : BitVec.ofNat 64 m16 + BitVec.ofNat 64 (16 * p) = BitVec.ofNat 64 (16 * (p - 1)) := by
+  rw [show 16 * p = 16 * (p - 1) + 16 by omega, BitVec.ofNat_add, BitVec.add_comm (BitVec.ofNat 64 (16 * (p - 1))),
+    ← BitVec.add_assoc, show BitVec.ofNat 64 m16 + BitVec.ofNat 64 16 = 0#64 by decide, BitVec.zero_add]
+
+/-- **From the left half's inner loop**, the hole at `p`: `[p - 1]` to `[p]`; at `p = 1` the hole at `0`; while `tmp`
+is below `[p - 2]` the hole at `p - 1`; else `tmp` into it, then the next element or the right half's insertion. -/
+theorem lb_step (hp : Placed code k) (hpre : Pre LexLe rt S L σ xs m0) (hS : 848 ≤ S)
+    (hA : AtQ 16 F' k S σ xs m0 lb (fact rt S σ xs m0 3) g st) :
+    Eventually (step1 Host.exe) (Next k S rt σ xs m0 3 g st.data) st := by
+  obtain ⟨σc, pre, cur, ⟨hb, ⟨g20, g21, h33⟩, h2, g31, g32⟩, hv,
+    ⟨p, hp1, ⟨i, Lh, hi1, hil, hI, hpi, hsc, g22, g29, g26, g27, hlt⟩, g25, g24⟩, ⟨p0, R, hR⟩⟩ := hA.p
+  obtain ⟨hS0, hS1, hend, hsl⟩ := nums hpre
+  have hpl : pre.length + cur.length = xs.length := by simpa using hb.2.2.2.1.length_eq
+  have hh : hl cur = cur.length / 2 := rfl
+  have hsrc : (srcL cur).length = hl cur := by simp only [srcL, List.length_take]; omega
+  rw [hsrc] at hil
+  have hLl : Lh.length = hl cur := hI.1.trans hsrc
+  set E := lb.envAt k g st.data with hE
+  have r0 : E.regions[0]? = some (g 17, 56) := by rw [reg_at]; rfl
+  have r1 : E.regions[1]? = some (g 24, 48) := by rw [reg_at]; rfl
+  have h17 := base48 hpre hS hA
+  set tmp := Lh.getD i default with htmpd
+  set Lp1 := Lh.getD (p - 1) default with hLp1
+  set SC := (holeAt Lh p i (Lh.getD p default)).take (i + 1) with hSCd
+  have hSC : SC.length = i + 1 := holeAt_take_length hpi (by omega)
+  have hxw : tmp.1 < 2 ^ 64 ∧ tmp.2 < 2 ^ 64 := by
+    have := pair_lt (run_get hv (j := i) (by omega))
+    rwa [← Nat.zero_add i, ← srcL_get (by rw [hsrc]; omega), ← ins_get hI (by rw [hsrc]; omega)] at this
+  have hRp := el_sp_nat hpre hS (j := p - 1) (by omega)
+  have hRp' := el_sp_nat hpre hS (j := p) (by omega)
+  have hR0 := el_sp_nat hpre hS (j := 0) (by omega)
+  have hRh := el_sp_nat hpre hS (j := hl cur) (by omega)
+  have hV0 := elv_nat hpre hb.2.2.2.1 (i := 0) (by omega)
+  rw [el_zero] at hV0
+  have hRpl := R.length_take_le' p0
+  have hRl : R.length = cur.length - hl cur := hR.2.2.1.1.trans (by simp only [srcR, List.length_drop])
+  have t24 := pred16_nat g24 (by omega)
+  have hpA : Parts 840 xs m0 pre lb g := parts_of rfl fun q hq => by
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
+    subst hq
+    refine ⟨by decide, .inr ?_⟩
+    show InScr 840 m0 (g 24) 48
+    unfold InScr; rw [t24, hRp]; omega
+  -- `[p - 1]`, read at `16` of region 1
+  have hy1 : PairAt st.data.dmem (el (sp m0) (p - 1)) Lp1 := by
+    have := run_get hsc (j := p - 1) (by omega)
+    rwa [el_el, Nat.zero_add, holeAt_take_get (by omega) hpi (by omega)] at this
+  obtain ⟨l116, l124⟩ := pair_load r1 (o := 16) (by rw [g24]; exact hy1)
+  have e25 : (SBool.cmp .eq .W64 (.var 25) (.lit 16)).eval E = decide (p = 1) := by
+    rw [ev_eqN (E := E) (a := .var 25) (b := .lit 16) (x := 16 * p) (y := 16) g25 rfl (by omega) (by decide)]
+    exact decide_eq_decide.mpr ⟨fun h => by omega, fun h => by omega⟩
+  have hd : ∀ (a : BitVec 64) (M : List T) (lo : Nat), (a.toNat + 16 * M.length ≤
+      (rspOf m0).toNat - 840 + 16 * (p - 1) + lo ∨ (rspOf m0).toNat - 840 + 16 * (p - 1) + 48 ≤ a.toNat) → (a.toNat + 16 * M.length ≤ (rspOf m0).toNat - 48 ∨
+      (rspOf m0).toNat + 8 ≤ a.toNat) →
+      ∀ q ∈ [frW, (1, lo, 48)], ∀ b n, E.regions[q.1]? = some (b, n) →
+        b.toNat + q.2.2 ≤ a.toNat ∨ a.toNat + 16 * M.length ≤ b.toNat + q.2.1 := by
+    intro a M lo ha1 ha2 q hq b n hb
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
+    rcases hq with rfl | rfl
+    · rw [r0, Option.some.injEq, Prod.mk.injEq] at hb
+      obtain ⟨rfl, rfl⟩ := hb
+      dsimp only; omega
+    · rw [r1, Option.some.injEq, Prod.mk.injEq] at hb
+      obtain ⟨rfl, rfl⟩ := hb
+      rw [t24, hRp]
+      dsimp only; omega
+  -- the move: `[p - 1]` to `[p]`
+  have move : ∀ {Sy : SState} {st' : MachineState}, Match E Sy st'.data → writesWithin Sy (limOf lb) = true →
+      cpB Sy 1 32 16 (ldw 1 16) = true → PairAt st'.data.dmem (el (sp m0) p) Lp1 ∧
+        Base rt S σ xs m0 σc pre cur st'.data := by
+    intro Sy st' hm hw hcp
+    obtain ⟨hb', -⟩ := base_leaf hpre hS hA rfl rfl hpA hm hw hb
+    have hpt := put_pair hm r1 hcp (by decide) r1 (o' := 16) (by rw [g24]; exact hy1)
+    rw [show (32 : Nat) = 16 + 16 from rfl, ← addr_add, g24, el_succ, Nat.sub_add_cancel hp1] at hpt
+    exact ⟨hpt, hb'⟩
+  have keeps : ∀ {Sy : SState} {st' : MachineState} {lo : Nat}, Match E Sy st'.data →
+      writesWithin Sy [frW, (1, lo, 48)] = true → 16 ≤ lo →
+      EAt st'.data (vC m0 pre) cur ∧ EAt st'.data (el (sp m0) (hl cur)) (R.take p0) := by
+    intro Sy st' lo hm hw hlo
+    have hso := hm.sameOutside_within hA.wf hw
+    exact ⟨keep_run hso hv (by omega) (hd _ _ lo (by omega) (by omega)),
+      keep_run hso hR.2.2.2.1 (by omega) (hd _ _ lo (.inr (by omega)) (.inl (by omega)))⟩
+  -- after the move, the scratch's first `i + 1`: the hole at `p - 1`
+  have moved : ∀ {Sy : SState} {st' : MachineState}, Match E Sy st'.data →
+      writesWithin Sy [frW, (1, 32, 48)] = true → PairAt st'.data.dmem (el (sp m0) p) Lp1 →
+      EAt st'.data (el (sp m0) 0) ((holeAt Lh (p - 1) i Lp1).take (i + 1)) := by
+    intro Sy st' hm hw hpt
+    have hso := hm.sameOutside_within hA.wf hw
+    have hsc' := run_set (j := p) hsc (by rw [el_el, Nat.zero_add]; exact hpt) (by rw [hSC]; omega)
+      fun a h1 h2 h3 => hso a (not_lim fun q hq b n hb => by
+        rw [hSC] at h2
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
+        rcases hq with rfl | rfl
+        · rw [r0, Option.some.injEq, Prod.mk.injEq] at hb
+          obtain ⟨rfl, rfl⟩ := hb
+          dsimp only; omega
+        · rw [r1, Option.some.injEq, Prod.mk.injEq] at hb
+          obtain ⟨rfl, rfl⟩ := hb
+          rw [t24, hRp]
+          dsimp only; omega)
+    rwa [hSCd, holeAt_take_set hpi (by omega), hLp1, holeAt_shift (by omega) hpi (by omega)] at hsc'
+  have hg22 : (g 22).toNat = i := by rw [g22, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  have hg25 : (g 25).toNat = 16 * p := by rw [g25, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  set Lp2 := Lh.getD (p - 2) default with hLp2
+  -- `[p - 2]`, read at `0` of region 1
+  have lp2 : 2 ≤ p → (SBool.not (.cmp .eq .W8 (.bin .and .W8 (InsUU.lessF (.var 26) (.var 27) (.load 1 0 8)
+      (.load 1 8 8)) (InsUU.lessF (.var 26) (.var 27) (.load 1 0 8) (.load 1 8 8))) (.lit 0))).eval E =
+      decide (keyUU tmp < keyUU Lp2) := fun hp2 => by
+    have hy2 : PairAt st.data.dmem (el (sp m0) (p - 2)) Lp2 := by
+      have := run_get hsc (j := p - 2) (by omega)
+      rwa [el_el, Nat.zero_add, holeAt_take_get (by omega) hpi (by omega)] at this
+    have e24 : g 24 = el (sp m0) (p - 2) := by
+      have := el_succ (sp m0) (p - 2)
+      rw [show p - 2 + 1 = p - 1 by omega, ← g24] at this
+      have h' := congrArg (· - BitVec.ofNat 64 16) this
+      simpa using h'.symm
+    obtain ⟨l100, l108⟩ := pair_load r1 (o := 0) (by rw [e24, BitVec.add_zero]; exact hy2)
+    exact cmpK (E := E) (a0 := .var 26) (a1 := .var 27) (b0 := .load 1 0 8) (b1 := .load 1 8 8) hxw (pair_lt hy2)
+      g26 g27 l100 l108
+  -- `tmp` into the hole at `p - 1`: the step done
+  have fin : ∀ {Sy : SState} {st' : MachineState}, Match E Sy st'.data → writesWithin Sy (limOf lb) = true →
+      writesWithin Sy [frW, (1, 16, 48)] = true → cpB Sy 1 32 16 (ldw 1 16) = true → cpB Sy 1 16 16 tmpS = true →
+      2 ≤ p → ¬keyUU tmp < keyUU Lp2 →
+      Base rt S σ xs m0 σc pre cur st'.data ∧ EAt st'.data (vC m0 pre) cur ∧
+        EAt st'.data (el (sp m0) (hl cur)) (R.take p0) ∧ Ins keyUU (srcL cur) (holeAt Lh (p - 1) i tmp) (i + 1) ∧
+        EAt st'.data (el (sp m0) 0) ((holeAt Lh (p - 1) i tmp).take (i + 1)) := by
+    intro Sy st' hm hw hw' hc1 hc2 hp2 hge
+    obtain ⟨hy, hb'⟩ := move hm hw hc1
+    obtain ⟨hv', hR'⟩ := keeps hm hw' (by decide)
+    have hso := hm.sameOutside_within hA.wf hw'
+    have hx := put_tmp hm r1 hc2 (by decide) hxw g26 g27
+    rw [g24] at hx
+    have hsc' := run_set2 (j := p - 1) hsc (by rw [el_el, Nat.zero_add]; exact hx)
+      (by rw [el_el, Nat.zero_add, Nat.sub_add_cancel hp1]; exact hy) (by rw [hSC]; omega)
+      fun a h1 h2 h3 => hso a (not_lim fun q hq b n hb => by
+        rw [hSC] at h2
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
+        rcases hq with rfl | rfl
+        · rw [r0, Option.some.injEq, Prod.mk.injEq] at hb
+          obtain ⟨rfl, rfl⟩ := hb
+          dsimp only; omega
+        · rw [r1, Option.some.injEq, Prod.mk.injEq] at hb
+          obtain ⟨rfl, rfl⟩ := hb
+          rw [t24, hRp]
+          dsimp only; omega)
+    rw [Nat.sub_add_cancel hp1, hSCd, holeAt_take_set hpi (by omega), hLp1, holeAt_shift (by omega) hpi (by omega),
+      holeAt_take_set (by omega) (by omega)] at hsc'
+    refine ⟨hb', hv', hR', ins_step (h := p - 1) (by rw [hsrc]; omega) hI (by omega) (fun _ => ?_)
+      (fun r h1 h2 => hlt r h1 h2), hsc'⟩
+    rw [show p - 1 - 1 = p - 2 by omega, ← hLp2, ← htmpd]
+    omega
+  refine At2.walk hp hA (cuts := cutsS) (jt := uuJt) wLb ⟨trivial, trivial, trivial, trivial, trivial⟩ ?_
+  refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
+    fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
+  · -- `p = 1`: the hole at `0`
+    have v1 : decide (p = 1) = true := e25.symm.trans hc.1
+    simp only [decide_eq_true_eq] at v1
+    subst v1
+    obtain ⟨hpt, hb'⟩ := move hm (ww_of_edgeOk2 okLbLz) cHole.1
+    have hsc' := moved hm wHole.1 hpt
+    obtain ⟨hv', hR'⟩ := keeps hm wHole.1 (by decide)
+    have hl3 := gLb.1
+    have gk := fun j (hj : (j, Sym.var j) ∈ idG [20, 21, 22, 26, 27, 29, 30, 31, 32]) =>
+      gOf_of hl3 (List.mem_append_left _ hj) E
+    have f24 : gOf (σOf lz wLb.S0) E 24 = sp m0 := by
+      rw [gOf_of hl3 (j := 24) (x := .ptr 0 (-776)) (by decide) E, ev_ptr r0, base_fr hA]
+      exact sp_eq m0
+    have hA' := into_lz hpre hS hA rfl rfl hpA hm hpc okLbLz (σc := σc) (cur := cur)
+      ⟨⟨hb', ⟨(gk 20 (by decide)).trans g20, (gk 21 (by decide)).trans g21, h33⟩, h2,
+        (gk 31 (by decide)).trans g31, (gk 32 (by decide)).trans g32⟩, hv',
+        ⟨i, Lh, hi1, by rw [hsrc]; omega, hI, Nat.zero_le _, hsc', (gk 22 (by decide)).trans g22,
+          (gk 29 (by decide)).trans g29, (gk 26 (by decide)).trans g26, (gk 27 (by decide)).trans g27, hlt⟩, f24,
+        ⟨p0, R, hR.mv (gk 30 (by decide)) (gk 31 (by decide)) (gk 32 (by decide)) hR'⟩⟩
+    have h22' : (gOf (σOf lz wLb.S0) E 22).toNat = i := by rw [gk 22 (by decide), ev_var]; exact hg22
+    exact .done _ (Next.to 4 hA' (μ_inner (n := 3) (n' := 4) rfl (by
+      show (64 - min 64 (gOf (σOf lz wLb.S0) E 22).toNat) * 2048 <
+        (64 - min 64 (g 22).toNat) * 2048 + min 999 (g 25).toNat
+      rw [h22', hg22, hg25]; omega) _ _))
+  · -- `tmp` below `[p - 2]`: the hole at `p - 1`
+    have v1 : decide (p = 1) = false := e25.symm.trans hc.2.1
+    simp only [decide_eq_false_iff_not] at v1
+    have v2 : decide (keyUU tmp < keyUU Lp2) = true := (lp2 (by omega)).symm.trans hc.1
+    simp only [decide_eq_true_eq] at v2
+    obtain ⟨hpt, hb'⟩ := move hm (ww_of_edgeOk2 okLbLb) cHole.2.1
+    have hsc' := moved hm wHole.2.1 hpt
+    obtain ⟨hv', hR'⟩ := keeps hm wHole.2.1 (by decide)
+    have hl3 := gLb.2.1
+    have gk := fun j (hj : (j, Sym.var j) ∈ idG [20, 21, 22, 26, 27, 29, 30, 31, 32]) =>
+      gOf_of hl3 (List.mem_append_left _ hj) E
+    have s25 : (addC m16 (.var 25)).eval E = BitVec.ofNat 64 (16 * (p - 1)) := by
+      rw [ev_add, ev_lit, ev_var]; show _ + g 25 = _; rw [g25]; exact m16_sh hp1
+    have f25 : gOf (σOf lb wLb.S1) E 25 = BitVec.ofNat 64 (16 * (p - 1)) :=
+      (gOf_of hl3 (j := 25) (x := addC m16 (.var 25)) (by decide) E).trans s25
+    have f24 : gOf (σOf lb wLb.S1) E 24 + BitVec.ofNat 64 16 = el (sp m0) (p - 1 - 1) := by
+      rw [gOf_of hl3 (j := 24) (x := addL (spAdd (addC m16 (.var 25))) m16) (by decide) E, ev_add, ev_lit, m16_add,
+        ev_spAdd r0, s25, base_fr hA, show 16 * (p - 1) = 16 * (p - 1 - 1 + 1) by omega]
+      exact rs_el m0 (p - 1 - 1)
+    have hA' := into_lb hpre hS hA rfl rfl hpA hm hpc okLbLb (σc := σc) (cur := cur)
+      ⟨⟨hb', ⟨(gk 20 (by decide)).trans g20, (gk 21 (by decide)).trans g21, h33⟩, h2,
+        (gk 31 (by decide)).trans g31, (gk 32 (by decide)).trans g32⟩, hv',
+        ⟨p - 1, by omega, ⟨i, Lh, hi1, by rw [hsrc]; omega, hI, by omega, hsc', (gk 22 (by decide)).trans g22,
+          (gk 29 (by decide)).trans g29, (gk 26 (by decide)).trans g26, (gk 27 (by decide)).trans g27,
+          fun r h1 h2 => by
+            by_cases hr : r = p - 2
+            · subst hr; exact v2
+            · exact hlt r (by omega) h2⟩, f25, f24⟩,
+        ⟨p0, R, hR.mv (gk 30 (by decide)) (gk 31 (by decide)) (gk 32 (by decide)) hR'⟩⟩
+    have h22' : (gOf (σOf lb wLb.S1) E 22).toNat = i := by rw [gk 22 (by decide), ev_var]; exact hg22
+    have h25' : (gOf (σOf lb wLb.S1) E 25).toNat = 16 * (p - 1) := by
+      rw [f25, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+    exact .done _ (Next.to 3 hA' (μ_inner (n := 3) (n' := 3) rfl (by
+      show (64 - min 64 (gOf (σOf lb wLb.S1) E 22).toNat) * 2048 + min 999 (gOf (σOf lb wLb.S1) E 25).toNat <
+        (64 - min 64 (g 22).toNat) * 2048 + min 999 (g 25).toNat
+      rw [h22', h25', hg22, hg25]; omega) _ _))
+  · -- not below, the half's last: the right half's insertion
+    have v1 : decide (p = 1) = false := e25.symm.trans hc.2.2.1
+    simp only [decide_eq_false_iff_not] at v1
+    have v2 : decide (keyUU tmp < keyUU Lp2) = false := (lp2 (by omega)).symm.trans hc.2.1
+    simp only [decide_eq_false_iff_not] at v2
+    have e1 : (SBool.cmp .eq .W64 (addL (.var 22) 1) (.var 31)).eval E = decide (i + 1 = hl cur) :=
+      ev_eqN (ev_add1 (show E.vars 22 = _ from g22)) (show E.vars 31 = _ from g31) (by omega) (by omega)
+    have v3 : decide (i + 1 = hl cur) = true := e1.symm.trans hc.1
+    simp only [decide_eq_true_eq] at v3
+    obtain ⟨hb', hv', hR', hI', hsc'⟩ := fin hm (ww_of_edgeOk2 okLbRp) wHole.2.2.1 cHole.2.2.1 cHole.2.2.2.1
+      (by omega) v2
+    exact left_next hpre hS hA rfl rfl hpA rfl hm (by simp only [inner, hg22]; omega) h33 h2 hil g20 g21 g22 g29
+      g31 g32 hR hb' hv' hR' hI' hsc' (.inl ⟨hpc, v3, okLbRp, gLb.2.2.1⟩)
+  · -- not below: the next element
+    have v1 : decide (p = 1) = false := e25.symm.trans hc.2.2.1
+    simp only [decide_eq_false_iff_not] at v1
+    have v2 : decide (keyUU tmp < keyUU Lp2) = false := (lp2 (by omega)).symm.trans hc.2.1
+    simp only [decide_eq_false_iff_not] at v2
+    have e1 : (SBool.cmp .eq .W64 (addL (.var 22) 1) (.var 31)).eval E = decide (i + 1 = hl cur) :=
+      ev_eqN (ev_add1 (show E.vars 22 = _ from g22)) (show E.vars 31 = _ from g31) (by omega) (by omega)
+    have v3 : decide (i + 1 = hl cur) = false := e1.symm.trans hc.1
+    simp only [decide_eq_false_iff_not] at v3
+    obtain ⟨hb', hv', hR', hI', hsc'⟩ := fin hm (ww_of_edgeOk2 okLbLa) wHole.2.2.1 cHole.2.2.1 cHole.2.2.2.1
+      (by omega) v2
+    exact left_next hpre hS hA rfl rfl hpA rfl hm (by simp only [inner, hg22]; omega) h33 h2 hil g20 g21 g22 g29
+      g31 g32 hR hb' hv' hR' hI' hsc' (.inr ⟨hpc, by omega, okLbLa, gLb.2.2.2⟩)
+
 end
 
 end
