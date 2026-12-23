@@ -867,7 +867,7 @@ theorem newChunkPushOk (rt : Runtime) (S : Nat) : NewChunkPushOk rt S := by
       · have hb : ((tableHdr s.rh j).outer.ptr, 24 * (tableHdr s.rh j).outer.cap.toNat) ∈
             (tableHdr s.rh j).outer.block 24 := by
           rw [VecHdr.block_of_ne hc0]; exact List.mem_singleton_self _
-        exact (h.rt.2.2.1.2.2 _ (hObLive _ hb)).2.2.2
+        exact (h.rt.2.2.1.2.2 _ (hObLive _ hb)).2.2.2.1
     · refine ⟨by rw [hlive1]; exact List.mem_cons_of_mem _ (hObLive b hb),
         fun i hi ↦ F123.1 _ ((H.live b (hObB hb)).2.1 i hi), (H.live b (hObB hb)).2.2⟩
     · rw [hrdi3]
