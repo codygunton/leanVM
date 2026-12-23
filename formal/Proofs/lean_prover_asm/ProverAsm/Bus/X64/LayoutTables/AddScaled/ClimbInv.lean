@@ -279,6 +279,60 @@ theorem up_self (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     rw [hla, show o = T from hT]
     exact usizeAt_congr hs1 hroot fun i hi => hnot i (by omega)
 
+/-- **The parent above the split child, in memory**: its other children and its own words as before the
+insertion, the left half `l` at the child's edge. -/
+theorem up_parent (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {p : Node} {i : Nat}
+    (hU : Up rt S σ0 m0 f g tf tg hl ((p, i) :: ctx) l kup r ws g' d) :
+    NodeAt d.dmem (hl + 1) (parOf ctx) (p.setEdge i l) := by
+  obtain ⟨t, h, k, kb, m, c, T, σr, zs, d0, o, xs, ys, σ, side, pH, nd, -, hW0, hk0, hT, hPS, -, hH, -, -, -, -,
+    hla, -, -, hWM, hk1, hs1, -, hnl, -⟩ := hU
+  have hkd := hk0.trans hk1
+  have hok := hPS.ok
+  have hok' : PathOk ctx := fun q hq => hok q (List.mem_cons_of_mem _ hq)
+  obtain ⟨a, ks, es⟩ := p
+  have hi : i < es.length := (hok _ List.mem_cons_self).2
+  obtain ⟨-, -, ⟨H, -, hH0, -, hT0, -⟩, -, -, -, hpw0, -⟩ := id hW0
+  obtain rfl : H = hl + 1 + ctx.length := by
+    have := usizeAt_same hH0 hH; simp at this; omega
+  have hTe : plug ctx ((Node.mk a ks es).setEdge i o) = T := hT
+  have hn0 : NodeAt d0.dmem (hl + 1) (parOf ctx) ((Node.mk a ks es).setEdge i o) :=
+    nodeAt_sub ctx hok' (by rw [hTe]; exact hT0)
+  -- the parent's blocks, the tree's
+  have hsub : ∀ b ∈ ((Node.mk a ks es).setEdge i o).blocks, b ∈ formBlocks (some T) := fun b hb =>
+    hTe ▸ blocks_plug ctx _ hok' b hb
+  obtain ⟨R, hR⟩ := blocks_plug_perm ctx hok'
+  have hbo : Clone.BlocksOk ((Node.mk a ks es).setEdge i o).blocks := by
+    refine ⟨?_, fun b hb => worldM_nowrap hpre hWM (by simp [hsub b hb])⟩
+    have h1 := (List.pairwise_append.mp hpw0).1
+    change T.blocks.Pairwise _ at h1
+    rw [← hTe] at h1
+    exact (List.pairwise_append.mp (((hR _).pairwise_iff fun h => apart_symm h).mp h1)).1
+  have hpw := hWM.2.2.2.2
+  have hnw : ∀ b ∈ formBlocks (some T) ++ ys ++ xs ++ ws, NoWrap b.1 b.2 := fun b hb => worldM_nowrap hpre hWM hb
+  have hTy : ∀ q, InRegions (ys ++ ws) q → ¬InRegions (formBlocks (some T)) q := by
+    intro q ⟨y, hy, hq⟩ ⟨b, hb, hq'⟩
+    have hap : Apart b.1 b.2 y.1 y.2 := by
+      rcases List.mem_append.mp hy with hy | hy
+      · exact (List.pairwise_append.mp (List.pairwise_append.mp (List.pairwise_append.mp hpw).1).1).2.2 b hb y hy
+      · exact (List.pairwise_append.mp hpw).2.2 b (by simp [hb]) y hy
+    exact Clone.not_apart_of hq' hq (hnw b (by simp [hb])) (hnw y (by
+      rcases List.mem_append.mp hy with hy | hy <;> simp [hy])) hap
+  refine nodeAt_setEdge hi hn0 hbo hnl hla hs1 fun q hq => ?_
+  have hnT : ¬InRegions (formBlocks (some T)) q → ¬InRegions ((Node.mk a ks es).setEdge i o).blocks q :=
+    fun h ⟨b, hb, hr⟩ => h ⟨b, hsub b hb, hr⟩
+  rcases hq with ⟨y, hy, hr⟩ | h' | ⟨j, -, hj, rfl⟩ | h'
+  · simp only [List.mem_append] at hy
+    rcases hy with (hy | hy) | hy
+    · exact .inl ⟨y, (ProverAsm.Bus.X64.LayoutOf.DropForms.blocks_perm o).mem_iff.mpr
+        (List.mem_append_left _ hy), hr⟩
+    · exact .inr (hnT (hTy q ⟨y, List.mem_append_left _ hy, hr⟩))
+    · exact .inr (hnT (hTy q ⟨y, List.mem_append_right _ hy, hr⟩))
+  · exact .inr (hnT fun ⟨b, hb, hr⟩ =>
+      (worldM_byte hpre hS hkd hWM (.inr ⟨b, by simp [hb], hr⟩)).2.2 h')
+  · exact .inr (hnT fun ⟨b, hb, hr⟩ =>
+      worldM_not_self hpre hS hWM ⟨b, by simp [hb], hr⟩ (Clone.inRange_add hj))
+  · exact .inr (hnT fun h'' => h' (.inr h''))
+
 /-- **The climb's world**: the halves' blocks and those handed out, the world's, pairwise apart. -/
 theorem up_worldM (hU : Up rt S σ0 m0 f g tf tg hl ctx l kup r ws g' d) :
     ∃ σ bl, WorldM rt σ0 m0 tf σ bl d ∧ Kept m0.dmem d.dmem ∧

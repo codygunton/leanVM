@@ -9,9 +9,10 @@ After an insertion the tree holds `entryAdd E m 0`, the new key `m` with `E::ZER
 some parents. Adding `c` to that key's value gives `entryAdd E m c` (`hit_entries`): on sorted
 entries the key `m` sits at one place, the one `entryAdd` puts it (`entryAdd_set`).
 
-The parents a split leaves above a subtree: `plug_append` and `pathShape_append` join paths, and
-`ins_hole` says where a child of a node goes in the node's insertion, the place not depending on the
-child (`Hole`).
+The parents a split leaves above a subtree: `plug_append` and `pathShape_append` join paths, and `Hole`
+is a child's place in a node, the node the same whatever the child put there. One level up the climb,
+the parent with the split child's halves is `insP` (`ins_insP`), the key's leaf below it at the half's
+edge (`insP_plug`), and in a split parent's halves at the edge's place in its half (`halves_hole`).
 -/
 
 @[expose] public section
@@ -107,6 +108,90 @@ theorem Hole.plug {p : Node} {i : Nat} {n : Node} (h : Hole p i n) : p.setEdge i
   obtain ⟨hi, he⟩ := h
   obtain ⟨-, rfl⟩ := List.getElem?_eq_some_iff.mp he
   exact setEdge_getElem hi
+
+/-! ## The key's leaf one level up -/
+
+/-- **The parent `p` with the split child's halves** `l`, `kup`, `r` at its edge `i`: `ins`'s node before
+it splits. -/
+def insP (p : Node) (i : Nat) (l : Node) (kup : KV) (r : Node) : Node :=
+  .mk p.addr (p.keys.insertIdx i kup) ((p.edges.set i l).insertIdx (i + 1) r)
+
+/-- **`ins` into the parent** is `insP`: as it is with room, else its halves around key `splitIdx i`. -/
+theorem ins_insP (p : Node) (i : Nat) (l : Node) (kup : KV) (r : Node) (a : BitVec 64) :
+    ins (p.setEdge i l) i kup (some r) a =
+      if p.keys.length < 11 then .fit (insP p i l kup r) else
+        .split (.mk p.addr ((insP p i l kup r).keys.take (splitIdx i)) ((insP p i l kup r).edges.take (splitIdx i + 1)))
+          ((insP p i l kup r).keys.getD (splitIdx i) kup)
+          (.mk a ((insP p i l kup r).keys.drop (splitIdx i + 1)) ((insP p i l kup r).edges.drop (splitIdx i + 1))) := by
+  obtain ⟨b, ks, es⟩ := p
+  rfl
+
+/-- `insP`'s edges `i` and `i + 1`: the halves. -/
+theorem insP_edge {p : Node} {i : Nat} (hi : i < p.edges.length) (l : Node) (kup : KV) (r : Node) :
+    (insP p i l kup r).edges[i]? = some l ∧ (insP p i l kup r).edges[i + 1]? = some r := by
+  obtain ⟨b, ks, es⟩ := p
+  simp only [insP, Node.edges] at hi ⊢
+  have hl : i + 1 ≤ (es.set i l).length := by simp; omega
+  refine ⟨?_, ?_⟩
+  · rw [List.getElem?_insertIdx_of_lt (by omega), List.getElem?_set_self hi]
+  · rw [List.getElem?_insertIdx_self, ite_eq_left hl]
+
+/-- `insP`'s edges: one more child than keys. -/
+theorem insP_len {p : Node} {i : Nat} (hp : p.edges.length = p.keys.length + 1) (hi : i < p.edges.length)
+    (l : Node) (kup : KV) (r : Node) :
+    (insP p i l kup r).edges.length = (insP p i l kup r).keys.length + 1 ∧
+      (insP p i l kup r).keys.length = p.keys.length + 1 := by
+  obtain ⟨b, ks, es⟩ := p
+  simp only [insP, Node.edges, Node.keys] at hp hi ⊢
+  rw [List.length_insertIdx_of_le_length (by simp; omega), List.length_set,
+    List.length_insertIdx_of_le_length (by omega)]
+  omega
+
+/-- **The key's leaf below `insP`**: the half `l` or `r` holding it at the path `pH` is `insP`'s child,
+`insP` holds it at `pH` and the edge. -/
+theorem insP_plug {p : Node} {i : Nat} (hi : i < p.edges.length) {l : Node} {kup : KV} {r : Node}
+    {side : Bool} {pH : Path} {nd : Node} (h : (if side then l else r) = plug pH nd) :
+    plug (pH ++ [(insP p i l kup r, if side then i else i + 1)]) nd = insP p i l kup r := by
+  rw [plug_append, ← h]
+  obtain ⟨h1, h2⟩ := insP_edge hi l kup r
+  have hl : i + 1 < (insP p i l kup r).edges.length := (List.getElem?_eq_some_iff.mp h2).1
+  cases side
+  · exact Hole.plug ⟨hl, h2⟩
+  · exact Hole.plug ⟨by omega, h1⟩
+
+/-- **A child of a node's halves**: the edge `j` of the node, in its left half below `s + 1`, else in
+its right half `s + 1` on. -/
+theorem halves_hole {E : List Node} {s j : Nat} {c : Node} (h : E[j]? = some c) :
+    (j < s + 1 ∧ (E.take (s + 1))[j]? = some c) ∨ (s + 1 ≤ j ∧ (E.drop (s + 1))[j - (s + 1)]? = some c) := by
+  rcases Nat.lt_or_ge j (s + 1) with hj | hj
+  · exact .inl ⟨hj, by rw [List.getElem?_take_of_lt hj]; exact h⟩
+  · exact .inr ⟨hj, by rw [List.getElem?_drop, Nat.add_sub_cancel' hj]; exact h⟩
+
+/-- **The key's leaf below a split parent's halves**: `insP`'s edges cut at `s + 1`, the half holding the
+key's leaf holds it at `pH` and its edge. -/
+theorem insP_split_plug {p : Node} {i : Nat} (hi : i < p.edges.length) {l : Node} {kup : KV} {r : Node}
+    {side : Bool} {pH : Path} {nd : Node} (h : (if side then l else r) = plug pH nd) (s : Nat)
+    (aL aR : BitVec 64) (KL KR : List KV) :
+    ∃ side' : Bool, ∃ j,
+      (if side' then Node.mk aL KL ((insP p i l kup r).edges.take (s + 1))
+        else Node.mk aR KR ((insP p i l kup r).edges.drop (s + 1))) =
+      plug (pH ++ [(if side' then Node.mk aL KL ((insP p i l kup r).edges.take (s + 1))
+        else Node.mk aR KR ((insP p i l kup r).edges.drop (s + 1)), j)]) nd := by
+  obtain ⟨h1, h2⟩ := insP_edge hi l kup r
+  have hE : (insP p i l kup r).edges[if side then i else i + 1]? = some (if side then l else r) := by
+    cases side
+    · exact h2
+    · exact h1
+  rw [h] at hE
+  rcases halves_hole (s := s) hE with ⟨-, hL⟩ | ⟨-, hR⟩
+  · refine ⟨true, if side then i else i + 1, ?_⟩
+    simp only [ite_true]
+    rw [plug_append]
+    exact (Hole.plug ⟨(List.getElem?_eq_some_iff.mp hL).1, hL⟩).symm
+  · refine ⟨false, (if side then i else i + 1) - (s + 1), ?_⟩
+    simp only [Bool.false_eq_true, ite_false]
+    rw [plug_append]
+    exact (Hole.plug ⟨(List.getElem?_eq_some_iff.mp hR).1, hR⟩).symm
 
 end ProverAsm.Bus.X64.LayoutTables.AddScaled
 
