@@ -32,7 +32,9 @@ read it, or for a label whose data is relocated, adds it to `relocated`. A `cons
 `proverRodata` (`proverConstants`), and the generator fails when its bytes are not the assembly's, its data is
 relocated, no ingested function reads it, or a table list also holds it. It fails when a table of `proverRelro` is not
 relocated data of the assembly, holds a directive other than bytes and 8-byte words of a symbol, or no ingested
-function reads it (the linked-ELF check finds a table by a RIP-relative reference to it).
+function reads it (the linked-ELF check finds a table by a RIP-relative reference to it). Every relative jump table
+of an ingested function (`.LJTI<n>_<m>`) is a table of `proverRelro`, its words `.rel32` of its blocks' labels as the
+ingestion names them; the generator fails when an ingested function reads one it cannot state so.
 """
 
 import importlib.util
@@ -209,6 +211,8 @@ def relro_items(path, labels):
                 label = None
             elif op in (".type", ".p2align", ".balign", ".align"):
                 continue
+            elif op in (".file", ".loc", ".cfi_endproc", ".Lfunc_end"):
+                label = None
             elif op == ".size":
                 sym, _, sz = arg.partition(",")
                 if sym.strip() == label:
@@ -242,6 +246,42 @@ def relro_items(path, labels):
     return out
 
 
+def jump_tables(dirs):
+    """Each relative jump table (`.LJTI<n>_<m>`) of an ingested function, with its words' targets under the names the
+    ingestion gives them (`.LBB<n>_<b>` to `.L<prefix>_<b>`, the wrapper's fourth string)."""
+    prefix = {}
+    code = os.path.join(FORMAL, "Bridge", "ProverX64V3Clmul", "Code")
+    for root, _, files in os.walk(code):
+        for name in files:
+            with open(os.path.join(root, name)) as f:
+                for m in re.finditer(r'^ingest_x64_prover "[^"]*" "([^"]+)" "[^"]+" "([^"]+)"', f.read(), re.M):
+                    prefix[m.group(1)] = m.group(2)
+    ingested = {sym for _, fns in dirs for sym, _ in fns}
+    index, fn, tables = {}, None, {}
+    with open(ASM, encoding="utf-8", errors="replace") as f:
+        for line in f:
+            line = line.rstrip("\n")
+            if line and line[0] not in "\t.#" and line.endswith(":"):
+                fn = line[:-1]
+            m = re.match(r"\.Lfunc_begin(\d+):$", line)
+            if m and fn:
+                index[m.group(1)] = fn
+            if re.match(r"\.LJTI\d+_\d+:$", line):
+                tables[line[:-1]] = []
+    items = relro_items(ASM, set(tables))
+    out = []
+    for lab in sorted(tables):
+        n = lab[len(".LJTI"):].split("_")[0]
+        sym = index.get(n)
+        if sym not in ingested:
+            continue
+        its, size, _ = items[lab]
+        if size is not None or any(k != "rel32" or not v.startswith(f".LBB{n}_") for k, v in its) or not its:
+            sys.exit(f"placement.py: {lab}: not a relative jump table of {sym}'s blocks")
+        out.append((lab, [("rel32", f".L{prefix[sym]}_{v[len(f'.LBB{n}_'):]}") for _, v in its]))
+    return out
+
+
 def relro_tables(cfg, lean, asm, dirs):
     """`proverRelro`: the vtables the contracts state (`labels`, those in `.data.rel.ro`) and the config's `relocated`
     labels, sorted, each with its items from the assembly. The contracts' other labels are writable data, which the
@@ -267,7 +307,13 @@ def relro_tables(cfg, lean, asm, dirs):
             bad.append(f"{lab}: no ingested function reads it")
     if bad:
         sys.exit("placement.py: relocated tables:\n  " + "\n  ".join(bad))
-    return [(lab, items[lab][0]) for lab in sorted(labels)]
+    jts = jump_tables(dirs)
+    have = {lab for lab, _ in jts}
+    read = {m for f in ingested for _, arg in asm.code.get(f, []) for m in re.findall(r"\.LJTI\d+_\d+", arg)}
+    if read - have:
+        sys.exit("placement.py: jump tables an ingested function reads and no relocated table states: "
+                 + " ".join(sorted(read - have)))
+    return sorted([(lab, items[lab][0]) for lab in labels] + jts)
 
 
 def relro_lean(relro):
@@ -333,9 +379,10 @@ def rodata_lean(cfg, lean, asm, dirs):
     tables |= {c["label"] for c in consts}
     relro = relro_tables(cfg, lean, asm, dirs)
     tables |= {lab for lab, _ in relro}
-    # The data a relative word of `proverRelro` names, which the check places at the table's address plus the word.
+    # The data a relative word of `proverRelro` names, which the check places at the table's address plus the word; a
+    # jump table's words name blocks of its function's code.
     targets = []
-    for lab in sorted({v for _, its in relro for k, v in its if k == "rel32"} - tables):
+    for lab in sorted({v for t, its in relro if not t.startswith(".LJTI") for k, v in its if k == "rel32"} - tables):
         d = asm.data.get(lab)
         if d is None or d["unknown"]:
             sys.exit(f"placement.py: {lab}: a relative word names it, and it holds no data, or relocated data")

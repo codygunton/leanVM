@@ -413,4 +413,26 @@ public theorem X64ElfLayout.structuralOk_addrOf (spec : X64ElfSpec) (lay : X64El
     rw [← Nat.add_assoc, Host.addrOf_succ hprog, ih (by omega), hsize, ofNat_add_ofNat, hstep,
       Nat.add_assoc]
 
+/-- **The relative words of a relocated table that name code labels.** If `lay.structuralOk spec`,
+for a 4-byte word `.rel32 s` of table `j` of `spec.relroSecs` (a relative jump table's entry, `.long
+s - table`) where `s` is the label at directive `d` of code function `i`, the `Host` that `mkX64Host`
+builds has `label! s − label! table`, truncated to 32 bits (signed, as `movslq` reads it back), equal
+to the layout's difference: the label's address (`codeOffset`) minus the table's, truncated the same
+way. That is the word `verifyX64ElfBytes` compares with the file's 4 bytes at that item (`le32Bytes`),
+after checking that no dynamic relocation touches them. -/
+public theorem X64ElfLayout.structuralOk_rel32_code (spec : X64ElfSpec) (lay : X64ElfLayout)
+    (hst : lay.structuralOk spec = true) {j : Nat} (hj : j < spec.relroSecs.length)
+    {i : Nat} (hi : i < spec.codeFns.length) {d : Nat} (hd : d < spec.codeFns[i].2.length) {s : Label}
+    (hs : spec.codeFns[i].2[d] = .label s) (_hmem : RelroItem.rel32 s ∈ spec.relroSecs[j].2) :
+    letI : Host := mkX64Host spec lay hst
+    (label! s - label! spec.relroSecs[j].1).toBitVec.setWidth 32 =
+      BitVec.ofInt 32 (((lay.codeAddrs.getD i 0 +
+        codeOffset spec.codeFns[i].2 (lay.instrSizes.getD i []) d : Nat) : Int) - lay.relroAddrs.getD j 0) := by
+  letI : Host := mkX64Host spec lay hst
+  obtain ⟨k, ⟨_, hlab⟩, haddr⟩ := X64ElfLayout.structuralOk_addrOf spec lay hst hi
+  have hfirst := hlab d hd
+  rw [hs] at hfirst
+  rw [label_eq_addrOf hfirst, haddr d hd.le, X64ElfLayout.structuralOk_relro spec lay hst j hj]
+  exact setWidth_ofNat_sub _ _
+
 end NativeRustcX64.BinaryBridge
