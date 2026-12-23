@@ -28,7 +28,7 @@ def HMal [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (F : 
   (g j = 0 ∧ Held rt σ0 m0 F P r pad g d) ∨ (g j ≠ 0 ∧ Held rt σ0 m0 F P r (pad ++ [(g j, n)]) g d)
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr F N : Nat} {W : List Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {k : Nat} {rt : Runtime} {S Sr F N : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- **`malloc(sz)` from a cut `A` to `B`**, its result the ghost `j` at `B`: `HMal`. The size is RDI's value at the
 call; `B` keeps `A`'s first `p` regions, those of `A` from `N` on blocks the code is filling or the records'. The
@@ -37,7 +37,7 @@ theorem held_malloc (hmal : MallocSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr
     (hBl : B.rs.length ≤ p) (hBal : B.aliases = [])
     {P0 : (Nat → BitVec 64) → MachineData → Prop} {P : (Nat → BitVec 64) → Prop} {r : GRecs}
     {pad : List (BitVec 64 × Nat)} {padF : (Nat → BitVec 64) → List (BitVec 64 × Nat)} {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) A P0 g st) (hstd : StdCut F N W [] σ0 S m0 A g)
+    {st : MachineState} (hA : At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) A P0 g st) (hstd : RegsOk F N σ0 S m0 A g)
     {Sy : SState} {st1 : MachineState} (hm : Match (A.envAt k g st.data) Sy st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "malloc" B.i)) (hF : Held rt σ0 m0 F P r pad g st1.data)
     (hbl : ∀ s, GAt r st1.data.dmem (rspOf m0 - BitVec.ofNat 64 F) s → BlkIn N A g (pad ++ s.blocks r))
@@ -131,7 +131,7 @@ theorem held_blk (hC : Ctx F S [] σ0 m0) {A B : Cut2} {j sz : Nat} (hBr : B.rs 
     (hBborn : A.rs.length ∈ B.born) (hBal : B.aliases = []) (hpos : ∀ q ∈ A.rs, 0 < q.2) (hsz : 0 < sz)
     {P0 : (Nat → BitVec 64) → MachineData → Prop} {P : (Nat → BitVec 64) → Prop} {r : GRecs}
     {pad : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) A P0 g st) (hstd : StdCut F N W [] σ0 S m0 A g)
+    (hA : At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) A P0 g st) (hstd : RegsOk F N σ0 S m0 A g)
     (hF : HMal rt σ0 m0 F P r pad j sz g st.data) (hnz : g j ≠ 0) (hbl : BlkIn N A g pad)
     {Sy : SState} {st' : MachineState} (hm : Match (A.envAt k g st.data) Sy st'.data)
     (hpc : st'.pc = Host.addrOf (k + B.i)) (hok : edgeOk2 [] A B A.rs.length Sy [] = true)

@@ -78,6 +78,9 @@ theorem d5_regs : wD5.S0.reg .rsp = some (.ptr 0 0) ∧ wD5.S0.reg .rdi = some (
     wD5.S0.reg .r8 = some (.ptr 0 216) := by
   decide +kernel
 
+theorem d5_writes : ([(424, 48), (144, 24), (216, 24)].all fun q => untouched wD5.S0 0 q.1 q.2) = true := by
+  decide +kernel
+
 /-- **`state_derived`**, from `d5` to `c5`. -/
 theorem d5_call : callOk2 [] [] [] d5 c5 9 wD5.S0 [(0, 0, 688)] [(0, 424, 472), (0, 144, 168), (0, 216, 240)] [] =
     true := by

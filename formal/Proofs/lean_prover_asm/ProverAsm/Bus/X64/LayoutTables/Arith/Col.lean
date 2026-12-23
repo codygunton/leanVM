@@ -43,10 +43,11 @@ theorem c3_step (hp : Placed code k) (hcol : ColSpec rt Sr) (hSr : Sr + 688 ≤ 
   have hC := ctx h (by omega)
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wC3 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   obtain ⟨hr1, hr2, hr3, hr4⟩ := c3_regs
-  have hstd := std_cut h hC hA (by decide)
+  have hstd := (std_cut h hC hA (by decide)).regsOk
   have hw := callOk2_within c3_call
   have hb0 := hstd.frame' (k := k) (d := st.data)
-  have hF := (Held.leaf hC hA hA.p hstd (blkIn_short (by decide)) hm hw (by decide) (by decide)
+  have hF := (Held.leaf hC hA hA.p hstd (blkIn_short (by decide) (by decide)) hm hw (by decide)
+    (by decide)
     (by decide)).addFl rfl (flushes_default hm hb0 (by decide) c3_fl)
   have hkm := keptMine_leaf hC hA (by decide) hm hw (by decide)
   have hrsi : (reg st1.data .rsi).toNat = cPc := by
@@ -60,7 +61,8 @@ theorem c3_step (hp : Placed code k) (hcol : ColSpec rt Sr) (hSr : Sr + 688 ≤ 
   refine Eventually.mono (held_new (l := colLabel) (B := c4) (σs := []) (res := []) (padF := fun _ => [])
     (r := { rA with fl := some {} }) (r' := rC4)
     (Pc := fun σ => ColPre rt Sr σ) (Qc := fun σ => ColPost rt Sr σ) hcol hC hSr (p := 9) (by decide) rfl hA hstd
-    hm hpc hF (fun _ _ => blkIn_short (by decide)) (o := 144) (by omega) c3_call (by decide) hr1 hr2 (by decide)
+    hm hpc hF (fun _ _ => blkIn_short (by decide) (by decide)) (o := 144) (by omega) c3_call (by decide) hr1 hr2
+    (by decide)
     (by decide) (fun _ q hq => by cases hq) (fun _ => rfl)
     (fun σ s hrt _ _ _ hrsp hk0 hdf hrdi => colPreA h hC hSr hrsp hk0 hrt hkm hdf (by omega) (by omega) hrdi
       hrdx.le)

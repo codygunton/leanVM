@@ -28,9 +28,11 @@ set_option Elab.async false
 
 /-- **A cut's regions from 9 on are its blocks `bl` (base ghost, bytes), born.** -/
 theorem mk_blkIn [Kraken.Labels] {c : Cut2} {bl : List (Nat × Nat)} (hrs : c.rs = rs0 ++ bl)
-    (hborn : ∀ q < bl.length, 9 + q ∈ c.born) {g : Nat → BitVec 64} {L : List (BitVec 64 × Nat)}
+    (hborn : ∀ q < bl.length, 9 + q ∈ c.born) (hb9 : ∀ j ∈ c.born, 9 ≤ j) {g : Nat → BitVec 64}
+    {L : List (BitVec 64 × Nat)}
     (hL : ∀ x ∈ blksAt bl g, x ∈ L) : BlkIn 9 c g L := by
-  intro j hj b sz hb
+  intro j hj' b sz hb
+  have hj : 9 ≤ j := hj'.elim id (hb9 j)
   have hb' : ((rs0 ++ bl)[j]?).map (fun p => (g p.1, p.2)) = some (b, sz) := by
     rw [← hrs]; exact (Cut.regions_get c.toCut g j).symm.trans hb
   have hl9 : rs0.length = 9 := rfl
@@ -87,7 +89,7 @@ theorem a_mal (hmal : MallocSpec rt Sr) (hSr : Sr + 688 ≤ S) (h : FlushesArith
     Eventually (step1 Host.exe)
       (fun st2 => ∃ g', AtA k S σ0 m0 B (fun g' d => HMal rt σ0 m0 688 P r (padF g') j sz g' d) g' st2) st1 := by
   have hC := ctx h (by omega)
-  have hstd := std_cut h hC hA hAs
+  have hstd := (std_cut h hC hA hAs).regsOk
   have hF := Held.leaf hC hA hA.p hstd (hbl _ fun _ h => h) hm (callOk2_within hok) hwo hun hrec
   exact held_malloc hmal hC hSr hBl hBal hA hstd hm hpc hF
     (fun s _ => hbl _ fun x hx => List.mem_append_left _ hx) hok hcv hrsp
@@ -116,7 +118,7 @@ theorem a_inline (h : FlushesArithPre rt S σ0 mul m0) (hS : 688 ≤ S) {A B : C
       { r with fs := r.fs ++ [(o, .term (ks.map fun s => (s.eval (A.envAt k g st.data)).toNat) (eNew 1 0 0))] } pad0)
       g st' := by
   have hC := ctx h hS
-  have hstd := std_cut h hC hA hAs
+  have hstd := (std_cut h hC hA hAs).regsOk
   have hF := Held.leaf hC hA hA.p hstd hbl hm hw hwo hun hrec
   have hb0 := hstd.frame' (k := k) (d := st.data)
   obtain ⟨hbk0, hbk8⟩ := hF.2.2.1 _ hpk

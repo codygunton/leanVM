@@ -43,9 +43,11 @@ abbrev AtA [Host] (k S : Nat) (σ0 : RtState) (m0 : MachineData) (c : Cut2)
   At2 k m0 688 (Out 688 [] σ0 S m0) (Hp σ0 m0) c P g st
 
 /-- No region from `N` on: nothing for `BlkIn`. -/
-theorem blkIn_short [Kraken.Labels] {N : Nat} {c : Cut2} (h : c.rs.length ≤ N) {g : Nat → BitVec 64}
-    {L : List (BitVec 64 × Nat)} : BlkIn N c g L := fun j hj b sz hb => by
+theorem blkIn_short [Kraken.Labels] {N : Nat} {c : Cut2} (h : c.rs.length ≤ N) (hb0 : c.born = [])
+    {g : Nat → BitVec 64} {L : List (BitVec 64 × Nat)} : BlkIn N c g L := fun j hj b sz hb => by
   have := regions_lt (B := c.toCut) hb
+  rw [hb0] at hj
+  simp only [List.not_mem_nil, or_false] at hj
   omega
 
 theorem strsAt_spec {Sy : SState} {on : Nat} {ns : List (Label × Nat)} (h : strsAt Sy on ns = true) {i : Nat}
@@ -189,7 +191,8 @@ theorem colsA_pre (h : FlushesArithPre rt S σ0 mul m0) (hC : Ctx 688 S [] σ0 m
 length) at the frame's 216 and points RDI at the frame's `o`; the call writes `cols arithColumnsRs ns` there, the
 ghosts from `31 + n0` at `B`. -/
 theorem cols_step {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 688 ≤ S) (h : FlushesArithPre rt S σ0 mul m0)
-    (hC : Ctx 688 S [] σ0 m0) {A B : Cut2} (hAs : Std A = true) (hAn : A.rs.length ≤ 9) (hAd : DirtyOk 688 A = true)
+    (hC : Ctx 688 S [] σ0 m0) {A B : Cut2} (hAs : Std A = true) (hAn : A.rs.length ≤ 9) (hAb : A.born = [])
+    (hAd : DirtyOk 688 A = true)
     (hBl : B.rs.length ≤ 9) (hBal : B.aliases = []) (hBb : B.bounds = []) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtA k S σ0 m0 A (Held rt σ0 m0 688 (GA n0) rA []) g st) {Sy : SState} {st1 : MachineState}
     (hm : Match (A.envAt k g st.data) Sy st1.data) (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call (colsLabel n) B.i))
@@ -214,9 +217,10 @@ theorem cols_step {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 688 ≤ S) (h
     hzip (nl[i]'(by omega), ns[i]'(by omega)) (by
       have := List.getElem_mem (l := nl.zip ns) (n := i) (by simp; omega)
       simpa using this)
-  have hstd := std_cut h hC hA hAs
+  have hstd := (std_cut h hC hA hAs).regsOk
   have hw := callOk2_within hok
-  have hF := Held.leaf hC hA hA.p hstd (blkIn_short hAn) hm hw hwo (by simp [GRecs.recs]) (by simp [RecsIn, GRecs.recs])
+  have hF := Held.leaf hC hA hA.p hstd (blkIn_short hAn hAb) hm hw hwo (by simp [GRecs.recs])
+    (by simp [RecsIn, GRecs.recs])
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
   have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
   simp only [colsRegs, Bool.and_eq_true, beq_iff_eq] at hregs
@@ -247,7 +251,7 @@ theorem cols_step {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 688 ≤ S) (h
       simp only [Sym.eval, BitVec.toNat_ofNat] at this
       rwa [Nat.mod_eq_of_lt hlt] at this
   refine held_pure (hcols arithColumnsRs ns (ptrsOf arithColumnNames) pn hn) hC hSr hBl hBal hA hstd hm hpc hF
-    (fun _ _ => blkIn_short hAn) (o := o) (len := 8 * n) (by omega) hok hcv hr1 (by simp [GRecs.recs])
+    (fun _ _ => blkIn_short hAn hAb) (o := o) (len := 8 * n) (by omega) hok hcv hr1 (by simp [GRecs.recs])
     (by simp [RecsIn, GRecs.recs]) (fun d2 q hq => by rw [hBb] at hq; cases hq) hPc
     (fun d2 ⟨hsv, _, hso, hdf⟩ => ⟨hsv, hso.mono fun a h => h.imp_right fun h => by rwa [hrdi, hn] at h, hdf⟩)
     fun d2 ⟨_, hnats, _, _⟩ i hi => ?_
@@ -273,7 +277,7 @@ theorem entry_step (hp : Placed code k) (hcols : ColsSpec 9 Sr) (hSr : Sr + 688 
     (entry_at h hC).reP (held_entry h _)
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wEntry ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   exact cols_step (n0 := 0) (ns := ["pc", "fp", "o_a", "o_b", "o_c", "cnt_a", "cnt_b", "cnt_c", "cnt_bc"])
-    (nl := names9) hcols hSr h hC (by decide) (by decide) (by decide) (by decide) rfl rfl hA hm
+    (nl := names9) hcols hSr h hC (by decide) (by decide) (by decide) (by decide) (by decide) rfl rfl hA hm
     (by rw [Tables.colsLabel_9]; exact hpc) (by decide) (by decide) (by decide) (by decide) (by decide) rfl rfl
     entry_regs entry_call (by decide +kernel) (by decide) (by decide) (by decide) (by decide +kernel)
     (by decide +kernel)
@@ -287,7 +291,7 @@ theorem c1_step (hp : Placed code k) (hcols : ColsSpec 3 Sr) (hSr : Sr + 688 ≤
   have hC := ctx h (by omega)
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wC1 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   exact cols_step (n0 := 9) (ns := ["va_0", "va_1", "va_2"]) (nl := namesA) hcols hSr h hC (by decide) (by decide)
-    (by decide) (by decide) rfl rfl hA hm (by rw [Tables.colsLabel_3]; exact hpc) (by decide) (by decide)
+    (by decide) (by decide) (by decide) rfl rfl hA hm (by rw [Tables.colsLabel_3]; exact hpc) (by decide) (by decide)
     (by decide) (by decide) (by decide) rfl rfl c1_regs c1_call (by decide +kernel) (by decide) (by decide)
     (by decide) (by decide +kernel) (by decide +kernel) (fun d2 i hi => by interval_cases i <;> rfl)
 
@@ -299,7 +303,7 @@ theorem c2_step (hp : Placed code k) (hcols : ColsSpec 3 Sr) (hSr : Sr + 688 ≤
   have hC := ctx h (by omega)
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wC2 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   exact cols_step (n0 := 12) (ns := ["vb_0", "vb_1", "vb_2"]) (nl := namesB) hcols hSr h hC (by decide) (by decide)
-    (by decide) (by decide) rfl rfl hA hm (by rw [Tables.colsLabel_3]; exact hpc) (by decide) (by decide)
+    (by decide) (by decide) (by decide) rfl rfl hA hm (by rw [Tables.colsLabel_3]; exact hpc) (by decide) (by decide)
     (by decide) (by decide) (by decide) rfl rfl c2_regs c2_call (by decide +kernel) (by decide) (by decide)
     (by decide) (by decide +kernel) (by decide +kernel) (fun d2 i hi => by interval_cases i <;> rfl)
 

@@ -40,9 +40,23 @@ def Held [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (F : 
   d.df = false ∧ P g ∧ PadOk pad ∧ ∃ σ s, RtOk rt σ0 m0 σ d ∧ σ.live.Perm (pad ++ s.blocks r ++ σ0.live) ∧
     (∀ x ∈ pad ++ s.blocks r, NewBlk σ0 m0 σ d x.1 x.2) ∧ GAt r d.dmem ((rspOf m0 - BitVec.ofNat 64 F)) s
 
-/-- A cut's regions from `N` on are born, their bytes in the blocks `L`. -/
+/-- A cut's regions from `N` on are born, and its born regions' bytes are in the blocks `L`. -/
 def BlkIn (N : Nat) (c : Cut2) (g : Nat → BitVec 64) (L : List (BitVec 64 × Nat)) : Prop :=
-  ∀ j, N ≤ j → ∀ b sz, (c.regions g)[j]? = some (b, sz) → j ∈ c.born ∧ ∀ i < sz, InRegions L (b + BitVec.ofNat 64 i)
+  ∀ j, (N ≤ j ∨ j ∈ c.born) → ∀ b sz, (c.regions g)[j]? = some (b, sz) →
+    j ∈ c.born ∧ ∀ i < sz, InRegions L (b + BitVec.ofNat 64 i)
+
+/-- **A cut's regions below `N`**: region 0 the frame of `F` bytes, the others not born the function's to read
+(`Mine`); a standard cut's (`StdCut.regsOk`), or one with born regions among them (phase G's result buffer). -/
+structure RegsOk [Kraken.Labels] (F N : Nat) (σ0 : RtState) (S : Nat) (m0 : MachineData) (c : Cut2)
+    (g : Nat → BitVec 64) : Prop where
+  frame : (c.regions g)[0]? = some (rspOf m0 - BitVec.ofNat 64 F, F + 8)
+  mine : ∀ i b n, 0 < i → i < N → i ∉ c.born → (c.regions g)[i]? = some (b, n) →
+    ∀ j < n, Mine [] σ0 S m0 (b + BitVec.ofNat 64 j)
+
+theorem _root_.ProverAsm.Bus.X64.LayoutTables.Term.StdCut.regsOk [Kraken.Labels] {F N : Nat} {W : List Nat} {σ0 : RtState} {S : Nat}
+    {m0 : MachineData} {c : Cut2} {g : Nat → BitVec 64} (h : StdCut F N W [] σ0 S m0 c g) :
+    RegsOk F N σ0 S m0 c g :=
+  ⟨h.frame, fun i b n h0 hN _ hb => (h.mine i b n h0 hN hb).2.2⟩
 
 /-- The records' frame bytes lie in the frame. -/
 def RecsIn (F : Nat) (r : GRecs) : Prop := ∀ q ∈ r.recs, q.1 + q.2 ≤ F + 8
@@ -50,7 +64,19 @@ def RecsIn (F : Nat) (r : GRecs) : Prop := ∀ q ∈ r.recs, q.1 + q.2 ≤ F + 8
 instance (F : Nat) (r : GRecs) : Decidable (RecsIn F r) := by unfold RecsIn; infer_instance
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr F N : Nat} {W : List Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {k : Nat} {rt : Runtime} {S Sr F N : Nat} {σ0 : RtState} {m0 : MachineData}
+
+/-- The frame's region at a cut. -/
+theorem RegsOk.frame' {c : Cut2} {g : Nat → BitVec 64} (h : RegsOk F N σ0 S m0 c g) {d : MachineData} :
+    (c.envAt k g d).regions[0]? = some (rspOf m0 - BitVec.ofNat 64 F, F + 8) :=
+  h.frame
+
+/-- A frame pointer's value at a cut. -/
+theorem RegsOk.ptr {c : Cut2} {g : Nat → BitVec 64} (h : RegsOk F N σ0 S m0 c g) {d : MachineData} (o : Nat) :
+    (Sym.ptr 0 o).eval (c.envAt k g d) = rspOf m0 - BitVec.ofNat 64 F + BitVec.ofNat 64 o := by
+  show (c.envAt k g d).base 0 + BitVec.ofInt 64 o = _
+  rw [Env.base_eq h.frame']
+  rfl
 
 /-! ## The frame's bytes -/
 
@@ -128,16 +154,20 @@ theorem mine_not_new {σ : RtState} {d : MachineData} {L : List (BitVec 64 × Na
   · exact ha.not_unm h
 
 /-- **A region of a standard cut whose regions from `N` on are in `L`**: the frame, the caller's, or bytes of `L`. -/
-theorem region_cases {c : Cut2} {g : Nat → BitVec 64} (hstd : StdCut F N W [] σ0 S m0 c g)
+theorem region_cases {c : Cut2} {g : Nat → BitVec 64} (hstd : RegsOk F N σ0 S m0 c g)
     {L : List (BitVec 64 × Nat)} (hbl : BlkIn N c g L) {d : MachineData} {r : Nat} {b : BitVec 64} {n : Nat}
     (hb : (c.envAt k g d).regions[r]? = some (b, n)) {i : Nat} (hi : i < n) :
     (r = 0 ∧ b = (rspOf m0 - BitVec.ofNat 64 F) ∧ i < F + 8) ∨ Mine [] σ0 S m0 (b + BitVec.ofNat 64 i) ∨
       InRegions L (b + BitVec.ofNat 64 i) := by
-  rcases Nat.lt_or_ge r N with hr | hr
-  · rcases hstd.cases hr hb with ⟨rfl, rfl, rfl⟩ | ⟨-, -, -, hmine⟩
-    · exact .inl ⟨rfl, rfl, hi⟩
-    · exact .inr (.inl (hmine i hi))
-  · exact .inr (.inr ((hbl r hr b n hb).2 i hi))
+  have hb' : (c.regions g)[r]? = some (b, n) := hb
+  by_cases hr : N ≤ r ∨ r ∈ c.born
+  · exact .inr (.inr ((hbl r hr b n hb').2 i hi))
+  · rw [not_or] at hr
+    rcases Nat.eq_zero_or_pos r with rfl | h0
+    · rw [hstd.frame, Option.some.injEq, Prod.mk.injEq] at hb'
+      obtain ⟨rfl, rfl⟩ := hb'
+      exact .inl ⟨rfl, rfl, hi⟩
+    · exact .inr (.inl (hstd.mine r b n h0 (by omega) hr.2 hb' i hi))
 
 /-! ## A leaf -/
 
@@ -147,7 +177,7 @@ gives the records `r'` after it and the blocks being filled `pad'`, the same blo
 theorem Held.leafWith (hC : Ctx F S [] σ0 m0) {c : Cut2} {P0 : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) c P0 g st)
     {P : (Nat → BitVec 64) → Prop} {r r' : GRecs} {pad pad' : List (BitVec 64 × Nat)}
-    (hF : Held rt σ0 m0 F P r pad g st.data) (hstd : StdCut F N W [] σ0 S m0 c g) (hbl : BlkIn N c g pad)
+    (hF : Held rt σ0 m0 F P r pad g st.data) (hstd : RegsOk F N σ0 S m0 c g) (hbl : BlkIn N c g pad)
     {Sy : SState} {d1 : MachineData} (hm : Match (c.envAt k g st.data) Sy d1) {lim : List (Nat × Nat × Nat)}
     (hw : writesWithin Sy lim = true) (hl : WriteOk N [] c lim = true) (hpad : PadOk pad')
     (hT : ∀ s, GAt r st.data.dmem ((rspOf m0 - BitVec.ofNat 64 F)) s → Agree st.data.dmem d1.dmem (s.blocks r) →
@@ -173,7 +203,7 @@ theorem Held.leafWith (hC : Ctx F S [] σ0 m0) {c : Cut2} {P0 : (Nat → BitVec 
     · rw [h0, hstd.frame, Option.some.injEq, Prod.mk.injEq] at hb'
       obtain ⟨rfl, rfl⟩ := hb'
       exact .inl ⟨i, hi, rfl⟩
-    · exact .inr ((hbl q.1 hN b sz hb').2 i hi)
+    · exact .inr ((hbl q.1 (.inl hN) b sz hb').2 i hi)
   -- which misses the records' blocks
   have hmiss : ∀ {a}, InLim (c.envAt k g st.data) lim a → ¬InRegions (s.blocks r) a := by
     intro a h hin
@@ -196,7 +226,7 @@ records' frame bytes alone. -/
 theorem Held.leaf (hC : Ctx F S [] σ0 m0) {c : Cut2} {P0 : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) c P0 g st)
     {P : (Nat → BitVec 64) → Prop} {r : GRecs} {pad : List (BitVec 64 × Nat)}
-    (hF : Held rt σ0 m0 F P r pad g st.data) (hstd : StdCut F N W [] σ0 S m0 c g) (hbl : BlkIn N c g pad)
+    (hF : Held rt σ0 m0 F P r pad g st.data) (hstd : RegsOk F N σ0 S m0 c g) (hbl : BlkIn N c g pad)
     {Sy : SState} {d1 : MachineData} (hm : Match (c.envAt k g st.data) Sy d1) {lim : List (Nat × Nat × Nat)}
     (hw : writesWithin Sy lim = true) (hl : WriteOk N [] c lim = true)
     (hun : (r.recs.all fun q => untouched Sy 0 q.1 q.2) = true) (hrec : RecsIn F r) :
@@ -230,7 +260,7 @@ theorem held_edge {A B : Cut2} {p : Nat} (hBl : B.rs.length ≤ p) (hBal : B.ali
         cases hxe
         simp [List.getD_eq_getElem?_getD, hx]
       obtain ⟨i, hi, rfl⟩ := addr_of_range (b := b) (a := a) (n := sz) (by omega) (by omega)
-      obtain ⟨x, hx, hxa⟩ := (hbl q.1 hpq b sz hb').2 i hi
+      obtain ⟨x, hx, hxa⟩ := (hbl q.1 (.inl hpq) b sz hb').2 i hi
       have hnw := (hnb x hx).2.1
       unfold NoWrap at hnw
       rw [inRange_iff hnw] at hxa
@@ -245,7 +275,7 @@ theorem held_edge {A B : Cut2} {p : Nat} (hBl : B.rs.length ≤ p) (hBal : B.ali
 `N` on lie in the live blocks `L` the function allocated; the others are the frame or the caller's. -/
 theorem rc_miss (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S) {c : Cut2} {P0 : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) c P0 g st)
-    (hstd : StdCut F N W [] σ0 S m0 c g) {σ : RtState} {d1 : MachineData} (hrt : RtOk rt σ0 m0 σ d1)
+    (hstd : RegsOk F N σ0 S m0 c g) {σ : RtState} {d1 : MachineData} (hrt : RtOk rt σ0 m0 σ d1)
     (hrsp : rspOf d1 = (rspOf m0 - BitVec.ofNat 64 F)) (hk : Kept st.data.dmem d1.dmem) {L : List (BitVec 64 × Nat)}
     (hnb : ∀ x ∈ L, NewBlk σ0 m0 σ d1 x.1 x.2) (hbl : BlkIn N c g L)
     (r : Nat) (b : BitVec 64) (n : Nat) (hb : (c.envAt k g st.data).regions[r]? = some (b, n)) (i : Nat)
@@ -271,7 +301,7 @@ the call's effect on `A`'s regions and `B`'s facts but its own. -/
 theorem held_after (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S) {A B : Cut2} {p : Nat}
     (hBl : B.rs.length ≤ p) (hBal : B.aliases = [])
     {P0 : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) A P0 g st) (hstd : StdCut F N W [] σ0 S m0 A g)
+    (hA : At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) A P0 g st) (hstd : RegsOk F N σ0 S m0 A g)
     {d1 d2 : MachineData} (hk1 : Kept st.data.dmem d1.dmem) (hrsp1 : rspOf d1 = (rspOf m0 - BitVec.ofNat 64 F)) {σ σ' : RtState}
     {G : BitVec 64 → Prop} (hrt : RtOk rt σ0 m0 σ d1) (hpost : RtPost rt Sr σ σ' G d1 d2)
     {L : List (BitVec 64 × Nat)} (hnb : ∀ x ∈ L, NewBlk σ0 m0 σ d1 x.1 x.2) (hbl : BlkIn N A g L)
@@ -314,7 +344,7 @@ theorem held_after (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S) {A B : Cut2} {p
         cases hxe
         simp [List.getD_eq_getElem?_getD, hx]
       obtain ⟨i, hi, rfl⟩ := addr_of_range (b := b) (a := a) (n := sz) (by omega) (by omega)
-      exact .inr (.inl (newBlk_byte hC hnb ((hbl q.1 hpq b sz hb').2 i hi)).1)
+      exact .inr (.inl (newBlk_byte hC hnb ((hbl q.1 (.inl hpq) b sz hb').2 i hi)).1)
     · exact .inl (covered_spec (gC_gok _ _ _ _ _) hcq ⟨q, List.mem_singleton_self _, b, sz, hb, h1, h2⟩)
   · rcases h with h | h | h | h
     · exact .inr (.inl (.inl h))
@@ -341,7 +371,7 @@ theorem held_call {l : Label} {Pc : RtState → GShape → MachineData → Prop}
     {P0 : (Nat → BitVec 64) → MachineData → Prop} {P : (Nat → BitVec 64) → Prop} {r rk r' : GRecs}
     {pad : List (BitVec 64 × Nat)} {padF : (Nat → BitVec 64) → List (BitVec 64 × Nat)} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) A P0 g st)
-    (hstd : StdCut F N W [] σ0 S m0 A g) {Sy : SState} {st1 : MachineState}
+    (hstd : RegsOk F N σ0 S m0 A g) {Sy : SState} {st1 : MachineState}
     (hm : Match (A.envAt k g st.data) Sy st1.data) (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l B.i))
     (hF : Held rt σ0 m0 F P r pad g st1.data)
     {σs : List (Nat × Sym)} {res : List (Reg64 × Nat)} {ws : List (Nat × Nat)}

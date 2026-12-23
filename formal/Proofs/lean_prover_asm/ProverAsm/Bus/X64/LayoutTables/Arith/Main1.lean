@@ -40,7 +40,8 @@ theorem c4_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 688 �
   obtain ⟨hr1, hr2⟩ := c4_regs
   exact a_mal (padF := fun _ => []) (A := c4) (B := p1) (σs := []) (j := 50) hmal hSr h (by decide) (p := 9)
     (by decide) rfl rfl hA
-    (fun _ _ => blkIn_short (by decide)) hm hpc c4_call (by decide) (by decide) hr1 hr2 (by decide) (le_refl _)
+    (fun _ _ => blkIn_short (by decide) (by decide)) hm hpc c4_call (by decide) (by decide) hr1 hr2 (by decide)
+    (le_refl _)
     c4_writes (by decide) (fun _ => rfl) (fun _ => rfl)
     (fun d2 hg => hg.gC fun i hi => ⟨by simp [exOf]; omega, rfl⟩)
 
@@ -56,8 +57,9 @@ theorem p1_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS :
   have hnz : g 50 ≠ 0 := fun h0 => by
     have := (zero_test (.var 50) hc.1).mpr h0
     cases this
-  exact held_blk (A := p1) (B := n1) hC rfl (by decide) rfl (by decide) (by decide) hA (std_cut h hC hA (by decide))
-    hA.p hnz (blkIn_short (by decide)) hm hpc p1_edge p1_within (by decide) (fun q hq => nomatch hq)
+  exact held_blk (A := p1) (B := n1) hC rfl (by decide) rfl (by decide) (by decide) hA
+    ((std_cut h hC hA (by decide)).regsOk) hA.p hnz (blkIn_short (by decide) (by decide)) hm hpc p1_edge p1_within
+    (by decide) (fun q hq => nomatch hq)
 
 /-- **The key `[fp]` and `malloc(544)`**, from `n1` to `p2`: the leaf null or a new block. -/
 theorem n1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 688 ≤ S)
@@ -69,7 +71,8 @@ theorem n1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 688 �
   obtain ⟨hr1, hr2⟩ := n1_regs
   exact a_mal (padF := fun g => [(g 50, 8)]) (A := n1) (B := p2) (σs := []) (j := 51) hmal hSr h (by decide)
     (p := 10) (by decide) rfl rfl hA
-    (fun _ hL => mk_blkIn (bl := [(50, 8)]) rfl (by decide) hL) hm hpc n1_call (by decide) (by decide) hr1 hr2
+    (fun _ hL => mk_blkIn (bl := [(50, 8)]) rfl (by decide) (by decide) hL) hm hpc n1_call (by decide) (by decide)
+    hr1 hr2
     (by decide) (by decide)
     n1_writes (by decide) (fun _ => rfl) (fun _ => rfl)
     (fun d2 hg => hg.gC fun i hi => ⟨by simp [exOf]; omega, rfl⟩)
@@ -86,8 +89,9 @@ theorem p2_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS :
   have hnz : g 51 ≠ 0 := fun h0 => by
     have := (zero_test (.var 51) hc.1).mpr h0
     cases this
-  exact held_blk (A := p2) (B := n2) hC rfl (by decide) rfl (by decide) (by decide) hA (std_cut h hC hA (by decide))
-    hA.p hnz (mk_blkIn (bl := [(50, 8)]) rfl (by decide) fun x hx => hx) hm hpc p2_edge p2_within (by decide)
+  exact held_blk (A := p2) (B := n2) hC rfl (by decide) rfl (by decide) (by decide) hA
+    ((std_cut h hC hA (by decide)).regsOk) hA.p hnz
+    (mk_blkIn (bl := [(50, 8)]) rfl (by decide) (by decide) fun x hx => hx) hm hpc p2_edge p2_within (by decide)
     (fun q hq => nomatch hq)
 
 /-- **`col(fp, 0)` a record**, from `n2` to `d5`: the leaf writes the form at the frame's 216, the edge drops its
@@ -102,7 +106,7 @@ theorem n2_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS :
     rw [hA.p.2.1 1 (by omega)]
     decide
   have := a_inline (A := n2) (B := d5) (pad0 := []) h hS (by decide) (p := 9) (by decide) rfl rfl hA
-    (mk_blkIn (bl := [(50, 8), (51, 544)]) rfl (by decide) fun x hx => hx) hm hpc
+    (mk_blkIn (bl := [(50, 8), (51, 544)]) rfl (by decide) (by decide) fun x hx => hx) hm hpc
     n2_edge n2_within (by decide) (by decide) n2_writes (by decide) (o := 216) (rk := 9) (rl := 10) (n := 1)
     (by omega) rfl rfl (by decide) (by decide) (by simp) (ks := [.var 32]) rfl n2_inline n2_len
     (by simpa using List.Perm.swap (g 51, 544) (g 50, 8) [])

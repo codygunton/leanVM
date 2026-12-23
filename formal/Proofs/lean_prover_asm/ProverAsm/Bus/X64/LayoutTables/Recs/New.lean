@@ -25,7 +25,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr F N : Nat} {W : List Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {k : Nat} {rt : Runtime} {S Sr F N : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- **A call that hands out blocks and writes a record of 24 bytes on the frame at `o`**, RDI pointing to it, which
 the runtime does not take: `held_call` taking no record; the contract's new blocks `bs` (`NewBlocks`) the new
@@ -36,7 +36,7 @@ theorem held_new {l : Label} {Pc : RtState → MachineData → Prop} {Qc : RtSta
     {P0 : (Nat → BitVec 64) → MachineData → Prop} {P : (Nat → BitVec 64) → Prop} {r r' : GRecs}
     {pad : List (BitVec 64 × Nat)} {padF : (Nat → BitVec 64) → List (BitVec 64 × Nat)} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) A P0 g st)
-    (hstd : StdCut F N W [] σ0 S m0 A g) {Sy : SState} {st1 : MachineState}
+    (hstd : RegsOk F N σ0 S m0 A g) {Sy : SState} {st1 : MachineState}
     (hm : Match (A.envAt k g st.data) Sy st1.data) (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l B.i))
     (hF : Held rt σ0 m0 F P r pad g st1.data)
     (hbl : ∀ s, GAt r st1.data.dmem (frB F m0) s → BlkIn N A g (pad ++ s.blocks r))

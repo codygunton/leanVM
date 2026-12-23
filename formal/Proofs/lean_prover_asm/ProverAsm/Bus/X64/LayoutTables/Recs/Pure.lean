@@ -22,7 +22,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr F N : Nat} {W : List Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {k : Nat} {rt : Runtime} {S Sr F N : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- **A call outside the runtime from a cut `A` to `B`**, the callee entered at the frame's base: its contract
 (`Pc`, `Qc`) writes only the frame's `len` bytes at `o` and its scratch stack, keeps the callee-saved registers and
@@ -32,7 +32,7 @@ theorem held_pure {l : Label} {Pc : MachineData → Prop} {Qc : MachineData → 
     (hBl : B.rs.length ≤ p) (hBal : B.aliases = [])
     {P0 : (Nat → BitVec 64) → MachineData → Prop} {P : (Nat → BitVec 64) → Prop} {r : GRecs}
     {pad : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) A P0 g st) (hstd : StdCut F N W [] σ0 S m0 A g)
+    (hA : At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) A P0 g st) (hstd : RegsOk F N σ0 S m0 A g)
     {Sy : SState} {st1 : MachineState} (hm : Match (A.envAt k g st.data) Sy st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l B.i)) (hF : Held rt σ0 m0 F P r pad g st1.data)
     (hbl : ∀ s, GAt r st1.data.dmem (rspOf m0 - BitVec.ofNat 64 F) s → BlkIn N A g (pad ++ s.blocks r))
@@ -134,7 +134,7 @@ theorem held_pure {l : Label} {Pc : MachineData → Prop} {Qc : MachineData → 
       cases hxe
       simp [List.getD_eq_getElem?_getD, hx]
     obtain ⟨i, hi, rfl⟩ := addr_of_range (b := b) (a := a) (n := sz) (by omega) (by omega)
-    exact .inr (.inl (newBlk_byte hC hnb ((hbl s hat q.1 hpq b sz hb').2 i hi)).1)
+    exact .inr (.inl (newBlk_byte hC hnb ((hbl s hat q.1 (.inl hpq) b sz hb').2 i hi)).1)
   · exact .inl (covered_spec (gC_gok _ _ _ _ _) hcq ⟨q, List.mem_singleton_self _, b, sz, hb, h1, h2⟩)
 
 end

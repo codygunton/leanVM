@@ -22,7 +22,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr F N : Nat} {W : List Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {k : Nat} {rt : Runtime} {S Sr F N : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- **`free(p)` from a cut `A` to `B`**, `p` the base of region `rb` of `A`, the block `(p, n)` the code was filling:
 the facts at `B` with the other blocks. `B` keeps `A`'s regions but `rb`'s (`hok`'s `p0` regions, inherited). -/
@@ -30,7 +30,7 @@ theorem held_free (hfree : FreeSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr + 
     (hBl : B.rs.length ≤ p0) (hBal : B.aliases = [])
     {P0 : (Nat → BitVec 64) → MachineData → Prop} {P : (Nat → BitVec 64) → Prop} {r : GRecs}
     {pad : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) A P0 g st) (hstd : StdCut F N W [] σ0 S m0 A g)
+    (hA : At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) A P0 g st) (hstd : RegsOk F N σ0 S m0 A g)
     {Sy : SState} {st1 : MachineState} (hm : Match (A.envAt k g st.data) Sy st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "free" B.i)) (hF : Held rt σ0 m0 F P r pad g st1.data)
     (hbl : ∀ s, GAt r st1.data.dmem (rspOf m0 - BitVec.ofNat 64 F) s → BlkIn N A g (pad ++ s.blocks r))
