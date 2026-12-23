@@ -8,7 +8,8 @@ public import ProverAsm.Bus.X64.Sort.QsK.SsLeaf
 The insertions' and the merge's steps (`QsK.SsUU`, `QsK.SsRng`) on runs of pairs: one appended (`run_snoc`), one or
 two set (`run_set`, `run_set2`), one read (`run_get`). Their cuts' regions: `Parts D` and apart, for a cut with none,
 one or two regions past the frame's top (`parts_of`, `hap_zero`, `hap_one`, `hap_two`). The ghosts an edge sets, read
-from its check (`gOf_of`), and the code's arithmetic on them.
+from its check (`gOf_of`, `e17_of`), and the code's arithmetic on them. The merge's start (`pmg_start`): the halves
+sorted in the scratch (`halves_of`), no step from either end (`ends_zero`).
 -/
 
 namespace ProverAsm.Bus.X64.Sort.QsK.Ss
@@ -17,7 +18,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Sort ProverAsm.Model.Sort
 open ProverAsm.Bus.X64.Sort.Qs
-open ProverAsm.Bus.X64.Sort.SmallP (regions_of)
+open ProverAsm.Bus.X64.Sort.SmallP (regions_of hl srcL srcR lT rT mT out lT_length rT_length mT_length)
 
 set_option Elab.async false
 
@@ -154,6 +155,11 @@ end
 
 /-! ## The ghosts and the code's arithmetic -/
 
+/-- An edge's ghost `17`, the frame's base, kept. -/
+theorem e17_of [Host] {k : Nat} {A B : Cut2} {g : Nat → BitVec 64} {st : MachineState} {Sy : SState}
+    (hok : edgeOk2 (σOf B Sy) A B 1 Sy (limOf A) = true) : gOf (σOf B Sy) (A.envAt k g st.data) 17 = g 17 := by
+  show (sv _ 17).eval _ = _; rw [sv_low2 hok (by decide)]; rfl
+
 /-- The ghosts an edge sets, from its check. -/
 theorem gOf_of [Kraken.Labels] {σ' l : List (Nat × Sym)} (h : gsOk σ' l = true) {j : Nat} {x : Sym} (hj : (j, x) ∈ l)
     (E : Env) : gOf σ' E j = x.eval E := by
@@ -183,6 +189,59 @@ theorem ev_sh4w [Kraken.Labels] {E : Env} {x : Sym} {v : Nat} (hx : x.eval E = B
   simp only [BinOp.apply, UnOp.apply, low, ext, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_shiftLeft,
     BitVec.toNat_ofNat, Nat.shiftLeft_eq, show shiftCount .W32 (BitVec.ofNat 64 4) = 4 from rfl]
   omega
+
+/-! ## The merge's start -/
+
+section
+variable [Kraken.Labels] (key : T → Nat) {m0 : MachineData} {pre cur : List T} {d : MachineData}
+
+omit [Kraken.Labels] in
+/-- The halves sorted in the scratch: the left half's `SL`, the right's `RS` after it. -/
+theorem halves_of {SL RS : List T} (hp1 : SL.Perm (srcL cur)) (hs1 : SL.Pairwise fun x y => key x ≤ key y)
+    (hv1 : EAt d (sp m0) SL) (hp2 : RS.Perm (srcR cur)) (hs2 : RS.Pairwise fun x y => key x ≤ key y)
+    (hv2 : EAt d (el (sp m0) (hl cur)) RS) : SsF.Halves key m0 cur d (SL ++ RS) := by
+  have hh : hl cur = cur.length / 2 := rfl
+  have e1 : SL.length = hl cur := by rw [hp1.length_eq]; simp only [srcL, List.length_take]; omega
+  have e2 : RS.length = cur.length - hl cur := by rw [hp2.length_eq]; simp only [srcR, List.length_drop]
+  refine ⟨by simp only [List.length_append]; omega, ?_, ?_, ?_, ?_, ElemsAt.append.mpr ⟨hv1, ?_⟩⟩
+  · rw [List.take_left' e1]; exact hp1
+  · rw [List.take_left' e1]; exact hs1
+  · rw [List.drop_left' e1]; exact hp2
+  · rw [List.drop_left' e1]; exact hs2
+  · rw [e1]; exact hv2
+
+omit [Kraken.Labels] in
+/-- No step from either end: the slice `cur` itself. -/
+theorem ends_zero {W : List T} (hWl : W.length = cur.length) (hv : EAt d (SsF.vC m0 pre) cur) :
+    SsF.Ends key m0 pre cur W 0 0 0 (hl cur) (cur.length - hl cur) cur d := by
+  have hh : hl cur ≤ W.length := by rw [hWl]; exact Nat.div_le_self _ _
+  have hmL := mT_length key (L := W) hh
+  have hoL : (out key W (hl cur)).length = cur.length := by rw [out, List.length_map, hmL, hWl]
+  refine ⟨Nat.zero_le _, le_rfl, Nat.zero_le _, le_rfl, ?_, ?_, rfl, by simp, ?_, hv⟩
+  · simp only [List.drop_zero, mT, hWl]
+  · rw [Nat.sub_zero, List.take_of_length_le (by rw [hmL, hWl]), List.take_of_length_le (by rw [lT_length]),
+      List.take_of_length_le (by rw [rT_length]), mT, hWl]
+  · rw [Nat.sub_zero, List.drop_of_length_le le_rfl, List.drop_of_length_le (by rw [hoL])]
+
+/-- **The merge's start**: the halves sorted in the scratch, `cur` in place; the fronts at the halves' firsts, the
+backs `16` below their ends, the output's ends at `cur`'s, `h` steps left. -/
+theorem pmg_start {Le : T → T → Prop} {rt : Runtime} {S : Nat} {σ : RtState} {xs : List T} {σc : RtState}
+    {g : Nat → BitVec 64} (hb : SsF.Base Le rt S σ xs m0 σc pre cur d) (hg : SsF.Gs m0 pre cur g)
+    (h2 : 2 ≤ cur.length) (hv : EAt d (SsF.vC m0 pre) cur) {SL RS : List T} (hp1 : SL.Perm (srcL cur))
+    (hs1 : SL.Pairwise fun x y => key x ≤ key y) (hv1 : EAt d (sp m0) SL) (hp2 : RS.Perm (srcR cur))
+    (hs2 : RS.Pairwise fun x y => key x ≤ key y) (hv2 : EAt d (el (sp m0) (hl cur)) RS)
+    (g36 : g 36 = sp m0) (g35 : g 35 = el (sp m0) (hl cur)) (g39 : g 39 + BitVec.ofNat 64 16 = el (sp m0) (hl cur))
+    (g38 : g 38 + BitVec.ofNat 64 16 = el (sp m0) cur.length) (g37 : g 37 = SsF.vC m0 pre)
+    (g40 : g 40 = el (SsF.vC m0 pre) (cur.length - 1)) (g41 : g 41 = BitVec.ofNat 64 (hl cur)) :
+    SsF.PMg Le key rt S σ xs m0 σc pre cur g d := by
+  have hh : hl cur = cur.length / 2 := rfl
+  have hW := halves_of key hp1 hs1 hv1 hp2 hs2 hv2
+  refine ⟨hb, hg, h2, SL ++ RS, 0, 0, 0, hl cur, cur.length - hl cur, cur, hW, by omega,
+    ends_zero key hW.1 hv, by rw [el_zero]; exact g36, by rw [Nat.add_zero]; exact g35, g39,
+    by rw [Nat.add_sub_cancel' (by omega)]; exact g38, by rw [el_zero]; exact g37, by rw [Nat.sub_zero]; exact g40,
+    by rw [Nat.sub_zero]; exact g41⟩
+
+end
 
 end
 
