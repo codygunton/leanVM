@@ -1,13 +1,13 @@
 module
 
-public import ProverAsm.Bus.X64.Sort.QsU.Cuts
+public import ProverAsm.Bus.X64.Sort.QsU.Checks
 public import ProverAsm.Bus.X64.Sort.QsL.Code
 public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.EdgeFast
 public import Elf.X64.Sym.Cfg.Call2
 public import ProverAsm.Commit.X64.Finish.Kit
 public meta import Elf.X64.Sym.WalkCmd
-public meta import ProverAsm.Bus.X64.Sort.QsU.Cuts
+public meta import ProverAsm.Bus.X64.Sort.QsU.Checks
 public meta import ProverAsm.Bus.X64.Sort.QsL.Code
 
 /-!
@@ -268,6 +268,18 @@ theorem fM3Pz (z : Bool) :
   cases z <;> decide +kernel
 theorem fAnPv (b z : Bool) (B : Cut2) (hB : B = an b z) : sv (σOf B wLp.S2) 24 = sv (σOf (an false false) wLp.S2) 24 := by
   subst hB; cases b <;> cases z <;> decide +kernel
+
+/-! ## The turns' leaves -/
+
+theorem wT (eq : Bool) (t : TK) (s : Bool) :
+    ∃ lv, run code jt cuts (tc eq t s).i (tc eq t s).S = some lv ∧ lv.all (tOk eq t s) = true := by
+  cases eq <;> cases t <;> cases s
+  exacts [⟨_, wTl1A, by decide +kernel⟩, ⟨_, wTl1S, by decide +kernel⟩, ⟨_, wTl2A, by decide +kernel⟩,
+    ⟨_, wTl2S, by decide +kernel⟩, ⟨_, wTaLA, by decide +kernel⟩, ⟨_, wTaLS, by decide +kernel⟩,
+    ⟨_, wEnLA, by decide +kernel⟩, ⟨_, wEnLS, by decide +kernel⟩, ⟨_, wTe1A, by decide +kernel⟩,
+    ⟨_, wTe1S, by decide +kernel⟩, ⟨_, wTe2A, by decide +kernel⟩, ⟨_, wTe2S, by decide +kernel⟩,
+    ⟨_, wTaEA, by decide +kernel⟩, ⟨_, wTaES, by decide +kernel⟩, ⟨_, wEnEA, by decide +kernel⟩,
+    ⟨_, wEnES, by decide +kernel⟩]
 
 end
 
