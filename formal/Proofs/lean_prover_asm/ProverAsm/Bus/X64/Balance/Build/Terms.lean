@@ -27,8 +27,19 @@ open ProverAsm.Contract.Bus.Balance ProverAsm.Bus.X64 ProverAsm.Bus.X64.Balance 
 open ProverAsm.Contract.Bus.Callees (TermAt)
 open ProverAsm.Bus.X64.LayoutOf.DyingNext (cmp_eq add_eq load_usize)
 open ProverX64V3Clmul.Bus.LeafProveBalance (code)
+open ProverAsm.Transcript.X64Tier (LimbsAt)
 
 @[expose] public section
+
+/-- **The terms and the constant part after the first `i` coordinates** of side `s`'s block `b`: the model's
+`push_terms` fold (`leafBlock`'s) from no terms and the side's `β`, coordinate `j` at the side's weight `j`, the
+publics' first column the columns' count. -/
+def termsAt (a : BalanceArgs) (s b i : Nat) : Array ProverAsm.Model.Bus.Leaves.Term × LeanVM.Parameters.E :=
+  ((blkOf a s b).coords.zipIdx.take i).foldl
+    (fun st ci => ProverAsm.Model.Bus.Leaves.pushTerms a.cols.length (wtOf a s ci.2) (toLC ci.1) st) (#[], betaOf a s)
+
+theorem termsAt_zero (a : BalanceArgs) (s b : Nat) : termsAt a s b 0 = (#[], betaOf a s) := by
+  simp only [termsAt, List.take_zero, List.foldl_nil]
 
 /-- **The coordinates of side `s`'s block at `blk`** (block `b`): in every memory that keeps the inputs, the block's
 `Vec` of its coordinates at `blk`, their buffer `cp`, not wrapping. -/
@@ -39,7 +50,9 @@ def CoordsIn (a : BalanceArgs) (m0 : MachineData) (s : Nat) (blk : BitVec 64) (b
 /-- **At the coordinates' loop's head** (1105) of side `s`'s block (RBP, ghost 32; R12, 33, the weights' count),
 past `i` of its `n` coordinates: RBX (31) `i - 1`, R13 (34) weight `i`, R14 (35) coordinate `i` (from the block's
 coordinates' buffer `cp`), R15 (36) `32 (n - i)`; the terms' `Vec` (capacity 1174, at least `n`; buffer 1175;
-length 1176) its buffer the newest block of `L`, `SQ` on the blocks before it, its terms `ts` in the buffer. -/
+length 1176) its buffer the newest block of `L`, `SQ` on the blocks before it, its terms `ts` in the buffer; `ts`
+and the constant part at `2080(%rsp)` (ghosts 1260 to 1262) the model's after the first `i` coordinates
+(`termsAt`). -/
 def Q1105 (a : BalanceArgs) (m0 : MachineData) (s : Nat) :
     RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop :=
   fun _ L g d => BF a s 32 33 g ∧ ∃ (L0 : List (BitVec 64 × Nat)) (i : Nat) (cp : BitVec 64) (ts : Array ProverAsm.Model.Bus.Leaves.Term),
@@ -49,11 +62,12 @@ def Q1105 (a : BalanceArgs) (m0 : MachineData) (s : Nat) :
     g 31 + 1#64 = BitVec.ofNat 64 i ∧ g 34 = g 1013 + BitVec.ofNat 64 (24 * i) ∧
     CoordsIn a m0 s (g 1004) (g 32).toNat cp ∧ g 35 = cp + BitVec.ofNat 64 (32 * i) ∧
     (g 36).toNat = 32 * ((blkOf a s (g 32).toNat).coords.length - i) ∧
+    ts = (termsAt a s (g 32).toNat i).1 ∧ LimbsAt (termsAt a s (g 32).toNat i).2 g 1260 ∧
     (g 1176).toNat = ts.size ∧ ts.size ≤ (g 1174).toNat ∧
     ∀ j (h : j < ts.size), TermAt d.dmem (off (g 1175) (48 * j)) ts[j]
 
 /-- **At `push_terms`' call** (1109) for coordinate `i`: as `Q1105` with RBX (31) `i`, region 7 (1413) weight `i`,
-R13 (34) coordinate `i`, R14 (35) `32 (n - i)`. -/
+R13 (34) coordinate `i`, R14 (35) `32 (n - i)`, the terms and the constant part still `termsAt` after `i`. -/
 def Q1109 (a : BalanceArgs) (m0 : MachineData) (s : Nat) :
     RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop :=
   fun _ L g d => BF a s 32 33 g ∧ ∃ (L0 : List (BitVec 64 × Nat)) (i : Nat) (cp : BitVec 64)
@@ -64,6 +78,7 @@ def Q1109 (a : BalanceArgs) (m0 : MachineData) (s : Nat) :
     g 1413 = g 1013 + BitVec.ofNat 64 (24 * i) ∧
     CoordsIn a m0 s (g 1004) (g 32).toNat cp ∧ g 34 = cp + BitVec.ofNat 64 (32 * i) ∧
     (g 35).toNat = 32 * ((blkOf a s (g 32).toNat).coords.length - i) ∧
+    ts = (termsAt a s (g 32).toNat i).1 ∧ LimbsAt (termsAt a s (g 32).toNat i).2 g 1260 ∧
     (g 1176).toNat = ts.size ∧ ts.size ≤ (g 1174).toNat ∧
     ∀ j (h : j < ts.size), TermAt d.dmem (off (g 1175) (48 * j)) ts[j]
 
@@ -152,7 +167,7 @@ theorem e1094_1105 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
     Env.base_eq (show ((c1094 s).regions g)[7]? = some (g 1412, 40) by rw [Cut.regions_get]; rfl)
   refine edge_plain h hS hA rfl rfl rfl rfl rfl hok hmiss hl fun σ L _ _ hq => ?_
   rw [← hg']
-  obtain ⟨hSQ, hBF, h1412, hn, h1, h2, h34, hL⟩ := hq
+  obtain ⟨hSQ, hBF, h1412, hn, h1, h2, h34, hL, hβ⟩ := hq
   obtain ⟨L', rfl, hSQ'⟩ := hL.resolve_left hne
   have hb := hBF.1
   have h1004 := hBF.2.1
@@ -169,7 +184,7 @@ theorem e1094_1105 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   have e1174 : g' 1174 = g 35 := hv 1174 (.var 35) (by simp [w1094vs])
   refine ⟨BF.keep hBF e32
       (hv 33 (.var 33) (by simp [w1094vs])) hkB (hk _ hkm.1) (hk _ hkm.2.2.2.1) (hk _ hkm.2.2.1),
-    L', 0, cp, #[], ?_, hSQ'.keep hk hlow, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    L', 0, cp, #[], ?_, hSQ'.keep hk hlow, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [hv 1175 (.var 31) (by simp [w1094vs]), e1174]; rfl
   · rw [e1174]; unfold r9max at h2; omega
   · rw [e1174, e32, hn]
@@ -187,6 +202,10 @@ theorem e1094_1105 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   · rw [hv 36 (.bin .shl .W64 (.var 35) (.lit 5)) (by simp [w1094vs]), e32, Nat.sub_zero, ← hn]
     show (BinOp.apply .shl .W64 (g 35) (BitVec.ofNat 64 5)).toNat = _
     rw [shl5_apply _ (by unfold r9max at h2; omega)]
+  · rw [termsAt_zero]
+  · rw [termsAt_zero]
+    exact LimbsAt.of3 hβ (hv 1260 (.var 1260) (by simp [w1094vs])) (hv 1261 (.var 1261) (by simp [w1094vs]))
+      (hv 1262 (.var 1262) (by simp [w1094vs]))
   · rw [hv 1176 (.lit 0) (by simp [w1094vs])]; rfl
   · exact Nat.zero_le _
   · intro j hj; exact absurd hj (Nat.not_lt_zero _)
@@ -206,19 +225,23 @@ theorem walk1094 : ∀ s < 3, ∃ l1 l2, run code jumpTargets cutsC (c1094 s).i 
 theorem step_c1094 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {s : Nat}
     (hs : s < 3) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (c1094 s)
-      (BaseE rt S σ0 m0 a [7] (c1094 s) (Q1094 a s)) g st) :
+      (BaseE rt S σ0 m0 a [7] (c1094 s) (WQB a s (Q1094 a s))) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
       ∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (c1105 s)
-        (BaseE rt S σ0 m0 a [] (c1105 s) (Q1105 a m0 s)) g' st') st := by
+        (BaseE rt S σ0 m0 a [] (c1105 s) (WQB a s (Q1105 a m0 s))) g' st') st := by
   obtain ⟨l1, l2, hrun, hw, hc⟩ := walk1094 s hs
   simp only [walkB, leavesOk, w1094chk, List.length_cons, List.length_nil, beq_self_eq_true, Bool.true_and,
     List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at hw hc
   obtain ⟨h1, h2⟩ := hw
-  obtain ⟨⟨⟨m2, c2⟩, g2⟩, -⟩ := hc
+  obtain ⟨⟨⟨m2, c2⟩, g2⟩, f2⟩ := hc
   have h0 : (c1094 s).rs[0]? = some (17, fsz + 72) := by rw [show (c1094 s).rs = rsF ++ _ from rfl, rsF_eq]; rfl
   exact At2.walk hp hA hrun ⟨ret_stop h1 _ _, ret_edge h2 _ _, trivial⟩
     ⟨fun st' hl => (stop_ok hp hA h0 h1 hl).mono fun _ h => .inl h,
-     fun st' hl => .done _ (.inr ⟨_, e1094_1105 h hS hs hA h2 m2 c2 g2 hl⟩), trivial⟩
+     fun st' hl => .done _ (.inr ⟨_, At2.wqbF h hS hA (fun hA0 => e1094_1105 h hS hs hA0 h2 m2 c2 g2 hl)
+       (fun _ _ _ _ hq => hq.1.wts) h2 m2 hl f2
+       (wv_keep g2 fun j hj => by simp only [w1094vs, List.mem_append, keepSV_mem _ (keepA_sub _ hj), or_true])
+       (beta_keep g2 (by simp [w1094vs, keepBV, keepB]) (by simp [w1094vs, keepBV, keepB])
+         (by simp [w1094vs, keepBV, keepB]))⟩), trivial⟩
 
 omit [Host] in
 /-- A term where memory agrees on its 48 bytes. -/
@@ -298,7 +321,7 @@ theorem e1105_1109 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
     (by rw [hrs, rsF_eq]; rfl) (by rw [hl8]; rfl) rfl hok (List.all_eq_true.mpr fun _ _ => rfl) hl
     fun σ L hs' hreg hq => ?_
   rw [← hg']
-  obtain ⟨hBF, L0, i, cp, ts, hL, hSQ, hcap, hnc, h1, h2, hi, h31, h34, hcp, h35, h36, hts, hsz, hT⟩ := hq
+  obtain ⟨hBF, L0, i, cp, ts, hL, hSQ, hcap, hnc, h1, h2, hi, h31, h34, hcp, h35, h36, hT1, hT2, hts, hsz, hT⟩ := hq
   have hkeep := blk_kept h hS hA (by simpa using hreg) hs'.2.2.1 hl.1 (leafOk_edge_within hok)
     (limOk_of (leafOk_edge_low hok).1) hfo
   have hn16 : (blkOf a s (g 32).toNat).coords.length ≤ 16 := hw _ (blkOf_mem hBF.1)
@@ -331,7 +354,7 @@ theorem e1105_1109 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
       (by rcases ho with rfl | rfl | rfl | rfl <;> decide)
   · have e32 : g' 32 = g 32 := hv 32 (.var 32) (by simp [w1105vs])
     refine ⟨BF.keep hBF e32 (hv 33 (.var 33) (by simp [w1105vs])) hkB (hk _ hkm.1) (hk _ hkm.2.2.2.1)
-        (hk _ hkm.2.2.1), L0, i, cp, ts, ?_, hSQ.keep hk hlow, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+        (hk _ hkm.2.2.1), L0, i, cp, ts, ?_, hSQ.keep hk hlow, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · rw [hkT 1175 (by simp), hkT 1174 (by simp)]; exact hL
     · rw [hkT 1174 (by simp)]; exact hcap
     · rw [hkT 1174 (by simp), e32]; exact hnc
@@ -342,6 +365,10 @@ theorem e1105_1109 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
     · rw [hkB 1004 (by decide), e32]; exact hcp
     · rw [hv 34 (.var 35) (by simp [w1105vs])]; exact h35
     · rw [hv 35 (.var 36) (by simp [w1105vs]), e32]; exact h36
+    · rw [e32]; exact hT1
+    · rw [e32]
+      exact LimbsAt.of3 hT2 (hv 1260 (.var 1260) (by simp [w1105vs, termV]))
+        (hv 1261 (.var 1261) (by simp [w1105vs, termV])) (hv 1262 (.var 1262) (by simp [w1105vs, termV]))
     · rw [hkT 1176 (by simp)]; exact hts
     · rw [hkT 1174 (by simp)]; exact hsz
     · rw [hkT 1175 (by simp)]
@@ -364,15 +391,15 @@ weights' count 16) is refuted: `i < n ≤ 16`. -/
 theorem step_c1105 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {s : Nat}
     (hs : s < 3) (hw : ∀ b ∈ sideBs a s, b.coords.length ≤ 16) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (c1105 s)
-      (BaseE rt S σ0 m0 a [] (c1105 s) (Q1105 a m0 s)) g st) :
+      (BaseE rt S σ0 m0 a [] (c1105 s) (WQB a s (Q1105 a m0 s))) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (c1109 s)
-        (BaseE rt S σ0 m0 a [] (c1109 s) (Q1109 a m0 s)) g' st') st := by
+        (BaseE rt S σ0 m0 a [] (c1109 s) (WQB a s (Q1109 a m0 s))) g' st') st := by
   obtain ⟨l1, l2, hrun, hw', hc⟩ := walk1105 s hs
   simp only [walkB, leavesOk, w1105chk, List.length_cons, List.length_nil, beq_self_eq_true, Bool.true_and,
     List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at hw' hc
   obtain ⟨h1, h2⟩ := hw'
   obtain ⟨c1, ⟨c2, f2⟩, g2⟩ := hc
-  obtain ⟨-, -, σ, L, -, -, hq⟩ := hA.p
+  obtain ⟨-, -, σ, L, -, -, hq⟩ := (At2.unwq (At2.unwqb hA).1).1.p
   obtain ⟨hBF, L0, i, cp, ts, -, hSQ, -, hn, -, -, hi, h31, -⟩ := hq
   have hn16 := hw _ (blkOf_mem hBF.1)
   obtain ⟨-, -, -, h16⟩ := hSQ.1.2 s hs
@@ -389,7 +416,15 @@ theorem step_c1105 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell 
       rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show 16 < 2 ^ 64 by decide),
         Nat.mod_eq_of_lt (Nat.lt_of_lt_of_le hi16 (by decide))] at this
       omega,
-     fun st' hl => .done _ ⟨_, e1105_1109 h hS hs hw hA h2 f2 g2 hl⟩, trivial⟩
+     fun st' hl => .done _ ⟨_, At2.wqbF h hS hA (fun hA0 => e1105_1109 h hS hs hw hA0 h2 f2 g2 hl)
+       (fun _ _ _ _ hq t ht => by
+         obtain ⟨-, L0, -, -, -, hL, hSQ, -⟩ := hq
+         rw [hL]
+         exact List.mem_cons_of_mem _ (hSQ.wts t ht))
+       h2 (List.all_eq_true.mpr fun _ _ => rfl) hl f2
+       (wv_keep g2 fun j hj => by simp only [w1105vs, List.mem_append, keepSV_mem _ (keepA_sub _ hj), or_true])
+       (beta_keep g2 (by simp [w1105vs, keepBV, keepB]) (by simp [w1105vs, keepBV, keepB])
+         (by simp [w1105vs, keepBV, keepB]))⟩, trivial⟩
 
 end
 
