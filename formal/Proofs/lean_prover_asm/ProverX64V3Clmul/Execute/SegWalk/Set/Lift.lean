@@ -2,7 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Set.Assemble
 public import ProverX64V3Clmul.Execute.SegWalk.Set.Exit
-public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.Drain
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Bump.Plan
 import ProverAsm.Heavy
 
 /-!
@@ -38,7 +38,7 @@ theorem setMem_rows (s : SegMem GPow) (c : Nat) (k : E) :
       (setMem s c k).seg.nbump = 0 := by
   rw [setMem_eq]
   refine ⟨fun t ↦ ?_, rfl, rfl⟩
-  simp only [SegMem.row, ProverAsm.Model.Segments.setAt, Arith.Row.bump_rows,
+  simp only [SegMem.row, ProverAsm.Model.Segments.setAt, RowKit.bump_rows,
     SegMem.put_rows]
   by_cases ht : t = 2
   · subst ht

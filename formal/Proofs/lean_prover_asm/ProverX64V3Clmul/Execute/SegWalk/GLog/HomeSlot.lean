@@ -20,13 +20,16 @@ its offset `o`, the tags' length at `o'`; it holds the tag byte or the slot it p
 
 - `homeAt_eval`, `shAt_eval`, `boundAt_false`: the home slot, the tag bit's shift, the bounds check
   passing;
-- `clearAt_eval`, `emptyAt_eval`, `keyAt_eval`: the tag test, the slot empty, the slot's key.
+- `clearAt_eval`, `emptyAt_eval`, `keyAt_eval`: the tag test, the slot empty, the slot's key;
+- `zeroAt_eval`, `nextAt_eval`: no slots, the next slot;
+- `k_eq_zero`, `find_of_slot`: an empty slot, `Index::find` at the key's slot.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.GLog
 
 open NativeRustcX64 NativeRustcX64.Sym
-open ProverX64V3Clmul.Hints.FindProof (Co mixB homeOf idx_eq ctz_pow)
+open ProverX64V3Clmul.Hints.FindProof (Co mixB homeOf idx_eq ctz_pow kOf kOf_eq find_of_found)
+open LeanVM.Parameters (K)
 
 @[expose] public section
 
@@ -56,6 +59,12 @@ def emptyAt (r : Nat) : SBool := .cmp .eq .W64 (.bin .and .W64 (.load r 0 8) (.l
 
 /-- The slot's key (region `r`) is `y`. -/
 def keyAt (r : Nat) (y : Sym) : SBool := .cmp .eq .W64 (.load r 0 8) y
+
+/-- No slots (the slot count in register `n`). -/
+def zeroAt (n : Reg64) : SBool := .cmp .eq .W64 (.bin .and .W64 (.reg n) (.reg n)) (.lit 0)
+
+/-- The probe's next slot: `(i + 1) & (n - 1)`, register `i` the slot, `m` the mask. -/
+def nextAt (i m : Reg64) : Sym := .bin .and .W64 (.bin .add .W64 (.reg i) (.lit 1)) (.reg m)
 
 end
 
@@ -173,6 +182,63 @@ theorem keyAt_eval {r : Nat} {l : BitVec 64} (h : env.load r 0 8 = l) (y : Sym) 
   show CmpOp.apply .eq .W64 (env.load r 0 8) (y.eval env) = _
   simp only [CmpOp.apply, low_W64, h]
   rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff]
+
+/-- No slots: the slot count `n` in register `r` is zero. -/
+theorem zeroAt_eval {r : Reg64} {n : Nat} (h : env.regs r = BitVec.ofNat 64 n)
+    (hn : n < 2 ^ 64) : (zeroAt r).eval env = decide (n = 0) := by
+  show CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (env.regs r) (env.regs r))
+    (BitVec.ofNat 64 0) = _
+  simp only [BinOp.apply, low_W64, ext_W64, BitVec.and_self, h]
+  exact LoopEnv.eq_eval hn (by decide)
+
+/-- **The next slot**: `(q + 1) & (n - 1)`, `n` the index's slot count. -/
+theorem nextAt_eval {co : Co} {d : DataMem} (hco : co.At d) {q : Nat} (hq : q < co.n)
+    {i m : Reg64} (hi : env.regs i = BitVec.ofNat 64 q)
+    (hm : env.regs m = BitVec.ofNat 64 (co.n - 1)) :
+    (nextAt i m).eval env = BitVec.ofNat 64 ((q + 1) % co.n) := by
+  have hn := hco.n_le
+  have hn2 := hco.n_pos
+  show BinOp.apply .and .W64 (BinOp.apply .add .W64 (env.regs i) (BitVec.ofNat 64 1))
+    (env.regs m) = _
+  simp only [BinOp.apply, low_W64, ext_W64, hi, hm, hco.n_sub]
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_and, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
+    BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show q < 2 ^ 64 by omega),
+    show (1 : Nat) % 2 ^ 64 = 1 from rfl, Nat.mod_eq_of_lt (show q + 1 < 2 ^ 64 by omega),
+    Nat.mod_eq_of_lt (show 2 ^ co.e - 1 < 2 ^ 64 by rw [← hco.pow]; omega),
+    Nat.and_two_pow_sub_one_eq_mod, ← hco.pow,
+    Nat.mod_eq_of_lt (show (q + 1) % co.n < 2 ^ 64 by
+      have := Nat.mod_lt (q + 1) (show 0 < co.n by omega); omega)]
+
+end
+
+public section
+
+/-! ## Words of `K` -/
+
+/-- A `K` is zero exactly where its lane is. -/
+theorem k_eq_zero {a : K} : a = 0 ↔ a.lane.toBitVec = 0#64 := by
+  cases a with
+  | ofLane l =>
+    constructor
+    · intro h
+      have : l = 0 := K.ofLane.inj h
+      subst this
+      rfl
+    · intro h
+      have : l = 0 := UInt64.toBitVec_inj.mp h
+      subst this
+      rfl
+
+/-- **The key `y` in slot `q`** (not empty): `Index::find` gives the slot's exponent. -/
+theorem find_of_slot {co : Co} (hwf : co.t.WF) {q : Nat} (hq : q < co.n) {y : BitVec 64}
+    (hk : (co.t.slots[q]!).1.lane.toBitVec = y) (hne : (co.t.slots[q]!).1.lane.toBitVec ≠ 0#64) :
+    co.t.find (kOf y) = some (co.t.slots[q]!).2 := by
+  have hk' : (co.t.slots[q]!).1 = kOf y := kOf_eq hk
+  have hne' : kOf y ≠ 0 := fun h0 ↦ hne (k_eq_zero.mp (hk'.trans h0))
+  have hslot : co.t.slots[q]? = some co.t.slots[q]! := by
+    rw [getElem!_pos co.t.slots q hq, getElem?_pos co.t.slots q hq]
+  exact find_of_found hwf hne' (j := q) (hslot.trans (congrArg some (Prod.ext hk' rfl)))
 
 end
 

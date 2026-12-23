@@ -6,7 +6,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.Glue
 import ProverAsm.Heavy
 
 /-!
-# A step of the segment's machine, then an error: one `OpStep`
+# An opcode handler's error call (x86-64): a step of the segment's machine, then the error
 
 A handler that faults after it stepped the segment's machine (`SegStep` from its entry `m0` to
 `m`, the runtime from `σ` to `σ1`) ends with a call that leaves the machine where it is and hands

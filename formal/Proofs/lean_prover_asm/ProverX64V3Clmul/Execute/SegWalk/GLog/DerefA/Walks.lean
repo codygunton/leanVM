@@ -7,6 +7,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.Held
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment
 public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment
 public import Elf.X64.Sym.WalkCmd
+public import ProverX64V3Clmul.Execute.SegWalk.GLog.CacheProbe
 public meta import Elf.X64.Sym.WalkCmd
 
 /-!
@@ -20,6 +21,7 @@ The copy `derefA` (`GLog.Contract`): entry `5456`, the key in RBX, the segment i
 - `slot_leaves` (5480): an empty slot to the cache, the key's slot to the join (6305) or the miss
   (6312) by its exponent, else the next slot;
 - `cache_leaves` (5491): an empty cache to `GPow::find` (5537), else its probe (5507);
+- `cache_walks` (5507, 5514, 5521): the probe's walks (`CacheWalks`);
 - `find_leaves` (5537, 5543): `GPow::find`'s call; back, `None` to the miss, else the cache's
   insert;
 - `ins_leaves` (5549): back from the insert, the join or the miss by the exponent.
@@ -39,23 +41,14 @@ def jt : List (Nat × Nat) :=
     (5494, 5537), (5513, 5527), (5522, 5552), (5526, 5514), (5532, 5537), (5536, 5507),
     (5544, 6312), (5550, 6305), (5551, 6312), (5555, 6305), (5556, 6312), (6304, 6312)]
 
-/-- No slots (RDX the slot count). -/
-def zeroD : SBool := .cmp .eq .W64 (.bin .and .W64 (.reg .rdx) (.reg .rdx)) (.lit 0)
-
 /-- The slot's exponent (region `3`'s `8`) not below `MAX_CELLS`. -/
 def bigE : SBool := (SBool.cmp .ult .W32 (.load 3 8 4) (.lit 268435456)).not
 
-/-- The probe's next slot: `(i + 1) & (n - 1)`, RDI `i`, RCX `n - 1`. -/
-def nextD : Sym := .bin .and .W64 (.bin .add .W64 (.reg .rdi) (.lit 1)) (.reg .rcx)
+/-- The exponent (region `3`'s `8`) below `MAX_CELLS`. -/
+def smallE : SBool := .cmp .ult .W32 (.load 3 8 4) (.lit 268435456)
 
 /-- The cache has no items (the segment's `216`). -/
 def emptyC : SBool := .cmp .eq .W64 (.load 1 216 8) (.lit 0)
-
-/-- `Fold`'s hash of the key RBX: the high and low words of its product by `0x9E3779B97F4A7C15`,
-xored. -/
-def hashS : Sym :=
-  .bin .xor .W64 (.bin .mulhi .W64 (.lit 11400714819323198485) (.reg .rbx))
-    (.bin .mul .W64 (.lit 11400714819323198485) (.reg .rbx))
 
 /-- `GPow::find`'s `None` (EAX not `1`). -/
 def noneF : SBool := (SBool.cmp .eq .W32 (.reg .rax) (.lit 1)).not
@@ -106,8 +99,8 @@ the slots (5480) with RDX the slots' pointer; RAX, RCX, RDI kept. -/
 public theorem tag_leaves :
     run code jt cuts 5472 (sTag .r8 .rdi) = some
       [⟨[(clearAt 3 .rsi, true)], wT.S0, .at 5491⟩,
-       ⟨[(zeroD, true), (clearAt 3 .rsi, false)], wT.S1, .at 10649⟩,
-       ⟨[(zeroD, false), (clearAt 3 .rsi, false)], wT.S2, .at 5480⟩] ∧
+       ⟨[(zeroAt .rdx, true), (clearAt 3 .rsi, false)], wT.S1, .at 10649⟩,
+       ⟨[(zeroAt .rdx, false), (clearAt 3 .rsi, false)], wT.S2, .at 5480⟩] ∧
     Quiet wT.S0 (.r12 :: kept) ∧ wT.S0.reg .rax = some (.ptr 2 0) ∧
     Quiet wT.S2 (.rcx :: .rdi :: .r12 :: kept) ∧ wT.S2.reg .rax = some (.ptr 2 0) ∧
     wT.S2.reg .rdx = some (.load 2 32 8) := by
@@ -115,7 +108,7 @@ public theorem tag_leaves :
 
 /-- **The slots** (5480): an empty slot to the cache (5491); the key's slot, its exponent in R12,
 to the miss (6312) at or past `MAX_CELLS`, else to the join (6305) (one state); else the next
-slot (RDI `nextD`). -/
+slot (RDI `nextAt .rdi .rcx`). -/
 public theorem slot_leaves :
     run code jt cuts 5480 (sSlot .rdx .rdi) = some
       [⟨[(emptyAt 3, true)], wL.S0, .at 5491⟩,
@@ -123,10 +116,10 @@ public theorem slot_leaves :
        ⟨[(bigE, false), (keyAt 3 (.reg .rbx), true), (emptyAt 3, false)], wL.S1, .at 6305⟩,
        ⟨[(keyAt 3 (.reg .rbx), false), (emptyAt 3, false)], wL.S2, .at 5480⟩] ∧
     Quiet wL.S0 (.r12 :: kept) ∧ wL.S0.reg .rax = some (.ptr 2 0) ∧
-    Quiet wL.S1 kept ∧ wL.S1.reg .r12 = some (.load 3 8 4) ∧
+    Quiet wL.S1 kept ∧ wL.S1.reg .rax = some (.ptr 2 0) ∧ wL.S1.reg .r12 = some (.load 3 8 4) ∧
     Quiet wL.S2 (.rcx :: .rdx :: .r12 :: kept) ∧ wL.S2.reg .rax = some (.ptr 2 0) ∧
-    wL.S2.reg .rdi = some nextD := by
-  refine ⟨wL, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> decide +kernel
+    wL.S2.reg .rdi = some (nextAt .rdi .rcx) := by
+  refine ⟨wL, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> decide +kernel
 
 /-- **The cache** (5491): no items to `GPow::find` (5537), else its probe (5507) with RCX the
 key's hash, RDX the control bytes, RSI the mask, RDI `0`. -/
@@ -134,14 +127,15 @@ public theorem cache_leaves :
     run code jt cuts 5491 sNone = some
       [⟨[(emptyC, true)], wC.S0, .at 5537⟩, ⟨[(emptyC, false)], wC.S1, .at 5507⟩] ∧
     Quiet wC.S0 (.r12 :: kept) ∧ wC.S0.reg .rax = some (.ptr 2 0) ∧
-    Quiet wC.S1 (.r12 :: kept) ∧ wC.S1.reg .rax = some (.ptr 2 0) ∧ wC.S1.reg .rcx = some hashS ∧
+    Quiet wC.S1 (.r12 :: kept) ∧ wC.S1.reg .rax = some (.ptr 2 0) ∧ wC.S1.reg .rcx = some (hashOf (.reg .rbx)) ∧
+    wC.S1.vreg .mm0 = some (h2Of (.reg .rbx)) ∧
     wC.S1.reg .rdx = some (.load 1 192 8) ∧ wC.S1.reg .rsi = some (.load 1 200 8) ∧
     wC.S1.reg .rdi = some (.lit 0) := by
-  refine ⟨wC, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> decide +kernel
+  refine ⟨wC, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> decide +kernel
 
 /-- **`GPow::find`'s call** (5537): the return address at `R - 8`; RDI the `GPow`, RSI the key,
 RDX `MAX_CELLS`; R12 and the kept registers kept. Back (5543): `None` to the miss (6312), else the
-cache's insert with R12 the logarithm (EDX), RDI the cache, RSI the key. -/
+cache's insert with R12 the logarithm (EDX), RDI the cache, RSI the key, RDX kept. -/
 public theorem find_leaves :
     run code jt cuts 5537 sNone = some [⟨[], wF.S0, .call gpowFindLabel 5543⟩] ∧
     writesWithin wF.S0 [(0, 0, 8)] = true ∧ wF.S0.reg .rsp = some (.ptr 0 0) ∧
@@ -154,9 +148,9 @@ public theorem find_leaves :
     Quiet wR.S0 (.r12 :: kept) ∧
     writesWithin wR.S1 [(0, 0, 8)] = true ∧ wR.S1.reg .rsp = some (.ptr 0 0) ∧
     wR.S1.reg .rdi = some (.ptr 1 192) ∧ wR.S1.reg .rsi = some (.reg .rbx) ∧
-    wR.S1.reg .r12 = some (.un .trunc .W32 (.reg .rdx)) ∧
+    wR.S1.reg .r12 = some (.un .trunc .W32 (.reg .rdx)) ∧ wR.S1.reg .rdx = some (.reg .rdx) ∧
     (∀ r ∈ kept, wR.S1.reg r = some (.reg r)) := by
-  refine ⟨wF, ?_, ?_, ?_, ?_, ?_, ?_, wR, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> decide +kernel
+  refine ⟨wF, ?_, ?_, ?_, ?_, ?_, ?_, wR, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> decide +kernel
 
 /-- **Back from the insert** (5549): the logarithm below `MAX_CELLS` to the join (6305), else the
 miss (6312). -/
@@ -166,5 +160,24 @@ public theorem ins_leaves :
     Quiet wI.S0 (.r12 :: kept) := by
   refine ⟨wI, ?_⟩
   decide +kernel
+
+open ProverX64V3Clmul.Execute.WalkMem.Spread (grpL xL zeroOf grpMask emptyMask emptyMask1 zX)
+open ProverX64V3Clmul.Pool.Fixups (zBOf clrLowOf bucketIdxOf)
+
+
+/-- **The cache's probe** (5507, 5514, 5521), as `CacheWalks` has it: RDX the control bytes, RBX
+the key; the bucket holding the key to the join (6305) or the miss (6312) by its exponent (one
+state, R12 the exponent); every leaf quiet, RAX the `GPow`. -/
+public theorem cache_walks :
+    CacheWalks jt cuts cuts cuts 5507 5514 5521 5537 .rdx (.reg .rbx)
+      [⟨[(smallE, true), (keyC (.reg .rbx), true)], wK.S0, .at 6305⟩,
+       ⟨[(smallE, false), (keyC (.reg .rbx), true)], wK.S0, .at 6312⟩]
+      wG.S0 wG.S1 wG.S2 wB.S0 wK.S1 wK.S2 wK.S3 ∧
+    (∀ S ∈ [wG.S0, wG.S1, wG.S2, wB.S0, wK.S0, wK.S1, wK.S2, wK.S3],
+      Quiet S kept ∧ S.reg .rax = some (.ptr 2 0)) ∧ wK.S0.reg .r12 = some (.load 3 8 4) := by
+  refine ⟨⟨wG, wB, wK, fun lf hlf ↦ ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_⟩
+  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
+    rcases hlf with rfl | rfl <;> exact ⟨by decide, _, rfl⟩
+  all_goals decide +kernel
 
 end ProverX64V3Clmul.Execute.SegWalk.GLog.DerefA
