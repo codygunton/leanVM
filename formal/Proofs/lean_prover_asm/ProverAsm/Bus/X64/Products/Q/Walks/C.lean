@@ -5,6 +5,7 @@ public import ProverAsm.Bus.X64.Products.RL.Cuts
 public import ProverAsm.Bus.X64.Products.Ghosts
 public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.Call2
+public import Elf.X64.Sym.Cfg.Div
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.Call2
 public meta import ProverAsm.Bus.X64.Products.Q.Cuts
@@ -390,6 +391,24 @@ theorem rspC17_S0 : wkC17.S0.reg .rsp = some (.ptr 8 0) := by decide +kernel
 theorem rspC22_S0 : wkC22.S0.reg .rsp = some (.ptr 8 0) := by decide +kernel
 theorem rspC27_S0 : wkC27.S0.reg .rsp = some (.ptr 8 0) := by decide +kernel
 theorem rspC29_S0 : wkC29.S0.reg .rsp = some (.ptr 8 0) := by decide +kernel
+
+end
+
+/-! ## The blocks to a stop: 8724's from the leaf's state (`q_leafStop`) -/
+
+@[expose] public section
+
+sym_walk wP8724C5_S2 := run code jumpTargets [] 8724 wkC5.S2
+
+theorem frwP8724C5_S2 : stFree none wkC5.S2 = true := by decide +kernel
+
+sym_walk wP8724C15_S2 := run code jumpTargets [] 8724 wkC15.S2
+
+theorem frwP8724C15_S2 : stFree none wkC15.S2 = true := by decide +kernel
+
+sym_walk wP8724C25_S2 := run code jumpTargets [] 8724 wkC25.S2
+
+theorem frwP8724C25_S2 : stFree none wkC25.S2 = true := by decide +kernel
 
 end
 
