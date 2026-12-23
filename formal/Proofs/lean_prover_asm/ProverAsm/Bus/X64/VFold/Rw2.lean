@@ -42,10 +42,10 @@ structure Prf2 [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (ds
   rows : ∃ v, (vIn inputs (task inputs i).1).data = .rows v ∧ 128 * (g 31).toNat + 64 ≤ v.size ∧
     g 44 = dbuf m0 (task inputs i).1 + BitVec.ofNat 64 (3072 * (g 31).toNat)
 
-/-- Sixty-four rows from `128 x` at the local area's 4096, the identity past the table. -/
-def PadAt (d : DataMem) (l : BitVec 64) (v : Array E) (x : Nat) : Prop :=
+/-- Sixty-four rows from `n0` at the local area's 4096, the identity past the table. -/
+def PadAt (d : DataMem) (l : BitVec 64) (v : Array E) (n0 : Nat) : Prop :=
   ∀ e < 64, ∀ c (hc : c < 3), ∀ t < 8, d.get? (l + BitVec.ofNat 64 (4096 + (24 * e + 8 * c + t))) =
-    some (Sym.byteOf (limbW (v.getD (128 * x + e) 1) ⟨c, hc⟩) t)
+    some (Sym.byteOf (limbW (v.getD (n0 + e) 1) ⟨c, hc⟩) t)
 
 /-- After the padded rows' copy `pd2`: `Ph`, `2 g` (ghost 47) not covered, its rows past the table's
 end, padded with the identity at 4096. -/
@@ -55,7 +55,7 @@ structure Ppd2 [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (ds
   g47 : g 47 = BitVec.ofNat 64 (2 * (g 31).toNat)
   nc : Vertical.covered (tOnes inputs i) (16 * (2 * (g 31).toNat)) (16 * (2 * (g 31).toNat) + 16) = false
   rows : ∃ v, (vIn inputs (task inputs i).1).data = .rows v ∧ v.size < 128 * (g 31).toNat + 64 ∧
-    PadAt d.dmem (g 23) v (g 31).toNat
+    PadAt d.dmem (g 23) v (128 * (g 31).toNat)
 
 /-- Input group `2 x` of rows, not covered: its rows from `128 x` transposed. -/
 theorem get_rows {x : Vertical.Input} {v : Array E} (hd : x.data = .rows v) {n : Nat}

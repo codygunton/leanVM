@@ -157,16 +157,20 @@ abbrev x128 (g : Nat → BitVec 64) : BitVec 64 := BinOp.apply .shl .W64 (g 31) 
 abbrev minV (g : Nat → BitVec 64) : BitVec 64 :=
   if CmpOp.apply .ult .W64 (g 49) (x128 g) = true then g 49 else x128 g
 
+/-- The padded copy's first row: `min n x` (the rows' count ghost 49). -/
+def minS (x : Sym) : Sym := .ite (.cmp .ult .W64 (.var 49) x) (.var 49) x
+
+/-- The padded copy's length: `24 (n - m)`. -/
+def rdxS (m : Sym) : Sym :=
+  .bin .add .W64 (.bin .shl .W64 (.bin .sub .W64 (.var 49) m) (.lit 3))
+    (.bin .mul .W64 (.bin .shl .W64 (.bin .sub .W64 (.var 49) m) (.lit 3)) (.lit 2))
+
+/-- The padded copy's source: row `m` of the rows (ghost 48). -/
+def rsiS (m : Sym) : Sym := .bin .add .W64 (.var 48) (.bin .mul .W64 (.bin .add .W64 m (.bin .mul .W64 m (.lit 2))) (.lit 8))
+
 theorem rw2_regs : wRw2.S2.reg .rdi = some (.ptr 8 4096) ∧ wRw2.S2.reg .rsp = some (.ptr 8 (-8)) ∧
-    wRw2.S2.reg .rdx = some (.bin .add .W64
-      (.bin .shl .W64 (.bin .sub .W64 (.var 49) (.ite (.cmp .ult .W64 (.var 49) (.bin .shl .W64 (.var 31) (.lit 7)))
-        (.var 49) (.bin .shl .W64 (.var 31) (.lit 7)))) (.lit 3))
-      (.bin .mul .W64 (.bin .shl .W64 (.bin .sub .W64 (.var 49) (.ite (.cmp .ult .W64 (.var 49)
-        (.bin .shl .W64 (.var 31) (.lit 7))) (.var 49) (.bin .shl .W64 (.var 31) (.lit 7)))) (.lit 3)) (.lit 2))) ∧
-    wRw2.S2.reg .rsi = some (.bin .add .W64 (.var 48) (.bin .mul .W64 (.bin .add .W64
-      (.ite (.cmp .ult .W64 (.var 49) (.bin .shl .W64 (.var 31) (.lit 7))) (.var 49) (.bin .shl .W64 (.var 31) (.lit 7)))
-      (.bin .mul .W64 (.ite (.cmp .ult .W64 (.var 49) (.bin .shl .W64 (.var 31) (.lit 7))) (.var 49)
-        (.bin .shl .W64 (.var 31) (.lit 7))) (.lit 2))) (.lit 8))) := by
+    wRw2.S2.reg .rdx = some (rdxS (minS (.bin .shl .W64 (.var 31) (.lit 7)))) ∧
+    wRw2.S2.reg .rsi = some (rsiS (minS (.bin .shl .W64 (.var 31) (.lit 7)))) := by
   decide +kernel
 
 section
@@ -225,48 +229,61 @@ theorem rw2_full (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S
       rb := (hkeep 37 (by decide)).trans hP.rb, rc := (hkeep 46 (by decide)).trans hP.rc,
       g47 := hP.g47, nc := hP.nc, rows := ⟨v, hd, hle, G44⟩ }⟩
 
-/-- `rw2`'s leaf to `memcpy`: the rows left from `128 g`, at most 64, over the identity at 4096. -/
-theorem rw2_pad (hpre : VFoldPre lanes S inputs r eq dst i inp m0) (hS : 8888 ≤ S) {Sm : Nat}
-    (hcpy : MemcpySpec Sm) (hSm : Sm + 8888 ≤ S) {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) rw2 (Prw2 S inputs dst i m0) g st)
-    (hm : Match (rw2.envAt k g st.data) wRw2.S2 st'.data)
-    (hpc : Stop.Ok (rw2.envAt k g st.data) k st' (.call "memcpy" pd2.i))
+/-- **The rows from `n0` padded with the identity** at the local area's 4096 (`memcpy` of the rows
+from `m = min n n0`, `n < n0 + 64`, over the identity a cut `A`'s walk staged, `padW`): at the loop's
+cut `B` with `P'`, given `Ph` and the padded rows. -/
+theorem pad_copy (hpre : VFoldPre lanes S inputs r eq dst i inp m0) (hS : 8888 ≤ S) {Sm : Nat}
+    (hcpy : MemcpySpec Sm) (hSm : Sm + 8888 ≤ S) {A B : Cut2}
+    {P : (Nat → BitVec 64) → MachineData → Prop} (hAc : A.rs.take 10 = baseRs) (hAb : A.born = [8, 9])
+    (hAl : A.S.labels.lookup ".LCPI400_1" = some 6) (hAo : A.S.labels.lookup oneL = some 7)
+    (hA14 : A.rs[14]? = some (29, 40)) {g : Nat → BitVec 64}
+    {st st' : MachineState} {Sy : SState} (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) A P g st)
+    (hP : Ph S inputs dst i m0 g st.data) (hm : Match (A.envAt k g st.data) Sy st'.data)
+    (hpc : Stop.Ok (A.envAt k g st.data) k st' (.call "memcpy" B.i))
+    (hBr : B.rs = loopRs) (hBal : B.aliases = [(.ptr 8 (-8), 9, 0)])
+    (hBb : B.bounds = alignB ++ [alignFact 11 32, alignFact 11 16, (.var 30, 3)])
+    (hok : callOk2 [] [] [] A B 15 Sy dirtyC [(8, 4096, 4096 + 1536)] [] = true)
+    (hcv : (A.dirty ++ dirtyB ++ [(8, 4096, 4096 + 1536)]).all (covered [] (exOf [] []) A B) = true)
+    (hpw : padW Sy = true) {mS : Sym} (hrdi : Sy.reg .rdi = some (.ptr 8 4096))
+    (hrsp : Sy.reg .rsp = some (.ptr 8 (-8))) (hrdx : Sy.reg .rdx = some (rdxS mS))
+    (hrsi : Sy.reg .rsi = some (rsiS mS))
     {v : Array E} (hd : (vIn inputs (task inputs i).1).data = .rows v) (h48 : g 48 = dbuf m0 (task inputs i).1)
-    {m : Nat} (hmV : minV g = BitVec.ofNat 64 m) (hm1 : m = min v.size (128 * (g 31).toNat))
-    (hlt : v.size < 128 * (g 31).toNat + 64) (h24n : 24 * v.size ≤ 2 ^ 64)
-    (hsub : BinOp.apply .sub .W64 (g 49) (minV g) = BitVec.ofNat 64 (v.size - m)) :
-    Eventually (step1 Host.exe) (fun st2 => AtC k S inputs dst i m0 pd2 Ppd2 st2) st' := by
-  have hP := hA.p
-  obtain ⟨ht3, h31, h21, h17, h5, h30, -, hk, -⟩ := stage_ctx hpre hS rfl rfl rfl hA hP.toPh
-  let env := rw2.envAt k g st.data
-  obtain ⟨hnw, hmap, hwin, -⟩ := rows_obj hpre ht3 hd (o := 24 * m) (n := 24 * (v.size - m)) (by omega)
+    (h49 : g 49 = BitVec.ofNat 64 v.size) {n0 : Nat}
+    (hmV : mS.eval (A.envAt k g st.data) = BitVec.ofNat 64 (min v.size n0)) (hlt : v.size < n0 + 64)
+    {P' : (Nat → BitVec 64) → MachineData → Prop}
+    (hP' : ∀ d, Ph S inputs dst i m0 g d → PadAt d.dmem (g 23) v n0 → P' g d) :
+    Eventually (step1 Host.exe) (fun st2 => ∃ G, At2 k m0 48 (Out S m0) (Hv inputs dst i m0) B P' G st2) st' := by
+  obtain ⟨ht3, h31, h21, h17, h5, h30, -, hk, -⟩ := stage_ctx hpre hS hAc hAl hA14 hA hP
+  let env := A.envAt k g st.data
+  set m := min v.size n0 with hm1
+  obtain ⟨hnw, hmap, hwin, h24n⟩ := rows_obj hpre ht3 hd (o := 24 * m) (n := 24 * (v.size - m)) (by omega)
+  have hsub : BinOp.apply .sub .W64 (g 49) (mS.eval env) = BitVec.ofNat 64 (v.size - m) := by
+    rw [hmV, h49, sub_eval (by omega) (by omega)]
   have hsf := stack_facts hpre
   obtain ⟨hr1, hr2, hr3⟩ := loc_range hpre hS hP.loc
-  obtain ⟨-, -, h8, h9⟩ := regions_base (k := k) (c := rw2) rfl g st.data
+  obtain ⟨-, -, h8, h9⟩ := regions_base (k := k) hAc g st.data
   have e4096 : (g 23 + BitVec.ofNat 64 4096).toNat = (g 23).toNat + 4096 := toNat_add_ofNat _ _ (by omega)
-  have hM1 := mem_dirtyC hpre hS rfl hA hP.toBase hm (by
-    have h := rw2_pd_ok.1
-    simp only [callOk2, Bool.and_eq_true] at h
-    exact h.1.1.1.1.2)
-  obtain ⟨rdi, rsp, rdx, rsi⟩ := rw2_regs
-  obtain ⟨o1, o2⟩ := one_words hpre hP.mem (env := env) rfl (hA.m.labels _ _ rfl)
-  refine Eventually.mono (copy_call hpre hS hcpy hSm (A := rw2) (B := pd2) rfl rfl hA hP.toBase hm hpc
+  have hM1 := mem_dirtyC hpre hS hAc hA hP.toBase hm (by
+    simp only [callOk2, Bool.and_eq_true] at hok
+    exact hok.1.1.1.1.2)
+  obtain ⟨o1, o2⟩ := one_words hpre hP.mem (env := env) rfl (hA.m.labels _ _ hAo)
+  refine Eventually.mono (copy_call hpre hS hcpy hSm (A := A) (B := B) hAc hAb hA hP.toBase hm hpc
     (o := 4096) (n := 24 * (v.size - m)) (N := 1536) (by decide) (by omega)
-    (by rw [show reg st'.data .rdi = _ from hm.regs .rdi _ rdi]
+    (by rw [show reg st'.data .rdi = _ from hm.regs .rdi _ hrdi]
         show env.base 8 + BitVec.ofInt 64 4096 = _
         rw [Env.base_eq h8]; rfl)
-    (by rw [show reg st'.data .rdx = _ from hm.regs .rdx _ rdx]
-        show (BinOp.apply .add .W64 (BinOp.apply .shl .W64 (BinOp.apply .sub .W64 (g 49) (minV g)) (BitVec.ofNat 64 3))
-          (BinOp.apply .mul .W64 (BinOp.apply .shl .W64 (BinOp.apply .sub .W64 (g 49) (minV g))
-            (BitVec.ofNat 64 3)) (BitVec.ofNat 64 2))).toNat = _
+    (by rw [show reg st'.data .rdx = _ from hm.regs .rdx _ hrdx]
+        show (BinOp.apply .add .W64 (BinOp.apply .shl .W64 (BinOp.apply .sub .W64 (g 49) (mS.eval env))
+          (BitVec.ofNat 64 3)) (BinOp.apply .mul .W64 (BinOp.apply .shl .W64 (BinOp.apply .sub .W64 (g 49)
+            (mS.eval env)) (BitVec.ofNat 64 3)) (BitVec.ofNat 64 2))).toNat = _
         rw [hsub, mul24_eval, toNat_of (by omega)])
-    (by rw [show rspOf st'.data = _ from hm.regs .rsp _ rsp,
-          alias_ret (k := k) (c := rw2) rfl hP.ret st.data, Env.base_eq h9, hP.ret,
+    (by rw [show rspOf st'.data = _ from hm.regs .rsp _ hrsp,
+          alias_ret (k := k) (c := A) hAc hP.ret st.data, Env.base_eq h9, hP.ret,
           show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero])
     (src := dbuf m0 (task inputs i).1 + BitVec.ofNat 64 (24 * m))
-    (by rw [show reg st'.data .rsi = _ from hm.regs .rsi _ rsi]
-        show BinOp.apply .add .W64 (g 48) (BinOp.apply .mul .W64 (BinOp.apply .add .W64 (minV g)
-          (BinOp.apply .mul .W64 (minV g) (BitVec.ofNat 64 2))) (BitVec.ofNat 64 8)) = _
+    (by rw [show reg st'.data .rsi = _ from hm.regs .rsi _ hrsi]
+        show BinOp.apply .add .W64 (g 48) (BinOp.apply .mul .W64 (BinOp.apply .add .W64 (mS.eval env)
+          (BinOp.apply .mul .W64 (mS.eval env) (BitVec.ofNat 64 2))) (BitVec.ofNat 64 8)) = _
         rw [hmV, row_addr, h48])
     (fun j hj => hk hm _ (hmap j hj)) hnw
     (by
@@ -274,37 +291,29 @@ theorem rw2_pad (hpre : VFoldPre lanes S inputs r eq dst i inp m0) (hS : 8888 �
       · unfold Apart; omega
       · exact apart_on_stack hpre (within_off hpre (by omega) hwin hnw (by omega)).1 (by rw [e4096]; omega)
           (by rw [e4096]; omega))
-    (σ := []) (res := []) (resM := []) (p := 15) rw2_pd_ok.1 rw2_pd_ok.2
+    (σ := []) (res := []) (resM := []) (p := 15) hok hcv
     fun st2 hM2 hdf2 hcp hout => ?_) fun st2 h => ⟨_, h⟩
-  have hPh := hP.toPh.keep hM2 hdf2 (G := gC [] [] [] env st2.data) (fun j _ => rfl) rfl
-  refine ⟨fresh2_none (by decide), fun q hq => ?_,
-    bounds_loop hpre (c := pd2) (k := k) (d := st2.data) rfl rfl hPh.loc h21
-      (by rw [Env.base_eq (show (pd2.envAt k (gC [] [] [] env st2.data) st2.data).regions[11]? =
-        some (g 26, 192) from rfl)]; exact hPh.chal) h30,
-    { toPh := hPh, rb := hP.rb, rc := hP.rc, g47 := hP.g47, nc := hP.nc, rows := ⟨v, hd, hlt, fun e he c hc u hu => ?_⟩ }⟩
-  · simp only [pd2, mk, List.mem_singleton] at hq
-    subst hq
-    exact alias_ret (k := k) (c := pd2) rfl hPh.ret st2.data
-  rw [show gC [] [] [] env st2.data 31 = g 31 from rfl]
-  by_cases hin : 128 * (g 31).toNat + e < v.size
-  · have hmx : m = 128 * (g 31).toNat := by omega
-    show st2.data.dmem.get? (g 23 + BitVec.ofNat 64 (4096 + (24 * e + 8 * c + u))) = _
-    rw [hcp _ (by omega), addr_add, show 24 * m + (24 * e + 8 * c + u) =
-      24 * (128 * (g 31).toNat + e) + (8 * c + u) by rw [hmx]; ring]
+  have eG : gC [] [] [] env st2.data = g := funext fun _ => rfl
+  rw [eG]
+  have hPh := hP.keep hM2 hdf2 (G := g) (fun _ _ => rfl) rfl
+  obtain ⟨hfr, hal, hbd⟩ := loop_post hpre hBr hBal hBb hPh h21 h30
+  refine ⟨hfr, hal, hbd, hP' st2.data hPh fun e he c hc u hu => ?_⟩
+  by_cases hin : n0 + e < v.size
+  · have hmx : m = n0 := by omega
+    rw [hcp _ (by omega), addr_add, show 24 * m + (24 * e + 8 * c + u) = 24 * (n0 + e) + (8 * c + u) by
+      rw [hmx]; ring]
     exact row_byte hpre (by omega) hM1 ht3 hd hin hc hu
-  · have h1 : v.getD (128 * (g 31).toNat + e) 1 = 1 := by simp [Array.getD, hin]
+  · have h1 : v.getD (n0 + e) 1 = 1 := by simp [Array.getD, hin]
     have e2 : (g 23 + BitVec.ofNat 64 (4096 + (24 * e + 8 * c + u))).toNat =
         (g 23).toNat + 4096 + (24 * e + 8 * c + u) := by rw [toNat_add_ofNat _ _ (by omega)]; omega
-    show st2.data.dmem.get? (g 23 + BitVec.ofNat 64 (4096 + (24 * e + 8 * c + u))) = _
     rw [hout _ (fun h => by simp only at h; rw [e2] at h; omega), hm.mem 8 (g 23) 8768 h8 _ (by omega), h1]
     unfold memByte
     rw [show 4096 + (24 * e + 8 * c + u) = 4096 + (8 * (3 * e + c) + u) by ring,
-      padW_get rw2_pad_ok (by omega) hu, limbW_one, show (3 * e + c) % 3 = c by omega]
+      padW_get hpw (by omega) hu, limbW_one, show (3 * e + c) % 3 = c by omega]
     interval_cases c
     · simp only [↓reduceIte]; exact congrArg (fun w => some (Sym.byteOf w u)) o1
     · simp only [↓reduceIte, show (1 : Nat) ≠ 0 by decide]; exact congrArg (fun w => some (Sym.byteOf w u)) o2
     · simp only [↓reduceIte, show (2 : Nat) ≠ 0 by decide, show (2 : Nat) ≠ 1 by decide]; rfl
-
 
 /-- **The rows' path** (`rw2`): the group's sixty-four rows within the table to `rf2`, else the rows
 left padded with the identity at 4096 to `pd2`. -/
@@ -357,8 +366,10 @@ theorem rw2_step (hp : Placed code k) (hpre : VFoldPre lanes S inputs r eq dst i
     change (CmpOp.apply .ult .W64 (BinOp.apply .add .W64 (x128 g) (BitVec.ofNat 64 64)) (g 49) ||
       CmpOp.apply .eq .W64 (BinOp.apply .add .W64 (x128 g) (BitVec.ofNat 64 64)) (g 49)) = false at c2
     rw [hC, decide_eq_false_iff_not] at c2
-    exact Eventually.mono (rw2_pad hpre hS hcpy hSm hA hm hpc hd h48 hmV rfl (by omega) h24n hsub)
-      fun _ h => .inr h
+    obtain ⟨rdi, rsp, rdx, rsi⟩ := rw2_regs
+    exact Eventually.mono (pad_copy (B := pd2) (P' := Ppd2 S inputs dst i m0) hpre hS hcpy hSm rfl rfl rfl rfl rfl
+      hA hP.toPh hm hpc rfl rfl rfl rw2_pd_ok.1 rw2_pd_ok.2 rw2_pad_ok rdi rsp rdx rsi hd h48 h49 hmV (by omega)
+      fun d hPh hpad => ⟨hPh, hP.toRuns, hP.g47, hP.nc, v, hd, by omega, hpad⟩) fun _ h => .inr h
 
 end
 
