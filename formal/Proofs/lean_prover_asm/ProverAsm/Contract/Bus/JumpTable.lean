@@ -29,6 +29,16 @@ def JumpTableAt (d : DataMem) (jt : Label) (arms : List Label) : Prop :=
 /-- A jump table's region: `4` bytes an entry. -/
 def jumpTableRegion (jt : Label) (arms : List Label) : BitVec 64 × Nat := (addrOf jt, 4 * arms.length)
 
+/-- `push_terms`' jump table, on the coordinate's discriminant. -/
+def pushTermsJT : Label := ".LJTI383_0"
+
+/-- The jump table's targets, by the discriminant (`Const`, `Col`, `Scaled`, `Prod`, `Index`, `Public`, `Sum`):
+`.LBB383_11`, `.LBB383_1`, `.LBB383_2`, `.LBB383_3`, `.LBB383_4`, `.LBB383_7`, `.LBB383_8` of the pinned assembly, as
+the ingested code names them. -/
+def pushTermsArms : List Label :=
+  [".LLeafPushTerms_11", ".LLeafPushTerms_1", ".LLeafPushTerms_2", ".LLeafPushTerms_3", ".LLeafPushTerms_4",
+    ".LLeafPushTerms_7", ".LLeafPushTerms_8"]
+
 end ProverAsm.Contract.Bus
 
 end
