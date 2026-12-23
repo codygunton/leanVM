@@ -422,7 +422,7 @@ way. That is the word `verifyX64ElfBytes` compares with the file's 4 bytes at th
 after checking that no dynamic relocation touches them. -/
 public theorem X64ElfLayout.structuralOk_rel32_code (spec : X64ElfSpec) (lay : X64ElfLayout)
     (hst : lay.structuralOk spec = true) {j : Nat} (hj : j < spec.relroSecs.length)
-    {i : Nat} (hi : i < spec.codeFns.length) {d : Nat} (hd : d < spec.codeFns[i].2.length) {s : Label}
+    {i : Nat} (hi : i < spec.codeFns.length) {d : Nat} (hd : d < spec.codeFns[i].2.length) {s : _root_.Label}
     (hs : spec.codeFns[i].2[d] = .label s) (_hmem : RelroItem.rel32 s ∈ spec.relroSecs[j].2) :
     letI : Host := mkX64Host spec lay hst
     (label! s - label! spec.relroSecs[j].1).toBitVec.setWidth 32 =
@@ -432,7 +432,7 @@ public theorem X64ElfLayout.structuralOk_rel32_code (spec : X64ElfSpec) (lay : X
   obtain ⟨k, ⟨_, hlab⟩, haddr⟩ := X64ElfLayout.structuralOk_addrOf spec lay hst hi
   have hfirst := hlab d hd
   rw [hs] at hfirst
-  rw [label_eq_addrOf hfirst, haddr d hd.le, X64ElfLayout.structuralOk_relro spec lay hst j hj]
+  rw [label_eq_addrOf hfirst, haddr d (Nat.le_of_lt hd), X64ElfLayout.structuralOk_relro spec lay hst j hj]
   exact setWidth_ofNat_sub _ _
 
 end NativeRustcX64.BinaryBridge
