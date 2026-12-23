@@ -15,7 +15,7 @@ namespace ProverX64V3Clmul.Shim.ProgramNew.Chunk.Ins
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime
-open ProverAsm.Statement.RawVec (GrowOneSpecFor)
+open ProverAsm.Runtime.X64.GrowOne (GrowOneSmallFor)
 
 set_option Elab.async false
 
@@ -26,7 +26,7 @@ variable [Host] {rt : Runtime} {S : Nat}
 
 /-- **A key's insert** from its placement and `grow_one`'s contract. -/
 theorem insert_step_of (hpl : PlaceStep rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S)
-    (hgrow : GrowOneSpecFor pnGrowOneSym 2 2 rt Sc) : InsertStep rt S := by
+    (hgrow : GrowOneSmallFor pnGrowOneSym 2 2 rt Sc) : InsertStep rt S := by
   intro r hr cj w g st hA
   refine Eventually.bind (hpl r hr cj w g st hA) fun st1 h => ?_
   rcases h with h | ⟨g1, hA1⟩
@@ -35,7 +35,7 @@ theorem insert_step_of (hpl : PlaceStep rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc :
 
 /-- **W4 from a key's placement.** -/
 theorem chunk_step_of_place (hpl : PlaceStep rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S)
-    (hgrow : GrowOneSpecFor pnGrowOneSym 2 2 rt Sc) : ChunkStep rt S :=
+    (hgrow : GrowOneSmallFor pnGrowOneSym 2 2 rt Sc) : ChunkStep rt S :=
   chunk_step_of (insert_step_of hpl hS hSc hgrow) hS
 
 end
