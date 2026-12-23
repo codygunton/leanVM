@@ -9,7 +9,8 @@ The handlers look a key `y` up in the `Mem`'s g-power index with the same inline
 byte of `y`'s home slot (`sTag`), then the slots from it (`sSlot`), the leaves' terms evaluated in
 `Prefix.LookEval`. `idx_probe` follows that code under any invariant `I` of the loop at `s` that a
 leaf writing nothing keeps: to the miss (`Index::find` is `None`) or to a leaf of the loop's walk at
-the slot holding `y` (`Some e`), the handler's own code from there.
+the slot holding `y` (`Some e`), the handler's own code from there. The model's `g_log_below` for
+either: `gLogBelow_found`, `gLogBelow_miss`.
 
 `Deref`'s prefix (`Prefix.Look`) and `Jump`'s logarithms (`E3.Jump.Taken`) use it.
 -/
@@ -19,8 +20,43 @@ namespace ProverX64V3Clmul.Execute.WalkMem.E4.Deref
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.ExecuteMem ProverX64V3Clmul.Execute.WalkMem
 open ProverX64V3Clmul.Hints.FindProof (Co mixB homeOf kOf probe_loop find_of_empty)
+open ProverAsm.Model.Execute (Mem GPowTable)
+open ProverAsm.Model.Hints (GPow)
+open LeanVM.Parameters (K)
 
 @[expose] public section
+
+/-! ## The model -/
+
+/-- `g_log_below` by its table's: the logarithm and the table. Stated for any table, so that the
+kernel cannot unfold `GPow`'s. -/
+theorem gLogBelow_eq {T : Type} [GPowTable T] (x : Mem T) (y : K) (bound : Nat) :
+    x.gLogBelow y bound =
+      ((GPowTable.logBelow x.g y bound).1, { x with g := (GPowTable.logBelow x.g y bound).2 }) :=
+  rfl
+
+section
+variable {x : Mem GPow} {y : K} {bound : Nat}
+
+/-- **The index has `y`** with exponent `e`: `g_log_below` is it if below `bound`, the machine
+unchanged. -/
+theorem gLogBelow_found {e : Nat} (h : x.g.index.find y = some e) :
+    x.gLogBelow y bound = (if e < bound then some e else none, x) := by
+  have ht : GPowTable.logBelow x.g y bound = ((some e).filter (· < bound), x.g) :=
+    ProverAsm.Model.Hints.GPow.logBelow_of_lookup_some h
+  rw [gLogBelow_eq, ht]
+  by_cases hb : e < bound <;> simp [hb, Option.filter]
+
+/-- **The index misses `y`**: `g_log_below` is `GPow::log_miss`. -/
+theorem gLogBelow_miss (h : x.g.index.find y = none) :
+    x.gLogBelow y bound = ((x.g.logMiss y bound).1, { x with g := (x.g.logMiss y bound).2 }) := by
+  have ht : GPowTable.logBelow x.g y bound = x.g.logMiss y bound :=
+    ProverAsm.Model.Hints.GPow.logBelow_of_lookup_none h
+  rw [gLogBelow_eq, ht]
+
+end
+
+/-! ## The probe -/
 
 /-- **A leaf that writes nothing**, RSP `R`, each register of `ks` as at the start of a walk whose
 state sets the registers `rs`: its own value, or the one `rs` sets. -/
