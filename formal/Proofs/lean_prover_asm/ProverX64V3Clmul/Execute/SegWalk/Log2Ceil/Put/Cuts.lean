@@ -52,6 +52,12 @@ def mkCut (i : Nat) (r : List (Nat × Nat)) (regs : List (Reg64 × Sym)) (ws : L
   ro := ro
   ret := ret
 
+/-- `.LBB520_258` (directive 1542), the put's entry: RBX the cell (ghost 33), R14 the power
+(ghost 30). -/
+def start : Cut2 :=
+  mkCut 1542 rs [(.rsp, .ptr 0 8), (.rbx, .var 33), (.r14, .var 30)]
+    (frameWords ++ ⟨1, 248, 8, .var 44⟩ :: segWords)
+
 /-- `ensure`'s `used`, ghost 47. -/
 def usedW : Write := ⟨1, 248, 8, .var 47⟩
 

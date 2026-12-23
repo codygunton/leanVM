@@ -43,6 +43,9 @@ end
 
 public section
 
+/-- No read. -/
+theorem log2Word_zero (s : SegMem GPow) (b : Nat) : log2Word s b 0 = (0, s) := rfl
+
 /-- One more read. -/
 theorem log2Word_succ (s : SegMem GPow) (b j : Nat) :
     log2Word s b (j + 1) =
@@ -83,6 +86,42 @@ theorem log2Ceil_step (r : Run) (bits : Exec.BitsDest) (dst nbits floor sid : Na
     cases hc : cellAt r.fp dst with
     | error e => simp [runHintS, hb, hc, log2CeilWordS_eq, Except.map]
     | ok c => simp [runHintS, hb, hc, log2CeilWordS_eq, putS_seg, ceilLog, Except.map]
+
+end
+
+public section
+
+variable {fp dst nbits floor : Nat} {bits : Exec.BitsDest} {s : SegMem GPow}
+
+/-- **The bits' base's fault.** -/
+theorem l2_err {f : Fault} (hb : bitsBaseS (M := SegMem GPow) fp bits nbits s = .error f) :
+    log2CeilM fp bits dst nbits floor s = .error f := by
+  simp [log2CeilM, hb]
+
+/-- **The destination's cell past `MAX_CELLS`.** -/
+theorem l2_cell_err {b : Nat} {s1 : SegMem GPow}
+    (hb : bitsBaseS (M := SegMem GPow) fp bits nbits s = .ok (b, s1))
+    (h : ProverAsm.Model.Execute.maxCells ≤ fp + dst) :
+    log2CeilM fp bits dst nbits floor s = .error .outOfMemory := by
+  have hc : ProverAsm.Model.Execute.cellAt fp dst = .error .outOfMemory := by
+    unfold ProverAsm.Model.Execute.cellAt ProverAsm.Model.Execute.runAt
+    have h' : ¬ fp + dst + 1 ≤ ProverAsm.Model.Execute.maxCells := by omega
+    simp only [h', ↓reduceIte]
+    rfl
+  simp [log2CeilM, hb, hc]
+
+/-- **The word, then the put** of `g^max(⌈log2 w⌉, floor)` at `fp + dst`. -/
+theorem l2_ok {b : Nat} {s1 : SegMem GPow}
+    (hb : bitsBaseS (M := SegMem GPow) fp bits nbits s = .ok (b, s1))
+    (h : fp + dst < ProverAsm.Model.Execute.maxCells) :
+    log2CeilM fp bits dst nbits floor s = .ok ((log2Word s1 b nbits).2.put (fp + dst)
+      (ofK (g ^ max (ceilLog (log2Word s1 b nbits).1) floor))) := by
+  have hc : ProverAsm.Model.Execute.cellAt fp dst = .ok (fp + dst) := by
+    unfold ProverAsm.Model.Execute.cellAt ProverAsm.Model.Execute.runAt
+    have h' : fp + dst + 1 ≤ ProverAsm.Model.Execute.maxCells := by omega
+    simp only [h', ↓reduceIte]
+    rfl
+  simp [log2CeilM, hb, hc]
 
 end
 

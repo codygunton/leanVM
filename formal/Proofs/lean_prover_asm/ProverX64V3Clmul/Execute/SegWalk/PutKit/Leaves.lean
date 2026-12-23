@@ -574,8 +574,9 @@ theorem cell_move (H : LPre X fr os) {A B : Cut2} (SA : Shape A [(22, 32)] os)
 /-- **Through `Segment::over`**: a leaf from `A` (after `ensure`) at `over`'s call (RDI the segment,
 ESI `t`), a cell not own, the not-own flag `a34`; `over`'s contract; at `B` (region 2 the overlay
 bucket's cell, ghost 22 from RAX, born), or a stop entry in `over`; the walk to the call
-also writes the frame ranges `limF` of the piece's `fr` (a copy whose own test stores a local). -/
-theorem over_leafW (hO : OverSpec X.d.rt X.d.S) (H : LPre X fr os) {A B : Cut2}
+also writes the frame ranges `limF` of the piece's `fr` (a copy whose own test stores a local), and
+RSI is any value that is the cell `t` (a copy that passes it as a 64-bit word). -/
+theorem over_leafG (hO : OverSpec X.d.rt X.d.S) (H : LPre X fr os) {A B : Cut2}
     (SA : Shape A [] os) (hAb : A.born = []) (SB : Shape B [(22, 32)] os) (hBa : B.aliases = [])
     (hBb : B.born = [2]) {g : Nat → BitVec 64} {st : MachineState}
     {b : SegMem GPow} (hA : At2 k X.d.m0 8 (Out X.d) NoH A (PF X fr b fun _ ↦ True) g st)
@@ -588,7 +589,8 @@ theorem over_leafW (hO : OverSpec X.d.rt X.d.S) (H : LPre X fr os) {A B : Cut2}
     (hcov : (A.dirty ++ (limCall ++ limF) ++ climSeg).all
       (covered [(34, a34)] (exOf [(.rax, 22)] []) A B) = true)
     (hrsp : S.reg .rsp = some (.ptr 0 0)) (hrdi : S.reg .rdi = some (.ptr 1 0))
-    (hrsi : S.reg .rsi = some (.un .trunc .W32 (.var 33)))
+    {e : Sym} (hrsi : S.reg .rsi = some e)
+    (he : e.eval (A.envAt k g st.data) = BitVec.ofNat 64 X.t)
     (hfl : (a34.eval (A.envAt k g st.data)).setWidth 8 = 1#8)
     {st1 : MachineState} (hm : Match (A.envAt k g st.data) S st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call overLabel B.i)) :
@@ -614,9 +616,7 @@ theorem over_leafW (hO : OverSpec X.d.rt X.d.S) (H : LPre X fr os) {A B : Cut2}
     exact BitVec.add_zero _
   have hrsi1 : u32Arg st1.data .rsi = X.t := by
     show ((st1.data.regs.get64 .rsi).setWidth 32).toNat = _
-    rw [hm.regs .rsi _ hrsi,
-      trunc_eval (e := .var 33) (env := A.envAt k g st.data) hg.t (by omega),
-      BitVec.toNat_setWidth, toNat_ofNat_lt (by omega)]
+    rw [hm.regs .rsi _ hrsi, he, BitVec.toNat_setWidth, toNat_ofNat_lt (by omega)]
     exact Nat.mod_eq_of_lt (by omega)
   have hnwF : NoWrap (X.d.R - 8#64) 2808 := H.frame.noWrap
   have hk1 := hm.kept_ro hwf
@@ -740,10 +740,54 @@ theorem over_leafW (hO : OverSpec X.d.rt X.d.S) (H : LPre X fr os) {A B : Cut2}
       simp only [hown, Bool.false_eq_true, ↓reduceIte]
       exact hfl
 
+/-- As `over_leafG`, RSI `t`'s `u32`. -/
+theorem over_leafW (hO : OverSpec X.d.rt X.d.S) (H : LPre X fr os) {A B : Cut2}
+    (SA : Shape A [] os) (hAb : A.born = []) (SB : Shape B [(22, 32)] os) (hBa : B.aliases = [])
+    (hBb : B.born = [2]) {g : Nat → BitVec 64} {st : MachineState}
+    {b : SegMem GPow} (hA : At2 k X.d.m0 8 (Out X.d) NoH A (PF X fr b fun _ ↦ True) g st)
+    (hbo : b.seg.own = X.d.s.seg.own) (hown : X.d.s.own X.t = false)
+    {S : SState} {a34 : Sym}
+    {limF : List (Nat × Nat × Nat)}
+    (hok : callOk2 [(34, a34)] [(.rax, 22)] [] A B 2 S (limCall ++ limF) climSeg [] = true)
+    (hlim : writesWithin S (limCall ++ limF) = true)
+    (hlimF : ∀ q ∈ limF, q.1 = 0 ∧ 8 ≤ q.2.1 ∧ q.2.2 ≤ 2808 ∧ (q.2.1 - 8, q.2.2 - q.2.1) ∈ fr)
+    (hcov : (A.dirty ++ (limCall ++ limF) ++ climSeg).all
+      (covered [(34, a34)] (exOf [(.rax, 22)] []) A B) = true)
+    (hrsp : S.reg .rsp = some (.ptr 0 0)) (hrdi : S.reg .rdi = some (.ptr 1 0))
+    (hrsi : S.reg .rsi = some (.un .trunc .W32 (.var 33)))
+    (hfl : (a34.eval (A.envAt k g st.data)).setWidth 8 = 1#8)
+    {st1 : MachineState} (hm : Match (A.envAt k g st.data) S st1.data)
+    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call overLabel B.i)) :
+    Eventually (step1 Host.exe) (fun st' ↦ AtP k X B (PCb X fr b) st' ∨ AtStop st') st1 :=
+  over_leafG hO H SA hAb SB hBa hBb hA hbo hown hok hlim hlimF hcov hrsp hrdi hrsi
+    (trunc_eval (e := .var 33) hA.p.1.t (by have := H.tlt; omega)) hfl hm hpc
+
+/-- As `over_leafG`, the walk writing only the return slot. -/
+theorem over_leafE (hO : OverSpec X.d.rt X.d.S) (H : LPre X fr os) {A B : Cut2}
+    (SA : Shape A [] os) (hAb : A.born = []) (SB : Shape B [(22, 32)] os) (hBa : B.aliases = [])
+    (hBb : B.born = [2]) {g : Nat → BitVec 64} {st : MachineState}
+    {b : SegMem GPow} (hA : At2 k X.d.m0 8 (Out X.d) NoH A (PF X fr b fun _ ↦ True) g st)
+    (hbo : b.seg.own = X.d.s.seg.own) (hown : X.d.s.own X.t = false)
+    {S : SState} {a34 : Sym}
+    (hok : callOk2 [(34, a34)] [(.rax, 22)] [] A B 2 S limCall climSeg [] = true)
+    (hlim : writesWithin S limCall = true)
+    (hcov : (A.dirty ++ limCall ++ climSeg).all
+      (covered [(34, a34)] (exOf [(.rax, 22)] []) A B) = true)
+    (hrsp : S.reg .rsp = some (.ptr 0 0)) (hrdi : S.reg .rdi = some (.ptr 1 0))
+    {e : Sym} (hrsi : S.reg .rsi = some e)
+    (he : e.eval (A.envAt k g st.data) = BitVec.ofNat 64 X.t)
+    (hfl : (a34.eval (A.envAt k g st.data)).setWidth 8 = 1#8)
+    {st1 : MachineState} (hm : Match (A.envAt k g st.data) S st1.data)
+    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call overLabel B.i)) :
+    Eventually (step1 Host.exe) (fun st' ↦ AtP k X B (PCb X fr b) st' ∨ AtStop st') st1 :=
+  over_leafG hO H SA hAb SB hBa hBb hA hbo hown (limF := []) (by rwa [List.append_nil])
+    (by rwa [List.append_nil]) (fun _ h ↦ by cases h) (by rwa [List.append_nil]) hrsp hrdi hrsi he
+    hfl hm hpc
+
 /-- **Through `Segment::over`**: a leaf from `A` (after `ensure`) at `over`'s call (RDI the segment,
 ESI `t`), a cell not own, the not-own flag `a34`; `over`'s contract; at `B` (region 2 the overlay
-bucket's cell, ghost 22 from RAX, born), or a stop entry in `over` (`over_leafW`, the walk writing
-only the return slot). -/
+bucket's cell, ghost 22 from RAX, born), or a stop entry in `over` (`over_leafE`, RSI `t`'s
+`u32`). -/
 theorem over_leaf (hO : OverSpec X.d.rt X.d.S) (H : LPre X fr os) {A B : Cut2}
     (SA : Shape A [] os) (hAb : A.born = []) (SB : Shape B [(22, 32)] os) (hBa : B.aliases = [])
     (hBb : B.born = [2]) {g : Nat → BitVec 64} {st : MachineState}
@@ -760,9 +804,8 @@ theorem over_leaf (hO : OverSpec X.d.rt X.d.S) (H : LPre X fr os) {A B : Cut2}
     {st1 : MachineState} (hm : Match (A.envAt k g st.data) S st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call overLabel B.i)) :
     Eventually (step1 Host.exe) (fun st' ↦ AtP k X B (PCb X fr b) st' ∨ AtStop st') st1 :=
-  over_leafW hO H SA hAb SB hBa hBb hA hbo hown (limF := []) (by rwa [List.append_nil])
-    (by rwa [List.append_nil]) (fun _ h ↦ by cases h) (by rwa [List.append_nil]) hrsp hrdi hrsi
-    hfl hm hpc
+  over_leafE hO H SA hAb SB hBa hBb hA hbo hown hok hlim hcov hrsp hrdi hrsi
+    (trunc_eval (e := .var 33) hA.p.1.t (by have := H.tlt; omega)) hfl hm hpc
 
 /-! ## The store's tests -/
 

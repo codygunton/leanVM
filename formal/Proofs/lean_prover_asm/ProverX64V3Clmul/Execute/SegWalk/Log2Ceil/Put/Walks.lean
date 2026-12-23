@@ -6,6 +6,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.Call2
+public import ProverX64V3Clmul.Execute.SegWalk.PutKit.Run
 public meta import Elf.X64.Sym.Cfg.Call2
 
 /-!
@@ -18,6 +19,8 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.Execute.SegmentsSegment
 
 set_option Elab.async false
+
+sym_walk wSt := run code jt [ens.i] start.i start.S
 
 sym_walk wN := run code jt [pgSlot.i, 9665] ens.i ens.S
 
@@ -60,6 +63,13 @@ def σG (S : SState) : List (Nat × Sym) := [(38, rg S .r13)]
 /-- To the event's slot: its address, the events' pointer. -/
 def σV (S : SState) : List (Nat × Sym) := [(23, mkAdd64 (rg S .rax) (rg S .rcx)), (39, rg S .rax)]
 
+/-- To `ens`: the word's zero lanes, `ensure`'s `used`. -/
+def σE (S : SState) : List (Nat × Sym) :=
+  [(31, .lit 0), (32, .lit 0), (47, (findWrite 1 248 S.mem).elim (.lit 0) (·.1))]
+
+/-- The start's writes: the word at `192(%rsp)`, `used`. -/
+def limE : List (Nat × Nat × Nat) := [(0, 200, 224), (1, 248, 256)]
+
 /-- A call's return slot; the callee's ranges, the segment. -/
 def limCall : List (Nat × Nat × Nat) := [(0, 0, 8)]
 def climSeg : List (Nat × Nat × Nat) := [(1, 0, 272)]
@@ -76,6 +86,12 @@ def limEv : List (Nat × Nat × Nat) := [(1, 16, 24), (2, 0, 32)]
 end
 
 public section
+
+theorem ok_SE : edgeOk2 (σE wSt.S0) start ens 2 wSt.S0 limE = true ∧
+    (start.dirty ++ limE).all (covered (σE wSt.S0) [] start ens) = true := by decide +kernel
+
+theorem ok_E_vals : σE wSt.S0 = [(31, .lit 0), (32, .lit 0), (47, PutKit.usedT (.var 33))] := by
+  decide +kernel
 
 theorem ok_NP2 : edgeOk2 (σN wN.S2) ens pgSlot 2 wN.S2 [] = true ∧
     ens.dirty.all (covered (σN wN.S2) [] ens pgSlot) = true := by decide +kernel
