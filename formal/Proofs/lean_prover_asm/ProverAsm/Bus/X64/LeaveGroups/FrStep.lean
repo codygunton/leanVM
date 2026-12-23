@@ -63,16 +63,16 @@ theorem own_miss {σ : RtState} (hown : ∀ a, σ.own a → σ0.own a ∨ Unm m0
   · exact hb h
 
 /-- **A free's cut across a leaf's writes** to the stack and the state's words from `lo`. -/
-theorem Inp.pf_write {s w lo : Nat} {d d' : MachineData} (h : PF rt σ0 m0 ly b s w g d) {R : BitVec 64 → Prop}
-    (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem) (hdf : d'.df = d.df)
-    (hR : ∀ a, R a → scratchRet m0 S a ∨ ∃ i, lo ≤ i ∧ i < 104 ∧ a = reg m0 .rdi + BitVec.ofNat 64 i)
-    (hlo : 8 * w ≤ lo) (hlo' : lo ≤ 104) : PF rt σ0 m0 ly b s w g d' := by
+theorem Inp.pf_write (hS : 256 ≤ S) {s w lo hi : Nat} {d d' : MachineData} (h : PF rt σ0 m0 ly b s w g d)
+    {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem) (hdf : d'.df = d.df)
+    (hR : ∀ a, R a → FrB m0 a ∨ ∃ i, lo ≤ i ∧ i < hi ∧ a = reg m0 .rdi + BitVec.ofNat 64 i)
+    (hlo : 8 * w ≤ lo) (hlh : lo ≤ hi) (hhi : hi ≤ 104) : PF rt σ0 m0 ly b s w g d' := by
   obtain ⟨hd, hK, hg26, ⟨σ, hrt, hown, hl1, hl2, hl3, hB⟩, hrows, hws⟩ := h
   have hRb : ∀ a, R a → (m0.dmem.get? a).isSome ∧ ¬σ0.own a ∧ ¬InRegions b.blocks a ∧
       ∀ l ∈ runtimeSyms, ∀ t < 8, a ≠ gotAddr l + BitVec.ofNat 64 t := fun a ha ↦ by
-    rcases hR a ha with h | ⟨i, -, hi, rfl⟩
-    · exact I.stack_facts h
-    · exact I.state_facts hi
+    rcases hR a ha with h | ⟨i, -, hi', rfl⟩
+    · exact I.stack_facts (I.frame_scratch hS h).2
+    · exact I.state_facts (by omega)
   have hnw := (I.region (state_mem m0 ly b)).1.1
   unfold NoWrap at hnw
   simp only at hnw
@@ -88,8 +88,8 @@ theorem Inp.pf_write {s w lo : Nat} {d d' : MachineData} (h : PF rt σ0 m0 ly b 
     exact hs _ fun hr ↦ old_new hB (show 24 * i + t < 1536 * nG ly by omega) (hRb _ hr).1 (hRb _ hr).2.1 rfl
   · refine UsizeAt.of_eq (hws u hu) fun t ht ↦ hs _ fun hr ↦ ?_
     rw [off, addr_add] at hr
-    rcases hR _ hr with h | ⟨i, hlo', hi, he⟩
-    · exact I.not_stack (state_mem m0 ly b) (show 8 * u + t < 104 by omega) h
+    rcases hR _ hr with h | ⟨i, hlo', hi', he⟩
+    · exact I.not_stack (state_mem m0 ly b) (show 8 * u + t < 104 by omega) (I.frame_scratch hS h).2
     · have := congrArg BitVec.toNat he
       rw [toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega)] at this
       omega
@@ -109,9 +109,13 @@ theorem Inp.lim_F (hS : 256 ≤ S) {A : Cut2} {P : (Nat → BitVec 64) → Machi
     (hA : AtF k S σ0 m0 b A P g st) (hstd : StdL A = true) {d' : MachineData} {lo hi : Nat} (hhi : hi ≤ 104)
     {L : List (Nat × Nat × Nat)} (hL : ∀ q ∈ L, q = (0, 0, 256) ∨ q = (1, lo, hi)) {a : BitVec 64}
     (ha : InLim (A.envAt k g d') L a) :
-    scratchRet m0 S a ∨ ∃ i, lo ≤ i ∧ i < 104 ∧ a = reg m0 .rdi + BitVec.ofNat 64 i := by
+    FrB m0 a ∨ ∃ i, lo ≤ i ∧ i < hi ∧ a = reg m0 .rdi + BitVec.ofNat 64 i := by
   rcases inLim_two hL ha with h | h
-  · exact .inl (I.frame_lim hS hA hstd h)
+  · obtain ⟨hS0, hS1⟩ := I.stack
+    have h256 := rsp_sub (x := rspOf m0) (n := 256) (by omega)
+    have hb0 : (A.envAt k g d').regions[0]? = some (rspOf m0 - BitVec.ofNat 64 256, 264) := by
+      rw [stdL_region_eq hA hstd (by decide)]; rfl
+    exact .inl (inLim_single hb0 (by unfold NoWrap; rw [h256]; omega) h)
   · refine .inr ?_
     have hb1 : (A.envAt k g d').regions[1]? = some (reg m0 .rdi, 104) := by
       rw [stdL_region_eq hA hstd (by decide)]; rfl
@@ -125,30 +129,38 @@ theorem Inp.lim_F (hS : 256 ≤ S) {A : Cut2} {P : (Nat → BitVec 64) → Machi
     obtain ⟨rfl, rfl⟩ := hx
     simp only at h1 h2
     obtain ⟨i, hi', rfl⟩ := addr_of_range (b := reg m0 .rdi) (a := a) (n := 104) (by omega) (by omega)
-    rw [toNat_add_ofNat _ _ (by omega)] at h1
-    exact ⟨i, by omega, hi', rfl⟩
+    rw [toNat_add_ofNat _ _ (by omega)] at h1 h2
+    exact ⟨i, by omega, by omega, rfl⟩
+
+/-- **A free's leaf**: its writes to the frame and the state's words `lo` to `hi`, storing the words `w` to
+`j`. -/
+theorem Inp.pf_leaf (hS : 256 ≤ S) {A : Cut2} {s w : Nat}
+    (hA : AtF k S σ0 m0 b A (PF rt σ0 m0 ly b s w) g st) (hstd : StdL A = true) {Sy : SState}
+    {d' : MachineData} (hm : Match (A.envAt k g st.data) Sy d') {L : List (Nat × Nat × Nat)}
+    (hwi : writesWithin Sy L = true) {lo hi : Nat} (hL : ∀ q ∈ L, q = (0, 0, 256) ∨ q = (1, lo, hi))
+    (hlo : 8 * w ≤ lo) (hlh : lo ≤ hi) (hhi : hi ≤ 104) {j : Nat} (hj : j ≤ 9) (hst : stored Sy w j = true) :
+    PF rt σ0 m0 ly b s j g d' := by
+  have hb1 : (A.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 104) := by
+    rw [stdL_region_eq hA hstd (by decide)]; rfl
+  obtain ⟨hd, hK, hg26, hσ, hrows, hws⟩ := I.pf_write hS hA.p (hm.sameOutside_within hA.wf hwi)
+    (hm.kept_ro hA.wf) hm.df (fun a ha ↦ I.lim_F hS hA hstd hhi hL ha) hlo hlh hhi
+  have hsz : 1536 * nG ly < 2 ^ 63 := I.size
+  have hnew := stored_words hm hb1 (n := nG ly) (by omega) hK.2.2.2.2.2 hj hst
+  exact ⟨hd, hK, hg26, hσ, hrows, fun u hu ↦ if hwu : u < w then hws u hwu else hnew u (by omega) hu⟩
 
 /-- **A free's leaf to a cut**, storing the state's words `w` to `j`. -/
 theorem Inp.f_next (hS : 256 ≤ S) {A B : Cut2} {s w : Nat}
     (hA : AtF k S σ0 m0 b A (PF rt σ0 m0 ly b s w) g st) (hstd : StdL A = true) {Sy : SState}
     {st' : MachineState} (hm : Match (A.envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
     {L : List (Nat × Nat × Nat)} (hok : edgeOk2 [] A B 6 Sy L = true) {lo hi : Nat}
-    (hL : ∀ q ∈ L, q = (0, 0, 256) ∨ q = (1, lo, hi)) (hlo : 8 * w ≤ lo) (hlo' : lo ≤ 104) (hhi : hi ≤ 104)
+    (hL : ∀ q ∈ L, q = (0, 0, 256) ∨ q = (1, lo, hi)) (hlo : 8 * w ≤ lo) (hlh : lo ≤ hi) (hhi : hi ≤ 104)
     (hcv : (A.dirty ++ L).all (covered [] [] A B) = true) (hBrs : B.rs.length = 6) (hal : B.aliases = [])
     (hbd : B.bounds = []) {j : Nat} (hj : j ≤ 9) (hst : stored Sy w j = true) :
-    ∃ g', AtF k S σ0 m0 b B (PF rt σ0 m0 ly b s j) g' st' := by
-  have hk := hm.kept_ro hA.wf
-  have hs := hm.sameOutside_within hA.wf (edgeOk2_within hok)
-  have hb1 : (A.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 104) := by
-    rw [stdL_region_eq hA hstd (by decide)]; rfl
-  obtain ⟨hd, hK, hg26, hσ, hrows, hws⟩ :=
-    I.pf_write hA.p hs hk hm.df (fun a ha ↦ I.lim_F hS hA hstd hhi hL ha) hlo hlo'
-  have hsz : 1536 * nG ly < 2 ^ 63 := I.size
-  have hnew := stored_words hm hb1 (n := nG ly) (by omega) hK.2.2.2.2.2 hj hst
-  exact ⟨_, hA.next hm hpc hok (fresh2_none (by rw [hBrs])) (by rw [hal]; exact fun q hq ↦ by cases hq)
+    ∃ g', AtF k S σ0 m0 b B (PF rt σ0 m0 ly b s j) g' st' :=
+  ⟨_, hA.next hm hpc hok (fresh2_none (by rw [hBrs])) (by rw [hal]; exact fun q hq ↦ by cases hq)
     (by rw [hbd]; exact fun q hq ↦ by cases hq)
     (fun a h ↦ h.elim (fun h ↦ .inl (covered_all (ex := []) (fun _ _ ↦ rfl) hcv h)) .inr)
-    ⟨hd, hK, hg26, hσ, hrows, fun u hu ↦ if hwu : u < w then hws u hwu else hnew u (by omega) hu⟩⟩
+    (I.pf_leaf hS hA hstd hm (edgeOk2_within hok) hL hlo hlh hhi hj hst)⟩
 
 omit [Host] I in
 /-- The state's blocks with positive sizes, from `fb`. -/
@@ -182,7 +194,7 @@ theorem Inp.f_free (hfree : FreeSpec rt Sr) (hSr : Sr + 256 ≤ S) {A B : Cut2} 
     {Sy : SState} {st1 : MachineState} (hm : Match (A.envAt k g st.data) Sy st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "free" B.i)) {L : List (Nat × Nat × Nat)}
     (hok : callOk2 [] [] [] A B 6 Sy L [] [] = true) {lo hi : Nat}
-    (hL : ∀ q ∈ L, q = (0, 0, 256) ∨ q = (1, lo, hi)) (hlo : 8 * w ≤ lo) (hlo' : lo ≤ 104) (hhi : hi ≤ 104)
+    (hL : ∀ q ∈ L, q = (0, 0, 256) ∨ q = (1, lo, hi)) (hlo : 8 * w ≤ lo) (hlh : lo ≤ hi) (hhi : hi ≤ 104)
     (hcv : (A.dirty ++ L ++ []).all (covered [] (exOf [] []) A B) = true) (hBrs : B.rs.length = 6)
     (hal : B.aliases = []) (hbd : B.bounds = []) {j : Nat} (hj : j ≤ 9)
     (hst : stored Sy w j = true) {p : BitVec 64} {n : Nat} (hfb : (fb b)[s]? = some (p, n)) (hn : 0 < n)
@@ -192,14 +204,9 @@ theorem Inp.f_free (hfree : FreeSpec rt Sr) (hSr : Sr + 256 ≤ S) {A B : Cut2} 
   set E := A.envAt k g st.data with hE
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
   have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
-  have hs1 := hm.sameOutside_within hA.wf (callOk2_within hok)
-  have hb1 : E.regions[1]? = some (reg m0 .rdi, 104) := by rw [stdL_region_eq hA hstd (by decide)]; rfl
   have hsz : 1536 * nG ly < 2 ^ 63 := I.size
-  obtain ⟨hd, hK, hg26, ⟨σ, hrt, hown, hl1, hl2, hl3, hB⟩, hrows, hws⟩ :=
-    I.pf_write hA.p hs1 hk1 hm.df (fun a ha ↦ I.lim_F hS hA hstd hhi hL ha) hlo hlo'
-  have hnew := stored_words hm hb1 (n := nG ly) (by omega) hK.2.2.2.2.2 hj hst
-  have hws' : ∀ u < j, UsizeAt st1.data.dmem (off (reg m0 .rdi) (8 * u)) (wv (nG ly) (g 26) u) :=
-    fun u hu ↦ if hwu : u < w then hws u hwu else hnew u (by omega) hu
+  obtain ⟨hd, hK, hg26, ⟨σ, hrt, hown, hl1, hl2, hl3, hB⟩, hrows, hws'⟩ :=
+    I.pf_leaf hS hA hstd hm (callOk2_within hok) hL hlo hlh hhi hj hst
   have hsplit := blocks_split hfb hn
   have hpn : (p, n) ∈ b.blocks := by rw [hsplit]; simp
   have hlive : (p, n) ∈ σ.live := hl3 _ (List.mem_filter.mpr ⟨List.mem_of_getElem?
@@ -299,6 +306,69 @@ theorem Inp.f_free (hfree : FreeSpec rt Sr) (hSr : Sr + 256 ≤ S) {A B : Cut2} 
     rw [off, addr_add]
     obtain ⟨hm0, hn0, hb0, -⟩ := I.state_facts (i := 8 * u + t) (by omega)
     exact miss hm0 hn0 hb0 (.inr (I.not_stack (state_mem m0 ly b) (show 8 * u + t < 104 by omega)))
+
+/-- **A state's word a free's cut has not written**, loaded: as at the entry. -/
+theorem Inp.f_load (hS : 256 ≤ S) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+    (hA : AtF k S σ0 m0 b A P g st) (hstd : StdL A = true) {lo : Nat}
+    (hd : ∀ q ∈ A.dirty, q = (0, 0, 256) ∨ q = (1, 0, lo)) (hlo : lo ≤ 104) {o v : Nat} (ho : lo ≤ o)
+    (ho8 : o + 8 ≤ 104) (hu : UsizeAt m0.dmem (off (reg m0 .rdi) o) v) :
+    (A.envAt k g st.data).load 1 o 8 = BitVec.ofNat 64 v := by
+  have hb1 : (A.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 104) := by
+    rw [stdL_region_eq hA hstd (by decide)]; rfl
+  have hnw := (I.region (state_mem m0 ly b)).1.1
+  unfold NoWrap at hnw
+  simp only at hnw
+  have hkeep : ∀ t < 8, st.data.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 (o + t)) =
+      m0.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 (o + t)) := fun t ht ↦ by
+    obtain ⟨hm0, hn0, hb0, -⟩ := I.state_facts (i := o + t) (by omega)
+    refine hA.frame _ fun h ↦ ?_
+    rcases h with h | h | h | h
+    · rcases I.lim_F hS hA hstd (lo := 0) hlo hd h with h | ⟨i, -, hi, he⟩
+      · exact I.not_stack (state_mem m0 ly b) (show o + t < 104 by omega) (I.frame_scratch hS h).2
+      · have := congrArg BitVec.toNat he
+        rw [toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega)] at this
+        omega
+    · rcases h with h | h
+      · exact hn0 h
+      · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm0; cases hm0
+    · rcases h with h | h
+      · exact I.not_out hn0 (I.not_stack (state_mem m0 ly b) (show o + t < 104 by omega)) h
+      · exact hb0 h
+    · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm0; cases hm0
+  have hu' : UsizeAt st.data.dmem (reg m0 .rdi + BitVec.ofNat 64 o) v :=
+    UsizeAt.of_eq hu fun t ht ↦ by rw [addr_add]; exact hkeep t ht
+  rw [load_word (fun t ht ↦ ?_), Env.base_eq hb1]
+  · exact word_of_usizeAt hu'
+  · show (st.data.dmem.get? _).isSome = true
+    rw [Env.base_eq hb1, bytes_of_usizeAt hu' t ht]
+    rfl
+
+omit I in
+/-- A free's cut, its block not freed. -/
+theorem AtF.skip {A : Cut2} {s w : Nat} (hA : AtF k S σ0 m0 b A (PF rt σ0 m0 ly b s w) g st) :
+    AtF k S σ0 m0 b A (PF rt σ0 m0 ly b (s + 1) w) g st :=
+  ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, hA.frame, hA.outer, hA.born, pf_skip hA.p⟩
+
+omit I in
+/-- The state's capacity word `o`, nonzero: its block's size is positive. -/
+theorem cap_pos {E : Env} {o v : Nat} (hl : E.load 1 o 8 = BitVec.ofNat 64 v) (hv : v < 2 ^ 64)
+    (hc : (SBool.cmp .eq .W64 (.load 1 o 8) (.lit 0)).eval E = false) : 0 < v := by
+  change CmpOp.apply .eq .W64 (E.load 1 o 8) (BitVec.ofNat 64 0) = false at hc
+  rw [hl, eq_ofNat hv (by decide)] at hc
+  simp only [decide_eq_false_iff_not] at hc
+  omega
+
+omit I in
+/-- The leaf's RSP at a free's call: the frame's base. -/
+theorem f_rsp {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} (hA : AtF k S σ0 m0 b A P g st)
+    (hstd : StdL A = true) {Sy : SState} {d : MachineData} (hm : Match (A.envAt k g st.data) Sy d)
+    (hr : Sy.reg .rsp = some (.ptr 0 0)) : rspOf d = rspOf m0 - BitVec.ofNat 64 256 := by
+  have hb0 : (A.envAt k g st.data).regions[0]? = some (rspOf m0 - BitVec.ofNat 64 256, 264) := by
+    rw [stdL_region_eq hA hstd (by decide)]; rfl
+  rw [show rspOf d = _ from hm.regs .rsp (.ptr 0 0) hr]
+  show (A.envAt k g st.data).base 0 + BitVec.ofInt 64 0 = _
+  rw [Env.base_eq hb0]
+  exact BitVec.add_zero _
 
 end
 

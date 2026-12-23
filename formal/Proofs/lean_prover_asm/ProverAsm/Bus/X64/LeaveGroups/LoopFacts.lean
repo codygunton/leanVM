@@ -80,14 +80,17 @@ variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {ly : Layer} {b : Layer
 variable (I : Inp rt S σ0 ly b m0)
 include I
 
-/-- The runs at the entry. -/
-theorem Inp.ones_at : RangesAt m0.dmem b.op ly.ones := by
+/-- The runs' `Vec` and the runs at the entry. -/
+theorem Inp.ones_vec : VecAt m0.dmem (off (reg m0 .rdi) 72) b.op ly.ones.length ∧ RangesAt m0.dmem b.op ly.ones := by
   obtain ⟨-, -, -, ⟨op, hov, hr⟩, -⟩ := I.lay
   have hop : op = b.op := by
     have := usizeAt_unique (by have := hov.choose_spec.2.1; rwa [show off (off (reg m0 .rdi) 72) 8 =
       off (reg m0 .rdi) 80 from addr_add _ 72 8] at this) I.bufs.2.2.2.2.2.2
     exact BitVec.eq_of_toNat_eq this
-  exact hop ▸ hr
+  exact hop ▸ ⟨hov, hr⟩
+
+/-- The runs at the entry. -/
+theorem Inp.ones_at : RangesAt m0.dmem b.op ly.ones := I.ones_vec.2
 
 /-- **A byte the function only reads** is as at the entry, at a cut whose dirty ranges are on the stack. -/
 theorem Inp.kept_frame (hA : AtL k S σ0 m0 c P g st)

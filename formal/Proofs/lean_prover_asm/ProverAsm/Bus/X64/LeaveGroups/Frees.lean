@@ -68,11 +68,23 @@ def wS : Nat → Sym
 /-- A leaf stored the state's words `i` to `j` (region 1). -/
 def stored (Sy : SState) (i j : Nat) : Bool := (List.range' i (j - i)).all fun u ↦ wrote Sy 1 (8 * u) (wS u)
 
+theorem stored_nil (Sy : SState) (w : Nat) : stored Sy w w = true := by simp [stored]
+
+theorem fr_rdi : wFr.S1.reg .rdi = some (.load 1 8 8) := by decide +kernel
+theorem fr_rsp : wFr.S1.reg .rsp = some (.ptr 0 0) := by decide +kernel
+theorem f2_rdi : wF2.S1.reg .rdi = some (.var 23) := by decide +kernel
+theorem f2_rsp : wF2.S1.reg .rsp = some (.ptr 0 0) := by decide +kernel
+theorem f3_rdi : wF3.S1.reg .rdi = some (.load 1 56 8) := by decide +kernel
+theorem f3_rsp : wF3.S1.reg .rsp = some (.ptr 0 0) := by decide +kernel
+
 theorem f2_st0 : stored wF2.S0 0 3 = true := by decide +kernel
 theorem f2_st1 : stored wF2.S1 0 3 = true := by decide +kernel
 theorem f3_st0 : stored wF3.S0 3 9 = true := by decide +kernel
 theorem f3_st1 : stored wF3.S1 3 6 = true := by decide +kernel
 theorem f3r_st0 : stored wF3r.S0 6 9 = true := by decide +kernel
+
+/-- A byte of the frame below the return address. -/
+abbrev FrB (m0 : MachineData) (a : BitVec 64) : Prop := InRange (rspOf m0 - BitVec.ofNat 64 256) 256 a
 
 /-- The state's blocks in the order the code frees them, each a block unless its capacity is `0`. -/
 def fb (b : LayerBufs) : List (BitVec 64 × Nat) :=
