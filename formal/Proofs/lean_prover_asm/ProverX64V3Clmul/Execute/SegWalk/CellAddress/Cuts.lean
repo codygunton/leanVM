@@ -20,17 +20,12 @@ cell was linked). Directives of `ProverX64V3Clmul.Execute.SegmentsSegment.code`:
 - `1436` (`.LBB520_240`): the power in R14; the cell `p = fp + ptr` and its check;
 - `1449`: after `ExecError::new` (`p` past `MAX_CELLS`); the error exit `9593` (`.LBB520_1550`),
   with the error's first 12 bytes in RAX and EBX; else falls into `1453`;
-- `1535`: `p` own, its page `p >> 16` in the page table: the page's pointer;
-- `1890` (`.LBB520_338`): the slot's 32 bytes at RAX (own in its page, or `over`'s bucket);
-- `1907` (`.LBB520_342`): the event `Put` into the events' `Vec`, at its length R13;
-- `1927`: after `spread`;
-- `250` (`.LBB520_30`): the hint loop's next hint.
+- `1453` (`putE`): `p < MAX_CELLS`, the put's entry (`ensure(p)`), RBX `p`, the power in R14;
+  the put is a piece of its own (`PutOk`) to the hint loop's next hint, `250` (`.LBB520_30`).
 
 Region 0 is the frame below the loop's RSP `R`, region 1 the segment, region 2 the hint, region 3
-the g-power table, region 4 the product's lookup (as `FrameAddress`'s). Region 5 is, at `829`, the
-stride (region 6 the first power); at `1535` the page's pointer in the page table; at `1890` the
-slot; at `1907` the event's 32 bytes. The slot and the event are born regions: the callees' outer
-memory (a segment's own cell, or a block of the segment's), written whole.
+the g-power table, region 4 the product's lookup (as `FrameAddress`'s). At `829`, region 5 is the
+stride and region 6 the first power.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.CellAddress
@@ -64,11 +59,7 @@ def pageWords : List Write := [⟨1, 72, 8, .var 43⟩, ⟨1, 80, 8, .var 46⟩]
 the read-only ones. -/
 def words : List Write := frameWords ++ ⟨1, 184, 8, .ptr 3 0⟩ :: pageWords ++ roWords
 
-/-- The words of the put: the frame's and the read-only ones. -/
-def putWords : List Write := frameWords ++ roWords
 
-/-- The word `g^c` at `192(%rsp)` (`spread`'s argument): the power and two zero limbs. -/
-def vWords : List Write := [⟨0, 200, 8, .var 41⟩, ⟨0, 208, 8, .lit 0⟩, ⟨0, 216, 8, .lit 0⟩]
 
 /-- The error's first 16 bytes at `192(%rsp)` (ghosts 40, 42). -/
 def errWords : List Write := [⟨0, 200, 8, .var 40⟩, ⟨0, 208, 8, .var 42⟩]
@@ -89,8 +80,6 @@ def saved2 : List (Reg64 × Sym) := savedOf [.rbp, .r12, .r13, .r15]
 `192(%rsp)`, the fault's tag at `528(%rsp)`, the segment. -/
 def dirtyRs : List (Nat × Nat × Nat) := [(0, 0, 8), (0, 200, 304), (0, 536, 540), (1, 0, 272)]
 
-/-- A cut over a born region 5 (the slot or the event), written whole. -/
-def slotDirty : List (Nat × Nat × Nat) := dirtyRs ++ [(5, 0, 32)]
 
 /-- The cell `c = fp + cell`, `u32`. -/
 def cSym : Sym := .un .trunc .W32 (.bin .add .W64 (.var 30) (.un (.bytes 0 4) .W64 (.var 33)))
@@ -112,13 +101,7 @@ def covAliases : List (Sym × Nat × Int) :=
   [(mkAdd64 (mkAdd64 (.var 35) (mkBin .mul .W64 cHi (.lit 8))) (.lit 0), 5, 0),
     (mkAdd64 (mkAdd64 (.ptr 3 0) (mkBin .mul .W64 cLo (.lit 8))) (.lit 136), 6, 0)]
 
-/-- The page table's slot of `p`'s page (`p >> 16`, ghost 45), region 5. -/
-def pageAliases : List (Sym × Nat × Int) :=
-  [(mkAdd64 (mkAdd64 (.var 43) (mkBin .mul .W64 (.var 45) (.lit 8))) (.lit 0), 5, 0)]
 
-/-- The event's slot at the length R13 (ghost 47) from the events' pointer, region 5. -/
-def pushAliases : List (Sym × Nat × Int) :=
-  [(mkAdd64 (.load 1 8 8) (mkBin .shl .W64 (.var 47) (.lit 5)), 5, 0)]
 
 /-- The directives the jumps of the handler's paths go to (`jumpTable code`'s entries). -/
 def jt : List (Nat × Nat) :=
@@ -130,7 +113,7 @@ def jt : List (Nat × Nat) :=
 /-- A cut of the handler at `i`. -/
 def mkCut (i : Nat) (r : List (Nat × Nat)) (regs : List (Reg64 × Sym)) (ws : List Write)
     (al : List (Sym × Nat × Int) := []) (ro : List Nat := [2, 3, 4]) (born : List Nat := [])
-    (dirty : List (Nat × Nat × Nat) := dirtyRs) : Cut2 where
+    (dirty : List (Nat × Nat × Nat) := dirtyRs) (ret : Nat := 0) : Cut2 where
   i := i
   rs := r
   regs := regs
@@ -141,10 +124,12 @@ def mkCut (i : Nat) (r : List (Nat × Nat)) (regs : List (Reg64 × Sym)) (ws : L
   ro := ro
   born := born
   dirty := dirty
+  ret := ret
 
 /-- `.LBB520_132`, the handler's entry: RDI the hint, R10 the segment. -/
 def entry : Cut2 :=
   mkCut 803 rs ([(.rsp, .ptr 0 8), (.rdi, .ptr 2 0), (.r10, .ptr 1 0)] ++ saved0) words
+    (ret := 815)
 
 /-- After `ExecError::new` for `c`: the error's first 16 bytes. -/
 def afterErr : Cut2 := mkCut 815 rs ([(.rsp, .ptr 0 8)] ++ saved0) (words ++ errWords)
@@ -160,36 +145,21 @@ def cov : Cut2 :=
 /-- `.LBB520_240`: the power in R14 (ghost 41). -/
 def pw : Cut2 :=
   mkCut 1436 rs ([(.rsp, .ptr 0 8), (.r14, .var 41)] ++ saved1) (frameWords ++ pageWords ++ roWords)
+    (ret := 1449)
+
+/-- `p < MAX_CELLS`, the put's entry (`ensure(p)`): RBX `p`, the power in R14. -/
+def putE : Cut2 :=
+  mkCut 1453 rs ([(.rsp, .ptr 0 8), (.rbx, pSym), (.r14, .var 41)] ++ saved2)
+    (frameWords ++ pageWords ++ roWords)
 
 /-- After `ExecError::new` for `p`: the error's first 16 bytes. -/
 def afterErr2 : Cut2 :=
   mkCut 1449 rs ([(.rsp, .ptr 0 8), (.rbx, pSym), (.r14, .var 41)] ++ saved2)
     (frameWords ++ pageWords ++ roWords ++ errWords)
 
-/-- `p` own, its page in the table: RAX `p`, RCX its page (ghost 45), RDX the segment, RBP's low
-byte the event flag (ghost 44); the page table's slot (region 5, ghost 26). -/
-def page : Cut2 :=
-  mkCut 1535 (rs ++ [(26, 8)])
-    [(.rsp, .ptr 0 8), (.rax, pLo), (.rbx, pSym), (.rcx, .var 45), (.rdx, .ptr 1 0),
-      (.rbp, .var 44), (.r14, .var 41), (.r15, .var 15)]
-    (frameWords ++ pageWords ++ roWords ++ vWords) pageAliases (ro := [2, 3, 4, 5])
 
-/-- `.LBB520_338`: the slot's 32 bytes (region 5, ghost 27) at RAX. -/
-def slot : Cut2 :=
-  mkCut 1890 (rs ++ [(27, 32)])
-    [(.rsp, .ptr 0 8), (.rax, .ptr 5 0), (.rbx, pSym), (.rbp, .var 44), (.r14, .var 41),
-      (.r15, .var 15)] (putWords ++ vWords) (born := [5]) (dirty := slotDirty)
 
-/-- `.LBB520_342`: the event `Put` (region 5, ghost 28) into the events' `Vec` at its length R13
-(ghost 47); R12 the state byte (ghost 48). -/
-def push : Cut2 :=
-  mkCut 1907 (rs ++ [(28, 32)])
-    [(.rsp, .ptr 0 8), (.rbx, pSym), (.r12, .var 48), (.r13, .var 47), (.r14, .var 41),
-      (.r15, .var 15)] (putWords ++ vWords) pushAliases (born := [5])
-    (dirty := slotDirty)
 
-/-- After `spread`. -/
-def afterSpread : Cut2 := mkCut 1927 rs [(.rsp, .ptr 0 8), (.r15, .var 15)] putWords
 
 /-- The handler's exit to the hint loop's next hint. -/
 def exitNext : Cut2 := mkCut 250 rs [(.rsp, .ptr 0 8), (.r15, .var 15)] frameWords
@@ -205,7 +175,7 @@ def exitErr2 : Cut2 :=
     (.r15, .var 15)] (frameWords ++ errWords)
 
 /-- The cuts of the walks. -/
-def cuts : List Nat := [250, 9716, 9593, 829, 1436, 1535, 1890, 1907]
+def cuts : List Nat := [250, 9716, 9593, 829, 1436, 1453]
 
 end
 

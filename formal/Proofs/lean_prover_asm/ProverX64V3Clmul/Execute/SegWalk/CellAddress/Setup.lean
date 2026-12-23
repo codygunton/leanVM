@@ -10,7 +10,6 @@ import Mathlib.Tactic.IntervalCases
 
 The handler's proof runs its cuts (`CellAddress.Cuts`) as `At2` over its own entry `c.m0`, with
 `fsz = 8`, the outer memory `FrameAddress.Out` (what the callees write outside the cuts' regions).
-The slot and the event are born regions: their bytes are the callees' outer memory (`OutU`).
 
 - `gE`: the entry's ghosts, `Gh` what every cut knows of them;
 - `entry_at`: the entry is at the cut `entry`.
@@ -22,15 +21,10 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.SegmentsSegment (code)
-open FrameAddress (Out frameBytes spillLabel known_of_wordAt toNat_ofNat_of_wordAt frameW z0
+open FrameAddress (Out NoH frameBytes spillLabel known_of_wordAt toNat_ofNat_of_wordAt frameW z0
   apart_shrink out_frame out_seg out_ga out_hint out_lookup)
 
 @[expose] public section
-
-/-- The heap part of the cuts: the callees' outer memory and the bytes that were not data memory
-at the entry, where a born region's bytes lie. -/
-def OutU [Kraken.Labels] (c : HCtx) : (Nat → BitVec 64) → BitVec 64 → Prop :=
-  fun _ p ↦ Out c p ∨ Unm c.m0 p
 
 /-- **The entry's ghosts**: the fixed ones of `c.m0` with `fsz = 8`; the segment, the hint, the
 g-power table, the lookup; `fp`, the program, the pc, the hint's `cell` and `ptr`, the strides'
@@ -265,13 +259,13 @@ theorem entry_match (H : HandlerPre c) (hh : HintAt c.m0.dmem c.q ptr cell)
     omega
 
 /-- The facts at the entry: the ghosts, the entry's memory, the direction flag. -/
-def P0 [Kraken.Labels] (c : HCtx) (ptr cell : Nat) (g : Nat → BitVec 64) (d : MachineData) :
+@[expose] def P0 [Kraken.Labels] (c : HCtx) (ptr cell : Nat) (g : Nat → BitVec 64) (d : MachineData) :
     Prop :=
-  Gh c ptr cell g ∧ d.dmem = c.m0.dmem ∧ d.df = false
+  Gh c ptr cell g ∧ (∀ p, d.dmem.get? p = c.m0.dmem.get? p) ∧ d.df = false
 
 /-- **The entry is at the cut `entry`**, the ghosts `gE`. -/
 theorem entry_at (H : HandlerPre c) (hh : HintAt c.m0.dmem c.q ptr cell) :
-    At2 k c.m0 8 (Out c) (OutU c) entry (P0 c ptr cell) (gE c ptr cell)
+    At2 k c.m0 8 (Out c) NoH entry (P0 c ptr cell) (gE c ptr cell)
       ⟨c.m0, Host.addrOf (k + 803)⟩ where
   pc := rfl
   fixed := gE_fixed H
@@ -295,7 +289,7 @@ theorem entry_at (H : HandlerPre c) (hh : HintAt c.m0.dmem c.q ptr cell) :
     · exact out_ga H.toHFrame
     · exact out_lookup H.toHFrame
   born r hr := by cases hr
-  p := ⟨gE_gh H, rfl, H.on.df⟩
+  p := ⟨gE_gh H, fun _ ↦ rfl, H.on.df⟩
 
 end
 
