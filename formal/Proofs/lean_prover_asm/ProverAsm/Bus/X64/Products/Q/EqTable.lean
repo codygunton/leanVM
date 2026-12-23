@@ -62,8 +62,8 @@ parameters `Xd` (`hXT` to `hXit`) with the lines `L` that `PQ`'s pool holds and 
 dispatch may write (`Disp.W`), entered from the local area's base, the leaf's writes the stack's
 (`lim`): `out` on the stack (`hout`); `out`, `IN_TASK` and, with two threads, the `Pool` in the leaf's
 call ranges (`hclimW`); the workers' array as at the entry (`hak`); `B`'s born regions apart from the
-started workers' parker words (`hpk`); the blocks `PQ` reads apart from `IN_TASK` and the pool's
-memory (`hDq`). The precondition (`hPc`); the contract's `Frame` and the rest that `hlv` names;
+started workers' parker words (`hpk`). The blocks `PQ` reads miss `IN_TASK` and the pool's memory
+(`qrd_apart`). The precondition (`hPc`); the contract's `Frame` and the rest that `hlv` names;
 after the call (`hQc`) the blocks `PQ` reads no old line, `A`'s regions from 25 on apart from the old
 lines, `B`'s new regions, aliases and bounds and `X'`. -/
 theorem q_eqTableS (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
@@ -96,8 +96,6 @@ theorem q_eqTableS (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
         ¬RtFoot σr Sr st1.data (b + BitVec.ofNat 64 i) ∧ ¬scratchRet m0 S (b + BitVec.ofNat 64 i))
     (hpk : ∀ r ∈ A.born, ∀ b n, (A.envAt k g st.data).regions[r]? = some (b, n) → ∀ i < n,
       ¬ParkerW T m0.dmem (b + BitVec.ofNat 64 i))
-    (hDq : ∀ b, QBlk σ0 m0 T sc a g st1.data b → ∀ x, InRange (g taskG) 1 x ∨ PoolMem pool wp T m0.dmem x →
-      ¬InRange b.1 b.2 x)
     (hXl : ∀ σr, X σr g st.data → X σr g st1.data) {pt : List E}
     (hPc : ∀ σr L, RtAtM rt σ0 m0 T sc.lines (freedB a) σr st1.data →
       PoolReady σr T pool wp cell { sc with lines := L } st1.data.dmem → LinesIn σ0 m0 T sc (freedB a) L →
@@ -283,14 +281,15 @@ theorem q_eqTableS (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
         exact hoffT.2.2.2.2.1 (.inr (.inr (.inr (.inr ⟨i, hi, hc⟩))))
       · exact (poolMem_off hpre (.inl h')).2.2 i hi hc
       · exact (poolMem_off hpre (ParkerW.poolMem hPA h')).2.2 i hi hc
-  have hWF : ∀ x, W x → ∀ b ∈ σr.live, QBlk σ0 m0 T sc a g st1.data b → ¬InRange b.1 b.2 x :=
+  have hWF : ∀ x, W x → ∀ b ∈ σr.live, QRd m0 a g st1.data b → ¬InRange b.1 b.2 x :=
     fun x hx b hb hF hin => by
+      have hDq := qrd_apart hpre hσ hq1.task hF (x := x)
       rcases hx with h' | h' | ⟨-, h' | h'⟩
       · obtain ⟨j, hj, e⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hin
         exact hlo b hb j hj (by rw [← e]; exact hout x h')
-      · exact hDq b hF x (.inl h') hin
-      · exact hDq b hF x (.inr (.inl h')) hin
-      · exact hDq b hF x (.inr (ParkerW.poolMem hPA h')) hin
+      · exact hDq (.inl h') hin
+      · exact hDq (.inr (.inl h')) hin
+      · exact hDq (.inr (ParkerW.poolMem hPA h')) hin
   refine ⟨hce, hfr, hal, hbd, hdf2, ?_⟩
   exact PQP.dispatch hpre hSr hq1 hr hk0 (Base.next (fun j hj => gC_base hkeys hres hj) hb hdf2) (hg st2) hσ
     hpr.2.2.2 hLi hne ⟨σ', L', hs, hsv, hso, hPl, hX' σ' hent.1⟩ hWa hWc hWF

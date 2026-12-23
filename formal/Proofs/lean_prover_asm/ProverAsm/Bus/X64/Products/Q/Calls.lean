@@ -646,7 +646,7 @@ written at the offsets `Xo`; `l`, its contract at the runtime's state `σ` and t
 `L` that `PoolMid` holds, which may stop at `Stp`), entered from the local area's base, the leaf's
 writes the stack's (`lim`): the call's precondition from the runtime at `σ` along the dispatches, the
 pool between the publication and the join with `L` (`hPc`); after it (`hQc`) the blocks `PQ` reads no
-worker's line and none holding a byte of the leaf's call ranges in the `Pool`, `A`'s regions from 25
+worker's line (none holds a `Pool` byte: `qrd_apart`), `A`'s regions from 25
 on apart from the lines, and the runtime at `σ'` with the lines `L'` (`RtStep`), the callee-saved
 registers kept, memory changed only on the callee's stack, in memory the runtime may change and in
 the leaf's call ranges `clim`, each the stack's or a `Pool` byte at `Xo` (`hclimP`: `drain`'s
@@ -689,8 +689,6 @@ theorem q_drainS (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
       TlsScratch σr T sc.tbs sc.off L st1.data.dmem → X σr g st1.data →
       ∀ st2 : MachineState, Qc σr L st1.data st2.data →
         (∀ b, QBlk σ0 m0 T sc a g st1.data b → ∀ i < T, b ≠ lineBlock (L i)) ∧
-        (∀ b, QBlk σ0 m0 T sc a g st1.data b → ∀ x, InLim (A.envAt k g st.data) clim x →
-          InRange pool poolBytes x → ¬InRange b.1 b.2 x) ∧
         (∀ r, 25 ≤ r → ∀ b n, (A.envAt k g st.data).regions[r]? = some (b, n) → ∀ i < n, ∀ j < T,
           ¬InRange (lineBlock (L j)).1 (lineBlock (L j)).2 (b + BitVec.ofNat 64 i)) ∧
         ∃ σ' L', RtStep rt T sc.tbs sc.off σr L σ' L' st1.data st2.data ∧ Saved st1.data st2.data ∧
@@ -727,7 +725,7 @@ theorem q_drainS (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
   refine pcallS hpre hS hAs hBs hA hm hpc (hspec σr L) (hPc σr L hrt hmid hts hLi hx1) hok hkeys hres hlim
     (Rc := fun x => RtFoot σr Sr st1.data x ∨ ∃ j < T, InRange (lineBlock (L j)).1 (lineBlock (L j)).2 x)
     fun st2 hq => ?_
-  obtain ⟨hne, hnp, hreg, σ', L', hs, hsv, hso2, hdf2, hfr, hal, hbd, hX'⟩ := hQc σr L hrt hts hx1 st2 hq
+  obtain ⟨hne, hreg, σ', L', hs, hsv, hso2, hdf2, hfr, hal, hbd, hX'⟩ := hQc σr L hrt hts hx1 st2 hq
   have hpost := RtStep.rtPost hs hsv hso2
   /- the old lines: memory a call may change -/
   have hE : ∀ x, (∃ j < T, InRange (lineBlock (L j)).1 (lineBlock (L j)).2 x) →
@@ -766,7 +764,7 @@ theorem q_drainS (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
       · obtain ⟨j, hj, e⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hin
         subst e
         exact hlo b hb j hj h'
-      · exact hnp b hQ _ h (inRange_add_self hi) hin
+      · exact qrd_apart hpre hσ hq1.task hQ (.inr (.inl (inRange_add_self hi))) hin
 end
 
 end

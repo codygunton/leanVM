@@ -320,6 +320,89 @@ theorem q_rtcall (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
     (fun σr m h => (hspec σr m h).mono fun _ h => .inl h) hok hkeys hres hlimS hlim hclimS hown hXl hPc hg
     hQc).mono fun _ h => h.resolve_right id
 
+/-! ## The blocks `PQ` reads are in the heap -/
+
+/-- **A byte of a block `PQ` reads** (`QRd`) **is in the heap as the entry has it** (`R.Heapy`): a
+tree's layers' block or a layer's buffer memory a call may change at the entry or a block it may free
+(`R.LayersAt.blk`), a clone's block new since the entry (`CloneOk`), a block of the `ProverState`'s an
+argument's or, the proof's handed out since the entry, the runtime's, data memory or freed then. -/
+theorem QRd.heapy {Pl : RtState → DataMem → Prop} {bytes : List UInt8} {held : Sponge}
+    {X : RtState → (Nat → BitVec 64) → MachineData → Prop} {σ : RtState} {g : Nat → BitVec 64}
+    {d : MachineData} (hσ : PQRtP Pl rt S σ0 m0 T sc a bytes held X σ g d) {b : BitVec 64 × Nat}
+    (hb : QRd m0 a g d b) {i : Nat} (hi : i < b.2) : R.Heapy σ0 m0 T sc a (b.1 + BitVec.ofNat 64 i) := by
+  obtain ⟨-, -, -, -, hcl, hps, hly, -⟩ := hσ
+  have hin : InRange b.1 b.2 (b.1 + BitVec.ofNat 64 i) := inRange_add_self hi
+  rcases hb with ⟨t, hb⟩ | ⟨t, hn, rfl⟩ | ⟨pv, w0, w8, hb⟩
+  · obtain ⟨ls, hl, -⟩ := hly t
+    rcases (R.LayersAt.blk hl hb hi).1 with (h | h | h) | h
+    · exact .inl h
+    · exact .inr (.inl h)
+    · exact .inr (.inr (.inr (line_blocks h)))
+    · exact .inr (.inr (.inl (freed_regions h)))
+  · rcases hcl t with h0 | ⟨-, -, ⟨-, -, hbn⟩, -⟩
+    · exact (hn h0.1).elim
+    · exact (hbn i hi).1.elim .inl fun h => .inr (.inl h)
+  · obtain ⟨pv', hP, hprov, -⟩ := hps
+    have hc : pv.cap = pv'.cap := BitVec.eq_of_toNat_eq (w0.2.symm.trans hP.2.1.1.1.2)
+    have hp : pv.ptr = pv'.ptr := BitVec.eq_of_toNat_eq (w8.2.symm.trans hP.2.1.1.2.1.2)
+    obtain ⟨c, p⟩ := pv
+    obtain ⟨c', p'⟩ := pv'
+    obtain rfl : c = c' := hc
+    obtain rfl : p = p' := hp
+    have hent : b ∈ a.ps.heap.blocks → R.Heapy σ0 m0 T sc a (b.1 + BitVec.ofNat 64 i) := fun hb =>
+      .inr (.inr (.inl ⟨b, by
+        simp only [ProductsArgs.regions, List.mem_append]
+        exact .inl (.inr (List.mem_cons_of_mem _ hb)), hin⟩))
+    simp only [TranscriptTier.PsHeap.blocks, List.mem_append] at hb
+    rcases hb with (hb | hb) | hb
+    · rcases hprov with he | hh
+      · exact hent (by
+          simp only [TranscriptTier.PsHeap.blocks, List.mem_append]
+          exact .inl (.inl (by rw [show a.ps.heap.proof.block 1 = _ from he.symm]; exact hb)))
+      · rcases ((hh b hb).2.2 i hi).1 with h | h | ⟨r, hr, hy⟩
+        · exact .inl h
+        · exact .inr (.inl h)
+        · rcases List.mem_append.mp hr with hr | hr
+          · exact .inr (.inr (.inl (freed_regions ⟨r, hr, hy⟩)))
+          · exact .inr (.inr (.inr ⟨r, hr, hy⟩))
+    · exact hent (by simp only [TranscriptTier.PsHeap.blocks, List.mem_append]; exact .inl (.inr hb))
+    · exact hent (by simp only [TranscriptTier.PsHeap.blocks, List.mem_append]; exact .inr hb)
+
+/-- **A byte of the pool's memory at the entry** (`PoolMem`) **is not in the heap** (`R.Heapy`):
+`SharedApart` keeps it from the runtime, the arguments and the scratches' lines; it is data memory
+(`PoolAt`). -/
+theorem poolMem_not_heapy (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {x : BitVec 64}
+    (hx : PoolMem pool wp T m0.dmem x) : ¬R.Heapy σ0 m0 T sc a x := by
+  obtain ⟨-, hno, -, hr⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2 x (.inl hx)
+  rintro (h | h | ⟨r, hr', hxr⟩ | h)
+  · exact hno h
+  · have hs := hpre.2.2.2.1.2.1.2.2.2.2.2.2.2.2.2.2.2.1 x hx
+    unfold Unm at h
+    rw [Option.isNone_iff_eq_none.mp h] at hs
+    cases hs
+  · exact hr ⟨r, List.mem_append_right _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+      (List.mem_append_left _ hr')))), hxr⟩
+  · obtain ⟨r, hr', hxr⟩ := blocks_regions h
+    exact hr ⟨r, List.mem_append_left _ hr', hxr⟩
+
+/-- **The blocks `PQ` reads** (`QRd`) **miss `IN_TASK`'s byte and the pool's memory at the entry**:
+their bytes are in the heap (`QRd.heapy`), those not (`R.task_not_heapy`, `poolMem_not_heapy`). -/
+theorem qrd_apart (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+    {Pl : RtState → DataMem → Prop} {bytes : List UInt8} {held : Sponge}
+    {X : RtState → (Nat → BitVec 64) → MachineData → Prop} {σ : RtState} {g : Nat → BitVec 64}
+    {d : MachineData} (hσ : PQRtP Pl rt S σ0 m0 T sc a bytes held X σ g d)
+    (hgt : g taskG = sc.tbs 0 + dtpoff) {b : BitVec 64 × Nat} (hb : QRd m0 a g d b) {x : BitVec 64}
+    (hx : InRange (g taskG) 1 x ∨ PoolMem pool wp T m0.dmem x) : ¬InRange b.1 b.2 x := fun hin => by
+  obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hin
+  have hh := QRd.heapy hσ hb hi
+  rcases hx with hx | hx
+  · obtain ⟨j, hj, e⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hx
+    obtain rfl : j = 0 := by omega
+    have e' : b.1 + BitVec.ofNat 64 i = sc.tbs 0 + dtpoff := by rw [e, ← hgt]; simp
+    rw [e'] at hh
+    exact R.task_not_heapy hpre hh
+  · exact poolMem_not_heapy hpre hx hh
+
 end
 
 end
