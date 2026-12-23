@@ -234,11 +234,11 @@ theorem err1_at (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : PathP
   have hA := entry_at (k := k) H
   have hg := gE_gh H
   obtain ⟨-, -, -, hrsp, hrdi, hrcx, hrsi, -⟩ := ok_entryErr1
-  refine (err_call (B := afterErr1) (Q := Gh c ptr size nf) hE H.toPieceCore hA rfl
+  refine (err_call (tag := 6) (B := afterErr1) (Q := Gh c ptr size nf) hE H.toPieceCore hA rfl
     (by rw [E0_regions H]; rfl) (rs_mapped H rfl hg) (step_refl H fun _ ↦ rfl) rfl H.rsp H.on.df
     hm hpc rfl ok_entryErr1.1 ok_entryErr1.2.1
     (lim_frame H rfl hg (by decide)) ok_entryErr1.2.2.1 hrsp hrdi hrcx
-    ((hm.regs .rsi _ hrsi).trans hg.prog) ok_entryErr1_tag (by decide) (by decide) (by decide) rfl
+    ((hm.regs .rsi _ hrsi).trans hg.prog) ok_entryErr1_tag rfl (by decide) (by decide) (by decide) rfl
     (fun _ ↦ bound_rs H rfl rfl hg.err) (fun _ ↦ hg.err)).bind fun st2 h2 ↦ ?_
   rcases h2 with h2 | h2
   · exact (err1_exit hp H h2).mono fun _ h ↦ .inl h
@@ -255,11 +255,11 @@ theorem err2_at (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : PathP
       ErrOut c (fw c) kept c.s (ErrStored c outOfMemoryTag) st.data) ∨ AtStop st) st1 := by
   obtain ⟨hg, hsame, hdf⟩ := hA.p
   obtain ⟨-, -, -, hrsp, hrdi, hrcx, hrsi, -⟩ := ok_chk2Err2
-  refine (err_call (B := afterErr2) (Q := Gh c ptr size nf) hE H.toPieceCore hA rfl
+  refine (err_call (tag := 6) (B := afterErr2) (Q := Gh c ptr size nf) hE H.toPieceCore hA rfl
     (by rw [regions_gh rfl hg]; rfl) (rs_mapped H rfl hg) (step_refl H hsame) rfl
     (cut_rsp rfl rfl hA hg) hdf hm hpc rfl ok_chk2Err2.1 ok_chk2Err2.2.1
     (lim_frame H rfl hg (by decide)) ok_chk2Err2.2.2.1 hrsp hrdi hrcx
-    ((hm.regs .rsi _ hrsi).trans hg.prog2) ok_chk2Err2_tag (by decide) (by decide) (by decide) rfl
+    ((hm.regs .rsi _ hrsi).trans hg.prog2) ok_chk2Err2_tag rfl (by decide) (by decide) (by decide) rfl
     (fun _ ↦ bound_rs H rfl rfl hg.err) (fun _ ↦ hg.err)).bind fun st2 h2 ↦ ?_
   rcases h2 with h2 | h2
   · exact (err2_exit hp H h2).mono fun _ h ↦ .inl h

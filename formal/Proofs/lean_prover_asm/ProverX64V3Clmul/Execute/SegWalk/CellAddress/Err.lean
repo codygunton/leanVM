@@ -244,11 +244,11 @@ theorem err1_at (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : Handl
   have hA := entry_at (k := k) H hh
   have hg := gE_gh (ptr := ptr) (cell := cell) H
   obtain ⟨-, -, -, hrsp, hrdi, hrcx, hrsi, -⟩ := ok_entryErr
-  refine (err_call (B := afterErr) (Q := Gh c ptr cell) hE H.toPieceCore hA rfl
+  refine (err_call (tag := 6) (B := afterErr) (Q := Gh c ptr cell) hE H.toPieceCore hA rfl
     (by rw [E0_regions H]; rfl) (rs_mapped H rfl hg) (step_refl H fun _ ↦ rfl) rfl H.rsp H.on.df
     hm hpc rfl ok_entryErr.1 ok_entryErr.2.1
     (lim_frame H rfl hg (by decide)) ok_entryErr.2.2.1 hrsp hrdi hrcx
-    ((hm.regs .rsi _ hrsi).trans hg.prog) ok_entryErr_tag (by decide) (by decide) (by decide) rfl
+    ((hm.regs .rsi _ hrsi).trans hg.prog) ok_entryErr_tag rfl (by decide) (by decide) (by decide) rfl
     (fun _ ↦ bound_rs H rfl rfl hg.err) (fun _ ↦ hg.err)).bind fun st2 h2 ↦ ?_
   rcases h2 with h2 | h2
   · exact (err1_exit hp H h2).mono fun _ h ↦ .inl h
@@ -303,11 +303,11 @@ theorem pw_next (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : Handl
       unfold maxCells
       omega
     obtain ⟨-, -, -, hrsp, hrdi, hrcx, hrsi, -⟩ := ok_pwErr
-    refine (err_call (B := afterErr2) (Q := Gh c ptr cell) hE H.toPieceCore hA rfl
+    refine (err_call (tag := 6) (B := afterErr2) (Q := Gh c ptr cell) hE H.toPieceCore hA rfl
       (by rw [regions_gh rfl hg]; rfl) (rs_mapped H rfl hg) hs (growPow_own _ _) hrsp0 hdf
       hm hpc rfl ok_pwErr.1 ok_pwErr.2.1
       (lim_frame H rfl hg (by decide)) ok_pwErr.2.2.1 hrsp hrdi hrcx
-      ((hm.regs .rsi _ hrsi).trans hg.prog) ok_pwErr_tag (by decide) (by decide) (by decide) rfl
+      ((hm.regs .rsi _ hrsi).trans hg.prog) ok_pwErr_tag rfl (by decide) (by decide) (by decide) rfl
       (fun _ ↦ bound_rs H rfl rfl hg.err) (fun _ ↦ hg.err)).bind fun st2 h2 ↦ ?_
     rcases h2 with hA2 | h2
     · obtain ⟨hg2, -, hcap, -⟩ := hA2.p

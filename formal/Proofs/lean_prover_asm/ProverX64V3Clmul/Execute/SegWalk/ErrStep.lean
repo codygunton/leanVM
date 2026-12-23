@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.SegWalk.FrameAddress.Err
 public import ProverX64V3Clmul.Execute.SegWalk.OnStep
 import ProverAsm.Heavy
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `walk::<Segment>`'s hints: `ExecError::new` after the machine stepped
@@ -202,6 +203,13 @@ def PErr [Kraken.Labels] (c : HCtx) (s1 : SegMem GPow) (tag : Nat) (Q : (Nat →
 
 end
 
+/-- A value's low four bytes depend only on its low 32 bits. -/
+theorem byteOf_low {x y : BitVec 64} (h : x.toNat % 2 ^ 32 = y.toNat % 2 ^ 32) {i : Nat}
+    (hi : i < 4) : Sym.byteOf x i = Sym.byteOf y i := by
+  apply UInt8.toNat_inj.mp
+  simp only [Sym.byteOf, UInt8.toNat_ofNat']
+  interval_cases i <;> omega
+
 theorem addr_add' (a : BitVec 64) (x z : Nat) :
     a + BitVec.ofNat 64 x + BitVec.ofNat 64 z = a + BitVec.ofNat 64 (x + z) := by
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
@@ -233,7 +241,8 @@ theorem err_call (hE : ExecErrorNewSpec c.rt c.S) (H : PieceCore c) {σ1 : RtSta
     (hcov : (A.dirty ++ lim ++ errClim).all (covered [] (exOf [] errRes) A B) = true)
     (hrsp : S.reg .rsp = some (.ptr 0 0)) (hrdi : S.reg .rdi = some (.ptr 0 200))
     (hrcx : S.reg .rcx = some (.ptr 0 536)) (hrsi : reg st1.data .rsi = BitVec.ofNat 64 c.prog)
-    (htag : ∀ i < 4, findWrite 0 (536 + i) S.mem = some (.lit tag, i)) (htagLt : tag < 2 ^ 32)
+    {tv : Sym} (htag : ∀ i < 4, findWrite 0 (536 + i) S.mem = some (tv, i))
+    (htv : (tv.eval (A.envAt k g st.data)).toNat % 2 ^ 32 = tag) (htagLt : tag < 2 ^ 32)
     (htag5 : tag ≠ 5)
     (hBp : B.rs.length ≤ p) (hBal : B.aliases = [])
     (hBbd : ∀ d : MachineData, ∀ q ∈ B.bounds,
@@ -366,12 +375,14 @@ theorem err_call (hE : ExecErrorNewSpec c.rt c.S) (H : PieceCore c) {σ1 : RtSta
   -- The fault's tag, stored by the walk, copied into the error.
   have htag1 : ∀ i < 4, st1.data.dmem.get? (c.R + 528#64 + BitVec.ofNat 64 i) =
       some (Sym.byteOf (BitVec.ofNat 64 tag) i) := by
-    have hbw := hm.bytesAt_write (r := 0) (o := 536) (n := 4) (v := .lit tag)
+    have hbw := hm.bytesAt_write (r := 0) (o := 536) (n := 4) (v := tv)
       (b := c.R - 8#64) (sz := frameBytes + 8) h0 (by decide) htag
     intro i hi
     rw [show c.R + 528#64 = c.R - 8#64 + BitVec.ofNat 64 536 from
       (FrameAddress.sub8_add _ 536 (by decide)).symm, hbw i (by simpa using hi)]
-    simp only [List.getElem_map, List.getElem_range, Sym.eval]
+    simp only [List.getElem_map, List.getElem_range]
+    exact congrArg some (byteOf_low (by
+      rw [htv, FrameAddress.toNat_ofNat_lt (by omega), Nat.mod_eq_of_lt htagLt]) hi)
   have hf' : ∀ i < 4, st2.data.dmem.get? (c.R + 192#64 + BitVec.ofNat 64 (24 + i)) =
       some (Sym.byteOf (BitVec.ofNat 64 tag) i) := fun i hi ↦ by
     have := hf i (by simp only [faultBytes]; omega)
