@@ -91,7 +91,7 @@ theorem base2 {A : Cut2} (hrs : A.rs.take 6 = baseRs) {g : Nat → BitVec 64}
   rw [hfx.regs .rsi]
   rfl
 
-theorem base3 {A : Cut2} (hrs : A.rs.take 6 = baseRs) {g : Nat → BitVec 64}
+theorem base3A {A : Cut2} (hrs : A.rs.take 6 = baseRs) {g : Nat → BitVec 64}
     (hfx : Fixed c.m0 fsz g) (d : MachineData) (ret : BitVec 64) :
     (A.env g d ret).base 3 = c.outp := by
   refine Env.base_eq (n := 32) ?_
@@ -113,7 +113,7 @@ theorem inp_word (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs) {g : Nat �
   exact wordOf_congr fun t ht ↦ by
     rw [addr_add]
     obtain ⟨hR, hm⟩ := inp_R h (i := 8 * i + t) (by omega)
-    exact hb.2.2 _ hR hm
+    exact hb.2.2.1 _ hR hm
 
 /-- **Area `j`'s checks pass**: its count below `2^32`; a nonzero count's pointer nonzero and, but
 for the names' bytes (area `3`), 8-byte aligned. -/

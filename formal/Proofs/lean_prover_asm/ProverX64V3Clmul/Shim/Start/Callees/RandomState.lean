@@ -139,16 +139,17 @@ def PX [Host] (rt : Runtime) (σ0 : RtState) (tb : BitVec 64) (m0 : MachineData)
   RtK rt σ0 m0 d ∧ g 24 = keysCell tb
 
 /-- `RandomStateSpec`'s postcondition. -/
-def Post [Host] (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop) (σ : RtState)
+def Post [Host] (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop) (tb : BitVec 64) (σ : RtState)
     (m m' : MachineData) : Prop :=
-  m'.df = false ∧ ∃ σ', RtPost rt S σ σ' SM m m' ∧ NoGift σ σ' m ∧
+  m'.df = false ∧ ∃ σ', RtPost rt S σ σ' (fun a ↦ SM a ∧ InRegions (keysRegions tb) a) m m' ∧
+    NoGift σ σ' m ∧
     σ'.live = σ.live ∧ HoleKept m m' ∧ ∀ σs stk objs, StartStatics σs m.dmem stk objs →
       StartStatics σs m'.dmem stk objs
 
 /-- The function's return, its contract's. -/
-def Done [Host] (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData)
+def Done [Host] (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop) (tb : BitVec 64) (σ0 : RtState) (m0 : MachineData)
     (st : MachineState) : Prop :=
-  st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ Post rt S SM σ0 m0 st.data
+  st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ Post rt S SM tb σ0 m0 st.data
 
 /-- The ranges a walk writes: the frame's first 16 bytes (region 0), `KEYS` (region 1). -/
 def okk (q : Nat × Nat × Nat) : Bool :=
@@ -510,7 +511,7 @@ theorem ret_done {k : Nat} (F : Pre rt S SM tb σ0 m0) (hS : 16 ≤ S) {c : Cut2
     (hm : Match (c.envAt k g st.data) S' st'.data)
     (hpc : st'.pc = Int64.ofBitVec ((Sym.var 16).eval (c.envAt k g st.data)))
     (hok : exitOk 16 c.toCut S' (.var 16) lim = true) (hL : (c.dirty ++ lim).all okk = true) :
-    Done rt S SM σ0 m0 st' := by
+    Done rt S SM tb σ0 m0 st' := by
   obtain ⟨h1, h2, hsv, hso⟩ := hA.exit hm hpc hok
   obtain ⟨hdf, hhole, σ1, hrt, hlive⟩ := hP
   have hwl : writesWithin S' lim = true := by
@@ -540,10 +541,10 @@ theorem ret_done {k : Nat} (F : Pre rt S SM tb σ0 m0) (hS : 16 ≤ S) {c : Cut2
       fun p hp ↦ (hrt'.2.2.2 p hp).elim .inl fun h ↦ .inr (.inl h), hrt'.2.2.1⟩,
     fun p hp ↦ hrt'.2.2.2 p hp, hlive,
     hhole.trans (HoleKept.of_sameOutside hso' fun a h ↦ hA.kept a (hW hlimq a h).1.1),
-    fun σs stk objs hs ↦ F.keys.2.2.2.2 σs stk objs hs _ fun p hp ↦ hchg p hp⟩
+    fun σs stk objs hs ↦ F.keys.2.2.2.2.1 σs stk objs hs _ fun p hp ↦ hchg p hp⟩
   refine hchg a fun h ↦ ha ?_
   rcases h with h | h | h | h
-  · exact .inr (.inr (.inl (keysRegions_off F h).2.1))
+  · exact .inr (.inr (.inl ⟨(keysRegions_off F h).2.1, h⟩))
   · exact .inl h
   · exact .inr (.inl h)
   · exact .inr (.inr (.inr h))
@@ -661,7 +662,7 @@ on to the call (`cX`). -/
 theorem c2_step {k : Nat} (hp : Placed code k) (F : Pre rt S SM tb σ0 m0) (hS : 16 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 16 (KOut σ0 S tb m0) NoH c2 (P2 rt σ0 tb m0) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ Done rt S SM σ0 m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ Done rt S SM tb σ0 m0 st' ∨
       ∃ g', At2 k m0 16 (KOut σ0 S tb m0) NoH cX (PX rt σ0 tb m0) g' st') st := by
   have he := he2 (k := k) (d := st.data) (c := c2) rfl (base17 hA) hA.p.2
   refine At2.walk hp hA (cuts := [15]) (jt := jumpTable code) wC2 ⟨trivial, trivial, trivial⟩
@@ -771,7 +772,7 @@ theorem cX_step {k Sh : Nat} (hp : Placed code k) (hhrk : HashmapRandomKeysSpec 
 theorem c3_step {k : Nat} (hp : Placed code k) (F : Pre rt S SM tb σ0 m0) (hS : 16 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 16 (KOut σ0 S tb m0) NoH c3 (P2 rt σ0 tb m0) g st) :
-    Eventually (step1 Host.exe) (Done rt S SM σ0 m0) st := by
+    Eventually (step1 Host.exe) (Done rt S SM tb σ0 m0) st := by
   have he := he2 (k := k) (d := st.data) (c := c3) rfl (base17 hA) hA.p.2
   refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wC3 ⟨trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
