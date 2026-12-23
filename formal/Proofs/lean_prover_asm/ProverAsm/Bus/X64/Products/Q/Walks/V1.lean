@@ -1175,4 +1175,34 @@ theorem okCV1_31_5_0 :
 
 end
 
+/-! ## RSP at the panics: the local area's base (`q_leafPanic`) -/
+
+public section
+
+theorem rspV1_2_S0 : wkV1_2.S0.reg .rsp = some (.ptr 8 0) := by decide +kernel
+theorem rspV1_4_S0 : wkV1_4.S0.reg .rsp = some (.ptr 8 0) := by decide +kernel
+theorem rspV1_4_S1 : wkV1_4.S1.reg .rsp = some (.ptr 8 0) := by decide +kernel
+theorem rspV1_14_S0 : wkV1_14.S0.reg .rsp = some (.ptr 8 0) := by decide +kernel
+theorem rspV1_14_S1 : wkV1_14.S1.reg .rsp = some (.ptr 8 0) := by decide +kernel
+theorem rspV1_15_S0 : wkV1_15.S0.reg .rsp = some (.ptr 8 0) := by decide +kernel
+theorem rspV1_15_S3 : wkV1_15.S3.reg .rsp = some (.ptr 8 0) := by decide +kernel
+theorem rspV1_20_S1 : wkV1_20.S1.reg .rsp = some (.ptr 8 0) := by decide +kernel
+theorem rspV1_20_S4 : wkV1_20.S4.reg .rsp = some (.ptr 8 0) := by decide +kernel
+theorem rspV1_21_S2 : wkV1_21.S2.reg .rsp = some (.ptr 8 0) := by decide +kernel
+theorem rspV1_21_S5 : wkV1_21.S5.reg .rsp = some (.ptr 8 0) := by decide +kernel
+theorem rspV1_22_S0 : wkV1_22.S0.reg .rsp = some (.ptr 8 0) := by decide +kernel
+theorem rspV1_22_S4 : wkV1_22.S4.reg .rsp = some (.ptr 8 0) := by decide +kernel
+theorem rspV1_23_S2 : wkV1_23.S2.reg .rsp = some (.ptr 8 0) := by decide +kernel
+theorem rspV1_23_S5 : wkV1_23.S5.reg .rsp = some (.ptr 8 0) := by decide +kernel
+theorem rspV1_24_S2 : wkV1_24.S2.reg .rsp = some (.ptr 8 0) := by decide +kernel
+theorem rspV1_24_S6 : wkV1_24.S6.reg .rsp = some (.ptr 8 0) := by decide +kernel
+theorem rspV1_25_S2 : wkV1_25.S2.reg .rsp = some (.ptr 8 0) := by decide +kernel
+theorem rspV1_26_S1 : wkV1_26.S1.reg .rsp = some (.ptr 8 0) := by decide +kernel
+theorem rspV1_26_S3 : wkV1_26.S3.reg .rsp = some (.ptr 8 0) := by decide +kernel
+theorem rspV1_27_S0 : wkV1_27.S0.reg .rsp = some (.ptr 8 0) := by decide +kernel
+theorem rspV1_31_S1 : wkV1_31.S1.reg .rsp = some (.ptr 8 0) := by decide +kernel
+theorem rspV1_31_S2 : wkV1_31.S2.reg .rsp = some (.ptr 8 0) := by decide +kernel
+
+end
+
 end ProverAsm.Bus.X64.Products.Q
