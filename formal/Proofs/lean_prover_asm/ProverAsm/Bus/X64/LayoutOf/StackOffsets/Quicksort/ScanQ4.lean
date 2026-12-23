@@ -262,7 +262,7 @@ theorem q4_step (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec (S - 12
         (Pq rt σ S m0 a0 (PA0 L ℓ m0 sizes xs A cur B e c sp pp (i + 4) t)) g st) ∨
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) b0
         (Pq rt σ S m0 b0 (PB0 L ℓ m0 sizes xs A cur B e c sp pp (i + 4) t)) g st) ∨
-      (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) pv
+      (t = pp ∧ ∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) pv
         (Pq rt σ S m0 pv (PPV L ℓ m0 sizes xs A cur B e c sp pp)) g st) ∨
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) cp1
         (Pq rt σ S m0 cp1 (PCP1 L ℓ m0 sizes xs A cur B e c sp pp)) g st) ∨ AtStop st) st := by
@@ -352,7 +352,7 @@ theorem q4_step (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec (S - 12
     rw [show i + 4 = pp by omega] at hcnt
     have hlr := List.length_eq_length_filter_add (l := cur.take pp) q
     rw [List.length_take, Nat.min_eq_left (by omega)] at hlr
-    refine .done _ (.inr (.inr (.inl ⟨_, to_pv hpre hS hA frameCut_q4 hm hpc okQ4Pv hk' ⟨hsc, ?_⟩⟩)))
+    refine .done _ (.inr (.inr (.inl ⟨rfl, _, to_pv hpre hS hA frameCut_q4 hm hpc okQ4Pv hk' ⟨hsc, ?_⟩⟩)))
     rw [gOf_sv (σ' := σQ4Pv) (j := 57) (s := add64 (add64 (.var 31) (mul8 (add64 (.var 32) (.un (.zext .W8) .W32 (.var 55)))))
       (.lit 18446744073709551608)) rfl, ev_add, ev_add, ev_mul8, hcnt, ofNat_mul8',
       show (Sym.var 31).eval E = g 31 from rfl, e31,

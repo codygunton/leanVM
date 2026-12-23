@@ -625,7 +625,7 @@ theorem lp_md (hS : 200 ≤ S) (hpre : QuicksortPre rt S σ L sizes xs e c sp m0
 /-- **The loop's head**: at the limit `0` to eager `drift::sort`'s call (`dc`); from `64` words
 `median3_rec` picks the pivot (`m3r`); below, the three candidates are indices of `sizes` (their
 bounds checks' panics refuted, `md`). -/
-theorem lp_step (hp : Placed code k) (hS : 200 ≤ S) (h3 : Median3Spec rt (S - 128))
+theorem lp_step (hp : Placed code k) (hS : 200 ≤ S) (h3 : 0 < L → Median3Spec rt (S - 128))
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {ℓ : Nat} {A cur B : List Nat}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) lp (Pq rt σ S m0 lp (PLP L ℓ m0 sizes xs A cur B e c)) g st) :
@@ -636,7 +636,7 @@ theorem lp_step (hp : Placed code k) (hS : 200 ≤ S) (h3 : Median3Spec rt (S - 
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) md (Pq rt σ S m0 md (PMD L ℓ m0 sizes xs A cur B e c sp)) g st) ∨
       AtStop st) st := by
   have hS128 : 128 ≤ S := by omega
-  obtain ⟨-, -, -, -, ⟨⟨hclo, ⟨e22, e23, hv, hperm, hks⟩, h33, e25, hℓ, -⟩, e45, -⟩⟩ := hA.p
+  obtain ⟨-, -, -, -, ⟨⟨hclo, ⟨e22, e23, hv, hperm, hks⟩, h33, e25, hℓ, hℓL, -⟩, e45, -⟩⟩ := hA.p
   obtain ⟨-, -, hn, -⟩ := pre_parts hpre
   have hlen : (A ++ cur ++ B).length = xs.length := hperm.length_eq
   simp only [List.length_append] at hlen
@@ -678,7 +678,7 @@ theorem lp_step (hp : Placed code k) (hS : 200 ≤ S) (h3 : Median3Spec rt (S - 
       rw [hc25] at this
       simp at this
       omega
-    exact Eventually.mono (lp_m3 hS h3 hpre hA hm hpc h64 hℓ0)
+    exact Eventually.mono (lp_m3 hS (h3 (by omega)) hpre hA hm hpc h64 hℓ0)
       fun st2 h => h.elim (fun h => .inr (.inl h)) fun h => .inr (.inr (.inr h))
   · -- `cur[0]`'s bounds check: refuted
     refine (panic_false hc.1 ?_).elim

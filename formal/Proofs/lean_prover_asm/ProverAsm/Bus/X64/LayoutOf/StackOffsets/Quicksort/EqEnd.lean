@@ -108,7 +108,7 @@ theorem f2_step (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec (S - 12
     Eventually (step1 Host.exe) (fun st =>
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) f0
         (Pq rt σ S m0 f0 (PB0W (qE sizes cur pp) L ℓ m0 sizes xs A cur B e c sp pp (i + 1) t)) g st) ∨
-      (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) ep
+      (t = pp ∧ ∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) ep
         (Pq rt σ S m0 ep (PEP L ℓ m0 sizes xs A cur B e c sp pp)) g st) ∨
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) cp2
         (Pq rt σ S m0 cp2 (PCP2 L ℓ m0 sizes xs A cur B e c sp pp)) g st) ∨ AtStop st) st := by
@@ -174,7 +174,7 @@ theorem f2_step (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec (S - 12
     rw [show i + 1 = pp by omega] at hsc
     obtain ⟨-, -, hcnt⟩ := f2_store hS hpre hA hm hwr.2.1 hwr.2.2.2.2.1
     rw [show i + 1 = pp by omega] at hcnt
-    refine .done _ (.inr (.inl ⟨_, to_ep hpre hS hA frameCut_f2 hm hpc okF2Ep hk' ⟨hsc, ?_⟩⟩))
+    refine .done _ (.inr (.inl ⟨rfl, _, to_ep hpre hS hA frameCut_f2 hm hpc okF2Ep hk' ⟨hsc, ?_⟩⟩))
     rw [gOf_sv (σ' := σF2Ep) (j := 57) (s := add64 (.var 3)
         (.bin .mul .W64 (add64 (.var 32) (.un (.zext .W8) .W32 (.var 55))) (.lit 8))) rfl,
       ev_add, ev_mulLit (a := add64 (.var 32) (.un (.zext .W8) .W32 (.var 55))) hcnt,

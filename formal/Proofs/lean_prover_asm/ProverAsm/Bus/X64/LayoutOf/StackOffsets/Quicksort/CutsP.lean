@@ -399,7 +399,7 @@ def x1 : Cut2 := cpCut 590 [(67, 8), (68, 8)]
 
 /-! ## The edges' ghosts -/
 
-def σC2Lp : List (Nat × Sym) := [(22, (.var 5)), (23, (.var 4)), (24, (.var 9)), (25, (.load 0 48 4)), (45, (.bin .add .W64 (.var 5) (.bin .shl .W64 (.bin .shr .W64 (.var 4) (.lit 3)) (.lit 5)))), (46, (.bin .add .W64 (.var 5) (.bin .mul .W64 (.bin .shr .W64 (.var 4) (.lit 3)) (.lit 56))))]
+def σC2Lp : List (Nat × Sym) := [(22, (.var 5)), (23, (.var 4)), (24, (.var 9)), (25, (.un (NativeRustcX64.UnOp.trunc) .W32 (.var 8))), (45, (.bin .add .W64 (.var 5) (.bin .shl .W64 (.bin .shr .W64 (.var 4) (.lit 3)) (.lit 5)))), (46, (.bin .add .W64 (.var 5) (.bin .mul .W64 (.bin .shr .W64 (.var 4) (.lit 3)) (.lit 56))))]
 
 def σLpM3 : List (Nat × Sym) := [(53, (.load 2 0 8))]
 
