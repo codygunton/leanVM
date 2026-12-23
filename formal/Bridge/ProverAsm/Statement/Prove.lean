@@ -4,9 +4,10 @@ public import Bridge.ProverAsm.Statement.Layout
 public import Bridge.ProverAsm.Statement.Runtime
 
 /-!
-# End statements of the pinned prover's entry points (draft)
+# What the pinned prover's entry points compute
 
-`ProveCorrect`: on an x86-64 host holding the pinned assembly (`formal/Bridge/rustc_prover`, tier
+The premises and outcomes of the end statements (`ProverAsm.Statement.X64.ProveCorrect` and
+`ExecuteCorrect`). `ProveCorrect`: on an x86-64 host holding the pinned assembly (`formal/Bridge/rustc_prover`, tier
 `x86v3clmul`), under the runtime's contracts, `uint32_t leanvm_prover_prove(input, output)` called
 on an input that spells a valid `x` (`InputAt`, `ValidInput`) returns a status (`ProveOutcome`):
 
@@ -37,9 +38,9 @@ decode, hints at pcs inside the program, one list a pc, of the shapes the compil
 streams of distinct names. An input spells it (`InputAt`) only if each of its fields fits its word.
 
 The runtime enters through its contracts (`RuntimeOk`: `ProverAsm.Runtime.Contracts` and
-`RtPre`). The placement of the pinned functions on the host (`placed`) and the stack the entries
-use (`stackSize`) are parameters of this draft, until the ingested code lands and a proof bounds
-the stack.
+`RtPre`). The end statements themselves are `Bridge.ProverAsm.StatementX64.Prove`'s, on a host that
+places the pinned functions (`ProverAsm.Statement.X64.AllPlaced`), apart from this module so that
+what imports the outcomes does not import the ingested code.
 -/
 
 namespace ProverAsm.Statement
@@ -220,36 +221,6 @@ def Returns [Host] (entry : Label) (stackSize unit : Nat) (own : BitVec 64 → P
             (initState.dmem.get? p).isNone)) ∨
       AtAllocFailure st)
     ⟨initState, Kraken.label! entry⟩
-
-/-! ## The end statements -/
-
-/-- **Functional correctness of `leanvm_prover_prove`**, on any host placing the pinned functions
-(`placed`) and under the runtime's contracts: called on an input that spells a valid `x` with a
-rate below `2^32`, it returns one of `ProveOutcome`'s statuses (never `BAD_INPUT` or
-`BAD_PROGRAM`), or it stops on an allocation failure. -/
-def ProveCorrect (placed : ∀ [Host], Prop) (stackSize : Nat) : Prop :=
-  ∀ [Host] (_hPlaced : placed) (x : Input) (_hValid : ValidInput x) (_hRate : x.rho < 2 ^ 32)
-    (R own : BitVec 64 → Prop) (buf : BitVec 64) (cap : Nat) (initState : MachineData)
-    (retAddr : Int64) (_hPre : EntryPre stackSize 1 x R own buf cap initState retAddr),
-    Returns proveLabel stackSize 1 own buf cap initState retAddr
-      (fun m ↦ ProveOutcome x (reg initState .rsi) buf cap m.dmem (status m))
-
-/-- **Functional correctness of `leanvm_prover_execute`**, on the same hosts and runtime: called
-on an input that spells a valid `x` and a buffer of fewer than `2^32` words, it returns one of
-`ExecuteOutcome`'s statuses (never `BAD_INPUT` or `BAD_PROGRAM`), or it stops on an allocation
-failure. -/
-def ExecuteCorrect (placed : ∀ [Host], Prop) (stackSize : Nat) : Prop :=
-  ∀ [Host] (_hPlaced : placed) (x : Input) (_hValid : ValidInput x)
-    (R own : BitVec 64 → Prop) (buf : BitVec 64) (cap : Nat) (_hCap : cap < 2 ^ 32)
-    (initState : MachineData) (retAddr : Int64)
-    (_hPre : EntryPre stackSize 8 x R own buf cap initState retAddr),
-    Returns executeLabel stackSize 8 own buf cap initState retAddr
-      (fun m ↦ ExecuteOutcome x (reg initState .rsi) buf cap m.dmem (status m))
-
-/-- **The end statements of the pinned prover.** -/
-structure Theorems (placed : ∀ [Host], Prop) (stackSize : Nat) : Prop where
-  proveCorrect : ProveCorrect placed stackSize
-  executeCorrect : ExecuteCorrect placed stackSize
 
 end
 

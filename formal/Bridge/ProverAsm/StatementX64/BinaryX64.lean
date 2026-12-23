@@ -1,0 +1,52 @@
+module
+
+public import Bridge.ProverAsm.StatementX64.Prove
+public import Bridge.ProverAsm.StatementX64.Rodata
+public import Bridge.Elf.X64.BinaryBridge
+
+/-!
+# Linked-ELF statement for the x86-64 prover pin
+
+`proverX64ElfSpec`: the pinned prover's ingested functions (`proverFunctions`), the read-only tables
+the contracts state (`proverRodata`), no GOT slot checked against a symbol (the runtime's slots are
+`RuntimeOk`'s hypotheses), the labels the ingested code names outside them unresolved
+(`proverExtern`). `LinkedElfTheorems`: for every raw ELF64 file that `verifyX64Elf` accepts against
+it, the `Host` that `mkX64Host` builds puts each table's label at its address in the layout, and the
+end statements hold there with their placement hypothesis discharged.
+-/
+
+@[expose] public section
+
+namespace ProverAsm.Statement.X64
+
+open NativeRustc NativeRustcX64 NativeRustcX64.BinaryBridge ProverAsm.Statement
+
+/-- Binary ELF64 specification of the x86-64 prover pin. -/
+def proverX64ElfSpec : X64ElfSpec where
+  codeFns := proverFunctions
+  rodataSecs := proverRodata
+  gotSyms := []
+  hiddenSyms := []
+  allowExt := fun l ↦ proverExtern.contains l
+
+/-- **The end statements on a linked ELF.** For any ELF64 byte array `elfBytes` and layout `lay` that
+`verifyX64Elf` accepts against `proverX64ElfSpec`, the `Host` that `mkX64Host` builds from the
+ingested functions and `lay` puts each table of `proverRodata` at its address in `lay`, and
+`leanvm_prover_prove` and `leanvm_prover_execute` meet `ProveCorrect`'s and `ExecuteCorrect`'s
+conclusions there.
+
+Its proof uses only the structural part of acceptance (`verifyX64Elf_layout`), as
+`VmAsm.Statement.BinaryX64.LinkedElfVerifyConfined`'s does: that the bytes of `elfBytes` decode to
+these programs at these addresses, and the `.rodata` checks, are executable checks of
+`verifyX64ElfBytes` (`check-linked-elf-prover-x64`) that no theorem uses. -/
+def LinkedElfTheorems (stackSize : Nat) : Prop :=
+  ∀ (elfBytes : ByteArray) (lay : X64ElfLayout)
+    (hok : verifyX64Elf proverX64ElfSpec elfBytes lay = .ok ()),
+    letI : Host := mkX64Host proverX64ElfSpec lay (verifyX64Elf_structuralOk hok)
+    (∀ j (hj : j < proverRodata.length),
+      Kraken.label! proverRodata[j].1 = Int64.ofNat (lay.rodataAddrs.getD j 0)) ∧
+    ProveCorrectOn stackSize ∧ ExecuteCorrectOn stackSize
+
+end ProverAsm.Statement.X64
+
+end

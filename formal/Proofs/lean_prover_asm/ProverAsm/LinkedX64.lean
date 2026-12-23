@@ -1,0 +1,36 @@
+module
+
+public import Bridge.ProverAsm.StatementX64.BinaryX64
+
+/-!
+# The linked-ELF statement from the end statements
+
+`allPlaced_of_verify`: a layout that `verifyX64Elf` accepts against `proverX64ElfSpec` gives a host
+that places every ingested function (`AllPlaced`), from `verifyX64Elf_layout`. `linked_of`: the
+end statements give `LinkedElfTheorems`.
+-/
+
+namespace ProverAsm.Statement.X64
+
+open NativeRustcX64 NativeRustcX64.BinaryBridge
+
+public section
+
+/-- **An accepted layout places every ingested function.** -/
+theorem allPlaced_of_verify {elfBytes : ByteArray} {lay : X64ElfLayout}
+    (hok : verifyX64Elf proverX64ElfSpec elfBytes lay = .ok ()) :
+    @AllPlaced (mkX64Host proverX64ElfSpec lay (verifyX64Elf_structuralOk hok)) := by
+  intro f hf
+  obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hf
+  exact (verifyX64Elf_layout _ elfBytes lay hok).1 i hi
+
+/-- **The linked-ELF statement from the end statements.** -/
+theorem linked_of {stackSize : Nat} (hth : Theorems stackSize) : LinkedElfTheorems stackSize := by
+  intro elfBytes lay hok
+  letI : Host := mkX64Host proverX64ElfSpec lay (verifyX64Elf_structuralOk hok)
+  have hP : AllPlaced := allPlaced_of_verify hok
+  exact ⟨(verifyX64Elf_layout _ elfBytes lay hok).2.1, hth.proveCorrect hP, hth.executeCorrect hP⟩
+
+end
+
+end ProverAsm.Statement.X64
