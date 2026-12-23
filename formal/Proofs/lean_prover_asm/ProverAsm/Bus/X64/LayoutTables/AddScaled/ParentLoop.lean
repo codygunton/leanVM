@@ -108,10 +108,11 @@ def PUq (j : Nat) (g' : Nat → BitVec 64) (d : MachineData) : Prop :=
     (fun P => ∃ h : (g' 113).toNat + j < P.edges.length, g' 126 = (P.edges[(g' 113).toNat + j]).addr) g' d ∧ QuadG g'
 
 /-- The remainder's counters: the step (121) below the steps (122), `(L + 1 - i) % 4`; the edges from the new
-one (120), the edge (119). -/
+one (120); the end (125), `L + 2`. -/
 def RemG (g' : Nat → BitVec 64) : Prop :=
   (g' 113).toNat = (g' 110).toNat + 1 ∧ g' 120 = off (g' 100) (552 + 8 * (g' 110).toNat) ∧
-    (g' 121).toNat < (g' 122).toNat ∧ (g' 122).toNat = ((g' 111).toNat + 1 - (g' 110).toNat) % 4
+    (g' 121).toNat < (g' 122).toNat ∧ (g' 122).toNat = ((g' 111).toNat + 1 - (g' 110).toNat) % 4 ∧
+    g' 125 = BitVec.ofNat 64 ((g' 111).toNat + 2)
 
 /-- `uh0`: the remainder's child `113 + 121`, its edge (119). -/
 def PUh0 (g' : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -220,10 +221,10 @@ abbrev σUq0 : List (Nat × Sym) :=
 /-- The remainder's edges from the new one. -/
 abbrev s120 : Sym := .bin .add .W64 (.var 100) (.bin .add .W64 (.bin .mul .W64 (.var 110) (.lit 8)) (.lit 552))
 
-/-- The ghosts `uf5 → uh0` sets: the edges from the new one (120), the step (121), the steps (122), the edge
-(119). -/
+/-- The ghosts `uf5 → uh0` sets: the edges from the new one (120), the step (121), the end (125), the steps
+(122), the edge (119). -/
 abbrev σUh0 : List (Nat × Sym) :=
-  [(120, s120), (121, .lit 0),
+  [(120, s120), (121, .lit 0), (125, .bin .add .W64 (.var 111) (.lit 2)),
     (122, .bin .and .W32 (.bin .add .W32 (.bin .sub .W32 (.un .trunc .W32 (.var 111)) (.var 110)) (.lit 1)) (.lit 3)),
     (119, .bin .add .W64 s120 (.bin .mul .W64 (.lit 0) (.lit 8)))]
 
@@ -455,7 +456,7 @@ theorem uf5_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
     rw [e111, e110, c2] at h2
     simp at h2
     set g'' := gOf σUh0 env with hg''
-    have hg : ∀ j, j ∉ [119, 120, 121, 122] → g'' j = g' j := fun j hj => by
+    have hg : ∀ j, j ∉ [119, 120, 121, 122, 125] → g'' j = g' j := fun j hj => by
       rw [hg'', gOf, sv_of_not_mem _ (by simp at hj ⊢; omega)]; rfl
     have h120 : g'' 120 = off p.addr (552 + 8 * i) := by
       show BinOp.apply .add .W64 (g' 100) (BinOp.apply .add .W64 (BinOp.apply .mul .W64 (g' 110) (BitVec.ofNat 64 8))
@@ -483,7 +484,9 @@ theorem uf5_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
         ⟨by rw [← hg'', h113, hg 110 (by decide), g110],
           by rw [← hg'', h120, hg 100 (by decide), g100, hg 110 (by decide), g110],
           by rw [← hg'', show (g'' 121).toNat = 0 from rfl, h122]; omega,
-          by rw [← hg'', h122, hg 111 (by decide), g111, hg 110 (by decide), g110]⟩, h119⟩⟩)
+          by rw [← hg'', h122, hg 111 (by decide), g111, hg 110 (by decide), g110],
+          by rw [← hg'', hg 111 (by decide), g111]; show BinOp.apply .add .W64 (g' 111) (BitVec.ofNat 64 2) = _
+             rw [e111, add_eq, ← BitVec.ofNat_add]⟩, h119⟩⟩)
     · refine fresh2_kept (fresh_worldM_rw hpre hS hk0 hWM (B := uh0) (by decide +kernel) h17'
         ((hg 5 (by decide)).trans h5)
         ⟨(hg 18 (by decide)).trans h18, (hg 19 (by decide)).trans h19,

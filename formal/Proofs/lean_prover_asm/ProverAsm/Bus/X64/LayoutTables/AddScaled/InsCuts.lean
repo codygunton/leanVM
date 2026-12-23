@@ -212,9 +212,10 @@ def uf5 : Cut2 :=
     [(at8 (.var 100) (.var 110), 6, -552), (.var 100, 7, -538)]
 
 /-- The remainder's registers: RSI the edges from the new one (120), RDX the step (121), RCX the
-steps (122). -/
+steps (122), RAX the end (125). -/
 def remR : List (Reg64 × Sym) :=
-  [(.rsi, .var 120), (.rdx, .var 121), (.rcx, .var 122), (.r9, .var 110), (.r10, .var 111)] ++ relR
+  [(.rsi, .var 120), (.rdx, .var 121), (.rcx, .var 122), (.rax, .var 125), (.r9, .var 110), (.r10, .var 111)] ++
+    relR
 
 /-- The remainder's loop head: the edge (region 6, 119). -/
 def uh0 : Cut2 := mkA 906 [memRo 119 8] remR upW 0 [(at8 (.var 120) (.var 121), 6, 0)]
