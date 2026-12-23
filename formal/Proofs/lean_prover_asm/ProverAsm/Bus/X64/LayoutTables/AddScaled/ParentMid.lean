@@ -274,10 +274,7 @@ theorem us5_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
   · rcases hq with h | h | h
     · exact h
     · exact .inl h
-    · exact .inr (.inr (.inl ⟨_, own_blk _, by
-        show InRange a (Node.size (es.set i l)) q
-        rw [hsz12]
-        exact Clone.inRange_sub (o := 538) (n := 640) h (by omega) (by decide)⟩))
+    · exact .inr (.inr (.inl (.inl (Clone.inRange_sub (o := 538) (n := 640) h (by omega) (by decide)))))
   · rw [hg 103 (by decide)]; exact hL
   · intro j hj hj'
     rw [hg 103 (by decide)]

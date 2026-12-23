@@ -33,21 +33,40 @@ set_option Elab.async false
 the ghosts and the memory. -/
 abbrev SpC := Node → Nat → Path → Node → KV → Node → (Nat → BitVec 64) → DataMem → Prop
 
+/-- A byte of an internal node's own 640 bytes or of its children's blocks: not of its keys' buffers. -/
+def OwnKids (n : Node) (q : BitVec 64) : Prop :=
+  InRange n.addr 640 q ∨ InRegions (n.edges.map Node.blocks).flatten q
+
+/-- A byte of a child's blocks, of the children's. -/
+theorem kids_of {es : List Node} {j : Nat} (hj : j < es.length) {q : BitVec 64} (h : InRegions es[j].blocks q) :
+    InRegions (es.map Node.blocks).flatten q := by
+  obtain ⟨x, hx, hr⟩ := h
+  exact ⟨x, List.mem_flatten.mpr ⟨_, List.mem_map_of_mem (List.getElem_mem hj), hx⟩, hr⟩
+
+/-- **`OwnKids`, of the node's blocks**, for an internal node. -/
+theorem ownKids_in {n : Node} (hsz : Node.size n.edges = 640) {q : BitVec 64} (h : OwnKids n q) :
+    InRegions n.blocks q := by
+  obtain ⟨a, ks, es⟩ := n
+  rcases h with h | ⟨x, hx, hr⟩
+  · replace hsz : Node.size es = 640 := hsz
+    exact ⟨_, by rw [Clone.blocks_mk]; exact List.mem_cons_self, by dsimp only; rw [hsz]; exact h⟩
+  · exact ⟨x, by rw [Clone.blocks_mk]; exact List.mem_cons_of_mem _ (List.mem_append_right _ hx), hr⟩
+
 section
 variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (f g : FormRs)
   (tf tg : Option Node)
 
 /-- **The full parent splitting**: the climb at `d1` below the full parent `p` (100), its right half's block
 (130) handed out, the child's index `i` with the split's ghosts (`SplitI`); since `d1` memory changed only on the
-stack, in the new node's 640 bytes, in the blocks of `p` with `l` at `i` and (`half`) of `r`; the stage's facts
-`C` now. -/
+stack, in the new node's 640 bytes, in the own bytes and children of `p` with `l` at `i` (not its keys' buffers) and
+(`half`) in `r`'s blocks; the stage's facts `C` now. -/
 def PSp (half : Bool) (C : SpC) (g' : Nat → BitVec 64) (d : MachineData) : Prop :=
   g' 130 ≠ 0 ∧ ∃ p i cx l kup r d1,
     Up rt S σ0 m0 f g tf tg (g' 103).toNat ((p, i) :: cx) l kup r [(g' 130, 640)] g' d1 ∧ g' 100 = p.addr ∧
     g' 101 = l.addr ∧ g' 102 = r.addr ∧ UpKey kup g' ∧ p.keys.length = 11 ∧ (g' 111).toNat = 11 ∧ SplitI i g' ∧
     Kept d1.dmem d.dmem ∧ d.df = false ∧
     SameOutside d1.dmem d.dmem (fun q => scratchRet m0 S q ∨ InRange (g' 130) 640 q ∨
-      InRegions (p.setEdge i l).blocks q ∨ (half = true ∧ InRegions r.blocks q)) ∧
+      OwnKids (p.setEdge i l) q ∨ (half = true ∧ InRegions r.blocks q)) ∧
     C p i cx l kup r g' d.dmem
 
 end
@@ -97,7 +116,7 @@ theorem psp_of (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {hal
       (g' 111).toNat = 11 ∧ SplitI i g')
     (hk : Kept d1.dmem d.dmem) (hdf : d.df = false)
     (hs : SameOutside d1.dmem d.dmem (fun q => scratchRet m0 S q ∨ InRange (g' 130) 640 q ∨
-      InRegions (p.setEdge i l).blocks q ∨ (half = true ∧ InRegions r.blocks q)))
+      OwnKids (p.setEdge i l) q ∨ (half = true ∧ InRegions r.blocks q)))
     (hC : C p i cx l kup r g'' d.dmem) : PSp rt S σ0 m0 f g tf tg half C g'' d := by
   obtain ⟨h100, h101, h102, hK, hlen, h111, hmid, hside, hidx⟩ := hP
   have hgg : ∀ j, (100 ≤ j ∧ j ≤ 111) ∨ j = 130 ∨ j = 132 ∨ j = 133 → g'' j = g' j := fun j h => hg j (.inr h)

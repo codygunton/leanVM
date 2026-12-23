@@ -134,7 +134,7 @@ theorem psp_world (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {
     (hU : Up rt S σ0 m0 f g tf tg hl ((p, i) :: cx) l kup r [(b, 640)] g' d1) (hk : Kept d1.dmem d.dmem)
     (hdf : d.df = false) {half : Bool}
     (hs : SameOutside d1.dmem d.dmem (fun q => scratchRet m0 S q ∨ InRange b 640 q ∨
-      InRegions (p.setEdge i l).blocks q ∨ (half = true ∧ InRegions r.blocks q))) :
+      OwnKids (p.setEdge i l) q ∨ (half = true ∧ InRegions r.blocks q))) :
     ∃ σ bl, WorldM rt σ0 m0 tf σ bl d ∧ Kept m0.dmem d.dmem ∧ (p.addr, 640) ∈ bl ∧ (b, 640) ∈ bl ∧
       Apart p.addr 640 b 640 ∧ NoWrap p.addr 640 ∧ NoWrap b 640 ∧ (∀ x ∈ (insP p i l kup r).blocks, x ∈ bl) ∧
       Clone.BlocksOk ((insP p i l kup r).blocks ++ [(b, 640)]) := by
@@ -142,9 +142,17 @@ theorem psp_world (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {
   obtain ⟨_, _, -, -, hbo, -, -⟩ := up_insP_ws hpre hU
   obtain ⟨hie, hel, -⟩ := up_head hU
   have hP := insP_parts hel hie l kup r
-  have hin : ∀ q, InRegions (p.setEdge i l).blocks q ∨ InRegions r.blocks q → InRegions bl q := by
-    rintro q (⟨x, hx, hr⟩ | ⟨x, hx, hr⟩)
-    · exact ⟨x, hbl x (hP.mem_iff.mpr (List.mem_append_left _ hx)), hr⟩
+  have hsz : Node.size (p.setEdge i l).edges = 640 := by
+    obtain ⟨a, ks, es⟩ := p
+    exact size_ne fun h0 => by
+      have : i < es.length := hie
+      have := congrArg List.length h0
+      simp only [Node.setEdge, Node.edges, List.length_set, List.length_nil] at this
+      omega
+  have hin : ∀ q, OwnKids (p.setEdge i l) q ∨ InRegions r.blocks q → InRegions bl q := by
+    rintro q (h | ⟨x, hx, hr⟩)
+    · obtain ⟨x, hx, hr⟩ := ownKids_in hsz h
+      exact ⟨x, hbl x (hP.mem_iff.mpr (List.mem_append_left _ hx)), hr⟩
     · exact ⟨x, hbl x (hP.mem_iff.mpr (List.mem_append_right _ (List.mem_append_right _ hx))), hr⟩
   refine ⟨σ, bl, worldM_frame hpre hS hk0 hWM hk hdf hs fun q hq => ?_, hk0.trans hk, hpb, hbb, hap, hnwp, hnwb, hbl,
     hbo⟩

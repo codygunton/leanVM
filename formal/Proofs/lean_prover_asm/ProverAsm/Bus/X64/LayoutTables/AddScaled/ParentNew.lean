@@ -220,7 +220,7 @@ theorem new_relink (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
   · exact h
   · rcases hR q h with h' | h'
     · exact .inl h'
-    · exact .inr (.inr (.inl (Clone.inRegions_child hk' (hinW q h'))))
+    · exact .inr (.inr (.inl (.inr (kids_of hk' (hinW q h')))))
 
 end
 
