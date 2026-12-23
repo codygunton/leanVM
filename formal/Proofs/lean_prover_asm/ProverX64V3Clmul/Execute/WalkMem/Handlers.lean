@@ -27,11 +27,10 @@ import ProverAsm.Heavy
 - `OpenHandlers`: what is not proved yet. The handlers with no proof, each typed by its
   `HintOk`/`OpOk` instance: the hints `FrameAddress` to `WitnessHeap` (tags `0`–`7`),
   `DigitDecomposeExp` (`11`), `Inverse` (`14`), `Print` (`15`), and the op
-  `KECCAK` (`5`). The open pieces of the proved handlers: `XOR`'s and `MUL`'s (`QuotOk`)
-  and `JUMP`'s (`TakenOk`).
+  `KECCAK` (`5`). The open piece of a proved handler: `XOR`'s and `MUL`'s `QuotOk`.
 - `handlersOk`: every handler's obligation. The proved ones: `Log2Ceil` (`8`), `BitDecompose` (`9`),
   `BitDecomposeExp` (`10`), `WindowsExp` (`12`), `FieldLimbs` (`13`); `XOR` and `MUL` (`0`, `1`,
-  `opOk_xorMul_of_pieces`, with `qPutOk`), `SET` (`2`), `DEREF` (`3`), `JUMP` (`4`, `opOk_jump`).
+  `opOk_xorMul_of_pieces`, with `qPutOk`), `SET` (`2`), `DEREF` (`3`), `JUMP` (`4`, `opOk_jump`, with `takenOk`).
 - `walk_mem_spec'`: `walk::<Mem>` meets its contract from the callees' list and what is open.
 -/
 
@@ -98,7 +97,7 @@ theorem memHeapBase : MemHeapBaseSpec rt S := by
 end WalkMemCallees
 
 /-- **What is not proved yet**: the handlers with no proof, each its `HintOk`/`OpOk` instance
-(`hintTag`, `opTag`), and the open pieces of `XOR`'s and `MUL`'s handler and of `JUMP`'s. -/
+(`hintTag`, `opTag`), and the open piece of `XOR`'s and `MUL`'s handler. -/
 structure OpenHandlers (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop where
   frameAddress : HintOk K rt S 0
   allocFrames : HintOk K rt S 1
@@ -113,7 +112,6 @@ structure OpenHandlers (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop where
   print : HintOk K rt S 15
   keccak : OpOk K rt S 5
   quot : E3.Xor.QuotOk K rt S
-  taken : E3.Jump.TakenOk K rt S
 
 /-- **Every handler's obligation**, from the callees' contracts and what is not proved yet. -/
 theorem handlersOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (C : WalkMemCallees rt S)
@@ -138,7 +136,7 @@ theorem handlersOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (C : WalkMemCallees
   have hDeref : OpOk K rt S 3 := E4.Deref.opOk3 C.execErrorNew C.memGrow C.readsGrowOne
     C.memLogMiss C.memLink C.memSpread C.memConflict C.memExtend C.memNote C.malloc
     C.drowVecGrowOne
-  have hJump : OpOk K rt S 4 := E3.Jump.opOk_jump U.taken C.memGrow C.readsGrowOne
+  have hJump : OpOk K rt S 4 := E3.Jump.opOk_jump C.memLogMiss C.memGrow C.readsGrowOne
     C.execErrorNew babyBlocksPos C.malloc C.drowVecGrowOne
   rintro (⟨t, ht⟩ | ⟨t, ht⟩)
   · show HintOk K rt S t
