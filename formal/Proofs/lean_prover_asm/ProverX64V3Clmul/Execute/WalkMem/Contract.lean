@@ -45,7 +45,7 @@ namespace ProverX64V3Clmul.Execute.WalkMem
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open LeanVM LeanVM.Parameters LeanVM.Semantics
-open ProverAsm.Model.Execute (Mem Run Plan Stop ExecError walk walkEmits)
+open ProverAsm.Model.Execute (Mem Run Plan Stop ExecError walk walkEmits PlanWF)
 open ProverAsm.Model.Hints (GPow)
 open ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.SegRun (MemAt RunAt runBytes walkResBytes ErrAt cellBytes pageCells
@@ -311,12 +311,6 @@ nothing past `used` (`Mem.Clean`: every cell at or past `used` unwritten, so its
 `KECCAK`'s row reads it). An op handler proves `CountsIn`; `Clean` follows from the model's op
 (`runOp_clean`). -/
 def CountsOk (x : Mem GPow) (r : Run) : Prop := CountsIn x r ∧ x.Clean
-
-/-- **The plan's hints are ones the code computes as the model does** (`hintWF`: the shifts in
-range), none a print hint (`Plan.NoPrint`: `Compiled.Good.planNew_noPrint`, from the statement's
-input, whose hints have no print). -/
-def PlanWF (plan : Plan) : Prop :=
-  (∀ pc l, plan.lists pc = some l → ∀ x ∈ l.hints, hintWF x.1) ∧ plan.NoPrint
 
 /-- An op against the program's instruction: the same kind (which picks the step's table and its
 row's shape, `tableOf`, `countsOf`, `rowFields`). -/
