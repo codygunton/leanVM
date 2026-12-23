@@ -36,10 +36,21 @@ def callD4 (A : Cut2) (l : Label) (r : Nat) (S : SState) : Bool :=
     S.reg .rdi == some (.lit 202) && S.reg .rdx == some (.lit 129) && callGen [] [] A cWF4 S
   else false
 
+/-- **An edge of the small fill**, from D4's start or one of its cuts: its ghosts as `gx4` lists, and from D4's start
+(whose walks may write the `Pool`) writes only to the frame and `IN_TASK`. -/
+def smallOk (cutOf : Nat → Option Cut2) (A : Cut2) (lf : Leaf) : Bool :=
+  match lf.stop with
+  | .at j => match cutOf j with
+    | some B => !((A.i == 2158 || smallCuts.contains A.i) && smallCuts.contains j) ||
+        ((gx4 A B).all (fun q => q.2.contains (sv (σE A B lf.S) q.1)) &&
+          (A.i != 2158 || writesWithin lf.S lim4))
+    | none => true
+  | _ => true
+
 /-- **A leaf of a walk of D4 from `A`**, its edge's aliases holding (`alEdge`), a stop only at a panic
 (`stopPanic`). -/
 def leafD4Ok (A : Cut2) (lf : Leaf) : Bool :=
-  leafGen cutD4 callD4 [] A lf && alEdge cutD4 A lf && stopPanic (panicsD4 A) lf
+  leafGen cutD4 callD4 [] A lf && alEdge cutD4 A lf && stopPanic (panicsD4 A) lf && smallOk cutD4 A lf
 
 sym_walk_shared wkD4 := run code jt cutsD4 c5.i c5.S
 sym_walk_shared wkPD4 := run code jt cutsD4 cP4.i cP4.S
