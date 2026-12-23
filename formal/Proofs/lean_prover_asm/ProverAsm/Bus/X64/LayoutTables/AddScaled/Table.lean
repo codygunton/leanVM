@@ -5,7 +5,7 @@ public import ProverAsm.Bus.X64.LayoutTables.AddScaled.Keys
 public import ProverAsm.Bus.X64.LayoutTables.AddScaled.LeafHalf
 public import ProverAsm.Bus.X64.LayoutTables.AddScaled.ParentKey
 public import ProverAsm.Bus.X64.LayoutTables.AddScaled.ParentLoop
-public import ProverAsm.Bus.X64.LayoutTables.AddScaled.ParentEdges
+public import ProverAsm.Bus.X64.LayoutTables.AddScaled.ParentNewLoop
 
 /-!
 # `Form::add_scaled`'s cuts as a table
@@ -36,7 +36,7 @@ def posL : List Pos :=
   [.kv, .kc1, .kc2, .kc3, .k0, .er, .er2, .sn] ++ (List.range 13).map .sk ++ (List.range 12).map .sw ++
   [.sd, .fd, .ff, .vac, .lf1, .lf2, .lw] ++ (List.range 9).map .ls ++ [.u] ++ (List.range 6).map .uf ++
   [.uh0, .uh1, .uq0] ++ (List.range 3).map .uq ++ [.uq4] ++ (List.range 8).map (fun j => .us (j + 1)) ++
-  (List.range 5).map .rp ++ [.v, .v2]
+  [.un0] ++ (List.range 3).map .un ++ [.un4, .un5, .un6] ++ (List.range 5).map .rp ++ [.v, .v2]
 
 /-- A cut by its place. -/
 def nodeP : Pos → Cut2
@@ -97,6 +97,11 @@ def factP : Pos → (Nat → BitVec 64) → MachineData → Prop
       PSp rt S σ0 m0 f g tf tg false (CCopy false), PSp rt S σ0 m0 f g tf tg false (CCopy true),
       PSp rt S σ0 m0 f g tf tg false CMid, PSp rt S σ0 m0 f g tf tg false CMid,
       PSp rt S σ0 m0 f g tf tg false (CNew 0 fun _ _ _ _ => True)].getD (j - 1) (fun _ _ => False)
+  | .un0 => PSp rt S σ0 m0 f g tf tg false (CNew 0 (EQ 0 false))
+  | .un j => PSp rt S σ0 m0 f g tf tg false (CNew j (EQ j true))
+  | .un4 => PSp rt S σ0 m0 f g tf tg false (CNew 3 (EQ 3 true))
+  | .un5 => fun g' d => ∃ J, PSp rt S σ0 m0 f g tf tg false (CNew J (ER J false)) g' d
+  | .un6 => fun g' d => ∃ J, PSp rt S σ0 m0 f g tf tg false (CNew J (ER J true)) g' d
   | .rp j => [PR rt S σ0 m0 f g tf tg, PRt rt S σ0 m0 f g tf tg [], PRp2 rt S σ0 m0 f g tf tg,
       PRn rt S σ0 m0 f g tf tg, PRp4 rt S σ0 m0 f g tf tg].getD j (fun _ _ => False)
   | .v => PV rt σ0 m0 f g tf tg | .v2 => PV2 rt σ0 m0 f g tf tg
@@ -126,6 +131,12 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
   {m0 : MachineData}
 
+/-- A cut with facts that imply others'. -/
+theorem at_facts {c : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop} {g' : Nat → BitVec 64}
+    {st : MachineState} (h : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) c P g' st)
+    (hp : P' g' st.data) : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) c P' g' st :=
+  { h with p := hp }
+
 /-- **From cut `j`**, the run ends or reaches a cut of smaller measure. -/
 def Next (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (f g : FormRs) (tf tg : Option Node)
     (m0 : MachineData) (j : Nat) (g' : Nat → BitVec 64) (st : MachineState) : Prop :=
@@ -137,14 +148,14 @@ def Next (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (f g : FormRs) (tf t
 place of cut `j`. -/
 theorem to_next {j : Nat} {p q : Pos} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g' g'' : Nat → BitVec 64} {st st' : MachineState} (hμ : μ q g'' < μ p g') (hj : pos j = p)
-    (hq : q ∈ posL) (hc : nodeP q = c) (hf : factP rt S σ0 m0 f g tf tg q = P)
+    (hq : q ∈ posL) (hc : nodeP q = c) (hf : ∀ g₁ d, P g₁ d → factP rt S σ0 m0 f g tf tg q g₁ d)
     (h : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) c P g'' st') :
     Done rt S σ0 f g tf m0 st' ∨ ∃ j' g2,
       At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (node j') (fact rt S σ0 m0 f g tf tg j') g2 st' ∧
         μT j' g2 st'.data < μT j g' st.data := by
   refine .inr ⟨posL.idxOf q, g'', ?_, ?_⟩
-  · rw [node, fact, ite_eq_left (List.idxOf_lt_length_of_mem hq), pos_idxOf hq, hc, hf]
-    exact h
+  · rw [node, fact, ite_eq_left (List.idxOf_lt_length_of_mem hq), pos_idxOf hq, hc]
+    exact at_facts h (hf _ _ h.p)
   · rw [μT, μT, pos_idxOf hq, hj]
     exact hμ
 

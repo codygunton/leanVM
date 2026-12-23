@@ -28,6 +28,7 @@ public import ProverAsm.Bus.X64.LayoutTables.AddScaled.ParentMid
 public import ProverAsm.Bus.X64.LayoutTables.AddScaled.ParentQuad
 public import ProverAsm.Bus.X64.LayoutTables.AddScaled.ParentRem
 public import ProverAsm.Bus.X64.LayoutTables.AddScaled.ParentSplit
+public import ProverAsm.Bus.X64.LayoutTables.AddScaled.ParentNewQuad
 public import ProverAsm.Bus.X64.LayoutTables.AddScaled.Root
 public import ProverAsm.Bus.X64.LayoutTables.AddScaled.RootSplit
 public import ProverAsm.Bus.X64.LayoutTables.AddScaled.RootWrite
@@ -60,23 +61,24 @@ macro_rules
   | `(tactic| next_cut) => `(tactic| first
     | exact fun h => Or.inl h
     | exact fun h => Or.inl (Or.inr h)
-    | exact fun h => to_next h.2 rfl (by decide +kernel) rfl rfl h.1
+    | exact fun h => to_next h.2 rfl (by decide +kernel) rfl
+        (fun _ _ hp => by first | exact hp | exact ⟨_, hp⟩) h.1
     | (refine or_imp_of ?_ ?_ <;> next_cut)
     | (refine exists_imp_of fun _ => ?_; next_cut))
 
 @[expose] public section
 
 /-- The table's length. -/
-theorem posL_length : posL.length = 100 := rfl
+theorem posL_length : posL.length = 107 := rfl
 
 section
 variable [Host]
 
 /-- **The step from the cut at `q`**, for every precondition. -/
 def CutStep (k : Nat) (rt : Runtime) (Sr : Nat) (q : Pos) : Prop :=
-  ∀ S σ0 f g tf tg m0, AddScaledPre rt S σ0 f g tf tg m0 → addScaledStack Sr ≤ S → ∀ g' st,
-    At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (node (posL.idxOf q))
-      (fact rt S σ0 m0 f g tf tg (posL.idxOf q)) g' st → Next k rt S σ0 f g tf tg m0 (posL.idxOf q) g' st
+  ∀ S σ0 f g tf tg m0, AddScaledPre rt S σ0 f g tf tg m0 → addScaledStack Sr ≤ S → ∀ j, pos j = q → ∀ g' st,
+    At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (node j) (fact rt S σ0 m0 f g tf tg j) g' st →
+      Next k rt S σ0 f g tf tg m0 j g' st
 
 variable {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
   {m0 : MachineData}
@@ -84,8 +86,8 @@ variable {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {f g : FormRs} {t
 /-- **Each cut of the table** reaches the end or a cut of smaller measure. -/
 theorem cut_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec Sr) (hmm : MemmoveSpec Sr)
     (hfree : FreeSpec rt Sr) (hmul : EMulSpec Sr)
-    (h_us_8 : CutStep k rt Sr (.us 8)) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : addScaledStack Sr ≤ S) (j : Nat) (g' : Nat → BitVec 64)
-    (st : MachineState)
+    (h_un6 : CutStep k rt Sr .un6) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : addScaledStack Sr ≤ S)
+    (j : Nat) (g' : Nat → BitVec 64) (st : MachineState)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (node j) (fact rt S σ0 m0 f g tf tg j) g' st) :
     Next k rt S σ0 f g tf tg m0 j g' st := by
   have hS3 : 368 ≤ S := by unfold addScaledStack at hS; omega
@@ -183,20 +185,29 @@ theorem cut_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySp
   | 89, hA => exact (us5_step hp hpre hS3 hA).mono fun _ => by next_cut
   | 90, hA => exact (us6_step hp hA).mono fun _ => by next_cut
   | 91, hA => exact (us7_step hp hcpy hS hpre hA).mono fun _ => by next_cut
-  | 92, hA => exact h_us_8 S σ0 f g tf tg m0 hpre hS g' st hA
-  | 93, hA => exact (rp0_step hp hpre hS3 hA).mono fun _ => by next_cut
-  | 94, hA => exact (rp1_step hp hmal hS hpre hA).mono fun _ => by next_cut
-  | 95, hA => exact (rp2_step hp hpre hS3 hA).mono fun _ => by next_cut
-  | 96, hA => exact (rp3_step hp hpre hS3 hA).mono fun _ => by next_cut
-  | 97, hA => exact (rp4_step hp hpre hS3 hA).mono fun _ => by next_cut
-  | 98, hA => exact (v_step hp hmul hS hpre hA).mono fun _ => by next_cut
-  | 99, hA => exact (v2_step hp hpre hS hA).mono fun _ => by next_cut
-  | j + 100, hA => exact absurd hA.p (fact_past rt S σ0 m0 f g tf tg (by rw [posL_length]; omega) g' st.data)
+  | 92, hA => exact (us8_step hp hpre hS3 hA).mono fun _ => by next_cut
+  | 93, hA => exact (un0_step hp hpre hS3 hA).mono fun _ => by next_cut
+  | 94, hA => exact (unj0_step hp hpre hS3 hA).mono fun _ => by next_cut
+  | 95, hA => exact (unj1_step hp hpre hS3 hA).mono fun _ => by next_cut
+  | 96, hA => exact (unj2_step hp hpre hS3 hA).mono fun _ => by next_cut
+  | 97, hA => exact (un4_step hp hpre hS3 hA).mono fun _ => by next_cut
+  | 98, hA =>
+    obtain ⟨J, hJ⟩ := hA.p
+    exact (un5_step hp hpre hS3 (J := J) (at_facts hA hJ)).mono fun _ => by next_cut
+  | 99, hA => exact h_un6 S σ0 f g tf tg m0 hpre hS 99 rfl g' st hA
+  | 100, hA => exact (rp0_step hp hpre hS3 hA).mono fun _ => by next_cut
+  | 101, hA => exact (rp1_step hp hmal hS hpre hA).mono fun _ => by next_cut
+  | 102, hA => exact (rp2_step hp hpre hS3 hA).mono fun _ => by next_cut
+  | 103, hA => exact (rp3_step hp hpre hS3 hA).mono fun _ => by next_cut
+  | 104, hA => exact (rp4_step hp hpre hS3 hA).mono fun _ => by next_cut
+  | 105, hA => exact (v_step hp hmul hS hpre hA).mono fun _ => by next_cut
+  | 106, hA => exact (v2_step hp hpre hS hA).mono fun _ => by next_cut
+  | j + 107, hA => exact absurd hA.p (fact_past rt S σ0 m0 f g tf tg (by rw [posL_length]; omega) g' st.data)
 
 /-- **`Form::add_scaled`'s contract**, with `malloc`'s, `memcpy`'s, `memmove`'s, `free`'s and `E`'s product's. -/
 theorem add_scaled_spec (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec Sr)
     (hmm : MemmoveSpec Sr) (hfree : FreeSpec rt Sr) (hmul : EMulSpec Sr)
-    (h_us_8 : CutStep k rt Sr (.us 8)) :
+    (h_un6 : CutStep k rt Sr .un6) :
     AddScaledSpec rt Sr := by
   intro S σ0 f g tf tg hS m0 hpre
   have hl : Kraken.label! addScaledLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
@@ -205,7 +216,7 @@ theorem add_scaled_spec (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : M
   rcases h with hD | ⟨g', hA⟩
   · exact .done _ hD
   · exact Cfg.spec2 node (fun _ => Hp σ0 m0) (fact rt S σ0 m0 f g tf tg) μT
-      (fun j g' st hA => cut_step hp hmal hcpy hmm hfree hmul h_us_8 hpre hS j g' st hA) (j := 0) hA
+      (fun j g' st hA => cut_step hp hmal hcpy hmm hfree hmul h_un6 hpre hS j g' st hA) (j := 0) hA
 
 end
 
