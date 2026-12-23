@@ -232,6 +232,62 @@ def pcOk (eq : Bool) (r : Nat) (o : Int) (lf : Leaf) : Bool :=
     sv σ 35 == .bin .add .W64 (.lit (2 ^ 64 - 2 * s.sz)) s.nSz && sv σ 33 == .load r (o.toNat + s.ko) 8 &&
     (List.range (s.sz / 8)).all (fun j => sv σ (45 + j) == .load 1 (cpo s o + 8 * j) 8) && pcW s r o lf.S.mem
 
+/-! ## The pivot's swap back, the recursion and the loop's next turn -/
+
+/-- The pivot's swap back's writes: the pivot (region 1) and the element at the count (region 2) exchanged, or the
+pivot kept when the count is `0`. -/
+def backW (s : Shape) (zero : Bool) (ws : List Write) : Bool :=
+  (List.range s.sz).all fun t =>
+    let lw := fun (r' : Nat) => some (Sym.load r' (8 * (t / 8)) 8, t % 8)
+    if zero then findWrite 1 t ws == none || findWrite 1 t ws == lw 1
+    else findWrite 1 t ws == lw 2 && findWrite 2 t ws == lw 1
+
+/-- The right part's start, after the pivot, as the code computes it. -/
+def nextV (s : Shape) : Sym := .bin .add .W64 (.lit s.sz) s.cntA
+
+/-- The right part's length `n - k - 1`, as the code computes it. -/
+def restN : Sym := .bin .add .W64 (.un .not .W64 (.var 30)) (.var 21)
+
+/-- The ghosts into the loop's head: `v`, `n`, the limit, the ancestor pivot, the candidates. -/
+def σLpOk (s : Shape) (σ : List (Nat × Sym)) (v n a : Sym) : Bool :=
+  σHas σ v n (.var 22) a && sv σ 25 == s.vBOf v n && sv σ 26 == s.vCOf v n
+
+/-- A leaf of the pivot's swap back `fs zero`: the call of `quicksort` (`lQ`) on the left part, back at `rq` with the
+pivot, the right part and its length; a bounds check's failure, the count past `n`, ruled out. -/
+def fsOk (lQ : Label) (zero : Bool) (lf : Leaf) : Bool :=
+  match lf.stop with
+  | .stuck _ => condB (.not (.cmp .ult .W64 (.var 30) (.var 21))) true lf
+  | .call l i => l == lQ && i == s.iRq &&
+      callOk2 (σOf (rq s) lf.S) [] [] (fs s zero) (rq s) 1 lf.S (limOf (fs s zero))
+        (if zero then [] else [(1, 0, s.sz)]) [] &&
+      sv (σOf (rq s) lf.S) 22 == .var 22 && sv (σOf (rq s) lf.S) 41 == s.cntA &&
+      sv (σOf (rq s) lf.S) 42 == nextV s && sv (σOf (rq s) lf.S) 43 == restN &&
+      lf.S.reg .rsp == some (.ptr 0 0) && lf.S.reg .rdi == some (.var 20) && lf.S.reg .rsi == some (.var 30) &&
+      lf.S.reg .rdx == some (.var 23) && lf.S.reg .rcx == some (.un .trunc .W32 (.var 22)) && backW s zero lf.S.mem
+  | _ => false
+
+/-- A leaf of the equal partition's swap back `fe zero`: fewer than `33` elements right of the pivot, the small sort's
+tail call on them; else the loop's head, no ancestor pivot. -/
+def feOk (lS : Label) (zero : Bool) (lf : Leaf) : Bool :=
+  match lf.stop with
+  | .out l => l == lS && condB (.cmp .ult .W64 restN (.lit 33)) true lf &&
+      tailOk 96 (fe s zero).toCut lf.S (limOf (fe s zero)) && lf.S.reg .rdi == some (nextV s) &&
+      lf.S.reg .rsi == some restN && backW s zero lf.S.mem
+  | .at i => i == s.iLp && condB (.cmp .ult .W64 restN (.lit 33)) false lf &&
+      edgeOk2 (σOf (lp s) lf.S) (fe s zero) (lp s) 1 lf.S (limOf (fe s zero)) &&
+      σLpOk s (σOf (lp s) lf.S) (nextV s) restN (.lit 0) && backW s zero lf.S.mem
+  | _ => false
+
+/-- A leaf after the call on the left part: fewer than `33` elements right of the pivot, the small sort's tail call;
+else the loop's head, the pivot the ancestor. -/
+def rqOk (lS : Label) (lf : Leaf) : Bool :=
+  match lf.stop with
+  | .out l => l == lS && condB (.not (.cmp .ult .W64 (.var 43) (.lit 33))) false lf &&
+      tailOk 96 (rq s).toCut lf.S limF && lf.S.reg .rdi == some (.var 42) && lf.S.reg .rsi == some (.var 43)
+  | .at i => i == s.iLp && condB (.not (.cmp .ult .W64 (.var 43) (.lit 33))) true lf &&
+      edgeOk2 (σOf (lp s) lf.S) (rq s) (lp s) 1 lf.S limF && σLpOk s (σOf (lp s) lf.S) (.var 42) (.var 43) (.var 41)
+  | _ => false
+
 /-- **A monomorph of the Lomuto `quicksort`** of shape `s`: its code, jump table, the labels of the small sort,
 `heapsort` and `median3_rec`, and its walks with their checks. -/
 structure Code (s : Shape) where
@@ -240,6 +296,8 @@ structure Code (s : Shape) where
   smallL : Label
   heapL : Label
   m3L : Label
+  /-- Its own label, for the call on the left part. -/
+  selfL : Label
   /-- The entry: the loop's head from `33` elements, else the small sort's tail call. -/
   wE : ∃ S0 S1, run code jt (cuts s) (entry s).i (entry s).S = some
       [⟨[(c33, true)], S0, .at s.iLp⟩, ⟨[(c33, false)], S1, .out smallL⟩] ∧
@@ -258,6 +316,11 @@ structure Code (s : Shape) where
   /-- The partition's turns. -/
   wT : ∀ eq last same, ∃ lv, run code jt (cuts s) (tcut s eq last same).i (tcut s eq last same).S = some lv ∧
     lv.all (tOk s eq last same) = true
+  /-- The pivots' swaps back. -/
+  wFs : ∀ zero, ∃ lv, run code jt (cuts s) (fs s zero).i (fs s zero).S = some lv ∧ lv.all (fsOk s selfL zero) = true
+  wFe : ∀ zero, ∃ lv, run code jt (cuts s) (fe s zero).i (fe s zero).S = some lv ∧ lv.all (feOk s smallL zero) = true
+  /-- After the call on the left part. -/
+  wRq : ∃ lv, run code jt (cuts s) (rq s).i (rq s).S = some lv ∧ lv.all (rqOk s smallL) = true
 
 end
 

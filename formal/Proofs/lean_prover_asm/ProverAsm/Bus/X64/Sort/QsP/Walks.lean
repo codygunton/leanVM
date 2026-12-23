@@ -27,7 +27,7 @@ namespace ProverAsm.Bus.X64.Sort.QsP
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.Witness.SplitStackClosure1Closure05
 open ProverAsm.Commit.X64.Finish (tailOk)
-open ProverAsm.Contract.Sort (heapsortLabel median3Label)
+open ProverAsm.Contract.Sort (heapsortLabel median3Label quicksortLabel smallSortLabel)
 
 set_option Elab.async false
 
@@ -277,6 +277,21 @@ theorem chkPe1 : ∀ lv, run code (jumpTable code) cuts pe1.i pe1.S = some lv �
 
 theorem chkPeA : ∀ lv, run code (jumpTable code) cuts peA.i peA.S = some lv → lv.all (QsL.pcOk sP true 2 0) = true := by
   intro lv h; rw [wPeA] at h; cases h; heavy_decide
+
+theorem chkFs0 : ∀ lv, run code (jumpTable code) cuts fs0.i fs0.S = some lv → lv.all (QsL.fsOk sP quicksortLabel true) = true := by
+  intro lv h; rw [wFs0] at h; cases h; heavy_decide
+
+theorem chkFsA : ∀ lv, run code (jumpTable code) cuts fsA.i fsA.S = some lv → lv.all (QsL.fsOk sP quicksortLabel false) = true := by
+  intro lv h; rw [wFsA] at h; cases h; heavy_decide
+
+theorem chkFe0 : ∀ lv, run code (jumpTable code) cuts fe0.i fe0.S = some lv → lv.all (QsL.feOk sP smallSortLabel true) = true := by
+  intro lv h; rw [wFe0] at h; cases h; heavy_decide
+
+theorem chkFeA : ∀ lv, run code (jumpTable code) cuts feA.i feA.S = some lv → lv.all (QsL.feOk sP smallSortLabel false) = true := by
+  intro lv h; rw [wFeA] at h; cases h; heavy_decide
+
+theorem chkRq : ∀ lv, run code (jumpTable code) cuts rq.i rq.S = some lv → lv.all (QsL.rqOk sP smallSortLabel) = true := by
+  intro lv h; rw [wRq] at h; cases h; heavy_decide
 
 end
 

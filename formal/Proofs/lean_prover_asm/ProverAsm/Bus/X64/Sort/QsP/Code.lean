@@ -26,6 +26,7 @@ def CP : QsL.Code sP where
   smallL := smallSortLabel
   heapL := heapsortLabel
   m3L := median3Label
+  selfL := quicksortLabel
   wE := ⟨wEntry.S0, wEntry.S1, wEntry, okELp, okESmall, regsE1.1, regsE1.2⟩
   wLp := ⟨_, wLp, chkLp _ wLp⟩
   wM3 := ⟨_, wM3, chkM3 _ wM3⟩
@@ -46,6 +47,13 @@ def CP : QsL.Code sP where
     | false, true, false => ⟨_, wTlA, chkTlA _ wTlA⟩
     | true, true, true => ⟨_, wTeS, chkTeS _ wTeS⟩
     | true, true, false => ⟨_, wTeA, chkTeA _ wTeA⟩
+  wFs
+    | true => ⟨_, wFs0, chkFs0 _ wFs0⟩
+    | false => ⟨_, wFsA, chkFsA _ wFsA⟩
+  wFe
+    | true => ⟨_, wFe0, chkFe0 _ wFe0⟩
+    | false => ⟨_, wFeA, chkFeA _ wFeA⟩
+  wRq := ⟨_, wRq, chkRq _ wRq⟩
 
 end
 
