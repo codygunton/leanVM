@@ -123,8 +123,8 @@ def PMf [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) 
 past its start (ghost 3). -/
 def mdLeft (g : Nat → BitVec 64) : Nat := (g 57).toNat + (g 59 - g 3).toNat
 
-/-- The merge from the start's words left, by their addresses. -/
-def muLeft (g : Nat → BitVec 64) : Nat := (g 61).toNat + (g 60).toNat - (g 57).toNat - (g 59).toNat
+/-- The merge from the start's words left, by their addresses: the right run's and the scratch's. -/
+def muLeft (g : Nat → BitVec 64) : Nat := (g 61 - g 57).toNat + (g 60 - g 59).toNat
 
 /-! ## Lists and addresses -/
 
