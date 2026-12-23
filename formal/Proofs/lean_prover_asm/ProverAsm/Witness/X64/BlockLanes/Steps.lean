@@ -343,7 +343,7 @@ theorem Ok.tabByte (hx : Ok x) {t : Label × List UInt8} (ht : t ∈ tabs) {i : 
     (x.m0.dmem.get? ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i)).isSome ∧
       ¬ x.σ0.own ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i) ∧
       ¬ scratchRet x.m0 x.S ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i) := by
-  obtain ⟨-, ⟨hmap, hnw, hap⟩, -⟩ := hx.tables t ht
+  obtain ⟨-, hmap, hnw, hap⟩ := hx.tables t ht
   have hst := hx.stack
   unfold StackOk at hst
   have hsnw : NoWrap (rspOf x.m0 - BitVec.ofNat 64 x.S) (x.S + 8) := by
@@ -359,7 +359,7 @@ theorem Ok.tableOff (hx : Ok x) (hA : At2 k x.m0 48 x.Out NoH c P g st) (hrs : c
     (hd : DirtyOk c) (hB : BaseG x g) {t : Label × List UInt8} (ht : t ∈ tabs)
     {W : BitVec 64 → Prop} (hW : ∀ p, W p → scratchRet x.m0 x.S p ∨ x.σ0.own p ∨ Unm x.m0 p) :
     Tramp.TableOff st.data.dmem t W := by
-  obtain ⟨hby, ⟨-, hnw, -⟩, hal⟩ := hx.tables t ht
+  obtain ⟨⟨hby, hal⟩, -, hnw, -⟩ := hx.tables t ht
   refine ⟨fun i hi ↦ ?_, hnw, hal, fun i hi hw ↦ ?_⟩
   · obtain ⟨h3, h2, h1⟩ := hx.tabByte ht hi
     rw [hx.sameAt hA hrs hd hB h1 h2 h3]

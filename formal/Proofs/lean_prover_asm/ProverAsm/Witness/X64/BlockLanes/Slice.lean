@@ -636,7 +636,7 @@ public theorem bl_slice_spec (hp : Placed code k) : BlSliceSpec k := by
       simp only [List.mem_singleton] at hp; subst hp; exact hbx)
     (fun p hp ↦ by cases hp) (fun w hw ↦ by cases hw) (fun p hp ↦ by cases hp)
   have hzero : ∀ i < stateBytes, m.dmem.get? (st + BitVec.ofNat 64 i) = some 0 := fun i hi ↦ by
-    have := Tramp.WordAt.byte (hz (i / 8) (by unfold stateBytes at hi; omega)) (i := i % 8) (by omega)
+    have := ProverAsm.Runtime.WordAt.byte (hz (i / 8) (by unfold stateBytes at hi; omega)) (i := i % 8) (by omega)
     rw [add_ofNat_ofNat, show 8 * (i / 8) + i % 8 = i by omega] at this
     rw [this]
     simp

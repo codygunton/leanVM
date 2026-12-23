@@ -283,8 +283,7 @@ theorem rtNow_leaf (hx : Ok x) (hrs : c.rs = rs) (h21 : g 21 = x.fr - 8#64)
     (hm : Match (c.envAt k g st.data) S st1.data)
     (hW : SameOutside st.data.dmem st1.data.dmem (InLim (c.envAt k g st.data) [(6, 0, 1256)]))
     {bs : List (BitVec 64 × Nat)} (hrt : RtNow x bs st.data.dmem) : RtNow x bs st1.data.dmem :=
-  ProverAsm.Witness.X64.Tramp.RtNow.frame hrt (hm.kept_ro hA.wf) hW
-    fun _ h ↦ hx.stackOff (hx.limFrame hrs h21 h)
+  hrt.keep (hm.kept_ro hA.wf) hW fun _ h ↦ hx.stackOff (hx.limFrame hrs h21 h)
 
 /-- **A byte of a live block is no write of a leaf**: not in the frame's region. -/
 theorem Ok.blockNotLeaf (hx : Ok x) (hrs : c.rs = rs) {d : MachineData} (h21 : g 21 = x.fr - 8#64)
