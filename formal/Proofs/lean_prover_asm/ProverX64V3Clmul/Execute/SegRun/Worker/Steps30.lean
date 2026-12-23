@@ -37,27 +37,90 @@ variable [GPowTable T] [SharedGPowTable T] [Kraken.Labels] {c : Call T} (he : c.
   (hlo : c.lo ≤ cc) (hhi : cc < c.hi)
 include he hlo hhi
 
+omit he hlo hhi in
+/-- **`TABLE`'s memory after the walk** took it from `tb` to `tb'` (`TableStep`, its new blocks
+`tn`): `TABLE`'s memory at the entry, a block of the table the done walks built, or one of `tn`. -/
+theorem Mid.tableMem' {σ' : RtState} {bl0 : Nat → List Region} {xb : List Region}
+    {F : Option (Nat → Cell)} {d : MachineData} (hmid : Mid c cc σ' bl0 xb F d)
+    {tb tb' : Option Hints.GPowHdr} {tn : List Region} (htb : Hints.DlogTableAt σ' d.dmem tb)
+    (hst : Hints.TableStep tb tb') (htn : tn = Hints.tableNew tb tb') {q : BitVec 64}
+    (hq : Hints.TableMem tb' q) :
+    c.TabW q ∨ (∃ b ∈ bl0 tabIdx, InRange b.1 b.2 q) ∨ InRegions tn q := by
+  rcases hq with hin | ⟨g, rfl, b, hb, hin⟩
+  · exact (hmid.tableMem htb (.inl hin)).elim .inl fun h ↦ .inr (.inl h)
+  · cases tb with
+    | none => exact .inr (.inr ⟨b, by rw [htn]; exact hb, hin⟩)
+    | some g0 =>
+      have e : some g = some g0 := hst rfl
+      cases e
+      exact (hmid.tableMem htb (.inr ⟨g, rfl, b, hb, hin⟩)).elim .inl fun h ↦ .inr (.inl h)
+
+omit [GPowTable T] [SharedGPowTable T] [Kraken.Labels] he hlo hhi in
+/-- A byte data memory at the entry and not the runtime's is not what it may hand out. -/
+theorem not_heapish_of {q : BitVec 64} (hm : (c.m0.dmem.get? q).isSome) (ho : ¬c.σ.own q) :
+    ¬c.fr.Heapish q := fun h ↦ h.elim ho fun h ↦ by
+  have h' : (c.m0.dmem.get? q).isNone := h
+  rw [Option.isNone_iff_eq_none.mp h'] at hm
+  exact absurd hm (by simp)
+
+omit hlo in
+/-- **`TABLE`'s memory at the entry and the table's blocks are off the done segments' own
+footprint** (`SegFoot`). -/
+theorem Mid.tab_notSegFoot {σ' : RtState} {bl0 : Nat → List Region} {xb : List Region}
+    {F : Option (Nat → Cell)} {d : MachineData} (hmid : Mid c cc σ' bl0 xb F d) {q : BitVec 64}
+    (hq : c.TabW q ∨ ∃ b ∈ bl0 tabIdx, InRange b.1 b.2 q) : ¬SegFoot c cc bl0 q := by
+  have wNot : ∀ {c'}, c.lo ≤ c' → c' < cc →
+      (InRange (SegRun.slot c.E.base c') outBytes q ∨ OwnedCells c c' q) → c.W q :=
+    fun h1 h2 h ↦ h.elim (fun h ↦ .inl ⟨_, h1, Nat.lt_trans h2 hhi, h⟩)
+      fun h ↦ .inr ⟨_, h1, Nat.lt_trans h2 hhi, owned_own he h1 (Nat.lt_trans h2 hhi) h⟩
+  rcases hq with hT | ⟨b, hb, hin⟩
+  · obtain ⟨hm, hno, -, hnw⟩ := he.tabW hT
+    rintro (⟨c', h1, h2, h⟩ | ⟨b, hb, hin⟩ | hK)
+    · exact hnw (wNot h1 h2 h)
+    · obtain ⟨i, hi, rfl⟩ := inRange_addr hin
+      exact not_heapish_of hm hno
+        (hmid.rt.heapish (List.mem_append_right _ (List.mem_append_left _ hb)) i hi)
+    · obtain ⟨tb, h0, hm'⟩ := hT
+      exact (he.readsOk q hK).2 tb h0 hm'
+  · have hH := hmid.tab_heapish hb hin
+    rintro (⟨c', h1, h2, h⟩ | hs | hK)
+    · have hw := wNot h1 h2 h
+      exact not_heapish_of (he.wMapped q hw) (he.wOk q hw).2.1 hH
+    · exact hmid.tabApart q hs ⟨b, hb, hin⟩
+    · obtain ⟨hm, hno, -⟩ := he.rOk q (.inr (.inl hK))
+      exact not_heapish_of hm hno hH
+
 /-- **The segment's facts after `walk::<Segment>`**, called from the frame's base with the
-segment's blocks `bw ++ cb`, the walk's `bw`: its writes in the frame, `bw` and segment `cc`'s own
-cells (`hwc`); the runtime from `σ'` to `σ''` as `SegWalkPost` says, the walk's blocks `bw` swapped
-for `bl' ++ eb`; segment `cc`'s own cells then `y`. -/
-theorem Mid.walk {σ' σ'' : RtState} {bl0 : Nat → List Region} {bw cb bl' eb : List Region}
-    {F y : Nat → Cell} {d1 d2 : MachineData} (hmid : Mid c cc σ' bl0 (bw ++ cb) F d1)
+segment's blocks `bw ++ cb`, the walk's `bw`: its writes in the frame, `bw`, segment `cc`'s own
+cells and `TABLE`'s memory (`hwc`); the runtime from `σ'` to `σ''` as `SegWalkPost` says, the
+walk's blocks `bw` swapped for `bl' ++ eb` and the table's new blocks `tn`, `TABLE` from `tb` to
+`tb'`; segment `cc`'s own cells then `F'`. The table's blocks grow by `tn`. -/
+theorem Mid.walk {σ' σ'' : RtState} {bl0 : Nat → List Region} {bw cb bl' eb tn : List Region}
+    {F F' : Option (Nat → Cell)} {tb tb' : Option Hints.GPowHdr} {d1 d2 : MachineData}
+    (hmid : Mid c cc σ' bl0 (bw ++ cb) F d1)
     (hrsp : rspOf d1 = c.fr.base) {W : BitVec 64 → Prop}
     (hwc : ∀ q, W q → InRange c.fr.base frameSize q ∨ InRegions bw q ∨
-      OwnCells (seg0 c.s c.p c.bs cc) c.pg c.n q)
+      OwnCells (seg0 c.s c.p c.bs cc) c.pg c.n q ∨ Hints.TableMem tb' q)
     (hpost : RtPost c.rt c.S σ' σ'' W d1 d2)
     (hown : ∀ q, σ''.own q → σ'.own q ∨ (d1.dmem.get? q).isNone ∨ InRegions bw q)
-    (hsw : LiveSwap σ' σ'' bw (bl' ++ eb))
-    (hdj : ProverAsm.Statement.TranscriptTier.Disjoint (bl' ++ eb))
+    (hsw : LiveSwap σ' σ'' bw (bl' ++ eb ++ tn))
+    (hdj : ProverAsm.Statement.TranscriptTier.Disjoint (bl' ++ eb ++ tn))
     (hpos : ∀ b ∈ bl' ++ eb, 0 < b.2)
-    (hnew : ∀ b ∈ bl' ++ eb, b ∈ bw ∨ Handed c.S σ' σ'' (InRegions bw) d1 d2 b.1 b.2)
-    (hcells : ∀ k < pageCells * c.n, segOwn (seg0 c.s c.p c.bs cc) k = true →
-      CellAt d2.dmem (cellAddr c.pg k) (y k)) :
-    Mid c cc σ'' bl0 (bl' ++ eb ++ cb) y d2 := by
+    (hnew : ∀ b ∈ bl' ++ eb ++ tn, b ∈ bw ∨ Handed c.S σ' σ'' (InRegions bw) d1 d2 b.1 b.2)
+    (htb : Hints.DlogTableAt σ' d1.dmem tb) (htb' : Hints.DlogTableAt σ'' d2.dmem tb')
+    (hst : Hints.TableStep tb tb') (htn : tn = Hints.tableNew tb tb')
+    (hcells : ∀ F'', F' = some F'' → ∀ k < pageCells * c.n,
+      segOwn (seg0 c.s c.p c.bs cc) k = true → CellAt d2.dmem (cellAddr c.pg k) (F'' k)) :
+    Mid c cc σ'' (tabGrow bl0 tn) (bl' ++ eb ++ cb) F' d2 := by
+  have hcc : cc ≤ tabIdx := Nat.le_trans hhi.le hi_le_tabIdx
   have hxb : ∀ b ∈ bw ++ cb, b ∈ bw ++ cb ++ doneBlocks bl0 c.lo cc := fun b hb ↦
     List.mem_append_left _ hb
   have hpw := List.pairwise_append.mp hmid.xbDisj.1.2
+  have hdjp := List.pairwise_append.mp hdj.2
+  have hdj' : ProverAsm.Statement.TranscriptTier.Disjoint (bl' ++ eb) :=
+    ⟨fun r hr ↦ hdj.1 r (List.mem_append_left _ hr), hdjp.1⟩
+  have hnew' : ∀ b ∈ bl' ++ eb, b ∈ bw ∨ Handed c.S σ' σ'' (InRegions bw) d1 d2 b.1 b.2 :=
+    fun b hb ↦ hnew b (List.mem_append_left _ hb)
   -- a byte the walk's runtime calls may hand out was heapish
   have hheap : ∀ q, σ'.own q ∨ (d1.dmem.get? q).isNone ∨ InRegions bw q → c.fr.Heapish q := by
     rintro q (h | h | ⟨b, hb, hin⟩)
@@ -65,18 +128,39 @@ theorem Mid.walk {σ' σ'' : RtState} {bl0 : Nat → List Region} {bw cb bl' eb 
     · exact .inr (unm_of_kept hmid.kept h)
     · obtain ⟨i, hi, rfl⟩ := inRange_addr hin
       exact hmid.rt.heapish (hxb b (List.mem_append_left _ hb)) i hi
-  -- the bytes that changed are off the done segments' footprint
-  have hfoot : ∀ q, (σ'.own q ∨ scratch d1 c.S q ∨ W q ∨ (d1.dmem.get? q).isNone) →
+  -- and off the worker's footprint
+  have hfresh : ∀ q, σ'.own q ∨ (d1.dmem.get? q).isNone ∨ InRegions bw q →
       ¬DoneFoot c cc bl0 q := by
     intro q hq hf
-    obtain ⟨hm, hno, hns⟩ := foot_facts he hhi.le hmid.rt hmid.kept hf
+    obtain ⟨hm, hno, -⟩ := foot_facts he hhi.le hmid.rt hmid.kept hf
+    rcases hq with h | h | ⟨b, hb, hin⟩
+    · exact hno h
+    · rw [Option.isNone_iff_eq_none.mp h] at hm; exact absurd hm (by simp)
+    · obtain ⟨i, hi, rfl⟩ := inRange_addr hin
+      exact hmid.xbFoot b (List.mem_append_left _ hb) i hi hf
+  -- the table's new blocks' bytes are such bytes
+  have htnF : ∀ q, InRegions tn q → σ'.own q ∨ (d1.dmem.get? q).isNone ∨ InRegions bw q := by
+    rintro q ⟨b, hb, hin⟩
+    obtain ⟨i, hi, rfl⟩ := inRange_addr hin
+    rcases hnew b (List.mem_append_right _ hb) with hbw | hH
+    · exact .inr (.inr ⟨b, hbw, hin⟩)
+    · exact (hH.2.2 i hi).1
+  have htm : ∀ q, Hints.TableMem tb' q →
+      c.TabW q ∨ (∃ b ∈ bl0 tabIdx, InRange b.1 b.2 q) ∨ InRegions tn q :=
+    fun q hq ↦ hmid.tableMem' htb hst htn hq
+  -- the bytes that changed are off the done segments' own footprint
+  have hfoot : ∀ q, (σ'.own q ∨ scratch d1 c.S q ∨ W q ∨ (d1.dmem.get? q).isNone) →
+      ¬SegFoot c cc bl0 q := by
+    intro q hq hf
+    have hf' := hf.done
+    obtain ⟨hm, hno, hns⟩ := foot_facts he hhi.le hmid.rt hmid.kept hf'
     rcases hq with h | h | h | h
     · exact hno h
     · exact hns (he.ok.scratch_sub hrsp (scratch_ret h))
-    · rcases hwc q h with h | ⟨b, hb, hin⟩ | ⟨k, hk, ho, hin⟩
+    · rcases hwc q h with h | ⟨b, hb, hin⟩ | ⟨k, hk, ho, hin⟩ | h
       · exact hns (scratch_ret (he.frame_scratch' h))
       · obtain ⟨i, hi, rfl⟩ := inRange_addr hin
-        exact hmid.xbFoot b (List.mem_append_left _ hb) i hi hf
+        exact hmid.xbFoot b (List.mem_append_left _ hb) i hi hf'
       · obtain ⟨i, hi, rfl⟩ := inRange_addr hin
         obtain ⟨-, hnh, -⟩ := own_facts he hlo hhi hk ho hi
         obtain ⟨hsl, hoc⟩ := he.ownApart cc hlo hhi k hk ho _ (inRange_of_lt _ hi)
@@ -86,8 +170,12 @@ theorem Mid.walk {σ' σ'' : RtState} {bl0 : Nat → List Region} {bw cb bl' eb 
             (owned_own he h1 (Nat.lt_trans h2 hhi) hoc')
         · obtain ⟨j, hj, hje⟩ := inRange_addr hin
           rw [hje] at hnh
-          exact hnh (hmid.rt.heapish (List.mem_append_right _ hb) j hj)
+          exact hnh (hmid.rt.heapish (List.mem_append_right _ (List.mem_append_left _ hb)) j hj)
         · exact (he.wOk _ (.inr ⟨cc, hlo, hhi, k, hk, ho, inRange_of_lt _ hi⟩)).1 (.inr (.inl hK))
+      · rcases htm q h with h | h | h
+        · exact Mid.tab_notSegFoot he hhi hmid (.inl h) hf
+        · exact Mid.tab_notSegFoot he hhi hmid (.inr h) hf
+        · exact hfresh q (htnF q h) hf'
     · rw [Option.isNone_iff_eq_none.mp h] at hm; exact absurd hm (by simp)
   -- the live blocks
   have hσ : ∀ b ∈ bw ++ cb, b ∉ c.σ.live := fun b hb hl ↦ by
@@ -104,45 +192,73 @@ theorem Mid.walk {σ' σ'' : RtState} {bl0 : Nat → List Region} {bw cb bl' eb 
     have hp := hmid.xbDisj.2 b (List.mem_append_left _ hbw)
     exact hmid.xbFoot b (List.mem_append_left _ hbw) 0 hp
       (.inr (.inl ⟨b, hb, inRange_of_lt _ hp⟩))
-  have hlive : ∀ b, b ∈ σ''.live ↔ b ∈ bl' ++ eb ++ cb ++ doneBlocks bl0 c.lo cc ∨ b ∈ c.σ.live := by
+  have hlive : ∀ b, b ∈ σ''.live ↔
+      b ∈ bl' ++ eb ++ cb ++ doneBlocks (tabGrow bl0 tn) c.lo cc ∨ b ∈ c.σ.live := by
     intro b
+    have a1 := hcb b
+    have a2 := hdone b
+    have a3 : b ∈ c.σ.live → b ∉ bw := fun h hb ↦ hσ b (List.mem_append_left _ hb) h
     rw [hsw b, hmid.rt.live b]
-    simp only [List.mem_append]
+    simp only [List.mem_append, mem_doneBlocks_tabGrow hcc]
     constructor
-    · rintro (⟨((h | h) | h) | h, hn⟩ | h)
+    · rintro (⟨(((h | h) | h) | h), hn⟩ | ((h | h) | h))
       · exact absurd h hn
       · exact .inl (.inl (.inr h))
-      · exact .inl (.inr h)
+      · exact .inl (.inr (.inl h))
       · exact .inr h
-      · exact .inl (.inl (.inl h))
-    · rintro (((h | h) | h) | h)
-      · exact .inr h
-      · exact .inl ⟨.inl (.inl (.inr h)), hcb b h⟩
-      · exact .inl ⟨.inl (.inr h), hdone b h⟩
-      · exact .inl ⟨.inr h, fun hb ↦ hσ b (List.mem_append_left _ hb) h⟩
+      · exact .inl (.inl (.inl (.inl h)))
+      · exact .inl (.inl (.inl (.inr h)))
+      · exact .inl (.inr (.inr h))
+    · rintro ((((h | h) | h) | (h | h)) | h)
+      · exact .inr (.inl (.inl h))
+      · exact .inr (.inl (.inr h))
+      · exact .inl ⟨.inl (.inl (.inr h)), a1 h⟩
+      · exact .inl ⟨.inl (.inr h), a2 h⟩
+      · exact .inr (.inr h)
+      · exact .inl ⟨.inr h, a3 h⟩
   have hold : ∀ b ∈ bw ++ cb ++ doneBlocks bl0 c.lo cc, b ∈ σ''.live →
       Handed (c.S + workerFrame) c.σ σ'' (fun _ ↦ False) c.m0 d2 b.1 b.2 := fun b hb hl ↦ by
     obtain ⟨h1, h2, h3⟩ := hmid.rt.handed b hb
     exact ⟨mapped_kept hpost.1.2 h1, h2, fun i hi ↦ ⟨(h3 i hi).1, hpost.2.2.1.1 b hl i hi,
       (h3 i hi).2.2⟩⟩
-  have hrt : c.fr.RtNow σ'' (bl' ++ eb ++ cb ++ doneBlocks bl0 c.lo cc) d2 := by
+  have hrt : c.fr.RtNow σ'' (bl' ++ eb ++ cb ++ doneBlocks (tabGrow bl0 tn) c.lo cc) d2 := by
     refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun q hq ↦ hheap q (hown q hq),
       hlive, fun b hb ↦ ?_⟩
     have hl : b ∈ σ''.live := (hlive b).mpr (.inl hb)
-    rcases List.mem_append.mp hb with hb | hb
-    · rcases List.mem_append.mp hb with hb | hb
-      · rcases hnew b hb with hb' | hH
-        · exact hold b (hxb b (List.mem_append_left _ hb')) hl
-        · refine ⟨hH.1, hH.2.1, fun i hi ↦ ⟨?_, (hH.2.2 i hi).2.1, ?_⟩⟩
-          · exact (hheap _ (hH.2.2 i hi).1).elim .inl fun h ↦ .inr (.inl h)
-          · exact he.ok.not_scratchRet_of_heapish (hheap _ (hH.2.2 i hi).1)
-      · exact hold b (hxb b (List.mem_append_right _ hb)) hl
-    · exact hold b (List.mem_append_right _ hb) hl
+    have key : b ∈ bl' ++ eb ++ tn ∨ b ∈ bw ++ cb ++ doneBlocks bl0 c.lo cc := by
+      rcases List.mem_append.mp hb with hb | hb
+      · rcases List.mem_append.mp hb with hb | hb
+        · exact .inl (List.mem_append_left _ hb)
+        · exact .inr (List.mem_append_left _ (List.mem_append_right _ hb))
+      · rcases (mem_doneBlocks_tabGrow hcc).mp hb with hb | hb
+        · exact .inr (List.mem_append_right _ hb)
+        · exact .inl (List.mem_append_right _ hb)
+    rcases key with hb | hb
+    · rcases hnew b hb with hb' | hH
+      · exact hold b (hxb b (List.mem_append_left _ hb')) hl
+      · refine ⟨hH.1, hH.2.1, fun i hi ↦ ⟨?_, (hH.2.2 i hi).2.1, ?_⟩⟩
+        · exact (hheap _ (hH.2.2 i hi).1).elim .inl fun h ↦ .inr (.inl h)
+        · exact he.ok.not_scratchRet_of_heapish (hheap _ (hH.2.2 i hi).1)
+    · exact hold b hb hl
+  obtain ⟨tb0, tbx, h0, h1, hst0, hnew0⟩ := hmid.table
+  obtain rfl : tbx = tb := Hints.dlog_unique h1 htb fun _ _ ↦ rfl
   refine
     { rt := hrt
       kept := hmid.kept.trans hpost.1.2
       frame := (hmid.frame.trans hpost.2.2.2.1).mono fun q h ↦ ?_
-      done := done_keep hmid.done hpost.2.2.2.1 hfoot
+      done := fun c' h1 h2 ↦ by
+        rw [tabGrow_ne (ne_tabIdx (Nat.lt_trans h2 hhi))]
+        exact done_keepS hmid.done hpost.2.2.2.1 hfoot c' h1 h2
+      table := ⟨tb0, tb', h0, htb', tableStep_trans hst0 hst, by
+          rw [tabGrow_tab, hnew0, htn, tableNew_trans hst0 hst]⟩
+      tabApart := fun q hq hT ↦ by
+        rw [segBlocks_tabGrow hcc] at hq
+        rw [tabGrow_tab] at hT
+        obtain ⟨t, ht, hin⟩ := hT
+        rcases List.mem_append.mp ht with ht | ht
+        · exact hmid.tabApart q hq ⟨t, ht, hin⟩
+        · obtain ⟨b, hb, hin'⟩ := hq
+          exact hfresh q (htnF q ⟨t, ht, hin⟩) (.inr (.inl ⟨b, List.mem_append_left _ hb, hin'⟩))
       cells := hcells
       xbFoot := ?_
       xbDisj := ?_ }
@@ -151,22 +267,36 @@ theorem Mid.walk {σ' σ'' : RtState} {bl0 : Nat → List Region} {bw cb bl' eb 
     rcases h with h | h | h | h
     · exact .inl (hmid.rt.own q h)
     · exact (he.below_scratch hrsp h).elim .inl fun h ↦ .inr (.inl h)
-    · rcases hwc q h with h | ⟨b, hb, hin⟩ | h
+    · rcases hwc q h with h | ⟨b, hb, hin⟩ | h | h
       · exact .inr (.inl (he.frame_scratch' h))
       · exact .inl (hheap q (.inr (.inr ⟨b, hb, hin⟩)))
-      · exact .inr (.inr ⟨cc, hlo, Nat.le_refl _, .inr h⟩)
+      · exact .inr (.inr (.inl ⟨cc, hlo, Nat.le_refl _, .inr h⟩))
+      · rcases htm q h with h | h | h
+        · exact .inr (.inr (.inr h))
+        · obtain ⟨b, hb, hin⟩ := h
+          exact .inl (hmid.tab_heapish hb hin)
+        · exact .inl (hheap q (htnF q h))
     · exact .inl (.inr (unm_of_kept hmid.kept h))
   · intro b hb i hi hf
-    rcases List.mem_append.mp hb with hb | hb
-    · rcases hnew b hb with hb' | hH
-      · exact hmid.xbFoot b (List.mem_append_left _ hb') i hi hf
-      · rcases (hH.2.2 i hi).1 with h | h | ⟨b0, hb0, hin⟩
-        · exact hfoot _ (.inl h) hf
-        · exact hfoot _ (.inr (.inr (.inr h))) hf
-        · obtain ⟨j, hj, hje⟩ := inRange_addr hin
-          rw [hje] at hf
-          exact hmid.xbFoot b0 (List.mem_append_left _ hb0) j hj hf
-    · exact hmid.xbFoot b (List.mem_append_right _ hb) i hi hf
+    rcases hf.tabGrow hcc with hf | ⟨t, ht, hin⟩
+    · rcases List.mem_append.mp hb with hb | hb
+      · rcases hnew' b hb with hb' | hH
+        · exact hmid.xbFoot b (List.mem_append_left _ hb') i hi hf
+        · exact hfresh _ (hH.2.2 i hi).1 hf
+      · exact hmid.xbFoot b (List.mem_append_right _ hb) i hi hf
+    · rcases List.mem_append.mp hb with hb | hb
+      · exact apart_not_both (hdjp.2.2 b hb t ht) (hdj.1 b (List.mem_append_left _ hb))
+          (hdj.1 t (List.mem_append_right _ ht)) (inRange_of_lt _ hi) hin
+      · have hbx : b ∈ bw ++ cb ++ doneBlocks bl0 c.lo cc := hxb b (List.mem_append_right _ hb)
+        have hla : b ∈ σ'.live := (hmid.rt.live b).mpr (.inl hbx)
+        rcases htnF _ ⟨t, ht, hin⟩ with h | h | ⟨b0, hb0, hin0⟩
+        · exact hmid.rt.at'.2.1.1 b hla i hi h
+        · have := (hmid.rt.handed b hbx).1 i hi
+          rw [Option.isNone_iff_eq_none.mp h] at this
+          exact absurd this (by simp)
+        · exact apart_not_both (hpw.2.2 b0 hb0 b hb)
+            (hmid.xbDisj.1.1 b0 (List.mem_append_left _ hb0))
+            (hmid.xbDisj.1.1 b (List.mem_append_right _ hb)) hin0 (inRange_of_lt _ hi)
   · have hposall : ∀ b ∈ bl' ++ eb ++ cb, 0 < b.2 := fun b hb ↦ by
       rcases List.mem_append.mp hb with hb | hb
       · exact hpos b hb
@@ -174,10 +304,10 @@ theorem Mid.walk {σ' σ'' : RtState} {bl0 : Nat → List Region} {bw cb bl' eb 
     have hl : ∀ b ∈ bl' ++ eb ++ cb, b ∈ σ''.live := fun b hb ↦
       (hlive b).mpr (.inl (List.mem_append_left _ hb))
     refine ⟨⟨fun r hr ↦ (hpost.2.2.1.2.2 r (hl r hr)).2.1, List.pairwise_append.mpr
-      ⟨hdj.2, hpw.2.1, fun a ha b hb ↦ ?_⟩⟩, hposall⟩
+      ⟨hdj'.2, hpw.2.1, fun a ha b hb ↦ ?_⟩⟩, hposall⟩
     have hne : a ≠ b := by
       rintro rfl
-      rcases hnew a ha with ha' | hH
+      rcases hnew' a ha with ha' | hH
       · exact hcb a hb ha'
       · have hp := hmid.xbDisj.2 a (List.mem_append_right _ hb)
         have hla : a ∈ σ'.live := (hmid.rt.live a).mpr (.inl (hxb a (List.mem_append_right _ hb)))
@@ -197,9 +327,13 @@ runtime's or the callees' stack. -/
 theorem Mid.walk_blk {σ' σ'' : RtState} {bl0 : Nat → List Region} {bw cb : List Region}
     {F : Option (Nat → Cell)} {d1 d2 : MachineData} (hmid : Mid c cc σ' bl0 (bw ++ cb) F d1)
     (hrsp : rspOf d1 = c.fr.base) {W : BitVec 64 → Prop}
+    {tb tb' : Option Hints.GPowHdr} {tn : List Region}
     (hwc : ∀ q, W q → InRange c.fr.base frameSize q ∨ InRegions bw q ∨
-      OwnCells (seg0 c.s c.p c.bs cc) c.pg c.n q)
-    (hpost : RtPost c.rt c.S σ' σ'' W d1 d2) {b : Region} (hb : b ∈ cb) {i : Nat} (hi : i < b.2) :
+      OwnCells (seg0 c.s c.p c.bs cc) c.pg c.n q ∨ Hints.TableMem tb' q)
+    (hpost : RtPost c.rt c.S σ' σ'' W d1 d2) (htb : Hints.DlogTableAt σ' d1.dmem tb)
+    (hst : Hints.TableStep tb tb') (htn : tn = Hints.tableNew tb tb')
+    (htnF : ∀ q, InRegions tn q → σ'.own q ∨ (d1.dmem.get? q).isNone ∨ InRegions bw q)
+    {b : Region} (hb : b ∈ cb) {i : Nat} (hi : i < b.2) :
     d2.dmem.get? (b.1 + BitVec.ofNat 64 i) = d1.dmem.get? (b.1 + BitVec.ofNat 64 i) := by
   have hb' : b ∈ bw ++ cb ++ doneBlocks bl0 c.lo cc :=
     List.mem_append_left _ (List.mem_append_right _ hb)
@@ -209,7 +343,7 @@ theorem Mid.walk_blk {σ' σ'' : RtState} {bl0 : Nat → List Region} {bw cb : L
   rcases h with h | h | h | h
   · exact hmid.rt.at'.2.1.1 b ((hmid.rt.live b).mpr (.inl hb')) i hi h
   · exact (hH.2.2 i hi).2.2 (he.ok.scratch_sub hrsp (scratch_ret h))
-  · rcases hwc _ h with h | ⟨b0, hb0, hin⟩ | ⟨k, hk, ho, hin⟩
+  · rcases hwc _ h with h | ⟨b0, hb0, hin⟩ | ⟨k, hk, ho, hin⟩ | hT
     · exact (hH.2.2 i hi).2.2 (scratch_ret (he.frame_scratch' h))
     · exact apart_not_both (hpw.2.2 b0 hb0 b hb) (hmid.xbDisj.1.1 b0 (List.mem_append_left _ hb0))
         (hmid.xbDisj.1.1 b (List.mem_append_right _ hb)) hin (inRange_of_lt _ hi)
@@ -217,6 +351,18 @@ theorem Mid.walk_blk {σ' σ'' : RtState} {bl0 : Nat → List Region} {bw cb : L
       obtain ⟨-, hnh, -⟩ := own_facts he hlo hhi hk ho hj
       rw [← hje] at hnh
       exact hnh (hmid.rt.heapish hb' i hi)
+    · have hxf := hmid.xbFoot b (List.mem_append_right _ hb) i hi
+      rcases hmid.tableMem' htb hst htn hT with hT | ⟨t, ht, hin⟩ | htn'
+      · exact hxf (.inr (.inr (.inr hT)))
+      · exact hxf (.inr (.inl ⟨t, mem_doneBlocks_tab ht, hin⟩))
+      · rcases htnF _ htn' with h | h | ⟨b0, hb0, hin0⟩
+        · exact hmid.rt.at'.2.1.1 b ((hmid.rt.live b).mpr (.inl hb')) i hi h
+        · have := hH.1 i hi
+          rw [Option.isNone_iff_eq_none.mp h] at this
+          exact absurd this (by simp)
+        · exact apart_not_both (hpw.2.2 b0 hb0 b hb)
+            (hmid.xbDisj.1.1 b0 (List.mem_append_left _ hb0))
+            (hmid.xbDisj.1.1 b (List.mem_append_right _ hb)) hin0 (inRange_of_lt _ hi)
   · have := hH.1 i hi
     rw [Option.isNone_iff_eq_none.mp h] at this
     exact absurd this (by simp)
@@ -270,10 +416,10 @@ theorem resG_of [GPowTable T] [SharedGPowTable T] {g : Nat → BitVec 64}
     {d : DataMem} {a : BitVec 64} (hmap : Mapped d a walkResBytes)
     (hg : ∀ i < 13, g (150 + i) = word d (a + BitVec.ofNat 64 (8 * i)))
     {r : Except ExecError (Bool × (WalkState T × SegOut))} {y : WalkState T × SegOut}
-    {eb : List Region}
+    {eb : List Region} {X : Prop}
     (h : match r with
       | .ok (b, y') => y = y' ∧ eb = [] ∧ WordAt d a 8 (2 ^ 64 - 1) ∧
-          WordAt d (a + 8#64) 1 (if b then 1 else 0)
+          WordAt d (a + 8#64) 1 (if b then 1 else 0) ∧ X
       | .error _ => ErrAt d a eb) : ResG g r y eb := by
   have m8 : ∀ i < 13, Mapped d (a + BitVec.ofNat 64 (8 * i)) 8 := fun i hi j hj ↦ by
     rw [addr_add]; exact hmap _ (by simp only [walkResBytes]; omega)
@@ -283,7 +429,7 @@ theorem resG_of [GPowTable T] [SharedGPowTable T] {g : Nat → BitVec 64}
   have e8 : (8#64 : BitVec 64) = BitVec.ofNat 64 (8 * 1) := rfl
   unfold ResG
   split at h
-  · obtain ⟨rfl, rfl, h0, h1⟩ := h
+  · obtain ⟨rfl, rfl, h0, h1, -⟩ := h
     refine ⟨rfl, rfl, W (i := 0) (by decide) (by rw [← e0]; exact h0), ?_⟩
     rw [hg 1 (by decide)]
     have := word_low (m8 1 (by decide)) (m := 1) (by decide)
@@ -291,7 +437,7 @@ theorem resG_of [GPowTable T] [SharedGPowTable T] {g : Nat → BitVec 64}
     rw [this]
     rw [e8] at h1
     exact h1.2
-  · obtain ⟨cap, ptr, tag, cap', ptr', hc, hclt, hp, ht, h5, rfl⟩ := h
+  · obtain ⟨cap, ptr, tag, cap', ptr', hc, hclt, hp, ht, h5, -, rfl⟩ := h
     have g0 : g 150 = BitVec.ofNat 64 cap := W (i := 0) (by decide) (by rw [← e0]; exact hc)
     have g1 : g 151 = BitVec.ofNat 64 ptr := W (i := 1) (by decide) (by rw [← e8]; exact hp)
     have hcv : (BitVec.ofNat 64 cap).toNat = cap := by
@@ -328,7 +474,6 @@ theorem resG_of [GPowTable T] [SharedGPowTable T] {g : Nat → BitVec 64}
       · simp only [ht5, hz, hiff, ne_eq, not_false_eq_true, and_self, ↓reduceIte]
     · simp [ht5]
 
-end
 
 /-! ## The step -/
 
@@ -355,9 +500,16 @@ theorem gW_res [Kraken.Labels] (E : Env) (d : MachineData) {i : Nat} (hi : i < 1
     decide
   simp only [gC, List.find?_nil, key i hi]
 
+omit [Host] in
+/-- `atW`'s words in the frame lie within it. -/
+theorem atW_words_le : ∀ w ∈ atW.words, w.r = 0 → w.off + w.n ≤ frameSize + 8 := by
+  heavy_decide
+
 /-- **`walk::<Segment>`'s call** (`atW`, node 30): by its contract, to `postWalk` with the walk's
 end in the frame's objects (`PpW`), or a stop. -/
 theorem atW_step (hp : Placed code k) (he : c.Entry) (hwalk : SegWalkSpec c.K c.rt c.S)
+    (hgb : ∀ d d' ga g, (∀ p, c.K.reads p → d'.get? p = d.get? p) →
+      c.K.gBlocks d' ga g = c.K.gBlocks d ga g)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 frameSize c.Out (heap c 30) atW (PwC c) g st) : Goal k c 30 g st := by
   obtain ⟨cc, cb, sb, t0, sx, xc, ⟨hlo, hhi, hg, hdf, σ', bl, hmid⟩, hO, hSD, hCD, hR⟩ := hA.p
@@ -383,13 +535,13 @@ theorem atW_step (hp : Placed code k) (he : c.Entry) (hwalk : SegWalkSpec c.K c.
   have hfr : ∀ o, 8 ≤ o → o < frameSize + 8 → st1.data.dmem.get? (c.fw o) = st.data.dmem.get? (c.fw o) :=
     fun o h8 ho ↦ hs8 _ fun hin ↦ by
       obtain ⟨q, hq, h1, h2⟩ := inLim_fb he h0 (by decide) ho hin
-      simp only [List.mem_singleton] at hq
-      subst hq
+      obtain rfl := List.mem_singleton.mp hq
+      simp only at h2
       omega
-  have hwb : ∀ w ∈ atW.words, w.off + w.n ≤ frameSize := by decide
+  have hwb := atW_words_le
   have hF : FW c E st1.data.dmem := by
     intro w hw hr h8 i hi
-    have hb := hwb w hw
+    have hb := hwb w hw hr
     rw [hfr _ (by omega) (by omega)]
     have := hA.m.known w hw i hi
     rw [hr, Env.base_eq h0] at this
@@ -405,9 +557,12 @@ theorem atW_step (hp : Placed code k) (he : c.Entry) (hwalk : SegWalkSpec c.K c.
     hO.keep (fun _ _ ↦ rfl) (fun i hi ↦ by
         rw [show c.seedsA + BitVec.ofNat 64 i = c.fw (192 + i) from addr_add _ _ _]
         exact hfr _ (by omega) (by simp only [frameSize]; omega))
-      (fun q hq i hi ↦ hblk q (by simp only [List.mem_append] at hq ⊢; tauto) i hi) hgrp
+      (fun q hq i hi ↦ hblk q (by
+        rw [List.append_assoc]
+        exact List.mem_append_right _ hq) i hi) hgrp
   have hSD1 : StreamsDone c g cc sx st1.data.dmem :=
-    hSD.keep rfl fun q hq i hi ↦ hblk q (by simp only [List.mem_append]; tauto) i hi
+    hSD.keep rfl fun q hq i hi ↦
+      hblk q (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hq))) i hi
   have hCD1 : CountsDone c g xc st1.data.dmem := by
     rcases hCD with h | ⟨hpos, hne, rfl, hz⟩
     · exact .inl h
@@ -430,39 +585,63 @@ theorem atW_step (hp : Placed code k) (he : c.Entry) (hwalk : SegWalkSpec c.K c.
   have hrcx := hreg .rcx 496 rcx1
   have hr8 := hreg .r8 96 r81
   have hpre := walkPre_of he hlo hhi hv hF hg hmid1 hO1 hSD1 hCD1 hR (hm.df.trans hdf) hrsp hrdi
-    hrsi hrdx hrcx hr8 (hreg .r9 888 r91)
+    hrsi hrdx hrcx hr8 (hreg .r9 888 r91) hgb
   have hpc' : Stop.Ok E k st1 (.call SegmentsSegment.entryLabel postWalk.i) := hpc
   have hspec := hwalk σ' c.plan (c.x0 cc) (c.p.stop (c.kb cc)) c.pg c.hp.ptr c.E.ga c.n
     (sx ++ xc ++ sb)
   unfold SpecOrStop at hspec
   set bw := sx ++ xc ++ sb with hbw
-  have hmidp : Mid c cc σ' bl (bw ++ cb) (c.x0 cc).1.1.cells st1.data :=
+  have hmidp : Mid c cc σ' bl (bw ++ cb) (some (c.x0 cc).1.1.cells) st1.data :=
     hmid1.perm (by
-      simp only [hbw, List.append_assoc]
-      exact (List.perm_append_comm.append_right _).trans (by simp only [List.append_assoc]; rfl))
-  have hwc : ∀ q, WalkW st1.data bw (c.x0 cc).2.2.1 c.pg c.n q →
+      have := (List.perm_append_comm (l₁ := xc) (l₂ := sx)).append_right (sb ++ cb)
+      simpa only [hbw, List.append_assoc] using this)
+  have hwc : ∀ {tb' : Option Hints.GPowHdr} q,
+      WalkW st1.data bw (c.x0 cc).2.2.1 c.pg c.n q ∨ Hints.TableMem tb' q →
       InRange c.fr.base frameSize q ∨ InRegions bw q ∨
-        OwnCells (seg0 c.s c.p c.bs cc) c.pg c.n q := fun q hq ↦ by
-    rcases walkW_cases hrdi hrdx hrcx hr8 hq with ⟨o, -, ho, rfl⟩ | ⟨b, hb, i, hi, rfl⟩ | h
-    · exact .inl (inRange_of_lt _ (by simp only [frameSize]; omega))
-    · exact .inr (.inl ⟨b, hb, inRange_of_lt _ hi⟩)
-    · exact .inr (.inr h)
+        OwnCells (seg0 c.s c.p c.bs cc) c.pg c.n q ∨ Hints.TableMem tb' q := fun q hq ↦ by
+    rcases hq with hq | hq
+    · rcases walkW_cases hrdi hrdx hrcx hr8 hq with ⟨o, -, ho, rfl⟩ | ⟨b, hb, i, hi, rfl⟩ | h
+      · exact .inl (inRange_of_lt _ (by simp only [frameSize]; omega))
+      · exact .inr (.inl ⟨b, hb, inRange_of_lt _ hi⟩)
+      · exact .inr (.inr (.inl h))
+    · exact .inr (.inr (.inr hq))
+  -- `TABLE` at the call
+  obtain ⟨tb0, tbw, h0T, h1T, -, -⟩ := hmidp.table
   -- the walk's footprint for the call's effect
   let Rc : BitVec 64 → Prop := fun a ↦ σ'.own a ∨ scratch st1.data c.S a ∨ InRegions bw a ∨
-    OwnCells (seg0 c.s c.p c.bs cc) c.pg c.n a ∨ (st1.data.dmem.get? a).isNone
+    OwnCells (seg0 c.s c.p c.bs cc) c.pg c.n a ∨ (st1.data.dmem.get? a).isNone ∨ c.TabW a ∨
+    ∃ b ∈ bl tabIdx, InRange b.1 b.2 a
   have inLimW : ∀ {lo hi o : Nat}, (0, lo, hi) ∈ walkLim → lo ≤ o → o < hi →
-      InLim E walkLim (c.fw o) := fun hq h1 h2 ↦ by
-    have hhi' : ∀ q ∈ walkLim, q.2.2 ≤ frameSize := by decide
-    have := hhi' _ hq
+      InLim E walkLim (c.fw o) := fun {lo hi o} hq h1 h2 ↦ by
+    have hhi' : ∀ q ∈ walkLim, q.2.2 ≤ 2096 := by decide
+    have h2' : hi ≤ 2096 := hhi' _ hq
+    have ho : o < frameSize + 8 := by show o < 2096 + 8; omega
     refine ⟨_, hq, c.fr.base, frameSize + 8, h0, ?_, ?_⟩ <;>
-      rw [fw_toNat he (by simp only [frameSize] at this ⊢; omega)] <;> omega
+      simp only <;> rw [fw_toNat he ho] <;> omega
   refine (At2.callS (Stp := AtStop) (B := postWalk) (P' := PpW c) (H' := heap c 31) hA hm hpc'
     hspec hpre rfl (σ := []) (res := []) (resM := walkRes) (p := 16) (lim := lim0)
     (clim := walkLim) (cp := []) (Rc := Rc) hok fun st2 hpost ↦ ?_).mono fun st2 h ↦
       h.elim (fun h ↦ .inr ⟨31, _, h, μ_lt (by decide) (by decide) (by decide) (by decide)
         (by decide) (gW_low _ _ (by decide))⟩) fun h ↦ .inl (.inr h)
-  obtain ⟨σ'', r, y, bl', eb, hwk, hrp, hdf2, hown, hobjs, hsw, hdj, hpos, hnew, hres, hcells⟩ :=
-    hpost
+  obtain ⟨σ'', r, y, bl', eb, tn, tb', hwk, hrp, hdf2, hown, hobjs, hsw, hdj, hpos, hnew, htab,
+    hres⟩ := hpost
+  obtain ⟨htb', hstT, htn, -⟩ := htab tbw h1T
+  -- the table's new blocks were the runtime's, unmapped or the walk's blocks
+  have htnF : ∀ q, InRegions tn q → σ'.own q ∨ (st1.data.dmem.get? q).isNone ∨ InRegions bw q := by
+    rintro q ⟨b, hb, hin⟩
+    obtain ⟨i, hi, rfl⟩ := inRange_addr hin
+    rcases hnew b (List.mem_append_right _ hb) with hbw | hH
+    · exact .inr (.inr ⟨b, hbw, hin⟩)
+    · exact (hH.2.2 i hi).1
+  -- `TABLE`'s memory after the walk is in the callee's footprint
+  have htabRc : ∀ q, Hints.TableMem tb' q → Rc q := fun q hq ↦ by
+    rcases hmidp.tableMem' h1T hstT htn hq with h | h | h
+    · exact .inr (.inr (.inr (.inr (.inr (.inl h)))))
+    · exact .inr (.inr (.inr (.inr (.inr (.inr h)))))
+    · rcases htnF q h with h | h | h
+      · exact .inl h
+      · exact .inr (.inr (.inr (.inr (.inl h))))
+      · exact .inr (.inr (.inl h))
   set g' := gC [] [] walkRes E st2.data with hg'
   have hkeep : ∀ j ∈ keepIdx, g' j = g j := fun j hj ↦ by
     have : ∀ j ∈ keepIdx, j < 150 := by decide
@@ -488,7 +667,7 @@ theorem atW_step (hp : Placed code k) (he : c.Entry) (hwalk : SegWalkSpec c.K c.
   have hceff : CallEff E c.Out c.m0 postWalk g' 16 walkLim Rc st1.data st2.data := by
     refine ⟨hrp.2.2.2.1.mono fun a h ↦ ?_, fun a h ↦ ?_, fun r b n hr i hi h ↦ ?_, hrp.1.2,
       hrp.1.1⟩
-    · rcases h with h | h | h | h
+    · rcases h with h | h | (h | h) | h
       · exact .inr (.inl (.inl h))
       · exact .inr (.inl (.inr (.inl h)))
       · rcases h with ⟨q, hq, hin⟩ | h
@@ -509,41 +688,77 @@ theorem atW_step (hp : Placed code k) (he : c.Entry) (hwalk : SegWalkSpec c.K c.
               exact .inl (inLimW (lo := 96) (hi := 120) (by decide) (by omega) (by omega))
           · exact .inr (.inl (.inr (.inr (.inl ⟨q, hq, hin⟩))))
         · exact .inr (.inl (.inr (.inr (.inr (.inl h)))))
-      · exact .inr (.inl (.inr (.inr (.inr (.inr h)))))
+      · exact .inr (.inl (htabRc a h))
+      · exact .inr (.inl (.inr (.inr (.inr (.inr (.inl h))))))
     · have hH : ∀ {a}, c.fr.Heapish a → c.Out a ∨ Unm c.m0 a := fun h ↦
         h.elim (fun h ↦ .inl (.inl (.inl h))) .inr
-      rcases h with h | h | ⟨q, hq, hin⟩ | h | h
+      rcases h with h | h | ⟨q, hq, hin⟩ | h | h | h | ⟨b, hb, hin⟩
       · exact hH (hmidp.rt.own a h)
       · exact .inl (.inl (he.ok.scratch_out hrsp h))
       · obtain ⟨i, hi, rfl⟩ := inRange_addr hin
         exact hH (hmidp.rt.heapish (List.mem_append_left _ (List.mem_append_left _ hq)) i hi)
-      · exact .inl (.inr ⟨cc, hlo, hhi, h⟩)
+      · exact .inl (.inr (.inl ⟨cc, hlo, hhi, h⟩))
       · exact .inr (unm_of_kept hmidp.kept h)
+      · exact .inl (.inr (.inr h))
+      · exact hH (hmidp.tab_heapish hb hin)
     · obtain ⟨hcl, hno⟩ := hregs r b n hr
-      rcases h with h | h | ⟨q, hq, hin⟩ | h | h
+      rcases h with h | h | ⟨q, hq, hin⟩ | h | h | h | ⟨t, ht, hin⟩
       · exact Fr.not_own_clean hmidp.rt.own hcl hi h
       · exact he.ok.not_scratch_clean hrsp hcl hi h
       · obtain ⟨j, hj, hje⟩ := inRange_addr hin
         exact Fr.heapish_not_clean (hmidp.rt.heapish
           (List.mem_append_left _ (List.mem_append_left _ hq)) j hj) hcl hi hje.symm
-      · exact hno i hi (.inr ⟨cc, hlo, hhi, h⟩)
+      · exact hno i hi (.inr (.inl ⟨cc, hlo, hhi, h⟩))
       · have := hm.kept_ro hA.wf _ (hA.wf.mapped r b n hr i hi)
         rw [Option.isNone_iff_eq_none.mp h] at this
         exact absurd this (by simp)
-  refine ⟨hceff, fun x hx ↦ by cases hx, fresh2_none (by decide),
-    seg_aliases hg2 (segRs_get10 (B := postWalk) rfl _) (segRs_get15 (B := postWalk) rfl _)
-      fun _ ↦ rfl,
-    seg_bounds hpg' fun _ ↦ rfl,
-    fun a h ↦ h.elim (fun h ↦ .inl (covered_all (gC_gok _ _ _ _ _) hcv h)) fun h ↦ .inr (.inl h),
-    ?_⟩
+      · exact hno i hi (.inr (.inr h))
+      · obtain ⟨j, hj, hje⟩ := inRange_addr hin
+        exact Fr.heapish_not_clean (hmidp.tab_heapish ht hin) hcl hi rfl
+  have hB16 : postWalk.rs.take 16 = segRs := rfl
+  refine ⟨hceff, (fun x hx ↦ by cases hx), fresh2_none (by decide), ?_, ?_, fun a h ↦ ?_, ?_⟩
+  · exact seg_aliases hg2 (segRs_get10 hB16 _) (segRs_get15 hB16 _) fun _ ↦ rfl
+  · exact seg_bounds hpg' fun _ ↦ rfl
+  · rcases h with h | h
+    · exact .inl (covered_all (gC_gok _ _ _ _ _) hcv h)
+    · exact .inr (.inl h)
   -- the facts past the walk
   rw [hrcx, hrdx, hr8] at hobjs
   rw [hrdi] at hres
-  have hmid2 := Mid.walk he hlo hhi hmidp hrsp hwc hrp hown hsw hdj hpos hnew hcells
+  -- the result: the walk's end, its cells if it returned
+  have hcells : ∀ F'', cellsOf r y = some F'' → ∀ k < pageCells * c.n,
+      segOwn (seg0 c.s c.p c.bs cc) k = true → CellAt st2.data.dmem (cellAddr c.pg k) (F'' k) := by
+    rcases r with e | ⟨b, y'⟩
+    · intro F'' h; cases h
+    · intro F'' h
+      cases h
+      exact hres.2.2.2.2
+  have hposE : ∀ b ∈ bl' ++ eb, 0 < b.2 := by
+    intro b hb
+    rcases List.mem_append.mp hb with hb | hb
+    · exact hpos b hb
+    · rcases r with e | ⟨bb, y'⟩
+      · obtain ⟨cap, ptr, tag, cap', ptr', -, -, -, -, -, -, rfl⟩ := hres
+        rcases List.mem_append.mp hb with hb | hb
+        · split at hb
+          · cases hb
+          · rename_i h0
+            rw [List.mem_singleton] at hb
+            subst hb; exact Nat.pos_of_ne_zero h0
+        · split at hb
+          · rename_i h5
+            rw [List.mem_singleton] at hb
+            subst hb; exact Nat.pos_of_ne_zero h5.2
+          · cases hb
+      · rw [hres.2.1] at hb; cases hb
+  have hdj' : ProverAsm.Statement.TranscriptTier.Disjoint (bl' ++ eb) :=
+    ⟨fun r hr ↦ hdj.1 r (List.mem_append_left _ hr), (List.pairwise_append.mp hdj.2).1⟩
+  have hmid2 := Mid.walk he hlo hhi hmidp hrsp hwc hrp hown hsw hdj hposE hnew h1T htb' hstT htn
+    hcells
   have hcurs : Curs c g' cc cb st2.data.dmem := by
     have hsame := fun (q : Region) (hq : q ∈ cb) i (hi : i < q.2) ↦
-      (Mid.walk_blk he hlo hhi hmidp hrsp hwc hrp hq hi).trans
-        (hblk q (by simp only [List.mem_append]; tauto) i hi)
+      (Mid.walk_blk he hlo hhi hmidp hrsp hwc hrp h1T hstT htn htnF hq hi).trans
+        (hblk q (List.mem_append_right _ hq) i hi)
     rcases hO.curs with ⟨hn0, h41, h42, rfl⟩ | ⟨hpos', h41, h42, rfl, hfil⟩
     · exact .inl ⟨hn0, (hlow 41 (by decide)).trans h41, (hlow 42 (by decide)).trans h42, rfl⟩
     · refine .inr ⟨hpos', by rw [hlow 41 (by decide)]; exact h41,
@@ -555,13 +770,15 @@ theorem atW_step (hp : Placed code k) (he : c.Entry) (hwalk : SegWalkSpec c.K c.
     rw [hrdi] at this
     exact mapped_kept hrp.1.2 this
   have hresG : ResG g' r y eb := resG_of hmap (fun i hi ↦ by
-      rw [gW_res _ _ hi, Env.base_eq h0]
+      rw [hg', gW_res _ _ hi, Env.base_eq h0]
       show _ = word _ (c.fr.base + BitVec.ofNat 64 784 + BitVec.ofNat 64 (8 * i))
       rw [addr_add]) hres
-  exact ⟨cc, cb, r, y, bl', eb, ⟨hlo, hhi, hg2, hdf2, σ'', bl, hmid2⟩, hpg', hcurs,
-    ⟨hwk, hobjs, hresG, hdj⟩⟩
+  exact ⟨cc, cb, r, y, bl', eb, ⟨hlo, hhi, hg2, hdf2, σ'', _, hmid2⟩, hpg', hcurs,
+    ⟨hwk, hobjs, hresG, hdj'⟩⟩
 
 #guard_axioms atW_step
+
+end
 
 end
 

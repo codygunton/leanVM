@@ -32,7 +32,7 @@ abbrev Call.fw (c : Call T) (o : Nat) : BitVec 64 := c.fr.base + BitVec.ofNat 64
 
 /-- **The frame's words at `walk::<Segment>`'s call** in `d`, valued in `E`: `atW`'s words in the
 frame past the return address. -/
-def FW [Kraken.Labels] (c : Call T) (E : Env) (d : DataMem) : Prop :=
+@[expose] def FW [Kraken.Labels] (c : Call T) (E : Env) (d : DataMem) : Prop :=
   ∀ w ∈ atW.words, w.r = 0 → 8 ≤ w.off → ∀ i < w.n,
     d.get? (c.fw (w.off + i)) = some (Sym.byteOf (w.v.eval E) i)
 

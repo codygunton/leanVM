@@ -189,17 +189,21 @@ theorem seg_clean (he : c.Entry) {g : Nat → BitVec 64} (hb : BaseG c g) {cc : 
   rw [head0_regions] at hbn
   match r, hbn with
   | 0, hbn => cases hbn; rw [hb.g17]; exact ⟨he.ok.frame_clean,
-      fun i hi ↦ Call.Entry.not_out he.ok.frame_clean hi (he.frame_notW hi)⟩
+      fun i hi ↦ Call.Entry.not_out he.ok.frame_clean hi (he.frame_notW hi) (he.frame_notTab hi)⟩
   | 1, hbn => cases hbn; rw [hb.rdi]; exact ⟨he.read_clean Call.env_mem, fun i hi ↦
       he.read_out Call.env_mem hi⟩
   | 2, hbn => cases hbn; rw [hb.g18]; exact ⟨he.ok.got_clean (by decide), fun i hi ↦
-      Call.Entry.not_out (he.ok.got_clean (by decide)) hi (he.got_notW (by decide) hi)⟩
+      Call.Entry.not_out (he.ok.got_clean (by decide)) hi (he.got_notW (by decide) hi)
+        (he.got_notTab (by decide) hi)⟩
   | 3, hbn => cases hbn; rw [hb.g19]; exact ⟨he.ok.got_clean (by decide), fun i hi ↦
-      Call.Entry.not_out (he.ok.got_clean (by decide)) hi (he.got_notW (by decide) hi)⟩
+      Call.Entry.not_out (he.ok.got_clean (by decide)) hi (he.got_notW (by decide) hi)
+        (he.got_notTab (by decide) hi)⟩
   | 4, hbn => cases hbn; rw [hb.g20]; exact ⟨he.ok.got_clean (by decide), fun i hi ↦
-      Call.Entry.not_out (he.ok.got_clean (by decide)) hi (he.got_notW (by decide) hi)⟩
+      Call.Entry.not_out (he.ok.got_clean (by decide)) hi (he.got_notW (by decide) hi)
+        (he.got_notTab (by decide) hi)⟩
   | 5, hbn => cases hbn; rw [hb.g21]; exact ⟨he.ok.got_clean (by decide), fun i hi ↦
-      Call.Entry.not_out (he.ok.got_clean (by decide)) hi (he.got_notW (by decide) hi)⟩
+      Call.Entry.not_out (he.ok.got_clean (by decide)) hi (he.got_notW (by decide) hi)
+        (he.got_notTab (by decide) hi)⟩
   | 6, hbn => cases hbn; rw [hb.g22]; exact ⟨he.read_clean Call.empty_mem, fun i hi ↦
       he.read_out Call.empty_mem hi⟩
   | r + 7, _ => exact absurd (Nat.le_add_left 7 r) hr

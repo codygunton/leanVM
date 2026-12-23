@@ -130,7 +130,7 @@ theorem area_safe {a : BitVec 64} {n : Nat} (h : Hints.ConstArea c.σ c.m0 (c.S 
     (hw : ∀ q, InRange a n q → ¬c.W q) (hT : ∀ q, InRange a n q → ¬c.TabW q) {q : BitVec 64}
     (hq : InRange a n q) : c.SafeRo q := by
   obtain ⟨i, hi, rfl⟩ := inRange_addr hq
-  exact ⟨hm i hi, h.2.2 i hi, not_scratchRet_of_apart he h.2.1 h.1 hq, hw _ hq, hT _ hq⟩
+  exact ⟨hm i hi, h.2.2 i hi, he.not_scratchRet_of_apart' h.2.1 h.1 hq, hw _ hq, hT _ hq⟩
 
 /-- A read-only area at the callee's entry, none of its bytes the runtime's then. -/
 theorem area_call {d : MachineData} (hd : rspOf d = c.fr.base) {σ' : RtState} {a : BitVec 64}

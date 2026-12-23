@@ -581,7 +581,7 @@ theorem copyA_step (hp : Placed code k) (he : c.Entry) {g : Nat → BitVec 64} {
       rw [hte]
       exact hmid.rt.heapish (List.mem_append_left _ hbm) t ht
     · right
-      exact .inr ⟨cc, hlo, hhi, t0.key i, hkn, hown, by rw [h90, hb17]; exact inRange_of_lt _ ho⟩
+      exact .inr (.inl ⟨cc, hlo, hhi, t0.key i, hkn, hown, by rw [h90, hb17]; exact inRange_of_lt _ ho⟩)
   have hBn : At2 k c.m0 frameSize c.Out (heap c 16) eraseA (LoopA (PrE c)) g' st1 := by
     have hok := edge_cAeA
     unfold loopEdge at hok

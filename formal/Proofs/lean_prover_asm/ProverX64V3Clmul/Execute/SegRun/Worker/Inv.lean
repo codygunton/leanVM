@@ -49,11 +49,6 @@ those of the table their walks built in `TABLE` (`bl tabIdx`). -/
 def doneBlocks (bl : Nat → List Region) (lo cc : Nat) : List Region :=
   segBlocks bl lo cc ++ bl tabIdx
 
-/-- **`TABLE`'s memory at the entry**: `TableMem` of its state then, `TABLE`'s bytes and the blocks
-of the table built in it. The walks may write it. -/
-def Call.TabW [Kraken.Labels] (c : Call T) (q : BitVec 64) : Prop :=
-  ∃ tb, Hints.DlogTableAt c.σ c.m0.dmem tb ∧ Hints.TableMem tb q
-
 /-- **`TABLE` now**: in the state `tb` (`DlogTableAt`, the runtime at `σ'`), reached from the
 entry's `tb0` (`TableStep`), the blocks of the table built since `bl tabIdx` (`tableNew`). -/
 def TabNow [Kraken.Labels] (c : Call T) (σ' : RtState) (bl : Nat → List Region)
@@ -135,6 +130,59 @@ theorem ne_tabIdx {c : Call T} {c' : Nat} (h : c' < c.hi) : c' ≠ tabIdx := by
   unfold tabIdx Call.hi at *
   omega
 
+/-- The range's end is at most `tabIdx`. -/
+theorem hi_le_tabIdx {c : Call T} : c.hi ≤ tabIdx := by
+  have := (reg c.m0 .rdx).isLt
+  unfold tabIdx Call.hi at *
+  omega
+
+/-- Two steps of `TABLE` are one. -/
+theorem tableStep_trans {tb0 tb tb' : Option Hints.GPowHdr} (h1 : Hints.TableStep tb0 tb)
+    (h2 : Hints.TableStep tb tb') : Hints.TableStep tb0 tb' := fun hs ↦ by
+  rw [h2 (by rw [h1 hs]; exact hs), h1 hs]
+
+/-- The table's blocks two steps built are those one step built. -/
+theorem tableNew_trans {tb0 tb tb' : Option Hints.GPowHdr} (h1 : Hints.TableStep tb0 tb)
+    (h2 : Hints.TableStep tb tb') :
+    Hints.tableNew tb0 tb ++ Hints.tableNew tb tb' = Hints.tableNew tb0 tb' := by
+  cases tb0 with
+  | some g0 =>
+    obtain rfl : tb = some g0 := h1 rfl
+    obtain rfl : tb' = some g0 := h2 rfl
+    rfl
+  | none =>
+    cases tb with
+    | none => rfl
+    | some g =>
+      obtain rfl : tb' = some g := h2 rfl
+      simp [Hints.tableNew]
+
+/-- The table's blocks grown by `tn`. -/
+def tabGrow (bl : Nat → List Region) (tn : List Region) : Nat → List Region :=
+  Function.update bl tabIdx (bl tabIdx ++ tn)
+
+theorem tabGrow_tab {bl : Nat → List Region} {tn : List Region} :
+    tabGrow bl tn tabIdx = bl tabIdx ++ tn := by
+  simp [tabGrow]
+
+theorem tabGrow_ne {bl : Nat → List Region} {tn : List Region} {c' : Nat} (h : c' ≠ tabIdx) :
+    tabGrow bl tn c' = bl c' := by
+  simp [tabGrow, h]
+
+/-- The segments' blocks are not the table's. -/
+theorem segBlocks_tabGrow {bl : Nat → List Region} {tn : List Region} {lo cc : Nat}
+    (hcc : cc ≤ tabIdx) : segBlocks (tabGrow bl tn) lo cc = segBlocks bl lo cc := by
+  unfold segBlocks
+  refine List.flatMap_congr fun c' hc' ↦ tabGrow_ne ?_
+  rw [List.mem_range'_1] at hc'
+  omega
+
+theorem mem_doneBlocks_tabGrow {bl : Nat → List Region} {tn : List Region} {lo cc : Nat}
+    (hcc : cc ≤ tabIdx) {b : Region} :
+    b ∈ doneBlocks (tabGrow bl tn) lo cc ↔ b ∈ doneBlocks bl lo cc ∨ b ∈ tn := by
+  rw [doneBlocks, doneBlocks, segBlocks_tabGrow hcc, tabGrow_tab]
+  simp only [List.mem_append, or_assoc]
+
 /-- The done segments' footprint is the worker's. -/
 theorem SegFoot.done [Kraken.Labels] {c : Call T} {cc : Nat} {bl : Nat → List Region}
     {q : BitVec 64} (h : SegFoot c cc bl q) : DoneFoot c cc bl q := by
@@ -142,28 +190,6 @@ theorem SegFoot.done [Kraken.Labels] {c : Call T} {cc : Nat} {bl : Nat → List 
   · exact .inl h
   · exact .inr (.inl ⟨b, List.mem_append_left _ hb, hin⟩)
   · exact .inr (.inr (.inl h))
-
-/-- Two apart ranges that do not wrap share no byte. -/
-theorem apart_not_both {a b p : BitVec 64} {n m : Nat} (hap : Apart a n b m) (ha : NoWrap a n)
-    (hb : NoWrap b m) (h1 : InRange a n p) (h2 : InRange b m p) : False := by
-  rw [inRange_iff ha] at h1
-  rw [inRange_iff hb] at h2
-  unfold Apart at hap
-  omega
-
-/-- A byte of a cell is a byte of its page. -/
-theorem cell_inPage {pg : Nat → BitVec 64} {n k : Nat} (hk : k < pageCells * n) {q : BitVec 64}
-    (hq : InRange (cellAddr pg k) cellBytes q) : ∃ i < n, InRange (pg i) (cellBytes * pageCells) q := by
-  have hj : k / pageCells < n := by
-    rw [Nat.div_lt_iff_lt_mul (by decide), Nat.mul_comm]; exact hk
-  refine ⟨k / pageCells, hj, ?_⟩
-  obtain ⟨i, hi, rfl⟩ := inRange_addr hq
-  have hm := Nat.mod_lt k (show 0 < pageCells by decide)
-  have hle := Nat.mul_le_mul_left cellBytes (show k % pageCells + 1 ≤ pageCells by omega)
-  rw [Nat.mul_add, Nat.mul_one] at hle
-  unfold cellAddr
-  rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-  exact inRange_of_lt _ (by omega)
 
 variable [GPowTable T] [SharedGPowTable T] [Kraken.Labels] {c : Call T}
 
@@ -174,58 +200,6 @@ theorem segW_workerW {c' : Nat} (h1 : c.lo ≤ c') (h2 : c' < c.hi) {q : BitVec 
   rcases h with h | h
   · exact .inl ⟨c', h1, h2, h⟩
   · exact .inr ⟨c', h1, h2, h⟩
-
-omit [GPowTable T] [SharedGPowTable T] in
-/-- A byte of a range apart from the worker's stack is not on it. -/
-theorem not_scratchRet_of_apart (he : c.Entry) {a q : BitVec 64} {n : Nat}
-    (h : Apart a n (rspOf c.m0 - BitVec.ofNat 64 (c.S + workerFrame)) (c.S + workerFrame + 8))
-    (hnw : NoWrap a n) (hq : InRange a n q) : ¬scratchRet c.m0 (c.S + workerFrame) q := by
-  obtain ⟨r1, r2, r3, -⟩ := he.ok.rsp_toNat
-  have r1' : c.S + workerFrame ≤ (rspOf c.m0).toNat := r1
-  have r3' : (rspOf c.m0 - BitVec.ofNat 64 (c.S + workerFrame)).toNat =
-      (rspOf c.m0).toNat - (c.S + workerFrame) := r3
-  have r2' : (rspOf c.m0).toNat + 8 ≤ 2 ^ 64 := r2
-  exact fun hs ↦ apart_not_both h hnw (by unfold NoWrap; rw [r3']; omega) hq hs
-
-omit [GPowTable T] [SharedGPowTable T] in
-/-- **A byte of `TABLE`'s memory at the entry** is data memory then, not the runtime's, off the
-worker's stack and not what it writes. -/
-theorem Call.Entry.tabW (he : c.Entry) {q : BitVec 64} (hq : c.TabW q) :
-    (c.m0.dmem.get? q).isSome ∧ ¬c.σ.own q ∧ ¬scratchRet c.m0 (c.S + workerFrame) q ∧ ¬c.W q := by
-  obtain ⟨tb, h1, hq⟩ := hq
-  obtain ⟨tb0, h0, hst, hbst, -, -, hTW⟩ := he.table
-  rw [← Hints.dlog_unique h0 h1 fun _ _ ↦ rfl] at hq
-  have nw : ¬c.W q := fun hw ↦ hTW q hq (.inl hw)
-  rcases hq with hin | ⟨h, rfl, b, hb, hin⟩
-  · obtain ⟨hm, hnw, hno, -, -⟩ := h0
-    obtain ⟨i, hi, rfl⟩ := inRange_addr hin
-    exact ⟨hm i hi, hno _ ⟨_, List.mem_singleton_self _, hin⟩,
-      not_scratchRet_of_apart he hst hnw hin, nw⟩
-  · obtain ⟨-, -, -, -, -, -, -, hbl, -⟩ := h0
-    obtain ⟨hlv, hm, hnw⟩ := hbl b hb
-    obtain ⟨i, hi, rfl⟩ := inRange_addr hin
-    exact ⟨hm i hi, he.ok.2.2.1.1 b hlv i hi,
-      not_scratchRet_of_apart he (hbst h rfl b hb) hnw hin, nw⟩
-
-omit [GPowTable T] [SharedGPowTable T] in
-/-- **What the worker reads is none of `TABLE`'s memory at the entry** (`readsTable`, `readsOk`,
-`table`). -/
-theorem Call.Entry.read_notTab (he : c.Entry) {q : BitVec 64}
-    (hq : WorkerR c.K c.s c.p c.bs c.E c.hc c.hd c.ha c.hp c.hs c.lo c.hi c.pg c.n q) :
-    ¬c.TabW q := by
-  rintro ⟨tb, h1, hT⟩
-  obtain ⟨tb0, h0, -, -, -, -, hTW⟩ := he.table
-  rw [← Hints.dlog_unique h0 h1 fun _ _ ↦ rfl] at hT
-  rcases hq with ⟨r, hr, hin⟩ | hK | ⟨c', -, -, k, hk, -, -, hin⟩
-  · have hoff := he.readsTable tb0 h0 r hr
-    have hnw := he.rNoWrap r hr
-    rcases hT with hT | ⟨g, rfl, b, hb, hT⟩
-    · exact apart_not_both hoff.1 hnw h0.2.1 hin hT
-    · have hb' := hoff.2 g rfl b hb
-      obtain ⟨-, -, -, -, -, -, -, hbl, -⟩ := h0
-      exact apart_not_both hb' hnw (hbl b hb).2.2 hin hT
-  · exact (he.readsOk q hK).2 tb0 h0 hT
-  · exact hTW q hT (.inr (.inr (cell_inPage hk hin)))
 
 omit [GPowTable T] [SharedGPowTable T] in
 /-- **`TABLE`'s memory now** (`TableMem` of its state) is in the worker's footprint. -/
@@ -290,6 +264,18 @@ theorem TabNow.congr {σ' : RtState} {bl bl' : Nat → List Region} {d : Machine
     (h : TabNow c σ' bl d) (e : bl' tabIdx = bl tabIdx) : TabNow c σ' bl' d :=
   let ⟨tb0, tb, h0, h1, hst, hnew⟩ := h
   ⟨tb0, tb, h0, h1, hst, e.trans hnew⟩
+
+omit [GPowTable T] [SharedGPowTable T] in
+/-- **The worker's footprint after the table grew by `tn`**: the old one, or a byte of `tn`. -/
+theorem DoneFoot.tabGrow {cc : Nat} (hcc : cc ≤ tabIdx) {bl : Nat → List Region}
+    {tn : List Region} {q : BitVec 64} (h : DoneFoot c cc (tabGrow bl tn) q) :
+    DoneFoot c cc bl q ∨ InRegions tn q := by
+  rcases h with h | ⟨b, hb, hin⟩ | h
+  · exact .inl (.inl h)
+  · rcases (mem_doneBlocks_tabGrow hcc).mp hb with hb | hb
+    · exact .inl (.inr (.inl ⟨b, hb, hin⟩))
+    · exact .inr ⟨b, hb, hin⟩
+  · exact .inl (.inr (.inr h))
 
 /-- **At the entry**, no segment done. -/
 theorem Between.start (he : c.Entry) : Between c c.lo c.σ (fun _ ↦ []) c.m0 where

@@ -278,7 +278,10 @@ theorem growth_items_le {t : RawTable Nat Cell} {m : Nat → Option Cell} (hr : 
     unfold ProverAsm.Runtime.HashTable.capOf; split <;> omega
   omega
 
-variable {c : Call T} [Host] {k : Nat}
+end
+
+section
+variable {T : Type} [GPowTable T] [SharedGPowTable T] {c : Call T} [Host] {k : Nat}
 
 /-- **`PpO` at `postOwn`**: the header from the cut's words. -/
 theorem ppO_of {g : Nat → BitVec 64} {st : MachineState}
