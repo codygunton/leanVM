@@ -4,7 +4,6 @@ public import ProverAsm.Bus.X64.Products.BIN.Cuts
 public import ProverAsm.Bus.X64.Products.RET.Cuts
 public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.Call2
-public import ProverAsm.Heavy
 public import ProverAsm.Bus.X64.Products.Ghosts
 public import NativeRustcProverX64.Transcript.Proof.ObserveExec
 public meta import Elf.X64.Sym.WalkCmd
@@ -131,42 +130,42 @@ public section
 
 /-- `rt → hd`: the root layers' `Vec`s at `ptr_t + 24 D`. -/
 theorem okRtHd : edgeOk2 [(129, hdr 0), (130, hdr 1), (131, hdr 2)] rt hd 25 wkRt.S1 stk = true := by
-  heavy_decide
+  decide +kernel
 
 /-- `hd → hd2`: the roots at the `Vec`s' pointers. -/
 theorem okHdHd2 :
     edgeOk2 [(132, .load (own 0) 8 8), (133, .load (own 1) 8 8), (134, .load (own 2) 8 8)] hd hd2 27
       wkHd.S1 stk = true := by
-  heavy_decide
+  decide +kernel
 
 /-- `hd2 → cp`: the roots copied. -/
-theorem okHd2Cp : edgeOk2 rootsσ hd2 cp 25 wkHd2.S4 stk = true := by heavy_decide
+theorem okHd2Cp : edgeOk2 rootsσ hd2 cp 25 wkHd2.S4 stk = true := by decide +kernel
 
 /-! ## The first push: the root of tree 0 -/
 
-theorem okCpLn0 : edgeOk2 [(144, ldp 232)] cp ln0 26 wkCp.S4 lims = true := by heavy_decide
+theorem okCpLn0 : edgeOk2 [(144, ldp 232)] cp ln0 26 wkCp.S4 lims = true := by decide +kernel
 
 /-- `duplex` from `cp`, back at `dx0`. -/
-theorem callCp : callOk2 [] [] [] cp dx0 26 wkCp.S5 lims duplexLim [] = true := by heavy_decide
+theorem callCp : callOk2 [] [] [] cp dx0 26 wkCp.S5 lims duplexLim [] = true := by decide +kernel
 
 /-- From `cp` to `ln0` and to the call of `duplex`, and from `dx0` to `ln0`, the leaves write only
 the stack. -/
 theorem stkCp : writesWithin wkCp.S4 stk = true ∧ writesWithin wkCp.S5 stk = true ∧
     writesWithin wkDx0.S0 stk = true := by
-  heavy_decide
+  decide +kernel
 
 /-- The call of `duplex` from `cp`: RSP 8 below the local area, RDI `672(%rsp)`, RSI `ps`. -/
 theorem cpRegs : wkCp.S5.reg .rsp = some (.ptr 8 (-8)) ∧ wkCp.S5.reg .rdi = some (.ptr 8 672) ∧
     wkCp.S5.reg .rsi = some (.var 3) := by
-  heavy_decide
+  decide +kernel
 
-theorem okDx0Ln0 : edgeOk2 [(144, ldp 232)] dx0 ln0 26 wkDx0.S0 lims = true := by heavy_decide
+theorem okDx0Ln0 : edgeOk2 [(144, ldp 232)] dx0 ln0 26 wkDx0.S0 lims = true := by decide +kernel
 
 /-- The lane store `ln0` with `c` scalars waiting, the root of tree 0 (ghosts 135 on). -/
-theorem okLn00 : LnOk ln0 rv0 push0 wkLn00.S0 wkLn00.S1 135 0 146 := by unfold LnOk StoredAt; heavy_decide
-theorem okLn01 : LnOk ln0 rv0 push0 wkLn01.S0 wkLn01.S1 135 1 146 := by unfold LnOk StoredAt; heavy_decide
-theorem okLn02 : LnOk ln0 rv0 push0 wkLn02.S0 wkLn02.S1 135 2 146 := by unfold LnOk StoredAt; heavy_decide
-theorem okLn03 : LnOk ln0 rv0 push0 wkLn03.S0 wkLn03.S1 135 3 146 := by unfold LnOk StoredAt; heavy_decide
+theorem okLn00 : LnOk ln0 rv0 push0 wkLn00.S0 wkLn00.S1 135 0 146 := by unfold LnOk StoredAt; decide +kernel
+theorem okLn01 : LnOk ln0 rv0 push0 wkLn01.S0 wkLn01.S1 135 1 146 := by unfold LnOk StoredAt; decide +kernel
+theorem okLn02 : LnOk ln0 rv0 push0 wkLn02.S0 wkLn02.S1 135 2 146 := by unfold LnOk StoredAt; decide +kernel
+theorem okLn03 : LnOk ln0 rv0 push0 wkLn03.S0 wkLn03.S1 135 3 146 := by unfold LnOk StoredAt; decide +kernel
 
 /-- The calls of `do_reserve_and_handle` from `ln0`. -/
 theorem callLn0 : LnCall wkLn00.S0 ∧ LnCall wkLn01.S0 ∧ LnCall wkLn02.S0 ∧ LnCall wkLn03.S0 := by
@@ -175,13 +174,13 @@ theorem callLn0 : LnCall wkLn00.S0 ∧ LnCall wkLn01.S0 ∧ LnCall wkLn02.S0 ∧
 /-- After `do_reserve_and_handle`, the leaves to the pushes write only the stack. -/
 theorem stkRv : writesWithin wkRv0.S0 stk = true ∧ writesWithin wkRv0.S0 lnLim = true ∧
     writesWithin wkRv2.S0 stk = true ∧ writesWithin wkRv2.S0 lnLim = true := by
-  heavy_decide
+  decide +kernel
 
-theorem okRv0Push0 : edgeOk2 (pushσ 146) rv0 push0 26 wkRv0.S0 lims = true := by heavy_decide
+theorem okRv0Push0 : edgeOk2 (pushσ 146) rv0 push0 26 wkRv0.S0 lims = true := by decide +kernel
 
 /-! ## The second push: the root of tree 2 -/
 
-theorem okPush0Ln2 : edgeOk2 [(144, ldp 232)] push0 ln2 26 wkPush0.S1 lims = true := by heavy_decide
+theorem okPush0Ln2 : edgeOk2 [(144, ldp 232)] push0 ln2 26 wkPush0.S1 lims = true := by decide +kernel
 
 /-- From `push0`, to `ln2` and to the call of `duplex`, the leaves push the root of tree 0. -/
 theorem pushedPush0 : PushedAt wkPush0.S1 135 ∧ writesWithin wkPush0.S1 pushLim = true ∧
@@ -189,32 +188,32 @@ theorem pushedPush0 : PushedAt wkPush0.S1 135 ∧ writesWithin wkPush0.S1 pushLi
   unfold PushedAt; decide +kernel
 
 /-- `duplex` from `push0`, back at `dx2`. -/
-theorem callPush0 : callOk2 [] [] [] push0 dx2 26 wkPush0.S2 lims duplexLim [] = true := by heavy_decide
+theorem callPush0 : callOk2 [] [] [] push0 dx2 26 wkPush0.S2 lims duplexLim [] = true := by decide +kernel
 
-theorem okDx2Ln2 : edgeOk2 [(144, ldp 232)] dx2 ln2 26 wkDx2.S0 lims = true := by heavy_decide
+theorem okDx2Ln2 : edgeOk2 [(144, ldp 232)] dx2 ln2 26 wkDx2.S0 lims = true := by decide +kernel
 
 /-- From `dx2` to `ln2`, the leaf writes only the stack. -/
 theorem stkDx2 : writesWithin wkDx2.S0 stk = true := by decide +kernel
 
 /-- The lane store `ln2` with `c` scalars waiting, the root of tree 2 (ghosts 141 on). -/
-theorem okLn20 : LnOk ln2 rv2 push2 wkLn20.S0 wkLn20.S1 141 0 147 := by unfold LnOk StoredAt; heavy_decide
-theorem okLn21 : LnOk ln2 rv2 push2 wkLn21.S0 wkLn21.S1 141 1 147 := by unfold LnOk StoredAt; heavy_decide
-theorem okLn22 : LnOk ln2 rv2 push2 wkLn22.S0 wkLn22.S1 141 2 147 := by unfold LnOk StoredAt; heavy_decide
-theorem okLn23 : LnOk ln2 rv2 push2 wkLn23.S0 wkLn23.S1 141 3 147 := by unfold LnOk StoredAt; heavy_decide
+theorem okLn20 : LnOk ln2 rv2 push2 wkLn20.S0 wkLn20.S1 141 0 147 := by unfold LnOk StoredAt; decide +kernel
+theorem okLn21 : LnOk ln2 rv2 push2 wkLn21.S0 wkLn21.S1 141 1 147 := by unfold LnOk StoredAt; decide +kernel
+theorem okLn22 : LnOk ln2 rv2 push2 wkLn22.S0 wkLn22.S1 141 2 147 := by unfold LnOk StoredAt; decide +kernel
+theorem okLn23 : LnOk ln2 rv2 push2 wkLn23.S0 wkLn23.S1 141 3 147 := by unfold LnOk StoredAt; decide +kernel
 
 /-- The calls of `do_reserve_and_handle` from `ln2`. -/
 theorem callLn2 : LnCall wkLn20.S0 ∧ LnCall wkLn21.S0 ∧ LnCall wkLn22.S0 ∧ LnCall wkLn23.S0 := by
   unfold LnCall; decide +kernel
 
-theorem okRv2Push2 : edgeOk2 (pushσ 147) rv2 push2 26 wkRv2.S0 lims = true := by heavy_decide
+theorem okRv2Push2 : edgeOk2 (pushσ 147) rv2 push2 26 wkRv2.S0 lims = true := by decide +kernel
 
 /-! ## `LH`'s exits: the binary layer, or the result with one layer -/
 
-theorem okPush2Bin : edgeOk2 [] push2 bin 26 wkPush2.S0 lims = true := by heavy_decide
+theorem okPush2Bin : edgeOk2 [] push2 bin 26 wkPush2.S0 lims = true := by decide +kernel
 
 /-- The result with the empty point: its cap `0`, its pointer dangling (`8`). -/
 theorem okPush2Res : edgeOk2 [(150, .lit 0), (151, .lit 8)] push2 res 25 wkPush2.S1 lims = true := by
-  heavy_decide
+  decide +kernel
 
 end
 

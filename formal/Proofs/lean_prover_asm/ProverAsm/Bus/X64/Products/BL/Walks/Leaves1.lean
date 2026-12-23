@@ -1,7 +1,6 @@
 module
 
 public import ProverAsm.Bus.X64.Products.BL.Edge
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Products.BL.Edge
@@ -40,37 +39,37 @@ sym_walk_shared w678_1 := run code jumpTargets stops (c678 1).i (c678 1).S
 sym_walk_shared w737_1 := run code jumpTargets stops (c737 1).i (c737 1).S
 
 theorem e505_1 : walkB (c505 1) (tgts 1) (run code jumpTargets stops (c505 1).i (c505 1).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e528_1 : walkB (c528 1) (tgts 1) (run code jumpTargets stops (c528 1).i (c528 1).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e548_1 : walkB (c548 1) (tgts 1) (run code jumpTargets stops (c548 1).i (c548 1).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e573_1 : walkB (c573 1) (tgts 1) (run code jumpTargets stops (c573 1).i (c573 1).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e574_1 : walkB (c574 1) (tgts 1) (run code jumpTargets stops (c574 1).i (c574 1).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e582_1 : walkB (c582 1) (tgts 1) (run code jumpTargets stops (c582 1).i (c582 1).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e641_1 : walkB (c641 1) (tgts 1) (run code jumpTargets stops (c641 1).i (c641 1).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e603_1 : walkB (c603 1) (tgts 1) (run code jumpTargets stops (c603 1).i (c603 1).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e670_1 : walkB (c670 1) (tgts 1) (run code jumpTargets stops (c670 1).i (c670 1).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e678_1 : walkB (c678 1) (tgts 1) (run code jumpTargets stops (c678 1).i (c678 1).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e737_1 : walkB (c737 1) (tgts 1) (run code jumpTargets stops (c737 1).i (c737 1).S) = true := by
-  heavy_decide
+  decide +kernel
 
 /-- The walk from `c505` reaches directive 536 when the `fours`' capacity (ghost 93) is `2^64 - 1`:
 `stop536` refutes it. -/
@@ -85,14 +84,14 @@ theorem ok641_1 : ((run code jumpTargets stops (c641 1).i (c641 1).S).getD []).a
     l.stop != .call "malloc" 670 ||
       (callOk2 σ641 [(.rax, 60)] [] (c641 1) (c670 1) 25 l.S [(9, 0, 8), (8, 40, 1448)] [] [] &&
         l.S.reg .rsp == some (.ptr 8 (-8)) && l.S.reg .rdi == some (x3 (.bin .mul .W64 capL (.lit 8))))) = true := by
-  heavy_decide
+  decide +kernel
 
 /-- **`c670 → c678`**: the leaf at `c678` passes `edgeOk2` with no ghost set, its write `next`'s slot,
 under `next`'s block not null (`nz60`). -/
 theorem ok670_1 : ((run code jumpTargets stops (c670 1).i (c670 1).S).getD []).all (fun l =>
     l.stop != .at 678 || (edgeOk2 [] (c670 1) (c678 1) 25 l.S [(8, 160, 168)] &&
       decide (l.conds.head? = some (nz60, true)))) = true := by
-  heavy_decide
+  decide +kernel
 
 
 /-- **`c678 → c704`**, the dispatch's branch: the leaf at `c704` passes `edgeOk2`, its only ghost
@@ -102,7 +101,7 @@ theorem ok678_1 : ((run code jumpTargets stops (c678 1).i (c678 1).S).getD []).a
       (σOf [] (c678 1) (c704 1) l.S).map (·.1) == [85] &&
       decide (l.conds.getLast? = some ((SBool.cmp .ult .W64 (.var 62) (.lit 8191)).or
         (SBool.cmp .eq .W64 (.var 62) (.lit 8191)), false)))) = true := by
-  heavy_decide
+  decide +kernel
 
 end
 

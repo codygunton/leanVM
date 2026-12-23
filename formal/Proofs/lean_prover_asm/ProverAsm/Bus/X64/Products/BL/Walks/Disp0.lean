@@ -1,7 +1,6 @@
 module
 
 public import ProverAsm.Bus.X64.Products.BL.Edge
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Products.BL.Edge
@@ -40,40 +39,40 @@ sym_walk_shared w1094_0 := run code jumpTargets stops (c1094 0).i (c1094 0).S
 sym_walk_shared w853_0 := run code jumpTargets stops (c853 0).i (c853 0).S
 
 theorem e704_0 : walkB (c704 0) (tgts 0) (run code jumpTargets stops (c704 0).i (c704 0).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e748_0 : walkB (c748 0) (tgts 0) (run code jumpTargets stops (c748 0).i (c748 0).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e723_0 : walkB (c723 0) (tgts 0) (run code jumpTargets stops (c723 0).i (c723 0).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e1013_0 : walkB (c1013 0) (tgts 0) (run code jumpTargets stops (c1013 0).i (c1013 0).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e1021_0 : walkB (c1021 0) (tgts 0) (run code jumpTargets stops (c1021 0).i (c1021 0).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e1032_0 : walkB (c1032 0) (tgts 0) (run code jumpTargets stops (c1032 0).i (c1032 0).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e782_0 : walkB (c782 0) (tgts 0) (run code jumpTargets stops (c782 0).i (c782 0).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e787_0 : walkB (c787 0) (tgts 0) (run code jumpTargets stops (c787 0).i (c787 0).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e790_0 : walkB (c790 0) (tgts 0) (run code jumpTargets stops (c790 0).i (c790 0).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e801_0 : walkB (c801 0) (tgts 0) (run code jumpTargets stops (c801 0).i (c801 0).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e1094_0 : walkB (c1094 0) (tgts 0) (run code jumpTargets stops (c1094 0).i (c1094 0).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e853_0 : walkB (c853 0) (tgts 0) (run code jumpTargets stops (c853 0).i (c853 0).S) = true := by
-  heavy_decide
+  decide +kernel
 
 
 
@@ -89,7 +88,7 @@ theorem ok704_0 : ((run code jumpTargets stops (c704 0).i (c704 0).S).getD []).a
       (pOf (σOf [] (c704 0) (c748 0) l.S) [] (c704 0) (c748 0)) l.S (limOf l.S) &&
       (σOf [] (c704 0) (c748 0) l.S).map (·.1) == [69]))) &&
     ((run code jumpTargets stops (c704 0).i (c704 0).S).getD []).any (·.stop == .call tramp5 723) = true := by
-  heavy_decide
+  decide +kernel
 
 end
 
