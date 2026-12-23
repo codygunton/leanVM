@@ -355,19 +355,6 @@ theorem push_to (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
       · exact .inl (.inr (.inr (.inr (.inr (.inl ⟨i, hi, .inr h⟩)))))
       · exact .inr (freed_regions h)
 
-/-- **The `ProverState`'s alias** at a cut `B` whose region `own 0` is the `ProverState` (ghost 3),
-under ghosts that keep it. -/
-theorem ps_alias {B : Cut2} (hB0 : B.rs[own 0]? = some (3, 288)) (hBa : B.aliases.tail = psA)
-    {g' : Nat → BitVec 64} {d : MachineData} :
-    ∀ q ∈ B.aliases.tail, q.1.eval (B.envAt k g' d) = (B.envAt k g' d).base q.2.1 + BitVec.ofInt 64 q.2.2 := by
-  intro q hq
-  rw [hBa] at hq
-  simp only [psA, List.mem_cons, List.not_mem_nil, or_false] at hq
-  subst hq
-  show g' 3 = _
-  rw [Env.base_eq (show (B.envAt k g' d).regions[own 0]? = _ from regions_some hB0),
-    show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
-
 /-- **From a push's head to the next lane store** (`push0 → ln2`): the root of tree `t` pushed
 (`push_to`), fewer than four scalars waiting (`hcond`), the count loaded at the edge (ghost 144):
 `PL` for the next root `x'`, the sponge the one that observed the root, its bytes sent. -/

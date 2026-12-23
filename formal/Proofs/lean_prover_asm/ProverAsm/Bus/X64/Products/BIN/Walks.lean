@@ -39,8 +39,11 @@ def cntσ : List (Nat × Src) := [(144, .lit (R.ldp 232))]
 /-- A push's head: the proof's length (`256(ps)`) and its end. -/
 def hdσ : List (Nat × Src) := (R.pushσ 146).map fun q => (q.1, .lit q.2)
 
-/-- The layer below's `Vec`s. -/
-def belowσ : List (Nat × Src) := [(129, .lit (below 0)), (130, .lit (below 1)), (131, .lit (below 2))]
+/-- The layer below's `Vec`s: `below t` less 16 (`ptr_t + 24 (layer - 1)`). -/
+def belowσ : List (Nat × Src) :=
+  [(129, .lit (.bin .add .W64 (below 0) (.lit 18446744073709551600))),
+    (130, .lit (.bin .add .W64 (below 1) (.lit 18446744073709551600))),
+    (131, .lit (.bin .add .W64 (below 2) (.lit 18446744073709551600)))]
 
 /-- A tree's nodes: RAX the left, RCX the right. -/
 def nodeσ (t : Nat) : List (Nat × Src) := [(132 + 2 * t, .reg .rax), (133 + 2 * t, .reg .rcx)]
@@ -258,8 +261,21 @@ theorem okMkNx : edgeOk2 (srcσ wkMk.S0 σNx) mk nx 26 wkMk.S0 R.lims = true := 
 theorem okFrNx : edgeOk2 (srcσ wkFr.S0 σNx) fr nx 26 wkFr.S0 R.lims = true := by
   decide +kernel
 
+/-- `λ`'s draw at `BIN.hd`: both leaves write the ground's tag `0` and keep the rest of the sponge,
+and write only the stack and the sponge; the call of `duplex(2816(%rsp), ps)`. -/
+theorem hdTag : (∀ j < 240, findWrite (own 0) j wkHd.S0.mem = if j < 8 then some (.lit 0, j) else none) ∧
+    (∀ j < 240, findWrite (own 0) j wkHd.S1.mem = if j < 8 then some (.lit 0, j) else none) ∧
+    writesWithin wkHd.S0 R.lnLim = true ∧ writesWithin wkHd.S1 R.lnLim = true ∧
+    wkHd.S0.reg .rsp = some (.ptr 8 (-8)) ∧ wkHd.S0.reg .rdi = some (.ptr 8 2816) ∧
+    wkHd.S0.reg .rsi = some (.var 3) := by
+  decide +kernel
+
 theorem callHdDl :
-    callOk2 (srcσ wkHd.S0 []) [] [] hd dl 26 wkHd.S0 R.lims R.duplexLim [] = true := by
+    callOk2 [] [] [] hd dl 26 wkHd.S0 R.lims [(8, 2816, 2816 + 24), (own 0, 0, 240)] [] = true := by
+  decide +kernel
+
+/-- From `BIN.dl`, the leaves write only the stack. -/
+theorem stkDl : writesWithin wkDl.S0 R.stk = true := by
   decide +kernel
 
 theorem callT2Dx0 :

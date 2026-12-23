@@ -71,206 +71,6 @@ theorem cp_eq {env : Env}
   simp only [SBool.eval, CmpOp.apply, Sym.eval, low_W64, Bool.not_eq_false', beq_iff_eq] at h
   exact h
 
-/-- **`cp → dx0`**: four scalars waiting, past the assertion `roots[0] = roots[1]` (`hcond`), the
-call of `duplex(672(%rsp), ps)`, back at `dx0` with the `ProverState`'s sponge `duplexed`. -/
-theorem cp_dx0 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
-    (hSd : duplexStack + 3200 ≤ S) (hD : DuplexSpec)
-    {kr : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8}
-    {g : Nat → BitVec 64} {st st1 : MachineState}
-    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) cp
-      (fun g d => Base m0 g d ∧ PR rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes sp g d ∧ LaneVals a g) g st)
-    (hcond : ∀ j < 3, (SBool.cmp .eq .W64 (.var (135 + j)) (.var (138 + j))).not.eval (cp.envAt k g st.data) = false)
-    (hm : Match (cp.envAt k g st.data) wkCp.S5 st1.data)
-    (hpc : Stop.Ok (cp.envAt k g st.data) k st1 (.call duplexSym dx0.i)) (h4 : sp.pending.length = 4) :
-    Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) dx0
-      (fun g d => Base m0 g d ∧
-        PR rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes (duplexed sp) g d ∧ LanesAt a g ∧
-        sp.pending.length = 4)
-      (gC [] [] [] (cp.envAt k g st.data) st2.data) st2) st1 := by
-  have hb := hA.p.1
-  have hpr := hA.p.2.1
-  have hla : LanesAt a g := ⟨hA.p.2.2, hA.p.2.2.roots (cp_eq hcond)⟩
-  have hfx := hA.fixed
-  have hcpS : Std cp := cut2_std
-  have hdxS : Std dx0 := cut2_std
-  have hs := pre_stack hpre
-  have hS0 := hs.1
-  have hS1 := hs.2.1
-  obtain ⟨hl64, hl1, hl2⟩ := hb.loc
-  let env := cp.envAt k g st.data
-  have hgC : ∀ d, gC [] [] [] env d = g := fun _ => rfl
-  have h3 : g 3 = reg m0 .rdx := hfx.regs .rdx
-  have hps := ps_mem (m0 := m0) (a := a)
-  have hnw3 : (reg m0 .rdx).toNat + 288 ≤ 2 ^ 64 := (region_ok hpre hps).1
-  /- the leaf: the stack only -/
-  have hso1 : SameOutside st.data.dmem st1.data.dmem (InLim env stk) := hm.sameOutside_within hA.wf stkCp.2.1
-  have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-  have hR1 : ∀ x, InLim env stk x → scratchRet m0 S x := fun x h =>
-    E.stackLim_scratch hpre hS hcpS hfx hb (by decide) h
-  have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
-  have hr : rspOf st1.data = g 24 - 8#64 := E.rsp_call hcpS hm cpRegs.1
-  have hrdi : reg st1.data .rdi = g 24 + BitVec.ofNat 64 672 :=
-    (hm.regs .rdi (.ptr 8 672) cpRegs.2.1).trans (by
-      show env.base 8 + BitVec.ofInt 64 672 = _
-      rw [hcpS.base (by omega)]
-      rfl)
-  have hrsi : reg st1.data .rsi = reg m0 .rdx := (hm.regs .rsi (.var 3) cpRegs.2.2).trans h3
-  have h8 : (g 24 - 8#64).toNat = (g 24).toNat - 8 := toNat_sub_ofNat (by omega)
-  have hDS : duplexStack = 296 := rfl
-  have hbase1 : rspOf st1.data - BitVec.ofNat 64 duplexStack = g 24 - BitVec.ofNat 64 304 := by
-    apply BitVec.eq_of_toNat_eq
-    rw [hr, hDS, toNat_sub_ofNat (by rw [h8]; omega), h8, toNat_sub_ofNat (by omega)]
-    omega
-  have hb304 : (g 24 - BitVec.ofNat 64 304).toNat = (g 24).toNat - 304 := toNat_sub_ofNat (by omega)
-  have h672 : (g 24 + BitVec.ofNat 64 672).toNat = (g 24).toNat + 672 := toNat_add_ofNat _ _ (by omega)
-  /- the `ProverState` and the round constants after the leaf -/
-  obtain ⟨σ, -, -, -, -, hpsAt, -⟩ := hpr.rt
-  obtain ⟨pv, ⟨hfs1, -⟩, -, hrc1⟩ := PsAt.stack hpre hpsAt hso1 hk1 hR1
-  obtain ⟨⟨hnwr, -⟩, -, -⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 _
-    (List.mem_append_right _ (List.mem_singleton_self (TranscriptTier.rcAddr, TranscriptTier.rcSize)))
-  have hrcps : Apart (reg m0 .rdx) TranscriptTier.psSize TranscriptTier.rcAddr TranscriptTier.rcSize :=
-    (List.pairwise_append.mp hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2).2.2 _
-      (show _ ∈ a.regions m0 ++ [(sc.tbs 0 + dtpoff, 1)] ++ ProverAsm.Statement.tlsIndexRegions [tlsIndex] from
-        List.mem_append_left _ (List.mem_append_left _ hps)) _ (List.mem_singleton_self _)
-  have hrcS : ∀ i < TranscriptTier.rcSize, ¬scratchRet m0 S (TranscriptTier.rcAddr + BitVec.ofNat 64 i) :=
-    fun i hi => regionsRc_not_stack hpre ⟨_, List.mem_append_right _ (List.mem_singleton_self _), inRange_add_self hi⟩
-  have hpsS : ∀ i < 240, ¬scratchRet m0 S (reg m0 .rdx + BitVec.ofNat 64 i) :=
-    fun i hi => regions_not_stack hpre ⟨_, hps, inRange_add_self (by show i < 288; omega)⟩
-  /- the stack's and the challenge's bytes: the entry's stack -/
-  have hstkS : ∀ i < 304, scratchRet m0 S (g 24 - BitVec.ofNat 64 304 + BitVec.ofNat 64 i) := fun i hi =>
-    (callee_stack hpre hSd hb.loc hr (by
-      show InRange (rspOf st1.data - BitVec.ofNat 64 duplexStack) (duplexStack + 8) _
-      rw [hbase1]
-      exact inRange_add_self hi)).1
-  have houtS : ∀ i < 24, scratchRet m0 S (g 24 + BitVec.ofNat 64 672 + BitVec.ofNat 64 i) := fun i hi => by
-    rw [addr_add]
-    exact loc_scratch hpre hS hb (by omega)
-  have hpre1 : DuplexPre sp st1.data := by
-    refine ⟨hm.df.trans hb.df, callee_stackOk hpre hSd hb.loc hr hk0, hrc1, hrsi ▸ hfs1, ?_, ?_⟩
-    · rw [hrdi]
-      intro i hi
-      have hi' : i < 24 := hi
-      rw [addr_add]
-      exact hk1 _ (hA.wf.mapped 8 (g 24) 3072 ((hcpS.region g (by omega)).trans rfl) (672 + i) (by
-        show 672 + i < 3072; omega))
-    · rw [hrsi, hrdi]
-      unfold stackRegion
-      rw [hbase1]
-      refine ProverAsm.Transcript.X64Tier.disjoint4_iff.mpr ⟨⟨?_, hnwr, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩
-      · show (g 24 - BitVec.ofNat 64 304).toNat + (296 + 8) ≤ 2 ^ 64
-        omega
-      · show (reg m0 .rdx).toNat + 240 ≤ 2 ^ 64
-        omega
-      · show (g 24 + BitVec.ofNat 64 672).toNat + 24 ≤ 2 ^ 64
-        omega
-      · exact LayoutTables.apart_of_sep (Q := scratchRet m0 S) (by decide) (by decide) hstkS hrcS
-      · exact LayoutTables.apart_of_sep (Q := scratchRet m0 S) (by decide) (by decide) hstkS hpsS
-      · unfold Apart
-        rw [hb304, h672]
-        omega
-      · have := hrcps
-        have hp : TranscriptTier.psSize = 288 := rfl
-        have hrs : TranscriptTier.rcSize = 192 := rfl
-        rw [hp, hrs] at this
-        unfold Apart at this ⊢
-        show _ + 192 ≤ _ ∨ _ + 240 ≤ _
-        omega
-      · exact (LayoutTables.apart_of_sep (Q := scratchRet m0 S) (by decide) (by decide) houtS hrcS).symm
-      · exact (LayoutTables.apart_of_sep (Q := scratchRet m0 S) (by decide) (by decide) houtS hpsS).symm
-  /- the bytes `duplex` writes, as the cut's ranges and its stack -/
-  have hreg0 : env.regions[own 0]? = some (g 3, 288) := regions_some (show cp.rs[own 0]? = some (3, 288) from rfl)
-  have hreg8 : env.regions[8]? = some (g 24, 3072) := (hcpS.region g (by omega)).trans rfl
-  have hcl : ∀ x, (InRange (reg st1.data .rsi) stateSize x ∨
-      InRange (reg st1.data .rdi) scalarSize x) → InLim env duplexLim x := by
-    intro x hx
-    rcases hx with hx | hx
-    · have hx' : InRange (g 3 + BitVec.ofNat 64 0) (240 - 0) x := by
-        rw [show g 3 + BitVec.ofNat 64 0 = g 3 from BitVec.add_zero _, h3, ← hrsi]
-        exact hx
-      obtain ⟨q, hq, h⟩ := inLim_range (lo := 0) (hi := 240) hreg0 (by rw [h3]; omega) hx' (by omega)
-      obtain rfl := List.mem_singleton.mp hq
-      exact ⟨_, by simp [duplexLim], h⟩
-    · rw [hrdi] at hx
-      obtain ⟨q, hq, h⟩ := inLim_range (lo := 672) (hi := 696) hreg8 (by omega) hx (by omega)
-      obtain rfl := List.mem_singleton.mp hq
-      exact ⟨_, by simp [duplexLim], h⟩
-  have hclS : ∀ x, (InRange (reg st1.data .rsi) stateSize x ∨
-      InRange (reg st1.data .rdi) scalarSize x) →
-      scratchRet m0 S x ∨ InRange (reg m0 .rdx) 240 x := by
-    intro x hx
-    rcases hx with hx | hx
-    · exact .inr (hrsi ▸ hx)
-    · rw [hrdi] at hx
-      obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hx
-      exact .inl (houtS i hi)
-  /- the leaf's writes to the `ProverState`: an argument's bytes; none to own region 1, not a region here -/
-  have hown0 : ∀ {hi : Nat}, hi ≤ 288 → ∀ x, InLim env [(own 0, 0, hi)] x → InRegions (a.regions m0) x := by
-    intro hi hhi x ⟨q, hq, b, sz, hrb, h1, h2⟩
-    obtain rfl := List.mem_singleton.mp hq
-    rw [hreg0] at hrb
-    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hrb)
-    rw [h3] at h1 h2
-    exact ⟨_, hps, (inRange_iff hnw3).mpr ⟨by simp only at h1; omega, by simp only at h2; omega⟩⟩
-  have hown1 : ∀ x, ¬InLim env [(own 1, 0, 24)] x := fun x ⟨q, hq, b, sz, hrb, _⟩ => by
-    obtain rfl := List.mem_singleton.mp hq
-    exact absurd (regions_lt (B := cp) hrb) (by decide)
-  refine Eventually.mono (pcall hpre hS hcpS hdxS hA hm hpc (hD sp) hpre1 (σ := []) (res := []) (resM := [])
-    (p := 26) (lim := lims) (clim := duplexLim) callCp (by decide) (by decide) ?_
-    (Rc := scratch st1.data duplexStack) (Q' := fun g d =>
-      PR rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes (duplexed sp) g d ∧ LanesAt a g ∧
-        sp.pending.length = 4) ?_) fun _ h => h
-  · -- the leaf's and the callee's ranges
-    intro q hq
-    simp only [show cp.dirty.tail = [(24, 0, 1)] from rfl, lims, duplexLim, List.cons_append, List.nil_append,
-      List.mem_cons, List.not_mem_nil, or_false] at hq
-    rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    · exact .inr fun x h st2 => .inl (task_dirty (cut3_task g) (cut3_task _) (by decide) rfl h)
-    · exact .inl rfl
-    · exact .inl rfl
-    · exact .inr fun x h st2 => .inr (.inr (hown0 le_rfl x h))
-    · exact .inr fun x h st2 => absurd h (hown1 x)
-    · exact .inl rfl
-    · exact .inr fun x h st2 => .inr (.inr (hown0 (by decide) x h))
-  intro st2 ⟨hc2, hfs2, hso2, ⟨hsv2, hk2⟩, hdf2⟩
-  rw [hgC]
-  /- what the leaf and the call wrote -/
-  have hR : ∀ x, (InLim env stk x ∨ InRange (reg st1.data .rsi) stateSize x ∨
-      InRange (reg st1.data .rdi) scalarSize x ∨ scratch st1.data duplexStack x) →
-      scratchRet m0 S x ∨ InRange (reg m0 .rdx) 240 x := by
-    intro x hx
-    rcases hx with h | h | h | h
-    · exact .inl (hR1 x h)
-    · exact hclS x (.inl h)
-    · exact hclS x (.inr h)
-    · exact .inl (callee_stack hpre hSd hb.loc hr (Nat.lt_of_lt_of_le h (Nat.le_add_right _ _))).1
-  have hso : SameOutside st.data.dmem st2.data.dmem _ := hso1.trans hso2
-  have hk : Kept st.data.dmem st2.data.dmem := hk1.trans hk2
-  refine ⟨⟨hso2.mono fun x h => ?_, fun x h => .inl (callee_out hpre hSd hb.loc hr h),
-      fun r b n hbr i hi => E.callee_apart hpre hSd hcpS hA hr (fun r hr h8 h9 => by
-        simp only [cp, cut3, cut2, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
-          or_false] at hr
-        omega) hbr hi, hk2, hsv2⟩,
-    fresh2_none (by decide), ?_, ?_, hdf2,
-    PR.frame hpre hpr (Base.next (fun _ _ => rfl) hb hdf2) (fun _ _ => rfl) hso hk
-      (fun x h => (hR x h).imp_right (sponge_arg hpre)) (psHdr_not hpre hR) hpr.rest fun σ' hp =>
-        PsAt.frame hpre hp hso hk hR (hrsi ▸ hfs2), hla, h4⟩
-  · rcases h with h | h | h
-    · exact .inl (hcl x (.inl h))
-    · exact .inl (hcl x (.inr h))
-    · exact .inr (.inl h)
-  · -- the alias: `ps` the region's base
-    intro q hq
-    simp only [dx0, dx, cut3, cut2, psA, List.tail_cons, List.mem_cons, List.not_mem_nil, or_false] at hq
-    subst hq
-    show g 3 = _
-    rw [Env.base_eq (show (dx0.envAt k g st2.data).regions[own 0]? = _ from
-      regions_some (show dx0.rs[own 0]? = some (3, 288) from rfl)), show BitVec.ofInt 64 0 = 0#64 from rfl,
-      BitVec.add_zero]
-  · intro q hq
-    exact absurd hq (by
-      rw [List.drop_eq_nil_of_le (by simp [dx0, dx, cut3, cut2, alignB, constAl, consts_length])]
-      exact List.not_mem_nil)
-
 /-- **The scalar `x`'s limbs** in ghosts `xg` to `xg + 2`. -/
 def XLanes (x : E) (xg : Nat) (g : Nat → BitVec 64) : Prop := ∀ j : Fin 3, g (xg + j.val) = (x.limb j).lane.toBitVec
 
@@ -441,7 +241,7 @@ theorem dx0_ln0 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
       (gOf [(144, ldp 232)] (dx0.envAt k g st.data)) st' :=
   have h4 := hA.p.2.2.2
   to_ln (A := dx0) (B := ln0) hpre hS cut2_std ln_std rfl rfl rfl cut3_task rfl (by decide) ln_task (by decide)
-    rfl rfl lanesAt_keep (hA.mapP fun h => ⟨h.1, h.2.1, h.2.2.1⟩) hm hpc okDx0Ln0 stkCp.2.2
+    rfl rfl lanesAt_keep (hA.mapP fun h => ⟨h.1, h.2.1, h.2.2.1⟩) hm hpc okDx0Ln0 stkCp.2.2.1
     (ProverAsm.Transcript.X64Tier.observed_duplexed h4 _) (by rw [show (duplexed sp).pending = [] from rfl]; decide)
 
 
@@ -476,7 +276,8 @@ theorem fresh_born (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
     (htask : (B.regions g')[24]? = some (g' taskG, 1)) (hgt : g' taskG = sc.tbs 0 + dtpoff)
     {r : Nat} (hrb : r ∈ B.born) {b : BitVec 64} {n : Nat} (hn : 0 < n)
     (hm : Mapped d'.dmem b n) (hnw : NoWrap b n) (hy : ∀ i < n, OutH σ0 m0 T sc a (b + BitVec.ofNat 64 i))
-    (hown : ∀ r2 b2 n2, r2 ≠ r → 24 < r2 → (B.regions g')[r2]? = some (b2, n2) → Apart b n b2 n2) :
+    (hown : ∀ r2 b2 n2, r2 ≠ r → 24 < r2 → (r ∉ B.ro ∨ r2 ∉ B.ro) → (B.regions g')[r2]? = some (b2, n2) →
+      Apart b n b2 n2) :
     Mapped d'.dmem b n ∧ NoWrap b n ∧
       (∀ r2 b2 n2, r2 ≠ r → (B.regions g')[r2]? = some (b2, n2) → (r ∉ B.ro ∨ r2 ∉ B.ro) →
         Apart b n b2 n2) ∧
@@ -497,9 +298,9 @@ theorem fresh_born (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
       · exact .inr h
       · exact .inl (.inr (.inr (.inl h)))
       · exact .inl (.inr (.inr (.inr h)))
-  refine ⟨hm, hnw, fun r2 b2 n2 hne hrb2 _ => ?_, fun h => absurd hrb h, fun _ i hi => ?_⟩
+  refine ⟨hm, hnw, fun r2 b2 n2 hne hrb2 hro2 => ?_, fun h => absurd hrb h, fun _ i hi => ?_⟩
   · rcases Nat.lt_or_ge 24 r2 with h24 | h24
-    · exact hown r2 b2 n2 hne h24 hrb2
+    · exact hown r2 b2 n2 hne h24 hro2 hrb2
     rcases Nat.lt_or_ge r2 24 with hlt | hge
     · have e := hBs.region g' hlt
       rw [hrb2] at e
@@ -639,6 +440,249 @@ theorem lnLim_scratch (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpof
     rw [h3] at h1 h2
     exact .inr ((inRange_iff (by omega)).mpr ⟨by simp only at h1; omega, by simp only at h2; omega⟩)
 
+/-- **The `ProverState`'s alias** at a cut `B` whose region `own 0` is the `ProverState` (ghost 3),
+under ghosts that keep it. -/
+theorem ps_alias {B : Cut2} (hB0 : B.rs[own 0]? = some (3, 288)) (hBa : B.aliases.tail = psA)
+    {g' : Nat → BitVec 64} {d : MachineData} :
+    ∀ q ∈ B.aliases.tail, q.1.eval (B.envAt k g' d) = (B.envAt k g' d).base q.2.1 + BitVec.ofInt 64 q.2.2 := by
+  intro q hq
+  rw [hBa] at hq
+  simp only [psA, List.mem_cons, List.not_mem_nil, or_false] at hq
+  subst hq
+  show g' 3 = _
+  rw [Env.base_eq (show (B.envAt k g' d).regions[own 0]? = _ from regions_some hB0),
+    show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+
+/-- **A call of `duplex(o(%rsp), ps)`** from a standard cut `A` (the `ProverState` its own region 0,
+no region past it), its leaf writing the stack and the sponge (`lnLim`), the sponge `h1` there: back
+at `B` with the `ProverState`'s sponge `duplexed h1`, the challenge at `o(%rsp)`, the ghosts after the
+call (`resM`, words the call wrote) keeping `PR`'s and the facts `L`. -/
+theorem duplex_call (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+    (hSd : duplexStack + 3200 ≤ S) (hD : DuplexSpec)
+    {A B : Cut2} (hAs : Std A) (hBs : Std B) (hA0 : A.rs[own 0]? = some (3, 288)) (hAl : A.rs.length = 26)
+    (hAd : A.dirty.tail = [(24, 0, 1)]) (hAt : ∀ g, (A.regions g)[24]? = some (g taskG, 1)) (hAb : A.born = [8, 9])
+    (hB0 : B.rs[own 0]? = some (3, 288)) (hBl : B.rs.length ≤ 26) (hBt : ∀ g, (B.regions g)[24]? = some (g taskG, 1))
+    (hBd : (24, 0, 1) ∈ B.dirty) (hBa : B.aliases.tail = psA) (hBb : B.bounds.drop 17 = [])
+    {o : Nat} (ho : o + 24 ≤ 3072) (hoS : StackLim (8, o, o + 24) = true) {resM : List (Nat × Nat × Nat)} (hres : (exOf [] resM).all keyOk = true)
+    {L L' : (Nat → BitVec 64) → Prop} {kr : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8}
+    {h h1 : Sponge} {g : Nat → BitVec 64} {st st1 : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
+      (fun g d => Base m0 g d ∧ PR rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes h g d ∧ L g) g st)
+    {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st1.data)
+    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call duplexSym B.i))
+    (hok : callOk2 [] [] resM A B 26 Sy lims [(8, o, o + 24), (own 0, 0, 240)] [] = true)
+    (hw : writesWithin Sy lnLim = true) (hrsp : Sy.reg .rsp = some (.ptr 8 (-8)))
+    (hrdi : Sy.reg .rdi = some (.ptr 8 o)) (hrsi : Sy.reg .rsi = some (.var 3))
+    (hfs1 : TranscriptTier.FsAt st1.data.dmem (reg m0 .rdx) h1)
+    (hgk : ∀ d2 j, (j = 26 ∨ j = taskG ∨ (∃ t, j = E.blkG t) ∨ (120 ≤ j ∧ j < 129) ∨ j = 423) →
+      gC [] [] resM (A.envAt k g st.data) d2 j = g j)
+    (hL : ∀ d2 : MachineData, L g → EsAt d2.dmem (g 24 + BitVec.ofNat 64 o) [challengeOf (duplexed h1).state] →
+      L' (gC [] [] resM (A.envAt k g st.data) d2)) :
+    Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
+      (fun g d => Base m0 g d ∧ PR rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes (duplexed h1) g d ∧ L' g)
+      (gC [] [] resM (A.envAt k g st.data) st2.data) st2) st1 := by
+  have hb := hA.p.1
+  have hpr := hA.p.2.1
+  have hla := hA.p.2.2
+  have hfx := hA.fixed
+  have hs := pre_stack hpre
+  have hS0 := hs.1
+  have hS1 := hs.2.1
+  obtain ⟨hl64, hl1, hl2⟩ := hb.loc
+  let env := A.envAt k g st.data
+  have h3 : g 3 = reg m0 .rdx := hfx.regs .rdx
+  have hps := ps_mem (m0 := m0) (a := a)
+  have hnw3 : (reg m0 .rdx).toNat + 288 ≤ 2 ^ 64 := (region_ok hpre hps).1
+  /- the leaf: the stack and the sponge -/
+  have hso1 : SameOutside st.data.dmem st1.data.dmem (InLim env lnLim) := hm.sameOutside_within hA.wf hw
+  have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
+  have hR1 := lnLim_scratch (k := k) hpre hS hAs hA0 hfx hb (d := st.data)
+  have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
+  have hr : rspOf st1.data = g 24 - 8#64 := E.rsp_call hAs hm hrsp
+  have hrdi : reg st1.data .rdi = g 24 + BitVec.ofNat 64 o :=
+    (hm.regs .rdi (.ptr 8 o) hrdi).trans (by
+      show env.base 8 + BitVec.ofInt 64 o = _
+      rw [hAs.base (by omega)]
+      rfl)
+  have hrsi : reg st1.data .rsi = reg m0 .rdx := (hm.regs .rsi (.var 3) hrsi).trans h3
+  have h8 : (g 24 - 8#64).toNat = (g 24).toNat - 8 := toNat_sub_ofNat (by omega)
+  have hDS : duplexStack = 296 := rfl
+  have hbase1 : rspOf st1.data - BitVec.ofNat 64 duplexStack = g 24 - BitVec.ofNat 64 304 := by
+    apply BitVec.eq_of_toNat_eq
+    rw [hr, hDS, toNat_sub_ofNat (by rw [h8]; omega), h8, toNat_sub_ofNat (by omega)]
+    omega
+  have hb304 : (g 24 - BitVec.ofNat 64 304).toNat = (g 24).toNat - 304 := toNat_sub_ofNat (by omega)
+  have h672 : (g 24 + BitVec.ofNat 64 o).toNat = (g 24).toNat + o := toNat_add_ofNat _ _ (by omega)
+  /- the `ProverState` and the round constants after the leaf -/
+  obtain ⟨σ, -, -, -, -, hpsAt, -⟩ := hpr.rt
+  obtain ⟨pv, -, -, hrc1⟩ := PsAt.frame hpre hpsAt hso1 hk1 hR1 hfs1
+  obtain ⟨⟨hnwr, -⟩, -, -⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 _
+    (List.mem_append_right _ (List.mem_singleton_self (TranscriptTier.rcAddr, TranscriptTier.rcSize)))
+  have hrcps : Apart (reg m0 .rdx) TranscriptTier.psSize TranscriptTier.rcAddr TranscriptTier.rcSize :=
+    (List.pairwise_append.mp hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2).2.2 _
+      (show _ ∈ a.regions m0 ++ [(sc.tbs 0 + dtpoff, 1)] ++ ProverAsm.Statement.tlsIndexRegions [tlsIndex] from
+        List.mem_append_left _ (List.mem_append_left _ hps)) _ (List.mem_singleton_self _)
+  have hrcS : ∀ i < TranscriptTier.rcSize, ¬scratchRet m0 S (TranscriptTier.rcAddr + BitVec.ofNat 64 i) :=
+    fun i hi => regionsRc_not_stack hpre ⟨_, List.mem_append_right _ (List.mem_singleton_self _), inRange_add_self hi⟩
+  have hpsS : ∀ i < 240, ¬scratchRet m0 S (reg m0 .rdx + BitVec.ofNat 64 i) :=
+    fun i hi => regions_not_stack hpre ⟨_, hps, inRange_add_self (by show i < 288; omega)⟩
+  /- the stack's and the challenge's bytes: the entry's stack -/
+  have hstkS : ∀ i < 304, scratchRet m0 S (g 24 - BitVec.ofNat 64 304 + BitVec.ofNat 64 i) := fun i hi =>
+    (callee_stack hpre hSd hb.loc hr (by
+      show InRange (rspOf st1.data - BitVec.ofNat 64 duplexStack) (duplexStack + 8) _
+      rw [hbase1]
+      exact inRange_add_self hi)).1
+  have houtS : ∀ i < 24, scratchRet m0 S (g 24 + BitVec.ofNat 64 o + BitVec.ofNat 64 i) := fun i hi => by
+    rw [addr_add]
+    exact loc_scratch hpre hS hb (by omega)
+  have hpre1 : DuplexPre h1 st1.data := by
+    refine ⟨hm.df.trans hb.df, callee_stackOk hpre hSd hb.loc hr hk0, hrc1, hrsi ▸ hfs1, ?_, ?_⟩
+    · rw [hrdi]
+      intro i hi
+      have hi' : i < 24 := hi
+      rw [addr_add]
+      exact hk1 _ (hA.wf.mapped 8 (g 24) 3072 ((hAs.region g (by omega)).trans rfl) (o + i) (by
+        show o + i < 3072; omega))
+    · rw [hrsi, hrdi]
+      unfold stackRegion
+      rw [hbase1]
+      refine ProverAsm.Transcript.X64Tier.disjoint4_iff.mpr ⟨⟨?_, hnwr, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩
+      · show (g 24 - BitVec.ofNat 64 304).toNat + (296 + 8) ≤ 2 ^ 64
+        omega
+      · show (reg m0 .rdx).toNat + 240 ≤ 2 ^ 64
+        omega
+      · show (g 24 + BitVec.ofNat 64 o).toNat + 24 ≤ 2 ^ 64
+        omega
+      · exact LayoutTables.apart_of_sep (Q := scratchRet m0 S) (by decide) (by decide) hstkS hrcS
+      · exact LayoutTables.apart_of_sep (Q := scratchRet m0 S) (by decide) (by decide) hstkS hpsS
+      · unfold Apart
+        rw [hb304, h672]
+        omega
+      · have := hrcps
+        have hp : TranscriptTier.psSize = 288 := rfl
+        have hrs : TranscriptTier.rcSize = 192 := rfl
+        rw [hp, hrs] at this
+        unfold Apart at this ⊢
+        show _ + 192 ≤ _ ∨ _ + 240 ≤ _
+        omega
+      · exact (LayoutTables.apart_of_sep (Q := scratchRet m0 S) (by decide) (by decide) houtS hrcS).symm
+      · exact (LayoutTables.apart_of_sep (Q := scratchRet m0 S) (by decide) (by decide) houtS hpsS).symm
+  /- the bytes `duplex` writes, as the cut's ranges and its stack -/
+  have hreg0 : env.regions[own 0]? = some (g 3, 288) := regions_some hA0
+  have hreg8 : env.regions[8]? = some (g 24, 3072) := (hAs.region g (by omega)).trans rfl
+  have hcl : ∀ x, (InRange (reg st1.data .rsi) stateSize x ∨
+      InRange (reg st1.data .rdi) scalarSize x) → InLim env [(8, o, o + 24), (own 0, 0, 240)] x := by
+    intro x hx
+    rcases hx with hx | hx
+    · have hx' : InRange (g 3 + BitVec.ofNat 64 0) (240 - 0) x := by
+        rw [show g 3 + BitVec.ofNat 64 0 = g 3 from BitVec.add_zero _, h3, ← hrsi]
+        exact hx
+      obtain ⟨q, hq, h⟩ := inLim_range (lo := 0) (hi := 240) hreg0 (by rw [h3]; omega) hx' (by omega)
+      obtain rfl := List.mem_singleton.mp hq
+      exact ⟨_, by simp, h⟩
+    · rw [hrdi] at hx
+      obtain ⟨q, hq, h⟩ := inLim_range (lo := o) (hi := o + 24) hreg8 (by omega) (by rwa [Nat.add_sub_cancel_left]) (by omega)
+      obtain rfl := List.mem_singleton.mp hq
+      exact ⟨_, by simp, h⟩
+  have hclS : ∀ x, (InRange (reg st1.data .rsi) stateSize x ∨
+      InRange (reg st1.data .rdi) scalarSize x) →
+      scratchRet m0 S x ∨ InRange (reg m0 .rdx) 240 x := by
+    intro x hx
+    rcases hx with hx | hx
+    · exact .inr (hrsi ▸ hx)
+    · rw [hrdi] at hx
+      obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hx
+      exact .inl (houtS i hi)
+  /- the leaf's writes to the `ProverState`: an argument's bytes; none to own region 1, not a region here -/
+  have hown0 : ∀ {hi : Nat}, hi ≤ 288 → ∀ x, InLim env [(own 0, 0, hi)] x → InRegions (a.regions m0) x := by
+    intro hi hhi x ⟨q, hq, b, sz, hrb, h1, h2⟩
+    obtain rfl := List.mem_singleton.mp hq
+    rw [hreg0] at hrb
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hrb)
+    rw [h3] at h1 h2
+    exact ⟨_, hps, (inRange_iff hnw3).mpr ⟨by simp only at h1; omega, by simp only at h2; omega⟩⟩
+  have hown1 : ∀ x, ¬InLim env [(own 1, 0, 24)] x := fun x ⟨q, hq, b, sz, hrb, _⟩ => by
+    obtain rfl := List.mem_singleton.mp hq
+    exact absurd (regions_lt (B := A) hrb) (by rw [hAl]; decide)
+  refine Eventually.mono (pcall hpre hS hAs hBs hA hm hpc (hD h1) hpre1 (σ := []) (res := []) (resM := resM)
+    (p := 26) (lim := lims) (clim := [(8, o, o + 24), (own 0, 0, 240)]) hok (by decide) hres ?_
+    (Rc := scratch st1.data duplexStack) (Q' := fun g d =>
+      PR rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes (duplexed h1) g d ∧ L' g) ?_) fun _ h => h
+  · -- the leaf's and the callee's ranges
+    intro q hq
+    simp only [hAd, lims, List.cons_append, List.nil_append,
+      List.mem_cons, List.not_mem_nil, or_false] at hq
+    rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    · exact .inr fun x h st2 => .inl (task_dirty (hAt g) (hBt _) hBd (hgk st2.data taskG (.inr (.inl rfl))) h)
+    · exact .inl rfl
+    · exact .inl rfl
+    · exact .inr fun x h st2 => .inr (.inr (hown0 le_rfl x h))
+    · exact .inr fun x h st2 => absurd h (hown1 x)
+    · exact .inl hoS
+    · exact .inr fun x h st2 => .inr (.inr (hown0 (by decide) x h))
+  intro st2 ⟨hc2, hfs2, hso2, ⟨hsv2, hk2⟩, hdf2⟩
+  have hgb : ∀ j, BaseG j → gC [] [] resM env st2.data j = g j := fun j hj => gC_base (by decide) hres hj
+  /- what the leaf and the call wrote -/
+  have hR : ∀ x, (InLim env lnLim x ∨ InRange (reg st1.data .rsi) stateSize x ∨
+      InRange (reg st1.data .rdi) scalarSize x ∨ scratch st1.data duplexStack x) →
+      scratchRet m0 S x ∨ InRange (reg m0 .rdx) 240 x := by
+    intro x hx
+    rcases hx with h | h | h | h
+    · exact (hR1 x h)
+    · exact hclS x (.inl h)
+    · exact hclS x (.inr h)
+    · exact .inl (callee_stack hpre hSd hb.loc hr (Nat.lt_of_lt_of_le h (Nat.le_add_right _ _))).1
+  have hso : SameOutside st.data.dmem st2.data.dmem _ := hso1.trans hso2
+  have hk : Kept st.data.dmem st2.data.dmem := hk1.trans hk2
+  refine ⟨⟨hso2.mono fun x h => ?_, fun x h => .inl (callee_out hpre hSd hb.loc hr h),
+      fun r b n hbr i hi => E.callee_apart hpre hSd hAs hA hr (fun r hr h8 h9 => by
+        rw [hAb] at hr
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+        omega) hbr hi, hk2, hsv2⟩,
+    fresh2_none hBl, ?_, ?_, hdf2,
+    PR.frame hpre hpr (Base.next hgb hb hdf2) (hgk st2.data) hso hk
+      (fun x h => (hR x h).imp_right (sponge_arg hpre)) (psHdr_not hpre hR) hpr.rest fun σ' hp =>
+        PsAt.frame hpre hp hso hk hR (hrsi ▸ hfs2), hL st2.data hla ?_⟩
+  · rcases h with h | h | h
+    · exact .inl (hcl x (.inl h))
+    · exact .inl (hcl x (.inr h))
+    · exact .inr (.inl h)
+  · exact ps_alias hB0 hBa
+  · intro q hq
+    rw [hBb] at hq
+    cases hq
+  · -- the challenge at `o(%rsp)`
+    refine ⟨by unfold NoWrap; rw [h672]; simp; omega, ?_⟩
+    rw [← hrdi]
+    simpa using hc2
+
+/-- **`cp → dx0`**: four scalars waiting, past the assertion `roots[0] = roots[1]` (`hcond`), the
+call of `duplex(672(%rsp), ps)` (`duplex_call`), back at `dx0` with the `ProverState`'s sponge
+`duplexed`. -/
+theorem cp_dx0 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+    (hSd : duplexStack + 3200 ≤ S) (hD : DuplexSpec)
+    {kr : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8}
+    {g : Nat → BitVec 64} {st st1 : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) cp
+      (fun g d => Base m0 g d ∧ PR rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes sp g d ∧ LaneVals a g) g st)
+    (hcond : ∀ j < 3, (SBool.cmp .eq .W64 (.var (135 + j)) (.var (138 + j))).not.eval (cp.envAt k g st.data) = false)
+    (hm : Match (cp.envAt k g st.data) wkCp.S5 st1.data)
+    (hpc : Stop.Ok (cp.envAt k g st.data) k st1 (.call duplexSym dx0.i)) (h4 : sp.pending.length = 4) :
+    Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) dx0
+      (fun g d => Base m0 g d ∧
+        PR rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes (duplexed sp) g d ∧ LanesAt a g ∧
+        sp.pending.length = 4)
+      (gC [] [] [] (cp.envAt k g st.data) st2.data) st2) st1 := by
+  have hla : LanesAt a g := ⟨hA.p.2.2, hA.p.2.2.roots (cp_eq hcond)⟩
+  have hR : ∀ x, InLim (cp.envAt k g st.data) stk x → scratchRet m0 S x := fun x h =>
+    E.stackLim_scratch hpre hS cut2_std hA.fixed hA.p.1 (by decide) h
+  obtain ⟨σ, -, -, -, -, hpsAt, -⟩ := hA.p.2.1.rt
+  obtain ⟨pv, ⟨hfs1, -⟩, -⟩ := PsAt.stack hpre hpsAt (hm.sameOutside_within hA.wf stkCp.2.1) (hm.kept_ro hA.wf) hR
+  exact duplex_call (A := cp) (B := dx0) hpre hS hSd hD cut2_std cut2_std rfl rfl rfl cut3_task rfl rfl (by decide)
+    cut3_task (by decide) rfl (List.drop_eq_nil_of_le (by simp [dx0, dx, cut3, cut2, alignB, constAl, consts_length]))
+    (o := 672) (by decide) rfl (by decide) (L := fun g => LanesAt a g) (hA.mapP fun h => ⟨h.1, h.2.1, hla⟩) hm hpc callCp
+    stkCp.2.2.2 cpRegs.1 cpRegs.2.1 cpRegs.2.2 hfs1 (fun _ _ _ => rfl) fun _ h _ => ⟨h, h4⟩
+
 /-- **To a push's head** (`P`) from a cut `A` whose `PR` sends `x` next and has room for its 24
 bytes, the leaf writing only the stack and the `ProverState`'s state (`lnLim`) and leaving there the
 sponge that observed `x` (`hfs'`): `PH`; the push's 24 bytes after the proof's (own region 1, born
@@ -770,7 +814,7 @@ theorem to_push (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
     rw [show gOf (pushσ gE) (A.envAt k g st.data) gE = _ from hgE']
     exact fresh_born hpre hS hAs hPs (fun r hr => by rw [hAb] at hr; simp only [List.mem_cons, List.not_mem_nil, or_false] at hr; omega) hA (fun j hj => gOf_base hkeys hj) hb'
       (hPt _) (by rw [hg taskG (by decide)]; exact hpr.task) hPborn (by decide)
-      (fun i hi => hk _ (hmB.shift hle i hi)) (hnwB.shift hle (by decide)) hy (fun r2 b2 n2 hne h24 hrb2 => by
+      (fun i hi => hk _ (hmB.shift hle i hi)) (hnwB.shift hle (by decide)) hy (fun r2 b2 n2 hne h24 _ hrb2 => by
         have hl := regions_lt (B := P) hrb2
         rw [hPl] at hl
         obtain rfl : r2 = own 0 := by unfold own at hne ⊢; omega
