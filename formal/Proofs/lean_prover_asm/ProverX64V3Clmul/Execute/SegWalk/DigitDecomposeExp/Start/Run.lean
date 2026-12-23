@@ -397,7 +397,7 @@ theorem start_run (T : TCtx k c Sd y) {R : MachineState → Prop}
         (PutKit.cut_rsp (X := X2 c y (c.fp + cs) n) (B := own1N) (rest := []) rfl rfl hA1N
           hg2) hdf1)
     have hbo : (so XX).seg.own = c.s.seg.own := soOwn
-    refine (obs_done T.hp T.hO T.hpg T.hG L2 hbo hA1).bind fun st1 h1 ↦ ?_
+    refine (obs_done T.hp T.hO T.hG L2 hbo hA1).bind fun st1 h1 ↦ ?_
     rcases h1 with ⟨g1, hB⟩ | h1
     · exact obs2_run T hDone hres hn hcs ht2 L2 kB hB
     · exact .done _ (hDone _ (.inr (.inr h1)))

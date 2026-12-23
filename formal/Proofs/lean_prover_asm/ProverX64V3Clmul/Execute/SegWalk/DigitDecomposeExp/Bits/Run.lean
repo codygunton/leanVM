@@ -240,7 +240,7 @@ theorem head_run (T : TCtx k c Sd y) {s1 : SegMem GPow} {Q : SegHdrs → Prop}
     Eventually (step1 Host.exe) (Done k c (fw c) RES) st := by
   have hnd := TCtx'.nd32 T
   have L : LCtx k c s1 ⟨y.ndigits, bb, st0, n, y.digitBits⟩ :=
-    ⟨T.hp, T.hO, T.hG, T.hSp, T.H.toHandlerPre, T.hpg, hown, hnd, hbb, hst, hn, T.hdb⟩
+    ⟨T.hp, T.hO, T.hG, T.hSp, T.H.toHandlerPre, hown, hnd, hbb, hst, hn, T.hdb⟩
   refine (Body.loop_run L hn0 (head_at T (D := ⟨y.ndigits, bb, st0, n, y.digitBits⟩) rfl hA hN hn
     h35 hnd h36 hst h37 h49 (show bb < 2 ^ 32 by unfold maxCells at hbb; omega))).mono fun _ h ↦ ?_
   rcases h with h | h

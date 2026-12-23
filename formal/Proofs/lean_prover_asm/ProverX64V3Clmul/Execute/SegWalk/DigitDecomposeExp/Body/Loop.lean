@@ -3,7 +3,6 @@ module
 public import ProverX64V3Clmul.Execute.SegWalk.DigitDecomposeExp.Body.Iter
 public import ProverX64V3Clmul.Execute.SegWalk.DigitDecomposeExp.Contract
 public import ProverX64V3Clmul.Execute.SegWalk.PutKit.Loop
-public import ProverX64V3Clmul.Execute.SegWalk.DigitDecomposeExp.Start.Setup
 
 /-!
 # `walk::<Segment>`'s `DigitDecomposeExp` handler (x86-64), the digit loop as a whole
@@ -27,7 +26,7 @@ open ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.SegmentsSegment (code)
 open ProverX64V3Clmul.Execute.SegWalk.PutKit (PCtx PutStep.of_stepped frIn_of)
-open ProverX64V3Clmul.Execute.SegWalk.PutEach (PutStep putEachSeg putEachSeg_own kept)
+open ProverX64V3Clmul.Execute.SegWalk.PutEach (PutStep putEachSeg kept)
 open ProverX64V3Clmul.Execute.SegWalk.BitDecomposeExp.Body (IterW frame_num kept_word)
 open ProverAsm.Model.Segments (SegMem)
 open ProverAsm.Model.Hints (GPow)
@@ -36,7 +35,7 @@ open ProverAsm.Model.Execute (maxCells)
 @[expose] public section
 
 /-- **The handler's facts the loop keeps**: its code placed, its callees' contracts, its
-precondition, the own cells in the pages, the loop's first machine's own ranges, the loop's bounds
+precondition, the loop's first machine's own ranges, the loop's bounds
 (`ndigits` a `u32`, the run below `MAX_CELLS`, `st` a `u32`, `n` a `u128`, `digit_bits ≤ 64`). -/
 structure LCtx [Host] (k : Nat) (c : HCtx) (s1 : SegMem GPow) (D : DL) : Prop where
   hp : Placed code k
@@ -45,7 +44,6 @@ structure LCtx [Host] (k : Nat) (c : HCtx) (s1 : SegMem GPow) (D : DL) : Prop wh
     c.rt c.S
   hSp : SpreadSpec c.rt c.S
   H : HandlerPre c
-  hpg : OwnPaged c
   own : s1.seg.own = c.s.seg.own
   nd32 : D.nd < 2 ^ 32
   bbLt : D.bb + D.nd ≤ maxCells
@@ -127,20 +125,16 @@ theorem iter_head (L : LCtx k c s1 D) (hj : j < D.nd) {st : MachineState}
   let X : PCtx := ⟨c.at σ' h' (putEachSeg s1 D.bb (digitF D) j) tb' st.data, D.bb + j,
     digitF D j, loopEx D c.q j⟩
   have HX : HFrame X.d := HFrame.at HF hs hA.rsp hA.df
-  have hown : (putEachSeg s1 D.bb (digitF D) j).seg.own = c.s.seg.own :=
-    (putEachSeg_own j).trans L.own
   have LA : LoopAt X D j :=
     { rbp := hA.rbp, segW := hA.segW, ndW := hA.ndW, bbW := hA.bbW, stW := hA.stW, n0 := hA.n0,
       n1 := hA.n1, maskW := hA.maskW, hintW := hA.hintW, c27 := hA.c27, dbW := hA.dbW,
       hint := hintOk_at HF L.H.hint hs, df := hA.df, jlt := hj, nd32 := L.nd32,
       bbLt := L.bbLt, st32 := L.st32, nlt := L.nlt, dbLe := L.dbLe, t := rfl, v := rfl,
       ex := rfl }
-  have hpg : ∀ t, X.d.s.own t = true → t / pageCells < X.d.n := fun t ht ↦
-    L.hpg t (by rw [← Start.own_eq hown]; exact ht)
   have hN := frame_num (X := X) HX
   have hst : st = ⟨st.data, Host.addrOf (k + 4016)⟩ := by rw [← hA.pc]
   rw [hst]
-  refine (iter_run L.hp L.hO L.hG L.hSp HX LA hpg).bind fun st1 h ↦ ?_
+  refine (iter_run L.hp L.hO L.hG L.hSp HX LA).bind fun st1 h ↦ ?_
   rcases h with ⟨_, hE⟩ | h
   · refine (exit_next L.hp HX LA hE).mono fun st' hO' ↦ ?_
     unfold IterOut at hO'
