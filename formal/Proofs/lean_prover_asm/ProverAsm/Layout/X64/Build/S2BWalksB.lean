@@ -4,12 +4,16 @@ public import ProverAsm.Layout.X64.Build.S2BWalksB_0
 public import ProverAsm.Layout.X64.Build.S2BWalksB_1
 public import ProverAsm.Layout.X64.Build.S2BWalksB_2
 public import ProverAsm.Layout.X64.Build.S2BWalksB_3
+public import ProverAsm.Layout.X64.Build.S2BWalksB_4
+public import ProverAsm.Layout.X64.Build.S2BWalksB_5
+public import ProverAsm.Layout.X64.Build.S2BWalksB_6
+public import ProverAsm.Layout.X64.Build.S2BWalksB_7
 
 /-!
 # `split_stack` (S2), its placements' scan: the scan's heads after the first stacked placement (`cB k`)
 
 Each member's walk checked by the kernel for its leaves' edges and the family's check `fB` (`walkOkBG`), one
-declaration a member in the four modules `S2BWalksB_j`; the family's check from its members (`all_lt_succ`, the
+declaration a member in the eight modules `S2BWalksB_j`; the family's check from its members (`all_lt_succ`, the
 motive given, so that no step unifies a member's check). `walkOkB_of_G` gives `walkOkB` back.
 -/
 
