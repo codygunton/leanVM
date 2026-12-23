@@ -103,17 +103,18 @@ theorem rf2_rows : rowsW 15 0 wRf2.S0 = true := by decide +kernel
 
 /-- **The full rows** (`rf2`): transposed from region 15 and copied, at `g2`. -/
 theorem rf2_step (hp : Placed code k) (hpre : VFoldPre lanes S inputs r eq dst i inp m0) (hS : 8888 ≤ S)
-    {Sm : Nat} (hcpy : MemcpySpec Sm) (hSm : Sm + 8888 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) rf2 (Prf2 S inputs dst i m0) g st) :
-    Eventually (step1 Host.exe) (fun st => AtC k S inputs dst i m0 g2 Pg2 st) st := by
-  have hP := hA.p
+    {Sm : Nat} (hcpy : MemcpySpec Sm) (hSm : Sm + 8888 ≤ S) {X : (Nat → BitVec 64) → MachineData → Prop} (hX : XKeep S m0 X) {g : Nat → BitVec 64}
+    {st : MachineState}
+    (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) rf2 (fun g d => Prf2 S inputs dst i m0 g d ∧ X g d) g st) :
+    Eventually (step1 Host.exe) (fun st => AtCX k S inputs dst i m0 X g2 Pg2 st) st := by
+  have hP := hA.p.1
   obtain ⟨ht3, -⟩ := stage_ctx hpre hS rfl rfl rfl hA hP.toPh
   obtain ⟨v, hd, hsz, h44⟩ := hP.rows
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wRf2 ⟨rfl, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   refine rows_copy (B := g2) (P' := Pg2 S inputs dst i m0) hpre hS hcpy hSm rfl rfl rfl rfl hA hP.toPh hm hpc (od := 5632) (b := 400) (by decide) (by decide)
-    (by decide) rfl rfl rfl rfl (σ := []) (fun _ _ => rfl) rfl rfl rfl rfl rf2_ok rf2_cv rf2_rows
-    (src := fun e => v.getD (128 * (g 31).toNat + e) 1) (fun e he c hc => ?_)
+    (by decide) rfl rfl rfl rfl (σ := []) (fun _ _ => rfl) rfl (fun _ _ => rfl) rfl rfl rfl rf2_ok rf2_cv rf2_rows
+    (src := fun e => v.getD (128 * (g 31).toNat + e) 1) (fun e he c hc => ?_) hX hA.p.2
     fun G d hPh hG hst => pg2_mk hPh hG rfl hP.g47 hP.rb hP.rc (hst.trans (get_rows hd (by ring) hP.nc).symm)
   refine ProverAsm.Bus.X64.ProductsInto.Kernel.load_of_byteOf fun u hu => ?_
   rw [Env.base_eq (show (rf2.envAt k g st.data).regions[15]? = some (g 44, 1536) from rfl), h44, addr_add,
@@ -134,17 +135,18 @@ theorem pd2_rows : rowsW 8 4096 wPd2.S0 = true := by decide +kernel
 
 /-- **The padded rows** (`pd2`): transposed from 4096 and copied, at `g2`. -/
 theorem pd2_step (hp : Placed code k) (hpre : VFoldPre lanes S inputs r eq dst i inp m0) (hS : 8888 ≤ S)
-    {Sm : Nat} (hcpy : MemcpySpec Sm) (hSm : Sm + 8888 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) pd2 (Ppd2 S inputs dst i m0) g st) :
-    Eventually (step1 Host.exe) (fun st => AtC k S inputs dst i m0 g2 Pg2 st) st := by
-  have hP := hA.p
+    {Sm : Nat} (hcpy : MemcpySpec Sm) (hSm : Sm + 8888 ≤ S) {X : (Nat → BitVec 64) → MachineData → Prop} (hX : XKeep S m0 X) {g : Nat → BitVec 64}
+    {st : MachineState}
+    (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) pd2 (fun g d => Ppd2 S inputs dst i m0 g d ∧ X g d) g st) :
+    Eventually (step1 Host.exe) (fun st => AtCX k S inputs dst i m0 X g2 Pg2 st) st := by
+  have hP := hA.p.1
   obtain ⟨v, hd, -, hpad⟩ := hP.rows
   obtain ⟨-, -, h8, -⟩ := regions_base (k := k) (c := pd2) rfl g st.data
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wPd2 ⟨rfl, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   refine rows_copy (B := g2) (P' := Pg2 S inputs dst i m0) hpre hS hcpy hSm rfl rfl rfl rfl hA hP.toPh hm hpc (od := 5632) (b := 400) (by decide) (by decide)
-    (by decide) rfl rfl rfl rfl (σ := []) (fun _ _ => rfl) rfl rfl rfl rfl pd2_ok pd2_cv pd2_rows
-    (src := fun e => v.getD (128 * (g 31).toNat + e) 1) (fun e he c hc => ?_)
+    (by decide) rfl rfl rfl rfl (σ := []) (fun _ _ => rfl) rfl (fun _ _ => rfl) rfl rfl rfl pd2_ok pd2_cv pd2_rows
+    (src := fun e => v.getD (128 * (g 31).toNat + e) 1) (fun e he c hc => ?_) hX hA.p.2
     fun G d hPh hG hst => pg2_mk hPh hG rfl hP.g47 hP.rb hP.rc (hst.trans (get_rows hd (by ring) hP.nc).symm)
   refine ProverAsm.Bus.X64.ProductsInto.Kernel.load_of_byteOf fun u hu => ?_
   rw [Env.base_eq h8, show 4096 + (24 * e + 8 * c) + u = 4096 + (24 * e + 8 * c + u) by ring]

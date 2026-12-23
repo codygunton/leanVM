@@ -59,15 +59,18 @@ theorem q3_edge {σ : List (Nat × Sym)} (hσ : keeps400 σ = true) (hσ31 : σ.
 `2 g + 1`: rows (to `rw3`), groups past the end (the identity, to `fo`) or copied (to `fo`), or the
 search over the input's runs (to `f3` or `p3`). -/
 theorem g2_step (hp : Placed code k) (hpre : VFoldPre lanes S inputs r eq dst i inp m0) (hS : 8888 ≤ S)
-    {Sm : Nat} (hcpy : MemcpySpec Sm) (hSm : Sm + 8888 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) g2 (Pg2 S inputs dst i m0) g st) :
-    Eventually (step1 Host.exe) (fun st => AtC k S inputs dst i m0 rw3 Prw3 st ∨ AtC k S inputs dst i m0 fo Pfo st ∨
-      AtC k S inputs dst i m0 f3 Pf3 st ∨ AtC k S inputs dst i m0 p3 Pp3 st) st := by
-  have hP := hA.p
+    {Sm : Nat} (hcpy : MemcpySpec Sm) (hSm : Sm + 8888 ≤ S)
+    {X : (Nat → BitVec 64) → MachineData → Prop} (hX : XKeep S m0 X) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) g2
+      (fun g d => Pg2 S inputs dst i m0 g d ∧ X g d) g st) :
+    Eventually (step1 Host.exe) (fun st => AtCX k S inputs dst i m0 X rw3 Prw3 st ∨ AtCX k S inputs dst i m0 X fo Pfo st ∨
+      AtCX k S inputs dst i m0 X f3 Pf3 st ∨ AtCX k S inputs dst i m0 X p3 Pp3 st) st := by
+  have hP := hA.p.1
+  have hx := hA.p.2
   obtain ⟨ht3, h31, -, -, -, -, -, -, l0, -, l16, -, -⟩ := stage_ctx hpre hS rfl rfl rfl hA hP.toPh
   obtain ⟨hrs, hw, -, hlen⟩ := tOnes_facts hpre (inputs := inputs) (by omega)
   let env := g2.envAt k g st.data
-  set x := (g 31).toNat with hx
+  set x := (g 31).toNat with hxd
   have hl64 : (tOnes inputs i).length < 2 ^ 64 := by omega
   have hy := y1_eval (k := k) (c := g2) hP
   have hnc0 : (tOnes inputs i).length = 0 →
@@ -95,8 +98,8 @@ theorem g2_step (hp : Placed code k) (hpre : VFoldPre lanes S inputs r eq dst i 
     rw [hP.rc, zero_cond hl64, decide_eq_true_eq] at c2
     obtain ⟨v, hv⟩ := tag_rows _ c1
     obtain ⟨r48, r49⟩ := rows_of hpre hS rfl rfl rfl hA hP.toPh (σ := σG3R) rfl rfl hv
-    exact .done _ (.inl (to_loop hpre hS rfl rfl rfl hA hP.toPh (σ := σG3R) (by decide) rfl rfl rfl rfl
-      g2_rw.1 g2_rw.2 hm hpc fun hPh =>
+    exact .done _ (.inl (to_loop hpre hS rfl rfl rfl hA hP.toPh (σ := σG3R) (by decide) rfl (keepsM_none (by decide)) rfl rfl rfl
+      g2_rw.1 g2_rw.2 hm hpc hX hx fun hPh =>
         { toQ3 := q3_edge (by decide) rfl rfl hP hPh,
           nc := by rw [show gOf σG3R env 31 = g 31 from sv_keep rfl]; exact hnc0 c2,
           rows := ⟨v, hv, r48, r49⟩ }))
@@ -114,7 +117,8 @@ theorem g2_step (hp : Placed code k) (hpre : VFoldPre lanes S inputs r eq dst i 
     rw [hP.rc, zero_cond hl64, decide_eq_true_eq] at c3
     have k31 : gOf (onesσ 600) env 31 = g 31 := sv_keep (onesσ600_low (by decide))
     exact .done _ (.inr (.inl (to_loop hpre hS rfl rfl rfl hA hP.toPh (σ := onesσ 600)
-      (fun j hj => onesσ600_low (by omega)) (onesσ600_low (by decide)) rfl rfl rfl g2_past.1 g2_past.2 hm hpc
+      (fun j hj => onesσ600_low (by omega)) (onesσ600_low (by decide))
+      (fun j hj => onesσ600_low (by omega)) rfl rfl rfl g2_past.1 g2_past.2 hm hpc hX hx
       fun hPh =>
         { toPh := hPh,
           st1 := hst1 (fun q hq => sv_keep (onesσ600_low (by omega))) k31,
@@ -136,7 +140,7 @@ theorem g2_step (hp : Placed code k) (hpre : VFoldPre lanes S inputs r eq dst i 
     obtain ⟨rdi, rdx, rsp, rsi⟩ := g2_regs
     exact Eventually.mono (copy_grp (B := fo) (P' := Pfo S inputs dst i m0) hpre hS hcpy hSm rfl rfl rfl rfl hA
       hP.toPh hm hpc (o := 7168) (b := 600) (by decide) (by decide) rdi rdx rsp rsi hy (σ := [])
-      (fun _ _ => rfl) rfl rfl rfl rfl g2_cpy.1 g2_cpy.2 hd (hnc0 c3) c1
+      (fun _ _ => rfl) rfl (fun _ _ => rfl) rfl rfl rfl g2_cpy.1 g2_cpy.2 hd (hnc0 c3) c1 hX hx
       fun G d hPh hG hst =>
         { toPh := hPh, st1 := hst1 (fun q hq => hG _ (by omega)) (hG 31 (by decide)),
           st2 := by rw [hG 31 (by decide)]; exact hst })
@@ -158,8 +162,8 @@ theorem g2_step (hp : Placed code k) (hpre : VFoldPre lanes S inputs r eq dst i 
     have G38 : G 38 = BitVec.ofNat 64 (16 * (2 * x + 1)) := by
       show BinOp.apply .shl .W64 (y1.eval env) (BitVec.ofNat 64 4) = _
       rw [hy, ProverAsm.Bus.X64.ProductsInto.bshl _ (by decide), shl4 (by omega)]
-    exact .done _ (.inr (.inr (.inl (to_run hpre hS rfl rfl rfl hA hP.toPh (σ := σG3F) (by decide) rfl (n := 16)
-      (by decide) rfl rfl (by decide +kernel) (by decide +kernel) rfl rfl rfl hobj g2_last.1 g2_last.2 hm hpc
+    exact .done _ (.inr (.inr (.inl (to_run hpre hS rfl rfl rfl hA hP.toPh (σ := σG3F) (by decide) rfl (keepsM_none (by decide)) (n := 16)
+      (by decide) rfl rfl (by decide +kernel) (by decide +kernel) rfl rfl rfl hobj g2_last.1 g2_last.2 hm hpc hX hx
       fun hPh =>
         { toQ3 := q3_edge (by decide) rfl rfl hP hPh,
           toLast := ⟨hP.rb, by rw [show gOf σG3F env 31 = g 31 from sv_keep rfl]; exact G38, hinv, rfl, G44⟩ }))))
@@ -188,8 +192,8 @@ theorem g2_step (hp : Placed code k) (hpre : VFoldPre lanes S inputs r eq dst i 
     have G38 : G 38 = BitVec.ofNat 64 (16 * (2 * x + 1)) := by
       show BinOp.apply .shl .W64 (y1.eval env) (BitVec.ofNat 64 4) = _
       rw [hy, ProverAsm.Bus.X64.ProductsInto.bshl _ (by decide), shl4 (by omega)]
-    exact .done _ (.inr (.inr (.inr (to_run hpre hS rfl rfl rfl hA hP.toPh (σ := σG3P) (by decide) rfl (n := 16)
-      (by decide) rfl rfl (by decide +kernel) (by decide +kernel) rfl rfl rfl hobj g2_probe.1 g2_probe.2 hm hpc
+    exact .done _ (.inr (.inr (.inr (to_run hpre hS rfl rfl rfl hA hP.toPh (σ := σG3P) (by decide) rfl (keepsM_none (by decide)) (n := 16)
+      (by decide) rfl rfl (by decide +kernel) (by decide +kernel) rfl rfl rfl hobj g2_probe.1 g2_probe.2 hm hpc hX hx
       fun hPh =>
         { toQ3 := q3_edge (by decide) rfl rfl hP hPh,
           toProbe := ⟨hP.rb, by rw [show gOf σG3P env 31 = g 31 from sv_keep rfl]; exact G38,

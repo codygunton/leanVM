@@ -188,7 +188,7 @@ theorem fz_step (hp : Placed code k) (hpre : VFoldPre lanes S inputs r eq dst i 
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wFz ⟨trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hkeep : ∀ j < 200, gOf σFk env j = g j := fun j hj => sv_keep (σFk_none hj)
-  refine .done _ (to_loopX hpre hS rfl rfl rfl hA hP.toPh (fun j hj => σFk_none (by omega)) (σFk_none (by decide))
+  refine .done _ (to_loop hpre hS rfl rfl rfl hA hP.toPh (fun j hj => σFk_none (by omega)) (σFk_none (by decide))
     (fun j hj => σFk_none (by omega)) rfl rfl rfl (edgeOk2_of_edgeOkF fz_ok) fz_cv hm hpc hX hx fun hPh => ⟨hPh, ?_⟩)
   rw [hkeep 31 (by decide), vFold, ← hga, ← hgb]
   exact fkOk_group htab fz_fold hch (grp hsa) (grp hsb)

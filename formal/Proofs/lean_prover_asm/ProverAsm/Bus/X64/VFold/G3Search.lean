@@ -71,11 +71,14 @@ theorem pfo_copy {g G : Nat → BitVec 64} {d d' : MachineData} (hQ : Q3 S input
 /-- **The second input group's probe**: the search halves its range, to the probe again or, one
 run left, to the last probe. -/
 theorem p3_step (hp : Placed code k) (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S)
-    {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) p3 (Pp3 S inputs dst i m0) g st) :
-    Eventually (step1 Host.exe) (fun st => AtC k S inputs dst i m0 p3 Pp3 st ∨
-      AtC k S inputs dst i m0 f3 Pf3 st) st := by
-  have hP := hA.p
+
+    {X : (Nat → BitVec 64) → MachineData → Prop} (hX : XKeep S m0 X) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) p3
+      (fun g d => Pp3 S inputs dst i m0 g d ∧ X g d) g st) :
+    Eventually (step1 Host.exe) (fun st => AtCX k S inputs dst i m0 X p3 Pp3 st ∨
+      AtCX k S inputs dst i m0 X f3 Pf3 st) st := by
+  have hP := hA.p.1
+  have hx := hA.p.2
   obtain ⟨-, h31, -⟩ := stage_ctx hpre hS rfl rfl rfl hA hP.toPh
   obtain ⟨hrs, hw, hs, hlen⟩ := tOnes_facts hpre (inputs := inputs) (by omega)
   have hmid := hP.mid_lt
@@ -89,15 +92,15 @@ theorem p3_step (hp : Placed code k) (hpre : VFoldPre R S inputs r eq dst i inp 
   · have hQ := hagain hc.1
     have hobj := (rng_obj hrs hw hQ.mid_lt).1
     rw [← hQ.run] at hobj
-    exact .done _ (.inl (to_run hpre hS rfl rfl rfl hA hP.toPh (σ := σP1) (by decide) rfl (n := 16)
+    exact .done _ (.inl (to_run hpre hS rfl rfl rfl hA hP.toPh (σ := σP1) (by decide) rfl (keepsM_none (by decide)) (n := 16)
       (by decide) rfl rfl (by decide +kernel) (by decide +kernel) rfl rfl rfl hobj p3_again_ok.1 p3_again_ok.2
-      hm hpc fun hPh => { toQ3 := hP.toQ3.keep (by decide) rfl rfl hPh, toProbe := hQ }))
+      hm hpc hX hx fun hPh => { toQ3 := hP.toQ3.keep (by decide) rfl rfl hPh, toProbe := hQ }))
   · have hQ := hlast hc.1
     have hobj := (rng_obj hrs hw hQ.lt).1
     rw [← hQ.run] at hobj
-    exact .done _ (.inr (to_run hpre hS rfl rfl rfl hA hP.toPh (σ := σP2) (by decide) rfl (n := 16)
+    exact .done _ (.inr (to_run hpre hS rfl rfl rfl hA hP.toPh (σ := σP2) (by decide) rfl (keepsM_none (by decide)) (n := 16)
       (by decide) rfl rfl (by decide +kernel) (by decide +kernel) rfl rfl rfl hobj p3_last_ok.1 p3_last_ok.2
-      hm hpc fun hPh => { toQ3 := hP.toQ3.keep (by decide) rfl rfl hPh, toLast := hQ }))
+      hm hpc hX hx fun hPh => { toQ3 := hP.toQ3.keep (by decide) rfl rfl hPh, toLast := hQ }))
 
 /-! ## The last probe -/
 
@@ -123,14 +126,17 @@ theorem f3_search (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ 
 /-- **The second input group's last probe**: the index 0 (not covered: rows, groups past the end,
 or copied), else to the run's end. -/
 theorem f3_step (hp : Placed code k) (hpre : VFoldPre lanes S inputs r eq dst i inp m0) (hS : 8888 ≤ S)
-    {Sm : Nat} (hcpy : MemcpySpec Sm) (hSm : Sm + 8888 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) f3 (Pf3 S inputs dst i m0) g st) :
-    Eventually (step1 Host.exe) (fun st => AtC k S inputs dst i m0 rw3 Prw3 st ∨ AtC k S inputs dst i m0 fo Pfo st ∨
-      AtC k S inputs dst i m0 e3 Pe3 st) st := by
-  have hP := hA.p
+    {Sm : Nat} (hcpy : MemcpySpec Sm) (hSm : Sm + 8888 ≤ S)
+    {X : (Nat → BitVec 64) → MachineData → Prop} (hX : XKeep S m0 X) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) f3
+      (fun g d => Pf3 S inputs dst i m0 g d ∧ X g d) g st) :
+    Eventually (step1 Host.exe) (fun st => AtCX k S inputs dst i m0 X rw3 Prw3 st ∨ AtCX k S inputs dst i m0 X fo Pfo st ∨
+      AtCX k S inputs dst i m0 X e3 Pe3 st) st := by
+  have hP := hA.p.1
+  have hx := hA.p.2
   obtain ⟨-, h31, -, -, -, -, -, -, l0, -, l16, -, -⟩ := stage_ctx hpre hS rfl rfl rfl hA hP.toPh
   obtain ⟨hrs, hw, -, -⟩ := tOnes_facts hpre (inputs := inputs) (by omega)
-  obtain ⟨hnone, hend⟩ := f3_search hpre hS hA
+  obtain ⟨hnone, hend⟩ := f3_search hpre hS (at2_fst hA)
   let env := f3.envAt k g st.data
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wF3 ⟨trivial, trivial, rfl, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
@@ -141,8 +147,8 @@ theorem f3_step (hp : Placed code k) (hpre : VFoldPre lanes S inputs r eq dst i 
     rw [l0] at c1
     obtain ⟨v, hv⟩ := tag_rows _ c1
     obtain ⟨r48, r49⟩ := rows_of hpre hS rfl rfl rfl hA hP.toPh (σ := σRw) rfl rfl hv
-    exact .done _ (.inl (to_loop hpre hS rfl rfl rfl hA hP.toPh σRw_ok.1 σRw_ok.2 rfl rfl rfl f3_rw.1 f3_rw.2
-      hm hpc fun hPh =>
+    exact .done _ (.inl (to_loop hpre hS rfl rfl rfl hA hP.toPh σRw_ok.1 σRw_ok.2 (keepsM_none (by decide)) rfl rfl rfl f3_rw.1 f3_rw.2
+      hm hpc hX hx fun hPh =>
         { toQ3 := hP.toQ3.keep (by decide) rfl rfl hPh,
           nc := by rw [gOf_keep f3 σRw rfl]; exact hnone hc.2.1,
           rows := ⟨v, hv, r48, r49⟩ }))
@@ -156,7 +162,8 @@ theorem f3_step (hp : Placed code k) (hpre : VFoldPre lanes S inputs r eq dst i 
     obtain ⟨e, hs64⟩ := groups_size hpre hd
     rw [l16, e, hP.g47, ultN (by omega) hs64, Bool.not_eq_true', decide_eq_false_iff_not] at c1
     exact .done _ (.inr (.inl (to_loop hpre hS rfl rfl rfl hA hP.toPh (σ := onesσ 600)
-      (fun j hj => onesσ600_low (by omega)) (onesσ600_low (by decide)) rfl rfl rfl f3_past.1 f3_past.2 hm hpc
+      (fun j hj => onesσ600_low (by omega)) (onesσ600_low (by decide))
+      (fun j hj => onesσ600_low (by omega)) rfl rfl rfl f3_past.1 f3_past.2 hm hpc hX hx
       fun hPh => pfo_ones hP.toQ3 hPh (get_past hd (hnone hc.2.2.1) (by omega)))))
   · -- not covered, groups: the copy
     have c1 := hc.1
@@ -170,7 +177,7 @@ theorem f3_step (hp : Placed code k) (hpre : VFoldPre lanes S inputs r eq dst i 
     obtain ⟨rdi, rdx, rsp, rsi, -⟩ := f3e3_regs
     exact Eventually.mono (copy_grp (B := fo) (P' := Pfo S inputs dst i m0) hpre hS hcpy hSm rfl rfl rfl rfl hA
       hP.toPh hm hpc (o := 7168) (b := 600) (by decide) (by decide) rdi rdx rsp rsi hP.g47 (σ := [])
-      (fun _ _ => rfl) rfl rfl rfl rfl f3_cpy.1 f3_cpy.2 hd (hnone hc.2.2.1) c1
+      (fun _ _ => rfl) rfl (fun _ _ => rfl) rfl rfl rfl f3_cpy.1 f3_cpy.2 hd (hnone hc.2.2.1) c1 hX hx
       fun G d hPh hG hst => pfo_copy hP.toQ3 hPh hG hst) fun _ h => .inr (.inl h)
   · -- the run's end
     have hQ := hend hc.1
@@ -181,20 +188,23 @@ theorem f3_step (hp : Placed code k) (hpre : VFoldPre lanes S inputs r eq dst i 
       show BinOp.apply .add .W64 (BinOp.apply .add .W64 (gOf σE env 37) (gOf σE env 43))
         (BitVec.ofNat 64 18446744073709551608) = (sv σE 44).eval env
       rfl
-    exact .done _ (.inr (.inr (to_run (B := e3) hpre hS rfl rfl rfl hA hP.toPh (σ := σE) (by decide) rfl (n := 8)
+    exact .done _ (.inr (.inr (to_run (B := e3) hpre hS rfl rfl rfl hA hP.toPh (σ := σE) (by decide) rfl (keepsM_none (by decide)) (n := 8)
       (by decide) rfl rfl (by decide +kernel) (by decide +kernel) rfl rfl he hobj f3_end.1 f3_end.2
-      hm hpc fun hPh => { toQ3 := hP.toQ3.keep (by decide) rfl rfl hPh, toEnd := hQ })))
+      hm hpc hX hx fun hPh => { toQ3 := hP.toQ3.keep (by decide) rfl rfl hPh, toEnd := hQ })))
 
 /-! ## The run's end -/
 
 /-- **The second input group's run's end**: covered, the identity (to `fo`); not covered, rows,
 groups past the end, or copied. -/
 theorem e3_step (hp : Placed code k) (hpre : VFoldPre lanes S inputs r eq dst i inp m0) (hS : 8888 ≤ S)
-    {Sm : Nat} (hcpy : MemcpySpec Sm) (hSm : Sm + 8888 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) e3 (Pe3 S inputs dst i m0) g st) :
-    Eventually (step1 Host.exe) (fun st => AtC k S inputs dst i m0 rw3 Prw3 st ∨ AtC k S inputs dst i m0 fo Pfo st)
+    {Sm : Nat} (hcpy : MemcpySpec Sm) (hSm : Sm + 8888 ≤ S)
+    {X : (Nat → BitVec 64) → MachineData → Prop} (hX : XKeep S m0 X) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) e3
+      (fun g d => Pe3 S inputs dst i m0 g d ∧ X g d) g st) :
+    Eventually (step1 Host.exe) (fun st => AtCX k S inputs dst i m0 X rw3 Prw3 st ∨ AtCX k S inputs dst i m0 X fo Pfo st)
       st := by
-  have hP := hA.p
+  have hP := hA.p.1
+  have hx := hA.p.2
   obtain ⟨-, h31, -, -, -, -, -, -, l0, -, l16, -, -⟩ := stage_ctx hpre hS rfl rfl rfl hA hP.toPh
   obtain ⟨hrs, hw, -, -⟩ := tOnes_facts hpre (inputs := inputs) (by omega)
   let env := e3.envAt k g st.data
@@ -212,7 +222,8 @@ theorem e3_step (hp : Placed code k) (hpre : VFoldPre lanes S inputs r eq dst i 
     change (!CmpOp.apply .ult .W64 (env.load 15 0 8) (g 38)) = true at c
     rw [hcov, Bool.not_not] at c
     exact .done _ (.inr (to_loop hpre hS rfl rfl rfl hA hP.toPh (σ := onesσ 600)
-      (fun j hj => onesσ600_low (by omega)) (onesσ600_low (by decide)) rfl rfl rfl e3_ones.1 e3_ones.2 hm hpc
+      (fun j hj => onesσ600_low (by omega)) (onesσ600_low (by decide))
+      (fun j hj => onesσ600_low (by omega)) rfl rfl rfl e3_ones.1 e3_ones.2 hm hpc hX hx
       fun hPh => pfo_ones hP.toQ3 hPh (get_cov c)))
   · -- not covered, rows
     have c1 := hc.1
@@ -223,8 +234,8 @@ theorem e3_step (hp : Placed code k) (hpre : VFoldPre lanes S inputs r eq dst i 
     rw [l0] at c1
     obtain ⟨v, hv⟩ := tag_rows _ c1
     obtain ⟨r48, r49⟩ := rows_of hpre hS rfl rfl rfl hA hP.toPh (σ := σRw) rfl rfl hv
-    exact .done _ (.inl (to_loop hpre hS rfl rfl rfl hA hP.toPh σRw_ok.1 σRw_ok.2 rfl rfl rfl e3_rw.1 e3_rw.2
-      hm hpc fun hPh =>
+    exact .done _ (.inl (to_loop hpre hS rfl rfl rfl hA hP.toPh σRw_ok.1 σRw_ok.2 (keepsM_none (by decide)) rfl rfl rfl e3_rw.1 e3_rw.2
+      hm hpc hX hx fun hPh =>
         { toQ3 := hP.toQ3.keep (by decide) rfl rfl hPh,
           nc := by rw [gOf_keep e3 σRw rfl]; exact c2,
           rows := ⟨v, hv, r48, r49⟩ }))
@@ -241,7 +252,8 @@ theorem e3_step (hp : Placed code k) (hpre : VFoldPre lanes S inputs r eq dst i 
     obtain ⟨e, hs64⟩ := groups_size hpre hd
     rw [l16, e, hP.g47, ultN (by omega) hs64, Bool.not_eq_true', decide_eq_false_iff_not] at c1
     exact .done _ (.inr (to_loop hpre hS rfl rfl rfl hA hP.toPh (σ := onesσ 600)
-      (fun j hj => onesσ600_low (by omega)) (onesσ600_low (by decide)) rfl rfl rfl e3_past.1 e3_past.2 hm hpc
+      (fun j hj => onesσ600_low (by omega)) (onesσ600_low (by decide))
+      (fun j hj => onesσ600_low (by omega)) rfl rfl rfl e3_past.1 e3_past.2 hm hpc hX hx
       fun hPh => pfo_ones hP.toQ3 hPh (get_past hd c3 (by omega))))
   · -- not covered, groups: the copy
     have c1 := hc.1
@@ -258,7 +270,7 @@ theorem e3_step (hp : Placed code k) (hpre : VFoldPre lanes S inputs r eq dst i 
     obtain ⟨-, -, -, -, rdi, rdx, rsp, rsi⟩ := f3e3_regs
     exact Eventually.mono (copy_grp (B := fo) (P' := Pfo S inputs dst i m0) hpre hS hcpy hSm rfl rfl rfl rfl hA
       hP.toPh hm hpc (o := 7168) (b := 600) (by decide) (by decide) rdi rdx rsp rsi hP.g47 (σ := [])
-      (fun _ _ => rfl) rfl rfl rfl rfl e3_cpy.1 e3_cpy.2 hd c3 c1
+      (fun _ _ => rfl) rfl (fun _ _ => rfl) rfl rfl rfl e3_cpy.1 e3_cpy.2 hd c3 c1 hX hx
       fun G d hPh hG hst => pfo_copy hP.toQ3 hPh hG hst) fun _ h => .inr h
 
 end

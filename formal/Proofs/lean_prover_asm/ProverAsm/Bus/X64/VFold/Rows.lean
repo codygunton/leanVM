@@ -84,20 +84,22 @@ theorem rows_copy (hpre : VFoldPre lanes S inputs r eq dst i inp m0) (hS : 8888 
     {st st' : MachineState} {Sy : SState} (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) A P g st)
     (hP : Ph S inputs dst i m0 g st.data) (hm : Match (A.envAt k g st.data) Sy st'.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st' (.call "memcpy" B.i)) {od b : Nat} (hod : 3200 ≤ od)
-    (hod' : od + 1536 ≤ 8768) (hb : 100 ≤ b)
+    (hod' : od + 1536 ≤ 8768) (hb : 160 ≤ b)
     (hrdi : Sy.reg .rdi = some (.ptr 8 od)) (hrdx : Sy.reg .rdx = some (.lit 1536))
     (hrsp : Sy.reg .rsp = some (.ptr 8 (-8))) (hrsi : Sy.reg .rsi = some (.ptr 8 1664))
     {σ : List (Nat × Sym)} (hσ : ∀ j < 37, σ.lookup j = none) (hσ99 : σ.lookup 99 = none)
-    (hBr : B.rs = loopRs) (hBal : B.aliases = [(.ptr 8 (-8), 9, 0)])
+    (hσm : ∀ j < 60, σ.lookup (100 + j) = none) (hBr : B.rs = loopRs) (hBal : B.aliases = [(.ptr 8 (-8), 9, 0)])
     (hBb : B.bounds = alignB ++ [alignFact 11 32, alignFact 11 16, (.var 30, 3)])
     (hok : callOk2 σ [] (resS od b) A B 15 Sy dirtyC [(8, od, od + 1536)] [] = true)
     (hcv : (A.dirty ++ dirtyB ++ [(8, od, od + 1536)]).all (covered σ (exOf [] (resS od b)) A B) = true)
     {rr o : Nat} (hw : rowsW rr o Sy = true) {src : Nat → E}
     (hsrc : ∀ e < 64, ∀ c (hc : c < 3), (A.envAt k g st.data).load rr (o + (24 * e + 8 * c)) 8 = limbW (src e) ⟨c, hc⟩)
+    {X : (Nat → BitVec 64) → MachineData → Prop} (hX : XKeep S m0 X) (hx : X g st.data)
     {P' : (Nat → BitVec 64) → MachineData → Prop}
     (hP' : ∀ G d, Ph S inputs dst i m0 G d → (∀ j < b, G j = (sv σ j).eval (A.envAt k g st.data)) →
       groupOf (stG G b) = Vertical.loadRuns src → P' G d) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ G, At2 k m0 48 (Out S m0) (Hv inputs dst i m0) B P' G st2) st' := by
+    Eventually (step1 Host.exe) (fun st2 => ∃ G, At2 k m0 48 (Out S m0) (Hv inputs dst i m0) B
+      (fun G d => P' G d ∧ X G d) G st2) st' := by
   obtain ⟨-, h31, h21, h17, h5, h30, -, hk, -⟩ := stage_ctx hpre hS hAc hAl hA14 hA hP
   let env := A.envAt k g st.data
   have hsf := stack_facts hpre
@@ -113,8 +115,12 @@ theorem rows_copy (hpre : VFoldPre lanes S inputs r eq dst i inp m0) (hS : 8888 
     rw [rowsW_get hw hq ht]
     show some (Sym.byteOf (env.load rr (o + rowOff q) 8) t) = _
     rw [rowOff, hsrc _ (by unfold rowE; omega) _ (by omega)]
-  refine Eventually.mono (copy_call hpre hS hcpy hSm (A := A) (B := B) hAc hAb hA hP.toBase hm hpc
-    (o := od) (n := 1536) (N := 1536) hod' le_rfl
+  have hw : writesWithin Sy dirtyC = true := by
+    have h := hok
+    simp only [callOk2, Bool.and_eq_true] at h
+    exact h.1.1.1.1.2
+  refine Eventually.mono (copy_call hpre hS hcpy hSm (A := A) (B := B) (P' := fun G d => P' G d ∧ X G d)
+    hAc hAb hA hP.toBase hm hpc (o := od) (n := 1536) (N := 1536) hod' le_rfl
     (by rw [show reg st'.data .rdi = _ from hm.regs .rdi _ hrdi]
         show env.base 8 + BitVec.ofInt 64 (od : Int) = _
         rw [Env.base_eq h8, BitVec.ofInt_natCast])
@@ -133,14 +139,16 @@ theorem rows_copy (hpre : VFoldPre lanes S inputs r eq dst i inp m0) (hS : 8888 
     (by unfold NoWrap; rw [e1664]; omega)
     (by unfold Apart; rw [eod, e1664]; omega)
     (σ := σ) (res := []) (resM := resS od b) (p := 15) hok hcv
-    fun st2 hM2 hdf2 hcp _ => ?_) fun st2 h => ⟨_, h⟩
+    fun st2 hM2 hdf2 hcp hout => ?_) fun st2 h => ⟨_, h⟩
   let G := gC σ [] (resS od b) env st2.data
   have hlow : ∀ j < b, G j = (sv σ j).eval env := fun j hj => gC_low hj
   have hkeep : ∀ j < 37, G j = g j := fun j hj => (hlow j (by omega)).trans (sv_keep (hσ j hj))
   have hPh := hP.keep hM2 hdf2 hkeep ((hlow 99 (by omega)).trans (sv_keep hσ99))
   obtain ⟨hfr, hal, hbd⟩ := loop_post hpre hBr hBal hBb hPh (by rw [hkeep 21 (by decide)]; exact h21)
     (by rw [hkeep 30 (by decide)]; exact h30)
-  refine ⟨hfr, hal, hbd, hP' G st2.data hPh hlow ?_⟩
+  refine ⟨hfr, hal, hbd, hP' G st2.data hPh hlow ?_, hX _ _ _ _ hx (hkeep 31 (by decide)) (hkeep 33 (by decide))
+    (fun j hj => (hlow (100 + j) (by omega)).trans (sv_keep (hσm j hj)))
+    (stk_call hpre hS hAc hA hP.toBase hm hw (o := od) (n := 1536) hod' hout)⟩
   rw [← groupOf_rows]
   refine congrArg groupOf (funext fun v => funext fun c => funext fun j => ?_)
   have hq : 12 * v.val + 4 * c.val + j.val < 192 := by omega
