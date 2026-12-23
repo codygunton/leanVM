@@ -48,10 +48,10 @@ namespace R
 
 open E
 
-/-- `bl`'s words over ghosts (not the `Leaves`' loads at 328, 1200, 1208, 2304: a cut's words are
+/-- `bl`'s words over ghosts (not the `Leaves`' loads at 1200, 1208, 2304: a cut's words are
 checked over ghosts) but the tree, 3 after the layers' loop. -/
 def wR : List Write :=
-  wB.filter (fun w => w.off ∉ [128, 328, 1200, 1208, 2304]) ++ [⟨8, 128, 8, .lit 3⟩]
+  wB.filter (fun w => w.off ∉ [128, 1200, 1208, 2304]) ++ [⟨8, 128, 8, .lit 3⟩]
 
 /-- The nine words from `o` over the ghosts from `g`. -/
 def nine (o g : Nat) : List Write := (List.range 9).map fun k => ⟨8, o + 8 * k, 8, .var (g + k)⟩
