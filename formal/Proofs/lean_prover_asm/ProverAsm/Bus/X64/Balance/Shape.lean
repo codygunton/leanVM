@@ -212,6 +212,9 @@ def gsFF : List (Nat × Sym) := [(133, subS (addS (.lit 160) (.var 160)) (.lit 1
 /-- Round the scalar loop. -/
 def gsSS : List (Nat × Sym) := [(133, .ptr 9 40), (134, subS (.var 134) (.lit 1))]
 
+/-- The pull side's first block (ghost 139) kept. -/
+def k139 : List (Nat × Sym) := [(139, .var 139)]
+
 /-- Into the pull side, its first block at `x`. -/
 def gsP (x : Sym) : List (Nat × Sym) := [(135, endS), (139, x)]
 
@@ -240,11 +243,27 @@ def maxOk (A B : Cut2) (σ : List (Nat × Sym)) (os : List Nat) : Bool :=
       os.all fun o => (jOf B.i).any fun j' => (maxLeaves (flOf A.i) 16 (sv σ j')).contains (.load 9 o 8)) &&
     (!flOf B.i || flips.all fun c => sv σ c == .var c && flOf A.i || sv σ c == .load 7 0 8)
 
+/-- The cuts that carry the constants `.LCPI332_0` and `.LCPI332_1` (regions 7 and 8). -/
+def tabOf (i : Nat) : Bool := [93, 107, 136, 225, 256, 271, 301, 390, 421].contains i
+
+/-- At a cut with the constants, their ghosts (131, 132) are their labels, or `A`'s when `A` carries them. -/
+def labOk (A B : Cut2) (σ : List (Nat × Sym)) : Bool :=
+  !tabOf B.i || [(131, ".LCPI332_0"), (132, ".LCPI332_1")].all fun q =>
+    sv σ q.1 == .label q.2 || tabOf A.i && sv σ q.1 == .var q.1
+
+/-- A window's alias (ghost 160, `o` bytes into region 9): its base (ghost 133) is ghost 160 less `o`. -/
+def winOk (B : Cut2) (σ : List (Nat × Sym)) : Bool :=
+  B.aliases.all fun q => match q with
+    | (.var 160, 9, o) => sv σ 133 == subS (sv σ 160) (.lit o.toNat)
+    | _ => true
+
 /-- An edge leaf of a walk from `A` to `B`, `B`'s regions from `p` new, that writes nothing, keeps the ghosts below
-78, gives the ghosts `gs` and carries the widest (`maxOk`, with the counts at `os`). -/
+78, gives the ghosts `gs`, carries the widest (`maxOk`, with the counts at `os`), the constants' ghosts (`labOk`)
+and the window's alias (`winOk`). -/
 def edgeSh (A B : Cut2) (p : Nat) (gs : List (Nat × Sym)) (os : List Nat) (lf : Leaf) : Bool :=
   leafOk A (.edge B p none (some [])) lf && keeps78 (sigmaOf A B lf.S) &&
-    gs.all (fun q => sv (sigmaOf A B lf.S) q.1 == q.2) && maxOk A B (sigmaOf A B lf.S) os
+    gs.all (fun q => sv (sigmaOf A B lf.S) q.1 == q.2) && maxOk A B (sigmaOf A B lf.S) os &&
+    labOk A B (sigmaOf A B lf.S) && winOk B (sigmaOf A B lf.S)
 
 /-- The leaves `lv` of a walk from `A`, one by one: an edge (`edgeSh`) or a panic (`none`). -/
 def walkSh (A : Cut2) (es : List (Option (Cut2 × Nat × List (Nat × Sym) × List Nat))) (lv : List Leaf) : Bool :=
@@ -282,15 +301,15 @@ theorem wSc0_ok : (run code jumpTargets cutsSh (cS1 0).i (cS1 0).S).all (walkSh 
   rw [wSc0]; decide +kernel
 
 theorem w271_ok : (run code jumpTargets cutsSh c271.i c271.S).all (walkSh c271
-    [some (cV 1, 9, gsV 1, []), some (cF 1, 9, gsF 1, []), some (cS1 1, 9, gsS 1, [])]) = true := by
+    [some (cV 1, 9, gsV 1 ++ k139, []), some (cF 1, 9, gsF 1 ++ k139, []), some (cS1 1, 9, gsS 1 ++ k139, [])]) = true := by
   rw [w271]; decide +kernel
 
 theorem wV1_ok : (run code jumpTargets cutsSh (cV 1).i (cV 1).S).all (walkSh (cV 1)
-    [some (cV 1, 9, gsVV, os16), some (cS1 1, 9, gsVS 1, os16), some (cF 1, 9, gsVF 1, os16)]) = true := by
+    [some (cV 1, 9, gsVV ++ k139, os16), some (cS1 1, 9, gsVS 1 ++ k139, os16), some (cF 1, 9, gsVF 1 ++ k139, os16)]) = true := by
   rw [wV1]; decide +kernel
 
 theorem wF1_ok : (run code jumpTargets cutsSh (cF 1).i (cF 1).S).all (walkSh (cF 1)
-    [some (cF 1, 9, gsFF, os4), some (cS1 1, 9, gsVS 1, os4)]) = true := by
+    [some (cF 1, 9, gsFF ++ k139, os4), some (cS1 1, 9, gsVS 1 ++ k139, os4)]) = true := by
   rw [wF1]; decide +kernel
 
 theorem wSc1_ok : (run code jumpTargets cutsSh (cS1 1).i (cS1 1).S).all (walkSh (cS1 1)

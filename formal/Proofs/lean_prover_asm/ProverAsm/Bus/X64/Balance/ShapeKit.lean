@@ -86,7 +86,7 @@ theorem edgeSh_g [Kraken.Labels] {A B : Cut2} {p : Nat} {gs : List (Nat × Sym)}
   unfold edgeSh at hok
   simp only [Bool.and_eq_true, List.all_eq_true, beq_iff_eq] at hok
   show (sv _ j).eval env = _
-  rw [hok.1.2 _ hq]
+  rw [hok.1.1.1.2 _ hq]
 
 /-! ## The edges -/
 
@@ -110,7 +110,7 @@ theorem shape_edge {A B : Cut2} {EA EB : (Nat → BitVec 64) → Prop} {g : Nat 
   have hok' := hok
   unfold edgeSh at hok'
   simp only [Bool.and_eq_true] at hok'
-  obtain ⟨⟨⟨hlf, h78⟩, -⟩, -⟩ := hok'
+  obtain ⟨⟨⟨⟨⟨hlf, h78⟩, -⟩, -⟩, -⟩, -⟩ := hok'
   have hw := leafOk_edge_within hlf
   rw [limOf, leafOk_edge_ws hlf, List.map_nil] at hw
   have hmem := dmem_same hl.1 hA.wf hw
