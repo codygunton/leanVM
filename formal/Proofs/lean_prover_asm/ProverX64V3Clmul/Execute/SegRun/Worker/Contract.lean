@@ -162,11 +162,12 @@ def StopAt (d : DataMem) (a : BitVec 64) : Stop → Prop
 /-- **The walk's error at `a` owns exactly the blocks `eb`** (`ExecError`): its site's `String`
 (capacity, not the `Ok` niche `-1`, at `0`, pointer at `8`), and if its fault is `Witness` (tag
 `5` at `24`) the message's `String` (at `32`, `40`); each a block of `eb` unless of capacity `0`,
-the site's first. -/
+the site's first, the two at distinct addresses. -/
 def ErrAt (d : DataMem) (a : BitVec 64) (eb : List Region) : Prop :=
   ∃ cap ptr tag cap' ptr' : Nat, WordAt d a 8 cap ∧ cap < 2 ^ 63 ∧ WordAt d (a + 8#64) 8 ptr ∧
     WordAt d (a + 24#64) 4 tag ∧
     (tag = 5 → WordAt d (a + 32#64) 8 cap' ∧ WordAt d (a + 40#64) 8 ptr') ∧
+    (cap ≠ 0 → tag = 5 → cap' ≠ 0 → ptr ≠ ptr') ∧
     eb = (if cap = 0 then [] else [(BitVec.ofNat 64 ptr, cap)]) ++
       (if tag = 5 ∧ cap' ≠ 0 then [(BitVec.ofNat 64 ptr', cap')] else [])
 
@@ -379,7 +380,8 @@ runtime goes to `σ'`, memory changing only in what the walk writes (`WalkW`) an
 (those the walk frees) and unmapped ones, the direction flag clear; the objects hold a state (the
 walk's end if it returned) and own `bl'`, the live blocks `bl` swapped for `bl'`, the error's `eb`
 and the blocks of the table built `tn` (`bl'` and `eb` pairwise apart, `bl'` none empty), each new
-one handed out;
+one handed out; `TABLE` from its state `tb` at the entry to `tb'`, `tn` its new blocks, none empty
+(as the next segment's `SegWalkPre.table` asks);
 the result is `Ok(b)` (`-1`, then `b`) or an error owning `eb` (`ErrAt`); the segment's own cells
 hold the end's memory's. -/
 def SegWalkPost [Kraken.Labels] {T : Type} [GPowTable T] [SharedGPowTable T] (K : WalkKit T)
@@ -395,6 +397,9 @@ def SegWalkPost [Kraken.Labels] {T : Type} [GPowTable T] [SharedGPowTable T] (K 
     ObjsAt K m'.dmem (reg m .rcx) (reg m .rdx) (reg m .r8) pgt ga n y bl' ∧
     LiveSwap σ σ' bl (bl' ++ eb ++ tn) ∧ Disjoint (bl' ++ eb) ∧ (∀ b ∈ bl', 0 < b.2) ∧
     (∀ b ∈ bl' ++ eb ++ tn, b ∈ bl ∨ Handed S σ σ' (InRegions bl) m m' b.1 b.2) ∧
+    (∀ tb, Hints.DlogTableAt σ m.dmem tb → Hints.DlogTableAt σ' m'.dmem tb' ∧
+      Hints.TableStep tb tb' ∧ tn = Hints.tableNew tb tb' ∧
+      ∀ hb, tb' = some hb → ∀ b ∈ hb.blocks ProverAsm.Model.Hints.babyTable, 0 < b.2) ∧
     (match r with
       | .ok (b, y') => y = y' ∧ eb = [] ∧ WordAt m'.dmem (reg m .rdi) 8 (2 ^ 64 - 1) ∧
           WordAt m'.dmem (reg m .rdi + 8#64) 1 (if b then 1 else 0)

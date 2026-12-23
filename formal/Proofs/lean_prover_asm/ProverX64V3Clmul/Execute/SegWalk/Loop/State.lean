@@ -337,7 +337,8 @@ structure Held [Kraken.Labels] (c : Ctx) (s : LS) (d : DataMem) : Prop where
   rows : RowsAt s.σ d c.R s.mem.seg s.rs
   rowsSeg : ∀ b ∈ rowBlocks s.rs,
     ∀ r ∈ segRegions c.sa c.ga c.pgt c.n c.pg s.h c.gh s.mem.mem.g, Apart b.1 b.2 r.1 r.2
-  rowsEmpty : ∀ b ∈ rowBlocks s.rs, ∀ e ∈ emptyCtrls s.h, Apart b.1 b.2 e 16
+  /-- The empty tables' static groups apart from the loop's fixed regions and blocks. -/
+  emptyOff : ∀ e ∈ emptyCtrls s.h, ∀ r ∈ c.fixedRegs ++ s.blocks, Apart e 16 r.1 r.2
   rowsTable : OffTable s.tb (rowBlocks s.rs)
   lanes : c.LK.Lanes d c.la s.ks s.lb
   /-- The run's placeholders at `ra`, as the prologue leaves them: the taken streams' and counts'
@@ -374,6 +375,12 @@ structure Held [Kraken.Labels] (c : Ctx) (s : LS) (d : DataMem) : Prop where
   pos : ∀ b ∈ s.blocks, 0 < b.2
   stack : ∀ r ∈ s.blocks ++ c.fixedRegs.tail,
     Apart r.1 r.2 (c.R - 8#64 - BitVec.ofNat 64 c.hS) (c.hS + 16)
+
+/-- The rows' blocks apart from the empty tables' static groups (`Held.emptyOff`). -/
+theorem Held.rowsEmpty [Kraken.Labels] {c : Ctx} {s : LS} {d : DataMem} (H : Held c s d) :
+    ∀ b ∈ rowBlocks s.rs, ∀ e ∈ emptyCtrls s.h, Apart b.1 b.2 e 16 := fun b hb e he ↦ by
+  have := H.emptyOff e he b (List.mem_append_right _ (by simp [LS.blocks, hb]))
+  unfold Apart at this ⊢; omega
 
 /-- **At a state of the loop**: RSP `R` (16-aligned), the direction flag clear, the segment's
 machine on its segment for calls with `hS` bytes of stack (and the return slot) (`SegOn`), the
