@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.ErrCall.Cuts
 public import ProverX64V3Clmul.Execute.SegWalk.ErrCall.Step
+public import ProverX64V3Clmul.Execute.SegWalk.OpTrans
 public import ProverX64V3Clmul.Execute.SegWalk.CellsKit.Err
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.MidOf
 import ProverAsm.Heavy
@@ -17,10 +18,12 @@ there, `HFrame z`).
 
 - `entry_at`: the path's entry is at `entry fb i ret`, from the program's and the pc's words;
 - `err_call`: the call, to the cut after it (`afterErr ret`) with `PA z t`: the error stored,
-  its fault's tag `t` copied;
-- `err_exit`: from there to the exit (`ExitOk`), `ZOut fb z t`;
-- `opErrOut_of_out`: the handler's `OpErrOut` at an exit after `ExecError::new`, from the state
-  between its pieces, for any path's dirty bytes `Dy` (`DEREF`'s `a3` through `CellsKit`);
+  its fault's tag `t` copied (`CellsKit.err_call_of`, the cuts `CellsKit`'s);
+- `err_exit`: from there to the exit (`ExitOk`), `ZOut fb z t` (`CellsKit.err_exit_at`);
+- `opErrOut_of`: the handler's `OpErrOut` at an exit after `ExecError::new`, from the state
+  between its pieces, for any path's dirty bytes `Dy`, the run to there and the call composed by
+  `hstep`; `opErrOut_of_out` after a step (`DEREF`'s `a3` through `CellsKit`), `opErrOut_of_op`
+  after a run on the rows (`Jump`'s misses after `row(4)`);
 - `err_spec`: the handler's `OpErrOut` at the exit, from the state between its pieces (the
   handler's end so far for its writes `W`, which hold the path's dirty bytes; a step from the
   handler's entry) and the instance's walk (`CallOk`).
@@ -67,10 +70,10 @@ structure Gh (z : HCtx) (g : Nat → BitVec 64) : Prop where
 /-- The facts at the entry: the ghosts, the direction flag. -/
 def PZ (z : HCtx) (g : Nat → BitVec 64) (d : MachineData) : Prop := Gh z g ∧ d.df = false
 
-/-- The facts after `ExecError::new`: the ghosts, the direction flag, the exit's body with the
-fault's tag `t`. -/
-def PA [Kraken.Labels] (z : HCtx) (t : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  Gh z g ∧ d.df = false ∧ ErrBody z t d
+/-- The facts after `ExecError::new`: the ghosts (`Gh`), `CellsKit.PQ`'s (the direction flag, the
+error's capacity, the exit's body with the fault's tag `t`). -/
+def PA [Kraken.Labels] (z : HCtx) (t : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
+  CellsKit.PQ z (Gh z) t
 
 /-- A byte of the cuts' dirty ranges (`dirtyE fb`, region 0 at `R - 8`), as a number. -/
 def DirtyN (fb : Nat) (R p : BitVec 64) : Prop :=
@@ -159,13 +162,13 @@ theorem entry_at (H : HFrame z) (hdf : z.m0.df = false) {i ret : Nat}
       rw [CellsKit.base_rs (k := k) rfl]; exact hg.base
     refine Cut2.match_of (fun p hp ↦ ?_) (fun w hw j hj ↦ ?_) (fun p hp ↦ by cases hp)
       (fun p hp ↦ by cases hp) (fun p hp ↦ by cases hp) (fun p hp ↦ by cases hp)
-    · simp only [entry, mkCut, List.cons_append, List.nil_append, List.mem_cons,
+    · simp only [entry, CellsKit.mkCut, List.cons_append, List.nil_append, List.mem_cons,
         List.not_mem_nil, or_false] at hp
       rcases hp with rfl | rfl
       · show rspOf z.m0 = ((entry fb i ret).envAt k (gZ z) z.m0).base 0 + BitVec.ofInt 64 8
         rw [b0, H.rsp]; exact (BitVec.sub_add_cancel _ _).symm
       · exact (hfx.regs .r15).symm
-    · simp only [entry, mkCut, List.mem_cons, List.not_mem_nil, or_false] at hw
+    · simp only [entry, CellsKit.mkCut, List.mem_cons, List.not_mem_nil, or_false] at hw
       change z.m0.dmem.get? (((entry fb i ret).envAt k (gZ z) z.m0).base w.r +
           BitVec.ofNat 64 (w.off + j)) =
         some (Sym.byteOf (w.v.eval ((entry fb i ret).envAt k (gZ z) z.m0)) j)
@@ -191,26 +194,9 @@ theorem entry_at (H : HFrame z) (hdf : z.m0.df = false) {i ret : Nat}
   born r hr := by cases hr
   p := ⟨gZ_gh H, hdf⟩
 
-/-- A byte of a cut's ranges in region 0 (the frame at `R - 8`), below its end, is a frame
-byte. -/
-theorem inLim_frame (H : HFrame z) {env : Env}
-    (hreg : env.regions = [(z.R - 8#64, frameBytes + 8)]) {lim : List (Nat × Nat × Nat)}
-    (hl : lim.all (fun q ↦ q.1 == 0 && decide (q.2.2 ≤ frameBytes + 8)) = true) {a : BitVec 64}
-    (ha : InLim env lim a) : InRange (frameReg z.R).1 (frameReg z.R).2 a := by
-  obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := ha
-  have hq' := List.all_eq_true.mp hl q hq
-  simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hq'
-  rw [hreg, hq'.1] at hb
-  simp only [List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
-  obtain ⟨rfl, rfl⟩ := hb
-  have hnw : NoWrap (z.R - 8#64) frameRegBytes := H.frame.noWrap
-  show InRange (z.R - 8#64) frameRegBytes a
-  rw [ProverX64V3Clmul.Runtime.inRange_iff hnw]
-  simp only [frameRegBytes, frameBytes] at *
-  omega
-
 /-- **The call of `ExecError::new`** from the walk's call leaf, the fault's tag `t` at `o(%rsp)`
-at the call: at the cut after it (`afterErr ret`) with `PA z t`, or a stop entry in the call. -/
+at the call: at the cut after it (`afterErr ret`) with `PA z t`, or a stop entry in the call
+(`CellsKit.err_call_of` from the path's entry, the ghosts `Gh`). -/
 theorem err_call (hE : ExecErrorNewSpec z.rt z.S) (H : HFrame z) (hrd : ErrReads z)
     (hfb : fb ≤ 32) {i ret o t : Nat} (ho1 : 192 + errBytes ≤ o) (ho2 : o + faultBytes ≤ 2800)
     (ht : t < 2 ^ 32) (ht5 : t ≠ 5)
@@ -223,205 +209,17 @@ theorem err_call (hE : ExecErrorNewSpec z.rt z.S) (H : HFrame z) (hrd : ErrReads
       At2 k z.m0 8 (Out z) NoH (afterErr fb ret) (PA z t)
         (gC [] [] resErr ((entry fb i ret).envAt k (gZ z) z.m0) st2.data) st2 ∨ AtStop st2) st1 := by
   obtain ⟨hg, hdf⟩ := hA.p
-  set env := (entry fb i ret).envAt k (gZ z) z.m0 with henv
-  have hreg : env.regions = [(z.R - 8#64, frameBytes + 8)] := by
-    rw [henv, regions_rs (k := k) rfl, hg.base]
-  have hwf := hA.wf
-  have hT1 := H.on.rt.1.1
-  rw [H.rsp] at hT1
-  have hb0 : env.base 0 = z.R - 8#64 := Env.base_eq (by rw [hreg]; rfl)
-  have hr1 : rspOf st1.data = z.R - 8#64 := by
-    show st1.data.regs.get64 .rsp = _
-    rw [hm.regs .rsp _ hok.rsp]
-    show env.base 0 + BitVec.ofInt 64 0 = _
-    rw [hb0]
-    exact BitVec.add_zero _
-  have hk01 : Kept z.m0.dmem st1.data.dmem := hm.kept_ro hwf
-  -- The walk wrote only in the frame.
-  have hw01 : SameOutside z.m0.dmem st1.data.dmem
-      (InRange (frameReg z.R).1 (frameReg z.R).2) := fun p hp ↦
-    (hm.sameOutside_within hwf hok.lim) p fun hq ↦ hp (inLim_frame H hreg (by simp [limE, frameBytes]; omega) hq)
-  have hPc : SegCallPre z.rt z.S z.σ z.sa z.h z.s z.pg z.pgt z.ga z.n z.gh z.tb st1.data :=
-    SegOn.call H.on H.frame H.rsp H.align hr1 (hm.df.trans hdf) hk01 hw01
-  have hrdi1 : reg st1.data .rdi = z.R + 192#64 := by
-    show st1.data.regs.get64 .rdi = _
-    rw [hm.regs .rdi _ hok.rdi]
-    show env.base 0 + BitVec.ofInt 64 200 = _
-    rw [hb0, show BitVec.ofInt 64 200 = BitVec.ofNat 64 200 from rfl, sub8_add _ 200 (by decide)]
-  have hrcx1 : reg st1.data .rcx = z.R + BitVec.ofNat 64 o := by
-    show st1.data.regs.get64 .rcx = _
-    rw [hm.regs .rcx _ hok.rcx]
-    show env.base 0 + BitVec.ofInt 64 ((o + 8 : Nat) : Int) = _
-    rw [hb0, BitVec.ofInt_natCast, sub8_add _ (o + 8) (by omega), Nat.add_sub_cancel]
-  have hrsi1 : reg st1.data .rsi = BitVec.ofNat 64 z.prog := by
-    show st1.data.regs.get64 .rsi = _
-    rw [hm.regs .rsi _ hok.rsi]
-    exact hg.prog
-  -- The error's and the fault's bytes: in the frame.
-  have hfE := frame_sub H (j := 200) (n := errBytes) (by decide) (by decide) (by decide)
-  have hfF := frame_sub H (j := o + 8) (n := faultBytes) (by omega)
-    (by simp only [frameRegBytes, faultBytes] at ho2 ⊢; omega) (by decide)
-  rw [Nat.add_sub_cancel] at hfF
-  have nwE : NoWrap (z.R + 192#64) errBytes := hfE.1
-  have eE : (z.R + 192#64).toNat = z.R.toNat - 8 + 200 := hfE.2.1
-  have inE : ∀ p, InRange (z.R + 192#64) errBytes p →
-      InRange (frameReg z.R).1 (frameReg z.R).2 p := hfE.2.2
-  have eF : (z.R + BitVec.ofNat 64 o).toNat = z.R.toNat - 8 + (o + 8) := hfF.2.1
-  have inF : ∀ p, InRange (z.R + BitVec.ofNat 64 o) faultBytes p →
-      InRange (frameReg z.R).1 (frameReg z.R).2 p := hfF.2.2
-  have hmapE : ∀ {a : BitVec 64} {n : Nat}, (∀ p, InRange a n p →
-      InRange (frameReg z.R).1 (frameReg z.R).2 p) → Mapped st1.data.dmem a n :=
-    fun hin j hj ↦ hk01 _ (frame_byte H (hin _ (inRange_off0 hj))).1
-  have e2 : (z.R - 8#64 - BitVec.ofNat 64 z.S).toNat = z.R.toNat - 8 - z.S := by
-    rw [ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (by
-        rw [ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (S := 8) (by omega)]; omega),
-      ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (S := 8) (by omega)]
-  have key : ErrNewPre z.rt z.S z.σ st1.data := by
-    unfold ErrNewPre
-    rw [hrdi1, hrcx1, hrsi1]
-    obtain ⟨hsa, hso, hec⟩ := hrd st1.data hr1 fun p hp ↦ hw01 p hp
-    refine ⟨hPc.rt, hPc.df, hPc.align, ⟨hmapE inE, nwE, fun p ⟨r, hr, hin⟩ ho ↦ ?_,
-      fun l hl j hj hin ↦ H.frame.got l hl j hj (inE _ hin), ?_⟩, hmapE inF,
-      ⟨hfF.1, ?_, fun j hj ho ↦ (frame_byte H (inF _ (inRange_off0 hj))).2.1 ho⟩, ?_,
-      hsa, hso, hec⟩
-    · rw [List.mem_singleton.1 hr] at hin
-      exact (frame_byte H (inE p hin)).2.1 ho
-    · rw [hr1]
-      unfold Apart
-      right
-      rw [e2, eE]
-      omega
-    · rw [hr1]
-      unfold Apart
-      right
-      rw [e2, eF]
-      omega
-    · unfold Apart
-      right
-      rw [eE, eF]
-      simp only [errBytes] at ho1 ⊢
-      omega
-  refine Eventually.bind (hA.callS (Stp := AtStop) (B := afterErr fb ret) (σ := []) (res := [])
-    (resM := resErr) (p := 1) (cp := []) (H' := NoH) (P' := PA z t)
-    (Rc := RcIns env z) hm hpc (hE z.σ) key rfl hok.ok ?_) ?_
-  · intro st2 hq
-    obtain ⟨hdf2, σ', eb, hrt, hno', hnew, hls, hha⟩ := hq
-    rw [hrdi1] at hrt hno' hnew
-    -- What the call changes: the error, the callees' outer memory, unmapped bytes.
-    have chg : ∀ a, st2.data.dmem.get? a ≠ st1.data.dmem.get? a →
-        InLim env climErr a ∨ Out z a ∨ Unm z.m0 a := by
-      intro a hne
-      have hc : z.σ.own a ∨ scratch st1.data z.S a ∨ InRange (z.R + 192#64) errBytes a ∨
-          (st1.data.dmem.get? a).isNone := by
-        by_contra hn
-        exact hne (hrt.2.2.2.1 a hn)
-      rcases hc with h | h | h | h
-      · exact .inr (.inl (.inl h))
-      · unfold scratch at h
-        rw [hr1] at h
-        exact .inr (.inl (.inr (.inl h)))
-      · rw [ProverX64V3Clmul.Runtime.inRange_iff nwE, eE] at h
-        refine .inl (inLim_of (by rw [hreg]; rfl) ?_ ?_) <;>
-          rw [ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (S := 8) (by omega)] <;>
-          simp only [errBytes] at h <;> omega
-      · exact .inr (.inr (isNone_of_kept hk01 h))
-    have hgh : Gh z (gC [] [] resErr env st2.data) := ⟨hg.base, hg.prog, hg.pc⟩
-    obtain ⟨cap, ptr, hcapW, hlt, hptr, heb, hf, -⟩ := hnew
-    -- The fault's tag, at the call, copied into the error.
-    have hf' : ∀ j < 4, st2.data.dmem.get? (z.R + 192#64 + BitVec.ofNat 64 (24 + j)) =
-        some (UInt8.ofNat (t / 256 ^ j)) := fun j hj ↦ by
-      have := hf j (by simp only [faultBytes]; omega)
-      rw [hrcx1] at this
-      rw [this]
-      exact ProverX64V3Clmul.Hints.get?_of_wordAt htag hj
-    have htagW : ∀ {a : BitVec 64}, (∀ j < 4, a + BitVec.ofNat 64 j =
-        z.R + 192#64 + BitVec.ofNat 64 (24 + j)) → WordAt st2.data.dmem a 4 t :=
-      fun ha ↦ wordAt_of_digits (by simpa using ht) fun j hj ↦ by rw [ha j hj, hf' j hj]
-    have H1 := hPc.held
-    have hG : ∀ p, Foot z.sa z.h z.s z.pg z.pgt z.ga z.n z.gh z.tb p →
-        ¬ InRange (z.R + 192#64) errBytes p :=
-      fun p hp hin ↦ foot_not_frame H1 H.frame hp (inE p hin)
-    -- The error's blocks, handed out of the runtime's memory or unmapped memory.
-    have hfresh : ∀ b ∈ eb, Handed (z.S + 8) z.σ σ' (fun _ ↦ False) z.m0 st2.data
-        b.1 b.2 := by
-      intro b hb
-      obtain ⟨hmap, hnw, hall⟩ := hha b hb
-      refine ⟨hmap, hnw, fun j hj ↦ ?_⟩
-      obtain ⟨h1, h2, h3⟩ := hall j hj
-      refine ⟨?_, h2, fun hs ↦ ?_⟩
-      · rcases h1 with h | h | h
-        · exact .inl h
-        · exact .inr (.inl (isNone_of_kept hk01 h))
-        · exact h.elim
-      · obtain ⟨hm0, hno, -⟩ := out_window H hr1 hs h3
-        rcases h1 with h | h | h
-        · exact hno h
-        · exact not_isNone_of_isSome (hk01 _ hm0) h
-        · exact h
-    refine ⟨⟨rc_frame hA rfl (fun r b n hb j hj ↦ ?_) chg, fun a h ↦ h.out,
-      fun r b n hb j hj ↦ RcIns.apart hb hj, hrt.1.2, fun r hr ↦ hrt.1.1 r hr⟩,
-      (fun _ h ↦ by cases h), fresh2_none (Nat.le_of_eq rfl), (fun q hq ↦ by cases hq),
-      (fun q hq ↦ by cases hq),
-      fun a ha ↦ .inl (covered_all (gC_gok [] [] resErr _ _) hok.cov (ha.elim id False.elim)),
-      hgh, hdf2, σ', eb, ⟨hk01.trans hrt.1.2, hrt.2.1, hrt.2.2.1, fun p hp ↦ ?_,
-        fun p ho ↦ ?_, hrt.2.2.2.2.2⟩, ?_, fun b ↦ ?_, hfresh, ?_, htagW ?_⟩
-    · -- the frame, mapped at the entry
-      rw [hreg] at hb
-      have hr0 : r < 1 := (List.getElem?_eq_some_iff.mp hb).1
-      obtain rfl : r = 0 := by omega
-      simp only [List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
-      obtain ⟨rfl, rfl⟩ := hb
-      exact H.frame.mapped j hj
-    · -- memory: the call's writes, the walk's in the frame
-      refine (hrt.2.2.2.1 p fun h ↦ hp ?_).trans (hw01 p fun hf ↦
-        hp (Or.inr (Or.inl (Or.inr (Or.inr (Or.inr hf))))))
-      rcases h with h | h | h | h
-      · exact Or.inl h
-      · exact Or.inr (Or.inl (Or.inr (Or.inr (scratch_W H hr1 h))))
-      · exact Or.inr (Or.inl (Or.inr (Or.inr (Or.inr (inE p h)))))
-      · exact Or.inr (Or.inr (Or.inr (isNone_of_kept hk01 h)))
-    · -- the runtime's new memory: none of the error
-      rcases hrt.2.2.2.2.1 p ho with h | h | h
-      · exact .inl h
-      · exact .inr (.inl (isNone_of_kept hk01 h))
-      · exact absurd ho (hno' p ⟨_, List.mem_singleton_self _, h⟩)
-    · -- the machine, held under the runtime after the call
-      refine (H1.agree hrt.1.2 fun p hp ↦ hPc.toSegOn.foot_same hrt hp (hG p hp)).of_rt
-        (fun b hb ↦ (hls b).2 (.inl ⟨hb, fun h ↦ by cases h⟩)) fun p hp ho ↦ ?_
-      rcases hrt.2.2.2.2.1 p ho with h | h | h
-      · exact h
-      · exact absurd h (not_isNone_of_isSome (hPc.toSegOn.foot hp).2.2)
-      · exact absurd h (hG p hp)
-    · -- the live blocks: the segment's and the error's
-      rw [tableNew_self, List.append_nil, hls b]
-      constructor
-      · rintro (⟨hσ, -⟩ | he)
-        · by_cases hb : b ∈ z.h.blocks
-          · exact .inr (List.mem_append_left _ hb)
-          · exact .inl ⟨hσ, hb⟩
-        · exact .inr (List.mem_append_right _ he)
-      · rintro (⟨hσ, -⟩ | hb)
-        · exact .inl ⟨hσ, fun h ↦ by cases h⟩
-        · rcases List.mem_append.1 hb with hb | hb
-          · exact .inl ⟨(H.on.held.live b hb).1, fun h ↦ by cases h⟩
-          · exact .inr hb
-    · -- the error at `192(%rsp)`
-      refine ⟨cap, ptr, t, 0, 0, hcapW, hlt, hptr, htagW fun j _ ↦ addr_add _ 24 j,
-        fun h ↦ absurd h ht5, ?_⟩
-      rcases heb with ⟨hc, rfl⟩ | ⟨hc, rfl⟩ <;> simp [hc, ht5]
-    · -- the tag at `216(%rsp)`
-      intro j _
-      rw [addr_add z.R 216 j, addr_add z.R 192 (24 + j), show 216 + j = 192 + (24 + j) by omega]
-  · intro st2 h2
-    exact .done _ h2
+  exact CellsKit.err_call_of (Q := Gh z) hE H hrd rfl rfl hA hg.base hg.prog hdf
+    (fun _ _ ↦ rfl) (fun _ ↦ ⟨hg.base, hg.prog, hg.pc⟩) hm hpc hok.ok hok.lim hok.cov
+    (by simp [limE, frameBytes]; omega) hok.rsp hok.rdi hok.rcx hok.rsi ho1 ho2 ht ht5 htag
 
-/-- **At the cut after `ExecError::new` at the exit** (`afterErr x` is `exitErr x`): `ZOut`, the
-path's memory the cut's frame. -/
+/-- **At the error exit's cut** `x` (the ghosts `Gh`, the direction flag) with the exit's body:
+`ZOut`, the path's memory the cut's frame. -/
 theorem zout_of_at (H : HFrame z) {x t : Nat} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k z.m0 8 (Out z) NoH (afterErr fb x) (fun g d ↦ Gh z g ∧ d.df = false ∧ ErrBody z t d)
-      g st) : ZOut fb z t st.data := by
-  obtain ⟨hg, hdf, hbody⟩ := hA.p
-  have hreg : ((afterErr fb x).envAt k g st.data).regions = [(z.R - 8#64, frameBytes + 8)] := by
+    (hA : At2 k z.m0 8 (Out z) NoH (exitErr fb x) (fun g d ↦ Gh z g ∧ d.df = false) g st)
+    (hbody : ErrBody z t st.data) : ZOut fb z t st.data := by
+  obtain ⟨hg, hdf⟩ := hA.p
+  have hreg : ((exitErr fb x).envAt k g st.data).regions = [(z.R - 8#64, frameBytes + 8)] := by
     rw [regions_rs (k := k) rfl, hg.base]
   have hT1 := H.on.rt.1.1
   rw [H.rsp] at hT1
@@ -430,14 +228,14 @@ theorem zout_of_at (H : HFrame z) {x t : Nat} {g : Nat → BitVec 64} {st : Mach
   · -- RSP: region 0's base plus 8
     show st.data.regs.get64 .rsp = _
     rw [hA.m.regs .rsp _ rfl]
-    show ((afterErr fb x).envAt k g st.data).base 0 + BitVec.ofInt 64 8 = _
+    show ((exitErr fb x).envAt k g st.data).base 0 + BitVec.ofInt 64 8 = _
     rw [Env.base_eq (by rw [hreg]; rfl)]
     exact BitVec.sub_add_cancel _ _
   · rcases h with ⟨q, hq, b, sz, hb, h1, h2⟩ | h | h | h
     · rw [hreg] at hb
       have hq0 : q.1 = 0 := by
-        simp only [afterErr, mkCut, dirtyE, List.mem_cons, List.not_mem_nil,
-          or_false] at hq
+        simp only [exitErr, CellsKit.exitErr, CellsKit.mkCut, dirtyE, List.mem_cons,
+          List.not_mem_nil, or_false] at hq
         rcases hq with rfl | rfl | rfl | rfl | rfl <;> rfl
       rw [hq0] at hb
       simp only [List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
@@ -448,29 +246,23 @@ theorem zout_of_at (H : HFrame z) {x t : Nat} {g : Nat → BitVec 64} {st : Mach
     · exact .inr (.inl h)
     · exact .inr (.inr h)
 
-/-- **From the cut after `ExecError::new` to the error exit** `x`: `ZOut`. -/
+/-- **From the cut after `ExecError::new` to the error exit** `x`: `ZOut` (the exit itself, or
+the walk to it, `CellsKit.err_exit_at`). -/
 theorem err_exit (hp : Placed code k) (H : HFrame z) {ret x t : Nat} (hX : ExitOk fb ret x)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k z.m0 8 (Out z) NoH (afterErr fb ret) (PA z t) g st) :
     Eventually (step1 Host.exe)
       (fun st' ↦ st'.pc = Host.addrOf (k + x) ∧ ZOut fb z t st'.data) st := by
+  obtain ⟨hg, hdf, -, hbody⟩ := hA.p
   rcases hX with rfl | ⟨jt, cs, S, hw, hok, hcov, hrspE⟩
-  · exact .done _ ⟨hA.pc, zout_of_at H hA⟩
-  obtain ⟨hg, hdf, hbody⟩ := hA.p
+  · exact .done _ ⟨hA.pc, zout_of_at H
+      ({ hA with p := ⟨hg, hdf⟩ } : At2 k z.m0 8 (Out z) NoH (exitErr fb _)
+        (fun g d ↦ Gh z g ∧ d.df = false) g st) hbody⟩
   refine hA.walk hp hw ⟨trivial, trivial⟩ ⟨fun st' hl ↦ ?_, trivial⟩
   obtain ⟨hm, -, hpc⟩ := hl
-  have hsame : ∀ q, st'.data.dmem.get? q = st.data.dmem.get? q := fun q ↦
-    hm.sameOutside_within hA.wf (edgeOk2_lim hok) q fun ⟨_, hq, _⟩ ↦ by cases hq
-  have hg' : Gh z (gOf [] ((afterErr fb ret).envAt k g st.data)) := hg
-  have hB : At2 k z.m0 8 (Out z) NoH (exitErr fb x) (fun g d ↦ Gh z g ∧ d.df = false ∧ ErrBody z t d)
-      (gOf [] ((afterErr fb ret).envAt k g st.data)) st' :=
-    hA.next (B := exitErr fb x) (σ := []) (p := 1) hm hpc hok (fresh2_none (Nat.le_of_eq rfl))
-      (fun q hq ↦ by cases hq) (fun q hq ↦ by cases hq)
-      (fun a ha ↦ .inl (covered_all (σ := []) (ex := []) (fun _ _ ↦ rfl) hcov
-        (ha.elim (fun h ↦ by rw [List.append_nil] at h; exact h) False.elim)))
-      ⟨hg', hm.df.trans hdf, hbody.of_same hsame⟩
-  exact .done _ ⟨hpc, zout_of_at (x := x) H hB⟩
-
+  obtain ⟨hB, hbody', -⟩ := CellsKit.err_exit_at (Q := Gh z) (slot := 0) H (fun hg ↦ hg.base) hA hm
+    hpc hok (by rw [List.append_nil]; exact hcov) (fun q hq ↦ by cases hq) (by decide)
+  exact .done _ ⟨hpc, zout_of_at H hB hbody'⟩
 end
 
 public section
@@ -516,23 +308,39 @@ theorem dirty_lt (hfb : fb ≤ 32) {R p : BitVec 64} (hp : DirtyN fb R p) :
   simp only [dirtyE, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl | rfl | rfl | rfl <;> dsimp only at h1 h2 <;> omega
 
-/-- **The handler's `OpErrOut` at an error exit** `x`, from the state `m` between its pieces (the
-handler's end so far for its writes `W`; the machine `s` stepped from the handler's entry, its rows
-in place and apart, on its segment): at `d` after `ExecError::new` (`ErrBody` at the context
-`zctx` of `m`), RSP `R`, R15 `m`'s, memory changed since `m` only in `Dy` (frame bytes below
-`R - 8 + 568`, all `W`'s), the callees' outer memory and unmapped bytes. -/
-theorem opErrOut_of_out (H : OpPre c) {W Dy : BitVec 64 → Prop} (hdW : ∀ p, Dy p → W p)
+/-- **The rows' blocks apart from the machine are none of its tables'.** -/
+theorem rows_not_mem {h' : SegHdrs} {s' : SegMem GPow} {tb' : Option GPowHdr}
+    (ho : RowsOff c h' s' tb') : ∀ b ∈ rowBlocks c.rs, b ∉ h'.blocks := fun b hb hbh ↦ by
+  have := apart_self_pos (ho.seg b hb b (mem_segRegions hbh))
+  have := rowBlocks_pos hb
+  omega
+
+/-- **The handler's `OpErrOut` at an error exit** `x`, from the state `m` between its pieces and
+the call's composer `hstep`: at `m` the handler's end so far for its writes `W`, the rows' tables
+`rs'` in place and apart (`RowsOff` at `rs'`), the machine `s` on its segment; `hstep` composes the
+run from the handler's entry to `m` with `ExecError::new`'s call from `m` into one `OpStep` (a
+`SegStep` with `opStep_of_err`, an `OpStep` with `OpStep.err`). At `d` after the call (`ErrBody`
+at the context `zctx` of `m`), RSP `R`, R15 `m`'s, memory changed since `m` only in `Dy` (frame
+bytes below `R - 8 + 568`, all `W`'s), the callees' outer memory and unmapped bytes. -/
+theorem opErrOut_of (H : OpPre c) {W Dy : BitVec 64 → Prop} (hdW : ∀ p, Dy p → W p)
     (hDy : ∀ p, Dy p → c.R.toNat - 8 ≤ p.toNat ∧ p.toNat < c.R.toNat - 8 + 568)
     {s : SegMem GPow} {m : MachineData}
-    (hO : OpEnd c W m) {σ1 : RtState} {h1 : SegHdrs} {tb1 : Option GPowHdr}
-    (hs0 : SegStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W
-      σ1 h1 s tb1 c.m0 m) (hra : RowsAt σ1 m.dmem c.R s.seg c.rs)
+    (hO : OpEnd c W m) {σ1 : RtState} {h1 : SegHdrs} {tb1 : Option GPowHdr} {rs' : Nat → RowTable}
+    (hra : RowsAt σ1 m.dmem c.R s.seg rs')
     (hOn : SegOn c.rt (c.S + 8) σ1 c.sa h1 s c.pg c.pgt c.ga c.n c.gh tb1 m)
     (hFr : FrameOk σ1 m.dmem c.R c.sa h1 s c.pg c.pgt c.ga c.n c.gh tb1)
-    (hlk : ∀ l ∈ lookupLabels, OffTable tb1 [(addrOf l, 16)]) (hro : RowsOff c h1 s tb1)
-    (hent : rspOf c.m0 = c.R ∧ LiveApart c.σ c.m0.dmem ∧ BlocksLive c.σ c.m0.dmem c.h.blocks)
-    (hown : s.seg.own = c.s.seg.own) {t x : Nat} {d : MachineData} (hrsp : rspOf d = c.R)
-    (hdf : d.df = false) (hr15 : reg d .r15 = reg m .r15)
+    (hlk : ∀ l ∈ lookupLabels, OffTable tb1 [(addrOf l, 16)])
+    (hro : RowsOff { c with rs := rs' } h1 s tb1) {t x : Nat} {d : MachineData}
+    (hstep : ∀ {σ2 : RtState} {eb : List Region},
+      ProverX64V3Clmul.KeccakGkr.Frame c.rt σ1 σ2
+        (fun p ↦ SegW c.sa h1 s.seg c.pg c.n p ∨ TableMem tb1 p ∨ c.W p) (InRegions h1.blocks) m d →
+      SegHeld σ2 d.dmem c.sa h1 s c.pg c.pgt c.ga c.n c.gh tb1 →
+      LiveSwap σ1 σ2 h1.blocks (h1.blocks ++ tableNew tb1 tb1 ++ eb) →
+      (∀ b ∈ eb, b ∈ h1.blocks ∨ Handed (c.S + 8) σ1 σ2 (InRegions h1.blocks) m d b.1 b.2) →
+      (∀ b ∈ rowBlocks rs' ++ eb, ∀ r ∈ h1.blocks ++ tableNew c.tb tb1, Apart b.1 b.2 r.1 r.2) →
+      OpStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W (rowBlocks c.rs)
+        σ2 h1 s tb1 (rowBlocks rs' ++ eb) c.m0 d)
+    (hrsp : rspOf d = c.R) (hdf : d.df = false) (hr15 : reg d .r15 = reg m .r15)
     (hbody : ErrBody (zctx c σ1 h1 s tb1 m) t d)
     (hsame : SameOutside m.dmem d.dmem
       fun p ↦ Dy p ∨ Out (zctx c σ1 h1 s tb1 m) p ∨ Unm m p)
@@ -545,7 +353,7 @@ theorem opErrOut_of_out (H : OpPre c) {W Dy : BitVec 64 → Prop} (hdW : ∀ p, 
     ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (S := 8) (by omega)
   obtain ⟨σ2, eb, hfr, hH, hls, hfresh, hst⟩ := hbody
   have hpos := ErrAt.pos hst.1
-  have hlv : ∀ z ∈ h1.blocks ++ rowBlocks c.rs ++ tableNew c.tb tb1, z ∈ σ1.live := by
+  have hlv : ∀ z ∈ h1.blocks ++ rowBlocks rs' ++ tableNew c.tb tb1, z ∈ σ1.live := by
     intro z hz
     rcases List.mem_append.1 hz with hz | hz
     · rcases List.mem_append.1 hz with hz | hz
@@ -568,7 +376,7 @@ theorem opErrOut_of_out (H : OpPre c) {W Dy : BitVec 64 → Prop} (hdW : ∀ p, 
       rw [show (frameReg c.R).1 = c.R - 8#64 from rfl, hpe] at hmF
       exact not_isNone_of_isSome hmF h
   -- A row block: none of the bytes the path changed.
-  have rowByte : ∀ b ∈ rowBlocks c.rs, ∀ p, InRange b.1 b.2 p →
+  have rowByte : ∀ b ∈ rowBlocks rs', ∀ p, InRange b.1 b.2 p →
       d.dmem.get? p = m.dmem.get? p := fun b hb p hpb ↦ by
     obtain ⟨hσ, hmap, hnw⟩ := hra.live b hb
     have hpe : b.1 + BitVec.ofNat 64 (p - b.1).toNat = p := base_off _ _
@@ -587,7 +395,7 @@ theorem opErrOut_of_out (H : OpPre c) {W Dy : BitVec 64 → Prop} (hdW : ∀ p, 
     · refine not_out HZ hnw (fun j hj ho ↦ not_own_of_live hOn.rt.2.2.1 hσ
           (inRange_off0 hj) ho)
         (by
-          have := hro.stack b hb
+          have : Apart b.1 b.2 (c.R - 8#64 - BitVec.ofNat 64 c.S) (c.S + 16) := hro.stack b hb
           show Apart b.1 b.2 (c.R - 8#64 - BitVec.ofNat 64 c.S) c.S
           unfold Apart at *; omega)
         (fun r hr ↦ hro.seg b hb r (by
@@ -598,19 +406,13 @@ theorem opErrOut_of_out (H : OpPre c) {W Dy : BitVec 64 → Prop} (hdW : ∀ p, 
     · have := hmap _ hi
       rw [hpe] at this
       exact not_isNone_of_isSome this h
-  -- A row block is no table's.
-  have notTab : ∀ {h' : SegHdrs} {s' : SegMem GPow} {tb' : Option GPowHdr},
-      RowsOff c h' s' tb' → ∀ b ∈ rowBlocks c.rs, b ∉ h'.blocks := fun ho b hb hbh ↦ by
-    have := apart_self_pos (ho.seg b hb b (mem_segRegions hbh))
-    have := rowBlocks_pos hb
-    omega
-  have hrows : RowsAt σ2 d.dmem c.R s.seg c.rs :=
+  have hrows : RowsAt σ2 d.dmem c.R s.seg rs' :=
     hra.agree (fun p hp ↦ hp.elim (fun ha ↦ frameByte p (rowsArea_frame ha) fun hd ↦ by
         have := hDy _ hd
         have := frame_in H.toHFrame (o := 1152) (k := 304) (by decide) (by decide)
           (rowsArea_wide ha)
         omega) fun ⟨b, hb, hpb⟩ ↦ rowByte b hb p hpb)
-      fun b hb ↦ (hls b).2 (.inl ⟨(hra.live b hb).1, notTab hro b hb⟩)
+      fun b hb ↦ (hls b).2 (.inl ⟨(hra.live b hb).1, rows_not_mem hro b hb⟩)
   have hfr' : ProverX64V3Clmul.KeccakGkr.Frame c.rt σ1 σ2
       (fun p ↦ SegW c.sa h1 s.seg c.pg c.n p ∨ TableMem tb1 p ∨ c.W p) (InRegions h1.blocks)
       m d :=
@@ -619,15 +421,13 @@ theorem opErrOut_of_out (H : OpPre c) {W Dy : BitVec 64 → Prop} (hdW : ∀ p, 
       · exact .inl hp
       · exact .inr (.inl hp)
       · refine .inr (.inr (.inl ?_))
-        have e : rspOf m = rspOf c.m0 := hO.rsp.trans hent.1.symm
+        have e : rspOf m = rspOf c.m0 := hO.rsp.trans H.rsp.symm
         have hp' : InRange (rspOf m - BitVec.ofNat 64 (c.S + 8)) (c.S + 8 + 8) p := hp
         rw [e] at hp'
         exact hp'
       · exact .inr (.inr (.inr hp))) fun _ h ↦ h
-  have hstep := opStep_of_err hent.2.1 hent.2.2 hs0 hown (by rw [hO.rsp, hent.1]) hfr'
-    hH hls (fun b hb ↦ .inr ((hfresh b hb).mono_gift fun _ h ↦ h.elim)) (rb := rowBlocks c.rs)
-    (fun b hb ↦ ⟨(H.rows.live b hb).1, notTab ⟨H.rowsSeg, H.rowsEmpty, H.rowsTable, H.rowsStack⟩
-      b hb, rowBlocks_pos hb⟩) fun b hb z hz ↦ by
+  have hst2 := hstep hfr' hH hls (fun b hb ↦ .inr ((hfresh b hb).mono_gift fun _ h ↦ h.elim))
+    fun b hb z hz ↦ by
       rcases List.mem_append.1 hb with hb | hb
       · rcases List.mem_append.1 hz with hz | hz
         · exact hro.seg b hb z (mem_segRegions hz)
@@ -642,8 +442,64 @@ theorem opErrOut_of_out (H : OpPre c) {W Dy : BitVec 64 → Prop} (hdW : ∀ p, 
     r15 := hr15.trans hO.r15
     keep := fun p hpF hfw ↦ (frameByte p hpF fun hd ↦ hfw (hdW p hd)).trans
       (hO.keep p hpF hfw)
-    err := ⟨σ2, h1, s, tb1, c.rs, eb, hstep, hrows, hst.1, hst.2, hnot⟩
+    err := ⟨σ2, h1, s, tb1, rs', eb, hst2, hrows, hst.1, hst.2, hnot⟩
     regs := hR }
+
+/-- **The handler's `OpErrOut` at an error exit** `x` after a step (`opErrOut_of`): from the state
+`m` between its pieces (the handler's end so far for its writes `W`; the machine `s` stepped from
+the handler's entry, its rows in place and apart, on its segment): at `d` after `ExecError::new`
+(`ErrBody` at the context `zctx` of `m`), RSP `R`, R15 `m`'s, memory changed since `m` only in
+`Dy` (frame bytes below `R - 8 + 568`, all `W`'s), the callees' outer memory and unmapped
+bytes. -/
+theorem opErrOut_of_out (H : OpPre c) {W Dy : BitVec 64 → Prop} (hdW : ∀ p, Dy p → W p)
+    (hDy : ∀ p, Dy p → c.R.toNat - 8 ≤ p.toNat ∧ p.toNat < c.R.toNat - 8 + 568)
+    {s : SegMem GPow} {m : MachineData}
+    (hO : OpEnd c W m) {σ1 : RtState} {h1 : SegHdrs} {tb1 : Option GPowHdr}
+    (hs0 : SegStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W
+      σ1 h1 s tb1 c.m0 m) (hra : RowsAt σ1 m.dmem c.R s.seg c.rs)
+    (hOn : SegOn c.rt (c.S + 8) σ1 c.sa h1 s c.pg c.pgt c.ga c.n c.gh tb1 m)
+    (hFr : FrameOk σ1 m.dmem c.R c.sa h1 s c.pg c.pgt c.ga c.n c.gh tb1)
+    (hlk : ∀ l ∈ lookupLabels, OffTable tb1 [(addrOf l, 16)]) (hro : RowsOff c h1 s tb1)
+    (hent : rspOf c.m0 = c.R ∧ LiveApart c.σ c.m0.dmem ∧ BlocksLive c.σ c.m0.dmem c.h.blocks)
+    (hown : s.seg.own = c.s.seg.own) {t x : Nat} {d : MachineData} (hrsp : rspOf d = c.R)
+    (hdf : d.df = false) (hr15 : reg d .r15 = reg m .r15)
+    (hbody : ErrBody (zctx c σ1 h1 s tb1 m) t d)
+    (hsame : SameOutside m.dmem d.dmem
+      fun p ↦ Dy p ∨ Out (zctx c σ1 h1 s tb1 m) p ∨ Unm m p)
+    (hR : ErrExitRegs c x d) : OpErrOut c W t x d :=
+  opErrOut_of H hdW hDy hO hra hOn hFr hlk hro
+    (fun hf hH hls hhd hap ↦ opStep_of_err hent.2.1 hent.2.2 hs0 hown (by rw [hO.rsp, hent.1])
+      hf hH hls hhd (rb := rowBlocks c.rs) (fun b hb ↦ ⟨(H.rows.live b hb).1,
+        rows_not_mem ⟨H.rowsSeg, H.rowsEmpty, H.rowsTable, H.rowsStack⟩ b hb,
+        rowBlocks_pos hb⟩) hap)
+    hrsp hdf hr15 hbody hsame hR
+
+/-- **The handler's `OpErrOut` at an error exit** `x` after a run on the machine and the rows
+(`opErrOut_of`): from the state `m` between its pieces (the handler's end so far for its writes
+`W`; the machine `s` and the rows run from the handler's entry, the rows' new tables `rs'` in
+place and apart, the machine on its segment): at `d` after `ExecError::new`, as
+`opErrOut_of_out`. -/
+theorem opErrOut_of_op (H : OpPre c) {W Dy : BitVec 64 → Prop} (hdW : ∀ p, Dy p → W p)
+    (hDy : ∀ p, Dy p → c.R.toNat - 8 ≤ p.toNat ∧ p.toNat < c.R.toNat - 8 + 568)
+    {s : SegMem GPow} {m : MachineData}
+    (hO : OpEnd c W m) {σ1 : RtState} {h1 : SegHdrs} {tb1 : Option GPowHdr} {rs' : Nat → RowTable}
+    (hs0 : OpStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W
+      (rowBlocks c.rs) σ1 h1 s tb1 (rowBlocks rs') c.m0 m)
+    (hra : RowsAt σ1 m.dmem c.R s.seg rs')
+    (hOn : SegOn c.rt (c.S + 8) σ1 c.sa h1 s c.pg c.pgt c.ga c.n c.gh tb1 m)
+    (hFr : FrameOk σ1 m.dmem c.R c.sa h1 s c.pg c.pgt c.ga c.n c.gh tb1)
+    (hlk : ∀ l ∈ lookupLabels, OffTable tb1 [(addrOf l, 16)])
+    (hro : RowsOff { c with rs := rs' } h1 s tb1)
+    (hown : s.seg.own = c.s.seg.own) {t x : Nat} {d : MachineData} (hrsp : rspOf d = c.R)
+    (hdf : d.df = false) (hr15 : reg d .r15 = reg m .r15)
+    (hbody : ErrBody (zctx c σ1 h1 s tb1 m) t d)
+    (hsame : SameOutside m.dmem d.dmem
+      fun p ↦ Dy p ∨ Out (zctx c σ1 h1 s tb1 m) p ∨ Unm m p)
+    (hR : ErrExitRegs c x d) : OpErrOut c W t x d :=
+  opErrOut_of H hdW hDy hO hra hOn hFr hlk hro
+    (fun hf hH hls hhd hap ↦ OpStep.err hs0 hown (by rw [hO.rsp, H.rsp]) hf hH hls hhd
+      (fun b hb ↦ ⟨(hra.live b hb).1, rows_not_mem hro b hb⟩) hap)
+    hrsp hdf hr15 hbody hsame hR
 
 /-- **The handler's fault path to its error exit** `x`: from the state `m` between the handler's
 pieces (the handler's end so far for its writes `W`, which hold the path's dirty bytes; the
@@ -700,7 +556,9 @@ end
 
 #guard_axioms err_call
 #guard_axioms err_exit
+#guard_axioms opErrOut_of
 #guard_axioms opErrOut_of_out
+#guard_axioms opErrOut_of_op
 #guard_axioms err_spec
 #guard_axioms tag_kept
 

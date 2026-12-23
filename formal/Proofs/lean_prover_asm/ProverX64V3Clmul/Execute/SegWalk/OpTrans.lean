@@ -14,10 +14,16 @@ logarithms after `row(4)`) composes its `OpStep` to the row's end with the `SegS
 (`OpStep.trans_seg`): one `OpStep` from the handler's entry, the rows' blocks those after the push,
 which the step does not touch (live, none of the machine's blocks then, apart from its new ones).
 
-- `OpStep.src`, `OpStep.own`: a byte of the new tables' blocks, or the runtime's after the run;
+- `OpStep.blocks_src`, `OpStep.own`: a byte of the new tables' blocks, or the runtime's after the
+  run;
 - `handed_earlier_op`: a block the step handed was handed from the handler's entry;
 - `OpStep.not_new`: a block live at the entry, none of the old tables' or rows', is none of the
-  new tables'.
+  new tables';
+- `OpStep.keeps`, `OpStep.not_own`: a byte of data memory off the run's writes is kept, and stays
+  none of the runtime's;
+- `OpStep.err`: a run, then an error's call (`opStep_of_err` after a run instead of a step);
+- `ReadsOff`, `PieceCore.errReads_op`: what `ExecError::new` reads after a run, off the rows'
+  blocks the run writes.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk
@@ -38,7 +44,7 @@ variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ1 σ2 : RtState} {sa : B
 
 /-- A byte of the new tables' blocks after a run: the runtime's, unmapped, or the old tables' or
 rows' blocks at the start. -/
-theorem OpStep.src (hs : OpStep rt S σ sa h s pg pgt ga n gh tb W1 rb σ1 h1 s1 tb1 rb1 m m1)
+theorem OpStep.blocks_src (hs : OpStep rt S σ sa h s pg pgt ga n gh tb W1 rb σ1 h1 s1 tb1 rb1 m m1)
     {p : BitVec 64} (hp : InRegions h1.blocks p) :
     σ.own p ∨ (m.dmem.get? p).isNone ∨ (InRegions h.blocks p ∨ InRegions rb p) := by
   obtain ⟨c, hc, hin⟩ := hp
@@ -68,7 +74,7 @@ theorem handed_earlier_op {b : BitVec 64} {k : Nat}
   rcases hsrc with h' | h' | h'
   · exact hs1.own h'
   · exact .inr (.inl (isNone_of_kept hs1.frame.1 h'))
-  · exact hs1.src h'
+  · exact hs1.blocks_src h'
 
 /-- **A block live at the start**, none of the old tables' or rows', positive: none of the new
 tables'. -/
@@ -113,7 +119,7 @@ theorem OpStep.trans_seg (hl : LiveApart σ m.dmem) (hb : BlocksLive σ m.dmem h
   -- What the run's tables' blocks were at the start.
   have src1 : ∀ p, InRegions h1.blocks p →
       σ.own p ∨ (m.dmem.get? p).isNone ∨ (InRegions h.blocks p ∨ InRegions rb p) :=
-    fun p hp ↦ hs1.src hp
+    fun p hp ↦ hs1.blocks_src hp
   have hseg1 : ∀ p, SegW sa h1 s1.seg pg n p → SegW sa h s.seg pg n p ∨ InRegions rb p ∨
       σ.own p ∨ (m.dmem.get? p).isNone := fun p hp ↦ by
     rcases hp with hp | hp | hp
@@ -221,10 +227,179 @@ theorem OpStep.congr' (hs : OpStep rt S σ sa h s pg pgt ga n gh tb W1 rb σ1 h1
   empty := hs.empty
   apart := hs.apart
 
+/-- **A run keeps a byte** of data memory that is none of the runtime's, the segment's (`SegW`),
+`TABLE`'s, the run's own writes `W` or the rows' blocks `rb`. -/
+theorem OpStep.keeps (hs : OpStep rt S σ sa h s pg pgt ga n gh tb W1 rb σ1 h1 s1 tb1 rb1 m m1)
+    {p : BitVec 64} (hm : (m.dmem.get? p).isSome) (ho : ¬ σ.own p)
+    (hseg : ¬ SegW sa h s.seg pg n p) (htb : ¬ TableMem tb p) (hW : ¬ W1 p)
+    (hrb : ¬ InRegions rb p) : m1.dmem.get? p = m.dmem.get? p := by
+  refine hs.frame.2.2.2.1 p fun h ↦ ?_
+  rcases h with ho' | (hw | ht | hw | hb) | (hb | hb) | hn
+  · exact ho ho'
+  · exact hseg hw
+  · rcases ht with ht | ⟨x, hx, hin⟩
+    · exact htb (.inl ht)
+    · cases htb' : tb with
+      | some y =>
+        rw [hs.table (by rw [htb']; rfl), htb'] at hx
+        exact htb (.inr ⟨x, by rw [htb', hx], hin⟩)
+      | none =>
+        obtain ⟨b, hb, hpb⟩ := hin
+        have hnew : b ∈ tableNew tb tb1 := by rw [htb', hx]; exact hb
+        rcases (handed_byte (hs.tableHanded b hnew) hpb).1 with ho' | hn | hb' | hb'
+        · exact ho ho'
+        · exact absurd hm (by simpa using hn)
+        · exact hseg (segW_of_blocks hb')
+        · exact hrb hb'
+  · exact hW hw
+  · exact hrb hb
+  · exact hseg (segW_of_blocks hb)
+  · exact hrb hb
+  · exact absurd hm (by simpa using hn)
+
+/-- **A byte the runtime does not own before a run** stays not its own, if it was data memory and
+none of the segment's or the rows' blocks. -/
+theorem OpStep.not_own (hs : OpStep rt S σ sa h s pg pgt ga n gh tb W1 rb σ1 h1 s1 tb1 rb1 m m1)
+    {p : BitVec 64} (hm : (m.dmem.get? p).isSome) (ho : ¬ σ.own p)
+    (hseg : ¬ SegW sa h s.seg pg n p) (hrb : ¬ InRegions rb p) : ¬ σ1.own p := fun ho' ↦ by
+  rcases hs.own ho' with h' | h' | h' | h'
+  · exact ho h'
+  · exact absurd hm (by simpa using h')
+  · exact hseg (segW_of_blocks h')
+  · exact hrb h'
+
+/-- **A run, then an error's call**: the run's `OpStep` from `m` (the rows' blocks `rb` to `rb1`);
+from its end `m1` to `m2` a call that keeps the machine `s1` in its tables `h1` (`hf`, `hH`) and
+hands out the error's blocks `eb` (`hls`, `hhd`), RSP as at `m`; the rows' blocks `rb1` live after
+the run and none of its tables', `rb1` and `eb` apart from the machine's and `TABLE`'s blocks
+after: one `OpStep`, `rb1` kept, `eb` new. -/
+theorem OpStep.err (hs1 : OpStep rt S σ sa h s pg pgt ga n gh tb W1 rb σ1 h1 s1 tb1 rb1 m m1)
+    (hown : s1.seg.own = s.seg.own) (hrsp : rspOf m1 = rspOf m)
+    (hf : Frame rt σ1 σ2 (fun p ↦ SegW sa h1 s1.seg pg n p ∨ TableMem tb1 p ∨ W1 p)
+      (InRegions h1.blocks) m1 m2)
+    (hH : SegHeld σ2 m2.dmem sa h1 s1 pg pgt ga n gh tb1) {eb : List Region}
+    (hls : LiveSwap σ1 σ2 h1.blocks (h1.blocks ++ tableNew tb1 tb1 ++ eb))
+    (hhd : ∀ b ∈ eb, b ∈ h1.blocks ∨ Handed S σ1 σ2 (InRegions h1.blocks) m1 m2 b.1 b.2)
+    (hrb1 : ∀ c ∈ rb1, c ∈ σ1.live ∧ c ∉ h1.blocks)
+    (hap : ∀ b ∈ rb1 ++ eb, ∀ r ∈ h1.blocks ++ tableNew tb tb1, Apart b.1 b.2 r.1 r.2) :
+    OpStep rt S σ sa h s pg pgt ga n gh tb W1 rb σ2 h1 s1 tb1 (rb1 ++ eb) m m2 := by
+  have hla2 : LiveApart σ2 m2.dmem := hf.2.2.1
+  have hseg1 : ∀ p, SegW sa h1 s1.seg pg n p → SegW sa h s.seg pg n p ∨ InRegions rb p ∨
+      σ.own p ∨ (m.dmem.get? p).isNone := fun p hp ↦ by
+    rcases hp with hp | hp | hp
+    · exact .inl (.inl hp)
+    · rcases hs1.blocks_src hp with h' | h' | h' | h'
+      · exact .inr (.inr (.inl h'))
+      · exact .inr (.inr (.inr h'))
+      · exact .inl (segW_of_blocks h')
+      · exact .inr (.inl h')
+    · exact .inl (.inr (.inr (by unfold OwnCells segOwn at hp ⊢; rw [← hown]; exact hp)))
+  -- A block of `h1` or `rb1`, handed from `m` or old.
+  have early : ∀ b ∈ h1.blocks ++ rb1, b ∈ σ2.live → b ∈ h.blocks ++ rb ∨
+      Handed S σ σ2 (fun p ↦ InRegions h.blocks p ∨ InRegions rb p) m m2 b.1 b.2 :=
+    fun b hb hl ↦ (hs1.handed b hb).imp_right fun hd ↦
+      handed_later hd hf.1 fun p hp ↦ not_own_of_live hla2 hl hp
+  refine ⟨?_, hH, hs1.g, hs1.table, fun b ↦ ?_, fun b hb' ↦ ?_, fun b hbt ↦ ?_, hs1.empty, hap⟩
+  · -- the frame: the run's, then the call's
+    refine Frame.mono_src (ProverX64V3Clmul.KeccakGkr.Frame.trans hs1.frame hf)
+      (fun p hp ↦ ?_) fun p hp ↦ ?_
+    · rcases hp with (hp | hp | hp | hp) | (hp | hp | hp)
+      · exact .inl (.inl hp)
+      · exact .inl (.inr (.inl hp))
+      · exact .inl (.inr (.inr (.inl hp)))
+      · exact .inl (.inr (.inr (.inr hp)))
+      · rcases hseg1 p hp with h' | h' | h' | h'
+        · exact .inl (.inl h')
+        · exact .inl (.inr (.inr (.inr h')))
+        · exact .inr (.inl h')
+        · exact .inr (.inr h')
+      · exact .inl (.inr (.inl hp))
+      · exact .inl (.inr (.inr (.inl hp)))
+    · rcases hp with hp | hp
+      · exact .inl hp
+      · rcases hs1.blocks_src hp with h' | h' | h'
+        · exact .inr (.inl h')
+        · exact .inr (.inr h')
+        · exact .inl h'
+  · -- the live blocks: `h1`'s, the rows', the error's, `TABLE`'s new ones
+    have hr : b ∈ rb1 → b ∉ h1.blocks := fun hr ↦ (hrb1 b hr).2
+    rw [hls b, hs1.live b, tableNew_self]
+    simp only [List.mem_append, List.append_nil]
+    tauto
+  · -- the new blocks
+    rcases List.mem_append.1 hb' with hb1 | hb'
+    · exact early b (List.mem_append_left _ hb1) (hH.live b hb1).1
+    rcases List.mem_append.1 hb' with hr | he
+    · exact early b (List.mem_append_right _ hr) ((hls b).2 (.inl (hrb1 b hr)))
+    rcases hhd b he with hb1 | hd
+    · exact early b (List.mem_append_left _ hb1) (hH.live b hb1).1
+    · exact .inr (handed_earlier_op hd hs1 hrsp)
+  · -- `TABLE`'s new blocks
+    obtain ⟨-, x, hx, hbx⟩ := mem_tableNew hbt
+    exact handed_later (hs1.tableHanded b hbt) hf.1 fun p hp ↦
+      not_own_of_live hla2 (SegHeld.table_live (hx ▸ hH) hbx) hp
+
+end
+
+/-! ## What `ExecError::new` reads after a run -/
+
+public section
+
+variable [Kraken.Labels] {c : HCtx}
+
+/-- **What `ExecError::new` reads lies outside the blocks `rb`**: the program's sites (by the
+bytes `P` of a `SitesFoot` at the entry) and the strings. -/
+structure ReadsOff (c : HCtx) (rb : List Region) : Prop where
+  sites : ∃ P, SitesFoot c P ∧ ∀ p, P p → ¬ InRegions rb p
+  consts : ∀ r ∈ errConstRegions, ∀ i < r.2, ¬ InRegions rb (r.1 + BitVec.ofNat 64 i)
+
+/-- **What `ExecError::new` reads after a run** from the handler's entry, the run's rows' blocks
+`rb` off it (`ReadsOff`): at a call (RSP `R - 8`) from memory that agrees with the run's end
+outside the frame, the program's sites (`SitesAt`, `SitesOff`) and the strings (`ErrConstsAt`)
+under the run's runtime (`CellsKit.ErrReads` at the run's end). -/
+theorem PieceCore.errReads_op (H : PieceCore c) {rb : List Region} (hR : ReadsOff c rb)
+    {S : Nat} {σ' : RtState} {h' : SegHdrs} {s' : SegMem GPow} {tb' : Option GPowHdr}
+    {rb' : List Region} {m : MachineData}
+    (hs : OpStep c.rt S c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W rb σ' h' s' tb' rb'
+      c.m0 m) :
+    ∀ m' : MachineData, rspOf m' = c.R - 8#64 →
+      (∀ p, ¬ InRange (frameReg c.R).1 (frameReg c.R).2 p → m'.dmem.get? p = m.dmem.get? p) →
+      SitesAt m'.dmem (BitVec.ofNat 64 c.prog) ∧ SitesOff σ' m' c.S (BitVec.ofNat 64 c.prog) ∧
+        ErrConstsAt σ' m' c.S := by
+  intro m' hrsp hd
+  obtain ⟨P, hP, hPr⟩ := hR.sites
+  have hag : ∀ p, P p → m'.dmem.get? p = c.m0.dmem.get? p := fun p hp ↦
+    (hd p fun hin ↦ hP.w p hp (.inr hin)).trans (hs.keeps (hP.mapped p hp) (hP.notOwned p hp)
+      (hP.seg p hp) (hP.table p hp) (hP.w p hp) (hPr p hp))
+  -- A string's byte: data memory at the entry, kept by the run and the frame's writes.
+  have hbyte : ∀ r ∈ errConstRegions, ∀ i < r.2,
+      (c.m0.dmem.get? (r.1 + BitVec.ofNat 64 i)).isSome →
+      m'.dmem.get? (r.1 + BitVec.ofNat 64 i) = c.m0.dmem.get? (r.1 + BitVec.ofNat 64 i) ∧
+        ¬ σ'.own (r.1 + BitVec.ofNat 64 i) := fun r hr i hi hm ↦ by
+    obtain ⟨ho, hw, hseg, htb⟩ := (H.errConsts.2 r hr).2.2 i hi
+    exact ⟨(hd _ fun hf ↦ hw (.inr hf)).trans (hs.keeps hm ho hseg htb hw (hR.consts r hr i hi)),
+      hs.not_own hm ho hseg (hR.consts r hr i hi)⟩
+  have hmap : ∀ pr ∈ ProverX64V3Clmul.Execute.errConsts, ∀ i < pr.2.length,
+      (c.m0.dmem.get? (addrOf pr.1 + BitVec.ofNat 64 i)).isSome := fun pr hpr i hi ↦ by
+    rw [H.errConsts.1 pr hpr i hi]; rfl
+  refine ⟨hP.sites _ hag, fun q hq ↦ ?_, fun pr hpr i hi ↦ ?_, fun r hr ↦ ?_⟩
+  · have hPq := hP.foot m'.dmem hag q hq
+    exact ⟨hs.not_own (hP.mapped q hPq) (hP.notOwned q hPq) (hP.seg q hPq) (hPr q hPq),
+      fun hsc ↦ hP.w q hPq (H.w_of_scratch hrsp hsc)⟩
+  · rw [(hbyte _ (List.mem_map_of_mem hpr) i hi (hmap pr hpr i hi)).1]
+    exact H.errConsts.1 pr hpr i hi
+  · obtain ⟨hnw, hap, -⟩ := H.errConsts.2 r hr
+    obtain ⟨pr, hpr, rfl⟩ := List.mem_map.1 hr
+    exact ⟨hnw, by rw [hrsp]; exact hap, fun i hi ↦ (hbyte _ hr i hi (hmap pr hpr i hi)).2⟩
+
 end
 
 #guard_axioms OpStep.trans_seg
 #guard_axioms OpStep.congr'
 #guard_axioms OpStep.mono
+#guard_axioms OpStep.keeps
+#guard_axioms OpStep.not_own
+#guard_axioms OpStep.err
+#guard_axioms PieceCore.errReads_op
 
 end ProverX64V3Clmul.Execute.SegWalk

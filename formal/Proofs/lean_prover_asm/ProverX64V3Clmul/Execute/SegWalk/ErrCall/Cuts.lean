@@ -10,11 +10,11 @@ A handler's fault path stores its fault (or finds it in the frame) at `o(%rsp)` 
 (the word at `88(%rsp)`), EDX the pc (the `u32` at `12(%rsp)`), RCX the fault; the call returns to
 `ret`, from where the path jumps to its error exit (or is there already).
 
-The cuts are over `cells`' frame (`CellsKit.rs`): region 0 the frame below the loop's RSP `R`
-(ghost 17), ghosts `31` the program, `32` the pc. Their dirty ranges are `cells`' (a callee's return
-slot, `48`, `112`, the error at `192`) and the `fb` bytes of the fault the walk stores at
-`528(%rsp)`. `ErrCall.lean` proves the path for any entry, return, fault's offset, width and tag;
-an instance runs its walks (`sym_walk`) from `entry fb i ret`.
+The cuts are `CellsKit`'s (`CellsKit.mkCut`, over `cells`' frame `CellsKit.rs`): region 0 the frame
+below the loop's RSP `R` (ghost 17), ghosts `31` the program, `32` the pc. Their dirty ranges are
+`cells`' (a callee's return slot, `48`, `112`, the error at `192`) and the `fb` bytes of the fault
+the walk stores at `528(%rsp)` (`dirtyE fb`). `ErrCall.lean` proves the path for any entry, return,
+fault's offset, width and tag; an instance runs its walks (`sym_walk`) from `entry fb i ret`.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.ErrCall
@@ -28,25 +28,16 @@ fault's `fb` bytes at `528`. -/
 def dirtyE (fb : Nat) : List (Nat × Nat × Nat) :=
   [(0, 0, 8), (0, 56, 64), (0, 120, 121), (0, 200, 304), (0, 536, 536 + fb)]
 
-/-- A cut of the path at `i`. -/
-def mkCut (fb i : Nat) (regs : List (Reg64 × Sym)) (ws : List Write) (ret : Nat := 0) : Cut2 where
-  i := i
-  rs := CellsKit.rs
-  regs := regs ++ [(.r15, .var 15)]
-  words := ws
-  dirty := dirtyE fb
-  ret := ret
-
 /-- **The path's entry** at directive `i`: the program at `88(%rsp)`, the pc at `12(%rsp)`;
 `ExecError::new` returns to `ret`. -/
 def entry (fb i ret : Nat) : Cut2 :=
-  mkCut fb i [(.rsp, .ptr 0 8)] [⟨0, 96, 8, .var 31⟩, ⟨0, 20, 4, .var 32⟩] ret
+  CellsKit.mkCut (dirtyE fb) i [(.rsp, .ptr 0 8)] [⟨0, 96, 8, .var 31⟩, ⟨0, 20, 4, .var 32⟩] ret
 
-/-- After `ExecError::new` at `ret`: the error's site capacity (ghost 40) at `192(%rsp)`. -/
-def afterErr (fb ret : Nat) : Cut2 := mkCut fb ret [(.rsp, .ptr 0 8)] [⟨0, 200, 8, .var 40⟩]
+/-- After `ExecError::new` at `ret`: `CellsKit.afterErr`, the path's dirty ranges. -/
+abbrev afterErr (fb ret : Nat) : Cut2 := CellsKit.afterErr (dirtyE fb) ret
 
-/-- The error exit `x`, the error at `192(%rsp)`. -/
-def exitErr (fb x : Nat) : Cut2 := mkCut fb x [(.rsp, .ptr 0 8)] [⟨0, 200, 8, .var 40⟩]
+/-- The error exit `x`: `CellsKit.exitErr`, the path's dirty ranges. -/
+abbrev exitErr (fb x : Nat) : Cut2 := CellsKit.exitErr (dirtyE fb) x
 
 /-- The call leaf's writes: the return slot, the fault's bytes. -/
 def limE (fb : Nat) : List (Nat × Nat × Nat) := [(0, 0, 8), (0, 536, 536 + fb)]

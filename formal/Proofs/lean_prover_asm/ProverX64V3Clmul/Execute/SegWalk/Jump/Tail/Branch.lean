@@ -14,7 +14,7 @@ From 5153 under `Tail` (`Tail/Walks.lean`'s walk, over `ErrCall`'s path entry): 
 edge (9534) with the machine as at the row's end and EBP the next pc (`OpNext`); `c ≠ 0` `jumpD`'s
 entry (5155), still under `Tail`. `tail_spec`: `TailSpec` from the taken branch's `TakenSpec`.
 
-- `not_fw_low`: the frame's first 24 bytes are none of `fw`'s; `Tail.pcW`: the pc at `12(%rsp)`;
+- `not_fw_low`: the frame's first 24 bytes are none of `fw`'s; `After.pcW`: the pc at `12(%rsp)`;
 - `Tail.congr`, `Tail.opNext`: `Tail` and `OpNext` at a machine of the same memory;
 - `zeroC_iff`, `inc_eval`: the test of `c` and `incl %ebp`.
 -/
@@ -58,8 +58,8 @@ theorem not_fw_low (H : OpPre c) {p : BitVec 64} (h1 : c.R.toNat ≤ p.toNat)
         try simp only [show rowsOff 4 = 1280 from rfl] at this
         omega
 
-/-- **The pc at `12(%rsp)`** under `Tail`: the entry's, off `fw`. -/
-theorem Tail.pcW (H : OpPre c) (T : Tail c cv d f s m) : WordAt m.dmem (c.R + 12#64) 4 c.pc :=
+/-- **The pc at `12(%rsp)`** under `After`: the entry's, off `fw`. -/
+theorem After.pcW (H : OpPre c) (T : After c s m) : WordAt m.dmem (c.R + 12#64) 4 c.pc :=
   H.opLocals.pc32.of_agree fun i hi ↦ by
     have hin := inRange_of_lt (c.R + 12#64) hi
     have hn := Arith.frame_in H.toHFrame (o := 12) (k := 4) (by decide) (by decide) hin

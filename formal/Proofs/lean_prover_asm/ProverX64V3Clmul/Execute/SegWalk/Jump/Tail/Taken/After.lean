@@ -9,17 +9,16 @@ public import ProverX64V3Clmul.Execute.SegWalk.Jump.Row.End
 import ProverAsm.Heavy
 
 /-!
-# `walk::<Segment>`'s `Jump` handler (x86-64), `tail`: the jump taken
+# `walk::<Segment>`'s `Jump` handler (x86-64), `tail`: `After` across the logarithms
 
-From 5155 under `Tail` (`c ≠ 0`), `g_log_below` twice, inlined: `GLog.jumpD` (`d` at `160(%rsp)`
-below the program's length, the logarithm in EBP, join 6860, miss 10066) then `GLog.jumpF` (`f` at
-`32(%rsp)` below `MAX_CELLS`, the logarithm at `124(%rsp)`, join the back edge 9534, miss 10111).
-Each runs at the handler's context `RowKit.pctx` of `After`'s machine (`DLog`, `FLog`: `GLog.Spec`
-for the two copies, as named hypotheses until `GLog` proves them); a miss stores `NotAGPower` and
-calls `ExecError::new` on to the error exit 9580 (`MissSpec`).
+The taken branch (`Taken/Spec.lean`) runs `g_log_below` twice, inlined, at the handler's context
+`RowKit.pctx` of `After`'s machine: `GLog.jumpD` (`d` at `160(%rsp)` below the program's length)
+then `GLog.jumpF` (`f` at `32(%rsp)` below `MAX_CELLS`). Here what it needs of the copies (`DLog`,
+`FLog`: `GLog.Spec` for the two) and of the misses (`MissSpec`), and `After` across a copy:
 
 - `After.glog`: `After` across a copy whose result's bytes are at most `124(%rsp)`'s `u32`;
-- `taken_spec`: `TakenSpec` from `DLog`, `FLog` and the misses' `MissSpec`.
+- `After.opNext`, `After.lenW`, `After.hframe`, `After.gWords`: the back edge's `OpNext`, the
+  program's length, and the copies' frame and words at `After`'s machine.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.Jump
@@ -217,29 +216,7 @@ theorem After.lenW {plan : Plan} (H : OpPre c) (A : After c s m) (hP : PlanLen c
   have hfr : ¬ InRange (frameReg c.R).1 (frameReg c.R).2 (lenAddr c + BitVec.ofNat 64 i) :=
     fun h ↦ not_inRange_of_apart' hP.noWrap H.frame.noWrap hP.apart.1 (inRange_of_lt _ hi) h
   have hW : ¬ c.W (lenAddr c + BitVec.ofNat 64 i) := fun h ↦ h.elim hsc hfr
-  refine hs.frame.2.2.2.1 _ fun h ↦ ?_
-  rcases h with ho' | (hw | ht | hw | hb) | (hb | hb) | hn
-  · exact ho ho'
-  · exact hseg hw
-  · rcases ht with ht | ⟨x, hx, hin⟩
-    · exact htb (.inl ht)
-    · cases htb' : c.tb with
-      | some y =>
-        rw [hs.table (by rw [htb']; rfl), htb'] at hx
-        exact htb (.inr ⟨x, by rw [htb', hx], hin⟩)
-      | none =>
-        obtain ⟨b, hb, hpb⟩ := hin
-        have hnew : b ∈ tableNew c.tb tb' := by rw [htb', hx]; exact hb
-        rcases (handed_byte (hs.tableHanded b hnew) hpb).1 with ho' | hn | hb' | hb'
-        · exact ho ho'
-        · exact absurd hm (by simpa using hn)
-        · exact hseg (segW_of_blocks hb')
-        · exact hrb hb'
-  · exact hW hw
-  · exact hrb hb
-  · exact hseg (segW_of_blocks hb)
-  · exact hrb hb
-  · exact absurd hm (by simpa using hn)
+  exact hs.keeps hm ho hseg htb hW hrb
 
 /-- **A copy's context at `After`'s machine** is a handler's frame. -/
 theorem After.hframe (A : After c s m) {σ' : RtState} {h' : SegHdrs} {tb' : Option GPowHdr}
@@ -255,129 +232,10 @@ theorem After.gWords (A : After c s m) {σ' : RtState} {h' : SegHdrs} {tb' : Opt
     GLog.GWords (pctx c σ' h' s tb' m) m.dmem :=
   ⟨A.segW, A.cacheW, hOn.held.full.g⟩
 
-omit [Host] in
-/-- **`g_log_below`'s logarithm is below the bound.** -/
-theorem gLogBelow_lt {s s' : SegMem GPow} {x : K} {b e : Nat}
-    (h : s.gLogBelow x b = (some e, s')) : e < b := by
-  unfold SegMem.gLogBelow at h
-  split at h
-  · rename_i k _
-    by_cases hk : k < b
-    · simp only [hk, ↓reduceIte, Prod.mk.injEq, Option.some.injEq] at h
-      obtain ⟨rfl, -⟩ := h
-      exact hk
-    · simp only [hk, ↓reduceIte, Prod.mk.injEq, reduceCtorEq, false_and] at h
-  · split at h
-    · simp only [Prod.mk.injEq, reduceCtorEq, false_and] at h
-    · rename_i k _
-      by_cases hk : k < b
-      · simp only [hk, ↓reduceIte, Prod.mk.injEq, Option.some.injEq] at h
-        obtain ⟨rfl, -⟩ := h
-        exact hk
-      · simp only [hk, ↓reduceIte, Prod.mk.injEq, reduceCtorEq, false_and] at h
-
-omit [Host] in
-/-- A `g_log_below` result with a logarithm: `gLogE`'s. -/
-theorem gLogE_some {s s' : SegMem GPow} {x : K} {b e : Nat} {f : ProverAsm.Model.Execute.Fault}
-    (h : s.gLogBelow x b = (some e, s')) : gLogE s x b f = .ok (e, s') := by
-  rw [gLogE, h]
-  rfl
-
-omit [Host] in
-/-- A `g_log_below` result without one: `gLogE`'s fault. -/
-theorem gLogE_none {s : SegMem GPow} {x : K} {b : Nat} {f : ProverAsm.Model.Execute.Fault}
-    (h : (s.gLogBelow x b).1 = none) : gLogE s x b f = .error f := by
-  rw [gLogE]
-  rcases e : s.gLogBelow x b with ⟨_ | _, _⟩
-  · rfl
-  · simp [e] at h
-
-variable {plan : Plan} {ks : Array KeccakState} {r : Run}
-
-/-- **The jump taken**: `TakenSpec` from the two copies' contracts and the misses' paths. -/
-theorem taken_spec (hD : DLog k c) (hF : FLog k c) (hMD : MissSpec k c 10066)
-    (hMF : MissSpec k c 10111) : TakenSpec k c plan ks r := by
-  intro cv d f s m H hplan hcv T
-  obtain ⟨σ', h', tb', rs', hs, hra, hOn, hFr, hlk, hro⟩ := T.step
-  have hx1 : GLog.jumpD.key.Key (pctx c σ' h' s tb' m) m d := T.dW
-  refine (hD σ' h' s tb' m d plan.prog.size (T.hframe hOn hFr hlk) (T.gWords hOn) hx1 T.progW
-    (T.lenW H hplan) hplan.noWrap (by
-      simp only [GLog.gRegs, pctx, List.mem_cons, List.not_mem_nil, or_false]
-      rintro r (rfl | rfl | rfl)
-      exacts [hplan.apart.1, hplan.apart.2.1, hplan.apart.2.2]) hplan.le).bind fun st h ↦ ?_
-  obtain ⟨m2, pc2⟩ := st
-  rcases h with ⟨hpc2, e1, s1, hg1, hres1, E1⟩ | ⟨hpc2, hnone1, E1⟩ | hst
-  · -- `d`'s logarithm `e1` in EBP: `jumpF` from 6860
-    dsimp only at hpc2 hres1 E1
-    subst hpc2
-    change s.gLogBelow d plan.prog.size = (some e1, s1) at hg1
-    have hs1 : (s.gLogBelow d plan.prog.size).2 = s1 := by rw [hg1]
-    have A1 : After c s1 m2 := T.glog H hs hra hOn hFr hlk hro E1 (fun p (h : False) ↦ h.elim) (by simp [GLog.jumpD])
-      (by rw [← hs1]; exact gLogBelow_rows s d _) (by rw [← hs1]; exact gLogBelow_own s d _)
-    obtain ⟨σ2, h2, tb2, rs2, hs2, hra2, hOn2, hFr2, hlk2, hro2⟩ := A1.step
-    -- `f` at `32(%rsp)`, kept by `jumpD`.
-    have hx2 : GLog.jumpF.key.Key (pctx c σ2 h2 s1 tb2 m2) m2 f := by
-      show WordAt m2.dmem (c.R + BitVec.ofNat 64 32) 8 f.lane.toNat
-      refine T.fW.of_agree fun i hi ↦ ?_
-      have hin := inRange_of_lt (c.R + BitVec.ofNat 64 32) hi
-      have h1 := Arith.frame_in H.toHFrame (o := 32) (k := 8) (by decide) (by decide) hin
-      exact E1.keep _ ((Arith.frame_range H.toHFrame (o := 32) (k := 8) (by decide)
-        (by decide)).2.2 _ hin) (not_slot H (by omega)) fun h ↦ h
-    have hD1 : gLogE s d plan.prog.size (.notAGPower d) = .ok (e1, s1) := gLogE_some hg1
-    refine (hF σ2 h2 s1 tb2 m2 f (A1.hframe hOn2 hFr2 hlk2) (A1.gWords hOn2) hx2).bind
-      fun st h ↦ ?_
-    obtain ⟨m3, pc3⟩ := st
-    rcases h with ⟨hpc3, e2, s2, hg2, hres2, E2⟩ | ⟨hpc3, hnone2, E2⟩ | hst
-    · -- the back edge: `f`'s logarithm `e2` at `124(%rsp)`
-      dsimp only at hpc3 hres2 E2
-      change s1.gLogBelow f maxCells = (some e2, s2) at hg2
-      have hs2' : (s1.gLogBelow f maxCells).2 = s2 := by rw [hg2]
-      have A2 : After c s2 m3 := A1.glog H hs2 hra2 hOn2 hFr2 hlk2 hro2 E2 (fun p h ↦ h)
-        (by simp [GLog.jumpF]) (by rw [← hs2']; exact gLogBelow_rows s1 f _)
-        (by rw [← hs2']; exact gLogBelow_own s1 f _)
-      have he1 : e1 < 2 ^ 32 := lt_of_lt_of_le (gLogBelow_lt hg1)
-        (hplan.le.trans (by unfold ProverAsm.Model.Hints.maxIndex; decide))
-      refine .done _ (.inl ⟨hpc3, { r with pc := e1, fp := e2 }, s2, ?_, ?_⟩)
-      · rw [takenE, hD1]
-        simp only [ProverAsm.Model.Execute.Except.ok_bind']
-        rw [gLogE_some hg2]
-        rfl
-      · show OpNext c (fw c) s2 e1 e2 m3
-        refine A2.opNext ?_ hres2
-        rw [E2.saved .rbp (by simp [GLog.jumpF]),
-          show reg (pctx c σ2 h2 s1 tb2 m2).m0 .rbp = BitVec.ofNat 64 e1 from hres1,
-          BitVec.toNat_ofNat]
-        omega
-    · -- `f` has no logarithm below `MAX_CELLS`
-      dsimp only at hpc3 E2
-      subst hpc3
-      change (s1.gLogBelow f maxCells).1 = none at hnone2
-      have A2 := A1.glog H hs2 hra2 hOn2 hFr2 hlk2 hro2 E2 (fun p h ↦ h) (by simp [GLog.jumpF])
-        (gLogBelow_rows s1 f _) (gLogBelow_own s1 f _)
-      refine (hMF _ _ H A2).mono fun st h ↦ h.elim (fun ⟨h1, hE⟩ ↦ .inr (.inl ⟨h1, .notAGPower f,
-        ?_, hE⟩)) fun h ↦ .inr (.inr h)
-      rw [takenE, hD1]
-      simp only [ProverAsm.Model.Execute.Except.ok_bind']
-      rw [gLogE_none hnone2]
-      rfl
-    · exact .done _ (.inr (.inr hst))
-  · -- `d` has no logarithm below the program's length
-    dsimp only at hpc2 E1
-    subst hpc2
-    change (s.gLogBelow d plan.prog.size).1 = none at hnone1
-    have A1 := T.glog H hs hra hOn hFr hlk hro E1 (fun p (h : False) ↦ h.elim) (by simp [GLog.jumpD])
-      (gLogBelow_rows s d _) (gLogBelow_own s d _)
-    refine (hMD _ _ H A1).mono fun st h ↦ h.elim (fun ⟨h1, hE⟩ ↦ .inr (.inl ⟨h1, .notAGPower d,
-      ?_, hE⟩)) fun h ↦ .inr (.inr h)
-    rw [takenE, gLogE_none hnone1]
-    rfl
-  · exact .done _ (.inr (.inr hst))
-
 end
 
 #guard_axioms After.glog
 #guard_axioms After.opNext
 #guard_axioms After.lenW
-#guard_axioms taken_spec
 
 end ProverX64V3Clmul.Execute.SegWalk.Jump

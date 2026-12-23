@@ -89,6 +89,18 @@ def takenE (plan : Plan) (ks : Array KeccakState) (r : Run) (d f : K) (s : SegMe
   (gLogE s d plan.prog.size (.notAGPower d)).bind fun p ↦
     (gLogE p.2 f maxCells (.notAGPower f)).bind fun q ↦ .ok (({ r with pc := p.1, fp := q.1 }, ks), q.2)
 
+/-- **The jump taken through the one matcher** (`gLogThen`) on each `g_log_below` result, which
+proofs rewrite with `gLogThen_some` and `gLogThen_none`; no proof unfolds `takenE` at a machine. -/
+theorem takenE_eq (plan : Plan) (ks : Array KeccakState) (r : Run) (d f : K) (s : SegMem GPow) :
+    takenE plan ks r d f s =
+      gLogThen (s.gLogBelow d plan.prog.size) (.notAGPower d) fun e1 s1 ↦
+        gLogThen (s1.gLogBelow f maxCells) (.notAGPower f) fun e2 s2 ↦
+          .ok (({ r with pc := e1, fp := e2 }, ks), s2) := by
+  unfold takenE gLogE
+  rw [← gLogRes_bind]
+  exact congrArg (Except.bind _) (funext fun p ↦
+    gLogRes_bind _ _ fun e2 s2 ↦ .ok (({ r with pc := p.1, fp := e2 }, ks), s2))
+
 /-- **The branch** after the row: taken for `c ≠ 0`, else the pc advanced. -/
 def branchE (plan : Plan) (ks : Array KeccakState) (r : Run) (c d f : K) (s : SegMem GPow) :
     Except Fault ((Run × Array KeccakState) × SegMem GPow) :=

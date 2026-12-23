@@ -16,7 +16,9 @@ below the error (`errBody_of_frame`) and holds the registers the exit copies the
 (`err_exit`: the exit's body `FrameAddress.ErrBody` and `ErrSrc.Holds`).
 
 All over the piece's entry `z : HCtx` (`HFrame`, `ErrReads`), so that a piece inside a handler
-uses them as a piece at the handler's entry does.
+uses them as a piece at the handler's entry does. The call and the exit's leaf hold for any cut,
+ghosts' facts `Q`, fault's offset and tag (`err_call_of`, `err_exit_at`, `PQ`): `ErrCall`'s
+fault paths are their other instance.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.CellsKit
@@ -31,10 +33,15 @@ open ProverX64V3Clmul.Execute.SegWalk.FrameAddress (Out NoH ErrBody RcIns rc_fra
 
 @[expose] public section
 
-/-- The facts after `ExecError::new`: the ghosts, the direction flag, the error's capacity (ghost
-40) below `2 ^ 63`, the exit's body. -/
-def PE [Kraken.Labels] (z : HCtx) (x : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  Gh z x g ∧ d.df = false ∧ (g 40).toNat < 2 ^ 63 ∧ ErrBody z outOfMemoryTag d
+/-- The facts after `ExecError::new`, the ghosts' facts `Q`: the direction flag, the error's
+capacity (ghost 40) below `2 ^ 63`, the exit's body with the fault's tag `t`. -/
+def PQ [Kraken.Labels] (z : HCtx) (Q : (Nat → BitVec 64) → Prop) (t : Nat) (g : Nat → BitVec 64)
+    (d : MachineData) : Prop :=
+  Q g ∧ d.df = false ∧ (g 40).toNat < 2 ^ 63 ∧ ErrBody z t d
+
+/-- The facts after `ExecError::new` of `OutOfMemory`: the ghosts (`Gh`), `PQ`'s. -/
+def PE [Kraken.Labels] (z : HCtx) (x : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
+  PQ z (Gh z x) outOfMemoryTag
 
 /-- **The registers an exit copies the error from**, at RSP `R`: RAX the error's word at
 `192(%rsp)`, and the error's `u32` at `200(%rsp)` in the register's low half or in the frame's
@@ -67,63 +74,96 @@ theorem errExitRegs_of {c : OpCtx} {e : Nat} {src : ErrSrc} {m : MachineData}
 
 variable [Host] {k : Nat} {z : HCtx} {x : Nat} {cw : List (Nat × Nat)}
 
-/-- **The call of `ExecError::new`** from a cut `A` over `rs` (`PF`), the call leaf `S`
-(`CallOk`): at the cut after it (`afterErr dl ret`) with `PE`, or a stop entry in the call. -/
-theorem err_call (hE : ExecErrorNewSpec z.rt z.S) (H : HFrame z) (hrd : ErrReads z)
-    (hcw : cwOk cw = true) {A : Cut2} (hArs : A.rs = rs) (hAborn : A.born = [])
+/-- **The fault's tag a walk stores**: the literal `t` (below `2 ^ 32`) in the four bytes at
+`o(%rsp)` (region 0's `o + 8`). -/
+theorem tag_at {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
+    (hreg : env.regions = [(z.R - 8#64, frameBytes + 8)]) {o t : Nat} (ho : o + 4 ≤ frameBytes)
+    (ht : t < 2 ^ 32) (htag : ∀ i < 4, findWrite 0 (o + 8 + i) S.mem = some (.lit t, i)) :
+    WordAt d.dmem (z.R + BitVec.ofNat 64 o) 4 t := by
+  have hbw := hm.bytesAt_write (r := 0) (o := o + 8) (n := 4) (v := .lit t)
+    (b := z.R - 8#64) (sz := frameBytes + 8) (by rw [hreg]; rfl) (by omega) htag
+  rw [sub8_add _ (o + 8) (by omega), Nat.add_sub_cancel] at hbw
+  refine wordAt_of_digits (by simpa using ht) fun i hi ↦ ?_
+  have h := hbw i (by simpa using hi)
+  simp only [List.getElem_map, List.getElem_range] at h
+  rw [h, ProverAsm.Runtime.LibcWitness.byteOf_eq]
+  show some (UInt8.ofNat ((BitVec.ofNat 64 t).toNat / 256 ^ i)) = _
+  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+
+/-- **The call of `ExecError::new`** from any cut `A` over `rs` (its facts `P`; the ghosts' facts
+`Q`, which every `gC` after the call keeps; the frame's base and the program in ghosts 17 and
+31; memory changed since the entry only in the frame), the call leaf `S` (its check against
+`afterErr dl ret`, its writes `lim` in the frame; RDI the error at `192(%rsp)`, RCX the fault at
+`o(%rsp)`, RSI the program) with the fault's tag `t` at `o(%rsp)` at the call: at the cut after it
+with `PQ z Q t`, or a stop entry in the call. -/
+theorem err_call_of (hE : ExecErrorNewSpec z.rt z.S) (H : HFrame z) (hrd : ErrReads z)
+    {A : Cut2} (hArs : A.rs = rs) (hAborn : A.born = [])
+    {P : (Nat → BitVec 64) → MachineData → Prop} {Q : (Nat → BitVec 64) → Prop}
     {dl : List (Nat × Nat × Nat)} {ret : Nat} {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k z.m0 8 (Out z) NoH A (PF z x cw) g st) {S : SState}
+    {st : MachineState} (hA : At2 k z.m0 8 (Out z) NoH A P g st)
+    (hg17 : g 17 = z.R - 8#64) (hg31 : g 31 = BitVec.ofNat 64 z.prog) (hdf : st.data.df = false)
+    (hpre : SameOutside z.m0.dmem st.data.dmem (InRange (frameReg z.R).1 (frameReg z.R).2))
+    (hQ : ∀ d : MachineData, Q (gC [] [] resErr (A.envAt k g st.data) d)) {S : SState}
     {st1 : MachineState} (hm : Match (A.envAt k g st.data) S st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call execErrorNewLabel ret))
-    {lim : List (Nat × Nat × Nat)} (hok : CallOk dl A ret S lim) :
+    {lim : List (Nat × Nat × Nat)}
+    (hok : callOk2 [] [] resErr A (afterErr dl ret) 1 S lim climErr [] = true)
+    (hlim : writesWithin S lim = true)
+    (hcov : (A.dirty ++ lim ++ climErr).all
+      (covered [] (exOf [] resErr) A (afterErr dl ret)) = true)
+    (hlF : lim.all (fun q ↦ q.1 == 0 && decide (q.2.2 ≤ frameBytes + 8)) = true)
+    (hrsp : S.reg .rsp = some (.ptr 0 0)) (hrdi : S.reg .rdi = some (.ptr 0 200))
+    {o t : Nat} (hrcx : S.reg .rcx = some (.ptr 0 (o + 8))) (hrsi : S.reg .rsi = some (.var 31))
+    (ho1 : 192 + errBytes ≤ o) (ho2 : o + faultBytes ≤ 2800) (ht : t < 2 ^ 32) (ht5 : t ≠ 5)
+    (htag : WordAt st1.data.dmem (z.R + BitVec.ofNat 64 o) 4 t) :
     Eventually (step1 Host.exe) (fun st2 ↦
-      At2 k z.m0 8 (Out z) NoH (afterErr dl ret) (PE z x)
+      At2 k z.m0 8 (Out z) NoH (afterErr dl ret) (PQ z Q t)
         (gC [] [] resErr (A.envAt k g st.data) st2.data) st2 ∨ AtStop st2) st1 := by
-  obtain ⟨hok, hlim, hcov, hlF, hrsp, hrdi, hrcx, hrsi, htag⟩ := hok
-  obtain ⟨hg, hdf, hsame⟩ := hA.p
-  have hreg : (A.envAt k g st.data).regions = [(z.R - 8#64, frameBytes + 8)] := by
-    rw [regions_rs (k := k) hArs, hg.base]
+  set env := A.envAt k g st.data with henv
+  have hreg : env.regions = [(z.R - 8#64, frameBytes + 8)] := by
+    rw [henv, regions_rs (k := k) hArs, hg17]
   have hwf := hA.wf
   have hT1 := H.on.rt.1.1
   rw [H.rsp] at hT1
-  have hb0 : (A.envAt k g st.data).base 0 = z.R - 8#64 := Env.base_eq (by rw [hreg]; rfl)
+  have hb0 : env.base 0 = z.R - 8#64 := Env.base_eq (by rw [hreg]; rfl)
   have hr1 : rspOf st1.data = z.R - 8#64 := by
     show st1.data.regs.get64 .rsp = _
     rw [hm.regs .rsp _ hrsp]
-    show (A.envAt k g st.data).base 0 + BitVec.ofInt 64 0 = _
+    show env.base 0 + BitVec.ofInt 64 0 = _
     rw [hb0]
     exact BitVec.add_zero _
   have hk01 : Kept z.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hwf)
   -- The walks wrote only in the frame since the entry.
   have hw01 : SameOutside z.m0.dmem st1.data.dmem
       (InRange (frameReg z.R).1 (frameReg z.R).2) := fun p hp ↦
-    ((hm.sameOutside_within hwf hlim) p fun hq ↦ hp (inLim_frame H hreg hlF hq)).trans
-      (hsame p fun hc ↦ hp (cw_frame H hcw hc))
+    ((hm.sameOutside_within hwf hlim) p fun hq ↦ hp (inLim_frame H hreg hlF hq)).trans (hpre p hp)
   have hPc : SegCallPre z.rt z.S z.σ z.sa z.h z.s z.pg z.pgt z.ga z.n z.gh z.tb st1.data :=
     SegOn.call H.on H.frame H.rsp H.align hr1 (hm.df.trans hdf) hk01 hw01
   have hrdi1 : reg st1.data .rdi = z.R + 192#64 := by
     show st1.data.regs.get64 .rdi = _
     rw [hm.regs .rdi _ hrdi]
-    show (A.envAt k g st.data).base 0 + BitVec.ofInt 64 200 = _
+    show env.base 0 + BitVec.ofInt 64 200 = _
     rw [hb0, show BitVec.ofInt 64 200 = BitVec.ofNat 64 200 from rfl, sub8_add _ 200 (by decide)]
-  have hrcx1 : reg st1.data .rcx = z.R + 528#64 := by
+  have hrcx1 : reg st1.data .rcx = z.R + BitVec.ofNat 64 o := by
     show st1.data.regs.get64 .rcx = _
     rw [hm.regs .rcx _ hrcx]
-    show (A.envAt k g st.data).base 0 + BitVec.ofInt 64 536 = _
-    rw [hb0, show BitVec.ofInt 64 536 = BitVec.ofNat 64 536 from rfl, sub8_add _ 536 (by decide)]
+    show env.base 0 + BitVec.ofInt 64 ((o + 8 : Nat) : Int) = _
+    rw [hb0, BitVec.ofInt_natCast, sub8_add _ (o + 8) (by omega), Nat.add_sub_cancel]
   have hrsi1 : reg st1.data .rsi = BitVec.ofNat 64 z.prog := by
     show st1.data.regs.get64 .rsi = _
     rw [hm.regs .rsi _ hrsi]
-    exact hg.prog
+    exact hg31
   -- The error's and the fault's bytes: in the frame.
   have hfE := frame_sub H (j := 200) (n := errBytes) (by decide) (by decide) (by decide)
-  have hfF := frame_sub H (j := 536) (n := faultBytes) (by decide) (by decide) (by decide)
+  have hfF := frame_sub H (j := o + 8) (n := faultBytes) (by omega)
+    (by simp only [frameRegBytes, faultBytes] at ho2 ⊢; omega) (by decide)
+  rw [Nat.add_sub_cancel] at hfF
   have nwE : NoWrap (z.R + 192#64) errBytes := hfE.1
   have eE : (z.R + 192#64).toNat = z.R.toNat - 8 + 200 := hfE.2.1
   have inE : ∀ p, InRange (z.R + 192#64) errBytes p →
       InRange (frameReg z.R).1 (frameReg z.R).2 p := hfE.2.2
-  have eF : (z.R + 528#64).toNat = z.R.toNat - 8 + 536 := hfF.2.1
-  have inF : ∀ p, InRange (z.R + 528#64) faultBytes p →
+  have eF : (z.R + BitVec.ofNat 64 o).toNat = z.R.toNat - 8 + (o + 8) := hfF.2.1
+  have inF : ∀ p, InRange (z.R + BitVec.ofNat 64 o) faultBytes p →
       InRange (frameReg z.R).1 (frameReg z.R).2 p := hfF.2.2
   have hmapE : ∀ {a : BitVec 64} {n : Nat}, (∀ p, InRange a n p →
       InRange (frameReg z.R).1 (frameReg z.R).2 p) → Mapped st1.data.dmem a n :=
@@ -155,17 +195,17 @@ theorem err_call (hE : ExecErrorNewSpec z.rt z.S) (H : HFrame z) (hrd : ErrReads
     · unfold Apart
       right
       rw [eE, eF]
-      simp only [errBytes]
+      simp only [errBytes] at ho1 ⊢
       omega
   refine Eventually.bind (hA.callS (Stp := AtStop) (B := afterErr dl ret) (σ := []) (res := [])
-    (resM := resErr) (p := 1) (cp := []) (H' := NoH) (P' := PE z x)
-    (Rc := RcIns (A.envAt k g st.data) z) hm hpc (hE z.σ) key rfl hok ?_) ?_
+    (resM := resErr) (p := 1) (cp := []) (H' := NoH) (P' := PQ z Q t)
+    (Rc := RcIns env z) hm hpc (hE z.σ) key rfl hok ?_) ?_
   · intro st2 hq
     obtain ⟨hdf2, σ', eb, hrt, hno', hnew, hls, hha⟩ := hq
     rw [hrdi1] at hrt hno' hnew
     -- What the call changes: the error, the callees' outer memory, unmapped bytes.
     have chg : ∀ a, st2.data.dmem.get? a ≠ st1.data.dmem.get? a →
-        InLim (A.envAt k g st.data) climErr a ∨ Out z a ∨ Unm z.m0 a := by
+        InLim env climErr a ∨ Out z a ∨ Unm z.m0 a := by
       intro a hne
       have hc : z.σ.own a ∨ scratch st1.data z.S a ∨ InRange (z.R + 192#64) errBytes a ∨
           (st1.data.dmem.get? a).isNone := by
@@ -181,35 +221,24 @@ theorem err_call (hE : ExecErrorNewSpec z.rt z.S) (H : HFrame z) (hrd : ErrReads
           rw [ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (S := 8) (by omega)] <;>
           simp only [errBytes] at h <;> omega
       · exact .inr (.inr (isNone_of_kept hk01 h))
-    have hgh : Gh z x (gC [] [] resErr (A.envAt k g st.data) st2.data) :=
-      ⟨hg.base, hg.fp, hg.prog, hg.pc, hg.hi⟩
     -- The error's capacity, ghost 40.
     obtain ⟨cap, ptr, hcapW, hlt, hptr, heb, hf, -⟩ := hnew
-    have ha192 : (A.envAt k g st.data).base 0 + BitVec.ofNat 64 200 = z.R + 192#64 := by
+    have ha192 : env.base 0 + BitVec.ofNat 64 200 = z.R + 192#64 := by
       rw [hb0, sub8_add _ 200 (by decide)]
-    have hcap : (gC [] [] resErr (A.envAt k g st.data) st2.data 40).toNat < 2 ^ 63 := by
-      show (word st2.data.dmem ((A.envAt k g st.data).base 0 + BitVec.ofNat 64 200)).toNat <
-        2 ^ 63
+    have hcap : (gC [] [] resErr env st2.data 40).toNat < 2 ^ 63 := by
+      show (word st2.data.dmem (env.base 0 + BitVec.ofNat 64 200)).toNat < 2 ^ 63
       rw [ha192, word_of_wordAt hcapW, toNat_ofNat_lt (by omega)]
       exact hlt
-    -- The fault's tag, stored by the walk, copied into the error.
-    have htag1 : ∀ i < 4, st1.data.dmem.get? (z.R + 528#64 + BitVec.ofNat 64 i) =
-        some (UInt8.ofNat (6 / 256 ^ i)) := by
-      have hbw := hm.bytesAt_write (r := 0) (o := 536) (n := 4) (v := .lit 6)
-        (b := z.R - 8#64) (sz := frameBytes + 8) (by rw [hreg]; rfl) (by decide) htag
-      intro i hi
-      rw [show z.R + 528#64 = z.R - 8#64 + BitVec.ofNat 64 536 from
-        (sub8_add _ 536 (by decide)).symm, hbw i (by simpa using hi)]
-      interval_cases i <;> rfl
+    -- The fault's tag, at the call, copied into the error.
     have hf' : ∀ i < 4, st2.data.dmem.get? (z.R + 192#64 + BitVec.ofNat 64 (24 + i)) =
-        some (UInt8.ofNat (6 / 256 ^ i)) := fun i hi ↦ by
+        some (UInt8.ofNat (t / 256 ^ i)) := fun i hi ↦ by
       have := hf i (by simp only [faultBytes]; omega)
       rw [hrcx1] at this
       rw [this]
-      exact htag1 i hi
+      exact ProverX64V3Clmul.Hints.get?_of_wordAt htag hi
     have htagW : ∀ {a : BitVec 64}, (∀ i < 4, a + BitVec.ofNat 64 i =
-        z.R + 192#64 + BitVec.ofNat 64 (24 + i)) → WordAt st2.data.dmem a 4 6 :=
-      fun ha ↦ wordAt_of_digits (by decide) fun i hi ↦ by rw [ha i hi, hf' i hi]
+        z.R + 192#64 + BitVec.ofNat 64 (24 + i)) → WordAt st2.data.dmem a 4 t :=
+      fun ha ↦ wordAt_of_digits (by simpa using ht) fun i hi ↦ by rw [ha i hi, hf' i hi]
     have H1 := hPc.held
     have hG : ∀ p, Foot z.sa z.h z.s z.pg z.pgt z.ga z.n z.gh z.tb p →
         ¬ InRange (z.R + 192#64) errBytes p :=
@@ -236,7 +265,7 @@ theorem err_call (hE : ExecErrorNewSpec z.rt z.S) (H : HFrame z) (hrd : ErrReads
       (fun _ h ↦ by cases h), fresh2_none (Nat.le_of_eq rfl), (fun q hq ↦ by cases hq),
       (fun q hq ↦ by cases hq),
       fun a ha ↦ .inl (covered_all (gC_gok [] [] resErr _ _) hcov (ha.elim id False.elim)),
-      hgh, hdf2, hcap, σ', eb, ⟨hk01.trans hrt.1.2, hrt.2.1, hrt.2.2.1, fun p hp ↦ ?_,
+      hQ st2.data, hdf2, hcap, σ', eb, ⟨hk01.trans hrt.1.2, hrt.2.1, hrt.2.2.1, fun p hp ↦ ?_,
         fun p ho ↦ ?_, hrt.2.2.2.2.2⟩, ?_, fun b ↦ ?_, hfresh, ?_, htagW ?_⟩
     · -- the frame, mapped at the entry
       rw [hreg] at hb
@@ -279,14 +308,37 @@ theorem err_call (hE : ExecErrorNewSpec z.rt z.S) (H : HFrame z) (hrd : ErrReads
           · exact .inl ⟨(H.on.held.live b hb).1, fun h ↦ by cases h⟩
           · exact .inr hb
     · -- the error at `192(%rsp)`
-      refine ⟨cap, ptr, 6, 0, 0, hcapW, hlt, hptr, htagW fun i _ ↦ addr_add _ 24 i,
-        fun h ↦ absurd h (by decide), ?_⟩
-      rcases heb with ⟨hc, rfl⟩ | ⟨hc, rfl⟩ <;> simp [hc]
+      refine ⟨cap, ptr, t, 0, 0, hcapW, hlt, hptr, htagW fun i _ ↦ addr_add _ 24 i,
+        fun h ↦ absurd h ht5, ?_⟩
+      rcases heb with ⟨hc, rfl⟩ | ⟨hc, rfl⟩ <;> simp [hc, ht5]
     · -- the tag at `216(%rsp)`
       intro i _
       rw [addr_add z.R 216 i, addr_add z.R 192 (24 + i), show 216 + i = 192 + (24 + i) by omega]
   · intro st2 h2
     exact .done _ h2
+
+/-- **The call of `ExecError::new`** from a cut `A` over `rs` (`PF`), the call leaf `S`
+(`CallOk`, `OutOfMemory`'s tag `6` stored at `528(%rsp)`): at the cut after it
+(`afterErr dl ret`) with `PE`, or a stop entry in the call (`err_call_of`). -/
+theorem err_call (hE : ExecErrorNewSpec z.rt z.S) (H : HFrame z) (hrd : ErrReads z)
+    (hcw : cwOk cw = true) {A : Cut2} (hArs : A.rs = rs) (hAborn : A.born = [])
+    {dl : List (Nat × Nat × Nat)} {ret : Nat} {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k z.m0 8 (Out z) NoH A (PF z x cw) g st) {S : SState}
+    {st1 : MachineState} (hm : Match (A.envAt k g st.data) S st1.data)
+    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call execErrorNewLabel ret))
+    {lim : List (Nat × Nat × Nat)} (hok : CallOk dl A ret S lim) :
+    Eventually (step1 Host.exe) (fun st2 ↦
+      At2 k z.m0 8 (Out z) NoH (afterErr dl ret) (PE z x)
+        (gC [] [] resErr (A.envAt k g st.data) st2.data) st2 ∨ AtStop st2) st1 := by
+  obtain ⟨hok, hlim, hcov, hlF, hrsp, hrdi, hrcx, hrsi, htag⟩ := hok
+  obtain ⟨hg, hdf, hsame⟩ := hA.p
+  have hreg : (A.envAt k g st.data).regions = [(z.R - 8#64, frameBytes + 8)] := by
+    rw [regions_rs (k := k) hArs, hg.base]
+  exact err_call_of (o := 528) hE H hrd hArs hAborn hA hg.base hg.prog hdf
+    (fun p hp ↦ hsame p fun hc ↦ hp (cw_frame H hcw hc))
+    (fun _ ↦ ⟨hg.base, hg.fp, hg.prog, hg.pc, hg.hi⟩) hm hpc hok hlim hcov hlF hrsp hrdi hrcx hrsi
+    (by decide) (by decide) (by decide) (by decide)
+    (tag_at hm hreg (by decide) (by decide) htag)
 
 /-- **The niche test after `ExecError::new` falls to the error exit**: the leaf to the next cut
 is excluded. -/
@@ -351,23 +403,28 @@ theorem errBody_of_frame (H : HFrame z) {slot : Nat} (hs : slot + 8 ≤ 192) {ta
     · exact absurd (Or.inr (Or.inl (Or.inr (Or.inr (Or.inr (hsF p hx)))))) hp
     · exact (he p hx).trans (hso p hp)
 
-/-- **From the cut after `ExecError::new` to its error exit `e`** (`ExitOk`): the leaf at `e`, its
-writes at most the word at `slot(%rsp)`; at the exit cut with the ghosts, the exit's body, the
-registers the exit copies from. -/
-theorem err_exit (H : HFrame z) {dl : List (Nat × Nat × Nat)} {ret e : Nat}
+/-- **From the cut after `ExecError::new` to its error exit `e`**, for any ghosts' facts `Q` (the
+frame's base in ghost 17) and fault's tag `t`: a leaf at `e` that writes at most the word at
+`slot(%rsp)`; at the exit cut with `Q` and the direction flag, the exit's body, memory as before
+the leaf off the slot. -/
+theorem err_exit_at (H : HFrame z) {Q : (Nat → BitVec 64) → Prop}
+    (hQ : ∀ {g}, Q g → g 17 = z.R - 8#64) {t : Nat} {dl : List (Nat × Nat × Nat)} {ret e : Nat}
     {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k z.m0 8 (Out z) NoH (afterErr dl ret) (PE z x) g st) {S : SState}
+    (hA : At2 k z.m0 8 (Out z) NoH (afterErr dl ret) (PQ z Q t) g st) {S : SState}
     (hm : Match ((afterErr dl ret).envAt k g st.data) S st'.data)
     (hpc : st'.pc = Host.addrOf (k + e)) {lim : List (Nat × Nat × Nat)} {slot : Nat}
-    {src : ErrSrc} (hok : ExitOk dl ret e S lim slot src) (hs : slot + 8 ≤ 192) :
-    At2 k z.m0 8 (Out z) NoH (exitErr dl e) (fun g d ↦ Gh z x g ∧ d.df = false)
+    (hok : edgeOk2 [] (afterErr dl ret) (exitErr dl e) 1 S lim = true)
+    (hcov : ((afterErr dl ret).dirty ++ lim).all
+      (covered [] [] (afterErr dl ret) (exitErr dl e)) = true)
+    (hlim : ∀ q ∈ lim, q = (0, slot + 8, slot + 16)) (hs : slot + 8 ≤ 192) :
+    At2 k z.m0 8 (Out z) NoH (exitErr dl e) (fun g d ↦ Q g ∧ d.df = false)
         (gOf [] ((afterErr dl ret).envAt k g st.data)) st' ∧
-      ErrBody z outOfMemoryTag st'.data ∧ src.Holds z.R st'.data := by
-  obtain ⟨hok, hcov, hlim, hS, hfits⟩ := hok
+      ErrBody z t st'.data ∧
+      ∀ p, ¬ InRange (z.R + BitVec.ofNat 64 slot) 8 p → st'.data.dmem.get? p = st.data.dmem.get? p := by
   obtain ⟨hg, hdf, -, hbody⟩ := hA.p
   have hreg : ((afterErr dl ret).envAt k g st.data).regions =
       [(z.R - 8#64, frameBytes + 8)] := by
-    rw [regions_rs (k := k) rfl, hg.base]
+    rw [regions_rs (k := k) rfl, hQ hg]
   obtain ⟨nwX, eX, -⟩ := frame_at H (o := slot) (n := 8) (by decide)
     (by unfold frameBytes; omega)
   have hsame : ∀ p, ¬ InRange (z.R + BitVec.ofNat 64 slot) 8 p →
@@ -381,12 +438,31 @@ theorem err_exit (H : HFrame z) {dl : List (Nat × Nat × Nat)} {ret e : Nat}
       rw [base_toNat H] at h1 h2
       rw [ProverX64V3Clmul.Runtime.inRange_iff nwX, eX]
       omega)
-  have hB : At2 k z.m0 8 (Out z) NoH (exitErr dl e) (fun g d ↦ Gh z x g ∧ d.df = false)
-      (gOf [] ((afterErr dl ret).envAt k g st.data)) st' :=
-    hA.next (B := exitErr dl e) (σ := []) (p := 1) hm hpc hok (fresh2_none (Nat.le_of_eq rfl))
+  refine ⟨hA.next (B := exitErr dl e) (σ := []) (p := 1) hm hpc hok (fresh2_none (Nat.le_of_eq rfl))
       (fun q hq ↦ by cases hq) (fun q hq ↦ by cases hq)
       (fun a ha ↦ .inl (covered_all (σ := []) (ex := []) (fun _ _ ↦ rfl) hcov
-        (ha.elim id False.elim))) ⟨hg, hm.df.trans hdf⟩
+        (ha.elim id False.elim))) ⟨hg, hm.df.trans hdf⟩,
+    errBody_of_frame H hs hbody (hm.kept_ro hA.wf) hsame, hsame⟩
+
+/-- **From the cut after `ExecError::new` to its error exit `e`** (`ExitOk`): the leaf at `e`, its
+writes at most the word at `slot(%rsp)`; at the exit cut with the ghosts, the exit's body, the
+registers the exit copies from (`err_exit_at`). -/
+theorem err_exit (H : HFrame z) {dl : List (Nat × Nat × Nat)} {ret e : Nat}
+    {g : Nat → BitVec 64} {st st' : MachineState}
+    (hA : At2 k z.m0 8 (Out z) NoH (afterErr dl ret) (PE z x) g st) {S : SState}
+    (hm : Match ((afterErr dl ret).envAt k g st.data) S st'.data)
+    (hpc : st'.pc = Host.addrOf (k + e)) {lim : List (Nat × Nat × Nat)} {slot : Nat}
+    {src : ErrSrc} (hok : ExitOk dl ret e S lim slot src) (hs : slot + 8 ≤ 192) :
+    At2 k z.m0 8 (Out z) NoH (exitErr dl e) (fun g d ↦ Gh z x g ∧ d.df = false)
+        (gOf [] ((afterErr dl ret).envAt k g st.data)) st' ∧
+      ErrBody z outOfMemoryTag st'.data ∧ src.Holds z.R st'.data := by
+  obtain ⟨hok, hcov, hlim, hS, hfits⟩ := hok
+  obtain ⟨hB, hbody, hsame⟩ := err_exit_at (Q := Gh z x) H (fun hg ↦ hg.base) hA hm hpc hok hcov
+    hlim hs
+  obtain ⟨hg, -, -, -⟩ := hA.p
+  have hreg : ((afterErr dl ret).envAt k g st.data).regions =
+      [(z.R - 8#64, frameBytes + 8)] := by
+    rw [regions_rs (k := k) rfl, hg.base]
   -- The registers the exit copies from.
   set env := (afterErr dl ret).envAt k g st.data with henv
   have hreg0 : env.regions[0]? = some (z.R - 8#64, frameBytes + 8) := by rw [hreg]; rfl
@@ -422,7 +498,7 @@ theorem err_exit (H : HFrame z) {dl : List (Nat × Nat × Nat)} {ret e : Nat}
     show WordAt _ _ 8 (st'.data.regs.get64 .rax).toNat
     rw [hm.regs .rax _ h]
     exact hw192
-  refine ⟨hB, errBody_of_frame H hs hbody (hm.kept_ro hA.wf) hsame, ?_⟩
+  refine ⟨hB, hbody, ?_⟩
   cases src with
   | reg r =>
     simp only [exitSyms, Bool.and_eq_true, beq_iff_eq] at hS
