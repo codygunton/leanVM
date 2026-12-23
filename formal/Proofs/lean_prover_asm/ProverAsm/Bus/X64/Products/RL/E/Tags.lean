@@ -413,6 +413,9 @@ theorem cz4_false (h : cz4.eval env = false) :
 theorem c11_false (h : c11.eval env = false) : env.vars 1411 ≠ 0 := by
   simpa [c11, SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, v] using h
 
+theorem c1401_false (h : c1401.eval env = false) : env.vars 1401 ≠ 0 := by
+  simpa [c1401, SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, v] using h
+
 theorem cRd_false (h : cRd.eval env = false) :
     env.vars 1427 ≠ BinOp.apply .add .W64 (BitVec.ofNat 64 384) (env.vars 1426) := by
   simpa [cRd, SBool.eval, CmpOp.apply, Sym.eval, v] using h

@@ -469,6 +469,18 @@ def lkOk (p : Stop → Bool) (σf : Leaf → List (Nat × Sym)) (j : Nat) (s : O
   | some lv => lv.all fun l => !p l.stop || (σf l).lookup j == s
   | none => false
 
+/-- The leaves of a walk at a stop `p` takes write only the ranges `qs` (`limOf`). -/
+def limIn (p : Stop → Bool) (qs : List (Nat × Nat × Nat)) : Option (List Leaf) → Bool
+  | some lv => lv.all fun l => !p l.stop || (limOf l.S).all (qs.contains ·)
+  | none => false
+
+theorem limIn_leaf {p : Stop → Bool} {qs : List (Nat × Nat × Nat)} {lv : List Leaf}
+    (h : limIn p qs (some lv) = true) {l : Leaf} (hl : l ∈ lv) (hp : p l.stop = true) :
+    ∀ q ∈ limOf l.S, q ∈ qs := by
+  have h' := List.all_eq_true.mp h l hl
+  simp only [hp, Bool.not_true, Bool.false_or, List.all_eq_true, List.contains_iff_mem] at h'
+  exact h'
+
 /-- The leaves of a walk at a stop `p` takes hold `c`. -/
 def cdOk (p : Stop → Bool) (c : SBool × Bool) : Option (List Leaf) → Bool
   | some lv => lv.all fun l => !p l.stop || l.conds.contains c
@@ -586,6 +598,9 @@ def cz4 : SBool := .not (.cmp .eq .W64 (v 1410) (.bin .add .W64 (.lit 4) (v 1409
 
 /-- No slot left over (1411). -/
 def c11 : SBool := .cmp .eq .W64 (.bin .and .W64 (v 1411) (v 1411)) (.lit 0)
+
+/-- No chunk (1401): `drain_into_slots` not called at 8129. -/
+def c1401 : SBool := .cmp .eq .W64 (.bin .and .W64 (v 1401) (v 1401)) (.lit 0)
 
 /-- The one-at-a-time loop goes on: the next offset (1414) not the end (1411). -/
 def cz1 : SBool := .not (.cmp .eq .W64 (v 1411) (.bin .add .W64 (.lit 384) (v 1414)))

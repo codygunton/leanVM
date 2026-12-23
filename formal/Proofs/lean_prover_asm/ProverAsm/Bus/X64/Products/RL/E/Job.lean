@@ -58,9 +58,6 @@ def wJob : List Write :=
 
 theorem wJob_wQ : ∀ w ∈ wJob, w ∈ wQ := by decide
 
-theorem off_off (a : BitVec 64) (i j : Nat) : off (off a i) j = off a (i + j) := by
-  rw [off, off, off, BitVec.add_assoc, ← BitVec.ofNat_add]
-
 /-- A byte at `o` of the local area at `l`, its 3072 bytes not wrapping around. -/
 theorem off_toNat {l : BitVec 64} (hl : NoWrap l 3072) {o : Nat} (ho : o < 3072) :
     (off l o).toNat = l.toNat + o := by
